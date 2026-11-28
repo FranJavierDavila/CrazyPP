@@ -10101,3 +10101,38 @@ por índice y saltaban el hit-test):
   rótulos cabiendo (ningún desborde) · fade cruzado visible con _on dorado
   · probe_r156 exit 0 · hittest vivo limpio · qa_version 31/31 · golden
   c4bedbea (3.6.243-SDK6).
+
+## 62 · r164 · 2026-11-28 — COMODIDAD VR: EL GLITCH DE LOS MENÚS, CAUSADO Y MATADO
+- INFORME DEL DUEÑO: «efecto de glitch muy molesto con los menús, no se ven
+  con suavidad y generan en las gafas molestias».
+- CAUSA RAÍZ (mi regresión r163): el bucle _menuAnimCartela re-pintaba el
+  lienzo del menú a ~16 fps para el vaivén y el crossfade; cada repintado
+  vuelca la textura de la panela C (1472×1400 ≈ 8 MB) → volcado continuo
+  en un móvil + movimiento a 16 fps contra un mundo a 72/90 Hz = judder.
+  La lección ya estaba escrita en el motor (r83 «MENÚS NÍTIDOS»: anima
+  POSICIÓN/OPACIDAD en la GPU, jamás re-muestres el lienzo) y r163 la
+  pisó sin querer.
+- FIX (todo al patrón del barrido de luz r83, hijos de la panela C):
+  1 · FUERA el bucle: _menuAnimCartela eliminado — el lienzo solo se
+      pinta en cambios REALES (hover nuevo, navegación, arte, flash).
+      El reposo quedó en 0 repintados (probe: 0 llamadas en 2,2 s).
+  2 · VAIVÉN de la pala → _uiMallaPalas: malla hija con textura Palas.png
+      subida UNA vez; seno lento (~6 s, ~1,4 cm) + cabeceo mínimo (0,7°),
+      animado por _uiVivasTick a fotograma lleno. El painter 2D ya NO
+      pinta capas con vaiven.
+  3 · CROSSFADE del recurso Jugar → _uiMallaRecIn/_uiMallaRecOut: dos
+      mallas hijas, fundido por material.opacity (240 ms) a fotograma
+      lleno; textura del modo subida una vez (caché _uiVivaTexs).
+  4 · SELECCIÓN por EVENTO: _uiJugarResuelve() la llama el handler del
+      foco (r81) al cambiar el hover — cero polling. El _on dorado lo
+      sigue repintando el drawMenu puntual que el foco ya pide.
+  5 · _uiVivasTick enganchado en menuFxTick (corre a fotograma lleno):
+      solo muta transform/opacity de mallas — cero lienzo.
+- GEOMETRÍA VERIFICADA: mX = anchoM/pa.w (texel cuadrado, fórmula r70);
+  x0 observado de la malla pala (−0,1594 m) casa exacto con la conversión
+  px→m; z=0.004 + raycast anulado (no estorba al apuntado, no pelea el z).
+- QA: probe_r164 limpio (0 repintados en reposo en main; 3 en jugar tras
+  navegar — el flash del clic; vaivén oscilando x −0,165→−0,151; crossfade
+  completa a opacity 1 con la malla saliente retirada) · probe_r156 exit 0
+  · hittest vivo limpio · qa_version 31/31 · golden d77e03a1
+  (3.6.244-SDK6).

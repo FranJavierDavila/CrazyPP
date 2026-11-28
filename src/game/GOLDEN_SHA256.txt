@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.6.210-SDK6, fase 188 · OLA 3: C2 separa los recursos del HTML — el artefacto baja de 12,5 MB a 2796620 B)
-c4bedbea7e9746d6bffbc252f7dcce4e717ae9cda4c67227d01485669c0837f4
+# SHA256 del game.html que produjo esta división (3.6.210-SDK6, fase 188 · OLA 3: C2 separa los recursos del HTML — el artefacto baja de 12,5 MB a 2801437 B)
+d77e03a104cdf20fd5a1b05dee3cd54a394f7cf54afac08a469a9dff0396dd75

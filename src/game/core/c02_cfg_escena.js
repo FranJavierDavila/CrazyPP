@@ -1112,12 +1112,17 @@ export const CONFIG_UI_TEMAS = {
           lados: ['C'],
           fondo: 'Main/fondo.png',
           tituloKey: 'hub_jugar',
-          // r163c · ATRÁS icono (la concha lo llevaba — al saltarla, la
-          // cartela pinta su propio medallón 'atras' con id page:main)
-          atras: { x: 44, y: 40, d: 66 },
+          // r165 · ATRÁS con el ARTE DEL DUEÑO (btn_volver.png + _on;
+          // gemelas _en idénticas por la convención r161): sustituye al
+          // medallón pintado, que queda como fallback si el arte no llega
+          atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver' },
           recurso: {
-            // el recurso ocupa la mayor parte del espacio IZQUIERDO
-            x: 36, y: 560, w: 830, h: 415, vaiven: 14,
+            // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
+            // bastante más espacio, al menos el doble»): 830×415 →
+            // 1240×620 (×2,23 de área, aspecto 2:1 del arte intacto) a
+            // lo ancho de la panela bajo el título; los botones pasan a
+            // rejilla 2+2+1 debajo.
+            x: 116, y: 170, w: 1240, h: 620, vaiven: 14,
             // claves = ids de acción del despachador (el hover resuelve
             // rects[hi].id y mira AQUÍ): start=máquina · traingo=
             // entrenamiento · survgo=supervivencia · escalera:soon ·
@@ -1132,18 +1137,20 @@ export const CONFIG_UI_TEMAS = {
             },
           },
           botones: [
+            // r165 · rejilla 2+2+1 (520×130 nativos, centrada: margen 208
+            // por lado) — libera el ancho completo para el recurso gigante.
             // «Todos lanzarán el modo de juego correspondiente salvo el
             // modo escalera» (dueño) — escalera: aviso honesto, su
             // cartela propia llega en la siguiente ronda.
-            { id: 'start', img: 'Jugar/btn_maquina', x: 898, y: 490, w: 520, h: 130,
+            { id: 'start', img: 'Jugar/btn_maquina', x: 208, y: 830, w: 520, h: 130,
               etiquetaKey: 'jug_maquina', tx: 150, f: 40 },
-            { id: 'traingo', img: 'Jugar/btn_entrenamiento', x: 898, y: 638, w: 520, h: 130,
+            { id: 'traingo', img: 'Jugar/btn_entrenamiento', x: 744, y: 830, w: 520, h: 130,
               etiquetaKey: 'jug_entrena', tx: 150, f: 40 },
-            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 898, y: 786, w: 520, h: 130,
+            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 208, y: 978, w: 520, h: 130,
               etiquetaKey: 'sec_surv', tx: 150, f: 40 },
-            { id: 'escalera:soon', img: 'Jugar/btn_escalera', x: 898, y: 934, w: 520, h: 130,
+            { id: 'escalera:soon', img: 'Jugar/btn_escalera', x: 744, y: 978, w: 520, h: 130,
               etiquetaKey: 'jug_escalera', tx: 150, f: 40 },
-            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 898, y: 1082, w: 520, h: 130,
+            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 476, y: 1126, w: 520, h: 130,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
           ],
         },

@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.244-SDK6</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.245-SDK6</span>
     </div>
   </main>
 
@@ -3863,7 +3863,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.6.244-SDK6';
+  const VERSION = '3.6.245-SDK6';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -5612,12 +5612,17 @@ const CONFIG_UI_TEMAS = {
           lados: ['C'],
           fondo: 'Main/fondo.png',
           tituloKey: 'hub_jugar',
-          // r163c · ATRÁS icono (la concha lo llevaba — al saltarla, la
-          // cartela pinta su propio medallón 'atras' con id page:main)
-          atras: { x: 44, y: 40, d: 66 },
+          // r165 · ATRÁS con el ARTE DEL DUEÑO (btn_volver.png + _on;
+          // gemelas _en idénticas por la convención r161): sustituye al
+          // medallón pintado, que queda como fallback si el arte no llega
+          atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver' },
           recurso: {
-            // el recurso ocupa la mayor parte del espacio IZQUIERDO
-            x: 36, y: 560, w: 830, h: 415, vaiven: 14,
+            // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
+            // bastante más espacio, al menos el doble»): 830×415 →
+            // 1240×620 (×2,23 de área, aspecto 2:1 del arte intacto) a
+            // lo ancho de la panela bajo el título; los botones pasan a
+            // rejilla 2+2+1 debajo.
+            x: 116, y: 170, w: 1240, h: 620, vaiven: 14,
             // claves = ids de acción del despachador (el hover resuelve
             // rects[hi].id y mira AQUÍ): start=máquina · traingo=
             // entrenamiento · survgo=supervivencia · escalera:soon ·
@@ -5632,18 +5637,20 @@ const CONFIG_UI_TEMAS = {
             },
           },
           botones: [
+            // r165 · rejilla 2+2+1 (520×130 nativos, centrada: margen 208
+            // por lado) — libera el ancho completo para el recurso gigante.
             // «Todos lanzarán el modo de juego correspondiente salvo el
             // modo escalera» (dueño) — escalera: aviso honesto, su
             // cartela propia llega en la siguiente ronda.
-            { id: 'start', img: 'Jugar/btn_maquina', x: 898, y: 490, w: 520, h: 130,
+            { id: 'start', img: 'Jugar/btn_maquina', x: 208, y: 830, w: 520, h: 130,
               etiquetaKey: 'jug_maquina', tx: 150, f: 40 },
-            { id: 'traingo', img: 'Jugar/btn_entrenamiento', x: 898, y: 638, w: 520, h: 130,
+            { id: 'traingo', img: 'Jugar/btn_entrenamiento', x: 744, y: 830, w: 520, h: 130,
               etiquetaKey: 'jug_entrena', tx: 150, f: 40 },
-            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 898, y: 786, w: 520, h: 130,
+            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 208, y: 978, w: 520, h: 130,
               etiquetaKey: 'sec_surv', tx: 150, f: 40 },
-            { id: 'escalera:soon', img: 'Jugar/btn_escalera', x: 898, y: 934, w: 520, h: 130,
+            { id: 'escalera:soon', img: 'Jugar/btn_escalera', x: 744, y: 978, w: 520, h: 130,
               etiquetaKey: 'jug_escalera', tx: 150, f: 40 },
-            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 898, y: 1082, w: 520, h: 130,
+            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 476, y: 1126, w: 520, h: 130,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
           ],
         },
@@ -27426,6 +27433,8 @@ class PingPongGame {
           this._uiPide(base, uR, false);
         }
       }
+      // r165 · el arte del ATRÁS de las cartelas (base + variante _on)
+      if (def.atras && def.atras.img) this._uiPide(base, def.atras.img, true);
     }
   }
 
@@ -27450,25 +27459,68 @@ class PingPongGame {
     const im = (k) => this._uiCv[base + k];
     // fondo a rodaja completa (el alfa del PNG deja entrever el hall)
     c.drawImage(im(kf), ox, 0, pa.w, CONFIG_MENUS.lienzo.alto);
-    // r163 · TÍTULO DE SECCIÓN (cartela Jugar: «JUGAR» arriba en dorado —
-    // el arte no hornea texto: el rótulo lo pinta T() como en los botones)
+    // r165 · TÍTULO CON DISEÑO (dueño: «más diseño y gracia, no tan
+    // simplones»): placa de cristal navy con borde de oro y brillo
+    // superior, flancos de línea + rombo, rótulo en gradiente dorado —
+    // el arte no hornea texto: el rótulo lo pinta T() como en los botones.
     if (def.tituloKey) {
       const tit = T(def.tituloKey);
-      c.font = '900 72px system-ui, sans-serif';
+      const cx2 = ox + pa.w / 2;
+      const rrP = (px2, py2, pw2, ph2, r2) => {
+        c.beginPath();
+        c.moveTo(px2 + r2, py2);
+        c.arcTo(px2 + pw2, py2, px2 + pw2, py2 + ph2, r2);
+        c.arcTo(px2 + pw2, py2 + ph2, px2, py2 + ph2, r2);
+        c.arcTo(px2, py2 + ph2, px2, py2, r2);
+        c.arcTo(px2, py2, px2 + pw2, py2, r2);
+        c.closePath();
+      };
+      c.font = '900 64px system-ui, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
-      c.fillStyle = 'rgba(255,210,87,0.98)';
-      c.shadowColor = 'rgba(6,20,44,0.65)';
-      c.shadowBlur = 10;
-      c.fillText(tit, ox + pa.w / 2, 104);
+      const tw = c.measureText(tit).width;
+      const pw2 = Math.max(440, tw + 210), ph2 = 92, py = 54;
+      const px0 = cx2 - pw2 / 2, cy2 = py + ph2 / 2;
+      c.shadowColor = 'rgba(4,12,30,0.55)';
+      c.shadowBlur = 16;
+      rrP(px0, py, pw2, ph2, 26);
+      c.fillStyle = 'rgba(9,22,46,0.78)';
+      c.fill();
       c.shadowBlur = 0;
-      c.strokeStyle = 'rgba(255,210,87,0.5)';
+      c.strokeStyle = 'rgba(255,210,87,0.9)';
       c.lineWidth = 3;
-      const tw = Math.min(c.measureText(tit).width, pa.w - 200);
-      c.beginPath();
-      c.moveTo(ox + pa.w / 2 - tw / 2, 152);
-      c.lineTo(ox + pa.w / 2 + tw / 2, 152);
+      rrP(px0, py, pw2, ph2, 26);
       c.stroke();
+      c.strokeStyle = 'rgba(255,238,196,0.28)';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(px0 + 34, py + 12);
+      c.lineTo(px0 + pw2 - 34, py + 12);
+      c.stroke();
+      // flancos: línea + rombo a cada lado de la placa
+      c.strokeStyle = 'rgba(255,210,87,0.55)';
+      c.lineWidth = 3;
+      for (const s of [-1, 1]) {
+        const xe = cx2 + s * (pw2 / 2 + 16);
+        c.beginPath();
+        c.moveTo(xe, cy2);
+        c.lineTo(xe + s * 92, cy2);
+        c.stroke();
+        c.save();
+        c.translate(xe + s * 106, cy2);
+        c.rotate(Math.PI / 4);
+        c.fillStyle = 'rgba(255,210,87,0.9)';
+        c.fillRect(-6, -6, 12, 12);
+        c.restore();
+      }
+      const gT = c.createLinearGradient(0, py + 20, 0, py + ph2 - 20);
+      gT.addColorStop(0, '#ffeaa0');
+      gT.addColorStop(1, '#ffbd3d');
+      c.fillStyle = gT;
+      c.shadowColor = 'rgba(6,20,44,0.7)';
+      c.shadowBlur = 10;
+      c.fillText(tit, cx2, cy2 + 2);
+      c.shadowBlur = 0;
       c.textAlign = 'left';
       c.font = '800 34px system-ui, sans-serif';
     }
@@ -27495,58 +27547,78 @@ class PingPongGame {
           id: 'lang:' + iso }));
       }
     }
-    // botones: estado _on al apuntar (misma nomenclatura + _on) y
-    // RÓTULO vivo (r161c · el arte del tema no hornea texto — T() manda)
+    // botones: RÓTULO vivo (r161c · el arte del tema no hornea texto —
+    // T() manda) · r165 · el estado _on sigue a la SELECCIÓN en la
+    // cartela Jugar (la preselección «contra la máquina» se ve desde el
+    // arranque — dueño) y al apuntado en las demás.
+    const selJ = (nombre === 'Jugar' && def.recurso)
+      ? (this._uiJugarSel || def.recurso.defecto) : null;
     for (const b of def.botones || []) {
       const bi = this._uiK(b.img);
       const hov = this.menuHover.includes(rects.length);
-      const img = (hov && im(bi + '_on')) || im(bi);
+      const on = hov || selJ === b.id;
+      const img = (on && im(bi + '_on')) || im(bi);
       if (img) c.drawImage(img, ox + b.x, b.y, b.w, b.h);
       const lbl = b.etiquetaKey ? T(b.etiquetaKey) : (b.etiqueta || '');
       if (lbl) {
-        // r161d · AUTOAJUSTE: la fuente baja hasta que el rótulo cabe en
-        // el botón (tx..borde-26) — cualquier idioma, cualquier tema
-        // r163 · TAPA MÁS BAJA: los rótulos solapaban partes del arte del
-        // botón (informe del dueño) — la fuente arranca en min(f, 40).
-        // r163e · A PRUEBA DE FUENTES: la medición viva dio 565 px a 30 pt
-        // con la fuente ancha del entorno y el for salía por el suelo SIN
-        // fijar la fuente (pintaba con la anterior → desborde). Ahora el
-        // while garantiza fuente pintada = fuente medida y el suelo baja a
-        // 14 px: cualquier idioma cabe. tx 150 libra el icono del arte.
+        // r165 · MAQUETACIÓN (dueño: «bien maquetados, dentro del botón,
+        // sin solapar el diseño»): la fuente arranca en min(f,40) y baja
+        // SOLO hasta 22 px (legible en VR); si aún no cabe, ELIPSIS —
+        // jamás sale del botón. Margen derecho 26 px respeta el diseño.
         let fUI = Math.min(b.f || 48, 40);
-        const txMax = b.w - (b.tx || 150) - 18;
+        const txI = b.tx || 150;
+        const txMax = b.w - txI - 26;
         c.textAlign = 'left';
         c.textBaseline = 'middle';
         c.font = '800 ' + fUI + 'px system-ui, sans-serif';
-        while (fUI > 14 && c.measureText(lbl).width > txMax) {
+        while (fUI > 22 && c.measureText(lbl).width > txMax) {
           fUI -= 2;
           c.font = '800 ' + fUI + 'px system-ui, sans-serif';
         }
-        // r163e · rótulo NAVY sobre el dorado _on (blanco sobre oro se
-        // lavaba — la misma idea de los botones activos del legado)
-        c.fillStyle = hov ? 'rgba(16,19,26,0.95)'
-          : 'rgba(255,255,255,0.98)';
-        c.shadowColor = 'rgba(6,20,44,0.6)';
-        c.shadowBlur = 8;
-        c.fillText(lbl, ox + b.x + (b.tx || 150), b.y + b.h / 2 + 2);
+        let show = lbl;
+        if (c.measureText(show).width > txMax) {
+          while (show.length > 1 &&
+              c.measureText(show + '…').width > txMax) {
+            show = show.slice(0, -1);
+          }
+          show += '…';
+        }
+        // r165 · TEXTO SIEMPRE BLANCO (dueño: «cuando se seleccione que
+        // el texto no cambie de color») — la sombra navy da la lectura
+        // sobre el oro del _on sin cambiar el color del rótulo.
+        c.fillStyle = 'rgba(255,255,255,0.98)';
+        c.shadowColor = 'rgba(6,20,44,0.65)';
+        c.shadowBlur = 9;
+        c.fillText(show, ox + b.x + txI, b.y + b.h / 2 + 2);
         c.shadowBlur = 0;
         c.font = '800 34px system-ui, sans-serif';   // restaura la del resto
       }
       rects.push(this._mapRect({ x: ox + b.x, y: b.y, w: b.w, h: b.h, id: b.id }));
     }
-    // r163c · ATRÁS de la cartela (medallón-icono 'atras' — sin texto,
-    // directiva r68 del dueño): id page:main del despachador.
+    // r163c · ATRÁS de la cartela: id page:main del despachador.
+    // r165 · ARTE DEL DUEÑO (btn_volver.png / _on — petición expresa):
+    // aspecto nativo 119×108 respetado dentro del cuadrado de hit; si el
+    // arte no llegara, medallón-icono 'atras' de siempre (fallback).
     if (def.atras) {
       const A = def.atras;
       const hovA = this.menuHover.includes(rects.length);
-      if (hovA) {
-        c.save();
-        c.shadowColor = 'rgba(255,210,87,0.85)';
-        c.shadowBlur = 16;
+      const kA = A.img ? this._uiK(A.img) : null;
+      const imA = kA && im(kA);
+      const imAon = kA && im(kA + '_on');
+      if (imA) {
+        const wV = Math.round(A.d * imA.width / Math.max(1, imA.height));
+        c.drawImage((hovA && imAon) || imA,
+          ox + A.x + A.d / 2 - wV / 2, A.y, wV, A.d);
+      } else {
+        if (hovA) {
+          c.save();
+          c.shadowColor = 'rgba(255,210,87,0.85)';
+          c.shadowBlur = 16;
+        }
+        this._vestMedallion(c, ox + A.x + A.d / 2, A.y + A.d / 2, A.d / 2,
+          'atras');
+        if (hovA) c.restore();
       }
-      this._vestMedallion(c, ox + A.x + A.d / 2, A.y + A.d / 2, A.d / 2,
-        'atras');
-      if (hovA) c.restore();
       rects.push(this._mapRect({ x: ox + A.x, y: A.y, w: A.d, h: A.d,
         id: 'page:main' }));
     }
@@ -30502,6 +30574,11 @@ class PingPongGame {
    *  al control (triángulo hasta el borde del rect apuntado — incluso con
    *  la burbuja recortada en los bordes la cola llega hasta él). */
   _menuTipDraw(c, rects) {
+    // r165 · TOOLTIPS RETIRADOS (petición del dueño: «eliminamos los
+    // tool tips de los botones»): el cuerpo queda VACÍO a propósito —
+    // las llamadas de los painters legados siguen existiendo pero ya no
+    // pintan burbuja ninguna cerca del puntero.
+    return;
     const hand = this.menuHover.findIndex((v) => v >= 0);   // mano apuntando
     if (hand < 0) return;
     const r = rects[this.menuHover[hand]];                  // rect apuntado

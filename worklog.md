@@ -10136,3 +10136,36 @@ por índice y saltaban el hit-test):
   completa a opacity 1 con la malla saliente retirada) · probe_r156 exit 0
   · hittest vivo limpio · qa_version 31/31 · golden d77e03a1
   (3.6.244-SDK6).
+
+## 63 · r165 · 2026-11-28 — A JUSTO Y CON GRACIA (6 puntos del dueño)
+1 · TEXTO SIEMPRE BLANCO: el rótulo NO cambia de color en el estado _on
+   (r163e lo ponia navy sobre oro — el dueño lo quiere blanco siempre);
+   la sombra navy da la lectura sobre el oro sin tocar el color. Probe:
+   píxeles blancos del rótulo idénticos con _on y en base (2060/2056).
+2 · MAQUETACIÓN: la fuente arranca en min(f,40) y baja SOLO hasta 22 px
+   (legible en VR; antes el suelo era 14); si aún no cabe, ELIPSIS — el
+   rótulo jamás sale del botón ni pisa el diseño (margen derecho 26 px).
+3 · RECURSO AL DOBLE (cartela Jugar): 830×415 → 1240×620 (×2,23 de área,
+   aspecto 2:1 del arte intacto, x0 verificado) a lo ancho de la panela
+   bajo el título; los 5 botones pasan a rejilla 2+2+1 centrada (208 de
+   margen por lado, filas 830/978/1126) — rects y hit-test regenerados
+   del def, sin solapes (probe: 0 intersecciones entre cajas y recurso).
+4 · TOOLTIPS FUERA: _menuTipDraw queda VACÍO a propósito (32 llamadas
+   legadas intactas, cero burbujas).
+5 · ATRÁS = ARTE DEL DUEÑO: btn_volver.png / btn_volver_on.png (119×108)
+   sustituyen al medallón pintado en la cartela (aspecto nativo dentro
+   del cuadrado de hit; medallón de fallback si el arte no llega) +
+   gemelas _en idénticas (el smoke cuenta 4xx — lección r163). Precarga
+   con variante _on (conOn=true).
+6 · PRESELECCIÓN «CONTRA LA MÁQUINA»: el _on sigue a la SELECCIÓN
+   (selJ = _uiJugarSel || defecto 'start') y no solo al apuntado — al
+   entrar en Jugar el botón de la máquina aparece seleccionado y el
+   recurso (jugar.png) ya está en pantalla (probe: sel='start' al entrar).
+7 · TÍTULOS CON DISEÑO: placa de cristal navy con borde de oro y brillo
+   superior, flancos de línea + rombo, rótulo en gradiente dorado
+   (#ffeaa0→#ffbd3d) — adiós al texto simple con subrayado.
+- QA: probe_r165 limpio (los 7 puntos) + capturas del lienzo en
+  download/ (Main y Jugar, capas vivas compuestas a su rect exacto) +
+  probe_r164 limpio (regresión de comodidad) + probe_r156 exit 0 +
+  hittest vivo limpio + qa_version 31/31 · golden 42a59aed
+  (3.6.245-SDK6).

@@ -6,7 +6,7 @@ export const HALL = {
 };
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { T, TLang } from './c00_pre_three.js';
-import { ARCANO_CFG, DIMS } from './c02_cfg_escena.js';
+import { ARCANO_CFG, DIMS, avatarDe, marcoDe, paisDe } from './c02_cfg_escena.js';
 import * as THREE from 'three';
 /* DEPS-FASE2-FIN */
 /* paleta de pieles en el orden de SKINS (la lista vive en el módulo de
@@ -2328,21 +2328,198 @@ export function createBounceMarkers() {
   return pool;
 }
 
+/* ======================================================================
+ *  r168 · MARCADOR NUEVO (encargo del dueño): el panel de TODAS las
+ *  partidas se viste con el arte marcador.png (2048×512). Jugador a la
+ *  IZQUIERDA (marco+avatar en el hueco del arte, nombre y bandera,
+ *  puntos debajo), SETS y TEMPORIZADOR de partida en el centro, RIVAL a
+ *  la derecha: contra la máquina marco básico+avatar ROBOT; en
+ *  multijugador el marco, avatar, nombre y bandera del humano, que viajan
+ *  como parámetros compartidos en el hello2 (hallProfile/onPeerHall,
+ *  campos pv/av/mc/nm). La banda inferior muestra los mensajes del juego
+ *  (rules.message). Los pintadores de bandera/avatar/marco viven aquí
+ *  (única copia; los métodos del núcleo delegan).
+ *  ====================================================================== */
+
+/** BANDERA simplificada (franjas + un extra) — cero descargas: los emoji
+ *  de bandera NO renderizan en el navegador de Quest 3 (auditado). */
+export function sbDibujaBandera(c, x, y, w, h, paisId) {
+  const p = paisDe(paisId);
+  if (!p) return;   // sin país (Internacional) → sin miniatura
+  const f = p.f || {};
+  const cols = Array.isArray(f.c) && f.c.length ? f.c : ['#5f7183'];
+  c.save();
+  c.beginPath(); c.rect(x, y, w, h); c.clip();
+  if (f.t === 'v') {
+    const bw = w / cols.length;
+    cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(x + i * bw, y, bw + 0.5, h); });
+  } else {
+    const bh = h / cols.length;
+    cols.forEach((col, i) => { c.fillStyle = col; c.fillRect(x, y + i * bh, w, bh + 0.5); });
+  }
+  if (f.x && f.x.col) {
+    c.fillStyle = f.x.col;
+    if (f.x.k === 'circ') {
+      c.beginPath(); c.arc(x + w / 2, y + h / 2, h * 0.24, 0, Math.PI * 2); c.fill();
+    } else if (f.x.k === 'sq') {
+      c.fillRect(x, y, w * 0.42, h * 0.54);
+    } else if (f.x.k === 'cruz') {
+      const ex = w * 0.17, ey = h * 0.26;
+      c.fillRect(x + w / 2 - ex / 2, y, ex, h);
+      c.fillRect(x, y + h / 2 - ey / 2, w, ey);
+    }
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,0.35)';
+  c.lineWidth = 1.5;
+  c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+
+/** AVATAR procedural (busto geométrico escalable con U = r/30). */
+export function sbDibujaAvatar(c, cx, cy, r, avId) {
+  const a = avatarDe(avId);
+  const f = (a && a.f) || {};
+  const U = r / 30;
+  c.save();
+  c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.clip();
+  c.fillStyle = f.bg || '#1c2733';
+  c.fillRect(cx - r, cy - r, r * 2, r * 2);
+  const c1 = f.c1 || '#0f1720', c2 = f.c2 || '#ffffff';
+  const disco = (col, dx, dy, rr2) => {
+    c.fillStyle = col; c.beginPath();
+    c.arc(cx + dx * U, cy + dy * U, rr2 * U, 0, Math.PI * 2); c.fill();
+  };
+  const cuerpo = (col) => {   // hombros en la base del círculo
+    c.fillStyle = col; c.beginPath();
+    c.arc(cx, cy + r * 0.85, r * 0.66, Math.PI, 0); c.fill();
+  };
+  const ojo = (dx, dy, col, rr2) => disco(col || '#10131a', dx, dy, rr2 || 2.4);
+  const tri = (col, pts) => {
+    c.fillStyle = col; c.beginPath();
+    c.moveTo(cx + pts[0][0] * U, cy + pts[0][1] * U);
+    for (let i = 1; i < pts.length; i++) c.lineTo(cx + pts[i][0] * U, cy + pts[i][1] * U);
+    c.closePath(); c.fill();
+  };
+  switch (f.tipo) {
+    case 'gato':
+      cuerpo(c1); disco(c1, 0, -10, 13);
+      tri(c1, [[-11, -17], [-8, -30], [-3, -20]]); tri(c1, [[11, -17], [8, -30], [3, -20]]);
+      ojo(-4, -13, c2, 2.2); ojo(4, -13, c2, 2.2);
+      tri(c2, [[-2, -8], [2, -8], [0, -5]]);
+      break;
+    case 'panda':
+      cuerpo(c2); disco(c2, 0, -10, 13);
+      disco(c1, -9, -20, 5); disco(c1, 9, -20, 5);
+      ojo(-4, -11, '#10131a', 3.2); ojo(4, -11, '#10131a', 3.2);
+      ojo(0, -4, '#10131a', 2.2);
+      break;
+    case 'mono':
+      cuerpo(c1); disco(c1, 0, -10, 13);
+      disco(c1, -12, -20, 5.5); disco(c1, 12, -20, 5.5);
+      disco(c2, 0, -9, 8);
+      ojo(-3, -12, '#10131a', 2); ojo(3, -12, '#10131a', 2);
+      break;
+    case 'zorro':
+      cuerpo(c1); disco(c1, 0, -10, 13);
+      tri(c1, [[-12, -15], [-9, -30], [-2, -19]]); tri(c1, [[12, -15], [9, -30], [2, -19]]);
+      tri(c2, [[0, -6], [-3.5, -11], [3.5, -11]]);
+      ojo(-4.5, -14, '#10131a', 2); ojo(4.5, -14, '#10131a', 2);
+      break;
+    case 'robot':
+      cuerpo(c1); c.fillStyle = c1;
+      c.fillRect(cx - 11 * U, cy - 24 * U, 22 * U, 24 * U);
+      c.fillStyle = c2; c.fillRect(cx - 7 * U, cy - 20 * U, 14 * U, 6 * U);
+      ojo(-4, -12, c2, 2.6); ojo(4, -12, c2, 2.6);
+      c.fillStyle = c2; c.fillRect(cx - 1.5 * U, cy - 33 * U, 3 * U, 6 * U);
+      disco(c2, 0, -34, 2.6);
+      break;
+    case 'leon':
+      cuerpo(c1);
+      disco(c2, 0, -10, 16);           // melena
+      disco(c1, 0, -10, 11);           // cara
+      ojo(-4, -13, '#10131a', 2); ojo(4, -13, '#10131a', 2);
+      tri(c1, [[0, -4], [-3, -8], [3, -8]]);
+      break;
+    case 'tigre':
+      cuerpo(c1); disco(c1, 0, -10, 13);
+      tri(c1, [[-11, -18], [-8, -27], [-4, -20]]); tri(c1, [[11, -18], [8, -27], [4, -20]]);
+      c.fillStyle = c2;
+      c.fillRect(cx - 9 * U, cy - 16 * U, 4 * U, 2 * U);
+      c.fillRect(cx + 5 * U, cy - 16 * U, 4 * U, 2 * U);
+      ojo(-4, -13, '#10131a', 2); ojo(4, -13, '#10131a', 2);
+      break;
+    case 'ninja':
+      cuerpo(c1); disco(c1, 0, -10, 13);
+      c.fillStyle = c2;                 // banda
+      c.fillRect(cx - 13 * U, cy - 15 * U, 26 * U, 5 * U);
+      ojo(-4, -10, '#e8ecf2', 2.2); ojo(4, -10, '#e8ecf2', 2.2);
+      break;
+    case 'astro':
+      cuerpo(c2); disco(c2, 0, -10, 15);  // casco
+      disco('#0e1a2e', 0, -10, 11);       // visor
+      disco('#7fd0ff', -4, -12, 2.2); disco('#7fd0ff', 4, -12, 2.2);
+      break;
+    case 'fantasma':
+      c.fillStyle = c1;
+      c.beginPath();
+      c.arc(cx, cy - 6 * U, 14 * U, Math.PI, 0);
+      c.lineTo(cx + 14 * U, cy + 18 * U);
+      for (let i = 0; i < 4; i++) c.arc(cx + (14 - 7 * i) * U, cy + 18 * U, 3.5 * U, 0, Math.PI, i % 2 === 1);
+      c.lineTo(cx - 14 * U, cy - 6 * U);
+      c.fill();
+      ojo(-5, -10, '#10131a', 2.8); ojo(5, -10, '#10131a', 2.8);
+      break;
+    case 'dragon':
+      cuerpo(c1); disco(c1, 0, -10, 13);
+      tri(c1, [[-10, -16], [-14, -30], [-3, -21]]); tri(c1, [[10, -16], [14, -30], [3, -21]]);
+      tri(c2, [[6, -2], [14, -8], [10, 2]]);   // hocico/llama
+      ojo(-4, -14, c2, 2.4); ojo(4, -14, c2, 2.4);
+      break;
+    default:   // pinguino
+      cuerpo(c1); disco(c1, 0, -10, 13);
+      disco(c2, 0, -4, 9);              // panza
+      ojo(-4, -14, '#ffffff', 2.4); ojo(4, -14, '#ffffff', 2.4);
+      tri('#ff9b43', [[-3, -9], [3, -9], [0, -4]]);
+  }
+  c.restore();
+}
+
+/** MARCO circular del avatar (anillo + laurel puntual en los altos). */
+export function sbDibujaMarco(c, cx, cy, r, marcoId) {
+  const m = marcoDe(marcoId);
+  const lw = Math.max(3, (m.esp || 5) * r / 40);
+  c.save();
+  c.strokeStyle = m.col;
+  c.lineWidth = lw;
+  c.beginPath(); c.arc(cx, cy, r + lw * 0.55, 0, Math.PI * 2); c.stroke();
+  if (m.id === 'campeon' || m.id === 'olimpico') {
+    for (let i = 0; i < 12; i++) {
+      const an = Math.PI * 2 * i / 12;
+      c.fillStyle = m.col;
+      c.beginPath();
+      c.arc(cx + Math.cos(an) * (r + lw * 1.9), cy + Math.sin(an) * (r + lw * 1.9),
+        Math.max(1.6, r / 24), 0, Math.PI * 2);
+      c.fill();
+    }
+  }
+  c.restore();
+}
+
 export function createScoreboard() {
   const group = new THREE.Group();
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
+  canvas.width = 2048;
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.7, 0.85),
+    new THREE.PlaneGeometry(2.56, 0.64),   // 4:1 exacto como el arte
     new THREE.MeshBasicMaterial({ map: tex }),
   );
   const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(1.76, 0.91, 0.04),
+    new THREE.BoxGeometry(2.62, 0.70, 0.04),
     new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.6 }),
   );
   frame.position.z = -0.025;
@@ -2351,121 +2528,146 @@ export function createScoreboard() {
   group.position.set(0, 1.95, DIMS.roomFrontZ + 0.9);
 
   let last = '';
+  // el arte del dueño (una sola descarga; hasta que llegue, panel oscuro)
+  let fondoOk = false;
+  const fondo = new Image();
+  fondo.onload = () => { fondoOk = true; last = ''; };
+  fondo.src = 'assets/ui/marcador.png';
+
   const update = (d) => {
-    const key = d.mode === 'survival'
-      ? `S|${d.rally}|${d.rallyes}|${d.best}|${d.server}|${d.message}|${d.oppLabel ?? ''}`
-      : `${d.player}|${d.ai}|${d.server}|${d.message}|${d.gamesPlayer}|${d.gamesAi}|${d.bestOf}|${d.netPing ?? ''}|${d.netDeg ? 1 : 0}|${d.oppLabel ?? ''}`;
+    const key = `v2|${d.mode}|${d.player}|${d.ai}|${d.server}|${d.message}|` +
+      `${d.gamesPlayer}|${d.gamesAi}|${d.gameNo}|${d.bestOf}|${d.timer}|` +
+      `${d.rally}|${d.best}|${d.pName}|${d.pPais}|${d.pAvatar}|${d.pMarco}|` +
+      `${d.rName}|${d.rPais}|${d.rAvatar}|${d.rMarco}|` +
+      `${d.netPing ?? ''}|${d.netDeg ? 1 : 0}`;
     if (key === last) return;
     last = key;
 
-    ctx.fillStyle = '#101418';
-    ctx.fillRect(0, 0, 1024, 512);
-    ctx.strokeStyle = '#2a3138';
-    ctx.lineWidth = 10;
-    ctx.strokeRect(10, 10, 1004, 492);
+    // fondo: el arte del dueño (mientras llega, panel oscuro de siempre)
+    ctx.clearRect(0, 0, 2048, 512);
+    if (fondoOk) ctx.drawImage(fondo, 0, 0, 2048, 512);
+    else { ctx.fillStyle = '#101418'; ctx.fillRect(0, 0, 2048, 512); }
 
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
 
-    if (d.mode === 'survival') {
-      // ---------- MODO SUPERVIVENCIA ----------
-      ctx.fillStyle = '#e8b45a';
-      ctx.font = '700 40px system-ui, sans-serif';
-      ctx.fillText(T('sb_surv'), 512, 78);
+    const surv = d.mode === 'survival';
 
+    /** Un lado del marcador: hueco de avatar (marco+busto), nombre con
+     *  bandera y puntos grandes. El azul abre (jugador) y el rojo es su
+     *  espejo (rival). Geometría medida del arte (r168). */
+    const lado = (izq, nombre, pais, avatar, marco, puntos) => {
+      const cxA = izq ? 318 : 1701;   // centros de los huecos del arte
+      const cxN = izq ? 600 : 1406;
+      if (avatar) {
+        sbDibujaAvatar(ctx, cxA, 195, 95, avatar);
+        sbDibujaMarco(ctx, cxA, 195, 95, marco);
+      }
       ctx.fillStyle = '#f2f4f6';
-      ctx.font = '800 210px system-ui, sans-serif';
-      ctx.fillText(String(d.rally || 0), 512, 315);
+      ctx.font = '800 62px system-ui, sans-serif';
+      let fs = 62;
+      const maxN = izq ? 246 : 288;
+      while (fs > 36 && ctx.measureText(nombre).width > maxN) {
+        fs -= 2; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
+      }
+      const wn = ctx.measureText(nombre).width;
+      if (izq) {
+        ctx.textAlign = 'left';
+        ctx.fillText(nombre, 446, 138);
+        if (pais) sbDibujaBandera(ctx, Math.min(446 + wn + 14, 700), 94, 66, 44, pais);
+      } else {
+        ctx.textAlign = 'right';
+        ctx.fillText(nombre, 1508, 138);
+        if (pais) sbDibujaBandera(ctx, 1520, 94, 66, 44, pais);
+      }
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f2f4f6';
+      ctx.font = '800 172px system-ui, sans-serif';
+      ctx.fillText(String(puntos | 0), cxN, 312);
+    };
 
-      ctx.fillStyle = '#c8ced4';
-      ctx.font = '600 44px system-ui, sans-serif';
-      ctx.fillText(T('sb_rally_hits'), 512, 390);
-
-      ctx.fillStyle = '#8b949c';
-      ctx.font = '500 40px system-ui, sans-serif';
-      ctx.fillText(T('sb_rallies', { r: d.rallyes || 0, b: d.best || 0 }), 512, 452);
-      tex.needsUpdate = true;
-      return;
+    if (surv) {
+      // SUPERVIVENCIA: golpeos del rallye a la izquierda, récord a la derecha
+      lado(true, d.pName, d.pPais, d.pAvatar, d.pMarco, d.rally);
+      ctx.fillStyle = '#c8d2dc';
+      ctx.font = '700 26px system-ui, sans-serif';
+      let fs2 = 26;
+      while (fs2 > 18 && ctx.measureText(T('sb_rally_hits')).width > 330) {
+        fs2 -= 2; ctx.font = '700 ' + fs2 + 'px system-ui, sans-serif';
+      }
+      ctx.fillText(T('sb_rally_hits'), 600, 342);
+      lado(false, T('sb_record'), '', '', '', d.best);
+    } else {
+      lado(true, d.pName, d.pPais, d.pAvatar, d.pMarco, d.player);
+      lado(false, d.rName, d.rPais, d.rAvatar, d.rMarco, d.ai);
     }
 
-    // v2.34: en ARCADE el cabecero del marcador pasa a ser el campeonato
-    ctx.fillStyle = '#8b949c';
-    ctx.font = '600 34px system-ui, sans-serif';
-    ctx.fillText(d.oppLabel === 'clown'
-      ? T('arc_title').split('').join(' ')
-      : 'P I N G   P O N G   X R', 512, 70);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#e8b45a';
-    ctx.font = '700 52px system-ui, sans-serif';
-    ctx.fillText(T('sb_you'), 150, 170);
-    if (d.server === 'player') {
-      ctx.beginPath();
-      ctx.arc(118, 152, 13, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#7fb069';
-    ctx.font = '700 52px system-ui, sans-serif';
-    // v2.27: RIVAL en online (antes decía CPU siempre); v2.34: CLOWN en arcade
-    ctx.fillText(d.oppLabel === 'clown'
-      ? T('sb_clown')
-      : T(d.oppLabel === 'rival' ? 'sb_rival' : 'sb_cpu'), 874, 170);
-    if (d.server === 'ai') {
-      ctx.beginPath();
-      ctx.arc(906, 152, 13, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#f2f4f6';
-    ctx.font = '800 190px system-ui, sans-serif';
-    ctx.fillText(`${d.player} : ${d.ai}`, 512, 340);
-
-    // v3.6.29 · MEJOR DE 3: la serie de JUEGOS vive en el marcador — pucks
-    // dorados (ganados) y huecos (por jugar) a los lados de «MEJOR DE 3»
-    if (d.bestOf > 1) {
-      const mk = (cx0, on) => {
-        ctx.beginPath();
-        ctx.arc(cx0, 388, 11, 0, Math.PI * 2);
-        if (on) { ctx.fillStyle = '#e8b45a'; ctx.fill(); }
-        else { ctx.strokeStyle = '#5a646e'; ctx.lineWidth = 3; ctx.stroke(); }
+    // ---------- CENTRO: sets (juegos) + TEMPORIZADOR de partida ----------
+    ctx.fillStyle = '#ffffff';
+    if (surv) {
+      ctx.font = '800 46px system-ui, sans-serif';
+      let fS = 46;
+      while (fS > 24 && ctx.measureText(T('sb_surv2')).width > 360) {
+        fS -= 2; ctx.font = '800 ' + fS + 'px system-ui, sans-serif';
+      }
+      ctx.fillText(T('sb_surv2'), 980, 146);
+    } else if ((d.bestOf | 0) > 1) {
+      // mejor de N: «SET x / N» + pucks de juegos ganados (oro jugador,
+      // rojo rival) — la serie vive en el centro como pidió el dueño
+      ctx.font = '800 72px system-ui, sans-serif';
+      ctx.fillText(T('sb_setof', { n: d.gameNo | 0, m: d.bestOf | 0 }), 980, 138);
+      const puck = (x, on, col) => {
+        ctx.beginPath(); ctx.arc(x, 164, 9, 0, Math.PI * 2);
+        if (on) { ctx.fillStyle = col; ctx.fill(); }
+        else { ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 3; ctx.stroke(); }
       };
-      ctx.fillStyle = '#8b949c';
-      ctx.font = '600 30px system-ui, sans-serif';
-      ctx.fillText(T('sb_bo', { n: d.bestOf }), 512, 399);
-      for (let i = 0; i < d.bestOf; i++) mk(360 - i * 36, i < (d.gamesPlayer || 0));
-      for (let i = 0; i < d.bestOf; i++) mk(664 + i * 36, i < (d.gamesAi || 0));
+      for (let i = 0; i < (d.bestOf | 0); i++) {
+        puck(950 - i * 30, i < (d.gamesPlayer | 0), '#f2c14e');
+        puck(1010 + i * 30, i < (d.gamesAi | 0), '#ff6b57');
+      }
+    } else {
+      ctx.font = '800 72px system-ui, sans-serif';
+      ctx.fillText(T('sb_set1', { n: d.gameNo | 0 }), 980, 146);
     }
+    // temporizador: el icono de cronómetro YA vive en el arte (878-989)
+    const seg = Math.max(0, d.timer | 0);
+    const tTxt = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
+    ctx.fillStyle = '#eaf2f8';
+    let fT = 76;
+    ctx.font = '700 ' + fT + 'px system-ui, sans-serif';
+    while (fT > 40 && ctx.measureText(tTxt).width > 172) {
+      fT -= 2; ctx.font = '700 ' + fT + 'px system-ui, sans-serif';
+    }
+    ctx.fillText(tTxt, 1078, 274);
 
-    ctx.fillStyle = '#c8ced4';
-    // v2.18: el mensaje se auto-ajusta (fuente menor) en vez de recortarse a
-    // ciegas: en el visor los textos largos se salían del marco del panel.
+    // ---------- BANDA INFERIOR: los mensajes del juego ----------
     let msg = d.message || '';
     if (msg.length > 72) msg = msg.slice(0, 71) + '…';
-    let msgFs = 40;
+    let msgFs = 56;
     ctx.font = `500 ${msgFs}px system-ui, sans-serif`;
-    while (msgFs > 22 && ctx.measureText(msg).width > 920) {
+    while (msgFs > 30 && ctx.measureText(msg).width > 1400) {
       msgFs -= 2;
       ctx.font = `500 ${msgFs}px system-ui, sans-serif`;
     }
-    ctx.fillText(msg, 512, 440);
+    ctx.fillStyle = '#f2f4f6';
+    ctx.fillText(msg, 1009, 414);
 
-    // r79 · v2 · ICONO DE PING (calidad de conexión visible, spec §11):
-    // punto de color + ms en la esquina superior derecha del marcador
+    // r79 · ICONO DE PING (calidad de conexión) — cabecera del panel central
     if (typeof d.netPing === 'number' && d.netPing >= 0) {
       const col = d.netPing < 80 ? '#7fb069' : d.netPing < 150 ? '#e8b45a' : '#ff6b57';
-      const txt = d.netPing + ' ms' + (d.netDeg ? ' ·' : '');
       ctx.textAlign = 'right';
       ctx.font = '700 30px system-ui, sans-serif';
       ctx.fillStyle = col;
-      ctx.fillText(txt, 996, 66);
+      ctx.fillText((d.netPing | 0) + ' ms' + (d.netDeg ? ' ·' : ''), 1172, 102);
       ctx.textAlign = 'center';
     }
 
     tex.needsUpdate = true;
   };
 
-  update({ player: 0, ai: 0, server: 'player', message: '', mode: 'match', rally: 0, rallyes: 0, best: 0 });
+  update({ player: 0, ai: 0, server: 'player', message: '', mode: 'match',
+    rally: 0, rallyes: 0, best: 0, timer: 0, bestOf: 0, gameNo: 0,
+    gamesPlayer: 0, gamesAi: 0 });
   return { group, update };
 }
 

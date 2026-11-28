@@ -168,14 +168,25 @@ with sync_playwright() as pw:
           g.menuClick(i, 0); g.drawMenu(); }''', pag)
         # r166 · en headless (software GL ~1 fps) el tick tarda un par de
         # fotogramas de reloj en ocultar: sondeo hasta 4 s (en el visor
-        # real es el siguiente fotograma, 72-90 Hz)
-        for _ in range(8):
-            pg.wait_for_timeout(500)
-            ok2 = pg.evaluate('''() => { const g = window.__PP_GAME;
-              return !(g._uiMallaRecIn && g._uiMallaRecIn.visible) &&
-                !(g._uiMallaPalas && g._uiMallaPalas.visible); }''')
-            if ok2:
-                break
+        # real es el siguiente fotograma, 72-90 Hz).
+        # r167 · Entrena tiene RECURSO PROPIO: allí se sondea palas fuera
+        # Y su recurso VIVO (el crossfade tarda en headless).
+        if nom == 'Entrena':
+            for _ in range(10):
+                pg.wait_for_timeout(500)
+                ok2 = pg.evaluate('''() => { const g = window.__PP_GAME;
+                  return !(g._uiMallaPalas && g._uiMallaPalas.visible) &&
+                    !!(g._uiMallaRecIn && g._uiMallaRecIn.visible); }''')
+                if ok2:
+                    break
+        else:
+            for _ in range(8):
+                pg.wait_for_timeout(500)
+                ok2 = pg.evaluate('''() => { const g = window.__PP_GAME;
+                  return !(g._uiMallaRecIn && g._uiMallaRecIn.visible) &&
+                    !(g._uiMallaPalas && g._uiMallaPalas.visible); }''')
+                if ok2:
+                    break
         pg.wait_for_timeout(200)
         st = pg.evaluate('''(nom2) => { const g = window.__PP_GAME;
           const c = g.menuCanvas.getContext('2d');

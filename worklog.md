@@ -10217,3 +10217,34 @@ por índice y saltaban el hit-test):
   px en su botón + lanzamientos reales + sin cortes es/en peor caso
   -6 px + reposo 0) + captura en download/ + regresión r164/r165/r166 +
   probe_r156 exit 0 + hittest vivo limpio + qa_version 31/31.
+
+## 66 · r168 · 2026-11-28 — MARCADOR NUEVO EN TODAS LAS PARTIDAS
+- EL ARTE MANDA: el panel de TODAS las partidas se viste con el arte
+  marcador.png del dueño (2048×512, plano 3D 2,56×0,64 m, 4:1 exacto).
+  Geometría medida del arte con script (paneles azul 177-779 / centro
+  782-1179 / rojo 1182-1843, huecos de avatar 223-414 y 1606-1797,
+  banda de mensajes y 360-427, cronómetro ya dibujado en el arte).
+- JUGADOR (izquierda): SU marco+avatar en el hueco, SU nombre y bandera
+  (pp_player_name + pp_perfil_v1) y puntos debajo. CENTRO: «SET x / N»
+  + pucks de juegos (oro jugador / rojo rival) y TEMPORIZADOR de partida
+  mm:ss (Rules.matchT0 sellado en startMatch — un punto para todos los
+  modos; repinta 1 vez/s por la clave sucia). RIVAL (derecha): contra la
+  máquina marco básico + avatar ROBOT; en multijugador la FICHA
+  COMPARTIDA del humano — r168 añade el NOMBRE (nm) a hallProfile/
+  onPeerHall junto al pv/av/mc que ya viajaban por hello2 (saneado:
+  12 caracters, sin control chars). La banda inferior lleva los mensajes
+  del juego (rules.message, auto-ajustable) + ping r79.
+- SUPERVIVENCIA: rally actual a la izquierda, RÉCORD a la derecha, título
+  compacto (sb_surv2) y el mismo temporizador.
+- PINTADORES ÚNICOS: _banderaDibuja/_avatarDibuja/_marcoDibuja se mudan
+  a c08 (sbDibujaBandera/sbDibujaAvatar/sbDibujaMarco, exportadas) y los
+  métodos del núcleo delegan — cero duplicados, la página MI PERFIL pinta
+  idéntico. Claves nuevas sb_setof/sb_set1/sb_record/sb_surv2 (es/en).
+- QA: probe_r168 limpio (arte pintado, zorro+oro+XAVIER+ES propios,
+  robot+bronce vs CPU, ficha LUIS·GB·ninja·neón compartida, SET 2 / 3 +
+  pucks, puntos 7-5, temporizador TICA solo — hash cambia en 1,6 s,
+  mensaje en la banda, supervivencia) + captura en download/ +
+  regresión r159 boot + r164/r165/r166 (sondeo endurecido para el
+  recurso propio de Entrena) + r167 + r156 + hittest + qa_version 31/31.
+  El 404 de PAGES-VERSION.txt en local es preexistente ( artefacto del
+  deploy que no vive en dev).

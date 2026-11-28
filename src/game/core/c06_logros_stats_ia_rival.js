@@ -291,6 +291,10 @@ export class Rules {
     // de una partida previa que no se han gastado permanecen»). El árbitro
     // no conoce la pala: solo avisa, el núcleo hace la recogida.
     this.onMatchStart = null;
+    // r168 · TEMPORIZADOR DE PARTIDA: arranque del cronómetro (el
+    // marcador nuevo lo pinta mm:ss en el centro). Los caminos de
+    // arranque pasan por aquí: un solo punto, todos los modos.
+    this.matchT0 = 0;
   }
 
   /** Nombre del oponente para los mensajes (CPU o humano remoto).
@@ -329,6 +333,7 @@ export class Rules {
   }
 
   startMatch(mode) {
+    this.matchT0 = Date.now();   // r168 · arranca el cronómetro del marcador
     // r84 · DUELOS LOCOS: nuevo id de modo — misma puntuación y fin de
     // juego que 'match' (el árbitro no cambia NADA), sólo activa los
     // poderes del núcleo (c12 §DUELOS). Normalizador explícito.

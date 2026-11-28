@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.245-SDK6</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.246-SDK6</span>
     </div>
   </main>
 
@@ -3863,7 +3863,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.6.245-SDK6';
+  const VERSION = '3.6.246-SDK6';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -5629,30 +5629,59 @@ const CONFIG_UI_TEMAS = {
             // tut:go=tutorial
             defecto: 'start',
             imgs: {
+              // r166 · claves = ids EXACTOS del despachador (el hover y
+              // la preselección resuelven rects[.].id aquí): entrenamiento
+              // y escalera ABREN sus cartelas nuevas (page:entrena /
+              // page:escalera) en lugar de lanzar el modo.
               start: 'Jugar/jugar.png',
-              traingo: 'Jugar/entrenamiento.png',
+              'page:entrena': 'Jugar/entrenamiento.png',
               survgo: 'Jugar/supervivencia.png',
-              'escalera:soon': 'Jugar/escalera.png',
+              'page:escalera': 'Jugar/escalera.png',
               'tut:go': 'Jugar/tutorial.png',
             },
           },
           botones: [
-            // r165 · rejilla 2+2+1 (520×130 nativos, centrada: margen 208
-            // por lado) — libera el ancho completo para el recurso gigante.
-            // «Todos lanzarán el modo de juego correspondiente salvo el
-            // modo escalera» (dueño) — escalera: aviso honesto, su
-            // cartela propia llega en la siguiente ronda.
-            { id: 'start', img: 'Jugar/btn_maquina', x: 208, y: 830, w: 520, h: 130,
+            // r166 · BOTONES 600×150 (dueño: «los textos deben entrar sin
+            // cortes… espacio suficiente para tener sangre en todo su
+            // perímetro; si es preciso agranda la cartela y todos sus
+            // elementos»): 600×150 mantiene el 4:1 nativo del arte
+            // (512×128, cero distorsión); tx y techo de fuente escalan
+            // con el ancho (painter). Rejilla 2+2+1: x 128/744/436,
+            // filas 830/996/1162. «El botón Escalera de Campeonato y el
+            // de entrenamiento nos llevan a sus respectivas nuevas
+            // cartelas» (dueño) — page:escalera / page:entrena.
+            { id: 'start', img: 'Jugar/btn_maquina', x: 128, y: 830, w: 600, h: 150,
               etiquetaKey: 'jug_maquina', tx: 150, f: 40 },
-            { id: 'traingo', img: 'Jugar/btn_entrenamiento', x: 744, y: 830, w: 520, h: 130,
+            { id: 'page:entrena', img: 'Jugar/btn_entrenamiento', x: 744, y: 830, w: 600, h: 150,
               etiquetaKey: 'jug_entrena', tx: 150, f: 40 },
-            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 208, y: 978, w: 520, h: 130,
+            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 128, y: 996, w: 600, h: 150,
               etiquetaKey: 'sec_surv', tx: 150, f: 40 },
-            { id: 'escalera:soon', img: 'Jugar/btn_escalera', x: 744, y: 978, w: 520, h: 130,
+            { id: 'page:escalera', img: 'Jugar/btn_escalera', x: 744, y: 996, w: 600, h: 150,
               etiquetaKey: 'jug_escalera', tx: 150, f: 40 },
-            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 476, y: 1126, w: 520, h: 130,
+            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 436, y: 1162, w: 600, h: 150,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
           ],
+        },
+        // r166 · CARTELAS NUEVAS (encargo del dueño): ESCALERA DE
+        // CAMPEONATO y ENTRENAMIENTO — vacías por ahora, sólo título con
+        // diseño + botón de volver (que regresa a la cartela de Jugar,
+        // de donde se viene). El contenido de cada una llega en las
+        // siguientes rondas.
+        Escalera: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          tituloKey: 'jug_escalera',
+          atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
+            id: 'page:jugar' },
+        },
+        Entrena: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          tituloKey: 'jug_entrena',
+          atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
+            id: 'page:jugar' },
         },
       },
     },
@@ -25975,8 +26004,14 @@ class PingPongGame {
       CONFIG_SECCIONES.lados[this.menuPage]) || CONFIG_SECCIONES.defaultLados;
     // r163 · la cartela manda el montaje en main Y jugar (panela C
     // única); sin arte, los lados legado de CONFIG_SECCIONES.
+    // r166 · + las cartelas nuevas ESCALERA y ENTRENAMIENTO: con la
+    // cartela, SIN concha ni mapa legado (el page:main/lang:es/lang:en
+    // de la concha desplazaba los índices y se veía bajo el fondo
+    // semitransparente — mismo arreglo r163c de Jugar).
     const _uiNom = this.menuPage === 'main' ? 'Main'
-      : this.menuPage === 'jugar' ? 'Jugar' : null;
+      : this.menuPage === 'jugar' ? 'Jugar'
+      : this.menuPage === 'escalera' ? 'Escalera'
+      : this.menuPage === 'entrena' ? 'Entrena' : null;
     const uiCart = _uiNom ? this._uiCartelaDef(_uiNom) : null;
     this._menuArco(uiCart && this._uiModo(_uiNom)
       ? (uiCart.lados || ['C']) : ladosPag);
@@ -26248,6 +26283,22 @@ class PingPongGame {
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);   // r96 · tooltip del control apuntado
       this._menuTexSube();
+      return;
+    }
+    // r166 · CARTELAS NUEVAS ESCALERA / ENTRENAMIENTO (encargo del
+    // dueño: vacías, con título con diseño y volver → la cartela de
+    // Jugar). Si el arte no llegara, regresa a la cartela de Jugar (de
+    // donde se viene) en vez de pintar un legacy que no existe.
+    if (this.menuPage === 'escalera' || this.menuPage === 'entrena') {
+      const nomC = this.menuPage === 'escalera' ? 'Escalera' : 'Entrena';
+      if (this._uiModo(nomC) && this._uiCartela(nomC, rects)) {
+        this.menuRects = rects;
+        this._menuState = this.rules.state;
+        this._menuTexSube();
+        return;
+      }
+      this.menuPage = 'jugar';
+      this.drawMenu();
       return;
     }
     // v2.110 · páginas del HUB: CAMPEONATOS y AJUSTES
@@ -27404,7 +27455,9 @@ class PingPongGame {
   _uiArteLlego() {
     if (!this.menuOpen) return;
     const pag = this.menuPage === 'main' ? 'Main'
-      : this.menuPage === 'jugar' ? 'Jugar' : null;
+      : this.menuPage === 'jugar' ? 'Jugar'
+      : this.menuPage === 'escalera' ? 'Escalera'
+      : this.menuPage === 'entrena' ? 'Entrena' : null;
     if (!pag) return;
     if (this._uiCartelaLista(pag)) {
       if (this._uiModoVals[pag] === false &&
@@ -27561,28 +27614,24 @@ class PingPongGame {
       if (img) c.drawImage(img, ox + b.x, b.y, b.w, b.h);
       const lbl = b.etiquetaKey ? T(b.etiquetaKey) : (b.etiqueta || '');
       if (lbl) {
-        // r165 · MAQUETACIÓN (dueño: «bien maquetados, dentro del botón,
-        // sin solapar el diseño»): la fuente arranca en min(f,40) y baja
-        // SOLO hasta 22 px (legible en VR); si aún no cabe, ELIPSIS —
-        // jamás sale del botón. Margen derecho 26 px respeta el diseño.
-        let fUI = Math.min(b.f || 48, 40);
-        const txI = b.tx || 150;
-        const txMax = b.w - txI - 26;
+        // r166 · SIN CORTES (dueño: «los textos deben entrar sin cortes
+        // dentro de los botones… sangre en todo su perímetro; si es
+        // preciso agranda la cartela y todos sus elementos»): tx y techo
+        // de fuente ESCALAN con el ancho real del botón (referencia 520),
+        // la sangre derecha es de 30 px, el suelo baja a 16 px y la
+        // elipsis se RETIRA — el rótulo se pinta SIEMPRE completo.
+        const kE = b.w / 520;
+        let fUI = Math.min((b.f || 48) * kE, 40 * kE);
+        const txI = Math.round((b.tx || 150) * kE);
+        const txMax = b.w - txI - 30;
         c.textAlign = 'left';
         c.textBaseline = 'middle';
         c.font = '800 ' + fUI + 'px system-ui, sans-serif';
-        while (fUI > 22 && c.measureText(lbl).width > txMax) {
+        while (fUI > 16 && c.measureText(lbl).width > txMax) {
           fUI -= 2;
           c.font = '800 ' + fUI + 'px system-ui, sans-serif';
         }
-        let show = lbl;
-        if (c.measureText(show).width > txMax) {
-          while (show.length > 1 &&
-              c.measureText(show + '…').width > txMax) {
-            show = show.slice(0, -1);
-          }
-          show += '…';
-        }
+        const show = lbl;
         // r165 · TEXTO SIEMPRE BLANCO (dueño: «cuando se seleccione que
         // el texto no cambie de color») — la sombra navy da la lectura
         // sobre el oro del _on sin cambiar el color del rótulo.
@@ -27620,7 +27669,7 @@ class PingPongGame {
         if (hovA) c.restore();
       }
       rects.push(this._mapRect({ x: ox + A.x, y: A.y, w: A.d, h: A.d,
-        id: 'page:main' }));
+        id: A.id || 'page:main' }));
     }
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
@@ -27736,12 +27785,33 @@ class PingPongGame {
    *  de mallas: cero repintados de lienzo. */
   _uiVivasTick(ahora) {
     const mC = this._menuPanelaDe && this._menuPanelaDe.C;
-    if (!mC || !mC.visible || !this.menuOpen) return;
-    const pag = this.menuPage === 'main' ? 'Main'
-      : this.menuPage === 'jugar' ? 'Jugar' : null;
+    // r166 · LOS RECURSOS VIVOS SÓLO VIVEN EN SU CARTELA (dueño: «deben
+    // desaparecer una vez se pulsa sobre el botón correspondiente… se
+    // vuelven a invocar al abrir la cartela… las palas del menú principal
+    // siguen presentes al entrar dentro de otra cartela»): el tick ya NO
+    // retorna sin ocultar — con el menú cerrado (modo lanzado) o fuera de
+    // una cartela con recurso, TODAS las mallas se esconden al instante.
+    const pag = (mC && mC.visible && this.menuOpen)
+      ? (this.menuPage === 'main' ? 'Main'
+        : this.menuPage === 'jugar' ? 'Jugar'
+        : this.menuPage === 'escalera' ? 'Escalera'
+        : this.menuPage === 'entrena' ? 'Entrena' : null)
+      : null;
     const def = (pag && this._uiModoVals[pag]) ? this._uiCartelaDef(pag)
       : null;
-    if (!def) return;
+    if (!def) {
+      if (this._uiMallaPalas && this._uiMallaPalas.visible) {
+        this._uiMallaPalas.visible = false;
+      }
+      if (this._uiMallaRecIn) {
+        if (this._uiMallaRecIn.visible) this._uiMallaRecIn.visible = false;
+        this._uiMallaRecIn.material.opacity = 0;   // re-entrada con fade
+      }
+      if (this._uiMallaRecOut && this._uiMallaRecOut.visible) {
+        this._uiMallaRecOut.visible = false;
+      }
+      return;
+    }
     const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
     const base = (tema && tema.base) || 'assets/ui/UI_Default/';
     const mX = mC.userData.panela.anchoM / mC.userData.panela.w;
@@ -27779,7 +27849,10 @@ class PingPongGame {
           this._uiMallaRecIn = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
         }
         const mi = this._uiMallaRecIn;
-        if (mi.material.map !== texIn) {
+        // r166 · «se vuelven a invocar al abrir la cartela en función del
+        // estado del botón»: si la malla vino oculta, la entrada se
+        // re-arma con el crossfade de siempre (sólo 1 recurso a la vez).
+        if (mi.material.map !== texIn || !mi.visible) {
           if (!this._uiMallaRecOut) {
             this._uiMallaRecOut = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
           }
@@ -30781,6 +30854,7 @@ class PingPongGame {
             arg === 'rankini' || arg === 'rankme' || arg === 'multi' ||
             arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' ||
             arg === 'jugar' || arg === 'perfil' || arg === 'perfil_edit' ||   // r156 · MI PERFIL + JUGAR
+            arg === 'escalera' || arg === 'entrena' ||   // r166 · cartelas del modo ESCALERA y ENTRENAMIENTO
             arg === 'optsJuego' || arg === 'optsSala' || arg === 'optsSonido' ||
             arg === 'optsVisual' || arg === 'optsRendi' ||
             arg === 'optsPala' ||

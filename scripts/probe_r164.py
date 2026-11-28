@@ -87,7 +87,7 @@ with sync_playwright() as pw:
         MAL.append('Jugar repinta en reposo (%d llamadas / 2 s) — glitch' % n2)
 
     r4 = pg.evaluate('''() => { const g = window.__PP_GAME;
-      const i = (g.menuRects || []).findIndex(x => x.id === 'traingo');
+      const i = (g.menuRects || []).findIndex(x => x.id === 'page:entrena');
       g.menuHover = [i, -1];
       g._uiJugarResuelve();
       const mi = g._uiMallaRecIn, mo = g._uiMallaRecOut;
@@ -100,7 +100,7 @@ with sync_playwright() as pw:
       return { op1: +mi.material.opacity.toFixed(2),
                outApagada: !(mo && mo.visible) }; }''')
     print('4 crossfade:', r4, '→ tras 600 ms:', r4b)
-    if r4.get('sel') != 'traingo' or not r4.get('inMap'):
+    if r4.get('sel') != 'page:entrena' or not r4.get('inMap'):
         MAL.append('el evento de selección no armó el fade: %s' % r4)
     if r4b.get('op1') < 0.95 or not r4b.get('outApagada'):
         MAL.append('el crossfade no completa en mallas: %s' % r4b)

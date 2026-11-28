@@ -95,18 +95,20 @@ with sync_playwright() as pw:
     rects = pg.evaluate('''() => { const g = window.__PP_GAME;
       const f = (id) => (g.menuRects || []).find(x => x.id === id);
       return { start: f('start'), atras: f('page:main'),
-               tut: f('tut:go'), esc: f('escalera:soon') }; }''')
+               tut: f('tut:go'), esc: f('page:escalera') }; }''')
     rS = rects['start']
     print('rects:', {k: (v and (v['x'], v['y'], v['w'], v['h']))
                      for k, v in rects.items()})
     if not rS or not rects['atras'] or not rects['tut'] or not rects['esc']:
         MAL.append('faltan rects de la rejilla/atras: %s' % rects)
-    if rS and abs(rS['x'] - 1320) > 2 or rS and abs(rS['y'] - 830) > 2:
-        MAL.append('la rejilla 2+2+1 no está donde debe: start=%s' % rS)
+    # r166 · botones 600×150 en x 128 (+ox 1112 → 1240)
+    if rS and (abs(rS['x'] - 1240) > 2 or abs(rS['y'] - 830) > 2 or
+               rS['w'] != 600 or rS['h'] != 150):
+        MAL.append('los botones 600×150 no están donde deben: start=%s' % rS)
     # solapes: ninguna caja de la rejilla pisa otra ni el recurso
     sol = pg.evaluate('''() => { const g = window.__PP_GAME;
       const bs = (g.menuRects || []).filter(x =>
-        ['start','traingo','survgo','escalera:soon','tut:go'].includes(x.id));
+        ['start','page:entrena','survgo','page:escalera','tut:go'].includes(x.id));
       const R = { x: 1112 + 116, y: 170, w: 1240, h: 620 };
       const pisa = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w &&
                             a.y < b.y + b.h && b.y < a.y + a.h;
@@ -132,7 +134,7 @@ with sync_playwright() as pw:
           if (d[i] > 235 && d[i+1] > 235 && d[i+2] > 235) n++;
         return n; };
       const conOn = blancos();               // start seleccionado (_on)
-      const iTr = (g.menuRects || []).findIndex(x => x.id === 'traingo');
+      const iTr = (g.menuRects || []).findIndex(x => x.id === 'page:entrena');
       g.menuHover = [iTr, -1]; g._uiJugarResuelve(); g.drawMenu();
       const sinOn = blancos();               // start en estado base
       g.menuHover = [-1, -1]; g._uiJugarResuelve(); g.drawMenu();

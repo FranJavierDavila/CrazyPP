@@ -10169,3 +10169,31 @@ por índice y saltaban el hit-test):
   probe_r164 limpio (regresión de comodidad) + probe_r156 exit 0 +
   hittest vivo limpio + qa_version 31/31 · golden 42a59aed
   (3.6.245-SDK6).
+
+## 64 · r166 · 2026-11-28 — LA CARTELA MANDA (5 puntos del dueño)
+1 · RECURSOS VIVOS SÓLO EN SU CARTELA: el _uiVivasTick ya NO retorna sin
+   ocultar — con el menú cerrado (modo lanzado) o fuera de una cartela
+   con recurso, TODAS las mallas se esconden al instante (bug del dueño:
+   «las palas del menú principal siguen presentes al entrar dentro de
+   otra cartela»); al abrir la cartela se re-invocan según el estado del
+   botón (crossfade re-armado, 1 recurso a la vez). Probe: main palas
+   vivas → jugar palas muertas/recurso vivo → escalera TODO muerto →
+   cerrado TODO muerto → reabierto palas vivas.
+2 · TEXTOS SIN CORTES con sangre en todo su perímetro: botones de Jugar
+   600×150 (4:1 nativo del arte 512×128, cero distorsión), tx y techo de
+   fuente ESCALAN con el ancho (referencia 520), sangre derecha 30 px,
+   suelo de fuente 16 px y ELIPSIS RETIRADA — el rótulo sale SIEMPRE
+   completo (probe: los 5 rótulos es/en caben con la fuente viva, peor
+   caso -5 px; 0 píxeles fuera del botón).
+3 · CARTELAS NUEVAS ESCALERA DE CAMPEONATO y ENTRENAMIENTO: vacías (con
+   su contenido en rondas siguientes), título con diseño + volver
+   (page:jugar); los botones de la cartela Jugar navegan a ellas
+   (page:escalera / page:entrena) en vez de lanzar el modo.
+4 · r163c GENERALIZADO: _uiNom incluye Escalera/Entrena — con cartela,
+   SIN concha ni mapa legado (el page:main/lang:es/lang:en de la concha
+   desplazaba los índices y se veía bajo el fondo semitransparente).
+5 · El volver respeta el id del def (A.id || 'page:main').
+- QA: probe_r166 limpio (confinamiento + sin cortes + cartelas nuevas +
+  reposo 0 repintados) + capturas en download/ (Jugar 600×150 y
+  Escalera) + probe_r164/r165 limpios + probe_r156 exit 0 + hittest vivo
+  limpio + qa_version 31/31 · golden bccc3676 (3.6.246-SDK6).

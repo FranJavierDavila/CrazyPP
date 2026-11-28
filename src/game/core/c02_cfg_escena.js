@@ -1129,30 +1129,59 @@ export const CONFIG_UI_TEMAS = {
             // tut:go=tutorial
             defecto: 'start',
             imgs: {
+              // r166 · claves = ids EXACTOS del despachador (el hover y
+              // la preselección resuelven rects[.].id aquí): entrenamiento
+              // y escalera ABREN sus cartelas nuevas (page:entrena /
+              // page:escalera) en lugar de lanzar el modo.
               start: 'Jugar/jugar.png',
-              traingo: 'Jugar/entrenamiento.png',
+              'page:entrena': 'Jugar/entrenamiento.png',
               survgo: 'Jugar/supervivencia.png',
-              'escalera:soon': 'Jugar/escalera.png',
+              'page:escalera': 'Jugar/escalera.png',
               'tut:go': 'Jugar/tutorial.png',
             },
           },
           botones: [
-            // r165 · rejilla 2+2+1 (520×130 nativos, centrada: margen 208
-            // por lado) — libera el ancho completo para el recurso gigante.
-            // «Todos lanzarán el modo de juego correspondiente salvo el
-            // modo escalera» (dueño) — escalera: aviso honesto, su
-            // cartela propia llega en la siguiente ronda.
-            { id: 'start', img: 'Jugar/btn_maquina', x: 208, y: 830, w: 520, h: 130,
+            // r166 · BOTONES 600×150 (dueño: «los textos deben entrar sin
+            // cortes… espacio suficiente para tener sangre en todo su
+            // perímetro; si es preciso agranda la cartela y todos sus
+            // elementos»): 600×150 mantiene el 4:1 nativo del arte
+            // (512×128, cero distorsión); tx y techo de fuente escalan
+            // con el ancho (painter). Rejilla 2+2+1: x 128/744/436,
+            // filas 830/996/1162. «El botón Escalera de Campeonato y el
+            // de entrenamiento nos llevan a sus respectivas nuevas
+            // cartelas» (dueño) — page:escalera / page:entrena.
+            { id: 'start', img: 'Jugar/btn_maquina', x: 128, y: 830, w: 600, h: 150,
               etiquetaKey: 'jug_maquina', tx: 150, f: 40 },
-            { id: 'traingo', img: 'Jugar/btn_entrenamiento', x: 744, y: 830, w: 520, h: 130,
+            { id: 'page:entrena', img: 'Jugar/btn_entrenamiento', x: 744, y: 830, w: 600, h: 150,
               etiquetaKey: 'jug_entrena', tx: 150, f: 40 },
-            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 208, y: 978, w: 520, h: 130,
+            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 128, y: 996, w: 600, h: 150,
               etiquetaKey: 'sec_surv', tx: 150, f: 40 },
-            { id: 'escalera:soon', img: 'Jugar/btn_escalera', x: 744, y: 978, w: 520, h: 130,
+            { id: 'page:escalera', img: 'Jugar/btn_escalera', x: 744, y: 996, w: 600, h: 150,
               etiquetaKey: 'jug_escalera', tx: 150, f: 40 },
-            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 476, y: 1126, w: 520, h: 130,
+            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 436, y: 1162, w: 600, h: 150,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
           ],
+        },
+        // r166 · CARTELAS NUEVAS (encargo del dueño): ESCALERA DE
+        // CAMPEONATO y ENTRENAMIENTO — vacías por ahora, sólo título con
+        // diseño + botón de volver (que regresa a la cartela de Jugar,
+        // de donde se viene). El contenido de cada una llega en las
+        // siguientes rondas.
+        Escalera: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          tituloKey: 'jug_escalera',
+          atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
+            id: 'page:jugar' },
+        },
+        Entrena: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          tituloKey: 'jug_entrena',
+          atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
+            id: 'page:jugar' },
         },
       },
     },

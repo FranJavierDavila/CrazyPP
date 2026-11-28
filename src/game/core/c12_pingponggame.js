@@ -3290,8 +3290,14 @@ export class PingPongGame {
       CONFIG_SECCIONES.lados[this.menuPage]) || CONFIG_SECCIONES.defaultLados;
     // r163 · la cartela manda el montaje en main Y jugar (panela C
     // única); sin arte, los lados legado de CONFIG_SECCIONES.
+    // r166 · + las cartelas nuevas ESCALERA y ENTRENAMIENTO: con la
+    // cartela, SIN concha ni mapa legado (el page:main/lang:es/lang:en
+    // de la concha desplazaba los índices y se veía bajo el fondo
+    // semitransparente — mismo arreglo r163c de Jugar).
     const _uiNom = this.menuPage === 'main' ? 'Main'
-      : this.menuPage === 'jugar' ? 'Jugar' : null;
+      : this.menuPage === 'jugar' ? 'Jugar'
+      : this.menuPage === 'escalera' ? 'Escalera'
+      : this.menuPage === 'entrena' ? 'Entrena' : null;
     const uiCart = _uiNom ? this._uiCartelaDef(_uiNom) : null;
     this._menuArco(uiCart && this._uiModo(_uiNom)
       ? (uiCart.lados || ['C']) : ladosPag);
@@ -3563,6 +3569,22 @@ export class PingPongGame {
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);   // r96 · tooltip del control apuntado
       this._menuTexSube();
+      return;
+    }
+    // r166 · CARTELAS NUEVAS ESCALERA / ENTRENAMIENTO (encargo del
+    // dueño: vacías, con título con diseño y volver → la cartela de
+    // Jugar). Si el arte no llegara, regresa a la cartela de Jugar (de
+    // donde se viene) en vez de pintar un legacy que no existe.
+    if (this.menuPage === 'escalera' || this.menuPage === 'entrena') {
+      const nomC = this.menuPage === 'escalera' ? 'Escalera' : 'Entrena';
+      if (this._uiModo(nomC) && this._uiCartela(nomC, rects)) {
+        this.menuRects = rects;
+        this._menuState = this.rules.state;
+        this._menuTexSube();
+        return;
+      }
+      this.menuPage = 'jugar';
+      this.drawMenu();
       return;
     }
     // v2.110 · páginas del HUB: CAMPEONATOS y AJUSTES
@@ -4719,7 +4741,9 @@ export class PingPongGame {
   _uiArteLlego() {
     if (!this.menuOpen) return;
     const pag = this.menuPage === 'main' ? 'Main'
-      : this.menuPage === 'jugar' ? 'Jugar' : null;
+      : this.menuPage === 'jugar' ? 'Jugar'
+      : this.menuPage === 'escalera' ? 'Escalera'
+      : this.menuPage === 'entrena' ? 'Entrena' : null;
     if (!pag) return;
     if (this._uiCartelaLista(pag)) {
       if (this._uiModoVals[pag] === false &&
@@ -4876,28 +4900,24 @@ export class PingPongGame {
       if (img) c.drawImage(img, ox + b.x, b.y, b.w, b.h);
       const lbl = b.etiquetaKey ? T(b.etiquetaKey) : (b.etiqueta || '');
       if (lbl) {
-        // r165 · MAQUETACIÓN (dueño: «bien maquetados, dentro del botón,
-        // sin solapar el diseño»): la fuente arranca en min(f,40) y baja
-        // SOLO hasta 22 px (legible en VR); si aún no cabe, ELIPSIS —
-        // jamás sale del botón. Margen derecho 26 px respeta el diseño.
-        let fUI = Math.min(b.f || 48, 40);
-        const txI = b.tx || 150;
-        const txMax = b.w - txI - 26;
+        // r166 · SIN CORTES (dueño: «los textos deben entrar sin cortes
+        // dentro de los botones… sangre en todo su perímetro; si es
+        // preciso agranda la cartela y todos sus elementos»): tx y techo
+        // de fuente ESCALAN con el ancho real del botón (referencia 520),
+        // la sangre derecha es de 30 px, el suelo baja a 16 px y la
+        // elipsis se RETIRA — el rótulo se pinta SIEMPRE completo.
+        const kE = b.w / 520;
+        let fUI = Math.min((b.f || 48) * kE, 40 * kE);
+        const txI = Math.round((b.tx || 150) * kE);
+        const txMax = b.w - txI - 30;
         c.textAlign = 'left';
         c.textBaseline = 'middle';
         c.font = '800 ' + fUI + 'px system-ui, sans-serif';
-        while (fUI > 22 && c.measureText(lbl).width > txMax) {
+        while (fUI > 16 && c.measureText(lbl).width > txMax) {
           fUI -= 2;
           c.font = '800 ' + fUI + 'px system-ui, sans-serif';
         }
-        let show = lbl;
-        if (c.measureText(show).width > txMax) {
-          while (show.length > 1 &&
-              c.measureText(show + '…').width > txMax) {
-            show = show.slice(0, -1);
-          }
-          show += '…';
-        }
+        const show = lbl;
         // r165 · TEXTO SIEMPRE BLANCO (dueño: «cuando se seleccione que
         // el texto no cambie de color») — la sombra navy da la lectura
         // sobre el oro del _on sin cambiar el color del rótulo.
@@ -4935,7 +4955,7 @@ export class PingPongGame {
         if (hovA) c.restore();
       }
       rects.push(this._mapRect({ x: ox + A.x, y: A.y, w: A.d, h: A.d,
-        id: 'page:main' }));
+        id: A.id || 'page:main' }));
     }
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
@@ -5051,12 +5071,33 @@ export class PingPongGame {
    *  de mallas: cero repintados de lienzo. */
   _uiVivasTick(ahora) {
     const mC = this._menuPanelaDe && this._menuPanelaDe.C;
-    if (!mC || !mC.visible || !this.menuOpen) return;
-    const pag = this.menuPage === 'main' ? 'Main'
-      : this.menuPage === 'jugar' ? 'Jugar' : null;
+    // r166 · LOS RECURSOS VIVOS SÓLO VIVEN EN SU CARTELA (dueño: «deben
+    // desaparecer una vez se pulsa sobre el botón correspondiente… se
+    // vuelven a invocar al abrir la cartela… las palas del menú principal
+    // siguen presentes al entrar dentro de otra cartela»): el tick ya NO
+    // retorna sin ocultar — con el menú cerrado (modo lanzado) o fuera de
+    // una cartela con recurso, TODAS las mallas se esconden al instante.
+    const pag = (mC && mC.visible && this.menuOpen)
+      ? (this.menuPage === 'main' ? 'Main'
+        : this.menuPage === 'jugar' ? 'Jugar'
+        : this.menuPage === 'escalera' ? 'Escalera'
+        : this.menuPage === 'entrena' ? 'Entrena' : null)
+      : null;
     const def = (pag && this._uiModoVals[pag]) ? this._uiCartelaDef(pag)
       : null;
-    if (!def) return;
+    if (!def) {
+      if (this._uiMallaPalas && this._uiMallaPalas.visible) {
+        this._uiMallaPalas.visible = false;
+      }
+      if (this._uiMallaRecIn) {
+        if (this._uiMallaRecIn.visible) this._uiMallaRecIn.visible = false;
+        this._uiMallaRecIn.material.opacity = 0;   // re-entrada con fade
+      }
+      if (this._uiMallaRecOut && this._uiMallaRecOut.visible) {
+        this._uiMallaRecOut.visible = false;
+      }
+      return;
+    }
     const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
     const base = (tema && tema.base) || 'assets/ui/UI_Default/';
     const mX = mC.userData.panela.anchoM / mC.userData.panela.w;
@@ -5094,7 +5135,10 @@ export class PingPongGame {
           this._uiMallaRecIn = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
         }
         const mi = this._uiMallaRecIn;
-        if (mi.material.map !== texIn) {
+        // r166 · «se vuelven a invocar al abrir la cartela en función del
+        // estado del botón»: si la malla vino oculta, la entrada se
+        // re-arma con el crossfade de siempre (sólo 1 recurso a la vez).
+        if (mi.material.map !== texIn || !mi.visible) {
           if (!this._uiMallaRecOut) {
             this._uiMallaRecOut = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
           }
@@ -8096,6 +8140,7 @@ export class PingPongGame {
             arg === 'rankini' || arg === 'rankme' || arg === 'multi' ||
             arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' ||
             arg === 'jugar' || arg === 'perfil' || arg === 'perfil_edit' ||   // r156 · MI PERFIL + JUGAR
+            arg === 'escalera' || arg === 'entrena' ||   // r166 · cartelas del modo ESCALERA y ENTRENAMIENTO
             arg === 'optsJuego' || arg === 'optsSala' || arg === 'optsSonido' ||
             arg === 'optsVisual' || arg === 'optsRendi' ||
             arg === 'optsPala' ||

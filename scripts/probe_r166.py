@@ -200,7 +200,9 @@ with sync_playwright() as pw:
             MAL.append('la página %s no navegó: %s' % (pag, st['pag']))
         if not st['atras'] or st['oro'] < 40:
             MAL.append('la cartela %s sin título/volver: %s' % (nom, st))
-        if st['palas'] or st['rec']:
+        # r167 · Entrena tiene RECURSO PROPIO: rec True es lo correcto allí
+        rec_ok = st['rec'] if nom == 'Entrena' else not st['rec']
+        if st['palas'] or not rec_ok:
             MAL.append('recursos vivos fuera de su cartela en %s' % nom)
         if nom == 'Escalera':
             cap_esc = pg.evaluate(

@@ -1180,6 +1180,30 @@ export const CONFIG_UI_TEMAS = {
           lados: ['C'],
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_entrena',
+          // r167 · RECURSO PROPIO del apartado (el arte de entrenamiento
+          // que ya vivía en la cartela Jugar) + DEBAJO los 6 BOTONES del
+          // entrenamiento.zip del dueño, con los NOMBRES DE LOS
+          // ORIGINALES y los IDS ORIGINALES del hub (trv3:area:* navegan
+          // a su área; trv3:semana lanza el reto — módulo __PP_TRAIN).
+          // Rejilla 2×3 de 600×150 (mismas filas que la cartela Jugar:
+          // y 830/996/1162, x 128/744).
+          recurso: { x: 116, y: 170, w: 1240, h: 620,
+            imgs: { defecto: 'Jugar/entrenamiento.png' },
+            defecto: 'defecto', vaiven: 14 },
+          botones: [
+            { id: 'trv3:area:dir', img: 'Entrena/btn_direccion', x: 128, y: 830, w: 600, h: 150,
+              etiquetaKey: 'a_dir', tx: 150, f: 40 },
+            { id: 'trv3:area:alt', img: 'Entrena/btn_altura', x: 744, y: 830, w: 600, h: 150,
+              etiquetaKey: 'a_alt', tx: 150, f: 40 },
+            { id: 'trv3:area:spin', img: 'Entrena/btn_efecto', x: 128, y: 996, w: 600, h: 150,
+              etiquetaKey: 'a_spin', tx: 150, f: 40 },
+            { id: 'trv3:area:saque', img: 'Entrena/btn_saque', x: 744, y: 996, w: 600, h: 150,
+              etiquetaKey: 'a_saq', tx: 150, f: 40 },
+            { id: 'trv3:area:rit', img: 'Entrena/btn_ritmo', x: 128, y: 1162, w: 600, h: 150,
+              etiquetaKey: 'a_rit', tx: 150, f: 40 },
+            { id: 'trv3:semana', img: 'Entrena/btn_reto_semanal', x: 744, y: 1162, w: 600, h: 150,
+              etiquetaKey: 'semana_t', tx: 150, f: 40 },
+          ],
           atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
         },

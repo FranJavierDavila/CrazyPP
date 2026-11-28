@@ -5129,7 +5129,11 @@ export class PingPongGame {
     const R = def.recurso;
     if (R) {
       if (!this._uiJugarSel) this._uiJugarSel = R.defecto;
-      const texIn = this._uiVivaTex(base + this._uiK(R.imgs[this._uiJugarSel]));
+      // r167 · RECURSO ESTÁTICO (cartela Entrena): la selección puede
+      // venir de la cartela Jugar (_uiJugarSel='start') y este recurso
+      // no la tiene — cae a su imagen defecto (1 recurso a la vez igual).
+      const selR = R.imgs[this._uiJugarSel] ? this._uiJugarSel : R.defecto;
+      const texIn = this._uiVivaTex(base + this._uiK(R.imgs[selR]));
       if (texIn) {
         if (!this._uiMallaRecIn) {
           this._uiMallaRecIn = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);

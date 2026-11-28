@@ -10197,3 +10197,23 @@ por índice y saltaban el hit-test):
   reposo 0 repintados) + capturas en download/ (Jugar 600×150 y
   Escalera) + probe_r164/r165 limpios + probe_r156 exit 0 + hittest vivo
   limpio + qa_version 31/31 · golden bccc3676 (3.6.246-SDK6).
+
+## 65 · r167 · 2026-11-28 — LA CARTELA DE ENTRENAMIENTO SE VESTE
+- RECURSO PROPIO: la cartela Entrena muestra el arte de entrenamiento
+  (el mismo que ya vivía en la cartela Jugar) como recurso vivo 1240×620
+  con vaivén — el tick admite recursos ESTÁTICOS (imgs con un único
+  defecto: si la selección actual no existe en este recurso, cae a él).
+- 6 BOTONES DEL ZIP (entrenamiento.zip del dueño) DEBAJO del recurso,
+  en rejilla 2×3 de 600×150 (mismas filas que Jugar: y 830/996/1162):
+  DIRECCIÓN/ALTURA/EFECTO/SAQUE/RITMO (a_dir…a_rit) + RETO DE LA SEMANA
+  (semana_t, añadido a c00 es/en con los valores r118). Arte en
+  UI_Default/Entrena/ con las 4 variantes r161 (base/_on/_en/_on_en).
+- IDS ORIGINALES: trv3:area:dir/alt/spin/saque/rit + trv3:semana — el
+  despachador trv3 del módulo __PP_TRAIN los entiende desde cualquier
+  página: las áreas navegan a su página (trainarea, flujo del hub) y el
+  reto semanal cierra el menú y lanza su modo (probe: los dos caminos
+  verificados con clicks reales).
+- QA: probe_r167 limpio (recurso vivo + ids exactos + rótulos 2100-4300
+  px en su botón + lanzamientos reales + sin cortes es/en peor caso
+  -6 px + reposo 0) + captura en download/ + regresión r164/r165/r166 +
+  probe_r156 exit 0 + hittest vivo limpio + qa_version 31/31.

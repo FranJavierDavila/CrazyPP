@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.6.210-SDK6, fase 188 · OLA 3: C2 separa los recursos del HTML — el artefacto baja de 12,5 MB a 2856537 B)
-1fa6cf8c125224e5cae2d2b039f45397d1df0a7ce411ae50838975743fa031fb
+# SHA256 del game.html que produjo esta división (3.6.255-SDK6, fase 188 · PORTADA CLÁSICA EN LA RAÍZ (LANDING) + ENTRADA VR EN UN TOQUE ?vr=1 (r152); sello actualizado
+425cf6e775de7c0fe8186b0854f226537a74887d260a10dc7bfd9c2d520b5d16

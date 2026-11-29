@@ -5189,9 +5189,12 @@ export class PingPongGame {
       // sobre Carrera_*_open.png) — los textos salen en x 300 y su
       // ventana cierra en 910, antes del primer hueco de avatar (920).
       // r174 · «mismo tamaño en las tres líneas y Rival 3 DENTRO del
-      // bloque»: fs 31 uniforme y baselines 132/170/208 del arte — la
+      // bloque»: fs uniforme y baselines 132/170/208 del arte — la
       // 3ª línea (208 + descendente ≈ 216) queda dentro del panel del
       // bloque (termina ≈224) y ya no lo solapa.
+      // r175 · «un poco más pequeños para que respiren»: fs 27 en las
+      // tres líneas (antes 31), MISMAS baselines — el aire entre líneas
+      // crece y Rival 3 sigue dentro del bloque con margen sobrado.
       const maxT = (910 - 300) * s;
       while (fT > 24 && c.measureText(tit).width > maxT) {
         fT -= 2;
@@ -5199,7 +5202,7 @@ export class PingPongGame {
       }
       c.fillText(tit, bx + 300 * s, by + 88 * s);
       const maxL = (910 - 300) * s;
-      let fL = Math.round(31 * s);
+      let fL = Math.round(27 * s);
       c.font = '700 ' + fL + 'px system-ui, sans-serif';
       // un rebaje común: la línea más larga manda (mismo tamaño las 3)
       const lineas = [1, 2, 3].map((n, j) => {
@@ -10342,9 +10345,12 @@ export class PingPongGame {
     const y = 300;
     // avatar + marco — la BANDERITA del país va PEGADA al retrato
     // (petición del dueño r157: «aparecerá al lado de la foto del avatar
-    // y de su marco»), con el nombre a su derecha
+    // y de su marco»), con el nombre a su derecha. r175 · el marco
+    // ENVUELVE al avatar: busto primero y al radio del hueco del anillo
+    // (antes el avatar tapaba la banda interior del marco).
+    this._avatarDibuja(c, x0 + 130, y + 128,
+      sbRadioAvatarEnMarco(pf.marco, 100), pf.avatar);
     this._marcoDibuja(c, x0 + 130, y + 128, 100, pf.marco);
-    this._avatarDibuja(c, x0 + 130, y + 128, 92, pf.avatar);
     this._banderaDibuja(c, x0 + 248, y + 100, 68, 46, pf.pais);
     c.fillStyle = '#ffffff'; c.font = '900 50px system-ui, sans-serif';
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
@@ -10488,7 +10494,9 @@ export class PingPongGame {
         const libre = this._perfilLibre('marco', m);
         const act = pf.marco === m.id;
         btn('pmarco:' + m.id, cx, cy, 252, 160, '', act, undefined, undefined, 16);
-        this._avatarDibuja(c, cx + 126, cy + 58, 42, pf.avatar);
+        // r175 · el busto encaja en el HUECO del anillo del dueño
+        this._avatarDibuja(c, cx + 126, cy + 58,
+          sbRadioAvatarEnMarco(m.id, 46), pf.avatar);
         this._marcoDibuja(c, cx + 126, cy + 58, 46, m.id);
         c.fillStyle = act ? '#10131a' : '#cfe6ff';
         c.font = '700 19px system-ui, sans-serif'; c.textAlign = 'center';
@@ -23013,7 +23021,7 @@ import { CCD_TUNE, applyAerodynamics, createPaddleSim, sweepBallVsBlade, sweepBa
 import { __ppServeTelemetry, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, findServeVelocity, predictStrike, simulateServePath, stepPhysics, testPaddleContact } from './c05_colisiones_ia_golpeo.js';
 import { ACHIEVEMENTS, GameStats, OpponentAI, Rules } from './c06_logros_stats_ia_rival.js';
 import { applyBallSkin, createBall, createBlobShadow, createChampDecor, createChispas, createEstelaPoder, createCristalesCripto, createNubePrismas, createOndaEsfera, createRoom, createTable, relayoutMesa } from './c07_escena_sala.js';
-import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
+import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
 import { NetLink } from './c09_red_netlink.js';
 import { PPNET } from './c09b_red_nucleo.js';
 import { RedSocial } from './c09c_red_social.js';

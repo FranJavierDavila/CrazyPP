@@ -2393,6 +2393,33 @@ function arteImagen(tipo, id) {
   const im = new Image();
   im.onload = () => {
     ARTE_CACHE[clave] = im;
+    if (tipo === 'marco') {   // r175 · hueco interior MEDIDO del anillo:
+      try {                   // radio (de 8 rayos, mediana) / semilado —
+        const lado = im.naturalWidth || 512;   // para encajar el busto
+        const mc = document.createElement('canvas');
+        mc.width = lado; mc.height = lado;
+        const mx = mc.getContext('2d', { willReadFrequently: true });
+        if (mx) {
+          mx.drawImage(im, 0, 0, lado, lado);
+          const dat = mx.getImageData(0, 0, lado, lado).data;
+          const rads = [];
+          for (const rayo of [[1, 0], [0, 1], [-1, 0], [0, -1],
+            [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]]) {
+            for (let rr = 2; rr < lado / 2; rr++) {
+              const x = ((lado / 2) + rayo[0] * rr) | 0;
+              const y = ((lado / 2) + rayo[1] * rr) | 0;
+              if (dat[(y * lado + x) * 4 + 3] > 40) { rads.push(rr); break; }
+            }
+          }
+          rads.sort((a, b) => a - b);
+          if (rads.length) im.__hueco = rads[rads.length >> 1] / (lado / 2);
+          if (im.__hueco) {   // gancho QA (probe r175 · encaje avatar→marco)
+            window.__PP_HUECOS = window.__PP_HUECOS || {};
+            window.__PP_HUECOS[def.id] = im.__hueco;
+          }
+        }
+      } catch (e) { /* el arte nunca rompe */ }
+    }
     try {   // r174 · repintado inmediato del menú/perfil si está abierto
       const g = window.__PP_GAME;
       if (g && g.menuOpen && typeof g.drawMenu === 'function') g.drawMenu();
@@ -2522,6 +2549,20 @@ export function sbDibujaAvatar(c, cx, cy, r, avId) {
       tri('#ff9b43', [[-3, -9], [3, -9], [0, -4]]);
   }
   c.restore();
+}
+
+/** r175 · ENCAJE avatar→marco (encargo del dueño: el marco envuelve al
+ *  avatar por FUERA — «deben encajar perfectamente», hoy solapaba de más
+ *  y tapaba parte del busto): radio que debe tener el avatar para que su
+ *  círculo termine EXACTAMENTE en el hueco interior del arte del marco.
+ *  El anillo se dibuja a 2.06r (semilado 1.03r), así que el hueco medido
+ *  (ratio sobre el semilado) vale hueco·1.03·r, con 1 % de resguardo para
+ *  la bisela del borde. Sin arte (respaldo procedural) el anillo abraza
+ *  justo r. */
+export function sbRadioAvatarEnMarco(marcoId, r) {
+  const im = arteImagen('marco', marcoId);
+  if (im && im.__hueco) return r * im.__hueco * 1.03 * 0.99;
+  return r;
 }
 
 /** r174 · MARCO del dueño: el anillo mN.png (512×512, interior
@@ -2766,7 +2807,8 @@ export function createScoreboard() {
       const cxN = izq ? 566 : 1452;   // hueco libre anillo↔indicador
       const rA = fitR(marco);
       if (avatar) {
-        sbDibujaAvatar(ctx, cxA, cyA, rA, avatar);
+        sbDibujaAvatar(ctx, cxA, cyA, sbRadioAvatarEnMarco(marco, rA),
+          avatar);   // r175 · el busto encaja en el hueco del anillo
         sbDibujaMarco(ctx, cxA, cyA, rA, marco);
       }
       ctx.fillStyle = '#f2f4f6';

@@ -2553,37 +2553,56 @@ export function createScoreboard() {
 
     const surv = d.mode === 'survival';
 
-    /** Un lado del marcador: hueco de avatar (marco+busto), nombre con
-     *  bandera y puntos grandes. El azul abre (jugador) y el rojo es su
-     *  espejo (rival). Geometría medida del arte (r168). */
+    /* r169 · MAQUETACIÓN FINA (revisión del dueño): el arte ACTUALIZADO
+     * trae los huecos de avatar como CÍRCULOS de neón — medidos: azul
+     * (314,184) y rojo (1700,184), r≈115 (trazo interior ~110), así que
+     * busto+marco se ENCAJAN dentro: fitR reduce el radio según el
+     * espesor del marco para que ni anillo ni laurel se salgan. Los
+     * puntos se centran en el hueco libre anillo↔indicador de saque y
+     * SUBEN (baseline 298) para no tocar la línea inferior (338); el
+     * nombre+bandera viven DENTRO de su franja (y 80-146) sin cruzar
+     * líneas; el tiempo centra su baseline con la cara del reloj del
+     * arte (cy 224) y el mensaje centra su bloque en la banda (362-420).
+     * Los circulitos del arte vuelven a su oficio: se rellenan de oro
+     * cuando ese lado SACA. */
+    const fitR = (marcoId) => {
+      const m = marcoDe(marcoId);
+      const esp = (m && m.esp) || 5;
+      const crowned = m && (m.id === 'campeon' || m.id === 'olimpico');
+      const k = crowned ? (1 + esp / 40 * 1.9 + 1 / 24)
+        : (1 + esp / 40 * 1.05);
+      return Math.floor(106 / k);   // marco entero dentro del anillo del arte
+    };
     const lado = (izq, nombre, pais, avatar, marco, puntos) => {
-      const cxA = izq ? 318 : 1701;   // centros de los huecos del arte
-      const cxN = izq ? 600 : 1406;
+      const cxA = izq ? 314 : 1700;   // centros de los anillos del arte
+      const cyA = 184;
+      const cxN = izq ? 566 : 1452;   // hueco libre anillo↔indicador
+      const rA = fitR(marco);
       if (avatar) {
-        sbDibujaAvatar(ctx, cxA, 195, 95, avatar);
-        sbDibujaMarco(ctx, cxA, 195, 95, marco);
+        sbDibujaAvatar(ctx, cxA, cyA, rA, avatar);
+        sbDibujaMarco(ctx, cxA, cyA, rA, marco);
       }
       ctx.fillStyle = '#f2f4f6';
       ctx.font = '800 62px system-ui, sans-serif';
       let fs = 62;
-      const maxN = izq ? 246 : 288;
+      const maxN = izq ? 235 : 288;   // franja del nombre sin rozar líneas
       while (fs > 36 && ctx.measureText(nombre).width > maxN) {
         fs -= 2; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
       }
       const wn = ctx.measureText(nombre).width;
       if (izq) {
         ctx.textAlign = 'left';
-        ctx.fillText(nombre, 446, 138);
-        if (pais) sbDibujaBandera(ctx, Math.min(446 + wn + 14, 700), 94, 66, 44, pais);
+        ctx.fillText(nombre, 442, 138);
+        if (pais) sbDibujaBandera(ctx, Math.min(442 + wn + 12, 689), 96, 56, 38, pais);
       } else {
         ctx.textAlign = 'right';
-        ctx.fillText(nombre, 1508, 138);
-        if (pais) sbDibujaBandera(ctx, 1520, 94, 66, 44, pais);
+        ctx.fillText(nombre, 1503, 138);
+        if (pais) sbDibujaBandera(ctx, 1515, 96, 56, 38, pais);
       }
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f2f4f6';
       ctx.font = '800 172px system-ui, sans-serif';
-      ctx.fillText(String(puntos | 0), cxN, 312);
+      ctx.fillText(String(puntos | 0), cxN, 298);
     };
 
     if (surv) {
@@ -2595,11 +2614,20 @@ export function createScoreboard() {
       while (fs2 > 18 && ctx.measureText(T('sb_rally_hits')).width > 330) {
         fs2 -= 2; ctx.font = '700 ' + fs2 + 'px system-ui, sans-serif';
       }
-      ctx.fillText(T('sb_rally_hits'), 600, 342);
+      ctx.fillText(T('sb_rally_hits'), 566, 330);
       lado(false, T('sb_record'), '', '', '', d.best);
     } else {
       lado(true, d.pName, d.pPais, d.pAvatar, d.pMarco, d.player);
       lado(false, d.rName, d.rPais, d.rAvatar, d.rMarco, d.ai);
+    }
+
+    // saque: los circulitos del arte se rellenan de oro (medidos r≈22)
+    if (d.server === 'player' || d.server === 'ai') {
+      const izqSaca = d.server === 'player';
+      ctx.fillStyle = '#f2c14e';
+      ctx.beginPath();
+      ctx.arc(izqSaca ? 723 : 1295, 228, 17, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     // ---------- CENTRO: sets (juegos) + TEMPORIZADOR de partida ----------
@@ -2629,7 +2657,9 @@ export function createScoreboard() {
       ctx.font = '800 72px system-ui, sans-serif';
       ctx.fillText(T('sb_set1', { n: d.gameNo | 0 }), 980, 146);
     }
-    // temporizador: el icono de cronómetro YA vive en el arte (878-989)
+    // temporizador: el icono de cronómetro YA vive en el arte — r169: la
+    // cara del reloj centra en (914, 224) y el texto centra SU altura con
+    // ella (baseline = cy + 0.35·fs, la mitad cap de la cifra)
     const seg = Math.max(0, d.timer | 0);
     const tTxt = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
     ctx.fillStyle = '#eaf2f8';
@@ -2638,9 +2668,12 @@ export function createScoreboard() {
     while (fT > 40 && ctx.measureText(tTxt).width > 172) {
       fT -= 2; ctx.font = '700 ' + fT + 'px system-ui, sans-serif';
     }
-    ctx.fillText(tTxt, 1078, 274);
+    ctx.fillText(tTxt, 1080, 224 + Math.round(fT * 0.35));
 
     // ---------- BANDA INFERIOR: los mensajes del juego ----------
+    // r169: bloque centrado en la franja interior (362-420, centro 391):
+    // baseline = 391 + 0.26·fs (mitad cap arriba, descensor abajo) — el
+    // texto sube y deja de pegarse a la línea inferior
     let msg = d.message || '';
     if (msg.length > 72) msg = msg.slice(0, 71) + '…';
     let msgFs = 56;
@@ -2650,7 +2683,7 @@ export function createScoreboard() {
       ctx.font = `500 ${msgFs}px system-ui, sans-serif`;
     }
     ctx.fillStyle = '#f2f4f6';
-    ctx.fillText(msg, 1009, 414);
+    ctx.fillText(msg, 1009, 391 + Math.round(msgFs * 0.26));
 
     // r79 · ICONO DE PING (calidad de conexión) — cabecera del panel central
     if (typeof d.netPing === 'number' && d.netPing >= 0) {

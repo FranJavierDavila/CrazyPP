@@ -10248,3 +10248,30 @@ por índice y saltaban el hit-test):
   recurso propio de Entrena) + r167 + r156 + hittest + qa_version 31/31.
   El 404 de PAGES-VERSION.txt en local es preexistente ( artefacto del
   deploy que no vive en dev).
+
+## 67 · r169 · 2026-11-29 — MAQUETACIÓN FINA DEL MARCADOR (revisión del dueño)
+- EL ARTE CAMBIA: marcador.png actualizado — los huecos de avatar son
+  ahora CÍRCULOS de neón. Re-medidos: azul (314,184) y rojo (1700,184),
+  radio ≈115 (trazo interior ~110); indicadores de saque (723,228) y
+  (1295,228) r≈22; cara del reloj en (914,224); banda interior y 362-420.
+- ENCAJE EN LOS ANILLOS: fitR(marco) calcula el radio del busto+marco
+  para que ni el anillo del marco ni el laurel (campeón/olímpico) se
+  salgan del círculo del arte (bronce r 93 · campeón r 72).
+- PUNTOS: centrados en el hueco libre anillo↔indicador (566/1452) y
+  ELEVADOS (baseline 312→298) — no tocan la línea inferior (~338).
+- NOMBRE+BANDERA: dentro de su franja (y 80-146) sin cortar líneas:
+  bandera 56×38, azul termina ≤745 y roja ≤1571 (ya no cruza borde ni
+  anillo del rival); el nombre se auto-reduce (62→36 px).
+- TIEMPO: baseline = 224 + 0,35·fs — centrado en vertical con la cara
+  del reloj del arte (antes 274, colgaba bajo).
+- MENSAJE: bloque centrado en la banda (baseline = 391 + 0,26·fs): sube
+  de 414 a ~406 y los descendentes quedan con aire sobre la línea.
+- BONUS: los circulitos del arte vuelven a su oficio — se rellenan de
+  ORO cuando ese lado SACA (indicador de saque recuperado del marcador
+  clásico).
+- QA: probe_r169 nuevo (encaje en anillos sin escapar por abajo, puntos
+  sin tocar línea, franja de nombre limpia arriba/abajo, tiempo sin
+  colgar bajo el reloj, mensaje sin pegarse abajo, saque dorado en ambos
+  lados, ficha compartida LUIS·GB·ninja·neón) + r166/r167 + boot +
+  qa_version 31/31. Aprendizaje: el probe sirvió el build viejo (r168)
+  la primera vez — reconstruir ANTES de sondear (build→seal→probe).

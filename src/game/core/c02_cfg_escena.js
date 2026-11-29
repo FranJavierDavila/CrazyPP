@@ -1174,6 +1174,16 @@ export const CONFIG_UI_TEMAS = {
           tituloKey: 'jug_escalera',
           atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
+          // r170 · LOS 5 BLOQUES DE LA ESCALERA (arte del dueño en
+          // Escalera/: Carrera_<id>_open/_close 2048×256, btn_play(+_on)
+          // 300×128 e iconos 128×128). El pintador (_uiEscaleraBloques)
+          // los encaja a lo ancho de la panela SIN deformar (aspecto
+          // 8:1 intacto) con el estado vivo del pp_carrera_v1. Geometría
+          // MEDIDA del arte: huecos de avatar en x 1025/1197/1370 ·
+          // y 105 (r interior ≈57 — círculo en bronce/plata, hexágono en
+          // el resto) y candado en (1873,160); la tapa del rival vencido
+          // y el rosetón de victoria se dibujan EXACTOS sobre ellos.
+          escalera: { bloques: ['bronce', 'plata', 'oro', 'diamante', 'Leyenda'] },
         },
         Entrena: {
           panela: 'C',

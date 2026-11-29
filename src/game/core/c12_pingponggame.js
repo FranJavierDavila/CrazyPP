@@ -4712,6 +4712,12 @@ export class PingPongGame {
       .concat((def.capas || []).map((l) => l.img))
       .concat((def.botones || []).map((b) => b.img))
       .concat(def.recurso ? Object.values(def.recurso.imgs || {}) : [])
+      // r170 · la escalera exige SUS bloques e iconos al completo
+      .concat(def.escalera ? def.escalera.bloques.flatMap((idE) => [
+        'Escalera/Carrera_' + idE + '_open',
+        'Escalera/Carrera_' + idE + '_close']) : [])
+      .concat(def.escalera ? ['Escalera/btn_play', 'Escalera/icono_victoria',
+        'Escalera/icono_ganar_bronce_plata', 'Escalera/icono_ganar_otros'] : [])
       .map((u) => this._uiK(u));
     return urls.every((u) => !!this._uiCv[base + u]);
   }
@@ -4774,6 +4780,18 @@ export class PingPongGame {
       }
       // r165 · el arte del ATRÁS de las cartelas (base + variante _on)
       if (def.atras && def.atras.img) this._uiPide(base, def.atras.img, true);
+      // r170 · los recursos de la escalera: los 10 bloques (open/close de
+      // las 5 carreras) + botón Jugar (_on) + 3 iconos (victoria y tapas)
+      if (def.escalera) {
+        for (const idE of def.escalera.bloques) {
+          this._uiPide(base, 'Escalera/Carrera_' + idE + '_open', false);
+          this._uiPide(base, 'Escalera/Carrera_' + idE + '_close', false);
+        }
+        this._uiPide(base, 'Escalera/btn_play', true);
+        this._uiPide(base, 'Escalera/icono_victoria', false);
+        this._uiPide(base, 'Escalera/icono_ganar_bronce_plata', false);
+        this._uiPide(base, 'Escalera/icono_ganar_otros', false);
+      }
     }
   }
 
@@ -4957,10 +4975,149 @@ export class PingPongGame {
       rects.push(this._mapRect({ x: ox + A.x, y: A.y, w: A.d, h: A.d,
         id: A.id || 'page:main' }));
     }
+    // r170 · BLOQUES DE LA ESCALERA: después del fondo/título/volver,
+    // la cartela Escalera viste sus 5 carreras con estado vivo.
+    if (def.escalera) this._uiEscaleraBloques(c, ox, def, rects);
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
     // solo se repinta en cambios reales (hover/navegación/arte/flash).
     return true;
+  }
+
+  /** r170 · LOS 5 BLOQUES DE LA ESCALERA (encargo del dueño): bloques
+   *  largos y horizontales (arte 2048×256, aspecto 8:1 INTACTO) encajados
+   *  a lo ancho de la panela con un pequeño sangrado. Estados vivos del
+   *  pp_carrera_v1:
+   *   · abierta (tu división o escalera coronada) → arte _open + botón
+   *     JUGAR (btn_play/_on con el rótulo T('esc_jugar') sobreimpreso y
+   *     centrado) — al pulsar lanza el duelo con el primer rival
+   *     pendiente (esc:play:<i> del despachador).
+   *   · superada (pre-corona) → arte _close + rosetón icono_victoria
+   *     EXACTO sobre el candado (1873,160): se ve superada, no se juega.
+   *   · bloqueada (aún no alcanzada) → arte _close con su candado.
+   *   · rivales vencidos → tapa icono_ganar_bronce_plata (bronce/plata,
+   *     hueco circular) o icono_ganar_otros (resto, hexagonal) sobre los
+   *     huecos horneados del arte (x 1025/1197/1370 · y 105) — medidas
+     *     EXACTAS para que cubran el icono de avatar de cada carrera.
+   *  Con la escalera COMPLETA (crowned) los cinco bloques se abren con
+   *  su botón y desaparecen todos los rosetones: revancha libre. */
+  _uiEscaleraBloques(c, ox, def, rects) {
+    const base = CONFIG_UI_TEMAS.temas[this._uiTema()].base;
+    const im = (k) => this._uiCv[base + this._uiK(k)];
+    const st = this._carreraEstado();
+    // geometría: sangrado 16 px a cada lado, bloque 1440×180 (2048×256
+    // escalado a panela 1472), hueco 26 px, arranque bajo el título
+    const SANG = 16, BW = 1440, BH = 180, GAP = 26, Y0 = 200;
+    const kS = BW / 2048;
+    // huecos de avatar y candado MEDIDOS del arte (r170)
+    const HUECOS = [[1025, 105], [1197, 105], [1370, 105]];
+    const CANDADO = [1873, 160];
+    const BTN = [1640, 128, 300, 128];   // centro+size nativos del arte
+    const juegaTodos = !!st.crowned;
+    for (let i = 0; i < CARRERA_DIVISIONES.length; i++) {
+      const div = CARRERA_DIVISIONES[i];
+      const by = Y0 + i * (BH + GAP);
+      const hecho = div.rivales.every((r) => st.done[r.id]);
+      const abierta = juegaTodos || i === st.div;
+      // el nombre del FICHERO del arte (def.escalera.bloques — r170: la
+      // división 'leyenda' guarda su arte como 'Carrera_Leyenda_*')
+      const artId = (def.escalera.bloques || [])[i] || div.id;
+      const arte = im('Escalera/Carrera_' + artId + '_' +
+        (abierta ? 'open' : 'close'));
+      if (!arte) continue;   // sin arte no se pinta (la lista lo gatea)
+      const bx = ox + SANG;
+      c.drawImage(arte, bx, by, BW, BH);
+      // textos del panel claro (nombre + lista de rivales): el arte no
+      // hornea texto — T() manda, blanco con sombra navy (regla r165)
+      c.save();
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.shadowColor = 'rgba(6,20,44,0.65)';
+      c.shadowBlur = 8;
+      c.fillStyle = 'rgba(255,255,255,0.98)';
+      const tit = T('esc_tt_' + div.id);
+      let fT = Math.round(52 * kS);
+      c.font = '900 ' + fT + 'px system-ui, sans-serif';
+      const maxT = (959 - 240) * kS;
+      while (fT > 18 && c.measureText(tit).width > maxT) {
+        fT -= 2;
+        c.font = '900 ' + fT + 'px system-ui, sans-serif';
+      }
+      c.fillText(tit, bx + 240 * kS, by + 96 * kS);
+      const lst = [1, 2, 3].map((n, j) => {
+        const r = div.rivales[j];
+        return T('esc_rlist', { n, v: this._uiLang() === 'en' ? r.en : r.es });
+      }).join('  |  ');
+      let fL = Math.round(30 * kS);
+      c.font = '700 ' + fL + 'px system-ui, sans-serif';
+      const maxL = (940 - 240) * kS;
+      while (fL > 12 && c.measureText(lst).width > maxL) {
+        fL -= 2;
+        c.font = '700 ' + fL + 'px system-ui, sans-serif';
+      }
+      c.fillStyle = 'rgba(255,244,222,0.92)';
+      c.fillText(lst, bx + 240 * kS, by + 150 * kS);
+      c.restore();
+      // tapas de los rivales vencidos: EXACTAS sobre los huecos horneados
+      const tapa = im('Escalera/' +
+        (i <= 1 ? 'icono_ganar_bronce_plata' : 'icono_ganar_otros'));
+      if (tapa) {
+        div.rivales.forEach((r, j) => {
+          if (!st.done[r.id]) return;
+          c.drawImage(tapa,
+            bx + (HUECOS[j][0] - 64) * kS, by + (HUECOS[j][1] - 64) * kS,
+            128 * kS, 128 * kS);
+        });
+      }
+      // rosetón de victoria EXACTO sobre el candado (sólo pre-corona)
+      if (hecho && !juegaTodos) {
+        const v = im('Escalera/icono_victoria');
+        if (v) c.drawImage(v,
+          bx + (CANDADO[0] - 64) * kS, by + (CANDADO[1] - 64) * kS,
+          128 * kS, 128 * kS);
+      }
+      // botón JUGAR sobreimpreso y centrado (sólo donde se puede jugar)
+      if (abierta) {
+        const hov = this.menuHover.includes(rects.length);
+        const bBase = im('Escalera/btn_play');
+        const bOn = im('Escalera/btn_play_on');
+        const bImg = (hov && bOn) || bBase;
+        const bw2 = BTN[2] * kS, bh2 = BTN[3] * kS;
+        const bx2 = bx + (BTN[0] - BTN[2] / 2) * kS;
+        const by2 = by + (BTN[1] - BTN[3] / 2) * kS;
+        if (bImg) {
+          if (hov && bOn) {
+            c.save();
+            c.shadowColor = 'rgba(255,210,87,0.85)';
+            c.shadowBlur = 18;
+            c.drawImage(bImg, bx2, by2, bw2, bh2);
+            c.restore();
+          } else c.drawImage(bImg, bx2, by2, bw2, bh2);
+        }
+        // rótulo centrado en el botón (blanco + sombra navy, regla r165)
+        c.save();
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.font = '900 ' + Math.round(52 * kS) + 'px system-ui, sans-serif';
+        c.fillStyle = 'rgba(255,255,255,0.98)';
+        c.shadowColor = 'rgba(6,20,44,0.7)';
+        c.shadowBlur = 9;
+        c.fillText(T('esc_jugar'), bx2 + bw2 / 2, by2 + bh2 / 2 + 2);
+        c.restore();
+        rects.push(this._mapRect({ x: bx2, y: by2, w: bw2, h: bh2,
+          id: 'esc:play:' + i }));
+      }
+    }
+    // pie: pista de progreso sobre la placa del fondo del dueño (y el
+    // aviso de escalera completada cuando la corona la abre entera)
+    c.save();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '700 30px system-ui, sans-serif';
+    c.fillStyle = 'rgba(238,244,250,0.95)';
+    c.fillText(T(juegaTodos ? 'esc_hint_full' : 'esc_hint'),
+      ox + 736, 1218);
+    c.restore();
   }
 
   /** r163 · BANDERA MINI a canvas (clip redondeado manual — roundRect()
@@ -8374,6 +8531,20 @@ export class PingPongGame {
         this.rules.message = T('escalera_soon');
         this.drawMenu();
         break;
+      case 'esc':
+        // r170 · BLOQUE DE LA ESCALERA (cartela nueva): JUGAR lanza el
+        // duelo contra el PRIMER RIVAL pendiente de esa carrera; con la
+        // escalera coronada, revancha contra el primero de la lista.
+        // El desafío cierra el menú (no repintar encima).
+        if (arg.indexOf('play:') === 0) {
+          const iE = parseInt(arg.slice(5), 10);
+          if (iE >= 0 && iE < CARRERA_DIVISIONES.length) {
+            this.audio.playOsc(760, 1020, 0.08, 'triangle', 0.14, 0);
+            this._escalaJugar(iE);
+          }
+          break;
+        }
+        break;
       case 'docktv':
       case 'dockintro':
       case 'dockpwa':
@@ -10910,6 +11081,19 @@ export class PingPongGame {
     for (const r of div.rivales) if (!st.done[r.id]) return { div, rival: r };
     return null;
   }
+  /** r170 · JUGAR desde la cartela de la escalera: el PRIMER RIVAL
+   *  pendiente de la carrera i (con la escalera coronada, todas están
+   *  abiertas y la revancha va contra el primero de la lista). Reusa el
+   *  desafío del modo carrera (_carreraDesafiar) con sus mismas guardas. */
+  _escalaJugar(i) {
+    const st = this._carreraEstado();
+    const div = CARRERA_DIVISIONES[i];
+    if (!div) return;
+    if (!(i === st.div || st.crowned)) return;   // bloqueada o superada
+    const prox = this._carreraProximo(Object.assign({}, st, { div: i })) ||
+      { rival: div.rivales[0] };
+    this._carreraDesafiar(i, prox.rival.id);
+  }
   /** DESAFIAR: configura el partido de la escalera y arranca como un
    *  ▶ JUGAR (mismo camino: fuera academia/calibración/campeonato, fuera
    *  del hall, partido local, menú cerrado). */
@@ -10923,7 +11107,9 @@ export class PingPongGame {
     const rival = div && div.rivales.find((r) => r.id === rivalId);
     if (!rival) return;
     const st = this._carreraEstado();
-    const permitido = divIdx === st.div;
+    // r170 · encargo del dueño: con la escalera COMPLETA las cinco
+    // carreras se abren para revancha (antes sólo la división vigente)
+    const permitido = divIdx === st.div || st.crowned;
     if (!permitido) return;   // sólo rivales de TU división (o revanchas)
     // El desafío sale del hall y limpia el resto de modos (como ▶ JUGAR)
     this.closeTrainingV3();

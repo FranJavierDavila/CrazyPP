@@ -10275,3 +10275,39 @@ por índice y saltaban el hit-test):
   lados, ficha compartida LUIS·GB·ninja·neón) + r166/r167 + boot +
   qa_version 31/31. Aprendizaje: el probe sirvió el build viejo (r168)
   la primera vez — reconstruir ANTES de sondear (build→seal→probe).
+
+## 68 · r170 · 2026-11-29 — CARTELA DE LA ESCALERA (encargo del dueño)
+- EL ARTE MANDA: escalera.zip del dueño desplegado en
+  UI_Default/Escalera/ — 5 carreras (bronce/plata/oro/diamante/Leyenda)
+  en bloques 2048×256 open/close + btn_play(+_on) 300×128 + 3 iconos
+  128×128 (victoria, tapa bronce/plata, tapa otros).
+- GEOMETRÍA MEDIDA del arte: huecos de avatar en x 1025/1197/1370 ·
+  y 105 (r interior ≈57 — CÍRCULO en bronce/plata, HEXÁGONO en el
+  resto) y candado en (1873,160). La tapa del rival vencido y el
+  rosetón de victoria se dibujan EXACTOS sobre ellos.
+- BLOQUES ENCAJADOS: 1440×180 (aspecto 8:1 intacto, sin deformar) a lo
+  ancho de la panela C con sangrado de 16 px y hueco de 26 px; textos
+  del panel claro pintados por T() (nombre de la carrera + lista de los
+  3 rivales es/en) — el arte no hornea texto.
+- ESTADO VIVO sobre pp_carrera_v1 (el pp_carrera_v1 del modo carrera
+  r115 REUSADO — cero estado nuevo): abierta = tu división; superada =
+  _close + rosetón sobre el candado (no se juega); bloqueada = _close.
+  Con la escalera CORONADA los 5 bloques se abren con su Jugar y los
+  rosetones desaparecen (revancha libre — guarda de _carreraDesafiar
+  ampliada: divIdx === st.div || st.crowned).
+- JUGAR: btn_play/_on sobreimpreso y centrado con el rótulo T('esc_jugar')
+  (blanco + sombra navy, regla r165); sólo en el bloque abierto. Al
+  pulsar (esc:play:<i> → case 'esc' del despachador → _escalaJugar)
+  lanza el duelo con el PRIMER rival pendiente de esa carrera vía
+  _carreraDesafiar (mismo camino del modo carrera: fuera hall, 1v1,
+  menú cerrado). Ganar marca el rival y la auto-promoción de r115 hace
+  el resto; con la corona, revancha contra el primero de la lista.
+- QA: probe_r170 nuevo (5 estados: inicial con candados verificados
+  offline sobre captura asentada, tapas exactas 2/3, victoria sobre
+  candado, corona con 5 botones y sin rosetones, duelo+lulu+revancha) +
+  r169 + r167 + r166 endurecido + boot sin pageerror + qa_version 31/31.
+- APRENDIZAJES: (a) el arte de Leyenda se llama Carrera_Leyenda_* con
+  MAYÚSCULA — usar def.escalera.bloques, nunca div.id; (b) entre
+  evaluates de Playwright el arco reconstruye la rodaja del canvas y la
+  animación de apertura escala el render: medir en UN evaluate o sobre
+  captura asentada, nunca en-vivo tras navegar.

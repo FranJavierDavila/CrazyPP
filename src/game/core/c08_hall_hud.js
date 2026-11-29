@@ -2375,8 +2375,48 @@ export function sbDibujaBandera(c, x, y, w, h, paisId) {
   c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 }
 
-/** AVATAR procedural (busto geométrico escalable con U = r/30). */
+/** r174 · ARTE DEL DUEÑO (am.zip): caché de imágenes de avatares
+ *  (Avatares/bN.png) y marcos (Marcos/mN.png). Carga PEREZOSA al primer
+ *  uso; mientras llega, los pintadores usan el respaldo procedural y al
+ *  cargar dan un toque de repintado al menú si está abierto. */
+const ARTE_CACHE = {};
+const ARTE_RUTA = {
+  avatar: 'assets/ui/Avatares/',
+  marco: 'assets/ui/Marcos/',
+};
+function arteImagen(tipo, id) {
+  const clave = tipo + ':' + id;
+  if (ARTE_CACHE[clave] !== undefined) return ARTE_CACHE[clave];
+  ARTE_CACHE[clave] = null;   // pendiente de cargar
+  const def = tipo === 'avatar' ? avatarDe(id) : marcoDe(id);
+  if (!def || !def.img) return null;
+  const im = new Image();
+  im.onload = () => {
+    ARTE_CACHE[clave] = im;
+    try {   // r174 · repintado inmediato del menú/perfil si está abierto
+      const g = window.__PP_GAME;
+      if (g && g.menuOpen && typeof g.drawMenu === 'function') g.drawMenu();
+      if (g && typeof g._sbRepinta === 'function') g._sbRepinta();
+    } catch (e) { /* el arte nunca rompe */ }
+  };
+  im.src = ARTE_RUTA[tipo] + def.img;
+  return null;
+}
+
+/** r174 · AVATAR del dueño: el busto bN.png (circular, 512×512 con el
+ *  contenido en ~52-460) encaja a la medida del anillo; el busto
+ *  geométrico queda de respaldo para el instante en que la imagen
+ *  todavía está llegando (y para ids sin arte). */
 export function sbDibujaAvatar(c, cx, cy, r, avId) {
+  const im = arteImagen('avatar', avId);
+  if (im) {
+    c.save();
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.clip();
+    const s = r * 2.56;   // 512/400 · el busto llena el círculo de 2r
+    c.drawImage(im, cx - s / 2, cy - s / 2, s, s);
+    c.restore();
+    return;
+  }
   const a = avatarDe(avId);
   const f = (a && a.f) || {};
   const U = r / 30;
@@ -2484,9 +2524,17 @@ export function sbDibujaAvatar(c, cx, cy, r, avId) {
   c.restore();
 }
 
-/** MARCO circular del avatar (anillo + laurel puntual en los altos). */
+/** r174 · MARCO del dueño: el anillo mN.png (512×512, interior
+ *  transparente) dibujado a la medida del círculo; el anillo proceduraL
+ *  queda de respaldo mientras carga (y para ids sin arte). */
 export function sbDibujaMarco(c, cx, cy, r, marcoId) {
   const m = marcoDe(marcoId);
+  const im = arteImagen('marco', marcoId);
+  if (im) {
+    const s = r * 2.06;   // 512/506 · el anillo abarca el círculo de 2r
+    c.drawImage(im, cx - s / 2, cy - s / 2, s, s);
+    return;
+  }
   const lw = Math.max(3, (m.esp || 5) * r / 40);
   c.save();
   c.strokeStyle = m.col;
@@ -2514,11 +2562,17 @@ export function sbDibujaMarco(c, cx, cy, r, marcoId) {
  *  referencia: modo bajo la placa · «racha / meta» GIGANTE centrado ·
  *  etiqueta RACHA·META · estado del tiro (FUERA rojo / ¡META! oro) ·
  *  Precisión bajo las estrellas · +sesión junto a la moneda y total
- *  junto al Total. Anclajes MEDIDOS del arte nuevo (medir_r173.py):
- *  estrellas (1637/1720/1804, y 199) · moneda centro (203,848) · texto
- *  Total hasta x≈1710 (y≈870) · cuerpo del panel (119,97)-(1950,912).
- *  El plano muestra SOLO el cuerpo (offset/repeat) y mide la mitad que
- *  en r172 (encargo del dueño: «reducirlo un 50 %»). */
+ *  junto al Total. Anclajes MEDIDOS del arte (r174_medidas.py):
+ *  estrellas (1637/1721/1803 · y 200) · moneda centro (204,849) ·
+ *  «Total» horneado x 1560-1744 con baseline 858 · banda azul oscura
+ *  del panel y 780-800 (cruzaba el estado) · ruido cromático del borde
+ *  del PNG en y<106, y>896 y x<118.
+ *  r174 · CORRECCIONES DEL DUEÑO: el RECORTE deja fuera el ruido del
+ *  perímetro ((118,104)-(1940,898) — «sigue con defectos en su
+ *  perímetro»); «Junto a la línea» y Precisión MÁS BAJOS (360/342);
+ *  los textos centrales MÁS SUBIDOS para que el estado quede POR
+ *  ENCIMA de la banda azul (583/670/772); el total ALINEADO con el
+ *  «Total» horneado (misma baseline 858 y mismo tamaño 50). */
 function createScoreboardTraining() {
   const group = new THREE.Group();
   group.name = 'ppTrainMarcador';
@@ -2529,16 +2583,17 @@ function createScoreboardTraining() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
-  // r173 · SIN PANEL NEGRO (r172) · la MITAD (4,60 → 2,30 m de ancho) y
-  // recorte al CUERPO del arte nuevo (119,97-1950,912 = 1831×815 — el
-  // alpha bbox completo arrastraba el halo azul/rojo del borde: «muy mal
-  // recortado», informe del dueño).
+  // r173 · SIN PANEL NEGRO (r172) · la MITAD (4,60 → 2,30 m de ancho).
+  // r174 · RECORTE AL PERÍMETRO LIMPIO (encargo del dueño: «sigue con
+  // defectos en su perímetro» — el PNG trae ruido cromático fuera de los
+  // biseles): caja (118,104)-(1940,898) = 1822×794, biseles dentro y
+  // ruido fuera (medido en r174_medidas.py).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.30135, 1.02406),   // cuerpo 1831×815 ×0,5
+    new THREE.PlaneGeometry(2.30135, 1.00259),   // recorte 1822×794 ×0,5
     new THREE.MeshBasicMaterial({ map: tex }),
   );
-  tex.repeat.set(1831 / 2048, 815 / 1024);
-  tex.offset.set(119 / 2048, (1024 - 912) / 1024);
+  tex.repeat.set(1822 / 2048, 794 / 1024);
+  tex.offset.set(118 / 2048, (1024 - 898) / 1024);
   group.add(panel);
   group.position.set(0, 1.73, DIMS.roomFrontZ + 0.9);
   group.visible = false;
@@ -2563,36 +2618,40 @@ function createScoreboardTraining() {
     if (fondoOk) ctx.drawImage(fondo, 0, 0, 2048, 1024);
     else { ctx.fillStyle = '#101418'; ctx.fillRect(0, 0, 2048, 1024); }
 
-    // r173 · los HUECOS de estrella del arte nuevo (contornos dorados,
-    // centros medidos) se RELLENAN con estrella.png según la precisión
-    // de la ronda en curso (0-3)
+    // r174 · los HUECOS de estrella del arte (contornos dorados, centros
+    // medidos y 200) se RELLENAN con estrella.png según la precisión de
+    // la ronda en curso (0-3)
     const n = Math.max(0, Math.min(3, d.stars | 0));
     for (let i = 0; i < n; i++) {
       if (!estOk) break;
-      const cxS = [1637, 1720, 1804][i];
-      ctx.drawImage(estrella, cxS - 43, 199 - 44, 86, 88);
+      const cxS = [1637, 1721, 1803][i];
+      ctx.drawImage(estrella, cxS - 43, 200 - 44, 86, 88);
     }
 
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    // prueba en curso: bajo la placa PRO TRAINING, alineada con su texto
+    // prueba en curso: bajo la placa, alineada con su texto · r174 MÁS
+    // BAJA (encargo del dueño: 323 → 360)
     ctx.fillStyle = '#cfe0f2';
     ctx.font = '700 42px system-ui, sans-serif';
     let fs = 42;
     while (fs > 26 && ctx.measureText(d.modo || '').width > 900) {
       fs -= 2; ctx.font = '700 ' + fs + 'px system-ui, sans-serif';
     }
-    ctx.fillText(d.modo || '', 185, 323);
+    ctx.fillText(d.modo || '', 185, 360);
 
-    // precisión: UNA LÍNEA bajo las estrellas, alineada a su borde derecho
+    // precisión: UNA LÍNEA bajo las estrellas · r174 MÁS BAJA (305 → 342)
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 42px system-ui, sans-serif';
     ctx.textAlign = 'right';
-    ctx.fillText((d.lPrec || '') + ' ' + (d.prec | 0) + '%', 1843, 305);
+    ctx.fillText((d.lPrec || '') + ' ' + (d.prec | 0) + '%', 1843, 342);
     ctx.textAlign = 'left';
 
-    // r173 · MAQUETACIÓN SEGÚN LA REFERENCIA DEL DUEÑO: número GIGANTE
-    // centrado («0 / 5»), etiqueta RACHA·META bajo él y estado del tiro
+    // r174 · MAQUETACIÓN SEGÚN LA REFERENCIA DEL DUEÑO: número GIGANTE
+    // centrado («0 / 5»), etiqueta RACHA·META bajo él y estado del tiro —
+    // el bloque SUBE (597/690/805 → 583/670/772) para que el estado quede
+    // POR ENCIMA de la banda azul oscura del panel (y 780-800, que lo
+    // atravesaba)
     const cxN = 1034;
     const big = (d.racha | 0) + ' / ' + (d.meta | 0);
     ctx.fillStyle = '#ffffff';
@@ -2602,27 +2661,28 @@ function createScoreboardTraining() {
       fs -= 10; ctx.font = '900 ' + fs + 'px system-ui, sans-serif';
     }
     ctx.textAlign = 'center';
-    ctx.fillText(big, cxN, 597);
+    ctx.fillText(big, cxN, 583);
     ctx.fillStyle = '#9fb3c8';
     ctx.font = '700 44px system-ui, sans-serif';
     ctx.fillText((d.esRally ? d.lRally : d.lRacha) + ' · ' + (d.lMeta || ''),
-      cxN, 690);
+      cxN, 670);
     // estado del tiro: FUERA (rojo) tras un fallo · ¡META! (oro) al lograrlo
     if (d.estado === 'fuera' || d.estado === 'logro') {
       ctx.fillStyle = d.estado === 'fuera' ? '#ff7a70' : '#ffd24f';
       ctx.font = '900 72px system-ui, sans-serif';
       ctx.fillText(d.estado === 'fuera'
-        ? (d.lFuera || 'FUERA') : (d.lLogro || '¡META!'), cxN, 805);
+        ? (d.lFuera || 'FUERA') : (d.lLogro || '¡META!'), cxN, 772);
     }
     ctx.textAlign = 'left';
 
-    // pie: «+sesión» junto a la moneda horneada y total junto al «Total»
+    // pie: «+sesión» junto a la moneda y total ALINEADO con el «Total»
+    // horneado (misma baseline 858 y tamaño 50 — encargo del dueño)
     ctx.fillStyle = '#f2c14e';
     ctx.font = '800 52px system-ui, sans-serif';
-    ctx.fillText('+' + (d.sesion | 0), 268, 862);
+    ctx.fillText('+' + (d.sesion | 0), 268, 865);
     ctx.fillStyle = '#f2f4f6';
-    ctx.font = '800 54px system-ui, sans-serif';
-    ctx.fillText(String(d.total | 0), 1735, 870);
+    ctx.font = '800 50px system-ui, sans-serif';
+    ctx.fillText(String(d.total | 0), 1770, 858);
 
     tex.needsUpdate = true;
   };
@@ -2713,17 +2773,31 @@ export function createScoreboard() {
       ctx.font = '800 62px system-ui, sans-serif';
       let fs = 62;
       const maxN = izq ? 235 : 288;   // franja del nombre sin rozar líneas
-      while (fs > 36 && ctx.measureText(nombre).width > maxN) {
+      // r174 · REGLA GENERAL DEL DUEÑO: un nombre largo que no cabe
+      // cómodo en su franja («Roko el atrevido») se queda con el NOMBRE
+      // PRINCIPAL («Roko») en vez de encogerse hasta desbordar o leerse
+      // en diminuto: si el ajuste baja de fs 50 y hay varias palabras,
+      // primera palabra y nueva medida (suelo 30).
+      let muestra = String(nombre || '');
+      while (fs > 36 && ctx.measureText(muestra).width > maxN) {
         fs -= 2; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
       }
-      const wn = ctx.measureText(nombre).width;
+      if (fs < 50 && muestra.trim().includes(' ')) {
+        muestra = muestra.trim().split(/\s+/)[0];
+        fs = 62;
+        ctx.font = '800 62px system-ui, sans-serif';
+        while (fs > 30 && ctx.measureText(muestra).width > maxN) {
+          fs -= 2; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
+        }
+      }
+      const wn = ctx.measureText(muestra).width;
       if (izq) {
         ctx.textAlign = 'left';
-        ctx.fillText(nombre, 442, 138);
+        ctx.fillText(muestra, 442, 138);
         if (pais) sbDibujaBandera(ctx, Math.min(442 + wn + 12, 689), 96, 56, 38, pais);
       } else {
         ctx.textAlign = 'right';
-        ctx.fillText(nombre, 1503, 138);
+        ctx.fillText(muestra, 1503, 138);
         if (pais) sbDibujaBandera(ctx, 1515, 96, 56, 38, pais);
       }
       ctx.textAlign = 'center';

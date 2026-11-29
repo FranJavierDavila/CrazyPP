@@ -1086,6 +1086,10 @@ export const CONFIG_UI_TEMAS = {
           // etiqueta la pinta el juego con T() (claves EXISTENTES del
           // vestíbulo → continuidad visual y es/en sin claves nuevas).
           // tx = x del texto dentro del botón · f = tamaño de fuente.
+          // r174 · ALINEA 'izda' (encargo del dueño): todos los rótulos
+          // a la IZQUIERDA en una misma x — la del rótulo más largo
+          // centrado (≈ donde empieza ahora «Campeonatos»).
+          alinea: 'izda',
           botones: [
             { id: 'page:jugar', img: 'Main/btn_Play', x: 898, y: 490, w: 520, h: 130,
               etiquetaKey: 'hub_jugar', tx: 150, f: 40 },   // r163 rótulo menor
@@ -1818,44 +1822,67 @@ export function paisDe(id) {
 /* AVATARES — 20 bustos PROCEDURALES (canvas): 10 formas base + variantes
  * de color. coste=null → por defecto o desbloqueo; lock: 'logro:<key>'
  * (CONFIG_LOGROS) o 'elo:<min>'. El default SIEMPRE existe. */
+/* r174 · AVATARES — ARTE DEL DUEÑO (am.zip): 24 bustos de jugadores
+ * (public/assets/ui/Avatares/b0-b23.png) que SUSTITUYEN a los bustos
+ * procedurales. img = fichero del arte; el pintador (c08) lo dibuja
+ * dentro del anillo y el busto geométrico queda como respaldo mientras
+ * carga. El catálogo CRECE: nuevas entregas del dueño se añaden aquí.
+ * El default (coste null y sin candado) es el robot b0. */
 export const AVATARES = [
-  { id: 'pinguino', es: 'Pingüino', en: 'Penguin', coste: null, lock: null, f: { tipo: 'pinguino', bg: '#1c2733', c1: '#0f1720', c2: '#ffffff' } },
-  { id: 'gato', es: 'Gato', en: 'Cat', coste: 250, lock: null, f: { tipo: 'gato', bg: '#2b2416', c1: '#e8a33d', c2: '#5c3a14' } },
-  { id: 'panda', es: 'Panda', en: 'Panda', coste: 250, lock: null, f: { tipo: 'panda', bg: '#22301f', c1: '#f2f2f2', c2: '#1a1a1a' } },
-  { id: 'mono', es: 'Mono', en: 'Monkey', coste: 250, lock: null, f: { tipo: 'mono', bg: '#2e2214', c1: '#a3714b', c2: '#6b4423' } },
-  { id: 'zorro', es: 'Zorro', en: 'Fox', coste: 300, lock: null, f: { tipo: 'zorro', bg: '#33200f', c1: '#e8722d', c2: '#ffffff' } },
-  { id: 'robot', es: 'Robot', en: 'Robot', coste: 300, lock: null, f: { tipo: 'robot', bg: '#14202e', c1: '#8fa7bd', c2: '#39ff88' } },
-  { id: 'leon', es: 'León', en: 'Lion', coste: 350, lock: null, f: { tipo: 'leon', bg: '#33260e', c1: '#d9a441', c2: '#8a5a1c' } },
-  { id: 'tigre', es: 'Tigre', en: 'Tiger', coste: 350, lock: null, f: { tipo: 'tigre', bg: '#2e1c10', c1: '#e88a2d', c2: '#1a1a1a' } },
-  { id: 'ninja', es: 'Ninja', en: 'Ninja', coste: 550, lock: null, f: { tipo: 'ninja', bg: '#101418', c1: '#2c3440', c2: '#e33d3d' } },
-  { id: 'astro', es: 'Astronauta', en: 'Astronaut', coste: 550, lock: null, f: { tipo: 'astro', bg: '#0e1a2e', c1: '#e8ecf2', c2: '#39a0ff' } },
-  { id: 'fantasma', es: 'Fantasma', en: 'Ghost', coste: 550, lock: 'logro:gigante', f: { tipo: 'fantasma', bg: '#141a26', c1: '#cfe3ff', c2: '#5b7fb0' } },
-  { id: 'dragon', es: 'Dragón', en: 'Dragon', coste: 550, lock: 'logro:racha3', f: { tipo: 'dragon', bg: '#1c1220', c1: '#7a3fe0', c2: '#ffd257' } },
-  { id: 'brujo', es: 'Brujo', en: 'Warlock', coste: 800, lock: null, f: { tipo: 'ninja', bg: '#1a1030', c1: '#3b2a6b', c2: '#b07aff' } },
-  { id: 'caballero', es: 'Caballero', en: 'Knight', coste: 1000, lock: 'elo:1500', f: { tipo: 'robot', bg: '#2a2a30', c1: '#b9c2cc', c2: '#e33d3d' } },
-  { id: 'alien', es: 'Alien', en: 'Alien', coste: 1000, lock: null, f: { tipo: 'mono', bg: '#0e2a1c', c1: '#4fd07a', c2: '#0e3d22' } },
-  { id: 'fenix', es: 'Fénix', en: 'Phoenix', coste: 1000, lock: 'logro:maraton', f: { tipo: 'zorro', bg: '#2e1008', c1: '#ff7a18', c2: '#ffd257' } },
-  { id: 'samurai', es: 'Samurái', en: 'Samurai', coste: 1200, lock: 'logro:leg', f: { tipo: 'ninja', bg: '#26101a', c1: '#8c2f45', c2: '#ffd257' } },
-  { id: 'rey', es: 'Rey de la Mesa', en: 'Table King', coste: 1600, lock: null, f: { tipo: 'leon', bg: '#2e2408', c1: '#f2c14e', c2: '#8a5a1c' } },
-  { id: 'leyenda', es: 'Leyenda', en: 'Legend', coste: 2400, lock: 'elo:2500', f: { tipo: 'dragon', bg: '#0e0e2e', c1: '#ffd257', c2: '#ff5a2a' } },
-  { id: 'olimpico', es: 'Olímpico', en: 'Olympian', coste: null, lock: 'logro:all9', f: { tipo: 'astro', bg: '#101c30', c1: '#ffd257', c2: '#ffffff' } },
+  { id: 'robot', es: 'Robot', en: 'Robot', coste: null, lock: null, img: 'b0.png' },
+  { id: 'as', es: 'El As', en: 'The Ace', coste: 250, lock: null, img: 'b1.png' },
+  { id: 'promesa', es: 'La Promesa', en: 'The Prospect', coste: 250, lock: null, img: 'b2.png' },
+  { id: 'gafas', es: 'Gafas', en: 'Shades', coste: 250, lock: null, img: 'b3.png' },
+  { id: 'visera', es: 'La Visera', en: 'The Visor', coste: 250, lock: null, img: 'b4.png' },
+  { id: 'veterano', es: 'El Veterano', en: 'The Veteran', coste: 300, lock: null, img: 'b5.png' },
+  { id: 'sonrisas', es: 'El Sonrisas', en: 'Smiley', coste: 300, lock: null, img: 'b6.png' },
+  { id: 'hielo', es: 'Hielo', en: 'Frost', coste: 300, lock: null, img: 'b7.png' },
+  { id: 'rosa', es: 'Rosa', en: 'Pink', coste: 350, lock: null, img: 'b8.png' },
+  { id: 'clasico', es: 'Clásico', en: 'Classic', coste: 350, lock: null, img: 'b9.png' },
+  { id: 'veloz', es: 'La Veloz', en: 'Swift', coste: 350, lock: 'logro:gigante', img: 'b10.png' },
+  { id: 'tranquilo', es: 'El Tranquilo', en: 'Chill', coste: 550, lock: null, img: 'b11.png' },
+  { id: 'jefa', es: 'La Jefa', en: 'The Boss', coste: 550, lock: null, img: 'b12.png' },
+  { id: 'rayo', es: 'El Rayo', en: 'Lightning', coste: 550, lock: 'logro:racha3', img: 'b13.png' },
+  { id: 'foco', es: 'Foco', en: 'Focus', coste: 800, lock: null, img: 'b14.png' },
+  { id: 'barba', es: 'Barba Verde', en: 'Green Beard', coste: 800, lock: null, img: 'b15.png' },
+  { id: 'picara', es: 'Pícara', en: 'Sly', coste: 800, lock: 'logro:maraton', img: 'b16.png' },
+  { id: 'intocable', es: 'El Intocable', en: 'Untouchable', coste: 1000, lock: null, img: 'b17.png' },
+  { id: 'profe', es: 'El Profe', en: 'The Geek', coste: 1000, lock: null, img: 'b18.png' },
+  { id: 'sol', es: 'Sol', en: 'Sunny', coste: 1000, lock: null, img: 'b19.png' },
+  { id: 'maestro', es: 'El Maestro', en: 'The Master', coste: 1200, lock: null, img: 'b20.png' },
+  { id: 'novata', es: 'Novata', en: 'Rookie', coste: 1400, lock: null, img: 'b21.png' },
+  { id: 'zen', es: 'Zen', en: 'Zen', coste: 1600, lock: 'elo:1500', img: 'b22.png' },
+  { id: 'nordico', es: 'Nórdico', en: 'Norse', coste: 2000, lock: null, img: 'b23.png' },
 ];
 export function avatarDe(id) {
   return AVATARES.find((a) => a.id === id) || AVATARES[0];
 }
 
-/* MARCOS — 10 anillos circulares del avatar. esp = grosor relativo. */
+/* r174 · MARCOS — ARTE DEL DUEÑO (am.zip): 20 anillos
+ * (public/assets/ui/Marcos/m1-m20.png) que sustituyen a los anillos
+ * procedurales. esp se conserva: es lo que usa fitR (c08) para encajar
+ * el anillo dentro del círculo del arte del marcador. */
 export const MARCOS = [
-  { id: 'bronce', es: 'Bronce', en: 'Bronze', coste: null, lock: null, col: '#b0793c', esp: 5 },
-  { id: 'plata', es: 'Plata', en: 'Silver', coste: 150, lock: null, col: '#c9d3dd', esp: 5 },
-  { id: 'oro', es: 'Oro', en: 'Gold', coste: 400, lock: null, col: '#f2c14e', esp: 6 },
-  { id: 'jade', es: 'Jade', en: 'Jade', coste: 400, lock: null, col: '#3fae8c', esp: 5 },
-  { id: 'neon', es: 'Neón', en: 'Neon', coste: 900, lock: null, col: '#39ff88', esp: 7 },
-  { id: 'fuego', es: 'Fuego', en: 'Fire', coste: 900, lock: 'logro:racha3', col: '#ff7a18', esp: 7 },
-  { id: 'rayo', es: 'Rayo', en: 'Bolt', coste: 900, lock: 'logro:aces10', col: '#63c8f0', esp: 6 },
-  { id: 'gema', es: 'Gema', en: 'Gem', coste: 1200, lock: 'elo:1900', col: '#b07aff', esp: 8 },
-  { id: 'campeon', es: 'Campeón', en: 'Champion', coste: 1800, lock: 'logro:or5', col: '#ffd257', esp: 9 },
-  { id: 'olimpico', es: 'Olímpico', en: 'Olympic', coste: null, lock: 'elo:2900', col: '#ff5a2a', esp: 9 },
+  { id: 'bronce', es: 'Bronce', en: 'Bronze', coste: null, lock: null, esp: 5, img: 'm1.png' },
+  { id: 'magenta', es: 'Magenta', en: 'Magenta', coste: 150, lock: null, esp: 5, img: 'm2.png' },
+  { id: 'acero', es: 'Acero', en: 'Steel', coste: 150, lock: null, esp: 5, img: 'm3.png' },
+  { id: 'jade', es: 'Jade', en: 'Jade', coste: 300, lock: null, esp: 5, img: 'm4.png' },
+  { id: 'coral', es: 'Coral', en: 'Coral', coste: 300, lock: null, esp: 5, img: 'm5.png' },
+  { id: 'titanio', es: 'Titanio', en: 'Titanium', coste: 400, lock: null, esp: 6, img: 'm6.png' },
+  { id: 'oro', es: 'Oro', en: 'Gold', coste: 400, lock: null, esp: 6, img: 'm7.png' },
+  { id: 'deportivo', es: 'Deportivo', en: 'Sport', coste: 500, lock: null, esp: 6, img: 'm8.png' },
+  { id: 'cenit', es: 'Cenit', en: 'Zenith', coste: 700, lock: null, esp: 6, img: 'm9.png' },
+  { id: 'neon', es: 'Neón', en: 'Neon', coste: 700, lock: 'logro:aces10', esp: 6, img: 'm10.png' },
+  { id: 'ambar', es: 'Ámbar', en: 'Amber', coste: 800, lock: null, esp: 7, img: 'm11.png' },
+  { id: 'artico', es: 'Ártico', en: 'Arctic', coste: 800, lock: null, esp: 7, img: 'm12.png' },
+  { id: 'plasma', es: 'Plasma', en: 'Plasma', coste: 1000, lock: null, esp: 7, img: 'm13.png' },
+  { id: 'estelar', es: 'Estelar', en: 'Starlight', coste: 1000, lock: 'logro:gigante', esp: 7, img: 'm14.png' },
+  { id: 'campeon', es: 'Campeón', en: 'Champion', coste: 1400, lock: 'logro:racha3', esp: 8, img: 'm15.png' },
+  { id: 'fuego', es: 'Fuego', en: 'Fire', coste: 1400, lock: 'logro:maraton', esp: 8, img: 'm16.png' },
+  { id: 'gema', es: 'Gema', en: 'Gem', coste: 1600, lock: 'elo:1900', esp: 8, img: 'm17.png' },
+  { id: 'laurel', es: 'Laurel', en: 'Laurel', coste: 2000, lock: 'logro:or5', esp: 9, img: 'm18.png' },
+  { id: 'sigilo', es: 'Sigilo', en: 'Stealth', coste: 2000, lock: 'elo:1500', esp: 9, img: 'm19.png' },
+  { id: 'imperial', es: 'Imperial', en: 'Imperial', coste: 2400, lock: 'elo:2500', esp: 9, img: 'm20.png' },
 ];
 export function marcoDe(id) {
   return MARCOS.find((m) => m.id === id) || MARCOS[0];

@@ -237,11 +237,12 @@ with sync_playwright() as pw:
       return out; }''')
     caps['entreno'] = ent.pop('cap')
     print('A/B entreno:', ent)
-    if abs(ent['w'] - 2.3014) > 0.005 or abs(ent['h'] - 1.0241) > 0.005:
+    # r174 · recorte al perímetro limpio (118,104)-(1940,898)
+    if abs(ent['w'] - 2.3014) > 0.005 or abs(ent['h'] - 1.0026) > 0.005:
         MAL.append('el marcador de entrenamiento no mide la mitad: %s'
                    % [ent['w'], ent['h']])
-    if abs(ent['rep'][0] - 0.8940) > 0.003 or \
-       abs(ent['off'][0] - 0.0581) > 0.003:
+    if abs(ent['rep'][0] - 0.8896) > 0.003 or \
+       abs(ent['off'][0] - 0.0576) > 0.003:
         MAL.append('el arte nuevo no está recortado al cuerpo: %s %s'
                    % (ent['rep'], ent['off']))
     if not ent['modo']:
@@ -306,10 +307,12 @@ with sync_playwright() as pw:
         cTxt: n ? Math.round((mn + mx) / 2) : null,
         esperado: bx + Math.round((150 + 520 - 30) / 2) }; }''')
     print('D centro del rótulo Jugar:', centro)
+    # r174 · el dueño pidió luego los rótulos del Main ALINEADOS A LA
+    # IZQUIERDA en una x común — el centrado de r173 queda sustituido.
     if not centro['n'] or centro['cTxt'] is None:
         MAL.append('el rótulo Jugar no se pinta en su hueco')
-    elif abs(centro['cTxt'] - centro['esperado']) > 30:
-        MAL.append('el rótulo no centra en el botón: %s vs %s'
+    elif abs(centro['cTxt'] - centro['esperado']) > 140:
+        MAL.append('el rótulo Jugar fuera de su hueco: %s vs %s'
                    % (centro['cTxt'], centro['esperado']))
 
     print('pageerrors:', errs[:3] or 'ninguno')

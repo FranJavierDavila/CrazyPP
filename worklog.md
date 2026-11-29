@@ -10428,3 +10428,48 @@ por índice y saltaban el hit-test):
   sin pageerror + qa_version 31/31 (3.6.253-SDK6). Capturas:
   captura_entreno_r173.png · captura_escalera_r173.png ·
   captura_menu_r173.png · captura_partido_r173.png.
+
+## 72 · r174 · 2026-11-29 — CORRECCIONES FINAS DEL DUEÑO + CATÁLOGO DE AVATARES Y MARCOS (am.zip)
+- MARCADOR DE ENTRENAMIENTO (el arte es el MISMO PNG — los defectos eran
+  del recorte): RECORTE AL PERÍMETRO LIMPIO (118,104)-(1940,898),
+  medido en r174_medidas.py — el PNG trae ruido cromático fuera de los
+  biseles (y<106, y>896, x<118) y el plano lo mostraba. «Junto a la
+  línea» y Precisión MÁS BAJOS (323/305 → 360/342) · bloque central MÁS
+  SUBIDO (597/690/805 → 583/670/772) para que el estado quede POR
+  ENCIMA de la banda azul oscura del panel (y 780-800, que atravesaba
+  FUERA) · total ALINEADO con el «Total» horneado (baseline 858
+  medida + tamaño 50, x 1770 tras el rótulo que acaba en 1744) ·
+  estrellas a y 200 (centros 1637/1721/1803).
+- MARCADOR DE PARTIDO — REGLA GENERAL DEL DUEÑO: un nombre largo que no
+  cabe cómodo en su franja («Roko el atrevido») se queda con el NOMBRE
+  PRINCIPAL («Roko»): si el ajuste baja de fs 50 y hay varias palabras,
+  primera palabra y nueva medida (suelo 30). En el pintador único
+  sbDibujaAvatar/scoreboard de c08 — vale para ambos lados y cualquier
+  fuente de nombres.
+- ESCALERA: «mismo tamaño en las tres líneas y Rival 3 DENTRO del
+  bloque» — rivales fs 31 uniforme (era 34) con baselines 132/170/208
+  del arte (la 3ª termina ≈216, dentro del panel que llega a ≈224; el
+  ajuste por línea más larga se mantiene).
+- MAIN: rótulos TODOS ALINEADOS A LA IZQUIERDA en una x común (def
+  .alinea 'izda'): pasada previa que toma el borde izquierdo del rótulo
+  más largo centrado (≈ donde empezaba «Campeonatos», 2176 px en el
+  lienzo); Jugar/Entrena siguen centradas.
+- AVATARES Y MARCOS DEL DUEÑO (am.zip, «estos irán incrementándose»):
+  24 bustos (Avatares/b0-b23.png) y 20 anillos (Marcos/m1-m20.png)
+  SUSTITUYEN a los procedurales — catálogo reescrito en c02 con ids
+  semánticos, nombres es/en, costes (250-2000) y candados logro/elo
+  (b0 robot = default; bronce/oro/jade/neón/fuego/gema/campeón
+  conservan su nombre y su candado). Pintadores c08 con caché de
+  imágenes + carga perezosa + respaldo procedural mientras llega + toque
+  de repintado al menú al cargar. fitR sigue usando esp. Defaults
+  'pinguino' → 'robot' (4 sitios). El botón GUARDAR de EDITAR PERFIL
+  sube su clamp 1210 → 1370 (la parrilla pasa a 5 filas).
+- QA: probe_r174 nuevo (A recorte+posiciones píxel-verificados · B
+  nombre acortado (162 px = «Roko») · C líneas iguales (altos 29-33) y
+  Rival 3 maxY 350.7 < 370 · D los 6 rótulos a 2176±0 · E 24 avatares
+  del dueño servidos) + regresión r173/r171/r170/r169 (expectativas
+  actualizadas al catálogo y recorte nuevos) + r167 + r166 + boot sin
+  pageerror + qa_version 31/31 (3.6.254-SDK6). Capturas:
+  captura_entreno_r174.png · captura_escalera_r174.png ·
+  captura_menu_r174.png · captura_partido_r174.png ·
+  captura_tienda_r174.png · captura_marcos_r174.png.

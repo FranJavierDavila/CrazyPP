@@ -5007,6 +5007,27 @@ export class PingPongGame {
     // arranque — dueño) y al apuntado en las demás.
     const selJ = (nombre === 'Jugar' && def.recurso)
       ? (this._uiJugarSel || def.recurso.defecto) : null;
+    // r174 · PASADA DE ALINEACIÓN (def.alinea 'izda' — encargo del
+    // dueño para el Main): una misma x izquierda para TODOS los rótulos,
+    // tomada del rótulo MÁS LARGO tal como queda centrado (≈ donde
+    // empieza ahora «Campeonatos»). Las demás cartelas siguen centradas.
+    let izdaX = null;
+    if (def.alinea === 'izda' && Array.isArray(def.botones)) {
+      let mn = Infinity;
+      for (const b of def.botones) {
+        const lbl2 = this._uiCase(b.etiquetaKey
+          ? T(b.etiquetaKey) : (b.etiqueta || ''));
+        if (!lbl2) continue;
+        const kE2 = b.w / 520;
+        const f2 = Math.min((b.f || 48) * kE2, 32 * kE2);
+        c.font = '800 ' + f2 + 'px system-ui, sans-serif';
+        const txI2 = Math.round((b.tx || 150) * kE2);
+        mn = Math.min(mn,
+          (txI2 + b.w - 30) / 2 - c.measureText(lbl2).width / 2);
+      }
+      c.font = '800 34px system-ui, sans-serif';   // restaura la del resto
+      izdaX = isFinite(mn) ? Math.max(mn, 60) : null;
+    }
     for (const b of def.botones || []) {
       const bi = this._uiK(b.img);
       const hov = this.menuHover.includes(rects.length);
@@ -5044,8 +5065,16 @@ export class PingPongGame {
         c.fillStyle = 'rgba(255,255,255,0.98)';
         c.shadowColor = 'rgba(6,20,44,0.65)';
         c.shadowBlur = 9;
-        c.fillText(show, ox + b.x + (txI + b.w - 30) / 2,
-          b.y + b.h / 2 + 2);
+        // r174 · alinea 'izda': TODOS los rótulos en la x común; el
+        // resto de cartelas, centrados en el hueco del icono
+        if (izdaX != null) {
+          c.textAlign = 'left';
+          c.fillText(show, ox + b.x + izdaX, b.y + b.h / 2 + 2);
+        } else {
+          c.textAlign = 'center';
+          c.fillText(show, ox + b.x + (txI + b.w - 30) / 2,
+            b.y + b.h / 2 + 2);
+        }
         c.shadowBlur = 0;
         c.font = '800 34px system-ui, sans-serif';   // restaura la del resto
         c.textAlign = 'left';
@@ -5159,8 +5188,10 @@ export class PingPongGame {
       // izquierda»): el escudo+laurel del arte ocupa x 115-285 (medido
       // sobre Carrera_*_open.png) — los textos salen en x 300 y su
       // ventana cierra en 910, antes del primer hueco de avatar (920).
-      // r173 · «los textos de los rivales que respiren más»: fs 31→34 y
-      // interlínea 38→44 en px del arte (a escala 1,09: 37 y 48 reales).
+      // r174 · «mismo tamaño en las tres líneas y Rival 3 DENTRO del
+      // bloque»: fs 31 uniforme y baselines 132/170/208 del arte — la
+      // 3ª línea (208 + descendente ≈ 216) queda dentro del panel del
+      // bloque (termina ≈224) y ya no lo solapa.
       const maxT = (910 - 300) * s;
       while (fT > 24 && c.measureText(tit).width > maxT) {
         fT -= 2;
@@ -5168,7 +5199,7 @@ export class PingPongGame {
       }
       c.fillText(tit, bx + 300 * s, by + 88 * s);
       const maxL = (910 - 300) * s;
-      let fL = Math.round(34 * s);
+      let fL = Math.round(31 * s);
       c.font = '700 ' + fL + 'px system-ui, sans-serif';
       // un rebaje común: la línea más larga manda (mismo tamaño las 3)
       const lineas = [1, 2, 3].map((n, j) => {
@@ -5181,7 +5212,7 @@ export class PingPongGame {
       }
       c.fillStyle = 'rgba(255,244,222,0.94)';
       lineas.forEach((l2, j) => {
-        c.fillText(l2, bx + 300 * s, by + (134 + j * 44) * s);
+        c.fillText(l2, bx + 300 * s, by + (132 + j * 38) * s);
       });
       c.restore();
       // tapas de los rivales vencidos: EXACTAS sobre los huecos horneados
@@ -10214,10 +10245,10 @@ export class PingPongGame {
         avatar: (typeof o.avatar === 'string' && AVATARES.find((a) => a.id === o.avatar)) ? o.avatar : 'pinguino',
         marco: (typeof o.marco === 'string' && MARCOS.find((m) => m.id === o.marco)) ? o.marco : 'bronce',
       };
-    } catch { return { pais: '', avatar: 'pinguino', marco: 'bronce' }; }
+    } catch { return { pais: '', avatar: 'robot', marco: 'bronce' }; }
   }
   _perfilGuarda() {
-    const p = this._perfil || { pais: '', avatar: 'pinguino', marco: 'bronce' };
+    const p = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
     try {
       localStorage.setItem('pp_perfil_v1', JSON.stringify({
         pais: (PAISES.find((x) => x.id === p.pais) ? p.pais : ''),
@@ -10301,7 +10332,7 @@ export class PingPongGame {
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     const d = (this.stats && this.stats.data) || {};
-    const pf = this._perfil || { pais: '', avatar: 'pinguino', marco: 'bronce' };
+    const pf = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
     const nm = ppPlayerName() || T('no_name');
     const xp = d.xp | 0;
     const nv = nivelDe(xp);
@@ -10400,7 +10431,7 @@ export class PingPongGame {
     const x0 = pC.x + 80, W = pC.w - 160;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    const pf = this._perfil || { pais: '', avatar: 'pinguino', marco: 'bronce' };
+    const pf = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
     const tab = this._peTab || 'nombre';
     // r157 · 5ª pestaña DATOS: aquí vive «PERFIL Y DATOS» (salida de AJUSTES)
     [['nombre', T('perfil_nombre')], ['pais', T('perfil_pais')],
@@ -10516,7 +10547,10 @@ export class PingPongGame {
           { v: __ppLang === 'en' ? def.en : def.es, n: def.coste | 0 }), x0 + W / 2, y + 18);
       }
     }
-    btn('pguardar', x0, Math.min(y + 42, 1210), W, 76, T('perfil_guardar'),
+    // r174 · el catálogo del dueño CRECE (24 avatares = 5 filas): el
+    // clamp del botón GUARDAR sube de 1210 a 1370 para no pisar la
+    // última fila de la parrilla (1472×1536 de panela C da de sobra).
+    btn('pguardar', x0, Math.min(y + 42, 1370), W, 76, T('perfil_guardar'),
       false, 'green', undefined, 30);
     c.restore();
   }

@@ -44,7 +44,7 @@ with sync_playwright() as pw:
     pg.add_init_script('''try {
       localStorage.setItem('pp_player_name', 'XAVIER');
       localStorage.setItem('pp_perfil_v1', JSON.stringify(
-        { pais: 'ES', avatar: 'zorro', marco: 'oro' }));
+        { pais: 'ES', avatar: 'robot', marco: 'oro' }));
     } catch (e) { /* */ }''')
     errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)[:150]))
@@ -140,8 +140,10 @@ with sync_playwright() as pw:
     print('1-5 maquetación:', st)
     if st['arteNeon'] < 30:
         MAL.append('el arte marcador.png no está pintado (%d)' % st['arteNeon'])
-    if st['avatarZorro'][3] < 300 or st['avatarZorro'][0] < st['avatarZorro'][2]:
-        MAL.append('el avatar del jugador (zorro) no se pinta: %s'
+    # r174 · el avatar es ARTE del dueño: el robot b0 es azul-blanco
+    # (el test del zorro naranja procedural queda sustituido)
+    if st['avatarZorro'][3] < 300 or st['avatarZorro'][2] <= st['avatarZorro'][0]:
+        MAL.append('el avatar del jugador (robot) no se pinta: %s'
                    % st['avatarZorro'])
     if st['avatarRobot'][3] < 300:
         MAL.append('el avatar ROBOT del rival no se pinta: %s'
@@ -220,8 +222,10 @@ with sync_playwright() as pw:
           (r, g2, b2, a) => a > 200 && r < 90 && g2 < 110 && b2 < 130),
         nombreLuis: cuenta(1240, 84, 1503, 146,
           (r, g2, b2, a) => a > 200 && r > 220 && g2 > 220 && b2 > 220),
-        marcosNeon: cuenta(1595, 180, 1805, 188,
-          (r, g2, b2, a) => a > 200 && g2 > 190 && r < 130),
+        marcosNeon: cuenta(1595, 180, 1614, 188,
+          (r, g2, b2, a) => a > 200) +
+          cuenta(1786, 180, 1805, 188,
+          (r, g2, b2, a) => a > 200),
         puntos: cuenta(1360, 170, 1550, 300,
           (r, g2, b2, a) => a > 200 && r > 230 && g2 > 230 && b2 > 230),
         saqueRojo: cuenta(1278, 211, 1312, 245,

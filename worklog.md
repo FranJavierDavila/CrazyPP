@@ -10347,3 +10347,44 @@ por índice y saltaban el hit-test):
   r166 endurecido + boot sin pageerror + qa_version 31/31
   (3.6.251-SDK6). Capturas: captura_escalera_arco_r171.png y
   captura_entreno_r171.png (un solo panel, máquina en pista).
+
+## 70 · r172 · 2026-11-29 — MAQUETACIÓN PROFESIONAL: ESCALERA EN UNA PIEZA + MARCADORES AL DOBLE SIN PANEL NEGRO
+- ESCALERA EN UNA SOLA PIEZA (encargo del dueño: «no puedes partirlo en
+  3 carteles — debe ser 1 sola pero más grande y bien maquetada»): la
+  cartela deja de trocear el lienzo virtual en las tres rodajas (las
+  ranuras físicas y bordes de corte del arco la partían) y estrena una
+  PANELA DEDICADA (r172, c12) que muestra el lienzo 3696×1400 COMPLETO
+  a 3,168×1,20 m con la misma regla de aspecto r70 (sin deformar, texels
+  /m de panela). El fondo se tiende UNA VEZ a lo ancho (def.unaPieza en
+  c02); el troceo, el rayo y el cursor la tratan como una panela más
+  (userData.panela x 0 · w 3696) y sólo vive en la página escalera — el
+  arco de 3 rodajas sigue en TODAS las demás páginas.
+- TEXTOS FUERA DEL ESCUDO (informe del dueño: «los textos de los rivales
+  se superponen a los iconos de los escudos»): medido sobre el arte
+  Carrera_*_open.png — el escudo+laurel ocupa x 115-285 — los títulos y
+  las líneas de rivales salen ahora en x 300 con ventana cerrada a 910
+  (el primer hueco de avatar está en 920). Verificado por píxeles: zona
+  del escudo limpia (sólo brillos del arte), ventana de texto poblada.
+- MARCADOR DE PARTIDO SIN PANEL NEGRO Y CASI EL DOBLE: fuera el marco
+  BoxGeometry 0x101316 (el arte marcador.png trae su propio diseño y
+  margen transparente bbox 176,41-1844,428). El plano muestra SOLO el
+  contenido real vía offset/repeat de textura (sin re-muestrear el arte
+  ni tocar las coordenadas del pintador r169) y el contenido crece ×1,9
+  (2,09 → 3,96 m de ancho).
+- MARCADOR DE ENTRENAMIENTO ÍDEM: sin panel negro, arte recortado a su
+  bbox real (72,61-2010,989) y contenido ×1,9 (2,42 → 4,60 m de ancho ·
+  2,20 m de alto), centrado a 1,73 m para caber entre mesa y techo
+  (top 2,83 · techo sala 2,85).
+- NÚMEROS MAQUETADOS (encargo del dueño): en el marcador de
+  entrenamiento cada etiqueta CENTRA sobre su número (el ancho del
+  número se mide antes de pintar el rótulo) y el símbolo % pasa a escala
+  menor (92 vs 132) pegado al dígito — columnas RALLY/META/PRECISIÓN con
+  baseline común. Verificado por píxeles: centro etiqueta 1383 vs centro
+  número 1377 (desvío 6 px sobre 460).
+- QA: probe_r172 nuevo (A pieza única + sin costuras, B escudo limpio,
+  C marcadores con 1 hijo/tamaño/offset exactos + duelo real con el
+  marcador visible, D máquina + números centrados + teardown) +
+  re-run r171 + r170 + r169 + r167 + r166 endurecido + boot sin
+  pageerror + qa_version 31/31 (3.6.252-SDK6). Capturas:
+  captura_escalera_unapieza_r172.png · captura_partido_r172.png ·
+  captura_entreno_r172.png.

@@ -1169,13 +1169,16 @@ export const CONFIG_UI_TEMAS = {
         // siguientes rondas.
         Escalera: {
           panela: 'C',
-          // r171 · ARCO COMPLETO (encargo del dueño: «la cartela debe ser
-          // casi el doble de tamaño» — flechas hacia los lados): la
-          // escalera monta las TRES panelas y sus bloques crecen a
-          // ~2129×266 (art 2048×256 a escala 1,04, aspecto 8:1 intacto)
-          // para que el nombre de la carrera y la lista de los 3 rivales
-          // se lean SIN dificultad (fs ~31 lienzo, una línea por rival).
+          // r172 · UNA SOLA PIEZA (encargo del dueño: «no puedes partirlo
+          // en 3 carteles — debe ser 1 sola pero más grande y bien
+          // maquetada»): el span L+C+R se mantiene para la geometría de
+          // los bloques (2129×266, arte 8:1) pero el montaje deja de
+          // trocear el lienzo en las tres rodajas (ranuras y bordes de
+          // corte visibles): una PANELA DEDICADA única (c12) muestra el
+          // lienzo 3696×1400 COMPLETO sin costuras — los textos de los
+          // rivales, además, salen tras el escudo del arte (x≥300, r172).
           lados: ['L', 'C', 'R'],
+          unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
           atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',

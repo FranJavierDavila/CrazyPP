@@ -63,9 +63,9 @@ with sync_playwright() as pw:
 
 if shot:
     im = Image.open(io.BytesIO(base64.b64decode(shot.split(',', 1)[1])))
-    im.convert('RGB').save(os.path.join(SALIDA, 'captura_entreno_r171.png'),
+    im.convert('RGB').save(os.path.join(SALIDA, 'captura_entreno_r172.png'),
                            quality=92)
-    print('captura: captura_entreno_r171.png', im.size)
+    print('captura: captura_entreno_r172.png', im.size)
 else:
     print('✗ sin render 3D')
     raise SystemExit(1)

@@ -2195,6 +2195,40 @@ export class PingPongGame {
       this._menuSweep.meshes[pa.id] = mS;
     }
     if (!this.menuTex) throw new Error('arco sin panela C');
+    // r172 · LA ESCALERA EN UNA SOLA PIEZA (encargo del dueño: «no puedes
+    // partirlo en 3 carteles — debe ser 1 sola pero más grande y bien
+    // maquetada»): panela DEDICADA que muestra el lienzo virtual COMPLETO
+    // (3696×1400 → 3,168×1,20 m, misma regla de aspecto r70: sin deformar
+    // y a texels/m de panela) delante del arco, SIN ranuras ni bordes de
+    // corte. El rayo y el troceo la tratan como una panela más
+    // (userData.panela con x 0 y w 3696) y sólo vive en la página escalera.
+    const pC0 = CONFIG_MENUS.arco.panelas[1];
+    const paEsc = { id: 'ESC', x: 0, w: CONFIG_MENUS.lienzo.ancho,
+      altoM: pC0.altoM, dist: pC0.dist };
+    paEsc.anchoM = (paEsc.w / CONFIG_MENUS.lienzo.alto) * paEsc.altoM;
+    const cvEsc = document.createElement('canvas');
+    cvEsc.width = paEsc.w;
+    cvEsc.height = CONFIG_MENUS.lienzo.alto;
+    const texEsc = new THREE.CanvasTexture(cvEsc);
+    texEsc.colorSpace = THREE.SRGBColorSpace;
+    texEsc.generateMipmaps = false;
+    texEsc.minFilter = THREE.LinearFilter;
+    texEsc.anisotropy = 1;
+    const meshEsc = new THREE.Mesh(
+      this._menuShapePanela(paEsc),
+      new THREE.MeshBasicMaterial({
+        map: texEsc, transparent: true, depthTest: false }),
+    );
+    meshEsc.renderOrder = 9998;
+    // mismo asiento que la panela C (yaw 0, dist 2,00 m sobre el ancla)
+    meshEsc.position.set(0, CONFIG_MENUS.arco.yCentro,
+      pC0.dist - paEsc.dist);
+    meshEsc.userData.panela = paEsc;
+    meshEsc.userData.cv = cvEsc;
+    meshEsc.userData.tex = texEsc;
+    meshEsc.visible = false;
+    this.menuGroup.add(meshEsc);
+    this._menuPanelaEscalera = meshEsc;
     // r70 · el arco nace con los lados del Vestíbulo (drawMenu lo recoloca
     // por página — bloques condicionales)
     this._menuArco(['L', 'C', 'R']);
@@ -3306,8 +3340,23 @@ export class PingPongGame {
       : this.menuPage === 'escalera' ? 'Escalera'
       : this.menuPage === 'entrena' ? 'Entrena' : null;
     const uiCart = _uiNom ? this._uiCartelaDef(_uiNom) : null;
-    this._menuArco(uiCart && this._uiModo(_uiNom)
-      ? (uiCart.lados || ['C']) : ladosPag);
+    // r172 · UNA SOLA PIEZA: la cartela Escalera retira el arco de tres
+    // rodajas y monta su PANELA DEDICADA (lienzo completo, sin ranuras).
+    // El troceo y el rayo usan _menuPanelas → la dedicada entra sola.
+    if (uiCart && uiCart.unaPieza && this._uiModo(_uiNom) &&
+        this._menuPanelaEscalera) {
+      for (const pa of CONFIG_MENUS.arco.panelas) {
+        const mEsc = this._menuPanelaDe[pa.id];
+        if (mEsc) mEsc.visible = false;
+      }
+      this._menuPanelaEscalera.visible = true;
+      this._menuPanelas = [this._menuPanelaEscalera];
+      this._menuLados = ['ESC'];
+    } else {
+      if (this._menuPanelaEscalera) this._menuPanelaEscalera.visible = false;
+      this._menuArco(uiCart && this._uiModo(_uiNom)
+        ? (uiCart.lados || ['C']) : ladosPag);
+    }
     if (LEG) {
       // r163c · CON CARTELA, SIN CONCHA: la cartela pinta SU panela
       // completa (el cristal de la concha se transparentaba mal bajo el
@@ -4834,10 +4883,15 @@ export class PingPongGame {
     const c = this.menuCanvas.getContext('2d');
     const ox = pa.x;
     const im = (k) => this._uiCv[base + k];
-    // fondo a CADA rodaja del montaje (el alfa del PNG deja entrever el
-    // hall — el mismo arte de panela se repite, como las páginas legado)
-    for (const p2 of pals)
-      c.drawImage(im(kf), p2.x, 0, p2.w, CONFIG_MENUS.lienzo.alto);
+    // r172 · fondo del montaje: con pieza DEDICADA (unaPieza) se tiende
+    // UNA VEZ a lo ancho del span — repetir el arte por rodaja era lo que
+    // partía la cartela en «3 carteles» (informe del dueño). En montajes
+    // de rodajas sigue a CADA panela, como en las páginas legado.
+    if (def.unaPieza)
+      c.drawImage(im(kf), ox, 0, spanW, CONFIG_MENUS.lienzo.alto);
+    else
+      for (const p2 of pals)
+        c.drawImage(im(kf), p2.x, 0, p2.w, CONFIG_MENUS.lienzo.alto);
     // r165 · TÍTULO CON DISEÑO (dueño: «más diseño y gracia, no tan
     // simplones»): placa de cristal navy con borde de oro y brillo
     // superior, flancos de línea + rombo, rótulo en gradiente dorado —
@@ -5070,13 +5124,18 @@ export class PingPongGame {
       const tit = T('esc_tt_' + div.id);
       let fT = Math.round(54 * s);
       c.font = '900 ' + fT + 'px system-ui, sans-serif';
-      const maxT = (959 - 230) * s;
+      // r172 · MAQUETACIÓN PROFESIONAL (informe del dueño: «los textos de
+      // los rivales se superponen a los iconos de los escudos de la parte
+      // izquierda»): el escudo+laurel del arte ocupa x 115-285 (medido
+      // sobre Carrera_*_open.png) — los textos salen en x 300 y su
+      // ventana cierra en 910, antes del primer hueco de avatar (920).
+      const maxT = (910 - 300) * s;
       while (fT > 24 && c.measureText(tit).width > maxT) {
         fT -= 2;
         c.font = '900 ' + fT + 'px system-ui, sans-serif';
       }
-      c.fillText(tit, bx + 230 * s, by + 88 * s);
-      const maxL = (940 - 230) * s;
+      c.fillText(tit, bx + 300 * s, by + 88 * s);
+      const maxL = (910 - 300) * s;
       let fL = Math.round(31 * s);
       c.font = '700 ' + fL + 'px system-ui, sans-serif';
       // un rebaje común: la línea más larga manda (mismo tamaño las 3)
@@ -5090,7 +5149,7 @@ export class PingPongGame {
       }
       c.fillStyle = 'rgba(255,244,222,0.94)';
       lineas.forEach((l2, j) => {
-        c.fillText(l2, bx + 230 * s, by + (134 + j * 38) * s);
+        c.fillText(l2, bx + 300 * s, by + (134 + j * 38) * s);
       });
       c.restore();
       // tapas de los rivales vencidos: EXACTAS sobre los huecos horneados

@@ -2524,18 +2524,20 @@ function createScoreboardTraining() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
+  // r172 · SIN PANEL NEGRO Y CASI EL DOBLE (encargo del dueño): el arte
+  // marcador_entrenamiento.png trae margen transparente (bbox
+  // 72,61-2010,989 — contenido real 1938×928): el plano muestra SOLO el
+  // contenido (offset/repeat de textura, pintador intacto) y crece ×1,9
+  // (2,42 → 4,60 m de ancho). Centrado a 1,73 m para caber entre mesa y
+  // techo (top 2,83 m · techo sala 2,85 m).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.56, 1.28),   // 2:1 exacto como el arte
+    new THREE.PlaneGeometry(4.6027, 2.20313),   // contenido 1938×928 ×1,9
     new THREE.MeshBasicMaterial({ map: tex }),
   );
-  const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(2.62, 1.34, 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.6 }),
-  );
-  frame.position.z = -0.025;
-  group.add(frame);
+  tex.repeat.set(1938 / 2048, 928 / 1024);
+  tex.offset.set(72 / 2048, (1024 - 989) / 1024);
   group.add(panel);
-  group.position.set(0, 2.02, DIMS.roomFrontZ + 0.9);
+  group.position.set(0, 1.73, DIMS.roomFrontZ + 0.9);
   group.visible = false;
 
   let last = '';
@@ -2577,26 +2579,37 @@ function createScoreboardTraining() {
     }
     ctx.fillText(d.modo || '', 130, 402);
 
-    // racha y meta (en el metrónomo, rally y próximo hito)
-    ctx.fillStyle = '#9fb3c8';
-    ctx.font = '700 44px system-ui, sans-serif';
-    ctx.fillText((d.esRally ? d.lRally : d.lRacha) || '', 130, 540);
+    // r172 · NÚMEROS MAQUETADOS (encargo del dueño): cada etiqueta CENTRA
+    // sobre su número (el ancho del número se mide antes), baseline común
+    // para las tres columnas y el símbolo % a escala menor pegado al
+    // dígito — columnas RACHA/META/PRECISIÓN alineadas como el arte.
+    ctx.textAlign = 'left';
+    const numEn = (x, txt, color) => {
+      ctx.fillStyle = color;
+      ctx.font = '800 132px system-ui, sans-serif';
+      ctx.fillText(txt, x, 668);
+      return ctx.measureText(txt).width;
+    };
+    const etiqSobre = (x, wNum, txt) => {
+      ctx.fillStyle = '#9fb3c8';
+      ctx.font = '700 44px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(txt || '', x + wNum / 2, 540);
+      ctx.textAlign = 'left';
+    };
+    const wR = numEn(130, String(d.racha | 0), '#ffffff');
+    etiqSobre(130, wR, d.esRally ? d.lRally : d.lRacha);
+    const wM = numEn(640, String(d.meta | 0), '#f2c14e');
+    etiqSobre(640, wM, d.lMeta);
+    // precisión: dígitos a 132 y « %» a 92, misma baseline
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 132px system-ui, sans-serif';
-    ctx.fillText(String(d.racha | 0), 130, 668);
-    ctx.fillStyle = '#9fb3c8';
-    ctx.font = '700 44px system-ui, sans-serif';
-    ctx.fillText(d.lMeta || '', 640, 540);
-    ctx.fillStyle = '#f2c14e';
-    ctx.font = '800 132px system-ui, sans-serif';
-    ctx.fillText(String(d.meta | 0), 640, 668);
-    // precisión de la ronda
-    ctx.fillStyle = '#9fb3c8';
-    ctx.font = '700 44px system-ui, sans-serif';
-    ctx.fillText(d.lPrec || '', 1180, 540);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 132px system-ui, sans-serif';
-    ctx.fillText((d.prec | 0) + ' %', 1180, 668);
+    const pTxt = String(d.prec | 0);
+    ctx.fillText(pTxt, 1180, 668);
+    const wP = ctx.measureText(pTxt).width;
+    ctx.font = '800 92px system-ui, sans-serif';
+    ctx.fillText(' %', 1180 + wP + 6, 668);
+    etiqSobre(1180, wP + 6 + ctx.measureText(' %').width, d.lPrec);
 
     // pie: moneda (puntos de la sesión) y Total (puntos del PRO TRAINING)
     ctx.fillStyle = '#f2f4f6';
@@ -2619,18 +2632,21 @@ export function createScoreboard() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
+  // r172 · SIN PANEL NEGRO (encargo del dueño: «el marcador sigue teniendo
+  // por debajo el panel negro que ya no tiene sentido») y CASI EL DOBLE:
+  // el arte marcador.png trae margen transparente (bbox 176,41-1844,428 —
+  // el contenido real mide 1668×387), así que el plano muestra SOLO el
+  // contenido vía offset/repeat de textura (sin re-muestrear el arte ni
+  // tocar las coordenadas del pintador) y crece ×1,9 respecto al tamaño
+  // que el contenido ocupaba antes (2,09 → 3,96 m de ancho).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.56, 0.64),   // 4:1 exacto como el arte
+    new THREE.PlaneGeometry(3.9634, 0.91966),   // contenido 1668×387 ×1,9
     new THREE.MeshBasicMaterial({ map: tex }),
   );
-  const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(2.62, 0.70, 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.6 }),
-  );
-  frame.position.z = -0.025;
-  group.add(frame);
+  tex.repeat.set(1668 / 2048, 387 / 512);
+  tex.offset.set(176 / 2048, (512 - 428) / 512);
   group.add(panel);
-  group.position.set(0, 1.95, DIMS.roomFrontZ + 0.9);
+  group.position.set(0, 1.98, DIMS.roomFrontZ + 0.9);
 
   let last = '';
   // el arte del dueño (una sola descarga; hasta que llegue, panel oscuro)

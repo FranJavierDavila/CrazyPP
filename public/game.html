@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.251-SDK6</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.252-SDK6</span>
     </div>
   </main>
 
@@ -3898,7 +3898,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.6.251-SDK6';
+  const VERSION = '3.6.252-SDK6';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -5704,13 +5704,16 @@ const CONFIG_UI_TEMAS = {
         // siguientes rondas.
         Escalera: {
           panela: 'C',
-          // r171 · ARCO COMPLETO (encargo del dueño: «la cartela debe ser
-          // casi el doble de tamaño» — flechas hacia los lados): la
-          // escalera monta las TRES panelas y sus bloques crecen a
-          // ~2129×266 (art 2048×256 a escala 1,04, aspecto 8:1 intacto)
-          // para que el nombre de la carrera y la lista de los 3 rivales
-          // se lean SIN dificultad (fs ~31 lienzo, una línea por rival).
+          // r172 · UNA SOLA PIEZA (encargo del dueño: «no puedes partirlo
+          // en 3 carteles — debe ser 1 sola pero más grande y bien
+          // maquetada»): el span L+C+R se mantiene para la geometría de
+          // los bloques (2129×266, arte 8:1) pero el montaje deja de
+          // trocear el lienzo en las tres rodajas (ranuras y bordes de
+          // corte visibles): una PANELA DEDICADA única (c12) muestra el
+          // lienzo 3696×1400 COMPLETO sin costuras — los textos de los
+          // rivales, además, salen tras el escudo del arte (x≥300, r172).
           lados: ['L', 'C', 'R'],
+          unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
           atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
@@ -16375,18 +16378,20 @@ function createScoreboardTraining() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
+  // r172 · SIN PANEL NEGRO Y CASI EL DOBLE (encargo del dueño): el arte
+  // marcador_entrenamiento.png trae margen transparente (bbox
+  // 72,61-2010,989 — contenido real 1938×928): el plano muestra SOLO el
+  // contenido (offset/repeat de textura, pintador intacto) y crece ×1,9
+  // (2,42 → 4,60 m de ancho). Centrado a 1,73 m para caber entre mesa y
+  // techo (top 2,83 m · techo sala 2,85 m).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.56, 1.28),   // 2:1 exacto como el arte
+    new THREE.PlaneGeometry(4.6027, 2.20313),   // contenido 1938×928 ×1,9
     new THREE.MeshBasicMaterial({ map: tex }),
   );
-  const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(2.62, 1.34, 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.6 }),
-  );
-  frame.position.z = -0.025;
-  group.add(frame);
+  tex.repeat.set(1938 / 2048, 928 / 1024);
+  tex.offset.set(72 / 2048, (1024 - 989) / 1024);
   group.add(panel);
-  group.position.set(0, 2.02, DIMS.roomFrontZ + 0.9);
+  group.position.set(0, 1.73, DIMS.roomFrontZ + 0.9);
   group.visible = false;
 
   let last = '';
@@ -16428,26 +16433,37 @@ function createScoreboardTraining() {
     }
     ctx.fillText(d.modo || '', 130, 402);
 
-    // racha y meta (en el metrónomo, rally y próximo hito)
-    ctx.fillStyle = '#9fb3c8';
-    ctx.font = '700 44px system-ui, sans-serif';
-    ctx.fillText((d.esRally ? d.lRally : d.lRacha) || '', 130, 540);
+    // r172 · NÚMEROS MAQUETADOS (encargo del dueño): cada etiqueta CENTRA
+    // sobre su número (el ancho del número se mide antes), baseline común
+    // para las tres columnas y el símbolo % a escala menor pegado al
+    // dígito — columnas RACHA/META/PRECISIÓN alineadas como el arte.
+    ctx.textAlign = 'left';
+    const numEn = (x, txt, color) => {
+      ctx.fillStyle = color;
+      ctx.font = '800 132px system-ui, sans-serif';
+      ctx.fillText(txt, x, 668);
+      return ctx.measureText(txt).width;
+    };
+    const etiqSobre = (x, wNum, txt) => {
+      ctx.fillStyle = '#9fb3c8';
+      ctx.font = '700 44px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(txt || '', x + wNum / 2, 540);
+      ctx.textAlign = 'left';
+    };
+    const wR = numEn(130, String(d.racha | 0), '#ffffff');
+    etiqSobre(130, wR, d.esRally ? d.lRally : d.lRacha);
+    const wM = numEn(640, String(d.meta | 0), '#f2c14e');
+    etiqSobre(640, wM, d.lMeta);
+    // precisión: dígitos a 132 y « %» a 92, misma baseline
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 132px system-ui, sans-serif';
-    ctx.fillText(String(d.racha | 0), 130, 668);
-    ctx.fillStyle = '#9fb3c8';
-    ctx.font = '700 44px system-ui, sans-serif';
-    ctx.fillText(d.lMeta || '', 640, 540);
-    ctx.fillStyle = '#f2c14e';
-    ctx.font = '800 132px system-ui, sans-serif';
-    ctx.fillText(String(d.meta | 0), 640, 668);
-    // precisión de la ronda
-    ctx.fillStyle = '#9fb3c8';
-    ctx.font = '700 44px system-ui, sans-serif';
-    ctx.fillText(d.lPrec || '', 1180, 540);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '800 132px system-ui, sans-serif';
-    ctx.fillText((d.prec | 0) + ' %', 1180, 668);
+    const pTxt = String(d.prec | 0);
+    ctx.fillText(pTxt, 1180, 668);
+    const wP = ctx.measureText(pTxt).width;
+    ctx.font = '800 92px system-ui, sans-serif';
+    ctx.fillText(' %', 1180 + wP + 6, 668);
+    etiqSobre(1180, wP + 6 + ctx.measureText(' %').width, d.lPrec);
 
     // pie: moneda (puntos de la sesión) y Total (puntos del PRO TRAINING)
     ctx.fillStyle = '#f2f4f6';
@@ -16470,18 +16486,21 @@ function createScoreboard() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
+  // r172 · SIN PANEL NEGRO (encargo del dueño: «el marcador sigue teniendo
+  // por debajo el panel negro que ya no tiene sentido») y CASI EL DOBLE:
+  // el arte marcador.png trae margen transparente (bbox 176,41-1844,428 —
+  // el contenido real mide 1668×387), así que el plano muestra SOLO el
+  // contenido vía offset/repeat de textura (sin re-muestrear el arte ni
+  // tocar las coordenadas del pintador) y crece ×1,9 respecto al tamaño
+  // que el contenido ocupaba antes (2,09 → 3,96 m de ancho).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.56, 0.64),   // 4:1 exacto como el arte
+    new THREE.PlaneGeometry(3.9634, 0.91966),   // contenido 1668×387 ×1,9
     new THREE.MeshBasicMaterial({ map: tex }),
   );
-  const frame = new THREE.Mesh(
-    new THREE.BoxGeometry(2.62, 0.70, 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.6 }),
-  );
-  frame.position.z = -0.025;
-  group.add(frame);
+  tex.repeat.set(1668 / 2048, 387 / 512);
+  tex.offset.set(176 / 2048, (512 - 428) / 512);
   group.add(panel);
-  group.position.set(0, 1.95, DIMS.roomFrontZ + 0.9);
+  group.position.set(0, 1.98, DIMS.roomFrontZ + 0.9);
 
   let last = '';
   // el arte del dueño (una sola descarga; hasta que llegue, panel oscuro)
@@ -25331,6 +25350,40 @@ class PingPongGame {
       this._menuSweep.meshes[pa.id] = mS;
     }
     if (!this.menuTex) throw new Error('arco sin panela C');
+    // r172 · LA ESCALERA EN UNA SOLA PIEZA (encargo del dueño: «no puedes
+    // partirlo en 3 carteles — debe ser 1 sola pero más grande y bien
+    // maquetada»): panela DEDICADA que muestra el lienzo virtual COMPLETO
+    // (3696×1400 → 3,168×1,20 m, misma regla de aspecto r70: sin deformar
+    // y a texels/m de panela) delante del arco, SIN ranuras ni bordes de
+    // corte. El rayo y el troceo la tratan como una panela más
+    // (userData.panela con x 0 y w 3696) y sólo vive en la página escalera.
+    const pC0 = CONFIG_MENUS.arco.panelas[1];
+    const paEsc = { id: 'ESC', x: 0, w: CONFIG_MENUS.lienzo.ancho,
+      altoM: pC0.altoM, dist: pC0.dist };
+    paEsc.anchoM = (paEsc.w / CONFIG_MENUS.lienzo.alto) * paEsc.altoM;
+    const cvEsc = document.createElement('canvas');
+    cvEsc.width = paEsc.w;
+    cvEsc.height = CONFIG_MENUS.lienzo.alto;
+    const texEsc = new THREE.CanvasTexture(cvEsc);
+    texEsc.colorSpace = THREE.SRGBColorSpace;
+    texEsc.generateMipmaps = false;
+    texEsc.minFilter = THREE.LinearFilter;
+    texEsc.anisotropy = 1;
+    const meshEsc = new THREE.Mesh(
+      this._menuShapePanela(paEsc),
+      new THREE.MeshBasicMaterial({
+        map: texEsc, transparent: true, depthTest: false }),
+    );
+    meshEsc.renderOrder = 9998;
+    // mismo asiento que la panela C (yaw 0, dist 2,00 m sobre el ancla)
+    meshEsc.position.set(0, CONFIG_MENUS.arco.yCentro,
+      pC0.dist - paEsc.dist);
+    meshEsc.userData.panela = paEsc;
+    meshEsc.userData.cv = cvEsc;
+    meshEsc.userData.tex = texEsc;
+    meshEsc.visible = false;
+    this.menuGroup.add(meshEsc);
+    this._menuPanelaEscalera = meshEsc;
     // r70 · el arco nace con los lados del Vestíbulo (drawMenu lo recoloca
     // por página — bloques condicionales)
     this._menuArco(['L', 'C', 'R']);
@@ -26442,8 +26495,23 @@ class PingPongGame {
       : this.menuPage === 'escalera' ? 'Escalera'
       : this.menuPage === 'entrena' ? 'Entrena' : null;
     const uiCart = _uiNom ? this._uiCartelaDef(_uiNom) : null;
-    this._menuArco(uiCart && this._uiModo(_uiNom)
-      ? (uiCart.lados || ['C']) : ladosPag);
+    // r172 · UNA SOLA PIEZA: la cartela Escalera retira el arco de tres
+    // rodajas y monta su PANELA DEDICADA (lienzo completo, sin ranuras).
+    // El troceo y el rayo usan _menuPanelas → la dedicada entra sola.
+    if (uiCart && uiCart.unaPieza && this._uiModo(_uiNom) &&
+        this._menuPanelaEscalera) {
+      for (const pa of CONFIG_MENUS.arco.panelas) {
+        const mEsc = this._menuPanelaDe[pa.id];
+        if (mEsc) mEsc.visible = false;
+      }
+      this._menuPanelaEscalera.visible = true;
+      this._menuPanelas = [this._menuPanelaEscalera];
+      this._menuLados = ['ESC'];
+    } else {
+      if (this._menuPanelaEscalera) this._menuPanelaEscalera.visible = false;
+      this._menuArco(uiCart && this._uiModo(_uiNom)
+        ? (uiCart.lados || ['C']) : ladosPag);
+    }
     if (LEG) {
       // r163c · CON CARTELA, SIN CONCHA: la cartela pinta SU panela
       // completa (el cristal de la concha se transparentaba mal bajo el
@@ -27970,10 +28038,15 @@ class PingPongGame {
     const c = this.menuCanvas.getContext('2d');
     const ox = pa.x;
     const im = (k) => this._uiCv[base + k];
-    // fondo a CADA rodaja del montaje (el alfa del PNG deja entrever el
-    // hall — el mismo arte de panela se repite, como las páginas legado)
-    for (const p2 of pals)
-      c.drawImage(im(kf), p2.x, 0, p2.w, CONFIG_MENUS.lienzo.alto);
+    // r172 · fondo del montaje: con pieza DEDICADA (unaPieza) se tiende
+    // UNA VEZ a lo ancho del span — repetir el arte por rodaja era lo que
+    // partía la cartela en «3 carteles» (informe del dueño). En montajes
+    // de rodajas sigue a CADA panela, como en las páginas legado.
+    if (def.unaPieza)
+      c.drawImage(im(kf), ox, 0, spanW, CONFIG_MENUS.lienzo.alto);
+    else
+      for (const p2 of pals)
+        c.drawImage(im(kf), p2.x, 0, p2.w, CONFIG_MENUS.lienzo.alto);
     // r165 · TÍTULO CON DISEÑO (dueño: «más diseño y gracia, no tan
     // simplones»): placa de cristal navy con borde de oro y brillo
     // superior, flancos de línea + rombo, rótulo en gradiente dorado —
@@ -28206,13 +28279,18 @@ class PingPongGame {
       const tit = T('esc_tt_' + div.id);
       let fT = Math.round(54 * s);
       c.font = '900 ' + fT + 'px system-ui, sans-serif';
-      const maxT = (959 - 230) * s;
+      // r172 · MAQUETACIÓN PROFESIONAL (informe del dueño: «los textos de
+      // los rivales se superponen a los iconos de los escudos de la parte
+      // izquierda»): el escudo+laurel del arte ocupa x 115-285 (medido
+      // sobre Carrera_*_open.png) — los textos salen en x 300 y su
+      // ventana cierra en 910, antes del primer hueco de avatar (920).
+      const maxT = (910 - 300) * s;
       while (fT > 24 && c.measureText(tit).width > maxT) {
         fT -= 2;
         c.font = '900 ' + fT + 'px system-ui, sans-serif';
       }
-      c.fillText(tit, bx + 230 * s, by + 88 * s);
-      const maxL = (940 - 230) * s;
+      c.fillText(tit, bx + 300 * s, by + 88 * s);
+      const maxL = (910 - 300) * s;
       let fL = Math.round(31 * s);
       c.font = '700 ' + fL + 'px system-ui, sans-serif';
       // un rebaje común: la línea más larga manda (mismo tamaño las 3)
@@ -28226,7 +28304,7 @@ class PingPongGame {
       }
       c.fillStyle = 'rgba(255,244,222,0.94)';
       lineas.forEach((l2, j) => {
-        c.fillText(l2, bx + 230 * s, by + (134 + j * 38) * s);
+        c.fillText(l2, bx + 300 * s, by + (134 + j * 38) * s);
       });
       c.restore();
       // tapas de los rivales vencidos: EXACTAS sobre los huecos horneados

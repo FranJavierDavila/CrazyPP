@@ -341,12 +341,24 @@ with sync_playwright() as pw:
     if tienda['avs'] < 24:
         MAL.append('no se cargaron los 24 avatares del dueño: %d' %
                    tienda['avs'])
+    # pestaña MARCOS: esperar la carga del arte antes de capturar
+    # (las 20 imágenes llegan en el tick siguiente al pintado)
     pg.evaluate('''() => { const g = window.__PP_GAME;
       const i = (g.menuRects || []).findIndex(x => x.id === 'petab:marco');
       if (i >= 0) { g.menuClick(i, 0); }
-      g.drawMenu(); g.drawMenu();
-      window.__PP_CAP_TIENDA_MARCOS = g.menuCanvas.toDataURL('image/png'); }''')
-    caps['marcos'] = pg.evaluate('window.__PP_CAP_TIENDA_MARCOS')
+      g.drawMenu(); g.drawMenu(); }''')
+    pg.wait_for_timeout(1100)
+    mar = pg.evaluate('''() => { const g = window.__PP_GAME;
+      g.drawMenu();
+      const res = performance.getEntriesByType('resource').map(
+        (r) => r.name);
+      const mcs = res.filter((r) => r.includes('/Marcos/m')).length;
+      return { mcs, cap: g.menuCanvas.toDataURL('image/png') }; }''')
+    print('E2 marcos cargados:', mar['mcs'])
+    if mar['mcs'] < 20:
+        MAL.append('no se cargaron los 20 marcos del dueño: %d' %
+                   mar['mcs'])
+    caps['marcos'] = mar['cap']
 
     print('pageerrors:', errs[:3] or 'ninguno')
     if errs:

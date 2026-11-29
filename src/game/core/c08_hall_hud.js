@@ -2505,15 +2505,20 @@ export function sbDibujaMarco(c, cx, cy, r, marcoId) {
   c.restore();
 }
 
-/** r171 · MARCADOR DE ENTRENAMIENTO (encargo del dueño): en los modos
- *  del PRO TRAINING no hay enfrentamiento — el marcador.png de partidas
- *  NO aparece y manda este panel con el arte marcador_entrenamiento.png
- *  (2048×1024, 2:1). Estrellitas del arte (medidas: centros x
- *  1640/1721/1802 · y 192) tapadas con estrella.png según el GRADO DE
- *  PRECISIÓN del jugador (3★ sin fallos en la ronda, 2★ con ≤2 — la
- *  misma tabla starsFor del módulo). Cuerpo: prueba, racha/meta y
- *  precisión; moneda = puntos de la sesión, «Total» = puntos totales del
- *  PRO TRAINING (el arte hornea ambos rótulos). */
+/** r171/r173 · MARCADOR DE ENTRENAMIENTO (encargo del dueño): en los
+ *  modos del PRO TRAINING no hay enfrentamiento — el marcador.png de
+ *  partidas NO aparece y manda este panel con el arte
+ *  marcador_entrenamiento.png (2048×1024). r173 ARTE NUEVO del dueño
+ *  (placa PRO TRAINING, estrellas-hueco arriba a la derecha, panel
+ *  limpio, moneda y «Total» horneados) + maquetación según SU
+ *  referencia: modo bajo la placa · «racha / meta» GIGANTE centrado ·
+ *  etiqueta RACHA·META · estado del tiro (FUERA rojo / ¡META! oro) ·
+ *  Precisión bajo las estrellas · +sesión junto a la moneda y total
+ *  junto al Total. Anclajes MEDIDOS del arte nuevo (medir_r173.py):
+ *  estrellas (1637/1720/1804, y 199) · moneda centro (203,848) · texto
+ *  Total hasta x≈1710 (y≈870) · cuerpo del panel (119,97)-(1950,912).
+ *  El plano muestra SOLO el cuerpo (offset/repeat) y mide la mitad que
+ *  en r172 (encargo del dueño: «reducirlo un 50 %»). */
 function createScoreboardTraining() {
   const group = new THREE.Group();
   group.name = 'ppTrainMarcador';
@@ -2524,18 +2529,16 @@ function createScoreboardTraining() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
-  // r172 · SIN PANEL NEGRO Y CASI EL DOBLE (encargo del dueño): el arte
-  // marcador_entrenamiento.png trae margen transparente (bbox
-  // 72,61-2010,989 — contenido real 1938×928): el plano muestra SOLO el
-  // contenido (offset/repeat de textura, pintador intacto) y crece ×1,9
-  // (2,42 → 4,60 m de ancho). Centrado a 1,73 m para caber entre mesa y
-  // techo (top 2,83 m · techo sala 2,85 m).
+  // r173 · SIN PANEL NEGRO (r172) · la MITAD (4,60 → 2,30 m de ancho) y
+  // recorte al CUERPO del arte nuevo (119,97-1950,912 = 1831×815 — el
+  // alpha bbox completo arrastraba el halo azul/rojo del borde: «muy mal
+  // recortado», informe del dueño).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.6027, 2.20313),   // contenido 1938×928 ×1,9
+    new THREE.PlaneGeometry(2.30135, 1.02406),   // cuerpo 1831×815 ×0,5
     new THREE.MeshBasicMaterial({ map: tex }),
   );
-  tex.repeat.set(1938 / 2048, 928 / 1024);
-  tex.offset.set(72 / 2048, (1024 - 989) / 1024);
+  tex.repeat.set(1831 / 2048, 815 / 1024);
+  tex.offset.set(119 / 2048, (1024 - 912) / 1024);
   group.add(panel);
   group.position.set(0, 1.73, DIMS.roomFrontZ + 0.9);
   group.visible = false;
@@ -2552,7 +2555,7 @@ function createScoreboardTraining() {
 
   const update = (d) => {
     const key = `t|${d.modo}|${d.racha}|${d.meta}|${d.prec}|${d.sesion}|` +
-      `${d.total}|${d.stars}|${d.esRally ? 1 : 0}`;
+      `${d.total}|${d.stars}|${d.esRally ? 1 : 0}|${d.estado || ''}`;
     if (key === last) return;
     last = key;
 
@@ -2560,62 +2563,66 @@ function createScoreboardTraining() {
     if (fondoOk) ctx.drawImage(fondo, 0, 0, 2048, 1024);
     else { ctx.fillStyle = '#101418'; ctx.fillRect(0, 0, 2048, 1024); }
 
-    // las estrellitas del arte se TAPAN con el icono estrella.png del
-    // dueño según la precisión de la ronda en curso (0-3)
+    // r173 · los HUECOS de estrella del arte nuevo (contornos dorados,
+    // centros medidos) se RELLENAN con estrella.png según la precisión
+    // de la ronda en curso (0-3)
     const n = Math.max(0, Math.min(3, d.stars | 0));
     for (let i = 0; i < n; i++) {
       if (!estOk) break;
-      ctx.drawImage(estrella, 1640 + i * 81 - 46, 192 - 47, 92, 94);
+      const cxS = [1637, 1720, 1804][i];
+      ctx.drawImage(estrella, cxS - 43, 199 - 44, 86, 88);
     }
 
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = 'left';
-    // prueba en curso (rótulo del modo, bajo la placa PRO TRAINING)
-    ctx.fillStyle = '#f2f4f6';
-    ctx.font = '800 74px system-ui, sans-serif';
-    let fs = 74;
-    while (fs > 42 && ctx.measureText(d.modo || '').width > 920) {
-      fs -= 4; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
+    // prueba en curso: bajo la placa PRO TRAINING, alineada con su texto
+    ctx.fillStyle = '#cfe0f2';
+    ctx.font = '700 42px system-ui, sans-serif';
+    let fs = 42;
+    while (fs > 26 && ctx.measureText(d.modo || '').width > 900) {
+      fs -= 2; ctx.font = '700 ' + fs + 'px system-ui, sans-serif';
     }
-    ctx.fillText(d.modo || '', 130, 402);
+    ctx.fillText(d.modo || '', 185, 323);
 
-    // r172 · NÚMEROS MAQUETADOS (encargo del dueño): cada etiqueta CENTRA
-    // sobre su número (el ancho del número se mide antes), baseline común
-    // para las tres columnas y el símbolo % a escala menor pegado al
-    // dígito — columnas RACHA/META/PRECISIÓN alineadas como el arte.
-    ctx.textAlign = 'left';
-    const numEn = (x, txt, color) => {
-      ctx.fillStyle = color;
-      ctx.font = '800 132px system-ui, sans-serif';
-      ctx.fillText(txt, x, 668);
-      return ctx.measureText(txt).width;
-    };
-    const etiqSobre = (x, wNum, txt) => {
-      ctx.fillStyle = '#9fb3c8';
-      ctx.font = '700 44px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(txt || '', x + wNum / 2, 540);
-      ctx.textAlign = 'left';
-    };
-    const wR = numEn(130, String(d.racha | 0), '#ffffff');
-    etiqSobre(130, wR, d.esRally ? d.lRally : d.lRacha);
-    const wM = numEn(640, String(d.meta | 0), '#f2c14e');
-    etiqSobre(640, wM, d.lMeta);
-    // precisión: dígitos a 132 y « %» a 92, misma baseline
+    // precisión: UNA LÍNEA bajo las estrellas, alineada a su borde derecho
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 132px system-ui, sans-serif';
-    const pTxt = String(d.prec | 0);
-    ctx.fillText(pTxt, 1180, 668);
-    const wP = ctx.measureText(pTxt).width;
-    ctx.font = '800 92px system-ui, sans-serif';
-    ctx.fillText(' %', 1180 + wP + 6, 668);
-    etiqSobre(1180, wP + 6 + ctx.measureText(' %').width, d.lPrec);
+    ctx.font = '800 42px system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText((d.lPrec || '') + ' ' + (d.prec | 0) + '%', 1843, 305);
+    ctx.textAlign = 'left';
 
-    // pie: moneda (puntos de la sesión) y Total (puntos del PRO TRAINING)
+    // r173 · MAQUETACIÓN SEGÚN LA REFERENCIA DEL DUEÑO: número GIGANTE
+    // centrado («0 / 5»), etiqueta RACHA·META bajo él y estado del tiro
+    const cxN = 1034;
+    const big = (d.racha | 0) + ' / ' + (d.meta | 0);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 230px system-ui, sans-serif';
+    fs = 230;
+    while (fs > 120 && ctx.measureText(big).width > 1050) {
+      fs -= 10; ctx.font = '900 ' + fs + 'px system-ui, sans-serif';
+    }
+    ctx.textAlign = 'center';
+    ctx.fillText(big, cxN, 597);
+    ctx.fillStyle = '#9fb3c8';
+    ctx.font = '700 44px system-ui, sans-serif';
+    ctx.fillText((d.esRally ? d.lRally : d.lRacha) + ' · ' + (d.lMeta || ''),
+      cxN, 690);
+    // estado del tiro: FUERA (rojo) tras un fallo · ¡META! (oro) al lograrlo
+    if (d.estado === 'fuera' || d.estado === 'logro') {
+      ctx.fillStyle = d.estado === 'fuera' ? '#ff7a70' : '#ffd24f';
+      ctx.font = '900 72px system-ui, sans-serif';
+      ctx.fillText(d.estado === 'fuera'
+        ? (d.lFuera || 'FUERA') : (d.lLogro || '¡META!'), cxN, 805);
+    }
+    ctx.textAlign = 'left';
+
+    // pie: «+sesión» junto a la moneda horneada y total junto al «Total»
+    ctx.fillStyle = '#f2c14e';
+    ctx.font = '800 52px system-ui, sans-serif';
+    ctx.fillText('+' + (d.sesion | 0), 268, 862);
     ctx.fillStyle = '#f2f4f6';
-    ctx.font = '800 64px system-ui, sans-serif';
-    ctx.fillText(String(d.sesion | 0), 274, 862);
-    ctx.fillText(String(d.total | 0), 1722, 860);
+    ctx.font = '800 54px system-ui, sans-serif';
+    ctx.fillText(String(d.total | 0), 1735, 870);
 
     tex.needsUpdate = true;
   };
@@ -2632,21 +2639,20 @@ export function createScoreboard() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
-  // r172 · SIN PANEL NEGRO (encargo del dueño: «el marcador sigue teniendo
-  // por debajo el panel negro que ya no tiene sentido») y CASI EL DOBLE:
-  // el arte marcador.png trae margen transparente (bbox 176,41-1844,428 —
-  // el contenido real mide 1668×387), así que el plano muestra SOLO el
-  // contenido vía offset/repeat de textura (sin re-muestrear el arte ni
-  // tocar las coordenadas del pintador) y crece ×1,9 respecto al tamaño
-  // que el contenido ocupaba antes (2,09 → 3,96 m de ancho).
+  // r172 · SIN PANEL NEGRO y arte recortado al contenido real del arte
+  // (bbox 176,41-1844,428 — el contenido mide 1668×387) vía offset/repeat
+  // de textura, sin re-muestrear el arte ni tocar el pintador r169.
+  // r173 · CORRECCIÓN DEL DUEÑO («muy grande, reducir un 33 %»): el
+  // contenido ×1,9 de r172 baja a ×0,67 → ×1,27 sobre el original
+  // (3,96 → 2,66 m de ancho).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.9634, 0.91966),   // contenido 1668×387 ×1,9
+    new THREE.PlaneGeometry(2.65547, 0.61617),   // contenido 1668×387 ×1,27
     new THREE.MeshBasicMaterial({ map: tex }),
   );
   tex.repeat.set(1668 / 2048, 387 / 512);
   tex.offset.set(176 / 2048, (512 - 428) / 512);
   group.add(panel);
-  group.position.set(0, 1.98, DIMS.roomFrontZ + 0.9);
+  group.position.set(0, 1.95, DIMS.roomFrontZ + 0.9);
 
   let last = '';
   // el arte del dueño (una sola descarga; hasta que llegue, panel oscuro)

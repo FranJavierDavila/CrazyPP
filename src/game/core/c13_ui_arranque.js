@@ -792,6 +792,8 @@ loadPaddleModel().then((paddleModel) => {
         med_t: 'MEDALLAS', med_br: 'BRONCE', med_pl: 'PLATA', med_or: 'ORO',
         hud_racha: 'RACHA', hud_meta: 'META', hud_bote: 'BOTES', hud_rally: 'RALLY', hud_sesion: 'Sesión', hud_total: 'Total',
         hud_prec: 'PRECISIÓN',
+        // r173 · estado del marcador de entrenamiento (línea bajo RACHA·META)
+        hud_fuera: 'FUERA', hud_logro: '¡META!',
         ok_zona: '¡ZONA!', ok_banda: '¡A LA LÍNEA!', ok_bajo: '¡PASE BAJO!', ok_globo: '¡GLOBO!', ok_leido: '¡BIEN LEÍDO!', ok_bloqueo: '¡BLOQUEO!', ok_doble: '¡DOBLE BOTE!', ok_fondo: '¡AL FONDO!', ok_beat: '¡RITMO!',
         z_obj: 'OBJETIVO', z_evita: 'EVITA', z_fondo: 'FONDO', z_doble: 'DOBLE BOTE', z_f15: 'FONDO 15 cm',
         mal_alto: 'MUY ALTO · te rematan', mal_corta: 'CORTA · al centro', mal_red: 'A LA RED', mal_fuera: 'FUERA', mal_larga: 'LARGO', mal_pierde: 'SE PIERDE',
@@ -879,6 +881,8 @@ loadPaddleModel().then((paddleModel) => {
         med_t: 'MEDALS', med_br: 'BRONZE', med_pl: 'SILVER', med_or: 'GOLD',
         hud_racha: 'STREAK', hud_meta: 'GOAL', hud_bote: 'BOUNCES', hud_rally: 'RALLY', hud_sesion: 'Session', hud_total: 'Total',
         hud_prec: 'ACCURACY',
+        // r173 · estado del marcador de entrenamiento (línea bajo RACHA·META)
+        hud_fuera: 'OUT', hud_logro: 'GOAL!',
         ok_zona: 'ZONE!', ok_banda: 'ON THE LINE!', ok_bajo: 'LOW PASS!', ok_globo: 'LOB!', ok_leido: 'WELL READ!', ok_bloqueo: 'BLOCK!', ok_doble: 'DOUBLE BOUNCE!', ok_fondo: 'DEEP!', ok_beat: 'RHYTHM!',
         z_obj: 'TARGET', z_evita: 'AVOID', z_fondo: 'DEEP', z_doble: 'DOUBLE BOUNCE', z_f15: 'DEEP 15 cm',
         mal_alto: 'TOO HIGH · they smash', mal_corta: 'SHORT · center', mal_red: 'INTO THE NET', mal_fuera: 'OUT', mal_larga: 'LONG', mal_pierde: 'LOST',
@@ -1379,6 +1383,7 @@ loadPaddleModel().then((paddleModel) => {
       shotPts: [], spinIconT: 0, spinIconCol: null, done: 0,
       tossReleaseY: 0, tossMaxY: 0,   // v3.0.8-TRN1 · validación del lanzamiento (como el núcleo)
       roundHits: 0, roundFaults: 0,   // v3.0.7-PLAY1 · precisión de la ronda en curso
+      ultimo: '',   // r173 · último resultado del tiro (fuera|logro|dentro) — marcador nuevo
       daily: 0,           // r80 · 1 = sesión del RETO DIARIO: zonas el DOBLE de anchas (zonaDims)
     };
   
@@ -2226,6 +2231,7 @@ loadPaddleModel().then((paddleModel) => {
       const hitGoal = active === 't5a'
         ? RALLY_MILL.t5a.includes(st.rally)   // r61: los hitos ya eran tabla (RALLY_MILL)
         : (st.streak >= objN());
+      st.ultimo = hitGoal ? 'logro' : 'dentro';   // r173 · estado del marcador
       if (hitGoal) {
         // r61 · FASE 155 · el bonus del hito sale de RALLY_BONUS (la tabla
         // que ya existía junto a RALLY_MILL — adiós al literal duplicado)
@@ -2283,6 +2289,7 @@ loadPaddleModel().then((paddleModel) => {
     function failHit(key) {
       st.streak = 0;
       st.roundFaults++;
+      st.ultimo = 'fuera';   // r173 · estado del marcador
       if (isRallyM() && st.rally > 0) {
         recordBest(active, st.rally);
         toast(t('fin_rally', { n: st.rally }), false);
@@ -2912,6 +2919,7 @@ loadPaddleModel().then((paddleModel) => {
       game.calibPanel.group.visible = false;    // el panel de agarre fuera en los modos
       st.streak = 0; st.done = 0; st.sessPts = 0; st.rally = 0;
       st.roundHits = 0; st.roundFaults = 0;   // v3.0.7-PLAY1 · ronda limpia
+      st.ultimo = '';   // r173 · el estado del marcador arranca limpio
       if (burstPts) burstPts.visible = false; // sin celebración de la sesión anterior
       // v3.0.2 · reset COMPLETO de la sesión (antes live/phase/aiTouched
       // quedaban sucios del modo anterior y el modo nuevo arrancaba mal):
@@ -4107,6 +4115,8 @@ loadPaddleModel().then((paddleModel) => {
           estrellas: starsFor(st.roundFaults),
           sesion: st.sessPts,
           total: S.pts,
+          // r173 · último resultado del tiro para el estado del marcador
+          estado: st.ultimo || '',
         };
       },
       // r80 · EL RETO DIARIO EN LA PUERTA: el botón estrella del menú

@@ -28,8 +28,8 @@ SALIDA = '/home/z/my-project/download'
 MAL = []
 
 # geometría r171 de la escalera (lienzo 3696×1400, arco completo)
-X0, Y0, KS = 783, 158, 1.04
-PITCH = 233
+X0, Y0, KS = 184, 125, 1.09
+PITCH = 246.16
 
 
 def serve():

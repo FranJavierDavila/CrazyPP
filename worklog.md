@@ -10388,3 +10388,43 @@ por índice y saltaban el hit-test):
   pageerror + qa_version 31/31 (3.6.252-SDK6). Capturas:
   captura_escalera_unapieza_r172.png · captura_partido_r172.png ·
   captura_entreno_r172.png.
+
+## 71 · r173 · 2026-11-29 — CORRECCIONES DEL DUEÑO: TAMAÑOS DE MARCADORES, ARTE NUEVO DE ENTRENAMIENTO, ESCALERA ESTRECHA Y MENÚ EN NORMAL CASE
+- MARCADOR DE PARTIDO −33 % (encargo del dueño: «está muy grande»): el
+  contenido ×1,9 de r172 baja a ×0,67 → ×1,27 sobre el original
+  (3,96 → 2,66 m de ancho). Sin panel negro y recortado (r172 intactos).
+- MARCADOR DE ENTRENAMIENTO −50 % («está enorme») + ARTE NUEVO del
+  dueño (marcador_entrenamiento.png re-subido: placa PRO TRAINING,
+  estrellas-HUECO arriba a la derecha, panel limpio, moneda y Total
+  horneados). RECORTADO AL CUERPO (119,97-1950,912 = 1831×815, medido
+  con scripts/medir_r173.py): el alpha bbox arrastraba el halo azul/rojo
+  del borde del arte — «lo tienes muy mal recortado». El plano mide la
+  mitad (4,60 → 2,30×1,02 m).
+- MAQUETACIÓN DEL ENTRENAMIENTO SEGÚN LA REFERENCIA DEL DUEÑO (captura):
+  modo bajo la placa · «racha / meta» GIGANTE centrado (fs 230) ·
+  etiqueta RACHA·META · ESTADO DEL TIRO bajo la etiqueta (FUERA rojo
+  tras un fallo, ¡META! oro al lograrlo — st.ultimo en c13, hudData
+  .estado, claves hud_fuera/hud_logro es/en) · Precisión en UNA línea
+  bajo las estrellas · «+sesión» junto a la moneda · total junto al
+  «Total» horneado. Estrellas rellenas en los huecos nuevos (centros
+  medidos 1637/1720/1804 · y 199).
+- ESCALERA MÁS ESTRECHA («muy ancha — no puede tener tanto espacio libre
+  por ambos lados»): la pieza única estrena LIENZO PROPIO de 2600×1400
+  (2,229×1,20 m) y los bloques suben a escala 1,09 → 2232 px = 86 % del
+  cartel (huecos laterales de 184 px y no 784). «Los textos de los
+  rivales que respiren más»: fs 31→34 e interlínea 38→44 (px del arte) ·
+  títulos de bloque fs 54→56 · pie fs 34→38. El span de la pieza
+  dedicada manda lo que mide su lienzo (def.unaPieza + panela ESC).
+- MENÚ EN NORMAL CASE (referencia del dueño: «Jugar», «Multijugador»,
+  «Mi Perfil»…): _uiCase pinta las claves horneadas EN MAYÚSCULAS como
+  «Primera Mayúscula» (respeta las que ya traen case propio, p. ej.
+  «Salir a la web»); rótulos de botones de Main/Jugar/Entrena CENTRADOS
+  en el hueco del icono y menores (techo 40→32) · títulos de cartela
+  (Escalera de campeonato, Entrenamiento) en normal case y 64→56.
+- QA: probe_r173 nuevo (A/B marcadores tamaño+recorte+pintador con
+  dataset fijo píxel-verificado · C escalera 2600 con bloques al 86 %
+  · D _uiCase + centrado del rótulo) + re-run r170/r171 (constantes de
+  geometría actualizadas a 184/125/1,09) + r169 + r167 + r166 + boot
+  sin pageerror + qa_version 31/31 (3.6.253-SDK6). Capturas:
+  captura_entreno_r173.png · captura_escalera_r173.png ·
+  captura_menu_r173.png · captura_partido_r173.png.

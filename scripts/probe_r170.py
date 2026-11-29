@@ -32,7 +32,7 @@ SALIDA = '/home/z/my-project/download'
 os.makedirs(SALIDA, exist_ok=True)
 MAL = []
 # geometría r171 (arco completo L+C+R)
-OX, SANG, Y0, BH, GAP, KS = 783, 0, 158, 266.24, -33.28, 1.04
+OX, SANG, Y0, BH, GAP, KS = 184, 0, 125, 279.04, -32.88, 1.09
 
 CUERPO = '''
   if (stJson) localStorage.setItem('pp_carrera_v1', stJson);
@@ -41,8 +41,8 @@ CUERPO = '''
   const c = g.menuCanvas.getContext('2d');
   const mm = g._menuMap || { s: 1, dx: 0, dy: 0 };
   const L = (x) => Math.round(x * mm.s + mm.dx);
-  const ox = 783, sang = 0, y0 = 158, bh = 266.24, gap = -33.28,
-    ks = 1.04;   // r171 · arco completo
+  const ox = 184, sang = 0, y0 = 125, bh = 279.04, gap = -32.88,
+    ks = 1.09;   // r173 · cartel estrecho
   const ambar = (r, g2, b2, a) =>
     a > 100 && r > 140 && g2 > 90 && b2 < 140 && r > b2 + 40;
   const verde = (r, g2, b2, a) =>
@@ -260,7 +260,7 @@ if 'inicial' in caps:
     W1 = im1.size[0]
     # mapa: si el canvas es la rodaja de la panela (1472), x = lienzo-1112
     dx1 = -1112 if W1 == 1472 else 0
-    ks = 1.04
+    ks = 1.09
 
     def ambar(r, g, b, a):
         return a > 100 and r > 140 and g > 90 and b < 140 and r > b + 40

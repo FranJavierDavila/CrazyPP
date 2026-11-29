@@ -2197,13 +2197,17 @@ export class PingPongGame {
     if (!this.menuTex) throw new Error('arco sin panela C');
     // r172 · LA ESCALERA EN UNA SOLA PIEZA (encargo del dueño: «no puedes
     // partirlo en 3 carteles — debe ser 1 sola pero más grande y bien
-    // maquetada»): panela DEDICADA que muestra el lienzo virtual COMPLETO
-    // (3696×1400 → 3,168×1,20 m, misma regla de aspecto r70: sin deformar
-    // y a texels/m de panela) delante del arco, SIN ranuras ni bordes de
-    // corte. El rayo y el troceo la tratan como una panela más
-    // (userData.panela con x 0 y w 3696) y sólo vive en la página escalera.
+    // maquetada»): panela DEDICADA que muestra SU lienzo COMPLETO delante
+    // del arco, SIN ranuras ni bordes de corte. El rayo y el troceo la
+    // tratan como una panela más (userData.panela) y sólo vive en la
+    // página escalera.
+    // r173 · CORRECCIÓN DEL DUEÑO («muy ancha — no puede tener tanto
+    // espacio libre por ambos lados»): el lienzo propio baja de 3696
+    // (el ancho del arco de 3 rodajas) a 2600 px → 2,229×1,20 m, y los
+    // bloques suben a escala 1,09 (2232 px de ancho): ocupan el 86 % del
+    // cartel (antes el 58 %) — huecos laterales de 184 px, no 784.
     const pC0 = CONFIG_MENUS.arco.panelas[1];
-    const paEsc = { id: 'ESC', x: 0, w: CONFIG_MENUS.lienzo.ancho,
+    const paEsc = { id: 'ESC', x: 0, w: 2600,
       altoM: pC0.altoM, dist: pC0.dist };
     paEsc.anchoM = (paEsc.w / CONFIG_MENUS.lienzo.alto) * paEsc.altoM;
     const cvEsc = document.createElement('canvas');
@@ -4854,6 +4858,17 @@ export class PingPongGame {
   /** Pinta la cartela (fondo + capas + botones) en la rodaja de SU
    *  panela y pusha los rects de los botones (ids EXACTOS del
    *  despachador). Devuelve false si falta arte → painter legado. */
+  /** r173 · NORMAL CASE para los rótulos del menú (referencia del dueño:
+   *  «Jugar», «Multijugador», «Mi Perfil»… — no todo mayúsculas): las
+   *  claves horneadas EN MAYÚSCULAS se pintan «Primera Mayúscula»; las
+   *  que ya traen case propio (Salir a la web) quedan intactas. */
+  _uiCase(txt) {
+    const s = String(txt || '');
+    return (s && s === s.toUpperCase())
+      ? s.charAt(0).toLocaleUpperCase() + s.slice(1).toLocaleLowerCase()
+      : s;
+  }
+
   _uiCartela(nombre, rects) {
     const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
     const def = tema && tema.cartelas && tema.cartelas[nombre];
@@ -4875,6 +4890,10 @@ export class PingPongGame {
     const pa = pals[0];
     const spanFin = pals[pals.length - 1];
     const spanW = spanFin.x + spanFin.w - pa.x;
+    // r173 · pieza DEDICADA: el span manda lo que mide SU lienzo propio
+    // (2600 — cartela estrecha), no la suma de las rodajas de lados
+    const span = (def.unaPieza && this._menuPanelaEscalera)
+      ? this._menuPanelaEscalera.userData.panela.w : spanW;
     const kf = this._uiK(def.fondo);
     const urls = [kf]
       .concat((def.capas || []).map((l) => this._uiK(l.img)))
@@ -4888,7 +4907,7 @@ export class PingPongGame {
     // partía la cartela en «3 carteles» (informe del dueño). En montajes
     // de rodajas sigue a CADA panela, como en las páginas legado.
     if (def.unaPieza)
-      c.drawImage(im(kf), ox, 0, spanW, CONFIG_MENUS.lienzo.alto);
+      c.drawImage(im(kf), ox, 0, span, CONFIG_MENUS.lienzo.alto);
     else
       for (const p2 of pals)
         c.drawImage(im(kf), p2.x, 0, p2.w, CONFIG_MENUS.lienzo.alto);
@@ -4897,8 +4916,10 @@ export class PingPongGame {
     // superior, flancos de línea + rombo, rótulo en gradiente dorado —
     // el arte no hornea texto: el rótulo lo pinta T() como en los botones.
     if (def.tituloKey) {
-      const tit = T(def.tituloKey);
-      const cx2 = ox + spanW / 2;
+      // r173 · título en NORMAL CASE y más contenido (mismo trato que los
+      // rótulos de botones — referencia del dueño)
+      const tit = this._uiCase(T(def.tituloKey));
+      const cx2 = ox + span / 2;
       const rrP = (px2, py2, pw2, ph2, r2) => {
         c.beginPath();
         c.moveTo(px2 + r2, py2);
@@ -4908,7 +4929,7 @@ export class PingPongGame {
         c.arcTo(px2, py2, px2 + pw2, py2, r2);
         c.closePath();
       };
-      c.font = '900 64px system-ui, sans-serif';
+      c.font = '900 56px system-ui, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       const tw = c.measureText(tit).width;
@@ -5000,27 +5021,34 @@ export class PingPongGame {
         // de fuente ESCALAN con el ancho real del botón (referencia 520),
         // la sangre derecha es de 30 px, el suelo baja a 16 px y la
         // elipsis se RETIRA — el rótulo se pinta SIEMPRE completo.
+        // r173 · REFERENCIA DEL DUEÑO (captura del menú): rótulos más
+        // PEQUEÑOS (techo 40→32), CENTRADOS en el hueco del icono y en
+        // NORMAL CASE (la captura muestra «Jugar», «Multijugador», «Mi
+        // Perfil»… no todo mayúsculas) — _uiCase respeta los que ya
+        // traen case propio.
         const kE = b.w / 520;
-        let fUI = Math.min((b.f || 48) * kE, 40 * kE);
+        let fUI = Math.min((b.f || 48) * kE, 32 * kE);
         const txI = Math.round((b.tx || 150) * kE);
         const txMax = b.w - txI - 30;
-        c.textAlign = 'left';
+        c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.font = '800 ' + fUI + 'px system-ui, sans-serif';
-        while (fUI > 16 && c.measureText(lbl).width > txMax) {
+        const show = this._uiCase(lbl);
+        while (fUI > 16 && c.measureText(show).width > txMax) {
           fUI -= 2;
           c.font = '800 ' + fUI + 'px system-ui, sans-serif';
         }
-        const show = lbl;
         // r165 · TEXTO SIEMPRE BLANCO (dueño: «cuando se seleccione que
         // el texto no cambie de color») — la sombra navy da la lectura
         // sobre el oro del _on sin cambiar el color del rótulo.
         c.fillStyle = 'rgba(255,255,255,0.98)';
         c.shadowColor = 'rgba(6,20,44,0.65)';
         c.shadowBlur = 9;
-        c.fillText(show, ox + b.x + txI, b.y + b.h / 2 + 2);
+        c.fillText(show, ox + b.x + (txI + b.w - 30) / 2,
+          b.y + b.h / 2 + 2);
         c.shadowBlur = 0;
         c.font = '800 34px system-ui, sans-serif';   // restaura la del resto
+        c.textAlign = 'left';
       }
       rects.push(this._mapRect({ x: ox + b.x, y: b.y, w: b.w, h: b.h, id: b.id }));
     }
@@ -5053,7 +5081,7 @@ export class PingPongGame {
     }
     // r170 · BLOQUES DE LA ESCALERA: después del fondo/título/volver,
     // la cartela Escalera viste sus 5 carreras con estado vivo.
-    if (def.escalera) this._uiEscaleraBloques(c, ox, spanW, def, rects);
+    if (def.escalera) this._uiEscaleraBloques(c, ox, span, def, rects);
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
     // solo se repinta en cambios reales (hover/navegación/arte/flash).
@@ -5087,13 +5115,15 @@ export class PingPongGame {
     const base = CONFIG_UI_TEMAS.temas[this._uiTema()].base;
     const im = (k) => this._uiCv[base + this._uiK(k)];
     const st = this._carreraEstado();
-    // geometría r171: escala del arte, bloque y pitch (solape del
-    // margen transparente 29+3 px del arte entre filas)
-    const s = 1.04;
-    const BW = Math.round(2048 * s);          // 2129
-    const BH = 256 * s;                       // 266.24
+    // geometría r173: escala del arte y pitch (solape del margen
+    // transparente 29+3 px del arte entre filas) — cartel 2600 px con los
+    // bloques a 2232 (86 % del ancho: «no puede tener tanto espacio libre
+    // por ambos lados») y arranque más arriba para que las 5 filas quepan
+    const s = 1.09;
+    const BW = Math.round(2048 * s);          // 2232
+    const BH = 256 * s;                       // 279.04
     const PITCH = BH - 32 * s;                // solape del padding inferior
-    const Y0 = 158;
+    const Y0 = 125;
     const X0 = ox + Math.round((spanW - BW) / 2);
     // huecos de avatar y candado MEDIDOS del arte (r170), escalados
     const HUECOS = [[1025, 105], [1197, 105], [1370, 105]];
@@ -5122,13 +5152,15 @@ export class PingPongGame {
       c.shadowBlur = 8;
       c.fillStyle = 'rgba(255,255,255,0.98)';
       const tit = T('esc_tt_' + div.id);
-      let fT = Math.round(54 * s);
+      let fT = Math.round(56 * s);
       c.font = '900 ' + fT + 'px system-ui, sans-serif';
       // r172 · MAQUETACIÓN PROFESIONAL (informe del dueño: «los textos de
       // los rivales se superponen a los iconos de los escudos de la parte
       // izquierda»): el escudo+laurel del arte ocupa x 115-285 (medido
       // sobre Carrera_*_open.png) — los textos salen en x 300 y su
       // ventana cierra en 910, antes del primer hueco de avatar (920).
+      // r173 · «los textos de los rivales que respiren más»: fs 31→34 y
+      // interlínea 38→44 en px del arte (a escala 1,09: 37 y 48 reales).
       const maxT = (910 - 300) * s;
       while (fT > 24 && c.measureText(tit).width > maxT) {
         fT -= 2;
@@ -5136,7 +5168,7 @@ export class PingPongGame {
       }
       c.fillText(tit, bx + 300 * s, by + 88 * s);
       const maxL = (910 - 300) * s;
-      let fL = Math.round(31 * s);
+      let fL = Math.round(34 * s);
       c.font = '700 ' + fL + 'px system-ui, sans-serif';
       // un rebaje común: la línea más larga manda (mismo tamaño las 3)
       const lineas = [1, 2, 3].map((n, j) => {
@@ -5149,7 +5181,7 @@ export class PingPongGame {
       }
       c.fillStyle = 'rgba(255,244,222,0.94)';
       lineas.forEach((l2, j) => {
-        c.fillText(l2, bx + 300 * s, by + (134 + j * 38) * s);
+        c.fillText(l2, bx + 300 * s, by + (134 + j * 44) * s);
       });
       c.restore();
       // tapas de los rivales vencidos: EXACTAS sobre los huecos horneados
@@ -5211,7 +5243,7 @@ export class PingPongGame {
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = '700 34px system-ui, sans-serif';
+    c.font = '700 38px system-ui, sans-serif';
     c.fillStyle = 'rgba(238,244,250,0.95)';
     c.shadowColor = 'rgba(6,20,44,0.7)';
     c.shadowBlur = 8;
@@ -21072,6 +21104,9 @@ export class PingPongGame {
         esRally: hd.esRally, lRacha: txT('hud_racha'),
         lMeta: txT('hud_meta'), lPrec: txT('hud_prec'),
         lRally: txT('hud_rally'),
+        // r173 · estado del tiro (fuera|logro|dentro) y sus rótulos
+        estado: hd.estado || '',
+        lFuera: txT('hud_fuera'), lLogro: txT('hud_logro'),
       });
       if (this.scoreboardTrainGroup)
         this.scoreboardTrainGroup.visible =

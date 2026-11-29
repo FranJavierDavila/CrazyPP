@@ -10311,3 +10311,39 @@ por índice y saltaban el hit-test):
   evaluates de Playwright el arco reconstruye la rodaja del canvas y la
   animación de apertura escala el render: medir en UN evaluate o sobre
   captura asentada, nunca en-vivo tras navegar.
+
+## 69 · r171 · 2026-11-29 — ESCALERA LEGIBLE (ARCO COMPLETO) + JUEZ DE CAMPO PROPIO + MÁQUINA LANZADORA + MARCADOR DE ENTRENAMIENTO
+- ESCALERA A «CASI EL DOBLE» (informe del dueño: «no se leen los textos
+  de los rivales»): la cartela monta el ARCO COMPLETO (def.lados
+  ['L','C','R'] + _uiCartela multi-panela) y los bloques crecen a
+  2129.6×266.2 (art 2048×256 × 1.04, aspecto 8:1 INTACTO). La lista de
+  rivales pasa a UNA LÍNEA POR RIVAL a fs ~31 lienzo (vs 21) — lectura
+  sin dificultad; candados (con arco detectado) y botón re-colocados a
+  la escala nueva. Captura captura_escalera_arco_r171.png.
+- REGLA DEL CAMPO PROPIO (informe del dueño: «la condición de golpe
+  correcto debe revisar que la bola no toque nuestra parte de la mesa,
+  sólo permitido en los saques»): en entrenamiento, una devolución que
+  bota en NUESTRO campo es FALLO — corta la racha, penaliza precisión y
+  resta estrellas (salvo t4a/t4b donde botar es el objetivo del saque).
+  Bote en campo rival puntúa como siempre. Texto mal_propio es/en.
+- MÁQUINA LANZADORA (informe del dueño: «no es enfrentamiento: una
+  máquina nos lanza las bolas»): en los modos del PRO TRAINING la pala
+  rival se APAGA y el robot ppTrainMaquina (grupo ppTrainGrp) aparece
+  lanzando; al salir del modo se recoge y la pala vuelve.
+- MARCADOR DE ENTRENAMIENTO: el marcador.png de partidas NO aparece en
+  entrenamiento — manda el arte del dueño marcador_entrenamiento.png
+  (2048×1024) con prueba, racha/meta, PRECISIÓN, moneda de puntos y
+  Total; las estrellitas del arte (x 1640/1721/1802 · y 192) se tapan
+  con estrella.png según starsFor (3★ sin fallos, 2★ ≤2). Al salir,
+  todo vuelve (swap per-frame en el bucle, hudData desde c13).
+- r171-b · EL HUD FLOTANTE VIEJO SE RETIRA: la captura del dueño mostró
+  DOS paneles — el nuevo marcador_entrenamiento y el HUD flotante dorado
+  de c13 (768×400 en plano 1.32×0.687) que duplicaba racha/objetivo/
+  puntos. Retirado (ppTrainHudViejo oculto en applyModeScene; su lienzo
+  ni se repinta). Un solo panel: el arte del dueño.
+- QA: probe_r171 nuevo (A arco completo + textos grandes, B juez bote
+  propio, C máquina + pala rival apagada, D marcador + estrellas +
+  teardown) + re-run probe_r170 (geometría del arco) + r169 + r167 +
+  r166 endurecido + boot sin pageerror + qa_version 31/31
+  (3.6.251-SDK6). Capturas: captura_escalera_arco_r171.png y
+  captura_entreno_r171.png (un solo panel, máquina en pista).

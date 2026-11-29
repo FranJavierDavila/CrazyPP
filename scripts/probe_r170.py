@@ -31,6 +31,8 @@ os.chdir('/home/z/my-project/public')
 SALIDA = '/home/z/my-project/download'
 os.makedirs(SALIDA, exist_ok=True)
 MAL = []
+# geometría r171 (arco completo L+C+R)
+OX, SANG, Y0, BH, GAP, KS = 783, 0, 158, 266.24, -33.28, 1.04
 
 CUERPO = '''
   if (stJson) localStorage.setItem('pp_carrera_v1', stJson);
@@ -39,12 +41,15 @@ CUERPO = '''
   const c = g.menuCanvas.getContext('2d');
   const mm = g._menuMap || { s: 1, dx: 0, dy: 0 };
   const L = (x) => Math.round(x * mm.s + mm.dx);
-  const ox = 1112, sang = 16, y0 = 200, bh = 180, gap = 206,
-    ks = 1440 / 2048;
+  const ox = 783, sang = 0, y0 = 158, bh = 266.24, gap = -33.28,
+    ks = 1.04;   // r171 · arco completo
   const ambar = (r, g2, b2, a) =>
     a > 100 && r > 140 && g2 > 90 && b2 < 140 && r > b2 + 40;
   const verde = (r, g2, b2, a) =>
     a > 120 && g2 > 140 && g2 > r + 35 && g2 > b2 + 40;
+  const gris = (r, g2, b2, a) =>
+    a > 150 && Math.abs(r - g2) < 18 && Math.abs(g2 - b2) < 18 &&
+    r > 120 && r < 215;
   const zona = (ax, ay, i, w, h, prueba) => {
     const x = L(ox + sang + (ax - w / 2) * ks);
     const y = L(y0 + i * (bh + gap) + (ay - h / 2) * ks);
@@ -59,6 +64,7 @@ CUERPO = '''
     pag: g.menuPage };
   for (let i = 0; i < 5; i++) {
     out['candado' + i] = zona(1873, 160, i, 110, 80, ambar);
+    out['gris' + i] = zona(1873, 90, i, 120, 90, gris);
     out['victoria' + i] = zona(1873, 150, i, 100, 90, verde);
     out['tapa1_' + i] = zona(1025, 105, i, 110, 110, verde);
     out['tapa2_' + i] = zona(1197, 105, i, 110, 110, verde);
@@ -165,12 +171,11 @@ with sync_playwright() as pw:
     if st['victoria0'] < 300:
         MAL.append('el rosetón de victoria no tapa el candado: %d'
                    % st['victoria0'])
-    if st['candado0'] > 1200:
-        # un candado completo mide ~1579 px en esta zona; con el rosetón
-        # puesto sólo quedan ~700 (las cintas naranjas del propio
-        # icono_victoria, que el detector ámbar también cuenta)
-        MAL.append('bronce superada muestra candado sin tapar: %d'
-                   % st['candado0'])
+    if st['gris0'] > 200:
+        # r171 · el ARCO GRIS del candado (y≈55-130 del arte) es lo que
+        # asoma si el rosetón no tapa entero: el rosetón no tiene gris
+        MAL.append('bronce superada muestra el arco del candado: %d'
+                   % st['gris0'])
     if 'esc:play:0' in st['ids']:
         MAL.append('se permite JUGAR en la carrera ya superada')
     if 'esc:play:1' not in st['ids']:
@@ -255,17 +260,17 @@ if 'inicial' in caps:
     W1 = im1.size[0]
     # mapa: si el canvas es la rodaja de la panela (1472), x = lienzo-1112
     dx1 = -1112 if W1 == 1472 else 0
-    ks = 1440 / 2048
+    ks = 1.04
 
     def ambar(r, g, b, a):
         return a > 100 and r > 140 and g > 90 and b < 140 and r > b + 40
 
     cand = []
     for i in range(5):
-        by = 200 + i * 206
+        by = Y0 + i * (BH + GAP)
         n = 0
-        x0 = round(1112 + 16 + (1873 - 55) * ks) + dx1
-        y0b = round(by + 84)
+        x0 = round(OX + SANG + (1873 - 55) * ks) + dx1
+        y0b = round(Y0 + i * (BH + GAP) + 84 * ks)
         for yy in range(y0b, y0b + max(1, round(56 * ks))):
             for xx in range(x0, x0 + max(1, round(77 * ks))):
                 r, g, b, a = px1[xx, yy]

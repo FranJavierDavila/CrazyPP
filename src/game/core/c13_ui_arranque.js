@@ -791,9 +791,11 @@ loadPaddleModel().then((paddleModel) => {
         ok_esq: '¡ESQUINA!',
         med_t: 'MEDALLAS', med_br: 'BRONCE', med_pl: 'PLATA', med_or: 'ORO',
         hud_racha: 'RACHA', hud_meta: 'META', hud_bote: 'BOTES', hud_rally: 'RALLY', hud_sesion: 'Sesión', hud_total: 'Total',
+        hud_prec: 'PRECISIÓN',
         ok_zona: '¡ZONA!', ok_banda: '¡A LA LÍNEA!', ok_bajo: '¡PASE BAJO!', ok_globo: '¡GLOBO!', ok_leido: '¡BIEN LEÍDO!', ok_bloqueo: '¡BLOQUEO!', ok_doble: '¡DOBLE BOTE!', ok_fondo: '¡AL FONDO!', ok_beat: '¡RITMO!',
         z_obj: 'OBJETIVO', z_evita: 'EVITA', z_fondo: 'FONDO', z_doble: 'DOBLE BOTE', z_f15: 'FONDO 15 cm',
         mal_alto: 'MUY ALTO · te rematan', mal_corta: 'CORTA · al centro', mal_red: 'A LA RED', mal_fuera: 'FUERA', mal_larga: 'LARGO', mal_pierde: 'SE PIERDE',
+        mal_propio: 'BOTÓ EN TU CAMPO · la devolución debe caer en el rival',
         hecho: '¡COMPLETADO! +{n} pts', nuevo_skin: 'PIEL NUEVA: {s} · elígela en el hub', hito: '¡HITO {n} RALLY! +{n2} pts',
         sirve: 'Bola en tu mano libre · suéltala (o gatillo) y golpéala en el aire',
         toss_alto: 'Lanza la bola un poco más arriba', fuera_linea: 'Saca desde detrás de la línea de fondo',
@@ -876,9 +878,11 @@ loadPaddleModel().then((paddleModel) => {
         ok_esq: 'CORNER!',
         med_t: 'MEDALS', med_br: 'BRONZE', med_pl: 'SILVER', med_or: 'GOLD',
         hud_racha: 'STREAK', hud_meta: 'GOAL', hud_bote: 'BOUNCES', hud_rally: 'RALLY', hud_sesion: 'Session', hud_total: 'Total',
+        hud_prec: 'ACCURACY',
         ok_zona: 'ZONE!', ok_banda: 'ON THE LINE!', ok_bajo: 'LOW PASS!', ok_globo: 'LOB!', ok_leido: 'WELL READ!', ok_bloqueo: 'BLOCK!', ok_doble: 'DOUBLE BOUNCE!', ok_fondo: 'DEEP!', ok_beat: 'RHYTHM!',
         z_obj: 'TARGET', z_evita: 'AVOID', z_fondo: 'DEEP', z_doble: 'DOUBLE BOUNCE', z_f15: 'DEEP 15 cm',
         mal_alto: 'TOO HIGH · they smash', mal_corta: 'SHORT · center', mal_red: 'INTO THE NET', mal_fuera: 'OUT', mal_larga: 'LONG', mal_pierde: 'LOST',
+        mal_propio: 'BOUNCED ON YOUR SIDE · the return must land on theirs',
         hecho: 'COMPLETED! +{n} pts', nuevo_skin: 'NEW SKIN: {s} · pick it in the hub', hito: 'MILESTONE {n} RALLY! +{n2} pts',
         sirve: 'Ball resting on your free hand · release it (or trigger) and hit it in the air',
         toss_alto: 'Toss the ball a bit higher', fuera_linea: 'Serve from behind the end line',
@@ -1848,6 +1852,7 @@ loadPaddleModel().then((paddleModel) => {
         new THREE.PlaneGeometry(1.32, 0.687),
         new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, depthWrite: false }),
       );
+      m.name = 'ppTrainHudViejo';   // r171 · identificado para el swap
       m.position.set(0, 1.60, C() - 1.95);
       m.rotation.x = -0.05;
       m.scale.setScalar(1.15);
@@ -1968,9 +1973,64 @@ loadPaddleModel().then((paddleModel) => {
       // lo dejaba girado/desplazado: todas las marcas salían desfasadas de la
       // bola. Como hijo del rig, bola y marcas SIEMPRE coinciden.
       G.rig.add(grp);
+      maquina = buildMaquina();
+      grp.add(maquina);
+      maquina.visible = false;
     }
   
-  
+  /* ===================================================================
+   *  r171 · LA MÁQUINA LANZADORA (encargo del dueño: «en el entrenamiento
+   *  no es un enfrentamiento contra otro jugador sino que una máquina nos
+   *  lanza las bolas — debemos sustituir la pala por una máquina
+   *  lanzadora de pelotas»). El módulo YA alimentaba desde esta posición
+   *  (feedToPlayer: x ±0.18 · y 1.02 · z = C()-HL()-0.30) pero la escena
+   *  seguía mostrando la pala rival. Robot clásico de dos ruedas: base,
+   *  columna, tolva, cañón y doble lanzadora — visible SOLO en los modos
+   *  de entrenamiento (la pala rival se apaga mientras dura la sesión).
+   *  =================================================================== */
+  let maquina = null;
+  function buildMaquina() {
+    const g2 = new THREE.Group();
+    g2.name = 'ppTrainMaquina';
+    const matC = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.55 });
+    const matO = new THREE.MeshStandardMaterial({ color: 0xe8b45a, roughness: 0.4 });
+    const matR = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.35 });
+    const caja = (w, h, d, x, y, z, m) => {
+      const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      q.position.set(x, y, z);
+      g2.add(q);
+      return q;
+    };
+    const cil = (r, h, x, y, z, m, rot) => {
+      const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), m);
+      q.position.set(x, y, z);
+      if (rot) q.rotation.set(rot[0], rot[1], rot[2]);
+      g2.add(q);
+      return q;
+    };
+    // pie sobre el suelo detrás de la línea de fondo rival
+    caja(0.46, 0.09, 0.42, 0, 0.045, 0, matC);
+    // columna hasta la boca del cañón (y 1.02 = el punto de alimentación
+    // REAL de feedToPlayer)
+    caja(0.13, 0.72, 0.13, 0, 0.45, -0.06, matC);
+    caja(0.15, 0.10, 0.15, 0, 0.30, -0.06, matO);   // aro ámbar de la columna
+    // tolva (depósito de bolas)
+    caja(0.32, 0.24, 0.28, 0, 0.90, -0.10, matC);
+    caja(0.34, 0.03, 0.30, 0, 1.03, -0.10, matO);
+    // cañón: cilindro a lo largo de z con la boca en z local 0
+    cil(0.055, 0.34, 0, 1.02, -0.17, matC, [Math.PI / 2, 0, 0]);
+    // doble lanzadora (dos ruedas enfrentadas en la boca)
+    cil(0.068, 0.026, -0.076, 1.02, 0.005, matR, [0, 0, Math.PI / 2]);
+    cil(0.068, 0.026, 0.076, 1.02, 0.005, matR, [0, 0, Math.PI / 2]);
+    // aro ámbar en la boca
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.010, 10, 24), matO);
+    aro.position.set(0, 1.02, 0.01);
+    g2.add(aro);
+    // anclaje: detrás de la línea de fondo rival, a la altura real de feed
+    g2.position.set(0, 0, C() - HL() - 0.30);
+    return g2;
+  }
+
     /* =================================================================
      *  MÁQUINA DE BOLAS Y SAQUE
      *  ================================================================= */
@@ -2397,7 +2457,11 @@ loadPaddleModel().then((paddleModel) => {
       ribbonG.visible = (active === 't2a');
       apexG.visible = (active === 't2b');
       metroG.visible = (active === 't5a' || active === 't5b');
-      panel.visible = !!active;
+      // r171 · el HUD flotante se RETIRA (encargo del dueño): su
+      // información — prueba, racha/objetivo, puntos y total — vive en el
+      // panel marcador_entrenamiento.png (c08) y el marcador de partidas
+      // no aparece en entrenamiento. Un solo panel, el arte del dueño.
+      panel.visible = false;
       if (quadMesh.visible) drawQuad(active);
       // r100 · al (re)entrar en el PASE BAJO el rótulo repinta cm + idioma
       if (ribbonG.visible && barraLbl) {
@@ -2653,6 +2717,20 @@ loadPaddleModel().then((paddleModel) => {
             }
           } else if (ev.side === 'player' && st.live) {
             spawnMark(ev.pos, 0x9fb3c8);
+            // r171 · REGLA DEL CAMPO PROPIO (informe del dueño: «la
+            // condición de golpe correcto para puntuar debe revisar que
+            // la bola no toque nuestra parte de la mesa, lo que sólo está
+            // permitido en los saques»): una devolución que bota en
+            // NUESTRO campo es fallo inmediato aunque luego cruce. El
+            // gate shotRec excluye el bote propio del SERVICIO de la
+            // máquina (aún no hay golpe del jugador) y los saques
+            // t4a/t4b quedan fuera: su primer bote propio es
+            // reglamentario y lo juzga su propio camino (aiBounce).
+            if (st.shotRec && st.phase !== 'tee' && st.phase !== 'toss' &&
+                active !== 't4a' && active !== 't4b') {
+              st.done = 0;
+              failHit('mal_propio');
+            }
           }
         } else if (ev.type === 'net' && st.live) {
           spawnMark(ev.pos, 0xfc8181);
@@ -2797,8 +2875,11 @@ loadPaddleModel().then((paddleModel) => {
         for (const s of faceIcons) s.material.opacity = op;
         if (st.spinIconT <= 0) for (const s of faceIcons) s.visible = false;
       }
-      // panel
-      if (panelDirty && panel) { drawPanel(); panelDirty = false; }
+      // panel (r171 · retirado: sólo se repinta si alguien lo enseñase)
+      if (panelDirty && panel && panel.visible) {
+        drawPanel();
+        panelDirty = false;
+      }
       if (st.toastT > 0) {
         st.toastT -= dt;
         if (st.toastT <= 0) panelDirty = true;
@@ -2838,6 +2919,11 @@ loadPaddleModel().then((paddleModel) => {
       st.deadT = 0; st.cross = null; st.apex = 0; st.shotRec = false; st.aiBounce = 0;
       st.target = pickTarget(); st.wait = 0.9; st.feedT = 0; st.toast = ''; st.toastT = 0;
       grp.visible = true;
+      // r171 · LA MÁQUINA MANDA EN EL ENTRENAMIENTO: el robot se ve y la
+      // pala rival desaparece (no hay enfrentamiento: una máquina nos
+      // lanza las bolas). teardown la devuelve.
+      if (maquina) maquina.visible = true;
+      if (G.aiPaddleMesh) G.aiPaddleMesh.visible = false;
       applyModeScene();
       panelDirty = true;
       game.audio.playOsc(720, 1080, 0.09, 'triangle', 0.13, 0);
@@ -2852,6 +2938,11 @@ loadPaddleModel().then((paddleModel) => {
       st.weekly = 0;        // M4 (r118) · fuera de sesión: sin bandera semanal
       drillReach(false);   // v3.0.6-SRV1 · margen de saque fuera al recoger
       if (grp) grp.visible = false;
+      // r171 · la máquina se recoge y la pala rival vuelve (fuera del
+      // entrenamiento vuelven los enfrentamientos)
+      if (maquina) maquina.visible = false;
+      const g0 = game || G;
+      if (g0 && g0.aiPaddleMesh) g0.aiPaddleMesh.visible = true;
       applyModeScene();
       const g = game || G;
       if (g) { g.trainV3 = null; g.trainV3Hub = false; }
@@ -3994,6 +4085,30 @@ loadPaddleModel().then((paddleModel) => {
   
     return {
       tick, startMode, stopMode, startCalib, menuAction, applySkin, teardown,
+      // r171 · HUD para el marcador de entrenamiento (c08/c12): nombre de
+      // la prueba, racha/meta (en el metrónomo, rally y próximo hito),
+      // precisión de la ronda, estrellas según fallos (la tabla starsFor)
+      // y los puntos de la sesión y totales del PRO TRAINING.
+      hudData: () => {
+        const tries = st.roundHits + st.roundFaults;
+        let meta = 0;
+        if (active && isRallyM()) {
+          const MI = RALLY_MILL[active] || [];
+          meta = MI.find((n2) => n2 > st.rally) ||
+            (MI.length ? MI[MI.length - 1] : objN());
+        } else meta = objN();
+        return {
+          activo: !!active,
+          modo: active ? t('m_' + active) : '',
+          esRally: !!active && isRallyM(),
+          racha: active ? (isRallyM() ? st.rally : st.streak) : 0,
+          meta,
+          prec: tries ? Math.round(st.roundHits / tries * 100) : 100,
+          estrellas: starsFor(st.roundFaults),
+          sesion: st.sessPts,
+          total: S.pts,
+        };
+      },
       // r80 · EL RETO DIARIO EN LA PUERTA: el botón estrella del menú
       // principal (c12 _retoDiarioCard) arranca el duelo de hoy con las
       // zonas el doble de anchas sin pasar por el hub de entrenamiento

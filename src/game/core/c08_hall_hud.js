@@ -2505,6 +2505,111 @@ export function sbDibujaMarco(c, cx, cy, r, marcoId) {
   c.restore();
 }
 
+/** r171 · MARCADOR DE ENTRENAMIENTO (encargo del dueño): en los modos
+ *  del PRO TRAINING no hay enfrentamiento — el marcador.png de partidas
+ *  NO aparece y manda este panel con el arte marcador_entrenamiento.png
+ *  (2048×1024, 2:1). Estrellitas del arte (medidas: centros x
+ *  1640/1721/1802 · y 192) tapadas con estrella.png según el GRADO DE
+ *  PRECISIÓN del jugador (3★ sin fallos en la ronda, 2★ con ≤2 — la
+ *  misma tabla starsFor del módulo). Cuerpo: prueba, racha/meta y
+ *  precisión; moneda = puntos de la sesión, «Total» = puntos totales del
+ *  PRO TRAINING (el arte hornea ambos rótulos). */
+function createScoreboardTraining() {
+  const group = new THREE.Group();
+  group.name = 'ppTrainMarcador';
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  const panel = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.56, 1.28),   // 2:1 exacto como el arte
+    new THREE.MeshBasicMaterial({ map: tex }),
+  );
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(2.62, 1.34, 0.04),
+    new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.6 }),
+  );
+  frame.position.z = -0.025;
+  group.add(frame);
+  group.add(panel);
+  group.position.set(0, 2.02, DIMS.roomFrontZ + 0.9);
+  group.visible = false;
+
+  let last = '';
+  let fondoOk = false;
+  const fondo = new Image();
+  fondo.onload = () => { fondoOk = true; last = ''; };
+  fondo.src = 'assets/ui/marcador_entrenamiento.png';
+  let estOk = false;
+  const estrella = new Image();
+  estrella.onload = () => { estOk = true; last = ''; };
+  estrella.src = 'assets/ui/estrella.png';
+
+  const update = (d) => {
+    const key = `t|${d.modo}|${d.racha}|${d.meta}|${d.prec}|${d.sesion}|` +
+      `${d.total}|${d.stars}|${d.esRally ? 1 : 0}`;
+    if (key === last) return;
+    last = key;
+
+    ctx.clearRect(0, 0, 2048, 1024);
+    if (fondoOk) ctx.drawImage(fondo, 0, 0, 2048, 1024);
+    else { ctx.fillStyle = '#101418'; ctx.fillRect(0, 0, 2048, 1024); }
+
+    // las estrellitas del arte se TAPAN con el icono estrella.png del
+    // dueño según la precisión de la ronda en curso (0-3)
+    const n = Math.max(0, Math.min(3, d.stars | 0));
+    for (let i = 0; i < n; i++) {
+      if (!estOk) break;
+      ctx.drawImage(estrella, 1640 + i * 81 - 46, 192 - 47, 92, 94);
+    }
+
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    // prueba en curso (rótulo del modo, bajo la placa PRO TRAINING)
+    ctx.fillStyle = '#f2f4f6';
+    ctx.font = '800 74px system-ui, sans-serif';
+    let fs = 74;
+    while (fs > 42 && ctx.measureText(d.modo || '').width > 920) {
+      fs -= 4; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
+    }
+    ctx.fillText(d.modo || '', 130, 402);
+
+    // racha y meta (en el metrónomo, rally y próximo hito)
+    ctx.fillStyle = '#9fb3c8';
+    ctx.font = '700 44px system-ui, sans-serif';
+    ctx.fillText((d.esRally ? d.lRally : d.lRacha) || '', 130, 540);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 132px system-ui, sans-serif';
+    ctx.fillText(String(d.racha | 0), 130, 668);
+    ctx.fillStyle = '#9fb3c8';
+    ctx.font = '700 44px system-ui, sans-serif';
+    ctx.fillText(d.lMeta || '', 640, 540);
+    ctx.fillStyle = '#f2c14e';
+    ctx.font = '800 132px system-ui, sans-serif';
+    ctx.fillText(String(d.meta | 0), 640, 668);
+    // precisión de la ronda
+    ctx.fillStyle = '#9fb3c8';
+    ctx.font = '700 44px system-ui, sans-serif';
+    ctx.fillText(d.lPrec || '', 1180, 540);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 132px system-ui, sans-serif';
+    ctx.fillText((d.prec | 0) + ' %', 1180, 668);
+
+    // pie: moneda (puntos de la sesión) y Total (puntos del PRO TRAINING)
+    ctx.fillStyle = '#f2f4f6';
+    ctx.font = '800 64px system-ui, sans-serif';
+    ctx.fillText(String(d.sesion | 0), 274, 862);
+    ctx.fillText(String(d.total | 0), 1722, 860);
+
+    tex.needsUpdate = true;
+  };
+
+  return { group, update };
+}
+
 export function createScoreboard() {
   const group = new THREE.Group();
   const canvas = document.createElement('canvas');
@@ -2701,7 +2806,8 @@ export function createScoreboard() {
   update({ player: 0, ai: 0, server: 'player', message: '', mode: 'match',
     rally: 0, rallyes: 0, best: 0, timer: 0, bestOf: 0, gameNo: 0,
     gamesPlayer: 0, gamesAi: 0 });
-  return { group, update };
+  // r171 · el panel de entrenamiento viaja con el marcador (c12 alterna)
+  return { group, update, train: createScoreboardTraining() };
 }
 
 function roundRectPath(g, x, y, w, h, r) {
@@ -2875,6 +2981,7 @@ export function createCalibPanel() {
     tex.needsUpdate = true;
   }
 
+  // r171 · el panel de entrenamiento viaja con el marcador (c12 alterna)
   return { group, update };
 }
 

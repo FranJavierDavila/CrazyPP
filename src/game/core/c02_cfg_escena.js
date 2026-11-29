@@ -1169,7 +1169,13 @@ export const CONFIG_UI_TEMAS = {
         // siguientes rondas.
         Escalera: {
           panela: 'C',
-          lados: ['C'],
+          // r171 · ARCO COMPLETO (encargo del dueño: «la cartela debe ser
+          // casi el doble de tamaño» — flechas hacia los lados): la
+          // escalera monta las TRES panelas y sus bloques crecen a
+          // ~2129×266 (art 2048×256 a escala 1,04, aspecto 8:1 intacto)
+          // para que el nombre de la carrera y la lista de los 3 rivales
+          // se lean SIN dificultad (fs ~31 lienzo, una línea por rival).
+          lados: ['L', 'C', 'R'],
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
           atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',

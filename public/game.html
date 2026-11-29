@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.250-SDK6</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.251-SDK6</span>
     </div>
   </main>
 
@@ -3898,7 +3898,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.6.250-SDK6';
+  const VERSION = '3.6.251-SDK6';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -5704,7 +5704,13 @@ const CONFIG_UI_TEMAS = {
         // siguientes rondas.
         Escalera: {
           panela: 'C',
-          lados: ['C'],
+          // r171 · ARCO COMPLETO (encargo del dueño: «la cartela debe ser
+          // casi el doble de tamaño» — flechas hacia los lados): la
+          // escalera monta las TRES panelas y sus bloques crecen a
+          // ~2129×266 (art 2048×256 a escala 1,04, aspecto 8:1 intacto)
+          // para que el nombre de la carrera y la lista de los 3 rivales
+          // se lean SIN dificultad (fs ~31 lienzo, una línea por rival).
+          lados: ['L', 'C', 'R'],
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
           atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
@@ -16350,6 +16356,111 @@ function sbDibujaMarco(c, cx, cy, r, marcoId) {
   c.restore();
 }
 
+/** r171 · MARCADOR DE ENTRENAMIENTO (encargo del dueño): en los modos
+ *  del PRO TRAINING no hay enfrentamiento — el marcador.png de partidas
+ *  NO aparece y manda este panel con el arte marcador_entrenamiento.png
+ *  (2048×1024, 2:1). Estrellitas del arte (medidas: centros x
+ *  1640/1721/1802 · y 192) tapadas con estrella.png según el GRADO DE
+ *  PRECISIÓN del jugador (3★ sin fallos en la ronda, 2★ con ≤2 — la
+ *  misma tabla starsFor del módulo). Cuerpo: prueba, racha/meta y
+ *  precisión; moneda = puntos de la sesión, «Total» = puntos totales del
+ *  PRO TRAINING (el arte hornea ambos rótulos). */
+function createScoreboardTraining() {
+  const group = new THREE.Group();
+  group.name = 'ppTrainMarcador';
+  const canvas = document.createElement('canvas');
+  canvas.width = 2048;
+  canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  const panel = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.56, 1.28),   // 2:1 exacto como el arte
+    new THREE.MeshBasicMaterial({ map: tex }),
+  );
+  const frame = new THREE.Mesh(
+    new THREE.BoxGeometry(2.62, 1.34, 0.04),
+    new THREE.MeshStandardMaterial({ color: 0x101316, roughness: 0.6 }),
+  );
+  frame.position.z = -0.025;
+  group.add(frame);
+  group.add(panel);
+  group.position.set(0, 2.02, DIMS.roomFrontZ + 0.9);
+  group.visible = false;
+
+  let last = '';
+  let fondoOk = false;
+  const fondo = new Image();
+  fondo.onload = () => { fondoOk = true; last = ''; };
+  fondo.src = 'assets/ui/marcador_entrenamiento.png';
+  let estOk = false;
+  const estrella = new Image();
+  estrella.onload = () => { estOk = true; last = ''; };
+  estrella.src = 'assets/ui/estrella.png';
+
+  const update = (d) => {
+    const key = `t|${d.modo}|${d.racha}|${d.meta}|${d.prec}|${d.sesion}|` +
+      `${d.total}|${d.stars}|${d.esRally ? 1 : 0}`;
+    if (key === last) return;
+    last = key;
+
+    ctx.clearRect(0, 0, 2048, 1024);
+    if (fondoOk) ctx.drawImage(fondo, 0, 0, 2048, 1024);
+    else { ctx.fillStyle = '#101418'; ctx.fillRect(0, 0, 2048, 1024); }
+
+    // las estrellitas del arte se TAPAN con el icono estrella.png del
+    // dueño según la precisión de la ronda en curso (0-3)
+    const n = Math.max(0, Math.min(3, d.stars | 0));
+    for (let i = 0; i < n; i++) {
+      if (!estOk) break;
+      ctx.drawImage(estrella, 1640 + i * 81 - 46, 192 - 47, 92, 94);
+    }
+
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = 'left';
+    // prueba en curso (rótulo del modo, bajo la placa PRO TRAINING)
+    ctx.fillStyle = '#f2f4f6';
+    ctx.font = '800 74px system-ui, sans-serif';
+    let fs = 74;
+    while (fs > 42 && ctx.measureText(d.modo || '').width > 920) {
+      fs -= 4; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
+    }
+    ctx.fillText(d.modo || '', 130, 402);
+
+    // racha y meta (en el metrónomo, rally y próximo hito)
+    ctx.fillStyle = '#9fb3c8';
+    ctx.font = '700 44px system-ui, sans-serif';
+    ctx.fillText((d.esRally ? d.lRally : d.lRacha) || '', 130, 540);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 132px system-ui, sans-serif';
+    ctx.fillText(String(d.racha | 0), 130, 668);
+    ctx.fillStyle = '#9fb3c8';
+    ctx.font = '700 44px system-ui, sans-serif';
+    ctx.fillText(d.lMeta || '', 640, 540);
+    ctx.fillStyle = '#f2c14e';
+    ctx.font = '800 132px system-ui, sans-serif';
+    ctx.fillText(String(d.meta | 0), 640, 668);
+    // precisión de la ronda
+    ctx.fillStyle = '#9fb3c8';
+    ctx.font = '700 44px system-ui, sans-serif';
+    ctx.fillText(d.lPrec || '', 1180, 540);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 132px system-ui, sans-serif';
+    ctx.fillText((d.prec | 0) + ' %', 1180, 668);
+
+    // pie: moneda (puntos de la sesión) y Total (puntos del PRO TRAINING)
+    ctx.fillStyle = '#f2f4f6';
+    ctx.font = '800 64px system-ui, sans-serif';
+    ctx.fillText(String(d.sesion | 0), 274, 862);
+    ctx.fillText(String(d.total | 0), 1722, 860);
+
+    tex.needsUpdate = true;
+  };
+
+  return { group, update };
+}
+
 function createScoreboard() {
   const group = new THREE.Group();
   const canvas = document.createElement('canvas');
@@ -16546,7 +16657,8 @@ function createScoreboard() {
   update({ player: 0, ai: 0, server: 'player', message: '', mode: 'match',
     rally: 0, rallyes: 0, best: 0, timer: 0, bestOf: 0, gameNo: 0,
     gamesPlayer: 0, gamesAi: 0 });
-  return { group, update };
+  // r171 · el panel de entrenamiento viaja con el marcador (c12 alterna)
+  return { group, update, train: createScoreboardTraining() };
 }
 
 function roundRectPath(g, x, y, w, h, r) {
@@ -16720,6 +16832,7 @@ function createCalibPanel() {
     tex.needsUpdate = true;
   }
 
+  // r171 · el panel de entrenamiento viaja con el marcador (c12 alterna)
   return { group, update };
 }
 
@@ -23797,6 +23910,13 @@ class PingPongGame {
     this.scoreboardUpdate = sb.update;
     this.scoreboardGroup = sb.group;   // v2.38: ocultable durante ARKANOID
     this.rig.add(sb.group);
+    // r171 · PANEL DE ENTRENAMIENTO (marcador_entrenamiento.png): vive
+    // junto al marcador de partidas; el tick alterna entre ambos.
+    if (sb.train) {
+      this.scoreboardTrain = sb.train.update;
+      this.scoreboardTrainGroup = sb.train.group;
+      this.rig.add(sb.train.group);
+    }
 
     // Panel de ajuste de pala (visible solo en el modo entrenamiento).
     // Fuera de la mesa a la IZQUIERDA (el borde de la mesa está en x=-0.76):
@@ -27826,9 +27946,22 @@ class PingPongGame {
     const def = tema && tema.cartelas && tema.cartelas[nombre];
     if (!def) return false;
     const base = tema.base;
-    const pa = CONFIG_MENUS.arco.panelas.find(
-      (p2) => p2.id === (def.panela || 'C'));
-    if (!pa) return false;
+    // r171 · MONTAJE MULTI-PANELA: def.lados declara las rodajas que
+    // viste la cartela (la Escalera del dueño monta L+C+R — «casi el
+    // doble de tamaño»). El fondo cubre CADA panela del montaje, el
+    // título y los bloques centran sobre el SPAN completo; el resto
+    // (atras, capas, banderas) sigue anclado a la primera panela.
+    const ladosU = (def.lados && def.lados.length)
+      ? def.lados : [def.panela || 'C'];
+    const pals = [];
+    for (const ld of ladosU) {
+      const p2 = CONFIG_MENUS.arco.panelas.find((q) => q.id === ld);
+      if (p2) pals.push(p2);
+    }
+    if (!pals.length) return false;
+    const pa = pals[0];
+    const spanFin = pals[pals.length - 1];
+    const spanW = spanFin.x + spanFin.w - pa.x;
     const kf = this._uiK(def.fondo);
     const urls = [kf]
       .concat((def.capas || []).map((l) => this._uiK(l.img)))
@@ -27837,15 +27970,17 @@ class PingPongGame {
     const c = this.menuCanvas.getContext('2d');
     const ox = pa.x;
     const im = (k) => this._uiCv[base + k];
-    // fondo a rodaja completa (el alfa del PNG deja entrever el hall)
-    c.drawImage(im(kf), ox, 0, pa.w, CONFIG_MENUS.lienzo.alto);
+    // fondo a CADA rodaja del montaje (el alfa del PNG deja entrever el
+    // hall — el mismo arte de panela se repite, como las páginas legado)
+    for (const p2 of pals)
+      c.drawImage(im(kf), p2.x, 0, p2.w, CONFIG_MENUS.lienzo.alto);
     // r165 · TÍTULO CON DISEÑO (dueño: «más diseño y gracia, no tan
     // simplones»): placa de cristal navy con borde de oro y brillo
     // superior, flancos de línea + rombo, rótulo en gradiente dorado —
     // el arte no hornea texto: el rótulo lo pinta T() como en los botones.
     if (def.tituloKey) {
       const tit = T(def.tituloKey);
-      const cx2 = ox + pa.w / 2;
+      const cx2 = ox + spanW / 2;
       const rrP = (px2, py2, pw2, ph2, r2) => {
         c.beginPath();
         c.moveTo(px2 + r2, py2);
@@ -28000,17 +28135,21 @@ class PingPongGame {
     }
     // r170 · BLOQUES DE LA ESCALERA: después del fondo/título/volver,
     // la cartela Escalera viste sus 5 carreras con estado vivo.
-    if (def.escalera) this._uiEscaleraBloques(c, ox, def, rects);
+    if (def.escalera) this._uiEscaleraBloques(c, ox, spanW, def, rects);
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
     // solo se repinta en cambios reales (hover/navegación/arte/flash).
     return true;
   }
 
-  /** r170 · LOS 5 BLOQUES DE LA ESCALERA (encargo del dueño): bloques
-   *  largos y horizontales (arte 2048×256, aspecto 8:1 INTACTO) encajados
-   *  a lo ancho de la panela con un pequeño sangrado. Estados vivos del
-   *  pp_carrera_v1:
+  /** r170/r171 · LOS 5 BLOQUES DE LA ESCALERA (encargo del dueño):
+   *  bloques largos y horizontales (arte 2048×256, aspecto 8:1 INTACTO)
+   *  encajados al SPAN de las 3 panelas (arco completo — «casi el doble
+   *  de tamaño»: los textos de los rivales se leen SIN dificultad).
+   *  Geometría r171: escala s=1.04 → bloque 2129.6×266.2, solape del
+   *  margen transparente del arte (visible y 29-224) en cada costura,
+   *  cinco filas de y 158 a ~1380 bajo el título del arco. Estados vivos
+   *  del pp_carrera_v1:
    *   · abierta (tu división o escalera coronada) → arte _open + botón
    *     JUGAR (btn_play/_on con el rótulo T('esc_jugar') sobreimpreso y
    *     centrado) — al pulsar lanza el duelo con el primer rival
@@ -28021,25 +28160,31 @@ class PingPongGame {
    *   · rivales vencidos → tapa icono_ganar_bronce_plata (bronce/plata,
    *     hueco circular) o icono_ganar_otros (resto, hexagonal) sobre los
    *     huecos horneados del arte (x 1025/1197/1370 · y 105) — medidas
-     *     EXACTAS para que cubran el icono de avatar de cada carrera.
-   *  Con la escalera COMPLETA (crowned) los cinco bloques se abren con
-   *  su botón y desaparecen todos los rosetones: revancha libre. */
-  _uiEscaleraBloques(c, ox, def, rects) {
+   *     EXACTAS para que cubran el icono de avatar de cada carrera.
+   *  Textos del panel claro (el arte no hornea texto): título de la
+   *  carrera + UNA LÍNEA POR RIVAL a fs 31 (art 30×1.04), blanco con
+   *  sombra navy (regla r165). Con la escalera COMPLETA (crowned) los
+   *  cinco bloques se abren con su botón y desaparecen los rosetones. */
+  _uiEscaleraBloques(c, ox, spanW, def, rects) {
     const base = CONFIG_UI_TEMAS.temas[this._uiTema()].base;
     const im = (k) => this._uiCv[base + this._uiK(k)];
     const st = this._carreraEstado();
-    // geometría: sangrado 16 px a cada lado, bloque 1440×180 (2048×256
-    // escalado a panela 1472), hueco 26 px, arranque bajo el título
-    const SANG = 16, BW = 1440, BH = 180, GAP = 26, Y0 = 200;
-    const kS = BW / 2048;
-    // huecos de avatar y candado MEDIDOS del arte (r170)
+    // geometría r171: escala del arte, bloque y pitch (solape del
+    // margen transparente 29+3 px del arte entre filas)
+    const s = 1.04;
+    const BW = Math.round(2048 * s);          // 2129
+    const BH = 256 * s;                       // 266.24
+    const PITCH = BH - 32 * s;                // solape del padding inferior
+    const Y0 = 158;
+    const X0 = ox + Math.round((spanW - BW) / 2);
+    // huecos de avatar y candado MEDIDOS del arte (r170), escalados
     const HUECOS = [[1025, 105], [1197, 105], [1370, 105]];
     const CANDADO = [1873, 160];
-    const BTN = [1640, 128, 300, 128];   // centro+size nativos del arte
+    const BTN = [1640, 128, 300, 128];        // centro+size nativos del arte
     const juegaTodos = !!st.crowned;
     for (let i = 0; i < CARRERA_DIVISIONES.length; i++) {
       const div = CARRERA_DIVISIONES[i];
-      const by = Y0 + i * (BH + GAP);
+      const by = Y0 + i * PITCH;
       const hecho = div.rivales.every((r) => st.done[r.id]);
       const abierta = juegaTodos || i === st.div;
       // el nombre del FICHERO del arte (def.escalera.bloques — r170: la
@@ -28048,10 +28193,10 @@ class PingPongGame {
       const arte = im('Escalera/Carrera_' + artId + '_' +
         (abierta ? 'open' : 'close'));
       if (!arte) continue;   // sin arte no se pinta (la lista lo gatea)
-      const bx = ox + SANG;
+      const bx = X0;
       c.drawImage(arte, bx, by, BW, BH);
-      // textos del panel claro (nombre + lista de rivales): el arte no
-      // hornea texto — T() manda, blanco con sombra navy (regla r165)
+      // textos del panel claro: título + UNA LÍNEA POR RIVAL — el arte
+      // no hornea texto: T() manda, blanco con sombra navy (regla r165)
       c.save();
       c.textAlign = 'left';
       c.textBaseline = 'alphabetic';
@@ -28059,27 +28204,30 @@ class PingPongGame {
       c.shadowBlur = 8;
       c.fillStyle = 'rgba(255,255,255,0.98)';
       const tit = T('esc_tt_' + div.id);
-      let fT = Math.round(52 * kS);
+      let fT = Math.round(54 * s);
       c.font = '900 ' + fT + 'px system-ui, sans-serif';
-      const maxT = (959 - 240) * kS;
-      while (fT > 18 && c.measureText(tit).width > maxT) {
+      const maxT = (959 - 230) * s;
+      while (fT > 24 && c.measureText(tit).width > maxT) {
         fT -= 2;
         c.font = '900 ' + fT + 'px system-ui, sans-serif';
       }
-      c.fillText(tit, bx + 240 * kS, by + 96 * kS);
-      const lst = [1, 2, 3].map((n, j) => {
+      c.fillText(tit, bx + 230 * s, by + 88 * s);
+      const maxL = (940 - 230) * s;
+      let fL = Math.round(31 * s);
+      c.font = '700 ' + fL + 'px system-ui, sans-serif';
+      // un rebaje común: la línea más larga manda (mismo tamaño las 3)
+      const lineas = [1, 2, 3].map((n, j) => {
         const r = div.rivales[j];
         return T('esc_rlist', { n, v: this._uiLang() === 'en' ? r.en : r.es });
-      }).join('  |  ');
-      let fL = Math.round(30 * kS);
-      c.font = '700 ' + fL + 'px system-ui, sans-serif';
-      const maxL = (940 - 240) * kS;
-      while (fL > 12 && c.measureText(lst).width > maxL) {
+      });
+      while (fL > 18 && Math.max(...lineas.map((l2) => c.measureText(l2).width)) > maxL) {
         fL -= 2;
         c.font = '700 ' + fL + 'px system-ui, sans-serif';
       }
-      c.fillStyle = 'rgba(255,244,222,0.92)';
-      c.fillText(lst, bx + 240 * kS, by + 150 * kS);
+      c.fillStyle = 'rgba(255,244,222,0.94)';
+      lineas.forEach((l2, j) => {
+        c.fillText(l2, bx + 230 * s, by + (134 + j * 38) * s);
+      });
       c.restore();
       // tapas de los rivales vencidos: EXACTAS sobre los huecos horneados
       const tapa = im('Escalera/' +
@@ -28088,16 +28236,20 @@ class PingPongGame {
         div.rivales.forEach((r, j) => {
           if (!st.done[r.id]) return;
           c.drawImage(tapa,
-            bx + (HUECOS[j][0] - 64) * kS, by + (HUECOS[j][1] - 64) * kS,
-            128 * kS, 128 * kS);
+            bx + (HUECOS[j][0] - 64) * s, by + (HUECOS[j][1] - 64) * s,
+            128 * s, 128 * s);
         });
       }
-      // rosetón de victoria EXACTO sobre el candado (sólo pre-corona)
+      // rosetón de victoria EXACTO sobre el candado (sólo pre-corona).
+      // r171 · el candado del arte es cuerpo (ámbar, y 124-196) + ARCO
+      // gris (hasta y≈55): el rosetón a 150 art px centrado en (1873,126)
+      // cubre AMBOS entero — a 128 y centrado en el cuerpo asomaba el
+      // arco (informe visual r171).
       if (hecho && !juegaTodos) {
         const v = im('Escalera/icono_victoria');
         if (v) c.drawImage(v,
-          bx + (CANDADO[0] - 64) * kS, by + (CANDADO[1] - 64) * kS,
-          128 * kS, 128 * kS);
+          bx + (CANDADO[0] - 75) * s, by + (126 - 75) * s,
+          150 * s, 150 * s);
       }
       // botón JUGAR sobreimpreso y centrado (sólo donde se puede jugar)
       if (abierta) {
@@ -28105,9 +28257,9 @@ class PingPongGame {
         const bBase = im('Escalera/btn_play');
         const bOn = im('Escalera/btn_play_on');
         const bImg = (hov && bOn) || bBase;
-        const bw2 = BTN[2] * kS, bh2 = BTN[3] * kS;
-        const bx2 = bx + (BTN[0] - BTN[2] / 2) * kS;
-        const by2 = by + (BTN[1] - BTN[3] / 2) * kS;
+        const bw2 = BTN[2] * s, bh2 = BTN[3] * s;
+        const bx2 = bx + (BTN[0] - BTN[2] / 2) * s;
+        const by2 = by + (BTN[1] - BTN[3] / 2) * s;
         if (bImg) {
           if (hov && bOn) {
             c.save();
@@ -28121,7 +28273,7 @@ class PingPongGame {
         c.save();
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.font = '900 ' + Math.round(52 * kS) + 'px system-ui, sans-serif';
+        c.font = '900 ' + Math.round(52 * s) + 'px system-ui, sans-serif';
         c.fillStyle = 'rgba(255,255,255,0.98)';
         c.shadowColor = 'rgba(6,20,44,0.7)';
         c.shadowBlur = 9;
@@ -28131,15 +28283,17 @@ class PingPongGame {
           id: 'esc:play:' + i }));
       }
     }
-    // pie: pista de progreso sobre la placa del fondo del dueño (y el
-    // aviso de escalera completada cuando la corona la abre entera)
+    // pie: pista de progreso centrada EN EL ARCO, sobre el margen
+    // transparente del último bloque (el texto no pisa el arte)
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = '700 30px system-ui, sans-serif';
+    c.font = '700 34px system-ui, sans-serif';
     c.fillStyle = 'rgba(238,244,250,0.95)';
+    c.shadowColor = 'rgba(6,20,44,0.7)';
+    c.shadowBlur = 8;
     c.fillText(T(juegaTodos ? 'esc_hint_full' : 'esc_hint'),
-      ox + 736, 1218);
+      ox + spanW / 2, Y0 + 4 * PITCH + BH - 8);
     c.restore();
   }
 
@@ -43977,6 +44131,40 @@ class PingPongGame {
     this._rivalEmoUpdate(dt);   // v3.6.49 (r57): NORMA DE EMOCIONES DEL RIVAL
     if (window.__PP_TRAIN) window.__PP_TRAIN.tick(dt);   // v3.0: cosmética global + entrenamiento
     if (window.__PP_TUT) window.__PP_TUT.tick(dt);       // v3.6.51 (r59): LA ACADEMIA (guion/prácticas)
+    // r171 · MARCADOR DE ENTRENAMIENTO: en los modos del PRO TRAINING no
+    // hay enfrentamiento — el marcador.png (que en calib quedaba pintado
+    // y visible: su ruta de repintado no corre aquí) se RETIRA y manda
+    // el panel propio del dueño (marcador_entrenamiento.png) con las
+    // estrellas de precisión. Al salir, el marcador de partidas vuelve.
+    const enTrain = !!this.trainV3 && !!this.scoreboardTrain &&
+      !!(window.__PP_TRAIN && window.__PP_TRAIN.hudData);
+    if (enTrain) {
+      const hd = window.__PP_TRAIN.hudData();
+      const txT = (k2) => {
+        try { return window.__PP_TRAIN.tx(k2); } catch (eTxT) { return k2; }
+      };
+      this.scoreboardTrain({        // r171 · YA es la función update
+        modo: hd.modo, racha: hd.racha, meta: hd.meta, prec: hd.prec,
+        sesion: hd.sesion, total: hd.total, stars: hd.estrellas,
+        esRally: hd.esRally, lRacha: txT('hud_racha'),
+        lMeta: txT('hud_meta'), lPrec: txT('hud_prec'),
+        lRally: txT('hud_rally'),
+      });
+      if (this.scoreboardTrainGroup)
+        this.scoreboardTrainGroup.visible =
+          !(this.hallGroup && this.hallGroup.visible);
+      if (this.scoreboardGroup) this.scoreboardGroup.visible = false;
+      this._sbTrainOn = true;
+    } else if (this._sbTrainOn) {
+      // salida del entrenamiento: el panel propio se retira y el
+      // marcador de partidas vuelve (el hall lo gestiona en su rutina)
+      this._sbTrainOn = false;
+      if (this.scoreboardTrainGroup)
+        this.scoreboardTrainGroup.visible = false;
+      if (this.scoreboardGroup &&
+          !(this.hallGroup && this.hallGroup.visible))
+        this.scoreboardGroup.visible = true;
+    }
 
     // 7) Sincronizar visuales
     this.ballMesh.position.copy(this.ball.pos);
@@ -47813,9 +48001,11 @@ loadPaddleModel().then((paddleModel) => {
         ok_esq: '¡ESQUINA!',
         med_t: 'MEDALLAS', med_br: 'BRONCE', med_pl: 'PLATA', med_or: 'ORO',
         hud_racha: 'RACHA', hud_meta: 'META', hud_bote: 'BOTES', hud_rally: 'RALLY', hud_sesion: 'Sesión', hud_total: 'Total',
+        hud_prec: 'PRECISIÓN',
         ok_zona: '¡ZONA!', ok_banda: '¡A LA LÍNEA!', ok_bajo: '¡PASE BAJO!', ok_globo: '¡GLOBO!', ok_leido: '¡BIEN LEÍDO!', ok_bloqueo: '¡BLOQUEO!', ok_doble: '¡DOBLE BOTE!', ok_fondo: '¡AL FONDO!', ok_beat: '¡RITMO!',
         z_obj: 'OBJETIVO', z_evita: 'EVITA', z_fondo: 'FONDO', z_doble: 'DOBLE BOTE', z_f15: 'FONDO 15 cm',
         mal_alto: 'MUY ALTO · te rematan', mal_corta: 'CORTA · al centro', mal_red: 'A LA RED', mal_fuera: 'FUERA', mal_larga: 'LARGO', mal_pierde: 'SE PIERDE',
+        mal_propio: 'BOTÓ EN TU CAMPO · la devolución debe caer en el rival',
         hecho: '¡COMPLETADO! +{n} pts', nuevo_skin: 'PIEL NUEVA: {s} · elígela en el hub', hito: '¡HITO {n} RALLY! +{n2} pts',
         sirve: 'Bola en tu mano libre · suéltala (o gatillo) y golpéala en el aire',
         toss_alto: 'Lanza la bola un poco más arriba', fuera_linea: 'Saca desde detrás de la línea de fondo',
@@ -47898,9 +48088,11 @@ loadPaddleModel().then((paddleModel) => {
         ok_esq: 'CORNER!',
         med_t: 'MEDALS', med_br: 'BRONZE', med_pl: 'SILVER', med_or: 'GOLD',
         hud_racha: 'STREAK', hud_meta: 'GOAL', hud_bote: 'BOUNCES', hud_rally: 'RALLY', hud_sesion: 'Session', hud_total: 'Total',
+        hud_prec: 'ACCURACY',
         ok_zona: 'ZONE!', ok_banda: 'ON THE LINE!', ok_bajo: 'LOW PASS!', ok_globo: 'LOB!', ok_leido: 'WELL READ!', ok_bloqueo: 'BLOCK!', ok_doble: 'DOUBLE BOUNCE!', ok_fondo: 'DEEP!', ok_beat: 'RHYTHM!',
         z_obj: 'TARGET', z_evita: 'AVOID', z_fondo: 'DEEP', z_doble: 'DOUBLE BOUNCE', z_f15: 'DEEP 15 cm',
         mal_alto: 'TOO HIGH · they smash', mal_corta: 'SHORT · center', mal_red: 'INTO THE NET', mal_fuera: 'OUT', mal_larga: 'LONG', mal_pierde: 'LOST',
+        mal_propio: 'BOUNCED ON YOUR SIDE · the return must land on theirs',
         hecho: 'COMPLETED! +{n} pts', nuevo_skin: 'NEW SKIN: {s} · pick it in the hub', hito: 'MILESTONE {n} RALLY! +{n2} pts',
         sirve: 'Ball resting on your free hand · release it (or trigger) and hit it in the air',
         toss_alto: 'Toss the ball a bit higher', fuera_linea: 'Serve from behind the end line',
@@ -48870,6 +49062,7 @@ loadPaddleModel().then((paddleModel) => {
         new THREE.PlaneGeometry(1.32, 0.687),
         new THREE.MeshBasicMaterial({ map: panelTex, transparent: true, depthWrite: false }),
       );
+      m.name = 'ppTrainHudViejo';   // r171 · identificado para el swap
       m.position.set(0, 1.60, C() - 1.95);
       m.rotation.x = -0.05;
       m.scale.setScalar(1.15);
@@ -48990,9 +49183,64 @@ loadPaddleModel().then((paddleModel) => {
       // lo dejaba girado/desplazado: todas las marcas salían desfasadas de la
       // bola. Como hijo del rig, bola y marcas SIEMPRE coinciden.
       G.rig.add(grp);
+      maquina = buildMaquina();
+      grp.add(maquina);
+      maquina.visible = false;
     }
   
-  
+  /* ===================================================================
+   *  r171 · LA MÁQUINA LANZADORA (encargo del dueño: «en el entrenamiento
+   *  no es un enfrentamiento contra otro jugador sino que una máquina nos
+   *  lanza las bolas — debemos sustituir la pala por una máquina
+   *  lanzadora de pelotas»). El módulo YA alimentaba desde esta posición
+   *  (feedToPlayer: x ±0.18 · y 1.02 · z = C()-HL()-0.30) pero la escena
+   *  seguía mostrando la pala rival. Robot clásico de dos ruedas: base,
+   *  columna, tolva, cañón y doble lanzadora — visible SOLO en los modos
+   *  de entrenamiento (la pala rival se apaga mientras dura la sesión).
+   *  =================================================================== */
+  let maquina = null;
+  function buildMaquina() {
+    const g2 = new THREE.Group();
+    g2.name = 'ppTrainMaquina';
+    const matC = new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.55 });
+    const matO = new THREE.MeshStandardMaterial({ color: 0xe8b45a, roughness: 0.4 });
+    const matR = new THREE.MeshStandardMaterial({ color: 0x2e3338, roughness: 0.35 });
+    const caja = (w, h, d, x, y, z, m) => {
+      const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+      q.position.set(x, y, z);
+      g2.add(q);
+      return q;
+    };
+    const cil = (r, h, x, y, z, m, rot) => {
+      const q = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 20), m);
+      q.position.set(x, y, z);
+      if (rot) q.rotation.set(rot[0], rot[1], rot[2]);
+      g2.add(q);
+      return q;
+    };
+    // pie sobre el suelo detrás de la línea de fondo rival
+    caja(0.46, 0.09, 0.42, 0, 0.045, 0, matC);
+    // columna hasta la boca del cañón (y 1.02 = el punto de alimentación
+    // REAL de feedToPlayer)
+    caja(0.13, 0.72, 0.13, 0, 0.45, -0.06, matC);
+    caja(0.15, 0.10, 0.15, 0, 0.30, -0.06, matO);   // aro ámbar de la columna
+    // tolva (depósito de bolas)
+    caja(0.32, 0.24, 0.28, 0, 0.90, -0.10, matC);
+    caja(0.34, 0.03, 0.30, 0, 1.03, -0.10, matO);
+    // cañón: cilindro a lo largo de z con la boca en z local 0
+    cil(0.055, 0.34, 0, 1.02, -0.17, matC, [Math.PI / 2, 0, 0]);
+    // doble lanzadora (dos ruedas enfrentadas en la boca)
+    cil(0.068, 0.026, -0.076, 1.02, 0.005, matR, [0, 0, Math.PI / 2]);
+    cil(0.068, 0.026, 0.076, 1.02, 0.005, matR, [0, 0, Math.PI / 2]);
+    // aro ámbar en la boca
+    const aro = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.010, 10, 24), matO);
+    aro.position.set(0, 1.02, 0.01);
+    g2.add(aro);
+    // anclaje: detrás de la línea de fondo rival, a la altura real de feed
+    g2.position.set(0, 0, C() - HL() - 0.30);
+    return g2;
+  }
+
     /* =================================================================
      *  MÁQUINA DE BOLAS Y SAQUE
      *  ================================================================= */
@@ -49419,7 +49667,11 @@ loadPaddleModel().then((paddleModel) => {
       ribbonG.visible = (active === 't2a');
       apexG.visible = (active === 't2b');
       metroG.visible = (active === 't5a' || active === 't5b');
-      panel.visible = !!active;
+      // r171 · el HUD flotante se RETIRA (encargo del dueño): su
+      // información — prueba, racha/objetivo, puntos y total — vive en el
+      // panel marcador_entrenamiento.png (c08) y el marcador de partidas
+      // no aparece en entrenamiento. Un solo panel, el arte del dueño.
+      panel.visible = false;
       if (quadMesh.visible) drawQuad(active);
       // r100 · al (re)entrar en el PASE BAJO el rótulo repinta cm + idioma
       if (ribbonG.visible && barraLbl) {
@@ -49675,6 +49927,20 @@ loadPaddleModel().then((paddleModel) => {
             }
           } else if (ev.side === 'player' && st.live) {
             spawnMark(ev.pos, 0x9fb3c8);
+            // r171 · REGLA DEL CAMPO PROPIO (informe del dueño: «la
+            // condición de golpe correcto para puntuar debe revisar que
+            // la bola no toque nuestra parte de la mesa, lo que sólo está
+            // permitido en los saques»): una devolución que bota en
+            // NUESTRO campo es fallo inmediato aunque luego cruce. El
+            // gate shotRec excluye el bote propio del SERVICIO de la
+            // máquina (aún no hay golpe del jugador) y los saques
+            // t4a/t4b quedan fuera: su primer bote propio es
+            // reglamentario y lo juzga su propio camino (aiBounce).
+            if (st.shotRec && st.phase !== 'tee' && st.phase !== 'toss' &&
+                active !== 't4a' && active !== 't4b') {
+              st.done = 0;
+              failHit('mal_propio');
+            }
           }
         } else if (ev.type === 'net' && st.live) {
           spawnMark(ev.pos, 0xfc8181);
@@ -49819,8 +50085,11 @@ loadPaddleModel().then((paddleModel) => {
         for (const s of faceIcons) s.material.opacity = op;
         if (st.spinIconT <= 0) for (const s of faceIcons) s.visible = false;
       }
-      // panel
-      if (panelDirty && panel) { drawPanel(); panelDirty = false; }
+      // panel (r171 · retirado: sólo se repinta si alguien lo enseñase)
+      if (panelDirty && panel && panel.visible) {
+        drawPanel();
+        panelDirty = false;
+      }
       if (st.toastT > 0) {
         st.toastT -= dt;
         if (st.toastT <= 0) panelDirty = true;
@@ -49860,6 +50129,11 @@ loadPaddleModel().then((paddleModel) => {
       st.deadT = 0; st.cross = null; st.apex = 0; st.shotRec = false; st.aiBounce = 0;
       st.target = pickTarget(); st.wait = 0.9; st.feedT = 0; st.toast = ''; st.toastT = 0;
       grp.visible = true;
+      // r171 · LA MÁQUINA MANDA EN EL ENTRENAMIENTO: el robot se ve y la
+      // pala rival desaparece (no hay enfrentamiento: una máquina nos
+      // lanza las bolas). teardown la devuelve.
+      if (maquina) maquina.visible = true;
+      if (G.aiPaddleMesh) G.aiPaddleMesh.visible = false;
       applyModeScene();
       panelDirty = true;
       game.audio.playOsc(720, 1080, 0.09, 'triangle', 0.13, 0);
@@ -49874,6 +50148,11 @@ loadPaddleModel().then((paddleModel) => {
       st.weekly = 0;        // M4 (r118) · fuera de sesión: sin bandera semanal
       drillReach(false);   // v3.0.6-SRV1 · margen de saque fuera al recoger
       if (grp) grp.visible = false;
+      // r171 · la máquina se recoge y la pala rival vuelve (fuera del
+      // entrenamiento vuelven los enfrentamientos)
+      if (maquina) maquina.visible = false;
+      const g0 = game || G;
+      if (g0 && g0.aiPaddleMesh) g0.aiPaddleMesh.visible = true;
       applyModeScene();
       const g = game || G;
       if (g) { g.trainV3 = null; g.trainV3Hub = false; }
@@ -51016,6 +51295,30 @@ loadPaddleModel().then((paddleModel) => {
   
     return {
       tick, startMode, stopMode, startCalib, menuAction, applySkin, teardown,
+      // r171 · HUD para el marcador de entrenamiento (c08/c12): nombre de
+      // la prueba, racha/meta (en el metrónomo, rally y próximo hito),
+      // precisión de la ronda, estrellas según fallos (la tabla starsFor)
+      // y los puntos de la sesión y totales del PRO TRAINING.
+      hudData: () => {
+        const tries = st.roundHits + st.roundFaults;
+        let meta = 0;
+        if (active && isRallyM()) {
+          const MI = RALLY_MILL[active] || [];
+          meta = MI.find((n2) => n2 > st.rally) ||
+            (MI.length ? MI[MI.length - 1] : objN());
+        } else meta = objN();
+        return {
+          activo: !!active,
+          modo: active ? t('m_' + active) : '',
+          esRally: !!active && isRallyM(),
+          racha: active ? (isRallyM() ? st.rally : st.streak) : 0,
+          meta,
+          prec: tries ? Math.round(st.roundHits / tries * 100) : 100,
+          estrellas: starsFor(st.roundFaults),
+          sesion: st.sessPts,
+          total: S.pts,
+        };
+      },
       // r80 · EL RETO DIARIO EN LA PUERTA: el botón estrella del menú
       // principal (c12 _retoDiarioCard) arranca el duelo de hoy con las
       // zonas el doble de anchas sin pasar por el hub de entrenamiento

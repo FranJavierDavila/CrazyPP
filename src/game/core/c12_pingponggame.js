@@ -774,6 +774,13 @@ export class PingPongGame {
     this.scoreboardUpdate = sb.update;
     this.scoreboardGroup = sb.group;   // v2.38: ocultable durante ARKANOID
     this.rig.add(sb.group);
+    // r171 · PANEL DE ENTRENAMIENTO (marcador_entrenamiento.png): vive
+    // junto al marcador de partidas; el tick alterna entre ambos.
+    if (sb.train) {
+      this.scoreboardTrain = sb.train.update;
+      this.scoreboardTrainGroup = sb.train.group;
+      this.rig.add(sb.train.group);
+    }
 
     // Panel de ajuste de pala (visible solo en el modo entrenamiento).
     // Fuera de la mesa a la IZQUIERDA (el borde de la mesa está en x=-0.76):
@@ -4803,9 +4810,22 @@ export class PingPongGame {
     const def = tema && tema.cartelas && tema.cartelas[nombre];
     if (!def) return false;
     const base = tema.base;
-    const pa = CONFIG_MENUS.arco.panelas.find(
-      (p2) => p2.id === (def.panela || 'C'));
-    if (!pa) return false;
+    // r171 · MONTAJE MULTI-PANELA: def.lados declara las rodajas que
+    // viste la cartela (la Escalera del dueño monta L+C+R — «casi el
+    // doble de tamaño»). El fondo cubre CADA panela del montaje, el
+    // título y los bloques centran sobre el SPAN completo; el resto
+    // (atras, capas, banderas) sigue anclado a la primera panela.
+    const ladosU = (def.lados && def.lados.length)
+      ? def.lados : [def.panela || 'C'];
+    const pals = [];
+    for (const ld of ladosU) {
+      const p2 = CONFIG_MENUS.arco.panelas.find((q) => q.id === ld);
+      if (p2) pals.push(p2);
+    }
+    if (!pals.length) return false;
+    const pa = pals[0];
+    const spanFin = pals[pals.length - 1];
+    const spanW = spanFin.x + spanFin.w - pa.x;
     const kf = this._uiK(def.fondo);
     const urls = [kf]
       .concat((def.capas || []).map((l) => this._uiK(l.img)))
@@ -4814,15 +4834,17 @@ export class PingPongGame {
     const c = this.menuCanvas.getContext('2d');
     const ox = pa.x;
     const im = (k) => this._uiCv[base + k];
-    // fondo a rodaja completa (el alfa del PNG deja entrever el hall)
-    c.drawImage(im(kf), ox, 0, pa.w, CONFIG_MENUS.lienzo.alto);
+    // fondo a CADA rodaja del montaje (el alfa del PNG deja entrever el
+    // hall — el mismo arte de panela se repite, como las páginas legado)
+    for (const p2 of pals)
+      c.drawImage(im(kf), p2.x, 0, p2.w, CONFIG_MENUS.lienzo.alto);
     // r165 · TÍTULO CON DISEÑO (dueño: «más diseño y gracia, no tan
     // simplones»): placa de cristal navy con borde de oro y brillo
     // superior, flancos de línea + rombo, rótulo en gradiente dorado —
     // el arte no hornea texto: el rótulo lo pinta T() como en los botones.
     if (def.tituloKey) {
       const tit = T(def.tituloKey);
-      const cx2 = ox + pa.w / 2;
+      const cx2 = ox + spanW / 2;
       const rrP = (px2, py2, pw2, ph2, r2) => {
         c.beginPath();
         c.moveTo(px2 + r2, py2);
@@ -4977,17 +4999,21 @@ export class PingPongGame {
     }
     // r170 · BLOQUES DE LA ESCALERA: después del fondo/título/volver,
     // la cartela Escalera viste sus 5 carreras con estado vivo.
-    if (def.escalera) this._uiEscaleraBloques(c, ox, def, rects);
+    if (def.escalera) this._uiEscaleraBloques(c, ox, spanW, def, rects);
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
     // solo se repinta en cambios reales (hover/navegación/arte/flash).
     return true;
   }
 
-  /** r170 · LOS 5 BLOQUES DE LA ESCALERA (encargo del dueño): bloques
-   *  largos y horizontales (arte 2048×256, aspecto 8:1 INTACTO) encajados
-   *  a lo ancho de la panela con un pequeño sangrado. Estados vivos del
-   *  pp_carrera_v1:
+  /** r170/r171 · LOS 5 BLOQUES DE LA ESCALERA (encargo del dueño):
+   *  bloques largos y horizontales (arte 2048×256, aspecto 8:1 INTACTO)
+   *  encajados al SPAN de las 3 panelas (arco completo — «casi el doble
+   *  de tamaño»: los textos de los rivales se leen SIN dificultad).
+   *  Geometría r171: escala s=1.04 → bloque 2129.6×266.2, solape del
+   *  margen transparente del arte (visible y 29-224) en cada costura,
+   *  cinco filas de y 158 a ~1380 bajo el título del arco. Estados vivos
+   *  del pp_carrera_v1:
    *   · abierta (tu división o escalera coronada) → arte _open + botón
    *     JUGAR (btn_play/_on con el rótulo T('esc_jugar') sobreimpreso y
    *     centrado) — al pulsar lanza el duelo con el primer rival
@@ -4998,25 +5024,31 @@ export class PingPongGame {
    *   · rivales vencidos → tapa icono_ganar_bronce_plata (bronce/plata,
    *     hueco circular) o icono_ganar_otros (resto, hexagonal) sobre los
    *     huecos horneados del arte (x 1025/1197/1370 · y 105) — medidas
-     *     EXACTAS para que cubran el icono de avatar de cada carrera.
-   *  Con la escalera COMPLETA (crowned) los cinco bloques se abren con
-   *  su botón y desaparecen todos los rosetones: revancha libre. */
-  _uiEscaleraBloques(c, ox, def, rects) {
+   *     EXACTAS para que cubran el icono de avatar de cada carrera.
+   *  Textos del panel claro (el arte no hornea texto): título de la
+   *  carrera + UNA LÍNEA POR RIVAL a fs 31 (art 30×1.04), blanco con
+   *  sombra navy (regla r165). Con la escalera COMPLETA (crowned) los
+   *  cinco bloques se abren con su botón y desaparecen los rosetones. */
+  _uiEscaleraBloques(c, ox, spanW, def, rects) {
     const base = CONFIG_UI_TEMAS.temas[this._uiTema()].base;
     const im = (k) => this._uiCv[base + this._uiK(k)];
     const st = this._carreraEstado();
-    // geometría: sangrado 16 px a cada lado, bloque 1440×180 (2048×256
-    // escalado a panela 1472), hueco 26 px, arranque bajo el título
-    const SANG = 16, BW = 1440, BH = 180, GAP = 26, Y0 = 200;
-    const kS = BW / 2048;
-    // huecos de avatar y candado MEDIDOS del arte (r170)
+    // geometría r171: escala del arte, bloque y pitch (solape del
+    // margen transparente 29+3 px del arte entre filas)
+    const s = 1.04;
+    const BW = Math.round(2048 * s);          // 2129
+    const BH = 256 * s;                       // 266.24
+    const PITCH = BH - 32 * s;                // solape del padding inferior
+    const Y0 = 158;
+    const X0 = ox + Math.round((spanW - BW) / 2);
+    // huecos de avatar y candado MEDIDOS del arte (r170), escalados
     const HUECOS = [[1025, 105], [1197, 105], [1370, 105]];
     const CANDADO = [1873, 160];
-    const BTN = [1640, 128, 300, 128];   // centro+size nativos del arte
+    const BTN = [1640, 128, 300, 128];        // centro+size nativos del arte
     const juegaTodos = !!st.crowned;
     for (let i = 0; i < CARRERA_DIVISIONES.length; i++) {
       const div = CARRERA_DIVISIONES[i];
-      const by = Y0 + i * (BH + GAP);
+      const by = Y0 + i * PITCH;
       const hecho = div.rivales.every((r) => st.done[r.id]);
       const abierta = juegaTodos || i === st.div;
       // el nombre del FICHERO del arte (def.escalera.bloques — r170: la
@@ -5025,10 +5057,10 @@ export class PingPongGame {
       const arte = im('Escalera/Carrera_' + artId + '_' +
         (abierta ? 'open' : 'close'));
       if (!arte) continue;   // sin arte no se pinta (la lista lo gatea)
-      const bx = ox + SANG;
+      const bx = X0;
       c.drawImage(arte, bx, by, BW, BH);
-      // textos del panel claro (nombre + lista de rivales): el arte no
-      // hornea texto — T() manda, blanco con sombra navy (regla r165)
+      // textos del panel claro: título + UNA LÍNEA POR RIVAL — el arte
+      // no hornea texto: T() manda, blanco con sombra navy (regla r165)
       c.save();
       c.textAlign = 'left';
       c.textBaseline = 'alphabetic';
@@ -5036,27 +5068,30 @@ export class PingPongGame {
       c.shadowBlur = 8;
       c.fillStyle = 'rgba(255,255,255,0.98)';
       const tit = T('esc_tt_' + div.id);
-      let fT = Math.round(52 * kS);
+      let fT = Math.round(54 * s);
       c.font = '900 ' + fT + 'px system-ui, sans-serif';
-      const maxT = (959 - 240) * kS;
-      while (fT > 18 && c.measureText(tit).width > maxT) {
+      const maxT = (959 - 230) * s;
+      while (fT > 24 && c.measureText(tit).width > maxT) {
         fT -= 2;
         c.font = '900 ' + fT + 'px system-ui, sans-serif';
       }
-      c.fillText(tit, bx + 240 * kS, by + 96 * kS);
-      const lst = [1, 2, 3].map((n, j) => {
+      c.fillText(tit, bx + 230 * s, by + 88 * s);
+      const maxL = (940 - 230) * s;
+      let fL = Math.round(31 * s);
+      c.font = '700 ' + fL + 'px system-ui, sans-serif';
+      // un rebaje común: la línea más larga manda (mismo tamaño las 3)
+      const lineas = [1, 2, 3].map((n, j) => {
         const r = div.rivales[j];
         return T('esc_rlist', { n, v: this._uiLang() === 'en' ? r.en : r.es });
-      }).join('  |  ');
-      let fL = Math.round(30 * kS);
-      c.font = '700 ' + fL + 'px system-ui, sans-serif';
-      const maxL = (940 - 240) * kS;
-      while (fL > 12 && c.measureText(lst).width > maxL) {
+      });
+      while (fL > 18 && Math.max(...lineas.map((l2) => c.measureText(l2).width)) > maxL) {
         fL -= 2;
         c.font = '700 ' + fL + 'px system-ui, sans-serif';
       }
-      c.fillStyle = 'rgba(255,244,222,0.92)';
-      c.fillText(lst, bx + 240 * kS, by + 150 * kS);
+      c.fillStyle = 'rgba(255,244,222,0.94)';
+      lineas.forEach((l2, j) => {
+        c.fillText(l2, bx + 230 * s, by + (134 + j * 38) * s);
+      });
       c.restore();
       // tapas de los rivales vencidos: EXACTAS sobre los huecos horneados
       const tapa = im('Escalera/' +
@@ -5065,16 +5100,20 @@ export class PingPongGame {
         div.rivales.forEach((r, j) => {
           if (!st.done[r.id]) return;
           c.drawImage(tapa,
-            bx + (HUECOS[j][0] - 64) * kS, by + (HUECOS[j][1] - 64) * kS,
-            128 * kS, 128 * kS);
+            bx + (HUECOS[j][0] - 64) * s, by + (HUECOS[j][1] - 64) * s,
+            128 * s, 128 * s);
         });
       }
-      // rosetón de victoria EXACTO sobre el candado (sólo pre-corona)
+      // rosetón de victoria EXACTO sobre el candado (sólo pre-corona).
+      // r171 · el candado del arte es cuerpo (ámbar, y 124-196) + ARCO
+      // gris (hasta y≈55): el rosetón a 150 art px centrado en (1873,126)
+      // cubre AMBOS entero — a 128 y centrado en el cuerpo asomaba el
+      // arco (informe visual r171).
       if (hecho && !juegaTodos) {
         const v = im('Escalera/icono_victoria');
         if (v) c.drawImage(v,
-          bx + (CANDADO[0] - 64) * kS, by + (CANDADO[1] - 64) * kS,
-          128 * kS, 128 * kS);
+          bx + (CANDADO[0] - 75) * s, by + (126 - 75) * s,
+          150 * s, 150 * s);
       }
       // botón JUGAR sobreimpreso y centrado (sólo donde se puede jugar)
       if (abierta) {
@@ -5082,9 +5121,9 @@ export class PingPongGame {
         const bBase = im('Escalera/btn_play');
         const bOn = im('Escalera/btn_play_on');
         const bImg = (hov && bOn) || bBase;
-        const bw2 = BTN[2] * kS, bh2 = BTN[3] * kS;
-        const bx2 = bx + (BTN[0] - BTN[2] / 2) * kS;
-        const by2 = by + (BTN[1] - BTN[3] / 2) * kS;
+        const bw2 = BTN[2] * s, bh2 = BTN[3] * s;
+        const bx2 = bx + (BTN[0] - BTN[2] / 2) * s;
+        const by2 = by + (BTN[1] - BTN[3] / 2) * s;
         if (bImg) {
           if (hov && bOn) {
             c.save();
@@ -5098,7 +5137,7 @@ export class PingPongGame {
         c.save();
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.font = '900 ' + Math.round(52 * kS) + 'px system-ui, sans-serif';
+        c.font = '900 ' + Math.round(52 * s) + 'px system-ui, sans-serif';
         c.fillStyle = 'rgba(255,255,255,0.98)';
         c.shadowColor = 'rgba(6,20,44,0.7)';
         c.shadowBlur = 9;
@@ -5108,15 +5147,17 @@ export class PingPongGame {
           id: 'esc:play:' + i }));
       }
     }
-    // pie: pista de progreso sobre la placa del fondo del dueño (y el
-    // aviso de escalera completada cuando la corona la abre entera)
+    // pie: pista de progreso centrada EN EL ARCO, sobre el margen
+    // transparente del último bloque (el texto no pisa el arte)
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = '700 30px system-ui, sans-serif';
+    c.font = '700 34px system-ui, sans-serif';
     c.fillStyle = 'rgba(238,244,250,0.95)';
+    c.shadowColor = 'rgba(6,20,44,0.7)';
+    c.shadowBlur = 8;
     c.fillText(T(juegaTodos ? 'esc_hint_full' : 'esc_hint'),
-      ox + 736, 1218);
+      ox + spanW / 2, Y0 + 4 * PITCH + BH - 8);
     c.restore();
   }
 
@@ -20954,6 +20995,40 @@ export class PingPongGame {
     this._rivalEmoUpdate(dt);   // v3.6.49 (r57): NORMA DE EMOCIONES DEL RIVAL
     if (window.__PP_TRAIN) window.__PP_TRAIN.tick(dt);   // v3.0: cosmética global + entrenamiento
     if (window.__PP_TUT) window.__PP_TUT.tick(dt);       // v3.6.51 (r59): LA ACADEMIA (guion/prácticas)
+    // r171 · MARCADOR DE ENTRENAMIENTO: en los modos del PRO TRAINING no
+    // hay enfrentamiento — el marcador.png (que en calib quedaba pintado
+    // y visible: su ruta de repintado no corre aquí) se RETIRA y manda
+    // el panel propio del dueño (marcador_entrenamiento.png) con las
+    // estrellas de precisión. Al salir, el marcador de partidas vuelve.
+    const enTrain = !!this.trainV3 && !!this.scoreboardTrain &&
+      !!(window.__PP_TRAIN && window.__PP_TRAIN.hudData);
+    if (enTrain) {
+      const hd = window.__PP_TRAIN.hudData();
+      const txT = (k2) => {
+        try { return window.__PP_TRAIN.tx(k2); } catch (eTxT) { return k2; }
+      };
+      this.scoreboardTrain({        // r171 · YA es la función update
+        modo: hd.modo, racha: hd.racha, meta: hd.meta, prec: hd.prec,
+        sesion: hd.sesion, total: hd.total, stars: hd.estrellas,
+        esRally: hd.esRally, lRacha: txT('hud_racha'),
+        lMeta: txT('hud_meta'), lPrec: txT('hud_prec'),
+        lRally: txT('hud_rally'),
+      });
+      if (this.scoreboardTrainGroup)
+        this.scoreboardTrainGroup.visible =
+          !(this.hallGroup && this.hallGroup.visible);
+      if (this.scoreboardGroup) this.scoreboardGroup.visible = false;
+      this._sbTrainOn = true;
+    } else if (this._sbTrainOn) {
+      // salida del entrenamiento: el panel propio se retira y el
+      // marcador de partidas vuelve (el hall lo gestiona en su rutina)
+      this._sbTrainOn = false;
+      if (this.scoreboardTrainGroup)
+        this.scoreboardTrainGroup.visible = false;
+      if (this.scoreboardGroup &&
+          !(this.hallGroup && this.hallGroup.visible))
+        this.scoreboardGroup.visible = true;
+    }
 
     // 7) Sincronizar visuales
     this.ballMesh.position.copy(this.ball.pos);

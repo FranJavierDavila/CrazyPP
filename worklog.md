@@ -10867,3 +10867,44 @@ por índice y saltaban el hit-test):
   cuanto el ARTE cambia — el recorte de un PNG con alfa se calcula del
   ALFA, no de coordenadas congeladas; y un y compartido entre pestañas
   (el GUARDAR) hay que actualizarlo EN CADA rama del tab.
+
+## 79 · r181 · 2026-11-30 — MARCADOR DE PARTIDAS MÁS PRESENTE · SUPERVIVENCIA CONTRA EL MAESTRO
+
+- MARCADOR DE PARTIDAS (dueño: «un poco más grande para que se aprecien
+  los avatares y algo más subido sin que llegue a tocar el techo», c08
+  createScoreboard): el factor sobre el arte ×1,27 (r173) sube a ×1,42 —
+  el plano pasa de 2.65547×0.61617 a 2.99217×0.69424 m (+11 %: aún un
+  25 % por debajo del «muy grande» que el dueño mandó reducir en r173,
+  3.96 m) y el centro y 1.95 → 2.08 (el tope queda a 2.43 m contra el
+  techo 2.85 — margen de 0.42 m, sube sin llegar). Verificado EN VIVO
+  (mesh por geometría: 2.99217/0.69424 y y 2.08).
+- SUPERVIVENCIA MAESTRO (dueño: «el rival debe ser un maestro y
+  prácticamente no fallar salvo golpes realmente duros y buenos por
+  nuestra parte; a medida que incrementamos el número de golpes juega
+  un poco más duro, equilibrado pero progresivo»):
+  · PRESET HARD SIEMPRE: applyAISkill y _aiKAplica eligen hard fijo
+    cuando mode === 'survival' (antes la dificultad elegida por el
+    jugador) — el modo es para batir el récord de golpeos, no para
+    medir la dificultad; la ayuda de saque del JUGADOR no se toca.
+  · ESFUERZO MAESTRO (c02 supervivencia.esfuerzo, la lee c06): la
+    variante del fallo con base casi nula (baseFrac 0.10 → hard:
+    0.003) y umbrales exigentes (vel 8.5 m/s · viaje 1.0 m · pasos
+    0.05/0.50): el rival no falla bolas cómodas — sólo bolas RÁPIDAS
+    (smash duro: una a 10 m/s paga +0.075) o esquinadas que obligan a
+    desplazarse. El canal va por this.ai.survEsfuerzo (flag que
+    applyAISkill setea según el modo).
+  · RAMA POR GOLPEOS (c02 porRallye 0.08 → porGolpe 0.02, techo 2.1):
+    la rampa ya no cuenta RALLYES completados sino GOLPEOS del
+    intercambio EN CURSO — a 20 golpeos ×1.4, a 30 ×1.6, techo a los
+    55. El objetivo se recalcula en el tick cuando rules.rallyHits
+    cambia (r181: FUERA del if del lerp — el objetivo puede cambiar
+    con k == target; el primer intento quedó dentro y nunca disparó) y
+    el lerp 1.4/s lo lleva suave. Verificado: 25 golpeos → k objetivo
+    1.5, kCur 1.067 tras 2.2 s, missBase ya bajando (0.03 → 0.0293).
+- QA: qa_version 31/31 (3.6.261-SDK6) · qa_rendimiento 16/16 · probe
+  r178 limpio (E180 incluida) · boot exit 0 (presupuesto 2.889.026).
+- LECCIÓN r181: un hook que «recalcula cuando cambia X» NO puede vivir
+  dentro del if que corre sólo si k ≠ target — el estado nuevo nace
+  justo cuando los dos coinciden. Y el modificador de un modo (el
+  rival maestro de Supervivencia) tiene que pisar la cfg en TODAS sus
+  puertas (applyAISkill y _aiKAplica eligen preset por separado).

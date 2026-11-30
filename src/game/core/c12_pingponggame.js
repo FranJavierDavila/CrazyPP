@@ -10026,11 +10026,21 @@ export class PingPongGame {
     // por el jugador no se toca ni se pisa.
     // M4 (r118) · el matchmaking por ELO trae el SUYO igual (carrera > mm
     // > dificultad elegida: mismo orden de prioridad en ambos lectores).
-    const base = this.carreraMatch
+    // r181 · SUPERVIVENCIA: el rival es MAESTRO SIEMPRE (dueño: «el rival
+    // debe ser un maestro y prácticamente no fallar salvo golpes realmente
+    // duros y buenos por nuestra parte») — el modo es para batir el récord
+    // de golpeos, no para medir la dificultad elegida; su ayuda de saque
+    // (SERVE_ASSIST_TIERS) sigue la del jugador y no se toca.
+    const base = this.mode === 'survival'
+      ? AI_PRESETS.hard
+      : this.carreraMatch
       ? (AI_PRESETS[this.carreraMatch.preset] || AI_PRESETS.medium)
       : this.mmMatch
         ? (AI_PRESETS[this.mmMatch.preset] || AI_PRESETS.medium)
         : (AI_PRESETS[this.difficulty] || AI_PRESETS.medium);
+    // r181 · el canal del esfuerzo MAESTRO lo lee c06 en su fórmula del
+    // fallo (base casi nula + umbrales exigentes)
+    this.ai.survEsfuerzo = this.mode === 'survival';
     let k = 1;
     // M4 (r118) · PRIORIDAD EXCLUYENTE: el k viaja con el preset que manda
     // (carrera gana a matchmaking — el QA r118 cazó la multiplicación doble)
@@ -10044,7 +10054,11 @@ export class PingPongGame {
     }
     if (this.mode === 'survival') {
       const SV = CONFIG_DIFICULTAD.supervivencia;   // r60: la rampa vive en datos
-      k *= Math.min(SV.techo, 1 + this.survivalRallies * SV.porRallye);
+      // r181 · por GOLPEOS del intercambio EN CURSO (antes por rallyes
+      // completados — encargo del dueño: el intercambio se alarga y el
+      // rival juega un poco más duro, de manera equilibrada y progresiva)
+      k *= Math.min(SV.techo,
+        1 + (this.rules.rallyHits || 0) * SV.porGolpe);
     }
     // v2.44/2.69: nivel del rival del campeonato (Nv.2 ×1,22 · Nv.3 ×1,5)
     // — lo decide cada módulo en su aiMul(); locura devuelve ×1 si no es
@@ -11626,7 +11640,9 @@ export class PingPongGame {
     // M5b (r115) · en desafío de la escalera el preset BASE es el del rival
     // (easy/medium/hard de su división) — la dificultad del usuario no pisa.
     // M4 (r118) · el matchmaking por ELO igual (carrera > mm > dificultad).
-    const base = this.carreraMatch
+    const base = this.mode === 'survival'
+      ? AI_PRESETS.hard     // r181 · MAESTRO también en la cfg efectiva
+      : this.carreraMatch
       ? (AI_PRESETS[this.carreraMatch.preset] || AI_PRESETS.medium)
       : this.mmMatch
         ? (AI_PRESETS[this.mmMatch.preset] || AI_PRESETS.medium)
@@ -21649,6 +21665,17 @@ export class PingPongGame {
       this._aiKCur += (this._aiKTarget - this._aiKCur) * Math.min(1, dt * 1.4);
       this._aiKTimer -= dt;
       if (this._aiKTimer <= 0) { this._aiKAplica(); this._aiKTimer = 0.25; }
+    }
+    // r181 · SUPERVIVENCIA: la rampa crece con los GOLPEOS del intercambio
+    // — el objetivo se recalcula en cuanto rules.rallyHits cambia (un
+    // compare por frame, FUERA del if del lerp: el objetivo puede cambiar
+    // con k == target) y el lerp de arriba lo lleva a la cfg suave.
+    if (this.mode === 'survival') {
+      const g181 = this.rules.rallyHits || 0;
+      if (g181 !== this._survGolpes) {
+        this._survGolpes = g181;
+        this.applyAISkill();
+      }
     }
     // v3.6.42 · en tránsito dimensional la bola no deja estela ni sombra
     if (this.showTrail && !(this.ball && this.ball.ppTransito)) {

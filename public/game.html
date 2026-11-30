@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.260-SDK6</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.261-SDK6</span>
     </div>
   </main>
 
@@ -3910,7 +3910,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.6.260-SDK6';
+  const VERSION = '3.6.261-SDK6';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -4810,7 +4810,17 @@ const CONFIG_DIFICULTAD = {
     kMin: 0.7, kMax: 1.6,   // el matchmaking nunca propone un muro
   },
   adaptativo: { pasoSube: 0.055, pasoBaja: 0.05, topeDif: 6 },
-  supervivencia: { porRallye: 0.08, techo: 2.1 },
+  // r181 · la rampa ya NO cuenta RALLYES completados sino GOLPES DEL
+  // INTERCAMBIO EN CURSO (dueño: «a medida que incrementamos el número
+  // de golpes el rival juega un poco más duro»): +2 % por golpeo, techo
+  // 2,1 (a los 55 golpeos deja de crecer) — progresivo y equilibrado.
+  // El bloque esfuerzo es la variante MAESTRO del fallo (solo
+  // Supervivencia, la lee c06): base casi nula y umbrales más exigentes
+  // — el rival no falla salvo golpes realmente duros (velocidad) o
+  // buenos (esquinados que obligan a desplazarse).
+  supervivencia: { porGolpe: 0.02, techo: 2.1,
+    esfuerzo: { baseFrac: 0.10, velUmbral: 8.5, velPaso: 0.05,
+      viajeUmbral: 1.0, viajePaso: 0.50, tope: 0.85, cooldownS: 0.5 } },
   esfuerzo: {                  // r113 · CPU INTELIGENTE (c06 lee la tabla)
     baseFrac: 0.25,            // base tibia: la torpeza del nivel, suavizada
     velUmbral: 7, velPaso: 0.06,          // +0,06 por m/s por encima de 7
@@ -12142,7 +12152,12 @@ class OpponentAI {
     // clamps acotan y la distinción entre personalidades se conserva.
     // (NOTA: el `reach` de arriba es el RADIO de la pala — este es `viaje`.)
     const viaje = Math.hypot(cx - this.pos.x, cz - this.pos.z);
-    const EF = CONFIG_DIFICULTAD.esfuerzo;   // r60: la fórmula del fallo vive en datos
+    // r60: la fórmula del fallo vive en datos · r181 · SUPERVIVENCIA usa
+    // la variante MAESTRO (base casi nula, umbrales exigentes): el rival
+    // sólo falla ante golpes realmente duros o esquinados del jugador.
+    const EF = (this.survEsfuerzo && CONFIG_DIFICULTAD.supervivencia &&
+                CONFIG_DIFICULTAD.supervivencia.esfuerzo) ||
+      CONFIG_DIFICULTAD.esfuerzo;
     const pMiss = Math.min(EF.tope,
       this.cfg.missBase * EF.baseFrac +
       Math.max(0, ballSpeed - EF.velUmbral) * EF.velPaso +
@@ -16700,14 +16715,20 @@ function createScoreboard() {
   // r173 · CORRECCIÓN DEL DUEÑO («muy grande, reducir un 33 %»): el
   // contenido ×1,9 de r172 baja a ×0,67 → ×1,27 sobre el original
   // (3,96 → 2,66 m de ancho).
+  // r181 · ENCARGO DEL DUEÑO («un poco más grande para que se aprecien
+  // los avatares y algo más subido sin que llegue a tocar el techo»):
+  // ×1,27 → ×1,42 sobre el original (2,66 → 2,99 m de ancho — aún un
+  // 25 % por debajo del «muy grande» r173) y el centro y 1,95 → 2,08
+  // (el tope del panel queda a 2,43 m contra el techo 2,85: margen de
+  // 0,42 m — sube pero no llega).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.65547, 0.61617),   // contenido 1668×387 ×1,27
+    new THREE.PlaneGeometry(2.99217, 0.69424),   // contenido 1668×387 ×1,42
     new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
   );
   tex.repeat.set(1668 / 2048, 387 / 512);
   tex.offset.set(176 / 2048, (512 - 428) / 512);
   group.add(panel);
-  group.position.set(0, 1.95, DIMS.roomFrontZ + 0.9);
+  group.position.set(0, 2.08, DIMS.roomFrontZ + 0.9);
 
   let last = '';
   // el arte del dueño (una sola descarga; hasta que llegue, panel oscuro)
@@ -33408,11 +33429,21 @@ class PingPongGame {
     // por el jugador no se toca ni se pisa.
     // M4 (r118) · el matchmaking por ELO trae el SUYO igual (carrera > mm
     // > dificultad elegida: mismo orden de prioridad en ambos lectores).
-    const base = this.carreraMatch
+    // r181 · SUPERVIVENCIA: el rival es MAESTRO SIEMPRE (dueño: «el rival
+    // debe ser un maestro y prácticamente no fallar salvo golpes realmente
+    // duros y buenos por nuestra parte») — el modo es para batir el récord
+    // de golpeos, no para medir la dificultad elegida; su ayuda de saque
+    // (SERVE_ASSIST_TIERS) sigue la del jugador y no se toca.
+    const base = this.mode === 'survival'
+      ? AI_PRESETS.hard
+      : this.carreraMatch
       ? (AI_PRESETS[this.carreraMatch.preset] || AI_PRESETS.medium)
       : this.mmMatch
         ? (AI_PRESETS[this.mmMatch.preset] || AI_PRESETS.medium)
         : (AI_PRESETS[this.difficulty] || AI_PRESETS.medium);
+    // r181 · el canal del esfuerzo MAESTRO lo lee c06 en su fórmula del
+    // fallo (base casi nula + umbrales exigentes)
+    this.ai.survEsfuerzo = this.mode === 'survival';
     let k = 1;
     // M4 (r118) · PRIORIDAD EXCLUYENTE: el k viaja con el preset que manda
     // (carrera gana a matchmaking — el QA r118 cazó la multiplicación doble)
@@ -33426,7 +33457,11 @@ class PingPongGame {
     }
     if (this.mode === 'survival') {
       const SV = CONFIG_DIFICULTAD.supervivencia;   // r60: la rampa vive en datos
-      k *= Math.min(SV.techo, 1 + this.survivalRallies * SV.porRallye);
+      // r181 · por GOLPEOS del intercambio EN CURSO (antes por rallyes
+      // completados — encargo del dueño: el intercambio se alarga y el
+      // rival juega un poco más duro, de manera equilibrada y progresiva)
+      k *= Math.min(SV.techo,
+        1 + (this.rules.rallyHits || 0) * SV.porGolpe);
     }
     // v2.44/2.69: nivel del rival del campeonato (Nv.2 ×1,22 · Nv.3 ×1,5)
     // — lo decide cada módulo en su aiMul(); locura devuelve ×1 si no es
@@ -35008,7 +35043,9 @@ class PingPongGame {
     // M5b (r115) · en desafío de la escalera el preset BASE es el del rival
     // (easy/medium/hard de su división) — la dificultad del usuario no pisa.
     // M4 (r118) · el matchmaking por ELO igual (carrera > mm > dificultad).
-    const base = this.carreraMatch
+    const base = this.mode === 'survival'
+      ? AI_PRESETS.hard     // r181 · MAESTRO también en la cfg efectiva
+      : this.carreraMatch
       ? (AI_PRESETS[this.carreraMatch.preset] || AI_PRESETS.medium)
       : this.mmMatch
         ? (AI_PRESETS[this.mmMatch.preset] || AI_PRESETS.medium)
@@ -45031,6 +45068,17 @@ class PingPongGame {
       this._aiKCur += (this._aiKTarget - this._aiKCur) * Math.min(1, dt * 1.4);
       this._aiKTimer -= dt;
       if (this._aiKTimer <= 0) { this._aiKAplica(); this._aiKTimer = 0.25; }
+    }
+    // r181 · SUPERVIVENCIA: la rampa crece con los GOLPEOS del intercambio
+    // — el objetivo se recalcula en cuanto rules.rallyHits cambia (un
+    // compare por frame, FUERA del if del lerp: el objetivo puede cambiar
+    // con k == target) y el lerp de arriba lo lleva a la cfg suave.
+    if (this.mode === 'survival') {
+      const g181 = this.rules.rallyHits || 0;
+      if (g181 !== this._survGolpes) {
+        this._survGolpes = g181;
+        this.applyAISkill();
+      }
     }
     // v3.6.42 · en tránsito dimensional la bola no deja estela ni sombra
     if (this.showTrail && !(this.ball && this.ball.ppTransito)) {

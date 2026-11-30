@@ -263,7 +263,17 @@ export const CONFIG_DIFICULTAD = {
     kMin: 0.7, kMax: 1.6,   // el matchmaking nunca propone un muro
   },
   adaptativo: { pasoSube: 0.055, pasoBaja: 0.05, topeDif: 6 },
-  supervivencia: { porRallye: 0.08, techo: 2.1 },
+  // r181 · la rampa ya NO cuenta RALLYES completados sino GOLPES DEL
+  // INTERCAMBIO EN CURSO (dueño: «a medida que incrementamos el número
+  // de golpes el rival juega un poco más duro»): +2 % por golpeo, techo
+  // 2,1 (a los 55 golpeos deja de crecer) — progresivo y equilibrado.
+  // El bloque esfuerzo es la variante MAESTRO del fallo (solo
+  // Supervivencia, la lee c06): base casi nula y umbrales más exigentes
+  // — el rival no falla salvo golpes realmente duros (velocidad) o
+  // buenos (esquinados que obligan a desplazarse).
+  supervivencia: { porGolpe: 0.02, techo: 2.1,
+    esfuerzo: { baseFrac: 0.10, velUmbral: 8.5, velPaso: 0.05,
+      viajeUmbral: 1.0, viajePaso: 0.50, tope: 0.85, cooldownS: 0.5 } },
   esfuerzo: {                  // r113 · CPU INTELIGENTE (c06 lee la tabla)
     baseFrac: 0.25,            // base tibia: la torpeza del nivel, suavizada
     velUmbral: 7, velPaso: 0.06,          // +0,06 por m/s por encima de 7

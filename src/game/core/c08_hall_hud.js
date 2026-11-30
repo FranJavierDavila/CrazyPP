@@ -2784,14 +2784,20 @@ export function createScoreboard() {
   // r173 · CORRECCIÓN DEL DUEÑO («muy grande, reducir un 33 %»): el
   // contenido ×1,9 de r172 baja a ×0,67 → ×1,27 sobre el original
   // (3,96 → 2,66 m de ancho).
+  // r181 · ENCARGO DEL DUEÑO («un poco más grande para que se aprecien
+  // los avatares y algo más subido sin que llegue a tocar el techo»):
+  // ×1,27 → ×1,42 sobre el original (2,66 → 2,99 m de ancho — aún un
+  // 25 % por debajo del «muy grande» r173) y el centro y 1,95 → 2,08
+  // (el tope del panel queda a 2,43 m contra el techo 2,85: margen de
+  // 0,42 m — sube pero no llega).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.65547, 0.61617),   // contenido 1668×387 ×1,27
+    new THREE.PlaneGeometry(2.99217, 0.69424),   // contenido 1668×387 ×1,42
     new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
   );
   tex.repeat.set(1668 / 2048, 387 / 512);
   tex.offset.set(176 / 2048, (512 - 428) / 512);
   group.add(panel);
-  group.position.set(0, 1.95, DIMS.roomFrontZ + 0.9);
+  group.position.set(0, 2.08, DIMS.roomFrontZ + 0.9);
 
   let last = '';
   // el arte del dueño (una sola descarga; hasta que llegue, panel oscuro)

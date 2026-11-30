@@ -1570,7 +1570,12 @@ export class OpponentAI {
     // clamps acotan y la distinción entre personalidades se conserva.
     // (NOTA: el `reach` de arriba es el RADIO de la pala — este es `viaje`.)
     const viaje = Math.hypot(cx - this.pos.x, cz - this.pos.z);
-    const EF = CONFIG_DIFICULTAD.esfuerzo;   // r60: la fórmula del fallo vive en datos
+    // r60: la fórmula del fallo vive en datos · r181 · SUPERVIVENCIA usa
+    // la variante MAESTRO (base casi nula, umbrales exigentes): el rival
+    // sólo falla ante golpes realmente duros o esquinados del jugador.
+    const EF = (this.survEsfuerzo && CONFIG_DIFICULTAD.supervivencia &&
+                CONFIG_DIFICULTAD.supervivencia.esfuerzo) ||
+      CONFIG_DIFICULTAD.esfuerzo;
     const pMiss = Math.min(EF.tope,
       this.cfg.missBase * EF.baseFrac +
       Math.max(0, ballSpeed - EF.velUmbral) * EF.velPaso +

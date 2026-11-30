@@ -10340,87 +10340,131 @@ export class PingPongGame {
     const xp = d.xp | 0;
     const nv = nivelDe(xp);
     const a2 = xpPara(nv), a1 = xpAcum(nv);
-    const fr = Math.max(0, Math.min(1, (xp - a1) / Math.max(1, a2 - a1)));
+    const fr = Math.max(0, Math.min(1, (xp - a1) / Math.max(1, a2)));
+    // r176 · BUG REAL heredado de r156: el denominador era a2-a1 (xpPara
+    // menos xpAcum = NEGATIVO desde el nivel 2) → max(1, negativo)=1 →
+    // fr=siempre 1 (barra SIEMPRE llena) y la cifra «a / a2-a1 XP»
+    // imprimía «2840 / -51990 XP». La barra y el número ya no mienten.
     const rg = rangoDeElo(d.elo || 1000);
-    const y = 300;
-    // avatar + marco — la BANDERITA del país va PEGADA al retrato
-    // (petición del dueño r157: «aparecerá al lado de la foto del avatar
-    // y de su marco»), con el nombre a su derecha. r175 · el marco
-    // ENVUELVE al avatar: busto primero y al radio del hueco del anillo
-    // (antes el avatar tapaba la banda interior del marco).
-    this._avatarDibuja(c, x0 + 130, y + 128,
-      sbRadioAvatarEnMarco(pf.marco, 100), pf.avatar);
-    this._marcoDibuja(c, x0 + 130, y + 128, 100, pf.marco);
-    this._banderaDibuja(c, x0 + 248, y + 100, 68, 46, pf.pais);
-    c.fillStyle = '#ffffff'; c.font = '900 50px system-ui, sans-serif';
-    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.fillText(nm, x0 + 334, y + 138);
-    // nivel + barra XP (el NIVEL se deriva del XP: cero desincronización)
-    c.fillStyle = '#ffd257'; c.font = '800 30px system-ui, sans-serif';
-    c.fillText(T('perfil_nivel') + ' ' + nv, x0 + 334, y + 188);
-    this._vestRR(c, x0 + 334, y + 206, 560, 20, 10);
-    c.fillStyle = 'rgba(255,255,255,0.16)'; c.fill();
-    if (fr > 0) {
-      this._vestRR(c, x0 + 334, y + 206, Math.max(10, 560 * fr), 20, 10);
-      c.fillStyle = '#39ff88'; c.fill();
+    // r176 · REDISEÑO DE LA FICHA (mock del dueño): barra de título (la
+    // concha ya pinta icono usuario + «Mi Perfil»), avatar+marco GRANDE a
+    // la izquierda, columna derecha en 4 paneles (bandera+nombre · nivel
+    // con barra XP · rango con medalla · fila de 3 stats con icono) y fila
+    // inferior de medallones de logros + botón EDITAR PERFIL con lápiz.
+    // Los huecos del arte futuro (medalla de rango, trofeos, llama,
+    // medallones) miden HOY lo que medirá el PNG del dueño: se pintan
+    // procedural a ese tamaño y el arte caerá en el mismo sitio.
+    const panel = (px, py, pw, ph) => {
+      this._vestRR(c, px, py, pw, ph, 18);
+      c.fillStyle = 'rgba(10,18,38,0.55)'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2; c.stroke();
+    };
+    const RX = x0 + 600, RW = W - 600;   // columna derecha (712 px)
+    // ── izquierda · avatar+marco GRANDE (el anillo envuelve al busto, r175)
+    this._avatarDibuja(c, x0 + 280, 692,
+      sbRadioAvatarEnMarco(pf.marco, 270), pf.avatar);
+    this._marcoDibuja(c, x0 + 280, 692, 270, pf.marco);
+    // ── panel 1 · bandera + nombre (el nombre se encoge si no cabe) —
+    // monedas como chip discreto a la derecha (el mock no les da fila)
+    panel(RX, 300, RW, 150);
+    this._banderaDibuja(c, RX + 30, 350, 76, 50, pf.pais);
+    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    let fsN = 56;
+    c.font = `900 ${fsN}px system-ui, sans-serif`;
+    while (fsN > 30 && c.measureText(nm).width > RW - 280) {
+      fsN -= 4;
+      c.font = `900 ${fsN}px system-ui, sans-serif`;
     }
-    c.fillStyle = '#c9d3dd'; c.font = '600 20px system-ui, sans-serif';
-    c.fillText(T('perfil_xp_txt', { a: Math.max(0, xp - a1) | 0, b: a2 - a1 }), x0 + 334, y + 252);
-    // rango con medalla (colores por familia de la escala del dueño)
-    c.fillStyle = rg.col; c.beginPath(); c.arc(x0 + 358, y + 316, 26, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x0 + 358, y + 316, 17, 0, Math.PI * 2); c.fill();
-    c.fillStyle = rg.col; c.font = '800 21px system-ui, sans-serif'; c.textAlign = 'center';
-    c.fillText('★', x0 + 358, y + 317);
+    c.fillText(nm, RX + 140, 395);
+    c.fillStyle = '#f5c842'; c.beginPath();
+    c.arc(RX + RW - 56, 375, 16, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#10131a'; c.font = '800 17px system-ui, sans-serif';
+    c.textAlign = 'center'; c.fillText('m', RX + RW - 56, 381);
+    c.fillStyle = '#f5c842'; c.font = '800 26px system-ui, sans-serif';
+    c.textAlign = 'right';
+    c.fillText(String(d.monedas | 0), RX + RW - 84, 384);
+    // ── panel 2 · nivel + barra XP (cian con glow del mock, cifra derecha)
+    panel(RX, 470, RW, 230);
     c.textAlign = 'left';
-    c.fillStyle = '#ffd257'; c.font = '800 28px system-ui, sans-serif';
-    c.fillText(T('perfil_rango') + ': ' + (__ppLang === 'en' ? rg.en : rg.es), x0 + 404, y + 308);
-    c.fillStyle = '#9aa7b4'; c.font = '600 20px system-ui, sans-serif';
-    c.fillText('ELO ' + Math.round(d.elo || 1000), x0 + 404, y + 338);
-    // fila de estadísticas (mock: 412 partidos · 72% · 12 racha)
+    c.fillStyle = '#ffd257'; c.font = '800 34px system-ui, sans-serif';
+    c.fillText(T('perfil_nivel') + ' ' + nv, RX + 30, 528);
+    this._vestRR(c, RX + 30, 560, RW - 60, 28, 14);
+    c.fillStyle = 'rgba(255,255,255,0.14)'; c.fill();
+    if (fr > 0) {
+      c.save();
+      c.shadowColor = 'rgba(53,196,255,0.65)'; c.shadowBlur = 16;
+      this._vestRR(c, RX + 30, 560, Math.max(16, (RW - 60) * fr), 28, 14);
+      c.fillStyle = '#35c8ff'; c.fill();
+      c.restore();
+    }
+    c.fillStyle = '#7dd7ff'; c.font = '700 24px system-ui, sans-serif';
+    c.textAlign = 'right';
+    c.fillText(T('perfil_xp_txt', { a: Math.max(0, xp - a1) | 0, b: a2 }),
+      RX + RW - 30, 662);
+    // ── panel 3 · rango: el PANEL COMPLETO es el botón del ranking mundial
+    // (el rango sale del ELO y el mock no lleva botón aparte — sin nueva
+    // puerta, wrl:open sigue viviendo SOLO en esta ficha)
+    btn('wrl:open', RX, 720, RW, 195, '', false, undefined, undefined, 20);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillStyle = rg.col; c.beginPath();
+    c.arc(RX + 112, 818, 62, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath();
+    c.arc(RX + 112, 818, 44, 0, Math.PI * 2); c.fill();
+    c.fillStyle = rg.col; c.font = '800 52px system-ui, sans-serif';
+    c.textAlign = 'center'; c.fillText('★', RX + 112, 836);
+    c.textAlign = 'left';
+    c.fillStyle = '#9aa7b4'; c.font = '600 26px system-ui, sans-serif';
+    c.fillText(T('perfil_rango'), RX + 208, 792);
+    c.fillStyle = '#ffd257'; c.font = '800 48px system-ui, sans-serif';
+    c.fillText(__ppLang === 'en' ? rg.en : rg.es, RX + 208, 850);
+    c.fillStyle = '#6b7a8a'; c.font = '600 20px system-ui, sans-serif';
+    c.fillText('ELO ' + Math.round(d.elo || 1000), RX + 208, 888);
+    // ── fila 4 · stats con icono (trofeo·trofeo·llama del mock — arte del
+    // dueño después: mismo hueco, mismo tamaño)
     const st = [
-      [T('perfil_partidos'), String((d.won | 0) + (d.lost | 0))],
-      [T('perfil_victorias'),
+      [PP_ICONS.champ, T('perfil_partidos'), String((d.won | 0) + (d.lost | 0))],
+      [PP_ICONS.champ, T('perfil_victorias'),
         ((d.won | 0) + (d.lost | 0)) > 0
           ? Math.round(100 * (d.won | 0) / ((d.won | 0) + (d.lost | 0))) + '%'
           : '0%'],
-      [T('perfil_racha'), String(d.streak | 0)],
+      [PP_ICONS.surv, T('perfil_racha'), String(d.streak | 0)],
     ];
+    const cw = (RW - 40) / 3;
     st.forEach((s, i) => {
-      const sx = x0 + i * 446;
-      this._vestRR(c, sx, y + 376, 420, 96, 16);
-      c.fillStyle = 'rgba(255,255,255,0.08)'; c.fill();
-      c.strokeStyle = 'rgba(255,255,255,0.18)'; c.lineWidth = 1.5; c.stroke();
-      c.fillStyle = '#9aa7b4'; c.font = '600 20px system-ui, sans-serif'; c.textAlign = 'center';
-      c.fillText(s[0], sx + 210, y + 410);
-      c.fillStyle = '#ffffff'; c.font = '900 40px system-ui, sans-serif';
-      c.fillText(s[1], sx + 210, y + 448);
+      const sx = RX + i * (cw + 20);
+      panel(sx, 935, cw, 150);
+      s[0](c, sx + 52, 1010);
+      c.fillStyle = '#ffffff'; c.font = '900 44px system-ui, sans-serif';
+      c.textAlign = 'left';
+      c.fillText(s[2], sx + 100, 1022);
+      c.fillStyle = '#9aa7b4'; c.font = '600 21px system-ui, sans-serif';
+      c.fillText(s[1], sx + 100, 1060);
     });
-    // monedas (círculo dorado con «m» — sin emoji de moneda)
-    c.textAlign = 'left';
-    c.fillStyle = '#f5c842'; c.beginPath(); c.arc(x0 + 16, y + 518, 14, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#10131a'; c.font = '800 15px system-ui, sans-serif'; c.textAlign = 'center';
-    c.fillText('m', x0 + 16, y + 519);
-    c.textAlign = 'left';
-    c.fillStyle = '#f5c842'; c.font = '800 27px system-ui, sans-serif';
-    c.fillText(T('perfil_monedas') + ': ' + (d.monedas | 0), x0 + 42, y + 521);
-    // insignias (conseguidas al frente, resto en gris como «próximas»)
-    c.fillStyle = '#ffd257'; c.font = '800 25px system-ui, sans-serif';
-    c.fillText(T('perfil_insignias'), x0, y + 578);
-    ACHIEVEMENTS.forEach((a, i) => {
-      const bx = x0 + 46 + (i % 8) * 124;
-      const by = y + 636 + Math.floor(i / 8) * 104;
+    // ── fila inferior · 4 medallones de logros (los primeros del catálogo,
+    // encendidos si están conseguidos) + «+N» si hay más + EDITAR PERFIL
+    ACHIEVEMENTS.slice(0, 4).forEach((a, i) => {
+      const bx = x0 + 86 + i * 152;
       const ok = !!(d.ach && d.ach[a.key]);
       c.globalAlpha = ok ? 1 : 0.32;
+      c.lineWidth = 7;
+      c.strokeStyle = ok ? '#f5c842' : '#3b4654';
+      c.fillStyle = 'rgba(16,19,26,0.85)';
+      c.beginPath(); c.arc(bx, 1185, 64, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(bx, 1185, 64, 0, Math.PI * 2); c.stroke();
       c.fillStyle = ok ? '#f5c842' : '#3b4654';
-      c.beginPath(); c.arc(bx, by, 40, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#10131a'; c.font = '700 33px system-ui, sans-serif'; c.textAlign = 'center';
-      c.fillText(a.emoji, bx, by + 2);
+      c.font = '700 46px system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillText(a.emoji, bx, 1201);
       c.globalAlpha = 1;
     });
-    // botones: EDITAR PERFIL (mock) + ranking mundial (el rango sale del ELO)
-    const by2 = y + 636 + Math.ceil(ACHIEVEMENTS.length / 8) * 104 + 26;
-    btn('page:perfil_edit', x0, by2, W, 88, T('perfil_editar'), false, undefined, undefined, 34);
-    btn('wrl:open', x0, by2 + 106, W, 66, T('perfil_rank_btn'), false, undefined, undefined, 28);
+    if (ACHIEVEMENTS.length > 4) {
+      c.fillStyle = '#f5c842'; c.font = '800 32px system-ui, sans-serif';
+      c.textAlign = 'left';
+      c.fillText('+' + (ACHIEVEMENTS.length - 4), x0 + 86 + 4 * 152, 1197);
+    }
+    btn('page:perfil_edit', x0 + W - 430, 1112, 430, 118,
+      T('perfil_editar'), false, undefined, undefined, 34);
+    c.fillStyle = '#cfe6ff'; c.font = '700 32px system-ui, sans-serif';
+    c.fillText('✎', x0 + W - 430 + 36, 1173);
     c.restore();
   }
 

@@ -34,7 +34,15 @@ STAGE = RAIZ / 'scripts' / 'staging-v36255'
 DL = RAIZ / 'download'
 DESC = PUB / 'descargas'
 
-VER = 'V3.6.255-SDK6'
+# r176 · EL DATO manda: la versión sale de VERSION.json (fuente única) —
+# el builder ya no se congela por release (los snapshots v36209/v36210
+# llevaban el sello a mano y por eso las GitHub Releases murieron en
+# 3.6.210). zipver/nombres/guards se derivan solos.
+_ver = json.loads((RAIZ / 'src/game/VERSION.json').read_text(
+    encoding='utf-8'))['version'].strip()          # p. ej. 3.6.256-SDK6
+VER = 'V' + _ver
+ZIPVER = _ver.replace('.', '').lower()             # 36256-sdk6
+CORTA = _ver.split('-')[0]                         # 3.6.256
 FECHA = date.today().isoformat()
 
 def sha256(p: Path) -> str:
@@ -53,13 +61,14 @@ def run(cmd, **kw):
 
 # ── 0. Verificación dura de identidad de la versión ──────────────
 game_src = (PUB / 'game.html').read_text(encoding='utf-8')
-if "const VERSION = '3.6.255-SDK6'" not in game_src:
-    sys.exit('FALLO: public/game.html no es la V3.6.255-SDK6 (VERSION distinta)')
-if 'V3.6.255-SDK6' not in game_src:
-    sys.exit('FALLO: el badge estático no es V3.6.255-SDK6')
+if f"const VERSION = '{_ver}'" not in game_src:
+    sys.exit(f'FALLO: public/game.html no es la {VER} (VERSION distinta)')
+if VER not in game_src:
+    sys.exit(f'FALLO: el badge estático no es {VER}')
 hub = (RAIZ / 'src/app/descargas/page.tsx').read_text(encoding='utf-8')
-if 'v36255-sdk6' not in hub or 'v36210-sdk6' in hub or 'v36209-sdk6' in hub:
-    sys.exit('FALLO: el hub /descargas no apunta a los paquetes v36255-sdk6')
+if f'v{ZIPVER}' not in hub or 'v36255-sdk6' in hub or \
+        'v36210-sdk6' in hub or 'v36209-sdk6' in hub:
+    sys.exit(f'FALLO: el hub /descargas no apunta a los paquetes v{ZIPVER}')
 man = json.loads((PUB / 'championships/estacion_orbital/manifest.json').read_text(encoding='utf-8'))
 if man['rival']['name'] != 'ASTRO':   # r99 · el manifest actual (v16) es la identidad viva; el guard ya no clava era
     sys.exit('FALLO: el manifest de estacion_orbital no es ASTRO (identidad del rival)')
@@ -87,7 +96,7 @@ if (PUB / 'championships/estacion_orbital/assets/risa_astro.mp3').stat().st_size
     sys.exit('FALLO: risa_astro.mp3 no es byte-exacto (81.408 B)')
 if (PUB / 'championships/estacion_orbital/assets/enfado_astro.mp3').stat().st_size != 37616:
     sys.exit('FALLO: enfado_astro.mp3 no es byte-exacto (37.616 B)')
-print('· Identidad verificada: game.html V3.6.255-SDK6 + hub v36255-sdk6 + '
+print(f'· Identidad verificada: game.html {VER} + hub v{ZIPVER} + '
       'SDK de campeonatos + arte y assets del dueño byte-exactos')
 
 # ── 1. Staging limpio ─────────────────────────────────────────────
@@ -210,14 +219,14 @@ ficheros = {
     '  carga perezosa, respaldo procedural y hueco medido para el encaje.\n'
     '· QA: probe_r175 (6 frentes píxel-verificados) + regresión\n'
     '  r166-r173 + boot + qa_version 31/31 · deploy Pages con smoke de\n'
-    '  151 peticiones OK · sellada a 3.6.255.\n'
+    f'  151 peticiones OK · sellada a {CORTA}.\n'
     'Hashes SHA256 (verificación de integridad):\n' +
     ''.join(f'  {k:64s} {v}\n' for k, v in ficheros.items()),
     encoding='utf-8')
 
 # ── 3. ZIP completo ──────────────────────────────────────────────
 DL.mkdir(exist_ok=True)
-zip_c = DL / 'crazypp-v36255-sdk6-COMPLETO.zip'
+zip_c = DL / f'crazypp-v{ZIPVER}-COMPLETO.zip'
 if zip_c.exists():
     zip_c.unlink()
 print('· Comprimiendo paquete COMPLETO (campeonatos incluidos, ~110 MB)...')
@@ -235,7 +244,7 @@ champ_bak.mkdir()
     'El juego funciona igual (Partido, Entrenamiento, Supervivencia y P2P);\n'
     'solo faltarán los campeonatos extra. Copia aquí la carpeta championships/\n'
     'del paquete COMPLETO para tenerlos.\n', encoding='utf-8')
-zip_l = DL / 'crazypp-v36255-sdk6-ligera.zip'
+zip_l = DL / f'crazypp-v{ZIPVER}-ligera.zip'
 if zip_l.exists():
     zip_l.unlink()
 print('· Comprimiendo paquete LIGERA (sin campeonatos, ~11 MB)...')
@@ -261,11 +270,11 @@ shutil.copytree(STAGE, CF_STAGE)
 shutil.rmtree(CF_STAGE / 'extras-nextjs', ignore_errors=True)
 shutil.rmtree(CF_STAGE / 'live-service', ignore_errors=True)
 (CF_STAGE / 'NOTA-CLOUDFLARE.txt').write_text(
-    'CRAZY PING PONG · V3.6.255-SDK6 · PAQUETE CLOUDFLARE\n'
+    f'CRAZY PING PONG · {VER} · PAQUETE CLOUDFLARE\n'
     '==================================================\n\n'
     'Este paquete es la web ESTÁTICA pura, preparada para la subida\n'
     'directa de Cloudflare Pages (arrastrar y soltar), sin wrangler.\n\n'
-    'Contenido: index.html (el juego V3.6.255: catálogo de AVATARES y\n'
+    f'Contenido: index.html (el juego {VER}: catálogo de AVATARES y\n'
     'MARCOS del dueño con el anillo que ENVUELVE al busto por el hueco\n'
     'MEDIDO de cada marco, rivales de la escalera que respiran, las 5\n'
     'etapas del SDK de campeonatos — rival, tablero, música, SFX y\n'
@@ -284,7 +293,7 @@ shutil.rmtree(CF_STAGE / 'live-service', ignore_errors=True)
     'Entrenamiento, Supervivencia y P2P); solo la TV en vivo requiere\n'
     'ese relay encendido y el parámetro ?relay=http://IP:3004.\n',
     encoding='utf-8')
-zip_cf = DL / 'crazypp-v36255-sdk6-CLOUDFLARE.zip'
+zip_cf = DL / f'crazypp-v{ZIPVER}-CLOUDFLARE.zip'
 if zip_cf.exists():
     zip_cf.unlink()
 print('· Comprimiendo paquete CLOUDFLARE (estático puro, ~110 MB)...')
@@ -311,11 +320,11 @@ out = run(f'unzip -t "{zip_sr}" | tail -1')
 print(f'  {zip_sr.name}: {out.strip()}')
 
 # ── 6. Verificación de extras del paquete COMPLETO ───────────────
-out = run(f'unzip -p "{zip_c}" extras-nextjs/descargas/page.tsx | grep -c "3.6.255" || true')
+out = run(f'unzip -p "{zip_c}" extras-nextjs/descargas/page.tsx | grep -c "{CORTA}" || true')
 n3688 = int(out.strip() or '0')
-print(f'  page.tsx dentro del COMPLETO: {n3688} menciones 3.6.255')
+print(f'  page.tsx dentro del COMPLETO: {n3688} menciones {CORTA}')
 if n3688 < 4:
-    sys.exit('FALLO: el hub empaquetado no es el v36255 (¿se editó después de construir?)')
+    sys.exit(f'FALLO: el hub empaquetado no es el v{ZIPVER} (¿se editó después de construir?)')
 out2 = run(f'unzip -l "{zip_c}" | grep -c reactor_impulso || true')
 if int(out2.strip() or '0') < 9:
     sys.exit('FALLO: las 9 imágenes del REACTOR DE IMPULSO no van dentro del COMPLETO')
@@ -334,4 +343,4 @@ print('· Copiados a public/descargas/ (descargables desde la preview).')
 print('\nRESUMEN')
 for z in (zip_c, zip_l, zip_cf, zip_sr):
     print(f'  {z.name:42s} {z.stat().st_size:>13,} B')
-print('\nV3.6.255-SDK6 lista: encaje avatar→marco por hueco medido · rivales fs 27 · catálogo del dueño servido — probe_r175 y regresión verdes.')
+print(f'\n{VER} lista: ficha MI PERFIL al mock del dueño (avatar grande, paneles, medallones) + bug XP de r156 corregido — probe_r176 y regresión verdes.')

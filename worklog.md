@@ -10530,3 +10530,64 @@ por índice y saltaban el hit-test):
   de 8 rayos, no de una constante. Y las capturas de verificación deben
   esperar a que las imágenes del arte lleguen (2 ticks no bastan tras
   el primer pintado: la carga es perezosa y el repintado llega con ella).
+
+## 74 · r176 · 2026-11-30 — LA CARTELA DE MI PERFIL AL MOCK DEL DUEÑO (+ BUG XP DE r156 CAZADO DE PASADA)
+
+- MI PERFIL (drawMenuPerfil, c12) REDISEÑADA al mock del dueño
+  (pasted_image): barra de título (la concha ya pintaba icono usuario +
+  «Mi Perfil» + VOLVER — sin trabajo nuevo), avatar+marco GRANDE a la
+  izquierda (r 270 en x0+280/692 — era un chip de r 100 pegado al
+  nombre; el anillo envuelve al busto por el hueco medido de r175) y
+  columna derecha en 4 paneles cristal (vestRR + rgba(10,18,38,.55)):
+  bandera 76×50 + nombre fs 56 con encogido automático (mientras no
+  quepa, −4) + chip de monedas (círculo oro «m» + cifra, discreto a la
+  derecha — el mock no les da fila) · Nivel fs 34 + barra XP de 28 px
+  CIAN con glow (el verde #39ff88 se retira) + cifra XP a la derecha ·
+  RANGO: medalla r 62 del color de la familia ELO + «Rango actual»
+  gris + nombre del rango fs 48 oro + ELO pequeño — y el PANEL
+  COMPLETO es el botón wrl:open (el ranking mundial vive SOLO en esta
+  ficha y el mock no lleva botón aparte: sin puerta nueva, el panel
+  del rango ES la puerta) · fila de stats: 3 celdas con icono a la
+  izquierda (trofeo PP_ICONS.champ ×2, llama PP_ICONS.surv) + número
+  fs 44 encima de la etiqueta — era texto centrado sin iconos.
+- FILA INFERIOR: 4 medallones de logros (aro oro r 64 encendido si
+  conseguido, gris #3b4654 al 32% si no) + «+N» si el catálogo crece
+  (hoy 6 logros: 4 medallones + «+2») + botón EDITAR PERFIL 430×118
+  con lápiz ✎ a la izquierda del texto. FUERA: la rejilla de insignias
+  de 8 columnas (los logros ya no comen la ficha) y los dos botones a
+  lo ancho.
+- HUECOS DEL ARTE FUTURO listos: medalla de rango (r 62), iconos de
+  stat (~52 px) y medallones (r 64) se pintan procedural AL TAMAÑO del
+  mock — cuando llegue el arte del dueño cae en el mismo sitio sin
+  re-maquetar (el propio dueño avisó: «después te pasaría el arte»).
+- BUG REAL (heredado de r156, cazado por probe_r176): la barra XP salía
+  SIEMPRE LLENA y la cifra imprimía NEGATIVO («2840 / -51990 XP»):
+  fr = (xp−xpAcum)/max(1, xpPara−xpAcum) y xpPara−xpAcum es NEGATIVO
+  desde el nivel 2 (5.192−57.182) → max(1, negativo)=1 →
+  fr=min(1, 2840/1)=1. Ahora fr=(xp−xpAcum)/xpPara y la cifra es
+  «a / xpPara(nivel)»: Nivel 27 con 2.840 XP muestra barra al 54,7% y
+  «2840 / 5192 XP» (píxel-verificado: pista oscura tras el 55%).
+- QA: probe_r176 nuevo (A ficha: anillo grande a 1202±14, banda
+  visible a r 240, busto claro dentro del hueco, bandera ES, nombre,
+  chip de monedas, Nivel oro, barra cian + pista oscura, cifra XP,
+  medalla #ff5a2a con centro blanco, etiqueta+nombre de rango+ELO,
+  3 stats con icono/número/etiqueta, medallones 3 oro + 1 gris,
+  lápiz · C rects exactos: wrl:open [1787,717,722,201] y
+  page:perfil_edit [2069,1109,440,124]) + probe_r175 (F actualizado al
+  avatar grande: fila 692, banda a r 240) + r174 + r159 boot (exit 0) +
+  qa_version 31/31 (3.6.256-SDK6) + qa_rendimiento 16/16 (presupuesto
+  game.html 2.768.399 → 2.861.044: el catálogo del dueño de r175 + la
+  ficha — crecimiento legítimo, baseline sellado). Captura:
+  captura_perfil_r176.png.
+- RELEASES DESCONGELADAS (de verdad): el ensamblador de ZIPs pasa a
+  leer la versión de VERSION.json (VER/ZIPVER/nombres y guards
+  derivados — scripts/release-v36255/build_zip.py sirve aunque cambie
+  la versión; los snapshots v36209/v36210 morían en su sello a mano y
+  por eso las GitHub Releases murieron en 3.6.210). deploy_pages
+  --release espera crazypp-v<ZIPVER>-*.zip y hoy existen.
+- LECCIÓN r176: cuando el dueño manda un mock, el probe debe CHEQUEAR
+  LOS DATOS VIVOS junto a los píxeles — el dump de xp/elo/ach/fr
+  destapó que la barra XP mentía desde r156: nadie había asserted
+  nunca la barra. Y un presupuesto de tamaño es una cuenta pendiente,
+  no una valla: si el crecimiento es contenido legítimo (catálogo del
+  dueño), se sella el nuevo baseline y se escribe por qué.

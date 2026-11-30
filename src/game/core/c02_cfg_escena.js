@@ -1123,8 +1123,13 @@ export const CONFIG_UI_TEMAS = {
           alineaMin: 240,
           // r165 · ATRÁS con el ARTE DEL DUEÑO (btn_volver.png + _on;
           // gemelas _en idénticas por la convención r161): sustituye al
-          // medallón pintado, que queda como fallback si el arte no llega
-          atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver' },
+          // medallón pintado, que queda como fallback si el arte no llega.
+          // r178 · el banner sube a h 84 (el tamaño de la concha) y las
+          // PALAS DE IDIOMA vuelven aquí (reporte del dueño: «desaparecen
+          // de todas las cartelas salvo la principal» — las cartelas de
+          // tema pintan SIN concha y sólo Main traía def.banderas).
+          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver' },
+          banderas: { x: 1240, y: 34, w: 86, h: 58 },
           recurso: {
             // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
             // bastante más espacio, al menos el doble»): 830×415 →
@@ -1160,13 +1165,16 @@ export const CONFIG_UI_TEMAS = {
             // de entrenamiento nos llevan a sus respectivas nuevas
             // cartelas» (dueño) — page:escalera / page:entrena.
             { id: 'start', img: 'Jugar/btn_maquina', x: 128, y: 830, w: 600, h: 150,
-              etiquetaKey: 'jug_maquina', tx: 150, f: 40 },
+              // r178 · rótulos ACORTADOS (dueño: «los nombres largos vamos
+              // a acortarlos por Jugar, y Escalera» — el largo se salía del
+              // botón con la alineación a la izquierda).
+              etiqueta: 'Jugar', tx: 150, f: 40 },
             { id: 'page:entrena', img: 'Jugar/btn_entrenamiento', x: 744, y: 830, w: 600, h: 150,
               etiquetaKey: 'jug_entrena', tx: 150, f: 40 },
             { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 128, y: 996, w: 600, h: 150,
               etiquetaKey: 'sec_surv', tx: 150, f: 40 },
             { id: 'page:escalera', img: 'Jugar/btn_escalera', x: 744, y: 996, w: 600, h: 150,
-              etiquetaKey: 'jug_escalera', tx: 150, f: 40 },
+              etiqueta: 'Escalera', tx: 150, f: 40 },
             { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 436, y: 1162, w: 600, h: 150,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
           ],
@@ -1190,8 +1198,11 @@ export const CONFIG_UI_TEMAS = {
           unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
-          atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha + banderas al borde
+          // derecho de su pieza dedicada (2600 de span desde ox)
+          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
+          banderas: { x: 2414, y: 34, w: 86, h: 58 },
           // r170 · LOS 5 BLOQUES DE LA ESCALERA (arte del dueño en
           // Escalera/: Carrera_<id>_open/_close 2048×256, btn_play(+_on)
           // 300×128 e iconos 128×128). El pintador (_uiEscaleraBloques)
@@ -1232,8 +1243,11 @@ export const CONFIG_UI_TEMAS = {
             { id: 'trv3:semana', img: 'Entrena/btn_reto_semanal', x: 744, y: 1162, w: 600, h: 150,
               etiquetaKey: 'semana_t', tx: 150, f: 40 },
           ],
-          atras: { x: 44, y: 40, d: 66, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha + banderas (las palas de
+          // idioma vuelven a TODAS las cartelas de tema)
+          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
+          banderas: { x: 1240, y: 34, w: 86, h: 58 },
         },
       },
     },
@@ -1339,7 +1353,11 @@ export const CONFIG_SECCIONES = {
     train: { tituloKey: 'sec_train', icono: 'entrenar', volver: 'page:main' },
     trainarea: { tituloKey: '', icono: 'entrenar', volver: 'trv3:back',
       dinamico: 'trainarea' },
-    trainext: { tituloKey: 'trainext_t', icono: 'usuario', volver: 'traingo' },
+    // r178 · el volver de PERFIL Y EXTRAS era 'traingo' (¡ARRANCABA el
+    // entrenamiento en vez de regresar!): ahora pasa por el módulo de
+    // entrenamiento, que devuelve al HUB viejo (las cartelas de donde
+    // se viene) — reporte del dueño.
+    trainext: { tituloKey: 'trainext_t', icono: 'usuario', volver: 'trv3:back' },
     carrera: { tituloKey: 'carrera_lbl', icono: 'carrera', volver: 'page:main' },
     carreradiv: { tituloKey: '', icono: 'carrera', volver: 'carrera:abre',
       dinamico: 'carreradiv' },

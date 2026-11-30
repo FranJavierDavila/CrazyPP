@@ -3995,12 +3995,21 @@ loadPaddleModel().then((paddleModel) => {
     function menuAction(game, arg) {
       const p = arg.split(':');
       const cmd = p[0];
-      if (cmd === 'area') { uiArea = p[1] || 'dir'; uiPage = 'area'; game._trainSel = p[1] || 'dir'; game.menuPage = 'trainarea'; game.drawMenu(); }
+      if (cmd === 'area') { game._trainFrom = game.menuPage; uiArea = p[1] || 'dir'; uiPage = 'area'; game._trainSel = p[1] || 'dir'; game.menuPage = 'trainarea'; game.drawMenu(); }
       else if (cmd === 'back') {
         // v3.0.3 · «VOLVER» desde un área regresa al HUB de entrenamiento
         // (antes: menú principal); el «MENÚ» de la cabecera, en el hub, sí
         // lleva al menú principal.
-        game.menuPage = (game.menuPage === 'trainarea') ? 'train' : 'main';
+        // r178 · VOLVER POR DONDE VINISTE (reporte del dueño: en la cadena
+        // de entrenamiento el volver no regresaba a las cartelas previas):
+        // el área se abre desde la CARTELA ENTRENA (r167) o desde el HUB
+        // viejo — la vuelta respeta el origen; PERFIL Y EXTRAS regresa al
+        // hub (su volver era 'traingo', ¡arrancaba el modo!); el hub, al
+        // menú principal.
+        if (game.menuPage === 'trainarea')
+          game.menuPage = (game._trainFrom === 'entrena') ? 'entrena' : 'train';
+        else if (game.menuPage === 'trainext') game.menuPage = 'train';
+        else game.menuPage = 'main';
         game.drawMenu();
       }
       else if (cmd === 'start') {

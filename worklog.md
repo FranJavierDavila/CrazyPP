@@ -10658,3 +10658,87 @@ por índice y saltaban el hit-test):
   corregido, cero if de página. Y el hit-test de un botón con ARTE
   crece AL ARTE (un banner de 155 px con hit de 66 dejaba la mitad
   fuera del gatillo).
+
+## 76 · r178 · 2026-11-30 — BANDERAS EN TODAS LAS CARTELAS · LOGROS DINÁMICO · FICHAS GRANDES CON SCROLL · VOLVER POR DONDE VINISTE · MARCADORES TRANSPARENTES
+
+- BANDERAS (reporte del dueño: «las palas con las dos banderas desaparecen
+  de todas las cartelas salvo la principal»): CAUSA — las cartelas de
+  tema pintan con retorno temprano de _uiCartela (SIN concha) y sólo el
+  Main traía def.banderas. FIX: banderas: { x: 1240, y: 34, w: 86, h: 58 }
+  en JUGAR y ENTRENA; la ESCALERA (pieza dedicada de 2600 desde ox) la
+  lleva al borde derecho de SU lienzo (x 2414). Rects lang:es/lang:en de
+  vuelta en las tres.
+- JUGAR (dueño: «los textos fuera de los botones; los nombres largos los
+  acortamos por Jugar y Escalera»): el rótulo «Jugar contra la máquina»
+  alineado a 240 se salía (240+380 = 620 > 600 del botón — el techo de
+  fuente de r166 sólo encoge pasadas las 397 px de txMax). FIX: etiqueta
+  literal en la def (etiqueta: 'Jugar' / 'Escalera', sin etiquetaKey) —
+  probe: los 5 rótulos a 240±5 y el más largo (Entrenamiento, 355 px)
+  acaba en 595 < 600. VOLVER de cartelas a h 84 (el de la concha) en las
+  tres defs — el banner del dueño con sus DOS estados (btn_volver/_on
+  cargados y verificados por probe).
+- MI PERFIL: la cifra de MONEDAS centrada verticalmente con su icono
+  (textBaseline middle en la misma altura) y el ARTE de monedas 60 → 76.
+- LOGROS DINÁMICO (dueño: «zona dinámica: sólo muestra las insignias
+  conseguidas y si superan el número que permite mostrar su área aparece
+  una barra de scroll»): el panel FILTRA por d.ach (CERO aros grises — se
+  acaban los medallones apagados), medallones mayores (r 52 → 58) y si
+  las conseguidas llenan más de 2 filas: flechas ▲▼ + BARRA de scroll
+  (pista + pulgar cian proporcional) a la derecha — una FILA por paso
+  (ids achup/achdown en el despachador, estado _achScroll). Con el
+  catálogo actual (6) la barra no sale aún: el mecanismo queda montado
+  para cuando crezca.
+- SUBMENÚS DE MI PERFIL (dueño: «avatares y marcos a mayor tamaño...
+  dinámicos con scroll»): las pestañas Avatar/Marco pasan de chips de
+  252×160 con busto r 46 a FICHAS de 336×240 con busto a r 92 (EL DOBLE),
+  3 por fila; 24 avatares y 20 marcos no caben → scroll con flechas +
+  barra (ids pescup/pescdown, estado _peScroll por pestaña; el probe
+  pasa página y la primera ficha cambia de «pmarco:bronce» a
+  «pmarco:jade»). El botón GUARDAR (pguardar = guardar y volver a MI
+  PERFIL) deja de flotar sobre la primera fila: el y baja a la fila
+  libre bajo las 3 visibles (barra de acción fija a 1224) y la flecha
+  ▼ sube con la pista (470..1150) para no chocar.
+- VOLVER POR DONDE VINISTE (reporte del dueño: «en la cartela de
+  entrenamiento, al llegar a la cartela de nivel 3, el volver no vuelve a
+  las cartelas viejas»): el ÁREA de entrenamiento es alcanzable desde DOS
+  sitios (la cartela ENTRENA r167 y el HUB viejo) y el back mandaba
+  SIEMPRE al hub. FIX: menuAction 'area' apunta el origen
+  (game._trainFrom = menuPage) y el back respeta: trainarea → 'entrena'
+  si se vino de la cartela (probe: trainarea → entrena ✓) o → 'train' si
+  se vino del hub (✓); PERFIL Y EXTRAS tenía volver: 'traingo' (¡el id
+  que ARRANCA el entrenamiento!) → 'trv3:back' + rama trainext → 'train'
+  (probe: trainext → train ✓); el hub → main (✓). NOTA: el HUB viejo
+  quedó huérfano desde la raíz (la rejilla legado r156 con su tarjeta
+  traingo la sustituyó la cartela de tema r163) — el probe inyecta el
+  estado para probar la mecánica.
+- MARCADORES (dueño: «deben estar recortados con su transparencia, no un
+  rectángulo negro debajo»): los DOS paneles (partido marcador.png y
+  entrenamiento marcador_entrenamiento.png) usaban
+  MeshBasicMaterial({ map: tex }) SIN transparent — las zonas
+  transparentes del arte renderizaban NEGRAS. FIX: transparent: true en
+  ambos (el recorte r172 por offset/repeat sigue intacto).
+- MARCADOR DE PARTIDO, textos centrales (dueño: «SET 1/3 bien centrado y
+  el contador alineado con el centro del reloj»): MEDIDO en el arte con
+  PIL — la banda de SET es el tramo 772..1247 → centro 1009.5 (el texto
+  caía en 980, 30 px a la izquierda) → x 1010; el icono de cronómetro
+  COMPLETO (corona + trazo, píxeles grises) bbox y 198..265 → centro
+  231.5 (el texto alineaba a la cara clara, 224, y quedaba 7 px alto) →
+  baseline 231 + 0.35·fs.
+- QA: probe_r178 nuevo (A banderas en Jugar+Entrena: rects lang + rojo
+  1910 · B rótulos 240±5 sin desborde · C banner h84 + 2 estados · D
+  monedas centradas + arte 2370 px oro + LOGROS 3 oro/0 gris · E fichas
+  346±10 + busto grande + scroll que mueve la primera ficha · F cadena
+  por origen entera · G estático: 2 materiales transparent + SET 1010 +
+  reloj 231) + probe_r177 re-anclado (rejilla nueva, monedas centradas,
+  0 grises) + probe_r175/r174 (el recuento del catálogo recorre el
+  scroll para forzar las 24+20 cargas) + r159 boot exit 0 +
+  qa_version 31/31 (3.6.258-SDK6) + qa_rendimiento 16/16 (presupuesto
+  2.865.521 → 2.870.681). Capturas: captura_perfil_r178.png ·
+  captura_editar_r178.png · captura_jugar_r178.png.
+- LECCIÓN r178: dos frases del dueño parecían instrucciones y eran
+  REPORTES de bug («las banderas desaparecen», «el volver no vuelve») —
+  leer el estado real del juego antes de elegir lainterpretación: en las
+  cartelas de tema la concha NO pinta, así que lo que en las páginas
+  viejas era gratis (palas de idioma) en las nuevas faltaba por diseño
+  incompleto de las defs. Y un botón de acción permanente (GUARDAR)
+  debajo de una rejilla DINÁMICA necesita y fijo, no y acumulado.

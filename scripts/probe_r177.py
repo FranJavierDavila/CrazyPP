@@ -129,7 +129,7 @@ with sync_playwright() as pw:
         (r, g2, b2) => r > 232 && g2 > 232 && b2 > 232);
       out.monedasArt = caja(RX + RW - 95, 320, 65, 60,
         (r, g2, b2) => r > 190 && g2 > 140 && b2 < 130);
-      out.monedaCifra = caja(RX + RW - 180, 365, 76, 30,
+      out.monedaCifra = caja(RX + RW - 200, 330, 88, 42,
         (r, g2, b2) => r > 200 && g2 > 170 && b2 < 130);
       out.nivelTxt = caja(RX + 30, 470, 230, 40,
         (r, g2, b2) => r > 230 && g2 > 190 && b2 < 130);
@@ -156,8 +156,10 @@ with sync_playwright() as pw:
         (r, g2, b2) => r > 232 && g2 > 232 && b2 > 232);
       out.logrosSep = caja(RX + 20, 908, RW - 40, 8,
         (r, g2, b2) => b2 > 190 && g2 > 140 && r < 130);
+      // r178 · LOGROS dinámico: rejilla a RX+128+(i%3)·196 / filas 1014+
+      // 158 con medallones r 58 y SOLO las conseguidas (cero aros grises)
       out.meds = [0, 1, 2, 3, 4, 5].map((i) =>
-        px(RX + 130 + (i % 3) * 226, 1010 + Math.floor(i / 3) * 150 - 52));
+        px(RX + 128 + (i % 3) * 196, 1014 + Math.floor(i / 3) * 158 - 58));
       // concha: banner VOLVER (oro) + texto blanco dentro
       out.volverOro = caja(1150, 40, 190, 76,
         (r, g2, b2) => r > 170 && g2 > 130 && b2 < 165);
@@ -246,9 +248,10 @@ with sync_playwright() as pw:
              if m and m[1] > 200 and m[2] > 170 and m[3] < 130]
     grises = [m for m in ficha['meds']
               if m and abs(m[1] - 59) < 36 and abs(m[2] - 70) < 36]
-    if len(medos) != 3 or len(grises) != 3:
-        MAL.append('los medallones no reflejan 3 conseguidos + 3 grises: '
-                   'oro=%s gris=%s' % (len(medos), len(grises)))
+    if len(medos) != 3 or len(grises) != 0:
+        MAL.append('los medallones no reflejan 3 conseguidos SIN grises '
+                   '(r178: sólo las conseguidas): oro=%s gris=%s'
+                   % (len(medos), len(grises)))
     if ficha['volverOro'] < 80:
         MAL.append('el BANNER de VOLVER no se pinta en la concha (oro < 80):'
                    ' %d' % ficha['volverOro'])

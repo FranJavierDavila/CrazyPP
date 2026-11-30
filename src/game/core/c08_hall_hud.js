@@ -2631,7 +2631,7 @@ function createScoreboardTraining() {
   // ruido fuera (medido en r174_medidas.py).
   const panel = new THREE.Mesh(
     new THREE.PlaneGeometry(2.30135, 1.00259),   // recorte 1822×794 ×0,5
-    new THREE.MeshBasicMaterial({ map: tex }),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
   );
   tex.repeat.set(1822 / 2048, 794 / 1024);
   tex.offset.set(118 / 2048, (1024 - 898) / 1024);
@@ -2748,7 +2748,7 @@ export function createScoreboard() {
   // (3,96 → 2,66 m de ancho).
   const panel = new THREE.Mesh(
     new THREE.PlaneGeometry(2.65547, 0.61617),   // contenido 1668×387 ×1,27
-    new THREE.MeshBasicMaterial({ map: tex }),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
   );
   tex.repeat.set(1668 / 2048, 387 / 512);
   tex.offset.set(176 / 2048, (512 - 428) / 512);
@@ -2898,11 +2898,16 @@ export function createScoreboard() {
       }
     } else {
       ctx.font = '800 72px system-ui, sans-serif';
-      ctx.fillText(T('sb_set1', { n: d.gameNo | 0 }), 980, 146);
+      // r178 · SET centrado en el centro REAL de su banda del arte
+      // (medido: tramo 772..1247 → centro 1009.5, antes quedaba en 980)
+      ctx.fillText(T('sb_set1', { n: d.gameNo | 0 }), 1010, 146);
     }
     // temporizador: el icono de cronómetro YA vive en el arte — r169: la
     // cara del reloj centra en (914, 224) y el texto centra SU altura con
-    // ella (baseline = cy + 0.35·fs, la mitad cap de la cifra)
+    // ella (baseline = cy + 0.35·fs, la mitad cap de la cifra).
+    // r178 · el dueño lo ve descentrado: medido el icono COMPLETO (corona
+    // incluida, píxeles grises del trazo) bbox y 198..265 → centro 231.5 —
+    // el texto alineaba a la cara (224) y quedaba 7 px alto.
     const seg = Math.max(0, d.timer | 0);
     const tTxt = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
     ctx.fillStyle = '#eaf2f8';
@@ -2911,7 +2916,7 @@ export function createScoreboard() {
     while (fT > 40 && ctx.measureText(tTxt).width > 172) {
       fT -= 2; ctx.font = '700 ' + fT + 'px system-ui, sans-serif';
     }
-    ctx.fillText(tTxt, 1080, 224 + Math.round(fT * 0.35));
+    ctx.fillText(tTxt, 1080, 231 + Math.round(fT * 0.35));
 
     // ---------- BANDA INFERIOR: los mensajes del juego ----------
     // r169: bloque centrado en la franja interior (362-420, centro 391):

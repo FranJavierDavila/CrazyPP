@@ -328,6 +328,16 @@ with sync_playwright() as pw:
       return { pag: g.menuPage,
         tab: g._peTab || null }; }''')
     pg.wait_for_timeout(1100)   # las cargas del arte arrancan en el tick siguiente
+    # r178 · grid DINÁMICO (3×3 + scroll): recorrer las páginas para
+    # forzar la carga del catálogo completo antes de contar
+    pg.evaluate('''() => { const g = window.__PP_GAME;
+      for (let i = 0; i < 9; i++) {
+        const k = (g.menuRects || []).findIndex(x => x.id === 'pescdown');
+        if (k < 0) break;
+        g.menuClick(k, 0);
+      }
+      g.drawMenu(); }''')
+    pg.wait_for_timeout(1100)
     tienda2 = pg.evaluate('''() => { const g = window.__PP_GAME;
       g.drawMenu();
       const res = performance.getEntriesByType('resource').map(
@@ -347,6 +357,14 @@ with sync_playwright() as pw:
       const i = (g.menuRects || []).findIndex(x => x.id === 'petab:marco');
       if (i >= 0) { g.menuClick(i, 0); }
       g.drawMenu(); g.drawMenu(); }''')
+    # r178 · recorrer el scroll de marcos para cargar los 20
+    pg.evaluate('''() => { const g = window.__PP_GAME;
+      for (let i = 0; i < 9; i++) {
+        const k = (g.menuRects || []).findIndex(x => x.id === 'pescdown');
+        if (k < 0) break;
+        g.menuClick(k, 0);
+      }
+      g.drawMenu(); }''')
     pg.wait_for_timeout(1100)
     mar = pg.evaluate('''() => { const g = window.__PP_GAME;
       g.drawMenu();

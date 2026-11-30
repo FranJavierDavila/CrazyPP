@@ -8745,6 +8745,31 @@ export class PingPongGame {
         else { this.rules.startMatch('survival'); this.resetToss(); }
         this.closeMenu();
         break;
+      case 'achup':
+      case 'achdown': {
+        // r178 · SCROLL del panel de LOGROS (sólo insignias conseguidas):
+        // una FILA por paso; la barra dibuja el hueco visible del total.
+        const filas178 = Math.ceil((this._achConseguidas || 0) / 3);
+        const maxR178 = Math.max(0, filas178 - 2);
+        this._achScroll = Math.min(Math.max(0,
+          (this._achScroll || 0) + (r.id === 'achdown' ? 1 : -1)), maxR178);
+        this.drawMenu();
+        break;
+      }
+      case 'pescup':
+      case 'pescdown': {
+        // r178 · SCROLL de los submenús AVATARES/MARCOS de EDITAR PERFIL
+        // (fichas grandes 3×fila: 24 avatares y 20 marcos no caben de una).
+        const tab178 = this._peTab || 'avatar';
+        const n178 = tab178 === 'avatar' ? AVATARES.length : MARCOS.length;
+        const maxR2 = Math.max(0, Math.ceil(n178 / 3) - 3);
+        const s178 = this._peScroll || {};
+        s178[tab178] = Math.min(Math.max(0,
+          (s178[tab178] || 0) + (r.id === 'pescdown' ? 1 : -1)), maxR2);
+        this._peScroll = s178;
+        this.drawMenu();
+        break;
+      }
       case 'traingo':
         // v3.0: ENTRENAR abre el HUB PRO TRAINING (la posición de la pala
         // queda como subapartado 0 y se añaden los modos profesionales)
@@ -10476,14 +10501,18 @@ export class PingPongGame {
       c.font = `900 ${fsN}px system-ui, sans-serif`;
     }
     c.fillText(nm, RX + 140, 368);
-    c.fillStyle = '#f5c842'; c.font = '800 26px system-ui, sans-serif';
+    // r178 · la cifra CENTRADA verticalmente con el icono (petición del
+    // dueño) y el ARTE de monedas algo mayor (60 → 76)
+    c.fillStyle = '#f5c842'; c.font = '800 28px system-ui, sans-serif';
+    c.textBaseline = 'middle';
     c.textAlign = 'right';
-    c.fillText(String(d.monedas | 0), RX + RW - 104, 388);
-    if (!arte('monedas', RX + RW - 62, 350, 60)) {
+    c.fillText(String(d.monedas | 0), RX + RW - 112, 350);
+    c.textBaseline = 'alphabetic';
+    if (!arte('monedas', RX + RW - 60, 350, 76)) {
       c.fillStyle = '#f5c842'; c.beginPath();
-      c.arc(RX + RW - 62, 350, 16, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#10131a'; c.font = '800 17px system-ui, sans-serif';
-      c.textAlign = 'center'; c.fillText('m', RX + RW - 62, 356);
+      c.arc(RX + RW - 60, 350, 19, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#10131a'; c.font = '800 20px system-ui, sans-serif';
+      c.textAlign = 'center'; c.fillText('m', RX + RW - 60, 357);
       c.textAlign = 'right';
     }
     // ── panel 2 · nivel + barra XP cian + cifra + estrella XP (ARTE)
@@ -10526,8 +10555,15 @@ export class PingPongGame {
       c.fillStyle = '#9aa7b4'; c.font = '600 21px system-ui, sans-serif';
       c.fillText(s[2], sx + 95, 780);
     });
-    // ── panel LOGROS: cabecera con el cofre del dueño + rejilla 2×3 con
-    // LOS 6 del catálogo (aro oro si conseguido, gris al 32% si no)
+    // ── panel LOGROS (DINÁMICO r178, dueño: «zona dinámica: sólo muestra
+    // las insignias conseguidas y si superan el número que permite mostrar
+    // su área aparece una barra de scroll»): rejilla 2×3 de medallones
+    // MÁS GRANDES (r 58); si las conseguidas llenan más de 2 filas,
+    // flechas + barra de scroll a la derecha (una fila por paso).
+    const conq = ACHIEVEMENTS.filter((a) => d.ach && d.ach[a.key]);
+    this._achConseguidas = conq.length;
+    const filasT = Math.ceil(conq.length / 3) || 1;
+    const sc = Math.min(this._achScroll || 0, Math.max(0, filasT - 2));
     panel(RX, 820, RW, 480);
     if (!arte('logros', RX + 58, 868, 56)) {
       c.fillStyle = '#f5c842'; c.font = '700 40px system-ui, sans-serif';
@@ -10540,21 +10576,32 @@ export class PingPongGame {
     c.strokeStyle = 'rgba(53,196,255,0.75)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(RX + 20, 912);
     c.lineTo(RX + RW - 20, 912); c.stroke();
-    ACHIEVEMENTS.slice(0, 6).forEach((a, i) => {
-      const bx = RX + 130 + (i % 3) * 226;
-      const by = 1010 + Math.floor(i / 3) * 150;
-      const ok = !!(d.ach && d.ach[a.key]);
-      c.globalAlpha = ok ? 1 : 0.32;
-      c.lineWidth = 7;
-      c.strokeStyle = ok ? '#f5c842' : '#3b4654';
+    if (filasT > 2) {
+      btn('achup', RX + RW - 64, 932, 48, 48, '▲', false,
+        undefined, undefined, 22);
+      btn('achdown', RX + RW - 64, 1252, 48, 48, '▼', false,
+        undefined, undefined, 22);
+      const ty0 = 994, ty1 = 1238;
+      this._vestRR(c, RX + RW - 56, ty0, 32, ty1 - ty0, 16);
+      c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
+      const th = Math.max(44, (ty1 - ty0) * 2 / filasT);
+      const ty = ty0 + (ty1 - ty0 - th) * (sc / Math.max(1, filasT - 2));
+      this._vestRR(c, RX + RW - 56, ty, 32, th, 16);
+      c.fillStyle = '#35c8ff'; c.fill();
+    }
+    conq.slice(sc * 3, sc * 3 + 6).forEach((a, i) => {
+      const bx = RX + 128 + (i % 3) * 196;
+      const by = 1014 + Math.floor(i / 3) * 158;
+      c.lineWidth = 8;
+      c.strokeStyle = '#f5c842';
       c.fillStyle = 'rgba(16,19,26,0.85)';
-      c.beginPath(); c.arc(bx, by, 52, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(bx, by, 52, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = ok ? '#f5c842' : '#3b4654';
-      c.font = '700 42px system-ui, sans-serif'; c.textAlign = 'center';
-      c.fillText(a.emoji, bx, by + 14);
-      c.globalAlpha = 1;
+      c.beginPath(); c.arc(bx, by, 58, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(bx, by, 58, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#f5c842';
+      c.font = '700 46px system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillText(a.emoji, bx, by + 16);
     });
+    c.textAlign = 'left';
     c.restore();
   }
 
@@ -10604,43 +10651,56 @@ export class PingPongGame {
         c.fillText(id || 'INT', cx + 61, cy + 62);
       });
       y += 82 * Math.ceil(items.length / 10);
-    } else if (tab === 'avatar') {
-      AVATARES.forEach((a, i) => {
-        const cx = x0 + (i % 5) * 266;
-        const cy = y + Math.floor(i / 5) * 172;
-        const libre = this._perfilLibre('avatar', a);
-        const act = pf.avatar === a.id;
-        btn('pavatar:' + a.id, cx, cy, 252, 160, '', act, undefined, undefined, 16);
-        this._avatarDibuja(c, cx + 126, cy + 58, 46, a.id);
+    } else if (tab === 'avatar' || tab === 'marco') {
+      // r178 · FICHAS GRANDES + SCROLL (dueño: «deberán mostrarlos a mayor
+      // tamaño… dinámicos para poder mostrar gracias a un scroll el resto
+      // de avatares o marcos»): 3 por fila de 336×240 con el busto a r 92
+      // (el doble del 46 viejo) y, si la lista no cabe (24 avatares · 20
+      // marcos = 8 y 7 filas), flechas + barra de scroll a la derecha.
+      const lista = tab === 'avatar' ? AVATARES : MARCOS;
+      const filasT = Math.ceil(lista.length / 3);
+      const sP = this._peScroll || {};
+      const sc = Math.min(sP[tab] || 0, Math.max(0, filasT - 3));
+      lista.slice(sc * 3, sc * 3 + 9).forEach((it, i) => {
+        const cx = x0 + (i % 3) * 360;
+        const cy = y + Math.floor(i / 3) * 264;
+        const libre = this._perfilLibre(tab, it);
+        const act = (tab === 'avatar' ? pf.avatar : pf.marco) === it.id;
+        btn((tab === 'avatar' ? 'pavatar:' : 'pmarco:') + it.id,
+          cx, cy, 336, 240, '', act, undefined, undefined, 20);
+        const ccx = cx + 168, ccy = cy + 92;
+        if (tab === 'avatar') {
+          this._avatarDibuja(c, ccx, ccy, 92, it.id);
+        } else {
+          // r175 · el busto encaja en el HUECO del anillo del dueño
+          this._avatarDibuja(c, ccx, ccy,
+            sbRadioAvatarEnMarco(it.id, 92), pf.avatar);
+          this._marcoDibuja(c, ccx, ccy, 92, it.id);
+        }
         c.fillStyle = act ? '#10131a' : '#cfe6ff';
-        c.font = '700 19px system-ui, sans-serif'; c.textAlign = 'center';
-        c.fillText(__ppLang === 'en' ? a.en : a.es, cx + 126, cy + 122);
+        c.font = '700 22px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 206);
         c.fillStyle = libre ? '#8ce99a' : '#f5c842';
-        c.font = '600 17px system-ui, sans-serif';
+        c.font = '600 19px system-ui, sans-serif';
         c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
-          : (a.coste != null ? '◉ ' + a.coste : '🔒'), cx + 126, cy + 147);
+          : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 230);
       });
-      y += 172 * Math.ceil(AVATARES.length / 5);
-    } else if (tab === 'marco') {
-      MARCOS.forEach((m, i) => {
-        const cx = x0 + (i % 5) * 266;
-        const cy = y + Math.floor(i / 5) * 172;
-        const libre = this._perfilLibre('marco', m);
-        const act = pf.marco === m.id;
-        btn('pmarco:' + m.id, cx, cy, 252, 160, '', act, undefined, undefined, 16);
-        // r175 · el busto encaja en el HUECO del anillo del dueño
-        this._avatarDibuja(c, cx + 126, cy + 58,
-          sbRadioAvatarEnMarco(m.id, 46), pf.avatar);
-        this._marcoDibuja(c, cx + 126, cy + 58, 46, m.id);
-        c.fillStyle = act ? '#10131a' : '#cfe6ff';
-        c.font = '700 19px system-ui, sans-serif'; c.textAlign = 'center';
-        c.fillText(__ppLang === 'en' ? m.en : m.es, cx + 126, cy + 122);
-        c.fillStyle = libre ? '#8ce99a' : '#f5c842';
-        c.font = '600 17px system-ui, sans-serif';
-        c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
-          : (m.coste != null ? '◉ ' + m.coste : '🔒'), cx + 126, cy + 147);
-      });
-      y += 172 * Math.ceil(MARCOS.length / 5);
+      // r178 · el GUARDAR ya no flota sobre las fichas: el y baja a la
+      // primera fila LIBRE bajo las 3 visibles (barra de acción fija)
+      y = 390 + 3 * 264;
+      if (filasT > 3) {
+        const bx2 = x0 + 1080;
+        btn('pescup', bx2, 400, 56, 56, '▲', false, undefined, undefined, 26);
+        btn('pescdown', bx2, 1160, 56, 56, '▼', false,
+          undefined, undefined, 26);
+        const ty0 = 470, ty1 = 1150;
+        this._vestRR(c, bx2 + 12, ty0, 32, ty1 - ty0, 16);
+        c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
+        const th = Math.max(48, (ty1 - ty0) * 3 / filasT);
+        const ty = ty0 + (ty1 - ty0 - th) * (sc / Math.max(1, filasT - 3));
+        this._vestRR(c, bx2 + 12, ty, 32, th, 16);
+        c.fillStyle = '#35c8ff'; c.fill();
+      }
     } else if (tab === 'datos') {
       // r157 · «PERFIL Y DATOS» SE MUDA AQUÍ (petición del dueño): la
       // categoría sale de AJUSTES y vive dentro de MI PERFIL › EDITAR —

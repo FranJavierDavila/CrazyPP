@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.258-SDK6</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.259-SDK6</span>
     </div>
   </main>
 
@@ -3898,7 +3898,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.6.258-SDK6';
+  const VERSION = '3.6.259-SDK6';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -5542,7 +5542,11 @@ const CONFIG_MENUS = {
       { id: 'R', x: 2584, w: 1112, altoM: 1.20, dist: 2.00 },
     ],
   },
-  cabecera: { logo: true, idiomas: true, cierre: true, sello: true },
+  // r179 · idiomas y sello A FALSE (dueño: «no quiero los iconos de las
+  // palas con las banderas ni el número de versión dentro de las cartelas,
+  // eliminarlas, fuera de todas»): la cabecera/portada deja de pintar
+  // palas y «V3.6.x»; las banderitas SOBREVIVEN en la def Main.
+  cabecera: { logo: true, idiomas: false, cierre: true, sello: false },
   paneles: [
     { id: 'compite', tituloKey: 'vest_compite', x: 40, y: 250, w: 1032, h: 1100,
       tarjetas: [
@@ -5659,12 +5663,10 @@ const CONFIG_UI_TEMAS = {
           // r165 · ATRÁS con el ARTE DEL DUEÑO (btn_volver.png + _on;
           // gemelas _en idénticas por la convención r161): sustituye al
           // medallón pintado, que queda como fallback si el arte no llega.
-          // r178 · el banner sube a h 84 (el tamaño de la concha) y las
-          // PALAS DE IDIOMA vuelven aquí (reporte del dueño: «desaparecen
-          // de todas las cartelas salvo la principal» — las cartelas de
-          // tema pintan SIN concha y sólo Main traía def.banderas).
+          // r178 · el banner sube a h 84 (el tamaño de la concha).
+          // r179 · SIN PALAS DE IDIOMA aquí (dueño: «fuera de todas —
+          // sólo quedan las dos banderitas en la cartela principal»).
           atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver' },
-          banderas: { x: 1240, y: 34, w: 86, h: 58 },
           recurso: {
             // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
             // bastante más espacio, al menos el doble»): 830×415 →
@@ -5733,11 +5735,10 @@ const CONFIG_UI_TEMAS = {
           unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
-          // r178 · banner a h 84 como la concha + banderas al borde
-          // derecho de su pieza dedicada (2600 de span desde ox)
+          // r178 · banner a h 84 como la concha. r179 · sin palas de
+          // idioma (sólo la cartela principal las conserva).
           atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
-          banderas: { x: 2414, y: 34, w: 86, h: 58 },
           // r170 · LOS 5 BLOQUES DE LA ESCALERA (arte del dueño en
           // Escalera/: Carrera_<id>_open/_close 2048×256, btn_play(+_on)
           // 300×128 e iconos 128×128). El pintador (_uiEscaleraBloques)
@@ -5778,11 +5779,10 @@ const CONFIG_UI_TEMAS = {
             { id: 'trv3:semana', img: 'Entrena/btn_reto_semanal', x: 744, y: 1162, w: 600, h: 150,
               etiquetaKey: 'semana_t', tx: 150, f: 40 },
           ],
-          // r178 · banner a h 84 como la concha + banderas (las palas de
-          // idioma vuelven a TODAS las cartelas de tema)
+          // r178 · banner a h 84 como la concha. r179 · sin palas de
+          // idioma (sólo la cartela principal las conserva).
           atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
-          banderas: { x: 1240, y: 34, w: 86, h: 58 },
         },
       },
     },
@@ -27877,23 +27877,12 @@ class PingPongGame {
         c.fillRect(tx + 128, by + bh / 2 + 42, limD - tx - 128, 3);
       }
     }
-    // palas de idioma + sello: en la R si está montada; si no, en la C
-    {
-      const ancla = conR ? CM.arco.panelas[2] : pC;
-      // r68 · las coords de la concha YA son virtuales: el mapeo del legado
-      // se pausa para que _langPaddle no las transforme DOS veces
-      const mm0 = this._menuMap;
-      this._menuMap = null;
-      this._langPaddle(rects, 'es', ancla.x + ancla.w - 306, 36);
-      this._langPaddle(rects, 'en', ancla.x + ancla.w - 162, 36);
-      this._menuMap = mm0;
-      c.textAlign = 'right';
-      c.textBaseline = 'alphabetic';
-      c.fillStyle = '#ffd257';
-      c.font = '800 22px system-ui, sans-serif';
-      c.fillText('V' + (typeof window !== 'undefined' && window.__PP_VERSION
-        ? window.__PP_VERSION : ''), ancla.x + ancla.w - 24, 216);
-    }
+    // r179 · SIN PALAS DE IDIOMA NI SELLO DE VERSIÓN (dueño: «no quiero
+    // los iconos de las palas con las banderas ni el número de versión
+    // dentro de las cartelas, eliminarlas, fuera de todas — sólo quedan
+    // las dos banderitas en la cartela principal», mock con ambas tachadas
+    // en rojo): las palas de la concha y el «V3.6.x» se retiran; las
+    // banderas SOBREVIVEN en la cartela Main (def.banderas del Main).
   }
 
   /** r68 · REJILLA data-driven (CONFIG_SECCIONES.rejillas): tarjetas-icono
@@ -28450,11 +28439,18 @@ class PingPongGame {
         let fUI = Math.min((b.f || 48) * kE, 32 * kE);
         const txI = Math.round((b.tx || 150) * kE);
         const txMax = b.w - txI - 30;
+        // r179 · con rótulos ALINEADOS A LA IZQUIERDA el techo se mide
+        // DESDE la x común (no desde el hueco centrado del icono): el
+        // óvalo sólido del arte acaba en 568/600 y «Entrenamiento» y
+        // «Supervivencia» lo rebasaban (240 + 360 = 600+ — reporte del
+        // dueño tras r178). Medido con PIL en los 5 btn_*.png.
+        const techo = (izdaX != null)
+          ? Math.max(120, b.w - izdaX - 32) : txMax;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.font = '800 ' + fUI + 'px system-ui, sans-serif';
         const show = this._uiCase(lbl);
-        while (fUI > 16 && c.measureText(show).width > txMax) {
+        while (fUI > 16 && c.measureText(show).width > techo) {
           fUI -= 2;
           c.font = '800 ' + fUI + 'px system-ui, sans-serif';
         }
@@ -29100,8 +29096,11 @@ class PingPongGame {
       rects.push({ x: cx - r - 6, y: cy - r - 6, w: r * 2 + 12,
         h: r * 2 + 12, id: 'close' });
     }
-    // palas de idioma (panela R, arriba a la derecha) — id «lang:xx» intacto
-    {
+    // palas de idioma (panela R, arriba a la derecha) — id «lang:xx» intacto.
+    // r179 · GATE por configuración: el dueño las retira de TODAS las
+    // pantallas salvo la cartela principal (cabecera.idiomas: false) —
+    // el fallback/portada no vuelve a pintarlas.
+    if (CM.cabecera.idiomas) {
       const pR = CM.arco.panelas[2];
       this._langPaddle(rects, 'es', pR.x + pR.w - 306, 36);
       this._langPaddle(rects, 'en', pR.x + pR.w - 162, 36);
@@ -33995,31 +33994,50 @@ class PingPongGame {
       const sc = Math.min(sP[tab] || 0, Math.max(0, filasT - 3));
       lista.slice(sc * 3, sc * 3 + 9).forEach((it, i) => {
         const cx = x0 + (i % 3) * 360;
-        const cy = y + Math.floor(i / 3) * 264;
+        const cy = y + Math.floor(i / 3) * 272;
         const libre = this._perfilLibre(tab, it);
         const act = (tab === 'avatar' ? pf.avatar : pf.marco) === it.id;
-        btn((tab === 'avatar' ? 'pavatar:' : 'pmarco:') + it.id,
-          cx, cy, 336, 240, '', act, undefined, undefined, 20);
-        const ccx = cx + 168, ccy = cy + 92;
+        // r179 · CONTENEDOR CIRCULAR (dueño: «en lugar de rectángulos
+        // contenedores que los propios contenedores sean zonas circulares
+        // como el mockup, sólo que avatares y marcos se vean más grandes
+        // y con la barra de scroll») — estilo medallón LOGROS: pozo
+        // oscuro + anillo (oro si equipado, blanco al apuntar, cian si
+        // no) y el busto a r 94 DENTRO de un anillo de r 104 (antes
+        // r 92 sin contenedor). El hit queda cuadrado alrededor.
+        const idxT = rects.length;
+        rects.push(this._mapRect({ x: cx, y: cy, w: 336, h: 248,
+          id: (tab === 'avatar' ? 'pavatar:' : 'pmarco:') + it.id }));
+        const hovT = this.menuHover.includes(idxT);
+        const ccx = cx + 168, ccy = cy + 106;
+        c.fillStyle = act ? 'rgba(18,24,36,0.92)' : 'rgba(10,16,28,0.82)';
+        c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.fill();
+        c.lineWidth = act ? 9 : 6;
+        c.strokeStyle = act ? '#f5c842'
+          : (hovT ? '#ffffff' : 'rgba(53,196,255,0.55)');
+        if (act) {
+          c.shadowColor = 'rgba(245,200,66,0.55)'; c.shadowBlur = 18;
+        }
+        c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.stroke();
+        c.shadowBlur = 0;
         if (tab === 'avatar') {
-          this._avatarDibuja(c, ccx, ccy, 92, it.id);
+          this._avatarDibuja(c, ccx, ccy, 94, it.id);
         } else {
           // r175 · el busto encaja en el HUECO del anillo del dueño
           this._avatarDibuja(c, ccx, ccy,
-            sbRadioAvatarEnMarco(it.id, 92), pf.avatar);
-          this._marcoDibuja(c, ccx, ccy, 92, it.id);
+            sbRadioAvatarEnMarco(it.id, 94), pf.avatar);
+          this._marcoDibuja(c, ccx, ccy, 94, it.id);
         }
         c.fillStyle = act ? '#10131a' : '#cfe6ff';
         c.font = '700 22px system-ui, sans-serif'; c.textAlign = 'center';
-        c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 206);
+        c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 228);
         c.fillStyle = libre ? '#8ce99a' : '#f5c842';
         c.font = '600 19px system-ui, sans-serif';
         c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
-          : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 230);
+          : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 246);
       });
       // r178 · el GUARDAR ya no flota sobre las fichas: el y baja a la
       // primera fila LIBRE bajo las 3 visibles (barra de acción fija)
-      y = 390 + 3 * 264;
+      y = 390 + 3 * 272;
       if (filasT > 3) {
         const bx2 = x0 + 1080;
         btn('pescup', bx2, 400, 56, 56, '▲', false, undefined, undefined, 26);

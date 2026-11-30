@@ -4545,23 +4545,12 @@ export class PingPongGame {
         c.fillRect(tx + 128, by + bh / 2 + 42, limD - tx - 128, 3);
       }
     }
-    // palas de idioma + sello: en la R si está montada; si no, en la C
-    {
-      const ancla = conR ? CM.arco.panelas[2] : pC;
-      // r68 · las coords de la concha YA son virtuales: el mapeo del legado
-      // se pausa para que _langPaddle no las transforme DOS veces
-      const mm0 = this._menuMap;
-      this._menuMap = null;
-      this._langPaddle(rects, 'es', ancla.x + ancla.w - 306, 36);
-      this._langPaddle(rects, 'en', ancla.x + ancla.w - 162, 36);
-      this._menuMap = mm0;
-      c.textAlign = 'right';
-      c.textBaseline = 'alphabetic';
-      c.fillStyle = '#ffd257';
-      c.font = '800 22px system-ui, sans-serif';
-      c.fillText('V' + (typeof window !== 'undefined' && window.__PP_VERSION
-        ? window.__PP_VERSION : ''), ancla.x + ancla.w - 24, 216);
-    }
+    // r179 · SIN PALAS DE IDIOMA NI SELLO DE VERSIÓN (dueño: «no quiero
+    // los iconos de las palas con las banderas ni el número de versión
+    // dentro de las cartelas, eliminarlas, fuera de todas — sólo quedan
+    // las dos banderitas en la cartela principal», mock con ambas tachadas
+    // en rojo): las palas de la concha y el «V3.6.x» se retiran; las
+    // banderas SOBREVIVEN en la cartela Main (def.banderas del Main).
   }
 
   /** r68 · REJILLA data-driven (CONFIG_SECCIONES.rejillas): tarjetas-icono
@@ -5118,11 +5107,18 @@ export class PingPongGame {
         let fUI = Math.min((b.f || 48) * kE, 32 * kE);
         const txI = Math.round((b.tx || 150) * kE);
         const txMax = b.w - txI - 30;
+        // r179 · con rótulos ALINEADOS A LA IZQUIERDA el techo se mide
+        // DESDE la x común (no desde el hueco centrado del icono): el
+        // óvalo sólido del arte acaba en 568/600 y «Entrenamiento» y
+        // «Supervivencia» lo rebasaban (240 + 360 = 600+ — reporte del
+        // dueño tras r178). Medido con PIL en los 5 btn_*.png.
+        const techo = (izdaX != null)
+          ? Math.max(120, b.w - izdaX - 32) : txMax;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.font = '800 ' + fUI + 'px system-ui, sans-serif';
         const show = this._uiCase(lbl);
-        while (fUI > 16 && c.measureText(show).width > txMax) {
+        while (fUI > 16 && c.measureText(show).width > techo) {
           fUI -= 2;
           c.font = '800 ' + fUI + 'px system-ui, sans-serif';
         }
@@ -5768,8 +5764,11 @@ export class PingPongGame {
       rects.push({ x: cx - r - 6, y: cy - r - 6, w: r * 2 + 12,
         h: r * 2 + 12, id: 'close' });
     }
-    // palas de idioma (panela R, arriba a la derecha) — id «lang:xx» intacto
-    {
+    // palas de idioma (panela R, arriba a la derecha) — id «lang:xx» intacto.
+    // r179 · GATE por configuración: el dueño las retira de TODAS las
+    // pantallas salvo la cartela principal (cabecera.idiomas: false) —
+    // el fallback/portada no vuelve a pintarlas.
+    if (CM.cabecera.idiomas) {
       const pR = CM.arco.panelas[2];
       this._langPaddle(rects, 'es', pR.x + pR.w - 306, 36);
       this._langPaddle(rects, 'en', pR.x + pR.w - 162, 36);
@@ -10663,31 +10662,50 @@ export class PingPongGame {
       const sc = Math.min(sP[tab] || 0, Math.max(0, filasT - 3));
       lista.slice(sc * 3, sc * 3 + 9).forEach((it, i) => {
         const cx = x0 + (i % 3) * 360;
-        const cy = y + Math.floor(i / 3) * 264;
+        const cy = y + Math.floor(i / 3) * 272;
         const libre = this._perfilLibre(tab, it);
         const act = (tab === 'avatar' ? pf.avatar : pf.marco) === it.id;
-        btn((tab === 'avatar' ? 'pavatar:' : 'pmarco:') + it.id,
-          cx, cy, 336, 240, '', act, undefined, undefined, 20);
-        const ccx = cx + 168, ccy = cy + 92;
+        // r179 · CONTENEDOR CIRCULAR (dueño: «en lugar de rectángulos
+        // contenedores que los propios contenedores sean zonas circulares
+        // como el mockup, sólo que avatares y marcos se vean más grandes
+        // y con la barra de scroll») — estilo medallón LOGROS: pozo
+        // oscuro + anillo (oro si equipado, blanco al apuntar, cian si
+        // no) y el busto a r 94 DENTRO de un anillo de r 104 (antes
+        // r 92 sin contenedor). El hit queda cuadrado alrededor.
+        const idxT = rects.length;
+        rects.push(this._mapRect({ x: cx, y: cy, w: 336, h: 248,
+          id: (tab === 'avatar' ? 'pavatar:' : 'pmarco:') + it.id }));
+        const hovT = this.menuHover.includes(idxT);
+        const ccx = cx + 168, ccy = cy + 106;
+        c.fillStyle = act ? 'rgba(18,24,36,0.92)' : 'rgba(10,16,28,0.82)';
+        c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.fill();
+        c.lineWidth = act ? 9 : 6;
+        c.strokeStyle = act ? '#f5c842'
+          : (hovT ? '#ffffff' : 'rgba(53,196,255,0.55)');
+        if (act) {
+          c.shadowColor = 'rgba(245,200,66,0.55)'; c.shadowBlur = 18;
+        }
+        c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.stroke();
+        c.shadowBlur = 0;
         if (tab === 'avatar') {
-          this._avatarDibuja(c, ccx, ccy, 92, it.id);
+          this._avatarDibuja(c, ccx, ccy, 94, it.id);
         } else {
           // r175 · el busto encaja en el HUECO del anillo del dueño
           this._avatarDibuja(c, ccx, ccy,
-            sbRadioAvatarEnMarco(it.id, 92), pf.avatar);
-          this._marcoDibuja(c, ccx, ccy, 92, it.id);
+            sbRadioAvatarEnMarco(it.id, 94), pf.avatar);
+          this._marcoDibuja(c, ccx, ccy, 94, it.id);
         }
         c.fillStyle = act ? '#10131a' : '#cfe6ff';
         c.font = '700 22px system-ui, sans-serif'; c.textAlign = 'center';
-        c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 206);
+        c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 228);
         c.fillStyle = libre ? '#8ce99a' : '#f5c842';
         c.font = '600 19px system-ui, sans-serif';
         c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
-          : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 230);
+          : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 246);
       });
       // r178 · el GUARDAR ya no flota sobre las fichas: el y baja a la
       // primera fila LIBRE bajo las 3 visibles (barra de acción fija)
-      y = 390 + 3 * 264;
+      y = 390 + 3 * 272;
       if (filasT > 3) {
         const bx2 = x0 + 1080;
         btn('pescup', bx2, 400, 56, 56, '▲', false, undefined, undefined, 26);

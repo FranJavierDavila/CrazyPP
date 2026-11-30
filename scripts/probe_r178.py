@@ -147,10 +147,11 @@ with sync_playwright() as pw:
     print('A/B/C jugar:', {k: v for k, v in jugar.items() if k != 'cap'})
     if jugar['pag'] != 'jugar':
         MAL.append('la página no es jugar: %s' % jugar['pag'])
-    if jugar['langs'] < 2:
-        MAL.append('las palas de idioma NO están en la cartela Jugar')
-    if jugar['bandRojo'] < 40:
-        MAL.append('la bandera ES no se pinta en Jugar (rojo < 40): %d'
+    if jugar['langs'] != 0:
+        MAL.append('las palas de idioma sobreviven en Jugar (r179: sólo '
+                   'Main las conserva): %d' % jugar['langs'])
+    if jugar['bandRojo'] >= 10:
+        MAL.append('la bandera ES no debe pintarse en Jugar: %d px rojos'
                    % jugar['bandRojo'])
     for i, (mn, mx) in enumerate(jugar['rotulos']):
         if mn is None:
@@ -158,8 +159,9 @@ with sync_playwright() as pw:
         else:
             if abs(mn - 240) > 10:
                 MAL.append('el rótulo %d no alinea a 240: %s' % (i, mn))
-            if mx is not None and mx > 598:
-                MAL.append('el rótulo %d SE SALE del botón (mx %s)' % (i, mx))
+            if mx is not None and mx > 570:
+                MAL.append('el rótulo %d rebasa el óvalo del arte (mx %s '
+                           '> 568)' % (i, mx))
     if not jugar['arteOk']:
         MAL.append('el arte del volver (2 estados) no está cargado')
     if not jugar['atras'] or jugar['atras'][2] < 150:
@@ -188,10 +190,12 @@ with sync_playwright() as pw:
     print('A entrena:', entrena)
     if entrena['pag'] != 'entrena':
         MAL.append('la página no es entrena: %s' % entrena['pag'])
-    if entrena['langs'] < 2:
-        MAL.append('las palas de idioma NO están en la cartela Entrena')
-    if entrena['rojo'] < 40:
-        MAL.append('la bandera ES no se pinta en Entrena: %d' % entrena['rojo'])
+    if entrena['langs'] != 0:
+        MAL.append('las palas de idioma sobreviven en Entrena: %d'
+                   % entrena['langs'])
+    if entrena['rojo'] >= 10:
+        MAL.append('la bandera ES no debe pintarse en Entrena: %d px'
+                   % entrena['rojo'])
     if not entrena['atras'] or entrena['atras'][2] < 150:
         MAL.append('el banner de Entrena no creció: %s' % entrena['atras'])
 
@@ -235,6 +239,39 @@ with sync_playwright() as pw:
     v3 = click(find('page:main'))
     if v3 != 'main':
         MAL.append('el volver del HUB no va al menú principal: %s' % v3)
+    # r179 · Main CONSERVA sus dos banderitas (único sitio de idioma).
+    # Esperar a que la CARTELA del tema esté lista (el fallback/portada
+    # del arranque no pinta def.banderas)
+    for _ in range(10):
+        pg.wait_for_timeout(400)
+        listo = pg.evaluate('''() => { const g = window.__PP_GAME;
+          return !!(g._uiCartelaLista && g._uiCartelaLista('Main')); }''')
+        if listo:
+            break
+    vest = pg.evaluate('''() => { const g = window.__PP_GAME;
+      g.drawMenu();
+      return (g.menuRects || []).filter((r) => r && (r.id === 'lang:es' ||
+        r.id === 'lang:en')).length; }''')
+    if vest != 0:
+        MAL.append('el vestíbulo/portada aún pinta palas de idioma: %d' % vest)
+    main178 = pg.evaluate('''() => { const g = window.__PP_GAME;
+      if (g._uiModoVals) g._uiModoVals.Main = g._uiCartelaLista('Main');
+      g.drawMenu();
+      const c = g.menuCanvas.getContext('2d');
+      const d = c.getImageData(1112 + 1240, 34, 86, 58).data;
+      let n = 0;
+      for (let yy = 0; yy < 58; yy++)
+        for (let xx = 0; xx < 86; xx++) {
+          const k = (yy * 86 + xx) * 4;
+          if (d[k+3] > 200 && d[k] > 170 && d[k+1] < 90 && d[k+2] < 90) n++;
+        }
+      return { rojo: n, langs: (g.menuRects || []).filter((r) => r &&
+        (r.id === 'lang:es' || r.id === 'lang:en')).length }; }''')
+    print('r179 Main cartela:', main178)
+    if main178['langs'] < 2:
+        MAL.append('Main perdió las palas de idioma (deben conservarse)')
+    if main178['rojo'] < 40:
+        MAL.append('la bandera ES no se pinta en Main: %d' % main178['rojo'])
 
     # ---------- D · FICHA MI PERFIL: monedas + LOGROS dinámico ---------
     click(find('page:main'))
@@ -306,14 +343,14 @@ with sync_playwright() as pw:
           }
         return n;
       };
-      const busto = r ? caja(r.x + 76, r.y, 184, 184,
+      const busto = r ? caja(r.x + 70, r.y + 10, 200, 200,
         (rr, g2, b2) => rr > 195 && g2 > 195 && b2 > 195) : 0;
       return { w: r ? r.w : null, busto,
         cap: g.menuCanvas.toDataURL('image/png') }; }''')
     caps['editar'] = av.pop('cap')
     print('E avatar:', av)
-    if not av['w'] or abs(av['w'] - 346) > 10:
-        MAL.append('la ficha de avatar no es 336+borde de ancho: %s' % av['w'])
+    if not av['w'] or abs(av['w'] - 336) > 6:
+        MAL.append('la zona circular no es 336 de ancho: %s' % av['w'])
     if av['busto'] < 90:
         MAL.append('el busto del avatar no creció a r 92 (claros < 90): %d'
                    % av['busto'])
@@ -347,6 +384,8 @@ with sync_playwright() as pw:
 html = open('/home/z/my-project/public/game.html', encoding='utf-8').read()
 if html.count('MeshBasicMaterial({ map: tex, transparent: true })') != 2:
     MAL.append('los dos paneles de marcador no quedaron transparentes')
+if "idiomas: false, cierre: true, sello: false" not in html:
+    MAL.append('la cabecera no apaga idiomas y sello (r179)')
 if ", 1010, 146)" not in html:
     MAL.append('SET no quedó centrado en la x 1010')
 if "1080, 231 + Math.round(fT * 0.35)" not in html:

@@ -1007,7 +1007,11 @@ export const CONFIG_MENUS = {
       { id: 'R', x: 2584, w: 1112, altoM: 1.20, dist: 2.00 },
     ],
   },
-  cabecera: { logo: true, idiomas: true, cierre: true, sello: true },
+  // r179 · idiomas y sello A FALSE (dueño: «no quiero los iconos de las
+  // palas con las banderas ni el número de versión dentro de las cartelas,
+  // eliminarlas, fuera de todas»): la cabecera/portada deja de pintar
+  // palas y «V3.6.x»; las banderitas SOBREVIVEN en la def Main.
+  cabecera: { logo: true, idiomas: false, cierre: true, sello: false },
   paneles: [
     { id: 'compite', tituloKey: 'vest_compite', x: 40, y: 250, w: 1032, h: 1100,
       tarjetas: [
@@ -1124,12 +1128,10 @@ export const CONFIG_UI_TEMAS = {
           // r165 · ATRÁS con el ARTE DEL DUEÑO (btn_volver.png + _on;
           // gemelas _en idénticas por la convención r161): sustituye al
           // medallón pintado, que queda como fallback si el arte no llega.
-          // r178 · el banner sube a h 84 (el tamaño de la concha) y las
-          // PALAS DE IDIOMA vuelven aquí (reporte del dueño: «desaparecen
-          // de todas las cartelas salvo la principal» — las cartelas de
-          // tema pintan SIN concha y sólo Main traía def.banderas).
+          // r178 · el banner sube a h 84 (el tamaño de la concha).
+          // r179 · SIN PALAS DE IDIOMA aquí (dueño: «fuera de todas —
+          // sólo quedan las dos banderitas en la cartela principal»).
           atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver' },
-          banderas: { x: 1240, y: 34, w: 86, h: 58 },
           recurso: {
             // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
             // bastante más espacio, al menos el doble»): 830×415 →
@@ -1198,11 +1200,10 @@ export const CONFIG_UI_TEMAS = {
           unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
-          // r178 · banner a h 84 como la concha + banderas al borde
-          // derecho de su pieza dedicada (2600 de span desde ox)
+          // r178 · banner a h 84 como la concha. r179 · sin palas de
+          // idioma (sólo la cartela principal las conserva).
           atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
-          banderas: { x: 2414, y: 34, w: 86, h: 58 },
           // r170 · LOS 5 BLOQUES DE LA ESCALERA (arte del dueño en
           // Escalera/: Carrera_<id>_open/_close 2048×256, btn_play(+_on)
           // 300×128 e iconos 128×128). El pintador (_uiEscaleraBloques)
@@ -1243,11 +1244,10 @@ export const CONFIG_UI_TEMAS = {
             { id: 'trv3:semana', img: 'Entrena/btn_reto_semanal', x: 744, y: 1162, w: 600, h: 150,
               etiquetaKey: 'semana_t', tx: 150, f: 40 },
           ],
-          // r178 · banner a h 84 como la concha + banderas (las palas de
-          // idioma vuelven a TODAS las cartelas de tema)
+          // r178 · banner a h 84 como la concha. r179 · sin palas de
+          // idioma (sólo la cartela principal las conserva).
           atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
-          banderas: { x: 1240, y: 34, w: 86, h: 58 },
         },
       },
     },

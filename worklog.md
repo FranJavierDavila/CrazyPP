@@ -10742,3 +10742,60 @@ por índice y saltaban el hit-test):
   viejas era gratis (palas de idioma) en las nuevas faltaba por diseño
   incompleto de las defs. Y un botón de acción permanente (GUARDAR)
   debajo de una rejilla DINÁMICA necesita y fijo, no y acumulado.
+
+## 77 · r179 · 2026-11-30 — RÓTULOS DENTRO DEL ÓVALO · BANDERAS Y SELLO FUERA DE TODO SALVO MAIN · CONTENEDORES CIRCULARES
+
+- RÓTULOS DE JUGAR (reporte del dueño tras r178: «entrenamiento y
+  supervivencia salen por fuera de los botones»): CAUSA — la pasada de
+  alineación r177 movió el rótulo a la x común (240) pero el techo de
+  fuente seguía calculado para texto CENTRADO (txMax = 600−173−30 = 397;
+  240+360 = 600+). Medido el arte con PIL: el óvalo sólido acaba en
+  x 485/512 → **568** escalado a 600 (idéntico en los 5 btn_*.png). FIX:
+  con alinea 'izda' el techo se mide DESDE la x común (b.w − izdaX − 32
+  = 328 en Jugar) — «Entrenamiento» y «Supervivencia» encogen a ~33 px y
+  acaban en 568, dentro del óvalo; Main (izdaX ~105) no se altera.
+- BANDERAS Y SELLO DE VERSIÓN (dueño: «no quiero los iconos de las palas
+  con las banderas ni el número de versión dentro de las cartelas,
+  eliminarlas, fuera de todas — sólo quedan las dos banderitas en la
+  cartela principal», mock con AMBOS tachados en rojo): (1) fuera las
+  banderas que r178 devolvió a Jugar/Entrena/Escalera (sólo el Main
+  conserva def.banderas); (2) fuera las palas de idioma de la CONCHA
+  (bloque r68 entero retirado); (3) fuera el sello «V3.6.x» de la
+  concha; (4) la cabecera/portada (pintador r70) se GATEA por
+  configuración: cabecera.idiomas/sello → false en c02 — el fallback del
+  arranque deja de pintar palas y versión sin borrar el código. NOTA de
+  probe: el cache _uiModoVals pega «false» del ARRANQUE si el arte llega
+  con el menú aún sin abrir (_uiArteLlego sólo re-decide en vivo) — el
+  probe fuerza la re-decisión para mirar la cartela Main; en el juego
+  real el volcado r163 lo hace al llegar el arte.
+- CONTENEDORES CIRCULARES en EDITAR PERFIL (dueño: «en lugar de
+  rectángulos contenedores que los propios contenedores sean zonas
+  circulares como el mockup, sólo que avatares y marcos se vean más
+  grandes y con la barra de scroll»): las fichas Avatar/Marco pasan del
+  chip cuadrado (btn cristal) al MEDALLÓN del panel LOGROS: pozo oscuro
+  (rgba 10-18) + anillo de r 104 — ORO (9 px + halo) si equipado, blanco
+  al apuntar, cian al 55 % si no — y el busto DENTRO a r 94 (el r178
+  era 92 sin contenedor; el hueco del marco escala con
+  sbRadioAvatarEnMarco). El hit sigue siendo el cuadrado alrededor
+  (más fácil de apuntar que el círculo), nombre a 228 y precio a 246,
+  fila 248 px con paso 272 (3 visibles) — el GUARDAR baja a su fila
+  libre (1248) y el scroll pescup/pescdown queda intacto (24 avatares ·
+  20 marcos, _peScroll por pestaña).
+- ENTORNO: el bench físico de qa_rendimiento dejó de resolver 'three'
+  (node_modules del sandbox perdido entre sesiones) — npm install three
+  --no-save lo repone; node_modules ya estaba en .gitignore.
+- QA: probe_r178 re-anclado a r179 (Jugar/Entrena SIN palas ni bandera ·
+  vestíbulo SIN palas · Main CON sus dos banderitas (rojo > 40 + rects
+  lang) · los 5 rótulos ≤ 570 (dentro del óvalo) · zona circular 336 con
+  busto grande + anillo oro en la equipada · config idiomas/sello false)
+  + r177/r175/r174 verdes + boot exit 0 + qa_version 31/31 (3.6.259-SDK6)
+  + qa_rendimiento 16/16 (presupuesto 2.870.681 → 2.872.144). Capturas
+  regeneradas (circular editar · Jugar sin banderas con rótulos dentro).
+- LECCIÓN r179: el dueño repitió la misma frase dos veces con distinto
+  signo («desaparecen de todas salvo la principal» en r178, «fuera de
+  todas, sólo quedan en la principal» en r179) — la SEGUNDA manda
+  siempre; cuando una instrucción pueda leerse como bug o como diseño,
+  volver a leerla contra el mock ANTES de escribir código. Y un techo de
+  fuente que dependía de la alineación (centrado vs izda) tiene que
+  medirse contra el ARTE, no contra el rect del botón: el óvalo acaba
+  donde acaba el arte.

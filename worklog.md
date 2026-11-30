@@ -10473,3 +10473,60 @@ por índice y saltaban el hit-test):
   captura_entreno_r174.png · captura_escalera_r174.png ·
   captura_menu_r174.png · captura_partido_r174.png ·
   captura_tienda_r174.png · captura_marcos_r174.png.
+
+## 73 · r175 · 2026-11-30 — ENCAJE AVATAR→MARCO POR HUECO MEDIDO + RIVALES DE LA ESCALERA QUE RESPIRAN
+
+- ENCAJE AVATAR→MARCO (encargo del dueño: «el marco envuelve al avatar
+  por fuera, deben encajar perfectamente — tal como están solapa
+  demasiado y lo oculta parcialmente»). Los radios ya NO se asumen: se
+  MIDEN del arte real. Medición previa PIL (scripts/mide_arte_r175.py):
+  los 20 anillos m1-m20 tienen hueco interior de 0,615-0,756 del
+  semilado (cada marco el suyo: finos Bronce/Oro 0,75; gruesos
+  Imperial/Plasma 0,62-0,67) y los 24 bustos b0-b23 llenan su círculo
+  (bbox 0,77-0,80 del semilado). En el juego el cargador de arte (c08)
+  mide el hueco AL CARGAR cada mN.png (8 rayos desde el centro, mediana
+  del primer píxel opaco alpha>40, ratio sobre el semilado) y lo
+  expone para QA en window.__PP_HUECOS (0,617-0,754 en el navegador,
+  coincide con PIL). Nuevo helper exportado sbRadioAvatarEnMarco(id, r)
+  = hueco·1.03·r (el anillo se dibuja a 2.06r) con 1 % de resguardo
+  para la bisela: el círculo del busto termina EXACTAMENTE en el borde
+  interior del anillo, que lo envuelve sin tapar nada. Respaldos
+  procedurales sin cambio (el anillo procedural abraza justo r).
+- SITIOS COMPUESTOS CORREGIDOS (3): 1) CHIP DE PERFIL (c12, página
+  perfil) — defecto REAL descubierto: el busto se dibujaba ENCIMA del
+  anillo (a r 92 sobre marco r 100), tapando su banda interior; ahora
+  busto PRIMERO al radio del hueco (≈77 de 100) y anillo encima;
+  verificación píxel del probe: a r 85 se ve la banda dorada
+  [255,203,152] (antes había busto) y a r 70 el busto dentro del hueco.
+  2) TIENDA, pestaña Marco — busto 42 → ~35 según el hueco de cada
+  anillo (antes el anillo recortaba el casco hasta el hueco: la misma
+  extensión visible pero el borde PROPIO del busto quedaba oculto bajo
+  la banda; ahora se ve el borde del arte justo dentro del anillo).
+  3) MARCADOR DE PARTIDO (c08 lado()) — busto al hueco dentro del
+  círculo de neón del arte; en la captura la banda del Oro se ve
+  completa con sus estrellas alrededor del casco.
+- ESCALERA (encargo del dueño: «los textos de los 3 rivales un poco más
+  pequeños para que respiren»): rivales fs 31 → 27 en las tres líneas
+  con las MISMAS baselines del arte 132/170/208 — el aire entre líneas
+  crece, Rival 3 sigue DENTRO del bloque (maxY 350.7 < 370) y sin fuga
+  bajo el panel.
+- PROBE r174/E2 CORREGIDO: la captura de la pestaña Marcos espera la
+  carga del arte antes de fotografiar (1100 ms) con chequeo nuevo
+  20/20 — el defecto de captura_marcos_r174 («solo se ve el primer
+  anillo») era de TOMA TEMPRANA, no del juego: el pintador repinta al
+  llegar cada imagen (nudge drawMenu) y la captura no le dio tiempo.
+- QA: probe_r175 nuevo (A entreno sin cambios · B nombre a 1ª palabra ·
+  C rivales fs 27 píxel-verificados (altos 29/25/25) · D Main a 2176±0 ·
+  E 24 bustos + 20 marcos servidos y 20/20 huecos medidos · F chip con
+  banda visible a r 85) + regresión r173/r171/r170/r169/r167/r166 +
+  boot sin pageerror + qa_version 31/31 (3.6.255-SDK6). Capturas:
+  captura_entreno_r175.png · captura_escalera_r175.png ·
+  captura_menu_r175.png · captura_partido_r175.png ·
+  captura_tienda_r175.png · captura_marcos_r175.png.
+- LECCIÓN r175: cuando el dueño pide geometría de arte, MEDIR el PNG
+  (rayos desde el centro para huecos de anillos, bbox para bustos) en
+  vez de asumir proporciones: cada anillo del mismo ZIP trae su propio
+  espesor y el «encaje perfecto» que se le promete sale de la mediana
+  de 8 rayos, no de una constante. Y las capturas de verificación deben
+  esperar a que las imágenes del arte lleguen (2 ticks no bastan tras
+  el primer pintado: la carga es perezosa y el repintado llega con ella).

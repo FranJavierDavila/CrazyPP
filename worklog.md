@@ -10903,6 +10903,13 @@ por índice y saltaban el hit-test):
     1.5, kCur 1.067 tras 2.2 s, missBase ya bajando (0.03 → 0.0293).
 - QA: qa_version 31/31 (3.6.261-SDK6) · qa_rendimiento 16/16 · probe
   r178 limpio (E180 incluida) · boot exit 0 (presupuesto 2.889.026).
+- CIERRE r181 (el deploy quedó truncado por el tmp del shell lleno —
+  ENOSPC al escribir el log): liberado tmp viejo + LIMPIEZA DE COPIAS
+  (encargo del dueño: «deja solo las dos últimas») — adiós la ronda
+  v36259 completa (3 ZIPs, 535 MB); quedan v36260 y v36261 (6 ZIPs,
+  1.07 GB) y el disco pasa de 976 MB a 1.5 GB libres. Deploy Pages ok
+  (release v3.6.261-SDK6 en GitHub) y LIVE VERIFICADO: game.html y
+  PAGES-VERSION.txt sirven 3.6.261-SDK6.
 - LECCIÓN r181: un hook que «recalcula cuando cambia X» NO puede vivir
   dentro del if que corre sólo si k ≠ target — el estado nuevo nace
   justo cuando los dos coinciden. Y el modificador de un modo (el

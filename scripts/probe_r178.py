@@ -376,6 +376,97 @@ with sync_playwright() as pw:
           marco2[0] if marco2 else None)
     if not marco2 or marco2[0] == primero0:
         MAL.append('el scroll de marcos NO se mueve (primera fila igual)')
+
+    # ---- E180 · r180: track arrastrable + candado/COMPRADO + HALLS ----
+    # (1) el raíl pesctrack existe y el CLIC fija la fila por la fracción
+    #     vertical y deja el drag armado (mecánica r98)
+    tr180 = pg.evaluate('''() => { const g = window.__PP_GAME;
+      g.menuClick((g.menuRects || []).findIndex((r) => r &&
+        r.id === 'petab:avatar'), 0);
+      g.drawMenu();
+      const t = (g.menuRects || []).find((r) => r && r.id === 'pesctrack');
+      if (!t) return null;
+      g._menuHitPx = [{ x: t.x + 24, y: t.y + t.h * 0.5 }, null];
+      g.menuClick((g.menuRects || []).findIndex((r) => r &&
+        r.id === 'pesctrack'), 0);
+      g.drawMenu();
+      return { h: t.h, sc: (g._peScroll || {}).avatar || 0,
+        drag: !!(g._menuDrag && g._menuDrag.id === 'pesctrack') }; }''')
+    print('E180 track:', tr180)
+    if not tr180 or tr180['h'] < 600:
+        MAL.append('el raíl pesctrack no existe o es corto')
+    if not tr180 or tr180['sc'] < 1:
+        MAL.append('el clic en el raíl no fijó la fila del scroll')
+    if not tr180 or not tr180['drag']:
+        MAL.append('el raíl no queda en arrastre tras el gatillo')
+    pg.evaluate('''() => { const g = window.__PP_GAME;
+      g._menuDrag = null;
+      g._peScroll = { avatar: 0, marco: 0 };
+      g.menuClick((g.menuRects || []).findIndex((r) => r &&
+        r.id === 'petab:avatar'), 0);
+      g.drawMenu(); }''')
+    # (2) SIN MONEDAS: el click en una ficha con coste NO arma la compra
+    pg.evaluate('''() => { const g = window.__PP_GAME;
+      g.stats.data.monedas = 0; g.drawMenu(); }''')
+    lock180 = pg.evaluate('''() => { const g = window.__PP_GAME;
+      const fichas = (g.menuRects || []).filter((r) => r &&
+        r.id.indexOf('pavatar:') === 0);
+      const objetivo = fichas[1];
+      if (!objetivo) return null;
+      g.menuClick((g.menuRects || []).findIndex((r) => r &&
+        r.id === objetivo.id), 0);
+      return { id: objetivo.id,
+        arm: !!g._compraArm, msg: g.rules.message || '' }; }''')
+    print('E180 candado (0 monedas):', lock180)
+    if not lock180 or lock180['arm']:
+        MAL.append('la compra se ARMÓ sin monedas (debe bloquearse)')
+    # (3) CON MONEDAS: dos toques compran y equipan; el poseído SIN
+    #     equipar muestra la marca de agua COMPRADO (verde en la ficha)
+    pg.evaluate('''() => { const g = window.__PP_GAME;
+      g.stats.data.monedas = 10000; g.drawMenu(); }''')
+    buy180 = pg.evaluate('''() => { const g = window.__PP_GAME;
+      const fichas = (g.menuRects || []).filter((r) => r &&
+        r.id.indexOf('pavatar:') === 0);
+      const ids = [fichas[1] && fichas[1].id, fichas[2] && fichas[2].id];
+      for (const id of ids) {
+        if (!id) continue;
+        for (let k = 0; k < 2; k++)
+          g.menuClick((g.menuRects || []).findIndex((r) => r &&
+            r.id === id), 0);
+      }
+      g.drawMenu();
+      const c = g.menuCanvas.getContext('2d');
+      const f1 = (g.menuRects || []).find((r) => r &&
+        r.id === ids[0]);
+      let verde = 0;
+      if (f1) {
+        const d = c.getImageData(f1.x + 90, f1.y + 130, 160, 34).data;
+        for (let yy = 0; yy < 34; yy++)
+          for (let xx = 0; xx < 160; xx++) {
+            const k = (yy * 160 + xx) * 4;
+            if (d[k] > 50 && d[k] < 170 && d[k+1] > 110 && d[k+2] > 70 &&
+                d[k+2] < 160 && d[k+1] > d[k] && d[k+1] > d[k+2]) verde++;
+          }
+      }
+      const sid = ids[0] && ids[0].split(':')[1];
+      return { ids, comprado: sid && (localStorage.getItem('pp_compras')
+        || '').indexOf('avatar:' + sid) >= 0, verde }; }''')
+    print('E180 comprado:', buy180)
+    if not buy180 or not buy180['comprado']:
+        MAL.append('la compra con monedas no se registró')
+    if not buy180 or buy180['verde'] < 30:
+        MAL.append('la marca de agua COMPRADO no se ve en el poseído '
+                   '(verde %s)' % (buy180 and buy180['verde']))
+    # (4) la pestaña HALLS: los salones del catálogo con EN USO
+    click(find('petab:halls'))
+    halls180 = pg.evaluate('''() => { const g = window.__PP_GAME;
+      const hs = (g.menuRects || []).filter((r) => r &&
+        r.id.indexOf('hallv:') === 0).map((r) => r.id);
+      return { n: hs.length, primero: hs[0] || null }; }''')
+    print('E180 halls:', halls180)
+    if not halls180 or halls180['n'] < 5:
+        MAL.append('la cartela de HALLS no muestra los salones: %s'
+                   % (halls180 and halls180['n']))
     if errs:
         MAL.append('pageerror (editar): %s' % errs[0])
     b.close()

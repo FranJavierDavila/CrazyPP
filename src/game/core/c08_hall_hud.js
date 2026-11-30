@@ -2642,7 +2642,45 @@ function createScoreboardTraining() {
   let last = '';
   let fondoOk = false;
   const fondo = new Image();
-  fondo.onload = () => { fondoOk = true; last = ''; };
+  fondo.onload = () => {
+    fondoOk = true; last = '';
+    // r180 · RECORTE POR EL ALFA REAL (dueño: «el marcador de
+    // entrenamiento no está teniendo en cuenta el alfa para el
+    // recorte»): el marco neón del PNG sobresale de la caja dura r174
+    // (118,104)-(1940,898) y los 4 lados lo CORTABAN (medido: el
+    // contenido alfa>8 llega a (76,76)-(2004,932)). Una sola pasada tras
+    // la carga: bbox del alfa → repeat/offset de la textura y la
+    // geometría del plano a la MISMA escala de píxeles de r174.
+    try {
+      const w2 = fondo.naturalWidth || 2048, h2 = fondo.naturalHeight || 1024;
+      const cd = document.createElement('canvas');
+      cd.width = w2; cd.height = h2;
+      const cx2 = cd.getContext('2d');
+      cx2.drawImage(fondo, 0, 0);
+      const dd = cx2.getImageData(0, 0, w2, h2).data;
+      let x0 = w2, y0 = h2, x1 = -1, y1 = -1;
+      for (let yy = 0; yy < h2; yy++) {
+        const fila = yy * w2 * 4;
+        for (let xx = 0; xx < w2; xx++) {
+          if (dd[fila + xx * 4 + 3] > 8) {
+            if (xx < x0) x0 = xx;
+            if (xx > x1) x1 = xx;
+            if (yy < y0) y0 = yy;
+            if (yy > y1) y1 = yy;
+          }
+        }
+      }
+      if (x1 < 0 || y1 < 0) return;
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      const K = 2.30135 / 1822;   // r174: metros por píxel del arte
+      panel.geometry.dispose();
+      panel.geometry = new THREE.PlaneGeometry(bw * K, bh * K);
+      tex.repeat.set(bw / w2, bh / h2);
+      tex.offset.set(x0 / w2, (h2 - y1 - 1) / h2);
+      tex.needsUpdate = true;
+      last = '';
+    } catch (e) { /* canvas contaminado: queda el recorte r174 */ }
+  };
   fondo.src = 'assets/ui/marcador_entrenamiento.png';
   let estOk = false;
   const estrella = new Image();

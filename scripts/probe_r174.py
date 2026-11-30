@@ -130,13 +130,16 @@ with sync_playwright() as pw:
       return out; }''')
     caps['entreno'] = ent.pop('cap')
     print('A entreno:', ent)
-    if abs(ent['w'] - 2.3014) > 0.005 or abs(ent['h'] - 1.0026) > 0.005:
-        MAL.append('el plano no mide 2,3014×1,0026: %s' %
+    # r180 · el recorte es POR EL ALFA (bbox del contenido: (75,164)-(...)):
+    # el plano escala con el bbox real del PNG y ya no corta el neón
+    if abs(ent['w'] - 2.439) > 0.02 or abs(ent['h'] - 1.085) > 0.02:
+        MAL.append('el plano no escala con el bbox del alfa: %s' %
                    [ent['w'], ent['h']])
-    if abs(ent['rep'][0] - 0.8896) > 0.003 or \
-       abs(ent['off'][0] - 0.0576) > 0.003 or \
-       abs(ent['off'][1] - 0.1230) > 0.003:
-        MAL.append('el recorte no es (118,104)-(1940,898): %s %s' %
+    if abs(ent['rep'][0] - 0.9429) > 0.004 or \
+       abs(ent['rep'][1] - 0.8389) > 0.004 or \
+       abs(ent['off'][0] - 0.0366) > 0.004 or \
+       abs(ent['off'][1] - 0.0879) > 0.004:
+        MAL.append('el recorte no sigue el alfa del PNG: %s %s' %
                    (ent['rep'], ent['off']))
     if not ent['modo'] or abs(ent['modo']['cy'] - 343) > 22:
         MAL.append('el modo no está más bajo (baseline 360): %s'

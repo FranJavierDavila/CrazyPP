@@ -4088,6 +4088,26 @@ export class PingPongGame {
     return (im.complete && im.naturalWidth) ? im : null;
   }
 
+  /** r180 · imagen con CACHÉ para la cartela de HALLS del perfil: el
+   *  frontal de cada salón (HALL_VARIANTES.base + frente.jpg) se carga
+   *  una vez y repinta cuando llega (la página abierta). */
+  _hallImg(id, url) {
+    if (!this._hallImgs) this._hallImgs = {};
+    let im = this._hallImgs[id];
+    if (!im) {
+      im = new Image();
+      im.onload = () => {
+        try {
+          if (this.menuOpen && this.menuPage === 'perfil_edit' &&
+              (this._peTab || '') === 'halls') this.drawMenu();
+        } catch (eHI) { /* el repintado jamás tumba el frame */ }
+      };
+      im.src = url;
+      this._hallImgs[id] = im;
+    }
+    return (im.complete && im.naturalWidth) ? im : null;
+  }
+
   _vestRR(c, x, y, w, h, r) {
     if (c.roundRect) { c.beginPath(); c.roundRect(x, y, w, h, r); }
     else { c.beginPath(); c.rect(x, y, w, h); }
@@ -6824,6 +6844,8 @@ export class PingPongGame {
         const cellH = Math.max(56, Math.min(78,
           Math.floor((hDe(it) - (rows - 1) * 10) / rows)));
         const cellW = Math.floor((gw - (cols - 1) * 12) / cols);
+        // r180 · las monedas del jugador para el candado POR MONEDAS
+        const monCeldas = ((this.stats && this.stats.data.monedas) || 0) | 0;
         it.celdas.forEach((cl, i) => {
           const col = i % cols, row = (i / cols) | 0;
           const bx = gx + col * (cellW + 12);
@@ -6873,6 +6895,22 @@ export class PingPongGame {
             by + cellH / 2, cl.act);
           if (cl.lock) PP_ICONS.candado(c, bx + cellW - 28, by + cellH / 2,
             0.8);
+          // r180 · SIN MONEDAS SUFICIENTES: candado grande ENCIMA del
+          // recurso (dueño) — el velo atenua la celda y el despachador no
+          // abre la tienda; poseído sin equipar → marca «COMPRADO»
+          if (cl.lock && cl.precio && (cl.precio | 0) > monCeldas) {
+            c.fillStyle = 'rgba(6,10,18,0.5)';
+            this._vestRR(c, bx, by, cellW, cellH, 16); c.fill();
+            PP_ICONS.candado(c, bx + cellW / 2, by + cellH / 2, 1.5);
+          }
+          if (cl.comprado) {
+            c.fillStyle = 'rgba(140,233,154,0.85)';
+            c.font = '800 12px system-ui, sans-serif';
+            c.textAlign = 'right';
+            c.fillText(T('own_comprado'), bx + cellW - 12,
+              by + cellH * 0.36);
+            c.textAlign = 'left';
+          }
           rects.push({ x: bx, y: by, w: cellW - delW, h: cellH, id: cl.id });
           if (cl.del) rects.push({ x: bx + cellW - delW + 4, y: by,
             w: delW - 4, h: cellH, id: cl.del });
@@ -7117,6 +7155,9 @@ export class PingPongGame {
               check: this.mesaSkin === s.id,
               lock: !this._aspectoLibre('mesa', s),   // r85 · hito superado O comprado
               precio: s.coste || 0,
+              // r180 · marca «COMPRADO» en el poseído que no está activo
+              comprado: s.coste > 0 && this._aspectoLibre('mesa', s) &&
+                this.mesaSkin !== s.id,
             })) },
         );
         if (MESA_ASPECTOS.some((s) => !this._aspectoLibre('mesa', s))) {
@@ -7177,10 +7218,13 @@ export class PingPongGame {
           { tipo: 'grid', cols: 3, fs: 20,
             celdas: BOLA_ASPECTOS.map((s) => ({
               id: 'bola_skin:' + s.id, et: T(s.nameKey),
-              act: this._bolaSkinLS() === s.id,
-              check: this._bolaSkinLS() === s.id,
-              lock: !this._aspectoLibre('bola', s),   // r85 · hito superado O comprado
+              act: this.bolaSkin === s.id,
+              check: this.bolaSkin === s.id,
+              lock: !this._aspectoLibre('bola', s),
               precio: s.coste || 0,
+              // r180 · marca «COMPRADO» en el poseído que no está activo
+              comprado: s.coste > 0 && this._aspectoLibre('bola', s) &&
+                this.bolaSkin !== s.id,
             })) },
         );
         if (BOLA_ASPECTOS.some((s) => !this._aspectoLibre('bola', s))) {
@@ -8239,6 +8283,32 @@ export class PingPongGame {
     const esChmus = (d.id || '').indexOf('chmus') === 0;
     const esAlto = d.id === 'mesa_altoy';
     const esMus = d.id === 'mvolset';
+    // r180 · ARRASTRE de las barras de scroll (pesctrack/achtrack):
+    // fracción VERTICAL dentro del raíl → primera fila visible en vivo.
+    if (d.id === 'pesctrack' || d.id === 'achtrack') {
+      const hit2 = (this._menuHitPx || [])[d.hand];
+      if (hit2) {
+        const fy = Math.min(1, Math.max(0,
+          (hit2.y - r.y) / Math.max(1, r.h)));
+        if (d.id === 'pesctrack') {
+          const tab180 = this._peTab || 'avatar';
+          const s180 = this._peScroll || {};
+          const nuevo = Math.round(fy * (this._peScrollMax || 0));
+          if ((s180[tab180] || 0) !== nuevo) {
+            s180[tab180] = nuevo;
+            this._peScroll = s180;
+            this.drawMenu();
+          }
+        } else {
+          const nuevo = Math.round(fy * (this._achScrollMax || 0));
+          if ((this._achScroll || 0) !== nuevo) {
+            this._achScroll = nuevo;
+            this.drawMenu();
+          }
+        }
+      }
+      return;
+    }
     if (esAlto) {
       // altura en vivo: MIN..MAX × frac, cuantizada a 1 cm; sin repintado
       // si el valor no cambió (el drag corre cada frame del update)
@@ -8769,6 +8839,29 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'pesctrack':
+      case 'achtrack': {
+        // r180 · BARRAS DE SCROLL ARRASTRABLES (dueño: «que sea arrastrables
+        // con el propio mando, al apuntar y arrastrar pulsando el gatillo
+        // como en el caso de los controles deslizadores»): el raíl fija la
+        // primera fila visible AL PUNTO apuntado (fracción VERTICAL — el
+        // raíl es vertical, _menuSliderFrac mide la x) y el gatillo SIGUE
+        // apretado → arrastre en vivo por _menuDragUpdate (mecánica r98).
+        const cp180 = this._menuClickPx;
+        const fy = cp180 ? Math.min(1, Math.max(0,
+          (cp180.y - r.y) / Math.max(1, r.h))) : 0;
+        if (r.id === 'pesctrack') {
+          const tab178 = this._peTab || 'avatar';
+          const s178 = this._peScroll || {};
+          s178[tab178] = Math.round(fy * (this._peScrollMax || 0));
+          this._peScroll = s178;
+        } else {
+          this._achScroll = Math.round(fy * (this._achScrollMax || 0));
+        }
+        this._menuDrag = { hand, id: r.id };
+        this.drawMenu();
+        break;
+      }
       case 'traingo':
         // v3.0: ENTRENAR abre el HUB PRO TRAINING (la posición de la pala
         // queda como subapartado 0 y se añaden los modos profesionales)
@@ -9083,7 +9176,8 @@ export class PingPongGame {
       case 'petab':
         // r156/157 · MI PERFIL › EDITAR: pestaña activa (nombre/pais/
         // avatar/marco/datos — DATOS aloja el antiguo PERFIL Y DATOS)
-        this._peTab = ['nombre', 'pais', 'avatar', 'marco', 'datos'].indexOf(arg) >= 0 ? arg : 'nombre';
+        this._peTab = ['nombre', 'pais', 'avatar', 'marco', 'halls',
+          'datos'].indexOf(arg) >= 0 ? arg : 'nombre';
         this.drawMenu();
         break;
       case 'ppais':
@@ -9110,6 +9204,15 @@ export class PingPongGame {
             this.rules.message = T('perfil_guardado');
             this.audio.playOsc(660, 990, 0.09, 'triangle', 0.14, 0);
           } else if (defP.coste != null) {
+            // r180 · SIN MONEDAS SUFICIENTES: NO se selecciona ni se arma
+            // la compra (dueño: «no debe dejarnos seleccionarlo») — sólo
+            // el mensaje de cuántas faltan y el beep negativo.
+            const mon180 = ((this.stats && this.stats.data.monedas) || 0) | 0;
+            if ((defP.coste | 0) > mon180) {
+              this.rules.message = T('perfil_falta', {
+                n: Math.max(1, (defP.coste | 0) - mon180) });
+              this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+            } else {
             const arm = this._compraArm;
             if (arm && arm.tipo === tipoP && arm.id === defP.id) {
               if (this._comprar(tipoP, defP.id, defP.coste)) {
@@ -9129,6 +9232,7 @@ export class PingPongGame {
               this.rules.message = T('perfil_compra', {
                 v: __ppLang === 'en' ? defP.en : defP.es, n: defP.coste | 0,
               });
+            }
             }
           } else {
             this.rules.message = this._lockNombre(defP);
@@ -9568,9 +9672,19 @@ export class PingPongGame {
           if (!this._aspectoLibre('mesa', skin)) {
             // r85 · ECONOMÍA: bloqueado — con precio abre la TIENDA (compra
             // con monedas); sin precio repite el texto del hito.
+            // r180 · SIN MONEDAS SUFICIENTES NO ABRE LA TIENDA (dueño: «no
+            // debe dejarnos seleccionarlo») — sólo el mensaje de cuántas
+            // faltan; el candado grande sobre la celda lo anticipa.
             if (skin.coste) {
-              this._tiendaCompra = { tipo: 'mesa', id: skin.id };
-              this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+              const mon180 = ((this.stats && this.stats.data.monedas) || 0) | 0;
+              if ((skin.coste | 0) > mon180) {
+                this.rules.message = T('shop_falta', {
+                  n: Math.max(1, (skin.coste | 0) - mon180) });
+                this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
+              } else {
+                this._tiendaCompra = { tipo: 'mesa', id: skin.id };
+                this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+              }
             } else {
               this.rules.message = this._mesaLockTxt(skin.lock) || T('mesa_lock_hint');
               this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
@@ -9594,9 +9708,17 @@ export class PingPongGame {
           if (!this._aspectoLibre('bola', skB)) {
             // r85 · ECONOMÍA: bloqueado — con precio abre la TIENDA (compra
             // con monedas); sin precio repite el texto del hito.
+            // r180 · SIN MONEDAS SUFICIENTES NO ABRE LA TIENDA (dueño).
             if (skB.coste) {
-              this._tiendaCompra = { tipo: 'bola', id: skB.id };
-              this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+              const mon180 = ((this.stats && this.stats.data.monedas) || 0) | 0;
+              if ((skB.coste | 0) > mon180) {
+                this.rules.message = T('shop_falta', {
+                  n: Math.max(1, (skB.coste | 0) - mon180) });
+                this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
+              } else {
+                this._tiendaCompra = { tipo: 'bola', id: skB.id };
+                this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+              }
             } else {
               this.rules.message = this._mesaLockTxt(skB.lock) || T('mesa_lock_hint');
               this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
@@ -10581,6 +10703,13 @@ export class PingPongGame {
       btn('achdown', RX + RW - 64, 1252, 48, 48, '▼', false,
         undefined, undefined, 22);
       const ty0 = 994, ty1 = 1238;
+      // r180 · BARRA ARRASTRABLE (dueño: «las barras de scroll que sea
+      // arrastrables con el propio mando, al apuntar y arrastrar pulsando
+      // el gatillo como en el caso de los controles deslizadores»): el
+      // raíl es un rect slider — el case achtrack fija la fila AL PUNTO.
+      this._achScrollMax = Math.max(0, filasT - 2);
+      rects.push(this._mapRect({ x: RX + RW - 64, y: ty0, w: 48,
+        h: ty1 - ty0, id: 'achtrack', slider: true }));
       this._vestRR(c, RX + RW - 56, ty0, 32, ty1 - ty0, 16);
       c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
       const th = Math.max(44, (ty1 - ty0) * 2 / filasT);
@@ -10619,12 +10748,15 @@ export class PingPongGame {
     c.setTransform(1, 0, 0, 1, 0, 0);
     const pf = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
     const tab = this._peTab || 'nombre';
-    // r157 · 5ª pestaña DATOS: aquí vive «PERFIL Y DATOS» (salida de AJUSTES)
+    // r157 · 5ª pestaña DATOS + r180 · 6ª pestaña HALLS (dueño: «no
+    // encuentro donde está la configuración y compra de los Halls, igual
+    // se puede añadir dentro de Mi Perfil como una cartela más») — fila
+    // de 6 compacta (194 px, paso 210 — la sexta ya cabía con 244 no).
     [['nombre', T('perfil_nombre')], ['pais', T('perfil_pais')],
      ['avatar', T('perfil_avatar')], ['marco', T('perfil_marco')],
-     ['datos', T('perfil_datos')],
+     ['halls', T('perfil_halls')], ['datos', T('perfil_datos')],
     ].forEach((t, i) => {
-      btn('petab:' + t[0], x0 + i * 266, 300, 244, 58, t[1], tab === t[0],
+      btn('petab:' + t[0], x0 + i * 210, 300, 194, 58, t[1], tab === t[0],
         undefined, undefined, 22);
     });
     let y = 390;
@@ -10665,6 +10797,18 @@ export class PingPongGame {
         const cy = y + Math.floor(i / 3) * 272;
         const libre = this._perfilLibre(tab, it);
         const act = (tab === 'avatar' ? pf.avatar : pf.marco) === it.id;
+        // r180 · ECONOMÍA EN LA FICHA (dueño: «con las compras en general
+        // si no tenemos monedas suficientes debe mostrar encima del recurso
+        // un candado de bloqueo y no debe dejarnos seleccionarlo… si un
+        // recurso ya lo hemos comprado le pondremos un indicativo tipo
+        // marca de agua de COMPRADO»): sin monedas → velo + candado grande
+        // y el click NO arma la compra; comprado sin equipar → marca de
+        // agua verde inclinada.
+        const mon180 = ((this.stats && this.stats.data.monedas) || 0) | 0;
+        const sinMon = !libre && it.coste != null && (it.coste | 0) > mon180;
+        const hitoSin = !libre && it.coste == null;
+        const comprado = libre && !act && it.coste != null &&
+          this._comprado(tab, it.id);
         // r179 · CONTENEDOR CIRCULAR (dueño: «en lugar de rectángulos
         // contenedores que los propios contenedores sean zonas circulares
         // como el mockup, sólo que avatares y marcos se vean más grandes
@@ -10681,6 +10825,7 @@ export class PingPongGame {
         c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.fill();
         c.lineWidth = act ? 9 : 6;
         c.strokeStyle = act ? '#f5c842'
+          : (sinMon || hitoSin) ? 'rgba(150,160,175,0.5)'
           : (hovT ? '#ffffff' : 'rgba(53,196,255,0.55)');
         if (act) {
           c.shadowColor = 'rgba(245,200,66,0.55)'; c.shadowBlur = 18;
@@ -10695,10 +10840,25 @@ export class PingPongGame {
             sbRadioAvatarEnMarco(it.id, 94), pf.avatar);
           this._marcoDibuja(c, ccx, ccy, 94, it.id);
         }
+        // r180 · candado grande ENCIMA del recurso sin monedas (o por
+        // hito) — no se puede seleccionar hasta que alcance
+        if (sinMon || hitoSin) {
+          c.fillStyle = 'rgba(6,10,18,0.55)';
+          c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.fill();
+          PP_ICONS.candado(c, ccx, ccy - 6, 2.4);
+        } else if (comprado) {
+          // r180 · marca de agua «COMPRADO» sobre el poseído sin equipar
+          c.save();
+          c.translate(ccx, ccy + 38); c.rotate(-0.12);
+          c.font = '900 30px system-ui, sans-serif'; c.textAlign = 'center';
+          c.fillStyle = 'rgba(140,233,154,0.5)';
+          c.fillText(T('own_comprado'), 0, 0);
+          c.restore();
+        }
         c.fillStyle = act ? '#10131a' : '#cfe6ff';
         c.font = '700 22px system-ui, sans-serif'; c.textAlign = 'center';
         c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 228);
-        c.fillStyle = libre ? '#8ce99a' : '#f5c842';
+        c.fillStyle = libre ? '#8ce99a' : (sinMon ? '#ffa94d' : '#f5c842');
         c.font = '600 19px system-ui, sans-serif';
         c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
           : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 246);
@@ -10708,10 +10868,15 @@ export class PingPongGame {
       y = 390 + 3 * 272;
       if (filasT > 3) {
         const bx2 = x0 + 1080;
+        // r180 · BARRA ARRASTRABLE (mismo patrón de achtrack): el raíl es
+        // slider y el drag vertical fija la primera fila visible.
+        this._peScrollMax = Math.max(0, filasT - 3);
         btn('pescup', bx2, 400, 56, 56, '▲', false, undefined, undefined, 26);
         btn('pescdown', bx2, 1160, 56, 56, '▼', false,
           undefined, undefined, 26);
         const ty0 = 470, ty1 = 1150;
+        rects.push(this._mapRect({ x: bx2, y: ty0, w: 56,
+          h: ty1 - ty0, id: 'pesctrack', slider: true }));
         this._vestRR(c, bx2 + 12, ty0, 32, ty1 - ty0, 16);
         c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
         const th = Math.max(48, (ty1 - ty0) * 3 / filasT);
@@ -10719,6 +10884,86 @@ export class PingPongGame {
         this._vestRR(c, bx2 + 12, ty, 32, th, 16);
         c.fillStyle = '#35c8ff'; c.fill();
       }
+    } else if (tab === 'halls') {
+      // r180 · LA CARTUELA DE HALLS DENTRO DE MI PERFIL (dueño: «no
+      // encuentro donde está la configuración y compra de los Halls,
+      // igual se puede añadir dentro de Mi Perfil como una cartela más»):
+      // el MISMO catálogo HALL_VARIANTES del selector del vestíbulo con
+      // el frontal de cada salón — el click cae al cauce hallv/hall_var
+      // (aplica EN VIVO, se niega con candado por hito) y el activo dice
+      // EN USO. Celdas 600×244 en 2 columnas.
+      let hallAct = 'anfitrion';
+      try { hallAct = localStorage.getItem('pp_hallvar') || 'anfitrion'; }
+      catch (eHA) { /* LS bloqueado: queda el anfitrión */ }
+      HALL_VARIANTES.forEach((hv, i) => {
+        const hx = x0 + (i % 2) * 620, hy = y + Math.floor(i / 2) * 260;
+        const libreH = !hv.lock || this._mesaLibre(hv.lock);
+        const actH = hallAct === hv.id;
+        const idxH = rects.length;
+        rects.push(this._mapRect({ x: hx, y: hy, w: 600, h: 244,
+          id: 'hallv:' + hv.id }));
+        const hovH = this.menuHover.includes(idxH);
+        this._vestRR(c, hx, hy, 600, 244, 20);
+        c.fillStyle = actH ? 'rgba(245,200,66,0.16)' : 'rgba(10,16,28,0.8)';
+        c.fill();
+        c.strokeStyle = actH ? '#f5c842'
+          : (libreH ? (hovH ? '#ffffff' : 'rgba(53,196,255,0.55)')
+                    : 'rgba(150,160,175,0.5)');
+        c.lineWidth = actH ? 7 : 4;
+        c.stroke();
+        // el FRONTAL del salón (1849×864 → 300×140, ratio intacto)
+        const imgH = this._hallImg(hv.id,
+          (hv.base || 'assets/hall/') + 'frente.jpg');
+        if (imgH) c.drawImage(imgH, hx + 16, hy + 52, 300, 140);
+        else {
+          c.fillStyle = 'rgba(53,196,255,0.12)';
+          c.fillRect(hx + 16, hy + 52, 300, 140);
+        }
+        // los halls se desbloquean por HITOS: los bloqueados llevan velo
+        // + candado sobre la imagen (el cauce hall_var se niega solo)
+        if (!libreH) {
+          c.fillStyle = 'rgba(6,10,18,0.55)';
+          c.fillRect(hx + 16, hy + 52, 300, 140);
+          PP_ICONS.candado(c, hx + 166, hy + 116, 1.8);
+        }
+        c.fillStyle = '#ffffff';
+        let fNH = 28;
+        c.font = '800 ' + fNH + 'px system-ui, sans-serif';
+        while (fNH > 18 && c.measureText(T(hv.nameKey)).width > 252) {
+          fNH -= 2;
+          c.font = '800 ' + fNH + 'px system-ui, sans-serif';
+        }
+        c.textAlign = 'left';
+        c.fillText(T(hv.nameKey), hx + 336, hy + 74);
+        c.font = '700 18px system-ui, sans-serif';
+        if (actH) c.fillStyle = '#f5c842';
+        else if (libreH) c.fillStyle = '#8ce99a';
+        else c.fillStyle = '#9aa7b4';
+        // r180 · el texto del hito puede ser largo («10 victorias — o 6★
+        // de retos»): envuelto a 2 líneas dentro de la celda (max 248 px)
+        const stTxt = actH ? T('own_enuso')
+          : (libreH ? T('own_desbl') : this._mesaLockTxt(hv.lock) ||
+            T('mesa_lock_hint'));
+        const lsH = [''];
+        for (const w2 of stTxt.split(' ')) {
+          const cur = lsH[lsH.length - 1];
+          const cand = cur ? cur + ' ' + w2 : w2;
+          if (!cur || (c.measureText(cand).width <= 248 && lsH.length < 2)) {
+            lsH[lsH.length - 1] = cand;
+          } else lsH.push(w2);
+        }
+        lsH.slice(0, 2).forEach((ln, li) => {
+          c.fillText(ln, hx + 336, hy + 112 + li * 24);
+        });
+        if (hv.musica) {
+          c.fillStyle = '#9aa7b4';
+          c.font = '600 18px system-ui, sans-serif';
+          c.fillText('♪ ' + T('hall_musica'), hx + 336, hy + 168);
+        }
+      });
+      // r180 · el GUARDAR baja bajo las 3 filas de salones (antes pintaba
+      // SOBRE la primera fila — el y quedaba en 390)
+      y = 390 + 3 * 260;
     } else if (tab === 'datos') {
       // r157 · «PERFIL Y DATOS» SE MUDA AQUÍ (petición del dueño): la
       // categoría sale de AJUSTES y vive dentro de MI PERFIL › EDITAR —

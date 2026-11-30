@@ -10799,3 +10799,71 @@ por índice y saltaban el hit-test):
   fuente que dependía de la alineación (centrado vs izda) tiene que
   medirse contra el ARTE, no contra el rect del botón: el óvalo acaba
   donde acaba el arte.
+
+## 78 · r180 · 2026-11-30 — MARCADOR POR ALFA · SCROLL ARRASTRABLE · CANDADO/COMPRADO · HALLS EN EL PERFIL
+
+- MARCADOR DE ENTRENAMIENTO (dueño: «no está teniendo en cuenta el alfa
+  para el recorte», captura adjunta): el recorte r174 era una CAJA DURA
+  (118,104)-(1940,898) y el marco neón del PNG nuevo sobresale — medido
+  con PIL: el contenido alfa>8 llega a (75,163)-(2004,932) (1929×859).
+  FIX (c08, fondo.onload): una pasada getImageData → bbox del alfa →
+  repeat/offset de la textura + PlaneGeometry RECREADA a la escala r174
+  (k = 2.30135/1822 m/px) — el plano pasa de 2.30135×1.00259 a
+  2.439×1.085 m y el neón completo entra sin cortes (verificado EN VIVO:
+  scene.getObjectByName('ppTrainMarcador') → 2.439/1.085 · rep
+  0.9429/0.8389 · off 0.0366/0.0879). try/catch por canvas contaminado.
+- BANDERAS EN LAS CARTELAS DE ÁREA (dueño: «saque, altura, ritmo etc.»):
+  VERIFICACIÓN EXHAUSTIVA — las 14 páginas del menú forzadas a mano
+  (main/multi/champs/perfil/opts/hallpick/jugar/entrena/train/trainext/
+  trainarea/perfil_edit/petab/carrera): langs=[] en TODAS + los 6 artes
+  Entrea/btn_*.png sin rojos horneados (solo el azul del propio botón).
+  El canvas está limpio desde r179; si el dueño aún las ve, el Service
+  Worker de su dispositivo sirve la 3.6.258 cacheada — la nueva versión
+  la reemplaza al reabrir. (La portada web conserva ESPAÑOL/ENGLISH del
+  DOM: no es una cartela y es el selector previo al juego.)
+- BARRAS DE SCROLL ARRASTRABLES (dueño: «arrastrables con el propio
+  mando, al apuntar y arrastrar pulsando el gatillo como los controles
+  deslizadores»): los dos raíles (EDITAR PERFIL y LOGROS de la ficha)
+  son rects slider (pesctrack/achtrack, slider: true) + case nuevo que
+  fija la fila AL PUNTO (fracción VERTICAL — _menuSliderFrac mide la x,
+  el raíl es vertical) + rama en _menuDragUpdate para el arrastre en
+  vivo (mecánica r98). Los pintores publican _peScrollMax/_achScrollMax.
+  Probe: clic al 50 % del raíl → fila 3 + _menuDrag armado ✓.
+- COMPRAS (dueño: «si no tenemos monedas suficientes, candado ENCIMA del
+  recurso y no debe dejarnos seleccionarlo; comprado → marca de agua
+  COMPRADO»): fichas de avatares/marcos — sin monedas → velo + candado
+  grande (PP_ICONS.candado 2.4) + anillo gris + precio naranja y el case
+  pavatar/pmarco responde SOLO con «Te faltan N monedas» sin armar la
+  compra; poseído sin equipar → «COMPRADO» verde inclinado (claves
+  own_comprado ES/OWNED EN). Celdas del grid (mesas/bolas): candado
+  grande sobre la celda cuando precio > monedas y el despachador
+  mesaskin/bolaskin no abre la TIENDA; comprado no activo → etiqueta
+  COMPRADO. Halls sin cambio (se desbloquean por hitos, ya se niegan).
+- HALLS EN MI PERFIL (dueño: «no encuentro dónde está la configuración
+  y compra de los Halls, igual se puede añadir dentro de Mi Perfil como
+  una cartela más»): 6ª pestaña HALLS en EDITAR PERFIL (fila de 6
+  compacta 194 px/paso 210 — con 244 la sexta no cabía): las 6 variantes
+  de HALL_VARIANTES con el FRONTAL real (frente.jpg via _hallImg con
+  caché + repintado al llegar), el estado EN USO (oro) / DESBLOQUEADO
+  (verde) / velo+candado+el texto del hito (wrap a 2 líneas, fs 18 —
+  «10 victorias — o 6★ de retos» desbordaba), ♪ música ambiental, título
+  con techo (OBSERVATORIO ESTELAR rebasaba la celda) y el GUARDAR bajo
+  las 3 filas (pintaba SOBRE la primera: el y seguía en 390). El click
+  cae al cauce hallv/hall_var ya existente (aplica en vivo, se niega por
+  hito) — el selector del vestíbulo sigue intacto.
+- ENTORNO: el disco se LLENÓ (9.9G/100 %) con los ZIPs de 4 releases +
+  staging — borrados los ZIPs v36256-258 (publicados en GitHub) y los
+  staging (el build regenera): 2.3 GB libres. El deploy detectó el sello
+  3.6.259 porque empaqueta desde git HEAD — el commit de r180 va antes.
+- QA: probe_r178 con sección E180 (track 680 px · clic al 50 % → fila 3
+  y drag armado · compra sin monedas NO arma («Te faltan 250 monedas») ·
+  doble toque compra y equipa · watermark verde 721 px · 6 salones con
+  hallv:*) + r177/r175/r174 re-anclados al recorte por alfa (plano
+  2.439×1.085 ±0.02 · rep/off del bbox) + boot exit 0 + qa_version 31/31
+  (3.6.260-SDK6) + qa_rendimiento 16/16 (presupuesto 2.872.144 →
+  2.886.183). Reg visual: candados con 0 monedas ✓ · COMPRADO sobre El
+  As ✓ · Halls con los 6 frontales ✓.
+- LECCIÓN r180: una caja dura de recorte (r174) se queda pequeña en
+  cuanto el ARTE cambia — el recorte de un PNG con alfa se calcula del
+  ALFA, no de coordenadas congeladas; y un y compartido entre pestañas
+  (el GUARDAR) hay que actualizarlo EN CADA rama del tab.

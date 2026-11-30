@@ -318,44 +318,43 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(700)
 
     # ---------- F · AVATAR GRANDE DE LA FICHA: el marco ENVUELVE ----------
-    # (r176 · el chip pequeño pasó a AVATAR GRANDE r 270 en (1472, 692):
+    # (r177 · el avatar grande de la ficha v2 vive en (1472, 560) a r 260:
     #  mismo encaje r175 — busto al radio del hueco y dibujado ANTES del
-    #  anillo. Muestreo a r 240: la banda de oro es visible; con el orden
-    #  viejo saldría el busto.)
+    #  anillo. Muestreo a r 230: la banda de oro es visible.)
     chip = pg.evaluate('''() => { const g = window.__PP_GAME;
       const c = g.menuCanvas.getContext('2d');
       const W = g.menuCanvas.width;
       let izq = -1;
-      for (const yy of [691, 692, 693]) {
-        const fila = c.getImageData(1200, yy, W - 1200, 1).data;
+      for (const yy of [552, 560, 568]) {
+        const fila = c.getImageData(1150, yy, W - 1150, 1).data;
         let run = 0;
-        for (let x = 0; x < W - 1200; x++) {
+        for (let x = 0; x < W - 1150; x++) {
           const k = x * 4;
           if (fila[k + 3] > 200 && fila[k] > 140 && fila[k + 1] > 90 &&
               fila[k + 2] < 180) {
             run++;
-            if (run >= 3) { izq = 1200 + x - 2; break; }
+            if (run >= 3) { izq = 1150 + x - 2; break; }
           } else run = 0;
         }
         if (izq >= 0) break;
       }
       if (izq < 0) return { izq };
-      const cx = izq + 270;   // radio exterior del anillo grande
+      const cx = izq + 260;   // radio exterior del anillo grande
       const p = (rr) => {
-        const d = c.getImageData(cx + rr, 692, 1, 1).data;
+        const d = c.getImageData(cx + rr, 560, 1, 1).data;
         return [d[3], d[0], d[1], d[2]];
       };
-      return { izq, cx, banda: p(240), banda2: p(255), hueco: p(150) }; }''')
+      return { izq, cx, banda: p(230), banda2: p(248), hueco: p(140) }; }''')
     print('F avatar grande:', chip)
     if chip['izq'] is None or chip['izq'] < 0:
         MAL.append('no encuentro el anillo de oro del avatar grande')
     else:
         bd = chip['banda']
         if not bd or bd[0] < 200:
-            MAL.append('la banda del anillo no se pinta a r 240: %s' % bd)
+            MAL.append('la banda del anillo no se pinta a r 230: %s' % bd)
         elif bd[1] < 130:
             MAL.append('el busto sigue TAPANDO la banda del anillo '
-                       '(píxel oscuro %s a r 240)' % bd)
+                       '(píxel oscuro %s a r 230)' % bd)
 
     # ---------- E (continúa): perfil_edit con el arte ----------
     tienda = pg.evaluate('''() => { const g = window.__PP_GAME;

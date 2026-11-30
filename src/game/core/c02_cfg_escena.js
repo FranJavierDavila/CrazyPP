@@ -1116,6 +1116,11 @@ export const CONFIG_UI_TEMAS = {
           lados: ['C'],
           fondo: 'Main/fondo.png',
           tituloKey: 'hub_jugar',
+          // r177 · rótulos de los botones ALINEADOS A LA IZQUIERDA como en
+          // el Main (misma pasada r174) — y alineaMin 240 para que la x
+          // común quede MÁS ALLÁ de los iconos del arte (a 190 los pisaba).
+          alinea: 'izda',
+          alineaMin: 240,
           // r165 · ATRÁS con el ARTE DEL DUEÑO (btn_volver.png + _on;
           // gemelas _en idénticas por la convención r161): sustituye al
           // medallón pintado, que queda como fallback si el arte no llega

@@ -2292,6 +2292,30 @@ export class PingPongGame {
     this.padEN = new Image();
     this.padEN.onload = () => { if (this.menuOpen) this.drawMenu(); };
     this.padEN.src = (document.getElementById('padEn') || {}).src || '';
+    // r177 · ARTE DEL DUEÑO: botón VOLVER (banner pala+marco dorado,
+    // 300×128 — vive en el tema y lo comparten concha y cartelas) y los
+    // 7 iconos de la ficha MI PERFIL (assets/ui/iconos/). Cada carga
+    // repinta el menú; los pintores caen a procedural si algo no llega.
+    this._icoArt = {};
+    {
+      const arte177 = {
+        perfil: 'assets/ui/iconos/ico_perfil.png',
+        monedas: 'assets/ui/iconos/ico_monedas.png',
+        xp: 'assets/ui/iconos/ico_XP.png',
+        partidos: 'assets/ui/iconos/ico_partidos.png',
+        victorias: 'assets/ui/iconos/ico_victorias.png',
+        racha: 'assets/ui/iconos/ico_racha.png',
+        logros: 'assets/ui/iconos/ico_logros.png',
+        volver: 'assets/ui/UI_Default/Jugar/btn_volver.png',
+        volverOn: 'assets/ui/UI_Default/Jugar/btn_volver_on.png',
+      };
+      for (const [k177, f177] of Object.entries(arte177)) {
+        const im177 = new Image();
+        im177.onload = () => { if (this.menuOpen) this.drawMenu(); };
+        im177.src = f177;
+        this._icoArt[k177] = im177;
+      }
+    }
 
     // UN HAZ LÁSER y UN cursor POR MANDO: cualquiera de los dos puede
     // apuntar (el de la pala incluido) y el hover es independiente por mano.
@@ -4346,6 +4370,30 @@ export class PingPongGame {
    *  pisar a otros botones»), idiomas y sello en la R si está montada (o
    *  en la C si la página es de una sola panela). Los painters legados
    *  siguen llamando drawMenuHeader: llamada idempotente (bandera). */
+  /** r177 · BOTÓN VOLVER del dueño: banner dorado (pala + flecha) con el
+   *  texto DENTRO del hueco derecho del arte (300×128 nativo, aspecto
+   *  intacto). Lo pintan la concha (todas las páginas de secciones) y
+   *  las cartelas de tema (def.atras) — un solo helper, un solo botón.
+   *  Devuelve el ANCHO dibujado (el hit crece a él) o null si el arte
+   *  no llegó (el llamador usa su fallback de siempre). */
+  _btnVolverDibuja(c, x, y, h, hovered) {
+    const A2 = this._icoArt || {};
+    const imN = A2.volver, imOn = A2.volverOn;
+    const okN = imN && imN.complete && imN.naturalWidth;
+    const okOn = imOn && imOn.complete && imOn.naturalWidth;
+    const im = (hovered && okOn) ? imOn : okN ? imN : null;
+    if (!im) return null;
+    const w = Math.round(h * im.width / Math.max(1, im.height));
+    c.drawImage(im, x, y, w, h);
+    c.fillStyle = '#ffffff';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = `800 ${Math.round(h * 0.33)}px system-ui, sans-serif`;
+    c.fillText(this._uiCase(T('btn_back')), x + w * 0.64, y + h / 2 + 1);
+    c.textAlign = 'left';
+    return w;
+  }
+
   drawMenuConcha(rects) {
     const c = this.menuCanvas.getContext('2d');
     const CM = CONFIG_MENUS, CS = CONFIG_SECCIONES;
@@ -4430,21 +4478,35 @@ export class PingPongGame {
     {
       const bx = pC.x + 36, by = 36, bw = 250, bh = 84;
       const hovered = this.menuHover.includes(rects.length);
-      // r139 · ATRÁS como barra neón (mockup: botones de cristal azul)
-      this._vestBarraNeon(c, bx, by, bw, bh, 24, false, hovered);
-      this._vestMedallion(c, bx + 50, by + bh / 2, 30, 'atras');
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillStyle = '#ffffff';
-      c.font = '800 32px system-ui, sans-serif';
-      c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
-      rects.push({ x: bx - 6, y: by - 4, w: bw + 12, h: bh + 8,
+      // r177 · VOLVER = el BANNER del dueño (pala + marco dorado) con el
+      // texto DENTRO (petición: «el icono de la pala para volver que
+      // tenga a su lado el texto volver») — sustituye al medallón
+      // 'atras' (el «otro icono anterior») en TODAS las cartelas, que
+      // comparten esta concha. Fallback = barra neón de r139.
+      const vw = this._btnVolverDibuja(c, bx, by, bh, hovered);
+      if (vw == null) {
+        this._vestBarraNeon(c, bx, by, bw, bh, 24, false, hovered);
+        this._vestMedallion(c, bx + 50, by + bh / 2, 30, 'atras');
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillStyle = '#ffffff';
+        c.font = '800 32px system-ui, sans-serif';
+        c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
+      }
+      rects.push({ x: bx - 6, y: by - 4, w: (vw || bw) + 12, h: bh + 8,
         id: sh.volver });
       // TÍTULO con medallón a la derecha del ATRÁS (los PROMPTS pintan el
       // suyo grande y centrado: la concha no lo duplica)
       if (!esPrompt) {
-        const tx = bx + bw + 34;
-        this._vestMedallion(c, tx + 48, by + bh / 2, 46, sh.icono);
+        const tx = bx + (vw || bw) + 34;
+        const imP177 = this._icoArt && this._icoArt.perfil;
+        if (sh.icono === 'usuario' && imP177 && imP177.complete &&
+            imP177.naturalWidth) {
+          // r177 · el icono del título de MI PERFIL es ARTE del dueño
+          c.drawImage(imP177, tx, by + 2, 80, 80);
+        } else {
+          this._vestMedallion(c, tx + 48, by + bh / 2, 46, sh.icono);
+        }
         let tit = sh.tituloKey ? T(sh.tituloKey) : '';
         // r70 · títulos DINÁMICOS de las páginas nuevas (dato `dinámico`)
         if (sh.dinamico === 'champ' && this._champSel) {
@@ -5026,7 +5088,12 @@ export class PingPongGame {
           (txI2 + b.w - 30) / 2 - c.measureText(lbl2).width / 2);
       }
       c.font = '800 34px system-ui, sans-serif';   // restaura la del resto
-      izdaX = isFinite(mn) ? Math.max(mn, 60) : null;
+      // r177 · alineaMin (dato de la cartela): la x común no puede caer
+      // SOBRE los iconos del arte (en Jugar el rótulo más largo centrado
+      // empezaba a 190 y pisaba el icono) — el dueño pide alineado a la
+      // izquierda PERO sin tapar el icono; Main no declara alineaMin y
+      // queda exactamente como la congeló r175.
+      izdaX = isFinite(mn) ? Math.max(mn, def.alineaMin || 0) : null;
     }
     for (const b of def.botones || []) {
       const bi = this._uiK(b.img);
@@ -5090,23 +5157,28 @@ export class PingPongGame {
       const hovA = this.menuHover.includes(rects.length);
       const kA = A.img ? this._uiK(A.img) : null;
       const imA = kA && im(kA);
-      const imAon = kA && im(kA + '_on');
-      if (imA) {
-        const wV = Math.round(A.d * imA.width / Math.max(1, imA.height));
-        c.drawImage((hovA && imAon) || imA,
-          ox + A.x + A.d / 2 - wV / 2, A.y, wV, A.d);
-      } else {
-        if (hovA) {
-          c.save();
-          c.shadowColor = 'rgba(255,210,87,0.85)';
-          c.shadowBlur = 16;
+      // r177 · el texto «Volver» vive DENTRO del banner del dueño (el
+      // arte nuevo 300×128 trae el hueco a la derecha de la pala); el
+      // helper es el MISMO de la concha y el hit crece al ancho real.
+      const wA = this._btnVolverDibuja(c, ox + A.x, A.y, A.d, hovA);
+      if (wA == null) {
+        if (imA) {
+          const wV = Math.round(A.d * imA.width / Math.max(1, imA.height));
+          c.drawImage((hovA && im(kA + '_on')) || imA,
+            ox + A.x + A.d / 2 - wV / 2, A.y, wV, A.d);
+        } else {
+          if (hovA) {
+            c.save();
+            c.shadowColor = 'rgba(255,210,87,0.85)';
+            c.shadowBlur = 16;
+          }
+          this._vestMedallion(c, ox + A.x + A.d / 2, A.y + A.d / 2, A.d / 2,
+            'atras');
+          if (hovA) c.restore();
         }
-        this._vestMedallion(c, ox + A.x + A.d / 2, A.y + A.d / 2, A.d / 2,
-          'atras');
-        if (hovA) c.restore();
       }
-      rects.push(this._mapRect({ x: ox + A.x, y: A.y, w: A.d, h: A.d,
-        id: A.id || 'page:main' }));
+      rects.push(this._mapRect({ x: ox + A.x, y: A.y,
+        w: wA || A.d, h: A.d, id: A.id || 'page:main' }));
     }
     // r170 · BLOQUES DE LA ESCALERA: después del fondo/título/volver,
     // la cartela Escalera viste sus 5 carreras con estado vivo.
@@ -10346,125 +10418,143 @@ export class PingPongGame {
     // fr=siempre 1 (barra SIEMPRE llena) y la cifra «a / a2-a1 XP»
     // imprimía «2840 / -51990 XP». La barra y el número ya no mienten.
     const rg = rangoDeElo(d.elo || 1000);
-    // r176 · REDISEÑO DE LA FICHA (mock del dueño): barra de título (la
-    // concha ya pinta icono usuario + «Mi Perfil»), avatar+marco GRANDE a
-    // la izquierda, columna derecha en 4 paneles (bandera+nombre · nivel
-    // con barra XP · rango con medalla · fila de 3 stats con icono) y fila
-    // inferior de medallones de logros + botón EDITAR PERFIL con lápiz.
-    // Los huecos del arte futuro (medalla de rango, trofeos, llama,
-    // medallones) miden HOY lo que medirá el PNG del dueño: se pintan
-    // procedural a ese tamaño y el arte caerá en el mismo sitio.
+    // r177 · FICHA MI PERFIL v2 (2.º mock del dueño): el RANGO baja a la
+    // columna izquierda bajo el avatar (sigue siendo el botón wrl:open —
+    // el ranking mundial vive SOLO en esta ficha), EDITAR PERFIL abajo-
+    // izquierda y la derecha pasa a 4 paneles: bandera+nombre+monedas ·
+    // nivel+barra XP+estrella · stats con icono · PANEL DE LOGROS con la
+    // rejilla 2×3 (los 6 del catálogo, que ahora se ven TODOS). Los 7
+    // huecos de icono son ARTE del dueño (ico_*.png): si un PNG no llega,
+    // cada hueco cae a su pintor procedural de r176.
     const panel = (px, py, pw, ph) => {
       this._vestRR(c, px, py, pw, ph, 18);
       c.fillStyle = 'rgba(10,18,38,0.55)'; c.fill();
       c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2; c.stroke();
     };
+    const arte = (k, cx, cy, tam) => {
+      const im = this._icoArt && this._icoArt[k];
+      if (im && im.complete && im.naturalWidth) {
+        c.drawImage(im, cx - tam / 2, cy - tam / 2, tam, tam);
+        return true;
+      }
+      return false;
+    };
     const RX = x0 + 600, RW = W - 600;   // columna derecha (712 px)
-    // ── izquierda · avatar+marco GRANDE (el anillo envuelve al busto, r175)
-    this._avatarDibuja(c, x0 + 280, 692,
-      sbRadioAvatarEnMarco(pf.marco, 270), pf.avatar);
-    this._marcoDibuja(c, x0 + 280, 692, 270, pf.marco);
-    // ── panel 1 · bandera + nombre (el nombre se encoge si no cabe) —
-    // monedas como chip discreto a la derecha (el mock no les da fila)
-    panel(RX, 300, RW, 150);
-    this._banderaDibuja(c, RX + 30, 350, 76, 50, pf.pais);
+    // ── izquierda · avatar+marco GRANDE (el anillo envuelve al busto)
+    this._avatarDibuja(c, x0 + 280, 560,
+      sbRadioAvatarEnMarco(pf.marco, 260), pf.avatar);
+    this._marcoDibuja(c, x0 + 280, 560, 260, pf.marco);
+    // ── rango (el panel entero abre el ranking mundial)
+    btn('wrl:open', x0, 850, 560, 160, '', false, undefined, undefined, 20);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillStyle = rg.col; c.beginPath();
+    c.arc(x0 + 110, 930, 70, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath();
+    c.arc(x0 + 110, 930, 50, 0, Math.PI * 2); c.fill();
+    c.fillStyle = rg.col; c.font = '800 58px system-ui, sans-serif';
+    c.textAlign = 'center'; c.fillText('★', x0 + 110, 950);
+    c.textAlign = 'left';
+    c.fillStyle = '#9aa7b4'; c.font = '600 26px system-ui, sans-serif';
+    c.fillText(T('perfil_rango'), x0 + 205, 902);
+    c.fillStyle = '#ffd257'; c.font = '800 46px system-ui, sans-serif';
+    c.fillText(__ppLang === 'en' ? rg.en : rg.es, x0 + 205, 952);
+    c.fillStyle = '#6b7a8a'; c.font = '600 20px system-ui, sans-serif';
+    c.fillText('ELO ' + Math.round(d.elo || 1000), x0 + 205, 988);
+    // ── editar perfil (lápiz + texto) abajo-izquierda
+    btn('page:perfil_edit', x0 + 30, 1060, 500, 118,
+      T('perfil_editar'), false, undefined, undefined, 32);
+    c.fillStyle = '#cfe6ff'; c.font = '700 30px system-ui, sans-serif';
+    c.fillText('✎', x0 + 68, 1119);
+    // ── panel 1 · bandera + nombre + monedas (ARTE pila de monedas)
+    panel(RX, 280, RW, 140);
+    this._banderaDibuja(c, RX + 30, 325, 76, 50, pf.pais);
     c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    let fsN = 56;
+    let fsN = 54;
     c.font = `900 ${fsN}px system-ui, sans-serif`;
-    while (fsN > 30 && c.measureText(nm).width > RW - 280) {
+    while (fsN > 30 && c.measureText(nm).width > RW - 320) {
       fsN -= 4;
       c.font = `900 ${fsN}px system-ui, sans-serif`;
     }
-    c.fillText(nm, RX + 140, 395);
-    c.fillStyle = '#f5c842'; c.beginPath();
-    c.arc(RX + RW - 56, 375, 16, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#10131a'; c.font = '800 17px system-ui, sans-serif';
-    c.textAlign = 'center'; c.fillText('m', RX + RW - 56, 381);
+    c.fillText(nm, RX + 140, 368);
     c.fillStyle = '#f5c842'; c.font = '800 26px system-ui, sans-serif';
     c.textAlign = 'right';
-    c.fillText(String(d.monedas | 0), RX + RW - 84, 384);
-    // ── panel 2 · nivel + barra XP (cian con glow del mock, cifra derecha)
-    panel(RX, 470, RW, 230);
+    c.fillText(String(d.monedas | 0), RX + RW - 104, 388);
+    if (!arte('monedas', RX + RW - 62, 350, 60)) {
+      c.fillStyle = '#f5c842'; c.beginPath();
+      c.arc(RX + RW - 62, 350, 16, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#10131a'; c.font = '800 17px system-ui, sans-serif';
+      c.textAlign = 'center'; c.fillText('m', RX + RW - 62, 356);
+      c.textAlign = 'right';
+    }
+    // ── panel 2 · nivel + barra XP cian + cifra + estrella XP (ARTE)
+    panel(RX, 440, RW, 200);
     c.textAlign = 'left';
     c.fillStyle = '#ffd257'; c.font = '800 34px system-ui, sans-serif';
-    c.fillText(T('perfil_nivel') + ' ' + nv, RX + 30, 528);
-    this._vestRR(c, RX + 30, 560, RW - 60, 28, 14);
+    c.fillText(T('perfil_nivel') + ' ' + nv, RX + 30, 498);
+    this._vestRR(c, RX + 30, 530, RW - 60, 26, 13);
     c.fillStyle = 'rgba(255,255,255,0.14)'; c.fill();
     if (fr > 0) {
       c.save();
       c.shadowColor = 'rgba(53,196,255,0.65)'; c.shadowBlur = 16;
-      this._vestRR(c, RX + 30, 560, Math.max(16, (RW - 60) * fr), 28, 14);
+      this._vestRR(c, RX + 30, 530, Math.max(16, (RW - 60) * fr), 26, 13);
       c.fillStyle = '#35c8ff'; c.fill();
       c.restore();
     }
     c.fillStyle = '#7dd7ff'; c.font = '700 24px system-ui, sans-serif';
     c.textAlign = 'right';
     c.fillText(T('perfil_xp_txt', { a: Math.max(0, xp - a1) | 0, b: a2 }),
-      RX + RW - 30, 662);
-    // ── panel 3 · rango: el PANEL COMPLETO es el botón del ranking mundial
-    // (el rango sale del ELO y el mock no lleva botón aparte — sin nueva
-    // puerta, wrl:open sigue viviendo SOLO en esta ficha)
-    btn('wrl:open', RX, 720, RW, 195, '', false, undefined, undefined, 20);
-    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.fillStyle = rg.col; c.beginPath();
-    c.arc(RX + 112, 818, 62, 0, Math.PI * 2); c.fill();
-    c.fillStyle = '#ffffff'; c.beginPath();
-    c.arc(RX + 112, 818, 44, 0, Math.PI * 2); c.fill();
-    c.fillStyle = rg.col; c.font = '800 52px system-ui, sans-serif';
-    c.textAlign = 'center'; c.fillText('★', RX + 112, 836);
-    c.textAlign = 'left';
-    c.fillStyle = '#9aa7b4'; c.font = '600 26px system-ui, sans-serif';
-    c.fillText(T('perfil_rango'), RX + 208, 792);
-    c.fillStyle = '#ffd257'; c.font = '800 48px system-ui, sans-serif';
-    c.fillText(__ppLang === 'en' ? rg.en : rg.es, RX + 208, 850);
-    c.fillStyle = '#6b7a8a'; c.font = '600 20px system-ui, sans-serif';
-    c.fillText('ELO ' + Math.round(d.elo || 1000), RX + 208, 888);
-    // ── fila 4 · stats con icono (trofeo·trofeo·llama del mock — arte del
-    // dueño después: mismo hueco, mismo tamaño)
+      RX + RW - 100, 620);
+    arte('xp', RX + RW - 52, 606, 64);
+    // ── fila de stats con ARTE (palas cruzadas · laurel · corredor llamas)
     const st = [
-      [PP_ICONS.champ, T('perfil_partidos'), String((d.won | 0) + (d.lost | 0))],
-      [PP_ICONS.champ, T('perfil_victorias'),
+      ['partidos', PP_ICONS.champ, T('perfil_partidos'),
+        String((d.won | 0) + (d.lost | 0))],
+      ['victorias', PP_ICONS.champ, T('perfil_victorias'),
         ((d.won | 0) + (d.lost | 0)) > 0
           ? Math.round(100 * (d.won | 0) / ((d.won | 0) + (d.lost | 0))) + '%'
           : '0%'],
-      [PP_ICONS.surv, T('perfil_racha'), String(d.streak | 0)],
+      ['racha', PP_ICONS.surv, T('perfil_racha'), String(d.streak | 0)],
     ];
     const cw = (RW - 40) / 3;
     st.forEach((s, i) => {
       const sx = RX + i * (cw + 20);
-      panel(sx, 935, cw, 150);
-      s[0](c, sx + 52, 1010);
-      c.fillStyle = '#ffffff'; c.font = '900 44px system-ui, sans-serif';
+      panel(sx, 660, cw, 140);
+      if (!arte(s[0], sx + 52, 730, 64)) s[1](c, sx + 52, 730);
+      c.fillStyle = '#ffffff'; c.font = '900 42px system-ui, sans-serif';
       c.textAlign = 'left';
-      c.fillText(s[2], sx + 100, 1022);
+      c.fillText(s[3], sx + 95, 742);
       c.fillStyle = '#9aa7b4'; c.font = '600 21px system-ui, sans-serif';
-      c.fillText(s[1], sx + 100, 1060);
+      c.fillText(s[2], sx + 95, 780);
     });
-    // ── fila inferior · 4 medallones de logros (los primeros del catálogo,
-    // encendidos si están conseguidos) + «+N» si hay más + EDITAR PERFIL
-    ACHIEVEMENTS.slice(0, 4).forEach((a, i) => {
-      const bx = x0 + 86 + i * 152;
+    // ── panel LOGROS: cabecera con el cofre del dueño + rejilla 2×3 con
+    // LOS 6 del catálogo (aro oro si conseguido, gris al 32% si no)
+    panel(RX, 820, RW, 480);
+    if (!arte('logros', RX + 58, 868, 56)) {
+      c.fillStyle = '#f5c842'; c.font = '700 40px system-ui, sans-serif';
+      c.textAlign = 'center'; c.fillText('🏆', RX + 58, 882);
+      c.textAlign = 'left';
+    }
+    c.fillStyle = '#ffffff'; c.font = '800 34px system-ui, sans-serif';
+    c.textAlign = 'left';
+    c.fillText(T('wrl_col_logros'), RX + 100, 880);
+    c.strokeStyle = 'rgba(53,196,255,0.75)'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(RX + 20, 912);
+    c.lineTo(RX + RW - 20, 912); c.stroke();
+    ACHIEVEMENTS.slice(0, 6).forEach((a, i) => {
+      const bx = RX + 130 + (i % 3) * 226;
+      const by = 1010 + Math.floor(i / 3) * 150;
       const ok = !!(d.ach && d.ach[a.key]);
       c.globalAlpha = ok ? 1 : 0.32;
       c.lineWidth = 7;
       c.strokeStyle = ok ? '#f5c842' : '#3b4654';
       c.fillStyle = 'rgba(16,19,26,0.85)';
-      c.beginPath(); c.arc(bx, 1185, 64, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(bx, 1185, 64, 0, Math.PI * 2); c.stroke();
+      c.beginPath(); c.arc(bx, by, 52, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(bx, by, 52, 0, Math.PI * 2); c.stroke();
       c.fillStyle = ok ? '#f5c842' : '#3b4654';
-      c.font = '700 46px system-ui, sans-serif'; c.textAlign = 'center';
-      c.fillText(a.emoji, bx, 1201);
+      c.font = '700 42px system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillText(a.emoji, bx, by + 14);
       c.globalAlpha = 1;
     });
-    if (ACHIEVEMENTS.length > 4) {
-      c.fillStyle = '#f5c842'; c.font = '800 32px system-ui, sans-serif';
-      c.textAlign = 'left';
-      c.fillText('+' + (ACHIEVEMENTS.length - 4), x0 + 86 + 4 * 152, 1197);
-    }
-    btn('page:perfil_edit', x0 + W - 430, 1112, 430, 118,
-      T('perfil_editar'), false, undefined, undefined, 34);
-    c.fillStyle = '#cfe6ff'; c.font = '700 32px system-ui, sans-serif';
-    c.fillText('✎', x0 + W - 430 + 36, 1173);
     c.restore();
   }
 

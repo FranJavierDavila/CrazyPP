@@ -10591,3 +10591,70 @@ por índice y saltaban el hit-test):
   nunca la barra. Y un presupuesto de tamaño es una cuenta pendiente,
   no una valla: si el crecimiento es contenido legítimo (catálogo del
   dueño), se sella el nuevo baseline y se escribe por qué.
+
+## 75 · r177 · 2026-11-30 — VOLVER = BANNER CON TEXTO (adiós icono anterior) · FICHA MI PERFIL v2 CON EL ARTE · JUGAR ALINEADO
+
+- VOLVER (encargo: «el icono de la pala para volver que tenga a su lado
+  el texto volver... usad ese botón para cualquier cartela donde tengamos
+  que volver; tenemos otro icono anterior que sustituir»): el BANNER del
+  dueño (btn_volver.png 300×128 — pala + flecha en marco dorado con el
+  hueco para el texto) sustituye al medallón 'atras' (el «otro icono
+  anterior», única aparición en la concha) en la CONCHA — que comparten
+  TODAS las páginas de secciones — y en las cartelas de tema
+  (def.atras: Jugar + las que lo declaren). Nuevo helper
+  _btnVolverDibuja (un solo pintor para concha y cartelas): arte con
+  aspecto nativo intacto + texto DENTRO del hueco derecho
+  (_uiCase(T('btn_back')) → «Volver»/«Back»), estado _on al apuntar y
+  hit que crece al ancho real del banner (66 → 155 px en las cartelas).
+  Fallbacks en cascada: arte del cargador → arte del tema → barra neón +
+  medallón 'atras' de r139. Las gemelas _en del tema se igualan al
+  banner (el texto ahora lo pinta T(), el arte no lleva idioma).
+- FICHA MI PERFIL v2 (2.º mock del dueño): el RANGO baja a la columna
+  IZQUIERDA bajo el avatar (medalla r 70 + «Rango actual» + nombre oro +
+  ELO — sigue siendo el botón wrl:open, el ranking mundial vive SOLO
+  aquí), EDITAR PERFIL abajo-izquierda (500×118 con lápiz) y la derecha
+  en 4 paneles: bandera+nombre+monedas (ARTE pila ico_monedas) · nivel +
+  barra XP + cifra + estrella (ARTE ico_XP) · stats con ARTE
+  (ico_partidos palas cruzadas · ico_victorias laurel · ico_racha
+  corredor en llamas) · PANEL DE LOGROS con cabecera (ARTE cofre
+  ico_logros + T('wrl_col_logros')) + separador cian + rejilla 2×3 con
+  LOS 6 del catálogo (aro oro conseguido / gris al 32% — ya no se
+  esconden 2 tras un «+2»). Los 7 iconos (256×256) viven en
+  assets/ui/iconos/ y carga el juego con repintado (this._icoArt); cada
+  hueco cae a su pintor procedural de r176 si un PNG no llega.
+- JUGAR ALINEADO (encargo: «los textos de los botones de la cartela
+  Jugar alineados a la izquierda como hicimos con los del Main»): la
+  pasada r174 ya era DATA-DRIVEN (def.alinea 'izda') — activada en la
+  def de la cartela Jugar. PERO la x común (del rótulo más largo
+  centrado, 190) caía SOBRE los iconos del arte (captura: «1ugar contra
+  la máquina» pisando la pala): nuevo dato def.alineaMin (240 en Jugar)
+  que fija el suelo de la x común; Main no lo declara y queda EXACTO
+  como lo congeló r175 (rótulos a 2176±0 — probe D verde).
+- ARTE: btn_volver/_on/_en/_on_en sobrescritos en el tema
+  (UI_Default/Jugar/, el mismo que usan las cartelas desde r165) y 7
+  ico_*.png nuevos en assets/ui/iconos/. El icono del título de MI
+  PERFIL también es ARTE (ico_perfil sustituye al medallón 'usuario'
+  de la concha cuando la página es perfil).
+- QA: probe_r177 nuevo (A concha: banner oro + «Volver» blanco dentro ·
+  B ficha v2: anillo a 1211±14, banda a r 230, busto claro, medalla
+  #ff5a2a + centro blanco, rango+ELO, lápiz, bandera, nombre, ARTE
+  monedas 1.452 px, cifra, nivel, barra cian + pista oscura, cifra XP,
+  ARTE estrella XP, 3 stats con ARTE saturado, LOGROS título+separador,
+  6 medallones 3 oro + 3 gris, rects wrl:open [1187,847,570,166] y
+  perfil_edit [1217,1057,510,124] · C Jugar: 5 rótulos a 240±5
+  RELATIVOS (medición por COLUMNAS — la fila-a-fila tenía el clásico
+  break de bucle interno y mentía: los glifos reales de Supervivencia/
+  Escalera ya estaban en 243-244), banner en la cartela, hit 155) +
+  probe_r175 (F re-anclada a la ficha v2: fila 560, r 260, banda a
+  r 230) + r174 + r159 boot (exit 0) + qa_version 31/31 (3.6.257-SDK6)
+  + qa_rendimiento 16/16 (presupuesto game.html 2.861.044 → 2.865.521).
+  probe_r176 queda COMO SONDA HISTÓRICA (su ficha era la v1: la v2 del
+  2.º mock la sustituye — r177 hereda sus invariantes: barra XP al
+  54,7% y pista oscura verificados de nuevo). Capturas:
+  captura_perfil_r177.png · captura_jugar_r177.png.
+- LECCIÓN r177: cuando un requisito artístico necesita afinar un
+  mecanismo existente, el ajuste tiene que ser un DATO de la cartela
+  (alineaMin), no un segundo algoritmo — Main congelado, Jugar
+  corregido, cero if de página. Y el hit-test de un botón con ARTE
+  crece AL ARTE (un banner de 155 px con hit de 66 dejaba la mitad
+  fuera del gatillo).

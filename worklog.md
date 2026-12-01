@@ -10954,3 +10954,32 @@ por índice y saltaban el hit-test):
   ~51 secciones) se cerró con DOS piezas: el dueño trajo el token Y la
   clave ya igualada — los bloqueos externos no se «empujan», se
   documentan y se queda la puerta lista para cuando lleguen.
+
+## 81 · r182 · 2026-12-01 — CAÑÓN DEL ENTRENAMIENTO: BOCA LIBRE Y BOLA QUE NACE DEL TUBO
+
+- DIAGNÓSTICO (encargo del dueño: «el cañón mira hacia el lado opuesto de
+  la mesa… conviene que la bola se vea nacer justo sobre la boca»): la
+  orientación del cañón era CORRECTA (boca z local 0 hacia el jugador,
+  tubo hacia atrás, aro ámbar + doble lanzadora en la boca) — lo que
+  engañaba era la TOLVA: en z local -0.10 su cara frontal llegaba a
+  z +0.04, PISANDO la boca (z 0, y 1.02): desde el lado del jugador se
+  veía la caja al frente y el tubo saliendo hacia atrás — la impresión
+  de un cañón «al revés». (c13 buildMaquina, grupo ppTrainMaquina.)
+- FIX 1 · BOCA LIBRE: la tolva y su tapa ámbar se mueven a z -0.22 (la
+  cara frontal queda a -0.08, 8 cm detrás de la boca) — el depósito sigue
+  conectado al tubo por detrás (solapa su tramo z -0.34…-0.08) y la boca
+  con su aro/lanzadoras queda VISIBLE al frente. Verificado EN VIVO:
+  bocaZ 0.01 · tolvaZ -0.22 · caraFrontalTolva -0.08 · tuboZmax 0 ·
+  bocaY 1.02.
+- FIX 2 · LA BOLA NACE DEL CAÑÓN: el punto de alimentación de
+  feedToPlayer ES la boca (y 1.02 · z boca 0) pero la dispersión x era
+  ±0.18 — la bola «salía del aire» hasta 18 cm del tubo. Baja a ±0.04:
+  pasa LIMPIA por el medio de las dos ruedas lanzadoras (caras
+  interiores x ±0.063) y conserva variedad para entrenar recepciones.
+  Los ejercicios con x fija (opts.x) no se tocan.
+- QA: qa_version 31/31 (3.6.262-SDK6) · qa_rendimiento 16/16 · probe
+  r178 limpio (exit 0) · boot exit 0 (presupuesto 2.889.900).
+- LECCIÓN r182: cuando «el modelo está al revés» no siempre lo está el
+  modelo — una caja vecina (la tolva) pisando la boca producía la
+  impresión. Y el punto de nacimiento de una bola lanzada por un tubo
+  tiene que caber ENTRE las piezas de la boca, no sólo dentro del tubo.

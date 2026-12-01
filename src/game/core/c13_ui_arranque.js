@@ -2019,9 +2019,14 @@ loadPaddleModel().then((paddleModel) => {
     // REAL de feedToPlayer)
     caja(0.13, 0.72, 0.13, 0, 0.45, -0.06, matC);
     caja(0.15, 0.10, 0.15, 0, 0.30, -0.06, matO);   // aro ámbar de la columna
-    // tolva (depósito de bolas)
-    caja(0.32, 0.24, 0.28, 0, 0.90, -0.10, matC);
-    caja(0.34, 0.03, 0.30, 0, 1.03, -0.10, matO);
+    // tolva (depósito de bolas) · r182 · ATRÁS (z -0.22): antes en z -0.10
+    // su cara frontal (z +0.04) pisaba la boca del cañón (z 0) y la tapaba —
+    // el dueño veía «el cañón mirando al lado opuesto de la mesa» (la caja
+    // al frente y el tubo saliendo hacia atrás). Ahora la boca con su aro
+    // queda LIBRE al frente y el depósito conecta por detrás con el tubo
+    // (solapa su tramo trasero z -0.34…-0.08).
+    caja(0.32, 0.24, 0.28, 0, 0.90, -0.22, matC);
+    caja(0.34, 0.03, 0.30, 0, 1.03, -0.22, matO);
     // cañón: cilindro a lo largo de z con la boca en z local 0
     cil(0.055, 0.34, 0, 1.02, -0.17, matC, [Math.PI / 2, 0, 0]);
     // doble lanzadora (dos ruedas enfrentadas en la boca)
@@ -2051,7 +2056,13 @@ loadPaddleModel().then((paddleModel) => {
       opts = opts || {};
       const b = G.ball;
       G.resetToss();
-      b.pos.set(opts.x !== undefined ? opts.x : (Math.random() * 2 - 1) * 0.18,
+      // r182 · LA BOLA NACE SOBRE LA BOCA DEL CAÑÓN (encargo del dueño):
+      // el punto de alimentación ES la boca (y 1.02 · la boca del tubo en
+      // z local 0 del grupo ppTrainMaquina) y la dispersión x baja de ±0.18
+      // a ±0.04 — la bola pasa LIMPIA por el medio de las dos ruedas
+      // lanzadoras (sus caras interiores están en x ±0.063) y ya no «sale
+      // del aire»: cae del cañón con variedad para entrenar recepciones.
+      b.pos.set(opts.x !== undefined ? opts.x : (Math.random() * 2 - 1) * 0.04,
         1.02, C() - HL() - 0.30);
       let v, sp;
       if (opts.target && opts.spin) {

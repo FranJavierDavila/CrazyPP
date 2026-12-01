@@ -458,6 +458,13 @@ async function socialInit(env) {
     "ALTER TABLE invitas ADD COLUMN mj TEXT",
     // r141 · TOKEN DE LATIDO (anti-suplantación de pid): ver POST presencia
     "ALTER TABLE presencia ADD COLUMN token TEXT",
+    // r185 · CARTELA MULTIJUGADOR: ficha pública mínima de cada conectado
+    // (país ISO-2 del MI PERFIL, ELO, experiencia y avatar) — todo OPCIONAL:
+    // los latidos viejos sin estos campos muestran defaults en el listado.
+    "ALTER TABLE presencia ADD COLUMN pais TEXT",
+    "ALTER TABLE presencia ADD COLUMN elo INTEGER",
+    "ALTER TABLE presencia ADD COLUMN xp INTEGER",
+    "ALTER TABLE presencia ADD COLUMN av TEXT",
   ]) {
     try { await env.DB.prepare(ALTER).run(); } catch (e) { /* ya existe */ }
   }
@@ -563,13 +570,23 @@ async function social(request, env, url, metodo) {
       // muestra salas anunciadas expresamente como PÚBLICAS.
       const mj = cuerpo.mj === "duelos" ? "duelos" : "normal";
       const vis = cuerpo.vis === "pub" ? "pub" : "pri";
+      // r185 · ficha pública del conectado (cartela multijugador): país
+      // ISO-2 (MI PERFIL), ELO y experiencia (ppxr_stats_v1) e id de
+      // avatar (catálogo AVATARES). Todo opcional y acotado: los latidos
+      // antiguos llegan sin los campos y el listado pinta defaults.
+      const pais = texto(cuerpo.pais, 2).toUpperCase();
+      const elo = Math.max(0, Math.min(10000, parseInt(cuerpo.elo, 10) || 0));
+      const xp = Math.max(0, Math.min(1e7, parseInt(cuerpo.xp, 10) || 0));
+      const av = texto(cuerpo.av, 16);
       await env.DB.prepare(
-        `INSERT INTO presencia (pid, n, v, st, code, mj, vis, token, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO presencia (pid, n, v, st, code, mj, vis, pais, elo, xp, av, token, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(pid) DO UPDATE SET n=excluded.n, v=excluded.v,
            st=excluded.st, code=excluded.code, mj=excluded.mj, vis=excluded.vis,
+           pais=excluded.pais, elo=excluded.elo, xp=excluded.xp, av=excluded.av,
            token=excluded.token, t=excluded.t`
       ).bind(pid, n, v, st, st === "sala" ? code : "",
-        st === "sala" ? mj : "normal", st === "sala" ? vis : "pri", tok, ahora).run();
+        st === "sala" ? mj : "normal", st === "sala" ? vis : "pri",
+        pais, elo, xp, av, tok, ahora).run();
       const { n: total } = await env.DB
         .prepare("SELECT COUNT(*) n FROM presencia WHERE t >= ?")
         .bind(ahora - PRESENCIA_TTL)
@@ -598,11 +615,15 @@ async function social(request, env, url, metodo) {
       // públicas — el anfitrión conoce el suyo y las invitaciones salen de
       // la tabla, no del listado.
       const { results } = await env.DB.prepare(
-        "SELECT pid, n, st, CASE WHEN vis='pub' THEN code ELSE '' END code, mj, vis, t FROM presencia WHERE t >= ? ORDER BY t DESC LIMIT 30"
+        "SELECT pid, n, st, CASE WHEN vis='pub' THEN code ELSE '' END code, mj, vis, pais, elo, xp, av, t FROM presencia WHERE t >= ? ORDER BY t DESC LIMIT 30"
       ).bind(ahora - PRESENCIA_TTL).all();
       const jugadores = (results || []).map((r) => ({
         pid: r.pid, n: r.n, st: r.st, code: r.code || "",
         mj: r.mj || "normal", vis: r.vis || "pri",   // r74 · FASE 169
+        // r185 · ficha del conectado (cartela multijugador) — defaults
+        // seguros si el latido llegó de una build anterior a r185
+        pais: (r.pais || "").slice(0, 2),
+        elo: r.elo | 0, xp: r.xp | 0, av: r.av || "",
         hace: Math.max(0, Math.round((ahora - (r.t || ahora)) / 1000)),
       }));
       return json({ ok: true, n: total, jugadores, ts: ahora });

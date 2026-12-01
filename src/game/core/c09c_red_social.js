@@ -169,6 +169,11 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
       st: e.st, code: e.code || '',
       mj: e.mj || 'normal', vis: e.vis || 'pri',   // r74 · FASE 169
       tok: this._tok || '',                        // r141 · anti-suplantación
+      // r185 · ficha pública del conectado (cartela multijugador):
+      // país + avatar del MI PERFIL y ELO/XP de ppxr_stats_v1. El worker
+      // los trata como opcionales (builds viejas siguen funcionando).
+      pais: this._pais(), av: this._avatar(),
+      elo: this._elo(), xp: this._xp(),
     });
     this._pendBeat = true;
     try {
@@ -362,6 +367,95 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     this.pollLista().catch(() => { /* */ });
   }
 
+  /* --------------------- FICHA PÚBLICA (r185) -------------------------
+   * La cartela multijugador muestra de cada conectado su país, avatar,
+   * ELO y experiencia. Los cuatro viajan en el latido y se exponen aquí
+   * para MI fila («(tú)») sin segunda fuente de verdad. Todo con guard:
+   * sin perfil/stats la fila sale con defaults y sin país. */
+  _pais() {
+    try {
+      const p = this.game && this.game._perfil;
+      return (p && typeof p.pais === 'string') ? p.pais.slice(0, 2) : '';
+    } catch { return ''; }
+  }
+  _avatar() {
+    try {
+      const p = this.game && this.game._perfil;
+      return (p && typeof p.avatar === 'string') ? p.avatar.slice(0, 16) : '';
+    } catch { return ''; }
+  }
+  _elo() {
+    try {
+      const s = this.game && this.game.stats && this.game.stats.data;
+      return Math.max(0, ((s && s.elo) | 0) || 0);
+    } catch { return 0; }
+  }
+  _xp() {
+    try {
+      const s = this.game && this.game.stats && this.game.stats.data;
+      return Math.max(0, ((s && s.xp) | 0) || 0);
+    } catch { return 0; }
+  }
+
+  /** MI fila para la lista de conectados (reusa el estado() del latido). */
+  yoFicha() {
+    const e = this.estado();
+    return {
+      pid: this.pid, n: this.nombre(), st: e.st,
+      code: e.code || '', mj: e.mj || 'normal', vis: e.vis || 'pri',
+      pais: this._pais(), av: this._avatar(),
+      elo: this._elo(), xp: this._xp(), hace: 0,
+    };
+  }
+
+  /* ------------------------ AMIGOS (pp_amigos_v1) ---------------------
+   * r185 · lista LOCAL persistente: pid + nombre + avatar + país tomados
+   * de la ficha pública al añadir. Sin grafo en el servidor — «online»
+   * significa que el pid aparece AHORA en el listado de presencia. Tope
+   * 30 por prudencia; tolerante a JSON roto (patrón de la casa). */
+  amigos() {
+    try {
+      const a = JSON.parse(localStorage.getItem('pp_amigos_v1') || '[]');
+      return Array.isArray(a) ? a.filter((f) => f && f.pid).slice(0, 30) : [];
+    } catch { return []; }
+  }
+
+  /** Añade desde una fila del listado (o de la búsqueda). Devuelve
+   *  'ok' | 'ya' | 'llena' | 'yo' | '' (almacén roto). */
+  amigoAdd(ficha) {
+    if (!ficha || !ficha.pid) return '';
+    if (ficha.pid === this.pid) return 'yo';
+    const lista = this.amigos();
+    if (lista.some((f) => f.pid === ficha.pid)) return 'ya';
+    if (lista.length >= 30) return 'llena';
+    lista.push({
+      pid: ficha.pid, n: String(ficha.n || 'Jugador').slice(0, 12),
+      av: String(ficha.av || '').slice(0, 16),
+      pais: String(ficha.pais || '').slice(0, 2),
+      // r185 · foto del ELO/XP al añadir: la ficha de amigos muestra
+      // estos valores (y los vivos si el amigo está conectado ahora)
+      elo: Math.max(0, (ficha.elo | 0) || 0),
+      xp: Math.max(0, (ficha.xp | 0) || 0),
+      desde: Date.now(),
+    });
+    try {
+      localStorage.setItem('pp_amigos_v1', JSON.stringify(lista));
+      return 'ok';
+    } catch { return ''; }
+  }
+
+  amigoDel(pid) {
+    try {
+      const lista = this.amigos().filter((f) => f.pid !== pid);
+      localStorage.setItem('pp_amigos_v1', JSON.stringify(lista));
+    } catch { /* */ }
+  }
+
+  /** ¿está online ese pid? (en la lista de presencia actual) */
+  amigoOnline(pid) {
+    return (this.lista || []).some((j) => j && j.pid === pid);
+  }
+
   /* ¿hay medallón vivo? (presencia detectada o buzón con algo) */
   medallonVivo() {
     return this.on && (this.nOnline > 0 || this.invitas.length > 0);
@@ -406,16 +500,19 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     }
     // r74 · FASE 169 · con el landing MULTI abierto la lista se sondea
     // cada 6 s («partidas disponibles en ese momento»); el resto, igual.
-    if (this._pollNAcc >= ((this.game && this.game.menuPage === 'multi')
-      ? 6 : (this.nOnline > 0 ? 30 : 10))) {
+    // r185 · las páginas nuevas de la cartela (BUSCAR RIVAL, AMIGOS)
+    // también viven del listado: mismo intervalo de 6 s.
+    const pagSocial = this.game && ['multi', 'mjbusca', 'mjamigos']
+      .indexOf(this.game.menuPage) >= 0;
+    if (this._pollNAcc >= (pagSocial ? 6 : (this.nOnline > 0 ? 30 : 10))) {
       this._pollNAcc = 0;
       // intervalo ADAPTATIVO: sin gente detectada se sondea cada 10 s (el
       // medallón aparece pronto); con gente, 30 s basta (el dato no baila).
       // la lista sólo interesa con el submenú multi abierto (sala waiting):
       // el resto del tiempo, número barato.
-      const quieroLista = (this.game && this.game.net &&
-        this.game.net.status === 'waiting') ||
-        (this.game && this.game.menuPage === 'multi');
+      const quieroLista = pagSocial ||
+        (this.game && this.game.net &&
+        this.game.net.status === 'waiting');
       (quieroLista ? this.pollLista() : this.pollNumero()).catch(() => { /* */ });
     }
     if (this._pollIAcc >= 20) {

@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.6.262-SDK6, fase 188 · PORTADA CLÁSICA EN LA RAÍZ (LANDING) + ENTRADA VR EN UN TOQUE ?vr=1 (r152); sello actualizado
-# por bump_version.py desde 3.6.261-SDK6)
-f891bc93fb82e1bd44da0914819e871340e91afdabfebbaa91ae67bba8974802
+# SHA256 del game.html que produjo esta división (3.6.265-SDK6, fase 188 · PORTADA CLÁSICA EN LA RAÍZ (LANDING) + ENTRADA VR EN UN TOQUE ?vr=1 (r152); sello actualizado
+# por bump_version.py desde 3.6.264-SDK6)
+2fd2a6c625baf68387c42932d28b6c5859445b71cee14aa649ac59d6247d2e35

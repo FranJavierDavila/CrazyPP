@@ -10983,3 +10983,124 @@ por índice y saltaban el hit-test):
   modelo — una caja vecina (la tolva) pisando la boca producía la
   impresión. Y el punto de nacimiento de una bola lanzada por un tubo
   tiene que caber ENTRE las piezas de la boca, no sólo dentro del tubo.
+
+## 82 · r183 · 2026-12-01 — BOTÓN VOLVER NUEVO (2 ESTADOS) CON EL TEXTO DENTRO DE LA BARRA + ICO_XP DEL PERFIL
+
+- ARTE NUEVO del dueño (btn_volver.png + btn_volver_on.png, 300×128):
+  pala roja grande a la izquierda con la flecha blanca entrando en la
+  barra — azul en reposo, NARANJA en el _on. Sustituye al banner dorado
+  r177 en los 4 ficheros (normal/_on × es/en, gemelas idénticas por la
+  convención r161) + ICO_XP.png (256×256) de la cartela MI PERFIL
+  (se pinta a 64 px en el panel nivel/XP — sustitución directa, el
+  arte() falla al procedural si no llega).
+- MAQUETACIÓN DEL TEXTO (encargo del dueño: «encajar correctamente el
+  texto Volver dentro del area del botón perfectamente dentro, no
+  solapando el dibujo de la pala ni tocando los bordes»): la pala+flecha
+  invaden la barra hasta x≈150 y el canto interior acaba en x≈267
+  (MEDIDO sobre el arte), así que el rótulo ya no va a w×0.64 con
+  fuente fija 0.33h — se CENTRA en la ventana libre (0.50..0.89 del
+  ancho) al centro vertical de la BARRA (y 57.5 de 128, no el del
+  lienzo) y la fuente AUTOAJUSTA (800 system-ui, desde 0.30h) hasta que
+  «Volver»/«Back» cabe con margen propio (h×0.12 repartido). Sombra
+  navy r165 para leerse sobre la barra naranja del hover.
+- VERIFICADO EN VIVO (probe r183, 3088+swiftshader, exit 0): texto x
+  1260..1325 dentro de la ventana 1254.5..1331.3 (margen ~6 px a cada
+  lado), y 57..71 dentro de la banda 40.5..91, centrado (Δ 0.4 px),
+  franja pala→ventana SIN blancos (0 solape con la flecha); barra azul
+  0.87 en reposo / naranja 0.65 en hover con el texto dentro en ambos;
+  ico_XP cargado en la ficha. Recortes r183_reposo/hover/perfil.png en
+  download/. Regresión: probe r178 limpio (exit 0) · qa_version 31/31
+  (3.6.263-SDK6) · qa_rendimiento 16/16 · presupuesto 2.891.221.
+- LECCIÓN r183: cuando el dueño cambia el ARTE de un botón, la zona
+  útil del texto cambia con él — el rótulo tiene que medir el arte y
+  autoajustarse, no confiar en fracciones fijas de la versión anterior.
+
+## 83 · r184 · 2026-12-01 — «LA TELEMETRÍA NO PARECE ESTAR FUNCIONANDO»: DIAGNÓSTICO COMPLETO (VERDE EN LOS 7 PUNTOS) + 2 CORRECCIONES
+
+- REPORTE del dueño con la clave de lectura reenviada. Diagnóstico sin
+  tocar nada primero — la cadena está VIVA en todos los puntos que toca
+  el dueño: (1) worker latido/salud ok (total 2192, último evento hace
+  17 min al sondear) · (2) resumen con clave → 200 con agregados completos
+  (331 sesiones, 8 arranques/24 h) · (3) juego LIVE en Chromium (probe
+  r37) envía y el worker RECIBE (delta +1, «[TELE] lote enviado», sin
+  lastErr) · (4) receptor LOCAL /api/telemetria ok (eventos.jsonl fresco)
+  · (5) preflight CORS con X-Clave → 204 y allow-headers «content-type,
+  x-clave» (r143 correcto) · (6) panel /telemetria del dueño (fuente
+  Producción + clave) pinta el resumen EN VIVO · (7) rank con clave ok —
+  JAVIER (el 905) con último evento hace 10,1 h: la sesión VR de anoche
+  del dueño LLEGÓ · WORLDRANK (restful-api.dev) también vivo.
+- CAUSA PROBABLE de la percepción: el panel /telemetria ARRANCABA en
+  fuente «Local» (por defecto y por preferencia guardada) — pero las
+  partidas reales del dueño (web/casco) llegan al WORKER (D1); el
+  receptor local sólo ve los arranques contra localhost:3000. En Local
+  se ve «poco/no actualizado» → parece rota.
+- FIX 1 · PANEL (src/app/telemetria/page.tsx): si hay clave de
+  producción guardada y fuente NO guardada, el panel ARRANCA EN
+  PRODUCCIÓN (el almacén d1:crazypp-tele se ve en el subtítulo).
+  Verificado en vivo: sin pp_tele_fuente → fuente prod → EVENTOS 2199.
+- FIX 2 · SID DEL VIGILANTE (c00, defecto real desde r96): el cliente
+  TELE generaba st.sid SOLO en memoria y el vigilante (c12) leía
+  sessionStorage('ppxr_sid') que NADIE escribía → TODOS sus
+  freeze_report/js_error/js_rejection llegaron al worker con sid 'ns'
+  (891 freeze_report sin sesión). Ahora el TELE publica su sid en
+  sessionStorage al arrancar. Verificado con beacon interceptado:
+  js_error sintético lleva sid «dk9l58t6-u0r6» == st.sid == sessionStorage.
+- VERIFICACIÓN: probe r184 exit 0 (sid atribuido + panel prod) · probe
+  r178 limpio · qa_version 31/31 (3.6.264-SDK6) · qa_rendimiento 16/16 ·
+  presupuesto 2.891.584. NOTA de acceso del dueño: workers.dev bloquea
+  UA no-navegador (Python-urllib → 403/1010); el navegador y curl pasan.
+- LECCIÓN r184: «no funciona» en telemetría casi siempre es DÓNDE se
+  mira (Local vs Producción) y no EL ENVÍO — pero el diagnóstico dejó un
+  defecto viejo a la vista: los eventos del vigilante llevaban 40+ rondas
+  sin sesión porque nadie escribía la clave que el lector esperaba.
+
+## 84 · r185 · 2026-12-01 — CARTELA MULTIJUGADOR (arte del dueño): dos columnas, ficha del conectado y AMIGOS/BÚSQUEDA
+
+- ARTE (arte_multijugador.zip): 4 pares de barras 512×128 SIN texto
+  horneado (azul reposo / naranja hover: buscar · crear_sala ·
+  unirse_codigo · amigos) + icono_multijugador NUEVO (globo) +
+  icono_buscando (pala). Instalados en public/assets/ui/Multi/ y el globo
+  también en assets/externos/ (ICONOS_MENUS). Los rótulos los PINTA el
+  código con autoajuste r183 (nueva ventana libre a la derecha del
+  icono del arte, sin tocarlo).
+- LANDING NUEVO (sustituye a las tres zonas r74; flujos r80/r169
+  INTACTOS): IZQUIERDA los 4 accesos (mjbusca · mjcrear · net:join ·
+  mjamigos) con el arte; DERECHA «Jugadores en línea» — lista VIVA con
+  scroll arrastrable (raíles r178/r180: flechas + raíl al punto con
+  _menuDrag; ramas nuevas mjms:track/mjma:track/mjbs:track en
+  _menuDragUpdate). FILA: avatar (Avatares/bN.png, respaldo procedural)
+  + punto VERDE/ROJO (frescura del latido ≤45 s) · nombre + «(tú)» ·
+  BANDERA del país (sbDibujaBandera, 64 países) · ELO · EXP (ico_XP) ·
+  estado (ENTRAR si sala PÚBLICA con mjsal:<código> congelado r140 ·
+  «sala privada» · «en partida» · «libre») + INVITAR (mjinv:<pid>) y
+  ★ añadir amigo. Orden: salas públicas → privadas → libres → en
+  partida, cada grupo por frescura.
+- CREAR SALA: nueva página _multiCrear (mjcrear/mjcrearsel) con las
+  tarjetas r80 (mjnorm/mjduel → _multiSalaElegir → mjvis:pub/pri →
+  hostRoom). El cancel regresa AL LANDING (no a la elección ya
+  consumida) — fallo de la primera captura corregido.
+- BUSCAR RIVAL: página propia (mjbusca) — caja de texto + teclado en
+  pantalla (bkey:*) + filtro vivo por nombre sobre el pulso; mientras
+  llega el primer poll: «Buscando rivales…» con la pala (mock).
+- AMIGOS: pp_amigos_v1 LOCAL (pid+nombre+avatar+país+ELO/XP al añadir,
+  tope 30): punto verde si el pid está AHORA en presencia, rojo si no;
+  INVITAR a los conectados y QUITAR; página mjamigos con scroll propio.
+- INVITAR exige MI sala en espera (feedback mj_invita_nosala); ok →
+  mj_invita_ok con el nombre. El latido ya viaja con la sala/mj/vis
+  r74 — el anfitrión convoca desde el listado sin abrir el panel.
+- PRESENCIA AMPLIADA (worker DEPLOYADO EN PRODUCCIÓN con E2E verde):
+  latido lleva pais (ISO-2 del MI PERFIL r156) · elo · xp (ppxr_stats_v1)
+  · av (AVATARES); D1 con 4 ALTER idempotentes (pais/elo/xp/av),
+  upsert y ?lista=1 los devuelven — VERIFICADO E2E: fila «Xavier» con
+  pais ES · elo 1000 · av robot · st libre. Builds viejas: defaults.
+  El tick de RedSocial sondea la lista (6 s) también en mjbusca/mjamigos.
+- TEXTOS nuevos es/en (mj_buscar_t, mj_crear_btn, mj_codigo_btn,
+  mj_amigos_*, mj_enlinea_t, mj_online_n, mj_col_elo/xp, mj_tu,
+  mj_libre, mj_enjuego, mj_sala_pri, mj_invita_nosala/ok, mj_buscando…).
+- VERIFICACIÓN: probe r185 exit 0 (landing con los 4 accesos · sala
+  privada DUELO waiting 7DZJD y cancel → off · búsqueda escribe JA ·
+  amigos añadir/página/QUITAR · latido con ficha en el worker) · capturas
+  del lienzo inspeccionadas (landing/busca/amigos — título duplicado y
+  rótulos sobre el icono corregidos) · probe r178 limpio · qa 31/31
+  (3.6.265-SDK6) · qa_rendimiento 16/16 · presupuesto 2.921.320
+  (+29.736 B por la cartela, guardián actualizado).

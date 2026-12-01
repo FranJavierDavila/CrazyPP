@@ -131,6 +131,13 @@ export default function Telemetria() {
     try {
       const f = localStorage.getItem("pp_tele_fuente");
       if (f === "prod" || f === "local") setFuente(f);
+      else {
+        // r184 · si el dueño ya guardó la clave del worker, el panel ARRANCA
+        // EN PRODUCCIÓN: sus partidas reales (web/casco) llegan al worker (D1)
+        // y el receptor local sólo ve los arranques contra localhost:3000 —
+        // abrir en «Local» parecía «la telemetría no funciona».
+        if (localStorage.getItem("pp_tele_prod_clave")) setFuente("prod");
+      }
       const u = localStorage.getItem("pp_tele_prod_url");
       if (u) setProdUrl(u);
       const c = localStorage.getItem("pp_tele_prod_clave");

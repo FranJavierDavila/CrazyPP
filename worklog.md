@@ -11277,3 +11277,48 @@ por índice y saltaban el hit-test):
   intacto) · qa_version 31/31 · qa_rendimiento 16/16 · E2E multi
   CONSEGUIDO · game.html 2,934,693 B (golden 0a21d09f, +0.18 % dentro
   del presupuesto).
+
+## 89 · AUDIT-GIT · 2026-12-01 — RECONCILIACIÓN DE VERSIÓN TRAS FIS2+FEEL2 · sello correlativo v3.6.267-SDK6
+
+- **Diagnóstico de historial**: main LINEAL (padres verificados):
+  61f6968 (r187, **3.6.266-SDK6**, la última real) → 59ca32a (FIS2) →
+  c9be5e2 (FEEL2). FIS2/FEEL2 se aplicaron ENCIMA de la última real, sin
+  rama lateral. El texto de referencia partía de **3.6.260-SDK6** (= r180,
+  72eae31) — 7 rondas atrás.
+- **Auditoría de pisadas (línea a línea, r187→HEAD contra el árbol r180)**:
+  **0 trabajo reciente pisado**. c08 y c13 BYTE-IDÉNTICOS a r187 (FIS2/FEEL2
+  no los tocaron); c00 solo el sello VERSION (el cambio esperado); c02 solo
+  añade aimAssist 0.12; los eliminados de c03/c04/c05/c12/champ_sdk provienen
+  TODOS del texto base r180 y son reemplazos documentados de la spec (fuera
+  padN y paddleWristSpin r113, Kalman r102 evolucionado, háptica r62
+  escalada por offC).
+- **Checklist FIS2+FEEL2 en HEAD: 22/22 ✓** (régimen S dragSpinMul/magSat
+  con invariante ITTF · Kalman directo sin lerp · tmpSurf v_grip+ω×r ·
+  esponja no lineal 0.68→0.90 · aimAssist 0.12 · impactZ PRE-rebote · firma
+  háptica offC · champ_sdk onended ×3 + off() programado + guard
+  estadoPerezoso · avance (1−t)·h · rawPrev/leadTime 5 ms/leadMinSpeed 0.5 ·
+  lowpass 11 kHz→1.9 kHz Q1.8 · pitch −8 % · _woodCrack 2400→950 ·
+  bottoming-out +6..12 %).
+- **Trabajo reciente r180-r187 intacto**: i18n mj_pri_t/mj_pub_t/mj_espacio
+  y pala_* · _btnVolverRect · concha limD 150 · marcador 2.99/2.08 · maestro
+  baseFrac 0.10 + porGolpe 0.02 · tolva −0.22 · feedToPlayer ±0.04 ·
+  __PP_TELE r184 · cartelas HALLS r180.
+- **Sello correlativo** (paso 4): 3.7.1-FEEL2 → **3.6.267-SDK6** vía
+  bump_version.py (único camino legítimo): c00 (1) + badge (1) + hub
+  (6×versión + 3×tag v36267-sdk6) + sw.js CACHE (1) + VERSION.json · build
+  regenerado 2.934.695 B · golden nuevo df70e01b… con contra-verificación
+  byte-exacta.
+- **Goldens de física refrescados por cambio INTENCIONADO** (regla LEEME):
+  test_fisica 12 OK (solo paddleSim ×2 movidos por Kalman directo/rawPrev/
+  lead) · test_fisica_c05: 17 OK tras refresh — comparación r187↔HEAD hash
+  a hash: **12 escenarios movidos por la física nueva** y **5 contratos
+  legados byte a byte** (simulateServePath.saque · testPaddleContact.online
+  · predictStrike.smash · sueloParedes · computeShotVelocity.parábola).
+- **VERIFICADO EN VERDE**: ITTF §12.1 8/8 con túnel 10.000/10.000 (v_t
+  8.799) · qa_version **31/31** (incluidos :3000 y :81 byte-exacto en vivo)
+  · qa_rendimiento **16/16** (solverFresh64 13.4 ms; 1er intento con next
+  dev arrancando dio 42.6 ms — CPU de 2 núcleos, no código) · E2E salas
+  4/5: paso 5 = latencia de consistencia KV del worker VIVO (bye aceptado
+  {"bye":true} y la sala expira por TTL verificado total=0; script E2E
+  byte-idéntico en r187/FIS2/FEEL2/HEAD — nada que ver con este cambio).
+- LISTO PARA DESPLEGAR (push + deploy Pages pendientes del dueño).

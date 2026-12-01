@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.0-FIS2</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.1-FEEL2</span>
     </div>
   </main>
 
@@ -3980,7 +3980,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.7.0-FIS2';
+  const VERSION = '3.7.1-FEEL2';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -7700,8 +7700,13 @@ class GameAudio {
     }).catch(() => { this._sfxLoading = false; });
   }
 
-  /** Toca una muestra real con pan/ganancia/tono. true si SONÓ. */
-  _playReal(nombre, pan, gain, rate) {
+  /** Toca una muestra real con pan/ganancia/tono. true si SONÓ.
+   *  v3.7.1-FEEL2 · offC (0 = punto dulce, 1 = canto) opcional: con offC > 0
+   *  inserta un lowpass entre src y gn — centro abierto (~11 kHz) y canto
+   *  sordo/hueco (~1,9 kHz, Q 1,8) — y desconecta TODOS sus nodos en
+   *  onended (nada queda colgado hasta el GC del contexto). Con offC = 0 el
+   *  camino es byte a byte el de siempre (sin nodo extra). */
+  _playReal(nombre, pan, gain, rate, offC = 0) {
     try {
       this.kick();
       const buf = this._sfxBufs && this._sfxBufs[nombre];
@@ -7717,8 +7722,28 @@ class GameAudio {
       const g = this.ctx.createGain();
       g.gain.value = Math.max(0.0001,
         Math.min(CONFIG_AUDIO.sfx.gananciaMaxAbs, gain));   // r59: dato
-      src.connect(g); g.connect(dest);
+      // v3.7.1-FEEL2 · timbre por punto dulce: centro = abierto (11 kHz),
+      // canto = sordo/hueco (11 kHz − 9,1 kHz·off² ⇒ ~1,9 kHz al borde) con
+      // resonancia de «madera hueca» (Q 1,8) sólo en el canto
+      let filt = null;
+      if (offC > 0) {
+        const off = Math.max(0, Math.min(1, offC));
+        filt = this.ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = 11000 - 9100 * (off * off);
+        filt.Q.value = off > 0.65 ? 1.8 : 0.7;
+        src.connect(filt); filt.connect(g);
+      } else {
+        src.connect(g);
+      }
+      g.connect(dest);
       src.start(t);
+      // limpieza total en onended (regla FEEL2: sin nodos colgados)
+      src.onended = () => {
+        try { src.disconnect(); } catch (e) { /* */ }
+        try { if (filt) filt.disconnect(); } catch (e) { /* */ }
+        try { g.disconnect(); } catch (e) { /* */ }
+      };
       return true;
     } catch { return false; }
   }
@@ -7732,14 +7757,51 @@ class GameAudio {
     return (lo + (hi - lo) * s) * jit;
   }
 
-  paddle(pan, strength) {
+  paddle(pan, strength, offC = 0, speed = 0) {
     const P = CONFIG_AUDIO.sfx.pala;   // r59: la fila MANDA
     const s = Math.max(P.piso, Math.min(1, strength));
     // r62: muestra real «tock» de goma+hoja — el tono sube con la velocidad
-    if (this._playReal('pala', pan, P.nivel * s,
-        this._sfxRate(strength, P.tonoMin, P.tonoMax))) return;
+    // v3.7.1-FEEL2 · PSICOACÚSTICA: el oído confirma lo mismo que siente la
+    // mano — canto = golpe sordo (pitch −8 %), smash fuerte y centrado =
+    // bottoming-out contra la madera (pitch +6..12 % y «crack» de 18 ms).
+    const off = Math.max(0, Math.min(1, offC || 0));
+    let rate = this._sfxRate(strength, P.tonoMin, P.tonoMax);
+    if (off > 0.65) rate *= 0.92;
+    if (speed > 6.5 && off < 0.65) {
+      rate *= 1 + Math.min(0.12, (speed - 6.5) * 0.025);
+      this._woodCrack(pan, speed);
+    }
+    if (this._playReal('pala', pan, P.nivel * s, rate, offC)) return;
     this.playNoise(0.05, 1400, 1.2, 0.55 * s, pan);
     this.playOsc(190 - 40 * s, 110, 0.09, 'triangle', 0.5 * s, pan);
+  }
+
+  /** v3.7.1-FEEL2 · transitorio de MADERA del bottoming-out (18 ms): en los
+   *  smashes fuertes la bola comprime la esponja hasta la madera — «crack»
+   *  seco (triangle 2400→950 Hz) que da al remate ganador su firma audible.
+   *  Por el bus de efectos (panNode → sfx) y se desconecta solo en onended. */
+  _woodCrack(pan, speed) {
+    try {
+      this.kick();
+      if (!this.ctx || !this.master) return;
+      const dest = this.panNode(pan);
+      if (!dest) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(2400, t);
+      osc.frequency.exponentialRampToValueAtTime(950, t + 0.018);
+      g.gain.setValueAtTime(Math.max(0.001,
+        0.12 * Math.min(1, (speed - 6.5) / 5)), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+      osc.connect(g); g.connect(dest);
+      osc.onended = () => {
+        try { osc.disconnect(); } catch (e) { /* */ }
+        try { g.disconnect(); } catch (e) { /* */ }
+      };
+      osc.start(t); osc.stop(t + 0.022);
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
   tableBounce(pan, strength) {
     const P = CONFIG_AUDIO.sfx.mesa;   // r59: la fila MANDA
@@ -8704,6 +8766,10 @@ const CCD_TUNE = {
   glaze: 2e-4,            // tras maxIter, rasante < 0.2 mm cuenta como contacto
   faceK: 0.7,             // |z| ≥ halfT + r·faceK ⇒ golpe «por la cara» (normal de cara,
                           // idéntica al detector antiguo); menos ⇒ rim (normal SDF)
+  leadTime: 0.005,        // v3.7.1-FEEL2 · compensación de latencia WebXR
+                          // (5 ms) sólo con Kalman convergido
+  leadMinSpeed: 0.5,      // bajo 0.5 m/s no proyecta (evita micro-jitter
+                          // con pala quieta)
 };
 
 /* =====================================================================
@@ -8859,6 +8925,10 @@ function createPaddleSim(who, index) {
   return {
     pos: new THREE.Vector3(),
     prev: new THREE.Vector3(),
+    // v3.7.1-FEEL2 · pose CRUDA anterior (sin la proyección de latencia):
+    // glitch, velInst y Kalman se alimentan SIEMPRE de ella para que la
+    // predicción de 5 ms jamás se realimente a sí misma
+    rawPrev: new THREE.Vector3(),
     vel: new THREE.Vector3(),
     velInst: new THREE.Vector3(),   // v2.29: velocidad instantánea (sin media móvil)
     omega: new THREE.Vector3(),
@@ -9022,8 +9092,11 @@ function updatePaddleSim(ps, pos, quat, now, dt) {
   // entra en cuarentena de contactos (paddleGlitchT, consume collidePaddleSweep).
   // Cero asignaciones: tres escalares + un length = 0.
   const _gDt = (ps.prevT > 0 && dt > 0 && dt < 0.2) ? dt : 0;
+  // v3.7.1-FEEL2 · el glitch se juzga sobre la pose CRUDA (pos vs rawPrev):
+  // comparar contra ps.prev (pose proyectada el frame anterior) metería la
+  // propia predicción en la medición — bucle de realimentación prohibido.
   const _gGlitch = _gDt > 0 &&
-    ps.pos.distanceToSquared(ps.prev) > DIMS.paddleGlitchSpeed * DIMS.paddleGlitchSpeed * _gDt * _gDt;
+    pos.distanceToSquared(ps.rawPrev) > DIMS.paddleGlitchSpeed * DIMS.paddleGlitchSpeed * _gDt * _gDt;
   if (_gGlitch) {
     ps.glitchT = DIMS.paddleGlitchT;
     ps.velBuf.length = 0;
@@ -9034,7 +9107,7 @@ function updatePaddleSim(ps, pos, quat, now, dt) {
   if (ps.glitchT > 0) ps.glitchT = Math.max(0, ps.glitchT - dt);
 
   if (ps.prevT > 0 && dt > 0 && !_gGlitch) {
-    tmpV.copy(ps.pos).sub(ps.prev).divideScalar(dt);
+    tmpV.copy(pos).sub(ps.rawPrev).divideScalar(dt);   // FIS2-FEEL2: pose cruda
     // v2.29: velocidad INSTANTÁNEA disponible (con techo anti-picos)
     ps.velInst.copy(tmpV);
     if (ps.velInst.length() > DIMS.paddleVelClamp) ps.velInst.setLength(DIMS.paddleVelClamp);
@@ -9055,9 +9128,9 @@ function updatePaddleSim(ps, pos, quat, now, dt) {
   if (_gGlitch) {
     kfArr[15] = 0;          // reinicio limpio tras glitch de tracking
   } else if (_gDt > 0) {
-    _kfEje(kfArr, 0, ps.pos.x, ps.velInst.x, _gDt);
-    _kfEje(kfArr, 5, ps.pos.y, ps.velInst.y, _gDt);
-    _kfEje(kfArr, 10, ps.pos.z, ps.velInst.z, _gDt);
+    _kfEje(kfArr, 0, pos.x, ps.velInst.x, _gDt);
+    _kfEje(kfArr, 5, pos.y, ps.velInst.y, _gDt);
+    _kfEje(kfArr, 10, pos.z, ps.velInst.z, _gDt);
   }
 
   if (kfArr[15] >= KF_TUNE.warmN) {
@@ -9074,6 +9147,22 @@ function updatePaddleSim(ps, pos, quat, now, dt) {
     ps.vel.lerp(tmpV, SERVE_TUNE.velLerp);
     if (ps.vel.length() > DIMS.paddleVelClamp) ps.vel.setLength(DIMS.paddleVelClamp);
   }
+
+  // v3.7.1-FEEL2 · COMPENSACIÓN DE LATENCIA WEBXR (~5 ms): en Quest 3 hay
+  // 11-16 ms entre la lectura de pose y el compositor — proyectar ps.pos
+  // leadTime hacia delante con la velocidad del KALMAN CONVERGIDO hace el
+  // contacto visual y táctil 1:1. Puertas: sólo pala del jugador, sin
+  // glitch, filtro templado y velocidad ≥ leadMinSpeed (bajo ella no
+  // proyecta: micro-jitter con pala quieta). CRÍTICO: la MEDIDA (glitch,
+  // velInst, _kfEje) siguió arriba con la pose cruda pos vs rawPrev — la
+  // proyección jamás entra en el filtro (sin realimentación).
+  if (ps.who === 'player' && !_gGlitch && kfArr[15] >= KF_TUNE.warmN &&
+      CCD_TUNE.leadTime > 0) {
+    if (ps.vel.lengthSq() >= CCD_TUNE.leadMinSpeed * CCD_TUNE.leadMinSpeed) {
+      ps.pos.addScaledVector(ps.vel, CCD_TUNE.leadTime);
+    }
+  }
+  ps.rawPrev.copy(pos);
 
   if (!ps.quatInit) {
     ps.prevQuat.copy(quat);
@@ -9199,7 +9288,7 @@ function paddlePerkFor(who, faceSide) {
 /** v3.1.2-CCD1 · envoltorio compatible con la firma antigua: pose única en k
  *  (labs de QA, solver hook, rutas online). */
 function collidePaddle(ball, pad, k, events) {
-  return collidePaddleSweep(ball, pad, k, k, events);
+  return collidePaddleSweep(ball, pad, k, k, events, 0);
 }
 
 // r113 · temporales de la DIRECCIÓN AL OBJETIVO (módulo-local, cero colisión
@@ -9215,7 +9304,7 @@ const tmpAim2 = new THREE.Vector3();
  * del subpaso y el barrido la absorbe de una vez (spec C: el inicio del
  * segmento se transforma con la pose τa y el fin con la pose τb).
  * Devuelve true si hubo golpe (respuesta clásica ya aplicada). */
-function collidePaddleSweep(ball, pad, kA, kB, events) {
+function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   let imanAimUsado = false;   // v3.6.49: el golpe de este subpaso fue GUIADO por el Súper Imán
   // r87 · §7.5-LITE · CUARENTENA: con la pala en glitch (salto de tracking
   // recién detectado) NO hay contacto — el par prev→pos cruza el espacio y
@@ -9639,6 +9728,16 @@ function collidePaddleSweep(ball, pad, kA, kB, events) {
     ball.ppEfectoTipo = '';
     ball.ppEfectoLado = 0;
     imanAimUsado = true;
+  }
+
+  // v3.7.1-FEEL2 · AVANCE POST-IMPACTO: el contacto ocurrió en el instante
+  // t del subpaso, pero la pala se renderiza al final del frame — en smashes
+  // la pala visual ATRAVIESA la bola 1-2 frames. Consumir el resto del
+  // subpaso (1 - t)·h con la velocidad de salida ya calculada despega la
+  // bola de la pala EN EL MISMO frame. Sin h (rutas legadas/wrapper) no hace
+  // nada: comportamiento anterior byte a byte.
+  if (h > 0 && t < 0.999) {
+    ball.pos.addScaledVector(ball.vel, (1 - t) * h);
   }
 
   // v3.1.1-FEEL1 · el evento (audio, háptica, árbitro, contadores) sólo
@@ -10215,7 +10314,7 @@ function stepPhysics(dt, ball, paddles, events, extra) {
       // v3.1.2-CCD1 · barrido SDF del subpaso: las poses de la pala se
       // interpolan EXACTAMENTE entre los extremos del subpaso (spec D:
       // subpasos alineados con P0→P1 del frame XR).
-      if (collidePaddleSweep(ball, pad, i / n, (i + 1) / n, events)) {
+      if (collidePaddleSweep(ball, pad, i / n, (i + 1) / n, events, h)) {
         padHit = true;
         ball.__ppMesa = 0;   // r102 §6: la pala la lanza — el apoyo se suelta
       }
@@ -47731,7 +47830,9 @@ class PingPongGame {
           }
           break;
         case 'paddle':
-          this.audio.paddle(pan, Math.min(1, e.speed / 9));
+          // v3.7.1-FEEL2 · el evento lleva offC (punto dulce) y speed (m/s
+          // reales): el oído confirma el timbre del contacto (FIS2)
+          this.audio.paddle(pan, Math.min(1, e.speed / 9), e.offC || 0, e.speed || 0);
           // r29 · FÉNIX: estallido de ascuas también al golpear la PALA
           // (mía o del rival — la bola ARDE y todo contacto despide fuego)
           if (this._fenixT > 0) {

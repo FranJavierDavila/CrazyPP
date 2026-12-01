@@ -1,10 +1,10 @@
 {
-  "version": "3.7.0-FIS2",
+  "version": "3.7.1-FEEL2",
   "fase": 188,
   "faseNombre": "PORTADA CLÁSICA EN LA RAÍZ (LANDING) + ENTRADA VR EN UN TOQUE ?vr=1 (r152)",
   "sdk": "1.6.0",
   "fecha": "2026-12-01",
-  "hub": "v370-fis2",
+  "hub": "v371-feel2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2929440,
-  "golden": "49d506ab1ce05d52af6510a2c4fadd62266b8c6bf8bfd4da2de4135d232e5ece"
+  "tamano": 2934693,
+  "golden": "0a21d09f67bab54f378fc1fd39c4494d845a14ca4a612647bf29953fa4dec1c8"
 }

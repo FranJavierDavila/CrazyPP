@@ -1,5 +1,5 @@
 export function collidePaddle(ball, pad, k, events) {
-  return collidePaddleSweep(ball, pad, k, k, events);
+  return collidePaddleSweep(ball, pad, k, k, events, 0);
 }
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { T } from './c00_pre_three.js';
@@ -21,7 +21,7 @@ const tmpAim2 = new THREE.Vector3();
  * del subpaso y el barrido la absorbe de una vez (spec C: el inicio del
  * segmento se transforma con la pose τa y el fin con la pose τb).
  * Devuelve true si hubo golpe (respuesta clásica ya aplicada). */
-export function collidePaddleSweep(ball, pad, kA, kB, events) {
+export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   let imanAimUsado = false;   // v3.6.49: el golpe de este subpaso fue GUIADO por el Súper Imán
   // r87 · §7.5-LITE · CUARENTENA: con la pala en glitch (salto de tracking
   // recién detectado) NO hay contacto — el par prev→pos cruza el espacio y
@@ -445,6 +445,16 @@ export function collidePaddleSweep(ball, pad, kA, kB, events) {
     ball.ppEfectoTipo = '';
     ball.ppEfectoLado = 0;
     imanAimUsado = true;
+  }
+
+  // v3.7.1-FEEL2 · AVANCE POST-IMPACTO: el contacto ocurrió en el instante
+  // t del subpaso, pero la pala se renderiza al final del frame — en smashes
+  // la pala visual ATRAVIESA la bola 1-2 frames. Consumir el resto del
+  // subpaso (1 - t)·h con la velocidad de salida ya calculada despega la
+  // bola de la pala EN EL MISMO frame. Sin h (rutas legadas/wrapper) no hace
+  // nada: comportamiento anterior byte a byte.
+  if (h > 0 && t < 0.999) {
+    ball.pos.addScaledVector(ball.vel, (1 - t) * h);
   }
 
   // v3.1.1-FEEL1 · el evento (audio, háptica, árbitro, contadores) sólo
@@ -1021,7 +1031,7 @@ export function stepPhysics(dt, ball, paddles, events, extra) {
       // v3.1.2-CCD1 · barrido SDF del subpaso: las poses de la pala se
       // interpolan EXACTAMENTE entre los extremos del subpaso (spec D:
       // subpasos alineados con P0→P1 del frame XR).
-      if (collidePaddleSweep(ball, pad, i / n, (i + 1) / n, events)) {
+      if (collidePaddleSweep(ball, pad, i / n, (i + 1) / n, events, h)) {
         padHit = true;
         ball.__ppMesa = 0;   // r102 §6: la pala la lanza — el apoyo se suelta
       }

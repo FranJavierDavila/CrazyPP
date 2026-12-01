@@ -11234,3 +11234,46 @@ por índice y saltaban el hit-test):
   CONSEGUIDO · modo legado intacto (physicsRealism < 0.5 preserva la
   ruta v2.x; contratos ppEfecto/ppEfectoTipo/ppImanAim/PADDLE_PERKS y
   simuladores sin tocar).
+
+## 88 · FEEL2 · 2026-12-01 — AVANCE POST-IMPACTO, PREDICCIÓN WEBXR Y
+## PSICOACÚSTICA v3.7.1-FEEL2 (espec del dueño, 3 tareas)
+
+- **TAREA 0**: sello VERSION → «3.7.1-FEEL2» (bump: c00 + VERSION.json +
+  sw.js + hub + descargas, mismo procedimiento que FIS2) · CCD_TUNE.lead-
+  Time: 0.005 (compensación de latencia WebXR, 5 ms) + leadMinSpeed: 0.5.
+- **TAREA 1** (c05): AVANCE POST-IMPACTO — collidePaddleSweep gana el 6º
+  parámetro h (= 0 por defecto) y, tras el bloque del Súper Imán y justo
+  antes del cooldown, consume el RESTO del subpaso: ball.pos +=
+  ball.vel·(1−t)·h si h > 0 y t < 0.999 — la pala visual ya no atraviesa
+  la bola 1-2 frames en los smashes (el contacto ocurre en t del subpaso
+  pero la pala se renderiza al final del frame). stepPhysics pasa h
+  (dt/n) en la llamada del barrido CCD; el wrapper collidePaddle pasa 0
+  EXPLÍCITO y el barrido de frame completo (kA 0, kB 1) no avanza: rutas
+  legadas byte a byte.
+- **TAREA 2** (c04/updatePaddleSim): COMPENSACIÓN DE LATENCIA WEBXR SIN
+  REALIMENTACIÓN — createPaddleSim añade ps.rawPrev (pose cruda); el
+  glitch se juzga pos vs rawPrev, velInst = (pos − rawPrev)/dt y el
+  Kalman (_kfEje ×3) recibe SIEMPRE pos.x/y/z (medida cruda). Tras
+  actualizar ps.vel y antes del cálculo de cuaterniones: proyección de
+  leadTime (5 ms) SOLO pala del jugador, sin glitch, kfArr templado y
+  vel ≥ leadMinSpeed (sin micro-jitter con pala quieta); ps.prev sigue
+  guardando la pose proyectada anterior (CCD prev→pos continuo, sin
+  huecos); ps.rawPrev.copy(pos) al cierre. La predicción jamás entra en
+  el filtro.
+- **TAREA 3** (c03 + c12): PSICOACÚSTICA DEL GOLPEO — el evento paddle
+  ya lleva offC/speed: GameAudio.paddle(pan, strength, offC = 0,
+  speed = 0) modula el pitch (canto off > 0.65 → ×0.92; smash speed >
+  6.5 y off < 0.65 → ×(1+min(0.12,(speed−6.5)·0.025)) bottoming-out) y
+  dispara el «crack» de madera (_woodCrack: triangle 2400→950 Hz, 18 ms,
+  ganancia 0.12·min(1,(speed−6.5)/5) por el bus de efectos, onended
+  desconecta osc+gain); _playReal gana offC opcional: lowpass
+  11000 − 9100·off² (centro abierto ~11 kHz, canto ~1.9 kHz) con Q
+  1.8/0.7 entre src y gn y limpieza src+filt+gain en onended (regla
+  FEEL2: cero nodos colgados). Consumidor c12 pasa e.offC||0 y
+  e.speed||0. Llamadores legados (2 args) quedan byte a byte.
+- **VERIFICACIÓN OBLIGATORIA**: sintaxis OK en c03/c04/c05/c12 · cero
+  new THREE. en updatePaddleSim/collidePaddleSweep/stepPhysics · ITTF
+  §12.1 8/8 en RÁPIDO y con TÚNEL COMPLETO (invariante de caída/bote
+  intacto) · qa_version 31/31 · qa_rendimiento 16/16 · E2E multi
+  CONSEGUIDO · game.html 2,934,693 B (golden 0a21d09f, +0.18 % dentro
+  del presupuesto).

@@ -1151,8 +1151,13 @@ export class GameAudio {
     }).catch(() => { this._sfxLoading = false; });
   }
 
-  /** Toca una muestra real con pan/ganancia/tono. true si SONÓ. */
-  _playReal(nombre, pan, gain, rate) {
+  /** Toca una muestra real con pan/ganancia/tono. true si SONÓ.
+   *  v3.7.1-FEEL2 · offC (0 = punto dulce, 1 = canto) opcional: con offC > 0
+   *  inserta un lowpass entre src y gn — centro abierto (~11 kHz) y canto
+   *  sordo/hueco (~1,9 kHz, Q 1,8) — y desconecta TODOS sus nodos en
+   *  onended (nada queda colgado hasta el GC del contexto). Con offC = 0 el
+   *  camino es byte a byte el de siempre (sin nodo extra). */
+  _playReal(nombre, pan, gain, rate, offC = 0) {
     try {
       this.kick();
       const buf = this._sfxBufs && this._sfxBufs[nombre];
@@ -1168,8 +1173,28 @@ export class GameAudio {
       const g = this.ctx.createGain();
       g.gain.value = Math.max(0.0001,
         Math.min(CONFIG_AUDIO.sfx.gananciaMaxAbs, gain));   // r59: dato
-      src.connect(g); g.connect(dest);
+      // v3.7.1-FEEL2 · timbre por punto dulce: centro = abierto (11 kHz),
+      // canto = sordo/hueco (11 kHz − 9,1 kHz·off² ⇒ ~1,9 kHz al borde) con
+      // resonancia de «madera hueca» (Q 1,8) sólo en el canto
+      let filt = null;
+      if (offC > 0) {
+        const off = Math.max(0, Math.min(1, offC));
+        filt = this.ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = 11000 - 9100 * (off * off);
+        filt.Q.value = off > 0.65 ? 1.8 : 0.7;
+        src.connect(filt); filt.connect(g);
+      } else {
+        src.connect(g);
+      }
+      g.connect(dest);
       src.start(t);
+      // limpieza total en onended (regla FEEL2: sin nodos colgados)
+      src.onended = () => {
+        try { src.disconnect(); } catch (e) { /* */ }
+        try { if (filt) filt.disconnect(); } catch (e) { /* */ }
+        try { g.disconnect(); } catch (e) { /* */ }
+      };
       return true;
     } catch { return false; }
   }
@@ -1183,14 +1208,51 @@ export class GameAudio {
     return (lo + (hi - lo) * s) * jit;
   }
 
-  paddle(pan, strength) {
+  paddle(pan, strength, offC = 0, speed = 0) {
     const P = CONFIG_AUDIO.sfx.pala;   // r59: la fila MANDA
     const s = Math.max(P.piso, Math.min(1, strength));
     // r62: muestra real «tock» de goma+hoja — el tono sube con la velocidad
-    if (this._playReal('pala', pan, P.nivel * s,
-        this._sfxRate(strength, P.tonoMin, P.tonoMax))) return;
+    // v3.7.1-FEEL2 · PSICOACÚSTICA: el oído confirma lo mismo que siente la
+    // mano — canto = golpe sordo (pitch −8 %), smash fuerte y centrado =
+    // bottoming-out contra la madera (pitch +6..12 % y «crack» de 18 ms).
+    const off = Math.max(0, Math.min(1, offC || 0));
+    let rate = this._sfxRate(strength, P.tonoMin, P.tonoMax);
+    if (off > 0.65) rate *= 0.92;
+    if (speed > 6.5 && off < 0.65) {
+      rate *= 1 + Math.min(0.12, (speed - 6.5) * 0.025);
+      this._woodCrack(pan, speed);
+    }
+    if (this._playReal('pala', pan, P.nivel * s, rate, offC)) return;
     this.playNoise(0.05, 1400, 1.2, 0.55 * s, pan);
     this.playOsc(190 - 40 * s, 110, 0.09, 'triangle', 0.5 * s, pan);
+  }
+
+  /** v3.7.1-FEEL2 · transitorio de MADERA del bottoming-out (18 ms): en los
+   *  smashes fuertes la bola comprime la esponja hasta la madera — «crack»
+   *  seco (triangle 2400→950 Hz) que da al remate ganador su firma audible.
+   *  Por el bus de efectos (panNode → sfx) y se desconecta solo en onended. */
+  _woodCrack(pan, speed) {
+    try {
+      this.kick();
+      if (!this.ctx || !this.master) return;
+      const dest = this.panNode(pan);
+      if (!dest) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(2400, t);
+      osc.frequency.exponentialRampToValueAtTime(950, t + 0.018);
+      g.gain.setValueAtTime(Math.max(0.001,
+        0.12 * Math.min(1, (speed - 6.5) / 5)), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+      osc.connect(g); g.connect(dest);
+      osc.onended = () => {
+        try { osc.disconnect(); } catch (e) { /* */ }
+        try { g.disconnect(); } catch (e) { /* */ }
+      };
+      osc.start(t); osc.stop(t + 0.022);
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
   tableBounce(pan, strength) {
     const P = CONFIG_AUDIO.sfx.mesa;   // r59: la fila MANDA

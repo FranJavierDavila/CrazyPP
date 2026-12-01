@@ -66,6 +66,10 @@ export const CCD_TUNE = {
   glaze: 2e-4,            // tras maxIter, rasante < 0.2 mm cuenta como contacto
   faceK: 0.7,             // |z| ≥ halfT + r·faceK ⇒ golpe «por la cara» (normal de cara,
                           // idéntica al detector antiguo); menos ⇒ rim (normal SDF)
+  leadTime: 0.005,        // v3.7.1-FEEL2 · compensación de latencia WebXR
+                          // (5 ms) sólo con Kalman convergido
+  leadMinSpeed: 0.5,      // bajo 0.5 m/s no proyecta (evita micro-jitter
+                          // con pala quieta)
 };
 
 /* =====================================================================
@@ -221,6 +225,10 @@ export function createPaddleSim(who, index) {
   return {
     pos: new THREE.Vector3(),
     prev: new THREE.Vector3(),
+    // v3.7.1-FEEL2 · pose CRUDA anterior (sin la proyección de latencia):
+    // glitch, velInst y Kalman se alimentan SIEMPRE de ella para que la
+    // predicción de 5 ms jamás se realimente a sí misma
+    rawPrev: new THREE.Vector3(),
     vel: new THREE.Vector3(),
     velInst: new THREE.Vector3(),   // v2.29: velocidad instantánea (sin media móvil)
     omega: new THREE.Vector3(),
@@ -384,8 +392,11 @@ export function updatePaddleSim(ps, pos, quat, now, dt) {
   // entra en cuarentena de contactos (paddleGlitchT, consume collidePaddleSweep).
   // Cero asignaciones: tres escalares + un length = 0.
   const _gDt = (ps.prevT > 0 && dt > 0 && dt < 0.2) ? dt : 0;
+  // v3.7.1-FEEL2 · el glitch se juzga sobre la pose CRUDA (pos vs rawPrev):
+  // comparar contra ps.prev (pose proyectada el frame anterior) metería la
+  // propia predicción en la medición — bucle de realimentación prohibido.
   const _gGlitch = _gDt > 0 &&
-    ps.pos.distanceToSquared(ps.prev) > DIMS.paddleGlitchSpeed * DIMS.paddleGlitchSpeed * _gDt * _gDt;
+    pos.distanceToSquared(ps.rawPrev) > DIMS.paddleGlitchSpeed * DIMS.paddleGlitchSpeed * _gDt * _gDt;
   if (_gGlitch) {
     ps.glitchT = DIMS.paddleGlitchT;
     ps.velBuf.length = 0;
@@ -396,7 +407,7 @@ export function updatePaddleSim(ps, pos, quat, now, dt) {
   if (ps.glitchT > 0) ps.glitchT = Math.max(0, ps.glitchT - dt);
 
   if (ps.prevT > 0 && dt > 0 && !_gGlitch) {
-    tmpV.copy(ps.pos).sub(ps.prev).divideScalar(dt);
+    tmpV.copy(pos).sub(ps.rawPrev).divideScalar(dt);   // FIS2-FEEL2: pose cruda
     // v2.29: velocidad INSTANTÁNEA disponible (con techo anti-picos)
     ps.velInst.copy(tmpV);
     if (ps.velInst.length() > DIMS.paddleVelClamp) ps.velInst.setLength(DIMS.paddleVelClamp);
@@ -417,9 +428,9 @@ export function updatePaddleSim(ps, pos, quat, now, dt) {
   if (_gGlitch) {
     kfArr[15] = 0;          // reinicio limpio tras glitch de tracking
   } else if (_gDt > 0) {
-    _kfEje(kfArr, 0, ps.pos.x, ps.velInst.x, _gDt);
-    _kfEje(kfArr, 5, ps.pos.y, ps.velInst.y, _gDt);
-    _kfEje(kfArr, 10, ps.pos.z, ps.velInst.z, _gDt);
+    _kfEje(kfArr, 0, pos.x, ps.velInst.x, _gDt);
+    _kfEje(kfArr, 5, pos.y, ps.velInst.y, _gDt);
+    _kfEje(kfArr, 10, pos.z, ps.velInst.z, _gDt);
   }
 
   if (kfArr[15] >= KF_TUNE.warmN) {
@@ -436,6 +447,22 @@ export function updatePaddleSim(ps, pos, quat, now, dt) {
     ps.vel.lerp(tmpV, SERVE_TUNE.velLerp);
     if (ps.vel.length() > DIMS.paddleVelClamp) ps.vel.setLength(DIMS.paddleVelClamp);
   }
+
+  // v3.7.1-FEEL2 · COMPENSACIÓN DE LATENCIA WEBXR (~5 ms): en Quest 3 hay
+  // 11-16 ms entre la lectura de pose y el compositor — proyectar ps.pos
+  // leadTime hacia delante con la velocidad del KALMAN CONVERGIDO hace el
+  // contacto visual y táctil 1:1. Puertas: sólo pala del jugador, sin
+  // glitch, filtro templado y velocidad ≥ leadMinSpeed (bajo ella no
+  // proyecta: micro-jitter con pala quieta). CRÍTICO: la MEDIDA (glitch,
+  // velInst, _kfEje) siguió arriba con la pose cruda pos vs rawPrev — la
+  // proyección jamás entra en el filtro (sin realimentación).
+  if (ps.who === 'player' && !_gGlitch && kfArr[15] >= KF_TUNE.warmN &&
+      CCD_TUNE.leadTime > 0) {
+    if (ps.vel.lengthSq() >= CCD_TUNE.leadMinSpeed * CCD_TUNE.leadMinSpeed) {
+      ps.pos.addScaledVector(ps.vel, CCD_TUNE.leadTime);
+    }
+  }
+  ps.rawPrev.copy(pos);
 
   if (!ps.quatInit) {
     ps.prevQuat.copy(quat);

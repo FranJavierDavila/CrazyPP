@@ -24102,7 +24102,9 @@ export class PingPongGame {
           }
           break;
         case 'paddle':
-          this.audio.paddle(pan, Math.min(1, e.speed / 9));
+          // v3.7.1-FEEL2 · el evento lleva offC (punto dulce) y speed (m/s
+          // reales): el oído confirma el timbre del contacto (FIS2)
+          this.audio.paddle(pan, Math.min(1, e.speed / 9), e.offC || 0, e.speed || 0);
           // r29 · FÉNIX: estallido de ascuas también al golpear la PALA
           // (mía o del rival — la bola ARDE y todo contacto despide fuego)
           if (this._fenixT > 0) {

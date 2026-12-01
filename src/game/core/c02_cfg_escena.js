@@ -1315,6 +1315,13 @@ export const CONFIG_SECCIONES = {
   defaultLados: ['C'],
   shell: {
     multi: { tituloKey: 'tab_multi', icono: 'multijugador', volver: 'page:main' },
+    // r187 · páginas del multijugador r185 EN LA CONCHA: antes caían al
+    // fallback {tituloKey:'', icono:'vestibulo', volver:'page:main'} —
+    // placa fantasma sin título en la cabecera y un volver que SALTABA al
+    // menú principal (el de la página, de texto, quedaba duplicado y mal
+    // colocado). Con título + icono + volver a la pantalla del landing.
+    mjbusca: { tituloKey: 'mj_buscar_t', icono: 'multijugador', volver: 'page:multi' },
+    mjamigos: { tituloKey: 'mj_amigos_t', icono: 'multijugador', volver: 'page:multi' },
     join: { tituloKey: 'join_title', icono: 'entrar', volver: 'page:multi' },
     name: { tituloKey: 'name_title', icono: 'usuario', volver: 'page:perfil_edit' },
     // r156 · MI PERFIL + JUGAR: páginas del hub de 6 secciones

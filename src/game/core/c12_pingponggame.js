@@ -2779,21 +2779,27 @@ export class PingPongGame {
     }
     c.restore();
     if (txt) {
-      // rótulo AUTOAJUSTADO centrado en la VENTANA LIBRE (a la derecha
-      // del icono del arte, sin tocarlo ni salirse por la derecha)
+      // r187 · rótulo en la VENTANA LIBRE MEDIDA del arte 512×128 (icono
+      // hasta x≈140/512 = 0.27 · barra interior hasta x≈455/512 = 0.89),
+      // mapeada por el ESTIRADO real del arte al rect (x,y,w,h). Antes se
+      // asumía «icono = h px» y el texto quedaba descentrado, apelotonado
+      // contra el icono o saliéndose por la derecha. Con SANGRE: margen
+      // propio a cada lado + autoajuste de fuente con suelo (15).
       c.textAlign = 'center';
       c.textBaseline = 'middle';
+      const zI = 0.29, zF = 0.89;
+      const xI = x + w * zI, xF = x + w * zF;
+      const sangre = Math.max(10, (xF - xI) * 0.08);
+      const maxw = (xF - xI) - 2 * sangre;
       let f = Math.round(h * 0.30);
-      const maxw = w - h - 26;
-      const cxT = x + h + (w - h) / 2;
       c.font = `800 ${f}px system-ui, sans-serif`;
-      while (f > 16 && c.measureText(txt).width > maxw) {
+      while (f > 15 && c.measureText(txt).width > maxw) {
         f -= 2;
         c.font = `800 ${f}px system-ui, sans-serif`;
       }
       if (hovered) { c.shadowColor = 'rgba(8,12,24,0.9)'; c.shadowBlur = 6; }
       c.fillStyle = '#ffffff';
-      c.fillText(txt, cxT, y + h / 2 + 1);
+      c.fillText(txt, (xI + xF) / 2, y + h / 2 + 1);
       c.shadowBlur = 0;
     }
     if (id && !plano) {
@@ -2943,8 +2949,13 @@ export class PingPongGame {
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     let y = 250;
-    this._mjArtBtn(rects, 'mjcrearsel', x0, y, 214, 74, '◀  ' +
-      T('tab_multi').slice(0, 11), 'mAmigos');
+    // r187 · el paso atrás a la pantalla anterior también es el VOLVER del
+    // dueño (arte pala roja con el rótulo encajado; antes vestía el arte
+    // de AMIGOS con el rótulo troceado «◀ MULTIJUG»)
+    if (!this._btnVolverRect(rects, 'mjcrearsel', x0, y, 214, 74)) {
+      this._mjArtBtn(rects, 'mjcrearsel', x0, y, 214, 74,
+        '◀  ' + T('tab_multi').slice(0, 11), 'mAmigos');
+    }
     y += 108;
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
@@ -3106,8 +3117,13 @@ export class PingPongGame {
       y += 84;
       btn('net:host', x0, y, (w0 - 24) / 2, 74, T('btn_retry'), false,
         undefined, undefined, 26);
-      btn('net:cancel', x0 + (w0 + 24) / 2, y, (w0 - 24) / 2, 74,
-        T('btn_back'), false, undefined, undefined, 26);
+      // r187 · el VOLVER del par de error también lleva el arte del dueño
+      // (encajado a su mitad; si el arte no llegó, el botón de siempre)
+      if (!this._btnVolverRect(rects, 'net:cancel',
+        x0 + (w0 + 24) / 2, y, (w0 - 24) / 2, 74)) {
+        btn('net:cancel', x0 + (w0 + 24) / 2, y, (w0 - 24) / 2, 74,
+          T('btn_back'), false, undefined, undefined, 26);
+      }
     }
     c.restore();
     this._menuMap = mm0;
@@ -3174,16 +3190,15 @@ export class PingPongGame {
     this._menuMap = null;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    btn('tab:multi', x0, 240, 214, 74, '◀  ' + T('btn_back'), false,
-      undefined, undefined, 24);
+    // r187 · SIN volver ni título propios: la concha los aporta ahora
+    // (shell mjbusca: título + icono + volver-arte a page:multi) — antes
+    // esta página duplicaba ambos y el botón de texto quedaba flotando
+    // sobre los resultados. La caja de búsqueda sube al hueco (250).
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    c.fillStyle = '#eef3f8';
-    c.font = '800 38px system-ui, sans-serif';
-    c.fillText(T('mj_buscar_t'), x0 + 236, 292);
     // — CAJA DE BÚSQUEDA (texto + cursor + placeholder) —
     const q = (this._mjBuscaQ || '');
-    this._vestRR(c, x0, 330, w0, 92, 20);
+    this._vestRR(c, x0, 250, w0, 92, 20);
     c.fillStyle = 'rgba(8,12,24,0.72)';
     c.fill();
     c.strokeStyle = 'rgba(232,180,90,0.4)';
@@ -3192,14 +3207,14 @@ export class PingPongGame {
     c.font = '700 34px system-ui, sans-serif';
     c.fillStyle = q ? '#ffffff' : '#8fa0b0';
     const visQ = q.length > 16 ? '…' + q.slice(-15) : q;
-    c.fillText(visQ + (q ? '_' : ''), x0 + 28, 388);
+    c.fillText(visQ + (q ? '_' : ''), x0 + 28, 308);
     if (!q) {
       c.font = '600 26px system-ui, sans-serif';
       c.fillStyle = '#8fa0b0';
-      c.fillText(T('mj_busca_hint'), x0 + 28, 388);
+      c.fillText(T('mj_busca_hint'), x0 + 28, 308);
     }
     // — RESULTADOS (scroll r178/r180 con raíl propio mjbs) —
-    const rowsY0 = 470;
+    const rowsY0 = 440;
     const yMax = 940;
     this._vestRR(c, x0, rowsY0 - 44, w0, yMax - rowsY0 + 66, 22);
     c.fillStyle = 'rgba(8,12,24,0.62)';
@@ -3249,10 +3264,11 @@ export class PingPongGame {
     ids.push('bkey:sp', 'bkey:del');
     this._menuBandas(rects, [
       { tipo: 'teclado', chars: CHARS + '␣⌫', ids, cols: 7, fs: 30 },
-      { tipo: 'filaN', wFr: [0.22, 0.39, 0.39], cells: [
+      // r187 · fuera la celda VOLVER del teclado: el volver de esta página
+      // es el de la concha (shell mjbusca → page:multi, arte pala roja)
+      { tipo: 'filaN', wFr: [0.35, 0.65], cells: [
         { id: 'bkey:del', et: '⌫' },
-        { id: 'bkey:sp', et: 'ESPACIO' },
-        { id: 'tab:multi', et: T('btn_back') },
+        { id: 'bkey:sp', et: T('mj_espacio') },
       ] },
     ], { y0: 1000, yMax: 1270, gap: 10 });
     c.restore();
@@ -3265,19 +3281,17 @@ export class PingPongGame {
    *  conectados y QUITAR en todos. Scroll arrastrable propio (mjma). */
   _multiAmigos(rects) {
     const c = this.menuCanvas.getContext('2d');
-    const btn = this._menuBtn;
     const soc = this.social;
     const { x0, w0 } = this._multiEnC();
     const mm0 = this._menuMap;
     this._menuMap = null;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    btn('tab:multi', x0, 240, 214, 74, '◀  ' + T('btn_back'), false,
-      undefined, undefined, 24);
+    // r187 · SIN volver ni título propios: la concha los aporta (shell
+    // mjamigos). El contador vivo queda como línea pequeña bajo la
+    // cabecera; la lista sube al hueco (360 → 300).
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    c.fillStyle = '#eef3f8';
-    c.font = '800 38px system-ui, sans-serif';
     const amis = soc ? soc.amigos() : [];
     const vivos = amis.map((f) => {
       const vivo = (soc && (soc.lista || []).find((j) => j.pid === f.pid)) ||
@@ -3289,9 +3303,11 @@ export class PingPongGame {
     vivos.sort((a, b) => (b.st !== 'off') - (a.st !== 'off') ||
       String(a.n || '').localeCompare(String(b.n || '')));
     const nOn = vivos.filter((f) => f.st !== 'off').length;
-    c.fillText(T('mj_amigos_t') + '  ' + vivos.length +
-      (vivos.length ? ' · ' + nOn + ' ✓' : ''), x0 + 236, 292);
-    const rowsY0 = 360;
+    c.fillStyle = '#e8b45a';
+    c.font = '700 24px system-ui, sans-serif';
+    c.fillText(vivos.length + (vivos.length ? ' · ' + nOn + ' ✓' : ''),
+      x0, 250);
+    const rowsY0 = 300;
     const yMax = 1240;
     this._vestRR(c, x0, rowsY0 - 44, w0, yMax - rowsY0 + 66, 22);
     c.fillStyle = 'rgba(8,12,24,0.62)';
@@ -3465,14 +3481,14 @@ export class PingPongGame {
       { tipo: 'codigo', len: 5, txt: this._joinCode,
         cursor: this._joinCode.length },
       { tipo: 'teclado', chars: CHARS + '⌫', ids, cols: 6, fs: 30 },
-      { tipo: 'filaN', wFr: [0.22, 0.39, 0.39], cells: [
+      // r187 · el volver de esta página es el de la CONCHA (arte pala
+      // roja, shell join → page:multi): fuera la celda key:cancel y la
+      // banda «◀ VOLVER» duplicada (tres botones de volver en una pantalla)
+      { tipo: 'filaN', wFr: [0.3, 0.7], cells: [
         { id: 'key:del', et: '⌫' },
         { id: 'key:ok', et: T('btn_connect'),
           act: this._joinCode.length === 5 },
-        { id: 'key:cancel', et: T('btn_back') },
       ] },
-      { id: 'tab:main', icono: 'salir', et: '◀  ' + T('btn_back'),
-        fino: true },
     ], { y0: 264, yMax: 1248 });
   }
 
@@ -3494,12 +3510,11 @@ export class PingPongGame {
         col: '#98a6b4', f: 18 },
       { tipo: 'teclado', chars: CHARS + '␣⌫', ids, cols: 7, fs: 30 },
       { tipo: 'teclado', chars: '0123456789', prefix: 'nkey:', cols: 10 },
-      { tipo: 'filaN', wFr: [0.5, 0.5], cells: [
+      // r187 · el volver vive en la CONCHA (shell name → page:perfil_edit):
+      // fuera la celda nkey:cancel y la banda «◀ VOLVER» duplicada
+      { tipo: 'filaN', wFr: [1], cells: [
         { id: 'nkey:ok', et: T('name_save'), act: true },
-        { id: 'nkey:cancel', et: T('btn_back') },
       ] },
-      { id: 'tab:main', icono: 'salir', et: '◀  ' + T('btn_back'),
-        fino: true },
     ];
     this._menuBandas(rects, items, { y0: 258, yMax: 1252, gap: 12 });
   }
@@ -3523,12 +3538,11 @@ export class PingPongGame {
         col: '#98a6b4', f: 18 },
       { tipo: 'teclado', chars: CHARS + '␣⌫', ids, cols: 7, fs: 30 },
       { tipo: 'teclado', chars: '0123456789', prefix: 'gkey:', cols: 10 },
-      { tipo: 'filaN', wFr: [0.5, 0.5], cells: [
+      // r187 · el volver vive en la CONCHA (shell gripname → page:optsPala):
+      // fuera la celda gkey:cancel y la banda «◀ VOLVER» duplicada
+      { tipo: 'filaN', wFr: [1], cells: [
         { id: 'gkey:ok', et: T('name_save'), act: true },
-        { id: 'gkey:cancel', et: T('btn_back') },
       ] },
-      { id: 'page:optsPala', icono: 'salir', et: '◀  ' + T('btn_back'),
-        fino: true },
     ], { y0: 258, yMax: 1252, gap: 12 });
   }
 
@@ -4865,6 +4879,56 @@ export class PingPongGame {
     return w;
   }
 
+  /** r187 · VOLVER ENCAJADO A UN RECT: el arte 300×128 del dueño dibujado
+   *  a su ASPECTO NATURAL (alto = h, centrado en el ancho del rect — sin
+   *  estiramientos feos) con el rótulo en la ventana libre medida
+   *  (0.50→0.89) y SANGRE. Para los volver que viven en filas (el par
+   *  REINTENTAR/VOLVER del error de red, el paso atrás del crear-sala).
+   *  Devuelve false si el arte no llegó (el llamador pinta el suyo). */
+  _btnVolverRect(rects, id, x, y, w, h) {
+    const c = this.menuCanvas.getContext('2d');
+    const A2 = this._icoArt || {};
+    const imN = A2.volver, imOn = A2.volverOn;
+    const okN = imN && imN.complete && imN.naturalWidth;
+    const okOn = imOn && imOn.complete && imOn.naturalWidth;
+    const hovered = this.menuHover.includes(rects.length);
+    const im = (hovered && okOn) ? imOn : okN ? imN : null;
+    if (!im) return false;
+    const wV = Math.round(h * im.width / Math.max(1, im.height));
+    const xV = x + (w - wV) / 2;
+    c.save();
+    c.shadowColor = hovered ? 'rgba(255,170,60,0.45)'
+      : 'rgba(6,20,44,0.5)';
+    c.shadowBlur = hovered ? 24 : 10;
+    c.drawImage(im, xV, y, wV, h);
+    c.restore();
+    const zI = 0.50, zF = 0.89;              // ventana libre del arte
+    const xI = xV + wV * zI, xF = xV + wV * zF;
+    const sangre = Math.max(8, (xF - xI) * 0.10);
+    const maxw = (xF - xI) - 2 * sangre;
+    const txt = this._uiCase(T('btn_back'));
+    let fV = Math.round(h * 0.30);
+    c.font = `800 ${fV}px system-ui, sans-serif`;
+    while (fV > 12 && c.measureText(txt).width > maxw) {
+      fV -= 1;
+      c.font = `800 ${fV}px system-ui, sans-serif`;
+    }
+    c.fillStyle = '#ffffff';
+    c.shadowColor = 'rgba(6,20,44,0.55)';
+    c.shadowBlur = 6;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(txt, (xI + xF) / 2, y + h * 0.45 + 1);
+    c.shadowBlur = 0;
+    c.textAlign = 'left';
+    const mm = this._menuMap;
+    rects.push(mm
+      ? { x: (x - 5) * mm.s + mm.dx, y: (y - 3) * mm.s + mm.dy,
+          w: (w + 10) * mm.s, h: (h + 6) * mm.s, id }
+      : { x: x - 5, y: y - 3, w: w + 10, h: h + 6, id });
+    return true;
+  }
+
   drawMenuConcha(rects) {
     const c = this.menuCanvas.getContext('2d');
     const CM = CONFIG_MENUS, CS = CONFIG_SECCIONES;
@@ -4995,18 +5059,25 @@ export class PingPongGame {
         }
         c.fillStyle = '#ffffff';
         c.font = '900 54px system-ui, sans-serif';
-        // no pisa las palas de idioma (en la C cuando no hay panela R)
-        const limD = pC.x + pC.w - (conR ? 60 : 330);
+        // r187 · la reserva 330 guardaba sitio a las PALAS DE IDIOMA que
+        // r179 retiró de la concha: liberado a 150 (el título completo de
+        // «CÓDIGO DE LA SALA DE TU AMIGO» ya no se corta en «…TU AMIG»)
+        const limD = pC.x + pC.w - (conR ? 60 : 150);
         let fT = 54;
-        while (fT > 30 && c.measureText(tit).width > limD - (tx + 128)) {
+        // r187 · suelo 30 → 24: «CÓDIGO DE LA SALA DE TU AMIGO» se cortaba
+        // en «…TU AMIG…» con el suelo antiguo (informe del dueño)
+        while (fT > 24 && c.measureText(tit).width > limD - (tx + 128)) {
           fT -= 2;
           c.font = `900 ${fT}px system-ui, sans-serif`;
         }
-        while (tit.length > 2 &&
+        // r187 · el recorte SOLO cuando la fuente ya llegó al suelo:
+        // antes cortaba «TU AMIGO» → «TU AMIG» con la fuente a 52 px
+        // (encajaba SIN puntos) porque el bucle medía tit+'…' al margen
+        while (fT <= 24 && tit.length > 2 &&
           c.measureText(tit + '…').width > limD - (tx + 128)) {
           tit = tit.slice(0, -1);
         }
-        if (fT <= 30 && tit !== (sh.tituloKey ? T(sh.tituloKey) : '')) tit += '…';
+        if (fT <= 24 && tit !== (sh.tituloKey ? T(sh.tituloKey) : '')) tit += '…';
         c.fillText(tit, tx + 128, by + bh / 2 + 1);
         // r138 · subrayado degradado oro→cian bajo el título de sección
         const gu = c.createLinearGradient(tx + 128, 0, limD, 0);

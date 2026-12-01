@@ -3074,9 +3074,9 @@ export function createCalibPanel() {
     g2.textBaseline = 'alphabetic';
     g2.fillStyle = '#e8b45a';
     g2.font = '900 44px system-ui, sans-serif';
-    g2.fillText('AJUSTE DE PALA', 36, 62);
+    g2.fillText(T('pala_aj_t'), 36, 62);
     g2.font = '700 22px system-ui, sans-serif';
-    const nomTxt = 'Agarre: ' + (d.name || 'Natural');
+    const nomTxt = T('pala_agarre') + (d.name || 'Natural');
     const nomW = Math.min(360, g2.measureText(nomTxt).width + 34);
     g2.fillStyle = 'rgba(232,180,90,0.14)';
     roundRectPath(g2, W - 36 - nomW, 30, nomW, 40, 20);
@@ -3089,9 +3089,9 @@ export function createCalibPanel() {
     g2.fillText(nomTxt, W - 36 - nomW + 17, 57);
 
     // chip de estado: passthrough real o réplica 3D de los mandos
+    // (r187 · antes en crudo: ahora las claves existentes pala_pst/pala_replica)
     const pst = !!d.pst;
-    const stTxt = pst ? '◉ PASSTHROUGH · mandos reales a la vista'
-                      : '◇ RÉPLICA 3D · mando de referencia';
+    const stTxt = pst ? '◉ ' + T('pala_pst') : '◇ ' + T('pala_replica');
     g2.fillStyle = pst ? 'rgba(103,223,140,0.16)' : 'rgba(116,192,252,0.16)';
     roundRectPath(g2, 36, 84, 470, 40, 20);
     g2.fill();
@@ -3103,8 +3103,8 @@ export function createCalibPanel() {
     const ty = 158, rh = 62, bx = 120, bw = 268;
     g2.font = '700 21px ui-monospace, monospace';
     g2.fillStyle = '#75828f';
-    g2.fillText('POSICIÓN', bx, ty - 14);
-    g2.fillText('GIRO', bx + bw + 130, ty - 14);
+    g2.fillText(T('pala_pos'), bx, ty - 14);
+    g2.fillText(T('pala_giro'), bx + bw + 130, ty - 14);
     for (const [ax, pk, rk, col] of AX) {
       const y = ty + (ax === 'X' ? 0 : ax === 'Y' ? rh : rh * 2);
       const aP = !!(act && act[pk]);
@@ -3163,7 +3163,7 @@ export function createCalibPanel() {
     g2.textAlign = 'center';
     g2.fillStyle = 'rgba(255,255,255,0.55)';
     g2.font = '700 20px system-ui, sans-serif';
-    g2.fillText('Y · salir al HALL      B · MENÚ (Volver al Hall)', W / 2, 496);
+    g2.fillText(T('pala_pie'), W / 2, 496);
     g2.textAlign = 'left';
     tex.needsUpdate = true;
   }

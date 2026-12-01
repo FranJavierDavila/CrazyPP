@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.265-SDK6</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.266-SDK6</span>
     </div>
   </main>
 
@@ -864,6 +864,11 @@ const I18N_STRINGS = {
     mj_amigos_ok: 'Añadido a tus amigos: {n}',
     mj_amigos_ya: 'Ya está en tus amigos',
     mj_amigos_quitar: 'QUITAR',
+    // r187 · visibilidad de la sala en la cabecera de espera (antes se
+    // pintaba la CLAVE CRUDA «mj_pri_t»/«mj_pub_t»: las claves no existían)
+    mj_pri_t: 'PRIVADA',
+    mj_pub_t: 'PÚBLICA',
+    mj_espacio: 'ESPACIO',
     mj_enlinea_t: 'Jugadores en línea',
     mj_online_n: '{n} en línea',
     mj_col_elo: 'ELO',
@@ -1074,6 +1079,13 @@ const I18N_STRINGS = {
     pala_nat: 'VOLVER AL AGARRE NATURAL',
     pala_gname: 'GUARDAR EL AJUSTE ACTUAL CON NOMBRE',
     pala_gname_title: 'NOMBRE DEL AGARRE',
+    // r187 · el HUD del ajuste de pala pintaba estos rótulos EN CRUDO
+    // (inglés incluido): ahora pasan por T()
+    pala_aj_t: 'AJUSTE DE PALA',
+    pala_agarre: 'Agarre: ',
+    pala_pos: 'POSICIÓN',
+    pala_giro: 'GIRO',
+    pala_pie: 'Y · salir al HALL      B · MENÚ (Volver al Hall)',
     pala_pst: 'PASSTHROUGH ACTIVO · mandos reales a la vista',
     pala_replica: 'RÉPLICA 3D DE LOS MANDOS · referencia de colocación',
     msg_pala_on: 'Coloca la pala sobre tu mando real: passthrough activado',
@@ -2094,6 +2106,10 @@ const I18N_STRINGS = {
     mj_amigos_ok: 'Added to your friends: {n}',
     mj_amigos_ya: 'Already in your friends',
     mj_amigos_quitar: 'REMOVE',
+    // r187 · visibilidad de la sala + teclado (antes caían a español)
+    mj_pri_t: 'PRIVATE',
+    mj_pub_t: 'PUBLIC',
+    mj_espacio: 'SPACE',
     mj_enlinea_t: 'Players online',
     mj_online_n: '{n} online',
     mj_col_elo: 'ELO',
@@ -2309,6 +2325,12 @@ const I18N_STRINGS = {
     pala_nat: 'BACK TO NATURAL GRIP',
     pala_gname: 'SAVE CURRENT FIT WITH A NAME',
     pala_gname_title: 'GRIP NAME',
+    // r187 · HUD del ajuste de pala (antes en crudo, sin traducir)
+    pala_aj_t: 'PADDLE SETUP',
+    pala_agarre: 'Grip: ',
+    pala_pos: 'POSITION',
+    pala_giro: 'ROTATION',
+    pala_pie: 'Y · exit to HALL      B · MENU (Back to Hall)',
     pala_pst: 'PASSTHROUGH ON · real controllers in sight',
     pala_replica: '3D CONTROLLER REPLICA · placement reference',
     msg_pala_on: 'Place the paddle over your real controller: passthrough on',
@@ -3958,7 +3980,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.6.265-SDK6';
+  const VERSION = '3.6.266-SDK6';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -5915,6 +5937,13 @@ const CONFIG_SECCIONES = {
   defaultLados: ['C'],
   shell: {
     multi: { tituloKey: 'tab_multi', icono: 'multijugador', volver: 'page:main' },
+    // r187 · páginas del multijugador r185 EN LA CONCHA: antes caían al
+    // fallback {tituloKey:'', icono:'vestibulo', volver:'page:main'} —
+    // placa fantasma sin título en la cabecera y un volver que SALTABA al
+    // menú principal (el de la página, de texto, quedaba duplicado y mal
+    // colocado). Con título + icono + volver a la pantalla del landing.
+    mjbusca: { tituloKey: 'mj_buscar_t', icono: 'multijugador', volver: 'page:multi' },
+    mjamigos: { tituloKey: 'mj_amigos_t', icono: 'multijugador', volver: 'page:multi' },
     join: { tituloKey: 'join_title', icono: 'entrar', volver: 'page:multi' },
     name: { tituloKey: 'name_title', icono: 'usuario', volver: 'page:perfil_edit' },
     // r156 · MI PERFIL + JUGAR: páginas del hub de 6 secciones
@@ -17058,9 +17087,9 @@ function createCalibPanel() {
     g2.textBaseline = 'alphabetic';
     g2.fillStyle = '#e8b45a';
     g2.font = '900 44px system-ui, sans-serif';
-    g2.fillText('AJUSTE DE PALA', 36, 62);
+    g2.fillText(T('pala_aj_t'), 36, 62);
     g2.font = '700 22px system-ui, sans-serif';
-    const nomTxt = 'Agarre: ' + (d.name || 'Natural');
+    const nomTxt = T('pala_agarre') + (d.name || 'Natural');
     const nomW = Math.min(360, g2.measureText(nomTxt).width + 34);
     g2.fillStyle = 'rgba(232,180,90,0.14)';
     roundRectPath(g2, W - 36 - nomW, 30, nomW, 40, 20);
@@ -17073,9 +17102,9 @@ function createCalibPanel() {
     g2.fillText(nomTxt, W - 36 - nomW + 17, 57);
 
     // chip de estado: passthrough real o réplica 3D de los mandos
+    // (r187 · antes en crudo: ahora las claves existentes pala_pst/pala_replica)
     const pst = !!d.pst;
-    const stTxt = pst ? '◉ PASSTHROUGH · mandos reales a la vista'
-                      : '◇ RÉPLICA 3D · mando de referencia';
+    const stTxt = pst ? '◉ ' + T('pala_pst') : '◇ ' + T('pala_replica');
     g2.fillStyle = pst ? 'rgba(103,223,140,0.16)' : 'rgba(116,192,252,0.16)';
     roundRectPath(g2, 36, 84, 470, 40, 20);
     g2.fill();
@@ -17087,8 +17116,8 @@ function createCalibPanel() {
     const ty = 158, rh = 62, bx = 120, bw = 268;
     g2.font = '700 21px ui-monospace, monospace';
     g2.fillStyle = '#75828f';
-    g2.fillText('POSICIÓN', bx, ty - 14);
-    g2.fillText('GIRO', bx + bw + 130, ty - 14);
+    g2.fillText(T('pala_pos'), bx, ty - 14);
+    g2.fillText(T('pala_giro'), bx + bw + 130, ty - 14);
     for (const [ax, pk, rk, col] of AX) {
       const y = ty + (ax === 'X' ? 0 : ax === 'Y' ? rh : rh * 2);
       const aP = !!(act && act[pk]);
@@ -17147,7 +17176,7 @@ function createCalibPanel() {
     g2.textAlign = 'center';
     g2.fillStyle = 'rgba(255,255,255,0.55)';
     g2.font = '700 20px system-ui, sans-serif';
-    g2.fillText('Y · salir al HALL      B · MENÚ (Volver al Hall)', W / 2, 496);
+    g2.fillText(T('pala_pie'), W / 2, 496);
     g2.textAlign = 'left';
     tex.needsUpdate = true;
   }
@@ -26332,21 +26361,27 @@ class PingPongGame {
     }
     c.restore();
     if (txt) {
-      // rótulo AUTOAJUSTADO centrado en la VENTANA LIBRE (a la derecha
-      // del icono del arte, sin tocarlo ni salirse por la derecha)
+      // r187 · rótulo en la VENTANA LIBRE MEDIDA del arte 512×128 (icono
+      // hasta x≈140/512 = 0.27 · barra interior hasta x≈455/512 = 0.89),
+      // mapeada por el ESTIRADO real del arte al rect (x,y,w,h). Antes se
+      // asumía «icono = h px» y el texto quedaba descentrado, apelotonado
+      // contra el icono o saliéndose por la derecha. Con SANGRE: margen
+      // propio a cada lado + autoajuste de fuente con suelo (15).
       c.textAlign = 'center';
       c.textBaseline = 'middle';
+      const zI = 0.29, zF = 0.89;
+      const xI = x + w * zI, xF = x + w * zF;
+      const sangre = Math.max(10, (xF - xI) * 0.08);
+      const maxw = (xF - xI) - 2 * sangre;
       let f = Math.round(h * 0.30);
-      const maxw = w - h - 26;
-      const cxT = x + h + (w - h) / 2;
       c.font = `800 ${f}px system-ui, sans-serif`;
-      while (f > 16 && c.measureText(txt).width > maxw) {
+      while (f > 15 && c.measureText(txt).width > maxw) {
         f -= 2;
         c.font = `800 ${f}px system-ui, sans-serif`;
       }
       if (hovered) { c.shadowColor = 'rgba(8,12,24,0.9)'; c.shadowBlur = 6; }
       c.fillStyle = '#ffffff';
-      c.fillText(txt, cxT, y + h / 2 + 1);
+      c.fillText(txt, (xI + xF) / 2, y + h / 2 + 1);
       c.shadowBlur = 0;
     }
     if (id && !plano) {
@@ -26496,8 +26531,13 @@ class PingPongGame {
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     let y = 250;
-    this._mjArtBtn(rects, 'mjcrearsel', x0, y, 214, 74, '◀  ' +
-      T('tab_multi').slice(0, 11), 'mAmigos');
+    // r187 · el paso atrás a la pantalla anterior también es el VOLVER del
+    // dueño (arte pala roja con el rótulo encajado; antes vestía el arte
+    // de AMIGOS con el rótulo troceado «◀ MULTIJUG»)
+    if (!this._btnVolverRect(rects, 'mjcrearsel', x0, y, 214, 74)) {
+      this._mjArtBtn(rects, 'mjcrearsel', x0, y, 214, 74,
+        '◀  ' + T('tab_multi').slice(0, 11), 'mAmigos');
+    }
     y += 108;
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
@@ -26659,8 +26699,13 @@ class PingPongGame {
       y += 84;
       btn('net:host', x0, y, (w0 - 24) / 2, 74, T('btn_retry'), false,
         undefined, undefined, 26);
-      btn('net:cancel', x0 + (w0 + 24) / 2, y, (w0 - 24) / 2, 74,
-        T('btn_back'), false, undefined, undefined, 26);
+      // r187 · el VOLVER del par de error también lleva el arte del dueño
+      // (encajado a su mitad; si el arte no llegó, el botón de siempre)
+      if (!this._btnVolverRect(rects, 'net:cancel',
+        x0 + (w0 + 24) / 2, y, (w0 - 24) / 2, 74)) {
+        btn('net:cancel', x0 + (w0 + 24) / 2, y, (w0 - 24) / 2, 74,
+          T('btn_back'), false, undefined, undefined, 26);
+      }
     }
     c.restore();
     this._menuMap = mm0;
@@ -26727,16 +26772,15 @@ class PingPongGame {
     this._menuMap = null;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    btn('tab:multi', x0, 240, 214, 74, '◀  ' + T('btn_back'), false,
-      undefined, undefined, 24);
+    // r187 · SIN volver ni título propios: la concha los aporta ahora
+    // (shell mjbusca: título + icono + volver-arte a page:multi) — antes
+    // esta página duplicaba ambos y el botón de texto quedaba flotando
+    // sobre los resultados. La caja de búsqueda sube al hueco (250).
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    c.fillStyle = '#eef3f8';
-    c.font = '800 38px system-ui, sans-serif';
-    c.fillText(T('mj_buscar_t'), x0 + 236, 292);
     // — CAJA DE BÚSQUEDA (texto + cursor + placeholder) —
     const q = (this._mjBuscaQ || '');
-    this._vestRR(c, x0, 330, w0, 92, 20);
+    this._vestRR(c, x0, 250, w0, 92, 20);
     c.fillStyle = 'rgba(8,12,24,0.72)';
     c.fill();
     c.strokeStyle = 'rgba(232,180,90,0.4)';
@@ -26745,14 +26789,14 @@ class PingPongGame {
     c.font = '700 34px system-ui, sans-serif';
     c.fillStyle = q ? '#ffffff' : '#8fa0b0';
     const visQ = q.length > 16 ? '…' + q.slice(-15) : q;
-    c.fillText(visQ + (q ? '_' : ''), x0 + 28, 388);
+    c.fillText(visQ + (q ? '_' : ''), x0 + 28, 308);
     if (!q) {
       c.font = '600 26px system-ui, sans-serif';
       c.fillStyle = '#8fa0b0';
-      c.fillText(T('mj_busca_hint'), x0 + 28, 388);
+      c.fillText(T('mj_busca_hint'), x0 + 28, 308);
     }
     // — RESULTADOS (scroll r178/r180 con raíl propio mjbs) —
-    const rowsY0 = 470;
+    const rowsY0 = 440;
     const yMax = 940;
     this._vestRR(c, x0, rowsY0 - 44, w0, yMax - rowsY0 + 66, 22);
     c.fillStyle = 'rgba(8,12,24,0.62)';
@@ -26802,10 +26846,11 @@ class PingPongGame {
     ids.push('bkey:sp', 'bkey:del');
     this._menuBandas(rects, [
       { tipo: 'teclado', chars: CHARS + '␣⌫', ids, cols: 7, fs: 30 },
-      { tipo: 'filaN', wFr: [0.22, 0.39, 0.39], cells: [
+      // r187 · fuera la celda VOLVER del teclado: el volver de esta página
+      // es el de la concha (shell mjbusca → page:multi, arte pala roja)
+      { tipo: 'filaN', wFr: [0.35, 0.65], cells: [
         { id: 'bkey:del', et: '⌫' },
-        { id: 'bkey:sp', et: 'ESPACIO' },
-        { id: 'tab:multi', et: T('btn_back') },
+        { id: 'bkey:sp', et: T('mj_espacio') },
       ] },
     ], { y0: 1000, yMax: 1270, gap: 10 });
     c.restore();
@@ -26818,19 +26863,17 @@ class PingPongGame {
    *  conectados y QUITAR en todos. Scroll arrastrable propio (mjma). */
   _multiAmigos(rects) {
     const c = this.menuCanvas.getContext('2d');
-    const btn = this._menuBtn;
     const soc = this.social;
     const { x0, w0 } = this._multiEnC();
     const mm0 = this._menuMap;
     this._menuMap = null;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    btn('tab:multi', x0, 240, 214, 74, '◀  ' + T('btn_back'), false,
-      undefined, undefined, 24);
+    // r187 · SIN volver ni título propios: la concha los aporta (shell
+    // mjamigos). El contador vivo queda como línea pequeña bajo la
+    // cabecera; la lista sube al hueco (360 → 300).
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    c.fillStyle = '#eef3f8';
-    c.font = '800 38px system-ui, sans-serif';
     const amis = soc ? soc.amigos() : [];
     const vivos = amis.map((f) => {
       const vivo = (soc && (soc.lista || []).find((j) => j.pid === f.pid)) ||
@@ -26842,9 +26885,11 @@ class PingPongGame {
     vivos.sort((a, b) => (b.st !== 'off') - (a.st !== 'off') ||
       String(a.n || '').localeCompare(String(b.n || '')));
     const nOn = vivos.filter((f) => f.st !== 'off').length;
-    c.fillText(T('mj_amigos_t') + '  ' + vivos.length +
-      (vivos.length ? ' · ' + nOn + ' ✓' : ''), x0 + 236, 292);
-    const rowsY0 = 360;
+    c.fillStyle = '#e8b45a';
+    c.font = '700 24px system-ui, sans-serif';
+    c.fillText(vivos.length + (vivos.length ? ' · ' + nOn + ' ✓' : ''),
+      x0, 250);
+    const rowsY0 = 300;
     const yMax = 1240;
     this._vestRR(c, x0, rowsY0 - 44, w0, yMax - rowsY0 + 66, 22);
     c.fillStyle = 'rgba(8,12,24,0.62)';
@@ -27018,14 +27063,14 @@ class PingPongGame {
       { tipo: 'codigo', len: 5, txt: this._joinCode,
         cursor: this._joinCode.length },
       { tipo: 'teclado', chars: CHARS + '⌫', ids, cols: 6, fs: 30 },
-      { tipo: 'filaN', wFr: [0.22, 0.39, 0.39], cells: [
+      // r187 · el volver de esta página es el de la CONCHA (arte pala
+      // roja, shell join → page:multi): fuera la celda key:cancel y la
+      // banda «◀ VOLVER» duplicada (tres botones de volver en una pantalla)
+      { tipo: 'filaN', wFr: [0.3, 0.7], cells: [
         { id: 'key:del', et: '⌫' },
         { id: 'key:ok', et: T('btn_connect'),
           act: this._joinCode.length === 5 },
-        { id: 'key:cancel', et: T('btn_back') },
       ] },
-      { id: 'tab:main', icono: 'salir', et: '◀  ' + T('btn_back'),
-        fino: true },
     ], { y0: 264, yMax: 1248 });
   }
 
@@ -27047,12 +27092,11 @@ class PingPongGame {
         col: '#98a6b4', f: 18 },
       { tipo: 'teclado', chars: CHARS + '␣⌫', ids, cols: 7, fs: 30 },
       { tipo: 'teclado', chars: '0123456789', prefix: 'nkey:', cols: 10 },
-      { tipo: 'filaN', wFr: [0.5, 0.5], cells: [
+      // r187 · el volver vive en la CONCHA (shell name → page:perfil_edit):
+      // fuera la celda nkey:cancel y la banda «◀ VOLVER» duplicada
+      { tipo: 'filaN', wFr: [1], cells: [
         { id: 'nkey:ok', et: T('name_save'), act: true },
-        { id: 'nkey:cancel', et: T('btn_back') },
       ] },
-      { id: 'tab:main', icono: 'salir', et: '◀  ' + T('btn_back'),
-        fino: true },
     ];
     this._menuBandas(rects, items, { y0: 258, yMax: 1252, gap: 12 });
   }
@@ -27076,12 +27120,11 @@ class PingPongGame {
         col: '#98a6b4', f: 18 },
       { tipo: 'teclado', chars: CHARS + '␣⌫', ids, cols: 7, fs: 30 },
       { tipo: 'teclado', chars: '0123456789', prefix: 'gkey:', cols: 10 },
-      { tipo: 'filaN', wFr: [0.5, 0.5], cells: [
+      // r187 · el volver vive en la CONCHA (shell gripname → page:optsPala):
+      // fuera la celda gkey:cancel y la banda «◀ VOLVER» duplicada
+      { tipo: 'filaN', wFr: [1], cells: [
         { id: 'gkey:ok', et: T('name_save'), act: true },
-        { id: 'gkey:cancel', et: T('btn_back') },
       ] },
-      { id: 'page:optsPala', icono: 'salir', et: '◀  ' + T('btn_back'),
-        fino: true },
     ], { y0: 258, yMax: 1252, gap: 12 });
   }
 
@@ -28418,6 +28461,56 @@ class PingPongGame {
     return w;
   }
 
+  /** r187 · VOLVER ENCAJADO A UN RECT: el arte 300×128 del dueño dibujado
+   *  a su ASPECTO NATURAL (alto = h, centrado en el ancho del rect — sin
+   *  estiramientos feos) con el rótulo en la ventana libre medida
+   *  (0.50→0.89) y SANGRE. Para los volver que viven en filas (el par
+   *  REINTENTAR/VOLVER del error de red, el paso atrás del crear-sala).
+   *  Devuelve false si el arte no llegó (el llamador pinta el suyo). */
+  _btnVolverRect(rects, id, x, y, w, h) {
+    const c = this.menuCanvas.getContext('2d');
+    const A2 = this._icoArt || {};
+    const imN = A2.volver, imOn = A2.volverOn;
+    const okN = imN && imN.complete && imN.naturalWidth;
+    const okOn = imOn && imOn.complete && imOn.naturalWidth;
+    const hovered = this.menuHover.includes(rects.length);
+    const im = (hovered && okOn) ? imOn : okN ? imN : null;
+    if (!im) return false;
+    const wV = Math.round(h * im.width / Math.max(1, im.height));
+    const xV = x + (w - wV) / 2;
+    c.save();
+    c.shadowColor = hovered ? 'rgba(255,170,60,0.45)'
+      : 'rgba(6,20,44,0.5)';
+    c.shadowBlur = hovered ? 24 : 10;
+    c.drawImage(im, xV, y, wV, h);
+    c.restore();
+    const zI = 0.50, zF = 0.89;              // ventana libre del arte
+    const xI = xV + wV * zI, xF = xV + wV * zF;
+    const sangre = Math.max(8, (xF - xI) * 0.10);
+    const maxw = (xF - xI) - 2 * sangre;
+    const txt = this._uiCase(T('btn_back'));
+    let fV = Math.round(h * 0.30);
+    c.font = `800 ${fV}px system-ui, sans-serif`;
+    while (fV > 12 && c.measureText(txt).width > maxw) {
+      fV -= 1;
+      c.font = `800 ${fV}px system-ui, sans-serif`;
+    }
+    c.fillStyle = '#ffffff';
+    c.shadowColor = 'rgba(6,20,44,0.55)';
+    c.shadowBlur = 6;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(txt, (xI + xF) / 2, y + h * 0.45 + 1);
+    c.shadowBlur = 0;
+    c.textAlign = 'left';
+    const mm = this._menuMap;
+    rects.push(mm
+      ? { x: (x - 5) * mm.s + mm.dx, y: (y - 3) * mm.s + mm.dy,
+          w: (w + 10) * mm.s, h: (h + 6) * mm.s, id }
+      : { x: x - 5, y: y - 3, w: w + 10, h: h + 6, id });
+    return true;
+  }
+
   drawMenuConcha(rects) {
     const c = this.menuCanvas.getContext('2d');
     const CM = CONFIG_MENUS, CS = CONFIG_SECCIONES;
@@ -28548,18 +28641,25 @@ class PingPongGame {
         }
         c.fillStyle = '#ffffff';
         c.font = '900 54px system-ui, sans-serif';
-        // no pisa las palas de idioma (en la C cuando no hay panela R)
-        const limD = pC.x + pC.w - (conR ? 60 : 330);
+        // r187 · la reserva 330 guardaba sitio a las PALAS DE IDIOMA que
+        // r179 retiró de la concha: liberado a 150 (el título completo de
+        // «CÓDIGO DE LA SALA DE TU AMIGO» ya no se corta en «…TU AMIG»)
+        const limD = pC.x + pC.w - (conR ? 60 : 150);
         let fT = 54;
-        while (fT > 30 && c.measureText(tit).width > limD - (tx + 128)) {
+        // r187 · suelo 30 → 24: «CÓDIGO DE LA SALA DE TU AMIGO» se cortaba
+        // en «…TU AMIG…» con el suelo antiguo (informe del dueño)
+        while (fT > 24 && c.measureText(tit).width > limD - (tx + 128)) {
           fT -= 2;
           c.font = `900 ${fT}px system-ui, sans-serif`;
         }
-        while (tit.length > 2 &&
+        // r187 · el recorte SOLO cuando la fuente ya llegó al suelo:
+        // antes cortaba «TU AMIGO» → «TU AMIG» con la fuente a 52 px
+        // (encajaba SIN puntos) porque el bucle medía tit+'…' al margen
+        while (fT <= 24 && tit.length > 2 &&
           c.measureText(tit + '…').width > limD - (tx + 128)) {
           tit = tit.slice(0, -1);
         }
-        if (fT <= 30 && tit !== (sh.tituloKey ? T(sh.tituloKey) : '')) tit += '…';
+        if (fT <= 24 && tit !== (sh.tituloKey ? T(sh.tituloKey) : '')) tit += '…';
         c.fillText(tit, tx + 128, by + bh / 2 + 1);
         // r138 · subrayado degradado oro→cian bajo el título de sección
         const gu = c.createLinearGradient(tx + 128, 0, limD, 0);

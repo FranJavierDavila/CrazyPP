@@ -159,7 +159,8 @@ with sync_playwright() as p:
     if pg.evaluate("() => window.__PP_GAME.menuPage") != 'mjbusca':
         MAL.append('mjbusca no abrió su página')
     idsB = ids()
-    for nec in ['bkey:J', 'bkey:A', 'bkey:sp', 'bkey:del', 'tab:multi']:
+    # r187 · el volver de la página es el de la concha (id page:multi)
+    for nec in ['bkey:J', 'bkey:A', 'bkey:sp', 'bkey:del', 'page:multi']:
         if nec not in idsB:
             MAL.append('página busca sin ' + nec)
     pulsa('bkey:J')
@@ -169,7 +170,7 @@ with sync_playwright() as p:
         MAL.append('el teclado de búsqueda no escribió JA (q=%r)' % q)
     print('3 · búsqueda: caja =', repr(q))
     snap('busca')
-    pulsa('tab:multi')
+    pulsa('page:multi')
     pg.wait_for_timeout(300)
     if pg.evaluate("() => window.__PP_GAME.menuPage") != 'multi':
         MAL.append('la vuelta de la búsqueda no cayó en el landing')
@@ -200,7 +201,7 @@ with sync_playwright() as p:
     nAm2 = pg.evaluate('() => window.__PP_GAME.social.amigos().length')
     if nAm2 != 0:
         MAL.append('amigoDel no vació la lista (%r)' % nAm2)
-    pulsa('tab:multi')
+    pulsa('page:multi')
 
     # — presencia ampliada E2E contra producción —
     pid = pg.evaluate('() => window.__PP_GAME.social.pid')

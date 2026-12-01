@@ -11142,3 +11142,44 @@ por índice y saltaban el hit-test):
   git (antes sólo refs) — sin los probes persistidos y el disco al día la
   reconstrucción habría sido imposible. El delta contra origin/main SIEMPRE
   antes de commit-tree.
+
+## 86 · r187 · 2026-12-01 — VOLVER ÚNICO (arte pala roja) · textos encajados con sangre · i18n al día · OCTAVO incidente del .git
+
+- **Informe del dueño**: (1) textos de botones sin traducir, (2) el volver
+  con la pala roja «no está colocado» y debe SUSTITUIR A TODOS los botones
+  de volver, (3) textos de los botones de Multijugador alineados y
+  encajados sin desbordes, con sangre y sin apelotonarse.
+- DIAGNÓSTICO con capturas (probe_r187_estado + instrumentación del
+  contexto 2D): (1) las claves mj_pri_t/mj_pub_t NO EXISTÍAN — la sala de
+  espera pintaba la clave CRUDA; ESPACIO y el HUD de pala (AJUSTE DE PALA
+  · Agarre: · POSICIÓN · GIRO · pie Y/B) en CRUDO. (2) la concha no tenía
+  entradas para las páginas r185 (mjbusca/mjamigos caían al fallback
+  {tituloKey:'', icono:'vestibulo', volver:'page:main'}) → placa fantasma
+  sin título + volver que SALTABA al principal, y cada página compensaba
+  con SU botón de texto duplicado y flotante; UNIR tenía TRES volver
+  (concha + celda key:cancel + banda fino). (3) _mjArtBtn centraba el
+  texto asumiendo «icono = h px» sin la ventana medida del arte 512×128.
+- CAMBIOS: shell mjbusca/mjamigos (título+icono+volver page:multi) ·
+  fuera los volver duplicados de buscar/amigos/crear-sel (vestía el arte
+  de AMIGOS con «◀ MULTIJUG»)/unir/nombre/gripname/teclado bkey · el par
+  REINTENTAR/VOLVER del error y el paso atrás del crear usan el NUEVO
+  _btnVolverRect (arte a aspecto natural, rótulo en la ventana medida
+  0.50→0.89 con sangre) · _mjArtBtn con ventana MEDIDA (0.29→0.89 del
+  arte estirado) + sangre (≥10 px, 8 %) + autoajuste suelo 15 ·
+  concha: reserva limD 330→150 (las palas de idioma que r179 retiró) y
+  el recorte de título SOLO con la fuente en el suelo — «CÓDIGO DE LA
+  SALA DE TU AMIGO» completo (antes «…TU AMIG», dos bugs: margen muerto
+  y recorte sin puntos con fuente que encajaba) · claves nuevas ES+EN:
+  mj_pri_t/mj_pub_t/mj_espacio + pala_aj_t/pala_agarre/pala_pos/
+  pala_giro/pala_pie (el HUD reusa pala_pst/pala_replica existentes).
+- CALIDAD: batería E2E r185 CONSEGUIDO (flujo crear→sala→buscar→amigos +
+  presencia en producción) · qa_version 31/31 · qa_rendimiento 16/16 ·
+  capturas verificadas (landing/buscar/crear/amigos/unir) · probes
+  actualizados a los ids de concha (page:multi).
+- **OCTAVO INCIDENTE del .git** en plena ronda: HEAD rodó a 849704e (era
+  r113) y el deploy ABORTÓ SOLO (sellos contra el árbol viejo, nada
+  empujado). Disco íntegro en 3.6.266 → plumbing de la casa: read-tree
+  origin/main (8fe283a) + add -A del disco + delta r187 verificado +
+  commit-tree + push. LECCIÓN (2ª vez): el reciclaje puede golpear EN
+  CUALQUIER momento del turno; el deploy siempre verifica sellos y bytes
+  contra HEAD antes de escribir — esta vez la red de seguridad funcionó.

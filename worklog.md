@@ -10915,3 +10915,42 @@ por índice y saltaban el hit-test):
   justo cuando los dos coinciden. Y el modificador de un modo (el
   rival maestro de Supervivencia) tiene que pisar la cfg en TODAS sus
   puertas (applyAISkill y _aiKAplica eligen preset por separado).
+
+## 80 · r181-c · 2026-12-01 — CREDENCIALES DEL DUEÑO: EL PENDIENTE §37 HEREDADO, CERRADO
+
+- El dueño trajo lo que faltaba: la clave de telemetría (la de §53) y DOS
+  tokens de la API de Cloudflare (el del curl de verificación y el del
+  perfil del dashboard). Ambos tokens verificados en vivo: ACTIVE.
+  Guardados donde los scripts esperan (gitignored, 600):
+  scripts/worker-tele/.clave-produccion · .cf-token · .cf-token-dash.
+- CLAVE DE TELEMETRÍA: ¡ESTA VEZ SÍ COINCIDE! (§53 decía 403 — el dueño
+  la igualó en el dashboard). Probado contra el worker EN VIVO antes de
+  tocar nada: sin clave → 403 ✓ · con clave → 200 con datos reales
+  (total 2182 · 330 sesiones). §53 CERRADO.
+- DEPLOY DEL WORKER (§37 heredado desde la r150 — «el worker en
+  producción es el ANTERIOR»): deploy_worker.py con CF_API_TOKEN del
+  entorno — E2E completo: token verificado → bindings ICE preservados
+  (1 secret keep) → worker «crazypp-tele» desplegado (el código ACTUAL
+  del repo) → CLAVE fijada por el endpoint de secrets → workers.dev
+  habilitado → verificación E2E en producción: latido ok (total 2182) ·
+  resumen sin clave 403 ✓ · POST de prueba 204 ✓ · resumen con clave
+  (total 2184, deploy_prueba=4) ✓ · DELETE por sid ✓ · restaurado
+  (2182, producción limpia) · cron de purga activo (04:37 UTC).
+- §37 CERRADO: por primera vez el worker de telemetría en producción es
+  el MISMO código que vive en el repo.
+- Release GitHub confirmada: latest = v3.6.261-SDK6 · 4 assets (los 3
+  ZIPs de la ronda + live-service-SOLO).
+- REGENERACIÓN download/ (el reciclado del sandbox se había llevado los
+  ZIPs — el pendiente operativo del informe): build_zip.py byte-exacto —
+  la ronda vigente v36261 completa (COMPLETO/CLOUDFLARE 222M · ligera
+  91M) + SOLO 6.6K. La penúltima (v36260) no se regenera local: vive en
+  su release de GitHub — download/ conserva la política «vigente local,
+  históricas en releases» (variante de «sólo las dos últimas» tras el
+  reciclaje; disco 5,1 G libres).
+- Higiene de credenciales: NINGUNA credencial en texto del worklog,
+  commits o código — todo por fichero gitignored y el token via env en
+  el comando del deploy (no persistido).
+- LECCIÓN r181-c: el pendiente «externo» más viejo del proyecto (§37,
+  ~51 secciones) se cerró con DOS piezas: el dueño trajo el token Y la
+  clave ya igualada — los bloqueos externos no se «empujan», se
+  documentan y se queda la puerta lista para cuando lleguen.

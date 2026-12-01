@@ -11104,3 +11104,41 @@ por índice y saltaban el hit-test):
   rótulos sobre el icono corregidos) · probe r178 limpio · qa 31/31
   (3.6.265-SDK6) · qa_rendimiento 16/16 · presupuesto 2.921.320
   (+29.736 B por la cartela, guardián actualizado).
+
+## 85 · r186 · 2026-12-01 — PUSH A PRODUCCIÓN v3.6.265-SDK6 (PAT del dueño) · SÉPTIMO INCIDENTE del .git reconstruido
+
+- PAT del dueño recibido (sólo en el entorno GIT_TOKEN, jamás en fichero).
+  PRIMERA sorpresa: el push de main REBOTÓ — **séptimo incidente del .git**:
+  el sandbox había reciclado el repo a la era r113 (main = 849704e
+  commit-UUID sobre 2c158eb) y los OBJETOS de r183-r185 se podaron
+  (cat-file e0b0261 → fatal). El DISCO estaba íntegro en 3.6.265-SDK6
+  (VERSION.json, fixes ppxr_sid/pais-elo-xp-av, arte Multi, worklog §82-84)
+  y el remoto limpio en r182 (58ed581).
+- RECONSTRUCCIÓN por plumbing de la casa: fetch (2c158eb → 58ed581) ·
+  `read-tree origin/main` · `add -A` del disco · delta verificado = 37
+  ficheros EXACTOS de r183+r184+r185 (art VOLVER + ico_XP mayor de r183 ·
+  telemetría r184 · cartela multijugador r185) · 0 basura del reciclaje
+  (grep peer-server/vendor/'s'/backup → vacío) · golden byte-exacto
+  (2fd2a6c6…) antes de crear el commit · `commit-tree -p origin/main` →
+  c408d316 · push main 58ed581..c408d316 limpio.
+- DEPLOY: `deploy_pages --push --release --backup` — ensamblado 804
+  ficheros · 244,8 MB · sellos v3.6.265-SDK6 verificados · smoke Playwright
+  verde (170 peticiones, 0 fallos, 0 pageerrors) · refs/heads/pages →
+  eabb81d9e… re-empujada 2a501d0f3 · backup main→proyecto ✓. El paso
+  release abortó la PRIMERA vez («esperaba 4 ZIPs, hay 0») — los ZIPs se
+  construyen con scripts/release-v36255/build_zip.py (r176: versión única
+  desde VERSION.json; el release-v36209 es el legado v3.6.209) → 4 ZIPs
+  v36265 (COMPLETO 233,2 MB · ligera 95,8 MB · CLOUDFLARE 233,2 MB · SOLO
+  6,7 KB) → release OK.
+- **PROD VERIFICADA**: PAGES-VERSION.txt = 3.6.265-SDK6 · fuente_commit =
+  c408d3160 · game.html servido 2.921.318 B = local −2 (reescrituras) ·
+  agujas r185 en los bytes servidos 5/5 (mj_buscar_t ×4 · mjamigos:add ·
+  pais this._pais · assets/ui/Multi/btn_buscar.png · ppxr_sid ×3) · arte
+  Multi LIVE 200 (btn_buscar.png 84.601 B byte-exacto · icono globo 200) ·
+  boot LIVE con Chromium: ver 3.6.265-SDK6 · TELE sent=1 al worker ·
+  social.on=true con base = worker /api (presencia y salas en vivo) ·
+  0 pageerrors · Release v3.6.265-SDK6 con los 4 assets en GitHub.
+- LECCIÓN r186: el reciclaje del sandbox tocó por primera vez los OBJETOS
+  git (antes sólo refs) — sin los probes persistidos y el disco al día la
+  reconstrucción habría sido imposible. El delta contra origin/main SIEMPRE
+  antes de commit-tree.

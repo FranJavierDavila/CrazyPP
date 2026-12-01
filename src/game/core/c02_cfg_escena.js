@@ -98,6 +98,8 @@ export const DIMS = {
   // Interruptores maestros: 0 = comportamiento EXACTO de v2.x (legacy),
   // 1 = modelos de contacto reales (por defecto). Rollback instantáneo.
   physicsRealism: 1,        // P1 golpe vivo + P2 bote físico slip-coupled
+  aimAssist: 0.12,          // FIS2 · asistencia direccional hacia el swing
+                            // (0 = puro Eleven, 0.12 = sutil)
   paddlePerks: 1,           // PALAS CON CARÁCTER: las skins del entrenamiento
                             // modulan la goma del jugador (0 = todas neutras)
   // --- v3.0.7-PLAY1 · PRO CIRCUITO -------------------------------------

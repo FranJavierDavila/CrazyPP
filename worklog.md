@@ -11183,3 +11183,54 @@ por índice y saltaban el hit-test):
   commit-tree + push. LECCIÓN (2ª vez): el reciclaje puede golpear EN
   CUALQUIER momento del turno; el deploy siempre verifica sellos y bytes
   contra HEAD antes de escribir — esta vez la red de seguridad funcionó.
+
+## 87 · FIS2 · 2026-12-01 — FÍSICA Y AUDIO v3.7.0-FIS2 (espec del dueño, 6 tareas)
+
+- **TAREA 0**: sello VERSION → «3.7.0-FIS2» (c00 + VERSION.json + sw.js +
+  hub + descargas vía bump_version) para que net_build_warn avise de
+  visores con físicas distintas P2P · DIMS.aimAssist: 0.12 (configurable,
+  0 = manual puro) bajo physicsRealism.
+- **TAREA 1** (c04/_aeroAccel): aerodinámica por RÉGIMEN de giro S =
+  (r·ω)/v (bola 40 mm): dragSpinMul = 1+min(0.45, 0.38·S) — el topspin
+  intenso cae al final de la mesa — y saturación del Magnus magSat =
+  1/(1+0.42·S). Invariante ITTF: spin 0 ⇒ S = 0 ⇒ factores = 1.
+- **TAREA 2** (c04/updatePaddleSim): el glitch de tracking también limpia
+  ps.vel (heredada contaminada); Kalman por eje corre SIEMPRE (fuera del
+  if del buffer), un glitch REINICIA su calentamiento (kfArr[15] = 0) y
+  convergido lee el POSTERIOR directo en ps.vel SIN lerp (cero retardo de
+  fase); la media-móvil queda sólo como arranque en frío.
+- **TAREA 3** (c05/collidePaddleSweep): velocidad REAL de superficie en el
+  punto de impacto tmpSurf = v_grip + ω × r_contacto (reflexión, suelo y
+  fricción la usan; fuera la aproximación paddleWristSpin y el bloque
+  padN r113) · esponja NO LINEAL (0.68 absorbe → 0.90 bottoming-out,
+  smoothstep sobre impacto 0.8–7.3 m/s) · reversión de spin 0.15 (la
+  inversión física la hace el Coulomb) · fricción de Coulomb con agarre
+  por COMPRESIÓN compGrip 0.75+0.45·(v/5) y techo (1+ePad)·v_impacto ·
+  suelo de salida por velocidad de SUPERFICIE · aimAssist 0.45→DIMS ·
+  evento paddle lleva offC (punto dulce) para la háptica · Súper Imán
+  guía con TOPSPIN −32 rad/s real (solver lo traza; rotación visual +
+  bote agresivo; _imSpinCero retirado).
+- **TAREA 4** (c05/collideNet): impactZ se mide ANTES del rebote (el
+  evento reportaba |vel.z| POST-bounce: roces suaves sonaban como cruces
+  fuertes) en ambas ramas.
+- **TAREA 5** (c12/case paddle): firma háptica por punto dulce — offC
+  clamp [0,1]: centro ≤0.35 → 14 ms corto y seco, medio 20 ms, canto
+  >0.65 → 28 ms largo y sordo con intensidad al 75 % (speed/12 clamp
+  [0.05,1]); ARKANOID conserva su refuerzo v2.44 encima.
+- **TAREA 6** (champ_sdk.js): createSfx.play desconecta src/gain/paner en
+  onended (nada queda colgado en sesiones largas) · createMusic.off para
+  PROGRAMADO en el reloj del AudioContext (antes window.setTimeout que
+  se desincronizaba con la pestaña suspendida) + disconnect en onended ·
+  estadoPerezoso con guard de carrera (estado_ !== st ⇒ la cara vieja no
+  sobreescribe).
+- **VERIFICACIÓN OBLIGATORIA**: sintaxis OK en los 5 ficheros · cero
+  new THREE./closures en _aeroAccel/updatePaddleSim/collidePaddleSweep/
+  collideNet/stepPhysics (kfArr = lazy-init UNA vez por pala, patrón de
+  la spec) · ITTF §12.1 8/8 con túnel COMPLETO de 10.000 bolas (rebote
+  en [230,260] mm · v_t 8.799 ≤ ±0.2 de 8.8 · 100 % cruzan y botan ·
+  0 NaN · vmax 8.99 · 0 penetraciones · 0 túneles de red) · qa_version
+  31/31 · qa_rendimiento 16/16 (presupuesto sdk 68,319→69,299 y
+  game.html 2,921,320→2,929,440 por los añadidos FIS2) · E2E multi
+  CONSEGUIDO · modo legado intacto (physicsRealism < 0.5 preserva la
+  ruta v2.x; contratos ppEfecto/ppEfectoTipo/ppImanAim/PADDLE_PERKS y
+  simuladores sin tocar).

@@ -24113,16 +24113,20 @@ export class PingPongGame {
           // v2.44: en ARKANOID la vibración se REFUERZA (petición expresa:
           // "cuando la pala golpea la bola no tenemos respuesta háptica")
           if (e.paddleIndex !== undefined && e.paddleIndex >= 0) {
-            // r62 · HÁPTICA ESCALADA POR IMPACTO: intensidad Y duración
-            // crecen con la velocidad real (dejada = tick corto y suave,
-            // smash = zumbido largo y seco). ARKANOID conserva su refuerzo
-            // v2.44 (petición expresa del dueño: «no tenemos respuesta
-            // háptica» en el modo ladrillos).
+            // FIS2 · FIRMA HÁPTICA POR PUNTO DULCE (offC, clamp [0,1]):
+            // pulso CORTO y seco en el centro (≤ 0.35 → 14 ms), medio en
+            // la zona intermedia (20 ms) y más LARGO y sordo en el canto
+            // (> 0.65 → 28 ms) con la intensidad atenuada al 75 % — el
+            // canto avisa sin engañar. ARKANOID conserva su refuerzo v2.44
+            // (petición expresa del dueño) sobre esta base.
             const arkOn = this.rules.state === 'arkanoid';
-            const sH = Math.min(1, e.speed / 9);
+            const offH = THREE.MathUtils.clamp(e.offC || 0, 0, 1);
+            const hDur = offH > 0.65 ? 28 : (offH <= 0.35 ? 14 : 20);
+            const hInt = THREE.MathUtils.clamp(
+              (e.speed / 12) * (offH > 0.65 ? 0.75 : 1.0), 0.05, 1.0);
             this.haptic(e.paddleIndex,
-              Math.min(1, (arkOn ? 0.68 : 0.35) + sH * 0.65),
-              arkOn ? 85 : Math.round(34 + 62 * sH));
+              arkOn ? Math.min(1, 0.68 + hInt * 0.5) : hInt,
+              arkOn ? 85 : hDur);
           }
           // v3.6.49 (r57) · SÚPER IMÁN — el golpe fue GUIADO (c05 marca el
           // evento con imanAim: true): zap «imán» ascendente + háptica

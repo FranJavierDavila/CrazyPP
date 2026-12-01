@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.6.266-SDK6</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.0-FIS2</span>
     </div>
   </main>
 
@@ -3980,7 +3980,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.6.266-SDK6';
+  const VERSION = '3.7.0-FIS2';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -4723,6 +4723,8 @@ const DIMS = {
   // Interruptores maestros: 0 = comportamiento EXACTO de v2.x (legacy),
   // 1 = modelos de contacto reales (por defecto). Rollback instantáneo.
   physicsRealism: 1,        // P1 golpe vivo + P2 bote físico slip-coupled
+  aimAssist: 0.12,          // FIS2 · asistencia direccional hacia el swing
+                            // (0 = puro Eleven, 0.12 = sutil)
   paddlePerks: 1,           // PALAS CON CARÁCTER: las skins del entrenamiento
                             // modulan la goma del jugador (0 = todas neutras)
   // --- v3.0.7-PLAY1 · PRO CIRCUITO -------------------------------------
@@ -8916,9 +8918,24 @@ function applyAerodynamics(vel, spin, h, dragMul, magnusMul) {
 function _aeroAccel(v, spin, dm, mm, out) {
   out.set(0, DIMS.gravity, 0);
   const sp = v.length();
-  if (sp > 1e-6) out.addScaledVector(v, -DIMS.airDragK * dm * sp);
-  if (spin.lengthSq() > 1e-4) {
-    _rkMag.crossVectors(spin, v).multiplyScalar(DIMS.magnus * mm);
+  const wLen = spin.length();
+  // FIS2 · parámetro adimensional de spin S = (r·ω)/v (régimen aerodinámico
+  // real, bola de 40 mm): el arrastre y el Magnus dejan de ser constantes y
+  // dependen del RÉGIMEN. Nota: con spin = 0 (tests ITTF), S = 0 →
+  // dragSpinMul = 1 y magSat = 1 (invariante ITTF byte a byte).
+  const S = (sp > 0.25 && wLen > 1e-2)
+    ? (DIMS.ballRadius * wLen) / sp : 0;
+  if (sp > 1e-6) {
+    // Arrastre inducido por rotación: el topspin intenso cae al final de
+    // la mesa (la gota característica del looper)
+    const dragSpinMul = 1 + Math.min(0.45, 0.38 * S);
+    out.addScaledVector(v, -DIMS.airDragK * dm * dragSpinMul * sp);
+  }
+  if (wLen > 1e-2 && sp > 1e-6) {
+    // Saturación natural del coeficiente Magnus en giros altos (evita la
+    // flotación irreal de ω gigantes)
+    const magSat = 1 / (1 + 0.42 * S);
+    _rkMag.crossVectors(spin, v).multiplyScalar(DIMS.magnus * mm * magSat);
     out.add(_rkMag);
   }
 }
@@ -9010,6 +9027,8 @@ function updatePaddleSim(ps, pos, quat, now, dt) {
   if (_gGlitch) {
     ps.glitchT = DIMS.paddleGlitchT;
     ps.velBuf.length = 0;
+    ps.vel.set(0, 0, 0);     // FIS2: la velocidad heredada TAMBIÉN está
+                             // contaminada por el salto de tracking
     ps.omega.set(0, 0, 0);   // el Δω del salto también está contaminado
   }
   if (ps.glitchT > 0) ps.glitchT = Math.max(0, ps.glitchT - dt);
@@ -9022,35 +9041,36 @@ function updatePaddleSim(ps, pos, quat, now, dt) {
     ps.velBuf.push({ t: now, x: tmpV.x, y: tmpV.y, z: tmpV.z });
   }
   while (ps.velBuf.length && now - ps.velBuf[0].t > SERVE_TUNE.velWindow) ps.velBuf.shift();
-  if (ps.velBuf.length) {
+
+  // FIS2 · KALMAN POR EJE SIN RETARDO DE FASE (evolución del r102 §7.2):
+  // el filtro corre SIEMPRE (aun con el buffer vacío en cuarentena) y un
+  // glitch de tracking REINICIA su calentamiento (kfArr[15] = 0) para que
+  // el posterior viejo no siga mandando con datos contaminados. Convergido,
+  // el POSTERIOR se lee DIRECTO en ps.vel (sin lerp: cero lag de fase);
+  // la media-móvil queda sólo como ARRANQUE EN FRÍO. Cero asignaciones
+  // (el estado nace UNA vez por pala). GATING DE INNOVACIÓN dentro de
+  // _kfEje: medida fuera de puerta ⇒ el filtro RE-NACE con la medida,
+  // conviviendo con el §7.5-LITE (cuarentena de glitch).
+  const kfArr = ps.kfArr || (ps.kfArr = new Float64Array(16));
+  if (_gGlitch) {
+    kfArr[15] = 0;          // reinicio limpio tras glitch de tracking
+  } else if (_gDt > 0) {
+    _kfEje(kfArr, 0, ps.pos.x, ps.velInst.x, _gDt);
+    _kfEje(kfArr, 5, ps.pos.y, ps.velInst.y, _gDt);
+    _kfEje(kfArr, 10, ps.pos.z, ps.velInst.z, _gDt);
+  }
+
+  if (kfArr[15] >= KF_TUNE.warmN) {
+    // Kalman convergido: lectura directa del estado posterior sin retardo
+    ps.vel.set(kfArr[1], kfArr[6], kfArr[11]);
+    if (ps.vel.length() > DIMS.paddleVelClamp) ps.vel.setLength(DIMS.paddleVelClamp);
+  } else if (ps.velBuf.length) {
+    // arranque en frío: media-móvil de la ventana (comportamiento v2.29)
     tmpV.set(0, 0, 0);
     for (const s of ps.velBuf) {
       tmpV.x += s.x; tmpV.y += s.y; tmpV.z += s.z;
     }
     tmpV.divideScalar(ps.velBuf.length);
-    // r102 · §7.2 · KALMAN POR EJE (el estudio: «diferencias finitas ✗»):
-    // filtro constante-velocidad por eje, forma escalar cerrada, cero matri-
-    // ces y cero asignaciones por frame (el estado nace UNA vez por pala).
-    // La media-móvil de 70 ms queda como ARRANQUE EN FRÍO (warmN ticks);
-    // con el filtro templado el POSTERIOR de velocidad manda: cero lag de
-    // ventana, cero jitter de tracking — el impulso del golpe y el trans-
-    // porte del apoyo deciden con la velocidad BIEN estimada.
-    // GATING DE INNOVACIÓN: medida fuera de puerta ⇒ el filtro RE-NACE con
-    // la medida (re-centrado, re-contacto, re-agarre) — convive con el
-    // §7.5-LITE, que sigue mandando primero (cuarentena de glitch).
-    const kfArr = ps.kfArr || (ps.kfArr = new Float64Array(16));
-    const dtp = (_gDt > 0 && !_gGlitch) ? _gDt : 0;
-    if (dtp > 0) {
-      _kfEje(kfArr, 0, ps.pos.x, ps.velInst.x, dtp);
-      _kfEje(kfArr, 5, ps.pos.y, ps.velInst.y, dtp);
-      _kfEje(kfArr, 10, ps.pos.z, ps.velInst.z, dtp);
-    }
-    if (kfArr[15] >= KF_TUNE.warmN) {
-      tmpV.set(kfArr[1], kfArr[6], kfArr[11]);
-    }
-    // v2.29: respuesta más ágil (lerp configurable v3.1.0-SRV2) y techo de
-    // velocidad: el impulso deja de llegar "esponja" en swings rápidos sin
-    // meter jitter de tracking
     ps.vel.lerp(tmpV, SERVE_TUNE.velLerp);
     if (ps.vel.length() > DIMS.paddleVelClamp) ps.vel.setLength(DIMS.paddleVelClamp);
   }
@@ -9287,7 +9307,13 @@ function collidePaddleSweep(ball, pad, kA, kB, events) {
   // flip por velocidad ya no teleporta nada). Rim LATERAL (entradas que el
   // detector antiguo perdía): gradiente del SDF = canto exacto.
   const lhz = a0z + (b1z - a0z) * t;
-  relVel.copy(ball.vel).sub(pad.vel);
+  // FIS2 · velocidad REAL de la superficie de la pala en el punto exacto
+  // de impacto: v_grip + ω × r_contacto (antes sólo v_grip: el giro de la
+  // muñeca no entraba en la reflexión, el suelo de salida ni la fricción)
+  tmpR.set(0, 0, 0).addScaledVector(ipRight, lx).addScaledVector(ipUp, ly);
+  tmpSurf.copy(pad.omega).cross(tmpR).add(pad.vel);
+
+  relVel.copy(ball.vel).sub(tmpSurf);
   if (onHandle || Math.abs(lhz) >= hT + rB * CCD_TUNE.faceK) {
     tmpN.copy(ipNormal);
     if (lhz < 0) tmpN.negate();
@@ -9374,22 +9400,28 @@ function collidePaddleSweep(ball, pad, kA, kB, events) {
   const ctl = PK ? PK.control : 1;
   const FIS = DIMS.physicsRealism >= 0.5;
 
-  // Reflexión con pala "infinitamente masiva" en movimiento. Con FIS la
-  // restitución baja con el punto dulce (el canto pega sordo) y la goma del
-  // jugador modula la potencia.
-  const ePad = DIMS.paddleRestitution * (PK ? PK.power : 1) *
-               (1 - (FIS ? DIMS.edgeRestLoss : 0) * offC * offC / ctl);
-  ball.vel.addScaledVector(tmpN, -(1 + ePad) * vRelN);
+  // FIS2 · ESPONJA NO LINEAL (goma tensor real):
+  //  · toques suaves (< 1,5 m/s): la esponja ABSORBE (e ≈ 0,68) — dejadas
+  //    y bloqueos ya no catapultan;
+  //  · golpe medio (~4 m/s): catapulta de goma (e ≈ 0,85);
+  //  · smash (> 8 m/s): bottoming-out contra la madera (e ≈ 0,90).
+  // Curva smoothstep sobre la velocidad de impacto; con FIS off la
+  // restitución queda EXACTA como v2.x (invariante del interruptor).
+  const impactSpeed = -vRelN;
+  let spongeRest = DIMS.paddleRestitution;
+  if (FIS) {
+    const tSponge = THREE.MathUtils.clamp((impactSpeed - 0.8) / 6.5, 0, 1);
+    spongeRest = 0.68 + 0.22 * (tSponge * tSponge * (3 - 2 * tSponge));
+  }
 
-  // Golpe con CUERPO: transfiere parte de la velocidad de la pala en la
-  // dirección de salida (acelerar la mano = bola más rápida, siempre)
-  // r113 · FÍSICA DEL GOLPE FUERTE (petición del dueño: la bola debe salir
-  // con la VELOCIDAD REAL del swing): 0,22 sólo transfería una quinta parte
-  // del empuje — un smash de 10 m/s aportaba 2,2 m/s y el golpe «no se
-  // sentía». 0,40 transfiere el doble sin romper los toques suaves (el
-  // término sólo opera con padN > 0: pala acercándose a la bola).
-  const padN = pad.vel.dot(tmpN);
-  if (padN > 0) ball.vel.addScaledVector(tmpN, padN * 0.40 * (PK ? PK.power : 1));
+  const ePad = spongeRest * (PK ? PK.power : 1) *
+               (1 - (FIS ? DIMS.edgeRestLoss : 0) * offC * offC / ctl);
+
+  // Reflexión física EXACTA contra la superficie real (tmpSurf ya lleva
+  // v_grip + ω × r_contacto: el empuje de la mano y el giro de la muñeca
+  // entran por la puerta física — el bloque padN «con cuerpo» de r113
+  // sobraba y se retira con la misma energía que aportaba).
+  ball.vel.addScaledVector(tmpN, -(1 + ePad) * vRelN);
 
   // v3.0.5 P1: bamboleo del canto — golpes cerca del borde dispersan
   if (FIS && offC > 0.7) {
@@ -9407,33 +9439,32 @@ function collidePaddleSweep(ball, pad, kA, kB, events) {
   // botes decaen con la restitución natural hasta pararse; swing real =>
   // suelo pleno de 2,3 m/s INTACTO (el resto del juego no cambia).
   const vn = ball.vel.dot(tmpN);
+  // FIS2 · el suelo escala con la velocidad de la SUPERFICIE de contacto
+  // (tmpSurf: v_grip + ω × r_contacto) — respeta los botes pasivos en
+  // reposo (superficie quieta → sin suelo) igual que hacía pad.vel, pero
+  // ahora la muñeca en giro también sostiene el golpe
+  const surfSpeed = tmpSurf.length();
   let exitFloor;
   if (pad.serveFlight) {
     exitFloor = SERVE_TUNE.serveMinExit;
   } else {
     const floorK = THREE.MathUtils.clamp(
-      (pad.vel.length() - SERVE_TUNE.exitFloorFrom) /
+      (surfSpeed - SERVE_TUNE.exitFloorFrom) /
       (SERVE_TUNE.exitFloorTo - SERVE_TUNE.exitFloorFrom), 0, 1);
     exitFloor = DIMS.minExitSpeed * floorK;
   }
   if (vn < exitFloor) ball.vel.addScaledVector(tmpN, exitFloor - vn);
 
-  // r113 · DIRECCIÓN AL OBJETIVO (petición del dueño: «cuesta apuntar hacia
-  // donde apunto»): la salida reflejaba sobre la NORMAL de la cara — con la
-  // hoja un poco girada la bola se iba a donde apuntaba LA MADERA, no el
-  // brazo. En un golpe real la dirección la manda el SWING: giramos la
-  // componente horizontal de la salida hacia la dirección del movimiento de
-  // la pala (proporcional a la energía del swing y SOLO en swings vivos —
-  // los toques suaves no se tocan). Jugador only (la IA ya apunta con su
-  // solver), nunca en vuelo de saque (el solver valida esa trayectoria) y
-  // sólo en intercambio (misma puerta honesta del súper efecto, r55).
-  if (pad.who === 'player' && !pad.serveFlight &&
+  // FIS2 · ASISTENCIA DIRECCIONAL CONFIGURABLE (evolución del r113): la
+  // mezcla hacia el swing ahora depende de DIMS.aimAssist (0 = manual puro,
+  // 0.12 = sutil) y sigue a la velocidad de la SUPERFICIE real (tmpSurf),
+  // no sólo al desplazamiento del grip. Puertas intactas: jugador only,
+  // nunca en vuelo de saque, sólo en intercambio y con FIS.
+  if (DIMS.aimAssist > 0 && pad.who === 'player' && !pad.serveFlight &&
       pad.intercambio !== false && FIS) {
-    const swing = pad.vel.length();
-    if (swing > 2.5) {
-      // mezcla hasta 45°: k = 0..0.45 según la energía por encima del umbral
-      const kAim = 0.45 * Math.min(1, (swing - 2.5) / 6);
-      tmpAim.copy(pad.vel); tmpAim.y = 0;
+    if (surfSpeed > 2.5) {
+      const kAim = DIMS.aimAssist * Math.min(1, (surfSpeed - 2.5) / 6);
+      tmpAim.copy(tmpSurf); tmpAim.y = 0;
       if (tmpAim.lengthSq() > 1e-6) {
         tmpAim.normalize();
         tmpAim2.set(ball.vel.x, 0, ball.vel.z);
@@ -9455,11 +9486,10 @@ function collidePaddleSweep(ball, pad, kA, kB, events) {
   const sp = ball.vel.length();
   if (sp > DIMS.maxBallSpeed) ball.vel.multiplyScalar(DIMS.maxBallSpeed / sp);
 
-  // Efecto según el movimiento de la pala: barrer hacia arriba = lift,
-  // hacia los lados = sidespin, hacia abajo = slice. Se usa la velocidad
-  // de la SUPERFICIE de contacto (lineal + rotación de la muñeca).
-  tmpSurf.copy(pad.omega).cross(tmpR.copy(pad.up).multiplyScalar(DIMS.bladeCenterUp))
-    .multiplyScalar(DIMS.paddleWristSpin).add(pad.vel);
+  // FIS2 · Efecto por velocidad de superficie REAL: tmpSurf ya es la
+  // velocidad del punto de contacto (v_grip + ω × r_contacto, medida al
+  // inicio del impacto) — fuera la aproximación ω × (up·bladeCenterUp) ×
+  // paddleWristSpin: el barrido de muñeca real imprime el lift/slice.
   tmpS.copy(tmpSurf).cross(tmpN).multiplyScalar(DIMS.spinImpulse);
   // v3.6.36 · SÚPER EFECTO: ×2 al brush GENERADO por el golpe del jugador
   // (pad.ppEfectoMul lo pone el núcleo SOLO con el poder activo) — NUNCA
@@ -9484,7 +9514,10 @@ function collidePaddleSweep(ball, pad, kA, kB, events) {
     // efecto en lugar de borrarlo). El punto dulce atenúa el brush nuevo.
     const spinMul = (PK ? PK.spin : 1) *
                     (1 - DIMS.edgeSpinLoss * offC * offC / ctl);
-    ball.spin.multiplyScalar(-0.35).addScaledVector(tmpS, spinMul);
+    // FIS2 · ATENUACIÓN RESIDUAL LEVE (0.15: conserva un 15 % del giro
+    // entrante en su signo) — la INVERSIÓN física la hace ahora el impulso
+    // de Coulomb sobre la superficie real; el brush nuevo se suma.
+    ball.spin.multiplyScalar(0.15).addScaledVector(tmpS, spinMul);
     // v3.6.36 · tope de seguridad sobre el RESULTADO con el súper efecto
     // activo (reversión −35 % del giro entrante + brush duplicado) y
     // MARCA de la bola: Magnus y bote amplificados hasta que la IA la
@@ -9504,9 +9537,14 @@ function collidePaddleSweep(ball, pad, kA, kB, events) {
     tmpM.addScaledVector(tmpN, -tmpM.dot(tmpN));            // parte tangencial
     const slip = tmpM.length();
     if (slip > 1e-4) {
-      const gripR = DIMS.rubberGrip * (PK ? PK.spin : 1) / ctl;
-      let dv = slip * 0.4 * gripR;
-      const cap = DIMS.rubberMu * (1 + DIMS.paddleRestitution) * Math.abs(vRelN);
+      // FIS2 · el agarre de la goma crece con la COMPRESIÓN de la esponja
+      // (golpe fuerte = más goma mordida) y el techo usa la restitución
+      // REAL del golpe (ePad) sobre la velocidad de impacto
+      const compGrip = 0.75 + 0.45 *
+        THREE.MathUtils.clamp(impactSpeed / 5.0, 0, 1);
+      const gripR = DIMS.rubberGrip * compGrip * (PK ? PK.spin : 1) / ctl;
+      let dv = slip * 0.42 * gripR;
+      const cap = DIMS.rubberMu * (1 + ePad) * impactSpeed;
       if (dv > cap) dv = cap;
       tmpM.setLength(-dv);                                  // Δv tangencial
       ball.vel.add(tmpM);
@@ -9591,8 +9629,12 @@ function collidePaddleSweep(ball, pad, kA, kB, events) {
       Math.max(sp0 * (DIMS.imanAimEmpuje || 1.2), DIMS.imanAimPisoVel || 9.5));
     const D0 = Math.hypot(_imObjetivo.x - ball.pos.x, _imObjetivo.z - ball.pos.z);
     const T0 = THREE.MathUtils.clamp(D0 / (vMax0 * 0.82), 0.32, 0.85);
-    ball.vel.copy(computeShotVelocityReal(ball.pos, _imObjetivo, T0, vMax0, _imSpinCero));
-    ball.spin.set(0, 0, 0);              // misil guiado: cero Magnus (bote seguro)
+    // FIS2 · topspin CONTROLADO del misil guiado: el solver recibe la
+    // rotación (−32 rad/s) y traza con Magnus/arrastre reales — la bola
+    // CONSERVA giro (rotación visual + bote agresivo) en vez de salir
+    // muerta como antes (spin nulo)
+    ball.spin.set(-32, 0, 0);
+    ball.vel.copy(computeShotVelocityReal(ball.pos, _imObjetivo, T0, vMax0, ball.spin));
     ball.ppEfecto = false;               // el imán manda la trayectoria: bola limpia
     ball.ppEfectoTipo = '';
     ball.ppEfectoLado = 0;
@@ -9612,8 +9654,10 @@ function collidePaddleSweep(ball, pad, kA, kB, events) {
   // del fantasma y claims de lados opuestos). El flag soft deja el nivel
   // sensorial en manos de quien lo consume.
   pad.cooldown = DIMS.paddleHitCooldown;
-  events.push({ type: 'paddle', who: pad.who, speed: Math.abs(vRelN),
-    soft: !(pad.serveFlight || Math.abs(vRelN) >= SERVE_TUNE.restEventMin),
+  // FIS2 · el evento lleva offC (punto dulce 0 = centro, 1 = canto) para
+  // la firma háptica; speed = impactSpeed (mismo valor, nombre del spec)
+  events.push({ type: 'paddle', who: pad.who, speed: impactSpeed, offC,
+    soft: !(pad.serveFlight || impactSpeed >= SERVE_TUNE.restEventMin),
     pos: ball.pos.clone(), paddleIndex: pad.index, imanAim: imanAimUsado });
   return true;
 }
@@ -9834,18 +9878,22 @@ function collideNet(ball, prevZ, prev, events) {
   if (Math.abs(xC) > DIMS.netHalfWidth) return;
   if (yC <= DIMS.tableTopY || yC >= DIMS.netTopY + DIMS.ballRadius) return;
 
+  // FIS2 · la velocidad de impacto en la red se mide ANTES de modificar
+  // vel.z (antes el evento reportaba |vel.z| POST-rebote: un roce suave
+  // sonaba/háptica como un cruce fuerte)
+  const impactZ = Math.abs(vel.z);
   if (yC < DIMS.netTopY) {
     pos.z = nz + Math.sign(from) * (DIMS.ballRadius + 0.004);
     vel.z *= -0.18;
     vel.x *= 0.55;
     vel.y *= 0.75;
     spin.multiplyScalar(0.4);
-    events.push({ type: 'net', speed: Math.abs(vel.z), pos: pos.clone() });
+    events.push({ type: 'net', speed: impactZ, pos: pos.clone() });
   } else {
     vel.z *= 0.35;
     vel.y *= 0.4;
     spin.multiplyScalar(0.5);
-    events.push({ type: 'net', speed: Math.abs(vel.z), pos: pos.clone() });
+    events.push({ type: 'net', speed: impactZ, pos: pos.clone() });
   }
 }
 
@@ -9955,7 +10003,6 @@ function collideWorld(ball, events) {
  *  por subpaso, sin gasto de cargas por asistencia — la ventana vive SUS
  *  10 s (regla del dueño) y el golden de física jamás la ve. */
 const _imObjetivo = new THREE.Vector3();   // objetivo de la guía del imán
-const _imSpinCero = new THREE.Vector3();   // spin nulo del misil guiado
 
 /* r100 · TEMPORALES del transporte del apoyo (una pasada por frame: CERO
  * asignaciones en el camino caliente). */
@@ -47695,16 +47742,20 @@ class PingPongGame {
           // v2.44: en ARKANOID la vibración se REFUERZA (petición expresa:
           // "cuando la pala golpea la bola no tenemos respuesta háptica")
           if (e.paddleIndex !== undefined && e.paddleIndex >= 0) {
-            // r62 · HÁPTICA ESCALADA POR IMPACTO: intensidad Y duración
-            // crecen con la velocidad real (dejada = tick corto y suave,
-            // smash = zumbido largo y seco). ARKANOID conserva su refuerzo
-            // v2.44 (petición expresa del dueño: «no tenemos respuesta
-            // háptica» en el modo ladrillos).
+            // FIS2 · FIRMA HÁPTICA POR PUNTO DULCE (offC, clamp [0,1]):
+            // pulso CORTO y seco en el centro (≤ 0.35 → 14 ms), medio en
+            // la zona intermedia (20 ms) y más LARGO y sordo en el canto
+            // (> 0.65 → 28 ms) con la intensidad atenuada al 75 % — el
+            // canto avisa sin engañar. ARKANOID conserva su refuerzo v2.44
+            // (petición expresa del dueño) sobre esta base.
             const arkOn = this.rules.state === 'arkanoid';
-            const sH = Math.min(1, e.speed / 9);
+            const offH = THREE.MathUtils.clamp(e.offC || 0, 0, 1);
+            const hDur = offH > 0.65 ? 28 : (offH <= 0.35 ? 14 : 20);
+            const hInt = THREE.MathUtils.clamp(
+              (e.speed / 12) * (offH > 0.65 ? 0.75 : 1.0), 0.05, 1.0);
             this.haptic(e.paddleIndex,
-              Math.min(1, (arkOn ? 0.68 : 0.35) + sH * 0.65),
-              arkOn ? 85 : Math.round(34 + 62 * sH));
+              arkOn ? Math.min(1, 0.68 + hInt * 0.5) : hInt,
+              arkOn ? 85 : hDur);
           }
           // v3.6.49 (r57) · SÚPER IMÁN — el golpe fue GUIADO (c05 marca el
           // evento con imanAim: true): zap «imán» ascendente + háptica

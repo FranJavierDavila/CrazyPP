@@ -113,7 +113,13 @@ export function collidePaddleSweep(ball, pad, kA, kB, events) {
   // flip por velocidad ya no teleporta nada). Rim LATERAL (entradas que el
   // detector antiguo perdía): gradiente del SDF = canto exacto.
   const lhz = a0z + (b1z - a0z) * t;
-  relVel.copy(ball.vel).sub(pad.vel);
+  // FIS2 · velocidad REAL de la superficie de la pala en el punto exacto
+  // de impacto: v_grip + ω × r_contacto (antes sólo v_grip: el giro de la
+  // muñeca no entraba en la reflexión, el suelo de salida ni la fricción)
+  tmpR.set(0, 0, 0).addScaledVector(ipRight, lx).addScaledVector(ipUp, ly);
+  tmpSurf.copy(pad.omega).cross(tmpR).add(pad.vel);
+
+  relVel.copy(ball.vel).sub(tmpSurf);
   if (onHandle || Math.abs(lhz) >= hT + rB * CCD_TUNE.faceK) {
     tmpN.copy(ipNormal);
     if (lhz < 0) tmpN.negate();
@@ -200,22 +206,28 @@ export function collidePaddleSweep(ball, pad, kA, kB, events) {
   const ctl = PK ? PK.control : 1;
   const FIS = DIMS.physicsRealism >= 0.5;
 
-  // Reflexión con pala "infinitamente masiva" en movimiento. Con FIS la
-  // restitución baja con el punto dulce (el canto pega sordo) y la goma del
-  // jugador modula la potencia.
-  const ePad = DIMS.paddleRestitution * (PK ? PK.power : 1) *
-               (1 - (FIS ? DIMS.edgeRestLoss : 0) * offC * offC / ctl);
-  ball.vel.addScaledVector(tmpN, -(1 + ePad) * vRelN);
+  // FIS2 · ESPONJA NO LINEAL (goma tensor real):
+  //  · toques suaves (< 1,5 m/s): la esponja ABSORBE (e ≈ 0,68) — dejadas
+  //    y bloqueos ya no catapultan;
+  //  · golpe medio (~4 m/s): catapulta de goma (e ≈ 0,85);
+  //  · smash (> 8 m/s): bottoming-out contra la madera (e ≈ 0,90).
+  // Curva smoothstep sobre la velocidad de impacto; con FIS off la
+  // restitución queda EXACTA como v2.x (invariante del interruptor).
+  const impactSpeed = -vRelN;
+  let spongeRest = DIMS.paddleRestitution;
+  if (FIS) {
+    const tSponge = THREE.MathUtils.clamp((impactSpeed - 0.8) / 6.5, 0, 1);
+    spongeRest = 0.68 + 0.22 * (tSponge * tSponge * (3 - 2 * tSponge));
+  }
 
-  // Golpe con CUERPO: transfiere parte de la velocidad de la pala en la
-  // dirección de salida (acelerar la mano = bola más rápida, siempre)
-  // r113 · FÍSICA DEL GOLPE FUERTE (petición del dueño: la bola debe salir
-  // con la VELOCIDAD REAL del swing): 0,22 sólo transfería una quinta parte
-  // del empuje — un smash de 10 m/s aportaba 2,2 m/s y el golpe «no se
-  // sentía». 0,40 transfiere el doble sin romper los toques suaves (el
-  // término sólo opera con padN > 0: pala acercándose a la bola).
-  const padN = pad.vel.dot(tmpN);
-  if (padN > 0) ball.vel.addScaledVector(tmpN, padN * 0.40 * (PK ? PK.power : 1));
+  const ePad = spongeRest * (PK ? PK.power : 1) *
+               (1 - (FIS ? DIMS.edgeRestLoss : 0) * offC * offC / ctl);
+
+  // Reflexión física EXACTA contra la superficie real (tmpSurf ya lleva
+  // v_grip + ω × r_contacto: el empuje de la mano y el giro de la muñeca
+  // entran por la puerta física — el bloque padN «con cuerpo» de r113
+  // sobraba y se retira con la misma energía que aportaba).
+  ball.vel.addScaledVector(tmpN, -(1 + ePad) * vRelN);
 
   // v3.0.5 P1: bamboleo del canto — golpes cerca del borde dispersan
   if (FIS && offC > 0.7) {
@@ -233,33 +245,32 @@ export function collidePaddleSweep(ball, pad, kA, kB, events) {
   // botes decaen con la restitución natural hasta pararse; swing real =>
   // suelo pleno de 2,3 m/s INTACTO (el resto del juego no cambia).
   const vn = ball.vel.dot(tmpN);
+  // FIS2 · el suelo escala con la velocidad de la SUPERFICIE de contacto
+  // (tmpSurf: v_grip + ω × r_contacto) — respeta los botes pasivos en
+  // reposo (superficie quieta → sin suelo) igual que hacía pad.vel, pero
+  // ahora la muñeca en giro también sostiene el golpe
+  const surfSpeed = tmpSurf.length();
   let exitFloor;
   if (pad.serveFlight) {
     exitFloor = SERVE_TUNE.serveMinExit;
   } else {
     const floorK = THREE.MathUtils.clamp(
-      (pad.vel.length() - SERVE_TUNE.exitFloorFrom) /
+      (surfSpeed - SERVE_TUNE.exitFloorFrom) /
       (SERVE_TUNE.exitFloorTo - SERVE_TUNE.exitFloorFrom), 0, 1);
     exitFloor = DIMS.minExitSpeed * floorK;
   }
   if (vn < exitFloor) ball.vel.addScaledVector(tmpN, exitFloor - vn);
 
-  // r113 · DIRECCIÓN AL OBJETIVO (petición del dueño: «cuesta apuntar hacia
-  // donde apunto»): la salida reflejaba sobre la NORMAL de la cara — con la
-  // hoja un poco girada la bola se iba a donde apuntaba LA MADERA, no el
-  // brazo. En un golpe real la dirección la manda el SWING: giramos la
-  // componente horizontal de la salida hacia la dirección del movimiento de
-  // la pala (proporcional a la energía del swing y SOLO en swings vivos —
-  // los toques suaves no se tocan). Jugador only (la IA ya apunta con su
-  // solver), nunca en vuelo de saque (el solver valida esa trayectoria) y
-  // sólo en intercambio (misma puerta honesta del súper efecto, r55).
-  if (pad.who === 'player' && !pad.serveFlight &&
+  // FIS2 · ASISTENCIA DIRECCIONAL CONFIGURABLE (evolución del r113): la
+  // mezcla hacia el swing ahora depende de DIMS.aimAssist (0 = manual puro,
+  // 0.12 = sutil) y sigue a la velocidad de la SUPERFICIE real (tmpSurf),
+  // no sólo al desplazamiento del grip. Puertas intactas: jugador only,
+  // nunca en vuelo de saque, sólo en intercambio y con FIS.
+  if (DIMS.aimAssist > 0 && pad.who === 'player' && !pad.serveFlight &&
       pad.intercambio !== false && FIS) {
-    const swing = pad.vel.length();
-    if (swing > 2.5) {
-      // mezcla hasta 45°: k = 0..0.45 según la energía por encima del umbral
-      const kAim = 0.45 * Math.min(1, (swing - 2.5) / 6);
-      tmpAim.copy(pad.vel); tmpAim.y = 0;
+    if (surfSpeed > 2.5) {
+      const kAim = DIMS.aimAssist * Math.min(1, (surfSpeed - 2.5) / 6);
+      tmpAim.copy(tmpSurf); tmpAim.y = 0;
       if (tmpAim.lengthSq() > 1e-6) {
         tmpAim.normalize();
         tmpAim2.set(ball.vel.x, 0, ball.vel.z);
@@ -281,11 +292,10 @@ export function collidePaddleSweep(ball, pad, kA, kB, events) {
   const sp = ball.vel.length();
   if (sp > DIMS.maxBallSpeed) ball.vel.multiplyScalar(DIMS.maxBallSpeed / sp);
 
-  // Efecto según el movimiento de la pala: barrer hacia arriba = lift,
-  // hacia los lados = sidespin, hacia abajo = slice. Se usa la velocidad
-  // de la SUPERFICIE de contacto (lineal + rotación de la muñeca).
-  tmpSurf.copy(pad.omega).cross(tmpR.copy(pad.up).multiplyScalar(DIMS.bladeCenterUp))
-    .multiplyScalar(DIMS.paddleWristSpin).add(pad.vel);
+  // FIS2 · Efecto por velocidad de superficie REAL: tmpSurf ya es la
+  // velocidad del punto de contacto (v_grip + ω × r_contacto, medida al
+  // inicio del impacto) — fuera la aproximación ω × (up·bladeCenterUp) ×
+  // paddleWristSpin: el barrido de muñeca real imprime el lift/slice.
   tmpS.copy(tmpSurf).cross(tmpN).multiplyScalar(DIMS.spinImpulse);
   // v3.6.36 · SÚPER EFECTO: ×2 al brush GENERADO por el golpe del jugador
   // (pad.ppEfectoMul lo pone el núcleo SOLO con el poder activo) — NUNCA
@@ -310,7 +320,10 @@ export function collidePaddleSweep(ball, pad, kA, kB, events) {
     // efecto en lugar de borrarlo). El punto dulce atenúa el brush nuevo.
     const spinMul = (PK ? PK.spin : 1) *
                     (1 - DIMS.edgeSpinLoss * offC * offC / ctl);
-    ball.spin.multiplyScalar(-0.35).addScaledVector(tmpS, spinMul);
+    // FIS2 · ATENUACIÓN RESIDUAL LEVE (0.15: conserva un 15 % del giro
+    // entrante en su signo) — la INVERSIÓN física la hace ahora el impulso
+    // de Coulomb sobre la superficie real; el brush nuevo se suma.
+    ball.spin.multiplyScalar(0.15).addScaledVector(tmpS, spinMul);
     // v3.6.36 · tope de seguridad sobre el RESULTADO con el súper efecto
     // activo (reversión −35 % del giro entrante + brush duplicado) y
     // MARCA de la bola: Magnus y bote amplificados hasta que la IA la
@@ -330,9 +343,14 @@ export function collidePaddleSweep(ball, pad, kA, kB, events) {
     tmpM.addScaledVector(tmpN, -tmpM.dot(tmpN));            // parte tangencial
     const slip = tmpM.length();
     if (slip > 1e-4) {
-      const gripR = DIMS.rubberGrip * (PK ? PK.spin : 1) / ctl;
-      let dv = slip * 0.4 * gripR;
-      const cap = DIMS.rubberMu * (1 + DIMS.paddleRestitution) * Math.abs(vRelN);
+      // FIS2 · el agarre de la goma crece con la COMPRESIÓN de la esponja
+      // (golpe fuerte = más goma mordida) y el techo usa la restitución
+      // REAL del golpe (ePad) sobre la velocidad de impacto
+      const compGrip = 0.75 + 0.45 *
+        THREE.MathUtils.clamp(impactSpeed / 5.0, 0, 1);
+      const gripR = DIMS.rubberGrip * compGrip * (PK ? PK.spin : 1) / ctl;
+      let dv = slip * 0.42 * gripR;
+      const cap = DIMS.rubberMu * (1 + ePad) * impactSpeed;
       if (dv > cap) dv = cap;
       tmpM.setLength(-dv);                                  // Δv tangencial
       ball.vel.add(tmpM);
@@ -417,8 +435,12 @@ export function collidePaddleSweep(ball, pad, kA, kB, events) {
       Math.max(sp0 * (DIMS.imanAimEmpuje || 1.2), DIMS.imanAimPisoVel || 9.5));
     const D0 = Math.hypot(_imObjetivo.x - ball.pos.x, _imObjetivo.z - ball.pos.z);
     const T0 = THREE.MathUtils.clamp(D0 / (vMax0 * 0.82), 0.32, 0.85);
-    ball.vel.copy(computeShotVelocityReal(ball.pos, _imObjetivo, T0, vMax0, _imSpinCero));
-    ball.spin.set(0, 0, 0);              // misil guiado: cero Magnus (bote seguro)
+    // FIS2 · topspin CONTROLADO del misil guiado: el solver recibe la
+    // rotación (−32 rad/s) y traza con Magnus/arrastre reales — la bola
+    // CONSERVA giro (rotación visual + bote agresivo) en vez de salir
+    // muerta como antes (spin nulo)
+    ball.spin.set(-32, 0, 0);
+    ball.vel.copy(computeShotVelocityReal(ball.pos, _imObjetivo, T0, vMax0, ball.spin));
     ball.ppEfecto = false;               // el imán manda la trayectoria: bola limpia
     ball.ppEfectoTipo = '';
     ball.ppEfectoLado = 0;
@@ -438,8 +460,10 @@ export function collidePaddleSweep(ball, pad, kA, kB, events) {
   // del fantasma y claims de lados opuestos). El flag soft deja el nivel
   // sensorial en manos de quien lo consume.
   pad.cooldown = DIMS.paddleHitCooldown;
-  events.push({ type: 'paddle', who: pad.who, speed: Math.abs(vRelN),
-    soft: !(pad.serveFlight || Math.abs(vRelN) >= SERVE_TUNE.restEventMin),
+  // FIS2 · el evento lleva offC (punto dulce 0 = centro, 1 = canto) para
+  // la firma háptica; speed = impactSpeed (mismo valor, nombre del spec)
+  events.push({ type: 'paddle', who: pad.who, speed: impactSpeed, offC,
+    soft: !(pad.serveFlight || impactSpeed >= SERVE_TUNE.restEventMin),
     pos: ball.pos.clone(), paddleIndex: pad.index, imanAim: imanAimUsado });
   return true;
 }
@@ -660,18 +684,22 @@ function collideNet(ball, prevZ, prev, events) {
   if (Math.abs(xC) > DIMS.netHalfWidth) return;
   if (yC <= DIMS.tableTopY || yC >= DIMS.netTopY + DIMS.ballRadius) return;
 
+  // FIS2 · la velocidad de impacto en la red se mide ANTES de modificar
+  // vel.z (antes el evento reportaba |vel.z| POST-rebote: un roce suave
+  // sonaba/háptica como un cruce fuerte)
+  const impactZ = Math.abs(vel.z);
   if (yC < DIMS.netTopY) {
     pos.z = nz + Math.sign(from) * (DIMS.ballRadius + 0.004);
     vel.z *= -0.18;
     vel.x *= 0.55;
     vel.y *= 0.75;
     spin.multiplyScalar(0.4);
-    events.push({ type: 'net', speed: Math.abs(vel.z), pos: pos.clone() });
+    events.push({ type: 'net', speed: impactZ, pos: pos.clone() });
   } else {
     vel.z *= 0.35;
     vel.y *= 0.4;
     spin.multiplyScalar(0.5);
-    events.push({ type: 'net', speed: Math.abs(vel.z), pos: pos.clone() });
+    events.push({ type: 'net', speed: impactZ, pos: pos.clone() });
   }
 }
 
@@ -781,7 +809,6 @@ function collideWorld(ball, events) {
  *  por subpaso, sin gasto de cargas por asistencia — la ventana vive SUS
  *  10 s (regla del dueño) y el golden de física jamás la ve. */
 const _imObjetivo = new THREE.Vector3();   // objetivo de la guía del imán
-const _imSpinCero = new THREE.Vector3();   // spin nulo del misil guiado
 
 /* r100 · TEMPORALES del transporte del apoyo (una pasada por frame: CERO
  * asignaciones en el camino caliente). */

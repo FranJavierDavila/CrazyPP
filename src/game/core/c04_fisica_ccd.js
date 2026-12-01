@@ -280,9 +280,24 @@ export function applyAerodynamics(vel, spin, h, dragMul, magnusMul) {
 function _aeroAccel(v, spin, dm, mm, out) {
   out.set(0, DIMS.gravity, 0);
   const sp = v.length();
-  if (sp > 1e-6) out.addScaledVector(v, -DIMS.airDragK * dm * sp);
-  if (spin.lengthSq() > 1e-4) {
-    _rkMag.crossVectors(spin, v).multiplyScalar(DIMS.magnus * mm);
+  const wLen = spin.length();
+  // FIS2 · parámetro adimensional de spin S = (r·ω)/v (régimen aerodinámico
+  // real, bola de 40 mm): el arrastre y el Magnus dejan de ser constantes y
+  // dependen del RÉGIMEN. Nota: con spin = 0 (tests ITTF), S = 0 →
+  // dragSpinMul = 1 y magSat = 1 (invariante ITTF byte a byte).
+  const S = (sp > 0.25 && wLen > 1e-2)
+    ? (DIMS.ballRadius * wLen) / sp : 0;
+  if (sp > 1e-6) {
+    // Arrastre inducido por rotación: el topspin intenso cae al final de
+    // la mesa (la gota característica del looper)
+    const dragSpinMul = 1 + Math.min(0.45, 0.38 * S);
+    out.addScaledVector(v, -DIMS.airDragK * dm * dragSpinMul * sp);
+  }
+  if (wLen > 1e-2 && sp > 1e-6) {
+    // Saturación natural del coeficiente Magnus en giros altos (evita la
+    // flotación irreal de ω gigantes)
+    const magSat = 1 / (1 + 0.42 * S);
+    _rkMag.crossVectors(spin, v).multiplyScalar(DIMS.magnus * mm * magSat);
     out.add(_rkMag);
   }
 }
@@ -374,6 +389,8 @@ export function updatePaddleSim(ps, pos, quat, now, dt) {
   if (_gGlitch) {
     ps.glitchT = DIMS.paddleGlitchT;
     ps.velBuf.length = 0;
+    ps.vel.set(0, 0, 0);     // FIS2: la velocidad heredada TAMBIÉN está
+                             // contaminada por el salto de tracking
     ps.omega.set(0, 0, 0);   // el Δω del salto también está contaminado
   }
   if (ps.glitchT > 0) ps.glitchT = Math.max(0, ps.glitchT - dt);
@@ -386,35 +403,36 @@ export function updatePaddleSim(ps, pos, quat, now, dt) {
     ps.velBuf.push({ t: now, x: tmpV.x, y: tmpV.y, z: tmpV.z });
   }
   while (ps.velBuf.length && now - ps.velBuf[0].t > SERVE_TUNE.velWindow) ps.velBuf.shift();
-  if (ps.velBuf.length) {
+
+  // FIS2 · KALMAN POR EJE SIN RETARDO DE FASE (evolución del r102 §7.2):
+  // el filtro corre SIEMPRE (aun con el buffer vacío en cuarentena) y un
+  // glitch de tracking REINICIA su calentamiento (kfArr[15] = 0) para que
+  // el posterior viejo no siga mandando con datos contaminados. Convergido,
+  // el POSTERIOR se lee DIRECTO en ps.vel (sin lerp: cero lag de fase);
+  // la media-móvil queda sólo como ARRANQUE EN FRÍO. Cero asignaciones
+  // (el estado nace UNA vez por pala). GATING DE INNOVACIÓN dentro de
+  // _kfEje: medida fuera de puerta ⇒ el filtro RE-NACE con la medida,
+  // conviviendo con el §7.5-LITE (cuarentena de glitch).
+  const kfArr = ps.kfArr || (ps.kfArr = new Float64Array(16));
+  if (_gGlitch) {
+    kfArr[15] = 0;          // reinicio limpio tras glitch de tracking
+  } else if (_gDt > 0) {
+    _kfEje(kfArr, 0, ps.pos.x, ps.velInst.x, _gDt);
+    _kfEje(kfArr, 5, ps.pos.y, ps.velInst.y, _gDt);
+    _kfEje(kfArr, 10, ps.pos.z, ps.velInst.z, _gDt);
+  }
+
+  if (kfArr[15] >= KF_TUNE.warmN) {
+    // Kalman convergido: lectura directa del estado posterior sin retardo
+    ps.vel.set(kfArr[1], kfArr[6], kfArr[11]);
+    if (ps.vel.length() > DIMS.paddleVelClamp) ps.vel.setLength(DIMS.paddleVelClamp);
+  } else if (ps.velBuf.length) {
+    // arranque en frío: media-móvil de la ventana (comportamiento v2.29)
     tmpV.set(0, 0, 0);
     for (const s of ps.velBuf) {
       tmpV.x += s.x; tmpV.y += s.y; tmpV.z += s.z;
     }
     tmpV.divideScalar(ps.velBuf.length);
-    // r102 · §7.2 · KALMAN POR EJE (el estudio: «diferencias finitas ✗»):
-    // filtro constante-velocidad por eje, forma escalar cerrada, cero matri-
-    // ces y cero asignaciones por frame (el estado nace UNA vez por pala).
-    // La media-móvil de 70 ms queda como ARRANQUE EN FRÍO (warmN ticks);
-    // con el filtro templado el POSTERIOR de velocidad manda: cero lag de
-    // ventana, cero jitter de tracking — el impulso del golpe y el trans-
-    // porte del apoyo deciden con la velocidad BIEN estimada.
-    // GATING DE INNOVACIÓN: medida fuera de puerta ⇒ el filtro RE-NACE con
-    // la medida (re-centrado, re-contacto, re-agarre) — convive con el
-    // §7.5-LITE, que sigue mandando primero (cuarentena de glitch).
-    const kfArr = ps.kfArr || (ps.kfArr = new Float64Array(16));
-    const dtp = (_gDt > 0 && !_gGlitch) ? _gDt : 0;
-    if (dtp > 0) {
-      _kfEje(kfArr, 0, ps.pos.x, ps.velInst.x, dtp);
-      _kfEje(kfArr, 5, ps.pos.y, ps.velInst.y, dtp);
-      _kfEje(kfArr, 10, ps.pos.z, ps.velInst.z, dtp);
-    }
-    if (kfArr[15] >= KF_TUNE.warmN) {
-      tmpV.set(kfArr[1], kfArr[6], kfArr[11]);
-    }
-    // v2.29: respuesta más ágil (lerp configurable v3.1.0-SRV2) y techo de
-    // velocidad: el impulso deja de llegar "esponja" en swings rápidos sin
-    // meter jitter de tracking
     ps.vel.lerp(tmpV, SERVE_TUNE.velLerp);
     if (ps.vel.length() > DIMS.paddleVelClamp) ps.vel.setLength(DIMS.paddleVelClamp);
   }

@@ -79,6 +79,3 @@ __pycache__/
 db/custom.db
 .cf-token-dash
 
-# credenciales de deploy (PAT de GitHub) — jamás en el repo
-.git_token_local
-scripts/.git_token_local

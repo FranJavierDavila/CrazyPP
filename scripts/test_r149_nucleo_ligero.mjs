@@ -39,7 +39,12 @@
 
 import { readFileSync } from 'node:fs';
 
-const C03 = readFileSync('/home/z/my-project/src/game/core/c03_audio_voz.js', 'utf8');
+// MOD90 (v3.8.0) · c03 es un WRAPPER solo-Node: el código vive en
+// modules/audio_engine.js — si el core es wrapper, seguimos el re-export.
+const _c03raw = readFileSync('/home/z/my-project/src/game/core/c03_audio_voz.js', 'utf8');
+const C03 = _c03raw.includes('WRAPPER MOD90')
+  ? readFileSync('/home/z/my-project/src/game/modules/audio_engine.js', 'utf8')
+  : _c03raw;
 const C07 = readFileSync('/home/z/my-project/src/game/core/c07_escena_sala.js', 'utf8');
 
 let ok = 0, fail = 0;

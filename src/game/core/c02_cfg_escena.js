@@ -206,6 +206,39 @@ export const DIMS = {
   roomFrontZ: -5.55,
   roomHeight: 2.85,
 };
+
+/* =====================================================================
+ *  MOD90 (v3.8.0) · XR_HZ — TASA XR 72/90/120 EN META QUEST 3
+ *  =====================================================================
+ *  Negociación NATIVA de frecuencia de refresco en la sesión WebXR y
+ *  GOBERNADOR ADAPTATIVO anti-tirones (espec del dueño). DATO, sin magia:
+ *  la preferencia del jugador vive en localStorage 'pp_xrhz'
+ *  ('auto' | '120' | '72') y el selector en AJUSTES › RENDIMIENTO.
+ *
+ *  · preferred 90: objetivo por defecto en Quest 3 ('auto' respeta además
+ *    el techo del perfil del casco del PerfManager — Quest 2 se queda en 72).
+ *  · allow120: la opción '120' del selector (el jugador la elige; el
+ *    gobernador térmico puede degradarla si el presupuesto no aguanta).
+ *  · budget120Ms / budget90Ms: umbrales de frame (EMA, ms) que disparan el
+ *    escalón de degradación 120→90 y 90→72 (7,7 ms ≈ 130 fps de cola; 10,4
+ *    ms ≈ 96 fps de cola — por debajo de la tasa hay judder).
+ *  · sampleWindow: frames consecutivos fuera de presupuesto antes de
+ *    bajar (evita oscilar con un pico suelto).
+ *  · cooldownMs: mínimo entre cambios de tasa XR (8 s — el runtime del
+ *    casco tarda en estabilizar tras un cambio).
+ *  La física queda DESACOPLADA por construcción: stepPhysics integra en
+ *  tiempo real con subpasos de 1/480 s (PASO_TUNE.fisMax en c12 cap el dt
+ *  del frame) — cambiar entre 72/90/120 no altera ni una décima la
+ *  trayectoria (arnés test_mod90_bloque_b.mjs · invarianza multi-Hz).  */
+export const XR_HZ = {
+  preferred: 90,        // objetivo por defecto en Quest 3 (90 Hz)
+  allow120: true,       // permite 120 Hz si el usuario lo elige en Ajustes
+  budget90Ms: 10.4,     // umbral de degradación 90 → 72 Hz
+  budget120Ms: 7.7,     // umbral de degradación 120 → 90 Hz
+  sampleWindow: 90,     // frames de ventana móvil para evitar oscilar
+  cooldownMs: 8000,     // mínimo 8 s entre cambios de tasa XR
+  prefLS: 'pp_xrhz',    // clave localStorage de la preferencia del jugador
+};
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import * as THREE from 'three';
 /* DEPS-FASE2-FIN */

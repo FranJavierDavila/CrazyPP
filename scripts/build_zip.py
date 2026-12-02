@@ -73,6 +73,14 @@ shutil.copy2(PUB / 'tv.html', STAGE / 'tv.html')
 shutil.copytree(PUB / 'assets', STAGE / 'assets')
 shutil.copytree(PUB / 'championships', STAGE / 'championships')
 shutil.copytree(PUB / 'vendor', STAGE / 'vendor')
+# MOD90 (v3.8.0) · los 3 MOTORES ES: sin ellos el juego no arranca — van
+# en COMPLETO, ligera y CLOUDFLARE (el SOLO es solo el relay).
+if not (PUB / 'modules').exists():
+    sys.exit('FALLO: falta public/modules/ (regenera con build_game.py --escribir)')
+for _mo in ('physics_engine.js', 'audio_engine.js', 'net_engine.js'):
+    if not (PUB / 'modules' / _mo).exists():
+        sys.exit(f'FALLO: falta public/modules/{_mo}')
+shutil.copytree(PUB / 'modules', STAGE / 'modules')
 
 print('· Copiando PWA (manifest + sw + iconos)...')
 shutil.copy2(PUB / 'manifest.webmanifest', STAGE / 'manifest.webmanifest')
@@ -129,6 +137,9 @@ ficheros = {
     'live-service/server.mjs': sha256(LS / 'server.mjs'),
     'championships/sdk/champ_sdk.js': sha256(STAGE / 'championships/sdk/champ_sdk.js'),
     'vendor/socket.io.min.js': sha256(STAGE / 'vendor' / 'socket.io.min.js'),
+    'modules/physics_engine.js': sha256(STAGE / 'modules' / 'physics_engine.js'),   # MOD90
+    'modules/audio_engine.js': sha256(STAGE / 'modules' / 'audio_engine.js'),       # MOD90
+    'modules/net_engine.js': sha256(STAGE / 'modules' / 'net_engine.js'),           # MOD90
 }
 if intro.exists():
     ficheros['assets/intro.mp4'] = sha256(intro)
@@ -137,8 +148,10 @@ if intro.exists():
     '==================================\n'
     f'Versión : {VER} (fase {FASE} · {vdat.get("faseNombre", "")})\n'
     f'Fecha   : {FECHA}\n'
-    'Paquete : autohospedable (index + tv + assets + vendor + PWA +\n'
-    '  live-service + campeonatos SDK6). Ver hashes abajo.\n'
+    'Paquete : autohospedable (index + tv + assets + vendor + modules/\n'
+    '  [motores ES de MOD90] + PWA + live-service + campeonatos SDK6).\n'
+    '  IMPORTANTE MOD90: subir TAMBIÉN la carpeta modules/ — el juego\n'
+    '  ya no es un único fichero autocontenido.\n'
     'Hashes SHA256 (verificación de integridad):\n' +
     ''.join(f'  {k:64s} {v}\n' for k, v in ficheros.items()),
     encoding='utf-8')
@@ -192,6 +205,7 @@ shutil.rmtree(CF_STAGE / 'live-service', ignore_errors=True)
     'directa de Cloudflare Pages (arrastrar y soltar), sin wrangler.\n\n'
     'Contenido: index.html (el juego con el SDK de campeonatos), tv.html\n'
     '(CRAZY TV), assets/, championships/ (5 campeonatos + sdk/champ_sdk.js),\n'
+    'modules/ (los 3 motores ES de MOD90 — ¡OBLIGATORIOS para arrancar!),\n'
     'vendor/, PWA y VERSION.txt.\n\n'
     '¿Y el relay (live-service)?\n'
     '  Cloudflare Pages solo acepta ficheros estáticos en subida directa\n'

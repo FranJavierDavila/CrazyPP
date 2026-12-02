@@ -1,10 +1,10 @@
 {
-  "version": "3.7.10-CANTO1",
-  "fase": 198,
-  "faseNombre": "CANTO1 · canto 1:1 sin halo invisible en rally (espec del dueño): el colisionador de la pala calibrada del jugador coincide con su perímetro visual real (RxReal/RyReal, hT) en peloteo sin poderes; Super Pala (extraReach y DIMS ×1,38) y GIGANTE re-encienden el halo legado completo; IA/legado byte a byte",
+  "version": "3.8.0-MOD90",
+  "fase": 199,
+  "faseNombre": "MOD90 · extracción modular de los 3 motores (física c04+c05 · audio c03 · red c09+c09b) a src/game/modules/ cargados como ES antes del monolito con shim de 30 símbolos + negociación XR 72/90/120 (Quest 3) con gobernador anti-tirones y cap de física 1/45 (rejilla fija 1/480 por acumulador: invarianza multi-Hz exacta)",
   "sdk": "1.6.0",
   "fecha": "2026-12-02",
-  "hub": "v3710-canto1",
+  "hub": "v380-mod90",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 3082369,
-  "golden": "c5ce259486891b1007db67c0c55da142e9304ea5353f65c49c2bef46716a5e3f"
+  "tamano": 2565653,
+  "golden": "edafd0d56731eccc85f678087a055c2da6837b546626bdaa0c1fcd7815a814ec"
 }

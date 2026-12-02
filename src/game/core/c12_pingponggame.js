@@ -568,6 +568,32 @@ export class PingPongGame {
     this.pstOn = false;           // passthrough visible AHORA (solo inAR)
     this._pstAplicada = false;    // el fondo/niebla/sala están canjeados
     this._xrSwitchTo = null;      // v3.6.42: modo pedido por el conmutador in-VR (solo VR sin AR)
+    // MOD90 (v3.8.0) · TASA XR 72/90/120: negociación nativa + gobernador.
+    // Cero asignaciones por frame: todo son números preasignados en el
+    // constructor; el EMA y los contadores viven aquí (XR_HZ en c02 es el
+    // DATO). xrTargetHz/xrActualHz alimentan window.__PP_XR_HZ y AJUSTES.
+    this.xrPref = 'auto';         // 'auto' | '120' | '72' (pp_xrhz)
+    this.xrTargetHz = 0;          // última tasa pedida a updateTargetFrameRate
+    this.xrActualHz = 0;          // tasa real efectiva (session.frameRate)
+    this._xrEmaMs = 0;            // EMA del frame (ms) del gobernador
+    this._xrLastWorkMs = 0;       // TRABAJO de CPU del frame anterior (ms)
+    this._xrOverN = 0;            // frames consecutivos fuera de presupuesto
+    this._xrCoolUntil = 0;        // performance.now() hasta el próximo cambio
+    this._xrSess = null;          // sesión XR viva (para el gobernador)
+    try {
+      const _p = localStorage.getItem(XR_HZ.prefLS);
+      if (_p === 'auto' || _p === '120' || _p === '72') this.xrPref = _p;
+    } catch (e) { /* almacenamiento ausente: 'auto' */ }
+    try {
+      window.__PP_XR_HZ = () => ({
+        pref: this.xrPref,
+        target: this.xrTargetHz,
+        actual: this.xrActualHz,
+        emaMs: Math.round(this._xrEmaMs * 100) / 100,
+        supported: this._xrSess && this._xrSess.supportedFrameRates
+          ? Array.from(this._xrSess.supportedFrameRates) : [],
+      });
+    } catch (e) { /* entorno sin window */ }
     // r61 · IA ADAPTATIVA VISIBLE: existía desde v2.x (applyAISkill ajusta
     // el nivel con el marcador) pero era INVISIBLE e inevitable — ahora es
     // CONMUTADOR en AJUSTES con persistencia, etiqueta en el HUB y
@@ -8035,6 +8061,20 @@ export class PingPongGame {
               et: (this.perf.ffr === 'def' ? '✓ ' : '') + T('perf_tier_auto')
                 + ' · ' + T('perf_ffr_v', { v: pf.fovea.toFixed(2) }),
               act: this.perf.ffr === 'def' },
+            // MOD90 (v3.8.0) · TASA XR (Quest 3): auto/120/72 — negociación
+            // nativa al entrar en VR + gobernador anti-tirones (XR_HZ en c02)
+            { tipo: 'titulo', et: T('perf_xrhz') },
+            { tipo: 'filaN', fs: 20, cells: [
+              { id: 'xrHz:auto', et: T('perf_xrhz_auto'),
+                act: this.xrPref === 'auto', check: this.xrPref === 'auto' },
+              { id: 'xrHz:120', et: T('perf_xrhz_120'),
+                act: this.xrPref === '120', check: this.xrPref === '120' },
+              { id: 'xrHz:72', et: T('perf_xrhz_72'),
+                act: this.xrPref === '72', check: this.xrPref === '72' },
+            ] },
+            { tipo: 'lectura',
+              et: T('perf_xrhz_v', { t: this.xrTargetHz || '—', v: this.xrActualHz || '—' }),
+              col: '#98a6b4', f: 18 },
           );
         }
         break;
@@ -9038,6 +9078,7 @@ export class PingPongGame {
     if (id.indexOf('mesa_skin:') === 0) return 'hint_mesa_skin';
     if (id.indexOf('perfTier:') === 0) return 'hint_perfTier';
     if (id.indexOf('perfFfr:') === 0) return 'hint_perfFfr';
+    if (id.indexOf('xrHz:') === 0) return 'hint_xrHz';   // MOD90
     if (id.indexOf('gripLoad:') === 0 || id.indexOf('gripDel:') === 0) return 'hint_cat_pala';
     const EXACT = {
       'close': 'hint_close', 'kofi': 'hint_kofi',
@@ -10821,6 +10862,26 @@ export class PingPongGame {
         if (this.perf) {
           this.perf.setFfr(arg);
           this.rules.message = T('msg_perf_ffr', { v: this.perf.ffrLabel() });
+        }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
+      case 'xrHz': {
+        // MOD90 (v3.8.0) · TASA XR: preferencia del jugador (auto/120/72),
+        // persistida en pp_xrhz y aplicada EN VIVO si hay sesión XR
+        if (arg === 'auto' || arg === '120' || arg === '72') {
+          this.xrPref = arg;
+          try { localStorage.setItem(XR_HZ.prefLS, arg); } catch (e) { /* */ }
+          const ses = this.renderer && this.renderer.xr && this.renderer.xr.getSession
+            ? this.renderer.xr.getSession() : null;
+          if (ses) {
+            const obj = this._xrhzObjetivo(ses.supportedFrameRates);
+            this._xrhzAplicar(ses, obj);
+            this.rules.message = T('msg_xrhz', { v: obj || '—' });
+          } else {
+            this.rules.message = T('msg_xrhz_sesion');
+          }
         }
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.drawMenu();
@@ -12871,6 +12932,113 @@ export class PingPongGame {
     this.renderer.setSize(w, h, false);
   };
 
+  /* =====================================================================
+   * MOD90 (v3.8.0) · TASA XR 72/90/120 — NEGOCIACIÓN + GOBERNADOR
+   * =====================================================================
+   * _xrhzSesion(session): negociación NATIVA al entrar en immersive-vr.
+   *   Lee session.supportedFrameRates (Float32Array en Quest Browser),
+   *   determina el objetivo según la preferencia del jugador:
+   *     · 'auto' → XR_HZ.preferred (90) si está soportado; si no, el máximo
+   *       ≤ 90 — y NUNCA por encima del techo del perfil del casco
+   *       (this.perf.rate: Quest 2 sigue naciendo en 72).
+   *     · '120' → 120 si está soportado; si no, 90 (XR_HZ.allow120).
+   *     · '72'  → 72 si está soportado; si no, el máximo ≤ 72.
+   *   Pide session.updateTargetFrameRate(targetHz) con try/catch y promesa
+   *   capturada, guarda xrTargetHz y registra 'frameratechange' para leer
+   *   la tasa REAL efectiva (xrActualHz = session.frameRate).
+   * _updateXrFrameRateGovernor(frameMs): gobernador térmico/GPU anti-
+   *   tirones. EMA del frame SIN asignaciones (números del constructor);
+   *   si la tasa efectiva ≥115 y el EMA supera XR_HZ.budget120Ms durante
+   *   XR_HZ.sampleWindow frames seguidos (y pasado el cooldown de
+   *   XR_HZ.cooldownMs), baja a 90; si está entre 85 y 114 y el EMA supera
+   *   XR_HZ.budget90Ms, baja a 72. Solo DEGRADA: la recuperación de tasa
+   *   sigue siendo del PERF GOVERNOR (sonda de calibración), que ya gestiona
+   *   su propio escalado de imagen/tasa con la barra de 72 del dueño.    */
+  _xrhzObjetivo(supported) {
+    const rates = Array.from(supported || []).filter((f) => f >= 55);
+    if (!rates.length) return 0;
+    const techoPerfil = (this.perf && this.perf.rate) || XR_HZ.preferred;
+    let objetivo = 0;
+    if (this.xrPref === '120' && XR_HZ.allow120) {
+      const c120 = rates.filter((f) => f <= 120.5);
+      objetivo = c120.length ? Math.max(...c120) : XR_HZ.preferred;
+    } else if (this.xrPref === '72') {
+      const c72 = rates.filter((f) => f <= 72.5);
+      objetivo = c72.length ? Math.max(...c72) : Math.min(...rates);
+    } else {
+      // 'auto': 90 si está soportado; si no el máximo ≤ 90 — respetando el
+      // techo del perfil del casco (Quest 2: 72).
+      const techo = Math.min(XR_HZ.preferred, techoPerfil);
+      const cand = rates.filter((f) => f <= techo + 0.5);
+      objetivo = cand.length ? Math.max(...cand) : Math.min(...rates);
+    }
+    return objetivo;
+  }
+  _xrhzAplicar(session, objetivo) {
+    if (!session || !objetivo) return;
+    if (!session.supportedFrameRates || !session.updateTargetFrameRate) return;
+    this.xrTargetHz = objetivo;
+    try {
+      const p = session.updateTargetFrameRate(objetivo);
+      if (p && typeof p.catch === 'function') p.catch(() => { /* sin soporte */ });
+    } catch (e) { /* tasa por defecto del runtime */ }
+  }
+  _xrhzSesion(session) {
+    this._xrSess = session || null;
+    this._xrEmaMs = 0;
+    this._xrOverN = 0;
+    this._xrCoolUntil = 0;
+    this.xrActualHz = (session && session.frameRate) || 0;
+    const objetivo = this._xrhzObjetivo(session && session.supportedFrameRates);
+    this._xrhzAplicar(session, objetivo);
+    // tasa REAL efectiva: el runtime puede desestimar la petición
+    try {
+      session.addEventListener('frameratechange', () => {
+        try {
+          this.xrActualHz = session.frameRate || this.xrActualHz;
+          // al cambiar la tasa el presupuesto empieza limpio
+          this._xrEmaMs = 0;
+          this._xrOverN = 0;
+        } catch (e) { /* */ }
+      });
+    } catch (e) { /* session.addEventListener ausente */ }
+    // el PERF GOVERNOR también mueve la tasa (sonda/escalones): su
+    // applyLive/updateTargetFrameRate queda como capa inferior — cuando él
+    // baja, frameratechange resincroniza xrActualHz aquí.
+  }
+  _updateXrFrameRateGovernor(frameMs) {
+    if (!frameMs || frameMs <= 0) return;             // primer frame: sin medida aún
+    if (!this._xrSess || !this.renderer || !this.renderer.xr || !this.renderer.xr.isPresenting) return;
+    if (!this.xrActualHz || !XR_HZ.sampleWindow) return;
+    // EMA exponencial del frame — números puros, cero asignaciones
+    const a = 2 / (XR_HZ.sampleWindow + 1);   // EMA cuya ventana ≈ sampleWindow frames
+    this._xrEmaMs = this._xrEmaMs === 0
+      ? frameMs
+      : this._xrEmaMs + (frameMs - this._xrEmaMs) * a;
+    const hz = this.xrActualHz;
+    let objetivoDegradar = 0;
+    if (hz >= 115 && this._xrEmaMs > XR_HZ.budget120Ms) {
+      objetivoDegradar = 90;                   // 120 → 90
+    } else if (hz >= 85 && hz < 115 && this._xrEmaMs > XR_HZ.budget90Ms) {
+      objetivoDegradar = 72;                   // 90 → 72
+    }
+    if (!objetivoDegradar) {
+      this._xrOverN = 0;
+      return;
+    }
+    this._xrOverN++;
+    const ahora = (typeof performance !== 'undefined') ? performance.now() : Date.now();
+    if (this._xrOverN >= XR_HZ.sampleWindow && ahora >= this._xrCoolUntil) {
+      this._xrCoolUntil = ahora + XR_HZ.cooldownMs;
+      this._xrOverN = 0;
+      // el objetivo solo aplica si AÚN está por encima (no re-sube jamás)
+      if (hz > objetivoDegradar + 0.5) {
+        this._xrhzAplicar(this._xrSess, objetivoDegradar);
+        try { this.rules.message = T('msg_xrhz_baja', { v: objetivoDegradar }); } catch (e) { /* */ }
+      }
+    }
+  }
+
   onSessionStart = () => {
     this.recenterFrames = 25;
     // ---- PASSTHROUGH (immersive-ar): ocultar sala virtual, fondo y niebla
@@ -12881,6 +13049,11 @@ export class PingPongGame {
     // Quest 3 pide su 90/120 de siempre; Quest 2 nace en 72 y la sonda la
     // baja a 60 ESTABLES si la GPU no da (mucho mejor que 45-55 a salto).
     try { this.perf.onSessionStart(session); } catch (eP0) { /* nunca rompe */ }
+    // MOD90 (v3.8.0) · TASA XR: la preferencia del jugador manda DESPUÉS
+    // del perfil (el perfil da el techo honesto del casco; 'auto' lo
+    // respeta, '120'/'72' lo pisan — espec del dueño). try/catch y promesa
+    // capturada: un runtime sin updateTargetFrameRate sigue en su tasa.
+    try { this._xrhzSesion(session); } catch (eXH) { /* nunca rompe */ }
     this.inAR = !!(session && session.environmentBlendMode &&
       session.environmentBlendMode !== 'opaque');
     // v3.6.43 · la sesión se pide SIEMPRE immersive-ar (donde la soporta):
@@ -21415,13 +21588,21 @@ export class PingPongGame {
     // r43 · FÍSICA EN TIEMPO REAL (informe del dueño: «no va nada fluido,
     // la bola flota y va lenta… una partida no puede bajar NUNCA de los
     // 60 FPS»): dt (timers/UI/red) sigue capado a 1/30, pero la BOLA
-    // integra con dtFis = el tiempo REAL del frame (capado a 1/12 s —
+    // integra con dtFis = el tiempo REAL del frame (capado a 1/45 s desde
+    // MOD90 · antes 1/12 —
     // stepPhysics subescala a 480 Hz: 40 subpasos, dentro del tope 96).
     // Con frames de 35-50 ms la bola ya NO va a cámara lenta: recorre su
     // tiempo real y el vuelo se siente VERDADERO aunque el render sufra.
     const _rawDt = this.lastTime < 0 ? 0.016 : Math.max(0.0001, now - this.lastTime);
     const dt = Math.min(_rawDt, PASO_TUNE.uiMax);     // timers/UI/red (spec A)
-    const dtFis = Math.min(_rawDt, PASO_TUNE.fisMax); // bola + PALA (r43/R1)
+    const dtFis = Math.min(_rawDt, PASO_TUNE.fisMax); // bola + PALA (r43/R1 · MOD90: fisMax 1/45)
+    // MOD90 (v3.8.0) · gobernador XR anti-tirones: consume el TRABAJO de
+    // CPU del frame ANTERIOR (el intervalo de pared en vsync siempre es
+    // 1/tasa — el presupuesto XR_HZ es de trabajo: un 90 Hz sano gasta
+    // ~8-9 ms de CPU aunque el frame llegue cada 11,1 ms). EMA sin
+    // asignaciones; solo actúa en sesión XR viva (72/90/120 Hz, Quest 3).
+    try { this._updateXrFrameRateGovernor(this._xrLastWorkMs); } catch (eXG) { /* nunca rompe */ }
+    const _xrWorkT0 = (typeof performance !== 'undefined') ? performance.now() : 0;
     // r87 · RED SOCIAL: latidos/polls espaciados (fetch cada 10-30 s) —
     // corren SIEMPRE (también congelados y en 2D: el medallón es del menú)
     try { if (this.social) this.social.tick(dt); } catch (eRS2) { /* nunca rompe */ }
@@ -23151,6 +23332,9 @@ export class PingPongGame {
 
     // 9) Render
     this.renderer.render(this.scene, this.camera);
+    // MOD90 · cierre del bloque de trabajo del frame: el gobernador del
+    // SIGUIENTE frame lo consume (dos números, cero asignaciones).
+    if (_xrWorkT0) this._xrLastWorkMs = performance.now() - _xrWorkT0;
     } catch (eAnim) {
       // v3.6.142 · FASE 144 · ESCUDO DEL BUCLE: dedupe por firma (una
       // excepción recurrente no inunda consola ni telemetría) y el bucle
@@ -25207,7 +25391,7 @@ export class PingPongGame {
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { PP_ICONS, T, TLang, WORLDRANK, __PP_TELE, __ppLang, ppPlayerName, setLang, wrlBadgeImg } from './c00_pre_three.js';
 import { PALA_BLADE_Y, PALA_GRIP_Y, PALA_SCALE, makePaddleVisual } from './c01_modelos_3d.js';
-import { AI_PRESETS, ARCANO_CFG, AVATARES, BOLA_ASPECTOS, CARRERA_DIVISIONES, CONFIG_DESAFIO, CONFIG_DIFICULTAD, CONFIG_MENU, CONFIG_MENUS, CONFIG_SECCIONES, CONFIG_TORNEOS, CONFIG_UI_TEMAS, DIMS, ELO_CPU, FIN1_TUNE, HALL_VARIANTES, ICONOS_MENUS, MARCOS, MESA_ALTOS, MESA_ALTO_MAX, MESA_ALTO_MIN, MESA_ASPECTOS, MESA_NET_H, MONEDAS_ACCION, MOUNT_QUAT_RIGHT, OPPONENT_STYLES, PAISES, RANGOS_ELO, ROOM_THEMES, SERVE_ASSIST_TIERS, SERVE_TUNE, XP_ACCION, avatarDe, bolaAspectoPorId, estiloAplicar, estiloDePersonalidad, hallVariantePorId, marcoDe, mountQuatFor, nivelDe, paisDe, rangoDeElo, rivalPorElo, scalePreset, xpAcum, xpPara } from './c02_cfg_escena.js';
+import { AI_PRESETS, ARCANO_CFG, AVATARES, BOLA_ASPECTOS, CARRERA_DIVISIONES, CONFIG_DESAFIO, CONFIG_DIFICULTAD, CONFIG_MENU, CONFIG_MENUS, CONFIG_SECCIONES, CONFIG_TORNEOS, CONFIG_UI_TEMAS, DIMS, ELO_CPU, FIN1_TUNE, HALL_VARIANTES, ICONOS_MENUS, MARCOS, MESA_ALTOS, MESA_ALTO_MAX, MESA_ALTO_MIN, MESA_ASPECTOS, MESA_NET_H, MONEDAS_ACCION, MOUNT_QUAT_RIGHT, OPPONENT_STYLES, PAISES, RANGOS_ELO, ROOM_THEMES, SERVE_ASSIST_TIERS, SERVE_TUNE, XR_HZ, XP_ACCION, avatarDe, bolaAspectoPorId, estiloAplicar, estiloDePersonalidad, hallVariantePorId, marcoDe, mountQuatFor, nivelDe, paisDe, rangoDeElo, rivalPorElo, scalePreset, xpAcum, xpPara } from './c02_cfg_escena.js';
 import { GameAudio } from './c03_audio_voz.js';
 import { CCD_TUNE, applyAerodynamics, createPaddleSim, sweepBallVsBlade, sweepBallVsCapsuleY, tmpMountQ, tmpTarget, tmpV, updatePaddleSim } from './c04_fisica_ccd.js';
 import { __ppServeTelemetry, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, findServeVelocity, predictStrike, simulateServePath, stepPhysics, testPaddleContact } from './c05_colisiones_ia_golpeo.js';
@@ -25341,7 +25525,15 @@ const BOLA_SPIN_GANANCIA = BOLA_TUNE.spinGanancia;
  * misma base temporal que la bola — con frames de 33-83 ms la velocidad
  * del swing ya no se infla (Δpos real ÷ cap de 1/30) y el golpe no depende
  * del lag del casco. Frames < 33 ms (72-120 Hz): dt == dtFis, bit a bit. */
-const PASO_TUNE = { uiMax: 1 / 30, fisMax: 1 / 12 };
+const PASO_TUNE = { uiMax: 1 / 30, fisMax: 1 / 45 };
+/* MOD90 (v3.8.0) · fisMax 1/12 → 1/45 (espec del dueño): el cap del dt de
+ * física baja a 22,2 ms para el DESACOPLAO ESTRICTO física/render — a 72/90
+ * o 120 Hz el dt real de frame nunca lo toca (13,9/11,1/8,3 ms); solo
+ * limita los HIPES (evita barrer 83 ms de intervalo con poses degradadas
+ * y mantiene la trayectoria independiente de la tasa XR). stepPhysics
+ * sigue subescalando a 480 Hz (h ≤ 1/480 ≤ 1/240 del contrato) y
+ * test_fisica/test_rest_fisica (escenarios con dt explícito) quedan byte a
+ * byte — el cap solo actúa en frames reales de hitch. */
 /* =====================================================================
  *  r81 · PERF GOVERNOR — AUTOCALIBRADOR DE FPS (≥60 seguros en cualquier
  *  casco). Informe del dueño: «para unas Oculus 2 las partidas van muy

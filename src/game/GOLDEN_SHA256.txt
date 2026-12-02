@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.7.10-CANTO1, fase 198 · CANTO1 · canto 1:1 sin halo invisible en rally (espec del dueño): el colisionador de la pala calibrada del jugador coincide con su perímetro visual real (RxReal/RyReal, hT) en peloteo sin poderes; Super Pala (extraReach y DIMS ×1,38) y GIGANTE re-encienden el halo legado completo; IA/legado byte a byte; sello actualizado
-# por bump_version.py desde 3.7.9-BLOC1)
-c5ce259486891b1007db67c0c55da142e9304ea5353f65c49c2bef46716a5e3f
+# SHA256 del game.html que produjo esta división (3.8.0-MOD90, fase 199 · MOD90 · extracción modular de los 3 motores + XR 72/90/120; sello actualizado
+# por bump_version.py desde 3.7.10-CANTO1)
+edafd0d56731eccc85f678087a055c2da6837b546626bdaa0c1fcd7815a814ec

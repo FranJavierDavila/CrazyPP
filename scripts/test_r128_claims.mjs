@@ -83,9 +83,14 @@ chk(P.claimPlausible({ r: 5, w: 'ai', c: 'out' }, 4, T0, null) === true,
 {
   // import del c09 real no es posible en Node (window/Peer): verificamos la
   // constante por fuente, mismo patrón que usan las baterías de higiene.
+  // MOD90 (v3.8.0): el código vive en modules/net_engine.js y core/c09 es
+  // un WRAPPER solo-Node — si el core es wrapper, seguimos el re-export.
   const fs = await import('node:fs');
-  const fnt = fs.readFileSync(
-    new URL('../src/game/core/c09_red_netlink.js', import.meta.url), 'utf8');
+  const urlDe = (u) => new URL(u, import.meta.url);
+  let fnt = fs.readFileSync(urlDe('../src/game/core/c09_red_netlink.js'), 'utf8');
+  if (fnt.includes('WRAPPER MOD90')) {
+    fnt = fs.readFileSync(urlDe('../src/game/modules/net_engine.js'), 'utf8');
+  }
   const m = /CODE_CHARS = '([A-Z0-9]+)'/.exec(fnt);
   chk(!!m && m[1].length === 31, '7 · CODE_CHARS mantiene 31 símbolos');
   chk(!!m && !/[01OI]/.test(m[1]), '7 · CODE_CHARS sin 0/O/1/I/L (dictable por voz)');

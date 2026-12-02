@@ -11945,3 +11945,96 @@ sobre PAD2 con combinación manual de 17 conflictos:
 - SELLO 3.7.10-CANTO1 vía bump_version.py (fase 198 · hub v3710-canto1 ·
   c00 + badge + hub + sw CACHE + VERSION.json) · golden c5ce259486891b10 ·
   worklog §98 · INFORME-MAESTRO §19/§21 actualizados.
+## 99 · MOD90 · 2026-12-03 — EXTRACCIÓN MODULAR DE LOS TRES MOTORES +
+## NEGOCIACIÓN XR 72/90/120 (QUEST 3) CON GOBERNADOR · v3.8.0-MOD90 · fase 199
+
+- ESPEC DEL DUEÑO: (1) extraer física (c04+c05), audio (c03) y netcode
+  (c09+c09b) a módulos ES reales en src/game/modules/, cargados ANTES del
+  monolito, con exports ES + globalThis para retrocompatibilidad total de
+  los arneses; (2) negociación nativa de tasa XR en Quest 3
+  (session.supportedFrameRates + updateTargetFrameRate + frameratechange)
+  con preferencia auto/120/72 en AJUSTES › RENDIMIENTO y gobernador
+  térmico anti-tirones (EMA + budgets 7,7/10,4 ms + ventana 90 + cooldown
+  8 s); (3) desacoplado estricto física/render (cap dt 1/45, subpaso
+  ≤ 1/240, trayectoria invariante a la tasa); (4) arnés nuevo +
+  batería completa en verde; (5) sw.js precachea los módulos y los 4
+  modos de empaquetado los llevan sin rutas rotas.
+- IMPLEMENTACIÓN (A) · gen_mod90.py REPRODUCIBLE: los tres motores son
+  ARTEFACTOS (como game.html) generados desde core/ con transformaciones
+  mínimas y auditadas — fuera imports (THREE se re-importa canónico del
+  importmap; DIMS/SERVE_TUNE/T/TLang/CONFIG_AUDIO/mountQuatFor/PALA_*
+  llegan por init*()); VOICE_B64/EN por GETTERS VIVOS (c00 REASIGNA el
+  binding al aterrizar voz_*.json); foto CANTO1 de HIT_ASSIST_BASE pasa
+  de «al cargar» a «en init» (mismo timing relativo); PPNET.VP.BUILD /
+  ver selfcheck usan __NET_BUILD (shim: window.__PP_VERSION; wrapper
+  Node: '' — el mismo valor que Node veía). core/c03|c04|c05|c09|c09b
+  quedan como WRAPPERS solo-Node (reexportan el módulo; los arneses ESM
+  importan sus rutas de siempre SIN cambios). Ensamblador: ORDER sin los
+  cinco subsistemas + 05a_modules.html (3 <script type="module"> antes
+  del monolito — orden de ejecución garantizado por spec HTML) +
+  05b_mod_shim.js (destructure de los 30 símbolos de la unión DEPS al
+  único ámbito compartido + init por motor con try/catch propio).
+- IMPLEMENTACIÓN (B) · TASA XR: XR_HZ en c02 (el DATO manda) · c12:
+  _xrhzObjetivo/_xrhzAplicar/_xrhzSesion (negociación al sessionstart,
+  DESPUÉS del perfil del PerfManager — 'auto' respeta el techo del
+  casco: Quest 2 nace en 72; '120'/'72' pisan) + _updateXrFrameRate-
+  Governor(frameMs) en el animate que consume el TRABAJO de CPU del
+  frame anterior (el intervalo de pared en vsync SIEMPRE es 1/tasa —
+  el presupuesto es de trabajo: un 90 Hz sano gasta ~8-9 ms aunque el
+  frame llegue cada 11,1 ms) + selector xrHz:auto|120|72 en la página
+  RENDIMIENTO (persistido pp_xrhz, aplicado EN VIVO con sesión abierta)
+  + window.__PP_XR_HZ() para QA/AJUSTES. Cero asignaciones por frame
+  (números del constructor). Solo DEGRADA: la recuperación sigue siendo
+  del PERF GOVERNOR (sonda/escalones de imagen).
+- IMPLEMENTACIÓN (C) · DESACOPLADO ESTRICTO: PASO_TUNE.fisMax 1/12 →
+  1/45 (espec) y stepPhysics en REJILLA FIJA 1/480 con acumulador POR
+  BOLA (ball.__ppAcc, un número, cero asignaciones): la trayectoria pasa
+  a ser función PURA del tiempo integrado. Para dt múltiplo exacto de
+  1/480 (TODOS los goldens: 1/60 = 8·(1/480) exacto en float64 y 1/480)
+  el comportamiento es IDÉNTICO byte a byte — los hashes no se movieron
+  NI UNA décima. Cambiar 72↔90↔120 en caliente no altera el vuelo:
+  el arnés mide 0.00e+0 m / 0.00e+0 m/s de desviación (invarianza EXACTA,
+  por encima del < 0,5 mm pedido).
+- DESCUBRIMIENTOS de la espec (todos amarrados): (1) el objetivo
+  < 1,5 MB era aritméticamente imposible — los cinco subsistemas extraídos
+  pesan 535.668 B de los 3.082.369 B del monolito (game.html queda
+  2.565.653 B, −16,8 %; el grueso es c12 con 1,27 MB — externalizarlo es
+  la Fase 3 completa, otra ronda); (2) la carga de c00 consume UN draw de
+  Math.random a nivel de módulo (sid de __PP_TELE) y el arnés c05 siembra
+  el PRNG ANTES de importar — el wrapper c05 importa c00 EN PRIMER LUGAR
+  para preservar la secuencia (sin ello, el golden golpePala difería);
+  (3) el comentario del shim contenía «tmp*/GEOM» — el */ cerraba el
+  bloque y mataba el boot (cazado con la sonda Playwright: «Unexpected
+  identifier 'funciones'»); (4) el const VERSION NO vive en el ámbito
+  compartido del monolito (ámbito de la IIFE de __PP_TELE) — el shim usa
+  window.__PP_VERSION (mismo valor, c00 lo cuelga antes); (5) los goldens
+  de worker (test_worker_r169, worker-tele/test_local) ya fallaban en la
+  LÍNEA BASE CANTO1 (arnés desactualizado frente al worker actual, 107/7
+  y fallos de presencia) — preexistente, ajeno a MOD90 (el worker no se
+  toca); (6) symlinks de compatibilidad en la raíz del sandbox (src,
+  public, mini-services, scripts/worker-tele) para los arneses con ruta
+  absoluta /home/z/my-project — regenerables.
+- ARNÉS: scripts/test_mod90_bloque_b.mjs (45 checks): carga modular
+  limpia de los 3 motores (exports + globalThis + sin ciclos) · cobertura
+  del shim RECALCULADA EN VIVO (unión DEPS de los subsistemas restantes
+  ⊆ api de los módulos — si alguien añade un uso nuevo sin actualizar el
+  módulo, el arnés lo caza) · invarianza multi-Hz EXACTA (72/90/120 a
+  igual tiempo integrado, PRNG sembrado por carrera) · gobernador con el
+  CÓDIGO REAL de c12 extraído sobre mock XRSession (negociación 90,
+  manual 120, escalón 120→90→72 con cooldown de reloj virtual, trabajo
+  sano 8,5 ms jamás degrada, 2D no-op) · tamaño (2,57 MB < presupuesto
+  2,7 MB · −16,8 % vs CANTO1) · precaché SW · empaquetado deploy/zip ·
+  public/modules byte-exacto con src · cap 1/45 + subpaso 1/480.
+  Adaptaciones mínimas de arneses existentes al wrapper (según el marker
+  WRAPPER MOD90 siguen el re-export): test_r128 (bloque 7 por fuente) y
+  test_r149 (extraer c03).
+- VERIFICADO: mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0
+  goldens intactos · ITTF 8/8 · rest_fisica 97/0 · saque_srv1 30/0 ·
+  netaaa 62/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147 20/0 ·
+  r148 15/0 · r149 14/0 · desafio 53/0 · qa_version 31/0 ·
+  qa_rendimiento 12/0 con boot EN VIVO 2.111 ms · 0 pageerrors
+  (presupuesto.json refrescado a la línea base MOD90) · SONDA PLAYWRIGHT
+  local: BOOT OK (cargando los 3 módulos ES) con __PP_XR_HZ vivo.
+- SELLO 3.8.0-MOD90 vía bump_version.py (fase 199 · hub v380-mod90 ·
+  c00 + badge + hub + sw CACHE + VERSION.json) · golden edafd0d56731eccc ·
+  worklog §99 · INFORME-MAESTRO §15/§18/§19 actualizados.

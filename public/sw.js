@@ -23,13 +23,18 @@
  *    instalación no duplica el peso.
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.7.10-CANTO1';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.8.0-MOD90';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
   './manifest.webmanifest',
   './logo-192.png',
   './logo-512.png',
+  // MOD90 (v3.8.0) · los 3 MOTORES externos precacheados: el juego ya no
+  // es un único fichero autocontenido — si un módulo falta, no hay boot.
+  './modules/physics_engine.js',
+  './modules/audio_engine.js',
+  './modules/net_engine.js',
 ];
 
 /* Rutas (relativas al scope /CrazyPP/) que son DATOS VIVOS: red primero. */

@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.5-PAD1</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.6-PAD2</span>
     </div>
   </main>
 
@@ -3980,7 +3980,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.7.5-PAD1';
+  const VERSION = '3.7.6-PAD2';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -4504,6 +4504,21 @@ function loadPaddleModel() {
  *   · mango: límites [hanMinY, hanMaxY], eje (hx, hz) y radio de varilla
  *     por MEDIANA de anchura (el flare del cuello no contamina);
  *   · mando/puño: esfera en el origen del grip (−bx, −by, −bz) r 0.036.
+ *
+ *  v3.7.6-PAD2 · MANGO ORIENTADO A→B Y MANDO ANTI-INVASIÓN:
+ *   · extremos A (cuello) y B (base) = centroides del TERCIO SUPERIOR y
+ *     TERCIO INFERIOR de los vértices del mango, respecto al centro de la
+ *     hoja (bx0, by0, bz0) — el segmento sigue el tilt REAL del GLB;
+ *   · radio real hanR = P75 de la distancia PERPENDICULAR de los vértices
+ *     del mango al segmento A→B (no la semianchura del bbox, que en
+ *     pala_pro.glb daba 42,1 mm), clámpado estrictamente a [0.013, 0.018];
+ *   · regla ANTI-SALTO en el cuello: A se recorta a lo largo de B→A hasta
+ *     que el casquete superior (A + dir·hanR) no penetre más de 2 mm
+ *     dentro del contorno de la elipse de la hoja (adiós al escalón de
+ *     +14 mm encima de la goma);
+ *   · regla ANTI-INVASIÓN del mando: centro SOBRE EL EJE del mango a
+ *     ≥ 0.048 m de A (hacia B) con gripR = 0.026 m — se verifica
+ *     matemáticamente que gripY + gripR + ballRadius < −bladeRy.
  *  Escribe PADDLE_GEOM (c04) y lo expone en window.__PP_PADDLE_GEOM para
  *  inspección QA. Cero efectos sobre la pala de la IA (que sigue con los
  *  constantes legados) y sobre los headless sin GLB (calibrated=false).
@@ -4608,6 +4623,7 @@ function calibratePaddleGeom(model) {
   let nb = 0;
   let bMinX = Infinity, bMaxX = -Infinity, bMinY = Infinity, bMaxY = -Infinity, bMinZ = Infinity, bMaxZ = -Infinity;
   let hMinY = Infinity, hMaxY = -Infinity;
+  const vertsMango = [];                      // PAD2 · vértices clasificados MANGO
   for (let i = 0; i < n; i++) {
     const x = verts[i * 3], y = verts[i * 3 + 1], z = verts[i * 3 + 2];
     let s = Math.floor(((y - minY) / H) * NS);
@@ -4619,6 +4635,7 @@ function calibratePaddleGeom(model) {
       if (z < bMinZ) bMinZ = z; if (z > bMaxZ) bMaxZ = z;
     } else {
       if (y < hMinY) hMinY = y; if (y > hMaxY) hMaxY = y;
+      vertsMango.push(x, y, z);
     }
   }
   if (nb < 12 || nb >= n) return null;           // separación sin señal: nada
@@ -4694,6 +4711,98 @@ function calibratePaddleGeom(model) {
     if (cn > 0) { hx = sx / cn; hz = sz / cn; }
   }
 
+  /* ===================================================================
+   *  PAD2 · MANGO ORIENTADO A→B Y MANDO ANTI-INVASIÓN
+   *  -------------------------------------------------------------------
+   *  A = centroide del TERCIO SUPERIOR del mango (zona cuello) y B =
+   *  centroide del TERCIO INFERIOR (base), respecto al centro de la
+   *  hoja — el segmento 3D sigue el tilt REAL del GLB (21,5° en
+   *  pala.glb, el glTF trae una rotación interna). Radio real = P75 de
+   *  la distancia PERPENDICULAR de los vértices del mango al segmento
+   *  (la semianchura del bbox inflaba pala_pro.glb a 42,1 mm), clámpado
+   *  a [0.013, 0.018] m. A se RECORTA a lo largo de B→A hasta que el
+   *  casquete superior (A + dir·hanR) no penetre más de 2 mm dentro del
+   *  contorno de la elipse de la hoja (anti-salto del cuello). El mando
+   *  se fija SOBRE EL EJE a ≥ 48 mm de A hacia B con gripR = 0.026 m y
+   *  se verifica gripY + gripR + ballRadius < −bladeRy (anti-invasión).
+   *  =================================================================== */
+  let aMx = 0, aMy = -0.086, aMz = 0, bMx = 0, bMy = -0.185, bMz = 0;   // defaults PAD2
+  let hanRP75 = 0.015;
+  let gripPx = Math.min(-bx, -ry - 0.048), gripPy = Math.min(-by, -ry - 0.048), gripPz = -bz; // respaldo seguro
+  {
+    const nM = vertsMango.length / 3;
+    if (nM >= 12) {
+      let mMinY = Infinity, mMaxY = -Infinity;
+      for (let i = 0; i < nM; i++) {
+        const y = vertsMango[i * 3 + 1];
+        if (y < mMinY) mMinY = y;
+        if (y > mMaxY) mMaxY = y;
+      }
+      const mH = mMaxY - mMinY;
+      if (mH > 1e-3) {
+        let nA = 0, nB = 0, sax = 0, say = 0, saz = 0, sbx = 0, sby = 0, sbz = 0;
+        for (let i = 0; i < nM; i++) {
+          const x = vertsMango[i * 3], y = vertsMango[i * 3 + 1], z = vertsMango[i * 3 + 2];
+          if (y >= mMinY + (2 / 3) * mH) { sax += x; say += y; saz += z; nA++; }
+          else if (y <= mMinY + (1 / 3) * mH) { sbx += x; sby += y; sbz += z; nB++; }
+        }
+        if (nA > 0 && nB > 0) {
+          // centroides crudos (frame montura) y vector del segmento
+          const axC = sax / nA, ayC = say / nA, azC = saz / nA;
+          const bxC = sbx / nB, byC = sby / nB, bzC = sbz / nB;
+          const vax = bxC - axC, vay = byC - ayC, vaz = bzC - azC;
+          const va2 = vax * vax + vay * vay + vaz * vaz;
+          if (va2 > 1e-10) {
+            // radio REAL: P75 de la distancia perpendicular al segmento A→B
+            const perp = [];
+            for (let i = 0; i < nM; i++) {
+              const px = vertsMango[i * 3] - axC, py = vertsMango[i * 3 + 1] - ayC, pz = vertsMango[i * 3 + 2] - azC;
+              let h = (px * vax + py * vay + pz * vaz) / va2;
+              if (h < 0) h = 0; else if (h > 1) h = 1;
+              perp.push(Math.hypot(px - vax * h, py - vay * h, pz - vaz * h));
+            }
+            perp.sort((a, b) => a - b);
+            hanRP75 = Math.min(0.018, Math.max(0.013,
+              perp[Math.min(perp.length - 1, Math.ceil(0.75 * (perp.length - 1)))]));
+            // A/B al FRAME CENTRO-DE-HOJA (resta el centro real de la hoja)
+            aMx = axC - bx; aMy = ayC - by; aMz = azC - bz;
+            bMx = bxC - bx; bMy = byC - by; bMz = bzC - bz;
+            // ANTI-SALTO: recorte de A a lo largo de B→A hasta que el casquete
+            // superior (A + dir·hanR) no penetre > 2 mm en el contorno de la
+            // elipse (distancia 2D firmada ≥ −2 mm)
+            const lab = Math.sqrt(va2);
+            const dIx = -vax / lab, dIy = -vay / lab, dIz = -vaz / lab;  // B→A (sube)
+            for (let it = 0; it < 32; it++) {
+              const px = aMx + dIx * hanRP75, py = aMy + dIy * hanRP75;
+              const k0 = Math.hypot(px / rx, py / ry);
+              const k1 = Math.hypot(px / (rx * rx), py / (ry * ry));
+              const q = k0 > 1e-9 ? (k0 * (k0 - 1)) / Math.max(k1, 1e-9) : -Math.min(rx, ry);
+              if (q >= -0.002) break;
+              const paso = -q - 0.002;
+              aMx -= dIx * paso; aMy -= dIy * paso; aMz -= dIz * paso;
+            }
+            // ANTI-INVASIÓN: mando SOBRE EL EJE a ≥ 48 mm de A hacia B, con
+            // gripR 0.026 — la esfera expandida por la bola JAMÁS solapa la hoja
+            const vbx2 = bMx - aMx, vby2 = bMy - aMy, vbz2 = bMz - aMz;
+            const vl2 = Math.hypot(vbx2, vby2, vbz2);
+            if (vl2 > 1e-6) {
+              const gDX = vbx2 / vl2, gDY = vby2 / vl2, gDZ = vbz2 / vl2;
+              let gt = 0.048;
+              if (gDY < -1e-9) {
+                const need = (-ry - 0.026 - DIMS.ballRadius - aMy) / gDY;
+                if (need > gt) gt = need;
+              }
+              if (gt > vl2) gt = vl2;      // tope duro: jamás pasa de B
+              gripPx = aMx + gDX * gt;
+              gripPy = aMy + gDY * gt;
+              gripPz = aMz + gDZ * gt;
+            }
+          }
+        }
+      }
+    }
+  }
+
   // --- escribir PADDLE_GEOM (frame centro-de-hoja) ---
   const G = PADDLE_GEOM;
   G.bladeOffX = bx;
@@ -4706,13 +4815,16 @@ function calibratePaddleGeom(model) {
   G.hanOffZ = hz - bz;
   G.hanY0 = hMinY - by;
   G.hanY1 = Math.min(-ry * 0.85, hMaxY - by);
-  G.hanR = Math.max(0.016, hR);
-  G.gripOffX = -bx;
-  G.gripOffY = -by;
-  G.gripOffZ = -bz;
+  G.hanAx = aMx; G.hanAy = aMy; G.hanAz = aMz;      // PAD2 · cápsula orientada A→B
+  G.hanBx = bMx; G.hanBy = bMy; G.hanBz = bMz;
+  G.hanR = hanRP75;                                  // PAD2 · P75 perpendicular, [13, 18] mm
+  G.gripOffX = gripPx;                               // PAD2 · mando sobre el eje, ≥ 48 mm de A
+  G.gripOffY = gripPy;
+  G.gripOffZ = gripPz;
+  G.gripR = 0.026;                                   // PAD2 · antes 0.036 invadía la hoja
   G.calibrated = true;
   try { window.__PP_PADDLE_GEOM = G; } catch (e) { /* headless */ }
-  console.info(`Pala: PADDLE_GEOM calibrado del GLB · hoja (${(bx * 1000).toFixed(1)}, ${(by * 1000).toFixed(1)}, ${(bz * 1000).toFixed(1)}) mm · rx ${(rx * 1000).toFixed(1)} · ry ${(ry * 1000).toFixed(1)} · halfT ${(G.bladeHalfT * 1000).toFixed(1)} · mango y[${(G.hanY0 * 1000).toFixed(0)}, ${(G.hanY1 * 1000).toFixed(0)}] r ${(G.hanR * 1000).toFixed(1)} mm`);
+  console.info(`Pala: PADDLE_GEOM calibrado del GLB · hoja (${(bx * 1000).toFixed(1)}, ${(by * 1000).toFixed(1)}, ${(bz * 1000).toFixed(1)}) mm · rx ${(rx * 1000).toFixed(1)} · ry ${(ry * 1000).toFixed(1)} · halfT ${(G.bladeHalfT * 1000).toFixed(1)} · mango A→B (${(G.hanAx * 1000).toFixed(1)}, ${(G.hanAy * 1000).toFixed(1)}, ${(G.hanAz * 1000).toFixed(1)})→(${(G.hanBx * 1000).toFixed(1)}, ${(G.hanBy * 1000).toFixed(1)}, ${(G.hanBz * 1000).toFixed(1)}) mm · hanR ${(G.hanR * 1000).toFixed(1)} mm · mando (${(G.gripOffX * 1000).toFixed(1)}, ${(G.gripOffY * 1000).toFixed(1)}, ${(G.gripOffZ * 1000).toFixed(1)}) r ${(G.gripR * 1000).toFixed(0)} mm`);
   return G;
 }
 
@@ -9018,6 +9130,17 @@ const CCD_TUNE = {
  *  (golden bd20988e intacto). Los valores son en el FRAME CENTRO-DE-HOJA
  *  de la pala del jugador (el mismo frame de lx/dyy/lhz del CCD).
  *  QA: window.__PP_PADDLE_GEOM expone el objeto en vivo.
+ *
+ *  v3.7.6-PAD2 · el mango pasa a ser una CÁPSULA ORIENTADA de segmento
+ *  3D A→B (hanAx…hanBz: extremo superior = cuello bajo la hoja, extremo
+ *  inferior = base, con el tilt REAL del GLB — 21,5° en pala.glb) y el
+ *  radio real hanR sale del P75 perpendicular AL SEGMENTO, acotado
+ *  estrictamente a [0.013, 0.018] m (la semianchura del bbox inflaba
+ *  pala_pro.glb a 42,1 mm). El mando/puño (gripR 0.026, antes 0.036
+ *  invadía la hoja) vive SOBRE EL EJE del mango a ≥ 48 mm de A hacia B:
+ *  su volumen expandido por el radio de la bola JAMÁS solapa la hoja.
+ *  Los campos PAD1 (hanOffX/hanOffZ/hanY0/hanY1) siguen escribiéndose
+ *  para QA/telemetría, pero el colisionador ya no los consume.
  * ===================================================================== */
 const PADDLE_GEOM = {
   bladeOffX: 0,                  // offset X del centro real de la hoja respecto al origen grip (m)
@@ -9026,13 +9149,15 @@ const PADDLE_GEOM = {
   bladeRx: 0.0795,               // semieje X real de la hoja (m) (DIMS.bladeRadius; se actualiza con el GLB)
   bladeRy: 0.0795,               // semieje Y real de la hoja (m)
   bladeHalfT: 0.0055,            // semigrosor real de la hoja en Z (m)
-  hanOffX: 0,                    // centro X del mango en coords de centro de hoja (m)
-  hanOffZ: 0,                    // centro Z del mango en coords de centro de hoja (m)
-  hanY0: -0.22,                  // extremo inferior del mango (coords de centro de hoja)
-  hanY1: -0.072,                 // cuello del mango (unión continua con la hoja)
-  hanR: 0.017,                   // radio efectivo del mango (m)
+  hanOffX: 0,                    // (PAD1, QA) centro X del mango en coords de centro de hoja (m)
+  hanOffZ: 0,                    // (PAD1, QA) centro Z del mango en coords de centro de hoja (m)
+  hanY0: -0.22,                  // (PAD1, QA) extremo inferior del mango (coords de centro de hoja)
+  hanY1: -0.072,                 // (PAD1, QA) cuello del mango (unión continua con la hoja)
+  hanAx: 0, hanAy: -0.086, hanAz: 0, // PAD2 · extremo superior del mango (cuello, bajo la hoja)
+  hanBx: 0, hanBy: -0.185, hanBz: 0, // PAD2 · extremo inferior del mango (base)
+  hanR: 0.015,                   // PAD2 · radio real del mango (acotado [0.013, 0.018] m)
   gripOffX: 0, gripOffY: -0.14, gripOffZ: 0, // centro del mando/puño (coords centro de hoja)
-  gripR: 0.036,                  // volumen físico compacto del mando/mano alrededor del agarre
+  gripR: 0.026,                  // PAD2 · radio compacto del puño/mando (antes 0.036 invadía la hoja)
   calibrated: false,
 };
 try { window.__PP_PADDLE_GEOM = PADDLE_GEOM; } catch (e) { /* headless: QA por import */ }
@@ -9302,6 +9427,95 @@ function sweepBallVsHandleGrip(ax, ay, az, bx, by, bz,
     if (t > 1) return -1;
   }
   return dist < CCD_TUNE.glaze ? t : -1;
+}
+
+/* =====================================================================
+ *  v3.7.6-PAD2 · MANGO ORIENTADO A→B Y BARRIDO SÓLIDO UNIFICADO
+ *  ---------------------------------------------------------------------
+ *  El mango deja de ser una cápsula vertical: es un SEGMENTO 3D A→B con
+ *  el tilt real del GLB. El barrido del jugador pasa a ser UNA SOLA
+ *  pasada sobre el sólido completo — d(p) = min(dBlade, dMangoAB, dMando)
+ *  − ballR — de modo que el PRIMER impacto real siempre se encuentra,
+ *  aunque un volumen tape a otro (las etapas separadas se peleaban entre
+ *  sí en la línea de unión hoja↔mango: micro-teleports y contactos
+ *  fantasma). Todo 100 % escalar: CERO asignaciones y CERO closures (la
+ *  evaluación del min-SDF va INLINE en el bucle — una closure por
+ *  llamada rompería el contrato del bucle caliente).
+ * ===================================================================== */
+
+/* SDF exacto de segmento-cápsula 3D A→B (1-Lipschitz). La proyección del
+ * punto sobre el segmento se clampea a [0,1]; la distancia es la euclídea
+ * al punto proyectado menos el radio. Cero asignaciones. */
+function sdfCapsuleAB(x, y, z, ax, ay, az, bx, by, bz, r) {
+  const pax = x - ax, pay = y - ay, paz = z - az;
+  const bax = bx - ax, bay = by - ay, baz = bz - az;
+  const ba2 = bax * bax + bay * bay + baz * baz;
+  let h = ba2 > 1e-12 ? (pax * bax + pay * bay + paz * baz) / ba2 : 0;
+  if (h < 0) h = 0; else if (h > 1) h = 1;
+  return Math.hypot(pax - bax * h, pay - bay * h, paz - baz * h) - r;
+}
+
+/* Normal analítica de cápsula 3D A→B (gradiente del SDF exacto: radial
+ * al segmento). Escribe en el Vector3 `n` (CERO asignaciones). */
+function capsuleABNormalLocal(x, y, z, ax, ay, az, bx, by, bz, n) {
+  const pax = x - ax, pay = y - ay, paz = z - az;
+  const bax = bx - ax, bay = by - ay, baz = bz - az;
+  const ba2 = bax * bax + bay * bay + baz * baz;
+  let h = ba2 > 1e-12 ? (pax * bax + pay * bay + paz * baz) / ba2 : 0;
+  if (h < 0) h = 0; else if (h > 1) h = 1;
+  const dx = pax - bax * h, dy = pay - bay * h, dz = paz - baz * h;
+  const len = Math.hypot(dx, dy, dz);
+  if (len > 1e-9) n.set(dx / len, dy / len, dz / len);
+  else n.set(0, 0, 1);
+  return n;
+}
+
+/* Resultado reutilizable del barrido unificado (CERO asignaciones):
+ *  · t      — fracción del segmento en el primer impacto (−1 = sin golpe)
+ *  · part   — componente GANADORA: 0 hoja · 1 mango A→B · 2 mando/puño
+ *  · dBlade/dHan/dGrip — SDF de cada componente en el último punto evaluado */
+const _solidHit = { t: -1, part: 0, dBlade: 0, dHan: 0, dGrip: 0 };
+const _solidN2 = new THREE.Vector3();
+
+/* Barrido conservador UNIFICADO contra toda la pala sólida:
+ * d(p) = min(dBlade, dHandleAB, dGrip) − ballR. Avance 1-Lipschitz (el
+ * min de SDFs 1-Lipschitz lo es): dar un paso igual a la distancia libre
+ * NUNCA se salta la superficie. Garantiza encontrar el PRIMER impacto
+ * real sin que un volumen oculte a otro. `_solidHit` queda escrito con
+ * t, la componente ganadora y las tres distancias del punto de contacto. */
+function sweepBallVsPaddleSolid(ax, ay, az, bx, by, bz, Rx, Ry, hT, G, ballR) {
+  const eps = CCD_TUNE.eps, maxIter = CCD_TUNE.maxIter;
+  const dx = bx - ax, dy = by - ay, dz = bz - az;
+  const len = Math.hypot(dx, dy, dz);
+  // evaluación INLINE del min-SDF (sin closures) en el punto de partida
+  {
+    const db = sdfBladeElliptic(ax, ay, az, Rx, Ry, hT);
+    const dh = sdfCapsuleAB(ax, ay, az, G.hanAx, G.hanAy, G.hanAz, G.hanBx, G.hanBy, G.hanBz, G.hanR);
+    const dg = Math.hypot(ax - G.gripOffX, ay - G.gripOffY, az - G.gripOffZ) - G.gripR;
+    let d = db, part = 0;
+    if (dh < d) { d = dh; part = 1; }
+    if (dg < d) { d = dg; part = 2; }
+    _solidHit.dBlade = db; _solidHit.dHan = dh; _solidHit.dGrip = dg; _solidHit.part = part;
+    if (d - ballR <= eps) { _solidHit.t = 0; return _solidHit; }
+  }
+  if (len < 1e-9) { _solidHit.t = -1; return _solidHit; }
+  let t = 0, dist = 0;
+  for (let i = 0; i < maxIter; i++) {
+    const px = ax + dx * t, py = ay + dy * t, pz = az + dz * t;
+    const db = sdfBladeElliptic(px, py, pz, Rx, Ry, hT);
+    const dh = sdfCapsuleAB(px, py, pz, G.hanAx, G.hanAy, G.hanAz, G.hanBx, G.hanBy, G.hanBz, G.hanR);
+    const dg = Math.hypot(px - G.gripOffX, py - G.gripOffY, pz - G.gripOffZ) - G.gripR;
+    let d = db, part = 0;
+    if (dh < d) { d = dh; part = 1; }
+    if (dg < d) { d = dg; part = 2; }
+    _solidHit.dBlade = db; _solidHit.dHan = dh; _solidHit.dGrip = dg; _solidHit.part = part;
+    dist = d - ballR;
+    if (dist <= eps) { _solidHit.t = t; return _solidHit; }
+    t += dist / len;                 // avance conservador: nunca se salta la superficie
+    if (t > 1) { _solidHit.t = -1; return _solidHit; }
+  }
+  _solidHit.t = dist < CCD_TUNE.glaze ? t : -1;
+  return _solidHit;
 }
 
 /* Scratches de la CCD (preasignados: CERO asignaciones por frame). */
@@ -9777,15 +9991,20 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   //    del mango — jamás inventa impactos junto al mango)
   let t = 0, onHandle = false;
   let rxHit = RxReal, ryHit = RyReal;
+  let hitPart = 0;   // PAD2 · componente ganadora: 0 hoja · 1 mango A→B · 2 mando
   if (G) {
-    t = sweepBallVsBladeElliptic(a0x, a0y, a0z, b1x, b1y, b1z, RxReal, RyReal, hT, rB);
-    if (t < 0) {
-      t = sweepBallVsHandleGrip(a0x, a0y, a0z, b1x, b1y, b1z,
-        G.hanOffX, G.hanOffZ, G.hanY0, G.hanY1, G.hanR,
-        G.gripOffX, G.gripOffY, G.gripOffZ, G.gripR, rB);
-      if (t >= 0) onHandle = true;
-    }
-    if (t < 0 && assistRad > 1e-4) {
+    // PAD2 · BARRIDO UNIFICADO en UNA pasada: d(p) = min(dBlade, dMangoAB,
+    // dMando) − ballR. Garantiza encontrar el PRIMER impacto real aunque un
+    // volumen oculte a otro (las etapas separadas se peleaban entre sí en la
+    // línea de unión hoja↔mango: micro-teleports y contactos fantasma).
+    sweepBallVsPaddleSolid(a0x, a0y, a0z, b1x, b1y, b1z, RxReal, RyReal, hT, G, rB);
+    if (_solidHit.t >= 0) {
+      t = _solidHit.t;
+      hitPart = _solidHit.part;
+      onHandle = hitPart !== 0;
+      rxHit = RxReal;
+      ryHit = RyReal;
+    } else if (assistRad > 1e-4) {
       const inHandleZone = Math.abs(b1x - G.hanOffX) < (G.hanR + rB + 0.025) && b1y < -RyReal;
       if (!inHandleZone) {
         t = sweepBallVsBladeElliptic(a0x, a0y, a0z, b1x, b1y, b1z,
@@ -9871,25 +10090,56 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // un muro plano y las bolas rasantes rebotaban en direcciones inventadas);
   // canto de hoja = normal SDF del radio REAL golpeado (rHit: hoja visual o
   // halo de asistencia); cara = normal de cara firmada por posición.
-  const isFaceHit = !onHandle && Math.abs(lhz) >= hT + rB * CCD_TUNE.faceK;
-  if (onHandle) {
-    // PAD1 · normal exacta del componente GANADOR de la unión mango+mando:
-    // cápsula del mango desplazada (hanOffX/hanOffZ) o esfera del MANDO.
-    if (G) {
-      const cyH = dyy < G.hanY0 ? G.hanY0 : dyy > G.hanY1 ? G.hanY1 : dyy;
-      const dHan = Math.hypot(lx - G.hanOffX, dyy - cyH, lhz - G.hanOffZ) - G.hanR;
-      const dGrip = Math.hypot(lx - G.gripOffX, dyy - G.gripOffY, lhz - G.gripOffZ) - G.gripR;
-      if (dGrip < dHan) {
-        const gx2 = lx - G.gripOffX, gy2 = dyy - G.gripOffY, gz2 = lhz - G.gripOffZ;
-        const gLen = Math.hypot(gx2, gy2, gz2);
-        if (gLen > 1e-9) ccdNL.set(gx2 / gLen, gy2 / gLen, gz2 / gLen);
-        else ccdNL.set(0, 0, 1);
-      } else {
-        capsuleNormalAt(lx, dyy, lhz, G.hanOffX, G.hanOffZ, G.hanY0, G.hanY1, ccdNL);
-      }
+  // PAD2 · en la pala CALIBRADA isFaceHit exige estar DENTRO del área real de
+  // la hoja (qxRim ≤ 0): elimina el estante plano invisible fuera del borde
+  // (en cuanto qxRim > 0 la normal se inclina suavemente siguiendo el canto).
+  let isFaceHit = !onHandle && Math.abs(lhz) >= hT + rB * CCD_TUNE.faceK;
+  if (G) {
+    // qxRim: distancia 2D FIRMADA a la elipse real (rxHit/ryHit) en (lx, dyy)
+    const k0e = Math.hypot(lx / rxHit, dyy / ryHit);
+    const k1e = Math.hypot(lx / (rxHit * rxHit), dyy / (ryHit * ryHit));
+    const qxRim = k0e > 1e-9 ? (k0e * (k0e - 1)) / Math.max(k1e, 1e-9) : -Math.min(rxHit, ryHit);
+    isFaceHit = !onHandle && qxRim <= 0 && Math.abs(lhz) >= hT;
+    // Normal LOCAL exacta según la componente GANADORA del barrido unificado:
+    // 0 cara/canto de hoja elíptica · 1 cápsula orientada del mango A→B ·
+    // 2 radial del mando desde su centro.
+    if (hitPart === 1) {
+      capsuleABNormalLocal(lx, dyy, lhz, G.hanAx, G.hanAy, G.hanAz, G.hanBx, G.hanBy, G.hanBz, ccdNL);
+    } else if (hitPart === 2) {
+      const gx2 = lx - G.gripOffX, gy2 = dyy - G.gripOffY, gz2 = lhz - G.gripOffZ;
+      const gLen = Math.hypot(gx2, gy2, gz2);
+      if (gLen > 1e-9) ccdNL.set(gx2 / gLen, gy2 / gLen, gz2 / gLen);
+      else ccdNL.set(0, 0, 1);
+    } else if (isFaceHit) {
+      ccdNL.set(0, 0, lhz >= 0 ? 1 : -1);
     } else {
-      capsuleNormalLocal(lx, dyy, lhz, CCD_TUNE.hanY0, CCD_TUNE.hanY1, ccdNL);
+      bladeNormalEllipticLocal(lx, dyy, lhz, rxHit, ryHit, hT, ccdNL);
     }
+    // PAD2 · SUAVIZADO DE COSTURA hoja↔mango: en la zona de unión cuello-hoja
+    // (|dB − dH| < 5 mm) las dos normales se mezclan por CERCANÍA y se
+    // normalizan — contacto 100 % continuo y predecible, sin saltos de 90°.
+    if (hitPart !== 2) {
+      const dB2 = sdfBladeElliptic(lx, dyy, lhz, RxReal, RyReal, hT);
+      const dH2 = sdfCapsuleAB(lx, dyy, lhz, G.hanAx, G.hanAy, G.hanAz, G.hanBx, G.hanBy, G.hanBz, G.hanR);
+      if (Math.abs(dB2 - dH2) < 0.005) {
+        const wSum = dB2 + dH2;
+        if (hitPart === 0) {
+          capsuleABNormalLocal(lx, dyy, lhz, G.hanAx, G.hanAy, G.hanAz, G.hanBx, G.hanBy, G.hanBz, _solidN2);
+          const wB = wSum > 1e-9 ? dH2 / wSum : 1;    // más cerca de la hoja ⇒ más hoja
+          ccdNL.multiplyScalar(wB).addScaledVector(_solidN2, 1 - wB).normalize();
+        } else {
+          bladeNormalEllipticLocal(lx, dyy, lhz, RxReal, RyReal, hT, _solidN2);
+          const wH = wSum > 1e-9 ? dB2 / wSum : 1;    // más cerca del mango ⇒ más mango
+          ccdNL.multiplyScalar(wH).addScaledVector(_solidN2, 1 - wH).normalize();
+        }
+      }
+    }
+    tmpN.set(0, 0, 0)
+      .addScaledVector(ipRight, ccdNL.x)
+      .addScaledVector(ipUp, ccdNL.y)
+      .addScaledVector(ipNormal, ccdNL.z);
+  } else if (onHandle) {
+    capsuleNormalLocal(lx, dyy, lhz, CCD_TUNE.hanY0, CCD_TUNE.hanY1, ccdNL);
     tmpN.set(0, 0, 0)
       .addScaledVector(ipRight, ccdNL.x)
       .addScaledVector(ipUp, ccdNL.y)
@@ -9897,13 +10147,6 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   } else if (isFaceHit) {
     tmpN.copy(ipNormal);
     if (lhz < 0) tmpN.negate();
-  } else if (G) {
-    // PAD1 · canto/esquina de la hoja ELÍPTICA real: gradiente del SDF medido
-    bladeNormalEllipticLocal(lx, dyy, lhz, rxHit, ryHit, hT, ccdNL);
-    tmpN.set(0, 0, 0)
-      .addScaledVector(ipRight, ccdNL.x)
-      .addScaledVector(ipUp, ccdNL.y)
-      .addScaledVector(ipNormal, ccdNL.z);
   } else {
     bladeNormalLocal(lx, dyy, lhz, rxHit, hT, ccdNL);
     tmpN.set(0, 0, 0)
@@ -9954,8 +10197,14 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
       relVel.lengthSq() <= 0.65 * 0.65 &&    // REST1: bola realmente quieta (no rasante viva)
       pad.vel.lengthSq() <= SERVE_TUNE.restPadSpeed * SERVE_TUNE.restPadSpeed) {
     // Colocar estrictamente fuera del semigrosor de la hoja (hT + rB + 1 mm)
+    // PAD2 · reconstrucción EXACTA con el centro REAL de la hoja (bxG/bzG):
+    // lx/dyy viven en el frame centro-de-hoja del CCD — reconstruir desde el
+    // grip SIN bxG desplazaba la captura 18,2 mm (pala.glb) con un salto de
+    // ida y vuelta al tomar el apoyo (micro-teleport en la línea de unión).
+    // Legado: bxG = bzG = 0 → byte a byte.
     ball.pos.copy(padPos).addScaledVector(tmpN, hT + rB + 0.001)
-      .addScaledVector(ipRight, lx).addScaledVector(ipUp, ly);
+      .addScaledVector(ipRight, bxG + lx).addScaledVector(ipUp, ly)
+      .addScaledVector(ipNormal, bzG);
     // anular la aproximación normal (la bola comparte la normal de la pala)
     ball.vel.addScaledVector(tmpN, -vRelN);
     const nuevo = ball.__ppRestIdx !== pad.index ||
@@ -10028,11 +10277,27 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   const ePad = spongeRest * (PK ? PK.power : 1) *
                (1 - (FIS ? DIMS.edgeRestLoss : 0) * offC * offC / ctl);
 
+  // PAD2 · CAÍDA NATURAL POR EL BORDE / ROCES SUAVES EN MANGO: bajo 0.28 m/s
+  // con pala quieta la restitución decae a 0 (rampa lineal hasta 0.73 m/s)
+  // para que la bola RUEDA sobre el canto redondeado / el mango y caiga limpia
+  // bajo la gravedad — sin microbotes al caer por el perímetro. Sólo en
+  // contactos que NO son de cara limpia (canto/cuello/mango/mando) o que
+  // acaban de salir del apoyo de reposo. Regla inquebrantable: SOLO en la
+  // pala del jugador CALIBRADA (G) — la IA y el camino legado quedan byte a
+  // byte (golden bd20988e intacto).
+  const slowPad = pad.vel.lengthSq() <= SERVE_TUNE.restPadSpeed * SERVE_TUNE.restPadSpeed;
+  let eEff = ePad;
+  if (FIS && G && pad.who === 'player' && !pad.serveFlight && slowPad &&
+      (!isFaceHit || onHandle || (ball.__ppRestLock || 0) > 0)) {
+    const bounceK = THREE.MathUtils.clamp((impactSpeed - 0.28) / 0.45, 0, 1);
+    eEff = ePad * bounceK;
+  }
+
   // Reflexión física EXACTA contra la superficie real (tmpSurf ya lleva
   // v_grip + ω × r_contacto: el empuje de la mano y el giro de la muñeca
   // entran por la puerta física — el bloque padN «con cuerpo» de r113
   // sobraba y se retira con la misma energía que aportaba).
-  ball.vel.addScaledVector(tmpN, -(1 + ePad) * vRelN);
+  ball.vel.addScaledVector(tmpN, -(1 + eEff) * vRelN);
 
   // v3.0.5 P1: bamboleo del canto — golpes cerca del borde dispersan.
   // REST2 · escalado por ENERGÍA del impacto: sólo con impacto > 1.5 m/s y
@@ -10172,7 +10437,7 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
         THREE.MathUtils.clamp(impactSpeed / 5.0, 0, 1);
       const gripR = DIMS.rubberGrip * compGrip * (PK ? PK.spin : 1) / ctl;
       let dv = slip * 0.42 * gripR * lowBrushBoost;
-      const cap = muEff * (1 + ePad) * impactSpeed;
+      const cap = muEff * (1 + eEff) * impactSpeed;   // PAD2 · techo con la restitución EFECTIVA
       if (dv > cap) dv = cap;
       tmpM.setLength(-dv);                                  // Δv tangencial
       ball.vel.add(tmpM);
@@ -10224,34 +10489,36 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // (hanR + rB + 3 mm a lo largo de su normal analítica); cara → tangente a
   // la cara (hT + rB + 2 mm); canto/esquina → empuje exacto desde crossPoint
   // hacia fuera del SDF del radio golpeado (conserva lhz).
-  if (onHandle) {
-    // PAD1 · recolocación estrictamente FUERA del volumen GANADOR
-    if (G) {
-      const cyH = dyy < G.hanY0 ? G.hanY0 : dyy > G.hanY1 ? G.hanY1 : dyy;
-      const dHan = Math.hypot(lx - G.hanOffX, dyy - cyH, lhz - G.hanOffZ) - G.hanR;
-      const dGrip = Math.hypot(lx - G.gripOffX, dyy - G.gripOffY, lhz - G.gripOffZ) - G.gripR;
-      if (dGrip < dHan) {
-        // esfera del MANDO: centro real del grip en mundo + radio + 3 mm
-        ball.pos.copy(padPos)
-          .addScaledVector(ipRight, G.gripOffX)
-          .addScaledVector(ipUp, G.gripOffY)
-          .addScaledVector(ipNormal, G.gripOffZ)
-          .addScaledVector(tmpN, G.gripR + DIMS.ballRadius + 0.003);
-      } else {
-        // cápsula del mango: centro real de hoja + cuello del ganador + 3 mm
-        ball.pos.copy(padPos)
-          .addScaledVector(ipRight, bxG)
-          .addScaledVector(ipUp, byG + cyH)
-          .addScaledVector(ipNormal, bzG)
-          .addScaledVector(tmpN, G.hanR + DIMS.ballRadius + 0.003);
-      }
-    } else {
-      const cy = Math.max(CCD_TUNE.hanY0, Math.min(CCD_TUNE.hanY1, dyy));
+  if (G) {
+    // PAD2 · RECOLOCACIÓN SIN TELEPORTS para la pala calibrada: SDF unificado
+    // exacto en el punto de contacto → dCur = min(dB, dH, dG) − rB.
+    const dB3 = sdfBladeElliptic(lx, dyy, lhz, RxReal, RyReal, hT);
+    const dH3 = sdfCapsuleAB(lx, dyy, lhz, G.hanAx, G.hanAy, G.hanAz, G.hanBx, G.hanBy, G.hanBz, G.hanR);
+    const dG3 = Math.hypot(lx - G.gripOffX, dyy - G.gripOffY, lhz - G.gripOffZ) - G.gripR;
+    const dCur = Math.min(dB3, dH3, dG3) - rB;
+    if (isFaceHit && !onHandle) {
+      // cara: tangente a la cara (1,5 mm — sin re-empujar dentro del mango)
+      const front = hT + DIMS.ballRadius + 0.0015;
       ball.pos
         .copy(padPos)
-        .addScaledVector(ipUp, DIMS.bladeCenterUp + cy)
-        .addScaledVector(tmpN, CCD_TUNE.hanR + DIMS.ballRadius + 0.003);
+        .addScaledVector(tmpN, front)
+        .addScaledVector(ipRight, bxG + lx)
+        .addScaledVector(ipUp, byG + dyy)
+        .addScaledVector(ipNormal, bzG);
+    } else {
+      // canto, cuello, mango o mando: empuje desde crossPoint por la normal de
+      // contacto, ACOTADO a 12 mm — cualquier efecto de teleportación a otra
+      // zona de la pala es físicamente imposible.
+      const clearMargin = impactSpeed < 0.45 ? 0.0004 : 0.0018;
+      const pushOut = Math.min(0.012, Math.max(0, -dCur) + clearMargin);
+      ball.pos.copy(crossPoint).addScaledVector(tmpN, pushOut);
     }
+  } else if (onHandle) {
+    const cy = Math.max(CCD_TUNE.hanY0, Math.min(CCD_TUNE.hanY1, dyy));
+    ball.pos
+      .copy(padPos)
+      .addScaledVector(ipUp, DIMS.bladeCenterUp + cy)
+      .addScaledVector(tmpN, CCD_TUNE.hanR + DIMS.ballRadius + 0.003);
   } else if (isFaceHit) {
     const front = hT + DIMS.ballRadius + 0.002;
     ball.pos
@@ -10262,10 +10529,7 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
       .addScaledVector(ipNormal, bzG);
   } else {
     // Canto o esquina: empuje exacto desde crossPoint hacia fuera del SDF
-    // (PAD1: elíptico con los semiejes reales para la pala calibrada)
-    const dCur = G
-      ? sdfBladeElliptic(lx, dyy, lhz, rxHit, ryHit, hT) - rB
-      : sdfBlade(lx, dyy, lhz, rxHit, hT) - rB;
+    const dCur = sdfBlade(lx, dyy, lhz, rxHit, hT) - rB;
     ball.pos.copy(crossPoint).addScaledVector(tmpN, Math.max(0, -dCur) + 0.002);
   }
   // r100 · un GOLPE rompe cualquier apoyo previo (el transporte r100 en
@@ -10880,14 +11144,33 @@ function stepPhysics(dt, ball, paddles, events, extra) {
           ? ((lx2 / Gr.bladeRx) * (lx2 / Gr.bladeRx) +
              (dy2 / Gr.bladeRy) * (dy2 / Gr.bladeRy)) > 1
           : (lx2 * lx2 + dy2 * dy2 > DIMS.bladeRadius * DIMS.bladeRadius);
+        // PAD2 · detección TEMPRANA del cuello del mango durante la rodadura
+        // (_restPinned): con el GLB calibrado, la cápsula orientada A→B del
+        // mango puede asomar DENTRO de la elipse (casquete ≤ 2 mm tras el
+        // recorte anti-salto). Si la bola rodando la toca (dHanRest ≤ 1 mm),
+        // suelta el apoyo ANTES de que pueda enterrarse en el mango — jamás
+        // se teleporta al salir de la hoja: el subpaso con el SDF unificado
+        // + roll-off inelástico (eEff = 0) la guía suavemente alrededor del
+        // borde o contra el mango.
+        let salePad2 = false;
+        if (Gr) {
+          const zLocal = (ball.__ppRestSide || 1) * (hTR + DIMS.ballRadius + 0.001);
+          const dHanRest = sdfCapsuleAB(lx2, dy2, zLocal,
+            Gr.hanAx, Gr.hanAy, Gr.hanAz, Gr.hanBx, Gr.hanBy, Gr.hanBz, Gr.hanR) - DIMS.ballRadius;
+          if (dHanRest <= 0.001) salePad2 = true;
+        }
 
-        if (sale) {
-          // PAD1 · CAÍDA LIMPIA POR EL BORDE SIN COOLDOWN (spec defecto 2):
-          // la bola rodó más allá del borde real — se actualiza su posición AL
-          // BORDE rebasado (sobre la cara, fuera del semigrosor) y SOLO se
-          // arma ball.__ppRestLock = 0.07 (impide la RE-CAPTURA de reposo
-          // 70 ms): SIN cooldown 80 ms — si cae por el cuello hacia el
-          // mango/mando, CHOCA INMEDIATAMENTE con ellos (jamás atraviesa).
+        if (sale || salePad2) {
+          // PAD1 · CAÍDA LIMPIA POR EL BORDE SIN COOLDOWN: la bola rodó más
+          // allá del borde real (o toca el cuello del mango) — se actualiza su
+          // posición AL BORDE rebasado (sobre la cara, fuera del semigrosor) y
+          // SOLO se arma ball.__ppRestLock (impide la RE-CAPTURA de reposo):
+          // SIN cooldown — si cae por el cuello hacia el mango/mando, CHOCA
+          // INMEDIATAMENTE con ellos (jamás atraviesa).
+          // PAD2 (calibrado) · reproyección SUAVE a hT + rB + 0.4 mm (por
+          // DEBAJO de la altura de rodadura de 1 mm — jamás un saltito hacia
+          // arriba de 2 mm) y restLock 0.08 s. Legado (sin GLB): byte a byte
+          // PAD1 (2 mm / restLock 0.07 s).
           _rsBase.copy(rp.pos)
             .addScaledVector(rp.right, bxR)
             .addScaledVector(rp.up, byR)
@@ -10895,11 +11178,11 @@ function stepPhysics(dt, ball, paddles, events, extra) {
           ball.pos.copy(_rsBase)
             .addScaledVector(rp.right, lx2)
             .addScaledVector(rp.up, dy2)
-            .addScaledVector(_rsN, hTR + DIMS.ballRadius + 0.002);
+            .addScaledVector(_rsN, hTR + DIMS.ballRadius + (Gr ? 0.0004 : 0.002));
           ball.__ppRestIdx = -1;
           ball.__ppRestPush = 0;
           ball.__ppRestT = 0;
-          ball.__ppRestLock = 0.07;
+          ball.__ppRestLock = Gr ? 0.08 : 0.07;
         } else {
           ball.__ppRestLx = lx2;
           ball.__ppRestDy = dy2;

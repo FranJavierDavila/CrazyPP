@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
+import { DIMS } from './c02_cfg_escena.js';
 import { PADDLE_GEOM } from './c04_fisica_ccd.js';
 /* DEPS-FASE2-FIN */
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 /* =====================================================================
  *  MODELO DE PALA (GLB del usuario, incrustado en base64)
@@ -173,6 +174,21 @@ export function loadPaddleModel() {
  *   · mango: límites [hanMinY, hanMaxY], eje (hx, hz) y radio de varilla
  *     por MEDIANA de anchura (el flare del cuello no contamina);
  *   · mando/puño: esfera en el origen del grip (−bx, −by, −bz) r 0.036.
+ *
+ *  v3.7.6-PAD2 · MANGO ORIENTADO A→B Y MANDO ANTI-INVASIÓN:
+ *   · extremos A (cuello) y B (base) = centroides del TERCIO SUPERIOR y
+ *     TERCIO INFERIOR de los vértices del mango, respecto al centro de la
+ *     hoja (bx0, by0, bz0) — el segmento sigue el tilt REAL del GLB;
+ *   · radio real hanR = P75 de la distancia PERPENDICULAR de los vértices
+ *     del mango al segmento A→B (no la semianchura del bbox, que en
+ *     pala_pro.glb daba 42,1 mm), clámpado estrictamente a [0.013, 0.018];
+ *   · regla ANTI-SALTO en el cuello: A se recorta a lo largo de B→A hasta
+ *     que el casquete superior (A + dir·hanR) no penetre más de 2 mm
+ *     dentro del contorno de la elipse de la hoja (adiós al escalón de
+ *     +14 mm encima de la goma);
+ *   · regla ANTI-INVASIÓN del mando: centro SOBRE EL EJE del mango a
+ *     ≥ 0.048 m de A (hacia B) con gripR = 0.026 m — se verifica
+ *     matemáticamente que gripY + gripR + ballRadius < −bladeRy.
  *  Escribe PADDLE_GEOM (c04) y lo expone en window.__PP_PADDLE_GEOM para
  *  inspección QA. Cero efectos sobre la pala de la IA (que sigue con los
  *  constantes legados) y sobre los headless sin GLB (calibrated=false).
@@ -277,6 +293,7 @@ export function calibratePaddleGeom(model) {
   let nb = 0;
   let bMinX = Infinity, bMaxX = -Infinity, bMinY = Infinity, bMaxY = -Infinity, bMinZ = Infinity, bMaxZ = -Infinity;
   let hMinY = Infinity, hMaxY = -Infinity;
+  const vertsMango = [];                      // PAD2 · vértices clasificados MANGO
   for (let i = 0; i < n; i++) {
     const x = verts[i * 3], y = verts[i * 3 + 1], z = verts[i * 3 + 2];
     let s = Math.floor(((y - minY) / H) * NS);
@@ -288,6 +305,7 @@ export function calibratePaddleGeom(model) {
       if (z < bMinZ) bMinZ = z; if (z > bMaxZ) bMaxZ = z;
     } else {
       if (y < hMinY) hMinY = y; if (y > hMaxY) hMaxY = y;
+      vertsMango.push(x, y, z);
     }
   }
   if (nb < 12 || nb >= n) return null;           // separación sin señal: nada
@@ -363,6 +381,98 @@ export function calibratePaddleGeom(model) {
     if (cn > 0) { hx = sx / cn; hz = sz / cn; }
   }
 
+  /* ===================================================================
+   *  PAD2 · MANGO ORIENTADO A→B Y MANDO ANTI-INVASIÓN
+   *  -------------------------------------------------------------------
+   *  A = centroide del TERCIO SUPERIOR del mango (zona cuello) y B =
+   *  centroide del TERCIO INFERIOR (base), respecto al centro de la
+   *  hoja — el segmento 3D sigue el tilt REAL del GLB (21,5° en
+   *  pala.glb, el glTF trae una rotación interna). Radio real = P75 de
+   *  la distancia PERPENDICULAR de los vértices del mango al segmento
+   *  (la semianchura del bbox inflaba pala_pro.glb a 42,1 mm), clámpado
+   *  a [0.013, 0.018] m. A se RECORTA a lo largo de B→A hasta que el
+   *  casquete superior (A + dir·hanR) no penetre más de 2 mm dentro del
+   *  contorno de la elipse de la hoja (anti-salto del cuello). El mando
+   *  se fija SOBRE EL EJE a ≥ 48 mm de A hacia B con gripR = 0.026 m y
+   *  se verifica gripY + gripR + ballRadius < −bladeRy (anti-invasión).
+   *  =================================================================== */
+  let aMx = 0, aMy = -0.086, aMz = 0, bMx = 0, bMy = -0.185, bMz = 0;   // defaults PAD2
+  let hanRP75 = 0.015;
+  let gripPx = Math.min(-bx, -ry - 0.048), gripPy = Math.min(-by, -ry - 0.048), gripPz = -bz; // respaldo seguro
+  {
+    const nM = vertsMango.length / 3;
+    if (nM >= 12) {
+      let mMinY = Infinity, mMaxY = -Infinity;
+      for (let i = 0; i < nM; i++) {
+        const y = vertsMango[i * 3 + 1];
+        if (y < mMinY) mMinY = y;
+        if (y > mMaxY) mMaxY = y;
+      }
+      const mH = mMaxY - mMinY;
+      if (mH > 1e-3) {
+        let nA = 0, nB = 0, sax = 0, say = 0, saz = 0, sbx = 0, sby = 0, sbz = 0;
+        for (let i = 0; i < nM; i++) {
+          const x = vertsMango[i * 3], y = vertsMango[i * 3 + 1], z = vertsMango[i * 3 + 2];
+          if (y >= mMinY + (2 / 3) * mH) { sax += x; say += y; saz += z; nA++; }
+          else if (y <= mMinY + (1 / 3) * mH) { sbx += x; sby += y; sbz += z; nB++; }
+        }
+        if (nA > 0 && nB > 0) {
+          // centroides crudos (frame montura) y vector del segmento
+          const axC = sax / nA, ayC = say / nA, azC = saz / nA;
+          const bxC = sbx / nB, byC = sby / nB, bzC = sbz / nB;
+          const vax = bxC - axC, vay = byC - ayC, vaz = bzC - azC;
+          const va2 = vax * vax + vay * vay + vaz * vaz;
+          if (va2 > 1e-10) {
+            // radio REAL: P75 de la distancia perpendicular al segmento A→B
+            const perp = [];
+            for (let i = 0; i < nM; i++) {
+              const px = vertsMango[i * 3] - axC, py = vertsMango[i * 3 + 1] - ayC, pz = vertsMango[i * 3 + 2] - azC;
+              let h = (px * vax + py * vay + pz * vaz) / va2;
+              if (h < 0) h = 0; else if (h > 1) h = 1;
+              perp.push(Math.hypot(px - vax * h, py - vay * h, pz - vaz * h));
+            }
+            perp.sort((a, b) => a - b);
+            hanRP75 = Math.min(0.018, Math.max(0.013,
+              perp[Math.min(perp.length - 1, Math.ceil(0.75 * (perp.length - 1)))]));
+            // A/B al FRAME CENTRO-DE-HOJA (resta el centro real de la hoja)
+            aMx = axC - bx; aMy = ayC - by; aMz = azC - bz;
+            bMx = bxC - bx; bMy = byC - by; bMz = bzC - bz;
+            // ANTI-SALTO: recorte de A a lo largo de B→A hasta que el casquete
+            // superior (A + dir·hanR) no penetre > 2 mm en el contorno de la
+            // elipse (distancia 2D firmada ≥ −2 mm)
+            const lab = Math.sqrt(va2);
+            const dIx = -vax / lab, dIy = -vay / lab, dIz = -vaz / lab;  // B→A (sube)
+            for (let it = 0; it < 32; it++) {
+              const px = aMx + dIx * hanRP75, py = aMy + dIy * hanRP75;
+              const k0 = Math.hypot(px / rx, py / ry);
+              const k1 = Math.hypot(px / (rx * rx), py / (ry * ry));
+              const q = k0 > 1e-9 ? (k0 * (k0 - 1)) / Math.max(k1, 1e-9) : -Math.min(rx, ry);
+              if (q >= -0.002) break;
+              const paso = -q - 0.002;
+              aMx -= dIx * paso; aMy -= dIy * paso; aMz -= dIz * paso;
+            }
+            // ANTI-INVASIÓN: mando SOBRE EL EJE a ≥ 48 mm de A hacia B, con
+            // gripR 0.026 — la esfera expandida por la bola JAMÁS solapa la hoja
+            const vbx2 = bMx - aMx, vby2 = bMy - aMy, vbz2 = bMz - aMz;
+            const vl2 = Math.hypot(vbx2, vby2, vbz2);
+            if (vl2 > 1e-6) {
+              const gDX = vbx2 / vl2, gDY = vby2 / vl2, gDZ = vbz2 / vl2;
+              let gt = 0.048;
+              if (gDY < -1e-9) {
+                const need = (-ry - 0.026 - DIMS.ballRadius - aMy) / gDY;
+                if (need > gt) gt = need;
+              }
+              if (gt > vl2) gt = vl2;      // tope duro: jamás pasa de B
+              gripPx = aMx + gDX * gt;
+              gripPy = aMy + gDY * gt;
+              gripPz = aMz + gDZ * gt;
+            }
+          }
+        }
+      }
+    }
+  }
+
   // --- escribir PADDLE_GEOM (frame centro-de-hoja) ---
   const G = PADDLE_GEOM;
   G.bladeOffX = bx;
@@ -375,13 +485,16 @@ export function calibratePaddleGeom(model) {
   G.hanOffZ = hz - bz;
   G.hanY0 = hMinY - by;
   G.hanY1 = Math.min(-ry * 0.85, hMaxY - by);
-  G.hanR = Math.max(0.016, hR);
-  G.gripOffX = -bx;
-  G.gripOffY = -by;
-  G.gripOffZ = -bz;
+  G.hanAx = aMx; G.hanAy = aMy; G.hanAz = aMz;      // PAD2 · cápsula orientada A→B
+  G.hanBx = bMx; G.hanBy = bMy; G.hanBz = bMz;
+  G.hanR = hanRP75;                                  // PAD2 · P75 perpendicular, [13, 18] mm
+  G.gripOffX = gripPx;                               // PAD2 · mando sobre el eje, ≥ 48 mm de A
+  G.gripOffY = gripPy;
+  G.gripOffZ = gripPz;
+  G.gripR = 0.026;                                   // PAD2 · antes 0.036 invadía la hoja
   G.calibrated = true;
   try { window.__PP_PADDLE_GEOM = G; } catch (e) { /* headless */ }
-  console.info(`Pala: PADDLE_GEOM calibrado del GLB · hoja (${(bx * 1000).toFixed(1)}, ${(by * 1000).toFixed(1)}, ${(bz * 1000).toFixed(1)}) mm · rx ${(rx * 1000).toFixed(1)} · ry ${(ry * 1000).toFixed(1)} · halfT ${(G.bladeHalfT * 1000).toFixed(1)} · mango y[${(G.hanY0 * 1000).toFixed(0)}, ${(G.hanY1 * 1000).toFixed(0)}] r ${(G.hanR * 1000).toFixed(1)} mm`);
+  console.info(`Pala: PADDLE_GEOM calibrado del GLB · hoja (${(bx * 1000).toFixed(1)}, ${(by * 1000).toFixed(1)}, ${(bz * 1000).toFixed(1)}) mm · rx ${(rx * 1000).toFixed(1)} · ry ${(ry * 1000).toFixed(1)} · halfT ${(G.bladeHalfT * 1000).toFixed(1)} · mango A→B (${(G.hanAx * 1000).toFixed(1)}, ${(G.hanAy * 1000).toFixed(1)}, ${(G.hanAz * 1000).toFixed(1)})→(${(G.hanBx * 1000).toFixed(1)}, ${(G.hanBy * 1000).toFixed(1)}, ${(G.hanBz * 1000).toFixed(1)}) mm · hanR ${(G.hanR * 1000).toFixed(1)} mm · mando (${(G.gripOffX * 1000).toFixed(1)}, ${(G.gripOffY * 1000).toFixed(1)}, ${(G.gripOffZ * 1000).toFixed(1)}) r ${(G.gripR * 1000).toFixed(0)} mm`);
   return G;
 }
 

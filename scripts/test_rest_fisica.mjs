@@ -39,6 +39,19 @@
  *  12 · GOMA REAL: backspin −50 rad/s acelera la bola en +X (> 0.25 m/s);
  *       rodadura 10° hacia +X genera spin.z < −2 (signo exacto) y el giro
  *       visual premultiplicado mueve la parte superior hacia +X.
+ * PAD2 (fase 193) — los números de test siguen la espec del dueño
+ *       (sus «test 12/13/14» viven aquí como 13/14/15: la PAD1 ya tenía un 12):
+ *  13 · PERÍMETRO SIN MICROBOTES: rodando despacio en pala inclinada 10°
+ *       al rebasar RxReal (semieje REAL de la elipse GLB), en los 150 ms
+ *       siguientes ball.vel.y JAMÁS se invierte hacia arriba (≤ 0.05 m/s):
+ *       cae en arco natural sin microbotes.
+ *  14 · COSTURA HOJA↔MANGO ESTABLE: bolas lanzadas a lo largo de 5 puntos
+ *       de la costura del mango (x de −45 a +15 mm en la zona del cuello)
+ *       → ningún desplazamiento entre subpasos supera 15 mm (cero
+ *       teleports), |vel| < 1.6 m/s (cero microimpulsos caóticos) y la
+ *       esfera del mando no solapa la hoja (gripY + gripR + rB < −bladeRy).
+ *  15 · RADIO REAL DEL MANGO EN PALA_PRO: calibratePaddleGeom sobre
+ *       pala_pro.glb produce hanR ≤ 0.018 m (corregido el antiguo 42,1 mm).
  *
  * Ejecuta la FUENTE REAL (c05 + c04 + c02) en Node — el mismo código del Quest.
  * Cero golden: son aserciones físicas (los contratos hash viven en
@@ -163,7 +176,7 @@ function holguraCara(ball, p) {
   return radial <= DIMS.bladeRadius + DIMS.ballRadius ? alongN - c04.CCD_TUNE.bladeHalfT : Infinity;
 }
 
-console.log('REST1+REST2+PAD1 · rodadura con rozamiento real, alineación GLB↔SDF, microbotes sin atravesar (fuente real c05/c04/c02/c01)');
+console.log('REST1+REST2+PAD1+PAD2 · rodadura con rozamiento real, alineación GLB↔SDF, mango orientado A→B, barrido unificado y perímetro sin microbotes (fuente real c05/c04/c02/c01)');
 const hT = c04.CCD_TUNE.bladeHalfT;
 const rB = DIMS.ballRadius;
 
@@ -743,6 +756,147 @@ console.log('\n— 12 · goma: backspin −50 rad/s acelera la bola en +X · rod
   }
 }
 
+/* ═══ 13 · PERÍMETRO SIN MICROBOTES AL RODAR FUERA (PAD2, espec test 12) ═ */
+console.log('\n— 13 · perímetro calibrado: rodando 10° rebasa RxReal y cae SIN invertir vel.y —');
+{
+  const G = c04.PADDLE_GEOM;                    // calibrado por el test 10
+  // pala BIEN POR ENCIMA de la mesa (y = 1.6): la ventana de 150 ms debe ser
+  // caída libre pura — sobre la mesa la bola acaba botando contra el tablero
+  // (bote legítimo, no un microbote del perímetro)
+  const p = palaBase('player', 0, 0, 1.6, DIMS.tableCenterZ + 0.65);
+  // pala inclinada 10° con cuesta abajo +X (misma base que el test 12b):
+  // normal (sinθ, cosθ, 0), up = −Z → rueda hacia +X, LADO SIN MANGO
+  const th = 10 * Math.PI / 180;
+  p.normal.set(Math.sin(th), Math.cos(th), 0);
+  p.up.set(0, 0, -1);
+  p.right.crossVectors(p.up, p.normal).normalize();
+  p.prevNormal.copy(p.normal); p.prevUp.copy(p.up); p.prevRight.copy(p.right);
+  const b = bolaApoyada(p);
+  const ev = [];
+  let salio = false, fSalida = -1, ySalida = Infinity, restLockSalida = -1;
+  for (let f = 0; f < 120 && !salio; f++) {
+    c05.stepPhysics(1 / 60, b, [p], ev);
+    ev.length = 0;
+    if (b.__ppRestIdx === -1) { salio = true; fSalida = f; ySalida = b.pos.y; restLockSalida = b.__ppRestLock || 0; }
+  }
+  check('la bola RUEDA y rebasa el semieje REAL RxReal (sale del apoyo)',
+    salio && b.__ppRestIdx === -1, `frame salida = ${fSalida} · restLock = ${(restLockSalida * 1000).toFixed(0)} ms`);
+  check('restLock de borde PAD2 armado (80 ms, reproyección suave 0.4 mm)',
+    restLockSalida > 0.03 && restLockSalida <= 0.0801,
+    `restLock = ${(restLockSalida * 1000).toFixed(1)} ms`);
+  // 150 ms siguientes (9 frames): vel.y JAMÁS se invierte hacia arriba
+  let maxVy = -Infinity;
+  for (let f = 0; f < 9; f++) {
+    c05.stepPhysics(1 / 60, b, [p], ev);
+    ev.length = 0;
+    maxVy = Math.max(maxVy, b.vel.y);
+  }
+  check('cero microbotes: max(vel.y) ≤ 0.05 m/s en los 150 ms tras salir',
+    maxVy <= 0.05, `max(vel.y) = ${maxVy.toFixed(3)} m/s`);
+  check('cae en arco natural (desciende desde la salida)', b.pos.y < ySalida,
+    `Δy = ${((b.pos.y - ySalida) * 1000).toFixed(1)} mm`);
+}
+
+/* ═══ 14 · COSTURA HOJA↔MANGO ESTABLE (PAD2, espec test 13) ═════════════ */
+console.log('\n— 14 · costura hoja↔mango: 5 puntos del cuello sin teleports ni microimpulsos —');
+{
+  const G = c04.PADDLE_GEOM;                    // calibrado por el test 10
+  // verificación matemática ANTI-INVASIÓN del mando (espec T0)
+  check('la esfera del mando NO solapa la hoja (gripY + gripR + rB < −bladeRy)',
+    G.gripOffY + G.gripR + DIMS.ballRadius < -G.bladeRy,
+    `gripY + gripR + rB = ${((G.gripOffY + G.gripR + DIMS.ballRadius) * 1000).toFixed(2)} mm < ${(-G.bladeRy * 1000).toFixed(2)} mm`);
+  const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+  palaHorizontal(p, new THREE.Vector3(0, 0, -1));
+  const xs = [-0.045, -0.03, -0.015, 0, 0.015];
+  const hT2 = G.bladeHalfT, rB2 = DIMS.ballRadius;
+  const base = new THREE.Vector3().copy(p.pos)
+    .addScaledVector(p.right, G.bladeOffX)
+    .addScaledVector(p.up, G.bladeOffY)
+    .addScaledVector(p.normal, G.bladeOffZ);
+  let peorPaso = 0, peorVel = 0, peorPt = '';
+  for (const x0 of xs) {
+    // punto de la COSTURA: borde inferior de la elipse en ese x (+2 mm dentro)
+    const y0 = -G.bladeRy * Math.sqrt(Math.max(0, 1 - (x0 / G.bladeRx) * (x0 / G.bladeRx))) + 0.002;
+    const b = bolaBase(0, 0, 0);
+    b.pos.copy(base)
+      .addScaledVector(p.right, x0)
+      .addScaledVector(p.up, y0)
+      .addScaledVector(p.normal, hT2 + rB2 + 0.0005);
+    b.vel.copy(p.up).multiplyScalar(-0.25);     // lanzamiento suave hacia el cuello
+    const ev = [];
+    let maxPaso = 0, maxVel = 0;
+    const prevP = new THREE.Vector3().copy(b.pos);
+    for (let s = 0; s < 75; s++) {              // 150 ms en subpasos de 1/480 s
+      c05.stepPhysics(1 / 480, b, [p], ev);
+      ev.length = 0;
+      maxPaso = Math.max(maxPaso, b.pos.distanceTo(prevP));
+      prevP.copy(b.pos);
+      maxVel = Math.max(maxVel, b.vel.length());
+    }
+    if (maxPaso > peorPaso) { peorPaso = maxPaso; peorPt = `x=${(x0 * 1000).toFixed(0)}mm`; }
+    if (maxVel > peorVel) peorVel = maxVel;
+  }
+  check('cero teleports: ningún desplazamiento entre subpasos supera 15 mm',
+    peorPaso <= 0.015, `peor paso = ${(peorPaso * 1000).toFixed(2)} mm (${peorPt})`);
+  check('cero microimpulsos caóticos: |vel| < 1.6 m/s en toda la costura',
+    peorVel < 1.6, `peor |vel| = ${peorVel.toFixed(2)} m/s`);
+}
+
+/* ═══ 15 · RADIO REAL DEL MANGO EN PALA_PRO (PAD2, espec test 14) ════════ */
+console.log('\n— 15 · pala_pro.glb: el P75 perpendicular clampea el radio del mango a [13, 18] mm —');
+{
+  const { readFileSync } = await import('node:fs');
+  const c01 = await import(fileURLToPath(new URL('../src/game/core/c01_modelos_3d.js', import.meta.url)));
+  const NCOMP = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+  const COMP = { 5126: ['getFloat32', 4], 5125: ['getUint32', 4], 5123: ['getUint16', 2], 5121: ['getUint8', 1] };
+  const buf = readFileSync(fileURLToPath(new URL('../public/assets/pala/pala_pro.glb', import.meta.url)));
+  const jl = buf.readUInt32LE(12);
+  const json = JSON.parse(buf.slice(20, 20 + jl).toString('utf8'));
+  const bin = buf.slice(28 + jl, 28 + jl + buf.readUInt32LE(20 + jl));
+  const ra = (i) => {
+    const a = json.accessors[i], bv = json.bufferViews[a.bufferView];
+    const c = COMP[a.componentType], nc = NCOMP[a.type];
+    const base = (bv.byteOffset || 0) + (a.byteOffset || 0);
+    const st = bv.byteStride || c[1] * nc;
+    const dv = new DataView(bin.buffer, bin.byteOffset + base, a.count * st);
+    const out = [];
+    for (let k = 0; k < a.count; k++) {
+      const v = [];
+      for (let q = 0; q < nc; q++) v.push(dv[c[0]](k * st + q * c[1], true));
+      out.push(v);
+    }
+    return out;
+  };
+  const root = new THREE.Group();
+  const walk = (ni, parent) => {
+    const n = json.nodes[ni];
+    const obj = new THREE.Group();
+    if (n.matrix) { obj.matrix.fromArray(n.matrix); obj.matrixAutoUpdate = false; }
+    parent.add(obj);
+    if (n.mesh !== undefined) {
+      for (const prim of json.meshes[n.mesh].primitives) {
+        if (prim.attributes.POSITION === undefined) continue;
+        const arr = ra(prim.attributes.POSITION);
+        const geo = new THREE.BufferGeometry();
+        const flat = new Float32Array(arr.length * 3);
+        arr.forEach((v, k) => { flat[k * 3] = v[0]; flat[k * 3 + 1] = v[1]; flat[k * 3 + 2] = v[2]; });
+        geo.setAttribute('position', new THREE.BufferAttribute(flat, 3));
+        obj.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
+      }
+    }
+    for (const c of n.children || []) walk(c, obj);
+  };
+  for (const nIdx of json.scenes[json.scene || 0].nodes) walk(nIdx, root);
+  const Gpro = c01.calibratePaddleGeom(root);
+  check('calibratePaddleGeom calibra pala_pro.glb (calibrated = true)',
+    !!Gpro && Gpro.calibrated === true, Gpro ? 'PADDLE_GEOM escrito' : 'null');
+  check('hanR de pala_pro.glb ≤ 0.018 m (corregido el antiguo 42,1 mm)',
+    Gpro.hanR <= 0.018 && Gpro.hanR >= 0.013, `hanR = ${(Gpro.hanR * 1000).toFixed(2)} mm`);
+  check('la esfera del mando de pala_pro tampoco invade la hoja',
+    Gpro.gripOffY + Gpro.gripR + DIMS.ballRadius < -Gpro.bladeRy,
+    `gripY + gripR + rB = ${((Gpro.gripOffY + Gpro.gripR + DIMS.ballRadius) * 1000).toFixed(2)} mm < ${(-Gpro.bladeRy * 1000).toFixed(2)} mm`);
+}
+
 /* — resultado ———————————————————————————————————————————————————————— */
-console.log(`\nREST1+REST2+PAD1 · ${ok} OK · ${fails} FALLO(S)`);
-if (fails) { console.log('FALLOS: ' + fallos.join(' · ')); process.exit(1); }
+console.log(`\nREST1+REST2+PAD1+PAD2 · ${ok} OK · ${fails} FALLO(S)`);
+process.exit(fails ? 1 : 0);

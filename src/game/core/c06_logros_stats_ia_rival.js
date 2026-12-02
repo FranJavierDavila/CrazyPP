@@ -285,6 +285,17 @@ export class Rules {
     // (NetLink.startV2 la enciende). En local y en los bancos QA el
     // comportamiento es EXACTAMENTE el de siempre (regresión cero).
     this._netGuard = false;
+    // v3.7.2-NETAAA · T1: perspectiva del árbitro bajo red — el INVITADO
+    // jamás ejecuta transiciones por temporizador local (point→serve,
+    // gameNo++/resetGame, over→startMatch): las dicta el ANFITRIÓN por
+    // resync/mstart con secuencia monótona (_stateSeq). NetLink.startV2
+    // lo fija y teardown lo apaga (partida local = árbitro único).
+    this._isGuest = false;
+    // v3.7.2-NETAAA · T1: el ANFITRIÓN marca aquí cada transición que
+    // dicta (point→serve normal, juego 2/3 con gameNo++, y fin de juego);
+    // el núcleo (c12) lo consume en el MISMO frame llamando
+    // net._sendResync() — el invitado recibe la verdad por canal fiable.
+    this._needResync = false;
     // v3.6.39 · HOOK de arranque: el núcleo (c12) registra aquí la recogida
     // de los superpoderes de pala — CADA startMatch avisa y NINGUNA partida
     // nueva hereda cargas/FX de la anterior (reporte del dueño: «los poderes
@@ -452,6 +463,12 @@ export class Rules {
 
   retryServe(cause) {
     this.state = 'serve';
+    // v3.7.2-NETAAA · T1: el saque REPETIDO (LET) tiene IDENTIDAD PROPIA —
+    // sin el incremento, el rallye re-lanzado colisionaba con _appliedRally
+    // del saque anterior y el punto legítimo del nuevo intento caía como
+    // duplicado en el extremo remoto (los dos lados repiten el LET de sus
+    // botes — determinista — y ahora ambos avanzan el correlativo igual).
+    this.rallySeq++;
     this.message = T('retry_serve', { cause: T('cause_' + cause) });
     return [{ type: 'retry-serve', cause }];
   }
@@ -495,6 +512,23 @@ export class Rules {
     for (const e of events) {
       if (e.consumed) continue;
       if (this.state !== 'rally') break;
+
+      // v3.7.2-NETAAA · T5 · AUTORIDAD POR MITAD DE MESA: con red activa, mi
+      // árbitro sólo reclama punto por eventos ocurridos en MI mitad
+      // (z >= centro de mesa para el local — soy 'player' en mi marco); lo
+      // que ocurre en la mitad del rival lo juzga SU árbitro y su veredicto
+      // llega por CLAIM/ACK. EXCEPCIÓN determinista: el vuelo completo del
+      // SAQUE (serveOwnPending + isServeBall hasta el primer golpe de
+      // rallye) lo juzgan ambos extremos como hoy — el LET y las faltas de
+      // saque se repiten idénticos en los dos lados y retryServe no lleva
+      // mensaje de red; saltárselos rompería la sincronía de flags.
+      if (this._netGuard && e.pos &&
+          (e.type === 'table' || e.type === 'floor' || e.type === 'wall') &&
+          !this.serveOwnPending && !this.isServeBall) {
+        const czNaa = (typeof DIMS !== 'undefined' && DIMS &&
+          DIMS.tableCenterZ !== undefined) ? DIMS.tableCenterZ : -1.6;
+        if (e.pos.z < czNaa) continue;   // mitad del rival: árbitro ajeno
+      }
 
       switch (e.type) {
         case 'paddle': {
@@ -568,6 +602,13 @@ export class Rules {
   update(dt) {
     const intents = [];
 
+    // v3.7.2-NETAAA · T1 · BLINDAJE DEL INVITADO: ninguna transición
+    // autónoma por temporizador en online — ni point→serve, ni
+    // gameNo++/resetGame() (cambio de juego), ni over→startMatch(). El
+    // invitado permanece en 'point'/'over' esperando el resync/mstart del
+    // ANFITRIÓN (secuencia monótona). Juego local y anfitrión: intactos.
+    if (this._netGuard && this._isGuest) return intents;
+
     if (this.state === 'point') {
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
@@ -575,6 +616,8 @@ export class Rules {
           // SUPERVIVENCIA: nunca se acaba el partido; bola nueva y a seguir
           this.state = 'serve';
           this.server = this.computeNextServer();
+          // v3.7.2-NETAAA · T1: transición del ANFITRIÓN → resync YA
+          if (this._netGuard) this._needResync = true;
           this.message = this.server === 'player'
             ? T('surv_new')
             : T('surv_opp', { opp: this.opp() });
@@ -602,6 +645,9 @@ export class Rules {
               // serie ya escrita y el saque cambiado (el otro abre).
               this.gameNo++;
               this.resetGame();
+              // v3.7.2-NETAAA · T1: juego nuevo dictado por el ANFITRIÓN
+              // (la 2.ª ronda / set 2 sin bloqueos) → resync YA
+              if (this._netGuard) this._needResync = true;
               this.message = winner === 'player'
                 ? T('game_won_you', { p, q, a, b })
                 : T('game_won_opp', { opp: this.opp(), p, q, a, b });
@@ -614,6 +660,9 @@ export class Rules {
             // SERIE ACABADA: mensaje con el enfrentamiento completo.
             this.state = 'over';
             this.stateTimer = 8;
+            // v3.7.2-NETAAA · T1: el fin del ENFRENTAMIENTO también se
+            // dicta (el invitado queda en 'point' esperando la verdad)
+            if (this._netGuard) this._needResync = true;
             this.message = winner === 'player'
               ? T('over_win_bo', { p, q, a, b })
               : T('over_lose_bo', { opp: this.opp(), p, q, a, b });
@@ -623,6 +672,8 @@ export class Rules {
           // v2.26: mensajes alineados con los carteles oficiales (v2.27: i18n)
           this.state = 'over';
           this.stateTimer = 8;
+          // v3.7.2-NETAAA · T1: fin de juego único online → resync YA
+          if (this._netGuard) this._needResync = true;
           this.message = winner === 'player'
             ? T('over_win', { p, q })
             : T('over_lose', { p, q });
@@ -630,6 +681,10 @@ export class Rules {
         } else {
           this.state = 'serve';
           this.server = this.computeNextServer();
+          // v3.7.2-NETAAA · T1: transición del ANFITRIÓN → resync YA
+          // (cambio de saque cada 2 puntos — el invitado lo recibe, jamás
+          // lo calcula con su temporizador local)
+          if (this._netGuard) this._needResync = true;
           this.message = this.server === 'player'
             ? T('serve_go')
             : T('serve_opp', { opp: this.opp() });
@@ -637,6 +692,10 @@ export class Rules {
         }
       }
     } else if (this.state === 'over') {
+      // v3.7.2-NETAAA · T1: en ONLINE el reinicio automático a los 8 s NO
+      // existe — la revancha llega por mstart explícito del anfitrión
+      // (el núcleo ya lo sabía desde r130; ahora también el árbitro).
+      if (this._netGuard) return intents;
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
         this.startMatch(this.mode);   // reinicio automático en el MISMO modo

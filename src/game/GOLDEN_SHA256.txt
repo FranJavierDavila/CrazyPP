@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.6.267-SDK6, fase 188 · FIS2 + FEEL2 · física competitiva, game feel y psicoacústica (reconciliado sobre r187); sello actualizado
-# por bump_version.py desde 3.7.1-FEEL2)
-df70e01b75c241eaf4fbeb049becb916e35d4bd2d9a065ac02377893e965e0be
+# SHA256 del game.html que produjo esta división (3.7.2-NETAAA, fase 189 · NETAAA · multijugador fiable: autoridad host FSM, perspectiva única, resync monótono, hitSeq, cero pelotas invisibles y control de congestión en túnel; sello actualizado
+# por regolden_r189.py tras el ajuste rs>=0 de NETAAA en c09
+637019ef653c7ba35c4517320144eb3831c43e9675553bb88b9f4ca122138d9d

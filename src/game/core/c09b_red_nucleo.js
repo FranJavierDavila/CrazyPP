@@ -52,6 +52,14 @@ export const PPNET = (() => {
     // jugabilidad): mejor 200 ms de respiro que un salto seco.
     INTERP_MAX: 220,
     EXTRAP_MAX: 0.160,    // extrapolación máxima del avatar (s) (r75: 100→160)
+    // v3.7.2-NETAAA · T4 · TOPE DE EXTRAPOLACIÓN DEL RIVAL: la pala del
+    // rival extrapola a lo sumo 60 ms y con AMORTIGUACIÓN EXPONENCIAL
+    // (EXTRAP_TAU): en micro-cortes Wi-Fi converge a la última muestra real
+    // en vez de volar con velocidad constante atravesando la mesa (los
+    // 160 ms lineales de EXTRAP_MAX lanzaban la pala medio metro). Sólo
+    // afecta al AVATAR (visual, principio 3 de la spec) — el cable no cambia.
+    EXTRAP_CAP: 0.060,    // extrapolación máx. del avatar (s) — NETAAA
+    EXTRAP_TAU: 0.025,    // constante de tiempo de la amortiguación (s)
 
     FF_K: 0.6,            // avance de la bola al nacer (× tiempo en tránsito)
     FF_MAX: 0.120,        // avance máximo (s)
@@ -541,14 +549,18 @@ export const PPNET = (() => {
       if (t >= last.t) {
         const gap = (t - last.t) / 1000;
         const prev2 = this.s.length > 1 ? this.s[this.s.length - 2] : null;
-        if (gap <= VP.EXTRAP_MAX && prev2) {
-          // EXTRAPOLACIÓN con la velocidad de las dos últimas muestras
-          // (spec §6: hasta 100 ms, después congelar)
+        // v3.7.2-NETAAA · T4 · JITTERBUF: extrapolación CAPADA a 60 ms con
+        // amortiguación exponencial — el desplazamiento total converge a
+        // v·τ (τ = EXTRAP_TAU) en vez de crecer lineal e indefinido: la pala
+        // del rival ya NO atraviesa la mesa ni salta al cerrarse la ráfaga
+        // tras un micro-corte Wi-Fi. Pasado el tope, CONGELA (como siempre).
+        if (gap <= VP.EXTRAP_CAP && prev2) {
           const dtS = Math.max(1e-3, (last.t - prev2.t) / 1000);
           this._copy(last, out);
-          out.hp[0] += ((last.hp[0] - prev2.hp[0]) / dtS) * gap;
-          out.hp[1] += ((last.hp[1] - prev2.hp[1]) / dtS) * gap;
-          out.hp[2] += ((last.hp[2] - prev2.hp[2]) / dtS) * gap;
+          const damp = 1 - Math.exp(-gap / VP.EXTRAP_TAU);   // 0→1, asíntota
+          out.hp[0] += ((last.hp[0] - prev2.hp[0]) / dtS) * VP.EXTRAP_TAU * damp;
+          out.hp[1] += ((last.hp[1] - prev2.hp[1]) / dtS) * VP.EXTRAP_TAU * damp;
+          out.hp[2] += ((last.hp[2] - prev2.hp[2]) / dtS) * VP.EXTRAP_TAU * damp;
           this.extraps++;
           return 1;
         }

@@ -1,10 +1,10 @@
 {
-  "version": "3.6.267-SDK6",
-  "fase": 188,
-  "faseNombre": "FIS2 + FEEL2 · física competitiva, game feel y psicoacústica (reconciliado sobre r187)",
+  "version": "3.7.2-NETAAA",
+  "fase": 189,
+  "faseNombre": "NETAAA · multijugador fiable: autoridad host FSM, perspectiva única, resync monótono, hitSeq, cero pelotas invisibles y control de congestión en túnel",
   "sdk": "1.6.0",
-  "fecha": "2026-12-01",
-  "hub": "v36267-sdk6",
+  "fecha": "2026-12-02",
+  "hub": "v372-netaaa",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2934695,
-  "golden": "df70e01b75c241eaf4fbeb049becb916e35d4bd2d9a065ac02377893e965e0be"
+  "tamano": 2955303,
+  "golden": "637019ef653c7ba35c4517320144eb3831c43e9675553bb88b9f4ca122138d9d"
 }

@@ -41,6 +41,16 @@ export class NetLink {
     // (cruces ghost: el rival puede ser el único que vio el punto, r122).
     this._held = null;        // Map rallyId → { m, wMapped, timer }
     this._lastClaimMs = 0;    // cadencia: anti-ráfaga de claims forjados
+    // v3.7.2-NETAAA · T2/T3 · SECUENCIAS MONÓTONAS DE SESIÓN (jamás se
+    // resetean con el saque — al contrario que rallySeq/shot):
+    //  · _stateSeq: cada resync del ANFITRIÓN lleva un correlativo; el
+    //    invitado descarta resyncs viejos o duplicados (m.seq <= _lastStateSeq).
+    //  · _hitSeq/_lastRecvHitSeq: identidad de GOLPEO — un paquete atrasado
+    //    del canal fast/túnel no puede teletransportar la bola atrás ni
+    //    devolverla a HELD tras el saque siguiente (el agujero del shot,
+    //    que sí se resetea a 0 en cada setHeld).
+    this._stateSeq = 0; this._lastStateSeq = 0;
+    this._hitSeq = 0; this._lastRecvHitSeq = 0;
   }
 
   available() { return typeof Peer !== 'undefined'; }
@@ -171,6 +181,19 @@ export class NetLink {
       if (c === b) return a;
     }
     return c;   // causas neutras (doble golpe, LET, saque fuera…)
+  }
+
+  /* v3.7.2-NETAAA · T2 · PERSPECTIVA ÚNICA MAPEADA: TODO identificador de
+   * bando emitido por el ANFITRIÓN ('host'/'guest' del cable o 'player'/'ai'
+   * de sus reglas) se traduce al marco LOCAL con UNA sola función pura.
+   * En el anfitrión 'host'/'player' = YO ('player'); en el invitado = el
+   * RIVAL ('ai'). Espejo exacto del flip() del applySync v1 y del ternario
+   * del onNetMatchStart de c12 — ahora una sola fuente de verdad, pura y
+   * testeable en Node. */
+  static sideFromHost(side, isGuest) {
+    const hostMe = (side === 'host' || side === 'player');
+    if (!isGuest) return hostMe ? 'player' : 'ai';
+    return hostMe ? 'ai' : 'player';
   }
   static quatFromNet(a, out) {
     // v2.91 · CONJUGACIÓN COMPLETA por el espejo: q' = R ⊗ q ⊗ R⁻¹ con
@@ -649,6 +672,10 @@ export class NetLink {
     this._lastHitSent = performance.now();
     this.send({
       k: 'h', sv: isServe ? 1 : 0,
+      // v3.7.2-NETAAA · T3: hitSeq de sesión — el receptor descarta golpeos
+      // ATRASADOS (reenvío v1 a 30 Hz sobre enlace congestionado). Builds
+      // viejos no lo envían y el gate del receptor sólo actúa con campo.
+      hs: ++this._hitSeq,
       p: NetLink.posToNet(g.ball.pos),
       v: NetLink.rawPos(g.ball.vel),
       s: [+g.ball.spin.x.toFixed(2), +g.ball.spin.y.toFixed(2), +g.ball.spin.z.toFixed(2)],
@@ -732,6 +759,12 @@ export class NetLink {
     if (d.k === 'h') {
       // r140 · vida v1 también en los golpeos (mismo motivo que 'p')
       this._lastRelAt = performance.now();
+      // v3.7.2-NETAAA · T3: hitSeq — un golpeo ATRASADO (reenvío v1 tras
+      // congestión) jamás teletransporta la bola atrás ni resucita un HELD.
+      if (Number.isFinite(d.hs)) {
+        if (d.hs <= this._lastRecvHitSeq) return;
+        this._lastRecvHitSeq = d.hs;
+      }
       // v2.25: solo el anfitrión encola golpeos para validarlos. En el
       // invitado un golpeo del anfitrión significa "la bola ahora es suya":
       // se cambia el dueño AL INSTANTE (sin esperar al siguiente sync) y no
@@ -1223,6 +1256,11 @@ export class NetLink {
     // sin reset, el 'over' de la sesión 2 con la MISMA firma que la sesión
     // 1 no celebraba ni registraba ELO en ese extremo.
     this._overKey = '';
+    // v3.7.2-NETAAA · T2/T3: secuencias monótonas POR SESIÓN — una revancha
+    // o reconexión empieza el conteo de cero (el rival nuevo no hereda
+    // correlativos de la sesión anterior).
+    this._stateSeq = 0; this._lastStateSeq = 0;
+    this._hitSeq = 0; this._lastRecvHitSeq = 0;
     this._helloDone = false; this._helloTO = null;
     this._iceQ = [];                            // r81: ICE tempranos en cola
     this._iceVigilado = false; this._iceOkT = null;   // r125: diagnóstico ICE
@@ -1240,7 +1278,15 @@ export class NetLink {
     this._val = new PPNET.Validator();
     this._stats = new PPNET.NetStats(this.role);
     // r79: la guardia anti-doble-punto del árbitro SOLO con red v2
-    try { if (this.game && this.game.rules) this.game.rules._netGuard = true; } catch { /* */ }
+    // v3.7.2-NETAAA · T1: _isGuest congela las transiciones autónomas del
+    // árbitro en el INVITADO (point→serve, gameNo++/resetGame, over→start):
+    // esas transiciones las dicta el anfitrión por resync/mstart.
+    try {
+      if (this.game && this.game.rules) {
+        this.game.rules._netGuard = true;
+        this.game.rules._isGuest = (this.role === 'guest');
+      }
+    } catch { /* */ }
     this._visOff = null; this._visOffMs = 0;    // corrección/catch-up visual
     this._pausedSelf = false; this._pausedRemote = false; this._pausedAt = 0;
     this._lastRelAt = 0; this._claimFallback = null;
@@ -1942,7 +1988,12 @@ export class NetLink {
       const sano = lw.n >= 30 && lw.g / Math.max(1, lw.g + lw.n) < 0.04 &&
         (!this._clock || this._clock.jitter < 18);
       this._tunSalud = sano ? this._tunSalud + 1 : 0;
-      const quiero = this._tunSalud >= 2 ? PPNET.VP.POSE_HZ : PPNET.VP.POSE_HZ_LOW;
+      // v3.7.2-NETAAA · T4 (spec del dueño): la pose en TÚNEL queda CAPADA
+      // a 30 Hz SIEMPRE — el SCTP fiable+ordenado del relevo convierte 60 Hz
+      // en parones de cola (head-of-line). La salud del enlace ya NO sube la
+      // cadencia en túnel (sigue midiendo para QoS); el ICE directo (sin
+      // túnel) vuelve a 60 Hz por _exitTunnel.
+      const quiero = PPNET.VP.POSE_HZ_LOW;
       if (this._poseHz !== quiero) {
         this._poseHz = quiero;
         this._teleQos(quiero === PPNET.VP.POSE_HZ ? 'tun_sube' : 'tun_baja');
@@ -1993,35 +2044,51 @@ export class NetLink {
     const g = this.game;
     const hasPose = !!(g && g.camera && g.grips);
     let evs = null;
+    // v3.7.2-NETAAA · T4 · CONTROL DE CONGESTIÓN DEL TÚNEL: el búfer del
+    // canal se mide ANTES de decidir CUALQUIER envío (pose o snapshot). En
+    // túnel el dc es el DataChannel SCTP interno de PeerJS (fiable+ordenado;
+    // fallback conn._dc por builds de la librería): una cola creciente son
+    // SEGUNDOS de retraso aplicados a todo lo que viene detrás
+    // (Head-of-Line Blocking) — la pose y el snapshot son REEMPLAZABLES y
+    // se descartan; los eventos CRÍTICOS (_pend: HIT con hitSeq, HANDOFF)
+    // siguen su camino (retransmisión fiable cada tick de pose ≤ 33 ms
+    // hasta ack — jamás se descartan).
+    const dc = this._tunnel
+      ? (this.conn && (this.conn.dataChannel || this.conn._dc))
+      : this._fast;
+    const bp = dc && typeof dc.bufferedAmount === 'number' ? dc.bufferedAmount : 0;
+    const tunAhogado = this._tunnel && bp > 16384;
     // BALL_SNAP mientras la bola vuela en MI lado (spec §5) — r77 · la
     // cadencia del SNAP SIGUE a la pose: 20 Hz con enlace apretado, 30 Hz
-    // cuando el enlace va sano (túnel a 60 o directo sin degradar) — la
-    // bola que ve el RIVAL fluye con el mismo ritmo que el enlace aguanta.
+    // cuando el enlace va sano (túnel capado a 30 · T4, o directo a 60) —
+    // la bola que ve el RIVAL fluye con el mismo ritmo que el enlace aguanta.
     const snapHz = this._poseHz >= PPNET.VP.POSE_HZ ? 30 : PPNET.VP.SNAP_HZ;
     if (this._ball.mine && (this._ball.state === 'own' || this._ball.state === 'auth')) {
       this._snapAcc += dt;
       if (this._snapAcc >= 1 / snapHz) {
         this._snapAcc = 0;
-        evs = evs || [];
-        evs.push({
-          t: PPNET.VP.EV.SNAP, id: this._evId++, shot: this._ball.shot,
-          tSnap: Math.round(this._clock.nowHost(now)),
-          p: this._stateNet(g.ball.pos, null), v: this._velNet(g.ball.vel),
-        });
-        this._stats.snaps++;
-        // SNAP no es fiable ni con ack (spec §5): va directo
-        const pk = { seq: (this._seq + 1) & 0xffff, ack: this._ackP, ackBits: this._myAckBits(),
-          sendTime: now, echoTime: this._echoTime, echoDelay: this._echoAt ? Math.min(65535, now - this._echoAt) : 0,
-          pose: null, evs, yAnchor: DIMS.tableTopY };
-        this._seq = pk.seq;
-        // r112 (H6 de la auditoría r111): sellar el SNAP en el reloj — sin
-        // markSent el eco del rival no produce muestra NTP (el paquete viaja
-        // con sendTime pero el reloj no conoce su salida) y hasta un tercio
-        // de las llegadas no refinaban el NTP con bola propia en vuelo.
-        this._clock.markSent(now);
-        const n = PPNET.encodePacket(this._txBuf, pk);   // r43: búfer reutilizado
-        if (n) this._fastSend(this._txOut(n), now);
-        evs = null;
+        if (!tunAhogado) {          // T4: snapshot RUTINARIA — descartada si el SCTP ahoga
+          evs = evs || [];
+          evs.push({
+            t: PPNET.VP.EV.SNAP, id: this._evId++, shot: this._ball.shot,
+            tSnap: Math.round(this._clock.nowHost(now)),
+            p: this._stateNet(g.ball.pos, null), v: this._velNet(g.ball.vel),
+          });
+          this._stats.snaps++;
+          // SNAP no es fiable ni con ack (spec §5): va directo
+          const pk = { seq: (this._seq + 1) & 0xffff, ack: this._ackP, ackBits: this._myAckBits(),
+            sendTime: now, echoTime: this._echoTime, echoDelay: this._echoAt ? Math.min(65535, now - this._echoAt) : 0,
+            pose: null, evs, yAnchor: DIMS.tableTopY };
+          this._seq = pk.seq;
+          // r112 (H6 de la auditoría r111): sellar el SNAP en el reloj — sin
+          // markSent el eco del rival no produce muestra NTP (el paquete viaja
+          // con sendTime pero el reloj no conoce su salida) y hasta un tercio
+          // de las llegadas no refinaban el NTP con bola propia en vuelo.
+          this._clock.markSent(now);
+          const n = PPNET.encodePacket(this._txBuf, pk);   // r43: búfer reutilizado
+          if (n) this._fastSend(this._txOut(n), now);
+          evs = null;
+        }
       }
     }
     if (this._poseAcc < iv) {
@@ -2038,10 +2105,11 @@ export class NetLink {
     // (la nueva corrige la vieja — spec §5): si el canal arrastra cola,
     // este tick de pose NO se envía; los eventos SÍ (viajan en el paquete
     // o en su _flushEvents — son la parte irremplazable).
-    const dc = this._tunnel ? (this.conn && this.conn.dataChannel) : this._fast;
-    const bp = dc && dc.bufferedAmount ? dc.bufferedAmount : 0;
+    // v3.7.2-NETAAA · T4: dc/bp se miden ARRIBA (antes del snapshot) y el
+    // túnel añade su umbral propio de 16 KiB para pose/snapshot rutinaria.
     if (bp > 131072) return;                        // ahogado: ni eventos (van al próximo tick)
     if (bp > 32768 && !this._pend.length) return;   // pose nueva descarta la vieja
+    if (tunAhogado && !this._pend.length) return;   // T4: túnel — pose rutinaria fuera
     this._poseAcc = 0;
     const pose = hasPose ? this._samplePose(g) : null;
     // reenvío de eventos no confirmados (spec §5: hasta ack, máx 8/paquete)
@@ -2475,7 +2543,13 @@ export class NetLink {
     } else {
       this._lossLowT = Math.max(0, this._lossLowT - 2);
       const jitterOk = !this._clock || this._clock.jitter < 18;
-      if (this._degraded && loss < 0.04 && jitterOk) { this._degraded = false; this._poseHz = PPNET.VP.POSE_HZ; }
+      if (this._degraded && loss < 0.04 && jitterOk) {
+        this._degraded = false;
+        // v3.7.2-NETAAA · T4: la recuperación NO re-sube la cadencia en
+        // TÚNEL (tope 30 Hz — el SCTP fiable+ordenado del relevo no aguanta
+        // 60 sin parones de cola).
+        this._poseHz = this._tunnel ? PPNET.VP.POSE_HZ_LOW : PPNET.VP.POSE_HZ;
+      }
     }
   }
 
@@ -2498,6 +2572,12 @@ export class NetLink {
     if (this.v2 !== 'ok') { this.sendHit(isServe); return; }
     const g = this.game;
     const nowH = this._clock.nowHost(performance.now());
+    // v3.7.2-NETAAA · T3 · SECUENCIA DE GOLPEO: cada toss/golpe propio
+    // avanza el contador monótono de sesión. En el cable v2 la identidad
+    // del evento es su `id` (monótono, jamás se resetea con el saque — a
+    // diferencia de `shot`); el receptor lo usa como hitSeq para descartar
+    // paquetes atrasados. En v1 viaja explícito como `hs`.
+    this._hitSeq++;
     const ev = this._ball.localHit(isServe, {
       p: this._stateNet(g.ball.pos), v: this._velNet(g.ball.vel), s: this._spinNet(g.ball.spin),
     }, nowH);
@@ -2515,6 +2595,7 @@ export class NetLink {
     if (this.v2 !== 'ok') return;
     const g = this.game;
     const nowH = this._clock.nowHost(performance.now());
+    this._hitSeq++;   // v3.7.2-NETAAA · T3: el toss también es golpeo (hitSeq)
     const ev = this._ball.localToss({
       p: this._stateNet(g.ball.pos), v: this._velNet(g.ball.vel), s: [0, 0, 0],
     }, nowH);
@@ -2674,18 +2755,28 @@ export class NetLink {
         true), m.r));
   }
 
-  _sendResync() {
+  _sendResync(esDisputa = true) {
     const r = this.game?.rules;
     if (!r) return;
-    this._stats.disputes++;
+    // v3.7.2-NETAAA · T2: el resync por CAMBIO DE ESTADO del anfitrión
+    // (point→serve, juego nuevo) es RUTINA del protocolo nuevo, no una
+    // disputa — la telemetría de disputas sólo cuenta las curas.
+    if (esDisputa) this._stats.disputes++;
     // r142 · los claims EN ESPERA del EMISOR mueren con el resync: el
     // re-anclaje es la verdad final — aplicar un held 600 ms DESPUÉS
     // (timer del hold) escribía ENCIMA de la verdad ya adoptada por ambos
     // extremos (ack agree=true que nadie re-anclaba → divergencia sin
     // dispute ni cura). _resolverHeld ya limpia antes de llamar aquí.
     this._limpiaHeld();
+    // v3.7.2-NETAAA · T2 · RESYNC COMPLETO CON SECUENCIA MONÓTONA: el
+    // correlativo `seq` (++_stateSeq) deja fuera a los resyncs viejos o
+    // duplicados; el paquete lleva la SERIE (bo), el MODO (md), la
+    // identidad del rallye RESUELTO (ar = _appliedRally real del anfitrión)
+    // y los anuncios send-once pendientes (pt/gw/rt) para que el invitado
+    // reconstruya voz/cartel/sonido sin esperar el espejo v1.
+    const seq = ++this._stateSeq;
     this.sendRel({
-      k: 'resync', sp: r.scorePlayer, sa: r.scoreAi, sv: r.server,
+      k: 'resync', seq, sp: r.scorePlayer, sa: r.scoreAi, sv: r.server,
       st: r.state, tp: r.totalPoints, gp: r.gamesPlayer, ga: r.gamesAi,
       gn: r.gameNo, fs: r.firstServer,
       // r122 · el abridor del juego viaja también (computeNextServer lo
@@ -2719,7 +2810,20 @@ export class NetLink {
       // invisible, exactamente la clase que el r130 selló al empezar
       // partida). Tolerante: builds viejos no lo envían (appliedW=null).
       aw: this._sync ? this._sync.appliedW : null,
+      // v3.7.2-NETAAA · T2: campos NUEVOS del resync completo (tolerantes:
+      // builds viejos los ignoran). ar viaja con el rallye ya RESUELTO
+      // (en rally vivo el anfitrión conserva el rally anterior — jamás
+      // envenena las guardias anti-duplicado del receptor, fix r130).
+      bo: r.bestOf | 0,
+      ar: r._appliedRally | 0,
+      md: r.mode,
+      pt: this.lastPoint || null,
+      gw: this.lastGame || null,
+      rt: this.lastRetry || null,
     });
+    // v3.7.2-NETAAA · T2: los anuncios son SEND-ONCE — se limpian al
+    // salir (el siguiente resync lleva los nuevos, nunca repetidos).
+    this.lastPoint = null; this.lastGame = null; this.lastRetry = null;
   }
 
   _applyResync(m) {
@@ -2743,6 +2847,14 @@ export class NetLink {
     // anfitrión manda lh:null cuando no hay golpeador aún).
     if (m.go != null && m.go !== 'player' && m.go !== 'ai') return;
     if (m.lh != null && m.lh !== 'player' && m.lh !== 'ai') return;
+    // v3.7.2-NETAAA · T2: SECUENCIA MONÓTONA — un resync VIEJO o duplicado
+    // (reenvío tardío del canal fiable) jamás REGRESA el estado del
+    // invitado. Builds viejos sin `seq` siguen entrando (compatibilidad:
+    // el gate sólo actúa con el campo presente).
+    if (m.seq !== undefined) {
+      if (!Number.isInteger(m.seq) || m.seq <= this._lastStateSeq) return;
+      this._lastStateSeq = m.seq;
+    }
     this._sync.onResync();
     // r122 · FIX MARCADOR INVERTIDO: sp/sa/sv/fs/gp/ga/lh viajan en
     // perspectiva del ANFITRIÓN («player» = él) y se aplicaban EN CRUDO —
@@ -2751,7 +2863,10 @@ export class NetLink {
     // hueco del rival y podía coronar victoria/ELO falsos. Espejo EXACTO
     // del applySync v1 (líneas ~624-640).
     const gu = this.role === 'guest';
-    const flip = (x) => (x === 'player' ? 'ai' : 'player');
+    // v3.7.2-NETAAA · T2: PERSPECTIVA ÚNICA MAPEADA — el helper PURO de
+    // NetLink sustituye al flip() local (misma semántica para 'player'/'ai';
+    // una sola fuente de verdad para todo identificador del anfitrión).
+    const flip = (x) => NetLink.sideFromHost(x, gu);
     r.scorePlayer = gu ? m.sa : m.sp;
     r.scoreAi = gu ? m.sp : m.sa;
     r.server = gu ? flip(m.sv) : m.sv;
@@ -2761,6 +2876,10 @@ export class NetLink {
     r.gameNo = m.gn;
     r.firstServer = gu ? flip(m.fs) : m.fs;
     r.gameOpener = m.go !== undefined ? (gu ? flip(m.go) : m.go) : r.gameOpener;
+    // v3.7.2-NETAAA · T2: la SERIE (bo) y el MODO (md) viajan con el resync
+    // completo (dominios acotados — un valor basura no toca el partido).
+    if (Number.isInteger(m.bo) && m.bo >= 1 && m.bo <= 5) r.bestOf = m.bo;
+    if (m.md === 'match' || m.md === 'duelos' || m.md === 'survival') r.mode = m.md;
     // r82: el árbitro de mitad hereda las banderas del anfitrión
     if (m.lh !== undefined) r.lastHitter = gu ? flip(m.lh) : m.lh;
     if (m.vb !== undefined) r.validBounce = !!m.vb;
@@ -2768,7 +2887,12 @@ export class NetLink {
     // identidad y la guardia anti-duplicado — tras un rechazo de saque el
     // correlativo del validador vuelve a cuadrar y el CLAIM del rallye
     // re-anclado NO queda bloqueado por _appliedRally viejo.
-    if (Number.isInteger(m.rs) && m.rs > 0 && m.rs < 100000) {
+    // v3.7.2-NETAAA · T2: el anclaje admite TAMBIÉN rs=0 — al cerrar un
+    // juego, el resetGame del anfitrión deja el correlativo a CERO y el
+    // invitado (bloqueado, sin resetGame propio) sólo puede aprenderlo del
+    // resync: sin esto, el juego 2 del mejor de N arrastraba el rallySeq del
+    // juego 1 y el correlativo del validador rompía TODO el juego nuevo.
+    if (Number.isInteger(m.rs) && m.rs >= 0 && m.rs < 100000) {
       r.rallySeq = m.rs;
       // r130·3 · FIX #7 (arnés M adverso): _appliedRally SOLO si el rallye
       // que viaja ya está RESUELTO en el anfitrión (st ≠ 'rally'). En un
@@ -2790,11 +2914,34 @@ export class NetLink {
           ? (gu ? flip(m.aw) : m.aw) : null;
       }
     }
+    // v3.7.2-NETAAA · T2: _appliedRally REAL del anfitrión (m.ar) — la
+    // verdad del libro de reclamos sin inferirla del estado. En rally vivo
+    // el anfitrión conserva el rally ANTERIOR (jamás envenena las guardias
+    // anti-duplicado del receptor — fix r130 intacto); si el build es viejo
+    // (sin ar) manda el condicional de arriba.
+    if (Number.isInteger(m.ar) && m.ar >= -1 && m.ar < 1000000) {
+      r._appliedRally = m.ar;
+    }
     // r48 · y si el resync aterriza en SAQUE, la FSM de bola vuelve al HELD
     // reglamentario (shot a 0 — el correlativo del próximo saque cuadra;
     // camino del agent A: «si m.st === 'serve', re-armar setHeld»).
-    if (m.st === 'serve' && this._ball) {
-      this._ball.setHeld(r.server === 'player');
+    if (m.st === 'serve') {
+      // v3.7.2-NETAAA · T2/T5: el saque nuevo LIBERA todo bloqueo del punto
+      // anterior — bola descongelada, banderas de bote a cero (el árbitro
+      // del invitado juzga el rallye nuevo desde blanco) y propiedad de la
+      // bola 100 % alineada con r.server (T3: cero pelotas invisibles).
+      r.serveOwnPending = false;
+      r.mustBounceOpp = false;
+      r.validBounce = false;
+      const gb = this.game && this.game.ball;
+      if (gb) gb.frozen = false;
+      if (this._ball) this._ball.setHeld(r.server === 'player');
+      this.syncServeOwner();
+    }
+    // v3.7.2-NETAAA · T2: fin del enfrentamiento — la bola muerta vuelve a
+    // volar decorativa durante la fanfarria (idéntico al camino local).
+    if (m.st === 'over' && this.game && this.game.ball) {
+      this.game.ball.frozen = false;
     }
     // v3.6.142 · FASE 144 · resync EN RALLYE (st ≠ 'serve'): re-ancla el
     // correlativo de golpes del validador (ctx.lastShot = _ball.shot).
@@ -2811,6 +2958,39 @@ export class NetLink {
     // fantasma) y tossed residual bloqueando el gatillo hasta un intent
     // real (agent A7) — el juego repinta cartel y limpia el saque.
     if (m.st === 'serve') this.game?.onNetResyncPost?.(r);
+    // v3.7.2-NETAAA · T2: ANUNCIOS LOCALES con el resync completo — voz,
+    // sonido y cartel en PERSPECTIVA del invitado (espejo del applySync v1;
+    // pt/gw/rt son send-once: el anfitrión los limpió al emitir).
+    try {
+      const g2 = this.game;
+      if (g2 && g2.audio) {
+        if (m.pt && typeof m.pt === 'object') {
+          const wL = (m.pt.w === 'player') ? 'ai' : 'player';
+          const cL = T('cause_' + NetLink.remapCause(
+            typeof m.pt.c === 'string' ? m.pt.c.slice(0, 32) : '', true),
+            { opp: r.opp() });
+          r.message = wL === 'player'
+            ? T('point_you', { cause: cL, rally: '' })
+            : T('point_opp', { opp: r.opp(), cause: cL, rally: '' });
+          g2.audio.point(wL === 'player');
+          if (wL === 'player') g2.audio.applause(false);
+        }
+        if (typeof m.rt === 'string' && m.rt) {
+          r.message = T('retry_serve',
+            { cause: T('cause_' + NetLink.remapCause(m.rt.slice(0, 32), true)) });
+        }
+        if (m.gw && typeof m.gw === 'object' &&
+            r.mode === 'match' && r.bestOf > 1) {
+          const wL = (m.gw.w === 'player') ? 'ai' : 'player';
+          const pL = gu ? m.gw.q : m.gw.p;
+          const qL = gu ? m.gw.p : m.gw.q;
+          g2.audio.announce(wL === 'player'
+            ? T('ann_game_you', { p: pL, q: qL, a: r.gamesPlayer, b: r.gamesAi })
+            : T('ann_game_opp', { opp: r.opp(), p: pL, q: qL, a: r.gamesPlayer, b: r.gamesAi }),
+            true);
+        }
+      }
+    } catch (eAn) { /* el anuncio jamás rompe el resync */ }
   }
 
   /** intents de PUNTO local (processIntents, c12): enviar/suprimir
@@ -2901,6 +3081,18 @@ export class NetLink {
   }
 
   _applyFastEv(ev, g) {
+    // v3.7.2-NETAAA · T3 · SECUENCIA MONÓTONA hitSeq: el `id` del evento es
+    // el correlativo de SESIÓN (jamás se resetea con el saque, al contrario
+    // que `shot`). Un HIT/HANDOFF/SNAP atrasado por reordenación del canal
+    // fast o por reenvío tras pérdida NO puede teletransportar la bola
+    // hacia atrás ni devolverla a HELD tras el saque siguiente. Los
+    // golpeos aceptados (HIT/HANDOFF) avanzan el contador; los SNAP lo
+    // confrontan sin avanzarlo (el snapshot no es un golpe: avanzarlo a
+    // 30 Hz podría tragarse el HIT nuevo que vuela justo detrás).
+    if (Number.isFinite(ev.id)) {
+      if (ev.id <= this._lastRecvHitSeq) return;
+      if (ev.t !== PPNET.VP.EV.SNAP) this._lastRecvHitSeq = ev.id;
+    }
     // r142 · GATE DE SHOT ante reordenación (el fast es unordered): un
     // HANDOFF(n) que llegara ANTES que el HIT(n) fijaba shot=n y el HIT
     // posterior caía en el correlativo como TRAMPA FALSA (resync-req +
@@ -2927,6 +3119,7 @@ export class NetLink {
         g.ball.pos.copy(pR);
         g.ball.vel.copy(vR);
         if (g.ballMesh) g.ballMesh.visible = true;
+        g.ball.frozen = false;   // v3.7.2-NETAAA · T3: bola viva del rival
         g._netTossLive = true;   // r43: sellado con _netTossAt (caduca 2,5 s)
         g._netTossAt = performance.now();
         return;
@@ -2992,6 +3185,10 @@ export class NetLink {
       // Antes el toss sellaba _lastRemoteHitT y el saque llegaba «<150 ms
       // después del golpe anterior» → RECHAZADO → el rival «no deja sacar».
       if (ev.kind !== 2) this._lastRemoteHitT = ev.tHit;
+      // v3.7.2-NETAAA · T3: golpe NUEVO del rival aceptado → la bola VIVE:
+      // descongelada y visible (cero pelotas invisibles tras un punto).
+      g.ball.frozen = false;
+      if (g.ballMesh) g.ballMesh.visible = true;
       // r81 · posFromNetArr devuelve THREE.Vector3: el glue r79 lo INDEXABA
       // (p[0] = undefined → bola NaN → «no llega nada del rival»). copy().
       const p = NetLink.posFromNetArr(ev.p);
@@ -3043,6 +3240,9 @@ export class NetLink {
       // robar la autoridad del lanzamiento del rival (spec §8).
       if (g.rules.state !== 'rally') return;
       // mi fantasma ya voló hasta ahora: comparar y corregir (spec §8)
+      // v3.7.2-NETAAA · T3: traspaso aceptado → bola viva y visible.
+      g.ball.frozen = false;
+      if (g.ballMesh) g.ballMesh.visible = true;
       const mineNet = this._stateNet(g.ball.pos);
       const corr = this._ball.onHandoff(ev, mineNet, nowH);
       if (corr.kind === 'smooth' && corr.vec) {
@@ -3328,7 +3528,19 @@ export class NetLink {
     this._padPrev = null;                               // v2.91
     this._outEvs = []; this._inEvs = []; this._pendingHits = [];
     this.lastPoint = null; this.lastRetry = null;   // v2.25
+    this.lastGame = null;                           // v3.6.29 (higiene de sesión)
     this._lastHitSent = 0;                          // v2.51
+    // v3.7.2-NETAAA · T1/T2: la guardia y la perspectiva mueren con la
+    // sesión (una partida local tras salir online es árbitro único de
+    // nuevo) y las secuencias monótonas vuelven a cero.
+    this._stateSeq = 0; this._lastStateSeq = 0;
+    this._hitSeq = 0; this._lastRecvHitSeq = 0;
+    try {
+      if (this.game && this.game.rules) {
+        this.game.rules._netGuard = false;
+        this.game.rules._isGuest = false;
+      }
+    } catch { /* */ }
     if (this._joinTO) { window.clearTimeout(this._joinTO); this._joinTO = null; }
     if (this._helloTO) { window.clearTimeout(this._helloTO); this._helloTO = null; }   // r122: no matar la sesión NUEVA en reconexión rápida
     this.voiceState = 'off';

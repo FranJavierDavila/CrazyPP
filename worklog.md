@@ -11322,3 +11322,83 @@ por índice y saltaban el hit-test):
   {"bye":true} y la sala expira por TTL verificado total=0; script E2E
   byte-idéntico en r187/FIS2/FEEL2/HEAD — nada que ver con este cambio).
 - LISTO PARA DESPLEGAR (push + deploy Pages pendientes del dueño).
+
+## 90 · NETAAA · 2026-12-01 — MULTIJUGADOR AAA FIABLE Y SIN LAG v3.7.2-NETAAA
+## (espec del dueño, 6 tareas · c06 Rules + c09 NetLink + c09b PPNET + c12)
+
+- **T0 · sello 3.7.2-NETAAA** vía bump_version.py: c00 + badge + hub
+  (6×versión + 3×v372-netaaa) + sw.js CACHE + VERSION.json · fase 189 ·
+  net_build_warn detecta cascos con netcode antiguo (BUILD viaja en HELLO).
+- **T1 · Autoridad Host-Authoritative Match FSM (c06)**: _isGuest junto a
+  _netGuard (startV2 lo fija, teardown lo apaga) · retryServe(cause) hace
+  rallySeq++ (el LET tiene identidad propia y jamás colisiona con
+  _appliedRally) · Rules.update: el INVITADO no ejecuta NINGUNA transición
+  autónoma (point→serve, gameNo++/resetGame, over→startMatch a los 8 s);
+  el ANFITRIÓN marca _needResync en CADA transición que dicta (punto
+  normal, juego 2/3 y fin de enfrentamiento) y c12 la consume en el MISMO
+  frame con net._sendResync(false) — rutina del protocolo, sin contar
+  disputes en telemetría.
+- **T2 · Perspectiva única mapeada + resync con secuencia monótona (c09/c12)**:
+  NetLink.sideFromHost(side, isGuest) — helper PURO único ('host'/'player'→
+  yo en host, rival en guest) aplicado en mstart (onNetMatchStart real de
+  c12: firstServer/gameOpener/server anclados ANTES del resetGame) y en
+  _applyResync (flip() = sideFromHost) · _stateSeq/_lastStateSeq por sesión:
+  cada resync lleva seq (++_stateSeq) y el invitado DESCARTA seq <= último
+  (viejos y duplicados jamás regresan el estado; builds viejos sin seq
+  entran como siempre) · resync COMPLETO: + bo (serie) + md (modo) +
+  ar (_appliedRally real del anfitrión, jamás envenena guardias) +
+  pt/gw/rt (anuncios send-once, limpiados al salir) · _applyResync con
+  st='serve' deshiela la bola, resetea banderas de bote y llama
+  syncServeOwner() · st='over' deshiela (fanfarria) · **FIX cazado por el
+  arnés nuevo: el anclaje de rallySeq admitía rs>0 — al cerrar un juego el
+  resetGame del anfitrión lo deja a CERO y el invitado (bloqueado, sin
+  resetGame propio) arrastraba el correlativo del juego anterior rompiendo
+  el validador TODO el juego nuevo → ahora rs>=0**.
+- **T3 · Cero pelotas invisibles (BallAuth + hitSeq + visibilidad)**:
+  _hitSeq/_lastRecvHitSeq por sesión (jamás se resetean con el saque — el
+  agujero del `shot`, que sí lo hace) · el `id` del evento es el hitSeq del
+  cable v2 (monótono) y v1 lleva `hs` explícito · _applyFastEv descarta
+  HIT/HANDOFF/SNAP con id <= _lastRecvHitSeq (reordenación del fast o
+  reenvío tras pérdida NO teletransportan la bola atrás NI resucitan un
+  HELD — verificado con setHeld entre medias) · HIT/HANDOFF/SNAP aceptados
+  deshielan la bola y fuerzan ballMesh.visible=true · onData 'h' (v1) con
+  el mismo gate · _bolaGuard: si el avatar no trae manos frescas, la bola
+  del saque rival se ANCLA a su PALA (+0,35 m X sobre su línea de fondo,
+  y = tapete+0,22, lerp suave, jamás y<0) antes del fallback reglamentario.
+- **T4 · Congestión en túnel f2 (c09/c09b)**: pose en TÚNEL CAPADA a 30 Hz
+  SIEMPRE (_enterTunnel y la salud del enlace ya no suben a 60; _trackLoss
+  tampoco re-sube en túnel) · el búfer del canal se mide ANTES de decidir
+  (conn.dataChannel || conn._dc) · en túnel, pose/snapshot RUTINARIAS se
+  descartan con bufferedAmount > 16384 (Head-of-Line Blocking) — los
+  CRÍTICOS (_pend: HIT con hitSeq, HANDOFF) salen SIEMPRE y retransmiten
+  ≤ 33 ms hasta ack · JitterBuf: extrapolación del avatar CAPADA a 60 ms
+  (VP.EXTRAP_CAP) con amortiguación exponencial (VP.EXTRAP_TAU 25 ms — el
+  desplazamiento converge a v·τ en vez de volar 160 ms lineales) y
+  congelación después.
+- **T5 · Puntos sin disputas (c06/c12)**: al cantarse un punto en v2 la
+  bola se CONGELA (ball.frozen — la integración de stepPhysics se detiene
+  en las tres ramas: fantasma, stream v1 y propia; nada bota ni suena
+  durante el vuelo del claim) · deshielo en saque (host), resync st=
+  serve/over (invitado), mstart, game-over, onNetV2Fail y onNetEnded ·
+  AUTORIDAD POR MITAD DE MESA en handleEvents: con _netGuard, el árbitro
+  local sólo reclama table/floor/wall en SU mitad (e.pos.z >= tableCenterZ
+  para el local); lo del rival llega por CLAIM/ACK — el vuelo completo del
+  SAQUE (serveOwnPending + isServeBall) queda EXENTO y determinista en
+  ambos (el LET/retryServe no lleva mensaje de red: excluirlo rompía la
+  sincronía de flags y los saques fantasma).
+- **ARNÉS NUEVO scripts/test_netaaa_fase189.mjs (62 OK · 0 fallos)**: dos
+  NetLink reales + Rules reales + métodos reales de c12 con el pegote
+  NETAAA (_isGuest + bombeo _needResync) — sideFromHost · saque inicial del
+  Host espejado · punto con invitado BLOQUEADO dictado por resync · cambio
+  de saque cada 2 puntos (ITTF) · transición a la 2.ª ronda (gameNo++,
+  abridor alternado, serie espejada, flags a blanco) · _stateSeq (duplicado
+  y viejo rechazados) · revancha tras 'over' estable 9 s · hitSeq (atrasado,
+  HELD-resurrección, deshielo) · JitterBuf 40/60/61 ms · mitad de mesa ·
+  túnel 30 Hz + congestión 16 KiB + críticos sin descarte · juego local
+  intacto.
+- **VERIFICADO EN VERDE**: sintaxis c06/c09/c09b/c12 · ITTF §12.1 8/8 ·
+  test_fisica 12/0 (hashes idénticos — física intacta) · test_fisica_c05
+  17/0 (5 contratos legados byte a byte) · test_red_nucleo 60/0 ·
+  test_r130_multipartida **206/0** (regresión completa con el fix rs>=0) ·
+  qa_version **31/31** (:3000 y :81 byte-exactos) · qa_rendimiento **16/16**
+  (boot vivo 2117 ms) · build 2.955.303 B · golden 637019ef… byte-exacto.

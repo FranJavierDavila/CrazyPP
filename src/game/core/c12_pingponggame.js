@@ -1547,10 +1547,19 @@ export class PingPongGame {
     }
     // el primer sacador lo fija el MATCH_START (fair: alterna por juego —
     // resetGame ya alterna con gameNo); aquí se ancla el del primer juego
-    this.rules.firstServer = (m.fs === 'host')
-      ? (guest ? 'ai' : 'player')
-      : (guest ? 'player' : 'ai');
-    this.rules.resetGame();     // recalcula el sacador con el firstServer real
+    // v3.7.2-NETAAA · T2 · PERSPECTIVA ÚNICA MAPEADA: el identificador del
+    // anfitrión se traduce con el helper PURO de NetLink (una sola fuente
+    // de verdad: 'host'/'player' → yo en anfitrión, rival en invitado).
+    // firstServer, gameOpener y server quedan anclados ANTES del resetGame
+    // — startMatch() ya no puede dejar firstServer='player' en el invitado.
+    const fsLocal = NetLink.sideFromHost(m.fs, guest);
+    this.rules.firstServer = fsLocal;
+    this.rules.gameOpener = fsLocal;   // el juego 1 lo abre el primer sacador
+    this.rules.server = fsLocal;       // (gameNo=1: saca el abridor)
+    this.rules.resetGame();            // recalcula y re-afirma los tres
+    // v3.7.2-NETAAA · T5: partida nueva = bola viva (sin congelaciones del
+    // punto anterior arrastradas a la revancha)
+    if (this.ball) this.ball.frozen = false;
     this.resetToss();
     this.aiToss = null;
     this.demoToss = null;
@@ -1640,6 +1649,9 @@ export class PingPongGame {
     this._netStart = null;
     this._netTossLive = false;
     this._netStartWhenReady = false;
+    // v3.7.2-NETAAA · T5: sin v2 no hay resync que deshielo — la bola
+    // congelada por un punto jamás puede quedar muerta en el aire.
+    if (this.ball) this.ball.frozen = false;
     // r142 · higiene de sesión: _dueloForceStart zombi podía saltarse el
     // guard en-marcha de una sesión revivida; _powT (cadencia de poderes)
     // muere con la sesión (acotado por dominio, pero sin techo por ids)
@@ -1705,6 +1717,9 @@ export class PingPongGame {
     // r79: retirar todo lo vivo del transporte v2
     this._netStart = null;
     this._netTossLive = false;
+    // v3.7.2-NETAAA · T5: vuelta al juego local = árbitro único y bola viva
+    // (una congelación del punto online jamás sobrevive a la sesión).
+    if (this.ball) this.ball.frozen = false;
     this._netStartWhenReady = false;
     // r132 · 9ª: el resync de auto-curación (700 ms tras cada mstart) muere
     // con la sesión — sin esto, una revancha RÁPIDA (rival nuevo en <700 ms)
@@ -15716,7 +15731,8 @@ export class PingPongGame {
           }
         } else {
           // — SAQUE DEL RIVAL: su mano libre si la pose llega fresca;
-          //   si no, punto de saque reglamentario (JAMÁS invisible)
+          //   si no, ESTIMACIÓN junto a su PALA (T3 · NETAAA); y como última
+          //   red, punto de saque reglamentario (JAMÁS invisible)
           let fresca = false;
           const smp = this._netAvatarOut;
           if (smp && this.net.avatarSample(smp) >= 0 &&
@@ -15725,6 +15741,27 @@ export class PingPongGame {
             if (smp.fl & (padL ? 2 : 1)) {
               NetLink.posFromNetPose(padL ? smp.rp : smp.lp, netTmpP);
               this.ball.pos.set(netTmpP.x, netTmpP.y + BALL_HAND_LIFT, netTmpP.z);
+              fresca = true;
+            }
+          }
+          // v3.7.2-NETAAA · T3: si el avatar no trae manos frescas, la bola
+          // se ANCLA a la PALA del rival (visible SIEMPRE, jamás bajo el
+          // suelo): 0,35 m en X desde su pala sobre su línea de fondo,
+          // y = tapete + 0,22, con acercamiento SUAVE (sin saltos). Cero
+          // asignaciones: remotePaddle.p ya viaja en MI marco (r81) — sólo
+          // re-anclar la Y al tapete.
+          if (!fresca) {
+            const rp = this.net.remotePaddle;
+            if (rp && NetLink.arrOk(rp.p, 3) &&
+                performance.now() - (rp.t || 0) < 500) {
+              const pxR = rp.p[0];
+              netTmpP.set(
+                pxR + 0.35 * (pxR >= 0 ? 1 : -1),
+                D.tableTopY + 0.22,
+                rp.p[2],
+              );
+              this.ball.pos.lerp(netTmpP, 1 - Math.exp(-12 * dt));
+              if (this.ball.pos.y < 0.12) this.ball.pos.y = 0.12;   // jamás y < 0
               fresca = true;
             }
           }
@@ -21872,7 +21909,12 @@ export class PingPongGame {
       // autoridad. En mitad ajena sigue prohibido tocar (anti-doble-golpe
       // en la línea, spec §7) y el anti-trampa no cambia.
       const v2on = this.net.online && this.net.v2 === 'ok';
-      if (v2on && !this.net.ballMine()) {
+      // v3.7.2-NETAAA · T5: bola CONGELADA (punto cantado online) — ninguna
+      // rama integra: ni fantasma, ni stream v1, ni bola propia. La malla
+      // queda donde paró (el árbitro decidió; el resync/saque la re-ancla).
+      if (v2on && this.ball && this.ball.frozen === true) {
+        /* congelada: sin integración ni eventos */
+      } else if (v2on && !this.net.ballMine()) {
         const enMiMitad = this.ball.pos.z > DIMS.tableCenterZ;
         // r144 · H6 (agente de física): la bola del rival NO se captura en
         // reposo — el flag muere en la captura de reposo de c05 (mi toque
@@ -22234,6 +22276,14 @@ export class PingPongGame {
       if (!(this.net.online && this.rules.state === 'over')) {
         this.processIntents(this.rules.handleEvents(this.events));
         this.processIntents(this.rules.update(dt));
+      }
+      // v3.7.2-NETAAA · T1/T2: el ANFITRIÓN que transicionó (point→serve,
+      // juego nuevo con gameNo++ o fin de juego) empuja su verdad al
+      // invitado en el MISMO frame por el canal fiable (resync con
+      // secuencia monótona _stateSeq — rutina del protocolo, no disputa).
+      if (this.net.online && this.net.v2 === 'ok' && this.rules._needResync) {
+        this.rules._needResync = false;
+        try { this.net._sendResync(false); } catch { /* */ }
       }
     }
     this.processEvents(this.events);
@@ -23699,6 +23749,13 @@ export class PingPongGame {
           } else if (this.net.online && this.net.role === 'host' && !it.survival) {
             this.net.lastPoint = { w: it.winner, c: it.cause || '', rh: it.rallyHits || 0 };
           }
+          // v3.7.2-NETAAA · T5: punto cantado en online v2 → bola CONGELADA:
+          // la integración física se detiene (nada de botes, sonidos ni
+          // puntos duplicados mientras vuela el CLAIM) hasta el resync del
+          // anfitrión o el saque nuevo. Local y v1: intactos.
+          if (this.net.online && this.net.v2 === 'ok' && this.ball) {
+            this.ball.frozen = true;
+          }
           if (it.survival) {
             // SUPERVIVENCIA: récord de rallye + la CPU acelera cada rallye
             const golpes = it.rallyHits || 0;
@@ -23815,6 +23872,9 @@ export class PingPongGame {
           this.resetToss();
           this.aiToss = null;
           this.demoToss = null;
+          // v3.7.2-NETAAA · T5: saque nuevo = bola viva (el anfitrión que
+          // transicionó descongela aquí; el invitado lo hace en su resync).
+          if (this.ball) this.ball.frozen = false;
           // v3.6.49 (r57) · NORMA DE EMOCIONES — ESPERA = _idle (la propia
           // _rivalEmoUpdate lo repite cada frame de espera; aquí lo fija
           // YA al entrar en saque salvo que haya una reacción viva).
@@ -23870,6 +23930,9 @@ export class PingPongGame {
           if (this.net.online && this.net.v2 === 'ok') {
             this.net.sendMatchEnd(it.winner === 'player' ? 'win' : 'loss');
           }
+          // v3.7.2-NETAAA · T5: fin del enfrentamiento — la bola muerta
+          // vuelve a volar decorativa durante la fanfarria (como en local).
+          if (this.ball) this.ball.frozen = false;
           // r45 · RESULTADO del partido para los RANKINGS MUNDIALES: modo,
           // marcador y victoria (el pid+nombre ya viajan en cada evento).
           try {

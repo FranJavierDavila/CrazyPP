@@ -461,6 +461,24 @@ export function createBall(skin) {
   mesh.castShadow = true;
   try { applyBallSkin(mesh, def); } catch { /* skin es cosmética: nunca rompe */ }
 
+  // BLOC1 · PARTE 1 · ARO DE SPIN — indicador de giro de alta velocidad
+  // angular (wMag > 22 rad/s, efecto estroboscópico del casco). UN ÚNICO
+  // hijo precreado con UN material: c12 sólo escribe opacity/quaternion/
+  // scale por frame — CERO allocations en el bucle. Nombre propio
+  // ('ppSpinAro') para no chocar con el 'ppBolaAro' de las skins Saturno.
+  // Toro en el plano XY (eje local Z): alineado con normalize(spin) por
+  // el tick de c12, con opacidad/ancho ∝ clamp((wMag − 22)/55, 0, 0.75).
+  const spinAro = new THREE.Mesh(
+    new THREE.TorusGeometry(DIMS.ballRadius * 1.03, DIMS.ballRadius * 0.1, 6, 40),
+    new THREE.MeshBasicMaterial({
+      color: 0x7fd4ff, transparent: true, opacity: 0, depthWrite: false,
+    }),
+  );
+  spinAro.name = 'ppSpinAro';
+  spinAro.visible = false;
+  spinAro.renderOrder = 3;
+  mesh.add(spinAro);
+
   const TRAIL_N = 22;
   const positions = new Float32Array(TRAIL_N * 3);
   const colors = new Float32Array(TRAIL_N * 3);
@@ -526,7 +544,7 @@ export function createBall(skin) {
     geo.attributes.color.needsUpdate = true;
   };
 
-  return { mesh, trail, trailUpdate };
+  return { mesh, trail, trailUpdate, spinAro };
 }
 
 /* =====================================================================
@@ -1213,9 +1231,41 @@ export function createCristalesCripto() {
 }
 
 export function createBlobShadow() {
+  // BLOC1 · PARTE 2 · sombra de contacto con borde VARIABLE: UN material
+  // shader con dos uniforms (uOpacity, uSharp) — c12 sólo ESCRIBE uniforms
+  // y scale por frame (cero allocations). d = distancia radial al centro;
+  // el ancho del borde baja de 0.55 (suave, bola alta) a 0.06 (definido,
+  // bote inminente) con uSharp — la curva de nitidez la traza c12 con la
+  // altura h de la bola sobre el tablero.
   const m = new THREE.Mesh(
-    new THREE.CircleGeometry(0.05, 20),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }),
+    new THREE.CircleGeometry(0.05, 24),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uOpacity: { value: 0.3 },
+        uSharp: { value: 0 },
+      },
+      vertexShader: [
+        'varying vec2 vUv;',
+        'void main() {',
+        '  vUv = uv;',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec2 vUv;',
+        'uniform float uOpacity;',
+        'uniform float uSharp;',
+        'void main() {',
+        '  float d = length(vUv - 0.5) * 2.0;',
+        '  float w = mix(0.55, 0.06, uSharp);',
+        '  float a = (1.0 - smoothstep(1.0 - w, 1.0, d)) * uOpacity;',
+        '  if (a < 0.004) discard;',
+        '  gl_FragColor = vec4(0.0, 0.0, 0.0, a);',
+        '}',
+      ].join('\n'),
+    }),
   );
   m.rotation.x = -Math.PI / 2;
   m.renderOrder = 2;

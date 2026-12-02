@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.7.8-UNIF1, fase 196 · UNIF1 · unificación de las tres líneas 3.7.7: DESA1 (Reto del Día) + SRV1 (hotfix del golpe fantasma del saque) + FIN1 (pantalla de fin de partida y cartela de estadísticas); sello actualizado
-# por bump_version.py desde 3.7.7-SRV1)
-52c44be2c9cfc80619693b1c35287b4d69a39555d8ee624a35546875fe0a4222
+# SHA256 del game.html que produjo esta división (3.7.9-BLOC1, fase 197 · BLOC1 · cierre de cuello (PARTE 0) + bloque A: spin visual sin efecto estroboscópico (PARTE 1), sombra de contacto dinámica sobre la mesa (PARTE 2) y acústica espacial de mesa/red/swish de pala (PARTE 3); sello actualizado
+# por bump_version.py desde 3.7.8-UNIF1)
+9c85ee3beea6d5564c5cacc62d4a6ad69d27447fca5b3d2cd19849e0abac25e3

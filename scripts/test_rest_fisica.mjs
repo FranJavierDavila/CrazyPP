@@ -52,6 +52,15 @@
  *       esfera del mando no solapa la hoja (gripY + gripR + rB < −bladeRy).
  *  15 · RADIO REAL DEL MANGO EN PALA_PRO: calibratePaddleGeom sobre
  *       pala_pro.glb produce hanR ≤ 0.018 m (corregido el antiguo 42,1 mm).
+ * BLOC1 (fase 197) — cierre de cuello (spec del dueño, PARTE 0):
+ *  16 · ZONA CENTRAL DEL MANGO SIN EMPUJÓN: una bola que llega suave a la
+ *       zona central del mango calibrado (impactSpeed ≤ 1.0 m/s) NO recibe
+ *       un impulso de salida por encima de su velocidad de llegada, NO
+ *       recibe salto hacia arriba (vel.y ≤ 0.12 en el contacto y la mancha
+ *       no sube > 5 mm en los 150 ms siguientes — antes la normal del
+ *       cuello la catapultaba con eEff ≈ 0.68), responde con evento de
+ *       mango (offC 0.8 — el sólido PAD2 sigue vivo) y jamás queda en
+ *       apoyo ni atraviesa la cápsula.
  *
  * Ejecuta la FUENTE REAL (c05 + c04 + c02) en Node — el mismo código del Quest.
  * Cero golden: son aserciones físicas (los contratos hash viven en
@@ -895,6 +904,93 @@ console.log('\n— 15 · pala_pro.glb: el P75 perpendicular clampea el radio del
   check('la esfera del mando de pala_pro tampoco invade la hoja',
     Gpro.gripOffY + Gpro.gripR + DIMS.ballRadius < -Gpro.bladeRy,
     `gripY + gripR + rB = ${((Gpro.gripOffY + Gpro.gripR + DIMS.ballRadius) * 1000).toFixed(2)} mm < ${(-Gpro.bladeRy * 1000).toFixed(2)} mm`);
+}
+
+/* ═══ 16 · BLOC1 PARTE 0 · CIERRE DE CUELLO: la ZONA CENTRAL del mango con
+ * impacto lento (≤ 1.0 m/s) NO da empujón — restitución cero + freno suave ═ */
+console.log('\n— 16 · cuello central lento (BLOC1): sin empujón ni salto hacia arriba —');
+{
+  // PADDLE_GEOM vive aquí con la calibración de pala_pro.glb (test 15):
+  // su mango está EN EL EJE CENTRAL (hanOffX ≈ 0) — la zona central exacta.
+  const G = c04.PADDLE_GEOM;
+  const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+  palaHorizontal(p, new THREE.Vector3(0, 0, -1));
+  // centro de la hoja en mundo (frame centro-de-hoja de c05: bxG/byG/bzG)
+  const base16 = new THREE.Vector3().copy(p.pos)
+    .addScaledVector(p.right, G.bladeOffX)
+    .addScaledVector(p.up, G.bladeOffY)
+    .addScaledVector(p.normal, G.bladeOffZ);
+  const b = bolaBase(0, 0, 0);
+  const dyyM = (G.hanY0 + G.hanY1) / 2;          // media altura del mango
+  b.pos.copy(base16)
+    .addScaledVector(p.right, G.hanOffX)          // ZONA CENTRAL del mango
+    .addScaledVector(p.up, dyyM)
+    .addScaledVector(p.normal, G.hanR + rB + 0.03);  // 3 cm sobre la cápsula
+  b.vel.set(0, -0.5, 0);                          // llegada suave: impactSpeed ≈ 0.5-0.7 ≤ 1.0
+  const ev16 = [];
+  let evContacto = null, vIn = 0, yContacto = 0, fContacto = -1;
+  for (let f = 0; f < 40 && !evContacto; f++) {
+    vIn = b.vel.length();
+    c05.stepPhysics(1 / 60, b, [p], ev16);
+    for (const e of ev16) {
+      if (e.type === 'paddle' && e.offC >= 0.79) {
+        evContacto = e;
+        fContacto = f;
+        yContacto = b.pos.y;
+      }
+    }
+    ev16.length = 0;
+  }
+  check('el cuello central RESPONDE (evento de mango, offC 0.8)',
+    !!evContacto, evContacto
+      ? `impactSpeed ${evContacto.speed.toFixed(2)} m/s · frame ${fContacto}`
+      : 'sin contacto (REGRESIÓN)');
+  check('impacto LENTO (≤ 1.0 m/s: rama handleSoft de la spec)',
+    !!evContacto && evContacto.speed <= 1.0,
+    evContacto ? `impactSpeed = ${evContacto.speed.toFixed(3)} m/s` : '');
+  check('SIN impulso de salida por encima de la llegada (+1 frame de gravedad)',
+    !!evContacto && b.vel.length() <= evContacto.speed +
+      1.5 * Math.abs(DIMS.gravity) / 60 + 1e-9,
+    `llegada ${evContacto ? evContacto.speed.toFixed(3) : '—'} → salida ${b.vel.length().toFixed(3)} m/s`);
+  check('SIN salto hacia arriba en el contacto (vel.y ≤ 0.12 m/s)',
+    !!evContacto && b.vel.y <= 0.12,
+    `vel.y = ${b.vel.y.toFixed(3)} m/s`);
+  // 150 ms tras el contacto: la bola NO sube (antes la normal del cuello
+  // con eEff ≈ 0.68 la catapultaba — el «empujoncito» del dueño)
+  let yMax = b.pos.y;
+  for (let f = 0; f < 9; f++) {
+    c05.stepPhysics(1 / 60, b, [p], ev16);
+    ev16.length = 0;
+    yMax = Math.max(yMax, b.pos.y);
+  }
+  check('la bola NO rebota hacia arriba tras el contacto (subida ≤ 5 mm)',
+    yMax - yContacto <= 0.005,
+    `subida = ${((yMax - yContacto) * 1000).toFixed(2)} mm`);
+  check('la bola JAMÁS queda en apoyo (el freno no captura)',
+    b.__ppRestIdx === -1, `restIdx = ${b.__ppRestIdx}`);
+  // BLOC1 · la bola SE APOYA contra el cuello (freno suave: ya no rebota
+  // lejos). La ventana physLockT del mango (35 ms) admite micro-penetración
+  // de milímetros en los límites de frame antes de la recolocación — el
+  // contrato es ACOTADA (≪ radio de la bola, 20 mm) y sin teleports: la
+  // holgura mínima sobre los 9 frames de cola ≥ −4 mm.
+  let hMin = Infinity;
+  for (let f = 0; f < 9; f++) {
+    c05.stepPhysics(1 / 60, b, [p], ev16);
+    ev16.length = 0;
+    const cH = c04.ccdP.copy(b.pos).sub(p.pos)
+      .addScaledVector(p.up, -G.bladeOffY)
+      .addScaledVector(p.right, -G.bladeOffX)
+      .addScaledVector(p.normal, -G.bladeOffZ);
+    const lxH = cH.dot(p.right), dyyH = cH.dot(p.up);
+    const cyH = Math.max(G.hanY0, Math.min(G.hanY1, dyyH));
+    hMin = Math.min(hMin, Math.hypot(lxH - G.hanOffX, dyyH - cyH, cH.dot(p.normal)) -
+      G.hanR - DIMS.ballRadius);
+  }
+  check('sin atravesar la cápsula del mango (holgura mínima ≥ −4 mm: apoyo, no túnel)',
+    hMin >= -0.004, `holgura mínima = ${(hMin * 1000).toFixed(2)} mm`);
+  check('cero NaN en la cadena (freno suave determinista)',
+    Number.isFinite(b.pos.x) && Number.isFinite(b.vel.x) &&
+    Number.isFinite(b.spin.x), '');
 }
 
 /* — resultado ———————————————————————————————————————————————————————— */

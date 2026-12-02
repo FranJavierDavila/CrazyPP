@@ -11815,3 +11815,84 @@ sobre PAD2 con combinación manual de 17 conflictos:
 - DESPLIEGUE PENDIENTE DEL DUEÑO: git push (remoto sube de eab0da8 a este
   merge: DESA1 + SRV1 + UNIF1 juntos) + deploy_pages.py --push (Pages hoy
   sirve 3.7.7-FIN1 · lo sustituye 3.7.8-UNIF1) + ZIPs de release si procede.
+
+## 97 · BLOC1 · 2026-12-03 — CIERRE DE CUELLO + BLOQUE A (spin visual, sombra
+## de contacto y acústica espacial) · v3.7.9-BLOC1 · fase 197
+- ESPEC DEL DUEÑO en 4 partes con reglas estrictas: CERO new Vector3/Quaternion
+  o closures en stepPhysics/collidePaddleSweep/animate/bucle de audio;
+  PRESERVAR hashes golden (test_fisica · ITTF 8/8 · NETAAA 62/0 ·
+  test_saque_srv1 30/0); VERSION sólo vía bump_version.py tras suite verde.
+- PARTE 0 · CIERRE DE CUELLO (c05): la zona central del mango/cuello
+  (onHandle, hitPart ≠ 0) con impacto LENTO deja de dar el «empujoncito».
+  Disparador operativo `handleSoft = G && onHandle && impactSpeed < 1.2`
+  (la aclaración del punto 1 de la spec — el umbral RELATIVO ya cubre la
+  pala lenta del encabezado y la bola VIVA sigue botando como exige el REST
+  test 4; sólo pala del JUGADOR CALIBRADA: IA y legado byte a byte, golden
+  intacto). Efectos: eEff = 0 (la normal del cuello ya no catapultaN hacia
+  arriba), SIN exitFloor (ya estructural), SIN edgeJitter (imposible: exige
+  impactSpeed > 1.5), SIN imán/imanAim (gate añadido) y SIN impulso de
+  lanzamiento; freno tangencial suave tras la reflexión (45 % del slip
+  relativo, JAMÁS invierte el signo — tmpT preasignado, cero allocations).
+  DESCUBRIMIENTO del arnés: con el freno la bola SE APOYA contra el cuello
+  (antes salía volando) y la ventana physLockT del mango (35 ms) producía
+  5-6 mm de hundimiento por ciclo — el contacto sostenido handleSoft pasa a
+  la ventana CORTA de cara (10 ms: ciclo ≈ 0.5 mm, resting liso); los
+  golpes vivos de mango/canto conservan su 35 ms intacto.
+- PARTE 1 · SPIN VISUAL SIN ESTROBO (c12/c07): tope angular por frame
+  `min(wMag·dt, π·0.65)` en _bolaSpinTick (tirones de dt acotados); ARO DE
+  SPIN para wMag > 22 rad/s — hijo ÚNICO precreado 'ppSpinAro' en
+  c07/createBall (TorusGeometry 1.03·rB / tubo 0.1·rB, UN material
+  MeshBasicMaterial cian 0x7fd4ff, nombre propio para no chocar con el
+  'ppBolaAro' Saturno) — opacidad y ancho ∝ clamp((wMag−22)/55, 0, 0.75)
+  alineado con normalize(spin) en ESPACIO MUNDO (compensación de la
+  rotación acumulada del padre con _spinAroAlign/_spinAroQ preasignados).
+  El jugador lee el eje real (top/back/side) aunque la textura supere el
+  muestreo estroboscópico del casco. PROBE en vivo: opacidad exacta 0.2455
+  a 40 rad/s, tope verificado 2.042 rad = π·0.65, se oculta bajo 22.
+- PARTE 2 · SOMBRA DE CONTACTO (c12/c07): updateBlobShadow reescrito — la
+  mancha vive SÓLO sobre el tablero (±0.12 m de margen, 0 ≤ h ≤ 0.65 con
+  h = ball.y − tableTopY; fuera/h<0 oculta a cero sin residuos); curva al
+  bajar h de 0.18 a 0: radio −45 % (smoothstep), opacidad +45 % y borde
+  afilado vía uSharp — el blob pasa de MeshBasicMaterial a UN ShaderMaterial
+  con dos uniforms (uOpacity/uSharp, discard bajo 0.004) — c12 sólo ESCRIBE
+  uniforms/position/scale. Desvanecido pop-free hacia el techo (0.55→0.65).
+  PROBE: visible sobre mesa (op 0.306/sharp 0.811 a h=0.05), tenue lejos
+  (0.074 a h=0.6), oculta fuera y debajo.
+- PARTE 3 · ACÚSTICA ESPACIAL (c03/c12): (3.1) resonancia modal del bote
+  por posición — tableBounce/tableEdge aceptan (normX, normZ) = clamp(|x|/
+  halfWidth, |z−centerZ|/halfLength): el CENTRO suena grave y pleno (rate
+  ×0.86 + cuerpo 210 Hz) y hacia bordes/esquinas brillo/sequedad (rate
+  ×1.10 + cola 4.2 kHz), paneo estéreo x intacto; (3.2) la red distingue
+  ROCE TANGENCIAL vs golpe seco — collideNet mide tangNet = hypot(vx,vy) en
+  el MISMO instante que impactZ (antes de tocar vel) y el evento lo lleva;
+  c12 normaliza tang/(tang+speed) (roce suave speed < 1.2 → ≥ 0.65) y c03
+  modula la resonancia corta (rate −20 %, alarga 50 ms, capa bandpass 620 Hz
+  cuando roce); (3.3) SWISH de pala — punta (v_grip + ω×r con
+  bladeCenterUp, _swishTip/_swishVel preasignados) > 6.5 m/s SIN golpe en
+  ese instante (cooldown/physLockT vivos ⇒ silencio, calib excluido)
+  dispara c03.swish (bandpass 500→1600→500 Hz, Q 1.1, 0.16-0.22 s, gain
+  sutil 0.045-0.12, limpieza onended) con ANTIRREBOTE 140 ms (_swishT).
+- ARNÉS: test_rest_fisica test 16 nuevo (91/0): bola a la zona central del
+  mango calibrado pala_pro (hanOffX ≈ 0) con llegada 0.5 m/s → contacto con
+  offC 0.8 · impactSpeed 0.813 ≤ 1.0 · salida 0.205 (JAMÁS por encima de la
+  llegada) · vel.y −0.166 (sin salto) · subida 0.00 mm en 150 ms · jamás en
+  apoyo · holgura mínima +0.06 mm (apoyo, no túnel) · cero NaN. PROBE LIVE
+  nuevo probe_bloc1_r197 (26 checks sobre el build: aro/sombra/audio +
+  regresión SRV1 fantasma muerto + golpeo real 4.66 m/s) y probe_bloc1_mem
+  (4000 frames de los dos ticks: 0 bytes/frame — cero allocations verificado
+  en vivo). probe_novedades pasa a 6 tarjetas (3.7.9 entra, procedimiento
+  --update) con su tarjeta de jugador escrita.
+- VERIFICADO: rest_fisica 91/0 · saque_srv1 30/0 · fisica 12/0 HASHES
+  IDÉNTICOS (bd20988e intacto) · c05 17/0 goldens intactos · ITTF 8/8 ·
+  netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 · r130 206/0 · r148 15/0 ·
+  r149 14/0 · r128 22/0 · qa_version 31/31 (:3000/:81 byte-exacto) ·
+  qa_rendimiento 16/16 (game.html 3,080,354 B dentro del +1 % del
+  presupuesto, boot vivo 2308 ms · 0 pageerrors) · probe_fin1 PASS ·
+  probe_live_srv1 LIVE OK · probe_bloc1 TODO OK · MEM OK.
+- SELLO 3.7.9-BLOC1 vía bump_version.py (fase 197 · hub v379-bloc1 · c00 +
+  badge + hub + sw CACHE + VERSION.json) · golden 9c85ee3beea6d556 ·
+  worklog §97 · INFORME-MAESTRO §19/§21 actualizados.
+- DESPLIEGUE PENDIENTE DEL DUEÑO: git push + deploy_pages.py --push + ZIPs
+  de release si procede. Prueba en Quest 3 solicitada: sentir el cuello
+  central (bola deslizando al mango ya no da empujón), leer el aro de spin
+  en vuelo, la sombra al acercarse al bote y el swish de los swings rápidos.

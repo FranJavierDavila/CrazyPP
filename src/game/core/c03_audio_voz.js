@@ -1254,32 +1254,67 @@ export class GameAudio {
       osc.start(t); osc.stop(t + 0.022);
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
-  tableBounce(pan, strength) {
+  tableBounce(pan, strength, normX = 0, normZ = 0) {
     const P = CONFIG_AUDIO.sfx.mesa;   // r59: la fila MANDA
     const s = Math.max(P.piso, Math.min(1, strength));
-    // r62: muestra real «pock» de la mesa — el tono sube con la velocidad
+    // BLOC1 · PARTE 3.1 · resonancia modal por posición (x, z): el CENTRO
+    // suena algo más grave y pleno (rate bajo + cuerpo grave corto) y hacia
+    // bordes/esquinas gana brillo y sequedad (rate alto + cola aguda y
+    // corta). normX/normZ ∈ [0,1] (0 = centro, 1 = borde/esquina) llegan de
+    // c12 con la posición real del bote; el paneo estéreo sigue siendo el
+    // pan(x) del consumidor. Legado sin argumentos: centro (0, 0).
+    const nx = Number.isFinite(normX) ? Math.min(1, Math.max(0, normX)) : 0;
+    const nz = Number.isFinite(normZ) ? Math.min(1, Math.max(0, normZ)) : 0;
+    const borde = Math.max(nx, nz);          // 0 centro · 1 borde/esquina
+    const cuerpo = 0.86 + 0.24 * borde;      // centro 0.86 (grave) · borde 1.10 (brillo)
     if (this._playReal('mesa', pan, P.nivel * s,
-        this._sfxRate(strength, P.tonoMin, P.tonoMax))) return;
-    this.playOsc(950, 700, 0.05, 'sine', 0.4 * s, pan);
-    this.playNoise(0.02, 3000, 2, 0.18 * s, pan);
+        this._sfxRate(strength, P.tonoMin, P.tonoMax) * cuerpo)) {
+      if (borde < 0.35) {
+        this.playOsc(210, 150, 0.05, 'sine', 0.10 * (1 - borde / 0.35) * s, pan);
+      }
+      return;
+    }
+    this.playOsc(950 * cuerpo, 700 * cuerpo, 0.05, 'sine', 0.4 * s, pan);
+    this.playNoise(0.02, 3000 * (0.9 + 0.45 * borde), 2, 0.18 * s, pan);
+    if (borde > 0.45) {
+      this.playNoise(0.016, 4200, 2.4, 0.10 * (borde - 0.45) / 0.55 * s, pan);
+    }
+    if (borde < 0.35) {
+      this.playOsc(210, 150, 0.05, 'sine', 0.10 * (1 - borde / 0.35) * s, pan);
+    }
   }
   /** r62 · CANTO de la mesa: «ping» metálico con cola (muestra física
-   *  propia — modos inarmónicos con beating). Sin muestra: el pock seco. */
-  tableEdge(pan, strength) {
+   *  propia — modos inarmónicos con beating). Sin muestra: el pock seco.
+   *  BLOC1 · PARTE 3.1 · la posición (x, z) modula el rate igual que el
+   *  bote llano (el canto de una esquina responde más brillante). */
+  tableEdge(pan, strength, normX = 0, normZ = 0) {
     const P = CONFIG_AUDIO.sfx.canto;   // r59: la fila MANDA
     const s = Math.max(P.piso, Math.min(1, strength));
+    const nx = Number.isFinite(normX) ? Math.min(1, Math.max(0, normX)) : 0;
+    const nz = Number.isFinite(normZ) ? Math.min(1, Math.max(0, normZ)) : 0;
+    const cuerpo = 0.88 + 0.2 * Math.max(nx, nz);
     if (this._playReal('canto', pan, P.nivel * s,
-        this._sfxRate(strength, P.tonoMin, P.tonoMax))) return;
-    this.tableBounce(pan, s);
+        this._sfxRate(strength, P.tonoMin, P.tonoMax) * cuerpo)) return;
+    this.tableBounce(pan, s, normX, normZ);
   }
-  net(pan, strength) {
+  net(pan, strength, tang = 0) {
     const P = CONFIG_AUDIO.sfx.red;   // r59: la fila MANDA
     const s = Math.max(P.piso, Math.min(1, Number.isFinite(strength) ? strength : 0.5));
-    // r62: muestra real de la tela — thud amortiguado con vaín de trama
-    if (this._playReal('red', pan, P.nivel * s,
-        this._sfxRate(s, P.tonoMin, P.tonoMax))) return;
-    this.playOsc(210, 150, 0.1, 'sine', 0.35, pan);
-    this.playNoise(0.06, 420, 1, 0.25, pan, 'lowpass');
+    // BLOC1 · PARTE 3.2 · roce tangencial vs golpe seco: el ROCE (tang alta)
+    // alarga la resonancia y la apaga (tela que se desliza, capa de ruido
+    // bandpass suave); el SECO queda corto y vivo. tang ∈ [0,1] lo calcula
+    // c12 con la medida de c05 (tangNet/(tangNet+impactZ), roce suave ≥ 0.65).
+    const tz = Number.isFinite(tang) ? Math.min(1, Math.max(0, tang)) : 0;
+    const roce = tz > 0.5;
+    if (this._playReal('red', pan, P.nivel * s * (roce ? 0.85 : 1),
+        this._sfxRate(s, P.tonoMin, P.tonoMax) * (1 - 0.2 * tz))) {
+      if (roce) this.playNoise(0.09, 620, 0.9, 0.06 + 0.06 * tz, pan, 'bandpass');
+      return;
+    }
+    this.playOsc(210 * (1 - 0.18 * tz), 150 * (1 - 0.18 * tz), 0.1 + 0.05 * tz,
+      'sine', 0.35 * (1 - 0.25 * tz), pan);
+    this.playNoise(0.06 + 0.04 * tz, 420 + 300 * tz, 1, 0.25 * (1 - 0.3 * tz), pan, 'lowpass');
+    if (roce) this.playNoise(0.09, 620, 0.9, 0.05 + 0.06 * tz, pan, 'bandpass');
   }
   thud(pan, strength) {
     const P = CONFIG_AUDIO.sfx.suelo;   // r59: la fila MANDA
@@ -1292,6 +1327,42 @@ export class GameAudio {
   serve() { this.playNoise(0.14, 650, 0.8, 0.16, 0); }
   /** Pitido corto del punto muerto del saque (señal para golpear). */
   tick() { this.playOsc(1320, 1150, 0.05, 'sine', 0.22, 0); }
+
+  /** BLOC1 · PARTE 3.3 · SWISH de pala en swings rápidos: soplido corto de
+   *  AIRE FILTRADO (bandpass suave con barrido ascendente-descendente) que
+   *  firma la aceleración de muñeca/brazo. k ∈ [0,1] = intensidad sobre el
+   *  umbral (6.5 m/s en c12); el antirrebote (≥ 140 ms) lo guarda c12 con
+   *  _swishT — aquí sólo suena. Sutil: aire, no disparo (0.045–0.12 gain). */
+  swish(pan, k = 0.5) {
+    try {
+      this.kick();
+      if (!this.ctx || !this.noiseBuffer) return;
+      const dest = this.panNode(pan);
+      if (!dest) return;
+      const t = this.ctx.currentTime;
+      const dur = 0.16 + 0.06 * k;
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.1;
+      bp.frequency.setValueAtTime(500 + 300 * k, t);
+      bp.frequency.exponentialRampToValueAtTime(1600 + 900 * k, t + dur * 0.55);
+      bp.frequency.exponentialRampToValueAtTime(500, t + dur);
+      const g = this.ctx.createGain();
+      const gv = 0.045 + 0.075 * k;
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.exponentialRampToValueAtTime(gv, t + 0.035);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(bp); bp.connect(g); g.connect(dest);
+      src.start(t); src.stop(t + dur + 0.02);
+      src.onended = () => {
+        try { src.disconnect(); } catch (e) { /* */ }
+        try { bp.disconnect(); } catch (e) { /* */ }
+        try { g.disconnect(); } catch (e) { /* */ }
+      };
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
 
   /* ---------- SFX DE PERSONALIDAD DEL RIVAL (ARCADE) ----------
    * Cada estado del personaje del campeonato tiene su propia voz.

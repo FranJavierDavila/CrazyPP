@@ -411,11 +411,43 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
     eEff = ePad * bounceK;
   }
 
+  // BLOC1 · PARTE 0 — CIERRE DE CUELLO (spec del dueño): la ZONA CENTRAL
+  // del mango/cuello (onHandle, hitPart ≠ 0) con impacto LENTO deja de dar
+  // el «empujoncito». Disparador operativo: onHandle && impactSpeed < 1.2
+  // (aclaración del punto 1 de la spec — el umbral RELATIVO ya cubre el
+  // caso pala lenta del encabezado, y una bola VIVA sobre el mango sigue
+  // botando como exige el arnés REST test 4). Sólo en la pala del JUGADOR
+  // CALIBRADA (G): la IA y el camino legado quedan byte a byte (golden).
+  //  · eEff = 0: el rebote elástico muere (la normal del cuello ya no
+  //    catapulta la bola hacia arriba);
+  //  · SIN exitFloor (ya lo era: el suelo es sólo de golpes de cara), SIN
+  //    edgeJitter (estructuralmente imposible aquí: el jitter exige
+  //    impactSpeed > 1.5), SIN imán/imanAim (gate más abajo) y SIN impulso
+  //    de lanzamiento/despegue;
+  //  · SOLO amortiguación: freno tangencial suave tras la reflexión.
+  const handleSoft = !!(G && onHandle && impactSpeed < 1.2);
+  if (handleSoft) eEff = 0;
+
   // Reflexión física EXACTA contra la superficie real (tmpSurf ya lleva
   // v_grip + ω × r_contacto: el empuje de la mano y el giro de la muñeca
   // entran por la puerta física — el bloque padN «con cuerpo» de r113
   // sobraba y se retira con la misma energía que aportaba).
   ball.vel.addScaledVector(tmpN, -(1 + eEff) * vRelN);
+
+  // BLOC1 · PARTE 0 · AMORTIGUACIÓN LIMPIA del cuello: con eEff = 0 la
+  // componente normal ya no rebota; el roce tangencial pierde parte de su
+  // velocidad relativa (freno suave, JAMÁS se invierte: el freno nunca
+  // cambia el signo del deslizamiento) — la bola se frena deslizando sobre
+  // el mango sin saltos hacia arriba ni salida lanzada. Cero allocations:
+  // tmpT es el temporal preasignado del módulo.
+  if (handleSoft) {
+    tmpT.copy(relVel).addScaledVector(tmpN, -vRelN);
+    const slipSoft = tmpT.length();
+    if (slipSoft > 1e-4) {
+      const freno = Math.min(slipSoft * 0.45, slipSoft);
+      ball.vel.addScaledVector(tmpT, -freno / slipSoft);
+    }
+  }
 
   // v3.0.5 P1: bamboleo del canto — golpes cerca del borde dispersan.
   // REST2 · escalado por ENERGÍA del impacto: sólo con impacto > 1.5 m/s y
@@ -668,7 +700,7 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // −0,4): el saque propio y los tiros hacia atrás son juego normal.
   // Simuladores y golden jamás lo ven (ventana apagada — patrón r56).
   if (pad.ppImanAim && pad.who === 'player' && !pad.serveFlight &&
-      pad.intercambio !== false &&
+      pad.intercambio !== false && !handleSoft &&
       ball.vel.z < (DIMS.imanAimVzMin || -0.4)) {
     const tz0 = DIMS.tableCenterZ -
       DIMS.tableHalfLength * (DIMS.imanAimProfundidad || 0.62);
@@ -732,7 +764,13 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   //  · cooldown — enfriamiento de EVENTO/ÁRBITRO: si ya estaba vivo, este
   //    toque es soft y NO renueva la regla (ruleBlocked). El bloqueo físico
   //    y el enfriamiento del árbitro ya no se pisan.
-  pad.physLockT = (onHandle || !isFaceHit) ? 0.035 : 0.010;
+  // BLOC1 · PARTE 0 · el contacto SOSTENIDO del cuello (handleSoft: la bola
+  // ya no sale despedida, se APOYA contra el mango) usa la ventana CORTA de
+  // la cara (10 ms): con los 35 ms del mango la bola caería en libertad
+  // 2-3 subpasos (≈ 6 mm de hundimiento por ciclo — hormigueo visible).
+  // Con 10 ms el ciclo de apoyo es ≈ 0.5 mm: resting liso contra el cuello.
+  // Los golpes VIVOS de mango/canto (≥ 1.2 m/s) conservan su 35 ms intacto.
+  pad.physLockT = handleSoft ? 0.010 : (onHandle || !isFaceHit) ? 0.035 : 0.010;
   pad.backFaceLockT = (isFaceHit && !onHandle && impactSpeed >= 1.5) ? 0.22 : 0.05;
   pad.lastFaceSide = isFaceHit ? faceSide : 0;
   const ruleBlocked = pad.cooldown > 0;
@@ -976,18 +1014,22 @@ function collideNet(ball, prevZ, prev, events) {
   // vel.z (antes el evento reportaba |vel.z| POST-rebote: un roce suave
   // sonaba/háptica como un cruce fuerte)
   const impactZ = Math.abs(vel.z);
+  // BLOC1 · PARTE 3.2 · el roce de la red lleva TAMBIÉN su componente
+  // tangencial medida en el MISMO instante que impactZ (antes de tocar
+  // vel) — c03 modula la resonancia corta de la tela (roce vs seco).
+  const tangNet = Math.hypot(vel.x, vel.y);
   if (yC < DIMS.netTopY) {
     pos.z = nz + Math.sign(from) * (DIMS.ballRadius + 0.004);
     vel.z *= -0.18;
     vel.x *= 0.55;
     vel.y *= 0.75;
     spin.multiplyScalar(0.4);
-    events.push({ type: 'net', speed: impactZ, pos: pos.clone() });
+    events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
   } else {
     vel.z *= 0.35;
     vel.y *= 0.4;
     spin.multiplyScalar(0.5);
-    events.push({ type: 'net', speed: impactZ, pos: pos.clone() });
+    events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
   }
 }
 

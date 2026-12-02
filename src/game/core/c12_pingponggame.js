@@ -725,8 +725,9 @@ export class PingPongGame {
     this.shadowCatcher.visible = false;
     this.rig.add(this.shadowCatcher);
 
-    const { mesh, trail, trailUpdate } = createBall();
+    const { mesh, trail, trailUpdate, spinAro } = createBall();
     this.ballMesh = mesh;
+    this._spinAro = spinAro || null;   // BLOC1 · PARTE 1: aro de spin (hijo único precreado)
     this.trailUpdate = trailUpdate;
     this.trailObj = trail;
     trail.visible = this.showTrail !== false;   // v2.18: interruptor de estela
@@ -21746,6 +21747,29 @@ export class PingPongGame {
         // y los puntos muertos son JUEGO NORMAL: sin brush ×2 ni marca).
         ps.intercambio = this.rules.state === 'rally';
       }
+      // BLOC1 · PARTE 3.3 · SWISH DE PALA en swings rápidos: la punta de la
+      // pala (v_grip + ω × r hoja con bladeCenterUp) superando 6.5 m/s SIN
+      // golpe en ese instante (cooldown/physLockT vivos ⇒ silencio) dispara
+      // un soplido corto de aire filtrado (c03.swish, bandpass suave) con
+      // antirrebote de 140 ms (_swishT) — sensación física de aceleración de
+      // muñeca/brazo. Cero allocations: dos Vector3 preasignados de módulo.
+      {
+        const psSw = this.controllerPaddles[this.paddleHand];
+        if (this._swishT > 0) this._swishT -= dtFis;
+        if (psSw && psSw.active && !this.calib &&
+            !(psSw.cooldown > 0) && !(psSw.physLockT > 0)) {
+          _swishTip.copy(psSw.up).multiplyScalar(DIMS.bladeCenterUp);
+          _swishVel.copy(psSw.omega).cross(_swishTip).add(psSw.vel);
+          const tipSp = _swishVel.length();
+          if (tipSp > 6.5 && !(this._swishT > 0)) {
+            this._swishT = 0.14;
+            try {
+              this.audio.swish(THREE.MathUtils.clamp(psSw.pos.x / 2.5, -1, 1),
+                Math.min(1, (tipSp - 6.5) / 5));
+            } catch (eSw) { /* el audio NUNCA rompe el bucle */ }
+          }
+        }
+      }
     }
 
     // 2) IA(s) — en online el rival es humano y llega por red (v2.19)
@@ -23206,8 +23230,32 @@ export class PingPongGame {
     // rodar sobre la goma ahora SE VE girar la textura.
     if (wMag > 1e-4) {
       _ballSpinAxis.copy(spin).divideScalar(wMag);
-      _ballSpinQ.setFromAxisAngle(_ballSpinAxis, wMag * dt);
+      // BLOC1 · PARTE 1 · tope angular por frame (π·0.65): en tirones de dt
+      // la rotación discreta ya no da saltos erráticos (giro acotado).
+      _ballSpinQ.setFromAxisAngle(_ballSpinAxis, Math.min(wMag * dt, Math.PI * 0.65));
       m.quaternion.premultiply(_ballSpinQ).normalize();
+      // BLOC1 · PARTE 1 · INDICADOR DE GIRO DE ALTA VELOCIDAD: con wMag >
+      // 22 rad/s la textura supera el muestreo estroboscópico del casco
+      // (efecto rueda de carro) — el ÚNICO hijo precreado 'ppSpinAro'
+      // (c07/createBall, UN material) aparece alineado con el eje REAL del
+      // spin: opacidad y ancho ∝ clamp((wMag − 22)/55, 0, 0.75). El jugador
+      // lee la orientación del eje (top/back/side) de un vistazo. Cero
+      // allocations: la alineación mundo compensa la rotación acumulada del
+      // padre con dos cuaterniones preasignados (_spinAroAlign/_spinAroQ).
+      const aroS = this._spinAro;
+      if (aroS) {
+        const kAro = wMag > 22 ? Math.min((wMag - 22) / 55, 1) * 0.75 : 0;
+        if (kAro > 0.004) {
+          _spinAroAlign.setFromUnitVectors(_ringZ, _ballSpinAxis);
+          _spinAroQ.copy(m.quaternion).invert().multiply(_spinAroAlign);
+          aroS.quaternion.copy(_spinAroQ);
+          aroS.material.opacity = kAro;
+          aroS.scale.set(1, 1, 1 + kAro * 0.9);   // banda que se ensancha
+          aroS.visible = true;
+        } else if (aroS.visible) aroS.visible = false;
+      }
+    } else if (this._spinAro && this._spinAro.visible) {
+      this._spinAro.visible = false;
     }
     // Saturno: el aro viaja con la bola (es parte del objeto — el planeta
     // gira y SU aro con él). Cero compensación: código 100 % cosmético.
@@ -24045,15 +24093,34 @@ export class PingPongGame {
       if (this.blob) this.blob.visible = false;
       return;
     }
+    // BLOC1 · PARTE 2 — SOMBRA DE CONTACTO DINÁMICA SOBRE LA MESA: la
+    // mancha vive SÓLO sobre el tablero (±0.12 m de margen horizontal,
+    // 0 ≤ h ≤ 0.65 m con h = ball.y − tableTopY); fuera de ese rango se
+    // oculta a cero SIN residuos. Curva de nitidez al bajar h de 0.18 a 0:
+    // radio más pequeño, más opacidad y borde más definido (uSharp del
+    // único material shader del blob) — referencia táctil-visual del
+    // instante exacto del bote. Cero allocations: sólo writes de uniform,
+    // position y scale.
     const b = this.ball.pos;
-    const over =
-      Math.abs(b.x) < DIMS.tableHalfWidth + 0.06 &&
-      Math.abs(b.z - DIMS.tableCenterZ) < DIMS.tableHalfLength + 0.06;
-    const gy = over ? DIMS.tableTopY : 0;
-    this.blob.position.set(b.x, gy + 0.004, b.z);
-    const hgt = Math.max(0, b.y - gy);
-    this.blob.scale.setScalar(THREE.MathUtils.clamp(1.15 - hgt * 0.45, 0.25, 1.15));
-    this.blob.material.opacity = THREE.MathUtils.clamp(0.34 - hgt * 0.12, 0.04, 0.34);
+    const h = b.y - DIMS.tableTopY;
+    const fueraXZ = Math.abs(b.x) > DIMS.tableHalfWidth + 0.12 ||
+      Math.abs(b.z - DIMS.tableCenterZ) > DIMS.tableHalfLength + 0.12;
+    if (h < 0 || h > 0.65 || fueraXZ) {
+      if (this.blob && this.blob.visible) this.blob.visible = false;
+      return;
+    }
+    this.blob.visible = true;
+    this.blob.position.set(b.x, DIMS.tableTopY + 0.004, b.z);
+    const cerca = THREE.MathUtils.clamp(1 - h / 0.18, 0, 1);
+    const cercaS = cerca * cerca * (3 - 2 * cerca);       // smoothstep
+    // desvanecido pop-free hacia el techo del rango (0.55→0.65 m)
+    const techo = h > 0.55 ? (0.65 - h) / 0.10 : 1;
+    const base = THREE.MathUtils.clamp(1.15 - h * 0.45, 0.25, 1.15);
+    this.blob.scale.setScalar(base * (1 - 0.45 * cercaS));
+    const opBase = THREE.MathUtils.clamp(0.34 - h * 0.12, 0.04, 0.34);
+    const u = this.blob.material.uniforms;
+    u.uOpacity.value = opBase * (0.55 + 0.45 * cercaS) * Math.max(0, techo);
+    u.uSharp.value = cercaS;
   }
 
   flashMarker(pos) {
@@ -24974,10 +25041,16 @@ export class PingPongGame {
             // r62: el CANTO suena a CANTO («ping» metálico con cola — e.edge
             // lo marca c05); el bote llano sigue su «pock» real con tono por
             // velocidad. Mismo anti-spam de 60 ms para ambos.
+            // BLOC1 · PARTE 3.1 · resonancia modal por posición (x, z):
+            // centro grave/pleno, bordes y esquinas brillantes/secas —
+            // normX/normZ ∈ [0,1] medidos contra las dimensiones reales.
+            const nxM = THREE.MathUtils.clamp(Math.abs(e.pos.x) / DIMS.tableHalfWidth, 0, 1);
+            const nzM = THREE.MathUtils.clamp(
+              Math.abs(e.pos.z - DIMS.tableCenterZ) / DIMS.tableHalfLength, 0, 1);
             if (e.edge) {
-              this.audio.tableEdge(pan, Math.min(1, 0.45 + e.speed / 8));
+              this.audio.tableEdge(pan, Math.min(1, 0.45 + e.speed / 8), nxM, nzM);
             } else {
-              this.audio.tableBounce(pan, Math.min(1, e.speed / 6));
+              this.audio.tableBounce(pan, Math.min(1, e.speed / 6), nxM, nzM);
             }
             const s6 = Math.min(1, e.speed / 6);
             if (this.renderer.xr.isPresenting) {
@@ -25027,14 +25100,24 @@ export class PingPongGame {
             try { this.audio.playOsc(fr[0], fr[1], 0.16, 'sawtooth', 0.2, 0); } catch (eB2) { /* */ }
           }
           break;
-        case 'net':
+        case 'net': {
           // r62: la tela responde a la velocidad del golpe (tono por impacto)
-          this.audio.net(pan, Math.min(1, (e.speed || 0.8) / 5));
+          // BLOC1 · PARTE 3.2 · roce tangencial vs golpe seco: c05 mide la
+          // tangencial (tangNet = |vx,vz|... hypot de vx/vy) en el MISMO
+          // instante que impactZ; el roce suave (speed < 1.2 m/s) también
+          // canta como roce — la resonancia corta de la red se modula en c03.
+          // Evento remoto (c09 'N') sin tang: golpe seco de siempre.
+          const spN = e.speed || 0;
+          const tgN = Number.isFinite(e.tang) ? Math.max(0, e.tang) : 0;
+          const tangR = (spN + tgN) > 1e-4 ? tgN / (spN + tgN) : 0;
+          this.audio.net(pan, Math.min(1, spN / 5),
+            spN < 1.2 ? Math.max(tangR, 0.65) : tangR);
           // M1 · r106: el roce de la malla SE SIENTE — vibración breve y
           // sutil (los eventos de red son raros: sin riesgo de ametralladora).
           if (this.renderer.xr.isPresenting) this.haptic(this.paddleHand, 0.15, 45);
           this.audio.ohh();   // el público reacciona a la red
           break;
+        }
         case 'floor':
           this.audio.thud(pan, Math.min(1, e.speed / 5));
           break;
@@ -25229,6 +25312,13 @@ const BOLA_SPIN_AX = new THREE.Vector3();
  * visual (cuaternión exacto 1:1 físico, cero asignaciones por frame). */
 const _ballSpinAxis = new THREE.Vector3();
 const _ballSpinQ = new THREE.Quaternion();
+// BLOC1 · PARTE 1/3 · temporales preasignados del tick (CERO allocations
+// por frame: el contrato del bucle caliente se mantiene)
+const _ringZ = new THREE.Vector3(0, 0, 1);        // eje local del toro del aro de spin
+const _spinAroAlign = new THREE.Quaternion();     // alineación mundo del aro al eje de spin
+const _spinAroQ = new THREE.Quaternion();         // compensación de la rotación acumulada del padre
+const _swishTip = new THREE.Vector3();            // brazo de la punta de la pala (up·bladeCenterUp)
+const _swishVel = new THREE.Vector3();            // velocidad de la punta (v_grip + ω × r)
 /* v3.7.5-PAD1 · scratch de la POSE FÍSICA del mount (pose real del grupo
  * visual de la pala, convertida a espacio rig — cero asignaciones). */
 const _ppMountP = new THREE.Vector3();

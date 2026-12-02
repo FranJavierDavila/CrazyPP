@@ -60,7 +60,7 @@ export const CCD_TUNE = {
   bladeHalfT: 0.004,      // semigrosor de la hoja (m) — el VISOR dibuja halfT 0.004
   hanY0: -0.21,           // cápsula del mango (frame centro-de-hoja): y inicial
   hanY1: -0.07,           // y final (el agarre vive a -0.14: banda ly ∈ (-0.26,-0.02))
-  hanR: 0.05,             // radio del mango (banda |lx| < 0.05 del detector antiguo)
+  hanR: 0.020,            // radio real del mango (~4 cm diámetro, antes 0.05)
   eps: 1e-5,              // 0.01 mm: umbral de contacto del barrido
   maxIter: 32,            // iteraciones máximas del avance conservador
   glaze: 2e-4,            // tras maxIter, rasante < 0.2 mm cuenta como contacto
@@ -209,6 +209,18 @@ export function bladeNormalLocal(x, y, z, R, hT, n) {
   } else {                                         // cara
     n.set(0, 0, sz);
   }
+  return n;
+}
+
+/* Normal LOCAL del SDF de la cápsula vertical del mango (gradiente analítico):
+ * cara lateral (perpendicular al eje desde el punto más cercano) o tapa.
+ * Se escribe en el Vector3 `n` (CERO asignaciones). */
+export function capsuleNormalLocal(x, y, z, y0, y1, n) {
+  const cy = y < y0 ? y0 : y > y1 ? y1 : y;
+  const dx = x, dy = y - cy, dz = z;
+  const len = Math.hypot(dx, dy, dz);
+  if (len > 1e-9) n.set(dx / len, dy / len, dz / len);
+  else n.set(0, 0, 1);
   return n;
 }
 

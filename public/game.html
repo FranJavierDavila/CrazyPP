@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.2-NETAAA</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.3-REST1</span>
     </div>
   </main>
 
@@ -3980,7 +3980,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.7.2-NETAAA';
+  const VERSION = '3.7.3-REST1';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -8760,7 +8760,7 @@ const CCD_TUNE = {
   bladeHalfT: 0.004,      // semigrosor de la hoja (m) — el VISOR dibuja halfT 0.004
   hanY0: -0.21,           // cápsula del mango (frame centro-de-hoja): y inicial
   hanY1: -0.07,           // y final (el agarre vive a -0.14: banda ly ∈ (-0.26,-0.02))
-  hanR: 0.05,             // radio del mango (banda |lx| < 0.05 del detector antiguo)
+  hanR: 0.020,            // radio real del mango (~4 cm diámetro, antes 0.05)
   eps: 1e-5,              // 0.01 mm: umbral de contacto del barrido
   maxIter: 32,            // iteraciones máximas del avance conservador
   glaze: 2e-4,            // tras maxIter, rasante < 0.2 mm cuenta como contacto
@@ -8909,6 +8909,18 @@ function bladeNormalLocal(x, y, z, R, hT, n) {
   } else {                                         // cara
     n.set(0, 0, sz);
   }
+  return n;
+}
+
+/* Normal LOCAL del SDF de la cápsula vertical del mango (gradiente analítico):
+ * cara lateral (perpendicular al eje desde el punto más cercano) o tapa.
+ * Se escribe en el Vector3 `n` (CERO asignaciones). */
+function capsuleNormalLocal(x, y, z, y0, y1, n) {
+  const cy = y < y0 ? y0 : y > y1 ? y1 : y;
+  const dx = x, dy = y - cy, dz = z;
+  const len = Math.hypot(dx, dy, dz);
+  if (len > 1e-9) n.set(dx / len, dy / len, dz / len);
+  else n.set(0, 0, 1);
   return n;
 }
 
@@ -9403,7 +9415,17 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   tmpSurf.copy(pad.omega).cross(tmpR).add(pad.vel);
 
   relVel.copy(ball.vel).sub(tmpSurf);
-  if (onHandle || Math.abs(lhz) >= hT + rB * CCD_TUNE.faceK) {
+  // REST1 · normal REAL de contacto: el mango usa el gradiente analítico de
+  // SU cápsula (antes la normal de cara de la hoja — la cápsula fingía ser un
+  // muro plano y las bolas rasantes rebotaban en direcciones inventadas);
+  // canto de hoja = normal SDF; cara = normal de cara firmada por posición.
+  if (onHandle) {
+    capsuleNormalLocal(lx, dyy, lhz, CCD_TUNE.hanY0, CCD_TUNE.hanY1, ccdNL);
+    tmpN.set(0, 0, 0)
+      .addScaledVector(ipRight, ccdNL.x)
+      .addScaledVector(ipUp, ccdNL.y)
+      .addScaledVector(ipNormal, ccdNL.z);
+  } else if (Math.abs(lhz) >= hT + rB * CCD_TUNE.faceK) {
     tmpN.copy(ipNormal);
     if (lhz < 0) tmpN.negate();
   } else {
@@ -9437,28 +9459,25 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // da el toque suave — antes el secuestro de reposo se lo quedaba MUDO
   // (por debajo de restEventMin ni evento ni árbitro: «golpear la bola por
   // debajo de la altura de la mesa falla»).
+  // REST1 · Contacto de reposo (solo bola realmente lenta sobre cara superior
+  // dentro de la hoja): la captura exige normal DE CARA SUPERIOR (tmpN.y > 0.35
+  // — una bola rasante que roza el canto lateral ya no se secuestra), punto de
+  // contacto dentro del disco útil (restBladeLim) y relVel lenta TOTAL (no sólo
+  // la componente normal: una bola viva en diagonal entra por la vía de golpe).
+  const restBladeLim = DIMS.bladeRadius - DIMS.ballRadius * 0.25;
   if (pad.who === 'player' && !pad.serveFlight && !onHandle &&
       !ball.__ghost &&                       // r144 · H6: la bola del RIVAL no se captura en reposo — mi pala quieta la MUTEABA (restTouch no lo consume nadie) y la mutaba mientras la autoridad del rival seguía volando → desync visual y disputas en cada dejada lenta
+      tmpN.y > 0.35 &&                       // REST1: sólo cara superior mirando arriba
       Math.abs(lhz) >= hT &&
+      (lx * lx + dyy * dyy) <= restBladeLim * restBladeLim &&
       -vRelN <= DIMS.paddleRestSpeed &&
+      relVel.lengthSq() <= 0.65 * 0.65 &&    // REST1: bola realmente quieta (no rasante viva)
       pad.vel.lengthSq() <= SERVE_TUNE.restPadSpeed * SERVE_TUNE.restPadSpeed) {
-    // proyección a la cara (mismo patrón que la colocación del golpe)
-    ball.pos.copy(padPos).addScaledVector(tmpN, rB + 0.001)
+    // Colocar estrictamente fuera del semigrosor de la hoja (hT + rB + 1 mm)
+    ball.pos.copy(padPos).addScaledVector(tmpN, hT + rB + 0.001)
       .addScaledVector(ipRight, lx).addScaledVector(ipUp, ly);
     // anular la aproximación normal (la bola comparte la normal de la pala)
     ball.vel.addScaledVector(tmpN, -vRelN);
-    // fricción tangencial + acople de giro (rueda en vez de vibrar)
-    relVel.copy(ball.vel).sub(pad.vel);
-    relVel.addScaledVector(tmpN, -relVel.dot(tmpN));      // tangencial relativa
-    const slipR = relVel.length();
-    if (slipR > 1e-4) {
-      let dvR = slipR * DIMS.paddleRestFric;
-      if (dvR > slipR) dvR = slipR;
-      relVel.setLength(-dvR);
-      ball.vel.add(relVel);
-      // Δω = −(3/2r)·(N × Δv): el mismo acople cascarón del bote (FIS1)
-      ball.spin.addScaledVector(tmpD.copy(tmpN).cross(relVel), -1.5 / DIMS.ballRadius);
-    }
     const nuevo = ball.__ppRestIdx !== pad.index ||
       (ball.__ppRestT === undefined) || ball.__ppRestT > DIMS.paddleRestDrop;
     ball.__ppRestIdx = pad.index;
@@ -9466,6 +9485,15 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
     ball.__ppRestLx = lx;
     ball.__ppRestDy = dyy;
     ball.__ppRestT = 0;
+    // REST1 · memoria del APOYO para la rodadura/despegue newtoniano:
+    // velocidad normal de la superficie (detección de despegue) y su pico
+    // (lanzar con la velocidad real acumulada), más la velocidad tangencial
+    // de la superficie (inercia 2/5 de la esfera hueca).
+    ball.__ppRestVN = tmpSurf.dot(tmpN);
+    ball.__ppRestPeakVN = ball.__ppRestVN;
+    ball.__ppRestSx = tmpSurf.x;
+    ball.__ppRestSy = tmpSurf.y;
+    ball.__ppRestSz = tmpSurf.z;
     if (nuevo) {
       ball.__ppRestPush = 0;   // r86 P0-4: apoyo NUEVO = compresión a cero
       events.push({ type: 'restTouch', speed: -vRelN, pos: crossPoint.clone() });
@@ -9680,13 +9708,25 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // y con CUALQUIER golpe honesto — jamás sobrevive a los 10 s.
   if (eMul <= 1 && ball.ppEfecto) ball.ppEfecto = false;
 
-  // Colocar la bola sobre la cara de contacto
-  const front = DIMS.ballRadius + 0.002;
-  ball.pos
-    .copy(padPos)
-    .addScaledVector(tmpN, front)
-    .addScaledVector(ipRight, lx)
-    .addScaledVector(ipUp, ly);
+  // REST1 · Colocar bola fuera de la superficie de contacto: en el mango la
+  // cápsula REAL (hanR + rB + 3 mm a lo largo de su normal analítica) — antes
+  // la bola quedaba DENTRO de la cápsula y el barrido la recapturaba cada
+  // frame (la trampa del mango). En la hoja, colocación de siempre INTACTA
+  // (front = rB + 0.002 — el golden de rallyes manda).
+  if (onHandle) {
+    const cy = Math.max(CCD_TUNE.hanY0, Math.min(CCD_TUNE.hanY1, dyy));
+    ball.pos
+      .copy(padPos)
+      .addScaledVector(ipUp, DIMS.bladeCenterUp + cy)
+      .addScaledVector(tmpN, CCD_TUNE.hanR + DIMS.ballRadius + 0.003);
+  } else {
+    const front = DIMS.ballRadius + 0.002;
+    ball.pos
+      .copy(padPos)
+      .addScaledVector(tmpN, front)
+      .addScaledVector(ipRight, lx)
+      .addScaledVector(ipUp, ly);
+  }
   // r100 · un GOLPE rompe cualquier apoyo previo (el transporte r100 en
   // stepPhysics jamás persigue una bola ya golpeada)
   ball.__ppRestIdx = -1;
@@ -9752,7 +9792,13 @@ function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // el rival seguía simulando la bola sin mi toque (divergencia garantizada
   // del fantasma y claims de lados opuestos). El flag soft deja el nivel
   // sensorial en manos de quien lo consume.
-  pad.cooldown = DIMS.paddleHitCooldown;
+  // REST1 · Cooldown escalado: completo (0.24 s) en golpes de rally
+  // (>= 2.5 m/s) y toques de mango; reducido proporcionalmente en toques
+  // suaves de peloteo para que levantar la pala tras un bote bajo JAMÁS
+  // atraviese la bola (el cooldown largo era la ventana del túnel).
+  pad.cooldown = (onHandle || impactSpeed >= 2.5)
+    ? DIMS.paddleHitCooldown
+    : Math.max(0.045, DIMS.paddleHitCooldown * (impactSpeed / 2.5));
   // FIS2 · el evento lleva offC (punto dulce 0 = centro, 1 = canto) para
   // la firma háptica; speed = impactSpeed (mismo valor, nombre del spec)
   events.push({ type: 'paddle', who: pad.who, speed: impactSpeed, offC,
@@ -10117,163 +10163,175 @@ const _rsOff = new THREE.Vector3();
 
 function stepPhysics(dt, ball, paddles, events, extra) {
   /* ================================================================
-   * r100 · TRANSPORTE DEL APOYO (bloque complementario del contacto de
-   * reposo en collidePaddleSweep). La bola apoyada en la pala del jugador
-   * VIAJA con ella mientras el gesto sea suave: posición re-proyectada a la
-   * cara con la pose del frame nuevo (punto local conservado), gravedad
-   * tangencial con fricción estática (pala plana = bola quieta; pala
-   * inclinada = la bola rueda cuesta abajo) y rodadura del cascarón. Al
-   * acelerar la pala (swing, > paddleRestCarry) el apoyo se SUELTA y el
-   * barrido CCD del subpaso decide el golpe natural — nunca atraviesa.
-   * Despegues: pala rápida, bola deslizada fuera del disco, edad sin
-   * re-confirmar > paddleRestDrop o pala ausente (auto-limpieza).        */
+   * REST1 · FÍSICA DEL APOYO REESCRITA (rodadura real + despegue
+   * newtoniano). La bola apoyada en la pala del jugador ya no es un
+   * glue soldado: es una ESFERA HUECA (I = 2/3·m·r²) rodando sobre la
+   * cara — acelera cuesta abajo con a_t = (3/5)·g_t + (2/5)·a_surf,t
+   * (rueda desde cualquier inclinación sutil, sin girar clavada en el
+   * sitio), cabalga la cara mientras ésta la empuja (aceleración
+   * ascendente = acompañamiento) y DESPEGA NEWTONIANAMENTE cuando la
+   * superficie deja de sostenerla (deceleración / pala vertical o boca
+   * abajo): conserva su velocidad pico real y sale DELANTE de la cara
+   * actual — nunca la atraviesa y el cooldown corto (40 ms) evita el
+   * secuestro inverso. Mientras rueda, los subpasos de vuelo NO
+   * ejecutan (el barrido CCD la re-capturaría n veces por frame
+   * aplastando su rodadura): guardia _restPinned con drenaje de
+   * cooldown/gracia y extra(). Despegues: pala ausente/glitch,
+   * rodó fuera del disco, suelo/mesa bajo la bola.
+   * Cero asignaciones: reutiliza los tmps _rs* de siempre.            */
+  let _restPinned = false;
   if (ball.__ppRestIdx >= 0) {
     let rp = null;
     for (const p of paddles) if (p && p.index === ball.__ppRestIdx) { rp = p; break; }
-    ball.__ppRestT = (ball.__ppRestT || 0) + dt;
-    if (!rp || !rp.active || rp.who !== 'player' ||
-        ball.__ppRestT > DIMS.paddleRestDrop) {
-      ball.__ppRestIdx = -1;                       // despegue PASIVO: física normal
-      ball.__ppRestPush = 0;                       // r86 P0-4: compresión fuera
-    } else if (rp.vel.lengthSq() > DIMS.paddleRestCarry * DIMS.paddleRestCarry) {
-      /* ==============================================================
-       * r103 · GOLPE DESDE EL APOYO (bug del dueño: «con la bola parada
-       * en la pala, un impulso rápido no la lanza — la atraviesa»). El
-       * swing supera el carry ⇒ el contacto YA ES UN GOLPE. Antes el
-       * despegue rápido soltaba la bola DONDE ESTABA: con la pose del
-       * swing ya adelantada, la hoja la cruzaba sin registrar nada y el
-       * barrido la veía detrás, en fuga. Ahora la bola se RE-PROYECTA
-       * al frente de la cara ACTUAL (viaja pegada a ella, como venía
-       * haciendo el glue) y se LANZA EN LA DIRECCIÓN DEL IMPULSO:
-       * velocidad de la pala (KF §7.2, sin lag) + empuje normal de la
-       * cara — el mismo formato del despegue por empuje. Con evento
-       * 'paddle' el árbitro CUENTA el golpe y el cooldown evita dobles. */
-      _rsN.copy(rp.normal).multiplyScalar(ball.__ppRestSide || 1);
-      ball.pos.copy(rp.pos).addScaledVector(rp.up, DIMS.bladeCenterUp)
-        .addScaledVector(rp.right, ball.__ppRestLx || 0)
-        .addScaledVector(rp.up, ball.__ppRestDy || 0)
-        .addScaledVector(_rsN, DIMS.ballRadius + 0.001);
-      const pushV = Math.max(0, rp.velInst.dot(_rsN));
-      const exit = Math.min(
-        Math.max(pushV * DIMS.paddleRestPushOut, DIMS.paddleRestPushMin),
-        DIMS.minExitSpeed * 0.8);
-      ball.vel.copy(rp.vel).addScaledVector(_rsN, exit);
+    if (!rp || !rp.active || rp.who !== 'player' || rp.glitchT > 0) {
       ball.__ppRestIdx = -1;
       ball.__ppRestPush = 0;
-      rp.cooldown = DIMS.paddleHitCooldown;
-      events.push({ type: 'paddle', who: rp.who, speed: ball.vel.length(),
-        pos: ball.pos.clone(), paddleIndex: rp.index, imanAim: false });
     } else {
-      ball.__ppMesa = 0;                           // bola en la pala: sin apoyo de mesa
-      _rsN.copy(rp.normal).multiplyScalar(ball.__ppRestSide || 1);  // normal hacia la bola
-      // r86 · P0-4 · EMPUJE SOSTENIDO → DESPEGUE ANALÓGICO: la pala que avanza
-      // hacia la bola apoyada (velInst·normal > 0) acumula COMPRESIÓN con fuga
-      // exponencial (un temblor se disipa; un empuje sostenido llega). Al
-      // superar el hueco, el apoyo se suelta con un golpe SUAVE proporcional a
-      // la velocidad de empuje — el despegue deja de ser el salto binario del
-      // carry y «empujar desde parada» funciona en continuo (queja del dueño).
-      // El evento 'paddle' (formato idéntico al golpe de c05:419) hace que el
-      // árbitro cuente el empuje como el golpe que es.
-      let _restPin = true;
-      {
-        const pushV = Math.max(0, rp.velInst.dot(_rsN));
-        ball.__ppRestPush = (ball.__ppRestPush || 0) * Math.exp(-6 * dt) + pushV * dt;
-        if (ball.__ppRestPush > DIMS.paddleRestPushGap) {
-          const exit = Math.min(
-            Math.max(pushV * DIMS.paddleRestPushOut, DIMS.paddleRestPushMin),
-            DIMS.minExitSpeed * 0.8);
-          ball.__ppRestIdx = -1;
-          ball.__ppRestPush = 0;
-          ball.vel.copy(rp.vel).addScaledVector(_rsN, exit);
-          rp.cooldown = DIMS.paddleHitCooldown;
-          events.push({ type: 'paddle', who: rp.who, speed: exit,
-            pos: ball.pos.clone(), paddleIndex: rp.index, imanAim: false });
-          _restPin = false;                        // bola en física normal ya
-        }
-      }
-      if (_restPin) {
-      /* ============================================================
-       * r103 · §6 REAL · EL APOYO VIVE EN EL MUNDO (bug del dueño:
-       * «inclino la pala y la bola gira pero siempre sobre el mismo
-       * sitio»). Antes el deslizamiento era un vector LOCAL de la pala
-       * que sólo integraba gravedad, y el punto de apoyo (Lx, Dy) via-
-       * jaba pegado a la cara — girar o inclinar la pala rotaba TODO el
-       * conjunto: la bola daba vueltas sin deslizar jamás. Ahora la
-       * bola tiene VELOCIDAD PROPIA (ball.vel persiste) y la cara se
-       * mueve DEBAJO con su velocidad de superficie real: v_pala +
-       * ω_muñeca × r_contacto. El deslizamiento es la DIFERENCIA en el
-       * mundo, con fricción de Coulomb (estática si está pegada, ciné-
-       * tica regularizada si resbala): inclinar desliza cuesta abajo,
-       * girar la muñeca despacio ARRASTRA la bola y rápido la deja
-       * REZAGADA — nunca más soldada al punto local.                */
+      ball.__ppMesa = 0;
+      _rsN.copy(rp.normal).multiplyScalar(ball.__ppRestSide || 1);
       _rsG.set(0, DIMS.gravity, 0);
-      const gn = _rsG.dot(_rsN);                   // componente normal (negativa)
-      const Fn = -gn;                              // fuerza normal por unidad de masa
-      _rsG.addScaledVector(_rsN, -gn);             // gravedad tangencial (cuesta abajo)
-      // superficie de la pala bajo la bola: traslación + giro de muñeca.
-      // r112 (H10 de la auditoría r111): el punto de apoyo vive sobre la
-      // HOJA (__ppRestLx/Dy se capturan respecto al centro de la hoja — la
-      // base de posición en 894 es pos + up·bladeCenterUp), pero rp.vel es
-      // la velocidad del GRIP: la velocidad real del punto de contacto es
-      // grip + ω×(right·rCx + up·(bladeCenterUp + rCy)). Sin el término
-      // up·bladeCenterUp la palanca de muñeca se medía desde el punto
-      // equivocado (~1,1 m/s de error a 8 rad/s) y girar la muñeca despacio
-      // NO arrastraba la bola, contrario a la promesa del bloque r103 §6.
+      const gn = _rsG.dot(_rsN);                    // negativa si la cara mira arriba
+      const Fn = -gn;                               // soporte gravitatorio normal
+      _rsG.addScaledVector(_rsN, -gn);              // gravedad tangencial (cuesta abajo)
+
       const rCx = ball.__ppRestLx || 0, rCy = ball.__ppRestDy || 0;
-      _rsOff.set(0, 0, 0).addScaledVector(rp.right, rCx)
+      _rsOff.set(0, 0, 0)
+        .addScaledVector(rp.right, rCx)
         .addScaledVector(rp.up, DIMS.bladeCenterUp + rCy);
       _rsSurf.copy(rp.vel);
       if (rp.omega && rp.omega.lengthSq() > 1e-8) {
         _rsOm.copy(rp.omega).cross(_rsOff);
         _rsSurf.add(_rsOm);
       }
-      // deslizamiento MUNDO tangencial: bola − superficie de la cara
-      _rsU.copy(ball.vel);
-      _rsU.addScaledVector(_rsN, -_rsU.dot(_rsN));
-      _rsU.sub(_rsSurf);
-      _rsU.addScaledVector(_rsN, -_rsU.dot(_rsN));
-      const uLen = _rsU.length();
-      const gtLen = _rsG.length();
-      if (uLen < 0.02 && gtLen <= DIMS.paddleRestMuS * Fn) {
-        // fricción ESTÁTICA: pegada a la cara — pero el contacto es en el
-        // mundo: girar la muñeca LENTO arrastra la bola con la cara (u≈0)
-        ball.vel.copy(_rsSurf);
-        _rsSlip.set(0, 0, 0);
-      } else {
-        // fricción CINÉTICA regularizada (Coulomb): se opone a u, tope μk·Fn
-        // (μk 0,12 < μs 0,18 — física real: resbalar es más fácil que soltar;
-        // suelo de Fn 0,5: pala vertical casi sin apoyo — la bola cae)
-        const amax = DIMS.paddleRestFricK * Math.max(Fn, 0.5);
-        if (uLen > 1e-9) {
-          const fMag = Math.min(amax, 40 * uLen);
-          ball.vel.addScaledVector(_rsU, -fMag / uLen * dt);
+
+      // Aceleración normal de la superficie de la pala (detección newtoniana de despegue)
+      const vSurfN = _rsSurf.dot(_rsN);
+      const prevVN = (ball.__ppRestVN !== undefined) ? ball.__ppRestVN : vSurfN;
+      const aN = dt > 1e-5 ? (vSurfN - prevVN) / dt : 0;
+      const FnEff = Fn + aN;
+      const prevBallN = ball.vel.dot(_rsN);
+
+      // Delta de velocidad tangencial de la superficie (para inercia 2/5 de esfera hueca)
+      const dsx = _rsSurf.x - (ball.__ppRestSx !== undefined ? ball.__ppRestSx : _rsSurf.x);
+      const dsy = _rsSurf.y - (ball.__ppRestSy !== undefined ? ball.__ppRestSy : _rsSurf.y);
+      const dsz = _rsSurf.z - (ball.__ppRestSz !== undefined ? ball.__ppRestSz : _rsSurf.z);
+      _rsSlip.set(dsx, dsy, dsz);
+      _rsSlip.addScaledVector(_rsN, -_rsSlip.dot(_rsN));
+
+      // ¿La pala se puso vertical/boca abajo o deceleró hacia abajo/arriba dejando despegar la bola?
+      const wantsLiftOff = (Fn <= 0.15) ||
+        (FnEff <= 0 && (prevBallN - vSurfN) > 0.07);
+
+      if (wantsLiftOff) {
+        // DESPEGUE LIMPIO: conserva la velocidad acumulada de la bola (pico del impulso)
+        // y la sitúa estrictamente delante de la cara actual sin cooldown largo.
+        const launchN = Math.max(prevBallN, ball.__ppRestPeakVN || prevBallN);
+        const curN = ball.vel.dot(_rsN);
+        if (launchN > curN) ball.vel.addScaledVector(_rsN, launchN - curN);
+        if (launchN > 0.45) {
+          // Ligera devolución elástica de la esponja comprimida durante el impulso
+          ball.vel.addScaledVector(_rsN, Math.min(0.35, launchN * 0.12));
         }
-        ball.vel.addScaledVector(_rsG, dt);        // gravedad tangencial propia
-        // la cara la sigue sosteniendo en la normal: v_n = superficie_n
-        ball.vel.addScaledVector(_rsN, _rsSurf.dot(_rsN) - ball.vel.dot(_rsN));
-        _rsSlip.copy(_rsU);                        // slip real para la rodadura
-      }
-      // el punto de apoyo AVANZA con el deslizamiento relativo (mundo → local)
-      const lx2 = rCx + _rsU.dot(rp.right) * dt, dy2 = rCy + _rsU.dot(rp.up) * dt;
-      const rIn = DIMS.bladeRadius - DIMS.ballRadius * 0.35;
-      if (lx2 * lx2 + dy2 * dy2 > rIn * rIn) {
-        ball.__ppRestIdx = -1;                     // rodó fuera del borde
-        ball.__ppRestPush = 0;                     // r86 P0-4: compresión fuera
-      } else {
-        ball.__ppRestLx = lx2; ball.__ppRestDy = dy2;
-        // posición pegada a la cara con la pose del frame nuevo
         _rsBase.copy(rp.pos).addScaledVector(rp.up, DIMS.bladeCenterUp);
         ball.pos.copy(_rsBase)
-          .addScaledVector(rp.right, lx2)
-          .addScaledVector(rp.up, dy2)
-          .addScaledVector(_rsN, DIMS.ballRadius + 0.001);
-        // rodadura del cascarón (ω ideal = (N × slip)/r, aproximada suave)
-        _rsOm.copy(_rsN).cross(_rsSlip).divideScalar(DIMS.ballRadius);
-        ball.spin.lerp(_rsOm, 0.15);
+          .addScaledVector(rp.right, rCx)
+          .addScaledVector(rp.up, rCy)
+          .addScaledVector(_rsN, CCD_TUNE.bladeHalfT + DIMS.ballRadius + 0.004);
+        ball.__ppRestIdx = -1;
+        ball.__ppRestPush = 0;
+        ball.__ppRestT = 0;
+        rp.cooldown = 0.04;                         // solo 40 ms anti-chatter (no 240 ms)
+        if (launchN > 0.65) {
+          const offC = Math.min(1, Math.hypot(rCx, rCy) / DIMS.bladeRadius);
+          events.push({
+            type: 'paddle', who: rp.who, speed: launchN, offC,
+            soft: launchN < 1.0, pos: ball.pos.clone(),
+            paddleIndex: rp.index, imanAim: false,
+          });
+        }
+      } else {
+        // RODADURA REAL DE ESFERA HUECA (I = 2/3·m·r²):
+        // a_t = (3/5)·g_t + (2/5)·a_surf_t  (rueda desde cualquier inclinación sutil)
+        ball.vel.addScaledVector(_rsG, 0.6 * dt);
+        ball.vel.addScaledVector(_rsSlip, 0.4);
+
+        // Componente normal: la bola cabalga presionada sobre la cara acelerando con ella
+        ball.vel.addScaledVector(_rsN, vSurfN - ball.vel.dot(_rsN));
+
+        // Velocidad relativa tangencial ACTUALIZADA (bola − superficie de la pala)
+        _rsU.copy(ball.vel).sub(_rsSurf);
+        _rsU.addScaledVector(_rsN, -_rsU.dot(_rsN));
+
+        // Resistencia suave a la rodadura (histéresis de la goma) para poder equilibrarla
+        const uLen = _rsU.length();
+        if (uLen > 1e-5) {
+          const damp = Math.exp(-1.4 * dt);
+          const dvRoll = uLen * (1 - damp);
+          ball.vel.addScaledVector(_rsU, -dvRoll / uLen);
+          _rsU.multiplyScalar(damp);
+        }
+
+        // Avance del punto de apoyo en coordenadas locales de la hoja
+        const lx2 = rCx + _rsU.dot(rp.right) * dt;
+        const dy2 = rCy + _rsU.dot(rp.up) * dt;
+        const rIn = DIMS.bladeRadius - DIMS.ballRadius * 0.25;
+
+        if (lx2 * lx2 + dy2 * dy2 > rIn * rIn) {
+          // Rodó limpiamente fuera del borde de la pala manteniendo su velocidad y giro
+          ball.__ppRestIdx = -1;
+          ball.__ppRestPush = 0;
+          ball.__ppRestT = 0;
+        } else {
+          ball.__ppRestLx = lx2;
+          ball.__ppRestDy = dy2;
+          ball.__ppRestT = 0;
+          ball.__ppRestVN = vSurfN;
+          ball.__ppRestPeakVN = vSurfN > prevVN
+            ? Math.max(ball.__ppRestPeakVN || 0, vSurfN)
+            : vSurfN;
+          ball.__ppRestSx = _rsSurf.x;
+          ball.__ppRestSy = _rsSurf.y;
+          ball.__ppRestSz = _rsSurf.z;
+
+          // Reproyección exacta a la superficie real de la hoja (hT + rB + 1 mm)
+          _rsBase.copy(rp.pos).addScaledVector(rp.up, DIMS.bladeCenterUp);
+          ball.pos.copy(_rsBase)
+            .addScaledVector(rp.right, lx2)
+            .addScaledVector(rp.up, dy2)
+            .addScaledVector(_rsN, CCD_TUNE.bladeHalfT + DIMS.ballRadius + 0.001);
+
+          // Giro visual exacto acoplado a la rodadura real: ω = (N × u) / r
+          // Si está quieta sobre la pala (u ≈ 0), el giro decae a 0 limpiamente
+          _rsOm.copy(_rsN).cross(_rsU).divideScalar(DIMS.ballRadius);
+          ball.spin.lerp(_rsOm, Math.min(1, 22 * dt));
+
+          // Guardia por si el jugador hunde la pala apoyada contra la mesa o el suelo
+          const topR = DIMS.tableTopY + DIMS.ballRadius;
+          const hitFloor = ball.pos.y < DIMS.ballRadius;
+          const hitTable = !ball.ignoreTable &&
+            ball.pos.y < topR &&
+            Math.abs(ball.pos.x) <= DIMS.tableHalfWidth + DIMS.ballRadius &&
+            Math.abs(ball.pos.z - DIMS.tableCenterZ) <= DIMS.tableHalfLength + DIMS.ballRadius;
+          if (hitFloor || hitTable) {
+            ball.__ppRestIdx = -1;
+            ball.__ppRestPush = 0;
+          } else {
+            _restPinned = true;
+          }
+        }
       }
-      }   // fin _restPin (r86 P0-4)
     }
   }
+
+  // Mientras la bola rueda apoyada en la pala, no ejecutar los subpasos de vuelo/re-captura
+  // (evita que collidePaddleSweep la recapture n veces por frame destruyendo su rodadura).
+  if (_restPinned) {
+    for (const p of paddles) if (p.cooldown > 0) p.cooldown = Math.max(0, p.cooldown - dt);
+    if (ball.__serveGrace > 0) ball.__serveGrace = Math.max(0, ball.__serveGrace - dt);
+    if (extra) extra(ball, events);
+    return;
+  }
+
 
   const n = Math.max(1, Math.min(96, Math.ceil(dt / MAX_SUBSTEP_DT)));
   const h = dt / n;

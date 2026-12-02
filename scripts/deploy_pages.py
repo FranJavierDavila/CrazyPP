@@ -55,6 +55,7 @@ SITE_PATHS = ['public/game.html', 'public/championships', 'public/assets',
               'public/vr_arm.glb',       # r93 · LOS BRAZOS del rival (GLB del dueño)
               'public/manifest.webmanifest', 'public/sw.js',   # r109 · M3 PWA
               'public/actualizar.html',  # r98 · PÁGINA NUCLEAR (borra SW+cachés)
+              'public/novedades.html',   # caa50ac · changelog de la serie 3.7 (enlazado desde actualizar.html — sin esto, 404 en vivo)
               'public/logo-192.png', 'public/logo-512.png', 'public/logo-maskable-512.png']
 
 # (original, sustituto, ocurrencias esperadas) — cualquier desvío ABORTA el despliegue

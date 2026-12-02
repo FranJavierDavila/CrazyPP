@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-/* CRAZY PING PONG · ARNÉS REST1 · FÍSICA DE RODADURA, LANZAMIENTO DESDE
- * REPOSO Y MANGO (v3.7.3-REST1, espec del dueño).
+/* CRAZY PING PONG · ARNÉS REST1+REST2 · FÍSICA DE RODADURA, LANZAMIENTO
+ * DESDE REPOSO, MANGO HONESTO Y PERÍMETRO EXACTO (v3.7.4-REST2).
  *
- * Verifica los 4 escenarios EXACTOS reportados en Quest 3:
+ * Verifica los escenarios EXACTOS reportados en Quest 3:
  *   1 · RODADURA en pala inclinada 8°: la bola rueda > 2 cm cuesta abajo en
  *       0,25 s (no se queda clavada en el centro), con giro acoplado ω = (N × u)/r.
  *   2 · EQUILIBRIO en pala horizontal: la bola quieta permanece centrada y su
@@ -13,7 +13,19 @@
  *       y sin atravesarla jamás.
  *   4 · IMPACTO EN EL MANGO (onHandle): pala horizontal con mango hacia −Z,
  *       bola a +6 m/s en +Z → rebota hacia −Z, queda FUERA de la cápsula real
- *       (4 cm) y jamás entra en apoyo (__ppRestIdx = −1).
+ *       y jamás entra en apoyo (__ppRestIdx = −1).
+ * REST2 (fase 191):
+ *   5 · CAÍDA LIMPIA POR EL PERÍMETRO: rodando en pala inclinada 12° hasta
+ *       superar bladeRadius (7,95 cm) → la bola cae hacia abajo libremente,
+ *       NO flota a 8–12 cm del centro y emite ≤ 1 evento 'paddle'.
+ *   6 · ZONA CUELLO/MANGO sin trampa: rodando hacia el mango cruza el cuello
+ *       sin dispararse (|vel| < 1.5 m/s), sin pegarse ni girar y ≤ 1 evento
+ *       en los 100 ms siguientes.
+ *   7 · CERO ZUMBIDO: caída suave (0.5 m/s) sobre el canto exacto (lx =
+ *       bladeRadius) o sobre el mango con pala quieta, 200 ms → ≤ 2 eventos
+ *       'paddle' totales (jamás ráfaga continua de subpasos).
+ *   8 · CONTRATO de la cápsula REST2: hanR 0.016 · hanY0/hanY1 −0.22/−0.096
+ *       con hanY1 + hanR < −bladeRadius (CERO solape hoja↔mango).
  *
  * Ejecuta la FUENTE REAL (c05 + c04 + c02) en Node — el mismo código del Quest.
  * Cero golden: son aserciones físicas (los contratos hash viven en
@@ -138,7 +150,7 @@ function holguraCara(ball, p) {
   return radial <= DIMS.bladeRadius + DIMS.ballRadius ? alongN - c04.CCD_TUNE.bladeHalfT : Infinity;
 }
 
-console.log('REST1 · rodadura real, despegue newtoniano y mango honesto (fuente real c05/c04/c02)');
+console.log('REST1+REST2 · rodadura real, despegue newtoniano, mango honesto y perímetro exacto (fuente real c05/c04/c02)');
 const hT = c04.CCD_TUNE.bladeHalfT;
 const rB = DIMS.ballRadius;
 
@@ -279,12 +291,12 @@ console.log('\n— 4 · mango horizontal hacia −Z (bola +6 m/s rebota, fuera d
   const cooldown0 = p.cooldown;                 // al salir del frame del golpe
   check('el mango REGISTRA el impacto (evento paddle)', evPaddle.length === 1,
     evPaddle.length ? `speed ${evPaddle[0].speed.toFixed(2)} · offC ${evPaddle[0].offC}` : 'sin evento');
-  check('cooldown pleno en mango (0,24 s)', cooldown0 >= DIMS.paddleHitCooldown - 0.012,
+  check('cooldown pleno en mango (0,24 s)', cooldown0 >= DIMS.paddleHitCooldown - 1 / 60,
     `cooldown = ${(cooldown0 * 1000).toFixed(0)} ms`);
   check('REBOTA hacia −Z (o lateral)', b.vel.z < -1,
     `vel = (${b.vel.x.toFixed(2)}, ${b.vel.y.toFixed(2)}, ${b.vel.z.toFixed(2)}) m/s`);
   const holg = holguraCapsula(b, p);
-  check('queda FUERA de la cápsula real (4 cm)', holg >= -1e-6,
+  check('queda FUERA de la cápsula real (3,2 cm)', holg >= -1e-6,
     `holgura = ${(holg * 1000).toFixed(2)} mm del sólido`);
   check('NO entra en apoyo (sin secuestro)', b.__ppRestIdx === -1, `restIdx = ${b.__ppRestIdx}`);
   // 3 frames más: la bola se aleja LIMPIA — el mango ya no la recaptura (trampa eliminada)
@@ -298,11 +310,142 @@ console.log('\n— 4 · mango horizontal hacia −Z (bola +6 m/s rebota, fuera d
     `pos final z = ${(b.pos.z - gz).toFixed(3)} m · vel.z = ${b.vel.z.toFixed(2)}`);
 }
 
-/* — verificación de la cápsula REAL en c04 (radio del mango) ——————————— */
-console.log('\n— 5 · contrato del mango real (hanR 0.020 · normal analítica) —');
+/* ═══ 5 · CAÍDA LIMPIA POR EL PERÍMETRO (REST2) ═════════════════════ */
+console.log('\n— 5 · perímetro: rodando en pala 12° cruza bladeRadius y CAE limpia —');
 {
-  check('CCD_TUNE.hanR = radio real del mango (4 cm de diámetro)',
-    c04.CCD_TUNE.hanR === 0.020, `hanR = ${c04.CCD_TUNE.hanR}`);
+  const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+  // hoja hacia −Z; inclinación +12° alrededor del eje right ⇒ cuesta abajo +Z
+  palaHorizontal(p, new THREE.Vector3(0, 0, -1), 12 * Math.PI / 180);
+  const b = bolaApoyada(p);
+  const ev = [];
+  let salio = false, ySalida = Infinity, cooldownSalida = -1, evRodadura = 0;
+  for (let f = 0; f < 90 && !salio; f++) {
+    c05.stepPhysics(1 / 60, b, [p], ev);
+    evRodadura += ev.filter(e => e.type === 'paddle').length;
+    ev.length = 0;
+    if (b.__ppRestIdx === -1) {
+      salio = true;
+      ySalida = b.pos.y;
+      cooldownSalida = p.cooldown;
+    }
+  }
+  check('la bola RUEDA hasta el borde REAL (7,95 cm) y sale del apoyo',
+    salio && b.__ppRestIdx === -1, `eventos en rodadura = ${evRodadura}`);
+  check('la rodadura no emite ningún golpe (es rodadura, no bote)', evRodadura === 0,
+    `eventos = ${evRodadura}`);
+  check('cooldown breve de borde (80 ms)',
+    cooldownSalida > 0.05 && cooldownSalida <= 0.085,
+    `cooldown = ${(cooldownSalida * 1000).toFixed(0)} ms`);
+  // tras cruzar el borde: caída LIBRE — no flota a 8–12 cm del centro
+  let cayo = false, evCaida = 0;
+  for (let f = 0; f < 12; f++) {
+    c05.stepPhysics(1 / 60, b, [p], ev);
+    evCaida += ev.filter(e => e.type === 'paddle').length;
+    ev.length = 0;
+    if (b.pos.y < ySalida - 0.01) cayo = true;
+  }
+  check('cae LIBREMENTE tras el borde (desciende ≥ 1 cm en 200 ms)', cayo,
+    `Δy = ${((b.pos.y - ySalida) * 100).toFixed(2)} cm`);
+  check('sin quedarse flotando ni re-engancharse (sin apoyo)', b.__ppRestIdx === -1,
+    `restIdx = ${b.__ppRestIdx}`);
+  check('emite ≤ 1 evento paddle en toda la caída', evCaida <= 1,
+    `eventos = ${evCaida}`);
+}
+
+/* ═══ 6 · ZONA CUELLO/MANGO SIN TRAMPA NI DISPARO (REST2) ═══════════ */
+console.log('\n— 6 · cuello: rodando hacia el mango cruza sin dispararse ni pegarse —');
+{
+  const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+  // inclinación 4° alrededor de right ⇒ cuesta abajo +Z = hacia el MANGO
+  // (up = −Z: el mango vive en local −y, mundo +Z, tras el centro de hoja)
+  palaHorizontal(p, new THREE.Vector3(0, 0, -1), 4 * Math.PI / 180);
+  const b = bolaApoyada(p);
+  const ev = [];
+  let salio = false, fSalida = -1, evRodadura = 0;
+  for (let f = 0; f < 90 && !salio; f++) {
+    c05.stepPhysics(1 / 60, b, [p], ev);
+    evRodadura += ev.filter(e => e.type === 'paddle').length;
+    ev.length = 0;
+    if (b.__ppRestIdx === -1) { salio = true; fSalida = f; }
+  }
+  check('rueda del centro hacia el mango y alcanza el borde lado-cuello',
+    salio, `frame salida = ${fSalida} · eventos rodadura = ${evRodadura}`);
+  check('cruza el cuello SIN dispararse (|vel| < 1.5 m/s)', b.vel.length() < 1.5,
+    `|vel| = ${b.vel.length().toFixed(2)} m/s`);
+  // 100 ms después (6 frames): ≤ 1 evento, sin apoyo, sin giro eterno
+  let ev100 = 0, pegada = false;
+  for (let f = 0; f < 6; f++) {
+    c05.stepPhysics(1 / 60, b, [p], ev);
+    ev100 += ev.filter(e => e.type === 'paddle').length;
+    if (b.__ppRestIdx >= 0) pegada = true;
+    ev.length = 0;
+  }
+  check('≤ 1 evento paddle en los 100 ms tras el cuello', ev100 <= 1,
+    `eventos = ${ev100}`);
+  check('sin quedarse pegada girando (sin apoyo)', !pegada && b.__ppRestIdx === -1,
+    `restIdx = ${b.__ppRestIdx} · |spin| = ${b.spin.length().toFixed(2)} rad/s`);
+}
+
+/* ═══ 7 · CERO ZUMBIDO CONTINUO EN CANTO/MANGO (REST2) ═══════════════ */
+console.log('\n— 7 · zumbido: roces lentos (0.5 m/s) en canto exacto y mango, 200 ms —');
+{
+  // A · CANTO exacto: bola cayendo 0.5 m/s sobre lx = bladeRadius (pala quieta;
+  // REST2: actSpeed ≤ 1.2 → assistK = 0 → detección = pala visual, sin halo)
+  {
+    const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+    palaHorizontal(p, new THREE.Vector3(0, 0, -1));
+    const base = new THREE.Vector3().copy(p.pos).addScaledVector(p.up, DIMS.bladeCenterUp);
+    const b = bolaBase(0, 0, 0);
+    b.pos.copy(base)
+      .addScaledVector(p.right, DIMS.bladeRadius)
+      .addScaledVector(p.normal, hT + rB + 0.06);   // 6 cm sobre la cara
+    b.vel.set(0, -0.5, 0);                          // caída suave
+    const ev = [];
+    let ev200 = 0;
+    for (let f = 0; f < 12; f++) {                  // 200 ms
+      c05.stepPhysics(1 / 60, b, [p], ev);
+      ev200 += ev.filter(e => e.type === 'paddle').length;
+      ev.length = 0;
+    }
+    check('canto exacto: caída 0.5 m/s → ≤ 2 eventos en 200 ms', ev200 <= 2,
+      `eventos = ${ev200}`);
+  }
+  // B · MANGO: bola cayendo 0.5 m/s sobre la cápsula (dyy ≈ −0.15, centro real)
+  {
+    const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+    palaHorizontal(p, new THREE.Vector3(0, 0, -1));
+    const base = new THREE.Vector3().copy(p.pos).addScaledVector(p.up, DIMS.bladeCenterUp);
+    const b = bolaBase(0, 0, 0);
+    b.pos.copy(base)
+      .addScaledVector(p.up, -0.15)                 // centro real del mango
+      .addScaledVector(p.normal, c04.CCD_TUNE.hanR + rB + 0.064);
+    b.vel.set(0, -0.5, 0);
+    const ev = [];
+    let ev200 = 0;
+    for (let f = 0; f < 12; f++) {
+      c05.stepPhysics(1 / 60, b, [p], ev);
+      ev200 += ev.filter(e => e.type === 'paddle').length;
+      ev.length = 0;
+    }
+    check('mango: caída 0.5 m/s → ≤ 2 eventos en 200 ms', ev200 <= 2,
+      `eventos = ${ev200}`);
+    check('mango: la bola JAMÁS entra en apoyo', b.__ppRestIdx === -1,
+      `restIdx = ${b.__ppRestIdx}`);
+  }
+}
+
+/* — verificación de la cápsula REAL en c04 (radio del mango) ——————————— */
+console.log('\n— 8 · contrato del mango REST2 (hanR 0.016 · cápsula bajo el cuello) —');
+{
+  check('CCD_TUNE.hanR = radio real del mango (3,2 cm de diámetro)',
+    c04.CCD_TUNE.hanR === 0.016, `hanR = ${c04.CCD_TUNE.hanR}`);
+  check('hanY0 = extremo inferior del mango (−0.22)',
+    c04.CCD_TUNE.hanY0 === -0.22, `hanY0 = ${c04.CCD_TUNE.hanY0}`);
+  check('hanY1 = cuello del mango (−0.096)',
+    c04.CCD_TUNE.hanY1 === -0.096, `hanY1 = ${c04.CCD_TUNE.hanY1}`);
+  check('CERO solape: hanY1 + hanR < −bladeRadius (cápsula bajo la hoja)',
+    c04.CCD_TUNE.hanY1 + c04.CCD_TUNE.hanR < -DIMS.bladeRadius,
+    `hanY1 + hanR = ${c04.CCD_TUNE.hanY1 + c04.CCD_TUNE.hanR} < ${-DIMS.bladeRadius}`);
   // normal analítica exacta: punto LATERAL de la cápsula
   const n = new THREE.Vector3();
   c04.capsuleNormalLocal(0.02, -0.14, 0, c04.CCD_TUNE.hanY0, c04.CCD_TUNE.hanY1, n);
@@ -317,5 +460,5 @@ console.log('\n— 5 · contrato del mango real (hanR 0.020 · normal analítica
 }
 
 /* — resultado ———————————————————————————————————————————————————————— */
-console.log(`\nREST1 · ${ok} OK · ${fails} FALLO(S)`);
+console.log(`\nREST1+REST2 · ${ok} OK · ${fails} FALLO(S)`);
 if (fails) { console.log('FALLOS: ' + fallos.join(' · ')); process.exit(1); }

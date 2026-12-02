@@ -1,10 +1,10 @@
 {
-  "version": "3.7.3-REST1",
-  "fase": 190,
-  "faseNombre": "REST1 · física de apoyo honesta: rodadura real de esfera hueca en la pala (a_t = 3/5·g_t + 2/5·a_surf), lanzamiento natural desde reposo con despegue newtoniano al decelerar, mango de radio real (cápsula 4 cm) con normal analítica exacta, guardas anti-secuestro de bolas rasantes y cooldown escalado en toques suaves",
+  "version": "3.7.4-REST2",
+  "fase": 191,
+  "faseNombre": "REST2 · geometría exacta de perímetro/mango y anti-zumbido: asistencia en plano escalada por velocidad (hitbox 100 % exacta a la pala visual de 7,95 cm en reposo y peloteo lento), prioridad estricta de 3 volúmenes sin solape (hoja real → mango real → halo fuera del corredor del mango), cápsula del mango bajo el cuello (hanR 0.016 · hanY1 + hanR = −0.080 < −0.0795), recolocación estrictamente fuera del SDF en cara (hT + rB + 2 mm), canto/esquina (empuje desde crossPoint) y mango, fin del bypass de cooldown (!still/enReposo) con cooldown escalado (cara 25 ms · canto/mango 80 ms), edgeJitter por energía (> 1.5 m/s), exitFloor sólo en golpes de cara, caída limpia por el borde real en stepPhysics (rodadura hasta 7,95 cm + cooldown 80 ms) y silencio sensorial en micro-roces (c12: soft sin sonido/háptica + antirrebote 35 ms)",
   "sdk": "1.6.0",
   "fecha": "2026-12-02",
-  "hub": "v373-rest1",
+  "hub": "v374-rest2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2956684,
-  "golden": "bd20988e3b1b0bc113f2e1a97050f4a5ac0a75884264905a865130ef047d3602"
+  "tamano": 2960762,
+  "golden": "66dd82becbaedc8aa146107e3eb0011b47df7ccfc5c179cdc4a36d45aaf6f5c1"
 }

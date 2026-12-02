@@ -24165,33 +24165,43 @@ export class PingPongGame {
           }
           break;
         case 'paddle':
-          // v3.7.1-FEEL2 · el evento lleva offC (punto dulce) y speed (m/s
-          // reales): el oído confirma el timbre del contacto (FIS2)
-          this.audio.paddle(pan, Math.min(1, e.speed / 9), e.offC || 0, e.speed || 0);
-          // r29 · FÉNIX: estallido de ascuas también al golpear la PALA
-          // (mía o del rival — la bola ARDE y todo contacto despide fuego)
-          if (this._fenixT > 0) {
-            try { this._fenixEstallido(e.pos); } catch (eFxP) { /* */ }
-          }
-          // vibración clara del mando al golpear la bola (el canto, los
-          // bloqueos y los golpeos suaves también se sienten)
-          // v2.44: en ARKANOID la vibración se REFUERZA (petición expresa:
-          // "cuando la pala golpea la bola no tenemos respuesta háptica")
-          if (e.paddleIndex !== undefined && e.paddleIndex >= 0) {
-            // FIS2 · FIRMA HÁPTICA POR PUNTO DULCE (offC, clamp [0,1]):
-            // pulso CORTO y seco en el centro (≤ 0.35 → 14 ms), medio en
-            // la zona intermedia (20 ms) y más LARGO y sordo en el canto
-            // (> 0.65 → 28 ms) con la intensidad atenuada al 75 % — el
-            // canto avisa sin engañar. ARKANOID conserva su refuerzo v2.44
-            // (petición expresa del dueño) sobre esta base.
-            const arkOn = this.rules.state === 'arkanoid';
-            const offH = THREE.MathUtils.clamp(e.offC || 0, 0, 1);
-            const hDur = offH > 0.65 ? 28 : (offH <= 0.35 ? 14 : 20);
-            const hInt = THREE.MathUtils.clamp(
-              (e.speed / 12) * (offH > 0.65 ? 0.75 : 1.0), 0.05, 1.0);
-            this.haptic(e.paddleIndex,
-              arkOn ? Math.min(1, 0.68 + hInt * 0.5) : hInt,
-              arkOn ? 85 : hDur);
+          // REST2 · los micro-roces (soft: true) NO suenan ni vibran: el
+          // evento existe para el árbitro y la red (r144 H3), no para el
+          // oído. Y un antirrebote de 35 ms entre sonidos de pala
+          // consecutivos blinda contra cualquier zumbido acústico residual
+          // (el dueño oía un tono continuo de 240–480 Hz en roces lentos de
+          // canto/mango — una ametralladora de sonidos de pala).
+          if (!e.soft && (!this._padSfxAt ||
+              performance.now() - this._padSfxAt > 35)) {
+            this._padSfxAt = performance.now();
+            // v3.7.1-FEEL2 · el evento lleva offC (punto dulce) y speed (m/s
+            // reales): el oído confirma el timbre del contacto (FIS2)
+            this.audio.paddle(pan, Math.min(1, e.speed / 9), e.offC || 0, e.speed || 0);
+            // r29 · FÉNIX: estallido de ascuas también al golpear la PALA
+            // (mía o del rival — la bola ARDE y todo contacto despide fuego)
+            if (this._fenixT > 0) {
+              try { this._fenixEstallido(e.pos); } catch (eFxP) { /* */ }
+            }
+            // vibración clara del mando al golpear la bola (el canto, los
+            // bloqueos y los golpeos suaves también se sienten)
+            // v2.44: en ARKANOID la vibración se REFUERZA (petición expresa:
+            // "cuando la pala golpea la bola no tenemos respuesta háptica")
+            if (e.paddleIndex !== undefined && e.paddleIndex >= 0) {
+              // FIS2 · FIRMA HÁPTICA POR PUNTO DULCE (offC, clamp [0,1]):
+              // pulso CORTO y seco en el centro (≤ 0.35 → 14 ms), medio en
+              // la zona intermedia (20 ms) y más LARGO y sordo en el canto
+              // (> 0.65 → 28 ms) con la intensidad atenuada al 75 % — el
+              // canto avisa sin engañar. ARKANOID conserva su refuerzo v2.44
+              // (petición expresa del dueño) sobre esta base.
+              const arkOn = this.rules.state === 'arkanoid';
+              const offH = THREE.MathUtils.clamp(e.offC || 0, 0, 1);
+              const hDur = offH > 0.65 ? 28 : (offH <= 0.35 ? 14 : 20);
+              const hInt = THREE.MathUtils.clamp(
+                (e.speed / 12) * (offH > 0.65 ? 0.75 : 1.0), 0.05, 1.0);
+              this.haptic(e.paddleIndex,
+                arkOn ? Math.min(1, 0.68 + hInt * 0.5) : hInt,
+                arkOn ? 85 : hDur);
+            }
           }
           // v3.6.49 (r57) · SÚPER IMÁN — el golpe fue GUIADO (c05 marca el
           // evento con imanAim: true): zap «imán» ascendente + háptica

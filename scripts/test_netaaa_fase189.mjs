@@ -62,11 +62,14 @@ globalThis.addEventListener = globalThis.addEventListener || (() => { /* */ }); 
 globalThis.T = (k, _v) => k;
 globalThis.VERSION = '3.7.2-NETAAA';
 
-const { NetLink } = await import('/home/z/my-project/src/game/core/c09_red_netlink.js');
-const { Rules, GameStats } = await import('/home/z/my-project/src/game/core/c06_logros_stats_ia_rival.js');
-const { PPNET } = await import('/home/z/my-project/src/game/core/c09b_red_nucleo.js');
-const { PingPongGame } = await import('/home/z/my-project/src/game/core/c12_pingponggame.js');
-const { CONFIG_TORNEOS } = await import('/home/z/my-project/src/game/core/c02_cfg_escena.js');
+// REST2 · rutas RELATIVAS al repo (el arnés vivo en clones: sin rutas
+// absolutas de una máquina concreta — mismo patrón que test_rest_fisica.mjs)
+import { fileURLToPath } from 'node:url';
+const { NetLink } = await import(fileURLToPath(new URL('../src/game/core/c09_red_netlink.js', import.meta.url)));
+const { Rules, GameStats } = await import(fileURLToPath(new URL('../src/game/core/c06_logros_stats_ia_rival.js', import.meta.url)));
+const { PPNET } = await import(fileURLToPath(new URL('../src/game/core/c09b_red_nucleo.js', import.meta.url)));
+const { PingPongGame } = await import(fileURLToPath(new URL('../src/game/core/c12_pingponggame.js', import.meta.url)));
+const { CONFIG_TORNEOS } = await import(fileURLToPath(new URL('../src/game/core/c02_cfg_escena.js', import.meta.url)));
 const THREE = await import('three');
 const V3 = THREE.Vector3;
 const CZ = NetLink.TABLE_CZ;   // -1.6 (centro de mesa — DIMS.tableCenterZ)

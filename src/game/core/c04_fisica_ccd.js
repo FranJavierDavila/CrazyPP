@@ -58,9 +58,11 @@ const tmpDir = new THREE.Vector3();
  * ===================================================================== */
 export const CCD_TUNE = {
   bladeHalfT: 0.004,      // semigrosor de la hoja (m) — el VISOR dibuja halfT 0.004
-  hanY0: -0.21,           // cápsula del mango (frame centro-de-hoja): y inicial
-  hanY1: -0.07,           // y final (el agarre vive a -0.14: banda ly ∈ (-0.26,-0.02))
-  hanR: 0.020,            // radio real del mango (~4 cm diámetro, antes 0.05)
+  hanY0: -0.22,           // REST2 · extremo inferior del mango (frame centro-de-hoja)
+  hanY1: -0.096,          // REST2 · cuello del mango: hanY1 + hanR = -0.080 < -bladeRadius
+                          // (-0.0795) → la cápsula queda ESTRICTAMENTE por debajo del
+                          // borde real de la hoja: CERO solape entre volúmenes
+  hanR: 0.016,            // REST2 · radio real del mango (~3,2 cm diámetro)
   eps: 1e-5,              // 0.01 mm: umbral de contacto del barrido
   maxIter: 32,            // iteraciones máximas del avance conservador
   glaze: 2e-4,            // tras maxIter, rasante < 0.2 mm cuenta como contacto

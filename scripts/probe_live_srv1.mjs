@@ -2,6 +2,12 @@
  * PADDLE_GEOM calibrado, __PP_SERVE_LAB vivo (golpeo de saque ok) y
  * estado de la bola sin NaN tras un periodo de demo.                    */
 import { chromium } from 'playwright';
+import { readFileSync } from 'node:fs';
+
+// UNIF1 · la versión esperada sale de la ÚNICA fuente de verdad (VERSION.json):
+// el arnés ya no se rompe en cada bump del sello (mismo patrón que qa_rendimiento).
+const VERSION_ESPERADA = JSON.parse(
+  readFileSync(new URL('../src/game/VERSION.json', import.meta.url), 'utf8')).version;
 
 const b = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
 const pg = await b.newPage({ viewport: { width: 1280, height: 800 } });
@@ -39,7 +45,7 @@ const r = await pg.evaluate(`(() => {
 console.log(JSON.stringify(r, null, 1));
 console.log('pageerrors:', errs.length);
 for (const e of errs.slice(0, 5)) console.log('  ·', e.slice(0, 200));
-const ok = r.ver === '3.7.7-SRV1' && r.calib === true && r.labVivo &&
+const ok = r.ver === VERSION_ESPERADA && r.calib === true && r.labVivo &&
   r.fantasmaMuerto && r.labHit && r.labSp >= 0.65 &&
   r.bolaNaN === false && errs.every((e) => e.includes('PAGES-VERSION.txt') || e.includes('/api/telemetria'));
 console.log(ok ? 'LIVE OK' : 'LIVE FALLO');

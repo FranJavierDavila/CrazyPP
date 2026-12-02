@@ -703,6 +703,12 @@ export class Rules {
       // existe — la revancha llega por mstart explícito del anfitrión
       // (el núcleo ya lo sabía desde r130; ahora también el árbitro).
       if (this._netGuard) return intents;
+      // v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA: mientras el panel FIN1
+      // está abierto (_finHold lo arma c12 al abrirlo y lo suelta al
+      // cerrarlo o al arrancar otra partida) la cuenta atrás de la
+      // auto-revancha queda CONGELADA — que el jugador lea las estadísticas
+      // sin que la partida rearranque por debajo.
+      if (this._finHold) return intents;
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
         this.startMatch(this.mode);   // reinicio automático en el MISMO modo

@@ -11601,3 +11601,217 @@ por índice y saltaban el hit-test):
 - DESPLIEGUE: push + deploy_pages.py --push PENDIENTES del dueño (sin
   tokens en el sandbox). El game.html ensamblado lleva el fix (grep
   «let t = -1» en el barrido calibrado + sello 3.7.7-SRV1).
+
+## 94 · FIN1 · 2026-12-02 — PANTALLA DE FIN DE PARTIDA v3.7.5-FIN1 · fase 192
+
+- EL PEDIDO DEL DUEÑO: al terminar una partida, panel con la copa brillante
+  (victoria) o rota (derrota) en DOS versiones por idioma (ES/EN), debajo la
+  banda diseñada con avatar+marco·nombre IZQUIERDA y nombre·avatar+marco
+  ESPEJADO a la derecha con el marcador GRANDE al centro (ej. 3 - 1); debajo
+  banda menor con Monedas (izq) y Experiencia (dcha) alineadas a sus iconos;
+  zona baja con 3 botones (Estadísticas · Volver Menú · Siguiente Juego) y
+  la cartela de estadísticas SUPERPUESTA al diseño, con la pala roja VOLVER
+  en su esquina superior IZQUIERDA cerrando de vuelta al panel. Los diseños
+  se usan con su recorte de transparencia tal cual (sin cartel debajo).
+- ARTE (panel.zip → public/assets/ui/FinPartida/): 4 fondos 1024² RGBA
+  (partido_{es|en}_{ganado|perdido}.png — copa+cartelón+bandas COCIDAS,
+  geometría idéntica en los 4: banda grande fy .6562-.7578, mini fy
+  .7959-.8740, moneda hasta fx .3555, XP hasta fx .6191 — medidas en
+  scripts/mide_bandas_fin1.py) + 3 pares de botones 512×128 CON ICONO
+  horneado (el rótulo lo pinta _mjArtBtn r187). Carga PEREZOSA por idioma
+  (sólo el fondo que toca — 4×~800 KB jamás de más): _finFondoImg.
+- DATOS (c02 FIN1_TUNE): todo el diseño en fracciones del arte + colores de
+  cartela (misma voz del Vestíbulo) + radios/fuentes del heatmap.
+- CABLEADO (c12): vigilante _finVigila en tick (3 comparaciones/frame) que
+  sirve a LOS TRES CAMINOS — local y anfitrión (intent game-over arma
+  _finPend con aplazamiento 2,6 s para que la fanfarria 3D respire) e
+  INVITADO v2 (el resync de NETAAA le espeja las transiciones del árbitro:
+  _finAbre al entrar en 'over'). Reset por matchT0 (partida nueva ⇒
+  acumuladores a cero y panel fuera). Acumuladores por partido: heatmap de
+  botes (processEvents 'table', tope 600), golpes totales ('paddle'), mejor
+  intercambio y PUNTOS DIRECTOS (ace = rallyHits 0) por transición
+  rally→point con dedupe por rallySeq — el invitado v2 JAMÁS generaba
+  intents, por eso la fuente común es el estado del árbitro.
+- RECOMPENSAS MEDIDAS POR DELTA: monedas/XP se leen antes/después de
+  recordMatch (case 'game-over' local/anfitrión) y se pintan +N / +N XP.
+  EXTRA: el invitado v2 NO COBRABA nunca (el camino v1 applySync lo hacía,
+  NETAAA T1 lo dejó fuera) — _finAbre le aplica recordMatch P2P (tope diario
+  incluido) con delta medido + fanfare/applause propios; v1 legado queda
+  intacto (ya cobró por cable, banda a cero).
+- PÁGINA 'finpartido' (lados ['C'], dispatcher propio en drawMenu con
+  kill-transform): fondo degradado + arte + bandas pintadas ENCIMA de las
+  cocidas (nombres ppPlayerName/rival de _hallPeer con autoajuste _finAjusta,
+  marcador serie gp-ga o puntos sp-sa, avatares sbDibujaAvatar+sbDibujaMarco
+  ESPEJADOS). Botones: fin:est abre la cartela, fin:menu sale al menú
+  principal TERMINANDO (_finCierra suelta el hold), fin:sig revancha local
+  (rules.startMatch) u online (startOnlineMatch → mstart del anfitrión);
+  en INVITADO el botón es decorativo (autoridad del anfitrión, NETAAA T1).
+- CARTELA DE ESTADÍSTICAS (_finCartela): Tiempo de partido (mm:ss),
+  Intercambio más largo, Puntos directos (SÍ ×N / NO), Velocidad máxima
+  (m/s, mStats vivo), Golpes totales + MAPA DE CALOR de la mesa (_finHeatDibuja:
+  vista superior con red central, RIVAL arriba/TÚ abajo, granos radiales
+  aditivos mapeados de x∈±halfWidth z∈tableCenterZ±halfLength — DIMS reales).
+  La pala roja _btnVolverRect arriba-izquierda (fallback _mjArtBtn si el
+  arte no llegó) cierra y devuelve el diseño intacto.
+- AUTO-REVANCHA CONGELADA: c06 (branch 'over') respeta _finHold mientras el
+  panel está abierto (leer estadísticas sin que la partida rearranque debajo);
+  el hold lo sueltan _finCierra, el cierre con B (toggleMenu) y el reset por
+  matchT0. El gatillo en 'over' sigue siendo revancha instantánea (hoy como
+  ayer) — el menú abierto lo intercpeta antes.
+- i18n (c00): 16 claves ×2 idiomas (fin_est_t, fin_tiempo, fin_inter,
+  fin_golpes, fin_directos, fin_velmax, fin_calor, fin_si/no, fin_espera,
+  fin_inter_g, fin_ms, fin_btn_est/menu/sig, fin_tu).
+- ARNÉS scripts/probe_fin1_r190.py (Playwright+SwiftShader): boot vivo →
+  _finAbre REAL → 6 pasos (victoria ES + volcado del lienzo 3696×1400, cartela
+  por menuClick REAL, pala roja volver, derrota ES, victoria EN vía
+  pp_lang+reload — setLang no es global en el build, rects de los 3 botones,
+  hold armado) → PASS con 0 pageerrors. Ajuste tras 1.ª pasada: cantidades
+  +N con autoajuste contra el borde interior de la banda (se salían), btnH
+  84→92 y granos de calor 0.5→0.62 con falloff en dos paradas.
+- SELLO 3.7.3-FIN1 fase 190 vía bump (c00+badge+hub v373-fin1+sw CACHE+
+  VERSION.json, golden cc4c→399682269e25 tras rebuild) · presupuesto.json
+  refrescado por cambio intencional (+24 KB de código FIN1, nota del propio
+  guardián) · VERIFICADO: ITTF 8/8 · red_nucleo 60/0 · netaaa 62/0 ·
+  r130 multipartida 206/0 · qa_version 31/31 · qa_rendimiento 16/16 ·
+  build 2,980,192 B.
+- RENUMERACIÓN (2.ª pasada de la ronda): al terminar el trabajo, el remoto
+  había aterrizado REST1 (v3.7.3-REST1 · fase 190, builder de ZIPs) y
+  REST2 (v3.7.4-REST2 · fase 191, física de pala) — mi sello provisional
+  3.7.3-FIN1/fase 190 chocaba con los suyos: rebase del commit FIN1 sobre
+  e1d84f8 (9 conflictos: 7 artefactos de sello/build tomados SUYOS y
+  re-estampados por el bump 3.7.5-FIN1 · c00 sello SUYO · c12 a mano) y
+  renumeración a 3.7.5-FIN1 · fase 192. La fusión de c12 (guardia
+  anti-zumbido REST2 en el caso 'paddle' + mi contador FIN1 de golpes
+  DENTRO del guardia: los micro-roces soft no cuentan como golpes) la
+  ejecuta scripts/fusiona_c12_fin1_rest2.py sobre los stages del índice.
+  Los discos de los dos agentes siguieron en paralelo sin pisarse.
+- BATERÍAS FINALES (tras el rebase + sello 3.7.5-FIN1): build 2,985,657 B
+  (REST2 2,960,762 + 24,9 KB de FIN1) · golden 61543cdf · presupuesto
+  re-anclado (guardián: cambio intencional).
+- AJUSTES FINOS DEL DUEÑO (2.ª pasada sobre capturas, misma ronda FIN1 —
+  aún sin publicar: amend): (1) la línea de la banda grande BAJA y queda
+  clavada al centro visual — la causa era doble: mis bandaFy medían sólo el
+  interior marino (los labios de la banda cocida son asimétricos: caja REAL
+  con bordes y[666..798] · fy 0.6504-0.7793, centro 0.7148) y el baseline
+  'middle' deja los glifos ~0.1-0.25 em por encima — iterado con medición
+  píxel exacta sobre crops 1:1 (bandaDyF 0→0.05: marcador Δ +0.0 px, nombre
+  +3.5); (2) avatar+marco AL DOBLE (avatarRFrac 0.42→0.67 sobre la caja real
+  = r≈110 px lienzo) REBASANDO la banda (avatarColF 0.62: 62 % dentro) con
+  la alineación espejada intacta; (3) botones ~×2 (btnH 92→176, 4:1 exacto
+  del arte): no caben 3 en la panela C (1472 px), así que ocupan TODA la
+  zona baja del arco — UNO POR PANELA L·C·R (lados finpartido ['L','C','R'],
+  fondo del lienzo entero pintado, orden de lectura Estadísticas·Volver
+  Menú·Siguiente Juego); (4) monedas/XP centradas con su contenedor
+  (miniFy caja real 0.7764-0.8896 + miniDyF 0.10: Δ final −0.5/+1.0 px).
+  Medición honesta: scripts/mide_captura_fin1.py (2 pasadas — la 1.ª se
+  contaminó con el oro del arte y el fondo marino del lienzo; la definitiva
+  usa ventanas puras de texto y clústeres de borde). CARTELA DE STATS INTACTA
+  (su rediseño va en la siguiente ronda, pedido del dueño).
+- FIN1 · 3.ª PASADA (misma ronda sin publicar, amend): (1) BOTONES ~50 %
+  MÁS PRÓXIMOS (petición del dueño) — btnH 208 (w 832, 4:1 del arte) y
+  btnJunta 132: L y R se desplazan hacia el centro SIN salirse de su
+  panela (cortes del troceo) → hueco real 588 → 328 px; (2) CARTELA DE
+  ESTADÍSTICAS REDISEÑADA con el mockup + arte.png del dueño: nuevo asset
+  public/assets/ui/FinPartida/filas_est.png (1 PNG idioma-neutro, sub-rects
+  medidos con alpha: iconos 34..242² en y 48/276/504/732/961 · píldora
+  y+41 alto 126 con borde izq RECTO → cuerpo estirable sin deformar
+  remates · píldora suelta y 1230..1357) cargador perezoso _finFilasImg;
+  5 franjas con etiqueta/valor maquetados (claves i18n ya existentes), cabecera
+  «Zonas de impacto en la mesa» en 3 cortes a ancho completo, y abajo
+  FICHAS de RIVAL (mitad lejana) y TÚ (mitad propia de la mesa) con
+  avatar+marco·nombre·BANDERA — _banderaDibuja ya existía (r168); países:
+  perfil propio (pp_perfil_v1.pais) y peer P2P (hp.pv, r156); la IA no
+  tiene país y NO se inventa; mesa 440×370 (mesaAF 0.84 del mockup) con
+  el mapa de calor intacto; cartela casi opaca (0.965) a todo alto;
+  probe: init_script con pp_perfil_v1 {"pais":"ES"} para la captura.
+
+## 95 · FIN1 ⊕ PAD2 · v3.7.7-FIN1 · fase 194 · integración de las dos líneas divergidas
+El reciclaje del sandbox dividió el proyecto en dos líneas paralelas: la local
+(FIN1, pantalla de fin de partida) y la remota (REST1→REST2→PAD1→PAD2 v3.7.6,
+física de pala). Ninguna contenía a la otra. Integración por rebase de FIN1
+sobre PAD2 con combinación manual de 17 conflictos:
+- **Gana PAD2** (evolución de la misma línea física que FIN1 ya llevaba
+  fusionada como contenido): c04, c05, test_rest_fisica.mjs (83 tests),
+  sw.js, VERSION/GOLDEN, fisica_golden_c05.json, presupuesto.json, hub
+  (page.tsx) y game.html (regenerado después).
+- **Gana FIN1** (adiciones puras): FIN1_TUNE en c02, los 4 bloques de c12
+  (assets FinPartida, manejador de página finpartido, contador de golpes,
+  import de FIN1_TUNE), i18n 16×2, filas_est.png, peer-server,
+  INFORME-MAESTRO, novedades.
+- **Combinados a mano**: c06 (guardia _netGuard de PAD2 + _finHold de FIN1),
+  .gitignore (unión), worklog (unión), badge y sello.
+- **Sello**: v3.7.7-FIN1 vía bump_version.py (c00 + badge + hub + sw CACHE +
+  VERSION.json), fase 194 (PAD2 agotó la 193). Presupuesto re-anclado tras
+  el cambio intencional (procedimiento --update): game.html 3,041,033 B
+  (delta FIN1 ≈ +31 KB sobre PAD2).
+- **VERIFICADO sobre el build combinado**: qa_version 31/31 · probe FIN1
+  PASS con 0 pageerrors (stats abre/cierra) · test_fisica 12/0 con hashes
+  IDÉNTICOS (la pantalla no toca física) · c05 17/0 · ITTF 8/0 ·
+  REST1+2+PAD1+2 83/0 · netaaa 62/0 · r130 206 OK · qa_rendimiento 16/16 ·
+  golden f7e2ea97.
+
+## 96 · UNIF1 · 2026-12-03 — UNIFICACIÓN de las tres líneas divergidas · v3.7.8-UNIF1
+- PEDIDO DEL DUEÑO: «VERIFICA SI TENEMOS OTRAS RAMAS QUE JUNTAR CON LA ACTUAL
+  O YA ESTÁ TODO PUESTO AL DÍA (…paralelamente hemos trabajado en la Release
+  v3.77.FIN1, con cambios en el interface) y lo quiero todo unificado».
+- ESTADO ENCONTRADO (inventario git completo): remoto = 3 ramas — main y
+  proyecto en eab0da8 (tag v3.7.7-FIN1 · fase 194 · pantalla de FIN de
+  partida del dueño + cartela de estadísticas + i18n 16×2 + _finVigila/
+  _finHold; Pages ya desplegado b88896d) y pages. Local = main fa3b9a2 con
+  DESA1 (a5f6d0f · Reto del Día · fase 194) + SRV1 (hotfix del golpe
+  fantasma del saque · fase 195). Ambas líneas divergieron de PAD2 (0da6238,
+  v3.7.6) y las DOS se sellaron «3.7.7» — unificación inevitable con sello
+  nuevo. Sin stash, sin más ramas, sin rastros de FIN1 en el local. Backup
+  preventivo: rama pre-unif1-backup (fa3b9a2).
+- MERGE (git merge origin/main): c02 y c06 auto-fusionados LIMPIOS (FIN1_TUNE
+  + CONFIG_DESAFIO conviven; c06 con formato DESA1 + _finHold FIN1 en el
+  branch 'over'). 10 ficheros en conflicto, resueltos así:
+  · c05 SIN conflicto — FIN1 no tocó c04/c05 (su integración dejó la física
+    byte a byte PAD2, con el bug del saque VIVO): el hotfix SRV1 sobrevive
+    INTACTO (c05:110 «let t = -1» — el remoto NO tenía el fix).
+  · c12: único conflicto = import DEPS-FASE2 de c02 reescrito por ambas
+    líneas → UNIÓN de 46 nombres (CONFIG_DESAFIO + FIN1_TUNE · RANGOS_ELO ·
+    XP_ACCION · MONEDAS_ACCION · paisDe); los 3 bloques grandes de FIN1
+    (assets FinPartida, página finpartido +507 líneas, contador de golpes)
+    y los del Reto del Día coexisten tras el auto-merge, verificado por sus
+    dos arneses. Los 46 nombres verificados exportados en el c02 fusionado.
+  · c00: único conflicto = const VERSION (SRV1 gana como base del bump); los
+    bloques i18n fin_* y des_* ya convivían tras el auto-merge (44+16 ×2).
+  · Sellos (sw.js · 03_body.html · VERSION.json · GOLDEN_SHA256.txt ·
+    game.html · hub descargas): tomados a SRV1 — los diffs de FIN1 eran
+    puramente menciones de versión (verificado campo a campo en el hub) y
+    bump_version.py re-estampa TODO.
+  · presupuesto.json en UNIÓN: fisica de ESTA máquina (SRV1: sweep 44.8 ·
+    solverFresh64 10.8) + sección vivo de FIN1 (boot/cadena — tolerante
+    hasta el re-anclaje).
+  · worklog combinado con renumeración: FIN1 → §94, su integración FIN1⊕PAD2
+    → §95 (colisión de números: ambas líneas habían firmado §92).
+  · hub descargas a SRV1 (mismas tarjetas, sello base del bump).
+- SELLO v3.7.8-UNIF1 vía bump_version.py (fase 196 · hub v378-unif1 · c00 +
+  badge + hub 6×3.7.8-UNIF1/3×v378-unif1 + sw CACHE) — game.html regenerado
+  3,066,422 B (SRV1 3,035,383 + delta FIN1 ≈ +31 KB) · golden
+  52c44be2c9cfc806… · contra-verificación BYTE-EXACTO OK · VERSION.json con
+  fecha 2026-12-03.
+- VERIFICADO EN VERDE sobre el build unificado (16 suites + 2 sondas):
+  test_saque_srv1 **30/0** · test_desafio_fase194 **53/0** · test_fisica
+  **12/0** (hashes IDÉNTICOS) · test_fisica_c05 **17/0** (goldens intactos)
+  · ITTF §12.1 **8/0** · test_rest_fisica **83/0** (contratos PAD1/PAD2
+  intactos) · test_netaaa_fase189 **62/0** · test_red_nucleo **60/0** ·
+  test_r130_multipartida **206/0** · test_r148 **15/0** · test_r149
+  **14/0** · test_r128_claims **22/0** · qa_version **31/31** (:3000/:81
+  byte-exacto con el build UNIF1) · qa_rendimiento **16/16** (presupuesto
+  RE-ANCLADO tras cambio intencional: game.html 3,066,422 B · vivo boot
+  1,995 ms · import cadena 12,481 ms · 0 pageerrors).
+- SONDA FIN1 (probe_fin1_r190.py) **PASS** sobre el build UNIF1 con 0
+  pageerrors: pantalla finpartido abre (win 250 mon/75 XP · hold armado),
+  cartela abre/cierra, pala volver, derrota ES, victoria EN, rects de los 3
+  botones — la pantalla del dueño vive COTIZADA con el Reto del Día.
+- SONDA SAQUE (probe_live_srv1) **LIVE OK**: calibración viva (rx 79.9),
+  fantasma MUERTO en el corredor del mango, golpeo real 4.66 m/s ≥
+  serveMinExit, bola sin NaN, versión servida 3.7.8-UNIF1 · MEJORA del
+  arnés: la versión esperada ya se lee de VERSION.json (única fuente de
+  verdad, patrón qa_rendimiento) — el pin duro 3.7.7-SRV1 rompía la sonda
+  en cada bump legítimo.
+- DESPLIEGUE PENDIENTE DEL DUEÑO: git push (remoto sube de eab0da8 a este
+  merge: DESA1 + SRV1 + UNIF1 juntos) + deploy_pages.py --push (Pages hoy
+  sirve 3.7.7-FIN1 · lo sustituye 3.7.8-UNIF1) + ZIPs de release si procede.

@@ -1323,6 +1323,10 @@ export const CONFIG_SECCIONES = {
     optsSalaRoom: ['C'], optsSalaMesa: ['C'], optsSalaBola: ['C'],
     optsSalaHall: ['C'],
     salirask: ['C'], hallask: ['C'], tutask: ['C'],
+    // v3.7.5-FIN1 · PANTALLA DE FIN DE PARTIDA: el diseño (arte 1024² con
+    // bandas cocidas) vive en la C y los 3 botones ocupan TODA la zona
+    // baja del arco — uno por panela L·C·R (ajuste del dueño: casi ×2)
+    finpartido: ['L', 'C', 'R'],
   },
   defaultLados: ['C'],
   shell: {
@@ -1845,6 +1849,64 @@ export function nivelDe(xp) {   // el nivel SIEMPRE se deriva del XP: cero desin
   while (n < 200 && t + xpPara(n) <= x) { t += xpPara(n); n++; }
   return n;
 }
+
+/* v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA — LOS NÚMEROS DEL DISEÑO
+ * ---------------------------------------------------------------------
+ * Arte del dueño (panel.zip → public/assets/ui/FinPartida/): fondo
+ * 1024×1024 con copa+cartelón+bandas COCIDAS (idénticas en los 4 PNG) y
+ * botones 512×128 con icono horneado (el rótulo lo pinta _mjArtBtn).
+ * Todo en fracciones del arte para que el diseño escale con la panela. */
+export const FIN1_TUNE = {
+  fondoDir: 'assets/ui/FinPartida/',          // base de los 10 PNG
+  // Banda grande (jugador · marcador · rival) — fracciones x,y del arte
+  bandaFx: [0.0293, 0.9775],
+  bandaFy: [0.6504, 0.7793],  // caja REAL con bordes (ajuste del dueño: el
+                              // labio inferior es más grueso y el centro
+                              // visual baja — mide scripts/mide_captura_fin1)
+  // Banda pequeña (monedas | XP) y huecos de sus iconos horneados
+  miniFx: [0.2334, 0.8232],
+  miniFy: [0.7764, 0.8896],   // caja REAL con bordes (ídem)
+  monedaFinFx: 0.3555,        // borde derecho del icono moneda → texto +N
+  xpFinFx: 0.6191,            // borde derecho de la insignia XP → texto +N XP
+  marcoFinFx: 0.52,           // separador | entre monedas y XP
+  avatarRFrac: 0.67,          // radio del avatar+marco ≈ 110 px lienzo — el
+                              // DOBLE del revisado (ajuste del dueño): los
+                              // marcos REBASAN la banda a ambos lados
+  avatarColF: 0.62,           // centro del avatar: fracción del radio dentro de
+                              // la banda (62 % dentro — el resto rebasa)
+  bandaDyF: 0.05,             // nudge óptico fino, iterado con medición píxel
+                              // (Δ final: marcador +2 px · nombre +4 px)
+  miniDyF: 0.10,              // ídem banda pequeña: +N / +N XP con su caja
+  scoreF: 0.495,              // fuente del marcador (≈81 px, el revisado)
+  nombreF: 0.27,              // fuente de los nombres (≈44 px, el revisado)
+  premioF: 0.365,             // fuente de +N / +N XP (≈52 px, el revisado)
+  artMargen: 26,              // margen del arte dentro de la panela (px)
+  btnH: 208,                  // alto de los 3 botones (4:1 → 832 px): ~×2.3 del
+                              // revisado — el dueño los quiere 50 % más próx.
+  btnJunta: 132,              // desplazamiento de L y R hacia el centro: el
+                              // hueco real baja 588 → 328 px (~la mitad)
+  btnSuelo: 8,                // aire de la fila al borde inferior del lienzo
+  // Cartela de ESTADÍSTICAS (por encima del diseño, se cierra con la pala)
+  // rediseño del dueño: franjas HORNEADAS (upload/arte.png → filas_est.png,
+  // icono circular + píldora), cabecera «Zonas de impacto» con la píldora
+  // suelta del arte y fichas jugador/rival (avatar+marco·nombre·bandera)
+  // junto a la mesa — el dueño en la mitad inferior de la mesa
+  cartW: 0.985,               // ancho = fracción de la panela
+  cartR: 34,                  // radio de esquina
+  filaAlto: 120,              // alto de cada franja horneada (icono cuadrado)
+  filaPaso: 138,              // paso vertical entre franjas
+  zonasAF: 10.9,              // aspecto real de la píldora suelta del arte
+  mesaAF: 0.84,               // aspecto ancho/alto de la mesa (mockup)
+  heatRad: 30,                // radio del grano de calor (px)
+  heatMax: 600,               // tope de impactos almacenados por partido
+  // colores de la cartela (misma voz que las placas del Vestíbulo)
+  cartFondo: 'rgba(6,16,38,0.965)',
+  cartBorde: 'rgba(73,144,232,0.85)',
+  cartTinta: '#e8eaf0',
+  cartApag: '#9aa3b2',
+  scoreTinta: '#8fc6ff',
+  heatCalor: [255, 84, 20],   // RGB del grano caliente
+};
 
 /* XP y MONEDAS por acción (economía CRAZY v2 — PLAN §6-§7, números
  * verificados en scripts/calc_economia_perfil.py). Topes anti-farm. */

@@ -24,7 +24,7 @@ for (const [pg, ancho] of [['novedades.html', 375], ['novedades.html', 900],
   console.log(`${pg} @${ancho}px → h1="${r.h1}" · artículos=${r.arts}`);
   chk(!r.overX, `sin overflow horizontal a ${ancho}px`);
   if (pg === 'novedades.html') {
-    chk(r.arts === 3, 'las 3 tarjetas de versión (3.7.0/3.7.1/3.7.2)');
+    chk(r.arts === 4, 'las 4 tarjetas de versión (3.7.0/3.7.1/3.7.2/3.7.7)');
     chk(r.enlaces.some((e) => e.h === 'game.html'), 'enlace volver al juego');
     chk(r.enlaces.some((e) => e.h === 'actualizar.html'), 'enlace a actualizar');
   } else {

@@ -11426,3 +11426,86 @@ por índice y saltaban el hit-test):
 - DEPLOY SELECTIVO a pages: sólo los 2 HTML (blobs idénticos al commit de
   main) sobre origin/pages — game.html ni se mira: regenerarlo hornearía
   la física WIP del otro agente.
+
+## 92 · DESA1 · 2026-12-02 — EL RETO DEL DÍA · nuevo MODO DE JUEGO diario
+## determinista v3.7.7-DESA1 (espec del dueño: 1 ronda grande, modos)
+
+- CONTEXTO: ronda encargada en vivo por el dueño («modos de juego», 1
+  feature grande, propuesta del agente tras auditoría). El juego tenía 9
+  superficies de juego (partido · supervivencia · carrera · campeonatos ×6
+  · entrenamiento · academia · escalera · duelos locos · P2P) y NINGUNA
+  cita diaria que devuelva al jugador cada día.
+- QUÉ ES: un partido ÚNICO al día, IGUAL PARA TODOS LOS JUGADORES DEL
+  MUNDO (semilla = fecha LOCAL FNV-1a), con tres piezas data-driven
+  (séptima parada del patrón, CONFIG_DESAFIO en c02):
+  · RIVAL del día — 12 rivales {nombre, estilo OPPONENT_STYLES, preset,
+    k} canalizados por el MISMO lector que carrera/mm.
+  · FORMATO del día — 6 formatos (Clásico a 11 · Sprint a 5 · Maratón a
+    21 con 5 saques · Deuce de 3 · Saque único · Muerte súbita a 7).
+  · SITUACIÓN del día — marcador de entrada (0-0 · 0-1 · 0-2 · 0-3,
+    con totalPoints acoplado para que la rotación del saque sea real).
+- ÁRBITRO (c06): `Rules.formato` (constructor null) leído EN VIVO en
+  update() y computeNextServer() como `this.formato || CONFIG_TORNEOS.
+  partido` — con null la conducta es byte a byte la de siempre (los
+  5 contratos legados y el golden de física intactos, verificado).
+- NÚCLEO (c12): canal `desafioMatch` {dia, nombre, estilo, preset, k} con
+  PRIORIDAD sobre carrera/mm en applyAISkill, _aiKAplica, _estiloActivo
+  y el mapeo k→elo del recordMatch; el plan se ARMA (‘_desafioArma’) y
+  el hook `rules.onMatchStart` lo aplica en el startMatch de la llamada
+  y RETIRA cualquier desafío vivo en los otros 14 caminos (autocuración,
+  lección r60/r97). `bestOf = 1` SIEMPRE (el reto es un juego único).
+- ECONOMÍA: `_desafioResultado(won)` (game-over, tras _carreraResultado)
+  paga UNA vez por día en pp_desafio_v1 {ult, racha, mejor, total,
+  hist{dia:{m}}} — monedas 30 + 5·(racha−1) TECHO 70 + 45 XP vía
+  stats.monedas/registrarXP/save; racha ENCADENA si `ult === ayer`,
+  REINICIA si se salta un día; perder deja el día ABIERTO (reintento sin
+  premio doble); hist recortado a 40 claves; mensajes retrasados 1,5 s
+  (no pisan la fanfarria); telemetría `desafio` acc go/win/win2/lose.
+  `resetAllRecords` borra pp_desafio_v1 (empezar de cero lo incluye).
+- MENÚ: sexta tarjeta en la rejilla JUGAR (fallback data-driven) +
+  SÉPTIMO botón de la cartela artística (2+2+2, id page:desafio con arte
+  nuevo) + página de concha propia (desafio: título, plan del día con
+  estilo/ELO aproximado del rival, premio de hoy, calendario L→D de la
+  semana con checks de hist, racha/mejor/total, JUGAR héroe verde) +
+  subtítulo vivo en _vestSubPorId y _jugarSubs (racha o RETO COMPLETADO).
+  El despacho ‘desafio:go’ replica el ritual de la escalera (estanqueidad
+  closeTrainingV3/exitCalib/leaveAll/exitHall/dobles off) + SÓLO LOCAL
+  (online ⇒ mensaje, sin arranque) + applyAISkill explícito tras el
+  start (el rival del día entra YA, sin esperar el lerp).
+- i18n (c00): 44 claves des_* en es Y en (formatos, situaciones, premio,
+  racha, calendario des_d0..d6 L→D/es, M→S/en).
+- ARTE NUEVO (clonando la silueta REAL del arte del dueño):
+  scripts/art_desafio_r194.py traza la MÁSCARA ALFA de btn_maquina.png y
+  repinta los gradientes MEDIDOS (azul #2be7ef→#002a63→#003e85 · dorado
+  _on #ffef59→#7f3500) con glifo calendario+rayo (blanco/navy/amarillo);
+  icono_desafio.png 256 en la convención ICONOS_MENUS (esfera navy +
+  sol amarillo + glifo navy); el RECURSO grande (desafio.png ×2,
+  1024×512) generado por IA con la escena del calendario dorado sobre la
+  mesa — las gemelas _en son idénticas (convención r161, sha256
+  verificado con las existentes antes de generar).
+- ARNÉS NUEVO scripts/test_desafio_fase194.mjs (53 OK · 0 fallos, método
+  de la casa r147/r148/r149: código REAL extraído por llaves sobre mocks):
+  A determinismo (misma fecha ⇒ mismo plan · 60 días recorren los pools)
+  · B árbitro REAL (null=ITTF byte a byte · sprint 5 · deuce 3 · rotación
+  saqueCada 1 · situación 0-3 con rotación en el punto 3) · C racha/premio
+  REAL sobre storage simulado (premio único · escalado · techo · encadena
+  · reinicio · recorte 40) · D autocuración (aplica/retira + hook REAL)
+  · E i18n 44 claves ×2 idiomas · F integridad del dato (ids únicos,
+  estilos existentes, presets/k legales) · G cableado en fuentes + 7
+  artefactos de arte en disco + gemelas _en idénticas.
+- VERIFICADO EN VERDE: qa_version **29/29** (los 2 checks :3000/:81 sin
+  servidores en el sandbox) · test_desafio_fase194 **53/0** · test_fisica
+  **12/0** (hashes idénticos — física intacta) · test_fisica_c05 **17/0**
+  · ITTF §12.1 **8/8** · test_red_nucleo **60/0** · test_netaaa_fase189
+  **62/0** · test_r130_multipartida **206/0** · test_r148_campeonatos
+  **15/0** · test_r149_nucleo_ligero **14/0** · test_r128_claims **22/0**
+  · qa_rendimiento **12/12** (presupuesto RE-ANCLADO 3.034.241 B — el
+  procedimiento PAD1; todo el resto de medidas intactas) · build
+  3.034.241 B · golden 4c73ae9a61a8a4bc… byte-exacto.
+- DESPLIEGUE: push + deploy Pages PENDIENTES del dueño (sin tokens en el
+  sandbox). El game.html ensamblado lleva el modo (grep CONFIG_DESAFIO=5,
+  pp_desafio_v1=5, 3.7.7-DESA1=2, drawMenuDesafio=2).
+- PENDIENTE DE PRÓXIMA RONDA (propuesto, no implementado): medallón de
+  logro «primera vez en el Reto del Día» (necesita cond tipo nuevo en
+  GameStats), comparativa amistosa de rachas en el Hall vía worker, y
+  variante semanal «ronda doble» (2 retos al día el fin de semana).

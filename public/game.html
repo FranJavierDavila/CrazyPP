@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.6-PAD2</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.7-DESA1</span>
     </div>
   </main>
 
@@ -1336,6 +1336,47 @@ const I18N_STRINGS = {
     retos_r5: 'Consigue {n} aces',
     retos_r6: 'Juega {n} duelos',
     retos_premio: 'alimenta los desbloqueos de mesa y sala',
+    // r194 · FASE 194 · EL RETO DEL DÍA (página propia + mensajes)
+    des_lbl: 'Reto del Día',
+    des_sub: 'el duelo de hoy, igual para todo el mundo',
+    des_jugar: '¡JUGAR EL RETO!',
+    des_hecho_hoy: 'RETO DE HOY COMPLETADO',
+    des_hecho_sub: 'vuelve mañana para seguir la racha',
+    des_racha: 'racha',
+    des_mejor: 'mejor racha',
+    des_total: 'retos ganados',
+    des_rival: 'RIVAL DE HOY',
+    des_formato: 'FORMATO',
+    des_situacion: 'SITUACIÓN',
+    des_f_clasico: 'Clásico a 11',
+    des_fd_clasico: 'las reglas ITTF de siempre',
+    des_f_sprint: 'Sprint a 5',
+    des_fd_sprint: 'partido exprés, sin margen',
+    des_f_maraton: 'Maratón a 21',
+    des_fd_maraton: 'el formato clásico, a 5 saques',
+    des_f_deuce3: 'Deuce de 3',
+    des_fd_deuce3: 'hay que ganar por 3 de ventaja',
+    des_f_turno1: 'Saque único',
+    des_fd_turno1: 'cada punto cambia el saque',
+    des_f_muerte: 'Muerte súbita a 7',
+    des_fd_muerte: '7 puntos y sin piedad',
+    des_s_limpio: '0 - 0',
+    des_sd_limpio: 'salida limpia, cero excusas',
+    des_s_guante: '0 - 1',
+    des_sd_guante: 'un golpecito de ventaja del rival',
+    des_s_remontada: '0 - 2',
+    des_sd_remontada: 'el rival arranca con 2 puntos',
+    des_s_abismo: '0 - 3',
+    des_sd_abismo: 'se exige una remontada histórica',
+    des_premio: 'premio de hoy: {m} monedas + {x} XP',
+    des_premio_racha: 'con racha de {n}: {m} monedas + {x} XP',
+    des_win_msg: '¡RETO DEL DÍA COMPLETADO! +{m} monedas',
+    des_lose_msg: 'Reto fallido — puedes reintentarlo hoy',
+    des_only_local: 'El Reto del Día es un duelo local',
+    des_cal_titulo: 'ESTA SEMANA',
+    des_d0: 'L', des_d1: 'M', des_d2: 'X', des_d3: 'J',
+    des_d4: 'V', des_d5: 'S', des_d6: 'D',
+    hint_desafio: 'el duelo diario: rival, formato y situación rotan cada día',
     mesa_lock_wins_stars: '10 victorias — o {n}★ de retos',
     mesa_lock_streak_stars: 'racha de 5 — o {n}★ de retos',
     // v3.6.122 (r26b) · candados por HITOS de los 3 hall nuevos
@@ -2572,6 +2613,47 @@ const I18N_STRINGS = {
     retos_r6: 'Play {n} duels',
     retos_premio: 'feeds the table and room unlocks',
     mesa_lock_wins_stars: '10 wins — or {n}★ from challenges',
+    // r194 · FASE 194 · THE DAILY CHALLENGE (own page + messages)
+    des_lbl: 'Daily Challenge',
+    des_sub: "today's duel, same for everyone",
+    des_jugar: 'PLAY THE CHALLENGE!',
+    des_hecho_hoy: "TODAY'S CHALLENGE COMPLETED",
+    des_hecho_sub: 'come back tomorrow to keep the streak',
+    des_racha: 'streak',
+    des_mejor: 'best streak',
+    des_total: 'challenges won',
+    des_rival: "TODAY'S RIVAL",
+    des_formato: 'FORMAT',
+    des_situacion: 'SITUATION',
+    des_f_clasico: 'Classic to 11',
+    des_fd_clasico: 'the usual ITTF rules',
+    des_f_sprint: 'Sprint to 5',
+    des_fd_sprint: 'express match, no margin',
+    des_f_maraton: 'Marathon to 21',
+    des_fd_maraton: 'the classic format, 5 serves each',
+    des_f_deuce3: '3-point deuce',
+    des_fd_deuce3: 'you must win by 3',
+    des_f_turno1: 'One serve each',
+    des_fd_turno1: 'serve switches every point',
+    des_f_muerte: 'Sudden death to 7',
+    des_fd_muerte: '7 points, no mercy',
+    des_s_limpio: '0 - 0',
+    des_sd_limpio: 'clean start, zero excuses',
+    des_s_guante: '0 - 1',
+    des_sd_guante: 'a small head start for the rival',
+    des_s_remontada: '0 - 2',
+    des_sd_remontada: 'the rival starts 2 points up',
+    des_s_abismo: '0 - 3',
+    des_sd_abismo: 'a historic comeback is required',
+    des_premio: "today's reward: {m} coins + {x} XP",
+    des_premio_racha: 'with a {n} streak: {m} coins + {x} XP',
+    des_win_msg: 'DAILY CHALLENGE DONE! +{m} coins',
+    des_lose_msg: 'Challenge failed — you can retry today',
+    des_only_local: 'The Daily Challenge is a local duel',
+    des_cal_titulo: 'THIS WEEK',
+    des_d0: 'M', des_d1: 'T', des_d2: 'W', des_d3: 'T',
+    des_d4: 'F', des_d5: 'S', des_d6: 'S',
+    hint_desafio: "the daily duel: rival, format and situation rotate every day",
     mesa_lock_streak_stars: '5 streak — or {n}★ from challenges',
     // v3.6.122 (r26b) · milestone locks of the 3 new halls
     mesa_lock_rally20: 'Milestone: a 20-hit rally',
@@ -3980,7 +4062,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.7.6-PAD2';
+  const VERSION = '3.7.7-DESA1';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -5932,6 +6014,8 @@ const ICONOS_MENUS = {
     consola: { src: 'assets/externos/icono_consola.png', escala: 1.0 },
     plus: { src: 'assets/externos/icono_plus.png', escala: 1.0 },
     entrar: { src: 'assets/externos/icono_entrar.png', escala: 1.0 },
+    // r194 · FASE 194 · el medallón del RETO DEL DÍA (rejilla JUGAR)
+    desafio: { src: 'assets/externos/icono_desafio.png', escala: 1.0 },
   },
 };
 
@@ -6131,6 +6215,8 @@ const CONFIG_UI_TEMAS = {
               survgo: 'Jugar/supervivencia.png',
               'page:escalera': 'Jugar/escalera.png',
               'tut:go': 'Jugar/tutorial.png',
+              // r194 · el RETO DEL DÍA muestra SU recurso al apuntar
+              'page:desafio': 'Jugar/desafio.png',
             },
           },
           botones: [
@@ -6156,6 +6242,10 @@ const CONFIG_UI_TEMAS = {
               etiqueta: 'Escalera', tx: 150, f: 40 },
             { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 436, y: 1162, w: 600, h: 150,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
+            // r194 · FASE 194 · EL RETO DEL DÍA: sexto botón (2+2+2) en la
+            // última fila, junto al tutorial — abre su página propia.
+            { id: 'page:desafio', img: 'Jugar/btn_desafio', x: 744, y: 1162, w: 600, h: 150,
+              etiquetaKey: 'des_lbl', tx: 150, f: 40 },
           ],
         },
         // r166 · CARTELAS NUEVAS (encargo del dueño): ESCALERA DE
@@ -6265,6 +6355,8 @@ const CONFIG_SECCIONES = {
     train: ['C', 'R'], trainarea: ['C'], trainext: ['C', 'R'],
     // CARRERA: landing (divisiones) y división abierta en la C
     carrera: ['C'], carreradiv: ['C'],
+    // r194 · RETO DEL DÍA: página propia (todo en la C)
+    desafio: ['C'],
     // r158 · JUGAR: su rejilla declara columnas ['C','R'] — sin esta entrada
     // la página montaba SÓLO la panela C y las tarjetas de la columna R
     // (SUPERVIVENCIA «survgo» y el tutorial «tut:go») pintaban fuera del
@@ -6343,6 +6435,8 @@ const CONFIG_SECCIONES = {
     // se viene) — reporte del dueño.
     trainext: { tituloKey: 'trainext_t', icono: 'usuario', volver: 'trv3:back' },
     carrera: { tituloKey: 'carrera_lbl', icono: 'carrera', volver: 'page:main' },
+    // r194 · concha del RETO DEL DÍA (vuelve a la cartela de JUGAR)
+    desafio: { tituloKey: 'des_lbl', icono: 'desafio', volver: 'page:jugar' },
     carreradiv: { tituloKey: '', icono: 'carrera', volver: 'carrera:abre',
       dinamico: 'carreradiv' },
   },
@@ -6384,6 +6478,10 @@ const CONFIG_SECCIONES = {
           gradiente: ['#e8590c', '#b23c00'] },
         { id: 'tut:go', icono: 'intro', etiquetaKey: 'tut_hub',
           gradiente: ['#2f9e44', '#1e7c33'] },
+        // r194 · FASE 194 · EL RETO DEL DÍA: sexta tarjeta de la rejilla
+        // (columna R) — página propia con el duelo del día y la racha.
+        { id: 'page:desafio', icono: 'desafio', etiquetaKey: 'des_lbl',
+          gradiente: ['#f7b731', '#c77d00'] },
       ] },
     /* r70 · MULTIJUGADOR — landing del apartado con el formato Ajustes
      * (petición del dueño): dos modos + unirse con código. Los estados de
@@ -6530,6 +6628,68 @@ const CONFIG_TORNEOS = {
     combo: { x2Desde: 4, x3Desde: 8 },
     estrellas: { tresSinFallo: 3, dosHastaFallos: 2, dosEstrellas: 2 },
   },
+};
+
+/* =====================================================================
+ *  r194 · FASE 194 · CONFIG_DESAFIO — ÚNICA FUENTE DE VERDAD DEL
+ *  RETO DEL DÍA (séptima parada del patrón data-driven). Un MODO DE
+ *  JUEGO diario determinista: la misma semilla (la FECHA) produce el
+ *  mismo duelo para todos los jugadores del mundo — tres piezas rotan:
+ *  ---------------------------------------------------------------------
+ *  · formatos: el FORMATO del partido que aplica el árbitro vía
+ *    rules.formato (c06: null = ITTF de CONFIG_TORNEOS.partido) —
+ *    puntos para ganar, ventaja mínima, umbral de iguala y cadencia
+ *    del saque. El reto es SIEMPRE un juego único (bestOf 1).
+ *  · rivales: el RIVAL del día — preset + factor k + estilo de la
+ *    tabla OPPONENT_STYLES, canalizados por el mismo lector de
+ *    carrera/mm (applyAISkill/_aiKAplica/_estiloActivo, c12).
+ *  · situaciones: el MARCADOR DE ENTRADA (0-0 limpio, remontada 0-2,
+ *    abismo 0-3…) — scoreAi/totalPoints al aplicar el plan.
+ *  · recompensa: la PRIMERA victoria del día paga monedas (escalan
+ *    con la racha de días completados, con techo) + XP. Repetir el
+ *    día no paga dos veces (guardia pp_desafio_v1 en c12).
+ *  · seleccion: los saltos del hash de fecha (reparto determinista).
+ *  Cambiar el pool, los premios o la rotación = editar AQUÍ, sin
+ *  tocar una línea de lógica.
+ *  ===================================================================== */
+const CONFIG_DESAFIO = {
+  version: 1,
+  formatos: [
+    { id: 'clasico', puntos: 11, ventaja: 2, iguala: 10, saqueCada: 2,
+      k: 'des_f_clasico', d: 'des_fd_clasico' },
+    { id: 'sprint', puntos: 5, ventaja: 2, iguala: 10, saqueCada: 2,
+      k: 'des_f_sprint', d: 'des_fd_sprint' },
+    { id: 'maraton', puntos: 21, ventaja: 2, iguala: 20, saqueCada: 5,
+      k: 'des_f_maraton', d: 'des_fd_maraton' },
+    { id: 'deuce3', puntos: 11, ventaja: 3, iguala: 10, saqueCada: 2,
+      k: 'des_f_deuce3', d: 'des_fd_deuce3' },
+    { id: 'turno1', puntos: 11, ventaja: 2, iguala: 10, saqueCada: 1,
+      k: 'des_f_turno1', d: 'des_fd_turno1' },
+    { id: 'muerte', puntos: 7, ventaja: 2, iguala: 10, saqueCada: 2,
+      k: 'des_f_muerte', d: 'des_fd_muerte' },
+  ],
+  rivales: [
+    { id: 'r_piedra',  nombre: 'PIEDRA',   en: 'ROCKY',    estilo: 'gigante',     preset: 'easy',   k: 0.92 },
+    { id: 'r_marta',   nombre: 'MARTA',    en: 'MARTA',    estilo: 'looper',      preset: 'easy',   k: 1.0 },
+    { id: 'r_ken',     nombre: 'KEN',      en: 'KEN',      estilo: 'bloqueador',  preset: 'medium', k: 0.9 },
+    { id: 'r_sol',     nombre: 'SOL',      en: 'SOL',      estilo: 'dejadas',     preset: 'medium', k: 0.95 },
+    { id: 'r_tigre',   nombre: 'TIGRE',    en: 'TIGER',    estilo: 'atacante',    preset: 'medium', k: 1.0 },
+    { id: 'r_nube',    nombre: 'NUBE',     en: 'CLOUD',    estilo: 'defensivo',   preset: 'medium', k: 1.05 },
+    { id: 'r_rayo',    nombre: 'RAYO',     en: 'BOLT',     estilo: 'nervioso',    preset: 'medium', k: 1.15 },
+    { id: 'r_sombra',  nombre: 'SOMBRA',   en: 'SHADOW',   estilo: 'chopero',     preset: 'hard',   k: 0.9 },
+    { id: 'r_hielo',   nombre: 'HIELO',    en: 'ICE',      estilo: 'veterano',    preset: 'hard',   k: 0.95 },
+    { id: 'r_zeus',    nombre: 'ZEUS',     en: 'ZEUS',     estilo: 'allround',    preset: 'hard',   k: 1.0 },
+    { id: 'r_fenix',   nombre: 'FENIX',    en: 'PHOENIX',  estilo: 'atacante',    preset: 'hard',   k: 1.08 },
+    { id: 'r_oraculo', nombre: 'ORACULO',  en: 'ORACLE',   estilo: 'looper',      preset: 'hard',   k: 1.15 },
+  ],
+  situaciones: [
+    { id: 's_limpio',    ini: 0, k: 'des_s_limpio',    d: 'des_sd_limpio' },
+    { id: 's_guante',    ini: 1, k: 'des_s_guante',    d: 'des_sd_guante' },
+    { id: 's_remontada', ini: 2, k: 'des_s_remontada', d: 'des_sd_remontada' },
+    { id: 's_abismo',    ini: 3, k: 'des_s_abismo',    d: 'des_sd_abismo' },
+  ],
+  recompensa: { base: 30, porRacha: 5, techo: 70, xp: 45 },
+  seleccion: { saltoRival: 2, saltoFormato: 3, saltoSituacion: 5 },
 };
 
 /* =====================================================================
@@ -12066,6 +12226,11 @@ class Rules {
     // gana 2 juegos es campeón del enfrentamiento. bestOf=1 conserva el
     // partido a juego único de los campeonatos (sus duelos NO se tocan).
     this.bestOf = CONFIG_TORNEOS.partido.bestOfFabrica;   // r61: dato (c12 sube el PARTIDO libre a bestOfLibre)
+    // r194 · FASE 194 · RETO DEL DÍA: formato ALTERNATIVO del partido.
+    // null = el ITTF de siempre (CONFIG_TORNEOS.partido — byte a byte);
+    // el núcleo (c12) lo llena SOLO al armar el desafío diario y el
+    // árbitro lo lee en vivo en update()/computeNextServer().
+    this.formato = null;
     this.gamesPlayer = 0;           // juegos ganados por el jugador
     this.gamesAi = 0;               // juegos ganados por el rival
     this.gameNo = 1;                // juego en curso dentro del enfrentamiento
@@ -12297,7 +12462,7 @@ class Rules {
     const n = this.totalPoints;
     const base = this.gameOpener || this.firstServer;
     const otro = base === 'player' ? 'ai' : 'player';
-    const F = CONFIG_TORNEOS.partido;   // r61: el formato del partido es dato
+    const F = this.formato || CONFIG_TORNEOS.partido;   // r61: dato · r194: formato del día si existe
     if (this.scorePlayer >= F.igualaEn && this.scoreAi >= F.igualaEn) {
       return Math.floor(n / F.saqueIguala) % 2 === 0 ? base : otro;   // deuce: alterna cada saqueIguala
     }
@@ -12421,7 +12586,9 @@ class Rules {
           intents.push({ type: 'serve', server: this.server });
           return intents;
         }
-        const F2 = CONFIG_TORNEOS.partido;   // r61: dato (a 11 con ventaja de 2)
+        // r194 · RETO DEL DÍA: el formato del día manda si existe (null =
+        // el ITTF de CONFIG_TORNEOS.partido, conducta idéntica de siempre)
+        const F2 = this.formato || CONFIG_TORNEOS.partido;   // r61: dato (a 11 con ventaja de 2)
         const finished =
           (this.scorePlayer >= F2.puntosGanar || this.scoreAi >= F2.puntosGanar) &&
           Math.abs(this.scorePlayer - this.scoreAi) >= F2.ventajaMinima;
@@ -25105,6 +25272,18 @@ class PingPongGame {
         // árbitro). Idempotente: mismo URL → sin restart. En campeonato
         // calla (SU BSO) y en la estancia manda enterHall.
         try { this._hallMusicaPartidoAplicar(); } catch (eHM8) { /* */ }
+        // r194 · FASE 194 · RETO DEL DÍA: el plan armado se aplica en ESTE
+        // startMatch (formato, marcador de entrada, rival) y muere con él;
+        // cualquier OTRO startMatch (menú, revancha, sesión, reinicio del
+        // 'over') RETIRA un desafío vivo — autocuración en los 15 caminos.
+        try {
+          if (this._desafioArma) {
+            this._desafioAplica(this._desafioArma);
+            this._desafioArma = null;
+          } else if (this.desafioMatch) {
+            this._desafioRetira();
+          }
+        } catch (eDS0) { /* el reto jamás rompe el árbitro */ }
       };
     } catch (eH) { /* */ }
     this.ball = {
@@ -25531,6 +25710,12 @@ class PingPongGame {
     // botón «Rival a tu nivel» (AJUSTES › JUEGO) y se limpia al terminar
     // el partido — el siguiente vuelve a la dificultad elegida siempre.
     this.mmMatch = null;
+    // r194 · FASE 194 · RETO DEL DÍA: canal del rival diario (misma forma
+    // que carreraMatch: preset/k/estilo/nombre) y el plan ARMADO para el
+    // PRÓXIMO startMatch — el hook del árbitro lo aplica UNA vez y sin
+    // plan armado RETIRA el desafío (autocuración en los 15 caminos).
+    this.desafioMatch = null;
+    this._desafioArma = null;
     // --- modos de juego (v2.11) ---
     this.mode = 'match';          // 'match' | 'survival' (en curso)
     this.pendingMode = 'match';   // modo que se aplicará al entrar en VR
@@ -29126,6 +29311,16 @@ class PingPongGame {
       this.drawMenu();
       return;
     }
+    // r194 · FASE 194 · RETO DEL DÍA: su página en la concha (título,
+    // plan del día, premio, calendario de la semana y JUGAR).
+    if (this.menuPage === 'desafio') {
+      this.drawMenuDesafio(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
     // v2.110 · páginas del HUB: CAMPEONATOS y AJUSTES
     if (this.menuPage === 'champs') {
       this.drawMenuChamps(rects);
@@ -30259,6 +30454,14 @@ class PingPongGame {
           : T('carrera_hub_sub', { v: T(dv.nameKey), n });
       }
       case 'tut:go': return T('tut_hub_sub');
+      case 'page:desafio': {
+        // r194 · FASE 194 · subtítulo vivo de la tarjeta del RETO DEL DÍA
+        const stDS = this._desafioEstado();
+        return this._desafioHechoHoy() ? T('des_hecho_hoy')
+          : ((stDS.racha | 0) > 0
+            ? T('des_racha') + ': ' + (stDS.racha | 0)
+            : T('des_sub'));
+      }
       case 'traingo': return T('hub_train_sub');
       case 'survgo':
         return this.survivalBest > 0
@@ -31670,6 +31873,71 @@ class PingPongGame {
       });
     }
     const yFin = this._menuBandas(rects, items, { yMax: 1244 });
+    this._menuBandas(rects, [
+      { id: 'close', icono: 'salir', et: T('close_menu') + ' · B', fino: true },
+    ], { y0: Math.min(yFin + 2, 1330), yMax: 1378, gap: 8 });
+  }
+
+  /* ============ r194 · FASE 194 · EL RETO DEL DÍA ==================
+   *  Página de la concha (formato bandas como MI RANKING): el plan del
+   *  día (rival + estilo/ELO, formato, situación), el PREMIO de hoy
+   *  (escala con la racha), el CALENDARIO de la semana (L→D) y las tres
+   *  cifras (racha · mejor · total). JUGAR arma el plan y cierra. */
+  drawMenuDesafio(rects) {
+    const plan = this._desafioPlan();
+    const st = this._desafioEstado();
+    const hecho = !!st.hist[plan.dia];
+    this.drawMenuHeader(rects);
+    const estiloD = OPPONENT_STYLES.find((s) => s.id === plan.rival.estilo);
+    const estiloTxt = estiloD
+      ? ((__ppLang === 'en') ? estiloD.en : estiloD.es) : plan.rival.estilo;
+    const eloAprox = Math.round((ELO_CPU[plan.rival.preset] || 1050) +
+      400 * Math.log10(plan.rival.k || 1));
+    // premio de HOY: si el día encadena racha, el premio YA escala
+    const encadena = st.ult === this._desafioDiaKey(new Date(Date.now() - 86400000));
+    const rachaSig = hecho ? (st.racha | 0)
+      : (encadena ? (st.racha | 0) + 1 : 1);
+    const prem = this._desafioPremio(rachaSig);
+    // calendario LUNES → DOMINGO de la semana en curso (hist por clave)
+    const hoy = new Date();
+    const lunes = new Date(hoy.getFullYear(), hoy.getMonth(),
+      hoy.getDate() - ((hoy.getDay() + 6) % 7));
+    const celdasCal = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+      const d2 = new Date(lunes.getFullYear(), lunes.getMonth(),
+        lunes.getDate() + i);
+      const clave = this._desafioDiaKey(d2);
+      return { et: T('des_d' + i), check: !!st.hist[clave],
+        act: !!st.hist[clave] };
+    });
+    const items = [
+      { tipo: 'titulo', et: T('des_sub'), col: '#9aa7b4' },
+      { id: 'des_rival_row', icono: 'usuario', grad: ['#f7b731', '#c77d00'],
+        et: T('des_rival') + ': ' +
+          ((__ppLang === 'en') ? plan.rival.en : plan.rival.nombre),
+        sk: estiloTxt + ' · ELO ~' + eloAprox, col: '#ffe9a8', f: 27 },
+      { id: 'des_formato_row', icono: 'gauge', grad: ['#1c7ed6', '#145c9e'],
+        et: T('des_formato') + ': ' + T(plan.formato.k),
+        sk: T(plan.formato.d) + ' · ' + plan.formato.puntos + ' pts', f: 26 },
+      { id: 'des_sit_row', icono: 'ojo', grad: ['#e8590c', '#b23c00'],
+        et: T('des_situacion') + ': ' + T(plan.situacion.k),
+        sk: T(plan.situacion.d), f: 26 },
+      { id: 'des_premio_row', icono: 'desafio', grad: ['#ffd25e', '#e8a80e'],
+        et: hecho ? T('des_hecho_hoy')
+          : (encadena && (st.racha | 0) > 0
+            ? T('des_premio_racha', { n: st.racha + 1, m: prem.mon, x: prem.xp })
+            : T('des_premio', { m: prem.mon, x: prem.xp })),
+        sk: hecho ? T('des_hecho_sub') : '', col: '#ffe9a8', f: 26 },
+      { tipo: 'titulo', et: T('des_cal_titulo'), col: '#a9b8cc' },
+      { tipo: 'grid', cols: 7, fs: 20, celdas: celdasCal },
+      { tipo: 'grid', cols: 3, fs: 20, celdas: [
+        { id: 'des_st_racha', et: T('des_racha') + ': ' + (st.racha | 0) },
+        { id: 'des_st_mejor', et: T('des_mejor') + ': ' + (st.mejor | 0) },
+        { id: 'des_st_total', et: T('des_total') + ': ' + (st.total | 0) },
+      ] },
+      { id: 'desafio:go', icono: 'desafio', grad: ['#2f9e44', '#1e7c33'],
+        et: T('des_jugar'), f: 29, col: '#c9f2b8' },
+    ];
+    const yFin = this._menuBandas(rects, items, { yMax: 1252 });
     this._menuBandas(rects, [
       { id: 'close', icono: 'salir', et: T('close_menu') + ' · B', fino: true },
     ], { y0: Math.min(yFin + 2, 1330), yMax: 1378, gap: 8 });
@@ -34159,6 +34427,7 @@ class PingPongGame {
             arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' ||
             arg === 'jugar' || arg === 'perfil' || arg === 'perfil_edit' ||   // r156 · MI PERFIL + JUGAR
             arg === 'escalera' || arg === 'entrena' ||   // r166 · cartelas del modo ESCALERA y ENTRENAMIENTO
+            arg === 'desafio' ||   // r194 · FASE 194 · RETO DEL DÍA (página propia)
             arg === 'optsJuego' || arg === 'optsSala' || arg === 'optsSonido' ||
             arg === 'optsVisual' || arg === 'optsRendi' ||
             arg === 'optsPala' ||
@@ -34430,6 +34699,33 @@ class PingPongGame {
         }
         this.drawMenu();
         break;
+      case 'desafio': {
+        // r194 · FASE 194 · EL RETO DEL DÍA: 'go' arma el plan del día y
+        // arranca el partido (mismo ritual que la escalera: estanqueidad
+        // de modos, salida del hall, 1v1). El hook del árbitro aplica el
+        // plan en el startMatch (formato + marcador + rival) y el arma
+        // muere con él. Sólo LOCAL.
+        if (arg !== 'go') break;
+        if (this.net.online) {
+          this.rules.message = T('des_only_local');
+          this.drawMenu();
+          break;
+        }
+        const planDS = this._desafioPlan();
+        this.closeTrainingV3();   // v3.0.3 · estanqueidad
+        if (this.calibPala) this.exitCalib();   // r83 · el ajuste se recoge
+        if (this.champs) this.champs.leaveAll();   // v2.53
+        this.exitHall();          // v3.1.0-SRV2: arrancar un modo saca del hall
+        this.doblesActivo = false;   // M7c (r119): el reto es 1v1 siempre
+        this._desafioArma = planDS;
+        if (this.mode !== 'match') this.switchMode('match');
+        else { this.rules.startMatch('match'); this.resetToss(); }
+        this.applyAISkill();   // el rival del día entra YA (sin esperar el lerp)
+        this.audio.announce(T('carrera_challenge', { v: this.rules.oppName }), true);
+        try { __PP_TELE.ev('desafio', { acc: 'go', f: planDS.formato.id, s: planDS.situacion.id }); } catch (eTDS) { /* */ }
+        this.closeMenu();
+        break;
+      }
       case 'escalera':
         // r163 · ESCALERA DE CAMPEONATO: su cartela propia llega en la
         // siguiente ronda (encargo del dueño) — por ahora, aviso honesto.
@@ -35700,6 +35996,9 @@ class PingPongGame {
     // (SERVE_ASSIST_TIERS) sigue la del jugador y no se toca.
     const base = this.mode === 'survival'
       ? AI_PRESETS.hard
+      // r194 · RETO DEL DÍA: el rival del día manda ANTES que carrera/mm
+      : this.desafioMatch
+      ? (AI_PRESETS[this.desafioMatch.preset] || AI_PRESETS.medium)
       : this.carreraMatch
       ? (AI_PRESETS[this.carreraMatch.preset] || AI_PRESETS.medium)
       : this.mmMatch
@@ -35711,7 +36010,9 @@ class PingPongGame {
     let k = 1;
     // M4 (r118) · PRIORIDAD EXCLUYENTE: el k viaja con el preset que manda
     // (carrera gana a matchmaking — el QA r118 cazó la multiplicación doble)
-    if (this.carreraMatch) k *= this.carreraMatch.k;
+    // r194 · el RETO DEL DÍA es el canal de mayor prioridad
+    if (this.desafioMatch) k *= this.desafioMatch.k;
+    else if (this.carreraMatch) k *= this.carreraMatch.k;
     else if (this.mmMatch) k *= this.mmMatch.k;
     if (this.adaptive) {
       const AD = CONFIG_DIFICULTAD.adaptativo;   // r60: el paso vive en datos
@@ -36173,6 +36474,10 @@ class PingPongGame {
       'survgo': this.survivalBest > 0 ? T('best_surv', { n: this.survivalBest })
         : T('hub_surv_sub'),
       'tut:go': T('tut_hub_sub'),
+      'page:desafio': this._desafioHechoHoy() ? T('des_hecho_hoy')
+        : ((this._desafioEstado().racha | 0) > 0
+          ? T('des_racha') + ': ' + (this._desafioEstado().racha | 0)
+          : T('des_sub')),
     };
   }
 
@@ -37307,8 +37612,11 @@ class PingPongGame {
     // M5b (r115) · en desafío de la escalera el preset BASE es el del rival
     // (easy/medium/hard de su división) — la dificultad del usuario no pisa.
     // M4 (r118) · el matchmaking por ELO igual (carrera > mm > dificultad).
+    // r194 · RETO DEL DÍA: el rival del día manda ANTES que carrera/mm.
     const base = this.mode === 'survival'
       ? AI_PRESETS.hard     // r181 · MAESTRO también en la cfg efectiva
+      : this.desafioMatch
+      ? (AI_PRESETS[this.desafioMatch.preset] || AI_PRESETS.medium)
       : this.carreraMatch
       ? (AI_PRESETS[this.carreraMatch.preset] || AI_PRESETS.medium)
       : this.mmMatch
@@ -37346,6 +37654,10 @@ class PingPongGame {
   _estiloActivo() {
     if (this.net && this.net.online) return null;
     if (this.calib || this.tutV1 || this.trainV3) return null;
+    // r194 · RETO DEL DÍA: el estilo del rival del día manda primero
+    if (this.desafioMatch) {
+      return OPPONENT_STYLES.find((s) => s.id === this.desafioMatch.estilo) || null;
+    }
     if (this.carreraMatch) {
       return OPPONENT_STYLES.find((s) => s.id === this.carreraMatch.estilo) || null;
     }
@@ -37489,6 +37801,145 @@ class PingPongGame {
     try { __PP_TELE.ev('carrera', { div: div.id, r: cm.rId, acc: won ? 'win' : 'loss', promo: promo ? 1 : 0 }); } catch { /* */ }
   }
 
+  /* ====================================================================
+   *  r194 · FASE 194 · EL RETO DEL DÍA — modo de juego diario
+   *  --------------------------------------------------------------------
+   *  Un partido ÚNICO al día, IGUAL PARA TODOS (semilla = fecha), con
+   *  tres piezas data-driven (CONFIG_DESAFIO, c02): RIVAL del día
+   *  (preset/k/estilo por el mismo canal de carrera/mm), FORMATO del
+   *  día (rules.formato en c06) y SITUACIÓN de entrada (marcador).
+   *  Progreso en pp_desafio_v1: racha de días completados, mejor racha,
+   *  total e historial para el calendario de la semana. La PRIMERA
+   *  victoria del día paga monedas (escalan con la racha, con techo) +
+   *  XP; repetir el día no paga dos veces. Sólo local. Los caminos de
+   *  salida (cualquier otro startMatch) lo retiran solos (hook c12).
+   *  ==================================================================== */
+  /** Clave del día (fecha LOCAL YYYY-MM-DD — el reto es del calendario
+   *  del jugador, no de UTC). */
+  _desafioDiaKey(d) {
+    try {
+      const x = d || new Date();
+      return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) +
+        '-' + ('0' + x.getDate()).slice(-2);
+    } catch (e) { return '0'; }
+  }
+  _desafioEstado() {
+    let st = null;
+    try { st = JSON.parse(localStorage.getItem('pp_desafio_v1') || 'null'); } catch (e) { st = null; }
+    if (!st || typeof st !== 'object') st = {};
+    if (typeof st.racha !== 'number' || st.racha < 0) st.racha = 0;
+    if (typeof st.mejor !== 'number' || st.mejor < 0) st.mejor = st.racha | 0;
+    if (typeof st.total !== 'number' || st.total < 0) st.total = 0;
+    if (!st.hist || typeof st.hist !== 'object') st.hist = {};
+    return st;
+  }
+  _desafioGuarda(st) {
+    try { localStorage.setItem('pp_desafio_v1', JSON.stringify(st)); } catch (e) { /* */ }
+  }
+  /** El plan determinista del día: misma fecha ⇒ mismo duelo para todo
+   *  el mundo. Hash FNV-1a del texto de la fecha + saltos de selección. */
+  _desafioPlan(dia) {
+    const D = CONFIG_DESAFIO;
+    const clave = dia || this._desafioDiaKey();
+    let h = 0;
+    for (let i = 0; i < clave.length; i++) {
+      h ^= clave.charCodeAt(i);
+      h = (h * 16777619) >>> 0;
+    }
+    const S = D.seleccion;
+    const riv = D.rivales[(h + Math.floor(h / 7) * S.saltoRival) % D.rivales.length];
+    const fmt = D.formatos[(Math.floor(h / 3) + Math.floor(h / 11) * S.saltoFormato) % D.formatos.length];
+    const sit = D.situaciones[(Math.floor(h / 5) + Math.floor(h / 13) * S.saltoSituacion) % D.situaciones.length];
+    return { dia: clave, rival: riv, formato: fmt, situacion: sit };
+  }
+  /** ¿el reto de HOY ya está completado? (guardia del premio único) */
+  _desafioHechoHoy() {
+    try { return !!this._desafioEstado().hist[this._desafioDiaKey()]; } catch (e) { return false; }
+  }
+  /** el premio del día en función de la racha QUE LLEVA el jugador. */
+  _desafioPremio(racha) {
+    const R = CONFIG_DESAFIO.recompensa;
+    return { mon: Math.min(R.techo, R.base + Math.max(0, (racha | 0) - 1) * R.porRacha), xp: R.xp };
+  }
+  /** Aplica el plan al partido que EMPIEZA — corre DENTRO del hook del
+   *  árbitro (tras resetGame, antes del saque): formato, marcador de
+   *  entrada, canal del rival y nombre en el cartel del árbitro. */
+  _desafioAplica(plan) {
+    if (!plan || !plan.formato) return;
+    const P = CONFIG_TORNEOS.partido;
+    this.rules.formato = {
+      puntosGanar: plan.formato.puntos, ventajaMinima: plan.formato.ventaja,
+      igualaEn: plan.formato.iguala, saqueCada: plan.formato.saqueCada,
+      saqueIguala: P.saqueIguala, pausaPuntoS: P.pausaPuntoS,
+      pausaSupervivenciaS: P.pausaSupervivenciaS, bestOfLibre: P.bestOfLibre,
+      bestOfFabrica: P.bestOfFabrica, serieFactor: P.serieFactor,
+    };
+    this.rules.bestOf = 1;   // el reto es SIEMPRE un juego único
+    // SITUACIÓN de entrada: el rival arranca con ventaja (0 = limpia).
+    // totalPoints acompaña para que la ROTACIÓN del saque sea la correcta.
+    const ini = plan.situacion && (plan.situacion.ini | 0) ? plan.situacion.ini | 0 : 0;
+    this.rules.scoreAi = ini;
+    this.rules.totalPoints = ini;
+    this.desafioMatch = {
+      dia: plan.dia, nombre: (__ppLang === 'en') ? plan.rival.en : plan.rival.nombre,
+      estilo: plan.rival.estilo, preset: plan.rival.preset, k: plan.rival.k,
+    };
+    this.rules.oppName = this.desafioMatch.nombre;
+    this.rules.message = T('carrera_challenge', { v: this.rules.oppName });
+  }
+  /** Retiro AUTOCURATIVO: el siguiente startMatch vuelve al partido
+   *  normal de siempre (lo llama el hook del árbitro con arma vacía). */
+  _desafioRetira() {
+    this.desafioMatch = null;
+    this.rules.formato = null;
+    this.rules.oppName = null;
+  }
+  /** FIN del reto (intent game-over): premio único del día, racha de
+   *  días consecutivos y telemetría. Los mensajes van retrasados para
+   *  no pisar la fanfarria (mismo patrón que la carrera). */
+  _desafioResultado(won) {
+    const dm = this.desafioMatch;
+    this._desafioRetira();
+    if (!dm) return;
+    const st = this._desafioEstado();
+    const dia = dm.dia;
+    let msg = null;
+    if (won && !st.hist[dia]) {
+      // racha: el día completado ENCADENA si ayer también se completó
+      const ayer = this._desafioDiaKey(new Date(Date.now() - 86400000));
+      st.racha = (st.ult === ayer) ? (st.racha | 0) + 1 : 1;
+      st.ult = dia;
+      st.mejor = Math.max(st.mejor | 0, st.racha);
+      st.total = (st.total | 0) + 1;
+      const prem = this._desafioPremio(st.racha);
+      st.hist[dia] = { m: prem.mon };
+      const claves = Object.keys(st.hist).sort();
+      while (claves.length > 40) delete st.hist[claves.shift()];   // recorte
+      if (this.stats) {
+        try {
+          this.stats.data.monedas = ((this.stats.data.monedas | 0) + prem.mon) | 0;
+          this.stats.registrarXP(prem.xp);
+          this.stats.save();
+        } catch (ePR) { /* la economía jamás rompe el fin de partido */ }
+      }
+      msg = T('des_win_msg', { m: prem.mon });
+      try { __PP_TELE.ev('desafio', { acc: 'win', r: st.racha, d: dia }); } catch (eT) { /* */ }
+    } else if (won) {
+      msg = T('des_hecho_hoy');   // repetido: sin premio doble
+      try { __PP_TELE.ev('desafio', { acc: 'win2', d: dia }); } catch (eT2) { /* */ }
+    } else {
+      msg = T('des_lose_msg');    // el día queda ABIERTO: se puede reintentar
+      try { __PP_TELE.ev('desafio', { acc: 'lose', d: dia }); } catch (eT3) { /* */ }
+    }
+    this._desafioGuarda(st);
+    window.setTimeout(() => {
+      if (this.disposed) return;
+      this.audio.announce(msg, true);
+      this.rules.message = msg;
+      if (won && !st.hist[dia]) this.haptic(this.paddleHand, 0.8, 140);
+    }, 1500);
+  }
+
   /** v2.66 · REINICIO TOTAL de registros («empezar de cero»): borra el
    *  ranking, récords, logros y poderes del NÚCLEO (estadísticas y
    *  supervivencia), de LA LOCURA (rank/wins/streak/powers/stage/trophy)
@@ -37502,6 +37953,7 @@ class PingPongGame {
       'pp_worldrank_cache',   // v2.67: caché local del ranking mundial
       'pp_seen_v1',           // v2.68: consejos de 1ª sesión → vuelven a mostrarse
       'pp_carrera_v1',        // M5b (r115): progreso de la escalera de carrera
+      'pp_desafio_v1',        // r194 (FASE 194): racha e historial del RETO DEL DÍA
     ];
     for (const k of KEYS) { try { localStorage.removeItem(k); } catch { /* */ } }
     // núcleo: estadísticas y logros
@@ -49004,20 +49456,27 @@ class PingPongGame {
             const oppElo = this.carreraMatch
               ? Math.round((ELO_CPU[this.carreraMatch.preset] || 1050) +
                 400 * Math.log10(this.carreraMatch.k || 1))
-              : (this.mmMatch ? this.mmMatch.elo
-                : (this.net && this.net.online
-                  // r143 · P2P SIMÉTRICO (M4): antes cada extremo usaba SU
-                  // dificultad como ELO del rival (host hard=1450 vs
-                  // invitado easy=1050 → deltas distintos por el MISMO
-                  // duelo; el flanco v1 ya era simétrico)
-                  ? this.stats.data.elo
-                  : (ELO_CPU[this.difficulty] || 1050)));
+              // r194 · RETO DEL DÍA: el ELO del rival del día, mismo mapeo k→elo
+              : (this.desafioMatch
+                ? Math.round((ELO_CPU[this.desafioMatch.preset] || 1050) +
+                  400 * Math.log10(this.desafioMatch.k || 1))
+                : (this.mmMatch ? this.mmMatch.elo
+                  : (this.net && this.net.online
+                    // r143 · P2P SIMÉTRICO (M4): antes cada extremo usaba SU
+                    // dificultad como ELO del rival (host hard=1450 vs
+                    // invitado easy=1050 → deltas distintos por el MISMO
+                    // duelo; el flanco v1 ya era simétrico)
+                    ? this.stats.data.elo
+                    : (ELO_CPU[this.difficulty] || 1050))));
             return { modo, oppElo };
           })()));
           this.emitStats();
           // M5b (r115) · resultado del desafío de la escalera (progreso,
           // ascenso y corona); sin desafío activo no toca nada.
           try { this._carreraResultado(it.winner === 'player'); } catch (eCA) { /* */ }
+          // r194 · FASE 194 · RETO DEL DÍA: recompensa única del día, racha
+          // de días y telemetría. Sin reto activo no toca nada.
+          try { this._desafioResultado(it.winner === 'player'); } catch (eDS4) { /* */ }
           // M7c (r119) · DOBLES: el modo vive SOLO un partido — el siguiente
           // arranque vuelve al 1v1 de siempre (mismo corte que mmMatch).
           this.doblesActivo = false;

@@ -967,6 +967,8 @@ export const ICONOS_MENUS = {
     consola: { src: 'assets/externos/icono_consola.png', escala: 1.0 },
     plus: { src: 'assets/externos/icono_plus.png', escala: 1.0 },
     entrar: { src: 'assets/externos/icono_entrar.png', escala: 1.0 },
+    // r194 · FASE 194 · el medallón del RETO DEL DÍA (rejilla JUGAR)
+    desafio: { src: 'assets/externos/icono_desafio.png', escala: 1.0 },
   },
 };
 
@@ -1166,6 +1168,8 @@ export const CONFIG_UI_TEMAS = {
               survgo: 'Jugar/supervivencia.png',
               'page:escalera': 'Jugar/escalera.png',
               'tut:go': 'Jugar/tutorial.png',
+              // r194 · el RETO DEL DÍA muestra SU recurso al apuntar
+              'page:desafio': 'Jugar/desafio.png',
             },
           },
           botones: [
@@ -1191,6 +1195,10 @@ export const CONFIG_UI_TEMAS = {
               etiqueta: 'Escalera', tx: 150, f: 40 },
             { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 436, y: 1162, w: 600, h: 150,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
+            // r194 · FASE 194 · EL RETO DEL DÍA: sexto botón (2+2+2) en la
+            // última fila, junto al tutorial — abre su página propia.
+            { id: 'page:desafio', img: 'Jugar/btn_desafio', x: 744, y: 1162, w: 600, h: 150,
+              etiquetaKey: 'des_lbl', tx: 150, f: 40 },
           ],
         },
         // r166 · CARTELAS NUEVAS (encargo del dueño): ESCALERA DE
@@ -1300,6 +1308,8 @@ export const CONFIG_SECCIONES = {
     train: ['C', 'R'], trainarea: ['C'], trainext: ['C', 'R'],
     // CARRERA: landing (divisiones) y división abierta en la C
     carrera: ['C'], carreradiv: ['C'],
+    // r194 · RETO DEL DÍA: página propia (todo en la C)
+    desafio: ['C'],
     // r158 · JUGAR: su rejilla declara columnas ['C','R'] — sin esta entrada
     // la página montaba SÓLO la panela C y las tarjetas de la columna R
     // (SUPERVIVENCIA «survgo» y el tutorial «tut:go») pintaban fuera del
@@ -1378,6 +1388,8 @@ export const CONFIG_SECCIONES = {
     // se viene) — reporte del dueño.
     trainext: { tituloKey: 'trainext_t', icono: 'usuario', volver: 'trv3:back' },
     carrera: { tituloKey: 'carrera_lbl', icono: 'carrera', volver: 'page:main' },
+    // r194 · concha del RETO DEL DÍA (vuelve a la cartela de JUGAR)
+    desafio: { tituloKey: 'des_lbl', icono: 'desafio', volver: 'page:jugar' },
     carreradiv: { tituloKey: '', icono: 'carrera', volver: 'carrera:abre',
       dinamico: 'carreradiv' },
   },
@@ -1419,6 +1431,10 @@ export const CONFIG_SECCIONES = {
           gradiente: ['#e8590c', '#b23c00'] },
         { id: 'tut:go', icono: 'intro', etiquetaKey: 'tut_hub',
           gradiente: ['#2f9e44', '#1e7c33'] },
+        // r194 · FASE 194 · EL RETO DEL DÍA: sexta tarjeta de la rejilla
+        // (columna R) — página propia con el duelo del día y la racha.
+        { id: 'page:desafio', icono: 'desafio', etiquetaKey: 'des_lbl',
+          gradiente: ['#f7b731', '#c77d00'] },
       ] },
     /* r70 · MULTIJUGADOR — landing del apartado con el formato Ajustes
      * (petición del dueño): dos modos + unirse con código. Los estados de
@@ -1565,6 +1581,68 @@ export const CONFIG_TORNEOS = {
     combo: { x2Desde: 4, x3Desde: 8 },
     estrellas: { tresSinFallo: 3, dosHastaFallos: 2, dosEstrellas: 2 },
   },
+};
+
+/* =====================================================================
+ *  r194 · FASE 194 · CONFIG_DESAFIO — ÚNICA FUENTE DE VERDAD DEL
+ *  RETO DEL DÍA (séptima parada del patrón data-driven). Un MODO DE
+ *  JUEGO diario determinista: la misma semilla (la FECHA) produce el
+ *  mismo duelo para todos los jugadores del mundo — tres piezas rotan:
+ *  ---------------------------------------------------------------------
+ *  · formatos: el FORMATO del partido que aplica el árbitro vía
+ *    rules.formato (c06: null = ITTF de CONFIG_TORNEOS.partido) —
+ *    puntos para ganar, ventaja mínima, umbral de iguala y cadencia
+ *    del saque. El reto es SIEMPRE un juego único (bestOf 1).
+ *  · rivales: el RIVAL del día — preset + factor k + estilo de la
+ *    tabla OPPONENT_STYLES, canalizados por el mismo lector de
+ *    carrera/mm (applyAISkill/_aiKAplica/_estiloActivo, c12).
+ *  · situaciones: el MARCADOR DE ENTRADA (0-0 limpio, remontada 0-2,
+ *    abismo 0-3…) — scoreAi/totalPoints al aplicar el plan.
+ *  · recompensa: la PRIMERA victoria del día paga monedas (escalan
+ *    con la racha de días completados, con techo) + XP. Repetir el
+ *    día no paga dos veces (guardia pp_desafio_v1 en c12).
+ *  · seleccion: los saltos del hash de fecha (reparto determinista).
+ *  Cambiar el pool, los premios o la rotación = editar AQUÍ, sin
+ *  tocar una línea de lógica.
+ *  ===================================================================== */
+export const CONFIG_DESAFIO = {
+  version: 1,
+  formatos: [
+    { id: 'clasico', puntos: 11, ventaja: 2, iguala: 10, saqueCada: 2,
+      k: 'des_f_clasico', d: 'des_fd_clasico' },
+    { id: 'sprint', puntos: 5, ventaja: 2, iguala: 10, saqueCada: 2,
+      k: 'des_f_sprint', d: 'des_fd_sprint' },
+    { id: 'maraton', puntos: 21, ventaja: 2, iguala: 20, saqueCada: 5,
+      k: 'des_f_maraton', d: 'des_fd_maraton' },
+    { id: 'deuce3', puntos: 11, ventaja: 3, iguala: 10, saqueCada: 2,
+      k: 'des_f_deuce3', d: 'des_fd_deuce3' },
+    { id: 'turno1', puntos: 11, ventaja: 2, iguala: 10, saqueCada: 1,
+      k: 'des_f_turno1', d: 'des_fd_turno1' },
+    { id: 'muerte', puntos: 7, ventaja: 2, iguala: 10, saqueCada: 2,
+      k: 'des_f_muerte', d: 'des_fd_muerte' },
+  ],
+  rivales: [
+    { id: 'r_piedra',  nombre: 'PIEDRA',   en: 'ROCKY',    estilo: 'gigante',     preset: 'easy',   k: 0.92 },
+    { id: 'r_marta',   nombre: 'MARTA',    en: 'MARTA',    estilo: 'looper',      preset: 'easy',   k: 1.0 },
+    { id: 'r_ken',     nombre: 'KEN',      en: 'KEN',      estilo: 'bloqueador',  preset: 'medium', k: 0.9 },
+    { id: 'r_sol',     nombre: 'SOL',      en: 'SOL',      estilo: 'dejadas',     preset: 'medium', k: 0.95 },
+    { id: 'r_tigre',   nombre: 'TIGRE',    en: 'TIGER',    estilo: 'atacante',    preset: 'medium', k: 1.0 },
+    { id: 'r_nube',    nombre: 'NUBE',     en: 'CLOUD',    estilo: 'defensivo',   preset: 'medium', k: 1.05 },
+    { id: 'r_rayo',    nombre: 'RAYO',     en: 'BOLT',     estilo: 'nervioso',    preset: 'medium', k: 1.15 },
+    { id: 'r_sombra',  nombre: 'SOMBRA',   en: 'SHADOW',   estilo: 'chopero',     preset: 'hard',   k: 0.9 },
+    { id: 'r_hielo',   nombre: 'HIELO',    en: 'ICE',      estilo: 'veterano',    preset: 'hard',   k: 0.95 },
+    { id: 'r_zeus',    nombre: 'ZEUS',     en: 'ZEUS',     estilo: 'allround',    preset: 'hard',   k: 1.0 },
+    { id: 'r_fenix',   nombre: 'FENIX',    en: 'PHOENIX',  estilo: 'atacante',    preset: 'hard',   k: 1.08 },
+    { id: 'r_oraculo', nombre: 'ORACULO',  en: 'ORACLE',   estilo: 'looper',      preset: 'hard',   k: 1.15 },
+  ],
+  situaciones: [
+    { id: 's_limpio',    ini: 0, k: 'des_s_limpio',    d: 'des_sd_limpio' },
+    { id: 's_guante',    ini: 1, k: 'des_s_guante',    d: 'des_sd_guante' },
+    { id: 's_remontada', ini: 2, k: 'des_s_remontada', d: 'des_sd_remontada' },
+    { id: 's_abismo',    ini: 3, k: 'des_s_abismo',    d: 'des_sd_abismo' },
+  ],
+  recompensa: { base: 30, porRacha: 5, techo: 70, xp: 45 },
+  seleccion: { saltoRival: 2, saltoFormato: 3, saltoSituacion: 5 },
 };
 
 /* =====================================================================

@@ -1,15 +1,15 @@
 export const ACHIEVEMENTS = CONFIG_LOGROS.core.map((a) => ({   // r61 · FASE 155: deriva de CONFIG_LOGROS.core (c02)
   key: a.key, emoji: a.emoji, nameKey: a.nameKey, descKey: a.descKey,
 }));
-// La tabla manda: orden/emoji/i18n/condiciones viven en CONFIG_LOGROS.core —
-// copia plana por entrada para que los getters name/desc de abajo vengan en
-// las copias, como siempre.
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS, MONEDAS_ACCION, XP_ACCION } from './c02_cfg_escena.js';
 import { tmpD, tmpT, tmpTarget } from './c04_fisica_ccd.js';
 import { computeShotVelocityReal, predictStrike } from './c05_colisiones_ia_golpeo.js';
 import * as THREE from 'three';
 /* DEPS-FASE2-FIN */
+// La tabla manda: orden/emoji/i18n/condiciones viven en CONFIG_LOGROS.core —
+// copia plana por entrada para que los getters name/desc de abajo vengan en
+// las copias, como siempre.
 // accesibilidad de compatibilidad: name/desc dinámicos (por si algún código
 // antiguo los lee) — se actualizan al idioma activo en cada arranque.
 for (const a of ACHIEVEMENTS) {
@@ -269,6 +269,11 @@ export class Rules {
     // gana 2 juegos es campeón del enfrentamiento. bestOf=1 conserva el
     // partido a juego único de los campeonatos (sus duelos NO se tocan).
     this.bestOf = CONFIG_TORNEOS.partido.bestOfFabrica;   // r61: dato (c12 sube el PARTIDO libre a bestOfLibre)
+    // r194 · FASE 194 · RETO DEL DÍA: formato ALTERNATIVO del partido.
+    // null = el ITTF de siempre (CONFIG_TORNEOS.partido — byte a byte);
+    // el núcleo (c12) lo llena SOLO al armar el desafío diario y el
+    // árbitro lo lee en vivo en update()/computeNextServer().
+    this.formato = null;
     this.gamesPlayer = 0;           // juegos ganados por el jugador
     this.gamesAi = 0;               // juegos ganados por el rival
     this.gameNo = 1;                // juego en curso dentro del enfrentamiento
@@ -500,7 +505,7 @@ export class Rules {
     const n = this.totalPoints;
     const base = this.gameOpener || this.firstServer;
     const otro = base === 'player' ? 'ai' : 'player';
-    const F = CONFIG_TORNEOS.partido;   // r61: el formato del partido es dato
+    const F = this.formato || CONFIG_TORNEOS.partido;   // r61: dato · r194: formato del día si existe
     if (this.scorePlayer >= F.igualaEn && this.scoreAi >= F.igualaEn) {
       return Math.floor(n / F.saqueIguala) % 2 === 0 ? base : otro;   // deuce: alterna cada saqueIguala
     }
@@ -624,7 +629,9 @@ export class Rules {
           intents.push({ type: 'serve', server: this.server });
           return intents;
         }
-        const F2 = CONFIG_TORNEOS.partido;   // r61: dato (a 11 con ventaja de 2)
+        // r194 · RETO DEL DÍA: el formato del día manda si existe (null =
+        // el ITTF de CONFIG_TORNEOS.partido, conducta idéntica de siempre)
+        const F2 = this.formato || CONFIG_TORNEOS.partido;   // r61: dato (a 11 con ventaja de 2)
         const finished =
           (this.scorePlayer >= F2.puntosGanar || this.scoreAi >= F2.puntosGanar) &&
           Math.abs(this.scorePlayer - this.scoreAi) >= F2.ventajaMinima;

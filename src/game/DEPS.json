@@ -1,10 +1,10 @@
 {
   "fase": 2,
-  "generado": "2026-11-23T13:12:56.647Z",
-  "golden": "# SHA256 del game.html que produjo esta división (3.6.209-SDK6, fase 186 · r112 CORRECCIONES DE LA AUDITORÍA r111: 14 hallazgos arreglados — H1-H10/H12 juego · H13-H15 live-service · higiene gemelas QA; golden anterior r110/r111: a627bed1efcac80b…)",
+  "generado": "2026-12-02T16:40:46.891Z",
+  "golden": "# SHA256 del game.html que produjo esta división (3.7.6-PAD2, fase 193 · PAD2 · SDF unificado, mango orientado A→B y caída natural por el borde (espec del dueño, 4 tareas): T0 calibración orientada en c01 (A/B = centroides de los tercios superior/inferior del mango respecto al centro de la hoja; hanR = P75 perpendicular al segmento clampeado [13,18] mm — el bbox de pala_pro.glb daba 42,1 mm; recorte anti-salto del casquete ≤2 mm en el contorno de la elipse; mando sobre el eje a ≥48 mm de A con gripR 0.026 y gripY+gripR+rB < −bladeRy verificado) — MEDIDO pala.glb: A (−36.4, −95.4, 0)→B (−66.6, −157.3, 0) mm tilt 26.0° hanR 16.7 mm · pala_pro.glb: A (0, −92.3, 0)→B (0, −173.6, 0) hanR 18.0 mm; T1 c04: sdfCapsuleAB (cápsula de segmento 3D 1-Lipschitz) + capsuleABNormalLocal + sweepBallVsPaddleSolid UNIFICADO min(dBlade, dMangoAB, dMando) − ballR en UNA pasada, cero closures (_solidHit/_solidN2 preasignados); T2 c05: barrido del jugador en UNA llamada (hitPart 0 hoja/1 mango/2 mando), isFaceHit exige estar dentro de la elipse real (qxRim ≤ 0 — fin del estante plano invisible), normal exacta por componente + suavizado de costura hoja↔mango (|dB−dH| < 5 mm, mezcla por cercanía, sin saltos de 90°), roll-off inelástico (bajo 0.28 m/s con pala quieta la restitución decae a 0, rampa hasta 0.73) con techo de Coulomb eEff, recolocación sin teleports (cara hT+rB+1.5 mm · resto pushOut ≤ 12 mm desde crossPoint) + FIX del micro-teleport de la captura de reposo (reconstrucción con bxG/bzG: saltaba 18,2 mm en pala.glb); T3 stepPhysics: salida temprana del apoyo al tocar la cápsula orientada (dHanRest ≤ 1 mm) o rebasar la elipse — reproyección suave a hT+rB+0.4 mm (sin saltito de 2 mm) y restLock 0.08; IA y camino legado byte a byte (golden intacto); T4 arnés test_rest_fisica 83/0 (perímetro sin microbotes max vel.y ≤ 0.05 en 150 ms · costura 5 puntos sin teleports > 15 mm ni |vel| ≥ 1.6 · pala_pro hanR ≤ 18 mm) · VERIFICADO: test_fisica 12/0 hashes intactos · ITTF §12.1 8/8 · c05 17/0 · netaaa 62/0; sello actualizado",
   "ficheros": {
     "c00_pre_three.js": {
-      "lineas": 3855,
+      "lineas": 3915,
       "declara": 15,
       "exporta": [
         "PP_ICONS",
@@ -28,50 +28,60 @@
         "c×467",
         "y×168",
         "x×168",
-        "st×82",
+        "st×83",
         "Math×61",
-        "window×46",
+        "window×47",
         "i×28",
-        "e×19"
+        "e×20"
       ]
     },
     "c01_modelos_3d.js": {
-      "lineas": 306,
+      "lineas": 635,
       "declara": 16,
       "exporta": [
         "PALA_BLADE_Y",
         "PALA_GRIP_Y",
         "PALA_SCALE",
+        "calibratePaddleGeom",
         "fixInvertedMeshes",
         "loadGunModel",
         "loadPaddleModel",
         "makeGunVisual",
         "makePaddleVisual"
       ],
-      "importa": {},
+      "importa": {
+        "c02_cfg_escena.js": [
+          "DIMS"
+        ],
+        "c04_fisica_ccd.js": [
+          "PADDLE_GEOM"
+        ]
+      },
       "muta": {},
       "biblioteca": [],
       "globalesTop": [
-        "THREE×34",
-        "m×27",
-        "i×20",
-        "o×14",
-        "idx×11",
-        "model×10",
-        "resolve×8",
-        "g×8"
+        "s×63",
+        "i×55",
+        "THREE×36",
+        "G×36",
+        "Math×33",
+        "y×32",
+        "NS×28",
+        "m×27"
       ]
     },
     "c02_cfg_escena.js": {
-      "lineas": 1438,
-      "declara": 41,
+      "lineas": 2007,
+      "declara": 57,
       "exporta": [
         "AI_PRESETS",
         "ARCANO_CFG",
+        "AVATARES",
         "BOLA_ASPECTOS",
         "CARRERA_DIVISIONES",
         "COLORS",
         "CONFIG_AUDIO",
+        "CONFIG_DESAFIO",
         "CONFIG_DIFICULTAD",
         "CONFIG_LOGROS",
         "CONFIG_MEDALLAS",
@@ -81,27 +91,39 @@
         "CONFIG_RALLY",
         "CONFIG_SECCIONES",
         "CONFIG_TORNEOS",
+        "CONFIG_UI_TEMAS",
         "DIMS",
         "ELO_CPU",
         "HALL_VARIANTES",
         "ICONOS_MENUS",
+        "MARCOS",
         "MESA_ALTOS",
         "MESA_ALTO_MAX",
         "MESA_ALTO_MIN",
         "MESA_ASPECTOS",
         "MESA_NET_H",
+        "MONEDAS_ACCION",
         "MOUNT_QUAT_RIGHT",
         "OPPONENT_STYLES",
+        "PAISES",
         "ROOM_THEMES",
         "SERVE_ASSIST_TIERS",
         "SERVE_TUNE",
+        "XP_ACCION",
+        "avatarDe",
         "bolaAspectoPorId",
         "estiloAplicar",
         "estiloDePersonalidad",
         "hallVariantePorId",
+        "marcoDe",
         "mountQuatFor",
+        "nivelDe",
+        "paisDe",
+        "rangoDeElo",
         "rivalPorElo",
-        "scalePreset"
+        "scalePreset",
+        "xpAcum",
+        "xpPara"
       ],
       "importa": {},
       "muta": {},
@@ -110,17 +132,17 @@
       ],
       "globalesTop": [
         "E×27",
+        "Math×24",
         "cfg×21",
-        "Math×21",
         "THREE×16",
         "M×10",
+        "m×10",
         "kk×9",
-        "m×9",
-        "cl×6"
+        "n×8"
       ]
     },
     "c03_audio_voz.js": {
-      "lineas": 2068,
+      "lineas": 2152,
       "declara": 6,
       "exporta": [
         "GameAudio"
@@ -138,28 +160,34 @@
       "muta": {},
       "biblioteca": [],
       "globalesTop": [
-        "Math×100",
-        "t×91",
-        "g×86",
-        "src×55",
+        "Math×107",
+        "t×97",
+        "g×93",
+        "src×58",
         "ctx×53",
         "now×53",
-        "window×36",
+        "window×37",
         "i×35"
       ]
     },
     "c04_fisica_ccd.js": {
-      "lineas": 541,
-      "declara": 65,
+      "lineas": 857,
+      "declara": 78,
       "exporta": [
         "BOTE_TUNE",
         "CCD_TUNE",
         "MAX_SUBSTEP_DT",
+        "PADDLE_GEOM",
         "SOLVER_TUNE",
+        "_solidHit",
+        "_solidN2",
         "applyAerodynamics",
         "applyBounceSpin",
+        "bladeNormalEllipticLocal",
         "bladeNormalLocal",
         "bounceOnTable",
+        "capsuleABNormalLocal",
+        "capsuleNormalLocal",
         "ccdC0",
         "ccdC1",
         "ccdNL",
@@ -182,9 +210,13 @@
         "paddlePerkFor",
         "relVel",
         "sdfBlade",
+        "sdfBladeElliptic",
+        "sdfCapsuleAB",
         "setPaddleBasis",
         "sweepBallVsBlade",
+        "sweepBallVsBladeElliptic",
         "sweepBallVsCapsuleY",
+        "sweepBallVsPaddleSolid",
         "tmpD",
         "tmpM",
         "tmpMountQ",
@@ -209,19 +241,19 @@
         "* as THREE ← three"
       ],
       "globalesTop": [
-        "THREE×53",
-        "ps×51",
-        "Math×23",
-        "a×21",
-        "spin×18",
-        "o×18",
-        "vel×17",
-        "dt×16"
+        "THREE×55",
+        "ps×55",
+        "Math×52",
+        "y×30",
+        "t×30",
+        "ay×25",
+        "ax×22",
+        "az×22"
       ]
     },
     "c05_colisiones_ia_golpeo.js": {
-      "lineas": 1402,
-      "declara": 32,
+      "lineas": 1901,
+      "declara": 34,
       "exporta": [
         "__ppServeTelemetry",
         "applyServeProgressiveAssist",
@@ -240,10 +272,16 @@
           "BOTE_TUNE",
           "CCD_TUNE",
           "MAX_SUBSTEP_DT",
+          "PADDLE_GEOM",
           "SOLVER_TUNE",
+          "_solidHit",
+          "_solidN2",
           "applyBounceSpin",
+          "bladeNormalEllipticLocal",
           "bladeNormalLocal",
           "bounceOnTable",
+          "capsuleABNormalLocal",
+          "capsuleNormalLocal",
           "ccdC0",
           "ccdC1",
           "ccdNL",
@@ -264,8 +302,13 @@
           "padPos",
           "paddlePerkFor",
           "relVel",
+          "sdfBlade",
+          "sdfBladeElliptic",
+          "sdfCapsuleAB",
           "sweepBallVsBlade",
+          "sweepBallVsBladeElliptic",
           "sweepBallVsCapsuleY",
+          "sweepBallVsPaddleSolid",
           "tmpD",
           "tmpM",
           "tmpN",
@@ -288,18 +331,18 @@
         "* as THREE ← three"
       ],
       "globalesTop": [
-        "ball×161",
-        "pos×113",
-        "vel×79",
-        "Math×77",
-        "pad×66",
-        "out×36",
-        "rp×32",
-        "THREE×29"
+        "ball×205",
+        "pos×117",
+        "Math×115",
+        "vel×78",
+        "pad×74",
+        "G×54",
+        "out×37",
+        "rp×36"
       ]
     },
     "c06_logros_stats_ia_rival.js": {
-      "lineas": 1809,
+      "lineas": 1966,
       "declara": 37,
       "exporta": [
         "ACHIEVEMENTS",
@@ -312,7 +355,9 @@
           "CONFIG_DIFICULTAD",
           "CONFIG_LOGROS",
           "CONFIG_TORNEOS",
-          "DIMS"
+          "DIMS",
+          "MONEDAS_ACCION",
+          "XP_ACCION"
         ],
         "c05_colisiones_ia_golpeo.js": [
           "computeShotVelocityReal",
@@ -332,17 +377,17 @@
       ],
       "globalesTop": [
         "ch×153",
-        "Math×115",
+        "Math×122",
         "THREE×57",
         "ball×52",
         "vivo×38",
-        "dt×20",
-        "v×20",
-        "sign×20"
+        "e×26",
+        "v×22",
+        "intents×21"
       ]
     },
     "c07_escena_sala.js": {
-      "lineas": 1449,
+      "lineas": 1450,
       "declara": 15,
       "exporta": [
         "applyBallSkin",
@@ -380,12 +425,12 @@
         "s×97",
         "g×59",
         "L×59",
-        "p×57"
+        "p×58"
       ]
     },
     "c08_hall_hud.js": {
-      "lineas": 2925,
-      "declara": 43,
+      "lineas": 3454,
+      "declara": 51,
       "exporta": [
         "HALL",
         "applyHallVariant",
@@ -401,6 +446,10 @@
         "drawHallGloria",
         "drawHallSign",
         "montarArcano",
+        "sbDibujaAvatar",
+        "sbDibujaBandera",
+        "sbDibujaMarco",
+        "sbRadioAvatarEnMarco",
         "updateArcanoFx",
         "updateHallFx"
       ],
@@ -411,7 +460,10 @@
         ],
         "c02_cfg_escena.js": [
           "ARCANO_CFG",
-          "DIMS"
+          "DIMS",
+          "avatarDe",
+          "marcoDe",
+          "paisDe"
         ]
       },
       "muta": {},
@@ -419,18 +471,18 @@
         "* as THREE ← three"
       ],
       "globalesTop": [
-        "x×511",
-        "THREE×206",
-        "Math×161",
+        "x×521",
+        "THREE×210",
+        "Math×182",
+        "ctx×162",
         "W×131",
-        "ctx×119",
-        "i×111",
-        "H×94",
-        "d×77"
+        "d×123",
+        "i×122",
+        "c×114"
       ]
     },
     "c09_red_netlink.js": {
-      "lineas": 2683,
+      "lineas": 3562,
       "declara": 1,
       "exporta": [
         "NetLink"
@@ -460,18 +512,18 @@
         "* as THREE ← three"
       ],
       "globalesTop": [
-        "g×142",
-        "r×116",
-        "m×82",
-        "d×58",
-        "e×48",
-        "performance×45",
-        "ev×42",
-        "Math×35"
+        "m×168",
+        "g×151",
+        "r×137",
+        "d×70",
+        "ev×59",
+        "performance×57",
+        "y×57",
+        "e×52"
       ]
     },
     "c09b_red_nucleo.js": {
-      "lineas": 955,
+      "lineas": 1006,
       "declara": 1,
       "exporta": [
         "PPNET"
@@ -483,15 +535,15 @@
         "r×60",
         "i×50",
         "out×45",
-        "Math×42",
-        "VP×35",
-        "a×32",
-        "p×31",
+        "Math×44",
+        "VP×39",
+        "p×34",
+        "a×33",
         "w×30"
       ]
     },
     "c09c_red_social.js": {
-      "lineas": 389,
+      "lineas": 527,
       "declara": 1,
       "exporta": [
         "RedSocial"
@@ -505,14 +557,14 @@
       "muta": {},
       "biblioteca": [],
       "globalesTop": [
-        "r×20",
+        "r×25",
+        "e×14",
+        "g×14",
         "net×13",
-        "e×10",
-        "g×10",
-        "base×8",
-        "window×7",
-        "j×7",
-        "nuevo×6"
+        "j×13",
+        "p×10",
+        "ficha×10",
+        "base×8"
       ]
     },
     "c10_menu_saque.js": {
@@ -566,7 +618,7 @@
       ]
     },
     "c11_champloader.js": {
-      "lineas": 1112,
+      "lineas": 1134,
       "declara": 18,
       "exporta": [
         "ChampLoader",
@@ -618,17 +670,17 @@
       "globalesTop": [
         "m×99",
         "e×72",
-        "id×58",
+        "id×61",
         "g×38",
+        "man×37",
         "THREE×31",
         "console×23",
-        "man×22",
         "raw×18"
       ]
     },
     "c12_pingponggame.js": {
-      "lineas": 22149,
-      "declara": 195,
+      "lineas": 25770,
+      "declara": 202,
       "exporta": [
         "PingPongGame",
         "arBtn",
@@ -662,17 +714,21 @@
         "c02_cfg_escena.js": [
           "AI_PRESETS",
           "ARCANO_CFG",
+          "AVATARES",
           "BOLA_ASPECTOS",
           "CARRERA_DIVISIONES",
+          "CONFIG_DESAFIO",
           "CONFIG_DIFICULTAD",
           "CONFIG_MENU",
           "CONFIG_MENUS",
           "CONFIG_SECCIONES",
           "CONFIG_TORNEOS",
+          "CONFIG_UI_TEMAS",
           "DIMS",
           "ELO_CPU",
           "HALL_VARIANTES",
           "ICONOS_MENUS",
+          "MARCOS",
           "MESA_ALTOS",
           "MESA_ALTO_MAX",
           "MESA_ALTO_MIN",
@@ -680,16 +736,23 @@
           "MESA_NET_H",
           "MOUNT_QUAT_RIGHT",
           "OPPONENT_STYLES",
+          "PAISES",
           "ROOM_THEMES",
           "SERVE_ASSIST_TIERS",
           "SERVE_TUNE",
+          "avatarDe",
           "bolaAspectoPorId",
           "estiloAplicar",
           "estiloDePersonalidad",
           "hallVariantePorId",
+          "marcoDe",
           "mountQuatFor",
+          "nivelDe",
+          "rangoDeElo",
           "rivalPorElo",
-          "scalePreset"
+          "scalePreset",
+          "xpAcum",
+          "xpPara"
         ],
         "c04_fisica_ccd.js": [
           "CCD_TUNE",
@@ -737,6 +800,10 @@
           "drawHallGloria",
           "drawHallSign",
           "montarArcano",
+          "sbDibujaAvatar",
+          "sbDibujaBandera",
+          "sbDibujaMarco",
+          "sbRadioAvatarEnMarco",
           "updateArcanoFx",
           "updateHallFx"
         ],
@@ -813,18 +880,18 @@
         "RoomEnvironment ← three/addons/environments/RoomEnvironment.js"
       ],
       "globalesTop": [
-        "c×1463",
-        "Math×660",
-        "THREE×394",
-        "e×290",
-        "i×262",
-        "m×255",
-        "y×233",
-        "S×218"
+        "c×2097",
+        "Math×813",
+        "THREE×415",
+        "i×302",
+        "e×297",
+        "y×292",
+        "m×270",
+        "rects×227"
       ]
     },
     "c13_ui_arranque.js": {
-      "lineas": 6842,
+      "lineas": 7080,
       "declara": 4,
       "exporta": [
         "wrapText"
@@ -850,6 +917,7 @@
           "vrbtn"
         ],
         "c01_modelos_3d.js": [
+          "calibratePaddleGeom",
           "fixInvertedMeshes",
           "loadGunModel",
           "loadPaddleModel",
@@ -905,13 +973,13 @@
       ],
       "globalesTop": [
         "c×652",
-        "G×374",
+        "G×379",
+        "st×274",
         "g×273",
-        "st×258",
-        "Math×235",
-        "S×190",
-        "b×173",
-        "THREE×171"
+        "Math×239",
+        "S×191",
+        "THREE×181",
+        "b×173"
       ]
     }
   },
@@ -926,7 +994,7 @@
   "sdk_candidatos_fase3": [
     {
       "simbolo": "DIMS",
-      "ficherosQueImportan": 8
+      "ficherosQueImportan": 9
     },
     {
       "simbolo": "T",
@@ -973,6 +1041,10 @@
       "ficherosQueImportan": 3
     },
     {
+      "simbolo": "PADDLE_GEOM",
+      "ficherosQueImportan": 2
+    },
+    {
       "simbolo": "tmpPrev",
       "ficherosQueImportan": 2
     },
@@ -985,23 +1057,19 @@
       "ficherosQueImportan": 2
     },
     {
-      "simbolo": "tmpD",
-      "ficherosQueImportan": 2
-    },
-    {
       "simbolo": "tmpT",
       "ficherosQueImportan": 2
     },
     {
+      "simbolo": "tmpD",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "sdfBlade",
+      "ficherosQueImportan": 2
+    },
+    {
       "simbolo": "CONFIG_LOGROS",
-      "ficherosQueImportan": 2
-    },
-    {
-      "simbolo": "CONFIG_DIFICULTAD",
-      "ficherosQueImportan": 2
-    },
-    {
-      "simbolo": "predictStrike",
       "ficherosQueImportan": 2
     }
   ]

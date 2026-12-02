@@ -11509,3 +11509,95 @@ por índice y saltaban el hit-test):
   logro «primera vez en el Reto del Día» (necesita cond tipo nuevo en
   GameStats), comparativa amistosa de rachas en el Hall vía worker, y
   variante semanal «ronda doble» (2 retos al día el fin de semana).
+
+## 93 · SRV1 · 2026-12-02 — HOTFIX URGENTE · el SAQUE estaba roto en visor
+## real tras v3.7.6-PAD2 («la bola se queda pegada en la mano o cae directa
+## al suelo sin que la pala la golpee») · v3.7.7-SRV1
+- AUDITORÍA PREVIA (sin editar nada): git diff c35f3f8..0da6238 sobre
+  c01/c04/c05/c06/c12 — c01 (+347 calibración), c04 (+277 SDFs y barrido
+  unificado), c05 (813: reestructura del barrido del jugador + reposo +
+  relojes), c12 (119: pose física por MONTURA mundo→rig, giro visual
+  premultiply, gating de audio de micro-roces) y c06 SIN cambios. Los 5
+  puntos del reporte revisados uno a uno: (1) el flujo de saque de c12
+  (holdLock/toss/tossImmune) NO fue tocado en la ventana y los flags
+  NETAAA (ball.frozen, _bolaGuard, _isGuest) solo viven online; (2) la
+  ruta serveFlight de collidePaddleSweep — hitPart 0/1/2, halo con
+  rxHit/ryHit expandidos, serveMinExit en cara, locks separados — era
+  estructuralmente correcta EXCEPTO en la inicialización del barrido;
+  (3) testPaddleContact/stepPhysics sin desfase respecto a PADDLE_GEOM y
+  __ppRestIdx jamás captura la bola en mano (la física vive solo con
+  !holdLock y la captura exige !serveFlight); (4) consola limpia y 0 NaN
+  medidos en vivo; (5) el espacio mundo↔cameraRig de PAD1 verificado
+  EXACTO (round-trip 2.78e-17 con rig desplazado 0.4/0.9/−0.25 y rotado
+  37°).
+- CAUSA RAÍZ (línea exacta): src/game/core/c05_colisiones_ia_golpeo.js,
+  línea 95 de PAD1/PAD2 — «let t = 0, onHandle = false;». En la pala
+  CALIBRADA (G) el barrido sólido unificado (sweepBallVsPaddleSolid)
+  asigna t SOLO si impacta (_solidHit.t ≥ 0) y el halo de asistencia se
+  salta por el corredor del mango (inHandleZone: |b1x − hanOffX| <
+  hanR + rB + 0.025 && b1y < −RyReal) o cuando assistRad ≤ 1e-4 — con t
+  SIN asignar conservaba el 0 inicial: el «if (t < 0)» no saltaba y el
+  código reconstruía un GOLPE FANTASMA en el arranque del subpaso (t=0,
+  hitPart 0, rxHit real) con reconstrucción a la cara, impulso de canto
+  y evento paddle. NETAAA asignaba t en la PRIMERA instrucción (imposible
+  el fantasma): la regresión NACIÓ en PAD1 (ad40453) y siguió viva en
+  PAD2 (0da6238).
+- POR QUÉ ROMPÍA EL SAQUE (cadena verificada): la bola de saque sube desde
+  la mano libre — a tossMinRise (35 mm) la inmunidad del toss muere y la
+  bola sigue BAJO el fondo de la hoja y EN el corredor del mango (el
+  emplazamiento natural de todo saque: bola a la izquierda del centro de
+  hoja, el eje del mango queda a hanOffX −51.5 mm medido del GLB). El
+  fantasma disparaba ahí: c12 (bloque 5) cantaba hint_toss_high →
+  resetToss → BOLA DE VUELTA A LA MANO («no se suelta»), o hint_behind, o
+  beginServeRally con salida basura de canto → BOLA MUERTA AL SUELO. Los
+  DOS síntomas del reporte, una línea. El fantasma también vivía en rally
+  lento (assistRad ≤ 1e-4, bola caída junto al mango).
+- INSTRUMENTACIÓN (antes del parche): sonda Node con la fuente REAL c04/c05
+  calibrada + lectura de _solidHit: bola a 5-6 cm del plano en el corredor
+  disparaba evento paddle con _solidHit.t = −1 y halo descartado — el
+  fantasma capturado en flagrante. Playwright en vivo: el __PP_SERVE_LAB
+  por defecto (bola 12 cm bajo el centro de hoja) daba «hit» con salida
+  3.25 m/s — EL HIT DEL LAB ERA EL FANTASMA; tras el fix el mismo caso da
+  NO-hit (registro vivo de la regresión corregida).
+- FIX QUIRÚRGICO (1 línea + comentario): c05 — t arranca en −1. Sin
+  volumen ganador NO hay golpe: la gracia FEEL1 se arma (ventana 14 ms) y
+  el halo puede conectar LEGÍTIMAMENTE en el subpaso siguiente; el diseño
+  PAD1/PAD2 (prioridades hoja→mango→mando, corredor del mango sin halo,
+  recolocación sin teleports, rodadura Coulomb) queda INTACTO. Cero toques
+  a c01/c04/c12/c13/c02.
+- ARNÉS NUEVO scripts/test_saque_srv1.mjs (**30 OK · 0 fallos**, método de
+  la casa, fuente REAL c01+c04+c05+c02 con PRNG sembrado y PADDLE_GEOM
+  CALIBRADO desde assets/pala/pala.glb — parseo GLB propio, patrón
+  audit_glb_pala, sin stubs de geometría): A calibración real (rx 79.9 ·
+  ry 85.7 · halfT 4.4 · A→B tilt 26.0° · hanR 16.7 clamped · mando fuera
+  de hoja) · B golpeo de saque en centro/borde real/halo: evento vivo no
+  soft, salida ≥ serveMinExit (isFaceHit con suelo de saque), saque ITTF
+  legal bote PROPIO (z −0.77…−0.80) → red despejada → bote RIVAL (z
+  −2.42…−2.48), nunca muerta al suelo, 0 NaN + caso que AÍSLA el suelo
+  (bola casi quieta + pala lenta: natural 0.20 → salió 1.18 ≥ 0.65) ·
+  C saque tras APOYOS: la bola bota en la pala cara-arriba (17 contactos
+  vivos: cooldown 0.020 · backFace 0.040 · restIdx stale=0) y el saque
+  INMEDIATO golpea (5.25 m/s) con ITTF legal — los relojes drenan con el
+  vuelo del toss y jamás bloquean · D REGRESIÓN del fantasma: bola bajo la
+  hoja en el corredor con pala quieta (serveFlight y rally lento) = CERO
+  eventos, caída ballística honesta, sin teleport; controles positivos:
+  contacto REAL de mango (offC 0.8 exacto) y GRACIA FEEL1 (se arma fuera
+  de alcance y el halo conecta con offC 0.55) · E cameraRig desplazado
+  (0.4, 0.9, −0.25) y rotado 37°: round-trip mundo→rig EXACTO (2.78e-17)
+  y salida del saque IDÉNTICA al basal (Δ 0.00e+0).
+- VERIFICADO EN VERDE: test_saque_srv1 **30/0** · test_fisica **12/0**
+  (hashes idénticos) · test_fisica_c05 **17/0** (goldens intactos) · ITTF
+  §12.1 **8/8** · test_rest_fisica **83/0** (los 83 contratos PAD1/PAD2
+  intactos) · test_netaaa_fase189 **62/0** · test_desafio_fase194 **53/0**
+  · test_red_nucleo **60/0** · test_r130_multipartida **206/0** ·
+  test_r148_campeonatos **15/0** · test_r149_nucleo_ligero **14/0** ·
+  test_r128_claims **22/0** · qa_version **31/31** (:3000/:81 byte-exacto)
+  · qa_rendimiento **14/14** (game.html 3,035,383 B dentro del +1 % del
+  presupuesto) · sello 3.7.7-SRV1 vía bump (fase 195, hub v377-srv1, sw
+  CACHE) · build 3,035,383 B · golden 933eee024e7eb85a… · SONDA LIVE
+  (probe_live_srv1): boot real sin pageerrors, calibración viva, fantasma
+  muerto en el corredor, golpeo real 4.66 m/s ≥ serveMinExit, bola sin
+  NaN.
+- DESPLIEGUE: push + deploy_pages.py --push PENDIENTES del dueño (sin
+  tokens en el sandbox). El game.html ensamblado lleva el fix (grep
+  «let t = -1» en el barrido calibrado + sello 3.7.7-SRV1).

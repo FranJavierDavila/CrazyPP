@@ -92,7 +92,22 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   //    — sin huecos ni saltos, el cuello del GLB es continuo
   // 3) Halo de asistencia (solo con asistencia activa y FUERA del corredor
   //    del mango — jamás inventa impactos junto al mango)
-  let t = 0, onHandle = false;
+  // SRV1 · FIX del GOLPE FANTASMA del saque (regresión PAD1→PAD2, informe
+  // del dueño: «la bola se queda pegada en la mano o cae directa al suelo»).
+  // `t` nacía a 0 y en la pala CALIBRADA quedaba SIN asignar cuando el
+  // barrido sólido falla (_solidHit.t = −1) y el halo de asistencia se salta
+  // por el corredor del mango (inHandleZone: bola bajo el fondo de la hoja y
+  // en su eje — el emplazamiento EXACTO de la bola de saque a partir de los
+  // 3,5 cm de subida, tossMinRise). Con t=0 el `if (t < 0)` no salta y el
+  // código reconstruía un impacto de hoja FANTASMA en el arranque del
+  // subpaso: la bola se teleportaba a la cara con impulso de canto, c12 la
+  // cantaba (hint_toss_high / hint_behind → resetToss → bola pegada a la
+  // mano) o beginServeRally con salida basura (muerta al suelo). NETAAA
+  // asignaba t en la PRIMERA instrucción (imposible el fantasma) — aquí t
+  // arranca en −1: sin volumen ganador NO hay golpe (la gracia FEEL1 se
+  // arma y el halo puede conectar legítimamente en el subpaso siguiente;
+  // el diseño PAD1/PAD2 de prioridades y corredor queda intacto).
+  let t = -1, onHandle = false;
   let rxHit = RxReal, ryHit = RyReal;
   let hitPart = 0;   // PAD2 · componente ganadora: 0 hoja · 1 mango A→B · 2 mando
   if (G) {

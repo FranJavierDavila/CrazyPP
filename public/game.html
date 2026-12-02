@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.6-PAD2</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.7.7-FIN1</span>
     </div>
   </main>
 
@@ -625,6 +625,23 @@ const I18N_STRINGS = {
     game_won_opp: 'JUEGO PARA {opp} · {p}-{q} · serie {a}-{b} · ¡al siguiente!',
     over_win_bo: '¡ENFRENTAMIENTO PARA TI! · Juegos {a}-{b} · último {p}-{q}',
     over_lose_bo: 'ENFRENTAMIENTO PARA {opp} · Juegos {a}-{b} · último {p}-{q}',
+    // v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA — cartela de estadísticas
+    fin_est_t: 'ESTADÍSTICAS DEL PARTIDO',
+    fin_tiempo: 'TIEMPO DE PARTIDO',
+    fin_inter: 'INTERCAMBIO MÁS LARGO',
+    fin_golpes: 'GOLPES TOTALES',
+    fin_directos: 'PUNTOS DIRECTOS',
+    fin_velmax: 'VELOCIDAD MÁXIMA',
+    fin_calor: 'ZONAS DE IMPACTO EN LA MESA',
+    fin_si: 'SÍ',
+    fin_no: 'NO',
+    fin_espera: 'ESPERANDO AL ANFITRIÓN…',
+    fin_inter_g: '{n} golpes',
+    fin_ms: '{m}:{s} min',
+    fin_btn_est: 'ESTADÍSTICAS',
+    fin_btn_menu: 'VOLVER MENÚ',
+    fin_btn_sig: 'SIGUIENTE JUEGO',
+    fin_tu: 'TÚ',
     // ---- causas (viajan por red como CLAVES; se traducen al pintar)
     cause_dblhit: 'doble golpe',
     cause_volley: 'golpe antes del bote',
@@ -1871,6 +1888,23 @@ const I18N_STRINGS = {
     game_won_opp: 'GAME FOR {opp} · {p}-{q} · series {a}-{b} · next one!',
     over_win_bo: 'MATCHUP FOR YOU! · Games {a}-{b} · last {p}-{q}',
     over_lose_bo: 'MATCHUP FOR {opp} · Games {a}-{b} · last {p}-{q}',
+    // v3.7.3-FIN1 · END-OF-MATCH SCREEN — statistics cartela
+    fin_est_t: 'MATCH STATISTICS',
+    fin_tiempo: 'MATCH TIME',
+    fin_inter: 'LONGEST RALLY',
+    fin_golpes: 'TOTAL SHOTS',
+    fin_directos: 'DIRECT POINTS',
+    fin_velmax: 'TOP SPEED',
+    fin_calor: 'TABLE IMPACT ZONES',
+    fin_si: 'YES',
+    fin_no: 'NO',
+    fin_espera: 'WAITING FOR THE HOST…',
+    fin_inter_g: '{n} shots',
+    fin_ms: '{m}:{s} min',
+    fin_btn_est: 'STATISTICS',
+    fin_btn_menu: 'MAIN MENU',
+    fin_btn_sig: 'NEXT MATCH',
+    fin_tu: 'YOU',
     cause_dblhit: 'double hit',
     cause_volley: 'hit before the bounce',
     cause_burla: 'mock wildcard',
@@ -3980,7 +4014,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.7.6-PAD2';
+  const VERSION = '3.7.7-FIN1';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -6278,6 +6312,10 @@ const CONFIG_SECCIONES = {
     optsSalaRoom: ['C'], optsSalaMesa: ['C'], optsSalaBola: ['C'],
     optsSalaHall: ['C'],
     salirask: ['C'], hallask: ['C'], tutask: ['C'],
+    // v3.7.5-FIN1 · PANTALLA DE FIN DE PARTIDA: el diseño (arte 1024² con
+    // bandas cocidas) vive en la C y los 3 botones ocupan TODA la zona
+    // baja del arco — uno por panela L·C·R (ajuste del dueño: casi ×2)
+    finpartido: ['L', 'C', 'R'],
   },
   defaultLados: ['C'],
   shell: {
@@ -6732,6 +6770,64 @@ function nivelDe(xp) {   // el nivel SIEMPRE se deriva del XP: cero desincroniza
   while (n < 200 && t + xpPara(n) <= x) { t += xpPara(n); n++; }
   return n;
 }
+
+/* v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA — LOS NÚMEROS DEL DISEÑO
+ * ---------------------------------------------------------------------
+ * Arte del dueño (panel.zip → public/assets/ui/FinPartida/): fondo
+ * 1024×1024 con copa+cartelón+bandas COCIDAS (idénticas en los 4 PNG) y
+ * botones 512×128 con icono horneado (el rótulo lo pinta _mjArtBtn).
+ * Todo en fracciones del arte para que el diseño escale con la panela. */
+const FIN1_TUNE = {
+  fondoDir: 'assets/ui/FinPartida/',          // base de los 10 PNG
+  // Banda grande (jugador · marcador · rival) — fracciones x,y del arte
+  bandaFx: [0.0293, 0.9775],
+  bandaFy: [0.6504, 0.7793],  // caja REAL con bordes (ajuste del dueño: el
+                              // labio inferior es más grueso y el centro
+                              // visual baja — mide scripts/mide_captura_fin1)
+  // Banda pequeña (monedas | XP) y huecos de sus iconos horneados
+  miniFx: [0.2334, 0.8232],
+  miniFy: [0.7764, 0.8896],   // caja REAL con bordes (ídem)
+  monedaFinFx: 0.3555,        // borde derecho del icono moneda → texto +N
+  xpFinFx: 0.6191,            // borde derecho de la insignia XP → texto +N XP
+  marcoFinFx: 0.52,           // separador | entre monedas y XP
+  avatarRFrac: 0.67,          // radio del avatar+marco ≈ 110 px lienzo — el
+                              // DOBLE del revisado (ajuste del dueño): los
+                              // marcos REBASAN la banda a ambos lados
+  avatarColF: 0.62,           // centro del avatar: fracción del radio dentro de
+                              // la banda (62 % dentro — el resto rebasa)
+  bandaDyF: 0.05,             // nudge óptico fino, iterado con medición píxel
+                              // (Δ final: marcador +2 px · nombre +4 px)
+  miniDyF: 0.10,              // ídem banda pequeña: +N / +N XP con su caja
+  scoreF: 0.495,              // fuente del marcador (≈81 px, el revisado)
+  nombreF: 0.27,              // fuente de los nombres (≈44 px, el revisado)
+  premioF: 0.365,             // fuente de +N / +N XP (≈52 px, el revisado)
+  artMargen: 26,              // margen del arte dentro de la panela (px)
+  btnH: 208,                  // alto de los 3 botones (4:1 → 832 px): ~×2.3 del
+                              // revisado — el dueño los quiere 50 % más próx.
+  btnJunta: 132,              // desplazamiento de L y R hacia el centro: el
+                              // hueco real baja 588 → 328 px (~la mitad)
+  btnSuelo: 8,                // aire de la fila al borde inferior del lienzo
+  // Cartela de ESTADÍSTICAS (por encima del diseño, se cierra con la pala)
+  // rediseño del dueño: franjas HORNEADAS (upload/arte.png → filas_est.png,
+  // icono circular + píldora), cabecera «Zonas de impacto» con la píldora
+  // suelta del arte y fichas jugador/rival (avatar+marco·nombre·bandera)
+  // junto a la mesa — el dueño en la mitad inferior de la mesa
+  cartW: 0.985,               // ancho = fracción de la panela
+  cartR: 34,                  // radio de esquina
+  filaAlto: 120,              // alto de cada franja horneada (icono cuadrado)
+  filaPaso: 138,              // paso vertical entre franjas
+  zonasAF: 10.9,              // aspecto real de la píldora suelta del arte
+  mesaAF: 0.84,               // aspecto ancho/alto de la mesa (mockup)
+  heatRad: 30,                // radio del grano de calor (px)
+  heatMax: 600,               // tope de impactos almacenados por partido
+  // colores de la cartela (misma voz que las placas del Vestíbulo)
+  cartFondo: 'rgba(6,16,38,0.965)',
+  cartBorde: 'rgba(73,144,232,0.85)',
+  cartTinta: '#e8eaf0',
+  cartApag: '#9aa3b2',
+  scoreTinta: '#8fc6ff',
+  heatCalor: [255, 84, 20],   // RGB del grano caliente
+};
 
 /* XP y MONEDAS por acción (economía CRAZY v2 — PLAN §6-§7, números
  * verificados en scripts/calc_economia_perfil.py). Topes anti-farm. */
@@ -12493,6 +12589,12 @@ class Rules {
       // existe — la revancha llega por mstart explícito del anfitrión
       // (el núcleo ya lo sabía desde r130; ahora también el árbitro).
       if (this._netGuard) return intents;
+      // v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA: mientras el panel FIN1
+      // está abierto (_finHold lo arma c12 al abrirlo y lo suelta al
+      // cerrarlo o al arrancar otra partida) la cuenta atrás de la
+      // auto-revancha queda CONGELADA — que el jugador lea las estadísticas
+      // sin que la partida rearranque por debajo.
+      if (this._finHold) return intents;
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
         this.startMatch(this.mode);   // reinicio automático en el MISMO modo
@@ -27344,6 +27446,17 @@ class PingPongGame {
         mAmigosOn: 'assets/ui/Multi/btn_amigos_on.png',
         mGlobo: 'assets/ui/Multi/icono_multijugador.png',
         mBuscando: 'assets/ui/Multi/icono_buscando.png',
+        // v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA — arte del dueño
+        // (panel.zip): 3 pares de botones 512×128 con icono horneado; el
+        // rótulo lo pinta _mjArtBtn (ventana 0.29→0.89 del r187). Los
+        // FONDOS (copa victoria/derrota ES/EN) van por demanda perezosa
+        // en _finFondoImg — 4 PNG de ~800 KB jamás se cargan de más.
+        fEst: 'assets/ui/FinPartida/btn_estadisticas.png',
+        fEstOn: 'assets/ui/FinPartida/btn_estadisticas_on.png',
+        fMenu: 'assets/ui/FinPartida/btn_menu.png',
+        fMenuOn: 'assets/ui/FinPartida/btn_menu_on.png',
+        fSig: 'assets/ui/FinPartida/btn_Play.png',
+        fSigOn: 'assets/ui/FinPartida/btn_Play_on.png',
       };
       for (const [k177, f177] of Object.entries(arte177)) {
         const im177 = new Image();
@@ -29014,6 +29127,16 @@ class PingPongGame {
     if (this.menuPage === 'mjamigos') {
       // r185 · AMIGOS (lista local + estado vivo del pulso)
       this._multiAmigos(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
+    if (this.menuPage === 'finpartido') {
+      // v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA: el diseño del dueño
+      // (copa + bandas cocidas) con la cartela de estadísticas superpuesta
+      this.drawMenuFin(rects);
       this.menuRects = rects;
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);
@@ -32983,6 +33106,9 @@ class PingPongGame {
     // el menú jamás muta bajo la mano del dueño
     this._uiModoMainVal = null;
     this.menuOpen = !this.menuOpen;
+    // v3.7.3-FIN1 · cerrar el menú con el panel de fin abierto suelta la
+    // auto-revancha (el dueño decide con los 3 botones; B es «salir ya»)
+    if (!this.menuOpen && this.rules._finHold) this.rules._finHold = false;
     for (const l of this.menuLines) l.visible = false;
     for (const d of this.menuDots) d.visible = false;
     this.menuHover = [-1, -1];
@@ -34126,6 +34252,31 @@ class PingPongGame {
     const ns = ci0 < 0 ? r.id : r.id.slice(0, ci0);
     const arg = ci0 < 0 ? '' : r.id.slice(ci0 + 1);
     switch (ns) {
+      case 'fin':
+        // v3.7.3-FIN1 · botones del panel de fin de partida
+        if (arg === 'est') {
+          this._finStatsAb = true;
+          this.drawMenu();
+        } else if (arg === 'volver') {
+          this._finStatsAb = false;   // la pala roja devuelve el diseño
+          this.drawMenu();
+        } else if (arg === 'menu') {
+          // «Volver Menú sale al menú principal TERMINANDO la partida»
+          this._finCierra(true);
+          this._finDatos = null;
+          this.menuPage = 'main';
+          this.drawMenu();
+        } else if (arg === 'sig' && this._finDatos && !this._finDatos.guest) {
+          // «Siguiente Juego comienza un nuevo enfrentamiento» — online la
+          // revancha la dicta el ANFITRIÓN (mstart; NETAAA T1)
+          this._finCierra(true);
+          this._finDatos = null;
+          this.closeMenu();
+          if (this.net.online) this.startOnlineMatch();
+          else this.rules.startMatch(this.mode);
+          this.resetToss();
+        }
+        break;
       case 'sec':
         // v2.28 ACORDEÓN: abrir la sección elegida y CONTRAER las demás
         // (pulsar de nuevo la abierta la contrae: todas cerradas)
@@ -47630,6 +47781,12 @@ class PingPongGame {
         // respira sola y el gatillo es revancha desde el primer pulso
       }
     }
+    // v3.7.3-FIN1 · VIGILANTE DE FIN DE PARTIDA — alimenta y abre el panel
+    // FIN1 en LOS TRES CAMINOS (local, anfitrión e invitado v2): el
+    // invitado no genera intents propios (NETAAA T1), así que las
+    // transiciones del árbitro —que el resync le espeja— son la única
+    // fuente común. Barato: 3 comparaciones por frame.
+    this._finVigila(dt);
     if (this.confettiBurst > 0) this.confettiBurst = Math.max(0, this.confettiBurst - dt);
     this.confetti.update(
       dt,
@@ -48995,6 +49152,10 @@ class PingPongGame {
                 : T('ann_match_end', { opp: this.rules.opp(), p: this.rules.scoreAi, q: this.rules.scorePlayer })),
             true,
           );
+          // v3.7.3-FIN1 · delta de recompensa REAL (monedero antes/después
+          // de recordMatch) para la banda de monedas/XP del panel
+          const _finM0 = this.stats.data.monedas | 0,
+            _finX0 = this.stats.data.xp | 0;
           this.celebrate(this.stats.recordMatch(it.winner === 'player', this.difficulty, (() => {
             // M4 (r118) · info ELO del enfrentamiento: modo real (escalera
             // > matchmaking > IA/P2P) y ELO de referencia del rival con el
@@ -49014,6 +49175,11 @@ class PingPongGame {
                   : (ELO_CPU[this.difficulty] || 1050)));
             return { modo, oppElo };
           })()));
+          // v3.7.3-FIN1 · el panel abre APLAZADO (la fanfarria 3D respira
+          // primero ~2,6 s); _finVigila lo consume y abre la página.
+          this._finPend = { win: it.winner === 'player',
+            recomp: { mon: (this.stats.data.monedas | 0) - _finM0,
+              xp: (this.stats.data.xp | 0) - _finX0 }, t: 2.6 };
           this.emitStats();
           // M5b (r115) · resultado del desafío de la escalera (progreso,
           // ascenso y corona); sin desafío activo no toca nada.
@@ -49064,6 +49230,507 @@ class PingPongGame {
         window.setTimeout(() => this.haptic(this.paddleHand, 0.22, 380), 300);
       }
     }
+  }
+
+  /* ============ v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA ============
+   * El diseño del dueño (panel.zip): copa brillante/rota por idioma con
+   * las bandas COCIDAS en el arte, avatar+marco·nombre·marcador espejado,
+   * banda de monedas/XP y 3 botones; la cartela de estadísticas se
+   * SUPERPONE a la misma página y se cierra con la pala roja. Funciona
+   * en local, anfitrión e invitado v2 (vigilante de estados — el
+   * invitado no genera intents, NETAAA T1). Datos: FIN1_TUNE (c02). */
+
+  /** Estado FIN1 perezoso (el constructor queda intacto: camino frío). */
+  _finInit() {
+    if (this._finA) return;
+    this._finA = { heat: [], golpes: 0, aces: 0, best: 0, rl: -1 };
+    this._finDado = false;
+    this._finT0 = this.rules.matchT0;
+    this._finEstado = this.rules.state;
+    this._finPend = null;
+    this._finStatsAb = false;
+    this._finDatos = null;
+  }
+
+  /** Reset de acumuladores: partido NUEVO (matchT0 cambió). */
+  _finResetAcum() {
+    this._finA = { heat: [], golpes: 0, aces: 0, best: 0, rl: -1 };
+    this._finDado = false;
+    this._finPend = null;
+    this._finStatsAb = false;
+    if (this.rules._finHold) this.rules._finHold = false;
+  }
+
+  /** Vigilante (un tick, 3 comparaciones): reset por matchT0, consumo del
+   *  aplazamiento, fin de rally (mejor intercambio + punto directo por
+   *  rallySeq) y apertura del panel al entrar en 'over'. */
+  _finVigila(dt) {
+    this._finInit();
+    const r = this.rules;
+    if (r.matchT0 !== this._finT0) {
+      this._finT0 = r.matchT0;
+      this._finResetAcum();
+    }
+    if (this._finPend) {
+      this._finPend.t -= dt;
+      if (this._finPend.t <= 0) {
+        const p = this._finPend;
+        this._finPend = null;
+        this._finAbre(p.win, p.recomp);
+      }
+    }
+    if (r.state === this._finEstado) return;
+    const prev = this._finEstado;
+    this._finEstado = r.state;
+    if (r.state === 'point' && (prev === 'rally' || prev === 'serve')) {
+      const key = r.rallySeq | 0;
+      if (key !== this._finA.rl) {
+        this._finA.rl = key;
+        const hits = r.rallyHits | 0;
+        if (hits > this._finA.best) this._finA.best = hits;
+        if (hits === 0) this._finA.aces++;   // saque ganador sin respuesta
+      }
+    }
+    if (r.state === 'over' && prev !== 'over' && !this._finDado && !this._finPend) {
+      // invitado v2: nadie arma _finPend por él (el intent 'game-over' no
+      // existe en el invitado) — FIN1 completa lo que NETAAA dejó a medio:
+      // sus recompensas P2P se cobran en _finAbre con delta medido.
+      const win = r.scorePlayer > r.scoreAi;
+      this._finPend = { win, recomp: null, t: 1.0 };
+    }
+  }
+
+  /** Abre el panel FIN1 (UNA vez por partido). recomp = {mon,xp} ya
+   *  aplicadas (local/anfitrión) o null (invitado v2: las aplica aquí). */
+  _finAbre(win, recomp) {
+    if (this._finDado || !this._finA) return;
+    this._finDado = true;
+    const r = this.rules;
+    if (!recomp) {
+      if (this.net.online && this.net.v2 === 'ok') {
+        // v3.7.3-FIN1 · el invitado v2 NO COBRABA: el camino v1 lo hacía
+        // (applySync) y el resync de NETAAA sólo espeja el marcador. Mismo
+        // cobro P2P (tope diario incluido), delta medido para la banda.
+        const m0 = this.stats.data.monedas | 0, x0 = this.stats.data.xp | 0;
+        this.stats.recordMatch(win, this.difficulty,
+          { modo: 'p2p', oppElo: this.stats.data.elo });
+        recomp = { mon: (this.stats.data.monedas | 0) - m0,
+          xp: (this.stats.data.xp | 0) - x0 };
+        this.audio.fanfare(win);     // el invitado tampoco tenía celebración
+        try { this.audio.applause(win); } catch (eAp) { /* */ }
+      } else {
+        recomp = { mon: 0, xp: 0 };  // v1 legado: ya cobró por el cable
+      }
+    }
+    const online = this.net.online;
+    const rNombre = (r.oppLabel === 'rival' && online)
+      ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
+      : r.opp();
+    const rAvatar = (r.oppLabel === 'rival' && online)
+      ? ((this._hallPeer && this._hallPeer.av) || 'pinguino') : 'robot';
+    const rMarco = (r.oppLabel === 'rival' && online)
+      ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce';
+    const seg = r.matchT0
+      ? Math.max(0, Math.floor((Date.now() - r.matchT0) / 1000)) : 0;
+    this._finDatos = {
+      win,
+      sp: r.scorePlayer | 0, sa: r.scoreAi | 0,
+      gp: r.gamesPlayer | 0, ga: r.gamesAi | 0,
+      esSerie: r.bestOf > 1 && r.mode === 'match',
+      pNombre: ppPlayerName() || T('no_name'),
+      pAvatar: (this._perfil && this._perfil.avatar) || 'pinguino',
+      pMarco: (this._perfil && this._perfil.marco) || 'bronce',
+      rNombre, rAvatar, rMarco,
+      mon: recomp.mon | 0, xp: recomp.xp | 0,
+      vmax: Math.round(((r.mStats && r.mStats.vmax) || 0) * 10) / 10,
+      best: this._finA.best, aces: this._finA.aces,
+      golpes: this._finA.golpes, seg,
+      heat: this._finA.heat.slice(),
+      guest: online && this.net.role === 'guest',
+      // rediseño de la cartela (dueño): banderas de las fichas — país del
+      // perfil propio y del peer P2P (pv viaja por red desde r156); la IA
+      // no tiene país y no se inventa
+      pPais: (this._perfil && this._perfil.pais) || '',
+      rPais: (r.oppLabel === 'rival' && online)
+        ? ((this._hallPeer && this._hallPeer.pv) || '') : '',
+    };
+    r._finHold = true;                 // congela la auto-revancha (c06)
+    this._finStatsAb = false;
+    this.menuPage = 'finpartido';
+    if (!this.menuOpen) {
+      this.menuOpen = true;
+      this.anchorMenu(true);
+    }
+    this.drawMenu();
+  }
+
+  /** Cierra el estado FIN1. soltar=true suelta la auto-revancha (c06). */
+  _finCierra(soltar) {
+    this._finStatsAb = false;
+    this._finPend = null;
+    if (soltar && this.rules._finHold) this.rules._finHold = false;
+  }
+
+  /** Fondo FIN1 (copa ES/EN · victoria/derrota) con caché perezosa: los
+   *  4 PNG (~3 MB) jamás se cargan de más — sólo el que toque por idioma. */
+  _finFondoImg(win) {
+    const f = FIN1_TUNE.fondoDir +
+      `partido_${__ppLang === 'en' ? 'en' : 'es'}_${win ? 'ganado' : 'perdido'}.png`;
+    this._finFondos = this._finFondos || {};
+    let im = this._finFondos[f];
+    if (!im) {
+      im = new Image();
+      im.onload = () => {
+        if (this.menuOpen && this.menuPage === 'finpartido') this.drawMenu();
+      };
+      im.src = f;
+      this._finFondos[f] = im;
+    }
+    return im;
+  }
+
+  /** Franjas horneadas de la cartela de estadísticas (upload/arte.png del
+   *  dueño → filas_est.png): UNA imagen con 5 iconos circulares + píldoras
+   *  y la píldora suelta de «Zonas de impacto» — se recorta por sub-rects
+   *  medidos con alpha (scripts, fase 192). Idioma-neutra: 1 solo PNG. */
+  _finFilasImg() {
+    if (!this._filasImg) {
+      const im = new Image();
+      im.onload = () => {
+        if (this.menuOpen && this.menuPage === 'finpartido') this.drawMenu();
+      };
+      im.src = FIN1_TUNE.fondoDir + 'filas_est.png';
+      this._filasImg = im;
+    }
+    return this._filasImg;
+  }
+
+  /** Pinta la página 'finpartido': arte del dueño + bandas + 3 botones.
+   *  Coordenadas de bandas en FIN1_TUNE (fracciones del arte, idénticas
+   *  en los 4 PNG — medidas scripts/mide_bandas_fin1.py). */
+  drawMenuFin(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    const W = CONFIG_MENUS.lienzo.ancho, H = CONFIG_MENUS.lienzo.alto;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const d = this._finDatos || {};
+    const FT = FIN1_TUNE;
+    // kill-transform r161: la página pinta a lienzo completo, sin mapa
+    const mm0 = this._menuMap;
+    this._menuMap = null;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    // fondo profundo a TODO el lienzo (ajuste del dueño: los botones viven
+    // también en las panelas L y R — el arte es transparente, sin cartel)
+    const grad = c.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#0b0e14');
+    grad.addColorStop(1, '#141b2d');
+    c.fillStyle = grad;
+    c.fillRect(0, 0, W, H);
+    const S = Math.min(pC.w - FT.artMargen * 2, 1272);
+    const ax = pC.x + (pC.w - S) / 2, ay = FT.artMargen;
+    const imF = this._finFondoImg(d.win);
+    if (imF && imF.complete && imF.naturalWidth) {
+      c.drawImage(imF, ax, ay, S, S);
+    } else {
+      c.fillStyle = '#0a0d13';
+      c.fillRect(ax, ay, S, S);
+    }
+    if (d.pNombre !== undefined) {
+      // ---- BANDA GRANDE: avatar+marco·nombre | MARCADOR | nombre·avatar+marco
+      const bx0 = ax + S * FT.bandaFx[0], bx1 = ax + S * FT.bandaFx[1];
+      const by0 = ay + S * FT.bandaFy[0], by1 = ay + S * FT.bandaFy[1];
+      const bH = by1 - by0;
+      // ajuste del dueño: línea BAJADA un pelín (centrado óptico dentro de
+      // la banda cocida) y avatares al DOBLE — rebasan la banda (62 % dentro)
+      const bCy = (by0 + by1) / 2 + bH * FT.bandaDyF;
+      const rAv = bH * FT.avatarRFrac;
+      const cxL = bx0 + rAv * FT.avatarColF;
+      const cxR = bx1 - rAv * FT.avatarColF;
+      const cSc = (bx0 + bx1) / 2;
+      // marcador (grande, centro — ejemplo del dueño «3 - 1»)
+      const marcador = d.esSerie
+        ? `${d.gp} - ${d.ga}` : `${d.sp} - ${d.sa}`;
+      let fSc = bH * FT.scoreF;
+      c.font = `800 ${fSc}px system-ui, sans-serif`;
+      const halfSc = c.measureText(marcador).width / 2 + 26;
+      c.fillStyle = FT.scoreTinta;
+      c.shadowColor = 'rgba(0,0,0,0.65)';
+      c.shadowBlur = 8;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(marcador, cSc, bCy + 2);
+      c.shadowBlur = 0;
+      // nombres con autoajuste entre el avatar y la zona del marcador
+      const nF = Math.round(bH * FT.nombreF);
+      const maxL = (cSc - halfSc) - (cxL + rAv + 18);
+      const maxR = (cxR - rAv - 18) - (cSc + halfSc);
+      c.fillStyle = '#ffffff';
+      c.font = `800 ${Math.max(16, this._finAjusta(c, d.pNombre, maxL, nF))}px system-ui, sans-serif`;
+      c.textAlign = 'left';
+      c.fillText(d.pNombre, cxL + rAv + 18, bCy + 1);
+      c.font = `800 ${Math.max(16, this._finAjusta(c, d.rNombre, maxR, nF))}px system-ui, sans-serif`;
+      c.textAlign = 'right';
+      c.fillText(d.rNombre, cxR - rAv - 18, bCy + 1);
+      c.textAlign = 'left';
+      // avatares ESPEJADOS: yo izquierda (avatar→nombre), rival derecha
+      // (nombre→avatar) — petición del dueño
+      this._avatarDibuja(c, cxL, bCy, sbRadioAvatarEnMarco(d.pMarco, rAv), d.pAvatar);
+      this._marcoDibuja(c, cxL, bCy, rAv, d.pMarco);
+      this._avatarDibuja(c, cxR, bCy, sbRadioAvatarEnMarco(d.rMarco, rAv), d.rAvatar);
+      this._marcoDibuja(c, cxR, bCy, rAv, d.rMarco);
+      // ---- BANDA PEQUEÑA: monedas (izq) | XP (dcha) sobre los iconos cocidos
+      const my0 = ay + S * FT.miniFy[0], my1 = ay + S * FT.miniFy[1];
+      const mH = my1 - my0;
+      const mCy = (my0 + my1) / 2 + mH * FT.miniDyF;   // centrado óptico
+      const pF = Math.round(mH * FT.premioF);
+      c.fillStyle = '#ffffff';
+      c.shadowColor = 'rgba(0,0,0,0.6)';
+      c.shadowBlur = 6;
+      c.textBaseline = 'middle';
+      c.textAlign = 'left';
+      // cantidades con AUTOAJUSTE contra el borde interior de la banda
+      // (el recorte del arte manda: el texto jamás sale de la banda)
+      const xMon = ax + S * FT.monedaFinFx + 22;
+      const xXp = ax + S * FT.xpFinFx + 22;
+      const mx1 = ax + S * FT.miniFx[1];
+      const fMon = this._finAjusta(c, `+${d.mon}`, mx1 - 30 - xMon, pF);
+      c.font = `800 ${fMon}px system-ui, sans-serif`;
+      c.fillText(`+${d.mon}`, xMon, mCy + 1);
+      const fXp = this._finAjusta(c, `+${d.xp} XP`, mx1 - 30 - xXp, pF);
+      c.font = `800 ${fXp}px system-ui, sans-serif`;
+      c.fillText(`+${d.xp} XP`, xXp, mCy + 1);
+      c.shadowBlur = 0;
+    }
+    // ---- 3 BOTONES ocupando TODA la zona baja del arco (ajuste del
+    // dueño: casi el doble, uno por panela L·C·R — el arte trae icono
+    // horneado; el rótulo lo pinta _mjArtBtn con sangre r187)
+    if (!this._finStatsAb) {
+      const bw = FT.btnH * 4;
+      const yB = H - FT.btnH - FT.btnSuelo;
+      const orden = [
+        ['fin:est', T('fin_btn_est'), 'fEst'],
+        ['fin:menu', T('fin_btn_menu'), 'fMenu'],
+        ['fin:sig', T('fin_btn_sig'), 'fSig'],
+      ];
+      for (let i = 0; i < 3; i++) {
+        const pa = CONFIG_MENUS.arco.panelas[i];
+        const [id, txt, art] = orden[i];
+        // 2.ª pasada del dueño: ~50 % más próximos — L y R se desplazan
+        // btnJunta hacia el centro (siguen enteros dentro de su panela)
+        const xB = pa.x + (pa.w - bw) / 2 + (i - 1) * FT.btnJunta;
+        if (id === 'fin:sig' && d.guest) {
+          // autoridad del anfitrión (NETAAA T1): la revancha la dicta él —
+          // botón SIN rect (decorativo) mientras se espera el mstart
+          this._mjArtBtn(rects, null, xB, yB, bw, FT.btnH, T('fin_espera'), art, true);
+        } else {
+          this._mjArtBtn(rects, id, xB, yB, bw, FT.btnH, txt, art);
+        }
+      }
+    } else {
+      this._finCartela(c, rects, pC);
+    }
+    c.restore();
+    this._menuMap = mm0;
+  }
+
+  /** Autoajuste de texto (suelo 16): ancho medido, fuente decreciente. */
+  _finAjusta(c, txt, maxw, f0) {
+    let f = Math.round(f0);
+    c.font = `800 ${f}px system-ui, sans-serif`;
+    while (f > 16 && c.measureText(txt).width > maxw) {
+      f -= 1;
+      c.font = `800 ${f}px system-ui, sans-serif`;
+    }
+    return f;
+  }
+
+  /** Cartela de ESTADÍSTICAS superpuesta al diseño — REDISEÑO del dueño
+   *  (mockup + arte.png, fase 192): franjas horneadas icono+píldora con los
+   *  textos maquetados encima, cabecera «Zonas de impacto en la mesa» con
+   *  la píldora suelta del arte y, abajo, las fichas de RIVAL (mitad lejana)
+   *  y TÚ (mitad propia) — avatar+marco·nombre·BANDERA — junto a la mesa.
+   *  La pala roja de la esquina superior izquierda cierra y devuelve el
+   *  diseño victoria/derrota intacto. */
+  _finCartela(c, rects, pC) {
+    const d = this._finDatos || {};
+    const FT = FIN1_TUNE;
+    const H = CONFIG_MENUS.lienzo.alto;
+    const wC = pC.w * FT.cartW, xC = pC.x + (pC.w - wC) / 2;
+    const hC = H - 16, yC = 8;
+    c.save();
+    c.shadowColor = 'rgba(0,0,0,0.65)';
+    c.shadowBlur = 34;
+    c.fillStyle = FT.cartFondo;
+    this._vestRR(c, xC, yC, wC, hC, FT.cartR);
+    c.fill();
+    c.restore();
+    c.strokeStyle = FT.cartBorde;
+    c.lineWidth = 3;
+    this._vestRR(c, xC, yC, wC, hC, FT.cartR);
+    c.stroke();
+    // pala roja VOLVER — esquina superior IZQUIERDA (petición del dueño)
+    if (!this._btnVolverRect(rects, 'fin:volver', xC + 28, yC + 24, 232, 74)) {
+      this._mjArtBtn(rects, 'fin:volver', xC + 28, yC + 24, 232, 74,
+        '◀ ' + T('btn_back'), 'mAmigos');
+    }
+    // título (autoajustado dejando sitio a la pala)
+    const tit = this._uiCase(T('fin_est_t'));
+    let fT = 52;
+    c.font = `800 ${fT}px system-ui, sans-serif`;
+    const maxTit = wC - 620;
+    while (fT > 22 && c.measureText(tit).width > maxTit) {
+      fT -= 1;
+      c.font = `800 ${fT}px system-ui, sans-serif`;
+    }
+    c.fillStyle = FT.cartTinta;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(tit, xC + wC / 2 + 96, yC + 60);
+    // ---- 5 FRANJAS HORNEADAS (icono circular + píldora): sub-rects del
+    // arte medidos con alpha (icono 34..242² · píldora y+41..y+167, borde
+    // izq RECTO en x+246 → el cuerpo se estira sin deformar los remates)
+    const imF = this._finFilasImg();
+    const listo = imF && imF.complete && imF.naturalWidth;
+    const filas = [
+      [T('fin_tiempo'), this._finMmss(d.seg | 0)],
+      [T('fin_inter'), T('fin_inter_g', { n: d.best | 0 })],
+      [T('fin_directos'), (d.aces | 0) > 0
+        ? `${T('fin_si')} ×${d.aces}` : T('fin_no')],
+      [T('fin_velmax'), (d.vmax || 0).toFixed(1) + ' m/s'],
+      [T('fin_golpes'), String(d.golpes | 0)],
+    ];
+    const hR = FT.filaAlto, paso = FT.filaPaso;
+    const wR = wC - 44, xR = xC + 22;
+    let fy = yC + 106;
+    const fLab = 36, fVal = 46;
+    const SY = [48, 276, 504, 732, 961];
+    for (let i = 0; i < filas.length; i++) {
+      const [lab, val] = filas[i];
+      if (listo) {
+        const sy = SY[i];
+        c.drawImage(imF, 34, sy, 208, 208, xR, fy, hR, hR);   // icono cuadrado
+        const ph = Math.round(hR * 0.606);                   // píldora 126/208
+        const pyy = fy + Math.round((hR - ph) / 2);
+        const pl = xR + Math.round(hR * 0.97);               // muerde el icono
+        const capW = Math.round(ph * 0.55);                  // remate dcho 70/126
+        const bodyW = (xR + wR) - pl - capW;
+        c.drawImage(imF, 246, sy + 41, 1100, 126, pl, pyy, bodyW, ph);
+        c.drawImage(imF, 1395, sy + 41, 70, 126, pl + bodyW, pyy, capW, ph);
+      } else {
+        // arte aún en vuelo: píldora provisional con la misma voz
+        c.fillStyle = 'rgba(10,20,48,0.85)';
+        this._vestRR(c, xR + hR, fy + hR * 0.2, wR - hR, hR * 0.6, 18);
+        c.fill();
+        c.strokeStyle = 'rgba(73,144,232,0.8)';
+        c.stroke();
+      }
+      c.textAlign = 'left';
+      c.fillStyle = FT.cartApag;
+      c.font = `700 ${fLab}px system-ui, sans-serif`;
+      c.fillText(lab, xR + hR + 26, fy + hR / 2 + 1);
+      c.textAlign = 'right';
+      c.fillStyle = FT.cartTinta;
+      c.font = `800 ${fVal}px system-ui, sans-serif`;
+      c.fillText(val, xR + wR - 44, fy + hR / 2 + 1);
+      fy += paso;
+    }
+    // ---- cabecera «Zonas de impacto en la mesa»: la píldora SUELTA del
+    // arte (y 1230..1357) en 3 cortes (remates reales + tramo estirado)
+    // ocupando el ancho completo de las franjas
+    const zH = 96, zW = wR, zX = xR, zY = fy + 8;
+    if (listo) {
+      const zcW = Math.round(zH * 0.28);          // remate 36/127 del arte
+      c.drawImage(imF, 81, 1230, 36, 127, zX, zY, zcW, zH);
+      c.drawImage(imF, 117, 1230, 1310, 127, zX + zcW, zY, zW - zcW * 2, zH);
+      c.drawImage(imF, 1429, 1230, 36, 127, zX + zW - zcW, zY, zcW, zH);
+    } else {
+      c.fillStyle = 'rgba(10,20,48,0.85)';
+      this._vestRR(c, zX, zY, zW, zH, 26);
+      c.fill();
+      c.strokeStyle = 'rgba(73,144,232,0.8)';
+      c.stroke();
+    }
+    c.textAlign = 'center';
+    c.fillStyle = FT.cartApag;
+    c.font = `700 40px system-ui, sans-serif`;
+    c.fillText(this._uiCase(T('fin_calor')), zX + zW / 2, zY + zH / 2 + 1);
+    // ---- mesa (vista superior, mapa de calor) + FICHAS: el RIVAL en la
+    // mitad lejana y YO en mi mitad (la inferior — pedido del dueño),
+    // cada ficha avatar+marco · nombre · bandera (país real; IA sin país)
+    const mH = Math.min(440, yC + hC - zY - zH - 24);
+    const mW = Math.round(mH * FT.mesaAF);
+    const mX = xC + wC - 30 - mW, mY = zY + zH + 18;
+    this._finHeatDibuja(c, mX, mY, mW, mH, d.heat);
+    const aR = 72, cxA = xC + 30 + aR;
+    const chips = [
+      [d.rNombre, d.rAvatar, d.rMarco, d.rPais, mY + mH * 0.25],
+      [d.pNombre, d.pAvatar, d.pMarco, d.pPais, mY + mH * 0.75],
+    ];
+    c.textAlign = 'left';
+    for (const [nm, av, mc, pais, cy] of chips) {
+      this._avatarDibuja(c, cxA, cy, sbRadioAvatarEnMarco(mc, aR), av);
+      this._marcoDibuja(c, cxA, cy, aR, mc);
+      const nTxt = this._uiCase(String(nm || ''));
+      const fN = this._finAjusta(c, nTxt, mX - cxA - aR - 130, 46);
+      c.font = `800 ${fN}px system-ui, sans-serif`;
+      c.fillStyle = FT.cartTinta;
+      const nx = cxA + aR + 26;
+      c.fillText(nTxt, nx, cy + 1);
+      if (pais) {
+        this._banderaDibuja(c, nx + c.measureText(nTxt).width + 16,
+          cy - 20, 58, 40, pais);
+      }
+    }
+    c.textAlign = 'left';
+  }
+
+  /** mm:ss para la fila de tiempo. */
+  _finMmss(seg) {
+    const m = Math.floor(seg / 60), s = seg % 60;
+    return T('fin_ms', { m, s: String(s).padStart(2, '0') });
+  }
+
+  /** Mini-mesa (vista superior) con los impactos del partido como zonas
+   *  calientes: grano radial aditivo — más rojo, más botes. */
+  _finHeatDibuja(c, x, y, w, h, puntos) {
+    c.save();
+    c.fillStyle = '#14459c';
+    this._vestRR(c, x, y, w, h, 12);
+    c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.85)';
+    c.lineWidth = 3;
+    this._vestRR(c, x, y, w, h, 12);
+    c.stroke();
+    // red (línea central) y etiquetas de mitad
+    c.strokeStyle = 'rgba(255,255,255,0.9)';
+    c.lineWidth = 4;
+    c.beginPath();
+    c.moveTo(x, y + h / 2);
+    c.lineTo(x + w, y + h / 2);
+    c.stroke();
+    c.font = '700 28px system-ui, sans-serif';
+    c.fillStyle = 'rgba(255,255,255,0.55)';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(T('sb_rival'), x + w / 2, y + 28);
+    c.fillText(T('fin_tu'), x + w / 2, y + h - 26);
+    // granos de calor: x∈±halfWidth · z∈tableCenterZ±halfLength
+    const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
+      CZ = DIMS.tableCenterZ, R = FIN1_TUNE.heatRad;
+    c.globalCompositeOperation = 'lighter';
+    for (const p of puntos || []) {
+      const px = x + w / 2 + (p.x / HW) * (w / 2 - 10);
+      const py = y + h / 2 + ((p.z - CZ) / HL) * (h / 2 - 10);
+      if (px < x || px > x + w || py < y || py > y + h) continue;
+      const g = c.createRadialGradient(px, py, 2, px, py, R);
+      g.addColorStop(0, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0.62)`);
+      g.addColorStop(0.55, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0.3)`);
+      g.addColorStop(1, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0)`);
+      c.fillStyle = g;
+      c.fillRect(px - R, py - R, R * 2, R * 2);
+    }
+    c.globalCompositeOperation = 'source-over';
+    c.restore();
   }
 
   /** r45 · TELEMETRÍA DE PERFIL: foto COMPACTA del progreso (pid y nombre
@@ -49141,6 +49808,13 @@ class PingPongGame {
           // del subpaso, e.pos — más fiel que la bola del frame) — el punto
           // perdido se clasifica en la zona de este bote (c12 punto fin).
           try { this._heatBounce = { x: e.pos.x, z: e.pos.z }; } catch (eH) { /* */ }
+          // v3.7.3-FIN1 · mapa de calor del PANEL de fin de partido: TODOS
+          // los botes del partido con su posición física (el r97 sólo
+          // guarda el último). Tope FIN1_TUNE.heatMax; se resetea con el
+          // partido (vigilante FIN1 por matchT0) — lista UI, nunca física.
+          if (this._finA && this._finA.heat.length < FIN1_TUNE.heatMax) {
+            this._finA.heat.push({ x: e.pos.x, z: e.pos.z });
+          }
           // r29 · FÉNIX: la bola encendida SUELTA ASCUAS al botar en la mesa
           if (this._fenixT > 0) {
             try { this._fenixEstallido(e.pos); } catch (eFxT) { /* */ }
@@ -49201,6 +49875,8 @@ class PingPongGame {
             // v3.7.1-FEEL2 · el evento lleva offC (punto dulce) y speed (m/s
             // reales): el oído confirma el timbre del contacto (FIS2)
             this.audio.paddle(pan, Math.min(1, e.speed / 9), e.offC || 0, e.speed || 0);
+            // v3.7.3-FIN1 · GOLPES TOTALES del partido (cartela FIN1)
+            if (this._finA) this._finA.golpes++;
             // r29 · FÉNIX: estallido de ascuas también al golpear la PALA
             // (mía o del rival — la bola ARDE y todo contacto despide fuego)
             if (this._fenixT > 0) {

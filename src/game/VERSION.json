@@ -1,18 +1,18 @@
 {
-  "version": "3.7.6-PAD2",
-  "fase": 193,
-  "faseNombre": "PAD2 · SDF unificado, mango orientado A→B y caída natural por el borde (espec del dueño, 4 tareas): T0 calibración orientada en c01 (A/B = centroides de los tercios superior/inferior del mango respecto al centro de la hoja; hanR = P75 perpendicular al segmento clampeado [13,18] mm — el bbox de pala_pro.glb daba 42,1 mm; recorte anti-salto del casquete ≤2 mm en el contorno de la elipse; mando sobre el eje a ≥48 mm de A con gripR 0.026 y gripY+gripR+rB < −bladeRy verificado) — MEDIDO pala.glb: A (−36.4, −95.4, 0)→B (−66.6, −157.3, 0) mm tilt 26.0° hanR 16.7 mm · pala_pro.glb: A (0, −92.3, 0)→B (0, −173.6, 0) hanR 18.0 mm; T1 c04: sdfCapsuleAB (cápsula de segmento 3D 1-Lipschitz) + capsuleABNormalLocal + sweepBallVsPaddleSolid UNIFICADO min(dBlade, dMangoAB, dMando) − ballR en UNA pasada, cero closures (_solidHit/_solidN2 preasignados); T2 c05: barrido del jugador en UNA llamada (hitPart 0 hoja/1 mango/2 mando), isFaceHit exige estar dentro de la elipse real (qxRim ≤ 0 — fin del estante plano invisible), normal exacta por componente + suavizado de costura hoja↔mango (|dB−dH| < 5 mm, mezcla por cercanía, sin saltos de 90°), roll-off inelástico (bajo 0.28 m/s con pala quieta la restitución decae a 0, rampa hasta 0.73) con techo de Coulomb eEff, recolocación sin teleports (cara hT+rB+1.5 mm · resto pushOut ≤ 12 mm desde crossPoint) + FIX del micro-teleport de la captura de reposo (reconstrucción con bxG/bzG: saltaba 18,2 mm en pala.glb); T3 stepPhysics: salida temprana del apoyo al tocar la cápsula orientada (dHanRest ≤ 1 mm) o rebasar la elipse — reproyección suave a hT+rB+0.4 mm (sin saltito de 2 mm) y restLock 0.08; IA y camino legado byte a byte (golden intacto); T4 arnés test_rest_fisica 83/0 (perímetro sin microbotes max vel.y ≤ 0.05 en 150 ms · costura 5 puntos sin teleports > 15 mm ni |vel| ≥ 1.6 · pala_pro hanR ≤ 18 mm) · VERIFICADO: test_fisica 12/0 hashes intactos · ITTF §12.1 8/8 · c05 17/0 · netaaa 62/0",
-  "sdk": "1.6.0",
-  "fecha": "2026-12-02",
-  "hub": "v376-pad2",
-  "manifests": {
-    "oeste": 56,
-    "magia": 32,
-    "locura": 23,
-    "estacion_orbital": 16,
-    "halloween": 3
-  },
-  "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 3009996,
-  "golden": "d61f5736f39d019a35b1b5c2f7397f070eb2d01adf7505f361ba16ea00bc4ba3"
+ "version": "3.7.7-FIN1",
+ "fase": 194,
+ "faseNombre": "FIN1 sobre PAD2 · integración de la pantalla de fin de partida (copa ES/EN, bandas cocidas, botones 50% más próximos, cartela con arte horneado filas_est.png y fichas con bandera) sobre la física de pala SDF unificada v3.7.6",
+ "sdk": "1.6.0",
+ "fecha": "2026-12-02",
+ "hub": "v377-fin1",
+ "manifests": {
+  "oeste": 56,
+  "magia": 32,
+  "locura": 23,
+  "estacion_orbital": 16,
+  "halloween": 3
+ },
+ "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
+ "tamano": 3041033,
+ "golden": "f7e2ea97bc78132b1ad2c91066a54ca8b7cbccf8170e2428801fe8757d6b3af8"
 }

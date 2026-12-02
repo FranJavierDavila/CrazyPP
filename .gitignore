@@ -78,4 +78,6 @@ __pycache__/
 # G1-G2 (r129): binario SQLite regenerable con db:push
 db/custom.db
 .cf-token-dash
-
+scripts/probe_out/
+tmp_am/
+tmp_marcador/

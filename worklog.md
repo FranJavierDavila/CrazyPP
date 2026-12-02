@@ -11896,3 +11896,52 @@ sobre PAD2 con combinación manual de 17 conflictos:
   de release si procede. Prueba en Quest 3 solicitada: sentir el cuello
   central (bola deslizando al mango ya no da empujón), leer el aro de spin
   en vuelo, la sombra al acercarse al bote y el swish de los swings rápidos.
+
+## 98 · CANTO1 · 2026-12-03 — CANTO 1:1 REALISTA SIN HALO INVISIBLE EN RALLY ·
+## v3.7.10-CANTO1 · fase 198
+
+- ESPEC DEL DUEÑO: en simulación realista estándar (sin poderes) el
+  colisionador de la pala del jugador debe coincidir 1:1 con su perímetro
+  visual real (RxReal, RyReal, hT) tanto en cara como en canto; el margen
+  automático de DIMS.hitAssistRadius (5 cm × assistK = clamp((actSpeed −
+  1.2)/1.8)) añadía un borde invisible en cuanto el peloteo superaba
+  1.2 m/s.
+- IMPLEMENTACIÓN (c05, quirúrgica): HIT_ASSIST_BASE = foto de módulo de
+  DIMS.hitAssistRadius AL CARGAR (c02 la define 0.05; los poderes la elevan
+  EN CALIENTE y c12 la restaura a ese mismo valor — su _BASE_HIT captura el
+  mismo número) ⇒ inPlane para la pala CALIBRADA del jugador (mismo gate G:
+  who==='player' && PADDLE_GEOM.calibrated) = 0 en rally SIN poderes
+  (canto efectivo estrictamente RxReal/RyReal + extraReach) y = halo legado
+  COMPLETO (DIMS × assistK, misma rampa) cuando DIMS > base (poder vivo).
+- DESCUBRIMIENTO de la espec: Super Pala NO viaja por extraReach (ese canal
+  es del escalón de saque: c12 ps.extraReach = servingToss ?
+  serveTier().reach : 0) sino por DIMS.hitAssistRadius ×1.38 (c12, Súper
+  Pala y el GIGANTE de Duelos Locos, r84/v3.6.43) — se conserva SU
+  mecanismo real byte a byte mientras dure el poder y se apaga el halo solo
+  cuando NO hay poder (DIMS == base). IA (who!=='player') y headless sin
+  calibrar (G=null): byte a byte (golden fisica/c05). Vuelo de saque
+  (serveFlightAssist + extra + gracia FEEL1): intacto.
+- ARNÉS: test_rest_fisica test 17 nuevo (97/0, 6 checks): A · bola a
+  peloteo 4.5 m/s pasando +1.5 cm fuera del canto real (RxReal + rB +
+  0.015) en el PLANO MEDIO de la hoja a lo largo del eje up (contacto por
+  el LADO del canto, jamás sobrevuela la cara) con extraReach = 0 y
+  !serveFlight pasa LIMPIA (halo muerto) · B · rozando el borde real
+  (−3 mm) con enfoque RADIAL de frente SÍ impacta en el canto (offC ≈ 1
+  o clamp 0.55, impactSpeed 4.44 m/s — la aserción es por datos del evento:
+  la posición de la bola al final del frame ya se fue) · C · con
+  extraReach = 0.05 la MISMA bola SÍ impacta · D · con DIMS ×1.38 (canal
+  real de c12) SÍ impacta · E · restaurada la base el halo muere otra vez
+  (sin estados residuales) · F · IA legado: la misma bola es cazada por su
+  halo (byte a byte). probe_novedades pasa a 7 tarjetas (3.7.10 entra,
+  procedimiento --update) con su tarjeta de jugador escrita.
+- VERIFICADO: rest_fisica 97/0 · saque_srv1 30/0 · fisica 12/0 HASHES
+  IDÉNTICOS · c05 17/0 goldens intactos · ITTF 8/8 · netaaa 62/0 ·
+  desafio 53/0 · red_nucleo 60/0 · r130 206/0 · r148 15/0 · r149 14/0 ·
+  r128 22/0 · qa_version 31/31 (:3000/:81 byte-exacto) · qa_rendimiento
+  16/16 (game.html 3,082,369 B dentro del +1 % · boot vivo 1984 ms ·
+  0 pageerrors) · probe_fin1 PASS · probe_live_srv1 LIVE OK · probe
+  novedades TODO OK. Cero allocations por construcción (const de módulo +
+  ternario, sin Vector3/closures en el bucle caliente).
+- SELLO 3.7.10-CANTO1 vía bump_version.py (fase 198 · hub v3710-canto1 ·
+  c00 + badge + hub + sw CACHE + VERSION.json) · golden c5ce259486891b10 ·
+  worklog §98 · INFORME-MAESTRO §19/§21 actualizados.

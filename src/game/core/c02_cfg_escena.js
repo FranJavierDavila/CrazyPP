@@ -23,7 +23,7 @@ export const DIMS = {
   paddleRestitution: 0.85,  // goma viva: los golpes salen con cuerpo
   bladeRadius: 0.0795,      // radio de la hoja (16 cm de diámetro)
   bladeCenterUp: 0.14,      // centro de la hoja sobre el punto de agarre
-  hitAssistRadius: 0.05,    // margen generoso de detección alrededor de la hoja
+  hitAssistRadius: 0.05,    // CANTO1 · BASE normativa del margen: el jugador CALIBRADO en rally SIN poderes no lo usa (canto 1:1 con el perímetro visual, c05); un poder activo (Súper Pala/GIGANTE ×1,38 en caliente desde c12) re-enciende el halo legado completo; IA/legado: × assistK como siempre
   serveExtraReach: 0.09,    // margen EXTRA solo durante el saque (bola lanzada) — v2.18 más fácil
   minExitSpeed: 2.3,        // velocidad mínima de salida tras golpear (solidez)
   // v2.29: 0,08 s permitía el DOBLE GOLPE fantasma en golpeos rápidos: la

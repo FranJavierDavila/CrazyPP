@@ -13,6 +13,14 @@ import * as THREE from 'three';
 const tmpAim = new THREE.Vector3();
 const tmpAim2 = new THREE.Vector3();
 
+// CANTO1 · BASE NORMATIVA del margen de detección: foto de DIMS.hitAssistRadius
+// AL CARGAR el módulo (c02 la define 0.05). Los poderes —Súper Pala ×1,38 y el
+// GIGANTE de Duelos Locos, c12— la elevan EN CALIENTE y la restauran a ESTE
+// mismo valor (el _BASE_HIT de c12 captura el mismo número al construirse), de
+// modo que DIMS > base ⇒ hay un poder vivo. Constante de módulo: cero
+// allocations en el bucle caliente.
+const HIT_ASSIST_BASE = DIMS.hitAssistRadius;
+
 /* v3.1.2-CCD1 · DETECCIÓN CCD POR SDF (reemplaza al cruce de plano + disco).
  * Barrido del segmento de bola [tmpPrev → ball.pos] contra la pala barrida
  * entre las poses kA y kB del frame (pad.prev → pad.pos). kA/kB son las
@@ -48,9 +56,26 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // y al peloteo lento que golpeaba donde no hay pala).
   const actSpeed = Math.max(pad.vel.length(), ball.vel.length());
   const assistK = pad.serveFlight ? 1 : THREE.MathUtils.clamp((actSpeed - 1.2) / 1.8, 0, 1);
+  // CANTO1 · CANTO 1:1 REALISTA SIN HALO INVISIBLE EN RALLY (espec del dueño):
+  // la pala CALIBRADA del jugador (mismo gate que G más abajo: who==='player'
+  // && PADDLE_GEOM.calibrated) coincide en peloteo con su perímetro visual
+  // real (RxReal/RyReal, hT) — el margen automático de 5 cm × assistK muere:
+  // el radio efectivo del canto es estrictamente RxReal/RyReal + extraReach.
+  // SOLO un poder activo (DIMS.hitAssistRadius > base normativa: Súper Pala /
+  // GIGANTE lo elevan ×1,38 en caliente desde c12) re-enciende el halo legado
+  // COMPLETO con su misma rampa assistK — la superficie de contacto del poder
+  // queda byte a byte. extraReach (escalón de saque, c12) y la gracia FEEL1
+  // intactos; IA y headless sin calibrar: byte a byte (golden test_fisica/c05).
+  // Nota de la espec: Super Pala NO viaja por extraReach (ese canal es del
+  // escalón de saque, c12 serveTier) sino por DIMS — el test 17 de
+  // rest_fisica cubre AMBOS canales.
   const inPlane = pad.serveFlight
     ? SERVE_TUNE.serveFlightAssist
-    : DIMS.hitAssistRadius * assistK;
+    : ((pad.who === 'player' && PADDLE_GEOM.calibrated)
+      ? (DIMS.hitAssistRadius > HIT_ASSIST_BASE + 1e-9
+        ? DIMS.hitAssistRadius * assistK     // poder activo: halo legado completo
+        : 0)                                  // rally puro: canto 1:1 con el visual
+      : DIMS.hitAssistRadius * assistK);      // IA/legado byte a byte (golden)
   // v3.1.1-FEEL1 · GRACE del saque: ventana viva ⇒ el radio en el plano
   // crece lateInPlane durante el barrido (lo que se ve, cuenta).
   const grace = pad.serveFlight && (ball.__serveGrace || 0) > 0;

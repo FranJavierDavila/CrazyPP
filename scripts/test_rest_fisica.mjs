@@ -61,6 +61,17 @@
  *       cuello la catapultaba con eEff ≈ 0.68), responde con evento de
  *       mango (offC 0.8 — el sólido PAD2 sigue vivo) y jamás queda en
  *       apoyo ni atraviesa la cápsula.
+ * CANTO1 (fase 198) — canto 1:1 sin halo invisible en rally (espec del dueño):
+ *  17 · RALLY SIN HALO: bola a peloteo (4.5 m/s) pasando +1.5 cm por fuera
+ *       del borde visual real (RxReal + rB + 0.015) con extraReach = 0 y
+ *       !serveFlight pasa LIMPIA (el halo de 5 cm × assistK muere); rozando
+ *       el borde real (RxReal + rB − 0.003) SÍ impacta en el canto; con
+ *       extraReach = 0.05 (Super Pala, canal que cita la espec) o con
+ *       DIMS ×1,38 (canal REAL de c12 para Súper Pala y el GIGANTE) la bola
+ *       a +1.5 cm SÍ impacta; restaurada la base el halo muere otra vez; y
+ *       la IA conserva su halo legado byte a byte (la misma bola es cazada).
+ *       La bola pasa en el PLANO MEDIO de la hoja a lo largo del eje up:
+ *       contacto por el LADO del canto, jamás sobrevuela la cara.
  *
  * Ejecuta la FUENTE REAL (c05 + c04 + c02) en Node — el mismo código del Quest.
  * Cero golden: son aserciones físicas (los contratos hash viven en
@@ -991,6 +1002,110 @@ console.log('\n— 16 · cuello central lento (BLOC1): sin empujón ni salto hac
   check('cero NaN en la cadena (freno suave determinista)',
     Number.isFinite(b.pos.x) && Number.isFinite(b.vel.x) &&
     Number.isFinite(b.spin.x), '');
+}
+
+/* ═══ 17 · CANTO1 · CANTO 1:1 SIN HALO EN RALLY (espec del dueño): en peloteo
+ * sin poderes el ÚNICO colisionador es el perímetro visual real; el halo de
+ * 5 cm × assistK muere; el canto exacto cuenta; Super Pala vive por SUS DOS
+ * canales reales; y la IA conserva su halo legado byte a byte ══════════ */
+console.log('\n— 17 · canto 1:1 en rally (CANTO1): halo muerto, canto exacto y poderes vivos —');
+{
+  const G17 = c04.PADDLE_GEOM;                     // calibrado pala_pro.glb (test 15)
+  const HIT_BASE = DIMS.hitAssistRadius;           // 0.05 · base normativa (CANTO1)
+  const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+  palaHorizontal(p, new THREE.Vector3(0, 0, -1));  // cara arriba, hoja hacia −Z
+  const base17 = new THREE.Vector3().copy(p.pos)
+    .addScaledVector(p.right, G17.bladeOffX)
+    .addScaledVector(p.up, G17.bladeOffY)
+    .addScaledVector(p.normal, G17.bladeOffZ);
+  // bola que pasa a lo LARGO del eje up (paralela al borde +right) en el
+  // PLANO MEDIO de la hoja (z_local = 0: contacto por el LADO del canto, no
+  // por la cara), con su acercamiento mínimo EXACTO en dyy = 0 — jamás
+  // sobrevuela el interior de la elipse (cero contacto de cara que
+  // contamine la medición del halo).
+  function pasar(off) {
+    const b = bolaBase(0, 0, 0);
+    b.pos.copy(base17)
+      .addScaledVector(p.right, off)
+      .addScaledVector(p.up, G17.bladeRy + 0.05);    // arranca MÁS ALLÁ del borde
+    b.vel.copy(p.up).multiplyScalar(-4.5);           // peloteo: 4.5 m/s
+    return b;
+  }
+  function golpeEn(b, pad = p, frames = 12) {
+    pad.physLockT = 0; pad.backFaceLockT = 0; pad.lastFaceSide = 0; pad.cooldown = 0;
+    const ev = [];
+    for (let f = 0; f < frames; f++) {
+      c05.stepPhysics(1 / 60, b, [pad], ev);
+      const g = ev.find((e) => e.type === 'paddle');
+      ev.length = 0;
+      if (g) return g;
+    }
+    return null;
+  }
+  const offFuera = G17.bladeRx + rB + 0.015;         // 1.5 cm por FUERA del contacto real
+  const offBorde = G17.bladeRx + rB - 0.003;         // rozando el borde real (−3 mm)
+
+  // A · RALLY SIN PODER: +1.5 cm fuera del canto pasa LIMPIA (el halo de
+  // 5 cm × assistK de antes la cazaba: golpe fantasma en el aire)
+  const gA = golpeEn(pasar(offFuera));
+  check('A · rally sin poder: bola a +1.5 cm fuera del canto visual NO es golpeada (halo muerto)',
+    !gA, gA ? `GOLPE FANTASMA offC ${gA.offC.toFixed(2)} a ${gA.speed.toFixed(2)} m/s`
+            : 'pasa limpia');
+
+  // B · EL CANTO REAL CUENTA: −3 mm dentro del contacto impacta EN el canto.
+  // Enfoque RADIAL de frente (−right, 4.5 m/s) apuntado a cruzar el radio de
+  // contacto RxReal + rB por 3 mm: primer toque = anillo del canto, con
+  // impactSpeed real (≈ 4.5). La aserción es por DATOS DEL EVENTO (la
+  // posición de la bola al final del frame ya se fue: el frame sigue
+  // integrando subpasos tras el contacto). offC del punto de contacto en el
+  // anillo da ≈ 1.0 (o el clamp 0.55 por un pelo de float > 1).
+  const bB = bolaBase(0, 0, 0);
+  bB.pos.copy(base17)
+    .addScaledVector(p.right, offBorde + 0.10)
+    .addScaledVector(p.up, 0)
+    .addScaledVector(p.normal, 0);                 // plano medio de la hoja
+  bB.vel.copy(p.right).multiplyScalar(-4.5);
+  const gB = golpeEn(bB);
+  check('B · rozando el borde real (−3 mm) SÍ impacta en el canto (toque real en el anillo)',
+    !!gB && gB.speed >= 2.0 && (gB.offC >= 0.8 || gB.offC === 0.55),
+    gB ? `offC = ${gB.offC.toFixed(3)} · impactSpeed = ${gB.speed.toFixed(2)} m/s (enfoque radial de frente)`
+       : 'sin golpe (REGRESIÓN)');
+
+  // C · SUPER PALA vía extraReach (el canal que cita la espec): 0.05
+  p.extraReach = 0.05;
+  const gC = golpeEn(pasar(offFuera));
+  check('C · con extraReach = 0.05 (Super Pala) la bola a +1.5 cm SÍ impacta',
+    !!gC, gC ? `offC = ${gC.offC.toFixed(2)} · speed = ${gC.speed.toFixed(2)} m/s`
+             : 'sin golpe (PODER ROTO)');
+  p.extraReach = 0;
+
+  // D · SUPER PALA REAL del código (c12 ×1,38 en caliente): DIMS sobre la
+  // base re-enciende el halo legado COMPLETO con su misma rampa assistK
+  DIMS.hitAssistRadius = HIT_BASE * 1.38;
+  const gD = golpeEn(pasar(offFuera));
+  check('D · con DIMS ×1,38 (Súper Pala/GIGANTE de c12) la bola a +1.5 cm SÍ impacta',
+    !!gD, gD ? `offC = ${gD.offC.toFixed(2)}` : 'sin golpe (PODER ROTO)');
+
+  // E · al apagarse el poder, c12 restaura la base: el halo vuelve a MORIR
+  DIMS.hitAssistRadius = HIT_BASE;
+  const gE = golpeEn(pasar(offFuera));
+  check('E · restaurada la base, el halo está MUERTO otra vez (sin estados residuales)',
+    !gE, gE ? 'GOLPE FANTASMA residual (REGRESIÓN)' : 'pasa limpia');
+
+  // F · IA BYTE A BYTE: la MISMA geometría de paso con pala de IA (legado,
+  // halo DIMS × assistK intacto) SÍ es cazada por su halo en el mismo punto
+  const pIA = palaBase('ia', 1, p.pos.x, p.pos.y, p.pos.z);
+  pIA.normal.copy(p.normal); pIA.up.copy(p.up); pIA.right.copy(p.right);
+  pIA.prevNormal.copy(p.normal); pIA.prevUp.copy(p.up); pIA.prevRight.copy(p.right);
+  const baseIA = new THREE.Vector3().copy(pIA.pos).addScaledVector(pIA.up, DIMS.bladeCenterUp);
+  const bF = bolaBase(0, 0, 0);
+  bF.pos.copy(baseIA)
+    .addScaledVector(pIA.right, DIMS.bladeRadius + rB + 0.015)
+    .addScaledVector(pIA.up, DIMS.bladeRadius + 0.05);
+  bF.vel.copy(pIA.up).multiplyScalar(-4.5);
+  const gF = golpeEn(bF, pIA);
+  check('F · IA (legado byte a byte): la bola a +1.5 cm SÍ la caza su halo (DIMS × assistK)',
+    !!gF, gF ? `offC = ${gF.offC.toFixed(2)} (halo → 0.55)` : 'sin golpe (IA CAMBIADA — REGRESIÓN)');
 }
 
 /* — resultado ———————————————————————————————————————————————————————— */

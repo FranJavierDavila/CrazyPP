@@ -24,7 +24,7 @@ for (const [pg, ancho] of [['novedades.html', 375], ['novedades.html', 900],
   console.log(`${pg} @${ancho}px → h1="${r.h1}" · artículos=${r.arts}`);
   chk(!r.overX, `sin overflow horizontal a ${ancho}px`);
   if (pg === 'novedades.html') {
-    chk(r.arts === 6, 'las 6 tarjetas de versión (3.7.0/3.7.1/3.7.2/3.7.7/3.7.8/3.7.9)');   // BLOC1: la tarjeta 3.7.9 entra al catálogo (cambio intencional, procedimiento --update)
+    chk(r.arts === 7, 'las 7 tarjetas de versión (3.7.0/3.7.1/3.7.2/3.7.7/3.7.8/3.7.9/3.7.10)');   // CANTO1: la tarjeta 3.7.10 entra al catálogo (cambio intencional, procedimiento --update)
     chk(r.enlaces.some((e) => e.h === 'game.html'), 'enlace volver al juego');
     chk(r.enlaces.some((e) => e.h === 'actualizar.html'), 'enlace a actualizar');
   } else {

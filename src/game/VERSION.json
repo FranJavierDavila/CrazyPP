@@ -1,10 +1,10 @@
 {
-  "version": "3.7.9-BLOC1",
-  "fase": 197,
-  "faseNombre": "BLOC1 · cierre de cuello (PARTE 0) + bloque A: spin visual sin efecto estroboscópico (PARTE 1), sombra de contacto dinámica sobre la mesa (PARTE 2) y acústica espacial de mesa/red/swish de pala (PARTE 3)",
+  "version": "3.7.10-CANTO1",
+  "fase": 198,
+  "faseNombre": "CANTO1 · canto 1:1 sin halo invisible en rally (espec del dueño): el colisionador de la pala calibrada del jugador coincide con su perímetro visual real (RxReal/RyReal, hT) en peloteo sin poderes; Super Pala (extraReach y DIMS ×1,38) y GIGANTE re-encienden el halo legado completo; IA/legado byte a byte",
   "sdk": "1.6.0",
   "fecha": "2026-12-02",
-  "hub": "v379-bloc1",
+  "hub": "v3710-canto1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 3080354,
-  "golden": "9c85ee3beea6d5564c5cacc62d4a6ad69d27447fca5b3d2cd19849e0abac25e3"
+  "tamano": 3082369,
+  "golden": "c5ce259486891b1007db67c0c55da142e9304ea5353f65c49c2bef46716a5e3f"
 }

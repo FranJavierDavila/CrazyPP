@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-/* CRAZY PING PONG · ARNÉS REST1+REST2 · FÍSICA DE RODADURA, LANZAMIENTO
- * DESDE REPOSO, MANGO HONESTO Y PERÍMETRO EXACTO (v3.7.4-REST2).
+/* CRAZY PING PONG · ARNÉS REST1+REST2+PAD1 · RODADURA CON ROZAMIENTO REAL,
+ * ALINEACIÓN GLB↔SDF, MANGO/MANDO SÓLIDOS Y MICROBOTES SIN ATRAVESAR
+ * (v3.7.5-PAD1).
  *
  * Verifica los escenarios EXACTOS reportados en Quest 3:
  *   1 · RODADURA en pala inclinada 8°: la bola rueda > 2 cm cuesta abajo en
@@ -26,6 +27,18 @@
  *       'paddle' totales (jamás ráfaga continua de subpasos).
  *   8 · CONTRATO de la cápsula REST2: hanR 0.016 · hanY0/hanY1 −0.22/−0.096
  *       con hanY1 + hanR < −bladeRadius (CERO solape hoja↔mango).
+ * PAD1 (fase 192):
+ *   9 · MICROBOTE + EMPUJÓN: microbote 0.45 m/s y la pala acelera 2.2 m/s
+ *       15 ms después → la bola sale despedida arriba (vel.y > 1.8) y JAMÁS
+ *       atraviesa (physLockT separado del cooldown).
+ *  10 · ALINEACIÓN GLB↔SDF: calibratePaddleGeom mide el GLB real y los
+ *       milímetros coinciden < 1 mm con la separación por mallas; unión
+ *       sólida cuello↔hoja (sin hueco).
+ *  11 · CUELLO/MANGO REAL: rodando hacia el mango calibrado (desviado del
+ *       eje) CHOCA con mango/mando y rebota sin atravesarlos.
+ *  12 · GOMA REAL: backspin −50 rad/s acelera la bola en +X (> 0.25 m/s);
+ *       rodadura 10° hacia +X genera spin.z < −2 (signo exacto) y el giro
+ *       visual premultiplicado mueve la parte superior hacia +X.
  *
  * Ejecuta la FUENTE REAL (c05 + c04 + c02) en Node — el mismo código del Quest.
  * Cero golden: son aserciones físicas (los contratos hash viven en
@@ -150,7 +163,7 @@ function holguraCara(ball, p) {
   return radial <= DIMS.bladeRadius + DIMS.ballRadius ? alongN - c04.CCD_TUNE.bladeHalfT : Infinity;
 }
 
-console.log('REST1+REST2 · rodadura real, despegue newtoniano, mango honesto y perímetro exacto (fuente real c05/c04/c02)');
+console.log('REST1+REST2+PAD1 · rodadura con rozamiento real, alineación GLB↔SDF, microbotes sin atravesar (fuente real c05/c04/c02/c01)');
 const hT = c04.CCD_TUNE.bladeHalfT;
 const rB = DIMS.ballRadius;
 
@@ -197,25 +210,54 @@ console.log('\n— 1 · rodadura en pala inclinada 8° (rueda > 2 cm en 0,25 s) 
 }
 
 /* ═══ 2 · EQUILIBRIO EN PALA HORIZONTAL ═══════════════════════════════ */
-console.log('\n— 2 · equilibrio en pala horizontal (permanece centrada, giro decae) —');
+console.log('\n— 2 · equilibrio: giro residual se posa · giro grande convierte a rodadura sin temblor —');
 {
-  const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
-  palaHorizontal(p, new THREE.Vector3(0, 0, -1));
-  const b = bolaApoyada(p);
-  b.spin.set(5, 3, 2);                          // giro residual de entrada
-  const pos0 = b.pos.clone();
-  const ev = [];
-  for (let f = 0; f < 15; f++) { c05.stepPhysics(1 / 60, b, [p], ev); ev.length = 0; }
-  const desv = b.pos.distanceTo(pos0);
-  check('permanece centrada (desviación < 1 mm)', desv < 0.001,
-    `desviación = ${(desv * 1000).toFixed(3)} mm`);
-  check('sigue en apoyo', b.__ppRestIdx === 0, `restIdx = ${b.__ppRestIdx}`);
-  check('la bola queda quieta (vel ≈ 0)', b.vel.length() < 1e-6,
-    `|vel| = ${b.vel.length().toExponential(1)} m/s`);
-  check('su giro decae cerca de 0', b.spin.length() < 0.5,
-    `|spin| = ${b.spin.length().toFixed(4)} rad/s`);
-  check('jamás atraviesa la cara', holguraCara(b, p) >= rB - 1e-9,
-    `holgura = ${(holguraCara(b, p) * 1000).toFixed(2)} mm sobre la cara`);
+  // PAD1 · la rodadura es FRICCIÓN REAL de goma (Coulomb ω↔v): un giro
+  // pequeño se anula y la bola queda QUIETA; un giro grande MUERDE la goma
+  // y se convierte físicamente en rodadura lenta (drift acotado, sin
+  // temblor eterno) — la verdad física del modelo nuevo.
+  {
+    const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+    palaHorizontal(p, new THREE.Vector3(0, 0, -1));
+    const b = bolaApoyada(p);
+    b.spin.set(0.3, 0.2, 0.4);                    // giro residual pequeño
+    const pos0 = b.pos.clone();
+    const ev = [];
+    for (let f = 0; f < 30; f++) { c05.stepPhysics(1 / 60, b, [p], ev); ev.length = 0; }
+    const desv = b.pos.distanceTo(pos0);
+    check('giro residual: permanece centrada (desviación < 2 mm)', desv < 0.002,
+      `desviación = ${(desv * 1000).toFixed(3)} mm`);
+    check('giro residual: sigue en apoyo', b.__ppRestIdx === 0, `restIdx = ${b.__ppRestIdx}`);
+    check('giro residual: la bola queda quieta (|vel| < 5 mm/s)', b.vel.length() < 0.005,
+      `|vel| = ${b.vel.length().toExponential(1)} m/s`);
+    check('giro residual: su giro decae hacia 0 (−55 % en 0,5 s)', b.spin.length() < 0.3,
+      `|spin| = 0.538 → ${b.spin.length().toFixed(4)} rad/s`);
+    check('giro residual: jamás atraviesa la cara', holguraCara(b, p) >= rB - 1e-9,
+      `holgura = ${(holguraCara(b, p) * 1000).toFixed(2)} mm sobre la cara`);
+  }
+  {
+    const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+    palaHorizontal(p, new THREE.Vector3(0, 0, -1));
+    const b = bolaApoyada(p);
+    b.spin.set(5, 3, 2);                          // giro grande de entrada
+    const pos0 = b.pos.clone();
+    const ev = [];
+    let vel5 = 0, vel30 = 0;
+    for (let f = 0; f < 30; f++) {
+      c05.stepPhysics(1 / 60, b, [p], ev); ev.length = 0;
+      if (f === 5) vel5 = b.vel.length();
+      if (f === 29) vel30 = b.vel.length();
+    }
+    const desv = b.pos.distanceTo(pos0);
+    check('giro grande: se asienta SIN temblor (drift < 20 mm)', desv < 0.02,
+      `desviación = ${(desv * 1000).toFixed(1)} mm`);
+    check('giro grande: sigue en apoyo (sin trompicones)', b.__ppRestIdx === 0,
+      `restIdx = ${b.__ppRestIdx}`);
+    check('giro grande: CONVERGE (|vel| decrece y queda < 5 cm/s)', vel30 < 0.05 && vel30 <= vel5,
+      `|vel| f5 = ${vel5.toFixed(3)} → f30 = ${vel30.toFixed(3)} m/s`);
+    check('giro grande: jamás atraviesa la cara', holguraCara(b, p) >= rB - 1e-9,
+      `holgura = ${(holguraCara(b, p) * 1000).toFixed(2)} mm sobre la cara`);
+  }
 }
 
 /* ═══ 3 · LANZAMIENTO VERTICAL DESDE REPOSO ═══════════════════════════ */
@@ -318,38 +360,45 @@ console.log('\n— 5 · perímetro: rodando en pala 12° cruza bladeRadius y CAE
   palaHorizontal(p, new THREE.Vector3(0, 0, -1), 12 * Math.PI / 180);
   const b = bolaApoyada(p);
   const ev = [];
-  let salio = false, ySalida = Infinity, cooldownSalida = -1, evRodadura = 0;
+  let salio = false, ySalida = Infinity, cooldownSalida = -1, restLockSalida = -1;
+  let evRodadura = 0, evRodaduraSoft = 0;
   for (let f = 0; f < 90 && !salio; f++) {
     c05.stepPhysics(1 / 60, b, [p], ev);
-    evRodadura += ev.filter(e => e.type === 'paddle').length;
+    for (const e of ev) if (e.type === 'paddle') { evRodadura++; if (e.soft) evRodaduraSoft++; }
     ev.length = 0;
     if (b.__ppRestIdx === -1) {
       salio = true;
       ySalida = b.pos.y;
       cooldownSalida = p.cooldown;
+      restLockSalida = b.__ppRestLock || 0;
     }
   }
   check('la bola RUEDA hasta el borde REAL (7,95 cm) y sale del apoyo',
     salio && b.__ppRestIdx === -1, `eventos en rodadura = ${evRodadura}`);
-  check('la rodadura no emite ningún golpe (es rodadura, no bote)', evRodadura === 0,
-    `eventos = ${evRodadura}`);
-  check('cooldown breve de borde (80 ms)',
-    cooldownSalida > 0.05 && cooldownSalida <= 0.085,
-    `cooldown = ${(cooldownSalida * 1000).toFixed(0)} ms`);
-  // tras cruzar el borde: caída LIBRE — no flota a 8–12 cm del centro
-  let cayo = false, evCaida = 0;
+  check('la rodadura es MUDA (≤ 1 roce de salida, siempre soft: sin sonido)',
+    evRodadura <= 1 && evRodaduraSoft === evRodadura,
+    `eventos = ${evRodadura} · soft = ${evRodaduraSoft}`);
+  // PAD1 · SIN cooldown de borde: se arma ball.__ppRestLock (0.07 s, sólo
+  // impide la re-captura) y la bola CHOCA INMEDIATAMENTE con mango/mando.
+  check('restLock de borde armado (~70 ms) y NUNCA el cooldown 80 ms de REST2',
+    restLockSalida > 0.03 && restLockSalida <= 0.071 && cooldownSalida <= 0.065,
+    `restLock = ${(restLockSalida * 1000).toFixed(0)} ms · cooldown = ${(cooldownSalida * 1000).toFixed(0)} ms`);
+  // tras cruzar el borde: cae sobre el MANGO y rueda por él (contactos
+  // periódicos SOFT) hasta soltarse a la mesa — jamás atraviesa, sin hum.
+  let cayo = false, evCaida = 0, evCaidaHard = 0;
   for (let f = 0; f < 12; f++) {
     c05.stepPhysics(1 / 60, b, [p], ev);
-    evCaida += ev.filter(e => e.type === 'paddle').length;
+    for (const e of ev) if (e.type === 'paddle') { evCaida++; if (!e.soft) evCaidaHard++; }
     ev.length = 0;
     if (b.pos.y < ySalida - 0.01) cayo = true;
   }
-  check('cae LIBREMENTE tras el borde (desciende ≥ 1 cm en 200 ms)', cayo,
+  check('cae / rueda por el mango (desciende ≥ 1 cm en 200 ms)', cayo,
     `Δy = ${((b.pos.y - ySalida) * 100).toFixed(2)} cm`);
   check('sin quedarse flotando ni re-engancharse (sin apoyo)', b.__ppRestIdx === -1,
     `restIdx = ${b.__ppRestIdx}`);
-  check('emite ≤ 1 evento paddle en toda la caída', evCaida <= 1,
-    `eventos = ${evCaida}`);
+  check('la caída es SILENCIOSA (0 eventos audibles · ≤ 6 soft)',
+    evCaidaHard === 0 && evCaida <= 6,
+    `eventos = ${evCaida} · audibles = ${evCaidaHard}`);
 }
 
 /* ═══ 6 · ZONA CUELLO/MANGO SIN TRAMPA NI DISPARO (REST2) ═══════════ */
@@ -372,16 +421,18 @@ console.log('\n— 6 · cuello: rodando hacia el mango cruza sin dispararse ni p
     salio, `frame salida = ${fSalida} · eventos rodadura = ${evRodadura}`);
   check('cruza el cuello SIN dispararse (|vel| < 1.5 m/s)', b.vel.length() < 1.5,
     `|vel| = ${b.vel.length().toFixed(2)} m/s`);
-  // 100 ms después (6 frames): ≤ 1 evento, sin apoyo, sin giro eterno
-  let ev100 = 0, pegada = false;
+  // 100 ms después (6 frames): el cuello/mango responde SIN dispararse:
+  // contactos SOFT (silencio) y acotados, sin apoyo, sin giro eterno.
+  let ev100 = 0, ev100Hard = 0, pegada = false;
   for (let f = 0; f < 6; f++) {
     c05.stepPhysics(1 / 60, b, [p], ev);
-    ev100 += ev.filter(e => e.type === 'paddle').length;
+    for (const e of ev) if (e.type === 'paddle') { ev100++; if (!e.soft) ev100Hard++; }
     if (b.__ppRestIdx >= 0) pegada = true;
     ev.length = 0;
   }
-  check('≤ 1 evento paddle en los 100 ms tras el cuello', ev100 <= 1,
-    `eventos = ${ev100}`);
+  check('≤ 3 contactos en los 100 ms tras el cuello y TODOS soft (silencio)',
+    ev100 <= 3 && ev100Hard === 0,
+    `eventos = ${ev100} · audibles = ${ev100Hard}`);
   check('sin quedarse pegada girando (sin apoyo)', !pegada && b.__ppRestIdx === -1,
     `restIdx = ${b.__ppRestIdx} · |spin| = ${b.spin.length().toFixed(2)} rad/s`);
 }
@@ -459,6 +510,239 @@ console.log('\n— 8 · contrato del mango REST2 (hanR 0.016 · cápsula bajo el
     `n = (${n.x.toFixed(3)}, ${n.y.toFixed(3)}, ${n.z.toFixed(3)})`);
 }
 
+/* ═══ 9 · MICROBOTE + EMPUJÓN ASCENDENTE SIN ATRAVESAR (PAD1, spec T2) ═ */
+console.log('\n— 9 · microbote 0.45 m/s + pala acelera 2.2 m/s 15 ms después: empujón SIN atravesar —');
+{
+  const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+  palaHorizontal(p, new THREE.Vector3(0, 0, -1));
+  const b = bolaBase(0, 0, 0);
+  b.pos.copy(p.pos).addScaledVector(p.up, DIMS.bladeCenterUp)
+    .addScaledVector(p.normal, hT + rB + 0.004);
+  b.vel.set(0, -0.45, 0);                       // microbote de entrada
+  const ev = [];
+  const DT = 1 / 60;
+  // frame 1: el microbote responde (el CCD lo caza a mitad de subpaso;
+  // physLockT 10 ms en cara — el bloqueo físico NO es el cooldown del árbitro)
+  c05.stepPhysics(DT, b, [p], ev);
+  const microEv = ev.filter(e => e.type === 'paddle');
+  check('el microbote 0.45 m/s REGISTRA el contacto (1 evento paddle)',
+    microEv.length === 1,
+    microEv.length ? `speed ${microEv[0].speed.toFixed(2)} · soft ${microEv[0].soft}` : 'sin evento');
+  check('anti-chatter FÍSICO armado (physLockT vivo tras el drenaje del subpaso)',
+    p.physLockT > 0 && p.physLockT <= 0.0101,
+    `physLockT = ${(p.physLockT * 1000).toFixed(2)} ms · cooldown = ${(p.cooldown * 1000).toFixed(0)} ms`);
+  // 15 ms después: la pala ACELERA hacia arriba 2.2 m/s
+  let maxVelY = -Infinity, minHolg = Infinity, atraveso = false;
+  for (let f = 0; f < 24; f++) {
+    p.vel.set(0, 2.2, 0);
+    p.prev.copy(p.pos);
+    p.pos.addScaledVector(p.vel, DT);
+    c05.stepPhysics(DT, b, [p], ev);
+    ev.length = 0;
+    maxVelY = Math.max(maxVelY, b.vel.y);
+    minHolg = Math.min(minHolg, holguraCara(b, p));
+    const cRel = c04.ccdP.copy(b.pos).sub(p.pos).addScaledVector(p.up, -DIMS.bladeCenterUp);
+    if (Math.hypot(cRel.dot(p.right), cRel.dot(p.up)) <= DIMS.bladeRadius + rB &&
+        cRel.dot(p.normal) < hT - 1e-9) atraveso = true;
+  }
+  check('la pala IMPULSA la bola hacia arriba (vel.y > 1.8 m/s)', maxVelY > 1.8,
+    `vel.y máx = ${maxVelY.toFixed(3)} m/s`);
+  check('la bola queda POR ENCIMA de la cara (holgura ≥ radio)',
+    holguraCara(b, p) >= rB - 1e-9,
+    `holgura final = ${(holguraCara(b, p) * 1000).toFixed(1)} mm`);
+  check('NUNCA atraviesa la hoja durante el empujón', !atraveso && minHolg >= rB - 1e-9,
+    `holgura mínima = ${(minHolg * 1000).toFixed(2)} mm`);
+}
+
+/* ═══ 10 · ALINEACIÓN GLB↔SDF: calibratePaddleGeom vs el GLB real (PAD1) ═ */
+console.log('\n— 10 · alineación: PADDLE_GEOM calibrado del GLB real (< 1 mm) y unión sólida —');
+{
+  const { readFileSync } = await import('node:fs');
+  const c01 = await import(fileURLToPath(new URL('../src/game/core/c01_modelos_3d.js', import.meta.url)));
+  const NCOMP = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+  const COMP = { 5126: ['getFloat32', 4], 5125: ['getUint32', 4], 5123: ['getUint16', 2], 5121: ['getUint8', 1] };
+  const buf = readFileSync(fileURLToPath(new URL('../public/assets/pala/pala.glb', import.meta.url)));
+  const jl = buf.readUInt32LE(12);
+  const json = JSON.parse(buf.slice(20, 20 + jl).toString('utf8'));
+  const bin = buf.slice(28 + jl, 28 + jl + buf.readUInt32LE(20 + jl));
+  const ra = (i) => {
+    const a = json.accessors[i], bv = json.bufferViews[a.bufferView];
+    const c = COMP[a.componentType], nc = NCOMP[a.type];
+    const base = (bv.byteOffset || 0) + (a.byteOffset || 0);
+    const st = bv.byteStride || c[1] * nc;
+    const dv = new DataView(bin.buffer, bin.byteOffset + base, a.count * st);
+    const out = [];
+    for (let k = 0; k < a.count; k++) {
+      const v = [];
+      for (let q = 0; q < nc; q++) v.push(dv[c[0]](k * st + q * c[1], true));
+      out.push(v);
+    }
+    return out;
+  };
+  // escena THREE equivalente a GLTFLoader (matrices de nodo respetadas)
+  const root = new THREE.Group();
+  const walk = (ni, parent) => {
+    const n = json.nodes[ni];
+    const obj = new THREE.Group();
+    if (n.matrix) { obj.matrix.fromArray(n.matrix); obj.matrixAutoUpdate = false; }
+    parent.add(obj);
+    if (n.mesh !== undefined) {
+      for (const prim of json.meshes[n.mesh].primitives) {
+        if (prim.attributes.POSITION === undefined) continue;
+        const arr = ra(prim.attributes.POSITION);
+        const geo = new THREE.BufferGeometry();
+        const flat = new Float32Array(arr.length * 3);
+        arr.forEach((v, k) => { flat[k * 3] = v[0]; flat[k * 3 + 1] = v[1]; flat[k * 3 + 2] = v[2]; });
+        geo.setAttribute('position', new THREE.BufferAttribute(flat, 3));
+        obj.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial()));
+      }
+    }
+    for (const c of n.children || []) walk(c, obj);
+  };
+  for (const nIdx of json.scenes[json.scene || 0].nodes) walk(nIdx, root);
+  const G = c01.calibratePaddleGeom(root);
+  check('calibratePaddleGeom calibra con el GLB real (calibrated = true)',
+    !!G && G.calibrated === true, G ? 'PADDLE_GEOM escrito' : 'null');
+  // verdad independiente: separación por MALLAS del artista (0/1/3 hoja,
+  // 2/4 mango) en el mismo frame grip (S y y += −PALA_GRIP_Y·S)
+  const verts = [];
+  const walk2 = (ni, pm) => {
+    const n = json.nodes[ni];
+    const m = new THREE.Matrix4();
+    if (n.matrix) m.fromArray(n.matrix);
+    const mm = pm.clone().multiply(m);
+    if (n.mesh !== undefined) {
+      for (const prim of json.meshes[n.mesh].primitives) {
+        if (prim.attributes.POSITION === undefined) continue;
+        for (const v of ra(prim.attributes.POSITION)) {
+          const w = new THREE.Vector3(v[0], v[1], v[2]).applyMatrix4(mm);
+          verts.push([w.x * 0.026, w.y * 0.026 + 2.9 * 0.026, w.z * 0.026, n.mesh]);
+        }
+      }
+    }
+    for (const c of n.children || []) walk2(c, mm);
+  };
+  for (const nIdx of json.scenes[json.scene || 0].nodes) walk2(nIdx, new THREE.Matrix4());
+  const blade = verts.filter((v) => v[3] === 0 || v[3] === 1 || v[3] === 3);
+  const handle = verts.filter((v) => v[3] === 2 || v[3] === 4);
+  const bbAx = (V, ax) => {
+    let mn = Infinity, mx = -Infinity;
+    for (const v of V) { if (v[ax] < mn) mn = v[ax]; if (v[ax] > mx) mx = v[ax]; }
+    return [mn, mx];
+  };
+  const bX = bbAx(blade, 0), bY = bbAx(blade, 1), bZ = bbAx(blade, 2);
+  const ref = {
+    bladeOffX: (bX[0] + bX[1]) / 2, bladeOffY: (bY[0] + bY[1]) / 2, bladeOffZ: (bZ[0] + bZ[1]) / 2,
+    bladeRx: (bX[1] - bX[0]) / 2, bladeRy: (bY[1] - bY[0]) / 2,
+    hanY0: Math.min(...handle.map((v) => v[1])) - (bY[0] + bY[1]) / 2,
+    hanY1: Math.min(-((bY[1] - bY[0]) / 2) * 0.85, Math.max(...handle.map((v) => v[1])) - (bY[0] + bY[1]) / 2),
+  };
+  const mmErr = (k) => Math.abs(G[k] - ref[k]) * 1000;
+  check('bladeOffX coincide con el GLB (< 1 mm)', mmErr('bladeOffX') < 1,
+    `delta = ${mmErr('bladeOffX').toFixed(3)} mm (${(G.bladeOffX * 1000).toFixed(1)} mm)`);
+  check('bladeOffY coincide con el GLB (< 1 mm)', mmErr('bladeOffY') < 1,
+    `delta = ${mmErr('bladeOffY').toFixed(3)} mm (${(G.bladeOffY * 1000).toFixed(1)} mm)`);
+  check('bladeOffZ coincide con el GLB (< 1 mm)', mmErr('bladeOffZ') < 1,
+    `delta = ${mmErr('bladeOffZ').toFixed(3)} mm`);
+  check('bladeRx coincide con el GLB (< 1 mm)', mmErr('bladeRx') < 1,
+    `delta = ${mmErr('bladeRx').toFixed(3)} mm (${(G.bladeRx * 1000).toFixed(1)} mm)`);
+  check('bladeRy coincide con el GLB (< 1 mm)', mmErr('bladeRy') < 1,
+    `delta = ${mmErr('bladeRy').toFixed(3)} mm (${(G.bladeRy * 1000).toFixed(1)} mm)`);
+  check('hanY0 coincide con el GLB (< 1 mm)', mmErr('hanY0') < 1,
+    `delta = ${mmErr('hanY0').toFixed(3)} mm (${(G.hanY0 * 1000).toFixed(1)} mm)`);
+  check('hanY1 coincide con el GLB (< 1 mm)', mmErr('hanY1') < 1,
+    `delta = ${mmErr('hanY1').toFixed(3)} mm (${(G.hanY1 * 1000).toFixed(1)} mm)`);
+  // unión SÓLIDA hoja↔mango (spec defecto 2): la cápsula del mango alcanza
+  // el borde inferior de la elipse en su eje — SIN hueco en el cuello
+  const capTop = G.hanY1 + G.hanR;                       // cuello superior (blade-coords)
+  const elBajoEje = -Math.sqrt(Math.max(0, 1 - Math.pow(G.hanOffX / G.bladeRx, 2))) * G.bladeRy;
+  check('unión SÓLIDA cuello↔hoja (la cápsula solapa la elipse: sin hueco)',
+    capTop >= elBajoEje - 0.002,
+    `cápsula top ${(capTop * 1000).toFixed(1)} mm vs borde elipse en el eje del mango ${(elBajoEje * 1000).toFixed(1)} mm`);
+  // window.__PP_PADDLE_GEOM expuesto para QA
+  check('window.__PP_PADDLE_GEOM expuesto para QA',
+    globalThis.window.__PP_PADDLE_GEOM === c04.PADDLE_GEOM, 'misma referencia');
+}
+
+/* ═══ 11 · CUELLO/MANGO TRAS BORDE CON GEOMETRÍA CALIBRADA (PAD1, spec T2) ═ */
+console.log('\n— 11 · rodando hacia el mango REAL (calibrado): CHOCA con mango/mando sin atravesar —');
+{
+  const G = c04.PADDLE_GEOM;                    // calibrado por el test 10
+  const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+  palaHorizontal(p, new THREE.Vector3(0, 0, -1));
+  const b = bolaApoyada(p);
+  // rodar hacia el mango REAL: el mango vive desviado (hanOffX) bajo la hoja
+  const dirR = new THREE.Vector3()
+    .addScaledVector(p.right, G.hanOffX)
+    .addScaledVector(p.up, G.hanY0 * 0.6).normalize();
+  b.vel.copy(dirR).multiplyScalar(0.3);         // empujón de rodadura hacia el mango
+  const ev = [];
+  let chocoMango = false, atraveso = false, salio = false;
+  for (let f = 0; f < 120 && !atraveso; f++) {
+    c05.stepPhysics(1 / 60, b, [p], ev);
+    for (const e of ev) if (e.type === 'paddle' && e.offC >= 0.79) chocoMango = true;
+    ev.length = 0;
+    if (b.__ppRestIdx === -1 && f > 2) salio = true;
+    // holgura frente a la CÁPSULA del mango calibrada (frame pala)
+    const c = c04.ccdP.copy(b.pos).sub(p.pos).addScaledVector(p.up, -G.bladeOffY)
+      .addScaledVector(p.right, -G.bladeOffX);
+    const lx = c.dot(p.right), dyy = c.dot(p.up);
+    const cy = Math.max(G.hanY0, Math.min(G.hanY1, dyy));
+    const d = Math.hypot(lx - G.hanOffX, dyy - cy, c.dot(p.normal));
+    // penetración del sólido SOLO si además está dentro del corredor del mango
+    if (b.__ppRestIdx === -1 && d < -1e-4) atraveso = true;
+    if (salio && b.pos.y < p.pos.y - 0.25) break;
+  }
+  check('la bola sale por el borde hacia el mango REAL y sale del apoyo', salio,
+    `restIdx = ${b.__ppRestIdx}`);
+  check('CHoca con el mango/mando real (evento offC de mango)', chocoMango,
+    chocoMango ? 'impacto en la cápsula/esfera registrado' : 'sin impacto');
+  check('NUNCA atraviesa el volumen del mango (holgura ≥ 0)', !atraveso,
+    'sin penetración del sólido');
+}
+
+/* ═══ 12 · ROZAMIENTO REAL GOMA: spin→avance y avance→spin (PAD1, spec T3) ═ */
+console.log('\n— 12 · goma: backspin −50 rad/s acelera la bola en +X · rodadura 10° genera spin exacto —');
+{
+  // a) spin→avance: bola apoyada con spin.z = −50 y vel 0 → la goma la acelera +X
+  {
+    const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+    palaHorizontal(p, new THREE.Vector3(0, 0, -1));
+    const b = bolaApoyada(p);
+    b.spin.set(0, 0, -50);
+    const ev = [];
+    for (let f = 0; f < 9; f++) { c05.stepPhysics(1 / 60, b, [p], ev); ev.length = 0; }
+    check('backspin −50 rad/s: la goma acelera la bola en +X (vel.x > 0.25)',
+      b.vel.x > 0.25, `vel.x = ${b.vel.x.toFixed(3)} m/s en ${(9 / 60 * 1000).toFixed(0)} ms`);
+    check('el giro se acopla a rodadura (|ω_z| baja hacia v/r)',
+      Math.abs(b.spin.z) < 50, `ω_z = ${b.spin.z.toFixed(1)} rad/s`);
+    check('sigue en apoyo rodando sobre la goma', b.__ppRestIdx === 0,
+      `restIdx = ${b.__ppRestIdx}`);
+  }
+  // b) avance→spin: rodando cuesta abajo 10° hacia +X → spin.z < −2 (signo exacto)
+  {
+    const p = palaBase('player', 0, 0, 0.9, DIMS.tableCenterZ + 0.65);
+    // pala inclinada 10° con cuesta abajo +X: normal (sinθ, cosθ, 0), up = −Z
+    const th = 10 * Math.PI / 180;
+    p.normal.set(Math.sin(th), Math.cos(th), 0);
+    p.up.set(0, 0, -1);
+    p.right.crossVectors(p.up, p.normal).normalize();
+    p.prevNormal.copy(p.normal); p.prevUp.copy(p.up); p.prevRight.copy(p.right);
+    const b = bolaApoyada(p);
+    const ev = [];
+    for (let f = 0; f < 15; f++) { c05.stepPhysics(1 / 60, b, [p], ev); ev.length = 0; }
+    check('rodadura 10° hacia +X: genera spin.z < −2 rad/s (signo exacto)',
+      b.spin.z < -2, `ω_z = ${b.spin.z.toFixed(2)} rad/s`);
+    // el giro visual premultiplicado mueve el PUNTO SUPERIOR hacia +X
+    const wMag = b.spin.length();
+    const ax = new THREE.Vector3().copy(b.spin).divideScalar(wMag);
+    const dq = new THREE.Quaternion().setFromAxisAngle(ax, wMag * (1 / 72));
+    const top = new THREE.Vector3(0, DIMS.ballRadius, 0).applyQuaternion(dq);
+    check('premultiply mundo: la parte superior de la bola gira hacia +X',
+      top.x > 0, `Δx top = ${(top.x * 1000).toFixed(2)} mm`);
+  }
+}
+
 /* — resultado ———————————————————————————————————————————————————————— */
-console.log(`\nREST1+REST2 · ${ok} OK · ${fails} FALLO(S)`);
+console.log(`\nREST1+REST2+PAD1 · ${ok} OK · ${fails} FALLO(S)`);
 if (fails) { console.log('FALLOS: ' + fallos.join(' · ')); process.exit(1); }

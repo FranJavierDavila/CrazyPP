@@ -1,10 +1,10 @@
 {
-  "version": "3.7.4-REST2",
-  "fase": 191,
-  "faseNombre": "REST2 · geometría exacta de perímetro/mango y anti-zumbido: asistencia en plano escalada por velocidad (hitbox 100 % exacta a la pala visual de 7,95 cm en reposo y peloteo lento), prioridad estricta de 3 volúmenes sin solape (hoja real → mango real → halo fuera del corredor del mango), cápsula del mango bajo el cuello (hanR 0.016 · hanY1 + hanR = −0.080 < −0.0795), recolocación estrictamente fuera del SDF en cara (hT + rB + 2 mm), canto/esquina (empuje desde crossPoint) y mango, fin del bypass de cooldown (!still/enReposo) con cooldown escalado (cara 25 ms · canto/mango 80 ms), edgeJitter por energía (> 1.5 m/s), exitFloor sólo en golpes de cara, caída limpia por el borde real en stepPhysics (rodadura hasta 7,95 cm + cooldown 80 ms) y silencio sensorial en micro-roces (c12: soft sin sonido/háptica + antirrebote 35 ms)",
+  "version": "3.7.5-PAD1",
+  "fase": 192,
+  "faseNombre": "PAD1 · alineación milimétrica GLB↔SDF (PADDLE_GEOM calibrado del GLB real: hoja elíptica + centro de bbox + mango desviado), pose física desde paddleMounts[hand] (el offset del ajuste de agarre YA entra en la física), unión sólida hoja+cuello+mango+mando (sweepBallVsHandleGrip min-SDF), tres relojes separados (physLockT físico 10/35 ms · backFaceLockT 220 ms · cooldown de árbitro) — microbotes sin atravesar, rodadura Coulomb μ=1.05 acople ω↔v (sin borrar spin) con salida por elipse real y restLock 70 ms en vez de cooldown 80 ms, agarre de goma en roces lentos (boost ×1.65 · μ ×1.7 bajo 2.5 m/s) y giro visual premultiply 1:1 en espacio mundo",
   "sdk": "1.6.0",
   "fecha": "2026-12-02",
-  "hub": "v374-rest2",
+  "hub": "v375-pad1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2960762,
-  "golden": "66dd82becbaedc8aa146107e3eb0011b47df7ccfc5c179cdc4a36d45aaf6f5c1"
+  "tamano": 2992902,
+  "golden": "23b9e576486272a053390321d49a559ef0f05bb3a7122353615315b111c0e078"
 }

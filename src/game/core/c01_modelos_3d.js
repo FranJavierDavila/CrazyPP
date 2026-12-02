@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+/* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
+import { PADDLE_GEOM } from './c04_fisica_ccd.js';
+/* DEPS-FASE2-FIN */
 
 /* =====================================================================
  *  MODELO DE PALA (GLB del usuario, incrustado en base64)
@@ -142,6 +145,9 @@ export function loadPaddleModel() {
       .then((buf) => new Promise((res, rej) => loader.parse(buf, '', (g) => res(g), rej)))
       .then((gltf) => {
         console.info('Pala: modelo EXTERNO assets/pala/pala.glb cargado');
+        // v3.7.5-PAD1 · calibración milimétrica GLB↔SDF: mide los vértices
+        // reales y escribe PADDLE_GEOM (hoja elíptica + mango + mando).
+        try { calibratePaddleGeom(gltf.scene); } catch (eCal) { /* sin calibración: legado */ }
         resolve(hardenPaddle(gltf.scene));
       })
       .catch(() => {
@@ -149,6 +155,234 @@ export function loadPaddleModel() {
         resolve(null);
       });
   });
+}
+
+/* =====================================================================
+ *  v3.7.5-PAD1 · CALIBRACIÓN MILIMÉTRICA GLB↔SDF (spec del dueño).
+ *  Recorre TODOS los vértices del modelo aplicando EXACTAMENTE el
+ *  transform de makePaddleVisual(model, 'grip') (matriz mundo relativa a
+ *  la raíz · PALA_SCALE · y += −PALA_GRIP_Y·PALA_SCALE) y mide:
+ *   · caja envolvente global [minY, maxY];
+ *   · separación hoja/mango por PERFIL DE ANCHURA (la hoja es ancha, el
+ *     mango estrecho: franjas Y con anchura > 0.6·P90(anchuras) = hoja —
+ *     el corte y>42 % + regla |x−midX| del spec se queda corto con el
+ *     GLB real, cuya hoja está descentrada 24 mm por la rotación interna
+ *     del glTF y cuyo cuello sube por encima del corte);
+ *   · centro real de la hoja (bx, by, bz) = centroide de sus vértices,
+ *     semiejes rx/ry de su bbox y semigrosor halfT = P90(|z−bz|);
+ *   · mango: límites [hanMinY, hanMaxY], eje (hx, hz) y radio de varilla
+ *     por MEDIANA de anchura (el flare del cuello no contamina);
+ *   · mando/puño: esfera en el origen del grip (−bx, −by, −bz) r 0.036.
+ *  Escribe PADDLE_GEOM (c04) y lo expone en window.__PP_PADDLE_GEOM para
+ *  inspección QA. Cero efectos sobre la pala de la IA (que sigue con los
+ *  constantes legados) y sobre los headless sin GLB (calibrated=false).
+ *  Una sola vez por carga: fuera del bucle caliente, allocations OK. */
+const _calV = new THREE.Vector3();
+const _calRel = new THREE.Matrix4();
+export function calibratePaddleGeom(model) {
+  if (!model || !model.isObject3D) return null;
+  model.updateMatrixWorld(true);
+  const verts = [];
+  model.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    _calRel.copy(model.matrixWorld).invert().multiply(o.matrixWorld);
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      _calV.fromBufferAttribute(pos, i).applyMatrix4(_calRel);
+      verts.push(
+        _calV.x * PALA_SCALE,
+        _calV.y * PALA_SCALE - PALA_GRIP_Y * PALA_SCALE,
+        _calV.z * PALA_SCALE,
+      );
+    }
+  });
+  const n = verts.length / 3;
+  if (n < 24) return null;                       // geometría insuficiente: nada
+
+  // --- bbox global + semigrosor Z por franja (discriminador hoja/mango) ---
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = verts[i * 3], y = verts[i * 3 + 1], z = verts[i * 3 + 2];
+    if (x < minX) minX = x; if (x > maxX) maxX = x;
+    if (y < minY) minY = y; if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+  }
+  const H = maxY - minY;
+  if (!(H > 1e-3)) return null;
+
+  // --- separación hoja/mango por perfil de anchura ---
+  const NS = 32;
+  const wMin = new Float64Array(NS).fill(Infinity);
+  const wMax = new Float64Array(NS).fill(-Infinity);
+  const zMin = new Float64Array(NS).fill(Infinity);
+  const zMax = new Float64Array(NS).fill(-Infinity);
+  const wN = new Float64Array(NS);
+  for (let i = 0; i < n; i++) {
+    const y = verts[i * 3 + 1];
+    let s = Math.floor(((y - minY) / H) * NS);
+    if (s < 0) s = 0; if (s >= NS) s = NS - 1;
+    const x = verts[i * 3], z = verts[i * 3 + 2];
+    if (x < wMin[s]) wMin[s] = x;
+    if (x > wMax[s]) wMax[s] = x;
+    if (z < zMin[s]) zMin[s] = z;
+    if (z > zMax[s]) zMax[s] = z;
+    wN[s]++;
+  }
+  const widths = [];
+  for (let s = 0; s < NS; s++) if (wN[s] >= 3) widths.push(wMax[s] - wMin[s]);
+  if (widths.length < 6) return null;
+  widths.sort((a, b) => a - b);
+  const wP90 = widths[Math.min(widths.length - 1, Math.ceil(0.9 * (widths.length - 1)))];
+  let zMaxAll = 0;
+  for (let s = 0; s < NS; s++) if (wN[s] >= 3) { const z0 = (zMax[s] - zMin[s]) / 2; if (z0 > zMaxAll) zMaxAll = z0; }
+  // Umbral hoja/mango por BRECHA: el cuarto inferior de la altura es MANGO
+  // puro (su anchura máxima es la varilla/base); la hoja es mucho más ancha.
+  let hQmax = 0;
+  for (let s = 0; s < NS; s++) {
+    if (wN[s] < 3) continue;
+    const y0 = minY + H * s / NS;
+    if (y0 > minY + 0.25 * H) break;             // sólo el cuarto inferior
+    const w0 = wMax[s] - wMin[s];
+    if (w0 > hQmax) hQmax = w0;
+  }
+  const wThr = Math.max(1.15 * hQmax, 0.3 * wP90);
+
+  // NÚCLEO de hoja (franjas anchas) + EXTENSIÓN por ADELGAZAMIENTO:
+  // la punta/arcos de un disco se afinan continuamente — una franja vecina a
+  // la hoja con anchura > 0.3·P90 y SEMIGROSOR Z fino (< 0.62·zMax global)
+  // también es hoja (la base ancha y GRUESA del mango de pala_pro.glb no pasa:
+  // z 9.4 > 0.62·9.4). Dos pasadas (arriba y abajo) hasta punto fijo.
+  const esHoja = new Uint8Array(NS);
+  for (let s = 0; s < NS; s++) {
+    if (wN[s] < 3) continue;
+    if (wMax[s] - wMin[s] > wThr) esHoja[s] = 1;
+  }
+  const zFine = 0.62 * zMaxAll, wExt = 0.3 * wP90;
+  for (let pass = 0; pass < 2; pass++) {
+    for (let s = 1; s < NS; s++) {
+      if (wN[s] < 3 || esHoja[s]) continue;
+      if (!esHoja[s - 1]) continue;
+      const zH = (zMax[s] - zMin[s]) / 2;
+      if (wMax[s] - wMin[s] > wExt && zH < zFine) esHoja[s] = 1;
+    }
+    for (let s = NS - 2; s >= 0; s--) {
+      if (wN[s] < 3 || esHoja[s]) continue;
+      if (!esHoja[s + 1]) continue;
+      const zH = (zMax[s] - zMin[s]) / 2;
+      if (wMax[s] - wMin[s] > wExt && zH < zFine) esHoja[s] = 1;
+    }
+  }
+
+  // --- métricas HOJA (franclas anchas/finas) y MANGO (el resto) ---
+  let nb = 0;
+  let bMinX = Infinity, bMaxX = -Infinity, bMinY = Infinity, bMaxY = -Infinity, bMinZ = Infinity, bMaxZ = -Infinity;
+  let hMinY = Infinity, hMaxY = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const x = verts[i * 3], y = verts[i * 3 + 1], z = verts[i * 3 + 2];
+    let s = Math.floor(((y - minY) / H) * NS);
+    if (s < 0) s = 0; if (s >= NS) s = NS - 1;
+    if (esHoja[s]) {
+      nb++;
+      if (x < bMinX) bMinX = x; if (x > bMaxX) bMaxX = x;
+      if (y < bMinY) bMinY = y; if (y > bMaxY) bMaxY = y;
+      if (z < bMinZ) bMinZ = z; if (z > bMaxZ) bMaxZ = z;
+    } else {
+      if (y < hMinY) hMinY = y; if (y > hMaxY) hMaxY = y;
+    }
+  }
+  if (nb < 12 || nb >= n) return null;           // separación sin señal: nada
+  // PAD1 · centro REAL de la hoja = CENTRO DE SU CAJA envolvente: el centroide
+  // de vértices está sesgado (mallas shell densas en el aro + cuello que baja
+  // del disco); el centro de bbox es estable y coincide <1 mm con la medición
+  // independiente por mallas del GLB.
+  const bx = (bMinX + bMaxX) / 2, by = (bMinY + bMaxY) / 2, bz = (bMinZ + bMaxZ) / 2;
+  const rx = (bMaxX - bMinX) / 2, ry = (bMaxY - bMinY) / 2;
+  if (!(rx > 0.01 && ry > 0.01)) return null;
+  // PAD1 · alcance REAL del mango (para hanY1): los vértices del CUELLO caen
+  // en franjas clasificadas hoja (la del disco domina su anchura) pero viven
+  // FUERA de la elipse de la hoja y POR DEBAJO de su centro — son mango y
+  // suben hMaxY hasta la unión real cuello↔hoja (sin hueco en la unión).
+  for (let i = 0; i < n; i++) {
+    const x = verts[i * 3], y = verts[i * 3 + 1];
+    if (y >= by) continue;                                   // sólo bajo el centro
+    const ex = (x - bx) / rx, ey = (y - by) / ry;
+    if (ex * ex + ey * ey <= 1) continue;                    // dentro de la hoja
+    if (y > hMaxY) hMaxY = y;
+  }
+  // semigrosor REAL de la hoja: P90(|z − bz|) (el cuello más grueso no manda)
+  const dzAbs = [];
+  for (let i = 0; i < n; i++) {
+    const y = verts[i * 3 + 1];
+    let s = Math.floor(((y - minY) / H) * NS);
+    if (s < 0) s = 0; if (s >= NS) s = NS - 1;
+    if (esHoja[s]) dzAbs.push(Math.abs(verts[i * 3 + 2] - bz));
+  }
+  dzAbs.sort((a, b) => a - b);
+  const halfT = dzAbs[Math.min(dzAbs.length - 1, Math.ceil(0.9 * (dzAbs.length - 1)))];
+
+  // --- mango: eje y radio de VARILLA por mediana (el flare no contamina) ---
+  const hH = hMaxY - hMinY;
+  const NSH = 12;
+  const hW = [], hXc = [], hZc = [];
+  for (let s = 0; s < NSH; s++) {
+    const y0 = hMinY + hH * s / NSH, y1 = hMinY + hH * (s + 1) / NSH;
+    let mnX = Infinity, mxX = -Infinity, sx = 0, sz = 0, cn = 0;
+    for (let i = 0; i < n; i++) {
+      const y = verts[i * 3 + 1];
+      if (y < y0 || y >= y1) continue;
+      let s2 = Math.floor(((y - minY) / H) * NS);
+      if (s2 < 0) s2 = 0; if (s2 >= NS) s2 = NS - 1;
+      if (esHoja[s2]) continue;                    // hoja: fuera
+      const x = verts[i * 3], z = verts[i * 3 + 2];
+      if (x < mnX) mnX = x; if (x > mxX) mxX = x;
+      sx += x; sz += z; cn++;
+    }
+    if (cn >= 3) { hW.push(mxX - mnX); hXc.push(sx / cn); hZc.push(sz / cn); }
+  }
+  let hx = 0, hz = 0, hR = 0;
+  if (hW.length >= 3) {
+    const wSorted = [...hW].sort((a, b) => a - b);
+    const med = wSorted[Math.floor(wSorted.length / 2)];
+    let cn = 0, sx = 0, sz = 0, mxHalf = 0;
+    for (let k = 0; k < hW.length; k++) {
+      if (hW[k] > med * 1.3) continue;           // franja del flare del cuello: fuera
+      sx += hXc[k]; sz += hZc[k]; cn++;
+      if (hW[k] / 2 > mxHalf) mxHalf = hW[k] / 2;
+    }
+    if (cn > 0) { hx = sx / cn; hz = sz / cn; hR = mxHalf; }
+  } else {
+    // respaldo: centroide directo del mango
+    let sx = 0, sz = 0, cn = 0;
+    for (let i = 0; i < n; i++) {
+      const y = verts[i * 3 + 1];
+      let s = Math.floor(((y - minY) / H) * NS);
+      if (s < 0) s = 0; if (s >= NS) s = NS - 1;
+      if (esHoja[s]) continue;
+      sx += verts[i * 3]; sz += verts[i * 3 + 2]; cn++;
+    }
+    if (cn > 0) { hx = sx / cn; hz = sz / cn; }
+  }
+
+  // --- escribir PADDLE_GEOM (frame centro-de-hoja) ---
+  const G = PADDLE_GEOM;
+  G.bladeOffX = bx;
+  G.bladeOffY = by;
+  G.bladeOffZ = bz;
+  G.bladeRx = rx;
+  G.bladeRy = ry;
+  G.bladeHalfT = Math.max(0.004, halfT);
+  G.hanOffX = hx - bx;
+  G.hanOffZ = hz - bz;
+  G.hanY0 = hMinY - by;
+  G.hanY1 = Math.min(-ry * 0.85, hMaxY - by);
+  G.hanR = Math.max(0.016, hR);
+  G.gripOffX = -bx;
+  G.gripOffY = -by;
+  G.gripOffZ = -bz;
+  G.calibrated = true;
+  try { window.__PP_PADDLE_GEOM = G; } catch (e) { /* headless */ }
+  console.info(`Pala: PADDLE_GEOM calibrado del GLB · hoja (${(bx * 1000).toFixed(1)}, ${(by * 1000).toFixed(1)}, ${(bz * 1000).toFixed(1)}) mm · rx ${(rx * 1000).toFixed(1)} · ry ${(ry * 1000).toFixed(1)} · halfT ${(G.bladeHalfT * 1000).toFixed(1)} · mango y[${(G.hanY0 * 1000).toFixed(0)}, ${(G.hanY1 * 1000).toFixed(0)}] r ${(G.hanR * 1000).toFixed(1)} mm`);
+  return G;
 }
 
 /**

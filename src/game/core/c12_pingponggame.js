@@ -21359,6 +21359,7 @@ export class PingPongGame {
       for (let i = 0; i < 2; i++) {
         const ps = this.controllerPaddles[i];
         const grip = this.grips[i];
+        const mount = this.paddleMounts && this.paddleMounts[i];
         tmpMountQ.copy(grip.quaternion).multiply(mountQuatFor(this.handOf[i])).multiply(this.gripOffsetQ);
         // la pala nunca atraviesa la mesa: se frena sobre la superficie.
         // r89 · EXCEPCIÓN de la MANO LIBRE (informe del dueño: «existe una
@@ -21373,11 +21374,29 @@ export class PingPongGame {
         if (i !== this.ballHand) {
           this.clampPaddlePose(grip.position, tmpMountQ, true);
         }
-        // r57 · R1 (auditoría): la pala mide su velocidad/giro con la MISMA
-        // base temporal que la bola (dtFis) — con frames caídos de 33-83 ms
-        // el swing ya no se infla (Δpos real ÷ 1/30) y el golpe no depende
-        // del lag del casco. Frames < 33 ms: dtFis == dt, idéntico.
-        updatePaddleSim(ps, grip.position, tmpMountQ, now, dtFis);
+        // v3.7.5-PAD1 · ALINEACIÓN 1:1 COLISIONADOR↔VISUAL (spec defecto 1):
+        // la pose física sale del MONTURA VISUAL real (paddleMounts[hand] —
+        // el mismo grupo que lleva makePaddleVisual(model,'grip')), no del
+        // grip a secas: el offset de calibración de agarre del jugador
+        // (gripOffset px/py/pz, aplicado al mount) YA ENTRA en la física.
+        // Antes updatePaddleSim medía g.grips[hand].position SIN el offset
+        // del mount — el desplazamiento lateral del ajuste de pala no
+        // existía para el colisionador: hitbox y pala vista divergían.
+        // getWorld* actualiza la cadena de matrices con la pose local FRESCA
+        // (incluido el clamp mutante de arriba) y se convierte a ESPACIO RIG
+        // (la física vive en rig-local, la misma convención de grip.position).
+        if (mount && this.rig) {
+          mount.getWorldPosition(_ppMountP);
+          mount.getWorldQuaternion(_ppMountQ);
+          _ppRigM.copy(this.rig.matrixWorld).invert();
+          _ppMountP.applyMatrix4(_ppRigM);
+          _ppRigQ.setFromRotationMatrix(_ppRigMrot.extractRotation(this.rig.matrixWorld));
+          _ppMountQ.premultiply(_ppRigQ.invert());
+          updatePaddleSim(ps, _ppMountP, _ppMountQ, now, dtFis);
+        } else {
+          // sin mount (paddleMounts aún no creado): pose legada del grip
+          updatePaddleSim(ps, grip.position, tmpMountQ, now, dtFis);
+        }
         ps.active = this.connected[i];
         ps.seenT = performance.now();   // r65: frescura de la pose (saque)
         // margen de detección extra SOLO mientras la bola del saque vuela:
@@ -22839,10 +22858,17 @@ export class PingPongGame {
     const m = this.ballMesh;
     const spin = this.ball && this.ball.spin;
     if (!m || !spin) return;
-    const w = spin.length();
-    if (w < 0.5) return;   // bola quieta: reposo honesto (sin giro fantasma)
-    BOLA_SPIN_AX.set(spin.x, spin.y, spin.z).multiplyScalar(1 / w);
-    m.rotateOnWorldAxis(BOLA_SPIN_AX, w * dt * BOLA_SPIN_GANANCIA);
+    const wMag = spin.length();
+    // PAD1 · giro visual 1:1 FÍSICO en espacio mundo: cuaternión exacto del
+    // ω real, PREMULTIPLICADO (nunca Euler ni multiply local) con temporales
+    // preasignados. Corre en TODOS los frames con spin vivo (umbral 1e-4:
+    // también la bola rodando apoyada en la pala y el entrenamiento) — el
+    // rodar sobre la goma ahora SE VE girar la textura.
+    if (wMag > 1e-4) {
+      _ballSpinAxis.copy(spin).divideScalar(wMag);
+      _ballSpinQ.setFromAxisAngle(_ballSpinAxis, wMag * dt);
+      m.quaternion.premultiply(_ballSpinQ).normalize();
+    }
     // Saturno: el aro viaja con la bola (es parte del objeto — el planeta
     // gira y SU aro con él). Cero compensación: código 100 % cosmético.
   }
@@ -24333,6 +24359,17 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 /* r23 (v3.6.118) · scratch del GIRO VISIBLE de la bola (F1): cero
  * asignaciones por frame — el eje se rellena cada tick desde ball.spin. */
 const BOLA_SPIN_AX = new THREE.Vector3();
+/* v3.7.5-PAD1 · scratch de la PREMULTIPLICACIÓN en espacio mundo del giro
+ * visual (cuaternión exacto 1:1 físico, cero asignaciones por frame). */
+const _ballSpinAxis = new THREE.Vector3();
+const _ballSpinQ = new THREE.Quaternion();
+/* v3.7.5-PAD1 · scratch de la POSE FÍSICA del mount (pose real del grupo
+ * visual de la pala, convertida a espacio rig — cero asignaciones). */
+const _ppMountP = new THREE.Vector3();
+const _ppMountQ = new THREE.Quaternion();
+const _ppRigM = new THREE.Matrix4();
+const _ppRigMrot = new THREE.Matrix4();
+const _ppRigQ = new THREE.Quaternion();
 /* r56 · FASE 150 · data-driven: la ganancia del giro visible vive en la
  * tabla BOLA_TUNE (dato, no literal suelto). Valor IDÉNTICO al de r24. */
 const BOLA_TUNE = { spinGanancia: 0.45 };   // rad visibles por rad de ω (ver _bolaSpinTick) — r24: 0.14→0.45 (queja: «giro muy sutil»)

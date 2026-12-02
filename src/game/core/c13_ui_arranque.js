@@ -7,7 +7,7 @@ function renderPlayBtn() {
 }
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { PP_ICONS, T, TLang, WORLDRANK, __ppLang, applyLangDOM, ppPlayerName, setLang } from './c00_pre_three.js';
-import { fixInvertedMeshes, loadGunModel, loadPaddleModel, makeGunVisual, makePaddleVisual } from './c01_modelos_3d.js';
+import { fixInvertedMeshes, loadGunModel, loadPaddleModel, makeGunVisual, makePaddleVisual, calibratePaddleGeom } from './c01_modelos_3d.js';
 import { AI_PRESETS, CONFIG_LOGROS, CONFIG_MEDALLAS, CONFIG_PIELES, CONFIG_RALLY, CONFIG_TORNEOS, DIMS, SERVE_ASSIST_TIERS, SERVE_TUNE, scalePreset } from './c02_cfg_escena.js';
 import { CCD_TUNE, bladeNormalLocal, createPaddleSim, sdfBlade, setPaddleBasis, sweepBallVsBlade, tmpPrev } from './c04_fisica_ccd.js';
 import { __ppServeTelemetry, applyServeProgressiveAssist, collidePaddleSweep, computeShotVelocityReal, findServeVelocity, simulateServePath, stepPhysics, testPaddleContact } from './c05_colisiones_ia_golpeo.js';
@@ -3283,6 +3283,13 @@ loadPaddleModel().then((paddleModel) => {
           if (S.skin === sk.id) { refreshMounts(sk); if (G && G.menuOpen) G.drawMenu(); }
         });
       }
+      // v3.7.5-PAD1 · la GEOMETRÍA FÍSICA del jugador sigue al modelo visual:
+      // skin con GLB propio (Pro Carbon) → se calibra SU geometría; skin sin
+      // modelUrl → vuelve la calibración del GLB base (assets/pala/pala.glb).
+      try {
+        if (alt) calibratePaddleGeom(alt);
+        else if (!sk.modelUrl && G.paddleModelRef) calibratePaddleGeom(G.paddleModelRef);
+      } catch (eCal) { /* jamás rompe el vestuario */ }
       for (const mount of G.paddleMounts) {
         clearNamed(mount, 'skin');
         const base = baseInstanceOf(mount);

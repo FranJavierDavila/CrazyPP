@@ -75,6 +75,38 @@ export const CCD_TUNE = {
 };
 
 /* =====================================================================
+ *  v3.7.5-PAD1 · PADDLE_GEOM — ÚNICA FUENTE DE VERDAD de la geometría
+ *  física de la pala del JUGADOR, DERIVADA DEL GLB REAL al cargar
+ *  (calibratePaddleGeom en c01 mide assets/pala/pala.glb — y el GLB de
+ *  skin con modelUrl, pala_pro.glb — y escribe aquí los milímetros
+ *  medidos: centro/semiejes de la hoja elíptica, cápsula del mango y
+ *  volumen del mando/puño). Sin GLB (fallback procedural o headless)
+ *  los valores por defecto REPRODUCEN el colisionador de siempre
+ *  (0, bladeCenterUp, 0 · bladeRadius circular · cápsula CCD_TUNE) y
+ *  `calibrated` queda en false: c05 usa el camino legado byte a byte
+ *  (golden bd20988e intacto). Los valores son en el FRAME CENTRO-DE-HOJA
+ *  de la pala del jugador (el mismo frame de lx/dyy/lhz del CCD).
+ *  QA: window.__PP_PADDLE_GEOM expone el objeto en vivo.
+ * ===================================================================== */
+export const PADDLE_GEOM = {
+  bladeOffX: 0,                  // offset X del centro real de la hoja respecto al origen grip (m)
+  bladeOffY: 0.14,               // offset Y del centro real de la hoja (DIMS.bladeCenterUp; se actualiza con el GLB)
+  bladeOffZ: 0,                  // offset Z del plano medio de la hoja respecto al origen grip (m)
+  bladeRx: 0.0795,               // semieje X real de la hoja (m) (DIMS.bladeRadius; se actualiza con el GLB)
+  bladeRy: 0.0795,               // semieje Y real de la hoja (m)
+  bladeHalfT: 0.0055,            // semigrosor real de la hoja en Z (m)
+  hanOffX: 0,                    // centro X del mango en coords de centro de hoja (m)
+  hanOffZ: 0,                    // centro Z del mango en coords de centro de hoja (m)
+  hanY0: -0.22,                  // extremo inferior del mango (coords de centro de hoja)
+  hanY1: -0.072,                 // cuello del mango (unión continua con la hoja)
+  hanR: 0.017,                   // radio efectivo del mango (m)
+  gripOffX: 0, gripOffY: -0.14, gripOffZ: 0, // centro del mando/puño (coords centro de hoja)
+  gripR: 0.036,                  // volumen físico compacto del mando/mano alrededor del agarre
+  calibrated: false,
+};
+try { window.__PP_PADDLE_GEOM = PADDLE_GEOM; } catch (e) { /* headless: QA por import */ }
+
+/* =====================================================================
  *  r56 · FASE 150 · BOTE_TUNE — LOS NÚMEROS FINOS DEL BOTE Y DEL GIRO
  *  ---------------------------------------------------------------------
  *  Directiva del dueño («todo data-driven», extendida a la física):
@@ -226,6 +258,121 @@ export function capsuleNormalLocal(x, y, z, y0, y1, n) {
   return n;
 }
 
+/* =====================================================================
+ *  v3.7.5-PAD1 · SDFs EXACTOS DEL GLB REAL (elípticos + unión sólida)
+ *  ---------------------------------------------------------------------
+ *  La hoja real NO es un disco perfecto: el GLB mide rx ≠ ry y su centro
+ *  vive en (bladeOffX, bladeOffY, bladeOffZ) del grip. Estas variantes
+ *  elípticas (1-Lipschitz seguras: la elipse 2D aproximada de IQ es
+ *  exacta en los ejes y conservadora fuera de ellos) sustituyen al disco
+ *  circular SOLO para la pala del jugador CALIBRADA (PADDLE_GEOM.
+ *  calibrated): la pala de la IA y los headless sin GLB siguen en el
+ *  camino circular legado byte a byte (golden intacto).
+ *  CERO asignaciones y CERO closures (el min-SDF del mango+mando va
+ *  inline en el barrido — una closure por llamada rompería el contrato
+ *  del bucle caliente).
+ * ===================================================================== */
+
+/* SDF de hoja elíptica con grosor (origen = centro real de la hoja,
+ * Z = normal). Distancia euclídea aproximada a la elipse 2D (exacta en
+ * ejes, 1-Lipschitz segura). */
+export function sdfBladeElliptic(x, y, z, Rx, Ry, hT) {
+  const k0 = Math.hypot(x / Rx, y / Ry);
+  const k1 = Math.hypot(x / (Rx * Rx), y / (Ry * Ry));
+  const qx = k0 > 1e-9 ? (k0 * (k0 - 1)) / Math.max(k1, 1e-9) : -Math.min(Rx, Ry);
+  const qy = Math.abs(z) - hT;
+  const ox = qx > 0 ? qx : 0, oy = qy > 0 ? qy : 0;
+  return Math.min(Math.max(qx, qy), 0) + Math.hypot(ox, oy);
+}
+
+/* Gradiente analítico de la hoja elíptica (cara / canto / esquina
+ * redondeada). Se escribe en el Vector3 `n` (CERO asignaciones). */
+export function bladeNormalEllipticLocal(x, y, z, Rx, Ry, hT, n) {
+  const k0 = Math.hypot(x / Rx, y / Ry);
+  const k1 = Math.hypot(x / (Rx * Rx), y / (Ry * Ry));
+  const qx = k0 > 1e-9 ? (k0 * (k0 - 1)) / Math.max(k1, 1e-9) : -Math.min(Rx, Ry);
+  const qy = Math.abs(z) - hT;
+  const sz = z >= 0 ? 1 : -1;
+  // Gradiente normalizado de la elipse en el plano XY
+  const gx = x / (Rx * Rx), gy = y / (Ry * Ry);
+  const gLen = Math.hypot(gx, gy);
+  if (qx > 0 && qy > 0 && gLen > 1e-9) {
+    n.set(qx * (gx / gLen), qx * (gy / gLen), qy * sz).normalize();
+  } else if (qx > qy && gLen > 1e-9) {
+    n.set(gx / gLen, gy / gLen, 0);
+  } else {
+    n.set(0, 0, sz);
+  }
+  return n;
+}
+
+/* SDF de cápsula desplazada (hx, hz) a lo largo de Y en [y0, y1]
+ * (el mango real del GLB, cuyo eje no pasa por x = 0). */
+export function sdfCapsuleAt(x, y, z, hx, hz, y0, y1, r) {
+  const cy = y < y0 ? y0 : y > y1 ? y1 : y;
+  return Math.hypot(x - hx, y - cy, z - hz) - r;
+}
+
+/* Normal analítica de la cápsula desplazada (mango real). CERO asignaciones. */
+export function capsuleNormalAt(x, y, z, hx, hz, y0, y1, n) {
+  const cy = y < y0 ? y0 : y > y1 ? y1 : y;
+  const dx = x - hx, dy = y - cy, dz = z - hz;
+  const len = Math.hypot(dx, dy, dz);
+  if (len > 1e-9) n.set(dx / len, dy / len, dz / len);
+  else n.set(0, 0, 1);
+  return n;
+}
+
+/* Barrido conservador de bola contra hoja ELÍPTICA (mismas garantías que
+ * sweepBallVsBlade: avance 1-Lipschitz, sin asignaciones). */
+export function sweepBallVsBladeElliptic(ax, ay, az, bx, by, bz, Rx, Ry, hT, ballR) {
+  const eps = CCD_TUNE.eps, maxIter = CCD_TUNE.maxIter;
+  const dx = bx - ax, dy = by - ay, dz = bz - az;
+  const len = Math.hypot(dx, dy, dz);
+  if (sdfBladeElliptic(ax, ay, az, Rx, Ry, hT) - ballR <= eps) return 0;
+  if (len < 1e-9) return -1;
+  let t = 0, dist = 0;
+  for (let i = 0; i < maxIter; i++) {
+    dist = sdfBladeElliptic(ax + dx * t, ay + dy * t, az + dz * t, Rx, Ry, hT) - ballR;
+    if (dist <= eps) return t;
+    t += dist / len;                 // avance conservador: nunca se salta la superficie
+    if (t > 1) return -1;
+  }
+  return dist < CCD_TUNE.glaze ? t : -1;
+}
+
+/* Barrido contra el conjunto SÓLIDO mango + mando/empuñadura (unión
+ * min-SDF de la cápsula desplazada del mango y la ESFERA del mando/puño).
+ * Sin GLB no se usa (camino legado sweepBallVsCapsuleY). Cero closures:
+ * el min-SDF va inline en el bucle. */
+export function sweepBallVsHandleGrip(ax, ay, az, bx, by, bz,
+                                      hx, hz, y0, y1, hr,
+                                      gx, gy, gz, gr, ballR) {
+  const eps = CCD_TUNE.eps, maxIter = CCD_TUNE.maxIter;
+  const dx = bx - ax, dy = by - ay, dz = bz - az;
+  const len = Math.hypot(dx, dy, dz);
+  // evalD inline (min-SDF) en (ax, ay, az)
+  {
+    const cy0 = ay < y0 ? y0 : ay > y1 ? y1 : ay;
+    const dHan0 = Math.hypot(ax - hx, ay - cy0, az - hz) - hr;
+    const dGrip0 = Math.hypot(ax - gx, ay - gy, az - gz) - gr;
+    if ((dHan0 < dGrip0 ? dHan0 : dGrip0) - ballR <= eps) return 0;
+  }
+  if (len < 1e-9) return -1;
+  let t = 0, dist = 0;
+  for (let i = 0; i < maxIter; i++) {
+    const px = ax + dx * t, py = ay + dy * t, pz = az + dz * t;
+    const cy = py < y0 ? y0 : py > y1 ? y1 : py;
+    const dHan = Math.hypot(px - hx, py - cy, pz - hz) - hr;
+    const dGrip = Math.hypot(px - gx, py - gy, pz - gz) - gr;
+    dist = (dHan < dGrip ? dHan : dGrip) - ballR;
+    if (dist <= eps) return t;
+    t += dist / len;
+    if (t > 1) return -1;
+  }
+  return dist < CCD_TUNE.glaze ? t : -1;
+}
+
 /* Scratches de la CCD (preasignados: CERO asignaciones por frame). */
 export const ccdPosA = new THREE.Vector3(), ccdPosB = new THREE.Vector3();
 export const ccdNrmA = new THREE.Vector3(), ccdNrmB = new THREE.Vector3();
@@ -259,6 +406,14 @@ export function createPaddleSim(who, index) {
     prevUp: new THREE.Vector3(0, 1, 0),
     cooldown: 0,
     glitchT: 0,   // r87 §7.5-lite: s de cuarentena de contactos tras un glitch
+    // v3.7.5-PAD1 · separación de TRES relojes que REST2 tenía fundidos en
+    // `cooldown`: el bloqueo FÍSICO anti-chatter (physLockT, 10-35 ms — el
+    // empujón sobre un microbote NUNCA atraviesa la hoja), el bloqueo de la
+    // CARA TRASERA (backFaceLockT, 220 ms — sin doble golpe fantasma al frenar
+    // el brazo) y el enfriamiento de EVENTO/ÁRBITRO (cooldown, sin cambios).
+    physLockT: 0,      // anti-chatter físico mínimo (10 ms en cara, 35 ms mango/canto)
+    backFaceLockT: 0,  // impide doble golpe por la cara trasera al frenar el brazo (220 ms)
+    lastFaceSide: 0,   // +1 | -1 última cara golpeada (0 = ninguna/mango/canto)
     who,
     index,
     active: false,

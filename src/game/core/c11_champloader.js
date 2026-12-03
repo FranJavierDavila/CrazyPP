@@ -924,7 +924,7 @@ export class ChampLoader {
         cx.strokeRect(4, 4, 504, 88);
       }
       cx.fillStyle = '#ffd34c';
-      cx.font = '700 52px system-ui, sans-serif';
+      cx.font = '700 52px Outfit, system-ui, sans-serif';
       cx.textAlign = 'center'; cx.textBaseline = 'middle';
       cx.fillText('MODO DEPURACIÓN', 256, 52);
       const tex = new THREE.CanvasTexture(cv);

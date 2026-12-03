@@ -1888,39 +1888,39 @@ loadPaddleModel().then((paddleModel) => {
       // cabecera
       g.textAlign = 'left'; g.textBaseline = 'middle';
       g.fillStyle = '#f0c85a';
-      g.font = '800 44px system-ui, sans-serif';
+      g.font = '800 44px Outfit, system-ui, sans-serif';
       g.fillText(t('hub_t'), 34, 52);
       g.fillStyle = '#8fa0b8';
-      g.font = '600 22px system-ui, sans-serif';
+      g.font = '600 22px Outfit, system-ui, sans-serif';
       g.fillText(M ? t(M.nk) : t('hub_s'), 34, 96);
       if (M) {
         // contador grande
         const big = isRallyM() ? String(st.rally) : (String(st.streak) + ' / ' + objN());
         g.textAlign = 'center';
         g.fillStyle = '#ffffff';
-        g.font = '900 110px system-ui, sans-serif';
+        g.font = '900 110px Outfit, system-ui, sans-serif';
         g.fillText(big, W / 2, 216);
         g.fillStyle = '#8fa0b8';
-        g.font = '700 26px system-ui, sans-serif';
+        g.font = '700 26px Outfit, system-ui, sans-serif';
         g.fillText(isRallyM() ? t('hud_rally') : t('hud_racha') + ' · ' + t('hud_meta'), W / 2, 292);
         // toast
         if (st.toastT > 0) {
           g.fillStyle = st.toastOk ? '#68d391' : '#fc8181';
-          g.font = '800 34px system-ui, sans-serif';
+          g.font = '800 34px Outfit, system-ui, sans-serif';
           g.fillText(st.toast, W / 2, 340);
         } else {
           g.fillStyle = '#a9b8cc';
-          g.font = '600 24px system-ui, sans-serif';
+          g.font = '600 24px Outfit, system-ui, sans-serif';
           g.fillText(active === 't4a' || active === 't4b' ? t('sirve') : t('obj') + ': ' + objN() + ' ' + t('seg'), W / 2, 340);
         }
         // puntos
         g.textAlign = 'left';
         g.fillStyle = '#f0c85a';
-        g.font = '800 30px system-ui, sans-serif';
+        g.font = '800 30px Outfit, system-ui, sans-serif';
         g.fillText('+' + st.sessPts, 34, H - 32);
         g.textAlign = 'right';
         g.fillStyle = '#8fa0b8';
-        g.font = '600 24px system-ui, sans-serif';
+        g.font = '600 24px Outfit, system-ui, sans-serif';
         g.fillText(t('hud_total') + ' ' + S.pts, W - 34, H - 32);
         // v3.0.7-PLAY1 · PRO CIRCUITO: combo, estrellas del modo y precisión
         if (GAMF()) {
@@ -1928,19 +1928,19 @@ loadPaddleModel().then((paddleModel) => {
           if (mul > 1) {
             g.textAlign = 'center';
             g.fillStyle = mul >= 3 ? '#ffb84d' : '#ffd76a';
-            g.font = '900 ' + (46 + mul * 6) + 'px system-ui, sans-serif';
+            g.font = '900 ' + (46 + mul * 6) + 'px Outfit, system-ui, sans-serif';
             g.fillText('×' + mul, W / 2 + 250, 216);
           }
           const stN = S.stars[active] || 0;
           g.textAlign = 'right';
           g.fillStyle = '#f0c85a';
-          g.font = '800 30px system-ui, sans-serif';
+          g.font = '800 30px Outfit, system-ui, sans-serif';
           g.fillText('\u2605'.repeat(stN) + '\u2606'.repeat(3 - stN), W - 34, 52);
           const tries = st.roundHits + st.roundFaults;
           if (tries > 0 && !isRallyM()) {
             const acc = Math.round(st.roundHits / tries * 100);
             g.fillStyle = '#8fa0b8';
-            g.font = '600 20px system-ui, sans-serif';
+            g.font = '600 20px Outfit, system-ui, sans-serif';
             g.fillText(t('acc') + ' ' + acc + '%', W - 34, 96);
           }
         }
@@ -2347,9 +2347,9 @@ loadPaddleModel().then((paddleModel) => {
         {
           const bandW = cx1 - cx0;
           let evS = 26;
-          g.font = '700 ' + evS + 'px system-ui, sans-serif'; g.textAlign = 'center';
+          g.font = '700 ' + evS + 'px Outfit, system-ui, sans-serif'; g.textAlign = 'center';
           while (evS > 11 && g.measureText(t('z_evita')).width > bandW - 6) {
-            evS -= 1; g.font = '700 ' + evS + 'px system-ui, sans-serif';
+            evS -= 1; g.font = '700 ' + evS + 'px Outfit, system-ui, sans-serif';
           }
           g.save();
           g.translate(mx(0), H - 26); g.scale(1, -1);
@@ -2387,11 +2387,11 @@ loadPaddleModel().then((paddleModel) => {
           g.scale(1, -1);
           const ztW = Math.abs(zx1 - zx0) - 26, ztH = Math.abs(zy1 - zy0) - 18;
           let ztSize = Math.min(58, Math.floor(ztH * 0.62));
-          g.font = '900 ' + ztSize + 'px system-ui, sans-serif';
+          g.font = '900 ' + ztSize + 'px Outfit, system-ui, sans-serif';
           const ztText = t('z_obj');
           const ztWid = g.measureText(ztText).width;
           if (ztWid > ztW) ztSize = Math.max(20, Math.floor(ztSize * ztW / ztWid));
-          g.font = '900 ' + ztSize + 'px system-ui, sans-serif';
+          g.font = '900 ' + ztSize + 'px Outfit, system-ui, sans-serif';
           g.textAlign = 'center'; g.textBaseline = 'middle';
           g.lineWidth = 6; g.strokeStyle = 'rgba(40,24,0,0.85)';
           g.strokeText(ztText, 0, 0);
@@ -2414,7 +2414,7 @@ loadPaddleModel().then((paddleModel) => {
         g.fillRect(0, mz(zb[0]), W, mz(zb[1]) - mz(zb[0]));
         g.strokeStyle = '#9fd4ff'; g.lineWidth = 9;
         g.strokeRect(4.5, 4.5, W - 9, H - 9);
-        g.fillStyle = '#0c1826'; g.font = '900 40px system-ui, sans-serif'; g.textAlign = 'center';
+        g.fillStyle = '#0c1826'; g.font = '900 40px Outfit, system-ui, sans-serif'; g.textAlign = 'center';
         g.save(); g.translate(W / 2, (mz(zb[0]) + mz(zb[1])) / 2); g.scale(1, -1); g.textBaseline = 'middle'; g.fillText(t('z_fondo'), 0, 0); g.restore();
       } else if (mode === 't1c') {
         /* M7d (r120) · ESQUINA EXACTA — los DOS cuadros dorados: la ESQUINA
@@ -2450,7 +2450,7 @@ loadPaddleModel().then((paddleModel) => {
         g.fillRect(0, mz(zr[0]), W, mz(zr[1]) - mz(zr[0]));
         g.strokeStyle = '#ffc178'; g.lineWidth = 10;
         g.strokeRect(5, mz(zr[0]) + 5, W - 10, mz(zr[1]) - mz(zr[0]) - 10);
-        g.fillStyle = '#241206'; g.font = '900 40px system-ui, sans-serif'; g.textAlign = 'center';
+        g.fillStyle = '#241206'; g.font = '900 40px Outfit, system-ui, sans-serif'; g.textAlign = 'center';
         g.save(); g.translate(W / 2, (mz(zr[0]) + mz(zr[1])) / 2); g.scale(1, -1); g.textBaseline = 'middle';
         g.fillText(t('z_doble'), 0, 0); g.restore();
       } else if (mode === 't4b') {
@@ -2461,7 +2461,7 @@ loadPaddleModel().then((paddleModel) => {
         g.fillRect(0, mz(zr[0]), W, mz(zr[1]) - mz(zr[0]));
         g.strokeStyle = '#ffc178'; g.lineWidth = 10;
         g.strokeRect(5, mz(zr[0]) + 5, W - 10, mz(zr[1]) - mz(zr[0]) - 10);
-        g.fillStyle = '#241206'; g.font = '900 30px system-ui, sans-serif'; g.textAlign = 'center';
+        g.fillStyle = '#241206'; g.font = '900 30px Outfit, system-ui, sans-serif'; g.textAlign = 'center';
         g.save(); g.translate(W / 2, (mz(zr[0]) + mz(zr[1])) / 2); g.scale(1, -1); g.textBaseline = 'middle';
         g.fillText(t('z_f15'), 0, 0); g.restore();
       }
@@ -3445,11 +3445,11 @@ loadPaddleModel().then((paddleModel) => {
      *  ================================================================= */
     function drawHeader(game, c, rects, btn, label, subTxt) {
       c.fillStyle = '#f0c85a';
-      c.font = '900 54px system-ui, sans-serif';
+      c.font = '900 54px Outfit, system-ui, sans-serif';
       c.textAlign = 'left'; c.textBaseline = 'middle';
       c.fillText(t('hub_t'), 40, 78);
       c.fillStyle = '#a9b8cc';
-      c.font = '600 24px system-ui, sans-serif';
+      c.font = '600 24px Outfit, system-ui, sans-serif';
       // r104 · subtítulo RECORTADO: con la fuente escalada llegó a pisar el
       // bloque de puntos/nivel/logros (x ≥ 560). Nunca pasa de 500 px.
       let sub104 = subTxt || t('hub_s');
@@ -3467,9 +3467,9 @@ loadPaddleModel().then((paddleModel) => {
       // chip de perfil
       const lvl = levelOf(S.pts);
       c.textAlign = 'right'; c.textBaseline = 'middle';
-      c.fillStyle = '#f0c85a'; c.font = '800 30px system-ui, sans-serif';
+      c.fillStyle = '#f0c85a'; c.font = '800 30px Outfit, system-ui, sans-serif';
       c.fillText(S.pts + ' ' + t('pts'), 800, 82);
-      c.fillStyle = '#8fa0b8'; c.font = '600 20px system-ui, sans-serif';
+      c.fillStyle = '#8fa0b8'; c.font = '600 20px Outfit, system-ui, sans-serif';
       c.fillText(t('nivel') + ' · ' + t(lvl.k), 800, 112);
       // v3.0.7-PLAY1 · barra de progreso al siguiente nivel + LOGROS n/9
       if (GAMF()) {
@@ -3480,11 +3480,11 @@ loadPaddleModel().then((paddleModel) => {
         c.fillRect(bx, by, bw, 7);
         c.fillStyle = nx ? '#f0c85a' : '#68d391';
         c.fillRect(bx, by, Math.max(4, bw * prog), 7);
-        c.font = '600 15px system-ui, sans-serif';
+        c.font = '600 15px Outfit, system-ui, sans-serif';
         c.fillStyle = '#a9b8cc';
         c.fillText(nx ? (S.pts + ' / ' + nx.min) : t('max'), 800, by + 22);
         const got = ACHS.filter((a) => S.ach[a]).length;
-        c.font = '700 15px system-ui, sans-serif';
+        c.font = '700 15px Outfit, system-ui, sans-serif';
         c.fillStyle = '#a9b8cc';
         c.fillText(t('logros') + ' ' + got + '/' + ACHS.length, 800, by + 44);
         for (let i = 0; i < ACHS.length; i++) {
@@ -3522,16 +3522,16 @@ loadPaddleModel().then((paddleModel) => {
         if (ico) { try { ico(c, x + CW - 56, yy + CH / 2); } catch (eIco) { /* decorativo */ } }
         c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'middle';
         let fs = 34;
-        c.font = '800 ' + fs + 'px system-ui, sans-serif';
-        while (fs > 22 && c.measureText(t(ik)).width > CW - 60) { fs -= 2; c.font = '800 ' + fs + 'px system-ui, sans-serif'; }
+        c.font = '800 ' + fs + 'px Outfit, system-ui, sans-serif';
+        while (fs > 22 && c.measureText(t(ik)).width > CW - 60) { fs -= 2; c.font = '800 ' + fs + 'px Outfit, system-ui, sans-serif'; }
         c.fillText(t(ik), x + 26, yy + 52);
-        c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = '600 19px system-ui, sans-serif';
+        c.fillStyle = 'rgba(255,255,255,0.8)'; c.font = '600 19px Outfit, system-ui, sans-serif';
         let sub2 = t(sk);
         while (sub2.length > 2 && c.measureText(sub2).width > CW - 52) sub2 = sub2.slice(0, -1);
         if (sub2 !== t(sk)) sub2 += '…';
         c.fillText(sub2, x + 26, yy + 86);
         const bests = Object.keys(MODES).filter((m) => MODES[m].area === id && S.best[m]);
-        c.fillStyle = '#f0c85a'; c.font = '700 18px system-ui, sans-serif';
+        c.fillStyle = '#f0c85a'; c.font = '700 18px Outfit, system-ui, sans-serif';
         c.fillText(bests.length ? t('mejor') + ': ' + bests.map((m) => S.best[m]).join(' / ') : '·', x + 26, yy + 120);
         /* M7d (r120) · MEDALLERO del área a la derecha de la fila (sólo si
          * hay metal): 🥇n 🥈n 🥉n — el hub resume el honor de la academia */
@@ -3573,21 +3573,21 @@ loadPaddleModel().then((paddleModel) => {
         c.fillStyle = hecho6 ? 'rgba(127,176,105,0.20)' : 'rgba(240,200,90,0.16)';
         c.beginPath(); c.arc(X1 + CW - 56, yy6 + CH / 2, 44, 0, Math.PI * 2); c.fill();
         c.fillStyle = hecho6 ? '#9ad17f' : '#f0c85a';
-        c.font = '900 26px system-ui, sans-serif';
+        c.font = '900 26px Outfit, system-ui, sans-serif';
         c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText('\u{1F3C5}', X1 + CW - 56, yy6 + CH / 2 - 8);
-        c.font = '700 15px system-ui, sans-serif';
+        c.font = '700 15px Outfit, system-ui, sans-serif';
         c.fillText('\u00D7' + S.semana.bad, X1 + CW - 56, yy6 + CH / 2 + 16);
         c.fillStyle = '#ffffff'; c.textAlign = 'left';
-        c.font = '800 30px system-ui, sans-serif';
+        c.font = '800 30px Outfit, system-ui, sans-serif';
         c.fillText(t('semana_t'), X1 + 26, yy6 + 48);
-        c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '600 18px system-ui, sans-serif';
+        c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '600 18px Outfit, system-ui, sans-serif';
         let sub6 = t('semana_sub', { m: t(MODES[wp.mode].nk), n: wp.n });
         while (sub6.length > 2 && c.measureText(sub6).width > CW - 130) sub6 = sub6.slice(0, -1);
         if (sub6 !== t('semana_sub', { m: t(MODES[wp.mode].nk), n: wp.n })) sub6 += '\u2026';
         c.fillText(sub6, X1 + 26, yy6 + 82);
         c.fillStyle = hecho6 ? '#9ad17f' : '#f0c85a';
-        c.font = '700 19px system-ui, sans-serif';
+        c.font = '700 19px Outfit, system-ui, sans-serif';
         c.fillText(hecho6 ? t('semana_ya') : t('semana_iniciar'), X1 + 26, yy6 + 118);
         c.restore();
       }
@@ -3639,7 +3639,7 @@ loadPaddleModel().then((paddleModel) => {
         c.fillStyle = un ? '#e9edf2' : '#5a6a7d';
         const nmFull = un ? (sk.name[LANG] || sk.name.es) : '\u{1F512} ' + sk.min;
         let nm = nmFull;
-        c.font = '700 17px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.font = '700 17px Outfit, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
         while (nm.length > 2 && c.measureText(nm).width > 86) nm = nm.slice(0, -1);
         c.fillText(nm, sx + 58, ySk + 44);
         if (un) {
@@ -3647,12 +3647,12 @@ loadPaddleModel().then((paddleModel) => {
           const PT = (typeof window !== 'undefined' && window.__PP_PADDLE_PERKS)
             ? window.__PP_PADDLE_PERKS[sk.id] : null;
           if (PT) {
-            c.fillStyle = PT.col; c.font = '800 11px system-ui, sans-serif';
+            c.fillStyle = PT.col; c.font = '800 11px Outfit, system-ui, sans-serif';
             c.fillText(t(PT.tag), sx + 58, ySk + 61);
           }
         }
         if (un && S.skin === sk.id) {
-          c.fillStyle = '#f0c85a'; c.font = '600 13px system-ui, sans-serif';
+          c.fillStyle = '#f0c85a'; c.font = '600 13px Outfit, system-ui, sans-serif';
           c.fillText(t('skin_sel'), sx + 58, ySk + 76);
         }
         c.restore();
@@ -3705,7 +3705,7 @@ loadPaddleModel().then((paddleModel) => {
           } else {
             // r76 · el candado vive en el HUECO de la miniatura (slot de
             // inventario) — el nombre queda limpio y jamás se trunca
-            c.font = '20px system-ui, sans-serif'; c.textAlign = 'center';
+            c.font = '20px Outfit, system-ui, sans-serif'; c.textAlign = 'center';
             c.fillText('\u{1F512}', axD + 30, yA + 57);
           }
           c.fillStyle = un ? '#e9edf2' : '#5a6a7d';
@@ -3713,13 +3713,13 @@ loadPaddleModel().then((paddleModel) => {
           // fuente, jamás corta si cabe), fila INFERIOR = hito de racha
           let nmA = (sk.name[LANG] || sk.name.es);
           let fsA = 17;
-          c.font = '700 ' + fsA + 'px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
-          while (fsA > 13 && c.measureText(nmA).width > 86) { fsA -= 1; c.font = '700 ' + fsA + 'px system-ui, sans-serif'; }
+          c.font = '700 ' + fsA + 'px Outfit, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+          while (fsA > 13 && c.measureText(nmA).width > 86) { fsA -= 1; c.font = '700 ' + fsA + 'px Outfit, system-ui, sans-serif'; }
           const _w4 = nmA;
           while (nmA.length > 2 && c.measureText(nmA).width > 86) nmA = nmA.slice(0, -1);
           if (nmA !== _w4) nmA += '…';
           c.fillText(nmA, axD + 58, yA + 46);
-          c.font = '600 13px system-ui, sans-serif';
+          c.font = '600 13px Outfit, system-ui, sans-serif';
           if (S.skin === sk.id) {
             c.fillStyle = '#f0c85a';
             c.fillText(t('skin_sel'), axD + 58, yA + 64);
@@ -3734,7 +3734,7 @@ loadPaddleModel().then((paddleModel) => {
           axD += w + 14;
         }
         c.textAlign = 'left'; c.textBaseline = 'middle';
-        c.fillStyle = '#a9b8cc'; c.font = '600 14px system-ui, sans-serif';
+        c.fillStyle = '#a9b8cc'; c.font = '600 14px Outfit, system-ui, sans-serif';
         let htD = t('daily_hitos');
         const _w5 = htD;
         while (htD.length > 2 && c.measureText(htD).width > X0 + wD - (axD - 14) - 16) htD = htD.slice(0, -1);
@@ -3763,10 +3763,10 @@ loadPaddleModel().then((paddleModel) => {
         c.strokeStyle = 'rgba(255,255,255,0.16)';
         c.lineWidth = 2;
         c.stroke();
-        c.fillStyle = '#f0c85a'; c.font = '800 24px system-ui, sans-serif';
+        c.fillStyle = '#f0c85a'; c.font = '800 24px Outfit, system-ui, sans-serif';
         c.textAlign = 'left'; c.textBaseline = 'middle';
         c.fillText(t('heat_t'), X0 + 26, yH + 30);
-        c.fillStyle = '#8fa0b8'; c.font = '600 16px system-ui, sans-serif';
+        c.fillStyle = '#8fa0b8'; c.font = '600 16px Outfit, system-ui, sans-serif';
         c.fillText(tot > 0 ? t('heat_total').replace('{n}', String(tot)) : t('heat_sin'), X0 + 26, yH + 58);
         // mini-mesa 3×3 (red arriba, jugador abajo) + etiquetas de fila
         const cwH = 52, chH = 34, gxH = X0 + 26, gyH = yH + 74;
@@ -3781,7 +3781,7 @@ loadPaddleModel().then((paddleModel) => {
         }
         c.fillStyle = 'rgba(255,255,255,0.55)';
         c.fillRect(gxH - 3, gyH - 7, cwH * 3 + 12, 3);   // la red
-        c.fillStyle = '#93a3b8'; c.font = '600 13px system-ui, sans-serif';
+        c.fillStyle = '#93a3b8'; c.font = '600 13px Outfit, system-ui, sans-serif';
         c.fillText(t('heat_corta'), gxH + cwH * 3 + 16, gyH + chH * 0.5 + 1);
         c.fillText(t('heat_media'), gxH + cwH * 3 + 16, gyH + chH * 1.5 + 4);
         c.fillText(t('heat_fondo'), gxH + cwH * 3 + 16, gyH + chH * 2.5 + 7);
@@ -3826,7 +3826,7 @@ loadPaddleModel().then((paddleModel) => {
         c.strokeStyle = isOn ? '#f0c85a' : 'rgba(232,180,90,0.32)'; c.lineWidth = isOn ? 5 : 3;
         c.stroke();
         c.textAlign = 'left'; c.textBaseline = 'middle';
-        c.fillStyle = '#ffffff'; c.font = '800 34px system-ui, sans-serif';
+        c.fillStyle = '#ffffff'; c.font = '800 34px Outfit, system-ui, sans-serif';
         c.fillText(t(M.nk), gx + 28, y + 40);
         c.fillStyle = 'rgba(255,255,255,0.85)';
         const desc = t(M.dk, { n: M.n });
@@ -3834,7 +3834,7 @@ loadPaddleModel().then((paddleModel) => {
         // (gw−72 = 1240 px: casi todas las descripciones caben en 1-2 líneas)
         let dFs = 22;
         const wrapAt = (fs) => {
-          c.font = '600 ' + fs + 'px system-ui, sans-serif';
+          c.font = '600 ' + fs + 'px Outfit, system-ui, sans-serif';
           const ls = [''];
           for (const w of desc.split(' ')) {
             const cur = ls[ls.length - 1];
@@ -3858,7 +3858,7 @@ loadPaddleModel().then((paddleModel) => {
           }
         }
         if (dCorta && dLines[2]) dLines[2] += '…';
-        c.font = '600 ' + dFs + 'px system-ui, sans-serif';
+        c.font = '600 ' + dFs + 'px Outfit, system-ui, sans-serif';
         if (dLines.length > 2) {
           c.fillText(dLines[0], gx + 28, y + 72);
           c.fillText(dLines[1], gx + 28, y + 96);
@@ -3869,7 +3869,7 @@ loadPaddleModel().then((paddleModel) => {
         } else {
           c.fillText(dLines[0] || '', gx + 28, y + 96);
         }
-        c.fillStyle = '#f0c85a'; c.font = '700 20px system-ui, sans-serif';
+        c.fillStyle = '#f0c85a'; c.font = '700 20px Outfit, system-ui, sans-serif';
         c.fillText((S.best[id] ? t('mejor') + ': ' + S.best[id] + '  ·  ' : '') +
           t('obj') + ': ' + M.n, gx + 28, y + 148);
         // v3.0.7-PLAY1 · estrellas logradas + mejor precisión de la prueba
@@ -3882,12 +3882,12 @@ loadPaddleModel().then((paddleModel) => {
             '\u2605'.repeat(stN) + '\u2606'.repeat(3 - stN);
           if (S.acc[id]) meta += '  ' + S.acc[id] + '%';
           c.fillStyle = stN ? '#f0c85a' : 'rgba(255,255,255,0.35)';
-          c.font = '800 22px system-ui, sans-serif';
+          c.font = '800 22px Outfit, system-ui, sans-serif';
           c.fillText(meta, gx + gw - 34, y + 148);
         }
         c.textAlign = 'right';
         c.fillStyle = isOn ? '#f0c85a' : '#ffffff';
-        c.font = '900 26px system-ui, sans-serif';
+        c.font = '900 26px Outfit, system-ui, sans-serif';
         c.fillText(isOn ? t('activo') : t('iniciar'), gx + gw - 34, y + 88);
         c.restore();
         y += 198;
@@ -3912,9 +3912,9 @@ loadPaddleModel().then((paddleModel) => {
       // — chip de perfil: puntos · nivel —
       const lvl = levelOf(S.pts);
       c.textAlign = 'left'; c.textBaseline = 'middle';
-      c.fillStyle = '#f0c85a'; c.font = '900 58px system-ui, sans-serif';
+      c.fillStyle = '#f0c85a'; c.font = '900 58px Outfit, system-ui, sans-serif';
       c.fillText(S.pts + ' ' + t('pts'), gx + 8, 316);
-      c.fillStyle = '#a9b8cc'; c.font = '600 24px system-ui, sans-serif';
+      c.fillStyle = '#a9b8cc'; c.font = '600 24px Outfit, system-ui, sans-serif';
       c.fillText(t('nivel') + ' · ' + t(lvl.k), gx + 8, 364);
       // progreso al siguiente nivel + LOGROS n/9 (v3.0.7-PLAY1)
       if (GAMF()) {
@@ -3925,11 +3925,11 @@ loadPaddleModel().then((paddleModel) => {
         c.fillRect(bx, by, bw, 8);
         c.fillStyle = nx ? '#f0c85a' : '#68d391';
         c.fillRect(bx, by, Math.max(4, bw * prog), 8);
-        c.font = '600 17px system-ui, sans-serif';
+        c.font = '600 17px Outfit, system-ui, sans-serif';
         c.fillStyle = '#a9b8cc';
         c.fillText(nx ? (S.pts + ' / ' + nx.min) : t('max'), bx + bw + 14, by + 5);
         const got = ACHS.filter((a2) => S.ach[a2]).length;
-        c.font = '700 17px system-ui, sans-serif';
+        c.font = '700 17px Outfit, system-ui, sans-serif';
         c.fillText(t('logros') + ' ' + got + '/' + ACHS.length, bx, by + 34);
         for (let i = 0; i < ACHS.length; i++) {
           const cx = bx + i * 30;
@@ -3943,7 +3943,7 @@ loadPaddleModel().then((paddleModel) => {
       // es LEGADO (firma (txt, y, size) y x fijo 56) — llamada como
       // (txt, x, y) pintaba «TECH AIDS» a 500 px en el centro del lienzo
       c.fillStyle = '#a9b8cc';
-      c.font = '700 22px system-ui, sans-serif';
+      c.font = '700 22px Outfit, system-ui, sans-serif';
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillText(t('fb_t'), gx + 8, 500);
@@ -3989,13 +3989,13 @@ loadPaddleModel().then((paddleModel) => {
         c.fillStyle = un ? '#e9edf2' : '#5a6a7d';
         const nmFull = un ? (sk.name[LANG] || sk.name.es) : '\u{1F512} ' + sk.min;
         let nm = nmFull;
-        c.font = '700 17px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
+        c.font = '700 17px Outfit, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle';
         while (nm.length > 2 && c.measureText(nm).width > wS - 70) {
           nm = nm.slice(0, -1);
         }
         c.fillText(nm, sx + 70, sy + hS / 2 - 12);
         if (un && S.skin === sk.id) {
-          c.fillStyle = '#f0c85a'; c.font = '600 13px system-ui, sans-serif';
+          c.fillStyle = '#f0c85a'; c.font = '600 13px Outfit, system-ui, sans-serif';
           c.fillText(t('skin_sel'), sx + 70, sy + hS / 2 + 14);
         }
         c.restore();
@@ -4908,7 +4908,7 @@ if (typeof window !== 'undefined') {
     sp.__txt = txt;
     const g2 = sp.__cv.getContext('2d');
     g2.clearRect(0, 0, 512, 160);
-    g2.font = '800 58px system-ui, sans-serif';
+    g2.font = '800 58px Outfit, system-ui, sans-serif';
     const w = Math.min(488, g2.measureText(txt).width + 56);
     g2.fillStyle = 'rgba(10,14,22,0.86)';
     g2.beginPath();
@@ -4921,10 +4921,10 @@ if (typeof window !== 'undefined') {
     g2.fillStyle = '#ffffff';
     g2.textAlign = 'center'; g2.textBaseline = 'middle';
     let s = 58;
-    g2.font = '800 ' + s + 'px system-ui, sans-serif';
+    g2.font = '800 ' + s + 'px Outfit, system-ui, sans-serif';
     while (s > 30 && g2.measureText(txt).width > w - 40) {
       s -= 2;
-      g2.font = '800 ' + s + 'px system-ui, sans-serif';
+      g2.font = '800 ' + s + 'px Outfit, system-ui, sans-serif';
     }
     g2.fillText(txt, 256, 82);
     sp.material.map.needsUpdate = true;
@@ -5358,10 +5358,10 @@ if (typeof window !== 'undefined') {
   function fitFont(c, txt, size, weight, maxW, minSize) {
     let s = size;
     const min = minSize || 15;
-    c.font = weight + ' ' + s + 'px system-ui, sans-serif';
+    c.font = weight + ' ' + s + 'px Outfit, system-ui, sans-serif';
     while (s > min && c.measureText(txt).width > maxW) {
       s -= 1;
-      c.font = weight + ' ' + s + 'px system-ui, sans-serif';
+      c.font = weight + ' ' + s + 'px Outfit, system-ui, sans-serif';
     }
     return s;
   }
@@ -5397,7 +5397,7 @@ if (typeof window !== 'undefined') {
   function pill(c, txt, y, opts) {
     opts = opts || {};
     let size = opts.size || 30;
-    c.font = '800 ' + size + 'px system-ui, sans-serif';
+    c.font = '800 ' + size + 'px Outfit, system-ui, sans-serif';
     const need = c.measureText(txt).width + 76;
     const w = Math.max(opts.w || 640, Math.min(need, 1000));
     if (c.measureText(txt).width > w - 48) {
@@ -5430,7 +5430,7 @@ if (typeof window !== 'undefined') {
     c.fillText(T('tut_title'), 300, 212);
     c.shadowBlur = 0;
     // contador + puntos de progreso (11) a la derecha, bajo el sticker
-    c.font = '700 20px system-ui, sans-serif';
+    c.font = '700 20px Outfit, system-ui, sans-serif';
     c.fillStyle = '#cfd8e0';
     c.textAlign = 'right';
     c.fillText(T('tut_step', { n: step + 1, m: STEPS }), 1150, 206);
@@ -5452,7 +5452,7 @@ if (typeof window !== 'undefined') {
     c.beginPath(); c.arc(248, y + 34, 23, 0, Math.PI * 2);
     c.fillStyle = col0; c.fill();
     c.fillStyle = '#ffffff';
-    c.font = '800 24px system-ui, sans-serif';
+    c.font = '800 24px Outfit, system-ui, sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(ini, 248, y + 35);
     c.textAlign = 'left';
@@ -5476,7 +5476,7 @@ if (typeof window !== 'undefined') {
     const words = String(txt).split(' ');
     const envuelve = (s, n) => {
       // envoltura glotona a s px en ≤n líneas; null si no cabe entera
-      c.font = weight + ' ' + s + 'px system-ui, sans-serif';
+      c.font = weight + ' ' + s + 'px Outfit, system-ui, sans-serif';
       const lines = [];
       let cur = '';
       for (let i = 0; i < words.length; i++) {
@@ -5511,7 +5511,7 @@ if (typeof window !== 'undefined') {
     const ultima = envuelve(minS, 1);
     if (ultima) return { size: minS, lines: ultima };
     // red de seguridad: elipsis al mínimo (jamás fuera del contenedor)
-    c.font = weight + ' ' + minS + 'px system-ui, sans-serif';
+    c.font = weight + ' ' + minS + 'px Outfit, system-ui, sans-serif';
     let t2 = String(txt);
     while (t2.length > 4 && c.measureText(t2 + '…').width > maxW) t2 = t2.slice(0, -1);
     return { size: minS, lines: [t2 + '…'] };
@@ -5531,7 +5531,7 @@ if (typeof window !== 'undefined') {
     c.beginPath(); c.arc(x + 36, y + h / 2, 21, 0, Math.PI * 2);
     c.fillStyle = col0; c.fill();
     c.fillStyle = '#ffffff';
-    c.font = '800 22px system-ui, sans-serif';
+    c.font = '800 22px Outfit, system-ui, sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(ini, x + 36, y + h / 2 + 1);
     c.textAlign = 'left';
@@ -5556,7 +5556,7 @@ if (typeof window !== 'undefined') {
     // si el ancho de la tarjeta no da para más.
     if (te) {
       c.fillStyle = 'rgba(255,224,138,0.80)';
-      c.font = '600 ' + te.size + 'px system-ui, sans-serif';
+      c.font = '600 ' + te.size + 'px Outfit, system-ui, sans-serif';
       if (te.lines.length === 2) {
         c.fillText(te.lines[0], x + 68, y + h - 25);
         c.fillText(te.lines[1], x + 68, y + h - 12);
@@ -5612,7 +5612,7 @@ if (typeof window !== 'undefined') {
           c.fillStyle = 'rgba(127,176,105,0.75)'; c.fill();
         }
         c.fillStyle = '#eef2f5';
-        c.font = '700 18px system-ui, sans-serif';
+        c.font = '700 18px Outfit, system-ui, sans-serif';
         c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText(Math.round(p * 100) + '%', PIZ_CX, 545);
       } else {
@@ -5644,7 +5644,7 @@ if (typeof window !== 'undefined') {
         line(c, T('tut_s3_cnt'), 418, 18, '#9fb0bd');
         c.fillStyle = '#ffffff';
         c.shadowColor = 'rgba(255,255,255,0.4)'; c.shadowBlur = 10;
-        c.font = '900 50px system-ui, sans-serif';
+        c.font = '900 50px Outfit, system-ui, sans-serif';
         c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText(Math.min(saqCount, SAQ_META) + ' / ' + SAQ_META, PIZ_CX, 466);
         c.shadowBlur = 0;
@@ -5686,7 +5686,7 @@ if (typeof window !== 'undefined') {
       line(c, T('tut_s4_l2'), 366, 23);
       c.fillStyle = '#ffffff';
       c.shadowColor = 'rgba(255,255,255,0.4)'; c.shadowBlur = 10;
-      c.font = '900 74px system-ui, sans-serif';
+      c.font = '900 74px Outfit, system-ui, sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(T('tut_s4_n', { n: Math.min(hitCount, DEVOL_META) }), PIZ_CX, 446);
       c.shadowBlur = 0;
@@ -5703,7 +5703,7 @@ if (typeof window !== 'undefined') {
         c.fillStyle = 'rgba(255,255,255,0.10)'; c.fill();
         c.strokeStyle = '#e8b45a'; c.lineWidth = 3.5; c.stroke();
         c.fillStyle = '#ffe08a';
-        c.font = '900 42px system-ui, sans-serif';
+        c.font = '900 42px Outfit, system-ui, sans-serif';
         c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText(lb, kx, 452);
       }
@@ -5819,11 +5819,11 @@ if (typeof window !== 'undefined') {
     // en ES y en EN, para cualquier cadena futura.
     const MARGEN = 244;                       // ancho útil del lienzo (256−2×6)
     let px2 = px || 64;
-    g2.font = '900 ' + px2 + 'px system-ui, sans-serif';
+    g2.font = '900 ' + px2 + 'px Outfit, system-ui, sans-serif';
     let ancho = g2.measureText(txt).width;
     if (ancho > MARGEN) {
       px2 = Math.max(20, Math.floor(px2 * (MARGEN / ancho)));
-      g2.font = '900 ' + px2 + 'px system-ui, sans-serif';
+      g2.font = '900 ' + px2 + 'px Outfit, system-ui, sans-serif';
     }
     g2.textAlign = 'center'; g2.textBaseline = 'middle';
     g2.shadowColor = 'rgba(255,255,255,0.5)';

@@ -49,10 +49,10 @@ export function drawHallSign(cv, title, sub) {
   const grad = x.createLinearGradient(0, H * 0.18, 0, H * 0.62);
   grad.addColorStop(0, '#ffe08a'); grad.addColorStop(1, '#c9932f');
   let size = Math.round(H * 0.42);
-  x.font = '900 ' + size + 'px system-ui, sans-serif';
+  x.font = '900 ' + size + 'px Outfit, system-ui, sans-serif';
   while (x.measureText(title).width > W - 90 && size > 30) {
     size -= 4;
-    x.font = '900 ' + size + 'px system-ui, sans-serif';
+    x.font = '900 ' + size + 'px Outfit, system-ui, sans-serif';
   }
   x.textAlign = 'center';
   x.fillStyle = grad;
@@ -63,10 +63,10 @@ export function drawHallSign(cv, title, sub) {
   if (sub) {
     x.fillStyle = '#b9a77f';
     let s2 = Math.round(H * 0.155);
-    x.font = '600 ' + s2 + 'px system-ui, sans-serif';
+    x.font = '600 ' + s2 + 'px Outfit, system-ui, sans-serif';
     while (x.measureText(sub).width > W - 90 && s2 > 18) {
       s2 -= 2;
-      x.font = '600 ' + s2 + 'px system-ui, sans-serif';
+      x.font = '600 ' + s2 + 'px Outfit, system-ui, sans-serif';
     }
     x.fillText(sub, W / 2, H * 0.78);
     x.strokeStyle = 'rgba(201,147,47,0.55)'; x.lineWidth = 2;
@@ -160,10 +160,10 @@ export function drawHallGloria(cv, d) {
   const grad = x.createLinearGradient(0, 24, 0, 104);
   grad.addColorStop(0, '#ffe08a'); grad.addColorStop(1, '#c9932f');
   let ts = 62;
-  x.font = '900 ' + ts + 'px system-ui, sans-serif';
+  x.font = '900 ' + ts + 'px Outfit, system-ui, sans-serif';
   while (x.measureText(d.titulo).width > W - 120 && ts > 30) {
     ts -= 4;
-    x.font = '900 ' + ts + 'px system-ui, sans-serif';
+    x.font = '900 ' + ts + 'px Outfit, system-ui, sans-serif';
   }
   x.fillStyle = grad;
   x.shadowColor = 'rgba(0,0,0,.65)'; x.shadowBlur = 10;
@@ -173,10 +173,10 @@ export function drawHallGloria(cv, d) {
   if (d.sub) {
     x.fillStyle = '#b9a77f';
     let s2 = 30;
-    x.font = '600 ' + s2 + 'px system-ui, sans-serif';
+    x.font = '600 ' + s2 + 'px Outfit, system-ui, sans-serif';
     while (x.measureText(d.sub).width > W - 120 && s2 > 16) {
       s2 -= 2;
-      x.font = '600 ' + s2 + 'px system-ui, sans-serif';
+      x.font = '600 ' + s2 + 'px Outfit, system-ui, sans-serif';
     }
     x.fillText(d.sub, W / 2, 128);
   }
@@ -199,10 +199,10 @@ export function drawHallGloria(cv, d) {
     }
     x.textAlign = 'center'; x.textBaseline = 'middle';
     x.globalAlpha = L.on ? 1 : 0.30;
-    x.font = '44px system-ui, sans-serif';
+    x.font = '44px Outfit, system-ui, sans-serif';
     x.fillText(L.e || '★', cx, cy - 13);
     x.globalAlpha = 1;
-    x.font = '700 20px system-ui, sans-serif';
+    x.font = '700 20px Outfit, system-ui, sans-serif';
     x.fillStyle = L.on ? '#ffe9a8' : '#5d6570';
     const nm = String(L.n || '').toUpperCase();
     x.fillText(nm.length > 15 ? nm.slice(0, 14) + '…' : nm, cx, cy + 33);
@@ -211,7 +211,7 @@ export function drawHallGloria(cv, d) {
   const BY = 486;
   x.textAlign = 'left'; x.textBaseline = 'middle';
   x.fillStyle = '#b9a77f';
-  x.font = '700 21px system-ui, sans-serif';
+  x.font = '700 21px Outfit, system-ui, sans-serif';
   x.fillText(T('gloria_bola'), 52, BY);   // v3.6.143: el chip sigue al idioma
   x.textAlign = 'center';
   const BL = d.bolas || [];
@@ -236,7 +236,7 @@ export function drawHallGloria(cv, d) {
   const MY = 560;
   x.textAlign = 'left';
   x.fillStyle = '#b9a77f';
-  x.font = '700 21px system-ui, sans-serif';
+  x.font = '700 21px Outfit, system-ui, sans-serif';
   x.fillText(T('gloria_mesa'), 52, MY);   // v3.6.143: el chip sigue al idioma
   x.textAlign = 'center';
   const MS = d.mesas || [];
@@ -270,7 +270,7 @@ export function drawHallDoor(cv, label) {
   x.strokeStyle = 'rgba(201,147,47,0.3)'; x.lineWidth = 1.5;
   x.strokeRect(13, 13, W - 26, H - 26);
   x.fillStyle = '#e9c877';
-  x.font = '700 72px system-ui, sans-serif';
+  x.font = '700 72px Outfit, system-ui, sans-serif';
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(label, W / 2, H / 2 + 2);
 }
@@ -283,10 +283,10 @@ export function drawHallHeader(cv, title) {
   x.clearRect(0, 0, W, H);
   x.textAlign = 'center'; x.textBaseline = 'middle';
   let size = Math.round(H * 0.42);
-  x.font = '800 ' + size + 'px system-ui, sans-serif';
+  x.font = '800 ' + size + 'px Outfit, system-ui, sans-serif';
   while (x.measureText(title).width > W - 70 && size > 28) {
     size -= 4;
-    x.font = '800 ' + size + 'px system-ui, sans-serif';
+    x.font = '800 ' + size + 'px Outfit, system-ui, sans-serif';
   }
   const grad = x.createLinearGradient(0, H * 0.2, 0, H * 0.8);
   grad.addColorStop(0, '#ffe08a'); grad.addColorStop(1, '#c9932f');
@@ -328,10 +328,10 @@ export function drawHallMedal(cv, emoji, name, on) {
   }
   x.textAlign = 'center'; x.textBaseline = 'middle';
   x.globalAlpha = on ? 1 : 0.32;
-  x.font = '64px system-ui, sans-serif';
+  x.font = '64px Outfit, system-ui, sans-serif';
   x.fillText(emoji || '★', cx, cy - 18);
   x.globalAlpha = 1;
-  x.font = '700 27px system-ui, sans-serif';
+  x.font = '700 27px Outfit, system-ui, sans-serif';
   x.fillStyle = on ? '#ffe9a8' : '#5d6570';
   const words = String(name || '').toUpperCase().split(' ');
   const l1 = words.slice(0, Math.ceil(words.length / 2)).join(' ');
@@ -357,7 +357,7 @@ export function drawHallRanking(cv, d) {
   x.strokeRect(18, 18, W - 36, H - 36);
   x.textAlign = 'center';
   x.fillStyle = '#e9c877';
-  x.font = '800 52px system-ui, sans-serif';
+  x.font = '800 52px Outfit, system-ui, sans-serif';
   x.textBaseline = 'alphabetic';
   x.fillText(d.title, W / 2, 74);
   x.strokeStyle = 'rgba(201,147,47,0.45)'; x.lineWidth = 2;
@@ -370,10 +370,10 @@ export function drawHallRanking(cv, d) {
     const c = cols[i];
     const cx = cw * i + cw / 2;
     x.fillStyle = '#ffd257';
-    x.font = '900 100px system-ui, sans-serif';
+    x.font = '900 100px Outfit, system-ui, sans-serif';
     x.fillText(String(c.v), cx, 218);
     x.fillStyle = '#b9a77f';
-    x.font = '700 30px system-ui, sans-serif';
+    x.font = '700 30px Outfit, system-ui, sans-serif';
     x.fillText(String(c.l), cx, 268);
     if (i < cols.length - 1) {
       x.strokeStyle = 'rgba(201,147,47,0.22)'; x.lineWidth = 2;
@@ -383,10 +383,10 @@ export function drawHallRanking(cv, d) {
     }
   }
   x.fillStyle = '#c9932f';
-  x.font = '700 36px system-ui, sans-serif';
+  x.font = '700 36px Outfit, system-ui, sans-serif';
   x.fillText(d.foot, W / 2, 352);
   x.fillStyle = '#8a7a58';
-  x.font = '600 26px system-ui, sans-serif';
+  x.font = '600 26px Outfit, system-ui, sans-serif';
   x.fillText(d.foot2, W / 2, 408);
 }
 
@@ -409,10 +409,10 @@ export function drawHallNameplate(cv, text, on) {
   const t = String(text || '').toUpperCase();
   // SIEMPRE entera: se encoge el tipo hasta caber (nada de cortes feos)
   let fs = 38;
-  x.font = '800 ' + fs + 'px system-ui, sans-serif';
+  x.font = '800 ' + fs + 'px Outfit, system-ui, sans-serif';
   while (x.measureText(t).width > W - 26 && fs > 16) {
     fs -= 2;
-    x.font = '800 ' + fs + 'px system-ui, sans-serif';
+    x.font = '800 ' + fs + 'px Outfit, system-ui, sans-serif';
   }
   x.fillText(t, W / 2, H / 2 + 1);
 }
@@ -429,7 +429,7 @@ export function drawHallNeon(cv, text) {
   const w1 = words.slice(0, i1).join(' ');
   const w2 = words.slice(i1).join(' ');
   x.textBaseline = 'middle';
-  x.font = '900 92px system-ui, sans-serif';   // margen para el halo del tubo
+  x.font = '900 92px Outfit, system-ui, sans-serif';   // margen para el halo del tubo
   const gap = 30;
   const tw = x.measureText(w1).width + (w2 ? gap + x.measureText(w2).width : 0);
   let sx = W / 2 - tw / 2;
@@ -1312,7 +1312,7 @@ export function drawArcanoSalir(cv, txt) {
   const t = String(txt || 'Salir');
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  x.font = '800 40px system-ui, sans-serif';
+  x.font = '800 40px Outfit, system-ui, sans-serif';
   const cx0 = W / 2, cy0 = H / 2 + 2;
   // — 1 · el HALO AZULÓN: tres pasadas de sombra azul creciente —
   x.shadowColor = 'rgba(73,182,255,0.95)';
@@ -1401,7 +1401,7 @@ export function drawArcanoPanel(cv, d) {
   if (x.roundRect) { x.beginPath(); x.roundRect(7, 7, W - 14, H - 14, 38); x.stroke(); }
   else x.strokeRect(7, 7, W - 14, H - 14);
   const envuelve = (txt, fs, col, y0, maxW, maxLn, bold) => {
-    x.font = (bold ? '700 ' : '400 ') + fs + 'px system-ui, sans-serif';
+    x.font = (bold ? '700 ' : '400 ') + fs + 'px Outfit, system-ui, sans-serif';
     const palabras = String(txt).split(' ');
     const lns = [];
     let cur = '';
@@ -1423,16 +1423,16 @@ export function drawArcanoPanel(cv, d) {
   // — cabecera: título del Arcano + índice —
   x.textAlign = 'left';
   x.fillStyle = '#8fdcff';
-  x.font = '900 46px system-ui, sans-serif';
+  x.font = '900 46px Outfit, system-ui, sans-serif';
   x.shadowColor = 'rgba(80,180,255,0.8)';
   x.shadowBlur = 18;
   x.fillText(d.titulo || '', 56, 78);
   x.shadowBlur = 0;
-  x.font = '600 27px system-ui, sans-serif';
+  x.font = '600 27px Outfit, system-ui, sans-serif';
   x.fillStyle = '#5f88b8';
   x.fillText(d.idxTxt || '', 56, 116);
   x.textAlign = 'right';
-  x.font = '700 26px system-ui, sans-serif';
+  x.font = '700 26px Outfit, system-ui, sans-serif';
   x.fillStyle = '#5f88b8';
   x.fillText(d.sub || '', W - 56, 78);
   // — icono del poder en su medallón —
@@ -1463,7 +1463,7 @@ export function drawArcanoPanel(cv, d) {
     if (d.bloqueado) x.globalAlpha = 1;
   } else {
     x.fillStyle = '#3d5a80';
-    x.font = '700 60px system-ui, sans-serif';
+    x.font = '700 60px Outfit, system-ui, sans-serif';
     x.textAlign = 'center';
     x.fillText('?', icX, icY + 20);
   }
@@ -1475,29 +1475,29 @@ export function drawArcanoPanel(cv, d) {
   const txX = 56 + 96 + icR + 34;
   x.textAlign = 'left';
   let nombre = String(d.nombre || '').replace(/[¡!]/g, '').trim();
-  x.font = '900 40px system-ui, sans-serif';
+  x.font = '900 40px Outfit, system-ui, sans-serif';
   while (x.measureText(nombre).width > W - txX - 56 && nombre.length > 8) {
     nombre = nombre.slice(0, nombre.length - 2);
   }
   x.fillStyle = d.bloqueado ? '#7f9cc0' : '#eaf6ff';
   x.fillText(nombre, txX, 190);
-  x.font = '800 27px system-ui, sans-serif';
+  x.font = '800 27px Outfit, system-ui, sans-serif';
   x.fillStyle = d.tipoCol || '#8fdcff';
   x.fillText('◈ ' + (d.tipoTexto || ''), txX, 232);
-  x.font = '600 24px system-ui, sans-serif';
+  x.font = '600 24px Outfit, system-ui, sans-serif';
   x.fillStyle = d.estadoCol || '#7f9cc0';
   x.fillText(d.estadoTxt || '', txX, 270);
   // — descripción —
   let y = envuelve(d.desc || '', 27.5, d.bloqueado ? '#93a9c4' : '#c7d9ee', 390, W - 112, 5);
   // — métricas —
   y += 14;
-  x.font = '700 25px system-ui, sans-serif';
+  x.font = '700 25px Outfit, system-ui, sans-serif';
   x.fillStyle = '#8fdcff';
   x.fillText('◆ ' + (d.metricasLbl || 'Métricas'), 56, y);
   y += 38;
   y = envuelve(d.metricas || '', 26, '#a8c4e2', y, W - 112, 2);
   // — pie —
-  x.font = '600 23px system-ui, sans-serif';
+  x.font = '600 23px Outfit, system-ui, sans-serif';
   x.fillStyle = '#4f76a4';
   x.textAlign = 'center';
   x.fillText(d.pie || '', W / 2, H - 34);
@@ -2712,16 +2712,16 @@ function createScoreboardTraining() {
     // prueba en curso: bajo la placa, alineada con su texto · r174 MÁS
     // BAJA (encargo del dueño: 323 → 360)
     ctx.fillStyle = '#cfe0f2';
-    ctx.font = '700 42px system-ui, sans-serif';
+    ctx.font = '700 42px Outfit, system-ui, sans-serif';
     let fs = 42;
     while (fs > 26 && ctx.measureText(d.modo || '').width > 900) {
-      fs -= 2; ctx.font = '700 ' + fs + 'px system-ui, sans-serif';
+      fs -= 2; ctx.font = '700 ' + fs + 'px Outfit, system-ui, sans-serif';
     }
     ctx.fillText(d.modo || '', 185, 360);
 
     // precisión: UNA LÍNEA bajo las estrellas · r174 MÁS BAJA (305 → 342)
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 42px system-ui, sans-serif';
+    ctx.font = '800 42px Outfit, system-ui, sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText((d.lPrec || '') + ' ' + (d.prec | 0) + '%', 1843, 342);
     ctx.textAlign = 'left';
@@ -2734,21 +2734,21 @@ function createScoreboardTraining() {
     const cxN = 1034;
     const big = (d.racha | 0) + ' / ' + (d.meta | 0);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 230px system-ui, sans-serif';
+    ctx.font = '900 230px Outfit, system-ui, sans-serif';
     fs = 230;
     while (fs > 120 && ctx.measureText(big).width > 1050) {
-      fs -= 10; ctx.font = '900 ' + fs + 'px system-ui, sans-serif';
+      fs -= 10; ctx.font = '900 ' + fs + 'px Outfit, system-ui, sans-serif';
     }
     ctx.textAlign = 'center';
     ctx.fillText(big, cxN, 583);
     ctx.fillStyle = '#9fb3c8';
-    ctx.font = '700 44px system-ui, sans-serif';
+    ctx.font = '700 44px Outfit, system-ui, sans-serif';
     ctx.fillText((d.esRally ? d.lRally : d.lRacha) + ' · ' + (d.lMeta || ''),
       cxN, 670);
     // estado del tiro: FUERA (rojo) tras un fallo · ¡META! (oro) al lograrlo
     if (d.estado === 'fuera' || d.estado === 'logro') {
       ctx.fillStyle = d.estado === 'fuera' ? '#ff7a70' : '#ffd24f';
-      ctx.font = '900 72px system-ui, sans-serif';
+      ctx.font = '900 72px Outfit, system-ui, sans-serif';
       ctx.fillText(d.estado === 'fuera'
         ? (d.lFuera || 'FUERA') : (d.lLogro || '¡META!'), cxN, 772);
     }
@@ -2757,10 +2757,10 @@ function createScoreboardTraining() {
     // pie: «+sesión» junto a la moneda y total ALINEADO con el «Total»
     // horneado (misma baseline 858 y tamaño 50 — encargo del dueño)
     ctx.fillStyle = '#f2c14e';
-    ctx.font = '800 52px system-ui, sans-serif';
+    ctx.font = '800 52px Outfit, system-ui, sans-serif';
     ctx.fillText('+' + (d.sesion | 0), 268, 865);
     ctx.fillStyle = '#f2f4f6';
-    ctx.font = '800 50px system-ui, sans-serif';
+    ctx.font = '800 50px Outfit, system-ui, sans-serif';
     ctx.fillText(String(d.total | 0), 1770, 858);
 
     tex.needsUpdate = true;
@@ -2825,17 +2825,17 @@ export function createTelemPanel() {
     c.textBaseline = 'alphabetic';
     c.textAlign = 'left';
     c.fillStyle = 'rgba(122,224,255,0.85)';
-    c.font = '600 21px system-ui, sans-serif';
+    c.font = '600 21px Outfit, system-ui, sans-serif';
     c.fillText('PRO TRAINING', 24, 40);
     c.textAlign = 'right';
     c.fillStyle = 'rgba(255,255,255,0.55)';
-    c.font = '500 19px system-ui, sans-serif';
+    c.font = '500 19px Outfit, system-ui, sans-serif';
     c.fillText(d.lang === 'en' ? 'LAST SHOT' : 'ÚLTIMO GOLPE', 488, 40);
 
     if (!d.has) {
       c.textAlign = 'center';
       c.fillStyle = 'rgba(255,255,255,0.45)';
-      c.font = '500 26px system-ui, sans-serif';
+      c.font = '500 26px Outfit, system-ui, sans-serif';
       c.fillText(d.lang === 'en' ? 'hit a shot to measure it'
         : 'golpea la bola para medir el tiro', 256, 112);
       tex.needsUpdate = true;
@@ -2845,16 +2845,16 @@ export function createTelemPanel() {
     // fila 1: velocidad + RPM
     c.textAlign = 'left';
     c.fillStyle = '#ffffff';
-    c.font = '700 44px system-ui, sans-serif';
+    c.font = '700 44px Outfit, system-ui, sans-serif';
     c.fillText(String(d.kmh), 24, 96);
     c.fillStyle = 'rgba(255,255,255,0.6)';
-    c.font = '600 20px system-ui, sans-serif';
+    c.font = '600 20px Outfit, system-ui, sans-serif';
     c.fillText('km/h', 24 + (String(d.kmh).length * 26), 96);
     c.fillStyle = '#ffd257';
-    c.font = '700 44px system-ui, sans-serif';
+    c.font = '700 44px Outfit, system-ui, sans-serif';
     c.fillText(String(d.rpm), 190, 96);
     c.fillStyle = 'rgba(255,210,87,0.65)';
-    c.font = '600 20px system-ui, sans-serif';
+    c.font = '600 20px Outfit, system-ui, sans-serif';
     c.fillText('RPM', 190 + (String(d.rpm).length * 26), 96);
 
     // fila 1 derecha: EFECTO (etiqueta + lado del barrido)
@@ -2864,7 +2864,7 @@ export function createTelemPanel() {
       : (d.lang === 'en' ? 'FLAT' : 'LISO');
     c.textAlign = 'right';
     c.fillStyle = 'rgba(255,255,255,0.85)';
-    c.font = '600 24px system-ui, sans-serif';
+    c.font = '600 24px Outfit, system-ui, sans-serif';
     c.fillText(efLab, 470, 92);
     if (d.efecto === 'side') {
       c.fillText(d.lado > 0 ? '\u2192' : '\u2190', 488, 92);
@@ -2876,7 +2876,7 @@ export function createTelemPanel() {
 
     // fila 2: margen sobre la red (cm) + barra de color
     c.textAlign = 'left';
-    c.font = '600 22px system-ui, sans-serif';
+    c.font = '600 22px Outfit, system-ui, sans-serif';
     if (d.touched) {
       c.fillStyle = '#ff6a5f';
       c.fillText(d.lang === 'en' ? 'NET CORD' : 'TOCA LA RED', 24, 152);
@@ -2993,7 +2993,7 @@ export function createScoreboard() {
         sbDibujaMarco(ctx, cxA, cyA, rA, marco);
       }
       ctx.fillStyle = '#f2f4f6';
-      ctx.font = '800 62px system-ui, sans-serif';
+      ctx.font = '800 62px Outfit, system-ui, sans-serif';
       let fs = 62;
       const maxN = izq ? 235 : 288;   // franja del nombre sin rozar líneas
       // r174 · REGLA GENERAL DEL DUEÑO: un nombre largo que no cabe
@@ -3003,14 +3003,14 @@ export function createScoreboard() {
       // primera palabra y nueva medida (suelo 30).
       let muestra = String(nombre || '');
       while (fs > 36 && ctx.measureText(muestra).width > maxN) {
-        fs -= 2; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
+        fs -= 2; ctx.font = '800 ' + fs + 'px Outfit, system-ui, sans-serif';
       }
       if (fs < 50 && muestra.trim().includes(' ')) {
         muestra = muestra.trim().split(/\s+/)[0];
         fs = 62;
-        ctx.font = '800 62px system-ui, sans-serif';
+        ctx.font = '800 62px Outfit, system-ui, sans-serif';
         while (fs > 30 && ctx.measureText(muestra).width > maxN) {
-          fs -= 2; ctx.font = '800 ' + fs + 'px system-ui, sans-serif';
+          fs -= 2; ctx.font = '800 ' + fs + 'px Outfit, system-ui, sans-serif';
         }
       }
       const wn = ctx.measureText(muestra).width;
@@ -3025,7 +3025,7 @@ export function createScoreboard() {
       }
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f2f4f6';
-      ctx.font = '800 172px system-ui, sans-serif';
+      ctx.font = '800 172px Outfit, system-ui, sans-serif';
       ctx.fillText(String(puntos | 0), cxN, 298);
     };
 
@@ -3033,10 +3033,10 @@ export function createScoreboard() {
       // SUPERVIVENCIA: golpeos del rallye a la izquierda, récord a la derecha
       lado(true, d.pName, d.pPais, d.pAvatar, d.pMarco, d.rally);
       ctx.fillStyle = '#c8d2dc';
-      ctx.font = '700 26px system-ui, sans-serif';
+      ctx.font = '700 26px Outfit, system-ui, sans-serif';
       let fs2 = 26;
       while (fs2 > 18 && ctx.measureText(T('sb_rally_hits')).width > 330) {
-        fs2 -= 2; ctx.font = '700 ' + fs2 + 'px system-ui, sans-serif';
+        fs2 -= 2; ctx.font = '700 ' + fs2 + 'px Outfit, system-ui, sans-serif';
       }
       ctx.fillText(T('sb_rally_hits'), 566, 330);
       lado(false, T('sb_record'), '', '', '', d.best);
@@ -3057,16 +3057,16 @@ export function createScoreboard() {
     // ---------- CENTRO: sets (juegos) + TEMPORIZADOR de partida ----------
     ctx.fillStyle = '#ffffff';
     if (surv) {
-      ctx.font = '800 46px system-ui, sans-serif';
+      ctx.font = '800 46px Outfit, system-ui, sans-serif';
       let fS = 46;
       while (fS > 24 && ctx.measureText(T('sb_surv2')).width > 360) {
-        fS -= 2; ctx.font = '800 ' + fS + 'px system-ui, sans-serif';
+        fS -= 2; ctx.font = '800 ' + fS + 'px Outfit, system-ui, sans-serif';
       }
       ctx.fillText(T('sb_surv2'), 980, 146);
     } else if ((d.bestOf | 0) > 1) {
       // mejor de N: «SET x / N» + pucks de juegos ganados (oro jugador,
       // rojo rival) — la serie vive en el centro como pidió el dueño
-      ctx.font = '800 72px system-ui, sans-serif';
+      ctx.font = '800 72px Outfit, system-ui, sans-serif';
       ctx.fillText(T('sb_setof', { n: d.gameNo | 0, m: d.bestOf | 0 }), 980, 138);
       const puck = (x, on, col) => {
         ctx.beginPath(); ctx.arc(x, 164, 9, 0, Math.PI * 2);
@@ -3078,7 +3078,7 @@ export function createScoreboard() {
         puck(1010 + i * 30, i < (d.gamesAi | 0), '#ff6b57');
       }
     } else {
-      ctx.font = '800 72px system-ui, sans-serif';
+      ctx.font = '800 72px Outfit, system-ui, sans-serif';
       // r178 · SET centrado en el centro REAL de su banda del arte
       // (medido: tramo 772..1247 → centro 1009.5, antes quedaba en 980)
       ctx.fillText(T('sb_set1', { n: d.gameNo | 0 }), 1010, 146);
@@ -3093,9 +3093,9 @@ export function createScoreboard() {
     const tTxt = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
     ctx.fillStyle = '#eaf2f8';
     let fT = 76;
-    ctx.font = '700 ' + fT + 'px system-ui, sans-serif';
+    ctx.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
     while (fT > 40 && ctx.measureText(tTxt).width > 172) {
-      fT -= 2; ctx.font = '700 ' + fT + 'px system-ui, sans-serif';
+      fT -= 2; ctx.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
     }
     ctx.fillText(tTxt, 1080, 231 + Math.round(fT * 0.35));
 
@@ -3106,10 +3106,10 @@ export function createScoreboard() {
     let msg = d.message || '';
     if (msg.length > 72) msg = msg.slice(0, 71) + '…';
     let msgFs = 56;
-    ctx.font = `500 ${msgFs}px system-ui, sans-serif`;
+    ctx.font = `500 ${msgFs}px Outfit, system-ui, sans-serif`;
     while (msgFs > 30 && ctx.measureText(msg).width > 1400) {
       msgFs -= 2;
-      ctx.font = `500 ${msgFs}px system-ui, sans-serif`;
+      ctx.font = `500 ${msgFs}px Outfit, system-ui, sans-serif`;
     }
     ctx.fillStyle = '#f2f4f6';
     ctx.fillText(msg, 1009, 391 + Math.round(msgFs * 0.26));
@@ -3118,7 +3118,7 @@ export function createScoreboard() {
     if (typeof d.netPing === 'number' && d.netPing >= 0) {
       const col = d.netPing < 80 ? '#7fb069' : d.netPing < 150 ? '#e8b45a' : '#ff6b57';
       ctx.textAlign = 'right';
-      ctx.font = '700 30px system-ui, sans-serif';
+      ctx.font = '700 30px Outfit, system-ui, sans-serif';
       ctx.fillStyle = col;
       ctx.fillText((d.netPing | 0) + ' ms' + (d.netDeg ? ' ·' : ''), 1172, 102);
       ctx.textAlign = 'center';
@@ -3210,9 +3210,9 @@ export function createCalibPanel() {
     g2.textAlign = 'left';
     g2.textBaseline = 'alphabetic';
     g2.fillStyle = '#e8b45a';
-    g2.font = '900 44px system-ui, sans-serif';
+    g2.font = '900 44px Outfit, system-ui, sans-serif';
     g2.fillText(T('pala_aj_t'), 36, 62);
-    g2.font = '700 22px system-ui, sans-serif';
+    g2.font = '700 22px Outfit, system-ui, sans-serif';
     const nomTxt = T('pala_agarre') + (d.name || 'Natural');
     const nomW = Math.min(360, g2.measureText(nomTxt).width + 34);
     g2.fillStyle = 'rgba(232,180,90,0.14)';
@@ -3233,7 +3233,7 @@ export function createCalibPanel() {
     roundRectPath(g2, 36, 84, 470, 40, 20);
     g2.fill();
     g2.fillStyle = pst ? '#8ce99a' : '#a5d8ff';
-    g2.font = '800 22px system-ui, sans-serif';
+    g2.font = '800 22px Outfit, system-ui, sans-serif';
     g2.fillText(stTxt, 54, 111);
 
     // tabla viva de los 6 grados de libertad
@@ -3259,7 +3259,7 @@ export function createCalibPanel() {
       g2.arc(56, y + 16, 17, 0, Math.PI * 2);
       g2.fill();
       g2.fillStyle = '#10131a';
-      g2.font = '900 21px system-ui, sans-serif';
+      g2.font = '900 21px Outfit, system-ui, sans-serif';
       g2.textAlign = 'center';
       g2.fillText(ax, 56, y + 23);
       g2.textAlign = 'left';
@@ -3289,17 +3289,17 @@ export function createCalibPanel() {
       const colX = i < 4 ? 36 : 400;
       const yy = ly + (i % 4) * 30;
       g2.fillStyle = '#e8b45a';
-      g2.font = '800 19px system-ui, sans-serif';
+      g2.font = '800 19px Outfit, system-ui, sans-serif';
       g2.fillText(lines[i][0], colX, yy);
       g2.fillStyle = '#aeb9c5';
-      g2.font = '600 19px system-ui, sans-serif';
+      g2.font = '600 19px Outfit, system-ui, sans-serif';
       g2.fillText(lines[i][1], colX + 188, yy);
     }
 
     // pie: la salida es SIEMPRE limpia (el dueño: nada arrastrado al Hall)
     g2.textAlign = 'center';
     g2.fillStyle = 'rgba(255,255,255,0.55)';
-    g2.font = '700 20px system-ui, sans-serif';
+    g2.font = '700 20px Outfit, system-ui, sans-serif';
     g2.fillText(T('pala_pie'), W / 2, 496);
     g2.textAlign = 'left';
     tex.needsUpdate = true;
@@ -3386,17 +3386,17 @@ export function createFanfareBanner() {
       ctx.shadowColor = win ? 'rgba(255,196,40,0.9)' : 'rgba(0,0,0,0.8)';
       ctx.shadowBlur = 26;
       ctx.fillStyle = win ? '#ffd35c' : '#ff6a5b';
-      ctx.font = '900 128px system-ui, sans-serif';
+      ctx.font = '900 128px Outfit, system-ui, sans-serif';
       ctx.fillText(T(win ? 'fanf_win' : 'fanf_lose'), W / 2, H / 2 - 40);
       ctx.shadowBlur = 0;
       ctx.fillStyle = '#f2f4f6';
-      ctx.font = '800 78px system-ui, sans-serif';
+      ctx.font = '800 78px Outfit, system-ui, sans-serif';
       ctx.fillText(`${pScore} - ${aScore}`, W / 2, H / 2 + 90);
     }
 
     // chip inferior con el marcador final y la revancha (legible sobre el arte)
     const txt = T('fanf_chip', { p: pScore, q: aScore });
-    ctx.font = '800 44px system-ui, sans-serif';
+    ctx.font = '800 44px Outfit, system-ui, sans-serif';
     const tw = ctx.measureText(txt).width;
     const cw = tw + 56, ch = 72;
     const cx = W / 2, cy = H - 58;
@@ -3422,7 +3422,7 @@ export function createFanfareBanner() {
         r: stats.rally || 0,
         p: stats.prec || 0,
       });
-      ctx.font = '700 34px system-ui, sans-serif';
+      ctx.font = '700 34px Outfit, system-ui, sans-serif';
       const sw = ctx.measureText(stTxt).width;
       const scw = sw + 48, sch = 56;
       const scy = cy - ch / 2 - 44;
@@ -3468,7 +3468,7 @@ export function createFanfareBanner() {
           // red (línea superior) + etiqueta corta
           ctx.fillStyle = 'rgba(255,255,255,0.55)';
           ctx.fillRect(gx + 4, gy + 3, 68, 2);
-          ctx.font = '600 13px system-ui, sans-serif';
+          ctx.font = '600 13px Outfit, system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillStyle = '#93a3b5';

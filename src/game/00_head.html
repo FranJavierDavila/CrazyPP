@@ -6,12 +6,24 @@
 <title>CRAZY PING PONG · Meta Quest 3</title>
 <!-- r109 · M3 PWA: manifest + color del tema (instalable, adiós ?v=) -->
 <link rel="manifest" href="manifest.webmanifest" />
+<!-- MJ1c · TIPOGRAFÍA BASE (petición del dueño): Outfit SemiBold en TODOS
+     los textos del juego — preload para que el lienzo la tenga al 1.er frame -->
+<link rel="preload" href="fonts/Outfit-SemiBold.ttf" as="font" type="font/ttf" crossorigin />
 <meta name="theme-color" content="#0b2050" />
 <meta name="description" content="Tenis de mesa arcade en WebXR para Meta Quest 3: partido, entrenamiento, supervivencia y multijugador online P2P." />
 <style>
+  /* MJ1c · FUENTE BASE DEL JUEGO (petición del dueño): Outfit SemiBold.
+     Peso en rango 100-900 para que los 600/700/800 del lienzo resuelvan
+     a ESTA cara (una sola fuente para todo el juego, sin síntesis). */
+  @font-face {
+    font-family: 'Outfit';
+    src: url('fonts/Outfit-SemiBold.ttf') format('truetype');
+    font-weight: 100 900;
+    font-display: swap;
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; overflow: hidden; background: #050810; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e9edf2; }
+  body { font-family: Outfit, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e9edf2; }
   /* r151 · fade-in del canvas: sin portada, el 3D (el salón) aparece cuando
      el boot termina — evita el flash del court en los primeros frames */
   #c { position: fixed; inset: 0; display: block; pointer-events: none;

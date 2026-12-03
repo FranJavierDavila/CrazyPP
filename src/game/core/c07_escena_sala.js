@@ -285,7 +285,7 @@ function bolaTex(tipo) {
       c.beginPath(); c.ellipse(0, -8, 11, 14, 0, 0, Math.PI * 2); c.fill();
       c.fillRect(-2.5, 2, 5, 17);
       c.restore();
-      c.font = '700 17px system-ui, sans-serif';
+      c.font = '700 17px Outfit, system-ui, sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('CRAZY', mx, 158);
     }
@@ -324,7 +324,7 @@ function bolaTex(tipo) {
     c.fillStyle = '#f4f4f4';
     c.beginPath(); c.arc(256, 128, 78, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#141418';
-    c.font = '800 96px system-ui, sans-serif';
+    c.font = '800 96px Outfit, system-ui, sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText('8', 256, 130);
   } else if (tipo === 'ojo') {

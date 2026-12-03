@@ -12,6 +12,14 @@ window.PP_TELEMETRY_ENDPOINT =
   /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
     ? '/api/telemetria'
     : 'https://crazypp-tele.escala3dcorreoia.workers.dev/api/tele';
+/* MJ1c · FUENTE BASE (petición del dueño): arranca la carga de Outfit
+ * SemiBold — el preload del head ya la baja; esto la confirma ante el
+ * FontFaceSet para que el LIENZO la use desde el primer frame en vez de
+ * caer al fallback del sistema. Nunca rompe el boot. */
+try {
+  if (document.fonts && document.fonts.load)
+    document.fonts.load('600 24px Outfit');
+} catch (eFont) { /* */ }
 document.addEventListener('DOMContentLoaded', function () {
   var kb = document.getElementById('kofibtn');
   if (kb) kb.addEventListener('click', function () {

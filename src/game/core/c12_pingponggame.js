@@ -2699,7 +2699,7 @@ export class PingPongGame {
       c.drawImage(img, x + (S - w) / 2, y + (S - h) / 2, w, h);
     } else {
       c.fillStyle = '#f2f4f6';
-      c.font = '800 40px system-ui, sans-serif';
+      c.font = '800 40px Outfit, system-ui, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(lang.toUpperCase(), x + S / 2, y + S / 2 + 4);
@@ -2776,7 +2776,7 @@ export class PingPongGame {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     if (nOn != null) {
-      c.font = '700 26px system-ui, sans-serif';
+      c.font = '700 26px Outfit, system-ui, sans-serif';
       const et = T('mj_online_n', { n: nOn });
       const wEt = c.measureText(et).width;
       c.fillStyle = nOn > 1 ? '#51cf66' : '#8fa0b0';
@@ -2786,7 +2786,7 @@ export class PingPongGame {
       c.fill();
     } else {
       c.fillStyle = '#8fa0b0';
-      c.font = '600 22px system-ui, sans-serif';
+      c.font = '600 22px Outfit, system-ui, sans-serif';
       c.textAlign = 'right';
       c.fillText(T('mj_sin_soc'), x0 + w0, y + 12);
       c.textAlign = 'left';
@@ -2812,12 +2812,12 @@ export class PingPongGame {
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillStyle = '#ffd45e';
-      c.font = '800 27px system-ui, sans-serif';
+      c.font = '800 27px Outfit, system-ui, sans-serif';
       c.fillText(T('hub_multi_espera', { c: this.net.code }) + ' · ' +
         (this.net.visSala === 'pub' ? T('mj_pub_t') : T('mj_pri_t')),
         x0, y + 24);
       c.fillStyle = '#9aa7b4';
-      c.font = '600 21px system-ui, sans-serif';
+      c.font = '600 21px Outfit, system-ui, sans-serif';
       c.fillText(T('mj_waiting'), x0, y + 58);
       const btn1 = this._menuBtn;
       btn1('net:gestiona', x0, y + 78, (w0 - 24) / 2, 56,
@@ -2850,11 +2850,11 @@ export class PingPongGame {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     c.fillStyle = '#e8b45a';
-    c.font = '800 26px system-ui, sans-serif';
+    c.font = '800 26px Outfit, system-ui, sans-serif';
     c.fillText(T('mj_enlinea_t'), xR + 22, y + 40);
     // cabeceras de columna ELO / EXP (alineadas con las filas)
     c.fillStyle = '#8fa0b0';
-    c.font = '800 17px system-ui, sans-serif';
+    c.font = '800 17px Outfit, system-ui, sans-serif';
     c.textAlign = 'right';
     c.fillText(T('mj_col_elo'), xR + 16 + 330, y + 72);
     c.fillText(T('mj_col_xp'), xR + 16 + 440, y + 72);
@@ -2883,7 +2883,7 @@ export class PingPongGame {
     }
     if (!filas.length) {
       c.fillStyle = '#9aa7b4';
-      c.font = '600 23px system-ui, sans-serif';
+      c.font = '600 23px Outfit, system-ui, sans-serif';
       c.textAlign = 'left';
       c.fillText(soc ? T('mj_sin_pub') : T('mj_sin_soc'),
         xR + 30, rowsY0 + 60);
@@ -2929,10 +2929,10 @@ export class PingPongGame {
       const sangre = Math.max(10, (xF - xI) * 0.08);
       const maxw = (xF - xI) - 2 * sangre;
       let f = Math.round(h * 0.30);
-      c.font = `800 ${f}px system-ui, sans-serif`;
+      c.font = `800 ${f}px Outfit, system-ui, sans-serif`;
       while (f > 15 && c.measureText(txt).width > maxw) {
         f -= 2;
-        c.font = `800 ${f}px system-ui, sans-serif`;
+        c.font = `800 ${f}px Outfit, system-ui, sans-serif`;
       }
       if (hovered) { c.shadowColor = 'rgba(8,12,24,0.9)'; c.shadowBlur = 6; }
       c.fillStyle = '#ffffff';
@@ -2988,7 +2988,7 @@ export class PingPongGame {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     c.fillStyle = '#ffffff';
-    c.font = '800 24px system-ui, sans-serif';
+    c.font = '800 24px Outfit, system-ui, sans-serif';
     let nom = String(f.n || T('rs_jugador'));
     if (nom.length > 12) nom = nom.slice(0, 11) + '…';
     if (yoSoy) nom += ' ' + T('mj_tu');
@@ -2997,7 +2997,7 @@ export class PingPongGame {
     // ELO + EXP (columnas fijas alineadas con las cabeceras)
     c.textAlign = 'right';
     c.fillStyle = '#eef3f8';
-    c.font = '800 24px system-ui, sans-serif';
+    c.font = '800 24px Outfit, system-ui, sans-serif';
     c.fillText(String(modo === 'amigos' && f.elo == null ? '—' : (f.elo | 0)),
       x + 330, cy - 8);
     const xpArt = this._icoArt.xp;
@@ -3009,7 +3009,7 @@ export class PingPongGame {
     const esDuel = f.mj === 'duelos';
     if (modo !== 'amigos') {
       c.textAlign = 'left';
-      c.font = '700 18px system-ui, sans-serif';
+      c.font = '700 18px Outfit, system-ui, sans-serif';
       if (f.st === 'sala' && f.vis === 'pub' && f.code) {
         c.fillStyle = esDuel ? '#d6bcfa' : '#8ce99a';
         c.fillText(T(esDuel ? 'mj_duel_t' : 'mj_norm_t') +
@@ -3097,7 +3097,7 @@ export class PingPongGame {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     c.fillStyle = '#e8b45a';
-    c.font = '800 27px system-ui, sans-serif';
+    c.font = '800 27px Outfit, system-ui, sans-serif';
     c.fillText(T('mj_crear_t'), x0, y);
     y += 30;
     this._modeCard(rects, 'mjnorm', x0, y, w0, 150,
@@ -3147,14 +3147,14 @@ export class PingPongGame {
     const centro = pC.x + pC.w / 2;
     const titulo = (txt, col, f) => {
       c.fillStyle = col;
-      c.font = `800 ${f || 44}px system-ui, sans-serif`;
+      c.font = `800 ${f || 44}px Outfit, system-ui, sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(txt, centro, y);
     };
     const nota = (txt, col, f) => {
       c.fillStyle = col;
-      c.font = `600 ${f || 24}px system-ui, sans-serif`;
+      c.font = `600 ${f || 24}px Outfit, system-ui, sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       wrapText(c, txt, centro, y, w0 - 40, 34);
@@ -3221,7 +3221,7 @@ export class PingPongGame {
       if (rsW && rsW.lista.length) {
         const filas = rsW.lista.slice(0, 4);
         c.fillStyle = '#7fb069';
-        c.font = '700 26px system-ui, sans-serif';
+        c.font = '700 26px Outfit, system-ui, sans-serif';
         c.textAlign = 'left';
         c.textBaseline = 'middle';
         c.fillText(T('rs_online', { n: rsW.nOnline }) + ':', x0 + 12, y);
@@ -3238,7 +3238,7 @@ export class PingPongGame {
           const nm104 = String(j.n || 'Jugador');
           const nmT104 = nm104.length > 16 ? nm104.slice(0, 15) + '…' : nm104;
           c.fillStyle = '#e2e8f0';
-          c.font = '600 26px system-ui, sans-serif';
+          c.font = '600 26px Outfit, system-ui, sans-serif';
           c.fillText('● ' + nmT104 + '  ·  ' + stTxt, x0 + 12, fy + 32);
           btn('mjsoc:inv:' + j.pid, x0 + w0 - 336, fy, 336, 64,
             T('rs_invitar'), false, 'green', undefined, 24);
@@ -3294,21 +3294,21 @@ export class PingPongGame {
     // sólo falta la VISIBILIDAD — PÚBLICA se anuncia en «Partidas
     // disponibles» a los conectados; PRIVADA vive sólo para el código.
     c.fillStyle = '#cfd8e0';
-    c.font = '600 28px system-ui, sans-serif';
+    c.font = '600 28px Outfit, system-ui, sans-serif';
     c.fillText((this._mjMode === 'duelos' ? T('mj_duel_t') : T('mj_norm_t')) +
       ' · ' + T('mj_crear_t'), centro, 316);
     c.fillStyle = '#9aa7b4';
-    c.font = '600 23px system-ui, sans-serif';
+    c.font = '600 23px Outfit, system-ui, sans-serif';
     c.fillText(T('mj_vis_pregunta'), centro, 362);
     btn('mjvis:pub', x0, 420, w0, 118, T('mj_vis_pub'), false,
       undefined, undefined, 28);
     c.fillStyle = '#9aa7b4';
-    c.font = '600 20px system-ui, sans-serif';
+    c.font = '600 20px Outfit, system-ui, sans-serif';
     c.fillText(T('mj_vis_pub_sub'), centro, 564);
     btn('mjvis:pri', x0, 600, w0, 118, T('mj_vis_pri'), false,
       undefined, undefined, 28);
     c.fillStyle = '#9aa7b4';
-    c.font = '600 20px system-ui, sans-serif';
+    c.font = '600 20px Outfit, system-ui, sans-serif';
     c.fillText(T('mj_vis_pri_sub'), centro, 744);
     btn('mjsel', x0, 796, w0, 72, T('mj_sel_back'), false,
       undefined, undefined, 26);
@@ -3344,12 +3344,12 @@ export class PingPongGame {
     c.strokeStyle = 'rgba(232,180,90,0.4)';
     c.lineWidth = 3;
     c.stroke();
-    c.font = '700 34px system-ui, sans-serif';
+    c.font = '700 34px Outfit, system-ui, sans-serif';
     c.fillStyle = q ? '#ffffff' : '#8fa0b0';
     const visQ = q.length > 16 ? '…' + q.slice(-15) : q;
     c.fillText(visQ + (q ? '_' : ''), x0 + 28, 308);
     if (!q) {
-      c.font = '600 26px system-ui, sans-serif';
+      c.font = '600 26px Outfit, system-ui, sans-serif';
       c.fillStyle = '#8fa0b0';
       c.fillText(T('mj_busca_hint'), x0 + 28, 308);
     }
@@ -3389,11 +3389,11 @@ export class PingPongGame {
       if (pal && pal.complete && pal.naturalWidth)
         c.drawImage(pal, x0 + 24, rowsY0 + 6, 52, 52);
       c.fillStyle = '#9aa7b4';
-      c.font = '600 26px system-ui, sans-serif';
+      c.font = '600 26px Outfit, system-ui, sans-serif';
       c.fillText(T('mj_buscando'), x0 + 92, rowsY0 + 40);
     } else if (qN && !res.length) {
       c.fillStyle = '#9aa7b4';
-      c.font = '600 26px system-ui, sans-serif';
+      c.font = '600 26px Outfit, system-ui, sans-serif';
       c.fillText(T('mj_sin_busca', { q: q.trim().slice(0, 12) }),
         x0 + 24, rowsY0 + 44);
     }
@@ -3444,7 +3444,7 @@ export class PingPongGame {
       String(a.n || '').localeCompare(String(b.n || '')));
     const nOn = vivos.filter((f) => f.st !== 'off').length;
     c.fillStyle = '#e8b45a';
-    c.font = '700 24px system-ui, sans-serif';
+    c.font = '700 24px Outfit, system-ui, sans-serif';
     c.fillText(vivos.length + (vivos.length ? ' · ' + nOn + ' ✓' : ''),
       x0, 250);
     const rowsY0 = 300;
@@ -3473,7 +3473,7 @@ export class PingPongGame {
     }
     if (!vivos.length) {
       c.fillStyle = '#9aa7b4';
-      c.font = '600 24px system-ui, sans-serif';
+      c.font = '600 24px Outfit, system-ui, sans-serif';
       c.fillText(T('mj_amigos_vacio'), x0 + 26, rowsY0 + 60);
     }
     c.restore();
@@ -3574,7 +3574,7 @@ export class PingPongGame {
     c.shadowColor = hecho ? 'rgba(104,211,145,0.7)' : 'rgba(255,210,87,0.75)';
     c.shadowBlur = 14;
     c.fillStyle = hecho ? '#8ff0b5' : '#ffd257';
-    c.font = '900 42px system-ui, sans-serif';
+    c.font = '900 42px Outfit, system-ui, sans-serif';
     c.fillText(T('daily_btn_t'), x + 152, y + 36);
     c.restore();
     // ESTADO: duelo nuevo listo (con el modo del día) / completado hoy · racha
@@ -3582,14 +3582,14 @@ export class PingPongGame {
       : T('daily_btn_new', { m: (D && D.modoName) || '', n: racha });
     const availW = w - 152 - 120;
     let sub2 = subT;
-    c.font = '700 20px system-ui, sans-serif';
+    c.font = '700 20px Outfit, system-ui, sans-serif';
     while (sub2.length > 2 && c.measureText(sub2).width > availW) sub2 = sub2.slice(0, -1);
     if (sub2 !== subT) sub2 += '…';
     c.fillStyle = '#e9edf2';
     c.fillText(sub2, x + 152, y + 72);
     // LA PROMESA DE RETORNO (el reclamo del dueño): zonas dobles + medianoche
     let zona2 = T('daily_btn_zona');
-    c.font = '600 15px system-ui, sans-serif';
+    c.font = '600 15px Outfit, system-ui, sans-serif';
     while (zona2.length > 2 && c.measureText(zona2).width > availW) zona2 = zona2.slice(0, -1);
     if (zona2 !== T('daily_btn_zona')) zona2 += '…';
     c.fillStyle = 'rgba(214,188,250,0.85)';
@@ -3786,12 +3786,12 @@ export class PingPongGame {
     c.lineWidth = 2;
     c.stroke();
     c.fillStyle = '#ffd257';
-    c.font = '800 27px system-ui, sans-serif';
+    c.font = '800 27px Outfit, system-ui, sans-serif';
     c.fillText(wrLabel(this._wrlChamp), pC.x + pC.w / 2, 304);
 
     // cabecera de columnas — r72 · en ORO (placa de museo, lenguaje nuevo)
     c.fillStyle = '#e8b45a';
-    c.font = '800 23px system-ui, sans-serif';
+    c.font = '800 23px Outfit, system-ui, sans-serif';
     c.textAlign = 'left';
     c.fillText(T('wrl_col_name'), x0 + 96, 372);
     c.textAlign = 'right';
@@ -3820,30 +3820,30 @@ export class PingPongGame {
         c.fillStyle = colMedal[i];
         c.fill();
         c.fillStyle = i === 0 ? '#3a2800' : '#1c2029';
-        c.font = '900 21px system-ui, sans-serif';
+        c.font = '900 21px Outfit, system-ui, sans-serif';
         c.fillText(String(i + 1), x0 + 36, ry + 27);
       } else {
         c.textAlign = 'left';
-        c.font = '700 25px system-ui, sans-serif';
+        c.font = '700 25px Outfit, system-ui, sans-serif';
         c.fillStyle = '#8fa0b8';
         c.fillText(String(i + 1), x0 + 24, ry + 26);
       }
       c.textAlign = 'left';
       const isMe = !!(e && my && e.n.toLowerCase() === my);
-      c.font = (isMe ? '800 ' : '600 ') + '29px system-ui, sans-serif';
+      c.font = (isMe ? '800 ' : '600 ') + '29px Outfit, system-ui, sans-serif';
       c.fillStyle = isMe ? '#ffd257' : (e ? '#f2f4f6' : '#5a6a7d');
       const nm = e ? e.n : '—';
       c.fillText(nm.length > 17 ? nm.slice(0, 16) + '…' : nm, x0 + 94, ry + 26);
       if (isMe) {
         c.fillStyle = '#e8b45a';
-        c.font = '800 18px system-ui, sans-serif';
+        c.font = '800 18px Outfit, system-ui, sans-serif';
         c.fillText(T('wrl_you'), x0 + 430, ry + 27);
       }
       c.textAlign = 'right';
-      c.font = '800 28px system-ui, sans-serif';
+      c.font = '800 28px Outfit, system-ui, sans-serif';
       c.fillStyle = e ? '#9fe088' : '#5a6a7d';
       c.fillText(e ? String(e.p) : '·', x0 + w0 - 210, ry + 26);
-      c.font = '700 23px system-ui, sans-serif';
+      c.font = '700 23px Outfit, system-ui, sans-serif';
       c.fillStyle = e ? '#ffd257' : '#5a6a7d';
       // v2.75: los CAMPEONES (a === '🏆') lucen SU insignia del campeonato
       // en la columna LOGROS; el resto queda exactamente igual.
@@ -3865,7 +3865,7 @@ export class PingPongGame {
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.fillStyle = stCol;
-    c.font = '600 21px system-ui, sans-serif';
+    c.font = '600 21px Outfit, system-ui, sans-serif';
     c.fillText(stTxt, x0 + 14, 1150);
     btn('wrl:refresh', x0 + w0 - 320, 1114, 320, 68, T('wrl_refresh'), false, undefined, undefined, 24);
 
@@ -3874,7 +3874,7 @@ export class PingPongGame {
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillStyle = '#98a6b4';
-      c.font = '600 20px system-ui, sans-serif';
+      c.font = '600 20px Outfit, system-ui, sans-serif';
       c.fillText(T('wrl_need_name'), pC.x + pC.w / 2, 1226);
     }
     c.restore();
@@ -4056,7 +4056,7 @@ export class PingPongGame {
           : style === 'surv' ? '#ffc09a'
           : style === 'gold' ? '#f4ca79' : '#cfe6ff';
       }
-      c.font = `700 ${fsize || 28}px system-ui, sans-serif`;
+      c.font = `700 ${fsize || 28}px Outfit, system-ui, sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       let tx = x + w / 2;
@@ -4093,7 +4093,7 @@ export class PingPongGame {
     // gris azulado más luminoso): los textos pequeños ganan contraste
     const label = (txt, y, size = 28, col = '#c9d3dd', align = 'left') => {
       c.fillStyle = col;
-      c.font = `700 ${size}px system-ui, sans-serif`;
+      c.font = `700 ${size}px Outfit, system-ui, sans-serif`;
       c.textAlign = align;
       c.textBaseline = 'middle';
       c.fillText(txt, align === 'center' ? 512 : 56, y);
@@ -4473,15 +4473,15 @@ export class PingPongGame {
     c.textBaseline = 'alphabetic';
     const avail = w - 134 - 58;
     let fs = 36;
-    c.font = '800 ' + fs + 'px system-ui, sans-serif';
+    c.font = '800 ' + fs + 'px Outfit, system-ui, sans-serif';
     while (fs > 24 && c.measureText(title).width > avail) {
       fs -= 2;
-      c.font = '800 ' + fs + 'px system-ui, sans-serif';
+      c.font = '800 ' + fs + 'px Outfit, system-ui, sans-serif';
     }
     c.fillStyle = '#ffffff';
     c.fillText(title, x + 134, y + h / 2 - 4);
     let sub2 = sub || '';
-    c.font = '600 19px system-ui, sans-serif';
+    c.font = '600 19px Outfit, system-ui, sans-serif';
     if (c.measureText(sub2).width > avail) {
       while (sub2.length > 1 && c.measureText(sub2 + '…').width > avail) {
         sub2 = sub2.slice(0, -1);
@@ -4531,7 +4531,7 @@ export class PingPongGame {
     c.lineWidth = 4; c.strokeStyle = 'rgba(255,255,255,0.92)'; c.stroke();
     // cifra o «!»
     c.fillStyle = '#0b2512';
-    c.font = '900 ' + Math.round(R * 1.15) + 'px system-ui, sans-serif';
+    c.font = '900 ' + Math.round(R * 1.15) + 'px Outfit, system-ui, sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(conInvita ? '!' : String(rs.nOnline), cx, cy + 1);
     c.restore();   // r67 · devuelve el transform del pintado en curso
@@ -4560,13 +4560,13 @@ export class PingPongGame {
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.fillStyle = '#ffd45e';
-    c.font = '800 30px system-ui, sans-serif';
+    c.font = '800 30px Outfit, system-ui, sans-serif';
     const deN104 = String(inv.deN || 'Jugador');
     c.fillText('🎮 ' + T('rs_invita_de', {
       n: deN104.length > 14 ? deN104.slice(0, 13) + '…' : deN104 }),
       x0, y + 38);
     c.fillStyle = '#e8dfc8';
-    c.font = '600 26px system-ui, sans-serif';
+    c.font = '600 26px Outfit, system-ui, sans-serif';
     c.fillText(T('rs_invita_code', { c: inv.code }), x0, y + 86);
     btn('mjsoc:aceptar', x0 + w0 - 640, y + 26, 300, 76, T('rs_unirse'),
       false, 'green', undefined, 26);
@@ -5023,10 +5023,10 @@ export class PingPongGame {
     const maxW = w * (zF - zI) - h * 0.12;   // margen propio a cada lado
     const txt = this._uiCase(T('btn_back'));
     let fV = Math.round(h * 0.30);
-    c.font = `800 ${fV}px system-ui, sans-serif`;
+    c.font = `800 ${fV}px Outfit, system-ui, sans-serif`;
     while (fV > 10 && c.measureText(txt).width > maxW) {
       fV -= 1;
-      c.font = `800 ${fV}px system-ui, sans-serif`;
+      c.font = `800 ${fV}px Outfit, system-ui, sans-serif`;
     }
     c.fillStyle = '#ffffff';
     c.shadowColor = 'rgba(6,20,44,0.55)';    // r165: blanco + sombra navy
@@ -5068,10 +5068,10 @@ export class PingPongGame {
     const maxw = (xF - xI) - 2 * sangre;
     const txt = this._uiCase(T('btn_back'));
     let fV = Math.round(h * 0.30);
-    c.font = `800 ${fV}px system-ui, sans-serif`;
+    c.font = `800 ${fV}px Outfit, system-ui, sans-serif`;
     while (fV > 12 && c.measureText(txt).width > maxw) {
       fV -= 1;
-      c.font = `800 ${fV}px system-ui, sans-serif`;
+      c.font = `800 ${fV}px Outfit, system-ui, sans-serif`;
     }
     c.fillStyle = '#ffffff';
     c.shadowColor = 'rgba(6,20,44,0.55)';
@@ -5159,13 +5159,13 @@ export class PingPongGame {
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillStyle = 'rgba(154,167,180,0.9)';
-      c.font = '600 26px system-ui, sans-serif';
+      c.font = '600 26px Outfit, system-ui, sans-serif';
       c.fillText(T('menu_hint'), lcx, 1180);
     } else {
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillStyle = 'rgba(154,167,180,0.75)';
-      c.font = '600 24px system-ui, sans-serif';
+      c.font = '600 24px Outfit, system-ui, sans-serif';
       c.fillText(T('menu_hint'), pC.x + pC.w / 2, 1348);
     }
     // BANDA DE NAVEGACIÓN COMÚN sobre el bloque central: ATRÁS + título
@@ -5185,7 +5185,7 @@ export class PingPongGame {
         c.textAlign = 'left';
         c.textBaseline = 'middle';
         c.fillStyle = '#ffffff';
-        c.font = '800 32px system-ui, sans-serif';
+        c.font = '800 32px Outfit, system-ui, sans-serif';
         c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
       }
       rects.push({ x: bx - 6, y: by - 4, w: (vw || bw) + 12, h: bh + 8,
@@ -5218,7 +5218,7 @@ export class PingPongGame {
           tit = a ? T(a.ik) : tit;
         }
         c.fillStyle = '#ffffff';
-        c.font = '900 54px system-ui, sans-serif';
+        c.font = '900 54px Outfit, system-ui, sans-serif';
         // r187 · la reserva 330 guardaba sitio a las PALAS DE IDIOMA que
         // r179 retiró de la concha: liberado a 150 (el título completo de
         // «CÓDIGO DE LA SALA DE TU AMIGO» ya no se corta en «…TU AMIG»)
@@ -5228,7 +5228,7 @@ export class PingPongGame {
         // en «…TU AMIG…» con el suelo antiguo (informe del dueño)
         while (fT > 24 && c.measureText(tit).width > limD - (tx + 128)) {
           fT -= 2;
-          c.font = `900 ${fT}px system-ui, sans-serif`;
+          c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
         }
         // r187 · el recorte SOLO cuando la fuente ya llegó al suelo:
         // antes cortaba «TU AMIGO» → «TU AMIG» con la fuente a 52 px
@@ -5337,11 +5337,11 @@ export class PingPongGame {
         c.textBaseline = 'alphabetic';
         c.fillStyle = hovered ? '#ffffff' : 'rgba(255,255,255,0.97)';
         let f1 = 42;
-        c.font = `800 ${f1}px system-ui, sans-serif`;
+        c.font = `800 ${f1}px Outfit, system-ui, sans-serif`;
         let lab = t.etiqueta || T(t.etiquetaKey);
         while (c.measureText(lab).width > maxw && f1 > 22) {
           f1 -= 2;
-          c.font = `800 ${f1}px system-ui, sans-serif`;
+          c.font = `800 ${f1}px Outfit, system-ui, sans-serif`;
         }
         c.fillText(lab, tx, y + hAuto * 0.42);
         // r70 · la tarjeta viva trae su sub (campeonatos, divisiones)
@@ -5349,11 +5349,11 @@ export class PingPongGame {
           ? t.sub : (subs && subs[t.id.replace('page:', '')]);
         if (sub) {
           let f2 = 23;
-          c.font = `600 ${f2}px system-ui, sans-serif`;
+          c.font = `600 ${f2}px Outfit, system-ui, sans-serif`;
           let sub2 = String(sub);
           while (c.measureText(sub2).width > maxw && f2 > 14) {
             f2 -= 2;
-            c.font = `600 ${f2}px system-ui, sans-serif`;
+            c.font = `600 ${f2}px Outfit, system-ui, sans-serif`;
           }
           while (c.measureText(sub2).width > maxw && sub2.length > 2) {
             sub2 = sub2.slice(0, -1);
@@ -5690,7 +5690,7 @@ export class PingPongGame {
         c.arcTo(px2, py2, px2 + pw2, py2, r2);
         c.closePath();
       };
-      c.font = '900 56px system-ui, sans-serif';
+      c.font = '900 56px Outfit, system-ui, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       const tw = c.measureText(tit).width;
@@ -5737,7 +5737,7 @@ export class PingPongGame {
       c.fillText(tit, cx2, cy2 + 2);
       c.shadowBlur = 0;
       c.textAlign = 'left';
-      c.font = '800 34px system-ui, sans-serif';
+      c.font = '800 34px Outfit, system-ui, sans-serif';
     }
     // capas pre-compuestas (logo, palas — el arte del dueño a su rect).
     // r164 · las capas con VAIVÉN no se pintan aquí: viven en su malla 3D
@@ -5781,12 +5781,12 @@ export class PingPongGame {
         if (!lbl2) continue;
         const kE2 = b.w / 520;
         const f2 = Math.min((b.f || 48) * kE2, 32 * kE2);
-        c.font = '800 ' + f2 + 'px system-ui, sans-serif';
+        c.font = '800 ' + f2 + 'px Outfit, system-ui, sans-serif';
         const txI2 = Math.round((b.tx || 150) * kE2);
         mn = Math.min(mn,
           (txI2 + b.w - 30) / 2 - c.measureText(lbl2).width / 2);
       }
-      c.font = '800 34px system-ui, sans-serif';   // restaura la del resto
+      c.font = '800 34px Outfit, system-ui, sans-serif';   // restaura la del resto
       // r177 · alineaMin (dato de la cartela): la x común no puede caer
       // SOBRE los iconos del arte (en Jugar el rótulo más largo centrado
       // empezaba a 190 y pisaba el icono) — el dueño pide alineado a la
@@ -5826,11 +5826,11 @@ export class PingPongGame {
           ? Math.max(120, b.w - izdaX - 32) : txMax;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.font = '800 ' + fUI + 'px system-ui, sans-serif';
+        c.font = '800 ' + fUI + 'px Outfit, system-ui, sans-serif';
         const show = this._uiCase(lbl);
         while (fUI > 16 && c.measureText(show).width > techo) {
           fUI -= 2;
-          c.font = '800 ' + fUI + 'px system-ui, sans-serif';
+          c.font = '800 ' + fUI + 'px Outfit, system-ui, sans-serif';
         }
         // r165 · TEXTO SIEMPRE BLANCO (dueño: «cuando se seleccione que
         // el texto no cambie de color») — la sombra navy da la lectura
@@ -5849,7 +5849,7 @@ export class PingPongGame {
             b.y + b.h / 2 + 2);
         }
         c.shadowBlur = 0;
-        c.font = '800 34px system-ui, sans-serif';   // restaura la del resto
+        c.font = '800 34px Outfit, system-ui, sans-serif';   // restaura la del resto
         c.textAlign = 'left';
       }
       rects.push(this._mapRect({ x: ox + b.x, y: b.y, w: b.w, h: b.h, id: b.id }));
@@ -5960,7 +5960,7 @@ export class PingPongGame {
       c.fillStyle = 'rgba(255,255,255,0.98)';
       const tit = T('esc_tt_' + div.id);
       let fT = Math.round(56 * s);
-      c.font = '900 ' + fT + 'px system-ui, sans-serif';
+      c.font = '900 ' + fT + 'px Outfit, system-ui, sans-serif';
       // r172 · MAQUETACIÓN PROFESIONAL (informe del dueño: «los textos de
       // los rivales se superponen a los iconos de los escudos de la parte
       // izquierda»): el escudo+laurel del arte ocupa x 115-285 (medido
@@ -5976,12 +5976,12 @@ export class PingPongGame {
       const maxT = (910 - 300) * s;
       while (fT > 24 && c.measureText(tit).width > maxT) {
         fT -= 2;
-        c.font = '900 ' + fT + 'px system-ui, sans-serif';
+        c.font = '900 ' + fT + 'px Outfit, system-ui, sans-serif';
       }
       c.fillText(tit, bx + 300 * s, by + 88 * s);
       const maxL = (910 - 300) * s;
       let fL = Math.round(27 * s);
-      c.font = '700 ' + fL + 'px system-ui, sans-serif';
+      c.font = '700 ' + fL + 'px Outfit, system-ui, sans-serif';
       // un rebaje común: la línea más larga manda (mismo tamaño las 3)
       const lineas = [1, 2, 3].map((n, j) => {
         const r = div.rivales[j];
@@ -5989,7 +5989,7 @@ export class PingPongGame {
       });
       while (fL > 18 && Math.max(...lineas.map((l2) => c.measureText(l2).width)) > maxL) {
         fL -= 2;
-        c.font = '700 ' + fL + 'px system-ui, sans-serif';
+        c.font = '700 ' + fL + 'px Outfit, system-ui, sans-serif';
       }
       c.fillStyle = 'rgba(255,244,222,0.94)';
       lineas.forEach((l2, j) => {
@@ -6040,7 +6040,7 @@ export class PingPongGame {
         c.save();
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.font = '900 ' + Math.round(52 * s) + 'px system-ui, sans-serif';
+        c.font = '900 ' + Math.round(52 * s) + 'px Outfit, system-ui, sans-serif';
         c.fillStyle = 'rgba(255,255,255,0.98)';
         c.shadowColor = 'rgba(6,20,44,0.7)';
         c.shadowBlur = 9;
@@ -6055,7 +6055,7 @@ export class PingPongGame {
     c.save();
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = '700 38px system-ui, sans-serif';
+    c.font = '700 38px Outfit, system-ui, sans-serif';
     c.fillStyle = 'rgba(238,244,250,0.95)';
     c.shadowColor = 'rgba(6,20,44,0.7)';
     c.shadowBlur = 8;
@@ -6350,7 +6350,7 @@ export class PingPongGame {
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillStyle = '#ffffff';
-      c.font = '800 34px system-ui, sans-serif';
+      c.font = '800 34px Outfit, system-ui, sans-serif';
       c.fillText(T(p.tituloKey), p.x + (icn ? 106 : 44), py + ph / 2 + 1);
       // punto de presencia (mockup: «● Online») — verde suave, esquina
       c.fillStyle = 'rgba(90,240,140,0.9)';
@@ -6376,22 +6376,22 @@ export class PingPongGame {
       c.textAlign = 'left';
       let f1 = cardDef.heroe ? 72
         : (cardDef.fino ? 34 : (w >= 620 ? 44 : 36));
-      c.font = `800 ${f1}px system-ui, sans-serif`;
+      c.font = `800 ${f1}px Outfit, system-ui, sans-serif`;
       let lab = T(cardDef.etiquetaKey);
       while (c.measureText(lab).width > maxw && f1 > 20) {
         f1 -= 2;
-        c.font = `800 ${f1}px system-ui, sans-serif`;
+        c.font = `800 ${f1}px Outfit, system-ui, sans-serif`;
       }
       if (sub) {
         c.textBaseline = 'alphabetic';
         c.fillStyle = hovered ? '#ffffff' : 'rgba(255,255,255,0.97)';
         c.fillText(lab, tx, y + h * 0.44);
         let f2 = cardDef.heroe ? 34 : 24;
-        c.font = `600 ${f2}px system-ui, sans-serif`;
+        c.font = `600 ${f2}px Outfit, system-ui, sans-serif`;
         let sub2 = sub;
         while (c.measureText(sub2).width > maxw && f2 > 14) {
           f2 -= 2;
-          c.font = `600 ${f2}px system-ui, sans-serif`;
+          c.font = `600 ${f2}px Outfit, system-ui, sans-serif`;
         }
         while (c.measureText(sub2).width > maxw && sub2.length > 2) {
           sub2 = sub2.slice(0, -1);
@@ -6435,7 +6435,7 @@ export class PingPongGame {
         c.textAlign = 'right';
         c.textBaseline = 'alphabetic';
         c.fillStyle = '#ffd257';
-        c.font = '800 22px system-ui, sans-serif';
+        c.font = '800 22px Outfit, system-ui, sans-serif';
         c.fillText('V' + (typeof window !== 'undefined' &&
           window.__PP_VERSION ? window.__PP_VERSION : ''),
           pC.x + pC.w - 24, 200);
@@ -6552,7 +6552,7 @@ export class PingPongGame {
     let y = 300;
     if (per.peer) {
       c.fillStyle = '#b07aff';
-      c.font = '600 26px system-ui, sans-serif';
+      c.font = '600 26px Outfit, system-ui, sans-serif';
       c.textAlign = 'left';
       c.textBaseline = 'alphabetic';
       c.fillText(T('hall_visita'), x0, y + 20);
@@ -6577,12 +6577,12 @@ export class PingPongGame {
       c.textAlign = 'left';
       c.textBaseline = 'alphabetic';
       c.fillStyle = '#ffffff';
-      c.font = '800 32px system-ui, sans-serif';
+      c.font = '800 32px Outfit, system-ui, sans-serif';
       c.fillText(T(v.nameKey), x0 + 112, y + 62);
       let hito = activoH ? T('hall_actual')
         : (libreH ? T('hall_disponible')
           : (this._mesaLockTxt(v.lock) || T('mesa_lock_hint')));
-      c.font = '600 22px system-ui, sans-serif';
+      c.font = '600 22px Outfit, system-ui, sans-serif';
       const maxHito = w0 - 190;
       if (c.measureText(hito).width > maxHito) {
         while (hito.length > 2 &&
@@ -6613,10 +6613,10 @@ export class PingPongGame {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillStyle = '#e8b45a';
-    c.font = '900 56px system-ui, sans-serif';
+    c.font = '900 56px Outfit, system-ui, sans-serif';
     c.fillText(T(cfg.tituloKey), cx, 470);
     c.fillStyle = '#9aa7b4';
-    c.font = '600 30px system-ui, sans-serif';
+    c.font = '600 30px Outfit, system-ui, sans-serif';
     let sub = T(cfg.subKey);
     const sub0 = sub;
     while (c.measureText(sub).width > pC.w - 160 && sub.length > 2) {
@@ -6630,11 +6630,11 @@ export class PingPongGame {
       this._vestCandy(c, x, gy, bw, bh, grad, 30);
       c.fillStyle = hovered ? '#ffffff' : 'rgba(255,255,255,0.97)';
       let f = 46;
-      c.font = `800 ${f}px system-ui, sans-serif`;
+      c.font = `800 ${f}px Outfit, system-ui, sans-serif`;
       let lab = T(key);
       while (c.measureText(lab).width > bw - 56 && f > 24) {
         f -= 2;
-        c.font = `800 ${f}px system-ui, sans-serif`;
+        c.font = `800 ${f}px Outfit, system-ui, sans-serif`;
       }
       while (c.measureText(lab).width > bw - 56 && lab.length > 2) {
         lab = lab.slice(0, -1);
@@ -6650,7 +6650,7 @@ export class PingPongGame {
     repuesta(cx + gapP / 2, cfg.no.id, cfg.no.key,
       ['#5f7183', '#3a4754'], rects.length);
     c.fillStyle = '#9aa7b4';
-    c.font = '600 24px system-ui, sans-serif';
+    c.font = '600 24px Outfit, system-ui, sans-serif';
     c.fillText(T(cfg.hintKey), cx, 900);
     this.menuRects = rects;
     this._menuState = this.rules.state;
@@ -6737,7 +6737,7 @@ export class PingPongGame {
     if (!this.inHall && !this.net.online) {
       btn('homehall', 40, y, 944, 64, T('hall_home_btn'), false, undefined, undefined, 27);
       c.fillStyle = '#9aa7b4';
-      c.font = '500 17px system-ui, sans-serif';
+      c.font = '500 17px Outfit, system-ui, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(T('hall_home_hint'), 512, y + 80);
@@ -6769,7 +6769,7 @@ export class PingPongGame {
     // cierre + ayuda
     btn('close', 56, y + 28, 912, 68, T('close_menu') + ' · B', false, undefined, undefined, 26);
     c.fillStyle = '#9aa7b4';
-    c.font = '500 20px system-ui, sans-serif';
+    c.font = '500 20px Outfit, system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText(T('menu_hint'), 512, y + 124);
@@ -6958,7 +6958,7 @@ export class PingPongGame {
       c.save();
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.fillStyle = '#ffd257';
-      c.font = '900 34px system-ui, sans-serif';
+      c.font = '900 34px Outfit, system-ui, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText('✦ ' + T('carrera_crown_msg') + ' ✦', pC.x + pC.w / 2, 1310);
@@ -6992,7 +6992,7 @@ export class PingPongGame {
     let y = 292;
     // división vista (color propio) + estado
     c.fillStyle = divV.col;
-    c.font = '900 36px system-ui, sans-serif';
+    c.font = '900 36px Outfit, system-ui, sans-serif';
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.fillText(T(divV.nameKey) + (esTuDiv ? ' · ' + T('carrera_actual') : ''),
@@ -7022,23 +7022,23 @@ export class PingPongGame {
       }
       c.textAlign = 'left';
       c.fillStyle = '#ffffff';
-      c.font = '800 32px system-ui, sans-serif';
+      c.font = '800 32px Outfit, system-ui, sans-serif';
       c.fillText((__ppLang === 'en' ? r.en : r.es), x0 + 112, y + rh * 0.36);
       const estDef = OPPONENT_STYLES.find((s) => s.id === r.estilo);
       c.fillStyle = 'rgba(255,255,255,0.72)';
-      c.font = '600 22px system-ui, sans-serif';
+      c.font = '600 22px Outfit, system-ui, sans-serif';
       c.fillText(estDef ? (__ppLang === 'en' ? estDef.en : estDef.es)
         : r.estilo, x0 + 112, y + rh * 0.70);
       c.textAlign = 'right';
       if (vencido) {
         const rec = st.rec[r.id] || { w: 1, l: 0 };
         c.fillStyle = '#cfe8bd';
-        c.font = '700 24px system-ui, sans-serif';
+        c.font = '700 24px Outfit, system-ui, sans-serif';
         c.fillText('✓ ' + T('carrera_vencido') + '  ' + rec.w + '-' + rec.l,
           x0 + w0 - 24, y + rh / 2);
       } else {
         c.fillStyle = '#ffd257';
-        c.font = '700 24px system-ui, sans-serif';
+        c.font = '700 24px Outfit, system-ui, sans-serif';
         c.fillText('▶ ' + (estDef ? (__ppLang === 'en' ? estDef.en
           : estDef.es) : ''), x0 + w0 - 24, y + rh / 2);
       }
@@ -7057,14 +7057,14 @@ export class PingPongGame {
     } else if (st.crowned) {
       c.textAlign = 'center';
       c.fillStyle = '#ffd257';
-      c.font = '900 30px system-ui, sans-serif';
+      c.font = '900 30px Outfit, system-ui, sans-serif';
       c.textBaseline = 'middle';
       c.fillText('✦ ' + T('carrera_crown_msg') + ' ✦', pC.x + pC.w / 2,
         y + 40);
     }
     c.textAlign = 'center';
     c.fillStyle = '#9aa7b4';
-    c.font = '500 22px system-ui, sans-serif';
+    c.font = '500 22px Outfit, system-ui, sans-serif';
     c.fillText(T('carrera_hint'), pC.x + pC.w / 2, 1276);
     c.restore();
     this._menuMap = mm0;
@@ -7172,7 +7172,7 @@ export class PingPongGame {
     let y = 300;
     if (!ch) {
       c.fillStyle = '#9aa7b4';
-      c.font = '600 28px system-ui, sans-serif';
+      c.font = '600 28px Outfit, system-ui, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       c.fillText(T('arc_no_data'), centro, y);
@@ -7186,7 +7186,7 @@ export class PingPongGame {
       this._vestMedallion(c, centro, y + 60, 64, 'campeonatos');
       y += 160;
       c.fillStyle = '#c9d4de';
-      c.font = '800 34px system-ui, sans-serif';
+      c.font = '800 34px Outfit, system-ui, sans-serif';
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       const chipTxt = T('champ_locked_chip');
@@ -7201,7 +7201,7 @@ export class PingPongGame {
       const irH = 64;
       this._vestMedallion(c, x0 + 40 + irH, y + 100, irH, 'partido');
       c.fillStyle = hovered ? '#ffffff' : 'rgba(255,255,255,0.97)';
-      c.font = '900 62px system-ui, sans-serif';
+      c.font = '900 62px Outfit, system-ui, sans-serif';
       c.textAlign = 'left';
       c.textBaseline = 'middle';
       c.fillText(T('hub_play'), x0 + 160, y + 100);
@@ -7219,7 +7219,7 @@ export class PingPongGame {
       if (y > 1180) break;
       if (it.row === 'label') {
         c.fillStyle = '#c9d3dd';
-        c.font = '700 26px system-ui, sans-serif';
+        c.font = '700 26px Outfit, system-ui, sans-serif';
         c.textAlign = 'left';
         c.textBaseline = 'middle';
         c.fillText(it.text, x0 + 8, y + 16);
@@ -7239,14 +7239,14 @@ export class PingPongGame {
         y += (it.h || 74) + 14;
       } else if (it.row === 'center') {
         c.fillStyle = it.color || '#ffd98a';
-        c.font = '700 26px system-ui, sans-serif';
+        c.font = '700 26px Outfit, system-ui, sans-serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText(it.text || '', centro, y + 18);
         y += 52;
       } else if (it.row === 'locked' || it.row === 'locked2') {
         c.fillStyle = '#98a6b4';
-        c.font = '600 24px system-ui, sans-serif';
+        c.font = '600 24px Outfit, system-ui, sans-serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText(it.text, centro, y + 16);
@@ -7410,10 +7410,10 @@ export class PingPongGame {
     const etq = (txt, tx, ty, maxw, f0, fw, col, align) => {
       c.fillStyle = col || 'rgba(255,255,255,0.97)';
       let f = f0;
-      c.font = `${fw} ${f}px system-ui, sans-serif`;
+      c.font = `${fw} ${f}px Outfit, system-ui, sans-serif`;
       while (f > 15 && c.measureText(String(txt)).width > maxw) {
         f -= 2;
-        c.font = `${fw} ${f}px system-ui, sans-serif`;
+        c.font = `${fw} ${f}px Outfit, system-ui, sans-serif`;
       }
       c.textAlign = align || 'left';
       c.textBaseline = 'alphabetic';
@@ -7544,7 +7544,7 @@ export class PingPongGame {
             c.stroke();
           }
           c.fillStyle = '#f2f4f6';
-          c.font = `800 ${Math.round(cellH * 0.42)}px system-ui, sans-serif`;
+          c.font = `800 ${Math.round(cellH * 0.42)}px Outfit, system-ui, sans-serif`;
           c.textAlign = 'center';
           c.textBaseline = 'middle';
           c.fillText(it.chars[i], bx + cellW / 2, by + cellH / 2 + 1);
@@ -7632,14 +7632,14 @@ export class PingPongGame {
             c.arc(txI + 9, by + cellH * 0.72, 8, 0, Math.PI * 2);
             c.fill();
             c.fillStyle = '#8a6a12';
-            c.font = '800 10px system-ui, sans-serif';
+            c.font = '800 10px Outfit, system-ui, sans-serif';
             c.textAlign = 'center';
             c.textBaseline = 'middle';
             c.fillText('C', txI + 9, by + cellH * 0.72 + 0.5);
             c.textAlign = 'left';
             c.textBaseline = 'alphabetic';
             c.font = '800 ' + Math.max(12, (it.fs || 21) - 7) +
-              'px system-ui, sans-serif';
+              'px Outfit, system-ui, sans-serif';
             c.fillStyle = '#ffd257';
             c.fillText(String(cl.precio), txI + 21, by + cellH * 0.72 + 5);
           } else {
@@ -7660,7 +7660,7 @@ export class PingPongGame {
           }
           if (cl.comprado) {
             c.fillStyle = 'rgba(140,233,154,0.85)';
-            c.font = '800 12px system-ui, sans-serif';
+            c.font = '800 12px Outfit, system-ui, sans-serif';
             c.textAlign = 'right';
             c.fillText(T('own_comprado'), bx + cellW - 12,
               by + cellH * 0.36);
@@ -7692,7 +7692,7 @@ export class PingPongGame {
         else c.rect(tx, y + 10, zw - 12, h - 20);
         c.fill();
         c.fillStyle = '#f2f4f6';
-        c.font = '800 30px system-ui, sans-serif';
+        c.font = '800 30px Outfit, system-ui, sans-serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText(it.izq.et || '‹', tx + (zw - 12) / 2, y + h / 2);
@@ -7721,7 +7721,7 @@ export class PingPongGame {
         else c.rect(gx + gw - dw - 12, y + 10, dw, h - 20);
         c.fill();
         c.fillStyle = '#ffc09a';
-        c.font = '800 24px system-ui, sans-serif';
+        c.font = '800 24px Outfit, system-ui, sans-serif';
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.fillText('✕', gx + gw - dw / 2 - 12, y + h / 2);
@@ -8966,7 +8966,7 @@ export class PingPongGame {
     c2.stroke();
     c2.fillStyle = '#ffffff';
     // r99 · texto ALGO MÁS PEQUEÑO (96 px, era 118) para el decal plano
-    c2.font = '800 96px system-ui, sans-serif';
+    c2.font = '800 96px Outfit, system-ui, sans-serif';
     c2.textAlign = 'center';
     c2.textBaseline = 'middle';
     c2.fillText(cm + ' cm · ' + zona, cv.width / 2, cv.height / 2 + 4);
@@ -9215,7 +9215,7 @@ export class PingPongGame {
       ? { w: 1024, techo: 60, env: 860 }
       : { w: CONFIG_MENUS.lienzo.ancho, techo: 226, env: 2200 };
     // envoltura a 2 líneas máx.
-    c.font = '600 21px system-ui, sans-serif';
+    c.font = '600 21px Outfit, system-ui, sans-serif';
     const words = String(txt).split(' ');
     const lines = [];
     let lin = '';
@@ -9290,7 +9290,7 @@ export class PingPongGame {
       c.stroke();
     }
     c.fillStyle = '#0e1219';
-    c.font = '600 21px system-ui, sans-serif';
+    c.font = '600 21px Outfit, system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     lines.forEach((l, i) => c.fillText(l, cx, yBox + 18 + i * 28));
@@ -11613,34 +11613,34 @@ export class PingPongGame {
     c.arc(x0 + 110, 930, 70, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#ffffff'; c.beginPath();
     c.arc(x0 + 110, 930, 50, 0, Math.PI * 2); c.fill();
-    c.fillStyle = rg.col; c.font = '800 58px system-ui, sans-serif';
+    c.fillStyle = rg.col; c.font = '800 58px Outfit, system-ui, sans-serif';
     c.textAlign = 'center'; c.fillText('★', x0 + 110, 950);
     c.textAlign = 'left';
-    c.fillStyle = '#9aa7b4'; c.font = '600 26px system-ui, sans-serif';
+    c.fillStyle = '#9aa7b4'; c.font = '600 26px Outfit, system-ui, sans-serif';
     c.fillText(T('perfil_rango'), x0 + 205, 902);
-    c.fillStyle = '#ffd257'; c.font = '800 46px system-ui, sans-serif';
+    c.fillStyle = '#ffd257'; c.font = '800 46px Outfit, system-ui, sans-serif';
     c.fillText(__ppLang === 'en' ? rg.en : rg.es, x0 + 205, 952);
-    c.fillStyle = '#6b7a8a'; c.font = '600 20px system-ui, sans-serif';
+    c.fillStyle = '#6b7a8a'; c.font = '600 20px Outfit, system-ui, sans-serif';
     c.fillText('ELO ' + Math.round(d.elo || 1000), x0 + 205, 988);
     // ── editar perfil (lápiz + texto) abajo-izquierda
     btn('page:perfil_edit', x0 + 30, 1060, 500, 118,
       T('perfil_editar'), false, undefined, undefined, 32);
-    c.fillStyle = '#cfe6ff'; c.font = '700 30px system-ui, sans-serif';
+    c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
     c.fillText('✎', x0 + 68, 1119);
     // ── panel 1 · bandera + nombre + monedas (ARTE pila de monedas)
     panel(RX, 280, RW, 140);
     this._banderaDibuja(c, RX + 30, 325, 76, 50, pf.pais);
     c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     let fsN = 54;
-    c.font = `900 ${fsN}px system-ui, sans-serif`;
+    c.font = `900 ${fsN}px Outfit, system-ui, sans-serif`;
     while (fsN > 30 && c.measureText(nm).width > RW - 320) {
       fsN -= 4;
-      c.font = `900 ${fsN}px system-ui, sans-serif`;
+      c.font = `900 ${fsN}px Outfit, system-ui, sans-serif`;
     }
     c.fillText(nm, RX + 140, 368);
     // r178 · la cifra CENTRADA verticalmente con el icono (petición del
     // dueño) y el ARTE de monedas algo mayor (60 → 76)
-    c.fillStyle = '#f5c842'; c.font = '800 28px system-ui, sans-serif';
+    c.fillStyle = '#f5c842'; c.font = '800 28px Outfit, system-ui, sans-serif';
     c.textBaseline = 'middle';
     c.textAlign = 'right';
     c.fillText(String(d.monedas | 0), RX + RW - 112, 350);
@@ -11648,14 +11648,14 @@ export class PingPongGame {
     if (!arte('monedas', RX + RW - 60, 350, 76)) {
       c.fillStyle = '#f5c842'; c.beginPath();
       c.arc(RX + RW - 60, 350, 19, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#10131a'; c.font = '800 20px system-ui, sans-serif';
+      c.fillStyle = '#10131a'; c.font = '800 20px Outfit, system-ui, sans-serif';
       c.textAlign = 'center'; c.fillText('m', RX + RW - 60, 357);
       c.textAlign = 'right';
     }
     // ── panel 2 · nivel + barra XP cian + cifra + estrella XP (ARTE)
     panel(RX, 440, RW, 200);
     c.textAlign = 'left';
-    c.fillStyle = '#ffd257'; c.font = '800 34px system-ui, sans-serif';
+    c.fillStyle = '#ffd257'; c.font = '800 34px Outfit, system-ui, sans-serif';
     c.fillText(T('perfil_nivel') + ' ' + nv, RX + 30, 498);
     this._vestRR(c, RX + 30, 530, RW - 60, 26, 13);
     c.fillStyle = 'rgba(255,255,255,0.14)'; c.fill();
@@ -11666,7 +11666,7 @@ export class PingPongGame {
       c.fillStyle = '#35c8ff'; c.fill();
       c.restore();
     }
-    c.fillStyle = '#7dd7ff'; c.font = '700 24px system-ui, sans-serif';
+    c.fillStyle = '#7dd7ff'; c.font = '700 24px Outfit, system-ui, sans-serif';
     c.textAlign = 'right';
     c.fillText(T('perfil_xp_txt', { a: Math.max(0, xp - a1) | 0, b: a2 }),
       RX + RW - 100, 620);
@@ -11686,10 +11686,10 @@ export class PingPongGame {
       const sx = RX + i * (cw + 20);
       panel(sx, 660, cw, 140);
       if (!arte(s[0], sx + 52, 730, 64)) s[1](c, sx + 52, 730);
-      c.fillStyle = '#ffffff'; c.font = '900 42px system-ui, sans-serif';
+      c.fillStyle = '#ffffff'; c.font = '900 42px Outfit, system-ui, sans-serif';
       c.textAlign = 'left';
       c.fillText(s[3], sx + 95, 742);
-      c.fillStyle = '#9aa7b4'; c.font = '600 21px system-ui, sans-serif';
+      c.fillStyle = '#9aa7b4'; c.font = '600 21px Outfit, system-ui, sans-serif';
       c.fillText(s[2], sx + 95, 780);
     });
     // ── panel LOGROS (DINÁMICO r178, dueño: «zona dinámica: sólo muestra
@@ -11703,11 +11703,11 @@ export class PingPongGame {
     const sc = Math.min(this._achScroll || 0, Math.max(0, filasT - 2));
     panel(RX, 820, RW, 480);
     if (!arte('logros', RX + 58, 868, 56)) {
-      c.fillStyle = '#f5c842'; c.font = '700 40px system-ui, sans-serif';
+      c.fillStyle = '#f5c842'; c.font = '700 40px Outfit, system-ui, sans-serif';
       c.textAlign = 'center'; c.fillText('🏆', RX + 58, 882);
       c.textAlign = 'left';
     }
-    c.fillStyle = '#ffffff'; c.font = '800 34px system-ui, sans-serif';
+    c.fillStyle = '#ffffff'; c.font = '800 34px Outfit, system-ui, sans-serif';
     c.textAlign = 'left';
     c.fillText(T('wrl_col_logros'), RX + 100, 880);
     c.strokeStyle = 'rgba(53,196,255,0.75)'; c.lineWidth = 2;
@@ -11742,7 +11742,7 @@ export class PingPongGame {
       c.beginPath(); c.arc(bx, by, 58, 0, Math.PI * 2); c.fill();
       c.beginPath(); c.arc(bx, by, 58, 0, Math.PI * 2); c.stroke();
       c.fillStyle = '#f5c842';
-      c.font = '700 46px system-ui, sans-serif'; c.textAlign = 'center';
+      c.font = '700 46px Outfit, system-ui, sans-serif'; c.textAlign = 'center';
       c.fillText(a.emoji, bx, by + 16);
     });
     c.textAlign = 'left';
@@ -11781,7 +11781,7 @@ export class PingPongGame {
       btn('pname', x0, y, W, 82, T('opts_name', { v: ppPlayerName() || T('no_name') }),
         false, undefined, undefined, 28);
       y += 116;
-      c.fillStyle = '#9aa7b4'; c.font = '600 21px system-ui, sans-serif';
+      c.fillStyle = '#9aa7b4'; c.font = '600 21px Outfit, system-ui, sans-serif';
       c.textAlign = 'left';
       c.fillText(T('perfil_datos_hint'), x0, y);
     } else if (tab === 'pais') {
@@ -11794,7 +11794,7 @@ export class PingPongGame {
         btn('ppais:' + id, cx, cy, 122, 72, '', act, undefined, undefined, 16);
         this._banderaDibuja(c, cx + 18, cy + 9, 62, 38, id);
         c.fillStyle = act ? '#10131a' : '#9aa7b4';
-        c.font = '700 15px system-ui, sans-serif'; c.textAlign = 'center';
+        c.font = '700 15px Outfit, system-ui, sans-serif'; c.textAlign = 'center';
         c.fillText(id || 'INT', cx + 61, cy + 62);
       });
       y += 82 * Math.ceil(items.length / 10);
@@ -11866,16 +11866,16 @@ export class PingPongGame {
           // r180 · marca de agua «COMPRADO» sobre el poseído sin equipar
           c.save();
           c.translate(ccx, ccy + 38); c.rotate(-0.12);
-          c.font = '900 30px system-ui, sans-serif'; c.textAlign = 'center';
+          c.font = '900 30px Outfit, system-ui, sans-serif'; c.textAlign = 'center';
           c.fillStyle = 'rgba(140,233,154,0.5)';
           c.fillText(T('own_comprado'), 0, 0);
           c.restore();
         }
         c.fillStyle = act ? '#10131a' : '#cfe6ff';
-        c.font = '700 22px system-ui, sans-serif'; c.textAlign = 'center';
+        c.font = '700 22px Outfit, system-ui, sans-serif'; c.textAlign = 'center';
         c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 228);
         c.fillStyle = libre ? '#8ce99a' : (sinMon ? '#ffa94d' : '#f5c842');
-        c.font = '600 19px system-ui, sans-serif';
+        c.font = '600 19px Outfit, system-ui, sans-serif';
         c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
           : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 246);
       });
@@ -11944,14 +11944,14 @@ export class PingPongGame {
         }
         c.fillStyle = '#ffffff';
         let fNH = 28;
-        c.font = '800 ' + fNH + 'px system-ui, sans-serif';
+        c.font = '800 ' + fNH + 'px Outfit, system-ui, sans-serif';
         while (fNH > 18 && c.measureText(T(hv.nameKey)).width > 252) {
           fNH -= 2;
-          c.font = '800 ' + fNH + 'px system-ui, sans-serif';
+          c.font = '800 ' + fNH + 'px Outfit, system-ui, sans-serif';
         }
         c.textAlign = 'left';
         c.fillText(T(hv.nameKey), hx + 336, hy + 74);
-        c.font = '700 18px system-ui, sans-serif';
+        c.font = '700 18px Outfit, system-ui, sans-serif';
         if (actH) c.fillStyle = '#f5c842';
         else if (libreH) c.fillStyle = '#8ce99a';
         else c.fillStyle = '#9aa7b4';
@@ -11973,7 +11973,7 @@ export class PingPongGame {
         });
         if (hv.musica) {
           c.fillStyle = '#9aa7b4';
-          c.font = '600 18px system-ui, sans-serif';
+          c.font = '600 18px Outfit, system-ui, sans-serif';
           c.fillText('♪ ' + T('hall_musica'), hx + 336, hy + 168);
         }
       });
@@ -11992,11 +11992,11 @@ export class PingPongGame {
         this._resetArm ? T('reset_arm') : T('reset_btn'),
         false, this._resetArm ? 'surv' : undefined, undefined, 26);
       y += 112;
-      c.fillStyle = '#9aa7b4'; c.font = '600 20px system-ui, sans-serif';
+      c.fillStyle = '#9aa7b4'; c.font = '600 20px Outfit, system-ui, sans-serif';
       c.textAlign = 'left';
       c.fillText(T('tele_hint'), x0, y);
       y += 50;
-      c.fillStyle = '#ffd257'; c.font = '800 24px system-ui, sans-serif';
+      c.fillStyle = '#ffd257'; c.font = '800 24px Outfit, system-ui, sans-serif';
       c.fillText(T('perfil_titulo'), x0, y);
       y += 46;
       const _skD = this._mesaSkinDef(this.mesaSkin);
@@ -12012,9 +12012,9 @@ export class PingPongGame {
         T('perfil_estilo', { v: ynD(this.rivStyleOn) }),
       ];
       if (_pidD) lecturasD.push(T('perfil_pid', { v: _pidD }));
-      c.fillStyle = '#c9d3dd'; c.font = '600 21px system-ui, sans-serif';
+      c.fillStyle = '#c9d3dd'; c.font = '600 21px Outfit, system-ui, sans-serif';
       lecturasD.forEach((sD) => { c.fillText(sD, x0, y); y += 42; });
-      c.fillStyle = '#98a6b4'; c.font = '600 19px system-ui, sans-serif';
+      c.fillStyle = '#98a6b4'; c.font = '600 19px Outfit, system-ui, sans-serif';
       c.fillText(T('perfil_datos_hint'), x0, Math.min(y + 14, 1180));
     }
     // confirmación de compra armada (segundo toque sobre el MISMO icono)
@@ -12022,7 +12022,7 @@ export class PingPongGame {
       const def = this._compraArm.tipo === 'avatar'
         ? avatarDe(this._compraArm.id) : marcoDe(this._compraArm.id);
       if (def) {
-        c.fillStyle = '#ffd257'; c.font = '700 21px system-ui, sans-serif';
+        c.fillStyle = '#ffd257'; c.font = '700 21px Outfit, system-ui, sans-serif';
         c.textAlign = 'center';
         c.fillText(T('perfil_compra',
           { v: __ppLang === 'en' ? def.en : def.es, n: def.coste | 0 }), x0 + W / 2, y + 18);
@@ -20416,7 +20416,7 @@ export class PingPongGame {
         c.drawImage(S.img, bx - w / 2, by - h / 2, w, h);
       } else {
         c.fillStyle = '#ffd257';
-        c.font = '900 200px system-ui, sans-serif';
+        c.font = '900 200px Outfit, system-ui, sans-serif';
         c.textAlign = 'center'; c.textBaseline = 'middle';
         c.fillText('🏆', bx, by + 6);
       }
@@ -20424,18 +20424,18 @@ export class PingPongGame {
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillStyle = '#ffd257';
       c.shadowColor = 'rgba(255,196,40,0.85)'; c.shadowBlur = 30;
-      c.font = '900 122px system-ui, sans-serif';
+      c.font = '900 122px Outfit, system-ui, sans-serif';
       c.fillText(T('champdone_big'), W / 2, H * 0.755);
       c.shadowBlur = 0;
       c.fillStyle = '#f2f4f6';
-      c.font = '800 46px system-ui, sans-serif';
+      c.font = '800 46px Outfit, system-ui, sans-serif';
       c.fillText(S.title || T('champdone_sub'), W / 2, H * (S.arcano ? 0.825 : 0.845));
       // r39 · LA REVELACIÓN DEL ARCANO: la coronación libera un superpoder
       // al azar — la línea azul (estética del búho) lo anuncia bajo el título.
       if (S.arcano) {
         c.fillStyle = '#8fdcff';
         c.shadowColor = 'rgba(90,180,255,0.9)'; c.shadowBlur = 22;
-        c.font = '800 37px system-ui, sans-serif';
+        c.font = '800 37px Outfit, system-ui, sans-serif';
         let arTxt = String(S.arcano);
         while (c.measureText(arTxt).width > W - 160 && arTxt.length > 10) {
           arTxt = arTxt.slice(0, arTxt.length - 2);
@@ -20454,15 +20454,15 @@ export class PingPongGame {
           const val = String((S.stats[i] && S.stats[i][1]) || '');
           const cx = 110 + colW * (i + 0.5);
           c.fillStyle = '#9fb2c4';
-          c.font = '600 28px system-ui, sans-serif';
+          c.font = '600 28px Outfit, system-ui, sans-serif';
           c.fillText(lab.toUpperCase(), cx, yLab);
           c.fillStyle = '#ffd257';
-          c.font = '900 44px system-ui, sans-serif';
+          c.font = '900 44px Outfit, system-ui, sans-serif';
           c.fillText(val, cx, yVal);
         }
       } else {
         c.fillStyle = '#9fb2c4';
-        c.font = '600 30px system-ui, sans-serif';
+        c.font = '600 30px Outfit, system-ui, sans-serif';
         c.fillText(S.arcano ? '' : T('champdone_replay'), W / 2, H * 0.912);
       }
       S.tex.needsUpdate = true;
@@ -20598,7 +20598,7 @@ export class PingPongGame {
     persona(W * 0.38, H * 0.42, 26, '#c9d4de');
     persona(W * 0.62, H * 0.42, 26, '#e8b45a');
     c.fillStyle = '#ffd257';
-    c.font = '900 44px system-ui, sans-serif';
+    c.font = '900 44px Outfit, system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText('!', W * 0.5, H * 0.78);
@@ -20742,21 +20742,21 @@ export class PingPongGame {
       // «CRAZY PING PONG PRESENTA» con aire entre letras
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillStyle = 'rgba(238,242,245,0.62)';
-      c.font = '700 27px system-ui, sans-serif';
+      c.font = '700 27px Outfit, system-ui, sans-serif';
       c.fillText(T('champ_telon_presenta').split('').join(' '), W / 2, 108);
       // título del campeonato en SU color (autoajuste, nunca cortado)
       const ttl = String(S.ttl || '').toUpperCase();
       let fs = 58;
-      c.font = '900 ' + fs + 'px system-ui, sans-serif';
+      c.font = '900 ' + fs + 'px Outfit, system-ui, sans-serif';
       while (fs > 26 && c.measureText(ttl).width > W - 200) {
         fs -= 2;
-        c.font = '900 ' + fs + 'px system-ui, sans-serif';
+        c.font = '900 ' + fs + 'px Outfit, system-ui, sans-serif';
       }
       c.fillStyle = colA;
       c.fillText(ttl, W / 2, H / 2 - 46);
       // «Montando el escenario...» con puntos animados
       c.fillStyle = '#eef2f5';
-      c.font = '800 44px system-ui, sans-serif';
+      c.font = '800 44px Outfit, system-ui, sans-serif';
       const pts = '.'.repeat(dots % 4);
       c.fillText(T('champ_telon').replace(/\.+$/, '') + pts, W / 2, H / 2 + 30);
       // la pista: línea fina con red central + BOLA que va y viene
@@ -23559,7 +23559,20 @@ export class PingPongGame {
    * física de red NO se toca (sin startMatch ni reset de bola: el fantasma
    * v2 / el stream v1 siguen vivos detrás del decorado — _hallVisit). */
   enterHall() {
-    if (this.inHall || (this.inAR && this.pstOn)) return;
+    if (this.inHall) return;
+    if (this.inAR && this.pstOn) {
+      // MJ1c · ARREGLO DE LA BOLA FANTASMA (informe del dueño: «al iniciar
+      // me aparece en el medio del hall la bola con sombra como si
+      // estuviese sobre una mesa fantasma que no existe»): en PASSTHROUGH
+      // la estancia virtual no nace (el salón ES la habitación real) y la
+      // guardia retornaba SIN la limpieza v3.6.30 — la bola quedaba en
+      // saque (visible, con su blob BLOC1 sobre el hueco de la mesa
+      // oculta). El contrato «hall sin pala ni bola» también rige aquí:
+      // misma red de seguridad del núcleo, SIN entrar en el estado hall
+      // (ni rig/hallGroup/roomGroup: de eso no hay en passthrough).
+      this._hallResetBall(true);
+      return;
+    }
     const online = !!(this.net && this.net.online);
     if (online && this.rules.state === 'rally') return;
     this.inHall = true;
@@ -24703,6 +24716,16 @@ export class PingPongGame {
       if (this.blob) this.blob.visible = false;
       return;
     }
+    // MJ1c · LA SOMBRA VIVE CON LA BOLA (mismo informe del dueño): si la
+    // malla está oculta (hall, menú, visita online, saque del rival) o
+    // estamos EN LA ESTANCIA, la mancha tampoco existe — BLOC1 la
+    // encendía sobre el hueco de la mesa oculta: bola en saque +
+    // sombra sin mesa = «mesa fantasma». También cura la sombra suelta
+    // que quedaba en el hall web (blob encendido con la bola escondida).
+    if (!this.ballMesh || !this.ballMesh.visible || this.inHall) {
+      if (this.blob && this.blob.visible) this.blob.visible = false;
+      return;
+    }
     // BLOC1 · PARTE 2 — SOMBRA DE CONTACTO DINÁMICA SOBRE LA MESA: la
     // mancha vive SÓLO sobre el tablero (±0.12 m de margen horizontal,
     // 0 ≤ h ≤ 0.65 m con h = ball.y − tableTopY); fuera de ese rango se
@@ -25323,7 +25346,7 @@ export class PingPongGame {
       const marcador = d.esSerie
         ? `${d.gp} - ${d.ga}` : `${d.sp} - ${d.sa}`;
       let fSc = bH * FT.scoreF;
-      c.font = `800 ${fSc}px system-ui, sans-serif`;
+      c.font = `800 ${fSc}px Outfit, system-ui, sans-serif`;
       const halfSc = c.measureText(marcador).width / 2 + 26;
       c.fillStyle = FT.scoreTinta;
       c.shadowColor = 'rgba(0,0,0,0.65)';
@@ -25337,10 +25360,10 @@ export class PingPongGame {
       const maxL = (cSc - halfSc) - (cxL + rAv + 18);
       const maxR = (cxR - rAv - 18) - (cSc + halfSc);
       c.fillStyle = '#ffffff';
-      c.font = `800 ${Math.max(16, this._finAjusta(c, d.pNombre, maxL, nF))}px system-ui, sans-serif`;
+      c.font = `800 ${Math.max(16, this._finAjusta(c, d.pNombre, maxL, nF))}px Outfit, system-ui, sans-serif`;
       c.textAlign = 'left';
       c.fillText(d.pNombre, cxL + rAv + 18, bCy + 1);
-      c.font = `800 ${Math.max(16, this._finAjusta(c, d.rNombre, maxR, nF))}px system-ui, sans-serif`;
+      c.font = `800 ${Math.max(16, this._finAjusta(c, d.rNombre, maxR, nF))}px Outfit, system-ui, sans-serif`;
       c.textAlign = 'right';
       c.fillText(d.rNombre, cxR - rAv - 18, bCy + 1);
       c.textAlign = 'left';
@@ -25366,10 +25389,10 @@ export class PingPongGame {
       const xXp = ax + S * FT.xpFinFx + 22;
       const mx1 = ax + S * FT.miniFx[1];
       const fMon = this._finAjusta(c, `+${d.mon}`, mx1 - 30 - xMon, pF);
-      c.font = `800 ${fMon}px system-ui, sans-serif`;
+      c.font = `800 ${fMon}px Outfit, system-ui, sans-serif`;
       c.fillText(`+${d.mon}`, xMon, mCy + 1);
       const fXp = this._finAjusta(c, `+${d.xp} XP`, mx1 - 30 - xXp, pF);
-      c.font = `800 ${fXp}px system-ui, sans-serif`;
+      c.font = `800 ${fXp}px Outfit, system-ui, sans-serif`;
       c.fillText(`+${d.xp} XP`, xXp, mCy + 1);
       c.shadowBlur = 0;
     }
@@ -25408,10 +25431,10 @@ export class PingPongGame {
   /** Autoajuste de texto (suelo 16): ancho medido, fuente decreciente. */
   _finAjusta(c, txt, maxw, f0) {
     let f = Math.round(f0);
-    c.font = `800 ${f}px system-ui, sans-serif`;
+    c.font = `800 ${f}px Outfit, system-ui, sans-serif`;
     while (f > 16 && c.measureText(txt).width > maxw) {
       f -= 1;
-      c.font = `800 ${f}px system-ui, sans-serif`;
+      c.font = `800 ${f}px Outfit, system-ui, sans-serif`;
     }
     return f;
   }
@@ -25448,11 +25471,11 @@ export class PingPongGame {
     // título (autoajustado dejando sitio a la pala)
     const tit = this._uiCase(T('fin_est_t'));
     let fT = 52;
-    c.font = `800 ${fT}px system-ui, sans-serif`;
+    c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
     const maxTit = wC - 620;
     while (fT > 22 && c.measureText(tit).width > maxTit) {
       fT -= 1;
-      c.font = `800 ${fT}px system-ui, sans-serif`;
+      c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
     }
     c.fillStyle = FT.cartTinta;
     c.textAlign = 'center';
@@ -25498,11 +25521,11 @@ export class PingPongGame {
       }
       c.textAlign = 'left';
       c.fillStyle = FT.cartApag;
-      c.font = `700 ${fLab}px system-ui, sans-serif`;
+      c.font = `700 ${fLab}px Outfit, system-ui, sans-serif`;
       c.fillText(lab, xR + hR + 26, fy + hR / 2 + 1);
       c.textAlign = 'right';
       c.fillStyle = FT.cartTinta;
-      c.font = `800 ${fVal}px system-ui, sans-serif`;
+      c.font = `800 ${fVal}px Outfit, system-ui, sans-serif`;
       c.fillText(val, xR + wR - 44, fy + hR / 2 + 1);
       fy += paso;
     }
@@ -25524,7 +25547,7 @@ export class PingPongGame {
     }
     c.textAlign = 'center';
     c.fillStyle = FT.cartApag;
-    c.font = `700 40px system-ui, sans-serif`;
+    c.font = `700 40px Outfit, system-ui, sans-serif`;
     c.fillText(this._uiCase(T('fin_calor')), zX + zW / 2, zY + zH / 2 + 1);
     // ---- mesa (vista superior, mapa de calor) + FICHAS: el RIVAL en la
     // mitad lejana y YO en mi mitad (la inferior — pedido del dueño),
@@ -25544,7 +25567,7 @@ export class PingPongGame {
       this._marcoDibuja(c, cxA, cy, aR, mc);
       const nTxt = this._uiCase(String(nm || ''));
       const fN = this._finAjusta(c, nTxt, mX - cxA - aR - 130, 46);
-      c.font = `800 ${fN}px system-ui, sans-serif`;
+      c.font = `800 ${fN}px Outfit, system-ui, sans-serif`;
       c.fillStyle = FT.cartTinta;
       const nx = cxA + aR + 26;
       c.fillText(nTxt, nx, cy + 1);
@@ -25580,7 +25603,7 @@ export class PingPongGame {
     c.moveTo(x, y + h / 2);
     c.lineTo(x + w, y + h / 2);
     c.stroke();
-    c.font = '700 28px system-ui, sans-serif';
+    c.font = '700 28px Outfit, system-ui, sans-serif';
     c.fillStyle = 'rgba(255,255,255,0.55)';
     c.textAlign = 'center';
     c.textBaseline = 'middle';

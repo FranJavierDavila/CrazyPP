@@ -78,6 +78,11 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     this._pendI = null;
     this._pendPost = null;
     this._byeHecho = false;
+    // r141/r142 · token de latido (anti-suplantación de pid) PERSISTENTE:
+    // en memoria moría con la recarga y DOS PESTAÑAS del mismo Quest (pid
+    // compartido en pp_pid) se 403-eaban en bucle — la 2ª latía sin token
+    // contra una fila ya tokenizada, para siempre mientras la 1ª latiera
+    try { this._tok = localStorage.getItem('pp_tok') || ''; } catch { /* */ }
     this._lastSt = '';          // último estado anunciado (latido inmediato al cambiar)
     this._onHide = () => { this._bye(true); };
     try {
@@ -163,12 +168,25 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
       pid: this.pid, n: this.nombre(), v: (typeof VERSION !== 'undefined') ? VERSION : '',
       st: e.st, code: e.code || '',
       mj: e.mj || 'normal', vis: e.vis || 'pri',   // r74 · FASE 169
+      tok: this._tok || '',                        // r141 · anti-suplantación
+      // r185 · ficha pública del conectado (cartela multijugador):
+      // país + avatar del MI PERFIL y ELO/XP de ppxr_stats_v1. El worker
+      // los trata como opcionales (builds viejas siguen funcionando).
+      // MJ1 · mc: el MARCO equipado del perfil (tarjetas enmarcadas).
+      pais: this._pais(), av: this._avatar(), mc: this._marco(),
+      elo: this._elo(), xp: this._xp(),
     });
     this._pendBeat = true;
     try {
-      await this._fetch('/presencia', {
+      const r = await this._fetch('/presencia', {
         method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body,
       }, '_pendBeatCtl', 8000);
+      // r141 · el worker devuelve el token del pid (lo genera en el primer
+      // latido): se guarda y se reenvía en latidos, bye y buzón de invitaciones
+      if (r && r.ok && typeof r.tok === 'string' && r.tok) {
+        this._tok = r.tok;
+        try { localStorage.setItem('pp_tok', this._tok); } catch { /* */ }
+      }
       this.on = this.lastErr === '';
     } finally {
       this._pendBeat = false;
@@ -182,7 +200,7 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     this._byeHecho = true;
     const base = this.base();
     if (!base) return;
-    const body = JSON.stringify({ pid: this.pid, bye: 1 });
+    const body = JSON.stringify({ pid: this.pid, bye: 1, tok: this._tok || '' });   // r141
     try {
       if (navigator.sendBeacon) {
         navigator.sendBeacon(base + '/presencia',
@@ -223,7 +241,14 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     try {
       const r = await this._fetch('/presencia?lista=1', null, '_pendNCtl', 7000);
       if (r && r.ok && Array.isArray(r.jugadores)) {
-        this.lista = r.jugadores.filter((j) => j && j.pid && j.pid !== this.pid);
+        // r140 · PRIVACIDAD: el código de una sala PRIVADA no viaja en el
+        // listado público — el diseño r74 dice «PRIVADA vive sólo para
+        // quien tenga el código» y el latido lo publicaba a cualquiera con
+        // sala abierta (basta la pantalla del pulso para copiarlo).
+        this.lista = r.jugadores
+          .filter((j) => j && j.pid && j.pid !== this.pid)
+          .map((j) => (j.st === 'sala' && j.vis !== 'pub')
+            ? { ...j, code: '' } : j);
         const nuevo = Math.max(0, (r.n | 0) - 1);
         if (nuevo !== this.nOnline) { this.nOnline = nuevo; this._avisaUi(); }
         else this.nOnline = nuevo;
@@ -238,8 +263,11 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     if (this._pendI) return;
     this._pendI = true;
     try {
-      const r = await this._fetch('/invita?pid=' + encodeURIComponent(this.pid),
-        null, '_pendICtl', 7000);
+      const r = await this._fetch('/invita?pid=' + encodeURIComponent(this.pid) +
+        '&tok=' + encodeURIComponent(this._tok || ''),
+        { headers: { 'X-Tok': this._tok || '' } },   // r142 · el token TAMBIÉN
+        '_pendICtl', 7000);   // r141 · el buzón exige el token (ya no viaja
+                              // sólo en la URL: los logs de acceso no lo ven)
       if (r && r.ok && Array.isArray(r.invitas)) {
         const antes = this.invitas.length;
         this.invitas = r.invitas.slice(0, 8);
@@ -278,9 +306,24 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
   async aceptar() {
     const inv = this.invitas[0];
     if (!inv || !inv.code) return false;
-    this._borrarBuzon();
     const g = this.game;
     if (!g || !g.net) return false;
+    // r140 · el buzón se consume SÓLO si el join es viable: antes se
+    // borraba ANTES de intentar y el guard de joinRoom (joining/online)
+    // hacía return silencioso — invitación perdida sin feedback (pulsar
+    // UNIRSE estando ya en partida la destrucción para siempre).
+    if (g.net.online || ['joining', 'online', 'waiting', 'creating']
+        .includes(g.net.status)) return false;
+    // r141 · completan el guard (auditoría lobby): peer disponible y código
+    // con formato válido ANTES de destruir el buzón (un join inviable por
+    // otra causa tampoco debe perder la invitación)
+    if (typeof g.net.available === 'function' && !g.net.available()) return false;
+    if (!/^[A-Z0-9]{5}$/.test(String(inv.code).toUpperCase())) return false;
+    // r142 · la tarjeta local muere AUNQUE el DELETE falle (red caída en
+    // pleno aceptar): sin esto, la invitación consumida se re-pintaba al
+    // salir de la partida y permitía re-entrar a una sala ya ocupada
+    this.invitas = [];
+    this._borrarBuzon();
     try {
       // r74 · FASE 169 · la invitación viaja con SU modalidad
       g._mjMode = (inv.mj === 'duelos') ? 'duelos' : 'normal';
@@ -299,8 +342,12 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     try {
       const base = this.base();
       if (!base) return;
-      fetch(base + '/invita?pid=' + encodeURIComponent(this.pid),
-        { method: 'DELETE', mode: 'cors' }).catch(() => { /* */ });
+      // r141 · el DELETE exige el token del latido (como el GET) · r142 ·
+      // también por cabecera X-Tok (los logs de acceso no lo ven)
+      fetch(base + '/invita?pid=' + encodeURIComponent(this.pid) +
+        '&tok=' + encodeURIComponent(this._tok || ''),
+        { method: 'DELETE', mode: 'cors', headers: { 'X-Tok': this._tok || '' } })
+        .catch(() => { /* */ });
     } catch { /* */ }
   }
 
@@ -319,6 +366,105 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
   pideLista() {
     if (!this.on) return;
     this.pollLista().catch(() => { /* */ });
+  }
+
+  /* --------------------- FICHA PÚBLICA (r185) -------------------------
+   * La cartela multijugador muestra de cada conectado su país, avatar,
+   * ELO y experiencia. Los cuatro viajan en el latido y se exponen aquí
+   * para MI fila («(tú)») sin segunda fuente de verdad. Todo con guard:
+   * sin perfil/stats la fila sale con defaults y sin país. */
+  _pais() {
+    try {
+      const p = this.game && this.game._perfil;
+      return (p && typeof p.pais === 'string') ? p.pais.slice(0, 2) : '';
+    } catch { return ''; }
+  }
+  _avatar() {
+    try {
+      const p = this.game && this.game._perfil;
+      return (p && typeof p.avatar === 'string') ? p.avatar.slice(0, 16) : '';
+    } catch { return ''; }
+  }
+  /** MJ1 · MI marco equipado (pp_perfil_v1.marco): viaja en el latido para
+   *  que las tarjetas enmarcadas del multijugador pinten el marco REAL de
+   *  cada conectado (como su avatar y su país) y no un default inventado. */
+  _marco() {
+    try {
+      const p = this.game && this.game._perfil;
+      return (p && typeof p.marco === 'string') ? p.marco.slice(0, 12) : '';
+    } catch { return ''; }
+  }
+  _elo() {
+    try {
+      const s = this.game && this.game.stats && this.game.stats.data;
+      return Math.max(0, ((s && s.elo) | 0) || 0);
+    } catch { return 0; }
+  }
+  _xp() {
+    try {
+      const s = this.game && this.game.stats && this.game.stats.data;
+      return Math.max(0, ((s && s.xp) | 0) || 0);
+    } catch { return 0; }
+  }
+
+  /** MI fila para la lista de conectados (reusa el estado() del latido). */
+  yoFicha() {
+    const e = this.estado();
+    return {
+      pid: this.pid, n: this.nombre(), st: e.st,
+      code: e.code || '', mj: e.mj || 'normal', vis: e.vis || 'pri',
+      pais: this._pais(), av: this._avatar(), mc: this._marco(),
+      elo: this._elo(), xp: this._xp(), hace: 0,
+    };
+  }
+
+  /* ------------------------ AMIGOS (pp_amigos_v1) ---------------------
+   * r185 · lista LOCAL persistente: pid + nombre + avatar + país tomados
+   * de la ficha pública al añadir. Sin grafo en el servidor — «online»
+   * significa que el pid aparece AHORA en el listado de presencia. Tope
+   * 30 por prudencia; tolerante a JSON roto (patrón de la casa). */
+  amigos() {
+    try {
+      const a = JSON.parse(localStorage.getItem('pp_amigos_v1') || '[]');
+      return Array.isArray(a) ? a.filter((f) => f && f.pid).slice(0, 30) : [];
+    } catch { return []; }
+  }
+
+  /** Añade desde una fila del listado (o de la búsqueda). Devuelve
+   *  'ok' | 'ya' | 'llena' | 'yo' | '' (almacén roto). */
+  amigoAdd(ficha) {
+    if (!ficha || !ficha.pid) return '';
+    if (ficha.pid === this.pid) return 'yo';
+    const lista = this.amigos();
+    if (lista.some((f) => f.pid === ficha.pid)) return 'ya';
+    if (lista.length >= 30) return 'llena';
+    lista.push({
+      pid: ficha.pid, n: String(ficha.n || 'Jugador').slice(0, 12),
+      av: String(ficha.av || '').slice(0, 16),
+      pais: String(ficha.pais || '').slice(0, 2),
+      mc: String(ficha.mc || '').slice(0, 12),   // MJ1 · marco equipado
+      // r185 · foto del ELO/XP al añadir: la ficha de amigos muestra
+      // estos valores (y los vivos si el amigo está conectado ahora)
+      elo: Math.max(0, (ficha.elo | 0) || 0),
+      xp: Math.max(0, (ficha.xp | 0) || 0),
+      desde: Date.now(),
+    });
+    try {
+      localStorage.setItem('pp_amigos_v1', JSON.stringify(lista));
+      return 'ok';
+    } catch { return ''; }
+  }
+
+  amigoDel(pid) {
+    try {
+      const lista = this.amigos().filter((f) => f.pid !== pid);
+      localStorage.setItem('pp_amigos_v1', JSON.stringify(lista));
+    } catch { /* */ }
+  }
+
+  /** ¿está online ese pid? (en la lista de presencia actual) */
+  amigoOnline(pid) {
+    return (this.lista || []).some((j) => j && j.pid === pid);
   }
 
   /* ¿hay medallón vivo? (presencia detectada o buzón con algo) */
@@ -365,16 +511,19 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     }
     // r74 · FASE 169 · con el landing MULTI abierto la lista se sondea
     // cada 6 s («partidas disponibles en ese momento»); el resto, igual.
-    if (this._pollNAcc >= ((this.game && this.game.menuPage === 'multi')
-      ? 6 : (this.nOnline > 0 ? 30 : 10))) {
+    // r185 · las páginas nuevas de la cartela (BUSCAR RIVAL, AMIGOS)
+    // también viven del listado: mismo intervalo de 6 s.
+    const pagSocial = this.game && ['multi', 'mjbusca', 'mjamigos']
+      .indexOf(this.game.menuPage) >= 0;
+    if (this._pollNAcc >= (pagSocial ? 6 : (this.nOnline > 0 ? 30 : 10))) {
       this._pollNAcc = 0;
       // intervalo ADAPTATIVO: sin gente detectada se sondea cada 10 s (el
       // medallón aparece pronto); con gente, 30 s basta (el dato no baila).
       // la lista sólo interesa con el submenú multi abierto (sala waiting):
       // el resto del tiempo, número barato.
-      const quieroLista = (this.game && this.game.net &&
-        this.game.net.status === 'waiting') ||
-        (this.game && this.game.menuPage === 'multi');
+      const quieroLista = pagSocial ||
+        (this.game && this.game.net &&
+        this.game.net.status === 'waiting');
       (quieroLista ? this.pollLista() : this.pollNumero()).catch(() => { /* */ });
     }
     if (this._pollIAcc >= 20) {

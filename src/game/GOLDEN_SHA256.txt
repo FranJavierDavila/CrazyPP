@@ -1,3 +1,4 @@
-# SHA256 del game.html que produjo esta división (3.6.209-SDK6, fase 186 · r112 CORRECCIONES DE LA AUDITORÍA r111: 14 hallazgos arreglados — H1-H10/H12 juego · H13-H15 live-service · higiene gemelas QA; golden anterior r110/r111: a627bed1efcac80b…)
-# generado por build_game.py --escribir el 21-11-2026 · batería núcleo 9/9 verde
-8f1b20b760498d158faeaf7743ae9958d01e096d50079476b1f37570b3c5f54b
+# SHA256 del game.html que produjo esta división (3.7.9-MJ1, fase 195 · MJ1 · multijugador según el mockup del dueño: cada jugador online en TARJETA ENMARCADA (placa navy + borde cian) con marco+avatar GRANDES (radio 44, r168), punto de conexión, nombre 800 + bandera + nivel (nivelDe del XP real; estado de sala cuando lo hay), ELO y EXP visibles con insignia XP; landing dos columnas, Buscar Rival con filtro por texto SIN caja contenedora y Amigos SIN caja contenedora; el marco real de cada jugador viaja en el pulso (worker mc: migración + INSERT + SELECT; deploy del worker pendiente de orden); sello actualizado
+# por re-golden_r62.py tras regenerar las muestras SFX reales con el
+# contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
+352975166b107251a8b684419e4801555fbfdea3a42e94bedac73cd126f7ba8e

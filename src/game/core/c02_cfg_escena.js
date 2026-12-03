@@ -1049,9 +1049,9 @@ export const CONFIG_MENUS = {
       // grande»): dist 1,00 → 2,00 m y altoM 0,95 → 1,20 m (+26 %). La
       // fórmula r69 recalcula tangencias y yaws sola; el hit-test vive en
       // el lienzo (uv) y no depende de la distancia.
-      { id: 'L', x: 0, w: 1112, altoM: 1.20, dist: 2.00 },
-      { id: 'C', x: 1112, w: 1472, altoM: 1.20, dist: 2.00 },
-      { id: 'R', x: 2584, w: 1112, altoM: 1.20, dist: 2.00 },
+      { id: 'L', x: 0, w: 948, altoM: 1.20, dist: 2.00 },
+      { id: 'C', x: 948, w: 1800, altoM: 1.20, dist: 2.00 },
+      { id: 'R', x: 2748, w: 948, altoM: 1.20, dist: 2.00 },
     ],
   },
   // r179 · idiomas y sello A FALSE (dueño: «no quiero los iconos de las
@@ -1060,7 +1060,7 @@ export const CONFIG_MENUS = {
   // palas y «V3.6.x»; las banderitas SOBREVIVEN en la def Main.
   cabecera: { logo: true, idiomas: false, cierre: true, sello: false },
   paneles: [
-    { id: 'compite', tituloKey: 'vest_compite', x: 40, y: 250, w: 1032, h: 1100,
+    { id: 'compite', tituloKey: 'vest_compite', x: 40, y: 250, w: 848, h: 1100,
       tarjetas: [
         { id: 'tab:multi', icono: 'multijugador', etiquetaKey: 'hub_multi',
           gradiente: ['#ba58ff', '#7a1fd0'] },
@@ -1071,7 +1071,7 @@ export const CONFIG_MENUS = {
         { id: 'page:perfil', icono: 'usuario', etiquetaKey: 'perfil_title',
           gradiente: ['#1ed8cc', '#0a8892'] },
       ] },
-    { id: 'jugar', tituloKey: 'vest_jugar', x: 1152, y: 250, w: 1392, h: 1100,
+    { id: 'jugar', tituloKey: 'vest_jugar', x: 1008, y: 250, w: 1680, h: 1100,
       tarjetas: [
         // r156 · HUB DE 6 SECCIONES (mock del dueño): JUGAR es la sección
         // héroe naranja y abre la SUBPÁGINA con TODAS las modalidades
@@ -1080,7 +1080,7 @@ export const CONFIG_MENUS = {
         { id: 'page:jugar', icono: 'partido', etiquetaKey: 'hub_jugar',
           gradiente: ['#ff7a18', '#c74a08'], heroe: true },
       ] },
-    { id: 'casa', tituloKey: 'vest_casa', x: 2624, y: 250, w: 1032, h: 1100,
+    { id: 'casa', tituloKey: 'vest_casa', x: 2788, y: 250, w: 848, h: 1100,
       tarjetas: [
         { id: 'page:hallpick', icono: 'vestibulo', etiquetaKey: 'hall_pick_btn',
           gradiente: ['#7c94c4', '#3c5280'] },

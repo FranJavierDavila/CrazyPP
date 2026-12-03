@@ -2776,7 +2776,7 @@ export class PingPongGame {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     if (nOn != null) {
-      c.font = '700 26px Outfit, system-ui, sans-serif';
+      c.font = '700 28px Outfit, system-ui, sans-serif';
       const et = T('mj_online_n', { n: nOn });
       const wEt = c.measureText(et).width;
       c.fillStyle = nOn > 1 ? '#51cf66' : '#8fa0b0';
@@ -2826,18 +2826,18 @@ export class PingPongGame {
         T('btn_cancel_room'), false, undefined, undefined, 22);
       y += 162;
     }
-    // — DOS COLUMNAS (496 + 24 + 712 ≈ 1232 de la panela C) —
-    const wI = 496;
-    const wD = w0 - wI - 24;
-    const xR = x0 + wI + 24;
-    // IZQUIERDA · 4 accesos con el arte del dueño
-    this._mjArtBtn(rects, 'mjbusca', x0, y, wI, 116, T('mj_buscar_t'),
+    // — DOS COLUMNAS (560 + 28 + 1092 = 1680 de la C ensanchada MJ1c) —
+    const wI = 560;
+    const wD = w0 - wI - 28;
+    const xR = x0 + wI + 28;
+    // IZQUIERDA · 4 accesos con el arte del dueño (barras 130 px MJ1c)
+    this._mjArtBtn(rects, 'mjbusca', x0, y, wI, 130, T('mj_buscar_t'),
       'mBuscar');
-    this._mjArtBtn(rects, 'mjcrear', x0, y + 132, wI, 116, T('mj_crear_btn'),
-      'mCrear');
-    this._mjArtBtn(rects, 'net:join', x0, y + 264, wI, 116,
+    this._mjArtBtn(rects, 'mjcrear', x0, y + 146, wI, 130,
+      T('mj_crear_btn'), 'mCrear');
+    this._mjArtBtn(rects, 'net:join', x0, y + 292, wI, 130,
       T('mj_codigo_btn'), 'mCodigo');
-    this._mjArtBtn(rects, 'mjamigos', x0, y + 396, wI, 116,
+    this._mjArtBtn(rects, 'mjamigos', x0, y + 438, wI, 130,
       T('mj_amigos_btn'), 'mAmigos');
     // DERECHA · panel de conectados con scroll (mecánica r178/r180)
     const yMax = 1160;
@@ -2850,17 +2850,21 @@ export class PingPongGame {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     c.fillStyle = '#e8b45a';
-    c.font = '800 26px Outfit, system-ui, sans-serif';
-    c.fillText(T('mj_enlinea_t'), xR + 22, y + 40);
-    // cabeceras de columna ELO / EXP (alineadas con las filas)
+    c.font = '800 30px Outfit, system-ui, sans-serif';
+    c.fillText(T('mj_enlinea_t'), xR + 24, y + 44);
+    // cabeceras de columna ELO / EXP (alineadas con las columnas MJ1c de
+    // las tarjetas: ELO termina en w-250 y el grupo XP centra en w-150)
     c.fillStyle = '#8fa0b0';
-    c.font = '800 17px Outfit, system-ui, sans-serif';
+    c.font = '800 20px Outfit, system-ui, sans-serif';
     c.textAlign = 'right';
-    c.fillText(T('mj_col_elo'), xR + 16 + 330, y + 72);
-    c.fillText(T('mj_col_xp'), xR + 16 + 440, y + 72);
+    const wFil = wD - 32;
+    const cardW = wFil - 224;      // tarjeta + 12 + zona de acciones 212
+    c.fillText(T('mj_col_elo'), xR + 16 + cardW - 250, y + 80);
+    c.textAlign = 'center';
+    c.fillText(T('mj_col_xp'), xR + 16 + cardW - 150, y + 80);
     const filas = this._mjmsFilas();
-    const rowsY0 = y + 84;
-    const rowH = 84, gap = 8, pitch = rowH + gap;
+    const rowsY0 = y + 96;
+    const rowH = 148, gap = 14, pitch = rowH + gap;
     const vis = Math.max(1, Math.floor((yMax - 16 - rowsY0) / pitch));
     this._mjmsScrollMax = Math.max(0, filas.length - vis);
     this._mjmsScroll = Math.min(Math.max(0, this._mjmsScroll || 0),
@@ -2872,7 +2876,7 @@ export class PingPongGame {
     for (let i = this._mjmsScroll;
          i < Math.min(filas.length, this._mjmsScroll + vis); i++) {
       this._mjmsFila(rects, xR + 16, rowsY0 + (i - this._mjmsScroll) * pitch,
-        wD - 40, rowH, filas[i], 'lista');
+        cardW, rowH, filas[i], 'lista');
     }
     c.restore();
     // raíl de scroll arrastrable (r180: fracción vertical al punto)
@@ -2883,7 +2887,7 @@ export class PingPongGame {
     }
     if (!filas.length) {
       c.fillStyle = '#9aa7b4';
-      c.font = '600 23px Outfit, system-ui, sans-serif';
+      c.font = '600 24px Outfit, system-ui, sans-serif';
       c.textAlign = 'left';
       c.fillText(soc ? T('mj_sin_pub') : T('mj_sin_soc'),
         xR + 30, rowsY0 + 60);
@@ -2972,83 +2976,120 @@ export class PingPongGame {
     const hovered = this.menuHover.includes(rects.length) ||
       this.menuHover.includes(rects.length + 1) ||
       this.menuHover.includes(rects.length + 2);
-    // placa de la fila
-    this._vestRR(c, x, y, w, h, 18);
-    c.fillStyle = hovered ? 'rgba(30,42,66,0.85)' : 'rgba(16,24,40,0.72)';
+    // MJ1 · LA TARJETA: región enmarcada (placa navy + borde cian), un
+    // punto MÁS CLARA que el fondo para que se distinga como el mockup
+    c.save();
+    this._vestRR(c, x, y, w, h, 24);
+    c.fillStyle = hovered ? 'rgba(38,62,98,0.92)' : 'rgba(28,48,80,0.85)';
     c.fill();
-    // avatar (arte Avatares/bN.png con respaldo procedural c08) + punto
+    if (hovered) {
+      c.shadowColor = 'rgba(77,171,247,0.55)';
+      c.shadowBlur = 18;
+    }
+    c.strokeStyle = hovered ? '#4dabf7' : 'rgba(77,171,247,0.85)';
+    c.lineWidth = 3;
+    c.stroke();
+    c.restore();
+    // MARCO + AVATAR grandes (identificación del dueño) + punto de conexión
     const avId = f.av || 'pinguino';
-    this._avatarDibuja(c, x + 44, cy, 30, avId);
+    const mcId = (typeof f.mc === 'string' && f.mc) ? f.mc : 'bronce';
+    const rAv = 54;                      // MJ1c · mockup: iconos GRANDES
+    const cxAv = x + 76;
+    this._avatarDibuja(c, cxAv, cy, sbRadioAvatarEnMarco(mcId, rAv), avId);
+    this._marcoDibuja(c, cxAv, cy, rAv, mcId);
     const yoSoy = soc && f.pid === soc.pid;
     const online = yoSoy || (modo === 'amigos' ? !!soc && soc.amigoOnline(f.pid)
       : (f.hace || 0) < 45);
     c.fillStyle = online ? '#51cf66' : '#e03131';
-    c.beginPath(); c.arc(x + 68, cy + 20, 8, 0, Math.PI * 2); c.fill();
-    // nombre (+ «(tú)») + bandera del país en la línea 2
+    c.strokeStyle = 'rgba(8,12,24,0.85)';
+    c.lineWidth = 3;
+    c.beginPath();
+    c.arc(cxAv + 40, cy + 40, 10, 0, Math.PI * 2);
+    c.fill(); c.stroke();
+    // nombre grande (+ «(tú)»)
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     c.fillStyle = '#ffffff';
-    c.font = '800 24px Outfit, system-ui, sans-serif';
+    c.font = '800 34px Outfit, system-ui, sans-serif';
     let nom = String(f.n || T('rs_jugador'));
-    if (nom.length > 12) nom = nom.slice(0, 11) + '…';
+    if (nom.length > 11) nom = nom.slice(0, 10) + '…';
     if (yoSoy) nom += ' ' + T('mj_tu');
-    c.fillText(nom, x + 86, cy - 8);
-    if (f.pais) this._banderaDibuja(c, x + 88, cy + 6, 32, 20, f.pais);
-    // ELO + EXP (columnas fijas alineadas con las cabeceras)
+    c.fillText(nom, x + 148, y + 54);
+    // línea 2: bandera + nivel del XP real (o estado de sala si lo hay)
+    if (f.pais) this._banderaDibuja(c, x + 150, y + 70, 44, 26, f.pais);
+    c.font = '700 24px Outfit, system-ui, sans-serif';
+    const esDuel = f.mj === 'duelos';
+    if (modo !== 'amigos' && f.st === 'sala' && f.vis !== 'pub') {
+      c.fillStyle = '#ffd45e';
+      c.fillText(T('mj_sala_pri'), x + 206, y + 106);
+    } else if (modo !== 'amigos' && f.st === 'juego') {
+      c.fillStyle = '#8fa0b0';
+      c.fillText(T('mj_enjuego'), x + 206, y + 106);
+    } else if (modo !== 'amigos' && f.st === 'sala' && f.vis === 'pub') {
+      c.fillStyle = esDuel ? '#d6bcfa' : '#8ce99a';
+      c.fillText(T(esDuel ? 'mj_modo_duel' : 'mj_modo_norm'),
+        x + 206, y + 106);
+    } else {
+      c.fillStyle = '#8ce99a';
+      c.fillText(T('perfil_nivel') + ' ' + (nivelDe(f.xp || 0) | 0),
+        x + 206, y + 106);
+    }
+    // ELO y EXP GRANDES con holgura (MJ1c · «que la información respire»):
+    // el ELO alinea a dcha en w-250 y el grupo insignia+número se CENTRA
+    // en w-150 — sin solapes; los BOTONES (Entrar/Invitar/★/Quitar) van
+    // FUERA de la tarjeta, a su derecha, alineados por fila (petición del
+    // dueño), así la placa enmarcada sólo lleva identificación + cifras
+    const xEloR = x + w - 250;
+    const cxXp = x + w - 150;
+    const txtElo =
+      String(modo === 'amigos' && f.elo == null ? '—' : (f.elo | 0));
+    const txtXp =
+      String(modo === 'amigos' && f.xp == null ? '—' : (f.xp | 0));
+    if (modo !== 'lista') {
+      c.fillStyle = '#8fa0b0';
+      c.font = '800 18px Outfit, system-ui, sans-serif';
+      c.textAlign = 'right';
+      c.fillText(T('mj_col_elo'), xEloR, y + 40);
+      c.textAlign = 'center';
+      c.fillText(T('mj_col_xp'), cxXp, y + 40);
+    }
     c.textAlign = 'right';
     c.fillStyle = '#eef3f8';
-    c.font = '800 24px Outfit, system-ui, sans-serif';
-    c.fillText(String(modo === 'amigos' && f.elo == null ? '—' : (f.elo | 0)),
-      x + 330, cy - 8);
+    c.font = '800 36px Outfit, system-ui, sans-serif';
+    c.fillText(txtElo, xEloR, y + 88);
+    // grupo insignia+número CENTRADO (insignia 38 + hueco 9 + número) —
+    // la anchura se mide, así el número jamás pisa la insignia
+    c.font = '800 32px Outfit, system-ui, sans-serif';
+    const wXp = c.measureText(txtXp).width;
+    const gL = cxXp - (47 + wXp) / 2;
     const xpArt = this._icoArt.xp;
     if (xpArt && xpArt.complete && xpArt.naturalWidth)
-      c.drawImage(xpArt, x + 352, cy - 30, 24, 24);
-    c.fillText(String(modo === 'amigos' && f.xp == null ? '—' : (f.xp | 0)),
-      x + 440, cy - 8);
-    // línea 2: estado de sala · acciones a la derecha
-    const esDuel = f.mj === 'duelos';
-    if (modo !== 'amigos') {
-      c.textAlign = 'left';
-      c.font = '700 18px Outfit, system-ui, sans-serif';
-      if (f.st === 'sala' && f.vis === 'pub' && f.code) {
-        c.fillStyle = esDuel ? '#d6bcfa' : '#8ce99a';
-        c.fillText(T(esDuel ? 'mj_duel_t' : 'mj_norm_t') +
-          (f.hace ? ' · ' + T('mj_hace', { n: f.hace }) : ''), x + 128, cy + 26);
-      } else if (f.st === 'sala') {
-        c.fillStyle = '#ffd45e';
-        c.fillText(T('mj_sala_pri'), x + 128, cy + 26);
-      } else if (f.st === 'juego') {
-        c.fillStyle = '#8fa0b0';
-        c.fillText(T('mj_enjuego'), x + 128, cy + 26);
-      } else if (!yoSoy) {
-        c.fillStyle = '#8ce99a';
-        c.fillText(T('mj_libre'), x + 128, cy + 26);
-      } else {
-        c.fillStyle = '#8fa0b0';
-        c.fillText(T('mj_libre'), x + 128, cy + 26);
-      }
-    }
-    // ACCIONES — nunca sobre mi propia fila
+      c.drawImage(xpArt, gL, y + 52, 38, 38);
+    c.textAlign = 'left';
+    c.fillText(txtXp, gL + 47, y + 88);
+    // ACCIONES — FUERA de la tarjeta (x+w+12), centradas en la fila y
+    // SIEMPRE alineadas entre filas; nunca sobre mi propia tarjeta
     if (!yoSoy) {
+      const xA = x + w + 12;
       const btn = this._menuBtn;
       if (modo === 'amigos') {
         // r185 · amigo CONECTADO: INVITAR + QUITAR · sin conexión: QUITAR
         const vivoAm = f.st !== 'off' && f.st !== undefined;
         if (vivoAm) {
-          btn('mjinv:' + f.pid, x + w - 226, cy - 26, 108, 52,
-            T('rs_invitar'), false, undefined, undefined, 21);
+          btn('mjinv:' + f.pid, xA, y + 44, 132, 60,
+            T('rs_invitar'), false, undefined, undefined, 25);
         }
-        btn('mjamigos:quit:' + f.pid, x + w - 110, cy - 26, 100, 52,
-          T('mj_amigos_quitar'), false, undefined, undefined, 19);
+        btn('mjamigos:quit:' + f.pid, xA + (vivoAm ? 144 : 0), y + 44, 112,
+          60, T('mj_amigos_quitar'), false, undefined, undefined, 21);
       } else if (f.st === 'sala' && f.vis === 'pub' && f.code) {
         // r140 · el id congela el CÓDIGO (la lista se re-polla cada 6 s)
-        btn('mjsal:' + f.code, x + w - 170, cy - 26, 160, 52,
-          T('mj_entrar'), true, undefined, undefined, 24);
+        btn('mjsal:' + f.code, xA, y + 42, 200, 64,
+          T('mj_entrar'), true, undefined, undefined, 28);
       } else if (f.st !== 'juego') {
-        btn('mjinv:' + f.pid, x + w - 168, cy - 26, 108, 52,
-          T('rs_invitar'), false, undefined, undefined, 21);
-        btn('mjamigos:add:' + f.pid, x + w - 50, cy - 26, 44, 52, '★',
-          false, undefined, undefined, 26);
+        btn('mjinv:' + f.pid, xA, y + 44, 132, 60,
+          T('rs_invitar'), false, undefined, undefined, 25);
+        btn('mjamigos:add:' + f.pid, xA + 144, y + 44, 56, 60, '★',
+          false, undefined, undefined, 28);
       }
     }
   }
@@ -3354,17 +3395,17 @@ export class PingPongGame {
       c.fillText(T('mj_busca_hint'), x0 + 28, 308);
     }
     // — RESULTADOS (scroll r178/r180 con raíl propio mjbs) —
-    const rowsY0 = 440;
-    const yMax = 940;
-    this._vestRR(c, x0, rowsY0 - 44, w0, yMax - rowsY0 + 66, 22);
-    c.fillStyle = 'rgba(8,12,24,0.62)';
-    c.fill();
+    // MJ1 · SIN caja contenedora (el dueño la retira en esta cartela):
+    // las tarjetas enmarcadas flotan directamente sobre el fondo
+    const rowsY0 = 384;
+    const yMax = 962;
     const lista = soc ? (soc.lista || []) : [];
     const qN = q.trim().toLowerCase();
     const res = qN
       ? lista.filter((j) => String(j.n || '').toLowerCase().indexOf(qN) >= 0)
       : lista.slice();
-    const rowH = 84, pitch = rowH + 8;
+    const rowH = 148, pitch = rowH + 14;
+    const cardW = w0 - 32 - 224;   // MJ1c · tarjeta + zona de acciones 212
     const vis = Math.max(1, Math.floor((yMax - rowsY0) / pitch));
     this._mjbsScrollMax = Math.max(0, res.length - vis);
     this._mjbsScroll = Math.min(Math.max(0, this._mjbsScroll || 0),
@@ -3376,7 +3417,7 @@ export class PingPongGame {
     for (let i = this._mjbsScroll;
          i < Math.min(res.length, this._mjbsScroll + vis); i++) {
       this._mjmsFila(rects, x0 + 16, rowsY0 + (i - this._mjbsScroll) * pitch,
-        w0 - 40, rowH, res[i], 'lista');
+        cardW, rowH, res[i], 'lista');
     }
     c.restore();
     if (this._mjbsScrollMax > 0) {
@@ -3444,15 +3485,14 @@ export class PingPongGame {
       String(a.n || '').localeCompare(String(b.n || '')));
     const nOn = vivos.filter((f) => f.st !== 'off').length;
     c.fillStyle = '#e8b45a';
-    c.font = '700 24px Outfit, system-ui, sans-serif';
+    c.font = '700 28px Outfit, system-ui, sans-serif';
     c.fillText(vivos.length + (vivos.length ? ' · ' + nOn + ' ✓' : ''),
       x0, 250);
-    const rowsY0 = 300;
-    const yMax = 1240;
-    this._vestRR(c, x0, rowsY0 - 44, w0, yMax - rowsY0 + 66, 22);
-    c.fillStyle = 'rgba(8,12,24,0.62)';
-    c.fill();
-    const rowH = 84, pitch = rowH + 8;
+    // MJ1 · SIN caja contenedora (ídem Buscar Rival): tarjetas flotando
+    const rowsY0 = 320;
+    const yMax = 1236;
+    const rowH = 148, pitch = rowH + 14;
+    const cardW = w0 - 32 - 280;   // MJ1c · tarjeta + INVITAR+QUITAR 256+12
     const vis = Math.max(1, Math.floor((yMax - rowsY0) / pitch));
     this._mjmaScrollMax = Math.max(0, vivos.length - vis);
     this._mjmaScroll = Math.min(Math.max(0, this._mjmaScroll || 0),
@@ -3464,7 +3504,7 @@ export class PingPongGame {
     for (let i = this._mjmaScroll;
          i < Math.min(vivos.length, this._mjmaScroll + vis); i++) {
       this._mjmsFila(rects, x0 + 16, rowsY0 + (i - this._mjmaScroll) * pitch,
-        w0 - 40, rowH, vivos[i], 'amigos');
+        cardW, rowH, vivos[i], 'amigos');
     }
     c.restore();
     if (this._mjmaScrollMax > 0) {
@@ -3473,7 +3513,7 @@ export class PingPongGame {
     }
     if (!vivos.length) {
       c.fillStyle = '#9aa7b4';
-      c.font = '600 24px Outfit, system-ui, sans-serif';
+      c.font = '600 26px Outfit, system-ui, sans-serif';
       c.fillText(T('mj_amigos_vacio'), x0 + 26, rowsY0 + 60);
     }
     c.restore();

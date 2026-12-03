@@ -1,4 +1,4 @@
-# SHA256 del game.html que produjo esta división (3.9.1-AVT2, fase 201 · AVT2 · bola fantasma del arranque eliminada (limpieza del hall también en passthrough + sombra de contacto vive-con-la-bola) + tipografía base Outfit SemiBold en todos los textos (DOM y lienzo) + integración MJ1b visible en el visor; sello actualizado
+# SHA256 del game.html que produjo esta división (3.9.2-AVT3, fase 202 · AVT3 · porte del diseño MJ1b de tarjetas multijugador (perdido en la mezcla AVT1) + escalar al mockup: C 1472→1800 (L/R 1112→948), filas 148 px, avatar+marco r54, ELO w-250 / XP centrado w-150, acciones fuera 200/132+56, fuente Outfit en el porte + pósters 3D de victoria/derrota derivados del arte del dueño; sello actualizado
 # por re-golden_r62.py tras regenerar las muestras SFX reales con el
 # contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
-8261856a40cd8e8199167ba87ec134cdf47cf114e6b4808b2f414c8e3801b3ff
+77c834ac7f31a210853e802dd6da5445e59d49268d9b716abaf01ec36c6ee7fb

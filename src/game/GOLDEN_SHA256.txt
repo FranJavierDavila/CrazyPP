@@ -1,3 +1,4 @@
-# SHA256 del game.html que produjo esta división (3.10.0-AVT2, fase 201 · AVT2 · avatar skinned del rival (GLB rig Mixamo) con IK analítica sobre los huesos reales mixamorig, puente perezoso PP_AVIK y autocuración procedural AVT1 — física byte a byte intacta; sello actualizado
-# por regolden_r189.py tras el ajuste rs>=0 de NETAAA en c09
-a8606c88aa2413bade8ac969ae4aa0e9caa69198a83b2f5d6b16cba939e8599b
+# SHA256 del game.html que produjo esta división (3.10.1-AVT4, fase 203 · AVT4 · FUSIÓN de los dos linajes fase-201/202: avatar skinned del rival (GLB Tripo/Mixamo + IK analítica sobre huesos reales, módulo avatar_ik 673 líneas) + GLB REAL del dueño (Tripo Basico_Male, assets/avatares/basico.glb 1,1 MB) con el porte MJ1c del diseño de tarjetas multijugador + mockup 1800 px + pósters fin1 del arte del dueño; sello actualizado
+# por re-golden_r62.py tras regenerar las muestras SFX reales con el
+# contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
+b4d4a857a8888c5ff555f843f5208227a5e647ca50cdab560024ab23f06a0220

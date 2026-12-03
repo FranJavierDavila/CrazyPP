@@ -1,10 +1,10 @@
 {
-  "version": "3.10.0-AVT2",
-  "fase": 201,
-  "faseNombre": "AVT2 · avatar skinned del rival (GLB rig Mixamo) con IK analítica sobre los huesos reales mixamorig, puente perezoso PP_AVIK y autocuración procedural AVT1 — física byte a byte intacta",
+  "version": "3.10.1-AVT4",
+  "fase": 203,
+  "faseNombre": "AVT4 · FUSIÓN de los dos linajes fase-201/202: avatar skinned del rival (GLB Tripo/Mixamo + IK analítica sobre huesos reales, módulo avatar_ik 673 líneas) + GLB REAL del dueño (Tripo Basico_Male, assets/avatares/basico.glb 1,1 MB) con el porte MJ1c del diseño de tarjetas multijugador + mockup 1800 px + pósters fin1 del arte del dueño",
   "sdk": "1.6.0",
   "fecha": "2026-12-03",
-  "hub": "v3100-avt2",
+  "hub": "v3101-avt4",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2615345,
-  "golden": "a8606c88aa2413bade8ac969ae4aa0e9caa69198a83b2f5d6b16cba939e8599b"
+  "tamano": 2622400,
+  "golden": "b4d4a857a8888c5ff555f843f5208227a5e647ca50cdab560024ab23f06a0220"
 }

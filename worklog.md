@@ -12556,3 +12556,84 @@ in place, golden 9b85b237):
   TRES MOTORES en public/modules/) · golden 0bc3d49417f05a1b ·
   worklog §104 · INFORME-MAESTRO §19 al corte fase 204.
 
+
+## §105 · CHMP · v3.10.3-CHMP · fase 205 · CARTELA DE CAMPEONATOS EN 3D
+- ESPEC DEL DUEÑO (campeonatos.zip, 18 PNG del artista: 5 posters
+  690×986 c_astro/c_clown/c_forajido/c_wizard/c_zombi + r_general dorso +
+  cinta + nombre + candado + icono_victoria + btn_deslizar/_on +
+  btn_play/_on + btn_info/_on + btn_cerrar/_on — la spec pedía
+  «btn_volver» y el arte entrega btn_cerrar: manda el arte). El botón
+  «Campeonatos» del HUB despliega la cartela 3D sobre el fondo actual
+  (patrón showChampIntro: grupo en el RIG a (0, 1.72, −2.75)) con el
+  orden de renderizado pedido: posters (RO 80..86) > iconos Jugar/Info
+  (RO 85) > cartela de fondo + cinta + nombre (RO 69..72) > velo sobre
+  la arena (RO 69, rgba 0x040914/0.72 — la «arena desenfocada» de la
+  spec es el fondo velado; blur real VR no aplica).
+- CARRUSEL EN ARCO (c12, bloque CHMP ~500 líneas): centro del círculo
+  DETRÁS del usuario (R 2.75 m, paso 0.34 rad) — todos los carteles a
+  la MISMA distancia del visor; rotación Y = θ (envoltura); escala
+  1.0/0.9/0.8/0.7 acumulativa (clamp 0.7); orden de capas por distancia
+  al foco; REGLA DE COLOR por shader DESATURADOR inyectado con
+  onBeforeCompile sobre MeshBasicMaterial (uGris luminancia + uLuz,
+  reemplaza map_fragment — el pipeline de color de three queda intacto):
+  gris = clamp((|d|−0.25)/0.5) · luz = 1−0.22·gris, independiente del
+  estado (Resolución de la ambigüedad de la spec: la Regla de Color
+  «independientemente del estado» manda sobre el apunte BLOQUEADO — el
+  ejemplo del dueño confirma: «El Campeonato 2 se mueve al centro… se
+  colorea» + «NO ve los iconos de Jugar/Info»).
+- ESTADOS: BLOQUEADO (candado centrado + sin hover + sin Jugar/Info +
+  sin giro) · ABIERTO (botones flotantes) · GANADO (icono_victoria que
+  viaja con el cartel — hijo de la carta; hoy locura/magia/oeste
+  abiertos, estacion_orbital con candado por CONFIG_TORNEOS.candados).
+  Cartel por campeonato vía tabla CHMP.carteles (locura→c_clown,
+  magia→c_wizard, oeste→c_forajido, estacion_orbital→c_astro,
+  halloween→c_zombi, reservado; falta arte → r_general → póster
+  procedural con título).
+- NAVEGACIÓN (Método A+B simultáneos): flechas espejadas (la derecha
+  espejada a nivel TEXTURA repeat.x=−1) ocultas en los extremos; AGARRE
+  del mando: selectstart sobre cualquier cartel → el carrusel se pega al
+  eje X del mando en espacio LOCAL de la cartela (per = R·sin(paso) ≈
+  0.92 m por paso), selectend → snap magnético al cartel más cercano
+  (EaseInOutCubic 0.4 s, durFlip 0.6 s π→2π en la MISMA dirección, sin
+  rebobinado). N se sella al asentar (título/botones/estado); el flip
+  llama _chmpColoca SÍNCRONO para que los botones desaparezcan al
+  instante (hallado por la sonda: un frame de retraso).
+- DORSO DE LA CARTA: r_general + título + reseña + premios COCIDOS del
+  manifest REAL (description.es/en + trophy.name + rewards.champion +
+  rewards.level), envuelto con measureText (jamás corta), Outfit 600
+  (document.fonts.load re-pinta si la pila llega tarde).
+- INTEGRACIÓN FINA: el despachador 'page:champs' abre la cartela SOLO
+  con XR presenting (sin XR cae a la página legada drawMenuChamps
+  intacta); menuOpen SIGUE true mientras la cartela vive (music duck,
+  B⇄cartela vía guard en toggleMenu) pero el arco duerme (menuGroup
+  invisible + guard !champCartela en el rayo de updateMenu: sin hover
+  fantasma) y el gatillo corre _chmpPulsa ANTES de menuClick; haz láser
+  + cursor PROPIOS por mando (los del menú durmientes), temporales
+  cc._v1/_v2/_q1 una sola vez; JUGAR → hideChampCartela(false) +
+  champs.launch(id) (el candado de launch sigue de pie); VOLVER →
+  hideChampCartela(true) re-ancla y repinta el arco; dispose completo
+  (geometrías compartidas incluidas) al desmontar.
+- ARNÉS: scripts/probe_chmp_r205.py (Playwright+SwiftShader, puerto
+  3019, sonda repo-relativa) 23 checks: apertura/catálogo (4),
+  botones de extremos, regla de color/luz por cartel, candado,
+  Jugar/Info sobre abierto, arte correcto POR campeonato (c_clown/
+  c_wizard/c_forajido/c_astro), dorso cocido, snap animado + N sellado
+  + título repintado + color que VIAJA, flip con botones fuera + π
+  asentado + retorno misma dirección, JUGAR espía «magia», VOLVER,
+  snap magnético tras soltar, extremo derecho sin flecha. 0 pageerrors.
+- HALLAZGOS DE LA SONDA (2 bugs cazados y fijados): (1) N nunca se
+  sellaba al completar el snap (solo F) — título/botones/estados
+  congelados en N=0; (2) clave de cartel «c_clown.png» contra caché
+  «c_clown» — TODOS los posters caían al dorso r_general. Además la
+  sonda destapó el racionado de rAF headless → PUMPA manual a 60 Hz.
+- VERIFICADO: probe_chmp_r205 PASS 23/23 · probe_novedades TODO OK
+  (11 tarjetas, re-anclada al repo) · fisica 12/0 HASHES IDÉNTICOS ·
+  ITTF 8/8 · c05 17/0 goldens intactos · netaaa 62/0 · rest_fisica
+  97/0 · qa_version 29/29 · qa_rendimiento 12/12 (presupuesto
+  re-anclado --update tras el cambio intencional: game.html
+  2,667,714 B, +41,746 B del módulo) · golden 1dd1e1aa7cf93fba.
+- SELLO 3.10.3-CHMP vía bump_version.py (fase 205 · hub v3103-chmp ·
+  c00+badge+hub+sw CACHE+VERSION.json) · tarjeta 3.10.3 escrita en
+  novedades.html · arte del dueño en public/assets/ui/Campeonatos/
+  (18 PNG, 8.9 MB, cargado PEREZOSO solo al abrir la cartela) ·
+  worklog §105 · INFORME-MAESTRO §20 al corte fase 205.

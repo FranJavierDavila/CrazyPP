@@ -1,10 +1,10 @@
 {
-  "version": "3.10.3-CART1",
+  "version": "3.10.3-CHMP",
   "fase": 205,
-  "faseNombre": "Cartelas según los informes del dueño: fuera la placa negra de Buscar Rival/Amigos (sinPlaca), volver de las esquinas agrandado y legible (concha 120, tema 128, cartela fin 250×106), cartelas del tema centradas en la C ensanchada 1800 (offset 164 + banderas ancladas a la derecha + recurso/capa 3D desviados)",
+  "faseNombre": "Cartela de Campeonatos VR",
   "sdk": "1.6.0",
   "fecha": "2026-12-03",
-  "hub": "v3103-cart1",
+  "hub": "v3103-chmp",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2629374,
-  "golden": "0cacb780d746ebdf9accfa4c9149c029abdd93cbf7028d3e0322c01e4b61a595"
+  "tamano": 2667714,
+  "golden": "1dd1e1aa7cf93fba3bae47df2db439b5e4a59b2fcc8024333c0ca8d166fcb0e3"
 }

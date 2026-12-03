@@ -12305,3 +12305,168 @@ in place, golden 9b85b237):
   c05 17/0 · ITTF 8/0 · REST 97/0 · netaaa 62/0 · qa_rendimiento 16/16 ·
   golden 8261856a (2,612,282 B) · DEPLOY pages edd7d12bc (827 ficheros, smoke
   verde) — producción v3.9.1-AVT2.
+
+## 102 · AVT2 · 2026-12-03 — AVATAR SKINNED DEL RIVAL (GLB TRIPO/MIXAMO) ·
+## IK ANALÍTICA SOBRE LOS HUESOS REALES · v3.10.0-AVT2 · fase 201
+
+- **Espec del dueño (Bloque C · AVT2)**: módulo ES completo
+  `src/game/modules/avatar_ik.js` (guardado tal cual salvo dos fixes
+  marcados, ver abajo) — avatar SKINNED de Tripo con rig Mixamo,
+  IK analítica CERRADA de 2 huesos sobre los huesos REALES
+  `mixamorig:{Right|Left}{Arm,ForeArm,Hand}`, biomecánica orgánica
+  (cadera/columna con reparto 30/35/35, polo dinámico del codo,
+  pronación de antebrazo por drive/smash/push, guardia viva con
+  respiración, brazo libre y mirada amortiguada), CERO allocations por
+  frame y margen ≥ 0,25 m tras el borde de la mesa.
+- **PRESETS del dueño** (`AVATAR_PRESETS`): basico · clown · wizard
+  (ZURDO) · outlaw · zombie — con altura, tinte de jersey y
+  stanceBackOffsetM (≥ 0.25 en todos). El tick de c12 mapea la
+  identidad del campeonato (AVT1) al preset del módulo y sólo en el
+  EVENTO de cambio llama setJerseyTint/setHandedness.
+- **CARGA MODULAR estilo MOD90**: el módulo va a 05a_modules.html como
+  los tres motores, registra `globalThis.PP_AVIK {init, api}` y c12 lo
+  consume SOLO por el puente perezoso `_avatGlbCrear()` — SIN import
+  estático: si avatar_ik.js o el GLB faltan, el rival procedural AVT1
+  sigue mandando byte a byte (autocuración). GLB en
+  `assets/avatares/basico.glb` — PLACEHOLDER generado por
+  `scripts/gen_avatar_glb_avt2.mjs` (rig mixamorig 14 huesos 1:1,
+  mirando a +Z, malla y∈[0,1] del corte a la coronilla): el dueño lo
+  sustituye por su GLB de Tripo sin tocar código.
+- **HALLAZGO 1 (fix marcado en el módulo)**: GLTFLoader SANEA los
+  nombres de nodo (`mixamorig:Hips` → `mixamorigHips`,
+  PropertyBinding.sanitizeNodeName) — el módulo indexa por
+  `mixamorig:` así que el puente de c12 RESTAURA `userData.name` tras
+  el parse (el original viaja en userData; arnés amarra la restauración).
+- **HALLAZGO 2 (fix marcado en el módulo, aliasing)**:
+  `aimBoneAlongWorld` leía la posición ACTUAL del hueso hijo en
+  `_vElbowW` — EL MISMO vector que update() pasa como
+  `desiredChildPosW` (arm→codo y brazo libre) — el objetivo deseado se
+  sobreescribía con la posición actual y la orientación del brazo
+  superior quedaba en NO-OP (el diagnóstico: la mano caía a 1,15 m del
+  punto de guardia). Fix mínimo: temporal dedicado `_vChildPosW`
+  (nacido una vez como los demás — cero allocations intacto). El resto
+  del código del dueño está SIN tocar.
+- **HALLAZGO 3 (puente, no módulo)**: la cadera del módulo nace
+  amortiguada en z=0 y el damp la llevaría DESLIZANDO a través de la
+  mesa en el arranque (el spec exige «sin invadir NUNCA el tablero»).
+  El 1.º tick activo de c12 asienta la pose con 2 s simulados en UN
+  frame (`primerTick`: 40 × dt 0.05 — el dt interno clampa a 0.05;
+  sub-milisegundo, una sola vez). Verificado: cadera a z −3.250 desde
+  el primer frame visible.
+- **INTEGRACIÓN c12** (quirúrgica, sin tocar física): constructor enchufa
+  el puente + getter `window.__PP_AVATAR_GLB` (patrón __PP_XR_HZ);
+  `_avatarTick` gana secciones 9 (identidad → preset del módulo) y 10
+  (ctx preasignado: DIMS reales, sideSign −1, muñeca = AGARRE de la
+  pala −0.1303 m por el eje de hoja, mirada a la bola viva, fases
+  prepare/swing/follow por vel.z ±0.35, tipo por velocidad 6.5/2.2,
+  isBackhand por _avFH, hmdHeightM del peer online fresco) y la
+  sustitución condicional del procedural (sólo cuando el GLB cargó
+  entero). La pala REAL sigue siendo la de siempre: el módulo alcanza
+  su agarre, no la reparenta. Duck-typing en la orientación MUNDO de
+  la pala para no romper los mocks planos de los arneses.
+- **EMPAQUETADO**: build_game MODS_FICHEROS + build_zip (hashes
+  VERSION.txt) + sw.js SHELL precachean avatar_ik.js y el GLB; SITE_PATHS
+  ya llevaba public/assets y public/modules enteros.
+- **ARNÉS scripts/test_avt2.mjs (75/0, --expose-gc, patrón r130)**:
+  IK exacta 1e-9 en 400 objetivos + plano del polo + clamps 0.975/
+  |L1−L2|+8mm + degenerado + determinismo · cero-alloc 12 lotes · bind
+  REAL del GLB (14 huesos, fundido alfa con cacheKey, escala 1.2204/
+  0.5796, mounts, zurdo) · update REAL 300 frames extremos (margen
+  mesa, lateral, superficie, guardia clampeada, respiración, mirada τ85)
+  · c12 REAL (puente con/sin módulo, sustitución, ctx agarre −0.1303,
+  fases/tipos/isBackhand, hmdHeightM, identidades clown/wizard-zurdo/
+  desconocido, hall-train-dobles ocultan, cero-alloc del tick) ·
+  estructural (puente perezoso, 05a/05b/build/zip/sw, sello MOD90 en
+  800 B, código del dueño íntegro, GLB magic glTF).
+- **VERIFICADO**: avt2 75/0 · avt1 60/0 · mod90 45/0 · fisica 12/0
+  HASHES IDÉNTICOS · c05 17/0 goldens intactos · ITTF 8/8 ·
+  rest_fisica 97/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 ·
+  r128 22/0 · r130 206/0 · r147 15/0 · r148 15/0 · r149 14/0 ·
+  qa_version 31/31 (:3000 byte-exacto) · novedades 9 tarjetas
+  (probe_novedades TODO OK) · qa_rendimiento 16/16 con arranque vivo
+  (3.10.0-AVT2) · probe_avt2_r201 TODO OK (GLB bindeado en el navegador,
+  0 excepciones JS reales — artefactos de red idénticos en main limpio) ·
+  golden b2998242eb3c43db (2,615,723 B, +9,076 B sobre AVT1).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main (modificación
+  paralela del otro agente) y SIN deploy: producción sigue en el corte
+  anterior. El dueño revisa los dos fixes marcados del módulo antes de
+  la mezcla.
+
+## 103 · AVT2 · 2026-12-03 — GLB REAL del dueño en la ruta canónica ·
+## revisión de los 2 fixes marcados (alias _vElbowW VERIFICADO · asentado
+## de cadera RESUELTO en el módulo) · v3.10.0-AVT2 · fase 201
+
+- **GLB REAL en su sitio (una sola copia)**: el dueño sube su GLB de
+  Tripo «Basico_Male» (1.099.984 B) y ocupa la ruta canónica
+  `public/assets/avatares/basico.glb` — la única que consumen el
+  fetch de c12, el smoke del deploy (SITE_PATHS lleva `public/assets`
+  entero → se sirve como `assets/avatares/basico.glb`) y build_zip
+  (hash en VERSION.txt de los paquetes). SIN duplicados: no hay
+  `assets/avatares/` en la raíz del repo ni copias paralelas. El
+  placeholder de 56 KB generado por `gen_avatar_glb_avt2.mjs` queda
+  sustituido (el generador se conserva como respaldo regenerable).
+  Contrato verificado por inspección del GLB: generador «Tripo», 65
+  huesos `mixamorig:*` (los 14 del contrato OK), UNA SkinnedMesh con
+  bounds y∈[0, 1.0] EXACTOS (corte del muslo → coronilla, medio
+  cuerpo), mirando a +Z, 1 material con textura JPEG embebida, sin
+  animaciones. Longitudes reales del rig medidas (composición de
+  transformadas, ×1.2204 del holder): upper 0.2614 m · fore 0.2306 m,
+  hombro a 1.42 m de altura con el offset del dueño — anatomía
+  correcta para 1.80 m.
+- **FIX 1 · alias `_vElbowW` en `aimBoneAlongWorld` — VERIFICADO** (el
+  temporal dedicado `_vChildPosW` que ya aplicó el otro agente es
+  correcto y completo). Regresión NUEVA en el arnés que FALLA con el
+  bug (delta identidad ⇒ giro 0.0°): mover el objetivo lejos y medir
+  el giro del brazo superior en UN frame → 48.7° con el fix; y la
+  muñeca cae EXACTA (1.35 mm) sobre un objetivo alcanzable en ese
+  mismo único frame (coherencia solve→aim de toda la cadena).
+- **FIX 2 · asentado inicial de cadera — RESUELTO EN EL MÓDULO**: la
+  cadera nacía amortiguada en (0,0) — el centro de la MESA — y el damp
+  exponencial la llevaba deslizando por el tablero hasta su base
+  (violando «sin invadir NUNCA la mesa» durante el primer segundo).
+  Ahora `bindGlbAvatar` lleva `hipInit`: el 1.er tick ASIENTA la
+  cadera directamente en su base (snap, sin damp) y a partir de ahí
+  amortigua con normalidad — margen ≥ 0,25 m DESDE el primer frame
+  visible, cero allocations, y el puente queda limpio. El workaround
+  de c12 (`primerTick`: 40 × update(0.05) = 2 s simulados) se RETIRA
+  junto con su campo: el módulo es autosuficiente y c12 sólo llama
+  update(dt, cx). Comment del puente actualizado.
+- **ARNÉS test_avt2.mjs actualizado (75 → 79 checks)**: polyfill mínimo
+  de textura para Node (el GLB REAL lleva JPEG embebida — el placeholder
+  no; `self` + `createElementNS` con <img> de mentira que responde
+  «load»; el texel es asunto del navegador), ventana de tamaño del GLB
+  real (< 3 MB), longitudes REALES del rig Mixamo (upper ≈0.261 ·
+  fore ≈0.231 ± 0.02), invariante del 1.er tick con snap interno (sin
+  pre-asentados), regresión del alias (giro > 0.3 rad + muñeca exacta)
+  y estructural nuevo: c12 SIN «primerTick» ni bucles de 40, módulo CON
+  hipInit + _vChildPosW.
+- **REBUILD**: `build_game.py --escribir` + regolden_r189 → game.html
+  2,615,345 B (−378 B: fuera el workaround), golden
+  `a8606c88aa2413ba…`, VERSION.json re-sellado (versión intacta
+  3.10.0-AVT2 · fase 201). build_game BYTE-EXACTO en re-ejecución.
+- **ESCENA VIVA (nuevo arnés `scripts/probe_avt2_escena.mjs`)**: partida
+  REAL vs IA vía `switchMode('match')` (la vía del botón B) en navegador
+  headless — saque de la IA, física real, pala IA real. Capturas en
+  download/: el rival Tripo en su base tras el borde lejano (hipZ
+  −3.25, con paso atrás hasta −3.38 ante bola profunda), textura real
+  (camiseta azul, banda de cabeza, muñequera), mirada viva a la bola,
+  torso por fases (prepare/swing/follow), revés detectado por _avFH,
+  procedural AVT1 oculto, 0 pageerrors. El fundido del medio cuerpo
+  disuelve los muslos bajo la línea de la mesa tal como fue diseñado.
+- **OBSERVACIONES para la siguiente iteración (no bloquean)**:
+  (1) el acoplamiento visual mano↔pala: la orientación MUNDO de la
+  pala se copia al quaternion del hueso Hand (espec del dueño) y con
+  los ejes de la mano del GLB de Tripo el mango puede atravesar el
+  antebrazo en ciertos ángulos — candidato a offset fino de agarre;
+  (2) `ctx.tossLift` no está cableado en el puente de c12 (el gesto de
+  lanzamiento del brazo libre en el saque duerme con 0).
+- **VERIFICADO (batería completa en verde)**: avt2 79/0 · avt1 60/0 ·
+  mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS (golden de física sin
+  tocar) · c05 17/0 · ITTF 8/8 · rest_fisica 97/0 · netaaa 62/0 ·
+  desafio 53/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147 20/0 ·
+  r148 15/0 · r149 14/0 · qa_version 31/31 (:3000 y :81 byte-exacto) ·
+  qa_rendimiento 16/16 (boot vivo 2,395 ms) · probe_avt2_r201 TODO OK
+  (GLB real bindeado en el navegador, 0 excepciones) · probe_avt2_escena
+  TODO OK (partida real, capturas rendidas).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main (producción en el
+  corte 3.9.1-AVT2 del otro agente) y SIN deploy.

@@ -23,7 +23,7 @@
  *    instalación no duplica el peso.
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.9.2-AVT3';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.10.0-AVT2';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
@@ -35,6 +35,8 @@ const SHELL = [
   './modules/physics_engine.js',
   './modules/audio_engine.js',
   './modules/net_engine.js',
+  // AVT2 · avatar skinned (opcional; precacheado para boot completo offline)
+  './modules/avatar_ik.js',
 ];
 
 /* Rutas (relativas al scope /CrazyPP/) que son DATOS VIVOS: red primero. */

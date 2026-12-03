@@ -16,6 +16,11 @@ if (!globalThis.PP_PHYS || !globalThis.PP_AUDIO || !globalThis.PP_NET) {
     ' PP_AUDIO=' + !!globalThis.PP_AUDIO + ' PP_NET=' + !!globalThis.PP_NET +
     ' (¿404 de modules/*.js? el watchdog mostrará el panel)');
 }
+/* AVT2 · módulo OPCIONAL del avatar skinned (GLB Tripo/Mixamo): si no
+ * llegó, no es error — el rival procedural de AVT1 sigue mandando. */
+if (!globalThis.PP_AVIK) {
+  console.info('[AVT2] avatar_ik.js no llegó a cargar — rival procedural AVT1');
+}
 const _ppApi = Object.assign({},
   globalThis.PP_PHYS && globalThis.PP_PHYS.api,
   globalThis.PP_AUDIO && globalThis.PP_AUDIO.api,

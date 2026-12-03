@@ -77,7 +77,8 @@ shutil.copytree(PUB / 'vendor', STAGE / 'vendor')
 # en COMPLETO, ligera y CLOUDFLARE (el SOLO es solo el relay).
 if not (PUB / 'modules').exists():
     sys.exit('FALLO: falta public/modules/ (regenera con build_game.py --escribir)')
-for _mo in ('physics_engine.js', 'audio_engine.js', 'net_engine.js'):
+for _mo in ('physics_engine.js', 'audio_engine.js', 'net_engine.js',
+            'avatar_ik.js'):   # AVT2 · avatar skinned (opcional pero empaquetado)
     if not (PUB / 'modules' / _mo).exists():
         sys.exit(f'FALLO: falta public/modules/{_mo}')
 shutil.copytree(PUB / 'modules', STAGE / 'modules')
@@ -140,7 +141,10 @@ ficheros = {
     'modules/physics_engine.js': sha256(STAGE / 'modules' / 'physics_engine.js'),   # MOD90
     'modules/audio_engine.js': sha256(STAGE / 'modules' / 'audio_engine.js'),       # MOD90
     'modules/net_engine.js': sha256(STAGE / 'modules' / 'net_engine.js'),           # MOD90
+    'modules/avatar_ik.js': sha256(STAGE / 'modules' / 'avatar_ik.js'),             # AVT2
 }
+if (STAGE / 'assets' / 'avatares' / 'basico.glb').exists():
+    ficheros['assets/avatares/basico.glb'] = sha256(STAGE / 'assets' / 'avatares' / 'basico.glb')   # AVT2
 if intro.exists():
     ficheros['assets/intro.mp4'] = sha256(intro)
 (STAGE / 'VERSION.txt').write_text(

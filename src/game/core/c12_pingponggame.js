@@ -848,6 +848,22 @@ export class PingPongGame {
     this._avat = createAvatarRival();
     this.rig.add(this._avat.group);
 
+    // AVT2 · AVATAR SKINNED DEL RIVAL (GLB Tripo/Mixamo): puente perezoso
+    // por globalThis.PP_AVIK (módulo avatar_ik.js del dueño, cargado en
+    // 05a como los motores de MOD90) — nace OCULTO y sólo sustituye al
+    // procedural de AVT1 cuando el GLB carga entero. Sin import estático:
+    // si falta el módulo o el GLB, el camino AVT1 sigue mandando byte a
+    // byte (autocuración r99). API de depuración: window.__PP_AVATAR_GLB.
+    this._avatGlb = this._avatGlbCrear();
+    if (this._avatGlb && this._avatGlb.root) this.rig.add(this._avatGlb.root);
+    try {
+      const _selfAvG = this;
+      Object.defineProperty(window, '__PP_AVATAR_GLB', {
+        get: () => _selfAvG._avatGlb && _selfAvG._avatGlb.atado
+          ? _selfAvG._avatGlb.atado.getDebugState() : null, configurable: true,
+      });
+    } catch (e) { try { window.__PP_AVATAR_GLB = null; } catch { /* */ } }
+
     // AVT1 · ARCO DE TELEMETRÍA: ring buffer PREASIGNADO (96 muestras ·
     // Float32Array fijo) — por frame sólo se escriben 3 floats y el
     // setDrawRange; la Line nace invisible y con opacidad 0.
@@ -24084,6 +24100,74 @@ export class PingPongGame {
    *  CERO allocations por frame: todos los temporales son de módulo y
    *  todo el estado vivo es escalar en this._av*.
    *  =================================================================== */
+  /* ===================================================================
+   *  AVT2 · AVATAR SKINNED (GLB Tripo/Mixamo) — puente perezoso
+   *  -----------------------------------------------------------------
+   *  · El módulo avatar_ik.js (05a → globalThis.PP_AVIK) aporta el
+   *    sistema biomecánico completo del dueño: IK analítica CERRADA de
+   *    2 huesos sobre los huesos REALES mixamorig:{Right|Left}{Arm,
+   *    ForeArm,Hand}, cero allocations por frame y margen estricto tras
+   *    la mesa (≥ 0,25 m por detrás de su borde, sin invadir el tablero).
+   *  · El GLB vive en assets/avatares/basico.glb — ES EL GLB REAL del
+   *    dueño (Tripo «Basico_Male»: rig mixamorig de 65 huesos, mirando
+   *    a +Z, medio cuerpo y∈[0,1]; sustituible sin tocar código).
+   *  · GLTFLoader SANEA los nombres de nodo (quita el «:» de
+   *    mixamorig:RightArm — PropertyBinding.sanitizeNodeName): se
+   *    restauran desde userData.name ANTES del bind.
+   *  · Cualquier fallo (módulo ausente, 404, parse) ⇒ listo queda falso
+   *    y el rival procedural de AVT1 manda (autocuración).
+   *  =================================================================== */
+  _avatGlbCrear() {
+    if (typeof THREE === 'undefined' || typeof GLTFLoader === 'undefined') return null;
+    const AVIK = globalThis.PP_AVIK && globalThis.PP_AVIK.api;   // patrón MOD90: la API vive en .api
+    if (!AVIK || typeof AVIK.createSkinnedAvatarSystem !== 'function') return null;
+    try {
+      const sys = AVIK.createSkinnedAvatarSystem(THREE);
+      const ctrl = {
+        sys, root: null, atado: null, listo: false, presetId: '',
+        // ctx PREASIGNADO (nace UNA vez en el arranque — cero allocations por frame)
+        ctx: {
+          tableCenterZ: DIMS.tableCenterZ,
+          tableHalfLength: DIMS.tableHalfLength,
+          tableHalfWidth: DIMS.tableHalfWidth,
+          tableTopY: DIMS.tableTopY,
+          sideSign: -1,                    // el rival vive tras el borde lejano
+          hmdHeightM: undefined,           // online: altura real del casco rival
+          targetHandWorld: new THREE.Vector3(),
+          targetHandQuat: new THREE.Quaternion(),
+          ballPosWorld: null,
+          strokePhase: 'idle', strokeType: 'drive', isBackhand: false, tossLift: 0,
+        },
+      };
+      if (typeof fetch !== 'function') return ctrl;   // arneses Node: bind manual
+      try {
+        fetch('assets/avatares/basico.glb')
+          .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+          .then((buf) => {
+            new GLTFLoader().parse(buf, '', (gltf) => {
+              try {
+                // RESTAURAR nombres mixamorig:* (GLTFLoader los sanea)
+                gltf.scene.traverse((o) => {
+                  const org = o.userData && o.userData.name;
+                  if (typeof org === 'string' && org.indexOf('mixamorig:') === 0) o.name = org;
+                });
+                const p = (AVIK.AVATAR_PRESETS && AVIK.AVATAR_PRESETS[ctrl.presetId]) ||
+                  (AVIK.AVATAR_PRESETS && AVIK.AVATAR_PRESETS.basico) || {};
+                const atado = sys.bindGlbAvatar(gltf.scene, p);
+                ctrl.atado = atado;
+                ctrl.root = atado.root;
+                ctrl.root.visible = false;
+                if (this.rig) this.rig.add(ctrl.root);
+                ctrl.listo = true;
+              } catch (eB) { ctrl.listo = false; }
+            }, () => { ctrl.listo = false; });
+          })
+          .catch(() => { ctrl.listo = false; });
+      } catch (eF) { ctrl.listo = false; }
+      return ctrl;
+    } catch (e) { return null; }
+  }
+
   _avatarTick(dt) {
     const av = this._avat;
     if (!av) return;
@@ -24094,7 +24178,11 @@ export class PingPongGame {
       window.__pp2DPlay === true) && !this.inHall && !this.trainV3 &&
       !this.calibPala && !this.doblesActivo &&
       !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
-    av.group.visible = activo;
+    // AVT2 · el SKINNED (GLB) sustituye al procedural SOLO cuando ya
+    // cargó entero; hasta entonces el rival AVT1 manda byte a byte.
+    const avGlb = this._avatGlb;
+    if (avGlb && avGlb.listo && avGlb.root) avGlb.root.visible = activo;
+    av.group.visible = activo && !(avGlb && avGlb.listo);
     this.telemPanel.group.visible = activo && this._telemVisible();
     if (!activo) { this._avRootIni = false; return; }
 
@@ -24236,6 +24324,64 @@ export class PingPongGame {
     if (idT !== av.identidad) {
       av.identidad = idT;
       av.setIdentidad(idT);
+    }
+
+    /* — 9 · AVT2 · IDENTIDAD del SKINNED: preset del módulo por rival —
+     * sólo el EVENTO de cambio llama a setJerseyTint/setHandedness
+     * (el zurdo del catálogo pasa al brazo IZQUIERDO — wizard). */
+    if (avGlb) {
+      const pid = idT === 'clown' || idT === 'wizard' ||
+        idT === 'outlaw' || idT === 'zombie' ? idT : 'basico';
+      if (pid !== avGlb.presetId) {
+        avGlb.presetId = pid;
+        if (avGlb.listo) {
+          const AVIKP = globalThis.PP_AVIK && globalThis.PP_AVIK.api &&
+            globalThis.PP_AVIK.api.AVATAR_PRESETS;
+          const p = AVIKP && AVIKP[pid];
+          if (p && avGlb.atado) {
+            avGlb.atado.setJerseyTint(p.jerseyTint);
+            avGlb.atado.setHandedness(p.handedness);
+          }
+        }
+      }
+    }
+
+    /* — 10 · AVT2 · BIOMECÁNICA del SKINNED (módulo del dueño): IK
+     * analítica sobre los huesos REALES mixamorig con CERO allocations —
+     * el objetivo de muñeca es el AGARRE de la pala lejana (_avWg, ya
+     * calculado arriba) y la mirada sigue la bola viva (τ 85 ms dentro
+     * del módulo). La pala REAL sigue siendo la de siempre: el módulo
+     * alcanza su agarre, no la reparenta. */
+    if (avGlb && avGlb.listo && avGlb.root) {
+      const cx = avGlb.ctx;
+      cx.hmdHeightM = (peerFresco && this._avPeerHead) ? this._avPeerHead.y
+        : undefined;
+      cx.targetHandWorld.copy(_avWg);
+      // orientación MUNDO de la pala hacia la muñeca del módulo — con
+      // duck-typing: los arneses (r130/AVT1/AVT2) mockean aiPaddleMesh
+      // como objeto plano SIN getWorldQuaternion → su rig está en
+      // identidad y el quaternion LOCAL es el mundo (mismo resultado).
+      if (typeof this.aiPaddleMesh.getWorldQuaternion === 'function') {
+        this.aiPaddleMesh.getWorldQuaternion(_avGlbQ);
+        cx.targetHandQuat.copy(_avGlbQ);
+      } else {
+        cx.targetHandQuat.copy(this.aiPaddleMesh.quaternion);
+      }
+      cx.ballPosWorld = mirar ? this.ball.pos : null;
+      cx.isBackhand = this._avFH < 0;
+      if (mirar) {
+        cx.strokePhase = this.ball.vel.z < -0.35 ? 'prepare'
+          : (this.ball.vel.z > 0.35 ? 'follow' : 'swing');
+        const vL = this.ball.vel.length();
+        cx.strokeType = vL > 6.5 ? 'smash' : (vL < 2.2 ? 'push' : 'drive');
+      } else {
+        cx.strokePhase = 'idle';
+        cx.strokeType = 'drive';
+      }
+      // AVT2 · el módulo ASIENTA la cadera en su base en el 1.er tick
+      // (hipInit interno tras la revisión del dueño): margen ≥ 0,25 m tras
+      // el borde DESDE el primer frame visible, sin pre-asentados aquí.
+      avGlb.atado.update(dt, cx);
     }
   }
 
@@ -26027,6 +26173,7 @@ const _avV2 = new THREE.Vector3();            // auxiliar general
 const _avV3 = new THREE.Vector3();            // auxiliar general
 const _avQ = new THREE.Quaternion();          // cuaternión vivo del torso
 const _avQh = new THREE.Quaternion();         // inverso para la cabeza
+const _avGlbQ = new THREE.Quaternion();       // AVT2 · orientación MUNDO de la pala para el módulo skinned
 /* r56 · FASE 150 · data-driven: la ganancia del giro visible vive en la
  * tabla BOLA_TUNE (dato, no literal suelto). Valor IDÉNTICO al de r24. */
 const BOLA_TUNE = { spinGanancia: 0.45 };   // rad visibles por rad de ω (ver _bolaSpinTick) — r24: 0.14→0.45 (queja: «giro muy sutil»)

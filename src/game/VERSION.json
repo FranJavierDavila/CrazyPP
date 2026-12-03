@@ -1,10 +1,10 @@
 {
-  "version": "3.9.2-AVT3",
-  "fase": 202,
-  "faseNombre": "AVT3 · porte del diseño MJ1b de tarjetas multijugador (perdido en la mezcla AVT1) + escalar al mockup: C 1472→1800 (L/R 1112→948), filas 148 px, avatar+marco r54, ELO w-250 / XP centrado w-150, acciones fuera 200/132+56, fuente Outfit en el porte + pósters 3D de victoria/derrota derivados del arte del dueño",
+  "version": "3.10.0-AVT2",
+  "fase": 201,
+  "faseNombre": "AVT2 · avatar skinned del rival (GLB rig Mixamo) con IK analítica sobre los huesos reales mixamorig, puente perezoso PP_AVIK y autocuración procedural AVT1 — física byte a byte intacta",
   "sdk": "1.6.0",
   "fecha": "2026-12-03",
-  "hub": "v392-avt3",
+  "hub": "v3100-avt2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2614436,
-  "golden": "77c834ac7f31a210853e802dd6da5445e59d49268d9b716abaf01ec36c6ee7fb"
+  "tamano": 2615345,
+  "golden": "a8606c88aa2413bade8ac969ae4aa0e9caa69198a83b2f5d6b16cba939e8599b"
 }

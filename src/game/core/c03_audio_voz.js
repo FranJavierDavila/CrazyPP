@@ -115,6 +115,9 @@ export class GameAudio {
     this.ctx = null;
     this.master = null;
     this.noiseBuffer = null;
+    // C2 (r129): el banco de voz llega EXTERNO (assets/audio/voz_*.json);
+    // cuando aterrice, recarga en caliente la megafonía.
+    try { window.addEventListener('pp-voz-lista', () => this.reloadVoice()); } catch (e) { /* */ }
     // r62 · MUESTRAS SFX REALES: AudioBuffers decodificados de
     // PP_SFX_REALES_B64 (UNA sola vez — el buffer sirve para CUALQUIER
     // contexto, mismo invariante que _musicBuf). Hasta que estén, los
@@ -206,6 +209,7 @@ export class GameAudio {
     this.hallPlaying = false;
     this.hallMute = false;     // icono de la pared (persistente)
     try { this.hallMute = localStorage.getItem('pp_hallmus') === '1'; } catch { /* */ }
+    this._hallSinMute = false; // r160: la sala ARCANO suena aunque el salón esté mudo
     this._hallUrl = null;      // pista ACTIVA (cambia al cambiar de salón)
     this._hallBufs = {};       // caché de buffers por URL (máx. 3 salones)
     // v3.6.142 · FASE 144 · orden LRU de la caché (la expulsión era una
@@ -419,6 +423,7 @@ export class GameAudio {
       return;
     }
     this.musicWanted = w;
+    if (w) this._menuReq = false;   // r149 · F-A1: una petición fresca del menú sustituye a la recuerda del salón
     if (w) this.startMusic(); else this.stopMusic();
   }
 
@@ -668,14 +673,20 @@ export class GameAudio {
    * pp_hallmus): silenciado el salón, si el menú quería sonar VUELVE. */
 
   /** El juego marca la pista que debe sonar ahora (salón abierto). Con
-   *  url=null (museo/CABAÑA o salida del salón) se apaga y nada nace. */
-  setHallWanted(wanted, url) {
+   *  url=null (museo/CABAÑA o salida del salón) se apaga y nada nace.
+   *  r160 · ignoraMute: la sala ARCANO pide SU melodía propia exenta del
+   *  mute del salón (informe del dueño: «no se escucha la melodía propia
+   *  de esta sala» — el icono de la pared la silenciaba sin avisar y con
+   *  la variante anfitrion era el único lugar donde se notaba). El icono
+   *  sigue gobernando las PISTAS DEL SALÓN; la estancia propia manda. */
+  setHallWanted(wanted, url, ignoraMute) {
     const w = !!wanted && typeof url === 'string' && !!url;
     const cambioUrl = w && url !== this._hallUrl;
     this._hallUrl = w ? url : this._hallUrl;
     this.hallWanted = w;
-    if (!w) { this.stopHallMusic(); return; }
-    if (this.hallMute) { this.stopHallMusic(); return; }   // icono: apagada
+    this._hallSinMute = !!ignoraMute && w;
+    if (!w) { this._menuReq = false; this._hallSinMute = false; this.stopHallMusic(); return; }   // r149 · F-A1: fuera del salón la recuerda expira
+    if (this.hallMute && !this._hallSinMute) { this.stopHallMusic(); return; }   // icono: apagada (r160: la sala exenta pasa)
     if (this.hallPlaying && !cambioUrl) return;            // ya suena la suya
     if (this.hallPlaying && cambioUrl) this.stopHallMusic();  // salón nuevo
     this.startHallMusic();
@@ -724,7 +735,8 @@ export class GameAudio {
       }
       console.info('[Audio] música del salón lista (' +
         (buf.duration || 0).toFixed(1) + ' s · ' + url + ')');
-      if (this.ctx && this.hallWanted && !this.hallMute &&
+      if (this.ctx && this.hallWanted &&
+          !(this.hallMute && !this._hallSinMute) &&
           this._hallUrl === url) this.startHallMusic();
     }).catch(() => { /* sin pista: nunca rompe el juego */ })
       .finally(() => { if (this._hallLoading === url) this._hallLoading = null; });
@@ -735,11 +747,15 @@ export class GameAudio {
   startHallMusic() {
     try {
       this.kick();
-      if (!this.ctx || !this.master || !this.hallWanted || this.hallMute) return;
+      if (!this.ctx || !this.master || !this.hallWanted ||
+          (this.hallMute && !this._hallSinMute)) return;
       if (this.hallPlaying) return;
       // INVARIANTE UNA MELODÍA (sentido SALÓN→menú): la pista del salón
       // manda — la del menú se retira ELLA (mismo patrón BSO v2.124).
-      if (this.musicPlaying) this.setMusicWanted(false);
+      // r149 · F-A1: la petición del menú se RECUERDA (no se destruye) —
+      // el icono de mute de la pared la necesita para devolver el aire
+      // (setHallMute); antes este consumo dejaba esa rama MUERTA.
+      if (this.musicPlaying) { this._menuReq = this.musicWanted; this.setMusicWanted(false); }
       if (!this._hallBufs[this._hallUrl]) { this._loadHallMusic(); return; }
       const src = this.ctx.createBufferSource();
       src.buffer = this._hallBufs[this._hallUrl];
@@ -786,8 +802,14 @@ export class GameAudio {
     try { localStorage.setItem('pp_hallmus', this.hallMute ? '1' : '0'); } catch { /* */ }
     if (this.hallMute) {
       this.stopHallMusic();
-      // el aire vuelve al menú SOLO si él ya lo había pedido (musicWanted)
-      if (this.musicWanted && this.musicOn && !this.musicPlaying) this.startMusic();
+      // r149 · F-A1: el aire vuelve al menú si él lo había pedido — por la
+      // petición viva (musicWanted) o por la RECUERDA del salón (_menuReq,
+      // consumida por startHallMusic). setMusicWanted(true) RE-ARMA el flag
+      // y nace su aire; startMusic() a secas no bastaría (exige musicWanted).
+      if ((this.musicWanted || this._menuReq) && this.musicOn && !this.musicPlaying) {
+        this._menuReq = false;
+        this.setMusicWanted(true);
+      }
     } else if (this.hallWanted) {
       this.startHallMusic();   // retira la del menú por el camino (prioridad)
     }
@@ -1129,8 +1151,13 @@ export class GameAudio {
     }).catch(() => { this._sfxLoading = false; });
   }
 
-  /** Toca una muestra real con pan/ganancia/tono. true si SONÓ. */
-  _playReal(nombre, pan, gain, rate) {
+  /** Toca una muestra real con pan/ganancia/tono. true si SONÓ.
+   *  v3.7.1-FEEL2 · offC (0 = punto dulce, 1 = canto) opcional: con offC > 0
+   *  inserta un lowpass entre src y gn — centro abierto (~11 kHz) y canto
+   *  sordo/hueco (~1,9 kHz, Q 1,8) — y desconecta TODOS sus nodos en
+   *  onended (nada queda colgado hasta el GC del contexto). Con offC = 0 el
+   *  camino es byte a byte el de siempre (sin nodo extra). */
+  _playReal(nombre, pan, gain, rate, offC = 0) {
     try {
       this.kick();
       const buf = this._sfxBufs && this._sfxBufs[nombre];
@@ -1146,8 +1173,28 @@ export class GameAudio {
       const g = this.ctx.createGain();
       g.gain.value = Math.max(0.0001,
         Math.min(CONFIG_AUDIO.sfx.gananciaMaxAbs, gain));   // r59: dato
-      src.connect(g); g.connect(dest);
+      // v3.7.1-FEEL2 · timbre por punto dulce: centro = abierto (11 kHz),
+      // canto = sordo/hueco (11 kHz − 9,1 kHz·off² ⇒ ~1,9 kHz al borde) con
+      // resonancia de «madera hueca» (Q 1,8) sólo en el canto
+      let filt = null;
+      if (offC > 0) {
+        const off = Math.max(0, Math.min(1, offC));
+        filt = this.ctx.createBiquadFilter();
+        filt.type = 'lowpass';
+        filt.frequency.value = 11000 - 9100 * (off * off);
+        filt.Q.value = off > 0.65 ? 1.8 : 0.7;
+        src.connect(filt); filt.connect(g);
+      } else {
+        src.connect(g);
+      }
+      g.connect(dest);
       src.start(t);
+      // limpieza total en onended (regla FEEL2: sin nodos colgados)
+      src.onended = () => {
+        try { src.disconnect(); } catch (e) { /* */ }
+        try { if (filt) filt.disconnect(); } catch (e) { /* */ }
+        try { g.disconnect(); } catch (e) { /* */ }
+      };
       return true;
     } catch { return false; }
   }
@@ -1161,14 +1208,51 @@ export class GameAudio {
     return (lo + (hi - lo) * s) * jit;
   }
 
-  paddle(pan, strength) {
+  paddle(pan, strength, offC = 0, speed = 0) {
     const P = CONFIG_AUDIO.sfx.pala;   // r59: la fila MANDA
     const s = Math.max(P.piso, Math.min(1, strength));
     // r62: muestra real «tock» de goma+hoja — el tono sube con la velocidad
-    if (this._playReal('pala', pan, P.nivel * s,
-        this._sfxRate(strength, P.tonoMin, P.tonoMax))) return;
+    // v3.7.1-FEEL2 · PSICOACÚSTICA: el oído confirma lo mismo que siente la
+    // mano — canto = golpe sordo (pitch −8 %), smash fuerte y centrado =
+    // bottoming-out contra la madera (pitch +6..12 % y «crack» de 18 ms).
+    const off = Math.max(0, Math.min(1, offC || 0));
+    let rate = this._sfxRate(strength, P.tonoMin, P.tonoMax);
+    if (off > 0.65) rate *= 0.92;
+    if (speed > 6.5 && off < 0.65) {
+      rate *= 1 + Math.min(0.12, (speed - 6.5) * 0.025);
+      this._woodCrack(pan, speed);
+    }
+    if (this._playReal('pala', pan, P.nivel * s, rate, offC)) return;
     this.playNoise(0.05, 1400, 1.2, 0.55 * s, pan);
     this.playOsc(190 - 40 * s, 110, 0.09, 'triangle', 0.5 * s, pan);
+  }
+
+  /** v3.7.1-FEEL2 · transitorio de MADERA del bottoming-out (18 ms): en los
+   *  smashes fuertes la bola comprime la esponja hasta la madera — «crack»
+   *  seco (triangle 2400→950 Hz) que da al remate ganador su firma audible.
+   *  Por el bus de efectos (panNode → sfx) y se desconecta solo en onended. */
+  _woodCrack(pan, speed) {
+    try {
+      this.kick();
+      if (!this.ctx || !this.master) return;
+      const dest = this.panNode(pan);
+      if (!dest) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(2400, t);
+      osc.frequency.exponentialRampToValueAtTime(950, t + 0.018);
+      g.gain.setValueAtTime(Math.max(0.001,
+        0.12 * Math.min(1, (speed - 6.5) / 5)), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.018);
+      osc.connect(g); g.connect(dest);
+      osc.onended = () => {
+        try { osc.disconnect(); } catch (e) { /* */ }
+        try { g.disconnect(); } catch (e) { /* */ }
+      };
+      osc.start(t); osc.stop(t + 0.022);
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
   tableBounce(pan, strength) {
     const P = CONFIG_AUDIO.sfx.mesa;   // r59: la fila MANDA
@@ -1216,6 +1300,74 @@ export class GameAudio {
    * Si el campeonato declara archivos en el manifest ("sounds"), esos
    * data URLs se decodifican y suenan EN SU LUGAR (fallback: síntesis).
    * El audio NUNCA rompe el bucle del juego (todo dentro de try/catch). */
+  /** MJ1b · SONIDO DE FIN DE PARTIDA (petición del dueño): al abrir el
+   *  panel FIN1 suena una FANFARRIA de victoria o un trombón triste de
+   *  derrota — acorde a cada estado. Mismo lenguaje sintético que
+   *  rivalSfx (blip sobre el bus de efectos, kick dentro del gesto) pero
+   *  SIN la voz del rival: es el sonido del RESULTADO del jugador. */
+  finSfx(win) {
+    try {
+      this.kick();
+      if (!this.ctx || !this.master) return;
+      const nowMs = Date.now();
+      if (this._finSfxLast && nowMs - this._finSfxLast < 2000) return;
+      this._finSfxLast = nowMs;
+      const out = this.panNode(0);
+      if (!out) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const bus = ctx.createGain();
+      bus.gain.value = 1.5;
+      bus.connect(out);
+      // blip con envolvente (dos mesetas: ataque rápido + cuerpo)
+      const blip = (t, f0, f1, dur, type, gain) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type || 'square';
+        osc.frequency.setValueAtTime(Math.max(20, f0), t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.002, gain), t + 0.02);
+        g.gain.setValueAtTime(Math.max(0.002, gain), t + dur * 0.6);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g); g.connect(bus);
+        osc.start(t); osc.stop(t + dur + 0.03);
+      };
+      const rush = (t, dur, freq, q, gain) => {
+        if (!this.noiseBuffer) return;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        src.loop = true;
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = Math.max(40, freq);
+        f.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(Math.max(0.001, gain), t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(f); f.connect(g); g.connect(bus);
+        src.start(t); src.stop(t + dur + 0.02);
+      };
+      if (win) {
+        // FANFARRIA: ta·ta·ta·DAAA ascendente (lenguaje 'present' del
+        // dueño, granado a cinco notas con borde grave y platillo final)
+        blip(now, 392, 392, 0.10, 'triangle', 0.09);
+        blip(now, 523, 523, 0.13, 'square', 0.10);
+        blip(now + 0.15, 659, 659, 0.13, 'square', 0.10);
+        blip(now + 0.30, 784, 784, 0.13, 'square', 0.10);
+        blip(now + 0.45, 1046, 1046, 0.55, 'square', 0.11);
+        blip(now + 0.45, 784, 784, 0.55, 'square', 0.05);
+        rush(now + 0.45, 0.45, 6500, 0.7, 0.05);
+      } else {
+        // trombón triste «va·va·vaaah» descendente (el caso 'sad' del
+        // catálogo del dueño — derrota con su aire propio)
+        blip(now, 392, 370, 0.26, 'triangle', 0.15);
+        blip(now + 0.3, 330, 300, 0.26, 'triangle', 0.15);
+        blip(now + 0.6, 262, 185, 0.55, 'triangle', 0.16);
+      }
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+
   rivalSfx(kind) {
     try {
       this.kick();

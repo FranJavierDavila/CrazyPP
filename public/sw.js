@@ -23,7 +23,7 @@
  *    instalación no duplica el peso.
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.6.209-SDK6';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.7.9-MJ1';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
@@ -70,16 +70,6 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });
-
-async function swr(req) {
-  const cache = await caches.open(CACHE);
-  const cacheada = await cache.match(req, { ignoreSearch: true });
-  const fresca = fetch(req).then((resp) => {
-    if (resp && resp.ok) cache.put(req, resp.clone()).catch(() => { });
-    return resp;
-  }).catch(() => cacheada);
-  return cacheada || fresca;
-}
 
 async function redPrimero(req, ms) {
   // r98 · game.html pasa de STALE-WHILE-REVALIDATE a RED-PRIMERO con límite:
@@ -137,7 +127,15 @@ self.addEventListener('fetch', (event) => {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;   // worker telemetría · PeerJS · Ko-fi
   if (url.pathname.endsWith('/game.html')) {
-    event.respondWith(redPrimero(req, 4000));
+    event.respondWith(redPrimero(req, 8000));
+    return;
+  }
+  // v3.6.242 · la PORTADA también red-primero: cache-first la servía vieja
+  // PARA SIEMPRE (el salto ?v apuntaba a builds anteriores — informe del
+  // dueño: «no veo la nueva versión»). Es un fichero minúsculo: la red
+  // siempre llega, y con redPrimero el ?v que trae manda fresco.
+  if (url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
+    event.respondWith(redPrimero(req, 3000));
     return;
   }
   if (VIVAS.some((re) => re.test(url.pathname))) {

@@ -5,7 +5,7 @@ export const ACHIEVEMENTS = CONFIG_LOGROS.core.map((a) => ({   // r61 · FASE 15
 // copia plana por entrada para que los getters name/desc de abajo vengan en
 // las copias, como siempre.
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
-import { CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS } from './c02_cfg_escena.js';
+import { CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS, MONEDAS_ACCION, XP_ACCION } from './c02_cfg_escena.js';
 import { tmpD, tmpT, tmpTarget } from './c04_fisica_ccd.js';
 import { computeShotVelocityReal, predictStrike } from './c05_colisiones_ia_golpeo.js';
 import * as THREE from 'three';
@@ -31,6 +31,8 @@ export class GameStats {
       won: 0, lost: 0, streak: 0, bestStreak: 0,
       pointsWon: 0, pointsLost: 0, aces: 0, bestRally: 0,
       monedas: 0,   // r85 · ECONOMÍA CRAZY: el monedero vive con las stats
+      xp: 0,        // r156 · MI PERFIL: experiencia acumulada (el NIVEL se deriva, nunca se guarda)
+      p2pDia: { dia: '', n: 0 },   // r156 · tope diario de duelos puntuados (anti-farm)
       winsByDiff: { easy: 0, medium: 0, hard: 0 },
       ach: {},
       // M4 (r118) · ELO unificado (roadmap MEJORAS.md M4): el número de
@@ -58,6 +60,15 @@ export class GameStats {
     if (!this.data.hoyDia || typeof this.data.hoyDia !== 'object') this.data.hoyDia = { dia: '', v: 0 };
     // r85 · migración tolerante del MONEDERO (datos viejos sin monedas)
     if (typeof this.data.monedas !== 'number') this.data.monedas = 0;
+    // r156 · MI PERFIL: XP RETROACTIVO una sola vez para veteranos
+    // (won·40 + lost·12 + logros·50 — PLAN-MI-PERFIL §6); datos nuevos ya
+    // traen xp:0 y pasan de largo.
+    if (typeof this.data.xp !== 'number' || this.data.xp < 0) {
+      this.data.xp = Math.round((this.data.won | 0) * XP_ACCION.partidoV +
+        (this.data.lost | 0) * XP_ACCION.partidoD +
+        Object.keys(this.data.ach || {}).length * MONEDAS_ACCION.logro);
+    }
+    if (!this.data.p2pDia || typeof this.data.p2pDia !== 'object') this.data.p2pDia = { dia: '', n: 0 };
   }
 
   save() {
@@ -67,6 +78,9 @@ export class GameStats {
   unlock(key) {
     if (this.data.ach[key]) return false;
     this.data.ach[key] = Date.now();
+    // r156 · insignia NUEVA = monedas (PLAN-MI-PERFIL §7: MONEDAS_ACCION.
+    // logro) — el desbloqueo también alimenta la tienda de avatares.
+    this.data.monedas = (this.data.monedas | 0) + MONEDAS_ACCION.logro;
     this.save();
     // r46 · el evento de DESBLOQUEO lo firma c12·celebrate (única vía por la
     // que pasan TODOS los logros: recordPoint/survival/match → celebrate) —
@@ -112,6 +126,45 @@ export class GameStats {
     return out;
   }
 
+  /** r156 · MI PERFIL: XP directo (puntos que no pasan por recordMatch). */
+  registrarXP(n) {
+    const v = (typeof n === 'number' && isFinite(n)) ? Math.max(0, Math.round(n)) : 0;
+    if (!v) return;
+    this.data.xp = (this.data.xp | 0) + v;
+  }
+
+  /** r156 · premios NO-match (economía v2, PLAN-MI-PERFIL §7 — tablas en
+   *  c02 · MONEDAS_ACCION/XP_ACCION). que: 'surv' {oleadas, record} ·
+   *  'train' {meta} · 'tut' · 'carrera' {nueva} · 'champ' {titulo|oro|
+   *  plata|bronce}. Los PARTIDOS (ia/carrera/p2p) pagan por recordMatch.
+   *  Devuelve {mon, xp} para el toast/telemetría. */
+  premio(que, extra) {
+    const Mo = MONEDAS_ACCION, X2 = XP_ACCION;
+    const e = extra || {};
+    let mon = 0, xp = 0;
+    if (que === 'surv') {
+      const ol = Math.min(Math.max(e.oleadas | 0, 0), Mo.survTope / Mo.survOleada);
+      mon += Math.round(ol * Mo.survOleada);
+      xp += X2.survBase + Math.round(ol * X2.survOleada);
+      if (e.record) mon += Mo.survRecord;
+    } else if (que === 'train') {
+      if (e.meta) { mon += Mo.trainMeta; xp += X2.trainMeta; }
+    } else if (que === 'tut') {
+      mon += Mo.tut; xp += X2.tut;
+    } else if (que === 'carrera') {
+      mon += e.nueva ? Mo.carreraNueva : Mo.carreraRep;
+      xp += X2.carreraEtapa;
+    } else if (que === 'champ') {
+      mon += e.titulo ? Mo.champTitulo
+        : (e.oro ? Mo.oro : (e.plata ? Mo.plata : (e.bronce ? Mo.bronce : Mo.champEtapa)));
+      xp += e.titulo ? X2.champTitulo : X2.champEtapa;
+    }
+    this.data.monedas = (this.data.monedas | 0) + mon;
+    this.registrarXP(xp);
+    this.save();
+    return { mon, xp };
+  }
+
   /** Fin de PARTIDO. Devuelve logros nuevos.
    *  M4 (r118) · ELO: info opcional { modo, oppElo } — modo 'ia'|'carrera'|
    *  'p2p' elige el factor K (24 · 20 · 32: los duelos humanos valen más);
@@ -151,10 +204,28 @@ export class GameStats {
       this.data.lost++;
       this.data.streak = 0;
     }
-    // r85 · ECONOMÍA CRAZY: el monedero se gana JUGANDO — +25 por victoria,
-    // +8 por derrota (participar también paga). Alimenta la TIENDA de
-    // bolas y mesas (c12 · _comprar) sin tocar ELO, logros ni física.
-    this.data.monedas = (this.data.monedas | 0) + (win ? 25 : 8);
+    // r85 → r156 · ECONOMÍA CRAZY v2 (PLAN-MI-PERFIL §7, tablas en c02):
+    // IA 25/8 (+5 hard) · P2P 40/12 con TOPE DIARIO (anti-farm, 10/día)
+    // · XP (IA 40/12 +10 hard · P2P 60/18). Los TRES modos llegan aquí
+    // por recordMatch (c12:1681 ia · c12:21336 carrera · c09:973 p2p),
+    // así que una sola tabla cubre el núcleo. Alimenta la TIENDA de
+    // avatares/marcos sin tocar ELO, logros ni física.
+    const difB = (difficulty === 'hard') ? 1 : 0;
+    const hoyE = new Date();
+    const diaE = hoyE.getFullYear() + '-' + ('0' + (hoyE.getMonth() + 1)).slice(-2) + '-' + ('0' + hoyE.getDate()).slice(-2);
+    let mon = 0;
+    if (modo === 'p2p') {
+      const pd = (this.data.p2pDia && this.data.p2pDia.dia === diaE) ? this.data.p2pDia : { dia: diaE, n: 0 };
+      pd.n = (pd.n | 0) + 1;
+      this.data.p2pDia = pd;
+      mon = (pd.n <= MONEDAS_ACCION.p2pTopeDia) ? (win ? MONEDAS_ACCION.p2pV : MONEDAS_ACCION.p2pD) : 0;
+    } else {
+      mon = win ? (MONEDAS_ACCION.iaV + difB * MONEDAS_ACCION.hardBonus) : MONEDAS_ACCION.iaD;
+    }
+    this.data.monedas = (this.data.monedas | 0) + mon;
+    this.registrarXP(modo === 'p2p'
+      ? (win ? XP_ACCION.p2pV : XP_ACCION.p2pD)
+      : (win ? XP_ACCION.partidoV + difB * XP_ACCION.hardBonus : XP_ACCION.partidoD));
     this.save();
     return out;
   }
@@ -214,12 +285,27 @@ export class Rules {
     // (NetLink.startV2 la enciende). En local y en los bancos QA el
     // comportamiento es EXACTAMENTE el de siempre (regresión cero).
     this._netGuard = false;
+    // v3.7.2-NETAAA · T1: perspectiva del árbitro bajo red — el INVITADO
+    // jamás ejecuta transiciones por temporizador local (point→serve,
+    // gameNo++/resetGame, over→startMatch): las dicta el ANFITRIÓN por
+    // resync/mstart con secuencia monótona (_stateSeq). NetLink.startV2
+    // lo fija y teardown lo apaga (partida local = árbitro único).
+    this._isGuest = false;
+    // v3.7.2-NETAAA · T1: el ANFITRIÓN marca aquí cada transición que
+    // dicta (point→serve normal, juego 2/3 con gameNo++, y fin de juego);
+    // el núcleo (c12) lo consume en el MISMO frame llamando
+    // net._sendResync() — el invitado recibe la verdad por canal fiable.
+    this._needResync = false;
     // v3.6.39 · HOOK de arranque: el núcleo (c12) registra aquí la recogida
     // de los superpoderes de pala — CADA startMatch avisa y NINGUNA partida
     // nueva hereda cargas/FX de la anterior (reporte del dueño: «los poderes
     // de una partida previa que no se han gastado permanecen»). El árbitro
     // no conoce la pala: solo avisa, el núcleo hace la recogida.
     this.onMatchStart = null;
+    // r168 · TEMPORIZADOR DE PARTIDA: arranque del cronómetro (el
+    // marcador nuevo lo pinta mm:ss en el centro). Los caminos de
+    // arranque pasan por aquí: un solo punto, todos los modos.
+    this.matchT0 = 0;
   }
 
   /** Nombre del oponente para los mensajes (CPU o humano remoto).
@@ -258,6 +344,7 @@ export class Rules {
   }
 
   startMatch(mode) {
+    this.matchT0 = Date.now();   // r168 · arranca el cronómetro del marcador
     // r84 · DUELOS LOCOS: nuevo id de modo — misma puntuación y fin de
     // juego que 'match' (el árbitro no cambia NADA), sólo activa los
     // poderes del núcleo (c12 §DUELOS). Normalizador explícito.
@@ -376,6 +463,12 @@ export class Rules {
 
   retryServe(cause) {
     this.state = 'serve';
+    // v3.7.2-NETAAA · T1: el saque REPETIDO (LET) tiene IDENTIDAD PROPIA —
+    // sin el incremento, el rallye re-lanzado colisionaba con _appliedRally
+    // del saque anterior y el punto legítimo del nuevo intento caía como
+    // duplicado en el extremo remoto (los dos lados repiten el LET de sus
+    // botes — determinista — y ahora ambos avanzan el correlativo igual).
+    this.rallySeq++;
     this.message = T('retry_serve', { cause: T('cause_' + cause) });
     return [{ type: 'retry-serve', cause }];
   }
@@ -385,10 +478,13 @@ export class Rules {
    *  EXACTAMENTE applyPoint (mismo intent, mismos mensajes) para que el
    *  receptor viva el punto idéntico al local. */
   forcePoint(winner, cause, rallyId) {
-    if (rallyId !== undefined && rallyId !== null) {
-      if (this._appliedRally === rallyId) return [];
-      this._appliedRally = rallyId;
-    }
+    // r140/r141 · FAIL-CLOSED + ENTERO: sin rallyId entero NO se aplica —
+    // un claim basura (o fraccionario: 2.5 burlaba _appliedRally=2 y
+    // duplicaba el punto del rallye) jamás fabrica un punto. rallySeq y
+    // totalPoints son siempre enteros: cero riesgo de regresión.
+    if (!Number.isInteger(rallyId)) return [];
+    if (this._appliedRally === rallyId) return [];
+    this._appliedRally = rallyId;
     return this._applyPointSinGuard(winner, cause);
   }
 
@@ -416,6 +512,23 @@ export class Rules {
     for (const e of events) {
       if (e.consumed) continue;
       if (this.state !== 'rally') break;
+
+      // v3.7.2-NETAAA · T5 · AUTORIDAD POR MITAD DE MESA: con red activa, mi
+      // árbitro sólo reclama punto por eventos ocurridos en MI mitad
+      // (z >= centro de mesa para el local — soy 'player' en mi marco); lo
+      // que ocurre en la mitad del rival lo juzga SU árbitro y su veredicto
+      // llega por CLAIM/ACK. EXCEPCIÓN determinista: el vuelo completo del
+      // SAQUE (serveOwnPending + isServeBall hasta el primer golpe de
+      // rallye) lo juzgan ambos extremos como hoy — el LET y las faltas de
+      // saque se repiten idénticos en los dos lados y retryServe no lleva
+      // mensaje de red; saltárselos rompería la sincronía de flags.
+      if (this._netGuard && e.pos &&
+          (e.type === 'table' || e.type === 'floor' || e.type === 'wall') &&
+          !this.serveOwnPending && !this.isServeBall) {
+        const czNaa = (typeof DIMS !== 'undefined' && DIMS &&
+          DIMS.tableCenterZ !== undefined) ? DIMS.tableCenterZ : -1.6;
+        if (e.pos.z < czNaa) continue;   // mitad del rival: árbitro ajeno
+      }
 
       switch (e.type) {
         case 'paddle': {
@@ -489,6 +602,13 @@ export class Rules {
   update(dt) {
     const intents = [];
 
+    // v3.7.2-NETAAA · T1 · BLINDAJE DEL INVITADO: ninguna transición
+    // autónoma por temporizador en online — ni point→serve, ni
+    // gameNo++/resetGame() (cambio de juego), ni over→startMatch(). El
+    // invitado permanece en 'point'/'over' esperando el resync/mstart del
+    // ANFITRIÓN (secuencia monótona). Juego local y anfitrión: intactos.
+    if (this._netGuard && this._isGuest) return intents;
+
     if (this.state === 'point') {
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
@@ -496,6 +616,8 @@ export class Rules {
           // SUPERVIVENCIA: nunca se acaba el partido; bola nueva y a seguir
           this.state = 'serve';
           this.server = this.computeNextServer();
+          // v3.7.2-NETAAA · T1: transición del ANFITRIÓN → resync YA
+          if (this._netGuard) this._needResync = true;
           this.message = this.server === 'player'
             ? T('surv_new')
             : T('surv_opp', { opp: this.opp() });
@@ -523,6 +645,9 @@ export class Rules {
               // serie ya escrita y el saque cambiado (el otro abre).
               this.gameNo++;
               this.resetGame();
+              // v3.7.2-NETAAA · T1: juego nuevo dictado por el ANFITRIÓN
+              // (la 2.ª ronda / set 2 sin bloqueos) → resync YA
+              if (this._netGuard) this._needResync = true;
               this.message = winner === 'player'
                 ? T('game_won_you', { p, q, a, b })
                 : T('game_won_opp', { opp: this.opp(), p, q, a, b });
@@ -535,6 +660,9 @@ export class Rules {
             // SERIE ACABADA: mensaje con el enfrentamiento completo.
             this.state = 'over';
             this.stateTimer = 8;
+            // v3.7.2-NETAAA · T1: el fin del ENFRENTAMIENTO también se
+            // dicta (el invitado queda en 'point' esperando la verdad)
+            if (this._netGuard) this._needResync = true;
             this.message = winner === 'player'
               ? T('over_win_bo', { p, q, a, b })
               : T('over_lose_bo', { opp: this.opp(), p, q, a, b });
@@ -544,6 +672,8 @@ export class Rules {
           // v2.26: mensajes alineados con los carteles oficiales (v2.27: i18n)
           this.state = 'over';
           this.stateTimer = 8;
+          // v3.7.2-NETAAA · T1: fin de juego único online → resync YA
+          if (this._netGuard) this._needResync = true;
           this.message = winner === 'player'
             ? T('over_win', { p, q })
             : T('over_lose', { p, q });
@@ -551,6 +681,10 @@ export class Rules {
         } else {
           this.state = 'serve';
           this.server = this.computeNextServer();
+          // v3.7.2-NETAAA · T1: transición del ANFITRIÓN → resync YA
+          // (cambio de saque cada 2 puntos — el invitado lo recibe, jamás
+          // lo calcula con su temporizador local)
+          if (this._netGuard) this._needResync = true;
           this.message = this.server === 'player'
             ? T('serve_go')
             : T('serve_opp', { opp: this.opp() });
@@ -558,6 +692,16 @@ export class Rules {
         }
       }
     } else if (this.state === 'over') {
+      // v3.7.2-NETAAA · T1: en ONLINE el reinicio automático a los 8 s NO
+      // existe — la revancha llega por mstart explícito del anfitrión
+      // (el núcleo ya lo sabía desde r130; ahora también el árbitro).
+      if (this._netGuard) return intents;
+      // v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA: mientras el panel FIN1
+      // está abierto (_finHold lo arma c12 al abrirlo y lo suelta al
+      // cerrarlo o al arrancar otra partida) la cuenta atrás de la
+      // auto-revancha queda CONGELADA — que el jugador lea las estadísticas
+      // sin que la partida rearranque por debajo.
+      if (this._finHold) return intents;
       this.stateTimer -= dt;
       if (this.stateTimer <= 0) {
         this.startMatch(this.mode);   // reinicio automático en el MISMO modo
@@ -1491,7 +1635,12 @@ export class OpponentAI {
     // clamps acotan y la distinción entre personalidades se conserva.
     // (NOTA: el `reach` de arriba es el RADIO de la pala — este es `viaje`.)
     const viaje = Math.hypot(cx - this.pos.x, cz - this.pos.z);
-    const EF = CONFIG_DIFICULTAD.esfuerzo;   // r60: la fórmula del fallo vive en datos
+    // r60: la fórmula del fallo vive en datos · r181 · SUPERVIVENCIA usa
+    // la variante MAESTRO (base casi nula, umbrales exigentes): el rival
+    // sólo falla ante golpes realmente duros o esquinados del jugador.
+    const EF = (this.survEsfuerzo && CONFIG_DIFICULTAD.supervivencia &&
+                CONFIG_DIFICULTAD.supervivencia.esfuerzo) ||
+      CONFIG_DIFICULTAD.esfuerzo;
     const pMiss = Math.min(EF.tope,
       this.cfg.missBase * EF.baseFrac +
       Math.max(0, ballSpeed - EF.velUmbral) * EF.velPaso +
@@ -1705,7 +1854,14 @@ export class OpponentAI {
     if (!d) return;
     this._disparo = null;
     const b = d.ball;
-    const vReal = d.target
+    // C1 (r129 · ola 3) · REUTILIZA LA VELOCIDAD DECIDIDA: el solver ya
+    // corrió al decidir desde el intercepto (d.pos). Si la bola VIVA llegó
+    // a ese punto (|desvío| ≤ 5 cm — la tolerancia del propio solver es
+    // 1,5 cm), el recálculo sería un solve equivalente: se reusa d.v y el
+    // golpeo deja de disparar un pico de ~100 pasos RK4 en el frame del
+    // contacto. Se recalcula SOLO si la bola se desvió (bote/Magnus):
+    // el tiro nace de donde está, hacia el mismo blanco (r99ter intacto).
+    const vReal = (d.target && b.pos.distanceTo(d.pos) > 0.05)
       ? computeShotVelocityReal(b.pos, d.target, d.T, d.maxV, d.spin)
       : d.v;
     // r101 · EL EMPUJE DEL SWING, ACOTADO: la tangente del gesto solo sesga

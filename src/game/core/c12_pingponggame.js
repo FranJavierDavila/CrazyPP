@@ -8267,6 +8267,9 @@ export class PingPongGame {
   }
 
   toggleMenu() {
+    // CHMP · fase 205 · con la cartela de campeonatos abierta, B/Volver la
+    // cierra y la Cartela Principal vuelve (jamás se cierra el menú de verdad)
+    if (this.champCartela) { this.hideChampCartela(true); return; }
     // r85 · FIX «ya no es posible cerrar el menú»: el guard antiguo
     // (`if (this.calib) return`) también comía el AJUSTE DE PALA, cuya
     // interfaz ES el menú común (B abre, «CERRAR MENÚ» y «NO» cierran) —
@@ -8810,7 +8813,9 @@ export class PingPongGame {
         // (oculto en el salón y en el Arcano: un rayo que lo cruza a
         // ciegas no pinta botón fantasma ni cursor en el aire).
         // r68 · el rayo prueba las TRES panelas del arco
-        const hit = (this.menuOpen && !this._arconoOn)
+        // CHMP · con la cartela de campeonatos abierta el arco DUERME
+        // (escondido y sin rayos fantasma: la cartela es la que manda)
+        const hit = (this.menuOpen && !this._arconoOn && !this.champCartela)
           ? (muRaycaster.intersectObjects(this._menuPanelas, false)[0] || null)
           : null;
         // r98 · MESA AGARRABLE: mano agarrando (el rayo sigue a la mesa
@@ -9086,6 +9091,8 @@ export class PingPongGame {
    *  de la mesa (el rótulo se despide solo, 1 s de fundido). */
   onSelectEnd(i) {
     if (this.disposed) return;
+    // CHMP · fase 205 · soltar el gatillo cierra el AGARRE del carrusel
+    if (this.champCartela) { this._chmpSuelta(i); return; }
     if (this._menuDrag && this._menuDrag.hand === i) this._menuDrag = null;
     if (this._mesaGrab && this._mesaGrab.hand === i) {
       this._mesaGrab = null;
@@ -9478,7 +9485,14 @@ export class PingPongGame {
         // r71 · + subpáginas de AJUSTES (optsJuego/optsSala/optsSonido/
         // optsVisual/optsPerfil) — las categorías del nuevo AJUSTES.
         // r81 · + optsRendi (RENDIMIENTO: autocalibrador de FPS).
+        // CHMP · fase 205 · «Campeonatos» despliega la CARTELA 3D del dueño
+        // (carrusel de posters en el fondo actual). Sin XR (portada 2D) o
+        // sin catálogo cargado, cae a la página legada como hasta hoy.
         this._tiendaCompra = null;   // r85 · la tienda no sobrevive a la navegación
+        if (arg === 'champs' && this.renderer && this.renderer.xr &&
+            this.renderer.xr.isPresenting && this.showChampCartela()) {
+          break;
+        }
         if (arg === 'main' || arg === 'champs' || arg === 'champhist' || arg === 'opts' ||
             arg === 'rankini' || arg === 'rankme' || arg === 'multi' ||
             arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' ||
@@ -13487,6 +13501,9 @@ export class PingPongGame {
     // manda; al cerrarlo, la pantalla sigue intacta y EMPEZAR vuelve a ser
     // el botón que manda. Cubre menú completo Y prompt del Hall (hallask).
     if (this.menuOpen) {
+      // CHMP · fase 205 · la cartela de campeonatos manda sobre el arco
+      // (el menú está escondido detrás: sus botones no pueden recibir)
+      if (this.champCartela) { this._chmpPulsa(i); return; }
       const hov = this.menuHover[i];
       if (hov >= 0) this.menuClick(hov, i);   // r96: mano que pulsa (deslizadores)
       // r32 · ICONO DE LA MÚSICA del salón: con el menú abierto manda el
@@ -21104,6 +21121,952 @@ export class PingPongGame {
     }
   }
 
+  /* ======================================================================
+   *  CHMP · fase 205 · CARTELA DE CAMPEONATOS EN 3D (espec del dueño)
+   *  El botón «Campeonatos» del HUB despliega una cartela horizontal en 3D
+   *  sobre el fondo actual (patrón showChampIntro: grupo en el RIG, un
+   *  velo oscuro delante de la arena y las capas del dueño encima):
+   *    1 · carteles del carrusel (lo más cercano)   → RO 80..86
+   *    2 · iconos flotantes Jugar/Info del central  → RO 85
+   *    3 · cartela de fondo (panel contenedor)      → RO 69..72
+   *    4 · fondo de la escena (arena, velada)       → la escena tal cual
+   *  CARRUSEL EN ARCO: centro detrás del usuario (radio R, paso θ) —
+   *  todos los carteles quedan a la MISMA distancia del visor; rotación
+   *  Y = θ (envoltura), escala 1.0/0.9/0.8/0.7 acumulativa y orden de
+   *  capas por distancia al foco. REGLA DE COLOR: sólo el índice N lleva
+   *  color y luz plena; el resto desatura por shader (luminancia) y baja
+   *  iluminación — esté bloqueado, abierto o ganado. Estados del cartel:
+   *  BLOQUEADO (candado + sin interacción), ABIERTO (Jugar/Info),
+   *  GANADO (icono_victoria que viaja con el cartel). Navegación por
+   *  botones espejados (ocultos en los extremos) y por AGARRE del mando
+   *  (el carrusel se pega al eje X del mando; al soltar, snap magnético
+   *  EaseInOutCubic 0,4 s al cartel más cercano al centroide). Acciones
+   *  del cartel enfocado: JUGAR lanza el campeonato y INFO gira la carta
+   *  180° en 0,6 s sobre su eje Y mostrando el dorso r_general con la
+   *  reseña y la lista de premios; girado, los botones desaparecen y el
+   *  propio cartel (o «Cerrar Info») devuelve el giro en la MISMA
+   *  dirección. Volver (btn_cerrar, esquina superior izquierda) esconde
+   *  la cartela y muestra la Cartela Principal.
+   *  Sin asignaciones en el bucle: temporales _chmpV/_chmpQ preasignados.
+   *  ===================================================================== */
+  static CHMP = {
+    R: 2.75,            // radio del arco (el centro está detrás del usuario)
+    paso: 0.34,         // radianes entre carteles vecinos
+    durSnap: 0.4,       // segundos del snap (espec: 0.3–0.5)
+    durFlip: 0.6,       // segundos del giro de la carta (espec)
+    escalaMin: 0.7,     // N±3 y más lejanos (1.0/0.9/0.8/0.7)
+    anchoPanel: 4.8,    // cartela contenedora horizontal
+    altoPanel: 2.0,
+    arte: 'assets/ui/Campeonatos/',
+    // cartel del artista por id de campeonato (rival del manifest);
+    // si falta, cae al dorso genérico r_general
+    carteles: {
+      locura: 'c_clown.png',
+      magia: 'c_wizard.png',
+      oeste: 'c_forajido.png',
+      estacion_orbital: 'c_astro.png',
+      halloween: 'c_zombi.png',
+    },
+  };
+
+  /** El catálogo vigente (id/estado) para la cartela — la MISMA fuente
+   *  que la página legada: ChampLoader.list() con orden del índice. */
+  _chmpLista() {
+    try { return (this.champs && this.champs.list()) || []; }
+    catch (e) { return []; }
+  }
+
+  /** ¿el gatillo del mando i impacta ALGUNA malla de la cartela? */
+  _chmpRay(i, objetos) {
+    const cc = this.champCartela;
+    if (!cc || !objetos.length) return null;
+    try {
+      const ray = this.rays && this.rays[i | 0];
+      if (!ray || !this.connected || !this.connected[i | 0]) return null;
+      if (!cc.rc) {
+        cc.rc = new THREE.Raycaster();
+        cc.rcO = new THREE.Vector3();
+        cc.rcQ = new THREE.Quaternion();
+        cc.rcD = new THREE.Vector3();
+      }
+      ray.getWorldPosition(cc.rcO);
+      ray.getWorldQuaternion(cc.rcQ);
+      cc.rcD.set(0, 0, -1).applyQuaternion(cc.rcQ);
+      cc.rc.set(cc.rcO, cc.rcD);
+      const hit = cc.rc.intersectObjects(objetos, true)[0] || null;
+      return (hit && hit.distance > 0.02) ? hit : null;
+    } catch (e) { return null; }
+  }
+
+  /** Textura sRGB desde un Image del arte del dueño (null → procedural). */
+  _chmpTex(im) {
+    if (!im || !im.width) return null;
+    const t = new THREE.Texture(im);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  /** Material de cartel con shader de DESATURACIÓN inyectado
+   *  (uGris 0..1 luminancia + uLuz iluminación) manteniendo el pipeline
+   *  de color estándar de three (map_fragment → colorspace). Los valores
+   *  quedan en userData ANTES del primer render (cabeza sin GPU) y
+   *  .gris(g,l) actualiza el uniforme vivo sin recopilar el programa. */
+  _chmpMatCartel(tex, espejo) {
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+    if (espejo && m.map) {   // botón derecho: flecha espejada a nivel textura
+      m.map.wrapS = THREE.RepeatWrapping;
+      m.map.repeat.set(-1, 1);
+      m.map.offset.set(1, 0);
+    }
+    m.userData._g = 0;
+    m.userData._l = 1;
+    m.userData.gris = (g, l) => {
+      m.userData._g = g;
+      m.userData._l = l;
+      const sh = m.userData._sh;
+      if (sh) { sh.uniforms.uGris.value = g; sh.uniforms.uLuz.value = l; }
+    };
+    try {
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uGris = { value: m.userData._g || 0 };
+        sh.uniforms.uLuz = { value: (m.userData._l == null) ? 1 : m.userData._l };
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>',
+            '#include <common>\nuniform float uGris;\nuniform float uLuz;')
+          .replace('#include <map_fragment>',
+            '#include <map_fragment>\n' +
+            'float _chmL = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));\n' +
+            'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(_chmL), uGris) * uLuz;');
+        m.userData._sh = sh;
+      };
+    } catch (e) { /* sin shader: el cartel queda a color (nunca rompe) */ }
+    return m;
+  }
+
+  /** Carga perezosa del arte del dueño (una vez por sesión; cada llegada
+   *  repinta la cartela abierta — mismo contrato que _icoArt del menú). */
+  _chmpArte() {
+    if (this._chmpImgs) return this._chmpImgs;
+    const nombres = ['btn_cerrar', 'btn_deslizar', 'btn_info', 'btn_play',
+      'candado', 'cinta', 'icono_victoria', 'nombre', 'r_general',
+      'c_astro', 'c_clown', 'c_forajido', 'c_wizard', 'c_zombi'];
+    const imgs = {};
+    for (const n of nombres) {
+      const im = new Image();
+      im.onload = () => { try { if (this.champCartela) this._chmpRepintaArte(); } catch (e) { /* */ } };
+      im.onerror = () => { imgs[n + '_ok'] = false; };
+      im.src = this.constructor.CHMP.arte + n + '.png';
+      imgs[n] = im;
+      imgs[n + '_ok'] = false;
+    }
+    this._chmpImgs = imgs;
+    return imgs;
+  }
+
+  /** APERTURA — construye la cartela y esconde el menú principal
+   *  (patrón toggleMenu: el estado menuOpen SIGUE abierto, la música
+   *  duckeada y al cerrar la cartela el arco vuelve a su sitio).
+   *  Devuelve true si la cartela nació (con catálogo); false si no hay
+   *  datos (el despachador cae entonces a la página legada). */
+  showChampCartela() {
+    try {
+      if (!this.rig) return false;
+      const lista = this._chmpLista();
+      if (!lista.length) return false;
+      if (this.champCartela) this.hideChampCartela(false);
+      const C = this.constructor.CHMP;
+      const cc = this.champCartela = {
+        lista, N: 0, F: 0, anim: null, drag: null,
+        flipIdx: -1, flipAng: 0, flipAnim: null, pintadoN: -1,
+        hovers: [null, null], cards: [], posters: [], dorsos: [],
+        candados: [], victorias: [], btns: {},
+      };
+      cc.im = this._chmpArte();   // registro del arte del dueño (llega async)
+      // el arco del menú se aparta mientras la cartela vive
+      this.menuGroup.visible = false;
+      for (const l of this.menuLines || []) l.visible = false;
+      for (const d of this.menuDots || []) d.visible = false;
+      this.menuHover = [-1, -1];
+
+      const group = cc.group = new THREE.Group();
+      group.position.set(0, 1.72, -2.75);
+      this.rig.add(group);
+
+      // ── capas 4→3 · velo sobre la arena + panel contenedor ──
+      const veilMat = new THREE.MeshBasicMaterial({ color: 0x040914,
+        transparent: true, opacity: 0.72, depthTest: false, depthWrite: false,
+        fog: false });
+      const veil = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 5.2), veilMat);
+      veil.position.set(0, 0, -0.4);
+      veil.renderOrder = 69;
+      group.add(veil);
+      cc.veil = veil;
+
+      cc.panelCv = document.createElement('canvas');
+      cc.panelCv.width = 2048; cc.panelCv.height = 1120;
+      cc.panelTex = new THREE.CanvasTexture(cc.panelCv);
+      cc.panelTex.colorSpace = THREE.SRGBColorSpace;
+      this._chmpPintaPanel();
+      const panelMat = new THREE.MeshBasicMaterial({ map: cc.panelTex,
+        transparent: true, depthTest: false, depthWrite: false, fog: false });
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(C.anchoPanel, C.altoPanel), panelMat);
+      panel.renderOrder = 70;
+      group.add(panel);
+      cc.panel = panel;
+
+      // título del campeonato enfocado (nombre.png + texto Outfit SemiBold)
+      cc.nombreCv = document.createElement('canvas');
+      cc.nombreCv.width = 1790; cc.nombreCv.height = 246;
+      cc.nombreTex = new THREE.CanvasTexture(cc.nombreCv);
+      cc.nombreTex.colorSpace = THREE.SRGBColorSpace;
+      const nombreMat = new THREE.MeshBasicMaterial({ map: cc.nombreTex,
+        transparent: true, depthTest: false, depthWrite: false, fog: false });
+      const nombre = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.199),
+        nombreMat);
+      nombre.position.set(0, -0.79, 0.015);
+      nombre.renderOrder = 71;
+      group.add(nombre);
+      cc.nombre = nombre;
+
+      // cinta decorativa del artista, zona central superior
+      const texCinta = this._chmpTex(cc.im.cinta) || cc.panelTex;
+      const cintaMat = new THREE.MeshBasicMaterial({ map: texCinta,
+        transparent: true, depthTest: false, depthWrite: false, fog: false });
+      const cinta = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.358), cintaMat);
+      cinta.position.set(0, 0.80, 0.01);
+      cinta.renderOrder = 72;
+      group.add(cinta);
+      cc.cinta = cinta;
+
+      // ── capas 1 · los carteles del carrusel (frente + dorso + overlays) ──
+      const anchoCartel = 0.735, altoCartel = 1.05;   // 690:986 del arte
+      for (let i = 0; i < lista.length; i++) {
+        const ch = lista[i];
+        const card = new THREE.Group();
+        card.userData.chmpIdx = i;
+        const texFrente = this._chmpCartelTex(ch.id);
+        const matFrente = this._chmpMatCartel(texFrente, false);
+        const frente = new THREE.Mesh(
+          new THREE.PlaneGeometry(anchoCartel, altoCartel), matFrente);
+        frente.userData.chmpIdx = i;
+        frente.renderOrder = 86;
+        card.add(frente);
+        cc.posters.push(frente);
+        // dorso (r_general + reseña + premios) — cara opuesta del flip
+        const dorso = new THREE.Mesh(
+          new THREE.PlaneGeometry(anchoCartel, altoCartel),
+          this._chmpMatDorso(i, ch));
+        dorso.rotation.y = Math.PI;
+        dorso.userData.chmpIdx = i;
+        dorso.renderOrder = 86;
+        card.add(dorso);   // visibilidad por culling: manda la cara que mira
+        cc.dorsos.push(dorso);
+        // overlays del estado (viajan con el cartel: hijos de la carta)
+        const candado = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.26, 0.335),
+          new THREE.MeshBasicMaterial({ map: this._chmpTex(cc.im.candado),
+            transparent: true, depthTest: false, depthWrite: false, fog: false }));
+        candado.position.set(0, 0.10, 0.006);
+        candado.renderOrder = 88;
+        candado.userData.chmpIdx = i;
+        card.add(candado);
+        cc.candados.push(candado);
+        const victoria = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.26, 0.26),
+          new THREE.MeshBasicMaterial({ map: this._chmpTex(cc.im.icono_victoria),
+            transparent: true, depthTest: false, depthWrite: false, fog: false }));
+        victoria.position.set(0, 0.375, 0.006);
+        victoria.renderOrder = 88;
+        victoria.userData.chmpIdx = i;
+        card.add(victoria);
+        cc.victorias.push(victoria);
+        group.add(card);
+        cc.cards.push(card);
+      }
+
+      // ── capas 2 · iconos flotantes JUGAR / INFO sobre el cartel central ──
+      for (const [clave, x] of [['play', -0.52], ['info', 0.52]]) {
+        const par = this._chmpParBoton(clave === 'play' ? 'btn_play' : 'btn_info');
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), par.mat);
+        mesh.position.set(x, 0.60, -0.02);
+        mesh.renderOrder = 85;
+        mesh.userData.chmpBtn = clave;
+        group.add(mesh);
+        cc.btns[clave] = { mesh, ...par };
+      }
+
+      // ── navegación: flechas espejadas + volver ──
+      for (const [clave, x, espejo] of [['L', -2.08, false], ['R', 2.08, true]]) {
+        const par = this._chmpParBoton('btn_deslizar', espejo);
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.26), par.mat);
+        mesh.position.set(x, -0.02, 0.30);
+        mesh.renderOrder = 92;
+        mesh.userData.chmpBtn = clave;
+        group.add(mesh);
+        cc.btns[clave] = { mesh, ...par };
+      }
+      const parCerrar = this._chmpParBoton('btn_cerrar');
+      const cerrar = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), parCerrar.mat);
+      cerrar.position.set(-2.18, 0.78, 0.05);
+      cerrar.renderOrder = 93;
+      cerrar.userData.chmpBtn = 'cerrar';
+      group.add(cerrar);
+      cc.btns.cerrar = { mesh: cerrar, ...parCerrar };
+
+      // haz láser + cursor POR MANDO de la cartela (los del menú duermen)
+      const beamGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 8, 1, true);
+      beamGeo.rotateX(Math.PI / 2);
+      beamGeo.translate(0, 0, -0.5);
+      const dotGeo = new THREE.CircleGeometry(0.011, 24);
+      cc.lines = [];
+      cc.dots = [];
+      for (let h = 0; h < 2; h++) {
+        const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
+          color: h === 0 ? 0xe8b45a : 0x7fd4e8, transparent: true,
+          opacity: 0.85, depthTest: false, fog: false }));
+        beam.renderOrder = 9997;
+        beam.visible = false;
+        beam.frustumCulled = false;
+        this.scene.add(beam);
+        cc.lines.push(beam);
+        const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({
+          color: h === 0 ? 0xe8b45a : 0x7fd4e8, depthTest: false,
+          transparent: true, opacity: 0.95, fog: false }));
+        dot.renderOrder = 9999;
+        dot.visible = false;
+        this.scene.add(dot);
+        cc.dots.push(dot);
+      }
+
+      // entrada con rebote (patrón champIntro) + fanfarria del módulo
+      group.scale.setScalar(0.12);
+      cc.t = 0;
+      try { this.audio.setArcDuck(true); } catch (eA) { /* */ }
+      this.rules.message = T('msg_arcade_menu');
+      this.audio.playOsc(880, 1320, 0.09, 'triangle', 0.14, 0);
+      window.setTimeout(() => {
+        try { if (!this.disposed) this.audio.playOsc(1100, 1660, 0.12, 'triangle', 0.12, 0); } catch (e) { /* */ }
+      }, 110);
+      this._chmpColoca();
+      this._chmpPintaNombre();
+      // la pila Outfit puede llegar tarde: repinta el título cuando esté
+      try {
+        document.fonts.load('600 96px Outfit').then(() => {
+          if (this.champCartela === cc) this._chmpPintaNombre();
+        }).catch(() => { /* cae a system-ui */ });
+      } catch (eF) { /* */ }
+      return true;
+    } catch (e) {
+      console.warn('[champCartela] show', e);
+      return false;
+    }
+  }
+
+  /** Textura del cartel del artista para un id (cae al dorso genérico). */
+  _chmpCartelTex(id) {
+    const cc = this.champCartela;
+    const C = this.constructor.CHMP;
+    const ficha = C.carteles[id] || null;      // «c_clown.png»
+    const clave = ficha && ficha.replace(/\.png$/, '');   // la caché es «c_clown»
+    const im = clave && cc.im[clave] && cc.im[clave].width ? cc.im[clave]
+      : (cc.im.r_general && cc.im.r_general.width ? cc.im.r_general : null);
+    return this._chmpTex(im) || this._chmpTexProcedural(String(
+      ((this.champs.entries || []).find((x) => x.id === id) || {}).title || id));
+  }
+
+  /** Póster procedural (falta el arte): campo estrellado + título. */
+  _chmpTexProcedural(titulo) {
+    const cv = document.createElement('canvas');
+    cv.width = 690; cv.height = 986;
+    const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, 986);
+    g.addColorStop(0, '#101828'); g.addColorStop(1, '#060a14');
+    c.fillStyle = g; c.fillRect(0, 0, 690, 986);
+    c.fillStyle = '#ffd257';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    let ts = 54;
+    c.font = '600 ' + ts + 'px Outfit, system-ui, sans-serif';
+    const txt = String(titulo).toUpperCase();
+    while (c.measureText(txt).width > 570 && ts > 26) {
+      ts -= 3; c.font = '600 ' + ts + 'px Outfit, system-ui, sans-serif';
+    }
+    c.fillText(txt, 345, 493);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  /** Material del DORSO: r_general del artista + reseña y premios cocidos
+   *  (manifest.description + rewards + trophy.name del campeonato). */
+  _chmpMatDorso(i, ch) {
+    const cc = this.champCartela;
+    const cv = document.createElement('canvas');
+    cv.width = 690; cv.height = 986;
+    const c = cv.getContext('2d');
+    try {
+      if (cc.im.r_general && cc.im.r_general.width) {
+        c.drawImage(cc.im.r_general, 0, 0, 690, 986);
+      } else {
+        c.fillStyle = '#0a1120'; c.fillRect(0, 0, 690, 986);
+      }
+    } catch (eD0) { c.fillStyle = '#0a1120'; c.fillRect(0, 0, 690, 986); }
+    try {
+      const ent = (this.champs.entries || []).find((x) => x.id === ch.id) || {};
+      const man = ent.manifest || {};
+      const es = (typeof __ppLang !== 'undefined' && __ppLang === 'en');
+      const titulo = String((man.title && (es ? (man.title.en || man.title.es)
+        : (man.title.es || man.title.en))) || ch.label || ch.id);
+      const resena = String((man.description && (es ? (man.description.en || man.description.es)
+        : (man.description.es || man.description.en))) || '');
+      const premios = [];
+      try {
+        if (man.trophy && man.trophy.name) {
+          premios.push((es ? 'Trophy' : 'Trofeo') + ': ' +
+            String((es ? (man.trophy.name.en || man.trophy.name.es)
+              : (man.trophy.name.es || man.trophy.name.en))));
+        }
+      } catch (eT) { /* */ }
+      try {
+        const rw = man.rewards || {};
+        if (rw.champion) premios.push(rw.champion);
+        if (rw.level) premios.push(rw.level);
+      } catch (eR) { /* */ }
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      // título del dorso (bajo el emblema de la copa, zona y≈600)
+      let ts = 40;
+      c.fillStyle = '#ffd257';
+      c.font = '600 ' + ts + 'px Outfit, system-ui, sans-serif';
+      const tU = titulo.toUpperCase();
+      while (ts > 24 && c.measureText(tU).width > 560) {
+        ts -= 3; c.font = '600 ' + ts + 'px Outfit, system-ui, sans-serif';
+      }
+      c.fillText(tU, 345, 636);
+      // reseña breve (envuelta, jamás cortada)
+      c.fillStyle = '#cfe0ff';
+      c.font = '500 23px Outfit, system-ui, sans-serif';
+      let y = 682;
+      if (resena) {
+        for (const linea of this._chmpEnvuelve(c, resena, 560)) {
+          if (y > 790) break;
+          c.fillText(linea, 345, y);
+          y += 30;
+        }
+      }
+      // lista de premios
+      c.fillStyle = '#8fd8ff';
+      c.font = '600 21px Outfit, system-ui, sans-serif';
+      y += 12;
+      c.fillText(es ? '— PREMIOS —' : '— RECOMPENSAS —', 345, Math.min(y, 830));
+      y = Math.min(y, 830) + 30;
+      c.fillStyle = '#cfe0ff';
+      c.font = '500 20px Outfit, system-ui, sans-serif';
+      for (const p of premios.slice(0, 3)) {
+        for (const linea of this._chmpEnvuelve(c, '· ' + p, 560)) {
+          if (y > 948) break;
+          c.fillText(linea, 345, y);
+          y += 26;
+        }
+      }
+    } catch (eD) { /* el dorso procedural nunca rompe la cartela */ }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: tex, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+  }
+
+  /** Envoltura por measureText (la casa nunca corta palabras a ciegas). */
+  _chmpEnvuelve(c, texto, ancho) {
+    const palabras = String(texto).split(/\s+/);
+    const lineas = [];
+    let actual = '';
+    for (const p of palabras) {
+      const prueba = actual ? actual + ' ' + p : p;
+      if (c.measureText(prueba).width > ancho && actual) {
+        lineas.push(actual);
+        actual = p;
+      } else actual = prueba;
+    }
+    if (actual) lineas.push(actual);
+    return lineas;
+  }
+
+  /** Par de texturas base/_on de un botón (cae a la base sin gemela). */
+  _chmpParBoton(nombre, espejo) {
+    const cc = this.champCartela;
+    const imBase = cc.im[nombre];
+    const texBase = this._chmpTex(imBase && imBase.width ? imBase : null)
+      || this._chmpTexProcedural(nombre);
+    if (espejo) {
+      texBase.wrapS = THREE.RepeatWrapping;
+      texBase.repeat.set(-1, 1);
+      texBase.offset.set(1, 0);
+    }
+    const imOn = cc.im[nombre + '_on'];
+    let texOn = null;
+    if (imOn && imOn.width) {
+      texOn = this._chmpTex(imOn);
+      if (espejo && texOn) {
+        texOn.wrapS = THREE.RepeatWrapping;
+        texOn.repeat.set(-1, 1);
+        texOn.offset.set(1, 0);
+      }
+    }
+    const mat = new THREE.MeshBasicMaterial({ map: texBase, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+    return { mat, texBase, texOn };
+  }
+
+  /** Panel contenedor (estilo placa de museo de la casa: base oscura,
+   *  viñeta y marco de latón — el color lo ponen las capas del artista). */
+  _chmpPintaPanel() {
+    const cc = this.champCartela;
+    const c = cc.panelCv.getContext('2d');
+    const W = cc.panelCv.width, H = cc.panelCv.height;
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0e1626'); g.addColorStop(0.55, '#0a1120');
+    g.addColorStop(1, '#070d18');
+    c.fillStyle = g;
+    if (c.roundRect) { c.beginPath(); c.roundRect(6, 6, W - 12, H - 12, 44); c.fill(); }
+    else c.fillRect(0, 0, W, H);
+    // viñeta suave (profundidad sin robar protagonismo al carrusel)
+    const v = c.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.62);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(2,5,12,0.5)');
+    c.fillStyle = v;
+    if (c.roundRect) { c.beginPath(); c.roundRect(6, 6, W - 12, H - 12, 44); c.fill(); }
+    else c.fillRect(0, 0, W, H);
+    c.strokeStyle = 'rgba(232,180,90,0.42)';
+    c.lineWidth = 5;
+    if (c.roundRect) { c.beginPath(); c.roundRect(14, 14, W - 28, H - 28, 38); c.stroke(); }
+    else c.strokeRect(14, 14, W - 28, H - 28);
+    c.strokeStyle = 'rgba(127,212,232,0.22)';
+    c.lineWidth = 2;
+    if (c.roundRect) { c.beginPath(); c.roundRect(28, 28, W - 56, H - 56, 30); c.stroke(); }
+    else c.strokeRect(28, 28, W - 56, H - 56);
+    cc.panelTex.needsUpdate = true;
+  }
+
+  /** Título sobre nombre.png: CENTRADO, MAYÚSCULAS, Outfit SemiBold. */
+  _chmpPintaNombre() {
+    const cc = this.champCartela;
+    if (!cc || !cc.nombreCv) return;
+    const c = cc.nombreCv.getContext('2d');
+    const W = cc.nombreCv.width, H = cc.nombreCv.height;
+    c.clearRect(0, 0, W, H);
+    try {
+      if (cc.im.nombre && cc.im.nombre.width) {
+        c.drawImage(cc.im.nombre, 0, 0, W, H);
+      } else {
+        c.fillStyle = 'rgba(10,18,36,0.9)';
+        if (c.roundRect) { c.beginPath(); c.roundRect(0, 0, W, H, 30); c.fill(); }
+        else c.fillRect(0, 0, W, H);
+      }
+    } catch (eN0) { /* sin arte: placa procedural */ }
+    const ch = cc.lista[Math.max(0, Math.min(cc.lista.length - 1, cc.N))];
+    const txt = String((ch && ch.label) || '').replace(/^▶\s*/, '').toUpperCase();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    let fs = 92;
+    c.font = '600 ' + fs + 'px Outfit, system-ui, sans-serif';
+    while (fs > 44 && c.measureText(txt).width > W - 210) {
+      fs -= 4;
+      c.font = '600 ' + fs + 'px Outfit, system-ui, sans-serif';
+    }
+    c.fillStyle = '#eaf2ff';
+    c.shadowColor = 'rgba(0,0,0,0.55)';
+    c.shadowBlur = 10;
+    c.fillText(txt, W / 2, H / 2 + 4);
+    c.shadowBlur = 0;
+    cc.nombreTex.needsUpdate = true;
+    cc.pintadoN = cc.N;
+  }
+
+  /** Repintado al llegar el arte del dueño (texturas vivas, sin rebuild). */
+  _chmpRepintaArte() {
+    const cc = this.champCartela;
+    if (!cc) return;
+    try {
+      const lista = cc.lista;
+      for (let i = 0; i < cc.cards.length; i++) {
+        const frente = cc.posters[i];
+        const nuevo = this._chmpCartelTex(lista[i].id);
+        if (nuevo && frente.material.map !== nuevo) {
+          const viejo = frente.material.map;
+          frente.material.map = nuevo;
+          if (viejo && viejo !== cc.panelTex) { try { viejo.dispose(); } catch (e1) { /* */ } }
+        }
+        const cand = cc.candados[i];
+        const texC = this._chmpTex(cc.im.candado);
+        if (texC) { if (cand.material.map) { try { cand.material.map.dispose(); } catch (e2) { /* */ } } cand.material.map = texC; }
+        const vic = cc.victorias[i];
+        const texV = this._chmpTex(cc.im.icono_victoria);
+        if (texV) { if (vic.material.map) { try { vic.material.map.dispose(); } catch (e3) { /* */ } } vic.material.map = texV; }
+      }
+      // botones: re-arma sus pares base/_on
+      for (const clave of Object.keys(cc.btns)) {
+        const b = cc.btns[clave];
+        const espejo = clave === 'R';
+        const nomFicha = clave === 'play' ? 'btn_play'
+          : clave === 'info' ? 'btn_info'
+          : clave === 'cerrar' ? 'btn_cerrar' : 'btn_deslizar';
+        const imBase = cc.im[nomFicha];
+        const texBase = this._chmpTex(imBase && imBase.width ? imBase : null);
+        if (texBase) {
+          if (espejo) { texBase.wrapS = THREE.RepeatWrapping; texBase.repeat.set(-1, 1); texBase.offset.set(1, 0); }
+          b.texBase = texBase;
+          if (!b.hot || !b.texOn) b.mat.map = texBase;
+        }
+        const imOn = cc.im[nomFicha + '_on'];
+        if (imOn && imOn.width) {
+          const texOn = this._chmpTex(imOn);
+          if (texOn && espejo) { texOn.wrapS = THREE.RepeatWrapping; texOn.repeat.set(-1, 1); texOn.offset.set(1, 0); }
+          b.texOn = texOn;
+        }
+      }
+      const texCinta = this._chmpTex(cc.im.cinta);
+      if (texCinta) {
+        if (cc.cinta.material.map && cc.cinta.material.map !== cc.panelTex) {
+          try { cc.cinta.material.map.dispose(); } catch (e4) { /* */ }
+        }
+        cc.cinta.material.map = texCinta;
+      }
+      // dorsos re-cocidos (el texto ya estaba; el arte nuevo de fondo no)
+      for (let i = 0; i < cc.cards.length; i++) {
+        const dorso = cc.cards[i].children[1];
+        const mat = this._chmpMatDorso(i, lista[i]);
+        const viejaM = dorso.material;
+        dorso.material = mat;
+        try { if (viejaM.map) viejaM.map.dispose(); viejaM.dispose(); } catch (e5) { /* */ }
+      }
+      this._chmpPintaNombre();
+    } catch (eRA) { /* el repintado jamás rompe la cartela */ }
+  }
+
+  /** Navegación discreta (botones): snap animado ±1. */
+  _chmpNavega(delta, hand) {
+    const cc = this.champCartela;
+    if (!cc || cc.flipAnim) return;
+    const n = cc.lista.length;
+    const destino = Math.max(0, Math.min(n - 1, cc.N + delta));
+    if (destino === cc.N) return;
+    cc.anim = { f0: cc.F, f1: destino, t: 0, dur: this.constructor.CHMP.durSnap };
+    try { this.audio.playOsc(720, 900, 0.05, 'sine', 0.1, 0); } catch (eS) { /* */ }
+    try { if (hand != null) this.haptic(hand, 0.4, 50); } catch (eH) { /* */ }
+  }
+
+  /** Giro de la carta central: 180° en 0,6 s (y otros 180° al volver,
+   *  SIEMPRE en la misma dirección — π→2π, sin salto al re-basar a 0). */
+  _chmpFlip() {
+    const cc = this.champCartela;
+    if (!cc || cc.flipAnim) return;
+    const ch = cc.lista[cc.N];
+    if (!ch || ch.locked) return;   // bloqueado: sin Jugar/Info (sin giro)
+    cc.flipIdx = cc.N;              // el giro acompaña a la carta central
+    cc.flipAnim = { t: 0, dur: this.constructor.CHMP.durFlip,
+      desde: cc.flipAng, hasta: cc.flipAng + Math.PI };
+    this._chmpColoca();   // los botones desaparecen AL INSTANTE (espec §5.2)
+    try { this.audio.playOsc(520, 780, 0.08, 'triangle', 0.12, 0); } catch (eS) { /* */ }
+  }
+
+  /** GATILLO sobre la cartela (onSelectStart, rama del menú abierto). */
+  _chmpPulsa(i) {
+    const cc = this.champCartela;
+    if (!cc) return;
+    // 1 · botones interactivos (los ocultos no están en la lista)
+    const visibles = [];
+    if (cc.btns.cerrar.mesh.visible) visibles.push(cc.btns.cerrar.mesh);
+    for (const clave of ['L', 'R', 'play', 'info']) {
+      const b = cc.btns[clave];
+      if (b && b.mesh.visible) visibles.push(b.mesh);
+    }
+    const hitB = this._chmpRay(i, visibles);
+    if (hitB) {
+      const clave = hitB.object.userData.chmpBtn;
+      if (clave === 'cerrar') { this.hideChampCartela(true); return; }
+      if (clave === 'L') { this._chmpNavega(-1, i); return; }
+      if (clave === 'R') { this._chmpNavega(1, i); return; }
+      if (clave === 'play') {
+        const ch = cc.lista[cc.N];
+        if (ch && !ch.locked) {
+          try { this.haptic(i, 0.5, 55); } catch (eH) { /* */ }
+          this.hideChampCartela(false);
+          if (this.champs) this.champs.launch(ch.id);
+          return;
+        }
+      }
+      if (clave === 'info') { this._chmpFlip(); return; }
+      return;
+    }
+    // 2 · carta girada: el propio cartel devuelve el giro
+    if (cc.flipAnim || cc.flipAng > 0.01) {
+      const hitC = this._chmpRay(i, cc.cards);
+      if (hitC) this._chmpFlip();   // 180° adicionales, misma dirección
+      return;
+    }
+    // 3 · AGARRE del carrusel (Método B): cualquier cartel del arco
+    const hitC = this._chmpRay(i, cc.cards);
+    if (hitC) {
+      try {
+        if (!this._chmpV) this._chmpV = new THREE.Vector3();
+        this.rays[i].getWorldPosition(this._chmpV);
+        cc.group.worldToLocal(this._chmpV);
+        cc.anim = null;                    // el agarre cancela el snap
+        cc.drag = { hand: i, x0: this._chmpV.x,
+          f0: cc.F, per: this.constructor.CHMP.R *
+            Math.sin(this.constructor.CHMP.paso) };
+        try { this.haptic(i, 0.35, 40); } catch (eH2) { /* */ }
+      } catch (eD) { cc.drag = null; }
+    }
+  }
+
+  /** SOLTAR el gatillo: fin del arrastre + snap magnético al más cercano. */
+  _chmpSuelta(i) {
+    const cc = this.champCartela;
+    if (!cc || !cc.drag || cc.drag.hand !== i) return;
+    const destino = Math.max(0, Math.min(cc.lista.length - 1, Math.round(cc.F)));
+    cc.drag = null;
+    if (Math.abs(destino - cc.F) > 0.001) {
+      cc.anim = { f0: cc.F, f1: destino, t: 0, dur: this.constructor.CHMP.durSnap };
+      try { this.audio.playOsc(660, 880, 0.06, 'sine', 0.09, 0); } catch (eS) { /* */ }
+    } else { cc.F = destino; cc.N = destino; }
+    this._chmpColoca();
+  }
+
+  /** COLOCACIÓN del carrusel: arco, escala 1.0/0.9/0.8/0.7, rotación de
+   *  envoltura, orden de capas, desaturación por posición y visibilidad
+   *  de overlays/botones. Determinista: la llama el snap, el drag y el
+   *  flip cada cambio — sin repintar texturas. */
+  _chmpColoca() {
+    const cc = this.champCartela;
+    if (!cc) return;
+    const C = this.constructor.CHMP;
+    const n = cc.lista.length;
+    for (let i = 0; i < cc.cards.length; i++) {
+      const d = Math.max(-3, Math.min(3, i - cc.F));
+      const th = d * C.paso;
+      const R = C.R;
+      const card = cc.cards[i];
+      card.position.set(R * Math.sin(th), -0.02, R * Math.cos(th) - R);
+      card.rotation.y = th + (i === cc.flipIdx ? cc.flipAng : 0);
+      const s = Math.max(C.escalaMin, 1 - 0.1 * Math.abs(d));
+      card.scale.setScalar(s);
+      // orden de capas por distancia al foco (el central por encima)
+      const ro = 80 + Math.max(0, 6 - Math.round(Math.abs(d) * 2));
+      card.children[0].renderOrder = ro;   // frente
+      card.children[1].renderOrder = ro;   // dorso
+      card.children[2].renderOrder = ro + 2;   // candado
+      card.children[3].renderOrder = ro + 2;   // victoria
+      // REGLA DE COLOR: sólo el índice N (|d| < 0.25) conserva color pleno;
+      // el resto desatura y baja luz — esté bloqueado, abierto o ganado
+      const gris = Math.max(0, Math.min(1, (Math.abs(d) - 0.25) / 0.5));
+      card.children[0].material.userData.gris(gris, 1 - 0.22 * gris);
+      // estados del cartel (las caras las elige el culling: FrontSide)
+      const ch = cc.lista[i];
+      cc.candados[i].visible = !!(ch && ch.locked);
+      const ganado = !!(ch && !ch.locked && (this.champs.championFlag(ch.id) ||
+        (this.champs.leyendaFlag && this.champs.leyendaFlag(ch.id))));
+      cc.victorias[i].visible = ganado;
+      // hover honesto: el bloqueado no reacciona al puntero
+      card.children[0].userData.sinHover = !!(ch && ch.locked);
+    }
+    // botones de navegación: ocultos en los extremos (espec §4)
+    const btns = cc.btns;
+    const hayFlip = cc.flipIdx >= 0;
+    btns.L.mesh.visible = !hayFlip && cc.N > 0;
+    btns.R.mesh.visible = !hayFlip && cc.N < n - 1;
+    const centro = cc.lista[cc.N];
+    const accionable = !!(centro && !centro.locked) && !hayFlip;
+    btns.play.mesh.visible = accionable;
+    btns.info.mesh.visible = accionable;
+    btns.cerrar.mesh.visible = true;
+    if (cc.N !== cc.pintadoN) this._chmpPintaNombre();
+  }
+
+  /** POR FRAME: animaciones (pop, snap, flip), arrastre, hover y haz. */
+  _updateChampCartela(dt) {
+    const cc = this.champCartela;
+    if (!cc) return;
+    try {
+      // pop elástico de entrada (patrón champIntro)
+      cc.t = (cc.t || 0) + dt;
+      if (cc.t < 0.4) {
+        const k = 1 - Math.pow(1 - cc.t / 0.4, 3);
+        cc.group.scale.setScalar(0.12 + 0.88 * k);
+      } else cc.group.scale.setScalar(1);
+      // snap EaseInOutCubic (espec §Animación de Transición)
+      if (cc.anim && !cc.drag) {
+        cc.anim.t += dt;
+        const k = this._chmpEase(cc.anim.t / cc.anim.dur);
+        cc.F = cc.anim.f0 + (cc.anim.f1 - cc.anim.f0) * k;
+        if (cc.anim.t >= cc.anim.dur) {
+          cc.F = cc.anim.f1;
+          cc.N = cc.anim.f1;   // el foco queda sellado al asentar (título/botones)
+          cc.anim = null;
+        }
+        this._chmpColoca();
+      }
+      // giro de la carta (misma dirección al deshacer: π→2π)
+      if (cc.flipAnim) {
+        cc.flipAnim.t += dt;
+        const k = this._chmpEase(cc.flipAnim.t / cc.flipAnim.dur);
+        cc.flipAng = cc.flipAnim.desde +
+          (cc.flipAnim.hasta - cc.flipAnim.desde) * k;
+        if (cc.flipAnim.t >= cc.flipAnim.dur) {
+          cc.flipAng = cc.flipAnim.hasta % (Math.PI * 2);
+          if (cc.flipAng < 0.01) cc.flipIdx = -1;   // volvió al frente
+          else cc.flipIdx = cc.N;
+          cc.flipAnim = null;
+        }
+        this._chmpColoca();
+      }
+      // AGARRE activo: el carrusel se pega al eje X del mando
+      if (cc.drag) {
+        if (!this.connected || !this.connected[cc.drag.hand] ||
+            !this.rays || !this.rays[cc.drag.hand]) {
+          this._chmpSuelta(cc.drag.hand);
+        } else {
+          if (!this._chmpV) this._chmpV = new THREE.Vector3();
+          this.rays[cc.drag.hand].getWorldPosition(this._chmpV);
+          cc.group.worldToLocal(this._chmpV);
+          cc.F = Math.max(0, Math.min(cc.lista.length - 1,
+            cc.drag.f0 + (cc.drag.x0 - this._chmpV.x) / cc.drag.per));
+          this._chmpColoca();
+        }
+      }
+      // hover de botones + haz y cursor por mando
+      const visibles = [];
+      for (const clave of ['cerrar', 'L', 'R', 'play', 'info']) {
+        const b = cc.btns[clave];
+        if (b.mesh.visible) visibles.push(b.mesh);
+      }
+      const objetivos = visibles.concat(cc.cards);
+      if (!cc._v1) {
+        cc._v1 = new THREE.Vector3();   // temporales una sola vez
+        cc._v2 = new THREE.Vector3();
+        cc._q1 = new THREE.Quaternion();
+      }
+      for (let h = 0; h < 2; h++) {
+        const beam = cc.lines[h], dot = cc.dots[h];
+        let hot = null, hit = null;
+        if (this.connected[h]) {
+          hit = this._chmpRay(h, objetivos);
+          if (hit) {
+            if (hit.object.userData.chmpBtn) hot = cc.btns[hit.object.userData.chmpBtn];
+            else if (!(hit.object.userData.sinHover)) {
+              const idx = hit.object.userData.chmpIdx;
+              const ch = cc.lista[idx];
+              if (ch && !ch.locked && Math.abs(idx - cc.F) < 0.5 &&
+                  cc.flipIdx < 0) hot = { cartel: true, idx };
+            }
+          }
+        }
+        cc.hovers[h] = hot;
+        for (const clave of ['cerrar', 'L', 'R', 'play', 'info']) {
+          const b = cc.btns[clave];
+          const sobre = hot === b;
+          if (sobre !== !!b.hot) {
+            b.hot = sobre;
+            b.mat.map = (sobre && b.texOn) ? b.texOn : b.texBase;
+          }
+        }
+        // haz + cursor (patrón updateMenu; corre DESPUÉS de updateMenu)
+        const ray = this.rays && this.rays[h];
+        if (ray && this.connected[h]) {
+          ray.getWorldPosition(cc._v1);
+          ray.getWorldQuaternion(cc._q1);
+          beam.visible = true;
+          beam.position.copy(cc._v1);
+          beam.quaternion.copy(cc._q1);
+          beam.scale.z = hit ? hit.distance : 3;
+          const grueso = hot ? 1.7 : 1;
+          beam.scale.x = grueso;
+          beam.scale.y = grueso;
+          if (hit) {
+            dot.visible = true;
+            cc._v2.copy(hit.point);
+            cc.group.worldToLocal(cc._v2);
+            dot.position.copy(cc._v2);
+            dot.quaternion.identity();
+          } else dot.visible = false;
+        } else {
+          beam.visible = false;
+          dot.visible = false;
+        }
+      }
+      // los láser del menú duermen mientras la cartela manda
+      for (const l of this.menuLines || []) l.visible = false;
+    } catch (eU) { /* la cartela jamás tumba el frame */ }
+  }
+
+  /** EaseInOutCubic de la casa (misma forma que la fanfarria). */
+  _chmpEase(t) {
+    t = Math.max(0, Math.min(1, t));
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  /** CIERRE — retira y desmonta TODO (patrón hideChampIntro).
+   *  reabrir=true → la Cartela Principal vuelve a escena (btn_cerrar);
+   *  reabrir=false → el camino sigue (JUGAR lanza el campeonato). */
+  hideChampCartela(reabrir) {
+    const cc = this.champCartela;
+    if (!cc) return;
+    this.champCartela = null;
+    try {
+      for (const l of cc.lines || []) {
+        this.scene.remove(l);
+        try { l.material.dispose(); } catch (e0) { /* */ }
+      }
+      for (const d of cc.dots || []) {
+        this.scene.remove(d);
+        try { d.material.dispose(); } catch (e1) { /* */ }
+      }
+      try {
+        if (cc.lines && cc.lines.length) {
+          cc.lines[0].geometry.dispose();     // geometrías compartidas
+          cc.dots[0].geometry.dispose();
+        }
+      } catch (eG) { /* */ }
+      const desmonta = (m) => {
+        try { if (m.geometry) m.geometry.dispose(); } catch (e2) { /* */ }
+        try {
+          if (m.material) {
+            if (m.material.map && m.material.map !== cc.panelTex) {
+              m.material.map.dispose();
+            }
+            m.material.dispose();
+          }
+        } catch (e3) { /* */ }
+      };
+      for (const card of cc.cards) {
+        for (const hijo of card.children) desmonta(hijo);
+      }
+      for (const clave of Object.keys(cc.btns)) {
+        const b = cc.btns[clave];
+        desmonta(b.mesh);
+        try { if (b.texBase) b.texBase.dispose(); } catch (e4) { /* */ }
+        try { if (b.texOn) b.texOn.dispose(); } catch (e5) { /* */ }
+      }
+      desmonta(cc.cinta);
+      desmonta(cc.nombre);
+      desmonta(cc.panel);
+      desmonta(cc.veil);
+      try { cc.nombreTex.dispose(); } catch (e6) { /* */ }
+      try { if (cc.group.parent) cc.group.parent.remove(cc.group); cc.group.clear(); } catch (e7) { /* */ }
+    } catch (e) { /* el cierre NUNCA rompe */ }
+    // el arte se queda en memoria para la próxima apertura (barato: PNG)
+    if (reabrir) {
+      try {
+        this.menuGroup.visible = true;
+        this.menuFxInicia('in');
+        this.anchorMenu(true);
+        this.drawMenu();
+        this.audio.playOsc(990, 660, 0.06, 'sine', 0.1, 0);
+      } catch (eR) { /* */ }
+    }
+  }
+
   /** Animación de la intro: pop elástico + botón apuntado + pulso. */
   _updateChampIntro(dt) {
     const S = this.champIntro;
@@ -23350,6 +24313,8 @@ export class PingPongGame {
     // v2.106: cartel explicativo de pruebas (fade + callback al terminar)
     this._updateInstrucciones(dt);
     this._updateChampIntro(dt);
+    // CHMP · fase 205 · la cartela de campeonatos respira (snap/flip/drag)
+    this._updateChampCartela(dt);
     // r72 · TELÓN DE CARGA de campeonatos (pinta puntos, funde y desmonta)
     this._updateChampCurtain();
     // r74 · FASE 170 · LA ALERTA DE DUELO respira (parpadeo + fundido)

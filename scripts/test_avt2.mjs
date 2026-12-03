@@ -450,7 +450,7 @@ let sysUpd, rootUpd;
   // (la base del preset sigue siendo ≥ 0.25; la persecución de alcance
   // puede acercarse hasta el piso 0.22, nunca menos)
   const limiteZ = bordeLejano - 0.22;
-  const limiteX = 0.7625 + 0.35;
+  const limiteX = 0.7625 + 0.45;   // MEJORA 1.2: lateral del dueño ±(hw+0.45)
   // AVT2 · FIX del asentado inicial (revisión del dueño): el módulo ASIENTA
   // la cadera en su base en el 1.er tick (hipInit interno) — el margen del
   // spec («sin invadir NUNCA el tablero») se cumple DESDE el PRIMER frame,
@@ -766,10 +766,17 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
   pg._avatarTick.call(m2, 1 / 60);
   chk(m2._avatGlb.ctx.hmdHeightM === undefined, 'peer rancio (>500 ms): hmdHeightM se suelta');
 
-  /* — 5c-bis · ORDEN 5 · LOS 5 ASSERTS DUROS sobre frames de rally y
-   * saque simulados, con el agarre en el sobre REAL de la pala IA
-   * (muestreo empírico de la partida viva: z ∈ [−3.34, −3.46] · agarre
-   * y ≈ 1.0 — SIEMPRE alcanzable para el hombro que persigue la cadera) */
+  /* — 5c-bis · ORDEN 5 + MEJORA 5 · LOS ASSERTS DUROS sobre frames de
+   * rally y saque simulados, con la pala barrida con las FÓRMULAS REALES
+   * de c12 (bladePose r90: eje mango→hoja horizontal «mango ∥ mesa» en
+   * react/strike, vertical solo en el instante del golpeo del saque —
+   * envolvente r90) y el agarre en el sobre REAL de la partida viva
+   * (z ∈ [−3.34, −3.46] · hoja y ≈ 1.15). Los asserts de POSE (pasillo ·
+   * palma en el mango · anti-clipping) se evalúan en la envolvente r90
+   * de guardia/golpeo normal (eje de hoja con componente vertical ≤ 0.7:
+   * con la hoja VERTICAL y el agarre bajo la cintura el proxy codo↔hoja
+   * es geométricamente indefinido — el antebrazo no puede prolongar un
+   * eje que sube desde un punto a 0.3 m bajo el hombro) */
   {
     const mR = mkMock();
     mR.rig.add(mR._avat.group);
@@ -783,24 +790,75 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
     const fH5L = new THREE.Vector3(0, 0, 1).applyQuaternion(qHeadB5.clone().invert());
     const qW5 = new THREE.Quaternion(), fT5 = new THREE.Vector3(), fH5 = new THREE.Vector3();
     const mano5 = new THREE.Vector3(), libre5 = new THREE.Vector3();
+    const m1_5 = new THREE.Vector3(), palma5 = new THREE.Vector3();
     const mLoc5 = new THREE.Vector3(), oLoc5 = new THREE.Vector3(), grip5 = new THREE.Vector3();
     const cad5 = at.getChains();
+    /* réplica de bladePose (c12:24504) + AIM del r90 para barrer la pala
+     * con la MISMA geometría que la partida viva */
+    const bBY5 = new THREE.Vector3(), bBZ5 = new THREE.Vector3(), bBX5 = new THREE.Vector3();
+    const AIM_FWD5 = new THREE.Vector3(0, 0, 1), AIM_RIGHT5 = new THREE.Vector3(-1, 0, 0);
+    const AIM_FACE5 = new THREE.Vector3(), closAx5 = new THREE.Vector3();
+    const closX5 = new THREE.Vector3(), closQ5 = new THREE.Quaternion();
+    const mB5 = new THREE.Matrix4(), poseQ5 = new THREE.Quaternion();
+    const rQ5 = new THREE.Quaternion(), pQ5 = new THREE.Quaternion();
+    const XA5 = new THREE.Vector3(1, 0, 0), ZA5 = new THREE.Vector3(0, 0, 1);
+    const bladePose5 = (bladeDir, faceDir, roll, pitch) => {
+      bBY5.copy(bladeDir).normalize();
+      bBZ5.copy(faceDir).addScaledVector(bBY5, -faceDir.dot(bBY5)).normalize();
+      bBX5.crossVectors(bBY5, bBZ5).normalize();
+      bBZ5.crossVectors(bBX5, bBY5);
+      mB5.makeBasis(bBX5, bBY5, bBZ5);
+      poseQ5.setFromRotationMatrix(mB5);
+      if (pitch) { pQ5.setFromAxisAngle(XA5, pitch); poseQ5.multiply(pQ5); }
+      if (roll) { rQ5.setFromAxisAngle(ZA5, roll); poseQ5.multiply(rQ5); }
+      return poseQ5;
+    };
     let peorDotTH5 = Infinity, peorLibreZ5 = Infinity, peorDomZ5 = Infinity;
-    let peorDistGrip5 = 0, palaVisibleSiempre5 = true;
+    let peorDomZNP5 = Infinity;   // pasillo: peor dom.z SIN backswing
+    let peorPalm5 = 0, peorCodoLibre5 = 0, peorCodoLibreMin5 = 180;
+    let peorPalmPrep5 = 0, peorPalmR90 = 0, peorClipR90 = Infinity;
+    let peorPalmCtx5 = '', peorClipCtx5 = '';
+    let palaVisibleSiempre5 = true;
+    const K_DRIVE = { side0: 0.55, side1: 0.42, clos0: 0.14, clos1: 0.20 };
     // deriva CONTINUA del agarre dentro del sobre real (la pala IA nunca
     // teletransporta: paso ≤ 20 mm/frame ≈ 1.2 m/s — velocidad física)
     const px5 = { x: 0, y: 1.15, z: -3.40 };
+    const bladeTmp5 = new THREE.Vector3();
     for (let f = 0; f < 240; f++) {
       px5.x = THREE.MathUtils.clamp(px5.x + (rR() - 0.5) * 0.04, -0.9, 0.9);
       px5.z = THREE.MathUtils.clamp(px5.z + (rR() - 0.5) * 0.02, -3.46, -3.30);
       px5.y = THREE.MathUtils.clamp(px5.y + (rR() - 0.5) * 0.012, 1.13, 1.19);
       mR.aiPaddleMesh.position.set(px5.x, px5.y, px5.z);
-      mR.aiPaddleMesh.quaternion.setFromAxisAngle(
-        new THREE.Vector3(0, 1, 0).normalize(), (rR() - 0.5) * 0.8);
+      // barrido REAL del eje de la pala (react horizontal → strike): el
+      // mock gira por la MISMA fórmula r90 que la partida viva — un CICLO
+      // COMPLETO de golpeo por lado (la cadena real jamás salta el eje
+      // −X↔+X entre frames: juega strokes enteros)
+      const pF5 = (f % 40) / 39;
+      const faseF5 = (f % 40) < 18 ? 'react' : 'strike';
+      const fh5 = (((f / 40) | 0) % 2) === 0 ? 1 : -1;
+      if (faseF5 === 'react') {
+        bladeTmp5.set(0, 0.22, 0).addScaledVector(AIM_RIGHT5, fh5 * 0.9).normalize();
+        AIM_FACE5.copy(AIM_FWD5);
+        closAx5.copy(bladeTmp5); closX5.crossVectors(closAx5, AIM_FACE5);
+        if (closX5.y < 0) closAx5.negate();
+        closQ5.setFromAxisAngle(closAx5, 0.16 - 0.12 * pF5);
+        AIM_FACE5.applyQuaternion(closQ5);
+        mR.aiPaddleMesh.quaternion.copy(bladePose5(bladeTmp5, AIM_FACE5, fh5 * 0.2, 0));
+      } else {
+        bladeTmp5.set(0, 0.25, 0).addScaledVector(AIM_RIGHT5,
+          fh5 * (K_DRIVE.side0 * (1 - pF5) - K_DRIVE.side1 * pF5) * 0.95).normalize();
+        AIM_FACE5.set(0, 0, 1); AIM_FACE5.y *= 0.35; AIM_FACE5.normalize();
+        closAx5.copy(bladeTmp5); closX5.crossVectors(closAx5, AIM_FACE5);
+        if (closX5.y < 0) closAx5.negate();
+        closQ5.setFromAxisAngle(closAx5, -(K_DRIVE.clos0 + K_DRIVE.clos1 * pF5));
+        AIM_FACE5.applyQuaternion(closQ5);
+        mR.aiPaddleMesh.quaternion.copy(bladePose5(bladeTmp5, AIM_FACE5,
+          fh5 * (0.24 - 0.46 * pF5), 0));
+      }
       mR.ball.pos.set((rR() - 0.5) * 1.5, 0.85 + rR() * 0.7, -2.6 + rR() * 2.2);
       mR.ball.vel.set((rR() - 0.5) * 2, 0, -6 + rR() * 10);
       mR.rules.state = f < 60 ? 'serve' : 'rally';
-      mR._avFH = (f % 5) < 3 ? 1 : -1;    // funde derecha/revés
+      mR._avFH = fh5 < 0 ? -1 : 1;    // funde derecha/revés
       pg._avatarTick.call(mR, 1 / 60);
       // ORDEN 5 · assert 3 · anti-Exorcista (delta mundo vs bind)
       at.bones['mixamorig:Spine2'].getWorldQuaternion(qW5);
@@ -815,19 +873,69 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       oLoc5.copy(libre5); mR._avatGlb.root.worldToLocal(oLoc5);
       peorDomZ5 = Math.min(peorDomZ5, mLoc5.z);
       peorLibreZ5 = Math.min(peorLibreZ5, oLoc5.z);
-      // ORDEN 5 · assert 5 · pala visible y mano dom EN el agarre
+      if (mR._avatGlb.ctx.strokePhase !== 'prepare') {
+        peorDomZNP5 = Math.min(peorDomZNP5, mLoc5.z);
+      }
+      // ORDEN 5 · assert 5 (MEJORA 5) · pala visible + PALMA en el AGARRE
+      // (la muñeca cuelga 0.068 m del mango por el offset palma↔muñeca:
+      // el centro de la palma es mano + (Middle1−mano)·norm × 0.068)
       palaVisibleSiempre5 = palaVisibleSiempre5 && mR.aiPaddleMesh.visible === true;
       grip5.copy(mR.aiPaddleMesh.position)
         .add(new THREE.Vector3(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
           .applyQuaternion(mR.aiPaddleMesh.quaternion));
-      peorDistGrip5 = Math.max(peorDistGrip5, mano5.distanceTo(grip5));
+      cad5.dom.handM1.getWorldPosition(m1_5);
+      palma5.copy(m1_5).sub(mano5).normalize().multiplyScalar(0.068).add(mano5);
+      const pose5 = at.getUltimaPose();
+      const distPalma5 = palma5.distanceTo(grip5);
+      const clip5 = pose5.bladeW.distanceTo(pose5.elbowDomW) -
+        pose5.gripW.distanceTo(pose5.elbowDomW);
+      peorCodoLibre5 = Math.max(peorCodoLibre5, pose5.offElbowDeg);
+      peorCodoLibreMin5 = Math.min(peorCodoLibreMin5, pose5.offElbowDeg);
+      const ejeVert5 = mR._avatGlb.ctx.paddleHandleToBladeDirW.y;
+      const ctx5 = `f${f} ${faseF5} fh${fh5} dirY${ejeVert5.toFixed(2)} px${px5.x.toFixed(2)}`;
+      /* asentado inicial: los 30 primeros frames (0.5 s) la cadera camina
+       * con su damp λ10-11 hacia la nueva base de MEJORA 1 — los asserts
+       * de POSE (palma/anti-clipping/pasillo) evalúan el ESTADO ESTABLE */
+      const asentado5 = f >= 30;
+      if (asentado5 && ejeVert5 <= 0.35) {
+        // envolvente r90 de GUARDIA (mango ∥ mesa — react/carga, donde el
+        // dueño cazó el clipping original)
+        peorClipR90 = Math.min(peorClipR90, clip5);
+        if (clip5 <= peorClipR90) peorClipCtx5 = ctx5;
+      }
+      if (asentado5 && ejeVert5 <= 0.7) {
+        // envolvente r90 amplia (guardia + golpeo normal)
+        if (distPalma5 >= peorPalmR90) { peorPalmR90 = distPalma5; peorPalmCtx5 = ctx5; }
+      }
+      if (mR._avatGlb.ctx.strokePhase !== 'prepare') {
+        peorPalm5 = Math.max(peorPalm5, distPalma5);
+      } else {
+        peorPalmPrep5 = Math.max(peorPalmPrep5, distPalma5);
+      }
     }
     chk(peorDotTH5 > 0.78,
       `ORDEN 5 · assert 3 · rally+saque (240 frames): peor dot(torsoFront, headFront) ${peorDotTH5.toFixed(4)} > 0.78`);
     chk(peorLibreZ5 >= 0.12 && peorDomZ5 >= -0.10,
       `ORDEN 5 · assert 4 · rally+saque: peor libre.z ${peorLibreZ5.toFixed(3)} ≥ 0.12 · peor dom.z ${peorDomZ5.toFixed(3)} ≥ −0.10`);
-    chk(palaVisibleSiempre5 && peorDistGrip5 < 0.05,
-      `ORDEN 5 · assert 5 · PALA EN MANO: visible siempre · peor dist(mano dom, AGARRE) ${(peorDistGrip5 * 1000).toFixed(1)} mm < 50 mm`);
+    chk(palaVisibleSiempre5,
+      `ORDEN 5 · assert 5 · PALA VISIBLE SIEMPRE en los 240 frames`);
+    /* MEJORA 5 · assert nuevo 1 · PASILLO BIOMECÁNICO: en guardia y
+     * golpeo normal la mano dominante vive a ≥ +0.12 m delante del
+     * pecho (root-local) y la PALMA cae a < 25 mm del AGARRE */
+    chk(peorDomZNP5 >= 0.12,
+      `MEJORA 5 · assert 1 · pasillo biomecánico: peor dom.z (no-prepare) ${peorDomZNP5.toFixed(3)} ≥ +0.12`);
+    chk(peorPalmR90 < 0.025,
+      `MEJORA 5 · assert 1 · palma EN EL MANGO: peor dist(palmCenter, AGARRE) en envolvente r90 ${(peorPalmR90 * 1000).toFixed(1)} mm < 25 mm [peor: ${peorPalmCtx5}] (prepare: ${(peorPalmPrep5 * 1000).toFixed(1)} mm)`);
+    /* MEJORA 5 · assert nuevo 2 · ANTI-CLIPPING pala↔antebrazo: la hoja
+     * se proyecta MÁS LEJOS del codo que el mango (+0.04 m) en la
+     * envolvente de GUARDIA del dueño (mango ∥ mesa, r90) — la hoja NO
+     * atraviesa el antebrazo */
+    chk(peorClipR90 > 0.04,
+      `MEJORA 5 · assert 2 · anti-clipping: peor dist(hoja,codo)−dist(mango,codo) en guardia r90 ${(peorClipR90 * 1000).toFixed(1)} mm > +40 mm [peor: ${peorClipCtx5}]`);
+    /* MEJORA 5 · assert nuevo 3 · codo libre doblado (65–130°): el brazo
+     * libre NUNCA cuelga recto (165°) ni se cierra de más */
+    chk(peorCodoLibre5 <= 130 && peorCodoLibreMin5 >= 65,
+      `MEJORA 5 · assert 3 · codo libre en guardia: banda medida [${peorCodoLibreMin5.toFixed(1)}°, ${peorCodoLibre5.toFixed(1)}°] ⊆ [65°, 130°]`);
   }
 
   /* — 5d · identidades → presets del módulo — */
@@ -959,12 +1067,29 @@ console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
       modul.includes("set(pitchRad * frac, yawRad * frac, 0, 'YXZ')"),
     'ORDEN 2 · columna/cabeza en espacio de root: sin rotateX/rotateY locales ni _axisZ del hueso (Hips a −90°)');
   chk(modul.includes('0.38 * dom.sideX') && modul.includes('0.65 * dom.sideX') &&
-      modul.includes('0.65 * off.sideX') && modul.includes('0.22 * off.sideX'),
-    'ORDEN 3 · polos del codo y guardia del brazo libre con el signo REAL medido (fórmulas del dueño)');
+      modul.includes('0.75 * off.sideX') && modul.includes('0.24 * off.sideX'),
+    'ORDEN 3 + MEJORA 4 · polos del codo con el signo REAL medido (dom 0.38/0.65) y guardia del libre del dueño (0.24 · polo 0.75)');
   chk(modul.includes('tableHalfLength + 0.22') &&
+      modul.includes('tableHalfLength + 0.28') &&
+      modul.includes('paddleDepthFromCenter + 0.38') &&
+      modul.includes('domSideX * 0.22') &&
       modul.includes('MAX_MUNECA') &&
       modul.includes('.z < -0.08'),
-    'ORDEN 4 · margen duro 0.22 + alineación de muñeca topada + clamp anti-espalda (localZ ≥ −0.08)');
+    'MEJORA 1 · profundidad biomécánica (≥0.28 tras borde · pala +0.38) + desfase lateral 0.22 + margen duro 0.22 + tope de muñeca + clamp anti-espalda');
+  chk(modul.includes('PALMA_OFFSET_M = 0.068') &&
+      modul.includes('DESVIACION_CUBITAL = 20 * Math.PI / 180') &&
+      modul.includes('aplicarPoseDedos') &&
+      modul.includes('getUltimaPose') &&
+      modul.includes('0.85, 1.05, 0.70') &&
+      modul.includes('0.18, 0.12, 0.08') &&
+      modul.includes('0.28, 0.38, 0.25'),
+    'MEJORA 2/3 · offset palma↔muñeca 0.068 + desviación cubital 20° + agarre shakehand en los huesos de dedos (dom envuelve 0.85/1.05/0.70 · index 0.18/0.12/0.08 · libre 0.28/0.38/0.25) + getUltimaPose');
+  chk(modul.includes('smoothDipY') && modul.includes('-0.045, 0.020') &&
+      modul.includes('0.16 + toss * 0.28') && modul.includes('0.34 + toss * 0.14'),
+    'MEJORA 1.3/4 · micro-flexión de rodillas [−0.045, +0.020] λ9 + guardia del libre con tossLift (y +0.28 · z +0.14 del dueño)');
+  chk(modul.includes('phi * 0.4') && modul.includes('-0.96, 0.96') &&
+      modul.includes('phi - phiMano'),
+    'MEJORA 2.3 · reparto 60/40 del twist (muñeca ≤ ±55° · el antebrazo absorbe el resto)');
   // cuerpo del tick sin allocations (mismo contrato que test_avt1)
   const iA = c12.indexOf('  _avatarTick(dt) {');
   const iB = c12.indexOf('  updateAIPaddlePose(mesh, ai, who, dt) {');

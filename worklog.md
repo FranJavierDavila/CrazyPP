@@ -12627,3 +12627,110 @@ Work Log:
   probe_avt2_facing 9/0 · probe_avt2_escena TODO OK (5 asserts duros en
   partida real + 0 pageerrors).
 - Trabajo en RAMA `avt2-fase201`, SIN mezclar a main y SIN deploy.
+
+## 105 · AVT2 · 2026-12-03 — REVISIÓN SHAKEHAND DEL DUEÑO (MEJORAS 1–5):
+### agarre real en los 20 huesos de dedos · espacio biomécánico torso↔pala (adiós «ala de pollo») · offset palma↔muñeca + orientación REAL de pala con reparto 60/40 del twist · brazo libre en guardia atlética + clavícula viva + tossLift · 3 asserts nuevos + capturas de las 4 fases del rally · RAMA avt2-fase201 SIN MEZCLAR
+
+Work Log:
+- **MEJORA 1 · ESPACIO BIOMECÁNICO TORSO↔PALA**: footwork nuevo del
+  dueño en `update()` — profundidad `desiredDepthFromCenter =
+  max(tableHalfLength + 0.28, paddleDepthFromCenter + 0.38)` (el torso
+  permanece ~0.38 m detrás de la pala en guardia/rally y jamás invade el
+  margen; el piso duro de 0.22 m se conserva para la persecución) y
+  desfase lateral `desiredX = clamp(paddleX − domSideX·0.22,
+  ±(tableHalfWidth + 0.45))` (el cuerpo se sitúa hacia su lado NO
+  dominante del pasillo de la pala). La persecución de alcance ahora
+  apunta a 0.85·(L1+L2) (no al tope 0.975): con holgura el codo DOBLA
+  hacia su polo — el brazo ya no llega recto ni pliega contra la cadera.
+  **MICRO-FLEXIÓN DE RODILLAS** `smoothDipY` (banda [−0.045, +0.020] m,
+  damp λ9): agacha con la bola baja cerca de tableTopY o en prepare y se
+  eleva al acelerar drive/smash (`root.position.y`).
+- **MEJORA 2 · OFFSET PALMA↔MUÑECA + ORIENTACIÓN REAL DE PALA**: el
+  objetivo IK de la muñeca es `grip − (mango→hoja)·0.068`
+  (PALMA_OFFSET_M medido del rig: Hand→Middle1 ≈ 0.123 m a ×1.2225) —
+  la PALMA cae sobre el mango y la hoja se proyecta FUERA del antebrazo.
+  c12 aporta el marco REAL de la pala desde su quaternion físico
+  (`cx.paddleHandleToBladeDirW` = local +Y · `cx.paddleForehandNormalW` =
+  local +Z de bladePose · `cx.paddleBladeCenterW`), con duck-typing para
+  los mocks. La mano se orienta con base objetivo: el DORSO mira a la
+  cara de derecha (shakehand clásico — palma envuelve desde el lado de
+  revés y la punta del pulgar apoya en la base de la goma de derecha),
+  `handFwd` → eje mango→hoja con 20° de desviación cubital (del rango
+  20–25° del dueño: el único que cumple el assert de palma < 25 mm).
+  **Reparto 60/40 del twist** alrededor de codo→muñeca: la muñeca lleva
+  su 40 % TOPADO a ±55° (`phi * 0.4` clamp ±0.96 — su malla jamás se
+  retuerce) y el ANTEBRAZO absorbe el resto (`phi − phiMano`, tope ±2.2
+  rad — rodar el cilindro del antebrazo no retuerce malla visible); el
+  SWING (flexión natural hacia el mango) se aplica ENTERO — la palma cae
+  EXACTA. El polo del codo dominante es ahora DINÁMICO: `-dir` (peso 1.0,
+  el antebrazo prolonga el eje mango→hoja — «la hoja continúa la línea
+  del antebrazo») cargado con el polo fijo de ORDEN 3 (0.35: abajo/
+  afuera). **Hallazgo clave del arnés**: el marco de mano medido en bind
+  NO es ortonormal (fwd·side ≈ 0.27 — los dedos vienen abiertos) y una
+  base no ortonormal corrompía el quaternion del delta — la
+  RE-ORTOGONALIZACIÓN (side = palm × fwd tras el test del pulgar) fue
+  la llave de todo el agarre. Los vectores LOCALES del marco
+  (`localMarcoR/L`) se derivan del bind y el marco rest se reconstruye
+  CADA frame bajo el parent vivo (`restWorld ⊗ local`) — sin
+  acumulación. El delta del twist se extrae DESPUÉS de apuntar el
+  antebrazo (con el parent ya en su sitio, no contra el bind en cruto).
+- **MEJORA 3 · AGARRE SHAKEHAND EN LOS DEDOS**: pose fija sobre los 20
+  huesos de dedos por mano (`*Thumb1..4 · *Index1..4 · *Middle1..4 ·
+  *Ring1..4 · *Pinky1..4` — 40 huesos verificados en el GLB) aplicada
+  desde `restQuats` al bindear y RE-aplicada al cambiar `handedness`
+  (`aplicarPoseDedos`). Flexión a palma = +X local `RightHand*` / −X
+  local `LeftHand*` (sign = isRight ? +1 : −1): dominante Middle/Ring/
+  Pinky 1..3 = 0.85/1.05/0.70 (envuelven el mango) · Index 1..3 =
+  0.18/0.12/0.08 (casi recto sobre la cara de revés) · Thumb 1..3 =
+  0.45/0.30/0.20 (aducción a la base de la goma de derecha); mano libre
+  relajada 0.28/0.38/0.25 con pulgar hacia dentro (0.15/0.10/0.08). La
+  junta 4 de cada dedo queda en rest (la espec da ángulos 1..3).
+- **MEJORA 4 · BRAZO LIBRE + CLAVÍCULA + TOSSLIFT**: guardia del dueño
+  en root-local `(0.24·offSideX, tableTopY + 0.16 + tossLift·0.28 +
+  breath·0.012, 0.34 + tossLift·0.14)` con el polo `(0.75·offSideX,
+  −0.55, −0.35)`; el radio hombro→muñeca se acota por la ley de los
+  cosenos a la banda [d(65°), d(105°)] — el codo libre queda SIEMPRE
+  doblado (105° medido en guardia, nunca colgando a 165°).
+  `cx.tossLift ∈ [0..1]` llega del puente c12 sincronizado con el
+  lanzamiento REAL de la bola (`(ball.y − aiServeSpot.y)/0.30` durante
+  `aiToss`). **CLAVÍCULA VIVA** (dom.shoulder): protracción/elevación
+  sutil (≤ 12°/10° — banda ±6–12° del dueño) cuando el brazo se estira
+  hacia bolas largas/altas, delta en espacio de root por conjugación y
+  aplicado ANTES de resolver la IK (la muñeca sigue cayendo EXACTA).
+- **MEJORA 5 · ASSERTS + CAPTURAS**: `getUltimaPose()` (objeto
+  preasignado, cero allocations) expone por frame palmDistM ·
+  domHandLocalZ · offHandLocalZ · offElbowDeg · gripW · bladeW ·
+  elbowDom/OffW. **3 asserts duros nuevos** en test_avt2 (95→102 checks)
+  y probe_avt2_escena (8 asserts en partida real): 1 · pasillo
+  biomecánico — dom.z (no-prepare) ≥ +0.12 (medido 0.159-0.230) y
+  dist(palmCenter, AGARRE) < 25 mm en envolvente r90 (23.4 mm en vivo ·
+  24.0 mm en el arnés); 2 · anti-clipping — dist(hoja,codo) >
+  dist(mango,codo) + 0.04 en la envolvente de GUARDIA r90 «mango ∥
+  mesa» (67.6 mm en vivo · 42.3 mm en el arnés; con la hoja VERTICAL y
+  el agarre bajo la cintura el proxy codo↔hoja es geométricamente
+  indefinido — documentado en el arnés); 3 · codo libre doblado — banda
+  [65°, 130°] (105° constante). El bucle del arnés barre la pala con las
+  FÓRMULAS REALES r90 (bladePose react→strike, un ciclo completo por
+  lado) y descarta los 30 primeros frames de asentado del damp.
+  CAPTURAS OBLIGATORIAS en partida real: `avt2_agarre_closeup.png`
+  (primer plano de la mano derecha: puño envuelto en el mango, dorso a
+  la cara de derecha, hoja proyectada limpia fuera del antebrazo) y las
+  4 fases del rally `avt2_fase{1..4}_*.png` + composición 2×2 etiquetada
+  `avt2_secuencia_4fases.png` (guardia lista · preparación/backswing ·
+  impacto de derecha · impacto de revés, ráfaga etiquetada por fase REAL
+  de ctx en la partida viva).
+- **PUENTE c12**: ctx preasignado con los 3 vectores nuevos del marco de
+  pala (cero allocations) + `tossLift` del saque de la IA + fix del
+  duck-typing (`_avGlbQ` también en la rama mock — sin él los vectores
+  salían con el quaternion rancio y la envolvente quedaba vacía).
+- **SELLADO**: game.html REGENERADO (2,616,919 B) + regolden (golden
+  `038d8200…`, VERSION.json re-sellado, versión intacta 3.10.0-AVT2 fase
+  201) · contra-verificación build BYTE-EXACTO OK.
+- VERIFICADO (batería completa): avt2 102/0 (--expose-gc) · avt1 60/0 ·
+  mod90 45/0 · fisica 12/0 · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa
+  62/0 · desafio 53/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147
+  20/0 · r148 15/0 · r149 14/0 · qa_version 31/31 (con :3000 vivo) ·
+  qa_rendimiento 16/16 · probe_avt2_facing 9/0 · probe_avt2_brazos OK ·
+  probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK (8 asserts, 0
+  pageerrors).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main y SIN deploy.

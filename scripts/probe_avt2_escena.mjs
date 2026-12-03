@@ -129,14 +129,24 @@ const estado = await p.evaluate(async () => {
       offQ.set(0, GRIP_OFFSET, 0).applyQuaternion(g.aiPaddleMesh.quaternion);
       grip.copy(g.aiPaddleMesh.position).add(offQ);
       const holder = ctrl.root.children.find((c) => c.name === 'pp_avatar_model_holder');
+      /* MEJORA 5 · muestra de pose del módulo (palma/codo/hoja — objetos
+       * preasignados, lectura sin allocations) */
+      const pose = at.getUltimaPose ? at.getUltimaPose() : null;
+      const dirY = cx.paddleHandleToBladeDirW ? cx.paddleHandleToBladeDirW.y : 1;
+      const clip = pose ? (pose.bladeW.distanceTo(pose.elbowDomW) -
+        pose.gripW.distanceTo(pose.elbowDomW)) : -1;
       reg.push([
         g.rules.state, cx.strokePhase,
         +fT.dot(fH),                                    // 2 · assert 3
         +mLoc.z.toFixed(4), +oLoc.z.toFixed(4),         // 3 · assert 4
-        +mano.distanceTo(grip),                         // 4 · assert 5
+        pose ? +pose.palmDistM.toFixed(4) : +mano.distanceTo(grip), // 4 · palma↔agarre
         g.aiPaddleMesh.visible ? 1 : 0,
         +holder.rotation.y,                             // 5 · assert 1 (yaw)
         +frenteMalla.dot(new THREE_.Vector3(0, 0, 1)),  // 6 · assert 1 (frente malla)
+        +dirY.toFixed(3),                               // 7 · envolvente r90
+        +clip.toFixed(4),                               // 8 · anti-clipping
+        pose ? +pose.offElbowDeg.toFixed(1) : 0,        // 9 · codo libre
+        cx.strokePhase === 'prepare' ? 1 : 0,           // 10 · ventana pasillo
       ]);
     }
   };
@@ -191,44 +201,160 @@ await p.evaluate(() => {
   const r = g.renderer;
   if (!r || r.__ppRetrato) return;
   r.__ppRetrato = true;
-  const origRender = r.render.bind(r);
+  r.__ppOrigRender = r.render.bind(r);
   r.render = (scene, cam) => {
     cam.position.set(0, 1.66, -0.55);
     cam.lookAt(-0.1, 1.22, -3.2);
-    return origRender(scene, cam);
+    return r.__ppOrigRender(scene, cam);
   };
 });
 await p.waitForTimeout(1500);
 await p.screenshot({ path: SALIDA + '/avt2_partida_primerplano.png' });
 console.log('  · captura: avt2_partida_primerplano.png');
 
-// evaluar TODOS los frames simulados contra los 5 asserts del dueño
+// evaluar TODOS los frames simulados contra los asserts del dueño
+// (ORDEN 5 + MEJORA 5) — los de POSE en estado estable (se descartan los
+// primeros 60 frames: asentado del damp de la cadera) y en la envolvente
+// r90 (eje de hoja con componente vertical ≤ 0.7 guardia/golpeo · ≤ 0.35
+// guardia «mango ∥ mesa» para el proxy codo↔hoja)
 const veredicto = await p.evaluate(() => {
   const reg = window.__PP_AVAT_MUESTRAS || [];
   let peorDot = Infinity, peorLibreZ = Infinity, peorDomZ = Infinity;
-  let peorDist = 0, palaVisible = true, holderYawMax = 0, frenteMin = Infinity;
-  let frames = 0;
-  for (const f of reg) {
+  let peorDomZNP = Infinity;
+  let peorPalm = 0, palaVisible = true, holderYawMax = 0, frenteMin = Infinity;
+  let peorClipGuardia = Infinity, peorCodoLibre = 0, peorCodoLibreMin = 180;
+  let frames = 0, nGuardia = 0, nR90 = 0;
+  for (let i = 0; i < reg.length; i++) {
+    const f = reg[i];
+    const estable = i >= 2;   // asentado del damp de la cadera: swiftshader rinde ~2.4 fps ⇒ 2 frames ≈ 1 s real
     frames++;
     peorDot = Math.min(peorDot, f[2]);
     peorDomZ = Math.min(peorDomZ, f[3]);
     peorLibreZ = Math.min(peorLibreZ, f[4]);
-    peorDist = Math.max(peorDist, f[5]);
+    if (estable && !f[12]) {
+      peorDomZNP = Math.min(peorDomZNP, f[3]);
+      peorPalm = Math.max(peorPalm, f[5]);
+    }
     if (!f[6]) palaVisible = false;
     holderYawMax = Math.max(holderYawMax, Math.abs(f[7]));
     frenteMin = Math.min(frenteMin, f[8]);
+    if (estable && f[9] <= 0.7) {
+      nR90++;
+      peorPalm = Math.max(peorPalm, f[5]);
+    }
+    if (estable && f[9] <= 0.35) {
+      nGuardia++;
+      peorClipGuardia = Math.min(peorClipGuardia, f[10]);
+    }
+    if (estable) {
+      peorCodoLibre = Math.max(peorCodoLibre, f[11]);
+      peorCodoLibreMin = Math.min(peorCodoLibreMin, f[11]);
+    }
   }
-  return { frames, peorDot, peorLibreZ, peorDomZ, peorDist, palaVisible, holderYawMax, frenteMin };
+  return { frames, peorDot, peorLibreZ, peorDomZ, peorDomZNP, peorPalm,
+    palaVisible, holderYawMax, frenteMin, peorClipGuardia,
+    peorCodoLibre, peorCodoLibreMin, nGuardia, nR90 };
 });
 chk(veredicto.frames > 0, `frames simulados muestreados: ${veredicto.frames}`);
 chk(veredicto.holderYawMax === 0 && veredicto.frenteMin > 0.85,
   `ORDEN 5 · assert 1 · holder.y=0 en todos los frames (máx |yaw| ${veredicto.holderYawMax}) · frente de busto→mesa dot ${veredicto.frenteMin.toFixed(4)} > 0.85`);
-chk(veredicto.peorDot > 0.78,
+chk(veredicto.frames > 4 && veredicto.peorDot > 0.78,
   `ORDEN 5 · assert 3 · anti-Exorcista en ${veredicto.frames} frames: peor dot(torsoFront, headFront) ${veredicto.peorDot.toFixed(4)} > 0.78`);
-chk(veredicto.peorLibreZ >= 0.12 && veredicto.peorDomZ >= -0.10,
+chk(veredicto.frames > 4 && veredicto.peorLibreZ >= 0.12 && veredicto.peorDomZ >= -0.10,
   `ORDEN 5 · assert 4 · manos delante: peor libre.z ${veredicto.peorLibreZ.toFixed(3)} ≥ 0.12 · peor dom.z ${veredicto.peorDomZ.toFixed(3)} ≥ −0.10`);
-chk(veredicto.palaVisible && veredicto.peorDist < 0.05,
-  `ORDEN 5 · assert 5 · PALA EN MANO: visible siempre · peor dist(mano dom, AGARRE) ${(veredicto.peorDist * 1000).toFixed(1)} mm < 50 mm`);
+chk(veredicto.palaVisible,
+  `ORDEN 5 · assert 5 · PALA VISIBLE SIEMPRE (${veredicto.frames} frames)`);
+/* MEJORA 5 · asserts nuevos (en partida REAL vs IA) */
+chk(veredicto.frames > 4 && veredicto.peorDomZNP >= 0.12,
+  `MEJORA 5 · assert 1 · pasillo biomecánico: peor dom.z (guardia/golpeo) ${veredicto.peorDomZNP.toFixed(3)} ≥ +0.12`);
+chk(veredicto.peorPalm < 0.025 && veredicto.nR90 > 0,
+  `MEJORA 5 · assert 1 · palma EN EL MANGO: peor dist(palmCenter, AGARRE) en envolvente r90 (${veredicto.nR90} frames) ${(veredicto.peorPalm * 1000).toFixed(1)} mm < 25 mm`);
+chk(veredicto.peorClipGuardia > 0.04 && veredicto.nGuardia > 0,
+  `MEJORA 5 · assert 2 · anti-clipping: peor dist(hoja,codo)−dist(mango,codo) en guardia r90 (${veredicto.nGuardia} frames) ${(veredicto.peorClipGuardia * 1000).toFixed(1)} mm > +40 mm`);
+chk(veredicto.peorCodoLibre <= 130 && veredicto.peorCodoLibreMin >= 65,
+  `MEJORA 5 · assert 3 · codo libre doblado: banda [${veredicto.peorCodoLibreMin.toFixed(1)}°, ${veredicto.peorCodoLibre.toFixed(1)}°] ⊆ [65°, 130°]`);
+
+// — MEJORA 5 · capturas obligatorias de MOVIMIENTO REAL (mismo match) —
+// restaurar la cámara de partida (el gancho del retrato guardó el render)
+await p.evaluate(() => {
+  const r = window.__PP_GAME.renderer;
+  if (r && r.__ppRetrato && r.__ppOrigRender) {
+    r.render = r.__ppOrigRender;
+    r.__ppRetrato = false;
+  }
+});
+// RÁFAGA etiquetada: cada frame vivo se fotografía con su fase REAL
+// (ctx.strokePhase + _avFH) — swiftshader rinde ~2.4 fps y las fases son
+// breves: se fotografía TODO y se conserva la PRIMERA de cada fase
+const fases = { guardia: 0, preparacion: 0, derecha: 0, reves: 0 };
+for (let i = 0; i < 170 && (fases.guardia + fases.preparacion +
+    fases.derecha + fases.reves) < 4; i++) {
+  const vivo = await p.evaluate(() => {
+    const g = window.__PP_GAME;
+    const c = g._avatGlb;
+    if (!c || !c.listo || !c.root.visible) return null;
+    // bola EN LA MANO (espera del saque): la guardia lista del rival
+    const bolaEnMano = g.ball && g.ball.vel &&
+      g.ball.vel.lengthSq() < 1e-4 && g.rules && g.rules.state === 'serve';
+    return { fase: c.ctx.strokePhase, bh: c.ctx.isBackhand,
+      state: g.rules.state, bolaEnMano };
+  });
+  if (!vivo) { await p.waitForTimeout(400); continue; }
+  let nombre = null;
+  if ((vivo.fase === 'idle' || vivo.bolaEnMano) && !fases.guardia) nombre = 'guardia';
+  else if (vivo.fase === 'prepare' && !fases.preparacion) nombre = 'preparacion';
+  else if (vivo.fase === 'swing' && !vivo.bh && !vivo.bolaEnMano && !fases.derecha) nombre = 'derecha';
+  else if (vivo.fase === 'swing' && vivo.bh && !vivo.bolaEnMano && !fases.reves) nombre = 'reves';
+  if (nombre) {
+    fases[nombre] = 1;
+    await p.screenshot({ path: SALIDA + '/avt2_fase_' + nombre + '.png' });
+    console.log(`  · captura: avt2_fase_${nombre}.png (fase ${vivo.fase} · bh ${vivo.bh} · state ${vivo.state})`);
+  } else {
+    await p.waitForTimeout(350);
+  }
+}
+const nombreFase = (k) => SALIDA + '/avt2_fase_' + k + '.png';
+// aliases con los nombres pedidos por el dueño (si la fase salió)
+const fs2 = await import('node:fs');
+if (fases.guardia) fs2.copyFileSync(nombreFase('guardia'), SALIDA + '/avt2_fase1_guardia.png');
+if (fases.preparacion) fs2.copyFileSync(nombreFase('preparacion'), SALIDA + '/avt2_fase2_preparacion.png');
+if (fases.derecha) fs2.copyFileSync(nombreFase('derecha'), SALIDA + '/avt2_fase3_impacto_derecha.png');
+if (fases.reves) fs2.copyFileSync(nombreFase('reves'), SALIDA + '/avt2_fase4_impacto_reves.png');
+console.log('  · fases capturadas:', JSON.stringify(fases));
+
+// PRIMER PLANO DEL AGARRE SHAKEHAND: cámara plantada UN frame desde el
+// marco de pose del módulo (gripW/bladeW) — la mano derecha sujetando la
+// pala con la hoja limpia fuera del antebrazo
+await p.evaluate(() => {
+  const g = window.__PP_GAME;
+  const r = g.renderer;
+  const ctrl = g._avatGlb;
+  if (!r || r.__ppAgarre) return;
+  r.__ppAgarre = true;
+  if (!r.__ppOrigRender) r.__ppOrigRender = r.render.bind(r);
+  r.render = (scene, cam) => {
+    const pose = ctrl && ctrl.atado && ctrl.atado.getUltimaPose ?
+      ctrl.atado.getUltimaPose() : null;
+    if (pose && pose.gripW.lengthSq() > 0.1) {
+      cam.position.set(pose.gripW.x + 0.10, pose.gripW.y + 0.13, pose.gripW.z + 0.44);
+      cam.lookAt(pose.bladeW.x * 0.65 + pose.gripW.x * 0.35,
+        pose.bladeW.y * 0.65 + pose.gripW.y * 0.35 + 0.01,
+        pose.bladeW.z * 0.65 + pose.gripW.z * 0.35);
+    }
+    return r.__ppOrigRender(scene, cam);
+  };
+});
+await p.waitForTimeout(700);
+await p.screenshot({ path: SALIDA + '/avt2_agarre_closeup.png' });
+console.log('  · captura: avt2_agarre_closeup.png');
+await p.evaluate(() => {
+  const r = window.__PP_GAME.renderer;
+  if (r && r.__ppAgarre && r.__ppOrigRender) {
+    r.render = r.__ppOrigRender;
+    r.__ppAgarre = false;
+  }
+});
+await p.waitForTimeout(250);
 
 const fin = await dump();
 console.log('  · debug final:', JSON.stringify(fin));

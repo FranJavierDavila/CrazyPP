@@ -24082,6 +24082,12 @@ export class PingPongGame {
           hmdHeightM: undefined,           // online: altura real del casco rival
           targetHandWorld: new THREE.Vector3(),
           targetHandQuat: new THREE.Quaternion(),
+          // MEJORA 2/4/5 · marco REAL de la pala (desde su quaternion
+          // físico) y centro de hoja para el assert anti-clipping —
+          // preasignados UNA vez (cero allocations por frame)
+          paddleHandleToBladeDirW: new THREE.Vector3(0, 1, 0),
+          paddleForehandNormalW: new THREE.Vector3(0, 0, 1),
+          paddleBladeCenterW: new THREE.Vector3(),
           ballPosWorld: null,
           strokePhase: 'idle', strokeType: 'drive', isBackhand: false, tossLift: 0,
         },
@@ -24295,10 +24301,14 @@ export class PingPongGame {
 
     /* — 10 · AVT2 · BIOMECÁNICA del SKINNED (módulo del dueño): IK
      * analítica sobre los huesos REALES mixamorig con CERO allocations —
-     * el objetivo de muñeca es el AGARRE de la pala lejana (_avWg, ya
-     * calculado arriba) y la mirada sigue la bola viva (τ 85 ms dentro
-     * del módulo). La pala REAL sigue siendo la de siempre: el módulo
-     * alcanza su agarre, no la reparenta. */
+     * ctx.targetHandWorld es el AGARRE de la pala lejana (_avWg) y el
+     * módulo deriva de aquí su objetivo de MUÑECA (agarre − 0.068 m por
+     * el eje mango→hoja: la palma cae sobre el mango, MEJORA 2 del
+     * dueño). Además le pasa el marco REAL de la pala (eje mango→hoja +
+     * normal de la cara de derecha, ambos del quaternion físico) y el
+     * tossLift del saque de la IA para la guardia del brazo libre. La
+     * pala REAL sigue siendo la de siempre: el módulo alcanza su agarre,
+     * no la reparenta. */
     if (avGlb && avGlb.listo && avGlb.root) {
       const cx = avGlb.ctx;
       cx.hmdHeightM = (peerFresco && this._avPeerHead) ? this._avPeerHead.y
@@ -24312,8 +24322,23 @@ export class PingPongGame {
         this.aiPaddleMesh.getWorldQuaternion(_avGlbQ);
         cx.targetHandQuat.copy(_avGlbQ);
       } else {
-        cx.targetHandQuat.copy(this.aiPaddleMesh.quaternion);
+        _avGlbQ.copy(this.aiPaddleMesh.quaternion);
+        cx.targetHandQuat.copy(_avGlbQ);
       }
+      // MEJORA 2/5 · marco REAL de la pala desde su quaternion físico:
+      // +Y local = eje mango→hoja (PALA_GRIP_Y→PALA_BLADE_Y del c01) ·
+      // +Z local = normal de la cara de derecha (bladePose del c12/c10
+      // monta la cara deseada en +Z) · posición = centro de hoja ('center')
+      cx.paddleHandleToBladeDirW.set(0, 1, 0).applyQuaternion(_avGlbQ);
+      cx.paddleForehandNormalW.set(0, 0, 1).applyQuaternion(_avGlbQ);
+      cx.paddleBladeCenterW.copy(this.aiPaddleMesh.position);
+      // MEJORA 4.2 · tossLift ∈ [0..1] del saque de la IA: sincronizado
+      // con el lanzamiento vertical REAL de la bola (altura sobre su
+      // spot de saque / 0.30 m — la mano libre acompaña el toss)
+      cx.tossLift = (this.aiToss && mirar && this.ball)
+        ? Math.min(1, Math.max(0,
+            (this.ball.pos.y - this.aiServeSpot.y) / 0.30))
+        : 0;
       cx.ballPosWorld = mirar ? this.ball.pos : null;
       cx.isBackhand = this._avFH < 0;
       if (mirar) {

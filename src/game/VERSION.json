@@ -1,10 +1,10 @@
 {
-  "version": "3.10.5-CHMP3",
+  "version": "3.10.6-CHMFIN",
   "fase": 207,
-  "faseNombre": "Pantalla negra de la cartela de campeonatos fuera",
+  "faseNombre": "Pantalla negra de la cartela fuera (CHMP3) + panel de fin visible en escena (FIN3)",
   "sdk": "1.6.0",
   "fecha": "2026-12-03",
-  "hub": "v3105-chmp3",
+  "hub": "v3106-chmfin",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2677399,
-  "golden": "fd9e2cce8936e3278705190a9620ae7aa0d5069b64dc4669d0806bfa76646485"
+  "tamano": 2678300,
+  "golden": "16107d9c26560d41e873e896123c306ad1725b9092109338556d98ca64ed5d2d"
 }

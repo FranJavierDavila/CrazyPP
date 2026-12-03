@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.10.5-CHMP3, fase 207 · Pantalla negra de la cartela de campeonatos fuera; sello actualizado
-# por bump_version.py desde 3.10.4-CHMP2)
-fd9e2cce8936e3278705190a9620ae7aa0d5069b64dc4669d0806bfa76646485
+# SHA256 del game.html que produjo esta división (3.10.6-CHMFIN, fase 207 · Pantalla negra de la cartela fuera (CHMP3) + panel de fin visible en escena (FIN3); sello actualizado
+# por bump_version.py desde 3.10.5-CHMP3)
+16107d9c26560d41e873e896123c306ad1725b9092109338556d98ca64ed5d2d

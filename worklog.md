@@ -12717,3 +12717,75 @@ in place, golden 9b85b237):
   c00+badge+hub+sw CACHE+VERSION.json) · tarjeta 3.10.4 escrita en
   novedades.html (12 tarjetas) · worklog §106 · INFORME-MAESTRO §19/§20
   al corte fase 206.
+
+## §107 · FIN4 · v3.10.6-FIN4 · fase 208 · UN SOLO AVISO DE FIN DE PARTIDA:
+## EL PANEL ES EL BANNER — FUERA LAS 3 CARTELAS NEGRAS Y LOS CHIPS DUPLICADOS
+
+- DATOS DE ENTRADA (captura del dueño tras probar 3.10.5-FIN3 en el visor,
+  pasted_image_1796331411600.png): «se están colocando dos sistemas o avisos
+  de partida ganado o perdida… la solución pasa por eliminar las 3 cartelas
+  negras que se ven en el fondo, donde la central contiene los marcadores,
+  monedas y experiencia y los botones, y colocar esos recursos sobre el
+  panel con transparencia de tal forma que se recortan con su transparencia
+  y acompañan al recorte que ya tenemos, eliminando la información que ya
+  tiene puesto que esa información que muestra el recorte superior ya la
+  tenemos y más ampliada a través del botón de estadísticas». Causa exacta
+  de la duplicidad: FIN3 abría el arco (menuFxInicia('in')) para que el
+  panel finpartido fuera visible — el dueño veía A LA VEZ el banner 3D de
+  la fanfarria (copa+¡DERROTA!+chips) y las 3 panelas negras del arco con
+  el mismo diseño (dos ¡DERROTA! apilados, marcador/monedas/botones
+  repetidos).
+- DISEÑO FIN4 (tal cual la orden): el banner 3D — el «recorte que ya
+  tenemos» — SE CONVIERTE EN EL PANEL. Tres modos en createFanfareBanner
+  (c08): 'fanf' fanfarria pura (sólo el arte — FUERA los chips fanf_chip,
+  fanf_stats y el mini-mapa de calor: «esa información ya la tenemos, y más
+  ampliada, a través del botón de estadísticas»); 'panel' arte + PÍLDORAS
+  de recompensa ([ico_monedas] +N · [ico_XP] +N XP, alfa 0.66, borde oro) +
+  LOS 3 BOTONES del dueño (arte 512×128 fEst/fMenu/fSig con rótulo en la
+  ventana libre r187, 324×92 a 3.6:1) en la banda ALFA LIBRE del cartel
+  (y 660..1024 medida con alpha del webp); 'stats' la CARTTELA DE
+  ESTADÍSTICAS del dueño pintada SOBRE el lienzo del banner por
+  _finCartela(c, rects, {x:0,w:1024}, 1024) — parameterizada con H y kC =
+  wC/972 (pala volver y maxTit proporcionales; TARJETA de ~82 cm como en
+  el arco). _finAbre YA NO ABRE EL ARCO (adiós menuPage/menuOpen/
+  menuFxInicia: cero cartelas) — llama banner.drawPanel(_finDatos);
+  invitado v2 incluido (entrada con rebote propia, fanfareT=0).
+- CABLEADO DE LOS BOTONES SOBRE EL BANNER: hit-test nuevo en el bucle de
+  rayos (intersectObject(fanfareBanner.mesh) → uv → lienzo 1024² →
+  banner.rects: fin:est/fin:menu/fin:sig/fin:volver) · hover POR MANDO
+  (_finHover) con repinta + tick sonoro + haptic · el HAZ LÁSER alcanza el
+  banner (_finHitDist) y engorda sobre botón · onSelectStart: rama FIN que
+  CONSUME el gatillo (botón despachado vía finBannerClick o pulso suelto
+  ignorado — el gatillo-revancha r115 sigue vivo SOLO durante la fanfarria,
+  antes de que abra el panel; muerto con el panel abierto para no arrancar
+  la revancha mientras se lee la cartela) · finBannerClick replica el caso
+  'fin' de menuClick SIN el arco (est→drawStats · volver→drawPanel ·
+  menu→_finCierra + menú principal nace en escena · sig→revancha limpia) ·
+  el PULSO de la fanfarria SE CONGELA en modo panel/stats (botones quietos
+  apuntables) · _finResetAcum suelta banner (modo fanf, rects, hover) y
+  _finDatos en partido nuevo · onloads de arte (_icoArt, filas_est) y del
+  cartel repintan el BANNER cuando el panel está abierto · _mjArtBtn y
+  _btnVolverRect aceptan contexto opcional c2 (el pincel del banner) — el
+  pala VOLVER de la cartela se pintaba en el lienzo del arco y no en el
+  banner (cazado por la captura de la sonda, arreglado).
+- ARNÉS ACTUALIZADO: probe_fin1_r190 (panel a mano con _finAbre) y
+  probe_fin_maquina (CAMINO REAL contra la máquina) re-escritas al flujo
+  FIN4: banner.mode 'panel' con los 3 rects, ARCO DEL MENÚ DORMIDO
+  (grupoMenu=false — la aserción que prohíbe las cartelas negras),
+  ESTADÍSTICAS/VOLVER/SIGUIENTE por finBannerClick, capturas del LIENZO
+  DEL BANNER (finmaq_banner_panel.png / finmaq_banner_stats.png compuestas
+  sobre fondo: UN SOLO sistema — trofeo+¡DERROTA!, píldoras +8/+12 XP y
+  Estadísticas·Volver menú·Siguiente juego; cartela completa con 5 franjas
+  horneadas, zonas de impacto, mesa y fichas LA CPU/JAVIER con bandera).
+- VERIFICADO: probe_fin_maquina PASS (derrota real 3-11 la CPU +8 monedas
+  +12 XP · banner panel · arco dormido · cartela abre/cierra · revancha
+  limpia serve/dado=false/banner oculto) · probe_fin1 PASS (victoria/
+  derrota ES/EN · stats/volver) · probe_mj1 9/9 PASS (cartelas MJ intactas)
+  · probe_chmp2 33/33 PASS (cartela campeonatos intacta) ·
+  probe_novedades TODO OK (14 tarjetas: 3.10.6 escrita) · fisica 12/0
+  HASHES IDÉNTICOS · c05 17/0 · rest_fisica 97/0 · ITTF 8/8 · netaaa 62/0
+  · desafío 53/0 · r128 22/0 · r130 206✓ (--expose-gc) · r148 15/0 ·
+  r149 14/0 · red_nucleo 60/0 · qa_rendimiento 14/0 · qa_version 31/31 ·
+  golden 6bf29db2739cfb82 (2,690,147 B) · SELLO 3.10.6-FIN4 vía
+  bump_version.py (fase 208 · hub v3106-fin4 · c00+badge+hub+sw CACHE+
+  VERSION.json) · tarjeta 3.10.6 escrita en novedades.html · worklog §107.

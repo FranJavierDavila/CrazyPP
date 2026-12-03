@@ -1,10 +1,10 @@
 {
-  "version": "3.10.5-FIN3",
-  "fase": 207,
-  "faseNombre": "FIN3 · el panel de fin de partida VISIBLE EN ESCENA: _finAbre abría menuOpen=true sin devolver la visibilidad al mesh (closeMenu lo deja oculto tras el partido) — panel fantasma pintado en el lienzo pero invisible frente al visor: la causa raíz de los TRES informes del dueño («solo se ve la copa», «solo has cambiado la imagen», «no está por ningún lado», veía únicamente el banner 3D de la fanfarria). FIX: menuFxInicia('in') en la apertura (mismo patrón que la re-apertura de la cartela de campeonatos) · VERIFICADO con la nueva sonda probe_fin_maquina del CAMINO REAL contra la máquina (arranque revancha → 2 juegos CPU → over/2/0 → game-over → fanfarria → _finPend 2,6 s → _finAbre): panel visible en escena (vis=true) con los 3 rects fin:est/fin:menu/fin:sig, cartela de estadísticas abre y cierra con la pala roja, SIGUIENTE JUEGO arranca revancha limpia · regresión probe_mj1 9/9 PASS · fisica 12/0 hashes idénticos · c05 17/0 · rest_fisica 97/0 · ITTF 8/8 · netaaa 62/0 · desafío 53/0 · r128 22/0 · r130 207✓ · r148 15/0 · r149 14/0 · red_nucleo 60/0 · qa_rendimiento ✓",
+  "version": "3.10.6-FIN4",
+  "fase": 208,
+  "faseNombre": "FIN4 · UN SOLO AVISO DE FIN: el panel ES el banner — fuera las 3 cartelas negras del arco y los chips duplicados del cartel; monedas/XP + Estadísticas·VolverMenú·SiguienteJuego pintados SOBRE el recorte transparente (banda alfa libre y 660..1024), cartela de estadísticas pintada sobre el mismo banner con _finCartela(H,kC), hit-test del banner (uv 1024²) + hover + haz láser + finBannerClick, gatillo consumido con el panel abierto, pulso congelado en panel, invitado v2 recibe su banner",
   "sdk": "1.6.0",
   "fecha": "2026-12-03",
-  "hub": "v3105-fin3",
+  "hub": "v3106-fin4",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2678244,
-  "golden": "d2e8b29588f889d8c4f88b6f1bd39cbdc8c974dae22d8d1f053cccc37d5cf007"
+  "tamano": 2690147,
+  "golden": "6bf29db2739cfb825157df6bff15ed09f80130e5c49adf11043d729878ee89fe"
 }

@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.10.5-FIN3, fase 207 · FIN3 sobre la mezcla CHP2+CART1: panel de fin de partida VISIBLE EN ESCENA (menuFxInicia('in') en _finAbre — panel fantasma era la causa raíz de los tres informes del dueño) con la cartela de campeonatos corregida del linaje CHP2 a bordo; sello actualizado
-# por build_game.py --escribir tras la mezcla CHP2 · bump re-entrante 3.10.5-FIN3)
-d2e8b29588f889d8c4f88b6f1bd39cbdc8c974dae22d8d1f053cccc37d5cf007
+# SHA256 del game.html que produjo esta división (3.10.6-FIN4, fase 208 · FIN4 · UN SOLO AVISO DE FIN: el panel ES el banner — fuera las 3 cartelas negras del arco y los chips duplicados del cartel; monedas/XP + Estadísticas·VolverMenú·SiguienteJuego pintados SOBRE el recorte transparente (banda alfa libre y 660..1024), cartela de estadísticas pintada sobre el mismo banner con _finCartela(H,kC), hit-test del banner (uv 1024²) + hover + haz láser + finBannerClick, gatillo consumido con el panel abierto, pulso congelado en panel, invitado v2 recibe su banner; sello actualizado
+# por bump_version.py desde 3.10.5-FIN3)
+6bf29db2739cfb825157df6bff15ed09f80130e5c49adf11043d729878ee89fe

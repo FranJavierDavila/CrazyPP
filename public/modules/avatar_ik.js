@@ -21,11 +21,12 @@
  * globalThis.PP_AVIK (patrón PP_PHYS/PP_AUDIO/PP_NET) — sin import
  * estático del monolito: si el módulo o el GLB faltan, el rival
  * procedural de AVT1 sigue mandando (degradación elegante).
- * El GLB vive en assets/avatares/basico.glb — placeholder generado
- * por scripts/gen_avatar_glb_avt2.mjs (rig mixamorig 1:1, mirando a
- * +Z, malla de medio cuerpo y∈[0,1] desde el corte del muslo a la
- * coronilla): el dueño lo sustituye por su GLB de Tripo con el MISMO
- * rig y orientación.
+ * El GLB vive en assets/avatares/basico.glb — ES EL GLB REAL del dueño
+ * (Tripo «Basico_Male»: rig mixamorig 65 huesos, mirando a +Z, malla de
+ * medio cuerpo y∈[0,1] exactos desde el corte del muslo a la coronilla,
+ * 1 material, sin animaciones). El generador scripts/gen_avatar_glb_avt2.mjs
+ * queda como respaldo regenerable del placeholder si algún día hiciera
+ * falta un GLB de prueba.
  * ===================================================================== */
 
 /**
@@ -116,13 +117,13 @@ export function createSkinnedAvatarSystem(THREE) {
   const _qHeadDesired = new THREE.Quaternion();
   const _qEulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  // AVT2 · FIX de aliasing (marcado, a revisar del dueño): aimBoneAlongWorld
-  // lee la posición ACTUAL del hueso hijo en un temporal DEDICADO — antes
-  // usaba _vElbowW, que es EL MISMO vector que el llamador pasa como
-  // desiredChildPosW en update() (arm→codo y off-arm), así que el objetivo
-  // deseado se sobreescribía con la posición actual y la orientación del
-  // brazo superior quedaba en NO-OP. Cero allocations: temporal nacido una
-  // vez como los demás.
+  // AVT2 · FIX de aliasing VERIFICADO (revisión del dueño + regresión en
+  // test_avt2 bloque 4): aimBoneAlongWorld lee la posición ACTUAL del hueso
+  // hijo en un temporal DEDICADO — antes usaba _vElbowW, que es EL MISMO
+  // vector que el llamador pasa como desiredChildPosW en update() (arm→codo
+  // y off-arm), así que el objetivo deseado se sobreescribía con la posición
+  // actual y la orientación del brazo superior quedaba en NO-OP. Cero
+  // allocations: temporal nacido una vez como los demás.
   const _vChildPosW = new THREE.Vector3();
 
   const _axisX = new THREE.Vector3(1, 0, 0);
@@ -348,6 +349,14 @@ export function createSkinnedAvatarSystem(THREE) {
     if (bones['mixamorig:Head']) bones['mixamorig:Head'].add(headAccessoryMount);
 
     // Estado interno suavizado (cero allocations en update)
+    // AVT2 · FIX del asentado inicial (revisión del dueño): la cadera nacía
+    // amortiguada en (0,0) — el centro de la MESA — y el damp exponencial la
+    // llevaba DESLIZANDO por el tablero hasta su base tras el borde (violando
+    // el «sin invadir NUNCA la mesa» durante el primer segundo). Ahora el 1.er
+    // tick ASIENTA la cadera directamente en su base (hipInit) y a partir de
+    // ahí sí amortigua: cero deslizamiento, cero allocations y el puente de
+    // c12 no necesita ningún pre-asentado artificial.
+    let hipInit = false;
     let smoothHipX = 0;
     let smoothHipZ = 0;
     let smoothSpineYaw = 0;
@@ -403,8 +412,17 @@ export function createSkinnedAvatarSystem(THREE) {
       }
       const desiredZ = baseBackZ + side * extraBack;
 
-      smoothHipX = THREE.MathUtils.damp(smoothHipX, desiredX, 11, cDt);
-      smoothHipZ = THREE.MathUtils.damp(smoothHipZ, desiredZ, 10, cDt);
+      if (!hipInit) {
+        // AVT2 · 1.er tick: ASIENTA la base directamente (sin damp desde el
+        // origen) — el margen del dueño (≥ 0,25 m tras el borde) se cumple
+        // DESDE el primer frame visible.
+        smoothHipX = desiredX;
+        smoothHipZ = desiredZ;
+        hipInit = true;
+      } else {
+        smoothHipX = THREE.MathUtils.damp(smoothHipX, desiredX, 11, cDt);
+        smoothHipZ = THREE.MathUtils.damp(smoothHipZ, desiredZ, 10, cDt);
+      }
 
       root.position.set(smoothHipX, 0, smoothHipZ);
       // Orientación base hacia la mesa (-Z si side=+1, +Z si side=-1)

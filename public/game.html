@@ -40430,9 +40430,9 @@ class PingPongGame {
    *    2 huesos sobre los huesos REALES mixamorig:{Right|Left}{Arm,
    *    ForeArm,Hand}, cero allocations por frame y margen estricto tras
    *    la mesa (≥ 0,25 m por detrás de su borde, sin invadir el tablero).
-   *  · El GLB vive en assets/avatares/basico.glb (placeholder con rig
-   *    mixamorig 1:1 mirando a +Z — el dueño lo sustituye por su GLB de
-   *    Tripo sin tocar código).
+   *  · El GLB vive en assets/avatares/basico.glb — ES EL GLB REAL del
+   *    dueño (Tripo «Basico_Male»: rig mixamorig de 65 huesos, mirando
+   *    a +Z, medio cuerpo y∈[0,1]; sustituible sin tocar código).
    *  · GLTFLoader SANEA los nombres de nodo (quita el «:» de
    *    mixamorig:RightArm — PropertyBinding.sanitizeNodeName): se
    *    restauran desde userData.name ANTES del bind.
@@ -40447,7 +40447,6 @@ class PingPongGame {
       const sys = AVIK.createSkinnedAvatarSystem(THREE);
       const ctrl = {
         sys, root: null, atado: null, listo: false, presetId: '',
-        primerTick: true,   // AVT2 · asienta la pose exponencial en el 1.º tick activo (no deslizar por la mesa)
         // ctx PREASIGNADO (nace UNA vez en el arranque — cero allocations por frame)
         ctx: {
           tableCenterZ: DIMS.tableCenterZ,
@@ -40701,15 +40700,9 @@ class PingPongGame {
         cx.strokePhase = 'idle';
         cx.strokeType = 'drive';
       }
-      if (avGlb.primerTick) {
-        /* AVT2 · la cadera del módulo nace amortiguada en z=0 y el damp la
-         * llevaría DESLIZANDO a través de la mesa (el spec del dueño exige
-         * «sin invadir NUNCA el tablero»): el 1.º tick activo asienta la
-         * pose exponencial con 2 s simulados en UN frame (el dt interno se
-         * clampa a 0.05 — 40 llamadas, sub-milisegundo, una sola vez). */
-        avGlb.primerTick = false;
-        for (let i = 0; i < 40; i++) avGlb.atado.update(0.05, cx);
-      }
+      // AVT2 · el módulo ASIENTA la cadera en su base en el 1.er tick
+      // (hipInit interno tras la revisión del dueño): margen ≥ 0,25 m tras
+      // el borde DESDE el primer frame visible, sin pre-asentados aquí.
       avGlb.atado.update(dt, cx);
     }
   }

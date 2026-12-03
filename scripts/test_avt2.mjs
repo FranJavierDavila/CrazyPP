@@ -12,15 +12,22 @@
  *       objetivos sembrados; clamp 0.975·(L1+L2) estirado, |L1−L2|+8 mm
  *       colapsado, polo degenerado con respaldo y determinismo.
  *   2 · IK CERO-ALLOC — 12 lotes × 1000 llamadas con gc(): < 16 KB/lote.
- *   3 · BIND REAL — bindGlbAvatar sobre el GLB de
- *       assets/avatares/basico.glb (placeholder mixamorig 1:1): 14 huesos
- *       restaurados con «:» (GLTFLoader los sanea — userData.name), escala
- *       anatómica 1.80 m (×1.2204 / +0.5796), fundido alfa por shader,
- *       frustumCulled off, mounts de pala y cabeza, zurdo → cadena izq.
+ *   3 · BIND REAL — bindGlbAvatar sobre el GLB REAL del dueño
+ *       assets/avatares/basico.glb (Tripo «Basico_Male»: rig mixamorig
+ *       de 65 huesos, medio cuerpo y∈[0,1], textura JPEG embebida):
+ *       14 huesos restaurados con «:» (GLTFLoader los sanea —
+ *       userData.name), escala anatómica 1.80 m (×1.2204 / +0.5796),
+ *       longitudes REALES del rig (upper ≈0.26 · fore ≈0.23 m), fundido
+ *       alfa por shader, frustumCulled off, mounts de pala y cabeza,
+ *       zurdo → cadena izq.
  *   4 · UPDATE REAL — 300 frames con objetivos extremos: cero NaN, la
- *       cadera JAMÁS invade la mesa (z ≤ borde − 0,25), lateral acotado,
- *       muñeca protegida por tableTopY+0,045, guardia, respiración,
- *       torso por fases y mirada amortiguada — cero-alloc incluido.
+ *       cadera JAMÁS invade la mesa (z ≤ borde − 0,25) DESDE EL PRIMER
+ *       TICK (snap hipInit tras la revisión del dueño — sin damp desde
+ *       el origen), lateral acotado, muñeca protegida por
+ *       tableTopY+0,045, REGRESIÓN del alias _vElbowW (el brazo superior
+ *       GIRA en un frame y la muñeca cae EXACTA en un objetivo
+ *       alcanzable), guardia, respiración, torso por fases y mirada
+ *       amortiguada — cero-alloc incluido.
  *   5 · c12 REAL (patrón r130: código REAL sobre mock this): puente
  *       _avatGlbCrear (null sin PP_AVIK · ctx real · fetch fallido ⇒
  *       autocuración), sustitución del procedural SOLO con GLB listo,
@@ -78,6 +85,27 @@ globalThis.Image = globalThis.Image || class {
   constructor() { this.style = {}; }
   setAttribute() { /* */ } addEventListener() { /* */ } removeEventListener() { /* */ }
 };
+/* AVT2 · GLB REAL del dueño (Tripo «Basico_Male») con TEXTURA JPEG
+ * embebida: en Node (sin createImageBitmap) el GLTFLoader cae al camino
+ * TextureLoader/ImageLoader y necesita `self` + un <img> de mentira que
+ * responda «load» asíncrono. El texel es asunto del navegador — el arnés
+ * verifica malla, huesos, material, fundido y biomecánica. */
+globalThis.self = globalThis.self || globalThis;
+{
+  const CBS = Symbol('ppImgCbs');
+  const mkImg = () => ({
+    style: {}, crossOrigin: null, [CBS]: {},
+    addEventListener(t, fn) { (this[CBS][t] = this[CBS][t] || []).push(fn); },
+    removeEventListener(t, fn) {
+      const a = this[CBS][t]; if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); }
+    },
+    set src(v) { this._ppSrc = v; const a = this[CBS].load || [];
+      setTimeout(() => a.forEach((f) => f()), 0); },
+    get src() { return this._ppSrc; },
+  });
+  globalThis.document.createElementNS = (ns, tag) => (tag === 'img' ? mkImg()
+    : globalThis.document.createElement(tag));
+}
 globalThis.addEventListener = globalThis.addEventListener || (() => {});
 globalThis.removeEventListener = globalThis.removeEventListener || (() => {});
 globalThis.requestAnimationFrame = globalThis.requestAnimationFrame ||
@@ -221,14 +249,14 @@ console.log('\n— 2 · IK sin allocations (12 lotes × 1000 · mediana · gc)')
   }
 }
 
-/* ── 3 · BIND REAL sobre el GLB (placeholder mixamorig 1:1) ────────── */
+/* ── 3 · BIND REAL sobre el GLB (Tripo mixamorig del dueño) ────────── */
 console.log('\n— 3 · bindGlbAvatar REAL: GLB mixamorig, escala 1:1, fundido, mounts');
 let atado, sysBind, gltfEscena;
 {
   const buf = readFileSync(GLB);
   chk(buf.slice(0, 4).toString('ascii') === 'glTF' && buf.readUInt32LE(4) === 2 &&
-      buf.byteLength > 20000 && buf.byteLength < 300000,
-    `GLB en disco: magic glTF v2, ${buf.byteLength.toLocaleString('es')} B (< 300 KB)`);
+      buf.byteLength > 200000 && buf.byteLength < 3000000,
+    `GLB REAL del dueño en disco: magic glTF v2, ${buf.byteLength.toLocaleString('es')} B (< 3 MB, ya no el placeholder de 56 KB)`);
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
   gltfEscena = await new Promise((res, rej) =>
     new GLTFLoader().parse(ab, '', (g) => res(g.scene), rej));
@@ -288,9 +316,9 @@ let atado, sysBind, gltfEscena;
   atado.update(0.016, { sideSign: -1, tableCenterZ: -1.6, tableHalfLength: 1.37,
     tableHalfWidth: 0.7625, tableTopY: 0.76 });
   const st2 = atado.getDebugState();
-  chk(Math.abs(st2.upperLenM - 0.25 * 1.2204) < 0.01 &&
-      Math.abs(st2.foreLenM - 0.22 * 1.2204) < 0.01,
-    `longitudes medidas en MUNDO tras escalar: upper ${st2.upperLenM.toFixed(3)} · fore ${st2.foreLenM.toFixed(3)} m`);
+  chk(Math.abs(st2.upperLenM - 0.2614) < 0.02 &&
+      Math.abs(st2.foreLenM - 0.2306) < 0.02,
+    `longitudes REALES del rig Mixamo del dueño en MUNDO tras escalar: upper ${st2.upperLenM.toFixed(3)} (≈0.261) · fore ${st2.foreLenM.toFixed(3)} m (≈0.231)`);
   atado.setHandedness('left');
   chk(atado.paddleMount.parent === atado.bones['mixamorig:LeftHand'],
     'setHandedness(left): el ancla de pala pasa a la mano IZQUIERDA (zurdo wizard)');
@@ -331,14 +359,39 @@ let sysUpd, rootUpd;
   const bordeLejano = -1.6 - 1.37;              // −2.97 (lado del rival)
   const limiteZ = bordeLejano - 0.25;
   const limiteX = 0.7625 + 0.35;
-  // el puente de c12 asienta la pose exponencial en el 1.º tick ACTIVO
-  // (primerTick: 40 × dt 0.05 = 2 s simulados) porque la cadera del módulo
-  // nace amortiguada en z=0 y el damp la llevaría DESLIZANDO a través de
-  // la mesa (spec del dueño: «sin invadir NUNCA el tablero») — replicado
-  // aquí para medir el INVARIANTE desde el primer frame, como en el juego.
-  for (let i = 0; i < 40; i++) rootUpd.update(0.05, ctx);
+  // AVT2 · FIX del asentado inicial (revisión del dueño): el módulo ASIENTA
+  // la cadera en su base en el 1.er tick (hipInit interno) — el margen del
+  // spec («sin invadir NUNCA el tablero») se cumple DESDE el PRIMER frame,
+  // sin damp desde el origen y SIN pre-asentados en el puente de c12.
+  rootUpd.update(1 / 60, ctx);
   chk(rootUpd.root.position.z <= limiteZ + 1e-9,
-    `asentamiento del puente (primerTick): cadera ya tras el margen de 0,25 m (z ${rootUpd.root.position.z.toFixed(3)})`);
+    `1.er tick con la cadera YA asentada tras el margen de 0,25 m (z ${rootUpd.root.position.z.toFixed(3)} ≤ ${limiteZ.toFixed(3)} — snap interno, sin deslizar)`);
+  /* AVT2 · REGRESIÓN del alias _vElbowW en aimBoneAlongWorld (revisión del
+   * dueño): si aimBone leyera la posición ACTUAL del codo en EL MISMO
+   * temporal que el llamador pasa como deseado, el delta de rotación saldría
+   * identidad y el brazo superior quedaría en NO-OP (giro 0.0° frame a
+   * frame). Con el temporal dedicado _vChildPosW, mover el objetivo lejos
+   * GIRA el brazo superior hacia el codo resuelto EN UN SOLO frame. */
+  const brazoD = rootUpd.bones['mixamorig:RightArm'];
+  const antebD = rootUpd.bones['mixamorig:RightForeArm'];
+  const hombroR = new THREE.Vector3(), codoR = new THREE.Vector3();
+  brazoD.getWorldPosition(hombroR); antebD.getWorldPosition(codoR);
+  const d0R = codoR.clone().sub(hombroR).normalize();
+  ctx.targetHandWorld.set(-0.85, 1.62, -2.1);   // lejos de la guardia actual
+  rootUpd.update(1 / 60, ctx);
+  brazoD.getWorldPosition(hombroR); antebD.getWorldPosition(codoR);
+  const d1R = codoR.clone().sub(hombroR).normalize();
+  const giroR = Math.acos(THREE.MathUtils.clamp(d0R.dot(d1R), -1, 1));
+  chk(giroR > 0.3,
+    `regresión alias _vElbowW: el brazo superior GIRA en un frame (${(giroR * 180 / Math.PI).toFixed(1)}° — con el bug quedaba en 0.0°)`);
+  // y la cadena entera es COHERENTE: muñeca EXACTA sobre un objetivo
+  // alcanzable en ese mismo único frame (solve → aim sin deriva)
+  ctx.targetHandWorld.set(-0.15, 1.30, -2.95);   // a 0.23 m del hombro < alcance
+  rootUpd.update(1 / 60, ctx);
+  const manoR = new THREE.Vector3();
+  rootUpd.bones['mixamorig:RightHand'].getWorldPosition(manoR);
+  chk(manoR.distanceTo(ctx.targetHandWorld) < 0.003,
+    `muñeca EXACTA en un frame sobre objetivo alcanzable (${(manoR.distanceTo(ctx.targetHandWorld) * 1000).toFixed(2)} mm)`);
   let viva = true, peorZ = -Infinity, peorX = 0, peorManoY = Infinity;
   for (let f = 0; f < 300 && viva; f++) {
     const modo = f % 4;
@@ -537,8 +590,8 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
   pg._avatarTick.call(m2, 1 / 60);
   chk(m2._avat.group.visible === false && m2._avatGlb.root.visible === true,
     'GLB listo: procedural OCULTO y skinned VISIBLE (sustitución limpia)');
-  chk(m2._avatGlb.root.position.z <= -1.6 - 1.37 - 0.25 + 1e-9 && m2._avatGlb.primerTick === false,
-    `1.º tick activo ya con el margen del dueño (asentamiento primerTick: z ${m2._avatGlb.root.position.z.toFixed(3)} ≤ −3.220)`);
+  chk(m2._avatGlb.root.position.z <= -1.6 - 1.37 - 0.25 + 1e-9,
+    `1.º tick activo ya con el margen del dueño (cadera asentada POR EL MÓDULO, sin pre-asentado en c12: z ${m2._avatGlb.root.position.z.toFixed(3)} ≤ −3.220)`);
   const esperadoGrip = new V().copy(m2.aiPaddleMesh.position)
     .add(new V(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
       .applyQuaternion(m2.aiPaddleMesh.quaternion));
@@ -690,6 +743,10 @@ console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
       c12.includes('av.group.visible = activo && !(avGlb && avGlb.listo)') &&
       c12.includes('avGlb.atado.update(dt, cx)'),
     'constructor enchufa el puente · tick: sustitución condicional + update del módulo');
+  chk(!c12.includes('primerTick') && !c12.includes('for (let i = 0; i < 40; i++)'),
+    'c12 SIN pre-asentados artificiales (el workaround 40×update(0.05) se retiró: el módulo asienta la cadera con hipInit)');
+  chk(modul.includes('hipInit') && modul.includes('_vChildPosW'),
+    'módulo con los 2 fixes revisados del dueño: snap de cadera 1.er tick (hipInit) + temporal dedicado del codo (_vChildPosW)');
   // cuerpo del tick sin allocations (mismo contrato que test_avt1)
   const iA = c12.indexOf('  _avatarTick(dt) {');
   const iB = c12.indexOf('  updateAIPaddlePose(mesh, ai, who, dt) {');

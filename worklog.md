@@ -12370,3 +12370,82 @@ in place, golden 9b85b237):
   paralela del otro agente) y SIN deploy: producción sigue en el corte
   anterior. El dueño revisa los dos fixes marcados del módulo antes de
   la mezcla.
+
+## 102 · AVT2 · 2026-12-03 — GLB REAL del dueño en la ruta canónica ·
+## revisión de los 2 fixes marcados (alias _vElbowW VERIFICADO · asentado
+## de cadera RESUELTO en el módulo) · v3.10.0-AVT2 · fase 201
+
+- **GLB REAL en su sitio (una sola copia)**: el dueño sube su GLB de
+  Tripo «Basico_Male» (1.099.984 B) y ocupa la ruta canónica
+  `public/assets/avatares/basico.glb` — la única que consumen el
+  fetch de c12, el smoke del deploy (SITE_PATHS lleva `public/assets`
+  entero → se sirve como `assets/avatares/basico.glb`) y build_zip
+  (hash en VERSION.txt de los paquetes). SIN duplicados: no hay
+  `assets/avatares/` en la raíz del repo ni copias paralelas. El
+  placeholder de 56 KB generado por `gen_avatar_glb_avt2.mjs` queda
+  sustituido (el generador se conserva como respaldo regenerable).
+  Contrato verificado por inspección del GLB: generador «Tripo», 65
+  huesos `mixamorig:*` (los 14 del contrato OK), UNA SkinnedMesh con
+  bounds y∈[0, 1.0] EXACTOS (corte del muslo → coronilla, medio
+  cuerpo), mirando a +Z, 1 material con textura JPEG embebida, sin
+  animaciones. Longitudes reales del rig medidas (composición de
+  transformadas, ×1.2204 del holder): upper 0.2614 m · fore 0.2306 m,
+  hombro a 1.42 m de altura con el offset del dueño — anatomía
+  correcta para 1.80 m.
+- **FIX 1 · alias `_vElbowW` en `aimBoneAlongWorld` — VERIFICADO** (el
+  temporal dedicado `_vChildPosW` que ya aplicó el otro agente es
+  correcto y completo). Regresión NUEVA en el arnés que FALLA con el
+  bug (delta identidad ⇒ giro 0.0°): mover el objetivo lejos y medir
+  el giro del brazo superior en UN frame → 48.7° con el fix; y la
+  muñeca cae EXACTA (1.35 mm) sobre un objetivo alcanzable en ese
+  mismo único frame (coherencia solve→aim de toda la cadena).
+- **FIX 2 · asentado inicial de cadera — RESUELTO EN EL MÓDULO**: la
+  cadera nacía amortiguada en (0,0) — el centro de la MESA — y el damp
+  exponencial la llevaba deslizando por el tablero hasta su base
+  (violando «sin invadir NUNCA la mesa» durante el primer segundo).
+  Ahora `bindGlbAvatar` lleva `hipInit`: el 1.er tick ASIENTA la
+  cadera directamente en su base (snap, sin damp) y a partir de ahí
+  amortigua con normalidad — margen ≥ 0,25 m DESDE el primer frame
+  visible, cero allocations, y el puente queda limpio. El workaround
+  de c12 (`primerTick`: 40 × update(0.05) = 2 s simulados) se RETIRA
+  junto con su campo: el módulo es autosuficiente y c12 sólo llama
+  update(dt, cx). Comment del puente actualizado.
+- **ARNÉS test_avt2.mjs actualizado (75 → 79 checks)**: polyfill mínimo
+  de textura para Node (el GLB REAL lleva JPEG embebida — el placeholder
+  no; `self` + `createElementNS` con <img> de mentira que responde
+  «load»; el texel es asunto del navegador), ventana de tamaño del GLB
+  real (< 3 MB), longitudes REALES del rig Mixamo (upper ≈0.261 ·
+  fore ≈0.231 ± 0.02), invariante del 1.er tick con snap interno (sin
+  pre-asentados), regresión del alias (giro > 0.3 rad + muñeca exacta)
+  y estructural nuevo: c12 SIN «primerTick» ni bucles de 40, módulo CON
+  hipInit + _vChildPosW.
+- **REBUILD**: `build_game.py --escribir` + regolden_r189 → game.html
+  2,615,345 B (−378 B: fuera el workaround), golden
+  `a8606c88aa2413ba…`, VERSION.json re-sellado (versión intacta
+  3.10.0-AVT2 · fase 201). build_game BYTE-EXACTO en re-ejecución.
+- **ESCENA VIVA (nuevo arnés `scripts/probe_avt2_escena.mjs`)**: partida
+  REAL vs IA vía `switchMode('match')` (la vía del botón B) en navegador
+  headless — saque de la IA, física real, pala IA real. Capturas en
+  download/: el rival Tripo en su base tras el borde lejano (hipZ
+  −3.25, con paso atrás hasta −3.38 ante bola profunda), textura real
+  (camiseta azul, banda de cabeza, muñequera), mirada viva a la bola,
+  torso por fases (prepare/swing/follow), revés detectado por _avFH,
+  procedural AVT1 oculto, 0 pageerrors. El fundido del medio cuerpo
+  disuelve los muslos bajo la línea de la mesa tal como fue diseñado.
+- **OBSERVACIONES para la siguiente iteración (no bloquean)**:
+  (1) el acoplamiento visual mano↔pala: la orientación MUNDO de la
+  pala se copia al quaternion del hueso Hand (espec del dueño) y con
+  los ejes de la mano del GLB de Tripo el mango puede atravesar el
+  antebrazo en ciertos ángulos — candidato a offset fino de agarre;
+  (2) `ctx.tossLift` no está cableado en el puente de c12 (el gesto de
+  lanzamiento del brazo libre en el saque duerme con 0).
+- **VERIFICADO (batería completa en verde)**: avt2 79/0 · avt1 60/0 ·
+  mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS (golden de física sin
+  tocar) · c05 17/0 · ITTF 8/8 · rest_fisica 97/0 · netaaa 62/0 ·
+  desafio 53/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147 20/0 ·
+  r148 15/0 · r149 14/0 · qa_version 31/31 (:3000 y :81 byte-exacto) ·
+  qa_rendimiento 16/16 (boot vivo 2,395 ms) · probe_avt2_r201 TODO OK
+  (GLB real bindeado en el navegador, 0 excepciones) · probe_avt2_escena
+  TODO OK (partida real, capturas rendidas).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main (producción en el
+  corte 3.9.1-AVT2 del otro agente) y SIN deploy.

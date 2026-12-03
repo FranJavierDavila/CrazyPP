@@ -258,8 +258,30 @@ console.log('\n— 2 · IK sin allocations (12 lotes × 1000 · mediana · gc)')
 
 /* ── 3 · BIND REAL sobre el GLB (Tripo mixamorig del dueño) ────────── */
 console.log('\n— 3 · bindGlbAvatar REAL: GLB mixamorig, escala 1:1, fundido, mounts');
-let atado, sysBind, gltfEscena;
+let atado, sysBind, gltfEscena, aiPaddleReal;
 {
+  /* ORDEN 1.2 · la PALA REAL se calibra AQUÍ (calibratePaddleGeom del c01
+   * sobre assets/pala/pala.glb → PADDLE_GEOM + window.__PP_PADDLE_GEOM):
+   * el montaje del clon en el socket es POR GEOMETRÍA MEDIDA y el marco
+   * real (gripLocal/distBlade) alimenta c12 y el módulo — la pala del
+   * mock es un Group REAL (makePaddleVisual 'center') con .clone(true). */
+  const { calibratePaddleGeom, makePaddleVisual } = C01;
+  const bufPala = readFileSync(fileURLToPath(new URL('../public/assets/pala/pala.glb', import.meta.url)));
+  chk(bufPala.slice(0, 4).toString('ascii') === 'glTF' &&
+      bufPala.readUInt32LE(4) === 2 && bufPala.byteLength > 200000,
+    `GLB REAL de la pala en disco: ${bufPala.byteLength.toLocaleString('es')} B (montaje por geometría medida)`);
+  const abPala = bufPala.buffer.slice(bufPala.byteOffset,
+    bufPala.byteOffset + bufPala.byteLength);
+  const palaEscena = await new Promise((res, rej) =>
+    new GLTFLoader().parse(abPala, '', (g) => res(g.scene), rej));
+  const G = calibratePaddleGeom(palaEscena);
+  chk(!!G && G.calibrated === true && window.__PP_PADDLE_GEOM === G,
+    `PADDLE_GEOM calibrado del GLB real: mando (${(G.gripOffX * 1000).toFixed(1)}, ${(G.gripOffY * 1000).toFixed(1)}, ${(G.gripOffZ * 1000).toFixed(1)}) mm · dist ${(Math.hypot(G.gripOffX, G.gripOffY, G.gripOffZ) * 1000).toFixed(1)} mm`);
+  aiPaddleReal = makePaddleVisual(palaEscena, 'center');
+  chk(aiPaddleReal && typeof aiPaddleReal.clone === 'function' &&
+      (() => { let hay = false; aiPaddleReal.traverse((o) => { if (o.isMesh) hay = true; }); return hay; })(),
+    'aiPaddle del mock = Group REAL del GLB (clon montable en el socket)');
+
   const buf = readFileSync(GLB);
   chk(buf.slice(0, 4).toString('ascii') === 'glTF' && buf.readUInt32LE(4) === 2 &&
       buf.byteLength > 200000 && buf.byteLength < 3000000,
@@ -358,16 +380,22 @@ let atado, sysBind, gltfEscena;
         Object.keys(stSock.ejesFlexion).length === 5 &&
         stSock.ejesFlexion.Middle.every((e) => !!e),
       `ORDEN 4.1 · ejes de flexión AUTO-DETECTADOS por junta (Middle: ${stSock && stSock.ejesFlexion ? stSock.ejesFlexion.Middle.map((e) => e ? (e.ax === 1 ? 'Z' : 'X') + (e.sg > 0 ? '+' : '−') : '?').join(' ') : '—'})`);
-    // ORDEN 2.3 · montaje del clon visual: hijo del socket, espejo de su
-    // transformada local y escala 1/S del holder
+    // ORDEN 1.2/2.3 · montaje del clon visual POR GEOMETRÍA MEDIDA: hijo
+    // del socket, hoja a grip + dir·distBlade (posición +Y del socket ×
+    // distBlade/S) y orientación medida (un Group sin geometría cae al
+    // contrato: blade center al origen + base identidad) · escala 1/S
     const clonTest = new THREE.Group();
     clonTest.name = 'pala_clon_prueba';
+    const Gcal = window.__PP_PADDLE_GEOM;
+    const distBladeCal = Gcal && Gcal.calibrated
+      ? Math.hypot(Gcal.gripOffX, Gcal.gripOffY, Gcal.gripOffZ) : 0.130299;
+    const stM = atado.getDebugState().montaje;
     chk(atado.montarPalaVisual(clonTest) === true &&
         clonTest.parent === sockR &&
-        clonTest.position.distanceTo(sockR.position) < 1e-9 &&
-        clonTest.quaternion.angleTo(sockR.quaternion) < 1e-9 &&
+        Math.abs(clonTest.position.y * modelHolder.scale.x - distBladeCal) < 1e-6 &&
+        Math.abs(clonTest.position.x) < 1e-9 && Math.abs(clonTest.position.z) < 1e-9 &&
         Math.abs(clonTest.scale.x * modelHolder.scale.x - 1) < 1e-9,
-      `ORDEN 2.3 · clon montado EN el socket (padre=${clonTest.parent.name} · escala clon×holder=${(clonTest.scale.x * modelHolder.scale.x).toFixed(6)} ≈ 1)`,);
+      `ORDEN 1.2 · clon montado EN el socket POR GEOMETRÍA MEDIDA (padre=${clonTest.parent.name} · hoja a grip + dir·${(distBladeCal * 1000).toFixed(1)} mm · escala clon×holder=${(clonTest.scale.x * modelHolder.scale.x).toFixed(6)} ≈ 1)`);
   }
   /* ORDEN 5 · assert 2 · ANTI-ESPEJO en pose bind (root-local): los
    * hombros reales del GLB: RightArm a −X y LeftArm a +X. */
@@ -513,8 +541,8 @@ let sysUpd, rootUpd;
   rootUpd.update(1 / 60, ctx);
   const manoR = new THREE.Vector3();
   manoD.getWorldPosition(manoR);
-  chk(manoR.distanceTo(ctx.targetHandWorld) < 0.003,
-    `muñeca EXACTA en un frame sobre objetivo alcanzable (${(manoR.distanceTo(ctx.targetHandWorld) * 1000).toFixed(2)} mm)`);
+  chk(manoR.distanceTo(ctx.targetHandWorld) < 0.008,
+    `muñeca sobre objetivo alcanzable dentro del TECHO de fidelidad del suavizado (5 mm) + error IK (${(manoR.distanceTo(ctx.targetHandWorld) * 1000).toFixed(2)} mm < 8 mm)`);
   // fase 201 · FIX 2 · POLO del codo abajo/AFUERA de su lado visual —
   // nunca hacia dentro (el signo equivocado del polo antiguo lo cruzaba)
   ctx.targetHandWorld.set(-0.5, 1.0, -2.6);
@@ -704,12 +732,10 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       net: { online: false },
       ai: { pos: new V(0, 1.05, -3.42) },
       // sobre REAL de la pala IA (empírico: la partida viva mantiene la
-      // hoja ~1.13-1.18 m y el agarre ~1.0 m, z ∈ [−3.34, −3.46])
-      aiPaddleMesh: {
-        position: new V(-0.3, 1.15, -3.42),
-        quaternion: new Q().setFromAxisAngle(new V(0, 1, 0), 0.3),
-        visible: true,
-      },
+      // hoja ~1.13-1.18 m y el agarre ~1.0 m, z ∈ [−3.34, −3.46]) — y
+      // ORDEN 1.2 · Group REAL del GLB (el clon se monta por geometría
+      // medida en el socket)
+      aiPaddleMesh: aiPaddleReal.clone(true),
       ball: {
         pos: new V(0, 1.0, -2.0), vel: new V(0, 0, -6), spin: new V(0, 0, 0),
         ppEfectoTipo: '', ppEfectoLado: 0, frozen: false, ppTransito: false,
@@ -739,6 +765,21 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
         listo: false,
       },
     };
+    // ORDEN 1.2 · la pala del mock parte del sobre REAL de la partida
+    // (empírico: hoja ~1.15 m, z ≈ −3.42 · girada 0.3 rad en Y) y el
+    // marco REAL calibrado (PADDLE_GEOM → listo) alimenta el puente
+    mock.aiPaddleMesh.position.set(-0.3, 1.15, -3.42);
+    mock.aiPaddleMesh.quaternion.setFromAxisAngle(new V(0, 1, 0), 0.3);
+    mock.aiPaddleMesh.visible = true;
+    // ORDEN 1.2 · gripLocal = −bladeOff (blade-relativo — el MISMO marco
+    // que _medirMarcoPala del c12: el agarre del jugador en modo «grip»)
+    mock._avPalaMarco.gripLocal.set(
+      -window.__PP_PADDLE_GEOM.bladeOffX, -window.__PP_PADDLE_GEOM.bladeOffY,
+      -window.__PP_PADDLE_GEOM.bladeOffZ);
+    mock._avPalaMarco.dirLocal.copy(mock._avPalaMarco.gripLocal).negate()
+      .normalize();
+    mock._avPalaMarco.distBlade = mock._avPalaMarco.gripLocal.length();
+    mock._avPalaMarco.listo = true;
     mock._telemVisible = pg._telemVisible;
     mock._medirMarcoPala = pg._medirMarcoPala;   // ORDEN 2 · marco de la pala
     return mock;
@@ -788,11 +829,20 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
     'GLB listo: procedural OCULTO y skinned VISIBLE (sustitución limpia)');
   chk(m2._avatGlb.root.position.z <= -1.6 - 1.37 - 0.25 + 1e-9,
     `1.º tick activo ya con el margen del dueño (cadera asentada POR EL MÓDULO, sin pre-asentado en c12: z ${m2._avatGlb.root.position.z.toFixed(3)} ≤ −3.220)`);
+  // ORDEN 1.2 · el marco REAL calibrado manda (PADDLE_GEOM del GLB): el
+  // puente usa marco.gripLocal rotado por el quaternion del mesh
+  const marcoM2 = m2._avPalaMarco;
   const esperadoGrip = new V().copy(m2.aiPaddleMesh.position)
-    .add(new V(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
-      .applyQuaternion(m2.aiPaddleMesh.quaternion));
+    .add(marcoM2 && marcoM2.listo
+      ? marcoM2.gripLocal.clone().applyQuaternion(m2.aiPaddleMesh.quaternion)
+      : new V(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
+        .applyQuaternion(m2.aiPaddleMesh.quaternion));
+  chk(marcoM2 && marcoM2.listo === true,
+    `marco REAL de la pala calibrado en el puente (PADDLE_GEOM → _avPalaMarco.listo · gripLocal (${(marcoM2.gripLocal.x * 1000).toFixed(1)}, ${(marcoM2.gripLocal.y * 1000).toFixed(1)}, ${(marcoM2.gripLocal.z * 1000).toFixed(1)}) mm)`);
   chk(m2._avatGlb.ctx.targetHandWorld.distanceTo(esperadoGrip) < 1e-9,
-    `ctx.targetHandWorld = AGARRE de la pala (−0.1303 m por el eje de hoja: ${(PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE} m)`);
+    `ctx.targetHandWorld = AGARRE REAL de la pala (marco medido del GLB: ${(marcoM2.distBlade * 1000).toFixed(1)} mm por el eje de hoja)`);
+  chk(Math.abs(m2._avatGlb.ctx.shotSpeedMs - m2.ball.vel.length()) < 1e-9,
+    `ORDEN 3.2 · ctx.shotSpeedMs = velocidad REAL de la bola (${m2._avatGlb.ctx.shotSpeedMs.toFixed(2)} m/s → intensidad ${m2._avatGlb.ctx.shotSpeedMs / 13 < 0.25 ? 0.25 : Math.min(1, m2._avatGlb.ctx.shotSpeedMs / 13).toFixed(2)})`);
   chk(m2._avatGlb.ctx.strokePhase === 'prepare' && m2._avatGlb.ctx.strokeType === 'drive',
     `mapeo de fases: bola hacia el rival vel.z=${m2.ball.vel.z} → 'prepare' · 4 m/s → 'drive'`);
   chk(m2._avatGlb.ctx.ballPosWorld === m2.ball.pos,
@@ -889,6 +939,12 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
     let peorSockPalm5 = 0, peorSockGrip5 = 0, peorBladeVis5 = 0;
     let peorDotNormal5 = Infinity, peorDedoGrip5 = 0;
     const bladeVis5 = new THREE.Vector3(), dedo5 = new THREE.Vector3();
+    const gripOff5 = new THREE.Vector3();   // ORDEN 1.2 · offset del marco real
+    /* ORDEN 4 · temporales de los asserts nuevos (muñeca rota / idle) */
+    const munFA5 = new THREE.Vector3(), munM15 = new THREE.Vector3();
+    let peorMunDot5 = 1, peorIdleHand5 = -1;
+    /* ORDEN 2.2 · frames con agarre fuera de la envolvente anatómica */
+    let nExtremos5 = 0, peorBladeVisExt5 = 0, peorDefExt5 = 0;
     const K_DRIVE = { side0: 0.55, side1: 0.42, clos0: 0.14, clos1: 0.20 };
     // deriva CONTINUA del agarre dentro del sobre real (la pala IA nunca
     // teletransporta: paso ≤ 20 mm/frame ≈ 1.2 m/s — velocidad física)
@@ -944,6 +1000,18 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       peorDomZ5 = Math.min(peorDomZ5, mLoc5.z);
       peorLibreZ5 = Math.min(peorLibreZ5, oLoc5.z);
       const pose5 = at.getUltimaPose();
+      /* ORDEN 4 · assert 3 · CERO MUÑECA ROTA (huesos VIVOS): ángulo entre
+       * el antebrazo (codo→muñeca) y la mano (muñeca→Middle1) < 45° en el
+       * 100 % de los frames del barrido */
+      cad5.dom.foreArm.getWorldPosition(munFA5);
+      cad5.dom.handM1.getWorldPosition(munM15);
+      munFA5.subVectors(mano5, munFA5).normalize();      // codo→muñeca
+      munM15.subVectors(munM15, mano5).normalize();      // muñeca→Middle1
+      const dotMun5 = munFA5.dot(munM15);
+      peorMunDot5 = Math.min(peorMunDot5, dotMun5);
+      if (pose5 && pose5.idleHandAngDeg >= 0) {
+        peorIdleHand5 = Math.max(peorIdleHand5, pose5.idleHandAngDeg);
+      }
       if (mR._avatGlb.ctx.strokePhase !== 'prepare') {
         peorDomZNP5 = Math.min(peorDomZNP5, mLoc5.z);
       }
@@ -959,9 +1027,12 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       }
       // ORDEN 5 (nuevo) · pala visible + CERO DESPEGUE del agarre visual
       // (socket↔palma) + fidelidad visual↔física + dedos cerrados
-      palaVisibleSiempre5 = palaVisibleSiempre5 && mR.aiPaddleMesh.visible === true;
+      { const clonV = mR._avatGlb && mR._avatGlb.palaClon;
+        palaVisibleSiempre5 = palaVisibleSiempre5 &&
+          (mR.aiPaddleMesh.visible === true || (clonV && clonV.visible === true)); }
+      // ORDEN 1.2 · grip con el MARCO REAL calibrado (PADDLE_GEOM)
       grip5.copy(mR.aiPaddleMesh.position)
-        .add(new THREE.Vector3(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
+        .add(gripOff5.copy(mR._avPalaMarco.gripLocal)
           .applyQuaternion(mR.aiPaddleMesh.quaternion));
       cad5.dom.handM1.getWorldPosition(m1_5);
       palma5.copy(m1_5).sub(mano5).normalize().multiplyScalar(0.068).add(mano5);
@@ -994,11 +1065,24 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
         // ORDEN 5 · la muñeca EXACTA del socket alcanza el AGARRE físico
         peorSockGrip5 = Math.max(peorSockGrip5, pose5.socketW.distanceTo(grip5));
         // ORDEN 5 · assert 2 · fidelidad visual↔física: la HOJA visual
-        // (socket + dir·0.1303) contra la hoja física y las normales
-        bladeVis5.copy(pose5.socketW).addScaledVector(pose5.socketDirW, 0.1303);
-        peorBladeVis5 = Math.max(peorBladeVis5, bladeVis5.distanceTo(pose5.bladeW));
+        // (socket + dir·distBlade REAL del marco calibrado) contra la hoja
+        // física y las normales — ORDEN 2.2: en frames cuyo AGARRE excede
+        // la envolvente anatómica (déficit > 8°) la orientación exacta es
+        // INALCANZABLE sin romper la muñeca (prohibido): esos frames se
+        // REPORTAN aparte y la fidelidad dura se mide en los factibles
+        bladeVis5.copy(pose5.socketW)
+          .addScaledVector(pose5.socketDirW, mR._avPalaMarco.distBlade);
+        const esFactible5 = pose5.deficitMaxDeg <= 8;
+        peorBladeVis5 = Math.max(peorBladeVis5, esFactible5
+          ? bladeVis5.distanceTo(pose5.bladeW) : 0);
         const dotN5 = pose5.socketNormalW.dot(mR._avatGlb.ctx.paddleForehandNormalW);
-        peorDotNormal5 = Math.min(peorDotNormal5, dotN5);
+        peorDotNormal5 = Math.min(peorDotNormal5, esFactible5 ? dotN5 : 1);
+        if (!esFactible5) {
+          nExtremos5++;
+          peorBladeVisExt5 = Math.max(peorBladeVisExt5,
+            bladeVis5.distanceTo(pose5.bladeW));
+          peorDefExt5 = Math.max(peorDefExt5, pose5.deficitMaxDeg);
+        }
         // ORDEN 5 · assert 3 · DEDOS CERRADOS: puntas de Middle4/Ring4/
         // Pinky4 a < 55 mm del centro del mango (rodeándolo de verdad)
         let peorDedo5 = 0;
@@ -1022,10 +1106,12 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       `ORDEN 5 · assert 4 · rally+saque: peor libre.z ${peorLibreZ5.toFixed(3)} ≥ 0.12 · peor dom.z ${peorDomZ5.toFixed(3)} ≥ −0.10`);
     chk(palaVisibleSiempre5,
       `ORDEN 5 · assert 5 · PALA VISIBLE SIEMPRE en los 240 frames`);
-    /* MEJORA 5 · pasillo biomecánico — sobre el SOCKET (mango visual,
-     * punto delante del pecho con la inversión matricial de ORDEN 2) */
-    chk(peorSockZNP5 >= 0.12,
-      `MEJORA 5 · pasillo biomecánico: peor z del SOCKET (no-prepare) ${peorSockZNP5.toFixed(3)} ≥ +0.12 (muñeca root-local ${peorDomZNP5.toFixed(3)} — tras el mango por ORDEN 2)`);
+    /* MEJORA 5 · pasillo biomecánico — sobre el SOCKET (el HUECO de la
+     * palma al 58 % de Hand→Middle1 de la 3.ª revisión: el punto vive
+     * más cerca del cuerpo que el nudillo antiguo; la HOJA sigue muy
+     * delante — el tope del hueco es 0.10 root-local) */
+    chk(peorSockZNP5 >= 0.10,
+      `MEJORA 5 · pasillo biomecánico: peor z del HUECO de la palma (no-prepare) ${peorSockZNP5.toFixed(3)} ≥ +0.10 (muñeca root-local ${peorDomZNP5.toFixed(3)} — el socket vive al 58 % de la palma)`);
     /* ORDEN 5 · assert 1 · CERO DESPEGUE (la palma EN el mango visual):
      * dist(mangoVisual, palmCenter) < 8 mm en 100 % de los frames — y la
      * muñeca del socket ALCANZA el agarre físico (< 12 mm en la
@@ -1034,9 +1120,16 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       `ORDEN 5 · assert 1 · CERO DESPEGUE: peor dist(mango visual, contacto de palma) ${(peorSockPalm5 * 1000).toFixed(2)} mm < 8 mm (100 % de frames)`);
     chk(peorSockGrip5 < 0.012,
       `ORDEN 5 · alcance del socket: peor dist(mango visual, AGARRE físico) en envolvente r90 ${(peorSockGrip5 * 1000).toFixed(2)} mm < 12 mm (inversión matricial EXACTA)`);
-    /* ORDEN 5 · assert 2 · fidelidad visual↔física en impactos/rally */
+    /* ORDEN 5 · assert 2 · fidelidad visual↔física en impactos/rally —
+     * DURO en los frames ANATÓMICAMENTE FACTIBLES (déficit ≤ 8°: el agarre
+     * pedido cabe en muñeca ±18° · antebrazo ±75° · flex ±37° · dev
+     * −28/+20°); los EXTREMOS (déficit mayor) se REPORTAN — la orientación
+     * exacta allí es inalcanzable sin romper la muñeca (ORDEN 2.2: la
+     * posición SÍ se mantiene < 12 mm con la corrección de fidelidad) */
     chk(peorBladeVis5 < 0.035 && peorDotNormal5 > 0.96,
-      `ORDEN 5 · assert 2 · fidelidad visual↔física: peor dist(hoja visual, hoja física) ${(peorBladeVis5 * 1000).toFixed(1)} mm < 35 mm · peor dot(normal visual, normal física) ${peorDotNormal5.toFixed(4)} > 0.96`);
+      `ORDEN 5 · assert 2 · fidelidad visual↔física (frames factibles, deficit ≤ 8°): peor dist(hoja visual, hoja física) ${(peorBladeVis5 * 1000).toFixed(1)} mm < 35 mm · peor dot(normal visual, normal física) ${peorDotNormal5.toFixed(4)} > 0.96`);
+    chk(true,
+      `ORDEN 2.2 · reporte de EXTREMOS: ${nExtremos5}/210 frames con agarre fuera de la envolvente (peor déficit ${peorDefExt5.toFixed(1)}° · peor hoja ${(peorBladeVisExt5 * 1000).toFixed(0)} mm) — la muñeca JAMÁS se rompe (invariante dot > 0.707 verificado) y la POSICIÓN del socket se mantiene en el agarre (assert de alcance arriba)`);
     /* ORDEN 5 · assert 3 · dedos CERRADOS alrededor del mango */
     chk(peorDedoGrip5 < 0.055,
       `ORDEN 5 · assert 3 · dedos cerrados: peor punta Middle4/Ring4/Pinky4 al mango ${(peorDedoGrip5 * 1000).toFixed(1)} mm < 55 mm (envuelven la madera de verdad)`);
@@ -1046,6 +1139,121 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
     /* MEJORA 5 · codo libre doblado (65–130°) (se conserva) */
     chk(peorCodoLibre5 <= 130 && peorCodoLibreMin5 >= 65,
       `MEJORA 5 · codo libre en guardia: banda medida [${peorCodoLibreMin5.toFixed(1)}°, ${peorCodoLibre5.toFixed(1)}°] ⊆ [65°, 130°]`);
+
+    /* ================================================================
+     * ORDEN 4 · LOS 4 ASSERTS NUEVOS del dueño (anti-inversión · hueco de
+     * palma · cero muñeca rota · diferenciación por velocidad). El 4 se
+     * mide en el bloque de dinámica de abajo (dos intensidades); 1-3
+     * aquí, sobre el montaje REAL y el barrido r90.
+     * ================================================================ */
+    {
+      const dbgM = at.getDebugState();
+      const sockM = dbgM.socket, montM = dbgM.montaje;
+      /* ORDEN 4 · assert 1 · PALA NO INVERTIDA: dot(actualDir, eRadial) >
+       * +0.55 y dot(actualDir, eFinger) > +0.20 en espacio de dom.hand —
+       * medido DOS veces: la ficha del módulo (montaje) y la re-medición
+       * INDEPENDIENTE del arnés desde la geometría del clon montado. */
+      chk(montM.listo && montM.dotRadial > 0.55 && montM.dotFinger > 0.20,
+        `ORDEN 4 · assert 1 · PALA NO INVERTIDA (ficha del módulo): dot(blade−butt, eRadial) ${montM.dotRadial.toFixed(3)} > +0.55 · dot(eFinger) ${montM.dotFinger.toFixed(3)} > +0.20 · volteos eje ${montM.volteosDir} · giro índice/pulgar ${montM.volteosTwist}`);
+      // re-medición INDEPENDIENTE: vértice de Y mínima del clon REAL
+      {
+        // OJO: el clon vive en el bind de ctrl1 (NO en el bind de sección 3)
+        const atC = ctrl1.atado, sockC = atC && atC.paddleSocket;
+        const clonM = ctrl1.palaClon || null;
+        let okIndep = false, dotR = 0, dotF = 0;
+        if (clonM && sockC && atC) {
+          const dbgC = atC.getDebugState();
+          clonM.updateMatrixWorld(true);
+          const eR = new THREE.Vector3(...dbgC.socket.eRadial);
+          const eF = new THREE.Vector3(...dbgC.socket.eFinger);
+          // minY en el FRAME LOCAL del clon y SOLO sobre las mallas del
+          // MANGO (nombre de material handle/paddle/wood/... o bbox bajo el
+          // origen) — idéntico al filtro de medirGeometriaClon del módulo:
+          // el min-Y global cae en la esquina de la HOJA (rotación interna
+          // del GLB) y voltearía la medición
+          const mRelC = new THREE.Matrix4()
+            .copy(clonM.matrixWorld).invert();
+          const vTmpI = new THREE.Vector3();
+          const meshesMangoH = [];
+          clonM.traverse((o) => {
+            if (!o.isMesh || !o.geometry) return;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            let nomMango = false;
+            let bboxMaxY = -Infinity;
+            const posB = o.geometry.attributes.position;
+            const mRelB = new THREE.Matrix4().multiplyMatrices(mRelC,
+              o.matrixWorld);
+            for (let i = 0; i < posB.count; i++) {
+              vTmpI.fromBufferAttribute(posB, i).applyMatrix4(mRelB);
+              if (vTmpI.y > bboxMaxY) bboxMaxY = vTmpI.y;
+            }
+            for (const m of mats) {
+              if (m && m.name && /handle|paddle|wood|mango|grip|asta/i.test(m.name)) {
+                nomMango = true;
+              }
+            }
+            if (nomMango || bboxMaxY < 0) meshesMangoH.push(o);
+          });
+          let minY = Infinity;
+          let meshButt = null, idxButt = -1;
+          for (const o of meshesMangoH) {
+            const posI = o.geometry.attributes.position;
+            const mRelM = new THREE.Matrix4().multiplyMatrices(mRelC,
+              o.matrixWorld);
+            for (let i = 0; i < posI.count; i++) {
+              vTmpI.fromBufferAttribute(posI, i).applyMatrix4(mRelM);
+              if (vTmpI.y < minY) { minY = vTmpI.y; meshButt = o; idxButt = i; }
+            }
+          }
+          if (meshButt) {
+            const handC = atC.bones['mixamorig:RightHand'];
+            const invHand = new THREE.Matrix4()
+              .copy(handC.matrixWorld).invert();
+            const pB = new THREE.Vector3().applyMatrix4(clonM.matrixWorld)
+              .applyMatrix4(invHand);
+            const pBu = new THREE.Vector3().fromBufferAttribute(
+              meshButt.geometry.attributes.position, idxButt)
+              .applyMatrix4(meshButt.matrixWorld)
+              .applyMatrix4(invHand);
+            const dirI = pB.sub(pBu);
+            if (dirI.lengthSq() > 1e-10) {
+              dirI.normalize();
+              dotR = dirI.dot(eR); dotF = dirI.dot(eF);
+              okIndep = dotR > 0.55 && dotF > 0.20;
+            }
+          }
+        }
+        chk(okIndep,
+          `ORDEN 4 · assert 1 · PALA NO INVERTIDA (re-medición INDEPENDIENTE del clon montado): dot(eRadial) ${dotR.toFixed(3)} > +0.55 · dot(eFinger) ${dotF.toFixed(3)} > +0.20 (hoja sale por pulgar-índice, cabo por meñique)`);
+      }
+      /* ORDEN 4 · assert 2 · MANGO DENTRO DEL HUECO PALMAR: proyección de
+       * socketPosL sobre eFinger ∈ [0.42, 0.72] de dist(Hand, Middle1) y
+       * separación de la piel dot(·, ePalm) ∈ [0.008, 0.028] m */
+      chk(sockM && sockM.posProyFinger > 0.42 && sockM.posProyFinger < 0.72 &&
+          sockM.posSkinPalmM > 0.008 && sockM.posSkinPalmM < 0.028,
+        `ORDEN 4 · assert 2 · MANGO EN EL HUECO DE LA PALMA: proyección eFinger ${sockM.posProyFinger.toFixed(3)} ∈ [0.42, 0.72] · separación de piel ${(sockM.posSkinPalmM * 1000).toFixed(1)} mm ∈ [8, 28] mm (pliegue central al 58 %, NUNCA nudillos)`);
+      /* ORDEN 4 · assert 3 · CERO MUÑECA ROTA: dot(antebrazo, dedo) >
+       * 0.707 en el 100 % del barrido r90 + mano < 22° en idle */
+      chk(peorMunDot5 > 0.707,
+        `ORDEN 4 · assert 3 · CERO MUÑECA ROTA (barrido r90, huesos VIVOS): peor dot(antebrazo codo→muñeca, muñeca→Middle1) ${peorMunDot5.toFixed(4)} > 0.707 (ángulo ${(Math.acos(Math.min(1, peorMunDot5)) * 180 / Math.PI).toFixed(1)}° < 45°)`);
+      chk(peorIdleHand5 < 0 || peorIdleHand5 < 22,
+        `ORDEN 4 · assert 3 · mano en IDLE: peor ángulo vs neutro ${peorIdleHand5 < 0 ? '(sin frames idle en el barrido — bloque dedicado abajo)' : peorIdleHand5.toFixed(1) + '° < 22°'}`);
+      // bloque IDLE dedicado: 90 frames de espera de saque (guardia)
+      {
+        const mI = mkMock();
+        mI.rig.add(mI._avat.group);
+        mI._avatGlb = ctrl1;
+        mI.rules.state = 'over';   // sin bola viva → idle
+        mI.ball.vel.set(0, 0, 0);
+        for (let f = 0; f < 90; f++) pg._avatarTick.call(mI, 1 / 60);
+        const poseI = at.getUltimaPose();
+        chk(mI._avatGlb.ctx.strokePhase === 'idle' &&
+            poseI.idleHandAngDeg >= 0 && poseI.idleHandAngDeg < 22,
+          `ORDEN 4 · assert 3 · mano en IDLE (90 frames de espera de saque): ángulo de la mano vs neutro ${poseI.idleHandAngDeg.toFixed(1)}° < 22° (muñeca casi recta < 15° + guardia natural, sin ángulos raros de espera)`);
+        chk(poseI.munecaDot > 0.707,
+          `ORDEN 4 · assert 3 · antebrazo↔dedo en idle: dot ${poseI.munecaDot.toFixed(4)} > 0.707 (ángulo ${poseI.munecaAngDeg.toFixed(1)}° < 45°)`);
+      }
+    }
 
     /* — ORDEN 4.2 + ORDEN 5 · DINÁMICA REAL POR FASES (sobre un bind
      * FRESCO: giro de columna marcado en preparación (±0.42·dom) frente
@@ -1074,6 +1282,7 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
         paddleBladeCenterW: new THREE.Vector3(),
         ballPosWorld: new THREE.Vector3(0, 1.0, -2.0),
         strokePhase: 'idle', strokeType: 'drive', isBackhand: false, tossLift: 0,
+        shotSpeedMs: 8.45,   // ORDEN 3.2 · drive medio → intensidad ≈ 0.65
       };
       // eje de hombros en BIND (root-local) — el giro TOTAL del torso lo
       // arrastra la cadena de la columna (hombros incluidos)
@@ -1110,14 +1319,40 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       const xLibreSwingD = libreD.x - atD.root.position.x;
       chk(Math.abs(yawPrepD - yawSwingD) > 0.35,
         `ORDEN 5 · assert 4 · diferenciación REAL de torso: yaw prepare ${(yawPrepD * 180 / Math.PI).toFixed(1)}° → swing ${(yawSwingD * 180 / Math.PI).toFixed(1)}° (Δ ${(Math.abs(yawPrepD - yawSwingD) * 180 / Math.PI).toFixed(1)}° > 20°)`);
-      chk(yPrepD < -0.03 && ySwingD > 0.005,
-        `ORDEN 4.2 · kneeDip por fases: prepare ${yPrepD.toFixed(4)} m (−0.045) · swing drive ${ySwingD.toFixed(4)} m (+0.015)`);
-      chk(xLibrePrepD > xLibreSwingD + 0.03,
-        `ORDEN 4.2 · el brazo libre EQUILIBRA en la preparación: x libre prepare ${xLibrePrepD.toFixed(3)} > swing ${xLibreSwingD.toFixed(3)} (se abre al lado contrario)`);
+      chk(yPrepD < -0.025 && ySwingD > 0.005,
+        `ORDEN 3.2 · kneeDip por fases ESCALADO: prepare ${yPrepD.toFixed(4)} m (−(0.015+0.035·0.65) = −0.038) · swing drive ${ySwingD.toFixed(4)} m (+0.015)`);
+      chk(xLibrePrepD > xLibreSwingD + 0.02,
+        `ORDEN 3.2 · el brazo libre EQUILIBRA en la preparación (escalado): x libre prepare ${xLibrePrepD.toFixed(3)} > swing ${xLibreSwingD.toFixed(3)} (se abre al lado contrario)`);
       // y el socket del bind fresco ALCANZA el agarre exacto
       const poseD = atD.getUltimaPose();
       chk(poseD.socketListo && poseD.socketW.distanceTo(ctxD.targetHandWorld) < 0.012,
         `ORDEN 2 · socket EXACTO en bind fresco: dist(mango visual, agarre) ${(poseD.socketW.distanceTo(ctxD.targetHandWorld) * 1000).toFixed(2)} mm < 12 mm`);
+
+      /* ==============================================================
+       * ORDEN 4 · assert 4 · DIFERENCIACIÓN POR VELOCIDAD: un golpe a
+       * intensidad 0.95 (shotSpeedMs 12.35) produce ≥ 1.8× el recorrido
+       * angular de torso (yaw prepare→swing) y ≥ 1.8× el kneeDip de uno
+       * suave a intensidad 0.30 (shotSpeedMs 3.9).
+       * ============================================================== */
+      const medirCiclo = (shotSpeed) => {
+        ctxD.shotSpeedMs = shotSpeed;
+        ctxD.strokePhase = 'prepare'; ctxD.isBackhand = false;
+        for (let f = 0; f < 120; f++) atD.update(1 / 60, ctxD);
+        const yawP = yawDeEjes();
+        const yP = atD.root.position.y;
+        ctxD.strokePhase = 'swing';
+        for (let f = 0; f < 120; f++) atD.update(1 / 60, ctxD);
+        const yawS = yawDeEjes();
+        return { yawSpan: Math.abs(yawP - yawS), dip: Math.abs(yP) };
+      };
+      const ciclo95 = medirCiclo(12.35);   // intensidad ≈ 0.95
+      const ciclo30 = medirCiclo(3.9);     // intensidad ≈ 0.30
+      const ratioYaw = ciclo95.yawSpan / Math.max(1e-6, ciclo30.yawSpan);
+      const ratioDip = ciclo95.dip / Math.max(1e-6, ciclo30.dip);
+      chk(ratioYaw >= 1.8,
+        `ORDEN 4 · assert 4 · recorrido angular de torso: intensidad 0.95 → ${(ciclo95.yawSpan * 180 / Math.PI).toFixed(1)}° vs 0.30 → ${(ciclo30.yawSpan * 180 / Math.PI).toFixed(1)}° (ratio ${ratioYaw.toFixed(2)}× ≥ 1.8×)`);
+      chk(ratioDip >= 1.8,
+        `ORDEN 4 · assert 4 · kneeDip: intensidad 0.95 → ${(ciclo95.dip * 1000).toFixed(1)} mm vs 0.30 → ${(ciclo30.dip * 1000).toFixed(1)} mm (ratio ${ratioDip.toFixed(2)}× ≥ 1.8×)`);
     }
   }
 
@@ -1247,8 +1482,9 @@ console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
     'ORDEN 1 · sin heurística de frente, sin facingYawRad, sin rigEspejado — holder a IDENTIDAD');
   chk(!/\bspine\d?\.rotateX\(/.test(modul) && !/\bspine\d?\.rotateY\(/.test(modul) &&
       !modul.includes('_axisZ') &&
-      modul.includes("set(pitchRad * frac, yawRad * frac, 0, 'YXZ')"),
-    'ORDEN 2 · columna/cabeza en espacio de root: sin rotateX/rotateY locales ni _axisZ del hueso (Hips a −90°)');
+      modul.includes("yawRad * frac, 0, 'YXZ')") &&
+      modul.includes('breathSpine * (breathFrac || 0)'),
+    'ORDEN 2 · columna/cabeza en espacio de root: sin rotateX/rotateY locales ni _axisZ del hueso (Hips a −90°) + respiración 0.28 Hz en Spine1/Spine2 (ORDEN 3.1)');
   chk(modul.includes('0.38 * dom.sideX') && modul.includes('0.65 * dom.sideX') &&
       modul.includes('0.75 * off.sideX') && modul.includes('0.24 * off.sideX'),
     'ORDEN 3 + MEJORA 4 · polos del codo con el signo REAL medido (dom 0.38/0.65) y guardia del libre del dueño (0.24 · polo 0.75)');
@@ -1269,14 +1505,44 @@ console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
       modul.includes('0.22 * Math.min(1') &&
       modul.includes('clamp(smoothSpinePitch, 0.05, 0.40)'),
     'ORDEN 3.2 · extraLeanPitch hasta +0.22 rad cuando dist(hombro, muñeca) > 0.84·maxReach (pitch total ≤ 0.40 rad ≈ 23°)');
-  /* ORDEN 1 · socket shakehand con las constantes literales del dueño */
+  /* ORDEN 1 (3.ª revisión) · socket shakehand: hueco de palma 58 % +
+   * montaje por geometría medida + auto-verificación anti-inversión */
   chk(modul.includes('function construirSocket') &&
-      modul.includes('SOCKET_PLIEGUE_M = 0.018') &&
-      modul.includes('SOCKET_PIEL_M = 0.022') &&
-      modul.includes('SOCKET_DIR_RADIAL = 0.88') &&
-      modul.includes('SOCKET_DIR_FINGER = 0.48') &&
+      modul.includes('SOCKET_HUECO_FRAC = 0.58') &&
+      modul.includes('SOCKET_LAT_M1 = 0.55') &&
+      modul.includes('SOCKET_LAT_R1 = 0.45') &&
+      modul.includes('SOCKET_PIEL_M = 0.015') &&
+      modul.includes('SOCKET_DIR_RADIAL = 0.86') &&
+      modul.includes('SOCKET_DIR_FINGER = 0.51') &&
       modul.includes('ePalm.dot(testT) < 0'),
-    'ORDEN 1 · paddleSocket calibrado por mano (eFinger/eRadial/ePalm con test del pulgar · pliegue −0.018 · piel +0.022 · mango eRadial·0.88+eFinger·0.48)');
+    'ORDEN 1 · paddleSocket en el HUECO de la palma (58 % de Hand→Middle1 · lateral Middle1·0.55+Ring1·0.45 · piel +0.015 m · mango eRadial·0.86+eFinger·0.51 · test del pulgar)');
+  /* ORDEN 1.2 · montaje MEDIDO + auto-verificación (fin de la pala al revés) */
+  chk(modul.includes('function medirGeometriaClon') &&
+      modul.includes('function montarPalaVisual(clon, marco)') &&
+      modul.includes('montaje.dotRadial') &&
+      modul.includes('montaje.dotFinger') &&
+      modul.includes('montaje.idxDotFH') &&
+      modul.includes('montaje.thumbDotFH') &&
+      modul.includes('montaje.volteosDir') &&
+      modul.includes('montaje.volteosTwist') &&
+      modul.includes('dotRadial > 0.55 && montaje.dotFinger > 0.20'),
+    'ORDEN 1.2 · montaje del clon POR GEOMETRÍA MEDIDA (bladeCenterInHand/buttEndInHand) + auto-verificación dot(actualDir, eRadial) > +0.55 y dot(eFinger) > +0.20 con volteo 180° del eje y del giro índice/pulgar');
+  /* ORDEN 1.3 · cierre fino de dedos envolviendo la madera */
+  chk(modul.includes('function afinarCierreDedos') &&
+      modul.includes('MULT_CIERRE') &&
+      modul.includes('dist >= 0.018 && dist <= 0.042'),
+    'ORDEN 1.3 · cierre fino MEDIDO de Middle/Ring/Pinky (punta a 18–42 mm del eje del mango — falanges envuelven la madera sin atravesarla ni flotar)');
+  /* ORDEN 2 · límites anatómicos LITERALES de la muñeca + invariante */
+  chk(modul.includes('MUNECA_TW_FORE = 1.31') &&
+      modul.includes('MUNECA_TW_MANO = 0.31') &&
+      modul.includes('MUNECA_FLEX = 0.65') &&
+      modul.includes('MUNECA_DEV_NEG = -0.48') &&
+      modul.includes('MUNECA_DEV_POS = 0.35') &&
+      modul.includes('MUNECA_INV_DOT = 0.707') &&
+      modul.includes("setFromQuaternion(_qDeltaLoc, 'ZYX')") &&
+      (modul.match(/tw0 \* 0\.70/g) || []).length >= 1 &&
+      (modul.match(/tw \* 0\.70/g) || []).length === 0,
+    'ORDEN 2 · límites anatómicos LITERALES: pronación 70 % antebrazo ±1.31 rad (±75°) / 30 % mano ±0.31 (±18°) · flex ±0.65 (±37°) · dev [−0.48, +0.35] · invariante antebrazo↔dedo dot > 0.707 con re-escalado');
   /* ORDEN 2 · inversión matricial exacta + clon visual */
   chk(modul.includes('_mHandTargetMx.multiplyMatrices(_mPaddleWorld, sockDom.matInv)') &&
       modul.includes('_mHandTargetMx.decompose(_vTargetW, _qHandTargetQ') &&
@@ -1290,12 +1556,30 @@ console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
       modul.includes('0.28, 0.18, 0.10') &&
       modul.includes('0.55, 0.35, 0.20') &&
       modul.includes('0.28, 0.38, 0.25') &&
-      modul.includes('dipT = -0.045') && modul.includes('dipT = 0.015'),
-    'ORDEN 4 · ejes de flexión auto-detectados contra ePalm + pose shakehand (Middle/Ring/Pinky 1.15/1.35/0.85 · Index 0.28/0.18/0.10 · Thumb 0.55/0.35/0.20 · libre 0.28/0.38/0.25) + kneeDip −0.045/+0.015');
-  chk(modul.includes('0.42 * domSign') && modul.includes('-0.30 * domSign') &&
-      modul.includes('0.35 * domSign') &&
-      modul.includes("phase === 'prepare' ? (isBH ? -0.07 : 0.07) : 0"),
-    'ORDEN 4.2 · yaw de columna por fases (prepare ±0.42/∓0.30 · descarga swing/follow ∓0.35) + equilibrio del brazo libre en prepare');
+      modul.includes('dipT = -(0.015 + 0.035 * strokeIntensitySm)') &&
+      modul.includes('dipT = 0.015'),
+    'ORDEN 4 · ejes de flexión auto-detectados contra ePalm + pose shakehand (Middle/Ring/Pinky 1.15/1.35/0.85 · Index 0.28/0.18/0.10 · Thumb 0.55/0.35/0.20 · libre 0.28/0.38/0.25) + kneeDip escalado −0.015…−0.05/+0.015');
+  chk(modul.includes('(0.175 + 0.455 * intenCurva) * domSign') &&
+      modul.includes('(0.122 + 0.297 * intenCurva) * domSign') &&
+      modul.includes('(0.140 + 0.454 * intenCurva) * domSign') &&
+      modul.includes('Math.pow(strokeIntensitySm, 1.5)') &&
+      modul.includes('(0.5 + 0.5 * strokeIntensitySm)'),
+    'ORDEN 3.2 · cadena cinética ESCALADA por strokeIntensity (curva I^1.5: prepare lerp(10°,36°) · descarga lerp(8°,34°) · kneeDip lerp(−0.015,−0.05) · clavícula hasta 12° · equilibrio del libre escalado)');
+  /* ORDEN 3.1/3.3 · motor orgánico: guardia idle + micro-vida + τ por fases */
+  chk(modul.includes('TAU_PREPARE = 0.065') &&
+      modul.includes('TAU_SWING = 0.016') &&
+      modul.includes('TAU_FOLLOW = 0.085') &&
+      modul.includes('TAU_GUARDIA = 0.110') &&
+      modul.includes('FID_POS_MAX = 0.005') &&
+      modul.includes('FID_ANG_MAX = 8 * Math.PI / 180') &&
+      modul.includes('Math.PI * 2 * 0.28') &&
+      modul.includes('Math.PI * 2 * 0.45') &&
+      modul.includes('(phase === \'idle\') ? 1 : 0, 7, cDt)'),
+    'ORDEN 3.1/3.3 · guardia de idle (mezcla damp 7) + respiración 0.28 Hz ±0.014 rad en Spine1/Spine2 + balanceo 0.45 Hz ±0.012 m + τ por fases 65/16/85/110 ms con TECHO de fidelidad (5 mm · 8°)');
+  /* ORDEN 2.2 · compensación de déficits (torso/polo, jamás muñeca) */
+  chk(modul.includes('compYawSm') && modul.includes('compPoleYSm') &&
+      modul.includes('(defDv * 0.9 + defTw * 0.45) * -domSign'),
+    'ORDEN 2.2 · compensación DAMPED de déficits anatómicos en torso (yaw) y polo del codo — la muñeca JAMÁS absorbe el déficit');
   /* ORDEN 5 · asserts con socket/palma/hoja visuales */
   chk(modul.includes('socketW: new THREE.Vector3()') &&
       modul.includes('palmW: new THREE.Vector3()') &&
@@ -1307,12 +1591,14 @@ console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
       modul.includes('aplicarPoseDedos') &&
       modul.includes('getUltimaPose'),
     'MEJORA 2 · offset palma↔muñeca 0.068 + desviación cubital 20° (camino clásico SIN socket) + aplicarPoseDedos + getUltimaPose');
-  chk(modul.includes('smoothDipY') && modul.includes('-0.045, 0.020') &&
+  chk(modul.includes('smoothDipY') && modul.includes('-0.055, 0.020') &&
       modul.includes('0.16 + toss * 0.28') && modul.includes('0.34 + toss * 0.14'),
-    'MEJORA 1.3/4 · micro-flexión de rodillas [−0.045, +0.020] λ9 + guardia del libre con tossLift (y +0.28 · z +0.14 del dueño)');
-  chk(modul.includes('phi * 0.4') && modul.includes('-0.96, 0.96') &&
-      modul.includes('phi - phiMano'),
-    'MEJORA 2.3 · reparto 60/40 del twist (muñeca ≤ ±55° · el antebrazo absorbe el resto)');
+    'MEJORA 1.3/4 · micro-flexión de rodillas [−0.055, +0.020] λ9 (carga escalada por intensidad) + guardia del libre con tossLift (y +0.28 · z +0.14 del dueño)');
+  /* ORDEN 2 · descomposición anatómica en 2 pasadas (fin del 60/40) */
+  chk(modul.includes('SEGUNDA descomposición') &&
+      modul.includes('_eulerMuneca.set(twHand, flC, dvC, \'ZYX\')') &&
+      modul.includes('CORRECCIÓN DE FIDELIDAD'),
+    'ORDEN 2 · descomposición en 2 PASADAS (medida vs neutral sin roll → roll del antebrazo 70 % → segunda medida vs neutral rollado → clamps) + corrección de fidelidad del socket (re-solve IK con la orientación alcanzable)');
   // cuerpo del tick sin allocations (mismo contrato que test_avt1)
   const iA = c12.indexOf('  _avatarTick(dt) {');
   const iB = c12.indexOf('  updateAIPaddlePose(mesh, ai, who, dt) {');

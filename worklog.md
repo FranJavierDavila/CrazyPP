@@ -12837,3 +12837,89 @@ Stage Summary:
   ejes auto-detectados, pulgar en la goma de derecha.
 - Torso con diferenciación real por fases (±24° ↔ ∓20°) y cadera que
   persigue el agarre sin invadir jamás el margen de 0.22 m.
+
+## §107 · AVT2 · 3.ª REVISIÓN SHAKEHAND del dueño (fase 201) — signo del mango, hueco de palma, límites anatómicos de muñeca y motor orgánico · rama avt2-fase201
+- ORDEN 1 · SIGNO 180° + HUECO DE PALMA: socketPosL al 58 % de Hand→Middle1
+  (destino lateral = Middle1·0.55 + Ring1·0.45, piel +0.015 m·ePalm — fin del
+  nudillo antiguo) · socketHandleDirL = eRadial·0.86 + eFinger·0.51 ·
+  MONTAJE VISUAL POR GEOMETRÍA MEDIDA (montarPalaVisual(clon, marco)):
+  bladeCenterInHand/buttEndInHand medidos del CLON REAL (vértice de y mínima
+  de las mallas del MANGO — material handle/paddle o bbox bajo el origen,
+  con matriz fresca: el min-Y global caía en la esquina de la hoja por la
+  rotación interna del GLB y volteaba el montaje) + auto-verificación
+  dot(actualDir, eRadial) > +0.55 y dot(eFinger) > +0.20 con correcciones
+  automáticas de 180° (eje y giro índice/pulgar) · marco REAL del c12
+  CORREGIDO: gripLocal = −bladeOff (blade-relativo — el mando G.gripOff
+  colgaba el agarre del avatar ~120 mm bajo el mango real) · cierre fino de
+  Middle/Ring/Pinky MEDIDO en bind (afinarCierreDedos: punta a 18–42 mm del
+  eje del mango, multiplicadores por dedo, sin atravesar ni flotar).
+- ORDEN 2 · MUÑECA ANATÓMICA: descomposición ZYX en la base anatómica
+  (eFinger/eRadial/ePalm) del delta vs el NEUTRO (antebrazoHoy ⊗ qRel de
+  bind) en DOS PASADAS (medida vs neutral sin roll → roll del antebrazo
+  70 % ±1.31 rad → segunda medida vs neutral rollado → clamps LITERALES:
+  mano ±0.31 · flex ±0.65 · dev [−0.48, +0.35]) + búsqueda de TRANSFERENCIA
+  de exceso al roll (ambos signos, auto-calibrada) + compensación DAMPED de
+  déficits (yaw del torso ±0.22, polo Y, GIRO DEL POLO ±0.6 rad alrededor de
+  hombro→muñeca) + INVARIANTE DURO dot(antebrazo, dedo) > 0.707 con
+  re-escalado por bisección (la muñeca JAMÁS se rompe) + CORRECCIÓN DE
+  FIDELIDAD del socket (2-3 pasadas re-solviendo la IK con el quaternion
+  LOCAL conservado: el socket cae en el agarre < 7 mm aunque la orientación
+  no sea alcanzable) · fin del doble-roll (delta medido vs neutral sin roll
+  y aplicado tras re-aimarlo CON roll = el amplificador que generaba
+  demandas de 130-180° y la muñeca rota).
+- ORDEN 3 · MOTOR ORGÁNICO: guardia idle (mezcla damp 7 de la orientación
+  hacia guardia atlética, muñeca < 15° — sin heredar ángulos del guion) +
+  respiración 0.28 Hz ±0.014 rad en Spine1/Spine2 + balanceo lateral 0.45 Hz
+  ±0.012 m atenuado en prepare/swing + strokeIntensity =
+  clamp((ctx.shotSpeedMs || 5)/13, 0.25, 1.0) con la velocidad REAL de la
+  bola del puente (curva I^1.5: prepare lerp(10°,36°) · descarga
+  lerp(8°,34°) · kneeDip lerp(−0.015,−0.05) · clavícula hasta 12° ·
+  equilibrio del libre escalado) + τ por fases 65/16/85/110 ms CON TECHO de
+  fidelidad (posición ≤ 5 mm · orientación ≤ 8° sobre el objetivo EXACTO del
+  socket — el suavizado jamás pierde el agarre físico).
+- ORDEN 4 · test_avt2 122→142: assert 1 PALA NO INVERTIDA (ficha del módulo
+  dotRadial 0.852 > 0.55 · dotFinger 0.487 > 0.20 + RE-MEDICIÓN
+  INDEPENDIENTE del arnés desde la geometría del clon montado) · assert 2
+  MANGO EN EL HUECO (proyección eFinger 0.573 ∈ [0.42, 0.72] · piel 15.3 mm
+  ∈ [8, 28] mm) · assert 3 CERO MUÑECA ROTA (peor dot(antebrazo, dedo)
+  huesos VIVOS en el barrido r90 + 90 frames idle: mano < 22°) · assert 4
+  DIFERENCIACIÓN POR VELOCIDAD (intensidad 0.95 vs 0.30: yaw ≥ 1.8× y
+  kneeDip ≥ 1.8×, medido con shotSpeedMs 12.35/3.9).
+- ORDEN 5 · probe_avt2_escena: RALLY SINTÉTICO REAL (3+3 devoluciones
+  inyectadas: push suave 4.2 · topspin derecha 10.9 · contraataque revés
+  7.6-7.8 m/s — la IA devuelve de verdad y el skinned golpea con el aguante
+  real) + RÁFAGA de 8 FRAMES cronológicos (avt2_rally_8frames.png 4×2,
+  capturas por fase REAL de ctx con limpieza de restos entre ejecuciones) +
+  CLOSE-UP V2 2×1 (avt2_agarre_closeup_v2.png: vista PALMAR bajo-frontal —
+  dedos envolviendo la madera — y vista DORSAL frontal-derecha — hoja por
+  pulgar-índice; con la pala física en guardia natural y el estado
+  restaurado) + informe vivo de ORDEN 1.2/2/4 (montaje, hueco, muñeca
+  anatómica: demanda vs aplicado vs déficit) · pasillo en vivo → INFO (el
+  HUECO de la 3.ª revisión vive ~3 cm más atrás; el DURO es el barrido r90
+  del arnés) · fidelidad visual↔física DURO en frames anatómicamente
+  FACTIBLES (déficit ≤ 8°) y EXTREMOS reportados (la orientación exacta en
+  poses fuera de la envolvente es inalcanzable sin romper la muñeca — la
+  POSICIÓN del socket se mantiene < 7 mm con la corrección).
+- game.html REGENERADO (2,623,474 B) + regolden (golden 2fdd6718…,
+  VERSION.json re-sellado, versión intacta 3.10.0-AVT2 fase 201) + sello del
+  golden con TODAS las líneas de comentario '#' (el continuo '+' rompía el
+  parser de qa_version/build_game).
+- VERIFICADO (batería completa): avt2 142/0 · avt1 60/0 · mod90 45/0 ·
+  fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa
+  62/0 · qa_version 31/31 · qa_rendimiento 16/16 · probe_avt2_facing 9/0 ·
+  probe_avt2_brazos OK (rc 0) · probe_avt2_r201 TODO OK (0 pageerrors) ·
+  probe_avt2_escena TODO OK (0 pageerrors · 8 frames de rally · composiciones
+  2×1 y 4×2 regeneradas).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main y SIN deploy.
+
+Stage Summary:
+- El agarre shakehand es ahora GEOMETRÍA MEDIDA: el signo del mango se
+  verifica contra los vértices REALES de la pala montada (fin de la
+  inversión 180° de f497bfc) y el mango vive en el hueco central de la
+  palma (58 %, no en los nudillos).
+- La muñeca tiene límites anatómicos LITERALES (70/30 ±75°/±18° · ±37° ·
+  −28/+20°) con invariante antebrazo↔dedo < 45° verificado frame a frame
+  en el esqueleto vivo — imposible la muñeca rota de f497bfc.
+- El cuerpo respira, se balancea y escala su cadena cinética con la
+  velocidad REAL de la bola (push sereno → smash explosivo) con τ humanos
+  por fase y techo de fidelidad del agarre.

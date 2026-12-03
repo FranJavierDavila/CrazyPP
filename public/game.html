@@ -40480,6 +40480,10 @@ class PingPongGame {
           paddleBladeCenterW: new THREE.Vector3(),
           ballPosWorld: null,
           strokePhase: 'idle', strokeType: 'drive', isBackhand: false, tossLift: 0,
+          // ORDEN 3.2 · velocidad de golpeo estimada (m/s de la bola) que
+          // alimenta strokeIntensity = clamp(v/13, 0.25, 1.0) — escalar,
+          // cero allocations por frame
+          shotSpeedMs: 5,
         },
       };
       if (typeof fetch !== 'function') return ctrl;   // arneses Node: bind manual
@@ -40532,7 +40536,19 @@ class PingPongGame {
       catch (e2) { G = null; }
     }
     if (!G || !G.calibrated) return;
-    marco.gripLocal.set(G.gripOffX, G.gripOffY, G.gripOffZ);
+    /* ORDEN 1.2 (3.ª revisión) · frame CORRECTO del agarre: el marco del
+     * avatar es BLADE-RELATIVO (el origen de aiPaddleMesh = el ancla
+     * «centro de hoja» del c01). El ancla de agarre del jugador (el
+     * origen del modo «grip» de makePaddleVisual = el punto PALA_GRIP_Y
+     * del GLB, a 0.1303 m del ancla de hoja por el eje del mango) queda
+     * en el frame del arnés de calibración en G.bladeOff* — el mando
+     * G.gripOff* vive en el frame del ANCLA de agarre (no blade-relativo)
+     * y colgaba el agarre del avatar ~120 mm por debajo del mango real.
+     * gripLocal = −bladeOff · distBlade = |bladeOff| · dirLocal =
+     * normalize(bladeOff): el agarre del avatar = el MISMO punto donde
+     * agarra el jugador (modo grip) y la hoja del clon montado cae
+     * EXACTA sobre la hoja de la malla física. */
+    marco.gripLocal.set(-G.bladeOffX, -G.bladeOffY, -G.bladeOffZ);
     marco.dirLocal.copy(marco.gripLocal).negate().normalize();
     marco.distBlade = marco.gripLocal.length();
     marco.listo = true;
@@ -40578,7 +40594,13 @@ class PingPongGame {
           avGlb.atado && avGlb.atado.paddleSocket &&
           typeof avGlb.atado.montarPalaVisual === 'function') {
         const clonP = this.aiPaddleMesh.clone(true);
-        if (avGlb.atado.montarPalaVisual(clonP)) avGlb.palaClon = clonP;
+        // ORDEN 1.2 · el montaje es POR GEOMETRÍA MEDIDA dentro del módulo:
+        // se le pasa el marco real de la pala (gripLocal/distBlade de
+        // PADDLE_GEOM) para colocar la hoja a grip + dir·distBlade y
+        // verificar el signo (hoja por pulgar-índice, cabo por meñique)
+        if (avGlb.atado.montarPalaVisual(clonP, this._avPalaMarco)) {
+          avGlb.palaClon = clonP;
+        }
       }
       if (avGlb.palaClon) {
         avGlb.palaClon.visible = activo;
@@ -40817,9 +40839,14 @@ class PingPongGame {
           : (this.ball.vel.z > 0.35 ? 'follow' : 'swing');
         const vL = this.ball.vel.length();
         cx.strokeType = vL > 6.5 ? 'smash' : (vL < 2.2 ? 'push' : 'drive');
+        // ORDEN 3.2 · strokeIntensity del módulo: velocidad REAL de la bola
+        // (m/s) — el cuerpo escala su cadena cinética a la velocidad del
+        // golpe (push sereno … smash explosivo). Sin bola viva → 5 (suave).
+        cx.shotSpeedMs = vL;
       } else {
         cx.strokePhase = 'idle';
         cx.strokeType = 'drive';
+        cx.shotSpeedMs = 5;
       }
       // AVT2 · el módulo ASIENTA la cadera en su base en el 1.er tick
       // (hipInit interno tras la revisión del dueño): margen ≥ 0,25 m tras

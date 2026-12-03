@@ -1176,9 +1176,12 @@ export const CONFIG_UI_TEMAS = {
           // gemelas _en idénticas por la convención r161): sustituye al
           // medallón pintado, que queda como fallback si el arte no llega.
           // r178 · el banner sube a h 84 (el tamaño de la concha).
+          // r205 · y ahora a h 128 (tamaño NATIVO del arte 300×128 —
+          // informe del dueño: «muy pequeño y casi no se lee»): +52 % de
+          // alto, el rótulo «Volver» gana de 25 a 38 px de fuente.
           // r179 · SIN PALAS DE IDIOMA aquí (dueño: «fuera de todas —
           // sólo quedan las dos banderitas en la cartela principal»).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver' },
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
           recurso: {
             // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
             // bastante más espacio, al menos el doble»): 830×415 →
@@ -1256,9 +1259,10 @@ export const CONFIG_UI_TEMAS = {
           unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
           // r170 · LOS 5 BLOQUES DE LA ESCALERA (arte del dueño en
           // Escalera/: Carrera_<id>_open/_close 2048×256, btn_play(+_on)
@@ -1300,9 +1304,10 @@ export const CONFIG_UI_TEMAS = {
             { id: 'trv3:semana', img: 'Entrena/btn_reto_semanal', x: 744, y: 1162, w: 600, h: 150,
               etiquetaKey: 'semana_t', tx: 150, f: 40 },
           ],
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
         },
       },

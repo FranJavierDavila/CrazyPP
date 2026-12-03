@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.2-FIN2</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.3-CART1</span>
     </div>
   </main>
 
@@ -4151,7 +4151,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.10.2-FIN2';
+  const VERSION = '3.10.3-CART1';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -6312,9 +6312,12 @@ const CONFIG_UI_TEMAS = {
           // gemelas _en idénticas por la convención r161): sustituye al
           // medallón pintado, que queda como fallback si el arte no llega.
           // r178 · el banner sube a h 84 (el tamaño de la concha).
+          // r205 · y ahora a h 128 (tamaño NATIVO del arte 300×128 —
+          // informe del dueño: «muy pequeño y casi no se lee»): +52 % de
+          // alto, el rótulo «Volver» gana de 25 a 38 px de fuente.
           // r179 · SIN PALAS DE IDIOMA aquí (dueño: «fuera de todas —
           // sólo quedan las dos banderitas en la cartela principal»).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver' },
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
           recurso: {
             // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
             // bastante más espacio, al menos el doble»): 830×415 →
@@ -6392,9 +6395,10 @@ const CONFIG_UI_TEMAS = {
           unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
           // r170 · LOS 5 BLOQUES DE LA ESCALERA (arte del dueño en
           // Escalera/: Carrera_<id>_open/_close 2048×256, btn_play(+_on)
@@ -6436,9 +6440,10 @@ const CONFIG_UI_TEMAS = {
             { id: 'trv3:semana', img: 'Entrena/btn_reto_semanal', x: 744, y: 1162, w: 600, h: 150,
               etiquetaKey: 'semana_t', tx: 150, f: 40 },
           ],
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
         },
       },
@@ -20454,7 +20459,15 @@ class PingPongGame {
         // r157 · 'optsPerfil' fuera: la categoría PERFIL Y DATOS se mudó a
         // MI PERFIL › EDITAR › DATOS
         'optsRendi', 'optsPala',
-        'join', 'name', 'gripname', 'trainext', 'trainarea']
+        'join', 'name', 'gripname', 'trainext', 'trainarea',
+        // r205 · FUERA LA PLACA NEGRA (informe del dueño: «un rectángulo
+        // negro grande sobre la cartela que no tiene ningún sentido» en
+        // Buscar Rival y Amigos): estas páginas pintan NATIVO a lienzo
+        // completo (_multiBusca/_multiAmigos) — la placa legado 1024×1536
+        // asomaba donde el contenido no la cubría. finpartido también
+        // pinta nativo (su gradiente opaco la tapaba, se deja fuera por
+        // higiene y ahorro de overdraw).
+        'mjbusca', 'mjamigos', 'finpartido']
         .includes(this.menuPage);
       // r80 · 'rank' se migra a banda (fuera la placa legada que se pintaba
       // DETRÁS de la tabla nueva). r84 · F180: trainext y trainarea quedan
@@ -21645,7 +21658,13 @@ class PingPongGame {
     // BANDA DE NAVEGACIÓN COMÚN sobre el bloque central: ATRÁS + título
     const esPrompt = this.menuPage === 'salirask' || this.menuPage === 'hallask';
     {
-      const bx = pC.x + 36, by = 36, bw = 250, bh = 84;
+      const bx = pC.x + 36, by = 36, bw = 250, bh = 120;
+      // r205 · MÁS GRANDE Y LEGIBLE (informe del dueño: «el botón de
+      // volver en las esquinas superiores izquierdas está muy pequeño en
+      // comparación con el resto de botones y casi no se lee»): el banner
+      // 300×128 del dueño pasa de h 84 (197×84) a h 120 → 281×120, +53 %
+      // de alto y +43 % de ancho; el rótulo autoajusta a la ventana libre
+      // del arte y la banda de título desplaza sola (tx = bx + vw + 34).
       const hovered = this.menuHover.includes(rects.length);
       // r177 · VOLVER = el BANNER del dueño (pala + marco dorado) con el
       // texto DENTRO (petición: «el icono de la pala para volver que
@@ -21950,6 +21969,25 @@ class PingPongGame {
     return (tema && tema.cartelas && tema.cartelas[nombre]) || null;
   }
 
+  /** r205 · OFFSET DE CENTRADO de una cartela del tema sobre su rodaja:
+   *  MJ1c llevó la C de 1472 a 1800 px y los defs del tema siguen medidos
+   *  sobre 1472 (botones Jugar 90+620+52+620+90 = 1472 exactos) — sin
+   *  offset, la composición entera cae 164 px a la izquierda del centro
+   *  de la panela (informe del dueño: «cartelas con los contenidos sin
+   *  centrar al hacerla más grande»). entera=false → mitad del delta
+   *  (centrar composición); entera=true → delta COMPLETO (muebles anclados
+   *  a la derecha, banderas de la Main). unaPieza (Escalera, geometría
+   *  propia sobre su panela dedicada) y panelas no-C: 0. */
+  _uiDesvia(def, entera) {
+    if (!def || def.unaPieza) return 0;
+    const idP = (def.lados && def.lados.length) ? def.lados[0]
+      : (def.panela || 'C');
+    if (idP !== 'C') return 0;
+    const pa = CONFIG_MENUS.arco.panelas.find((q) => q.id === 'C');
+    if (!pa || pa.w <= 1472) return 0;
+    return entera ? (pa.w - 1472) : Math.round((pa.w - 1472) / 2);
+  }
+
   /** Clave de caché SIN extensión: el manifiesto puede traer
    *  «Main/Logo.png» o «Main/Logo» — ambos acaban en la misma clave. */
   _uiK(u) {
@@ -22125,6 +22163,13 @@ class PingPongGame {
     const pa = pals[0];
     const spanFin = pals[pals.length - 1];
     const spanW = spanFin.x + spanFin.w - pa.x;
+    // r205 · CENTRADO EN LA C ENSANCHADA (MJ1c llevó la rodaja C de 1472
+    // a 1800 px sin re-maquetar los defs del tema, medidos sobre 1472):
+    // la composición completa (capas + botones + rótulos) se centra con
+    // margen (pa.w − 1472) / 2. Banderas = muebles de esquina DERECHA →
+    // conservan su margen original con el delta COMPLETO. atras = mueble
+    // de esquina IZQUIERDA → sin offset. unaPieza (Escalera) y panelas
+    // no-C: geometría propia, sin offset.
     // r173 · pieza DEDICADA: el span manda lo que mide SU lienzo propio
     // (2600 — cartela estrecha), no la suma de las rodajas de lados
     const span = (def.unaPieza && this._menuPanelaEscalera)
@@ -22136,6 +22181,7 @@ class PingPongGame {
     if (!urls.every((u) => !!this._uiCv[base + u])) return false;
     const c = this.menuCanvas.getContext('2d');
     const ox = pa.x;
+    const oxC = ox + this._uiDesvia(def, false);
     const im = (k) => this._uiCv[base + k];
     // r172 · fondo del montaje: con pieza DEDICADA (unaPieza) se tiende
     // UNA VEZ a lo ancho del span — repetir el arte por rodaja era lo que
@@ -22219,7 +22265,7 @@ class PingPongGame {
     // lienzo en bucle era el glitch del casco (informe del dueño).
     for (const L of def.capas || []) {
       if (L.vaiven) continue;
-      c.drawImage(im(this._uiK(L.img)), ox + L.x, L.y, L.w, L.h);
+      c.drawImage(im(this._uiK(L.img)), oxC + L.x, L.y, L.w, L.h);
     }
     // r163 · BANDERAS es/en (cartela Main, esquina superior derecha —
     // petición del dueño): pintadas a canvas (sin asset); los ids
@@ -22229,7 +22275,8 @@ class PingPongGame {
       const activo = this._uiLang();
       for (let i2 = 0; i2 < 2; i2++) {
         const iso = i2 === 0 ? 'es' : 'en';
-        const bx = ox + B2.x + i2 * (B2.w + 14);
+        const bx = ox + B2.x + this._uiDesvia(def, true) +
+          i2 * (B2.w + 14);
         const hovB = this.menuHover.includes(rects.length);
         this._uiBandera(c, iso, bx, B2.y, B2.w, B2.h, hovB, iso === activo);
         rects.push(this._mapRect({ x: bx, y: B2.y, w: B2.w, h: B2.h,
@@ -22273,7 +22320,7 @@ class PingPongGame {
       const hov = this.menuHover.includes(rects.length);
       const on = hov || selJ === b.id;
       const img = (on && im(bi + '_on')) || im(bi);
-      if (img) c.drawImage(img, ox + b.x, b.y, b.w, b.h);
+      if (img) c.drawImage(img, oxC + b.x, b.y, b.w, b.h);
       const lbl = b.etiquetaKey ? T(b.etiquetaKey) : (b.etiqueta || '');
       if (lbl) {
         // r166 · SIN CORTES (dueño: «los textos deben entrar sin cortes
@@ -22316,17 +22363,17 @@ class PingPongGame {
         // resto de cartelas, centrados en el hueco del icono
         if (izdaX != null) {
           c.textAlign = 'left';
-          c.fillText(show, ox + b.x + izdaX, b.y + b.h / 2 + 2);
+          c.fillText(show, oxC + b.x + izdaX, b.y + b.h / 2 + 2);
         } else {
           c.textAlign = 'center';
-          c.fillText(show, ox + b.x + (txI + b.w - 30) / 2,
+          c.fillText(show, oxC + b.x + (txI + b.w - 30) / 2,
             b.y + b.h / 2 + 2);
         }
         c.shadowBlur = 0;
         c.font = '800 34px Outfit, system-ui, sans-serif';   // restaura la del resto
         c.textAlign = 'left';
       }
-      rects.push(this._mapRect({ x: ox + b.x, y: b.y, w: b.w, h: b.h, id: b.id }));
+      rects.push(this._mapRect({ x: oxC + b.x, y: b.y, w: b.w, h: b.h, id: b.id }));
     }
     // r163c · ATRÁS de la cartela: id page:main del despachador.
     // r165 · ARTE DEL DUEÑO (btn_volver.png / _on — petición expresa):
@@ -22680,11 +22727,12 @@ class PingPongGame {
     // VAIVÉN de la pala (capa con vaiven — cartela Main): seno lento
     // (~6 s) y corto (~1,4 cm) + cabeceo mínimo — vivo, jamás brusco.
     const capaV = (def.capas || []).find((l) => l.vaiven);
+    const dOffV = this._uiDesvia(def, false);   // r205 · centrado C 1800
     if (capaV) {
       const tex = this._uiVivaTex(base + this._uiK(capaV.img));
       if (tex) {
         if (!this._uiMallaPalas) {
-          this._uiMallaPalas = this._uiVivaMalla(mC, capaV.x, capaV.y,
+          this._uiMallaPalas = this._uiVivaMalla(mC, capaV.x + dOffV, capaV.y,
             capaV.w, capaV.h);
         }
         const mp = this._uiMallaPalas;
@@ -22711,7 +22759,7 @@ class PingPongGame {
       const texIn = this._uiVivaTex(base + this._uiK(R.imgs[selR]));
       if (texIn) {
         if (!this._uiMallaRecIn) {
-          this._uiMallaRecIn = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
+          this._uiMallaRecIn = this._uiVivaMalla(mC, R.x + dOffV, R.y, R.w, R.h);
         }
         const mi = this._uiMallaRecIn;
         // r166 · «se vuelven a invocar al abrir la cartela en función del
@@ -22719,7 +22767,8 @@ class PingPongGame {
         // re-arma con el crossfade de siempre (sólo 1 recurso a la vez).
         if (mi.material.map !== texIn || !mi.visible) {
           if (!this._uiMallaRecOut) {
-            this._uiMallaRecOut = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
+            this._uiMallaRecOut = this._uiVivaMalla(mC, R.x + dOffV, R.y,
+              R.w, R.h);
           }
           const mo = this._uiMallaRecOut;
           if (mi.material.map) {
@@ -42084,16 +42133,19 @@ class PingPongGame {
     c.lineWidth = 3;
     this._vestRR(c, xC, yC, wC, hC, FT.cartR);
     c.stroke();
-    // pala roja VOLVER — esquina superior IZQUIERDA (mockup del dueño)
-    if (!this._btnVolverRect(rects, 'fin:volver', xC + 24, yC + 18, 200, 64)) {
-      this._mjArtBtn(rects, 'fin:volver', xC + 24, yC + 18, 200, 64,
+    // pala roja VOLVER — esquina superior IZQUIERDA (mockup del dueño).
+    // r205 · MÁS GRANDE (informe del dueño: los volver de las esquinas
+    // «muy pequeños… casi no se lee»): 200×64 → 250×106 — el arte 300×128
+    // dibuja a su aspecto (h 106 → w 248) con el rótulo ×1,65.
+    if (!this._btnVolverRect(rects, 'fin:volver', xC + 20, yC + 16, 250, 106)) {
+      this._mjArtBtn(rects, 'fin:volver', xC + 20, yC + 16, 250, 106,
         '◀ ' + T('btn_back'), 'mAmigos');
     }
     // título (centrado en la tarjeta, autoajustado dejando sitio a la pala)
     const tit = this._uiCase(T('fin_est_t'));
     let fT = Math.round(wC * FT.fTit);
     c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
-    const maxTit = wC - 260;
+    const maxTit = wC - 620;   // r205 · respira junto a la pala 250×106
     while (fT > 22 && c.measureText(tit).width > maxTit) {
       fT -= 1;
       c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;

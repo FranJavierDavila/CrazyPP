@@ -4038,7 +4038,15 @@ export class PingPongGame {
         // r157 · 'optsPerfil' fuera: la categoría PERFIL Y DATOS se mudó a
         // MI PERFIL › EDITAR › DATOS
         'optsRendi', 'optsPala',
-        'join', 'name', 'gripname', 'trainext', 'trainarea']
+        'join', 'name', 'gripname', 'trainext', 'trainarea',
+        // r205 · FUERA LA PLACA NEGRA (informe del dueño: «un rectángulo
+        // negro grande sobre la cartela que no tiene ningún sentido» en
+        // Buscar Rival y Amigos): estas páginas pintan NATIVO a lienzo
+        // completo (_multiBusca/_multiAmigos) — la placa legado 1024×1536
+        // asomaba donde el contenido no la cubría. finpartido también
+        // pinta nativo (su gradiente opaco la tapaba, se deja fuera por
+        // higiene y ahorro de overdraw).
+        'mjbusca', 'mjamigos', 'finpartido']
         .includes(this.menuPage);
       // r80 · 'rank' se migra a banda (fuera la placa legada que se pintaba
       // DETRÁS de la tabla nueva). r84 · F180: trainext y trainarea quedan
@@ -5229,7 +5237,13 @@ export class PingPongGame {
     // BANDA DE NAVEGACIÓN COMÚN sobre el bloque central: ATRÁS + título
     const esPrompt = this.menuPage === 'salirask' || this.menuPage === 'hallask';
     {
-      const bx = pC.x + 36, by = 36, bw = 250, bh = 84;
+      const bx = pC.x + 36, by = 36, bw = 250, bh = 120;
+      // r205 · MÁS GRANDE Y LEGIBLE (informe del dueño: «el botón de
+      // volver en las esquinas superiores izquierdas está muy pequeño en
+      // comparación con el resto de botones y casi no se lee»): el banner
+      // 300×128 del dueño pasa de h 84 (197×84) a h 120 → 281×120, +53 %
+      // de alto y +43 % de ancho; el rótulo autoajusta a la ventana libre
+      // del arte y la banda de título desplaza sola (tx = bx + vw + 34).
       const hovered = this.menuHover.includes(rects.length);
       // r177 · VOLVER = el BANNER del dueño (pala + marco dorado) con el
       // texto DENTRO (petición: «el icono de la pala para volver que
@@ -5534,6 +5548,25 @@ export class PingPongGame {
     return (tema && tema.cartelas && tema.cartelas[nombre]) || null;
   }
 
+  /** r205 · OFFSET DE CENTRADO de una cartela del tema sobre su rodaja:
+   *  MJ1c llevó la C de 1472 a 1800 px y los defs del tema siguen medidos
+   *  sobre 1472 (botones Jugar 90+620+52+620+90 = 1472 exactos) — sin
+   *  offset, la composición entera cae 164 px a la izquierda del centro
+   *  de la panela (informe del dueño: «cartelas con los contenidos sin
+   *  centrar al hacerla más grande»). entera=false → mitad del delta
+   *  (centrar composición); entera=true → delta COMPLETO (muebles anclados
+   *  a la derecha, banderas de la Main). unaPieza (Escalera, geometría
+   *  propia sobre su panela dedicada) y panelas no-C: 0. */
+  _uiDesvia(def, entera) {
+    if (!def || def.unaPieza) return 0;
+    const idP = (def.lados && def.lados.length) ? def.lados[0]
+      : (def.panela || 'C');
+    if (idP !== 'C') return 0;
+    const pa = CONFIG_MENUS.arco.panelas.find((q) => q.id === 'C');
+    if (!pa || pa.w <= 1472) return 0;
+    return entera ? (pa.w - 1472) : Math.round((pa.w - 1472) / 2);
+  }
+
   /** Clave de caché SIN extensión: el manifiesto puede traer
    *  «Main/Logo.png» o «Main/Logo» — ambos acaban en la misma clave. */
   _uiK(u) {
@@ -5709,6 +5742,13 @@ export class PingPongGame {
     const pa = pals[0];
     const spanFin = pals[pals.length - 1];
     const spanW = spanFin.x + spanFin.w - pa.x;
+    // r205 · CENTRADO EN LA C ENSANCHADA (MJ1c llevó la rodaja C de 1472
+    // a 1800 px sin re-maquetar los defs del tema, medidos sobre 1472):
+    // la composición completa (capas + botones + rótulos) se centra con
+    // margen (pa.w − 1472) / 2. Banderas = muebles de esquina DERECHA →
+    // conservan su margen original con el delta COMPLETO. atras = mueble
+    // de esquina IZQUIERDA → sin offset. unaPieza (Escalera) y panelas
+    // no-C: geometría propia, sin offset.
     // r173 · pieza DEDICADA: el span manda lo que mide SU lienzo propio
     // (2600 — cartela estrecha), no la suma de las rodajas de lados
     const span = (def.unaPieza && this._menuPanelaEscalera)
@@ -5720,6 +5760,7 @@ export class PingPongGame {
     if (!urls.every((u) => !!this._uiCv[base + u])) return false;
     const c = this.menuCanvas.getContext('2d');
     const ox = pa.x;
+    const oxC = ox + this._uiDesvia(def, false);
     const im = (k) => this._uiCv[base + k];
     // r172 · fondo del montaje: con pieza DEDICADA (unaPieza) se tiende
     // UNA VEZ a lo ancho del span — repetir el arte por rodaja era lo que
@@ -5803,7 +5844,7 @@ export class PingPongGame {
     // lienzo en bucle era el glitch del casco (informe del dueño).
     for (const L of def.capas || []) {
       if (L.vaiven) continue;
-      c.drawImage(im(this._uiK(L.img)), ox + L.x, L.y, L.w, L.h);
+      c.drawImage(im(this._uiK(L.img)), oxC + L.x, L.y, L.w, L.h);
     }
     // r163 · BANDERAS es/en (cartela Main, esquina superior derecha —
     // petición del dueño): pintadas a canvas (sin asset); los ids
@@ -5813,7 +5854,8 @@ export class PingPongGame {
       const activo = this._uiLang();
       for (let i2 = 0; i2 < 2; i2++) {
         const iso = i2 === 0 ? 'es' : 'en';
-        const bx = ox + B2.x + i2 * (B2.w + 14);
+        const bx = ox + B2.x + this._uiDesvia(def, true) +
+          i2 * (B2.w + 14);
         const hovB = this.menuHover.includes(rects.length);
         this._uiBandera(c, iso, bx, B2.y, B2.w, B2.h, hovB, iso === activo);
         rects.push(this._mapRect({ x: bx, y: B2.y, w: B2.w, h: B2.h,
@@ -5857,7 +5899,7 @@ export class PingPongGame {
       const hov = this.menuHover.includes(rects.length);
       const on = hov || selJ === b.id;
       const img = (on && im(bi + '_on')) || im(bi);
-      if (img) c.drawImage(img, ox + b.x, b.y, b.w, b.h);
+      if (img) c.drawImage(img, oxC + b.x, b.y, b.w, b.h);
       const lbl = b.etiquetaKey ? T(b.etiquetaKey) : (b.etiqueta || '');
       if (lbl) {
         // r166 · SIN CORTES (dueño: «los textos deben entrar sin cortes
@@ -5900,17 +5942,17 @@ export class PingPongGame {
         // resto de cartelas, centrados en el hueco del icono
         if (izdaX != null) {
           c.textAlign = 'left';
-          c.fillText(show, ox + b.x + izdaX, b.y + b.h / 2 + 2);
+          c.fillText(show, oxC + b.x + izdaX, b.y + b.h / 2 + 2);
         } else {
           c.textAlign = 'center';
-          c.fillText(show, ox + b.x + (txI + b.w - 30) / 2,
+          c.fillText(show, oxC + b.x + (txI + b.w - 30) / 2,
             b.y + b.h / 2 + 2);
         }
         c.shadowBlur = 0;
         c.font = '800 34px Outfit, system-ui, sans-serif';   // restaura la del resto
         c.textAlign = 'left';
       }
-      rects.push(this._mapRect({ x: ox + b.x, y: b.y, w: b.w, h: b.h, id: b.id }));
+      rects.push(this._mapRect({ x: oxC + b.x, y: b.y, w: b.w, h: b.h, id: b.id }));
     }
     // r163c · ATRÁS de la cartela: id page:main del despachador.
     // r165 · ARTE DEL DUEÑO (btn_volver.png / _on — petición expresa):
@@ -6264,11 +6306,12 @@ export class PingPongGame {
     // VAIVÉN de la pala (capa con vaiven — cartela Main): seno lento
     // (~6 s) y corto (~1,4 cm) + cabeceo mínimo — vivo, jamás brusco.
     const capaV = (def.capas || []).find((l) => l.vaiven);
+    const dOffV = this._uiDesvia(def, false);   // r205 · centrado C 1800
     if (capaV) {
       const tex = this._uiVivaTex(base + this._uiK(capaV.img));
       if (tex) {
         if (!this._uiMallaPalas) {
-          this._uiMallaPalas = this._uiVivaMalla(mC, capaV.x, capaV.y,
+          this._uiMallaPalas = this._uiVivaMalla(mC, capaV.x + dOffV, capaV.y,
             capaV.w, capaV.h);
         }
         const mp = this._uiMallaPalas;
@@ -6295,7 +6338,7 @@ export class PingPongGame {
       const texIn = this._uiVivaTex(base + this._uiK(R.imgs[selR]));
       if (texIn) {
         if (!this._uiMallaRecIn) {
-          this._uiMallaRecIn = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
+          this._uiMallaRecIn = this._uiVivaMalla(mC, R.x + dOffV, R.y, R.w, R.h);
         }
         const mi = this._uiMallaRecIn;
         // r166 · «se vuelven a invocar al abrir la cartela en función del
@@ -6303,7 +6346,8 @@ export class PingPongGame {
         // re-arma con el crossfade de siempre (sólo 1 recurso a la vez).
         if (mi.material.map !== texIn || !mi.visible) {
           if (!this._uiMallaRecOut) {
-            this._uiMallaRecOut = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
+            this._uiMallaRecOut = this._uiVivaMalla(mC, R.x + dOffV, R.y,
+              R.w, R.h);
           }
           const mo = this._uiMallaRecOut;
           if (mi.material.map) {
@@ -25668,16 +25712,19 @@ export class PingPongGame {
     c.lineWidth = 3;
     this._vestRR(c, xC, yC, wC, hC, FT.cartR);
     c.stroke();
-    // pala roja VOLVER — esquina superior IZQUIERDA (mockup del dueño)
-    if (!this._btnVolverRect(rects, 'fin:volver', xC + 24, yC + 18, 200, 64)) {
-      this._mjArtBtn(rects, 'fin:volver', xC + 24, yC + 18, 200, 64,
+    // pala roja VOLVER — esquina superior IZQUIERDA (mockup del dueño).
+    // r205 · MÁS GRANDE (informe del dueño: los volver de las esquinas
+    // «muy pequeños… casi no se lee»): 200×64 → 250×106 — el arte 300×128
+    // dibuja a su aspecto (h 106 → w 248) con el rótulo ×1,65.
+    if (!this._btnVolverRect(rects, 'fin:volver', xC + 20, yC + 16, 250, 106)) {
+      this._mjArtBtn(rects, 'fin:volver', xC + 20, yC + 16, 250, 106,
         '◀ ' + T('btn_back'), 'mAmigos');
     }
     // título (centrado en la tarjeta, autoajustado dejando sitio a la pala)
     const tit = this._uiCase(T('fin_est_t'));
     let fT = Math.round(wC * FT.fTit);
     c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
-    const maxTit = wC - 260;
+    const maxTit = wC - 620;   // r205 · respira junto a la pala 250×106
     while (fT > 22 && c.measureText(tit).width > maxTit) {
       fT -= 1;
       c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;

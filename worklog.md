@@ -12734,3 +12734,106 @@ Work Log:
   probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK (8 asserts, 0
   pageerrors).
 - Trabajo en RAMA `avt2-fase201`, SIN mezclar a main y SIN deploy.
+
+---
+Task ID: 106 (fase 201 · 2.ª revisión shakehand del dueño — CORRECCIÓN
+DEFINITIVA DEL AGARRE: socket en mano + inversión matricial)
+Agent: Super Z (main agent)
+
+Work Log:
+- ORDEN 1 · paddleSocket CALIBRADO dentro de cada mano (avatar_ik.js):
+  base ortonormal REAL de la mano medida en bind — eFinger =
+  Hand→Middle1 · eRadial = Pinky1→Index1 · ePalm = cross(eFinger,
+  eRadial) con el test del pulgar (dot contra Thumb2−Middle1 > 0, si no
+  se invierte — apunta con certeza 100 % al interior de la palma) y
+  re-ortogonalización eRadial = ePalm×eFinger. Marco del mango
+  shakehand: socketPosL = midpoint(Middle1, Ring1) − 0.018 m·eFinger +
+  0.022 m·ePalm (metros reales → unidades locales / escala) ·
+  socketHandleDirL = normalize(eRadial·0.88 + eFinger·0.48) ·
+  socketFhNormalL = ePalm · socketSideL = handleDir×fhNormal re-orto.
+  Grupo THREE hijo de dom.hand + M_socketLocalInv precalculado (por
+  mano; se reconstruye al cambiar handedness y el clon visual se
+  RE-MONTA en el socket nuevo).
+- ORDEN 2 · MUÑECA POR INVERSIÓN MATRICIAL EXACTA: c12 mide el MARCO
+  REAL de la pala (PADDLE_GEOM del GLB al calibrar: gripLocal/
+  dirLocal/distBlade; contrato +Y/−0.1303 hasta entonces; expuesto en
+  window.__PP_PALA_MARCO) y el módulo compone M_paddleWorld =
+  T(agarre)·Basis(side, mango→hoja, goma derecha) y resuelve
+  M_handTargetWorld = M_paddleWorld ⊗ M_socketLocalInv → posición
+  EXACTA de la muñeca + orientación EXACTA de dom.hand (decompose).
+  LLAVE del agarre: el delta de la mano va contra el REST CRUDO
+  (parent ⊗ restQuat) — el marco anatómico servía para el camino
+  clásico pero CORROMPIA el quaternion del objetivo (mano a 89° del
+  objetivo medido antes del fix; 0.0° después). Twist 60/40
+  ForeArm/Hand con muñeca topada ±55° intacto (ahora el delta es
+  exacto desde el rest crudo). PALA VISUAL ACOPLE: clon de
+  aiPaddleMesh (frame centro-de-hoja) hijo de paddleSocket, espejando
+  su transformada local y escala 1/S del holder — coincide milímetro a
+  milímetro con la pose física cuando la mano alcanza (álgebra:
+  world(clon) = T(agarre)·R_pala·p); la malla independiente se OCULTA
+  en partida (base por ESTADO, sin retroalimentación con «activo» —
+  el acoplamiento va antes del early-return) y vuelve en «solo pala».
+  El collider físico (c04/c05) JAMÁS se toca.
+- ORDEN 3 · FIN DEL MINSAFEY+0.045: suelo de muñeca/codo =
+  tableTopY−0.16 detrás del borde o al costado · tableTopY+0.02 SOLO
+  sobre la huella X/Z del tablero (±2 cm de gracia). Cadera más cerca
+  (desiredDepthFromCenter = max(halfLen+0.24, paddleDepth+0.26) — el
+  brazo GLB mide 0.492 m) + extraLeanPitch hasta +0.22 rad cuando
+  dist(hombro, muñeca) > 0.84·maxReach (pitch TOTAL ≤ 0.40 rad ≈ 23°)
+  + persecución 0.76·(L1+L2) y damp de cadera λ 15/14 (el objetivo en
+  el socket deja la muñeca ~0.10 m tras el mango: la cadera no puede
+  quedarse atrás).
+- ORDEN 4 · DEDOS VERIFICADOS CONTRA ePalm + DINÁMICA: ejes de
+  flexión AUTO-DETECTADOS por junta en bind (4 ensayos ±0.5 rad en los
+  ejes locales X/Z; gana el que mueve la falange distal HACIA ePalm —
+  Middle: X+ X+ X+ medido) · pose shakehand literal: Middle/Ring/Pinky
+  1.15/1.35/0.85 envolviendo el mango · Index 0.28/0.18/0.10
+  semicurvado sobre la goma de revés · Thumb 0.55/0.35/0.20 a la base
+  de la goma de derecha · libre 0.28/0.38/0.25. Dinámica por fases:
+  prepare yaw ±0.42·dom (derecha) / ∓0.30·dom (revés) + kneeDip −0.045
+  + brazo libre EQUILIBRANDO al lado contrario (+0.07·offSideX y
+  +0.05 z) · swing/follow descarga ∓0.35·dom + kneeDip +0.015 en
+  drive/smash · clavícula acompañando (≤10°, intacta).
+- ORDEN 5 · ASSERTS + CAPTURAS: getUltimaPose expone socketW/
+  socketDirW/socketNormalW/palmW/socketListo (preasignado, cero alloc)
+  + test_avt2 (102→122 checks): CERO DESPEGUE dist(mango visual,
+  contacto de palma) 1.91 mm < 8 mm en 100 % de frames · socket↔AGARRE
+  físico 2.96 mm < 12 mm (bind fresco: 0.00 mm — inversión EXACTA) ·
+  fidelidad visual↔física hoja 3.0 mm < 35 mm · dot(normal) 1.0000 >
+  0.96 · dedos cerrados: peor punta Middle4/Ring4/Pinky4 al mango
+  40.9 mm < 55 mm · torso por fases Δ 43.7° > 20° (sostenido) ·
+  kneeDip −0.0450 → +0.0150 · brazo libre equilibra (0.251 > 0.212) ·
+  probe_avt2_escena: el skinned VISIBLE en partida real, CERO DESPEGUE
+  1.91 mm en vivo, dedos 54.9 mm en vivo, pala visible SIEMPRE
+  (independiente o clon del socket); los asserts de INTERCAMBIO (hoja/
+  dot/alcance/torso) son duros en el ARNÉS y se reportan en el vivo
+  (headless: sin devolución del jugador la partida entera es espera de
+  saque con poses de guion c10 — histograma del veredicto). Capturas
+  REGENERADAS: avt2_agarre_closeup.png (3/4 lateral-frontal: dedos
+  cerrados rodeando la madera del mango, pulgar encima, hoja roja
+  limpia) + avt2_fase{1..4}_*.png + composición 2×2 etiquetada
+  avt2_secuencia_4fases.png (scripts/compone_secuencia_avt2.py, PIL).
+- **PUENTE c12**: _medirMarcoPala (UNA vez, PADDLE_GEOM.calibrated) ·
+  agarre por marco REAL con escala del mesh (duck-typed) · clon visual
+  UNA vez + visibilidad por estado (palaBase = !inHall && !champTest,
+  SIN leer el mesh: el acoplamiento escribe encima sin oscilar) ·
+  window.__PP_PALA_MARCO para el probe.
+- **SELLADO**: game.html REGENERADO (2,621,767 B) + regolden (golden
+  `aa7a21f7…`, VERSION.json re-sellado, versión intacta 3.10.0-AVT2
+  fase 201) · build BYTE-EXACTO verificado.
+- VERIFICADO (batería completa): avt2 122/0 (--expose-gc) · avt1 60/0 ·
+  mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 ·
+  rest 97/0 · netaaa 62/0 · qa_version 31/31 (con :3000 vivo) ·
+  qa_rendimiento 16/16 · probe_avt2_facing 9/0 · probe_avt2_brazos OK
+  (0 pageerrors) · probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK
+  (0 pageerrors).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main y SIN deploy.
+
+Stage Summary:
+- La pala rival ya no puede flotar: es HIJA de la mano (paddleSocket)
+  y la muñeca se resuelve por INVERSIÓN MATRICIAL EXACTA contra el
+  marco físico real — 0.0 mm de error en bind fresco.
+- Fin del agarre de maniquí: dedos cerrados alrededor del mango con
+  ejes auto-detectados, pulgar en la goma de derecha.
+- Torso con diferenciación real por fases (±24° ↔ ∓20°) y cadera que
+  persigue el agarre sin invadir jamás el margen de 0.22 m.

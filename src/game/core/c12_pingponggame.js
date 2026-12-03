@@ -840,6 +840,21 @@ export class PingPongGame {
     // r93 y TODOS sus drivers (IK, One Euro, dedos) están BORRADOS del
     // bundle — el rival es SOLO la pala y su golpe nace SIEMPRE de ella.
 
+    // AVT2 · ORDEN 2 · MARCO REAL de la pala rival medido del GLB (sin
+    // asumir ejes): gripCenterLocal / dirLocal (mango→hoja) / normalLocal
+    // (goma de derecha) salen de PADDLE_GEOM cuando calibró (c01 mide el
+    // GLB real); hasta entonces contrato del c01 (+Y, −0.1303 m). La
+    // exposición en window permite al probe replicar la MISMA fórmula.
+    this._avPalaMarco = {
+      gripLocal: new THREE.Vector3(0,
+        (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0),
+      dirLocal: new THREE.Vector3(0, 1, 0),
+      normalLocal: new THREE.Vector3(0, 0, 1),
+      distBlade: Math.abs((PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE),
+      listo: false,
+    };
+    try { window.__PP_PALA_MARCO = this._avPalaMarco; } catch (e) { /* */ }
+
     // AVT1 · AVATAR DEPORTIVO DEL RIVAL (IA + online): medio cuerpo con
     // IK analítica de dos huesos. Geometrías/materiales nacen UNA vez
     // aquí (regla Quest); el tick escribe SOLO transforms. Aparece en
@@ -24121,20 +24136,80 @@ export class PingPongGame {
     } catch (e) { return null; }
   }
 
+  /* ===================================================================
+   * AVT2 · ORDEN 2 · MEDICIÓN del marco REAL de la pala rival (UNA vez,
+   * cuando calibratePaddleGeom del c01 escribió PADDLE_GEOM desde el GLB
+   * real): gripCenterLocal = mando/puño medido (frame centro-de-hoja,
+   * metros reales) · dirLocal = unitario del extremo del mango al centro
+   * de la hoja (normalize(−grip)) · normalLocal = +Z (la cara de derecha
+   * que bladePose del c12/c10 monta en +Z — convención física viva).
+   * Sin calibración (arneses headless): contrato del c01 intacto.
+   * =================================================================== */
+  _medirMarcoPala() {
+    const marco = this._avPalaMarco;
+    if (!marco || marco.listo) return;
+    let G = null;
+    try {
+      if (typeof PADDLE_GEOM !== 'undefined') G = PADDLE_GEOM;
+    } catch (e1) { /* ESM sin import: cae a window */ }
+    if (!G) {
+      try { G = (typeof window !== 'undefined') ? window.__PP_PADDLE_GEOM : null; }
+      catch (e2) { G = null; }
+    }
+    if (!G || !G.calibrated) return;
+    marco.gripLocal.set(G.gripOffX, G.gripOffY, G.gripOffZ);
+    marco.dirLocal.copy(marco.gripLocal).negate().normalize();
+    marco.distBlade = marco.gripLocal.length();
+    marco.listo = true;
+    try { window.__PP_PALA_MARCO = marco; } catch (e3) { /* */ }
+  }
+
   _avatarTick(dt) {
     const av = this._avat;
     if (!av) return;
 
+    /* ORDEN 2.3 · valor BASE de la visibilidad de la pala independiente,
+     * derivado del ESTADO (las mismas condiciones que escriben las ramas
+     * de red/champ) y NO de la lectura del mesh: el acoplamiento visual
+     * escribe encima de ella cada frame sin retroalimentación (si
+     * «activo» dependiera del mesh, ocultar la independiente al montar el
+     * clon mataría la visibilidad del avatar al frame siguiente). */
+    const palaBase = !this.inHall &&
+      !(this.champs && this.champs.testActive);
+
     /* — VISIBILIDAD: partida viva (XR/online/test 2D) — jamás hall,
-     * entrenamiento, calibración de pala, dobles ni prueba del champ. */
+     * entrenamiento, calibración de pala, dobles ni prueba del champ.
+     * (el mesh de la pala ya NO entra en «activo»: lo gobierna el
+     * acoplamiento del socket — ORDEN 2.3) */
     const activo = (this.renderer.xr.isPresenting || this.net.online ||
       window.__pp2DPlay === true) && !this.inHall && !this.trainV3 &&
       !this.calibPala && !this.doblesActivo &&
-      !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
+      !(this.champs && this.champs.testActive);
     // AVT2 · el SKINNED (GLB) sustituye al procedural SOLO cuando ya
     // cargó entero; hasta entonces el rival AVT1 manda byte a byte.
     const avGlb = this._avatGlb;
-    if (avGlb && avGlb.listo && avGlb.root) avGlb.root.visible = activo;
+    if (avGlb && avGlb.listo && avGlb.root) {
+      avGlb.root.visible = activo;
+      /* ORDEN 2.3 · ACOPLAMIENTO VISUAL de la pala al paddleSocket del
+       * avatar (fin de la pala flotante): el clon (frame centro-de-hoja
+       * como aiPaddleMesh) nace UNA vez compensado por la inversa del
+       * marco del mango (espeja la transformada local del socket y la
+       * escala 1/S del holder — álgebra en montarPalaVisual) y sigue la
+       * mano frame a frame; la malla independiente se OCULTA en partida
+       * (su collider físico en c04/c05 JAMÁS se toca) y vuelve en «solo
+       * pala». SIN clon posible (mocks sin Group.clone): la independiente
+       * queda como siempre. */
+      if (!avGlb.palaClon && typeof this.aiPaddleMesh.clone === 'function' &&
+          avGlb.atado && avGlb.atado.paddleSocket &&
+          typeof avGlb.atado.montarPalaVisual === 'function') {
+        const clonP = this.aiPaddleMesh.clone(true);
+        if (avGlb.atado.montarPalaVisual(clonP)) avGlb.palaClon = clonP;
+      }
+      if (avGlb.palaClon) {
+        avGlb.palaClon.visible = activo;
+        this.aiPaddleMesh.visible = palaBase && !activo;
+      }
+    }
     av.group.visible = activo && !(avGlb && avGlb.listo);
     this.telemPanel.group.visible = activo && this._telemVisible();
     if (!activo) { this._avRootIni = false; return; }
@@ -24166,11 +24241,24 @@ export class PingPongGame {
     this._avRootZ += (rz - this._avRootZ) * fRaiz;
     av.group.position.set(this._avRootX, 0, this._avRootZ);
 
-    /* — 2 · MUÑECA objetivo = AGARRE de la pala lejana (centro de hoja −
-     * 0.1303 m por su eje — PALA_BLADE_Y→PALA_GRIP_Y con PALA_SCALE). */
+    /* — 2 · MUÑECA objetivo = AGARRE de la pala lejana. ORDEN 2 · con el
+     * MARCO REAL medido del GLB (PADDLE_GEOM calibrado): gripWorld =
+     * centro de hoja + gripLocal·escala rotado por el quaternion físico —
+     * sin asumir ejes ni la distancia de contrato; sin calibrar (o en
+     * mocks antiguos sin el campo), el contrato del c01 (+Y, −0.1303 m)
+     * manda byte a byte. */
+    if (this._avPalaMarco && !this._avPalaMarco.listo) this._medirMarcoPala();
+    const marcoListo = Boolean(this._avPalaMarco && this._avPalaMarco.listo);
+    const escPala = (this.aiPaddleMesh.scale &&
+      typeof this.aiPaddleMesh.scale.x === 'number') ? this.aiPaddleMesh.scale.x : 1;
     _avWg.copy(this.aiPaddleMesh.position);
-    _avV1.set(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
-      .applyQuaternion(this.aiPaddleMesh.quaternion);
+    if (marcoListo) {
+      _avV1.copy(this._avPalaMarco.gripLocal).multiplyScalar(escPala)
+        .applyQuaternion(this.aiPaddleMesh.quaternion);
+    } else {
+      _avV1.set(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
+        .applyQuaternion(this.aiPaddleMesh.quaternion);
+    }
     _avWg.add(_avV1);
 
     /* — 3 · TORSO: pre-giro hacia el tiro (el retardo de la amortiguación
@@ -24325,12 +24413,20 @@ export class PingPongGame {
         _avGlbQ.copy(this.aiPaddleMesh.quaternion);
         cx.targetHandQuat.copy(_avGlbQ);
       }
-      // MEJORA 2/5 · marco REAL de la pala desde su quaternion físico:
-      // +Y local = eje mango→hoja (PALA_GRIP_Y→PALA_BLADE_Y del c01) ·
-      // +Z local = normal de la cara de derecha (bladePose del c12/c10
+      // MEJORA 2/5 + ORDEN 2 · marco REAL de la pala (medido del GLB en
+      // PADDLE_GEOM al calibrar; contrato +Y/+Z hasta entonces — y en
+      // mocks que no traen el campo): +Y local = eje mango→hoja · +Z
+      // local = normal de la cara de derecha (bladePose del c12/c10
       // monta la cara deseada en +Z) · posición = centro de hoja ('center')
-      cx.paddleHandleToBladeDirW.set(0, 1, 0).applyQuaternion(_avGlbQ);
-      cx.paddleForehandNormalW.set(0, 0, 1).applyQuaternion(_avGlbQ);
+      if (marcoListo) {
+        cx.paddleHandleToBladeDirW.copy(this._avPalaMarco.dirLocal)
+          .applyQuaternion(_avGlbQ);
+        cx.paddleForehandNormalW.copy(this._avPalaMarco.normalLocal)
+          .applyQuaternion(_avGlbQ);
+      } else {
+        cx.paddleHandleToBladeDirW.set(0, 1, 0).applyQuaternion(_avGlbQ);
+        cx.paddleForehandNormalW.set(0, 0, 1).applyQuaternion(_avGlbQ);
+      }
       cx.paddleBladeCenterW.copy(this.aiPaddleMesh.position);
       // MEJORA 4.2 · tossLift ∈ [0..1] del saque de la IA: sincronizado
       // con el lanzamiento vertical REAL de la bola (altura sobre su

@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2616919,
-  "golden": "038d82002ebf961c732054d6b6a1659a9f6fbe0b8cc5b20a86b1369ac0c942ef"
+  "tamano": 2621767,
+  "golden": "aa7a21f78cab53cee2e6618a3c96643eacaf93ae07224228a5cc7788360508d4"
 }

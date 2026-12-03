@@ -346,6 +346,29 @@ let atado, sysBind, gltfEscena;
   chk(atado.paddleMount.parent === atado.bones['mixamorig:RightHand'] &&
       atado.headAccessoryMount.parent === atado.bones['mixamorig:Head'],
     'ORDEN 1 · ancla de pala en la cadena DOMINANTE diestra (RightHand — brazo desnudo) + accesorio en Head');
+  /* ORDEN 1 · paddleSocket CALIBRADO (grupo hijo de la mano dominante con
+   * el eje shakehand REAL medido de la base de la mano) */
+  {
+    const sockR = atado.paddleSocket;
+    chk(!!sockR && sockR.name === 'pp_avatar_paddle_socket_Right' &&
+        sockR.parent === atado.bones['mixamorig:RightHand'],
+      `ORDEN 1 · paddleSocket calibrado hijo de RightHand (${sockR && sockR.name} · padre ${sockR && sockR.parent && sockR.parent.name})`);
+    const stSock = atado.getDebugState().socket;
+    chk(!!stSock && stSock.pref === 'Right' && !!stSock.ejesFlexion &&
+        Object.keys(stSock.ejesFlexion).length === 5 &&
+        stSock.ejesFlexion.Middle.every((e) => !!e),
+      `ORDEN 4.1 · ejes de flexión AUTO-DETECTADOS por junta (Middle: ${stSock && stSock.ejesFlexion ? stSock.ejesFlexion.Middle.map((e) => e ? (e.ax === 1 ? 'Z' : 'X') + (e.sg > 0 ? '+' : '−') : '?').join(' ') : '—'})`);
+    // ORDEN 2.3 · montaje del clon visual: hijo del socket, espejo de su
+    // transformada local y escala 1/S del holder
+    const clonTest = new THREE.Group();
+    clonTest.name = 'pala_clon_prueba';
+    chk(atado.montarPalaVisual(clonTest) === true &&
+        clonTest.parent === sockR &&
+        clonTest.position.distanceTo(sockR.position) < 1e-9 &&
+        clonTest.quaternion.angleTo(sockR.quaternion) < 1e-9 &&
+        Math.abs(clonTest.scale.x * modelHolder.scale.x - 1) < 1e-9,
+      `ORDEN 2.3 · clon montado EN el socket (padre=${clonTest.parent.name} · escala clon×holder=${(clonTest.scale.x * modelHolder.scale.x).toFixed(6)} ≈ 1)`,);
+  }
   /* ORDEN 5 · assert 2 · ANTI-ESPEJO en pose bind (root-local): los
    * hombros reales del GLB: RightArm a −X y LeftArm a +X. */
   atado.root.updateMatrixWorld(true);
@@ -394,9 +417,15 @@ let atado, sysBind, gltfEscena;
   atado.setHandedness('left');
   chk(atado.paddleMount.parent === atado.bones['mixamorig:LeftHand'],
     'setHandedness(left): ancla a la cadena IZQUIERDA por NOMBRE (LeftHand del manguito — wizard zurdo)');
+  chk(atado.paddleSocket === atado.bones['mixamorig:LeftHand'].children.find(
+      (c) => c.name === 'pp_avatar_paddle_socket_Left'),
+    'setHandedness(left): el paddleSocket dominante pasa a LeftHand');
   chk(atado.getDebugState().facing.domSideX === 1,
     'setHandedness(left): signo real re-medido (domSideX +1 — Left a +X)');
   atado.setHandedness('right');
+  chk(atado.paddleSocket.parent === atado.bones['mixamorig:RightHand'] &&
+      atado.paddleMount.parent === atado.bones['mixamorig:RightHand'],
+    'setHandedness(right): socket y clon de vuelta a la cadena diestra');
   chk(Object.keys(AVATAR_PRESETS).sort().join() === 'basico,clown,outlaw,wizard,zombie',
     'presets del dueño: basico · clown · wizard (zurdo) · outlaw · zombie');
   chk(AVATAR_PRESETS.wizard.handedness === 'left' &&
@@ -547,15 +576,33 @@ let sysUpd, rootUpd;
     `ORDEN 4 · margen duro: cadera JAMÁS más cerca del borde que 0,22 m (peor z ${peorZ.toFixed(3)} ≤ ${limiteZ.toFixed(3)}); con objetivo ALCANZABLE la base ≥ 0,25 se conserva`);
   chk(peorX <= limiteX + 1e-9,
     `footwork lateral acotado a ±(halfWidth+0.35) (peor |x| ${peorX.toFixed(3)})`);
-  chk(peorManoY >= 0.76 + 0.045 - 1e-6,
-    `protección de la superficie: muñeca ≥ tableTopY+0,045 (peor y ${peorManoY.toFixed(3)})`);
+  chk(peorManoY >= 0.76 - 0.16 - 1e-6,
+    `ORDEN 3 · suelo REAL de la muñeca (sin el minSafeY+0.045): ≥ tableTopY−0.16 detrás del borde (peor y ${peorManoY.toFixed(3)})`);
+  // ORDEN 3 · sobre la HUELLA X/Z del tablero la muñeca sigue protegida
+  // (tableTopY+0.02): ninguna mano DEBAJO de la superficie de juego
+  {
+    const sobre4 = new THREE.Vector3();
+    let violHuella = false;
+    for (let f = 0; f < 60; f++) {
+      ctx.targetHandWorld.set((rnd() - 0.5) * 1.2, 0.76 + rnd() * 0.06, -1.7 - rnd() * 1.0);
+      ctx.strokePhase = 'swing';
+      rootUpd.update(1 / 60, ctx);
+      manoD.getWorldPosition(sobre4);
+      const sobreH = Math.abs(sobre4.x) <= 0.7625 + 0.02 &&
+        -1 * (sobre4.z - (-1.6)) <= 1.37 + 0.02;
+      if (sobreH && sobre4.y < 0.76 + 0.02 - 1e-6) violHuella = true;
+    }
+    chk(!violHuella,
+      'ORDEN 3 · sobre la huella del tablero la muñeca JAMÁS baja de tableTopY+0.02 (el suelo −0.16 sólo vive DETRÁS del borde)');
+  }
   // paso atrás ante objetivo profundo tras el borde (extraBack del dueño)
   ctx.targetHandWorld.set(0.6, 1.3, -4.2);
   for (let f = 0; f < 90; f++) rootUpd.update(1 / 60, ctx);
   chk(rootUpd.root.position.z < bordeLejano - 0.25 - 0.30,
     `objetivo PROFUNDO tras la mesa: medio paso atrás (z ${rootUpd.root.position.z.toFixed(3)})`);
   // guardia (sin objetivo): la muñeca cae sobre el punto de guardia —
-  // con el clamp de mesa (minSafeY) y el clamp de alcance (0.975·(L1+L2))
+  // con el suelo REAL del dueño (−0.16 tras el borde · +0.02 sobre la
+  // huella) y el clamp de alcance (0.975·(L1+L2))
   const sinObj = { ...ctx };
   delete sinObj.targetHandWorld;
   delete sinObj.targetHandQuat;
@@ -564,7 +611,14 @@ let sysUpd, rootUpd;
   manoD.getWorldPosition(manoG);
   const objetivo = new THREE.Vector3(cadenas4.dom.sideX * 0.14, 0.76 + 0.10, 0.30);   // guardia local del módulo (delante, lado de la cadena)
   rootUpd.root.localToWorld(objetivo);
-  if (objetivo.y < 0.76 + 0.045) objetivo.y = 0.76 + 0.045;  // minSafeY del módulo
+  // ORDEN 3 · suelo del módulo: la guardia vive DETRÁS del borde → −0.16
+  {
+    const centroXG = 0;
+    const sobreHG = Math.abs(objetivo.x - centroXG) <= 0.7625 + 0.02 &&
+      -1 * (objetivo.z - (-1.6)) <= 1.37 + 0.02;
+    const sueloG = sobreHG ? 0.76 + 0.02 : 0.76 - 0.16;
+    if (objetivo.y < sueloG) objetivo.y = sueloG;
+  }
   const hombroG = new THREE.Vector3();
   brazoD.getWorldPosition(hombroG);
   // longitudes REALES de los huesos (los defaults de getDebugState antes
@@ -675,8 +729,18 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       _avYaw: 0, _avPitch: 0, _avRoll: 0, _avFH: 1,
       _avHeadYaw: 0, _avHeadPitch: 0, _avT: 0, _avPeerHead: null, _avPeerT: 0,
       _avatGlb: undefined,
+      // ORDEN 2 · marco de la pala (contrato del c01 en los arneses —
+      // PADDLE_GEOM no calibra headless): idéntico al del constructor
+      _avPalaMarco: {
+        gripLocal: new V(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0),
+        dirLocal: new V(0, 1, 0),
+        normalLocal: new V(0, 0, 1),
+        distBlade: Math.abs((PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE),
+        listo: false,
+      },
     };
     mock._telemVisible = pg._telemVisible;
+    mock._medirMarcoPala = pg._medirMarcoPala;   // ORDEN 2 · marco de la pala
     return mock;
   };
 
@@ -792,6 +856,7 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
     const mano5 = new THREE.Vector3(), libre5 = new THREE.Vector3();
     const m1_5 = new THREE.Vector3(), palma5 = new THREE.Vector3();
     const mLoc5 = new THREE.Vector3(), oLoc5 = new THREE.Vector3(), grip5 = new THREE.Vector3();
+    const sockLoc5 = new THREE.Vector3();   // pasillo sobre el SOCKET (ORDEN 2)
     const cad5 = at.getChains();
     /* réplica de bladePose (c12:24504) + AIM del r90 para barrer la pala
      * con la MISMA geometría que la partida viva */
@@ -814,11 +879,16 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       return poseQ5;
     };
     let peorDotTH5 = Infinity, peorLibreZ5 = Infinity, peorDomZ5 = Infinity;
-    let peorDomZNP5 = Infinity;   // pasillo: peor dom.z SIN backswing
+    let peorDomZNP5 = Infinity;   // pasillo muñeca: peor dom.z SIN backswing
+    let peorSockZNP5 = Infinity;  // pasillo SOCKET: peor z del mango visual
     let peorPalm5 = 0, peorCodoLibre5 = 0, peorCodoLibreMin5 = 180;
     let peorPalmPrep5 = 0, peorPalmR90 = 0, peorClipR90 = Infinity;
     let peorPalmCtx5 = '', peorClipCtx5 = '';
     let palaVisibleSiempre5 = true;
+    // ORDEN 5 · socket / fidelidad visual↔física / dedos
+    let peorSockPalm5 = 0, peorSockGrip5 = 0, peorBladeVis5 = 0;
+    let peorDotNormal5 = Infinity, peorDedoGrip5 = 0;
+    const bladeVis5 = new THREE.Vector3(), dedo5 = new THREE.Vector3();
     const K_DRIVE = { side0: 0.55, side1: 0.42, clos0: 0.14, clos1: 0.20 };
     // deriva CONTINUA del agarre dentro del sobre real (la pala IA nunca
     // teletransporta: paso ≤ 20 mm/frame ≈ 1.2 m/s — velocidad física)
@@ -873,39 +943,72 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       oLoc5.copy(libre5); mR._avatGlb.root.worldToLocal(oLoc5);
       peorDomZ5 = Math.min(peorDomZ5, mLoc5.z);
       peorLibreZ5 = Math.min(peorLibreZ5, oLoc5.z);
+      const pose5 = at.getUltimaPose();
       if (mR._avatGlb.ctx.strokePhase !== 'prepare') {
         peorDomZNP5 = Math.min(peorDomZNP5, mLoc5.z);
       }
-      // ORDEN 5 · assert 5 (MEJORA 5) · pala visible + PALMA en el AGARRE
-      // (la muñeca cuelga 0.068 m del mango por el offset palma↔muñeca:
-      // el centro de la palma es mano + (Middle1−mano)·norm × 0.068)
+      // pasillo biomecánico sobre el SOCKET (el mango visual): con la
+      // inversión matricial la MUÑECA vive ~0.10 m tras el mango (ORDEN 2
+      // literal) — el punto delante del pecho es el socket
+      if (pose5 && pose5.socketListo) {
+        sockLoc5.copy(pose5.socketW);
+        mR._avatGlb.root.worldToLocal(sockLoc5);
+        if (mR._avatGlb.ctx.strokePhase !== 'prepare') {
+          peorSockZNP5 = Math.min(peorSockZNP5, sockLoc5.z);
+        }
+      }
+      // ORDEN 5 (nuevo) · pala visible + CERO DESPEGUE del agarre visual
+      // (socket↔palma) + fidelidad visual↔física + dedos cerrados
       palaVisibleSiempre5 = palaVisibleSiempre5 && mR.aiPaddleMesh.visible === true;
       grip5.copy(mR.aiPaddleMesh.position)
         .add(new THREE.Vector3(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
           .applyQuaternion(mR.aiPaddleMesh.quaternion));
       cad5.dom.handM1.getWorldPosition(m1_5);
       palma5.copy(m1_5).sub(mano5).normalize().multiplyScalar(0.068).add(mano5);
-      const pose5 = at.getUltimaPose();
-      const distPalma5 = palma5.distanceTo(grip5);
+      const distPalma5 = palma5.distanceTo(grip5);   // referencia clásica (info)
       const clip5 = pose5.bladeW.distanceTo(pose5.elbowDomW) -
         pose5.gripW.distanceTo(pose5.elbowDomW);
       peorCodoLibre5 = Math.max(peorCodoLibre5, pose5.offElbowDeg);
       peorCodoLibreMin5 = Math.min(peorCodoLibreMin5, pose5.offElbowDeg);
       const ejeVert5 = mR._avatGlb.ctx.paddleHandleToBladeDirW.y;
       const ctx5 = `f${f} ${faseF5} fh${fh5} dirY${ejeVert5.toFixed(2)} px${px5.x.toFixed(2)}`;
+      /* ORDEN 5 · assert 1 · CERO DESPEGUE: dist(mango visual del socket,
+       * contacto de la palma) < 8 mm — la pala visual nace HIJA de la mano
+       * (paddleSocket): físicamente no puede flotar */
+      if (pose5.socketListo) {
+        peorSockPalm5 = Math.max(peorSockPalm5,
+          pose5.socketW.distanceTo(pose5.palmW));
+      }
       /* asentado inicial: los 30 primeros frames (0.5 s) la cadera camina
-       * con su damp λ10-11 hacia la nueva base de MEJORA 1 — los asserts
-       * de POSE (palma/anti-clipping/pasillo) evalúan el ESTADO ESTABLE */
+       * con su damp λ10-11 hacia la base de MEJORA 1 — los asserts de
+       * POSE evalúan el ESTADO ESTABLE */
       const asentado5 = f >= 30;
       if (asentado5 && ejeVert5 <= 0.35) {
-        // envolvente r90 de GUARDIA (mango ∥ mesa — react/carga, donde el
-        // dueño cazó el clipping original)
+        // envolvente r90 de GUARDIA (mango ∥ mesa — react/carga)
         peorClipR90 = Math.min(peorClipR90, clip5);
         if (clip5 <= peorClipR90) peorClipCtx5 = ctx5;
       }
       if (asentado5 && ejeVert5 <= 0.7) {
         // envolvente r90 amplia (guardia + golpeo normal)
         if (distPalma5 >= peorPalmR90) { peorPalmR90 = distPalma5; peorPalmCtx5 = ctx5; }
+        // ORDEN 5 · la muñeca EXACTA del socket alcanza el AGARRE físico
+        peorSockGrip5 = Math.max(peorSockGrip5, pose5.socketW.distanceTo(grip5));
+        // ORDEN 5 · assert 2 · fidelidad visual↔física: la HOJA visual
+        // (socket + dir·0.1303) contra la hoja física y las normales
+        bladeVis5.copy(pose5.socketW).addScaledVector(pose5.socketDirW, 0.1303);
+        peorBladeVis5 = Math.max(peorBladeVis5, bladeVis5.distanceTo(pose5.bladeW));
+        const dotN5 = pose5.socketNormalW.dot(mR._avatGlb.ctx.paddleForehandNormalW);
+        peorDotNormal5 = Math.min(peorDotNormal5, dotN5);
+        // ORDEN 5 · assert 3 · DEDOS CERRADOS: puntas de Middle4/Ring4/
+        // Pinky4 a < 55 mm del centro del mango (rodeándolo de verdad)
+        let peorDedo5 = 0;
+        for (const dd of ['Middle4', 'Ring4', 'Pinky4']) {
+          const bD = at.bones['mixamorig:RightHand' + dd];
+          if (!bD) continue;
+          bD.getWorldPosition(dedo5);
+          peorDedo5 = Math.max(peorDedo5, dedo5.distanceTo(grip5));
+        }
+        peorDedoGrip5 = Math.max(peorDedoGrip5, peorDedo5);
       }
       if (mR._avatGlb.ctx.strokePhase !== 'prepare') {
         peorPalm5 = Math.max(peorPalm5, distPalma5);
@@ -919,23 +1022,103 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
       `ORDEN 5 · assert 4 · rally+saque: peor libre.z ${peorLibreZ5.toFixed(3)} ≥ 0.12 · peor dom.z ${peorDomZ5.toFixed(3)} ≥ −0.10`);
     chk(palaVisibleSiempre5,
       `ORDEN 5 · assert 5 · PALA VISIBLE SIEMPRE en los 240 frames`);
-    /* MEJORA 5 · assert nuevo 1 · PASILLO BIOMECÁNICO: en guardia y
-     * golpeo normal la mano dominante vive a ≥ +0.12 m delante del
-     * pecho (root-local) y la PALMA cae a < 25 mm del AGARRE */
-    chk(peorDomZNP5 >= 0.12,
-      `MEJORA 5 · assert 1 · pasillo biomecánico: peor dom.z (no-prepare) ${peorDomZNP5.toFixed(3)} ≥ +0.12`);
-    chk(peorPalmR90 < 0.025,
-      `MEJORA 5 · assert 1 · palma EN EL MANGO: peor dist(palmCenter, AGARRE) en envolvente r90 ${(peorPalmR90 * 1000).toFixed(1)} mm < 25 mm [peor: ${peorPalmCtx5}] (prepare: ${(peorPalmPrep5 * 1000).toFixed(1)} mm)`);
-    /* MEJORA 5 · assert nuevo 2 · ANTI-CLIPPING pala↔antebrazo: la hoja
-     * se proyecta MÁS LEJOS del codo que el mango (+0.04 m) en la
-     * envolvente de GUARDIA del dueño (mango ∥ mesa, r90) — la hoja NO
-     * atraviesa el antebrazo */
+    /* MEJORA 5 · pasillo biomecánico — sobre el SOCKET (mango visual,
+     * punto delante del pecho con la inversión matricial de ORDEN 2) */
+    chk(peorSockZNP5 >= 0.12,
+      `MEJORA 5 · pasillo biomecánico: peor z del SOCKET (no-prepare) ${peorSockZNP5.toFixed(3)} ≥ +0.12 (muñeca root-local ${peorDomZNP5.toFixed(3)} — tras el mango por ORDEN 2)`);
+    /* ORDEN 5 · assert 1 · CERO DESPEGUE (la palma EN el mango visual):
+     * dist(mangoVisual, palmCenter) < 8 mm en 100 % de los frames — y la
+     * muñeca del socket ALCANZA el agarre físico (< 12 mm en la
+     * envolvente r90 estable: la IK exacta del socket hace el resto) */
+    chk(peorSockPalm5 < 0.008,
+      `ORDEN 5 · assert 1 · CERO DESPEGUE: peor dist(mango visual, contacto de palma) ${(peorSockPalm5 * 1000).toFixed(2)} mm < 8 mm (100 % de frames)`);
+    chk(peorSockGrip5 < 0.012,
+      `ORDEN 5 · alcance del socket: peor dist(mango visual, AGARRE físico) en envolvente r90 ${(peorSockGrip5 * 1000).toFixed(2)} mm < 12 mm (inversión matricial EXACTA)`);
+    /* ORDEN 5 · assert 2 · fidelidad visual↔física en impactos/rally */
+    chk(peorBladeVis5 < 0.035 && peorDotNormal5 > 0.96,
+      `ORDEN 5 · assert 2 · fidelidad visual↔física: peor dist(hoja visual, hoja física) ${(peorBladeVis5 * 1000).toFixed(1)} mm < 35 mm · peor dot(normal visual, normal física) ${peorDotNormal5.toFixed(4)} > 0.96`);
+    /* ORDEN 5 · assert 3 · dedos CERRADOS alrededor del mango */
+    chk(peorDedoGrip5 < 0.055,
+      `ORDEN 5 · assert 3 · dedos cerrados: peor punta Middle4/Ring4/Pinky4 al mango ${(peorDedoGrip5 * 1000).toFixed(1)} mm < 55 mm (envuelven la madera de verdad)`);
+    /* MEJORA 5 · anti-clipping pala↔antebrazo (se conserva) */
     chk(peorClipR90 > 0.04,
-      `MEJORA 5 · assert 2 · anti-clipping: peor dist(hoja,codo)−dist(mango,codo) en guardia r90 ${(peorClipR90 * 1000).toFixed(1)} mm > +40 mm [peor: ${peorClipCtx5}]`);
-    /* MEJORA 5 · assert nuevo 3 · codo libre doblado (65–130°): el brazo
-     * libre NUNCA cuelga recto (165°) ni se cierra de más */
+      `MEJORA 5 · anti-clipping: peor dist(hoja,codo)−dist(mango,codo) en guardia r90 ${(peorClipR90 * 1000).toFixed(1)} mm > +40 mm [peor: ${peorClipCtx5}]`);
+    /* MEJORA 5 · codo libre doblado (65–130°) (se conserva) */
     chk(peorCodoLibre5 <= 130 && peorCodoLibreMin5 >= 65,
-      `MEJORA 5 · assert 3 · codo libre en guardia: banda medida [${peorCodoLibreMin5.toFixed(1)}°, ${peorCodoLibre5.toFixed(1)}°] ⊆ [65°, 130°]`);
+      `MEJORA 5 · codo libre en guardia: banda medida [${peorCodoLibreMin5.toFixed(1)}°, ${peorCodoLibre5.toFixed(1)}°] ⊆ [65°, 130°]`);
+
+    /* — ORDEN 4.2 + ORDEN 5 · DINÁMICA REAL POR FASES (sobre un bind
+     * FRESCO: giro de columna marcado en preparación (±0.42·dom) frente
+     * a la descarga de impacto (∓0.35·dom) con fases SOSTENIDAS para que
+     * el damp λ13 asiente; kneeDip −0.045 → +0.015; el brazo libre
+     * equilibra al lado contrario en prepare. La diferencia angular de
+     * TORSO prepare→swing > 20° (0.35 rad) es ASSERT DURO. */
+    {
+      const bufD = readFileSync(GLB);
+      const abD = bufD.buffer.slice(bufD.byteOffset, bufD.byteOffset + bufD.byteLength);
+      const escD = await new Promise((res, rej) =>
+        new GLTFLoader().parse(abD, '', (g) => res(g.scene), rej));
+      escD.traverse((o) => {
+        const org = o.userData && o.userData.name;
+        if (typeof org === 'string' && org.indexOf('mixamorig:') === 0) o.name = org;
+      });
+      const atD = AVIK_MOD.createSkinnedAvatarSystem(THREE)
+        .bindGlbAvatar(escD, { ...AVATAR_PRESETS.basico });
+      const ctxD = {
+        tableCenterZ: -1.6, tableHalfLength: 1.37, tableHalfWidth: 0.7625,
+        tableTopY: 0.76, sideSign: -1,
+        targetHandWorld: new THREE.Vector3(-0.30, 1.02, -2.95),
+        targetHandQuat: new THREE.Quaternion(),
+        paddleHandleToBladeDirW: new THREE.Vector3(0, 1, 0),
+        paddleForehandNormalW: new THREE.Vector3(0, 0, 1),
+        paddleBladeCenterW: new THREE.Vector3(),
+        ballPosWorld: new THREE.Vector3(0, 1.0, -2.0),
+        strokePhase: 'idle', strokeType: 'drive', isBackhand: false, tossLift: 0,
+      };
+      // eje de hombros en BIND (root-local) — el giro TOTAL del torso lo
+      // arrastra la cadena de la columna (hombros incluidos)
+      atD.root.updateMatrixWorld(true);
+      const hRA = new THREE.Vector3(), hLA = new THREE.Vector3(), ejeB = new THREE.Vector3();
+      atD.bones['mixamorig:RightArm'].getWorldPosition(hRA);
+      atD.bones['mixamorig:LeftArm'].getWorldPosition(hLA);
+      ejeB.copy(hLA).sub(hRA).normalize();
+      const qRootD = new THREE.Quaternion();
+      const eje0 = ejeB.clone();   // root en identidad en bind
+      const eje1 = new THREE.Vector3();
+      const yawDeEjes = () => {
+        atD.bones['mixamorig:RightArm'].getWorldPosition(hRA);
+        atD.bones['mixamorig:LeftArm'].getWorldPosition(hLA);
+        atD.root.getWorldQuaternion(qRootD);
+        eje1.copy(hLA).sub(hRA).normalize().applyQuaternion(qRootD.clone().invert());
+        return Math.atan2(eje0.x * eje1.z - eje0.z * eje1.x,
+          eje0.x * eje1.x + eje0.z * eje1.z);
+      };
+      const libreD = new THREE.Vector3(), cadD = atD.getChains();
+      // PREPARACIÓN (derecha) sostenida
+      ctxD.strokePhase = 'prepare'; ctxD.isBackhand = false;
+      for (let f = 0; f < 90; f++) atD.update(1 / 60, ctxD);
+      const yawPrepD = yawDeEjes();
+      const yPrepD = atD.root.position.y;
+      cadD.off.hand.getWorldPosition(libreD);
+      const xLibrePrepD = libreD.x - atD.root.position.x;
+      // IMPACTO (descarga) sostenido
+      ctxD.strokePhase = 'swing';
+      for (let f = 0; f < 90; f++) atD.update(1 / 60, ctxD);
+      const yawSwingD = yawDeEjes();
+      const ySwingD = atD.root.position.y;
+      cadD.off.hand.getWorldPosition(libreD);
+      const xLibreSwingD = libreD.x - atD.root.position.x;
+      chk(Math.abs(yawPrepD - yawSwingD) > 0.35,
+        `ORDEN 5 · assert 4 · diferenciación REAL de torso: yaw prepare ${(yawPrepD * 180 / Math.PI).toFixed(1)}° → swing ${(yawSwingD * 180 / Math.PI).toFixed(1)}° (Δ ${(Math.abs(yawPrepD - yawSwingD) * 180 / Math.PI).toFixed(1)}° > 20°)`);
+      chk(yPrepD < -0.03 && ySwingD > 0.005,
+        `ORDEN 4.2 · kneeDip por fases: prepare ${yPrepD.toFixed(4)} m (−0.045) · swing drive ${ySwingD.toFixed(4)} m (+0.015)`);
+      chk(xLibrePrepD > xLibreSwingD + 0.03,
+        `ORDEN 4.2 · el brazo libre EQUILIBRA en la preparación: x libre prepare ${xLibrePrepD.toFixed(3)} > swing ${xLibreSwingD.toFixed(3)} (se abre al lado contrario)`);
+      // y el socket del bind fresco ALCANZA el agarre exacto
+      const poseD = atD.getUltimaPose();
+      chk(poseD.socketListo && poseD.socketW.distanceTo(ctxD.targetHandWorld) < 0.012,
+        `ORDEN 2 · socket EXACTO en bind fresco: dist(mango visual, agarre) ${(poseD.socketW.distanceTo(ctxD.targetHandWorld) * 1000).toFixed(2)} mm < 12 mm`);
+    }
   }
 
   /* — 5d · identidades → presets del módulo — */
@@ -1070,20 +1253,60 @@ console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
       modul.includes('0.75 * off.sideX') && modul.includes('0.24 * off.sideX'),
     'ORDEN 3 + MEJORA 4 · polos del codo con el signo REAL medido (dom 0.38/0.65) y guardia del libre del dueño (0.24 · polo 0.75)');
   chk(modul.includes('tableHalfLength + 0.22') &&
-      modul.includes('tableHalfLength + 0.28') &&
-      modul.includes('paddleDepthFromCenter + 0.38') &&
+      modul.includes('tableHalfLength + 0.24') &&
+      modul.includes('paddleDepthFromCenter + 0.26') &&
       modul.includes('domSideX * 0.22') &&
       modul.includes('MAX_MUNECA') &&
       modul.includes('.z < -0.08'),
-    'MEJORA 1 · profundidad biomécánica (≥0.28 tras borde · pala +0.38) + desfase lateral 0.22 + margen duro 0.22 + tope de muñeca + clamp anti-espalda');
+    'MEJORA 1 + ORDEN 3 · profundidad biomécánica del dueño (≥0.24 tras borde · pala +0.26 · brazo 0.492 m) + desfase lateral 0.22 + margen duro 0.22 + tope de muñeca + clamp anti-espalda');
+  /* ORDEN 3 · fin del minSafeY+0.045: suelos REALES de muñeca/codo */
+  chk(modul.includes('tableTopY - 0.16') && modul.includes('tableTopY + 0.02') &&
+      !modul.includes('tableTopY + 0.045') &&
+      modul.includes('sobreHuella') && modul.includes('sueloMuneca'),
+    'ORDEN 3 · suelo de la muñeca: −0.16 detrás del borde · +0.02 SOLO sobre la huella X/Z (el +0.045 que arrancaba la mano está FUERA)');
+  /* ORDEN 3.2 · inclinación REAL del torso por alcance */
+  chk(modul.includes('0.84 * reachFull') &&
+      modul.includes('0.22 * Math.min(1') &&
+      modul.includes('clamp(smoothSpinePitch, 0.05, 0.40)'),
+    'ORDEN 3.2 · extraLeanPitch hasta +0.22 rad cuando dist(hombro, muñeca) > 0.84·maxReach (pitch total ≤ 0.40 rad ≈ 23°)');
+  /* ORDEN 1 · socket shakehand con las constantes literales del dueño */
+  chk(modul.includes('function construirSocket') &&
+      modul.includes('SOCKET_PLIEGUE_M = 0.018') &&
+      modul.includes('SOCKET_PIEL_M = 0.022') &&
+      modul.includes('SOCKET_DIR_RADIAL = 0.88') &&
+      modul.includes('SOCKET_DIR_FINGER = 0.48') &&
+      modul.includes('ePalm.dot(testT) < 0'),
+    'ORDEN 1 · paddleSocket calibrado por mano (eFinger/eRadial/ePalm con test del pulgar · pliegue −0.018 · piel +0.022 · mango eRadial·0.88+eFinger·0.48)');
+  /* ORDEN 2 · inversión matricial exacta + clon visual */
+  chk(modul.includes('_mHandTargetMx.multiplyMatrices(_mPaddleWorld, sockDom.matInv)') &&
+      modul.includes('_mHandTargetMx.decompose(_vTargetW, _qHandTargetQ') &&
+      modul.includes('montarPalaVisual') &&
+      modul.includes('get paddleSocket()'),
+    'ORDEN 2 · M_handTargetWorld = M_paddleWorld ⊗ M_socketLocalInv (posición/orientación EXACTAS de la muñeca) + montarPalaVisual del clon en el socket');
+  /* ORDEN 4 · dedos verificados contra ePalm + dinámica */
+  chk(modul.includes('detectarEjesFlexion') &&
+      modul.includes('marcoLocal(pref).palm') &&
+      modul.includes('1.15, 1.35, 0.85') &&
+      modul.includes('0.28, 0.18, 0.10') &&
+      modul.includes('0.55, 0.35, 0.20') &&
+      modul.includes('0.28, 0.38, 0.25') &&
+      modul.includes('dipT = -0.045') && modul.includes('dipT = 0.015'),
+    'ORDEN 4 · ejes de flexión auto-detectados contra ePalm + pose shakehand (Middle/Ring/Pinky 1.15/1.35/0.85 · Index 0.28/0.18/0.10 · Thumb 0.55/0.35/0.20 · libre 0.28/0.38/0.25) + kneeDip −0.045/+0.015');
+  chk(modul.includes('0.42 * domSign') && modul.includes('-0.30 * domSign') &&
+      modul.includes('0.35 * domSign') &&
+      modul.includes("phase === 'prepare' ? (isBH ? -0.07 : 0.07) : 0"),
+    'ORDEN 4.2 · yaw de columna por fases (prepare ±0.42/∓0.30 · descarga swing/follow ∓0.35) + equilibrio del brazo libre en prepare');
+  /* ORDEN 5 · asserts con socket/palma/hoja visuales */
+  chk(modul.includes('socketW: new THREE.Vector3()') &&
+      modul.includes('palmW: new THREE.Vector3()') &&
+      modul.includes('socketDirW') && modul.includes('socketNormalW') &&
+      modul.includes('socketListo'),
+    'ORDEN 5 · getUltimaPose expone socketW/socketDirW/socketNormalW/palmW (asserts del mango visual, preasignados, cero alloc)');
   chk(modul.includes('PALMA_OFFSET_M = 0.068') &&
       modul.includes('DESVIACION_CUBITAL = 20 * Math.PI / 180') &&
       modul.includes('aplicarPoseDedos') &&
-      modul.includes('getUltimaPose') &&
-      modul.includes('0.85, 1.05, 0.70') &&
-      modul.includes('0.18, 0.12, 0.08') &&
-      modul.includes('0.28, 0.38, 0.25'),
-    'MEJORA 2/3 · offset palma↔muñeca 0.068 + desviación cubital 20° + agarre shakehand en los huesos de dedos (dom envuelve 0.85/1.05/0.70 · index 0.18/0.12/0.08 · libre 0.28/0.38/0.25) + getUltimaPose');
+      modul.includes('getUltimaPose'),
+    'MEJORA 2 · offset palma↔muñeca 0.068 + desviación cubital 20° (camino clásico SIN socket) + aplicarPoseDedos + getUltimaPose');
   chk(modul.includes('smoothDipY') && modul.includes('-0.045, 0.020') &&
       modul.includes('0.16 + toss * 0.28') && modul.includes('0.34 + toss * 0.14'),
     'MEJORA 1.3/4 · micro-flexión de rodillas [−0.045, +0.020] λ9 + guardia del libre con tossLift (y +0.28 · z +0.14 del dueño)');

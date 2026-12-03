@@ -42,12 +42,42 @@
 </head>
 <body>
 <main class="caja">
-  <h1>Novedades · serie 3.9</h1>
+  <h1>Novedades · serie 3.10</h1>
   <p class="intro">Seis hitos seguidos de mejora: física de verdad, game feel
      de competición, multijugador fiable, un reto nuevo cada día, la gran
      unificación con pantalla de fin de partida y el bloque de sensación
      (cuello, spin, sombra y sonido). Todo verificado con la batería completa
      antes de cada despliegue.</p>
+
+  <article>
+    <h2><span class="tag">3.10.0-AVT2</span> El rival cobra vida: cuerpo GLB real · IK sobre huesos reales</h2>
+    <ul>
+      <li><b>Avatar skinned de verdad:</b> el rival deja de ser geometría
+          procedural y pasa a ser un personaje 3D completo (GLB con rig
+          Mixamo) cargado en escala 1:1 detrás de la mesa, con la base
+          desvanecida en el corte del muslo y un margen de 25 cm garantizado
+          tras el borde — jamás invade el tablero.</li>
+      <li><b>IK analítica sobre los huesos REALES:</b> el hombro, el codo y
+          la muñeca del personaje (mixamorig) se resuelven con la ley de los
+          cosenos, sin iteraciones y sin crear un solo objeto por fotograma.
+          El codo cambia de polo según el golpe (pegado y bajo en derecha,
+          abierto y alto en revés), la columna reparte el giro entre sus
+          tres vértebras y la cabeza sigue la bola con ~85 ms de retardo
+          natural.</li>
+      <li><b>Biomecánica orgánica:</b> la cadera anticipa el tiro y da medio
+          paso atrás si el objetivo se aleja mucho, guardia viva con
+          respiración entre puntos, brazo libre en equilibrio, pronación de
+          antebrazo según drive/smash/push/block y mirada amortiguada. En
+          online el cuerpo toma la altura real del casco del rival.</li>
+      <li><b>Identidades y zurdos:</b> los colores del campeonato tiñen el
+          jersey del personaje (CLOWN, WIZARD, FORAJIDO, ZOMBIE) y el
+          WIZARD juega con la mano IZQUIERDA — el personaje cambia de
+          cadena dominante.</li>
+      <li><b>Autocuración:</b> si el modelo GLB no llega, el rival
+          procedural de la 3.9.0 sigue en escena sin un solo error visible
+          (la física queda byte a byte intacta, como siempre).</li>
+    </ul>
+  </article>
 
   <article>
     <h2><span class="tag">3.9.0-AVT1</span> El rival tiene cuerpo · telemetría del golpe</h2>

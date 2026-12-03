@@ -1,10 +1,10 @@
 {
-  "version": "3.9.0-AVT1",
-  "fase": 200,
-  "faseNombre": "AVT1 · avatar IK de medio cuerpo del rival (IA+online) con badge por identidad y visera reflectante + telemetría Pro Training (km/h · RPM/eje · margen red en cm) con arco ring-buffer y panel por evento · física byte a byte intacta",
+  "version": "3.10.0-AVT2",
+  "fase": 201,
+  "faseNombre": "AVT2 · avatar skinned del rival (GLB rig Mixamo) con IK analítica sobre los huesos reales mixamorig, puente perezoso PP_AVIK y autocuración procedural AVT1 — física byte a byte intacta",
   "sdk": "1.6.0",
   "fecha": "2026-12-03",
-  "hub": "v390-avt1",
+  "hub": "v3100-avt2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2606647,
-  "golden": "c0f00d494bb5c003f3ac64faf2b1e69793e433dadb1bce37c5311cf6d9656df3"
+  "tamano": 2615723,
+  "golden": "b2998242eb3c43dbaccb6063b306f2499d94e59b2fb0eb1f9846db5430a7025d"
 }

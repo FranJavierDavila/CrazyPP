@@ -12284,3 +12284,89 @@ in place, golden 9b85b237):
   golden 9b85b237.
 - Trabajo LOCAL, commit sin push ni mezcla (el repo sigue en modificación
   paralela UNIF1; pendiente el deploy del worker para la columna mc).
+
+## 101 · AVT2 · 2026-12-03 — AVATAR SKINNED DEL RIVAL (GLB TRIPO/MIXAMO) ·
+## IK ANALÍTICA SOBRE LOS HUESOS REALES · v3.10.0-AVT2 · fase 201
+
+- **Espec del dueño (Bloque C · AVT2)**: módulo ES completo
+  `src/game/modules/avatar_ik.js` (guardado tal cual salvo dos fixes
+  marcados, ver abajo) — avatar SKINNED de Tripo con rig Mixamo,
+  IK analítica CERRADA de 2 huesos sobre los huesos REALES
+  `mixamorig:{Right|Left}{Arm,ForeArm,Hand}`, biomecánica orgánica
+  (cadera/columna con reparto 30/35/35, polo dinámico del codo,
+  pronación de antebrazo por drive/smash/push, guardia viva con
+  respiración, brazo libre y mirada amortiguada), CERO allocations por
+  frame y margen ≥ 0,25 m tras el borde de la mesa.
+- **PRESETS del dueño** (`AVATAR_PRESETS`): basico · clown · wizard
+  (ZURDO) · outlaw · zombie — con altura, tinte de jersey y
+  stanceBackOffsetM (≥ 0.25 en todos). El tick de c12 mapea la
+  identidad del campeonato (AVT1) al preset del módulo y sólo en el
+  EVENTO de cambio llama setJerseyTint/setHandedness.
+- **CARGA MODULAR estilo MOD90**: el módulo va a 05a_modules.html como
+  los tres motores, registra `globalThis.PP_AVIK {init, api}` y c12 lo
+  consume SOLO por el puente perezoso `_avatGlbCrear()` — SIN import
+  estático: si avatar_ik.js o el GLB faltan, el rival procedural AVT1
+  sigue mandando byte a byte (autocuración). GLB en
+  `assets/avatares/basico.glb` — PLACEHOLDER generado por
+  `scripts/gen_avatar_glb_avt2.mjs` (rig mixamorig 14 huesos 1:1,
+  mirando a +Z, malla y∈[0,1] del corte a la coronilla): el dueño lo
+  sustituye por su GLB de Tripo sin tocar código.
+- **HALLAZGO 1 (fix marcado en el módulo)**: GLTFLoader SANEA los
+  nombres de nodo (`mixamorig:Hips` → `mixamorigHips`,
+  PropertyBinding.sanitizeNodeName) — el módulo indexa por
+  `mixamorig:` así que el puente de c12 RESTAURA `userData.name` tras
+  el parse (el original viaja en userData; arnés amarra la restauración).
+- **HALLAZGO 2 (fix marcado en el módulo, aliasing)**:
+  `aimBoneAlongWorld` leía la posición ACTUAL del hueso hijo en
+  `_vElbowW` — EL MISMO vector que update() pasa como
+  `desiredChildPosW` (arm→codo y brazo libre) — el objetivo deseado se
+  sobreescribía con la posición actual y la orientación del brazo
+  superior quedaba en NO-OP (el diagnóstico: la mano caía a 1,15 m del
+  punto de guardia). Fix mínimo: temporal dedicado `_vChildPosW`
+  (nacido una vez como los demás — cero allocations intacto). El resto
+  del código del dueño está SIN tocar.
+- **HALLAZGO 3 (puente, no módulo)**: la cadera del módulo nace
+  amortiguada en z=0 y el damp la llevaría DESLIZANDO a través de la
+  mesa en el arranque (el spec exige «sin invadir NUNCA el tablero»).
+  El 1.º tick activo de c12 asienta la pose con 2 s simulados en UN
+  frame (`primerTick`: 40 × dt 0.05 — el dt interno clampa a 0.05;
+  sub-milisegundo, una sola vez). Verificado: cadera a z −3.250 desde
+  el primer frame visible.
+- **INTEGRACIÓN c12** (quirúrgica, sin tocar física): constructor enchufa
+  el puente + getter `window.__PP_AVATAR_GLB` (patrón __PP_XR_HZ);
+  `_avatarTick` gana secciones 9 (identidad → preset del módulo) y 10
+  (ctx preasignado: DIMS reales, sideSign −1, muñeca = AGARRE de la
+  pala −0.1303 m por el eje de hoja, mirada a la bola viva, fases
+  prepare/swing/follow por vel.z ±0.35, tipo por velocidad 6.5/2.2,
+  isBackhand por _avFH, hmdHeightM del peer online fresco) y la
+  sustitución condicional del procedural (sólo cuando el GLB cargó
+  entero). La pala REAL sigue siendo la de siempre: el módulo alcanza
+  su agarre, no la reparenta. Duck-typing en la orientación MUNDO de
+  la pala para no romper los mocks planos de los arneses.
+- **EMPAQUETADO**: build_game MODS_FICHEROS + build_zip (hashes
+  VERSION.txt) + sw.js SHELL precachean avatar_ik.js y el GLB; SITE_PATHS
+  ya llevaba public/assets y public/modules enteros.
+- **ARNÉS scripts/test_avt2.mjs (75/0, --expose-gc, patrón r130)**:
+  IK exacta 1e-9 en 400 objetivos + plano del polo + clamps 0.975/
+  |L1−L2|+8mm + degenerado + determinismo · cero-alloc 12 lotes · bind
+  REAL del GLB (14 huesos, fundido alfa con cacheKey, escala 1.2204/
+  0.5796, mounts, zurdo) · update REAL 300 frames extremos (margen
+  mesa, lateral, superficie, guardia clampeada, respiración, mirada τ85)
+  · c12 REAL (puente con/sin módulo, sustitución, ctx agarre −0.1303,
+  fases/tipos/isBackhand, hmdHeightM, identidades clown/wizard-zurdo/
+  desconocido, hall-train-dobles ocultan, cero-alloc del tick) ·
+  estructural (puente perezoso, 05a/05b/build/zip/sw, sello MOD90 en
+  800 B, código del dueño íntegro, GLB magic glTF).
+- **VERIFICADO**: avt2 75/0 · avt1 60/0 · mod90 45/0 · fisica 12/0
+  HASHES IDÉNTICOS · c05 17/0 goldens intactos · ITTF 8/8 ·
+  rest_fisica 97/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 ·
+  r128 22/0 · r130 206/0 · r147 15/0 · r148 15/0 · r149 14/0 ·
+  qa_version 31/31 (:3000 byte-exacto) · novedades 9 tarjetas
+  (probe_novedades TODO OK) · qa_rendimiento 16/16 con arranque vivo
+  (3.10.0-AVT2) · probe_avt2_r201 TODO OK (GLB bindeado en el navegador,
+  0 excepciones JS reales — artefactos de red idénticos en main limpio) ·
+  golden b2998242eb3c43db (2,615,723 B, +9,076 B sobre AVT1).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main (modificación
+  paralela del otro agente) y SIN deploy: producción sigue en el corte
+  anterior. El dueño revisa los dos fixes marcados del módulo antes de
+  la mezcla.

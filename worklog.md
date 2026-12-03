@@ -12531,3 +12531,99 @@ Work Log:
   módulo nuevo) · probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK
   · r130 sin fallos en la pasada completa (ver log del commit).
 - Trabajo en RAMA `avt2-fase201`, SIN mezclar a main y SIN deploy.
+
+## 104 · AVT2 · 2026-12-03 — CORRECCIÓN DEFINITIVA (c12 · 5 órdenes literales
+### del dueño): frente NATIVO a +Z verificado EN ESCENA con renders · sin −π ni espejo · columna/cabeza en espacio de root · polos de codo con signo real medido · pala EN la mano · 5 asserts duros · RAMA avt2-fase201 SIN MEZCLAR
+
+Work Log:
+- **DIAGNÓSTICO DEL ERROR DE §103**: la detección por votos votaba −Z
+  CONTAMINADA (la coleta dominaba la banda del cráneo y los brazos caían
+  dentro de la banda del pecho) y el −π aplicado al modelHolder ponia al
+  rival DE ESPALDAS (espalda azul lisa y glúteos hacia la mesa, cabeza
+  girada 180°, brazo desnudo doblado tras el glúteo y la pala suelta).
+  VERIFICACIÓN DEFINITIVA EN ESCENA (renders three.js del GLB real desde
+  +Z/−Z/lateral con Playwright + swiftshader): la malla mira a **+Z** —
+  cara, cuello en V, franjas celestes/blancas, logo blanco en el pectoral
+  izquierdo y manguito negro en el brazo IZQUIERDO visibles de frente.
+- **ORDEN 1 · FRENTE**: `detectarFrenteYBounds` (votos) y el yaw de
+  corrección **ELIMINADOS**; `facingYawRad` fuera de los presets;
+  `modelHolder.rotation.set(0, 0, 0)` SIEMPRE (sólo queda
+  `medirBoundsMalla` para la escala data-driven). `mixamorig:Hips` trae
+  −90° en Y ([0, −0.7071, 0, 0.7071], medido) → RightShoulder/RightArm en
+  **−X** (brazo derecho DESNUDO, izquierda de pantalla de frente) y
+  LeftShoulder/LeftArm en **+X** (MANGUITO, derecha): el rig NO viene
+  espejado → cadenas POR NOMBRE (diestro → Right* · zurdo → Left* ·
+  wizard al brazo del manguito), sin mapa por lado visual. root: side −1
+  → (0,0,0) mira a +Z (mesa/jugador) · side +1 → (0, π, 0).
+- **ORDEN 2 · COLUMNA Y CABEZA EN ESPACIO DE ROOT**: nuevo helper sin
+  allocations `applyWorldDeltaFromRest(bone, restQuat, qDeltaWorld)`
+  (parent⁻¹ ⊗ delta ⊗ parent ⊗ rest — desde la pose BIND, sin leer la
+  pose actual). Fuera `rotateX/rotateY` locales y el `_axisZ` del hueso
+  (PROHIBIDOS: los ejes locales de Mixamo van girados −90° por el Hips).
+  · Columna: qDeltaRoot = Euler(pitch, yaw, 0, 'YXZ') en el espacio de
+  root, a mundo por CONJUGACIÓN con el quaternion MUNDO del root,
+  repartido 30 % Spine / 35 % Spine1 / 35 % Spine2, clamps
+  pitch [0.05, 0.28] · yaw [−0.45, 0.45] (domSign = signo REAL del
+  hombro dominante: −1 diestro). · Cabeza: lookTarget/headPos a
+  root-local, safeDz = max(0.15, dz) (jamás mira atrás), yaw ±0.58 ·
+  pitch −0.32/+0.28, delta a mundo, slerp τ 0.085 s, reparto
+  75 % Head / 25 % Neck — el «Exorcista» es imposible (peor
+  dot(torso, cabeza) medido: 0.905).
+- **ORDEN 3 · BRAZOS DELANTE + POLOS CON SIGNO REAL**: los signos se
+  MIDEN en root-local en bind sobre el hueso ARM (domSideX/offSideX,
+  re-medidos al cambiar la escala). Polos del codo en espacio de root:
+  derecha (0.38·domSideX, −0.78, −0.45) — codo bajo y a su costado ·
+  revés (0.65·domSideX, +0.18, −0.20) — codo abierto · brazo libre
+  (0.65·offSideX, −0.72, −0.25) · guardia del libre en root-local
+  (0.22·offSideX, tableTopY+0.16, 0.28) — SIEMPRE delante
+  (localZ ≥ +0.20). Clamps anti-brazo-en-la-espalda ANTES de resolver:
+  mano dominante localZ ≥ −0.08 (nunca tras la espalda) y worldY ≥
+  tableTopY+0.045. IK analítica cerrada + aimBoneFromRest intactos.
+- **ORDEN 4 · PALA EN MANO**: la cadera sigue al AGARRE (lateral: el
+  hombro dominante busca quedar bajo la empuñadura; profundidad: base
+  del preset ≥ 0.25 + paso atrás ante bola profunda + PERSECUCIÓN de
+  alcance si el agarre sale del radio 0.975·(L1+L2)) con MARGEN DURO
+  ≥ 0.22 m tras el borde (jamás invade el tablero). La mano dominante
+  se alinea con la orientación del mango vía applyWorldDeltaFromRest
+  con el delta TOPADO a ~90° (MAX_MUNECA — la muñeca jamás se retuerce
+  180°). ctx.targetHandWorld sigue siendo el AGARRE real de c12
+  (−0.1303 m por el eje de hoja) y la pala permanece 100 % visible en
+  su pose física. Medido EN VIVO: la mano cae a 0.0 mm del agarre.
+- **ORDEN 5 · 5 ASSERTS DUROS** (test_avt2 95/0 + probe_avt2_escena en
+  vivo, FALLAN el arnés si no se cumplen): 1 · holder.y=0 en todos los
+  frames y frente REAL del busto (diferencia de mitades de la banda del
+  pecho, sólo torso) dot → mesa > 0.85 (medido 0.9965); 2 · bind sin
+  espejar: RightArm.x −0.1502 < −0.10 · LeftArm.x +0.1645 > +0.10;
+  3 · anti-Exorcista: peor dot(torsoFrontW, headFrontW) = 0.905 > 0.78
+  en TODOS los frames de rally y saque (540 frames simulados + 34 vivos);
+  4 · manos delante en root-local: peor libre.z 0.212 ≥ 0.12 · peor
+  dom.z −0.080 ≥ −0.10; 5 · pala visible SIEMPRE y
+  dist(manoDom, AGARRE) = 0.0 mm < 50 mm en todos los frames.
+- **CAPTURAS NUEVAS REVISADAS A OJO** (avt2_partida_saque/rally/
+  primerplano): el rival se ve DE FRENTE — cuello en V con franjas
+  blancas/celestes y logo en el pecho, manguito negro a la derecha de
+  la imagen (brazo libre en guardia) y brazo desnudo a la izquierda
+  sujetando la pala roja delante del cuerpo. El «espalda azul lisa y
+  glúteos» de §103 ha desaparecido.
+- **ARNÉS test_avt2.mjs (83 → 95 checks)**: asserts 1-5 del dueño ·
+  facing con signos reales · cadenas por nombre (diestro/zurdo) ·
+  margen duro 0.22 (ORDEN 4) con base del preset ≥ 0.25 · ORDEN 2
+  medido en delta MUNDO de Spine2 (yaw −18.5° · pitch 9.7° en prepare) ·
+  estructural: sin facingYawRad/detectarFrenteYBounds/rigEspejado,
+  sin rotateX locales ni _axisZ, applyWorldDeltaFromRest +
+  medirBoundsMalla presentes. `probe_avt2_facing.mjs` v2 (9/0): Hips −90°
+  medido, hombros nativos, frente de malla honesto, cadenas por nombre,
+  bounds intactos. `probe_avt2_brazos`: mano dominante EXACTA en el
+  agarre (0.126/1.006/−3.42 = agarre) en los 4 muestreos vivos.
+- **game.html NO cambia** (módulo fuera del monolito): golden
+  `a8606c88` y VERSION.json INTACTOS, build_game BYTE-EXACTO
+  (2,615,345 B), public/modules/ sincronizado.
+- **VERIFICADO (batería completa en verde)**: avt2 **95/0** · avt1 60/0 ·
+  mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 ·
+  rest_fisica 97/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 ·
+  r128 22/0 · r130 206/0 · r147 20/0 · r148 15/0 · r149 14/0 ·
+  qa_version 31/31 (CPP_RAIZ al repo) · qa_rendimiento 16/16 ·
+  probe_avt2_r201 TODO OK (0 pageerrors, sin 4xx del juego) ·
+  probe_avt2_facing 9/0 · probe_avt2_escena TODO OK (5 asserts duros en
+  partida real + 0 pageerrors).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main y SIN deploy.

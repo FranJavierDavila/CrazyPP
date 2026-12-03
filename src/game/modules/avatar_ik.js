@@ -4,48 +4,77 @@
  * monolito lo consume por globalThis.PP_AVIK, patrón PP_PHYS/PP_AUDIO)
  * =====================================================================
  * Módulo del DUEÑO (espec literal, Bloque C · AVT2): carga el GLB de
- * Tripo (rig Mixamo), resuelve IK analítica CERRADA de 2 huesos sobre
- * los huesos REALES mixamorig:RightArm → mixamorig:RightForeArm →
- * mixamorig:RightHand (o los izquierdos si el preset es zurdo) y aplica
- * biomecánica orgánica por fases de golpeo, garantizando CERO
- * allocations por frame y margen estricto tras la mesa (≥ 0,25 m por
- * detrás de su borde, sin invadir jamás el tablero).
+ * Tripo (rig Mixamo) y resuelve IK analítica CERRADA de 2 huesos sobre
+ * los huesos REALES mixamorig, garantizando CERO allocations por frame
+ * y margen estricto tras la mesa (≥ 0,25 m por detrás de su borde, sin
+ * invadir jamás el tablero).
  *
- * REVISIÓN del dueño (fase 201 · frente / brazo / encuadre) — 3 fixes:
- *  1 · FRENTE HACIA LA MESA: el GLB real de Tripo («Basico_Male») NO
- *      mira a +Z como decía el JSON — VERIFICADO EN ESCENA (probe +
- *      capturas): la malla visible mira a −Z y el rig viene ESPEJADO
- *      (los hombros Left/Right están intercambiados respecto al cuerpo
- *      visible; el cross de hombros dice +Z y MIENTE). bindGlbAvatar
- *      detecta el frente real muestreando la SkinnedMesh CON skinning
- *      (bandas cara/boca/pecho: densidad + extremo sobre el eje delgado
- *      del busto) y aplica la corrección de yaw en modelHolder, de modo
- *      que el pecho, la visera y el frente del torso miran SIEMPRE a la
- *      mesa y al jugador (root rota por lado; holder corrige el GLB).
- *      El rig espejado se compensa al elegir cadena: el mapa L/R se
- *      resuelve por lado VISUAL del hombro en el frame ya corregido.
- *  2 · CINEMÁTICA DEL BRAZO SIN TORSIÓN NI PLIEGUE HACIA ATRÁS: en vez
- *      de rotaciones acumuladas en mundo que retorcían el bind pose de
- *      Mixamo (cada frame partía de la pose del frame ANTERIOR y el
- *      arco más corto de setFromUnitVectors arrastraba el roll), el
- *      aiming es REST-RELATIVO: aimBoneFromRest reconstruye cada frame
- *      la orientación desde la pose bind (dirección rest del hueso bajo
- *      el parent actual → delta → deseado), de modo que NUNCA hereda
- *      torsión previa (el alias del _vElbowW viejo queda estructural-
- *      mente imposible: no se lee la pose actual). El vector hombro→
- *      muñeca se resuelve con la IK analítica cerrada en mundo y el
- *      POLO del codo se define en ESPACIO DEL TORSO (root ya orientado
- *      a la mesa): abajo/afuera con el signo del hombro VISUAL de la
- *      cadena — derecha: codo bajo y al costado · revés: codo abierto y
- *      alto — con límite de alcance (0.975·(L1+L2), colapso |L1−L2|+8mm)
- *      y límite por encima de tableTopY (muñeca siempre sobre la
- *      superficie; codo también si su proyección cae sobre la mesa).
- *  3 · ESCALA Y ENCUADRE data-driven: la altura/offset del holder ya no
- *      asume malla y∈[0,1] — se MIDEN los bounds reales de la malla
- *      skinneada en bind y la escala coloca el corte del muslo a
- *      h·0.322 y la coronilla EXACTAMENTE a h (1.80 m de referencia en
- *      IA), siempre detrás de su extremo de mesa con el margen del dueño
- *      (stanceBackOffsetM ≥ 0.25) y de frente (fix 1).
+ * CORRECCIÓN DEFINITIVA (fase 201 · c12 — 5 órdenes literales del dueño,
+ * tras verificar EN ESCENA el GLB real «Basico_Male.glb» con renders
+ * three.js + bandas de textura):
+ *
+ *  ORDEN 1 · FRENTE NATIVO A +Z, SIN ESPEJO, SIN CORRECCIÓN DE YAW:
+ *      en pose bind la malla YA mira a +Z (cara, cuello en V, franjas
+ *      celestes/blancas, logo blanco en el pectoral izquierdo y manguito
+ *      negro en el brazo izquierdo — verificado en renders reales). El
+ *      antiguo detector de frente por votos (contaminado por la coleta
+ *      y por los brazos dentro de las bandas) y su giro de −π SE
+ *      ELIMINAN: eran los causantes de que el rival saliera DE ESPALDAS
+ *      a la mesa. mixamorig:Hips trae −90° en Y
+ *      ([0, −0.7071, 0, 0.7071]) y por eso RightShoulder cae en −X
+ *      (brazo derecho DESNUDO, izquierda de pantalla visto de frente) y
+ *      LeftShoulder en +X (brazo izquierdo CON MANGUITO, derecha de
+ *      pantalla): el rig NO viene espejado — las cadenas van POR NOMBRE.
+ *      Diestro → mixamorig:Right{Shoulder,Arm,ForeArm,Hand} (desnudo);
+ *      zurdo → mixamorig:Left{...} (manguito). root mira a la mesa:
+ *      sideSign −1 (extremo lejano) → rotation.y = 0 · sideSign +1 → π.
+ *      modelHolder queda a rotation (0, 0, 0) SIEMPRE.
+ *
+ *  ORDEN 2 · COLUMNA Y CABEZA EN ESPACIO DE ROOT (NUNCA rotateX ni ejes
+ *      locales del hueso — con el Hips a −90° los ejes locales +X/+Z de
+ *      Spine/Neck/Head NO son los frontales de la sala): helper sin
+ *      allocations applyWorldDeltaFromRest(bone, restQuat, qDeltaWorld)
+ *      que aplica un delta de MUNDO sobre la pose bind (parent⁻¹ ⊗
+ *      delta ⊗ parent ⊗ rest — sin leer la pose actual, sin acumular).
+ *      · Columna: qDeltaRoot = Euler(pitch, yaw, 0, 'YXZ') en el espacio
+ *        de root (pitch>0 inclina el pecho hacia +Z/mesa · yaw gira en
+ *        derecha/revés), convertido a mundo por conjugación con el
+ *        quaternion MUNDO del root, repartido 30 % Spine / 35 % Spine1 /
+ *        35 % Spine2, clamp pitch [0.05, 0.28] · yaw [−0.45, 0.45].
+ *      · Cabeza: lookTarget y headPos a espacio local de root, ángulos
+ *        respecto al frente +Z de root con clamps anatómicos estrictos
+ *        (safeDz = max(0.15, dz) — jamás mira hacia atrás · yaw ±0.58 ·
+ *        pitch −0.32/+0.28), delta a mundo, slerp τ ≈ 0.085 s, reparto
+ *        75 % Head / 25 % Neck (anti-«Exorcista»: la cabeza nunca gira
+ *        más de ~33° sobre el torso).
+ *
+ *  ORDEN 3 · BRAZOS SIEMPRE DELANTE Y POLOS CON SIGNO REAL MEDIDO:
+ *      en bind se MIDEN en espacio local de root los signos reales de
+ *      cada hombro (domSideX = −1 diestro · +1 zurdo · offSideX el
+ *      contrario). Polos del codo en espacio de root (a mundo con el
+ *      quaternion del root, normalizados): derecha (0.38·domSideX,
+ *      −0.78, −0.45) — codo bajo y fuera de su costado · revés
+ *      (0.65·domSideX, +0.18, −0.20) — codo abierto · brazo libre
+ *      (0.65·offSideX, −0.72, −0.25). Clamps anti-brazo-en-la-espalda
+ *      en espacio local de root ANTES de resolver: mano dominante
+ *      localZ ≥ −0.08 (nunca detrás de la espalda) y worldY ≥
+ *      tableTopY + 0.045; mano libre en guardia (0.22·offSideX,
+ *      tableTopY + 0.16, 0.28) — siempre localZ ≥ +0.20 delante.
+ *
+ *  ORDEN 4 · PALA EN MANO: ctx.targetHandWorld es el AGARRE (centro del
+ *      mango) de la pala rival en mundo (el puente de c12 ya lo aporta;
+ *      la pala permanece 100 % visible en su pose física). Footwork: el
+ *      hombro dominante busca quedar bajo el agarre (lateral siempre) y,
+ *      si el objetivo sale del alcance 0.975·(L1+L2), la cadera lo
+ *      persigue (lateral + profundidad) con MARGEN DURO ≥ 0.22 m tras
+ *      el borde — el brazo alcanza la empuñadura sin atravesar el
+ *      tablero. La mano dominante se alinea con la orientación del
+ *      mango vía applyWorldDeltaFromRest con el delta TOPADO a ~90°
+ *      (la muñeca jamás se retuerce 180°).
+ *
+ *  (La escala/encuadre data-driven de la revisión anterior se conserva:
+ *  bounds REALES de la malla skinneada → corte del muslo a h·0.322 y
+ *  coronilla EXACTA a h ≈ 1.80 m, siempre tras su extremo de mesa.)
  *
  * Integración MOD90 (v3.10.0-AVT2): se carga en 05a_modules.html como
  * los tres motores de MOD90 y el monolito lo consume SOLO por
@@ -53,11 +82,8 @@
  * estático del monolito: si el módulo o el GLB faltan, el rival
  * procedural de AVT1 sigue mandando (degradación elegante).
  * El GLB vive en assets/avatares/basico.glb — ES EL GLB REAL del dueño
- * (Tripo «Basico_Male»: rig mixamorig 65 huesos, malla de medio cuerpo,
- * 1 material, sin animaciones). El generador scripts/gen_avatar_glb_avt2.mjs
- * queda como respaldo regenerable del placeholder si algún día hiciera
- * falta un GLB de prueba.
- * ===================================================================== */
+ * (Tripo «Basico_Male»: rig mixamorig 65 huesos, 1 material, sin
+ * animaciones). ===================================================================== */
 
 /**
  * src/game/modules/avatar_ik.js
@@ -75,10 +101,6 @@ export const AVATAR_PRESETS = {
     accentHex: 0x38bdf8,
     stanceBackOffsetM: 0.28,
     aggression: 0.55,
-    /* fase 201 · override manual del yaw de frente (rad). null = AUTO
-     * (detección por malla en bind). Un GLB futuro con frente raro se
-     * corrige poniendo aquí su yaw — sin tocar código. */
-    facingYawRad: null,
   },
   clown: {
     id: 'clown',
@@ -89,7 +111,6 @@ export const AVATAR_PRESETS = {
     accentHex: 0xf43f5e,
     stanceBackOffsetM: 0.26,
     aggression: 0.72,
-    facingYawRad: null,
   },
   wizard: {
     id: 'wizard',
@@ -100,7 +121,6 @@ export const AVATAR_PRESETS = {
     accentHex: 0x8b5cf6,
     stanceBackOffsetM: 0.32,
     aggression: 0.48,
-    facingYawRad: null,
   },
   outlaw: {
     id: 'outlaw',
@@ -111,7 +131,6 @@ export const AVATAR_PRESETS = {
     accentHex: 0xf59e0b,
     stanceBackOffsetM: 0.25,
     aggression: 0.85,
-    facingYawRad: null,
   },
   zombie: {
     id: 'zombie',
@@ -122,7 +141,6 @@ export const AVATAR_PRESETS = {
     accentHex: 0x10b981,
     stanceBackOffsetM: 0.30,
     aggression: 0.62,
-    facingYawRad: null,
   },
 };
 
@@ -138,10 +156,10 @@ export function createSkinnedAvatarSystem(THREE) {
   const _vPoleOrthoW = new THREE.Vector3();
   const _vLookTargetW = new THREE.Vector3();
   const _vHeadPosW = new THREE.Vector3();
-  const _vHeadFwdW = new THREE.Vector3();
   const _vLocalTmp = new THREE.Vector3();
   const _vOffTargetW = new THREE.Vector3();
   const _vOffPoleW = new THREE.Vector3();
+  const _vTmp1 = new THREE.Vector3();
   /* fase 201 · aiming rest-relativo: dirección REST del hueso en mundo */
   const _vRestDirW = new THREE.Vector3();
   const _vJointRestW = new THREE.Vector3();
@@ -158,8 +176,17 @@ export function createSkinnedAvatarSystem(THREE) {
   const _qDesiredLocal = new THREE.Quaternion();
   const _qTwist = new THREE.Quaternion();
   const _qHeadDesired = new THREE.Quaternion();
-
-  const _axisZ = new THREE.Vector3(0, 0, 1);
+  /* fase 201 · c12 · ORDEN 2/3/4: deltas en espacio de root y escalado
+   * de deltas (75/25 cabeza-cuello, tope de muñeca) — todo preasignado */
+  const _qRestW = new THREE.Quaternion();
+  const _qRestInvW = new THREE.Quaternion();
+  const _qDesiredWorldW = new THREE.Quaternion();
+  const _qDeltaRootW = new THREE.Quaternion();
+  const _qRootW = new THREE.Quaternion();
+  const _qRootInvW = new THREE.Quaternion();
+  const _qIdW = new THREE.Quaternion(0, 0, 0, 1);
+  const _qScaleW = new THREE.Quaternion();
+  const _eulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
 
   /**
    * Resuelve IK analítico de 2 huesos en coordenadas de mundo.
@@ -208,6 +235,31 @@ export function createSkinnedAvatarSystem(THREE) {
       .addScaledVector(_vPoleOrthoW, lenA * sinA);
   }
 
+
+  /* ===================================================================
+   * AVT2 fase 201 · ORDEN 2 del dueño · helper SIN allocations
+   * -------------------------------------------------------------------
+   * Aplica un delta de rotación dado en MUNDO sobre la pose BIND del
+   * hueso (NUNCA sobre la pose actual — no acumula, no retuerce):
+   *   1 · bone.parent.getWorldQuaternion(_qParentW)
+   *   2 · _qRestW    = parentW ⊗ restQuat          (rest de hoy en mundo)
+   *   3 · _qDesiredW = qDeltaWorld ⊗ _qRestW       (rest girado en mundo)
+   *   4 · _qParentInvW = parentW⁻¹
+   *   5 · bone.quaternion = parentInvW ⊗ _qDesiredW
+   * Con el Hips de Mixamo a −90° en Y, los ejes locales de los huesos
+   * NO son los frontales de la sala: PROHIBIDO rotateX/rotateY locales
+   * o construir deltas con ejes de hueso — el delta SIEMPRE se define
+   * en el espacio de root (ya orientado a la mesa) y se convierte a
+   * mundo antes de entrar aquí.
+   * =================================================================== */
+  function applyWorldDeltaFromRest(bone, restQuat, qDeltaWorld) {
+    if (!bone || !bone.parent || !restQuat || !qDeltaWorld) return;
+    bone.parent.getWorldQuaternion(_qParentW);
+    _qRestW.multiplyQuaternions(_qParentW, restQuat);
+    _qDesiredWorldW.multiplyQuaternions(qDeltaWorld, _qRestW);
+    _qParentInvW.copy(_qParentW).invert();
+    bone.quaternion.multiplyQuaternions(_qParentInvW, _qDesiredWorldW);
+  }
 
   /**
    * Aplica degradado alpha suave en la base inferior del medio cuerpo (y < 0.14 en malla Tripo).
@@ -259,6 +311,15 @@ export function createSkinnedAvatarSystem(THREE) {
     modelHolder.add(gltfScene);
     root.add(modelHolder);
 
+    /* ORDEN 1 · el GLB real del dueño («Basico_Male.glb») mira a +Z en
+     * pose bind — VERIFICADO EN ESCENA (renders three.js + textura:
+     * cara, cuello en V, franjas, logo en el pectoral izquierdo y
+     * manguito en el brazo izquierdo). Ni detección de frente por votos
+     * (contaminada por la coleta y los brazos) ni corrección de yaw
+     * (el −π antiguo era LO QUE PONÍA AL RIVAL DE ESPALDAS): holder a
+     * IDENTIDAD, siempre. */
+    modelHolder.rotation.set(0, 0, 0);
+
     // Indexar huesos Mixamo y mallas
     const bones = {};
     const materials = [];
@@ -289,15 +350,12 @@ export function createSkinnedAvatarSystem(THREE) {
       restQuats[k] = bones[k].quaternion.clone();
     });
 
-    /* fase 201 · datos de aiming REST-RELATIVO por hueso, capturados en
-     * bind CON MATRICES COMPLETAS (a prueba del rig ESPEJADO de Tripo:
-     * reconstruir direcciones con quaterniones descompuestos invierte el
-     * eje cuando hay espejo en la cadena). Para cada hueso de brazo se
-     * guarda: matriz mundo del hueso en bind, matriz mundo inversa de su
-     * parent en bind, y el offset hueso→hijo en el frame LOCAL del hueso
-     * (medido por matrices, no por node.position de padres distintos).
-     * Capturado ANTES de la corrección de frente y de la escala (holder
-     * a identidad) — los deltas de parent se las llevan solos. */
+    /* datos de aiming REST-RELATIVO por hueso, capturados en bind CON
+     * MATRICES COMPLETAS. Para cada hueso de brazo se guarda: matriz
+     * mundo del hueso en bind, matriz mundo inversa de su parent en
+     * bind, y el offset hueso→hijo en el frame LOCAL del hueso. Los
+     * deltas de parent (matrices hoy ⊗ bind⁻¹) se llevan solos la
+     * rotación del holder/root — capturado con holder a identidad. */
     const aimRest = {};
     {
       root.updateMatrixWorld(true);
@@ -327,22 +385,11 @@ export function createSkinnedAvatarSystem(THREE) {
 
     /* ===================================================================
      * AVT2 fase 201 · AIMING REST-RELATIVO (sin torsión acumulada)
-     * -------------------------------------------------------------------
      * Orienta `bone` para que su dirección REST (hueso→hijo medida en la
      * pose bind) apunte hacia `desiredChildPosW`, reconstruida CADA frame
-     * desde la pose bind bajo el parent ACTUAL — nunca desde la orientación
-     * del frame anterior. Así el «arco más corto» de setFromUnitVectors no
-     * arrastra roll acumulado (el twist del bind pose de Mixamo no se
-     * retuerce frame a frame) y el alias del antiguo aimBoneAlongWorld
-     * (leer la pose ACTUAL en el mismo temporal que el deseado) queda
-     * estructuralmente imposible: aquí no se lee la pose actual. Vive en
-     * el closure del bind (aimRest por GLB — varios avatares pueden
-     * bindearse del mismo sistema); los temporales son de sistema.
-     * El espejo del rig se maneja con MATRICES COMPLETAS: el delta del
-     * parent (matriz hoy ⊗ matriz bind⁻¹) cancela el espejo/escala
-     * constante de la cadena y queda en rotación pura.
-     * `rollRad` aplica la pronación/twist VOLUNTARIA alrededor del eje
-     * deseado, sobre la base estable de la pose rest.
+     * desde la pose bind bajo el parent ACTUAL — nunca desde la
+     * orientación del frame anterior. Cero torsión, alias estructural-
+     * mente imposible. `rollRad` aplica pronación/twist VOLUNTARIA.
      * =================================================================== */
     function aimBoneFromRest(bone, childBone, desiredChildPosW, rollRad = 0) {
       const rest = aimRest[bone.name];
@@ -350,14 +397,13 @@ export function createSkinnedAvatarSystem(THREE) {
 
       bone.parent.updateWorldMatrix(true, false);
 
-      // 1 · delta del parent desde bind (rotación pura: espejo/escala se
-      //     cancelan al multiplicar por la inversa de la matriz de bind)
+      // 1 · delta del parent desde bind (rotación pura)
       _mParentDelta.copy(bone.parent.matrixWorld).multiply(rest.mBindParentInv);
 
       // 2 · matriz mundo REST del hueso HOY (si volviera a su pose bind)
       _mRestNow.copy(_mParentDelta).multiply(rest.mBindBone);
 
-      // 3 · dirección REST hueso→hijo en mundo HOY (rest dir local ⊗ matriz)
+      // 3 · dirección REST hueso→hijo en mundo HOY
       _vRestDirW.copy(rest.dChildLocal).applyMatrix4(_mRestNow);
       const me = _mRestNow.elements;
       _vRestDirW.x -= me[12]; _vRestDirW.y -= me[13]; _vRestDirW.z -= me[14];
@@ -376,9 +422,7 @@ export function createSkinnedAvatarSystem(THREE) {
         _qDeltaW.premultiply(_qTwist);
       }
 
-      // 6 · matriz mundo deseada = Rot(delta) ⊗ matriz rest de hoy;
-      //     local = parent⁻¹ ⊗ deseada → quat (escala local positiva:
-      //     decompose limpio; la escala uniforme del holder se cancela)
+      // 6 · matriz mundo deseada = Rot(delta) ⊗ matriz rest de hoy
       _mRot.makeRotationFromQuaternion(_qDeltaW);
       _mDesired.copy(_mRot).multiply(_mRestNow);
       _mLocal.copy(bone.parent.matrixWorld).invert().multiply(_mDesired);
@@ -387,26 +431,13 @@ export function createSkinnedAvatarSystem(THREE) {
       bone.updateMatrixWorld(true);
     }
 
-    /* =================================================================
-     * fase 201 · FIX 1 · FRENTE REAL EN ESCENA + FIX 3 · BOUNDS REALES
-     * -----------------------------------------------------------------
-     * Se muestrea la SkinnedMesh CON skinning (getVertexPosition +
-     * localToWorld) en bind pose y a escala 1 del holder — la geometría
-     * VISIBLE, no los joints (el rig de Tripo viene espejado: el cross
-     * de hombros dice +Z y miente). El frente del busto vive en el eje
-     * DELGADO (profundidad); se vota con 3 bandas anatómicas (cara,
-     * boca, pecho — NUNCA la mitad superior del cráneo, que la coleta
-     * contamina) por densidad de vértices y extremo de proyección:
-     * verificado contra las capturas reales (verdad = −Z para este GLB).
-     * Devuelve también los bounds Y nativos para la escala data-driven.
-     * ================================================================= */
+    /* ORDEN 1 · FRENTE FIJO A +Z (sin detección) + BOUNDS para la escala:
+     * sólo se MIDEN los bounds Y reales de la malla skinneada en bind
+     * (escala data-driven de la revisión anterior — se conserva). */
     let meshNatMinY = 0;      // fallback malla y∈[0,1]
     let meshNatMaxY = 1;
-    let frenteEjeMedido = '+Z';
-    let frenteYawCorreccion = 0;
-    let frenteMetodo = 'sin-malla';
 
-    function detectarFrenteYBounds() {
+    function medirBoundsMalla() {
       if (!skinnedMesh) return;
       const posA = skinnedMesh.geometry.attributes.position;
       if (!posA || !posA.count) return;
@@ -414,10 +445,7 @@ export function createSkinnedAvatarSystem(THREE) {
       const n = posA.count;
       const paso = n > 24000 ? Math.ceil(n / 24000) : 1;
       const tmp = new THREE.Vector3();
-      const pts = [];                       // (bind-time: 1 sola vez)
-      let minX = Infinity, maxX = -Infinity;
       let minY = Infinity, maxY = -Infinity;
-      let minZ = Infinity, maxZ = -Infinity;
       for (let i = 0; i < n; i += paso) {
         if (typeof skinnedMesh.getVertexPosition === 'function') {
           skinnedMesh.getVertexPosition(i, tmp);
@@ -425,108 +453,74 @@ export function createSkinnedAvatarSystem(THREE) {
           tmp.fromBufferAttribute(posA, i);
         }
         skinnedMesh.localToWorld(tmp);
-        pts.push(tmp.x, tmp.y, tmp.z);
-        if (tmp.x < minX) minX = tmp.x; if (tmp.x > maxX) maxX = tmp.x;
-        if (tmp.y < minY) minY = tmp.y; if (tmp.y > maxY) maxY = tmp.y;
-        if (tmp.z < minZ) minZ = tmp.z; if (tmp.z > maxZ) maxZ = tmp.z;
+        if (tmp.y < minY) minY = tmp.y;
+        if (tmp.y > maxY) maxY = tmp.y;
       }
       if (!(maxY > minY)) return;
       meshNatMinY = minY;
       meshNatMaxY = maxY;
-      frenteMetodo = 'malla';
-
-      // bandas por altura NATIVA (holder aún a escala 1, root en identidad)
-      const neck = bones['mixamorig:Neck'];
-      const head = bones['mixamorig:Head'];
-      const sp2 = bones['mixamorig:Spine2'];
-      if (!neck || !head || !sp2) return;
-      const pTmp = new THREE.Vector3();
-      neck.getWorldPosition(pTmp);
-      const yN = pTmp.y;
-      head.getWorldPosition(pTmp);
-      const yH = pTmp.y;
-      sp2.getWorldPosition(pTmp);
-      const yS = pTmp.y;
-
-      function votarBanda(y0, y1, ejeX) {
-        let nPos = 0, nNeg = 0, ePos = -Infinity, eNeg = Infinity;
-        for (let i = 1; i < pts.length; i += 3) {
-          const y = pts[i];
-          if (y < y0 || y > y1) continue;
-          const d = ejeX ? pts[i - 1] : pts[i + 1];
-          if (d >= 0) { nPos++; if (d > ePos) ePos = d; }
-          else { nNeg++; if (d < eNeg) eNeg = d; }
-        }
-        if (nPos + nNeg < 8) return 0;
-        let v = 0;
-        const total = nPos + nNeg;
-        if (Math.abs(nPos - nNeg) / total > 0.05) v += nPos > nNeg ? 1 : -1;
-        if (Math.abs(Math.abs(ePos) - Math.abs(eNeg)) > 1e-4) {
-          v += Math.abs(ePos) > Math.abs(eNeg) ? 1 : -1;
-        }
-        return v;
-      }
-
-      // el frente vive en el eje delgado del busto (profundidad)
-      const ejeX = (maxX - minX) < (maxZ - minZ);
-      const votos =
-        votarBanda(yH - 0.045, yN + (maxY - yN) * 0.35, ejeX) +   // cara/ojos
-        votarBanda(yN - 0.05, yN + 0.03, ejeX) +                  // boca
-        votarBanda(yS + 0.02, yN - 0.02, ejeX);                   // pecho
-      const signo = votos === 0 ? 1 : (votos > 0 ? 1 : -1);
-      const fx = ejeX ? signo : 0;
-      const fz = ejeX ? 0 : signo;
-      frenteEjeMedido = (fx === 0 ? (fz > 0 ? '+Z' : '−Z') : (fx > 0 ? '+X' : '−X'));
-
-      // corrección: rotar el holder para que el frente medido pase a +Z
-      let yaw = Math.atan2(-fx, fz);
-      if (Math.abs(yaw) < 1e-4) yaw = 0;
-      frenteYawCorreccion = yaw;
-      // override manual del preset (GLB futuro con frente raro)
-      if (typeof preset.facingYawRad === 'number') {
-        frenteYawCorreccion = preset.facingYawRad;
-        frenteMetodo = 'preset';
-      }
-      modelHolder.rotation.y = frenteYawCorreccion;
     }
 
-    detectarFrenteYBounds();
+    medirBoundsMalla();
 
-    // Lado VISUAL de cada cadena en el frame YA corregido (root en
-    // identidad, +X = izquierda del personaje mirando a +Z). El GLB de
-    // Tripo viene ESPEJADO: los nombres Left/Right están intercambiados
-    // respecto a la malla visible — se compensa aquí, no a mano.
-    const sideX = { Right: -1, Left: 1 };
-    let cadenaDomNombre = '';
-    let cadenaOffNombre = '';
-    function refrescaNombresCadenas() {
+    /* ===================================================================
+     * ORDEN 1 · CADENAS POR NOMBRE (el rig NO viene espejado):
+     * diestro → mixamorig:Right{Shoulder,Arm,ForeArm,Hand} (brazo
+     * desnudo, cae en −X por el Hips a −90° Y) · zurdo → Left{...}
+     * (manguito, en +X). Los SIGNOS REALES se miden en espacio local de
+     * root en bind (root en identidad): domSideX = sign(hombro dom),
+     * offSideX = sign(hombro libre) — los usan los polos del codo y la
+     * guardia (ORDEN 3). El harness bloquea cualquier GLB que viniera
+     * con los hombros al revés (assert RightArm.x < −0.10).
+     * =================================================================== */
+    let handedness = preset.handedness === 'left' ? 'left' : 'right';
+    let domSideX = -1;
+    let offSideX = 1;
+    const domShoulderLocal = new THREE.Vector3(0, 1.37, 0);  // se mide en bind
+    const offShoulderLocal = new THREE.Vector3(0, 1.37, 0);
+
+    function getArmChain(isDom) {
+      // diestro: dom = Right · zurdo: dom = Left
+      const useLeft = handedness === 'left' ? isDom : !isDom;
+      const p = useLeft ? 'Left' : 'Right';
+      return {
+        // signo REAL medido en root-local en bind (ORDEN 3): el de la
+        // cadena dominante es domSideX; el de la libre, offSideX
+        sideX: isDom ? domSideX : offSideX,
+        shoulder: bones[`mixamorig:${p}Shoulder`],
+        arm: bones[`mixamorig:${p}Arm`],
+        foreArm: bones[`mixamorig:${p}ForeArm`],
+        hand: bones[`mixamorig:${p}Hand`],
+      };
+    }
+
+    /* ORDEN 1 · medición EN ESCENA de los signos reales (root-local):
+     * root en identidad en bind → posición mundo = root-local. Se mide
+     * el HUESO ARM (la articulación del hombro que usa la IK — no el
+     * stub Shoulder). Se re-mide cuando cambia la escala. */
+    function medirSignosHombros() {
+      root.updateMatrixWorld(true);
       const d = getArmChain(true);
       const o = getArmChain(false);
-      cadenaDomNombre = d.arm ? d.arm.name : '';
-      cadenaOffNombre = o.arm ? o.arm.name : '';
-    }
-    let rigEspejado = false;
-    {
-      root.updateMatrixWorld(true);
-      const pL = new THREE.Vector3();
-      const pR = new THREE.Vector3();
-      if (bones['mixamorig:LeftShoulder'] && bones['mixamorig:RightShoulder']) {
-        bones['mixamorig:LeftShoulder'].getWorldPosition(pL);
-        bones['mixamorig:RightShoulder'].getWorldPosition(pR);
-        if (Math.abs(pL.x) > 1e-6) sideX.Left = pL.x > 0 ? 1 : -1;
-        if (Math.abs(pR.x) > 1e-6) sideX.Right = pR.x > 0 ? 1 : -1;
-        // en un frame corregido mirando a +Z, el hombro IZQUIERDO debe
-        // quedar a +X; si no, el rig viene espejado
-        rigEspejado = sideX.Left < 0;
+      if (d.arm) {
+        d.arm.getWorldPosition(_vTmp1);
+        _vLocalTmp.copy(_vTmp1);
+        root.worldToLocal(_vLocalTmp);
+        domShoulderLocal.copy(_vLocalTmp);
+        if (Math.abs(_vLocalTmp.x) > 1e-6) domSideX = _vLocalTmp.x > 0 ? 1 : -1;
+      }
+      if (o.arm) {
+        o.arm.getWorldPosition(_vTmp1);
+        _vLocalTmp.copy(_vTmp1);
+        root.worldToLocal(_vLocalTmp);
+        offShoulderLocal.copy(_vLocalTmp);
+        if (Math.abs(_vLocalTmp.x) > 1e-6) offSideX = _vLocalTmp.x > 0 ? 1 : -1;
       }
     }
 
-    // Calcular escala anatómica real DATA-DRIVEN (fase 201 · FIX 3):
-    // se mide la malla real en bind (bounds nativos) y la escala coloca
-    // el corte del muslo a h·0.322 y la coronilla EXACTAMENTE a h — sin
-    // asumir y∈[0,1]. Para el GLB real del dueño (corte a 0.58 m y
-    // coronilla a 1.80 m en una persona de 1.80) el factor de altura
-    // visible sigue siendo 0.678 y el corte 0.322.
+    // Calcular escala anatómica real DATA-DRIVEN: bounds REALES de la
+    // malla skinneada en bind → corte del muslo a h·0.322 y coronilla
+    // EXACTAMENTE a h (1.80 m de referencia en IA).
     function setSubjectHeightMeters(totalHeightM) {
       const h = THREE.MathUtils.clamp(totalHeightM || 1.80, 1.35, 2.15);
       const corteY = h * 0.322;
@@ -537,31 +531,8 @@ export function createSkinnedAvatarSystem(THREE) {
     }
     setSubjectHeightMeters(preset.defaultHeightM);
 
-    // Selección de cadena por lado VISUAL (diestro / zurdo). El mapa
-    // Left/Right del rig puede venir espejado (GLB Tripo real): se elige
-    // la cadena cuyo HOMBRO cae en el lado anatómico pedido, no por nombre.
-    let handedness = preset.handedness === 'left' ? 'left' : 'right';
-    function getArmChain(isDom) {
-      const quieroX = isDom ? (handedness === 'left' ? 1 : -1)
-                            : (handedness === 'left' ? -1 : 1);
-      let useLeft;
-      if (sideX.Left === quieroX && sideX.Right !== quieroX) useLeft = true;
-      else if (sideX.Right === quieroX && sideX.Left !== quieroX) useLeft = false;
-      else useLeft = (handedness === 'left') === isDom;   // fallback por nombre
-      const p = useLeft ? 'Left' : 'Right';
-      const sx = sideX[p] || (useLeft ? 1 : -1);
-      return {
-        sideX: sx,      // +1 lado izquierdo visible · −1 lado derecho visible
-        shoulder: bones[`mixamorig:${p}Shoulder`],
-        arm: bones[`mixamorig:${p}Arm`],
-        foreArm: bones[`mixamorig:${p}ForeArm`],
-        hand: bones[`mixamorig:${p}Hand`],
-      };
-    }
-
     // Longitudes reales de húmero/antebrazo en mundo (se miden al cambiar
-    // la escala — la longitud de los huesos NO depende de la pose, así
-    // que no se re-mide cada frame: cero trabajo repetido)
+    // la escala — no se re-mide cada frame: cero trabajo repetido)
     let lensDom = { upper: 0.31, fore: 0.26 };
     let lensOff = { upper: 0.31, fore: 0.26 };
     let escalaMedida = 0;
@@ -583,9 +554,10 @@ export function createSkinnedAvatarSystem(THREE) {
       escalaMedida = modelHolder.scale.x;
       lastUpperLen = lensDom.upper;
       lastForeLen = lensDom.fore;
+      medirSignosHombros();   // re-mide offsets/signos en root-local
     }
 
-    // Ancla de pala en la mano dominante (lado VISUAL correcto) y slot en cabeza
+    // Ancla de pala en la mano dominante (cadena POR NOMBRE) y slot en cabeza
     const paddleMount = new THREE.Group();
     paddleMount.name = 'pp_avatar_paddle_mount';
     const headAccessoryMount = new THREE.Group();
@@ -594,22 +566,26 @@ export function createSkinnedAvatarSystem(THREE) {
     const domInit = getArmChain(true);
     if (domInit.hand) domInit.hand.add(paddleMount);
     if (bones['mixamorig:Head']) bones['mixamorig:Head'].add(headAccessoryMount);
+
+    let cadenaDomNombre = '';
+    let cadenaOffNombre = '';
+    function refrescaNombresCadenas() {
+      const d = getArmChain(true);
+      const o = getArmChain(false);
+      cadenaDomNombre = d.arm ? d.arm.name : '';
+      cadenaOffNombre = o.arm ? o.arm.name : '';
+    }
     refrescaNombresCadenas();
+    medirSignosHombros();
 
     // Estado interno suavizado (cero allocations en update)
-    // AVT2 · FIX del asentado inicial (revisión del dueño): la cadera nacía
-    // amortiguada en (0,0) — el centro de la MESA — y el damp exponencial la
-    // llevaba DESLIZANDO por el tablero hasta su base tras el borde (violando
-    // el «sin invadir NUNCA la mesa» durante el primer segundo). Ahora el 1.er
-    // tick ASIENTA la cadera directamente en su base (hipInit) y a partir de
-    // ahí sí amortigua: cero deslizamiento, cero allocations y el puente de
-    // c12 no necesita ningún pre-asentado artificial.
     let hipInit = false;
     let smoothHipX = 0;
     let smoothHipZ = 0;
     let smoothSpineYaw = 0;
     let smoothSpinePitch = 0.12;
-    let smoothHeadQuat = new THREE.Quaternion();
+    let smoothHeadQuat = new THREE.Quaternion();   // online: quat local del peer
+    let smoothHeadDelta = new THREE.Quaternion();  // IA: delta mundo suavizado (τ 85 ms)
     let headInit = false;
     let breathPhase = 0;
     let lastForeLen = 0.26;
@@ -641,30 +617,72 @@ export function createSkinnedAvatarSystem(THREE) {
       }
 
       const side = ctx.sideSign >= 0 ? 1 : -1;
+      const tableTopY = ctx.tableTopY ?? 0.76;
       const baseBackZ =
         ctx.tableCenterZ + side * (ctx.tableHalfLength + preset.stanceBackOffsetM);
 
-      // 1. Footwork -> Cadera: sigue lateralmente la bola/mano sin invadir jamás la mesa
-      const desiredX = THREE.MathUtils.clamp(
-        ctx.targetHandWorld ? ctx.targetHandWorld.x * 0.72 : 0,
-        -(ctx.tableHalfWidth + 0.35),
-        ctx.tableHalfWidth + 0.35
-      );
+      // ORDEN 1 · orientación base hacia la mesa: extremo lejano (side −1)
+      // mira a +Z; extremo cercano (side +1) mira a −Z. El GLB mira a +Z
+      // nativo (holder a identidad) — pecho/cara SIEMPRE a mesa y jugador.
+      root.rotation.set(0, side > 0 ? Math.PI : 0, 0);
 
-      // Si el objetivo está muy profundo detrás de la mesa, el avatar da medio paso atrás
-      let extraBack = 0;
+      /* =================================================================
+       * 1 · ORDEN 4 · FOOTWORK: la cadera sigue al AGARRE de la pala.
+       *  · lateral SIEMPRE: el hombro dominante busca quedar bajo el
+       *    agarre (desiredX = agarre.x − offset mundo del hombro);
+       *  · profundidad: base tras el borde (margen del dueño) + medio
+       *    paso atrás ante bola profunda + PERSECUCIÓN de alcance si el
+       *    agarre sale del radio 0.975·(L1+L2) del brazo;
+       *  · MARGEN DURO ≥ 0.22 m tras el borde: la cadera JAMÁS entra.
+       * ================================================================= */
+      let desiredX = 0;
+      let desiredZ = baseBackZ;
       if (ctx.targetHandWorld) {
-        const depthBehindEdge = side * (ctx.targetHandWorld.z - (ctx.tableCenterZ + side * ctx.tableHalfLength));
+        // offset MUNDO del hombro dominante respecto a la cadera
+        root.getWorldQuaternion(_qRootW);
+        _vLocalTmp.set(domShoulderLocal.x, 0, domShoulderLocal.z)
+          .applyQuaternion(_qRootW);
+        desiredX = THREE.MathUtils.clamp(
+          ctx.targetHandWorld.x - _vLocalTmp.x,
+          -(ctx.tableHalfWidth + 0.35),
+          ctx.tableHalfWidth + 0.35
+        );
+
+        // paso atrás ante objetivo profundo detrás del borde (del dueño)
+        let extraBack = 0;
+        const depthBehindEdge = side *
+          (ctx.targetHandWorld.z - (ctx.tableCenterZ + side * ctx.tableHalfLength));
         if (depthBehindEdge > 0.25) {
           extraBack = Math.min(0.45, (depthBehindEdge - 0.25) * 0.65);
         }
+        desiredZ = baseBackZ + side * extraBack;
+
+        // PERSECUCIÓN de alcance: si el agarre sale del radio del brazo,
+        // la cadera se acerca (lateral + profundidad) hasta que quepa
+        const reachMax = (lensDom.upper + lensDom.fore) * 0.975;
+        const dyH = domShoulderLocal.y - ctx.targetHandWorld.y;
+        const hMax = Math.sqrt(Math.max(0.0004, reachMax * reachMax - dyH * dyH));
+        const shX = desiredX + _vLocalTmp.x;
+        const shZ = desiredZ + _vLocalTmp.z;
+        const dxG = ctx.targetHandWorld.x - shX;
+        const dzG = ctx.targetHandWorld.z - shZ;
+        const dG = Math.sqrt(dxG * dxG + dzG * dzG);
+        if (dG > hMax && dG > 1e-6) {
+          const k = (dG - hMax) / dG;
+          desiredX += dxG * k;
+          desiredZ += dzG * k;
+        }
       }
-      const desiredZ = baseBackZ + side * extraBack;
+
+      // MARGEN DURO del dueño (ORDEN 4): cadera a ≥ 0.22 m tras el borde
+      const zLim = ctx.tableCenterZ + side * (ctx.tableHalfLength + 0.22);
+      if (side < 0) desiredZ = Math.min(desiredZ, zLim);
+      else desiredZ = Math.max(desiredZ, zLim);
+      desiredX = THREE.MathUtils.clamp(desiredX,
+        -(ctx.tableHalfWidth + 0.35), ctx.tableHalfWidth + 0.35);
 
       if (!hipInit) {
-        // AVT2 · 1.er tick: ASIENTA la base directamente (sin damp desde el
-        // origen) — el margen del dueño (≥ 0,25 m tras el borde) se cumple
-        // DESDE el primer frame visible.
+        // 1.er tick: ASIENTA la base directamente (sin damp desde el origen)
         smoothHipX = desiredX;
         smoothHipZ = desiredZ;
         hipInit = true;
@@ -674,30 +692,33 @@ export function createSkinnedAvatarSystem(THREE) {
       }
 
       root.position.set(smoothHipX, 0, smoothHipZ);
-      // Orientación base hacia la mesa (-Z si side=+1, +Z si side=-1);
-      // el holder ya corrigió el yaw del GLB en bind (fase 201 · FIX 1):
-      // pecho, visera y frente del torso miran SIEMPRE a la mesa.
-      root.rotation.set(0, side > 0 ? Math.PI : 0, 0);
+      root.updateMatrixWorld(true);
+      root.getWorldQuaternion(_qRootW);
+      _qRootInvW.copy(_qRootW).invert();
 
-      // 2. Restaurar pose base de columna antes de aplicar cinemática directa
+      // 2 · columna/neck/head restaurables
       const spine = bones['mixamorig:Spine'];
       const spine1 = bones['mixamorig:Spine1'];
       const spine2 = bones['mixamorig:Spine2'];
       const neck = bones['mixamorig:Neck'];
       const head = bones['mixamorig:Head'];
 
-      if (spine && restQuats['mixamorig:Spine']) spine.quaternion.copy(restQuats['mixamorig:Spine']);
-      if (spine1 && restQuats['mixamorig:Spine1']) spine1.quaternion.copy(restQuats['mixamorig:Spine1']);
-      if (spine2 && restQuats['mixamorig:Spine2']) spine2.quaternion.copy(restQuats['mixamorig:Spine2']);
-
-      // Inclinación atlética + respiración viva + anticipación de giro según derecha/revés y fase
-      const phase = ctx.strokePhase || 'idle';
+      /* =================================================================
+       * 2 · ORDEN 2 · COLUMNA EN ESPACIO DE ROOT (NUNCA rotateX local:
+       * con el Hips a −90° Y, los ejes locales de Spine NO son los
+       * frontales de la sala). qDeltaRoot = Euler(pitch, yaw, 0, 'YXZ')
+       * con pitch>0 inclinando el pecho hacia +Z (la mesa); a mundo por
+       * conjugación con el quaternion MUNDO del root; repartido
+       * 30 % / 35 % / 35 % sobre la pose BIND (applyWorldDeltaFromRest);
+       * clamps del dueño: pitch [0.05, 0.28] · yaw [−0.45, 0.45].
+       * ================================================================= */
       const isBH = Boolean(ctx.isBackhand);
-      const domSign = handedness === 'right' ? 1 : -1;
+      const domSign = domSideX;    // −1 diestro (Right a −X) · +1 zurdo
 
       let targetTwist = 0;
       let targetPitch = 0.13 + Math.sin(breathPhase) * 0.015;
 
+      const phase = ctx.strokePhase || 'idle';
       if (phase === 'prepare') {
         targetTwist = isBH ? -0.26 * domSign : 0.32 * domSign;
         targetPitch = 0.17;
@@ -712,68 +733,62 @@ export function createSkinnedAvatarSystem(THREE) {
       smoothSpineYaw = THREE.MathUtils.damp(smoothSpineYaw, targetTwist, 13, cDt);
       smoothSpinePitch = THREE.MathUtils.damp(smoothSpinePitch, targetPitch, 12, cDt);
 
-      // Repartir rotación orgánicamente entre Spine, Spine1 y Spine2 (30% / 35% / 35%)
-      if (spine) {
-        spine.rotateX(smoothSpinePitch * 0.30);
-        spine.rotateY(smoothSpineYaw * 0.30);
-      }
-      if (spine1) {
-        spine1.rotateX(smoothSpinePitch * 0.35);
-        spine1.rotateY(smoothSpineYaw * 0.35);
-      }
-      if (spine2) {
-        spine2.rotateX(smoothSpinePitch * 0.35);
-        spine2.rotateY(smoothSpineYaw * 0.35);
-      }
+      const pitchRad = THREE.MathUtils.clamp(smoothSpinePitch, 0.05, 0.28);
+      const yawRad = THREE.MathUtils.clamp(smoothSpineYaw, -0.45, 0.45);
+      const aplicarColumna = (bone, frac) => {
+        if (!bone || !restQuats[bone.name]) return;
+        _eulerTmp.set(pitchRad * frac, yawRad * frac, 0, 'YXZ');
+        _qDeltaRootW.setFromEuler(_eulerTmp);
+        _qDeltaW.copy(_qRootW).multiply(_qDeltaRootW).multiply(_qRootInvW);
+        applyWorldDeltaFromRest(bone, restQuats[bone.name], _qDeltaW);
+      };
+      if (spine) aplicarColumna(spine, 0.30);
+      if (spine1) aplicarColumna(spine1, 0.35);
+      if (spine2) aplicarColumna(spine2, 0.35);
 
       root.updateMatrixWorld(true);
 
       /* =================================================================
-       * 3 · CADENA IK del brazo dominante (Hombro → Codo → Muñeca)
-       * fase 201 · FIX 2 · sin torsión ni pliegue hacia atrás:
-       *  · el objetivo hombro→muñeca se resuelve con la IK analítica
-       *    CERRADA en mundo (ley de los cosenos, alcance clampado);
-       *  · el POLO del codo se define en ESPACIO DEL TORSO (root ya
-       *    mirando a la mesa): abajo/afuera con el signo del hombro
-       *    VISUAL de la cadena — derecha: bajo y al costado · revés:
-       *    abierto y alto (nunca pliegue hacia atrás);
-       *  · límite por encima de tableTopY: la muñeca SIEMPRE sobre la
-       *    superficie y el codo también si su proyección cae sobre la mesa;
-       *  · el aiming de los huesos es REST-RELATIVO (aimBoneFromRest):
-       *    cada frame se reconstruye desde la pose bind bajo el parent
-       *    actual — NUNCA se acumulan rotaciones de mundo del frame
-       *    anterior y el bind pose de Mixamo no se retuerce.
+       * 3 · ORDEN 3 · CADENA IK del brazo dominante (Hombro → Codo →
+       * Muñeca): objetivo = AGARRE de la pala; clamps anti-brazo-en-la-
+       * espalda en espacio local de root (localZ ≥ −0.08 · worldY ≥
+       * tableTopY+0.045); polos del codo con el SIGNO REAL medido en
+       * root (derecha: bajo y a su costado · revés: abierto); IK
+       * analítica cerrada en mundo + aiming rest-relativo.
        * ================================================================= */
       const dom = getArmChain(true);
       if (dom.arm && dom.foreArm && dom.hand) {
         medirCadenasSiCambiaEscala();
 
-        const minSafeY = (ctx.tableTopY ?? 0.76) + 0.045;
+        const minSafeY = tableTopY + 0.045;
         if (ctx.targetHandWorld) {
           _vTargetW.copy(ctx.targetHandWorld);
         } else {
-          // Posición de guardia natural delante del pecho, en el lado
-          // VISIBLE de la cadena (sideX), en espacio del torso
-          _vLocalTmp.set(dom.sideX * 0.14, 0.22, 0.34);
+          // guardia sin objetivo: delante del pecho, lado de la cadena
+          _vLocalTmp.set(dom.sideX * 0.14, tableTopY + 0.10, 0.30);
           _vTargetW.copy(_vLocalTmp);
           root.localToWorld(_vTargetW);
         }
 
-        // Protección estricta: la muñeca/pala nunca baja por debajo de la superficie de la mesa
-        if (_vTargetW.y < minSafeY) {
-          _vTargetW.y = minSafeY;
-        }
+        // ORDEN 3 · clamp anti-espalda: localZ ≥ −0.08 en espacio de root
+        // (la mano NUNCA cae detrás de la espalda, ni en el backswing)
+        _vLocalTmp.copy(_vTargetW);
+        root.worldToLocal(_vLocalTmp);
+        if (_vLocalTmp.z < -0.08) _vLocalTmp.z = -0.08;
+        root.localToWorld(_vLocalTmp);
+        _vTargetW.copy(_vLocalTmp);
+        // protección estricta de la superficie: muñeca ≥ tableTopY+0.045
+        if (_vTargetW.y < minSafeY) _vTargetW.y = minSafeY;
 
-        // Polo anatómico del codo en ESPACIO DEL TORSO (root ya mira a la
-        // mesa); hacia abajo/afuera coherente con derecha vs revés
+        // ORDEN 3 · polos del codo en espacio de ROOT (signo real medido):
+        // derecha (forehand): bajo y fuera de su propio costado ·
+        // revés: abierto hacia fuera · a mundo con el quaternion del root
         if (isBH) {
-          // revés: codo abierto y alto (plano más horizontal)
-          _vLocalTmp.set(dom.sideX * 0.90, -0.28, 0.10);
+          _vLocalTmp.set(0.65 * dom.sideX, 0.18, -0.20);
         } else {
-          // derecha (forehand): codo bajo y al costado del cuerpo
-          _vLocalTmp.set(dom.sideX * 0.55, -1.00, -0.30);
+          _vLocalTmp.set(0.38 * dom.sideX, -0.78, -0.45);
         }
-        _vPoleW.copy(_vLocalTmp).applyQuaternion(root.quaternion).normalize();
+        _vPoleW.copy(_vLocalTmp).applyQuaternion(_qRootW).normalize();
 
         dom.arm.getWorldPosition(_vShoulderW);
         solveTwoBoneWorld(
@@ -805,35 +820,48 @@ export function createSkinnedAvatarSystem(THREE) {
         aimBoneFromRest(dom.arm, dom.foreArm, _vElbowW, 0);
         aimBoneFromRest(dom.foreArm, dom.hand, _vClampedWristW, forearmRoll);
 
-        // Orientación de muñeca/pala
-        if (ctx.targetHandQuat && dom.hand.parent) {
+        /* ORDEN 4 · alinear la mano (dom.hand) con la orientación del
+         * mango: delta MUNDO rest → orientación de la pala, TOPADO a
+         * ~90° (slerp identidad→delta) y aplicado con
+         * applyWorldDeltaFromRest — la muñeca jamás se retuerce 180°. */
+        if (ctx.targetHandQuat && restQuats[dom.hand.name]) {
           dom.hand.parent.getWorldQuaternion(_qParentW);
-          _qParentInvW.copy(_qParentW).invert();
-          _qDesiredLocal.multiplyQuaternions(_qParentInvW, ctx.targetHandQuat);
-          dom.hand.quaternion.slerp(_qDesiredLocal, 1 - Math.exp(-cDt / 0.025));
+          _qRestW.multiplyQuaternions(_qParentW, restQuats[dom.hand.name]);
+          _qRestInvW.copy(_qRestW).invert();
+          _qDeltaW.copy(ctx.targetHandQuat).multiply(_qRestInvW);
+          const angDelta = 2 * Math.acos(Math.min(1, Math.abs(_qDeltaW.w)));
+          const MAX_MUNECA = 1.57;   // ~90°: giro máximo desde la pose rest
+          if (angDelta > MAX_MUNECA) {
+            _qScaleW.set(0, 0, 0, 1).slerp(_qDeltaW, MAX_MUNECA / angDelta);
+            applyWorldDeltaFromRest(dom.hand, restQuats[dom.hand.name], _qScaleW);
+          } else {
+            applyWorldDeltaFromRest(dom.hand, restQuats[dom.hand.name], _qDeltaW);
+          }
         } else if (restQuats[dom.hand.name]) {
           dom.hand.quaternion.copy(restQuats[dom.hand.name]);
         }
       }
 
-      // 4. Brazo no dominante: equilibrio atlético y gesto de lanzamiento en saque
+      // 4 · ORDEN 3 · brazo libre: guardia atlética SIEMPRE delante
       const off = getArmChain(false);
       if (off.arm && off.foreArm && off.hand) {
         medirCadenasSiCambiaEscala();
 
         const toss = ctx.tossLift ?? 0;
         const counterSwing = -smoothSpineYaw * 0.22;
+        // objetivo en espacio local de root: (0.22·offSideX,
+        // tableTopY+0.16, 0.28) — localZ ≥ +0.20 garantizado delante
         _vLocalTmp.set(
-          off.sideX * 0.16 + counterSwing,
-          0.95 + toss * 0.32 + Math.sin(breathPhase) * 0.01,
-          0.26 + toss * 0.14
+          0.22 * off.sideX + counterSwing,
+          tableTopY + 0.16 + toss * 0.32 + Math.sin(breathPhase) * 0.01,
+          0.28 + toss * 0.14
         );
         _vOffTargetW.copy(_vLocalTmp);
         root.localToWorld(_vOffTargetW);
 
-        // polo del codo del brazo libre: abajo/afuera de SU lado visible
-        _vLocalTmp.set(off.sideX * 0.60, -0.85, -0.20);
-        _vOffPoleW.copy(_vLocalTmp).applyQuaternion(root.quaternion).normalize();
+        // polo del codo del brazo libre: abajo/afuera de SU lado (signo real)
+        _vLocalTmp.set(0.65 * off.sideX, -0.72, -0.25);
+        _vOffPoleW.copy(_vLocalTmp).applyQuaternion(_qRootW).normalize();
 
         off.arm.getWorldPosition(_vShoulderW);
         solveTwoBoneWorld(
@@ -850,9 +878,17 @@ export function createSkinnedAvatarSystem(THREE) {
         aimBoneFromRest(off.foreArm, off.hand, _vClampedWristW, 0);
       }
 
-      // 5. Cabeza y cuello: tracking real de HMD en online o mirada orgánica a bola en IA
-      if (head && head.parent) {
+      /* =================================================================
+       * 5 · ORDEN 2 · CABEZA en espacio de root (anti-Exorcista): look
+       * target y headPos a LOCAL DE ROOT; ángulos respecto al frente +Z
+       * de root con clamps anatómicos estrictos (safeDz 0.15 — jamás
+       * gira hacia atrás; yaw ±0.58 · pitch −0.32/+0.28); delta a mundo
+       * (conjugación), slerp τ ≈ 0.085 s y reparto 75 % Head / 25 %
+       * Neck con applyWorldDeltaFromRest sobre la pose bind.
+       * ================================================================= */
+      if (head) {
         if (ctx.remoteHeadQuat) {
+          // online: el peer aporta el quat MUNDO real de su cabeza
           head.parent.getWorldQuaternion(_qParentW);
           _qParentInvW.copy(_qParentW).invert();
           _qDesiredLocal.multiplyQuaternions(_qParentInvW, ctx.remoteHeadQuat);
@@ -868,28 +904,51 @@ export function createSkinnedAvatarSystem(THREE) {
           if (ctx.ballPosWorld) {
             _vLookTargetW.copy(ctx.ballPosWorld);
           } else {
-            _vLocalTmp.set(0, 0.78, 1.35);
+            // sin bola viva: centro de la mesa, un pelo abajo
+            _vLocalTmp.set(0, tableTopY + 0.10, 1.2);
             _vLookTargetW.copy(_vLocalTmp);
             root.localToWorld(_vLookTargetW);
           }
 
-          _vDirW.subVectors(_vLookTargetW, _vHeadPosW);
-          if (_vDirW.lengthSq() > 1e-6) {
-            _vDirW.normalize();
-            head.parent.getWorldQuaternion(_qParentW);
-            _qParentInvW.copy(_qParentW).invert();
-            _vHeadFwdW.copy(_axisZ).applyQuaternion(_qParentW);
-            _qDeltaW.setFromUnitVectors(_vHeadFwdW, _vDirW);
-            _qHeadDesired.multiplyQuaternions(_qParentInvW, _qDeltaW);
+          // ambos puntos a espacio local de root
+          _vLocalTmp.copy(_vLookTargetW);
+          root.worldToLocal(_vLocalTmp);
+          const dx = _vLocalTmp.x;
+          const dy = _vLocalTmp.y;
+          const dzT = _vLocalTmp.z;
+          _vLocalTmp.copy(_vHeadPosW);
+          root.worldToLocal(_vLocalTmp);
+          const hx = _vLocalTmp.x;
+          const hy = _vLocalTmp.y;
+          const hz = _vLocalTmp.z;
 
-            if (!headInit) {
-              smoothHeadQuat.copy(_qHeadDesired);
-              headInit = true;
-            } else {
-              // Retardo visual natural (~85 ms)
-              smoothHeadQuat.slerp(_qHeadDesired, 1 - Math.exp(-cDt / 0.085));
-            }
-            head.quaternion.copy(smoothHeadQuat);
+          const ddx = dx - hx;
+          const ddy = dy - hy;
+          const ddz = dzT - hz;
+          const safeDz = Math.max(0.15, ddz);   // nunca mirar hacia atrás
+          const yawH = THREE.MathUtils.clamp(Math.atan2(ddx, safeDz), -0.58, 0.58);
+          const pitchH = THREE.MathUtils.clamp(
+            Math.atan2(-ddy, Math.sqrt(ddx * ddx + safeDz * safeDz)), -0.32, 0.28);
+
+          _eulerTmp.set(pitchH, yawH, 0, 'YXZ');
+          _qDeltaRootW.setFromEuler(_eulerTmp);
+          _qDeltaW.copy(_qRootW).multiply(_qDeltaRootW).multiply(_qRootInvW);
+
+          if (!headInit) {
+            smoothHeadDelta.copy(_qDeltaW);
+            headInit = true;
+          } else {
+            smoothHeadDelta.slerp(_qDeltaW, 1 - Math.exp(-cDt / 0.085));
+          }
+
+          // reparto 75 % Head · 25 % Neck (el total queda en el clamp)
+          if (restQuats[head.name]) {
+            _qScaleW.set(0, 0, 0, 1).slerp(smoothHeadDelta, 0.75);
+            applyWorldDeltaFromRest(head, restQuats[head.name], _qScaleW);
+          }
+          if (neck && restQuats[neck.name]) {
+            _qScaleW.set(0, 0, 0, 1).slerp(smoothHeadDelta, 0.25);
+            applyWorldDeltaFromRest(neck, restQuats[neck.name], _qScaleW);
           }
         }
       }
@@ -897,6 +956,7 @@ export function createSkinnedAvatarSystem(THREE) {
 
     function setHandedness(hand) {
       handedness = hand === 'left' ? 'left' : 'right';
+      medirSignosHombros();
       const dom = getArmChain(true);
       if (dom.hand && paddleMount.parent !== dom.hand) {
         dom.hand.add(paddleMount);
@@ -926,12 +986,17 @@ export function createSkinnedAvatarSystem(THREE) {
         foreLenM: Number(lastForeLen.toFixed(3)),
         visible: root.visible,
         hasSkinnedMesh: Boolean(skinnedMesh),
-        // fase 201 · diagnóstico del frente y del rig (revisión del dueño)
-        frente: {
-          ejeMedido: frenteEjeMedido,
-          correccionYawRad: Number(frenteYawCorreccion.toFixed(4)),
-          metodo: frenteMetodo,
-          rigEspejado,
+        // fase 201 · c12 · ORDEN 1: frente fijo (holder identidad) y
+        // signos REALES medidos en root-local
+        facing: {
+          holderYawRad: modelHolder.rotation.y,
+          domSideX,
+          offSideX,
+          domHombroLocal: {
+            x: Number(domShoulderLocal.x.toFixed(4)),
+            y: Number(domShoulderLocal.y.toFixed(4)),
+            z: Number(domShoulderLocal.z.toFixed(4)),
+          },
           cadenas: { dom: cadenaDomNombre, off: cadenaOffNombre },
         },
       };
@@ -955,6 +1020,7 @@ export function createSkinnedAvatarSystem(THREE) {
   return {
     bindGlbAvatar,
     solveTwoBoneWorld,
+    applyWorldDeltaFromRest,
     AVATAR_PRESETS,
   };
 }

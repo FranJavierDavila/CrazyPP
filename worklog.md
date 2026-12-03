@@ -11628,3 +11628,44 @@ ENTRAR con código congelado r140, QUITAR en amigos.
   internos» (r181); pendiente NUEVO de esta ronda: deploy del worker (mc).
 - Trabajo LOCAL sin push ni mezcla (orden del dueño: el repo se modifica por
   otro lado — v3.7.8.UNIF1); listo para integrar y push cuando lo indique.
+
+## MJ1b · refino del dueño sobre v3.7.9-MJ1 (cartela que respira · Jugar re-maquetado · fanfarria)
+Tres peticiones del dueño sobre las capturas del MJ1, mismo sello (regolden
+in place, golden 9b85b237):
+- **CARTELA MULTIJUGADOR ENSANCHADA** («deberás agrandar la cartela para que
+  esa información respire»): _multiEnC pasa de margen 120 a 60 por lado — la
+  panela C da 1352 px útiles en landing, Buscar Rival y Amigos.
+- **ACCIONES FUERA DE LAS TARJETAS** («colocar los botones Entrar, Invitar
+  etc. más a la derecha o fuera de los contenedores que enmarcan a cada
+  jugador pero alineados con ellos»): la placa enmarcada ya sólo lleva
+  identificación + cifras; ENTRAR (160) o INVITAR (108)+★ (44) y en amigos
+  INVITAR+QUITAR (204) se pintan a la derecha de la tarjeta, centrados en la
+  fila y SIEMPRE alineados entre filas (coluna única x+w+12). El grupo
+  insignia XP+número se CENTRA midiendo el número (jamás se pisan), ELO a
+  dcha en w-190; cabeceras ELO/EXP del landing realineadas; la zona de
+  acciones por modo determina el ancho de tarjeta (landing 628 · busca 1148 ·
+  amigos 1104).
+- **CARTELA JUGAR RE-MAQUETADA** («como tenemos un nuevo botón… bien
+  maquetados y distribuidos, no como ahora que se están pisando»): la rejilla
+  2+2+1 de la cartela Jugar (r165/r166) quedó a 16 px entre columnas y filas
+  cuando se añadió ESCALERA — 620×155 ahora con 52 px entre columnas, 30 px
+  entre filas, márgenes 90/90 laterales y 45 al pie; el techo del rótulo con
+  la x común 240 sube a 348 px y «Entrenamiento» entra con aire (dato en c02,
+  painter intacto).
+- **FANFARRIA DE VICTORIA / TROMBÓN DE DERROTA** («cuando sale el panel de
+  victoria que salga fanfarria, y si sale el de derrota también de acorde a
+  cada estado»): audio.finSfx(win) NUEVO en c03 — mismo lenguaje sintético
+  que rivalSfx (blip + rush sobre el bus de efectos, kick dentro del gesto,
+  throttle 2 s) pero SIN la voz del rival: victoria = ta·ta·ta·DAAA de cinco
+  notas con borde grave y platillo (lenguaje 'present' del dueño); derrota =
+  el trombón triste «va·va·vaaah» del caso 'sad'. Se dispara en _finAbre al
+  abrir el panel FIN1 (UNA vez por partido).
+- **AUDITORÍA AUTOMÁTICA DE SOLAPES** en el probe (probe_mj1_r195): pares de
+  rects con solape real > 6 px en ambos ejes — landing, Jugar y Amigos LIMPIOS
+  (0 solapes), y finSfx ejercitado por camino real sin pageerrors.
+- **VERIFICADO**: qa_version 31/31 · probe MJ1 PASS (9 comprobaciones) ·
+  probe FIN1 PASS · test_fisica 12/0 · c05 17/0 · ITTF 8/0 · REST 83/0 ·
+  netaaa 62/0 · r130 206 OK · qa_rendimiento 16/16 (3,048,392 B ≤ +1 %) ·
+  golden 9b85b237.
+- Trabajo LOCAL, commit sin push ni mezcla (el repo sigue en modificación
+  paralela UNIF1; pendiente el deploy del worker para la columna mc).

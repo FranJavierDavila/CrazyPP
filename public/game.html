@@ -6177,27 +6177,29 @@ const CONFIG_UI_TEMAS = {
             },
           },
           botones: [
-            // r166 · BOTONES 600×150 (dueño: «los textos deben entrar sin
-            // cortes… espacio suficiente para tener sangre en todo su
-            // perímetro; si es preciso agranda la cartela y todos sus
-            // elementos»): 600×150 mantiene el 4:1 nativo del arte
-            // (512×128, cero distorsión); tx y techo de fuente escalan
-            // con el ancho (painter). Rejilla 2+2+1: x 128/744/436,
-            // filas 830/996/1162. «El botón Escalera de Campeonato y el
-            // de entrenamiento nos llevan a sus respectivas nuevas
-            // cartelas» (dueño) — page:escalera / page:entrena.
-            { id: 'start', img: 'Jugar/btn_maquina', x: 128, y: 830, w: 600, h: 150,
+            // r166 · BOTONES 4:1 nativo del arte (512×128). MJ1b · RE-
+            // MAQUETADO (dueño: «bien maquetados y distribuidos, no como
+            // ahora que se están pisando» — al añadirse ESCALERA la rejilla
+            // 2+2+1 quedó a 16 px entre columnas y filas y «Entrenamiento»
+            // sin sangre): 620×155 — 52 px entre columnas, 30 px entre
+            // filas, márgenes 90 laterales y 45 al pie; el techo del
+            // rótulo con x común 240 sube a 348 px (los largos entran con
+            // aire). tx y techo de fuente escalan con el ancho (painter).
+            // «El botón Escalera de Campeonato y el de entrenamiento nos
+            // llevan a sus respectivas nuevas cartelas» (dueño) —
+            // page:escalera / page:entrena.
+            { id: 'start', img: 'Jugar/btn_maquina', x: 90, y: 830, w: 620, h: 155,
               // r178 · rótulos ACORTADOS (dueño: «los nombres largos vamos
               // a acortarlos por Jugar, y Escalera» — el largo se salía del
               // botón con la alineación a la izquierda).
               etiqueta: 'Jugar', tx: 150, f: 40 },
-            { id: 'page:entrena', img: 'Jugar/btn_entrenamiento', x: 744, y: 830, w: 600, h: 150,
+            { id: 'page:entrena', img: 'Jugar/btn_entrenamiento', x: 762, y: 830, w: 620, h: 155,
               etiquetaKey: 'jug_entrena', tx: 150, f: 40 },
-            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 128, y: 996, w: 600, h: 150,
+            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 90, y: 1015, w: 620, h: 155,
               etiquetaKey: 'sec_surv', tx: 150, f: 40 },
-            { id: 'page:escalera', img: 'Jugar/btn_escalera', x: 744, y: 996, w: 600, h: 150,
+            { id: 'page:escalera', img: 'Jugar/btn_escalera', x: 762, y: 1015, w: 620, h: 155,
               etiqueta: 'Escalera', tx: 150, f: 40 },
-            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 436, y: 1162, w: 600, h: 150,
+            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 426, y: 1200, w: 620, h: 155,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
           ],
         },
@@ -8297,6 +8299,74 @@ class GameAudio {
    * Si el campeonato declara archivos en el manifest ("sounds"), esos
    * data URLs se decodifican y suenan EN SU LUGAR (fallback: síntesis).
    * El audio NUNCA rompe el bucle del juego (todo dentro de try/catch). */
+  /** MJ1b · SONIDO DE FIN DE PARTIDA (petición del dueño): al abrir el
+   *  panel FIN1 suena una FANFARRIA de victoria o un trombón triste de
+   *  derrota — acorde a cada estado. Mismo lenguaje sintético que
+   *  rivalSfx (blip sobre el bus de efectos, kick dentro del gesto) pero
+   *  SIN la voz del rival: es el sonido del RESULTADO del jugador. */
+  finSfx(win) {
+    try {
+      this.kick();
+      if (!this.ctx || !this.master) return;
+      const nowMs = Date.now();
+      if (this._finSfxLast && nowMs - this._finSfxLast < 2000) return;
+      this._finSfxLast = nowMs;
+      const out = this.panNode(0);
+      if (!out) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const bus = ctx.createGain();
+      bus.gain.value = 1.5;
+      bus.connect(out);
+      // blip con envolvente (dos mesetas: ataque rápido + cuerpo)
+      const blip = (t, f0, f1, dur, type, gain) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type || 'square';
+        osc.frequency.setValueAtTime(Math.max(20, f0), t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.002, gain), t + 0.02);
+        g.gain.setValueAtTime(Math.max(0.002, gain), t + dur * 0.6);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g); g.connect(bus);
+        osc.start(t); osc.stop(t + dur + 0.03);
+      };
+      const rush = (t, dur, freq, q, gain) => {
+        if (!this.noiseBuffer) return;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        src.loop = true;
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = Math.max(40, freq);
+        f.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(Math.max(0.001, gain), t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(f); f.connect(g); g.connect(bus);
+        src.start(t); src.stop(t + dur + 0.02);
+      };
+      if (win) {
+        // FANFARRIA: ta·ta·ta·DAAA ascendente (lenguaje 'present' del
+        // dueño, granado a cinco notas con borde grave y platillo final)
+        blip(now, 392, 392, 0.10, 'triangle', 0.09);
+        blip(now, 523, 523, 0.13, 'square', 0.10);
+        blip(now + 0.15, 659, 659, 0.13, 'square', 0.10);
+        blip(now + 0.30, 784, 784, 0.13, 'square', 0.10);
+        blip(now + 0.45, 1046, 1046, 0.55, 'square', 0.11);
+        blip(now + 0.45, 784, 784, 0.55, 'square', 0.05);
+        rush(now + 0.45, 0.45, 6500, 0.7, 0.05);
+      } else {
+        // trombón triste «va·va·vaaah» descendente (el caso 'sad' del
+        // catálogo del dueño — derrota con su aire propio)
+        blip(now, 392, 370, 0.26, 'triangle', 0.15);
+        blip(now + 0.3, 330, 300, 0.26, 'triangle', 0.15);
+        blip(now + 0.6, 262, 185, 0.55, 'triangle', 0.16);
+      }
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+
   rivalSfx(kind) {
     try {
       this.kick();
@@ -27861,14 +27931,16 @@ class PingPongGame {
     c.fillStyle = '#e8b45a';
     c.font = '800 26px system-ui, sans-serif';
     c.fillText(T('mj_enlinea_t'), xR + 22, y + 40);
-    // cabeceras de columna ELO / EXP (alineadas con las columnas MJ1 de
-    // las tarjetas: ELO termina a w-332 y la zona XP ocupa w-322…w-207)
+    // cabeceras de columna ELO / EXP (alineadas con las columnas MJ1b de
+    // las tarjetas: ELO termina en w-190 y el grupo XP centra en w-130)
     c.fillStyle = '#8fa0b0';
     c.font = '800 17px system-ui, sans-serif';
     c.textAlign = 'right';
-    const wFil = wD - 40;
-    c.fillText(T('mj_col_elo'), xR + 16 + wFil - 332, y + 72);
-    c.fillText(T('mj_col_xp'), xR + 16 + wFil - 207, y + 72);
+    const wFil = wD - 32;
+    const cardW = wFil - 172;      // tarjeta + 12 + zona de acciones 160
+    c.fillText(T('mj_col_elo'), xR + 16 + cardW - 190, y + 72);
+    c.textAlign = 'center';
+    c.fillText(T('mj_col_xp'), xR + 16 + cardW - 130, y + 72);
     const filas = this._mjmsFilas();
     const rowsY0 = y + 84;
     const rowH = 116, gap = 14, pitch = rowH + gap;
@@ -27883,7 +27955,7 @@ class PingPongGame {
     for (let i = this._mjmsScroll;
          i < Math.min(filas.length, this._mjmsScroll + vis); i++) {
       this._mjmsFila(rects, xR + 16, rowsY0 + (i - this._mjmsScroll) * pitch,
-        wD - 40, rowH, filas[i], 'lista');
+        cardW, rowH, filas[i], 'lista');
     }
     c.restore();
     // raíl de scroll arrastrable (r180: fracción vertical al punto)
@@ -28048,52 +28120,61 @@ class PingPongGame {
       c.fillText(T('perfil_nivel') + ' ' + (nivelDe(f.xp || 0) | 0),
         x + 170, y + 78);
     }
-    // ELO y EXP grandes a su lado (MJ1: insignia XP FIJA y el número a su
-    // derecha — en el landing de 672 px caben sin pisarse; en amigos las
-    // acciones son más anchas y la zona se desplaza 40 px a la izquierda)
-    const despl = modo === 'amigos' ? 40 : 0;
-    const xEloR = x + w - 332 - despl;        // ELO · número alineado a dcha
-    const xBx = x + w - 322 - despl;          // insignia XP (32 px, fija)
-    const xXpN = x + w - 282 - despl;         // número XP a su derecha
+    // ELO y EXP GRANDES con holgura (MJ1b · «que la información respire»):
+    // el ELO alinea a dcha en w-190 y el grupo insignia+número se CENTRA
+    // en w-130 — sin solapes; los BOTONES (Entrar/Invitar/★/Quitar) van
+    // FUERA de la tarjeta, a su derecha, alineados por fila (petición del
+    // dueño), así la placa enmarcada sólo lleva identificación + cifras
+    const xEloR = x + w - 190;
+    const cxXp = x + w - 130;
+    const txtElo =
+      String(modo === 'amigos' && f.elo == null ? '—' : (f.elo | 0));
+    const txtXp =
+      String(modo === 'amigos' && f.xp == null ? '—' : (f.xp | 0));
     if (modo !== 'lista') {
       c.fillStyle = '#8fa0b0';
       c.font = '800 15px system-ui, sans-serif';
       c.textAlign = 'right';
       c.fillText(T('mj_col_elo'), xEloR, y + 36);
-      c.fillText(T('mj_col_xp'), xXpN + 75, y + 36);
+      c.textAlign = 'center';
+      c.fillText(T('mj_col_xp'), cxXp, y + 36);
     }
     c.textAlign = 'right';
     c.fillStyle = '#eef3f8';
     c.font = '800 30px system-ui, sans-serif';
-    c.fillText(String(modo === 'amigos' && f.elo == null ? '—' : (f.elo | 0)),
-      xEloR, y + 72);
+    c.fillText(txtElo, xEloR, y + 72);
+    // grupo insignia+número CENTRADO (insignia 32 + hueco 8 + número) —
+    // la anchura se mide, así el número jamás pisa la insignia
+    c.font = '800 26px system-ui, sans-serif';
+    const wXp = c.measureText(txtXp).width;
+    const gL = cxXp - (40 + wXp) / 2;
     const xpArt = this._icoArt.xp;
     if (xpArt && xpArt.complete && xpArt.naturalWidth)
-      c.drawImage(xpArt, xBx, y + 44, 32, 32);
-    c.font = '800 26px system-ui, sans-serif';
+      c.drawImage(xpArt, gL, y + 44, 32, 32);
     c.textAlign = 'left';
-    c.fillText(String(modo === 'amigos' && f.xp == null ? '—' : (f.xp | 0)),
-      xXpN, y + 72);
-    // ACCIONES — nunca sobre mi propia tarjeta
+    c.fillText(txtXp, gL + 40, y + 72);
+    // ACCIONES — FUERA de la tarjeta (x+w+12), centradas en la fila y
+    // SIEMPRE alineadas entre filas; nunca sobre mi propia tarjeta
     if (!yoSoy) {
+      const xA = x + w + 12;
       const btn = this._menuBtn;
       if (modo === 'amigos') {
         // r185 · amigo CONECTADO: INVITAR + QUITAR · sin conexión: QUITAR
         const vivoAm = f.st !== 'off' && f.st !== undefined;
         if (vivoAm) {
-          btn('mjinv:' + f.pid, x + w - 232, y + 32, 108, 52,
+          btn('mjinv:' + f.pid, xA, y + 32, 108, 52,
             T('rs_invitar'), false, undefined, undefined, 20);
         }
-        btn('mjamigos:quit:' + f.pid, x + w - 116, y + 32, 88, 52,
-          T('mj_amigos_quitar'), false, undefined, undefined, 17);
+        btn('mjamigos:quit:' + f.pid, xA + (vivoAm ? 116 : 0), y + 32, 88,
+          52, T('mj_amigos_quitar'), false, undefined, undefined, 17);
       } else if (f.st === 'sala' && f.vis === 'pub' && f.code) {
         // r140 · el id congela el CÓDIGO (la lista se re-polla cada 6 s)
-        btn('mjsal:' + f.code, x + w - 196, y + 32, 172, 52,
+        btn('mjsal:' + f.code, xA, y + 32, 160, 52,
           T('mj_entrar'), true, undefined, undefined, 23);
       } else if (f.st !== 'juego') {
-        btn('mjinv:' + f.pid, x + w - 196, y + 32, 108, 52,
+        btn('mjinv:' + f.pid, xA, y + 32, 108, 52,
           T('rs_invitar'), false, undefined, undefined, 21);
-        btn('mjamigos:add:' + f.pid, x + w - 76, y + 32, 44, 52, '★',
+        btn('mjamigos:add:' + f.pid, xA + 116, y + 32, 44, 52, '★',
           false, undefined, undefined, 24);
       }
     }
@@ -28160,10 +28241,13 @@ class PingPongGame {
   /** r70 · LIENZO VIRTUAL en la panela C: helper de los estados de sala —
    *  identidad + mapa nulo, coords VIRTUALES, sin placa legada. */
   _multiEnC() {
+    // MJ1b · CARTELA ENSANCHADA (petición del dueño: «deberás agrandar la
+    // cartela para que la información respire»): margen 60 por lado en
+    // lugar de 120 — la C pasa de 1232 a 1352 px útiles
     return {
       pC: CONFIG_MENUS.arco.panelas[1],
-      x0: CONFIG_MENUS.arco.panelas[1].x + 120,
-      w0: CONFIG_MENUS.arco.panelas[1].w - 240,
+      x0: CONFIG_MENUS.arco.panelas[1].x + 60,
+      w0: CONFIG_MENUS.arco.panelas[1].w - 120,
     };
   }
 
@@ -28407,6 +28491,7 @@ class PingPongGame {
       ? lista.filter((j) => String(j.n || '').toLowerCase().indexOf(qN) >= 0)
       : lista.slice();
     const rowH = 116, pitch = rowH + 14;
+    const cardW = w0 - 32 - 172;   // MJ1b · tarjeta + zona de acciones
     const vis = Math.max(1, Math.floor((yMax - rowsY0) / pitch));
     this._mjbsScrollMax = Math.max(0, res.length - vis);
     this._mjbsScroll = Math.min(Math.max(0, this._mjbsScroll || 0),
@@ -28418,7 +28503,7 @@ class PingPongGame {
     for (let i = this._mjbsScroll;
          i < Math.min(res.length, this._mjbsScroll + vis); i++) {
       this._mjmsFila(rects, x0 + 16, rowsY0 + (i - this._mjbsScroll) * pitch,
-        w0 - 40, rowH, res[i], 'lista');
+        cardW, rowH, res[i], 'lista');
     }
     c.restore();
     if (this._mjbsScrollMax > 0) {
@@ -28493,6 +28578,7 @@ class PingPongGame {
     const rowsY0 = 308;
     const yMax = 1236;
     const rowH = 116, pitch = rowH + 14;
+    const cardW = w0 - 32 - 216;   // MJ1b · tarjeta + INVITAR+QUITAR 204
     const vis = Math.max(1, Math.floor((yMax - rowsY0) / pitch));
     this._mjmaScrollMax = Math.max(0, vivos.length - vis);
     this._mjmaScroll = Math.min(Math.max(0, this._mjmaScroll || 0),
@@ -28504,7 +28590,7 @@ class PingPongGame {
     for (let i = this._mjmaScroll;
          i < Math.min(vivos.length, this._mjmaScroll + vis); i++) {
       this._mjmsFila(rects, x0 + 16, rowsY0 + (i - this._mjmaScroll) * pitch,
-        w0 - 40, rowH, vivos[i], 'amigos');
+        cardW, rowH, vivos[i], 'amigos');
     }
     c.restore();
     if (this._mjmaScrollMax > 0) {
@@ -49420,6 +49506,9 @@ class PingPongGame {
       this.anchorMenu(true);
     }
     this.drawMenu();
+    // MJ1b · fanfarria de victoria / trombón de derrota al abrir el panel
+    // (petición del dueño: «que salga fanfarria … acorde a cada estado»)
+    if (this.audio) this.audio.finSfx(win);
   }
 
   /** Cierra el estado FIN1. soltar=true suelta la auto-revancha (c06). */

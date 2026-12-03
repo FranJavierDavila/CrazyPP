@@ -1169,27 +1169,29 @@ export const CONFIG_UI_TEMAS = {
             },
           },
           botones: [
-            // r166 · BOTONES 600×150 (dueño: «los textos deben entrar sin
-            // cortes… espacio suficiente para tener sangre en todo su
-            // perímetro; si es preciso agranda la cartela y todos sus
-            // elementos»): 600×150 mantiene el 4:1 nativo del arte
-            // (512×128, cero distorsión); tx y techo de fuente escalan
-            // con el ancho (painter). Rejilla 2+2+1: x 128/744/436,
-            // filas 830/996/1162. «El botón Escalera de Campeonato y el
-            // de entrenamiento nos llevan a sus respectivas nuevas
-            // cartelas» (dueño) — page:escalera / page:entrena.
-            { id: 'start', img: 'Jugar/btn_maquina', x: 128, y: 830, w: 600, h: 150,
+            // r166 · BOTONES 4:1 nativo del arte (512×128). MJ1b · RE-
+            // MAQUETADO (dueño: «bien maquetados y distribuidos, no como
+            // ahora que se están pisando» — al añadirse ESCALERA la rejilla
+            // 2+2+1 quedó a 16 px entre columnas y filas y «Entrenamiento»
+            // sin sangre): 620×155 — 52 px entre columnas, 30 px entre
+            // filas, márgenes 90 laterales y 45 al pie; el techo del
+            // rótulo con x común 240 sube a 348 px (los largos entran con
+            // aire). tx y techo de fuente escalan con el ancho (painter).
+            // «El botón Escalera de Campeonato y el de entrenamiento nos
+            // llevan a sus respectivas nuevas cartelas» (dueño) —
+            // page:escalera / page:entrena.
+            { id: 'start', img: 'Jugar/btn_maquina', x: 90, y: 830, w: 620, h: 155,
               // r178 · rótulos ACORTADOS (dueño: «los nombres largos vamos
               // a acortarlos por Jugar, y Escalera» — el largo se salía del
               // botón con la alineación a la izquierda).
               etiqueta: 'Jugar', tx: 150, f: 40 },
-            { id: 'page:entrena', img: 'Jugar/btn_entrenamiento', x: 744, y: 830, w: 600, h: 150,
+            { id: 'page:entrena', img: 'Jugar/btn_entrenamiento', x: 762, y: 830, w: 620, h: 155,
               etiquetaKey: 'jug_entrena', tx: 150, f: 40 },
-            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 128, y: 996, w: 600, h: 150,
+            { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 90, y: 1015, w: 620, h: 155,
               etiquetaKey: 'sec_surv', tx: 150, f: 40 },
-            { id: 'page:escalera', img: 'Jugar/btn_escalera', x: 744, y: 996, w: 600, h: 150,
+            { id: 'page:escalera', img: 'Jugar/btn_escalera', x: 762, y: 1015, w: 620, h: 155,
               etiqueta: 'Escalera', tx: 150, f: 40 },
-            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 436, y: 1162, w: 600, h: 150,
+            { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 426, y: 1200, w: 620, h: 155,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
           ],
         },

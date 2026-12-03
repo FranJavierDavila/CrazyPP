@@ -14,5 +14,5 @@
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
   "tamano": 3043154,
-  "golden": "352975166b107251a8b684419e4801555fbfdea3a42e94bedac73cd126f7ba8e"
+  "golden": "9b85b2374f08faab8708650eedaa7c44a8579493f9a6f8a591d325e0c42f040b"
 }

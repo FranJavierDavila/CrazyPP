@@ -1,4 +1,4 @@
 # SHA256 del game.html que produjo esta división (3.7.9-MJ1, fase 195 · MJ1 · multijugador según el mockup del dueño: cada jugador online en TARJETA ENMARCADA (placa navy + borde cian) con marco+avatar GRANDES (radio 44, r168), punto de conexión, nombre 800 + bandera + nivel (nivelDe del XP real; estado de sala cuando lo hay), ELO y EXP visibles con insignia XP; landing dos columnas, Buscar Rival con filtro por texto SIN caja contenedora y Amigos SIN caja contenedora; el marco real de cada jugador viaja en el pulso (worker mc: migración + INSERT + SELECT; deploy del worker pendiente de orden); sello actualizado
 # por re-golden_r62.py tras regenerar las muestras SFX reales con el
 # contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
-352975166b107251a8b684419e4801555fbfdea3a42e94bedac73cd126f7ba8e
+9b85b2374f08faab8708650eedaa7c44a8579493f9a6f8a591d325e0c42f040b

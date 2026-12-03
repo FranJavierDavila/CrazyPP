@@ -80,6 +80,29 @@ async def main():
               return { ok: true };
             }""", id_rect)
 
+        async def audita_rects(nombre):
+            """MJ1b · auditoría de solapes: ningún rect debe pisar a otro
+            (solape real > 6 px en ambos ejes) en las cartelas auditadas."""
+            return await pg.evaluate("""(nombre) => {
+              const rs = window.__PP_GAME.menuRects || [];
+              const mal = [];
+              for (let i = 0; i < rs.length; i++) {
+                for (let j = i + 1; j < rs.length; j++) {
+                  const a = rs[i], b = rs[j];
+                  const ox = Math.min(a.x + a.w, b.x + b.w) -
+                    Math.max(a.x, b.x);
+                  const oy = Math.min(a.y + a.h, b.y + b.h) -
+                    Math.max(a.y, b.y);
+                  if (ox > 6 && oy > 6) {
+                    mal.push(a.id + ' × ' + b.id +
+                      ' (' + Math.round(ox) + '×' + Math.round(oy) + ')');
+                  }
+                }
+              }
+              return { page: nombre, n: rs.length, solapes: mal,
+                       limpio: mal.length === 0 };
+            }""", nombre)
+
         # ── 1 · LANDING con el pulso mockeado (4 fichas: yo + libre +
         #        sala pública + en juego)
         r1 = await pg.evaluate("""() => {
@@ -121,6 +144,7 @@ async def main():
                    estrella: ids.includes('mjamigos:add:probe-r2'),
                    enJuegoSinAcciones: !ids.includes('mjinv:probe-r4') };
         }""")
+        res['rects_landing_solapes'] = await audita_rects('multi')
 
         # ── 2 · BUSCAR RIVAL: filtro con CLICS reales del teclado
         r2 = await clic('mjbusca')
@@ -138,6 +162,26 @@ async def main():
                      !ids.includes('mjsal:AB12CD') };
         }""")
         await volca('mj1_canvas_busca.png')
+
+        # ── 2b · CARTELA JUGAR (petición del dueño: botones bien
+        #        maquetados y distribuidos, nada pisándose)
+        await pg.evaluate("""() => {
+          const g = window.__PP_GAME;
+          g.menuPage = 'jugar';
+          g.drawMenu();
+        }""")
+        await pg.wait_for_timeout(500)
+        res['jugar_solapes'] = await audita_rects('jugar')
+        await volca('mj1_canvas_jugar.png')
+        # MJ1b · el sonido de fin NO rompe nada (fanfarria/trombón, camino
+        # real del sintetizador: kick + bus + blips)
+        res['fin_sfx'] = await pg.evaluate("""() => {
+          const g = window.__PP_GAME;
+          if (!g.audio || !g.audio.finSfx) return { ok: false };
+          g.audio.finSfx(true);
+          g.audio.finSfx(false);
+          return { ok: true, marcado: !!g.audio._finSfxLast };
+        }""")
 
         # ── 3 · AMIGOS: conectado (INVITAR+QUITAR) y offline (QUITAR)
         await pg.evaluate("""() => {
@@ -162,6 +206,7 @@ async def main():
                    offQuitar: ids.includes('mjamigos:quit:probe-r9'),
                    offSinInvitar: !ids.includes('mjinv:probe-r9') };
         }""")
+        res['amigos_solapes'] = await audita_rects('mjamigos')
         await volca('mj1_canvas_amigos.png')
         await b.close()
 

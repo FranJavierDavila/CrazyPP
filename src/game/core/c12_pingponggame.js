@@ -2478,12 +2478,14 @@ export class PingPongGame {
         // rótulo lo pinta _mjArtBtn (ventana 0.29→0.89 del r187). Los
         // FONDOS (copa victoria/derrota ES/EN) van por demanda perezosa
         // en _finFondoImg — 4 PNG de ~800 KB jamás se cargan de más.
+        // FIN2 fase 199: Siguiente Juego NARANJA (mockup del dueño) —
+        // derivado del azul por rotación de tono (scripts, fase 199).
         fEst: 'assets/ui/FinPartida/btn_estadisticas.png',
         fEstOn: 'assets/ui/FinPartida/btn_estadisticas_on.png',
         fMenu: 'assets/ui/FinPartida/btn_menu.png',
         fMenuOn: 'assets/ui/FinPartida/btn_menu_on.png',
-        fSig: 'assets/ui/FinPartida/btn_Play.png',
-        fSigOn: 'assets/ui/FinPartida/btn_Play_on.png',
+        fSig: 'assets/ui/FinPartida/btn_siguiente.png',
+        fSigOn: 'assets/ui/FinPartida/btn_siguiente_on.png',
       };
       for (const [k177, f177] of Object.entries(arte177)) {
         const im177 = new Image();
@@ -25486,9 +25488,14 @@ export class PingPongGame {
     return this._filasImg;
   }
 
-  /** Pinta la página 'finpartido': arte del dueño + bandas + 3 botones.
-   *  Coordenadas de bandas en FIN1_TUNE (fracciones del arte, idénticas
-   *  en los 4 PNG — medidas scripts/mide_bandas_fin1.py). */
+  /** Pinta la página 'finpartido' — DISEÑO CUADRADO del dueño (mockup
+   *  MOCKUP_PANEL_PARTIDA.png, fase 199): el arte 1024×1024 (copa+bandas
+   *  cocidas) se dibuja como un CUADRADO centrado en la panela C y TODO
+   *  vive dentro — textos maquetados sobre las bandas ([bandera] nombre |
+   *  MARCADOR | nombre [bandera] · +N │ +N XP) y los 3 botones agrupados
+   *  bajo la banda pequeña. Antes el arte era pequeño (~34 % del lienzo)
+   *  y los botones vivían en las panelas L·R — el visor solo veía la copa
+   *  (informe del dueño, fase 199). Fracciones del arte en FIN1_TUNE. */
   drawMenuFin(rects) {
     const c = this.menuCanvas.getContext('2d');
     const W = CONFIG_MENUS.lienzo.ancho, H = CONFIG_MENUS.lienzo.alto;
@@ -25500,15 +25507,27 @@ export class PingPongGame {
     this._menuMap = null;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
-    // fondo profundo a TODO el lienzo (ajuste del dueño: los botones viven
-    // también en las panelas L y R — el arte es transparente, sin cartel)
+    // fondo profundo a TODO el lienzo (las panelas L·R quedan limpias:
+    // el diseño del dueño es un cuadrado de frente al jugador)
     const grad = c.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, '#0b0e14');
     grad.addColorStop(1, '#141b2d');
     c.fillStyle = grad;
     c.fillRect(0, 0, W, H);
-    const S = Math.min(pC.w - FT.artMargen * 2, 1272);
-    const ax = pC.x + (pC.w - S) / 2, ay = FT.artMargen;
+    if (this._finStatsAb) {
+      // CARTTELA abierta: velo profundo sobre TODO el lienzo y la tarjeta
+      // vertical del dueño a página completa (mockup estadisticas.png) —
+      // el arte victoria/derrota queda debajo, apagado, como en el mockup
+      c.fillStyle = 'rgba(4,9,20,0.82)';
+      c.fillRect(0, 0, W, H);
+      this._finCartela(c, rects, pC);
+      c.restore();
+      this._menuMap = mm0;
+      return;
+    }
+    // CUADRADO del diseño: ocupa la panela C (1472×1400) al máximo
+    const S = Math.min(pC.w, H) - FT.artMargen * 2;
+    const ax = pC.x + (pC.w - S) / 2, ay = (H - S) / 2;
     const imF = this._finFondoImg(d.win);
     if (imF && imF.complete && imF.naturalWidth) {
       c.drawImage(imF, ax, ay, S, S);
@@ -25517,18 +25536,14 @@ export class PingPongGame {
       c.fillRect(ax, ay, S, S);
     }
     if (d.pNombre !== undefined) {
-      // ---- BANDA GRANDE: avatar+marco·nombre | MARCADOR | nombre·avatar+marco
+      // ---- BANDA GRANDE (cocida): [bandera] nombre | MARCADOR | nombre
+      // [bandera] — el mockup del dueño sustituye los avatares por BANDERAS
       const bx0 = ax + S * FT.bandaFx[0], bx1 = ax + S * FT.bandaFx[1];
       const by0 = ay + S * FT.bandaFy[0], by1 = ay + S * FT.bandaFy[1];
-      const bH = by1 - by0;
-      // ajuste del dueño: línea BAJADA un pelín (centrado óptico dentro de
-      // la banda cocida) y avatares al DOBLE — rebasan la banda (62 % dentro)
+      const bW = bx1 - bx0, bH = by1 - by0;
       const bCy = (by0 + by1) / 2 + bH * FT.bandaDyF;
-      const rAv = bH * FT.avatarRFrac;
-      const cxL = bx0 + rAv * FT.avatarColF;
-      const cxR = bx1 - rAv * FT.avatarColF;
       const cSc = (bx0 + bx1) / 2;
-      // marcador (grande, centro — ejemplo del dueño «3 - 1»)
+      // marcador (grande, centro blanco — ejemplo del dueño «3 - 1»)
       const marcador = d.esSerie
         ? `${d.gp} - ${d.ga}` : `${d.sp} - ${d.sa}`;
       let fSc = bH * FT.scoreF;
@@ -25541,25 +25556,29 @@ export class PingPongGame {
       c.textBaseline = 'middle';
       c.fillText(marcador, cSc, bCy + 2);
       c.shadowBlur = 0;
-      // nombres con autoajuste entre el avatar y la zona del marcador
+      // banderas: país REAL del perfil propio y del peer P2P — la IA no
+      // tiene país y no se inventa (sin bandera el nombre respira solo)
+      const fW = bH * FT.banderaWF, fH = bH * FT.banderaHF;
+      const fYL = bCy - fH / 2;
+      const fXL = bx0 + bW * FT.banderaLF;
+      const fXR = bx1 - bW * FT.banderaRF - fW;
+      if (d.pPais) this._banderaDibuja(c, fXL, fYL, fW, fH, d.pPais);
+      if (d.rPais) this._banderaDibuja(c, fXR, fYL, fW, fH, d.rPais);
+      // nombres con autoajuste entre su bandera y la zona del marcador
       const nF = Math.round(bH * FT.nombreF);
-      const maxL = (cSc - halfSc) - (cxL + rAv + 18);
-      const maxR = (cxR - rAv - 18) - (cSc + halfSc);
+      const maxL = (cSc - halfSc) - (fXL + (d.pPais ? fW + 24 : 24));
+      const maxR = (fXR - (d.rPais ? 24 : 0)) - (cSc + halfSc)
+        - (d.rPais ? 0 : 24);
       c.fillStyle = '#ffffff';
       c.font = `800 ${Math.max(16, this._finAjusta(c, d.pNombre, maxL, nF))}px Outfit, system-ui, sans-serif`;
       c.textAlign = 'left';
-      c.fillText(d.pNombre, cxL + rAv + 18, bCy + 1);
+      c.fillText(d.pNombre, fXL + (d.pPais ? fW + 24 : 24), bCy + 1);
       c.font = `800 ${Math.max(16, this._finAjusta(c, d.rNombre, maxR, nF))}px Outfit, system-ui, sans-serif`;
       c.textAlign = 'right';
-      c.fillText(d.rNombre, cxR - rAv - 18, bCy + 1);
+      c.fillText(d.rNombre, fXR - (d.rPais ? 24 : 0), bCy + 1);
       c.textAlign = 'left';
-      // avatares ESPEJADOS: yo izquierda (avatar→nombre), rival derecha
-      // (nombre→avatar) — petición del dueño
-      this._avatarDibuja(c, cxL, bCy, sbRadioAvatarEnMarco(d.pMarco, rAv), d.pAvatar);
-      this._marcoDibuja(c, cxL, bCy, rAv, d.pMarco);
-      this._avatarDibuja(c, cxR, bCy, sbRadioAvatarEnMarco(d.rMarco, rAv), d.rAvatar);
-      this._marcoDibuja(c, cxR, bCy, rAv, d.rMarco);
-      // ---- BANDA PEQUEÑA: monedas (izq) | XP (dcha) sobre los iconos cocidos
+      // ---- BANDA PEQUEÑA (cocida, iconos y divisor horneados):
+      // monedas +N │ insignia +N XP
       const my0 = ay + S * FT.miniFy[0], my1 = ay + S * FT.miniFy[1];
       const mH = my1 - my0;
       const mCy = (my0 + my1) / 2 + mH * FT.miniDyF;   // centrado óptico
@@ -25570,9 +25589,8 @@ export class PingPongGame {
       c.textBaseline = 'middle';
       c.textAlign = 'left';
       // cantidades con AUTOAJUSTE contra el borde interior de la banda
-      // (el recorte del arte manda: el texto jamás sale de la banda)
-      const xMon = ax + S * FT.monedaFinFx + 22;
-      const xXp = ax + S * FT.xpFinFx + 22;
+      const xMon = ax + S * FT.monedaFinFx + 30;
+      const xXp = ax + S * FT.xpFinFx + 30;
       const mx1 = ax + S * FT.miniFx[1];
       const fMon = this._finAjusta(c, `+${d.mon}`, mx1 - 30 - xMon, pF);
       c.font = `800 ${fMon}px Outfit, system-ui, sans-serif`;
@@ -25582,33 +25600,33 @@ export class PingPongGame {
       c.fillText(`+${d.xp} XP`, xXp, mCy + 1);
       c.shadowBlur = 0;
     }
-    // ---- 3 BOTONES ocupando TODA la zona baja del arco (ajuste del
-    // dueño: casi el doble, uno por panela L·C·R — el arte trae icono
-    // horneado; el rótulo lo pinta _mjArtBtn con sangre r187)
+    // ---- 3 BOTONES AGRUPADOS DENTRO del cuadrado (mockup del dueño:
+    // fila única baja, lado a lado, arte 512×128 con icono horneado y el
+    // rótulo en la ventana libre r187) — Estadísticas · Volver Menú ·
+    // Siguiente Juego (naranja). El invitado ve su botón decorativo.
     if (!this._finStatsAb) {
-      const bw = FT.btnH * 4;
-      const yB = H - FT.btnH - FT.btnSuelo;
+      const bxL = ax + S * FT.btnFx[0];
+      const tramo = (FT.btnFx[1] - FT.btnFx[0]) * S;
+      const junta = FT.btnJuntaF * S;
+      const bw = (tramo - 2 * junta) / 3;
+      const bh = S * FT.btnHF;
+      const yB = ay + S * FT.btnYF;
       const orden = [
-        ['fin:est', T('fin_btn_est'), 'fEst'],
-        ['fin:menu', T('fin_btn_menu'), 'fMenu'],
-        ['fin:sig', T('fin_btn_sig'), 'fSig'],
+        ['fin:est', this._uiCase(T('fin_btn_est')), 'fEst'],
+        ['fin:menu', this._uiCase(T('fin_btn_menu')), 'fMenu'],
+        ['fin:sig', this._uiCase(T('fin_btn_sig')), 'fSig'],
       ];
       for (let i = 0; i < 3; i++) {
-        const pa = CONFIG_MENUS.arco.panelas[i];
         const [id, txt, art] = orden[i];
-        // 2.ª pasada del dueño: ~50 % más próximos — L y R se desplazan
-        // btnJunta hacia el centro (siguen enteros dentro de su panela)
-        const xB = pa.x + (pa.w - bw) / 2 + (i - 1) * FT.btnJunta;
+        const xB = bxL + i * (bw + junta);
         if (id === 'fin:sig' && d.guest) {
           // autoridad del anfitrión (NETAAA T1): la revancha la dicta él —
           // botón SIN rect (decorativo) mientras se espera el mstart
-          this._mjArtBtn(rects, null, xB, yB, bw, FT.btnH, T('fin_espera'), art, true);
+          this._mjArtBtn(rects, null, xB, yB, bw, bh, T('fin_espera'), art, true);
         } else {
-          this._mjArtBtn(rects, id, xB, yB, bw, FT.btnH, txt, art);
+          this._mjArtBtn(rects, id, xB, yB, bw, bh, txt, art);
         }
       }
-    } else {
-      this._finCartela(c, rects, pC);
     }
     c.restore();
     this._menuMap = mm0;
@@ -25625,19 +25643,20 @@ export class PingPongGame {
     return f;
   }
 
-  /** Cartela de ESTADÍSTICAS superpuesta al diseño — REDISEÑO del dueño
-   *  (mockup + arte.png, fase 192): franjas horneadas icono+píldora con los
-   *  textos maquetados encima, cabecera «Zonas de impacto en la mesa» con
-   *  la píldora suelta del arte y, abajo, las fichas de RIVAL (mitad lejana)
-   *  y TÚ (mitad propia) — avatar+marco·nombre·BANDERA — junto a la mesa.
-   *  La pala roja de la esquina superior izquierda cierra y devuelve el
-   *  diseño victoria/derrota intacto. */
+  /** Cartela de ESTADÍSTICAS — TARJETA VERTICAL del dueño (mockup
+   *  estadisticas.png 1686×2400, fase 199): pala volver + título arriba,
+   *  5 franjas HORNEADAS (icono circular + píldora) con los textos
+   *  maquetados, cabecera «Zonas de impacto en la mesa» con la píldora
+   *  suelta del arte y, abajo, la MESA GRANDE (mitad RIVAL arriba, TÚ
+   *  abajo) con las fichas — anverso cuadrado + anillo · nombre
+   *  MAYÚSCULA · BANDERA — a su izquierda. La pala roja cierra y devuelve
+   *  el diseño victoria/derrota intacto. Fracciones en FIN1_TUNE. */
   _finCartela(c, rects, pC) {
     const d = this._finDatos || {};
     const FT = FIN1_TUNE;
     const H = CONFIG_MENUS.lienzo.alto;
-    const wC = pC.w * FT.cartW, xC = pC.x + (pC.w - wC) / 2;
     const hC = H - 16, yC = 8;
+    const wC = Math.round(hC * FT.cartAF), xC = pC.x + (pC.w - wC) / 2;
     c.save();
     c.shadowColor = 'rgba(0,0,0,0.65)';
     c.shadowBlur = 34;
@@ -25649,16 +25668,16 @@ export class PingPongGame {
     c.lineWidth = 3;
     this._vestRR(c, xC, yC, wC, hC, FT.cartR);
     c.stroke();
-    // pala roja VOLVER — esquina superior IZQUIERDA (petición del dueño)
-    if (!this._btnVolverRect(rects, 'fin:volver', xC + 28, yC + 24, 232, 74)) {
-      this._mjArtBtn(rects, 'fin:volver', xC + 28, yC + 24, 232, 74,
+    // pala roja VOLVER — esquina superior IZQUIERDA (mockup del dueño)
+    if (!this._btnVolverRect(rects, 'fin:volver', xC + 24, yC + 18, 200, 64)) {
+      this._mjArtBtn(rects, 'fin:volver', xC + 24, yC + 18, 200, 64,
         '◀ ' + T('btn_back'), 'mAmigos');
     }
-    // título (autoajustado dejando sitio a la pala)
+    // título (centrado en la tarjeta, autoajustado dejando sitio a la pala)
     const tit = this._uiCase(T('fin_est_t'));
-    let fT = 52;
+    let fT = Math.round(wC * FT.fTit);
     c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
-    const maxTit = wC - 620;
+    const maxTit = wC - 260;
     while (fT > 22 && c.measureText(tit).width > maxTit) {
       fT -= 1;
       c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
@@ -25666,7 +25685,7 @@ export class PingPongGame {
     c.fillStyle = FT.cartTinta;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(tit, xC + wC / 2 + 96, yC + 60);
+    c.fillText(tit, xC + wC / 2, yC + hC * 0.0398);
     // ---- 5 FRANJAS HORNEADAS (icono circular + píldora): sub-rects del
     // arte medidos con alpha (icono 34..242² · píldora y+41..y+167, borde
     // izq RECTO en x+246 → el cuerpo se estira sin deformar los remates)
@@ -25680,10 +25699,12 @@ export class PingPongGame {
       [T('fin_velmax'), (d.vmax || 0).toFixed(1) + ' m/s'],
       [T('fin_golpes'), String(d.golpes | 0)],
     ];
-    const hR = FT.filaAlto, paso = FT.filaPaso;
-    const wR = wC - 44, xR = xC + 22;
-    let fy = yC + 106;
-    const fLab = 36, fVal = 46;
+    const hR = Math.round(wC * FT.filaAF);
+    const wR = Math.round(wC * FT.filaWF);
+    const xR = xC + Math.round(wC * FT.filaXF);
+    const paso = Math.round(wC * FT.filaPasoF);
+    let fy = yC + Math.round(hC * FT.filaY0F);
+    const fLab = FT.fLab, fVal = FT.fVal;
     const SY = [48, 276, 504, 732, 961];
     for (let i = 0; i < filas.length; i++) {
       const [lab, val] = filas[i];
@@ -25705,20 +25726,27 @@ export class PingPongGame {
         c.strokeStyle = 'rgba(73,144,232,0.8)';
         c.stroke();
       }
-      c.textAlign = 'left';
-      c.fillStyle = FT.cartApag;
-      c.font = `700 ${fLab}px Outfit, system-ui, sans-serif`;
-      c.fillText(lab, xR + hR + 26, fy + hR / 2 + 1);
+      // valor primero (fijo) y etiqueta AUTOAJUSTADA contra el ancho medido
+      // del valor — r104 escala el font del menú ×1,16 y measureText sobre
+      // este mismo ctx ya lo incluye: el ajuste solo cae en la fila larga
       c.textAlign = 'right';
       c.fillStyle = FT.cartTinta;
       c.font = `800 ${fVal}px Outfit, system-ui, sans-serif`;
-      c.fillText(val, xR + wR - 44, fy + hR / 2 + 1);
+      c.fillText(val, xR + wR - 40, fy + hR / 2 + 1);
+      const wVal = c.measureText(val).width;
+      c.textAlign = 'left';
+      c.fillStyle = FT.cartApag;
+      c.font = `700 ${this._finAjusta(c, lab,
+        (xR + wR - 40 - wVal - 18) - (xR + hR + 14), fLab)}px Outfit, system-ui, sans-serif`;
+      c.fillText(lab, xR + hR + 14, fy + hR / 2 + 1);
       fy += paso;
     }
     // ---- cabecera «Zonas de impacto en la mesa»: la píldora SUELTA del
     // arte (y 1230..1357) en 3 cortes (remates reales + tramo estirado)
-    // ocupando el ancho completo de las franjas
-    const zH = 96, zW = wR, zX = xR, zY = fy + 8;
+    const zH = Math.round(hC * FT.zonasHF);
+    const zW = Math.round(wC * FT.zonasWF);
+    const zX = xC + Math.round(wC * FT.zonasXF);
+    const zY = yC + Math.round(hC * FT.zonasYF);
     if (listo) {
       const zcW = Math.round(zH * 0.28);          // remate 36/127 del arte
       c.drawImage(imF, 81, 1230, 36, 127, zX, zY, zcW, zH);
@@ -25733,33 +25761,42 @@ export class PingPongGame {
     }
     c.textAlign = 'center';
     c.fillStyle = FT.cartApag;
-    c.font = `700 40px Outfit, system-ui, sans-serif`;
+    c.font = `700 ${Math.round(zH * 0.47)}px Outfit, system-ui, sans-serif`;
     c.fillText(this._uiCase(T('fin_calor')), zX + zW / 2, zY + zH / 2 + 1);
     // ---- mesa (vista superior, mapa de calor) + FICHAS: el RIVAL en la
     // mitad lejana y YO en mi mitad (la inferior — pedido del dueño),
-    // cada ficha avatar+marco · nombre · bandera (país real; IA sin país)
-    const mH = Math.min(440, yC + hC - zY - zH - 24);
-    const mW = Math.round(mH * FT.mesaAF);
-    const mX = xC + wC - 30 - mW, mY = zY + zH + 18;
+    // cada ficha ANVERSO CUADRADO + anillo · nombre MAYÚSCULA · bandera
+    // (país real; IA sin país) — mockup estadisticas.png, fase 199
+    const mW = Math.round(wC * FT.mesaWF);
+    const mH = Math.round(mW / FT.mesaAF);
+    const mX = xC + Math.round(wC * FT.mesaXF), mY = zY + zH + 8;
     this._finHeatDibuja(c, mX, mY, mW, mH, d.heat);
-    const aR = 72, cxA = xC + 30 + aR;
+    const aR = Math.round(wC * FT.fichaRF);
+    const cxA = xC + Math.round(wC * FT.fichaXF);
     const chips = [
       [d.rNombre, d.rAvatar, d.rMarco, d.rPais, mY + mH * 0.25],
       [d.pNombre, d.pAvatar, d.pMarco, d.pPais, mY + mH * 0.75],
     ];
     c.textAlign = 'left';
     for (const [nm, av, mc, pais, cy] of chips) {
+      // anverso cuadrado del mockup tras el anillo (misma voz del hall)
+      c.save();
+      c.fillStyle = 'rgba(5,12,30,0.72)';
+      this._vestRR(c, cxA - aR * 1.22, cy - aR * 1.22, aR * 2.44, aR * 2.44, 18);
+      c.fill();
+      c.restore();
       this._avatarDibuja(c, cxA, cy, sbRadioAvatarEnMarco(mc, aR), av);
       this._marcoDibuja(c, cxA, cy, aR, mc);
-      const nTxt = this._uiCase(String(nm || ''));
-      const fN = this._finAjusta(c, nTxt, mX - cxA - aR - 130, 46);
+      const nTxt = String(nm || '').toLocaleUpperCase();
+      const nx = xC + Math.round(wC * FT.fichaNombreXF);
+      const fN = this._finAjusta(c, nTxt, mX - nx - 96,
+        Math.round(wC * FT.fichaNombreF));
       c.font = `800 ${fN}px Outfit, system-ui, sans-serif`;
       c.fillStyle = FT.cartTinta;
-      const nx = cxA + aR + 26;
       c.fillText(nTxt, nx, cy + 1);
       if (pais) {
         this._banderaDibuja(c, nx + c.measureText(nTxt).width + 16,
-          cy - 20, 58, 40, pais);
+          cy - 15, 44, 30, pais);
       }
     }
     c.textAlign = 'left';
@@ -25789,7 +25826,7 @@ export class PingPongGame {
     c.moveTo(x, y + h / 2);
     c.lineTo(x + w, y + h / 2);
     c.stroke();
-    c.font = '700 28px Outfit, system-ui, sans-serif';
+    c.font = '700 20px Outfit, system-ui, sans-serif';
     c.fillStyle = 'rgba(255,255,255,0.55)';
     c.textAlign = 'center';
     c.textBaseline = 'middle';

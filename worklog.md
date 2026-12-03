@@ -12470,3 +12470,89 @@ in place, golden 9b85b237):
   TODO OK (partida real, capturas rendidas).
 - Trabajo en RAMA `avt2-fase201`, SIN mezclar a main (producción en el
   corte 3.9.1-AVT2 del otro agente) y SIN deploy.
+## 104 · FIN2 · 2026-12-03 — FIN DE PARTIDA SEGÚN LOS MOCKUPS DEL DUEÑO ·
+## v3.10.2-FIN2 · fase 204
+
+- INFORME DEL DUEÑO: «los paneles de victoria y derrota solo muestran el
+  arte de las copas pero nada de las funcionalidades que se crearon de los
+  botones, la información sobre los mismos y el acceso a la cartela de
+  estadísticas» — reenvía panel.zip + estadisticas.zip (el arte ya estaba
+  byte-idéntico en el repo: hashes verificados) y añade DOS MOCKUPS nuevos
+  como especificación visual: MOCKUP_PANEL_PARTIDA.png (1024×1024) y
+  mockup estadisticas.png (1686×2400).
+- DIAGNÓSTICO (sonda probe_fin1 + volcado del lienzo 3696×1400): el panel
+  SÍ pintaba bandas/botones, pero el diseño NO era el mockup — el arte se
+  dibujaba a S≤1272 (~34 % del lienzo), los 3 botones vivían en las
+  panelas L·C·R (fuera del campo de visión central del visor: en VR se ve
+  la copa y nada más, exactamente el informe del dueño) y la cartela era
+  una tarjeta 1450×1384 de proporción apaisada con mesa pequeña y fichas
+  sin anverso.
+- REDESIGN drawMenuFin (c12): CUADRADO S = min(pC.w, H) − 2·artMargen
+  (1348 px) centrado en la panela C (1112..2584) — TODO de frente: arte
+  1024 cocido a S×S, banda grande con [bandera] nombre | MARCADOR blanco |
+  nombre [bandera] (avatares FUERA — el mockup los quita; banderas reales
+  del perfil pp_perfil_v1 y del peer hp.pv, la IA no tiene y no se
+  inventa), banda pequeña con +N │ +N XP sobre los iconos cocidos y fila
+  de 3 BOTONES AGRUPADOS dentro del cuadrado (btnFx/btnJuntaF/btnHF/btnYF
+  medidos del mockup: y 898..983, x 24..977, hueco 16/1024) con rótulos
+  _uiCase (Estadísticas · Volver Menú · Siguiente Juego) e invitado
+  decorativo intacto (NETAAA T1).
+- BOTÓN NARANJA: btn_siguiente.png / _on.png derivados de btn_Play.png por
+  rotación de tono HSV (azules 170..270° → 27°, sat×1.05, val×1.03,
+  umbral 0.07 para arrastrar los brillos cian del borde) — el triángulo
+  blanco y el biesel sobreviven; _icoArt fSig/fSigOn apuntan a los nuevos.
+- REDESIGN _finCartela (c12): TARJETA VERTICAL wC = (H−16)×0.7025 (972 px,
+  aspecto 1686:2400 del mockup) centrada en la panela C; pala roja Volver
+  (200×64) + título centrado; 5 franjas horneadas (sub-rects SY intactos)
+  con etiqueta AUTOAJUSTADA contra el ancho MEDIDO del valor (el ajuste
+  cae solo en INTERCAMBIO MÁS LARGO); píldora «Zonas de impacto» en 3
+  cortes (862×66); MESA GRANDE 311×508 (mesaAF 0.840→0.612, proporción del
+  mockup 540/880) con mitades RIVAL arriba / TÚ abajo y granos ROSA
+  (heatCalor 255,105,165 — antes naranja); fichas con ANVERSO cuadrado
+  (aR×2.44, rgba(5,12,30,.72)) + anillo avatar+marco + nombre MAYÚSCULA +
+  bandera 44×30 — RIVAL a mY+mH·0.25, TÚ a mY+mH·0.75 (el dueño en su
+  mitad inferior, pedido de la espec).
+- VELO DE CARTELA: con _finStatsAb el lienzo entero recibe
+  rgba(4,9,20,0.82) y la tarjeta a página completa (early-return tras el
+  gradiente) — el arte victoria/derrota queda apagado debajo, como en el
+  mockup (antes se veía alrededor de la tarjeta).
+- DESCUBRIMIENTO r104: el contexto 2D del menú tiene la propiedad font
+  INTERCEPTADA (c12 ~2475, escalado global ×1,16 de la r104 «los textos
+  pequeños no se leen») — TODO font px pedido renderiza ×1,16. Los
+  autofits del juego son consistentes (miden sobre el mismo ctx); los
+  números nuevos de FIN1_TUNE se calibraron PRE-ESCALA: scoreF 0.575→0.495
+  (86→100 visibles), nombreF 0.287, premioF 0.30, fTit 0.0355, fLab 25
+  (29 visibles), fVal 30 (34.8), fichaNombreF 0.0247; zonas 0.47·zH y
+  etiquetas de mesa 20px. Diagnóstico con experimento de tinta real
+  (fillText vs measureText en el game page vs canvas fresco) tras descartar
+  letterSpacing/webfonts/transform (todo limpio).
+- FIN1_TUNE reescrito (c02): fuera avatarRFrac/avatarColF/btnH/btnJunta/
+  btnSuelo/cartW/filaAlto/filaPaso/zonasAF/marcoFinFx; dentro banderaWF/
+  banderaHF/banderaLF/banderaRF, btnFx/btnJuntaF/btnHF/btnYF, cartAF,
+  filaAF/XF/WF/PasoF/Y0F, fTit/fLab/fVal, zonasYF/HF/XF/WF, mesaXF/WF,
+  fichaRF/XF/NombreXF/NombreF — todos medidos píxel a píxel de los dos
+  mockups (bandas del arte: y 666..797 / x 26..1004 y y 810..910 /
+  x 235..846; iconos moneda 270..363 y XP 553..633).
+- ARNÉS: probe_fin1 ampliada (nombre Xavier + peer rPais GB para pintar
+  banderas en la sonda — poke visual only); probe_live_srv1 whitelist
+  ampliada con api.restful-api.dev (el almacén JSON demo de c00 responde
+  405 upstream desde el 03-12 — ruido externo al juego, best-effort);
+  probe_novedades pasa a 8 tarjetas (3.7.11 entra, procedimiento --update)
+  con su tarjeta de jugador escrita.
+- VERIFICADO: rest_fisica 97/0 · saque_srv1 30/0 · fisica 12/0 HASHES
+  IDÉNTICOS · c05 17/0 goldens intactos · ITTF 8/8 · netaaa 62/0 ·
+  desafio 53/0 · red_nucleo 60/0 · r130 206/0 · r148 15/0 · r149 14/0 ·
+  r128 22/0 · qa_version 31/31 (:3000/:81 byte-exacto) · qa_rendimiento
+  16/16 (game.html 3,085,933 B dentro del +1 % · boot vivo 2163 ms ·
+  0 pageerrors) · probe_fin1 PASS (0 pageerrors, abre/stats/volver/
+  derrota/inglés/rects) · probe_live_srv1 LIVE OK (fantasma muerto,
+  golpeo real 4.66 m/s) · probe_novedades TODO OK.
+- SELLO 3.10.2-FIN2 vía bump_version.py (fase 204 · hub v3102-fin2 ·
+  c00 + badge + hub + sw CACHE + VERSION.json) · PORTADO al linaje AVT4
+  (rebase sobre d3425d1: las fases 200-203 MOD90/AVT1-4 llegaron en
+  PARALELO durante la fase — los 6 hunks de c12 resueltos mi-lógica+pila
+  Outfit del MOD90; c00/descargas/sellos restaurados del remoto tras el
+  matiz ours/theirs del rebase; game.html modular 2,625,968 B con los
+  TRES MOTORES en public/modules/) · golden 0bc3d49417f05a1b ·
+  worklog §104 · INFORME-MAESTRO §19 al corte fase 204.
+

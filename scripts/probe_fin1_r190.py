@@ -50,9 +50,11 @@ async def main():
         pg = await b.new_page(viewport={'width': 1280, 'height': 800})
         pg.on('pageerror', lambda e: res['errores'].append(str(e)[:200]))
         # el default del headless es EN — fuerzo ES en la 1.ª carga
-        # (+ perfil con país ES: la ficha del dueño pinta su bandera)
+        # (+ perfil con país ES y NOMBRE: la banda grande y la ficha del
+        # dueño pintan su bandera y su nombre — mockups fase 199)
         await pg.add_init_script("localStorage.setItem('pp_lang','es');"
-            "localStorage.setItem('pp_perfil_v1','{\"pais\":\"ES\"}');")
+            "localStorage.setItem('pp_perfil_v1','{\"pais\":\"ES\"}');"
+            "localStorage.setItem('pp_player_name','Xavier');")
         await pg.goto(f'http://127.0.0.1:{PUERTO}/game.html',
                       wait_until='domcontentloaded')
         await pg.wait_for_function(
@@ -71,6 +73,10 @@ async def main():
           g.rules.gamesPlayer = 3; g.rules.gamesAi = 1; g.rules.bestOf = 3;
           if (g.inHall) { try { g.exitHall(); } catch (e) { /* */ } }
           g._finAbre(true, { mon: 250, xp: 75 });
+          // FIN2 · poke VISUAL (solo sonda): nombre/peers del mockup del
+          // dueño — bandera GB del rival simulando un peer P2P con país
+          if (g._finDatos) { g._finDatos.rNombre = 'Rival';
+            g._finDatos.rPais = 'GB'; }
           if (typeof g.anchorMenu === 'function') g.anchorMenu(true);
           return { ok: true, page: g.menuPage, abierta: g.menuOpen,
                    enHall: !!g.inHall, hold: !!g.rules._finHold,
@@ -132,6 +138,8 @@ async def main():
           const g = window.__PP_GAME;
           g._finCierra(true); g._finDado = false;
           g._finAbre(false, { mon: 12, xp: 18 });
+          if (g._finDatos) { g._finDatos.rNombre = 'Rival';
+            g._finDatos.rPais = 'GB'; }
           return { ok: true, win: g._finDatos && g._finDatos.win };
         }""")
         res['derrota'] = r4
@@ -151,6 +159,8 @@ async def main():
           if (!g._finA && typeof g._finInit === 'function') g._finInit();
           g.rules.scorePlayer = 3; g.rules.scoreAi = 1;
           g._finAbre(true, { mon: 250, xp: 75 });
+          if (g._finDatos) { g._finDatos.rNombre = 'Rival';
+            g._finDatos.rPais = 'GB'; }
           return { ok: true, page: g.menuPage };
         }""")
         res['ingles'] = r5

@@ -1891,48 +1891,70 @@ export function nivelDe(xp) {   // el nivel SIEMPRE se deriva del XP: cero desin
  * Arte del dueño (panel.zip → public/assets/ui/FinPartida/): fondo
  * 1024×1024 con copa+cartelón+bandas COCIDAS (idénticas en los 4 PNG) y
  * botones 512×128 con icono horneado (el rótulo lo pinta _mjArtBtn).
- * Todo en fracciones del arte para que el diseño escale con la panela. */
+ * v3.7.11-FIN2 · REDESIGN según los MOCKUPS del dueño (fase 199):
+ *  · MOCKUP_PANEL_PARTIDA.png (1024×1024): el diseño es un CUADRADO que
+ *    ocupa la panela C entera — arte + textos sobre las bandas cocidas
+ *    ([bandera] nombre | MARCADOR | nombre [bandera] · +N │ +N XP) y los
+ *    3 botones AGRUPADOS dentro del cuadrado (antes en las panelas L·R,
+ *    fuera del campo de visión del visor: «solo se veía la copa»).
+ *  · mockup estadisticas.png (1686×2400): la cartela es una TARJETA
+ *    VERTICAL centrada — proporciones medidas píxel a píxel.
+ * Todo en fracciones del arte/la tarjeta para que el diseño escale. */
 export const FIN1_TUNE = {
-  fondoDir: 'assets/ui/FinPartida/',          // base de los 10 PNG
-  // Banda grande (jugador · marcador · rival) — fracciones x,y del arte
+  fondoDir: 'assets/ui/FinPartida/',          // base de los 12 PNG
+  // Banda grande (cocida): caja REAL con bordes y 666..797 · x 26..1004
+  // en el arte 1024 (mide scripts/mide_bandas_fin1.py) — fracciones
   bandaFx: [0.0293, 0.9775],
-  bandaFy: [0.6504, 0.7793],  // caja REAL con bordes (ajuste del dueño: el
-                              // labio inferior es más grueso y el centro
-                              // visual baja — mide scripts/mide_captura_fin1)
-  // Banda pequeña (monedas | XP) y huecos de sus iconos horneados
+  bandaFy: [0.6504, 0.7793],
+  // Maquetación del mockup del dueño: [bandera] nombre | MARCADOR |
+  // nombre [bandera] — SIN avatares en la banda (el mockup los quita)
+  scoreF: 0.495,              // fuente del marcador — RENDERIZA ×1,16 (r104
+                              // escala el font del menú): 86 px → 100 visibles
+  nombreF: 0.287,             // fuente de los nombres (50 → 58 visibles)
+  banderaWF: 0.72,            // ancho de bandera / alto de banda
+  banderaHF: 0.45,            // alto de bandera / alto de banda
+  banderaLF: 0.0615,          // margen izq de la bandera propia / ancho banda
+  banderaRF: 0.072,           // margen dcho de la bandera rival / ancho banda
+  bandaDyF: 0.02,             // nudge óptico fino (texto centrado en banda)
+  scoreTinta: '#ffffff',      // marcador BLANCO (mockup del dueño)
+  // Banda pequeña (cocida, iconos moneda/XP y divisor horneados)
   miniFx: [0.2334, 0.8232],
   miniFy: [0.7764, 0.8896],   // caja REAL con bordes (ídem)
-  monedaFinFx: 0.3555,        // borde derecho del icono moneda → texto +N
-  xpFinFx: 0.6191,            // borde derecho de la insignia XP → texto +N XP
-  marcoFinFx: 0.52,           // separador | entre monedas y XP
-  avatarRFrac: 0.67,          // radio del avatar+marco ≈ 110 px lienzo — el
-                              // DOBLE del revisado (ajuste del dueño): los
-                              // marcos REBASAN la banda a ambos lados
-  avatarColF: 0.62,           // centro del avatar: fracción del radio dentro de
-                              // la banda (62 % dentro — el resto rebasa)
-  bandaDyF: 0.05,             // nudge óptico fino, iterado con medición píxel
-                              // (Δ final: marcador +2 px · nombre +4 px)
-  miniDyF: 0.10,              // ídem banda pequeña: +N / +N XP con su caja
-  scoreF: 0.495,              // fuente del marcador (≈81 px, el revisado)
-  nombreF: 0.27,              // fuente de los nombres (≈44 px, el revisado)
-  premioF: 0.365,             // fuente de +N / +N XP (≈52 px, el revisado)
-  artMargen: 26,              // margen del arte dentro de la panela (px)
-  btnH: 208,                  // alto de los 3 botones (4:1 → 832 px): ~×2.3 del
-                              // revisado — el dueño los quiere 50 % más próx.
-  btnJunta: 132,              // desplazamiento de L y R hacia el centro: el
-                              // hueco real baja 588 → 328 px (~la mitad)
-  btnSuelo: 8,                // aire de la fila al borde inferior del lienzo
-  // Cartela de ESTADÍSTICAS (por encima del diseño, se cierra con la pala)
-  // rediseño del dueño: franjas HORNEADAS (upload/arte.png → filas_est.png,
-  // icono circular + píldora), cabecera «Zonas de impacto» con la píldora
-  // suelta del arte y fichas jugador/rival (avatar+marco·nombre·bandera)
-  // junto a la mesa — el dueño en la mitad inferior de la mesa
-  cartW: 0.985,               // ancho = fracción de la panela
+  monedaFinFx: 0.3555,        // borde dcho del icono moneda → texto +N
+  xpFinFx: 0.6191,            // borde dcho de la insignia XP → texto +N XP
+  miniDyF: 0.0,               // mockup: cantidades centradas en su banda
+  premioF: 0.30,              // fuente de +N / +N XP (46 → 53 visibles)
+  artMargen: 26,              // margen del CUADRADO dentro de la panela C
+  // Fila de 3 BOTONES AGRUPADOS dentro del cuadrado (mockup: y 920..1010,
+  // x 25..1000 de 1024; Siguiente Juego naranja — arte derivado del azul)
+  btnFx: [0.024, 0.977],      // tramo horizontal de la fila / lado del cuadrado
+  btnJuntaF: 0.016,           // hueco entre botones / lado del cuadrado
+  btnHF: 0.085,               // alto de botón / lado del cuadrado
+  btnYF: 0.898,               // top de la fila / lado del cuadrado
+  // Cartela de ESTADÍSTICAS — TARJETA VERTICAL del mockup (1686×2400):
+  // pala volver + título, 5 franjas horneadas, píldora «Zonas de impacto»
+  // y fichas RIVAL (mitad lejana) / TÚ (mitad propia) junto a la mesa
+  cartAF: 0.7025,             // aspecto ancho/alto de la tarjeta (1686/2400)
   cartR: 34,                  // radio de esquina
-  filaAlto: 120,              // alto de cada franja horneada (icono cuadrado)
-  filaPaso: 138,              // paso vertical entre franjas
-  zonasAF: 10.9,              // aspecto real de la píldora suelta del arte
-  mesaAF: 0.84,               // aspecto ancho/alto de la mesa (mockup)
+  filaAF: 0.1495,             // diámetro del icono circular / ancho tarjeta
+  filaXF: 0.0492,             // margen izq del icono / ancho tarjeta
+  filaWF: 0.8285,             // ancho del cuerpo de fila / ancho tarjeta
+  filaPasoF: 0.1376,          // paso vertical entre filas / ancho tarjeta
+  filaY0F: 0.0553,            // top de la 1.ª fila / alto tarjeta
+  fTit: 0.0355,               // fuente del título (34.5 → 40 visibles)
+  fLab: 25,                   // fuente de la etiqueta (25 → 29 visibles)
+  fVal: 30,                   // fuente del valor (30 → 34.8 visibles)
+  zonasYF: 0.5542,            // top de la píldora «Zonas» / alto tarjeta
+  zonasHF: 0.0477,            // alto de la píldora / alto tarjeta
+  zonasXF: 0.0563,            // margen izq de la píldora / ancho tarjeta
+  zonasWF: 0.8867,            // ancho de la píldora / ancho tarjeta
+  mesaXF: 0.5071,             // margen izq de la mesa / ancho tarjeta
+  mesaWF: 0.3203,             // ancho de la mesa / ancho tarjeta
+  mesaAF: 0.612,              // aspecto ancho/alto de la mesa (540/880)
+  fichaRF: 0.0801,            // radio del anillo de la ficha / ancho tarjeta
+  fichaXF: 0.1186,            // centro del anillo / ancho tarjeta
+  fichaNombreXF: 0.264,       // arranque del nombre / ancho tarjeta
+  fichaNombreF: 0.0247,       // fuente del nombre (24 → 28 visibles)
   heatRad: 30,                // radio del grano de calor (px)
   heatMax: 600,               // tope de impactos almacenados por partido
   // colores de la cartela (misma voz que las placas del Vestíbulo)
@@ -1940,8 +1962,7 @@ export const FIN1_TUNE = {
   cartBorde: 'rgba(73,144,232,0.85)',
   cartTinta: '#e8eaf0',
   cartApag: '#9aa3b2',
-  scoreTinta: '#8fc6ff',
-  heatCalor: [255, 84, 20],   // RGB del grano caliente
+  heatCalor: [255, 105, 165], // grano ROSA del mockup (antes naranja)
 };
 
 /* XP y MONEDAS por acción (economía CRAZY v2 — PLAN §6-§7, números

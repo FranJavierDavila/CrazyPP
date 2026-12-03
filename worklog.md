@@ -12789,3 +12789,41 @@ in place, golden 9b85b237):
   golden 6bf29db2739cfb82 (2,690,147 B) · SELLO 3.10.6-FIN4 vía
   bump_version.py (fase 208 · hub v3106-fin4 · c00+badge+hub+sw CACHE+
   VERSION.json) · tarjeta 3.10.6 escrita en novedades.html · worklog §107.
+
+## §108 · MEZCLA · v3.10.7-FIN4 · fase 208 · RE-SELLO DEL ÁRBOL FUSIONADO
+## Y VERIFICACIÓN DE LA RECETA DEL DUEÑO EN PRODUCCIÓN
+- MEZCLA del linaje CHMFIN (CHMP3 · fase 207 · sin velo RO 69 de la
+  cartela de campeonatos) sobre FIN4 (fase 208 · el panel ES el banner)
+  · zonas disjuntas en c12 (champ-cartela vs fin/banner) · RE-BUMP del
+  árbol fusionado a 3.10.7-FIN4 para superar AMBOS 3.10.6 · golden
+  527de489bccd1593 (2,690,199 B) · tarjeta de novedades re-etiquetada
+  3.10.7-FIN4 (14 tarjetas).
+- PUBLICACIÓN (22:58 del 03-12): scripts/deploy_pages.py desde a2d36b0f1
+  → rama huérfana pages 8ff9c84 «deploy pages: 3.10.7-FIN4» + respaldo
+  proyecto a2d36b0 · game.html vivo 067ecd43366447d4 (2,690,197 B) =
+  golden del repo + las 2 reescrituras ruta-absoluta→relativa CONTADAS Y
+  ASERTADAS por el guard byte-exacto del propio script (diferencia de
+  2 bytes por diseño, no corrupción) · sw.js vivo byte-exacto
+  9bedf5b377ccdde1 con CACHE = crazypp-v3.10.7-FIN4 (el grep del
+  comentario de cabecera puede confundir: el sello real va en la línea
+  26) · verify_pages_live.py VERDE EN VIVO: __PP_VERSION=3.10.7-FIN4 ·
+  185 peticiones OK · 0 fallos de red · 0 pageerrors.
+- RE-VERIFICACIÓN DE LOS ARNESES SOBRE EL ÁRBOL EXACTO DESPLEGADO
+  (04-12): probe_fin_maquina PASS (derrota real 3-11 la CPU · cron
+  banner=fanf los ~2.6 s de la celebración — FANFARRIA PURA · acel →
+  panel dado=true · panel vis=true grupoMenu=false — ARCO DE LAS 3
+  CARTELAS NEGRAS DORMIDO · píldoras +8 monedas +12 XP · est/menu/sig
+  true · stats abre modo=volver a panel · siguiente → serve dado=false
+  banner oculto — REVANCHA LIMPIA · 0 pageerrors) · probe_fin1 PASS
+  (victoria +250/+75 y derrota · ES/EN · ids fin:est/fin:menu/fin:sig
+  con rects apuntables · grupoMenu=false · 0 pageerrors).
+- CIERRE DE LA RECETA DEL DUEÑO («eliminar las 3 cartelas negras…
+  colocar esos recursos sobre el panel con transparencia… eliminando la
+  información que ya tiene»): los TRES puntos verificados en producción
+  3.10.7-FIN4 — (1) arco dormido en _finAbre (0 menú/menuPage/
+  menuFxInicia en su cuerpo) · (2) recursos integrados en la banda alfa
+  libre del cartel (píldoras monedas/XP + 3 botones fEst/fMenu/fSig)
+  · (3) la información vive en la cartela de ESTADÍSTICAS accesible por
+  el botón. main sincronizada al árbol fusionado (a2d36b0 + worklog §108)
+  · Pendiente de uso real en Quest: doble recarga o actualizar.html
+  (caché SW crazypp-v3.10.7-FIN4).

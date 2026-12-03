@@ -12449,3 +12449,85 @@ in place, golden 9b85b237):
   TODO OK (partida real, capturas rendidas).
 - Trabajo en RAMA `avt2-fase201`, SIN mezclar a main (producción en el
   corte 3.9.1-AVT2 del otro agente) y SIN deploy.
+
+## 103 · AVT2 · 2026-12-03 — REVISIÓN DEL DUEÑO (frente/brazo/encuadre) ·
+### el rival de Tripo mira AHORA a la mesa: frente detectado EN ESCENA, rig espejado compensado, aiming rest-relativo sin torsión · RAMA avt2-fase201 SIN MEZCLAR
+
+Work Log:
+- **FRENTE (fix 1 del dueño)**: el contrato del GLB decía «mirando a +Z»
+  y ERA FALSO EN ESCENA — las capturas del probe mostraban la coleta y
+  la espalda del jersey. Verificación EN MUNDO (probe_avt2_facing.mjs:
+  muestreo de la SkinnedMesh con skinning real vía getVertexPosition,
+  no el JSON): la malla visible mira a **−Z** y el rig de Tripo viene
+  **ESPEJADO** (LeftShoulder x=+0.060 vs RightShoulder x=−0.055 en el
+  frame del GLB — labels intercambiados respecto al cuerpo visible; el
+  cross de hombros dice +Z y MIENTE, y reconstruir direcciones con
+  quaterniones descompuestos INVIERTE el eje bajo el espejo).
+  `bindGlbAvatar` detecta ahora el frente real en bind: muestrea la
+  malla (≤24k vértices), el frente vive en el eje DELGADO del busto y
+  se vota con 3 bandas anatómicas (cara/ojos · boca · pecho — NUNCA la
+  mitad superior del cráneo: la coleta contamina densidad y extremo)
+  por densidad de vértices + extremo de proyección (6/6 votos → −Z en
+  el GLB real) y aplica la corrección de yaw en `modelHolder` (−π en
+  este GLB; override manual `facingYawRad` en el preset para GLBs
+  futuros). El `root` sigue rotando por lado (side±) → pecho, visera y
+  frente del torso miran SIEMPRE a la mesa y al jugador.
+- **RIG ESPEJADO → CADENAS por lado VISUAL**: el mapa L/R se resuelve
+  midiendo el signo X del hombro en el frame YA corregido
+  (`sideX.Right=+1 · sideX.Left=−1` en el GLB real). Para un diestro la
+  pala va a la mano que VISUALMENTE es la derecha (hueso
+  `mixamorig:LeftHand`); wizard (zurdo) a la visual izquierda
+  (`mixamorig:RightHand`). Nuevo `getChains()` expone dom/off+sideX.
+- **BRAZO SIN TORSIÓN NI PLIEGUE (fix 2)**: fuera las rotaciones
+  acumuladas en mundo — `aimBoneAlongWorld` se RETIRA y nace
+  **`aimBoneFromRest`**: cada frame reconstruye la orientación desde la
+  pose BIND bajo el parent ACTUAL (matrices COMPLETAS, a prueba del
+  espejo: delta del parent = matriz hoy ⊗ matriz bind⁻¹ cancela el
+  espejo/escala constante y queda rotación pura; local = parent⁻¹ ⊗
+  deseada con decompose limpio), así el arco más corto de
+  setFromUnitVectors NUNCA arrastra roll del frame anterior y el alias
+  del antiguo `_vElbowW` es estructuralmente imposible (no se lee la
+  pose actual). El polo del codo se define en ESPACIO DEL TORSO (root
+  ya mirando a la mesa) hacia ABAJO/AFUERA con el signo del hombro
+  visual: derecha (forehand) codo bajo y al costado (0.55, −1.00,
+  −0.30) · revés codo abierto y alto (0.90, −0.28, +0.10) — el polo
+  antiguo empujaba el codo de la cadena derecha hacia DENTRO (+X).
+  Límites: alcance [ |L1−L2|+8mm · 0.975·(L1+L2) ] intacto, muñeca
+  SIEMPRE ≥ tableTopY+0.045 (pre y post-solve) y codo también si su
+  proyección cae sobre la mesa. Medición de longitudes cacheada por
+  escala (sólo se re-mide si cambia hmdHeightM) — cero trabajo
+  repetido por frame, cero allocations.
+- **ESCALA/ENCUADRE (fix 3)**: `setSubjectHeightMeters` ya no asume
+  malla y∈[0,1] — mide los bounds REALES de la malla skinneada en bind
+  y coloca el corte del muslo a h·0.322 y la coronilla EXACTAMENTE a h
+  (GLB real: ×1.2225, corona 1.7994 m). Posición tras el borde con el
+  margen del dueño (stanceBackOffsetM ≥ 0.25) intacta; hipZ −3.25 con
+  paso atrás a −3.38 ante bola profunda.
+- **ARNÉS test_avt2.mjs (79 → 83 checks)**: escala data-driven medida
+  EN MALLA (coronilla 1.80 ± 0.01 · corte h·0.322 ± 0.01; ratios
+  exactos 1.60/1.80 y clamp 2.15), frente REAL (metodo malla ·
+  ejeMedido −Z · |yaw| ≈ π · rigEspejado true · cadenas dom=LeftArm),
+  pala en la mano VISUALMENTE correcta para diestro/zurdo, regresión
+  del alias re-anclada a getChains().dom (giro en un frame + muñeca
+  exacta), codo hacia AFUERA de su lado (x codo < x hombro) y
+  estructural: `aimBoneFromRest` presente · `function aimBoneAlongWorld`
+  ausente · `detectarFrenteYBounds` presente.
+- **PROBES**: nuevo `probe_avt2_facing.mjs` (verificación del frente en
+  three.js real + GLB real, bandas y veredictos) y
+  `probe_avt2_brazos.mjs` (hombro/codo/mano de AMBAS cadenas contra el
+  agarre de la pala en partida viva: mano dominante EXACTA en el
+  agarre 0.125/1.006/−3.42 · libre en guardia al frente con codo
+  afuera). `probe_avt2_escena` TODO OK con capturas nuevas: la cara, la
+  visera y la cremallera del jersey miran a cámara/mesa (antes: coleta
+  y espalda), 0 pageerrors. `analiza_frente_glb.py` (python/numpy)
+  documenta el análisis independiente del GLB.
+- **game.html NO cambia**: el módulo vive fuera del monolito (0
+  menciones de aimBoneFromRest en game.html) — golden `a8606c88` y
+  VERSION.json INTACTOS, build_game BYTE-EXACTO.
+- **VERIFICADO (batería en verde)**: avt2 **83/0** · avt1 60/0 · mod90
+  45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 ·
+  rest_fisica 97/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 ·
+  r149 14/0 · qa_version 31/31 (CPP_RAIZ al repo; :3000 sirve el
+  módulo nuevo) · probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK
+  · r130 sin fallos en la pasada completa (ver log del commit).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main y SIN deploy.

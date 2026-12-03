@@ -298,21 +298,44 @@ let atado, sysBind, gltfEscena;
   chk(inyecta.includes('smoothstep(0.01, 0.14') && inyecta.includes('discard'),
     'el fundido desvanece la base del medio cuerpo (smoothstep 0.01..0.14 local) y descarta el hueco');
   const modelHolder = atado.root.children.find((c) => c.name === 'pp_avatar_model_holder');
-  chk(!!modelHolder && Math.abs(modelHolder.scale.x - 1.80 * 0.678) < 1e-6 &&
-      Math.abs(modelHolder.position.y - 1.80 * 0.322) < 1e-6,
-    `escala anatómica 1.80 m: ×${modelHolder.scale.x.toFixed(4)} · corte a ${modelHolder.position.y.toFixed(4)} m (1:1 escritorio)`);
+  chk(!!modelHolder, 'pp_avatar_model_holder presente');
+  // fase 201 · FIX 3 · ESCALA DATA-DRIVEN: bounds REALES de la malla
+  // skinneada (no se asume y∈[0,1]) → corte del muslo a h·0.322 y
+  // coronilla EXACTAMENTE a h. Verificado muestreando la malla.
+  atado.root.updateMatrixWorld(true);
+  let mallaBind = null;
+  atado.root.traverse((o) => { if (o.isSkinnedMesh && !mallaBind) mallaBind = o; });
+  const vB3 = new THREE.Vector3();
+  let minYB = Infinity, maxYB = -Infinity;
+  for (let i = 0; i < mallaBind.geometry.attributes.position.count; i += 5) {
+    mallaBind.getVertexPosition(i, vB3);
+    mallaBind.localToWorld(vB3);
+    if (vB3.y < minYB) minYB = vB3.y;
+    if (vB3.y > maxYB) maxYB = vB3.y;
+  }
+  chk(Math.abs(maxYB - 1.80) < 0.01 && Math.abs(minYB - 1.80 * 0.322) < 0.01,
+    `escala data-driven 1.80 m medida EN MALLA: coronilla ${maxYB.toFixed(3)} m · corte ${minYB.toFixed(3)} m (≈ h·0.322 = ${(1.80 * 0.322).toFixed(3)})`);
+  const s180 = modelHolder.scale.x;
   atado.setSubjectHeightMeters(1.60);
-  chk(Math.abs(modelHolder.scale.x - 1.60 * 0.678) < 1e-6,
-    `setSubjectHeightMeters(1.60) → ×${modelHolder.scale.x.toFixed(4)} (online: altura real del casco)`);
+  chk(Math.abs(modelHolder.scale.x / s180 - 1.60 / 1.80) < 1e-6,
+    `setSubjectHeightMeters(1.60) → ratio exacto (×${modelHolder.scale.x.toFixed(4)}) (online: altura real del casco)`);
   atado.setSubjectHeightMeters(2.30);
-  chk(Math.abs(modelHolder.scale.x - 2.15 * 0.678) < 1e-6,
+  chk(Math.abs(modelHolder.scale.x / s180 - 2.15 / 1.80) < 1e-6,
     'clamp de altura [1.35, 2.15] m (2.30 → 2.15)');
   atado.setSubjectHeightMeters(1.80);
-  chk(atado.paddleMount.parent === atado.bones['mixamorig:RightHand'] &&
+  // fase 201 · FIX 1 · FRENTE: el GLB real de Tripo NO mira a +Z — medido
+  // EN ESCENA (malla skinneada) mira a −Z y el rig viene ESPEJADO
+  const fr = st.frente;
+  chk(fr.metodo === 'malla' && fr.ejeMedido === '−Z' &&
+      Math.abs(Math.abs(fr.correccionYawRad) - Math.PI) < 1e-3,
+    `frente REAL medido en malla: ${fr.ejeMedido} → corrección de yaw ${fr.correccionYawRad.toFixed(3)} rad en modelHolder (pecho/visera SIEMPRE a la mesa)`);
+  chk(fr.rigEspejado === true &&
+      fr.cadenas.dom === 'mixamorig:LeftArm' && fr.cadenas.off === 'mixamorig:RightArm',
+    'rig ESPEJADO compensado: dominante = brazo VISUAL derecho (hueso Left) · libre = visual izquierdo (hueso Right)');
+  chk(atado.paddleMount.parent === atado.bones['mixamorig:LeftHand'] &&
       atado.headAccessoryMount.parent === atado.bones['mixamorig:Head'],
-    'ancla de pala en la mano dominante + accesorio en Head');
-  // un update de guardia para que measureChainLengths mida de VERDAD
-  // (los valores de getDebugState recién bindeado son los defaults 0.31/0.26)
+    'ancla de pala en la mano VISUALMENTE derecha (LeftHand del rig espejado) + accesorio en Head');
+  // un update de guardia para que medirCadenas mida de VERDAD
   atado.update(0.016, { sideSign: -1, tableCenterZ: -1.6, tableHalfLength: 1.37,
     tableHalfWidth: 0.7625, tableTopY: 0.76 });
   const st2 = atado.getDebugState();
@@ -320,8 +343,8 @@ let atado, sysBind, gltfEscena;
       Math.abs(st2.foreLenM - 0.2306) < 0.02,
     `longitudes REALES del rig Mixamo del dueño en MUNDO tras escalar: upper ${st2.upperLenM.toFixed(3)} (≈0.261) · fore ${st2.foreLenM.toFixed(3)} m (≈0.231)`);
   atado.setHandedness('left');
-  chk(atado.paddleMount.parent === atado.bones['mixamorig:LeftHand'],
-    'setHandedness(left): el ancla de pala pasa a la mano IZQUIERDA (zurdo wizard)');
+  chk(atado.paddleMount.parent === atado.bones['mixamorig:RightHand'],
+    'setHandedness(left): ancla a la mano VISUALMENTE izquierda (RightHand del rig espejado — wizard zurdo)');
   atado.setHandedness('right');
   chk(Object.keys(AVATAR_PRESETS).sort().join() === 'basico,clown,outlaw,wizard,zombie',
     'presets del dueño: basico · clown · wizard (zurdo) · outlaw · zombie');
@@ -366,14 +389,16 @@ let sysUpd, rootUpd;
   rootUpd.update(1 / 60, ctx);
   chk(rootUpd.root.position.z <= limiteZ + 1e-9,
     `1.er tick con la cadera YA asentada tras el margen de 0,25 m (z ${rootUpd.root.position.z.toFixed(3)} ≤ ${limiteZ.toFixed(3)} — snap interno, sin deslizar)`);
-  /* AVT2 · REGRESIÓN del alias _vElbowW en aimBoneAlongWorld (revisión del
-   * dueño): si aimBone leyera la posición ACTUAL del codo en EL MISMO
-   * temporal que el llamador pasa como deseado, el delta de rotación saldría
-   * identidad y el brazo superior quedaría en NO-OP (giro 0.0° frame a
-   * frame). Con el temporal dedicado _vChildPosW, mover el objetivo lejos
-   * GIRA el brazo superior hacia el codo resuelto EN UN SOLO frame. */
-  const brazoD = rootUpd.bones['mixamorig:RightArm'];
-  const antebD = rootUpd.bones['mixamorig:RightForeArm'];
+  /* AVT2 fase 201 · REGRESIÓN del alias histórico (aimBoneAlongWorld →
+   * _vChildPosW → HOY aimBoneFromRest): el aiming REST-RELATIVO no lee
+   * NUNCA la pose actual (partir de la pose bind bajo el parent vivo),
+   * así el alias del antiguo _vElbowW es estructuralmente imposible y no
+   * hay torsión acumulada. La regresión se conserva: mover el objetivo
+   * lejos GIRA el brazo superior hacia el codo resuelto EN UN SOLO frame. */
+  const cadenas4 = rootUpd.getChains();
+  const brazoD = cadenas4.dom.arm;
+  const antebD = cadenas4.dom.foreArm;
+  const manoD = cadenas4.dom.hand;
   const hombroR = new THREE.Vector3(), codoR = new THREE.Vector3();
   brazoD.getWorldPosition(hombroR); antebD.getWorldPosition(codoR);
   const d0R = codoR.clone().sub(hombroR).normalize();
@@ -383,15 +408,24 @@ let sysUpd, rootUpd;
   const d1R = codoR.clone().sub(hombroR).normalize();
   const giroR = Math.acos(THREE.MathUtils.clamp(d0R.dot(d1R), -1, 1));
   chk(giroR > 0.3,
-    `regresión alias _vElbowW: el brazo superior GIRA en un frame (${(giroR * 180 / Math.PI).toFixed(1)}° — con el bug quedaba en 0.0°)`);
+    `aiming rest-relativo (ex-regresión alias): el brazo superior GIRA en un frame (${(giroR * 180 / Math.PI).toFixed(1)}° — con el bug quedaba en 0.0°)`);
   // y la cadena entera es COHERENTE: muñeca EXACTA sobre un objetivo
   // alcanzable en ese mismo único frame (solve → aim sin deriva)
   ctx.targetHandWorld.set(-0.15, 1.30, -2.95);   // a 0.23 m del hombro < alcance
   rootUpd.update(1 / 60, ctx);
   const manoR = new THREE.Vector3();
-  rootUpd.bones['mixamorig:RightHand'].getWorldPosition(manoR);
+  manoD.getWorldPosition(manoR);
   chk(manoR.distanceTo(ctx.targetHandWorld) < 0.003,
     `muñeca EXACTA en un frame sobre objetivo alcanzable (${(manoR.distanceTo(ctx.targetHandWorld) * 1000).toFixed(2)} mm)`);
+  // fase 201 · FIX 2 · POLO del codo abajo/AFUERA de su lado visual —
+  // nunca hacia dentro (el signo equivocado del polo antiguo lo cruzaba)
+  ctx.targetHandWorld.set(-0.5, 1.0, -2.6);
+  for (let f = 0; f < 30; f++) rootUpd.update(1 / 60, ctx);
+  const codoC = new THREE.Vector3(), hombroC = new THREE.Vector3();
+  antebD.getWorldPosition(codoC);
+  brazoD.getWorldPosition(hombroC);
+  chk(codoC.x < hombroC.x - 0.02,
+    `codo de la derecha hacia AFUERA de su lado (codo x ${codoC.x.toFixed(3)} < hombro x ${hombroC.x.toFixed(3)} — polo abajo/afuera coherente)`);
   let viva = true, peorZ = -Infinity, peorX = 0, peorManoY = Infinity;
   for (let f = 0; f < 300 && viva; f++) {
     const modo = f % 4;
@@ -410,7 +444,7 @@ let sysUpd, rootUpd;
     peorZ = Math.max(peorZ, r.position.z);
     peorX = Math.max(peorX, Math.abs(r.position.x));
     const mano = new THREE.Vector3();
-    (rootUpd.bones['mixamorig:RightHand'] || rootUpd.bones['mixamorig:LeftHand']).getWorldPosition(mano);
+    manoD.getWorldPosition(mano);
     peorManoY = Math.min(peorManoY, mano.y);
     for (const nb of ['RightArm', 'RightForeArm', 'RightHand', 'Spine', 'Spine2', 'Neck', 'Head']) {
       const b = rootUpd.bones['mixamorig:' + nb];
@@ -439,19 +473,19 @@ let sysUpd, rootUpd;
   delete sinObj.targetHandQuat;
   for (let f = 0; f < 90; f++) rootUpd.update(1 / 60, sinObj);
   const manoG = new THREE.Vector3();
-  (rootUpd.bones['mixamorig:RightHand'] || rootUpd.bones['mixamorig:LeftHand']).getWorldPosition(manoG);
-  const objetivo = new THREE.Vector3(0.14, 0.22, 0.34);   // guardia local del dueño: sideSign(−1) × −0.14 = +0.14 (cadena derecha)
+  manoD.getWorldPosition(manoG);
+  const objetivo = new THREE.Vector3(cadenas4.dom.sideX * 0.14, 0.22, 0.34);   // guardia local: lado VISUAL de la cadena dominante
   rootUpd.root.localToWorld(objetivo);
   if (objetivo.y < 0.76 + 0.045) objetivo.y = 0.76 + 0.045;  // minSafeY del módulo
   const hombroG = new THREE.Vector3();
-  rootUpd.bones['mixamorig:RightArm'].getWorldPosition(hombroG);
+  brazoD.getWorldPosition(hombroG);
   // longitudes REALES de los huesos (los defaults de getDebugState antes
   // del primer update son 0.31/0.26 — medir del esqueleto vivo es la
   // fuente honesta del clamp 0.975)
   const vTmp1 = new THREE.Vector3(), vTmp2 = new THREE.Vector3();
-  rootUpd.bones['mixamorig:RightForeArm'].getWorldPosition(vTmp1);
+  antebD.getWorldPosition(vTmp1);
   const upperM = hombroG.distanceTo(vTmp1);
-  rootUpd.bones['mixamorig:RightHand'].getWorldPosition(vTmp2);
+  manoD.getWorldPosition(vTmp2);
   const foreM = vTmp1.distanceTo(vTmp2);
   const maxReachG = (upperM + foreM) * 0.975;
   const dirGO = new THREE.Vector3().copy(objetivo).sub(hombroG);
@@ -649,8 +683,8 @@ console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx ·
   m3.champs = { active: { man: { rival: { id: 'wizard' } } } };
   pg._avatarTick.call(m3, 1 / 60);
   chk(m3._avatGlb.presetId === 'wizard' &&
-      m3._avatGlb.atado.paddleMount.parent === m3._avatGlb.atado.bones['mixamorig:LeftHand'],
-    'WIZARD zurdo: setHandedness(left) → ancla de pala en la mano izquierda');
+      m3._avatGlb.atado.paddleMount.parent === m3._avatGlb.atado.bones['mixamorig:RightHand'],
+    'WIZARD zurdo: setHandedness(left) → ancla en la mano VISUALMENTE izquierda (RightHand del rig espejado)');
   m3.champs = { active: { man: { rival: { id: 'astro' } } } };
   pg._avatarTick.call(m3, 1 / 60);
   chk(m3._avatGlb.presetId === 'basico',
@@ -745,8 +779,9 @@ console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
     'constructor enchufa el puente · tick: sustitución condicional + update del módulo');
   chk(!c12.includes('primerTick') && !c12.includes('for (let i = 0; i < 40; i++)'),
     'c12 SIN pre-asentados artificiales (el workaround 40×update(0.05) se retiró: el módulo asienta la cadera con hipInit)');
-  chk(modul.includes('hipInit') && modul.includes('_vChildPosW'),
-    'módulo con los 2 fixes revisados del dueño: snap de cadera 1.er tick (hipInit) + temporal dedicado del codo (_vChildPosW)');
+  chk(modul.includes('hipInit') && modul.includes('aimBoneFromRest') &&
+      !modul.includes('function aimBoneAlongWorld') && modul.includes('detectarFrenteYBounds'),
+    'módulo con la revisión fase 201 del dueño: hipInit (cadera 1.er tick) + aimBoneFromRest (rest-relativo, alias retirado) + detección del frente en malla');
   // cuerpo del tick sin allocations (mismo contrato que test_avt1)
   const iA = c12.indexOf('  _avatarTick(dt) {');
   const iB = c12.indexOf('  updateAIPaddlePose(mesh, ai, who, dt) {');

@@ -7,14 +7,45 @@
  * Tripo (rig Mixamo), resuelve IK analítica CERRADA de 2 huesos sobre
  * los huesos REALES mixamorig:RightArm → mixamorig:RightForeArm →
  * mixamorig:RightHand (o los izquierdos si el preset es zurdo) y aplica
- * biomecánica orgánica por fases de golpeo (anticipo de cadera y
- * columna Spine/Spine1/Spine2, avance escapular RightShoulder vía
- * polo dinámico del codo, pronación de antebrazo y golpe de muñeca
- * según drive/smash/push/block, guardia viva con respiración entre
- * puntos, brazo libre en equilibrio/saque y mirada amortiguada de
- * Neck+Head), garantizando CERO allocations por frame y margen
- * estricto tras la mesa (≥ 0,25 m por detrás de su borde, sin invadir
- * jamás el tablero).
+ * biomecánica orgánica por fases de golpeo, garantizando CERO
+ * allocations por frame y margen estricto tras la mesa (≥ 0,25 m por
+ * detrás de su borde, sin invadir jamás el tablero).
+ *
+ * REVISIÓN del dueño (fase 201 · frente / brazo / encuadre) — 3 fixes:
+ *  1 · FRENTE HACIA LA MESA: el GLB real de Tripo («Basico_Male») NO
+ *      mira a +Z como decía el JSON — VERIFICADO EN ESCENA (probe +
+ *      capturas): la malla visible mira a −Z y el rig viene ESPEJADO
+ *      (los hombros Left/Right están intercambiados respecto al cuerpo
+ *      visible; el cross de hombros dice +Z y MIENTE). bindGlbAvatar
+ *      detecta el frente real muestreando la SkinnedMesh CON skinning
+ *      (bandas cara/boca/pecho: densidad + extremo sobre el eje delgado
+ *      del busto) y aplica la corrección de yaw en modelHolder, de modo
+ *      que el pecho, la visera y el frente del torso miran SIEMPRE a la
+ *      mesa y al jugador (root rota por lado; holder corrige el GLB).
+ *      El rig espejado se compensa al elegir cadena: el mapa L/R se
+ *      resuelve por lado VISUAL del hombro en el frame ya corregido.
+ *  2 · CINEMÁTICA DEL BRAZO SIN TORSIÓN NI PLIEGUE HACIA ATRÁS: en vez
+ *      de rotaciones acumuladas en mundo que retorcían el bind pose de
+ *      Mixamo (cada frame partía de la pose del frame ANTERIOR y el
+ *      arco más corto de setFromUnitVectors arrastraba el roll), el
+ *      aiming es REST-RELATIVO: aimBoneFromRest reconstruye cada frame
+ *      la orientación desde la pose bind (dirección rest del hueso bajo
+ *      el parent actual → delta → deseado), de modo que NUNCA hereda
+ *      torsión previa (el alias del _vElbowW viejo queda estructural-
+ *      mente imposible: no se lee la pose actual). El vector hombro→
+ *      muñeca se resuelve con la IK analítica cerrada en mundo y el
+ *      POLO del codo se define en ESPACIO DEL TORSO (root ya orientado
+ *      a la mesa): abajo/afuera con el signo del hombro VISUAL de la
+ *      cadena — derecha: codo bajo y al costado · revés: codo abierto y
+ *      alto — con límite de alcance (0.975·(L1+L2), colapso |L1−L2|+8mm)
+ *      y límite por encima de tableTopY (muñeca siempre sobre la
+ *      superficie; codo también si su proyección cae sobre la mesa).
+ *  3 · ESCALA Y ENCUADRE data-driven: la altura/offset del holder ya no
+ *      asume malla y∈[0,1] — se MIDEN los bounds reales de la malla
+ *      skinneada en bind y la escala coloca el corte del muslo a
+ *      h·0.322 y la coronilla EXACTAMENTE a h (1.80 m de referencia en
+ *      IA), siempre detrás de su extremo de mesa con el margen del dueño
+ *      (stanceBackOffsetM ≥ 0.25) y de frente (fix 1).
  *
  * Integración MOD90 (v3.10.0-AVT2): se carga en 05a_modules.html como
  * los tres motores de MOD90 y el monolito lo consume SOLO por
@@ -22,8 +53,7 @@
  * estático del monolito: si el módulo o el GLB faltan, el rival
  * procedural de AVT1 sigue mandando (degradación elegante).
  * El GLB vive en assets/avatares/basico.glb — ES EL GLB REAL del dueño
- * (Tripo «Basico_Male»: rig mixamorig 65 huesos, mirando a +Z, malla de
- * medio cuerpo y∈[0,1] exactos desde el corte del muslo a la coronilla,
+ * (Tripo «Basico_Male»: rig mixamorig 65 huesos, malla de medio cuerpo,
  * 1 material, sin animaciones). El generador scripts/gen_avatar_glb_avt2.mjs
  * queda como respaldo regenerable del placeholder si algún día hiciera
  * falta un GLB de prueba.
@@ -45,6 +75,10 @@ export const AVATAR_PRESETS = {
     accentHex: 0x38bdf8,
     stanceBackOffsetM: 0.28,
     aggression: 0.55,
+    /* fase 201 · override manual del yaw de frente (rad). null = AUTO
+     * (detección por malla en bind). Un GLB futuro con frente raro se
+     * corrige poniendo aquí su yaw — sin tocar código. */
+    facingYawRad: null,
   },
   clown: {
     id: 'clown',
@@ -55,6 +89,7 @@ export const AVATAR_PRESETS = {
     accentHex: 0xf43f5e,
     stanceBackOffsetM: 0.26,
     aggression: 0.72,
+    facingYawRad: null,
   },
   wizard: {
     id: 'wizard',
@@ -65,6 +100,7 @@ export const AVATAR_PRESETS = {
     accentHex: 0x8b5cf6,
     stanceBackOffsetM: 0.32,
     aggression: 0.48,
+    facingYawRad: null,
   },
   outlaw: {
     id: 'outlaw',
@@ -75,6 +111,7 @@ export const AVATAR_PRESETS = {
     accentHex: 0xf59e0b,
     stanceBackOffsetM: 0.25,
     aggression: 0.85,
+    facingYawRad: null,
   },
   zombie: {
     id: 'zombie',
@@ -85,6 +122,7 @@ export const AVATAR_PRESETS = {
     accentHex: 0x10b981,
     stanceBackOffsetM: 0.30,
     aggression: 0.62,
+    facingYawRad: null,
   },
 };
 
@@ -98,40 +136,35 @@ export function createSkinnedAvatarSystem(THREE) {
   const _vDirW = new THREE.Vector3();
   const _vPoleW = new THREE.Vector3();
   const _vPoleOrthoW = new THREE.Vector3();
-  const _vBoneDirW = new THREE.Vector3();
-  const _vBoneAxisLocal = new THREE.Vector3();
   const _vLookTargetW = new THREE.Vector3();
   const _vHeadPosW = new THREE.Vector3();
   const _vHeadFwdW = new THREE.Vector3();
   const _vLocalTmp = new THREE.Vector3();
   const _vOffTargetW = new THREE.Vector3();
   const _vOffPoleW = new THREE.Vector3();
+  /* fase 201 · aiming rest-relativo: dirección REST del hueso en mundo */
+  const _vRestDirW = new THREE.Vector3();
+  const _vJointRestW = new THREE.Vector3();
+  const _vScaleTmp = new THREE.Vector3();
+  const _mParentDelta = new THREE.Matrix4();
+  const _mRestNow = new THREE.Matrix4();
+  const _mRot = new THREE.Matrix4();
+  const _mDesired = new THREE.Matrix4();
+  const _mLocal = new THREE.Matrix4();
 
   const _qParentW = new THREE.Quaternion();
   const _qParentInvW = new THREE.Quaternion();
-  const _qBoneW = new THREE.Quaternion();
   const _qDeltaW = new THREE.Quaternion();
-  const _qDesiredW = new THREE.Quaternion();
   const _qDesiredLocal = new THREE.Quaternion();
   const _qTwist = new THREE.Quaternion();
   const _qHeadDesired = new THREE.Quaternion();
-  const _qEulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
 
-  // AVT2 · FIX de aliasing VERIFICADO (revisión del dueño + regresión en
-  // test_avt2 bloque 4): aimBoneAlongWorld lee la posición ACTUAL del hueso
-  // hijo en un temporal DEDICADO — antes usaba _vElbowW, que es EL MISMO
-  // vector que el llamador pasa como desiredChildPosW en update() (arm→codo
-  // y off-arm), así que el objetivo deseado se sobreescribía con la posición
-  // actual y la orientación del brazo superior quedaba en NO-OP. Cero
-  // allocations: temporal nacido una vez como los demás.
-  const _vChildPosW = new THREE.Vector3();
-
-  const _axisX = new THREE.Vector3(1, 0, 0);
-  const _axisY = new THREE.Vector3(0, 1, 0);
   const _axisZ = new THREE.Vector3(0, 0, 1);
 
   /**
    * Resuelve IK analítico de 2 huesos en coordenadas de mundo.
+   * Ley de los cosenos · límite de alcance [ |L1−L2|+8mm , 0.975·(L1+L2) ]
+   * · el codo cae en el plano definido por el polo (proyección ortogonal).
    */
   function solveTwoBoneWorld(shoulderW, targetW, poleW, lenA, lenB, outElbowW, outWristW) {
     _vDirW.subVectors(targetW, shoulderW);
@@ -175,47 +208,6 @@ export function createSkinnedAvatarSystem(THREE) {
       .addScaledVector(_vPoleOrthoW, lenA * sinA);
   }
 
-  /**
-   * Orienta un hueso Mixamo para que su eje longitudinal (+Y hacia childPosW)
-   * apunte exactamente desde bonePosW hacia desiredChildPosW sin perder su twist.
-   */
-  function aimBoneAlongWorld(bone, childBone, desiredChildPosW, rollAngleRad = 0) {
-    if (!bone || !bone.parent) return;
-    bone.parent.updateWorldMatrix(true, false);
-    bone.updateWorldMatrix(true, false);
-
-    bone.parent.getWorldQuaternion(_qParentW);
-    _qParentInvW.copy(_qParentW).invert();
-
-    bone.getWorldPosition(_vShoulderW);
-    bone.getWorldQuaternion(_qBoneW);
-
-    if (childBone) {
-      childBone.getWorldPosition(_vChildPosW);   // AVT2 · fix aliasing: NO reutilizar _vElbowW (es el deseado del llamador)
-      _vBoneDirW.subVectors(_vChildPosW, _vShoulderW);
-    } else {
-      _vBoneDirW.copy(_axisY).applyQuaternion(_qBoneW);
-    }
-
-    if (_vBoneDirW.lengthSq() < 1e-8) return;
-    _vBoneDirW.normalize();
-
-    _vDirW.subVectors(desiredChildPosW, _vShoulderW);
-    if (_vDirW.lengthSq() < 1e-8) return;
-    _vDirW.normalize();
-
-    _qDeltaW.setFromUnitVectors(_vBoneDirW, _vDirW);
-    _qDesiredW.multiplyQuaternions(_qDeltaW, _qBoneW);
-
-    if (Math.abs(rollAngleRad) > 1e-5) {
-      _qTwist.setFromAxisAngle(_vDirW, rollAngleRad);
-      _qDesiredW.premultiply(_qTwist);
-    }
-
-    _qDesiredLocal.multiplyQuaternions(_qParentInvW, _qDesiredW);
-    bone.quaternion.copy(_qDesiredLocal);
-    bone.updateMatrixWorld(true);
-  }
 
   /**
    * Aplica degradado alpha suave en la base inferior del medio cuerpo (y < 0.14 en malla Tripo).
@@ -297,25 +289,269 @@ export function createSkinnedAvatarSystem(THREE) {
       restQuats[k] = bones[k].quaternion.clone();
     });
 
-    // Calcular escala anatómica real:
-    // En el GLB de Tripo la malla mide ~1.00 m desde medio muslo hasta coronilla.
-    // En una persona de 1.80 m, medio muslo -> coronilla equivale a ~1.22 m (factor 0.678 de altura total)
-    // y el corte del muslo queda a ~0.58 m sobre el suelo (factor 0.322).
+    /* fase 201 · datos de aiming REST-RELATIVO por hueso, capturados en
+     * bind CON MATRICES COMPLETAS (a prueba del rig ESPEJADO de Tripo:
+     * reconstruir direcciones con quaterniones descompuestos invierte el
+     * eje cuando hay espejo en la cadena). Para cada hueso de brazo se
+     * guarda: matriz mundo del hueso en bind, matriz mundo inversa de su
+     * parent en bind, y el offset hueso→hijo en el frame LOCAL del hueso
+     * (medido por matrices, no por node.position de padres distintos).
+     * Capturado ANTES de la corrección de frente y de la escala (holder
+     * a identidad) — los deltas de parent se las llevan solos. */
+    const aimRest = {};
+    {
+      root.updateMatrixWorld(true);
+      ['RightArm', 'RightForeArm', 'LeftArm', 'LeftForeArm'].forEach((p) => {
+        const b = bones[`mixamorig:${p}`];
+        const hijo = bones[`mixamorig:${p.replace('ForeArm', 'Hand').replace('Arm', 'ForeArm')}`];
+        if (!b || !hijo || !b.parent) return;
+        const mB = b.matrixWorld.clone();
+        const mPInv = b.parent.matrixWorld.clone().invert();
+        const vHijo = new THREE.Vector3();
+        const vB = new THREE.Vector3();
+        hijo.getWorldPosition(vHijo);
+        b.getWorldPosition(vB);
+        const dW = vHijo.sub(vB);
+        if (dW.lengthSq() < 1e-8) return;
+        // offset hijo en el frame LOCAL del hueso (via matriz inversa)
+        const invB = mB.clone().invert();
+        const cLoc = new THREE.Vector3();
+        hijo.getWorldPosition(cLoc).applyMatrix4(invB);
+        const bLoc = new THREE.Vector3();
+        b.getWorldPosition(bLoc).applyMatrix4(invB);
+        const dLocal = cLoc.sub(bLoc);
+        if (dLocal.lengthSq() < 1e-8) return;
+        aimRest[b.name] = { mBindBone: mB, mBindParentInv: mPInv, dChildLocal: dLocal.normalize() };
+      });
+    }
+
+    /* ===================================================================
+     * AVT2 fase 201 · AIMING REST-RELATIVO (sin torsión acumulada)
+     * -------------------------------------------------------------------
+     * Orienta `bone` para que su dirección REST (hueso→hijo medida en la
+     * pose bind) apunte hacia `desiredChildPosW`, reconstruida CADA frame
+     * desde la pose bind bajo el parent ACTUAL — nunca desde la orientación
+     * del frame anterior. Así el «arco más corto» de setFromUnitVectors no
+     * arrastra roll acumulado (el twist del bind pose de Mixamo no se
+     * retuerce frame a frame) y el alias del antiguo aimBoneAlongWorld
+     * (leer la pose ACTUAL en el mismo temporal que el deseado) queda
+     * estructuralmente imposible: aquí no se lee la pose actual. Vive en
+     * el closure del bind (aimRest por GLB — varios avatares pueden
+     * bindearse del mismo sistema); los temporales son de sistema.
+     * El espejo del rig se maneja con MATRICES COMPLETAS: el delta del
+     * parent (matriz hoy ⊗ matriz bind⁻¹) cancela el espejo/escala
+     * constante de la cadena y queda en rotación pura.
+     * `rollRad` aplica la pronación/twist VOLUNTARIA alrededor del eje
+     * deseado, sobre la base estable de la pose rest.
+     * =================================================================== */
+    function aimBoneFromRest(bone, childBone, desiredChildPosW, rollRad = 0) {
+      const rest = aimRest[bone.name];
+      if (!bone || !bone.parent || !childBone || !rest) return;
+
+      bone.parent.updateWorldMatrix(true, false);
+
+      // 1 · delta del parent desde bind (rotación pura: espejo/escala se
+      //     cancelan al multiplicar por la inversa de la matriz de bind)
+      _mParentDelta.copy(bone.parent.matrixWorld).multiply(rest.mBindParentInv);
+
+      // 2 · matriz mundo REST del hueso HOY (si volviera a su pose bind)
+      _mRestNow.copy(_mParentDelta).multiply(rest.mBindBone);
+
+      // 3 · dirección REST hueso→hijo en mundo HOY (rest dir local ⊗ matriz)
+      _vRestDirW.copy(rest.dChildLocal).applyMatrix4(_mRestNow);
+      const me = _mRestNow.elements;
+      _vRestDirW.x -= me[12]; _vRestDirW.y -= me[13]; _vRestDirW.z -= me[14];
+
+      // 4 · dirección deseada (joint → punto deseado del hijo) en mundo
+      bone.getWorldPosition(_vShoulderW);
+      _vDirW.subVectors(desiredChildPosW, _vShoulderW);
+      if (_vDirW.lengthSq() < 1e-8 || _vRestDirW.lengthSq() < 1e-8) return;
+      _vRestDirW.normalize();
+      _vDirW.normalize();
+
+      // 5 · delta rest→deseado (+ roll voluntario alrededor del deseado)
+      _qDeltaW.setFromUnitVectors(_vRestDirW, _vDirW);
+      if (Math.abs(rollRad) > 1e-5) {
+        _qTwist.setFromAxisAngle(_vDirW, rollRad);
+        _qDeltaW.premultiply(_qTwist);
+      }
+
+      // 6 · matriz mundo deseada = Rot(delta) ⊗ matriz rest de hoy;
+      //     local = parent⁻¹ ⊗ deseada → quat (escala local positiva:
+      //     decompose limpio; la escala uniforme del holder se cancela)
+      _mRot.makeRotationFromQuaternion(_qDeltaW);
+      _mDesired.copy(_mRot).multiply(_mRestNow);
+      _mLocal.copy(bone.parent.matrixWorld).invert().multiply(_mDesired);
+      _mLocal.decompose(_vJointRestW, _qDesiredLocal, _vScaleTmp);
+      bone.quaternion.copy(_qDesiredLocal);
+      bone.updateMatrixWorld(true);
+    }
+
+    /* =================================================================
+     * fase 201 · FIX 1 · FRENTE REAL EN ESCENA + FIX 3 · BOUNDS REALES
+     * -----------------------------------------------------------------
+     * Se muestrea la SkinnedMesh CON skinning (getVertexPosition +
+     * localToWorld) en bind pose y a escala 1 del holder — la geometría
+     * VISIBLE, no los joints (el rig de Tripo viene espejado: el cross
+     * de hombros dice +Z y miente). El frente del busto vive en el eje
+     * DELGADO (profundidad); se vota con 3 bandas anatómicas (cara,
+     * boca, pecho — NUNCA la mitad superior del cráneo, que la coleta
+     * contamina) por densidad de vértices y extremo de proyección:
+     * verificado contra las capturas reales (verdad = −Z para este GLB).
+     * Devuelve también los bounds Y nativos para la escala data-driven.
+     * ================================================================= */
+    let meshNatMinY = 0;      // fallback malla y∈[0,1]
+    let meshNatMaxY = 1;
+    let frenteEjeMedido = '+Z';
+    let frenteYawCorreccion = 0;
+    let frenteMetodo = 'sin-malla';
+
+    function detectarFrenteYBounds() {
+      if (!skinnedMesh) return;
+      const posA = skinnedMesh.geometry.attributes.position;
+      if (!posA || !posA.count) return;
+      root.updateMatrixWorld(true);
+      const n = posA.count;
+      const paso = n > 24000 ? Math.ceil(n / 24000) : 1;
+      const tmp = new THREE.Vector3();
+      const pts = [];                       // (bind-time: 1 sola vez)
+      let minX = Infinity, maxX = -Infinity;
+      let minY = Infinity, maxY = -Infinity;
+      let minZ = Infinity, maxZ = -Infinity;
+      for (let i = 0; i < n; i += paso) {
+        if (typeof skinnedMesh.getVertexPosition === 'function') {
+          skinnedMesh.getVertexPosition(i, tmp);
+        } else {
+          tmp.fromBufferAttribute(posA, i);
+        }
+        skinnedMesh.localToWorld(tmp);
+        pts.push(tmp.x, tmp.y, tmp.z);
+        if (tmp.x < minX) minX = tmp.x; if (tmp.x > maxX) maxX = tmp.x;
+        if (tmp.y < minY) minY = tmp.y; if (tmp.y > maxY) maxY = tmp.y;
+        if (tmp.z < minZ) minZ = tmp.z; if (tmp.z > maxZ) maxZ = tmp.z;
+      }
+      if (!(maxY > minY)) return;
+      meshNatMinY = minY;
+      meshNatMaxY = maxY;
+      frenteMetodo = 'malla';
+
+      // bandas por altura NATIVA (holder aún a escala 1, root en identidad)
+      const neck = bones['mixamorig:Neck'];
+      const head = bones['mixamorig:Head'];
+      const sp2 = bones['mixamorig:Spine2'];
+      if (!neck || !head || !sp2) return;
+      const pTmp = new THREE.Vector3();
+      neck.getWorldPosition(pTmp);
+      const yN = pTmp.y;
+      head.getWorldPosition(pTmp);
+      const yH = pTmp.y;
+      sp2.getWorldPosition(pTmp);
+      const yS = pTmp.y;
+
+      function votarBanda(y0, y1, ejeX) {
+        let nPos = 0, nNeg = 0, ePos = -Infinity, eNeg = Infinity;
+        for (let i = 1; i < pts.length; i += 3) {
+          const y = pts[i];
+          if (y < y0 || y > y1) continue;
+          const d = ejeX ? pts[i - 1] : pts[i + 1];
+          if (d >= 0) { nPos++; if (d > ePos) ePos = d; }
+          else { nNeg++; if (d < eNeg) eNeg = d; }
+        }
+        if (nPos + nNeg < 8) return 0;
+        let v = 0;
+        const total = nPos + nNeg;
+        if (Math.abs(nPos - nNeg) / total > 0.05) v += nPos > nNeg ? 1 : -1;
+        if (Math.abs(Math.abs(ePos) - Math.abs(eNeg)) > 1e-4) {
+          v += Math.abs(ePos) > Math.abs(eNeg) ? 1 : -1;
+        }
+        return v;
+      }
+
+      // el frente vive en el eje delgado del busto (profundidad)
+      const ejeX = (maxX - minX) < (maxZ - minZ);
+      const votos =
+        votarBanda(yH - 0.045, yN + (maxY - yN) * 0.35, ejeX) +   // cara/ojos
+        votarBanda(yN - 0.05, yN + 0.03, ejeX) +                  // boca
+        votarBanda(yS + 0.02, yN - 0.02, ejeX);                   // pecho
+      const signo = votos === 0 ? 1 : (votos > 0 ? 1 : -1);
+      const fx = ejeX ? signo : 0;
+      const fz = ejeX ? 0 : signo;
+      frenteEjeMedido = (fx === 0 ? (fz > 0 ? '+Z' : '−Z') : (fx > 0 ? '+X' : '−X'));
+
+      // corrección: rotar el holder para que el frente medido pase a +Z
+      let yaw = Math.atan2(-fx, fz);
+      if (Math.abs(yaw) < 1e-4) yaw = 0;
+      frenteYawCorreccion = yaw;
+      // override manual del preset (GLB futuro con frente raro)
+      if (typeof preset.facingYawRad === 'number') {
+        frenteYawCorreccion = preset.facingYawRad;
+        frenteMetodo = 'preset';
+      }
+      modelHolder.rotation.y = frenteYawCorreccion;
+    }
+
+    detectarFrenteYBounds();
+
+    // Lado VISUAL de cada cadena en el frame YA corregido (root en
+    // identidad, +X = izquierda del personaje mirando a +Z). El GLB de
+    // Tripo viene ESPEJADO: los nombres Left/Right están intercambiados
+    // respecto a la malla visible — se compensa aquí, no a mano.
+    const sideX = { Right: -1, Left: 1 };
+    let cadenaDomNombre = '';
+    let cadenaOffNombre = '';
+    function refrescaNombresCadenas() {
+      const d = getArmChain(true);
+      const o = getArmChain(false);
+      cadenaDomNombre = d.arm ? d.arm.name : '';
+      cadenaOffNombre = o.arm ? o.arm.name : '';
+    }
+    let rigEspejado = false;
+    {
+      root.updateMatrixWorld(true);
+      const pL = new THREE.Vector3();
+      const pR = new THREE.Vector3();
+      if (bones['mixamorig:LeftShoulder'] && bones['mixamorig:RightShoulder']) {
+        bones['mixamorig:LeftShoulder'].getWorldPosition(pL);
+        bones['mixamorig:RightShoulder'].getWorldPosition(pR);
+        if (Math.abs(pL.x) > 1e-6) sideX.Left = pL.x > 0 ? 1 : -1;
+        if (Math.abs(pR.x) > 1e-6) sideX.Right = pR.x > 0 ? 1 : -1;
+        // en un frame corregido mirando a +Z, el hombro IZQUIERDO debe
+        // quedar a +X; si no, el rig viene espejado
+        rigEspejado = sideX.Left < 0;
+      }
+    }
+
+    // Calcular escala anatómica real DATA-DRIVEN (fase 201 · FIX 3):
+    // se mide la malla real en bind (bounds nativos) y la escala coloca
+    // el corte del muslo a h·0.322 y la coronilla EXACTAMENTE a h — sin
+    // asumir y∈[0,1]. Para el GLB real del dueño (corte a 0.58 m y
+    // coronilla a 1.80 m en una persona de 1.80) el factor de altura
+    // visible sigue siendo 0.678 y el corte 0.322.
     function setSubjectHeightMeters(totalHeightM) {
       const h = THREE.MathUtils.clamp(totalHeightM || 1.80, 1.35, 2.15);
-      const upperMeshScale = h * 0.678;
-      modelHolder.scale.setScalar(upperMeshScale);
-      modelHolder.position.y = h * 0.322;
+      const corteY = h * 0.322;
+      const span = Math.max(1e-3, meshNatMaxY - meshNatMinY);
+      const s = (h - corteY) / span;
+      modelHolder.scale.setScalar(s);
+      modelHolder.position.y = corteY - meshNatMinY * s;
     }
     setSubjectHeightMeters(preset.defaultHeightM);
 
-    // Selección de cadena dominante según mano (diestro / zurdo)
+    // Selección de cadena por lado VISUAL (diestro / zurdo). El mapa
+    // Left/Right del rig puede venir espejado (GLB Tripo real): se elige
+    // la cadena cuyo HOMBRO cae en el lado anatómico pedido, no por nombre.
     let handedness = preset.handedness === 'left' ? 'left' : 'right';
     function getArmChain(isDom) {
-      const useLeft = (handedness === 'left') === isDom;
+      const quieroX = isDom ? (handedness === 'left' ? 1 : -1)
+                            : (handedness === 'left' ? -1 : 1);
+      let useLeft;
+      if (sideX.Left === quieroX && sideX.Right !== quieroX) useLeft = true;
+      else if (sideX.Right === quieroX && sideX.Left !== quieroX) useLeft = false;
+      else useLeft = (handedness === 'left') === isDom;   // fallback por nombre
       const p = useLeft ? 'Left' : 'Right';
+      const sx = sideX[p] || (useLeft ? 1 : -1);
       return {
-        sideSign: useLeft ? 1 : -1, // +X izquierda del avatar, -X derecha en espacio frontal +Z
+        sideX: sx,      // +1 lado izquierdo visible · −1 lado derecho visible
         shoulder: bones[`mixamorig:${p}Shoulder`],
         arm: bones[`mixamorig:${p}Arm`],
         foreArm: bones[`mixamorig:${p}ForeArm`],
@@ -323,12 +559,14 @@ export function createSkinnedAvatarSystem(THREE) {
       };
     }
 
-    // Medir longitudes reales de húmero y antebrazo en mundo tras escalar
-    root.updateMatrixWorld(true);
-    function measureChainLengths(chain) {
-      if (!chain.arm || !chain.foreArm || !chain.hand) {
-        return { upper: 0.31, fore: 0.26 };
-      }
+    // Longitudes reales de húmero/antebrazo en mundo (se miden al cambiar
+    // la escala — la longitud de los huesos NO depende de la pose, así
+    // que no se re-mide cada frame: cero trabajo repetido)
+    let lensDom = { upper: 0.31, fore: 0.26 };
+    let lensOff = { upper: 0.31, fore: 0.26 };
+    let escalaMedida = 0;
+    function medirCadena(chain, fallback) {
+      if (!chain.arm || !chain.foreArm || !chain.hand) return fallback;
       chain.arm.getWorldPosition(_vShoulderW);
       chain.foreArm.getWorldPosition(_vElbowW);
       chain.hand.getWorldPosition(_vWristW);
@@ -337,8 +575,17 @@ export function createSkinnedAvatarSystem(THREE) {
         fore: Math.max(0.16, _vElbowW.distanceTo(_vWristW)),
       };
     }
+    function medirCadenasSiCambiaEscala() {
+      if (Math.abs(modelHolder.scale.x - escalaMedida) < 1e-6) return;
+      root.updateMatrixWorld(true);
+      lensDom = medirCadena(getArmChain(true), lensDom);
+      lensOff = medirCadena(getArmChain(false), lensOff);
+      escalaMedida = modelHolder.scale.x;
+      lastUpperLen = lensDom.upper;
+      lastForeLen = lensDom.fore;
+    }
 
-    // Ancla de pala en la mano dominante y slot personalizable en cabeza
+    // Ancla de pala en la mano dominante (lado VISUAL correcto) y slot en cabeza
     const paddleMount = new THREE.Group();
     paddleMount.name = 'pp_avatar_paddle_mount';
     const headAccessoryMount = new THREE.Group();
@@ -347,6 +594,7 @@ export function createSkinnedAvatarSystem(THREE) {
     const domInit = getArmChain(true);
     if (domInit.hand) domInit.hand.add(paddleMount);
     if (bones['mixamorig:Head']) bones['mixamorig:Head'].add(headAccessoryMount);
+    refrescaNombresCadenas();
 
     // Estado interno suavizado (cero allocations en update)
     // AVT2 · FIX del asentado inicial (revisión del dueño): la cadera nacía
@@ -389,6 +637,7 @@ export function createSkinnedAvatarSystem(THREE) {
 
       if (ctx.hmdHeightM) {
         setSubjectHeightMeters(ctx.hmdHeightM);
+        medirCadenasSiCambiaEscala();
       }
 
       const side = ctx.sideSign >= 0 ? 1 : -1;
@@ -425,7 +674,9 @@ export function createSkinnedAvatarSystem(THREE) {
       }
 
       root.position.set(smoothHipX, 0, smoothHipZ);
-      // Orientación base hacia la mesa (-Z si side=+1, +Z si side=-1)
+      // Orientación base hacia la mesa (-Z si side=+1, +Z si side=-1);
+      // el holder ya corrigió el yaw del GLB en bind (fase 201 · FIX 1):
+      // pecho, visera y frente del torso miran SIEMPRE a la mesa.
       root.rotation.set(0, side > 0 ? Math.PI : 0, 0);
 
       // 2. Restaurar pose base de columna antes de aplicar cinemática directa
@@ -477,54 +728,73 @@ export function createSkinnedAvatarSystem(THREE) {
 
       root.updateMatrixWorld(true);
 
-      // 3. Cadena IK analítica del brazo dominante (Hombro -> Codo -> Muñeca)
+      /* =================================================================
+       * 3 · CADENA IK del brazo dominante (Hombro → Codo → Muñeca)
+       * fase 201 · FIX 2 · sin torsión ni pliegue hacia atrás:
+       *  · el objetivo hombro→muñeca se resuelve con la IK analítica
+       *    CERRADA en mundo (ley de los cosenos, alcance clampado);
+       *  · el POLO del codo se define en ESPACIO DEL TORSO (root ya
+       *    mirando a la mesa): abajo/afuera con el signo del hombro
+       *    VISUAL de la cadena — derecha: bajo y al costado · revés:
+       *    abierto y alto (nunca pliegue hacia atrás);
+       *  · límite por encima de tableTopY: la muñeca SIEMPRE sobre la
+       *    superficie y el codo también si su proyección cae sobre la mesa;
+       *  · el aiming de los huesos es REST-RELATIVO (aimBoneFromRest):
+       *    cada frame se reconstruye desde la pose bind bajo el parent
+       *    actual — NUNCA se acumulan rotaciones de mundo del frame
+       *    anterior y el bind pose de Mixamo no se retuerce.
+       * ================================================================= */
       const dom = getArmChain(true);
       if (dom.arm && dom.foreArm && dom.hand) {
-        if (restQuats[dom.arm.name]) dom.arm.quaternion.copy(restQuats[dom.arm.name]);
-        if (restQuats[dom.foreArm.name]) dom.foreArm.quaternion.copy(restQuats[dom.foreArm.name]);
-        dom.arm.updateMatrixWorld(true);
+        medirCadenasSiCambiaEscala();
 
-        const lens = measureChainLengths(dom);
-        lastUpperLen = lens.upper;
-        lastForeLen = lens.fore;
-
-        dom.arm.getWorldPosition(_vShoulderW);
-
+        const minSafeY = (ctx.tableTopY ?? 0.76) + 0.045;
         if (ctx.targetHandWorld) {
           _vTargetW.copy(ctx.targetHandWorld);
         } else {
-          // Posición de guardia natural delante del abdomen/pecho
-          _vLocalTmp.set(dom.sideSign * -0.14, 0.22, 0.34);
+          // Posición de guardia natural delante del pecho, en el lado
+          // VISIBLE de la cadena (sideX), en espacio del torso
+          _vLocalTmp.set(dom.sideX * 0.14, 0.22, 0.34);
           _vTargetW.copy(_vLocalTmp);
           root.localToWorld(_vTargetW);
         }
 
         // Protección estricta: la muñeca/pala nunca baja por debajo de la superficie de la mesa
-        const minSafeY = (ctx.tableTopY ?? 0.76) + 0.045;
         if (_vTargetW.y < minSafeY) {
           _vTargetW.y = minSafeY;
         }
 
-        // Polo anatómico del codo en espacio mundo:
-        // Forehand: codo más bajo y cercano al costado; Backhand: codo más alto y abierto
+        // Polo anatómico del codo en ESPACIO DEL TORSO (root ya mira a la
+        // mesa); hacia abajo/afuera coherente con derecha vs revés
         if (isBH) {
-          _vLocalTmp.set(dom.sideSign * -0.55, 0.35, -0.45);
+          // revés: codo abierto y alto (plano más horizontal)
+          _vLocalTmp.set(dom.sideX * 0.90, -0.28, 0.10);
         } else {
-          _vLocalTmp.set(dom.sideSign * -0.35, -0.78, -0.52);
+          // derecha (forehand): codo bajo y al costado del cuerpo
+          _vLocalTmp.set(dom.sideX * 0.55, -1.00, -0.30);
         }
         _vPoleW.copy(_vLocalTmp).applyQuaternion(root.quaternion).normalize();
 
+        dom.arm.getWorldPosition(_vShoulderW);
         solveTwoBoneWorld(
           _vShoulderW,
           _vTargetW,
           _vPoleW,
-          lens.upper,
-          lens.fore,
+          lensDom.upper,
+          lensDom.fore,
           _vElbowW,
           _vClampedWristW
         );
 
-        // Pronación orgánica del antebrazo según fase/golpe
+        // Límite por encima del tablero: muñeca resuelta siempre sobre la
+        // superficie; codo también si su proyección cae sobre la mesa
+        if (_vClampedWristW.y < minSafeY) _vClampedWristW.y = minSafeY;
+        const codoSobreMesa =
+          side * (_vElbowW.z - ctx.tableCenterZ) < ctx.tableHalfLength;
+        if (codoSobreMesa && _vElbowW.y < minSafeY) _vElbowW.y = minSafeY;
+
+        // Pronación orgánica del antebrazo según fase/golpe (twist
+        // VOLUNTARIO sobre la base estable de la pose rest)
         let forearmRoll = 0;
         if (ctx.strokeType === 'drive' || ctx.strokeType === 'smash') {
           forearmRoll = isBH ? -0.28 * domSign : 0.32 * domSign;
@@ -532,8 +802,8 @@ export function createSkinnedAvatarSystem(THREE) {
           forearmRoll = isBH ? 0.22 * domSign : -0.25 * domSign;
         }
 
-        aimBoneAlongWorld(dom.arm, dom.foreArm, _vElbowW, 0);
-        aimBoneAlongWorld(dom.foreArm, dom.hand, _vClampedWristW, forearmRoll);
+        aimBoneFromRest(dom.arm, dom.foreArm, _vElbowW, 0);
+        aimBoneFromRest(dom.foreArm, dom.hand, _vClampedWristW, forearmRoll);
 
         // Orientación de muñeca/pala
         if (ctx.targetHandQuat && dom.hand.parent) {
@@ -549,38 +819,35 @@ export function createSkinnedAvatarSystem(THREE) {
       // 4. Brazo no dominante: equilibrio atlético y gesto de lanzamiento en saque
       const off = getArmChain(false);
       if (off.arm && off.foreArm && off.hand) {
-        if (restQuats[off.arm.name]) off.arm.quaternion.copy(restQuats[off.arm.name]);
-        if (restQuats[off.foreArm.name]) off.foreArm.quaternion.copy(restQuats[off.foreArm.name]);
-        off.arm.updateMatrixWorld(true);
-
-        const offLens = measureChainLengths(off);
-        off.arm.getWorldPosition(_vShoulderW);
+        medirCadenasSiCambiaEscala();
 
         const toss = ctx.tossLift ?? 0;
         const counterSwing = -smoothSpineYaw * 0.22;
         _vLocalTmp.set(
-          off.sideSign * -0.16 + counterSwing,
+          off.sideX * 0.16 + counterSwing,
           0.95 + toss * 0.32 + Math.sin(breathPhase) * 0.01,
           0.26 + toss * 0.14
         );
         _vOffTargetW.copy(_vLocalTmp);
         root.localToWorld(_vOffTargetW);
 
-        _vLocalTmp.set(off.sideSign * -0.45, -0.82, -0.35);
+        // polo del codo del brazo libre: abajo/afuera de SU lado visible
+        _vLocalTmp.set(off.sideX * 0.60, -0.85, -0.20);
         _vOffPoleW.copy(_vLocalTmp).applyQuaternion(root.quaternion).normalize();
 
+        off.arm.getWorldPosition(_vShoulderW);
         solveTwoBoneWorld(
           _vShoulderW,
           _vOffTargetW,
           _vOffPoleW,
-          offLens.upper,
-          offLens.fore,
+          lensOff.upper,
+          lensOff.fore,
           _vElbowW,
           _vClampedWristW
         );
 
-        aimBoneAlongWorld(off.arm, off.foreArm, _vElbowW, 0);
-        aimBoneAlongWorld(off.foreArm, off.hand, _vClampedWristW, 0);
+        aimBoneFromRest(off.arm, off.foreArm, _vElbowW, 0);
+        aimBoneFromRest(off.foreArm, off.hand, _vClampedWristW, 0);
       }
 
       // 5. Cabeza y cuello: tracking real de HMD en online o mirada orgánica a bola en IA
@@ -634,6 +901,7 @@ export function createSkinnedAvatarSystem(THREE) {
       if (dom.hand && paddleMount.parent !== dom.hand) {
         dom.hand.add(paddleMount);
       }
+      refrescaNombresCadenas();
     }
 
     function setJerseyTint(hex) {
@@ -642,6 +910,10 @@ export function createSkinnedAvatarSystem(THREE) {
 
     function setVisible(v) {
       root.visible = Boolean(v);
+    }
+
+    function getChains() {
+      return { dom: getArmChain(true), off: getArmChain(false) };
     }
 
     function getDebugState() {
@@ -654,6 +926,14 @@ export function createSkinnedAvatarSystem(THREE) {
         foreLenM: Number(lastForeLen.toFixed(3)),
         visible: root.visible,
         hasSkinnedMesh: Boolean(skinnedMesh),
+        // fase 201 · diagnóstico del frente y del rig (revisión del dueño)
+        frente: {
+          ejeMedido: frenteEjeMedido,
+          correccionYawRad: Number(frenteYawCorreccion.toFixed(4)),
+          metodo: frenteMetodo,
+          rigEspejado,
+          cadenas: { dom: cadenaDomNombre, off: cadenaOffNombre },
+        },
       };
     }
 
@@ -667,6 +947,7 @@ export function createSkinnedAvatarSystem(THREE) {
       setHandedness,
       setJerseyTint,
       setVisible,
+      getChains,
       getDebugState,
     };
   }

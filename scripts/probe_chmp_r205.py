@@ -94,7 +94,7 @@ async def main():
             btnR: cc.btns.R.mesh.visible,
             play: cc.btns.play.mesh.visible,
             info: cc.btns.info.mesh.visible,
-            cerrar: cc.btns.cerrar.mesh.visible,
+            volver: cc.btns.volver.mesh.visible,
             menuEscondido: !g.menuGroup.visible,
             gris: cc.cards.map((c) => +c.children[0].material.userData._g.toFixed(2)),
             luz: cc.cards.map((c) => +c.children[0].material.userData._l.toFixed(2)),
@@ -118,7 +118,7 @@ async def main():
                 f"carteles = catálogo ({r1['n']}: {', '.join(r1['ids'])})")
             chk(r1['N'] == 0 and not r1['btnL'] and r1['btnR'],
                 'N=0 con botón izquierdo OCULTO y derecho visible (espec §4)')
-            chk(r1['cerrar'], 'btn_cerrar (Volver) visible')
+            chk(r1['volver'], 'btn_volver (el Volver de siempre) visible')
             chk(r1['menuEscondido'], 'la Cartela Principal se esconde detrás')
             chk(r1['gris'][0] < 0.1 and all(g2 >= 0.9 for g2 in r1['gris'][1:]),
                 f"REGLA DE COLOR: central gris {r1['gris'][0]} · laterales {r1['gris'][1:]}")
@@ -229,13 +229,13 @@ async def main():
             r8['menuEscondido'],
             f"JUGAR lanza «{r8['lanzado']}» y retira la cartela sin reabrir el menú")
 
-        # ── 8 · VOLVER (btn_cerrar): desmonta y devuelve la Cartela Principal ──
+        # ── 8 · VOLVER (btn_volver): desmonta y devuelve la Cartela Principal ──
         r9 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           const ok = g.showChampCartela();
           if (!ok) return { ok: false };
           const rayOriginal = g._chmpRay;
-          g._chmpRay = () => ({ object: { userData: { chmpBtn: 'cerrar' } } });
+          g._chmpRay = () => ({ object: { userData: { chmpBtn: 'volver' } } });
           g._chmpPulsa(0);
           g._chmpRay = rayOriginal;
           return { ok: true, cerrada: !g.champCartela,

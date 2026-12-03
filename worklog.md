@@ -12637,3 +12637,83 @@ in place, golden 9b85b237):
   novedades.html · arte del dueño en public/assets/ui/Campeonatos/
   (18 PNG, 8.9 MB, cargado PEREZOSO solo al abrir la cartela) ·
   worklog §105 · INFORME-MAESTRO §20 al corte fase 205.
+
+
+## §106 · CHP2 · v3.10.4-CHMP2 · fase 206 · CORRECCIONES DE LA CARTELA
+  DE CAMPEONATOS (mockup del dueño tras probar 3.10.3 en el visor)
+- EL PANEL CONTENEDOR DESAPARECE («por lo general la cartela es más
+  pequeña, o simplemente desaparece» + mockup sin placa): fuera el
+  canvas 2048×1120 + _chmpPintaPanel + placa de museo RO 70 — los
+  carteles flotan directamente sobre el velo (RO 69). La cinta pierde
+  el panelTex de respaldo: invisible hasta que su PNG llega y repinta.
+- EL VOLVER DE SIEMPRE («el botón de volver de siempre está presente
+  en la cartela»): fuera btn_cerrar — el arte btn_volver.png/_on del
+  dueño (300×128, el de TODAS las conchas) horneado en canvas 600×256
+  con el rótulo «Volver» cocido en la ventana libre MEDIDA del
+  r165/r183 (0.50→0.89 del ancho, blanco 800 autoajustado + sombra
+  navy), quad 0.42×0.179 en la esquina superior izquierda (−2.10,
+  0.92) RO 93 — misma acción de siempre (hideChampCartela(true) que
+  reabre la Cartela Principal).
+- ARCO MÁS CERRADO + CARTELES MÁS JUNTOS («los carteles más juntos
+  describiendo un movimiento de arco más cerrado»): R 2.75→2.45 ·
+  paso 0.34→0.27 rad — vecinos a 0.653 m con solape leve (el central
+  por delante, como el mockup); flechas a ±2.16 (un pelo más afuera).
+- JUGAR/INFO ANCLADOS A LA CARTA (medido del mockup píxel a píxel):
+  JUGAR centrado en la parte BAJA (offset {0, −0.414} del cartel
+  0.735×1.05) · INFO esquina superior DERECHA ({+0.289, +0.476},
+  sobresale ~3 cm por arriba como el mockup) — quads 0.15/0.16 m
+  sobre los 256² del artista (~90 % visible), RO 90 (ANTES 85: quedaban
+  POR DEBAJO del frente RO 86 de la carta — bug de capas silencioso),
+  reposicionados en CADA _chmpColoca (siguen posición+giro de la carta
+  N) y RETIRADOS durante snap/arrastre/flip/vuelo (accionable exige
+  cartela quieta).
+- DOS ESTADOS VERDADEROS (la sonda cazó el bug de 3.10.3: cc.im solo
+  cargaba las bases — btn_play_on/btn_info_on/btn_deslizar_on NUNCA
+  llegaban y el hover no cambiaba el arte): _chmpArte carga los tres
+  pares _on; _chmpRepintaArte re-arma los pares (el Volver hornea
+  desde _icoArt con listener de llegada).
+- FLIP + ACERCAR A 1 m («cuando la carta se da la vuelta que después
+  se acerque como a 1 metro del jugador»): giro de ida 0.6 s → la
+  aproximación ARRANCA al completarse (acercPendiente en el update),
+  0.45 s EaseInOutCubic hasta {0, −0.02, +1.75} local (≈1 m del visor,
+  grupo a −2.75 del RIG), rotación th·(1−k)+flipAng (el dorso de cara
+  TODO el vuelo), RO 96 (sobre todo). SEGUNDA PULSACIÓN SOBRE LA
+  CARTA («al pulsar sobre ella retrocede a su posición original y se
+  voltea para mostrar el frontal»): retirada k 1→0 + giro π→2π
+  SIMULTÁNEOS en la MISMA dirección, asiento en SU HUECO del arco; el
+  hit del paso 2 exige chmpIdx === flipIdx (las otras cartas no
+  intermedian); hover habilitado en la carta volando (acercK > 0.5).
+- AGARRE REACTIVO («simplemente con un pequeño gesto ya se arrastran»):
+  per = R·sin(paso) ≈ 0.92 m → CHMP.arrastre 0.25 m por cartel (×3.7
+  de ganancia) — 15 cm de gesto = 0.6 de cartel y el snap magnético
+  termina la faena al soltar.
+- ARNÉS NUEVO: scripts/probe_chmp2_r206.py 33 checks (panel ausente,
+  Volver+2 estados+esquina medida, arco cerrado R<2.6/paso<0.31 +
+  separación vecinos 0.659 m, anclaje EXACTO de Jugar/Info a la carta
+  N + giro compartido + RO 90 > frente 86, dos estados con arte del
+  dueño (btn_play.png) tras la llegada async + cinta repintada, flip
+  con pendiente + botones fuera, vuelo k=1 a z +1.75 con dorso de
+  cara y RO 96, pulsación π→2π + retirada 1→0 simultáneas, retorno al
+  hueco (0,0), Jugar de vuelta, agarre per 0.25, snap magnético,
+  extremos, VOLVER de siempre) — probe_chmp_r205 re-anclada al volver
+  (24/24). 2 fallos cazados por la sonda y arreglados: los _on fuera
+  de la carga perezosa + el mock del rayo que debía pasar de largo los
+  botones en el paso 2.
+- VERIFICADO: probe_chmp2_r206 PASS 33/33 · probe_chmp_r205 PASS
+  24/24 · probe_novedades TODO OK (12 tarjetas) · fisica 12/0 HASHES
+  IDÉNTICOS · ITTF 8/8 · c05 17/0 goldens intactos · netaaa 62/0 ·
+  rest_fisica 97/0 · qa_version 29/29 · qa_rendimiento 12/12 (game.html
+  2,677,347 B del corte fusionado) · golden fc59b197400beb81 (corte
+  fusionado CART1+CHMP2).
+- MEZCLA con el linaje CART1 en paralelo (86a2699 → 8b0e008 → fde6345,
+  v3.10.4-CART1 fase 206: placa negra fuera de Buscar Rival/Amigos/Fin,
+  volver de la concha GRANDE 281×120, centrado en la C 1800 — zonas
+  disjuntas de la cartela CHMP: c12 auto-fusionado sin solape, sellos
+  re-tomados de CART1 en el rebase y RE-BUMP a 3.10.4-CHMP2): la batería
+  completa re-verificada SOBRE EL ÁRBOL FUSIONADO (los números de arriba
+  son del corte fusionado) · game.html final 2,677,347 B (los fixes
+  CART1 de la concha + las correcciones CHMP2 de la cartela 3D).
+- SELLO 3.10.4-CHMP2 vía bump_version.py (fase 206 · hub v3104-chmp2 ·
+  c00+badge+hub+sw CACHE+VERSION.json) · tarjeta 3.10.4 escrita en
+  novedades.html (12 tarjetas) · worklog §106 · INFORME-MAESTRO §19/§20
+  al corte fase 206.

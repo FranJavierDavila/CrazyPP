@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.10.4-CART1, fase 206 · Cartelas del dueño sobre el linaje mezclado CHMP+CART1: placa negra fuera de Buscar Rival/Amigos (sinPlaca), volver de las esquinas agrandado (concha 120 · tema 128 · cartela fin 250×106), cartelas del tema centradas en la C ensanchada 1800 (_uiDesvia) — con la cartela de campeonatos 3D del linaje CHMP a bordo; sello actualizado
-# por bump_version.py desde 3.10.3-CHMP)
-06ab49f55de40456bf6eef13ee9e5bea36b78d9c78aa2989c6d7faf32284fb8c
+# SHA256 del game.html que produjo esta división (3.10.4-CHMP2, fase 206 · Correcciones de la cartela de campeonatos; sello actualizado
+# por bump_version.py desde 3.10.4-CART1)
+fc59b197400beb81a8942d67f8f1fab7bc2b7d186577a315cfca461fc2d5372b

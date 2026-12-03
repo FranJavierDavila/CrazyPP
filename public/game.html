@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.4-CART1</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.4-CHMP2</span>
     </div>
   </main>
 
@@ -4151,7 +4151,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.10.4-CART1';
+  const VERSION = '3.10.4-CHMP2';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -37590,11 +37590,22 @@ class PingPongGame {
    *  CHMP · fase 205 · CARTELA DE CAMPEONATOS EN 3D (espec del dueño)
    *  El botón «Campeonatos» del HUB despliega una cartela horizontal en 3D
    *  sobre el fondo actual (patrón showChampIntro: grupo en el RIG, un
-   *  velo oscuro delante de la arena y las capas del dueño encima):
-   *    1 · carteles del carrusel (lo más cercano)   → RO 80..86
-   *    2 · iconos flotantes Jugar/Info del central  → RO 85
-   *    3 · cartela de fondo (panel contenedor)      → RO 69..72
-   *    4 · fondo de la escena (arena, velada)       → la escena tal cual
+   *  velo oscuro delante de la arena y las capas del dueño encima).
+   *  CORRECCIONES del dueño (fase 206, mockup pegado en el chat):
+   *    · el panel contenedor DESAPARECE — los carteles flotan sobre el velo
+   *    · el Volver de SIEMPRE (btn_volver del dueño) en la esquina sup. izq.
+   *    · carteles MÁS JUNTOS en un arco MÁS CERRADO (R 2.45 · paso 0.27)
+   *    · JUGAR centrado en la parte BAJA del cartel · INFO en la esquina
+   *      superior derecha, ambos con sus DOS estados (btn_* / btn_*_on)
+   *    · girada la carta, se ACERCA a ~1 m del jugador para leer; al
+   *      pulsarla retrocede a su hueco y gira al frontal (misma dirección)
+   *    · el AGARRE es MUY reactivo: 0,25 m de gesto bastan por cartel
+   *  Capas (frente→fondo):
+   *    1 · carteles del carrusel (lo más cercano)   → RO 80..86 (volando 96)
+   *    2 · Jugar/Info anclados al cartel enfocado   → RO 90
+   *    3 · Volver + flechas                         → RO 92..93
+   *    4 · cinta + título (nombre.png)              → RO 71..72
+   *    5 · velo sobre la arena                      → RO 69
    *  CARRUSEL EN ARCO: centro detrás del usuario (radio R, paso θ) —
    *  todos los carteles quedan a la MISMA distancia del visor; rotación
    *  Y = θ (envoltura), escala 1.0/0.9/0.8/0.7 acumulativa y orden de
@@ -37608,20 +37619,31 @@ class PingPongGame {
    *  EaseInOutCubic 0,4 s al cartel más cercano al centroide). Acciones
    *  del cartel enfocado: JUGAR lanza el campeonato y INFO gira la carta
    *  180° en 0,6 s sobre su eje Y mostrando el dorso r_general con la
-   *  reseña y la lista de premios; girado, los botones desaparecen y el
-   *  propio cartel (o «Cerrar Info») devuelve el giro en la MISMA
-   *  dirección. Volver (btn_cerrar, esquina superior izquierda) esconde
-   *  la cartela y muestra la Cartela Principal.
+   *  reseña y la lista de premios; girado, los botones desaparecen, la
+   *  carta se acerca a ~1 m del visor y el propio cartel devuelve el giro
+   *  en la MISMA dirección retrocediendo a su hueco. El Volver de siempre
+   *  (esquina superior izquierda) esconde la cartela y muestra la Cartela
+   *  Principal.
    *  Sin asignaciones en el bucle: temporales _chmpV/_chmpQ preasignados.
    *  ===================================================================== */
   static CHMP = {
-    R: 2.75,            // radio del arco (el centro está detrás del usuario)
-    paso: 0.34,         // radianes entre carteles vecinos
+    R: 2.45,            // radio del arco — MÁS CERRADO (corrección del dueño)
+    paso: 0.27,         // rad entre vecinos — carteles MÁS JUNTOS (casi tocándose)
+    arrastre: 0.25,     // m de gesto del mando por cartel — MUY reactivo:
+                        // un movimiento pequeño ya arrastra los carteles
+    acercar: { x: 0, y: -0.02, z: 1.75 },  // al girar, la carta se acerca a
+                        // ~1 m del jugador (el grupo vive a z −2.75 del RIG)
     durSnap: 0.4,       // segundos del snap (espec: 0.3–0.5)
     durFlip: 0.6,       // segundos del giro de la carta (espec)
+    durAcercar: 0.45,   // segundos de la aproximación/retirada de la girada
     escalaMin: 0.7,     // N±3 y más lejanos (1.0/0.9/0.8/0.7)
-    anchoPanel: 4.8,    // cartela contenedora horizontal
-    altoPanel: 2.0,
+    // JUGAR/INFO ANCLADOS a la carta enfocada (medido del mockup, fracción
+    // del cartel 0.735×1.05): Jugar centrado en la parte baja · Info en la
+    // esquina superior derecha (d = lado del quad, el arte lleva ~10 % pad)
+    btnPlay: { x: 0.0, y: -0.414, d: 0.15 },
+    btnInfo: { x: 0.289, y: 0.476, d: 0.16 },
+    // el VOLVER de SIEMPRE, esquina superior izquierda de la cartela
+    volver: { x: -2.10, y: 0.92, w: 0.42 },
     arte: 'assets/ui/Campeonatos/',
     // cartel del artista por id de campeonato (rival del manifest);
     // si falta, cae al dorso genérico r_general
@@ -37715,7 +37737,8 @@ class PingPongGame {
    *  repinta la cartela abierta — mismo contrato que _icoArt del menú). */
   _chmpArte() {
     if (this._chmpImgs) return this._chmpImgs;
-    const nombres = ['btn_cerrar', 'btn_deslizar', 'btn_info', 'btn_play',
+    const nombres = ['btn_deslizar', 'btn_deslizar_on', 'btn_info', 'btn_info_on',
+      'btn_play', 'btn_play_on',
       'candado', 'cinta', 'icono_victoria', 'nombre', 'r_general',
       'c_astro', 'c_clown', 'c_forajido', 'c_wizard', 'c_zombi'];
     const imgs = {};
@@ -37746,6 +37769,7 @@ class PingPongGame {
       const cc = this.champCartela = {
         lista, N: 0, F: 0, anim: null, drag: null,
         flipIdx: -1, flipAng: 0, flipAnim: null, pintadoN: -1,
+        acercIdx: -1, acercK: 0, acerc: null, acercPendiente: false,
         hovers: [null, null], cards: [], posters: [], dorsos: [],
         candados: [], victorias: [], btns: {},
       };
@@ -37760,7 +37784,8 @@ class PingPongGame {
       group.position.set(0, 1.72, -2.75);
       this.rig.add(group);
 
-      // ── capas 4→3 · velo sobre la arena + panel contenedor ──
+      // ── capa de fondo · velo sobre la arena (el panel contenedor
+      //    DESAPARECE: corrección del dueño — los carteles flotan solos) ──
       const veilMat = new THREE.MeshBasicMaterial({ color: 0x040914,
         transparent: true, opacity: 0.72, depthTest: false, depthWrite: false,
         fog: false });
@@ -37769,19 +37794,6 @@ class PingPongGame {
       veil.renderOrder = 69;
       group.add(veil);
       cc.veil = veil;
-
-      cc.panelCv = document.createElement('canvas');
-      cc.panelCv.width = 2048; cc.panelCv.height = 1120;
-      cc.panelTex = new THREE.CanvasTexture(cc.panelCv);
-      cc.panelTex.colorSpace = THREE.SRGBColorSpace;
-      this._chmpPintaPanel();
-      const panelMat = new THREE.MeshBasicMaterial({ map: cc.panelTex,
-        transparent: true, depthTest: false, depthWrite: false, fog: false });
-      const panel = new THREE.Mesh(
-        new THREE.PlaneGeometry(C.anchoPanel, C.altoPanel), panelMat);
-      panel.renderOrder = 70;
-      group.add(panel);
-      cc.panel = panel;
 
       // título del campeonato enfocado (nombre.png + texto Outfit SemiBold)
       cc.nombreCv = document.createElement('canvas');
@@ -37798,10 +37810,11 @@ class PingPongGame {
       cc.nombre = nombre;
 
       // cinta decorativa del artista, zona central superior
-      const texCinta = this._chmpTex(cc.im.cinta) || cc.panelTex;
+      const texCinta = this._chmpTex(cc.im.cinta);
       const cintaMat = new THREE.MeshBasicMaterial({ map: texCinta,
         transparent: true, depthTest: false, depthWrite: false, fog: false });
       const cinta = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.358), cintaMat);
+      if (!texCinta) cinta.visible = false;   // sin arte aún: repinta al llegar
       cinta.position.set(0, 0.80, 0.01);
       cinta.renderOrder = 72;
       group.add(cinta);
@@ -37853,19 +37866,21 @@ class PingPongGame {
         cc.cards.push(card);
       }
 
-      // ── capas 2 · iconos flotantes JUGAR / INFO sobre el cartel central ──
-      for (const [clave, x] of [['play', -0.52], ['info', 0.52]]) {
+      // ── capas 2 · JUGAR / INFO ANCLADOS a la carta enfocada (mockup del
+      //    dueño): Jugar CENTRADO en la parte baja · Info en la esquina
+      //    superior derecha — la posición exacta la da _chmpColoca en cada
+      //    colocación; cada uno con sus DOS estados (btn_* / btn_*_on) ──
+      for (const [clave, cfg] of [['play', C.btnPlay], ['info', C.btnInfo]]) {
         const par = this._chmpParBoton(clave === 'play' ? 'btn_play' : 'btn_info');
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 0.28), par.mat);
-        mesh.position.set(x, 0.60, -0.02);
-        mesh.renderOrder = 85;
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cfg.d, cfg.d), par.mat);
+        mesh.renderOrder = 90;   // SOBRE la carta central (su frente es RO 86)
         mesh.userData.chmpBtn = clave;
         group.add(mesh);
         cc.btns[clave] = { mesh, ...par };
       }
 
-      // ── navegación: flechas espejadas + volver ──
-      for (const [clave, x, espejo] of [['L', -2.08, false], ['R', 2.08, true]]) {
+      // ── navegación: flechas espejadas (un pelo más afuera: arco cerrado) ──
+      for (const [clave, x, espejo] of [['L', -2.16, false], ['R', 2.16, true]]) {
         const par = this._chmpParBoton('btn_deslizar', espejo);
         const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.26), par.mat);
         mesh.position.set(x, -0.02, 0.30);
@@ -37874,13 +37889,16 @@ class PingPongGame {
         group.add(mesh);
         cc.btns[clave] = { mesh, ...par };
       }
-      const parCerrar = this._chmpParBoton('btn_cerrar');
-      const cerrar = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), parCerrar.mat);
-      cerrar.position.set(-2.18, 0.78, 0.05);
-      cerrar.renderOrder = 93;
-      cerrar.userData.chmpBtn = 'cerrar';
-      group.add(cerrar);
-      cc.btns.cerrar = { mesh: cerrar, ...parCerrar };
+      // Volver de SIEMPRE (arte btn_volver del dueño) en la esquina superior
+      // izquierda de la cartela — esconde la cartela y reabre la Principal
+      const parVolver = this._chmpParVolver();
+      const volver = new THREE.Mesh(
+        new THREE.PlaneGeometry(C.volver.w, C.volver.w * 128 / 300), parVolver.mat);
+      volver.position.set(C.volver.x, C.volver.y, 0.05);
+      volver.renderOrder = 93;
+      volver.userData.chmpBtn = 'volver';
+      group.add(volver);
+      cc.btns.volver = { mesh: volver, ...parVolver };
 
       // haz láser + cursor POR MANDO de la cartela (los del menú duermen)
       const beamGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 8, 1, true);
@@ -38085,33 +38103,71 @@ class PingPongGame {
     return { mat, texBase, texOn };
   }
 
-  /** Panel contenedor (estilo placa de museo de la casa: base oscura,
-   *  viñeta y marco de latón — el color lo ponen las capas del artista). */
-  _chmpPintaPanel() {
-    const cc = this.champCartela;
-    const c = cc.panelCv.getContext('2d');
-    const W = cc.panelCv.width, H = cc.panelCv.height;
-    const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#0e1626'); g.addColorStop(0.55, '#0a1120');
-    g.addColorStop(1, '#070d18');
-    c.fillStyle = g;
-    if (c.roundRect) { c.beginPath(); c.roundRect(6, 6, W - 12, H - 12, 44); c.fill(); }
-    else c.fillRect(0, 0, W, H);
-    // viñeta suave (profundidad sin robar protagonismo al carrusel)
-    const v = c.createRadialGradient(W / 2, H / 2, H * 0.2, W / 2, H / 2, W * 0.62);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(2,5,12,0.5)');
-    c.fillStyle = v;
-    if (c.roundRect) { c.beginPath(); c.roundRect(6, 6, W - 12, H - 12, 44); c.fill(); }
-    else c.fillRect(0, 0, W, H);
-    c.strokeStyle = 'rgba(232,180,90,0.42)';
-    c.lineWidth = 5;
-    if (c.roundRect) { c.beginPath(); c.roundRect(14, 14, W - 28, H - 28, 38); c.stroke(); }
-    else c.strokeRect(14, 14, W - 28, H - 28);
-    c.strokeStyle = 'rgba(127,212,232,0.22)';
-    c.lineWidth = 2;
-    if (c.roundRect) { c.beginPath(); c.roundRect(28, 28, W - 56, H - 56, 30); c.stroke(); }
-    else c.strokeRect(28, 28, W - 56, H - 56);
-    cc.panelTex.needsUpdate = true;
+  /** El VOLVER de SIEMPRE: arte btn_volver.png/_on del dueño (300×128) con
+   *  el rótulo «Volver» cocido en la ventana libre medida (r165/r183) sobre
+   *  un canvas — texturas vivas: si el arte llega tarde, se re-hornea. */
+  _chmpParVolver() {
+    const A2 = this._icoArt || {};
+    const cvN = document.createElement('canvas');
+    cvN.width = 600; cvN.height = 256;
+    const cvO = document.createElement('canvas');
+    cvO.width = 600; cvO.height = 256;
+    const texN = new THREE.CanvasTexture(cvN);
+    texN.colorSpace = THREE.SRGBColorSpace;
+    texN.anisotropy = 4;
+    const texO = new THREE.CanvasTexture(cvO);
+    texO.colorSpace = THREE.SRGBColorSpace;
+    texO.anisotropy = 4;
+    const hornea = () => {
+      try {
+        if (!this.champCartela) return;   // la cartela ya se desmontó
+        this._chmpHorneaVolver(cvN, A2.volver, false);
+        this._chmpHorneaVolver(cvO, A2.volverOn, true);
+        texN.needsUpdate = true;
+        texO.needsUpdate = true;
+      } catch (eV) { /* el volver jamás rompe la cartela */ }
+    };
+    if (A2.volver && A2.volver.complete && A2.volver.naturalWidth) hornea();
+    else if (A2.volver) {
+      A2.volver.addEventListener('load', hornea, { once: true });
+      if (A2.volverOn) A2.volverOn.addEventListener('load', hornea, { once: true });
+    }
+    const mat = new THREE.MeshBasicMaterial({ map: texN, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+    return { mat, texBase: texN, texOn: texO };
+  }
+
+  /** Horneado del Volver sobre canvas (MISMAS fracciones que
+   *  _btnVolverDibuja: ventana libre 0.50→0.89 del ancho, centro y 0.45,
+   *  rótulo blanco 800 autoajustado con sombra navy). */
+  _chmpHorneaVolver(cv, im, on) {
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    if (im && im.complete && im.naturalWidth) {
+      c.drawImage(im, 0, 0, cv.width, cv.height);
+    } else {
+      c.fillStyle = on ? '#1a4b8f' : '#0e2a52';
+      if (c.roundRect) {
+        c.beginPath(); c.roundRect(8, 8, cv.width - 16, cv.height - 16, 46);
+        c.fill();
+      } else c.fillRect(0, 0, cv.width, cv.height);
+    }
+    const zI = 0.50, zF = 0.89;
+    const maxW = cv.width * (zF - zI) - cv.height * 0.12;
+    const txt = this._uiCase(T('btn_back'));
+    let fV = Math.round(cv.height * 0.30);
+    c.font = '800 ' + fV + 'px Outfit, system-ui, sans-serif';
+    while (fV > 10 && c.measureText(txt).width > maxW) {
+      fV -= 1;
+      c.font = '800 ' + fV + 'px Outfit, system-ui, sans-serif';
+    }
+    c.fillStyle = '#ffffff';
+    c.shadowColor = 'rgba(6,20,44,0.55)';
+    c.shadowBlur = 12;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(txt, cv.width * (zI + zF) / 2, cv.height * 0.45 + 2);
+    c.shadowBlur = 0;
   }
 
   /** Título sobre nombre.png: CENTRADO, MAYÚSCULAS, Outfit SemiBold. */
@@ -38160,7 +38216,7 @@ class PingPongGame {
         if (nuevo && frente.material.map !== nuevo) {
           const viejo = frente.material.map;
           frente.material.map = nuevo;
-          if (viejo && viejo !== cc.panelTex) { try { viejo.dispose(); } catch (e1) { /* */ } }
+          if (viejo) { try { viejo.dispose(); } catch (e1) { /* */ } }
         }
         const cand = cc.candados[i];
         const texC = this._chmpTex(cc.im.candado);
@@ -38169,13 +38225,14 @@ class PingPongGame {
         const texV = this._chmpTex(cc.im.icono_victoria);
         if (texV) { if (vic.material.map) { try { vic.material.map.dispose(); } catch (e3) { /* */ } } vic.material.map = texV; }
       }
-      // botones: re-arma sus pares base/_on
+      // botones: re-arma sus pares base/_on (el Volver hornea su propio
+      // arte desde _icoArt — no vive en la carga Campeonatos)
       for (const clave of Object.keys(cc.btns)) {
+        if (clave === 'volver') continue;
         const b = cc.btns[clave];
         const espejo = clave === 'R';
         const nomFicha = clave === 'play' ? 'btn_play'
-          : clave === 'info' ? 'btn_info'
-          : clave === 'cerrar' ? 'btn_cerrar' : 'btn_deslizar';
+          : clave === 'info' ? 'btn_info' : 'btn_deslizar';
         const imBase = cc.im[nomFicha];
         const texBase = this._chmpTex(imBase && imBase.width ? imBase : null);
         if (texBase) {
@@ -38192,10 +38249,11 @@ class PingPongGame {
       }
       const texCinta = this._chmpTex(cc.im.cinta);
       if (texCinta) {
-        if (cc.cinta.material.map && cc.cinta.material.map !== cc.panelTex) {
+        if (cc.cinta.material.map) {
           try { cc.cinta.material.map.dispose(); } catch (e4) { /* */ }
         }
         cc.cinta.material.map = texCinta;
+        cc.cinta.visible = true;
       }
       // dorsos re-cocidos (el texto ya estaba; el arte nuevo de fondo no)
       for (let i = 0; i < cc.cards.length; i++) {
@@ -38222,15 +38280,30 @@ class PingPongGame {
   }
 
   /** Giro de la carta central: 180° en 0,6 s (y otros 180° al volver,
-   *  SIEMPRE en la misma dirección — π→2π, sin salto al re-basar a 0). */
+   *  SIEMPRE en la misma dirección — π→2π, sin salto al re-basar a 0).
+   *  Corrección del dueño: al COMPLETARSE el giro la carta se acerca a
+   *  ~1 m del visor para leer el dorso; una pulsación sobre ella la
+   *  devuelve — retrocede a su hueco del arco Y gira al frontal a la vez. */
   _chmpFlip() {
     const cc = this.champCartela;
     if (!cc || cc.flipAnim) return;
     const ch = cc.lista[cc.N];
     if (!ch || ch.locked) return;   // bloqueado: sin Jugar/Info (sin giro)
+    const C = this.constructor.CHMP;
+    const girada = cc.flipIdx === cc.N && cc.flipAng > 0.01;
     cc.flipIdx = cc.N;              // el giro acompaña a la carta central
-    cc.flipAnim = { t: 0, dur: this.constructor.CHMP.durFlip,
+    cc.flipAnim = { t: 0, dur: C.durFlip,
       desde: cc.flipAng, hasta: cc.flipAng + Math.PI };
+    if (girada) {
+      // segunda pulsación: retirada al hueco + giro al frontal SIMULTÁNEOS
+      cc.acerc = { t: 0, dur: C.durAcercar, desde: cc.acercK, hasta: 0 };
+    } else {
+      // giro de ida: la aproximación arranca al completarse (en el update)
+      cc.acercPendiente = true;
+      cc.acercIdx = cc.N;
+      cc.acercK = 0;
+      cc.acerc = null;
+    }
     this._chmpColoca();   // los botones desaparecen AL INSTANTE (espec §5.2)
     try { this.audio.playOsc(520, 780, 0.08, 'triangle', 0.12, 0); } catch (eS) { /* */ }
   }
@@ -38241,7 +38314,7 @@ class PingPongGame {
     if (!cc) return;
     // 1 · botones interactivos (los ocultos no están en la lista)
     const visibles = [];
-    if (cc.btns.cerrar.mesh.visible) visibles.push(cc.btns.cerrar.mesh);
+    if (cc.btns.volver.mesh.visible) visibles.push(cc.btns.volver.mesh);
     for (const clave of ['L', 'R', 'play', 'info']) {
       const b = cc.btns[clave];
       if (b && b.mesh.visible) visibles.push(b.mesh);
@@ -38249,7 +38322,7 @@ class PingPongGame {
     const hitB = this._chmpRay(i, visibles);
     if (hitB) {
       const clave = hitB.object.userData.chmpBtn;
-      if (clave === 'cerrar') { this.hideChampCartela(true); return; }
+      if (clave === 'volver') { this.hideChampCartela(true); return; }
       if (clave === 'L') { this._chmpNavega(-1, i); return; }
       if (clave === 'R') { this._chmpNavega(1, i); return; }
       if (clave === 'play') {
@@ -38264,10 +38337,13 @@ class PingPongGame {
       if (clave === 'info') { this._chmpFlip(); return; }
       return;
     }
-    // 2 · carta girada: el propio cartel devuelve el giro
+    // 2 · carta girada/volando: pulsar SOBRE ELLA la devuelve — retrocede
+    // a su hueco y gira al frontal; las otras cartas no intermedian
     if (cc.flipAnim || cc.flipAng > 0.01) {
       const hitC = this._chmpRay(i, cc.cards);
-      if (hitC) this._chmpFlip();   // 180° adicionales, misma dirección
+      if (hitC && hitC.object.userData.chmpIdx === cc.flipIdx) {
+        this._chmpFlip();   // 180° adicionales, misma dirección + retirada
+      }
       return;
     }
     // 3 · AGARRE del carrusel (Método B): cualquier cartel del arco
@@ -38279,8 +38355,7 @@ class PingPongGame {
         cc.group.worldToLocal(this._chmpV);
         cc.anim = null;                    // el agarre cancela el snap
         cc.drag = { hand: i, x0: this._chmpV.x,
-          f0: cc.F, per: this.constructor.CHMP.R *
-            Math.sin(this.constructor.CHMP.paso) };
+          f0: cc.F, per: this.constructor.CHMP.arrastre };
         try { this.haptic(i, 0.35, 40); } catch (eH2) { /* */ }
       } catch (eD) { cc.drag = null; }
     }
@@ -38317,8 +38392,20 @@ class PingPongGame {
       card.rotation.y = th + (i === cc.flipIdx ? cc.flipAng : 0);
       const s = Math.max(C.escalaMin, 1 - 0.1 * Math.abs(d));
       card.scale.setScalar(s);
-      // orden de capas por distancia al foco (el central por encima)
-      const ro = 80 + Math.max(0, 6 - Math.round(Math.abs(d) * 2));
+      // CARTA GIRADA VOLANDO (corrección del dueño): interpolación del
+      // hueco del arco al punto de lectura (~1 m del visor), el dorso de
+      // cara al jugador durante TODA la vuelta
+      const volando = i === cc.acercIdx && cc.acercK > 0.0001;
+      if (volando) {
+        const k = cc.acercK;
+        const ax = R * Math.sin(th), ay = -0.02, az = R * Math.cos(th) - R;
+        card.position.set(ax + (C.acercar.x - ax) * k,
+          ay + (C.acercar.y - ay) * k, az + (C.acercar.z - az) * k);
+        card.rotation.y = th * (1 - k) + (i === cc.flipIdx ? cc.flipAng : 0);
+      }
+      // orden de capas: el central por encima · la carta volando SOBRE todo
+      const ro = volando ? 96
+        : 80 + Math.max(0, 6 - Math.round(Math.abs(d) * 2));
       card.children[0].renderOrder = ro;   // frente
       card.children[1].renderOrder = ro;   // dorso
       card.children[2].renderOrder = ro + 2;   // candado
@@ -38342,10 +38429,27 @@ class PingPongGame {
     btns.L.mesh.visible = !hayFlip && cc.N > 0;
     btns.R.mesh.visible = !hayFlip && cc.N < n - 1;
     const centro = cc.lista[cc.N];
-    const accionable = !!(centro && !centro.locked) && !hayFlip;
+    // Jugar/Info: carta enfocada abierta y cartela QUIETA (sin snap/arrastre/
+    // flip/vuelo) — durante el movimiento se retiran y vuelven al asentar
+    const accionable = !!(centro && !centro.locked) && !hayFlip &&
+      !cc.anim && !cc.drag && cc.acercK < 0.0001;
     btns.play.mesh.visible = accionable;
     btns.info.mesh.visible = accionable;
-    btns.cerrar.mesh.visible = true;
+    btns.volver.mesh.visible = true;
+    // JUGAR/INFO ANCLADOS a la carta enfocada (mockup): Jugar centrado en
+    // la parte baja · Info en la esquina superior derecha — siguen la
+    // posición y el giro del cartel N en cada colocación
+    if (accionable) {
+      const cN = cc.cards[Math.max(0, Math.min(n - 1, cc.N))];
+      const sN = cN.scale.x;
+      const bp = C.btnPlay, bi = C.btnInfo;
+      btns.play.mesh.position.set(cN.position.x + bp.x * sN,
+        cN.position.y + bp.y * sN, cN.position.z + 0.014);
+      btns.play.mesh.rotation.y = cN.rotation.y;
+      btns.info.mesh.position.set(cN.position.x + bi.x * sN,
+        cN.position.y + bi.y * sN, cN.position.z + 0.014);
+      btns.info.mesh.rotation.y = cN.rotation.y;
+    }
     if (cc.N !== cc.pintadoN) this._chmpPintaNombre();
   }
 
@@ -38383,6 +38487,23 @@ class PingPongGame {
           if (cc.flipAng < 0.01) cc.flipIdx = -1;   // volvió al frente
           else cc.flipIdx = cc.N;
           cc.flipAnim = null;
+          // giro de ida completado: AHORA la carta se acerca a ~1 m
+          if (cc.acercPendiente && cc.flipIdx === cc.N) {
+            cc.acercPendiente = false;
+            cc.acerc = { t: 0, dur: this.constructor.CHMP.durAcercar,
+              desde: 0, hasta: 1 };
+          }
+        }
+        this._chmpColoca();
+      }
+      // aproximación/retirada de la carta girada (EaseInOutCubic, 0,45 s)
+      if (cc.acerc) {
+        cc.acerc.t += dt;
+        const kA = this._chmpEase(Math.min(1, cc.acerc.t / cc.acerc.dur));
+        cc.acercK = cc.acerc.desde + (cc.acerc.hasta - cc.acerc.desde) * kA;
+        if (cc.acerc.t >= cc.acerc.dur) {
+          cc.acercK = cc.acerc.hasta;
+          cc.acerc = null;
         }
         this._chmpColoca();
       }
@@ -38402,7 +38523,7 @@ class PingPongGame {
       }
       // hover de botones + haz y cursor por mando
       const visibles = [];
-      for (const clave of ['cerrar', 'L', 'R', 'play', 'info']) {
+      for (const clave of ['volver', 'L', 'R', 'play', 'info']) {
         const b = cc.btns[clave];
         if (b.mesh.visible) visibles.push(b.mesh);
       }
@@ -38422,13 +38543,16 @@ class PingPongGame {
             else if (!(hit.object.userData.sinHover)) {
               const idx = hit.object.userData.chmpIdx;
               const ch = cc.lista[idx];
-              if (ch && !ch.locked && Math.abs(idx - cc.F) < 0.5 &&
-                  cc.flipIdx < 0) hot = { cartel: true, idx };
+              const volando = idx === cc.acercIdx && cc.acercK > 0.5;
+              if (ch && !ch.locked && (volando ||
+                  (Math.abs(idx - cc.F) < 0.5 && cc.flipIdx < 0))) {
+                hot = { cartel: true, idx };
+              }
             }
           }
         }
         cc.hovers[h] = hot;
-        for (const clave of ['cerrar', 'L', 'R', 'play', 'info']) {
+        for (const clave of ['volver', 'L', 'R', 'play', 'info']) {
           const b = cc.btns[clave];
           const sobre = hot === b;
           if (sobre !== !!b.hot) {
@@ -38472,7 +38596,7 @@ class PingPongGame {
   }
 
   /** CIERRE — retira y desmonta TODO (patrón hideChampIntro).
-   *  reabrir=true → la Cartela Principal vuelve a escena (btn_cerrar);
+   *  reabrir=true → la Cartela Principal vuelve a escena (botón Volver);
    *  reabrir=false → el camino sigue (JUGAR lanza el campeonato). */
   hideChampCartela(reabrir) {
     const cc = this.champCartela;
@@ -38497,9 +38621,7 @@ class PingPongGame {
         try { if (m.geometry) m.geometry.dispose(); } catch (e2) { /* */ }
         try {
           if (m.material) {
-            if (m.material.map && m.material.map !== cc.panelTex) {
-              m.material.map.dispose();
-            }
+            if (m.material.map) m.material.map.dispose();
             m.material.dispose();
           }
         } catch (e3) { /* */ }
@@ -38515,7 +38637,6 @@ class PingPongGame {
       }
       desmonta(cc.cinta);
       desmonta(cc.nombre);
-      desmonta(cc.panel);
       desmonta(cc.veil);
       try { cc.nombreTex.dispose(); } catch (e6) { /* */ }
       try { if (cc.group.parent) cc.group.parent.remove(cc.group); cc.group.clear(); } catch (e7) { /* */ }

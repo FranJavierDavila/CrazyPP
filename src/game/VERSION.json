@@ -1,10 +1,10 @@
 {
-  "version": "3.10.4-CART1",
-  "fase": 206,
-  "faseNombre": "Cartelas del dueño sobre el linaje mezclado CHMP+CART1: placa negra fuera de Buscar Rival/Amigos (sinPlaca), volver de las esquinas agrandado (concha 120 · tema 128 · cartela fin 250×106), cartelas del tema centradas en la C ensanchada 1800 (_uiDesvia) — con la cartela de campeonatos 3D del linaje CHMP a bordo",
+  "version": "3.10.5-FIN3",
+  "fase": 207,
+  "faseNombre": "FIN3 · el panel de fin de partida VISIBLE EN ESCENA: _finAbre abría menuOpen=true sin devolver la visibilidad al mesh (closeMenu lo deja oculto tras el partido) — panel fantasma pintado en el lienzo pero invisible frente al visor: la causa raíz de los TRES informes del dueño («solo se ve la copa», «solo has cambiado la imagen», «no está por ningún lado», veía únicamente el banner 3D de la fanfarria). FIX: menuFxInicia('in') en la apertura (mismo patrón que la re-apertura de la cartela de campeonatos) · VERIFICADO con la nueva sonda probe_fin_maquina del CAMINO REAL contra la máquina (arranque revancha → 2 juegos CPU → over/2/0 → game-over → fanfarria → _finPend 2,6 s → _finAbre): panel visible en escena (vis=true) con los 3 rects fin:est/fin:menu/fin:sig, cartela de estadísticas abre y cierra con la pala roja, SIGUIENTE JUEGO arranca revancha limpia · regresión probe_mj1 9/9 PASS · fisica 12/0 hashes idénticos · c05 17/0 · rest_fisica 97/0 · ITTF 8/8 · netaaa 62/0 · desafío 53/0 · r128 22/0 · r130 207✓ · r148 15/0 · r149 14/0 · red_nucleo 60/0 · qa_rendimiento ✓",
   "sdk": "1.6.0",
   "fecha": "2026-12-03",
-  "hub": "v3104-cart1",
+  "hub": "v3105-fin3",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2671120,
-  "golden": "06ab49f55de40456bf6eef13ee9e5bea36b78d9c78aa2989c6d7faf32284fb8c"
+  "tamano": 2672017,
+  "golden": "003f3ee11d89d78dc305b1cf8027a4318ba0ae5cca2c14bf8b784450ea1574be"
 }

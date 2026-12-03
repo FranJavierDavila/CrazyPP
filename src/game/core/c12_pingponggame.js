@@ -26449,6 +26449,18 @@ export class PingPongGame {
     if (!this.menuOpen) {
       this.menuOpen = true;
       this.anchorMenu(true);
+      // FASE 207 · FIN3 · EL PANEL INVISIBLE (la causa de los TRES informes
+      // del dueño: «solo se ve la copa», «no está por ningún lado»): el menú
+      // vive OCULTO durante el partido (closeMenu → menuFxInicia('out') lo
+      // funde y deja menuGroup.visible=false) y _finAbre abría la página con
+      // menuOpen=true SIN devolver la visibilidad al mesh — cartela pintada
+      // en el lienzo, rects vivos y panel FANTASMA frente al visor: sólo se
+      // veía el banner 3D de la fanfarria (copa + ¡DERROTA! + chip), que el
+      // dueño tomaba por el panel. La sonda de escena (probe_fin_maquina,
+      // fase 207) lo midió: menuPage='finpartido' · menuOpen=true · lienzo
+      // con el diseño · menuGroup.visible=false. FIX: misma entrada que la
+      // re-apertura de la cartela de campeonatos (visible + cascada 'in').
+      this.menuFxInicia('in');
     }
     this.drawMenu();
     // MJ1b · fanfarria de victoria / trombón de derrota al abrir el panel

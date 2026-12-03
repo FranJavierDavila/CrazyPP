@@ -1,3 +1,4 @@
 # SHA256 del game.html que produjo esta división (3.9.0-AVT1, fase 200 · AVT1 · avatar IK de medio cuerpo del rival (IA+online) con badge por identidad y visera reflectante + telemetría Pro Training (km/h · RPM/eje · margen red en cm) con arco ring-buffer y panel por evento · física byte a byte intacta; sello actualizado
-# por bump_version.py desde 3.8.0-MOD90)
-885ecbdfad6a0c3d123f68d3476898985bf2c09c2c6c0a4739223b97c5c4f33a
+# por re-golden_r62.py tras regenerar las muestras SFX reales con el
+# contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
+c0f00d494bb5c003f3ac64faf2b1e69793e433dadb1bce37c5311cf6d9656df3

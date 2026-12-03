@@ -3114,10 +3114,13 @@ export class PingPongGame {
   /** r70 · LIENZO VIRTUAL en la panela C: helper de los estados de sala —
    *  identidad + mapa nulo, coords VIRTUALES, sin placa legada. */
   _multiEnC() {
+    // MJ1b · CARTELA ENSANCHADA (petición del dueño: «deberás agrandar la
+    // cartela para que la información respire»): margen 60 por lado en
+    // lugar de 120 — la C pasa de 1232 a 1352 px útiles
     return {
       pC: CONFIG_MENUS.arco.panelas[1],
-      x0: CONFIG_MENUS.arco.panelas[1].x + 120,
-      w0: CONFIG_MENUS.arco.panelas[1].w - 240,
+      x0: CONFIG_MENUS.arco.panelas[1].x + 60,
+      w0: CONFIG_MENUS.arco.panelas[1].w - 120,
     };
   }
 
@@ -25228,6 +25231,9 @@ export class PingPongGame {
       this.anchorMenu(true);
     }
     this.drawMenu();
+    // MJ1b · fanfarria de victoria / trombón de derrota al abrir el panel
+    // (petición del dueño: «que salga fanfarria … acorde a cada estado»)
+    if (this.audio) this.audio.finSfx(win);
   }
 
   /** Cierra el estado FIN1. soltar=true suelta la auto-revancha (c06). */

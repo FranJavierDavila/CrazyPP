@@ -12179,3 +12179,108 @@ sobre PAD2 con combinación manual de 17 conflictos:
 - SELLO 3.9.0-AVT1 vía bump_version.py (fase 200 · hub v390-avt1 ·
   c00 + badge + hub + sw CACHE + VERSION.json) · golden 885ecbdfad6a0c3d ·
   worklog §100 · INFORME-MAESTRO §3.2/§15/§18/§19 actualizados.
+## Mezcla mj1-fase195 sobre v3.9.0-AVT1 (2026-12-03)
+- Integración de la rama mj1-fase195 (MJ1 · fase 195 + MJ1b) sobre el
+  árbol AVT1 del otro lado (fases 196-200; el MJ1 ya entró vía UNIF1).
+  Se aplican los refinamentos MJ1b que faltaban: fanfarria finSfx (en el
+  audio_engine modular de MOD90), cartela ensanchada 60 (1352 px útiles)
+  y Jugar 620×155 adaptado a la rejilla 2+2+2 del Reto del Día r194. El
+  rediseño propio de filas compactas (columnas fijas ELO/EXP, acciones
+  dentro de la fila) se RESPETA — la variante «acciones fuera» de MJ1b
+  queda disponible en la rama mj1-fase195 para decidir diseño.
+- Las dos secciones siguientes son el registro histórico de la rama:
+
+## MJ1 · v3.7.9-MJ1 · fase 195 · multijugador según el mockup del dueño (tarjetas enmarcadas)
+Diseño nuevo de las cartelas multijugador (mockup+captura del dueño): cada
+jugador online en UNA TARJETA ENMARCADA — región claramente distinguible del
+fondo (placa navy + borde cian redondeado, hover más claro con halo) — con la
+identificación GRANDE: marco+avatar radio 44 (r168, sbDibujaMarco único) +
+punto verde/rojo de conexión con anillo, nombre 800 con «(tú)», bandera del
+país + nivel (nivelDe del XP real; el estado de sala lo sustituye: NORMAL/
+DUELOS corto, sala privada ámbar, en partida gris) y a su lado ELO (800·30)
+y experiencia con la insignia XP horneada + etiquetas ELO/EXP fuera del
+landing. Acciones intactas (ids mjinv/mjsal/mjamigos:add·quit): INVITAR+★,
+ENTRAR con código congelado r140, QUITAR en amigos.
+- **TARJETA en las tres superficies**: landing dos columnas (cabeceras ELO/
+  EXP realineadas a las columnas nuevas), BUSCAR RIVAL y AMIGOS.
+- **CAJA NEGRA eliminada en Buscar Rival y Amigos** (dos capas): 1) el
+  contenedor propio rgba(8,12,24,0.62) de resultados (r185) fuera — las
+  tarjetas flotan sobre el fondo; 2) la PLACA LEGADA rgba(8,12,24,0.72)
+  (200→1328) que la concha pintaba detrás de toda página fuera de la lista
+  sinPlaca — mjbusca y mjamigos añadidos a la lista (como 'multi').
+- **EL MARCO REAL viaja en el pulso**: el latido emite mc (marco del perfil,
+  como país/avatar), el worker lo almacena (migración idempotente ALTER TABLE
+  presencia ADD COLUMN mc + INSERT + SELECT, validación texto(mc,12)) y las
+  tarjetas lo pintan; desconocido → bronce, jamás se inventa. amigoAdd lo
+  guarda para las tarjetas de amigos offline. NOTA OPERATIVA: el cliente ya
+  emite mc — el DESPLIEGUE del worker (deploy_worker.py) queda pendiente de
+  orden expresa del dueño; hasta entonces el listado pinta bronce para los
+  demás (yo y peer P2P sí muestran su marco real).
+- **Buscar Rival**: el filtro por texto existente (r185) verificado con
+  clics REALES del teclado en pantalla (J-U-G → sólo «Jugador»; fuera
+  Anfitrión y su ENTRAR).
+- **Ficha del listado re-maquetada** para 672 px de landing: insignia XP
+  FIJA con el número a su derecha (el badge ya no pisa el número), ELO
+  alineado a dcha en w-332, acciones recolocadas (INVITAR 108, ★ 44,
+  ENTRAR 172, QUITAR 88; amigos desplaza la zona 40 px), truncado de
+  nombre a 9+…, tarjeta un punto más clara que el fondo.
+- i18n: mj_modo_norm/mj_modo_duel (ES/EN) para la etiqueta corta de
+  modalidad (mj_norm_t es rótulo largo de botón y colisionaba).
+- PROBE NUEVO probe_mj1_r195.py (arnés de probe_fin1_r190): landing con
+  pulso mockeado (4 fichas: yo + libre + sala pública + en juego), Buscar
+  Rival con filtro por clics reales, Amigos vivo/offline — PASS 0 pageerrors
+  con rects verificados (entrar/invitar/estrella/quit y ausencias).
+- **VERIFICADO**: qa_version 31/31 · probe MJ1 PASS · probe FIN1 PASS 0
+  pageerrors (victoria/derrota ES/EN frescas: el arte nuevo del dueño es el
+  que pinta _finAbre en TODOS los fines vía _finVigila → rules.state 'over',
+  universal local/anfitrión/invitado) · test_fisica 12/0 · c05 17/0 · ITTF
+  8/0 · REST1+2+PAD1+2 83/0 · netaaa 62/0 · r130 206 OK · qa_rendimiento
+  16/16 (3,044,146 B dentro del +1 % del presupuesto 3,041,033) · golden
+  35297516.
+- AUDITORÍA de pendientes atrás (petición del dueño): manejadores de todas
+  las acciones de las cartelas presentes (mjsal·mjcrear·mjinv·mjamigos·
+  bkey) — cero huecos funcionales; INFORME §19 mantiene «pendientes CERO
+  internos» (r181); pendiente NUEVO de esta ronda: deploy del worker (mc).
+- Trabajo LOCAL sin push ni mezcla (orden del dueño: el repo se modifica por
+  otro lado — v3.7.8.UNIF1); listo para integrar y push cuando lo indique.
+
+## MJ1b · refino del dueño sobre v3.7.9-MJ1 (cartela que respira · Jugar re-maquetado · fanfarria)
+Tres peticiones del dueño sobre las capturas del MJ1, mismo sello (regolden
+in place, golden 9b85b237):
+- **CARTELA MULTIJUGADOR ENSANCHADA** («deberás agrandar la cartela para que
+  esa información respire»): _multiEnC pasa de margen 120 a 60 por lado — la
+  panela C da 1352 px útiles en landing, Buscar Rival y Amigos.
+- **ACCIONES FUERA DE LAS TARJETAS** («colocar los botones Entrar, Invitar
+  etc. más a la derecha o fuera de los contenedores que enmarcan a cada
+  jugador pero alineados con ellos»): la placa enmarcada ya sólo lleva
+  identificación + cifras; ENTRAR (160) o INVITAR (108)+★ (44) y en amigos
+  INVITAR+QUITAR (204) se pintan a la derecha de la tarjeta, centrados en la
+  fila y SIEMPRE alineados entre filas (coluna única x+w+12). El grupo
+  insignia XP+número se CENTRA midiendo el número (jamás se pisan), ELO a
+  dcha en w-190; cabeceras ELO/EXP del landing realineadas; la zona de
+  acciones por modo determina el ancho de tarjeta (landing 628 · busca 1148 ·
+  amigos 1104).
+- **CARTELA JUGAR RE-MAQUETADA** («como tenemos un nuevo botón… bien
+  maquetados y distribuidos, no como ahora que se están pisando»): la rejilla
+  2+2+1 de la cartela Jugar (r165/r166) quedó a 16 px entre columnas y filas
+  cuando se añadió ESCALERA — 620×155 ahora con 52 px entre columnas, 30 px
+  entre filas, márgenes 90/90 laterales y 45 al pie; el techo del rótulo con
+  la x común 240 sube a 348 px y «Entrenamiento» entra con aire (dato en c02,
+  painter intacto).
+- **FANFARRIA DE VICTORIA / TROMBÓN DE DERROTA** («cuando sale el panel de
+  victoria que salga fanfarria, y si sale el de derrota también de acorde a
+  cada estado»): audio.finSfx(win) NUEVO en c03 — mismo lenguaje sintético
+  que rivalSfx (blip + rush sobre el bus de efectos, kick dentro del gesto,
+  throttle 2 s) pero SIN la voz del rival: victoria = ta·ta·ta·DAAA de cinco
+  notas con borde grave y platillo (lenguaje 'present' del dueño); derrota =
+  el trombón triste «va·va·vaaah» del caso 'sad'. Se dispara en _finAbre al
+  abrir el panel FIN1 (UNA vez por partido).
+- **AUDITORÍA AUTOMÁTICA DE SOLAPES** en el probe (probe_mj1_r195): pares de
+  rects con solape real > 6 px en ambos ejes — landing, Jugar y Amigos LIMPIOS
+  (0 solapes), y finSfx ejercitado por camino real sin pageerrors.
+- **VERIFICADO**: qa_version 31/31 · probe MJ1 PASS (9 comprobaciones) ·
+  probe FIN1 PASS · test_fisica 12/0 · c05 17/0 · ITTF 8/0 · REST 83/0 ·
+  netaaa 62/0 · r130 206 OK · qa_rendimiento 16/16 (3,048,392 B ≤ +1 %) ·
+  golden 9b85b237.
+- Trabajo LOCAL, commit sin push ni mezcla (el repo sigue en modificación
+  paralela UNIF1; pendiente el deploy del worker para la columna mc).

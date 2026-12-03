@@ -1395,6 +1395,74 @@ export class GameAudio {
    * Si el campeonato declara archivos en el manifest ("sounds"), esos
    * data URLs se decodifican y suenan EN SU LUGAR (fallback: síntesis).
    * El audio NUNCA rompe el bucle del juego (todo dentro de try/catch). */
+  /** MJ1b · SONIDO DE FIN DE PARTIDA (petición del dueño): al abrir el
+   *  panel FIN1 suena una FANFARRIA de victoria o un trombón triste de
+   *  derrota — acorde a cada estado. Mismo lenguaje sintético que
+   *  rivalSfx (blip sobre el bus de efectos, kick dentro del gesto) pero
+   *  SIN la voz del rival: es el sonido del RESULTADO del jugador. */
+  finSfx(win) {
+    try {
+      this.kick();
+      if (!this.ctx || !this.master) return;
+      const nowMs = Date.now();
+      if (this._finSfxLast && nowMs - this._finSfxLast < 2000) return;
+      this._finSfxLast = nowMs;
+      const out = this.panNode(0);
+      if (!out) return;
+      const ctx = this.ctx;
+      const now = ctx.currentTime;
+      const bus = ctx.createGain();
+      bus.gain.value = 1.5;
+      bus.connect(out);
+      // blip con envolvente (dos mesetas: ataque rápido + cuerpo)
+      const blip = (t, f0, f1, dur, type, gain) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = type || 'square';
+        osc.frequency.setValueAtTime(Math.max(20, f0), t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.002, gain), t + 0.02);
+        g.gain.setValueAtTime(Math.max(0.002, gain), t + dur * 0.6);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        osc.connect(g); g.connect(bus);
+        osc.start(t); osc.stop(t + dur + 0.03);
+      };
+      const rush = (t, dur, freq, q, gain) => {
+        if (!this.noiseBuffer) return;
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        src.loop = true;
+        const f = ctx.createBiquadFilter();
+        f.type = 'bandpass';
+        f.frequency.value = Math.max(40, freq);
+        f.Q.value = q;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(Math.max(0.001, gain), t);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.connect(f); f.connect(g); g.connect(bus);
+        src.start(t); src.stop(t + dur + 0.02);
+      };
+      if (win) {
+        // FANFARRIA: ta·ta·ta·DAAA ascendente (lenguaje 'present' del
+        // dueño, granado a cinco notas con borde grave y platillo final)
+        blip(now, 392, 392, 0.10, 'triangle', 0.09);
+        blip(now, 523, 523, 0.13, 'square', 0.10);
+        blip(now + 0.15, 659, 659, 0.13, 'square', 0.10);
+        blip(now + 0.30, 784, 784, 0.13, 'square', 0.10);
+        blip(now + 0.45, 1046, 1046, 0.55, 'square', 0.11);
+        blip(now + 0.45, 784, 784, 0.55, 'square', 0.05);
+        rush(now + 0.45, 0.45, 6500, 0.7, 0.05);
+      } else {
+        // trombón triste «va·va·vaaah» descendente (el caso 'sad' del
+        // catálogo del dueño — derrota con su aire propio)
+        blip(now, 392, 370, 0.26, 'triangle', 0.15);
+        blip(now + 0.3, 330, 300, 0.26, 'triangle', 0.15);
+        blip(now + 0.6, 262, 185, 0.55, 'triangle', 0.16);
+      }
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+
   rivalSfx(kind) {
     try {
       this.kick();

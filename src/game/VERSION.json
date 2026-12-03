@@ -1,10 +1,10 @@
 {
-  "version": "3.8.0-MOD90",
-  "fase": 199,
-  "faseNombre": "MOD90 · extracción modular de los 3 motores (física c04+c05 · audio c03 · red c09+c09b) a src/game/modules/ cargados como ES antes del monolito con shim de 30 símbolos + negociación XR 72/90/120 (Quest 3) con gobernador anti-tirones y cap de física 1/45 (rejilla fija 1/480 por acumulador: invarianza multi-Hz exacta)",
+  "version": "3.9.0-AVT1",
+  "fase": 200,
+  "faseNombre": "AVT1 · avatar IK de medio cuerpo del rival (IA+online) con badge por identidad y visera reflectante + telemetría Pro Training (km/h · RPM/eje · margen red en cm) con arco ring-buffer y panel por evento · física byte a byte intacta",
   "sdk": "1.6.0",
-  "fecha": "2026-12-02",
-  "hub": "v380-mod90",
+  "fecha": "2026-12-03",
+  "hub": "v390-avt1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2565653,
-  "golden": "edafd0d56731eccc85f678087a055c2da6837b546626bdaa0c1fcd7815a814ec"
+  "tamano": 2606647,
+  "golden": "885ecbdfad6a0c3d123f68d3476898985bf2c09c2c6c0a4739223b97c5c4f33a"
 }

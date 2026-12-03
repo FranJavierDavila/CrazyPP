@@ -3,8 +3,7 @@ export const ACHIEVEMENTS = CONFIG_LOGROS.core.map((a) => ({   // r61 · FASE 15
 }));
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS, MONEDAS_ACCION, XP_ACCION } from './c02_cfg_escena.js';
-import { tmpD, tmpT, tmpTarget } from './c04_fisica_ccd.js';
-import { computeShotVelocityReal, predictStrike } from './c05_colisiones_ia_golpeo.js';
+import { computeShotVelocityReal, predictStrike, tmpD, tmpT, tmpTarget } from './c04_fisica_ccd.js';
 import * as THREE from 'three';
 /* DEPS-FASE2-FIN */
 // La tabla manda: orden/emoji/i18n/condiciones viven en CONFIG_LOGROS.core —

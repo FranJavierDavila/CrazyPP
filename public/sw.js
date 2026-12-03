@@ -23,7 +23,7 @@
  *    instalación no duplica el peso.
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.8.0-MOD90';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.9.0-AVT1';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',

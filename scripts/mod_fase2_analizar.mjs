@@ -21,6 +21,7 @@
  * Uso: node scripts/mod_fase2_analizar.mjs
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import * as acorn from 'acorn';
 
 // r57 · raíz derivada de ESTE fichero (scripts/ → ..), sin ruta de máquina
@@ -223,14 +224,65 @@ export function colectarReferencias(ast) {
 export function analizar() {
   const archivos = FICHEROS.map(parsear);
   const decls = new Map(archivos.map(a => [a.nombre, declaracionesTop(a.ast)]));
+
+  /* MOD90 (fix AVT1): los 5 wrappers SOLO_NODE reexportan los motores ES
+   * con `export * from '../modules/X.js'` — invisible para declaracionesTop
+   * (un star re-export no declara nada). Para el GRAFO esos símbolos SON
+   * del wrapper: se resuelven leyendo los exports nombrados del módulo
+   * fuente. Sin esto, re-ejecutar el analizador/generador tras MOD90
+   * atribuía stepPhysics/tmpV/NetLink… a NADIE y los bloques DEPS de los
+   * subsistemas PERDÍAN sus imports hacia los wrappers (c13 colapsaba en
+   * Node con «stepPhysics is not defined»; el monolito lo disimula vía el
+   * shim 05b, pero la cobertura del shim del arnés MOD90 lo cazaría). */
+  const SOLO_NODE = new Set([
+    'c03_audio_voz.js', 'c04_fisica_ccd.js', 'c05_colisiones_ia_golpeo.js',
+    'c09_red_netlink.js', 'c09b_red_nucleo.js',
+  ]);
+  const RE_EXPORT = /export\s+\*\s+from\s+['"]([^'"]+)['"]/g;
+  const NOMBRE_EXPORT = /^export\s+(?:const|let|var|function\s*\*?|async\s+function|class)\s+([A-Za-z_$][\w$]*)/gm;
+  const EXPORT_LLAVES = /^export\s*\{([^}]+)\}/gm;
+  for (const a of archivos) {
+    if (!SOLO_NODE.has(a.nombre)) continue;
+    const src = readFileSync(`${CORE}/${a.nombre}`, 'utf8');
+    const propios = decls.get(a.nombre);
+    for (const m of src.matchAll(RE_EXPORT)) {
+      let modPath = m[1];
+      try {
+        // AVT1: la base necesita ESQUEMA file:// — una ruta pelada lanza y
+        // el catch silencioso dejaba los wrappers con 0 símbolos.
+        modPath = new URL(m[1], pathToFileURL(`${CORE}/${a.nombre}`)).pathname;
+      } catch (e) { continue; }
+      let modSrc = '';
+      try { modSrc = readFileSync(modPath, 'utf8'); } catch (e) { continue; }
+      const nombres = new Set();
+      for (const mm of modSrc.matchAll(NOMBRE_EXPORT)) nombres.add(mm[1]);
+      for (const mm of modSrc.matchAll(EXPORT_LLAVES)) {
+        for (const n of mm[1].split(',')) {
+          const t = n.trim().split(/\s+as\s+/).pop().trim();
+          if (t) nombres.add(t);
+        }
+      }
+      for (const n of nombres) if (!propios.has(n)) propios.set(n, { linea: 0, tipo: 're-export MOD90' });
+    }
+  }
+
   const reales = new Map(archivos.map(a => [a.nombre, importsReales(a.ast)]));
   const refsPor = new Map(archivos.map(a => [a.nombre, colectarReferencias(a.ast)]));
 
   // duplicados top-level entre ficheros (ambiguos: fuera del grafo)
+  // MOD90 (fix AVT1): los wrappers SOLO_NODE quedan FUERA de la detección
+  // de duplicados — c04 y c05 reexportan EL MISMO physics_engine y c09/c09b
+  // el MISMO net_engine (alias deliberados para los arneses); sin esto los
+  // 66 símbolos del motor entraban en dupSet y el grafo PERDÍA todos los
+  // imports hacia los wrappers. El dueño queda: el primer fichero en el
+  // orden canónico (c03 audio · c04 física · c09 red).
   const titulares = new Map();
-  for (const [f, d] of decls) for (const n of d.keys()) {
-    if (!titulares.has(n)) titulares.set(n, []);
-    titulares.get(n).push(f);
+  for (const [f, d] of decls) {
+    if (SOLO_NODE.has(f)) continue;
+    for (const n of d.keys()) {
+      if (!titulares.has(n)) titulares.set(n, []);
+      titulares.get(n).push(f);
+    }
   }
   const duplicados = [...titulares.entries()].filter(([, fs]) => fs.length > 1).map(([n, fs]) => ({ simbolo: n, ficheros: fs }));
   const dupSet = new Set(duplicados.map(d => d.simbolo));

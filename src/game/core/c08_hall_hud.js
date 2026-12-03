@@ -2769,6 +2769,143 @@ function createScoreboardTraining() {
   return { group, update };
 }
 
+/* =====================================================================
+ *  AVT1 · v3.9.0 · PANEL DE TELEMETRÍA PRO TRAINING
+ *  ---------------------------------------------------------------------
+ *  Espec del dueño (Bloque C · AVT1): un panel CLARO DENTRO de la escena
+ *  (también visible en el casco, donde el DOM no llega) con los datos del
+ *  último golpe del jugador: velocidad en km/h, RPM + eje/efecto del
+ *  giro y margen sobre la red en cm. La textura del canvas se repinta
+ *  SOLO cuando llega un evento nuevo (golpe / cruce de red) — la guarda
+ *  «key === last» del marcador evita CUALQUIER redibujado por frame.
+ *  El gating de visibilidad (auto/entrenamiento/partida) lo decide c12.
+ *  Colocación: al pie de la red, lado derecho, girada hacia la zona del
+ *  jugador — legible en escritorio y de un vistazo en XR.
+ * ===================================================================== */
+export function createTelemPanel() {
+  const group = new THREE.Group();
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const panel = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.86, 0.3225),   // 512×192 → aspecto 8:3
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+  );
+  group.add(panel);
+  // pie de la red, lado derecho, mirando a la diagonal del jugador
+  group.position.set(1.34, 1.06, DIMS.tableCenterZ + 0.18);
+  group.rotation.y = -0.34;
+  group.rotation.x = -0.05;
+  group.visible = false;
+
+  let last = '';
+
+  /** repinta SOLO si la clave cambió (patrón marcador c08). d = datos del
+   *  último golpe: { kmh, rpm, efecto, lado, margenCm, touched, has } */
+  const update = (d) => {
+    const key = `v1|${d.lang}|${d.kmh}|${d.rpm}|${d.efecto}|${d.lado}|` +
+      `${d.margenCm === null ? 'x' : d.margenCm}|${d.touched ? 1 : 0}|${d.has ? 1 : 0}`;
+    if (key === last) return;
+    last = key;
+
+    const c = ctx;
+    c.clearRect(0, 0, 512, 192);
+    // fondo translúcido redondeado
+    c.fillStyle = 'rgba(7,11,19,0.74)';
+    c.beginPath();
+    if (c.roundRect) c.roundRect(6, 6, 500, 180, 16); else c.rect(6, 6, 500, 180);
+    c.fill();
+    c.strokeStyle = 'rgba(122,224,255,0.5)';
+    c.lineWidth = 2;
+    c.stroke();
+
+    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    c.fillStyle = 'rgba(122,224,255,0.85)';
+    c.font = '600 21px system-ui, sans-serif';
+    c.fillText('PRO TRAINING', 24, 40);
+    c.textAlign = 'right';
+    c.fillStyle = 'rgba(255,255,255,0.55)';
+    c.font = '500 19px system-ui, sans-serif';
+    c.fillText(d.lang === 'en' ? 'LAST SHOT' : 'ÚLTIMO GOLPE', 488, 40);
+
+    if (!d.has) {
+      c.textAlign = 'center';
+      c.fillStyle = 'rgba(255,255,255,0.45)';
+      c.font = '500 26px system-ui, sans-serif';
+      c.fillText(d.lang === 'en' ? 'hit a shot to measure it'
+        : 'golpea la bola para medir el tiro', 256, 112);
+      tex.needsUpdate = true;
+      return;
+    }
+
+    // fila 1: velocidad + RPM
+    c.textAlign = 'left';
+    c.fillStyle = '#ffffff';
+    c.font = '700 44px system-ui, sans-serif';
+    c.fillText(String(d.kmh), 24, 96);
+    c.fillStyle = 'rgba(255,255,255,0.6)';
+    c.font = '600 20px system-ui, sans-serif';
+    c.fillText('km/h', 24 + (String(d.kmh).length * 26), 96);
+    c.fillStyle = '#ffd257';
+    c.font = '700 44px system-ui, sans-serif';
+    c.fillText(String(d.rpm), 190, 96);
+    c.fillStyle = 'rgba(255,210,87,0.65)';
+    c.font = '600 20px system-ui, sans-serif';
+    c.fillText('RPM', 190 + (String(d.rpm).length * 26), 96);
+
+    // fila 1 derecha: EFECTO (etiqueta + lado del barrido)
+    const efLab = d.efecto === 'top' ? (d.lang === 'en' ? 'TOPSPIN' : 'TOPSPIN')
+      : d.efecto === 'back' ? 'BACKSPIN'
+      : d.efecto === 'side' ? (d.lang === 'en' ? 'SIDESPIN' : 'LATERAL')
+      : (d.lang === 'en' ? 'FLAT' : 'LISO');
+    c.textAlign = 'right';
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    c.font = '600 24px system-ui, sans-serif';
+    c.fillText(efLab, 470, 92);
+    if (d.efecto === 'side') {
+      c.fillText(d.lado > 0 ? '\u2192' : '\u2190', 488, 92);
+    } else if (d.efecto === 'top') {
+      c.fillText('\u2193', 488, 92);   // se hunde (Magnus)
+    } else if (d.efecto === 'back') {
+      c.fillText('\u2191', 488, 92);   // flota
+    }
+
+    // fila 2: margen sobre la red (cm) + barra de color
+    c.textAlign = 'left';
+    c.font = '600 22px system-ui, sans-serif';
+    if (d.touched) {
+      c.fillStyle = '#ff6a5f';
+      c.fillText(d.lang === 'en' ? 'NET CORD' : 'TOCA LA RED', 24, 152);
+    } else if (d.margenCm === null || d.margenCm === undefined) {
+      c.fillStyle = 'rgba(255,255,255,0.4)';
+      c.fillText(d.lang === 'en' ? 'NET: —' : 'RED: —', 24, 152);
+    } else {
+      const bueno = d.margenCm >= 0;
+      c.fillStyle = bueno ? '#7ee787' : '#ff6a5f';
+      c.fillText((d.lang === 'en' ? 'NET: +' : 'RED: +') + d.margenCm.toFixed(1) + ' cm', 24, 152);
+    }
+    // pista de margen: escala visual ±8 cm
+    const mx = 210, mw = 240, my = 146;
+    c.fillStyle = 'rgba(255,255,255,0.16)';
+    c.fillRect(mx, my, mw, 8);
+    c.fillStyle = 'rgba(255,255,255,0.45)';
+    c.fillRect(mx + mw / 2 - 1, my - 4, 2, 16);
+    if (!d.touched && d.margenCm !== null && d.margenCm !== undefined) {
+      const f = Math.max(-1, Math.min(1, d.margenCm / 8));
+      c.fillStyle = d.margenCm >= 0 ? '#7ee787' : '#ff6a5f';
+      c.fillRect(mx + mw / 2 + (f >= 0 ? 0 : f * mw / 2), my - 2,
+        Math.abs(f) * mw / 2 || 2, 12);
+    }
+    tex.needsUpdate = true;
+  };
+
+  return { group, update };
+}
+
 export function createScoreboard() {
   const group = new THREE.Group();
   const canvas = document.createElement('canvas');

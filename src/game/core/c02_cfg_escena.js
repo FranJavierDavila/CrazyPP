@@ -206,6 +206,9 @@ export const DIMS = {
   roomFrontZ: -5.55,
   roomHeight: 2.85,
 };
+/* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
+import * as THREE from 'three';
+/* DEPS-FASE2-FIN */
 
 /* =====================================================================
  *  MOD90 (v3.8.0) · XR_HZ — TASA XR 72/90/120 EN META QUEST 3
@@ -239,9 +242,6 @@ export const XR_HZ = {
   cooldownMs: 8000,     // mínimo 8 s entre cambios de tasa XR
   prefLS: 'pp_xrhz',    // clave localStorage de la preferencia del jugador
 };
-/* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
-import * as THREE from 'three';
-/* DEPS-FASE2-FIN */
 
 /* =====================================================================
  *  r60 · FASE 154 · CONFIG_DIFICULTAD — ÚNICA FUENTE DE VERDAD DE LA

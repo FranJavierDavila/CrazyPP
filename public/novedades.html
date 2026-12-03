@@ -42,12 +42,39 @@
 </head>
 <body>
 <main class="caja">
-  <h1>Novedades · serie 3.7</h1>
+  <h1>Novedades · serie 3.9</h1>
   <p class="intro">Seis hitos seguidos de mejora: física de verdad, game feel
      de competición, multijugador fiable, un reto nuevo cada día, la gran
      unificación con pantalla de fin de partida y el bloque de sensación
      (cuello, spin, sombra y sonido). Todo verificado con la batería completa
      antes de cada despliegue.</p>
+
+  <article>
+    <h2><span class="tag">3.9.0-AVT1</span> El rival tiene cuerpo · telemetría del golpe</h2>
+    <ul>
+      <li><b>Avatar deportivo 1:1:</b> un atleta de medio cuerpo (con la
+          base desvanecida y corte diagonal) sostiene la pala del rival en
+          partidas contra la IA y en online — hombros a 1,35 m reales junto
+          a la mesa, visera deportiva que refleja la sala y badge en el
+          pecho con los colores de su identidad (CLOWN, WIZARD, FORAJIDO,
+          ZOMBIE o el azul/rojo clásico del jugador).</li>
+      <li><b>Brazo de dos huesos, cero truismos:</b> el hombro, el codo y
+          la muñeca se resuelven con la ley de los cosenos — sin iteraciones
+          y sin crear un solo objeto por fotograma. En derecha el codo se
+          pega al cuerpo y baja; en el revés se abre y sube. El torso
+          prepara el giro antes del golpe y la cabeza sigue la bola con
+          ~85 ms de retardo natural.</li>
+      <li><b>Telemetría Pro Training:</b> cada golpe tuyo deja un arco de
+          luz y un panel junto a la red con velocidad en km/h, RPM con su
+          eje/efecto (topspin · backspin · lateral · liso) y el margen con
+          que pasaste sobre la red, en centímetros. En entrenamiento se
+          activa solo; en partidas queda oculto (AJUSTES › VISUALES ›
+          Telemetría: AUTO / SÍ / NO).</li>
+      <li><b>Nada cambia en la física:</b> el avatar y la telemetría son
+          puramente visuales — colisionadores, saque, arbitraje y goldens
+          byte a byte intactos.</li>
+    </ul>
+  </article>
 
   <article>
     <h2><span class="tag">3.7.10-CANTO1</span> Canto 1:1 · lo que ves es lo que hay</h2>

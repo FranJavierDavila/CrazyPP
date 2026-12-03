@@ -190,6 +190,34 @@ export class PingPongGame {
     this._lastSelect = [0, 0];
     // ESTELA de la bola (v2.18): conmutable desde el menú y persistente
     try { this.showTrail = localStorage.getItem('ppxr_trail_v1') !== '0'; } catch { this.showTrail = true; }
+    // AVT1 · TELEMETRÍA PRO TRAINING (pp_train_telem): «auto» = sólo en
+    // entrenamiento (spec del dueño: entrenamiento ON, partida oculta);
+    // «on»/«off» fuerzan. Los datos (km/h · RPM/eje · margen red) se
+    // CAPTURAN siempre en el golpe — el conmutador decide VISIBILIDAD del
+    // arco y del panel; __PP_LAST_SHOT_TELEMETRY queda expuesto siempre.
+    try {
+      const _tt = localStorage.getItem('pp_train_telem');
+      this.telemMode = (_tt === 'on' || _tt === 'off') ? _tt : 'auto';
+    } catch { this.telemMode = 'auto'; }
+    this.telemLast = null;          // último golpe medido (API window)
+    this._telemArcCnt = 0;          // puntos vivos del arco (ring buffer)
+    this._telemArcViva = 0;         // 1 = grabando el vuelo de MI golpe
+    this._telemArcTtl = 0;          // s de fundido restante tras morir
+    this._telemArcFull = false;     // ring buffer lleno (deja de grabar)
+    this._telemPrevX = 0;           // bola del frame anterior (cruce de red)
+    this._telemPrevY = 0;
+    this._telemPrevZ = 0;
+    this._telemPrevOk = false;
+    this._telemDirty = false;       // hay evento pendiente de pintar
+    this._telemCruceCm = null;      // margen medido en el cruce (cm)
+    // AVT1 · estado del avatar rival (todo escalar, cero allocations)
+    this._avRootX = 0; this._avRootZ = 0; this._avRootIni = false;
+    this._avYaw = 0; this._avPitch = 0; this._avRoll = 0;
+    this._avFH = 1;                 // lado suavizado (+1 derecha / −1 revés)
+    this._avHeadYaw = 0; this._avHeadPitch = 0;
+    this._avT = 0;                  // reloj de respiración
+    this._avPeerHead = null;        // (Vector3 perezoso) cabeza del peer
+    this._avPeerT = 0;              // marca temporal de la última cabeza
     // r61 · ESTELA DE PODER: el color de la estela viste la firma del
     // poder de pala ACTIVO (lerp suave para que el cambio se sienta vivo
     // y no un brusco). null = sin poder → color por EFECTO (spin) de siempre.
@@ -594,6 +622,16 @@ export class PingPongGame {
           ? Array.from(this._xrSess.supportedFrameRates) : [],
       });
     } catch (e) { /* entorno sin window */ }
+    // AVT1 · TELEMETRÍA DEL ÚLTIMO GOLPE (API de depuración/TV): objeto
+    // vivo — { t, kmh, mps, rpm, offC, efecto, lado, axis, margenCm,
+    // touched, pos } — se sustituye en cada golpe del jugador y se
+    // complementa en el cruce de la red. NUNCA null-throws sin window.
+    try {
+      const _self = this;
+      Object.defineProperty(window, '__PP_LAST_SHOT_TELEMETRY', {
+        get: () => _self.telemLast, configurable: true,
+      });
+    } catch (e) { try { window.__PP_LAST_SHOT_TELEMETRY = null; } catch { /* */ } }
     // r61 · IA ADAPTATIVA VISIBLE: existía desde v2.x (applyAISkill ajusta
     // el nivel con el marcador) pero era INVISIBLE e inevitable — ahora es
     // CONMUTADOR en AJUSTES con persistencia, etiqueta en el HUB y
@@ -801,6 +839,34 @@ export class PingPongGame {
     // r101 · RETIRO DEFINITIVO DE LOS BRAZOS: las cápsulas r91, el GLB
     // r93 y TODOS sus drivers (IK, One Euro, dedos) están BORRADOS del
     // bundle — el rival es SOLO la pala y su golpe nace SIEMPRE de ella.
+
+    // AVT1 · AVATAR DEPORTIVO DEL RIVAL (IA + online): medio cuerpo con
+    // IK analítica de dos huesos. Geometrías/materiales nacen UNA vez
+    // aquí (regla Quest); el tick escribe SOLO transforms. Aparece en
+    // partida (XR/online/test 2D) — nunca en hall, entrenamiento, dobles
+    // ni la prueba del campeonato.
+    this._avat = createAvatarRival();
+    this.rig.add(this._avat.group);
+
+    // AVT1 · ARCO DE TELEMETRÍA: ring buffer PREASIGNADO (96 muestras ·
+    // Float32Array fijo) — por frame sólo se escriben 3 floats y el
+    // setDrawRange; la Line nace invisible y con opacidad 0.
+    this._telemArcN = 96;
+    this._telemGeo = new THREE.BufferGeometry();
+    this._telemGeo.setAttribute('position',
+      new THREE.BufferAttribute(new Float32Array(this._telemArcN * 3), 3));
+    this._telemLine = new THREE.Line(this._telemGeo, new THREE.LineBasicMaterial({
+      color: 0x7ae0ff, transparent: true, opacity: 0, depthWrite: false,
+    }));
+    this._telemLine.renderOrder = 4;
+    this._telemLine.frustumCulled = false;
+    this._telemLine.visible = false;
+    this.rig.add(this._telemLine);
+
+    // AVT1 · PANEL de telemetría en escena (canvas repintado SOLO por
+    // evento — la guarda de clave vive en createTelemPanel).
+    this.telemPanel = createTelemPanel();
+    this.rig.add(this.telemPanel.group);
 
     this.demoPaddleMesh = makePaddleVisual(paddleModel, 'center');
     this.rig.add(this.demoPaddleMesh);
@@ -7999,6 +8065,9 @@ export class PingPongGame {
           { id: 'hapt', icono: 'partido',
             et: T('btn_hapt', { v: yn(this.hapticsOn) }),
             check: !!this.hapticsOn, act: !!this.hapticsOn },
+          { id: 'telem', icono: 'partido',
+            et: T('btn_telem', { v: this._telemEtiqueta() }),
+            check: this.telemMode !== 'off', act: this.telemMode !== 'off' },
         );
         break;
       }
@@ -9109,6 +9178,7 @@ export class PingPongGame {
       'fvol-': 'hint_fvol', 'fvol+': 'hint_fvol',
       'mvolset': 'hint_mvolset', 'fvolset': 'hint_fvolset',
       'trail': 'hint_trail', 'tips': 'hint_tips', 'hapt': 'hint_hapt',
+      'telem': 'hint_telem',
       'pname': 'hint_pname', 'tele': 'hint_tele', 'reset': 'hint_reset',
       'perfAuto': 'hint_perfAuto', 'perfRecal': 'hint_perfRecal',
     };
@@ -10365,6 +10435,17 @@ export class PingPongGame {
         if (this.trailObj) this.trailObj.visible = this.showTrail && !this.inHall;
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.rules.message = T('msg_trail', { v: this.showTrail ? T('yes') : T('no') });
+        this.drawMenu();
+        break;
+      }
+      case 'telem': {
+        // AVT1 · conmutador de 3 estados de la telemetría Pro Training:
+        // AUTO (entrenamiento ON · partida oculta) → ON → OFF → AUTO.
+        this.telemMode = this.telemMode === 'auto' ? 'on'
+          : (this.telemMode === 'on' ? 'off' : 'auto');
+        try { localStorage.setItem('pp_train_telem', this.telemMode); } catch { /* */ }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.rules.message = T('msg_telem', { v: this._telemEtiqueta() });
         this.drawMenu();
         break;
       }
@@ -22038,6 +22119,9 @@ export class PingPongGame {
         });
       }
       this.processIntents(this.rules.registerPaddleHit('ai'));
+      // AVT1 · el golpe de la IA CIERRA el arco de mi último tiro (la bola
+      // ya está en su campo: el trazo queda congelado y funde a ~2,4 s)
+      if (this._telemArcViva) this._telemArcoFin();
       this.audio.paddle(
         THREE.MathUtils.clamp(this.ball.pos.x / 2.5, -1, 1),
         Math.min(1, aiHit.length() / 9),
@@ -22126,6 +22210,8 @@ export class PingPongGame {
             this.ball.vel.multiplyScalar(ONDA_FLOJO);
             try { this.audio.playOsc(520, 240, 0.16, 'triangle', 0.12, 0); } catch (eOnF2) { /* */ }
           }
+          // AVT1 · el rival 2 (dobles) también cierra el arco de mi tiro
+          if (this._telemArcViva) this._telemArcoFin();
           this.processIntents(this.rules.registerPaddleHit('ai'));
           this.audio.paddle(
             THREE.MathUtils.clamp(this.ball.pos.x / 2.5, -1, 1),
@@ -22962,6 +23048,10 @@ export class PingPongGame {
       }
       this.trailUpdate(this.ball, dt, this._trailTint, this._bolaTrailRest);   // v2.18: ocultable · r21: base de skin
     }
+    // AVT1 · telemetría del golpeo: detección del cruce de red (nivel
+    // frame, como sampleCross del training), grabado del arco y repintado
+    // del panel SOLO cuando hay evento nuevo. Coste: escalares.
+    this._telemTick(dt);
     this.updateBlobShadow();
     // r21 · chispas de bote: paso de física visual (barato, pool fijo)
     if (this.chispas) {
@@ -23084,6 +23174,12 @@ export class PingPongGame {
         if (show) {
           NetLink.posFromNetPose(smp.hp, netTmpP);   // r81: pose, no bola
           this._netVisor.position.lerp(netTmpP, 1 - Math.exp(-20 * dt));
+          // AVT1 · la cabeza del peer ANCLA el torso del avatar (el tick
+          // la amortigua) — la conversión ya estaba hecha, la copia es un
+          // copy() de tres floats con marca de frescura.
+          if (!this._avPeerHead) this._avPeerHead = new THREE.Vector3();
+          this._avPeerHead.copy(netTmpP);
+          this._avPeerT = now;
         }
       } else {
         // v1 (compatible): la pala del rival humano llega por red (espejo 180°)
@@ -23143,6 +23239,10 @@ export class PingPongGame {
     if (this.champs && this.champs.testActive) this.aiPaddleMesh.visible = false;
     this.demoPaddleMesh.visible = !presenting;
     if (!presenting) this.updateAIPaddlePose(this.demoPaddleMesh, this.demoAI, 'player', dt);
+
+    // AVT1 · avatar del rival (IA + online): IK de dos huesos desde la
+    // pose FINAL de la pala lejana — cero allocations, sólo transforms.
+    if (this._avat && !frozen) this._avatarTick(dt);
 
     for (const m of this.markers) {
       if (!m.visible) continue;
@@ -23907,12 +24007,335 @@ export class PingPongGame {
    *    según el golpe.
    */
   /* r101 · EL RIVAL ES SOLO LA PALA (decisión del dueño tras r100: el
-   * movimiento de brazos degradó el juego — pala congelada, golpes desde
+   * movimiento de brazos degradado el juego — pala congelada, golpes desde
    * puntos invisibles, tiros fuera, la pala atravesando la mesa). Todo
    * el sistema r91-r99 de brazos (cápsulas, GLB, IK, One Euro, dedos)
    * está borrado; la pala se mueve SOLO con la cadena cinemática r91/
    * r99ter-r101: curva continua hombro→mano→contacto→prolongación→
    * recuperación, contacto honesto y espacio de trabajo sin mesa. */
+
+  /* ===================================================================
+   *  AVT1 · v3.9.0 · AVATAR DEPORTIVO DEL RIVAL (IA + ONLINE)
+   *  -----------------------------------------------------------------
+   *  Medio cuerpo que SOSTIENE la pala lejana sin tocar física, sonido
+   *  ni árbitro: la muñeca objetivo es el AGARRE de la pala lejana (la
+   *  misma geometría que el rival online deriva de su mano), y el codo
+   *  nace de la IK analítica ikDosHuesos (c07) con polo dinámico:
+   *  DERECHA (forehand) codo pegado y bajo · REVÉS codo abierto y alto.
+   *  El torso pre-gira y se inclina hacia el tiro (amortiguación con
+   *  retardo natural = preparación visible) y la cabeza mira la bola
+   *  viva con ~85 ms de constante de tiempo (damping exponencial).
+   *  CERO allocations por frame: todos los temporales son de módulo y
+   *  todo el estado vivo es escalar en this._av*.
+   *  =================================================================== */
+  _avatarTick(dt) {
+    const av = this._avat;
+    if (!av) return;
+
+    /* — VISIBILIDAD: partida viva (XR/online/test 2D) — jamás hall,
+     * entrenamiento, calibración de pala, dobles ni prueba del champ. */
+    const activo = (this.renderer.xr.isPresenting || this.net.online ||
+      window.__pp2DPlay === true) && !this.inHall && !this.trainV3 &&
+      !this.calibPala && !this.doblesActivo &&
+      !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
+    av.group.visible = activo;
+    this.telemPanel.group.visible = activo && this._telemVisible();
+    if (!activo) { this._avRootIni = false; return; }
+
+    this._avT += dt;
+
+    /* — 1 · RAÍZ del cuerpo: online fresco → bajo la CABEZA del peer;
+     * online v1 → sigue la pala; IA → el cuerpo real del OpponentAI.
+     * Amortiguación exponencial (tau ~0.11 s) para fundir saltos de red. */
+    const ahora = performance.now();
+    const peerFresco = this._avPeerHead &&
+      (ahora - this._avPeerT) < 500 && this.net.online;
+    let rx, rz;
+    if (peerFresco) {
+      rx = this._avPeerHead.x; rz = this._avPeerHead.z;
+    } else if (this.net.online) {
+      rx = this.aiPaddleMesh.position.x;
+      rz = Math.min(DIMS.tableCenterZ - DIMS.tableHalfLength - 0.10,
+        this.aiPaddleMesh.position.z - 0.55);
+    } else {
+      rx = this.ai.pos.x;
+      rz = this.ai.pos.z - 0.10;   // cuerpo un pelo detrás de su pala
+    }
+    if (!this._avRootIni) {
+      this._avRootX = rx; this._avRootZ = rz; this._avRootIni = true;
+    }
+    const fRaiz = 1 - Math.exp(-dt / 0.11);
+    this._avRootX += (rx - this._avRootX) * fRaiz;
+    this._avRootZ += (rz - this._avRootZ) * fRaiz;
+    av.group.position.set(this._avRootX, 0, this._avRootZ);
+
+    /* — 2 · MUÑECA objetivo = AGARRE de la pala lejana (centro de hoja −
+     * 0.1303 m por su eje — PALA_BLADE_Y→PALA_GRIP_Y con PALA_SCALE). */
+    _avWg.copy(this.aiPaddleMesh.position);
+    _avV1.set(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
+      .applyQuaternion(this.aiPaddleMesh.quaternion);
+    _avWg.add(_avV1);
+
+    /* — 3 · TORSO: pre-giro hacia el tiro (el retardo de la amortiguación
+     * ES la preparación del golpe) + inclinación al alcanzar lejos. */
+    const dxW = _avWg.x - this._avRootX;
+    const dzW = _avWg.z - this._avRootZ;
+    const horD = Math.sqrt(dxW * dxW + dzW * dzW);
+    const yawT = Math.max(-0.75, Math.min(0.75,
+      Math.atan2(dxW, dzW > 0 ? dzW : 0.0001)));
+    const pitchT = Math.min(0.42, Math.max(0, (horD - 0.40) * 0.9)) +
+      Math.sin(this._avT * 1.7) * 0.006;               // respiración
+    // lateral del objetivo respecto al eje del torso (der/izq del cuerpo)
+    const cosY = Math.cos(this._avYaw), sinY = Math.sin(this._avYaw);
+    // right = facing × up = (−cosYaw, 0, sinYaw)
+    const lado = dxW * -cosY + dzW * sinY;
+    const fhT = lado > 0 ? 1 : -1;      // +1 forehand (derecha) · −1 revés
+    const fTor = 1 - Math.exp(-dt / 0.16);
+    this._avYaw += (yawT - this._avYaw) * fTor;
+    this._avPitch += (pitchT - this._avPitch) * fTor;
+    const rollT = Math.max(-0.16, Math.min(0.16, lado * -0.10));
+    this._avRoll += (rollT - this._avRoll) * (1 - Math.exp(-dt / 0.20));
+    this._avFH += (fhT - this._avFH) * (1 - Math.exp(-dt / 0.25));
+    av.torsoG.rotation.set(this._avPitch, this._avYaw, this._avRoll, 'YXZ');
+    av.brazoI.rotation.x = Math.sin(this._avT * 1.7) * 0.02;
+
+    /* — 4 · HOMBRO: junta local del torso, al mundo con el QUATERNION
+     * vivo del torso (pivota con el cuerpo: el giro pre-abre el brazo). */
+    _avQ.copy(av.torsoG.quaternion);
+    const desplaza = 0.13 + 0.05 * this._avFH;   // forehand −0.18 · revés −0.08
+    _avS.set(-desplaza, 0.47, 0.02).applyQuaternion(_avQ);
+    _avS.x += this._avRootX; _avS.y += 0; _avS.z += this._avRootZ;
+
+    /* — 5 · POLO del codo (swivel dinámico de la espec): forehand lo
+     * clava al cuerpo y ABAJO; revés lo abre y lo SUBE. Interpolado con
+     * _avFH para fundir entre golpes sin saltos. */
+    const k1 = -0.28 * this._avFH;      // componente lateral (right)
+    const k2 = -0.40 * this._avFH;      // componente vertical (up)
+    _avP.set(
+      _avS.x + (-cosY) * k1,
+      _avS.y + k2,
+      _avS.z + sinY * k1,
+    );
+
+    /* — 6 · IK ANALÍTICA (ley de los cosenos, cero iteraciones): codo y
+     * muñeca clampada EXACTOS sobre el esqueleto 0.270/0.267. */
+    ikDosHuesos(_avS, _avWg, _avP, AVAT_BRAZO, AVAT_ANTEBRAZO, _avE, _avW);
+    const gX = -this._avRootX, gZ = -this._avRootZ;   // rig → local raíz
+    const avD = av.brazoD;
+
+    // brazo superior: cápsula centrada S→E alineada con (E−S)
+    _avV2.copy(_avE).sub(_avS);
+    _avV2.multiplyScalar(1 / (_avV2.length() || 1));
+    avD.upper.position.set((_avS.x + _avE.x) * 0.5 + gX,
+      (_avS.y + _avE.y) * 0.5, (_avS.z + _avE.z) * 0.5 + gZ);
+    avD.upper.quaternion.setFromUnitVectors(_AVAT_Y, _avV2);
+    // antebrazo: E→W (muñeca clampada por la IK)
+    _avV2.copy(_avW).sub(_avE);
+    const dAnte = _avV2.length() || 1;
+    _avV2.multiplyScalar(1 / dAnte);
+    avD.fore.position.set((_avE.x + _avW.x) * 0.5 + gX,
+      (_avE.y + _avW.y) * 0.5, (_avE.z + _avW.z) * 0.5 + gZ);
+    avD.fore.quaternion.setFromUnitVectors(_AVAT_Y, _avV2);
+    // codo + MANGUITO (funda 0.13 m sobre el antebrazo) + aro de acento
+    avD.codo.position.set(_avE.x + gX, _avE.y, _avE.z + gZ);
+    avD.manguito.position.set(_avE.x + _avV2.x * 0.075 + gX,
+      _avE.y + _avV2.y * 0.075, _avE.z + _avV2.z * 0.075 + gZ);
+    avD.manguito.quaternion.setFromUnitVectors(_AVAT_Y, _avV2);
+    avD.aro.position.set(_avE.x + _avV2.x * 0.155 + gX,
+      _avE.y + _avV2.y * 0.155, _avE.z + _avV2.z * 0.155 + gZ);
+    avD.aro.quaternion.copy(avD.manguito.quaternion);
+    // mano: en la muñeca clampada, un pelín hacia la pala por el dorso
+    avD.mano.position.set(_avW.x + gX, _avW.y, _avW.z + gZ);
+
+    /* — 7 · CABEZA: mira la bola VIVA con ~85 ms de constante (damping
+     * exponencial de la espec); en reposo, al frente ligeramente abajo. */
+    _avV3.set(0, 0.71, 0.02).applyQuaternion(_avQ);
+    _avV3.x += this._avRootX; _avV3.z += this._avRootZ;   // centro del cráneo
+    const mirar = this.rules && (this.rules.state === 'rally' ||
+      this.rules.state === 'serve') && this.ball && !this.ball.frozen;
+    if (mirar) {
+      _avV1.copy(this.ball.pos).sub(_avV3);
+      _avQh.copy(_avQ).invert();
+      _avV1.applyQuaternion(_avQh);          // dirección en espacio local
+    } else {
+      _avV1.set(0, -0.10, 1);                // reposo: frente, un poco abajo
+    }
+    const yawH = Math.atan2(_avV1.x, _avV1.z);
+    const pitchH = Math.atan2(_avV1.y,
+      Math.sqrt(_avV1.x * _avV1.x + _avV1.z * _avV1.z));
+    const dyH = Math.atan2(Math.sin(yawH - this._avHeadYaw),
+      Math.cos(yawH - this._avHeadYaw));     // envuelve ±π sin saltos
+    const fHead = 1 - Math.exp(-dt / 0.085); // τ = 85 ms (spec del dueño)
+    this._avHeadYaw += dyH * fHead;
+    this._avHeadPitch += (pitchH - this._avHeadPitch) * fHead;
+    av.cabeza.rotation.set(this._avHeadPitch, this._avHeadYaw, 0);
+
+    /* — 8 · IDENTIDAD del badge: sólo el EVENTO de cambio repinta. */
+    let idT = 'player';
+    try {
+      const rv = this.champs && this.champs.active &&
+        this.champs.active.man && this.champs.active.man.rival;
+      if (rv && rv.id && AVATAR_IDENTIDADES[rv.id]) idT = rv.id;
+    } catch (eId) { /* sin campeonato: genérico */ }
+    if (idT !== av.identidad) {
+      av.identidad = idT;
+      av.setIdentidad(idT);
+    }
+  }
+
+  /* ===================================================================
+   *  AVT1 · TELEMETRÍA PRO TRAINING — captura y visibilidad
+   *  -----------------------------------------------------------------
+   *  · _telemVisible(): AUTO = sólo entrenamiento (spec: entrenamiento
+   *    ON, partida oculta); «on» siempre; «off» nunca.
+   *  · _telemGolpe(e): km/h (vel × 3.6), RPM (|ω|·60/2π), eje de giro
+   *    normalizado + etiqueta de efecto (top/back/side del c05) — SUSTI-
+   *  TUYE telemLast y marca el panel sucio (repinta UNA vez).
+   *  · _telemTick(dt): cruce de red a nivel FRAME (prevZ > plano ≥ curZ
+   *    con interpolación de y — mismo criterio que sampleCross c13),
+   *    grabado del arco en el ring buffer y fundido al morir.
+   *  =================================================================== */
+  _telemVisible() {
+    return this.telemMode === 'on' ||
+      (this.telemMode === 'auto' && !!this.trainV3);
+  }
+
+  _telemEtiqueta() {
+    return this.telemMode === 'auto' ? 'AUTO'
+      : (this.telemMode === 'on' ? T('yes') : T('no'));
+  }
+
+  _telemGolpe(e) {
+    const b = this.ball;
+    if (!b) return;
+    const vel = b.vel.length();
+    const wMag = b.spin ? b.spin.length() : 0;
+    const inv = wMag > 0.5 ? 1 / wMag : 0;
+    this.telemLast = {
+      t: performance.now(),
+      kmh: Math.round(vel * 3.6),
+      mps: Math.round(vel * 100) / 100,
+      rpm: Math.round(wMag * 9.5493),          // 60 / 2π = 9.5493
+      offC: Math.round((e.offC || 0) * 1000) / 1000,
+      efecto: b.ppEfectoTipo || '',
+      lado: b.ppEfectoLado || 0,
+      axis: inv ? [Math.round(b.spin.x * inv * 100) / 100,
+        Math.round(b.spin.y * inv * 100) / 100,
+        Math.round(b.spin.z * inv * 100) / 100] : null,
+      margenCm: null,
+      touched: false,
+      pos: [Math.round(b.pos.x * 1000) / 1000,
+        Math.round(b.pos.y * 1000) / 1000,
+        Math.round(b.pos.z * 1000) / 1000],
+    };
+    // reinicia el arco del tiro (ring buffer desde cero)
+    this._telemArcCnt = 0;
+    this._telemArcFull = false;
+    this._telemArcViva = 1;
+    this._telemArcTtl = 0;
+    this._telemCruceCm = null;
+    this._telemPrevOk = false;
+    this._telemDirty = true;
+  }
+
+  _telemArcoFin() {
+    this._telemArcViva = 0;
+    this._telemArcTtl = 2.4;      // el trazo queda y funde
+    this._telemDirty = true;
+  }
+
+  _telemRedToca() {
+    if (this.telemLast) this.telemLast.touched = true;
+    this._telemArcoFin();
+    this._telemDirty = true;
+  }
+
+  _telemTick(dt) {
+    if (!this._telemLine || !this.telemPanel) return;
+    const activo = (this.renderer.xr.isPresenting || this.net.online ||
+      window.__pp2DPlay === true) && !this.inHall;
+    const visible = activo && this._telemVisible();
+
+    /* — repintado del panel SOLO si llegó un evento (guard clave en c08) */
+    if (this._telemDirty) {
+      this._telemDirty = false;
+      const d = this.telemLast;
+      this.telemPanel.update({
+        lang: __ppLang,
+        kmh: d ? d.kmh : 0,
+        rpm: d ? d.rpm : 0,
+        efecto: d ? d.efecto : '',
+        lado: d ? d.lado : 0,
+        margenCm: d ? d.margenCm : null,
+        touched: d ? d.touched : false,
+        has: !!d,
+      });
+    }
+
+    /* — cruce de red de MI tiro (nivel frame): prevZ > plano ≥ curZ y
+     * voy hacia el campo rival → margen = y interpolado − netTopY. */
+    const b = this.ball;
+    const plane = DIMS.tableCenterZ;
+    if (b && this._telemPrevOk && this._telemArcViva &&
+        this._telemPrevZ > plane && b.pos.z <= plane && b.vel.z < 0) {
+      const spanZ = this._telemPrevZ - b.pos.z;
+      if (spanZ > 1e-9) {
+        const f = (this._telemPrevZ - plane) / spanZ;
+        const yC = this._telemPrevY + (b.pos.y - this._telemPrevY) * f;
+        const xC = this._telemPrevX + (b.pos.x - this._telemPrevX) * f;
+        if (Math.abs(xC) <= DIMS.netHalfWidth) {
+          // la bola pisó el plano de la red DENTRO de su ancho
+          const cm = (yC - DIMS.netTopY) * 100;
+          this._telemCruceCm = Math.round(cm * 10) / 10;
+          if (this.telemLast) this.telemLast.margenCm = this._telemCruceCm;
+          this._telemDirty = true;   // margen nuevo → repinta (evento)
+        }
+      }
+    }
+    this._telemPrevX = b ? b.pos.x : 0;
+    this._telemPrevY = b ? b.pos.y : 0;
+    this._telemPrevZ = b ? b.pos.z : 0;
+    this._telemPrevOk = !!b;
+
+    /* — fundido del arco muerto */
+    if (this._telemArcTtl > 0) {
+      this._telemArcTtl -= dt;
+      this._telemLine.material.opacity =
+        Math.max(0, Math.min(1, this._telemArcTtl / 2.4)) * 0.8;
+      if (this._telemArcTtl <= 0) this._telemLine.visible = false;
+    }
+
+    /* — grabado del arco SOLO con la telemetría visible (es un visual) */
+    if (visible && b && this._telemArcViva && !b.frozen && !b.ppTransito) {
+      // el punto termina si la jugada murió (punto cantado / saque nuevo)
+      if (this.rules && this.rules.state !== 'rally' &&
+          this.rules.state !== 'serve') {
+        this._telemArcViva = 0;
+        this._telemArcTtl = 2.4;
+      } else {
+        const arr = this._telemGeo.attributes.position.array;
+        const last = this._telemArcCnt > 0 ? this._telemArcCnt - 1 : -1;
+        const dx = last >= 0 ? b.pos.x - arr[last * 3] : 999;
+        const dy = last >= 0 ? b.pos.y - arr[last * 3 + 1] : 999;
+        const dz = last >= 0 ? b.pos.z - arr[last * 3 + 2] : 999;
+        if (last < 0 || (dx * dx + dy * dy + dz * dz) > 0.0004) {
+          if (!this._telemArcFull) {
+            const i = this._telemArcCnt;
+            arr[i * 3] = b.pos.x;
+            arr[i * 3 + 1] = b.pos.y;
+            arr[i * 3 + 2] = b.pos.z;
+            this._telemArcCnt++;
+            if (this._telemArcCnt >= this._telemArcN) this._telemArcFull = true;
+            this._telemGeo.setDrawRange(0, this._telemArcCnt);
+            this._telemGeo.attributes.position.needsUpdate = true;
+            this._telemLine.visible = true;
+            this._telemLine.material.opacity = 0.55;   // vivo: tenue
+          }
+        }
+      }
+    }
+  }
+
   updateAIPaddlePose(mesh, ai, who, dt) {
     const s = ai.sign;                       // -1 = CPU, +1 = demo
     AIM_FWD.set(0, 0, s < 0 ? 1 : -1);       // hacia el campo contrario
@@ -25285,6 +25708,10 @@ export class PingPongGame {
           }
           break;
         case 'net': {
+          // AVT1 · mi tiro TOCÓ la cinta: el panel pasa a «TOCA LA RED» y
+          // el arco congelado funde (el margen exacto lo midió el cruce
+          // frame-level en _telemTick si la bola llegó a pisar el plano).
+          if (this._telemArcViva) this._telemRedToca();
           // r62: la tela responde a la velocidad del golpe (tono por impacto)
           // BLOC1 · PARTE 3.2 · roce tangencial vs golpe seco: c05 mide la
           // tangencial (tangNet = |vx,vz|... hypot de vx/vy) en el MISMO
@@ -25322,6 +25749,16 @@ export class PingPongGame {
           }
           break;
         case 'paddle':
+          // AVT1 · telemetría del golpeo (FUERA del guard de sonido): MI
+          // golpe real (pala de mando, nunca roces soft) registra km/h ·
+          // RPM/eje y reinicia el arco; el golpe del rival lo cierra.
+          if (!e.soft) {
+            if (e.who === 'player' && e.paddleIndex !== undefined &&
+                e.paddleIndex >= 0) this._telemGolpe(e);
+            else if (e.who !== 'player' && this._telemArcViva) {
+              this._telemArcoFin();
+            }
+          }
           // REST2 · los micro-roces (soft: true) NO suenan ni vibran: el
           // evento existe para el árbitro y la red (r144 H3), no para el
           // oído. Y un antirrebote de 35 ms entre sonidos de pala
@@ -25391,15 +25828,13 @@ export class PingPongGame {
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { PP_ICONS, T, TLang, WORLDRANK, __PP_TELE, __ppLang, ppPlayerName, setLang, wrlBadgeImg } from './c00_pre_three.js';
 import { PALA_BLADE_Y, PALA_GRIP_Y, PALA_SCALE, makePaddleVisual } from './c01_modelos_3d.js';
-import { AI_PRESETS, ARCANO_CFG, AVATARES, BOLA_ASPECTOS, CARRERA_DIVISIONES, CONFIG_DESAFIO, CONFIG_DIFICULTAD, CONFIG_MENU, CONFIG_MENUS, CONFIG_SECCIONES, CONFIG_TORNEOS, CONFIG_UI_TEMAS, DIMS, ELO_CPU, FIN1_TUNE, HALL_VARIANTES, ICONOS_MENUS, MARCOS, MESA_ALTOS, MESA_ALTO_MAX, MESA_ALTO_MIN, MESA_ASPECTOS, MESA_NET_H, MONEDAS_ACCION, MOUNT_QUAT_RIGHT, OPPONENT_STYLES, PAISES, RANGOS_ELO, ROOM_THEMES, SERVE_ASSIST_TIERS, SERVE_TUNE, XR_HZ, XP_ACCION, avatarDe, bolaAspectoPorId, estiloAplicar, estiloDePersonalidad, hallVariantePorId, marcoDe, mountQuatFor, nivelDe, paisDe, rangoDeElo, rivalPorElo, scalePreset, xpAcum, xpPara } from './c02_cfg_escena.js';
+import { AI_PRESETS, ARCANO_CFG, AVATARES, BOLA_ASPECTOS, CARRERA_DIVISIONES, CONFIG_DESAFIO, CONFIG_DIFICULTAD, CONFIG_MENU, CONFIG_MENUS, CONFIG_SECCIONES, CONFIG_TORNEOS, CONFIG_UI_TEMAS, DIMS, ELO_CPU, FIN1_TUNE, HALL_VARIANTES, ICONOS_MENUS, MARCOS, MESA_ALTOS, MESA_ALTO_MAX, MESA_ALTO_MIN, MESA_ASPECTOS, MESA_NET_H, MOUNT_QUAT_RIGHT, OPPONENT_STYLES, PAISES, ROOM_THEMES, SERVE_ASSIST_TIERS, SERVE_TUNE, XR_HZ, avatarDe, bolaAspectoPorId, estiloAplicar, estiloDePersonalidad, hallVariantePorId, marcoDe, mountQuatFor, nivelDe, rangoDeElo, rivalPorElo, scalePreset, xpAcum, xpPara } from './c02_cfg_escena.js';
 import { GameAudio } from './c03_audio_voz.js';
-import { CCD_TUNE, applyAerodynamics, createPaddleSim, sweepBallVsBlade, sweepBallVsCapsuleY, tmpMountQ, tmpTarget, tmpV, updatePaddleSim } from './c04_fisica_ccd.js';
-import { __ppServeTelemetry, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, findServeVelocity, predictStrike, simulateServePath, stepPhysics, testPaddleContact } from './c05_colisiones_ia_golpeo.js';
+import { CCD_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, predictStrike, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpMountQ, tmpTarget, tmpV, updatePaddleSim } from './c04_fisica_ccd.js';
 import { ACHIEVEMENTS, GameStats, OpponentAI, Rules } from './c06_logros_stats_ia_rival.js';
-import { applyBallSkin, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, relayoutMesa } from './c07_escena_sala.js';
-import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
-import { NetLink } from './c09_red_netlink.js';
-import { PPNET } from './c09b_red_nucleo.js';
+import { AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa } from './c07_escena_sala.js';
+import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
+import { NetLink, PPNET } from './c09_red_netlink.js';
 import { RedSocial } from './c09c_red_social.js';
 import { AIM_BLADE, AIM_BX, AIM_BY, AIM_BZ, AIM_FACE, AIM_FWD, AIM_RIGHT, AIM_XA, AIM_Z, AI_TOSS_T, BALL_HAND_LIFT, CHAMPS_STATE, MENU_LOGO_SRC, SWING_POSE, aimM, aimPitchQ, aimRollQ, closAx, closQ, closX, poseQ, swingV } from './c10_menu_saque.js';
 import { ChampLoader, NORMAS_SKIN, muDir, muGrip, muHead, muQ, muRaycaster, netTmpP, netTmpQ, netTmpV, pcA, pcC, pcN, pcT } from './c11_champloader.js';
@@ -25510,6 +25945,19 @@ const _ppMountQ = new THREE.Quaternion();
 const _ppRigM = new THREE.Matrix4();
 const _ppRigMrot = new THREE.Matrix4();
 const _ppRigQ = new THREE.Quaternion();
+/* AVT1 · temporales del avatar rival y de la telemetría (CERO allocs por
+ * frame: la IK y el tick sólo escriben aquí y en this._av* escalares). */
+const _AVAT_Y = new THREE.Vector3(0, 1, 0);   // eje de las cápsulas
+const _avWg = new THREE.Vector3();            // muñeca objetivo (agarre pala)
+const _avW = new THREE.Vector3();             // muñeca clampada (salida IK)
+const _avS = new THREE.Vector3();             // hombro (mundo rig)
+const _avE = new THREE.Vector3();             // codo (salida IK)
+const _avP = new THREE.Vector3();             // polo del codo (swivel)
+const _avV1 = new THREE.Vector3();            // auxiliar general
+const _avV2 = new THREE.Vector3();            // auxiliar general
+const _avV3 = new THREE.Vector3();            // auxiliar general
+const _avQ = new THREE.Quaternion();          // cuaternión vivo del torso
+const _avQh = new THREE.Quaternion();         // inverso para la cabeza
 /* r56 · FASE 150 · data-driven: la ganancia del giro visible vive en la
  * tabla BOLA_TUNE (dato, no literal suelto). Valor IDÉNTICO al de r24. */
 const BOLA_TUNE = { spinGanancia: 0.45 };   // rad visibles por rad de ω (ver _bolaSpinTick) — r24: 0.14→0.45 (queja: «giro muy sutil»)

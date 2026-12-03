@@ -12038,3 +12038,144 @@ sobre PAD2 con combinación manual de 17 conflictos:
 - SELLO 3.8.0-MOD90 vía bump_version.py (fase 199 · hub v380-mod90 ·
   c00 + badge + hub + sw CACHE + VERSION.json) · golden edafd0d56731eccc ·
   worklog §99 · INFORME-MAESTRO §15/§18/§19 actualizados.
+
+## 100 · AVT1 · 2026-12-03 — AVATAR IK DE MEDIO CUERPO DEL RIVAL (IA +
+## ONLINE) + TELEMETRÍA PRO TRAINING · v3.9.0-AVT1 · fase 200
+
+- ESPEC DEL DUEÑO (Bloque C · AVT1, 4 tareas): (1) avatar de la MITAD
+  SUPERIOR del cuerpo para el rival en IA y ONLINE — semicuerpo deportivo
+  con la base desvanecida/corte diagonal, escala 1:1 de escritorio,
+  cabeza con visera deportiva REFLECTANTE, badge de franjas con los
+  colores de la identidad del rival (The Clown / The Wizard / The Outlaw
+  / Zombie / colores de jugador), manguito de codo y brazo libre en
+  guardia; (2) IK analítica de DOS HUESOS (Hombro→Codo→Muñeca, ley de
+  los cosenos, SIN iteraciones) con CERO allocations por frame (sin
+  new THREE.Vector3/Quaternion); (3) codo polo/swivel dinámico
+  (derecha pegado-bajo, revés abierto-alto), torso con PRE-rotación e
+  inclinación al golpear, cabeza mirando la bola viva con ~85 ms de
+  retardo amortiguado; (4) TELEMETRÍA PRO TRAINING: al golpear/cruzar
+  la red, arco ligero de la trayectoria (ring buffer PREASIGNADO de
+  Line/BufferGeometry) + panel NÍTIDO en escena (canvas texture
+  repintada SOLO en los eventos, jamás por frame) con km/h, RPM +
+  dirección del eje de rotación y margen sobre la red en cm ·
+  conmutador pp_train_telem (entrenamiento ON por defecto, partida
+  OCULTA) · exponer window.__PP_LAST_SHOT_TELEMETRY.
+- IMPLEMENTACIÓN (cero cambios de física — colisionadores, árbitro,
+  saque y goldens byte a byte): c07 gana AVATAR_IDENTIDADES (colores
+  MEDIDOS de los webp present de cada campeonato: clown naranja/rojo
+  ff8c14-dc3c3c · wizard violeta arcano 9c8cff-3c3c64 · outlaw cuero
+  c98a3c-8c3c14 · zombie bilis 9cb44a-64643c · player azul/rojo
+  5ab9ff-e84a3f), AVAT_BRAZO/AVAT_ANTEBRAZO (contrato rig r99: 0.270 /
+  0.267 m), ikDosHuesos(S,W,P,L1,L2,outE,outW) EXACTA (a=(L1²−L2²+d²)/
+  2d · h=√(L1²−a²) · E=S+u·a+perp·h, 1e-9, polo degenerado con respaldo,
+  muñeca clampada a L1+L2−2mm) y createAvatarRival(): pelvis a 0.88 m →
+  hombros 1.35 m (escala escritorio junto a la mesa ITTF), pecho+yugo
+  con UN material MeshStandardMaterial cuya base se DESVANECE con
+  onBeforeCompile (smoothstep 0..0.30 sobre la y local con corte
+  diagonal ×x, discard bajo 0.015 para no perforar el sprite del
+  campeonato con depth fantasma), badge 256×128 con franjas diagonales
+  repintado SOLO en setIdentidad (evento), cabeza+VISERA metal 0.95 /
+  roughness 0.08 (refleja el RoomEnvironment PMREM real de la sala) +
+  aro emissive del acento, MANGUITO (funda 0.13 m) + aro de acento,
+  brazo libre en GUARDIA (puño al mentón) con vaivén de respiración —
+  todo mallado UNA vez en el boot (regla Quest) · c12 gana
+  _avatarTick(dt) tras la pose FINAL de la pala lejana: raíz bajo la
+  CABEZA del peer online (smp.hp ya convertido por el visor, marca de
+  frescura 500 ms; v1 → sigue la pala; IA → this.ai.pos) con tau
+  0.11 s, muñeca = AGARRE de la pala (PALA_GRIP_Y−PALA_BLADE_Y por
+  PALA_SCALE = −0.1303 m por el eje de hoja), torso pre-gira (yaw
+  amortiguado tau 0.16 s = la preparación visible) + pitch de alcance
+  + roll lateral, IK con POLO dinámico (k1=−0.28·fh lateral ·
+  k2=−0.40·fh vertical, fh suavizado tau 0.25 s), cabeza τ=0.085 s con
+  envolvente ±π, identidad leída de champs.active.man.rival.id SOLO al
+  cambiar — CERO allocs: temporales de módulo _avS/_avE/_avW/_avWg/
+  _avP/_avV1..3/_avQ/_avQh/_AVAT_Y + estado escalar this._av* ·
+  visibilidad: partida XR/online/test2D, jamás hall/entrenamiento/
+  calibración de pala/dobles/prueba de champ · TELEMETRÍA: proceso
+  processEvents case 'paddle' (FUERA del guard de sonido): mi golpe
+  real (who='player' && paddleIndex≥0 && !soft) SUSTITUYE telemLast
+  {t,kmh=vel·3.6,mps,rpm=|ω|·60/2π (tope DIMS.spinMax 110 rad/s →
+  1050 rpm),offC,efecto/lado del c05,axis normalizado (null sin
+  spin),margenCm,touched,pos} + reinicia el arco; el golpe de la IA
+  (aiHit 1v1 y rival-2 en dobles) y la cinta (case 'net' →
+  _telemRedToca) CIERRAN el trazo (fundido 2.4 s); el cruce de la red
+  se mide a nivel FRAME (prevZ>plano≥curZ con y/x interpolados — el
+  mismo criterio de sampleCross del training c13; fuera del ancho de
+  la red = sin margen) → margenCm=(yC−netTopY)·100 a 0.1 cm; arco =
+  ring buffer de 96 muestras Float32Array preasignado (distancia
+  mínima 2 cm entre puntos, se congela lleno), Line 0x7ae0ff con
+  opacidad 0.55 viva / 0.80 fundiendo; PANEL createTelemPanel (c08,
+  junto al marcador de entrenamiento) 512×192 en el pie de la red lado
+  derecho girado a la diagonal del jugador: km/h + RPM + etiqueta de
+  efecto con flecha (top ↓ hunde · back ↑ flota · side →/←) + margen
+  con pista de color ±8 cm, repintado con la guarda de clave del
+  marcador (lang incluido) — JAMÁS por frame · conmutador de 3 estados
+  AJUSTES › VISUALES (btn_telem AUTO/SÍ/NO → pp_train_telem 'auto'/'on'/
+  'off', tooltip hint_telem, ciclo auto→on→off) y gating _telemVisible
+  (AUTO = sólo this.trainV3 — entrenamiento ON, partida OCULTA, spec
+  del dueño) — los DATOS se capturan SIEMPRE; el conmutador decide la
+  VISIBILIDAD del arco/panel · window.__PP_LAST_SHOT_TELEMETRY como
+  getter vivo (defineProperty, patrón __PP_XR_HZ) · i18n es/en en
+  paridad (btn_telem · msg_telem · hint_telem).
+- DESCUBRIMIENTOS: (1) los golpes de la IA NO generan eventos 'paddle'
+  (el disparo diferido c06 aplica aiHit directamente en c12:22040) —
+  los 'paddle' del events array son SOLO de la pala de mando real
+  (pads = controllerPaddles[paddleHand]), el detector who='player' &&
+  paddleIndex≥0 es exacto y el demo/attract (sin física en 2D, v2.30)
+  jamás contamina; (2) el generador mod_fase2 (analizar+generar) NO se
+  había re-ejecutado desde que MOD90 creó los 5 wrappers SOLO_NODE —
+  al correrlo para los imports nuevos de AVT1: (a) inyectaba un bloque
+  DEPS duplicado en los wrappers («Identifier 'DIMS' has already been
+  declared») y (b) ATRIBUÍA A NADIE los símbolos reexportados con
+  `export * from '../modules/*.js'` (invisible para declaracionesTop)
+  y PERDÍA los imports de c13/c12/c06/c10/c11 hacia c03/c04/c05/c09/
+  c09b — el monolito lo disimula (shim 05b) pero los arneses ESM
+  colapsaban («stepPhysics is not defined») — FIX durable en ambos
+  scripts: SOLO_NODE fuera del generador (lista espeja de
+  build_game.py) y el analizador RESUELVE los re-exports leyendo los
+  exports nombrados del motor (66 símbolos por wrapper, base con
+  pathToFileURL — un URL sin esquema lanzaba y el catch lo silenciaba)
+  + los wrappers quedan FUERA de la detección de duplicados (c04 y c05
+  reexportan EL MISMO physics_engine, c09/c09b el MISMO net_engine —
+  dueño: primer fichero del orden canónico) — regresión amarrada en
+  test_avt1 bloque 6; (3) `navigator` es getter-solo en Node 24 (los
+  arneses ya lo envuelven en try); (4) la media de heapUsed/gc del
+  tick es 3.3 B/frame (ruido de boxing de V8) pero el PRIMER lote tras
+  un JIT corto marca ~30-44 KB de pico por re-optimización — la
+  mediana de 12 lotes con warmup 3000 aísla el artefacto (patrón
+  probe_bloc1_mem).
+- ARNÉS scripts/test_avt1.mjs (60/0, node --expose-gc, patrón r130:
+  código REAL sobre mock this): (1) IK EXACTA 1e-9 en 400 objetivos
+  sembrados (178 alcanza · 222 estira · 0 colapsa) + codo en el PLANO
+  del polo (1.0000000) + clamp L1+L2−2mm + polo degenerado sin NaN +
+  determinismo; (2) IK cero-alloc (mediana 12 lotes < 16 KB · un
+  new/lote mediría ~40 KB); (3) constructor: jerarquía completa,
+  pelvis 0.88 → hombros 1.35 m, visera metal 0.95, shader de fundido
+  con discard, badge sin recrear texturas, catálogo de 5 identidades;
+  (4) panel: guarda de clave (mismo dato = CERO drawcalls ×2), margen
+  nuevo/touched/idioma repintan; (5) c12 REAL: 8.33 m/s → 30 km/h ·
+  110 rad/s → 1050 RPM · axis [0,1,0] · arco reinicia · cruce
+  interpolado 2.75±0.06 cm · fuera de ancho sin margen · touched +
+  fundido 2.4 s · AUTO sólo trainV3 · 300 frames extremos sin NaN ·
+  brazo superior EXACTO L1 (5.6e-17) · manguito a 0.075 del codo ·
+  badge clown/player por champs · oculto en trainV3/hall/dobles ·
+  tick cero-alloc (mediana); (6) estructural: pp_train_telem
+  lectura+escritura · __PP_LAST_SHOT_TELEMETRY getter · ganchos
+  paddle/net + cierre en aiHit 1v1 y dobles · Float32Array
+  preasignado + setDrawRange · cabeza τ 85 ms · IK conectada · i18n
+  es/en · tooltip · SIN new de three en los cuerpos del tick · panel
+  con guarda · wrapper c04 con import único (regresión del fix).
+- VERIFICADO: avt1 60/0 · mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS ·
+  c05 17/0 goldens intactos · ITTF 8/8 · rest_fisica 97/0 ·
+  saque_srv1 30/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 ·
+  r128 22/0 · r130 206/0 · r147 20/0 · r148 15/0 · r149 14/0 ·
+  qa_version 31/0 · qa_rendimiento 16/16 (game.html 2,606,647 B,
+  presupuesto RE-ANCLADO +41 KB por la feature · boot vivo 3,644 ms ·
+  0 pageerrors) · probe_live_srv1 LIVE OK (bola sin NaN, saque real,
+  versión servida == VERSION.json) · probe_novedades TODO OK (8
+  tarjetas — la 3.9.0 entra, procedimiento --update) · symlinks de
+  compatibilidad r109-b regenerados para el sandbox nuevo (src/public/
+  mini-services → repo).
+- SELLO 3.9.0-AVT1 vía bump_version.py (fase 200 · hub v390-avt1 ·
+  c00 + badge + hub + sw CACHE + VERSION.json) · golden 885ecbdfad6a0c3d ·
+  worklog §100 · INFORME-MAESTRO §3.2/§15/§18/§19 actualizados.

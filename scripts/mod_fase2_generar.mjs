@@ -31,6 +31,17 @@ const CORE = new URL('../src/game/core', import.meta.url).pathname;
 const MARK_INI = '/* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */';
 const MARK_FIN = '/* DEPS-FASE2-FIN */';
 
+/* MOD90 (AVT1 · fix del generador): los 5 wrappers SOLO_NODE reexportan
+ * src/game/modules/* para los arneses ESM y gestionan SUS imports a mano
+ * (viven FUERA del ORDER de build_game.py). El generador jamás debe tocar
+ *los: su lista espeja el SOLO_NODE de build_game.py. Sin esta exclusión,
+ * re-ejecutar el generador tras MOD90 duplicaba el import manual del
+ * wrapper («Identifier 'DIMS' has already been declared»). */
+const SOLO_NODE = new Set([
+  'c03_audio_voz.js', 'c04_fisica_ccd.js', 'c05_colisiones_ia_golpeo.js',
+  'c09_red_netlink.js', 'c09b_red_nucleo.js',
+]);
+
 function main() {
   const g = analizar(); // grafo estable (los specifiers de imports no cuentan como refs)
 
@@ -43,6 +54,7 @@ function main() {
 
   let totImp = 0, totExp = 0, tocados = 0;
   for (const a of g.archivos) {
+    if (SOLO_NODE.has(a.nombre)) continue;   // MOD90: wrappers fuera del generador
     const r = g.resultado.get(a.nombre);
     const src0 = readFileSync(`${CORE}/${a.nombre}`, 'utf8');
     const src1 = quitarBloque(src0); // idempotencia

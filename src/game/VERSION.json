@@ -1,10 +1,10 @@
 {
-  "version": "3.10.7-FIN4",
-  "fase": 208,
-  "faseNombre": "FIN4 · UN SOLO AVISO DE FIN sobre la FUSIÓN CHMP3+FIN3 (linaje CHMFIN): el panel ES el banner — fuera las 3 cartelas negras del arco y los chips duplicados; monedas/XP + Estadísticas·VolverMenú·SiguienteJuego pintados SOBRE el recorte transparente (banda alfa libre y 660..1024); cartela de estadísticas pintada sobre el mismo banner (_finCartela H+kC); hit-test del banner (uv 1024²) + hover + haz láser + finBannerClick; gatillo consumido con el panel abierto; pulso congelado en panel; invitado v2 con banner; + CHMP3 heredado: velo RO 69 de la cartela de campeonatos RETIRADO",
+  "version": "3.10.8-FIN5",
+  "fase": 209,
+  "faseNombre": "FIX VR CIEGA — finIdx fuera de ámbito mataba el bucle de render XR",
   "sdk": "1.6.0",
   "fecha": "2026-12-03",
-  "hub": "v3107-fin4",
+  "hub": "v3108-fin5",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2690199,
-  "golden": "527de489bccd1593eae4f8c8d52201a811b023b2762cfc449f1f2b7d212e2e40"
+  "tamano": 2691078,
+  "golden": "8bc12c4a26c7a3ba9af1f9b278ad2fccecaa395d61ab2b2dd1da63ec9da5176b"
 }

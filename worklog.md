@@ -12827,3 +12827,48 @@ in place, golden 9b85b237):
   el botón. main sincronizada al árbol fusionado (a2d36b0 + worklog §108)
   · Pendiente de uso real en Quest: doble recarga o actualizar.html
   (caché SW crazypp-v3.10.7-FIN4).
+
+## §109 · FIN5 · v3.10.8-FIN5 · fase 209 · FIX VR CIEGA — UNA LÍNEA
+## MATABLA TODO EL RENDER XR (informe del dueño: «al entrar en modo VR
+## no veo nada, solo la imagen de la cámara»)
+- SÍNTOMA EN EL CASCO (Quest 3, 3.10.7-FIN4): passthrough activo y CERO
+  contenido del juego — ni salón, ni arco, ni mesa. Los arneses 2D
+  (0 pageerrors) no podían verlo: updateMenu SOLO corre con presenting
+  (c12:23201 `if (presenting && (menuOpen || inHall || _arconoOn))`).
+- CAUSA RAÍZ (fase 208, FIN4 — no la MEZCLA): en el bucle de rayos por
+  mando de updateMenu, `let finIdx` y `const finAct` quedaron DENTRO del
+  `if (ray && connected[h])` pero el hover del banner FIN4 los consulta
+  AL NIVEL DEL for (h) (también con mando ausente, para limpiar el
+  hover) → «ReferenceError: finIdx is not defined» POR FOTOGRAMA en XR;
+  el escudo del bucle lo traga (console.error, 0 pageerrors) pero
+  renderer.render() NUNCA llega → la capa WebGL vacía y el compositor
+  enseña solo passthrough. Firma exacta: bucle congelado
+  (renderer.info.render.frame A==B) + «escudo del bucle: finIdx».
+- NUEVO ARNÉS probe_xr_fake.py + scripts/xr_fake_session.js: SESIÓN
+  WEBXR FALSA calzada al contrato exacto de three r170 (vendor del
+  juego) — setSession con XRWebGLLayer falsa (global sobreescrito: el
+  Chrome headless trae el constructor nativo y rechaza sesiones ajenas
+  con TypeError) + makeXRCompatible stub (el nativo canta
+  InvalidStateError sin runtime) + requestReferenceSpace local-floor +
+  bucle requestAnimationFrame con poses de visor (2 vistas, viewport
+  SBS 1024×512) y DOS MANDOS (targetRay/grip poses, el derecho barre un
+  cono de ±0.55 rad para cruzar menú/CHMP/banner/mesa cada frame) +
+  inputsourceschange + select/selectstart/squeeze con event.frame (r170
+  onSessionEvent actualiza la pose desde el evento). REPRODUJO el fallo
+  en el árbol sucio (finIdx, bucle muerto A=38 B=38) y da PASS tras el
+  fix (VIVO 169→318, 0 errores). Ruido headless filtrado (socket.io/
+  WebSocket/telemetria/404). El polyfill webxr-polyfill 2.0.3 NO sirve
+  aquí: sin WebVR/Cardboard no da ningún runtime («No runtimes
+  supported») incluso con configuración vacía.
+- FIX (c12 updateMenu): finIdx/finAct izados al nivel del for (h) — el
+  hit-test del banner queda dentro del if conectado, el hover se limpia
+  también con mando ausente (intención FIN4 intacta).
+- VERIFICADO sobre el árbol corregido: probe_xr_fake PASS (presenting +
+  bucle vivo + 0 errores) · probe_fin_maquina PASS · probe_fin1 PASS ·
+  probe_mj1 PASS · probe_chmp2 PASS · probe_chmp3 PASS ·
+  probe_novedades TODO OK · fisica 12/0 · c05 17/0 · ITTF 8/8 ·
+  netaaa 62/0 · red_nucleo 60/0 · qa_rendimiento 14/0 ·
+  SELLO 3.10.8-FIN5 vía bump_version.py (fase 209 · hub v3108-fin5 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden 8bc12c4a26c7a3ba ·
+  2,691,078 B) · probe_xr_fake re-PASS sobre el sello (168→317 ·
+  0 errores) · qa_version 31/31 · worklog §109.

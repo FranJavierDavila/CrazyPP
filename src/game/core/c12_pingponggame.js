@@ -8863,6 +8863,20 @@ export class PingPongGame {
       const line = this.menuLines[h];
       const dot = this.menuDots[h];
       let idx = -1;
+      // FASE 209 · FIX VR CIEGA (informe del dueño sobre 3.10.7-FIN4: «al
+      // entrar en modo VR no veo nada, solo la imagen de la cámara») —
+      // finIdx/finAct vivían DENTRO del if (ray && connected[h]) pero el
+      // hover del banner FIN4 los consulta AL NIVEL DEL for (h) (también
+      // con mando ausente, para limpiar el hover): en XR cada fotograma
+      // lanzaba «ReferenceError: finIdx is not defined», el escudo del
+      // bucle lo tragaba (0 pageerrors — por eso ninguna sonda 2D lo veía:
+      // updateMenu sólo corre con presenting) y renderer.render() NUNCA
+      // llegaba → passthrough sin juego. Izados aquí, al nivel del for.
+      // Cazado y verificado con probe_xr_fake (sesión WebXR falsa r170).
+      const finAct = !!(this._finDatos && !this.menuOpen &&
+        this.fanfareBanner && this.fanfareBanner.group.visible &&
+        this.fanfareBanner.rects && this.fanfareBanner.rects.length);
+      let finIdx = -1;
       if (ray && this.connected[h]) {
         ray.getWorldPosition(muGrip);
         ray.getWorldQuaternion(muQ);
@@ -8934,10 +8948,8 @@ export class PingPongGame {
         // prueba la MALLA del banner: uv → lienzo 1024² → rects activos
         // (fin:est · fin:menu · fin:sig · fin:volver). El hover es
         // independiente por mando y repinta el banner (arte _on).
-        let finIdx = -1;
-        const finAct = !!(this._finDatos && !this.menuOpen &&
-          this.fanfareBanner && this.fanfareBanner.group.visible &&
-          this.fanfareBanner.rects && this.fanfareBanner.rects.length);
+        // FASE 209 · finIdx/finAct izados al nivel del for (h) — aquí sólo
+        // el hit-test (la asignación de finIdx).
         if (finAct) {
           const fh = muRaycaster.intersectObject(this.fanfareBanner.mesh,
             false)[0] || null;

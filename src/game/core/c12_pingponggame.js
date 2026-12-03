@@ -21168,8 +21168,12 @@ export class PingPongGame {
   /* ======================================================================
    *  CHMP · fase 205 · CARTELA DE CAMPEONATOS EN 3D (espec del dueño)
    *  El botón «Campeonatos» del HUB despliega una cartela horizontal en 3D
-   *  sobre el fondo actual (patrón showChampIntro: grupo en el RIG, un
-   *  velo oscuro delante de la arena y las capas del dueño encima).
+   *  sobre el fondo actual (grupo en el RIG y las capas del dueño encima;
+   *  SIN velo: la arena se ve nítida detrás de los carteles).
+   *  CORRECCIÓN del dueño (fase 207, v3.10.5-CHMP3): la PANTALLA NEGRA
+   *    grande detrás de los diseños FUERA («un gran rectángulo que oscurece
+   *    la imagen») — fuera el velo RO 69 de 9.5×5.2 al 72 %: los carteles
+   *    flotan sobre la escena real, que queda a la vista.
    *  CORRECCIONES del dueño (fase 206, mockup pegado en el chat):
    *    · el panel contenedor DESAPARECE — los carteles flotan sobre el velo
    *    · el Volver de SIEMPRE (btn_volver del dueño) en la esquina sup. izq.
@@ -21184,7 +21188,8 @@ export class PingPongGame {
    *    2 · Jugar/Info anclados al cartel enfocado   → RO 90
    *    3 · Volver + flechas                         → RO 92..93
    *    4 · cinta + título (nombre.png)              → RO 71..72
-   *    5 · velo sobre la arena                      → RO 69
+   *    (SIN capa 5: el velo RO 69 se RETIRA en fase 207 — nada oscurece
+   *     la arena; el fondo real queda visible tras los carteles)
    *  CARRUSEL EN ARCO: centro detrás del usuario (radio R, paso θ) —
    *  todos los carteles quedan a la MISMA distancia del visor; rotación
    *  Y = θ (envoltura), escala 1.0/0.9/0.8/0.7 acumulativa y orden de
@@ -21363,16 +21368,9 @@ export class PingPongGame {
       group.position.set(0, 1.72, -2.75);
       this.rig.add(group);
 
-      // ── capa de fondo · velo sobre la arena (el panel contenedor
-      //    DESAPARECE: corrección del dueño — los carteles flotan solos) ──
-      const veilMat = new THREE.MeshBasicMaterial({ color: 0x040914,
-        transparent: true, opacity: 0.72, depthTest: false, depthWrite: false,
-        fog: false });
-      const veil = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 5.2), veilMat);
-      veil.position.set(0, 0, -0.4);
-      veil.renderOrder = 69;
-      group.add(veil);
-      cc.veil = veil;
+      // ── SIN velo sobre la arena (corrección del dueño fase 207: «un gran
+      //    rectángulo que oscurece la imagen» FUERA — los carteles flotan
+      //    sobre la escena real y el fondo se ve nítido) ──
 
       // título del campeonato enfocado (nombre.png + texto Outfit SemiBold)
       cc.nombreCv = document.createElement('canvas');
@@ -22216,7 +22214,6 @@ export class PingPongGame {
       }
       desmonta(cc.cinta);
       desmonta(cc.nombre);
-      desmonta(cc.veil);
       try { cc.nombreTex.dispose(); } catch (e6) { /* */ }
       try { if (cc.group.parent) cc.group.parent.remove(cc.group); cc.group.clear(); } catch (e7) { /* */ }
     } catch (e) { /* el cierre NUNCA rompe */ }

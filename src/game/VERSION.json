@@ -1,10 +1,10 @@
 {
-  "version": "3.10.4-CHMP2",
-  "fase": 206,
-  "faseNombre": "Correcciones de la cartela de campeonatos",
+  "version": "3.10.5-CHMP3",
+  "fase": 207,
+  "faseNombre": "Pantalla negra de la cartela de campeonatos fuera",
   "sdk": "1.6.0",
   "fecha": "2026-12-03",
-  "hub": "v3104-chmp2",
+  "hub": "v3105-chmp3",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2677347,
-  "golden": "fc59b197400beb81a8942d67f8f1fab7bc2b7d186577a315cfca461fc2d5372b"
+  "tamano": 2677399,
+  "golden": "fd9e2cce8936e3278705190a9620ae7aa0d5069b64dc4669d0806bfa76646485"
 }

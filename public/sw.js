@@ -23,7 +23,7 @@
  *    instalación no duplica el peso.
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.10.4-CHMP2';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.10.5-CHMP3';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',

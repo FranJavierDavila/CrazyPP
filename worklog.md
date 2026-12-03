@@ -12284,3 +12284,24 @@ in place, golden 9b85b237):
   golden 9b85b237.
 - Trabajo LOCAL, commit sin push ni mezcla (el repo sigue en modificación
   paralela UNIF1; pendiente el deploy del worker para la columna mc).
+
+## 101 · AVT2 · 2026-12-03 — BOLA FANTASMA DEL ARRANQUE ELIMINADA + TIPOGRAFÍA BASE OUTFIT SEMIBOLD + MJ1B VISIBLE · v3.9.1-AVT2 · fase 201
+- BOLA FANTASMA (dueño: «al iniciar me aparece en el medio del hall la bola con
+  sombra como si estuviese sobre una mesa fantasma»): dos causas — la guardia de
+  enterHall (inAR+pstOn) retornaba sin la limpieza v3.6.30 (en el visor la bola
+  nacía en saque visible) y la sombra de contacto BLOC1 (updateBlobShadow)
+  encendía el blob sobre el hueco de la mesa oculta. FIX: la rama passthrough
+  ejecuta _hallResetBall(true) sin entrar en el estado hall + LA SOMBRA VIVE CON
+  LA BOLA (se apaga si ballMesh.visible=false o inHall — cura también la sombra
+  suelta del hall web y la del saque del rival oculto). Experimento de
+  reproducción en scripts/probe_bola_fantasma2.py: condición visor simulada,
+  bola+blob ocultos y estables.
+- TIPOGRAFÍA BASE (dueño): Outfit SemiBold (upload, 55 KB) en TODO el juego —
+  public/fonts/ + @font-face peso 100-900 + preload + document.fonts.load en
+  04_boot + familia al frente de las 332 pilas del lienzo (c12 172 · c08 82 ·
+  c13 75 · c07 2 · c11 1) y del body DOM. deploy_pages.py SITE_PATHS += public/fonts
+  (el smoke lo cazó: 404 del TTF sin la lista blanca).
+- VERIFICADO: qa_version 31/31 · probe MJ1 9/9 · probe FIN1 PASS · física 12/0 ·
+  c05 17/0 · ITTF 8/0 · REST 97/0 · netaaa 62/0 · qa_rendimiento 16/16 ·
+  golden 8261856a (2,612,282 B) · DEPLOY pages edd7d12bc (827 ficheros, smoke
+  verde) — producción v3.9.1-AVT2.

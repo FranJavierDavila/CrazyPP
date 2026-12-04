@@ -5,7 +5,9 @@ dueño (fondo.png 1234×942, 6 filas de ~1234×148) + MÁSCARA dorada (mascara.p
 145×144, alfa natural ≤153) centrada en el disco del icono (76,74) para la
 variante _on (estado seleccionado — mockup «botón pulsado»).
 Salida: public/assets/ui/UI_Default/Ajustes/btn_<cat>.png y _on.png (12) +
-montaje de verificación en scripts/probe_out/ajus2_montaje.png."""
+GEMELAS _en idénticas (convención r161 — el rótulo lo dibuja T() vivo,
+el arte es idioma-neutral: sin ellas el smoke/Producción da 12×404 en
+inglés) + montaje de verificación en scripts/probe_out/ajus2_montaje.png."""
 from PIL import Image
 import numpy as np
 import os
@@ -43,6 +45,9 @@ for i, cat in enumerate(CATS):
     on.alpha_composite(mk, (mx, my))
     base.save(DST + 'btn_' + cat + '.png')
     on.save(DST + 'btn_' + cat + '_on.png')
+    # r161 · gemelas _en BYTE-IDENTICAS (rótulo vivo, arte sin texto)
+    base.save(DST + 'btn_' + cat + '_en.png')
+    on.save(DST + 'btn_' + cat + '_on_en.png')
     piezas.append((cat, base, on))
     print(cat, 'base', base.size, '· on con máscara en', (mx, my))
 
@@ -60,10 +65,13 @@ mont.save(RAIZ + 'scripts/probe_out/ajus2_montaje.png')
 print('montaje → scripts/probe_out/ajus2_montaje.png')
 
 # verificación numérica: el _on del disco debe ser ORO (R-B alto) y la base no
+# (r214b · la condición ANTES medía la imagen ENTERA y cantaba «REVISAR»
+#  siempre — ahora usa el recorte zona del disco, igual que las medias)
 a0 = np.array(piezas[2][1]); a1 = np.array(piezas[2][2])
 d = (a1[:, :, 0].astype(int) - a1[:, :, 2].astype(int))
 b = (a0[:, :, 0].astype(int) - a0[:, :, 2].astype(int))
-zona = (slice(20, 130), slice(20, 135))
-print('R-B medio disco base:', round(b[21:128, 21:128].mean(), 1),
-      '· disco _on:', round(d[21:128, 21:128].mean(), 1),
-      '→ dorado OK' if d.mean() > b.mean() + 40 else '→ REVISAR')
+zona = (slice(21, 128), slice(21, 128))
+mb = b[zona].mean(); md = d[zona].mean()
+print('R-B medio disco base:', round(mb, 1),
+      '· disco _on:', round(md, 1),
+      '→ dorado OK' if md > mb + 40 else '→ REVISAR')

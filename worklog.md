@@ -13218,3 +13218,16 @@ in place, golden 9b85b237):
 - SELLO 3.10.13-AJUS2 vía bump_version.py (fase 214 · hub v31013-ajus2 ·
   c00+badge+hub+sw CACHE+VERSION.json · golden 5539d8937263d863 ·
   2,707,732 B) · tarjeta 3.10.13 escrita en novedades.html.
+- r214b · GEMELAS _en (corrección del smoke de deploy_pages): el pintador
+  del tema pide en inglés las variantes `_en` (convención r161) y el
+  horneado original no las creó → 12×404 en el smoke del prefijo
+  /CrazyPP/ (btn_juego_en.png…btn_pala_on_en.png) y deploy ABORTADO.
+  En runtime no rompía (el cargador _uiPide cae al PNG sin sufijo), pero
+  en producción cada visitante inglés disparaba 12 peticiones muertas.
+  FIX: hornea_ajus_botones.py guarda ahora las 12 gemelas _en
+  BYTE-IDÉNTICAS (el arte no hornea texto — el rótulo lo pinta T() vivo,
+  idioma-neutral); re-horneado determinista: los 12 ES salen byte-exactos
+  a los que la sonda certificó. Arreglada además la comprobación final del
+  script (medía la imagen ENTERA en vez del disco → cantaba «REVISAR»
+  siempre; ahora usa el recorte zona → «dorado OK»). probe_ajus2_r214
+  re-PASS tras el re-horneado.

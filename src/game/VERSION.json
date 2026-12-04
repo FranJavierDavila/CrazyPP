@@ -1,10 +1,10 @@
 {
-  "version": "3.10.14-AJUS2",
-  "fase": 215,
-  "faseNombre": "Mezcla AJUS2 sobre AVT4: la cartela de Ajustes = la del apartado Jugar + sonido de hover",
+  "version": "3.10.15-AJUS2",
+  "fase": 216,
+  "faseNombre": "Integracion AVT4b: fix marcador de produccion + cartela Ajustes = la del apartado Jugar",
   "sdk": "1.6.0",
   "fecha": "2026-12-04",
-  "hub": "v31014-ajus2",
+  "hub": "v31015-ajus2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2710296,
-  "golden": "f256eef8bdfa360cbfd72828b74b682c8777e0016a0951552e9698013c9bae31"
+  "tamano": 2710822,
+  "golden": "a2d62bc7d4edd2c734274322dbc2f2eb9533c2cb24dfabfb3ad7e72d3e2e6a5a"
 }

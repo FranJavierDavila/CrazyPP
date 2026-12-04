@@ -13258,3 +13258,22 @@ in place, golden 9b85b237):
   el dueño aporta el PAT ROTADO (el anterior quedó reexpuesto) y se
   ejecuta: GIT_TOKEN=… python3 scripts/deploy_pages.py --push --release
   --backup + verify_pages_live.py 3.10.14-AJUS2.
+
+## §116 · INTEGRACIÓN AVT4b · v3.10.15-AJUS2 · fase 216 · EL FIX DE PRODUCCIÓN DEL OTRO LINAJE
+
+- CONTEXTO: mientras se desplegaba 3.10.14-AJUS2, el linaje AVT publicó
+  c7f104b (AVT4b · v3.10.14-AVT4 · fase 215): FIX de producción del
+  MARCADOR (quedaba en un rectángulo gigante — c08_hall_hud.js, 15 líneas
+  nuevas) + probe_mj1_r195 ampliada. Estaba en origin/main y
+  origin/proyecto PERO sin desplegar a Pages (nuestro push ganó la
+  carrera: live = 3.10.14-AJUS2, que aún no llevaba el fix).
+- FUSIÓN de c7f104b sobre AJUS2: c08 auto-fusionado (solo ellos tocaron),
+  7 conflictos de SELLOS resueltos a nuestro lado y re-sello
+  3.10.15-AJUS2 fase 216 (bump_version regenera game.html desde el src
+  fusionado: 2,710,822 B · golden a2d62bc7d4edd2c7) · FIX INTEGRADO
+  verificado (las 15 líneas de c08 presentes en el árbol y en el build) ·
+  assets AJUS1 re-retirados (fondo/mascara).
+- BATERÍA VERDE sobre 3.10.15-AJUS2: probe_ajus2_r214 PASS ·
+  probe_ancla_circulo_avt4 LIMPIO · probe_mj1_r195 PASS (la suya,
+  ampliada con el fix) · probe_chmp5_r212 PASS · probe_fin_maquina PASS ·
+  qa_version 31/31 · qa_rendimiento 16/16 (presupuesto 2,710,822 B).

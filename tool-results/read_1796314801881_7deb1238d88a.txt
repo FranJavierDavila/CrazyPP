@@ -1,0 +1,1000 @@
+     1→#!/usr/bin/env node
+     2→/* CRAZY PING PONG · AVT2 (v3.10.0) · ARNÉS DEL AVATAR SKINNED (GLB/Mixamo)
+     3→ * =====================================================================
+     4→ * Espec del dueño (Bloque C · AVT2): módulo src/game/modules/avatar_ik.js
+     5→ * — avatar SKINNED de Tripo (rig Mixamo) con IK analítica CERRADA de 2
+     6→ * huesos sobre los huesos REALES mixamorig:{Right|Left}{Arm,ForeArm,Hand},
+     7→ * biomecánica orgánica por fases, CERO allocations por frame y margen
+     8→ * estricto tras la mesa (≥ 0,25 m). Verifica contra la FUENTE REAL:
+     9→ *
+    10→ *   1 · IK EXACTA — solveTwoBoneWorld (módulo del dueño): ley de los
+    11→ *       cosenos SIN iteraciones; |S−E| = L1 y |E−W| = L2 al 1e-9 en 400
+    12→ *       objetivos sembrados; clamp 0.975·(L1+L2) estirado, |L1−L2|+8 mm
+    13→ *       colapsado, polo degenerado con respaldo y determinismo.
+    14→ *   2 · IK CERO-ALLOC — 12 lotes × 1000 llamadas con gc(): < 16 KB/lote.
+    15→ *   3 · BIND REAL — bindGlbAvatar sobre el GLB REAL del dueño
+    16→ *       assets/avatares/basico.glb (Tripo «Basico_Male»: rig mixamorig
+    17→ *       de 65 huesos, medio cuerpo y∈[0,1], textura JPEG embebida):
+    18→ *       14 huesos restaurados con «:» (GLTFLoader los sanea —
+    19→ *       userData.name), escala anatómica 1.80 m (×1.2204 / +0.5796),
+    20→ *       longitudes REALES del rig (upper ≈0.26 · fore ≈0.23 m), fundido
+    21→ *       alfa por shader, frustumCulled off, mounts de pala y cabeza,
+    22→ *       cadenas POR NOMBRE (ORDEN 1: rig NO espejado) + asserts 1/2 del
+    23→ *       dueño (holder a 0 · frente de busto a mesa > 0.85 · hombros sin
+    24→ *       espejar RightArm.x < −0.10 / LeftArm.x > +0.10).
+    25→ *   4 · UPDATE REAL — 300 frames con objetivos extremos: cero NaN, la
+    26→ *       cadera JAMÁS invade la mesa (margen duro ≥ 0.22 m tras el borde,
+    27→ *       ORDEN 4; base del preset ≥ 0.25) DESDE EL PRIMER TICK (snap
+    28→ *       hipInit), lateral acotado, muñeca protegida por
+    29→ *       tableTopY+0.045, REGRESIÓN del alias _vElbowW (el brazo superior
+    30→ *       GIRA en un frame y la muñeca cae EXACTA en un objetivo
+    31→ *       alcanzable), guardia, respiración, columna en espacio de root
+    32→ *       (ORDEN 2) y mirada amortiguada — cero-alloc incluido.
+    33→ *   5 · c12 REAL (patrón r130: código REAL sobre mock this): puente
+    34→ *       _avatGlbCrear (null sin PP_AVIK · ctx real · fetch fallido ⇒
+    35→ *       autocuración), sustitución del procedural SOLO con GLB listo,
+    36→ *       ctx.targetHandWorld = AGARRE de la pala (−0.1303 m), mapeo de
+    37→ *       fases/tipos/isBackhand, hmdHeightM del peer online, identidades
+    38→ *       (clown tint · wizard zurdo · desconocido → basico), visibilidad
+    39→ *       (hall/training/dobles), cero-alloc del tick completo y LOS 5
+    40→ *       ASSERTS DUROS del dueño (ORDEN 5) sobre frames de rally/saque
+    41→ *       simulados con el agarre REAL: frente busto↔mesa > 0.85 ·
+    42→ *       hombros sin espejar · dot(torso, cabeza) > 0.78 en TODOS los
+    43→ *       frames · manos delante en root-local (libre ≥ 0.12 · dom ≥ −0.10)
+    44→ *       · pala visible y mano dom a < 0.05 m del AGARRE.
+    45→ *   6 · ESTRUCTURAL — puente perezoso (c12 SIN import estático del
+    46→ *       módulo), 05a/05b/build_game/build_zip/sw.js alineados, sello
+    47→ *       MOD90 en los 800 primeros bytes y GLB en disco (magic glTF).
+    48→ *
+    49→ * Uso: node --no-warnings --expose-gc scripts/test_avt2.mjs
+    50→ */
+    51→globalThis.window = globalThis;
+    52→globalThis.document = {
+    53→  hidden: false, visibilityState: 'visible',
+    54→  addEventListener: () => {}, removeEventListener: () => {},
+    55→  getElementById: () => null,
+    56→  createElement: (tag) => {
+    57→    if (tag === 'canvas') {
+    58→      let drawCalls = 0;
+    59→      const ctx = new Proxy({}, {
+    60→        get: (t, k) => {
+    61→          if (k === '__drawCalls') return () => drawCalls;
+    62→          if (k === 'measureText') return () => ({ width: 10 });
+    63→          if (k === 'createLinearGradient') return () => ({ addColorStop() {} });
+    64→          if (typeof k === 'string') {
+    65→            if (['fill', 'stroke', 'fillText', 'strokeText', 'fillRect',
+    66→                 'strokeRect', 'clearRect', 'drawImage', 'beginPath',
+    67→                 'moveTo', 'lineTo', 'closePath', 'arc', 'roundRect',
+    68→                 'clip', 'save', 'restore', 'setTransform', 'translate',
+    69→                 'rotate', 'scale'].includes(k)) {
+    70→              return (..._a) => { drawCalls++; };
+    71→            }
+    72→            return () => {};
+    73→          }
+    74→          return undefined;
+    75→        },
+    76→        set: () => true,
+    77→      });
+    78→      return { width: 0, height: 0, getContext: () => ctx, style: {} };
+    79→    }
+    80→    return { style: {}, addEventListener() {}, appendChild() {}, setAttribute() {} };
+    81→  },
+    82→};
+    83→try { globalThis.navigator = { userAgent: 'node-avt2', language: 'es' }; } catch (e) { /* */ }
+    84→globalThis.localStorage = {
+    85→  _m: new Map(),
+    86→  getItem(k) { return this._m.has(k) ? this._m.get(k) : null; },
+    87→  setItem(k, v) { this._m.set(k, String(v)); },
+    88→  removeItem(k) { this._m.delete(k); },
+    89→  clear() { this._m.clear(); },
+    90→};
+    91→globalThis.Image = globalThis.Image || class {
+    92→  constructor() { this.style = {}; }
+    93→  setAttribute() { /* */ } addEventListener() { /* */ } removeEventListener() { /* */ }
+    94→};
+    95→/* AVT2 · GLB REAL del dueño (Tripo «Basico_Male») con TEXTURA JPEG
+    96→ * embebida: en Node (sin createImageBitmap) el GLTFLoader cae al camino
+    97→ * TextureLoader/ImageLoader y necesita `self` + un <img> de mentira que
+    98→ * responda «load» asíncrono. El texel es asunto del navegador — el arnés
+    99→ * verifica malla, huesos, material, fundido y biomecánica. */
+   100→globalThis.self = globalThis.self || globalThis;
+   101→{
+   102→  const CBS = Symbol('ppImgCbs');
+   103→  const mkImg = () => ({
+   104→    style: {}, crossOrigin: null, [CBS]: {},
+   105→    addEventListener(t, fn) { (this[CBS][t] = this[CBS][t] || []).push(fn); },
+   106→    removeEventListener(t, fn) {
+   107→      const a = this[CBS][t]; if (a) { const i = a.indexOf(fn); if (i >= 0) a.splice(i, 1); }
+   108→    },
+   109→    set src(v) { this._ppSrc = v; const a = this[CBS].load || [];
+   110→      setTimeout(() => a.forEach((f) => f()), 0); },
+   111→    get src() { return this._ppSrc; },
+   112→  });
+   113→  globalThis.document.createElementNS = (ns, tag) => (tag === 'img' ? mkImg()
+   114→    : globalThis.document.createElement(tag));
+   115→}
+   116→globalThis.addEventListener = globalThis.addEventListener || (() => {});
+   117→globalThis.removeEventListener = globalThis.removeEventListener || (() => {});
+   118→globalThis.requestAnimationFrame = globalThis.requestAnimationFrame ||
+   119→  ((fn) => setTimeout(() => fn(Date.now()), 16));
+   120→globalThis.__pp2DPlay = true;   // activa el juego 2D headless para los ticks
+   121→
+   122→import { readFileSync } from 'node:fs';
+   123→import { fileURLToPath } from 'node:url';
+   124→import * as THREE from 'three';
+   125→import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+   126→
+   127→const CORE = (f) => fileURLToPath(new URL(`../src/game/core/${f}`, import.meta.url));
+   128→const MODS = (f) => fileURLToPath(new URL(`../src/game/modules/${f}`, import.meta.url));
+   129→const GLB = fileURLToPath(new URL('../public/assets/avatares/basico.glb', import.meta.url));
+   130→
+   131→let ok = 0, fails = 0;
+   132→const chk = (c, l) => {
+   133→  console.log((c ? '  ✓ ' : '  ✗ FALLO: ') + l);
+   134→  if (c) ok++; else fails++;
+   135→};
+   136→
+   137→/* el módulo del dueño PRIMERO: registra globalThis.PP_AVIK (c12 lo lee
+   138→ * perezosamente en runtime — patrón MOD90, sin import estático) */
+   139→const AVIK_MOD = await import(MODS('avatar_ik.js'));
+   140→const AVATAR_PRESETS = AVIK_MOD.AVATAR_PRESETS;
+   141→const C07 = await import(CORE('c07_escena_sala.js'));
+   142→const C08 = await import(CORE('c08_hall_hud.js'));
+   143→const C01 = await import(CORE('c01_modelos_3d.js'));
+   144→const C12 = await import(CORE('c12_pingponggame.js'));
+   145→const { createAvatarRival } = C07;
+   146→const { createTelemPanel } = C08;
+   147→const { PALA_GRIP_Y, PALA_BLADE_Y, PALA_SCALE } = C01;
+   148→
+   149→const SYS = AVIK_MOD.createSkinnedAvatarSystem(THREE);
+   150→const solveTwoBoneWorld = SYS.solveTwoBoneWorld;
+   151→
+   152→/* PRNG mulberry32 (sembrado, como el resto de arneses del repo) */
+   153→function mulberry32(seed) {
+   154→  return function () {
+   155→    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+   156→    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+   157→    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+   158→    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+   159→  };
+   160→}
+   161→
+   162→const L1 = 0.270, L2 = 0.267;   // esqueleto del contrato r99 (medible en el GLB escalado 1.80: ≈0.305/0.300)
+   163→
+   164→/* ── 1 · IK EXACTA ─────────────────────────────────────────────────── */
+   165→console.log('\n— 1 · IK analítica CERRADA de 2 huesos (módulo del dueño)');
+   166→{
+   167→  const rnd = mulberry32(20261203);
+   168→  const S = new THREE.Vector3(), W = new THREE.Vector3(), P = new THREE.Vector3();
+   169→  const E = new THREE.Vector3(), Wc = new THREE.Vector3();
+   170→  let nAlcanza = 0, nEstira = 0, nColapsa = 0;
+   171→  let peor1 = 0, peor2 = 0, peorPerp = 0;
+   172→  const maxReach = (L1 + L2) * 0.975, minReach = Math.abs(L1 - L2) + 0.008;
+   173→  for (let i = 0; i < 400; i++) {
+   174→    S.set((rnd() - 0.5) * 1.4, 0.9 + rnd() * 0.7, -3.6 + rnd() * 1.4);
+   175→    const far = rnd() < 0.4 ? (0.6 + rnd() * 1.6) : (0.05 + rnd() * 0.5);
+   176→    const th = rnd() * Math.PI * 2, ph = (rnd() - 0.5) * Math.PI;
+   177→    W.set(S.x + far * Math.sin(ph) * Math.cos(th),
+   178→      Math.max(0.05, S.y + far * Math.sin(ph + 1.57) * 0.6),
+   179→      S.z + far * Math.cos(ph) * Math.cos(th));
+   180→    P.set((rnd() - 0.5) * 2, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2).add(S);
+   181→    solveTwoBoneWorld(S, W, P, L1, L2, E, Wc);
+   182→    const dObj = S.distanceTo(W);
+   183→    if (dObj <= maxReach && dObj >= minReach) nAlcanza++;
+   184→    else if (dObj > maxReach) nEstira++; else nColapsa++;
+   185→    peor1 = Math.max(peor1, Math.abs(S.distanceTo(E) - L1));
+   186→    peor2 = Math.max(peor2, Math.abs(E.distanceTo(Wc) - L2));
+   187→    const u = new THREE.Vector3().copy(Wc).sub(S).normalize();
+   188→    const perp = new THREE.Vector3().copy(P).addScaledVector(u, -P.dot(u));
+   189→    const cruce = new THREE.Vector3().copy(E).sub(S)
+   190→      .addScaledVector(u, -new THREE.Vector3().copy(E).sub(S).dot(u));
+   191→    if (perp.lengthSq() > 1e-8) {
+   192→      peorPerp = Math.max(peorPerp, Math.abs(perp.clone().normalize().dot(
+   193→        cruce.lengthSq() > 1e-12 ? cruce.clone().normalize() : perp)));
+   194→    }
+   195→  }
+   196→  chk(nAlcanza > 120 && nEstira > 40 && nColapsa >= 0,
+   197→    `casos mezclados: ${nAlcanza} alcanza · ${nEstira} estira · ${nColapsa} colapsa`);
+   198→  chk(peor1 < 1e-9 && peor2 < 1e-9,
+   199→    `exactitud del esqueleto al 1e-9 (peor |S−E|: ${peor1.toExponential(2)} · peor |E−W|: ${peor2.toExponential(2)})`);
+   200→  chk(peorPerp > 0.99999,
+   201→    `el codo vive en el PLANO del polo (peor alineación ${peorPerp.toFixed(7)})`);
+   202→  // estirado: la muñeca queda a 0.975·(L1+L2) — margen del módulo del dueño
+   203→  S.set(0, 1.34, -3.4); W.set(0, 1.34, -3.4 + 2.5); P.set(0, 2, -3.4);
+   204→  solveTwoBoneWorld(S, W, P, L1, L2, E, Wc);
+   205→  chk(Math.abs(S.distanceTo(Wc) - maxReach) < 1e-9,
+   206→    `objetivo lejano: muñeca clampada a 0.975·(L1+L2) = ${maxReach.toFixed(4)} m`);
+   207→  // colapsado: dist bajo |L1−L2|+8 mm → muñeca al mínimo
+   208→  S.set(0.1, 1.2, -3.3); W.set(0.1, 1.2 + 0.0005, -3.3); P.set(0, 2, -3.3);
+   209→  solveTwoBoneWorld(S, W, P, L1, L2, E, Wc);
+   210→  chk(Math.abs(S.distanceTo(Wc) - minReach) < 1e-9,
+   211→    `objetivo bajo |L1−L2|: muñeca al mínimo ${minReach.toFixed(4)} m (sin colapso)`);
+   212→  // polo degenerado (paralelo al eje): no NaN y sigue exacto
+   213→  S.set(0.1, 1.2, -3.3); W.set(0.1, 1.2, -3.0); P.set(0.1, 1.2, -10);
+   214→  solveTwoBoneWorld(S, W, P, L1, L2, E, Wc);
+   215→  chk(Number.isFinite(E.x) && Number.isFinite(E.y) && Number.isFinite(E.z) &&
+   216→    Math.abs(S.distanceTo(E) - L1) < 1e-9,
+   217→    `polo degenerado (paralelo al eje): respaldo sin NaN (|S−E|=${S.distanceTo(E).toFixed(9)})`);
+   218→  // determinismo
+   219→  const E2 = new THREE.Vector3(), W2 = new THREE.Vector3();
+   220→  solveTwoBoneWorld(S, W, P, L1, L2, E, Wc);
+   221→  solveTwoBoneWorld(S, W, P, L1, L2, E2, W2);
+   222→  chk(E.distanceTo(E2) === 0 && Wc.distanceTo(W2) === 0, 'determinista al re-ejecutar');
+   223→}
+   224→
+   225→/* ── 2 · IK CERO-ALLOC ─────────────────────────────────────────────── */
+   226→console.log('\n— 2 · IK sin allocations (12 lotes × 1000 · mediana · gc)');
+   227→{
+   228→  if (typeof globalThis.gc !== 'function') {
+   229→    chk(false, 'requiere --expose-gc (relanzar: node --expose-gc scripts/test_avt2.mjs)');
+   230→  } else {
+   231→    const S = new THREE.Vector3(0, 1.34, -3.4);
+   232→    const W = new THREE.Vector3(), P = new THREE.Vector3();
+   233→    const E = new THREE.Vector3(), Wc = new THREE.Vector3();
+   234→    const rnd = mulberry32(777);
+   235→    for (let i = 0; i < 2000; i++) {
+   236→      W.set((rnd() - 0.5) * 2, rnd() * 2, -3.4 + rnd() * 2.4);
+   237→      P.set((rnd() - 0.5) * 2, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2);
+   238→      solveTwoBoneWorld(S, W, P, L1, L2, E, Wc);
+   239→    }
+   240→    const deltas = [];
+   241→    for (let lote = 0; lote < 12; lote++) {
+   242→      globalThis.gc();
+   243→      const h0 = process.memoryUsage().heapUsed;
+   244→      for (let i = 0; i < 1000; i++) {
+   245→        W.set((rnd() - 0.5) * 2, rnd() * 2, -3.4 + rnd() * 2.4);
+   246→        P.set((rnd() - 0.5) * 2, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2);
+   247→        solveTwoBoneWorld(S, W, P, L1, L2, E, Wc);
+   248→      }
+   249→      globalThis.gc();
+   250→      deltas.push(process.memoryUsage().heapUsed - h0);
+   251→    }
+   252→    deltas.sort((a, b) => a - b);
+   253→    const mediana = deltas[6];
+   254→    chk(mediana < 16384,
+   255→      `cero allocations práctico: mediana ${(mediana / 1024).toFixed(1)} KB (< 16 KB · un new/lote mediría ~40-56 KB)`);
+   256→  }
+   257→}
+   258→
+   259→/* ── 3 · BIND REAL sobre el GLB (Tripo mixamorig del dueño) ────────── */
+   260→console.log('\n— 3 · bindGlbAvatar REAL: GLB mixamorig, escala 1:1, fundido, mounts');
+   261→let atado, sysBind, gltfEscena;
+   262→{
+   263→  const buf = readFileSync(GLB);
+   264→  chk(buf.slice(0, 4).toString('ascii') === 'glTF' && buf.readUInt32LE(4) === 2 &&
+   265→      buf.byteLength > 200000 && buf.byteLength < 3000000,
+   266→    `GLB REAL del dueño en disco: magic glTF v2, ${buf.byteLength.toLocaleString('es')} B (< 3 MB, ya no el placeholder de 56 KB)`);
+   267→  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+   268→  gltfEscena = await new Promise((res, rej) =>
+   269→    new GLTFLoader().parse(ab, '', (g) => res(g.scene), rej));
+   270→  // GLTFLoader SANEA los nombres (mixamorig:Hips → mixamorigHips): el
+   271→  // puente de c12 restaura desde userData.name — MISMA transformación aquí.
+   272→  gltfEscena.traverse((o) => {
+   273→    const org = o.userData && o.userData.name;
+   274→    if (typeof org === 'string' && org.indexOf('mixamorig:') === 0) o.name = org;
+   275→  });
+   276→  let nombreSaneado = null, nombreOriginal = null;
+   277→  gltfEscena.traverse((o) => {
+   278→    if (o.isBone && !nombreSaneado) { nombreSaneado = o.name; nombreOriginal = o.userData && o.userData.name; }
+   279→  });
+   280→  chk(nombreSaneado === 'mixamorig:Hips',
+   281→    `nombres restaurados con «:» tras el saneado del loader (1.º hueso: ${nombreSaneado})`);
+   282→  chk(nombreOriginal === 'mixamorig:Hips', 'userData.name conserva el nombre original del glTF');
+   283→
+   284→  sysBind = AVIK_MOD.createSkinnedAvatarSystem(THREE);
+   285→  atado = sysBind.bindGlbAvatar(gltfEscena, { ...AVATAR_PRESETS.basico });
+   286→  const st = atado.getDebugState();
+   287→  const nHuesos = Object.keys(atado.bones).length;
+   288→  chk(nHuesos >= 14 && !!atado.bones['mixamorig:RightArm'] &&
+   289→      !!atado.bones['mixamorig:RightForeArm'] && !!atado.bones['mixamorig:RightHand'] &&
+   290→      !!atado.bones['mixamorig:LeftHand'] && !!atado.bones['mixamorig:Spine2'] &&
+   291→      !!atado.bones['mixamorig:Head'],
+   292→    `huesos mixamorig indexados: ${nHuesos} (cadena derecha + izquierda + columna)`);
+   293→  chk(st.hasSkinnedMesh === true, 'malla SKINNED detectada (SkinnedMesh del GLB)');
+   294→  let mallaOk = false;
+   295→  atado.root.traverse((o) => { if (o.isSkinnedMesh) mallaOk = !o.frustumCulled && o.castShadow; });
+   296→  chk(mallaOk, 'malla con frustumCulled OFF + castShadow (el hueso no debe cullearse)');
+   297→  let matFade = null;
+   298→  atado.root.traverse((o) => { if (o.isMesh && o.material && o.material.userData.__ppFadeApplied) matFade = o.material; });
+   299→  chk(!!matFade && matFade.transparent === true &&
+   300→      typeof matFade.onBeforeCompile === 'function' &&
+   301→      typeof matFade.customProgramCacheKey === 'function' &&
+   302→      matFade.customProgramCacheKey() === 'pp_avatar_lower_fade_v1',
+   303→    'fundido alfa del corte: transparent + onBeforeCompile + cacheKey pp_avatar_lower_fade_v1');
+   304→  const inyecta = matFade.onBeforeCompile.toString();
+   305→  chk(inyecta.includes('smoothstep(0.01, 0.14') && inyecta.includes('discard'),
+   306→    'el fundido desvanece la base del medio cuerpo (smoothstep 0.01..0.14 local) y descarta el hueco');
+   307→  const modelHolder = atado.root.children.find((c) => c.name === 'pp_avatar_model_holder');
+   308→  chk(!!modelHolder, 'pp_avatar_model_holder presente');
+   309→  // fase 201 · FIX 3 · ESCALA DATA-DRIVEN: bounds REALES de la malla
+   310→  // skinneada (no se asume y∈[0,1]) → corte del muslo a h·0.322 y
+   311→  // coronilla EXACTAMENTE a h. Verificado muestreando la malla.
+   312→  atado.root.updateMatrixWorld(true);
+   313→  let mallaBind = null;
+   314→  atado.root.traverse((o) => { if (o.isSkinnedMesh && !mallaBind) mallaBind = o; });
+   315→  const vB3 = new THREE.Vector3();
+   316→  let minYB = Infinity, maxYB = -Infinity;
+   317→  for (let i = 0; i < mallaBind.geometry.attributes.position.count; i += 5) {
+   318→    mallaBind.getVertexPosition(i, vB3);
+   319→    mallaBind.localToWorld(vB3);
+   320→    if (vB3.y < minYB) minYB = vB3.y;
+   321→    if (vB3.y > maxYB) maxYB = vB3.y;
+   322→  }
+   323→  chk(Math.abs(maxYB - 1.80) < 0.01 && Math.abs(minYB - 1.80 * 0.322) < 0.01,
+   324→    `escala data-driven 1.80 m medida EN MALLA: coronilla ${maxYB.toFixed(3)} m · corte ${minYB.toFixed(3)} m (≈ h·0.322 = ${(1.80 * 0.322).toFixed(3)})`);
+   325→  const s180 = modelHolder.scale.x;
+   326→  atado.setSubjectHeightMeters(1.60);
+   327→  chk(Math.abs(modelHolder.scale.x / s180 - 1.60 / 1.80) < 1e-6,
+   328→    `setSubjectHeightMeters(1.60) → ratio exacto (×${modelHolder.scale.x.toFixed(4)}) (online: altura real del casco)`);
+   329→  atado.setSubjectHeightMeters(2.30);
+   330→  chk(Math.abs(modelHolder.scale.x / s180 - 2.15 / 1.80) < 1e-6,
+   331→    'clamp de altura [1.35, 2.15] m (2.30 → 2.15)');
+   332→  atado.setSubjectHeightMeters(1.80);
+   333→  /* fase 201 · c12 · ORDEN 1 + ORDEN 5 (asserts 1 y 2): el GLB real
+   334→   * «Basico_Male.glb» mira a +Z en pose bind (VERIFICADO EN ESCENA con
+   335→   * renders + textura: cara, cuello en V, logo en el pectoral izquierdo
+   336→   * y manguito en el brazo izquierdo) — SIN detección de frente, SIN
+   337→   * corrección de yaw, SIN espejo: cadenas POR NOMBRE. */
+   338→  const fc = st.facing;
+   339→  const holderChk = atado.root.children.find((c) => c.name === 'pp_avatar_model_holder');
+   340→  chk(!!holderChk && holderChk.rotation.y === 0 && holderChk.rotation.x === 0 &&
+   341→      holderChk.rotation.z === 0,
+   342→    `ORDEN 1 · modelHolder a IDENTIDAD (rot ${holderChk.rotation.toArray().slice(0, 3).map((v) => +v.toFixed(3)).join(', ')}) — sin −π, sin heurística de frente`);
+   343→  chk(fc.domSideX === -1 && fc.offSideX === 1 &&
+   344→      fc.cadenas.dom === 'mixamorig:RightArm' && fc.cadenas.off === 'mixamorig:LeftArm',
+   345→    `ORDEN 1 · signos reales en root-local: domSideX ${fc.domSideX} (Right a −X, desnudo) · offSideX ${fc.offSideX} (Left a +X, manguito) — rig NO espejado, cadenas por NOMBRE`);
+   346→  chk(atado.paddleMount.parent === atado.bones['mixamorig:RightHand'] &&
+   347→      atado.headAccessoryMount.parent === atado.bones['mixamorig:Head'],
+   348→    'ORDEN 1 · ancla de pala en la cadena DOMINANTE diestra (RightHand — brazo desnudo) + accesorio en Head');
+   349→  /* ORDEN 5 · assert 2 · ANTI-ESPEJO en pose bind (root-local): los
+   350→   * hombros reales del GLB: RightArm a −X y LeftArm a +X. */
+   351→  atado.root.updateMatrixWorld(true);
+   352→  const pRA2 = new THREE.Vector3(), pLA2 = new THREE.Vector3();
+   353→  atado.bones['mixamorig:RightArm'].getWorldPosition(pRA2);
+   354→  atado.bones['mixamorig:LeftArm'].getWorldPosition(pLA2);
+   355→  chk(pRA2.x < -0.10 && pLA2.x > 0.10,
+   356→    `ORDEN 5 · assert 2 · bind sin espejar: RightArm.x ${pRA2.x.toFixed(4)} < −0.10 · LeftArm.x ${pLA2.x.toFixed(4)} > +0.10 (root-local)`);
+   357→  /* ORDEN 5 · assert 1 · FRENTE REAL del busto EN MALLA (banda del pecho,
+   358→   * sólo torso |x| < 0.20): media(frontal) − media(trasera) → dot con la
+   359→   * dirección a la mesa (+Z para sideSign −1) > 0.85. */
+   360→  {
+   361→    const skChk = (() => { let s = null; atado.root.traverse((o) => { if (o.isSkinnedMesh && !s) s = o; }); return s; })();
+   362→    const yS2 = new THREE.Vector3(); atado.bones['mixamorig:Spine2'].getWorldPosition(yS2);
+   363→    const yN2 = new THREE.Vector3(); atado.bones['mixamorig:Neck'].getWorldPosition(yN2);
+   364→    const vChk = new THREE.Vector3();
+   365→    const banda = [];
+   366→    for (let i = 0; i < skChk.geometry.attributes.position.count; i += 2) {
+   367→      skChk.getVertexPosition(i, vChk);
+   368→      skChk.localToWorld(vChk);
+   369→      if (vChk.y > yS2.y + 0.03 && vChk.y < yN2.y - 0.03 && Math.abs(vChk.x) < 0.20) {
+   370→        banda.push([vChk.x, vChk.y, vChk.z]);
+   371→      }
+   372→    }
+   373→    banda.sort((a, b) => a[2] - b[2]);
+   374→    const mit = Math.floor(banda.length / 2);
+   375→    const medio = (arr) => {
+   376→      const s = [0, 0, 0];
+   377→      arr.forEach((p) => { s[0] += p[0]; s[1] += p[1]; s[2] += p[2]; });
+   378→      return s.map((v) => v / Math.max(1, arr.length));
+   379→    };
+   380→    const mBk = medio(banda.slice(0, mit));
+   381→    const mFr = medio(banda.slice(mit));
+   382→    const frente = new THREE.Vector3(mFr[0] - mBk[0], 0, mFr[2] - mBk[2]).normalize();
+   383→    const dirMesa = new THREE.Vector3(0, 0, 1);   // sideSign −1 → mesa a +Z
+   384→    chk(banda.length > 20 && frente.dot(dirMesa) > 0.85,
+   385→      `ORDEN 5 · assert 1 · frente REAL del busto en malla → mesa: dot ${frente.dot(dirMesa).toFixed(4)} > 0.85 (${banda.length} vértices del torso)`);
+   386→  }
+   387→  // un update de guardia para que medirCadenas mida de VERDAD
+   388→  atado.update(0.016, { sideSign: -1, tableCenterZ: -1.6, tableHalfLength: 1.37,
+   389→    tableHalfWidth: 0.7625, tableTopY: 0.76 });
+   390→  const st2 = atado.getDebugState();
+   391→  chk(Math.abs(st2.upperLenM - 0.2614) < 0.02 &&
+   392→      Math.abs(st2.foreLenM - 0.2306) < 0.02,
+   393→    `longitudes REALES del rig Mixamo del dueño en MUNDO tras escalar: upper ${st2.upperLenM.toFixed(3)} (≈0.261) · fore ${st2.foreLenM.toFixed(3)} m (≈0.231)`);
+   394→  atado.setHandedness('left');
+   395→  chk(atado.paddleMount.parent === atado.bones['mixamorig:LeftHand'],
+   396→    'setHandedness(left): ancla a la cadena IZQUIERDA por NOMBRE (LeftHand del manguito — wizard zurdo)');
+   397→  chk(atado.getDebugState().facing.domSideX === 1,
+   398→    'setHandedness(left): signo real re-medido (domSideX +1 — Left a +X)');
+   399→  atado.setHandedness('right');
+   400→  chk(Object.keys(AVATAR_PRESETS).sort().join() === 'basico,clown,outlaw,wizard,zombie',
+   401→    'presets del dueño: basico · clown · wizard (zurdo) · outlaw · zombie');
+   402→  chk(AVATAR_PRESETS.wizard.handedness === 'left' &&
+   403→      AVATAR_PRESETS.outlaw.stanceBackOffsetM === 0.25 &&
+   404→      Math.min(...Object.values(AVATAR_PRESETS).map((p) => p.stanceBackOffsetM)) >= 0.25,
+   405→    'margen del dueño en TODOS los presets: stanceBackOffsetM ≥ 0.25 m tras el borde');
+   406→}
+   407→
+   408→/* ── 4 · UPDATE REAL: margen de mesa, biomecánica, cero-alloc ──────── */
+   409→console.log('\n— 4 · update REAL: margen ≥ 0,25 m, protecciones y sin NaN');
+   410→let sysUpd, rootUpd;
+   411→{
+   412→  sysUpd = AVIK_MOD.createSkinnedAvatarSystem(THREE);
+   413→  const buf = readFileSync(GLB);
+   414→  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+   415→  const escena = await new Promise((res, rej) =>
+   416→    new GLTFLoader().parse(ab, '', (g) => res(g.scene), rej));
+   417→  escena.traverse((o) => {
+   418→    const org = o.userData && o.userData.name;
+   419→    if (typeof org === 'string' && org.indexOf('mixamorig:') === 0) o.name = org;
+   420→  });
+   421→  rootUpd = sysUpd.bindGlbAvatar(escena, { ...AVATAR_PRESETS.basico });
+   422→  const lensUpd = rootUpd.getDebugState();
+   423→  const maxReachUpd = (lensUpd.upperLenM + lensUpd.foreLenM) * 0.975;
+   424→  // vectores de frente medidos en BIND (para el ORDEN 5 · assert 3:
+   425→  // anti-Exorcista — el frente VERIFICADO EN ESCENA del GLB es +Z)
+   426→  const qSp2B4 = new THREE.Quaternion(), qSpB4 = new THREE.Quaternion();
+   427→  const qHeadB4 = new THREE.Quaternion();
+   428→  rootUpd.bones['mixamorig:Spine2'].getWorldQuaternion(qSp2B4);
+   429→  rootUpd.bones['mixamorig:Spine'].getWorldQuaternion(qSpB4);
+   430→  rootUpd.bones['mixamorig:Head'].getWorldQuaternion(qHeadB4);
+   431→  const FRENTE4 = new THREE.Vector3(0, 0, 1);
+   432→  const fTorsoLoc4 = FRENTE4.clone().applyQuaternion(qSp2B4.clone().invert());
+   433→  const fHeadLoc4 = FRENTE4.clone().applyQuaternion(qHeadB4.clone().invert());
+   434→  const fSpLoc4 = FRENTE4.clone().applyQuaternion(qSpB4.clone().invert());
+   435→  const qW4 = new THREE.Quaternion();
+   436→  const fT4 = new THREE.Vector3(), fH4 = new THREE.Vector3(), fSp4 = new THREE.Vector3();
+   437→  const mano4 = new THREE.Vector3(), libre4 = new THREE.Vector3();
+   438→  const mLoc4 = new THREE.Vector3(), oLoc4 = new THREE.Vector3();
+   439→  const ctx = {
+   440→    tableCenterZ: -1.6, tableHalfLength: 1.37, tableHalfWidth: 0.7625,
+   441→    tableTopY: 0.76, sideSign: -1,
+   442→    targetHandWorld: new THREE.Vector3(-0.3, 1.02, -2.75),
+   443→    targetHandQuat: new THREE.Quaternion(),
+   444→    ballPosWorld: new THREE.Vector3(0, 1.0, -2.0),
+   445→    strokePhase: 'swing', strokeType: 'drive', isBackhand: false, tossLift: 0,
+   446→  };
+   447→  const rnd = mulberry32(99);
+   448→  const bordeLejano = -1.6 - 1.37;              // −2.97 (lado del rival)
+   449→  // ORDEN 4 del dueño: MARGEN DURO de la cadera ≥ 0.22 m tras el borde
+   450→  // (la base del preset sigue siendo ≥ 0.25; la persecución de alcance
+   451→  // puede acercarse hasta el piso 0.22, nunca menos)
+   452→  const limiteZ = bordeLejano - 0.22;
+   453→  const limiteX = 0.7625 + 0.35;
+   454→  // AVT2 · FIX del asentado inicial (revisión del dueño): el módulo ASIENTA
+   455→  // la cadera en su base en el 1.er tick (hipInit interno) — el margen del
+   456→  // spec («sin invadir NUNCA el tablero») se cumple DESDE el PRIMER frame,
+   457→  // sin damp desde el origen y SIN pre-asentados en el puente de c12.
+   458→  rootUpd.update(1 / 60, ctx);
+   459→  chk(rootUpd.root.position.z <= limiteZ + 1e-9,
+   460→    `1.er tick con la cadera YA asentada tras el margen duro de 0,22 m (z ${rootUpd.root.position.z.toFixed(3)} ≤ ${limiteZ.toFixed(3)} — snap interno, sin deslizar)`);
+   461→  /* AVT2 fase 201 · REGRESIÓN del alias histórico (aimBoneAlongWorld →
+   462→   * _vChildPosW → HOY aimBoneFromRest): el aiming REST-RELATIVO no lee
+   463→   * NUNCA la pose actual (partir de la pose bind bajo el parent vivo),
+   464→   * así el alias del antiguo _vElbowW es estructuralmente imposible y no
+   465→   * hay torsión acumulada. La regresión se conserva: mover el objetivo
+   466→   * lejos GIRA el brazo superior hacia el codo resuelto EN UN SOLO frame. */
+   467→  const cadenas4 = rootUpd.getChains();
+   468→  const brazoD = cadenas4.dom.arm;
+   469→  const antebD = cadenas4.dom.foreArm;
+   470→  const manoD = cadenas4.dom.hand;
+   471→  const hombroR = new THREE.Vector3(), codoR = new THREE.Vector3();
+   472→  brazoD.getWorldPosition(hombroR); antebD.getWorldPosition(codoR);
+   473→  const d0R = codoR.clone().sub(hombroR).normalize();
+   474→  ctx.targetHandWorld.set(-0.85, 1.62, -2.1);   // lejos de la guardia actual
+   475→  rootUpd.update(1 / 60, ctx);
+   476→  brazoD.getWorldPosition(hombroR); antebD.getWorldPosition(codoR);
+   477→  const d1R = codoR.clone().sub(hombroR).normalize();
+   478→  const giroR = Math.acos(THREE.MathUtils.clamp(d0R.dot(d1R), -1, 1));
+   479→  chk(giroR > 0.3,
+   480→    `aiming rest-relativo (ex-regresión alias): el brazo superior GIRA en un frame (${(giroR * 180 / Math.PI).toFixed(1)}° — con el bug quedaba en 0.0°)`);
+   481→  // y la cadena entera es COHERENTE: muñeca EXACTA sobre un objetivo
+   482→  // alcanzable en ese mismo único frame (solve → aim sin deriva)
+   483→  ctx.targetHandWorld.set(-0.15, 1.30, -2.95);   // a 0.23 m del hombro < alcance
+   484→  rootUpd.update(1 / 60, ctx);
+   485→  const manoR = new THREE.Vector3();
+   486→  manoD.getWorldPosition(manoR);
+   487→  chk(manoR.distanceTo(ctx.targetHandWorld) < 0.003,
+   488→    `muñeca EXACTA en un frame sobre objetivo alcanzable (${(manoR.distanceTo(ctx.targetHandWorld) * 1000).toFixed(2)} mm)`);
+   489→  // fase 201 · FIX 2 · POLO del codo abajo/AFUERA de su lado visual —
+   490→  // nunca hacia dentro (el signo equivocado del polo antiguo lo cruzaba)
+   491→  ctx.targetHandWorld.set(-0.5, 1.0, -2.6);
+   492→  for (let f = 0; f < 30; f++) rootUpd.update(1 / 60, ctx);
+   493→  const codoC = new THREE.Vector3(), hombroC = new THREE.Vector3();
+   494→  antebD.getWorldPosition(codoC);
+   495→  brazoD.getWorldPosition(hombroC);
+   496→  chk(codoC.x < hombroC.x - 0.02,
+   497→    `codo de la derecha hacia AFUERA de su lado (codo x ${codoC.x.toFixed(3)} < hombro x ${hombroC.x.toFixed(3)} — polo abajo/afuera coherente)`);
+   498→  let viva = true, peorZ = -Infinity, peorX = 0, peorManoY = Infinity;
+   499→  let peorDotTH = Infinity, peorLibreZ = Infinity, peorDomZ = Infinity;
+   500→  const cadenas4off = rootUpd.getChains().off;
+   501→  const manoOff4 = cadenas4off.hand;
+   502→  for (let f = 0; f < 300 && viva; f++) {
+   503→    const modo = f % 4;
+   504→    if (modo === 0) ctx.targetHandWorld.set((rnd() - 0.5) * 2.4, 0.7 + rnd() * 1.2, -1.3 - rnd() * 1.7);
+   505→    else if (modo === 1) ctx.targetHandWorld.set(-0.8, 1.1, -3.3);
+   506→    else if (modo === 2) ctx.targetHandWorld.set(0.6, 1.3, -4.2);   // profundo tras el borde
+   507→    else ctx.targetHandWorld.set(0, 0.78, -2.2);                    // bajo: clamp de mesa
+   508→    ctx.targetHandQuat.setFromAxisAngle(
+   509→      new THREE.Vector3(Math.sin(f) * 0.2, 1, 0).normalize(), 0.4 + 0.3 * Math.sin(f * 0.1));
+   510→    ctx.ballPosWorld.set((rnd() - 0.5) * 1.5, 0.8 + rnd() * 0.8, -2.6 + rnd() * 2.0);
+   511→    ctx.strokePhase = ['prepare', 'swing', 'follow', 'idle'][f % 4];
+   512→    ctx.strokeType = ['drive', 'smash', 'push', 'block'][f % 4];
+   513→    ctx.isBackhand = (f % 2) === 1;
+   514→    rootUpd.update(1 / 60, ctx);
+   515→    const r = rootUpd.root;
+   516→    peorZ = Math.max(peorZ, r.position.z);
+   517→    peorX = Math.max(peorX, Math.abs(r.position.x));
+   518→    manoD.getWorldPosition(mano4);
+   519→    peorManoY = Math.min(peorManoY, mano4.y);
+   520→    /* ORDEN 5 · assert 3 · anti-Exorcista: dot(torsoFront, headFront)
+   521→     * > 0.78 en TODOS los frames (medido con los quaternions MUNDO de
+   522→     * Spine2/Head contra sus binds — ejes de SALA, no locales del hueso) */
+   523→    rootUpd.bones['mixamorig:Spine2'].getWorldQuaternion(qW4);
+   524→    fT4.copy(fTorsoLoc4).applyQuaternion(qW4);
+   525→    rootUpd.bones['mixamorig:Head'].getWorldQuaternion(qW4);
+   526→    fH4.copy(fHeadLoc4).applyQuaternion(qW4);
+   527→    peorDotTH = Math.min(peorDotTH, fT4.dot(fH4));
+   528→    /* ORDEN 5 · assert 4 · manos DELANTE en espacio local de root */
+   529→    manoD.getWorldPosition(mLoc4); r.worldToLocal(mLoc4);
+   530→    manoOff4.getWorldPosition(oLoc4); r.worldToLocal(oLoc4);
+   531→    peorDomZ = Math.min(peorDomZ, mLoc4.z);
+   532→    peorLibreZ = Math.min(peorLibreZ, oLoc4.z);
+   533→    for (const nb of ['RightArm', 'RightForeArm', 'RightHand', 'Spine', 'Spine2', 'Neck', 'Head']) {
+   534→      const b = rootUpd.bones['mixamorig:' + nb];
+   535→      if (!b) continue;
+   536→      if (!Number.isFinite(b.quaternion.x + b.quaternion.y + b.quaternion.z + b.quaternion.w) ||
+   537→          !Number.isFinite(b.position.x + b.position.y + b.position.z)) viva = false;
+   538→    }
+   539→    if (!Number.isFinite(r.position.x + r.position.z)) viva = false;
+   540→  }
+   541→  chk(viva, '300 frames con objetivos extremos (lejos/cerca/bajo/alto): cero NaN');
+   542→  chk(peorDotTH > 0.78,
+   543→    `ORDEN 5 · assert 3 · anti-Exorcista en 300 frames: peor dot(torsoFront, headFront) ${peorDotTH.toFixed(4)} > 0.78`);
+   544→  chk(peorLibreZ >= 0.12 && peorDomZ >= -0.10,
+   545→    `ORDEN 5 · assert 4 · manos delante en root-local: peor libre.z ${peorLibreZ.toFixed(3)} ≥ 0.12 · peor dom.z ${peorDomZ.toFixed(3)} ≥ −0.10`);
+   546→  chk(peorZ <= limiteZ + 1e-9,
+   547→    `ORDEN 4 · margen duro: cadera JAMÁS más cerca del borde que 0,22 m (peor z ${peorZ.toFixed(3)} ≤ ${limiteZ.toFixed(3)}); con objetivo ALCANZABLE la base ≥ 0,25 se conserva`);
+   548→  chk(peorX <= limiteX + 1e-9,
+   549→    `footwork lateral acotado a ±(halfWidth+0.35) (peor |x| ${peorX.toFixed(3)})`);
+   550→  chk(peorManoY >= 0.76 + 0.045 - 1e-6,
+   551→    `protección de la superficie: muñeca ≥ tableTopY+0,045 (peor y ${peorManoY.toFixed(3)})`);
+   552→  // paso atrás ante objetivo profundo tras el borde (extraBack del dueño)
+   553→  ctx.targetHandWorld.set(0.6, 1.3, -4.2);
+   554→  for (let f = 0; f < 90; f++) rootUpd.update(1 / 60, ctx);
+   555→  chk(rootUpd.root.position.z < bordeLejano - 0.25 - 0.30,
+   556→    `objetivo PROFUNDO tras la mesa: medio paso atrás (z ${rootUpd.root.position.z.toFixed(3)})`);
+   557→  // guardia (sin objetivo): la muñeca cae sobre el punto de guardia —
+   558→  // con el clamp de mesa (minSafeY) y el clamp de alcance (0.975·(L1+L2))
+   559→  const sinObj = { ...ctx };
+   560→  delete sinObj.targetHandWorld;
+   561→  delete sinObj.targetHandQuat;
+   562→  for (let f = 0; f < 90; f++) rootUpd.update(1 / 60, sinObj);
+   563→  const manoG = new THREE.Vector3();
+   564→  manoD.getWorldPosition(manoG);
+   565→  const objetivo = new THREE.Vector3(cadenas4.dom.sideX * 0.14, 0.76 + 0.10, 0.30);   // guardia local del módulo (delante, lado de la cadena)
+   566→  rootUpd.root.localToWorld(objetivo);
+   567→  if (objetivo.y < 0.76 + 0.045) objetivo.y = 0.76 + 0.045;  // minSafeY del módulo
+   568→  const hombroG = new THREE.Vector3();
+   569→  brazoD.getWorldPosition(hombroG);
+   570→  // longitudes REALES de los huesos (los defaults de getDebugState antes
+   571→  // del primer update son 0.31/0.26 — medir del esqueleto vivo es la
+   572→  // fuente honesta del clamp 0.975)
+   573→  const vTmp1 = new THREE.Vector3(), vTmp2 = new THREE.Vector3();
+   574→  antebD.getWorldPosition(vTmp1);
+   575→  const upperM = hombroG.distanceTo(vTmp1);
+   576→  manoD.getWorldPosition(vTmp2);
+   577→  const foreM = vTmp1.distanceTo(vTmp2);
+   578→  const maxReachG = (upperM + foreM) * 0.975;
+   579→  const dirGO = new THREE.Vector3().copy(objetivo).sub(hombroG);
+   580→  const dGO = dirGO.length();
+   581→  const esperadoG = hombroG.clone().addScaledVector(
+   582→    dirGO.normalize(), Math.min(Math.max(dGO, 1e-3), maxReachG));
+   583→  chk(manoG.distanceTo(esperadoG) < 1e-3,
+   584→    `guardia viva sin objetivo: muñeca en el punto de guardia clampeado (${(manoG.distanceTo(esperadoG) * 1000).toFixed(2)} mm · objetivo a ${(dGO * 100).toFixed(0)} cm del hombro → clamp de alcance ${dGO > maxReachG ? 'ACTIVO' : 'inactivo'})`);
+   585→  // ORDEN 2 · columna en ESPACIO DE ROOT: prepare gira el TORSO EN LA
+   586→  // SALA (delta mundo de Spine2 vs bind — jamás ejes locales del hueso,
+   587→  // prohibidos por el Hips a −90° Y) · respiración la mueve sola
+   588→  sinObj.strokePhase = 'prepare'; sinObj.isBackhand = false;
+   589→  for (let f = 0; f < 90; f++) rootUpd.update(1 / 60, sinObj);
+   590→  rootUpd.bones['mixamorig:Spine2'].getWorldQuaternion(qW4);
+   591→  const qDeltaSp2 = qW4.clone().multiply(qSp2B4.clone().invert());
+   592→  const eSp2 = new THREE.Euler().setFromQuaternion(qDeltaSp2, 'YXZ');
+   593→  chk(Math.abs(eSp2.y) > 0.05 && Math.abs(eSp2.x) > 0.02,
+   594→    `ORDEN 2 · fase PREPARE gira el TORSO EN LA SALA (delta mundo Spine2: yaw ${(eSp2.y * 180 / Math.PI).toFixed(1)}° · pitch ${(eSp2.x * 180 / Math.PI).toFixed(1)}° — pre-giro visible)`);
+   595→  rootUpd.bones['mixamorig:Spine'].getWorldQuaternion(qW4);
+   596→  fSp4.copy(fSpLoc4).applyQuaternion(qW4);
+   597→  const angA = Math.atan2(fSp4.z, fSp4.y);   // inclinación del frente del torso en el plano YZ
+   598→  sinObj.strokePhase = 'idle';
+   599→  for (let f = 0; f < 30; f++) rootUpd.update(1 / 60, sinObj);
+   600→  rootUpd.bones['mixamorig:Spine'].getWorldQuaternion(qW4);
+   601→  fSp4.copy(fSpLoc4).applyQuaternion(qW4);
+   602→  const angB = Math.atan2(fSp4.z, fSp4.y);
+   603→  chk(Math.abs(angA - angB) > 1e-4,
+   604→    `respiración viva entre puntos: inclinación del torso ${angA.toFixed(4)} → ${angB.toFixed(4)}`);
+   605→  // mirada amortiguada (τ 85 ms): la cabeza gira hacia la bola
+   606→  sinObj.ballPosWorld = new THREE.Vector3(1.2, 1.1, -2.2);
+   607→  sinObj.strokePhase = 'swing';
+   608→  for (let f = 0; f < 60; f++) rootUpd.update(1 / 60, sinObj);
+   609→  const headQ = new THREE.Quaternion();
+   610→  rootUpd.bones['mixamorig:Head'].getWorldQuaternion(headQ);
+   611→  chk(Number.isFinite(headQ.x + headQ.y + headQ.z + headQ.w) && headQ.length() > 0.9,
+   612→    'mirada amortiguada: Head con quaternion sano siguiendo la bola (τ 85 ms)');
+   613→  // cero-alloc del update COMPLETO (biomecánica + IK + skinning transforms)
+   614→  if (typeof globalThis.gc === 'function') {
+   615→    const rnd5 = mulberry32(5);
+   616→    const frame = () => {
+   617→      ctx.targetHandWorld.set((rnd5() - 0.5) * 2, 0.8 + rnd5(), -1.4 - rnd5() * 1.8);
+   618→      ctx.ballPosWorld.set((rnd5() - 0.5) * 1.5, 0.8 + rnd5() * 0.8, -2.6 + rnd5() * 2);
+   619→      rootUpd.update(1 / 60, ctx);
+   620→    };
+   621→    for (let i = 0; i < 2000; i++) frame();
+   622→    const deltas = [];
+   623→    for (let lote = 0; lote < 12; lote++) {
+   624→      globalThis.gc();
+   625→      const h0 = process.memoryUsage().heapUsed;
+   626→      for (let i = 0; i < 500; i++) frame();
+   627→      globalThis.gc();
+   628→      deltas.push(process.memoryUsage().heapUsed - h0);
+   629→    }
+   630→    deltas.sort((a, b) => a - b);
+   631→    const mediana = deltas[6];
+   632→    chk(mediana < 16384,
+   633→      `update COMPLETO cero-alloc: mediana ${(mediana / 1024).toFixed(1)} KB / 500 frames (< 16 KB · un new/frame mediría ~20-28 KB)`);
+   634→  } else {
+   635→    chk(false, 'cero-alloc del update: relanzar con --expose-gc');
+   636→  }
+   637→}
+   638→
+   639→/* ── 5 · c12 REAL sobre mock this (patrón r130) ────────────────────── */
+   640→console.log('\n— 5 · c12 REAL: puente _avatGlbCrear · sustitución · ctx · identidades');
+   641→{
+   642→  const pg = C12.PingPongGame.prototype;
+   643→  const V = THREE.Vector3, Q = THREE.Quaternion;
+   644→  const mkMock = () => {
+   645→    const mock = {
+   646→      _avat: createAvatarRival(),
+   647→      rig: new THREE.Group(),
+   648→      telemPanel: createTelemPanel(),
+   649→      renderer: { xr: { isPresenting: false } },
+   650→      net: { online: false },
+   651→      ai: { pos: new V(0, 1.05, -3.42) },
+   652→      // sobre REAL de la pala IA (empírico: la partida viva mantiene la
+   653→      // hoja ~1.13-1.18 m y el agarre ~1.0 m, z ∈ [−3.34, −3.46])
+   654→      aiPaddleMesh: {
+   655→        position: new V(-0.3, 1.15, -3.42),
+   656→        quaternion: new Q().setFromAxisAngle(new V(0, 1, 0), 0.3),
+   657→        visible: true,
+   658→      },
+   659→      ball: {
+   660→        pos: new V(0, 1.0, -2.0), vel: new V(0, 0, -6), spin: new V(0, 0, 0),
+   661→        ppEfectoTipo: '', ppEfectoLado: 0, frozen: false, ppTransito: false,
+   662→      },
+   663→      rules: { state: 'rally' },
+   664→      champs: null,
+   665→      inHall: false, trainV3: false, calibPala: false, doblesActivo: false,
+   666→      telemMode: 'auto', telemLast: null,
+   667→      _telemArcCnt: 0, _telemArcViva: 0, _telemArcTtl: 0, _telemArcFull: false,
+   668→      _telemPrevX: 0, _telemPrevY: 0, _telemPrevZ: 0, _telemPrevOk: false,
+   669→      _telemDirty: false, _telemCruceCm: null,
+   670→      _telemArcN: 96,
+   671→      _telemGeo: new THREE.BufferGeometry(),
+   672→      _telemGeoSet: false,
+   673→      _telemLine: { material: { opacity: 0 }, visible: false },
+   674→      _avRootX: 0, _avRootZ: 0, _avRootIni: false,
+   675→      _avYaw: 0, _avPitch: 0, _avRoll: 0, _avFH: 1,
+   676→      _avHeadYaw: 0, _avHeadPitch: 0, _avT: 0, _avPeerHead: null, _avPeerT: 0,
+   677→      _avatGlb: undefined,
+   678→    };
+   679→    mock._telemVisible = pg._telemVisible;
+   680→    return mock;
+   681→  };
+   682→
+   683→  /* — 5a · _avatGlbCrear: autodefensa y ctx — */
+   684→  const AVIKGuardado = globalThis.PP_AVIK;
+   685→  delete globalThis.PP_AVIK;
+   686→  const m0 = mkMock();
+   687→  chk(pg._avatGlbCrear.call(m0) === null,
+   688→    'SIN el módulo (PP_AVIK ausente): el puente devuelve null y AVT1 manda');
+   689→  globalThis.PP_AVIK = AVIKGuardado;
+   690→  const m1 = mkMock();
+   691→  const ctrl1 = pg._avatGlbCrear.call(m1);
+   692→  chk(!!ctrl1 && !!ctrl1.sys && ctrl1.listo === false && ctrl1.root === null,
+   693→    'con módulo y SIN GLB cargado: ctrl nace listo=false (procedural sigue)');
+   694→  chk(ctrl1.ctx.tableCenterZ === -1.6 && ctrl1.ctx.tableHalfLength === 1.37 &&
+   695→      ctrl1.ctx.tableHalfWidth === 0.7625 && ctrl1.ctx.tableTopY === 0.76 &&
+   696→      ctrl1.ctx.sideSign === -1,
+   697→    `ctx PREASIGNADO con DIMS reales: centro ${ctrl1.ctx.tableCenterZ} · lado del rival ${ctrl1.ctx.sideSign}`);
+   698→  chk(ctrl1.ctx.targetHandWorld instanceof THREE.Vector3 &&
+   699→      ctrl1.ctx.targetHandQuat instanceof THREE.Quaternion,
+   700→    'targetHandWorld/Quat nacen UNA vez en el arranque (cero allocations por frame)');
+   701→
+   702→  /* — 5b · bind manual REAL (el GLB de assets) sobre el ctrl del mock — */
+   703→  const buf = readFileSync(GLB);
+   704→  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+   705→  const escena = await new Promise((res, rej) =>
+   706→    new GLTFLoader().parse(ab, '', (g) => res(g.scene), rej));
+   707→  escena.traverse((o) => {
+   708→    const org = o.userData && o.userData.name;
+   709→    if (typeof org === 'string' && org.indexOf('mixamorig:') === 0) o.name = org;
+   710→  });
+   711→  const atadoMock = ctrl1.sys.bindGlbAvatar(escena, { ...AVATAR_PRESETS.basico });
+   712→  ctrl1.atado = atadoMock;
+   713→  ctrl1.root = atadoMock.root;
+   714→  ctrl1.root.visible = false;
+   715→  m1.rig.add(ctrl1.root);
+   716→  ctrl1.listo = true;
+   717→
+   718→  /* — 5c · _avatarTick con SKINNED listo: sustitución + ctx — */
+   719→  const m2 = mkMock();
+   720→  m2.rig.add(m2._avat.group);
+   721→  m2._avatGlb = ctrl1;
+   722→  pg._avatarTick.call(m2, 1 / 60);
+   723→  chk(m2._avat.group.visible === false && m2._avatGlb.root.visible === true,
+   724→    'GLB listo: procedural OCULTO y skinned VISIBLE (sustitución limpia)');
+   725→  chk(m2._avatGlb.root.position.z <= -1.6 - 1.37 - 0.25 + 1e-9,
+   726→    `1.º tick activo ya con el margen del dueño (cadera asentada POR EL MÓDULO, sin pre-asentado en c12: z ${m2._avatGlb.root.position.z.toFixed(3)} ≤ −3.220)`);
+   727→  const esperadoGrip = new V().copy(m2.aiPaddleMesh.position)
+   728→    .add(new V(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
+   729→      .applyQuaternion(m2.aiPaddleMesh.quaternion));
+   730→  chk(m2._avatGlb.ctx.targetHandWorld.distanceTo(esperadoGrip) < 1e-9,
+   731→    `ctx.targetHandWorld = AGARRE de la pala (−0.1303 m por el eje de hoja: ${(PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE} m)`);
+   732→  chk(m2._avatGlb.ctx.strokePhase === 'prepare' && m2._avatGlb.ctx.strokeType === 'drive',
+   733→    `mapeo de fases: bola hacia el rival vel.z=${m2.ball.vel.z} → 'prepare' · 4 m/s → 'drive'`);
+   734→  chk(m2._avatGlb.ctx.ballPosWorld === m2.ball.pos,
+   735→    'mirada: ballPosWorld apunta a la bola VIVA (rally)');
+   736→  chk(m2._avatGlb.ctx.isBackhand === false && m2._avatGlb.ctx.hmdHeightM === undefined,
+   737→    'isBackhand por el lado del objetivo (_avFH>0 → false) · hmdHeightM sin peer = undefined');
+   738→  // bola volviendo → follow · lenta → push · rápida → smash · parada → idle
+   739→  m2.ball.vel.set(0, 0, 6);
+   740→  pg._avatarTick.call(m2, 1 / 60);
+   741→  chk(m2._avatGlb.ctx.strokePhase === 'follow', 'bola volviendo al jugador → fase follow');
+   742→  m2.ball.vel.set(0.2, 0, 0);
+   743→  pg._avatarTick.call(m2, 1 / 60);
+   744→  chk(m2._avatGlb.ctx.strokePhase === 'swing' && m2._avatGlb.ctx.strokeType === 'push',
+   745→    'vel.z ≈ 0 → swing · 1.5 m/s → push');
+   746→  m2.ball.vel.set(0, 0, -8);
+   747→  pg._avatarTick.call(m2, 1 / 60);
+   748→  chk(m2._avatGlb.ctx.strokeType === 'smash', '8 m/s → smash (pitch de torso del dueño)');
+   749→  m2.rules.state = 'over';
+   750→  pg._avatarTick.call(m2, 1 / 60);
+   751→  chk(m2._avatGlb.ctx.strokePhase === 'idle' && m2._avatGlb.ctx.ballPosWorld === null,
+   752→    'fuera del rally: fase idle y mirada al frente (sin bola)');
+   753→  m2.rules.state = 'rally';
+   754→  m2._avFH = -1;
+   755→  pg._avatarTick.call(m2, 1 / 60);
+   756→  chk(m2._avatGlb.ctx.isBackhand === true, '._avFH < 0 → isBackhand (polo del codo abierto-alto)');
+   757→  m2._avFH = 1;
+   758→  // peer online fresco → hmdHeightM real
+   759→  m2.net = { online: true };
+   760→  m2._avPeerHead = { x: 0, y: 1.75, z: -3.3 };
+   761→  m2._avPeerT = performance.now();
+   762→  pg._avatarTick.call(m2, 1 / 60);
+   763→  chk(Math.abs(m2._avatGlb.ctx.hmdHeightM - 1.75) < 1e-9,
+   764→    'online con peer fresco: hmdHeightM = altura real del casco (1.75)');
+   765→  m2._avPeerT = performance.now() - 600;   // peer rancio
+   766→  pg._avatarTick.call(m2, 1 / 60);
+   767→  chk(m2._avatGlb.ctx.hmdHeightM === undefined, 'peer rancio (>500 ms): hmdHeightM se suelta');
+   768→
+   769→  /* — 5c-bis · ORDEN 5 · LOS 5 ASSERTS DUROS sobre frames de rally y
+   770→   * saque simulados, con el agarre en el sobre REAL de la pala IA
+   771→   * (muestreo empírico de la partida viva: z ∈ [−3.34, −3.46] · agarre
+   772→   * y ≈ 1.0 — SIEMPRE alcanzable para el hombro que persigue la cadera) */
+   773→  {
+   774→    const mR = mkMock();
+   775→    mR.rig.add(mR._avat.group);
+   776→    mR._avatGlb = ctrl1;
+   777→    const rR = mulberry32(20261203);
+   778→    const at = ctrl1.atado;
+   779→    const qSp2B5 = new THREE.Quaternion(), qHeadB5 = new THREE.Quaternion();
+   780→    at.bones['mixamorig:Spine2'].getWorldQuaternion(qSp2B5);
+   781→    at.bones['mixamorig:Head'].getWorldQuaternion(qHeadB5);
+   782→    const fT5L = new THREE.Vector3(0, 0, 1).applyQuaternion(qSp2B5.clone().invert());
+   783→    const fH5L = new THREE.Vector3(0, 0, 1).applyQuaternion(qHeadB5.clone().invert());
+   784→    const qW5 = new THREE.Quaternion(), fT5 = new THREE.Vector3(), fH5 = new THREE.Vector3();
+   785→    const mano5 = new THREE.Vector3(), libre5 = new THREE.Vector3();
+   786→    const mLoc5 = new THREE.Vector3(), oLoc5 = new THREE.Vector3(), grip5 = new THREE.Vector3();
+   787→    const cad5 = at.getChains();
+   788→    let peorDotTH5 = Infinity, peorLibreZ5 = Infinity, peorDomZ5 = Infinity;
+   789→    let peorDistGrip5 = 0, palaVisibleSiempre5 = true;
+   790→    // deriva CONTINUA del agarre dentro del sobre real (la pala IA nunca
+   791→    // teletransporta: paso ≤ 20 mm/frame ≈ 1.2 m/s — velocidad física)
+   792→    const px5 = { x: 0, y: 1.15, z: -3.40 };
+   793→    for (let f = 0; f < 240; f++) {
+   794→      px5.x = THREE.MathUtils.clamp(px5.x + (rR() - 0.5) * 0.04, -0.9, 0.9);
+   795→      px5.z = THREE.MathUtils.clamp(px5.z + (rR() - 0.5) * 0.02, -3.46, -3.30);
+   796→      px5.y = THREE.MathUtils.clamp(px5.y + (rR() - 0.5) * 0.012, 1.13, 1.19);
+   797→      mR.aiPaddleMesh.position.set(px5.x, px5.y, px5.z);
+   798→      mR.aiPaddleMesh.quaternion.setFromAxisAngle(
+   799→        new THREE.Vector3(0, 1, 0).normalize(), (rR() - 0.5) * 0.8);
+   800→      mR.ball.pos.set((rR() - 0.5) * 1.5, 0.85 + rR() * 0.7, -2.6 + rR() * 2.2);
+   801→      mR.ball.vel.set((rR() - 0.5) * 2, 0, -6 + rR() * 10);
+   802→      mR.rules.state = f < 60 ? 'serve' : 'rally';
+   803→      mR._avFH = (f % 5) < 3 ? 1 : -1;    // funde derecha/revés
+   804→      pg._avatarTick.call(mR, 1 / 60);
+   805→      // ORDEN 5 · assert 3 · anti-Exorcista (delta mundo vs bind)
+   806→      at.bones['mixamorig:Spine2'].getWorldQuaternion(qW5);
+   807→      fT5.copy(fT5L).applyQuaternion(qW5);
+   808→      at.bones['mixamorig:Head'].getWorldQuaternion(qW5);
+   809→      fH5.copy(fH5L).applyQuaternion(qW5);
+   810→      peorDotTH5 = Math.min(peorDotTH5, fT5.dot(fH5));
+   811→      // ORDEN 5 · assert 4 · manos delante (root-local)
+   812→      cad5.dom.hand.getWorldPosition(mano5);
+   813→      cad5.off.hand.getWorldPosition(libre5);
+   814→      mLoc5.copy(mano5); mR._avatGlb.root.worldToLocal(mLoc5);
+   815→      oLoc5.copy(libre5); mR._avatGlb.root.worldToLocal(oLoc5);
+   816→      peorDomZ5 = Math.min(peorDomZ5, mLoc5.z);
+   817→      peorLibreZ5 = Math.min(peorLibreZ5, oLoc5.z);
+   818→      // ORDEN 5 · assert 5 · pala visible y mano dom EN el agarre
+   819→      palaVisibleSiempre5 = palaVisibleSiempre5 && mR.aiPaddleMesh.visible === true;
+   820→      grip5.copy(mR.aiPaddleMesh.position)
+   821→        .add(new THREE.Vector3(0, (PALA_GRIP_Y - PALA_BLADE_Y) * PALA_SCALE, 0)
+   822→          .applyQuaternion(mR.aiPaddleMesh.quaternion));
+   823→      peorDistGrip5 = Math.max(peorDistGrip5, mano5.distanceTo(grip5));
+   824→    }
+   825→    chk(peorDotTH5 > 0.78,
+   826→      `ORDEN 5 · assert 3 · rally+saque (240 frames): peor dot(torsoFront, headFront) ${peorDotTH5.toFixed(4)} > 0.78`);
+   827→    chk(peorLibreZ5 >= 0.12 && peorDomZ5 >= -0.10,
+   828→      `ORDEN 5 · assert 4 · rally+saque: peor libre.z ${peorLibreZ5.toFixed(3)} ≥ 0.12 · peor dom.z ${peorDomZ5.toFixed(3)} ≥ −0.10`);
+   829→    chk(palaVisibleSiempre5 && peorDistGrip5 < 0.05,
+   830→      `ORDEN 5 · assert 5 · PALA EN MANO: visible siempre · peor dist(mano dom, AGARRE) ${(peorDistGrip5 * 1000).toFixed(1)} mm < 50 mm`);
+   831→  }
+   832→
+   833→  /* — 5d · identidades → presets del módulo — */
+   834→  const m3 = mkMock();
+   835→  m3.rig.add(m3._avat.group);
+   836→  m3._avatGlb = ctrl1;
+   837→  m3.champs = { active: { man: { rival: { id: 'clown' } } } };
+   838→  pg._avatarTick.call(m3, 1 / 60);
+   839→  chk(m3._avatGlb.presetId === 'clown',
+   840→    'campeonato locura → preset CLOWN del módulo');
+   841→  let matTint = null;
+   842→  m3._avatGlb.root.traverse((o) => { if (o.isMesh && o.material && o.material.userData.__ppFadeApplied) matTint = o.material; });
+   843→  chk(matTint && matTint.color.getHex() === AVATAR_PRESETS.clown.jerseyTint,
+   844→    `setJerseyTint(clown 0x${AVATAR_PRESETS.clown.jerseyTint.toString(16)}) aplicado al material`);
+   845→  m3.champs = { active: { man: { rival: { id: 'wizard' } } } };
+   846→  pg._avatarTick.call(m3, 1 / 60);
+   847→  chk(m3._avatGlb.presetId === 'wizard' &&
+   848→      m3._avatGlb.atado.paddleMount.parent === m3._avatGlb.atado.bones['mixamorig:LeftHand'],
+   849→    'WIZARD zurdo: setHandedness(left) → ancla en la cadena IZQUIERDA por NOMBRE (LeftHand — brazo del manguito)');
+   850→  m3.champs = { active: { man: { rival: { id: 'astro' } } } };
+   851→  pg._avatarTick.call(m3, 1 / 60);
+   852→  chk(m3._avatGlb.presetId === 'basico',
+   853→    'identidad fuera del catálogo → preset basico');
+   854→
+   855→  /* — 5e · visibilidad: hall / training / dobles ocultan AMBOS — */
+   856→  const m4 = mkMock();
+   857→  m4.rig.add(m4._avat.group);
+   858→  m4._avatGlb = ctrl1;
+   859→  m4.trainV3 = true;
+   860→  pg._avatarTick.call(m4, 1 / 60);
+   861→  chk(m4._avat.group.visible === false && m4._avatGlb.root.visible === false,
+   862→    'PRO TRAINING sin avatar rival (procedural y skinned ocultos — spec AVT1)');
+   863→  const m5 = mkMock();
+   864→  m5.rig.add(m5._avat.group);
+   865→  m5._avatGlb = ctrl1;
+   866→  m5.inHall = true;
+   867→  pg._avatarTick.call(m5, 1 / 60);
+   868→  chk(m5._avatGlb.root.visible === false, 'hall sin avatar skinned');
+   869→  const m6 = mkMock();
+   870→  m6.rig.add(m6._avat.group);
+   871→  m6._avatGlb = ctrl1;
+   872→  m6.doblesActivo = true;
+   873→  pg._avatarTick.call(m6, 1 / 60);
+   874→  chk(m6._avatGlb.root.visible === false, 'dobles 2v2 sin avatar skinned');
+   875→
+   876→  /* — 5f · camino AVT1 intacto cuando el GLB NO está listo — */
+   877→  const m7 = mkMock();
+   878→  m7.rig.add(m7._avat.group);
+   879→  const ctrlFalso = { sys: ctrl1.sys, root: null, atado: null, listo: false, presetId: '', ctx: ctrl1.ctx };
+   880→  m7._avatGlb = ctrlFalso;
+   881→  pg._avatarTick.call(m7, 1 / 60);
+   882→  chk(m7._avat.group.visible === true,
+   883→    'GLB aún cargando (listo=false): el procedural AVT1 manda byte a byte');
+   884→
+   885→  /* — 5g · cero-alloc del TICK real con skinned activo — */
+   886→  if (typeof globalThis.gc === 'function') {
+   887→    const mT = mkMock();
+   888→    mT.rig.add(mT._avat.group);
+   889→    mT._avatGlb = ctrl1;
+   890→    const r5 = mulberry32(5);
+   891→    const frame = () => {
+   892→      mT.aiPaddleMesh.position.set((r5() - 0.5) * 2, 0.8 + r5(), -1.4 - r5() * 1.8);
+   893→      mT.ball.pos.set((r5() - 0.5) * 1.5, 0.8 + r5() * 0.8, -2.6 + r5() * 2);
+   894→      pg._avatarTick.call(mT, 1 / 60);
+   895→    };
+   896→    for (let i = 0; i < 2000; i++) frame();
+   897→    const deltas = [];
+   898→    for (let lote = 0; lote < 12; lote++) {
+   899→      globalThis.gc();
+   900→      const h0 = process.memoryUsage().heapUsed;
+   901→      for (let i = 0; i < 500; i++) frame();
+   902→      globalThis.gc();
+   903→      deltas.push(process.memoryUsage().heapUsed - h0);
+   904→    }
+   905→    deltas.sort((a, b) => a - b);
+   906→    const mediana = deltas[6];
+   907→    chk(mediana < 16384,
+   908→      `_avatarTick CON skinned cero-alloc: mediana ${(mediana / 1024).toFixed(1)} KB / 500 frames (< 16 KB)`);
+   909→  } else {
+   910→    chk(false, 'cero-alloc del tick con skinned: relanzar con --expose-gc');
+   911→  }
+   912→}
+   913→
+   914→/* ── 6 · ESTRUCTURAL (fuente real, patrón del repo) ────────────────── */
+   915→console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
+   916→{
+   917→  const c12 = readFileSync(CORE('c12_pingponggame.js'), 'utf8');
+   918→  const modul = readFileSync(MODS('avatar_ik.js'), 'utf8');
+   919→  const a05 = readFileSync(fileURLToPath(new URL('../src/game/05a_modules.html', import.meta.url)), 'utf8');
+   920→  const a05b = readFileSync(fileURLToPath(new URL('../src/game/05b_mod_shim.js', import.meta.url)), 'utf8');
+   921→  const bg = readFileSync(fileURLToPath(new URL('../scripts/build_game.py', import.meta.url)), 'utf8');
+   922→  const bz = readFileSync(fileURLToPath(new URL('../scripts/build_zip.py', import.meta.url)), 'utf8');
+   923→  const swj = readFileSync(fileURLToPath(new URL('../public/sw.js', import.meta.url)), 'utf8');
+   924→
+   925→  chk((c12.match(/globalThis\.PP_AVIK/g) || []).length >= 3,
+   926→    `c12 consume el módulo SOLO por globalThis.PP_AVIK (${(c12.match(/globalThis\.PP_AVIK/g) || []).length} menciones)`);
+   927→  chk(!c12.includes("from '../modules/avatar_ik") && !c12.includes('from "../modules/avatar_ik'),
+   928→    'c12 SIN import estático del módulo (si avatar_ik 404ea, el monolito no muere)');
+   929→  chk(c12.includes('_avatGlbCrear()') && c12.includes('mixamorig:') &&
+   930→      c12.includes('userData.name'),
+   931→    'puente en c12: _avatGlbCrear restaura los nombres mixamorig:* desde userData.name');
+   932→  chk(c12.includes("Object.defineProperty(window, '__PP_AVATAR_GLB'") &&
+   933→      c12.includes('getDebugState()'),
+   934→    'window.__PP_AVATAR_GLB getter vivo (patrón __PP_XR_HZ / __PP_LAST_SHOT_TELEMETRY)');
+   935→  chk(c12.includes("fetch('assets/avatares/basico.glb')") &&
+   936→      c12.includes("catch (eF) { ctrl.listo = false; }"),
+   937→    'carga del GLB con fetch+parse y autocuración (404/parse ⇒ listo=false, AVT1 manda)');
+   938→  chk(c12.includes('this._avatGlbCrear()') &&
+   939→      c12.includes('av.group.visible = activo && !(avGlb && avGlb.listo)') &&
+   940→      c12.includes('avGlb.atado.update(dt, cx)'),
+   941→    'constructor enchufa el puente · tick: sustitución condicional + update del módulo');
+   942→  chk(!c12.includes('primerTick') && !c12.includes('for (let i = 0; i < 40; i++)'),
+   943→    'c12 SIN pre-asentados artificiales (el workaround 40×update(0.05) se retiró: el módulo asienta la cadera con hipInit)');
+   944→  chk(modul.includes('hipInit') && modul.includes('aimBoneFromRest') &&
+   945→      !modul.includes('function aimBoneAlongWorld') &&
+   946→      modul.includes('function applyWorldDeltaFromRest') &&
+   947→      modul.includes('medirBoundsMalla'),
+   948→    'módulo con la corrección c12 del dueño: hipInit + aimBoneFromRest (alias retirado) + applyWorldDeltaFromRest (ORDEN 2) + bounds sin heurística de frente');
+   949→  /* ORDEN 1 · el detector de frente por votos y su −π RETIRADOS;
+   950→   * ORDEN 2 · ni rotateX locales ni _axisZ del hueso;
+   951→   * ORDEN 3 · polos con el signo real del hombro en root;
+   952→   * ORDEN 4 · pala acoplada: agarre + persecución con margen 0.22 */
+   953→  chk(!modul.includes('facingYawRad') && !modul.includes('detectarFrenteYBounds') &&
+   954→      !modul.includes('rigEspejado') &&
+   955→      modul.includes('modelHolder.rotation.set(0, 0, 0)'),
+   956→    'ORDEN 1 · sin heurística de frente, sin facingYawRad, sin rigEspejado — holder a IDENTIDAD');
+   957→  chk(!/\bspine\d?\.rotateX\(/.test(modul) && !/\bspine\d?\.rotateY\(/.test(modul) &&
+   958→      !modul.includes('_axisZ') &&
+   959→      modul.includes("set(pitchRad * frac, yawRad * frac, 0, 'YXZ')"),
+   960→    'ORDEN 2 · columna/cabeza en espacio de root: sin rotateX/rotateY locales ni _axisZ del hueso (Hips a −90°)');
+   961→  chk(modul.includes('0.38 * dom.sideX') && modul.includes('0.65 * dom.sideX') &&
+   962→      modul.includes('0.65 * off.sideX') && modul.includes('0.22 * off.sideX'),
+   963→    'ORDEN 3 · polos del codo y guardia del brazo libre con el signo REAL medido (fórmulas del dueño)');
+   964→  chk(modul.includes('tableHalfLength + 0.22') &&
+   965→      modul.includes('MAX_MUNECA') &&
+   966→      modul.includes('.z < -0.08'),
+   967→    'ORDEN 4 · margen duro 0.22 + alineación de muñeca topada + clamp anti-espalda (localZ ≥ −0.08)');
+   968→  // cuerpo del tick sin allocations (mismo contrato que test_avt1)
+   969→  const iA = c12.indexOf('  _avatarTick(dt) {');
+   970→  const iB = c12.indexOf('  updateAIPaddlePose(mesh, ai, who, dt) {');
+   971→  const cuerpoTick = c12.slice(iA, iB);
+   972→  const newsTick = (cuerpoTick.match(/new (THREE\.)?(Vector3|Quaternion|Matrix4|Euler|Color|Object3D|Group|Mesh)\b/g) || []).length;
+   973→  chk(newsTick === 0, `cuerpo de _avatarTick (con AVT2) SIN «new» de three (${newsTick} hallados)`);
+   974→  chk(a05.includes('src="modules/avatar_ik.js"'),
+   975→    '05a_modules.html carga avatar_ik.js como los motores de MOD90');
+   976→  chk(a05b.includes('globalThis.PP_AVIK'),
+   977→    'shim 05b con aviso suave si el módulo opcional no llegó');
+   978→  chk(bg.includes("'avatar_ik.js'"), 'build_game.py: avatar_ik.js en MODS_FICHEROS (copia a public/modules)');
+   979→  chk(bz.includes("'avatar_ik.js'") && bz.includes('assets/avatares/basico.glb'),
+   980→    'build_zip.py: módulo + GLB en VERSION.txt y en los paquetes');
+   981→  chk(swj.includes("'./modules/avatar_ik.js'"),
+   982→    'sw.js: avatar_ik.js precacheado en la SHELL PWA');
+   983→  chk(modul.slice(0, 800).includes('MOD90'),
+   984→    'módulo del dueño con el sello MOD90 en los 800 primeros bytes (guard del ensamblador)');
+   985→  chk(modul.includes('export const AVATAR_PRESETS') &&
+   986→      modul.includes('export function createSkinnedAvatarSystem') &&
+   987→      modul.includes('stanceBackOffsetM: 0.25') &&
+   988→      modul.includes('maxReach = (lenA + lenB) * 0.975'),
+   989→    'código del dueño íntegro: presets, createSkinnedAvatarSystem, margen 0.25 y clamp 0.975');
+   990→}
+   991→
+   992→/* ── cierre ─────────────────────────────────────────────────────────── */
+   993→console.log(`\n═══ RESULTADO AVT2: ${ok} OK · ${fails} FALLOS ═══`);
+   994→if (fails) {
+   995→  const { writeSync } = await import('node:fs');
+   996→  writeSync(1, `\n═══ RESULTADO AVT2: ${ok} OK · ${fails} FALLOS ═══\n`);
+   997→  process.exit(1);
+   998→}
+   999→process.exit(0);
+  1000→

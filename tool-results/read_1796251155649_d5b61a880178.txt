@@ -1,0 +1,655 @@
+     1→#!/usr/bin/env python3
+     2→# -*- coding: utf-8 -*-
+     3→"""
+     4→deploy_pages.py — Despliegue del juego a GitHub Pages (rama «pages» de CrazyPP).
+     5→
+     6→Uso:
+     7→    python3 scripts/deploy_pages.py              # ensambla sitio + smoke + commit local en refs/heads/pages
+     8→    python3 scripts/deploy_pages.py --no-smoke   # sin prueba Playwright (no recomendado)
+     9→    python3 scripts/deploy_pages.py --push       # + push de la rama pages (requiere GIT_TOKEN en el entorno)
+    10→    python3 scripts/deploy_pages.py --release    # + tag v<version> + GitHub Release con los 4 ZIPs
+    11→    python3 scripts/deploy_pages.py --backup     # + push main:proyecto (respaldo anti-rollback al día)
+    12→
+    13→Flujo de «sucesivos deploys» (tras cada versión con QA verde):
+    14→    GIT_TOKEN=... python3 scripts/deploy_pages.py --push --release --backup
+    15→Cada ejecución añade un commit encadenado a refs/heads/pages (historial de despliegues).
+    16→
+    17→Sitio servido (~126 MB · límite Pages 1 GB · máx 100 MB/fichero):
+    18→    game.html (2 reescrituras ruta absoluta→relativa, contadas y asertadas)
+    19→    championships/ · assets/ · vendor/ · tv.html · robots.txt · logo.svg
+    20→    + index.html (portada generada) + .nojekyll + PAGES-VERSION.txt
+    21→
+    22→Requisito único del dueño (UNA vez): GitHub → CrazyPP → Settings → Pages →
+    23→    «Deploy from a branch» → rama «pages» · carpeta /(root) → Save.
+    24→URL: https://franjavierdavila.github.io/CrazyPP/
+    25→
+    26→Diseño sin riesgo para los servidores vivos (:3000/:81 intactos): el sitio se
+    27→ensambla desde `git archive HEAD` (solo ficheros trackeados, inmune al árbol de
+    28→trabajo) y el commit se crea con plumbing (GIT_INDEX_FILE + hash-object +
+    29→commit-tree) sin tocar jamás el working tree.
+    30→"""
+    31→import asyncio
+    32→import datetime
+    33→import hashlib
+    34→import os
+    35→import re
+    36→import shutil
+    37→import subprocess
+    38→import sys
+    39→import threading
+    40→import glob
+    41→
+    42→REPO = os.environ.get('CPP_RAIZ') or '/home/z/my-project'   # r109-b: el default vuelve al REPO VIVO (el fósil upload/ de la era r127 está eliminado)
+    43→SITE = os.path.join(REPO, 'pages-site')
+    44→OWNER_REPO = 'FranJavierDavila/CrazyPP'
+    45→PAGES_URL = 'https://franjavierdavila.github.io/CrazyPP/'
+    46→PREFIX = '/CrazyPP'
+    47→PORT = 3006
+    48→MAX_FILE = 100_000_000
+    49→SOLO_ZIP = 'crazypp-live-service-SOLO.zip'
+    50→
+    51→SITE_PATHS = ['public/game.html', 'public/championships', 'public/assets',
+    52→              'public/vendor', 'public/tv.html', 'public/robots.txt', 'public/logo.svg',
+    53→              'public/ugc',          # r85: EL TALLER UGC (editor de etapas/campeonatos)
+    54→              'public/telemetria.html',   # r87: PANEL de telemetría (URL estable en Pages)
+    55→              'public/vr_arm.glb',       # r93 · LOS BRAZOS del rival (GLB del dueño)
+    56→              'public/manifest.webmanifest', 'public/sw.js',   # r109 · M3 PWA
+    57→              'public/actualizar.html',  # r98 · PÁGINA NUCLEAR (borra SW+cachés)
+    58→              'public/novedades.html',   # caa50ac · changelog de la serie 3.7 (enlazado desde actualizar.html — sin esto, 404 en vivo)
+    59→              'public/logo-192.png', 'public/logo-512.png', 'public/logo-maskable-512.png']
+    60→
+    61→# (original, sustituto, ocurrencias esperadas) — cualquier desvío ABORTA el despliegue
+    62→REWRITES = [
+    63→    ('src="/vendor/socket.io.min.js"', 'src="vendor/socket.io.min.js"', 1),
+    64→    ('href="/tv.html"', 'href="tv.html"', 1),
+    65→]
+    66→SMOKE_ALLOW_404 = ('/favicon.ico',)      # petición automática del navegador
+    67→SMOKE_ALLOW_PREFIX = ('/socket.io',      # sondeo del cliente incluido en vendor/
+    68→                      '/api/')           # ronda 11: bajo 127.0.0.1 el juego enruta la telemetría al receptor LOCAL (que en el sitio estático no existe — en producción real va al Worker); el beacon de 5 s cae al vacío y se tolera
+    69→
+    70→
+    71→def sh(args, **kw):
+    72→    kw.setdefault('cwd', REPO)   # r126: permite cwd distinto (p. ej. SITE)
+    73→    return subprocess.run(args, check=True, capture_output=True, text=True, **kw)
+    74→
+    75→
+    76→def out(args, **kw):
+    77→    return sh(args, **kw).stdout.strip()
+    78→
+    79→
+    80→def git_dir():
+    81→    """r61 · GIT_DIR real del repo (compatible con .git-dir y con WORKTREE:
+    82→    el reciclaje del sandbox convirtió upload/.git en un PUNTERO de worktree
+    83→    "gitdir: …/.git/worktrees/upload" — rev-parse resuelve el gitdir verdadero
+    84→    en ambos casos)."""
+    85→    try:
+    86→        return out(['git', 'rev-parse', '--absolute-git-dir']) or \
+    87→            os.path.join(REPO, '.git')
+    88→    except Exception:
+    89→        return os.path.join(REPO, '.git')
+    90→
+    91→
+    92→def ensure_excluded():
+    93→    # r61 · con upload/.git como PUNTERO de worktree no hay info/exclude
+    94→    # propio: el exclude era higiene local (que pages-site no aparezca en
+    95→    # el status) — si no se puede escribir, se continúa (el deploy usa
+    96→    # plumbing y jamás toca el índice del worktree).
+    97→    try:
+    98→        exc = os.path.join(git_dir(), 'info', 'exclude')
+    99→        os.makedirs(os.path.dirname(exc), exist_ok=True)
+   100→        with open(exc) as f:
+   101→            cur = f.read()
+   102→        if 'pages-site' not in cur:
+   103→            with open(exc, 'a') as f:
+   104→                f.write('\npages-site\n')
+   105→    except OSError as e:
+   106→        print(f'  · info/exclude no escribible ({e.__class__.__name__}): '
+   107→              'higiene local omitida — el deploy no la necesita')
+   108→
+   109→
+   110→def assemble():
+   111→    if os.path.exists(SITE):
+   112→        shutil.rmtree(SITE)
+   113→    os.makedirs(SITE)
+   114→    cmd = 'git archive HEAD ' + ' '.join(SITE_PATHS) + \
+   115→          ' | tar -x --strip-components=1 -C ' + SITE
+   116→    subprocess.run(cmd, cwd=REPO, shell=True, check=True)
+   117→
+   118→
+   119→def detect_version():
+   120→    html = open(os.path.join(SITE, 'game.html'), encoding='utf-8', errors='replace').read()
+   121→    m = (re.search(r"const\s+VERSION\s*=\s*['\"]([0-9A-Za-z.\-]+)['\"]", html)
+   122→         or re.search(r"__PP_VERSION\s*=\s*['\"]([0-9A-Za-z.\-]+)['\"]", html))
+   123→    if not m:
+   124→        sys.exit('✗ No encuentro window.__PP_VERSION en el game.html ensamblado')
+   125→    return m.group(1)
+   126→
+   127→
+   128→def apply_rewrites():
+   129→    path = os.path.join(SITE, 'game.html')
+   130→    html = open(path, encoding='utf-8').read()
+   131→    for orig, repl, expected in REWRITES:
+   132→        n = html.count(orig)
+   133→        if n != expected:
+   134→            sys.exit(f'✗ Reescritura {orig!r}: esperaba {expected}, hay {n}. '
+   135→                     f'Revisa game.html antes de desplegar.')
+   136→        html = html.replace(orig, repl)
+   137→    # r31 · escritura ATÓMICA (temp + os.replace) — el mount del repo no
+   138→    # honra O_TRUNC (lección r29): la escritura directa del game.html
+   139→    # REESCRITO dejó 2 bytes nulos de cola en el despliegue v3.6.127
+   140→    # (el tar extrae el fichero COMPLETO y la reescritura lo encoge).
+   141→    tmp = path + '.tmp'
+   142→    with open(tmp, 'w', encoding='utf-8') as f:
+   143→        f.write(html)
+   144→    os.replace(tmp, path)
+   145→    # GUARD byte-exacto: el game.html del sitio debe ser EXACTAMENTE el
+   146→    # del repo con las 2 reescrituras — ni un byte de más (los nulos de
+   147→    # cola de una escritura no truncada se detectan aquí y ABORTAN).
+   148→    esperado = open(os.path.join(REPO, 'public', 'game.html'), 'rb').read()
+   149→    for orig, repl, _ in REWRITES:
+   150→        esperado = esperado.replace(orig.encode('utf-8'), repl.encode('utf-8'))
+   151→    real = open(path, 'rb').read()
+   152→    if real != esperado:
+   153→        sys.exit(f'✗ game.html del sitio DIFIERE del esperado '
+   154→                 f'({len(real):,} B vs {len(esperado):,} B). Escritura sin '
+   155→                 f'truncar o corrupción — despliegue abortado.')
+   156→
+   157→
+   158→def sha256(path):
+   159→    h = hashlib.sha256()
+   160→    with open(path, 'rb') as f:
+   161→        for chunk in iter(lambda: f.read(1 << 20), b''):
+   162→            h.update(chunk)
+   163→    return h.hexdigest()
+   164→
+   165→
+   166→LANDING = """<!doctype html>
+   167→<html lang="es"><head>
+   168→<meta charset="utf-8">
+   169→<meta name="viewport" content="width=device-width,initial-scale=1">
+   170→<title>CRAZY PING PONG · @@VERSION@@</title>
+   171→<link rel="icon" href="logo.svg" type="image/svg+xml">
+   172→<style>
+   173→  /* r152 · LA PORTADA CLÁSICA VIVE AQUÍ: desde r151 game.html entra directo
+   174→     al salón, así que la LANDING de la raíz hereda el aspecto de la portada
+   175→     que tenía game.html (logo, palas de idioma, JUGAR EN VR). El idioma se
+   176→     guarda en pp_lang (la MISMA clave que lee c00 al arrancar el juego) y
+   177→     el botón lleva a game.html?vr=1 → un toque cualquiera y estás en VR. */
+   178→  :root { color-scheme: dark; }
+   179→  * { margin:0; padding:0; box-sizing:border-box; }
+   180→  html, body { height:100%; }
+   181→  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#e9edf2;
+   182→    background: radial-gradient(120% 90% at 50% 8%, #0b2050 0%, #071229 52%, #050810 100%);
+   183→    display:flex; align-items:center; justify-content:center; overflow:hidden; }
+   184→  #bg { position:fixed; inset:0; overflow:hidden; pointer-events:none; }
+   185→  .bgblur { position:absolute; inset:-90px;
+   186→    background-image:url("assets/externos/portada.jpg"); background-size:cover;
+   187→    background-position:center 38%;
+   188→    filter:blur(16px) brightness(0.42) saturate(1.25);
+   189→    animation:kenburns 30s ease-in-out infinite alternate; }
+   190→  @keyframes kenburns { from { transform:scale(1.06) translate(-1.2%,-1%); }
+   191→    to { transform:scale(1.22) translate(1.4%,1.6%); } }
+   192→  .rays { position:absolute; top:-30%; height:170%; width:34vw;
+   193→    background:linear-gradient(90deg, transparent 6%, rgba(96,166,255,0.13) 50%, transparent 94%);
+   194→    transform:rotate(14deg); filter:blur(3px);
+   195→    animation:sweep 10s ease-in-out infinite alternate; }
+   196→  .rays.r1 { left:8vw; }
+   197→  .rays.r2 { right:8vw; transform:rotate(-15deg); animation-delay:-4.5s; animation-duration:12s; }
+   198→  @keyframes sweep { from { opacity:0.25; transform:rotate(11deg) translateX(-4vw); }
+   199→    to { opacity:0.8; transform:rotate(17deg) translateX(5vw); } }
+   200→  .bball { position:absolute; border-radius:50%;
+   201→    background:radial-gradient(circle at 34% 30%, #ffffff 0%, #e8ecf2 55%, #b9c2cf 100%);
+   202→    box-shadow:0 0 22px rgba(255,255,255,0.55); animation:flyball linear infinite; }
+   203→  .bball.b1 { width:26px; height:26px; top:62%; animation-duration:9.5s; }
+   204→  .bball.b2 { width:15px; height:15px; top:24%; animation-duration:13s; animation-delay:-6s; opacity:0.85; }
+   205→  .bball.b3 { width:11px; height:11px; top:78%; animation-duration:16s; animation-delay:-3s; opacity:0.6; }
+   206→  @keyframes flyball { 0% { transform:translate(-8vw,6vh); opacity:0; } 8% { opacity:1; }
+   207→    50% { transform:translate(46vw,-9vh); } 92% { opacity:1; }
+   208→    100% { transform:translate(108vw,5vh); opacity:0; } }
+   209→  .star { position:absolute; width:7px; height:7px; border-radius:50%;
+   210→    background:#ffd257; box-shadow:0 0 10px #ffd257;
+   211→    animation:twinkle 3.2s ease-in-out infinite; }
+   212→  .star.s1 { left:12%; top:18%; } .star.s2 { left:85%; top:26%; animation-delay:-1.1s; }
+   213→  .star.s3 { left:22%; top:74%; animation-delay:-2s; } .star.s4 { left:76%; top:70%; animation-delay:-0.6s; }
+   214→  .star.s5 { left:50%; top:12%; animation-delay:-2.6s; } .star.s6 { left:38%; top:86%; animation-delay:-1.7s; }
+   215→  @keyframes twinkle { 0%,100% { opacity:0.15; transform:scale(0.7); }
+   216→    50% { opacity:0.95; transform:scale(1.25); } }
+   217→  main { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center;
+   218→    gap:20px; width:100%; max-width:760px; padding:24px 18px; max-height:100vh; overflow-y:auto; }
+   219→  .hero-wrap { animation:heroFloat 6s ease-in-out infinite; }
+   220→  .hero-wrap img { display:block; width:min(340px, 72vw); height:auto;
+   221→    filter:drop-shadow(0 18px 40px rgba(0,0,0,0.6)); }
+   222→  @keyframes heroFloat { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-10px); } }
+   223→  .padrow { display:flex; gap:26px; }
+   224→  .padbtn { display:flex; flex-direction:column; align-items:center; gap:7px;
+   225→    background:rgba(255,255,255,0.055); border:2px solid rgba(255,255,255,0.16);
+   226→    border-radius:22px; padding:12px 24px 9px; cursor:pointer; color:#e9edf2;
+   227→    font-family:inherit; transition:transform .18s, border-color .18s, box-shadow .18s; }
+   228→  .padbtn img { width:84px; height:84px; object-fit:contain;
+   229→    filter:drop-shadow(0 6px 14px rgba(0,0,0,0.55)); }
+   230→  .padbtn .padlbl { font-size:13px; font-weight:800; letter-spacing:2.2px; color:#9aa7b4; }
+   231→  .padbtn:hover { transform:translateY(-3px); border-color:rgba(255,255,255,0.38); }
+   232→  .padbtn.sel { border-color:#ffd257; box-shadow:0 0 16px rgba(255,210,87,0.22); }
+   233→  .padbtn.sel .padlbl { color:#ffd257; }
+   234→  #vrbtn { background:none; border:none; cursor:pointer; display:block; }
+   235→  #vrbtn img { display:block; width:min(340px, 76vw); height:auto;
+   236→    filter:drop-shadow(0 14px 30px rgba(0,0,0,0.55)); transition:transform .18s; }
+   237→  #vrbtn:hover img { transform:scale(1.06); }
+   238→  #vrbtn:active img { transform:scale(0.97); }
+   239→  #status { font-size:13.5px; color:#8d9aa8; min-height:20px; text-align:center;
+   240→    max-width:720px; line-height:1.5; }
+   241→  .footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
+   242→    gap:8px 10px; font-size:13px; color:#75828f; }
+   243→  .footlink { background:none; border:none; cursor:pointer; font-family:inherit;
+   244→    font-size:13px; color:#8fd3e8; text-decoration:underline dotted; padding:2px 4px; }
+   245→  .dot { opacity:0.5; }
+   246→  #verBadge { font-size:12px; font-weight:700; letter-spacing:.08em; color:#ffd257; }
+   247→  .deploy { font-size:11px; color:#5c6a82; margin-top:2px; }
+   248→  .deploy code { color:#7e8ea8; }
+   249→  @media (max-width:560px) {
+   250→    .padbtn img { width:64px; height:64px; } .padrow { gap:14px; }
+   251→    .hero-wrap img { width:min(260px, 68vw); }
+   252→  }
+   253→</style></head>
+   254→<body>
+   255→<div id="bg">
+   256→  <div class="bgblur"></div>
+   257→  <div class="rays r1"></div>
+   258→  <div class="rays r2"></div>
+   259→  <span class="bball b1"></span><span class="bball b2"></span><span class="bball b3"></span>
+   260→  <span class="star s1"></span><span class="star s2"></span><span class="star s3"></span>
+   261→  <span class="star s4"></span><span class="star s5"></span><span class="star s6"></span>
+   262→</div>
+   263→<main>
+   264→  <div class="hero-wrap"><img src="assets/externos/portada.jpg" alt="CRAZY PING PONG"></div>
+   265→  <div class="padrow">
+   266→    <button class="padbtn" data-lang="es" type="button">
+   267→      <img src="assets/externos/pad_es.png" alt="Español"><span class="padlbl">ESPAÑOL</span>
+   268→    </button>
+   269→    <button class="padbtn" data-lang="en" type="button">
+   270→      <img src="assets/externos/pad_en.png" alt="English"><span class="padlbl">ENGLISH</span>
+   271→    </button>
+   272→  </div>
+   273→  <a id="vrbtn" href="game.html?vr=1" aria-label="Jugar en VR">
+   274→    <img id="playEs" src="assets/externos/jugar_es.png" alt="JUGAR EN VR">
+   275→    <img id="playEn" src="assets/externos/jugar_en.png" alt="PLAY IN VR" style="display:none">
+   276→  </a>
+   277→  <div id="status">Comprobando compatibilidad con WebXR…</div>
+   278→  <div class="footer">
+   279→    <a id="arlink" class="footlink" href="game.html?ar=1" style="display:none">🏠 PASSTHROUGH · tu habitación</a>
+   280→    <span class="dot" id="arDot" style="display:none">·</span>
+   281→    <a class="footlink" href="tv.html" target="_blank" rel="noreferrer">📺 TV en vivo</a>
+   282→    <span class="dot">·</span>
+   283→    <a class="footlink" href="https://ko-fi.com/escala3d" target="_blank" rel="noreferrer">☕ Apoyar en Ko-fi</a>
+   284→    <span class="dot">·</span>
+   285→    <span id="verBadge">V@@VERSION@@</span>
+   286→  </div>
+   287→  <p class="deploy">Desplegado desde la rama <code>pages</code> · @@FECHA@@ · game @@GAME12@@</p>
+   288→</main>
+   289→<script>
+   290→(function () {
+   291→  'use strict';
+   292→  function savedLang() {
+   293→    var l = null;
+   294→    try { l = localStorage.getItem('pp_lang'); } catch (e) { /* */ }
+   295→    if (l === 'es' || l === 'en') return l;
+   296→    var n = String(navigator.language || 'es').toLowerCase();
+   297→    return n.indexOf('en') === 0 ? 'en' : 'es';   // es* → ES · resto → EN (como c00)
+   298→  }
+   299→  var lang = savedLang();
+   300→  var xrOK = false, checked = false;
+   301→  var statusEl = document.getElementById('status');
+   302→  var TXT = {
+   303→    es: { ok: '✅ VR LISTO — ponte el visor y pulsa JUGAR',
+   304→          no: '🖥️ Sin visor: entra igual — el salón ya vive en 2D',
+   305→          sin: '🖥️ Este navegador no soporta WebXR — el juego funciona igual en 2D',
+   306→          chk: 'Comprobando compatibilidad con WebXR…' },
+   307→    en: { ok: '✅ VR READY — put the headset on and press PLAY',
+   308→          no: '🖥️ No headset: come in anyway — the hall already lives in 2D',
+   309→          sin: '🖥️ This browser does not support WebXR — the game works in 2D anyway',
+   310→          chk: 'Checking WebXR support…' }
+   311→  };
+   312→  function paint() {
+   313→    document.querySelectorAll('.padbtn').forEach(function (b) {
+   314→      b.classList.toggle('sel', b.dataset.lang === lang);
+   315→    });
+   316→    document.getElementById('playEs').style.display = lang === 'en' ? 'none' : '';
+   317→    document.getElementById('playEn').style.display = lang === 'en' ? '' : 'none';
+   318→    if (!checked) { statusEl.textContent = TXT[lang].chk; return; }
+   319→    statusEl.textContent = navigator.xr ? (xrOK ? TXT[lang].ok : TXT[lang].no) : TXT[lang].sin;
+   320→  }
+   321→  document.querySelectorAll('.padbtn').forEach(function (b) {
+   322→    b.addEventListener('click', function () {
+   323→      lang = b.dataset.lang;
+   324→      try { localStorage.setItem('pp_lang', lang); } catch (e) { /* */ }
+   325→      paint();
+   326→    });
+   327→  });
+   328→  if (navigator.xr && navigator.xr.isSessionSupported) {
+   329→    navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {
+   330→      xrOK = ok; checked = true; paint();
+   331→    }).catch(function () { checked = true; paint(); });
+   332→    navigator.xr.isSessionSupported('immersive-ar').then(function (ok) {
+   333→      if (ok) {
+   334→        document.getElementById('arlink').style.display = '';
+   335→        document.getElementById('arDot').style.display = '';
+   336→      }
+   337→    }).catch(function () { /* */ });
+   338→  } else {
+   339→    checked = true;
+   340→  }
+   341→  paint();
+   342→})();
+   343→</script>
+   344→</body></html>
+   345→"""
+   346→
+   347→
+   348→def write_extras(version, head, game_sha):
+   349→    with open(os.path.join(SITE, '.nojekyll'), 'w') as f:
+   350→        f.write('')
+   351→    html = (LANDING
+   352→            .replace('@@VERSION@@', version)
+   353→            .replace('@@COMMIT@@', head[:9])
+   354→            .replace('@@REPO@@', OWNER_REPO)
+   355→            .replace('@@FECHA@@', datetime.datetime.now().strftime('%d-%m-%Y %H:%M'))
+   356→            .replace('@@GAME12@@', game_sha[:12]))
+   357→    with open(os.path.join(SITE, 'index.html'), 'w', encoding='utf-8') as f:
+   358→        f.write(html)
+   359→    info = (f'version={version}\n'
+   360→            f'fuente_commit={head}\n'
+   361→            f'game_sha256={game_sha}\n'
+   362→            f'reescrituras={len(REWRITES)}\n'
+   363→            f'fecha={datetime.datetime.now().isoformat(timespec="seconds")}\n'
+   364→            f'url={PAGES_URL}\n')
+   365→    with open(os.path.join(SITE, 'PAGES-VERSION.txt'), 'w') as f:
+   366→        f.write(info)
+   367→
+   368→
+   369→def verify_site():
+   370→    files, total = [], 0
+   371→    for root, _dirs, fs in os.walk(SITE):
+   372→        for f in fs:
+   373→            ap = os.path.join(root, f)
+   374→            sz = os.path.getsize(ap)
+   375→            if sz > MAX_FILE:
+   376→                sys.exit(f'✗ {ap} pesa {sz} B > límite Pages 100 MB/fichero')
+   377→            files.append(os.path.relpath(ap, SITE))
+   378→            total += sz
+   379→    print(f'  · sitio: {len(files)} ficheros · {total/1e6:.1f} MB (límite Pages 1000 MB)')
+   380→    return len(files)
+   381→
+   382→
+   383→async def smoke(version):
+   384→    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+   385→    from playwright.async_api import async_playwright
+   386→
+   387→    class Prefixed(SimpleHTTPRequestHandler):
+   388→        def __init__(self, *a, **k):
+   389→            super().__init__(*a, directory=SITE, **k)
+   390→
+   391→        def translate_path(self, path):
+   392→            if path == PREFIX:
+   393→                path = '/'
+   394→            elif path.startswith(PREFIX + '/'):
+   395→                path = path[len(PREFIX):]
+   396→            return super().translate_path(path)
+   397→
+   398→        def log_message(self, *a):
+   399→            pass
+   400→
+   401→    class QuietServer(ThreadingHTTPServer):
+   402→        def handle_error(self, *a):
+   403→            pass  # el navegador corta transferencias al cerrarse: ruido, no error
+   404→
+   405→    httpd = QuietServer(('127.0.0.1', PORT), Prefixed)
+   406→    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+   407→    origin = f'http://127.0.0.1:{PORT}'
+   408→
+   409→    bad404, failed, perr, nreq = [], [], [], 0
+   410→
+   411→    def on_resp(r):
+   412→        nonlocal nreq
+   413→        if r.url.startswith(origin):
+   414→            nreq += 1
+   415→            if r.status >= 400:
+   416→                p = r.url.split(origin)[1]
+   417→                if not any(p.startswith(a) for a in SMOKE_ALLOW_PREFIX) and \
+   418→                   not any(p == a or p == a + '/' for a in SMOKE_ALLOW_404):
+   419→                    bad404.append((r.status, p))
+   420→
+   421→    def on_fail(r):
+   422→        if r.url.startswith(origin) and r.failure and 'ERR_ABORTED' not in str(r.failure):
+   423→            failed.append((r.url.split(origin)[1], r.failure))
+   424→
+   425→    try:
+   426→        async with async_playwright() as p:
+   427→            browser = await p.chromium.launch(args=[
+   428→                '--enable-unsafe-swiftshader',
+   429→                '--autoplay-policy=no-user-gesture-required',
+   430→            ])
+   431→            page = await browser.new_page(viewport={'width': 1280, 'height': 800})
+   432→            page.on('response', on_resp)
+   433→            page.on('requestfailed', on_fail)
+   434→            page.on('pageerror', lambda e: perr.append(str(e)))
+   435→            await page.goto(f'{origin}{PREFIX}/game.html',
+   436→                            wait_until='domcontentloaded', timeout=60_000)
+   437→            await page.wait_for_timeout(22_000)
+   438→            ver = await page.evaluate('() => window.__PP_VERSION || null')
+   439→            await browser.close()
+   440→    finally:
+   441→        httpd.shutdown()
+   442→
+   443→    print(f'  · smoke prefijo {PREFIX}: {nreq} peticiones al sitio')
+   444→    fails = []
+   445→    if ver != version:
+   446→        fails.append(f'__PP_VERSION={ver!r} (esperaba {version!r})')
+   447→    if bad404:
+   448→        fails.append(f'{len(bad404)} respuestas 4xx/5xx: ' +
+   449→                     '; '.join(f'{s} {u}' for s, u in bad404[:6]))
+   450→    if failed:
+   451→        fails.append(f'{len(failed)} peticiones fallidas: ' +
+   452→                     '; '.join(f'{u} [{r}]' for u, r in failed[:6]))
+   453→    if perr:
+   454→        fails.append(f'{len(perr)} pageerrors: ' + ' | '.join(perr[:3]))
+   455→    if fails:
+   456→        sys.exit('✗ SMOKE DEL PREFIJO FALLÓ:\n    ' + '\n    '.join(fails))
+   457→    print('  ✓ smoke verde: juego arrancado bajo prefijo /CrazyPP/, 0 fallos de red, 0 pageerrors')
+   458→
+   459→
+   460→def commit_pages_branch(version, head, game_sha, nfiles):
+   461→    idx = os.path.join(git_dir(), 'pages-index')
+   462→    if os.path.exists(idx):
+   463→        os.remove(idx)
+   464→    env = dict(os.environ, GIT_INDEX_FILE=idx)
+   465→    sh(['git', 'read-tree', '--empty'], env=env)
+   466→    # r126 · bulk update: un solo `git add` con GIT_INDEX_FILE propio (antes:
+   467→    # hash-object + update-index POR FICHERO = 2 subprocessos por fichero y
+   468→    # timeouts en el mount lento del sandbox). CUIDADO (lección de ESTA ronda,
+   469→    # deploy da84c162a → sitio 404): el índice guarda rutas RELATIVAS A LA
+   470→    # RAÍZ DEL REPO — un `git add .` con cwd=SITE anida todo bajo
+   471→    # «pages-site/». Con --work-tree=SITE las rutas quedan en la RAÍZ del
+   472→    # tree, y core.fileMode=false sella 100644 como el bucle antiguo.
+   473→    sh(['git', '-c', 'core.fileMode=false',
+   474→        '--git-dir', git_dir(), '--work-tree', SITE,
+   475→        'add', '-f', '--all', '--', '.'], env=env, cwd=SITE)
+   476→    tree = out(['git', 'write-tree'], env=env)
+   477→    # r39 · COMMIT HUÉRFANO SIEMPRE (lección del incidente r39): el builder
+   478→    # legacy de Pages clona la rama y el historial ENCADENADO crece con cada
+   479→    # deploy (árboles completos por ronda) — dos builds seguidos marcaron
+   480→    # «Page build failed» hasta que la rama se APLASTÓ a un commit raíz
+   481→    # (1a266cb7, construido en ~2 min). Cada deploy nace RAÍZ: el clon del
+   482→    # builder pesa SIEMPRE lo mismo (solo el árbol del sitio).
+   483→    fecha = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
+   484→    msg = (f'deploy pages: {version} · fuente {head[:9]} · '
+   485→           f'game {game_sha[:12]} (+{len(REWRITES)} reescrituras) · {fecha}')
+   486→    commit = out(['git', 'commit-tree', tree, '-m', msg], env=env)
+   487→    out(['git', 'update-ref', 'refs/heads/pages', commit])
+   488→    listed = int(out(['git', 'ls-tree', '-r', '--name-only', 'refs/heads/pages']).count('\n')) + 1
+   489→    if listed != nfiles:
+   490→        sys.exit(f'✗ la rama pages tiene {listed} ficheros pero el sitio {nfiles}')
+   491→    print(f'  ✓ refs/heads/pages → {commit[:9]} ({nfiles} ficheros · commit huérfano — historia aplastada)')
+   492→
+   493→
+   494→def need_token():
+   495→    t = os.environ.get('GIT_TOKEN', '').strip()
+   496→    if not t:
+   497→        sys.exit('✗ GIT_TOKEN no está en el entorno. Sin escribirlo en fichero alguno: '
+   498→                 'GIT_TOKEN=... python3 scripts/deploy_pages.py --push ...')
+   499→    return t
+   500→
+   501→
+   502→def git_push(refspec, forzar=False):
+   503→    helper = "!f() { echo username=FranJavierDavila; echo password=$GIT_TOKEN; }; f"
+   504→    cmd = ['git', '-c', 'http.postBuffer=524288000',
+   505→           '-c', f'credential.helper={helper}', 'push', 'origin', refspec]
+   506→    if forzar:
+   507→        cmd.insert(cmd.index('push') + 1, '--force')
+   508→    sh(cmd)
+   509→
+   510→
+   511→def do_push():
+   512→    need_token()
+   513→    # r42 · --force DE SERIE (lección r41): cada deploy crea un COMMIT
+   514→    # HUÉRFANO (update-ref a un commit raíz), así que el push es SIEMPRE
+   515→    # non-fast-forward y antes se tenía que forzar a mano.
+   516→    git_push('refs/heads/pages:refs/heads/pages', forzar=True)
+   517→    remote = out(['git', 'ls-remote', 'origin', 'refs/heads/pages'])
+   518→    print(f'  ✓ rama pages en GitHub → {remote.split()[0][:9]}')
+   519→    print(f'    ACTIVA PAGES (una vez): Settings → Pages → Deploy from a branch → pages /(root) → Save')
+   520→    print(f'    URL: {PAGES_URL}')
+   521→
+   522→
+   523→def do_backup():
+   524→    need_token()
+   525→    git_push('main:proyecto')
+   526→    print('  ✓ respaldo anti-rollback al día: main → proyecto')
+   527→
+   528→
+   529→def do_release(version):
+   530→    import requests
+   531→    tok = need_token()
+   532→    H = {'Authorization': f'Bearer {tok}', 'Accept': 'application/vnd.github+json'}
+   533→    zipver = version.replace('.', '').lower()
+   534→    zips = sorted(glob.glob(os.path.join(REPO, 'public', 'descargas', f'crazypp-v{zipver}-*.zip')))
+   535→    solo = os.path.join(REPO, 'public', 'descargas', SOLO_ZIP)
+   536→    if os.path.exists(solo):
+   537→        zips.append(solo)
+   538→    if len(zips) != 4:
+   539→        sys.exit(f'✗ esperaba 4 ZIPs en public/descargas, hay {len(zips)}: ' +
+   540→                 ', '.join(os.path.basename(z) for z in zips))
+   541→    tag = f'v{version}'
+   542→    sh(['git', 'tag', '-f', tag, 'HEAD'])
+   543→    # r112: el tag se re-crea FORZADO aquí arriba (tag -f), así que su push
+   544→    # también debe serlo — la re-release de la MISMA versión (r112 sobre
+   545→    # 3.6.209) rechazaba el push sin --force porque el tag ya existía.
+   546→    git_push(f'refs/tags/{tag}', forzar=True)
+   547→    body = (f'CRAZY PING PONG **{version}**\n\n'
+   548→            f'- **Jugar sin descargar**: {PAGES_URL} (ábrela en el navegador del visor)\n'
+   549→            f'- **ZIPs**: COMPLETO (todo, ~186 MB) · ligera (sin campeonatos, ~58 MB) · '
+   550→            f'CLOUDFLARE (estático puro, ~186 MB) · SOLO (servicio live, 6 KB)\n'
+   551→            f'- QA del release: cuádruple verde + smoke\n')
+   552→    api = f'https://api.github.com/repos/{OWNER_REPO}'
+   553→    r = requests.post(f'{api}/releases', headers=H, timeout=(15, 120), json={
+   554→        'tag_name': tag, 'name': f'CRAZY PING PONG {version}',
+   555→        'body': body, 'draft': False, 'prerelease': False})
+   556→    if r.status_code == 422:
+   557→        r = requests.get(f'{api}/releases/tags/{tag}', headers=H, timeout=(15, 60))
+   558→    r.raise_for_status()
+   559→    rel = r.json()
+   560→    rid = rel['id']
+   561→    have = {a['name']: a for a in requests.get(
+   562→        f'{api}/releases/{rid}/assets?per_page=100', headers=H, timeout=(15, 60)).json()}
+   563→    for zp in zips:
+   564→        name = os.path.basename(zp)
+   565→        size = os.path.getsize(zp)
+   566→        if have.get(name, {}).get('size') == size:
+   567→            print(f'  · asset {name} ya está (mismo tamaño) — omitido')
+   568→            continue
+   569→        # r112: asset con OTRO tamaño (re-release de la misma versión) — la API
+   570→        # rechaza nombres duplicados al subir, y el PAT fine-grained del dueño
+   571→        # NO puede borrar assets (404 en DELETE con Contents:write verificado
+   572→        # r112: PATCH 200 / DELETE 404). Estrategia SIN borrado: el viejo se
+   573→        # RENOMBRA con prefijo ANTIGUO- (queda a la vista, borrable a mano en
+   574→        # la UI) y el nuevo entra con su nombre canónico.
+   575→        if have.get(name, {}).get('size') == size:
+   576→            print(f'  · asset {name} ya está (mismo tamaño) — omitido')
+   577→            continue
+   578→        if name in have:
+   579→            rn = requests.patch(f'{api}/releases/assets/{have[name]["id"]}',
+   580→                                headers=H, timeout=(15, 60),
+   581→                                json={'name': 'ANTIGUO-' + name})
+   582→            rn.raise_for_status()
+   583→            print(f'  · asset viejo renombrado → ANTIGUO-{name}')
+   584→        print(f'  · subiendo {name} ({size/1e6:.1f} MB)…')
+   585→        with open(zp, 'rb') as fh:
+   586→            up = requests.post(f'https://uploads.github.com/repos/{OWNER_REPO}/releases/{rid}/assets?name={name}',
+   587→                               headers={**H, 'Content-Type': 'application/zip'},
+   588→                               data=fh.read(), timeout=(30, 1800))
+   589→        up.raise_for_status()
+   590→    print(f"  ✓ Release: {rel['html_url']}")
+   591→
+   592→
+   593→def main():
+   594→    flags = set(sys.argv[1:])
+   595→    unknown = flags - {'--push', '--release', '--backup', '--no-smoke'}
+   596→    if unknown:
+   597→        sys.exit(f'✗ flags desconocidos: {unknown}')
+   598→    if '--backup' in flags and '--push' not in flags:
+   599→        # r129 · lección propia: --backup empuja main→proyecto (respaldo
+   600→        # anti-rollback) pero NO publica la rama pages — sin --push el
+   601→        # sitio vivo no cambia y el deploy parece hecho sin haberse hecho.
+   602→        print('· aviso r129: --backup sin --push NO publica la rama pages\n'
+   603→              '  (el sitio vivo no cambia; añade --push para publicar).')
+   604→    ensure_excluded()
+   605→    head = out(['git', 'rev-parse', 'HEAD'])
+   606→    print(f'· ensamblando sitio desde HEAD {head[:9]} (git archive, solo trackeados)…')
+   607→    assemble()
+   608→    version = detect_version()
+   609→    print(f'· versión detectada: {version}')
+   610→    # r98 · VERIFICACIÓN DE SELLOS EN EL SITIO ENSAMBLADO: el sitio nace de
+   611→    # `git archive HEAD` (solo TRACKED) — en r97 el bump selló public/sw.js
+   612→    # en disco pero el commit SE OLVIDÓ DE ÉL y producción sirvió el sw.js
+   613→    # de 3.6.188: el SW del dueño nunca cambió, su caché nunca murió y el
+   614→    # juego viejo se sirvió 4 rondas («no cambió nada»). Si el sello del
+   615→    # sw.js o del game.html ensamblados no coincide con la versión detec-
+   616→    # tada, ABORTA antes de publicar nada.
+   617→    sw_sitio = os.path.join(SITE, 'sw.js')
+   618→    juego_sitio = os.path.join(SITE, 'game.html')
+   619→    sello_sw = f'crazypp-v{version}'
+   620→    with open(sw_sitio, encoding='utf-8') as f2:
+   621→        sw_txt = f2.read()
+   622→    with open(juego_sitio, encoding='utf-8') as f2:
+   623→        juego_txt = f2.read()
+   624→    if sello_sw not in sw_txt:
+   625→        sys.exit(f'✗ SELLO DEL SW DESALINEADO: el sw.js ensamblado (de git HEAD) '
+   626→                 f'no lleva {sello_sw!r} — ¿se olvidó `git add public/sw.js`? '
+   627→                 f'ABORTA: no publico un sitio que no puede actualizarse.')
+   628→    if version not in juego_txt:
+   629→        sys.exit(f'✗ SELLO DEL JUEGO DESALINEADO: el game.html ensamblado '
+   630→                 f'no lleva {version!r}.')
+   631→    if not os.path.exists(os.path.join(SITE, 'actualizar.html')):
+   632→        sys.exit('✗ FALTA public/actualizar.html en el sitio ensamblado '
+   633→                 '(¿se olvidó en SITE_PATHS o en el commit?)')
+   634→    print(f'· sellos verificados: sw.js {sello_sw} · game.html {version} · '
+   635→          'actualizar.html presente')
+   636→    apply_rewrites()
+   637→    game_sha = sha256(os.path.join(SITE, 'game.html'))
+   638→    write_extras(version, head, game_sha)
+   639→    nfiles = verify_site()
+   640→    if '--no-smoke' not in flags:
+   641→        print(f'· smoke Playwright bajo prefijo {PREFIX}/ (puerto {PORT}, 22 s)…')
+   642→        asyncio.run(smoke(version))
+   643→    commit_pages_branch(version, head, game_sha, nfiles)
+   644→    if '--push' in flags:
+   645→        do_push()
+   646→    if '--backup' in flags:
+   647→        do_backup()
+   648→    if '--release' in flags:
+   649→        do_release(version)
+   650→    print('· deploy terminado.')
+   651→
+   652→
+   653→if __name__ == '__main__':
+   654→    main()
+   655→

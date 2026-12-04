@@ -1,0 +1,252 @@
+     1→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:215: *  la preferencia del jugador vive en localStorage 'pp_xrhz'
+     2→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:240:  prefLS: 'pp_xrhz',    // clave localStorage de la preferencia del jugador
+     3→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:457: *  deterministas no tocan pp_estilo_v1: sus hashes quedan intactos).
+     4→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:536: *  El toggle «Rivales con estilo visible» (pp_rivstyle_v1) sigue mandando:
+     5→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:560: *  localStorage pp_carrera_v1 (div, done, rec, crowned) — ver c12.
+     6→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:620: * compatibilidad (QA y migración del ajuste antiguo pp_mesaalto). */
+     7→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:1107: *  cargador prueba <img>_<idioma>.png antes que la base (pp_lang) y si
+     8→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:1113:  activo: 'UI_Default',        // pp_uitema puede sustituirlo en vivo
+     9→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:1264:          // 8:1 intacto) con el estado vivo del pp_carrera_v1. Geometría
+    10→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:1538: *    (pp_musicvol / pp_fxvol / pp_arcade_vol) — el estado del usuario
+    11→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:1640: *    día no paga dos veces (guardia pp_desafio_v1 en c12).
+    12→/home/z/my-project/CrazyPP/repo/src/game/core/c02_cfg_escena.js:1966: * Quest 3). id = ISO-2 (pp_perfil.pais valida contra esta tabla). */
+    13→/home/z/my-project/CrazyPP/repo/src/game/07_tail.html:17:  try { state.on = localStorage.getItem('pp_music') !== '0'; } catch (e) { /* */ }
+    14→/home/z/my-project/CrazyPP/repo/src/game/07_tail.html:41:    try { state.on = localStorage.getItem('pp_music') !== '0'; } catch (e) { /* */ }
+    15→/home/z/my-project/CrazyPP/repo/src/game/07_tail.html:51:      try { localStorage.setItem('pp_music', state.on ? '1' : '0'); } catch (err) { /* */ }
+    16→/home/z/my-project/CrazyPP/repo/src/game/07_tail.html:63:      try { state.on = localStorage.getItem('pp_music') !== '0'; } catch (e) { /* */ }
+    17→/home/z/my-project/CrazyPP/repo/src/game/07_tail.html:81:    try { on = String(localStorage.getItem('pp_player_name') || '').trim().toLowerCase() === 'foro3d'; } catch (e) { /* */ }
+    18→/home/z/my-project/CrazyPP/repo/src/game/07_tail.html:118:    if (window.__ppMusic) window.__ppMusic.resume();  // respeta pp_music
+    19→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:195:    try { this.musicOn = localStorage.getItem('pp_music') !== '0'; } catch { /* */ }
+    20→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:206:    // la música del menú (pp_arcade_vol / pp_arcade_mute).
+    21→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:217:      const v = parseFloat(localStorage.getItem('pp_arcade_vol'));
+    22→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:219:      this.arcMute = localStorage.getItem('pp_arcade_mute') === '1';
+    23→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:230:    // la silencia: hallMute persistente (pp_hallmus, sin tocar el volumen)
+    24→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:235:    try { this.hallMute = localStorage.getItem('pp_hallmus') === '1'; } catch { /* */ }
+    25→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:254:      const mv = parseFloat(localStorage.getItem('pp_musicvol'));
+    26→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:256:      const fv = parseFloat(localStorage.getItem('pp_fxvol'));
+    27→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:334:   * Preferencia compartida con el botón 🔊 de la portada (pp_music). */
+    28→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:380:    try { localStorage.setItem('pp_music', this.musicOn ? '1' : '0'); } catch { /* */ }
+    29→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:386:   * Dos canales persistentes (pp_musicvol / pp_fxvol, 0..1) que el menú
+    30→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:396:    try { localStorage.setItem('pp_musicvol', String(v)); } catch { /* */ }
+    31→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:428:    try { localStorage.setItem('pp_fxvol', String(v)); } catch { /* */ }
+    32→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:666:    try { localStorage.setItem('pp_arcade_vol', String(this.arcVol)); } catch { /* */ }
+    33→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:675:    try { localStorage.setItem('pp_arcade_mute', this.arcMute ? '1' : '0'); } catch { /* */ }
+    34→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:697:   * pp_hallmus): silenciado el salón, si el menú quería sonar VUELVE. */
+    35→/home/z/my-project/CrazyPP/repo/src/game/modules/audio_engine.js:826:    try { localStorage.setItem('pp_hallmus', this.hallMute ? '1' : '0'); } catch { /* */ }
+    36→/home/z/my-project/CrazyPP/repo/src/game/modules/net_engine.js:466:      this.setStatus('online', T('opp_connected'));
+    37→/home/z/my-project/CrazyPP/repo/src/game/modules/net_engine.js:1012:        who: srv === 'player' ? T('who_you') : T('opp_rival') }));
+    38→/home/z/my-project/CrazyPP/repo/src/game/core/c13_ui_arranque.js.pre_r83:3389: *  (pp_tut_asked, la escribe onSessionStart) · botón en AJUSTES.
+    39→/home/z/my-project/CrazyPP/repo/src/game/core/c13_ui_arranque.js.pre_r83:5630:      try { localStorage.setItem('pp_tut_done', '1'); } catch (e) { /* */ }
+    40→/home/z/my-project/CrazyPP/repo/src/game/core/c13_ui_arranque.js:1405:     * guardada (persistencia pp_train_barra_v1). Interacción directa,
+    41→/home/z/my-project/CrazyPP/repo/src/game/core/c13_ui_arranque.js:1412:      const _bh = JSON.parse(localStorage.getItem('pp_train_barra_v1') || '{}');
+    42→/home/z/my-project/CrazyPP/repo/src/game/core/c13_ui_arranque.js:1634:      try { localStorage.setItem('pp_train_barra_v1', JSON.stringify({ h: Math.round(barraH * 1000) / 1000 })); } catch (eBS) { /* */ }
+    43→/home/z/my-project/CrazyPP/repo/src/game/core/c13_ui_arranque.js:3749:       *  con el HISTÓRICO global (pp_heat_v1 que alimenta el núcleo al
+    44→/home/z/my-project/CrazyPP/repo/src/game/core/c13_ui_arranque.js:4667: *  (pp_tut_asked, la escribe onSessionStart) · botón en AJUSTES.
+    45→/home/z/my-project/CrazyPP/repo/src/game/core/c13_ui_arranque.js:6954:      try { localStorage.setItem('pp_tut_done', '1'); } catch (e) { /* */ }
+    46→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:330:   *  (registro pp_intro_<id> aún vacío). Las siguientes entradas van
+    47→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:334:    try { return !localStorage.getItem('pp_intro_' + id); } catch (e) { return true; }
+    48→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:459:      if (verIntro) localStorage.setItem('pp_intro_' + id, '1');
+    49→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:509:   *  <base>trophy (locura pp_arcade_trophy, magia pp_champ_magia_trophy)
+    50→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:510:   *  o <base>champ (oeste pp_champ_oeste_champ; plantilla stock). */
+    51→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:543:   *  en 'pp_torneos_historial_v1' la FECHA en que cada uno se ve campeón
+    52→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:551:    const KEY = 'pp_torneos_historial_v1';
+    53→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:721:   *  espacio de campeonatos (prefijo 'pp_champ_') esté o no el módulo
+    54→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:723:   *  claves propias (p.ej. pp_arcade_* de La Locura) y su estado VIVO
+    55→/home/z/my-project/CrazyPP/repo/src/game/core/c11_champloader.js:735:        if (k && String(k).indexOf('pp_champ_') === 0) dead.push(k);
+    56→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:15:   *  · PID anónimo PERSISTENTE (localStorage pp_pid): la identidad mínima
+    57→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:47: *   · PID anónimo PERSISTENTE (localStorage pp_pid): la identidad mínima
+    58→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:83:    // compartido en pp_pid) se 403-eaban en bucle — la 2ª latía sin token
+    59→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:85:    try { this._tok = localStorage.getItem('pp_tok') || ''; } catch { /* */ }
+    60→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:98:      let p = localStorage.getItem('pp_pid');
+    61→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:103:        localStorage.setItem('pp_pid', p);
+    62→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:187:        try { localStorage.setItem('pp_tok', this._tok); } catch { /* */ }
+    63→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:411:  /* ------------------------ AMIGOS (pp_amigos_v1) ---------------------
+    64→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:418:      const a = JSON.parse(localStorage.getItem('pp_amigos_v1') || '[]');
+    65→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:442:      localStorage.setItem('pp_amigos_v1', JSON.stringify(lista));
+    66→/home/z/my-project/CrazyPP/repo/src/game/core/c09c_red_social.js:450:      localStorage.setItem('pp_amigos_v1', JSON.stringify(lista));
+    67→/home/z/my-project/CrazyPP/repo/src/game/core/c06_logros_stats_ia_rival.js:319:   *  al terminar. Sin él, el rótulo clásico opp_label de siempre. */
+    68→/home/z/my-project/CrazyPP/repo/src/game/core/c06_logros_stats_ia_rival.js:375:    // (pp_heat_v1 vía c12). Reset por partido como mStats.
+    69→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:7: *  - Persistencia en localStorage ('pp_lang'). El idioma por defecto es el
+    70→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:13:  const saved = localStorage.getItem('pp_lang');
+    71→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:17:    // NUNCA ha jugado (las huellas pp_tut_asked/pp_seen_v1 intactas delatan
+    72→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:19:    // es* → ES · resto → EN. Queda recordado en pp_lang como si el jugador
+    73→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:21:    const primera = !localStorage.getItem('pp_tut_asked') &&
+    74→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:22:                    !localStorage.getItem('pp_seen_v1');
+    75→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:26:      try { localStorage.setItem('pp_lang', __ppLang); } catch { /* */ }
+    76→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:35:    opp_cpu: 'la CPU',
+    77→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:36:    opp_rival: 'tu rival',
+    78→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:37:    opp_machine: 'la máquina',
+    79→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:38:    opp_wizard: 'WIZARD', // v2.54: rival del Nuevo truco de Magia (Nubes ELIMINADO en v2.56)
+    80→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:39:    opp_clown: 'CLOWN', // v2.86: faltaba — la clave cruda salía en los duelos de La Locura
+    81→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:40:    opp_forajido: 'el FORAJIDO', // v2.86: rival del Campeonato del Salvaje Oeste
+    82→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:211:    opp_connected: 'Rival conectado. ¡A jugar!',
+    83→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:212:    opp_disconnected: 'Rival desconectado',
+    84→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:1364:    opp_cpu: 'the CPU',
+    85→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:1365:    opp_rival: 'your opponent',
+    86→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:1366:    opp_machine: 'the machine',
+    87→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:1367:    opp_wizard: 'WIZARD', // v2.54: New Magic Trick rival (Nubes removed in v2.56)
+    88→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:1368:    opp_clown: 'the CLOWN',
+    89→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:1369:    opp_forajido: 'the OUTLAW',
+    90→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:1523:    opp_connected: 'Opponent connected. Let’s play!',
+    91→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:1524:    opp_disconnected: 'Opponent disconnected',
+    92→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:2666:  try { return String(localStorage.getItem('pp_player_name') || '').trim().slice(0, 12); }
+    93→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:2694: *      las claves de progreso (pp_champ_* de Oeste y Magia, pp_arcade_* de
+    94→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:2702:  try { return String(localStorage.getItem('pp_player_name') || '').trim().toLowerCase() === 'foro3d'; }
+    95→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:2726:          if (s.indexOf('pp_champ_') === 0 || s.indexOf('pp_arcade_') === 0 ||
+    96→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:2727:              s === 'pp_worldrank_cache' || s === 'ppxr_stats_v1') return;
+    97→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:2758: *  (pp_worldrank_cache): sin conexión se sigue mostrando el último ranking
+    98→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:2767:  CACHE: 'pp_worldrank_cache',
+    99→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3312:  try { localStorage.setItem('pp_lang', l); } catch { /* */ }
+   100→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3331: *    persiste en localStorage ('pp_tele') y detiene TODO envío.
+   101→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3332: *  - Cola en localStorage ('pp_tele_q', máx 60) + envío por lotes con
+   102→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3680:    on: true,          // opt-out persistente ('pp_tele')
+   103→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3712:  try { st.on = localStorage.getItem('pp_tele') !== '0'; } catch { /* */ }
+   104→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3723:    const saved = JSON.parse(localStorage.getItem('pp_tele_q') || '[]');
+   105→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3728:    try { localStorage.setItem('pp_tele_q', JSON.stringify(st.q.slice(-MAXQ))); } catch { /* */ }
+   106→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3737:    // anónimo PERSISTENTE del social (pp_pid, 16 hex aleatorios sin valor
+   107→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3738:    // identificativo) y el nombre elegido por el jugador (pp_player_name,
+   108→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js:3743:      try { pid = st.pid = localStorage.getItem('pp_pid') || ''; } catch { pid = ''; }
+   109→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:199:    try { this.hapticsOn = localStorage.getItem('pp_hapt') !== '0'; } catch { this.hapticsOn = true; }
+   110→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:200:    try { this.showTips = localStorage.getItem('pp_tips_v1') !== '0'; } catch { this.showTips = true; }
+   111→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:202:    // DEFECTO; AJUSTES › JUEGO lo silencia (pp_alertas_v1)
+   112→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:203:    try { this.alertasOn = localStorage.getItem('pp_alertas_v1') !== '0'; } catch { this.alertasOn = true; }
+   113→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:213:    try { this.palaMejorada = localStorage.getItem('pp_pala_mejorada_v1') !== '0'; } catch { this.palaMejorada = true; }
+   114→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:532:    // (multiplicadores acotados, sin trampas). Persiste en pp_estilo_v1;
+   115→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:535:      try { return localStorage.getItem('pp_estilo_v1') || 'clasico'; }
+   116→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:539:    // el partido retado); el progreso persiste en pp_carrera_v1. null = el
+   117→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:575:    this.xrPref = 'auto';         // 'auto' | '120' | '72' (pp_xrhz)
+   118→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:610:    this._perfil = this._perfilCarga();   // r156 · MI PERFIL: país/avatar/marco (pp_perfil_v1)
+   119→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:722:    // ajuste fino pp_mesaaltoy si existe y si no del preset antiguo
+   120→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:723:    // pp_mesaalto (migración honesta de la r95).
+   121→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:728:      this.mesaAlto = localStorage.getItem('pp_mesaalto') || 'normal';
+   122→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:729:      this.mesaSkin = localStorage.getItem('pp_mesaskin') || 'azul';
+   123→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:730:      const yLS = parseFloat(localStorage.getItem('pp_mesaaltoy'));
+   124→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:741:    try { this.rivStyleOn = localStorage.getItem('pp_rivstyle_v1') !== '0'; } catch { /* */ }
+   125→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:764:    /* r21 (v3.6.117) · SKIN DE BOLA del dueño: persiste en pp_bolaskin y
+   126→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:768:    try { this.bolaSkin = localStorage.getItem('pp_bolaskin') || 'blanca'; } catch { /* */ }
+   127→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:1470:    this.rules.oppLabel = 'rival';   // v2.27: clave (T('opp_rival'))
+   128→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:1474:    this.audio.announce(T('opp_connected'), true);
+   129→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:1804:    this.rules.message = T('net_ended', { msg: msg || T('opp_disconnected') });
+   130→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:1805:    this.audio.announce(T('opp_disconnected'), true);
+   131→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:1815:      this.rules.message = T('opp_disconnected');
+   132→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:1816:      try { this.audio.announce(T('opp_disconnected'), true); } catch { /* */ }
+   133→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:3349:  /** r185 · AMIGOS (lista local pp_amigos_v1 + estado vivo del pulso):
+   134→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:5399:      const t = localStorage.getItem('pp_uitema');
+   135→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:5418:      const l = String(localStorage.getItem('pp_lang') || 'es').toLowerCase();
+   136→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:5836:   *  del pp_carrera_v1:
+   137→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:7195:   *  viven en 'pp_torneos_historial_v1' (c11.historialTorneos) y se
+   138→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:9991:            if (_nm) localStorage.setItem('pp_player_name', _nm);
+   139→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:9992:            else localStorage.removeItem('pp_player_name');
+   140→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10327:        // v2.78: MÚSICA DE LOS CAMPEONATOS — GLOBAL (mismo canal pp_arcade_vol
+   141→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10388:        try { localStorage.setItem('pp_alertas_v1', this.alertasOn ? '1' : '0'); } catch { /* */ }
+   142→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10443:        try { localStorage.setItem('pp_rivstyle_v1', this.rivStyleOn ? '1' : '0'); } catch { /* */ }
+   143→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10452:        // (clasico → looper → … → relampago). Persiste en pp_estilo_v1,
+   144→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10457:        try { localStorage.setItem('pp_estilo_v1', this.ppEstilo); } catch { /* */ }
+   145→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10582:            try { localStorage.setItem('pp_mesaskin', skin.id); } catch { /* */ }
+   146→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10616:            try { localStorage.setItem('pp_bolaskin', skB.id); } catch { /* */ }
+   147→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10639:                tc.tipo === 'mesa' ? 'pp_mesaskin' : 'pp_bolaskin', def.id);
+   148→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10672:            try { localStorage.setItem('pp_hallvar', hv.id); } catch { /* */ }
+   149→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10731:        try { localStorage.setItem('pp_hapt', this.hapticsOn ? '1' : '0'); } catch { /* */ }
+   150→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10740:        try { localStorage.setItem('pp_tips_v1', this.showTips ? '1' : '0'); } catch { /* */ }
+   151→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10752:        try { localStorage.setItem('pp_pala_mejorada_v1', this.palaMejorada ? '1' : '0'); } catch { /* */ }
+   152→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10794:        try { localStorage.setItem('pp_tele', __PP_TELE.on ? '1' : '0'); } catch { /* */ }
+   153→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:10872:        // persistida en pp_xrhz y aplicada EN VIVO si hay sesión XR
+   154→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11087:   * +25 victoria · +8 derrota) y las compras en pp_compras (JSON
+   155→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11093:      const arr = JSON.parse(localStorage.getItem('pp_compras') || '[]');
+   156→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11103:      const arr = JSON.parse(localStorage.getItem('pp_compras') || '[]');
+   157→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11106:        localStorage.setItem('pp_compras', JSON.stringify(arr));
+   158→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11142:        localStorage.setItem('pp_mesaaltoy', String(+y.toFixed(3)));
+   159→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11143:        localStorage.setItem('pp_mesaalto', mejor.id);
+   160→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11180:    try { id = localStorage.getItem('pp_mesaskin') || 'azul'; } catch { /* */ }
+   161→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11196:    try { return localStorage.getItem('pp_bolaskin') || 'blanca'; } catch { return 'blanca'; }
+   162→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11208:   * LS 'pp_hallvar' + catálogo con candado (_mesaLibre). La crea el
+   163→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11213:    try { return localStorage.getItem('pp_hallvar') || ''; } catch { return ''; }
+   164→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11236:   *    (pp_hallmus) — la cancha lo respeta por construcción (canal hall).
+   165→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11386:  /** pp_perfil_v1 — patrón del proyecto: try/catch + ids contra catálogo
+   166→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11390:      const raw = JSON.parse(localStorage.getItem('pp_perfil_v1') || '{}');
+   167→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11402:      localStorage.setItem('pp_perfil_v1', JSON.stringify({
+   168→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11447:   *  (lock logro: / elo:) o por COMPRA (pp_compras tipo:id, _comprar). */
+   169→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11828:      try { hallAct = localStorage.getItem('pp_hallvar') || 'anfitrion'; }
+   170→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11920:      try { _altoIdD = localStorage.getItem('pp_mesaalto') || 'normal'; } catch { /* */ }
+   171→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:11923:      try { _pidD = (localStorage.getItem('pp_pid') || '').slice(0, 8); } catch { /* */ }
+   172→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12051:   * pp_hallmus, glyph repintado al vuelo. ================================= */
+   173→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12125:      const raw = JSON.parse(localStorage.getItem('pp_poderes_v1') || '[]');
+   174→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12137:          localStorage.setItem('pp_poderes_v1', JSON.stringify(lista));
+   175→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12157:          localStorage.setItem('pp_poderes_v1', JSON.stringify(lista));
+   176→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12176:      localStorage.setItem('pp_poderes_v1', JSON.stringify(tengo));
+   177→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12509:    try { st = JSON.parse(localStorage.getItem('pp_retos_v1') || 'null'); } catch (e) { st = null; }
+   178→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12516:    try { localStorage.setItem('pp_retos_v1', JSON.stringify(st)); } catch (e) { /* */ }
+   179→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12598:   *       del manifest (mismo toggle pp_rivstyle_v1 que el canal r95).
+   180→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12628:   *  progreso vive en pp_carrera_v1 {div, done, rec, crowned}: vencer a
+   181→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12636:    try { st = JSON.parse(localStorage.getItem('pp_carrera_v1') || 'null'); } catch { st = null; }
+   182→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12645:    try { localStorage.setItem('pp_carrera_v1', JSON.stringify(st)); } catch { /* */ }
+   183→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12757:   *  Progreso en pp_desafio_v1: racha de días completados, mejor racha,
+   184→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12774:    try { st = JSON.parse(localStorage.getItem('pp_desafio_v1') || 'null'); } catch (e) { st = null; }
+   185→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12783:    try { localStorage.setItem('pp_desafio_v1', JSON.stringify(st)); } catch (e) { /* */ }
+   186→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12897:      'pp_arcade_rank', 'pp_arcade_wins', 'pp_arcade_streak',
+   187→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12898:      'pp_arcade_powers', 'pp_arcade_stage', 'pp_arcade_trophy',
+   188→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12899:      'pp_worldrank_cache',   // v2.67: caché local del ranking mundial
+   189→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12900:      'pp_seen_v1',           // v2.68: consejos de 1ª sesión → vuelven a mostrarse
+   190→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12901:      'pp_carrera_v1',        // M5b (r115): progreso de la escalera de carrera
+   191→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:12902:      'pp_desafio_v1',        // r194 (FASE 194): racha e historial del RETO DEL DÍA
+   192→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:13081:    // (pp_tut_done) ni ha respondido a la oferta (pp_tut_asked), el menú
+   193→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:13086:      _tutFirst = !localStorage.getItem('pp_tut_done') &&
+   194→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:13087:                  !localStorage.getItem('pp_tut_asked');
+   195→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:13088:      if (_tutFirst) localStorage.setItem('pp_tut_asked', '1');
+   196→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:13114:    // en la vida del casco (pp_hauto_v1); nunca en online (la mesa la
+   197→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:13118:      if (!localStorage.getItem('pp_hauto_v1') &&
+   198→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:13204:      try { seen = localStorage.getItem('pp_seen_v1') === '1'; } catch { /* */ }
+   199→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:13714:   *  · Conmutador «Pala Mejorada» (AJUSTES, pp_pala_mejorada_v1): apagado
+   200→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:14049:      if (!localStorage.getItem('pp_mega_norm_hint')) {
+   201→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:14050:        localStorage.setItem('pp_mega_norm_hint', '1');
+   202→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:21680:          try { localStorage.setItem('pp_seen_v1', '1'); } catch { /* */ }
+   203→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:23656:   * academia; tres saques legales y se marca vista (pp_srv_v1) para
+   204→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:23664:    try { visto = localStorage.getItem('pp_srv_v1') === '1'; } catch (eS0) { /* */ }
+   205→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:23716:   *  localStorage (pp_srv_v1) y no vuelve jamás. */
+   206→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:23728:      try { localStorage.setItem('pp_srv_v1', '1'); } catch { /* */ }
+   207→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:23735:   *  preset cómodo 0,70 (persistente). Guardia pp_hauto_v1: UNA vez. */
+   208→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:23755:      try { localStorage.setItem('pp_hauto_v1', m.length ? '1' : '0'); } catch (eH4) { /* */ }
+   209→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:24341:  /** r97 · HISTÓRICO global del mapa (pp_heat_v1) — lo lee la tarjeta del
+   210→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:24347:      const acc = JSON.parse(localStorage.getItem('pp_heat_v1') || '[]');
+   211→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:24426:            // el HISTÓRICO persistente (pp_heat_v1 — tarjeta del entrenamiento).
+   212→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:24436:                    const acc = JSON.parse(localStorage.getItem('pp_heat_v1') || '[]');
+   213→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:24439:                    localStorage.setItem('pp_heat_v1', JSON.stringify(acc));
+   214→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:24540:                who: it.server === 'player' ? T('who_you') : T(this.net.online ? 'opp_rival' : 'opp_machine'),
+   215→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js:26622: *  semana, rotan cada lunes), progreso persistente (pp_retos_v1) y
+   216→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:136:    try { this.hapticsOn = localStorage.getItem('pp_hapt') !== '0'; } catch { this.hapticsOn = true; }
+   217→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:137:    try { this.showTips = localStorage.getItem('pp_tips_v1') !== '0'; } catch { this.showTips = true; }
+   218→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:146:    try { this.palaMejorada = localStorage.getItem('pp_pala_mejorada_v1') !== '0'; } catch { this.palaMejorada = true; }
+   219→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:840:    this.rules.oppLabel = 'rival';   // v2.27: clave (T('opp_rival'))
+   220→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:844:    this.audio.announce(T('opp_connected'), true);
+   221→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:952:    this.rules.message = T('net_ended', { msg: msg || T('opp_disconnected') });
+   222→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:953:    this.audio.announce(T('opp_disconnected'), true);
+   223→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3081:            if (_nm) localStorage.setItem('pp_player_name', _nm);
+   224→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3082:            else localStorage.removeItem('pp_player_name');
+   225→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3168:        // v2.78: MÚSICA DE LOS CAMPEONATOS — GLOBAL (mismo canal pp_arcade_vol
+   226→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3236:        try { localStorage.setItem('pp_hapt', this.hapticsOn ? '1' : '0'); } catch { /* */ }
+   227→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3245:        try { localStorage.setItem('pp_tips_v1', this.showTips ? '1' : '0'); } catch { /* */ }
+   228→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3257:        try { localStorage.setItem('pp_pala_mejorada_v1', this.palaMejorada ? '1' : '0'); } catch { /* */ }
+   229→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3299:        try { localStorage.setItem('pp_tele', __PP_TELE.on ? '1' : '0'); } catch { /* */ }
+   230→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3441:      'pp_arcade_rank', 'pp_arcade_wins', 'pp_arcade_streak',
+   231→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3442:      'pp_arcade_powers', 'pp_arcade_stage', 'pp_arcade_trophy',
+   232→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3443:      'pp_worldrank_cache',   // v2.67: caché local del ranking mundial
+   233→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3444:      'pp_seen_v1',           // v2.68: consejos de 1ª sesión → vuelven a mostrarse
+   234→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3511:    // (pp_tut_done) ni ha respondido a la oferta (pp_tut_asked), el menú
+   235→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3516:      _tutFirst = !localStorage.getItem('pp_tut_done') &&
+   236→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3517:                  !localStorage.getItem('pp_tut_asked');
+   237→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3518:      if (_tutFirst) localStorage.setItem('pp_tut_asked', '1');
+   238→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3600:      try { seen = localStorage.getItem('pp_seen_v1') === '1'; } catch { /* */ }
+   239→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:3923:   *  · Conmutador «Pala Mejorada» (AJUSTES, pp_pala_mejorada_v1): apagado
+   240→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:4138:      if (!localStorage.getItem('pp_mega_norm_hint')) {
+   241→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:4139:        localStorage.setItem('pp_mega_norm_hint', '1');
+   242→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:7901:          try { localStorage.setItem('pp_seen_v1', '1'); } catch { /* */ }
+   243→/home/z/my-project/CrazyPP/repo/src/game/core/c12_pingponggame.js.pre_r83:9316:                who: it.server === 'player' ? T('who_you') : T(this.net.online ? 'opp_rival' : 'opp_machine'),
+   244→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js.pre_r83:7: *  - Persistencia en localStorage ('pp_lang'). El idioma por defecto es el
+   245→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js.pre_r83:13:  const saved = localStorage.getItem('pp_lang');
+   246→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js.pre_r83:21:    opp_cpu: 'la CPU',
+   247→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js.pre_r83:22:    opp_rival: 'tu rival',
+   248→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js.pre_r83:23:    opp_machine: 'la máquina',
+   249→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js.pre_r83:24:    opp_wizard: 'WIZARD', // v2.54: rival del Nuevo truco de Magia (Nubes ELIMINADO en v2.56)
+   250→/home/z/my-project/CrazyPP/repo/src/game/core/c00_pre_three.js.pre_r83:25:    opp_clown: 'CLOWN', // v2.86: faltaba — la clave cruda salía en los duelos de La Locura
+   251→
+   252→[Showing results with pagination = limit: 250]

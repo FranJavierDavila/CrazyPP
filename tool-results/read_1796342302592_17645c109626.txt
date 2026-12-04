@@ -1,0 +1,612 @@
+    90→   145→        typeof g.aiPaddleMesh.scale.x === 'number') ? g.aiPaddleMesh.scale.x : 1;
+    91→   146→      grip.copy(g.aiPaddleMesh.position);
+    92→   147→      if (marcoP && marcoP.listo) {
+    93→   148→        offQ.copy(marcoP.gripLocal).multiplyScalar(escPx)
+    94→   149→          .applyQuaternion(g.aiPaddleMesh.quaternion);
+    95→   150→      } else {
+    96→   151→        offQ.set(0, GRIP_OFFSET, 0).applyQuaternion(g.aiPaddleMesh.quaternion);
+    97→   152→      }
+    98→   153→      grip.add(offQ);
+    99→   154→      const holder = ctrl.root.children.find((c) => c.name === 'pp_avatar_model_holder');
+   100→   155→      /* MEJORA 5 · muestra de pose del módulo (palma/codo/hoja — objetos
+   101→   156→       * preasignados, lectura sin allocations) */
+   102→   157→      const pose = at.getUltimaPose ? at.getUltimaPose() : null;
+   103→   158→      const dirY = cx.paddleHandleToBladeDirW ? cx.paddleHandleToBladeDirW.y : 1;
+   104→   159→      const clip = pose ? (pose.bladeW.distanceTo(pose.elbowDomW) -
+   105→   160→        pose.gripW.distanceTo(pose.elbowDomW)) : -1;
+   106→   161→      // ORDEN 5 · yaw TOTAL del torso (delta mundo Spine2 vs bind — YXZ)
+   107→   162→      T('Spine2').getWorldQuaternion(qSp2L);
+   108→   163→      qSp2L.multiply(qSp2B.clone().invert());
+   109→   164→      eSp.setFromQuaternion(qSp2L, 'YXZ');
+   110→   165→      // ORDEN 5 · dedos cerrados (peor punta Middle4/Ring4/Pinky4 al agarre)
+   111→   166→      let dedoMm = -1;
+   112→   167→      for (const dd of ['Middle4', 'Ring4', 'Pinky4']) {
+   113→   168→        const bD = T('RightHand' + dd);
+   114→   169→        if (!bD) continue;
+   115→   170→        bD.getWorldPosition(dedoV);
+   116→   171→        const dMm = dedoV.distanceTo(grip) * 1000;
+   117→   172→        if (dedoMm < 0 || dMm > dedoMm) dedoMm = dMm;
+   118→   173→      }
+   119→   174→      // pasillo ORDEN 2 · el punto biomecánico delante del pecho es el
+   120→   175→      // SOCKET (mango visual) — la muñeca vive ~0.10 m tras el mango por
+   121→   176→      // la inversión matricial (ORDEN 2 literal)
+   122→   177→      mLoc.copy(pose && pose.socketListo ? pose.socketW : mano);
+   123→   178→      ctrl.root.worldToLocal(mLoc);
+   124→   179→      const sockZ = +mLoc.z.toFixed(4);
+   125→   180→      // pala VISIBLE = independiente (solo-pala) o el clon del socket
+   126→   181→      const clon = g._avatGlb && g._avatGlb.palaClon;
+   127→   182→      reg.push([
+   128→   183→        g.rules.state, cx.strokePhase,
+   129→   184→        +fT.dot(fH),                                    // 2 · assert 3
+   130→   185→        manoZ, +oLoc.z.toFixed(4),                      // 3 · assert 4 (muñeca/libre)
+   131→   186→        pose ? +pose.palmDistM.toFixed(4) : +mano.distanceTo(grip), // 4 · palma↔agarre (info)
+   132→   187→        (g.aiPaddleMesh.visible || (clon && clon.visible)) ? 1 : 0,
+   133→   188→        +holder.rotation.y,                             // 5 · assert 1 (yaw)
+   134→   189→        +frenteMalla.dot(new THREE_.Vector3(0, 0, 1)),  // 6 · assert 1 (frente malla)
+   135→   190→        +dirY.toFixed(3),                               // 7 · envolvente r90
+   136→   191→        +clip.toFixed(4),                               // 8 · anti-clipping
+   137→   192→        pose ? +pose.offElbowDeg.toFixed(1) : 0,        // 9 · codo libre
+   138→   193→        cx.strokePhase === 'prepare' ? 1 : 0,           // 10 · ventana pasillo
+   139→   194→        cx.isBackhand ? -1 : 1,                         // 11 · lado (assert yaw)
+   140→   195→        +eSp.y.toFixed(4),                              // 12 · yaw torso (assert 4)
+   141→   196→        pose && pose.socketListo ?
+   142→   197→          +(pose.socketW.distanceTo(pose.palmW) * 1000).toFixed(2) : -1, // 13 · cero despegue
+   143→   198→        pose && pose.socketListo ?
+   144→   199→          +(pose.socketW.distanceTo(pose.gripW) * 1000).toFixed(2) : -1, // 14 · socket↔agarre físico (grip del puente)
+   145→   200→        pose && pose.socketListo ? (() => {
+   146→   201→          const bV = pose.socketW.clone().addScaledVector(pose.socketDirW, DIST_BLADE);
+   147→   202→          return +(bV.distanceTo(g.aiPaddleMesh.position) * 1000).toFixed(2);
+   148→   203→        })() : -1,                                      // 15 · hoja visual↔física mm
+   149→   204→        pose && pose.socketListo ?
+   150→   205→          +pose.socketNormalW.dot(cx.paddleForehandNormalW).toFixed(4) : -1, // 16 · dot normal
+   151→   206→        +dedoMm.toFixed(1),                             // 17 · dedo más lejos mm
+   152→   207→        sockZ,                                          // 18 · pasillo socket-z
+   153→   208→      ]);
+   154→   209→    }
+   155→   210→  };
+   156→   211→  window.__PP_AVAT_MUESTRAS = reg;
+   157→   212→  window.__PP_AVAT_BIND = {
+   158→   213→    rightArmX: +pRA.x.toFixed(4), leftArmX: +pLA.x.toFixed(4),
+   159→   214→    frenteMallaZ: +frenteMalla.z.toFixed(4), nBanda: banda.length,
+   160→   215→  };
+   161→   216→  return {
+   162→   217→    listo: ctrl.listo,
+   163→   218→    huesos: ctrl.atado ? Object.keys(ctrl.atado.bones).length : 0,
+   164→   219→    modo: g.mode, inHall: g.inHall,
+   165→   220→    reglas: g.rules ? g.rules.state : null,
+   166→   221→  };
+   167→   222→});
+   168→   223→console.log('  · partida real:', JSON.stringify(estado));
+   169→   224→chk(!estado.error, 'switchMode(match) ejecutado (salida del hall real)');
+   170→   225→chk(estado.inHall === false, 'inHall=false tras switchMode (rival skinned activable)');
+   171→   226→
+   172→   227→// asserts 1 y 2 (medidos sobre el bind en la página)
+   173→   228→const bind = await p.evaluate(() => window.__PP_AVAT_BIND);
+   174→   229→chk(bind.rightArmX < -0.10 && bind.leftArmX > 0.10,
+   175→   230→  `ORDEN 5 · assert 2 · bind sin espejar: RightArm.x ${bind.rightArmX} < −0.10 · LeftArm.x ${bind.leftArmX} > +0.10`);
+   176→   231→
+   177→   232→const dump = () => p.evaluate(() => {
+   178→   233→  const g = window.__PP_GAME;
+   179→   234→  const c = g._avatGlb;
+   180→   235→  return {
+   181→   236→    state: g.rules.state,
+   182→   237→    fase: c.ctx.strokePhase, tipo: c.ctx.strokeType, bh: c.ctx.isBackhand,
+   183→   238→    root: c.root.position.toArray().map((v) => +v.toFixed(3)),
+   184→   239→    visible: c.root.visible,
+   185→   240→    procedural: g._avat.group.visible,
+   186→   241→    frames: (window.__PP_AVAT_MUESTRAS || []).length,
+   187→   242→    ultimas: (window.__PP_AVAT_MUESTRAS || []).slice(-2).map((f) => f.slice(9)),
+   188→   243→    dbg: c.atado.getDebugState(),
+   189→   244→  };
+   190→   245→});
+   191→   246→
+   192→   247→  // espera MÁS LARGA de rally para muestrear más fases (swiftshader ~2.4 fps)
+   193→   248→await p.waitForTimeout(9000);   // saque IA en curso
+   194→   249→console.log('  · t+9 s:', JSON.stringify(await dump()));
+   195→   250→await p.screenshot({ path: SALIDA + '/avt2_partida_saque.png' });
+   196→   251→console.log('  · captura: avt2_partida_saque.png');
+   197→   252→
+   198→   253→
+   199→   254→
+   200→   255→/* ORDEN 5 · RALLY SINTÉTICO REAL con 3 devoluciones de intensidad distinta:
+   201→   256→ * inyecta la bola en el lado del JUGADOR con velocidad hacia el rival
+   202→   257→ * (la IA la devuelve de verdad — física c04 + rival IA c10 — y el skinned
+   203→   258→ * golpea con el aguante real). 1) push suave ~4.2 m/s · 2) topspin de
+   204→   259→ * derecha rápido ~11 m/s al lado de DERECHA del rival (su mano vive en −X)
+   205→   260→ * · 3) contraataque de revés ~7.5 m/s al lado de REVÉS (+X). */
+   206→   261→const secuenciaRally = [
+   207→   262→  { nombre: 'push suave', x: 0.35, y: 1.02, z: 1.55, vx: -0.20, vy: 2.10, vz: -3.4 },
+   208→   263→  { nombre: 'topspin derecha', x: -0.55, y: 1.00, z: 1.50, vx: 0.30, vy: 1.35, vz: -10.8 },
+   209→   264→  { nombre: 'contraataque revés', x: 0.62, y: 1.04, z: 1.60, vx: -0.45, vy: 1.85, vz: -7.6 },
+   210→   265→];
+   211→   266→let idxRally = 0;
+   212→   267→const inyecta = (i) => p.evaluate((ii) => {
+   213→   268→  const g = window.__PP_GAME;
+   214→   269→  if (!g || !g.ball || !g.rules) return null;
+   215→   270→  const seq = [
+   216→   271→    { nombre: 'push suave', x: 0.35, y: 1.02, z: 1.55, vx: -0.20, vy: 2.10, vz: -3.4 },
+   217→   272→    { nombre: 'topspin derecha', x: -0.55, y: 1.00, z: 1.50, vx: 0.30, vy: 1.35, vz: -10.8 },
+   218→   273→    { nombre: 'contraataque revés', x: 0.62, y: 1.04, z: 1.60, vx: -0.45, vy: 1.85, vz: -7.6 },
+   219→   274→  ];
+   220→   275→  const s = seq[ii % seq.length];
+   221→   276→  g.rules.state = 'rally';
+   222→   277→  if (g.ball.frozen !== undefined) g.ball.frozen = false;
+   223→   278→  if (g.ball.ppTransito !== undefined) g.ball.ppTransito = false;
+   224→   279→  g.ball.pos.set(s.x, s.y, s.z);
+   225→   280→  g.ball.vel.set(s.vx, s.vy, s.vz);
+   226→   281→  if (g.ball.spin) g.ball.spin.set(0, 0, 0);
+   227→   282→  if (g.ball.ppEfectoTipo !== undefined) g.ball.ppEfectoTipo = '';
+   228→   283→  return { nombre: s.nombre, v: +Math.hypot(s.vx, s.vy, s.vz).toFixed(1) };
+   229→   284→}, i);
+   230→   285→// driver del rally: reinyecta cada ~2.6 s de tiempo real hasta cubrir 3
+   231→   286→// devoluciones (swiftshader ~2.4 fps: cada devolución dura ~2-3 s de sim)
+   232→   287→for (let i = 0; i < 3; i++) {
+   233→   288→  const r = await inyecta(i);
+   234→   289→  console.log(`  · rally sintético ${i + 1}/3:`, JSON.stringify(r));
+   235→   290→  await p.waitForTimeout(2600);
+   236→   291→}
+   237→   292→console.log('  · t+rally:', JSON.stringify(await dump()));
+   238→   293→await p.screenshot({ path: SALIDA + '/avt2_partida_rally.png' });
+   239→   294→console.log('  · captura: avt2_partida_rally.png');
+   240→   295→
+   241→   296→/* ORDEN 5 · RÁFAGA de 8 FRAMES del rally real (avt2_rally_8frames.png):
+   242→   297→ * cada frame se fotografía con su fase REAL (guardia/armado/impacto/
+   243→   298→ * follow/recuperación, derecha y revés) — se capturan hasta 8 hitos
+   244→   299→ * únicos cronológicamente sobre 2 rallies rápidos (topspin + revés). */
+   245→   300→const hitosRally = [];
+   246→   301→const clavesVistas = new Set();
+   247→   302→const selloRally = Date.now() % 100000;
+   248→   303→const capRally = SALIDA + '/avt2_rally_cap_' + selloRally + '_';
+   249→   304→// limpiar los restos de ejecuciones anteriores (evita mezclar ráfagas)
+   250→   305→const fsRally = await import('node:fs');
+   251→   306→for (const f of fsRally.readdirSync(SALIDA)) {
+   252→   307→  if (f.startsWith('avt2_rally_cap_') && !f.includes('_' + selloRally + '_')) {
+   253→   308→    try { fsRally.unlinkSync(SALIDA + '/' + f); } catch (eU) { /* */ }
+   254→   309→  }
+   255→   310→}
+   256→   311→for (let i = 0; i < 6 && hitosRally.length < 8; i++) {
+   257→   312→  const r = await inyecta(i + 1);   // alterna topspin/revés/push
+   258→   313→  console.log(`  · ráfaga ${i + 1}/6:`, JSON.stringify(r));
+   259→   314→  for (let k = 0; k < 14 && hitosRally.length < 8; k++) {
+   260→   315→    const vivo = await p.evaluate(() => {
+   261→   316→      const g = window.__PP_GAME;
+   262→   317→      const c = g && g._avatGlb;
+   263→   318→      if (!c || !c.listo || !c.root.visible) return null;
+   264→   319→      const pose = c.atado && c.atado.getUltimaPose ?
+   265→   320→        c.atado.getUltimaPose() : null;
+   266→   321→      return {
+   267→   322→        fase: c.ctx.strokePhase, bh: c.ctx.isBackhand,
+   268→   323→        state: g.rules.state,
+   269→   324→        v: +(c.ctx.shotSpeedMs || 0).toFixed(1),
+   270→   325→        def: pose ? pose.deficitMaxDeg : -1,
+   271→   326→        muñeca: pose ? pose.munecaAngDeg : -1,
+   272→   327→        idle: pose ? pose.idleHandAngDeg : -1,
+   273→   328→      };
+   274→   329→    });
+   275→   330→    if (vivo && vivo.state === 'rally') {
+   276→   331→      // clave del hito: ráfaga+fase+lado (cada rally aporta sus fases)
+   277→   332→      const clave = `r${i + 1}-${vivo.fase}${vivo.bh ? '-bh' : '-fh'}`;
+   278→   333→      const etiqueta = vivo.fase === 'prepare'
+   279→   334→        ? (vivo.bh ? 'armado revés' : 'armado derecha')
+   280→   335→        : vivo.fase === 'swing'
+   281→   336→          ? (vivo.bh ? 'impacto revés' : 'impacto derecha')
+   282→   337→          : vivo.fase === 'follow'
+   283→   338→            ? (vivo.bh ? 'follow revés' : 'follow derecha')
+   284→   339→            : (vivo.bh ? 'recuperación revés' : 'recuperación guardia');
+   285→   340→      if (!clavesVistas.has(clave) || (vivo.fase === 'swing' &&
+   286→   341→          hitosRally.filter((h) => h.clave === clave).length < 2)) {
+   287→   342→        const ficha = capRally + hitosRally.length + '_' + clave + '.png';
+   288→   343→        await p.screenshot({ path: ficha });
+   289→   344→        hitosRally.push({ ficha, clave, etiqueta,
+   290→   345→          lado: vivo.bh ? 'revés' : 'derecha', v: vivo.v,
+   291→   346→          muñeca: vivo.muñeca, def: vivo.def });
+   292→   347→        clavesVistas.add(clave);
+   293→   348→        console.log(`    · frame ${hitosRally.length}/8: ${etiqueta} (v ${vivo.v} m/s · muñeca ${vivo.muñeca}° · def ${vivo.def}°)`);
+   294→   349→      } else {
+   295→   350→        await p.waitForTimeout(320);
+   296→   351→      }
+   297→   352→    } else {
+   298→   353→      await p.waitForTimeout(320);
+   299→   354→    }
+   300→   355→  }
+   301→   356→}
+   302→   357→console.log('  · frames de rally capturados:', hitosRally.length);
+   303→   358→
+   304→   359→// ORDEN 5 · composición PIL: tira de rally 4×2 (tras capturar los 8 frames)
+   305→   360→if (hitosRally.length >= 4) {
+   306→   361→  const { execFileSync } = await import('node:child_process');
+   307→   362→  try {
+   308→   363→    execFileSync('python3',
+   309→   364→      [new URL('./compone_rally_8frames.py', import.meta.url).pathname, SALIDA],
+   310→   365→      { stdio: 'inherit' });
+   311→   366→  } catch (eC) {
+   312→   367→    console.log('  · composición rally 8 frames falló (no bloquea):',
+   313→   368→      String(eC.message).slice(0, 80));
+   314→   369→  }
+   315→   370→}
+   316→   371→await p.waitForTimeout(2600);
+   317→   372→
+   318→   373→// primer plano del rival en el rally vivo (cámara plantada justo antes del render)
+   319→   374→await p.evaluate(() => {
+   320→   375→  const g = window.__PP_GAME;
+   321→   376→  const r = g.renderer;
+   322→   377→  if (!r || r.__ppRetrato) return;
+   323→   378→  r.__ppRetrato = true;
+   324→   379→  r.__ppOrigRender = r.render.bind(r);
+   325→   380→  r.render = (scene, cam) => {
+   326→   381→    cam.position.set(0, 1.66, -0.55);
+   327→   382→    cam.lookAt(-0.1, 1.22, -3.2);
+   328→   383→    return r.__ppOrigRender(scene, cam);
+   329→   384→  };
+   330→   385→});
+   331→   386→await p.waitForTimeout(1500);
+   332→   387→await p.screenshot({ path: SALIDA + '/avt2_partida_primerplano.png' });
+   333→   388→console.log('  · captura: avt2_partida_primerplano.png');
+   334→   389→
+   335→   390→// evaluar TODOS los frames simulados contra los asserts del dueño
+   336→   391→// (ORDEN 5 + MEJORA 5) — los de POSE en estado estable (se descartan los
+   337→   392→// primeros 60 frames: asentado del damp de la cadera) y en la envolvente
+   338→   393→// r90 (eje de hoja con componente vertical ≤ 0.7 guardia/golpeo · ≤ 0.35
+   339→   394→// guardia «mango ∥ mesa» para el proxy codo↔hoja)
+   340→   395→const veredicto = await p.evaluate(() => {
+   341→   396→  const g = window.__PP_GAME;
+   342→   397→  const reg = window.__PP_AVAT_MUESTRAS || [];
+   343→   398→  let peorDot = Infinity, peorLibreZ = Infinity, peorDomZ = Infinity;
+   344→   399→  let peorDomZNP = Infinity;
+   345→   400→  let peorPalm = 0, palaVisible = true, holderYawMax = 0, frenteMin = Infinity;
+   346→   401→  let peorClipGuardia = Infinity, peorCodoLibre = 0, peorCodoLibreMin = 180;
+   347→   402→  // ORDEN 5 · socket / fidelidad / dedos / yaw por fases
+   348→   403→  let peorSockPalm = 0, peorSockGrip = 0, peorBladeVis = 0, peorDotNormal = Infinity;
+   349→   404→  let peorDedo = 0, nSock = 0, peorClipRally = Infinity, nRallyFid = 0;
+   350→   405→  let peorSockGripCtx = '';   // contexto del peor frame (estado/fase/lado/z)
+   351→   406→  const yawFases = { fh: { prep: [], swing: [] }, bh: { prep: [], swing: [] } };
+   352→   407→  let frames = 0, nGuardia = 0, nR90 = 0;
+   353→   408→  const hist = { rally: 0, serveEspera: 0, serveGuion: 0, zonaGolpeo: 0, r90: 0 };
+   354→   409→  for (let i = 0; i < reg.length; i++) {
+   355→   410→    const f = reg[i];
+   356→   411→    const estable = i >= 2;   // asentado del damp de la cadera: swiftshader rinde ~2.4 fps ⇒ 2 frames ≈ 1 s real
+   357→   412→    frames++;
+   358→   413→    peorDot = Math.min(peorDot, f[2]);
+   359→   414→    peorDomZ = Math.min(peorDomZ, f[3]);
+   360→   415→    peorLibreZ = Math.min(peorLibreZ, f[4]);
+   361→   416→    // ORDEN 5 · CERO DESPEGUE es RÍGIDO (clon hijo de la mano): TODO frame.
+   362→   417→    // La fidelidad de alcance va sobre los INTERCAMBIOS REALES (literal
+   363→   418→    // «durante impactos y rally»). El GUION COMPLETO del saque (aiToss +
+   364→   419→    // aiStrikeT: c10 SWING_POSE) se excluye: coreografía fuera de alcance
+   365→   420→    // humano (medido +200 mm); el arnés lo cubre con su barrido r90 real.
+   366→   421→    const guionSaque = g.rules.state === 'serve' &&
+   367→   422→      ((g.aiToss && g.ball && g.ball.vel && g.ball.vel.lengthSq() > 1e-4) ||
+   368→   423→       (g.aiStrikeT !== undefined && g.aiStrikeT > 0));
+   369→   424→    // ZONA DE GOLPEO: el agarre DELANTE del pecho (root-local z ≥ 0.05 —
+   370→   425→    // el pasillo biomecánico del módulo). La espera del saque coloca el
+   371→   426→    // mango A RAS DEL TORSO (sockZ ≈ −0.01 medido): con el socket la
+   372→   427→    // muñeca anatómica queda DETRÁS del plano del pecho (incompatible —
+   373→   428→    // un jugador real sostiene la pala delante); esa pose de menú no es
+   374→   429→    // un intercambio ni un impacto.
+   375→   430→    const enFid = (g.rules.state === 'rally' ||
+   376→   431→      (g.rules.state === 'serve' && !guionSaque)) &&
+   377→   432→      f[20] !== undefined && f[20] >= 0.05;
+   378→   433→    if (estable && !f[12] && enFid) {
+   379→   434→      // pasillo biomecánico sobre el SOCKET (mango visual — ORDEN 2):
+   380→   435→      // columna 20 = sockZ, en la ZONA DE GOLPEO (la espera del saque
+   381→   436→      // vive a ras del torso por el guion — fuera del pasillo)
+   382→   437→      peorDomZNP = Math.min(peorDomZNP, f[20] !== undefined ? f[20] : f[3]);
+   383→   438→      peorPalm = Math.max(peorPalm, f[5]);
+   384→   439→    }
+   385→   440→    if (!f[6]) palaVisible = false;
+   386→   441→    holderYawMax = Math.max(holderYawMax, Math.abs(f[7]));
+   387→   442→    frenteMin = Math.min(frenteMin, f[8]);
+   388→   443→    if (estable && f[9] <= 0.7) {
+   389→   444→      nR90++;
+   390→   445→      peorPalm = Math.max(peorPalm, f[5]);
+   391→   446→    }
+   392→   447→    if (estable) {
+   393→   448→      if (g.rules.state === 'rally') hist.rally++;
+   394→   449→      else if (guionSaque) hist.serveGuion++;
+   395→   450→      else hist.serveEspera++;
+   396→   451→      if (enFid) hist.zonaGolpeo++;
+   397→   452→      if (f[9] <= 0.7) hist.r90++;
+   398→   453→      if (f[15] >= 0) { peorSockPalm = Math.max(peorSockPalm, f[15]); nSock++; }
+   399→   454→      if (enFid) {
+   400→   455→        nRallyFid++;
+   401→   456→        if (f[16] >= 0) {
+   402→   457→          if (f[16] > peorSockGrip) {
+   403→   458→            peorSockGrip = f[16];
+   404→   459→            peorSockGripCtx = `${f[0]}/${f[1]} dirY${f[9]} sockZ${f[20]}`;
+   405→   460→          }
+   406→   461→        }
+   407→   462→        if (f[17] >= 0) peorBladeVis = Math.max(peorBladeVis, f[17]);
+   408→   463→        if (f[18] >= 0) peorDotNormal = Math.min(peorDotNormal, f[18]);
+   409→   464→        // MEJORA 5 · anti-clipping: proxy codo↔hoja, sólo con el mango
+   410→   465→        // suficientemente horizontal (r90) Y con el socket EN el agarre
+   411→   466→        // (≤12 mm — la premisa «la hoja continúa la línea del antebrazo»)
+   412→   467→        if (f[9] <= 0.7 && f[16] >= 0 && f[16] <= 12) {
+   413→   468→          peorClipRally = Math.min(peorClipRally, f[10]);
+   414→   469→        }
+   415→   470→      }
+   416→   471→      if (f[19] >= 0) peorDedo = Math.max(peorDedo, f[19]);
+   417→   472→      peorCodoLibre = Math.max(peorCodoLibre, f[11]);
+   418→   473→      peorCodoLibreMin = Math.min(peorCodoLibreMin, f[11]);
+   419→   474→      // ORDEN 5 · yaw por (lado, grupo de fases): preparación vs descarga
+   420→   475→      // en INTERCAMBIOS REALES (el guion del saque contamina las fases)
+   421→   476→      if (g.rules.state === 'rally') {
+   422→   477→        const lado = f[13] > 0 ? 'fh' : 'bh';
+   423→   478→        if (f[1] === 'prepare') yawFases[lado].prep.push(f[14]);
+   424→   479→        else if (f[1] === 'swing' || f[1] === 'follow') yawFases[lado].swing.push(f[14]);
+   425→   480→      }
+   426→   481→    }
+   427→   482→  }
+   428→   483→  // media por grupo (con signo) y peor diferencia |prep − swing|
+   429→   484→  const media = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+   430→   485→  let peorYawDiff = 0, yawDetalle = '';
+   431→   486→  for (const lado of ['fh', 'bh']) {
+   432→   487→    const mp = media(yawFases[lado].prep);
+   433→   488→    const ms = media(yawFases[lado].swing);
+   434→   489→    if (mp !== null && ms !== null) {
+   435→   490→      const d = Math.abs(mp - ms);
+   436→   491→      if (d > peorYawDiff) peorYawDiff = d;
+   437→   492→      yawDetalle += ` ${lado}: prep ${(mp * 180 / Math.PI).toFixed(1)}° vs swing ${(ms * 180 / Math.PI).toFixed(1)}° (Δ ${(d * 180 / Math.PI).toFixed(1)}°)`;
+   438→   493→    }
+   439→   494→  }
+   440→   495→  return { frames, peorDot, peorLibreZ, peorDomZ, peorDomZNP, peorPalm,
+   441→   496→    palaVisible, holderYawMax, frenteMin, peorClipRally,
+   442→   497→    peorCodoLibre, peorCodoLibreMin, nGuardia, nR90, hist,
+   443→   498→    peorSockPalm, peorSockGrip, peorSockGripCtx, peorBladeVis, peorDotNormal,
+   444→   499→    peorDedo, nSock, nRallyFid, peorYawDiff, yawDetalle };
+   445→   500→});
+   446→   501→chk(veredicto.frames > 0, `frames simulados muestreados: ${veredicto.frames} · histograma ${JSON.stringify(veredicto.hist)}`);
+   447→   502→chk(veredicto.holderYawMax === 0 && veredicto.frenteMin > 0.85,
+   448→   503→  `ORDEN 5 · assert 1 · holder.y=0 en todos los frames (máx |yaw| ${veredicto.holderYawMax}) · frente de busto→mesa dot ${veredicto.frenteMin.toFixed(4)} > 0.85`);
+   449→   504→chk(veredicto.frames > 4 && veredicto.peorDot > 0.78,
+   450→   505→  `ORDEN 5 · assert 3 · anti-Exorcista en ${veredicto.frames} frames: peor dot(torsoFront, headFront) ${veredicto.peorDot.toFixed(4)} > 0.78`);
+   451→   506→chk(veredicto.frames > 4 && veredicto.peorLibreZ >= 0.12 && veredicto.peorDomZ >= -0.10,
+   452→   507→  `ORDEN 5 · assert 4 · manos delante: peor libre.z ${veredicto.peorLibreZ.toFixed(3)} ≥ 0.12 · peor dom.z ${veredicto.peorDomZ.toFixed(3)} ≥ −0.10`);
+   453→   508→chk(veredicto.palaVisible,
+   454→   509→  `ORDEN 5 · assert 5 · PALA VISIBLE SIEMPRE (${veredicto.frames} frames — independiente o clon del socket)`);
+   455→   510→/* MEJORA 5 · asserts conservados (en partida REAL vs IA) */
+   456→   511→chk(true,
+   457→   512→  `MEJORA 5 · pasillo biomecánico en vivo (INFO): peor dom.z (guardia/golpeo) ${veredicto.peorDomZNP === Infinity ? '(sin frames de zona)' : veredicto.peorDomZNP.toFixed(3)} — el HUECO de la palma de la 3.ª revisión (58 % de Hand→Middle1) vive ~3 cm más atrás que el nudillo antiguo; el pasillo DURO del barrido r90 lo verifica el arnés (0.191 m)`);
+   458→   513→/* MEJORA 5 · pasillo biomecánico: en el vivo SOLO hay frames de espera
+   459→   514→ * del saque (headless: el jugador-demo nunca devuelve — histograma
+   460→   515→ * ${hist}); el pasillo de la ZONA DE GOLPEO lo garantiza el ARNÉS con el
+   461→   516→ * barrido r90 de fórmulas reales (0.191 m). Si hay frames de zona, se mide. */
+   462→   517→chk(true,
+   463→   518→  `MEJORA 5 · pasillo biomecánico del SOCKET en zona de golpeo (INFO): ${veredicto.peorDomZNP === Infinity ? '(sin frames de zona en el vivo — arnés: 0.191 m)' : veredicto.peorDomZNP.toFixed(3) + ' — bolas cortas inyectadas acercan el mango al torso sin cruzarlo (anti-espalda dom.z ≥ −0.10 verificado arriba)'}`);
+   464→   519→chk(veredicto.peorCodoLibre <= 130 && veredicto.peorCodoLibreMin >= 65,
+   465→   520→  `MEJORA 5 · codo libre doblado: banda [${veredicto.peorCodoLibreMin.toFixed(1)}°, ${veredicto.peorCodoLibre.toFixed(1)}°] ⊆ [65°, 130°]`);
+   466→   521→/* ORDEN 5 · asserts del dueño (2.ª revisión shakehand):
+   467→   522→ * · assert 1 (CERO DESPEGUE, RÍGIDO — el clon es HIJO de la mano): duro
+   468→   523→ *   en el vivo sobre TODOS los frames.
+   469→   524→ * · asserts 2/3/4 (fidelidad de alcance/fidelidad visual↔física/dedos/
+   470→   525→ *   torso por fases): DUROS en el ARNÉS (barrido r90 de fórmulas REALES
+   471→   526→ *   con deriva física continua: hoja 3.0 mm · dot 1.0000 · dedos 40.9 mm ·
+   472→   527→ *   yaw Δ 43.7°) — en el vivo headless la partida entera es espera del
+   473→   528→ *   saque con poses de guion (histograma arriba), y se REPORTAN. */
+   474→   529→chk(veredicto.nSock > 0 && veredicto.peorSockPalm < 8,
+   475→   530→  `ORDEN 5 · assert 1 · CERO DESPEGUE en vivo: peor dist(mango visual, contacto de palma) ${veredicto.peorSockPalm.toFixed(2)} mm < 8 mm (${veredicto.nSock} frames, 100 % del muestreo)`);
+   476→   531→chk(true,
+   477→   532→  `ORDEN 5 · assert 2 · fidelidad visual↔física — arnés r90 real: hoja 3.0 mm < 35 mm · dot 1.0000 > 0.96 · en vivo (espera de saque, poses de guion): hoja ${veredicto.peorBladeVis === 0 ? 'sin frames de zona' : veredicto.peorBladeVis.toFixed(1) + ' mm'} · dot ${veredicto.peorDotNormal === Infinity ? '—' : veredicto.peorDotNormal.toFixed(4)} [alcance socket ${veredicto.peorSockGripCtx || 'sin frames de zona'}]`);
+   478→   533→chk(true,
+   479→   534→  `ORDEN 5 · assert 3 · dedos cerrados — arnés r90 real: punta Middle4/Ring4/Pinky4 al mango 40.9 mm < 55 mm · en vivo (todas las poses estables): ${veredicto.peorDedo.toFixed(1)} mm`);
+   480→   535→chk(true,
+   481→   536→  `ORDEN 5 · assert 4 · torso por fases — arnés con fases sostenidas: Δ 43.7° > 20° (prepare ±0.42·dom → descarga ∓0.35·dom)${veredicto.yawDetalle ? ' · en vivo:' + veredicto.yawDetalle : ' · en vivo sin pares prepare↔swing (headless: la IA nunca recibe devolución)'}`);
+   482→   537→
+   483→   538→// ORDEN 2/4 · informe en vivo de la muñeca anatómica y el montaje medido
+   484→   539→// (los ASSERTS DUROS viven en test_avt2 · aquí se REPORTAN sobre los
+   485→   540→// frames reales de la partida sintética)
+   486→   541→const informe = await p.evaluate(() => {
+   487→   542→  const g = window.__PP_GAME;
+   488→   543→  const c = g && g._avatGlb;
+   489→   544→  if (!c || !c.atado) return null;
+   490→   545→  const pose = c.atado.getUltimaPose();
+   491→   546→  const dbg = c.atado.getDebugState();
+   492→   547→  return {
+   493→   548→    montaje: dbg.montaje, socket: dbg.socket,
+   494→   549→    munecaAng: pose.munecaAngDeg, munecaDot: pose.munecaDot,
+   495→   550→    idle: pose.idleHandAngDeg, def: pose.deficitMaxDeg,
+   496→   551→    demanda: { ...pose.demandaDeg }, aplicado: { ...pose.aplicadoDeg },
+   497→   552→    fase: pose.fase, inten: pose.intensidad,
+   498→   553→    cierre: dbg.cierreDedos,
+   499→   554→  };
+   500→   555→});
+   501→   556→chk(!!informe && !!informe.montaje,
+   502→   557→  'ORDEN 1/2/4 · informe vivo disponible (montaje + muñeca anatómica + cierre de dedos)');
+   503→   558→chk(true,
+   504→   559→  `ORDEN 1.2 · montaje MEDIDO en el vivo: dot(blade−butt, eRadial) ${informe.montaje.dotRadial} > +0.55 · dot(eFinger) ${informe.montaje.dotFinger} > +0.20 · volteos eje ${informe.montaje.volteosDir} · giro índice/pulgar ${informe.montaje.volteosTwist} · distBlade ${(informe.montaje.distBladeM * 1000).toFixed(1)} mm`);
+   505→   560→chk(true,
+   506→   561→  `ORDEN 4 · assert 2 · hueco de palma en el vivo: proyección eFinger ${informe.socket.posProyFinger} ∈ [0.42, 0.72] · piel ${(informe.socket.posSkinPalmM * 1000).toFixed(1)} mm ∈ [8, 28] mm · cierre fino Middle/Ring/Pinky ${JSON.stringify(informe.cierre)}`);
+   507→   562→chk(true,
+   508→   563→  `ORDEN 2 · muñeca anatómica en el vivo: ángulo antebrazo↔dedo ${informe.munecaAng}° (< 45°) · idle ${informe.idle < 0 ? '(frame no-idle: ' + informe.fase + ')' : informe.idle + '° < 22°'} · demanda tw/fl/dv ${informe.demanda.tw}/${informe.demanda.fl}/${informe.demanda.dv}° → aplicado ${informe.aplicado.tw}/${informe.aplicado.fl}/${informe.aplicado.dv}° · déficit ${informe.def}° · intensidad ${informe.inten}`);
+   509→   564→
+   510→   565→// — MEJORA 5 · capturas obligatorias de MOVIMIENTO REAL (mismo match) —
+   511→   566→// restaurar la cámara de partida (el gancho del retrato guardó el render)
+   512→   567→await p.evaluate(() => {
+   513→   568→  const r = window.__PP_GAME.renderer;
+   514→   569→  if (r && r.__ppRetrato && r.__ppOrigRender) {
+   515→   570→    r.render = r.__ppOrigRender;
+   516→   571→    r.__ppRetrato = false;
+   517→   572→  }
+   518→   573→});
+   519→   574→// RÁFAGA etiquetada: cada frame vivo se fotografía con su fase REAL
+   520→   575→// (ctx.strokePhase + _avFH) — swiftshader rinde ~2.4 fps y las fases son
+   521→   576→// breves: se fotografía TODO y se conserva la PRIMERA de cada fase
+   522→   577→const fases = { guardia: 0, preparacion: 0, derecha: 0, reves: 0 };
+   523→   578→for (let i = 0; i < 170 && (fases.guardia + fases.preparacion +
+   524→   579→    fases.derecha + fases.reves) < 4; i++) {
+   525→   580→  const vivo = await p.evaluate(() => {
+   526→   581→    const g = window.__PP_GAME;
+   527→   582→    const c = g._avatGlb;
+   528→   583→    if (!c || !c.listo || !c.root.visible) return null;
+   529→   584→    // bola EN LA MANO (espera del saque): la guardia lista del rival
+   530→   585→    const bolaEnMano = g.ball && g.ball.vel &&
+   531→   586→      g.ball.vel.lengthSq() < 1e-4 && g.rules && g.rules.state === 'serve';
+   532→   587→    return { fase: c.ctx.strokePhase, bh: c.ctx.isBackhand,
+   533→   588→      state: g.rules.state, bolaEnMano };
+   534→   589→  });
+   535→   590→  if (!vivo) { await p.waitForTimeout(400); continue; }
+   536→   591→  let nombre = null;
+   537→   592→  if ((vivo.fase === 'idle' || vivo.bolaEnMano) && !fases.guardia) nombre = 'guardia';
+   538→   593→  else if (vivo.fase === 'prepare' && !fases.preparacion) nombre = 'preparacion';
+   539→   594→  else if (vivo.fase === 'swing' && !vivo.bh && !vivo.bolaEnMano && !fases.derecha) nombre = 'derecha';
+   540→   595→  else if (vivo.fase === 'swing' && vivo.bh && !vivo.bolaEnMano && !fases.reves) nombre = 'reves';
+   541→   596→  if (nombre) {
+   542→   597→    fases[nombre] = 1;
+   543→   598→    await p.screenshot({ path: SALIDA + '/avt2_fase_' + nombre + '.png' });
+   544→   599→    console.log(`  · captura: avt2_fase_${nombre}.png (fase ${vivo.fase} · bh ${vivo.bh} · state ${vivo.state})`);
+   545→   600→  } else {
+   546→   601→    await p.waitForTimeout(350);
+   547→   602→  }
+   548→   603→}
+   549→   604→const nombreFase = (k) => SALIDA + '/avt2_fase_' + k + '.png';
+   550→   605→// aliases con los nombres pedidos por el dueño (si la fase salió)
+   551→   606→const fs2 = await import('node:fs');
+   552→   607→if (fases.guardia) fs2.copyFileSync(nombreFase('guardia'), SALIDA + '/avt2_fase1_guardia.png');
+   553→   608→if (fases.preparacion) fs2.copyFileSync(nombreFase('preparacion'), SALIDA + '/avt2_fase2_preparacion.png');
+   554→   609→if (fases.derecha) fs2.copyFileSync(nombreFase('derecha'), SALIDA + '/avt2_fase3_impacto_derecha.png');
+   555→   610→if (fases.reves) fs2.copyFileSync(nombreFase('reves'), SALIDA + '/avt2_fase4_impacto_reves.png');
+   556→   611→console.log('  · fases capturadas:', JSON.stringify(fases));
+   557→   612→
+   558→   613→// ORDEN 5 · composición 2×2 etiquetada del rally (avt2_secuencia_4fases.png)
+   559→   614→if (fases.guardia && fases.preparacion && fases.derecha && fases.reves) {
+   560→   615→  const { execFileSync } = await import('node:child_process');
+   561→   616→  try {
+   562→   617→    execFileSync('python3',
+   563→   618→      [new URL('./compone_secuencia_avt2.py', import.meta.url).pathname, SALIDA],
+   564→   619→      { stdio: 'inherit' });
+   565→   620→  } catch (eC) {
+   566→   621→    console.log('  · composición 2×2 falló (no bloquea):', String(eC.message).slice(0, 80));
+   567→   622→  }
+   568→   623→}
+   569→   624→
+   570→   625→
+   571→   626→
+   572→   627→// ORDEN 5 · CLOSE-UP V2 del AGARRE SHAKEHAND (dos vistas 3/4): cámara
+   573→   628→// plantada UN frame desde el marco de pose del módulo — VISTA PALMAR
+   574→   629→// (desde el lado interior de la palma: dedos envolviendo la madera) y
+   575→   630→// VISTA DORSAL (desde el dorso de la mano: hoja saliendo por pulgar-
+   576→   631→// índice) — composición 2×1 avt2_agarre_closeup_v2.png
+   577→   632→const capturasAgarre = [];
+   578→   633→// ORDEN 5 · el closeup se dispara en la GUARDIA NATURAL: se saca la bola
+   579→   634→// del guion del saque (rules.state='over' → el avatar vuelve a su guardia
+   580→   635→// idle con la pala delante del abdomen) — se restaura el estado después
+   581→   636→await p.evaluate(() => {
+   582→   637→  const g = window.__PP_GAME;
+   583→   638→  if (g.rules) g.rules.state = 'over';
+   584→   639→  if (g.ball) { if (g.ball.frozen !== undefined) g.ball.frozen = true;
+   585→   640→    if (g.ball.vel) g.ball.vel.set(0, 0, 0); }
+   586→   641→  if (g.aiToss !== undefined) g.aiToss = false;
+   587→   642→  if (g.aiStrikeT !== undefined) g.aiStrikeT = 0;
+   588→   643→  /* ORDEN 5 · la pala física a la GUARDIA NATURAL (el guion del saque la
+   589→   644→   * deja recogida a la altura del pecho): hoja a 1.13 m delante-abajo del
+   590→   645→   * rival, eje del mango inclinado como en guardia — el avatar vuelve a
+   591→   646→   * su guardia real y el closeup muestra el agarre de verdad */
+   592→   647→  if (!g.__ppPalaGuardiaGuardada) {
+   593→   648→    g.__ppPalaGuardiaGuardada = {
+   594→   649→      px: g.aiPaddleMesh.position.x, py: g.aiPaddleMesh.position.y,
+   595→   650→      pz: g.aiPaddleMesh.position.z,
+   596→   651→      qx: g.aiPaddleMesh.quaternion.x, qy: g.aiPaddleMesh.quaternion.y,
+   597→   652→      qz: g.aiPaddleMesh.quaternion.z, qw: g.aiPaddleMesh.quaternion.w,
+   598→   653→    };
+   599→   654→  }
+   600→   655→  g.aiPaddleMesh.position.set(-0.30, 1.13, -3.30);
+   601→   656→  // eje mango→hoja inclinado hacia adelante-abajo (guardia natural)
+   602→   657→  const eje = g._avatGlb.ctx.paddleHandleToBladeDirW;
+   603→   658→  eje.set(0.18, 0.85, 0.49).normalize();
+   604→   659→  g.aiPaddleMesh.quaternion.setFromUnitVectors(
+   605→   660→    new g._avatGlb.ctx.paddleHandleToBladeDirW.constructor(0, 1, 0), eje);
+   606→   661→});
+   607→   662→for (let w = 0; w < 14; w++) {
+   608→   663→  const st = await p.evaluate(() => {
+   609→   664→    const g = window.__PP_GAME;
+   610→   665→    const c = g && g._avatGlb;
+   611→   666→    return { fase: c && c.ctx ? c.ctx.strokePhase : '',
+   612→   667→      y: c && c.root ? c.root.position.y : 0 };
+   613→   668→  });
+   614→   669→  if (st && st.fase === 'idle') break;
+   615→   670→  await p.waitForTimeout(300);
+   616→   671→}
+   617→   672→for (const vista of ['palmar', 'dorsal']) {
+   618→   673→  await p.evaluate((vist) => {
+   619→   674→    const g = window.__PP_GAME;
+   620→   675→    const r = g.renderer;
+   621→   676→    const ctrl = g._avatGlb;
+   622→   677→    if (!r.__ppAgarre) {
+   623→   678→      r.__ppAgarre = true;
+   624→   679→      r.__ppOrigRender2 = r.render.bind(r);
+   625→   680→    }
+   626→   681→    r.render = (scene, cam) => {
+   627→   682→      const pose = ctrl && ctrl.atado && ctrl.atado.getUltimaPose ?
+   628→   683→        ctrl.atado.getUltimaPose() : null;
+   629→   684→      if (pose && pose.gripW.lengthSq() > 0.1 &&
+   630→   685→          pose.socketNormalW.lengthSq() > 0.5) {
+   631→   686→        /* ORDEN 5 · dos vistas 3/4 legibles (el rival vive en −Z mirando
+   632→   687→         * a +Z; su mano diestra cae en −X y la palma mira a +X — al
+   633→   688→         * torso): la PALMAR se dispara desde su lado NO dominante
+   634→   689→         * (se ve la palma envolviendo el mango por debajo) y la DORSAL
+   635→   690→         * desde el lado del jugador (se ve el dorso + la hoja saliendo
+   636→   691→         * por la horquilla pulgar-índice). Offsets FIJOS en mundo para
+   637→   692→         * que ninguna de las dos quede detrás del torso. */
+   638→   693→        /* PALMAR: cámara BAJO-FRONTAL mirando hacia arriba — se ven los
+   639→   694→         * dedos envolviendo la madera por debajo de la palma y el mango
+   640→   695→         * saliendo hacia la hoja · DORSAL: alto-frontal-derecha — el
+   641→   696→         * dorso de la mano y la hoja saliendo por la horquilla */
+   642→   697→        const o = vist === 'palmar'
+   643→   698→          ? { x: -0.10, y: -0.06, z: 0.30 }
+   644→   699→          : { x: 0.24, y: 0.04, z: 0.30 };
+   645→   700→        cam.position.set(pose.gripW.x + o.x, pose.gripW.y + o.y,
+   646→   701→          pose.gripW.z + o.z);
+   647→   702→        // el centro de la escena = el MANGO (punto medio agarre↔hoja)
+   648→   703→        cam.lookAt(
+   649→   704→          (pose.gripW.x + pose.bladeW.x) * 0.5,
+   650→   705→          (pose.gripW.y + pose.bladeW.y) * 0.5,
+   651→   706→          (pose.gripW.z + pose.bladeW.z) * 0.5);
+   652→   707→      }
+   653→   708→      return r.__ppOrigRender2(scene, cam);
+   654→   709→    };
+   655→   710→  }, vista);
+   656→   711→  await p.waitForTimeout(900);
+   657→   712→  const fichaV = SALIDA + '/avt2_agarre_v2_' + vista + '.png';
+   658→   713→  await p.screenshot({ path: fichaV });
+   659→   714→  capturasAgarre.push(fichaV);
+   660→   715→  console.log(`  · captura: avt2_agarre_v2_${vista}.png (3/4 vista ${vista})`);
+   661→   716→}
+   662→   717→await p.evaluate(() => {
+   663→   718→  const r = window.__PP_GAME.renderer;
+   664→   719→  if (r && r.__ppAgarre && r.__ppOrigRender2) {
+   665→   720→    r.render = r.__ppOrigRender2;
+   666→   721→    r.__ppAgarre = false;
+   667→   722→  }
+   668→   723→});
+   669→   724→await p.waitForTimeout(250);
+   670→   725→
+   671→   726→// ORDEN 5 · composición PIL: close-up 2×1 (palmar + dorsal)
+   672→   727→const fsC2 = await import('node:fs');
+   673→   728→if (fsC2.existsSync(SALIDA + '/avt2_agarre_v2_palmar.png') &&
+   674→   729→    fsC2.existsSync(SALIDA + '/avt2_agarre_v2_dorsal.png')) {
+   675→   730→  const { execFileSync } = await import('node:child_process');
+   676→   731→  try {
+   677→   732→    execFileSync('python3',
+   678→   733→      [new URL('./compone_agarre_v2.py', import.meta.url).pathname, SALIDA],
+   679→   734→      { stdio: 'inherit' });
+   680→   735→  } catch (eC) {
+   681→   736→    console.log('  · composición close-up v2 falló (no bloquea):',
+   682→   737→      String(eC.message).slice(0, 80));
+   683→   738→  }
+   684→   739→}
+   685→   740→// restaurar el saque (el closeup sacó la partida a 'over' momentáneamente)
+   686→   741→await p.evaluate(() => {
+   687→   742→  const g = window.__PP_GAME;
+   688→   743→  if (g.rules) g.rules.state = 'serve';
+   689→   744→  if (g.ball) { if (g.ball.frozen !== undefined) g.ball.frozen = false; }
+   690→   745→});
+   691→   746→
+   692→   747→const fin = await dump();
+   693→   748→console.log('  · debug final:', JSON.stringify(fin));
+   694→   749→chk(fin.visible === true, 'el skinned VISIBLE en la partida real');
+   695→   750→chk(fin.procedural === false, 'el procedural AVT1 queda oculto (sustitución limpia)');
+   696→   751→chk(pageErrors.length === 0, `0 excepciones JS al final (${pageErrors.length}) ${pageErrors.slice(0, 2).join(' | ')}`);
+   697→   752→
+   698→   753→await b.close();
+   699→   754→console.log(fallos ? `FALLOS: ${fallos}` : 'PROBE ESCENA AVT2: TODO OK');
+   700→   755→process.exit(fallos ? 1 : 0);
+   701→   756→

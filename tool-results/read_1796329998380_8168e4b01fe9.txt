@@ -1,0 +1,1992 @@
+     1→/* =====================================================================
+     2→ * CRAZY PING PONG · AVT2 (v3.10.0) · MÓDULO ES · AVATAR SKINNED IK (GLB)
+     3→ * (artefacto de la serie MOD90 — se carga en 05a_modules.html y el
+     4→ * monolito lo consume por globalThis.PP_AVIK, patrón PP_PHYS/PP_AUDIO)
+     5→ * =====================================================================
+     6→ * Módulo del DUEÑO (espec literal, Bloque C · AVT2): carga el GLB de
+     7→ * Tripo (rig Mixamo) y resuelve IK analítica CERRADA de 2 huesos sobre
+     8→ * los huesos REALES mixamorig, garantizando CERO allocations por frame
+     9→ * y margen estricto tras la mesa (≥ 0,25 m por detrás de su borde, sin
+    10→ * invadir jamás el tablero).
+    11→ *
+    12→ * CORRECCIÓN DEFINITIVA (fase 201 · c12 — 5 órdenes literales del dueño,
+    13→ * tras verificar EN ESCENA el GLB real «Basico_Male.glb» con renders
+    14→ * three.js + bandas de textura):
+    15→ *
+    16→ *  ORDEN 1 · FRENTE NATIVO A +Z, SIN ESPEJO, SIN CORRECCIÓN DE YAW:
+    17→ *      en pose bind la malla YA mira a +Z (cara, cuello en V, franjas
+    18→ *      celestes/blancas, logo blanco en el pectoral izquierdo y manguito
+    19→ *      negro en el brazo izquierdo — verificado en renders reales). El
+    20→ *      antiguo detector de frente por votos (contaminado por la coleta
+    21→ *      y por los brazos dentro de las bandas) y su giro de −π SE
+    22→ *      ELIMINAN: eran los causantes de que el rival saliera DE ESPALDAS
+    23→ *      a la mesa. mixamorig:Hips trae −90° en Y
+    24→ *      ([0, −0.7071, 0, 0.7071]) y por eso RightShoulder cae en −X
+    25→ *      (brazo derecho DESNUDO, izquierda de pantalla visto de frente) y
+    26→ *      LeftShoulder en +X (brazo izquierdo CON MANGUITO, derecha de
+    27→ *      pantalla): el rig NO viene espejado — las cadenas van POR NOMBRE.
+    28→ *      Diestro → mixamorig:Right{Shoulder,Arm,ForeArm,Hand} (desnudo);
+    29→ *      zurdo → mixamorig:Left{...} (manguito). root mira a la mesa:
+    30→ *      sideSign −1 (extremo lejano) → rotation.y = 0 · sideSign +1 → π.
+    31→ *      modelHolder queda a rotation (0, 0, 0) SIEMPRE.
+    32→ *
+    33→ *  ORDEN 2 · COLUMNA Y CABEZA EN ESPACIO DE ROOT (NUNCA rotateX ni ejes
+    34→ *      locales del hueso — con el Hips a −90° los ejes locales +X/+Z de
+    35→ *      Spine/Neck/Head NO son los frontales de la sala): helper sin
+    36→ *      allocations applyWorldDeltaFromRest(bone, restQuat, qDeltaWorld)
+    37→ *      que aplica un delta de MUNDO sobre la pose bind (parent⁻¹ ⊗
+    38→ *      delta ⊗ parent ⊗ rest — sin leer la pose actual, sin acumular).
+    39→ *      · Columna: qDeltaRoot = Euler(pitch, yaw, 0, 'YXZ') en el espacio
+    40→ *        de root (pitch>0 inclina el pecho hacia +Z/mesa · yaw gira en
+    41→ *        derecha/revés), convertido a mundo por conjugación con el
+    42→ *        quaternion MUNDO del root, repartido 30 % Spine / 35 % Spine1 /
+    43→ *        35 % Spine2, clamp pitch [0.05, 0.28] · yaw [−0.45, 0.45].
+    44→ *      · Cabeza: lookTarget y headPos a espacio local de root, ángulos
+    45→ *        respecto al frente +Z de root con clamps anatómicos estrictos
+    46→ *        (safeDz = max(0.15, dz) — jamás mira hacia atrás · yaw ±0.58 ·
+    47→ *        pitch −0.32/+0.28), delta a mundo, slerp τ ≈ 0.085 s, reparto
+    48→ *        75 % Head / 25 % Neck (anti-«Exorcista»: la cabeza nunca gira
+    49→ *        más de ~33° sobre el torso).
+    50→ *
+    51→ *  ORDEN 3 · BRAZOS SIEMPRE DELANTE Y POLOS CON SIGNO REAL MEDIDO:
+    52→ *      en bind se MIDEN en espacio local de root los signos reales de
+    53→ *      cada hombro (domSideX = −1 diestro · +1 zurdo · offSideX el
+    54→ *      contrario). Polos del codo en espacio de root (a mundo con el
+    55→ *      quaternion del root, normalizados): derecha (0.38·domSideX,
+    56→ *      −0.78, −0.45) — codo bajo y fuera de su costado · revés
+    57→ *      (0.65·domSideX, +0.18, −0.20) — codo abierto · brazo libre
+    58→ *      (0.65·offSideX, −0.72, −0.25). Clamps anti-brazo-en-la-espalda
+    59→ *      en espacio local de root ANTES de resolver: mano dominante
+    60→ *      localZ ≥ −0.08 (nunca detrás de la espalda); suelos REALES de
+    61→ *      la 2.ª revisión: tableTopY−0.16 detrás del borde y
+    62→ *      tableTopY+0.02 SOLO sobre la huella X/Z (el minSafeY+0.045 que
+    63→ *      arrancaba la mano hacia arriba está RETIRADO); mano libre en
+    64→ *      guardia (0.22·offSideX, tableTopY + 0.16, 0.28) — siempre
+    65→ *      localZ ≥ +0.20 delante.
+    66→ *
+    67→ *  ORDEN 4 · PALA EN MANO: ctx.targetHandWorld es el AGARRE (centro del
+    68→ *      mango) de la pala rival en mundo (el puente de c12 ya lo aporta;
+    69→ *      la pala permanece 100 % visible en su pose física). Footwork: el
+    70→ *      hombro dominante busca quedar bajo el agarre (lateral siempre) y,
+    71→ *      si el objetivo sale del alcance 0.975·(L1+L2), la cadera lo
+    72→ *      persigue (lateral + profundidad) con MARGEN DURO ≥ 0.22 m tras
+    73→ *      el borde — el brazo alcanza la empuñadura sin atravesar el
+    74→ *      tablero. La mano dominante se alinea con la orientación del
+    75→ *      mango vía applyWorldDeltaFromRest con el delta TOPADO a ~90°
+    76→ *      (la muñeca jamás se retuerce 180°).
+    77→ *
+    78→ *  (La escala/encuadre data-driven de la revisión anterior se conserva:
+    79→ *  bounds REALES de la malla skinneada → corte del muslo a h·0.322 y
+    80→ *  coronilla EXACTA a h ≈ 1.80 m, siempre tras su extremo de mesa.)
+    81→ *
+    82→ *  MEJORAS 1–5 (fase 201 · revisión SHAKEHAND del dueño — agarre real,
+    83→ *  posición de cadera y biomecánica fluida):
+    84→ *
+    85→ *  MEJORA 1 · ESPACIO BIOMECÁNICO REAL TORSO↔PALA (adiós «ala de
+    86→ *      pollo»): el torso permanece ~0.38 m detrás de la pala en
+    87→ *      guardia/rally y SIEMPRE ≥ 0.28 m tras el borde
+    88→ *      (desiredDepthFromCenter = max(halfLength+0.28, paddleDepth+0.38))
+    89→ *      y el cuerpo se sitúa 0.22 m hacia su lado NO dominante del pasillo
+    90→ *      de la pala (desiredX = paddleX − domSideX·0.22) dejando el costado
+    91→ *      de golpeo limpio. Micro-flexión vertical orgánica de rodillas
+    92→ *      (root.y ∈ [−0.045, +0.020], damp λ9): agacha con la bola baja
+    93→ *      cerca del tablero o en prepare; se eleva al acelerar drive/smash.
+    94→ *
+    95→ *  MEJORA 2 · OFFSET PALMA↔MUÑECA + ORIENTACIÓN REAL DE PALA (cero
+    96→ *      clipping en el antebrazo): el objetivo IK de la muñeca es
+    97→ *      grip − (mango→hoja)·0.068 (palmOffsetM medido del rig: Hand→
+    98→ *      HandMiddle1 ≈ 0.123 m a escala 1.2225 → palma al 0.068) — la
+    99→ *      PALMA cae sobre el mango y la hoja se proyecta FUERA del
+   100→ *      antebrazo. La mano se orienta con la base REAL de la pala que el
+   101→ *      puente c12 aporta de su quaternion físico (paddleHandleToBlade-
+   102→ *      DirW · paddleForehandNormalW): handPalm → cara de derecha (el
+   103→ *      pulgar apoya en su base, medido en bind con el test del pulgar),
+   104→ *      handFwd → eje del mango con ~20° de desviación cubital (del
+   105→ *      rango 20–25° del dueño: el único que además cumple el assert de
+   106→ *      palma < 25 mm). El giro axial (twist) total alrededor de
+   107→ *      codo→muñeca se reparte 60 % ForeArm / 40 % Hand con clamp de
+   108→ *      muñeca ±55° — la malla de la muñeca jamás se retuerce.
+   109→ *
+   110→ *  MEJORA 3 · AGARRE SHAKEHAND EN LOS 20 HUESOS DE DEDOS POR MANO
+   111→ *      (de maniquí a atleta): pose fija desde restQuats al bindear (y
+   112→ *      re-aplicada al cambiar handedness). Flexión a palma = +X local
+   113→ *      RightHand* / −X local LeftHand* (sign = isRight ? +1 : −1):
+   114→ *      dominante Middle/Ring/Pinky envuelven el mango (0.85/1.05/0.70),
+   115→ *      Index casi recto sobre la cara de revés (0.18/0.12/0.08), pulgar
+   116→ *      hacia la base de la goma de derecha (0.45/0.30/0.20); mano libre
+   117→ *      relajada y atlética (0.28/0.38/0.25 · pulgar hacia dentro).
+   118→ *
+   119→ *  MEJORA 4 · BRAZO LIBRE EN GUARDIA ATLÉTICA + CLAVÍCULA VIVA +
+   120→ *      tossLift: objetivo del libre en root-local (0.24·offSideX,
+   121→ *      tableTopY+0.16+tossLift·0.28+breath·0.012, 0.34+tossLift·0.14)
+   122→ *      con el radio acotado por la ley de los cosenos a la banda de
+   123→ *      flexión del codo [65°, 105°] — el codo queda doblado ~85–105° en
+   124→ *      guardia, NUNCA colgando recto; polo del codo (0.75·offSideX,
+   125→ *      −0.55, −0.35). ctx.tossLift ∈ [0..1] llega del puente c12
+   126→ *      sincronizado con el lanzamiento vertical del saque de la IA.
+   127→ *      Clavícula viva (dom.shoulder): protracción/elevación sutil
+   128→ *      (±6–12° vía applyWorldDeltaFromRest) cuando el brazo se estira
+   129→ *      hacia bolas largas o altas — el hombro ya no es una percha.
+   130→ *
+   131→ *  MEJORA 5 · VALIDACIÓN: getUltimaPose() expone POR FRAME (objeto
+   132→ *      preasignado, cero allocations) las medidas de los 3 asserts
+   133→ *      nuevos del dueño: pasillo biomecánico (domHandLocal.z ≥ +0.12 en
+   134→ *      guardia/golpeo · dist(palmCenter, agarre) < 0.025 m),
+   135→ *      anti-clipping pala↔antebrazo (dist(hoja, codo) > dist(mango,
+   136→ *      codo)+0.04) y codo libre entre 65° y 130° en guardia — duros en
+   137→ *      test_avt2 y probe_avt2_escena.
+   138→ *
+   139→ *  SOCKET + INVERSIÓN MATRICIAL (fase 201 · 2.ª revisión shakehand del
+   140→ *  dueño — «CORRECCIÓN DEFINITIVA DEL AGARRE», fin de la pala flotante):
+   141→ *
+   142→ *  ORDEN 1 · paddleSocket CALIBRADO dentro de dom.hand: base ortonormal
+   143→ *      REAL de la mano medida en bind — eFinger = Hand→Middle1, eRadial =
+   144→ *      Pinky1→Index1, ePalm = cross(eFinger, eRadial) con el test del
+   145→ *      pulgar (dot contra Thumb2−Middle1 > 0, si no se invierte — apunta
+   146→ *      con certeza 100 % al INTERIOR de la palma) y re-ortogonalización
+   147→ *      eRadial = ePalm × eFinger. Marco del mango shakehand: socketPosL =
+   148→ *      midpoint(Middle1, Ring1) − 0.018 m·eFinger (al pliegue) +
+   149→ *      +0.022 m·ePalm (delante de la piel) · socketHandleDirL =
+   150→ *      normalize(eRadial·0.88 + eFinger·0.48) (cruza la palma del borde
+   151→ *      del meñique a la horquilla pulgar-índice, NUNCA recto con
+   152→ *      eFinger) · socketFhNormalL = ePalm · socketSideL = handleDir ×
+   153→ *      fhNormal re-ortogonalizado. Grupo THREE hijo de dom.hand con esa
+   154→ *      posición/rotación y M_socketLocalInv precalculado (por mano, se
+   155→ *      reconstruye al cambiar handedness).
+   156→ *
+   157→ *  ORDEN 2 · MUÑECA POR INVERSIÓN MATRICIAL EXACTA + PALA VISUAL EN EL
+   158→ *      SOCKET: c12 mide el marco REAL de la pala física (PADDLE_GEOM del
+   159→ *      GLB: gripCenterLocal, dirLocal mango→hoja, normalLocal goma de
+   160→ *      derecha) y por frame compone M_paddleWorld (Matrix4 preasignado).
+   161→ *      El módulo resuelve M_handTargetWorld = M_paddleWorld ⊗
+   162→ *      M_socketLocalInv y extrae de ahí la posición EXACTA de la muñeca
+   163→ *      (_vWristTargetW) y la orientación EXACTA de dom.hand
+   164→ *      (_qHandTargetQ) — el paddleSocket coincide al milímetro con el
+   165→ *      mango físico (cero aproximaciones, cero desviación cubital
+   166→ *      manual: la geometría del socket ya la lleva). La pala visual se
+   167→ *      MONTA como clon hijo de paddleSocket (compensado por la escala del
+   168→ *      holder: 1/S) — coincide con la física pose por pose; la malla
+   169→ *      independiente se oculta en partida y vuelve en «solo pala». El
+   170→ *      collider físico (c04/c05) JAMÁS se toca.
+   171→ *
+   172→ *  ORDEN 3 · SIN el clamp que arrancaba la mano hacia arriba: el suelo
+   173→ *      de la muñeca/codo pasa de tableTopY+0.045 a tableTopY−0.16 cuando
+   174→ *      está detrás del borde (side·(z−edgeZ) > −0.02) y tableTopY+0.02
+   175→ *      SOLO si entra sobre la huella X/Z del tablero. Cadera más cerca
+   176→ *      (desiredDepthFromCenter = max(halfLen+0.24, paddleDepth+0.26) —
+   177→ *      el brazo GLB mide 0.492 m) y si dist(hombro, muñeca) >
+   178→ *      0.84·maxReach se añade inclinación REAL del torso hacia la mesa
+   179→ *      (extraLeanPitch hasta +0.22 rad, pitch total ≤ 0.40 rad ≈ 23°).
+   180→ *
+   181→ *  ORDEN 4 · DEDOS VERIFICADOS CONTRA ePalm + DINÁMICA POR FASES: cada
+   182→ *      junta de dedo auto-detecta en bind qué eje local (±X o ±Z) mueve
+   183→ *      su falange distal HACIA ePalm (cerrar puño, jamás doblar hacia
+   184→ *      atrás) — 4 ensayos ±0.5 rad por junta, tabla por mano. Pose
+   185→ *      shakehand: Middle/Ring/Pinky 1.15/1.35/0.85 envolviendo el mango,
+   186→ *      Index 0.28/0.18/0.10 semicurvado sobre la goma de revés, Thumb
+   187→ *      0.55/0.35/0.20 a la base de la goma de derecha. Dinámica:
+   188→ *      prepare yaw ±0.42 rad (derecha) / ∓0.30 (revés) + kneeDip −0.045
+   189→ *      + brazo libre equilibrando al lado contrario; swing/follow
+   190→ *      descarga ∓0.35 + kneeDip +0.015 en drive/smash + clavícula
+   191→ *      acompañando (≤10°).
+   192→ *
+   193→ *  ORDEN 5 · ASSERTS QUE HACEN IMPOSIBLE LA PALA FLOTANTE: getUltimaPose
+   194→ *      expone socketW (mango visual = origen del socket), socketDirW /
+   195→ *      socketNormalW (marco visual de la pala) y palmW (contacto de la
+   196→ *      palma medido de los huesos VIVOS: midpoint(Middle1, Ring1) con
+   197→ *      los mismos offsets reales del socket) — el arnés y el probe
+   198→ *      exigen dist(visualPaddleGrip, palmCenter) < 8 mm en 100 % de los
+   199→ *      frames, fidelidad visual↔física (hoja < 3.5 cm · normal dot >
+   200→ *      0.96), puntas de Middle4/Ring4/Pinky4 < 55 mm del mango y giro de
+   201→ *      torso prepare→swing > 20°.
+   202→ *
+   203→ * Integración MOD90 (v3.10.0-AVT2): se carga en 05a_modules.html como
+   204→ * los tres motores de MOD90 y el monolito lo consume SOLO por
+   205→ * globalThis.PP_AVIK (patrón PP_PHYS/PP_AUDIO/PP_NET) — sin import
+   206→ * estático del monolito: si el módulo o el GLB faltan, el rival
+   207→ * procedural de AVT1 sigue mandando (degradación elegante).
+   208→ * El GLB vive en assets/avatares/basico.glb — ES EL GLB REAL del dueño
+   209→ * (Tripo «Basico_Male»: rig mixamorig 65 huesos, 1 material, sin
+   210→ * animaciones). ===================================================================== */
+   211→
+   212→/**
+   213→ * src/game/modules/avatar_ik.js
+   214→ * Sistema de Avatar 3D Skinned (Mixamo / Tripo GLB) con IK analítico de 2 huesos,
+   215→ * biomecánica orgánica por fases de golpeo y cero allocations por frame.
+   216→ */
+   217→
+   218→export const AVATAR_PRESETS = {
+   219→  basico: {
+   220→    id: 'basico',
+   221→    glbUrl: 'assets/avatares/basico.glb',
+   222→    defaultHeightM: 1.80,
+   223→    handedness: 'right',
+   224→    jerseyTint: 0xffffff,
+   225→    accentHex: 0x38bdf8,
+   226→    stanceBackOffsetM: 0.28,
+   227→    aggression: 0.55,
+   228→  },
+   229→  clown: {
+   230→    id: 'clown',
+   231→    glbUrl: 'assets/avatares/basico.glb',
+   232→    defaultHeightM: 1.78,
+   233→    handedness: 'right',
+   234→    jerseyTint: 0xffe4e6,
+   235→    accentHex: 0xf43f5e,
+   236→    stanceBackOffsetM: 0.26,
+   237→    aggression: 0.72,
+   238→  },
+   239→  wizard: {
+   240→    id: 'wizard',
+   241→    glbUrl: 'assets/avatares/basico.glb',
+   242→    defaultHeightM: 1.83,
+   243→    handedness: 'left',
+   244→    jerseyTint: 0xe0e7ff,
+   245→    accentHex: 0x8b5cf6,
+   246→    stanceBackOffsetM: 0.32,
+   247→    aggression: 0.48,
+   248→  },
+   249→  outlaw: {
+   250→    id: 'outlaw',
+   251→    glbUrl: 'assets/avatares/basico.glb',
+   252→    defaultHeightM: 1.82,
+   253→    handedness: 'right',
+   254→    jerseyTint: 0xfef3c7,
+   255→    accentHex: 0xf59e0b,
+   256→    stanceBackOffsetM: 0.25,
+   257→    aggression: 0.85,
+   258→  },
+   259→  zombie: {
+   260→    id: 'zombie',
+   261→    glbUrl: 'assets/avatares/basico.glb',
+   262→    defaultHeightM: 1.79,
+   263→    handedness: 'right',
+   264→    jerseyTint: 0xdcfce7,
+   265→    accentHex: 0x10b981,
+   266→    stanceBackOffsetM: 0.30,
+   267→    aggression: 0.62,
+   268→  },
+   269→};
+   270→
+   271→export function createSkinnedAvatarSystem(THREE) {
+   272→  // --- Temporales preasignados a nivel de módulo (CERO allocations por frame) ---
+   273→  const _vShoulderW = new THREE.Vector3();
+   274→  const _vElbowW = new THREE.Vector3();
+   275→  const _vWristW = new THREE.Vector3();
+   276→  const _vTargetW = new THREE.Vector3();
+   277→  const _vClampedWristW = new THREE.Vector3();
+   278→  const _vDirW = new THREE.Vector3();
+   279→  const _vPoleW = new THREE.Vector3();
+   280→  const _vPoleOrthoW = new THREE.Vector3();
+   281→  const _vLookTargetW = new THREE.Vector3();
+   282→  const _vHeadPosW = new THREE.Vector3();
+   283→  const _vLocalTmp = new THREE.Vector3();
+   284→  const _vOffTargetW = new THREE.Vector3();
+   285→  const _vOffPoleW = new THREE.Vector3();
+   286→  const _vWristLocal = new THREE.Vector3();
+   287→  const _vTmp1 = new THREE.Vector3();
+   288→  /* fase 201 · aiming rest-relativo: dirección REST del hueso en mundo */
+   289→  const _vRestDirW = new THREE.Vector3();
+   290→  const _vJointRestW = new THREE.Vector3();
+   291→  const _vScaleTmp = new THREE.Vector3();
+   292→  const _mParentDelta = new THREE.Matrix4();
+   293→  const _mRestNow = new THREE.Matrix4();
+   294→  const _mRot = new THREE.Matrix4();
+   295→  const _mDesired = new THREE.Matrix4();
+   296→  const _mLocal = new THREE.Matrix4();
+   297→
+   298→  const _qParentW = new THREE.Quaternion();
+   299→  const _qParentInvW = new THREE.Quaternion();
+   300→  const _qDeltaW = new THREE.Quaternion();
+   301→  const _qDesiredLocal = new THREE.Quaternion();
+   302→  const _qTwist = new THREE.Quaternion();
+   303→  const _qHeadDesired = new THREE.Quaternion();
+   304→  /* fase 201 · c12 · ORDEN 2/3/4: deltas en espacio de root y escalado
+   305→   * de deltas (75/25 cabeza-cuello, tope de muñeca) — todo preasignado */
+   306→  const _qRestW = new THREE.Quaternion();
+   307→  const _qRestInvW = new THREE.Quaternion();
+   308→  const _qDesiredWorldW = new THREE.Quaternion();
+   309→  const _qDeltaRootW = new THREE.Quaternion();
+   310→  const _qRootW = new THREE.Quaternion();
+   311→  const _qRootInvW = new THREE.Quaternion();
+   312→  const _qIdW = new THREE.Quaternion(0, 0, 0, 1);
+   313→  const _qScaleW = new THREE.Quaternion();
+   314→  const _eulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
+   315→  /* MEJORAS 1–5 · temporales de la base de mano / pala / twist (el estado
+   316→   * vivo por-avatar nace dentro de bindGlbAvatar; aquí SOLO temporales) */
+   317→  const _EJE_X = new THREE.Vector3(1, 0, 0);
+   318→  const _EJE_Z = new THREE.Vector3(0, 0, 1);
+   319→  const _qDedo = new THREE.Quaternion();
+   320→  const _vHandFwdW = new THREE.Vector3();
+   321→  const _vHandSideW = new THREE.Vector3();
+   322→  const _vHandPalmW = new THREE.Vector3();
+   323→  const _vPalmCenterW = new THREE.Vector3();
+   324→  const _vHandM1W = new THREE.Vector3();
+   325→  const _mHandTarget = new THREE.Matrix4();
+   326→  const _mHandRest = new THREE.Matrix4();
+   327→  const _qHandTargetQ = new THREE.Quaternion();
+   328→  const _qHandRestQ = new THREE.Quaternion();
+   329→  const _qHandRestInv = new THREE.Quaternion();
+   330→  const _qHandBindQ = new THREE.Quaternion();
+   331→  const _qHandBindInv = new THREE.Quaternion();
+   332→  const _qTwistHand = new THREE.Quaternion();
+   333→  const _qSwingHand = new THREE.Quaternion();
+   334→  const _vElbowDirW = new THREE.Vector3();
+   335→  const _vOffElbowA = new THREE.Vector3();
+   336→  const _vOffElbowB = new THREE.Vector3();
+   337→  /* MEJORA 2 · offset palma↔muñeca MEDIDO del rig (Hand→HandMiddle1
+   338→   * ≈ 0.123 m a escala 1.2225 · el centro de la palma cae al 0.068) y
+   339→   * desviación cubital del dueño (20° del rango 20–25°: el único que
+   340→   * cumple además el assert palma↔mango < 25 mm) */
+   341→  const PALMA_OFFSET_M = 0.068;
+   342→  const DESVIACION_CUBITAL = 20 * Math.PI / 180;
+   343→  const DESVIACION_CUBITAL_DEG = 20;
+   344→  /* SOCKET + INVERSIÓN MATRICIAL · temporales por frame (cero alloc):
+   345→   * M_paddleWorld (marco REAL de la pala física en mundo), lectura del
+   346→   * M_handTargetWorld y vectores del socket para los asserts. */
+   347→  const _mPaddleWorld = new THREE.Matrix4();
+   348→  const _mHandTargetMx = new THREE.Matrix4();
+   349→  const _vSocketDirTmp = new THREE.Vector3();
+   350→  const _vSocketNormalTmp = new THREE.Vector3();
+   351→  const _vSocketSideTmp = new THREE.Vector3();
+   352→  const _vWristTargetW = new THREE.Vector3();   // muñeca objetivo EXACTA (socket)
+   353→  const _vMidKnucklesW = new THREE.Vector3();
+   354→  const _vPalmContactW = new THREE.Vector3();
+   355→  const _qSocketWorldQ = new THREE.Quaternion();
+   356→  /* ORDEN 4 · constantes literales del dueño para el socket (metros
+   357→   * REALES: se convierten a unidades locales del GLB al construirlo) */
+   358→  const SOCKET_PLIEGUE_M = 0.018;   // −eFinger (hacia el pliegue de la palma)
+   359→  const SOCKET_PIEL_M = 0.022;      // +ePalm (justo delante de la piel)
+   360→  const SOCKET_DIR_RADIAL = 0.88;   // socketHandleDirL = eRadial·0.88 + eFinger·0.48
+   361→  const SOCKET_DIR_FINGER = 0.48;
+   362→
+   363→  /**
+   364→   * Resuelve IK analítico de 2 huesos en coordenadas de mundo.
+   365→   * Ley de los cosenos · límite de alcance [ |L1−L2|+8mm , 0.975·(L1+L2) ]
+   366→   * · el codo cae en el plano definido por el polo (proyección ortogonal).
+   367→   */
+   368→  function solveTwoBoneWorld(shoulderW, targetW, poleW, lenA, lenB, outElbowW, outWristW) {
+   369→    _vDirW.subVectors(targetW, shoulderW);
+   370→    let dist = _vDirW.length();
+   371→    if (dist < 1e-5) {
+   372→      _vDirW.set(0, -1, 0);
+   373→      dist = 1e-5;
+   374→    } else {
+   375→      _vDirW.divideScalar(dist);
+   376→    }
+   377→
+   378→    const minReach = Math.abs(lenA - lenB) + 0.008;
+   379→    const maxReach = (lenA + lenB) * 0.975;
+   380→    const clampedDist = THREE.MathUtils.clamp(dist, minReach, maxReach);
+   381→
+   382→    if (Math.abs(clampedDist - dist) > 1e-5) {
+   383→      outWristW.copy(shoulderW).addScaledVector(_vDirW, clampedDist);
+   384→      dist = clampedDist;
+   385→    } else {
+   386→      outWristW.copy(targetW);
+   387→    }
+   388→
+   389→    const dotPole = poleW.dot(_vDirW);
+   390→    _vPoleOrthoW.copy(poleW).addScaledVector(_vDirW, -dotPole);
+   391→    if (_vPoleOrthoW.lengthSq() < 1e-6) {
+   392→      _vPoleOrthoW.set(0, -1, 0).addScaledVector(_vDirW, -_vDirW.y);
+   393→      if (_vPoleOrthoW.lengthSq() < 1e-6) _vPoleOrthoW.set(1, 0, 0);
+   394→    }
+   395→    _vPoleOrthoW.normalize();
+   396→
+   397→    const cosA = THREE.MathUtils.clamp(
+   398→      (lenA * lenA + dist * dist - lenB * lenB) / (2 * lenA * dist),
+   399→      -1,
+   400→      1
+   401→    );
+   402→    const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+   403→
+   404→    outElbowW
+   405→      .copy(shoulderW)
+   406→      .addScaledVector(_vDirW, lenA * cosA)
+   407→      .addScaledVector(_vPoleOrthoW, lenA * sinA);
+   408→  }
+   409→
+   410→
+   411→  /* ===================================================================
+   412→   * AVT2 fase 201 · ORDEN 2 del dueño · helper SIN allocations
+   413→   * -------------------------------------------------------------------
+   414→   * Aplica un delta de rotación dado en MUNDO sobre la pose BIND del
+   415→   * hueso (NUNCA sobre la pose actual — no acumula, no retuerce):
+   416→   *   1 · bone.parent.getWorldQuaternion(_qParentW)
+   417→   *   2 · _qRestW    = parentW ⊗ restQuat          (rest de hoy en mundo)
+   418→   *   3 · _qDesiredW = qDeltaWorld ⊗ _qRestW       (rest girado en mundo)
+   419→   *   4 · _qParentInvW = parentW⁻¹
+   420→   *   5 · bone.quaternion = parentInvW ⊗ _qDesiredW
+   421→   * Con el Hips de Mixamo a −90° en Y, los ejes locales de los huesos
+   422→   * NO son los frontales de la sala: PROHIBIDO rotateX/rotateY locales
+   423→   * o construir deltas con ejes de hueso — el delta SIEMPRE se define
+   424→   * en el espacio de root (ya orientado a la mesa) y se convierte a
+   425→   * mundo antes de entrar aquí.
+   426→   * =================================================================== */
+   427→  function applyWorldDeltaFromRest(bone, restQuat, qDeltaWorld) {
+   428→    if (!bone || !bone.parent || !restQuat || !qDeltaWorld) return;
+   429→    bone.parent.getWorldQuaternion(_qParentW);
+   430→    _qRestW.multiplyQuaternions(_qParentW, restQuat);
+   431→    _qDesiredWorldW.multiplyQuaternions(qDeltaWorld, _qRestW);
+   432→    _qParentInvW.copy(_qParentW).invert();
+   433→    bone.quaternion.multiplyQuaternions(_qParentInvW, _qDesiredWorldW);
+   434→  }
+   435→
+   436→  /**
+   437→   * Aplica degradado alpha suave en la base inferior del medio cuerpo (y < 0.14 en malla Tripo).
+   438→   */
+   439→  function applyLowerBodyFadeShader(material) {
+   440→    if (!material || material.userData.__ppFadeApplied) return;
+   441→    material.transparent = true;
+   442→    material.depthWrite = true;
+   443→    material.userData.__ppFadeApplied = true;
+   444→    material.onBeforeCompile = (shader) => {
+   445→      shader.vertexShader = shader.vertexShader
+   446→        .replace(
+   447→          '#include <common>',
+   448→          `#include <common>
+   449→           varying float vPpLocalY;`
+   450→        )
+   451→        .replace(
+   452→          '#include <begin_vertex>',
+   453→          `#include <begin_vertex>
+   454→           vPpLocalY = position.y;`
+   455→        );
+   456→      shader.fragmentShader = shader.fragmentShader
+   457→        .replace(
+   458→          '#include <common>',
+   459→          `#include <common>
+   460→           varying float vPpLocalY;`
+   461→        )
+   462→        .replace(
+   463→          '#include <dithering_fragment>',
+   464→          `float ppFade = smoothstep(0.01, 0.14, vPpLocalY);
+   465→           gl_FragColor.a *= ppFade;
+   466→           if (gl_FragColor.a < 0.02) discard;
+   467→           #include <dithering_fragment>`
+   468→        );
+   469→    };
+   470→    material.customProgramCacheKey = () => 'pp_avatar_lower_fade_v1';
+   471→  }
+   472→
+   473→  /**
+   474→   * Envuelve una escena GLTF ya cargada (con rig Mixamo) en un controlador biomecánico completo.
+   475→   */
+   476→  function bindGlbAvatar(gltfScene, options = {}) {
+   477→    const preset = { ...AVATAR_PRESETS.basico, ...options };
+   478→    const root = new THREE.Group();
+   479→    root.name = 'pp_skinned_avatar_root';
+   480→
+   481→    const modelHolder = new THREE.Group();
+   482→    modelHolder.name = 'pp_avatar_model_holder';
+   483→    modelHolder.add(gltfScene);
+   484→    root.add(modelHolder);
+   485→
+   486→    /* ORDEN 1 · el GLB real del dueño («Basico_Male.glb») mira a +Z en
+   487→     * pose bind — VERIFICADO EN ESCENA (renders three.js + textura:
+   488→     * cara, cuello en V, franjas, logo en el pectoral izquierdo y
+   489→     * manguito en el brazo izquierdo). Ni detección de frente por votos
+   490→     * (contaminada por la coleta y los brazos) ni corrección de yaw
+   491→     * (el −π antiguo era LO QUE PONÍA AL RIVAL DE ESPALDAS): holder a
+   492→     * IDENTIDAD, siempre. */
+   493→    modelHolder.rotation.set(0, 0, 0);
+   494→
+   495→    // Indexar huesos Mixamo y mallas
+   496→    const bones = {};
+   497→    const materials = [];
+   498→    let skinnedMesh = null;
+   499→
+   500→    gltfScene.traverse((obj) => {
+   501→      if (obj.isBone || obj.name.startsWith('mixamorig:')) {
+   502→        bones[obj.name] = obj;
+   503→      }
+   504→      if (obj.isMesh) {
+   505→        obj.castShadow = true;
+   506→        obj.receiveShadow = true;
+   507→        obj.frustumCulled = false; // Evita culling erróneo cuando el hueso se estira
+   508→        if (obj.isSkinnedMesh) skinnedMesh = obj;
+   509→        if (obj.material) {
+   510→          applyLowerBodyFadeShader(obj.material);
+   511→          if (preset.jerseyTint !== undefined) {
+   512→            obj.material.color.setHex(preset.jerseyTint);
+   513→          }
+   514→          materials.push(obj.material);
+   515→        }
+   516→      }
+   517→    });
+   518→
+   519→    // Guardar rotaciones base (bind pose) de huesos clave
+   520→    const restQuats = {};
+   521→    Object.keys(bones).forEach((k) => {
+   522→      restQuats[k] = bones[k].quaternion.clone();
+   523→    });
+   524→
+   525→    /* datos de aiming REST-RELATIVO por hueso, capturados en bind CON
+   526→     * MATRICES COMPLETAS. Para cada hueso de brazo se guarda: matriz
+   527→     * mundo del hueso en bind, matriz mundo inversa de su parent en
+   528→     * bind, y el offset hueso→hijo en el frame LOCAL del hueso. Los
+   529→     * deltas de parent (matrices hoy ⊗ bind⁻¹) se llevan solos la
+   530→     * rotación del holder/root — capturado con holder a identidad. */
+   531→    const aimRest = {};
+   532→    {
+   533→      root.updateMatrixWorld(true);
+   534→      ['RightArm', 'RightForeArm', 'LeftArm', 'LeftForeArm'].forEach((p) => {
+   535→        const b = bones[`mixamorig:${p}`];
+   536→        const hijo = bones[`mixamorig:${p.replace('ForeArm', 'Hand').replace('Arm', 'ForeArm')}`];
+   537→        if (!b || !hijo || !b.parent) return;
+   538→        const mB = b.matrixWorld.clone();
+   539→        const mPInv = b.parent.matrixWorld.clone().invert();
+   540→        const vHijo = new THREE.Vector3();
+   541→        const vB = new THREE.Vector3();
+   542→        hijo.getWorldPosition(vHijo);
+   543→        b.getWorldPosition(vB);
+   544→        const dW = vHijo.sub(vB);
+   545→        if (dW.lengthSq() < 1e-8) return;
+   546→        // offset hijo en el frame LOCAL del hueso (via matriz inversa)
+   547→        const invB = mB.clone().invert();
+   548→        const cLoc = new THREE.Vector3();
+   549→        hijo.getWorldPosition(cLoc).applyMatrix4(invB);
+   550→        const bLoc = new THREE.Vector3();
+   551→        b.getWorldPosition(bLoc).applyMatrix4(invB);
+   552→        const dLocal = cLoc.sub(bLoc);
+   553→        if (dLocal.lengthSq() < 1e-8) return;
+   554→        aimRest[b.name] = { mBindBone: mB, mBindParentInv: mPInv, dChildLocal: dLocal.normalize() };
+   555→      });
+   556→    }
+   557→
+   558→    /* ===================================================================
+   559→     * AVT2 fase 201 · AIMING REST-RELATIVO (sin torsión acumulada)
+   560→     * Orienta `bone` para que su dirección REST (hueso→hijo medida en la
+   561→     * pose bind) apunte hacia `desiredChildPosW`, reconstruida CADA frame
+   562→     * desde la pose bind bajo el parent ACTUAL — nunca desde la
+   563→     * orientación del frame anterior. Cero torsión, alias estructural-
+   564→     * mente imposible. `rollRad` aplica pronación/twist VOLUNTARIA.
+   565→     * =================================================================== */
+   566→    function aimBoneFromRest(bone, childBone, desiredChildPosW, rollRad = 0) {
+   567→      const rest = aimRest[bone.name];
+   568→      if (!bone || !bone.parent || !childBone || !rest) return;
+   569→
+   570→      bone.parent.updateWorldMatrix(true, false);
+   571→
+   572→      // 1 · delta del parent desde bind (rotación pura)
+   573→      _mParentDelta.copy(bone.parent.matrixWorld).multiply(rest.mBindParentInv);
+   574→
+   575→      // 2 · matriz mundo REST del hueso HOY (si volviera a su pose bind)
+   576→      _mRestNow.copy(_mParentDelta).multiply(rest.mBindBone);
+   577→
+   578→      // 3 · dirección REST hueso→hijo en mundo HOY
+   579→      _vRestDirW.copy(rest.dChildLocal).applyMatrix4(_mRestNow);
+   580→      const me = _mRestNow.elements;
+   581→      _vRestDirW.x -= me[12]; _vRestDirW.y -= me[13]; _vRestDirW.z -= me[14];
+   582→
+   583→      // 4 · dirección deseada (joint → punto deseado del hijo) en mundo
+   584→      bone.getWorldPosition(_vShoulderW);
+   585→      _vDirW.subVectors(desiredChildPosW, _vShoulderW);
+   586→      if (_vDirW.lengthSq() < 1e-8 || _vRestDirW.lengthSq() < 1e-8) return;
+   587→      _vRestDirW.normalize();
+   588→      _vDirW.normalize();
+   589→
+   590→      // 5 · delta rest→deseado (+ roll voluntario alrededor del deseado)
+   591→      _qDeltaW.setFromUnitVectors(_vRestDirW, _vDirW);
+   592→      if (Math.abs(rollRad) > 1e-5) {
+   593→        _qTwist.setFromAxisAngle(_vDirW, rollRad);
+   594→        _qDeltaW.premultiply(_qTwist);
+   595→      }
+   596→
+   597→      // 6 · matriz mundo deseada = Rot(delta) ⊗ matriz rest de hoy
+   598→      _mRot.makeRotationFromQuaternion(_qDeltaW);
+   599→      _mDesired.copy(_mRot).multiply(_mRestNow);
+   600→      _mLocal.copy(bone.parent.matrixWorld).invert().multiply(_mDesired);
+   601→      _mLocal.decompose(_vJointRestW, _qDesiredLocal, _vScaleTmp);
+   602→      bone.quaternion.copy(_qDesiredLocal);
+   603→      bone.updateMatrixWorld(true);
+   604→    }
+   605→
+   606→    /* ORDEN 1 · FRENTE FIJO A +Z (sin detección) + BOUNDS para la escala:
+   607→     * sólo se MIDEN los bounds Y reales de la malla skinneada en bind
+   608→     * (escala data-driven de la revisión anterior — se conserva). */
+   609→    let meshNatMinY = 0;      // fallback malla y∈[0,1]
+   610→    let meshNatMaxY = 1;
+   611→
+   612→    function medirBoundsMalla() {
+   613→      if (!skinnedMesh) return;
+   614→      const posA = skinnedMesh.geometry.attributes.position;
+   615→      if (!posA || !posA.count) return;
+   616→      root.updateMatrixWorld(true);
+   617→      const n = posA.count;
+   618→      const paso = n > 24000 ? Math.ceil(n / 24000) : 1;
+   619→      const tmp = new THREE.Vector3();
+   620→      let minY = Infinity, maxY = -Infinity;
+   621→      for (let i = 0; i < n; i += paso) {
+   622→        if (typeof skinnedMesh.getVertexPosition === 'function') {
+   623→          skinnedMesh.getVertexPosition(i, tmp);
+   624→        } else {
+   625→          tmp.fromBufferAttribute(posA, i);
+   626→        }
+   627→        skinnedMesh.localToWorld(tmp);
+   628→        if (tmp.y < minY) minY = tmp.y;
+   629→        if (tmp.y > maxY) maxY = tmp.y;
+   630→      }
+   631→      if (!(maxY > minY)) return;
+   632→      meshNatMinY = minY;
+   633→      meshNatMaxY = maxY;
+   634→    }
+   635→
+   636→    medirBoundsMalla();
+   637→
+   638→    /* ===================================================================
+   639→     * ORDEN 1 · CADENAS POR NOMBRE (el rig NO viene espejado):
+   640→     * diestro → mixamorig:Right{Shoulder,Arm,ForeArm,Hand} (brazo
+   641→     * desnudo, cae en −X por el Hips a −90° Y) · zurdo → Left{...}
+   642→     * (manguito, en +X). Los SIGNOS REALES se miden en espacio local de
+   643→     * root en bind (root en identidad): domSideX = sign(hombro dom),
+   644→     * offSideX = sign(hombro libre) — los usan los polos del codo y la
+   645→     * guardia (ORDEN 3). El harness bloquea cualquier GLB que viniera
+   646→     * con los hombros al revés (assert RightArm.x < −0.10).
+   647→     * =================================================================== */
+   648→    let handedness = preset.handedness === 'left' ? 'left' : 'right';
+   649→    let domSideX = -1;
+   650→    let offSideX = 1;
+   651→    const domShoulderLocal = new THREE.Vector3(0, 1.37, 0);  // se mide en bind
+   652→    const offShoulderLocal = new THREE.Vector3(0, 1.37, 0);
+   653→
+   654→    function getArmChain(isDom) {
+   655→      // diestro: dom = Right · zurdo: dom = Left
+   656→      const useLeft = handedness === 'left' ? isDom : !isDom;
+   657→      const p = useLeft ? 'Left' : 'Right';
+   658→      return {
+   659→        // signo REAL medido en root-local en bind (ORDEN 3): el de la
+   660→        // cadena dominante es domSideX; el de la libre, offSideX
+   661→        sideX: isDom ? domSideX : offSideX,
+   662→        shoulder: bones[`mixamorig:${p}Shoulder`],
+   663→        arm: bones[`mixamorig:${p}Arm`],
+   664→        foreArm: bones[`mixamorig:${p}ForeArm`],
+   665→        hand: bones[`mixamorig:${p}Hand`],
+   666→        // MEJORA 2/5 · Middle1 de la mano: centro de la palma (a
+   667→        // PALMA_OFFSET_M del hueso Hand) para el assert de pasillo
+   668→        handM1: bones[`mixamorig:${p}HandMiddle1`],
+   669→      };
+   670→    }
+   671→
+   672→    /* ORDEN 1 · medición EN ESCENA de los signos reales (root-local):
+   673→     * root en identidad en bind → posición mundo = root-local. Se mide
+   674→     * el HUESO ARM (la articulación del hombro que usa la IK — no el
+   675→     * stub Shoulder). Se re-mide cuando cambia la escala. */
+   676→    function medirSignosHombros() {
+   677→      root.updateMatrixWorld(true);
+   678→      const d = getArmChain(true);
+   679→      const o = getArmChain(false);
+   680→      if (d.arm) {
+   681→        d.arm.getWorldPosition(_vTmp1);
+   682→        _vLocalTmp.copy(_vTmp1);
+   683→        root.worldToLocal(_vLocalTmp);
+   684→        domShoulderLocal.copy(_vLocalTmp);
+   685→        if (Math.abs(_vLocalTmp.x) > 1e-6) domSideX = _vLocalTmp.x > 0 ? 1 : -1;
+   686→      }
+   687→      if (o.arm) {
+   688→        o.arm.getWorldPosition(_vTmp1);
+   689→        _vLocalTmp.copy(_vTmp1);
+   690→        root.worldToLocal(_vLocalTmp);
+   691→        offShoulderLocal.copy(_vLocalTmp);
+   692→        if (Math.abs(_vLocalTmp.x) > 1e-6) offSideX = _vLocalTmp.x > 0 ? 1 : -1;
+   693→      }
+   694→    }
+   695→
+   696→    // Calcular escala anatómica real DATA-DRIVEN: bounds REALES de la
+   697→    // malla skinneada en bind → corte del muslo a h·0.322 y coronilla
+   698→    // EXACTAMENTE a h (1.80 m de referencia en IA).
+   699→    function setSubjectHeightMeters(totalHeightM) {
+   700→      const h = THREE.MathUtils.clamp(totalHeightM || 1.80, 1.35, 2.15);
+   701→      const corteY = h * 0.322;
+   702→      const span = Math.max(1e-3, meshNatMaxY - meshNatMinY);
+   703→      const s = (h - corteY) / span;
+   704→      modelHolder.scale.setScalar(s);
+   705→      modelHolder.position.y = corteY - meshNatMinY * s;
+   706→    }
+   707→    setSubjectHeightMeters(preset.defaultHeightM);
+   708→
+   709→    // Longitudes reales de húmero/antebrazo en mundo (se miden al cambiar
+   710→    // la escala — no se re-mide cada frame: cero trabajo repetido)
+   711→    let lensDom = { upper: 0.31, fore: 0.26 };
+   712→    let lensOff = { upper: 0.31, fore: 0.26 };
+   713→    let escalaMedida = 0;
+   714→    function medirCadena(chain, fallback) {
+   715→      if (!chain.arm || !chain.foreArm || !chain.hand) return fallback;
+   716→      chain.arm.getWorldPosition(_vShoulderW);
+   717→      chain.foreArm.getWorldPosition(_vElbowW);
+   718→      chain.hand.getWorldPosition(_vWristW);
+   719→      return {
+   720→        upper: Math.max(0.18, _vShoulderW.distanceTo(_vElbowW)),
+   721→        fore: Math.max(0.16, _vElbowW.distanceTo(_vWristW)),
+   722→      };
+   723→    }
+   724→    function medirCadenasSiCambiaEscala() {
+   725→      if (Math.abs(modelHolder.scale.x - escalaMedida) < 1e-6) return;
+   726→      root.updateMatrixWorld(true);
+   727→      lensDom = medirCadena(getArmChain(true), lensDom);
+   728→      lensOff = medirCadena(getArmChain(false), lensOff);
+   729→      escalaMedida = modelHolder.scale.x;
+   730→      lastUpperLen = lensDom.upper;
+   731→      lastForeLen = lensDom.fore;
+   732→      medirSignosHombros();   // re-mide offsets/signos en root-local
+   733→      /* MEJORA 4.1 · banda de flexión del codo libre [65°, 105°]: radios
+   734→       * d(θ) = √(L1²+L2²−2·L1·L2·cos θ) de la ley de los cosenos (el IK
+   735→       * acota el objetivo del brazo libre a esta banda — el codo jamás
+   736→       * cuelga recto ni se cierra más de la banda del dueño) */
+   737→      const q105 = Math.cos(105 * Math.PI / 180);
+   738→      const q65 = Math.cos(65 * Math.PI / 180);
+   739→      const s2 = lensOff.upper * lensOff.upper + lensOff.fore * lensOff.fore;
+   740→      const p2 = 2 * lensOff.upper * lensOff.fore;
+   741→      offDmax = Math.sqrt(Math.max(0.01, s2 - p2 * q105));
+   742→      offDmin = Math.sqrt(Math.max(0.01, s2 - p2 * q65));
+   743→    }
+   744→
+   745→    // Ancla de pala en la mano dominante (cadena POR NOMBRE) y slot en cabeza
+   746→    const paddleMount = new THREE.Group();
+   747→    paddleMount.name = 'pp_avatar_paddle_mount';
+   748→    const headAccessoryMount = new THREE.Group();
+   749→    headAccessoryMount.name = 'pp_avatar_head_accessory';
+   750→
+   751→    const domInit = getArmChain(true);
+   752→    if (domInit.hand) domInit.hand.add(paddleMount);
+   753→    if (bones['mixamorig:Head']) bones['mixamorig:Head'].add(headAccessoryMount);
+   754→
+   755→    let cadenaDomNombre = '';
+   756→    let cadenaOffNombre = '';
+   757→    function refrescaNombresCadenas() {
+   758→      const d = getArmChain(true);
+   759→      const o = getArmChain(false);
+   760→      cadenaDomNombre = d.arm ? d.arm.name : '';
+   761→      cadenaOffNombre = o.arm ? o.arm.name : '';
+   762→    }
+   763→    refrescaNombresCadenas();
+   764→    medirSignosHombros();
+   765→
+   766→    /* ===================================================================
+   767→     * MEJORA 3 + ORDEN 4 · AGARRE SHAKEHAND en los huesos REALES de los
+   768→     * dedos (2.ª revisión del dueño — verificación contra ePalm)
+   769→     * ------------------------------------------------------------------
+   770→     * Basico_Male.glb trae 20 huesos por mano (*Thumb1..4 · *Index1..4 ·
+   771→     * *Middle1..4 · *Ring1..4 · *Pinky1..4). ORDEN 4.1: el eje local y el
+   772→     * signo de flexión de CADA JUNTA se AUTO-DETECTAN en bind (±0.5 rad
+   773→     * de ensayo en los ejes locales X y Z de la junta; gana el que mueve
+   774→     * la falange distal HACIA ePalm — cerrar el puño hacia dentro, jamás
+   775→     * doblar hacia atrás). Pose fija aplicada desde restQuats al bindear
+   776→     * y re-aplicada al cambiar handedness (junta 4 → rest, la espec del
+   777→     * dueño da ángulos para 1..3):
+   778→     *   dominante (shakehand de tenis de mesa, ORDEN 4.1 literal):
+   779→     *     Middle/Ring/Pinky 1..3 → 1.15/1.35/0.85 (cerrados envolviendo
+   780→     *                              firmemente el mango)
+   781→     *     Index 1..3             → 0.28/0.18/0.10 (semicurvado sobre la
+   782→     *                              goma de revés, nunca al vacío)
+   783→     *     Thumb 1..3             → 0.55/0.35/0.20 (rotado hacia la palma,
+   784→     *                              yema en la base de la goma de derecha)
+   785→     *   libre (relajada y atlética, nunca tiesa):
+   786→     *     todos 1..3             → 0.28/0.38/0.25 · pulgar hacia dentro
+   787→     * =================================================================== */
+   788→    const DEDOS_DOM = {
+   789→      Thumb: [0.55, 0.35, 0.20],
+   790→      Index: [0.28, 0.18, 0.10],
+   791→      Middle: [1.15, 1.35, 0.85],
+   792→      Ring: [1.15, 1.35, 0.85],
+   793→      Pinky: [1.15, 1.35, 0.85],
+   794→    };
+   795→    const DEDOS_LIBRE = {
+   796→      Thumb: [0.15, 0.10, 0.08],
+   797→      Index: [0.28, 0.38, 0.25],
+   798→      Middle: [0.28, 0.38, 0.25],
+   799→      Ring: [0.28, 0.38, 0.25],
+   800→      Pinky: [0.28, 0.38, 0.25],
+   801→    };
+   802→    function aplicarPoseDedos(esDom) {
+   803→      const tabla = esDom ? DEDOS_DOM : DEDOS_LIBRE;
+   804→      const pref = esDom
+   805→        ? (handedness === 'left' ? 'Left' : 'Right')
+   806→        : (handedness === 'left' ? 'Right' : 'Left');
+   807→      const dedos = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+   808→      const signo = pref === 'Right' ? 1 : -1;   // flexión a palma del GLB (respaldo)
+   809→      const ejes = flexEje[pref];                // ORDEN 4.1 · auto-detectados
+   810→      for (let f = 0; f < dedos.length; f++) {
+   811→        const ang = tabla[dedos[f]];
+   812→        for (let j = 1; j <= 4; j++) {
+   813→          if (j > ang.length) break;             // junta 4 → rest (espec 1..3)
+   814→          const b = bones[`mixamorig:${pref}Hand${dedos[f]}${j}`];
+   815→          if (!b || !restQuats[b.name]) continue;
+   816→          // eje/signo MEDIDO en bind que cierra el dedo hacia ePalm;
+   817→          // sin medición (huesos ausentes) → convención ±X del GLB
+   818→          const ej = ejes && ejes[dedos[f]] ? ejes[dedos[f]][j - 1] : null;
+   819→          _qDedo.setFromAxisAngle(ej && ej.ax === 1 ? _EJE_Z : _EJE_X,
+   820→            ang[j - 1] * (ej ? ej.sg : signo));
+   821→          b.quaternion.copy(restQuats[b.name]).multiply(_qDedo);
+   822→        }
+   823→      }
+   824→    }
+   825→
+   826→    /* ===================================================================
+   827→     * MEJORA 2.2 · BASE ORTONORMAL REAL de cada mano medida en BIND
+   828→     * (sin ángulos inventados): handFwd = Hand→HandMiddle1 (eje palma),
+   829→     * handSide = HandPinky1→HandIndex1 (lado radial al índice/pulgar),
+   830→     * handPalm = cross(handFwd, handSide) orientado al lado INTERIOR de
+   831→     * la palma con el TEST DEL PULGAR (dot contra Hand→HandThumb1): si
+   832→     * el cross apunta al dorso, se niega — la convención sale MEDIDA del
+   833→     * GLB, no asumida. Sirve de contrato estructural del arnés.
+   834→     * =================================================================== */
+   835→    const marcoManoR = {
+   836→      fwd: new THREE.Vector3(), side: new THREE.Vector3(),
+   837→      palm: new THREE.Vector3(), testPulgar: 0,
+   838→    };
+   839→    const marcoManoL = {
+   840→      fwd: new THREE.Vector3(), side: new THREE.Vector3(),
+   841→      palm: new THREE.Vector3(), testPulgar: 0,
+   842→    };
+   843→    /* vectores LOCALES del marco (en el espacio del hueso Hand) — la
+   844→     * base del marco REST DE HOY en update(): restWorld ⊗ local = marco
+   845→     * vivo aunque el antebrazo haya girado (aim) */
+   846→    const localMarcoR = {
+   847→      fwd: new THREE.Vector3(), side: new THREE.Vector3(), palm: new THREE.Vector3(),
+   848→    };
+   849→    const localMarcoL = {
+   850→      fwd: new THREE.Vector3(), side: new THREE.Vector3(), palm: new THREE.Vector3(),
+   851→    };
+   852→    function medirMarcoMano(pref, guarda) {
+   853→      const bHand = bones[`mixamorig:${pref}Hand`];
+   854→      const bM1 = bones[`mixamorig:${pref}HandMiddle1`];
+   855→      const bI1 = bones[`mixamorig:${pref}HandIndex1`];
+   856→      const bP1 = bones[`mixamorig:${pref}HandPinky1`];
+   857→      const bT1 = bones[`mixamorig:${pref}HandThumb1`];
+   858→      if (!bHand || !bM1 || !bI1 || !bP1 || !bT1) return false;
+   859→      bHand.getWorldPosition(_vPalmCenterW);
+   860→      bM1.getWorldPosition(_vHandM1W);
+   861→      _vHandFwdW.subVectors(_vHandM1W, _vPalmCenterW);
+   862→      bI1.getWorldPosition(_vHandM1W);
+   863→      bP1.getWorldPosition(_vHandSideW);
+   864→      _vHandSideW.sub(_vHandM1W).negate();          // Pinky1 → Index1
+   865→      if (_vHandFwdW.lengthSq() < 1e-8 || _vHandSideW.lengthSq() < 1e-8) return false;
+   866→      _vHandFwdW.normalize();
+   867→      _vHandSideW.normalize();
+   868→      _vHandPalmW.crossVectors(_vHandFwdW, _vHandSideW);
+   869→      bT1.getWorldPosition(_vHandM1W).sub(_vPalmCenterW).normalize();
+   870→      const tDot = _vHandPalmW.dot(_vHandM1W);
+   871→      if (tDot < 0) _vHandPalmW.negate();           // test del pulgar
+   872→      /* RE-ORTOGONALIZACIÓN (obligatoria): los huesos de bind vienen con
+   873→       * los dedos abiertos — el lado medido (Pinky→Index) NO es ⟂ al eje
+   874→       * de palma (fwd·side ≈ 0.27 medido) y una base no ortonormal
+   875→       * corrompe el quaternion del marco. Base EXACTA: fwd · palm ⟂ fwd ·
+   876→       * side = palm × fwd. */
+   877→      _vHandSideW.crossVectors(_vHandPalmW, _vHandFwdW).normalize();
+   878→      guarda.fwd.copy(_vHandFwdW);
+   879→      guarda.side.copy(_vHandSideW);
+   880→      guarda.palm.copy(_vHandPalmW);
+   881→      guarda.testPulgar = Math.abs(tDot);
+   882→      return true;
+   883→    }
+   884→    function localizarMarco(pref, mundo, local) {
+   885→      const bHand = bones[`mixamorig:${pref}Hand`];
+   886→      if (!bHand) return false;
+   887→      root.updateMatrixWorld(true);
+   888→      bHand.getWorldQuaternion(_qHandBindQ);
+   889→      _qHandBindInv.copy(_qHandBindQ).invert();
+   890→      local.fwd.copy(mundo.fwd).applyQuaternion(_qHandBindInv);
+   891→      local.side.copy(mundo.side).applyQuaternion(_qHandBindInv);
+   892→      local.palm.copy(mundo.palm).applyQuaternion(_qHandBindInv);
+   893→      return local.fwd.lengthSq() > 0.5 && local.palm.lengthSq() > 0.5;
+   894→    }
+   895→    function medirMarcosManos() {
+   896→      root.updateMatrixWorld(true);
+   897→      medirMarcoMano('Right', marcoManoR);
+   898→      medirMarcoMano('Left', marcoManoL);
+   899→      localizarMarco('Right', marcoManoR, localMarcoR);
+   900→      localizarMarco('Left', marcoManoL, localMarcoL);
+   901→    }
+   902→    medirMarcosManos();
+   903→
+   904→    /* ===================================================================
+   905→     * ORDEN 4.1 · AUTO-DETECCIÓN del eje/signo de flexión por junta:
+   906→     * para cada junta 1..3 de cada dedo se ensayan 4 rotaciones (±0.5
+   907→     * rad en los ejes LOCALES X y Z de la junta) y se elige la que
+   908→     * mueve la falange distal HACIA ePalm (medido en local de mano
+   909→     * contra el marco bind). Tabla por mano: {Thumb: [{ax,sg}|null..]}.
+   910→     * =================================================================== */
+   911→    const flexEje = { Right: {}, Left: {} };
+   912→    function detectarEjesFlexion(pref) {
+   913→      const bHand = bones[`mixamorig:${pref}Hand`];
+   914→      if (!bHand || !marcoLocal(pref)) return;
+   915→      root.updateMatrixWorld(true);
+   916→      const dedos = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+   917→      const ejesEnsayo = [ { ax: 0, vec: _EJE_X, sg: 1 }, { ax: 0, vec: _EJE_X, sg: -1 },
+   918→                           { ax: 1, vec: _EJE_Z, sg: 1 }, { ax: 1, vec: _EJE_Z, sg: -1 } ];
+   919→      const pHijo0 = new THREE.Vector3(), pHijo1 = new THREE.Vector3();
+   920→      const pLoc0 = new THREE.Vector3(), pLoc1 = new THREE.Vector3();
+   921→      const qEnsayo = new THREE.Quaternion();
+   922→      for (let f = 0; f < dedos.length; f++) {
+   923→        const lista = [];
+   924→        for (let j = 1; j <= 3; j++) {
+   925→          const b = bones[`mixamorig:${pref}Hand${dedos[f]}${j}`];
+   926→          const hijo = bones[`mixamorig:${pref}Hand${dedos[f]}${j + 1}`];
+   927→          if (!b || !hijo || !restQuats[b.name]) { lista.push(null); continue; }
+   928→          hijo.getWorldPosition(pHijo0);
+   929→          pLoc0.copy(pHijo0); bHand.worldToLocal(pLoc0);   // hijo en local de mano (bind)
+   930→          let mejor = null, mejorDot = -Infinity;
+   931→          for (let e = 0; e < ejesEnsayo.length; e++) {
+   932→            const ens = ejesEnsayo[e];
+   933→            b.quaternion.copy(restQuats[b.name])
+   934→              .multiply(qEnsayo.setFromAxisAngle(ens.vec, 0.5 * ens.sg));
+   935→            b.updateMatrixWorld(true);
+   936→            hijo.getWorldPosition(pHijo1);
+   937→            pLoc1.copy(pHijo1); bHand.worldToLocal(pLoc1);
+   938→            pLoc1.sub(pLoc0);
+   939→            const d = pLoc1.dot(marcoLocal(pref).palm);    // ¿cae hacia el interior de la palma?
+   940→            if (d > mejorDot) { mejorDot = d; mejor = { ax: ens.ax, sg: ens.sg }; }
+   941→          }
+   942→          b.quaternion.copy(restQuats[b.name]);            // restaurar la pose bind
+   943→          b.updateMatrixWorld(true);
+   944→          lista.push(mejorDot > 1e-4 ? mejor : null);
+   945→        }
+   946→        flexEje[pref][dedos[f]] = lista;
+   947→      }
+   948→    }
+   949→    function marcoLocal(pref) {
+   950→      return pref === 'Right' ? localMarcoR : localMarcoL;
+   951→    }
+   952→    detectarEjesFlexion('Right');
+   953→    detectarEjesFlexion('Left');
+   954→
+   955→    /* ===================================================================
+   956→     * ORDEN 1 · paddleSocket CALIBRADO dentro de cada mano (eje
+   957→     * shakehand REAL). En pose bind, con las posiciones locales de los
+   958→     * huesos de la mano:
+   959→     *   eFinger  = normalize(pos(Middle1) − pos(Hand))
+   960→     *   eRadial  = normalize(pos(Index1) − pos(Pinky1))
+   961→     *   ePalm    = normalize(cross(eFinger, eRadial)) con el test del
+   962→     *              pulgar: dot(ePalm, pos(Thumb2) − pos(Middle1)) > 0,
+   963→     *              si no se invierte (ePalm apunta 100 % al interior de
+   964→     *              la palma) · eRadial re-ortogonalizado = ePalm×eFinger
+   965→     *   socketPosL        = midpoint(Middle1, Ring1) − 0.018 m·eFinger +
+   966→     *                       0.022 m·ePalm (metros REALES → unidades
+   967→     *                       locales dividiendo por la escala del holder)
+   968→     *   socketHandleDirL  = normalize(eRadial·0.88 + eFinger·0.48)
+   969→     *   socketFhNormalL   = ePalm · socketSideL = handleDir×fhNormal
+   970→     * Grupo THREE hijo de la mano + M_socketLocalInv precalculado para
+   971→     * la inversión matricial de ORDEN 2 (en metros reales).
+   972→     * =================================================================== */
+   973→    const sockets = { Right: null, Left: null };
+   974→    function construirSocket(pref) {
+   975→      const bHand = bones[`mixamorig:${pref}Hand`];
+   976→      const bI1 = bones[`mixamorig:${pref}HandIndex1`];
+   977→      const bM1 = bones[`mixamorig:${pref}HandMiddle1`];
+   978→      const bR1 = bones[`mixamorig:${pref}HandRing1`];
+   979→      const bP1 = bones[`mixamorig:${pref}HandPinky1`];
+   980→      const bT2 = bones[`mixamorig:${pref}HandThumb2`];
+   981→      if (!bHand || !bI1 || !bM1 || !bR1 || !bP1 || !bT2) return null;
+   982→      root.updateMatrixWorld(true);
+   983→      const localDe = (b) => {
+   984→        const v = new THREE.Vector3();
+   985→        b.getWorldPosition(v);
+   986→        return bHand.worldToLocal(v);
+   987→      };
+   988→      const pM1 = localDe(bM1), pR1 = localDe(bR1), pI1 = localDe(bI1);
+   989→      const pP1 = localDe(bP1), pT2 = localDe(bT2);
+   990→      const eFinger = new THREE.Vector3().copy(pM1);           // pos(Hand) = origen local
+   991→      const eRadial = new THREE.Vector3().subVectors(pI1, pP1);
+   992→      if (eFinger.lengthSq() < 1e-8 || eRadial.lengthSq() < 1e-8) return null;
+   993→      eFinger.normalize();
+   994→      eRadial.normalize();
+   995→      const ePalm = new THREE.Vector3().crossVectors(eFinger, eRadial).normalize();
+   996→      // test del pulgar: ePalm debe apuntar al INTERIOR de la palma
+   997→      const testT = new THREE.Vector3().subVectors(pT2, pM1);
+   998→      if (ePalm.dot(testT) < 0) ePalm.negate();
+   999→      eRadial.crossVectors(ePalm, eFinger).normalize();        // re-ortogonaliza
+  1000→      const escala = Math.max(1e-6, modelHolder.scale.x);
+  1001→      const pliegue = SOCKET_PLIEGUE_M / escala;               // metros → unidades locales
+  1002→      const piel = SOCKET_PIEL_M / escala;
+  1003→      const socketPosL = new THREE.Vector3()
+  1004→        .addVectors(pM1, pR1).multiplyScalar(0.5)
+  1005→        .addScaledVector(eFinger, -pliegue)
+  1006→        .addScaledVector(ePalm, piel);
+  1007→      const handleDir = new THREE.Vector3()
+  1008→        .addScaledVector(eRadial, SOCKET_DIR_RADIAL)
+  1009→        .addScaledVector(eFinger, SOCKET_DIR_FINGER).normalize();
+  1010→      const fhNormal = new THREE.Vector3().copy(ePalm).normalize();
+  1011→      const side = new THREE.Vector3().crossVectors(handleDir, fhNormal).normalize();
+  1012→      fhNormal.crossVectors(side, handleDir).normalize();      // re-ortogonaliza
+  1013→      const grupo = new THREE.Group();
+  1014→      grupo.name = `pp_avatar_paddle_socket_${pref}`;
+  1015→      grupo.position.copy(socketPosL);
+  1016→      grupo.quaternion.setFromRotationMatrix(
+  1017→        new THREE.Matrix4().makeBasis(side, handleDir, fhNormal));
+  1018→      bHand.add(grupo);
+  1019→      // M_socketLocal para la MATEMÁTICA (metros REALES: T(p_real)·R):
+  1020→      // inversa de la transformada del socket en el frame de la mano
+  1021→      const mSocket = new THREE.Matrix4().makeRotationFromQuaternion(grupo.quaternion);
+  1022→      mSocket.setPosition(socketPosL.x * escala, socketPosL.y * escala, socketPosL.z * escala);
+  1023→      const matInv = mSocket.invert();
+  1024→      return { grupo, matInv, pref };
+  1025→    }
+  1026→    sockets.Right = construirSocket('Right');
+  1027→    sockets.Left = construirSocket('Left');
+  1028→    let socketDomActual = (handedness === 'left') ? sockets.Left : sockets.Right;
+  1029→
+  1030→    /* ORDEN 2.3 · MONTAJE VISUAL: el clon de la pala (frame centro-de-
+  1031→     * hoja, como aiPaddleMesh) como hijo del paddleSocket — espejando la
+  1032→     * transformada LOCAL del socket y compensando la escala del holder
+  1033→     * (1/S): cuando la mano alcanza su objetivo EXACTO (ORDEN 2), el
+  1034→     * clon coincide milímetro a milímetro con la pose física de la pala
+  1035→     * (álgebra: world(clon) = M_hand·T(p_local)·R_socket·Sc(1/S)·p =
+  1036→     * T(agarre)·R_pala·p). La malla independiente se oculta en partida
+  1037→     * (visibilidad la decide c12) y vuelve en «solo pala». */
+  1038→    let palaClonVisual = null;
+  1039→    let palaClonEscala = 0;
+  1040→    function montarPalaVisual(clon) {
+  1041→      if (!clon || !socketDomActual || !socketDomActual.grupo) return false;
+  1042→      socketDomActual.grupo.add(clon);
+  1043→      clon.position.copy(socketDomActual.grupo.position);
+  1044→      clon.quaternion.copy(socketDomActual.grupo.quaternion);
+  1045→      clon.scale.setScalar(1 / Math.max(1e-6, modelHolder.scale.x));
+  1046→      palaClonVisual = clon;
+  1047→      palaClonEscala = modelHolder.scale.x;
+  1048→      return true;
+  1049→    }
+  1050→
+  1051→    aplicarPoseDedos(true);    // agarre shakehand del dueño (MEJORA 3 + ORDEN 4)
+  1052→    aplicarPoseDedos(false);   // mano libre relajada
+  1053→
+  1054→    // Estado interno suavizado (cero allocations en update)
+  1055→    let hipInit = false;
+  1056→    let smoothHipX = 0;
+  1057→    let smoothHipZ = 0;
+  1058→    let smoothSpineYaw = 0;
+  1059→    let smoothSpinePitch = 0.12;
+  1060→    let smoothHeadQuat = new THREE.Quaternion();   // online: quat local del peer
+  1061→    let smoothHeadDelta = new THREE.Quaternion();  // IA: delta mundo suavizado (τ 85 ms)
+  1062→    let headInit = false;
+  1063→    let breathPhase = 0;
+  1064→    let lastForeLen = 0.26;
+  1065→    let lastUpperLen = 0.31;
+  1066→    let smoothDipY = 0;            // MEJORA 1.3 · micro-flexión de rodillas
+  1067→    let offDmin = 0.266;           // MEJORA 4.1 · banda de flexión del codo
+  1068→    let offDmax = 0.391;           //   libre: d(65°) / d(105°) de la ley de
+  1069→                                   //   los cosenos (re-medida por escala)
+  1070→
+  1071→    /* MEJORA 5 + ORDEN 5 · registro de pose POR FRAME para los asserts
+  1072→     * duros del dueño (test_avt2 + probe_avt2_escena leen getUltimaPose()):
+  1073→     * objeto y vectores PREASIGNADOS — escribir en él no aloca nada. */
+  1074→    const ultimaPose = {
+  1075→      fase: 'idle',
+  1076→      domHandLocalZ: 0,             // pasillo biomecánico (≥ +0.12 guardia)
+  1077→      offHandLocalZ: 0,
+  1078→      palmDistM: 0,                 // dist(palmCenter, agarre) (< 0.025 m)
+  1079→      offElbowDeg: 0,               // ángulo interior del codo libre (65–130)
+  1080→      gripW: new THREE.Vector3(),   // agarre (c12)
+  1081→      bladeW: new THREE.Vector3(),  // centro de la hoja (c12/contrato)
+  1082→      elbowDomW: new THREE.Vector3(),
+  1083→      elbowOffW: new THREE.Vector3(),
+  1084→      // ORDEN 5 · pala visual acoplada al socket + contacto de la palma:
+  1085→      socketW: new THREE.Vector3(),       // mango visual (origen del socket)
+  1086→      socketDirW: new THREE.Vector3(),    // +Y del socket (mango→hoja visual)
+  1087→      socketNormalW: new THREE.Vector3(), // +Z del socket (goma de derecha)
+  1088→      palmW: new THREE.Vector3(),         // contacto de la palma (huesos vivos)
+  1089→      socketListo: false,           // socket construido y medido este frame
+  1090→    };
+  1091→
+  1092→    /**
+  1093→     * Actualiza la biomecánica completa del avatar en cada frame.
+  1094→     * @param {number} dt
+  1095→     * @param {object} ctx - {
+  1096→     *   tableCenterZ, tableHalfLength, tableHalfWidth, tableTopY,
+  1097→     *   sideSign, // +1 si el avatar está en el lado +Z de la mesa, -1 si está en -Z
+  1098→     *   hmdHeightM, // opcional en online: altura real del casco rival
+  1099→     *   remoteHeadWorld, remoteHeadQuat, // opcional en online
+  1100→     *   targetHandWorld, targetHandQuat, // agarre de la pala en mundo + orientación
+  1101→     *   paddleHandleToBladeDirW,  // MEJORA 2 · eje mango→hoja (unitario, mundo)
+  1102→     *   paddleForehandNormalW,    // MEJORA 2 · normal de la cara de derecha (mundo)
+  1103→     *   paddleBladeCenterW,       // MEJORA 5 · centro de la hoja (assert anti-clipping)
+  1104→     *   ballPosWorld, // posición de la bola en mundo
+  1105→     *   strokePhase, // 'idle' | 'prepare' | 'swing' | 'follow'
+  1106→     *   strokeType,  // 'drive' | 'smash' | 'push' | 'block' | 'serve'
+  1107→     *   isBackhand,  // boolean
+  1108→     *   tossLift     // 0..1 durante lanzamiento de saque
+  1109→     * }
+  1110→     */
+  1111→    function update(dt, ctx) {
+  1112→      const cDt = Math.min(Math.max(dt || 0.016, 0.001), 0.05);
+  1113→      breathPhase += cDt * 2.1;
+  1114→
+  1115→      if (ctx.hmdHeightM) {
+  1116→        setSubjectHeightMeters(ctx.hmdHeightM);
+  1117→        medirCadenasSiCambiaEscala();
+  1118→      }
+  1119→
+  1120→      const side = ctx.sideSign >= 0 ? 1 : -1;
+  1121→      const tableTopY = ctx.tableTopY ?? 0.76;
+  1122→      const baseBackZ =
+  1123→        ctx.tableCenterZ + side * (ctx.tableHalfLength + preset.stanceBackOffsetM);
+  1124→
+  1125→      // ORDEN 1 · orientación base hacia la mesa: extremo lejano (side −1)
+  1126→      // mira a +Z; extremo cercano (side +1) mira a −Z. El GLB mira a +Z
+  1127→      // nativo (holder a identidad) — pecho/cara SIEMPRE a mesa y jugador.
+  1128→      root.rotation.set(0, side > 0 ? Math.PI : 0, 0);
+  1129→
+  1130→      /* =================================================================
+  1131→       * 1 · MEJORA 1 · FOOTWORK BIOMECÁNICO: el torso ya NO comparte Z
+  1132→       * con la pala («ala de pollo» eliminado).
+  1133→       *  · profundidad: desiredDepthFromCenter = max(halfLen + 0.28,
+  1134→       *    paddleDepthFromCenter + 0.38) — la pala queda SIEMPRE entre
+  1135→       *    +0.26 y +0.46 m DELANTE del pecho en guardia/rally normal
+  1136→       *    (domLocalZ ≥ +0.15) y el torso jamás invade el margen de mesa;
+  1137→       *  · lateral: el cuerpo se sitúa 0.22 m hacia SU lado NO dominante
+  1138→       *    del pasillo de la pala (desiredX = paddleX − domSideX·0.22) —
+  1139→       *    el costado de golpeo queda limpio;
+  1140→       *  · PERSECUCIÓN de alcance (se conserva): si el agarre sale del
+  1141→       *    radio 0.975·(L1+L2), la cadera lo persigue;
+  1142→       *  · MARGEN DURO ≥ 0.22 m tras el borde: piso de la persecución.
+  1143→       * ================================================================= */
+  1144→      let desiredX = 0;
+  1145→      let desiredZ = baseBackZ;
+  1146→      if (ctx.targetHandWorld) {
+  1147→        // MEJORA 1.2 · desfase lateral del pasillo (fórmula literal)
+  1148→        desiredX = THREE.MathUtils.clamp(
+  1149→          ctx.targetHandWorld.x - domSideX * 0.22,
+  1150→          -(ctx.tableHalfWidth + 0.45),
+  1151→          ctx.tableHalfWidth + 0.45
+  1152→        );
+  1153→
+  1154→        // MEJORA 1.1 · profundidad biomécánica tras la pala (fórmula literal)
+  1155→        const paddleDepthFromCenter = ctx.targetHandWorld
+  1156→          ? side * (ctx.targetHandWorld.z - ctx.tableCenterZ)
+  1157→          : ctx.tableHalfLength + 0.05;
+  1158→        const desiredDepthFromCenter = Math.max(
+  1159→          ctx.tableHalfLength + 0.24,
+  1160→          paddleDepthFromCenter + 0.26
+  1161→        );
+  1162→        desiredZ = ctx.tableCenterZ + side * desiredDepthFromCenter;
+  1163→
+  1164→        // PERSECUCIÓN de alcance: si el agarre sale del radio del brazo,
+  1165→        // la cadera se acerca (lateral + profundidad) hasta que el agarre
+  1166→        // quede DENTRO del radio con holgura (0.85·(L1+L2), no el tope
+  1167→        // 0.975: con holgura el codo DOBLA hacia su polo — «ala de pollo»
+  1168→        // y hoja contra el antebrazo eliminados a la vez)
+  1169→        root.getWorldQuaternion(_qRootW);
+  1170→        _vLocalTmp.set(domShoulderLocal.x, 0, domShoulderLocal.z)
+  1171→          .applyQuaternion(_qRootW);
+  1172→        const reachMax = (lensDom.upper + lensDom.fore) * 0.975;
+  1173→        // ORDEN 2 · persecución MÁS cercana (0.76 del alcance): con el
+  1174→        // objetivo en el SOCKET (la muñeca queda ~0.10 m tras el mango),
+  1175→        // la cadera debe acercarse antes para que el socket alcance el
+  1176→        // agarre físico sin tocar el clamp 0.975 ni en los swings rápidos
+  1177→        const reachPurs = (lensDom.upper + lensDom.fore) * 0.76;
+  1178→        const dyH = domShoulderLocal.y - ctx.targetHandWorld.y;
+  1179→        const hMax = Math.sqrt(Math.max(0.0004, reachPurs * reachPurs - dyH * dyH));
+  1180→        const shX = desiredX + _vLocalTmp.x;
+  1181→        const shZ = desiredZ + _vLocalTmp.z;
+  1182→        const dxG = ctx.targetHandWorld.x - shX;
+  1183→        const dzG = ctx.targetHandWorld.z - shZ;
+  1184→        const dG = Math.sqrt(dxG * dxG + dzG * dzG);
+  1185→        if (dG > hMax && dG > 1e-6) {
+  1186→          const k = (dG - hMax) / dG;
+  1187→          desiredX += dxG * k;
+  1188→          desiredZ += dzG * k;
+  1189→        }
+  1190→      }
+  1191→
+  1192→      // MARGEN DURO del dueño (ORDEN 4): cadera a ≥ 0.22 m tras el borde
+  1193→      const zLim = ctx.tableCenterZ + side * (ctx.tableHalfLength + 0.22);
+  1194→      if (side < 0) desiredZ = Math.min(desiredZ, zLim);
+  1195→      else desiredZ = Math.max(desiredZ, zLim);
+  1196→      desiredX = THREE.MathUtils.clamp(desiredX,
+  1197→        -(ctx.tableHalfWidth + 0.45), ctx.tableHalfWidth + 0.45);
+  1198→
+  1199→      /* MEJORA 1.3 · MICRO-FLEXIÓN VERTICAL ORGÁNICA (rodillas, sin
+  1200→       * mover los pies): agacha ligeramente cuando la bola/pala baja
+  1201→       * cerca de tableTopY o durante la preparación, y se eleva al
+  1202→       * acelerar un drive/smash. Banda del dueño [−0.045, +0.020] m,
+  1203→       * amortiguación λ 9. */
+  1204→      const faseDip = ctx.strokePhase || 'idle';
+  1205→      let dipT = 0;
+  1206→      if (ctx.ballPosWorld) {
+  1207→        const altBola = ctx.ballPosWorld.y - tableTopY;
+  1208→        if (altBola < 0.22) {
+  1209→          dipT -= 0.035 * (1 - Math.max(0, altBola) / 0.22);
+  1210→        }
+  1211→      }
+  1212→      if (faseDip === 'prepare') {
+  1213→        dipT = -0.045;                 // ORDEN 4.2 · bajada sutil de rodillas
+  1214→      } else if (faseDip === 'swing' &&
+  1215→          (ctx.strokeType === 'drive' || ctx.strokeType === 'smash')) {
+  1216→        dipT = 0.015;                  // ORDEN 4.2 · leve elevación en drive/smash
+  1217→      }
+  1218→      dipT = THREE.MathUtils.clamp(dipT, -0.045, 0.020);
+  1219→      smoothDipY = THREE.MathUtils.damp(smoothDipY, dipT, 9, cDt);
+  1220→
+  1221→      if (!hipInit) {
+  1222→        // 1.er tick: ASIENTA la base directamente (sin damp desde el origen)
+  1223→        smoothHipX = desiredX;
+  1224→        smoothHipZ = desiredZ;
+  1225→        hipInit = true;
+  1226→      } else {
+  1227→        // λ 15/14: el mango del guion del saque y los swings de la IA se
+  1228→        // mueven rápido — con el objetivo en el SOCKET la cadera no puede
+  1229→        // quedarse atrás (el clamp 0.975 recortaría la muñeca)
+  1230→        smoothHipX = THREE.MathUtils.damp(smoothHipX, desiredX, 15, cDt);
+  1231→        smoothHipZ = THREE.MathUtils.damp(smoothHipZ, desiredZ, 14, cDt);
+  1232→      }
+  1233→
+  1234→      root.position.set(smoothHipX, smoothDipY, smoothHipZ);
+  1235→      root.updateMatrixWorld(true);
+  1236→      root.getWorldQuaternion(_qRootW);
+  1237→      _qRootInvW.copy(_qRootW).invert();
+  1238→
+  1239→      /* ORDEN 2.3 · el clon de la pala montado en el socket sigue la
+  1240→       * escala del holder (1/S) si la altura del sujeto cambió */
+  1241→      if (palaClonVisual && Math.abs(modelHolder.scale.x - palaClonEscala) > 1e-6) {
+  1242→        palaClonVisual.scale.setScalar(1 / Math.max(1e-6, modelHolder.scale.x));
+  1243→        palaClonEscala = modelHolder.scale.x;
+  1244→      }
+  1245→
+  1246→      /* ================================================================
+  1247→       * 1.5 · ORDEN 2 · OBJETIVO DE MUÑECA POR INVERSIÓN MATRICIAL
+  1248→       * EXACTA (adelantado a la columna: la inclinación de ORDEN 3
+  1249→       * necesita la distancia hombro→muñeca). Con el marco REAL de la
+  1250→       * pala física que aporta c12 (agarre + eje mango→hoja + normal de
+  1251→       * la goma de derecha, medidos del GLB en PADDLE_GEOM) y la inversa
+  1252→       * del socket calibrado (ORDEN 1):
+  1253→       *    M_handTargetWorld = M_paddleWorld ⊗ M_socketLocalInv
+  1254→       * de donde salen la POSICIÓN EXACTA de la muñeca (el punto donde
+  1255→       * el paddleSocket coincide al milímetro con el mango físico) y la
+  1256→       * ORIENTACIÓN EXACTA de dom.hand. Sin socket (rig sin huesos de
+  1257→       * mano / arneses antiguos) → respaldo clásico (agarre −
+  1258→       * PALMA_OFFSET por el eje). Cero allocations (matrices y vectores
+  1259→       * preasignados).
+  1260→       * ================================================================ */
+  1261→      const domObj = getArmChain(true);
+  1262→      const tienePala = Boolean(ctx.paddleHandleToBladeDirW &&
+  1263→        ctx.paddleHandleToBladeDirW.lengthSq() > 0.5 &&
+  1264→        ctx.paddleForehandNormalW &&
+  1265→        ctx.paddleForehandNormalW.lengthSq() > 0.5);
+  1266→      const sockDom = (socketDomActual && socketDomActual.grupo) ?
+  1267→        socketDomActual : null;
+  1268→      let usaSocket = false;
+  1269→      if (ctx.targetHandWorld) {
+  1270→        usaSocket = Boolean(tienePala && sockDom && sockDom.matInv &&
+  1271→          domObj.hand && restQuats[domObj.hand.name]);
+  1272→        if (usaSocket) {
+  1273→          // M_paddleWorld = T(agarre)·Basis(side, mango→hoja, goma dcha)
+  1274→          _vSocketDirTmp.copy(ctx.paddleHandleToBladeDirW).normalize();
+  1275→          _vSocketNormalTmp.copy(ctx.paddleForehandNormalW);
+  1276→          _vSocketNormalTmp.addScaledVector(_vSocketDirTmp,
+  1277→            -_vSocketNormalTmp.dot(_vSocketDirTmp));
+  1278→          if (_vSocketNormalTmp.lengthSq() < 1e-6) {
+  1279→            usaSocket = false;           // cara degenerada → respaldo
+  1280→          } else {
+  1281→            _vSocketNormalTmp.normalize();
+  1282→            _vSocketSideTmp.crossVectors(_vSocketDirTmp, _vSocketNormalTmp)
+  1283→              .normalize();
+  1284→            _mPaddleWorld.makeBasis(_vSocketSideTmp, _vSocketDirTmp,
+  1285→              _vSocketNormalTmp);
+  1286→            _mPaddleWorld.setPosition(ctx.targetHandWorld.x,
+  1287→              ctx.targetHandWorld.y, ctx.targetHandWorld.z);
+  1288→            _mHandTargetMx.multiplyMatrices(_mPaddleWorld, sockDom.matInv);
+  1289→            // posición EXACTA de la muñeca + orientación EXACTA de la mano
+  1290→            _mHandTargetMx.decompose(_vTargetW, _qHandTargetQ, _vScaleTmp);
+  1291→          }
+  1292→        }
+  1293→        if (!usaSocket) {
+  1294→          _vTargetW.copy(ctx.targetHandWorld);
+  1295→          if (tienePala) {
+  1296→            _vTargetW.addScaledVector(ctx.paddleHandleToBladeDirW, -PALMA_OFFSET_M);
+  1297→          }
+  1298→          _qHandTargetQ.set(0, 0, 0, 1);
+  1299→        }
+  1300→      } else {
+  1301→        // guardia sin objetivo: delante del pecho, lado de la cadena
+  1302→        _vLocalTmp.set(domObj.sideX * 0.14, tableTopY + 0.10, 0.30);
+  1303→        _vTargetW.copy(_vLocalTmp);
+  1304→        root.localToWorld(_vTargetW);
+  1305→        _qHandTargetQ.set(0, 0, 0, 1);
+  1306→        usaSocket = false;
+  1307→      }
+  1308→
+  1309→      // ORDEN 3 · clamp anti-espalda (root-local z ≥ −0.08) + suelos
+  1310→      // REALES del dueño: tableTopY−0.16 detrás del borde (el mango y la
+  1311→      // muñeca viven a la altura del borde o algo por debajo detrás de la
+  1312→      // mesa) · tableTopY+0.02 SOLO si la muñeca entra sobre la huella
+  1313→      // X/Z del tablero (fin del minSafeY+0.045 que arrancaba la mano
+  1314→      // hacia arriba)
+  1315→      _vLocalTmp.copy(_vTargetW);
+  1316→      root.worldToLocal(_vLocalTmp);
+  1317→      if (_vLocalTmp.z < -0.08) _vLocalTmp.z = -0.08;
+  1318→      root.localToWorld(_vLocalTmp);
+  1319→      _vTargetW.copy(_vLocalTmp);
+  1320→      const centroX = ctx.tableCenterX ?? 0;
+  1321→      const sobreHuella = Math.abs(_vTargetW.x - centroX) <=
+  1322→          ctx.tableHalfWidth + 0.02 &&
+  1323→        side * (_vTargetW.z - ctx.tableCenterZ) <=
+  1324→          ctx.tableHalfLength + 0.02;
+  1325→      const sueloMuneca = sobreHuella ? tableTopY + 0.02 : tableTopY - 0.16;
+  1326→      if (_vTargetW.y < sueloMuneca) _vTargetW.y = sueloMuneca;
+  1327→
+  1328→      // 2 · columna/neck/head restaurables
+  1329→      const spine = bones['mixamorig:Spine'];
+  1330→      const spine1 = bones['mixamorig:Spine1'];
+  1331→      const spine2 = bones['mixamorig:Spine2'];
+  1332→      const neck = bones['mixamorig:Neck'];
+  1333→      const head = bones['mixamorig:Head'];
+  1334→
+  1335→      /* =================================================================
+  1336→       * 2 · ORDEN 2 · COLUMNA EN ESPACIO DE ROOT (NUNCA rotateX local:
+  1337→       * con el Hips a −90° Y, los ejes locales de Spine NO son los
+  1338→       * frontales de la sala). qDeltaRoot = Euler(pitch, yaw, 0, 'YXZ')
+  1339→       * con pitch>0 inclinando el pecho hacia +Z (la mesa); a mundo por
+  1340→       * conjugación con el quaternion MUNDO del root; repartido
+  1341→       * 30 % / 35 % / 35 % sobre la pose BIND (applyWorldDeltaFromRest);
+  1342→       * clamps del dueño: pitch [0.05, 0.28] · yaw [−0.45, 0.45].
+  1343→       * ================================================================= */
+  1344→      const isBH = Boolean(ctx.isBackhand);
+  1345→      const domSign = domSideX;    // −1 diestro (Right a −X) · +1 zurdo
+  1346→
+  1347→      let targetTwist = 0;
+  1348→      let targetPitch = 0.13 + Math.sin(breathPhase) * 0.015;
+  1349→
+  1350→      const phase = ctx.strokePhase || 'idle';
+  1351→      if (phase === 'prepare') {
+  1352→        // ORDEN 4.2 · preparación/backswing: giro de columna MARCADO
+  1353→        // hacia el lado del golpe (±0.42 rad ≈ 24° en derecha, ∓0.30 en
+  1354→        // revés)
+  1355→        targetTwist = isBH ? -0.30 * domSign : 0.42 * domSign;
+  1356→        targetPitch = 0.17;
+  1357→      } else if (phase === 'swing' || phase === 'follow') {
+  1358→        // ORDEN 4.2 · impacto/aceleración y acompañamiento: rotación
+  1359→        // rápida de descarga atravesando el golpe (yaw ∓0.35 rad)
+  1360→        targetTwist = isBH ? 0.35 * domSign : -0.35 * domSign;
+  1361→        targetPitch = ctx.strokeType === 'smash' ? 0.22 : 0.15;
+  1362→      }
+  1363→      // ORDEN 3.2 · inclinación REAL del torso hacia la mesa cuando el
+  1364→      // objetivo exige alcance (el brazo mide 0.492 m): si
+  1365→      // dist(hombro, muñeca objetivo) > 0.84·maxReach, el pecho se
+  1366→      // inclina hacia la mesa como un jugador humano (extraLeanPitch
+  1367→      // hasta +0.22 rad; pitch TOTAL topado a 0.40 rad ≈ 23°)
+  1368→      if (ctx.targetHandWorld) {
+  1369→        _vLocalTmp.copy(domShoulderLocal).applyQuaternion(_qRootW);
+  1370→        _vLocalTmp.add(root.position);
+  1371→        const reachFull = Math.max(0.2, lensDom.upper + lensDom.fore);
+  1372→        const dLean = _vLocalTmp.distanceTo(_vTargetW);
+  1373→        if (dLean > 0.84 * reachFull) {
+  1374→          targetPitch += 0.22 * Math.min(1, (dLean - 0.84 * reachFull) / 0.12);
+  1375→        }
+  1376→      }
+  1377→
+  1378→      smoothSpineYaw = THREE.MathUtils.damp(smoothSpineYaw, targetTwist, 13, cDt);
+  1379→      smoothSpinePitch = THREE.MathUtils.damp(smoothSpinePitch, targetPitch, 12, cDt);
+  1380→
+  1381→      const pitchRad = THREE.MathUtils.clamp(smoothSpinePitch, 0.05, 0.40);
+  1382→      const yawRad = THREE.MathUtils.clamp(smoothSpineYaw, -0.45, 0.45);
+  1383→      const aplicarColumna = (bone, frac) => {
+  1384→        if (!bone || !restQuats[bone.name]) return;
+  1385→        _eulerTmp.set(pitchRad * frac, yawRad * frac, 0, 'YXZ');
+  1386→        _qDeltaRootW.setFromEuler(_eulerTmp);
+  1387→        _qDeltaW.copy(_qRootW).multiply(_qDeltaRootW).multiply(_qRootInvW);
+  1388→        applyWorldDeltaFromRest(bone, restQuats[bone.name], _qDeltaW);
+  1389→      };
+  1390→      if (spine) aplicarColumna(spine, 0.30);
+  1391→      if (spine1) aplicarColumna(spine1, 0.35);
+  1392→      if (spine2) aplicarColumna(spine2, 0.35);
+  1393→
+  1394→      root.updateMatrixWorld(true);
+  1395→
+  1396→      /* =================================================================
+  1397→       * 3 · ORDEN 3 · CADENA IK del brazo dominante (Hombro → Codo →
+  1398→       * Muñeca): objetivo de muñeca YA RESUELTO en el bloque 1.5 por
+  1399→       * inversión matricial exacta (_vTargetW = punto donde el
+  1400→       * paddleSocket coincide con el mango físico) + clamps anti-brazo-
+  1401→       * en-la-espalda y suelos REALES (−0.16 tras el borde · +0.02 sobre
+  1402→       * la huella); polos del codo con el SIGNO REAL medido en root;
+  1403→       * IK analítica cerrada en mundo + aiming rest-relativo.
+  1404→       * ================================================================= */
+  1405→      const dom = getArmChain(true);
+  1406→      if (dom.arm && dom.foreArm && dom.hand) {
+  1407→        medirCadenasSiCambiaEscala();
+  1408→
+  1409→        // ORDEN 3 · polos del codo en espacio de ROOT (signo real medido):
+  1410→        // derecha (forehand): bajo y fuera de su propio costado ·
+  1411→        // revés: abierto hacia fuera · a mundo con el quaternion del root
+  1412→        _vLocalTmp.set(isBH ? (0.65 * dom.sideX) : (0.38 * dom.sideX),
+  1413→          isBH ? 0.18 : -0.78,
+  1414→          isBH ? -0.20 : -0.45);
+  1415→        _vPoleW.copy(_vLocalTmp).applyQuaternion(_qRootW);
+  1416→        if (tienePala) {
+  1417→          /* MEJORA 2 · «la hoja continúa la línea del antebrazo»: el codo
+  1418→           * cae en el lado −dir de la muñeca (dominante: −dir entero) para
+  1419→           * que el antebrazo prolongue el eje mango→hoja — la hoja se
+  1420→           * proyecta FUERA del antebrazo (assert anti-clipping del dueño)
+  1421→           * — cargado con el polo fijo de ORDEN 3 (0.35: abajo/afuera, la
+  1422→           * carga natural del guardia). */
+  1423→          _vElbowDirW.copy(ctx.paddleHandleToBladeDirW).normalize();
+  1424→          _vTmp1.copy(_vElbowDirW).multiplyScalar(-1)
+  1425→            .addScaledVector(_vPoleW, 0.35);
+  1426→          _vPoleW.copy(_vTmp1);
+  1427→        }
+  1428→        _vPoleW.normalize();
+  1429→
+  1430→        /* MEJORA 4.3 · CLAVÍCULA VIVA (dom.shoulder): protracción /
+  1431→         * elevación sutil (±6–12°, banda del dueño) cuando el brazo se
+  1432→         * estira hacia bolas largas o altas — el hombro no queda rígido
+  1433→         * como una percha. Delta definido en ESPACIO DE ROOT y llevado a
+  1434→         * mundo por conjugación, aplicado ANTES de resolver la IK para
+  1435→         * que la muñeca siga cayendo EXACTA en el agarre. */
+  1436→        if (ctx.targetHandWorld && dom.shoulder && restQuats[dom.shoulder.name]) {
+  1437→          _vWristLocal.copy(_vTargetW);
+  1438→          root.worldToLocal(_vWristLocal);
+  1439→          const dxs = _vWristLocal.x - domShoulderLocal.x;
+  1440→          const dys = _vWristLocal.y - domShoulderLocal.y;
+  1441→          const dzs = _vWristLocal.z - domShoulderLocal.z;
+  1442→          const brazoTot = Math.max(0.2, lensDom.upper + lensDom.fore);
+  1443→          const estira = THREE.MathUtils.clamp(
+  1444→            Math.sqrt(dxs * dxs + dzs * dzs) / brazoTot, 0, 1);
+  1445→          const alto = THREE.MathUtils.clamp(dys / brazoTot, 0, 1);
+  1446→          // elevación (encoge el hombro): alrededor del eje Z de root el
+  1447→          // signo que SUBE el brazo en domSideX es θ·domSideX
+  1448→          const elev = domSideX * Math.min(0.21, 0.10 * estira + 0.12 * alto);
+  1449→          // protracción (hombro hacia delante): el signo que EMPUJA a +Z
+  1450→          // para el brazo en domSideX es −θ·domSideX
+  1451→          const protra = -domSideX * Math.min(0.17, 0.17 * estira);
+  1452→          if (Math.abs(elev) > 1e-4 || Math.abs(protra) > 1e-4) {
+  1453→            _eulerTmp.set(elev, protra, 0, 'YXZ');
+  1454→            _qDeltaRootW.setFromEuler(_eulerTmp);
+  1455→            _qDeltaW.copy(_qRootW).multiply(_qDeltaRootW).multiply(_qRootInvW);
+  1456→            applyWorldDeltaFromRest(dom.shoulder,
+  1457→              restQuats[dom.shoulder.name], _qDeltaW);
+  1458→            dom.arm.updateWorldMatrix(true, false);
+  1459→          }
+  1460→        }
+  1461→
+  1462→        dom.arm.getWorldPosition(_vShoulderW);
+  1463→        solveTwoBoneWorld(
+  1464→          _vShoulderW,
+  1465→          _vTargetW,
+  1466→          _vPoleW,
+  1467→          lensDom.upper,
+  1468→          lensDom.fore,
+  1469→          _vElbowW,
+  1470→          _vClampedWristW
+  1471→        );
+  1472→
+  1473→        // ORDEN 3 · suelos REALES de la muñeca/codo resueltos (mismo
+  1474→        // criterio que el objetivo): tableTopY+0.02 SOLO sobre la huella
+  1475→        // X/Z del tablero · tableTopY−0.16 detrás del borde o al costado
+  1476→        const codoSobreHuella = Math.abs(_vElbowW.x - centroX) <=
+  1477→            ctx.tableHalfWidth + 0.02 &&
+  1478→          side * (_vElbowW.z - ctx.tableCenterZ) <= ctx.tableHalfLength + 0.02;
+  1479→        const sueloWrist = sobreHuella ? tableTopY + 0.02 : tableTopY - 0.16;
+  1480→        const sueloCodo = codoSobreHuella ? tableTopY + 0.02 : tableTopY - 0.16;
+  1481→        if (_vClampedWristW.y < sueloWrist) _vClampedWristW.y = sueloWrist;
+  1482→        if (_vElbowW.y < sueloCodo) _vElbowW.y = sueloCodo;
+  1483→
+  1484→        aimBoneFromRest(dom.arm, dom.foreArm, _vElbowW, 0);
+  1485→
+  1486→        /* MEJORA 2.2/2.3 + ORDEN 2 · ORIENTACIÓN EXACTA de la mano + 
+  1487→         * REPARTO 60/40 del twist. CON socket (camino principal): el
+  1488→         * objetivo sale de la inversión matricial _qHandTargetQ
+  1489→         * (M_handTargetWorld = M_paddleWorld ⊗ M_socketLocalInv) — el
+  1490→         * socket shakehand calibrado YA lleva el eje diagonal del mango
+  1491→         * (eRadial·0.88 + eFinger·0.48, que materializa la desviación
+  1492→         * cubital) y la orientación de la goma de derecha: cero
+  1493→         * construcciones manuales. El giro axial TOTAL alrededor de
+  1494→         * codo→muñeca se reparte 60 % ForeArm (roll del aim) / 40 % Hand
+  1495→         * (delta restante), con la muñeca TOPADA a ±55° — la malla jamás
+  1496→         * se retuerce. SIN socket → camino clásico con base construida
+  1497→         * (dorso a la goma de derecha + 20° cubital del dueño). */
+  1498→        const manoConSocket = usaSocket && restQuats[dom.hand.name];
+  1499→        if (!manoConSocket && tienePala && restQuats[dom.hand.name]) {
+  1500→          _vHandFwdW.copy(ctx.paddleHandleToBladeDirW).normalize();
+  1501→          _vHandPalmW.copy(ctx.paddleForehandNormalW);
+  1502→          _vHandPalmW.addScaledVector(_vHandFwdW, -_vHandPalmW.dot(_vHandFwdW));
+  1503→          if (_vHandPalmW.lengthSq() < 1e-6) {
+  1504→            // cara degenerada (paralela al eje del mango): sin marco
+  1505→            // fiable se cae al camino clásico (sin retorcer la muñeca)
+  1506→            _vHandPalmW.set(0, 0, 0);
+  1507→          } else {
+  1508→            _vHandPalmW.normalize();
+  1509→          }
+  1510→        }
+  1511→        if (manoConSocket) {
+  1512→          // 1 · antebrazo apuntado SIN roll (el delta de la mano se lee
+  1513→          // DESPUÉS del aim — con el parent ya en su sitio)
+  1514→          aimBoneFromRest(dom.foreArm, dom.hand, _vClampedWristW, 0);
+  1515→
+  1516→          // 2 · REST CRUDO de la mano HOY (parent vivo ⊗ restQuat): el
+  1517→          // objetivo _qHandTargetQ viene de la INVERSIÓN MATRICIAL en el
+  1518→          // frame del HUESO Hand (no del marco anatómico) — el delta es
+  1519→          // exactamente target ⊗ restCrudo⁻¹ y applyWorldDeltaFromRest
+  1520→          // lo lleva a la pose bind sin acumulación. (El marco local se
+  1521→          // queda para el camino clásico y para el contacto de la palma.)
+  1522→          dom.hand.parent.getWorldQuaternion(_qParentW);
+  1523→          _qHandRestQ.multiplyQuaternions(_qParentW, restQuats[dom.hand.name]);
+  1524→          _qHandRestInv.copy(_qHandRestQ).invert();
+  1525→
+  1526→          // 3 · objetivo EXACTO: _qHandTargetQ de la inversión matricial
+  1527→          // (bloque 1.5) — la pose de dom.hand que pone el paddleSocket
+  1528→          // EXACTAMENTE en el marco del mango físico (ORDEN 2 literal)
+  1529→
+  1530→          // 4 · delta TOTAL rest-hoy → objetivo, con el eje codo→muñeca
+  1531→          _qDeltaW.copy(_qHandTargetQ).multiply(_qHandRestInv);
+  1532→          if (_qDeltaW.w < 0) {
+  1533→            _qDeltaW.x *= -1; _qDeltaW.y *= -1;
+  1534→            _qDeltaW.z *= -1; _qDeltaW.w *= -1;
+  1535→          }
+  1536→          _vElbowDirW.subVectors(_vClampedWristW, _vElbowW);
+  1537→          const lenTw = _vElbowDirW.length();
+  1538→          if (lenTw > 1e-5) {
+  1539→            _vElbowDirW.divideScalar(lenTw);
+  1540→            const projAx = _vElbowDirW.x * _qDeltaW.x +
+  1541→              _vElbowDirW.y * _qDeltaW.y + _vElbowDirW.z * _qDeltaW.z;
+  1542→            const phi = 2 * Math.atan2(projAx, _qDeltaW.w);
+  1543→            // 5 · REPARTO 60/40 del twist (dueño): la muñeca lleva su 40 %
+  1544→            // TOADO a ±55° (su malla jamás se retuerce) y el ANTEBRAZO
+  1545→            // absorbe el resto (nominalmente el 60 % — rodar el cilindro
+  1546→            // del antebrazo no retuerce malla visible)
+  1547→            const phiMano = THREE.MathUtils.clamp(phi * 0.4, -0.96, 0.96);
+  1548→            aimBoneFromRest(dom.foreArm, dom.hand, _vClampedWristW,
+  1549→              THREE.MathUtils.clamp(phi - phiMano, -2.2, 2.2));
+  1550→          }
+  1551→          // 6 · 40 % restante + swing en la MANO: delta FRESCO contra el
+  1552→          // rest CRUDO re-leyendo el parent YA girado (el 60 % del
+  1553→          // antebrazo ya va dentro). El delta se descompone en swing +
+  1554→          // twist alrededor de codo→muñeca: el SWING (flexión natural de
+  1555→          // la muñeca hacia el mango) se aplica entero — la palma cae
+  1556→          // EXACTA sobre el mango — y el TWIST axial queda topado a ±55°
+  1557→          // (clamp del dueño: la malla de la muñeca jamás se retuerce)
+  1558→          dom.hand.parent.getWorldQuaternion(_qParentW);
+  1559→          _qHandRestQ.multiplyQuaternions(_qParentW, restQuats[dom.hand.name]);
+  1560→          _qHandRestInv.copy(_qHandRestQ).invert();
+  1561→          _qDeltaW.copy(_qHandTargetQ).multiply(_qHandRestInv);
+  1562→          if (_qDeltaW.w < 0) {
+  1563→            _qDeltaW.x *= -1; _qDeltaW.y *= -1;
+  1564→            _qDeltaW.z *= -1; _qDeltaW.w *= -1;
+  1565→          }
+  1566→          if (lenTw > 1e-5) {
+  1567→            const projH = _vElbowDirW.x * _qDeltaW.x +
+  1568→              _vElbowDirW.y * _qDeltaW.y + _vElbowDirW.z * _qDeltaW.z;
+  1569→            // twist residual de la mano (alrededor de codo→muñeca) — ya
+  1570→            // dentro del tope ±55° por el reparto del paso 5
+  1571→            _qTwistHand.set(_vElbowDirW.x * projH, _vElbowDirW.y * projH,
+  1572→              _vElbowDirW.z * projH, _qDeltaW.w);
+  1573→            if (_qTwistHand.lengthSq() > 1e-10) {
+  1574→              _qTwistHand.normalize();
+  1575→              const phiH = THREE.MathUtils.clamp(2 * Math.atan2(projH, _qDeltaW.w),
+  1576→                -0.96, 0.96);
+  1577→              // swing = delta ∘ twist⁻¹ (se aplica entero — la palma cae
+  1578→              // EXACTA sobre el mango) · twist topado ±55°
+  1579→              _qSwingHand.copy(_qDeltaW).multiply(_qTwistHand.invert());
+  1580→              _qTwistHand.setFromAxisAngle(_vElbowDirW, phiH);
+  1581→              _qDeltaW.copy(_qSwingHand).multiply(_qTwistHand);
+  1582→            }
+  1583→          }
+  1584→          applyWorldDeltaFromRest(dom.hand, restQuats[dom.hand.name], _qDeltaW);
+  1585→        } else if (tienePala && _vHandPalmW.lengthSq() > 0.5 &&
+  1586→            restQuats[dom.hand.name]) {
+  1587→          // CAMINO CLÁSICO (sin socket): base objetivo construida —
+  1588→          // el DORSO de la mano mira a la cara de derecha (agarre
+  1589→          // shakehand clásico) · fwd → eje mango→hoja · side → palm ×
+  1590→          // fwd + 20° de desviación cubital del dueño
+  1591→          aimBoneFromRest(dom.foreArm, dom.hand, _vClampedWristW, 0);
+  1592→          const marcoLoc = handedness === 'left' ? localMarcoL : localMarcoR;
+  1593→          dom.hand.parent.getWorldQuaternion(_qParentW);
+  1594→          _qRestW.multiplyQuaternions(_qParentW, restQuats[dom.hand.name]);
+  1595→          _vHandFwdW.copy(marcoLoc.fwd).applyQuaternion(_qRestW);
+  1596→          _vHandSideW.copy(marcoLoc.side).applyQuaternion(_qRestW);
+  1597→          _vHandPalmW.copy(marcoLoc.palm).applyQuaternion(_qRestW);
+  1598→          _mHandRest.makeBasis(_vHandFwdW, _vHandSideW, _vHandPalmW);
+  1599→          _qHandRestQ.setFromRotationMatrix(_mHandRest);
+  1600→          _qHandRestInv.copy(_qHandRestQ).invert();
+  1601→
+  1602→          _vHandFwdW.copy(ctx.paddleHandleToBladeDirW).normalize();
+  1603→          _vHandPalmW.copy(ctx.paddleForehandNormalW).negate();
+  1604→          _vHandPalmW.addScaledVector(_vHandFwdW, -_vHandPalmW.dot(_vHandFwdW))
+  1605→            .normalize();
+  1606→          _vHandSideW.crossVectors(_vHandPalmW, _vHandFwdW).normalize();
+  1607→          const cosU = Math.cos(DESVIACION_CUBITAL);
+  1608→          const sinU = Math.sin(DESVIACION_CUBITAL);
+  1609→          _vTmp1.copy(_vHandFwdW).multiplyScalar(cosU)
+  1610→            .addScaledVector(_vHandSideW, -sinU);
+  1611→          _vHandSideW.multiplyScalar(cosU)
+  1612→            .addScaledVector(_vHandFwdW, sinU).normalize();
+  1613→          _vHandFwdW.copy(_vTmp1).normalize();
+  1614→          _mHandTarget.makeBasis(_vHandFwdW, _vHandSideW, _vHandPalmW);
+  1615→          _qHandTargetQ.setFromRotationMatrix(_mHandTarget);
+  1616→          applyWorldDeltaFromRest(dom.hand, restQuats[dom.hand.name],
+  1617→            _qDeltaW.copy(_qHandTargetQ).multiply(_qHandRestInv));
+  1618→        } else {
+  1619→          // Pronación orgánica del antebrazo según fase/golpe (twist
+  1620→          // VOLUNTARIO sobre la base estable de la pose rest) — camino
+  1621→          // sin marco de pala (arneses antiguos)
+  1622→          let forearmRoll = 0;
+  1623→          if (ctx.strokeType === 'drive' || ctx.strokeType === 'smash') {
+  1624→            forearmRoll = isBH ? -0.28 * domSign : 0.32 * domSign;
+  1625→          } else if (ctx.strokeType === 'push') {
+  1626→            forearmRoll = isBH ? 0.22 * domSign : -0.25 * domSign;
+  1627→          }
+  1628→          aimBoneFromRest(dom.foreArm, dom.hand, _vClampedWristW, forearmRoll);
+  1629→
+  1630→          /* ORDEN 4 (fallback) · alinear la mano con la orientación del
+  1631→           * mango aportada como quaternion directo, TOPADA a ~90°. */
+  1632→          if (ctx.targetHandQuat && restQuats[dom.hand.name]) {
+  1633→            dom.hand.parent.getWorldQuaternion(_qParentW);
+  1634→            _qRestW.multiplyQuaternions(_qParentW, restQuats[dom.hand.name]);
+  1635→            _qRestInvW.copy(_qRestW).invert();
+  1636→            _qDeltaW.copy(ctx.targetHandQuat).multiply(_qRestInvW);
+  1637→            const angDelta = 2 * Math.acos(Math.min(1, Math.abs(_qDeltaW.w)));
+  1638→            const MAX_MUNECA = 1.57;   // ~90°: giro máximo desde la pose rest
+  1639→            if (angDelta > MAX_MUNECA) {
+  1640→              _qScaleW.set(0, 0, 0, 1).slerp(_qDeltaW, MAX_MUNECA / angDelta);
+  1641→              applyWorldDeltaFromRest(dom.hand, restQuats[dom.hand.name], _qScaleW);
+  1642→            } else {
+  1643→              applyWorldDeltaFromRest(dom.hand, restQuats[dom.hand.name], _qDeltaW);
+  1644→            }
+  1645→          } else if (restQuats[dom.hand.name]) {
+  1646→            dom.hand.quaternion.copy(restQuats[dom.hand.name]);
+  1647→          }
+  1648→        }
+  1649→
+  1650→        /* MEJORA 5 · muestra de pose para los asserts duros (objeto
+  1651→         * preasignado — cero allocations): centro de la palma
+  1652→         * (wrist + handFwd·0.068) contra el AGARRE, codo dominante y
+  1653→         * pasillo root-local de la mano. */
+  1654→        dom.hand.getWorldPosition(_vPalmCenterW);
+  1655→        if (dom.handM1) {
+  1656→          dom.handM1.getWorldPosition(_vHandM1W);
+  1657→          _vTmp1.subVectors(_vHandM1W, _vPalmCenterW);
+  1658→          if (_vTmp1.lengthSq() > 1e-10) {
+  1659→            _vPalmCenterW.addScaledVector(_vTmp1.normalize(), PALMA_OFFSET_M);
+  1660→          }
+  1661→        }
+  1662→        ultimaPose.palmDistM = ctx.targetHandWorld
+  1663→          ? +_vPalmCenterW.distanceTo(ctx.targetHandWorld).toFixed(4) : 0;
+  1664→        if (ctx.targetHandWorld) ultimaPose.gripW.copy(ctx.targetHandWorld);
+  1665→        if (ctx.paddleBladeCenterW) {
+  1666→          ultimaPose.bladeW.copy(ctx.paddleBladeCenterW);
+  1667→        } else if (ctx.targetHandWorld && ctx.paddleHandleToBladeDirW) {
+  1668→          // contrato c01: hoja a (PALA_BLADE_Y−PALA_GRIP_Y)·PALA_SCALE = 0.1303
+  1669→          ultimaPose.bladeW.copy(ultimaPose.gripW)
+  1670→            .addScaledVector(ctx.paddleHandleToBladeDirW, 0.1303);
+  1671→        }
+  1672→        ultimaPose.elbowDomW.copy(_vElbowW);
+  1673→
+  1674→        /* ORDEN 5 · pala visual (socket) y contacto de la palma medido de
+  1675→         * los HUESOS VIVOS: midpoint(Middle1, Ring1) con los MISMOS
+  1676→         * offsets reales del socket (−0.018·eFinger +0.022·ePalm) — el
+  1677→         * arnés exige dist(visualGrip, palmCenter) < 8 mm (100 % de los
+  1678→         * frames) y fidelidad visual↔física de la hoja/normal. */
+  1679→        if (socketDomActual && socketDomActual.grupo) {
+  1680→          socketDomActual.grupo.getWorldQuaternion(_qSocketWorldQ);
+  1681→          ultimaPose.socketDirW.set(0, 1, 0).applyQuaternion(_qSocketWorldQ);
+  1682→          ultimaPose.socketNormalW.set(0, 0, 1).applyQuaternion(_qSocketWorldQ);
+  1683→          socketDomActual.grupo.getWorldPosition(ultimaPose.socketW);
+  1684→          const bR1v = bones['mixamorig:' +
+  1685→            (handedness === 'left' ? 'Left' : 'Right') + 'HandRing1'];
+  1686→          if (dom.handM1 && bR1v) {
+  1687→            dom.handM1.getWorldPosition(_vMidKnucklesW);
+  1688→            bR1v.getWorldPosition(_vPalmContactW);
+  1689→            _vMidKnucklesW.add(_vPalmContactW).multiplyScalar(0.5);
+  1690→            dom.hand.getWorldPosition(_vPalmContactW);
+  1691→            _vSocketDirTmp.subVectors(_vMidKnucklesW, _vPalmContactW);
+  1692→            if (_vSocketDirTmp.lengthSq() > 1e-10) _vSocketDirTmp.normalize();
+  1693→            dom.hand.getWorldQuaternion(_qSocketWorldQ);
+  1694→            _vSocketNormalTmp.copy((handedness === 'left' ?
+  1695→              localMarcoL : localMarcoR).palm).applyQuaternion(_qSocketWorldQ);
+  1696→            _vMidKnucklesW.addScaledVector(_vSocketDirTmp, -SOCKET_PLIEGUE_M)
+  1697→              .addScaledVector(_vSocketNormalTmp, SOCKET_PIEL_M);
+  1698→            ultimaPose.palmW.copy(_vMidKnucklesW);
+  1699→          }
+  1700→          ultimaPose.socketListo = true;
+  1701→        } else {
+  1702→          ultimaPose.socketListo = false;
+  1703→        }
+  1704→      }
+  1705→
+  1706→      // 4 · MEJORA 4.1 · brazo libre: GUARDIA ATLÉTICA del dueño (codo
+  1707→      // doblado ~85–105°, NUNCA colgando recto) + acompañamiento del
+  1708→      // saque (ctx.tossLift del puente c12) + respiración viva
+  1709→      const off = getArmChain(false);
+  1710→      if (off.arm && off.foreArm && off.hand) {
+  1711→        medirCadenasSiCambiaEscala();
+  1712→
+  1713→        const toss = ctx.tossLift ?? 0;
+  1714→        // objetivo del dueño en espacio local de root: (0.24·offSideX,
+  1715→        // tableTopY+0.16+tossLift·0.28+breath·0.012, 0.34+tossLift·0.14)
+  1716→        // ORDEN 4.2 · en prepare el brazo libre EQUILIBRA hacia el lado
+  1717→        // contrario del golpe (se abre más y un pelo adelante); en
+  1718→        // swing/follow vuelve a la guardia
+  1719→        const equilibra = phase === 'prepare' ? (isBH ? -0.07 : 0.07) : 0;
+  1720→        _vLocalTmp.set(
+  1721→          0.24 * off.sideX + equilibra,
+  1722→          tableTopY + 0.16 + toss * 0.28 + Math.sin(breathPhase) * 0.012,
+  1723→          0.34 + toss * 0.14 + (phase === 'prepare' ? 0.05 : 0)
+  1724→        );
+  1725→        _vOffTargetW.copy(_vLocalTmp);
+  1726→        root.localToWorld(_vOffTargetW);
+  1727→
+  1728→        // banda de flexión del codo libre (ley de los cosenos): el radio
+  1729→        // hombro→muñeca se acota a [d(65°), d(105°)] — el codo queda
+  1730→        // SIEMPRE doblado dentro de la banda, jamás colgando recto
+  1731→        off.arm.getWorldPosition(_vShoulderW);
+  1732→        _vDirW.subVectors(_vOffTargetW, _vShoulderW);
+  1733→        const dOff = _vDirW.length();
+  1734→        if (dOff > offDmax) {
+  1735→          _vOffTargetW.copy(_vShoulderW).addScaledVector(_vDirW, offDmax / dOff);
+  1736→        } else if (dOff < offDmin && dOff > 1e-5) {
+  1737→          _vOffTargetW.copy(_vShoulderW).addScaledVector(_vDirW, offDmin / dOff);
+  1738→        }
+  1739→
+  1740→        // polo del codo libre del dueño: abierto hacia SU costado y abajo
+  1741→        // (root-local: (0.75·offSideX, −0.55, −0.35))
+  1742→        _vLocalTmp.set(0.75 * off.sideX, -0.55, -0.35);
+  1743→        _vOffPoleW.copy(_vLocalTmp).applyQuaternion(_qRootW).normalize();
+  1744→
+  1745→        solveTwoBoneWorld(
+  1746→          _vShoulderW,
+  1747→          _vOffTargetW,
+  1748→          _vOffPoleW,
+  1749→          lensOff.upper,
+  1750→          lensOff.fore,
+  1751→          _vElbowW,
+  1752→          _vClampedWristW
+  1753→        );
+  1754→
+  1755→        // MEJORA 5 · ángulo INTERIOR del codo libre (65–130° en guardia)
+  1756→        // — medido del solve ANTES del aiming (los temporales del aim
+  1757→        // sobreescriben _vShoulderW/_vDirW)
+  1758→        _vOffElbowA.subVectors(_vShoulderW, _vElbowW);
+  1759→        _vOffElbowB.subVectors(_vClampedWristW, _vElbowW);
+  1760→        const cosOff = (_vOffElbowA.lengthSq() > 1e-10 &&
+  1761→            _vOffElbowB.lengthSq() > 1e-10)
+  1762→          ? _vOffElbowA.dot(_vOffElbowB) /
+  1763→            (_vOffElbowA.length() * _vOffElbowB.length())
+  1764→          : 1;
+  1765→        ultimaPose.offElbowDeg = +(
+  1766→          Math.acos(THREE.MathUtils.clamp(cosOff, -1, 1)) * 180 / Math.PI
+  1767→        ).toFixed(1);
+  1768→        ultimaPose.elbowOffW.copy(_vElbowW);
+  1769→
+  1770→        aimBoneFromRest(off.arm, off.foreArm, _vElbowW, 0);
+  1771→        aimBoneFromRest(off.foreArm, off.hand, _vClampedWristW, 0);
+  1772→      }
+  1773→
+  1774→      /* =================================================================
+  1775→       * 5 · ORDEN 2 · CABEZA en espacio de root (anti-Exorcista): look
+  1776→       * target y headPos a LOCAL DE ROOT; ángulos respecto al frente +Z
+  1777→       * de root con clamps anatómicos estrictos (safeDz 0.15 — jamás
+  1778→       * gira hacia atrás; yaw ±0.58 · pitch −0.32/+0.28); delta a mundo
+  1779→       * (conjugación), slerp τ ≈ 0.085 s y reparto 75 % Head / 25 %
+  1780→       * Neck con applyWorldDeltaFromRest sobre la pose bind.
+  1781→       * ================================================================= */
+  1782→      if (head) {
+  1783→        if (ctx.remoteHeadQuat) {
+  1784→          // online: el peer aporta el quat MUNDO real de su cabeza
+  1785→          head.parent.getWorldQuaternion(_qParentW);
+  1786→          _qParentInvW.copy(_qParentW).invert();
+  1787→          _qDesiredLocal.multiplyQuaternions(_qParentInvW, ctx.remoteHeadQuat);
+  1788→          if (!headInit) {
+  1789→            smoothHeadQuat.copy(_qDesiredLocal);
+  1790→            headInit = true;
+  1791→          } else {
+  1792→            smoothHeadQuat.slerp(_qDesiredLocal, 1 - Math.exp(-cDt / 0.055));
+  1793→          }
+  1794→          head.quaternion.copy(smoothHeadQuat);
+  1795→        } else {
+  1796→          head.getWorldPosition(_vHeadPosW);
+  1797→          if (ctx.ballPosWorld) {
+  1798→            _vLookTargetW.copy(ctx.ballPosWorld);
+  1799→          } else {
+  1800→            // sin bola viva: centro de la mesa, un pelo abajo
+  1801→            _vLocalTmp.set(0, tableTopY + 0.10, 1.2);
+  1802→            _vLookTargetW.copy(_vLocalTmp);
+  1803→            root.localToWorld(_vLookTargetW);
+  1804→          }
+  1805→
+  1806→          // ambos puntos a espacio local de root
+  1807→          _vLocalTmp.copy(_vLookTargetW);
+  1808→          root.worldToLocal(_vLocalTmp);
+  1809→          const dx = _vLocalTmp.x;
+  1810→          const dy = _vLocalTmp.y;
+  1811→          const dzT = _vLocalTmp.z;
+  1812→          _vLocalTmp.copy(_vHeadPosW);
+  1813→          root.worldToLocal(_vLocalTmp);
+  1814→          const hx = _vLocalTmp.x;
+  1815→          const hy = _vLocalTmp.y;
+  1816→          const hz = _vLocalTmp.z;
+  1817→
+  1818→          const ddx = dx - hx;
+  1819→          const ddy = dy - hy;
+  1820→          const ddz = dzT - hz;
+  1821→          const safeDz = Math.max(0.15, ddz);   // nunca mirar hacia atrás
+  1822→          const yawH = THREE.MathUtils.clamp(Math.atan2(ddx, safeDz), -0.58, 0.58);
+  1823→          const pitchH = THREE.MathUtils.clamp(
+  1824→            Math.atan2(-ddy, Math.sqrt(ddx * ddx + safeDz * safeDz)), -0.32, 0.28);
+  1825→
+  1826→          _eulerTmp.set(pitchH, yawH, 0, 'YXZ');
+  1827→          _qDeltaRootW.setFromEuler(_eulerTmp);
+  1828→          _qDeltaW.copy(_qRootW).multiply(_qDeltaRootW).multiply(_qRootInvW);
+  1829→
+  1830→          if (!headInit) {
+  1831→            smoothHeadDelta.copy(_qDeltaW);
+  1832→            headInit = true;
+  1833→          } else {
+  1834→            smoothHeadDelta.slerp(_qDeltaW, 1 - Math.exp(-cDt / 0.085));
+  1835→          }
+  1836→
+  1837→          // reparto 75 % Head · 25 % Neck (el total queda en el clamp)
+  1838→          if (restQuats[head.name]) {
+  1839→            _qScaleW.set(0, 0, 0, 1).slerp(smoothHeadDelta, 0.75);
+  1840→            applyWorldDeltaFromRest(head, restQuats[head.name], _qScaleW);
+  1841→          }
+  1842→          if (neck && restQuats[neck.name]) {
+  1843→            _qScaleW.set(0, 0, 0, 1).slerp(smoothHeadDelta, 0.25);
+  1844→            applyWorldDeltaFromRest(neck, restQuats[neck.name], _qScaleW);
+  1845→          }
+  1846→        }
+  1847→      }
+  1848→
+  1849→      /* MEJORA 5 · cierre del registro de pose del frame: pasillo
+  1850→       * biomecánico de ambas manos en root-local (los asserts duros del
+  1851→       * dueño lo miden también por su cuenta; aquí queda expuesto para
+  1852→       * getUltimaPose()). */
+  1853→      ultimaPose.fase = phase;
+  1854→      const cadCierre = getArmChain(true);
+  1855→      if (cadCierre.hand) {
+  1856→        _vWristLocal.copy(cadCierre.hand.getWorldPosition(_vTmp1));
+  1857→        root.worldToLocal(_vWristLocal);
+  1858→        ultimaPose.domHandLocalZ = +_vWristLocal.z.toFixed(4);
+  1859→      }
+  1860→      const cadCierreOff = getArmChain(false);
+  1861→      if (cadCierreOff.hand) {
+  1862→        _vWristLocal.copy(cadCierreOff.hand.getWorldPosition(_vTmp1));
+  1863→        root.worldToLocal(_vWristLocal);
+  1864→        ultimaPose.offHandLocalZ = +_vWristLocal.z.toFixed(4);
+  1865→      }
+  1866→    }
+  1867→
+  1868→    function setHandedness(hand) {
+  1869→      handedness = hand === 'left' ? 'left' : 'right';
+  1870→      medirSignosHombros();
+  1871→      const dom = getArmChain(true);
+  1872→      if (dom.hand && paddleMount.parent !== dom.hand) {
+  1873→        dom.hand.add(paddleMount);
+  1874→      }
+  1875→      // ORDEN 1 · el socket dominante pasa a la nueva cadena y el clon
+  1876→      // visual de la pala se RE-MONTA en él (mismo marco local)
+  1877→      socketDomActual = (handedness === 'left') ? sockets.Left : sockets.Right;
+  1878→      if (palaClonVisual) montarPalaVisual(palaClonVisual);
+  1879→      refrescaNombresCadenas();
+  1880→      /* MEJORA 3 + ORDEN 4 · el agarre shakehand (dominante) y la mano
+  1881→       * libre relajada se RE-APLICAN al cambiar la lateralidad: los
+  1882→       * huesos de dedos de cada mano reciben su pose según su nuevo rol
+  1883→       * con sus ejes auto-detectados. */
+  1884→      aplicarPoseDedos(true);
+  1885→      aplicarPoseDedos(false);
+  1886→    }
+  1887→
+  1888→    function setJerseyTint(hex) {
+  1889→      materials.forEach((m) => m.color.setHex(hex));
+  1890→    }
+  1891→
+  1892→    function setVisible(v) {
+  1893→      root.visible = Boolean(v);
+  1894→    }
+  1895→
+  1896→    function getChains() {
+  1897→      return { dom: getArmChain(true), off: getArmChain(false) };
+  1898→    }
+  1899→
+  1900→    function getDebugState() {
+  1901→      return {
+  1902→        presetId: preset.id,
+  1903→        handedness,
+  1904→        hipX: Number(smoothHipX.toFixed(3)),
+  1905→        hipZ: Number(smoothHipZ.toFixed(3)),
+  1906→        upperLenM: Number(lastUpperLen.toFixed(3)),
+  1907→        foreLenM: Number(lastForeLen.toFixed(3)),
+  1908→        visible: root.visible,
+  1909→        hasSkinnedMesh: Boolean(skinnedMesh),
+  1910→        // fase 201 · c12 · ORDEN 1: frente fijo (holder identidad) y
+  1911→        // signos REALES medidos en root-local
+  1912→        facing: {
+  1913→          holderYawRad: modelHolder.rotation.y,
+  1914→          domSideX,
+  1915→          offSideX,
+  1916→          domHombroLocal: {
+  1917→            x: Number(domShoulderLocal.x.toFixed(4)),
+  1918→            y: Number(domShoulderLocal.y.toFixed(4)),
+  1919→            z: Number(domShoulderLocal.z.toFixed(4)),
+  1920→          },
+  1921→          cadenas: { dom: cadenaDomNombre, off: cadenaOffNombre },
+  1922→        },
+  1923→        // MEJORA 2/3 · bases de mano medidas en bind (test del pulgar
+  1924→        // incluido) y constantes del agarre shakehand del dueño
+  1925→        agarre: {
+  1926→          palmaOffsetM: PALMA_OFFSET_M,
+  1927→          desviacionCubitalDeg: DESVIACION_CUBITAL_DEG,
+  1928→          manoDom: handedness === 'left'
+  1929→            ? { fwd: marcoManoL.fwd.toArray().map((v) => +v.toFixed(3)),
+  1930→                palm: marcoManoL.palm.toArray().map((v) => +v.toFixed(3)),
+  1931→                testPulgar: +marcoManoL.testPulgar.toFixed(3) }
+  1932→            : { fwd: marcoManoR.fwd.toArray().map((v) => +v.toFixed(3)),
+  1933→                palm: marcoManoR.palm.toArray().map((v) => +v.toFixed(3)),
+  1934→                testPulgar: +marcoManoR.testPulgar.toFixed(3) },
+  1935→        },
+  1936→        // ORDEN 1/4 · socket shakehand dominante + ejes de flexión
+  1937→        // auto-detectados de la mano dominante (auditoría del arnés)
+  1938→        socket: socketDomActual ? {
+  1939→          pref: socketDomActual.pref,
+  1940→          posLocal: socketDomActual.grupo.position.toArray()
+  1941→            .map((v) => +v.toFixed(4)),
+  1942→          ejesFlexion: flexEje[socketDomActual.pref],
+  1943→        } : null,
+  1944→      };
+  1945→    }
+  1946→
+  1947→    function getUltimaPose() {
+  1948→      return ultimaPose;
+  1949→    }
+  1950→
+  1951→    return {
+  1952→      root,
+  1953→      bones,
+  1954→      paddleMount,
+  1955→      headAccessoryMount,
+  1956→      // ORDEN 1/2 · el paddleSocket dominante ACTUAL (grupo THREE hijo de
+  1957→      // la mano dominante) y el montaje del clon visual de la pala
+  1958→      get paddleSocket() {
+  1959→        return socketDomActual ? socketDomActual.grupo : null;
+  1960→      },
+  1961→      montarPalaVisual,
+  1962→      update,
+  1963→      setSubjectHeightMeters,
+  1964→      setHandedness,
+  1965→      setJerseyTint,
+  1966→      setVisible,
+  1967→      getChains,
+  1968→      getDebugState,
+  1969→      getUltimaPose,
+  1970→    };
+  1971→  }
+  1972→
+  1973→  return {
+  1974→    bindGlbAvatar,
+  1975→    solveTwoBoneWorld,
+  1976→    applyWorldDeltaFromRest,
+  1977→    AVATAR_PRESETS,
+  1978→  };
+  1979→}
+  1980→
+  1981→/* AVT2 · REGISTRO doble (patrón PP_PHYS/PP_AUDIO/PP_NET de MOD90):
+  1982→ * exports ES (arriba, para los arneses ESM de Node) + namespace
+  1983→ * globalThis.PP_AVIK (el monolito lo consume por el puente — sin
+  1984→ * import estático: si el módulo falta, el rival procedural de AVT1
+  1985→ * sigue mandando y el juego arranca igual). */
+  1986→if (typeof globalThis !== 'undefined') {
+  1987→  globalThis.PP_AVIK = {
+  1988→    init: null,   // sin config externa: el sistema nace al llamar createSkinnedAvatarSystem(THREE)
+  1989→    api: { createSkinnedAvatarSystem, AVATAR_PRESETS },
+  1990→  };
+  1991→}
+  1992→

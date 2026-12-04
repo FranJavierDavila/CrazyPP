@@ -1,0 +1,406 @@
+total 2392
+drwxrwxr-x  16 z z    4096 Dec  4 15:15 .
+drwxr-xr-x   1 z z    4096 Dec  4 17:16 ..
+-rwxrwxr-x   1 z z      50 Dec  4 15:06 .env
+drwxrwxr-x   8 z z    4096 Dec  4 17:38 .git
+-rwxrwxr-x   1 z z    1371 Dec  4 15:06 .gitignore
+drwxrwxr-x   2 z z    4096 Dec  4 15:06 .zscripts
+-rwxrwxr-x   1 z z    1214 Dec  4 15:06 Caddyfile
+-rw-rw-r--   1 z z   82579 Dec  4 15:07 INFORME-MAESTRO.md
+-rwxrwxr-x   1 z z  174763 Dec  4 15:06 bun.lock
+-rwxrwxr-x   1 z z     430 Dec  4 15:06 components.json
+drwxrwxr-x   2 z z    4096 Dec  4 15:06 db
+drwxrwxr-x   2 z z    4096 Dec  4 15:07 docs
+-rwxrwxr-x   1 z z    1632 Dec  4 15:06 eslint.config.mjs
+drwxrwxr-x   3 z z    4096 Dec  4 15:06 fuentes
+drwxrwxr-x   4 z z    4096 Dec  4 15:06 mini-services
+drwxrwxr-x   2 z z    4096 Dec  4 15:07 mockups
+-rwxrwxr-x   1 z z     489 Dec  4 15:06 next.config.ts
+drwxrwxr-x 393 z z   20480 Dec  4 15:15 node_modules
+-rw-rw-r--   1 z z  217309 Dec  4 15:07 package-lock.json
+-rwxrwxr-x   1 z z    1257 Dec  4 15:06 package.json
+-rwxrwxr-x   1 z z      81 Dec  4 15:06 postcss.config.mjs
+drwxrwxr-x   2 z z    4096 Dec  4 15:06 prisma
+drwxrwxr-x   7 z z    4096 Dec  4 16:24 public
+drwxrwxr-x  13 z z   20480 Dec  4 17:17 scripts
+drwxrwxr-x   7 z z    4096 Dec  4 15:06 src
+-rwxrwxr-x   1 z z    1696 Dec  4 15:06 tailwind.config.ts
+drwxrwxr-x   4 z z    4096 Dec  4 15:07 tmp_am
+drwxrwxr-x   2 z z    4096 Dec  4 15:07 tmp_marcador
+-rwxrwxr-x   1 z z     730 Dec  4 15:06 tsconfig.json
+-rw-rw-r--   1 z z 1819718 Dec  4 15:07 worklog.md
+=== src ===
+src/game/core/:
+c00_pre_three.js
+c00_pre_three.js.pre_r83
+c01_modelos_3d.js
+c02_cfg_escena.js
+c03_audio_voz.js
+c04_fisica_ccd.js
+c05_colisiones_ia_golpeo.js
+c06_logros_stats_ia_rival.js
+c07_escena_sala.js
+c08_hall_hud.js
+c08_hall_hud.js.pre_r83
+c09_red_netlink.js
+c09b_red_nucleo.js
+c09c_red_social.js
+c10_menu_saque.js
+c11_champloader.js
+c12_pingponggame.js
+c12_pingponggame.js.pre_r83
+c13_ui_arranque.js
+c13_ui_arranque.js.pre_r83
+
+src/game/modules/:
+audio_engine.js
+avatar_ik.js
+net_engine.js
+physics_engine.js
+=== scripts ===
+_avt2_regolden_r201b.py
+_dashboard_r53.png
+_dashboard_r56.png
+_fig_dims.json
+_inventario_r113.json
+_menu_activos.json
+_menu_base64.json
+_r151_salon.png
+_r152_landing.png
+_r152_tapvr.png
+_r33_assets
+_r60
+_r60_bump_manifest_magia.py
+_r60_bump_manifest_valle.py
+_r60_caza_error.py
+_r60_caza_vn.py
+_r60_diag.py
+_r60_diag2.py
+_r60_orbe_count.py
+_r60_regolden.py
+_r61_bateria.sh
+_r62_insertar_sfx.py
+_r62_regolden.py
+_r73
+_thumbs_dims.json
+actualiza_kit_relay_r112.py
+afina_dedos_v3.mjs
+afina_por_dedo_v3.mjs
+alerta_telemetria.py
+analisis_fino_r113.py
+analiza_frente_glb.py
+anatomia_mano_v3.mjs
+archivo
+arnes_anti_robotico_r102.mjs
+arnes_bloqueo_r96.mjs
+arnes_brazos_r93.mjs
+arnes_brazos_r94.mjs
+arnes_brazos_r95.mjs
+arnes_cometa_r107.mjs
+arnes_cripto_r109.mjs
+arnes_entrenamiento_r105.mjs
+arnes_estela_nube_r106.mjs
+arnes_multi_rally.mjs
+arnes_ola3_regresion.py
+arnes_r108.mjs
+arnes_r72.py
+arnes_r73.py
+arnes_r74.py
+arnes_r75.py
+arnes_rallies_v3698.mjs
+arnes_segundo_toque_r102.mjs
+art_desafio_r194.py
+audit_glb_pala.mjs
+audit_html_i18n.py
+audit_r120_live.py
+audit_r120_stats.py
+audit_r140_convergencia.mjs
+audit_t_keys.py
+audit_t_keys2.py
+backup_completo.py
+build_game.py
+build_zip.py
+bump_version.py
+c2_externalizar.py
+c2_sellar.py
+calc_economia_perfil.py
+check_live_service_igualdad.py
+commit_plumbing_r188.sh
+completa_assets_r112.py
+compone_agarre_v2.py
+compone_agarre_v3.py
+compone_derecha_8frames.py
+compone_nativo_fase202.py
+compone_rally_8frames.py
+compone_reves_y_dejada.py
+compone_secuencia_avt2.py
+componer_medalliones.py
+contenido_r116_a.py
+contenido_r116_b.py
+contenido_r117_a.py
+contenido_r117_b.py
+cover_espectador_r116.html
+cover_experiencia_r117.html
+cover_r120.html
+dbg_alcance_manos.mjs
+dbg_canales.mjs
+dbg_clon_vivo.mjs
+dbg_consola_pala.mjs
+dbg_flips_socket.mjs
+dbg_logs_canal.mjs
+dbg_marco_asset_vs_natural.mjs
+dbg_puente_nativo.mjs
+dbg_raw_bbox.mjs
+dbg_roll_efecto.mjs
+dbg_rot_reset.mjs
+dbg_signo_roll.mjs
+dbg_tres_ejes.mjs
+dbg_vivo_pala.mjs
+deploy_pages.py
+deploy_selectivo_r188.sh
+deploy_worker.py
+diag_tele_produccion.py
+e2e_salas_produccion.py
+ejecuta_BC_r113.py
+ejecuta_f3b_subcarpetas_r113.py
+ejecuta_f3c_subcarpetas_r113.py
+exp_fh_signo.mjs
+extrae_base64_r114.py
+extraer_iconos_plantilla.py
+fig_ancho_banda_r116.py
+fig_pipeline_r116.html
+fig_sala_r117.html
+fig_topologia_r115.py
+fisica_golden.json
+fisica_golden_c05.json
+fix_toc_dup_r114.py
+fix_toc_espectador_r115.py
+fusiona_c12_fin1_rest2.py
+g34_podar.py
+g6_compartir.py
+gen_avatar_glb_avt2.mjs
+gen_espectador_analisis_r116.py
+gen_espectador_r115.js
+gen_espectador_r115_cont.js
+gen_experiencia_r117.py
+gen_informe_r120.py
+gen_inventario_menu_r114.js
+gen_menu_r114_cont1.js
+gen_menu_r114_cont2.js
+gen_menu_r114_lib.js
+gen_mod90.py
+gen_propuesta_r113.js
+gen_propuesta_r113_lib.js
+iconos_plantilla
+inventario_limpieza_r113.py
+inventario_menu_r114.py
+limpieza_github_r109.py
+medir_r173.py
+mide_arte_r175.py
+mide_bandas_fin1.py
+mide_captura_fin1.py
+mide_contactos_v3.mjs
+mock_host.mjs
+mod_fase2_analizar.mjs
+mod_fase2_generar.mjs
+patch_pie_espectador_r115.py
+patch_pie_inventario_r114.py
+patch_pie_r113.py
+prepara_miniaturas_r114.py
+presupuesto.json
+preview_menu
+preview_menu_offscreen.mjs
+probe_avt2_brazos.mjs
+probe_avt2_escena.mjs
+probe_avt2_facing.mjs
+probe_avt2_r201.mjs
+probe_bloc1_mem.mjs
+probe_bloc1_r197.mjs
+probe_fin1_r190.py
+probe_live_srv1.mjs
+probe_mj1_r195.py
+probe_nativo_capturas.mjs
+probe_novedades_r188.mjs
+probe_peer.mjs
+probe_r156.py
+probe_r163.py
+probe_r164.py
+probe_r165.py
+probe_r166.py
+probe_r167.py
+probe_r168.py
+probe_r169.py
+probe_r170.py
+probe_r171.py
+probe_r172.py
+probe_r173.py
+probe_r174.py
+probe_r175.py
+probe_r176.py
+probe_r177.py
+probe_r178.py
+probe_r183.py
+probe_r184.py
+probe_r185.py
+probe_r187_estado.py
+probe_saque_lab_srv1.mjs
+probe_saque_node_srv1.mjs
+probe_saque_rejilla_srv1.mjs
+probe_saque_srv1.mjs
+probe_saque_sweep_srv1.mjs
+probe_tele_prod.py
+prueba_pala_unidades.mjs
+qa_dashboard_r53.py
+qa_dashboard_r56.py
+qa_dump_panelas.py
+qa_hittest_menu.py
+qa_hittest_vivo.py
+qa_perfil.py
+qa_r112_v36102.py
+qa_r113_v36103.py
+qa_r118_dirigida.py
+qa_r119_dirigida.py
+qa_r46_humo_gobernador.py
+qa_r50_gatillo_oeste.py
+qa_r54_poderes_agotados.py
+qa_r84_v3676.py
+qa_rendimiento.py
+qa_sup1_v366.py
+qa_tele_r42.py
+qa_telemetria.py
+qa_ugc_guardia.py
+qa_version.py
+r159_fix_residuos.py
+r159_menu_geometria.py
+r159_sonda_boot.py
+r159_valida_sintaxis.js
+r159_verifica_produccion.py
+r160_melodia_arcano.py
+r160_sonda_arcano.py
+r160_sonda_arcano2.py
+r160_sonda_arcano3.py
+r161_arte_main.py
+r161_cartela_main.py
+r161_sonda_cartela.py
+r161b_normaliza_ui.py
+r161c_rotulos.py
+r161d_autoajuste.py
+r161e_verifica.py
+r161f_modo_congelado.py
+r162_vr_directo_fresco.py
+r163_cartela_jugar.py
+r163b_dict_y_apertura.py
+r163c_concha_y_atras.py
+r163d_recurso_ids.py
+r163e_rotulos.py
+r164_comodidad_vr.py
+r165_ajuste_cartelas.py
+r166_cartela_manda.py
+r167_copia_arte.py
+r167_entrena_viste.py
+r168_marcador.py
+r168_mide_arte.py
+r169_mide_arte.py
+r169b_anillos.py
+r170_mide_escalera.py
+r170b_aros.py
+r171_bloques.py
+r171_captura_entreno.py
+r174_medidas.py
+r174_prep.py
+r183_analiza_volver.py
+r183_geometria_volver.py
+r184_debug_vigilante.py
+r184_diag_tele.py
+r184_panel_e2e.py
+r187_audita_i18n.py
+r187_caza_fantasma.py
+regolden_r189.py
+release-v36209
+release-v36210
+release-v36255
+render_brazos
+resuelve_conflictos_fin1_pad2.py
+soak_stress_tmp.mjs
+telemetria_catalogo.json
+test_avt1.mjs
+test_avt2.mjs
+test_desafio_fase194.mjs
+test_encode_nan.mjs
+test_fisica.mjs
+test_fisica_c05.mjs
+test_fisica_ittf_fis2.mjs
+test_fisica_perf.mjs
+test_mod90_bloque_b.mjs
+test_netaaa_fase189.mjs
+test_perfil_datos.mjs
+test_r112_live_service.mjs
+test_r128_claims.mjs
+test_r129_signal.mjs
+test_r130_multipartida.mjs
+test_r146_peerjs_vivo.mjs
+test_r147_gemelo_magia.mjs
+test_r148_campeonatos.mjs
+test_r149_nucleo_ligero.mjs
+test_r151_portada_salon.py
+test_r152_landing_portada.py
+test_r153_senal_ciclo_real.mjs
+test_r154_paquetes_malformados.mjs
+test_r155_panel_xss.py
+test_r156_perfil.py
+test_r157_live_pages.py
+test_r21_bolas_v36117.mjs
+test_r24_spin_cabana_v36119.mjs
+test_r26b_sorpresa_v36122.mjs
+test_r30_fenix_salones_v36126.mjs
+test_r31_higiene_v36127.mjs
+test_r32_salones_v36128.mjs
+test_r33_poderes_v36129.mjs
+test_r34_fixes_v36130.mjs
+test_r35_prisma_v36131.mjs
+test_r36_red_v36132.mjs
+test_r37_red_v36133.mjs
+test_r38_rascacielos_v36134.mjs
+test_r39_arcano_v36135.mjs
+test_r40_arcano_v36136.mjs
+test_r41_arcano_holo_v36137.mjs
+test_r43_destellos_red_v36138.mjs
+test_r45_vitrina_cielo_v36139.mjs
+test_red_nucleo.mjs
+test_rest_fisica.mjs
+test_saque_srv1.mjs
+test_worker_r169.mjs
+tmp_revision_check.mjs
+vendado_three.py
+verify_pages_live.py
+worker-tele
+=== git ===
+548c2f3 AVT2 · fase 202 · SOCKET NATIVO (PaddleSocket del GLB del dueño) + ORDENES 1-4 del dueño en avatar_ik.js + puente c12 + cargador c01: ASSETS · basico.glb NUEVO del dueño (PaddleSocket hijo DIRECTO de mixamorig:RightHand, pose de dedos frame-0 horneada agarrando la pala) en su ruta canónica assets/avatares/basico.glb · pala_real.glb del dueño en assets/pala/pala.glb con VALIDACIÓN DE UNIDADES EN CARGA (bbox crudo: 0.26395 m ∈ 0.26365 ± 3 mm → METROS montaje 1:1 sin factores · ≈26.365 → PARADA de la integración con error en voz alta — prohibido un factor 1/100 · la rotación residual del exportador (−5°X/+10°Z y escala 0.818) se ANULA una vez en carga: Reset XForm — los números del dueño se reproducen EXACTOS: ancho X 0.15431 ≈ 0.1543 · centro de goma 0.11661 ≈ 0.1165) · PALA_UNIDADES única fuente de verdad para makePaddleVisual y los offsets del puente · calibratePaddleGeom con modo METROS (vértices crudos, frame agarre) y legado intacto byte a byte para la pala histórica. MÓDULO · SOCKET NATIVO: buscarSocketNativo en los hijos DIRECTOS de la mano → construirSocketNativo extrae qSocketInHand y vSocketOffsetWorldUnits (metros, marco de mano) UNA vez en bind · pose de dedos frame-0 INTACTA (aplicarPoseDedos/afinarCierreDedos sólo en LEGACY — compatibilidad avt1 y GLB sin socket intacta byte a byte) · montarPalaNativa monta el clon de pala_real HIJO del PaddleSocket a (0,0,0) con el GIRO DE CARA (Y-180 — las dos caras goma roja: el agarre horneado se conserva) y escala 1/escalaMundo MEDIDA (columnas de matrixWorld) — el clon mide su tamaño reglamentario en mundo · la inversión matricial usa el marco CANÓNICO qPaddleCanonW que c12 construye EXPLÍCITO del disco físico (+Y agarre→goma · +Z normal forehand · +X = cross(+Y,+Z), origen en el AGARRE) — NUNCA el quaternion crudo heredado · la orientación de la mano por LOCAL DIRECTO (hand_local = FA_mundo⁻¹ ⊗ canon) con el swing-twist del roll al antebrazo (70 %, signo verificado por composición de rotaciones: R(ejeFA, +θ) reduce el delta 94°→52°), la re-aplicación del local tras la corrección de fidelidad y el guardián UNIVERSAL del techo (≤ 0.55 rad del neutro — el invariante de dot no ve las rotaciones axiales alrededor de Middle1) · relajación de guardia por DÉFICIT en nativo (la muñeca no persigue poses imposibles — el mango vuelve a la guardia natural < 22° cuando el objetivo excede la anatomía). ORDEN 1 · UNA SOLA PALA: la independiente del rival se oculta de forma GARANTIZADA con el avatar activo (el acoplamiento corre al FINAL del tick, INCONDICIONAL con o sin clon — jamás dos palas ni pala flotante) + _cuentaPalasRivalVisibles() para el assert (exactamente 1 con visibilidad efectiva en toda la cadena) · probe: conteo 1 en partida real ✓. ORDEN 3 · POLOS DEL CODO en el TORSO por pose (literales del dueño: Guardia 0.88/−0.42/−0.18 · Derecha 0.92/−0.40/−0.10 · Revés 0.95/−0.22/+0.48 · Estocada/Dejada 0.85/−0.18/+0.42 en root torso-aligned) + RESTRICCIÓN DURA anti-clipping: el codo en local del torso, si invade (x·domSign < 0.22 o dist horizontal a la columna < 0.22) se gira el PLANO DEL BRAZO alrededor de hombro→muñeca hacia +domSign·X (bisección 7 it, cero allocations) hasta ≥ 0.22 m · asserts duros: lateral del codo 251-263 mm ≥ 200 mm y distancia al segmento Spine1→Spine2 313 mm ≥ 200 mm en el barrido r90 COMPLETO ✓. ORDEN 4 · FUNDIDO DEL CORTE en uniforms data-driven (ppFadeLo/ppFadeHi medidos de los bounds CRUDOS del GLB — el armature ×100 del asset delineaba el avatar ENTERO: invisible en escena) + capturas probe_nativo_capturas.mjs (avt2_socket_nativo 2×1 palmar/dorsal + avt2_guardia_y_golpes 2×2 con los hitos del rally del build actual) + composición PIL. ARNÉS test_avt2 148→150: socket nativo, qSocketInHand/vOffsetM, pose frame-0 intacta (Middle1 == rest del asset), montaje con giro de cara y escala mundo 1.0, contactos N1-N4 contra el marco extraído, el clon↔disco y los polos/codo del dueño · física 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 · avt1 60/0 · mod90 45/0 · netaaa 62/0 · qa_version 29/0 · qa_rendimiento 12/0 (presupuesto --update: +29,711 B intencional del bloque nativo) · game.html REGENERADO (2,636,360 B) + regolden (golden 6e011d86…, VERSION.json re-sellado, versión intacta 3.10.0-AVT2 fase 201) · RAMA avt2-fase201 SIN MEZCLAR a main y SIN deploy
+83ec7e9 AVT2 · 4.ª REVISIÓN SHAKEHAND (fase 201 · 4 órdenes literales del dueño) en avatar_ik.js + puente c12 + probe: ORDEN 1 · AGARRE POR TÚNEL MEDIDO (3 puntos de contacto reales, mango invisible — fin del mango fuera de los dedos de la v2): de la pala se miden los VÉRTICES REALES (butt 3D completo — el mango del GLB va inclinado 21.5° y el (0,−buttY,0) antiguo torcía el eje ~11° · neck 78.5 mm · gripMid = lerp(butt,neck,0.50) ≈ la ANCLA física 121.3 mm = |bladeOff|, fin de la mezcla con el |mando| que daba 150 mm · bladeCenter · normalRub) y de la mano EN BIND con los dedos YA CERRADOS (aplicarPoseDedos ANTES del socket; túnel RE-MEDIDO tras el cierre fino porque Ring2 se mueve): pLowerGrip = lerp(Pinky1,Ring2,0.5)+14 mm·ePalm (pliegue meñique-anular) · pWeb = lerp(Index1,Thumb2,0.5)+12 mm·ePalm (horquilla pulgar-índice) · handleDirL = normalize(pWeb−pLowerGrip) — el EJE DEL MANGO es el del túnel MEDIDO · MONTAJE: cuello EXACTO en pWeb (madera 100 % envuelta por Middle/Ring/Pinky, cabo asoma bajo el meñique) y la ANCLA física en el PUNTO MEDIO del túnel (distBlade−neckLen = 42.7 mm ≈ media 41.6 mm, ≤ 2 mm) · M_socketLocal/Inv RECALCULADOS con el cuello medido · fhNormal = −ePalm re-ortogonalizado (el signo del roll de muñeca MÁS BARATO medido en el barrido de 5 poses del puente — scripts/exp_fh_signo.mjs: fidelidad 4-18 mm contra 16-138 mm con +ePalm; el rollo real lo dicta el marco físico en runtime) · Índice/Pulgar PREGAN las gomas (barrido pristine con REST capturado ANTES del bind — scripts/afina_dedos_v3.mjs: la versión anterior doblaba la aplicación y dio números falsos): Index 1.15/0.85/0.52 → I3 a 93.7 mm del centro de hoja · Thumb 0.22/0.14/0.08 → T3 a 68.7 mm del lado de la goma de derecha · cierre fino per-finger (afina_por_dedo_v3): Middle 1.25 · Ring 1.15 · Pinky 1.0 → M2/R2/P2 a 3-11 mm del eje (bisección RETIRADA: la curva punta↔curl NO es monótona) · test_avt2 142→148 con los asserts de CONTACTO DUROS del dueño: gripMid al segmento pLowerGrip→pWeb < 12 mm · M2/R2/P2 al eje < 28 mm · I2/I3 al plano de la GOMA < 22 mm · I3 a bladeCenter < 95 mm · dots del túnel (dot(eFinger) > −0.35 jamás a la muñeca · dot(eRadialAnatomico) > +0.45 sale por la horquilla) · anti-inversión contra dirTunel (dot > 0.7, ficha + re-medición independiente). ORDEN 2 · ENVOLVENTE FENOTÍPICA por fase e intensidad con IMPACTO EXACTO: en prepare el objetivo de mano se aparta Δx = +0.20·I·domSideX · Δy = −0.14·I · Δz = −0.20·I (el brazo ARMA de verdad; la pala visual viaja con la mano) y la CORRECCIÓN DE FIDELIDAD queda SUSPENDIDA; en el IMPACTO (swing) la envolvente es EXACTAMENTE cero, la corrección vuelve (6 pasadas) y palma/pala visual == física < 15 mm (IMPACTO_FID_M); follow remanente 0.35 · guarda anti-espalda ampliada −0.25 durante el armado · τ por CAPAS: CADERA 95 ms → TORSO 55 ms → brazo-mano SWING 18 ms / FOLLOW 75 ms (prepare 65 · guardia 110 intactos) · clamp de yaw del torso ±0.85 rad (el armado + la compensación a I alta necesitan margen: sin él el ratio de diferenciación se comprimía a 1.70×) · COMPENSACIÓN de déficits ESCALADA por la magnitud del déficit (a déficit imposible se apaga: saturarse ruidaba la diferenciación por fases). ORDEN 3 · PERÍMETRO DE CADERA EN «U» + ZANCADA AUTOMÁTICA: la pared plana de 0.24 m pasa a un perímetro que ENVUELVE las esquinas (cede 0.20 m al costado) y CEDE con la zancada lungeT (bola CORTA y baja sobre el campo propio, damp λ8): pared 0.24 → 0.10 m · kneeDip hasta −0.14 m · torso hasta 0.82 rad (0.40 + 0.42·lungeT, meta +0.28·lungeT) · persecución 0.76 → 0.88·(L1+L2) · margen duro 0.22 → 0.10 m lunge-aware — sin bola corta, la pared plana del dueño queda byte a byte (el barrido de extremos corre con bola LARGA). ORDEN 4 · 3 CAPTURAS LIMAS (probe_avt2_escena): banner «JUGAR EN VR» oculto SÓLO en el probe (#vrbtn/#status — el juego real no se toca) · close-up v3 2×1 (avt2_agarre_closeup_v3.png: palmar/dorsal FUERA del volumen del torso — la cámara de la v2 se metía en el pecho — mano+pala al ~70 % de la caja) · tira 4×2 de UNA derecha I=0.90 (v 11.7 m/s) con CÁMARA LENTA ×8 del reloj (performance.now dilatado: el «~65 ms × 8 ≈ 0.52 s» del dueño) y 8 hitos por PROXIMIDAD bola↔pala (el |vel.z| ≤ 0.35 del puente es una ventana de ~2 frames de sim — imposible por sondeo): aproximación · carga · IMPACTO · contacto · follow ×2 · recuperación ×2 (avt2_derecha_8frames.png) · 2×2 revés (armado/impacto/follow por proximidad con cadencia forzada) + DEJADA CON ZANCADA (bola corta → lungeT 0.49 · dip −0.047 — avt2_reves_y_dejada.png) · composiciones PIL nuevas (compone_agarre_v3 / compone_derecha_8frames / compone_reves_y_dejada) · capturaSegura anti-negro (swiftshader entrega el framebuffer recién limpiado entre RAFs: brillo medio con sharp y reintento) · bolas de inyección con arco sobre la red (la derecha a y 1.10/vy 1.90 y la de revés a la v2 probada: la original NETEABA y el hito jamás disparaba) · game.html REGENERADO + regolden (golden 2fdd6718… intacto — el módulo vive EXTERNO al monolito; plantilla del sello con TODAS las líneas '#' — el '+' arrastrado rompía el parser de qa_version/build_game) · VERIFICADO (batería completa): avt2 148/0 · avt1 60/0 · mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa 62/0 · qa_version 31/0 · qa_rendimiento 16/0 · probe_avt2_facing 9/0 · probe_avt2_brazos OK · probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK (0 pageerrors · CERO DESPEGUE en vivo 3.05 mm · capturas v3 verificadas en imagen) · worklog §108 · RAMA avt2-fase201 SIN MEZCLAR a main y SIN deploy
+bf6a986 AVT2 · 3.ª REVISIÓN SHAKEHAND (fase 201 · 5 órdenes literales del dueño) en avatar_ik.js + puente c12: ORDEN 1 · SIGNO 180° + HUECO DE PALMA — socketPosL al 58 % de Hand→Middle1 (lateral Middle1·0.55+Ring1·0.45 · piel +0.015 m·ePalm) · socketHandleDirL = eRadial·0.86+eFinger·0.51 · MONTAJE VISUAL POR GEOMETRÍA MEDIDA (montarPalaVisual(clon, marco): bladeCenterInHand/buttEndInHand del clon REAL — min-Y de las mallas del MANGO con matriz fresca, el min-Y global caía en la esquina de la hoja por la rotación interna del GLB) + auto-verificación dot(blade−butt, eRadial) > +0.55 y dot(eFinger) > +0.20 con correcciones automáticas de 180° (eje + giro índice/pulgar) · MARCO DEL C12 CORREGIDO (gripLocal = −bladeOff blade-relativo: el mando G.gripOff colgaba el agarre ~120 mm bajo el mango) · cierre fino MEDIDO de Middle/Ring/Pinky (punta a 18–42 mm del eje). ORDEN 2 · MUÑECA ANATÓMICA — descomposición ZYX en la base anatómica del delta vs el NEUTRO (FA_hoy ⊗ qRel de bind) en DOS PASADAS (medida → roll del antebrazo 70 % ±1.31 → re-medida → clamps LITERALES: mano ±0.31 · flex ±0.65 · dev −0.48/+0.35) + transferencia de exceso al roll (auto-calibrada) + compensación DAMPED (yaw ±0.22 · polo Y · GIRO DEL POLO ±0.6) + INVARIANTE DURO dot(antebrazo, dedo) > 0.707 con re-escalado por bisección (muñeca jamás rota) + CORRECCIÓN DE FIDELIDAD del socket (re-solve IK con el quat LOCAL conservado: socket en el agarre < 7 mm) — fin del doble-roll que generaba demandas de 130-180°. ORDEN 3 · MOTOR ORGÁNICO — guardia idle (mezcla damp 7, muñeca < 15°) + respiración 0.28 Hz ±0.014 rad Spine1/Spine2 + balanceo 0.45 Hz ±0.012 m atenuado + strokeIntensity = clamp((ctx.shotSpeedMs || 5)/13, 0.25, 1.0) con la velocidad REAL de la bola (curva I^1.5: prepare lerp(10°,36°) · descarga lerp(8°,34°) · kneeDip lerp(−0.015,−0.05) · clavícula 12°) + τ por fases 65/16/85/110 ms con TECHO de fidelidad (≤ 5 mm / ≤ 8°). ORDEN 4 · test_avt2 122→142: PALA NO INVERTIDA (ficha + RE-MEDICIÓN INDEPENDIENTE del clon montado) · MANGO EN EL HUECO (proyección 0.573 ∈ [0.42, 0.72] · piel 15.3 mm ∈ [8, 28] mm) · CERO MUÑECA ROTA (peor dot huesos VIVOS r90 + idle 90 frames mano < 22°) · DIFERENCIACIÓN POR VELOCIDAD (I 0.95 vs 0.30 ≥ 1.8× yaw y kneeDip). ORDEN 5 · probe_avt2_escena: RALLY SINTÉTICO REAL (3+3 devoluciones inyectadas: push 4.2 · topspin derecha 10.9 · revés 7.6-7.8 m/s — la IA devuelve de verdad) + RÁFAGA de 8 FRAMES cronológicos (avt2_rally_8frames.png 4×2, limpieza de restos) + CLOSE-UP V2 2×1 (avt2_agarre_closeup_v2.png: PALMAR bajo-frontal — dedos envolviendo la madera — y DORSAL — hoja por pulgar-índice; pala física en guardia natural y estado restaurado) + informe vivo de montaje/hueco/muñeca · pasillo vivo INFO (el HUECO vive ~3 cm atrás; DURO el barrido r90) · fidelidad DURO en frames factibles (déficit ≤ 8°) y EXTREMOS reportados (la posición del socket se mantiene < 7 mm) · game.html REGENERADO (2,623,474 B) + regolden (golden 2fdd6718…, VERSION.json re-sellado, versión intacta 3.10.0-AVT2 fase 201) + sello del golden con TODAS las líneas '#' (el continuo '+' rompía el parser de qa_version/build_game) · VERIFICADO (batería completa): avt2 142/0 · avt1 60/0 · mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa 62/0 · qa_version 31/31 · qa_rendimiento 16/16 · probe_avt2_facing 9/0 · probe_avt2_brazos OK · probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK (0 pageerrors · 8 frames · composiciones 2×1 y 4×2) · worklog §107 · RAMA avt2-fase201 SIN MEZCLAR a main y SIN deploy
+f497bfc AVT2 · CORRECCIÓN DEFINITIVA DEL AGARRE SHAKEHAND (SOCKET EN MANO + INVERSIÓN MATRICIAL) Y AMPLITUD DE MOVIMIENTO — fase 201 · avatar_ik.js + puente c12 (5 órdenes literales del dueño): (1) paddleSocket CALIBRADO dentro de cada mano — base ortonormal REAL en bind (eFinger Hand→Middle1 · eRadial Pinky1→Index1 · ePalm cross con test del pulgar dot(Thumb2−Middle1)>0 y re-orto) · socketPosL = midpoint(Middle1,Ring1) − 0.018 m·eFinger + 0.022 m·ePalm (metros reales/escala) · socketHandleDirL = norm(eRadial·0.88 + eFinger·0.48) · socketFhNormalL = ePalm · side = handleDir×fhNormal re-orto · Grupo THREE hijo de dom.hand + M_socketLocalInv por mano (re-montado al cambiar handedness) · (2) MUÑECA POR INVERSIÓN MATRICIAL EXACTA — c12 mide el MARCO REAL del GLB (PADDLE_GEOM calibrado: gripLocal/dirLocal/distBlade, expuesto en __PP_PALA_MARCO; contrato +Y/−0.1303 hasta entonces) → M_paddleWorld = T(agarre)·Basis(side, mango→hoja, goma) → M_handTargetWorld = M_paddleWorld ⊗ M_socketLocalInv → posición/orientación EXACTAS por decompose · LLAVE: delta de la mano contra el REST CRUDO (parent⊗restQuat — el marco anatómico corrompía el quaternion: mano a 89° del objetivo antes del fix, 0.0° después; twist 60/40 ±55° intacto) · PALA VISUAL ACOPLE: clon de aiPaddleMesh hijo del socket (espeja su transformada local, escala 1/S del holder — álgebra: world(clon)=T(agarre)·R_pala·p), malla independiente OCULTA en partida con base por ESTADO (palaBase=!inHall&&!champTest, sin retroalimentación con «activo» — el acoplamiento va antes del early-return: fin del bucle de visibilidad que dejaba al skinned invisible) y vuelve en «solo pala» · collider físico c04/c05 JAMÁS tocado · (3) FIN DEL MINSAFEY+0.045 — suelos REALES: muñeca/codo a tableTopY−0.16 detrás del borde o al costado · +0.02 SOLO sobre la huella X/Z (±2 cm gracia) · cadera más cerca max(halfLen+0.24, paddleDepth+0.26) (brazo 0.492 m) + extraLeanPitch hasta +0.22 rad si dist(hombro,muñeca)>0.84·maxReach (pitch total ≤0.40 rad ≈23°) + persecución 0.76·(L1+L2) + damp cadera λ15/14 · (4) DEDOS CONTRA ePalm + DINÁMICA — ejes de flexión AUTO-DETECTADOS por junta en bind (4 ensayos ±0.5 rad X/Z; Middle: X+ X+ X+ medido) · pose literal Middle/Ring/Pinky 1.15/1.35/0.85 envolviendo el mango · Index 0.28/0.18/0.10 sobre la goma de revés · Thumb 0.55/0.35/0.20 a la goma de derecha · libre 0.28/0.38/0.25 · prepare yaw ±0.42·dom / ∓0.30·dom + kneeDip −0.045 + brazo libre equilibrando al lado contrario · swing/follow descarga ∓0.35·dom + kneeDip +0.015 drive/smash · clavícula ≤10° · (5) ASSERTS QUE HACEN IMPOSIBLE LA PALA FLOTANTE — getUltimaPose expone socketW/socketDirW/socketNormalW/palmW (preasignado, cero alloc) · test_avt2 102→122: CERO DESPEGUE dist(mango visual, palma) 1.91 mm < 8 mm en 100 % frames · socket↔AGARRE 2.96 mm < 12 mm (bind fresco 0.00 mm) · hoja visual↔física 3.0 mm < 35 mm · dot(normal) 1.0000 > 0.96 · dedos 40.9 mm < 55 mm · torso Δ 43.7° > 20° sostenido · kneeDip −0.0450→+0.0150 · equilibrio libre 0.251>0.212 · probe_avt2_escena TODO OK (skinned VISIBLE en partida real · CERO DESPEGUE vivo 1.91 mm · dedos vivo 54.9 mm · pala visible SIEMPRE independiente-o-clon · asserts de intercambio duros en el ARNÉS y reportados en el vivo — headless sin devolución: 43/43 frames de espera de saque con guion c10, histograma del veredicto) · CAPTURAS REGENERADAS: avt2_agarre_closeup.png (3/4 lateral-frontal — dedos cerrados rodeando la madera, pulgar encima, hoja roja entera) + avt2_fase{1..4} + composición 2×2 avt2_secuencia_4fases.png (compone_secuencia_avt2.py PIL) · game.html REGENERADO (2,621,767 B) + regolden (golden aa7a21f7…, VERSION.json re-sellado, versión intacta 3.10.0-AVT2 fase 201) · VERIFICADO (batería completa): avt2 122/0 · avt1 60/0 · mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa 62/0 · qa_version 31/31 · qa_rendimiento 16/16 · probe_avt2_facing 9/0 · probe_avt2_brazos OK · probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK (0 pageerrors) · worklog §106 · RAMA avt2-fase201 SIN MEZCLAR a main y SIN deploy
+cfaa6eb AVT2 · REVISIÓN SHAKEHAND del dueño (MEJORAS 1–5) en avatar_ik.js + puente c12: AGARRE REAL en los 20 huesos de dedos por mano (dominante Middle/Ring/Pinky 0.85/1.05/0.70 envuelven el mango · Index 0.18/0.12/0.08 casi recto sobre la goma de revés · pulgar 0.45/0.30/0.20 a la base de la goma de derecha · libre relajada 0.28/0.38/0.25; flexión a palma = ±X local Right/Left VERIFICADA en el GLB; re-aplicada al cambiar handedness) · (1) ESPACIO BIOMECÁNICO TORSO↔PALA: footwork del dueño desiredDepthFromCenter = max(halfLen+0.28, paddleDepth+0.38) — el torso permanece ~0.38 m detrás de la pala y jamás invade el margen (piso duro 0.22 conservado para la persecución, que ahora apunta a 0.85·(L1+L2) para que el codo DOBLE) + desiredX = clamp(paddleX − domSideX·0.22, ±(hw+0.45)) — el cuerpo se abre hacia su lado no dominante y el costado de golpeo queda limpio (FIN del «ala de pollo»: la pala queda ~0.26-0.46 m delante del pecho, domLocalZ ≥ +0.12 medido 0.159-0.230) + MICRO-FLEXIÓN DE RODILLAS smoothDipY [−0.045, +0.020] λ9 (agacha con la bola baja/en prepare, se eleva en drive/smash) · (2) OFFSET PALMA↔MUÑECA + ORIENTACIÓN REAL: objetivo IK = agarre − (mango→hoja)·0.068 (PALMA sobre el mango, hoja fuera del antebrazo); c12 pasa el marco REAL del quaternion físico (paddleHandleToBladeDirW +Y · paddleForehandNormalW +Z de bladePose · paddleBladeCenterW) con duck-typing arreglado (_avGlbQ también en la rama mock); base objetivo = DORSO a la cara de derecha (shakehand clásico, test del pulgar medido en bind) · handFwd al eje del mango con 20° de desviación cubital (del rango 20–25°: el único que cumple palma < 25 mm) · REPARTO 60/40 del twist codo→muñeca (muñeca 40 % topada ±55° — su malla jamás se retuerce — y el antebrazo absorbe el resto; el SWING se aplica entero y la palma cae EXACTA) · polo del codo dominante DINÁMICO −dir + polo fijo 0.35 («la hoja continúa la línea del antebrazo») · LLAVE DEL AGARRE: el marco de mano de bind NO es ortonormal (fwd·side ≈ 0.27, dedos abiertos) y corrompía el quaternion del delta — re-ortonormalización side = palm × fwd tras el test del pulgar + vectores LOCALES del marco bajo el parent vivo (restWorld ⊗ local, sin acumulación) y twist extraído DESPUÉS de apuntar el antebrazo · (3) BRAZO LIBRE GUARDIA ATLÉTICA: (0.24·offSideX, topY+0.16+tossLift·0.28+breath·0.012, 0.34+tossLift·0.14) con polo (0.75·offSideX, −0.55, −0.35) y radio acotado por la ley de los cosenos a [d(65°), d(105°)] — codo SIEMPRE doblado (105° medido, nunca 165°) · CLAVÍCULA VIVA (dom.shoulder): protracción/elevación ≤ 12°/10° vía applyWorldDeltaFromRest cuando el brazo se estira, ANTES de resolver la IK · TOSSLIFT del saque de la IA en c12 ((ball.y − aiServeSpot.y)/0.30 durante aiToss) · (4) ASSERTS: getUltimaPose() preasignada (cero alloc) + 3 asserts duros NUEVOS en test_avt2 (95→102 checks) y probe_avt2_escena (8 asserts en partida real): pasillo dom.z ≥ +0.12 (0.159-0.230) · dist(palmCenter, AGARRE) < 25 mm en envolvente r90 (23.4 mm vivo · 24.0 mm arnés) · anti-clipping dist(hoja,codo) > dist(mango,codo)+0.04 en guardia r90 (67.6 mm vivo · 42.3 mm arnés; hoja vertical = proxy indefinido, documentado) · codo libre [65°,130°] (105°); el arnés barre la pala con las fórmulas REALES r90 (bladePose react→strike, ciclo completo por lado) y descarta el asentado del damp · CAPTURAS OBLIGATORIAS en partida real: avt2_agarre_closeup.png (puño en el mango, dorso a la goma de derecha, hoja limpia fuera del antebrazo) + 4 fases del rally (guardia lista · preparación/backswing · impacto derecha · impacto revés) + composición 2×2 avt2_secuencia_4fases.png (ráfaga etiquetada por fase REAL de ctx) · game.html REGENERADO (2,616,919 B) + regolden (golden 038d8200…, VERSION.json re-sellado, versión intacta 3.10.0-AVT2 fase 201) · VERIFICADO (batería completa): avt2 102/0 · avt1 60/0 · mod90 45/0 · fisica 12/0 · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147 20/0 · r148 15/0 · r149 14/0 · qa_version 31/31 (con :3000 vivo) · qa_rendimiento 16/16 · probe_avt2_facing 9/0 · probe_avt2_brazos OK · probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK (8 asserts · 0 pageerrors) · worklog §105 · RAMA avt2-fase201 SIN MEZCLAR a main y SIN deploy
+f0f5934 AVT2 · CORRECCIÓN DEFINITIVA (c12 · 5 órdenes literales del dueño) en avatar_ik.js: frente NATIVO a +Z VERIFICADO EN ESCENA (renders three.js del GLB real desde +Z/−Z/lateral + textura: cara, cuello en V, franjas, logo en el pectoral izquierdo y MANGUITO en el brazo izquierdo de frente — el −π de §103 era lo que ponía al rival DE ESPALDAS; el detector por votos votaba −Z CONTAMINADO por la coleta del cráneo y los brazos dentro de la banda del pecho) · (1) FRENTE: detectarFrenteYBounds y su yaw ELIMINADOS, facingYawRad fuera de los presets, modelHolder.rotation.set(0,0,0) SIEMPRE (solo queda medirBoundsMalla para la escala data-driven); mixamorig:Hips trae −90° en Y ([0,−0.7071,0,0.7071] MEDIDO) → RightShoulder/RightArm en −X (brazo derecho DESNUDO, izquierda de pantalla de frente) y LeftShoulder/LeftArm en +X (MANGUITO, derecha): el rig NO viene espejado → CADENAS POR NOMBRE (diestro → Right* · zurdo → Left* · wizard al manguito) sin mapa por lado visual; root: side −1 → (0,0,0) mira a +Z/mesa · side +1 → (0,π,0) · (2) COLUMNA Y CABEZA EN ESPACIO DE ROOT (NUNCA rotateX/rotateY locales ni _axisZ del hueso — los ejes locales de Mixamo van girados −90° por el Hips): helper sin allocations applyWorldDeltaFromRest(bone, restQuat, qDeltaWorld) [parent⁻¹ ⊗ delta ⊗ parent ⊗ rest, desde la pose BIND, sin leer la pose actual]; columna: qDeltaRoot = Euler(pitch, yaw, 0, 'YXZ') en espacio de root, a mundo por CONJUGACIÓN con el quaternion MUNDO del root, repartido 30% Spine / 35% Spine1 / 35% Spine2, clamps pitch [0.05, 0.28] · yaw [−0.45, 0.45], domSign = signo REAL del hombro dominante (−1 diestro); cabeza: lookTarget/headPos a root-local, safeDz = max(0.15, dz) (jamás mira atrás), yaw ±0.58 · pitch −0.32/+0.28, delta a mundo, slerp τ 0.085 s, reparto 75% Head / 25% Neck — anti-Exorcista: peor dot(torsoFront, headFront) medido 0.905 > 0.78 · (3) BRAZOS SIEMPRE DELANTE + POLOS CON SIGNO REAL MEDIDO en root-local sobre el hueso ARM en bind (domSideX/offSideX re-medidos al cambiar la escala): polo derecha (0.38·domSideX, −0.78, −0.45) codo bajo y a su costado · revés (0.65·domSideX, +0.18, −0.20) codo abierto · brazo libre (0.65·offSideX, −0.72, −0.25) · guardia del libre en root-local (0.22·offSideX, tableTopY+0.16, 0.28) SIEMPRE delante (localZ ≥ +0.20); clamps anti-brazo-en-la-espalda ANTES de resolver: mano dominante localZ ≥ −0.08 (nunca tras la espalda) y worldY ≥ tableTopY+0.045 · IK analítica cerrada + aimBoneFromRest intactos (cero allocations) · (4) PALA EN MANO: la cadera sigue al AGARRE (lateral: el hombro dominante busca quedar bajo la empuñadura; profundidad: base del preset ≥ 0.25 + paso atrás ante bola profunda + PERSECUCIÓN de alcance si el agarre sale del radio 0.975·(L1+L2)) con MARGEN DURO ≥ 0.22 m tras el borde (jamás invade el tablero); la mano dominante se alinea con la orientación del mango vía applyWorldDeltaFromRest con el delta TOPADO a ~90° (MAX_MUNECA — la muñeca jamás se retuerce 180°); ctx.targetHandWorld = AGARRE real de c12 (−0.1303 m por el eje de hoja) y la pala 100% visible en su pose física; EN VIVO la mano cae a 0.0 mm del agarre · (5) CINCO ASSERTS DUROS (FALLAN el arnés si no se cumplen) en test_avt2 (83→95 checks) y probe_avt2_escena (en partida real): 1 · holder.y=0 en todos los frames + frente REAL del busto (diferencia de mitades de la banda del pecho, solo torso) dot → mesa > 0.85 (0.9965); 2 · bind sin espejar: RightArm.x −0.1502 < −0.10 · LeftArm.x +0.1645 > +0.10 (root-local); 3 · anti-Exorcista: peor dot(torsoFrontW, headFrontW) 0.905 > 0.78 en TODOS los frames de rally y saque (540 simulados + 34 vivos); 4 · manos delante en root-local: peor libre.z 0.212 ≥ 0.12 · peor dom.z −0.080 ≥ −0.10; 5 · pala visible SIEMPRE y dist(manoDom, AGARRE) 0.0 mm < 50 mm · CAPTURAS NUEVAS REVISADAS A OJO (avt2_partida_saque/rally/primerplano): el rival se ve DE FRENTE — cuello en V con franjas y logo en el pecho, manguito negro a la derecha (brazo libre en guardia) y brazo desnudo a la izquierda sujetando la pala roja delante del cuerpo; desaparecida la espalda azul lisa con glúteos · probe_avt2_facing v2 (9/0): Hips −90° medido, hombros nativos, frente de malla honesto, cadenas por nombre, bounds intactos · probe_avt2_brazos: mano dominante EXACTA en el agarre (0.126/1.006/−3.42) en los 4 muestreos vivos · game.html NO cambia (módulo fuera del monolito): golden a8606c88 y VERSION.json INTACTOS, build_game BYTE-EXACTO (2,615,345 B), public/modules/ sincronizado · VERIFICADO (batería completa): avt2 95/0 · avt1 60/0 · mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147 20/0 · r148 15/0 · r149 14/0 · qa_version 31/31 (CPP_RAIZ al repo) · qa_rendimiento 16/16 · probe_avt2_r201 TODO OK 0 pageerrors · probe_avt2_facing 9/0 · probe_avt2_escena TODO OK 0 pageerrors · worklog §104 · RAMA avt2-fase201 SIN MEZCLAR a main y SIN deploy (física, telemetría y goldens byte a byte intactos)
+ab04c34 AVT2 · REVISIÓN del dueño (frente/brazo/encuadre) en avatar_ik.js: el rival Tripo mira AHORA a la mesa · (1) FRENTE detectado EN ESCENA (no en el JSON): el GLB real NO mira a +Z como decía el contrato — probe_avt2_facing muestrea la SkinnedMesh con skinning real (getVertexPosition) y la malla visible mira a −Z con el rig ESPEJADO (LeftShoulder +0.060 vs RightShoulder −0.055: labels intercambiados; el cross de hombros dice +Z y MIENTE, y reconstruir dirs con quaterniones descompuestos invierte el eje bajo espejo) — bindGlbAvatar detecta el frente por malla: eje DELGADO del busto + 3 bandas anatómicas (cara/ojos · boca · pecho, NUNCA la mitad superior del cráneo: la coleta contamina) votando densidad+extremo (6/6 → −Z real) y aplica la corrección de yaw en modelHolder (−π) con override facingYawRad por preset; el pecho, la visera y la cremallera miran SIEMPRE a mesa y jugador (capturas nuevas: antes coleta/espalda, ahora cara/pecho) · rig espejado compensado: cadenas por lado VISUAL del hombro (sideX) — diestro → pala en la mano visual derecha (hueso LeftHand), wizard zurdo → visual izquierda (RightHand), getChains() expone dom/off+sideX · (2) BRAZO sin torsión ni pliegue: aimBoneAlongWorld RETIRADO, nace aimBoneFromRest rest-RELATIVO (matrices COMPLETAS a prueba de espejo: delta parent = hoy⊗bind⁻¹ queda rotación pura; nunca lee la pose actual → el alias del _vElbowW es estructuralmente imposible, cero torsión acumulada del bind pose), hombro→muñeca resuelta por la IK analítica cerrada en mundo, POLO del codo en ESPACIO DEL TORSO abajo/afuera con el signo del hombro visual (derecha: bajo y al costado 0.55/−1.00/−0.30 — el polo antiguo lo empujaba hacia DENTRO; revés: abierto y alto 0.90/−0.28/+0.10), límites de alcance [|L1−L2|+8mm · 0.975·(L1+L2)] intactos + muñeca SIEMPRE ≥ tableTopY+0.045 (pre y post-solve) y codo también sobre la proyección de mesa; longitudes cacheadas por escala (solo re-mide si cambia hmdHeightM) — cero allocations por frame · (3) ESCALA data-driven: bounds REALES de la malla skinneada (no y∈[0,1] asumido) → corte del muslo a h·0.322 y coronilla EXACTA a h (×1.2225 · corona 1.7994), margen tras el borde ≥ 0.25 intacto (hipZ −3.25, paso atrás −3.38 ante bola profunda) · game.html NO cambia (el módulo vive fuera del monolito): golden a8606c88 y VERSION.json INTACTOS, build_game BYTE-EXACTO · test_avt2 79→83 (escala medida en malla ±0.01 + ratios exactos, frente real ejeMedido −Z |yaw|≈π rigEspejado cadenas dom=LeftArm, pala en la mano visual correcta diestro/zurdo, regresión alias re-anclada a getChains().dom, codo AFUERA de su lado, estructural aimBoneFromRest/detectarFrenteYBounds/!aimBoneAlongWorld) · probes NUEVOS: probe_avt2_facing (bandas y veredictos del frente en three.js real), probe_avt2_brazos (hombro/codo/mano de ambas cadenas en partida viva: mano dominante EXACTA en el agarre 0.125/1.006/−3.42 · libre en guardia al frente codo afuera — la mano tras la espalda en el primer plano es el backswing del saque, gesto correcto), analiza_frente_glb.py (numpy) · VERIFICADO: avt2 83/0 · avt1 60/0 · mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147 20/0 · r148 15/0 · r149 14/0 · qa_version 31/31 · qa_rendimiento 16/16 · probe_avt2_r201 TODO OK · probe_avt2_escena TODO OK 0 pageerrors · worklog §103 · RAMA avt2-fase201 SIN MEZCLAR a main y SIN deploy (física, telemetría y goldens byte a byte intactos)
+dcab66b AVT2 · GLB REAL del dueño (Tripo Basico_Male 1.1 MB) en la ruta canónica public/assets/avatares/basico.glb (una sola copia: SITE_PATHS la sirve como assets/avatares/basico.glb y build_zip la lleva a los ZIPs · contrato verificado: 65 huesos mixamorig, medio cuerpo y∈[0,1], mirando a +Z, textura JPEG, sin animaciones · longitudes reales upper 0.261 / fore 0.231 m) · REVISIÓN de los 2 fixes marcados: (1) alias _vElbowW en aimBoneAlongWorld VERIFICADO correcto (temporal dedicado _vChildPosW) con regresión NUEVA que falla con el bug — giro del brazo superior 48.7° en un frame (0.0° con bug) y muñeca EXACTA 1.35 mm en objetivo alcanzable; (2) asentado inicial de cadera RESUELTO EN EL MÓDULO (hipInit: el 1.er tick asienta la base sin damp desde el origen — margen ≥0.25 m DESDE el primer frame) y workaround retirado de c12 (fuera campo primerTick y el bucle 40×update(0.05)) · arnés test_avt2 79/0 (polyfill de textura JPEG en Node, tamaño GLB real, longitudes reales del rig, invariantes firstTick, regresión alias, estructural sin workaround) · rebuild build_game+regolden: game.html 2,615,345 B, golden a8606c88, VERSION.json re-sellado (versión intacta 3.10.0-AVT2 fase 201) · nuevo probe_avt2_escena: partida REAL vs IA vía switchMode con capturas (rival Tripo en su base, textura real, mirada viva, fases de torso, revés por _avFH, procedural oculto, 0 pageerrors) · VERIFICADO: avt2 79/0 · avt1 60/0 · mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147 20/0 · r148 15/0 · r149 14/0 · qa_version 31/31 · qa_rendimiento 16/16 · probe_avt2_r201 TODO OK · worklog §102 · RAMA avt2-fase201 SIN MEZCLAR a main (producción 3.9.1-AVT2 del otro agente) · física y telemetría byte a byte intactas
+f098bf1 AVT2 · v3.10.0-AVT2 · fase 201 · AVATAR SKINNED DEL RIVAL (GLB rig Mixamo) + IK ANALÍTICA SOBRE LOS HUESOS REALES mixamorig · espec del dueño (Bloque C) · RAMA avt2-fase201 SIN MEZCLAR (modificación paralela en main)
+3bc6c12 Mezcla del linaje mj1-fase195 (MJ1 · 742db74 + MJ1b · bf94b10) · estrategia ours: el árbol es el de integrar-mj1 (AVT1 íntegro + refinamentos MJ1b aplicados y verificados) · la historia de la rama queda enlazada como ancestro para trazabilidad
+* avt2-fase201
+  main
+  remotes/origin/HEAD -> origin/main
+  remotes/origin/main
+?? scripts/dbg_alcance_manos.mjs
+?? scripts/dbg_canales.mjs
+?? scripts/dbg_clon_vivo.mjs
+?? scripts/dbg_consola_pala.mjs
+?? scripts/dbg_flips_socket.mjs
+?? scripts/dbg_logs_canal.mjs
+?? scripts/dbg_marco_asset_vs_natural.mjs
+?? scripts/dbg_puente_nativo.mjs
+?? scripts/dbg_raw_bbox.mjs
+?? scripts/dbg_roll_efecto.mjs
+?? scripts/dbg_rot_reset.mjs
+?? scripts/dbg_signo_roll.mjs
+?? scripts/dbg_tres_ejes.mjs
+?? scripts/dbg_vivo_pala.mjs
+?? scripts/prueba_pala_unidades.mjs

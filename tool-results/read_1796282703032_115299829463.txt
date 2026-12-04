@@ -1,0 +1,639 @@
+     1→import * as THREE from 'three';
+     2→/* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
+     3→import { DIMS } from './c02_cfg_escena.js';
+     4→import { PADDLE_GEOM } from './c04_fisica_ccd.js';
+     5→/* DEPS-FASE2-FIN */
+     6→import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+     7→import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+     8→
+     9→/* =====================================================================
+    10→ *  MODELO DE PALA (GLB del usuario, incrustado en base64)
+    11→ *  Ejes del modelo: hoja hacia +Y, mango hacia -Y, cara normal ±Z.
+    12→ *  Escala 0.026 m/unidad -> hoja de 16 cm, pala completa de 26 cm.
+    13→ * ===================================================================== */
+    14→
+    15→
+    16→// v2.38 · PISTOLA DE RAYOS (superpoder de ARKANOID, GLB incrustado).
+    17→// A escala real (~26 cm), cañón hacia -Z y empuñadura hacia -Y: se monta
+    18→// DIRECTO en el espacio grip del mando libre.
+    19→
+    20→
+    21→export const PALA_SCALE = 0.026;
+    22→// punto de agarre (centro del mango) y centro de la hoja en coordenadas del modelo
+    23→export const PALA_GRIP_Y = -2.9;
+    24→export const PALA_BLADE_Y = 2.1115;
+    25→
+    26→/**
+    27→ * Corrige mallas del GLB con winding/normales invertidos (cara interna hacia
+    28→ * fuera): calcula el volumen firmado y, si es negativo, invierte el orden de
+    29→ * los triángulos y niega las normales. Así la iluminación, las sombras y los
+    30→ * contornos de la pala se ven SIEMPRE correctos, sin depender del exportador.
+    31→ */
+    32→export function fixInvertedMeshes(root) {
+    33→  let fixed = 0;
+    34→  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    35→  const bc = new THREE.Vector3();
+    36→  root.traverse((o) => {
+    37→    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+    38→    const geo = o.geometry;
+    39→    const pos = geo.attributes.position;
+    40→    const idx = geo.index;
+    41→    const triCount = Math.floor((idx ? idx.count : pos.count) / 3);
+    42→    if (!triCount) return;
+    43→
+    44→    let vol = 0;
+    45→    for (let i = 0; i < triCount; i++) {
+    46→      const i0 = idx ? idx.getX(i * 3) : i * 3;
+    47→      const i1 = idx ? idx.getX(i * 3 + 1) : i * 3 + 1;
+    48→      const i2 = idx ? idx.getX(i * 3 + 2) : i * 3 + 2;
+    49→      a.fromBufferAttribute(pos, i0);
+    50→      b.fromBufferAttribute(pos, i1);
+    51→      c.fromBufferAttribute(pos, i2);
+    52→      vol += a.dot(bc.copy(b).cross(c)) / 6;   // volumen firmado
+    53→    }
+    54→    if (vol > -1e-10) return;                  // bien orientada o abierta: nada
+    55→
+    56→    if (idx) {
+    57→      const arr = idx.array;
+    58→      for (let i = 0; i < triCount; i++) {
+    59→        const s = i * 3;
+    60→        const t = arr[s + 1];
+    61→        arr[s + 1] = arr[s + 2];
+    62→        arr[s + 2] = t;
+    63→      }
+    64→      idx.needsUpdate = true;
+    65→    } else {
+    66→      for (const name of Object.keys(geo.attributes)) {
+    67→        const attr = geo.attributes[name];
+    68→        const v = attr.array;
+    69→        const it = attr.itemSize;
+    70→        for (let i = 0; i < triCount; i++) {
+    71→          const o1 = (i * 3 + 1) * it;
+    72→          const o2 = (i * 3 + 2) * it;
+    73→          for (let k = 0; k < it; k++) {
+    74→            const t = v[o1 + k];
+    75→            v[o1 + k] = v[o2 + k];
+    76→            v[o2 + k] = t;
+    77→          }
+    78→        }
+    79→        attr.needsUpdate = true;
+    80→      }
+    81→    }
+    82→    const nor = geo.attributes.normal;
+    83→    if (nor) {
+    84→      for (let i = 0; i < nor.count; i++) {
+    85→        nor.setXYZ(i, -nor.getX(i), -nor.getY(i), -nor.getZ(i));
+    86→      }
+    87→      nor.needsUpdate = true;
+    88→    }
+    89→    fixed++;
+    90→  });
+    91→  return fixed;
+    92→}
+    93→
+    94→/** v3.0.3 · Endurece el modelo tras la carga (opaco, doble cara, sin brillos
+    95→ *  metálicos falsos). Compartido por el GLB externo y el incrustado. */
+    96→function hardenPaddle(model) {
+    97→  const fixedMeshes = fixInvertedMeshes(model);
+    98→  if (fixedMeshes) {
+    99→    console.info(`Pala: ${fixedMeshes} malla(s) con winding/normales invertidos corregida(s)`);
+   100→  }
+   101→  model.traverse((o) => {
+   102→    if (o.isMesh) {
+   103→      o.castShadow = true;
+   104→      const mats = Array.isArray(o.material) ? o.material : [o.material];
+   105→      for (const m of mats) {
+   106→        if (!m) continue;
+   107→        // Doble cara: evita caras invertidas del GLB; la pala se ve bien
+   108→        // por ambos lados (goma roja / madera) desde cualquier ángulo.
+   109→        m.side = THREE.DoubleSide;
+   110→        m.shadowSide = THREE.DoubleSide;
+   111→        // v2.21 · TRANSPARENCIA FANTASMA: los exportadores suelen marcar
+   112→        // BLEND aunque la textura sea RGB sin canal alfa y el alfa base
+   113→        // sea 1. GLTFLoader entonces fija transparent=true Y
+   114→        // depthWrite=false (three#17706): la pala se dibuja en el pase
+   115→        // transparente sin escribir profundidad y, con doble cara, se
+   116→        // ven las caras internas (efecto radiografía / "invertida").
+   117→        // Si no hay transparencia real, devolvemos el material al pase
+   118→        // opaco con depthWrite=true. Es el arreglo definitivo del
+   119→        // "efecto invertido" reportado desde la v1.
+   120→        if (m.transparent && m.opacity >= 1 && !m.alphaTest) {
+   121→          m.transparent = false;
+   122→          m.depthWrite = true;
+   123→        }
+   124→        m.needsUpdate = true;
+   125→        if (m.isMeshStandardMaterial) {
+   126→          m.metalness = Math.min(m.metalness ?? 0, 0.35);
+   127→          m.roughness = Math.max(m.roughness ?? 0.75, 0.45);
+   128→          m.envMapIntensity = 0.9;
+   129→        }
+   130→      }
+   131→    }
+   132→  });
+   133→  return model;
+   134→}
+   135→
+   136→/** v3.0.3 · Carga el GLB de la pala desde assets/pala/pala.glb — la pala
+   137→ *  no vive dentro del código: sustituir ese archivo cambia la pala de todo
+   138→ *  el juego sin tocar nada (pedido del dueño para crecer por assets).
+   139→ *  C2 (r129 · ola 3): ya NO hay copia base64 en el HTML — si el GLB falta,
+   140→ *  resuelve null y makePaddleVisual dibuja la pala procedural. */
+   141→export function loadPaddleModel() {
+   142→  return new Promise((resolve) => {
+   143→    const loader = new GLTFLoader();
+   144→    fetch('assets/pala/pala.glb')
+   145→      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+   146→      .then((buf) => new Promise((res, rej) => loader.parse(buf, '', (g) => res(g), rej)))
+   147→      .then((gltf) => {
+   148→        console.info('Pala: modelo EXTERNO assets/pala/pala.glb cargado');
+   149→        // v3.7.5-PAD1 · calibración milimétrica GLB↔SDF: mide los vértices
+   150→        // reales y escribe PADDLE_GEOM (hoja elíptica + mango + mando).
+   151→        try { calibratePaddleGeom(gltf.scene); } catch (eCal) { /* sin calibración: legado */ }
+   152→        resolve(hardenPaddle(gltf.scene));
+   153→      })
+   154→      .catch(() => {
+   155→        console.warn('Pala: GLB externo no disponible — pala procedural');
+   156→        resolve(null);
+   157→      });
+   158→  });
+   159→}
+   160→
+   161→/* =====================================================================
+   162→ *  v3.7.5-PAD1 · CALIBRACIÓN MILIMÉTRICA GLB↔SDF (spec del dueño).
+   163→ *  Recorre TODOS los vértices del modelo aplicando EXACTAMENTE el
+   164→ *  transform de makePaddleVisual(model, 'grip') (matriz mundo relativa a
+   165→ *  la raíz · PALA_SCALE · y += −PALA_GRIP_Y·PALA_SCALE) y mide:
+   166→ *   · caja envolvente global [minY, maxY];
+   167→ *   · separación hoja/mango por PERFIL DE ANCHURA (la hoja es ancha, el
+   168→ *     mango estrecho: franjas Y con anchura > 0.6·P90(anchuras) = hoja —
+   169→ *     el corte y>42 % + regla |x−midX| del spec se queda corto con el
+   170→ *     GLB real, cuya hoja está descentrada 24 mm por la rotación interna
+   171→ *     del glTF y cuyo cuello sube por encima del corte);
+   172→ *   · centro real de la hoja (bx, by, bz) = centroide de sus vértices,
+   173→ *     semiejes rx/ry de su bbox y semigrosor halfT = P90(|z−bz|);
+   174→ *   · mango: límites [hanMinY, hanMaxY], eje (hx, hz) y radio de varilla
+   175→ *     por MEDIANA de anchura (el flare del cuello no contamina);
+   176→ *   · mando/puño: esfera en el origen del grip (−bx, −by, −bz) r 0.036.
+   177→ *
+   178→ *  v3.7.6-PAD2 · MANGO ORIENTADO A→B Y MANDO ANTI-INVASIÓN:
+   179→ *   · extremos A (cuello) y B (base) = centroides del TERCIO SUPERIOR y
+   180→ *     TERCIO INFERIOR de los vértices del mango, respecto al centro de la
+   181→ *     hoja (bx0, by0, bz0) — el segmento sigue el tilt REAL del GLB;
+   182→ *   · radio real hanR = P75 de la distancia PERPENDICULAR de los vértices
+   183→ *     del mango al segmento A→B (no la semianchura del bbox, que en
+   184→ *     pala_pro.glb daba 42,1 mm), clámpado estrictamente a [0.013, 0.018];
+   185→ *   · regla ANTI-SALTO en el cuello: A se recorta a lo largo de B→A hasta
+   186→ *     que el casquete superior (A + dir·hanR) no penetre más de 2 mm
+   187→ *     dentro del contorno de la elipse de la hoja (adiós al escalón de
+   188→ *     +14 mm encima de la goma);
+   189→ *   · regla ANTI-INVASIÓN del mando: centro SOBRE EL EJE del mango a
+   190→ *     ≥ 0.048 m de A (hacia B) con gripR = 0.026 m — se verifica
+   191→ *     matemáticamente que gripY + gripR + ballRadius < −bladeRy.
+   192→ *  Escribe PADDLE_GEOM (c04) y lo expone en window.__PP_PADDLE_GEOM para
+   193→ *  inspección QA. Cero efectos sobre la pala de la IA (que sigue con los
+   194→ *  constantes legados) y sobre los headless sin GLB (calibrated=false).
+   195→ *  Una sola vez por carga: fuera del bucle caliente, allocations OK. */
+   196→const _calV = new THREE.Vector3();
+   197→const _calRel = new THREE.Matrix4();
+   198→export function calibratePaddleGeom(model) {
+   199→  if (!model || !model.isObject3D) return null;
+   200→  model.updateMatrixWorld(true);
+   201→  const verts = [];
+   202→  model.traverse((o) => {
+   203→    if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+   204→    _calRel.copy(model.matrixWorld).invert().multiply(o.matrixWorld);
+   205→    const pos = o.geometry.attributes.position;
+   206→    for (let i = 0; i < pos.count; i++) {
+   207→      _calV.fromBufferAttribute(pos, i).applyMatrix4(_calRel);
+   208→      verts.push(
+   209→        _calV.x * PALA_SCALE,
+   210→        _calV.y * PALA_SCALE - PALA_GRIP_Y * PALA_SCALE,
+   211→        _calV.z * PALA_SCALE,
+   212→      );
+   213→    }
+   214→  });
+   215→  const n = verts.length / 3;
+   216→  if (n < 24) return null;                       // geometría insuficiente: nada
+   217→
+   218→  // --- bbox global + semigrosor Z por franja (discriminador hoja/mango) ---
+   219→  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+   220→  for (let i = 0; i < n; i++) {
+   221→    const x = verts[i * 3], y = verts[i * 3 + 1], z = verts[i * 3 + 2];
+   222→    if (x < minX) minX = x; if (x > maxX) maxX = x;
+   223→    if (y < minY) minY = y; if (y > maxY) maxY = y;
+   224→    if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+   225→  }
+   226→  const H = maxY - minY;
+   227→  if (!(H > 1e-3)) return null;
+   228→
+   229→  // --- separación hoja/mango por perfil de anchura ---
+   230→  const NS = 32;
+   231→  const wMin = new Float64Array(NS).fill(Infinity);
+   232→  const wMax = new Float64Array(NS).fill(-Infinity);
+   233→  const zMin = new Float64Array(NS).fill(Infinity);
+   234→  const zMax = new Float64Array(NS).fill(-Infinity);
+   235→  const wN = new Float64Array(NS);
+   236→  for (let i = 0; i < n; i++) {
+   237→    const y = verts[i * 3 + 1];
+   238→    let s = Math.floor(((y - minY) / H) * NS);
+   239→    if (s < 0) s = 0; if (s >= NS) s = NS - 1;
+   240→    const x = verts[i * 3], z = verts[i * 3 + 2];
+   241→    if (x < wMin[s]) wMin[s] = x;
+   242→    if (x > wMax[s]) wMax[s] = x;
+   243→    if (z < zMin[s]) zMin[s] = z;
+   244→    if (z > zMax[s]) zMax[s] = z;
+   245→    wN[s]++;
+   246→  }
+   247→  const widths = [];
+   248→  for (let s = 0; s < NS; s++) if (wN[s] >= 3) widths.push(wMax[s] - wMin[s]);
+   249→  if (widths.length < 6) return null;
+   250→  widths.sort((a, b) => a - b);
+   251→  const wP90 = widths[Math.min(widths.length - 1, Math.ceil(0.9 * (widths.length - 1)))];
+   252→  let zMaxAll = 0;
+   253→  for (let s = 0; s < NS; s++) if (wN[s] >= 3) { const z0 = (zMax[s] - zMin[s]) / 2; if (z0 > zMaxAll) zMaxAll = z0; }
+   254→  // Umbral hoja/mango por BRECHA: el cuarto inferior de la altura es MANGO
+   255→  // puro (su anchura máxima es la varilla/base); la hoja es mucho más ancha.
+   256→  let hQmax = 0;
+   257→  for (let s = 0; s < NS; s++) {
+   258→    if (wN[s] < 3) continue;
+   259→    const y0 = minY + H * s / NS;
+   260→    if (y0 > minY + 0.25 * H) break;             // sólo el cuarto inferior
+   261→    const w0 = wMax[s] - wMin[s];
+   262→    if (w0 > hQmax) hQmax = w0;
+   263→  }
+   264→  const wThr = Math.max(1.15 * hQmax, 0.3 * wP90);
+   265→
+   266→  // NÚCLEO de hoja (franjas anchas) + EXTENSIÓN por ADELGAZAMIENTO:
+   267→  // la punta/arcos de un disco se afinan continuamente — una franja vecina a
+   268→  // la hoja con anchura > 0.3·P90 y SEMIGROSOR Z fino (< 0.62·zMax global)
+   269→  // también es hoja (la base ancha y GRUESA del mango de pala_pro.glb no pasa:
+   270→  // z 9.4 > 0.62·9.4). Dos pasadas (arriba y abajo) hasta punto fijo.
+   271→  const esHoja = new Uint8Array(NS);
+   272→  for (let s = 0; s < NS; s++) {
+   273→    if (wN[s] < 3) continue;
+   274→    if (wMax[s] - wMin[s] > wThr) esHoja[s] = 1;
+   275→  }
+   276→  const zFine = 0.62 * zMaxAll, wExt = 0.3 * wP90;
+   277→  for (let pass = 0; pass < 2; pass++) {
+   278→    for (let s = 1; s < NS; s++) {
+   279→      if (wN[s] < 3 || esHoja[s]) continue;
+   280→      if (!esHoja[s - 1]) continue;
+   281→      const zH = (zMax[s] - zMin[s]) / 2;
+   282→      if (wMax[s] - wMin[s] > wExt && zH < zFine) esHoja[s] = 1;
+   283→    }
+   284→    for (let s = NS - 2; s >= 0; s--) {
+   285→      if (wN[s] < 3 || esHoja[s]) continue;
+   286→      if (!esHoja[s + 1]) continue;
+   287→      const zH = (zMax[s] - zMin[s]) / 2;
+   288→      if (wMax[s] - wMin[s] > wExt && zH < zFine) esHoja[s] = 1;
+   289→    }
+   290→  }
+   291→
+   292→  // --- métricas HOJA (franclas anchas/finas) y MANGO (el resto) ---
+   293→  let nb = 0;
+   294→  let bMinX = Infinity, bMaxX = -Infinity, bMinY = Infinity, bMaxY = -Infinity, bMinZ = Infinity, bMaxZ = -Infinity;
+   295→  let hMinY = Infinity, hMaxY = -Infinity;
+   296→  const vertsMango = [];                      // PAD2 · vértices clasificados MANGO
+   297→  for (let i = 0; i < n; i++) {
+   298→    const x = verts[i * 3], y = verts[i * 3 + 1], z = verts[i * 3 + 2];
+   299→    let s = Math.floor(((y - minY) / H) * NS);
+   300→    if (s < 0) s = 0; if (s >= NS) s = NS - 1;
+   301→    if (esHoja[s]) {
+   302→      nb++;
+   303→      if (x < bMinX) bMinX = x; if (x > bMaxX) bMaxX = x;
+   304→      if (y < bMinY) bMinY = y; if (y > bMaxY) bMaxY = y;
+   305→      if (z < bMinZ) bMinZ = z; if (z > bMaxZ) bMaxZ = z;
+   306→    } else {
+   307→      if (y < hMinY) hMinY = y; if (y > hMaxY) hMaxY = y;
+   308→      vertsMango.push(x, y, z);
+   309→    }
+   310→  }
+   311→  if (nb < 12 || nb >= n) return null;           // separación sin señal: nada
+   312→  // PAD1 · centro REAL de la hoja = CENTRO DE SU CAJA envolvente: el centroide
+   313→  // de vértices está sesgado (mallas shell densas en el aro + cuello que baja
+   314→  // del disco); el centro de bbox es estable y coincide <1 mm con la medición
+   315→  // independiente por mallas del GLB.
+   316→  const bx = (bMinX + bMaxX) / 2, by = (bMinY + bMaxY) / 2, bz = (bMinZ + bMaxZ) / 2;
+   317→  const rx = (bMaxX - bMinX) / 2, ry = (bMaxY - bMinY) / 2;
+   318→  if (!(rx > 0.01 && ry > 0.01)) return null;
+   319→  // PAD1 · alcance REAL del mango (para hanY1): los vértices del CUELLO caen
+   320→  // en franjas clasificadas hoja (la del disco domina su anchura) pero viven
+   321→  // FUERA de la elipse de la hoja y POR DEBAJO de su centro — son mango y
+   322→  // suben hMaxY hasta la unión real cuello↔hoja (sin hueco en la unión).
+   323→  for (let i = 0; i < n; i++) {
+   324→    const x = verts[i * 3], y = verts[i * 3 + 1];
+   325→    if (y >= by) continue;                                   // sólo bajo el centro
+   326→    const ex = (x - bx) / rx, ey = (y - by) / ry;
+   327→    if (ex * ex + ey * ey <= 1) continue;                    // dentro de la hoja
+   328→    if (y > hMaxY) hMaxY = y;
+   329→  }
+   330→  // semigrosor REAL de la hoja: P90(|z − bz|) (el cuello más grueso no manda)
+   331→  const dzAbs = [];
+   332→  for (let i = 0; i < n; i++) {
+   333→    const y = verts[i * 3 + 1];
+   334→    let s = Math.floor(((y - minY) / H) * NS);
+   335→    if (s < 0) s = 0; if (s >= NS) s = NS - 1;
+   336→    if (esHoja[s]) dzAbs.push(Math.abs(verts[i * 3 + 2] - bz));
+   337→  }
+   338→  dzAbs.sort((a, b) => a - b);
+   339→  const halfT = dzAbs[Math.min(dzAbs.length - 1, Math.ceil(0.9 * (dzAbs.length - 1)))];
+   340→
+   341→  // --- mango: eje y radio de VARILLA por mediana (el flare no contamina) ---
+   342→  const hH = hMaxY - hMinY;
+   343→  const NSH = 12;
+   344→  const hW = [], hXc = [], hZc = [];
+   345→  for (let s = 0; s < NSH; s++) {
+   346→    const y0 = hMinY + hH * s / NSH, y1 = hMinY + hH * (s + 1) / NSH;
+   347→    let mnX = Infinity, mxX = -Infinity, sx = 0, sz = 0, cn = 0;
+   348→    for (let i = 0; i < n; i++) {
+   349→      const y = verts[i * 3 + 1];
+   350→      if (y < y0 || y >= y1) continue;
+   351→      let s2 = Math.floor(((y - minY) / H) * NS);
+   352→      if (s2 < 0) s2 = 0; if (s2 >= NS) s2 = NS - 1;
+   353→      if (esHoja[s2]) continue;                    // hoja: fuera
+   354→      const x = verts[i * 3], z = verts[i * 3 + 2];
+   355→      if (x < mnX) mnX = x; if (x > mxX) mxX = x;
+   356→      sx += x; sz += z; cn++;
+   357→    }
+   358→    if (cn >= 3) { hW.push(mxX - mnX); hXc.push(sx / cn); hZc.push(sz / cn); }
+   359→  }
+   360→  let hx = 0, hz = 0, hR = 0;
+   361→  if (hW.length >= 3) {
+   362→    const wSorted = [...hW].sort((a, b) => a - b);
+   363→    const med = wSorted[Math.floor(wSorted.length / 2)];
+   364→    let cn = 0, sx = 0, sz = 0, mxHalf = 0;
+   365→    for (let k = 0; k < hW.length; k++) {
+   366→      if (hW[k] > med * 1.3) continue;           // franja del flare del cuello: fuera
+   367→      sx += hXc[k]; sz += hZc[k]; cn++;
+   368→      if (hW[k] / 2 > mxHalf) mxHalf = hW[k] / 2;
+   369→    }
+   370→    if (cn > 0) { hx = sx / cn; hz = sz / cn; hR = mxHalf; }
+   371→  } else {
+   372→    // respaldo: centroide directo del mango
+   373→    let sx = 0, sz = 0, cn = 0;
+   374→    for (let i = 0; i < n; i++) {
+   375→      const y = verts[i * 3 + 1];
+   376→      let s = Math.floor(((y - minY) / H) * NS);
+   377→      if (s < 0) s = 0; if (s >= NS) s = NS - 1;
+   378→      if (esHoja[s]) continue;
+   379→      sx += verts[i * 3]; sz += verts[i * 3 + 2]; cn++;
+   380→    }
+   381→    if (cn > 0) { hx = sx / cn; hz = sz / cn; }
+   382→  }
+   383→
+   384→  /* ===================================================================
+   385→   *  PAD2 · MANGO ORIENTADO A→B Y MANDO ANTI-INVASIÓN
+   386→   *  -------------------------------------------------------------------
+   387→   *  A = centroide del TERCIO SUPERIOR del mango (zona cuello) y B =
+   388→   *  centroide del TERCIO INFERIOR (base), respecto al centro de la
+   389→   *  hoja — el segmento 3D sigue el tilt REAL del GLB (21,5° en
+   390→   *  pala.glb, el glTF trae una rotación interna). Radio real = P75 de
+   391→   *  la distancia PERPENDICULAR de los vértices del mango al segmento
+   392→   *  (la semianchura del bbox inflaba pala_pro.glb a 42,1 mm), clámpado
+   393→   *  a [0.013, 0.018] m. A se RECORTA a lo largo de B→A hasta que el
+   394→   *  casquete superior (A + dir·hanR) no penetre más de 2 mm dentro del
+   395→   *  contorno de la elipse de la hoja (anti-salto del cuello). El mando
+   396→   *  se fija SOBRE EL EJE a ≥ 48 mm de A hacia B con gripR = 0.026 m y
+   397→   *  se verifica gripY + gripR + ballRadius < −bladeRy (anti-invasión).
+   398→   *  =================================================================== */
+   399→  let aMx = 0, aMy = -0.086, aMz = 0, bMx = 0, bMy = -0.185, bMz = 0;   // defaults PAD2
+   400→  let hanRP75 = 0.015;
+   401→  let gripPx = Math.min(-bx, -ry - 0.048), gripPy = Math.min(-by, -ry - 0.048), gripPz = -bz; // respaldo seguro
+   402→  {
+   403→    const nM = vertsMango.length / 3;
+   404→    if (nM >= 12) {
+   405→      let mMinY = Infinity, mMaxY = -Infinity;
+   406→      for (let i = 0; i < nM; i++) {
+   407→        const y = vertsMango[i * 3 + 1];
+   408→        if (y < mMinY) mMinY = y;
+   409→        if (y > mMaxY) mMaxY = y;
+   410→      }
+   411→      const mH = mMaxY - mMinY;
+   412→      if (mH > 1e-3) {
+   413→        let nA = 0, nB = 0, sax = 0, say = 0, saz = 0, sbx = 0, sby = 0, sbz = 0;
+   414→        for (let i = 0; i < nM; i++) {
+   415→          const x = vertsMango[i * 3], y = vertsMango[i * 3 + 1], z = vertsMango[i * 3 + 2];
+   416→          if (y >= mMinY + (2 / 3) * mH) { sax += x; say += y; saz += z; nA++; }
+   417→          else if (y <= mMinY + (1 / 3) * mH) { sbx += x; sby += y; sbz += z; nB++; }
+   418→        }
+   419→        if (nA > 0 && nB > 0) {
+   420→          // centroides crudos (frame montura) y vector del segmento
+   421→          const axC = sax / nA, ayC = say / nA, azC = saz / nA;
+   422→          const bxC = sbx / nB, byC = sby / nB, bzC = sbz / nB;
+   423→          const vax = bxC - axC, vay = byC - ayC, vaz = bzC - azC;
+   424→          const va2 = vax * vax + vay * vay + vaz * vaz;
+   425→          if (va2 > 1e-10) {
+   426→            // radio REAL: P75 de la distancia perpendicular al segmento A→B
+   427→            const perp = [];
+   428→            for (let i = 0; i < nM; i++) {
+   429→              const px = vertsMango[i * 3] - axC, py = vertsMango[i * 3 + 1] - ayC, pz = vertsMango[i * 3 + 2] - azC;
+   430→              let h = (px * vax + py * vay + pz * vaz) / va2;
+   431→              if (h < 0) h = 0; else if (h > 1) h = 1;
+   432→              perp.push(Math.hypot(px - vax * h, py - vay * h, pz - vaz * h));
+   433→            }
+   434→            perp.sort((a, b) => a - b);
+   435→            hanRP75 = Math.min(0.018, Math.max(0.013,
+   436→              perp[Math.min(perp.length - 1, Math.ceil(0.75 * (perp.length - 1)))]));
+   437→            // A/B al FRAME CENTRO-DE-HOJA (resta el centro real de la hoja)
+   438→            aMx = axC - bx; aMy = ayC - by; aMz = azC - bz;
+   439→            bMx = bxC - bx; bMy = byC - by; bMz = bzC - bz;
+   440→            // ANTI-SALTO: recorte de A a lo largo de B→A hasta que el casquete
+   441→            // superior (A + dir·hanR) no penetre > 2 mm en el contorno de la
+   442→            // elipse (distancia 2D firmada ≥ −2 mm)
+   443→            const lab = Math.sqrt(va2);
+   444→            const dIx = -vax / lab, dIy = -vay / lab, dIz = -vaz / lab;  // B→A (sube)
+   445→            for (let it = 0; it < 32; it++) {
+   446→              const px = aMx + dIx * hanRP75, py = aMy + dIy * hanRP75;
+   447→              const k0 = Math.hypot(px / rx, py / ry);
+   448→              const k1 = Math.hypot(px / (rx * rx), py / (ry * ry));
+   449→              const q = k0 > 1e-9 ? (k0 * (k0 - 1)) / Math.max(k1, 1e-9) : -Math.min(rx, ry);
+   450→              if (q >= -0.002) break;
+   451→              const paso = -q - 0.002;
+   452→              aMx -= dIx * paso; aMy -= dIy * paso; aMz -= dIz * paso;
+   453→            }
+   454→            // ANTI-INVASIÓN: mando SOBRE EL EJE a ≥ 48 mm de A hacia B, con
+   455→            // gripR 0.026 — la esfera expandida por la bola JAMÁS solapa la hoja
+   456→            const vbx2 = bMx - aMx, vby2 = bMy - aMy, vbz2 = bMz - aMz;
+   457→            const vl2 = Math.hypot(vbx2, vby2, vbz2);
+   458→            if (vl2 > 1e-6) {
+   459→              const gDX = vbx2 / vl2, gDY = vby2 / vl2, gDZ = vbz2 / vl2;
+   460→              let gt = 0.048;
+   461→              if (gDY < -1e-9) {
+   462→                const need = (-ry - 0.026 - DIMS.ballRadius - aMy) / gDY;
+   463→                if (need > gt) gt = need;
+   464→              }
+   465→              if (gt > vl2) gt = vl2;      // tope duro: jamás pasa de B
+   466→              gripPx = aMx + gDX * gt;
+   467→              gripPy = aMy + gDY * gt;
+   468→              gripPz = aMz + gDZ * gt;
+   469→            }
+   470→          }
+   471→        }
+   472→      }
+   473→    }
+   474→  }
+   475→
+   476→  // --- escribir PADDLE_GEOM (frame centro-de-hoja) ---
+   477→  const G = PADDLE_GEOM;
+   478→  G.bladeOffX = bx;
+   479→  G.bladeOffY = by;
+   480→  G.bladeOffZ = bz;
+   481→  G.bladeRx = rx;
+   482→  G.bladeRy = ry;
+   483→  G.bladeHalfT = Math.max(0.004, halfT);
+   484→  G.hanOffX = hx - bx;
+   485→  G.hanOffZ = hz - bz;
+   486→  G.hanY0 = hMinY - by;
+   487→  G.hanY1 = Math.min(-ry * 0.85, hMaxY - by);
+   488→  G.hanAx = aMx; G.hanAy = aMy; G.hanAz = aMz;      // PAD2 · cápsula orientada A→B
+   489→  G.hanBx = bMx; G.hanBy = bMy; G.hanBz = bMz;
+   490→  G.hanR = hanRP75;                                  // PAD2 · P75 perpendicular, [13, 18] mm
+   491→  G.gripOffX = gripPx;                               // PAD2 · mando sobre el eje, ≥ 48 mm de A
+   492→  G.gripOffY = gripPy;
+   493→  G.gripOffZ = gripPz;
+   494→  G.gripR = 0.026;                                   // PAD2 · antes 0.036 invadía la hoja
+   495→  G.calibrated = true;
+   496→  try { window.__PP_PADDLE_GEOM = G; } catch (e) { /* headless */ }
+   497→  console.info(`Pala: PADDLE_GEOM calibrado del GLB · hoja (${(bx * 1000).toFixed(1)}, ${(by * 1000).toFixed(1)}, ${(bz * 1000).toFixed(1)}) mm · rx ${(rx * 1000).toFixed(1)} · ry ${(ry * 1000).toFixed(1)} · halfT ${(G.bladeHalfT * 1000).toFixed(1)} · mango A→B (${(G.hanAx * 1000).toFixed(1)}, ${(G.hanAy * 1000).toFixed(1)}, ${(G.hanAz * 1000).toFixed(1)})→(${(G.hanBx * 1000).toFixed(1)}, ${(G.hanBy * 1000).toFixed(1)}, ${(G.hanBz * 1000).toFixed(1)}) mm · hanR ${(G.hanR * 1000).toFixed(1)} mm · mando (${(G.gripOffX * 1000).toFixed(1)}, ${(G.gripOffY * 1000).toFixed(1)}, ${(G.gripOffZ * 1000).toFixed(1)}) r ${(G.gripR * 1000).toFixed(0)} mm`);
+   498→  return G;
+   499→}
+   500→
+   501→/**
+   502→ * Instancia de la pala.
+   503→ *  mode='grip'  -> el punto de agarre queda en el origen (para el mando)
+   504→ *  mode='center'-> el centro de la hoja queda en el origen (para la IA)
+   505→ */
+   506→export function makePaddleVisual(model, mode) {
+   507→  const g = new THREE.Group();
+   508→  if (model) {
+   509→    const inst = model.clone(true);
+   510→    inst.scale.setScalar(PALA_SCALE);
+   511→    inst.position.y = mode === 'grip'
+   512→      ? -PALA_GRIP_Y * PALA_SCALE
+   513→      : -PALA_BLADE_Y * PALA_SCALE;
+   514→    g.add(inst);
+   515→  } else {
+   516→    // fallback: pala procedural si el GLB no cargara
+   517→    const R = 0.0795;
+   518→    const blade = new THREE.Mesh(
+   519→      new THREE.CylinderGeometry(R, R, 0.014, 32),
+   520→      [
+   521→        new THREE.MeshStandardMaterial({ color: 0xb98a5a, roughness: 0.7, side: THREE.DoubleSide }),
+   522→        new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.95, side: THREE.DoubleSide }),
+   523→        new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.95, side: THREE.DoubleSide }),
+   524→      ],
+   525→    );
+   526→    blade.rotation.x = Math.PI / 2;
+   527→    blade.position.y = mode === 'grip' ? 0.14 : 0;
+   528→    blade.castShadow = true;
+   529→    g.add(blade);
+   530→    const handle = new THREE.Mesh(
+   531→      new THREE.BoxGeometry(0.03, 0.02, 0.1),
+   532→      new THREE.MeshStandardMaterial({ color: 0x8a6540, roughness: 0.8 }),
+   533→    );
+   534→    handle.position.set(0, mode === 'grip' ? 0.02 : -0.12, -0.055);
+   535→    g.add(handle);
+   536→  }
+   537→  return g;
+   538→}
+   539→
+   540→/* =====================================================================
+   541→ *  v2.38 · PISTOLA DE RAYOS (superpoder ARKANOID)
+   542→ *  Carga el GLB incrustado y devuelve un grupo listo para el mando libre:
+   543→ *  cañón hacia -Z, empuñadura hacia -Y, origen en el punto de agarre.
+   544→ *  Sin GLB (o si falla): pistola procedural low-poly de respaldo.
+   545→ * ===================================================================== */
+   546→/* v2.38 · PISTOLA DE RAYOS (superpoder ARKANOID)
+   547→ * v2.45 · pistol.glb del JUGADOR: análisis de la geometría real del GLB —
+   548→ * el cañón YA apunta a -Z del mundo glTF (PCA de la corrediza: desvío 1,4°)
+   549→ * y la empuñadura cae hacia -Y, así que el pitch de montaje es 0 (el 60° de
+   550→ * v2.44 la ponía "apuntando al cielo"). El modelo se escala a tamaño real
+   551→ * (×0,05 → 18,8 cm de largo) y se RECENTRA dejando el PUÑO en el origen del
+   552→ * grip: la mano agarra la empuñadura como en una pistola de verdad. */
+   553→const GUN_MOUNT_PITCH = 0;
+   554→const GUN_SCALE = 0.05;
+   555→const GUN_GRIP = { x: 1.5504, y: -0.9415, z: 1.4313 };   // ancla del puño (coords modelo)
+   556→const GUN_MUZZLE = new THREE.Vector3(0.0003, 0.092, -0.163); // boca del cañón (m, en montura)
+   557→
+   558→export function loadGunModel() {
+   559→  return new Promise((resolve) => {
+   560→    // C2 (r129): el GLB vive en assets/externos/gun.glb (antes base64).
+   561→    // Sin GLB o si falla: null → pistola procedural de makeGunVisual.
+   562→    const loader = new GLTFLoader();
+   563→    fetch('assets/externos/gun.glb')
+   564→      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
+   565→      .then((buf) => {
+   566→        loader.parse(buf, '', (gltf) => {
+   567→        const model = gltf.scene;
+   568→        fixInvertedMeshes(model);
+   569→        model.traverse((o) => {
+   570→          if (!o.isMesh) return;
+   571→          o.castShadow = true;
+   572→          const mats = Array.isArray(o.material) ? o.material : [o.material];
+   573→          for (const m of mats) {
+   574→            if (!m) continue;
+   575→            m.side = THREE.FrontSide;
+   576→            if (m.transparent && m.opacity >= 1 && !m.alphaTest) {
+   577→              m.transparent = false;
+   578→              m.depthWrite = true;
+   579→            }
+   580→            m.needsUpdate = true;
+   581→            if (m.isMeshStandardMaterial) {
+   582→              m.envMapIntensity = 0.9;
+   583→              // respeta el emissive de las piezas energéticas del GLB
+   584→              if (!m.emissive) m.emissive = new THREE.Color(0x000000);
+   585→            }
+   586→          }
+   587→        });
+   588→          resolve(model);
+   589→        }, () => resolve(null));
+   590→      })
+   591→      .catch(() => resolve(null));
+   592→  });
+   593→}
+   594→
+   595→export function makeGunVisual(model) {
+   596→  const g = new THREE.Group();
+   597→  if (model) {
+   598→    const inner = model.clone(true);
+   599→    // v2.45 · ENCAJE EN LA MANO: escala real y el PUÑO de la empuñadura en
+   600→    // el origen del grip (cañón nativo hacia -Z, pitch 0 — ver constante).
+   601→    inner.scale.setScalar(GUN_SCALE);
+   602→    inner.position.set(
+   603→      -GUN_GRIP.x * GUN_SCALE,
+   604→      -GUN_GRIP.y * GUN_SCALE + 0.012,
+   605→      -GUN_GRIP.z * GUN_SCALE);
+   606→    inner.rotation.x = GUN_MOUNT_PITCH;
+   607→    g.add(inner);
+   608→  } else {
+   609→    // respaldo procedural: pistola de rayos low-poly (mismo encaje)
+   610→    const body = new THREE.Mesh(
+   611→      new THREE.BoxGeometry(0.044, 0.058, 0.175),
+   612→      new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.38, metalness: 0.85 }));
+   613→    body.position.set(0, 0.052, -0.03);
+   614→    const barrel = new THREE.Mesh(
+   615→      new THREE.CylinderGeometry(0.0135, 0.0135, 0.07, 16),
+   616→      new THREE.MeshStandardMaterial({ color: 0x1f2227, roughness: 0.45, metalness: 0.85 }));
+   617→    barrel.rotation.x = Math.PI / 2;
+   618→    barrel.position.set(0, 0.056, -0.135);
+   619→    const tip = new THREE.Mesh(
+   620→      new THREE.CylinderGeometry(0.017, 0.017, 0.015, 16),
+   621→      new THREE.MeshStandardMaterial({
+   622→        color: 0xff9a3c, emissive: 0xff7a1a, emissiveIntensity: 1.4, roughness: 0.3,
+   623→      }));
+   624→    tip.rotation.x = Math.PI / 2;
+   625→    tip.position.set(0, 0.056, -0.173);
+   626→    const grip = new THREE.Mesh(
+   627→      new THREE.BoxGeometry(0.034, 0.118, 0.049),
+   628→      new THREE.MeshStandardMaterial({ color: 0x1a1c21, roughness: 0.92, metalness: 0.15 }));
+   629→    grip.position.set(0, -0.03, 0.037);
+   630→    grip.rotation.x = 0.34;
+   631→    g.add(body, barrel, tip, grip);
+   632→  }
+   633→  return g;
+   634→}
+   635→
+   636→/* =====================================================================
+   637→ *  CONSTANTES (unidades SI · mesa reglamentaria ITTF)
+   638→ * ===================================================================== */
+   639→

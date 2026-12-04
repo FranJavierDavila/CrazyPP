@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.19-SETF1</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.20-MAPA1</span>
     </div>
   </main>
 
@@ -669,6 +669,12 @@ const I18N_STRINGS = {
     fin_btn_menu: 'VOLVER MENÚ',
     fin_btn_sig: 'SIGUIENTE JUEGO',
     fin_tu: 'TÚ',
+    // FASE 221 · MAPA1 · botón DETALLE junto a la mesa + rótulos del modo
+    // del mapa de calor REAL (createHeatmapMesa)
+    fin_detalle: 'DETALLE',
+    fin_heat_todos: 'TODOS',
+    fin_heat_apagado: 'APAGADO',
+    fin_heat_rival: 'RIVAL',
     // ---- causas (viajan por red como CLAVES; se traducen al pintar)
     cause_dblhit: 'doble golpe',
     cause_volley: 'golpe antes del bote',
@@ -1987,6 +1993,12 @@ const I18N_STRINGS = {
     fin_btn_menu: 'MAIN MENU',
     fin_btn_sig: 'NEXT MATCH',
     fin_tu: 'YOU',
+    // FASE 221 · MAPA1 · DETALLE button next to the table + REAL heatmap
+    // mode captions (createHeatmapMesa)
+    fin_detalle: 'DETAIL',
+    fin_heat_todos: 'ALL',
+    fin_heat_apagado: 'OFF',
+    fin_heat_rival: 'RIVAL',
     cause_dblhit: 'double hit',
     cause_volley: 'hit before the bounce',
     cause_burla: 'mock wildcard',
@@ -4151,7 +4163,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.10.19-SETF1';
+  const VERSION = '3.10.20-MAPA1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -7161,8 +7173,29 @@ const FIN1_TUNE = {
   fichaXF: 0.1827,            // centro del anillo / ancho tarjeta (mockup 308)
   fichaNombreXF: 0.269,       // arranque del nombre / ancho tarjeta
   fichaNombreF: 0.0247,       // fuente del nombre (24 → 28 visibles)
-  heatRad: 30,                // radio del grano de calor (px)
+  heatRad: 30,                // radio del grano de calor (px) — LEGADO (fanfarria)
   heatMax: 600,               // tope de impactos almacenados por partido
+  // FASE 221 · MAPA1 (petición del dueño): «en el panel de estadísticas el
+  // mapa de calor los puntitos deberían ser más pequeños y cuando unos
+  // coinciden encima de otros deberían ir "calentándose", es decir pasado
+  // de un tono azulado a un tono cálido llegando al rojo».
+  heatRadP: 16,               // radio del grano PEQUEÑO (era 30: «más pequeños»)
+  heatCeldasX: 64,            // rejilla de densidad LOCAL de la mini-mesa
+  heatCeldasZ: 32,
+  heatVecinos: 1.9,           // saturación: n impactos apilados → 1-exp(-n/k)
+                              // (1 bote azul-cian · 2-3 verde/amarillo · 5+ rojo)
+  // GRADIENTE TÉRMICO continuo (sin escalones): azul oscuro → azul/cian →
+  // verde → amarillo → naranja → rojo — «la transición entre colores debe
+  // ser progresiva» (spec del mapa de calor del dueño). Compartido por la
+  // mini-mesa de la cartela y por el mapa REAL createHeatmapMesa (c08).
+  heatTermico: [
+    [0.00, [26, 52, 165]],      // azul oscuro (densidad muy baja)
+    [0.25, [40, 168, 235]],     // azul / cian (baja)
+    [0.50, [58, 200, 92]],      // verde (moderada)
+    [0.72, [248, 218, 62]],     // amarillo (alta)
+    [0.87, [255, 140, 40]],     // naranja (muy alta)
+    [1.00, [235, 44, 34]],      // rojo (máxima)
+  ],
   // colores de la cartela (misma voz que las placas del Vestíbulo)
   cartFondo: 'rgba(6,16,38,0.965)',
   cartBorde: 'rgba(73,144,232,0.85)',
@@ -9574,6 +9607,10 @@ function relayoutMesa(group) {
       m.position.y = topY + netH;
     } else if (m.name === 'ppTablePost') {
       m.position.y = topY + netH / 2;
+    } else if (m.name === 'ppHeatMesa') {
+      // FASE 221 · MAPA1 · el plano del MAPA DE CALOR sigue a la mesa
+      // cuando el dueño cambia la altura (su elevación vive en userData)
+      m.position.y = topY + (m.userData && m.userData.elev ? m.userData.elev : 0.0045);
     }
   }
 }
@@ -15069,6 +15106,9 @@ function createNuevoSetBanner() {
   const group = new THREE.Group();
   const texs = {};
   let listo = false;                 // algúna textura decodificada
+  let sinArte = false;               // AMBAS texturas FALLARON (404/red):
+                                     // la animación corre IGUAL sin cartel —
+                                     // el gate del SET jamás se queda atascado
   const texLoader = new THREE.TextureLoader();
   const carga = (lang, url) => {
     texLoader.load(url, (t) => {
@@ -15076,6 +15116,11 @@ function createNuevoSetBanner() {
       t.anisotropy = 4;
       texs[lang] = t;
       listo = true;
+    }, undefined, () => {
+      // FASE 221 · sin arte decodificado ni a la segunda: corremos la
+      // trayectoria INVISIBLE (el juego no puede quedarse congelado
+      // esperando una imagen que nunca llega)
+      if (!listo) sinArte = true;
     });
   };
   carga('es', 'assets/externos/nuevo_set.webp');
@@ -15103,14 +15148,19 @@ function createNuevoSetBanner() {
     t = 0;
   };
 
+  /** FASE 221 · GATE DEL SET (c12): true cuando el cartel YA SALIÓ de
+   *  pantalla (idle tras la salida — o sin haber entrado nunca). El juego
+   *  no se reanuda hasta fuera + 2 s (ver _setGateTic). */
+  api.fuera = () => fase === 'idle';
+
   /** Tic por fotograma: trayectoria + opacidad espejada + idioma vivo. */
   function update(dt) {
     if (fase === 'idle') {
       if (mesh.visible) { mesh.visible = false; mat.opacity = 0; }
       return;
     }
-    if (!listo) return;              // arte aún decodificando: espera
-    mesh.visible = true;
+    if (!listo && !sinArte) return;  // arte aún decodificando: espera
+    if (!sinArte) mesh.visible = true;
     const lang = (typeof TLang === 'function') ? TLang() : 'es';
     if (lang !== ultimoLang && (texs[lang] || texs.es)) {
       mat.map = texs[lang] || texs.es;
@@ -15139,6 +15189,260 @@ function createNuevoSetBanner() {
     }
   }
 
+  return api;
+}
+
+/* =====================================================================
+ *  FASE 221 · MAPA1 · MAPA DE CALOR REAL DE IMPACTOS SOBRE LA MESA
+ *  -------------------------------------------------------------------
+ *  Petición del dueño (spec completa): «al lado de la mesa podemos
+ *  disponer de un botón que diga Detalle y que construya un verdadero
+ *  mapa de calor». Sistema EXCLUSIVAMENTE de recopilación y
+ *  visualización — NO toca la física CCD (sólo LEE los eventos 'table'
+ *  que c12 le registra con el punto REAL de contacto).
+ *
+ *  · RECOGIDA    · c12._heatRegistra → registra(x, z, lado, tipo, t):
+ *    anillo preasignado (TOPE impactos — cero asignaciones en el juego).
+ *  · ACUMULACIÓN · rejilla 128×64 sobre las dimensiones reales de la
+ *    mesa; cada impacto suma en su celda y decae a las vecinas
+ *    (1 · 0,5 ortogonales · 0,25 diagonales) — nunca círculos sueltos:
+ *    mapa de densidad CONTINUO.
+ *  · SUAVIZADO   · gaussiano separable [1,4,6,4,1]/16 en dos pasadas —
+ *    sin cuadrados ni discontinuidades.
+ *  · GRADIENTE   · térmico del dueño (FIN1_TUNE.heatTermico): azul
+ *    oscuro → azul/cian → verde → amarillo → naranja → rojo, con
+ *    normalización 1-exp(-densidad/k) para que unos pocos puntos muy
+ *    frecuentes no oculten el resto. Transición PROGRESIVA (lineal
+ *    entre paradas, sin escalones).
+ *  · REPRESENTACIÓN · CanvasTexture 512×256 (muestreo bilineal de la
+ *    rejilla) sobre un PLANO de las dimensiones EXACTAS de la mesa
+ *    (2·halfWidth × 2·halfLength) elevado 4,5 mm — anti Z-fighting,
+ *    respeta red y líneas (dibujadas en la propia textura) y jamás
+ *    sobresale de los límites de juego.
+ *  · MODOS       · todos | tu | rival (| ambos = todos) — arquitectura
+ *    lista para filtros nuevos · reset SIN recargar la partida.
+ *  · RENDIMIENTO (Quest 3 / WebXR) · nada costoso en el bucle de
+ *    render: la textura sólo se rehornea con el mapa VISIBLE y SUCIO,
+ *    a ≤10 Hz (throttle 100 ms); recogida y actualización gráfica
+ *    separadas; física y mapa totalmente independientes.
+ * ===================================================================== */
+function createHeatmapMesa() {
+  const NX = 128, NZ = 64;           // rejilla interna (spec del dueño)
+  const CW = 512, CH = 256;          // textura (4×2 px por celda)
+  const TOPE = 4096;                 // anillo de impactos por partido
+  const ELEV = 0.0045;               // elevación anti Z-fighting (m)
+  const HZ_MS = 100;                 // throttle de rehorneado (Quest 3)
+  const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
+    CZ = DIMS.tableCenterZ;
+  const TERMICO = FIN1_TUNE.heatTermico;
+  const K = FIN1_TUNE.heatVecinos;
+
+  // —— datos PREASIGNADOS (cero asignaciones en el bucle)
+  const dens = new Float32Array(NX * NZ);
+  const tmpA = new Float32Array(NX * NZ);
+  const tmpB = new Float32Array(NX * NZ);
+  const rx = new Float32Array(TOPE);
+  const rz = new Float32Array(TOPE);
+  const rlad = new Uint8Array(TOPE);   // 0 = tu · 1 = rival
+  const rtip = new Uint8Array(TOPE);   // 0 = bote · 1 = canto
+  const rt = new Float64Array(TOPE);   // timestamp del impacto
+  let nR = 0, pR = 0;                  // contador y puntero de escritura
+  let modo = 'todos';
+  let sucio = false;
+  let ultPinta = 0;
+
+  // —— lienzo + textura dinámica
+  const canvas = document.createElement('canvas');
+  canvas.width = CW;
+  canvas.height = CH;
+  const c2d = canvas.getContext('2d');
+  const img = c2d ? c2d.createImageData(CW, CH) : null;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+
+  // —— plano con las dimensiones EXACTAS de la superficie
+  const geo = new THREE.PlaneGeometry(HW * 2, HL * 2);
+  geo.rotateX(-Math.PI / 2);   // tumbado: u→x · canvas-top = mitad RIVAL (z −)
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, depthWrite: false, side: THREE.FrontSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    toneMapped: false,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'ppHeatMesa';
+  mesh.renderOrder = 1;        // sobre la mesa (0), bajo cartelas/confeti (5+)
+  mesh.visible = false;
+  mesh.position.set(0, DIMS.tableTopY + ELEV, CZ);
+  mesh.userData.elev = ELEV;   // relayoutMesa (c07) reacomoda la elevación
+
+  const pasaModo = (lad) => modo === 'todos' || modo === 'ambos' ||
+    (modo === 'tu' && lad === 0) || (modo === 'rival' && lad === 1);
+
+  /** suma UN impacto a la rejilla con reparto vecinal (sin círculos) */
+  const acumula = (x, z) => {
+    let ci = ((x + HW) / (HW * 2) * NX) | 0;
+    let cj = ((z - CZ + HL) / (HL * 2) * NZ) | 0;
+    if (ci < 0) ci = 0; else if (ci >= NX) ci = NX - 1;
+    if (cj < 0) cj = 0; else if (cj >= NZ) cj = NZ - 1;
+    dens[cj * NX + ci] += 1;
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const i2 = ci + di, j2 = cj + dj;
+        if (i2 < 0 || i2 >= NX || j2 < 0 || j2 >= NZ) continue;
+        dens[j2 * NX + i2] += (di && dj) ? 0.25 : 0.5;
+      }
+    }
+  };
+
+  /** reconstruye la rejilla DESDE EL ANILLO filtrando por modo */
+  const reconstruye = () => {
+    dens.fill(0);
+    for (let i = 0; i < nR; i++) {
+      if (!pasaModo(rlad[i])) continue;
+      acumula(rx[i], rz[i]);
+    }
+  };
+
+  /** gaussiano separable [1,4,6,4,1]/16 (dos pasadas, bordes sujetos) */
+  const G = [1, 4, 6, 4, 1], GS = 16;
+  const suaviza = () => {
+    for (let j = 0; j < NZ; j++) {          // horizontal: dens → tmpA
+      const fila = j * NX;
+      for (let i = 0; i < NX; i++) {
+        let s = 0;
+        for (let k = -2; k <= 2; k++) {
+          let ii = i + k;
+          if (ii < 0) ii = 0; else if (ii >= NX) ii = NX - 1;
+          s += dens[fila + ii] * G[k + 2];
+        }
+        tmpA[fila + i] = s / GS;
+      }
+    }
+    for (let j = 0; j < NZ; j++) {          // vertical: tmpA → tmpB
+      for (let i = 0; i < NX; i++) {
+        let s = 0;
+        for (let k = -2; k <= 2; k++) {
+          let jj = j + k;
+          if (jj < 0) jj = 0; else if (jj >= NZ) jj = NZ - 1;
+          s += tmpA[jj * NX + i] * G[k + 2];
+        }
+        tmpB[j * NX + i] = s / GS;
+      }
+    }
+  };
+
+  /** color térmico CONTINUO por t (lineal entre paradas — sin escalones) */
+  const termico = (t0) => {
+    const t = t0 <= 0 ? 0 : t0 >= 1 ? 1 : t0;
+    for (let s = 1; s < TERMICO.length; s++) {
+      if (t <= TERMICO[s][0]) {
+        const a = TERMICO[s - 1], b = TERMICO[s];
+        const f = (t - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        return [a[1][0] + (b[1][0] - a[1][0]) * f,
+          a[1][1] + (b[1][1] - a[1][1]) * f,
+          a[1][2] + (b[1][2] - a[1][2]) * f];
+      }
+    }
+    return TERMICO[TERMICO.length - 1][1];
+  };
+
+  /** pinta la textura: bilineal de la rejilla suavizada + líneas de mesa */
+  const pinta = () => {
+    if (!c2d || !img) return;
+    const d = img.data;
+    let p = 0;
+    for (let py = 0; py < CH; py++) {
+      let fy = (py / CH) * NZ - 0.5;
+      if (fy < 0) fy = 0; else if (fy > NZ - 1) fy = NZ - 1;
+      const j0 = fy | 0, j1 = Math.min(NZ - 1, j0 + 1), wj = fy - j0;
+      for (let px = 0; px < CW; px++) {
+        let fx = (px / CW) * NX - 0.5;
+        if (fx < 0) fx = 0; else if (fx > NX - 1) fx = NX - 1;
+        const i0 = fx | 0, i1 = Math.min(NX - 1, i0 + 1), wi = fx - i0;
+        const v = (tmpB[j0 * NX + i0] * (1 - wi) + tmpB[j0 * NX + i1] * wi) *
+          (1 - wj) +
+          (tmpB[j1 * NX + i0] * (1 - wi) + tmpB[j1 * NX + i1] * wi) * wj;
+        const n = v > 0 ? 1 - Math.exp(-v / K) : 0;
+        const rgb = termico(n);
+        const alfa = v > 0 ? Math.min(0.72, 0.10 + n * 0.65) : 0;
+        d[p] = rgb[0]; d[p + 1] = rgb[1]; d[p + 2] = rgb[2];
+        d[p + 3] = Math.round(alfa * 255);
+        p += 4;
+      }
+    }
+    c2d.clearRect(0, 0, CW, CH);
+    c2d.putImageData(img, 0, 0);
+    // red y líneas de la mesa respetadas (borde + central de dobles)
+    c2d.strokeStyle = 'rgba(255,255,255,0.5)';
+    c2d.lineWidth = 3;
+    c2d.strokeRect(1.5, 1.5, CW - 3, CH - 3);
+    c2d.lineWidth = 2;
+    c2d.beginPath();
+    c2d.moveTo(0, CH / 2); c2d.lineTo(CW, CH / 2);
+    c2d.moveTo(CW / 2, 0); c2d.lineTo(CW / 2, CH);
+    c2d.stroke();
+  };
+
+  /** tic por frame de c12 — rehornea SÓLO visible + sucio, ≤10 Hz */
+  const update = () => {
+    if (!mesh.visible || !sucio) return;
+    const now = performance.now();
+    if (now - ultPinta < HZ_MS) return;
+    ultPinta = now;
+    sucio = false;
+    reconstruye();
+    suaviza();
+    pinta();
+    tex.needsUpdate = true;
+  };
+
+  const api = {
+    group: mesh, mesh, canvas, tex, update,
+    /** registra un impacto (c12 _heatRegistra) — bote contado UNA vez */
+    registra(x, z, lado, tipo, t) {
+      const i = pR;
+      rx[i] = x; rz[i] = z;
+      rlad[i] = lado === 'rival' ? 1 : 0;
+      rtip[i] = tipo === 'canto' ? 1 : 0;
+      rt[i] = t || performance.now();
+      nR = Math.min(nR + 1, TOPE);
+      pR = (pR + 1) % TOPE;
+      if (pasaModo(rlad[i])) {
+        acumula(x, z);
+        sucio = true;
+      }
+    },
+    /** nueva recopilación SIN recargar la partida */
+    reset() {
+      nR = 0; pR = 0;
+      dens.fill(0);
+      sucio = true;
+    },
+    setModo(m) {
+      if (m !== 'todos' && m !== 'tu' && m !== 'rival' && m !== 'ambos') return;
+      modo = m;
+      reconstruye();
+      sucio = true;
+    },
+    getModo() { return modo === 'ambos' ? 'todos' : modo; },
+    /** activa/desactiva la visualización sobre la mesa 3D */
+    ver(v) {
+      mesh.visible = !!v;
+      if (v) { sucio = true; ultPinta = 0; }   // rehorneado INMEDIATO
+    },
+    /** lectura para sondas headless (sin tocar el bucle) */
+    estado() {
+      let max = 0, suma = 0;
+      for (let i = 0; i < dens.length; i++) {
+        if (dens[i] > max) max = dens[i];
+        suma += dens[i];
+      }
+      return { modo: api.getModo(), total: nR, vis: mesh.visible,
+        maxDens: max, sumaDens: suma, sucio };
+    },
+  };
   return api;
 }
 
@@ -17768,6 +18072,14 @@ class PingPongGame {
     // v2.38: la mesa se guarda — la prueba ARKANOID la sustituye por el muro
     this.tableGroup = createTable();
     this.rig.add(this.tableGroup);
+    // FASE 221 · MAPA1 · EL MAPA DE CALOR REAL sobre la superficie (botón
+    // «Detalle» de la cartela de estadísticas): vive DENTRO del grupo de la
+    // mesa (oculto en el hall con ella, reacomodado por relayoutMesa) —
+    // sistema exclusivamente de DATOS: la física CCD no se entera.
+    this.heatMesa = createHeatmapMesa();
+    this.tableGroup.add(this.heatMesa.group);
+    this._heatUltT = 0;                // dedupe de botes (ráfagas de subpaso)
+    this._heatModoIdx = 0;             // ciclo del botón Detalle: off·todos·tu·rival
     // r95 · MESA (AJUSTES › SALA Y ESCENA): altura y aspecto PERSISTENTES
     // del dueño. Se aplican AL ARRANCAR (física/IA/escena leen DIMS en
     // vivo) y en cada cambio desde el menú. rivStyleOn: rivales con
@@ -17962,6 +18274,14 @@ class PingPongGame {
     this.setBanner = createNuevoSetBanner();
     this.rig.add(this.setBanner.group);
     this._setVigNo = 1;               // vigilante de gameNo (cambio de set)
+    // FASE 221 · GATE DEL NUEVO SET (petición del dueño: «debemos asegurar
+    // que la partida no se reanude hasta que el cartel haya salido de
+    // pantalla y al menos 2 segundos más tarde podrá reanudarse el juego»):
+    // 0 = abierto · 1 = cartel EN PANTALLA (bloqueo) · 2 = fuera + 2 s de
+    // gracia (bloqueo). Toca SOLO la puerta del saque (toss/timers), jamás
+    // la física CCD.
+    this._setGateFase = 0;
+    this._setGateT = 0;
     // v2.69 · CAMPEONATOS = CARPETAS: La Locura vive en championships/
     // locura/ y ChampLoader la descubre, importa y arranca igual que
     // cualquier otro campeonato. El núcleo YA NO CONOCE campeonato alguno:
@@ -26574,6 +26894,10 @@ class PingPongGame {
     } else if (arg === 'volver') {
       // la pala roja devuelve el panel de victoria/derrota
       if (this._finDatos) this.fanfareBanner.drawPanel(this._finDatos);
+    } else if (arg === 'detalle') {
+      // FASE 221 · MAPA1 · el mapa de calor REAL sobre la mesa (ciclo
+      // apagado → todos → tú → rival) — la cartela sigue abierta
+      if (this._finDatos) this._finDetallePulsa(hand);
     } else if (arg === 'menu') {
       // «Volver Menú sale al menú principal TERMINANDO la partida» — el
       // menú vuelve a nacer en escena (cascada 'in', lección FIN3)
@@ -26639,6 +26963,10 @@ class PingPongGame {
         } else if (arg === 'volver') {
           this._finStatsAb = false;   // la pala roja devuelve el diseño
           this.drawMenu();
+        } else if (arg === 'detalle') {
+          // FASE 221 · MAPA1 · el mapa de calor REAL sobre la mesa (ciclo
+          // apagado → todos → tú → rival) — la cartela sigue abierta
+          if (this._finDatos) this._finDetallePulsa(hand);
         } else if (arg === 'menu') {
           // «Volver Menú sale al menú principal TERMINANDO la partida»
           this._finCierra(true);
@@ -31013,6 +31341,10 @@ class PingPongGame {
   }
 
   tossFromHand(i, assisted) {
+    // FASE 221 · GATE DEL NUEVO SET: mientras el cartel cruza la pantalla
+    // (y los 2 s de gracia) la partida está SIN reanudar — el gatillo y el
+    // gesto natural no lanzan el saque (única puerta: aquí; física intacta)
+    if (this._setGateActivo()) return;
     const hand = this.controllerPaddles[i];
     const v = new THREE.Vector3().copy(hand.vel);
     // v3.0.9-HALL1 · subida mínima del saque asistido según dificultad
@@ -40844,7 +41176,10 @@ class PingPongGame {
             this.ball.pos.copy(this.demoServeSpot);
             this.demoServeWait += dt;
             const near = this.demoAI.pos.distanceTo(this.demoServeStance) < 0.09;
-            if (near || this.demoServeWait > 3) this.demoServeTimer -= dt;
+            // FASE 221 · GATE DEL SET: la demo espectadora también espera
+            if (!this._setGateActivo() && (near || this.demoServeWait > 3)) {
+              this.demoServeTimer -= dt;
+            }
             if (this.demoServeTimer <= 0) {
               this.demoToss = { timer: AI_TOSS_T };
               this.ball.vel.set(0, DIMS.serveAssistVy, -0.05);
@@ -40895,7 +41230,10 @@ class PingPongGame {
         const near = this.ai.pos.distanceTo(this.aiServeStance) < 0.09;
         // v2.28: con el menú principal abierto la CPU NO saca — el partido
         // espera al primer EMPEZAR/cierre del menú
-        if (!this.menuOpen && (near || this.aiServeWait > 3)) this.aiServeTimer -= dt;
+        // FASE 221 · GATE DEL SET: el timer de saque de la CPU tampoco
+        // decrece mientras el cartel NUEVO SET está en pantalla + 2 s
+        if (!this.menuOpen && !this._setGateActivo() &&
+            (near || this.aiServeWait > 3)) this.aiServeTimer -= dt;
         if (this.aiServeTimer <= 0) {
           this.aiToss = { timer: AI_TOSS_T };
           this.ball.vel.set(0, DIMS.serveAssistVy, 0.05);
@@ -41793,6 +42131,10 @@ class PingPongGame {
     this.setBanner.update(dt);
     this.fanfareBanner.updatePanelFx(dt);
     this._setBannerVigila();
+    // FASE 221 · GATE DEL SET (fuera de pantalla + 2 s) y rehorneado del
+    // MAPA DE CALOR (throttle interno ≤10 Hz — barato cuando duerme)
+    this._setGateTic(dt);
+    this.heatMesa.update();
     if (this.confettiBurst > 0) this.confettiBurst = Math.max(0, this.confettiBurst - dt);
     this.confetti.update(
       dt,
@@ -43813,6 +44155,18 @@ class PingPongGame {
       try { this.fanfareBanner.desintLimpia(); } catch (eD22) { /* */ }
     }
     if (this.rules._finHold) this.rules._finHold = false;
+    // FASE 221 · MAPA1 · partido NUEVO = recopilación nueva SIN recargar
+    // (spec del dueño) + ciclo del Detalle a cero + dedupe a cero
+    try {
+      this.heatMesa.reset();
+      this.heatMesa.ver(false);
+    } catch (eHr21b) { /* */ }
+    this._heatModoIdx = 0;
+    this._heatUltT = 0;
+    // FASE 221 · GATE: un enfrentamiento nuevo abre la puerta (por si el
+    // anterior se cerró a mitad de un NUEVO SET)
+    this._setGateFase = 0;
+    this._setGateT = 0;
   }
 
   /** Vigilante (un tick, 3 comparaciones): reset por matchT0, consumo del
@@ -43964,6 +44318,9 @@ class PingPongGame {
     this._finStatsAb = false;
     this._finPend = null;
     this._sbRestauraFin();   // FASE 218 · FIN7: el marcador de mesa vuelve
+    // FASE 221 · MAPA1 · el mapa REAL se apaga con el panel (los DATOS
+    // persisten hasta el partido nuevo — _finResetAcum los renueva)
+    try { this.heatMesa.ver(false); } catch (eHc21) { /* */ }
     if (soltar && this.rules._finHold) this.rules._finHold = false;
   }
 
@@ -43980,8 +44337,93 @@ class PingPongGame {
     const no = this.rules.gameNo | 0;
     if (no > (this._setVigNo || 1) && this.setBanner) {
       try { this.setBanner.dispara(); } catch (eS22) { /* */ }
+      // FASE 221 · GATE: el cartel entra → la partida NO se reanuda hasta
+      // que salga de pantalla y pasen 2 s más (fase 1 = cartel en pantalla)
+      this._setGateFase = 1;
+      this._setGateT = 0;
     }
     this._setVigNo = no;
+  }
+
+  /** FASE 221 · GATE DEL NUEVO SET — la petición del dueño: «debemos
+   *  asegurar que la partida no se reanude hasta que el cartel haya salido
+   *  de pantalla y al menos 2 segundos más tarde podrá reanudarse el
+   *  juego». Máquina de dos fases:
+   *    1 · cartel EN PANTALLA — se abre cuando el vigilante dispara y se
+   *        cierra cuando el banner informa fuera() (idle tras la salida;
+   *        si el arte tarda o falla, el cartel avisa igual — sin cuelgues).
+   *    2 · gracia de 2 s contando DESDE que desapareció.
+   *  Mientras dure (ver _setGateActivo) el SAQUE queda cerrado: el gatillo
+   *  no lanza el toss, soltar el grip no sirve y el timer de la CPU (y de
+   *  la demo espectadora) no decrece — la bola queda en la mano sin
+   *  física nueva. La física CCD no se toca: nada más que SU PUERTA. */
+  _setGateTic(dt) {
+    if (this._setGateFase === 1) {
+      let fuera = true;
+      try { fuera = !this.setBanner || this.setBanner.fuera(); }
+      catch (eG21) { fuera = true; }
+      if (fuera) { this._setGateFase = 2; this._setGateT = 2.0; }
+    } else if (this._setGateFase === 2) {
+      this._setGateT -= dt;
+      if (this._setGateT <= 0) { this._setGateFase = 0; this._setGateT = 0; }
+    }
+  }
+
+  /** true mientras el NUEVO SET tiene cerrada la reanudación. */
+  _setGateActivo() { return this._setGateFase !== 0; }
+
+  /** FASE 221 · MAPA1 · RECOGIDA DE IMPACTOS del mapa de calor (evento
+   *  'table' de la física — el único canal, sin tocar CCD). Registra el
+   *  PUNTO REAL DE CONTACTO (e.contacto interpolado por la física en el
+   *  cruce; respaldo e.pos), el lado (e.side), el tipo (canto/bote), el
+   *  estado del árbitro y el timestamp. NO registra: red, suelo, pala ni
+   *  botes fuera de la superficie (sólo llegan eventos 'table' y la
+   *  huella se valida contra la losa); y CADA BOTE CUENTA UNA VEZ — la
+   *  ráfaga de subpasos (esquina+canto) se deduplica con una guardia de
+   *  80 ms (un segundo bote real necesita ≥0,25 s de vuelo). */
+  _heatRegistra(e) {
+    try {
+      const now = performance.now();
+      if (this._heatUltT && now - this._heatUltT < 80) return;
+      const p = (e.contacto && typeof e.contacto.x === 'number')
+        ? e.contacto : e.pos;
+      if (!p || typeof p.x !== 'number') return;
+      const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
+        CZ = DIMS.tableCenterZ;
+      if (Math.abs(p.x) > HW || Math.abs(p.z - CZ) > HL) return;   // fuera
+      const lado = e.side === 'ai' ? 'rival' : 'tu';
+      const tipo = e.edge ? 'canto' : 'bote';
+      this._heatUltT = now;
+      if (this.heatMesa) {
+        this.heatMesa.registra(p.x, p.z, lado, tipo, now);
+      }
+    } catch (eHm21) { /* el mapa jamás rompe el juego */ }
+  }
+
+  /** FASE 221 · botón DETALLE de la cartela de estadísticas: cada pulsación
+   *  cicla apagado → todos → tú → rival sobre el mapa REAL de la mesa (la
+   *  cartela queda abierta: el mapa vive en la mesa que hay detrás). */
+  _finDetallePulsa() {
+    const orden = ['off', 'todos', 'tu', 'rival'];
+    const i = (((this._heatModoIdx || 0) + 1) & 3);
+    this._heatModoIdx = i;
+    const m = orden[i];
+    try {
+      if (m === 'off') this.heatMesa.ver(false);
+      else {
+        this.heatMesa.setModo(m);
+        this.heatMesa.ver(true);
+      }
+    } catch (eHd21) { /* */ }
+    // repinta la cartela abierta (el rótulo del modo cambia)
+    try {
+      if (this.fanfareBanner && this.fanfareBanner.mode === 'stats' &&
+          this.fanfareBanner.group.visible) {
+        this.fanfareBanner.drawStats(this._finDatos);
+      } else if (this.menuOpen && this._finStatsAb) {
+        this.drawMenu();
+      }
+    } catch (eHr21) { /* */ }
   }
 
   /** FASE 218 · FIN7 · EL MARCADOR DE MESA SE OCULTA mientras el panel
@@ -44389,6 +44831,50 @@ class PingPongGame {
     const mH = Math.round(mW / FT.mesaAF);
     const mX = xC + Math.round(wC * FT.mesaXF), mY = zY + zH + 8;
     this._finHeatDibuja(c, mX, mY, mW, mH, d.heat, kC);
+    // ---- FASE 221 · MAPA1 · BOTÓN «DETALLE» AL LADO DE LA MESA (petición
+    // del dueño): construye el mapa de calor REAL sobre la mesa 3D — cada
+    // pulsación cicla apagado → TODOS → TÚ → RIVAL (rótulo bajo el botón).
+    // Estados normal/apuntado como los otros botones de la casa (píldora
+    // azul → naranja con halo — misma voz del fallback de _mjArtBtn).
+    const dH2 = Math.round(62 * kC);
+    const dW2 = Math.max(Math.round(110 * kC),
+      (xC + wC - 16 * kC) - (mX + mW + 14 * kC));
+    const dX2 = (xC + wC - 16 * kC) - dW2;
+    const dY2 = mY + Math.max(0, Math.round(mH * 0.5 - dH2 / 2));
+    const dHover = (this.menuHover || []).includes(rects.length);
+    c.save();
+    if (dHover) {
+      c.shadowColor = 'rgba(255,170,60,0.5)';
+      c.shadowBlur = 22;
+    }
+    c.fillStyle = dHover ? 'rgba(255,150,40,0.92)' : 'rgba(23,78,130,0.88)';
+    this._vestRR(c, dX2, dY2, dW2, dH2, Math.max(10, 16 * kC));
+    c.fill();
+    c.restore();
+    c.strokeStyle = dHover ? 'rgba(255,200,120,0.95)' : 'rgba(73,144,232,0.9)';
+    c.lineWidth = Math.max(2, 3 * kC);
+    this._vestRR(c, dX2, dY2, dW2, dH2, Math.max(10, 16 * kC));
+    c.stroke();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff';
+    const dTxt = this._uiCase(T('fin_detalle'));
+    c.font = `800 ${this._finAjusta(c, dTxt, dW2 - 24 * kC,
+      Math.round(25 * kC))}px Outfit, system-ui, sans-serif`;
+    c.fillText(dTxt, dX2 + dW2 / 2, dY2 + dH2 / 2 + 1);
+    // rótulo del MODO actual bajo el botón (apagado/todos/tú/rival)
+    const modosTxt = [T('fin_heat_apagado'), T('fin_heat_todos'),
+      T('fin_tu'), T('fin_heat_rival')];
+    const mTxt = this._uiCase(modosTxt[(this._heatModoIdx || 0) & 3]);
+    c.fillStyle = FT.cartApag;
+    c.font = `700 ${Math.max(11, Math.round(17 * kC))}px Outfit, system-ui, sans-serif`;
+    c.fillText(mTxt, dX2 + dW2 / 2, dY2 + dH2 + Math.round(20 * kC));
+    c.textAlign = 'left';
+    const mm1 = this._menuMap;
+    rects.push(mm1
+      ? { x: (dX2 - 5) * mm1.s + mm1.dx, y: (dY2 - 3) * mm1.s + mm1.dy,
+          w: (dW2 + 10) * mm1.s, h: (dH2 + 6) * mm1.s, id: 'fin:detalle' }
+      : { x: dX2 - 5, y: dY2 - 3, w: dW2 + 10, h: dH2 + 6, id: 'fin:detalle' });
     const aR = Math.round(wC * FT.fichaRF);
     const cxA = xC + Math.round(wC * FT.fichaXF);
     const chips = [
@@ -44428,7 +44914,14 @@ class PingPongGame {
   }
 
   /** Mini-mesa (vista superior) con los impactos del partido como zonas
-   *  calientes: grano radial aditivo — más rojo, más botes.
+   *  calientes. FASE 221 · MAPA1 (petición del dueño: «los puntitos
+   *  deberían ser más pequeños y cuando unos coinciden encima de otros
+   *  deberían ir "calentándose", es decir pasado de un tono azulado a un
+   *  tono cálido llegando al rojo»): los granos usan el radio PEQUEÑO
+   *  (heatRadP) y su color SUBE la escala térmica según la densidad LOCAL
+   *  (rejilla heatCeldasX×heatCeldasZ con reparto vecinal y saturación
+   *  1-exp(-n/k)): 1 bote azul-cian · apilados verde/amarillo · 5+ rojo —
+   *  gradiente CONTINUO _termicoColor, sin escalones.
    *  v3.10.18-BTN1 · k = factor de escala (kC): fuentes/trazos/radio de los
    *  granos escalan con la tarjeta (banner ×0,73 · arco ×1,0). */
   _finHeatDibuja(c, x, y, w, h, puntos, k = 1) {
@@ -44453,23 +44946,76 @@ class PingPongGame {
     c.textBaseline = 'middle';
     c.fillText(T('sb_rival'), x + w / 2, y + 28 * k);
     c.fillText(T('fin_tu'), x + w / 2, y + h - 26 * k);
-    // granos de calor: x∈±halfWidth · z∈tableCenterZ±halfLength
+    // granos de calor PEQUEÑOS que se CALIENTAN por densidad local:
+    // x∈±halfWidth · z∈tableCenterZ±halfLength
     const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
-      CZ = DIMS.tableCenterZ, R = Math.max(6, FIN1_TUNE.heatRad * k);
+      CZ = DIMS.tableCenterZ, K = FIN1_TUNE.heatVecinos,
+      CNX = FIN1_TUNE.heatCeldasX, CNZ = FIN1_TUNE.heatCeldasZ;
+    // rejilla de densidad REUTILIZADA (cero asignaciones por repinta)
+    if (!this._heatScratch || this._heatScratch.length !== CNX * CNZ) {
+      this._heatScratch = new Float32Array(CNX * CNZ);
+    }
+    const gr = this._heatScratch;
+    gr.fill(0);
+    const celdaDe = (px, pz) => {
+      let ci = ((px + HW) / (HW * 2) * CNX) | 0;
+      let cj = ((pz - CZ + HL) / (HL * 2) * CNZ) | 0;
+      if (ci < 0) ci = 0; else if (ci >= CNX) ci = CNX - 1;
+      if (cj < 0) cj = 0; else if (cj >= CNZ) cj = CNZ - 1;
+      return cj * CNX + ci;
+    };
+    for (const p of puntos || []) {
+      if (Math.abs(p.x) > HW || Math.abs(p.z - CZ) > HL) continue;
+      const idx = celdaDe(p.x, p.z);
+      const ci = idx % CNX, cj = (idx / CNX) | 0;
+      gr[idx] += 1;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          if (!di && !dj) continue;
+          const i2 = ci + di, j2 = cj + dj;
+          if (i2 < 0 || i2 >= CNX || j2 < 0 || j2 >= CNZ) continue;
+          gr[j2 * CNX + i2] += (di && dj) ? 0.25 : 0.5;
+        }
+      }
+    }
+    const R = Math.max(4, FIN1_TUNE.heatRadP * k);
     c.globalCompositeOperation = 'lighter';
     for (const p of puntos || []) {
       const px = x + w / 2 + (p.x / HW) * (w / 2 - 10);
       const py = y + h / 2 + ((p.z - CZ) / HL) * (h / 2 - 10);
       if (px < x || px > x + w || py < y || py > y + h) continue;
-      const g = c.createRadialGradient(px, py, 2, px, py, R);
-      g.addColorStop(0, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0.62)`);
-      g.addColorStop(0.55, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0.3)`);
-      g.addColorStop(1, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0)`);
+      // CALENTAMIENTO: densidad local apilada → escala térmica completa
+      const n = 1 - Math.exp(-Math.max(0, gr[celdaDe(p.x, p.z)]) / K);
+      const rgb = this._termicoColor(n);
+      const a0 = 0.42 + n * 0.45;
+      const g = c.createRadialGradient(px, py, 1, px, py, R);
+      g.addColorStop(0, `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},${a0.toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},${(a0 * 0.48).toFixed(3)})`);
+      g.addColorStop(1, `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},0)`);
       c.fillStyle = g;
       c.fillRect(px - R, py - R, R * 2, R * 2);
     }
     c.globalCompositeOperation = 'source-over';
     c.restore();
+  }
+
+  /** FASE 221 · MAPA1 · color térmico CONTINUO por t — el gradiente del
+   *  dueño (FIN1_TUNE.heatTermico): azul oscuro → azul/cian → verde →
+   *  amarillo → naranja → rojo, LINEAL entre paradas (sin escalones).
+   *  Compartido con el mapa REAL (createHeatmapMesa, c08). */
+  _termicoColor(t) {
+    const TR = FIN1_TUNE.heatTermico;
+    const v = t <= 0 ? 0 : t >= 1 ? 1 : t;
+    for (let s = 1; s < TR.length; s++) {
+      if (v <= TR[s][0]) {
+        const a = TR[s - 1], b = TR[s];
+        const f = (v - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        return [a[1][0] + (b[1][0] - a[1][0]) * f,
+          a[1][1] + (b[1][1] - a[1][1]) * f,
+          a[1][2] + (b[1][2] - a[1][2]) * f];
+      }
+    }
+    return TR[TR.length - 1][1];
   }
 
   /** r45 · TELEMETRÍA DE PERFIL: foto COMPACTA del progreso (pid y nombre
@@ -44560,6 +45106,10 @@ class PingPongGame {
           if (this._finA && this._finA.heat.length < FIN1_TUNE.heatMax) {
             this._finA.heat.push({ x: e.pos.x, z: e.pos.z });
           }
+          // FASE 221 · MAPA1 · el mapa de calor REAL (botón Detalle) recoge
+          // el mismo evento: punto real de contacto + lado + tipo + timestamp
+          // (dedupe de ráfagas dentro — cada bote cuenta UNA vez)
+          this._heatRegistra(e);
           // r29 · FÉNIX: la bola encendida SUELTA ASCUAS al botar en la mesa
           if (this._fenixT > 0) {
             try { this._fenixEstallido(e.pos); } catch (eFxT) { /* */ }

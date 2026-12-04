@@ -1846,7 +1846,14 @@ function collideTable(ball, prevY, prev, events) {
         0.45, DIMS.efectoBoteSideMax || 1.5);
       vel.x += lado * kick;
     }
-    events.push({ type: 'table', side: pos.z > C ? 'player' : 'ai', speed: impact, pos: pos.clone() });
+    // FASE 221 · MAPA1 · el evento lleva el PUNTO REAL DE CONTACTO con la
+    // superficie (xC/zC interpolados en la fracción del cruce vertical —
+    // las mismas coordenadas de la huella r144): el mapa de calor del dueño
+    // exige «las coordenadas del punto real de contacto de la pelota con
+    // la superficie, no la posición del centro ni una aproximación». Pure
+    // CARGA ÚTIL añadida al evento: CERO cambios de comportamiento CCD —
+    // la detección, los impulsos y el spin siguen byte a byte idénticos.
+    events.push({ type: 'table', side: pos.z > C ? 'player' : 'ai', speed: impact, pos: pos.clone(), contacto: { x: xC, z: zC } });
     return;
   }
 
@@ -1901,7 +1908,8 @@ function collideTable(ball, prevY, prev, events) {
     // Regla ITTF: tocar el canto cuenta como bote válido
     // r62: el evento lleva edge:true — el sonido del CANTO es el «ping»
     // metálico con cola (muestra física propia en c03.tableEdge)
-    events.push({ type: 'table', edge: true, side: pos.z > C ? 'player' : 'ai', speed: 1.5, pos: pos.clone() });
+    // FASE 221 · MAPA1 · mismo CARGA ÚTIL del contacto interpolado (canto)
+    events.push({ type: 'table', edge: true, side: pos.z > C ? 'player' : 'ai', speed: 1.5, pos: pos.clone(), contacto: { x: xC, z: zC } });
   }
 }
 

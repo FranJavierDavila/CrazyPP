@@ -752,6 +752,14 @@ export class PingPongGame {
     // v2.38: la mesa se guarda — la prueba ARKANOID la sustituye por el muro
     this.tableGroup = createTable();
     this.rig.add(this.tableGroup);
+    // FASE 221 · MAPA1 · EL MAPA DE CALOR REAL sobre la superficie (botón
+    // «Detalle» de la cartela de estadísticas): vive DENTRO del grupo de la
+    // mesa (oculto en el hall con ella, reacomodado por relayoutMesa) —
+    // sistema exclusivamente de DATOS: la física CCD no se entera.
+    this.heatMesa = createHeatmapMesa();
+    this.tableGroup.add(this.heatMesa.group);
+    this._heatUltT = 0;                // dedupe de botes (ráfagas de subpaso)
+    this._heatModoIdx = 0;             // ciclo del botón Detalle: off·todos·tu·rival
     // r95 · MESA (AJUSTES › SALA Y ESCENA): altura y aspecto PERSISTENTES
     // del dueño. Se aplican AL ARRANCAR (física/IA/escena leen DIMS en
     // vivo) y en cada cambio desde el menú. rivStyleOn: rivales con
@@ -946,6 +954,14 @@ export class PingPongGame {
     this.setBanner = createNuevoSetBanner();
     this.rig.add(this.setBanner.group);
     this._setVigNo = 1;               // vigilante de gameNo (cambio de set)
+    // FASE 221 · GATE DEL NUEVO SET (petición del dueño: «debemos asegurar
+    // que la partida no se reanude hasta que el cartel haya salido de
+    // pantalla y al menos 2 segundos más tarde podrá reanudarse el juego»):
+    // 0 = abierto · 1 = cartel EN PANTALLA (bloqueo) · 2 = fuera + 2 s de
+    // gracia (bloqueo). Toca SOLO la puerta del saque (toss/timers), jamás
+    // la física CCD.
+    this._setGateFase = 0;
+    this._setGateT = 0;
     // v2.69 · CAMPEONATOS = CARPETAS: La Locura vive en championships/
     // locura/ y ChampLoader la descubre, importa y arranca igual que
     // cualquier otro campeonato. El núcleo YA NO CONOCE campeonato alguno:
@@ -9558,6 +9574,10 @@ export class PingPongGame {
     } else if (arg === 'volver') {
       // la pala roja devuelve el panel de victoria/derrota
       if (this._finDatos) this.fanfareBanner.drawPanel(this._finDatos);
+    } else if (arg === 'detalle') {
+      // FASE 221 · MAPA1 · el mapa de calor REAL sobre la mesa (ciclo
+      // apagado → todos → tú → rival) — la cartela sigue abierta
+      if (this._finDatos) this._finDetallePulsa(hand);
     } else if (arg === 'menu') {
       // «Volver Menú sale al menú principal TERMINANDO la partida» — el
       // menú vuelve a nacer en escena (cascada 'in', lección FIN3)
@@ -9623,6 +9643,10 @@ export class PingPongGame {
         } else if (arg === 'volver') {
           this._finStatsAb = false;   // la pala roja devuelve el diseño
           this.drawMenu();
+        } else if (arg === 'detalle') {
+          // FASE 221 · MAPA1 · el mapa de calor REAL sobre la mesa (ciclo
+          // apagado → todos → tú → rival) — la cartela sigue abierta
+          if (this._finDatos) this._finDetallePulsa(hand);
         } else if (arg === 'menu') {
           // «Volver Menú sale al menú principal TERMINANDO la partida»
           this._finCierra(true);
@@ -13997,6 +14021,10 @@ export class PingPongGame {
   }
 
   tossFromHand(i, assisted) {
+    // FASE 221 · GATE DEL NUEVO SET: mientras el cartel cruza la pantalla
+    // (y los 2 s de gracia) la partida está SIN reanudar — el gatillo y el
+    // gesto natural no lanzan el saque (única puerta: aquí; física intacta)
+    if (this._setGateActivo()) return;
     const hand = this.controllerPaddles[i];
     const v = new THREE.Vector3().copy(hand.vel);
     // v3.0.9-HALL1 · subida mínima del saque asistido según dificultad
@@ -23828,7 +23856,10 @@ export class PingPongGame {
             this.ball.pos.copy(this.demoServeSpot);
             this.demoServeWait += dt;
             const near = this.demoAI.pos.distanceTo(this.demoServeStance) < 0.09;
-            if (near || this.demoServeWait > 3) this.demoServeTimer -= dt;
+            // FASE 221 · GATE DEL SET: la demo espectadora también espera
+            if (!this._setGateActivo() && (near || this.demoServeWait > 3)) {
+              this.demoServeTimer -= dt;
+            }
             if (this.demoServeTimer <= 0) {
               this.demoToss = { timer: AI_TOSS_T };
               this.ball.vel.set(0, DIMS.serveAssistVy, -0.05);
@@ -23879,7 +23910,10 @@ export class PingPongGame {
         const near = this.ai.pos.distanceTo(this.aiServeStance) < 0.09;
         // v2.28: con el menú principal abierto la CPU NO saca — el partido
         // espera al primer EMPEZAR/cierre del menú
-        if (!this.menuOpen && (near || this.aiServeWait > 3)) this.aiServeTimer -= dt;
+        // FASE 221 · GATE DEL SET: el timer de saque de la CPU tampoco
+        // decrece mientras el cartel NUEVO SET está en pantalla + 2 s
+        if (!this.menuOpen && !this._setGateActivo() &&
+            (near || this.aiServeWait > 3)) this.aiServeTimer -= dt;
         if (this.aiServeTimer <= 0) {
           this.aiToss = { timer: AI_TOSS_T };
           this.ball.vel.set(0, DIMS.serveAssistVy, 0.05);
@@ -24777,6 +24811,10 @@ export class PingPongGame {
     this.setBanner.update(dt);
     this.fanfareBanner.updatePanelFx(dt);
     this._setBannerVigila();
+    // FASE 221 · GATE DEL SET (fuera de pantalla + 2 s) y rehorneado del
+    // MAPA DE CALOR (throttle interno ≤10 Hz — barato cuando duerme)
+    this._setGateTic(dt);
+    this.heatMesa.update();
     if (this.confettiBurst > 0) this.confettiBurst = Math.max(0, this.confettiBurst - dt);
     this.confetti.update(
       dt,
@@ -26797,6 +26835,18 @@ export class PingPongGame {
       try { this.fanfareBanner.desintLimpia(); } catch (eD22) { /* */ }
     }
     if (this.rules._finHold) this.rules._finHold = false;
+    // FASE 221 · MAPA1 · partido NUEVO = recopilación nueva SIN recargar
+    // (spec del dueño) + ciclo del Detalle a cero + dedupe a cero
+    try {
+      this.heatMesa.reset();
+      this.heatMesa.ver(false);
+    } catch (eHr21b) { /* */ }
+    this._heatModoIdx = 0;
+    this._heatUltT = 0;
+    // FASE 221 · GATE: un enfrentamiento nuevo abre la puerta (por si el
+    // anterior se cerró a mitad de un NUEVO SET)
+    this._setGateFase = 0;
+    this._setGateT = 0;
   }
 
   /** Vigilante (un tick, 3 comparaciones): reset por matchT0, consumo del
@@ -26948,6 +26998,9 @@ export class PingPongGame {
     this._finStatsAb = false;
     this._finPend = null;
     this._sbRestauraFin();   // FASE 218 · FIN7: el marcador de mesa vuelve
+    // FASE 221 · MAPA1 · el mapa REAL se apaga con el panel (los DATOS
+    // persisten hasta el partido nuevo — _finResetAcum los renueva)
+    try { this.heatMesa.ver(false); } catch (eHc21) { /* */ }
     if (soltar && this.rules._finHold) this.rules._finHold = false;
   }
 
@@ -26964,8 +27017,93 @@ export class PingPongGame {
     const no = this.rules.gameNo | 0;
     if (no > (this._setVigNo || 1) && this.setBanner) {
       try { this.setBanner.dispara(); } catch (eS22) { /* */ }
+      // FASE 221 · GATE: el cartel entra → la partida NO se reanuda hasta
+      // que salga de pantalla y pasen 2 s más (fase 1 = cartel en pantalla)
+      this._setGateFase = 1;
+      this._setGateT = 0;
     }
     this._setVigNo = no;
+  }
+
+  /** FASE 221 · GATE DEL NUEVO SET — la petición del dueño: «debemos
+   *  asegurar que la partida no se reanude hasta que el cartel haya salido
+   *  de pantalla y al menos 2 segundos más tarde podrá reanudarse el
+   *  juego». Máquina de dos fases:
+   *    1 · cartel EN PANTALLA — se abre cuando el vigilante dispara y se
+   *        cierra cuando el banner informa fuera() (idle tras la salida;
+   *        si el arte tarda o falla, el cartel avisa igual — sin cuelgues).
+   *    2 · gracia de 2 s contando DESDE que desapareció.
+   *  Mientras dure (ver _setGateActivo) el SAQUE queda cerrado: el gatillo
+   *  no lanza el toss, soltar el grip no sirve y el timer de la CPU (y de
+   *  la demo espectadora) no decrece — la bola queda en la mano sin
+   *  física nueva. La física CCD no se toca: nada más que SU PUERTA. */
+  _setGateTic(dt) {
+    if (this._setGateFase === 1) {
+      let fuera = true;
+      try { fuera = !this.setBanner || this.setBanner.fuera(); }
+      catch (eG21) { fuera = true; }
+      if (fuera) { this._setGateFase = 2; this._setGateT = 2.0; }
+    } else if (this._setGateFase === 2) {
+      this._setGateT -= dt;
+      if (this._setGateT <= 0) { this._setGateFase = 0; this._setGateT = 0; }
+    }
+  }
+
+  /** true mientras el NUEVO SET tiene cerrada la reanudación. */
+  _setGateActivo() { return this._setGateFase !== 0; }
+
+  /** FASE 221 · MAPA1 · RECOGIDA DE IMPACTOS del mapa de calor (evento
+   *  'table' de la física — el único canal, sin tocar CCD). Registra el
+   *  PUNTO REAL DE CONTACTO (e.contacto interpolado por la física en el
+   *  cruce; respaldo e.pos), el lado (e.side), el tipo (canto/bote), el
+   *  estado del árbitro y el timestamp. NO registra: red, suelo, pala ni
+   *  botes fuera de la superficie (sólo llegan eventos 'table' y la
+   *  huella se valida contra la losa); y CADA BOTE CUENTA UNA VEZ — la
+   *  ráfaga de subpasos (esquina+canto) se deduplica con una guardia de
+   *  80 ms (un segundo bote real necesita ≥0,25 s de vuelo). */
+  _heatRegistra(e) {
+    try {
+      const now = performance.now();
+      if (this._heatUltT && now - this._heatUltT < 80) return;
+      const p = (e.contacto && typeof e.contacto.x === 'number')
+        ? e.contacto : e.pos;
+      if (!p || typeof p.x !== 'number') return;
+      const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
+        CZ = DIMS.tableCenterZ;
+      if (Math.abs(p.x) > HW || Math.abs(p.z - CZ) > HL) return;   // fuera
+      const lado = e.side === 'ai' ? 'rival' : 'tu';
+      const tipo = e.edge ? 'canto' : 'bote';
+      this._heatUltT = now;
+      if (this.heatMesa) {
+        this.heatMesa.registra(p.x, p.z, lado, tipo, now);
+      }
+    } catch (eHm21) { /* el mapa jamás rompe el juego */ }
+  }
+
+  /** FASE 221 · botón DETALLE de la cartela de estadísticas: cada pulsación
+   *  cicla apagado → todos → tú → rival sobre el mapa REAL de la mesa (la
+   *  cartela queda abierta: el mapa vive en la mesa que hay detrás). */
+  _finDetallePulsa() {
+    const orden = ['off', 'todos', 'tu', 'rival'];
+    const i = (((this._heatModoIdx || 0) + 1) & 3);
+    this._heatModoIdx = i;
+    const m = orden[i];
+    try {
+      if (m === 'off') this.heatMesa.ver(false);
+      else {
+        this.heatMesa.setModo(m);
+        this.heatMesa.ver(true);
+      }
+    } catch (eHd21) { /* */ }
+    // repinta la cartela abierta (el rótulo del modo cambia)
+    try {
+      if (this.fanfareBanner && this.fanfareBanner.mode === 'stats' &&
+          this.fanfareBanner.group.visible) {
+        this.fanfareBanner.drawStats(this._finDatos);
+      } else if (this.menuOpen && this._finStatsAb) {
+        this.drawMenu();
+      }
+    } catch (eHr21) { /* */ }
   }
 
   /** FASE 218 · FIN7 · EL MARCADOR DE MESA SE OCULTA mientras el panel
@@ -27373,6 +27511,50 @@ export class PingPongGame {
     const mH = Math.round(mW / FT.mesaAF);
     const mX = xC + Math.round(wC * FT.mesaXF), mY = zY + zH + 8;
     this._finHeatDibuja(c, mX, mY, mW, mH, d.heat, kC);
+    // ---- FASE 221 · MAPA1 · BOTÓN «DETALLE» AL LADO DE LA MESA (petición
+    // del dueño): construye el mapa de calor REAL sobre la mesa 3D — cada
+    // pulsación cicla apagado → TODOS → TÚ → RIVAL (rótulo bajo el botón).
+    // Estados normal/apuntado como los otros botones de la casa (píldora
+    // azul → naranja con halo — misma voz del fallback de _mjArtBtn).
+    const dH2 = Math.round(62 * kC);
+    const dW2 = Math.max(Math.round(110 * kC),
+      (xC + wC - 16 * kC) - (mX + mW + 14 * kC));
+    const dX2 = (xC + wC - 16 * kC) - dW2;
+    const dY2 = mY + Math.max(0, Math.round(mH * 0.5 - dH2 / 2));
+    const dHover = (this.menuHover || []).includes(rects.length);
+    c.save();
+    if (dHover) {
+      c.shadowColor = 'rgba(255,170,60,0.5)';
+      c.shadowBlur = 22;
+    }
+    c.fillStyle = dHover ? 'rgba(255,150,40,0.92)' : 'rgba(23,78,130,0.88)';
+    this._vestRR(c, dX2, dY2, dW2, dH2, Math.max(10, 16 * kC));
+    c.fill();
+    c.restore();
+    c.strokeStyle = dHover ? 'rgba(255,200,120,0.95)' : 'rgba(73,144,232,0.9)';
+    c.lineWidth = Math.max(2, 3 * kC);
+    this._vestRR(c, dX2, dY2, dW2, dH2, Math.max(10, 16 * kC));
+    c.stroke();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff';
+    const dTxt = this._uiCase(T('fin_detalle'));
+    c.font = `800 ${this._finAjusta(c, dTxt, dW2 - 24 * kC,
+      Math.round(25 * kC))}px Outfit, system-ui, sans-serif`;
+    c.fillText(dTxt, dX2 + dW2 / 2, dY2 + dH2 / 2 + 1);
+    // rótulo del MODO actual bajo el botón (apagado/todos/tú/rival)
+    const modosTxt = [T('fin_heat_apagado'), T('fin_heat_todos'),
+      T('fin_tu'), T('fin_heat_rival')];
+    const mTxt = this._uiCase(modosTxt[(this._heatModoIdx || 0) & 3]);
+    c.fillStyle = FT.cartApag;
+    c.font = `700 ${Math.max(11, Math.round(17 * kC))}px Outfit, system-ui, sans-serif`;
+    c.fillText(mTxt, dX2 + dW2 / 2, dY2 + dH2 + Math.round(20 * kC));
+    c.textAlign = 'left';
+    const mm1 = this._menuMap;
+    rects.push(mm1
+      ? { x: (dX2 - 5) * mm1.s + mm1.dx, y: (dY2 - 3) * mm1.s + mm1.dy,
+          w: (dW2 + 10) * mm1.s, h: (dH2 + 6) * mm1.s, id: 'fin:detalle' }
+      : { x: dX2 - 5, y: dY2 - 3, w: dW2 + 10, h: dH2 + 6, id: 'fin:detalle' });
     const aR = Math.round(wC * FT.fichaRF);
     const cxA = xC + Math.round(wC * FT.fichaXF);
     const chips = [
@@ -27412,7 +27594,14 @@ export class PingPongGame {
   }
 
   /** Mini-mesa (vista superior) con los impactos del partido como zonas
-   *  calientes: grano radial aditivo — más rojo, más botes.
+   *  calientes. FASE 221 · MAPA1 (petición del dueño: «los puntitos
+   *  deberían ser más pequeños y cuando unos coinciden encima de otros
+   *  deberían ir "calentándose", es decir pasado de un tono azulado a un
+   *  tono cálido llegando al rojo»): los granos usan el radio PEQUEÑO
+   *  (heatRadP) y su color SUBE la escala térmica según la densidad LOCAL
+   *  (rejilla heatCeldasX×heatCeldasZ con reparto vecinal y saturación
+   *  1-exp(-n/k)): 1 bote azul-cian · apilados verde/amarillo · 5+ rojo —
+   *  gradiente CONTINUO _termicoColor, sin escalones.
    *  v3.10.18-BTN1 · k = factor de escala (kC): fuentes/trazos/radio de los
    *  granos escalan con la tarjeta (banner ×0,73 · arco ×1,0). */
   _finHeatDibuja(c, x, y, w, h, puntos, k = 1) {
@@ -27437,23 +27626,76 @@ export class PingPongGame {
     c.textBaseline = 'middle';
     c.fillText(T('sb_rival'), x + w / 2, y + 28 * k);
     c.fillText(T('fin_tu'), x + w / 2, y + h - 26 * k);
-    // granos de calor: x∈±halfWidth · z∈tableCenterZ±halfLength
+    // granos de calor PEQUEÑOS que se CALIENTAN por densidad local:
+    // x∈±halfWidth · z∈tableCenterZ±halfLength
     const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
-      CZ = DIMS.tableCenterZ, R = Math.max(6, FIN1_TUNE.heatRad * k);
+      CZ = DIMS.tableCenterZ, K = FIN1_TUNE.heatVecinos,
+      CNX = FIN1_TUNE.heatCeldasX, CNZ = FIN1_TUNE.heatCeldasZ;
+    // rejilla de densidad REUTILIZADA (cero asignaciones por repinta)
+    if (!this._heatScratch || this._heatScratch.length !== CNX * CNZ) {
+      this._heatScratch = new Float32Array(CNX * CNZ);
+    }
+    const gr = this._heatScratch;
+    gr.fill(0);
+    const celdaDe = (px, pz) => {
+      let ci = ((px + HW) / (HW * 2) * CNX) | 0;
+      let cj = ((pz - CZ + HL) / (HL * 2) * CNZ) | 0;
+      if (ci < 0) ci = 0; else if (ci >= CNX) ci = CNX - 1;
+      if (cj < 0) cj = 0; else if (cj >= CNZ) cj = CNZ - 1;
+      return cj * CNX + ci;
+    };
+    for (const p of puntos || []) {
+      if (Math.abs(p.x) > HW || Math.abs(p.z - CZ) > HL) continue;
+      const idx = celdaDe(p.x, p.z);
+      const ci = idx % CNX, cj = (idx / CNX) | 0;
+      gr[idx] += 1;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          if (!di && !dj) continue;
+          const i2 = ci + di, j2 = cj + dj;
+          if (i2 < 0 || i2 >= CNX || j2 < 0 || j2 >= CNZ) continue;
+          gr[j2 * CNX + i2] += (di && dj) ? 0.25 : 0.5;
+        }
+      }
+    }
+    const R = Math.max(4, FIN1_TUNE.heatRadP * k);
     c.globalCompositeOperation = 'lighter';
     for (const p of puntos || []) {
       const px = x + w / 2 + (p.x / HW) * (w / 2 - 10);
       const py = y + h / 2 + ((p.z - CZ) / HL) * (h / 2 - 10);
       if (px < x || px > x + w || py < y || py > y + h) continue;
-      const g = c.createRadialGradient(px, py, 2, px, py, R);
-      g.addColorStop(0, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0.62)`);
-      g.addColorStop(0.55, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0.3)`);
-      g.addColorStop(1, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0)`);
+      // CALENTAMIENTO: densidad local apilada → escala térmica completa
+      const n = 1 - Math.exp(-Math.max(0, gr[celdaDe(p.x, p.z)]) / K);
+      const rgb = this._termicoColor(n);
+      const a0 = 0.42 + n * 0.45;
+      const g = c.createRadialGradient(px, py, 1, px, py, R);
+      g.addColorStop(0, `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},${a0.toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},${(a0 * 0.48).toFixed(3)})`);
+      g.addColorStop(1, `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},0)`);
       c.fillStyle = g;
       c.fillRect(px - R, py - R, R * 2, R * 2);
     }
     c.globalCompositeOperation = 'source-over';
     c.restore();
+  }
+
+  /** FASE 221 · MAPA1 · color térmico CONTINUO por t — el gradiente del
+   *  dueño (FIN1_TUNE.heatTermico): azul oscuro → azul/cian → verde →
+   *  amarillo → naranja → rojo, LINEAL entre paradas (sin escalones).
+   *  Compartido con el mapa REAL (createHeatmapMesa, c08). */
+  _termicoColor(t) {
+    const TR = FIN1_TUNE.heatTermico;
+    const v = t <= 0 ? 0 : t >= 1 ? 1 : t;
+    for (let s = 1; s < TR.length; s++) {
+      if (v <= TR[s][0]) {
+        const a = TR[s - 1], b = TR[s];
+        const f = (v - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        return [a[1][0] + (b[1][0] - a[1][0]) * f,
+          a[1][1] + (b[1][1] - a[1][1]) * f,
+          a[1][2] + (b[1][2] - a[1][2]) * f];
+      }
+    }
+    return TR[TR.length - 1][1];
   }
 
   /** r45 · TELEMETRÍA DE PERFIL: foto COMPACTA del progreso (pid y nombre
@@ -27544,6 +27786,10 @@ export class PingPongGame {
           if (this._finA && this._finA.heat.length < FIN1_TUNE.heatMax) {
             this._finA.heat.push({ x: e.pos.x, z: e.pos.z });
           }
+          // FASE 221 · MAPA1 · el mapa de calor REAL (botón Detalle) recoge
+          // el mismo evento: punto real de contacto + lado + tipo + timestamp
+          // (dedupe de ráfagas dentro — cada bote cuenta UNA vez)
+          this._heatRegistra(e);
           // r29 · FÉNIX: la bola encendida SUELTA ASCUAS al botar en la mesa
           if (this._fenixT > 0) {
             try { this._fenixEstallido(e.pos); } catch (eFxT) { /* */ }
@@ -27690,7 +27936,7 @@ import { GameAudio } from './c03_audio_voz.js';
 import { CCD_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, predictStrike, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpMountQ, tmpTarget, tmpV, updatePaddleSim } from './c04_fisica_ccd.js';
 import { ACHIEVEMENTS, GameStats, OpponentAI, Rules } from './c06_logros_stats_ia_rival.js';
 import { AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa } from './c07_escena_sala.js';
-import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
+import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createHeatmapMesa, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
 import { NetLink, PPNET } from './c09_red_netlink.js';
 import { RedSocial } from './c09c_red_social.js';
 import { AIM_BLADE, AIM_BX, AIM_BY, AIM_BZ, AIM_FACE, AIM_FWD, AIM_RIGHT, AIM_XA, AIM_Z, AI_TOSS_T, BALL_HAND_LIFT, CHAMPS_STATE, MENU_LOGO_SRC, SWING_POSE, aimM, aimPitchQ, aimRollQ, closAx, closQ, closX, poseQ, swingV } from './c10_menu_saque.js';

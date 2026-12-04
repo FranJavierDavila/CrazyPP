@@ -2023,8 +2023,29 @@ export const FIN1_TUNE = {
   fichaXF: 0.1827,            // centro del anillo / ancho tarjeta (mockup 308)
   fichaNombreXF: 0.269,       // arranque del nombre / ancho tarjeta
   fichaNombreF: 0.0247,       // fuente del nombre (24 → 28 visibles)
-  heatRad: 30,                // radio del grano de calor (px)
+  heatRad: 30,                // radio del grano de calor (px) — LEGADO (fanfarria)
   heatMax: 600,               // tope de impactos almacenados por partido
+  // FASE 221 · MAPA1 (petición del dueño): «en el panel de estadísticas el
+  // mapa de calor los puntitos deberían ser más pequeños y cuando unos
+  // coinciden encima de otros deberían ir "calentándose", es decir pasado
+  // de un tono azulado a un tono cálido llegando al rojo».
+  heatRadP: 16,               // radio del grano PEQUEÑO (era 30: «más pequeños»)
+  heatCeldasX: 64,            // rejilla de densidad LOCAL de la mini-mesa
+  heatCeldasZ: 32,
+  heatVecinos: 1.9,           // saturación: n impactos apilados → 1-exp(-n/k)
+                              // (1 bote azul-cian · 2-3 verde/amarillo · 5+ rojo)
+  // GRADIENTE TÉRMICO continuo (sin escalones): azul oscuro → azul/cian →
+  // verde → amarillo → naranja → rojo — «la transición entre colores debe
+  // ser progresiva» (spec del mapa de calor del dueño). Compartido por la
+  // mini-mesa de la cartela y por el mapa REAL createHeatmapMesa (c08).
+  heatTermico: [
+    [0.00, [26, 52, 165]],      // azul oscuro (densidad muy baja)
+    [0.25, [40, 168, 235]],     // azul / cian (baja)
+    [0.50, [58, 200, 92]],      // verde (moderada)
+    [0.72, [248, 218, 62]],     // amarillo (alta)
+    [0.87, [255, 140, 40]],     // naranja (muy alta)
+    [1.00, [235, 44, 34]],      // rojo (máxima)
+  ],
   // colores de la cartela (misma voz que las placas del Vestíbulo)
   cartFondo: 'rgba(6,16,38,0.965)',
   cartBorde: 'rgba(73,144,232,0.85)',

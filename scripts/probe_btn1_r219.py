@@ -121,7 +121,7 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(2500)
         res['version'] = await pg.evaluate('() => window.__PP_VERSION')
-        afirmar('version_btn1', res['version'] == '3.10.19-SETF1',
+        afirmar('version_btn1', res['version'] == '3.10.20-MAPA1',
                 res['version'])
 
         # ── 1 · partido máquina bestOf 3 → over → panel del fin

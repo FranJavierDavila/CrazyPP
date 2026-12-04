@@ -6,7 +6,7 @@ export const HALL = {
 };
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { T, TLang } from './c00_pre_three.js';
-import { ARCANO_CFG, DIMS, avatarDe, marcoDe, paisDe } from './c02_cfg_escena.js';
+import { ARCANO_CFG, DIMS, FIN1_TUNE, avatarDe, marcoDe, paisDe } from './c02_cfg_escena.js';
 import * as THREE from 'three';
 /* DEPS-FASE2-FIN */
 /* paleta de pieles en el orden de SKINS (la lista vive en el módulo de
@@ -3947,6 +3947,9 @@ export function createNuevoSetBanner() {
   const group = new THREE.Group();
   const texs = {};
   let listo = false;                 // algúna textura decodificada
+  let sinArte = false;               // AMBAS texturas FALLARON (404/red):
+                                     // la animación corre IGUAL sin cartel —
+                                     // el gate del SET jamás se queda atascado
   const texLoader = new THREE.TextureLoader();
   const carga = (lang, url) => {
     texLoader.load(url, (t) => {
@@ -3954,6 +3957,11 @@ export function createNuevoSetBanner() {
       t.anisotropy = 4;
       texs[lang] = t;
       listo = true;
+    }, undefined, () => {
+      // FASE 221 · sin arte decodificado ni a la segunda: corremos la
+      // trayectoria INVISIBLE (el juego no puede quedarse congelado
+      // esperando una imagen que nunca llega)
+      if (!listo) sinArte = true;
     });
   };
   carga('es', 'assets/externos/nuevo_set.webp');
@@ -3981,14 +3989,19 @@ export function createNuevoSetBanner() {
     t = 0;
   };
 
+  /** FASE 221 · GATE DEL SET (c12): true cuando el cartel YA SALIÓ de
+   *  pantalla (idle tras la salida — o sin haber entrado nunca). El juego
+   *  no se reanuda hasta fuera + 2 s (ver _setGateTic). */
+  api.fuera = () => fase === 'idle';
+
   /** Tic por fotograma: trayectoria + opacidad espejada + idioma vivo. */
   function update(dt) {
     if (fase === 'idle') {
       if (mesh.visible) { mesh.visible = false; mat.opacity = 0; }
       return;
     }
-    if (!listo) return;              // arte aún decodificando: espera
-    mesh.visible = true;
+    if (!listo && !sinArte) return;  // arte aún decodificando: espera
+    if (!sinArte) mesh.visible = true;
     const lang = (typeof TLang === 'function') ? TLang() : 'es';
     if (lang !== ultimoLang && (texs[lang] || texs.es)) {
       mat.map = texs[lang] || texs.es;
@@ -4017,6 +4030,260 @@ export function createNuevoSetBanner() {
     }
   }
 
+  return api;
+}
+
+/* =====================================================================
+ *  FASE 221 · MAPA1 · MAPA DE CALOR REAL DE IMPACTOS SOBRE LA MESA
+ *  -------------------------------------------------------------------
+ *  Petición del dueño (spec completa): «al lado de la mesa podemos
+ *  disponer de un botón que diga Detalle y que construya un verdadero
+ *  mapa de calor». Sistema EXCLUSIVAMENTE de recopilación y
+ *  visualización — NO toca la física CCD (sólo LEE los eventos 'table'
+ *  que c12 le registra con el punto REAL de contacto).
+ *
+ *  · RECOGIDA    · c12._heatRegistra → registra(x, z, lado, tipo, t):
+ *    anillo preasignado (TOPE impactos — cero asignaciones en el juego).
+ *  · ACUMULACIÓN · rejilla 128×64 sobre las dimensiones reales de la
+ *    mesa; cada impacto suma en su celda y decae a las vecinas
+ *    (1 · 0,5 ortogonales · 0,25 diagonales) — nunca círculos sueltos:
+ *    mapa de densidad CONTINUO.
+ *  · SUAVIZADO   · gaussiano separable [1,4,6,4,1]/16 en dos pasadas —
+ *    sin cuadrados ni discontinuidades.
+ *  · GRADIENTE   · térmico del dueño (FIN1_TUNE.heatTermico): azul
+ *    oscuro → azul/cian → verde → amarillo → naranja → rojo, con
+ *    normalización 1-exp(-densidad/k) para que unos pocos puntos muy
+ *    frecuentes no oculten el resto. Transición PROGRESIVA (lineal
+ *    entre paradas, sin escalones).
+ *  · REPRESENTACIÓN · CanvasTexture 512×256 (muestreo bilineal de la
+ *    rejilla) sobre un PLANO de las dimensiones EXACTAS de la mesa
+ *    (2·halfWidth × 2·halfLength) elevado 4,5 mm — anti Z-fighting,
+ *    respeta red y líneas (dibujadas en la propia textura) y jamás
+ *    sobresale de los límites de juego.
+ *  · MODOS       · todos | tu | rival (| ambos = todos) — arquitectura
+ *    lista para filtros nuevos · reset SIN recargar la partida.
+ *  · RENDIMIENTO (Quest 3 / WebXR) · nada costoso en el bucle de
+ *    render: la textura sólo se rehornea con el mapa VISIBLE y SUCIO,
+ *    a ≤10 Hz (throttle 100 ms); recogida y actualización gráfica
+ *    separadas; física y mapa totalmente independientes.
+ * ===================================================================== */
+export function createHeatmapMesa() {
+  const NX = 128, NZ = 64;           // rejilla interna (spec del dueño)
+  const CW = 512, CH = 256;          // textura (4×2 px por celda)
+  const TOPE = 4096;                 // anillo de impactos por partido
+  const ELEV = 0.0045;               // elevación anti Z-fighting (m)
+  const HZ_MS = 100;                 // throttle de rehorneado (Quest 3)
+  const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
+    CZ = DIMS.tableCenterZ;
+  const TERMICO = FIN1_TUNE.heatTermico;
+  const K = FIN1_TUNE.heatVecinos;
+
+  // —— datos PREASIGNADOS (cero asignaciones en el bucle)
+  const dens = new Float32Array(NX * NZ);
+  const tmpA = new Float32Array(NX * NZ);
+  const tmpB = new Float32Array(NX * NZ);
+  const rx = new Float32Array(TOPE);
+  const rz = new Float32Array(TOPE);
+  const rlad = new Uint8Array(TOPE);   // 0 = tu · 1 = rival
+  const rtip = new Uint8Array(TOPE);   // 0 = bote · 1 = canto
+  const rt = new Float64Array(TOPE);   // timestamp del impacto
+  let nR = 0, pR = 0;                  // contador y puntero de escritura
+  let modo = 'todos';
+  let sucio = false;
+  let ultPinta = 0;
+
+  // —— lienzo + textura dinámica
+  const canvas = document.createElement('canvas');
+  canvas.width = CW;
+  canvas.height = CH;
+  const c2d = canvas.getContext('2d');
+  const img = c2d ? c2d.createImageData(CW, CH) : null;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+
+  // —— plano con las dimensiones EXACTAS de la superficie
+  const geo = new THREE.PlaneGeometry(HW * 2, HL * 2);
+  geo.rotateX(-Math.PI / 2);   // tumbado: u→x · canvas-top = mitad RIVAL (z −)
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, depthWrite: false, side: THREE.FrontSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+    toneMapped: false,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'ppHeatMesa';
+  mesh.renderOrder = 1;        // sobre la mesa (0), bajo cartelas/confeti (5+)
+  mesh.visible = false;
+  mesh.position.set(0, DIMS.tableTopY + ELEV, CZ);
+  mesh.userData.elev = ELEV;   // relayoutMesa (c07) reacomoda la elevación
+
+  const pasaModo = (lad) => modo === 'todos' || modo === 'ambos' ||
+    (modo === 'tu' && lad === 0) || (modo === 'rival' && lad === 1);
+
+  /** suma UN impacto a la rejilla con reparto vecinal (sin círculos) */
+  const acumula = (x, z) => {
+    let ci = ((x + HW) / (HW * 2) * NX) | 0;
+    let cj = ((z - CZ + HL) / (HL * 2) * NZ) | 0;
+    if (ci < 0) ci = 0; else if (ci >= NX) ci = NX - 1;
+    if (cj < 0) cj = 0; else if (cj >= NZ) cj = NZ - 1;
+    dens[cj * NX + ci] += 1;
+    for (let dj = -1; dj <= 1; dj++) {
+      for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const i2 = ci + di, j2 = cj + dj;
+        if (i2 < 0 || i2 >= NX || j2 < 0 || j2 >= NZ) continue;
+        dens[j2 * NX + i2] += (di && dj) ? 0.25 : 0.5;
+      }
+    }
+  };
+
+  /** reconstruye la rejilla DESDE EL ANILLO filtrando por modo */
+  const reconstruye = () => {
+    dens.fill(0);
+    for (let i = 0; i < nR; i++) {
+      if (!pasaModo(rlad[i])) continue;
+      acumula(rx[i], rz[i]);
+    }
+  };
+
+  /** gaussiano separable [1,4,6,4,1]/16 (dos pasadas, bordes sujetos) */
+  const G = [1, 4, 6, 4, 1], GS = 16;
+  const suaviza = () => {
+    for (let j = 0; j < NZ; j++) {          // horizontal: dens → tmpA
+      const fila = j * NX;
+      for (let i = 0; i < NX; i++) {
+        let s = 0;
+        for (let k = -2; k <= 2; k++) {
+          let ii = i + k;
+          if (ii < 0) ii = 0; else if (ii >= NX) ii = NX - 1;
+          s += dens[fila + ii] * G[k + 2];
+        }
+        tmpA[fila + i] = s / GS;
+      }
+    }
+    for (let j = 0; j < NZ; j++) {          // vertical: tmpA → tmpB
+      for (let i = 0; i < NX; i++) {
+        let s = 0;
+        for (let k = -2; k <= 2; k++) {
+          let jj = j + k;
+          if (jj < 0) jj = 0; else if (jj >= NZ) jj = NZ - 1;
+          s += tmpA[jj * NX + i] * G[k + 2];
+        }
+        tmpB[j * NX + i] = s / GS;
+      }
+    }
+  };
+
+  /** color térmico CONTINUO por t (lineal entre paradas — sin escalones) */
+  const termico = (t0) => {
+    const t = t0 <= 0 ? 0 : t0 >= 1 ? 1 : t0;
+    for (let s = 1; s < TERMICO.length; s++) {
+      if (t <= TERMICO[s][0]) {
+        const a = TERMICO[s - 1], b = TERMICO[s];
+        const f = (t - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        return [a[1][0] + (b[1][0] - a[1][0]) * f,
+          a[1][1] + (b[1][1] - a[1][1]) * f,
+          a[1][2] + (b[1][2] - a[1][2]) * f];
+      }
+    }
+    return TERMICO[TERMICO.length - 1][1];
+  };
+
+  /** pinta la textura: bilineal de la rejilla suavizada + líneas de mesa */
+  const pinta = () => {
+    if (!c2d || !img) return;
+    const d = img.data;
+    let p = 0;
+    for (let py = 0; py < CH; py++) {
+      let fy = (py / CH) * NZ - 0.5;
+      if (fy < 0) fy = 0; else if (fy > NZ - 1) fy = NZ - 1;
+      const j0 = fy | 0, j1 = Math.min(NZ - 1, j0 + 1), wj = fy - j0;
+      for (let px = 0; px < CW; px++) {
+        let fx = (px / CW) * NX - 0.5;
+        if (fx < 0) fx = 0; else if (fx > NX - 1) fx = NX - 1;
+        const i0 = fx | 0, i1 = Math.min(NX - 1, i0 + 1), wi = fx - i0;
+        const v = (tmpB[j0 * NX + i0] * (1 - wi) + tmpB[j0 * NX + i1] * wi) *
+          (1 - wj) +
+          (tmpB[j1 * NX + i0] * (1 - wi) + tmpB[j1 * NX + i1] * wi) * wj;
+        const n = v > 0 ? 1 - Math.exp(-v / K) : 0;
+        const rgb = termico(n);
+        const alfa = v > 0 ? Math.min(0.72, 0.10 + n * 0.65) : 0;
+        d[p] = rgb[0]; d[p + 1] = rgb[1]; d[p + 2] = rgb[2];
+        d[p + 3] = Math.round(alfa * 255);
+        p += 4;
+      }
+    }
+    c2d.clearRect(0, 0, CW, CH);
+    c2d.putImageData(img, 0, 0);
+    // red y líneas de la mesa respetadas (borde + central de dobles)
+    c2d.strokeStyle = 'rgba(255,255,255,0.5)';
+    c2d.lineWidth = 3;
+    c2d.strokeRect(1.5, 1.5, CW - 3, CH - 3);
+    c2d.lineWidth = 2;
+    c2d.beginPath();
+    c2d.moveTo(0, CH / 2); c2d.lineTo(CW, CH / 2);
+    c2d.moveTo(CW / 2, 0); c2d.lineTo(CW / 2, CH);
+    c2d.stroke();
+  };
+
+  /** tic por frame de c12 — rehornea SÓLO visible + sucio, ≤10 Hz */
+  const update = () => {
+    if (!mesh.visible || !sucio) return;
+    const now = performance.now();
+    if (now - ultPinta < HZ_MS) return;
+    ultPinta = now;
+    sucio = false;
+    reconstruye();
+    suaviza();
+    pinta();
+    tex.needsUpdate = true;
+  };
+
+  const api = {
+    group: mesh, mesh, canvas, tex, update,
+    /** registra un impacto (c12 _heatRegistra) — bote contado UNA vez */
+    registra(x, z, lado, tipo, t) {
+      const i = pR;
+      rx[i] = x; rz[i] = z;
+      rlad[i] = lado === 'rival' ? 1 : 0;
+      rtip[i] = tipo === 'canto' ? 1 : 0;
+      rt[i] = t || performance.now();
+      nR = Math.min(nR + 1, TOPE);
+      pR = (pR + 1) % TOPE;
+      if (pasaModo(rlad[i])) {
+        acumula(x, z);
+        sucio = true;
+      }
+    },
+    /** nueva recopilación SIN recargar la partida */
+    reset() {
+      nR = 0; pR = 0;
+      dens.fill(0);
+      sucio = true;
+    },
+    setModo(m) {
+      if (m !== 'todos' && m !== 'tu' && m !== 'rival' && m !== 'ambos') return;
+      modo = m;
+      reconstruye();
+      sucio = true;
+    },
+    getModo() { return modo === 'ambos' ? 'todos' : modo; },
+    /** activa/desactiva la visualización sobre la mesa 3D */
+    ver(v) {
+      mesh.visible = !!v;
+      if (v) { sucio = true; ultPinta = 0; }   // rehorneado INMEDIATO
+    },
+    /** lectura para sondas headless (sin tocar el bucle) */
+    estado() {
+      let max = 0, suma = 0;
+      for (let i = 0; i < dens.length; i++) {
+        if (dens[i] > max) max = dens[i];
+        suma += dens[i];
+      }
+      return { modo: api.getModo(), total: nR, vis: mesh.visible,
+        maxDens: max, sumaDens: suma, sucio };
+    },
+  };
   return api;
 }
 

@@ -1,2 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.10.19-SETF1, fase 220 · SETF1: FANFARRIA DEL FIN + CARTELA NUEVO SET + ICONOS DEL RESUMEN · 2738795 bytes)
-cd134a7e111fb153fe84fa3778cf6130b6a72fde9b8a554463cb86a01b01287a
+# SHA256 del game.html que produjo esta división (3.10.20-MAPA1, fase 221 · SETF1: FANFARRIA DEL FIN + CARTELA NUEVO SET + ICONOS DEL RESUMEN; sello actualizado
+# por bump_version.py desde 3.10.19-SETF1)
+5dafadca7dbbb333c197fef92d3a15dc54ca9561b11b4448c4fc0e769f549fb0

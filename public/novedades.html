@@ -50,6 +50,37 @@
      antes de cada despliegue.</p>
 
   <article>
+    <h2><span class="tag">3.10.20-MAPA1</span> Puerta del «NUEVO SET», puntitos que se calientan y mapa de calor real (fase 221)</h2>
+    <ul>
+      <li><b>La partida espera al cartel:</b> el juego ya NO se reanuda
+          mientras la cartela «NUEVO SET» cruza la pantalla — y cuando sale,
+          espera todavía 2 segundos más antes de permitir el saque. El
+          gatillo no lanza la bola, soltar el grip no sirve y la CPU (y la
+          demo espectadora) congelan su cuenta de saque; la física no se
+          toca: sólo se cierra SU PUERTA.</li>
+      <li><b>Puntitos más pequeños y que se calientan:</b> en el mapa de
+          impactos de la cartela de estadísticas los granos son ahora la
+          mitad de pequeños y, cuando varios caen juntos, suben la escala
+          térmica sin saltos: azul oscuro → azul/cian → verde → amarillo →
+          naranja → rojo. Un bote aislado se ve azul; media docena apilada
+          quema en rojo.</li>
+      <li><b>Botón «Detalle» junto a la mesa:</b> al lado de la mini-mesa de
+          la cartela hay un botón nuevo que construye el <b>mapa de calor
+          real sobre la mesa 3D</b>: cada pulsación cicla apagado → todos →
+          tú → rival (rótulo bajo el botón) y la superficie de la mesa se
+          tiñe con un mapa de densidad continuo alineado a sus dimensiones
+          exactas, con la red y las líneas respetadas.</li>
+      <li><b>Datos honestos y baratos:</b> el mapa registra el punto REAL de
+          contacto pelota-mesa (interpolado por la física en el cruce, sin
+          tocar el CCD), el lado, el tipo (bote/canto) y el instante — cada
+          bote cuenta UNA vez (las ráfagas del subpaso se deduplican), la
+          rejilla 128×64 se suaviza con gaussiano separable y la textura
+          sólo se rehornea con el mapa visible y sucio, a 10 Hz como máximo
+          (Quest 3 / WebXR). Datos nuevos en cada partido sin recargar.</li>
+    </ul>
+  </article>
+
+  <article>
     <h2><span class="tag">3.10.19-SETF1</span> Fanfarria completa y la cartela «NUEVO SET» (fase 220)</h2>
     <ul>
       <li><b>Recompensas con sus iconos:</b> la fila de resumen de la cartela

@@ -1,10 +1,10 @@
 {
-  "version": "3.10.19-SETF1",
-  "fase": 220,
+  "version": "3.10.20-MAPA1",
+  "fase": 221,
   "faseNombre": "SETF1: FANFARRIA DEL FIN + CARTELA NUEVO SET + ICONOS DEL RESUMEN",
   "sdk": "1.6.0",
   "fecha": "2026-12-04",
-  "hub": "v31019-setf1",
+  "hub": "v31020-mapa1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2738795,
-  "golden": "cd134a7e111fb153fe84fa3778cf6130b6a72fde9b8a554463cb86a01b01287a"
+  "tamano": 2763787,
+  "golden": "5dafadca7dbbb333c197fef92d3a15dc54ca9561b11b4448c4fc0e769f549fb0"
 }

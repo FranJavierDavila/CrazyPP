@@ -13491,3 +13491,103 @@ in place, golden 9b85b237):
   REST+PAD 97/0 · qa_version 29/29 · qa_rendimiento 12/12 · sello fase
   220 (golden cd134a7e111fb153 · 2,738,795 B) · tarjeta novedades + worklog
   §120.
+
+## §121 · MAPA1 · v3.10.20-MAPA1 · fase 221 · GATE DEL «NUEVO SET» + PUNTITOS QUE SE CALIENTAN + BOTÓN DETALLE + MAPA DE CALOR REAL
+
+Tres peticiones del dueño (una de cierre de la fase 220 y dos nuevas):
+
+1) GATE DEL «NUEVO SET» («debemos asegurar que la partida no se reanude
+   hasta que el cartel haya salido de pantalla y al menos 2 segundos más
+   tarde podrá reanudarse el juego»). Máquina de DOS FASES en c12:
+   `_setGateFase` 1 = cartel EN PANTALLA (se abre en `_setBannerVigila` al
+   disparar el banner; se cierra cuando `createNuevoSetBanner` informa
+   `fuera()` — NUEVO api del banner, fase 'idle' tras la salida) y
+   `_setGateFase` 2 = gracia de EXACTAMENTE 2,0 s desde que desapareció
+   (`_setGateTic(dt)` en animate). Mientras `_setGateActivo()`: el SAQUE
+   está cerrado — `tossFromHand` (ÚNICO choke del jugador: gatillo
+   asistido, lanzamiento natural al soltar grip y el gatillo de cualquier
+   mando caen todos ahí) devuelve sin lanzar, y los TIMERS de saque de la
+   CPU (`aiServeTimer`) y de la demo espectadora (`demoServeTimer`) no
+   decrecen (guardias `!this._setGateActivo()` junto al `menuOpen` de
+   siempre) — la bola queda en la mano sin física nueva. La física CCD no
+   se toca: sólo su PUERTA. Blindaje anti-cuelgue: el banner ahora conoce
+   el ERROR de textura (`sinArte`) — si el webp no llegase nunca, la
+   trayectoria corre INVISIBLE y el gate se abre igual (nada de partidas
+   congeladas para siempre). Un `startMatch` nuevo (matchT0 →
+   `_finResetAcum`) abre la puerta y limpia los flags.
+
+2) PUNTITOS PEQUEÑOS QUE SE CALIENTAN («en el panel de estadísticas el
+   mapa de calor los puntitos deberían ser más pequeños y cuando unos
+   coinciden encima de otros deberían ir "calentándose", es decir pasado
+   de un tono azulado a un tono cálido llegando al rojo»). `_finHeatDibuja`
+   reescrito: radio `heatRadP` 16 (antes `heatRad` 30) y COLOR por DENSIDAD
+   LOCAL — rejilla 64×32 preasignada (`_heatScratch`, cero allocs por
+   repinta) con reparto vecinal (1 · 0,5 ortogonales · 0,25 diagonales) y
+   saturación `1-exp(-n/k)` (k = `heatVecinos` 1,9): 1 bote azul-cian ·
+   2-3 verde/amarillo · 5+ rojo — sin normalización frágil por máximo
+   (el color NO cambia cuando un hotspot lejano crece). Gradiente TÉRMICO
+   CONTINUO compartido `FIN1_TUNE.heatTermico` (azul oscuro 26,52,165 →
+   cian 40,168,235 → verde 58,200,92 → amarillo 248,218,62 → naranja
+   255,140,40 → rojo 235,44,34), LINEAL entre paradas (`_termicoColor` en
+   c12 y `termico()` en c08 — sin escalones).
+
+3) BOTÓN «DETALLE» + MAPA DE CALOR REAL (spec completa del dueño). Nuevo
+   módulo `createHeatmapMesa` (c08):
+   · RECOGIDA: `c12._heatRegistra` consume SOLO los eventos 'table' de la
+     física — punto REAL DE CONTACTO `e.contacto` (NUEVO campo del evento:
+     xC/zC interpolados en la fracción del cruce vertical, las mismas
+     coordenadas de la huella r144; CARGA ÚTIL añadida a los 2 pushes — el
+     CCD, sus impulsos y su spin quedan byte a byte: física 12/0, c05
+     17/0, ITTF 8/8, NETAAA 62/0, REST+PAD 97/0 — respaldo `e.pos`),
+     lado (`e.side`), tipo (bote/canto), estado del árbitro y timestamp.
+     NO registra red/suelo/pala (no emiten 'table') ni botes fuera de la
+     superficie (huella validada contra la losa; fuera → rechazado) y
+     CADA BOTE CUENTA UNA VEZ: guardia de dedupe 80 ms (un segundo bote
+     real necesita ≥0,25 s de vuelo — las ráfagas esquina+canto del
+     subpaso caen en la guardia). Anillo preasignado de 4096 impactos
+     (x, z, lado, tipo, t — cero asignaciones en el juego).
+   · ACUMULACIÓN: rejilla 128×64 (spec del dueño) sobre las dimensiones
+     reales; SUAVIZADO gaussiano separable [1,4,6,4,1]/16 en dos pasadas
+     (bordes sujetos) — mapa de densidad CONTINUO, sin cuadrados; el dueño
+     pide explícitamente NO representar círculos sueltos.
+   · GRADIENTE: el térmico compartido con normalización 1-exp(-n/k) —
+     «evitar que unos pocos puntos muy frecuentes oculten el resto».
+   · REPRESENTACIÓN: CanvasTexture 512×256 (muestreo BILINEAL de la
+     rejilla suavizada + borde/red/línea central dibujadas — respeta la
+     red y las líneas) sobre PLANO de las dimensiones EXACTAS de la mesa
+     (2·halfWidth × 2·halfLength) a +4,5 mm (`userData.elev`,
+     `relayoutMesa` lo reacomoda al cambiar la altura), polygonOffset
+     −2/−4 + depthWrite false (anti Z-fighting), renderOrder 1, vive
+     DENTRO de tableGroup (se oculta en el hall con la mesa).
+   · MODOS Y CICLO: el botón `fin:detalle` (pintado AL LADO DE LA MESA en
+     `_finCartela`, píldora azul → NARANJA con halo al apuntar — misma voz
+     del fallback de `_mjArtBtn`, rótulo del modo vivo T(): APAGADO/TODOS/
+     TÚ/RIVAL) cicla apagado → todos → tú → rival sobre la mesa REAL que
+     hay detrás de la cartela; despachado en LOS DOS caminos
+     (`finBannerClick` y `menuClick` caso 'fin'). Arquitectura lista para
+     filtros nuevos (`setModo` valida y reconstruye desde el anillo).
+     RESET sin recargar: botón de partido nuevo (`_finResetAcum`) y api
+     `reset()`; cerrar el panel apaga el mapa conservando los datos.
+   · RENDIMIENTO (Quest 3 / WebXR): nada costoso en el bucle — la textura
+     se rehornea SOLO visible+sucio y a ≤10 Hz (throttle 100 ms); recogida
+     separada de la actualización gráfica; física y mapa independientes.
+
+SONDA NUEVA probe_mapa_r221.py 32/32 PASS (gate fase 1 al cambiar de set ·
+toss cerrado en pantalla · la fase no se abre sin salida real · fase 2 con
+los 2 s tras salir · toss cerrado en la gracia · abre tras 2 s y el toss
+sale · guardias de timers CPU/demo en el build · choke único · plano en la
+mesa con dimensiones EXACTAS · cada bote UNA vez (ráfaga dedupe + fuera
+rechazado) · textura: apilado caliente, aislado azulado, vacío transparente ·
+modo rival filtra la mitad TÚ · reset sin recargar · puntito aislado azulado
+· apilados núcleo saturado + anillo rosa-rojo · heatRadP 16 vs heatRad 30 ·
+fondo puro a +20 px (el grano viejo 21,8 px llegaba) · rect Detalle al lado
+de la mesa y dentro de la tarjeta · píldora azul en reposo → naranja al
+apuntar · ciclo completo off→todos→tu→rival→off · rótulos T() en build ·
+el panel cerrado apaga el mapa · 0 pageerrors). BATERÍA VERDE sobre el
+sello nuevo: probe_setf_r220 25/25 (re-anclada al sello MAPA1) ·
+probe_btn1_r219 PASS (re-anclada) · probe_fin7_r218 PASS ·
+probe_fin_maquina PASS · probe_mj1_r195 PASS · probe_xr_fake PASS (bucle
+vivo) · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 ·
+qa_version 29/29 · qa_rendimiento 12/12 (presupuesto refrescado: +24,992 B
+intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
+5dafadca7dbbb333 · 2,763,787 B) · tarjeta novedades + worklog §121.

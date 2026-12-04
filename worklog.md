@@ -13283,3 +13283,25 @@ in place, golden 9b85b237):
   · COMPLETO 255 MB · ligera 118 MB · SOLO) · verify_pages_live
   3.10.15-AJUS2 PASS (202 peticiones OK · 0 red · 0 pageerrors) ·
   PRODUCCIÓN = la cartela de Ajustes corregida + el fix del marcador.
+
+## §117 · CIERRE DEL DESPLIEGUE · v3.10.16-AVT4 · fase 217 · PUSHERA: REPO ↔ RELEASE ↔ PAGES
+
+- CONTEXTO: 08245fd (AVT4c · v3.10.16-AVT4 · fase 217 · arte nuevo del
+  marcador del dueño) llegó a origin/main, origin/proyecto, a la rama
+  pages (f6464c7, deploy 2026-12-04 17:37) y a la Release
+  «CRAZY PING PONG 3.10.16-AVT4» PERO SIN registro de cierre en main —
+  el sandbox del linaje se recicló antes de commitar el §117.
+- SANIDAD sobre CLON FRESCO (PAT rotado aportado por el dueño): qa_version
+  29/29 (golden == sha256(game.html) == GOLDEN_SHA256 · build_game.py
+  BYTE-EXACTO · badge V3.10.16-AVT4 · sw CACHE crazypp-v3.10.16-AVT4) ·
+  rebuild local de los 4 ZIPs consistente (v31016-avt4, test zip OK).
+- VERIFICACIÓN EN VIVO: PAGES-VERSION.txt = 3.10.16-AVT4 (fuente 08245fda3
+  · game 274110b3764e tras 2 reescrituras · 2026-12-04T17:37) · game.html
+  en vivo HTTP 200 (last-modified 17:38) · Release con los 4 assets
+  (CLOUDFLARE 243.3 MB · COMPLETO 243.4 MB · ligera 112.4 MB · SOLO) ·
+  verify_pages_live 3.10.16-AVT4 PASS (202 peticiones OK · 0 fallos de red
+  · 0 pageerrors · __PP_VERSION=3.10.16-AVT4 en vivo).
+- CIERRE §117: este commit completa la mezcla repo ↔ Release ↔ Pages SIN
+  tocar otros commits — push main fast-forward (08245fd + cierre) y backup
+  main→proyecto fast-forward; la rama pages (f6464c7) y la Release
+  quedan INTACTAS. PRODUCCIÓN = el arte nuevo del marcador (AVT4c).

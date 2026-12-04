@@ -13416,3 +13416,78 @@ in place, golden 9b85b237):
   · NETAAA 62/0 · REST+PAD 97/0 · qa_version 29/29 · qa_rendimiento 12/12
   · sello fase 219 (golden 6d878ad97d7b6521 · 2,721,383 B) · tarjeta
   novedades + worklog §119.
+
+## §120 · SETF1 · v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN
+
+- PETICIÓN DEL DUEÑO (4 puntos, literal): «Cometí un error en el mockup
+  anterior u me faltó poner los icono de monedas y experiencia que ahora
+  si están, debemos corregirlo. Por otro lado estas cartelas traian
+  consigo fanfarria tanto sonora como de imagen. En la victorias se
+  dispará el confetí y suena un sonido de victoria. COn la derrota suena
+  un sonido de derrota y la imagen de la copa se desintegra en trocitos
+  que desaparecen y queda solo el cartel con el texto DERROTA. Por cierto
+  otro aspecto que nos falta es que cuando terminamos un SET, antes de
+  empezar el siguiente aparezca una imagen en el centro de pantalla
+  indicando "NUEVO SET" (new_set.png para la version en inglés y
+  nuevo_set.png para la version en español. Quiero que el texto aparezca
+  desde el lado derecho fuera de la imagen con 0% opacidad se coloque en
+  el centro de la pantalla a 1 metro de la mesa, esté 2 segundos 100%
+  opaco y parado y desaparezca por la izquierda pasando a medida que se
+  aleja a 0% de opacidad hasta desaparecer, esta transición de opacidad
+  es la contraria del efecto de aparición de derecha a centro»).
+- ICONOS DEL RESUMEN: medición del mockup del dueño
+  (pasted_image_1796421127572.png, 1021×1027 ≈ lienzo 1024 1:1) con PIL —
+  moneda x 271..364 (centro 318,866) · insignia XP x 552..634 (centro
+  593,866) · textos +250/+75 XP centrados en 0,432W/0,719W (los anclas que
+  ya había, correctos) con baseline media y 869. El arte es el del juego
+  (ico_monedas.png / ico_XP.png vía g._icoArt — el mismo del menú), 78 px.
+- FANFARRIA DE IMAGEN · VICTORIA: `_finAbre` firma `fanfareWin = !!win` y
+  lanza `confettiBurst = 3.2` al ganar — GARANTIZADO en los tres caminos:
+  el invitado v2 no pasa por `startFanfare` (solo local/anfitrión) y
+  `fanfareWin` jamás se ponía para él; además ya no queda pegado de una
+  victoria anterior (firma por apertura, no por intent). El sonido de
+  victoria/derrota ya vivía en `finSfx(win)` (MJ1b) al abrir el panel.
+- DESINTEGRACIÓN DE LA COPA (derrota): región del trofeo medida en
+  poster_es_lose.webp con PIL — copa x 314..727 · y 105..398 (en lienzo
+  y 71..364 por el −34 del drawImage) · banda ¡DERROTA! y 400..663 que
+  NUNCA se toca. Rejilla 12×7 de piezas del PROPIO cartel con BORDES
+  ENTEROS (los fraccionales antialiasaban el fillRect del recubrimiento y
+  rezumaban 1 px de trofeo en cada frontera — visto en la primera sonda,
+  corregido: residuo final 0/121009 px). Piezas escalonadas (retardo
+  0..0,42·dur) que caen con gravedad 240, giran y se funden en 1,05 s;
+  dur 1,9 s tras 0,55 s de espera. Las celdas salidas se recubren con el
+  azul sólido de la cartela (la copa deja el azul, no un agujero al
+  salón). DETERMINISTA por t: cualquier repinta de hover reconstruye el
+  mismo fotograma (probado). Estado `fx` expuesto en la api para sondas;
+  `desintLimpia()` en `_finResetAcum` (partido nuevo = copa entera).
+- CARTELA «NUEVO SET»: arte del dueño convertido a WebP con alfa
+  (assets/externos/nuevo_set.webp ES · new_set.webp EN — 1600×582,
+  242/231 KB; los PNG eran 1,8 MB cada uno). `createNuevoSetBanner` (c08):
+  plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 = tableTopY
+  +1,0 · z tableCenterZ — centro de la vista del jugador, misma voz que la
+  fanfarria). Trayectoria EXACTA del dueño: entra por la DERECHA (x +3,0)
+  con 0% opacidad → CENTRO (x 0) → PARADA 2 s al 100% opaco y quieto →
+  sale por la IZQUIERDA (x −3,0) fundiéndose 1→0 — la salida es el ESPEJO
+  exacto de la entrada (lineal en ambas, 1,1 s cada tramo). Idioma vivo
+  por TLang() con las dos texturas precargadas. DISPARO: vigilante de
+  gameNo en c12 (`_setBannerVigila`, 1 comparación por frame en animate) —
+  gameNo SOLO sube cuando un juego de la serie (bestOf>1 en match/duelos)
+  termina y el siguiente abre (c06) y el resync NETAAA lo espeja al
+  invitado (r.gameNo = m.gn); startMatch lo baja a 1 y NO dispara (un
+  enfrentamiento nuevo no es un «nuevo set»).
+- SONDA NUEVA `probe_setf_r220.py` 25/25 PASS: game_no_2 · nace a la
+  derecha con 0% op · posición mesa 1 m · arte ES webp · entra deslizando
+  (x/op exactas con el tic del bucle vivo CONGELADO y dt bombeados) ·
+  hold centro opaco · sale por la izquierda · desaparece 0% · no dispara
+  en nuevo partido · panel victoria over · confeti + fanfareWin · confeti
+  llueve · icono monedas dorado · icono XP dorado · textos blancos ·
+  panel derrota over · desintegración arrancada (84 piezas) · derrota sin
+  confeti · copa entera al abrir · copa desaparecida (fondo 100%) · banda
+  ¡DERROTA! intacta (parches de control idénticos) · sobrevive repinta de
+  hover · 0 pageerrors.
+- BATERÍA: probe_setf_r220 25/25 PASS · fin_maquina PASS · fin7_r218 PASS
+  · btn1_r219 PASS (su assert de versión al sello 3.10.19-SETF1) ·
+  probe_mj1_r195 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 ·
+  REST+PAD 97/0 · qa_version 29/29 · qa_rendimiento 12/12 · sello fase
+  220 (golden cd134a7e111fb153 · 2,738,795 B) · tarjeta novedades + worklog
+  §120.

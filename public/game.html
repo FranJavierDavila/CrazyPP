@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.18-BTN1</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.19-SETF1</span>
     </div>
   </main>
 
@@ -4151,7 +4151,8 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.10.18-BTN1';
+  const VERSION = '3.10.19-SETF1';
+  // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
@@ -14558,7 +14559,134 @@ function createFanfareBanner(g) {
     hover: [-1, -1],       // índice de rect apuntado POR MANDO
     rects: [],             // rects del modo activo (lienzo 1024²)
     draw, drawPanel, drawStats, repinta, langChanged,
+    desintegra, updatePanelFx, desintLimpia,
+    get fx() { return fx; },   // estado de la desintegración (sondas)
   };
+
+  /* FASE 220 · DESINTEGRACIÓN DE LA COPA (petición del dueño: «con la
+   * derrota suena un sonido de derrota y la imagen de la copa se
+   * desintegra en trocitos que desaparecen y queda solo el cartel con
+   * el texto DERROTA»): el cartel oficial del panel (poster_lose, copa
+   * + banda) se ROMPE en una rejilla de piezas SOLO en la ZONA DE LA
+   * COPA — la banda metálica ¡DERROTA! (webp y 400..663, medida con
+   * PIL) permanece intacta — cada trocito sale volando con giro y se
+   * funde a 0. La animación vive en ESTE lienzo (piezas 2D recortadas
+   * del propio webp) y es determinista por t: cualquier repinta de
+   * hover reconstruye el MISMO fotograma.
+   * Región de la copa en el webp: x 314..727 · y 105..398 → en LIENZO
+   * (poster subido 34 px: drawImage(img, 0, −34)): y 71..364. */
+  const DESIN = {
+    x0: 314, y0: 71, x1: 727, y1: 364,   // copa en coords del lienzo
+    cols: 12, rows: 7,                   // rejilla de trocitos
+    retraso: 0.55,                       // s espera tras abrir el panel
+    dur: 1.9,                            // s de salida de piezas
+    vida: 1.05,                          // s de vida de cada pieza
+  };
+  const fx = { activo: false, fin: false, t: 0, piezas: null };
+
+  /** Arranca la desintegración (c12 la llama al abrir el panel de
+   *  DERROTA). Determinista: piezas con retardo/velocidad/giro fijos.
+   *  La rejilla corta con BORDES ENTEROS (bordes fraccionales → el
+   *  fillRect del recubrimiento antialiasa y deja rezumar 1 px del
+   *  trofeo brillante en cada frontera — cedido en fase 220). */
+  function desintegra() {
+    if (fx.activo || fx.fin) return;
+    const ex = [], ey = [];
+    for (let c = 0; c <= DESIN.cols; c++)
+      ex.push(Math.round(DESIN.x0 + c * (DESIN.x1 - DESIN.x0) / DESIN.cols));
+    for (let r = 0; r <= DESIN.rows; r++)
+      ey.push(Math.round(DESIN.y0 + r * (DESIN.y1 - DESIN.y0) / DESIN.rows));
+    const piezas = [];
+    for (let r = 0; r < DESIN.rows; r++) {
+      for (let c = 0; c < DESIN.cols; c++) {
+        const j1 = (Math.sin(r * 12.9898 + c * 78.233) * 43758.5453) % 1;
+        const j2 = (Math.sin(r * 39.3468 + c * 11.135) * 24634.6345) % 1;
+        const j3 = (Math.sin(r * 7.135 + c * 27.238) * 15973.4452) % 1;
+        piezas.push({
+          sx: ex[c], sy: ey[r],                        // recorte fuente
+          cw: ex[c + 1] - ex[c], ch: ey[r + 1] - ey[r],
+          ret: Math.abs(j1) * 0.42 * DESIN.dur,           // retardo escalonado
+          vx: (Math.abs(j2) * 2 - 1) * (30 + 130 * Math.abs(j3)),
+          vy: 60 + 150 * Math.abs(j1),                    // caen (gravedad)
+          vr: (Math.abs(j3) * 2 - 1) * (1.2 + 2.6 * Math.abs(j2)),
+          grav: 240,
+        });
+      }
+    }
+    fx.activo = true; fx.fin = false; fx.t = 0; fx.piezas = piezas;
+  }
+
+  /** Limpia el estado (partido nuevo: _finResetAcum). */
+  function desintLimpia() {
+    fx.activo = false; fx.fin = false; fx.t = 0; fx.piezas = null;
+  }
+
+  /** Estado de UNA pieza a tiempo t local de su vida. Devuelve null si
+   *  aún no ha salido o ya desapareció. */
+  function piezaViva(p, tGlob) {
+    const tl = tGlob - p.ret;
+    if (tl <= 0) return null;
+    const a = 1 - tl / DESIN.vida;       // 1 → 0 (alfa)
+    if (a <= 0) return null;
+    const dx = p.vx * tl;
+    const dy = p.vy * tl + 0.5 * p.grav * tl * tl;
+    return { dx, dy, rot: p.vr * tl, alfa: a };
+  }
+
+  /** SOBRE el panel YA PINTADO: las celdas que ya salieron se RECUBREN
+   *  con el fondo de la cartela (la copa desaparece DEJANDO el azul de
+   *  la cartela — la banda ¡DERROTA! jamás se toca) y los trocitos vivos
+   *  vuelan recortados del propio cartel. Determinista por fx.t. */
+  function pintaDesintegracion() {
+    if (!fx.activo && !fx.fin) return;
+    const img = cartelImagen(false);
+    if (!img) return;                 // sin cartel cargado: nada que romper
+    const tAnim = Math.max(0, fx.t - DESIN.retraso);
+    ctx.save();
+    // 1) celdas ya PARTIDAS: recubiertas con el azul de la cartela
+    //    (sólido — el trocito vivo se pinta ENCIMA, nunca mezcla)
+    ctx.fillStyle = 'rgb(0,6,46)';
+    for (const p of fx.piezas) {
+      const tl = tAnim - p.ret;
+      if (tl <= 0) continue;          // aún no sale: intacta
+      const xC = Math.max(DESIN.x0, p.sx);
+      const yC = Math.max(DESIN.y0, p.sy);
+      const wC = Math.min(DESIN.x1, p.sx + p.cw) - xC;
+      const hC = Math.min(DESIN.y1, p.sy + p.ch) - yC;
+      if (wC > 0 && hC > 0) ctx.fillRect(xC, yC, wC, hC);
+    }
+    // 2) los TROCITOS vivos, recortados del propio cartel: vuelan con
+    //    giro y se funden (informe del dueño: «trocitos que desaparecen»)
+    for (const p of fx.piezas) {
+      const v = piezaViva(p, tAnim);
+      if (!v) continue;
+      ctx.save();
+      ctx.globalAlpha = v.alfa;
+      const cx = p.sx + p.cw / 2 + v.dx;
+      const cy = p.sy + p.ch / 2 + v.dy;
+      ctx.translate(cx, cy);
+      ctx.rotate(v.rot);
+      ctx.drawImage(img, p.sx, p.sy + 34, p.cw, p.ch,
+        -p.cw / 2, -p.ch / 2, p.cw, p.ch);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /** Tic por fotograma (c12 animate): avanza t y repinta el panel mientras
+   *  la animación respira — el hover puede repintar sin romper nada
+   *  (todo el fotograma es determinista por t). */
+  function updatePanelFx(dt) {
+    if (!fx.activo || !group.visible || api.mode !== 'panel') return;
+    fx.t += dt;
+    const tAnim = fx.t - DESIN.retraso;
+    if (tAnim > DESIN.dur + DESIN.vida + 0.05) {
+      // TODAS las piezas ya desaparecieron: copa fuera, banda intacta
+      fx.activo = false; fx.fin = true;
+    }
+    if (api.datos) drawPanel(api.datos, (g && g._finHover) || api.hover);
+  }
   const ensurePoster = (lang, key) => {
     if (posters[key + ':' + lang] !== undefined) return;
     const url = (POSTER_SRC[lang] || POSTER_SRC.es)[key] || '';
@@ -14787,15 +14915,34 @@ function createFanfareBanner(g) {
       d.rNombre || '')}px Outfit, system-ui, sans-serif`;
     ctx.fillText(d.rNombre || '', xR, cY + 1);
     ctx.textAlign = 'left';
-    // ── RESUMEN (mockup: texto blanco plano, sin píldoras):
-    // +monedas · +XP
+    // ── RESUMEN (mockup del dueño con ICONOS — fase 220: «Cometí un error
+    // en el mockup anterior, me faltó poner los iconos de monedas y
+    // experiencia que ahora sí están»): moneda +250 · insignia XP +75.
+    // Medido del mockup (1021×1027 → lienzo 1024, escala ≈1:1):
+    // moneda x 271-364 · y 830-904 (centro 318,866) — texto +250 centro
+    // x 441 (0,432W); insignia x 552-634 (centro 593,866) — texto +75 XP
+    // centro x 736 (0,719W). Los ICONOS son el arte del juego (ico_
+    // monedas/ico_XP — el mismo del menú, vía _icoArt); el texto plano
+    // blanco se queda (mockup: sin píldoras).
+    const cYR = 866;                             // eje vertical de la fila
+    const icoR = 78;                             // lado del icono cuadrado
+    const A22 = (g && g._icoArt) || {};
+    const pintaIco22 = (im, cx) => {
+      if (im && im.complete && im.naturalWidth) {
+        ctx.drawImage(im, Math.round(cx - icoR / 2), cYR - icoR / 2,
+          icoR, icoR);
+      }
+    };
+    pintaIco22(A22.monedas, 318);                // moneda (mockup 271-364)
+    pintaIco22(A22.xp, 593);                     // insignia XP (552-634)
     ctx.font = '800 42px Outfit, system-ui, sans-serif';
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
     ctx.shadowBlur = 6;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(`+${d.mon | 0}`, Math.round(W * 0.432), 865);
-    ctx.fillText(`+${d.xp | 0} XP`, Math.round(W * 0.719), 865);
+    ctx.fillText(`+${d.mon | 0}`, Math.round(W * 0.432), cYR + 3);
+    ctx.fillText(`+${d.xp | 0} XP`, Math.round(W * 0.719), cYR + 3);
     ctx.shadowBlur = 0;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
@@ -14823,6 +14970,10 @@ function createFanfareBanner(g) {
     }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
+    // FASE 220 · DERROTA: la desintegración de la copa vive SIEMPRE al
+    // final del panel (también tras una repinta de hover — el fotograma
+    // es determinista por fx.t: celdas borradas + trocitos en vuelo).
+    pintaDesintegracion();
     tex.needsUpdate = true;
   }
 
@@ -14886,6 +15037,108 @@ function createFanfareBanner(g) {
   }
 
   // canvas expuesto SOLO lectura (diagnóstico/verificación headless)
+  return api;
+}
+
+/* =====================================================================
+ *  FASE 220 · CARTELA «NUEVO SET» / «NEW SET» (petición del dueño):
+ *  «cuando terminamos un SET, antes de empezar el siguiente aparezca
+ *  una imagen en el centro de pantalla indicando NUEVO SET (new_set.png
+ *  para la versión en inglés y nuevo_set.png para la versión en
+ *  español) … el texto aparezca desde el lado derecho fuera de la
+ *  imagen con 0% opacidad, se coloque en el centro de la pantalla a 1
+ *  metro de la mesa, esté 2 segundos 100% opaco y parado y desaparezca
+ *  por la izquierda pasando a medida que se aleja a 0% de opacidad
+ *  hasta desaparecer, esta transición de opacidad es la contraria del
+ *  efecto de aparición de derecha a centro».
+ *  · ARTE del dueño convertido a WebP con alfa (assets/externos/
+ *    nuevo_set.webp ES · new_set.webp EN — 2×~240 KB, el PNG era 1,8 MB).
+ *  · POSICIÓN: centro de la MESA, 1 m SOBRE la superficie (tableTopY
+ *    +1,0 = 1,76 m — a la altura de los ojos, como la fanfarria).
+ *  · TRAYECTORIA: entra por la DERECHA fuera de pantalla (x +3,0) hasta
+ *    el centro (x 0), PARADA 2 s opaca, sale por la IZQUIERDA (x −3,0).
+ *  · OPACIDAD: 0→1 durante la entrada y 1→0 durante la salida — la
+ *    salida es ESPEJO exacto de la entrada (lineal en ambas).
+ *  · El tic lo llama c12 (animate); el disparo lo da el vigilante de
+ *    gameNo (_setBannerVigila — el juego N+1 de la serie acaba de abrir).
+ * ===================================================================== */
+function createNuevoSetBanner() {
+  const W = 1.9, H = 0.691;          // 1600×582 → aspecto 2,749
+  const ENTER_S = 1.1, HOLD_S = 2.0, EXIT_S = 1.1;
+  const X_OFF = 3.0;                 // fuera de pantalla a cada lado
+  const group = new THREE.Group();
+  const texs = {};
+  let listo = false;                 // algúna textura decodificada
+  const texLoader = new THREE.TextureLoader();
+  const carga = (lang, url) => {
+    texLoader.load(url, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      texs[lang] = t;
+      listo = true;
+    });
+  };
+  carga('es', 'assets/externos/nuevo_set.webp');
+  carga('en', 'assets/externos/new_set.webp');
+  const mat = new THREE.MeshBasicMaterial({
+    transparent: true, opacity: 0, depthWrite: false, side: THREE.FrontSide,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+  mesh.renderOrder = 7;              // sobre el confeti (6) y la fanfarria (5)
+  mesh.visible = false;
+  group.add(mesh);
+  group.position.set(X_OFF, DIMS.tableTopY + 1.0, DIMS.tableCenterZ);
+
+  // estados: 'idle' → 'enter' → 'hold' → 'exit' → 'idle'
+  let fase = 'idle';
+  let t = 0;
+  let ultimoLang = '';
+
+  const api = { group, mesh, update };
+
+  /** Dispara la animación (idempotente: en marcha no la reinicia). */
+  api.dispara = () => {
+    if (fase !== 'idle') return;
+    fase = 'enter';
+    t = 0;
+  };
+
+  /** Tic por fotograma: trayectoria + opacidad espejada + idioma vivo. */
+  function update(dt) {
+    if (fase === 'idle') {
+      if (mesh.visible) { mesh.visible = false; mat.opacity = 0; }
+      return;
+    }
+    if (!listo) return;              // arte aún decodificando: espera
+    mesh.visible = true;
+    const lang = (typeof TLang === 'function') ? TLang() : 'es';
+    if (lang !== ultimoLang && (texs[lang] || texs.es)) {
+      mat.map = texs[lang] || texs.es;
+      mat.needsUpdate = true;
+      ultimoLang = lang;
+    }
+    t += dt;
+    if (fase === 'enter') {
+      // derecha → centro: x cae lineal a 0, opacidad sube 0→1 (entrada)
+      const k = Math.min(1, t / ENTER_S);
+      group.position.x = X_OFF * (1 - k);
+      mat.opacity = k;
+      if (k >= 1) { fase = 'hold'; t = 0; }
+    } else if (fase === 'hold') {
+      // PARADA del dueño: 2 s, 100% opaco y quieto en el centro
+      group.position.x = 0;
+      mat.opacity = 1;
+      if (t >= HOLD_S) { fase = 'exit'; t = 0; }
+    } else if (fase === 'exit') {
+      // centro → izquierda: x cae a −X_OFF, opacidad 1→0 — ESPEJO de la
+      // entrada (misma recta, «la transición contraria», lineal en ambas)
+      const k = Math.min(1, t / EXIT_S);
+      group.position.x = -X_OFF * k;
+      mat.opacity = 1 - k;
+      if (k >= 1) { fase = 'idle'; t = 0; mesh.visible = false; mat.opacity = 0; }
+    }
+  }
+
   return api;
 }
 
@@ -17703,6 +17956,12 @@ class PingPongGame {
     this.rig.add(this.fanfareBanner.group);
     this.confetti = createConfetti();
     this.rig.add(this.confetti.points);
+    // FASE 220 · CARTELA «NUEVO SET»: entre juego y juego de la serie
+    // (bestOf>1) cruza la pantalla — vive en el rig como el marcador
+    // (mismo convenio de la casa) y su tic corre en animate.
+    this.setBanner = createNuevoSetBanner();
+    this.rig.add(this.setBanner.group);
+    this._setVigNo = 1;               // vigilante de gameNo (cambio de set)
     // v2.69 · CAMPEONATOS = CARPETAS: La Locura vive en championships/
     // locura/ y ChampLoader la descubre, importa y arranca igual que
     // cualquier otro campeonato. El núcleo YA NO CONOCE campeonato alguno:
@@ -41528,6 +41787,12 @@ class PingPongGame {
     // transiciones del árbitro —que el resync le espeja— son la única
     // fuente común. Barato: 3 comparaciones por frame.
     this._finVigila(dt);
+    // FASE 220 · la CARTELA NUEVO SET respira (entre juego y juego) y la
+    // DESINTEGRACIÓN de la copa avanza SOLO mientras su animación corre
+    // (derrota: repinta el panel por fotograma — determinista por t).
+    this.setBanner.update(dt);
+    this.fanfareBanner.updatePanelFx(dt);
+    this._setBannerVigila();
     if (this.confettiBurst > 0) this.confettiBurst = Math.max(0, this.confettiBurst - dt);
     this.confetti.update(
       dt,
@@ -43531,7 +43796,9 @@ class PingPongGame {
   }
 
   /** Reset de acumuladores: partido NUEVO (matchT0 cambió). FASE 208: el
-   *  banner vuelve a modo FANFARRIA y los datos del fin se sueltan. */
+   *  banner vuelve a modo FANFARRIA y los datos del fin se sueltan.
+   *  FASE 220: la desintegración de la copa también se limpia — un
+   *  partido nuevo nace con su copa ENTERA. */
   _finResetAcum() {
     this._finA = { heat: [], golpes: 0, aces: 0, best: 0, rl: -1 };
     this._finDado = false;
@@ -43543,6 +43810,7 @@ class PingPongGame {
       this.fanfareBanner.rects = [];
       this.fanfareBanner.datos = null;
       this._finHover = [-1, -1];
+      try { this.fanfareBanner.desintLimpia(); } catch (eD22) { /* */ }
     }
     if (this.rules._finHold) this.rules._finHold = false;
   }
@@ -43672,6 +43940,23 @@ class PingPongGame {
     // MJ1b · fanfarria de victoria / trombón de derrota al abrir el panel
     // (petición del dueño: «que salga fanfarria … acorde a cada estado»)
     if (this.audio) this.audio.finSfx(win);
+    // FASE 220 · FANFARRIA DE IMAGEN (petición del dueño: «estas cartelas
+    // traían consigo fanfarria tanto sonora como de imagen. En la victoria
+    // se disparará el confetí y suena un sonido de victoria. Con la derrota
+    // suena un sonido de derrota y la imagen de la copa se desintegra en
+    // trocitos que desaparecen y queda solo el cartel con el texto
+    // DERROTA»):
+    // · VICTORIA → CONFETI garantizado en TODOS los caminos (el camino
+    //   del invitado v2 no pasa por startFanfare: se lo daba el flag
+    //   fanfareWin que jamás se ponía — ahora se firma aquí y abajo).
+    // · DERROTA → la COPA SE DESINTEGRA (piezas del propio cartel que
+    //   vuelan y se funden; queda la banda ¡DERROTA!).
+    this.fanfareWin = !!win;
+    if (win) {
+      this.confettiBurst = 3.2;
+    } else {
+      try { this.fanfareBanner.desintegra(); } catch (eD22) { /* */ }
+    }
   }
 
   /** Cierra el estado FIN1. soltar=true suelta la auto-revancha (c06). */
@@ -43680,6 +43965,23 @@ class PingPongGame {
     this._finPend = null;
     this._sbRestauraFin();   // FASE 218 · FIN7: el marcador de mesa vuelve
     if (soltar && this.rules._finHold) this.rules._finHold = false;
+  }
+
+  /** FASE 220 · VIGILANTE DE CAMBIO DE SET (petición del dueño: «cuando
+   *  terminamos un SET, antes de empezar el siguiente aparezca una imagen
+   *  en el centro de pantalla indicando NUEVO SET»): el árbitro (c06)
+   *  cuenta la serie con gameNo — SOLO sube cuando un juego de la serie
+   *  (bestOf>1 en match/duelos) termina y el siguiente abre — y el
+   *  resync de NETAAA lo espeja al invitado (r.gameNo = m.gn), así que
+   *  ESTE comparador por frame cubre local, anfitrión E invitado.
+   *  startMatch reinicia gameNo a 1: la caída NO dispara nada (un
+   *  enfrentamiento nuevo no es un «nuevo set»). Barato: 1 comparación. */
+  _setBannerVigila() {
+    const no = this.rules.gameNo | 0;
+    if (no > (this._setVigNo || 1) && this.setBanner) {
+      try { this.setBanner.dispara(); } catch (eS22) { /* */ }
+    }
+    this._setVigNo = no;
   }
 
   /** FASE 218 · FIN7 · EL MARCADOR DE MESA SE OCULTA mientras el panel

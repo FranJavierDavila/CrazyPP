@@ -1,3 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.10.18-BTN1, fase 218 · FIN7: LA CARTELA ENMARCADA DEL FIN DE PARTIDA; sello actualizado
-# por bump_version.py desde 3.10.17-FIN7)
-6d878ad97d7b65216c6befbe0f477239f1d0a7f02d04a6bdc715604bc797607f
+# SHA256 del game.html que produjo esta división (3.10.19-SETF1, fase 220 · SETF1: FANFARRIA DEL FIN + CARTELA NUEVO SET + ICONOS DEL RESUMEN · 2738795 bytes)
+cd134a7e111fb153fe84fa3778cf6130b6a72fde9b8a554463cb86a01b01287a

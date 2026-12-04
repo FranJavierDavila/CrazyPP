@@ -3437,7 +3437,134 @@ export function createFanfareBanner(g) {
     hover: [-1, -1],       // índice de rect apuntado POR MANDO
     rects: [],             // rects del modo activo (lienzo 1024²)
     draw, drawPanel, drawStats, repinta, langChanged,
+    desintegra, updatePanelFx, desintLimpia,
+    get fx() { return fx; },   // estado de la desintegración (sondas)
   };
+
+  /* FASE 220 · DESINTEGRACIÓN DE LA COPA (petición del dueño: «con la
+   * derrota suena un sonido de derrota y la imagen de la copa se
+   * desintegra en trocitos que desaparecen y queda solo el cartel con
+   * el texto DERROTA»): el cartel oficial del panel (poster_lose, copa
+   * + banda) se ROMPE en una rejilla de piezas SOLO en la ZONA DE LA
+   * COPA — la banda metálica ¡DERROTA! (webp y 400..663, medida con
+   * PIL) permanece intacta — cada trocito sale volando con giro y se
+   * funde a 0. La animación vive en ESTE lienzo (piezas 2D recortadas
+   * del propio webp) y es determinista por t: cualquier repinta de
+   * hover reconstruye el MISMO fotograma.
+   * Región de la copa en el webp: x 314..727 · y 105..398 → en LIENZO
+   * (poster subido 34 px: drawImage(img, 0, −34)): y 71..364. */
+  const DESIN = {
+    x0: 314, y0: 71, x1: 727, y1: 364,   // copa en coords del lienzo
+    cols: 12, rows: 7,                   // rejilla de trocitos
+    retraso: 0.55,                       // s espera tras abrir el panel
+    dur: 1.9,                            // s de salida de piezas
+    vida: 1.05,                          // s de vida de cada pieza
+  };
+  const fx = { activo: false, fin: false, t: 0, piezas: null };
+
+  /** Arranca la desintegración (c12 la llama al abrir el panel de
+   *  DERROTA). Determinista: piezas con retardo/velocidad/giro fijos.
+   *  La rejilla corta con BORDES ENTEROS (bordes fraccionales → el
+   *  fillRect del recubrimiento antialiasa y deja rezumar 1 px del
+   *  trofeo brillante en cada frontera — cedido en fase 220). */
+  function desintegra() {
+    if (fx.activo || fx.fin) return;
+    const ex = [], ey = [];
+    for (let c = 0; c <= DESIN.cols; c++)
+      ex.push(Math.round(DESIN.x0 + c * (DESIN.x1 - DESIN.x0) / DESIN.cols));
+    for (let r = 0; r <= DESIN.rows; r++)
+      ey.push(Math.round(DESIN.y0 + r * (DESIN.y1 - DESIN.y0) / DESIN.rows));
+    const piezas = [];
+    for (let r = 0; r < DESIN.rows; r++) {
+      for (let c = 0; c < DESIN.cols; c++) {
+        const j1 = (Math.sin(r * 12.9898 + c * 78.233) * 43758.5453) % 1;
+        const j2 = (Math.sin(r * 39.3468 + c * 11.135) * 24634.6345) % 1;
+        const j3 = (Math.sin(r * 7.135 + c * 27.238) * 15973.4452) % 1;
+        piezas.push({
+          sx: ex[c], sy: ey[r],                        // recorte fuente
+          cw: ex[c + 1] - ex[c], ch: ey[r + 1] - ey[r],
+          ret: Math.abs(j1) * 0.42 * DESIN.dur,           // retardo escalonado
+          vx: (Math.abs(j2) * 2 - 1) * (30 + 130 * Math.abs(j3)),
+          vy: 60 + 150 * Math.abs(j1),                    // caen (gravedad)
+          vr: (Math.abs(j3) * 2 - 1) * (1.2 + 2.6 * Math.abs(j2)),
+          grav: 240,
+        });
+      }
+    }
+    fx.activo = true; fx.fin = false; fx.t = 0; fx.piezas = piezas;
+  }
+
+  /** Limpia el estado (partido nuevo: _finResetAcum). */
+  function desintLimpia() {
+    fx.activo = false; fx.fin = false; fx.t = 0; fx.piezas = null;
+  }
+
+  /** Estado de UNA pieza a tiempo t local de su vida. Devuelve null si
+   *  aún no ha salido o ya desapareció. */
+  function piezaViva(p, tGlob) {
+    const tl = tGlob - p.ret;
+    if (tl <= 0) return null;
+    const a = 1 - tl / DESIN.vida;       // 1 → 0 (alfa)
+    if (a <= 0) return null;
+    const dx = p.vx * tl;
+    const dy = p.vy * tl + 0.5 * p.grav * tl * tl;
+    return { dx, dy, rot: p.vr * tl, alfa: a };
+  }
+
+  /** SOBRE el panel YA PINTADO: las celdas que ya salieron se RECUBREN
+   *  con el fondo de la cartela (la copa desaparece DEJANDO el azul de
+   *  la cartela — la banda ¡DERROTA! jamás se toca) y los trocitos vivos
+   *  vuelan recortados del propio cartel. Determinista por fx.t. */
+  function pintaDesintegracion() {
+    if (!fx.activo && !fx.fin) return;
+    const img = cartelImagen(false);
+    if (!img) return;                 // sin cartel cargado: nada que romper
+    const tAnim = Math.max(0, fx.t - DESIN.retraso);
+    ctx.save();
+    // 1) celdas ya PARTIDAS: recubiertas con el azul de la cartela
+    //    (sólido — el trocito vivo se pinta ENCIMA, nunca mezcla)
+    ctx.fillStyle = 'rgb(0,6,46)';
+    for (const p of fx.piezas) {
+      const tl = tAnim - p.ret;
+      if (tl <= 0) continue;          // aún no sale: intacta
+      const xC = Math.max(DESIN.x0, p.sx);
+      const yC = Math.max(DESIN.y0, p.sy);
+      const wC = Math.min(DESIN.x1, p.sx + p.cw) - xC;
+      const hC = Math.min(DESIN.y1, p.sy + p.ch) - yC;
+      if (wC > 0 && hC > 0) ctx.fillRect(xC, yC, wC, hC);
+    }
+    // 2) los TROCITOS vivos, recortados del propio cartel: vuelan con
+    //    giro y se funden (informe del dueño: «trocitos que desaparecen»)
+    for (const p of fx.piezas) {
+      const v = piezaViva(p, tAnim);
+      if (!v) continue;
+      ctx.save();
+      ctx.globalAlpha = v.alfa;
+      const cx = p.sx + p.cw / 2 + v.dx;
+      const cy = p.sy + p.ch / 2 + v.dy;
+      ctx.translate(cx, cy);
+      ctx.rotate(v.rot);
+      ctx.drawImage(img, p.sx, p.sy + 34, p.cw, p.ch,
+        -p.cw / 2, -p.ch / 2, p.cw, p.ch);
+      ctx.restore();
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /** Tic por fotograma (c12 animate): avanza t y repinta el panel mientras
+   *  la animación respira — el hover puede repintar sin romper nada
+   *  (todo el fotograma es determinista por t). */
+  function updatePanelFx(dt) {
+    if (!fx.activo || !group.visible || api.mode !== 'panel') return;
+    fx.t += dt;
+    const tAnim = fx.t - DESIN.retraso;
+    if (tAnim > DESIN.dur + DESIN.vida + 0.05) {
+      // TODAS las piezas ya desaparecieron: copa fuera, banda intacta
+      fx.activo = false; fx.fin = true;
+    }
+    if (api.datos) drawPanel(api.datos, (g && g._finHover) || api.hover);
+  }
   const ensurePoster = (lang, key) => {
     if (posters[key + ':' + lang] !== undefined) return;
     const url = (POSTER_SRC[lang] || POSTER_SRC.es)[key] || '';
@@ -3666,15 +3793,34 @@ export function createFanfareBanner(g) {
       d.rNombre || '')}px Outfit, system-ui, sans-serif`;
     ctx.fillText(d.rNombre || '', xR, cY + 1);
     ctx.textAlign = 'left';
-    // ── RESUMEN (mockup: texto blanco plano, sin píldoras):
-    // +monedas · +XP
+    // ── RESUMEN (mockup del dueño con ICONOS — fase 220: «Cometí un error
+    // en el mockup anterior, me faltó poner los iconos de monedas y
+    // experiencia que ahora sí están»): moneda +250 · insignia XP +75.
+    // Medido del mockup (1021×1027 → lienzo 1024, escala ≈1:1):
+    // moneda x 271-364 · y 830-904 (centro 318,866) — texto +250 centro
+    // x 441 (0,432W); insignia x 552-634 (centro 593,866) — texto +75 XP
+    // centro x 736 (0,719W). Los ICONOS son el arte del juego (ico_
+    // monedas/ico_XP — el mismo del menú, vía _icoArt); el texto plano
+    // blanco se queda (mockup: sin píldoras).
+    const cYR = 866;                             // eje vertical de la fila
+    const icoR = 78;                             // lado del icono cuadrado
+    const A22 = (g && g._icoArt) || {};
+    const pintaIco22 = (im, cx) => {
+      if (im && im.complete && im.naturalWidth) {
+        ctx.drawImage(im, Math.round(cx - icoR / 2), cYR - icoR / 2,
+          icoR, icoR);
+      }
+    };
+    pintaIco22(A22.monedas, 318);                // moneda (mockup 271-364)
+    pintaIco22(A22.xp, 593);                     // insignia XP (552-634)
     ctx.font = '800 42px Outfit, system-ui, sans-serif';
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.55)';
     ctx.shadowBlur = 6;
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(`+${d.mon | 0}`, Math.round(W * 0.432), 865);
-    ctx.fillText(`+${d.xp | 0} XP`, Math.round(W * 0.719), 865);
+    ctx.fillText(`+${d.mon | 0}`, Math.round(W * 0.432), cYR + 3);
+    ctx.fillText(`+${d.xp | 0} XP`, Math.round(W * 0.719), cYR + 3);
     ctx.shadowBlur = 0;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
@@ -3702,6 +3848,10 @@ export function createFanfareBanner(g) {
     }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
+    // FASE 220 · DERROTA: la desintegración de la copa vive SIEMPRE al
+    // final del panel (también tras una repinta de hover — el fotograma
+    // es determinista por fx.t: celdas borradas + trocitos en vuelo).
+    pintaDesintegracion();
     tex.needsUpdate = true;
   }
 
@@ -3765,6 +3915,108 @@ export function createFanfareBanner(g) {
   }
 
   // canvas expuesto SOLO lectura (diagnóstico/verificación headless)
+  return api;
+}
+
+/* =====================================================================
+ *  FASE 220 · CARTELA «NUEVO SET» / «NEW SET» (petición del dueño):
+ *  «cuando terminamos un SET, antes de empezar el siguiente aparezca
+ *  una imagen en el centro de pantalla indicando NUEVO SET (new_set.png
+ *  para la versión en inglés y nuevo_set.png para la versión en
+ *  español) … el texto aparezca desde el lado derecho fuera de la
+ *  imagen con 0% opacidad, se coloque en el centro de la pantalla a 1
+ *  metro de la mesa, esté 2 segundos 100% opaco y parado y desaparezca
+ *  por la izquierda pasando a medida que se aleja a 0% de opacidad
+ *  hasta desaparecer, esta transición de opacidad es la contraria del
+ *  efecto de aparición de derecha a centro».
+ *  · ARTE del dueño convertido a WebP con alfa (assets/externos/
+ *    nuevo_set.webp ES · new_set.webp EN — 2×~240 KB, el PNG era 1,8 MB).
+ *  · POSICIÓN: centro de la MESA, 1 m SOBRE la superficie (tableTopY
+ *    +1,0 = 1,76 m — a la altura de los ojos, como la fanfarria).
+ *  · TRAYECTORIA: entra por la DERECHA fuera de pantalla (x +3,0) hasta
+ *    el centro (x 0), PARADA 2 s opaca, sale por la IZQUIERDA (x −3,0).
+ *  · OPACIDAD: 0→1 durante la entrada y 1→0 durante la salida — la
+ *    salida es ESPEJO exacto de la entrada (lineal en ambas).
+ *  · El tic lo llama c12 (animate); el disparo lo da el vigilante de
+ *    gameNo (_setBannerVigila — el juego N+1 de la serie acaba de abrir).
+ * ===================================================================== */
+export function createNuevoSetBanner() {
+  const W = 1.9, H = 0.691;          // 1600×582 → aspecto 2,749
+  const ENTER_S = 1.1, HOLD_S = 2.0, EXIT_S = 1.1;
+  const X_OFF = 3.0;                 // fuera de pantalla a cada lado
+  const group = new THREE.Group();
+  const texs = {};
+  let listo = false;                 // algúna textura decodificada
+  const texLoader = new THREE.TextureLoader();
+  const carga = (lang, url) => {
+    texLoader.load(url, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4;
+      texs[lang] = t;
+      listo = true;
+    });
+  };
+  carga('es', 'assets/externos/nuevo_set.webp');
+  carga('en', 'assets/externos/new_set.webp');
+  const mat = new THREE.MeshBasicMaterial({
+    transparent: true, opacity: 0, depthWrite: false, side: THREE.FrontSide,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
+  mesh.renderOrder = 7;              // sobre el confeti (6) y la fanfarria (5)
+  mesh.visible = false;
+  group.add(mesh);
+  group.position.set(X_OFF, DIMS.tableTopY + 1.0, DIMS.tableCenterZ);
+
+  // estados: 'idle' → 'enter' → 'hold' → 'exit' → 'idle'
+  let fase = 'idle';
+  let t = 0;
+  let ultimoLang = '';
+
+  const api = { group, mesh, update };
+
+  /** Dispara la animación (idempotente: en marcha no la reinicia). */
+  api.dispara = () => {
+    if (fase !== 'idle') return;
+    fase = 'enter';
+    t = 0;
+  };
+
+  /** Tic por fotograma: trayectoria + opacidad espejada + idioma vivo. */
+  function update(dt) {
+    if (fase === 'idle') {
+      if (mesh.visible) { mesh.visible = false; mat.opacity = 0; }
+      return;
+    }
+    if (!listo) return;              // arte aún decodificando: espera
+    mesh.visible = true;
+    const lang = (typeof TLang === 'function') ? TLang() : 'es';
+    if (lang !== ultimoLang && (texs[lang] || texs.es)) {
+      mat.map = texs[lang] || texs.es;
+      mat.needsUpdate = true;
+      ultimoLang = lang;
+    }
+    t += dt;
+    if (fase === 'enter') {
+      // derecha → centro: x cae lineal a 0, opacidad sube 0→1 (entrada)
+      const k = Math.min(1, t / ENTER_S);
+      group.position.x = X_OFF * (1 - k);
+      mat.opacity = k;
+      if (k >= 1) { fase = 'hold'; t = 0; }
+    } else if (fase === 'hold') {
+      // PARADA del dueño: 2 s, 100% opaco y quieto en el centro
+      group.position.x = 0;
+      mat.opacity = 1;
+      if (t >= HOLD_S) { fase = 'exit'; t = 0; }
+    } else if (fase === 'exit') {
+      // centro → izquierda: x cae a −X_OFF, opacidad 1→0 — ESPEJO de la
+      // entrada (misma recta, «la transición contraria», lineal en ambas)
+      const k = Math.min(1, t / EXIT_S);
+      group.position.x = -X_OFF * k;
+      mat.opacity = 1 - k;
+      if (k >= 1) { fase = 'idle'; t = 0; mesh.visible = false; mat.opacity = 0; }
+    }
+  }
+
   return api;
 }
 

@@ -940,6 +940,12 @@ export class PingPongGame {
     this.rig.add(this.fanfareBanner.group);
     this.confetti = createConfetti();
     this.rig.add(this.confetti.points);
+    // FASE 220 · CARTELA «NUEVO SET»: entre juego y juego de la serie
+    // (bestOf>1) cruza la pantalla — vive en el rig como el marcador
+    // (mismo convenio de la casa) y su tic corre en animate.
+    this.setBanner = createNuevoSetBanner();
+    this.rig.add(this.setBanner.group);
+    this._setVigNo = 1;               // vigilante de gameNo (cambio de set)
     // v2.69 · CAMPEONATOS = CARPETAS: La Locura vive en championships/
     // locura/ y ChampLoader la descubre, importa y arranca igual que
     // cualquier otro campeonato. El núcleo YA NO CONOCE campeonato alguno:
@@ -24765,6 +24771,12 @@ export class PingPongGame {
     // transiciones del árbitro —que el resync le espeja— son la única
     // fuente común. Barato: 3 comparaciones por frame.
     this._finVigila(dt);
+    // FASE 220 · la CARTELA NUEVO SET respira (entre juego y juego) y la
+    // DESINTEGRACIÓN de la copa avanza SOLO mientras su animación corre
+    // (derrota: repinta el panel por fotograma — determinista por t).
+    this.setBanner.update(dt);
+    this.fanfareBanner.updatePanelFx(dt);
+    this._setBannerVigila();
     if (this.confettiBurst > 0) this.confettiBurst = Math.max(0, this.confettiBurst - dt);
     this.confetti.update(
       dt,
@@ -26768,7 +26780,9 @@ export class PingPongGame {
   }
 
   /** Reset de acumuladores: partido NUEVO (matchT0 cambió). FASE 208: el
-   *  banner vuelve a modo FANFARRIA y los datos del fin se sueltan. */
+   *  banner vuelve a modo FANFARRIA y los datos del fin se sueltan.
+   *  FASE 220: la desintegración de la copa también se limpia — un
+   *  partido nuevo nace con su copa ENTERA. */
   _finResetAcum() {
     this._finA = { heat: [], golpes: 0, aces: 0, best: 0, rl: -1 };
     this._finDado = false;
@@ -26780,6 +26794,7 @@ export class PingPongGame {
       this.fanfareBanner.rects = [];
       this.fanfareBanner.datos = null;
       this._finHover = [-1, -1];
+      try { this.fanfareBanner.desintLimpia(); } catch (eD22) { /* */ }
     }
     if (this.rules._finHold) this.rules._finHold = false;
   }
@@ -26909,6 +26924,23 @@ export class PingPongGame {
     // MJ1b · fanfarria de victoria / trombón de derrota al abrir el panel
     // (petición del dueño: «que salga fanfarria … acorde a cada estado»)
     if (this.audio) this.audio.finSfx(win);
+    // FASE 220 · FANFARRIA DE IMAGEN (petición del dueño: «estas cartelas
+    // traían consigo fanfarria tanto sonora como de imagen. En la victoria
+    // se disparará el confetí y suena un sonido de victoria. Con la derrota
+    // suena un sonido de derrota y la imagen de la copa se desintegra en
+    // trocitos que desaparecen y queda solo el cartel con el texto
+    // DERROTA»):
+    // · VICTORIA → CONFETI garantizado en TODOS los caminos (el camino
+    //   del invitado v2 no pasa por startFanfare: se lo daba el flag
+    //   fanfareWin que jamás se ponía — ahora se firma aquí y abajo).
+    // · DERROTA → la COPA SE DESINTEGRA (piezas del propio cartel que
+    //   vuelan y se funden; queda la banda ¡DERROTA!).
+    this.fanfareWin = !!win;
+    if (win) {
+      this.confettiBurst = 3.2;
+    } else {
+      try { this.fanfareBanner.desintegra(); } catch (eD22) { /* */ }
+    }
   }
 
   /** Cierra el estado FIN1. soltar=true suelta la auto-revancha (c06). */
@@ -26917,6 +26949,23 @@ export class PingPongGame {
     this._finPend = null;
     this._sbRestauraFin();   // FASE 218 · FIN7: el marcador de mesa vuelve
     if (soltar && this.rules._finHold) this.rules._finHold = false;
+  }
+
+  /** FASE 220 · VIGILANTE DE CAMBIO DE SET (petición del dueño: «cuando
+   *  terminamos un SET, antes de empezar el siguiente aparezca una imagen
+   *  en el centro de pantalla indicando NUEVO SET»): el árbitro (c06)
+   *  cuenta la serie con gameNo — SOLO sube cuando un juego de la serie
+   *  (bestOf>1 en match/duelos) termina y el siguiente abre — y el
+   *  resync de NETAAA lo espeja al invitado (r.gameNo = m.gn), así que
+   *  ESTE comparador por frame cubre local, anfitrión E invitado.
+   *  startMatch reinicia gameNo a 1: la caída NO dispara nada (un
+   *  enfrentamiento nuevo no es un «nuevo set»). Barato: 1 comparación. */
+  _setBannerVigila() {
+    const no = this.rules.gameNo | 0;
+    if (no > (this._setVigNo || 1) && this.setBanner) {
+      try { this.setBanner.dispara(); } catch (eS22) { /* */ }
+    }
+    this._setVigNo = no;
   }
 
   /** FASE 218 · FIN7 · EL MARCADOR DE MESA SE OCULTA mientras el panel
@@ -27641,7 +27690,7 @@ import { GameAudio } from './c03_audio_voz.js';
 import { CCD_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, predictStrike, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpMountQ, tmpTarget, tmpV, updatePaddleSim } from './c04_fisica_ccd.js';
 import { ACHIEVEMENTS, GameStats, OpponentAI, Rules } from './c06_logros_stats_ia_rival.js';
 import { AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa } from './c07_escena_sala.js';
-import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
+import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
 import { NetLink, PPNET } from './c09_red_netlink.js';
 import { RedSocial } from './c09c_red_social.js';
 import { AIM_BLADE, AIM_BX, AIM_BY, AIM_BZ, AIM_FACE, AIM_FWD, AIM_RIGHT, AIM_XA, AIM_Z, AI_TOSS_T, BALL_HAND_LIFT, CHAMPS_STATE, MENU_LOGO_SRC, SWING_POSE, aimM, aimPitchQ, aimRollQ, closAx, closQ, closX, poseQ, swingV } from './c10_menu_saque.js';

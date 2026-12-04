@@ -13251,3 +13251,10 @@ in place, golden 9b85b237):
   probe_ancla_circulo_avt4 LIMPIO · probe_chmp5_r212 PASS ·
   probe_fin_maquina PASS · probe_xr_fake PASS · qa_version 31/31 ·
   qa_rendimiento 16/16 (presupuesto 2,710,296 B).
+- DEPLOY local preparado: deploy_pages.py sobre HEAD 835f7530 → sitio
+  873 ficheros · 267.2 MB · smoke verde (203 peticiones, 0 fallos de red,
+  0 pageerrors) · refs/heads/pages → 98d12d8b4. PUSH PENDIENTE: el
+  sandbox no tiene credenciales (GIT_TERMINAL_PROMPT=0 falla limpio) —
+  el dueño aporta el PAT ROTADO (el anterior quedó reexpuesto) y se
+  ejecuta: GIT_TOKEN=… python3 scripts/deploy_pages.py --push --release
+  --backup + verify_pages_live.py 3.10.14-AJUS2.

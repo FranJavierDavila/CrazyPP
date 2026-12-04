@@ -13060,3 +13060,13 @@ in place, golden 9b85b237):
   c00+badge+hub+sw CACHE+VERSION.json · golden 2096b94215f665ce ·
   2,703,513 B) · tarjeta 3.10.11 escrita en novedades.html · worklog
   §112 · deploy pages + verify_pages_live al cerrar §112.
+- CIERRE §112: el push de pages necesitó GIT_TOKEN (--push) → GitHub pages
+  035a1218c (849 ficheros, smoke verde bajo /CrazyPP/) · la historia local
+  estaba DESCONECTADA del remoto (el entorno re-ancló el árbol en 875ee72):
+  integración SIN reescritura — commit de árbol vía plumbing efca53cd
+  (árbol = 1e0fce4 verificado, padre = 8328250) y PUSH FAST-FORWARD
+  8328250..efca53cd a main + respaldo main→proyecto (0 archivos borrados
+  del remoto: diff D=0) · verify_pages_live 3.10.11-CHMP5 PASS (190
+  peticiones OK · 0 fallos de red · 0 pageerrors — ojo: el verificador
+  exige la versión como argumento, sin ella compara contra 3.6.2-SDK2) ·
+  ramas locales re-ancladas a efca53cd.

@@ -4,3 +4,8 @@ node_modules/
 
 download/avt2-fase201.bundle
 download/avt2-fase201.bundle.part-*
+.env
+.secrets/
+db/
+download/avt2-fase201.bundle
+download/avt2-fase201.bundle.part-*

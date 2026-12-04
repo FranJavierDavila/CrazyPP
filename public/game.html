@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.11-CHMP5</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.12-AJUS1</span>
     </div>
   </main>
 
@@ -4151,7 +4151,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.10.11-CHMP5';
+  const VERSION = '3.10.12-AJUS1';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -24883,6 +24883,9 @@ class PingPongGame {
   }
 
   toggleMenu() {
+    // AJUS · fase 213 · con la cartela de Ajustes abierta, B/Volver la
+    // cierra y la Cartela Principal vuelve (idéntico al pacto CHMP)
+    if (this.ajustesCartela) { this.hideAjustesCartela(true); return; }
     // CHMP · fase 205 · con la cartela de campeonatos abierta, B/Volver la
     // cierra y la Cartela Principal vuelve (jamás se cierra el menú de verdad)
     if (this.champCartela) { this.hideChampCartela(true); return; }
@@ -25759,6 +25762,7 @@ class PingPongGame {
   onSelectEnd(i) {
     if (this.disposed) return;
     // CHMP · fase 205 · soltar el gatillo cierra el AGARRE del carrusel
+    if (this.ajustesCartela) return;   // AJUS · fase 213 · sin arrastre aquí
     if (this.champCartela) { this._chmpSuelta(i); return; }
     if (this._menuDrag && this._menuDrag.hand === i) this._menuDrag = null;
     if (this._mesaGrab && this._mesaGrab.hand === i) {
@@ -26200,6 +26204,13 @@ class PingPongGame {
         // (carrusel de posters en el fondo actual). Sin XR (portada 2D) o
         // sin catálogo cargado, cae a la página legada como hasta hoy.
         this._tiendaCompra = null;   // r85 · la tienda no sobrevive a la navegación
+        // AJUS · fase 213 · «Ajustes» despliega la CARTELA 3D del dueño
+        // (6 botones del sprite fondo.png). Sin XR (portada 2D) cae a la
+        // página legada como hasta hoy — mismo pacto que CHMP.
+        if (arg === 'opts' && this.renderer && this.renderer.xr &&
+            this.renderer.xr.isPresenting && this.showAjustesCartela()) {
+          break;
+        }
         if (arg === 'champs' && this.renderer && this.renderer.xr &&
             this.renderer.xr.isPresenting && this.showChampCartela()) {
           break;
@@ -30228,6 +30239,9 @@ class PingPongGame {
     // manda; al cerrarlo, la pantalla sigue intacta y EMPEZAR vuelve a ser
     // el botón que manda. Cubre menú completo Y prompt del Hall (hallask).
     if (this.menuOpen) {
+      // AJUS · fase 213 · la cartela de Ajustes manda sobre el arco
+      // (el menú está escondido detrás: sus botones no pueden recibir)
+      if (this.ajustesCartela) { this._ajusPulsa(i); return; }
       // CHMP · fase 205 · la cartela de campeonatos manda sobre el arco
       // (el menú está escondido detrás: sus botones no pueden recibir)
       if (this.champCartela) { this._chmpPulsa(i); return; }
@@ -39037,6 +39051,526 @@ class PingPongGame {
     }
   }
 
+  /* =====================================================================
+   *  AJUS · fase 213 · CARTELA DE AJUSTES EN 3D (mockups del dueño
+   *  «mockup.jpg» 1672×1024 + «mockup_boton pulsado.jpg» + recursos
+   *  fondo.png/mascara.png de ajustes.zip)
+   *  =====================================================================
+   *  MISMA CARTUELA DE LA CASA que CHMP (fase 212): panel de cristal azul
+   *  oscuro degradado + PERÍMETRO de trazo azul claro con la ligera
+   *  transparencia horneada en canvas (drawArcanoPanel) — el mockup mide
+   *  1672×1024 (aspecto 1.633 = el del panel 2.22×1.36 de CHMP).
+   *  LOS 6 BOTONES del sprite fondo.png (1234×942, 6 filas de 1234×148 con
+   *  período 159 px) mapean 1:1 con las 6 categorías del AJUSTES legado
+   *  (CONFIG_SECCIONES.rejillas.ajustes: Juego/Sala/Sonido/Visual/
+   *  Rendimiento/Pala — Ko-fi fuera desde r72, Perfil fuera desde r157):
+   *  cada botón abre SU página legada (hideAjustesCartela(true) + menuPage).
+   *  RÓTULOS: las barras del mockup llegan vacías — se hornean con la
+   *  etiqueta viva de la categoría (T('cat_*'), ES/EN, Outfit autoajustado)
+   *  para que la cartela sea usable en VR (mismo contrato que el Volver
+   *  cocido de CHMP).
+   *  MÁSCARA DORADA (mascara.png, disco 145×144 alfa≈153): se coloca SOBRE
+   *  el icono circular del botón cuando está SELECCIONADO (hover del rayo)
+   *  — el mockup pulsado muestra el anillo plateado vuelto oro.
+   *  VOLVER de SIEMPRE (arte btn_volver/_on de la casa, horneado con el
+   *  rótulo) en la esquina superior izquierda, grande y bien visible.
+   *  SIN carrusel: botones planos con hover honesto + haz/cursor por mando
+   *  (patrón CHMP íntegro). ============================================================== */
+  static AJUS = {
+    // cartela de la casa: MISMO panel/z que CHMP (fase 212)
+    panel: { w: 2.22, h: 1.36, z: -0.4 },
+    // sprite fondo.png: 6 filas de 1234×148, y de arranque por fila
+    spriteW: 1234, filaH: 148,
+    filas: [0, 159, 318, 477, 635, 794],
+    // GEOMETRÍA del mockup (1672×1024 → m, escala 2.22/1672): filas
+    // x 295..1438 (1143 px → 1.5186 m) · fila 1 centro y 201.5 px →
+    // +0.4124 m · período 147.5 px → 0.1958 m · alto de fila 137.5 px
+    // (coherente con el sprite: 1.5186×148/1234 = 0.1823 m)
+    filaW: 1.5186,
+    filaY0: 0.4124,
+    paso: 0.1958,
+    // el ICONO circular dentro de la fila: centro del sprite x 76 →
+    // −0.666 m del centro de fila; la MÁSCARA (145 px) cubre su disco
+    iconoDx: -0.666,
+    mascaraD: 0.178,
+    // ventana libre de la barra para el rótulo (px del sprite, fuera del
+    // icono y del remate derecho del marco)
+    rotulo: { x0: 190, x1: 1170, fs: 56 },
+    // VOLVER de SIEMPRE en la esquina superior izquierda del panel
+    // (mockup: arte 197×80 px → 0.27 m de ancho, un pelín mayor que la
+    // captura para que sea bien visible con margen al trazo)
+    volver: { x: -0.94, y: 0.61, w: 0.27 },
+    arte: 'assets/ui/Ajustes/',
+    // BOTONES → página legada de su categoría (ids EXACTOS del despacho)
+    botones: [
+      { pagina: 'optsJuego', clave: 'cat_juego' },     // mando (gamepad)
+      { pagina: 'optsSala', clave: 'cat_sala' },       // estadio/sala
+      { pagina: 'optsSonido', clave: 'cat_sonido' },   // altavoz
+      { pagina: 'optsVisual', clave: 'cat_visual' },   // monitor+pincel
+      { pagina: 'optsRendi', clave: 'cat_rendi' },     // velocímetro
+      { pagina: 'optsPala', clave: 'cat_pala' },       // pala+bola
+    ],
+  };
+
+  /** Carga perezosa del arte de AJUSTES (fondo + máscara del dueño; cada
+   *  llegada re-hornea los botones — mismo contrato que _chmpArte). */
+  _ajusArte() {
+    if (this._ajusImgs) return this._ajusImgs;
+    const nombres = ['fondo', 'mascara'];
+    const imgs = {};
+    for (const n of nombres) {
+      const im = new Image();
+      im.onload = () => { try { if (this.ajustesCartela) this._ajusRepinta(); } catch (e) { /* */ } };
+      im.onerror = () => { imgs[n + '_ok'] = false; };
+      im.src = this.constructor.AJUS.arte + n + '.png';
+      imgs[n] = im;
+      imgs[n + '_ok'] = false;
+    }
+    this._ajusImgs = imgs;
+    return imgs;
+  }
+
+  /** Horneado del botón i: trozo de fila del sprite + RÓTULO de la
+   *  categoría (texto vivo ES/EN autoajustado con sombra navy). Sin arte
+   *  aún → placa procedural del estilo de la casa (jamás rompe). */
+  _ajusHorneaBoton(cv, i) {
+    const A = this.constructor.AJUS;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    const imF = this._ajusImgs && this._ajusImgs.fondo;
+    if (imF && imF.complete && imF.naturalWidth) {
+      c.drawImage(imF, 0, A.filas[i], A.spriteW, A.filaH, 0, 0, cv.width, cv.height);
+    } else {
+      // placa procedural: barra azul oscura + aro de icono (llega el arte
+      // y se re-hornea en el onload)
+      c.fillStyle = 'rgba(9,30,66,0.92)';
+      if (c.roundRect) {
+        c.beginPath(); c.roundRect(6, 6, cv.width - 12, cv.height - 12, 24);
+        c.fill();
+      } else c.fillRect(0, 0, cv.width, cv.height);
+      c.strokeStyle = 'rgba(120,190,255,0.7)';
+      c.lineWidth = 5;
+      c.beginPath();
+      c.arc(76, cv.height / 2, 62, 0, Math.PI * 2);
+      c.stroke();
+    }
+    // rótulo de la categoría en la ventana libre de la barra
+    const R = A.rotulo;
+    const cfg = A.botones[i] || A.botones[0];
+    const txt = this._uiCase(T(cfg.clave));
+    let fs = R.fs;
+    c.font = '600 ' + fs + 'px Outfit, system-ui, sans-serif';
+    const maxW = R.x1 - R.x0;
+    while (fs > 22 && c.measureText(txt).width > maxW) {
+      fs -= 2;
+      c.font = '600 ' + fs + 'px Outfit, system-ui, sans-serif';
+    }
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#eaf2ff';
+    c.shadowColor = 'rgba(3,10,26,0.6)';
+    c.shadowBlur = 10;
+    c.fillText(txt, (R.x0 + R.x1) / 2, cv.height / 2 + 2);
+    c.shadowBlur = 0;
+  }
+
+  /** Par de texturas del botón (base + NADA de _on: el estado pulsado es
+   *  la MÁSCARA dorada como malla propia encima del icono). */
+  _ajusParBoton(i) {
+    const A = this.constructor.AJUS;
+    const cv = document.createElement('canvas');
+    cv.width = A.spriteW; cv.height = A.filaH;
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    this._ajusHorneaBoton(cv, i);
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+    return { mat, cv, tex };
+  }
+
+  /** Textura de la MÁSCARA dorada (null-safe si el PNG no llegó). */
+  _ajusTexMascara() {
+    const im = this._ajusImgs && this._ajusImgs.mascara;
+    if (!im || !im.width) return null;
+    const t = new THREE.Texture(im);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+    return t;
+  }
+
+  /** APERTURA — construye la cartela de AJUSTES y esconde el arco del menú
+   *  (patrón showChampCartela íntegro: estado menuOpen sigue abierto, la
+   *  música duckeada y al cerrar la cartela el arco vuelve a su sitio). */
+  showAjustesCartela() {
+    try {
+      if (!this.rig) return false;
+      if (this.champCartela) this.hideChampCartela(false);
+      if (this.ajustesCartela) this.hideAjustesCartela(false);
+      const A = this.constructor.AJUS;
+      const ac = this.ajustesCartela = {
+        hovers: [null, null], filas: [], btns: {}, hot: -1,
+      };
+      ac.im = this._ajusArte();
+      // el arco del menú se aparta mientras la cartela vive
+      this.menuGroup.visible = false;
+      for (const l of this.menuLines || []) l.visible = false;
+      for (const d of this.menuDots || []) d.visible = false;
+      this.menuHover = [-1, -1];
+
+      const group = ac.group = new THREE.Group();
+      group.position.set(0, 1.72, -2.75);
+      this.rig.add(group);
+
+      // ── CARTUELA DE FONDO con el ESTILO DE LA CASA (mismo canvas que
+      //    CHMP fase 212): cristal azul oscuro degradado con PERÍMETRO de
+      //    trazo azul claro y la ligera transparencia horneada ──
+      const pcv = document.createElement('canvas');
+      pcv.width = 1024; pcv.height = 628;   // aspecto 1.631 = el del panel
+      const pcx = pcv.getContext('2d');
+      const pbg = pcx.createLinearGradient(0, 0, 0, pcv.height);
+      pbg.addColorStop(0, 'rgba(10,24,48,0.94)');
+      pbg.addColorStop(0.6, 'rgba(6,14,32,0.96)');
+      pbg.addColorStop(1, 'rgba(3,8,20,0.97)');
+      pcx.fillStyle = pbg;
+      if (pcx.roundRect) {
+        pcx.beginPath(); pcx.roundRect(0, 0, pcv.width, pcv.height, 18);
+        pcx.fill();
+      } else pcx.fillRect(0, 0, pcv.width, pcv.height);
+      pcx.strokeStyle = 'rgba(80,180,255,0.9)';
+      pcx.lineWidth = 4;
+      if (pcx.roundRect) {
+        pcx.beginPath();
+        pcx.roundRect(5, 5, pcv.width - 10, pcv.height - 10, 16);
+        pcx.stroke();
+      }
+      const panelTex = new THREE.CanvasTexture(pcv);
+      panelTex.colorSpace = THREE.SRGBColorSpace;
+      panelTex.anisotropy = 4;
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(A.panel.w, A.panel.h),
+        new THREE.MeshBasicMaterial({ map: panelTex,
+          transparent: true, depthTest: false,
+          depthWrite: false, fog: false }));
+      panel.position.set(0, 0, A.panel.z);
+      panel.renderOrder = 69;
+      group.add(panel);
+      ac.panel = panel;
+
+      // ── LOS 6 BOTONES (icono+barra del sprite) con su MÁSCARA dorada
+      //    encima del icono (visible sólo seleccionado) ──
+      const texMasc = this._ajusTexMascara();
+      for (let i = 0; i < A.botones.length; i++) {
+        const par = this._ajusParBoton(i);
+        const base = new THREE.Mesh(
+          new THREE.PlaneGeometry(A.filaW, A.filaW * A.filaH / A.spriteW),
+          par.mat);
+        base.position.set(0, 0, 0);
+        base.renderOrder = 86;
+        base.userData.ajusBtn = i;
+        // máscara dorada sobre el icono (misma geometría que la simulación
+        // de validación: disco centrado en el icono)
+        const masc = new THREE.Mesh(
+          new THREE.PlaneGeometry(A.mascaraD, A.mascaraD),
+          new THREE.MeshBasicMaterial({ map: texMasc, transparent: true,
+            depthTest: false, depthWrite: false, fog: false,
+            opacity: 0.92 }));
+        masc.position.set(A.iconoDx, 0, 0.006);
+        masc.renderOrder = 88;
+        masc.visible = false;
+        masc.userData.ajusBtn = i;
+        const grp = new THREE.Group();
+        grp.add(base);
+        grp.add(masc);
+        grp.position.set(0, A.filaY0 - i * A.paso, 0.02);
+        group.add(grp);
+        ac.filas.push({ grp, base, masc, cv: par.cv, tex: par.tex });
+      }
+
+      // ── VOLVER de SIEMPRE (arte btn_volver de la casa) esquina superior
+      //    izquierda — grande y bien visible (mockup del dueño) ──
+      const parVolver = this._ajusParVolver();
+      const volver = new THREE.Mesh(
+        new THREE.PlaneGeometry(A.volver.w, A.volver.w * 128 / 300),
+        parVolver.mat);
+      volver.position.set(A.volver.x, A.volver.y, 0.05);
+      volver.renderOrder = 93;
+      volver.userData.ajusBtn = 'volver';
+      group.add(volver);
+      ac.btns.volver = { mesh: volver, ...parVolver };
+
+      // haz láser + cursor POR MANDO de la cartela (los del menú duermen)
+      const beamGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 8, 1, true);
+      beamGeo.rotateX(Math.PI / 2);
+      beamGeo.translate(0, 0, -0.5);
+      const dotGeo = new THREE.CircleGeometry(0.011, 24);
+      ac.lines = [];
+      ac.dots = [];
+      for (let h = 0; h < 2; h++) {
+        const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
+          color: h === 0 ? 0xe8b45a : 0x7fd4e8, transparent: true,
+          opacity: 0.85, depthTest: false, fog: false }));
+        beam.renderOrder = 9997;
+        beam.visible = false;
+        beam.frustumCulled = false;
+        this.scene.add(beam);
+        ac.lines.push(beam);
+        const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({
+          color: h === 0 ? 0xe8b45a : 0x7fd4e8, depthTest: false,
+          transparent: true, opacity: 0.95, fog: false }));
+        dot.renderOrder = 9999;
+        dot.visible = false;
+        this.scene.add(dot);
+        ac.dots.push(dot);
+      }
+
+      // entrada con rebote (patrón CHMP) + blip del módulo
+      group.scale.setScalar(0.12);
+      ac.t = 0;
+      try { this.audio.setArcDuck(true); } catch (eA) { /* */ }
+      this.audio.playOsc(880, 1320, 0.09, 'triangle', 0.14, 0);
+      window.setTimeout(() => {
+        try { if (!this.disposed) this.audio.playOsc(1100, 1660, 0.12, 'triangle', 0.12, 0); } catch (e) { /* */ }
+      }, 110);
+      return true;
+    } catch (e) {
+      console.warn('[ajustesCartela] show', e);
+      return false;
+    }
+  }
+
+  /** VOLVER horneado sobre canvas con el MISMO contrato que _chmpParVolver
+   *  (arte btn_volver/_on de _icoArt + rótulo; la guarda vive en ESTA
+   *  cartela, no en la de campeonatos). */
+  _ajusParVolver() {
+    const A2 = this._icoArt || {};
+    const cvN = document.createElement('canvas');
+    cvN.width = 600; cvN.height = 256;
+    const cvO = document.createElement('canvas');
+    cvO.width = 600; cvO.height = 256;
+    const texN = new THREE.CanvasTexture(cvN);
+    texN.colorSpace = THREE.SRGBColorSpace;
+    texN.anisotropy = 4;
+    const texO = new THREE.CanvasTexture(cvO);
+    texO.colorSpace = THREE.SRGBColorSpace;
+    texO.anisotropy = 4;
+    const hornea = () => {
+      try {
+        if (!this.ajustesCartela) return;   // la cartela ya se desmontó
+        this._chmpHorneaVolver(cvN, A2.volver, false);
+        this._chmpHorneaVolver(cvO, A2.volverOn, true);
+        texN.needsUpdate = true;
+        texO.needsUpdate = true;
+      } catch (eV) { /* el volver jamás rompe la cartela */ }
+    };
+    if (A2.volver && A2.volver.complete && A2.volver.naturalWidth) hornea();
+    else if (A2.volver) {
+      A2.volver.addEventListener('load', hornea, { once: true });
+      if (A2.volverOn) A2.volverOn.addEventListener('load', hornea, { once: true });
+    }
+    const mat = new THREE.MeshBasicMaterial({ map: texN, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+    return { mat, texBase: texN, texOn: texO };
+  }
+
+  /** Re-horneado al llegar el arte del dueño (texturas vivas, sin rebuild). */
+  _ajusRepinta() {
+    const ac = this.ajustesCartela;
+    if (!ac) return;
+    try {
+      for (let i = 0; i < ac.filas.length; i++) {
+        const f = ac.filas[i];
+        this._ajusHorneaBoton(f.cv, i);
+        f.tex.needsUpdate = true;
+      }
+      const texM = this._ajusTexMascara();
+      if (texM) {
+        for (const f of ac.filas) {
+          if (f.masc.material.map) {
+            try { f.masc.material.map.dispose(); } catch (e0) { /* */ }
+          }
+          f.masc.material.map = texM;
+          f.masc.material.needsUpdate = true;   // null→mapa exige recompilar
+        }
+      }
+    } catch (e) { /* nunca rompe el frame */ }
+  }
+
+  /** ¿el gatillo del mando i impacta alguna malla de la cartela? (gemelo
+   *  de _chmpRay con estado propio) */
+  _ajusRay(i, objetos) {
+    const ac = this.ajustesCartela;
+    if (!ac || !objetos.length) return null;
+    try {
+      const ray = this.rays && this.rays[i | 0];
+      if (!ray || !this.connected || !this.connected[i | 0]) return null;
+      if (!ac.rc) {
+        ac.rc = new THREE.Raycaster();
+        ac.rcO = new THREE.Vector3();
+        ac.rcQ = new THREE.Quaternion();
+        ac.rcD = new THREE.Vector3();
+      }
+      ray.getWorldPosition(ac.rcO);
+      ray.getWorldQuaternion(ac.rcQ);
+      ac.rcD.set(0, 0, -1).applyQuaternion(ac.rcQ);
+      ac.rc.set(ac.rcO, ac.rcD);
+      const hit = ac.rc.intersectObjects(objetos, true)[0] || null;
+      return (hit && hit.distance > 0.02) ? hit : null;
+    } catch (e) { return null; }
+  }
+
+  /** GATILLO sobre la cartela de AJUSTES (onSelectStart, rama propia). */
+  _ajusPulsa(i) {
+    const ac = this.ajustesCartela;
+    if (!ac) return;
+    const visibles = [];
+    if (ac.btns.volver.mesh.visible) visibles.push(ac.btns.volver.mesh);
+    for (const f of ac.filas) visibles.push(f.base);
+    const hitB = this._ajusRay(i, visibles);
+    if (!hitB) return;
+    const clave = hitB.object.userData.ajusBtn;
+    if (clave === 'volver') { this.hideAjustesCartela(true); return; }
+    const idx = clave | 0;
+    const cfg = this.constructor.AJUS.botones[idx];
+    if (!cfg) return;
+    try { this.haptic(i, 0.4, 50); } catch (eH) { /* */ }
+    this.audio.playOsc(660, 990, 0.07, 'triangle', 0.11, 0);
+    // la cartela se desmonta y el ARCO vuelve; la página legada de la
+    // categoría se dibuja inmediatamente (ids EXACTOS del despacho)
+    this.hideAjustesCartela(true);
+    this.menuPage = cfg.pagina;
+    this._resetArm = false;
+    this.drawMenu();
+  }
+
+  /** POR FRAME: pop de entrada, hover (máscara dorada + haz) y cursores. */
+  _updateAjustesCartela(dt) {
+    const ac = this.ajustesCartela;
+    if (!ac) return;
+    try {
+      // pop elástico de entrada (patrón champIntro/CHMP)
+      ac.t = (ac.t || 0) + dt;
+      if (ac.t < 0.4) {
+        const k = 1 - Math.pow(1 - ac.t / 0.4, 3);
+        ac.group.scale.setScalar(0.12 + 0.88 * k);
+      } else ac.group.scale.setScalar(1);
+      // hover de botones + haz y cursor por mando (patrón CHMP)
+      const visibles = [];
+      if (ac.btns.volver.mesh.visible) visibles.push(ac.btns.volver.mesh);
+      for (const f of ac.filas) visibles.push(f.base);
+      if (!ac._v1) {
+        ac._v1 = new THREE.Vector3();
+        ac._v2 = new THREE.Vector3();
+        ac._q1 = new THREE.Quaternion();
+      }
+      for (let h = 0; h < 2; h++) {
+        const beam = ac.lines[h], dot = ac.dots[h];
+        let hot = null, hit = null;
+        if (this.connected[h]) {
+          hit = this._ajusRay(h, visibles);
+          if (hit && hit.object.userData.ajusBtn != null) {
+            hot = hit.object.userData.ajusBtn;
+          }
+        }
+        ac.hovers[h] = hot;
+        // MÁSCARA DORADA sobre el icono del botón seleccionado (el mockup
+        // pulsado del dueño); el VOLVER tiene su par _on propio
+        for (let k = 0; k < ac.filas.length; k++) {
+          const sel = hot === k;
+          if (ac.filas[k].masc.visible !== sel) ac.filas[k].masc.visible = sel;
+        }
+        const b = ac.btns.volver;
+        const sobre = hot === 'volver';
+        if (sobre !== !!b.hot) {
+          b.hot = sobre;
+          b.mat.map = (sobre && b.texOn) ? b.texOn : b.texBase;
+        }
+        // haz + cursor (el grueso sube sobre objetivo, igual que CHMP)
+        const ray = this.rays && this.rays[h];
+        if (ray && this.connected[h]) {
+          ray.getWorldPosition(ac._v1);
+          ray.getWorldQuaternion(ac._q1);
+          beam.visible = true;
+          beam.position.copy(ac._v1);
+          beam.quaternion.copy(ac._q1);
+          beam.scale.z = hit ? hit.distance : 3;
+          const grueso = hot != null ? 1.7 : 1;
+          beam.scale.x = grueso;
+          beam.scale.y = grueso;
+          if (hit) {
+            dot.visible = true;
+            ac._v2.copy(hit.point);
+            ac.group.worldToLocal(ac._v2);
+            dot.position.copy(ac._v2);
+            dot.quaternion.identity();
+          } else dot.visible = false;
+        } else {
+          beam.visible = false;
+          dot.visible = false;
+        }
+      }
+      // los láser del menú duermen mientras la cartela manda
+      for (const l of this.menuLines || []) l.visible = false;
+    } catch (eU) { /* la cartela jamás tumba el frame */ }
+  }
+
+  /** CIERRE — retira y desmonta TODO (patrón hideChampCartela).
+   *  reabrir=true → el arco del menú vuelve a escena (Volver/botón/B). */
+  hideAjustesCartela(reabrir) {
+    const ac = this.ajustesCartela;
+    if (!ac) return;
+    this.ajustesCartela = null;
+    try {
+      for (const l of ac.lines || []) {
+        this.scene.remove(l);
+        try { l.material.dispose(); } catch (e0) { /* */ }
+      }
+      for (const d of ac.dots || []) {
+        this.scene.remove(d);
+        try { d.material.dispose(); } catch (e1) { /* */ }
+      }
+      try {
+        if (ac.lines && ac.lines.length) {
+          ac.lines[0].geometry.dispose();     // geometrías compartidas
+          ac.dots[0].geometry.dispose();
+        }
+      } catch (eG) { /* */ }
+      const desmonta = (m) => {
+        try { if (m.geometry) m.geometry.dispose(); } catch (e2) { /* */ }
+        try {
+          if (m.material) {
+            if (m.material.map) m.material.map.dispose();
+            m.material.dispose();
+          }
+        } catch (e3) { /* */ }
+      };
+      for (const f of ac.filas) {
+        desmonta(f.base);
+        desmonta(f.masc);
+        try { if (f.tex) f.tex.dispose(); } catch (e4) { /* */ }
+      }
+      for (const clave of Object.keys(ac.btns)) {
+        const b = ac.btns[clave];
+        desmonta(b.mesh);
+        try { if (b.texBase) b.texBase.dispose(); } catch (e5) { /* */ }
+        try { if (b.texOn) b.texOn.dispose(); } catch (e6) { /* */ }
+      }
+      desmonta(ac.panel);
+      try { if (ac.group.parent) ac.group.parent.remove(ac.group); ac.group.clear(); } catch (e7) { /* */ }
+    } catch (e) { /* el cierre NUNCA rompe */ }
+    // el arte se queda en memoria para la próxima apertura (barato: PNG)
+    if (reabrir) {
+      try {
+        this.menuGroup.visible = true;
+        this.menuFxInicia('in');
+        this.anchorMenu(true);
+        this.drawMenu();
+        this.audio.playOsc(990, 660, 0.06, 'sine', 0.1, 0);
+      } catch (eR) { /* */ }
+    }
+  }
+
   /** Animación de la intro: pop elástico + botón apuntado + pulso. */
   _updateChampIntro(dt) {
     const S = this.champIntro;
@@ -41307,6 +41841,8 @@ class PingPongGame {
     this._updateChampIntro(dt);
     // CHMP · fase 205 · la cartela de campeonatos respira (snap/flip/drag)
     this._updateChampCartela(dt);
+    // AJUS · fase 213 · la cartela de Ajustes respira (pop + hover)
+    this._updateAjustesCartela(dt);
     // r72 · TELÓN DE CARGA de campeonatos (pinta puntos, funde y desmonta)
     this._updateChampCurtain();
     // r74 · FASE 170 · LA ALERTA DE DUELO respira (parpadeo + fundido)

@@ -13070,3 +13070,74 @@ in place, golden 9b85b237):
   peticiones OK · 0 fallos de red · 0 pageerrors — ojo: el verificador
   exige la versión como argumento, sin ella compara contra 3.6.2-SDK2) ·
   ramas locales re-ancladas a efca53cd.
+
+## §113 · AJUS1 · v3.10.12-AJUS1 · fase 213 · LA CARTELA DE AJUSTES (mockups del dueño)
+
+- PETICIÓN del dueño (ajustes.zip: mockup.jpg 1672×1024 + mockup_boton
+  pulsado.jpg + fondo.png 1234×942 + mascara.png 145×144): «Vamos a crear la
+  cartela para el apartado de Ajustes… un mockup de como debe quedar y el
+  recurso gráfico para los botones, además de una máscara que debes colocar
+  sobre el icono de cada botón… una máscara que se coloca sobre los iconos
+  izquierdos… para que coloques encima de cada uno cuando es seleccionado».
+- MEDICIÓN de los mockups (scripts/mide_mockup_ajustes.py + _2.py): cartela
+  1672×1024 (aspecto 1.633 = el del panel CHMP 2.22×1.36 — la MISMA cartela
+  de la casa) · 6 filas x 295..1438 (1143 px → 1.5186 m) · fila 1 centro y
+  201.5 px → +0.4124 m · período 147.5 px → 0.1958 m · alto de fila 137.5 px
+  (sprite 1234×148 → 0.1823 m, coherente) · Volver 197×80 px → 0.27 m a
+  (−0.94, +0.61). El sprite trae icono+barra FUSIONADOS por fila (sin hueco:
+  el aro pisa el remate izquierdo de la barra) → cada botón es UN plano con
+  el trozo de fila (canvas 1234×148) y la MÁSCARA como malla propia encima
+  del icono. La máscara del dueño: disco dorado 145×144 con alfa≈153 en el
+  interior y esquinas transparentes — validada por composición PIL contra el
+  mockup pulsado (scripts/valida_mascara.py): el anillo plateado vuela oro.
+- MAPEO 1:1 con el AJUSTES legado (CONFIG_SECCIONES.rejillas.ajustes tiene
+  EXACTAMENTE 6 categorías — Ko-fi fuera desde r72, Perfil fuera desde
+  r157): mando→optsJuego (cat_juego) · estadio→optsSala (cat_sala) ·
+  altavoz→optsSonido (cat_sonido) · monitor+pincel→optsVisual (cat_visual) ·
+  velocímetro→optsRendi (cat_rendi) · pala+bola→optsPala (cat_pala). Pulsar
+  un botón = hideAjustesCartela(true) + menuPage=«opts*» + drawMenu() — ids
+  EXACTOS del despacho, la interactividad de cada subpágina no cambia una
+  coma. Sin XR (portada 2D) page:opts sigue cayendo a la rejilla legada.
+- BLOQUE AJUS en c12_pingponggame.js (tras hideChampCartela, patrón CHMP
+  íntegro): static AJUS (panel/filas/paso/iconoDx/mascaraD/rotulo/volver/
+  arte/botones) · _ajusArte (carga perezosa fondo+mascara con re-horneado
+  en onload) · _ajusHorneaBoton (trozo de fila + RÓTULO T('cat_*') blanco
+  Outfit autoajustado con sombra navy en la ventana 190..1170 del sprite —
+  las barras del mockup llegan VACÍAS y sin rótulo la cartela no es usable
+  en VR; mismo contrato que el Volver cocido de CHMP) · _ajusParBoton/
+  _ajusTexMascara · showAjustesCartela (panel estilo casa RO 69 + 6 grupos
+  base+máscara RO 86/88 + Volver RO 93 + haz/cursor por mando + pop 0.12→1)
+  · _ajusParVolver (gemelo de _chmpParVolver con la guarda en ESTA cartela;
+  reutiliza _chmpHorneaVolver tal cual) · _ajusRepinta · _ajusRay (gemelo
+  de _chmpRay con estado propio) · _ajusPulsa (Volver/B cierran; botón →
+  haptic + blip + página legada) · _updateAjustesCartela (pop + MÁSCARA
+  DORADA sólo sobre el botón apuntado + par _on del Volver + haz grueso
+  1.7× sobre objetivo + láser del menú dormido) · hideAjustesCartela
+  (teardown completo, reabrir=true → arco vuelve).
+- ANCLAS de integración (5): toggleMenu (guard AJUS antes del CHMP) ·
+  onSelectEnd (return temprano, sin arrastre aquí) · despachador case
+  'page' (arg==='opts' + isPresenting + showAjustesCartela() → break, el
+  mismo pacto que champs) · onSelectStart (rama _ajusPulsa antes de CHMP)
+  · update() (this._updateAjustesCartela(dt) tras _updateChampCartela).
+- RECURSOS: public/assets/ui/Ajustes/{fondo.png,mascara.png} (byte-exactos
+  del zip del dueño: 1,703,717 B y 3,458 B).
+- SELLO 3.10.12-AJUS1 vía bump_version.py (fase 213 · hub v31012-ajus1 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden efd9e57fc268a76c ·
+  2,726,083 B) · tarjeta 3.10.12 escrita en novedades.html · presupuesto
+  refrescado (qa_rendimiento --update: el bloque AJUS suma +22,570 B al
+  game.html, cambio intencional) · sonda NUEVA scripts/probe_ajus1_r213.py
+  (Playwright+SwiftShader, puerto 3024): 25 checks — assets servidos
+  byte-exacto · panel estilo casa RO 69 único (ni #002180 ni velo) · 6
+  filas 1.5186×0.1823 en períodos +0.4124/−0.1958 · TODO dentro (filas +
+  Volver) · máscaras nacen ocultas (0.178 a x −0.666) · arte del dueño
+  cargado + RÓTULOS horneados (luz 241) + iconos del sprite (luz 255) +
+  máscaras con textura · hover → máscara SÓLO en la fila apuntada y CAMBIA
+  de fila sola · sin hover se apagan · pulsar JUEGO → cartela cerrada +
+  arco visible + menuPage optsJuego · páginas y claves i18n exactas ·
+  VOLVER sin salto de página · B (toggleMenu) cierra · teardown + reapertura
+  limpia · 0 pageerrors — PASS 25/25.
+- BATERÍA VERDE sobre el sello 3.10.12-AJUS1: probe_ajus1_r213 PASS 25/25 ·
+  probe_chmp5_r212 PASS · probe_chmp2_r206 PASS · probe_chmp3_r207 PASS ·
+  probe_chmp_r205 PASS (regresión CHMP intacta) · qa_version 31/31 ·
+  qa_rendimiento 16/16 (2,726,083 B tras --update) · física/c05/ITTF sin
+  tocar.

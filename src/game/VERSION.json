@@ -1,10 +1,10 @@
 {
-  "version": "3.10.11-CHMP5",
-  "fase": 212,
-  "faseNombre": "CHMP5",
+  "version": "3.10.12-AJUS1",
+  "fase": 213,
+  "faseNombre": "Cartela de Ajustes 3D (mockup del dueño)",
   "sdk": "1.6.0",
   "fecha": "2026-12-04",
-  "hub": "v31011-chmp5",
+  "hub": "v31012-ajus1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2703513,
-  "golden": "2096b94215f665cea069113e42041e5097b02ce1f2bb91253af14026fdb803dc"
+  "tamano": 2726083,
+  "golden": "efd9e57fc268a76ca67517f2400b56c53faac8d924b8718b86f16a1605c9e946"
 }

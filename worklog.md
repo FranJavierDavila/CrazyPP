@@ -13141,3 +13141,14 @@ in place, golden 9b85b237):
   probe_chmp_r205 PASS (regresión CHMP intacta) · qa_version 31/31 ·
   qa_rendimiento 16/16 (2,726,083 B tras --update) · física/c05/ITTF sin
   tocar.
+- CIERRE §113: integración SIN reescritura — la main remota estaba en
+  d889e190 (el cierre §112, árbol verificado idéntico al vivo salvo la fase:
+  git diff árbol vs d889e190 = EXACTAMENTE 17 ficheros de AJUS, 1,696+ /
+  31−) → commit de árbol vía plumbing e6a48a89 (árbol
+  e53882dc, padre d889e190) y PUSH FAST-FORWARD d889e19..e6a48a8 a main +
+  respaldo main→proyecto · deploy pages --push: sitio 851 ficheros
+  (262.2 MB) desde HEAD e6a48a89, smoke verde bajo /CrazyPP/ (191
+  peticiones · 0 fallos de red · 0 pageerrors) → pages 9abb0addc ·
+  verify_pages_live 3.10.12-AJUS1 PASS (2.º intento tras CDN caliente,
+  190 OK) · assets/ui/Ajustes/{fondo,mascara}.png 200 en vivo · ramas
+  locales re-ancladas a e6a48a89.

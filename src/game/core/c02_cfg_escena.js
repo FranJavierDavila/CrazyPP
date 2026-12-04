@@ -1617,7 +1617,8 @@ export const CONFIG_TORNEOS = {
   caminos: { locura: 5, magia: 5, oeste: 5, estacion_orbital: 5, halloween: 5 },
   etapasPorDefecto: 5,
   portada: 'locura',
-  candados: ['estacion_orbital'],
+  // fase 210: «Mi amigo Zombi» nace BLOQUEADO (petición del dueño)
+  candados: ['estacion_orbital', 'halloween'],
   circuito: {
     niveles: [
       { min: 0, k: 'lvl0' }, { min: 150, k: 'lvl1' }, { min: 400, k: 'lvl2' },

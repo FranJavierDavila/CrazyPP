@@ -1,18 +1,18 @@
 {
-  "version": "3.10.8-FIN5",
-  "fase": 209,
-  "faseNombre": "FIX VR CIEGA — finIdx fuera de ámbito mataba el bucle de render XR",
+  "version": "3.10.9-CHMP4",
+  "fase": 210,
+  "faseNombre": "Cartela de fondo del mockup + Mi amigo Zombi tras Estación Orbital (bloqueado)",
   "sdk": "1.6.0",
-  "fecha": "2026-12-03",
-  "hub": "v3108-fin5",
+  "fecha": "2026-12-04",
+  "hub": "v3109-chmp4",
   "manifests": {
     "oeste": 56,
     "magia": 32,
     "locura": 23,
     "estacion_orbital": 16,
-    "halloween": 3
+    "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2691078,
-  "golden": "8bc12c4a26c7a3ba9af1f9b278ad2fccecaa395d61ab2b2dd1da63ec9da5176b"
+  "tamano": 2694044,
+  "golden": "f3bae0ffe684c19990afdf3f0a707a3c734d112d23e6411d9fc21efb6c493b6f"
 }

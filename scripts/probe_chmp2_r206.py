@@ -102,13 +102,15 @@ async def main():
         if not r1.get('ok'):
             print('  · r1 =', r1)
         if r1.get('ok'):
-            chk(not r1['panelCv'] and not r1['panelTex'] and not r1['panel'],
-                'el PANEL CONTENEDOR desapareció (carteles flotando sobre el velo)')
+            chk(not r1['panelCv'] and not r1['panelTex'] and r1['panel'],
+                'el PANEL CONTENEDOR antiguo (canvas 2048) sigue fuera · '
+                'la cartela de fondo #002180 de fase 210 está en su sitio')
             chk(r1['volver'] and r1['volverTex'] and r1['volverOn'],
                 'el VOLVER de SIEMPRE con sus DOS estados (texBase + texOn)')
-            chk(abs(r1['volverPos'][0] - (-2.10)) < 0.02 and
-                abs(r1['volverPos'][1] - 0.92) < 0.02,
-                f"Volver en la esquina superior izquierda {r1['volverPos']}")
+            chk(abs(r1['volverPos'][0] - (-1.00)) < 0.02 and
+                abs(r1['volverPos'][1] - 0.646) < 0.02,
+                f"Volver en la esquina superior izquierda DEL PANEL "
+                f"{r1['volverPos']} (mockup fase 210)")
             chk(r1['N'] == 0 and not r1['btnL'] and r1['btnR'],
                 'N=0 con flecha izq. OCULTA y dcha. visible (extremos intactos)')
             # arco más cerrado: vecinos casi tocándose (solape leve)

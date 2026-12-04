@@ -37,21 +37,30 @@ def sirve():
         httpd.serve_forever()
 
 
-# rastreo del velo dentro del grupo (malla RO 69 · plano 9.5×5.2 · 0x040914)
+# rastreo del velo dentro del grupo: el RO 69 legítimo es SOLO el panel
+# azul #002180 2.354×1.452 (fase 210); el velo prohibido es 9.5×5.2 · 0x040914
 RASTREO_VELO = """(cc) => {
-  let veloRO69 = 0, planoGrande = 0, colorVelo = 0;
+  let veloRO69 = 0, planoGrande = 0, colorVelo = 0, panelRO69 = 0;
   cc.group.traverse((o) => {
     if (o.isMesh) {
-      if (o.renderOrder === 69) veloRO69++;
-      const p = o.geometry && o.geometry.parameters;
-      if (p && p.width === 9.5 && p.height === 5.2) planoGrande++;
+      if (o.renderOrder === 69) {
+        const p = o.geometry && o.geometry.parameters;
+        const hex = o.material && o.material.color
+          ? o.material.color.getHex() : -1;
+        if (hex === 0x002180 && p && Math.abs(p.width - 2.354) < 0.01 &&
+            Math.abs(p.height - 1.452) < 0.01) panelRO69++;
+        else veloRO69++;
+      }
+      const p2 = o.geometry && o.geometry.parameters;
+      if (p2 && p2.width === 9.5 && p2.height === 5.2) planoGrande++;
       const m = o.material;
       if (m && m.color && m.color.getHex && m.color.getHex() === 0x040914) {
         colorVelo++;
       }
     }
   });
-  return { veilProp: cc.veil != null, veloRO69, planoGrande, colorVelo };
+  return { veilProp: cc.veil != null, veloRO69, planoGrande, colorVelo,
+    panelRO69 };
 }"""
 
 
@@ -93,6 +102,10 @@ async def main():
         # ── 1 · APERTURA + el VELO AUSENTE (la corrección del dueño) ──
         r1 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
+          // watchdog de arranque en headless frío: limpiar si el boot llegó
+          if (window.__PP_GAME) {
+            document.querySelectorAll('#overlay > div').forEach((d) => d.remove());
+          }
           g.menuOpen = true; g.menuPage = 'main';
           const ok = g.showChampCartela();
           const cc = g.champCartela;
@@ -109,7 +122,8 @@ async def main():
         if r1.get('ok'):
             chk(not r1['veilProp'] and r1['veloRO69'] == 0 and
                 r1['planoGrande'] == 0 and r1['colorVelo'] == 0,
-                'la PANTALLA NEGRA (velo 9.5×5.2 · 0x040914 · RO 69) FUERA')
+                'la PANTALLA NEGRA (velo 9.5×5.2 · 0x040914) sigue FUERA '
+                '(el RO 69 legítimo es ya el PANEL azul de fase 210)')
             chk(r1['n'] >= 2 and r1['hijos'] >= r1['n'],
                 f'los carteles siguen vivos ({r1["n"]} cartas · '
                 f'{r1["hijos"]} hijos en el grupo)')

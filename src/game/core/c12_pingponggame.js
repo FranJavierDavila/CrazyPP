@@ -21314,8 +21314,23 @@ export class PingPongGame {
    *    2 · Jugar/Info anclados al cartel enfocado   → RO 90
    *    3 · Volver + flechas                         → RO 92..93
    *    4 · cinta + título (nombre.png)              → RO 71..72
-   *    (SIN capa 5: el velo RO 69 se RETIRA en fase 207 — nada oscurece
-   *     la arena; el fondo real queda visible tras los carteles)
+   *    5 · CARTELA DE FONDO azul marino             → RO 69 (fase 210)
+   *  CORRECCIÓN del dueño (fase 210, v3.10.9-CHMP4, mockup 1645×1015 px):
+   *    «queda mejor con UNA CARTELA POR DEBAJO, prácticamente el ancho de
+   *    los carteles cuando tiene a ambos lados del centro carteles» —
+   *    vuelve un panel PLANO #002180 de 2.354×1.452 m DETRÁS de los
+   *    carteles (la terna de cartas del juego mide 1.944 m; el mockup
+   *    1.916, Δ 1,4 % — la geometría del arco NO cambia). Toda la
+   *    composición se ajusta al mockup con k = 0,001431 m/px (carta
+   *    central 734 px ↔ 1.05 m): cinta 1.153×0.196 a y +0.612 · título
+   *    1.259 de ancho a y −0.617 · flechas 0.142×0.217 a x ±1.081
+   *    (DENTRO del panel, pegadas a los extremos de la terna) · Volver
+   *    0.272 de ancho a (−1.00, +0.646). El velo negro de la fase 205 NO
+   *    vuelve: este panel es la cartela compacta del mockup, no la
+   *    pantalla negra de 9.5 m que el dueño mandó retirar en la 207.
+   *  ZOMBI (fase 210): «Mi amigo Zombi» entra en el carrusel tras
+   *    Estación Orbital (orden del índice championships.json) y nace
+   *    BLOQUEADO (CONFIG_TORNEOS.candados + halloween).
    *  CARRUSEL EN ARCO: centro detrás del usuario (radio R, paso θ) —
    *  todos los carteles quedan a la MISMA distancia del visor; rotación
    *  Y = θ (envoltura), escala 1.0/0.9/0.8/0.7 acumulativa y orden de
@@ -21352,8 +21367,20 @@ export class PingPongGame {
     // esquina superior derecha (d = lado del quad, el arte lleva ~10 % pad)
     btnPlay: { x: 0.0, y: -0.414, d: 0.15 },
     btnInfo: { x: 0.289, y: 0.476, d: 0.16 },
-    // el VOLVER de SIEMPRE, esquina superior izquierda de la cartela
-    volver: { x: -2.10, y: 0.92, w: 0.42 },
+    // el VOLVER de SIEMPRE, esquina superior izquierda DENTRO del panel
+    // (mockup fase 210: x −1.00 · y +0.646 · ancho 0.272)
+    volver: { x: -1.00, y: 0.646, w: 0.272 },
+    // CARTELA DE FONDO (vuelve a petición del dueño, fase 210 — mockup
+    // adjunto): plano azul marino #002180 tras los carteles, «prácticamente
+    // el ancho de los carteles» con ambos lados del centro ocupados.
+    // Medido del mockup 1645×1015 px con la carta central 734 px ↔ 1.05 m
+    // (k 0,001431 m/px): 2.354×1.452 m para la terna de 1.944 m del juego.
+    panel: { w: 2.354, h: 1.452, z: -0.4, color: 0x002180 },
+    // cinta (trofeo + lauros) y título (nombre.png) — medidas del mockup
+    cinta: { y: 0.612, w: 1.153, h: 0.196 },
+    titulo: { y: -0.617, w: 1.259 },
+    // flechas DENTRO del panel, pegadas a los extremos de la terna
+    flecha: { x: 1.081, y: 0.005, w: 0.142, h: 0.217 },
     arte: 'assets/ui/Campeonatos/',
     // cartel del artista por id de campeonato (rival del manifest);
     // si falta, cae al dorso genérico r_general
@@ -21494,9 +21521,20 @@ export class PingPongGame {
       group.position.set(0, 1.72, -2.75);
       this.rig.add(group);
 
-      // ── SIN velo sobre la arena (corrección del dueño fase 207: «un gran
-      //    rectángulo que oscurece la imagen» FUERA — los carteles flotan
-      //    sobre la escena real y el fondo se ve nítido) ──
+      // ── CARTELA DE FONDO (vuelta a petición del dueño, fase 210 — mockup
+      //    adjunto): panel PLANO azul marino #002180, «prácticamente el
+      //    ancho de los carteles» con ambos lados del centro ocupados
+      //    (2.354×1.452 m para la terna de 1.944 m). NO es el velo negro
+      //    de la fase 205 (9.5×5.2): es la cartela compacta del mockup ──
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(C.panel.w, C.panel.h),
+        new THREE.MeshBasicMaterial({ color: C.panel.color,
+          transparent: true, opacity: 1.0, depthTest: false,
+          depthWrite: false, fog: false }));
+      panel.position.set(0, 0, C.panel.z);
+      panel.renderOrder = 69;
+      group.add(panel);
+      cc.panel = panel;
 
       // título del campeonato enfocado (nombre.png + texto Outfit SemiBold)
       cc.nombreCv = document.createElement('canvas');
@@ -21505,9 +21543,9 @@ export class PingPongGame {
       cc.nombreTex.colorSpace = THREE.SRGBColorSpace;
       const nombreMat = new THREE.MeshBasicMaterial({ map: cc.nombreTex,
         transparent: true, depthTest: false, depthWrite: false, fog: false });
-      const nombre = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 0.199),
-        nombreMat);
-      nombre.position.set(0, -0.79, 0.015);
+      const nombre = new THREE.Mesh(new THREE.PlaneGeometry(
+          C.titulo.w, C.titulo.w * 246 / 1790), nombreMat);
+      nombre.position.set(0, C.titulo.y, 0.015);
       nombre.renderOrder = 71;
       group.add(nombre);
       cc.nombre = nombre;
@@ -21516,9 +21554,10 @@ export class PingPongGame {
       const texCinta = this._chmpTex(cc.im.cinta);
       const cintaMat = new THREE.MeshBasicMaterial({ map: texCinta,
         transparent: true, depthTest: false, depthWrite: false, fog: false });
-      const cinta = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.358), cintaMat);
+      const cinta = new THREE.Mesh(new THREE.PlaneGeometry(C.cinta.w, C.cinta.h),
+        cintaMat);
       if (!texCinta) cinta.visible = false;   // sin arte aún: repinta al llegar
-      cinta.position.set(0, 0.80, 0.01);
+      cinta.position.set(0, C.cinta.y, 0.01);
       cinta.renderOrder = 72;
       group.add(cinta);
       cc.cinta = cinta;
@@ -21582,11 +21621,14 @@ export class PingPongGame {
         cc.btns[clave] = { mesh, ...par };
       }
 
-      // ── navegación: flechas espejadas (un pelo más afuera: arco cerrado) ──
-      for (const [clave, x, espejo] of [['L', -2.16, false], ['R', 2.16, true]]) {
+      // ── navegación: flechas espejadas DENTRO del panel, pegadas a los
+      //    extremos de la terna (mockup fase 210: x ±1.081 · 0.142×0.217) ──
+      for (const [clave, x, espejo] of [['L', -C.flecha.x, false],
+                                        ['R', C.flecha.x, true]]) {
         const par = this._chmpParBoton('btn_deslizar', espejo);
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.26), par.mat);
-        mesh.position.set(x, -0.02, 0.30);
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(C.flecha.w, C.flecha.h), par.mat);
+        mesh.position.set(x, C.flecha.y, 0.30);
         mesh.renderOrder = 92;
         mesh.userData.chmpBtn = clave;
         group.add(mesh);
@@ -21923,10 +21965,10 @@ export class PingPongGame {
         }
         const cand = cc.candados[i];
         const texC = this._chmpTex(cc.im.candado);
-        if (texC) { if (cand.material.map) { try { cand.material.map.dispose(); } catch (e2) { /* */ } } cand.material.map = texC; }
+        if (texC) { if (cand.material.map) { try { cand.material.map.dispose(); } catch (e2) { /* */ } } cand.material.map = texC; cand.material.needsUpdate = true; }   // needsUpdate: el material pudo compilarse SIN mapa (null→mapa exige recompilar)
         const vic = cc.victorias[i];
         const texV = this._chmpTex(cc.im.icono_victoria);
-        if (texV) { if (vic.material.map) { try { vic.material.map.dispose(); } catch (e3) { /* */ } } vic.material.map = texV; }
+        if (texV) { if (vic.material.map) { try { vic.material.map.dispose(); } catch (e3) { /* */ } } vic.material.map = texV; vic.material.needsUpdate = true; }
       }
       // botones: re-arma sus pares base/_on (el Volver hornea su propio
       // arte desde _icoArt — no vive en la carga Campeonatos)
@@ -21956,6 +21998,7 @@ export class PingPongGame {
           try { cc.cinta.material.map.dispose(); } catch (e4) { /* */ }
         }
         cc.cinta.material.map = texCinta;
+        cc.cinta.material.needsUpdate = true;   // null→mapa exige recompilar
         cc.cinta.visible = true;
       }
       // dorsos re-cocidos (el texto ya estaba; el arte nuevo de fondo no)
@@ -22340,6 +22383,7 @@ export class PingPongGame {
       }
       desmonta(cc.cinta);
       desmonta(cc.nombre);
+      desmonta(cc.panel);
       try { cc.nombreTex.dispose(); } catch (e6) { /* */ }
       try { if (cc.group.parent) cc.group.parent.remove(cc.group); cc.group.clear(); } catch (e7) { /* */ }
     } catch (e) { /* el cierre NUNCA rompe */ }

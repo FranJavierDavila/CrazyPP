@@ -27,8 +27,9 @@ for (const [pg, ancho] of [['novedades.html', 375], ['novedades.html', 900],
   chk(!r.overX, `sin overflow horizontal a ${ancho}px`);
   if (pg === 'novedades.html') {
     // FIN4 fase 208: FIN3 añadió la tarjeta 3.10.5 y el sello 3.10.6 la suya
-    chk(r.arts === 14,
-      'las 14 tarjetas de versión (3.7.0/3.7.1/3.7.2/3.7.7/3.7.8/3.7.9/3.7.10/3.9.0/3.10.0/3.10.2/3.10.3/3.10.4/3.10.5/3.10.7)');   // cambio intencional por sello
+    chk(r.arts === 15,
+      'las 15 tarjetas de versión (3.7.0/3.7.1/3.7.2/3.7.7/3.7.8/3.7.9/3.7.10/' +
+      '3.9.0/3.10.0/3.10.2/3.10.3/3.10.4/3.10.5/3.10.7/3.10.9)');   // cambio intencional por sello (fase 210: +3.10.9-CHMP4)   // cambio intencional por sello
     chk(r.enlaces.some((e) => e.h === 'game.html'), 'enlace volver al juego');
     chk(r.enlaces.some((e) => e.h === 'actualizar.html'), 'enlace a actualizar');
   } else {

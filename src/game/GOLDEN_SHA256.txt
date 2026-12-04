@@ -1,3 +1,4 @@
-# SHA256 del game.html que produjo esta división (3.10.15-AJUS2, fase 216 · Integracion AVT4b: fix marcador de produccion + cartela Ajustes = la del apartado Jugar; sello actualizado
-# por bump_version.py desde 3.10.14-AJUS2)
-a2d62bc7d4edd2c734274322dbc2f2eb9533c2cb24dfabfb3ad7e72d3e2e6a5a
+# SHA256 del game.html que produjo esta división (3.10.16-AVT4, fase 217 · AVT4c · ARTE NUEVO DEL MARCADOR del dueño (placas más anchas, círculos de neón GRANDES en los extremos exteriores): panel más grande (región visible 1974×474 px → plano 3,541×0,850 m, ×1,18 sobre r181) + avatares y marcos SIN RECORTE y ligeramente superpuestos al marcador (el crop de textura se amplía a la unión contenido ∪ discos — antes el crop r172 en x≥176/y≥41 cortaba el anillo, captura del dueño en la pantalla de fin) + nombres re-maquetados SIN solape con los marcos (franjas 375..625 / 1408..1640) + SET/saque/timer/mensaje re-medidos sobre el arte nuevo (R_CIRCULO_ARTE 113,5→124, centros (193,172)/(1820,172), saque (725,231)/(1312,231), reloj cy 235, malla centro 405); sello actualizado
+# por re-golden_r62.py tras regenerar las muestras SFX reales con el
+# contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
+1cc44eee25331b3d5cce4596caa6c70480b1fb2d73f5ef5bc1362c91caeeb474

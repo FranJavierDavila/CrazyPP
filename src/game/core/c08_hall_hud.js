@@ -2595,14 +2595,15 @@ export function sbRadioAvatarEnMarco(marcoId, r) {
 }
 
 /** AVT4 · LA REFERENCIA FIJA DEL DUEÑO: el círculo de neón DIBUJADO en el
- *  arte del marcador, medido con precisión de píxel
- *  (scripts/mide_circulos_marcador.py: 1440/1440 rayos con trazo en
- *  r 113-114 → pico del anillo 113,5 sobre el canvas 2048×512). Ambas
- *  piezas se escalan desde esa MISMA referencia: el marco para que su
- *  PERÍMETRO INTERIOR (hueco medido __hueco) caiga EXACTO en el círculo
- *  y el avatar para que su busto (medido __busto) lo llene — colocación
- *  idéntica siempre, con cualquier marco y cualquier avatar. */
-export const R_CIRCULO_ARTE = 113.5;
+ *  arte del marcador, medido con precisión de píxel. AVT4c · ARTE NUEVO
+ *  (scripts/mide_marcador_nuevo.py): búsqueda fina del anillo — centros
+ *  (193,172) y (1820,172), trazo medio r 122-127 → R 124 (antes, arte
+ *  viejo: 113,5 en (314,184)/(1700,184)). Ambas piezas se escalan desde
+ *  esa MISMA referencia: el marco para que su PERÍMETRO INTERIOR (hueco
+ *  medido __hueco) caiga EXACTO en el círculo y el avatar para que su
+ *  busto (medido __busto) lo llene — colocación idéntica siempre, con
+ *  cualquier marco y cualquier avatar. */
+export const R_CIRCULO_ARTE = 124;
 
 /** AVT4 · radio `r` para sbDibujaMarco de modo que el hueco interior del
  *  anillo (1.03·r · __hueco) caiga sobre el círculo de referencia R. Sin
@@ -2974,24 +2975,27 @@ export function createScoreboard() {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
 
-  // r172 · SIN PANEL NEGRO y arte recortado al contenido real del arte
-  // (bbox 176,41-1844,428 — el contenido mide 1668×387) vía offset/repeat
-  // de textura, sin re-muestrear el arte ni tocar el pintador r169.
-  // r173 · CORRECCIÓN DEL DUEÑO («muy grande, reducir un 33 %»): el
-  // contenido ×1,9 de r172 baja a ×0,67 → ×1,27 sobre el original
-  // (3,96 → 2,66 m de ancho).
-  // r181 · ENCARGO DEL DUEÑO («un poco más grande para que se aprecien
-  // los avatares y algo más subido sin que llegue a tocar el techo»):
-  // ×1,27 → ×1,42 sobre el original (2,66 → 2,99 m de ancho — aún un
-  // 25 % por debajo del «muy grande» r173) y el centro y 1,95 → 2,08
-  // (el tope del panel queda a 2,43 m contra el techo 2,85: margen de
-  // 0,42 m — sube pero no llega).
+  // r172 · SIN PANEL NEGRO y arte recortado al contenido real vía
+  // offset/repeat de textura, sin re-muestrear el arte ni tocar el pintador.
+  // r181 · ×1,42 sobre el original (2,99 m de ancho), centro y 2,08.
+  // AVT4c · ARTE NUEVO del dueño («el marcador definitivamente debe ser
+  // algo más grande»): marcador.png 2048×512 rediseñado — contenido
+  // (59,41)-(1957,466) = 1898×425 con los CÍRCULOS DE NEÓN GRANDES en los
+  // extremos exteriores de las placas. La región visible se EXPANDE a la
+  // unión del contenido ∪ los discos de avatar+marco CON MARGEN — el dueño:
+  // «los avatares y marcos no deben quedar recortados por el marcador,
+  // estarán ligeramente superpuestos a este» — el marco dibujado llega a
+  // 1.33·R (164 px) y sobresale ~35 px por encima del plato y ~30 px hacia
+  // fuera (antes el crop r172 en x≥176/y≥41 los RECORTABA — captura del
+  // dueño). Región (20,0)-(1994,474) = 1974×474 px → plano 3,541×0,850 m
+  // (misma densidad px→m de r181: ×1,18 = «algo más grande»; tope a
+  // 2,505 m contra techo 2,85: margen 0,345 — sube pero no llega).
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.99217, 0.69424),   // contenido 1668×387 ×1,42
+    new THREE.PlaneGeometry(3.54114, 0.85031),   // región 1974×474 px
     new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
   );
-  tex.repeat.set(1668 / 2048, 387 / 512);
-  tex.offset.set(176 / 2048, (512 - 428) / 512);
+  tex.repeat.set(1974 / 2048, 474 / 512);
+  tex.offset.set(20 / 2048, (512 - 474) / 512);
   group.add(panel);
   group.position.set(0, 2.08, DIMS.roomFrontZ + 0.9);
 
@@ -3021,23 +3025,25 @@ export function createScoreboard() {
 
     const surv = d.mode === 'survival';
 
-    /* r169 · MAQUETACIÓN FINA (revisión del dueño): el arte ACTUALIZADO
-     * trae los huecos de avatar como CÍRCULOS de neón — medidos: azul
-     * (314,184) y rojo (1700,184). AVT4 · REGLA DEL DUEÑO (referencia
-     * fija): el hueco del marco cae EXACTO sobre el círculo del arte
-     * (r 113,5 medido) y el busto lo LLENA — el anillo abraza el círculo
-     * por fuera (fitR de r169, retirado). Los
-     * puntos se centran en el hueco libre anillo↔indicador de saque y
-     * SUBEN (baseline 298) para no tocar la línea inferior (338); el
-     * nombre+bandera viven DENTRO de su franja (y 80-146) sin cruzar
-     * líneas; el tiempo centra su baseline con la cara del reloj del
-     * arte (cy 224) y el mensaje centra su bloque en la banda (362-420).
+    /* r169 · MAQUETACIÓN FINA (revisión del dueño). AVT4c · ARTE NUEVO:
+     * los círculos de neón GRANDES viven en los EXTREMOS exteriores de las
+     * placas — medidos: azul (193,172) y rojo (1820,172), R 124. Regla del
+     * dueño (referencia fija, AVT4): el hueco del marco cae EXACTO sobre el
+     * círculo del arte y el busto lo LLENA; el anillo abraza el círculo por
+     * fuera y SOBRESALE ligeramente del plato (sin recorte: el crop de la
+     * textura se amplió a la unión contenido ∪ discos). Los puntos se
+     * centran en el hueco libre anillo↔indicador de saque (510/1515) con
+     * baseline 298; el nombre vive dentro de su placa SIN TOCAR el disco
+     * del marco (izq: desde x 375 hasta 625, bandera a continuación; der:
+     * bandera en 1340 y nombre alineado a la derecha en 1640) con baseline 138; el tiempo centra su
+     * baseline con el icono completo del reloj del arte (cy 235) y el
+     * mensaje centra su bloque en la banda de malla (345-466, centro 405).
      * Los circulitos del arte vuelven a su oficio: se rellenan de oro
      * cuando ese lado SACA. */
     const lado = (izq, nombre, pais, avatar, marco, puntos) => {
-      const cxA = izq ? 314 : 1700;   // centros de los anillos del arte
-      const cyA = 184;
-      const cxN = izq ? 566 : 1452;   // hueco libre anillo↔indicador
+      const cxA = izq ? 193 : 1820;   // centros de los anillos del arte
+      const cyA = 172;
+      const cxN = izq ? 510 : 1515;   // hueco libre anillo↔indicador
       const rA = sbRadioMarcoEnCirculo(marco, R_CIRCULO_ARTE);
       if (avatar) {
         sbDibujaAvatar(ctx, cxA, cyA, sbRadioAvatarEnCirculo(avatar,
@@ -3047,7 +3053,10 @@ export function createScoreboard() {
       ctx.fillStyle = '#f2f4f6';
       ctx.font = '800 62px Outfit, system-ui, sans-serif';
       let fs = 62;
-      const maxN = izq ? 235 : 288;   // franja del nombre sin rozar líneas
+      // AVT4c · el nombre empieza tras el DISCO del marco (borde exterior
+      // 1.33·R → izq 357.5 / der 1655.5) con 18 px de aire: franjas
+      // 375..625 (izq) y 1408..1640 (der) — sin solape nombre↔marco
+      const maxN = izq ? 250 : 232;   // franja del nombre sin rozar líneas
       // r174 · REGLA GENERAL DEL DUEÑO: un nombre largo que no cabe
       // cómodo en su franja («Roko el atrevido») se queda con el NOMBRE
       // PRINCIPAL («Roko») en vez de encogerse hasta desbordar o leerse
@@ -3068,12 +3077,12 @@ export function createScoreboard() {
       const wn = ctx.measureText(muestra).width;
       if (izq) {
         ctx.textAlign = 'left';
-        ctx.fillText(muestra, 442, 138);
-        if (pais) sbDibujaBandera(ctx, Math.min(442 + wn + 12, 689), 96, 56, 38, pais);
+        ctx.fillText(muestra, 375, 138);
+        if (pais) sbDibujaBandera(ctx, Math.min(375 + wn + 12, 637), 96, 56, 38, pais);
       } else {
+        if (pais) sbDibujaBandera(ctx, 1340, 96, 56, 38, pais);
         ctx.textAlign = 'right';
-        ctx.fillText(muestra, 1503, 138);
-        if (pais) sbDibujaBandera(ctx, 1515, 96, 56, 38, pais);
+        ctx.fillText(muestra, 1640, 138);
       }
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f2f4f6';
@@ -3097,12 +3106,13 @@ export function createScoreboard() {
       lado(false, d.rName, d.rPais, d.rAvatar, d.rMarco, d.ai);
     }
 
-    // saque: los circulitos del arte se rellenan de oro (medidos r≈22)
+    // saque: los circulitos del arte se rellenan de oro (AVT4c: medidos
+    // en el arte nuevo (725,231) y (1312,231), r del trazo ≈ 22)
     if (d.server === 'player' || d.server === 'ai') {
       const izqSaca = d.server === 'player';
       ctx.fillStyle = '#f2c14e';
       ctx.beginPath();
-      ctx.arc(izqSaca ? 723 : 1295, 228, 17, 0, Math.PI * 2);
+      ctx.arc(izqSaca ? 725 : 1312, 231, 17, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -3114,33 +3124,33 @@ export function createScoreboard() {
       while (fS > 24 && ctx.measureText(T('sb_surv2')).width > 360) {
         fS -= 2; ctx.font = '800 ' + fS + 'px Outfit, system-ui, sans-serif';
       }
-      ctx.fillText(T('sb_surv2'), 980, 146);
+      ctx.fillText(T('sb_surv2'), 1023, 146);
     } else if ((d.bestOf | 0) > 1) {
       // mejor de N: «SET x / N» + pucks de juegos ganados (oro jugador,
       // rojo rival) — la serie vive en el centro como pidió el dueño
       ctx.font = '800 72px Outfit, system-ui, sans-serif';
-      ctx.fillText(T('sb_setof', { n: d.gameNo | 0, m: d.bestOf | 0 }), 980, 138);
+      ctx.fillText(T('sb_setof', { n: d.gameNo | 0, m: d.bestOf | 0 }), 1023, 138);
       const puck = (x, on, col) => {
         ctx.beginPath(); ctx.arc(x, 164, 9, 0, Math.PI * 2);
         if (on) { ctx.fillStyle = col; ctx.fill(); }
         else { ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 3; ctx.stroke(); }
       };
       for (let i = 0; i < (d.bestOf | 0); i++) {
-        puck(950 - i * 30, i < (d.gamesPlayer | 0), '#f2c14e');
-        puck(1010 + i * 30, i < (d.gamesAi | 0), '#ff6b57');
+        puck(993 - i * 30, i < (d.gamesPlayer | 0), '#f2c14e');
+        puck(1053 + i * 30, i < (d.gamesAi | 0), '#ff6b57');
       }
     } else {
       ctx.font = '800 72px Outfit, system-ui, sans-serif';
       // r178 · SET centrado en el centro REAL de su banda del arte
-      // (medido: tramo 772..1247 → centro 1009.5, antes quedaba en 980)
-      ctx.fillText(T('sb_set1', { n: d.gameNo | 0 }), 1010, 146);
+      // AVT4c · arte nuevo: trapecio central medido 695..1355 (arriba) →
+      // centro 1023 (antes 1009.5 con el arte viejo)
+      ctx.fillText(T('sb_set1', { n: d.gameNo | 0 }), 1023, 146);
     }
-    // temporizador: el icono de cronómetro YA vive en el arte — r169: la
-    // cara del reloj centra en (914, 224) y el texto centra SU altura con
-    // ella (baseline = cy + 0.35·fs, la mitad cap de la cifra).
-    // r178 · el dueño lo ve descentrado: medido el icono COMPLETO (corona
-    // incluida, píxeles grises del trazo) bbox y 198..265 → centro 231.5 —
-    // el texto alineaba a la cara (224) y quedaba 7 px alto.
+    // temporizador: el icono de cronómetro YA vive en el arte — AVT4c:
+    // cara del reloj en (941,237) y el icono COMPLETO (corona incluida)
+    // bbox y 195..275 → centro 235 (arte viejo: 231.5) — el texto centra
+    // SU altura con ella (baseline = cy + 0.35·fs, la mitad cap de la
+    // cifra).
     const seg = Math.max(0, d.timer | 0);
     const tTxt = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
     ctx.fillStyle = '#eaf2f8';
@@ -3149,22 +3159,22 @@ export function createScoreboard() {
     while (fT > 40 && ctx.measureText(tTxt).width > 172) {
       fT -= 2; ctx.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
     }
-    ctx.fillText(tTxt, 1080, 231 + Math.round(fT * 0.35));
+    ctx.fillText(tTxt, 1080, 235 + Math.round(fT * 0.35));
 
     // ---------- BANDA INFERIOR: los mensajes del juego ----------
-    // r169: bloque centrado en la franja interior (362-420, centro 391):
-    // baseline = 391 + 0.26·fs (mitad cap arriba, descensor abajo) — el
-    // texto sube y deja de pegarse a la línea inferior
+    // AVT4c · arte nuevo: la banda de MALLA mide x 242..1777 · y 345..466
+    // (centro 405.5): baseline = 405 + 0.26·fs (mitad cap arriba, descensor
+    // abajo) — el texto sube y deja de pegarse a la línea inferior
     let msg = d.message || '';
     if (msg.length > 72) msg = msg.slice(0, 71) + '…';
     let msgFs = 56;
     ctx.font = `500 ${msgFs}px Outfit, system-ui, sans-serif`;
-    while (msgFs > 30 && ctx.measureText(msg).width > 1400) {
+    while (msgFs > 30 && ctx.measureText(msg).width > 1450) {
       msgFs -= 2;
       ctx.font = `500 ${msgFs}px Outfit, system-ui, sans-serif`;
     }
     ctx.fillStyle = '#f2f4f6';
-    ctx.fillText(msg, 1009, 391 + Math.round(msgFs * 0.26));
+    ctx.fillText(msg, 1009, 405 + Math.round(msgFs * 0.26));
 
     // r79 · ICONO DE PING (calidad de conexión) — cabecera del panel central
     if (typeof d.netPing === 'number' && d.netPing >= 0) {

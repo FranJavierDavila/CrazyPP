@@ -13277,3 +13277,9 @@ in place, golden 9b85b237):
   probe_ancla_circulo_avt4 LIMPIO · probe_mj1_r195 PASS (la suya,
   ampliada con el fix) · probe_chmp5_r212 PASS · probe_fin_maquina PASS ·
   qa_version 31/31 · qa_rendimiento 16/16 (presupuesto 2,710,822 B).
+- CIERRE §116 · deploy pages 1bf5c15b8 (smoke verde 203 peticiones) ·
+  PUSH OK (pages forzada · main c7f104b..6781136 · backup main→proyecto
+  fast-forward) · Release v3.10.15-AJUS2 con los 4 ZIPs (CLOUDFLARE 255 MB
+  · COMPLETO 255 MB · ligera 118 MB · SOLO) · verify_pages_live
+  3.10.15-AJUS2 PASS (202 peticiones OK · 0 red · 0 pageerrors) ·
+  PRODUCCIÓN = la cartela de Ajustes corregida + el fix del marcador.

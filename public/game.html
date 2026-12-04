@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.13-AJUS2</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.14-AJUS2</span>
     </div>
   </main>
 
@@ -4151,7 +4151,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.10.13-AJUS2';
+  const VERSION = '3.10.14-AJUS2';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -13524,6 +13524,32 @@ function arteImagen(tipo, id) {
           }
         }
       } catch (e) { /* el arte nunca rompe */ }
+    } else if (tipo === 'avatar') {   // AVT4 · busto MEDIDO del arte (8
+      try {                           // rayos, mediana) / semilado — junto
+        const lado = im.naturalWidth || 512;   // al hueco del marco, ancla
+        const mc = document.createElement('canvas');   // el encaje al
+        mc.width = lado; mc.height = lado;             // círculo del arte
+        const mx = mc.getContext('2d', { willReadFrequently: true });
+        if (mx) {
+          mx.drawImage(im, 0, 0, lado, lado);
+          const dat = mx.getImageData(0, 0, lado, lado).data;
+          const rads = [];
+          for (const rayo of [[1, 0], [0, 1], [-1, 0], [0, -1],
+            [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]]) {
+            for (let rr = 2; rr < lado / 2; rr++) {
+              const x = ((lado / 2) + rayo[0] * rr) | 0;
+              const y = ((lado / 2) + rayo[1] * rr) | 0;
+              if (dat[(y * lado + x) * 4 + 3] > 40) { rads.push(rr); break; }
+            }
+          }
+          rads.sort((a, b) => a - b);
+          if (rads.length) im.__busto = rads[rads.length >> 1] / (lado / 2);
+          if (im.__busto) {   // gancho QA (probe AVT4 · ancla al círculo)
+            window.__PP_BUSTOS = window.__PP_BUSTOS || {};
+            window.__PP_BUSTOS[def.id] = im.__busto;
+          }
+        }
+      } catch (e) { /* el arte nunca rompe */ }
     }
     try {   // r174 · repintado inmediato del menú/perfil si está abierto
       const g = window.__PP_GAME;
@@ -13668,6 +13694,35 @@ function sbRadioAvatarEnMarco(marcoId, r) {
   const im = arteImagen('marco', marcoId);
   if (im && im.__hueco) return r * im.__hueco * 1.03 * 0.99;
   return r;
+}
+
+/** AVT4 · LA REFERENCIA FIJA DEL DUEÑO: el círculo de neón DIBUJADO en el
+ *  arte del marcador, medido con precisión de píxel
+ *  (scripts/mide_circulos_marcador.py: 1440/1440 rayos con trazo en
+ *  r 113-114 → pico del anillo 113,5 sobre el canvas 2048×512). Ambas
+ *  piezas se escalan desde esa MISMA referencia: el marco para que su
+ *  PERÍMETRO INTERIOR (hueco medido __hueco) caiga EXACTO en el círculo
+ *  y el avatar para que su busto (medido __busto) lo llene — colocación
+ *  idéntica siempre, con cualquier marco y cualquier avatar. */
+const R_CIRCULO_ARTE = 113.5;
+
+/** AVT4 · radio `r` para sbDibujaMarco de modo que el hueco interior del
+ *  anillo (1.03·r · __hueco) caiga sobre el círculo de referencia R. Sin
+ *  arte, el anillo procedural abraza justo r (hueco ≈ r). */
+function sbRadioMarcoEnCirculo(marcoId, R) {
+  const im = arteImagen('marco', marcoId);
+  if (im && im.__hueco) return R / (1.03 * im.__hueco);
+  return R;
+}
+
+/** AVT4 · radio `r` para sbDibujaAvatar de modo que el busto dibujado
+ *  (1.28·r · __busto, recortado por el clip en r) termine EXACTO en el
+ *  círculo de referencia R. Calibración base 400/512: 1.28·0.78125 = 1. */
+function sbRadioAvatarEnCirculo(avatarId, R) {
+  const im = arteImagen('avatar', avatarId);
+  const busto = (im && im.__busto) || 0.78125;
+  const k = 1.28 * busto;          // busto dibujado = k·r (clip en r)
+  return k <= 1 ? R / k : R;       // si el arte desborda, el clip manda
 }
 
 /** r174 · MARCO del dueño: el anillo mN.png (512×512, interior
@@ -14069,9 +14124,10 @@ function createScoreboard() {
 
     /* r169 · MAQUETACIÓN FINA (revisión del dueño): el arte ACTUALIZADO
      * trae los huecos de avatar como CÍRCULOS de neón — medidos: azul
-     * (314,184) y rojo (1700,184), r≈115 (trazo interior ~110), así que
-     * busto+marco se ENCAJAN dentro: fitR reduce el radio según el
-     * espesor del marco para que ni anillo ni laurel se salgan. Los
+     * (314,184) y rojo (1700,184). AVT4 · REGLA DEL DUEÑO (referencia
+     * fija): el hueco del marco cae EXACTO sobre el círculo del arte
+     * (r 113,5 medido) y el busto lo LLENA — el anillo abraza el círculo
+     * por fuera (fitR de r169, retirado). Los
      * puntos se centran en el hueco libre anillo↔indicador de saque y
      * SUBEN (baseline 298) para no tocar la línea inferior (338); el
      * nombre+bandera viven DENTRO de su franja (y 80-146) sin cruzar
@@ -14079,22 +14135,14 @@ function createScoreboard() {
      * arte (cy 224) y el mensaje centra su bloque en la banda (362-420).
      * Los circulitos del arte vuelven a su oficio: se rellenan de oro
      * cuando ese lado SACA. */
-    const fitR = (marcoId) => {
-      const m = marcoDe(marcoId);
-      const esp = (m && m.esp) || 5;
-      const crowned = m && (m.id === 'campeon' || m.id === 'olimpico');
-      const k = crowned ? (1 + esp / 40 * 1.9 + 1 / 24)
-        : (1 + esp / 40 * 1.05);
-      return Math.floor(106 / k);   // marco entero dentro del anillo del arte
-    };
     const lado = (izq, nombre, pais, avatar, marco, puntos) => {
       const cxA = izq ? 314 : 1700;   // centros de los anillos del arte
       const cyA = 184;
       const cxN = izq ? 566 : 1452;   // hueco libre anillo↔indicador
-      const rA = fitR(marco);
+      const rA = sbRadioMarcoEnCirculo(marco, R_CIRCULO_ARTE);
       if (avatar) {
-        sbDibujaAvatar(ctx, cxA, cyA, sbRadioAvatarEnMarco(marco, rA),
-          avatar);   // r175 · el busto encaja en el hueco del anillo
+        sbDibujaAvatar(ctx, cxA, cyA, sbRadioAvatarEnCirculo(avatar,
+          R_CIRCULO_ARTE), avatar);
         sbDibujaMarco(ctx, cxA, cyA, rA, marco);
       }
       ctx.fillStyle = '#f2f4f6';

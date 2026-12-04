@@ -13231,3 +13231,23 @@ in place, golden 9b85b237):
   script (medía la imagen ENTERA en vez del disco → cantaba «REVISAR»
   siempre; ahora usa el recorte zona → «dorado OK»). probe_ajus2_r214
   re-PASS tras el re-horneado.
+
+## §115 · MEZCLA AVT4 · v3.10.14-AJUS2 · fase 215 · LA FUSIÓN DE LOS DOS LINAJES
+
+- SITUACIÓN al terminar AJUS2: origin/main había sido MEZCLADO por el
+  linaje AVT (8c58934, v3.10.13-AVT4, desplegado hoy 13:28) — traía los
+  DOS AJUSTES DEL DUEÑO de AVT4 (marcadores con referencia fija al CÍRCULO
+  de neón + recursos de Jugar full-bleed) y ADEMÁS la cartela AJUS1
+  RECHAZADA (fase 213) que mi AJUS2 retiró. Producción estaba a caballo
+  entre las dos correcciones de Ajustes.
+- FUSIÓN: merge origin/main sobre AJUS2 → c12 con 6 hunks (todos los
+  ganchos AJUS1 que nuestro lado retiró) resueltos a NUESTRO lado con
+  aserciones; sellos re-bumpeados a 3.10.14-AJUS2 fase 215 (bump_version
+  regenera game.html desde el src fusionado: 2,710,296 B, golden
+  f256eef8bdfa360c); c02 y c08 auto-fusionados (el CONFIG_UI_TEMAS de
+  AJUS2 + los marcadores círculo del dueño CONVIVEN); recursos full-bleed
+  y avatares llegan del remoto; AJUS1 assets re-retirados.
+- BATERÍA VERDE sobre el build fusionado: probe_ajus2_r214 PASS ·
+  probe_ancla_circulo_avt4 LIMPIO · probe_chmp5_r212 PASS ·
+  probe_fin_maquina PASS · probe_xr_fake PASS · qa_version 31/31 ·
+  qa_rendimiento 16/16 (presupuesto 2,710,296 B).

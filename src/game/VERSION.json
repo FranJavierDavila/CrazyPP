@@ -1,10 +1,10 @@
 {
-  "version": "3.10.16-AVT4",
-  "fase": 217,
-  "faseNombre": "AVT4c · ARTE NUEVO DEL MARCADOR del dueño (placas más anchas, círculos de neón GRANDES en los extremos exteriores): panel más grande (región visible 1974×474 px → plano 3,541×0,850 m, ×1,18 sobre r181) + avatares y marcos SIN RECORTE y ligeramente superpuestos al marcador (el crop de textura se amplía a la unión contenido ∪ discos — antes el crop r172 en x≥176/y≥41 cortaba el anillo, captura del dueño en la pantalla de fin) + nombres re-maquetados SIN solape con los marcos (franjas 375..625 / 1408..1640) + SET/saque/timer/mensaje re-medidos sobre el arte nuevo (R_CIRCULO_ARTE 113,5→124, centros (193,172)/(1820,172), saque (725,231)/(1312,231), reloj cy 235, malla centro 405)",
+  "version": "3.10.17-FIN7",
+  "fase": 218,
+  "faseNombre": "FIN7: LA CARTELA ENMARCADA DEL FIN DE PARTIDA",
   "sdk": "1.6.0",
   "fecha": "2026-12-04",
-  "hub": "v31016-avt4",
+  "hub": "v31017-fin7",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2711691,
-  "golden": "1cc44eee25331b3d5cce4596caa6c70480b1fb2d73f5ef5bc1362c91caeeb474"
+  "tamano": 2715897,
+  "golden": "c864a6741b0aad78d5bed3e3559fb18cf24b4912bd674f16aa59638c14f25876"
 }

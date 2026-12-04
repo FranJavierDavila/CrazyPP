@@ -1,4 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.10.16-AVT4, fase 217 · AVT4c · ARTE NUEVO DEL MARCADOR del dueño (placas más anchas, círculos de neón GRANDES en los extremos exteriores): panel más grande (región visible 1974×474 px → plano 3,541×0,850 m, ×1,18 sobre r181) + avatares y marcos SIN RECORTE y ligeramente superpuestos al marcador (el crop de textura se amplía a la unión contenido ∪ discos — antes el crop r172 en x≥176/y≥41 cortaba el anillo, captura del dueño en la pantalla de fin) + nombres re-maquetados SIN solape con los marcos (franjas 375..625 / 1408..1640) + SET/saque/timer/mensaje re-medidos sobre el arte nuevo (R_CIRCULO_ARTE 113,5→124, centros (193,172)/(1820,172), saque (725,231)/(1312,231), reloj cy 235, malla centro 405); sello actualizado
-# por re-golden_r62.py tras regenerar las muestras SFX reales con el
-# contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
-1cc44eee25331b3d5cce4596caa6c70480b1fb2d73f5ef5bc1362c91caeeb474
+# SHA256 del game.html que produjo esta división (3.10.17-FIN7, fase 218 · FIN7: LA CARTELA ENMARCADA DEL FIN DE PARTIDA; sello actualizado
+# por bump_version.py desde 3.10.16-AVT4)
+c864a6741b0aad78d5bed3e3559fb18cf24b4912bd674f16aa59638c14f25876

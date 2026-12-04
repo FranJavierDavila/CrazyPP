@@ -9544,6 +9544,7 @@ export class PingPongGame {
       this.fanfareBanner.rects = [];
       this.fanfareBanner.datos = null;
       this.fanfareBanner.group.visible = false;
+      this._sbRestauraFin();   // FIN7: el marcador de mesa vuelve
     };
     if (arg === 'est') {
       // la CARTELA de estadísticas se pinta SOBRE el mismo banner
@@ -24739,6 +24740,7 @@ export class PingPongGame {
       this.fanfareT += dt;
       if (this.rules.state !== 'over') {
         this.fanfareBanner.group.visible = false;
+        this._sbRestauraFin();   // FIN7: el marcador de mesa vuelve
       } else if (this.fanfareBanner.mode &&
                  this.fanfareBanner.mode !== 'fanf') {
         // FASE 210 · FIN6 · el yaw LO FIRMA EL ANCLA (_finAncla al abrir
@@ -26894,6 +26896,7 @@ export class PingPongGame {
     // v2 recibe TAMBIÉN su banner (antes sólo abría página del arco).
     this.fanfareBanner.drawPanel(this._finDatos);
     this.fanfareBanner.group.visible = true;
+    this._sbOcultaFin();   // FIN7: el marcador vive DENTRO de la cartela
     // FASE 210 · FIN6 · el panel nace DELANTE DEL JUGADOR (como el arco
     // del menú): anclado a la cabeza, de frente a la cara — entero, sin
     // recortes y con los 3 botones alcanzables.
@@ -26912,7 +26915,27 @@ export class PingPongGame {
   _finCierra(soltar) {
     this._finStatsAb = false;
     this._finPend = null;
+    this._sbRestauraFin();   // FASE 218 · FIN7: el marcador de mesa vuelve
     if (soltar && this.rules._finHold) this.rules._finHold = false;
+  }
+
+  /** FASE 218 · FIN7 · EL MARCADOR DE MESA SE OCULTA mientras el panel
+   *  FIN (cartela enmarcada del mockup correcto.png) está abierto — el
+   *  marcador vive DENTRO de la cartela (barra con banderas y nombres de
+   *  los dos jugadores); detrás quedaba un disco gigante solapando la
+   *  copa y la banda ¡DERROTA!. Restaurado en los TRES cierres
+   *  (cierraBanner · auto-retiro al dejar de ser 'over' · _finCierra). */
+  _sbOcultaFin() {
+    if (this.scoreboardGroup && this.scoreboardGroup.visible) {
+      this.scoreboardGroup.visible = false;
+      this._sbOcultoFin = true;
+    }
+  }
+  _sbRestauraFin() {
+    if (this._sbOcultoFin) {
+      this._sbOcultoFin = false;
+      if (this.scoreboardGroup) this.scoreboardGroup.visible = true;
+    }
   }
 
   /** FASE 210 · FIN6 · ANCLA DEL BANNER DELANTE DEL JUGADOR (informe del

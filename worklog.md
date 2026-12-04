@@ -13305,3 +13305,59 @@ in place, golden 9b85b237):
   tocar otros commits — push main fast-forward (08245fd + cierre) y backup
   main→proyecto fast-forward; la rama pages (f6464c7) y la Release
   quedan INTACTAS. PRODUCCIÓN = el arte nuevo del marcador (AVT4c).
+
+## §118 · FIN7 · v3.10.17-FIN7 · fase 218 · LA CARTELA ENMARCADA DEL FIN DE PARTIDA (mockup correcto.png del dueño)
+
+- PETICIÓN DEL DUEÑO («Paneles victoria/derrota y estadísticas sigo sin
+  verlo actualizado… correcto.png es como deberían aparecer esas cartelas
+  con un fondo de cartela enmarcando tanto los diseños como los botones y
+  el marcador … con el resumen y los nombres y banderas de los dos
+  jugadores») sobre su captura de la partida real: el panel FIN4 flotaba
+  TRANSPARENTE sobre la sala y el marcador AVT4c (discos gigantes) se
+  solapaba con la copa y la banda ¡DERROTA!.
+- MEDICIÓN DEL MOCKUP (scripts/mide_correcto_fin.py + mide_correcto_fin2.py
+  sobre upload/correcto.png 1023×1024): fondo #00062e · borde #55acff
+  (~3 px, esquinas redondeadas) · BARRA DEL MARCADOR y 682..785 con borde
+  claro, banderas ~88×62 a ±58 del borde (rojo medido x 88..937),
+  marcador «3 - 1» 100 px centrado (blancos y 694..769), nombres 44 px,
+  RESUMEN texto plano «+250»/«+75 XP» 42 px a x 0,432/0,719 (y 851..879,
+  sin píldoras), botones y 932..1016 en x 25..997 (3×~312, juntas ~18).
+- CAMBIO (c08 · createFanfareBanner): pintaCartel refactorizado →
+  cartelImagen() + pintaFondoCartela() NUEVA (cartela a sangre completa:
+  fondo rgba(0,6,46,0.975) + borde rgba(85,172,255,0.95) 5 px, radio 26) +
+  ajustaTexto() (autoajuste suelo 16) · drawPanel REESCRITO en el modo
+  'panel': fondo cartela → cartel oficial subido 34 px (contenido
+  105..664 del webp, respiración ante la barra; respaldo con rótulo si el
+  arte no llegó) → BARRA DEL MARCADOR (x 30..994 · y 682..785 · fill
+  rgba(3,14,44,0.92) + borde claro): [bandera] nombre | MARCADOR | nombre
+  [bandera] — g._banderaDibuja con el país REAL del perfil (pv por red
+  desde r156) y del peer P2P, la IA no se inventa (mismo pacto r199);
+  nombres con autoajuste entre su bandera y la zona del marcador →
+  RESUMEN +monedas/+XP texto plano (fuera las píldoras doradas) → los 3
+  botones re-anclados (y 930 · h 86 · x0 25 · w 312 · junta 18, mockup)
+  con los mismos ids fin:est/fin:menu/fin:sig y el decorativo del
+  invitado. Modo 'fanf' INTACTO (fanfarria pura sin cartela).
+- CAMBIO (c12): EL MARCADOR DE MESA SE RETIRA mientras el panel está
+  abierto — _sbOcultaFin()/_sbRestauraFin() con bandera _sbOcultoFin,
+  llamado al abrir (_finAbre) y restaurado en los TRES cierres
+  (cierraBanner de finBannerClick · auto-retiro al dejar de ser 'over' ·
+  _finCierra): el marcador ahora vive DENTRO de la cartela y detrás no
+  queda el disco gigante solapando la copa.
+- ESTADÍSTICAS INTACTAS: la cartela de estadísticas (r199, tarjeta
+  vertical enmarcada con las 5 franjas horneadas, zonas de impacto y
+  fichas anillo+nombre+bandera) ya coincide con el mockup que acompañó a
+  la petición — sin cambios, verificada en la sonda.
+- SELLO 3.10.17-FIN7 vía bump_version.py (fase 218 · golden
+  c864a6741b0aad78… · 2,715,897 B · +4,206 B del pintado FIN7) · tarjeta
+  3.10.17 escrita en novedades.html · worklog §118.
+- SONDA NUEVA probe_fin7_r218.py (puerto 3019, camino REAL del fin contra
+  la CPU, bestOf 3): 19/19 PASS — over→panel · 3 rects fila nueva (y 927,
+  x 20, w 322) · marcador de mesa OCULTO con el panel abierto y VUELTO al
+  pulsar Siguiente · borde cartela px(512,3) · fondo px(20,870) · trazo
+  de la barra (escaneo y 678..687) · marcador/nombres/premios/bandera ES
+  por conteo de blancos/rojos · stats abre con pala volver + borde de
+  tarjeta + iconos de las franjas · volver → panel · 0 pageerrors.
+- BATERÍA VERDE: probe_fin_maquina PASS (camino real regression) ·
+  probe_mj1_r195 PASS (marcador AVT4c) · física 12/0 (HASHES IDÉNTICOS) ·
+  ITTF §12.1 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa_version
+  29/29 · qa_rendimiento 12/12 (presupuesto OK).

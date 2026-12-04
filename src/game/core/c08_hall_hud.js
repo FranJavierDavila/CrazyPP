@@ -3465,12 +3465,42 @@ export function createFanfareBanner(g) {
   /** Cartel y rótulo comunes de los modos fin (fanf/panel): el arte o su
    *  respaldo. FASE 208: SIN chips de marcador/stats — esa información ya
    *  la tiene la cartela que abre ESTADÍSTICAS (petición del dueño). */
-  function pintaCartel(win) {
+  function cartelImagen(win) {
     const lang = (typeof TLang === 'function') ? TLang() : 'es';
     const key = win ? 'win' : 'lose';
     ensurePoster(lang, key);
+    return posters[key + ':' + lang] || null;
+  }
+
+  /** FASE 218 · FIN7 · fondo de la CARTELA ENMARCADA (mockup correcto.png
+   *  del dueño): azul profundo #00062e + borde fino #55acff a TODO el
+   *  lienzo 1024² — la misma voz de la cartela de estadísticas pero a
+   *  sangre completa: «un fondo de cartela enmarcando tanto los diseños
+   *  como los botones y el marcador». */
+  function pintaFondoCartela() {
     ctx.clearRect(0, 0, W, H);
-    const img = posters[key + ':' + lang];
+    roundRectPath(ctx, 5, 5, W - 10, H - 10, 26);
+    ctx.fillStyle = 'rgba(0,6,46,0.975)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(85,172,255,0.95)';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
+
+  /** Autoajuste de texto (suelo 16): ancho medido, fuente decreciente. */
+  function ajustaTexto(maxw, f0, txt) {
+    let f = Math.round(f0);
+    ctx.font = `800 ${f}px Outfit, system-ui, sans-serif`;
+    while (f > 16 && ctx.measureText(txt).width > maxw) {
+      f -= 1;
+      ctx.font = `800 ${f}px Outfit, system-ui, sans-serif`;
+    }
+    return f;
+  }
+
+  function pintaCartel(win) {
+    ctx.clearRect(0, 0, W, H);
+    const img = cartelImagen(win);
     if (img) {
       // cartel oficial a sangre completa (mismo aspecto: sin deformar ni recortar)
       ctx.drawImage(img, 0, 0, W, H);
@@ -3551,11 +3581,18 @@ export function createFanfareBanner(g) {
     tex.needsUpdate = true;
   }
 
-  /** FASE 208 · modo 'panel': EL PANEL DEL FIN SOBRE EL RECORTE — arte +
-   *  píldoras de recompensa (monedas · XP) + los 3 botones del dueño, todo
-   *  TRANSPARENTE (sin cartela alguna: se recorta con su alfa sobre la
-   *  sala). mockup MOCKUP_PANEL_PARTIDA.png sin la banda de marcador (esa
-   *  información vive en la cartela de ESTADÍSTICAS). */
+  /** FASE 218 · FIN7 · modo 'panel': LA CARTELA ENMARCADA (mockup
+   *  correcto.png del dueño — «así deberían aparecer esas cartelas con un
+   *  fondo de cartela enmarcando tanto los diseños como los botones y el
+   *  marcador … con el resumen y los nombres y banderas de los dos
+   *  jugadores»): fondo azul profundo + borde fino a TODO el lienzo; el
+   *  cartel oficial (copa + banda ¡VICTORIA!/¡DERROTA!) vive DENTRO
+   *  (contenido 105..664 del webp, subido 34 px para respirar ante la
+   *  barra); debajo la BARRA DEL MARCADOR ([bandera] nombre | MARCADOR |
+   *  nombre [bandera] — país real del perfil y del peer P2P, la IA no se
+   *  inventa), el RESUMEN (+monedas · +XP como texto plano, sin píldoras)
+   *  y los 3 botones. El marcador de mesa se OCULTA (c12 _sbOcultaFin):
+   *  el marcador ahora vive DENTRO de la cartela. */
   function drawPanel(datos, hover) {
     if (hover) api.hover = hover;
     api.mode = 'panel';
@@ -3563,51 +3600,83 @@ export function createFanfareBanner(g) {
     api.rects = [];
     lastArgs = null;
     const d = datos || {};
-    pintaCartel(!!d.win);
-    if (!datos) { tex.needsUpdate = true; return; }
-    // ── RECURSOS · píldoras de recompensa: [ico monedas] +N · [ico XP] +N XP
-    const A = (g && g._icoArt) || {};
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = '800 38px Outfit, system-ui, sans-serif';
-    const items = [
-      { ico: A.monedas, txt: `+${d.mon | 0}` },
-      { ico: A.xp, txt: `+${d.xp | 0} XP` },
-    ];
-    const hP = 78, gap = 24, pad = 26, icoS = 54;
-    let totW = -gap;
-    const meds = items.map((it) => {
-      const tw = ctx.measureText(it.txt).width;
-      const w = pad + icoS + 14 + tw + pad;
-      totW += w + gap;
-      return { it, tw, w };
-    });
-    let px = (W - totW) / 2;
-    const py = 702;
-    for (const m of meds) {
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.55)';
-      ctx.shadowBlur = 14;
-      ctx.fillStyle = 'rgba(12,20,38,0.66)';
-      roundRectPath(ctx, px, py, m.w, hP, hP / 2);
-      ctx.fill();
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(232,180,90,0.9)';
-      ctx.lineWidth = 4;
-      roundRectPath(ctx, px, py, m.w, hP, hP / 2);
-      ctx.stroke();
-      if (m.it.ico && m.it.ico.complete && m.it.ico.naturalWidth) {
-        ctx.drawImage(m.it.ico, px + pad, py + (hP - icoS) / 2, icoS, icoS);
-      }
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(m.it.txt, px + pad + icoS + 14, py + hP / 2 + 2);
-      px += m.w + gap;
+    pintaFondoCartela();
+    const imgP = cartelImagen(!!d.win);
+    if (imgP) {
+      ctx.drawImage(imgP, 0, -34, W, H);
+    } else {
+      // respaldo (arte aún decodificando): rótulo dentro de la cartela
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 26;
+      ctx.fillStyle = d.win ? '#ffd35c' : '#ff6a5b';
+      ctx.font = '900 120px Outfit, system-ui, sans-serif';
+      ctx.fillText(T(d.win ? 'fanf_win' : 'fanf_lose'), W / 2, 330);
+      ctx.shadowBlur = 0;
+      ctx.textAlign = 'left';
     }
-    // ── RECURSOS · los 3 botones del dueño (fila única baja, mockup):
-    // Estadísticas · Volver Menú · Siguiente Juego (naranja). El invitado
-    // ve el suyo decorativo («esperando al anfitrión»).
-    const yB = 818, hB = 92, wB = 324, junta = 16;
-    const x0 = (W - (3 * wB + 2 * junta)) / 2;
+    if (!datos) { tex.needsUpdate = true; return; }
+    // ── BARRA DEL MARCADOR (mockup: barra y 682..785, borde fino claro):
+    // [bandera] nombre | MARCADOR | nombre [bandera]
+    const bx = 30, bw = W - 60, by = 682, bh = 103;
+    roundRectPath(ctx, bx, by, bw, bh, 12);
+    ctx.fillStyle = 'rgba(3,14,44,0.92)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(85,172,255,0.9)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.textBaseline = 'middle';
+    const cY = by + bh / 2;
+    const marcador = d.esSerie ? `${d.gp} - ${d.ga}` : `${d.sp} - ${d.sa}`;
+    ctx.font = '800 100px Outfit, system-ui, sans-serif';
+    const halfSc = ctx.measureText(marcador).width / 2;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 8;
+    ctx.fillText(marcador, W / 2, cY + 2);
+    ctx.shadowBlur = 0;
+    // banderas: país REAL del perfil propio y del peer P2P — la IA no
+    // tiene país y no se inventa (mismo pacto del diseño cuadrado r199)
+    const fW = 88, fH = 62;
+    const fYL = cY - fH / 2;
+    const fXL = bx + 58, fXR = bx + bw - 58 - fW;
+    if (d.pPais && g && typeof g._banderaDibuja === 'function') {
+      g._banderaDibuja(ctx, fXL, fYL, fW, fH, d.pPais);
+    }
+    if (d.rPais && g && typeof g._banderaDibuja === 'function') {
+      g._banderaDibuja(ctx, fXR, fYL, fW, fH, d.rPais);
+    }
+    // nombres con autoajuste entre su bandera y la zona del marcador
+    const xL = d.pPais ? fXL + fW + 22 : bx + 24;
+    const xR = d.rPais ? fXR - 22 : bx + bw - 24;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `800 ${ajustaTexto((W / 2 - halfSc - 24) - xL, 44,
+      d.pNombre || '')}px Outfit, system-ui, sans-serif`;
+    ctx.fillText(d.pNombre || '', xL, cY + 1);
+    ctx.textAlign = 'right';
+    ctx.font = `800 ${ajustaTexto(xR - (W / 2 + halfSc + 24), 44,
+      d.rNombre || '')}px Outfit, system-ui, sans-serif`;
+    ctx.fillText(d.rNombre || '', xR, cY + 1);
+    ctx.textAlign = 'left';
+    // ── RESUMEN (mockup: texto blanco plano, sin píldoras):
+    // +monedas · +XP
+    ctx.font = '800 42px Outfit, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`+${d.mon | 0}`, Math.round(W * 0.432), 865);
+    ctx.fillText(`+${d.xp | 0} XP`, Math.round(W * 0.719), 865);
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    // ── los 3 botones del dueño (fila única baja, mockup: y 930, x
+    // 25..997): Estadísticas · Volver Menú · Siguiente Juego (naranja).
+    // El invitado ve el suyo decorativo («esperando al anfitrión»).
+    const yB = 930, hB = 86, wB = 312, junta = 18;
+    const x0 = 25;
     const orden = [
       ['fin:est', T('fin_btn_est'), 'fEst'],
       ['fin:menu', T('fin_btn_menu'), 'fMenu'],

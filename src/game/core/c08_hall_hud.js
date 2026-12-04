@@ -2428,14 +2428,17 @@ function arteImagen(tipo, id) {
         if (mx) {
           mx.drawImage(im, 0, 0, lado, lado);
           const dat = mx.getImageData(0, 0, lado, lado).data;
-          const rads = [];
-          for (const rayo of [[1, 0], [0, 1], [-1, 0], [0, -1],
-            [0.71, 0.71], [-0.71, 0.71], [0.71, -0.71], [-0.71, -0.71]]) {
-            for (let rr = 2; rr < lado / 2; rr++) {
-              const x = ((lado / 2) + rayo[0] * rr) | 0;
-              const y = ((lado / 2) + rayo[1] * rr) | 0;
-              if (dat[(y * lado + x) * 4 + 3] > 40) { rads.push(rr); break; }
-            }
+          const rads = [];   // AVT4b · la medalla del avatar es un DISCO
+          for (const rayo of [[1, 0], [0, 1], [-1, 0],   // relleno (alfa
+            [0, -1], [0.71, 0.71], [-0.71, 0.71],        // 255 en el centro):
+            [0.71, -0.71], [-0.71, -0.71]]) {            // el radio útil es
+            let ultimo = 0;   // la ÚLTIMA opacidad de cada rayo — la 1ª
+            for (let rr = 2; rr < lado / 2; rr++) {   // siempre pega en el
+              const x = ((lado / 2) + rayo[0] * rr) | 0;   // centro del disco
+              const y = ((lado / 2) + rayo[1] * rr) | 0;   // y daba busto
+              if (dat[(y * lado + x) * 4 + 3] > 40) ultimo = rr;   // ~0.008
+            }   // → radio gigante → rectángulo tapándolo todo (AVT4b)
+            if (ultimo) rads.push(ultimo);
           }
           rads.sort((a, b) => a - b);
           if (rads.length) im.__busto = rads[rads.length >> 1] / (lado / 2);
@@ -2606,8 +2609,8 @@ export const R_CIRCULO_ARTE = 113.5;
  *  arte, el anillo procedural abraza justo r (hueco ≈ r). */
 export function sbRadioMarcoEnCirculo(marcoId, R) {
   const im = arteImagen('marco', marcoId);
-  if (im && im.__hueco) return R / (1.03 * im.__hueco);
-  return R;
+  const r = im && im.__hueco ? R / (1.03 * im.__hueco) : R;
+  return Math.min(Math.max(r, R * 0.7), R * 1.6);   // AVT4b · cota sana
 }
 
 /** AVT4 · radio `r` para sbDibujaAvatar de modo que el busto dibujado
@@ -2617,7 +2620,8 @@ export function sbRadioAvatarEnCirculo(avatarId, R) {
   const im = arteImagen('avatar', avatarId);
   const busto = (im && im.__busto) || 0.78125;
   const k = 1.28 * busto;          // busto dibujado = k·r (clip en r)
-  return k <= 1 ? R / k : R;       // si el arte desborda, el clip manda
+  const r = k <= 1 ? R / k : R;    // si el arte desborda, el clip manda
+  return Math.min(Math.max(r, R * 0.7), R * 1.6);   // AVT4b · cota sana
 }
 
 /** r174 · MARCO del dueño: el anillo mN.png (512×512, interior

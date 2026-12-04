@@ -1,4 +1,4 @@
-# SHA256 del game.html que produjo esta división (3.10.13-AVT4, fase 214 · MEZCLA AVT4+AJUS1 · LOS DOS AJUSTES DEL DUEÑO: marcadores con la referencia fija del círculo de neón del arte (hueco del marco EXACTO en r 113,5 medido y busto del avatar llenándolo, __busto medido por arte) + imágenes de recurso de la cartela Jugar unificadas full-bleed al tamaño de la del Reto del Día; sello actualizado
+# SHA256 del game.html que produjo esta división (3.10.14-AVT4, fase 215 · AVT4b · FIX de producción del marcador: la medición del busto buscaba la 1ª opacidad de cada rayo y el arte de avatar es una MEDALLA DISCO rellena (alfa 255 en el centro) → busto 0.0078 → radio 113.5/0.01 = 11.354 px → rectángulo gigante tapando el marcador completo. Ahora mide la ÚLTIMA opacidad (radio inscrito de la medalla ~0.77-0.80, encaja con la calibración 400/512) y ambos helpers (marco y avatar) llevan COTAS SANAS [0.7R, 1.6R]; probe MJ1c añade la aserción de sanidad de bustos/huecos; sello actualizado
 # por re-golden_r62.py tras regenerar las muestras SFX reales con el
 # contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
-891f4b6a3cf429ba9a7e63ca6c0ff09c954be867a9ad67a651aa85a664f57d67
+337a2e08f0d4fe2827bd9fc4ba066fdd4b0b0a2b18a98e2b681202dd677cd260

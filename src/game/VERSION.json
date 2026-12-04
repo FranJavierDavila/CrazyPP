@@ -1,18 +1,18 @@
 {
-  "version": "3.10.2-AVT4",
-  "fase": 204,
-  "faseNombre": "AVT4 · AJUSTES DEL DUEÑO: marcadores con referencia fija (el hueco del marco y el busto del avatar clavados al círculo de neón del arte, r 113,5 medido) + imágenes de recurso de la cartela Jugar unificadas al tamaño de la del Reto del Día (full-bleed)",
+  "version": "3.10.13-AVT4",
+  "fase": 214,
+  "faseNombre": "MEZCLA AVT4+AJUS1 · LOS DOS AJUSTES DEL DUEÑO: marcadores con la referencia fija del círculo de neón del arte (hueco del marco EXACTO en r 113,5 medido y busto del avatar llenándolo, __busto medido por arte) + imágenes de recurso de la cartela Jugar unificadas full-bleed al tamaño de la del Reto del Día",
   "sdk": "1.6.0",
   "fecha": "2026-12-04",
-  "hub": "v3102-avt4",
+  "hub": "v31013-avt4",
   "manifests": {
     "oeste": 56,
     "magia": 32,
     "locura": 23,
     "estacion_orbital": 16,
-    "halloween": 3
+    "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2624964,
-  "golden": "66675f64cceda628471272e123b28c4869c25c225119a68883fc44d829ede16c"
+  "tamano": 2728645,
+  "golden": "891f4b6a3cf429ba9a7e63ca6c0ff09c954be867a9ad67a651aa85a664f57d67"
 }

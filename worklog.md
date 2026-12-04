@@ -12470,3 +12470,685 @@ in place, golden 9b85b237):
   TODO OK (partida real, capturas rendidas).
 - Trabajo en RAMA `avt2-fase201`, SIN mezclar a main (producción en el
   corte 3.9.1-AVT2 del otro agente) y SIN deploy.
+## 104 · FIN2 · 2026-12-03 — FIN DE PARTIDA SEGÚN LOS MOCKUPS DEL DUEÑO ·
+## v3.10.2-FIN2 · fase 204
+
+- INFORME DEL DUEÑO: «los paneles de victoria y derrota solo muestran el
+  arte de las copas pero nada de las funcionalidades que se crearon de los
+  botones, la información sobre los mismos y el acceso a la cartela de
+  estadísticas» — reenvía panel.zip + estadisticas.zip (el arte ya estaba
+  byte-idéntico en el repo: hashes verificados) y añade DOS MOCKUPS nuevos
+  como especificación visual: MOCKUP_PANEL_PARTIDA.png (1024×1024) y
+  mockup estadisticas.png (1686×2400).
+- DIAGNÓSTICO (sonda probe_fin1 + volcado del lienzo 3696×1400): el panel
+  SÍ pintaba bandas/botones, pero el diseño NO era el mockup — el arte se
+  dibujaba a S≤1272 (~34 % del lienzo), los 3 botones vivían en las
+  panelas L·C·R (fuera del campo de visión central del visor: en VR se ve
+  la copa y nada más, exactamente el informe del dueño) y la cartela era
+  una tarjeta 1450×1384 de proporción apaisada con mesa pequeña y fichas
+  sin anverso.
+- REDESIGN drawMenuFin (c12): CUADRADO S = min(pC.w, H) − 2·artMargen
+  (1348 px) centrado en la panela C (1112..2584) — TODO de frente: arte
+  1024 cocido a S×S, banda grande con [bandera] nombre | MARCADOR blanco |
+  nombre [bandera] (avatares FUERA — el mockup los quita; banderas reales
+  del perfil pp_perfil_v1 y del peer hp.pv, la IA no tiene y no se
+  inventa), banda pequeña con +N │ +N XP sobre los iconos cocidos y fila
+  de 3 BOTONES AGRUPADOS dentro del cuadrado (btnFx/btnJuntaF/btnHF/btnYF
+  medidos del mockup: y 898..983, x 24..977, hueco 16/1024) con rótulos
+  _uiCase (Estadísticas · Volver Menú · Siguiente Juego) e invitado
+  decorativo intacto (NETAAA T1).
+- BOTÓN NARANJA: btn_siguiente.png / _on.png derivados de btn_Play.png por
+  rotación de tono HSV (azules 170..270° → 27°, sat×1.05, val×1.03,
+  umbral 0.07 para arrastrar los brillos cian del borde) — el triángulo
+  blanco y el biesel sobreviven; _icoArt fSig/fSigOn apuntan a los nuevos.
+- REDESIGN _finCartela (c12): TARJETA VERTICAL wC = (H−16)×0.7025 (972 px,
+  aspecto 1686:2400 del mockup) centrada en la panela C; pala roja Volver
+  (200×64) + título centrado; 5 franjas horneadas (sub-rects SY intactos)
+  con etiqueta AUTOAJUSTADA contra el ancho MEDIDO del valor (el ajuste
+  cae solo en INTERCAMBIO MÁS LARGO); píldora «Zonas de impacto» en 3
+  cortes (862×66); MESA GRANDE 311×508 (mesaAF 0.840→0.612, proporción del
+  mockup 540/880) con mitades RIVAL arriba / TÚ abajo y granos ROSA
+  (heatCalor 255,105,165 — antes naranja); fichas con ANVERSO cuadrado
+  (aR×2.44, rgba(5,12,30,.72)) + anillo avatar+marco + nombre MAYÚSCULA +
+  bandera 44×30 — RIVAL a mY+mH·0.25, TÚ a mY+mH·0.75 (el dueño en su
+  mitad inferior, pedido de la espec).
+- VELO DE CARTELA: con _finStatsAb el lienzo entero recibe
+  rgba(4,9,20,0.82) y la tarjeta a página completa (early-return tras el
+  gradiente) — el arte victoria/derrota queda apagado debajo, como en el
+  mockup (antes se veía alrededor de la tarjeta).
+- DESCUBRIMIENTO r104: el contexto 2D del menú tiene la propiedad font
+  INTERCEPTADA (c12 ~2475, escalado global ×1,16 de la r104 «los textos
+  pequeños no se leen») — TODO font px pedido renderiza ×1,16. Los
+  autofits del juego son consistentes (miden sobre el mismo ctx); los
+  números nuevos de FIN1_TUNE se calibraron PRE-ESCALA: scoreF 0.575→0.495
+  (86→100 visibles), nombreF 0.287, premioF 0.30, fTit 0.0355, fLab 25
+  (29 visibles), fVal 30 (34.8), fichaNombreF 0.0247; zonas 0.47·zH y
+  etiquetas de mesa 20px. Diagnóstico con experimento de tinta real
+  (fillText vs measureText en el game page vs canvas fresco) tras descartar
+  letterSpacing/webfonts/transform (todo limpio).
+- FIN1_TUNE reescrito (c02): fuera avatarRFrac/avatarColF/btnH/btnJunta/
+  btnSuelo/cartW/filaAlto/filaPaso/zonasAF/marcoFinFx; dentro banderaWF/
+  banderaHF/banderaLF/banderaRF, btnFx/btnJuntaF/btnHF/btnYF, cartAF,
+  filaAF/XF/WF/PasoF/Y0F, fTit/fLab/fVal, zonasYF/HF/XF/WF, mesaXF/WF,
+  fichaRF/XF/NombreXF/NombreF — todos medidos píxel a píxel de los dos
+  mockups (bandas del arte: y 666..797 / x 26..1004 y y 810..910 /
+  x 235..846; iconos moneda 270..363 y XP 553..633).
+- ARNÉS: probe_fin1 ampliada (nombre Xavier + peer rPais GB para pintar
+  banderas en la sonda — poke visual only); probe_live_srv1 whitelist
+  ampliada con api.restful-api.dev (el almacén JSON demo de c00 responde
+  405 upstream desde el 03-12 — ruido externo al juego, best-effort);
+  probe_novedades pasa a 8 tarjetas (3.7.11 entra, procedimiento --update)
+  con su tarjeta de jugador escrita.
+- VERIFICADO: rest_fisica 97/0 · saque_srv1 30/0 · fisica 12/0 HASHES
+  IDÉNTICOS · c05 17/0 goldens intactos · ITTF 8/8 · netaaa 62/0 ·
+  desafio 53/0 · red_nucleo 60/0 · r130 206/0 · r148 15/0 · r149 14/0 ·
+  r128 22/0 · qa_version 31/31 (:3000/:81 byte-exacto) · qa_rendimiento
+  16/16 (game.html 3,085,933 B dentro del +1 % · boot vivo 2163 ms ·
+  0 pageerrors) · probe_fin1 PASS (0 pageerrors, abre/stats/volver/
+  derrota/inglés/rects) · probe_live_srv1 LIVE OK (fantasma muerto,
+  golpeo real 4.66 m/s) · probe_novedades TODO OK.
+- SELLO 3.10.2-FIN2 vía bump_version.py (fase 204 · hub v3102-fin2 ·
+  c00 + badge + hub + sw CACHE + VERSION.json) · PORTADO al linaje AVT4
+  (rebase sobre d3425d1: las fases 200-203 MOD90/AVT1-4 llegaron en
+  PARALELO durante la fase — los 6 hunks de c12 resueltos mi-lógica+pila
+  Outfit del MOD90; c00/descargas/sellos restaurados del remoto tras el
+  matiz ours/theirs del rebase; game.html modular 2,625,968 B con los
+  TRES MOTORES en public/modules/) · golden 0bc3d49417f05a1b ·
+  worklog §104 · INFORME-MAESTRO §19 al corte fase 204.
+
+
+## §105 · CHMP · v3.10.3-CHMP · fase 205 · CARTELA DE CAMPEONATOS EN 3D
+- ESPEC DEL DUEÑO (campeonatos.zip, 18 PNG del artista: 5 posters
+  690×986 c_astro/c_clown/c_forajido/c_wizard/c_zombi + r_general dorso +
+  cinta + nombre + candado + icono_victoria + btn_deslizar/_on +
+  btn_play/_on + btn_info/_on + btn_cerrar/_on — la spec pedía
+  «btn_volver» y el arte entrega btn_cerrar: manda el arte). El botón
+  «Campeonatos» del HUB despliega la cartela 3D sobre el fondo actual
+  (patrón showChampIntro: grupo en el RIG a (0, 1.72, −2.75)) con el
+  orden de renderizado pedido: posters (RO 80..86) > iconos Jugar/Info
+  (RO 85) > cartela de fondo + cinta + nombre (RO 69..72) > velo sobre
+  la arena (RO 69, rgba 0x040914/0.72 — la «arena desenfocada» de la
+  spec es el fondo velado; blur real VR no aplica).
+- CARRUSEL EN ARCO (c12, bloque CHMP ~500 líneas): centro del círculo
+  DETRÁS del usuario (R 2.75 m, paso 0.34 rad) — todos los carteles a
+  la MISMA distancia del visor; rotación Y = θ (envoltura); escala
+  1.0/0.9/0.8/0.7 acumulativa (clamp 0.7); orden de capas por distancia
+  al foco; REGLA DE COLOR por shader DESATURADOR inyectado con
+  onBeforeCompile sobre MeshBasicMaterial (uGris luminancia + uLuz,
+  reemplaza map_fragment — el pipeline de color de three queda intacto):
+  gris = clamp((|d|−0.25)/0.5) · luz = 1−0.22·gris, independiente del
+  estado (Resolución de la ambigüedad de la spec: la Regla de Color
+  «independientemente del estado» manda sobre el apunte BLOQUEADO — el
+  ejemplo del dueño confirma: «El Campeonato 2 se mueve al centro… se
+  colorea» + «NO ve los iconos de Jugar/Info»).
+- ESTADOS: BLOQUEADO (candado centrado + sin hover + sin Jugar/Info +
+  sin giro) · ABIERTO (botones flotantes) · GANADO (icono_victoria que
+  viaja con el cartel — hijo de la carta; hoy locura/magia/oeste
+  abiertos, estacion_orbital con candado por CONFIG_TORNEOS.candados).
+  Cartel por campeonato vía tabla CHMP.carteles (locura→c_clown,
+  magia→c_wizard, oeste→c_forajido, estacion_orbital→c_astro,
+  halloween→c_zombi, reservado; falta arte → r_general → póster
+  procedural con título).
+- NAVEGACIÓN (Método A+B simultáneos): flechas espejadas (la derecha
+  espejada a nivel TEXTURA repeat.x=−1) ocultas en los extremos; AGARRE
+  del mando: selectstart sobre cualquier cartel → el carrusel se pega al
+  eje X del mando en espacio LOCAL de la cartela (per = R·sin(paso) ≈
+  0.92 m por paso), selectend → snap magnético al cartel más cercano
+  (EaseInOutCubic 0.4 s, durFlip 0.6 s π→2π en la MISMA dirección, sin
+  rebobinado). N se sella al asentar (título/botones/estado); el flip
+  llama _chmpColoca SÍNCRONO para que los botones desaparezcan al
+  instante (hallado por la sonda: un frame de retraso).
+- DORSO DE LA CARTA: r_general + título + reseña + premios COCIDOS del
+  manifest REAL (description.es/en + trophy.name + rewards.champion +
+  rewards.level), envuelto con measureText (jamás corta), Outfit 600
+  (document.fonts.load re-pinta si la pila llega tarde).
+- INTEGRACIÓN FINA: el despachador 'page:champs' abre la cartela SOLO
+  con XR presenting (sin XR cae a la página legada drawMenuChamps
+  intacta); menuOpen SIGUE true mientras la cartela vive (music duck,
+  B⇄cartela vía guard en toggleMenu) pero el arco duerme (menuGroup
+  invisible + guard !champCartela en el rayo de updateMenu: sin hover
+  fantasma) y el gatillo corre _chmpPulsa ANTES de menuClick; haz láser
+  + cursor PROPIOS por mando (los del menú durmientes), temporales
+  cc._v1/_v2/_q1 una sola vez; JUGAR → hideChampCartela(false) +
+  champs.launch(id) (el candado de launch sigue de pie); VOLVER →
+  hideChampCartela(true) re-ancla y repinta el arco; dispose completo
+  (geometrías compartidas incluidas) al desmontar.
+- ARNÉS: scripts/probe_chmp_r205.py (Playwright+SwiftShader, puerto
+  3019, sonda repo-relativa) 23 checks: apertura/catálogo (4),
+  botones de extremos, regla de color/luz por cartel, candado,
+  Jugar/Info sobre abierto, arte correcto POR campeonato (c_clown/
+  c_wizard/c_forajido/c_astro), dorso cocido, snap animado + N sellado
+  + título repintado + color que VIAJA, flip con botones fuera + π
+  asentado + retorno misma dirección, JUGAR espía «magia», VOLVER,
+  snap magnético tras soltar, extremo derecho sin flecha. 0 pageerrors.
+- HALLAZGOS DE LA SONDA (2 bugs cazados y fijados): (1) N nunca se
+  sellaba al completar el snap (solo F) — título/botones/estados
+  congelados en N=0; (2) clave de cartel «c_clown.png» contra caché
+  «c_clown» — TODOS los posters caían al dorso r_general. Además la
+  sonda destapó el racionado de rAF headless → PUMPA manual a 60 Hz.
+- VERIFICADO: probe_chmp_r205 PASS 23/23 · probe_novedades TODO OK
+  (11 tarjetas, re-anclada al repo) · fisica 12/0 HASHES IDÉNTICOS ·
+  ITTF 8/8 · c05 17/0 goldens intactos · netaaa 62/0 · rest_fisica
+  97/0 · qa_version 29/29 · qa_rendimiento 12/12 (presupuesto
+  re-anclado --update tras el cambio intencional: game.html
+  2,667,714 B, +41,746 B del módulo) · golden 1dd1e1aa7cf93fba.
+- SELLO 3.10.3-CHMP vía bump_version.py (fase 205 · hub v3103-chmp ·
+  c00+badge+hub+sw CACHE+VERSION.json) · tarjeta 3.10.3 escrita en
+  novedades.html · arte del dueño en public/assets/ui/Campeonatos/
+  (18 PNG, 8.9 MB, cargado PEREZOSO solo al abrir la cartela) ·
+  worklog §105 · INFORME-MAESTRO §20 al corte fase 205.
+
+
+## §106 · CHP2 · v3.10.4-CHMP2 · fase 206 · CORRECCIONES DE LA CARTELA
+  DE CAMPEONATOS (mockup del dueño tras probar 3.10.3 en el visor)
+- EL PANEL CONTENEDOR DESAPARECE («por lo general la cartela es más
+  pequeña, o simplemente desaparece» + mockup sin placa): fuera el
+  canvas 2048×1120 + _chmpPintaPanel + placa de museo RO 70 — los
+  carteles flotan directamente sobre el velo (RO 69). La cinta pierde
+  el panelTex de respaldo: invisible hasta que su PNG llega y repinta.
+- EL VOLVER DE SIEMPRE («el botón de volver de siempre está presente
+  en la cartela»): fuera btn_cerrar — el arte btn_volver.png/_on del
+  dueño (300×128, el de TODAS las conchas) horneado en canvas 600×256
+  con el rótulo «Volver» cocido en la ventana libre MEDIDA del
+  r165/r183 (0.50→0.89 del ancho, blanco 800 autoajustado + sombra
+  navy), quad 0.42×0.179 en la esquina superior izquierda (−2.10,
+  0.92) RO 93 — misma acción de siempre (hideChampCartela(true) que
+  reabre la Cartela Principal).
+- ARCO MÁS CERRADO + CARTELES MÁS JUNTOS («los carteles más juntos
+  describiendo un movimiento de arco más cerrado»): R 2.75→2.45 ·
+  paso 0.34→0.27 rad — vecinos a 0.653 m con solape leve (el central
+  por delante, como el mockup); flechas a ±2.16 (un pelo más afuera).
+- JUGAR/INFO ANCLADOS A LA CARTA (medido del mockup píxel a píxel):
+  JUGAR centrado en la parte BAJA (offset {0, −0.414} del cartel
+  0.735×1.05) · INFO esquina superior DERECHA ({+0.289, +0.476},
+  sobresale ~3 cm por arriba como el mockup) — quads 0.15/0.16 m
+  sobre los 256² del artista (~90 % visible), RO 90 (ANTES 85: quedaban
+  POR DEBAJO del frente RO 86 de la carta — bug de capas silencioso),
+  reposicionados en CADA _chmpColoca (siguen posición+giro de la carta
+  N) y RETIRADOS durante snap/arrastre/flip/vuelo (accionable exige
+  cartela quieta).
+- DOS ESTADOS VERDADEROS (la sonda cazó el bug de 3.10.3: cc.im solo
+  cargaba las bases — btn_play_on/btn_info_on/btn_deslizar_on NUNCA
+  llegaban y el hover no cambiaba el arte): _chmpArte carga los tres
+  pares _on; _chmpRepintaArte re-arma los pares (el Volver hornea
+  desde _icoArt con listener de llegada).
+- FLIP + ACERCAR A 1 m («cuando la carta se da la vuelta que después
+  se acerque como a 1 metro del jugador»): giro de ida 0.6 s → la
+  aproximación ARRANCA al completarse (acercPendiente en el update),
+  0.45 s EaseInOutCubic hasta {0, −0.02, +1.75} local (≈1 m del visor,
+  grupo a −2.75 del RIG), rotación th·(1−k)+flipAng (el dorso de cara
+  TODO el vuelo), RO 96 (sobre todo). SEGUNDA PULSACIÓN SOBRE LA
+  CARTA («al pulsar sobre ella retrocede a su posición original y se
+  voltea para mostrar el frontal»): retirada k 1→0 + giro π→2π
+  SIMULTÁNEOS en la MISMA dirección, asiento en SU HUECO del arco; el
+  hit del paso 2 exige chmpIdx === flipIdx (las otras cartas no
+  intermedian); hover habilitado en la carta volando (acercK > 0.5).
+- AGARRE REACTIVO («simplemente con un pequeño gesto ya se arrastran»):
+  per = R·sin(paso) ≈ 0.92 m → CHMP.arrastre 0.25 m por cartel (×3.7
+  de ganancia) — 15 cm de gesto = 0.6 de cartel y el snap magnético
+  termina la faena al soltar.
+- ARNÉS NUEVO: scripts/probe_chmp2_r206.py 33 checks (panel ausente,
+  Volver+2 estados+esquina medida, arco cerrado R<2.6/paso<0.31 +
+  separación vecinos 0.659 m, anclaje EXACTO de Jugar/Info a la carta
+  N + giro compartido + RO 90 > frente 86, dos estados con arte del
+  dueño (btn_play.png) tras la llegada async + cinta repintada, flip
+  con pendiente + botones fuera, vuelo k=1 a z +1.75 con dorso de
+  cara y RO 96, pulsación π→2π + retirada 1→0 simultáneas, retorno al
+  hueco (0,0), Jugar de vuelta, agarre per 0.25, snap magnético,
+  extremos, VOLVER de siempre) — probe_chmp_r205 re-anclada al volver
+  (24/24). 2 fallos cazados por la sonda y arreglados: los _on fuera
+  de la carga perezosa + el mock del rayo que debía pasar de largo los
+  botones en el paso 2.
+- VERIFICADO: probe_chmp2_r206 PASS 33/33 · probe_chmp_r205 PASS
+  24/24 · probe_novedades TODO OK (12 tarjetas) · fisica 12/0 HASHES
+  IDÉNTICOS · ITTF 8/8 · c05 17/0 goldens intactos · netaaa 62/0 ·
+  rest_fisica 97/0 · qa_version 29/29 · qa_rendimiento 12/12 (game.html
+  2,677,347 B del corte fusionado) · golden fc59b197400beb81 (corte
+  fusionado CART1+CHMP2).
+- MEZCLA con el linaje CART1 en paralelo (86a2699 → 8b0e008 → fde6345,
+  v3.10.4-CART1 fase 206: placa negra fuera de Buscar Rival/Amigos/Fin,
+  volver de la concha GRANDE 281×120, centrado en la C 1800 — zonas
+  disjuntas de la cartela CHMP: c12 auto-fusionado sin solape, sellos
+  re-tomados de CART1 en el rebase y RE-BUMP a 3.10.4-CHMP2): la batería
+  completa re-verificada SOBRE EL ÁRBOL FUSIONADO (los números de arriba
+  son del corte fusionado) · game.html final 2,677,347 B (los fixes
+  CART1 de la concha + las correcciones CHMP2 de la cartela 3D).
+- SELLO 3.10.4-CHMP2 vía bump_version.py (fase 206 · hub v3104-chmp2 ·
+  c00+badge+hub+sw CACHE+VERSION.json) · tarjeta 3.10.4 escrita en
+  novedades.html (12 tarjetas) · worklog §106 · INFORME-MAESTRO §19/§20
+  al corte fase 206.
+
+## §107 · FIN4 · v3.10.6-FIN4 · fase 208 · UN SOLO AVISO DE FIN DE PARTIDA:
+## EL PANEL ES EL BANNER — FUERA LAS 3 CARTELAS NEGRAS Y LOS CHIPS DUPLICADOS
+
+- DATOS DE ENTRADA (captura del dueño tras probar 3.10.5-FIN3 en el visor,
+  pasted_image_1796331411600.png): «se están colocando dos sistemas o avisos
+  de partida ganado o perdida… la solución pasa por eliminar las 3 cartelas
+  negras que se ven en el fondo, donde la central contiene los marcadores,
+  monedas y experiencia y los botones, y colocar esos recursos sobre el
+  panel con transparencia de tal forma que se recortan con su transparencia
+  y acompañan al recorte que ya tenemos, eliminando la información que ya
+  tiene puesto que esa información que muestra el recorte superior ya la
+  tenemos y más ampliada a través del botón de estadísticas». Causa exacta
+  de la duplicidad: FIN3 abría el arco (menuFxInicia('in')) para que el
+  panel finpartido fuera visible — el dueño veía A LA VEZ el banner 3D de
+  la fanfarria (copa+¡DERROTA!+chips) y las 3 panelas negras del arco con
+  el mismo diseño (dos ¡DERROTA! apilados, marcador/monedas/botones
+  repetidos).
+- DISEÑO FIN4 (tal cual la orden): el banner 3D — el «recorte que ya
+  tenemos» — SE CONVIERTE EN EL PANEL. Tres modos en createFanfareBanner
+  (c08): 'fanf' fanfarria pura (sólo el arte — FUERA los chips fanf_chip,
+  fanf_stats y el mini-mapa de calor: «esa información ya la tenemos, y más
+  ampliada, a través del botón de estadísticas»); 'panel' arte + PÍLDORAS
+  de recompensa ([ico_monedas] +N · [ico_XP] +N XP, alfa 0.66, borde oro) +
+  LOS 3 BOTONES del dueño (arte 512×128 fEst/fMenu/fSig con rótulo en la
+  ventana libre r187, 324×92 a 3.6:1) en la banda ALFA LIBRE del cartel
+  (y 660..1024 medida con alpha del webp); 'stats' la CARTTELA DE
+  ESTADÍSTICAS del dueño pintada SOBRE el lienzo del banner por
+  _finCartela(c, rects, {x:0,w:1024}, 1024) — parameterizada con H y kC =
+  wC/972 (pala volver y maxTit proporcionales; TARJETA de ~82 cm como en
+  el arco). _finAbre YA NO ABRE EL ARCO (adiós menuPage/menuOpen/
+  menuFxInicia: cero cartelas) — llama banner.drawPanel(_finDatos);
+  invitado v2 incluido (entrada con rebote propia, fanfareT=0).
+- CABLEADO DE LOS BOTONES SOBRE EL BANNER: hit-test nuevo en el bucle de
+  rayos (intersectObject(fanfareBanner.mesh) → uv → lienzo 1024² →
+  banner.rects: fin:est/fin:menu/fin:sig/fin:volver) · hover POR MANDO
+  (_finHover) con repinta + tick sonoro + haptic · el HAZ LÁSER alcanza el
+  banner (_finHitDist) y engorda sobre botón · onSelectStart: rama FIN que
+  CONSUME el gatillo (botón despachado vía finBannerClick o pulso suelto
+  ignorado — el gatillo-revancha r115 sigue vivo SOLO durante la fanfarria,
+  antes de que abra el panel; muerto con el panel abierto para no arrancar
+  la revancha mientras se lee la cartela) · finBannerClick replica el caso
+  'fin' de menuClick SIN el arco (est→drawStats · volver→drawPanel ·
+  menu→_finCierra + menú principal nace en escena · sig→revancha limpia) ·
+  el PULSO de la fanfarria SE CONGELA en modo panel/stats (botones quietos
+  apuntables) · _finResetAcum suelta banner (modo fanf, rects, hover) y
+  _finDatos en partido nuevo · onloads de arte (_icoArt, filas_est) y del
+  cartel repintan el BANNER cuando el panel está abierto · _mjArtBtn y
+  _btnVolverRect aceptan contexto opcional c2 (el pincel del banner) — el
+  pala VOLVER de la cartela se pintaba en el lienzo del arco y no en el
+  banner (cazado por la captura de la sonda, arreglado).
+- ARNÉS ACTUALIZADO: probe_fin1_r190 (panel a mano con _finAbre) y
+  probe_fin_maquina (CAMINO REAL contra la máquina) re-escritas al flujo
+  FIN4: banner.mode 'panel' con los 3 rects, ARCO DEL MENÚ DORMIDO
+  (grupoMenu=false — la aserción que prohíbe las cartelas negras),
+  ESTADÍSTICAS/VOLVER/SIGUIENTE por finBannerClick, capturas del LIENZO
+  DEL BANNER (finmaq_banner_panel.png / finmaq_banner_stats.png compuestas
+  sobre fondo: UN SOLO sistema — trofeo+¡DERROTA!, píldoras +8/+12 XP y
+  Estadísticas·Volver menú·Siguiente juego; cartela completa con 5 franjas
+  horneadas, zonas de impacto, mesa y fichas LA CPU/JAVIER con bandera).
+- VERIFICADO: probe_fin_maquina PASS (derrota real 3-11 la CPU +8 monedas
+  +12 XP · banner panel · arco dormido · cartela abre/cierra · revancha
+  limpia serve/dado=false/banner oculto) · probe_fin1 PASS (victoria/
+  derrota ES/EN · stats/volver) · probe_mj1 9/9 PASS (cartelas MJ intactas)
+  · probe_chmp2 33/33 PASS (cartela campeonatos intacta) ·
+  probe_novedades TODO OK (14 tarjetas: 3.10.6 escrita) · fisica 12/0
+  HASHES IDÉNTICOS · c05 17/0 · rest_fisica 97/0 · ITTF 8/8 · netaaa 62/0
+  · desafío 53/0 · r128 22/0 · r130 206✓ (--expose-gc) · r148 15/0 ·
+  r149 14/0 · red_nucleo 60/0 · qa_rendimiento 14/0 · qa_version 31/31 ·
+  golden 6bf29db2739cfb82 (2,690,147 B) · SELLO 3.10.6-FIN4 vía
+  bump_version.py (fase 208 · hub v3106-fin4 · c00+badge+hub+sw CACHE+
+  VERSION.json) · tarjeta 3.10.6 escrita en novedades.html · worklog §107.
+
+## §108 · MEZCLA · v3.10.7-FIN4 · fase 208 · RE-SELLO DEL ÁRBOL FUSIONADO
+## Y VERIFICACIÓN DE LA RECETA DEL DUEÑO EN PRODUCCIÓN
+- MEZCLA del linaje CHMFIN (CHMP3 · fase 207 · sin velo RO 69 de la
+  cartela de campeonatos) sobre FIN4 (fase 208 · el panel ES el banner)
+  · zonas disjuntas en c12 (champ-cartela vs fin/banner) · RE-BUMP del
+  árbol fusionado a 3.10.7-FIN4 para superar AMBOS 3.10.6 · golden
+  527de489bccd1593 (2,690,199 B) · tarjeta de novedades re-etiquetada
+  3.10.7-FIN4 (14 tarjetas).
+- PUBLICACIÓN (22:58 del 03-12): scripts/deploy_pages.py desde a2d36b0f1
+  → rama huérfana pages 8ff9c84 «deploy pages: 3.10.7-FIN4» + respaldo
+  proyecto a2d36b0 · game.html vivo 067ecd43366447d4 (2,690,197 B) =
+  golden del repo + las 2 reescrituras ruta-absoluta→relativa CONTADAS Y
+  ASERTADAS por el guard byte-exacto del propio script (diferencia de
+  2 bytes por diseño, no corrupción) · sw.js vivo byte-exacto
+  9bedf5b377ccdde1 con CACHE = crazypp-v3.10.7-FIN4 (el grep del
+  comentario de cabecera puede confundir: el sello real va en la línea
+  26) · verify_pages_live.py VERDE EN VIVO: __PP_VERSION=3.10.7-FIN4 ·
+  185 peticiones OK · 0 fallos de red · 0 pageerrors.
+- RE-VERIFICACIÓN DE LOS ARNESES SOBRE EL ÁRBOL EXACTO DESPLEGADO
+  (04-12): probe_fin_maquina PASS (derrota real 3-11 la CPU · cron
+  banner=fanf los ~2.6 s de la celebración — FANFARRIA PURA · acel →
+  panel dado=true · panel vis=true grupoMenu=false — ARCO DE LAS 3
+  CARTELAS NEGRAS DORMIDO · píldoras +8 monedas +12 XP · est/menu/sig
+  true · stats abre modo=volver a panel · siguiente → serve dado=false
+  banner oculto — REVANCHA LIMPIA · 0 pageerrors) · probe_fin1 PASS
+  (victoria +250/+75 y derrota · ES/EN · ids fin:est/fin:menu/fin:sig
+  con rects apuntables · grupoMenu=false · 0 pageerrors).
+- CIERRE DE LA RECETA DEL DUEÑO («eliminar las 3 cartelas negras…
+  colocar esos recursos sobre el panel con transparencia… eliminando la
+  información que ya tiene»): los TRES puntos verificados en producción
+  3.10.7-FIN4 — (1) arco dormido en _finAbre (0 menú/menuPage/
+  menuFxInicia en su cuerpo) · (2) recursos integrados en la banda alfa
+  libre del cartel (píldoras monedas/XP + 3 botones fEst/fMenu/fSig)
+  · (3) la información vive en la cartela de ESTADÍSTICAS accesible por
+  el botón. main sincronizada al árbol fusionado (a2d36b0 + worklog §108)
+  · Pendiente de uso real en Quest: doble recarga o actualizar.html
+  (caché SW crazypp-v3.10.7-FIN4).
+
+## §109 · FIN5 · v3.10.8-FIN5 · fase 209 · FIX VR CIEGA — UNA LÍNEA
+## MATABLA TODO EL RENDER XR (informe del dueño: «al entrar en modo VR
+## no veo nada, solo la imagen de la cámara»)
+- SÍNTOMA EN EL CASCO (Quest 3, 3.10.7-FIN4): passthrough activo y CERO
+  contenido del juego — ni salón, ni arco, ni mesa. Los arneses 2D
+  (0 pageerrors) no podían verlo: updateMenu SOLO corre con presenting
+  (c12:23201 `if (presenting && (menuOpen || inHall || _arconoOn))`).
+- CAUSA RAÍZ (fase 208, FIN4 — no la MEZCLA): en el bucle de rayos por
+  mando de updateMenu, `let finIdx` y `const finAct` quedaron DENTRO del
+  `if (ray && connected[h])` pero el hover del banner FIN4 los consulta
+  AL NIVEL DEL for (h) (también con mando ausente, para limpiar el
+  hover) → «ReferenceError: finIdx is not defined» POR FOTOGRAMA en XR;
+  el escudo del bucle lo traga (console.error, 0 pageerrors) pero
+  renderer.render() NUNCA llega → la capa WebGL vacía y el compositor
+  enseña solo passthrough. Firma exacta: bucle congelado
+  (renderer.info.render.frame A==B) + «escudo del bucle: finIdx».
+- NUEVO ARNÉS probe_xr_fake.py + scripts/xr_fake_session.js: SESIÓN
+  WEBXR FALSA calzada al contrato exacto de three r170 (vendor del
+  juego) — setSession con XRWebGLLayer falsa (global sobreescrito: el
+  Chrome headless trae el constructor nativo y rechaza sesiones ajenas
+  con TypeError) + makeXRCompatible stub (el nativo canta
+  InvalidStateError sin runtime) + requestReferenceSpace local-floor +
+  bucle requestAnimationFrame con poses de visor (2 vistas, viewport
+  SBS 1024×512) y DOS MANDOS (targetRay/grip poses, el derecho barre un
+  cono de ±0.55 rad para cruzar menú/CHMP/banner/mesa cada frame) +
+  inputsourceschange + select/selectstart/squeeze con event.frame (r170
+  onSessionEvent actualiza la pose desde el evento). REPRODUJO el fallo
+  en el árbol sucio (finIdx, bucle muerto A=38 B=38) y da PASS tras el
+  fix (VIVO 169→318, 0 errores). Ruido headless filtrado (socket.io/
+  WebSocket/telemetria/404). El polyfill webxr-polyfill 2.0.3 NO sirve
+  aquí: sin WebVR/Cardboard no da ningún runtime («No runtimes
+  supported») incluso con configuración vacía.
+- FIX (c12 updateMenu): finIdx/finAct izados al nivel del for (h) — el
+  hit-test del banner queda dentro del if conectado, el hover se limpia
+  también con mando ausente (intención FIN4 intacta).
+- VERIFICADO sobre el árbol corregido: probe_xr_fake PASS (presenting +
+  bucle vivo + 0 errores) · probe_fin_maquina PASS · probe_fin1 PASS ·
+  probe_mj1 PASS · probe_chmp2 PASS · probe_chmp3 PASS ·
+  probe_novedades TODO OK · fisica 12/0 · c05 17/0 · ITTF 8/8 ·
+  netaaa 62/0 · red_nucleo 60/0 · qa_rendimiento 14/0 ·
+  SELLO 3.10.8-FIN5 vía bump_version.py (fase 209 · hub v3108-fin5 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden 8bc12c4a26c7a3ba ·
+  2,691,078 B) · probe_xr_fake re-PASS sobre el sello (168→317 ·
+  0 errores) · qa_version 31/31 · worklog §109.
+
+## §110 · FIN6 · v3.10.9-FIN6 · fase 210 · EL PANEL DEL FIN DE PARTIDA
+## ABRE INMEDIATO Y SUS 3 BOTONES SON PULSABLES EN VR (informe del dueño:
+## «tarda un poco en aparecer los botones y el resultado pero esto debería
+## ser inmediato y salir al mismo tiempo» + «tenemos 3 botones en pantalla
+## y ninguno es seleccionable… nos quedamos ahí sin posibilidad de seguir»
+## + «podamos seleccionar y pulsar los botones que aparecen recortados
+## delante de nosotros»)
+- TRES CAUSAS RAÍZ, todas XR-only (las sondas 2D no podían verlas):
+  1) GATE DE updateMenu (c12:23213): el bucle de rayos por mando sólo
+     corría con `menuOpen || inHall || _arconoOn` — tras un partido el
+     arco DUERME (FIN4 retiró las cartelas) → el hover de los rects del
+     banner JAMÁS se calculaba, _finHover moría en -1 y onSelectStart
+     (FIN4: «el panel del fin manda… pulso suelto se consume») se comía
+     CADA gatillo sin despachar nada → 3 botones visibles, ninguno
+     pulsable, sin láser. FIX: gate ampliado con finPanelVivo (_finDatos +
+     banner visible + rects).
+  2) APLAZAMIENTO DEL PANEL: DOS armas de _finPend — la del intent
+     game-over (c12:26535) con t: 2.6 (FIN1: «la fanfarria 3D respira
+     primero») y la del vigilante (c12:26673, invitado) con t: 1.0 → el
+     jugador veía la copa sola ~2.6 s antes de botones+resultado. FIX:
+     AMBOS a t: 0 — el panel (copa + píldoras + 3 botones) abre EL MISMO
+     fotograma que la fanfarria; medido con gancho startFanfare→_finAbre:
+     155 frames (2.6 s) → 0 frames (8 ms).
+  3) ANCLA FIJA A LA MESA: el banner nacía en (0, 1.86, tableCenterZ) —
+     según dónde estuviera el cuerpo (de pie/sentado/caminando) quedaba
+     fuera de encuadre («aparecen recortados»). NUEVO _finAncla (c12):
+     2 m de frente al yaw del RIG (convenio r67 + distancia r159 del
+     arco), a la altura de los OJOS (suelo 0.9 · techo 2.2), de frente a
+     la cara; llamado en startFanfare Y _finAbre; el punto deseado es EN
+     MUNDO y el banner vive DENTRO del rig (c12:940) → worldToLocal
+     obligatorio (sin él, rig viajado doblaba el offset y el panel salía
+     desplazado y de canto). El zerado de rotation.y POR FOTOGRAMA del
+     bloque fanfarria (modo panel) RETIRADO: firmaba el yaw a 0 y
+     desanclaba al jugador girado. En 2D no toca posición (sondas).
+- LÁSER SIEMPRE con el panel abierto (c12:8970): `line.visible =
+  enEstancia || hit || finIdx >= 0 || finAct` y longitud 3 m con finAct —
+  antes el puntero sólo aparecía si el rayo YA cruzaba un rect (imposible
+  apuntar a ciegas). Engorda 1.7× sobre botón (r98 intacto).
+- PRECARGA de los 4 carteles (c08 createFanfareBanner: es/en ×
+  victoria/derrota, ~413 KB): el arte del resultado está decodificado
+  cuando el partido termina — el PRIMER fin ya no pinta el respaldo
+  esperando el WebP.
+- ARNÉS probe_xr_fin.py (NUEVO) + FIX del arnés xr_fake_session.js:
+  quatEuler ANTIGUO intercambiaba x/y y NO ERA UNITARIA con pitch≠0
+  (fórmula YXZ exacta de three r170: q=(sp·cy, cp·sy, −sp·sy, cp·cy)) —
+  los mandos falsos apuntaban deformados y el hover no era reproducible
+  con precisión. La sonda recorre el camino REAL: setSession fake →
+  derrota real (2 juegos, applyPoint 'out') → panel inmediato (gancho
+  sf→fa) → ancla delante de la cara (dist 2.000 · frente 1.000 · ojos
+  1.6) → láser visible → apunta al CENTRO del rect fin:sig (uv→mundo del
+  banner→yaw/pitch del rayo en marco del rig) → _finHover[1]==2 (el gate
+  ANTIGUO lo dejaba en -1: REPRO) → disparaSelect → revancha limpia →
+  2.º fin → fin:est → stats con fin:volver → volver → panel. REPRO sobre
+  3.10.8-FIN5: FAIL (hover -1 · banner en la mesa · frente -1 · gap 155
+  frames) → PASS tras el fix (0 errores · bucle vivo).
+- BATERÍA VERDE sobre el sello: probe_xr_fin PASS · probe_xr_fake PASS
+  (134→280 vivo · 0 errores) · probe_fin_maquina PASS · probe_fin1 PASS
+  · probe_mj1 PASS · probe_chmp2 PASS · probe_chmp3 PASS ·
+  probe_novedades TODO OK · fisica 12/0 · c05 17/0 · ITTF 8/8 ·
+  netaaa 62/0 · red_nucleo 60/0 · qa_rendimiento 16/0 (presupuesto
+  refrescado --update: cambio intencional de tamaño) · qa_version 31/31.
+- SELLO 3.10.9-FIN6 vía bump_version.py (fase 210 · hub v3109-fin6 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden 61e73c90f14b6861 ·
+  2,695,770 B) · probe_xr_fin re-PASS sobre el sello · deploy pages +
+  verify_pages_live al cerrar.
+
+## §111 · MEZCLA FIN6+CHP4 · v3.10.10-FIN6 · fase 211 · RE-SELLO DEL ÁRBOL
+## FUSIONADO (mismo patrón §108: dos entornos en paralelo) — el entorno
+## CHP4 publicó v3.10.9-CHMP4 (8328250, fase 210 · cartela de fondo del
+## mockup del dueño 1645×1015 + «Mi Amigo Zombi» bloqueado + RAIZ de
+## sondas re-anclada + probe_chmp4_r210) y pisó el deploy pages de FIN6
+## (pages 550da5b fuente 8328250, 01:18) — el CDN servía CHMP4 y
+## verify_pages_live vió 3.10.9-CHMP4.
+- MERGE origin/main (8328250) sobre FIN6 (e90407b): conflictos SOLO en
+  sellos y generados (c00 · 03_body · page.tsx hub · sw.js · VERSION.json
+  · GOLDEN_SHA256.txt · game.html) — resueltos con --ours y
+  REGENERADOS con el re-sello; c12 AUTO-FUSIONADO con AMBOS linajes
+  verificados en el árbol (gate finPanelVivo · t: 0 en las DOS armas de
+  _finPend · _finAncla · cartela CHMP4 · zombi).
+- RE-SELLO del árbol fusionado: 3.10.10-FIN6 vía bump_version.py (fase
+  211 · hub v31010-fin6 → v3.10.10-fin6 · c00+badge+hub+sw CACHE+
+  VERSION.json · golden eb3ec19d7af414a9 · 2,698,736 B) para superar
+  AMBOS 3.10.9 (CHMP4 vivo en Pages desde 01:18 y FIN6 local).
+- VERSION.json: manifests.halloween 3 → 4 (el linaje CHP4 subió el
+  manifest del Zombi a v4 con títulos es/en; el --ours de la MEZCLA lo
+  había dejado en 3) · qa_version 31/31 tras el parche.
+- BATERÍA VERDE sobre el árbol fusionado sellado: probe_xr_fin PASS
+  (sello 3.10.10-FIN6 · copa→botones 0 frames · ancla dist 2.000/frente
+  1.000 · hover+click+stats+volver · 0 errores) · probe_xr_fake PASS
+  (164→312 vivo · 0 errores) · probe_chmp4_r210 PASS (panel del mockup +
+  zombi bloqueado) · chmp2 PASS · chmp3 PASS · fin_maquina PASS ·
+  fin1 PASS · mj1 PASS · novedades TODO OK · fisica 12/0 · c05 17/0 ·
+  ITTF 8/8 · netaaa 62/0 · red_nucleo 60/0 · qa_rendimiento 16/0 ·
+  qa_version 31/31 · deploy pages + verify_pages_live al cerrar §111.
+
+## §112 · CHMP5 · v3.10.11-CHMP5 · fase 212 · LA CARTELA DE CAMPEONATOS
+## SEGÚN LA CAPTURA DEL DUEÑO (selección 2D 1665×1027 pegada en el chat:
+## «el fondo será el mismo que usamos en el resto de cartelas, el azul
+## oscuro con el perímetro con un trazo azul más claro… todos los carteles
+## de los diferentes campeonatos deben encajar visualmente dentro de la
+## cartela… la cartela de fondo tiene el mismo comportamiento que el resto,
+## es decir una ligera transparencia… los botones de movimiento a derecha e
+## izquierda también deben encajar dentro de la cartela, el botón volver
+## debe ser bien visible y más grande (tenemos espacio)… los carteles que
+## no están en el primer nivel a parte de ir desaturándose van modificando
+## su opacidad: el segundo nivel al 60 %, el 3 nivel al 30 % y el 4 nivel
+## al 0 %… respeta las proporciones de la captura para que TODO encaje
+## dentro de la cartela»)
+- MEDICIÓN DE LA CAPTURA (scripts/mide_captura_chmp*.py, 4 pasadas con
+  hoja de contactos anotada): panel = trazo-centro 1649×1009 px, trazo
+  4-8 px rgba(79,163,250) sobre fondo degradado navy ((0,6,46) bordes →
+  (0,24,86) centro-bajo) · carta central 502×796 px (frame plateado;
+  poster interno 0.70) → carta central = 0.789 del ALTO del panel ·
+  laterales a 636 px = 0.799 de la central, BESANDO los bordes de la
+  central (solape 3-37 px) · flechas DENTRO con margen al borde (núcleo
+  x 20..121, centro 0.042 W) · Volver 206×80 arriba-izquierda (margen
+  6-10 px al trazo, como la captura) · cinta 699 px a y centro 62.5 ·
+  franja del título 824 px bajo la carta, BESANDO su borde inferior (la
+  columna x=832 demuestra que el marco blanco de la carta, y 938-943, se
+  ve COMPLETO — el título no lo tapa) · los EXTREMOS del panel son fondo
+  puro: SIN tercera carta visible (la spec del dueño la apaga al 0 %).
+- PANEL ESTILO CASA (c12): fuera el plano #002180 opaco de la 210 — la
+  cartela de fondo es ahora el MISMO cristal de drawArcanoPanel que el
+  resto de cartelas: canvas 1024×628 con degradado rgba(10,24,48,0.94)→
+  rgba(6,14,32,0.96)→rgba(3,8,20,0.97), roundRect r18 y PERÍMETRO de
+  trazo rgba(80,180,255,0.9) lw 4 — la «ligera transparencia» horneada
+  en el alpha del canvas (misma que las panelas del menú). PlaneGeometry
+  2.22×1.36 m (aspecto 1.632, medido trazo-centro con la carta 796 px ↔
+  1.05 m) a z −0.4 · RO 69 único · teardown sin cambios (desmonta el map).
+- COMPRESIÓN TANGENCIAL DEL ARCO (c12 _chmpColoca): th =
+  C.ThMax·tanh(d·C.paso/C.ThMax) con ThMax 0.38 — el nivel 1 cae a
+  x ±0.564 (la separación de la captura: vecinos besando la central;
+  antes ±0.653) y los niveles profundos SATURAN en x ±0.907 SIN salir
+  JAMÁS del panel (medio-ancho 1.11: el nivel 2 a 1.020, el 3 a 1.056,
+  el ∞ a 1.079 — todo con margen; antes el nivel 2 llegaba a x 1.262,
+  FUERA del panel). En drag continuo la curva es suave (sin saltos);
+  la rotación de envoltura y el z de cada hueco siguen al th comprimido,
+  y el vuelo del flip parte del hueco comprimido.
+- REGLA DE OPACIDAD POR PROFUNDIDAD (c12, spec literal del dueño): op =
+  1−0.4·|d| hasta 1 (→0.6), 0.6−0.3·(|d|−1) hasta 2 (→0.3),
+  0.3−0.3·(|d|−2) hasta 3 (→0) — PIEZA LINEAL entre 1/0.6/0.3/0 para que
+  el arrastre continuo funda sin saltos; por más campeonatos que haya
+  sólo se muestran TRES niveles de profundidad. Aplicada a los 4
+  materiales de cada carta (frente/dorso/candado/victoria) y
+  card.visible = op > 0.015 (el nivel ≥4 ni se dibuja). La DESATURACIÓN
+  por shader SE MANTIENE (gris (|d|−0.25)/0.5 · luz 1−0.22·gris) —
+  «a parte de ir desaturándose».
+- ESCALÓN DE ESCALA 0.2 (c12): s = max(1−0.2·|d|, 0.5) → 1.0/0.8/0.6/0.5
+  (la captura mide las laterales al 0.799; antes 1.0/0.9/0.8/0.7).
+- COMPOSICIÓN SEGÚN LA CAPTURA (c12 CHMP): cinta 0.93×0.159 a y +0.585
+  (el ala superior roza el borde sin salirse) · título 1.05 de ancho
+  (h 0.144) a y −0.592 — BESA el borde inferior de la carta central sin
+  tapar su marco (RO 71 < 86 intacto: el solape de 5 mm lo pinta la
+  carta) · flechas 0.132×0.204 a x ±1.002 y 0.0 (DENTRO con margen al
+  trazo como la captura; antes ±1.081 se salían del panel nuevo) ·
+  VOLVER MÁS GRANDE y bien visible: 0.34 de ancho (+25 %) a (−0.90,
+  +0.56), con margen a cinta (−0.465) y a la carta lateral (top +0.42) ·
+  JUGAR a y −0.345 del cartel (medido de la captura: centro del botón al
+  83 % del alto de la carta; evita el título nuevo) · INFO intacta.
+- SONDA NUEVA scripts/probe_chmp5_r212.py (Playwright+SwiftShader,
+  puerto 3023): 24 checks — panel estilo casa (map de canvas 2.22×1.36 +
+  transparent + ni #002180 ni velo) · TODO DENTRO (|x|+semiancho ≤
+  panel/2 en N=0 y N=4) · opacidades EXACTAS 1/0.6/0.3/0/0 y espejadas
+  en N=4 · compresión x 0.564/0.813 · escalón 1/0.8/0.6/0.5/0.5 ·
+  composición (cinta/título/Volver/flechas/Jugar) · orden + zombi
+  bloqueado + extremos + teardown + 0 pageerrors. RE-ANCLADAS las tres
+  previas a la spec CHP5: probe_chmp4_r210 → sustituida por la chmp5
+  (la composición 210 es la que el dueño acaba de cambiar),
+  probe_chmp2_r206 (Volver (−0.90, 0.56) · sep vecinos 0.568 < 0.70 ✓),
+  probe_chmp3_r207 (RASTREO_VELO: panel = RO 69 con map 2.22×1.36; el
+  #002180 pasa a contar como velo) · probe_chmp_r205 pasa INTACTA (la
+  regla de color/luz no cambia).
+- NOTA DE ÁRBOL: la fase se editó DIRECTAMENTE sobre public/game.html y
+  se PORTÓ íntegra a src/game/core/c12_pingponggame.js (7 anclas por
+  reemplazo único) — qa_version cazó el guard BYTE-EXACTO del ensamblado
+  y build_game.py regeneró el game.html definitivo (2,703,513 B) desde
+  src/: la fuente de la verdad sigue siendo el módulo.
+- BATERÍA VERDE sobre el sello 3.10.11-CHMP5: probe_chmp5_r212 PASS
+  24/24 (re-PASS sobre el sello) · chmp2 PASS 32/32 · chmp3 PASS 9/9 ·
+  chmp r205 PASS 24/24 · novedades TODO OK (16 tarjetas, +3.10.11) ·
+  qa_version 31/31 · qa_rendimiento 16/16 (2,703,513 B, +4,777 del
+  módulo — dentro de presupuesto) · fisica/c05/ITTF sin tocar (sin
+  diffs en su hash).
+- SELLO 3.10.11-CHMP5 vía bump_version.py (fase 212 · hub v31011-chmp5 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden 2096b94215f665ce ·
+  2,703,513 B) · tarjeta 3.10.11 escrita en novedades.html · worklog
+  §112 · deploy pages + verify_pages_live al cerrar §112.
+- CIERRE §112: el push de pages necesitó GIT_TOKEN (--push) → GitHub pages
+  035a1218c (849 ficheros, smoke verde bajo /CrazyPP/) · la historia local
+  estaba DESCONECTADA del remoto (el entorno re-ancló el árbol en 875ee72):
+  integración SIN reescritura — commit de árbol vía plumbing efca53cd
+  (árbol = 1e0fce4 verificado, padre = 8328250) y PUSH FAST-FORWARD
+  8328250..efca53cd a main + respaldo main→proyecto (0 archivos borrados
+  del remoto: diff D=0) · verify_pages_live 3.10.11-CHMP5 PASS (190
+  peticiones OK · 0 fallos de red · 0 pageerrors — ojo: el verificador
+  exige la versión como argumento, sin ella compara contra 3.6.2-SDK2) ·
+  ramas locales re-ancladas a efca53cd.
+
+## §113 · AJUS1 · v3.10.12-AJUS1 · fase 213 · LA CARTELA DE AJUSTES (mockups del dueño)
+
+- PETICIÓN del dueño (ajustes.zip: mockup.jpg 1672×1024 + mockup_boton
+  pulsado.jpg + fondo.png 1234×942 + mascara.png 145×144): «Vamos a crear la
+  cartela para el apartado de Ajustes… un mockup de como debe quedar y el
+  recurso gráfico para los botones, además de una máscara que debes colocar
+  sobre el icono de cada botón… una máscara que se coloca sobre los iconos
+  izquierdos… para que coloques encima de cada uno cuando es seleccionado».
+- MEDICIÓN de los mockups (scripts/mide_mockup_ajustes.py + _2.py): cartela
+  1672×1024 (aspecto 1.633 = el del panel CHMP 2.22×1.36 — la MISMA cartela
+  de la casa) · 6 filas x 295..1438 (1143 px → 1.5186 m) · fila 1 centro y
+  201.5 px → +0.4124 m · período 147.5 px → 0.1958 m · alto de fila 137.5 px
+  (sprite 1234×148 → 0.1823 m, coherente) · Volver 197×80 px → 0.27 m a
+  (−0.94, +0.61). El sprite trae icono+barra FUSIONADOS por fila (sin hueco:
+  el aro pisa el remate izquierdo de la barra) → cada botón es UN plano con
+  el trozo de fila (canvas 1234×148) y la MÁSCARA como malla propia encima
+  del icono. La máscara del dueño: disco dorado 145×144 con alfa≈153 en el
+  interior y esquinas transparentes — validada por composición PIL contra el
+  mockup pulsado (scripts/valida_mascara.py): el anillo plateado vuela oro.
+- MAPEO 1:1 con el AJUSTES legado (CONFIG_SECCIONES.rejillas.ajustes tiene
+  EXACTAMENTE 6 categorías — Ko-fi fuera desde r72, Perfil fuera desde
+  r157): mando→optsJuego (cat_juego) · estadio→optsSala (cat_sala) ·
+  altavoz→optsSonido (cat_sonido) · monitor+pincel→optsVisual (cat_visual) ·
+  velocímetro→optsRendi (cat_rendi) · pala+bola→optsPala (cat_pala). Pulsar
+  un botón = hideAjustesCartela(true) + menuPage=«opts*» + drawMenu() — ids
+  EXACTOS del despacho, la interactividad de cada subpágina no cambia una
+  coma. Sin XR (portada 2D) page:opts sigue cayendo a la rejilla legada.
+- BLOQUE AJUS en c12_pingponggame.js (tras hideChampCartela, patrón CHMP
+  íntegro): static AJUS (panel/filas/paso/iconoDx/mascaraD/rotulo/volver/
+  arte/botones) · _ajusArte (carga perezosa fondo+mascara con re-horneado
+  en onload) · _ajusHorneaBoton (trozo de fila + RÓTULO T('cat_*') blanco
+  Outfit autoajustado con sombra navy en la ventana 190..1170 del sprite —
+  las barras del mockup llegan VACÍAS y sin rótulo la cartela no es usable
+  en VR; mismo contrato que el Volver cocido de CHMP) · _ajusParBoton/
+  _ajusTexMascara · showAjustesCartela (panel estilo casa RO 69 + 6 grupos
+  base+máscara RO 86/88 + Volver RO 93 + haz/cursor por mando + pop 0.12→1)
+  · _ajusParVolver (gemelo de _chmpParVolver con la guarda en ESTA cartela;
+  reutiliza _chmpHorneaVolver tal cual) · _ajusRepinta · _ajusRay (gemelo
+  de _chmpRay con estado propio) · _ajusPulsa (Volver/B cierran; botón →
+  haptic + blip + página legada) · _updateAjustesCartela (pop + MÁSCARA
+  DORADA sólo sobre el botón apuntado + par _on del Volver + haz grueso
+  1.7× sobre objetivo + láser del menú dormido) · hideAjustesCartela
+  (teardown completo, reabrir=true → arco vuelve).
+- ANCLAS de integración (5): toggleMenu (guard AJUS antes del CHMP) ·
+  onSelectEnd (return temprano, sin arrastre aquí) · despachador case
+  'page' (arg==='opts' + isPresenting + showAjustesCartela() → break, el
+  mismo pacto que champs) · onSelectStart (rama _ajusPulsa antes de CHMP)
+  · update() (this._updateAjustesCartela(dt) tras _updateChampCartela).
+- RECURSOS: public/assets/ui/Ajustes/{fondo.png,mascara.png} (byte-exactos
+  del zip del dueño: 1,703,717 B y 3,458 B).
+- SELLO 3.10.12-AJUS1 vía bump_version.py (fase 213 · hub v31012-ajus1 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden efd9e57fc268a76c ·
+  2,726,083 B) · tarjeta 3.10.12 escrita en novedades.html · presupuesto
+  refrescado (qa_rendimiento --update: el bloque AJUS suma +22,570 B al
+  game.html, cambio intencional) · sonda NUEVA scripts/probe_ajus1_r213.py
+  (Playwright+SwiftShader, puerto 3024): 25 checks — assets servidos
+  byte-exacto · panel estilo casa RO 69 único (ni #002180 ni velo) · 6
+  filas 1.5186×0.1823 en períodos +0.4124/−0.1958 · TODO dentro (filas +
+  Volver) · máscaras nacen ocultas (0.178 a x −0.666) · arte del dueño
+  cargado + RÓTULOS horneados (luz 241) + iconos del sprite (luz 255) +
+  máscaras con textura · hover → máscara SÓLO en la fila apuntada y CAMBIA
+  de fila sola · sin hover se apagan · pulsar JUEGO → cartela cerrada +
+  arco visible + menuPage optsJuego · páginas y claves i18n exactas ·
+  VOLVER sin salto de página · B (toggleMenu) cierra · teardown + reapertura
+  limpia · 0 pageerrors — PASS 25/25.
+- BATERÍA VERDE sobre el sello 3.10.12-AJUS1: probe_ajus1_r213 PASS 25/25 ·
+  probe_chmp5_r212 PASS · probe_chmp2_r206 PASS · probe_chmp3_r207 PASS ·
+  probe_chmp_r205 PASS (regresión CHMP intacta) · qa_version 31/31 ·
+  qa_rendimiento 16/16 (2,726,083 B tras --update) · física/c05/ITTF sin
+  tocar.
+- CIERRE §113: integración SIN reescritura — la main remota estaba en
+  d889e190 (el cierre §112, árbol verificado idéntico al vivo salvo la fase:
+  git diff árbol vs d889e190 = EXACTAMENTE 17 ficheros de AJUS, 1,696+ /
+  31−) → commit de árbol vía plumbing e6a48a89 (árbol
+  e53882dc, padre d889e190) y PUSH FAST-FORWARD d889e19..e6a48a8 a main +
+  respaldo main→proyecto · deploy pages --push: sitio 851 ficheros
+  (262.2 MB) desde HEAD e6a48a89, smoke verde bajo /CrazyPP/ (191
+  peticiones · 0 fallos de red · 0 pageerrors) → pages 9abb0addc ·
+  verify_pages_live 3.10.12-AJUS1 PASS (2.º intento tras CDN caliente,
+  190 OK) · assets/ui/Ajustes/{fondo,mascara}.png 200 en vivo · ramas
+  locales re-ancladas a e6a48a89.

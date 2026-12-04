@@ -1,4 +1,4 @@
-# SHA256 del game.html que produjo esta división (3.10.2-AVT4, fase 204 · AVT4 · AJUSTES DEL DUEÑO: marcadores con referencia fija (el hueco del marco y el busto del avatar clavados al círculo de neón del arte, r 113,5 medido) + imágenes de recurso de la cartela Jugar unificadas al tamaño de la del Reto del Día (full-bleed); sello actualizado
+# SHA256 del game.html que produjo esta división (3.10.13-AVT4, fase 214 · MEZCLA AVT4+AJUS1 · LOS DOS AJUSTES DEL DUEÑO: marcadores con la referencia fija del círculo de neón del arte (hueco del marco EXACTO en r 113,5 medido y busto del avatar llenándolo, __busto medido por arte) + imágenes de recurso de la cartela Jugar unificadas full-bleed al tamaño de la del Reto del Día; sello actualizado
 # por re-golden_r62.py tras regenerar las muestras SFX reales con el
 # contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
-66675f64cceda628471272e123b28c4869c25c225119a68883fc44d829ede16c
+891f4b6a3cf429ba9a7e63ca6c0ff09c954be867a9ad67a651aa85a664f57d67

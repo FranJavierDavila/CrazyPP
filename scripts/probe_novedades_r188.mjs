@@ -4,7 +4,9 @@ import { chromium } from 'playwright';
 import { mkdirSync } from 'fs';
 
 mkdirSync('/tmp/render', { recursive: true });
-const base = 'file:///home/z/my-project/public/';
+const { fileURLToPath } = await import('node:url');
+const RAIZ = fileURLToPath(new URL('..', import.meta.url));
+const base = 'file://' + RAIZ + 'public/';
 const b = await chromium.launch();
 let fallos = 0;
 const chk = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (!ok) fallos++; };
@@ -24,7 +26,10 @@ for (const [pg, ancho] of [['novedades.html', 375], ['novedades.html', 900],
   console.log(`${pg} @${ancho}px → h1="${r.h1}" · artículos=${r.arts}`);
   chk(!r.overX, `sin overflow horizontal a ${ancho}px`);
   if (pg === 'novedades.html') {
-    chk(r.arts === 9, 'las 9 tarjetas de versión (3.7.0/3.7.1/3.7.2/3.7.7/3.7.8/3.7.9/3.7.10/3.9.0/3.10.0)');   // AVT2: la tarjeta 3.10.0 entra al catálogo (cambio intencional, procedimiento --update)
+    // CHP5 fase 212: la tarjeta 3.10.11-CHMP5 entra en cabeza
+    chk(r.arts === 16,
+      'las 16 tarjetas de versión (3.7.0/3.7.1/3.7.2/3.7.7/3.7.8/3.7.9/3.7.10/' +
+      '3.9.0/3.10.0/3.10.2/3.10.3/3.10.4/3.10.5/3.10.7/3.10.9/3.10.11)');   // cambio intencional por sello (fase 212: +3.10.11-CHMP5)
     chk(r.enlaces.some((e) => e.h === 'game.html'), 'enlace volver al juego');
     chk(r.enlaces.some((e) => e.h === 'actualizar.html'), 'enlace a actualizar');
   } else {

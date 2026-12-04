@@ -26968,8 +26968,13 @@ export class PingPongGame {
     // el panel aparecía desplazado y DE CANTO).
     const padre = gb.parent;
     padre.updateWorldMatrix(true, false);
+    // v3.10.18-BTN1 · la cartela de ESTADÍSTICAS se muestra ×1,3 (plano
+    // 1,53 m): clamp de altura a 1,95 para que el borde superior (y+0,77)
+    // no se coma el techo de 2,85 m del salón.
+    const maxY = (this.fanfareBanner && this.fanfareBanner.mode === 'stats')
+      ? 1.95 : 2.2;
     gb.position.set(cabeza.x + fwdX * 2,
-      Math.min(2.2, Math.max(0.9, cabeza.y)),
+      Math.min(maxY, Math.max(0.9, cabeza.y)),
       cabeza.z + fwdZ * 2);
     padre.worldToLocal(gb.position);
     gb.lookAt(cabeza);
@@ -27203,16 +27208,24 @@ export class PingPongGame {
     // r205 · MÁS GRANDE (informe del dueño: los volver de las esquinas
     // «muy pequeños… casi no se lee»): 200×64 → 250×106 — el arte 300×128
     // dibuja a su aspecto (h 106 → w 248) con el rótulo ×1,65.
+    // v3.10.18-BTN1 fase 219 · 250×106 → 232×99 en (20,14): el informe de
+    // fase 219 («el diseño está montando sobre el botón volver») viene de
+    // que la 1.ª fila nacía EN la pala; pala algo más compacta + filaY0
+    // 0,0945 (bajo el volver, hueco 18 px de diseño) = SIN solape y sin
+    // perder lectura. El hover (arte _on) ya vive via repinta(g._finHover).
     if (!this._btnVolverRect(rects, 'fin:volver', xC + 20 * kC,
-      yC + 16 * kC, 250 * kC, 106 * kC, c)) {
-      this._mjArtBtn(rects, 'fin:volver', xC + 20 * kC, yC + 16 * kC,
-        250 * kC, 106 * kC, '◀ ' + T('btn_back'), 'mAmigos', false, c);
+      yC + 14 * kC, 232 * kC, 99 * kC, c)) {
+      this._mjArtBtn(rects, 'fin:volver', xC + 20 * kC, yC + 14 * kC,
+        232 * kC, 99 * kC, '◀ ' + T('btn_back'), 'mAmigos', false, c);
     }
     // título (centrado en la tarjeta, autoajustado dejando sitio a la pala)
     const tit = this._uiCase(T('fin_est_t'));
     let fT = Math.round(wC * FT.fTit);
     c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
-    const maxTit = wC - 620 * kC;   // r205 · respira junto a la pala 250×106
+    // v3.10.18-BTN1 · maxTit de 620 a 544 (pala 232+k deja el paso 260) y
+    // el título CENTRADO EN LA FILA DEL VOLVER (titYF 0,0459 — medido del
+    // mockup: mismo renglón que la pala, no flotando encima)
+    const maxTit = wC - 544 * kC;   // respira junto a la pala 232×99
     while (fT > 22 && c.measureText(tit).width > maxTit) {
       fT -= 1;
       c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
@@ -27220,7 +27233,7 @@ export class PingPongGame {
     c.fillStyle = FT.cartTinta;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(tit, xC + wC / 2, yC + hC * 0.0398);
+    c.fillText(tit, xC + wC / 2, yC + hC * (FT.titYF || 0.0459));
     // ---- 5 FRANJAS HORNEADAS (icono circular + píldora): sub-rects del
     // arte medidos con alpha (icono 34..242² · píldora y+41..y+167, borde
     // izq RECTO en x+246 → el cuerpo se estira sin deformar los remates)
@@ -27239,7 +27252,12 @@ export class PingPongGame {
     const xR = xC + Math.round(wC * FT.filaXF);
     const paso = Math.round(wC * FT.filaPasoF);
     let fy = yC + Math.round(hC * FT.filaY0F);
-    const fLab = FT.fLab, fVal = FT.fVal;
+    // v3.10.18-BTN1 · fuentes y márgenes fijos ESCALADOS por kC: en el
+    // banner (kC 0,73) el texto no puede seguir comiéndose la píldora
+    // («muy apelotonada»)
+    const fLab = Math.round(FT.fLab * kC), fVal = Math.round(FT.fVal * kC);
+    const mVal = Math.round(40 * kC), mIco = Math.round(14 * kC),
+      mVal2 = Math.round(18 * kC);
     const SY = [48, 276, 504, 732, 961];
     for (let i = 0; i < filas.length; i++) {
       const [lab, val] = filas[i];
@@ -27267,13 +27285,13 @@ export class PingPongGame {
       c.textAlign = 'right';
       c.fillStyle = FT.cartTinta;
       c.font = `800 ${fVal}px Outfit, system-ui, sans-serif`;
-      c.fillText(val, xR + wR - 40, fy + hR / 2 + 1);
+      c.fillText(val, xR + wR - mVal, fy + hR / 2 + 1);
       const wVal = c.measureText(val).width;
       c.textAlign = 'left';
       c.fillStyle = FT.cartApag;
       c.font = `700 ${this._finAjusta(c, lab,
-        (xR + wR - 40 - wVal - 18) - (xR + hR + 14), fLab)}px Outfit, system-ui, sans-serif`;
-      c.fillText(lab, xR + hR + 14, fy + hR / 2 + 1);
+        (xR + wR - mVal - wVal - mVal2) - (xR + hR + mIco), fLab)}px Outfit, system-ui, sans-serif`;
+      c.fillText(lab, xR + hR + mIco, fy + hR / 2 + 1);
       fy += paso;
     }
     // ---- cabecera «Zonas de impacto en la mesa»: la píldora SUELTA del
@@ -27305,7 +27323,7 @@ export class PingPongGame {
     const mW = Math.round(wC * FT.mesaWF);
     const mH = Math.round(mW / FT.mesaAF);
     const mX = xC + Math.round(wC * FT.mesaXF), mY = zY + zH + 8;
-    this._finHeatDibuja(c, mX, mY, mW, mH, d.heat);
+    this._finHeatDibuja(c, mX, mY, mW, mH, d.heat, kC);
     const aR = Math.round(wC * FT.fichaRF);
     const cxA = xC + Math.round(wC * FT.fichaXF);
     const chips = [
@@ -27317,21 +27335,22 @@ export class PingPongGame {
       // anverso cuadrado del mockup tras el anillo (misma voz del hall)
       c.save();
       c.fillStyle = 'rgba(5,12,30,0.72)';
-      this._vestRR(c, cxA - aR * 1.22, cy - aR * 1.22, aR * 2.44, aR * 2.44, 18);
+      this._vestRR(c, cxA - aR * 1.22, cy - aR * 1.22, aR * 2.44, aR * 2.44,
+        Math.max(6, 18 * kC));
       c.fill();
       c.restore();
       this._avatarDibuja(c, cxA, cy, sbRadioAvatarEnMarco(mc, aR), av);
       this._marcoDibuja(c, cxA, cy, aR, mc);
       const nTxt = String(nm || '').toLocaleUpperCase();
       const nx = xC + Math.round(wC * FT.fichaNombreXF);
-      const fN = this._finAjusta(c, nTxt, mX - nx - 96,
+      const fN = this._finAjusta(c, nTxt, mX - nx - Math.round(96 * kC),
         Math.round(wC * FT.fichaNombreF));
       c.font = `800 ${fN}px Outfit, system-ui, sans-serif`;
       c.fillStyle = FT.cartTinta;
       c.fillText(nTxt, nx, cy + 1);
       if (pais) {
-        this._banderaDibuja(c, nx + c.measureText(nTxt).width + 16,
-          cy - 15, 44, 30, pais);
+        this._banderaDibuja(c, nx + c.measureText(nTxt).width + 16 * kC,
+          cy - 15 * kC, 44 * kC, 30 * kC, pais);
       }
     }
     c.textAlign = 'left';
@@ -27344,32 +27363,34 @@ export class PingPongGame {
   }
 
   /** Mini-mesa (vista superior) con los impactos del partido como zonas
-   *  calientes: grano radial aditivo — más rojo, más botes. */
-  _finHeatDibuja(c, x, y, w, h, puntos) {
+   *  calientes: grano radial aditivo — más rojo, más botes.
+   *  v3.10.18-BTN1 · k = factor de escala (kC): fuentes/trazos/radio de los
+   *  granos escalan con la tarjeta (banner ×0,73 · arco ×1,0). */
+  _finHeatDibuja(c, x, y, w, h, puntos, k = 1) {
     c.save();
     c.fillStyle = '#14459c';
-    this._vestRR(c, x, y, w, h, 12);
+    this._vestRR(c, x, y, w, h, Math.max(6, 12 * k));
     c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.85)';
-    c.lineWidth = 3;
-    this._vestRR(c, x, y, w, h, 12);
+    c.lineWidth = Math.max(1.5, 3 * k);
+    this._vestRR(c, x, y, w, h, Math.max(6, 12 * k));
     c.stroke();
     // red (línea central) y etiquetas de mitad
     c.strokeStyle = 'rgba(255,255,255,0.9)';
-    c.lineWidth = 4;
+    c.lineWidth = Math.max(2, 4 * k);
     c.beginPath();
     c.moveTo(x, y + h / 2);
     c.lineTo(x + w, y + h / 2);
     c.stroke();
-    c.font = '700 20px Outfit, system-ui, sans-serif';
+    c.font = `700 ${Math.round(20 * k)}px Outfit, system-ui, sans-serif`;
     c.fillStyle = 'rgba(255,255,255,0.55)';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(T('sb_rival'), x + w / 2, y + 28);
-    c.fillText(T('fin_tu'), x + w / 2, y + h - 26);
+    c.fillText(T('sb_rival'), x + w / 2, y + 28 * k);
+    c.fillText(T('fin_tu'), x + w / 2, y + h - 26 * k);
     // granos de calor: x∈±halfWidth · z∈tableCenterZ±halfLength
     const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
-      CZ = DIMS.tableCenterZ, R = FIN1_TUNE.heatRad;
+      CZ = DIMS.tableCenterZ, R = Math.max(6, FIN1_TUNE.heatRad * k);
     c.globalCompositeOperation = 'lighter';
     for (const p of puntos || []) {
       const px = x + w / 2 + (p.x / HW) * (w / 2 - 10);

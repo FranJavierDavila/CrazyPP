@@ -1987,26 +1987,41 @@ export const FIN1_TUNE = {
   // Cartela de ESTADÍSTICAS — TARJETA VERTICAL del mockup (1686×2400):
   // pala volver + título, 5 franjas horneadas, píldora «Zonas de impacto»
   // y fichas RIVAL (mitad lejana) / TÚ (mitad propia) junto a la mesa
+  // v3.10.18-BTN1 fase 219 · RE-MAQUETACIÓN medida del mockup con PIL
+  // (informe del dueño: «muy apelotonada · el diseño está montando sobre
+  // el botón volver»): la pala volver deja de comerse la 1.ª fila (antes
+  // filaY0 0,0553 → icono EN el volver), las 5 filas dejan de solaparse
+  // entre sí (paso 0,1376 < icono 0,1495) y mesa/fichas vuelven a la caja
+  // del mockup (icono 0,122·paso 0,133·ficha Ø0,112·centros x 0,183).
   cartAF: 0.7025,             // aspecto ancho/alto de la tarjeta (1686/2400)
   cartR: 34,                  // radio de esquina
-  filaAF: 0.1495,             // diámetro del icono circular / ancho tarjeta
+  filaAF: 0.130,              // diámetro del icono circular / ancho tarjeta
+                              // (mockup 205 px / 1686 = 0,1216 + aire de lectura)
   filaXF: 0.0492,             // margen izq del icono / ancho tarjeta
   filaWF: 0.8285,             // ancho del cuerpo de fila / ancho tarjeta
-  filaPasoF: 0.1376,          // paso vertical entre filas / ancho tarjeta
-  filaY0F: 0.0553,            // top de la 1.ª fila / alto tarjeta
+  filaPasoF: 0.1395,          // paso vertical entre filas / ancho tarjeta
+                              // (paso > icono: las filas RESPIRAN, antes se
+                              // solapaban 11 px)
+  filaY0F: 0.0945,            // top de la 1.ª fila / alto tarjeta — DEBAJO de
+                              // la pala volver (0,014..0,082 del alto): fin de
+                              // «el diseño está montando sobre el volver»
   fTit: 0.0355,               // fuente del título (34.5 → 40 visibles)
+  titYF: 0.0459,              // centro vertical del título / alto tarjeta —
+                              // ALINEADO con la pala volver (63.5/1384 del
+                              // mockup; antes 0,0398 flotaba sobre ella)
   fLab: 25,                   // fuente de la etiqueta (25 → 29 visibles)
   fVal: 30,                   // fuente del valor (30 → 34.8 visibles)
-  zonasYF: 0.5542,            // top de la píldora «Zonas» / alto tarjeta
+  zonasYF: 0.595,             // top de la píldora «Zonas» / alto tarjeta
   zonasHF: 0.0477,            // alto de la píldora / alto tarjeta
-  zonasXF: 0.0563,            // margen izq de la píldora / ancho tarjeta
-  zonasWF: 0.8867,            // ancho de la píldora / ancho tarjeta
-  mesaXF: 0.5071,             // margen izq de la mesa / ancho tarjeta
-  mesaWF: 0.3203,             // ancho de la mesa / ancho tarjeta
+  zonasXF: 0.0688,            // margen izq de la píldora / ancho tarjeta
+  zonasWF: 0.8244,            // ancho de la píldora / ancho tarjeta
+  mesaXF: 0.5183,             // margen izq de la mesa / ancho tarjeta
+  mesaWF: 0.296,              // ancho de la mesa / ancho tarjeta
   mesaAF: 0.612,              // aspecto ancho/alto de la mesa (540/880)
-  fichaRF: 0.0801,            // radio del anillo de la ficha / ancho tarjeta
-  fichaXF: 0.1186,            // centro del anillo / ancho tarjeta
-  fichaNombreXF: 0.264,       // arranque del nombre / ancho tarjeta
+  fichaRF: 0.0558,            // radio del anillo de la ficha / ancho tarjeta
+                              // (mockup: anillo Ø 188 px = 0,1116 del ancho)
+  fichaXF: 0.1827,            // centro del anillo / ancho tarjeta (mockup 308)
+  fichaNombreXF: 0.269,       // arranque del nombre / ancho tarjeta
   fichaNombreF: 0.0247,       // fuente del nombre (24 → 28 visibles)
   heatRad: 30,                // radio del grano de calor (px)
   heatMax: 600,               // tope de impactos almacenados por partido

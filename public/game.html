@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.17-FIN7</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.18-BTN1</span>
     </div>
   </main>
 
@@ -4151,7 +4151,8 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.10.17-FIN7';
+  const VERSION = '3.10.18-BTN1';
+  // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -7123,26 +7124,41 @@ const FIN1_TUNE = {
   // Cartela de ESTADÍSTICAS — TARJETA VERTICAL del mockup (1686×2400):
   // pala volver + título, 5 franjas horneadas, píldora «Zonas de impacto»
   // y fichas RIVAL (mitad lejana) / TÚ (mitad propia) junto a la mesa
+  // v3.10.18-BTN1 fase 219 · RE-MAQUETACIÓN medida del mockup con PIL
+  // (informe del dueño: «muy apelotonada · el diseño está montando sobre
+  // el botón volver»): la pala volver deja de comerse la 1.ª fila (antes
+  // filaY0 0,0553 → icono EN el volver), las 5 filas dejan de solaparse
+  // entre sí (paso 0,1376 < icono 0,1495) y mesa/fichas vuelven a la caja
+  // del mockup (icono 0,122·paso 0,133·ficha Ø0,112·centros x 0,183).
   cartAF: 0.7025,             // aspecto ancho/alto de la tarjeta (1686/2400)
   cartR: 34,                  // radio de esquina
-  filaAF: 0.1495,             // diámetro del icono circular / ancho tarjeta
+  filaAF: 0.130,              // diámetro del icono circular / ancho tarjeta
+                              // (mockup 205 px / 1686 = 0,1216 + aire de lectura)
   filaXF: 0.0492,             // margen izq del icono / ancho tarjeta
   filaWF: 0.8285,             // ancho del cuerpo de fila / ancho tarjeta
-  filaPasoF: 0.1376,          // paso vertical entre filas / ancho tarjeta
-  filaY0F: 0.0553,            // top de la 1.ª fila / alto tarjeta
+  filaPasoF: 0.1395,          // paso vertical entre filas / ancho tarjeta
+                              // (paso > icono: las filas RESPIRAN, antes se
+                              // solapaban 11 px)
+  filaY0F: 0.0945,            // top de la 1.ª fila / alto tarjeta — DEBAJO de
+                              // la pala volver (0,014..0,082 del alto): fin de
+                              // «el diseño está montando sobre el volver»
   fTit: 0.0355,               // fuente del título (34.5 → 40 visibles)
+  titYF: 0.0459,              // centro vertical del título / alto tarjeta —
+                              // ALINEADO con la pala volver (63.5/1384 del
+                              // mockup; antes 0,0398 flotaba sobre ella)
   fLab: 25,                   // fuente de la etiqueta (25 → 29 visibles)
   fVal: 30,                   // fuente del valor (30 → 34.8 visibles)
-  zonasYF: 0.5542,            // top de la píldora «Zonas» / alto tarjeta
+  zonasYF: 0.595,             // top de la píldora «Zonas» / alto tarjeta
   zonasHF: 0.0477,            // alto de la píldora / alto tarjeta
-  zonasXF: 0.0563,            // margen izq de la píldora / ancho tarjeta
-  zonasWF: 0.8867,            // ancho de la píldora / ancho tarjeta
-  mesaXF: 0.5071,             // margen izq de la mesa / ancho tarjeta
-  mesaWF: 0.3203,             // ancho de la mesa / ancho tarjeta
+  zonasXF: 0.0688,            // margen izq de la píldora / ancho tarjeta
+  zonasWF: 0.8244,            // ancho de la píldora / ancho tarjeta
+  mesaXF: 0.5183,             // margen izq de la mesa / ancho tarjeta
+  mesaWF: 0.296,              // ancho de la mesa / ancho tarjeta
   mesaAF: 0.612,              // aspecto ancho/alto de la mesa (540/880)
-  fichaRF: 0.0801,            // radio del anillo de la ficha / ancho tarjeta
-  fichaXF: 0.1186,            // centro del anillo / ancho tarjeta
-  fichaNombreXF: 0.264,       // arranque del nombre / ancho tarjeta
+  fichaRF: 0.0558,            // radio del anillo de la ficha / ancho tarjeta
+                              // (mockup: anillo Ø 188 px = 0,1116 del ancho)
+  fichaXF: 0.1827,            // centro del anillo / ancho tarjeta (mockup 308)
+  fichaNombreXF: 0.269,       // arranque del nombre / ancho tarjeta
   fichaNombreF: 0.0247,       // fuente del nombre (24 → 28 visibles)
   heatRad: 30,                // radio del grano de calor (px)
   heatMax: 600,               // tope de impactos almacenados por partido
@@ -14682,7 +14698,8 @@ function createFanfareBanner(g) {
     api.mode = 'fanf';
     api.datos = null;
     api.rects = [];
-    pintaCartel(win);
+    mesh.scale.set(1, 1, 1);        // v3.10.18-BTN1: la cartela de stats es
+    pintaCartel(win);               // la ÚNICA que se agranda (mesh ×1,3)
     tex.needsUpdate = true;
   }
 
@@ -14699,11 +14716,16 @@ function createFanfareBanner(g) {
    *  y los 3 botones. El marcador de mesa se OCULTA (c12 _sbOcultaFin):
    *  el marcador ahora vive DENTRO de la cartela. */
   function drawPanel(datos, hover) {
-    if (hover) api.hover = hover;
+    // v3.10.18-BTN1 · EL HOVER VIVE EN g._finHover: el bucle de rayos de c12
+    // actualiza esa matriz POR MANDO, pero repinta() jamás la traía aquí —
+    // api.hover moría en [-1,-1] y los 3 botones NO cambiaban de estado al
+    // apuntarlos (informe del dueño, fase 219). Alias vivo + fallback.
+    api.hover = hover || (g && g._finHover) || api.hover;
     api.mode = 'panel';
     api.datos = datos || null;
     api.rects = [];
     lastArgs = null;
+    mesh.scale.set(1, 1, 1);        // BTN1: el panel vuelve a su tamaño
     const d = datos || {};
     pintaFondoCartela();
     const imgP = cartelImagen(!!d.win);
@@ -14809,11 +14831,17 @@ function createFanfareBanner(g) {
    *  lienzo — mismo diseño que aprobó el dueño, sin arco ni cartelas
    *  negras: una tarjeta flotante que se cierra con la pala roja. */
   function drawStats(datos, hover) {
-    if (hover) api.hover = hover;
+    // v3.10.18-BTN1 · hover SIEMPRE vivo (g._finHover — el rayo escribe ahí)
+    // y la cartela se MUESTRA MÁS GRANDE: informe del dueño «hacer algo más
+    // grande» — el plano 1,18 m pasa a ×1,3 (1,53 m) SOLO en este modo; la
+    // tarjeta conserva sus proporciones del mockup y sube el clamp del
+    // ancla en c12 (_finAncla) para no comerse el techo (2,85 m).
+    api.hover = hover || (g && g._finHover) || api.hover;
     api.mode = 'stats';
     api.datos = datos || null;
     api.rects = [];
     lastArgs = null;
+    mesh.scale.set(1.3, 1.3, 1);
     ctx.clearRect(0, 0, W, H);
     if (datos && g && typeof g._finCartela === 'function') {
       // el pintor del dueño vive en el juego: le presto ESTE contexto y le
@@ -14841,11 +14869,14 @@ function createFanfareBanner(g) {
     tex.needsUpdate = true;
   }
 
-  /** Repinta el modo ACTIVO (llegada de arte, hover o idioma nuevo). */
+  /** Repinta el modo ACTIVO (llegada de arte, hover o idioma nuevo).
+   *  v3.10.18-BTN1: el hover POR MANDO (g._finHover) viaja SIEMPRE — era la
+   *  causa de que los 3 botones y la pala volver no cambiaran de estado. */
   function repinta() {
     if (!group.visible) return;
-    if (api.mode === 'panel') drawPanel(api.datos);
-    else if (api.mode === 'stats') drawStats(api.datos);
+    const hv = (g && g._finHover) || api.hover;
+    if (api.mode === 'panel') drawPanel(api.datos, hv);
+    else if (api.mode === 'stats') drawStats(api.datos, hv);
     else if (lastArgs) draw(...lastArgs);
   }
 
@@ -43700,8 +43731,13 @@ class PingPongGame {
     // el panel aparecía desplazado y DE CANTO).
     const padre = gb.parent;
     padre.updateWorldMatrix(true, false);
+    // v3.10.18-BTN1 · la cartela de ESTADÍSTICAS se muestra ×1,3 (plano
+    // 1,53 m): clamp de altura a 1,95 para que el borde superior (y+0,77)
+    // no se coma el techo de 2,85 m del salón.
+    const maxY = (this.fanfareBanner && this.fanfareBanner.mode === 'stats')
+      ? 1.95 : 2.2;
     gb.position.set(cabeza.x + fwdX * 2,
-      Math.min(2.2, Math.max(0.9, cabeza.y)),
+      Math.min(maxY, Math.max(0.9, cabeza.y)),
       cabeza.z + fwdZ * 2);
     padre.worldToLocal(gb.position);
     gb.lookAt(cabeza);
@@ -43935,16 +43971,24 @@ class PingPongGame {
     // r205 · MÁS GRANDE (informe del dueño: los volver de las esquinas
     // «muy pequeños… casi no se lee»): 200×64 → 250×106 — el arte 300×128
     // dibuja a su aspecto (h 106 → w 248) con el rótulo ×1,65.
+    // v3.10.18-BTN1 fase 219 · 250×106 → 232×99 en (20,14): el informe de
+    // fase 219 («el diseño está montando sobre el botón volver») viene de
+    // que la 1.ª fila nacía EN la pala; pala algo más compacta + filaY0
+    // 0,0945 (bajo el volver, hueco 18 px de diseño) = SIN solape y sin
+    // perder lectura. El hover (arte _on) ya vive via repinta(g._finHover).
     if (!this._btnVolverRect(rects, 'fin:volver', xC + 20 * kC,
-      yC + 16 * kC, 250 * kC, 106 * kC, c)) {
-      this._mjArtBtn(rects, 'fin:volver', xC + 20 * kC, yC + 16 * kC,
-        250 * kC, 106 * kC, '◀ ' + T('btn_back'), 'mAmigos', false, c);
+      yC + 14 * kC, 232 * kC, 99 * kC, c)) {
+      this._mjArtBtn(rects, 'fin:volver', xC + 20 * kC, yC + 14 * kC,
+        232 * kC, 99 * kC, '◀ ' + T('btn_back'), 'mAmigos', false, c);
     }
     // título (centrado en la tarjeta, autoajustado dejando sitio a la pala)
     const tit = this._uiCase(T('fin_est_t'));
     let fT = Math.round(wC * FT.fTit);
     c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
-    const maxTit = wC - 620 * kC;   // r205 · respira junto a la pala 250×106
+    // v3.10.18-BTN1 · maxTit de 620 a 544 (pala 232+k deja el paso 260) y
+    // el título CENTRADO EN LA FILA DEL VOLVER (titYF 0,0459 — medido del
+    // mockup: mismo renglón que la pala, no flotando encima)
+    const maxTit = wC - 544 * kC;   // respira junto a la pala 232×99
     while (fT > 22 && c.measureText(tit).width > maxTit) {
       fT -= 1;
       c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
@@ -43952,7 +43996,7 @@ class PingPongGame {
     c.fillStyle = FT.cartTinta;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(tit, xC + wC / 2, yC + hC * 0.0398);
+    c.fillText(tit, xC + wC / 2, yC + hC * (FT.titYF || 0.0459));
     // ---- 5 FRANJAS HORNEADAS (icono circular + píldora): sub-rects del
     // arte medidos con alpha (icono 34..242² · píldora y+41..y+167, borde
     // izq RECTO en x+246 → el cuerpo se estira sin deformar los remates)
@@ -43971,7 +44015,12 @@ class PingPongGame {
     const xR = xC + Math.round(wC * FT.filaXF);
     const paso = Math.round(wC * FT.filaPasoF);
     let fy = yC + Math.round(hC * FT.filaY0F);
-    const fLab = FT.fLab, fVal = FT.fVal;
+    // v3.10.18-BTN1 · fuentes y márgenes fijos ESCALADOS por kC: en el
+    // banner (kC 0,73) el texto no puede seguir comiéndose la píldora
+    // («muy apelotonada»)
+    const fLab = Math.round(FT.fLab * kC), fVal = Math.round(FT.fVal * kC);
+    const mVal = Math.round(40 * kC), mIco = Math.round(14 * kC),
+      mVal2 = Math.round(18 * kC);
     const SY = [48, 276, 504, 732, 961];
     for (let i = 0; i < filas.length; i++) {
       const [lab, val] = filas[i];
@@ -43999,13 +44048,13 @@ class PingPongGame {
       c.textAlign = 'right';
       c.fillStyle = FT.cartTinta;
       c.font = `800 ${fVal}px Outfit, system-ui, sans-serif`;
-      c.fillText(val, xR + wR - 40, fy + hR / 2 + 1);
+      c.fillText(val, xR + wR - mVal, fy + hR / 2 + 1);
       const wVal = c.measureText(val).width;
       c.textAlign = 'left';
       c.fillStyle = FT.cartApag;
       c.font = `700 ${this._finAjusta(c, lab,
-        (xR + wR - 40 - wVal - 18) - (xR + hR + 14), fLab)}px Outfit, system-ui, sans-serif`;
-      c.fillText(lab, xR + hR + 14, fy + hR / 2 + 1);
+        (xR + wR - mVal - wVal - mVal2) - (xR + hR + mIco), fLab)}px Outfit, system-ui, sans-serif`;
+      c.fillText(lab, xR + hR + mIco, fy + hR / 2 + 1);
       fy += paso;
     }
     // ---- cabecera «Zonas de impacto en la mesa»: la píldora SUELTA del
@@ -44037,7 +44086,7 @@ class PingPongGame {
     const mW = Math.round(wC * FT.mesaWF);
     const mH = Math.round(mW / FT.mesaAF);
     const mX = xC + Math.round(wC * FT.mesaXF), mY = zY + zH + 8;
-    this._finHeatDibuja(c, mX, mY, mW, mH, d.heat);
+    this._finHeatDibuja(c, mX, mY, mW, mH, d.heat, kC);
     const aR = Math.round(wC * FT.fichaRF);
     const cxA = xC + Math.round(wC * FT.fichaXF);
     const chips = [
@@ -44049,21 +44098,22 @@ class PingPongGame {
       // anverso cuadrado del mockup tras el anillo (misma voz del hall)
       c.save();
       c.fillStyle = 'rgba(5,12,30,0.72)';
-      this._vestRR(c, cxA - aR * 1.22, cy - aR * 1.22, aR * 2.44, aR * 2.44, 18);
+      this._vestRR(c, cxA - aR * 1.22, cy - aR * 1.22, aR * 2.44, aR * 2.44,
+        Math.max(6, 18 * kC));
       c.fill();
       c.restore();
       this._avatarDibuja(c, cxA, cy, sbRadioAvatarEnMarco(mc, aR), av);
       this._marcoDibuja(c, cxA, cy, aR, mc);
       const nTxt = String(nm || '').toLocaleUpperCase();
       const nx = xC + Math.round(wC * FT.fichaNombreXF);
-      const fN = this._finAjusta(c, nTxt, mX - nx - 96,
+      const fN = this._finAjusta(c, nTxt, mX - nx - Math.round(96 * kC),
         Math.round(wC * FT.fichaNombreF));
       c.font = `800 ${fN}px Outfit, system-ui, sans-serif`;
       c.fillStyle = FT.cartTinta;
       c.fillText(nTxt, nx, cy + 1);
       if (pais) {
-        this._banderaDibuja(c, nx + c.measureText(nTxt).width + 16,
-          cy - 15, 44, 30, pais);
+        this._banderaDibuja(c, nx + c.measureText(nTxt).width + 16 * kC,
+          cy - 15 * kC, 44 * kC, 30 * kC, pais);
       }
     }
     c.textAlign = 'left';
@@ -44076,32 +44126,34 @@ class PingPongGame {
   }
 
   /** Mini-mesa (vista superior) con los impactos del partido como zonas
-   *  calientes: grano radial aditivo — más rojo, más botes. */
-  _finHeatDibuja(c, x, y, w, h, puntos) {
+   *  calientes: grano radial aditivo — más rojo, más botes.
+   *  v3.10.18-BTN1 · k = factor de escala (kC): fuentes/trazos/radio de los
+   *  granos escalan con la tarjeta (banner ×0,73 · arco ×1,0). */
+  _finHeatDibuja(c, x, y, w, h, puntos, k = 1) {
     c.save();
     c.fillStyle = '#14459c';
-    this._vestRR(c, x, y, w, h, 12);
+    this._vestRR(c, x, y, w, h, Math.max(6, 12 * k));
     c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.85)';
-    c.lineWidth = 3;
-    this._vestRR(c, x, y, w, h, 12);
+    c.lineWidth = Math.max(1.5, 3 * k);
+    this._vestRR(c, x, y, w, h, Math.max(6, 12 * k));
     c.stroke();
     // red (línea central) y etiquetas de mitad
     c.strokeStyle = 'rgba(255,255,255,0.9)';
-    c.lineWidth = 4;
+    c.lineWidth = Math.max(2, 4 * k);
     c.beginPath();
     c.moveTo(x, y + h / 2);
     c.lineTo(x + w, y + h / 2);
     c.stroke();
-    c.font = '700 20px Outfit, system-ui, sans-serif';
+    c.font = `700 ${Math.round(20 * k)}px Outfit, system-ui, sans-serif`;
     c.fillStyle = 'rgba(255,255,255,0.55)';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(T('sb_rival'), x + w / 2, y + 28);
-    c.fillText(T('fin_tu'), x + w / 2, y + h - 26);
+    c.fillText(T('sb_rival'), x + w / 2, y + 28 * k);
+    c.fillText(T('fin_tu'), x + w / 2, y + h - 26 * k);
     // granos de calor: x∈±halfWidth · z∈tableCenterZ±halfLength
     const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
-      CZ = DIMS.tableCenterZ, R = FIN1_TUNE.heatRad;
+      CZ = DIMS.tableCenterZ, R = Math.max(6, FIN1_TUNE.heatRad * k);
     c.globalCompositeOperation = 'lighter';
     for (const p of puntos || []) {
       const px = x + w / 2 + (p.x / HW) * (w / 2 - 10);

@@ -13361,3 +13361,58 @@ in place, golden 9b85b237):
   probe_mj1_r195 PASS (marcador AVT4c) · física 12/0 (HASHES IDÉNTICOS) ·
   ITTF §12.1 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa_version
   29/29 · qa_rendimiento 12/12 (presupuesto OK).
+
+## §119 · BTN1 · v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA
+
+- PETICIÓN DEL DUEÑO («En la cartela de victorias/derrotas los botones de
+  volver y los tres botones inferiores no cambian de estado al
+  seleccionarlos, vuelvo a subir los estados de los 3 botones, ya que el
+  de volver se debe comportar como en el resto de cartelas siempre igual ·
+  La cartela de estadísticas sigue mal, muy apelotonada, hacer algo más
+  grande y ojo que el diseño está montando sobre el botón volver»), con
+  `botones.zip` = los 6 PNG de los 3 botones (normal + _on) YA en
+  `public/assets/ui/FinPartida/` (md5 idénticos al arte_fin; nada que
+  importar: el arreglo era de CÓDIGO, no de arte).
+- CAUSA RAÍZ DEL HOVER MUERTO (c08 createFanfareBanner): el bucle de rayos
+  de c12 escribe `g._finHover[h]` y llama `repinta()`, pero repinta() llama
+  drawPanel/drawStats SIN hover y `api.hover` moría en [-1,-1] —
+  `pintaBotonArte` y `_btnVolverRect` nunca veían el índice apuntado y los
+  botones no cambiaban de estado JAMÁS. FIX: repinta() trae SIEMPRE
+  `g._finHover` (alias vivo; drawPanel/drawStats también lo toman con
+  fallback), y los 3 botones pintan su arte _on naranja al apuntado y
+  vuelven al reposo al apartar — mismo lenguaje que el arco. El volver de
+  la cartela de estadísticas responde igual (arte volverOn naranja).
+- CARTELA DE ESTADÍSTICAS RE-MAQUETADA (medición PIL del mockup
+  `arte_fin/mockup estadisticas.png` 1686×2400):
+  · SOLAPE CON EL VOLVER eliminado: la 1.ª fila baja de filaY0F 0,0553 a
+    0,0945 del alto (DEBAJO de la pala, hueco ~18 px de diseño); la pala
+    pasa de 250×106 en (20,16) a 232×99 en (20,14) — el r205 la había
+    agrandado encima del contenido.
+  · LAS 5 FILAS DEJABAN DE PISARSE: paso 0,1376 < icono 0,1495 (solape de
+    11 px) → paso 0,1395 > icono 0,130 (aire real).
+  · CAJAS DEL MOCKUP: píldora «Zonas de impacto» x0 0,0688 · w 0,8244 ·
+    y 0,595; mesa 0,296 en x 0,5183; fichas al anillo del mockup
+    (fichaRF 0,0558 · centro x 0,1827 · nombres x 0,269); título alineado
+    al renglón de la pala (titYF 0,0459 nuevo; antes 0,0398 flotaba).
+  · FUENTES/MÁRGENES ESCALADOS POR kC: fLab/fVal y los márgenes fijos
+    (40/14/18/96/16/15 px) ya no son absolutos — en el banner (kC 0,73) el
+    texto no se come la píldora; _finHeatDibuja recibe k (trazos, etiquetas
+    RIVAL/TÚ y radio del grano escalan).
+  · MÁS GRANDE EN EL BANNER: el plano 1,18 m pasa a ×1,3 (1,53 m) SOLO en
+    modo stats (drawStats pone mesh.scale 1,3; drawPanel/draw lo devuelven
+    a 1) y _finAncla clampa y ≤ 1,95 en stats para no comerse el techo de
+    2,85 m. La tarjeta conserva las proporciones del mockup y sube un 30 %
+    en pantalla.
+- SONDA NUEVA `probe_btn1_r219.py` 16/16 PASS (camino real bestOf 3:
+  reposo azul/naranja-oscura de los 3 botones · hover naranja _on de cada
+  uno y vuelta al reposo · volver azul→naranja→azul en stats · mesh.scale
+  ×1,3 en stats y ×1 en panel · sin solape volver/fila-1 · filas que
+  respiran (paso 99 px) · título en el renglón de la pala · mesa dentro de
+  la tarjeta · 0 pageerrors). `probe_fin7_r218.py` PASA tras hacerlo
+  esperar `_filasImg.complete` (era la causa de su único FAIL: capturaba
+  con las píldoras provisionales). Ojeada del ARCO (drawMenuFin +
+  _finStatsAb): la misma cartela sin solape y con nombres/banderas.
+- BATERÍA: fin_maquina PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0
+  · NETAAA 62/0 · REST+PAD 97/0 · qa_version 29/29 · qa_rendimiento 12/12
+  · sello fase 219 (golden 6d878ad97d7b6521 · 2,721,383 B) · tarjeta
+  novedades + worklog §119.

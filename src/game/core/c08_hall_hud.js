@@ -3577,7 +3577,8 @@ export function createFanfareBanner(g) {
     api.mode = 'fanf';
     api.datos = null;
     api.rects = [];
-    pintaCartel(win);
+    mesh.scale.set(1, 1, 1);        // v3.10.18-BTN1: la cartela de stats es
+    pintaCartel(win);               // la ÚNICA que se agranda (mesh ×1,3)
     tex.needsUpdate = true;
   }
 
@@ -3594,11 +3595,16 @@ export function createFanfareBanner(g) {
    *  y los 3 botones. El marcador de mesa se OCULTA (c12 _sbOcultaFin):
    *  el marcador ahora vive DENTRO de la cartela. */
   function drawPanel(datos, hover) {
-    if (hover) api.hover = hover;
+    // v3.10.18-BTN1 · EL HOVER VIVE EN g._finHover: el bucle de rayos de c12
+    // actualiza esa matriz POR MANDO, pero repinta() jamás la traía aquí —
+    // api.hover moría en [-1,-1] y los 3 botones NO cambiaban de estado al
+    // apuntarlos (informe del dueño, fase 219). Alias vivo + fallback.
+    api.hover = hover || (g && g._finHover) || api.hover;
     api.mode = 'panel';
     api.datos = datos || null;
     api.rects = [];
     lastArgs = null;
+    mesh.scale.set(1, 1, 1);        // BTN1: el panel vuelve a su tamaño
     const d = datos || {};
     pintaFondoCartela();
     const imgP = cartelImagen(!!d.win);
@@ -3704,11 +3710,17 @@ export function createFanfareBanner(g) {
    *  lienzo — mismo diseño que aprobó el dueño, sin arco ni cartelas
    *  negras: una tarjeta flotante que se cierra con la pala roja. */
   function drawStats(datos, hover) {
-    if (hover) api.hover = hover;
+    // v3.10.18-BTN1 · hover SIEMPRE vivo (g._finHover — el rayo escribe ahí)
+    // y la cartela se MUESTRA MÁS GRANDE: informe del dueño «hacer algo más
+    // grande» — el plano 1,18 m pasa a ×1,3 (1,53 m) SOLO en este modo; la
+    // tarjeta conserva sus proporciones del mockup y sube el clamp del
+    // ancla en c12 (_finAncla) para no comerse el techo (2,85 m).
+    api.hover = hover || (g && g._finHover) || api.hover;
     api.mode = 'stats';
     api.datos = datos || null;
     api.rects = [];
     lastArgs = null;
+    mesh.scale.set(1.3, 1.3, 1);
     ctx.clearRect(0, 0, W, H);
     if (datos && g && typeof g._finCartela === 'function') {
       // el pintor del dueño vive en el juego: le presto ESTE contexto y le
@@ -3736,11 +3748,14 @@ export function createFanfareBanner(g) {
     tex.needsUpdate = true;
   }
 
-  /** Repinta el modo ACTIVO (llegada de arte, hover o idioma nuevo). */
+  /** Repinta el modo ACTIVO (llegada de arte, hover o idioma nuevo).
+   *  v3.10.18-BTN1: el hover POR MANDO (g._finHover) viaja SIEMPRE — era la
+   *  causa de que los 3 botones y la pala volver no cambiaran de estado. */
   function repinta() {
     if (!group.visible) return;
-    if (api.mode === 'panel') drawPanel(api.datos);
-    else if (api.mode === 'stats') drawStats(api.datos);
+    const hv = (g && g._finHover) || api.hover;
+    if (api.mode === 'panel') drawPanel(api.datos, hv);
+    else if (api.mode === 'stats') drawStats(api.datos, hv);
     else if (lastArgs) draw(...lastArgs);
   }
 

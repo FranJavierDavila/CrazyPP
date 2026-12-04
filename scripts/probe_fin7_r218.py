@@ -222,7 +222,13 @@ async def main():
         afirmar('stats_abre', rst.get('modo') == 'stats' and
                 rst.get('volver') and rst.get('sbVisible') is False,
                 str(rst))
-        await pg.wait_for_timeout(1500)   # filas_est.png decodificando
+        # v3.10.18-BTN1 · espera HONESTA: filas_est.png va por demanda y su
+        # onload repinta; con 1500 ms fijos la captura podía caer con las
+        # píldoras provisionales (sin iconos) → 19/19 inestable
+        await pg.wait_for_function(
+            "() => { const g = window.__PP_GAME;"
+            " return !!g._filasImg && g._filasImg.complete; }", timeout=15000)
+        await pg.wait_for_timeout(700)    # margen del onload → repinta
         im2 = await lienzo(pg)
         im2.save(SAL / 'fin7_banner_stats.png')
         # la tarjeta de estadísticas lleva su propio fondo/borde

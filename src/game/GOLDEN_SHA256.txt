@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.10.17-FIN7, fase 218 · FIN7: LA CARTELA ENMARCADA DEL FIN DE PARTIDA; sello actualizado
-# por bump_version.py desde 3.10.16-AVT4)
-c864a6741b0aad78d5bed3e3559fb18cf24b4912bd674f16aa59638c14f25876
+# SHA256 del game.html que produjo esta división (3.10.18-BTN1, fase 218 · FIN7: LA CARTELA ENMARCADA DEL FIN DE PARTIDA; sello actualizado
+# por bump_version.py desde 3.10.17-FIN7)
+6d878ad97d7b65216c6befbe0f477239f1d0a7f02d04a6bdc715604bc797607f

@@ -1,4 +1,4 @@
-# SHA256 del game.html que produjo esta división (3.10.1-AVT4, fase 203 · AVT4 · FUSIÓN de los dos linajes fase-201/202: avatar skinned del rival (GLB Tripo/Mixamo + IK analítica sobre huesos reales, módulo avatar_ik 673 líneas) + GLB REAL del dueño (Tripo Basico_Male, assets/avatares/basico.glb 1,1 MB) con el porte MJ1c del diseño de tarjetas multijugador + mockup 1800 px + pósters fin1 del arte del dueño; sello actualizado
+# SHA256 del game.html que produjo esta división (3.10.2-AVT4, fase 204 · AVT4 · AJUSTES DEL DUEÑO: marcadores con referencia fija (el hueco del marco y el busto del avatar clavados al círculo de neón del arte, r 113,5 medido) + imágenes de recurso de la cartela Jugar unificadas al tamaño de la del Reto del Día (full-bleed); sello actualizado
 # por re-golden_r62.py tras regenerar las muestras SFX reales con el
 # contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
-a5b26c8accf7be671fba6fbde056ea708dd4510599fba977bdeb096c5e56b9fd
+66675f64cceda628471272e123b28c4869c25c225119a68883fc44d829ede16c

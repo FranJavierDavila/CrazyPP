@@ -21,6 +21,26 @@ const SALIDA = '/home/z/my-project/download';
 let fallos = 0;
 const chk = (ok, msg) => { console.log((ok ? '  ✓ ' : '  ✗ ') + msg); if (!ok) fallos++; };
 
+/* ORDEN 4 (4.ª revisión) · captura con REINTENTO anti-negro: entre RAFs
+ * el framebuffer de swiftshader puede llegar recién limpiado — se mide el
+ * brillo medio con sharp y se repite */
+const capturaSegura = async (page, path, intentos = 4) => {
+  let sharpOk = null;
+  try { sharpOk = (await import('sharp')).default; } catch (eS) { sharpOk = null; }
+  for (let i = 0; i < intentos; i++) {
+    const buf = await page.screenshot({ path });
+    if (!sharpOk) return true;
+    try {
+      const st = await sharpOk(buf).stats();
+      const brillo = st.channels.map((c) => c.mean)
+        .reduce((s2, v) => s2 + v, 0) / st.channels.length;
+      if (brillo > 5) return true;
+    } catch (eM) { return true; }
+    await page.waitForTimeout(160);
+  }
+  return false;
+};
+
 const b = await chromium.launch({
   args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader',
          '--disable-dev-shm-usage', '--no-sandbox',
@@ -58,6 +78,16 @@ for (let i = 0; i < 60; i++) {
 
 chk(!!glb && glb.hasSkinnedMesh === true, 'GLB real bindeado (hasSkinnedMesh)');
 chk(pageErrors.length === 0, `0 excepciones JS al arrancar (${pageErrors.length})`);
+
+/* ORDEN 4 (4.ª revisión) · el banner «JUGAR EN VR» (portada 2D) fuera de
+ * las capturas — SÓLO en el probe: el juego real no se toca */
+await p.evaluate(() => {
+  for (const id of ['vrbtn', 'status']) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  }
+});
+console.log('  · banner JUGAR EN VR oculto (sólo en el probe)');
 
 // PARTIDA REAL vs IA: la vía del botón B (switchMode) — exitHall + startMatch.
 const estado = await p.evaluate(async () => {
@@ -624,15 +654,12 @@ if (fases.guardia && fases.preparacion && fases.derecha && fases.reves) {
 
 
 
-// ORDEN 5 · CLOSE-UP V2 del AGARRE SHAKEHAND (dos vistas 3/4): cámara
-// plantada UN frame desde el marco de pose del módulo — VISTA PALMAR
-// (desde el lado interior de la palma: dedos envolviendo la madera) y
-// VISTA DORSAL (desde el dorso de la mano: hoja saliendo por pulgar-
-// índice) — composición 2×1 avt2_agarre_closeup_v2.png
+/* ORDEN 4 (4.ª revisión) · CLOSE-UP V3 del AGARRE con los 3 PUNTOS DE
+ * CONTACTO REALES: mano+pala al 70 % de la caja — VISTA PALMAR (el túnel
+ * de agarre: mango envuelto por Middle/Ring/Pinky con el cuello en la
+ * horquilla) y VISTA DORSAL (la hoja saliendo por pulgar-índice y el
+ * pulgar a la base de la goma de derecha) — 2×1 avt2_agarre_closeup_v3 */
 const capturasAgarre = [];
-// ORDEN 5 · el closeup se dispara en la GUARDIA NATURAL: se saca la bola
-// del guion del saque (rules.state='over' → el avatar vuelve a su guardia
-// idle con la pala delante del abdomen) — se restaura el estado después
 await p.evaluate(() => {
   const g = window.__PP_GAME;
   if (g.rules) g.rules.state = 'over';
@@ -640,10 +667,6 @@ await p.evaluate(() => {
     if (g.ball.vel) g.ball.vel.set(0, 0, 0); }
   if (g.aiToss !== undefined) g.aiToss = false;
   if (g.aiStrikeT !== undefined) g.aiStrikeT = 0;
-  /* ORDEN 5 · la pala física a la GUARDIA NATURAL (el guion del saque la
-   * deja recogida a la altura del pecho): hoja a 1.13 m delante-abajo del
-   * rival, eje del mango inclinado como en guardia — el avatar vuelve a
-   * su guardia real y el closeup muestra el agarre de verdad */
   if (!g.__ppPalaGuardiaGuardada) {
     g.__ppPalaGuardiaGuardada = {
       px: g.aiPaddleMesh.position.x, py: g.aiPaddleMesh.position.y,
@@ -653,7 +676,6 @@ await p.evaluate(() => {
     };
   }
   g.aiPaddleMesh.position.set(-0.30, 1.13, -3.30);
-  // eje mango→hoja inclinado hacia adelante-abajo (guardia natural)
   const eje = g._avatGlb.ctx.paddleHandleToBladeDirW;
   eje.set(0.18, 0.85, 0.49).normalize();
   g.aiPaddleMesh.quaternion.setFromUnitVectors(
@@ -683,23 +705,16 @@ for (const vista of ['palmar', 'dorsal']) {
         ctrl.atado.getUltimaPose() : null;
       if (pose && pose.gripW.lengthSq() > 0.1 &&
           pose.socketNormalW.lengthSq() > 0.5) {
-        /* ORDEN 5 · dos vistas 3/4 legibles (el rival vive en −Z mirando
-         * a +Z; su mano diestra cae en −X y la palma mira a +X — al
-         * torso): la PALMAR se dispara desde su lado NO dominante
-         * (se ve la palma envolviendo el mango por debajo) y la DORSAL
-         * desde el lado del jugador (se ve el dorso + la hoja saliendo
-         * por la horquilla pulgar-índice). Offsets FIJOS en mundo para
-         * que ninguna de las dos quede detrás del torso. */
-        /* PALMAR: cámara BAJO-FRONTAL mirando hacia arriba — se ven los
-         * dedos envolviendo la madera por debajo de la palma y el mango
-         * saliendo hacia la hoja · DORSAL: alto-frontal-derecha — el
-         * dorso de la mano y la hoja saliendo por la horquilla */
+        /* ORDEN 4 · mano+pala al 70 % de la caja: PALMAR desde
+         * delante-abajo-fuera (los dedos envolviendo la madera por debajo
+         * de la palma) · DORSAL desde delante-arriba-fuera (el dorso y la
+         * hoja saliendo por la horquilla pulgar-índice) — ambas FUERA del
+         * volumen del torso (la cámara de la v2 se metía en el pecho) */
         const o = vist === 'palmar'
-          ? { x: -0.10, y: -0.06, z: 0.30 }
-          : { x: 0.24, y: 0.04, z: 0.30 };
+          ? { x: -0.12, y: -0.14, z: 0.23 }
+          : { x: -0.21, y: 0.12, z: 0.18 };
         cam.position.set(pose.gripW.x + o.x, pose.gripW.y + o.y,
           pose.gripW.z + o.z);
-        // el centro de la escena = el MANGO (punto medio agarre↔hoja)
         cam.lookAt(
           (pose.gripW.x + pose.bladeW.x) * 0.5,
           (pose.gripW.y + pose.bladeW.y) * 0.5,
@@ -709,10 +724,10 @@ for (const vista of ['palmar', 'dorsal']) {
     };
   }, vista);
   await p.waitForTimeout(900);
-  const fichaV = SALIDA + '/avt2_agarre_v2_' + vista + '.png';
-  await p.screenshot({ path: fichaV });
+  const fichaV = SALIDA + '/avt2_agarre_v3_' + vista + '.png';
+  await capturaSegura(p, fichaV);
   capturasAgarre.push(fichaV);
-  console.log(`  · captura: avt2_agarre_v2_${vista}.png (3/4 vista ${vista})`);
+  console.log(`  · captura: avt2_agarre_v3_${vista}.png (3/4 vista ${vista} · mano+pala ~70 %)`);
 }
 await p.evaluate(() => {
   const r = window.__PP_GAME.renderer;
@@ -723,26 +738,276 @@ await p.evaluate(() => {
 });
 await p.waitForTimeout(250);
 
-// ORDEN 5 · composición PIL: close-up 2×1 (palmar + dorsal)
-const fsC2 = await import('node:fs');
-if (fsC2.existsSync(SALIDA + '/avt2_agarre_v2_palmar.png') &&
-    fsC2.existsSync(SALIDA + '/avt2_agarre_v2_dorsal.png')) {
+// ORDEN 4 · composición PIL: close-up 2×1 v3 (palmar + dorsal)
+const fsC3 = await import('node:fs');
+if (fsC3.existsSync(SALIDA + '/avt2_agarre_v3_palmar.png') &&
+    fsC3.existsSync(SALIDA + '/avt2_agarre_v3_dorsal.png')) {
   const { execFileSync } = await import('node:child_process');
   try {
     execFileSync('python3',
-      [new URL('./compone_agarre_v2.py', import.meta.url).pathname, SALIDA],
+      [new URL('./compone_agarre_v3.py', import.meta.url).pathname, SALIDA],
       { stdio: 'inherit' });
   } catch (eC) {
-    console.log('  · composición close-up v2 falló (no bloquea):',
+    console.log('  · composición close-up v3 falló (no bloquea):',
       String(eC.message).slice(0, 80));
   }
 }
+await p.waitForTimeout(200);
+
 // restaurar el saque (el closeup sacó la partida a 'over' momentáneamente)
 await p.evaluate(() => {
   const g = window.__PP_GAME;
   if (g.rules) g.rules.state = 'serve';
   if (g.ball) { if (g.ball.frozen !== undefined) g.ball.frozen = false; }
 });
+
+/* ================================================================
+ * ORDEN 4 (4.ª revisión) · TIRA 4×2 de UNA DERECHA I=0.90
+ * (avt2_derecha_8frames.png): UN solo topspin (v 11.7 m/s → I = 0.90)
+ * con el reloj del juego a 1/8 (performance.now dilatado — el «~65 ms × 8
+ * ≈ 0.52 s» del dueño) y 8 hitos por PROXIMIDAD bola↔pala (el |vel.z| ≤
+ * 0.35 del puente es una ventana de ~2 frames de sim, imposible por
+ * sondeo): aproximación · carga · IMPACTO (< 0.28 m) · contacto ·
+ * follow ×2 · recuperación ×2. Cámara media 3/4 (el avatar a ≥ 55 %).
+ * ================================================================ */
+const selloDer8 = Date.now() % 100000;
+const capDer8 = SALIDA + '/avt2_der8_cap_' + selloDer8 + '_';
+const fsD8 = await import('node:fs');
+for (const f of fsD8.readdirSync(SALIDA)) {
+  if (f.startsWith('avt2_der8_cap_') && !f.includes('_' + selloDer8 + '_')) {
+    try { fsD8.unlinkSync(SALIDA + '/' + f); } catch (eU) { /* */ }
+  }
+}
+await p.evaluate(() => {
+  const r = window.__PP_GAME.renderer;
+  if (!r.__ppDer8) {
+    r.__ppDer8 = true;
+    r.__ppOrigRender3 = r.render.bind(r);
+  }
+  r.render = (scene, cam) => {
+    const c = window.__PP_GAME._avatGlb;
+    if (c && c.root) {
+      const rp = c.root.position;
+      cam.position.set(rp.x - 0.92, 1.44, rp.z + 1.02);
+      cam.lookAt(rp.x - 0.06, 1.06, rp.z - 0.10);
+    }
+    return r.__ppOrigRender3(scene, cam);
+  };
+});
+await p.evaluate(() => {
+  const w = window;
+  if (w.__ppLento) return;
+  w.__ppLento = true;
+  const pnow = performance.now.bind(performance);
+  w.__ppPnowOrig = pnow;
+  w.__ppT0Lento = pnow();
+  w.__ppEscalaLento = 0.125;
+  performance.now = () => w.__ppT0Lento +
+    (pnow() - w.__ppT0Lento) * w.__ppEscalaLento;
+});
+await p.evaluate(() => {
+  const g = window.__PP_GAME;
+  g.rules.state = 'rally';
+  if (g.ball.frozen !== undefined) g.ball.frozen = false;
+  if (g.ball.ppTransito !== undefined) g.ball.ppTransito = false;
+  g.ball.pos.set(-0.55, 1.10, 1.50);
+  g.ball.vel.set(0.30, 1.90, -11.7);
+  if (g.ball.spin) g.ball.spin.set(0, 0, 0);
+});
+console.log('  · derecha I=0.90 (v 11.7 m/s) con cámara lenta ×8 — ráfaga de 8 hitos');
+const hitosDer8 = [];
+/* hitos 1-2 por umbral de proximidad; 3-8 a CADENCIA FIJA (~54 ms de sim
+ * entre capturas — el «~65 ms × 8» del dueño) etiquetando la fase VIVA de
+ * cada disparo (el |vel.z| ≤ 0.35 del swing es una ventana de ~2 frames:
+ * al paso de sondeo la capa de etiqueta es la que manda) */
+const HITOS_DER8 = [
+  { clave: 'aprox', test: true, etiqueta: 'armado derecha (prepare)' },
+  { clave: 'carga', umbral: 0.60, etiqueta: 'carga final (prepare tardío)' },
+  { clave: 't3', test: true, etiqueta: null },
+  { clave: 't4', test: true, etiqueta: null },
+  { clave: 't5', test: true, etiqueta: null },
+  { clave: 't6', test: true, etiqueta: null },
+  { clave: 't7', test: true, etiqueta: null },
+  { clave: 't8', test: true, etiqueta: null },
+];
+for (let k = 0; k < 90 && hitosDer8.length < 8; k++) {
+  const vivo = await p.evaluate(() => {
+    const g = window.__PP_GAME;
+    const c = g && g._avatGlb;
+    if (!c || !c.listo || !c.root.visible) return null;
+    const pose = c.atado && c.atado.getUltimaPose ?
+      c.atado.getUltimaPose() : null;
+    const d = g.ball && g.aiPaddleMesh ?
+      g.ball.pos.distanceTo(g.aiPaddleMesh.position) : 99;
+    return { fase: c.ctx.strokePhase, bh: c.ctx.isBackhand,
+      state: g.rules.state, v: +(c.ctx.shotSpeedMs || 0).toFixed(1),
+      inten: pose ? pose.intensidad : 0, dist: +d.toFixed(3) };
+  });
+  if (!vivo) { await p.waitForTimeout(240); continue; }
+  const hito = HITOS_DER8[hitosDer8.length];
+  let dispara = false;
+  if (hito) {
+    if (hito.test === true) dispara = true;
+    else if (hito.umbral !== undefined) {
+      dispara = vivo.state === 'rally' && !vivo.bh && vivo.dist <= hito.umbral;
+    } else if (hito.dist !== undefined) {
+      dispara = vivo.dist >= hito.dist || vivo.state !== 'rally';
+    }
+  }
+  if (dispara) {
+    const etiqueta = hito.etiqueta || (vivo.fase === 'swing'
+      ? 'IMPACTO derecha (swing)'
+      : vivo.fase === 'follow'
+        ? 'follow derecha'
+        : vivo.fase === 'prepare'
+          ? 'prepare derecha'
+          : 'recuperación (guardia)');
+    const ficha = capDer8 + hitosDer8.length + '_' +
+      (hito.etiqueta ? hito.clave : 'f' + (hitosDer8.length + 1)) + '_' +
+      vivo.fase + '.png';
+    await capturaSegura(p, ficha);
+    hitosDer8.push({ ficha, clave: hito.clave, etiqueta });
+    console.log(`    · frame ${hitosDer8.length}/8: ${etiqueta} (dist bola↔pala ${vivo.dist} m · I ${vivo.inten})`);
+    await p.waitForTimeout(430);   // ~54 ms de sim con el reloj a 1/8
+    continue;
+  }
+  await p.waitForTimeout(230);
+}
+console.log('  · frames de la derecha capturados:', hitosDer8.length);
+if (hitosDer8.length >= 4) {
+  const { execFileSync } = await import('node:child_process');
+  try {
+    execFileSync('python3',
+      [new URL('./compone_derecha_8frames.py', import.meta.url).pathname, SALIDA],
+      { stdio: 'inherit' });
+  } catch (eC) {
+    console.log('  · composición derecha 8 frames falló (no bloquea):',
+      String(eC.message).slice(0, 80));
+  }
+}
+
+/* ================================================================
+ * ORDEN 4 · REVÉS (3 hitos por proximidad) + DEJADA CON ZANCADA —
+ * avt2_reves_y_dejada.png (2×2): armado/impacto/follow del revés (fila
+ * superior) y la ZANCADA automática de la dejada (bola CORTA y baja
+ * sobre el campo propio → lungeT > 0.45, fila inferior).
+ * ================================================================ */
+const fichasRev2 = [];
+await p.evaluate(() => {
+  const g = window.__PP_GAME;
+  g.rules.state = 'rally';
+  if (g.ball.frozen !== undefined) g.ball.frozen = false;
+  g.ball.pos.set(0.62, 1.04, 1.60);
+  g.ball.vel.set(-0.45, 1.85, -7.6);
+  if (g.ball.spin) g.ball.spin.set(0, 0, 0);
+});
+const hitosRev2 = [
+  { clave: 'armado', test: true, etiqueta: 'armado (prepare)' },
+  { clave: 'impacto', umbral: 0.50, etiqueta: null, maxEspera: 6 },   // contacto
+  { clave: 't3', test: true, etiqueta: null },   // follow/recuperación a cadencia
+];
+let esperaRev2 = 0;
+for (let k = 0; k < 90 && fichasRev2.length < 3; k++) {
+  const vivo = await p.evaluate(() => {
+    const g = window.__PP_GAME;
+    const c = g && g._avatGlb;
+    if (!c || !c.listo || !c.root.visible) return null;
+    const d = g.ball && g.aiPaddleMesh ?
+      g.ball.pos.distanceTo(g.aiPaddleMesh.position) : 99;
+    return { fase: c.ctx.strokePhase, bh: c.ctx.isBackhand,
+      state: g.rules.state, dist: +d.toFixed(3) };
+  });
+  if (!vivo) { await p.waitForTimeout(240); continue; }
+  const hito = hitosRev2[fichasRev2.length];
+  let dispara = false;
+  if (hito) {
+    if (hito.test === true) dispara = vivo.bh || vivo.fase !== 'idle';
+    else if (hito.umbral !== undefined) {
+      esperaRev2++;
+      dispara = (vivo.state === 'rally' && vivo.dist <= hito.umbral) ||
+        esperaRev2 >= hito.maxEspera;   // el contacto cruza entre sondeos
+    } else if (hito.dist !== undefined) {
+      dispara = vivo.dist >= hito.dist || vivo.state !== 'rally';
+    }
+  }
+  if (dispara) {
+    const etiqueta = hito.etiqueta || (vivo.fase === 'swing'
+      ? 'IMPACTO revés (swing)'
+      : vivo.fase === 'follow'
+        ? 'follow revés'
+        : vivo.fase === 'prepare'
+          ? 'prepare revés'
+          : 'recuperación (guardia)');
+    const ficha = SALIDA + '/avt2_rev2_cap_' + fichasRev2.length + '_' +
+      (hito.etiqueta ? hito.clave : 't' + (fichasRev2.length + 1)) + '_' +
+      vivo.fase + '.png';
+    await capturaSegura(p, ficha);
+    fichasRev2.push(ficha);
+    console.log(`    · revés ${fichasRev2.length}/3: ${etiqueta} (dist bola↔pala ${vivo.dist} m)`);
+    await p.waitForTimeout(430);
+    continue;
+  }
+  await p.waitForTimeout(230);
+}
+console.log('  · frames del revés capturados:', fichasRev2.length);
+// DEJADA: bola CORTA y baja sobre el campo del rival → lungeT alto
+let dejadaLista = false;
+await p.evaluate(() => {
+  const g = window.__PP_GAME;
+  g.rules.state = 'rally';
+  if (g.ball.frozen !== undefined) g.ball.frozen = false;
+  g.ball.pos.set(0.10, 0.95, -1.62);
+  g.ball.vel.set(-0.05, 0.30, -2.4);
+  if (g.ball.spin) g.ball.spin.set(0, 0, 0);
+});
+for (let k = 0; k < 20 && !dejadaLista; k++) {
+  const vivo = await p.evaluate(() => {
+    const g = window.__PP_GAME;
+    const c = g && g._avatGlb;
+    if (!c || !c.listo || !c.root.visible) return null;
+    const pose = c.atado && c.atado.getUltimaPose ?
+      c.atado.getUltimaPose() : null;
+    return { lunge: pose ? pose.lungeT : 0, dip: c.root.position.y,
+      z: c.root.position.z, fase: c.ctx.strokePhase };
+  });
+  if (vivo && vivo.lunge > 0.45) {
+    await capturaSegura(p, SALIDA + '/avt2_dejada_lunge.png');
+    dejadaLista = true;
+    console.log(`    · dejada capturada con zancada (lungeT ${vivo.lunge.toFixed(2)} · dip ${vivo.dip.toFixed(3)} · z ${vivo.z.toFixed(2)})`);
+  } else {
+    await p.waitForTimeout(300);
+  }
+}
+if (!dejadaLista) {
+  await capturaSegura(p, SALIDA + '/avt2_dejada_lunge.png');
+  console.log('    · dejada capturada sin umbral de zancada (INFO)');
+}
+{
+  const { execFileSync } = await import('node:child_process');
+  try {
+    execFileSync('python3',
+      [new URL('./compone_reves_y_dejada.py', import.meta.url).pathname, SALIDA],
+      { stdio: 'inherit' });
+  } catch (eC) {
+    console.log('  · composición revés+dejada falló (no bloquea):',
+      String(eC.message).slice(0, 80));
+  }
+}
+// restaurar la cámara de partida y el reloj real (el gancho del golpeo
+// guardó el render)
+await p.evaluate(() => {
+  const w = window;
+  if (w.__ppLento) {
+    performance.now = w.__ppPnowOrig;
+    w.__ppLento = false;
+  }
+  const r = window.__PP_GAME.renderer;
+  if (r && r.__ppDer8 && r.__ppOrigRender3) {
+    r.render = r.__ppOrigRender3;
+    r.__ppDer8 = false;
+  }
+});
+await p.waitForTimeout(300);
 
 const fin = await dump();
 console.log('  · debug final:', JSON.stringify(fin));

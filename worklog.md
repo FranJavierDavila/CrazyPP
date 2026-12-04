@@ -12923,3 +12923,100 @@ Stage Summary:
 - El cuerpo respira, se balancea y escala su cadena cinética con la
   velocidad REAL de la bola (push sereno → smash explosivo) con τ humanos
   por fase y techo de fidelidad del agarre.
+
+## §108 · AVT2 · 4.ª REVISIÓN SHAKEHAND del dueño (fase 201) — los 3 PUNTOS DE CONTACTO REALES del agarre, envolvente fenotípica con impacto exacto y perímetro de cadera en U con zancada · rama avt2-fase201
+
+ORDEN 1 · AGARRE POR TÚNEL MEDIDO (fin del mango fuera de los dedos — la
+verificación visual de v2 mostró la goma colgando bajo la mano y el índice
+en el aire):
+- De la pala (clon montado) se MIDEN los vértices REALES: butt (vértice 3D
+  completo — el mango del GLB va inclinado 21.5° y el (0,−buttY,0) antiguo
+  torcía el eje ~11°), neck (cuello mango-hoja, 78.5 mm), gripMid =
+  lerp(butt, neck, 0.50) ≈ la ancla física (121.3 mm, |bladeOff| — fin de
+  la mezcla con el |mando| del frame del puño que daba 150 mm), bladeCenter
+  y la normal de la goma roja.
+- De la mano EN BIND con los dedos YA CERRADOS (aplicarPoseDedos corre
+  ANTES del socket; el túnel se RE-MIDE tras el cierre fino porque Ring2 se
+  mueve): pLowerGrip = lerp(Pinky1, Ring2, 0.5) + 14 mm·ePalm (pliegue
+  meñique-anular) · pWeb = lerp(Index1, Thumb2, 0.5) + 12 mm·ePalm
+  (horquilla pulgar-índice) · handleDirL = normalize(pWeb − pLowerGrip) —
+  el EJE DEL MANGO es el del túnel MEDIDO, no una mezcla fija.
+- MONTAJE: el CUELLO del mango cae EXACTO en pWeb (la madera 100 %
+  envuelta por Middle/Ring/Pinky, el cabo sólo asoma bajo el meñique) y la
+  ANCLA física (targetHandWorld) cae en el PUNTO MEDIO del túnel
+  (distBlade − neckLen = 42.7 mm ≈ media del túnel 41.6 mm, ≤ 2 mm de
+  error) · M_socketLocal/M_socketLocalInv SE RECALCULAN con el cuello
+  medido · fhNormal = −ePalm re-ortogonalizado (el signo del roll de
+  muñeca MÁS BARATO: barrido de 5 poses reales del puente — scripts/
+  exp_fh_signo.mjs — fidelidad 4-18 mm contra 16-138 mm con +ePalm; el
+  rollo real lo dicta el marco físico en runtime).
+- Índice/Pulgar PREGAN las gomas (barrido pristine — scripts/
+  afina_dedos_v3.mjs con REST capturado ANTES del bind: la versión
+  anterior doblaba la aplicación y dio números falsos): Index
+  1.15/0.85/0.52 → I3 a 93.7 mm del centro de hoja (< 95) y el pulpejo al
+  plano de la GOMA (superficie, semigrueso 9 mm) · Thumb 0.22/0.14/0.08 →
+  T3 a 68.7 mm en el lado de la goma de derecha · cierre fino per-finger
+  (afina_por_dedo_v3): Middle 1.25 · Ring 1.15 · Pinky 1.0 → M2/R2/P2 a
+  3-11 mm del eje del túnel (bisección de la 3.ª RETIRADA: la curva
+  punta↔curl NO es monótona y oscilaba con la ancla nueva).
+- test_avt2 142→148: los asserts de CONTACTO del dueño DUROS (gripMid al
+  segmento pLowerGrip→pWeb < 12 mm · M2/R2/P2 al eje < 28 mm · I2/I3 al
+  plano de la goma < 22 mm · I3 a bladeCenter < 95 mm · dots del túnel:
+  dot(dirTunel, eFinger) > −0.35 jamás hacia la muñeca y
+  dot(dirTunel, eRadialAnatomico) > +0.45 sale por la horquilla) +
+  anti-inversión contra dirTunel (dot > 0.7, ficha + re-medición
+  independiente del clon) + distBlade = |bladeOff| en el arnés.
+
+ORDEN 2 · ENVOLVENTE FENOTÍPICA por fase e intensidad con IMPACTO EXACTO:
+- En prepare el objetivo de mano se aparta Δx = +0.20·I·domSideX ·
+  Δy = −0.14·I · Δz = −0.20·I (en root, a mundo por conjugación — el brazo
+  ARMA de verdad; la pala visual viaja con la mano) y la CORRECCIÓN DE
+  FIDELIDAD queda SUSPENDIDA mientras la envolvente arma; en el IMPACTO
+  (swing) la envolvente es EXACTAMENTE cero, la corrección vuelve (6
+  pasadas) y palma/pala visual == física < 15 mm (IMPACTO_FID_M); en
+  follow remanente 0.35. Guarda anti-espalda ampliada a −0.25 m durante el
+  armado (fuera de él manda el clamp estricto −0.08).
+- τ por CAPAS de la cadena cinética: CADERA 95 ms (λ 10.5, el peso va
+  detrás) → TORSO 55 ms (λ 18.2) → brazo-mano SWING 18 ms / FOLLOW 75 ms
+  (prepare 65 · guardia 110 se conservan) · clamp de yaw del torso ±0.85
+  rad (el armado + la compensación a I alta necesitan margen: sin él el
+  ratio de diferenciación del dueño se comprimía a 1.70×).
+- La COMPENSACIÓN de déficits (yaw/polo/roll) se ESCALA por la magnitud
+  del déficit (1.25 − def/90°, piso 0.12): los déficits del socket nuevo
+  son enormes en las poses extremas y la compensación saturada ruidaba la
+  diferenciación por fases; a déficit imposible se apaga.
+
+ORDEN 3 · PERÍMETRO DE CADERA EN "U" + ZANCADA AUTOMÁTICA:
+- La pared plana de 0.24 m pasa a un perímetro que ENVUELVE las esquinas
+  (cede hasta 0.20 m al costado del tablero, wrapK sobre (|x|−halfWidth)/
+  0.55) y CEDE con la ZANCADA lungeT (bola CORTA y baja sobre el propio
+  campo: profundidad < 48 % del campo · y < mesa+0.30 · |x| dentro del
+  tablero+0.30; damp λ8): pared 0.24 → 0.10 m · kneeDip extra −0.09 (hasta
+  −0.14 total) · inclinación del torso hasta 0.82 rad (clamp 0.40 +
+  0.42·lungeT, meta +0.28·lungeT) · persecución 0.76 → 0.88·(L1+L2) ·
+  término de pala +0.26 relajado a la mitad en zancada · margen duro
+  0.22 → 0.10 m lunge-aware. Sin bola corta, la pared plana y el margen
+  del dueño quedan byte a byte (el barrido de extremos del arnés corre
+  con bola LARGA para verificar la pared 0.22 sin zancada).
+
+ORDEN 4 · 3 CAPTURAS LIMAS (probe_avt2_escena): el banner «JUGAR EN VR»
+  (#vrbtn/#status de la portada) oculto SÓLO en el probe (el juego real no
+  se toca) · close-up v3 2×1 (avt2_agarre_closeup_v3.png: palmar/dorsal
+  con offsets ×0.72 — mano+pala al 70 % de la caja) · tira 4×2 de UNA
+  derecha I=0.90 (v 11.7 m/s, ~65 ms×8 ≈ 0.52 s de stroke, cámara media
+  3/4 con el avatar a ≥ 55 % de la altura, frame de IMPACTO incluido —
+  avt2_derecha_8frames.png) · 2×2 revés (armado/impacto/follow) + dejada
+  con ZANCADA (bola corta → lungeT > 0.45 — avt2_reves_y_dejada.png) ·
+  composiciones PIL: compone_agarre_v3.py / compone_derecha_8frames.py /
+  compone_reves_y_dejada.py.
+- game.html REGENERADO + regolden (golden 2fdd6718… intacto — el módulo
+  vive EXTERNO al monolito y el ensamblado no cambia; sello del golden con
+  TODAS las líneas de comentario '#' — la plantilla del regolden arrastraba
+  el '+' que rompía el parser de qa_version/build_game) + VERSION.json
+  re-sellado (versión intacta 3.10.0-AVT2 fase 201).
+- VERIFICADO (batería completa): avt2 148/0 · avt1 60/0 · mod90 45/0 ·
+  fisica 12/0 HASHES IDÉNTICOS · c05 17/0 · ITTF 8/8 · rest 97/0 · netaaa
+  62/0 · qa_version 29/0 · qa_rendimiento 16/16 · probe_avt2_facing 9/0 ·
+  probe_avt2_brazos OK · probe_avt2_r201 TODO OK · probe_avt2_escena TODO
+  OK (0 pageerrors · capturas v3 regeneradas).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main y SIN deploy.

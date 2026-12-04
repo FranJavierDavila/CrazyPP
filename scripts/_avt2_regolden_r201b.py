@@ -31,9 +31,10 @@ vdat = json.loads(VJSON.read_text(encoding='utf-8'))
 GOLDEN.write_text(
     f'# SHA256 del game.html que produjo esta división ({vdat["version"]}, fase '
     f'{vdat.get("fase")} · {vdat.get("faseNombre", "")}; sello actualizado\n'
-    f'# por regolden de la CORRECCIÓN DEFINITIVA del agarre shakehand (ORDENES\n'
-    f'# 1-5: paddleSocket + inversión matricial + suelos reales + dedos ePalm\n'
-    f'+ dinámica por fases) en c12+avatar_ik)\n'
+    f'# por regolden de la 4.a REVISION SHAKEHAND del agarre (ORDENES 1-4: tunel\n'
+    f'# de agarre real con 3 puntos de contacto, envolvente fenotipica con\n'
+    f'# impacto exacto, perimetro de cadera en U con zancada, 3 capturas limas)\n'
+    f'# en c12+avatar_ik — el modulo vive EXTERNO al monolito y el golden no cambia\n'
     f'{sha}\n', encoding='utf-8')
 vdat['golden'] = sha
 vdat['tamano'] = tam

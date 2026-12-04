@@ -1,5 +1,6 @@
 # SHA256 del game.html que produjo esta división (3.10.0-AVT2, fase 201 · AVT2 · avatar skinned del rival (GLB rig Mixamo) con IK analítica sobre los huesos reales mixamorig, puente perezoso PP_AVIK y autocuración procedural AVT1 — física byte a byte intacta; sello actualizado
-# por regolden de la CORRECCIÓN DEFINITIVA del agarre shakehand (ORDENES
-# 1-5: paddleSocket + inversión matricial + suelos reales + dedos ePalm
-# + dinámica por fases) en c12+avatar_ik)
+# por regolden de la 4.a REVISION SHAKEHAND del agarre (ORDENES 1-4: tunel
+# de agarre real con 3 puntos de contacto, envolvente fenotipica con
+# impacto exacto, perimetro de cadera en U con zancada, 3 capturas limas)
+# en c12+avatar_ik — el modulo vive EXTERNO al monolito y el golden no cambia
 2fdd6718f4dd22ab6aece3bddb5fdc98c4715d03cddafda78f2e9976de2be67f

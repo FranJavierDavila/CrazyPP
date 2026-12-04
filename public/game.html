@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.9-CHMP4</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.10.11-CHMP5</span>
     </div>
   </main>
 
@@ -4151,7 +4151,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.10.9-CHMP4';
+  const VERSION = '3.10.11-CHMP5';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -14446,6 +14446,17 @@ function createFanfareBanner(g) {
     };
     img.src = url;
   };
+  // FASE 210 · FIN6 · PRECARGA de los 4 carteles (2 idiomas × victoria/
+  // derrota — ~413 KB en total): el arte del resultado ya está decodificado
+  // cuando el partido termina y el panel abre CON LA COPA desde el primer
+  // fotograma. Informe del dueño: «tarda un poco en aparecer los botones y
+  // el resultado pero esto debería ser inmediato y salir al mismo tiempo»
+  // — antes el cartel iba por demanda y el PRIMER fin de la sesión pintaba
+  // el respaldo hasta que el WebP llegaba.
+  ensurePoster('es', 'win');
+  ensurePoster('es', 'lose');
+  ensurePoster('en', 'win');
+  ensurePoster('en', 'lose');
 
   /** Cartel y rótulo comunes de los modos fin (fanf/panel): el arte o su
    *  respaldo. FASE 208: SIN chips de marcador/stats — esa información ya
@@ -25510,14 +25521,17 @@ class PingPongGame {
         // la placa de la música. Largo honesto: hasta el objetivo del
         // menú si lo hay; 3 m de puntero limpio si no lo hay.
         const enEstancia = !!this.inHall || !!this._arconoOn;
-        line.visible = enEstancia || !!hit || finIdx >= 0;
+        // FASE 210 · FIN6 · puntero SIEMPRE visible con el panel del fin
+        // abierto (informe del dueño: sin láser no hay forma de APUNTAR a
+        // los botones — antes sólo aparecía si ya cruzaba un rect).
+        line.visible = enEstancia || !!hit || finIdx >= 0 || finAct;
         line.position.copy(muGrip);
         line.quaternion.copy(muQ);
         // r98 · el haz alcanza la MESA cuando es ella la que se apunta
         // FIN4 · o el BANNER (el panel del fin flotando sobre la red)
         line.scale.z = sobreMesa ? sobreMesa.dist :
           finIdx >= 0 ? (this._finHitDist[h] || 1.5) :
-          (hit ? hit.distance : (enEstancia ? 3 : 0.5));
+          (hit ? hit.distance : ((enEstancia || finAct) ? 3 : 0.5));
         // el haz engorda al pasar sobre un botón (o sobre la mesa — r98)
         const thick = (idx >= 0 || sobreMesa || finIdx >= 0) ? 1.7 : 1;
         line.scale.x = thick;
@@ -37874,13 +37888,43 @@ class PingPongGame {
    *  ZOMBI (fase 210): «Mi amigo Zombi» entra en el carrusel tras
    *    Estación Orbital (orden del índice championships.json) y nace
    *    BLOQUEADO (CONFIG_TORNEOS.candados + halloween).
+   *  AJUSTES del dueño (fase 212, v3.10.11-CHMP5, captura de la selección
+   *    1665×1027 px pegada en el chat — «el fondo será el mismo que usamos
+   *    en el resto de cartelas, el azul oscuro con el perímetro con un
+   *    trazo azul más claro… todos los carteles deben encajar visualmente
+   *    dentro de la cartela… respeta las proporciones de la captura»):
+   *    · CARTELA DE FONDO = ESTILO DE LA CASA (drawArcanoPanel): cristal
+   *      azul oscuro degradado rgba(10,24,48,0.94)→rgba(3,8,20,0.97) con
+   *      PERÍMETRO de trazo azul claro rgba(80,180,255,0.9) y la MISMA
+   *      ligera transparencia del resto de cartelas (alpha horneado en el
+   *      canvas). Medida del trazo-centro 1649×1009 px con la carta central
+   *      796 px de alto ↔ 1.05 m → panel 2.22×1.36 m (aspecto 1.632).
+   *    · TODO DENTRO de la cartela: COMPRESIÓN TANGENCIAL del arco
+   *      (th = ThMax·tanh(d·paso/ThMax), ThMax 0.38) — el nivel 1 cae a
+   *      x ±0.561 (la separación de la captura: vecinos besando la carta
+   *      central, escala 0.8) y los niveles profundos SATURAN en x ±0.907
+   *      sin salir JAMÁS del panel (a opacidad 0 desde el nivel 4).
+   *    · OPACIDAD POR PROFUNDIDAD (spec literal del dueño): «el segundo
+   *      nivel estará a un 60 % de opacidad, el 3 nivel a 30 % y el 4
+   *      nivel a 0 %» — sólo se muestran TRES niveles de profundidad por
+   *      más campeonatos que haya (lineal entre 1/0.6/0.3/0 para el
+   *      arrastre continuo); la DESATURACIÓN por shader se mantiene.
+   *    · ESCALÓN DE ESCALA 0.2: 1.0/0.8/0.6/0.5 (la captura mide las
+   *      laterales al 0.799 de la central).
+   *    · flechas 0.132×0.204 a x ±1.002 (DENTRO, con margen al borde como
+   *      la captura) · Volver MÁS GRANDE y bien visible: 0.34 de ancho a
+   *      (−0.90, +0.56) · cinta 0.93×0.159 a y +0.585 · título 1.05 a
+   *      y −0.592 (besa el borde inferior de la carta, como la captura) ·
+   *      Jugar a −0.345 (medido de la captura).
    *  CARRUSEL EN ARCO: centro detrás del usuario (radio R, paso θ) —
    *  todos los carteles quedan a la MISMA distancia del visor; rotación
-   *  Y = θ (envoltura), escala 1.0/0.9/0.8/0.7 acumulativa y orden de
-   *  capas por distancia al foco. REGLA DE COLOR: sólo el índice N lleva
-   *  color y luz plena; el resto desatura por shader (luminancia) y baja
-   *  iluminación — esté bloqueado, abierto o ganado. Estados del cartel:
-   *  BLOQUEADO (candado + sin interacción), ABIERTO (Jugar/Info),
+   *  Y = θ (envoltura) con COMPRESIÓN TANGENCIAL, escala 1.0/0.8/0.6/0.5
+   *  y orden de capas por distancia al foco. REGLA DE COLOR: sólo el
+   *  índice N lleva color y luz plena; el resto desatura por shader
+   *  (luminancia) y baja iluminación — esté bloqueado, abierto o ganado.
+   *  REGLA DE OPACIDAD (fase 212): nivel 1 al 60 %, nivel 2 al 30 %,
+   *  nivel 3 al 0 %. Estados del cartel: BLOQUEADO (candado + sin
+   *  interacción), ABIERTO (Jugar/Info),
    *  GANADO (icono_victoria que viaja con el cartel). Navegación por
    *  botones espejados (ocultos en los extremos) y por AGARRE del mando
    *  (el carrusel se pega al eje X del mando; al soltar, snap magnético
@@ -37895,8 +37939,10 @@ class PingPongGame {
    *  Sin asignaciones en el bucle: temporales _chmpV/_chmpQ preasignados.
    *  ===================================================================== */
   static CHMP = {
-    R: 2.45,            // radio del arco — MÁS CERRADO (corrección del dueño)
-    paso: 0.27,         // rad entre vecinos — carteles MÁS JUNTOS (casi tocándose)
+    R: 2.45,            // radio del arco (entrada de la compresión tanh)
+    paso: 0.27,         // rad nominales entre vecinos (entrada de la compresión)
+    ThMax: 0.38,        // techo angular de la COMPRESIÓN TANH (CHP5): los
+                        // niveles profundos saturan DENTRO de la cartela
     arrastre: 0.25,     // m de gesto del mando por cartel — MUY reactivo:
                         // un movimiento pequeño ya arrastra los carteles
     acercar: { x: 0, y: -0.02, z: 1.75 },  // al girar, la carta se acerca a
@@ -37904,26 +37950,33 @@ class PingPongGame {
     durSnap: 0.4,       // segundos del snap (espec: 0.3–0.5)
     durFlip: 0.6,       // segundos del giro de la carta (espec)
     durAcercar: 0.45,   // segundos de la aproximación/retirada de la girada
-    escalaMin: 0.7,     // N±3 y más lejanos (1.0/0.9/0.8/0.7)
-    // JUGAR/INFO ANCLADOS a la carta enfocada (medido del mockup, fracción
-    // del cartel 0.735×1.05): Jugar centrado en la parte baja · Info en la
-    // esquina superior derecha (d = lado del quad, el arte lleva ~10 % pad)
-    btnPlay: { x: 0.0, y: -0.414, d: 0.15 },
+    escalaMin: 0.5,     // N±3 y más lejanos (escalón 0.2: 1.0/0.8/0.6/0.5
+                        // — la captura del dueño mide las laterales a 0.799)
+    // OPACIDAD POR PROFUNDIDAD (spec literal del dueño, fase 212): el
+    // segundo nivel al 60 %, el tercero al 30 % y el cuarto al 0 % — más
+    // allá sólo se muestran TRES niveles de profundidad (lineal entre
+    // puntos para el arrastre continuo)
+    opacidad: [1, 0.6, 0.3, 0],
+    // JUGAR/INFO ANCLADOS a la carta enfocada (fracción del cartel
+    // 0.735×1.05): Jugar centrado en la parte baja (−0.345 medido de la
+    // captura) · Info en la esquina superior derecha (d = lado del quad)
+    btnPlay: { x: 0.0, y: -0.345, d: 0.15 },
     btnInfo: { x: 0.289, y: 0.476, d: 0.16 },
-    // el VOLVER de SIEMPRE, esquina superior izquierda DENTRO del panel
-    // (mockup fase 210: x −1.00 · y +0.646 · ancho 0.272)
-    volver: { x: -1.00, y: 0.646, w: 0.272 },
-    // CARTELA DE FONDO (vuelve a petición del dueño, fase 210 — mockup
-    // adjunto): plano azul marino #002180 tras los carteles, «prácticamente
-    // el ancho de los carteles» con ambos lados del centro ocupados.
-    // Medido del mockup 1645×1015 px con la carta central 734 px ↔ 1.05 m
-    // (k 0,001431 m/px): 2.354×1.452 m para la terna de 1.944 m del juego.
-    panel: { w: 2.354, h: 1.452, z: -0.4, color: 0x002180 },
-    // cinta (trofeo + lauros) y título (nombre.png) — medidas del mockup
-    cinta: { y: 0.612, w: 1.153, h: 0.196 },
-    titulo: { y: -0.617, w: 1.259 },
-    // flechas DENTRO del panel, pegadas a los extremos de la terna
-    flecha: { x: 1.081, y: 0.005, w: 0.142, h: 0.217 },
+    // el VOLVER de SIEMPRE, esquina superior izquierda DENTRO del panel —
+    // MÁS GRANDE y bien visible (captura del dueño: «tenemos espacio»;
+    // 206×80 px ↔ 0.34 m de ancho)
+    volver: { x: -0.90, y: 0.56, w: 0.34 },
+    // CARTELA DE FONDO con el ESTILO DE LA CASA (fase 212 — captura del
+    // dueño): cristal azul oscuro degradado + PERÍMETRO de trazo azul claro
+    // (drawArcanoPanel) con la misma ligera transparencia del resto de
+    // cartelas. Medida del trazo-centro: 1649×1009 px con la carta central
+    // 796 px ↔ 1.05 m → 2.22×1.36 m (aspecto 1.632)
+    panel: { w: 2.22, h: 1.36, z: -0.4 },
+    // cinta (trofeo + lauros) y título (nombre.png) — medidas de la captura
+    cinta: { y: 0.585, w: 0.93, h: 0.159 },
+    titulo: { y: -0.592, w: 1.05 },
+    // flechas DENTRO del panel con margen al borde, como la captura
+    flecha: { x: 1.002, y: 0.0, w: 0.132, h: 0.204 },
     arte: 'assets/ui/Campeonatos/',
     // cartel del artista por id de campeonato (rival del manifest);
     // si falta, cae al dorso genérico r_general
@@ -38064,15 +38117,39 @@ class PingPongGame {
       group.position.set(0, 1.72, -2.75);
       this.rig.add(group);
 
-      // ── CARTELA DE FONDO (vuelta a petición del dueño, fase 210 — mockup
-      //    adjunto): panel PLANO azul marino #002180, «prácticamente el
-      //    ancho de los carteles» con ambos lados del centro ocupados
-      //    (2.354×1.452 m para la terna de 1.944 m). NO es el velo negro
-      //    de la fase 205 (9.5×5.2): es la cartela compacta del mockup ──
+      // ── CARTELA DE FONDO con el ESTILO DE LA CASA (fase 212 — captura
+      //    del dueño): el MISMO comportamiento que el resto de cartelas
+      //    (drawArcanoPanel): cristal azul oscuro degradado rgba(10,24,48,
+      //    0.94)→rgba(3,8,20,0.97) con PERÍMETRO de trazo azul claro
+      //    rgba(80,180,255,0.9) y la ligera transparencia horneada en el
+      //    canvas. Fuera el plano #002180 opaco de la 210 (y el velo negro
+      //    de la 205 sigue fuera) ──
+      const pcv = document.createElement('canvas');
+      pcv.width = 1024; pcv.height = 628;   // aspecto 1.631 = el del panel
+      const pcx = pcv.getContext('2d');
+      const pbg = pcx.createLinearGradient(0, 0, 0, pcv.height);
+      pbg.addColorStop(0, 'rgba(10,24,48,0.94)');
+      pbg.addColorStop(0.6, 'rgba(6,14,32,0.96)');
+      pbg.addColorStop(1, 'rgba(3,8,20,0.97)');
+      pcx.fillStyle = pbg;
+      if (pcx.roundRect) {
+        pcx.beginPath(); pcx.roundRect(0, 0, pcv.width, pcv.height, 18);
+        pcx.fill();
+      } else pcx.fillRect(0, 0, pcv.width, pcv.height);
+      pcx.strokeStyle = 'rgba(80,180,255,0.9)';
+      pcx.lineWidth = 4;
+      if (pcx.roundRect) {
+        pcx.beginPath();
+        pcx.roundRect(5, 5, pcv.width - 10, pcv.height - 10, 16);
+        pcx.stroke();
+      }
+      const panelTex = new THREE.CanvasTexture(pcv);
+      panelTex.colorSpace = THREE.SRGBColorSpace;
+      panelTex.anisotropy = 4;
       const panel = new THREE.Mesh(
         new THREE.PlaneGeometry(C.panel.w, C.panel.h),
-        new THREE.MeshBasicMaterial({ color: C.panel.color,
-          transparent: true, opacity: 1.0, depthTest: false,
+        new THREE.MeshBasicMaterial({ map: panelTex,
+          transparent: true, depthTest: false,
           depthWrite: false, fog: false }));
       panel.position.set(0, 0, C.panel.z);
       panel.renderOrder = 69;
@@ -38663,10 +38740,11 @@ class PingPongGame {
     this._chmpColoca();
   }
 
-  /** COLOCACIÓN del carrusel: arco, escala 1.0/0.9/0.8/0.7, rotación de
-   *  envoltura, orden de capas, desaturación por posición y visibilidad
-   *  de overlays/botones. Determinista: la llama el snap, el drag y el
-   *  flip cada cambio — sin repintar texturas. */
+  /** COLOCACIÓN del carrusel: arco COMPRIMIDO (tanh), escala
+   *  1.0/0.8/0.6/0.5, OPACIDAD 1/0.6/0.3/0, rotación de envoltura, orden
+   *  de capas, desaturación por posición y visibilidad de overlays/botones.
+   *  Determinista: la llama el snap, el drag y el flip cada cambio — sin
+   *  repintar texturas. */
   _chmpColoca() {
     const cc = this.champCartela;
     if (!cc) return;
@@ -38674,12 +38752,16 @@ class PingPongGame {
     const n = cc.lista.length;
     for (let i = 0; i < cc.cards.length; i++) {
       const d = Math.max(-3, Math.min(3, i - cc.F));
-      const th = d * C.paso;
+      // COMPRESIÓN TANGENCIAL del arco (CHP5): th = ThMax·tanh(d·paso/ThMax)
+      // — el nivel 1 cae a x ±0.561 (la separación de la captura del dueño)
+      // y los niveles profundos SATURAN en x ±0.907 SIN salir jamás del
+      // panel (a opacidad 0 desde el nivel 4); en drag continuo es suave
+      const th = C.ThMax * Math.tanh(d * C.paso / C.ThMax);
       const R = C.R;
       const card = cc.cards[i];
       card.position.set(R * Math.sin(th), -0.02, R * Math.cos(th) - R);
       card.rotation.y = th + (i === cc.flipIdx ? cc.flipAng : 0);
-      const s = Math.max(C.escalaMin, 1 - 0.1 * Math.abs(d));
+      const s = Math.max(C.escalaMin, 1 - 0.2 * Math.abs(d));
       card.scale.setScalar(s);
       // CARTA GIRADA VOLANDO (corrección del dueño): interpolación del
       // hueco del arco al punto de lectura (~1 m del visor), el dorso de
@@ -38703,6 +38785,19 @@ class PingPongGame {
       // el resto desatura y baja luz — esté bloqueado, abierto o ganado
       const gris = Math.max(0, Math.min(1, (Math.abs(d) - 0.25) / 0.5));
       card.children[0].material.userData.gris(gris, 1 - 0.22 * gris);
+      // REGLA DE OPACIDAD (spec literal del dueño, fase 212): nivel 1 al
+      // 60 %, nivel 2 al 30 % y nivel 3 al 0 % — por más campeonatos que
+      // haya sólo se muestran TRES niveles de profundidad; lineal entre
+      // puntos para el arrastre continuo. La desaturación de arriba se
+      // mantiene («a parte de ir desaturándose van modificando su opacidad»)
+      const ad = Math.abs(d);
+      const op = ad <= 1 ? 1 - 0.4 * ad
+        : ad <= 2 ? 0.6 - 0.3 * (ad - 1)
+        : Math.max(0, 0.3 - 0.3 * (ad - 2));
+      card.visible = op > 0.015;
+      for (const hijo of card.children) {
+        if (hijo.material) hijo.material.opacity = op;
+      }
       // estados del cartel (las caras las elige el culling: FrontSide)
       const ch = cc.lista[i];
       cc.candados[i].visible = !!(ch && ch.locked);
@@ -39797,7 +39892,19 @@ class PingPongGame {
     //      el haz y el hover del búho y de la placa de la música viven
     //      SIEMPRE en las estancias — los botones del hall son pulsables
     //      desde el primer segundo, sin abrir nada.
-    if (presenting && (this.menuOpen || this.inHall || this._arconoOn)) {
+    // FASE 210 · FIN6 · el PANEL DEL FIN también da vida al bucle de
+    // rayos (informe del dueño: «tenemos 3 botones en pantalla y ninguno
+    // es seleccionable… nos quedamos ahí sin posibilidad de seguir»):
+    // tras un partido el arco DUERME (menuOpen=false, FIN4 retiró las
+    // cartelas) y este gate ANTIGUO dejaba updateMenu sin correr — el
+    // hover de los rects del banner jamás se calculaba, _finHover moría
+    // en -1 y el gatillo se consumía sin despachar NADA
+    // (c12:onSelectStart FIN4). El banner del fin manda como el arco.
+    const finPanelVivo = !!(this._finDatos && this.fanfareBanner &&
+      this.fanfareBanner.group.visible &&
+      this.fanfareBanner.rects && this.fanfareBanner.rects.length);
+    if (presenting && (this.menuOpen || this.inHall || this._arconoOn ||
+        finPanelVivo)) {
       this.updateMenu(dt);   // r87: dt para el pulso del medallón
     }
     this.menuFxTick();   // r81 · vida del arco (cascada/pulso/salida), con o sin menú
@@ -41164,8 +41271,12 @@ class PingPongGame {
         this.fanfareBanner.group.visible = false;
       } else if (this.fanfareBanner.mode &&
                  this.fanfareBanner.mode !== 'fanf') {
+        // FASE 210 · FIN6 · el yaw LO FIRMA EL ANCLA (_finAncla al abrir
+        // el panel: el banner nace DE FRENTE al jugador, sea cual sea su
+        // orientación física); zerarlo aquí POR FOTOGRAMA lo desanclaba
+        // (el jugador miraba el panel de canto). La quietud de los
+        // botones se conserva: escala 1 y SIN vaivén de fanfarria.
         this.fanfareBanner.group.scale.setScalar(1);
-        this.fanfareBanner.group.rotation.y = 0;
       } else {
         const s = Math.min(1, this.fanfareT / 0.45);
         const ease = 1 - Math.pow(1 - s, 3);
@@ -43098,11 +43209,14 @@ class PingPongGame {
                     : (ELO_CPU[this.difficulty] || 1050))));
             return { modo, oppElo };
           })()));
-          // v3.7.3-FIN1 · el panel abre APLAZADO (la fanfarria 3D respira
-          // primero ~2,6 s); _finVigila lo consume y abre la página.
+          // FASE 210 · FIN6 · el panel abre INMEDIATO (informe del dueño:
+          // «tarda un poco en aparecer los botones y el resultado pero esto
+          // debería ser inmediato y salir al mismo tiempo»): t 2.6 → 0 — la
+          // fanfarria SUENA con la copa+botones ya delante, no después.
+          // _finVigila lo consume al siguiente fotograma.
           this._finPend = { win: it.winner === 'player',
             recomp: { mon: (this.stats.data.monedas | 0) - _finM0,
-              xp: (this.stats.data.xp | 0) - _finX0 }, t: 2.6 };
+              xp: (this.stats.data.xp | 0) - _finX0 }, t: 0 };
           this.emitStats();
           // M5b (r115) · resultado del desafío de la escalera (progreso,
           // ascenso y corona); sin desafío activo no toca nada.
@@ -43145,6 +43259,9 @@ class PingPongGame {
     };
     this.fanfareBanner.draw(win, this.rules.scorePlayer, this.rules.scoreAi, fanfStats);
     this.fanfareBanner.group.visible = true;
+    // FASE 210 · FIN6 · también la fanfarria nace delante del jugador
+    // (el panel abre inmediato: mismo lugar, sin salto de posición)
+    this._finAncla();
     this.fanfareBanner.group.scale.setScalar(0.2);
     if (this.renderer.xr.isPresenting) {
       if (win) {
@@ -43230,7 +43347,12 @@ class PingPongGame {
       // existe en el invitado) — FIN1 completa lo que NETAAA dejó a medio:
       // sus recompensas P2P se cobran en _finAbre con delta medido.
       const win = r.scorePlayer > r.scoreAi;
-      this._finPend = { win, recomp: null, t: 1.0 };
+      // FASE 210 · FIN6 · INMEDIATO (informe del dueño: «tarda un poco en
+      // aparecer los botones y el resultado pero esto debería ser
+      // inmediato y salir al mismo tiempo»): el panel abre el FOTOGRAMA
+      // siguiente al 'over', sin el aplazamiento de 1 s que dejaba la
+      // copa sola en pantalla con el jugador esperando.
+      this._finPend = { win, recomp: null, t: 0 };
     }
   }
 
@@ -43302,6 +43424,10 @@ class PingPongGame {
     // v2 recibe TAMBIÉN su banner (antes sólo abría página del arco).
     this.fanfareBanner.drawPanel(this._finDatos);
     this.fanfareBanner.group.visible = true;
+    // FASE 210 · FIN6 · el panel nace DELANTE DEL JUGADOR (como el arco
+    // del menú): anclado a la cabeza, de frente a la cara — entero, sin
+    // recortes y con los 3 botones alcanzables.
+    this._finAncla();
     if (!this.fanfareWin) {
       // invitado v2 (no pasó por startFanfare): entrada con rebote propia
       this.fanfareT = 0;
@@ -43317,6 +43443,43 @@ class PingPongGame {
     this._finStatsAb = false;
     this._finPend = null;
     if (soltar && this.rules._finHold) this.rules._finHold = false;
+  }
+
+  /** FASE 210 · FIN6 · ANCLA DEL BANNER DELANTE DEL JUGADOR (informe del
+   *  dueño: los botones «aparecen recortados delante de nosotros»): el
+   *  banner nacía clavado a la MESA (0, 1.86, tableCenterZ) y según dónde
+   *  estuviera el cuerpo (de pie, sentado, caminando por la sala) quedaba
+   *  fuera de encuadre. Mismo lenguaje que el arco del menú (convenio
+   *  r67 + distancia r159): 2 m de frente al yaw del RIG, a la altura de
+   *  los OJOS (suelo 0.9 · techo 2.2), de frente a la cara — el botón
+   *  queda ~0.4 m bajo la mirada: entero y alcanzable. En 2D no toca la
+   *  posición (las sondas ven la escena de mesa). */
+  _finAncla() {
+    if (!(this.renderer && this.renderer.xr &&
+          this.renderer.xr.isPresenting)) return;
+    const gb = this.fanfareBanner && this.fanfareBanner.group;
+    if (!gb || !gb.parent) return;
+    const cabeza = new THREE.Vector3();
+    this.camera.getWorldPosition(cabeza);
+    let fwdX = 0, fwdZ = -1;
+    if (this.rig) {
+      const rq = new THREE.Quaternion();
+      this.rig.getWorldQuaternion(rq);
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(rq);
+      fwd.y = 0;
+      if (fwd.lengthSq() > 1e-6) { fwd.normalize(); fwdX = fwd.x; fwdZ = fwd.z; }
+    }
+    // FASE 210 · el punto DESEADO es EN MUNDO, pero el banner vive DENTRO
+    // del RIG (c12:940 rig.add) — su position es LOCAL: convertir con
+    // worldToLocal (sin esto, un rig viajado/girado doblaba el offset y
+    // el panel aparecía desplazado y DE CANTO).
+    const padre = gb.parent;
+    padre.updateWorldMatrix(true, false);
+    gb.position.set(cabeza.x + fwdX * 2,
+      Math.min(2.2, Math.max(0.9, cabeza.y)),
+      cabeza.z + fwdZ * 2);
+    padre.worldToLocal(gb.position);
+    gb.lookAt(cabeza);
   }
 
   /** Fondo FIN1 (copa ES/EN · victoria/derrota) con caché perezosa: los

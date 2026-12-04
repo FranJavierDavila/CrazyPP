@@ -3388,6 +3388,17 @@ export function createFanfareBanner(g) {
     };
     img.src = url;
   };
+  // FASE 210 · FIN6 · PRECARGA de los 4 carteles (2 idiomas × victoria/
+  // derrota — ~413 KB en total): el arte del resultado ya está decodificado
+  // cuando el partido termina y el panel abre CON LA COPA desde el primer
+  // fotograma. Informe del dueño: «tarda un poco en aparecer los botones y
+  // el resultado pero esto debería ser inmediato y salir al mismo tiempo»
+  // — antes el cartel iba por demanda y el PRIMER fin de la sesión pintaba
+  // el respaldo hasta que el WebP llegaba.
+  ensurePoster('es', 'win');
+  ensurePoster('es', 'lose');
+  ensurePoster('en', 'win');
+  ensurePoster('en', 'lose');
 
   /** Cartel y rótulo comunes de los modos fin (fanf/panel): el arte o su
    *  respaldo. FASE 208: SIN chips de marcador/stats — esa información ya

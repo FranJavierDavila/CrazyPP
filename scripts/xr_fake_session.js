@@ -25,16 +25,20 @@
   const NEAR = 0.05, FAR = 40, FOV = 88 * Math.PI / 180;
 
   // ---------- matemática mínima ----------
-  function quatEuler(yaw, pitch, roll) {    // ZXY aprox: yaw(Y), pitch(X)
+  // FASE 210 · FIX del arnés: la fórmula ANTIGUA intercambiaba x/y y no
+  // era unitaria con pitch≠0 (el mando apuntaba deformado y el hover del
+  // banner no se podía reproducir con precisión). Fórmula YXZ EXACTA de
+  // three (Quaternion.setFromEuler 'YXZ', vendor r170): con roll=0,
+  //   q = (sin(pitch)·cos(yaw), cos(pitch)·sin(yaw), −sin(pitch)·sin(yaw),
+  //        cos(pitch)·cos(yaw)) — unitaria siempre.
+  function quatEuler(yaw, pitch) {
     const cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2);
     const cp = Math.cos(pitch / 2), sp = Math.sin(pitch / 2);
-    const cr = Math.cos(roll / 2), sr = Math.sin(roll / 2);
-    // orden YXZ (mirilla): q = qY * qX * qR
     return {
-      x: sy * cp * cr - cy * sp * sr,
-      y: cy * cp * cr + sy * sp * sr,
-      z: cy * cp * sr + sy * sp * cr,
-      w: cy * cp * cr - sy * sp * sr,
+      x: sp * cy,
+      y: cp * sy,
+      z: -sp * sy,
+      w: cp * cy,
     };
   }
   function quatToMat4(q) {                  // column-major (three fromArray)

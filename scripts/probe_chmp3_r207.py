@@ -38,7 +38,8 @@ def sirve():
 
 
 # rastreo del velo dentro del grupo: el RO 69 legítimo es SOLO el panel
-# azul #002180 2.354×1.452 (fase 210); el velo prohibido es 9.5×5.2 · 0x040914
+# estilo casa (canvas 2.22×1.36, fase 212); el velo prohibido es 9.5×5.2 ·
+# 0x040914 y el plano plano #002180 de la 210
 RASTREO_VELO = """(cc) => {
   let veloRO69 = 0, planoGrande = 0, colorVelo = 0, panelRO69 = 0;
   cc.group.traverse((o) => {
@@ -47,14 +48,17 @@ RASTREO_VELO = """(cc) => {
         const p = o.geometry && o.geometry.parameters;
         const hex = o.material && o.material.color
           ? o.material.color.getHex() : -1;
-        if (hex === 0x002180 && p && Math.abs(p.width - 2.354) < 0.01 &&
-            Math.abs(p.height - 1.452) < 0.01) panelRO69++;
+        if (o.material.map && p && Math.abs(p.width - 2.22) < 0.01 &&
+            Math.abs(p.height - 1.36) < 0.01) panelRO69++;
         else veloRO69++;
       }
       const p2 = o.geometry && o.geometry.parameters;
       if (p2 && p2.width === 9.5 && p2.height === 5.2) planoGrande++;
       const m = o.material;
       if (m && m.color && m.color.getHex && m.color.getHex() === 0x040914) {
+        colorVelo++;
+      }
+      if (m && m.color && m.color.getHex && m.color.getHex() === 0x002180) {
         colorVelo++;
       }
     }
@@ -123,7 +127,7 @@ async def main():
             chk(not r1['veilProp'] and r1['veloRO69'] == 0 and
                 r1['planoGrande'] == 0 and r1['colorVelo'] == 0,
                 'la PANTALLA NEGRA (velo 9.5×5.2 · 0x040914) sigue FUERA '
-                '(el RO 69 legítimo es ya el PANEL azul de fase 210)')
+                '(el RO 69 legítimo es ya el PANEL estilo casa de fase 212)')
             chk(r1['n'] >= 2 and r1['hijos'] >= r1['n'],
                 f'los carteles siguen vivos ({r1["n"]} cartas · '
                 f'{r1["hijos"]} hijos en el grupo)')

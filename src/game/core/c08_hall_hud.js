@@ -3313,17 +3313,34 @@ export function createCalibPanel() {
 /* =====================================================================
  *  FANFARRIA DE FIN DE PARTIDO · cartel 3D flotante sobre la red con el
  *  ARTE OFICIAL del juego (v2.26: imágenes ¡HAS GANADO! / ¡HAS PERDIDO!;
- *  v2.27: versión por idioma — castellano e inglés incrustados en base64)
- *  + chip con el marcador final y la revancha. Lluvia de confeti 3D cuando
- *  se gana. Se muestra en todo el estado 'over'. Si la imagen aún no está
- *  decodificada (primer instante) se dibuja un panel de respaldo con el
- *  mismo texto; al cargar se repinta sola.
+ *  v2.27: versión por idioma — castellano e inglés incrustados en base64).
+ *  Lluvia de confeti 3D cuando se gana. Se muestra en todo el estado
+ *  'over'. Si la imagen aún no está decodificada (primer instante) se
+ *  dibuja un panel de respaldo con el mismo texto; al cargar se repinta
+ *  sola.
+ *
+ *  FASE 208 · FIN4 · EL BANNER ES EL PANEL (mockup del dueño sobre la
+ *  captura de la partida real): existían DOS avisos de fin a la vez — el
+ *  banner 3D (copa + chips de marcador/stats) y la página finpartido del
+ *  arco (3 cartelas negras, la central con marcador/monedas/botones).
+ *  El dueño manda UN SOLO sistema: fuera las 3 cartelas y fuera los chips
+ *  («esa información ya la tenemos, y más ampliada, a través del botón de
+ *  estadísticas»); los RECURSOS — monedas/XP y los 3 botones — viven SOBRE
+ *  este lienzo TRANSPARENTE, en la banda libre del cartel (y 660..1024
+ *  medida con alfa), acompañando al recorte. Tres modos:
+ *    'fanf'  · fanfarria pura: sólo el arte (draw)
+ *    'panel' · arte + píldoras de recompensa + 3 botones (drawPanel)
+ *    'stats' · la cartela de estadísticas del dueño pintada por c12
+ *              (_finCartela) SOBRE este lienzo (drawStats)
+ *  Los rects del modo activo viven en `rects` (coordenadas del lienzo
+ *  1024²) y el hover por mando en `hover` — el bucle de rayos de c12 los
+ *  consume (uv de la MALLA del banner) y finBannerClick despacha.
  * ===================================================================== */
 const POSTER_SRC = {
   es: { win: 'assets/externos/poster_es_win.webp', lose: 'assets/externos/poster_es_lose.webp' },
   en: { win: 'assets/externos/poster_en_win.webp', lose: 'assets/externos/poster_en_lose.webp' },
 };
-export function createFanfareBanner() {
+export function createFanfareBanner(g) {
   // v2.44: carteles CUADRADOS (1024x1024) — victoria/derrota (ES) y
   // victory/lost (EN), arte WebP con alfa incrustado por build
   const W = 1024, H = 1024;
@@ -3351,6 +3368,14 @@ export function createFanfareBanner() {
   // se usa el panel de respaldo dibujado en el canvas).
   const posters = {};
   let lastArgs = null;
+  const api = {
+    group, mesh, canvas,
+    mode: 'fanf',          // 'fanf' | 'panel' | 'stats'
+    datos: null,           // _finDatos del partido en pantalla
+    hover: [-1, -1],       // índice de rect apuntado POR MANDO
+    rects: [],             // rects del modo activo (lienzo 1024²)
+    draw, drawPanel, drawStats, repinta, langChanged,
+  };
   const ensurePoster = (lang, key) => {
     if (posters[key + ':' + lang] !== undefined) return;
     const url = (POSTER_SRC[lang] || POSTER_SRC.es)[key] || '';
@@ -3359,13 +3384,26 @@ export function createFanfareBanner() {
     const img = new Image();
     img.onload = () => {
       posters[key + ':' + lang] = img;
-      if (group.visible && lastArgs) draw(...lastArgs);   // repinta si está en pantalla
+      if (group.visible) repinta();           // repinta el modo activo
     };
     img.src = url;
   };
+  // FASE 210 · FIN6 · PRECARGA de los 4 carteles (2 idiomas × victoria/
+  // derrota — ~413 KB en total): el arte del resultado ya está decodificado
+  // cuando el partido termina y el panel abre CON LA COPA desde el primer
+  // fotograma. Informe del dueño: «tarda un poco en aparecer los botones y
+  // el resultado pero esto debería ser inmediato y salir al mismo tiempo»
+  // — antes el cartel iba por demanda y el PRIMER fin de la sesión pintaba
+  // el respaldo hasta que el WebP llegaba.
+  ensurePoster('es', 'win');
+  ensurePoster('es', 'lose');
+  ensurePoster('en', 'win');
+  ensurePoster('en', 'lose');
 
-  function draw(win, pScore, aScore, stats) {
-    lastArgs = [win, pScore, aScore, stats];
+  /** Cartel y rótulo comunes de los modos fin (fanf/panel): el arte o su
+   *  respaldo. FASE 208: SIN chips de marcador/stats — esa información ya
+   *  la tiene la cartela que abre ESTADÍSTICAS (petición del dueño). */
+  function pintaCartel(win) {
     const lang = (typeof TLang === 'function') ? TLang() : 'es';
     const key = win ? 'win' : 'lose';
     ensurePoster(lang, key);
@@ -3389,105 +3427,199 @@ export function createFanfareBanner() {
       ctx.font = '900 128px Outfit, system-ui, sans-serif';
       ctx.fillText(T(win ? 'fanf_win' : 'fanf_lose'), W / 2, H / 2 - 40);
       ctx.shadowBlur = 0;
-      ctx.fillStyle = '#f2f4f6';
-      ctx.font = '800 78px Outfit, system-ui, sans-serif';
-      ctx.fillText(`${pScore} - ${aScore}`, W / 2, H / 2 + 90);
     }
+  }
 
-    // chip inferior con el marcador final y la revancha (legible sobre el arte)
-    const txt = T('fanf_chip', { p: pScore, q: aScore });
-    ctx.font = '800 44px Outfit, system-ui, sans-serif';
-    const tw = ctx.measureText(txt).width;
-    const cw = tw + 56, ch = 72;
-    const cx = W / 2, cy = H - 58;
-    ctx.fillStyle = win ? 'rgba(12,20,34,0.82)' : 'rgba(8,10,16,0.82)';
-    ctx.strokeStyle = win ? 'rgba(255,211,92,0.9)' : 'rgba(255,107,91,0.9)';
-    ctx.lineWidth = 5;
-    roundRectPath(ctx, cx - cw / 2, cy - ch / 2, cw, ch, 36);
-    ctx.fill();
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(txt, cx, cy + 2);
-    ctx.textBaseline = 'alphabetic';
-
-    // r95 · ESTADÍSTICAS DEL DUELO (petición del dueño: «al final de cada
-    // duelo: velocidad máx. de bola, rally más largo, % precisión») — chip
-    // delgado ENCIMA del marcador, mismo lenguaje visual. Con guard: si no
-    // llegan stats (repintados viejos) no se pinta nada.
-    if (stats && (stats.vmax > 0 || stats.rally > 0 || stats.prec > 0)) {
-      const stTxt = T('fanf_stats', {
-        v: (Math.round((stats.vmax || 0) * 10) / 10).toFixed(1),
-        r: stats.rally || 0,
-        p: stats.prec || 0,
-      });
-      ctx.font = '700 34px Outfit, system-ui, sans-serif';
-      const sw = ctx.measureText(stTxt).width;
-      const scw = sw + 48, sch = 56;
-      const scy = cy - ch / 2 - 44;
-      ctx.fillStyle = 'rgba(8,12,20,0.72)';
-      ctx.strokeStyle = win ? 'rgba(232,180,90,0.75)' : 'rgba(150,165,180,0.55)';
-      ctx.lineWidth = 4;
-      roundRectPath(ctx, cx - scw / 2, scy - sch / 2, scw, sch, 28);
+  /** Botón de arte del dueño 512×128 (fEst/fMenu/fSig) + rótulo en la
+   *  ventana libre medida r187 — la MISMA voz de _mjArtBtn (c12) pintada
+   *  en el lienzo del banner. Devuelve el rect (o null si es plano). */
+  function pintaBotonArte(rects, id, x, y, w, h, txt, art, plano) {
+    const hovered = plano ? false : rects.length === api.hover[0] ||
+      rects.length === api.hover[1];
+    const A = (g && g._icoArt) || {};
+    const im = A[hovered ? (art + 'On') : art] || A[art];
+    ctx.save();
+    if (im && im.complete && im.naturalWidth) {
+      ctx.shadowColor = hovered ? 'rgba(255,170,60,0.45)'
+        : 'rgba(47,158,255,0.35)';
+      ctx.shadowBlur = hovered ? 24 : 12;
+      ctx.drawImage(im, x, y, w, h);
+    } else {
+      roundRectPath(ctx, x, y, w, h, Math.min(24, h / 2));
+      ctx.fillStyle = hovered ? 'rgba(255,150,40,0.85)'
+        : 'rgba(23,78,130,0.85)';
       ctx.fill();
-      ctx.stroke();
+    }
+    ctx.restore();
+    if (txt) {
+      // r187 · rótulo en la VENTANA LIBRE MEDIDA del arte 512×128 (icono
+      // hasta x≈0.29 · barra interior hasta x≈0.89), mapeada por el
+      // estirado real; autoajuste con suelo 15 y sangre a cada lado.
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#e9edf2';
-      ctx.fillText(stTxt, cx, scy + 1);
+      const zI = 0.29, zF = 0.89;
+      const xI = x + w * zI, xF = x + w * zF;
+      const sangre = Math.max(8, (xF - xI) * 0.08);
+      const maxw = (xF - xI) - 2 * sangre;
+      let f = Math.round(h * 0.30);
+      ctx.font = `800 ${f}px Outfit, system-ui, sans-serif`;
+      while (f > 15 && ctx.measureText(txt).width > maxw) {
+        f -= 2;
+        ctx.font = `800 ${f}px Outfit, system-ui, sans-serif`;
+      }
+      if (hovered) { ctx.shadowColor = 'rgba(8,12,24,0.9)'; ctx.shadowBlur = 6; }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(txt, (xI + xF) / 2, y + h / 2 + 1);
+      ctx.shadowBlur = 0;
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
+    }
+    if (id && !plano) {
+      rects.push({ x: x - 5, y: y - 3, w: w + 10, h: h + 6, id });
+    }
+  }
 
-      // r97 · MAPA DE CALOR DEL PARTIDO (petición del dueño: «zonas donde
-      // pierdes puntos»): mini-mesa 3×3 a la izquierda del chip de
-      // estadísticas — cada celda se enciende ROJO según los puntos
-      // perdidos en esa zona (corta/media/fondo × izq/centro/der). Con
-      // guard: sólo con ≥3 puntos perdidos (menos no dice nada).
-      if (stats.heat && stats.heat.g) {
-        const hg = stats.heat.g;
-        let tot = 0; for (let i = 0; i < 9; i++) tot += hg[i] | 0;
-        if (tot >= 3) {
-          let maxC = 1; for (let i = 0; i < 9; i++) maxC = Math.max(maxC, hg[i] | 0);
-          const gx = cx - scw / 2 - 88, gy = scy - 26;
-          ctx.fillStyle = 'rgba(8,12,20,0.72)';
-          ctx.strokeStyle = win ? 'rgba(232,180,90,0.55)' : 'rgba(150,165,180,0.45)';
-          ctx.lineWidth = 3;
-          roundRectPath(ctx, gx, gy, 76, 56, 12);
-          ctx.fill();
-          ctx.stroke();
-          for (let r = 0; r < 3; r++) {
-            for (let cI = 0; cI < 3; cI++) {
-              const v = hg[r * 3 + cI] | 0;
-              const alfa = v > 0 ? (0.18 + 0.72 * (v / maxC)) : 0.05;
-              ctx.fillStyle = v > 0
-                ? 'rgba(255,82,70,' + alfa.toFixed(2) + ')'
-                : 'rgba(255,255,255,0.05)';
-              ctx.fillRect(gx + 6 + cI * 22, gy + 6 + r * 16, 20, 14);
-            }
-          }
-          // red (línea superior) + etiqueta corta
-          ctx.fillStyle = 'rgba(255,255,255,0.55)';
-          ctx.fillRect(gx + 4, gy + 3, 68, 2);
-          ctx.font = '600 13px Outfit, system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#93a3b5';
-          ctx.fillText(T('heat_t'), gx + 38, gy + 68);
-          ctx.textBaseline = 'alphabetic';
-        }
+  /** FASE 208 · modo 'fanf': SOLO el arte (la fanfarria respira). */
+  function draw(win, pScore, aScore, stats) {
+    lastArgs = [win, pScore, aScore, stats];
+    api.mode = 'fanf';
+    api.datos = null;
+    api.rects = [];
+    pintaCartel(win);
+    tex.needsUpdate = true;
+  }
+
+  /** FASE 208 · modo 'panel': EL PANEL DEL FIN SOBRE EL RECORTE — arte +
+   *  píldoras de recompensa (monedas · XP) + los 3 botones del dueño, todo
+   *  TRANSPARENTE (sin cartela alguna: se recorta con su alfa sobre la
+   *  sala). mockup MOCKUP_PANEL_PARTIDA.png sin la banda de marcador (esa
+   *  información vive en la cartela de ESTADÍSTICAS). */
+  function drawPanel(datos, hover) {
+    if (hover) api.hover = hover;
+    api.mode = 'panel';
+    api.datos = datos || null;
+    api.rects = [];
+    lastArgs = null;
+    const d = datos || {};
+    pintaCartel(!!d.win);
+    if (!datos) { tex.needsUpdate = true; return; }
+    // ── RECURSOS · píldoras de recompensa: [ico monedas] +N · [ico XP] +N XP
+    const A = (g && g._icoArt) || {};
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 38px Outfit, system-ui, sans-serif';
+    const items = [
+      { ico: A.monedas, txt: `+${d.mon | 0}` },
+      { ico: A.xp, txt: `+${d.xp | 0} XP` },
+    ];
+    const hP = 78, gap = 24, pad = 26, icoS = 54;
+    let totW = -gap;
+    const meds = items.map((it) => {
+      const tw = ctx.measureText(it.txt).width;
+      const w = pad + icoS + 14 + tw + pad;
+      totW += w + gap;
+      return { it, tw, w };
+    });
+    let px = (W - totW) / 2;
+    const py = 702;
+    for (const m of meds) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = 'rgba(12,20,38,0.66)';
+      roundRectPath(ctx, px, py, m.w, hP, hP / 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(232,180,90,0.9)';
+      ctx.lineWidth = 4;
+      roundRectPath(ctx, px, py, m.w, hP, hP / 2);
+      ctx.stroke();
+      if (m.it.ico && m.it.ico.complete && m.it.ico.naturalWidth) {
+        ctx.drawImage(m.it.ico, px + pad, py + (hP - icoS) / 2, icoS, icoS);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(m.it.txt, px + pad + icoS + 14, py + hP / 2 + 2);
+      px += m.w + gap;
+    }
+    // ── RECURSOS · los 3 botones del dueño (fila única baja, mockup):
+    // Estadísticas · Volver Menú · Siguiente Juego (naranja). El invitado
+    // ve el suyo decorativo («esperando al anfitrión»).
+    const yB = 818, hB = 92, wB = 324, junta = 16;
+    const x0 = (W - (3 * wB + 2 * junta)) / 2;
+    const orden = [
+      ['fin:est', T('fin_btn_est'), 'fEst'],
+      ['fin:menu', T('fin_btn_menu'), 'fMenu'],
+      ['fin:sig', T('fin_btn_sig'), 'fSig'],
+    ];
+    for (let i = 0; i < 3; i++) {
+      const [id, txt, art] = orden[i];
+      const xB = x0 + i * (wB + junta);
+      if (id === 'fin:sig' && d.guest) {
+        // autoridad del anfitrión (NETAAA T1): la revancha la dicta él —
+        // SIN rect (decorativo) mientras se espera el mstart
+        pintaBotonArte(api.rects, null, xB, yB, wB, hB, T('fin_espera'),
+          art, true);
+      } else {
+        pintaBotonArte(api.rects, id, xB, yB, wB, hB, txt, art);
       }
     }
-
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
     tex.needsUpdate = true;
+  }
+
+  /** FASE 208 · modo 'stats': la CARTELA DE ESTADÍSTICAS del dueño
+   *  (mockup estadisticas.png) pintada por c12 (_finCartela) SOBRE ESTE
+   *  lienzo — mismo diseño que aprobó el dueño, sin arco ni cartelas
+   *  negras: una tarjeta flotante que se cierra con la pala roja. */
+  function drawStats(datos, hover) {
+    if (hover) api.hover = hover;
+    api.mode = 'stats';
+    api.datos = datos || null;
+    api.rects = [];
+    lastArgs = null;
+    ctx.clearRect(0, 0, W, H);
+    if (datos && g && typeof g._finCartela === 'function') {
+      // el pintor del dueño vive en el juego: le presto ESTE contexto y le
+      // presto el hover del banner (la pala volver responde al apuntado);
+      // _menuMap null → rects en coordenadas de ESTE lienzo
+      const mm0 = g._menuMap, mh0 = g.menuHover;
+      g._menuMap = null;
+      g.menuHover = api.hover;
+      try {
+        g._finCartela(ctx, api.rects, { x: 0, w: W }, H);
+      } finally {
+        g._menuMap = mm0;
+        g.menuHover = mh0;
+      }
+    } else {
+      // respaldo: título de la cartela mientras los datos llegan
+      ctx.fillStyle = 'rgba(6,16,38,0.94)';
+      roundRectPath(ctx, 160, 8, W - 320, H - 16, 34);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(73,144,232,0.85)';
+      ctx.lineWidth = 3;
+      roundRectPath(ctx, 160, 8, W - 320, H - 16, 34);
+      ctx.stroke();
+    }
+    tex.needsUpdate = true;
+  }
+
+  /** Repinta el modo ACTIVO (llegada de arte, hover o idioma nuevo). */
+  function repinta() {
+    if (!group.visible) return;
+    if (api.mode === 'panel') drawPanel(api.datos);
+    else if (api.mode === 'stats') drawStats(api.datos);
+    else if (lastArgs) draw(...lastArgs);
   }
 
   // v2.27: al cambiar el idioma con el cartel en pantalla se repinta en el idioma nuevo
   function langChanged() {
-    if (group.visible && lastArgs) draw(...lastArgs);
+    if (group.visible) repinta();
   }
 
   // canvas expuesto SOLO lectura (diagnóstico/verificación headless)
-  return { group, draw, canvas, langChanged };
+  return api;
 }
 
 /** r115 · RETIRO DEL DUEÑO: el cartel de la REPETICIÓN del mejor

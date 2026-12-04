@@ -1176,9 +1176,12 @@ export const CONFIG_UI_TEMAS = {
           // gemelas _en idénticas por la convención r161): sustituye al
           // medallón pintado, que queda como fallback si el arte no llega.
           // r178 · el banner sube a h 84 (el tamaño de la concha).
+          // r205 · y ahora a h 128 (tamaño NATIVO del arte 300×128 —
+          // informe del dueño: «muy pequeño y casi no se lee»): +52 % de
+          // alto, el rótulo «Volver» gana de 25 a 38 px de fuente.
           // r179 · SIN PALAS DE IDIOMA aquí (dueño: «fuera de todas —
           // sólo quedan las dos banderitas en la cartela principal»).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver' },
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
           recurso: {
             // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
             // bastante más espacio, al menos el doble»): 830×415 →
@@ -1256,9 +1259,10 @@ export const CONFIG_UI_TEMAS = {
           unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
           // r170 · LOS 5 BLOQUES DE LA ESCALERA (arte del dueño en
           // Escalera/: Carrera_<id>_open/_close 2048×256, btn_play(+_on)
@@ -1300,10 +1304,58 @@ export const CONFIG_UI_TEMAS = {
             { id: 'trv3:semana', img: 'Entrena/btn_reto_semanal', x: 744, y: 1162, w: 600, h: 150,
               etiquetaKey: 'semana_t', tx: 150, f: 40 },
           ],
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
+        },
+        // r214 · fase 214 · CARTELA AJUSTES (petición del dueño tras la
+        // fase 213: «la cartela de ajustes no es esa que has puesto, coge
+        // la misma que la del apartado jugar, con el mismo botón de volver
+        // y su tamaño, y sobre esa colocas el arte de los botones»):
+        // EXACTAMENTE el mismo MONTAJE que la cartela Jugar — misma base
+        // de cristal (Main/fondo.png), mismo Volver (btn_volver/_on, d 128
+        // a 44/28) y encima el ARTE DE LOS BOTONES de ajustes.zip: sprite
+        // fondo.png (1234×942, 6 barras con su icono circular a la
+        // izquierda) troceado en 6 botones (Ajustes/btn_*, horneados por
+        // scripts/hornea_ajus_botones.py). Las barras llegan VACÍAS: el
+        // rótulo lo pinta T() (claves cat_* de la rejilla legada, es/en).
+        // El estado SELECCIONADO es la MÁSCARA DORADA del dueño
+        // (mascara.png sobre el disco del icono, hornada en el _on) — el
+        // hover/_on del pintador la muestra sólo en la fila apuntada.
+        // Geometría sobre la rodaja 1472 (el pintador la centra en la C
+        // ensanchada): barras 1240×150 a x 116, filas 170/380/590/800/
+        // 1010/1220 (período 210, la última cierra en 1370). Los ids son
+        // EXACTOS del despachador — cada categoría abre SU página legada.
+        Ajustes: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          tituloKey: 'opts_title',
+          botones: [
+            { id: 'page:optsJuego', img: 'Ajustes/btn_juego',
+              x: 116, y: 170, w: 1240, h: 150,
+              etiquetaKey: 'cat_juego', tx: 73, fFija: 50 },
+            { id: 'page:optsSala', img: 'Ajustes/btn_sala',
+              x: 116, y: 380, w: 1240, h: 150,
+              etiquetaKey: 'cat_sala', tx: 73, fFija: 50 },
+            { id: 'page:optsSonido', img: 'Ajustes/btn_sonido',
+              x: 116, y: 590, w: 1240, h: 150,
+              etiquetaKey: 'cat_sonido', tx: 73, fFija: 50 },
+            { id: 'page:optsVisual', img: 'Ajustes/btn_visual',
+              x: 116, y: 800, w: 1240, h: 150,
+              etiquetaKey: 'cat_visual', tx: 73, fFija: 50 },
+            { id: 'page:optsRendi', img: 'Ajustes/btn_rendi',
+              x: 116, y: 1010, w: 1240, h: 150,
+              etiquetaKey: 'cat_rendi', tx: 73, fFija: 50 },
+            { id: 'page:optsPala', img: 'Ajustes/btn_pala',
+              x: 116, y: 1220, w: 1240, h: 150,
+              etiquetaKey: 'cat_pala', tx: 73, fFija: 50 },
+          ],
+          // mismo Volver de SIEMPRE, mismo tamaño que Jugar (r205: d 128,
+          // nativo del arte 300×128) → la Cartela Principal (page:main).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
         },
       },
     },
@@ -1612,7 +1664,8 @@ export const CONFIG_TORNEOS = {
   caminos: { locura: 5, magia: 5, oeste: 5, estacion_orbital: 5, halloween: 5 },
   etapasPorDefecto: 5,
   portada: 'locura',
-  candados: ['estacion_orbital'],
+  // fase 210: «Mi amigo Zombi» nace BLOQUEADO (petición del dueño)
+  candados: ['estacion_orbital', 'halloween'],
   circuito: {
     niveles: [
       { min: 0, k: 'lvl0' }, { min: 150, k: 'lvl1' }, { min: 400, k: 'lvl2' },

@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from PIL import Image
 
-RAIZ = Path('/home/z/my-project')
+RAIZ = Path(__file__).resolve().parent.parent   # el REPO vivo (antes: fósil — servía 404)
 SAL = RAIZ / 'scripts' / 'probe_out'
 SAL.mkdir(exist_ok=True)
 PUERTO = 3018

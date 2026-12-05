@@ -13672,7 +13672,15 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa_version 29/29 ·
   qa_rendimiento 12/12 · sello fase 229 (golden 3a475ba64ce13c81 ·
   2,790,385 B).
-- PENDIENTE DE DEPLOY: el PAT del dueño (github_pat_11BOXVCTI0…) devuelve
-  401 en la API y «Invalid username or token» en push — rotado/expirado;
-  con el token fresco queda: deploy_pages --push --release --backup +
-  verify_pages_live 3.11.5-MUS1.
+- CIERRE DEPLOY (sesión siguiente, PAT fresco del dueño): el token
+  rotado entra por remote x-access-token (lección §122 confirmada) y
+  GIT_TOKEN en el entorno para deploy_pages; push main d56e18a..c6d8169;
+  build_zip 4 ZIPs v3115-mus1 (COMPLETO 266,6 MB · ligera 129,2 MB ·
+  CLOUDFLARE 266,5 MB · SOLO ~6 KB — integridad zip verificada);
+  deploy_pages --push --release --backup: smoke Playwright prefijo
+  /CrazyPP 205 peticiones verde (0 fallos de red · 0 pageerrors) ·
+  pages → 3152e067f (880 ficheros · 278,8 MB · commit huérfano) ·
+  Release v3.11.5-MUS1 (4 assets) · respaldo anti-rollback main→proyecto
+  al día; verify_pages_live 3.11.5-MUS1 al intento 1: 204 peticiones OK ·
+  0 fallos de red · 0 pageerrors — FASE 229 CERRADA, el conmutador vive
+  clavado a la esquina superior izquierda del salón.

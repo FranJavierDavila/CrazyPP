@@ -24606,7 +24606,17 @@ export class PingPongGame {
     //    mitad (con fantasma idéntico) y los puntos se confrontan CLAIM/ACK.
     //    v2.30: en portada 2D inactiva el árbitro tampoco corre — ni puntos
     //    ni megafonía de fondo.
+    //    v3.10.23-AVT4 · fase 224 · T3-bis (informe del dueño CON CAPTURA:
+    //    «en el hall sigue mirándose la bola de ping pong… la que usamos
+    //    para las partidas»): `active` es presenting || net.online ||
+    //    pp2DPlay — en el VISOR valía true SIEMPRE y el árbitro corría
+    //    dentro del hall: la bola de saque caía por gravedad sin mesa bajo
+    //    ella y quedaba posada en el suelo del salón (en escritorio active
+    //    era falso y por eso nunca se reprodujo aquí). En el hall LOCAL no
+    //    hay partido que arbitrar — la física se congela (la visita ONLINE
+    //    conserva su árbitro: el fantasma y el CLAIM/ACK siguen vivos).
     if (active && !this.calib && !frozen && !netFrozen &&
+        !(this.inHall && !this.net.online) &&
         !(this.net.online && this.net.v2 !== 'ok' && this.net.role === 'guest')) {
       // r130 · FIX AUTO-REINICIO EN ONLINE (bug #5 de la auditoría): el
       // reinicio automático del 'over' (rules.update → startMatch a los 8 s)
@@ -24628,6 +24638,17 @@ export class PingPongGame {
         this.rules._needResync = false;
         try { this.net._sendResync(false); } catch { /* */ }
       }
+    }
+    // v3.10.23-AVT4 · fase 224 · T3-bis · LA RED POR FRAME del contrato
+    // «hall sin pala ni bola»: algo (el pegado del saque en VR, un módulo
+    // tardío, lo que venga) resucitaba la bola tras el reset de enterHall —
+    // la captura del dueño la muestra POSADA en el tatami. Mientras la
+    // estancia viva, bola/estela/sombra vuelven a ocultarse CADA frame
+    // (tres booleanos: coste nulo) y el último que escriba pierde.
+    if (this.inHall) {
+      if (this.ballMesh && this.ballMesh.visible) this.ballMesh.visible = false;
+      if (this.blob && this.blob.visible) this.blob.visible = false;
+      if (this.trailObj && this.trailObj.visible) this.trailObj.visible = false;
     }
     this.processEvents(this.events);
     if (this.net.online) this.net.collectEvents(this.events);

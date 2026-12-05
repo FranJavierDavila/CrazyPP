@@ -1,10 +1,10 @@
 {
-  "version": "3.10.22-AVT4",
-  "fase": 223,
-  "faseNombre": "AVT4e · TRES AJUSTES del dueño: T1 CAMPEONATOS — la cartela se acerca al jugador (grupo z −2.75 → −2.00, la distancia 2.00 m de las panelas del arco) por «poca definición», el punto de lectura del REVERSO volado baja de z local 1.75 a 1.00 (aviso del dueño: la carta quedaba a 0.25 m del rostro; ahora conserva su metro exacto de lectura) y la anisotropía de TODAS las texturas CHMP sube de 4 al máximo del GPU (tope 16) — los carteles del arco dejan de lavarse en ángulo · T2 MI PERFIL — el icono de cabecera de SUPERPODERES DE PALA 56 → 80 y el carrusel muestra TODOS los superpoderes del registro PODERES_PALA (16): los desbloqueados en medallón cian y los cerrados con el candado del arte de campeonatos sobre el icono apagado (mismo lenguaje que las cartas CHMP, velo oscuro + candado 68×88) · T3 HALL — FUERA las 7 bolas doradas flotando en vaivén de museo (c08): el dueño las leía como «la pelota de ping pong con sombra flotando en medio de la nada»; la lista fx.balls queda vacía y el animador intacto",
+  "version": "3.10.23-AVT4",
+  "fase": 224,
+  "faseNombre": "T3-bis · LA BOLA DEL PARTIDO EN EL HALL (2ª parte, informe del dueño con captura: sigue mirándose la bola que usamos para las partidas, marcada en rojo sobre el tatami). Diagnóstico real: la bandera active vale presenting o net online o pp2DPlay, así que EN EL VISOR el árbitro corría DENTRO del hall: la bola de saque caía por gravedad sin mesa bajo ella y quedaba posada en el suelo; en escritorio active era falso y por eso nunca se reprodujo aquí. FIX DOBLE: (1) la física del árbitro se congela en el hall LOCAL (la visita online conserva su árbitro y el fantasma), (2) RED POR FRAME del contrato hall sin pala ni bola: mientras la estancia viva, bola, estela y sombra vuelven a ocultarse cada frame — el último que escriba pierde (el pegado del saque en VR ya no gana el pulso). Verificación: siembra hostil (bola visible con impulso a y 1.5) muerta en 2 s: vis, blob y trail falsos + sin desplazamiento",
   "sdk": "1.6.0",
   "fecha": "2026-12-05",
-  "hub": "v31022-avt4",
+  "hub": "v31023-avt4",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2773835,
-  "golden": "8adcb39d76198032824d21fe18a8bd109bfad0361ac5785d80662b24d98ce91b"
+  "tamano": 2775279,
+  "golden": "04d480dbe2e3aa6fbfd22dfa2a1828ab3ceadf053b14d6b082cfbbc482f25abd"
 }

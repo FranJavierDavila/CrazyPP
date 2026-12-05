@@ -190,6 +190,12 @@ export class PingPongGame {
     this._lastSelect = [0, 0];
     // ESTELA de la bola (v2.18): conmutable desde el menú y persistente
     try { this.showTrail = localStorage.getItem('ppxr_trail_v1') !== '0'; } catch { this.showTrail = true; }
+    // v3.11.2-AVT4 · fase 226 · AVATAR 3D ON/OFF (dueño: «un conmutador
+    // para activarlo / desactivarlo de tal forma que si lo desactivamos
+    // sólo veamos la raqueta y no todo el resto del cuerpo», en Ajustes ›
+    // Visuales). Por defecto ACTIVO (el sistema sigue en pruebas): apagar
+    // oculta cuerpo GLB y procedural y deja la pala-rival intacta.
+    try { this.showAvatar3d = localStorage.getItem('ppxr_avatar3d_v1') !== '0'; } catch { this.showAvatar3d = true; }
     // AVT1 · TELEMETRÍA PRO TRAINING (pp_train_telem): «auto» = sólo en
     // entrenamiento (spec del dueño: entrenamiento ON, partida oculta);
     // «on»/«off» fuerzan. Los datos (km/h · RPM/eje · margen red) se
@@ -7484,6 +7490,7 @@ export class PingPongGame {
       + ' · ' + T('btn_mic', { v: yn(this.audio.voice) })
       + ' · ' + T('btn_amb', { v: yn(this.audio.ambience) });
     const subVisual = T('btn_trail', { v: yn(this.showTrail) })
+      + ' · ' + T('btn_av3d', { v: yn(this.showAvatar3d !== false) })
       + ' · ' + T('btn_hapt', { v: yn(this.hapticsOn) })
       + ' · ' + T('btn_tips', { v: yn(this.showTips) });
     // r157 · subPerfil fuera: la categoría PERFIL Y DATOS se mudó a
@@ -8233,6 +8240,12 @@ export class PingPongGame {
           { id: 'telem', icono: 'partido',
             et: T('btn_telem', { v: this._telemEtiqueta() }),
             check: this.telemMode !== 'off', act: this.telemMode !== 'off' },
+          // v3.11.2-AVT4 · fase 226 · AVATAR 3D del rival: el conmutador
+          // del dueño — apagado, sólo la raqueta (sin cuerpo).
+          { id: 'av3d', icono: 'partido',
+            et: T('btn_av3d', { v: yn(this.showAvatar3d !== false) }),
+            check: this.showAvatar3d !== false,
+            act: this.showAvatar3d !== false },
         );
         break;
       }
@@ -9401,6 +9414,7 @@ export class PingPongGame {
       'fvol-': 'hint_fvol', 'fvol+': 'hint_fvol',
       'mvolset': 'hint_mvolset', 'fvolset': 'hint_fvolset',
       'trail': 'hint_trail', 'tips': 'hint_tips', 'hapt': 'hint_hapt',
+      'av3d': 'hint_av3d',
       'telem': 'hint_telem',
       'pname': 'hint_pname', 'tele': 'hint_tele', 'reset': 'hint_reset',
       'perfAuto': 'hint_perfAuto', 'perfRecal': 'hint_perfRecal',
@@ -10725,6 +10739,20 @@ export class PingPongGame {
         if (this.trailObj) this.trailObj.visible = this.showTrail && !this.inHall;
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.rules.message = T('msg_trail', { v: this.showTrail ? T('yes') : T('no') });
+        this.drawMenu();
+        break;
+      }
+      case 'av3d': {
+        // v3.11.2-AVT4 · fase 226 · AVATAR 3D del rival sí/no (persistente):
+        // apagado = sólo la raqueta; el cuerpo GLB y el procedural se ocultan
+        // en _avatarTick (activoCuerpo) sin tocar la telemetría ni la pala.
+        this.showAvatar3d = this.showAvatar3d === false;
+        try {
+          localStorage.setItem('ppxr_avatar3d_v1', this.showAvatar3d ? '1' : '0');
+        } catch { /* */ }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.rules.message = T('msg_av3d',
+          { v: this.showAvatar3d ? T('yes') : T('no') });
         this.drawMenu();
         break;
       }
@@ -25864,9 +25892,13 @@ export class PingPongGame {
       !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
     // AVT2 · el SKINNED (GLB) sustituye al procedural SOLO cuando ya
     // cargó entero; hasta entonces el rival AVT1 manda byte a byte.
+    // v3.11.2-AVT4 · fase 226 · CONMUTADOR del dueño (Ajustes › Visuales
+    // › Avatar 3D): apagado deja la pala-rival y la telemetría intactas
+    // y oculta SOLO el cuerpo (GLB cargado y procedural de respaldo).
+    const activoCuerpo = activo && this.showAvatar3d !== false;
     const avGlb = this._avatGlb;
-    if (avGlb && avGlb.listo && avGlb.root) avGlb.root.visible = activo;
-    av.group.visible = activo && !(avGlb && avGlb.listo);
+    if (avGlb && avGlb.listo && avGlb.root) avGlb.root.visible = activoCuerpo;
+    av.group.visible = activoCuerpo && !(avGlb && avGlb.listo);
     this.telemPanel.group.visible = activo && this._telemVisible();
     if (!activo) { this._avRootIni = false; return; }
 

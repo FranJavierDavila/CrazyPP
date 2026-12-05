@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrazyPP · Novedades de la serie 3.7</title>
+<style>
+  html, body { margin: 0; }
+  body {
+    background: #0b0e14; color: #e8eaf0;
+    font-family: system-ui, sans-serif;
+    padding: clamp(16px, 5vw, 40px);
+    line-height: 1.5;
+  }
+  .caja { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: clamp(1.5rem, 6vw, 2.1rem); margin: 0 0 8px; }
+  .intro { color: #9aa3b2; font-size: clamp(0.95rem, 4vw, 1.05rem); margin: 0 0 24px; }
+  article {
+    border: 1px solid #2c3546; border-radius: 12px;
+    padding: clamp(14px, 4vw, 20px);
+    margin: 0 0 16px;
+  }
+  h2 { font-size: clamp(1.05rem, 4.5vw, 1.3rem); margin: 0 0 10px; }
+  .tag {
+    display: inline-block; color: #4caf50; font-weight: bold;
+    font-size: 0.85em; letter-spacing: 0.03em;
+    border: 1px solid #2c3546; border-radius: 999px;
+    padding: 2px 10px; margin-right: 8px; white-space: nowrap;
+  }
+  ul { margin: 0; padding-left: 1.2em; }
+  li { margin: 0 0 6px; color: #c7cdd8; font-size: clamp(0.9rem, 3.8vw, 1rem); }
+  li:last-child { margin-bottom: 0; }
+  b { color: #e8eaf0; }
+  .calidad {
+    color: #9aa3b2; font-size: clamp(0.85rem, 3.5vw, 0.95rem);
+    border-left: 3px solid #4caf50; padding-left: 12px; margin: 20px 0;
+  }
+  .acciones { font-size: clamp(0.95rem, 4vw, 1.05rem); }
+  a { color: #4caf50; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+<meta property="og:type" content="website"><meta property="og:url" content="https://crazypp-avt2-gs0b.zai-ai.site/novedades.html"><meta property="og:title" content="CrazyPP · Novedades de la serie 3.7"><meta property="og:image" content="https://crazypp-avt2-gs0b.zai-ai.site/.__zcode/logo.png?v=3"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="512"><meta property="og:image:height" content="512"><meta property="og:image:alt" content="ZCode"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://crazypp-avt2-gs0b.zai-ai.site/.__zcode/og.png?v=3"><meta name="twitter:image:alt" content="ZCode"></head>
+<body>
+<main class="caja">
+  <h1>Novedades · serie 3.10</h1>
+  <p class="intro">Seis hitos seguidos de mejora: física de verdad, game feel
+     de competición, multijugador fiable, un reto nuevo cada día, la gran
+     unificación con pantalla de fin de partida y el bloque de sensación
+     (cuello, spin, sombra y sonido). Todo verificado con la batería completa
+     antes de cada despliegue.</p>
+
+  <article>
+    <h2><span class="tag">3.10.0-AVT2</span> El rival cobra vida: cuerpo GLB real · IK sobre huesos reales</h2>
+    <ul>
+      <li><b>Avatar skinned de verdad:</b> el rival deja de ser geometría
+          procedural y pasa a ser un personaje 3D completo (GLB con rig
+          Mixamo) cargado en escala 1:1 detrás de la mesa, con la base
+          desvanecida en el corte del muslo y un margen de 25 cm garantizado
+          tras el borde — jamás invade el tablero.</li>
+      <li><b>IK analítica sobre los huesos REALES:</b> el hombro, el codo y
+          la muñeca del personaje (mixamorig) se resuelven con la ley de los
+          cosenos, sin iteraciones y sin crear un solo objeto por fotograma.
+          El codo cambia de polo según el golpe (pegado y bajo en derecha,
+          abierto y alto en revés), la columna reparte el giro entre sus
+          tres vértebras y la cabeza sigue la bola con ~85 ms de retardo
+          natural.</li>
+      <li><b>Biomecánica orgánica:</b> la cadera anticipa el tiro y da medio
+          paso atrás si el objetivo se aleja mucho, guardia viva con
+          respiración entre puntos, brazo libre en equilibrio, pronación de
+          antebrazo según drive/smash/push/block y mirada amortiguada. En
+          online el cuerpo toma la altura real del casco del rival.</li>
+      <li><b>Identidades y zurdos:</b> los colores del campeonato tiñen el
+          jersey del personaje (CLOWN, WIZARD, FORAJIDO, ZOMBIE) y el
+          WIZARD juega con la mano IZQUIERDA — el personaje cambia de
+          cadena dominante.</li>
+      <li><b>Autocuración:</b> si el modelo GLB no llega, el rival
+          procedural de la 3.9.0 sigue en escena sin un solo error visible
+          (la física queda byte a byte intacta, como siempre).</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.9.0-AVT1</span> El rival tiene cuerpo · telemetría del golpe</h2>
+    <ul>
+      <li><b>Avatar deportivo 1:1:</b> un atleta de medio cuerpo (con la
+          base desvanecida y corte diagonal) sostiene la pala del rival en
+          partidas contra la IA y en online — hombros a 1,35 m reales junto
+          a la mesa, visera deportiva que refleja la sala y badge en el
+          pecho con los colores de su identidad (CLOWN, WIZARD, FORAJIDO,
+          ZOMBIE o el azul/rojo clásico del jugador).</li>
+      <li><b>Brazo de dos huesos, cero truismos:</b> el hombro, el codo y
+          la muñeca se resuelven con la ley de los cosenos — sin iteraciones
+          y sin crear un solo objeto por fotograma. En derecha el codo se
+          pega al cuerpo y baja; en el revés se abre y sube. El torso
+          prepara el giro antes del golpe y la cabeza sigue la bola con
+          ~85 ms de retardo natural.</li>
+      <li><b>Telemetría Pro Training:</b> cada golpe tuyo deja un arco de
+          luz y un panel junto a la red con velocidad en km/h, RPM con su
+          eje/efecto (topspin · backspin · lateral · liso) y el margen con
+          que pasaste sobre la red, en centímetros. En entrenamiento se
+          activa solo; en partidas queda oculto (AJUSTES › VISUALES ›
+          Telemetría: AUTO / SÍ / NO).</li>
+      <li><b>Nada cambia en la física:</b> el avatar y la telemetría son
+          puramente visuales — colisionadores, saque, arbitraje y goldens
+          byte a byte intactos.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.10-CANTO1</span> Canto 1:1 · lo que ves es lo que hay</h2>
+    <ul>
+      <li><b>Adiós al halo invisible en peloteo:</b> el colisionador de tu
+          pala coincide ahora exactamente con su perímetro visible — una
+          bola que pasa 1,5 cm fuera del borde pasa limpia; antes el juego
+          añadía hasta 5 cm de borde fantasma en cuanto acelerabas.</li>
+      <li><b>El canto real cuenta:</b> rozando el borde la bola impacta
+          exactamente en el canto visible (golpe sordo, menos restitución)
+          — el rim crible de la mesa real, sin superficie invisible.</li>
+      <li><b>Super Pala intacta:</b> el poder sigue ampliando tu superficie
+          de contacto mientras dura (y el GIGANTE de Duelos Locos también);
+          al apagarse, la pala vuelve a ser estrictamente lo que ves.</li>
+      <li><b>Saque asistido igual:</b> los márgenes del vuelo de saque y la
+          gracia del borde no cambian — y la IA conserva su juego de
+          siempre.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.9-BLOC1</span> Sensación de juego · cuello, spin, sombra y sonido</h2>
+    <ul>
+      <li><b>El cuello de la pala ya no da empujones:</b> si la bola llega
+          suave a la zona central del mango, se frena deslizando (sin
+          rebote, sin saltos hacia arriba, sin tiros guiados) — y con un
+          golpe vivo sigue respondiendo como siempre.</li>
+      <li><b>Lectura del efecto en vuelo:</b> con giros muy rápidos (más de
+          22 rad/s) la bola luce un aro fino alineado con su eje real de
+          giro — ves si lleva lift, corte o lateral aunque la textura
+          supere el muestreo del visor.</li>
+      <li><b>Sombra de contacto sobre la mesa:</b> la mancha bajo la bola se
+          cierra, gana presencia y afila su borde al acercarse al tablero —
+          referencia exacta del instante del bote para el timing.</li>
+      <li><b>Mesa que suena a mesa:</b> el bote en el centro suena más grave
+          y pleno y hacia bordes/esquinas gana brillo; la red distingue el
+          roce suave del golpe seco, y los swings rápidos llevan un soplido
+          de aire (swish) cuando no golpean la bola.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.8-UNIF1</span> La gran unificación · tres rondas en una</h2>
+    <ul>
+      <li><b>Saque arreglado en el visor:</b> la bola ya no se queda pegada a
+          la mano ni cae muerta al suelo — era un «golpe fantasma» en el
+          barrido calibrado de la pala (una línea) y el saque vuelve a
+          funcionar como antes de la pala nueva.</li>
+      <li><b>Pantalla de FIN de partida nueva:</b> copa brillante o rota según
+          ganes o pierdas, marcador grande con vuestros avatares, monedas y
+          XP del partido, tres botones a todo lo ancho y una cartela de
+          estadísticas con mapa de calor de impactos, fichas con bandera y
+          velocidad máxima.</li>
+      <li><b>Estadísticas sin prisa:</b> la revancha automática se congela
+          mientras miras el panel — y en online el invitado cobra sus
+          monedas y XP como el anfitrión.</li>
+      <li><b>Todo junto:</b> el Reto del Día, el hotfix del saque y la
+          pantalla de fin de partida conviven en esta versión única, con la
+          física de pala v3.7.6 intacta y la batería completa en verde.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.7-DESA1</span> El Reto del Día · modo nuevo</h2>
+    <ul>
+      <li><b>Un duelo nuevo cada día, igual para todo el mundo:</b> rival,
+          formato y situación rotan con la fecha — el mismo desafío para
+          todos los jugadores del planeta.</li>
+      <li><b>Seis formatos de partido:</b> del Clásico a 11 al Maratón a 21,
+          pasando por el Sprint a 5, el Deuce de 3, el Saque único y la
+          Muerte súbita a 7.</li>
+      <li><b>Rivales con carácter:</b> 12 rivales del día con su estilo
+          (atacante, chopero, veterano…) y su nivel — y alguna situación con
+          el marcador en contra que obliga a remontar.</li>
+      <li><b>Racha de días:</b> cada reto completado encadena la racha y sube
+          el premio (hasta 70 monedas + XP al día). Fallar no la rompe: se
+          puede reintentar hasta conseguirlo.</li>
+      <li><b>Su propia página:</b> en JUGAR, con el calendario de la semana y
+          tu racha siempre a la vista.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.2-NETAAA</span> Multijugador fiable y sin lag</h2>
+    <ul>
+      <li><b>El anfitrión manda:</b> los puntos se dictan desde su máquina y
+          el invitado se resincroniza al instante — adiós a las disputas de
+          puntos y a las bolas que desaparecían en pleno intercambio.</li>
+      <li><b>Menos lag aunque la red apriete:</b> poses limitadas a 30 Hz y
+          búfer de redes con extrapolación acotada (60 ms) — la respuesta del
+          rival se mantiene estable en túnel.</li>
+      <li><b>Paquetes viejos descartados:</b> cada paquete lleva número de
+          secuencia; nada se teletransporta hacia atrás ni resucita.</li>
+      <li><b>Saque siempre visible:</b> la bola del rival se ancla a su pala
+          hasta el golpeo.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.1-FEEL2</span> Game feel competitivo</h2>
+    <ul>
+      <li><b>Remates limpios:</b> la pala ya no atraviesa la bola — el
+          despegue tras el impacto es instantáneo, sin solapamiento.</li>
+      <li><b>Respuesta 1:1 en Quest 3:</b> la pala se adelanta 5 ms usando el
+          filtro Kalman (sin tocar la medida real) — lo que ves es lo que
+          golpea.</li>
+      <li><b>El golpeo se oye:</b> punto dulce suena abierto y limpio; el
+          canto, sordo y hueco; y los remates potentes añaden el «crack» de
+          la esponja llegando a la madera.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.0-FIS2</span> Física real (ITTF verificada)</h2>
+    <ul>
+      <li><b>Goma que comprime:</b> la esponja se hunde en los impactos
+          potentes (bottoming-out) y devuelve la bola con consecuencia.</li>
+      <li><b>Efecto de verdad:</b> el spin influye en el vuelo y en el bote —
+          el topspin muerde la mesa y el corte frena de golpe.</li>
+      <li><b>Lo sientes en la mano:</b> vibración según el punto de impacto —
+          el canto avisa más larga y suave que el centro.</li>
+      <li><b>Ayuda suave al apuntar</b> para que la nueva física no castigue
+          la muñeca humana.</li>
+    </ul>
+  </article>
+
+  <p class="calidad">Cada versión pasa la batería completa antes de salir:
+     ITTF 8/8 (caída libre y bote en mesa intactos), QA 31/31, rendimiento
+     16/16 y multijugador 206/0.</p>
+
+  <p class="acciones">
+    <a href="game.html">← Volver al juego</a> ·
+    <a href="actualizar.html">¿El juego se quedó en una versión vieja? Forzar actualización</a>
+  </p>
+</main>
+<script src="/.__zcode/zcode-site.js" defer data-brand="zai"></script></body>
+</html>

@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.4-AVT4, fase 228 · T1 · RESP_TUNE: la respuesta de contacto del motor como datos (red cinta y cuerpo, suelo en dos regímenes, canto de mesa, sala, esponja no lineal, rampa de asistencia, captura de reposo y relojes anti doble-golpe suben a un bloque nombrado con origen, vivo en window.__ppDebug.respTune) — extensión de la directiva «todo data-driven» de BOTE_TUNE r56; valores IDÉNTICOS (golden de física 12/12 y c05 17/17 sin una desviación). T2 · duplicados muertos fuera: el fallback -1.6 del centro de mesa en c06 (DIMS.tableCenterZ estático siempre existe) y las medidas sueltas del clamp del avatar (D=0.1303 y hHalf=0.05 a constantes nombradas con origen documentado c01/PADDLE_GEOM; halfT pasa a CCD_TUNE.bladeHalfT). Tras la auditoría data-driven del 5-12-2026: física inline 40-45% → ~25%; IA (~110 literales) y presentación 2D quedan para fases siguientes.; sello actualizado
-# por bump_version.py desde 3.11.3-AVT4)
-d776b2f80bd515f08277455477bff48c7aa18648adc997d0a517e38ccac4b358
+# SHA256 del game.html que produjo esta división (3.11.5-MUS1, fase 229 · MUS1: CONMUTADOR DE MUSICA EN PARTIDA — PLACA FIJA DEL SALON (esquina superior izquierda, nunca del casco); sello actualizado
+# por bump_version.py desde 3.11.4-AVT4)
+3a475ba64ce13c81b1a6d2f8d1e1f7e2d57a19af6dcad69bbe43916f7f353b06

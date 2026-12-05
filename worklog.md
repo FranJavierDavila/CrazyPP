@@ -13626,3 +13626,53 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   cierre) y backup main→proyecto; la Release queda INTACTA con sus 4
   assets canónicos. PRODUCCIÓN = MAPA1 (gate NUEVO SET + calor en
   puntitos + botón Detalle + mapa de calor real de la mesa).
+
+## §123 · MUS1 · v3.11.5-MUS1 · fase 229 · EL CONMUTADOR DE MÚSICA DEJA DE SER HUD DE CÁMARA: PLACA FIJA DEL SALÓN
+
+- PETICIÓN DEL DUEÑO (sobre la fase 227 AVT4i): «He creado un conmutador
+  de música en las partidas, pero por error está vinculado al movimiento
+  del casco y es erróneo ya que debe estar en una esquina superior
+  izquierda del escenario del hall fijo siempre. Colocar en esa posición.»
+- DIAGNÓSTICO: la placa nacía `this.camera.add(mesh)` a (−0,52, 0,30,
+  −0,85) con depthTest OFF y renderOrder 999 — HUD pegado al casco: gira
+  y se desplaza con la cabeza.
+- CORRECCIÓN (sólo c12, función _musPartidaCrea y su rayo): la placa es
+  HIJA DE LA ESCENA (this.scene.add) — coordenadas de MUNDO de la esquina
+  superior IZQUIERDA de la sala de partida: x −2,97 (7 cm dentro de la
+  pared izquierda −3,05, delante de la banda ámbar de 2,1 m), y 2,38
+  (bajo el techo 2,85), z −4,30 (hacia el frente −5,55), rotY ½π (normal
+  +X, cara al salón) y 0,44 m de lado ≈ el tamaño angular del HUD de
+  7,5 cm a 0,80 m visto desde el spawn. FIJA SIEMPRE: sin anclaje de
+  cámara, depthTest normal (ocultación real), sin renderOrder.
+- INTERACCIÓN ADAPTADA A LA DISTANCIA (~5,3 m del spawn): _musPartidaRay
+  far 2,0 → 12 m; escritorio pointerdown con radio angular REAL
+  (½·escala del mesh, antes 0,05 m hard-coded). Arte horneado 2 estados,
+  guardias de partida viva, liberación del mute al salir y fin:sig —
+  INTACTOS (nada cambia de comportamiento).
+- HALLAZGO DE SONDA (para futuros arneses): los targetRay de three.js
+  tienen matrixAutoUpdate = false — la pose la escribe XR en .matrix y
+  .position/.quaternion NO alimentan el matrixWorld; en headless la pose
+  se compone con ray.matrix.compose(pos, quat, uno).
+- HISTORIA DEL SELLO: la primera pasadaselló como v3.11.4-MUS1 fase 228
+  EN PARALELO con la sesión DATA1 (d56e18a · v3.11.4-AVT4 · fase 228 ·
+  RESP_TUNE) — colisión de número de fase detectada al sincronizar;
+  cherry-pick sobre d56e18a (c12 auto-fusionado: mi bloque UI + su
+  RESP_TUNE físico en regiones distintas; sellos al lado DATA1) y
+  RE-SELLO v3.11.5-MUS1 fase 229 desde el árbol fusionado.
+- SONDA NUEVA probe_mus1_r228.py 20/20 PASS (hija del mundo, pose fija
+  exacta, depthTest normal, visible sólo en partida viva, cuadrante
+  superior-izquierdo desde el spawn (sy 0,20 · sx <0,45), distancia
+  5,28 m, FIJA al mover/rotar casco+rig (matriz idéntica a ±2 mm),
+  rayo VR a 5,3 m acierta y consume, far 12, mute+arte+mensaje,
+  segundo pulso apaga, rayo a la mesa no consume, pointerdown sintético
+  mismo-tick conmuta y el lejano no, al salir oculta y LIBERA,
+  captura probe_out/mus1_escena.png, 0 pageerrors).
+- BATERÍA VERDE (sobre el árbol fusionado con RESP_TUNE): fin_maquina
+  PASS · fin7 PASS · MJ1 PASS · xr_fake PASS · física 12/0 · ITTF 8/8 ·
+  c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa_version 29/29 ·
+  qa_rendimiento 12/12 · sello fase 229 (golden 3a475ba64ce13c81 ·
+  2,790,385 B).
+- PENDIENTE DE DEPLOY: el PAT del dueño (github_pat_11BOXVCTI0…) devuelve
+  401 en la API y «Invalid username or token» en push — rotado/expirado;
+  con el token fresco queda: deploy_pages --push --release --backup +
+  verify_pages_live 3.11.5-MUS1.

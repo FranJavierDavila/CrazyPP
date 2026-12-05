@@ -898,8 +898,10 @@ export class PingPongGame {
     this.telemPanel = createTelemPanel();
     this.rig.add(this.telemPanel.group);
 
-    // v3.11.3-AVT4 · fase 227 · CONMUTADOR de música en partida (HUD de
-    // cámara, esquina superior) — creación al arrancar, visible por tick.
+    // v3.11.4-MUS1 · fase 228 · CONMUTADOR de música en partida (placa
+    // FIJA del salón en la esquina superior izquierda — corrección del
+    // dueño: NO va anclada al casco) — creación al arrancar, visible por
+    // tick. Heredera del HUD de cámara de la fase 227.
     this._musPartidaCrea();
 
     this.demoPaddleMesh = makePaddleVisual(paddleModel, 'center');
@@ -12547,9 +12549,18 @@ export class PingPongGame {
    *  durante una partida… colócalo en una esquina superior… el ámbito
    *  de influencia sólo afecta a la partida: una vez se sale de ella
    *  vuelve a su estado previo» — un mute del aire de la estancia.
-   *  · HUD DE CÁMARA: placa circular hija de la cámara (esquina superior
-   *    izquierda, ~7,5 cm a 0,80 m), depthTest OFF y renderOrder alto —
-   *    se ve en VR y en escritorio y ni pala ni mesa la tapan.
+   *  · PLACA FIJA DEL SALÓN (r228 · corrección del dueño: «por error está
+   *    vinculado al movimiento del casco... debe estar en una esquina
+   *    superior izquierda del escenario del hall fijo siempre»): la placa
+   *    YA NO es hija de la cámara — cuelga del MUNDO en la esquina superior
+   *    IZQUIERDA de la sala de partida: pared izquierda (x −3,05) hacia el
+   *    frente (z −4,30), en alto (centro 2,38 m — sobre la banda ámbar de
+   *    2,1 m, bajo el techo 2,85), normal +X como la pared y 0,44 m de
+   *    lado (≈ el mismo tamaño angular que el HUD de 7,5 cm a 0,80 m
+   *    cuando el jugador mira desde el spawn). Fija SIEMPRE: no gira ni
+   *    se desplaza con la cabeza; depthTest normal, sin renderOrder.
+   *    Desde el spawn (0,0,0 mirando a −Z) queda a ~5,3 m: arriba a la
+   *    izquierda del escenario, visible y apuntable durante el rally.
    *  · ARTE HORNEADO en 2 estados (sounding / mute) al nacer: conmutar
    *    sólo intercambia la textura (cero allocations por clic).
    *  · SÓLO EN PARTIDA VIVA: mismas guardias que el avatar del rival
@@ -12598,13 +12609,17 @@ export class PingPongGame {
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1),
         new THREE.MeshBasicMaterial({
-          map: hornea(false), transparent: true, depthTest: false,
+          map: hornea(false), transparent: true,
         }));
-      mesh.scale.set(0.075, 0.075, 1);
-      mesh.position.set(-0.52, 0.30, -0.85);   // esquina superior izquierda
-      mesh.renderOrder = 999;
+      // r228 · FIJA DEL SALÓN: pared izquierda, alto, hacia el frente —
+      // coordenadas de MUNDO (DIMS.roomHalfX 3,05 · roomFrontZ −5,55 ·
+      // roomHeight 2,85): x −2,97 (7 cm dentro de la pared, delante de la
+      // banda ámbar), y 2,38, z −4,30 · rotY ½π (normal +X, cara al salón).
+      mesh.scale.set(0.44, 0.44, 1);
+      mesh.position.set(-2.97, 2.38, -4.30);
+      mesh.rotation.y = Math.PI / 2;
       mesh.visible = false;
-      this.camera.add(mesh);
+      this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
       this._musPartida.mesh = mesh;
       this._musPartida.texOn = mesh.material.map;
       this._musPartida.texOff = hornea(true);
@@ -12625,7 +12640,8 @@ export class PingPongGame {
           if (v.z >= 1) return;
           const cx = (v.x * 0.5 + 0.5) * r.width + r.left;
           const cy = (-v.y * 0.5 + 0.5) * r.height + r.top;
-          const rPx = Math.max(22, (0.05 / Math.max(0.2, d)) *
+          const rPx = Math.max(22, ((mp.mesh.scale.x * 0.5) /
+            Math.max(0.2, d)) *
             (r.height / (2 * Math.tan(((this.camera.fov || 60) * Math.PI / 180) / 2))));
           const dx = ev.clientX - cx;
           const dy = ev.clientY - cy;
@@ -12657,7 +12673,8 @@ export class PingPongGame {
   }
 
   /** ¿el mando i apunta al conmutador en partida? Raycaster propio (no
-   *  pisa el far del menú); la placa vive PEGADA A LA CÁMARA. */
+   *  pisa el far del menú); la placa cuelga FIJA del salón (pared izq.,
+   *  ~5,3 m del spawn — el far llega de sobra). */
   _musPartidaRay(i) {
     const mp = this._musPartida;
     if (!mp || !mp.listo || !mp.mesh.visible) return false;
@@ -12667,7 +12684,7 @@ export class PingPongGame {
     ray.getWorldPosition(muGrip);
     ray.getWorldQuaternion(muQ);
     muDir.set(0, 0, -1).applyQuaternion(muQ);
-    this._musPRay.far = 2.0;
+    this._musPRay.far = 12;   // r228: placa fija a ~5,3 m (antes HUD a 0,85 m)
     this._musPRay.set(muGrip, muDir);
     return !!this._musPRay.intersectObject(mp.mesh, false)[0];
   }

@@ -1,0 +1,4 @@
+{
+  "type": "module",
+  "_comentario": "Marcador ESM para los arneses Node (test_avt2/test_mocap). El navegador lo ignora: los módulos se cargan como ES modules nativos."
+}

@@ -11,10 +11,27 @@
   "orientation": "landscape",
   "background_color": "#050810",
   "theme_color": "#0b2050",
-  "categories": ["games", "sports"],
+  "categories": [
+    "games",
+    "sports"
+  ],
   "icons": [
-    { "src": "logo-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "logo-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "logo-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
-  ]
+    {
+      "src": "logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "logo-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "version": "3.11.0"
 }

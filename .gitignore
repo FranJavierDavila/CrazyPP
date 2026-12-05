@@ -7,6 +7,9 @@ download/avt2-fase201.bundle.part-*
 .env
 .secrets/
 db/
+tool-results/
+.avt2-push/
+.tmp-avt2-wt/
 download/avt2-fase201.bundle
 download/avt2-fase201.bundle.part-*
 download/

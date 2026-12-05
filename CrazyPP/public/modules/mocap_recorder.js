@@ -1,10 +1,13 @@
-/* MOD90 · MOCAP RECORDER · fase 203 · BLOQUE B — grabador de mocap IN-VR
+/* MOD90 · MOCAP RECORDER · fase 204 · BLOQUE B — grabador de mocap IN-VR
  * =====================================================================
  * Módulo AISLADO del dueño: SOLO se activa cuando la URL contiene
- * ?mocap=1 (en partida normal install() devuelve un stub MUerto sin
- * allocations, sin listeners, sin UI y sin tocar la física c04/c05).
+ * ?mocap=1 (modo LIBRE con lanzabolas) o ?mocap=match (modo PARTIDO:
+ * grabación PASIVA en partido real contra la IA). Sin parámetro mocap=*
+ * install() devuelve un stub MUerto sin allocations, sin listeners, sin
+ * UI y sin tocar la física c04/c05.
  *
- * Taxonomía FIJA de 14 categorías (IDs y tomas objetivo literales):
+ * Taxonomía FIJA de 16 categorías (fase 204: +2 reacciones entre puntos;
+ * IDs y tomas objetivo literales):
  *   1  idle_ready      · 1 toma continua 4.0 s (sin lanzabolas, manual)
  *   2  fh_push_soft    · 1 toma  · derecha suave corta
  *   3  fh_drive_med    · 2 tomas · derecha peloteo medio
@@ -19,6 +22,10 @@
  *   12 def_bh_back     · 1 toma  · bola profunda de revés
  *   13 serve_fh        · 1 toma manual 2.0 s · saque de derecha (manual)
  *   14 serve_bh        · 1 toma manual 2.0 s · saque de revés (manual)
+ *   15 react_win       · 1 toma manual 2.0 s · gesto corto al GANAR punto
+ *                        (nueva fase 204, sin lanzabolas)
+ *   16 react_miss      · 1 toma manual 2.0 s · gesto corto al FALLAR punto
+ *                        (nueva fase 204, sin lanzabolas)
  *
  * Sistema de coordenadas NORMALIZADO (espacio local de la mesa):
  *   origen = (tableCenterX, tableTopY, tableCenterZ) · +Y arriba ·
@@ -40,19 +47,36 @@
  * shotSpeedMs, frames }.
  *
  * Controles en el MANDO DE LA MANO LIBRE (sin soltar la pala):
- *   · Gatillo (trigger)   → armar/pausar lanzabolas · en idle_ready/
- *                           serve_* inicia la toma manual (cuenta atrás
- *                           de 3 pitidos y graba la duración fija).
+ *   · Gatillo (trigger)   → armar/pausar lanzabolas · en idle_ready,
+ *                           serve_* y react_* inicia la toma manual (cuenta
+ *                           atrás de 3 pitidos y graba la duración fija).
  *   · A/X (botón 4)       → siguiente categoría (el stick izq/der
- *                           también navega las 14).
+ *                           también navega las 16).
  *   · B/Y (botón 5)       → borrar la última toma de la categoría activa
  *                           (pitido grave de borrado).
  *   · Squeeze 1 s + botón HTML de respaldo → exportar mocap_library.json
  *                           (POST /__mocap_save y, si no hay endpoint,
  *                           descarga directa en el visor).
  * Panel 3D flotante (canvas texture ligera, 4 Hz de refresco): categoría
- * actual «3/14 · fh_drive_med» · tomas «1/2» · estado ARMADO/LANZABOLAS/
+ * actual «3/16 · fh_drive_med» · tomas «1/2» · estado ARMADO/LANZABOLAS/
  * GRABANDO · total de clips · leyenda de botones.
+ *
+ * FASE 204 · BLOQUE 3 · NUEVO:
+ *   · ANALÓGICOS del mando libre por frame (60 Hz, 2 decimales):
+ *     offGrip y offTrigger ∈ [0..1] en CADA frame de TODOS los clips;
+ *   · tToss en los clips serve_fh/serve_bh: instante en que offTrigger u
+ *     offGrip cae por debajo de 0.35 tras haber estado ≥ 0.65 (fallback:
+ *     el pico de velocidad ascendente de la mano libre);
+ *   · MODO ?mocap=match (PARTIDO REAL PASIVO): juega un partido normal
+ *     contra la IA mientras el grabador captura en segundo plano (ring
+ *     0.60 s + 0.65 s de follow-through tras CADA impacto real del
+ *     jugador sobre la bola del PARTIDO — evento «paddle» del c05);
+ *     FILTRO AUTOMÁTICO de calidad: el clip sólo se guarda si la bola
+ *     BOTA VÁLIDA en la mitad rival (los fallos a la red/out se
+ *     descartan solos); AUTO-CLASIFICACIÓN por datos de c04 (lado fh/bh,
+ *     shotSpeedMs, altura de impacto y profundidad red/fondo) en las
+ *     11 categorías de golpeo; HUD discreto «MoCap Match: X/16» y la
+ *     MISMA exportación dual del modo libre.
  * ===================================================================== */
 import * as THREE from 'three';
 
@@ -99,7 +123,40 @@ export const MOCAP_CATEGORIAS = [
     desc: 'saque de derecha (toma manual)' },
   { id: 'serve_bh', tomas: 1, manual: true, dur: 2.0, bola: false,
     desc: 'saque de revés (toma manual)' },
+  { id: 'react_win', tomas: 1, manual: true, dur: 2.0, bola: false,
+    desc: 'gesto corto al GANAR punto (fase 204)' },
+  { id: 'react_miss', tomas: 1, manual: true, dur: 2.0, bola: false,
+    desc: 'gesto corto al FALLAR punto (fase 204)' },
 ];
+
+/* ===================================================================
+ * fase 204 · BLOQUE 3.3 · AUTO-CLASIFICACIÓN (función PURA — test_mocap
+ * la importa y verifica sin XR). Mapa del dueño por datos de c04:
+ *   · lado: fh/bh respecto a la lateralidad (anatómico: para un diestro
+ *     que mira a la mesa, la derecha = +X del mundo); meta.ladoX =
+ *     impactoX − cabezaX (el HMD ancla el cuerpo del jugador);
+ *   · vel: shotSpeedMs de la bola tras el impacto (bandas calibradas de
+ *     las categorías: soft < 3.0 · med 3.0–5.5 · fast ≥ 5.5 m/s);
+ *   · altura de impacto sobre el tabla (alta ≥ 0.25 m → smash);
+ *   · profundidad red→fondo (profFrac 0..1: corta < 0.45 · profunda
+ *     > 0.80) — la ZANCADA (lunge) manda para bola corta y baja y la
+ *     DEFENSA para bola profunda lenta, con prioridad sobre las bandas
+ *     de velocidad.
+ * =================================================================== */
+export function autoClasificarImpacto(meta, domHanded = 'right') {
+  const ladoFh = domHanded === 'right' ? 1 : -1;
+  const esFH = (meta.ladoX || 0) * ladoFh > 0;
+  const vel = meta.vel || 0;
+  const alt = meta.alturaM || 0;
+  const prof = meta.profFrac || 0;
+  const pref = esFH ? 'fh' : 'bh';
+  if (esFH && alt >= 0.25 && vel >= 4.5) return 'fh_smash_high';
+  if (prof < 0.45 && alt < 0.12) return `short_${pref}_lunge`;
+  if (prof > 0.80 && vel < 4.0) return `def_${pref}_back`;
+  if (vel >= 5.5) return esFH ? 'fh_topspin_fast' : 'bh_flick_fast';
+  if (vel >= 3.0) return esFH ? 'fh_drive_med' : 'bh_drive_med';
+  return esFH ? 'fh_push_soft' : 'bh_block_soft';
+}
 
 /* ===================================================================
  * UTILIDADES PURAS (test_mocap las importa y verifica sin XR)
@@ -144,6 +201,8 @@ export function espejoClip180(clip) {
     head: espejaVec7(f.head),
     dom: espejaVec7(f.dom),
     off: espejaVec7(f.off),
+    offGrip: +(f.offGrip ?? 0).toFixed(2),
+    offTrigger: +(f.offTrigger ?? 0).toFixed(2),
   }));
   const ip = clip.impactPos;
   const iv = clip.impactVel;
@@ -175,6 +234,9 @@ export function recortarClip(ring, post, tImpact,
     head: Array.from(f.head),
     dom: Array.from(f.dom),
     off: Array.from(f.off),
+    // fase 204 · BLOQUE 3.1 · analógicos del mando libre (2 decimales)
+    offGrip: +(f.offGrip ?? 0).toFixed(2),
+    offTrigger: +(f.offTrigger ?? 0).toFixed(2),
   }));
   return { frames, tImpact: +(tImpact - tIni).toFixed(4), tIni, tFin };
 }
@@ -202,12 +264,15 @@ export function esquemaErrores(lib, categorias = MOCAP_CATEGORIAS) {
     if (c.handedness !== 'right' && c.handedness !== 'left') {
       errs.push(`${pfx}.handedness`);
     }
-    if (typeof c.tImpact !== 'number' || c.tImpact < 0) {
+    /* fase 204 · los clips MANUALES (idle_ready · serve_* · react_*) llevan
+     * tImpact/impactPos/impactVel null — el esquema los admite */
+    const esManual = c.tImpact === null;
+    if (!esManual && (typeof c.tImpact !== 'number' || c.tImpact < 0)) {
       errs.push(`${pfx}.tImpact`);
     }
     for (const k of ['impactPos', 'impactVel']) {
-      if (!Array.isArray(c[k]) || c[k].length !== 3 ||
-          c[k].some((v) => typeof v !== 'number')) errs.push(`${pfx}.${k}`);
+      if (c[k] !== null && (!Array.isArray(c[k]) || c[k].length !== 3 ||
+          c[k].some((v) => typeof v !== 'number'))) errs.push(`${pfx}.${k}`);
     }
     if (typeof c.shotSpeedMs !== 'number') errs.push(`${pfx}.shotSpeedMs`);
     if (!Array.isArray(c.frames) || c.frames.length < 2) {
@@ -222,13 +287,29 @@ export function esquemaErrores(lib, categorias = MOCAP_CATEGORIAS) {
         if (!Array.isArray(v) || v.length !== 7 ||
             v.some((x) => typeof x !== 'number')) errs.push(`${fp}.${k}`);
       }
+      /* fase 204 · analógicos del mando libre (si están presentes:
+       * números en [0..1]) */
+      if (f.offGrip !== undefined &&
+          (typeof f.offGrip !== 'number' || f.offGrip < 0 || f.offGrip > 1)) {
+        errs.push(`${fp}.offGrip`);
+      }
+      if (f.offTrigger !== undefined &&
+          (typeof f.offTrigger !== 'number' ||
+            f.offTrigger < 0 || f.offTrigger > 1)) {
+        errs.push(`${fp}.offTrigger`);
+      }
     });
+    /* fase 204 · tToss en los metadatos (serve_*): null o segundos ≥ 0 */
+    if (c.tToss !== undefined && c.tToss !== null &&
+        (typeof c.tToss !== 'number' || c.tToss < 0)) {
+      errs.push(`${pfx}.tToss`);
+    }
     // t monótono creciente y tImpact dentro de la ventana
     for (let j = 1; j < c.frames.length; j++) {
       if (c.frames[j].t <= c.frames[j - 1].t) errs.push(`${pfx}.t no monótono`);
       break;
     }
-    if (c.frames.length && (c.tImpact < 0 ||
+    if (c.frames.length && c.tImpact !== null && (c.tImpact < 0 ||
         c.tImpact > c.frames[c.frames.length - 1].t + 1e-6)) {
       errs.push(`${pfx}.tImpact fuera de la ventana`);
     }
@@ -248,17 +329,22 @@ const REC_POST_S = 0.65;
 const LANZA_PERIOD = 2.8;         // cadencia del lanzabolas (s)
 
 export function crearMocapRecorder(deps) {
-  /* GATE estricto: sin ?mocap=1 el módulo ES un stub muerto — cero
-   * allocations, cero listeners, cero coste por frame. */
+  /* GATE estricto: sin ?mocap=1|match el módulo ES un stub muerto — cero
+   * allocations, cero listeners, cero coste por frame. FASE 204:
+   * modo 'libre' (?mocap=1, lanzabolas) y modo 'match' (?mocap=match,
+   * grabación PASIVA en partido real contra la IA). */
   let activo = false;
+  let modoMocap = 'libre';
   try {
-    activo = typeof location !== 'undefined' &&
-      /[?&]mocap=1/.test(location.search);
+    const srch = (typeof location !== 'undefined') ? location.search : '';
+    if (/[?&]mocap=match/.test(srch)) { activo = true; modoMocap = 'match'; }
+    else if (/[?&]mocap=1/.test(srch)) { activo = true; modoMocap = 'libre'; }
   } catch (eL) { activo = false; }
   if (!activo) {
     return { activo: false, update: () => {}, exporta: async () => null,
       estado: () => null, clanes: null, categorias: MOCAP_CATEGORIAS };
   }
+  const esMatch = modoMocap === 'match';
 
   const THREE_ = deps.THREE || THREE;
   const audioCtx = (deps.audioCtx || null);
@@ -273,7 +359,8 @@ export function crearMocapRecorder(deps) {
   let acc = 0;
   let tSesion = 0;
   const frameNuevo = () => ({ t: 0, head: new Float64Array(7),
-    dom: new Float64Array(7), off: new Float64Array(7) });
+    dom: new Float64Array(7), off: new Float64Array(7),
+    offGrip: 0, offTrigger: 0 });   // fase 204 · analógicos por frame
   for (let i = 0; i < nRing; i++) ring[i] = frameNuevo();
   for (let i = 0; i < nPost; i++) post[i] = frameNuevo();
 
@@ -299,6 +386,22 @@ export function crearMocapRecorder(deps) {
   /* — control del mando libre (bordes de botones) — */
   const btnPrev = { trigger: false, a: false, b: false, squeezeT: 0 };
   const stickPrev = 0;
+  /* fase 204 · BLOQUE 3.1 · valores ANALÓGICOS del mando libre (grip y
+   * trigger 0..1, redondeados a 2 decimales al escribir el frame) */
+  const analogOff = { grip: 0, trigger: 0 };
+  const analogPrev = { grip: 0, trigger: 0 };
+  let tTossDetectado = null;      // t del clip manual con el borde de caída
+  /* fase 204 · BLOQUE 3.3 · estado del MODO MATCH (partido pasivo):
+   * cola de eventos reales del c05 (llena el juego SIN tocar la física),
+   * clip pendiente de bote válido y contador de descartes */
+  const evBuf = [];
+  let pendiente = false;
+  let pendienteBoteValido = false;
+  let pendienteResuelto = false;
+  let descartes = 0;
+  let metaImpacto = null;
+  let hudMatch = null;
+  let tUltimoClip = -9;           // refractorio: 1 impacto cada ≥ 0.8 s
 
   const vTmpA = new THREE.Vector3();
   const vTmpB = new THREE.Vector3();
@@ -361,7 +464,7 @@ export function crearMocapRecorder(deps) {
     ctx.strokeRect(6, 6, 628, 308);
     ctx.fillStyle = '#eafcff';
     ctx.font = 'bold 44px monospace';
-    ctx.fillText(`${idxCat + 1}/14 · ${cat.id}`, 28, 66);
+    ctx.fillText(`${idxCat + 1}/${MOCAP_CATEGORIAS.length} · ${cat.id}`, 28, 66);
     ctx.font = '28px monospace';
     ctx.fillStyle = '#8fd8ff';
     ctx.fillText(`${cat.desc}`, 28, 108);
@@ -473,6 +576,9 @@ export function crearMocapRecorder(deps) {
     f.off[4] = +offQ.y.toFixed(4);
     f.off[5] = +offQ.z.toFixed(4);
     f.off[6] = +offQ.w.toFixed(4);
+    /* fase 204 · BLOQUE 3.1 · ANALÓGICOS del mando libre (2 decimales) */
+    f.offGrip = +analogOff.grip.toFixed(2);
+    f.offTrigger = +analogOff.trigger.toFixed(2);
     iRing = (iRing + 1) % nRing;
     nRingLleno = Math.min(nRing, nRingLleno + 1);
     if (grabandoPost && iPost < nPost) {
@@ -481,10 +587,17 @@ export function crearMocapRecorder(deps) {
       fp.head.set(f.head);
       fp.dom.set(f.dom);
       fp.off.set(f.off);
+      fp.offGrip = f.offGrip;
+      fp.offTrigger = f.offTrigger;
       if (iPost >= nPost || tSesion >= tImpact + REC_POST_S) {
-        cierraClip();
+        cierraPost();
       }
     }
+  }
+  /* fase 204 · cierre de la ventana POST: en modo match el cierre pasa
+   * por la AUTO-CLASIFICACIÓN (guardaClipMatch); en libre, directo. */
+  function cierraPost() {
+    if (esMatch) guardaClipMatch(); else cierraClip();
   }
   /* posición del HMD — deps.headP si el juego la aporta; si no, la cámara */
   function headP(game) {
@@ -497,6 +610,21 @@ export function crearMocapRecorder(deps) {
 
   function cierraClip() {
     grabandoPost = false;
+    /* FASE 204 · BLOQUE 3.3 · FILTRO AUTOMÁTICO de calidad en MODO
+     * MATCH: el clip sólo se guarda si la bola BOTA VÁLIDA en la mitad
+     * del rival (eventos «table» side 'ai' del c05). Los fallos a la
+     * red/out (net/floor/wall o bote en la mitad propia) se DESCARTAN
+     * solos — el dueño graba jugando, sin tomas sucias. */
+    if (esMatch) {
+      if (!pendiente || !pendienteBoteValido) {
+        pendiente = false;
+        descartes++;
+        hudActualiza();
+        estado = 'ARMADO';
+        return;
+      }
+      pendiente = false;
+    }
     const cat = MOCAP_CATEGORIAS[idxCat];
     const rec = recortarClip(ringRingOrdenado(), post.slice(0, iPost),
       tImpact, REC_PRE_S, REC_POST_S);
@@ -523,6 +651,7 @@ export function crearMocapRecorder(deps) {
     estado = 'ARMADO';
     lanzaT = 0;
     panelDibuja();
+    hudActualiza();
   }
   const ringRingOrdenado = () => {
     const out = [];
@@ -535,16 +664,18 @@ export function crearMocapRecorder(deps) {
   let _clipImpactVel = [0, 0, 0];
   let _clipSpeed = 0;
 
-  /* — lectura del mando libre (gamepad del XR source) — */
+  /* — lectura del mando libre (gamepad del XR source) —
+   * fase 204 · la mano LIBRE es la NO dominante (diestro → 'left');
+   * la selección antigua por signo invertía la mano para el dueño */
   function leeMandoLibre(game) {
     const xr = game.renderer && game.renderer.xr;
     if (!xr) return null;
-    const idxOff = signoOff < 0 ? 0 : 1;
+    const hndOff = domHanded === 'right' ? 'left' : 'right';
     const src = xr.getSession && xr.getSession();
     if (!src) return null;
     let gp = null;
     for (const s of src.inputSources) {
-      if (s.handedness === (signoOff < 0 ? 'left' : 'right')) gp = s.gamepad;
+      if (s.handedness === hndOff) gp = s.gamepad;
     }
     return gp;
   }
@@ -565,9 +696,14 @@ export function crearMocapRecorder(deps) {
           manualRestante = cat.dur;
           manualCuenta = 3;
           estado = 'GRABANDO';
+          /* fase 204 · BLOQUE 3.2 · reset del detector de tToss */
+          tTossDetectado = null;
+          analogPrev.grip = analogOff.grip;
+          analogPrev.trigger = analogOff.trigger;
           grabaManualInicio();
         }
-      } else {
+      } else if (!esMatch) {
+        // FASE 204 · en MODO MATCH no hay lanzabolas (partido pasivo)
         lanzaActivo = !lanzaActivo;
         lanzaT = LANZA_PERIOD;   // primer disparo inmediato
         estado = lanzaActivo ? 'LANZABOLAS' : 'ARMADO';
@@ -614,7 +750,19 @@ export function crearMocapRecorder(deps) {
       head: [0, 0, 0, 0, 0, 0, 0],
       dom: [0, 0, 0, 0, 0, 0, 0],
       off: [0, 0, 0, 0, 0, 0, 0],
+      offGrip: +analogOff.grip.toFixed(2),
+      offTrigger: +analogOff.trigger.toFixed(2),
     };
+    /* fase 204 · BLOQUE 3.2 · tToss: instante en que offTrigger u
+     * offGrip CAE por debajo de 0.35 tras haber estado ≥ 0.65 — el soltar
+     * la bola en el saque (también vale el gatillo del mando libre) */
+    if (tTossDetectado === null &&
+        (analogPrev.trigger >= 0.65 && analogOff.trigger < 0.35 ||
+         analogPrev.grip >= 0.65 && analogOff.grip < 0.35)) {
+      tTossDetectado = f.t;
+    }
+    analogPrev.trigger = analogOff.trigger;
+    analogPrev.grip = analogOff.grip;
     const hp = headP(deps.game);
     llenaVec(f.head, hp, headQ);
     llenaVec(f.dom, domP, domQ);
@@ -628,6 +776,18 @@ export function crearMocapRecorder(deps) {
     }
     if (manualRestante <= 0) {
       manualTomaActiva = false;
+      /* fase 204 · fallback del tToss: el pico de velocidad ASCENDENTE de
+       * la mano libre (derivada de off[1] entre frames consecutivos) */
+      let tToss = tTossDetectado;
+      if (tToss === null && manualClipFrames.length > 2) {
+        let mejorV = 0.05;
+        for (let j = 1; j < manualClipFrames.length; j++) {
+          const vy = (manualClipFrames[j].off[1] -
+            manualClipFrames[j - 1].off[1]) /
+            Math.max(1e-4, manualClipFrames[j].t - manualClipFrames[j - 1].t);
+          if (vy > mejorV) { mejorV = vy; tToss = manualClipFrames[j].t; }
+        }
+      }
       const clip = {
         id: cat.id,
         take: tomasDeCategoria + 1,
@@ -636,6 +796,8 @@ export function crearMocapRecorder(deps) {
         impactPos: null,
         impactVel: null,
         shotSpeedMs: 0,
+        /* fase 204 · BLOQUE 3.2 · tToss en los metadatos (serve_*) */
+        tToss: (tToss !== null) ? +tToss.toFixed(4) : null,
         frames: manualClipFrames,
       };
       clips.push(clip);
@@ -648,6 +810,7 @@ export function crearMocapRecorder(deps) {
       estado = 'ARMADO';
       manualClipFrames = null;
       panelDibuja();
+      hudActualiza();
     }
   }
   function llenaVec(out, pW, qW) {
@@ -661,11 +824,121 @@ export function crearMocapRecorder(deps) {
   }
 
   /* — exportación dual: POST /__mocap_save → descarga — */
+  /* — fase 204 · BLOQUE 3.3 · HUD discreto del MODO MATCH —
+   * «MoCap Match: X/16» arriba a la derecha (sin estorbar la vista);
+   * se crea UNA vez en instala() y se repinta sólo al cambiar datos. */
+  function hudActualiza() {
+    if (!hudMatch) return;
+    const cats = new Set();
+    for (let i = 0; i < clips.length; i++) cats.add(clips[i].id);
+    hudMatch.textContent = `MoCap Match: ${cats.size}/${MOCAP_CATEGORIAS.length}` +
+      (descartes > 0 ? ` · descartados ${descartes}` : '');
+  }
+  function hudConstruir() {
+    try {
+      if (document.getElementById('pp_mocap_hud')) return;
+      hudMatch = document.createElement('div');
+      hudMatch.id = 'pp_mocap_hud';
+      hudMatch.style.cssText = 'position:fixed;top:12px;right:14px;' +
+        'z-index:9998;padding:6px 12px;background:rgba(8,16,28,0.72);' +
+        'color:#9fe8ff;border:1px solid rgba(55,224,255,0.45);' +
+        'border-radius:8px;font:500 13px monospace;pointer-events:none';
+      document.body.appendChild(hudMatch);
+      hudActualiza();
+    } catch (eH) { hudMatch = null; /* sin DOM (XR puro) */ }
+  }
+
+  /* — fase 204 · BLOQUE 3.3 · cola de eventos REALES del c05 (llena el
+   * juego ANTES de vaciar this.events; coste cero sin ?mocap=match) —
+   * sólo nos interesan el impacto del jugador y los botes/red/out que
+   * resuelven la validez del clip pendiente. */
+  function eventosReales(evts) {
+    if (!esMatch || !Array.isArray(evts)) return;
+    for (let i = 0; i < evts.length; i++) {
+      const e = evts[i];
+      if (!e || !e.type) continue;
+      if (e.type === 'paddle' && e.who === 'player') {
+        evBuf.push({ tipo: 'impacto', e });
+      } else if (e.type === 'table' || e.type === 'net' ||
+          e.type === 'floor' || e.type === 'wall') {
+        evBuf.push({ tipo: e.type, e });
+      }
+    }
+  }
+  function procesaEventosMatch() {
+    const halfL = deps.tableHalfLength || 1.37;
+    while (evBuf.length) {
+      const item = evBuf.shift();
+      const e = item.e;
+      if (item.tipo === 'impacto') {
+        if (pendiente || (tSesion - tUltimoClip) < 0.8) continue;
+        // NUEVO clip pendiente: la ventana [t − 0.55 … + 0.65] ya vive
+        // en el ring de 0.60 s (grabación pasiva sin interrumpir)
+        tImpact = tSesion;
+        grabandoPost = true;
+        iPost = 0;
+        pendiente = true;
+        pendienteBoteValido = false;
+        pendienteResuelto = false;
+        _clipImpactPos = [+(e.pos.x - cfgMesa.cx).toFixed(4),
+          +(e.pos.y - cfgMesa.cy).toFixed(4),
+          +(e.pos.z - cfgMesa.cz).toFixed(4)];
+        const bv = (e.vel || (deps.game && deps.game.ball &&
+          deps.game.ball.vel)) ? (e.vel || deps.game.ball.vel) : null;
+        _clipImpactVel = [+(bv ? bv.x : 0).toFixed(4),
+          +(bv ? bv.y : 0).toFixed(4), +(bv ? bv.z : 0).toFixed(4)];
+        _clipSpeed = e.speed || 0;
+        // metadatos para la AUTO-CLASIFICACIÓN (anatómica): lado respecto
+        // al HMD, altura sobre el tabla y profundidad red→fondo
+        const hpM = headP(deps.game);
+        metaImpacto = {
+          ladoX: +(e.pos.x - hpM.x).toFixed(4),
+          alturaM: +(e.pos.y - (deps.tableTopY ?? 0.76)).toFixed(4),
+          profFrac: +(Math.abs(e.pos.z - (deps.tableCenterZ ?? 0)) /
+            Math.max(0.001, halfL)).toFixed(4),
+          vel: +(e.speed || 0).toFixed(2),
+        };
+        estado = 'GRABANDO';
+      } else if (pendiente && !pendienteResuelto) {
+        if (item.tipo === 'table') {
+          // bote VÁLIDO = en la mitad del RIVAL (side 'ai' del c05);
+          // bote en la mitad propia = fallo
+          pendienteBoteValido = (e.side === 'ai');
+          pendienteResuelto = true;
+        } else if (item.tipo === 'net' || item.tipo === 'floor' ||
+            item.tipo === 'wall') {
+          pendienteBoteValido = false;   // fallo a la red/out
+          pendienteResuelto = true;
+        }
+      }
+    }
+  }
+  function guardaClipMatch() {
+    // cierre en modo match: clasifica por datos de c04 y guarda en SU
+    // categoría (el filtro de bote válido ya decidió en cierraClip)
+    if (metaImpacto) {
+      const idCat = autoClasificarImpacto(metaImpacto, domHanded);
+      let iCat = MOCAP_CATEGORIAS.findIndex((c) => c.id === idCat);
+      if (iCat < 0) iCat = 0;
+      idxCat = iCat;
+      // take = nº de tomas ya guardadas de esa categoría + 1
+      let tomas = 0;
+      for (let i = 0; i < clips.length; i++) {
+        if (clips[i].id === idCat) tomas++;
+      }
+      tomasDeCategoria = tomas;
+    }
+    cierraClip();
+    tUltimoClip = tSesion;
+    metaImpacto = null;
+  }
+
   async function exporta() {
     const lib = {
-      version: 'mocap_library·fase203',
+      version: 'mocap_library·fase204',
       handedness: domHanded,
       hz: HZ,
+      modo: modoMocap,
       categorias: MOCAP_CATEGORIAS.map((c) => c.id),
       clips,
     };
@@ -715,8 +988,8 @@ export function crearMocapRecorder(deps) {
     if (!game || !game.renderer || !game.scene) return;
     tSesion += dt;
     acc += dt;
-    // panel 3D flotante + bola del lanzabolas: construidos UNA vez
-    if (!panel) panelConstruir(game.scene);
+    // panel 3D flotante (sólo modo LIBRE) + bola del lanzabolas: UNA vez
+    if (!esMatch && !panel) panelConstruir(game.scene);
     if (!bolaMesh) asegurarBolaMesh(game.scene);
     asegurarPalaSim();
     // mesa: origen del espacio normalizado
@@ -729,6 +1002,16 @@ export function crearMocapRecorder(deps) {
     // mando libre → botones
     const gp = leeMandoLibre(game);
     procesaMando(gp);
+    /* fase 204 · BLOQUE 3.1 · ANALÓGICOS del mando libre: trigger
+     * (botón 0) y grip/squeeze (botón 1), clamp a [0..1] — se escriben
+     * en cada frame a 60 Hz redondeados a 2 decimales */
+    analogOff.trigger = Math.min(1, Math.max(0,
+      gp && gp.buttons[0] ? (+gp.buttons[0].value || 0) : 0));
+    analogOff.grip = Math.min(1, Math.max(0,
+      gp && gp.buttons[1] ? (+gp.buttons[1].value || 0) : 0));
+    /* fase 204 · BLOQUE 3.3 · MODO MATCH: drenar la cola de eventos
+     * reales del partido (impactos del jugador + botes/red/out) */
+    if (esMatch) procesaEventosMatch();
     // marcos del frame (XR puede no estar vivo aún: respaldos seguros)
     const xr = game.renderer.xr;
     const camQ = (xr && xr.getCamera && xr.getCamera().quaternion) ||
@@ -809,7 +1092,8 @@ export function crearMocapRecorder(deps) {
 
   function instala() {
     botonHTML();
-    return { via: 'mocap-activo' };
+    if (esMatch) hudConstruir();   // fase 204 · HUD discreto sólo en match
+    return { via: esMatch ? 'mocap-match' : 'mocap-activo' };
   }
 
   return {
@@ -839,9 +1123,16 @@ export function crearMocapRecorder(deps) {
     __categoriaActiva: () => MOCAP_CATEGORIAS[idxCat],
     __setDeps: (d2) => Object.assign(deps, d2),
     __lanza: () => { lanzaActivo = true; lanzaT = LANZA_PERIOD; },
+    /* fase 204 · API del MODO MATCH (el juego llama a __eventosReales
+     * antes de vaciar this.events; los arneses fuerzan el flujo) */
+    __eventosReales: eventosReales,
+    __descartes: () => descartes,
+    __hud: () => (hudMatch ? hudMatch.textContent : ''),
+    __metaImpacto: () => metaImpacto,
     categorias: MOCAP_CATEGORIAS,
     clanes: null,
     estado: () => estado,
+    modo: modoMocap,
   };
 }
 
@@ -854,7 +1145,7 @@ export function autoInstalar() {
   let activo = false;
   try {
     activo = typeof location !== 'undefined' &&
-      /[?&]mocap=1/.test(location.search);
+      /[?&]mocap=(1|match)/.test(location.search);
   } catch (eL) { activo = false; }
   if (!activo) return null;
   const esperar = () => {
@@ -895,7 +1186,7 @@ export function autoInstalar() {
 
 /* — el panel se construye en el primer update (game.scene) — */
 
-/* arranque auto (sólo con ?mocap=1 — el import no cuesta nada sin él) */
+/* arranque auto (sólo con ?mocap=1|match — el import no cuesta nada sin él) */
 if (typeof window !== 'undefined') {
   try { autoInstalar(); } catch (eA) { /* nunca rompe el juego */ }
 }

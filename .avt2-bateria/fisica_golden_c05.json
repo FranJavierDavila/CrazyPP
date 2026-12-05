@@ -1,0 +1,19 @@
+{
+  "stepPhysics.vueloLibre": "208b764338f490e8",
+  "stepPhysics.boteTopspin": "c5c272b21b2ac879",
+  "stepPhysics.boteBackspin": "956cbfba1a4b5716",
+  "stepPhysics.red": "650bb3c3f2cb8c22",
+  "stepPhysics.sueloParedes": "482132ac32714b6c",
+  "stepPhysics.golpePala": "0cc0bb2d2ddee456",
+  "stepPhysics.apoyoRodadura": "bbd3fd70b67758c7",
+  "stepPhysics.arkanoidSinRed": "0f01daf8aee40557",
+  "stepPhysics.efectoMarcado": "e8de8f0e83be62a4",
+  "predictStrike.topspin": "4bd5d1a9d33dab24",
+  "predictStrike.smash": "b3cc3e42e3045a4e",
+  "predictStrike.corta": "bae4d6176d3be22e",
+  "predictStrike.borde": "fb5c212cb759d4c1",
+  "testPaddleContact.online": "98c6040dec2bf18d",
+  "simulateServePath.saque": "daa2e3579400bc65",
+  "computeShotVelocity.parabola": "4a970b39cdfb9285",
+  "stepPhysics.pushDespegue": "e447f1fa39c6bdda"
+}

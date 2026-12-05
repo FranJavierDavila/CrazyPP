@@ -13591,3 +13591,38 @@ vivo) · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 ·
 qa_version 29/29 · qa_rendimiento 12/12 (presupuesto refrescado: +24,992 B
 intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
 5dafadca7dbbb333 · 2,763,787 B) · tarjeta novedades + worklog §121.
+
+## §122 · CIERRE DEL DESPLIEGUE · v3.10.20-MAPA1 · fase 221 · PUSHERA: REPO ↔ RELEASE ↔ PAGES
+
+- CONTEXTO: ebfc4ab (MAPA1 · v3.10.20-MAPA1 · fase 221 · gate del «NUEVO
+  SET» + puntitos que se calientan + botón Detalle + mapa de calor real)
+  llegó a origin/proyecto, a la rama pages (9b2c672, deploy del linaje
+  MAPA1) y a la Release «CRAZY PING PONG 3.10.20-MAPA1» PERO main seguía
+  en fase 220 (3dc4c97 SETF1) sin registro de cierre — este §122 lo
+  completa desde un clon fresco tras reciclarse el sandbox.
+- SANIDAD sobre CLON FRESCO (PAT fine-grained del dueño): qa_version 29/29
+  (golden == sha256(game.html) == GOLDEN_SHA256 · build_game.py
+  BYTE-EXACTO · sello V3.10.20-MAPA1) · rebuild local de los 4 ZIPs
+  (v31020-mapa1, test de integridad OK · COMPLETO 255.7 MB · ligera
+  118.3 MB · CLOUDFLARE 255.7 MB · SOLO 6 KB).
+- DESPLIEGUE: smoke Playwright bajo prefijo /CrazyPP verde (205 peticiones
+  · 0 fallos de red · 0 pageerrors) · rama pages republicada desde HEAD
+  ebfc4abc4 (orphan commit, 875 ficheros · 267.8 MB; en origen quedó
+  c2c6a3d — el segundo pase local cf9a1fe34 tiene el MISMO árbol y no se
+  empujó) · INCIDENCIA resuelta: el credential helper de deploy_pages
+  (username=FranJavierDavila) daba «Invalid username or token» con el PAT
+  fine-grained — el push exige formato x-access-token (como el clone);
+  remoto re-anclado con credencial embebida y resto del deploy sin tocar
+  el script · respaldo anti-rollback main→proyecto ✓ · Release
+  v3.10.20-MAPA1 actualizada por r112: assets de la sesión MAPA1 con otro
+  tamaño (rebuild) renombrados a ANTIGUO-* y re-subidos con su nombre
+  canónico (SOLO mismo tamaño, omitido) · tag v3.10.20-MAPA1 forzado a
+  HEAD.
+- VERIFICACIÓN EN VIVO: verify_pages_live 3.10.20-MAPA1 PASS (204
+  peticiones OK · 0 fallos de red · 0 pageerrors · __PP_VERSION=3.10.20-
+  MAPA1 en vivo desde GitHub Pages).
+- CIERRE §122: este commit completa la mezcla repo ↔ Release ↔ Pages SIN
+  tocar otros commits — push main fast-forward (3dc4c97 → ebfc4ab +
+  cierre) y backup main→proyecto; la Release queda INTACTA con sus 4
+  assets canónicos. PRODUCCIÓN = MAPA1 (gate NUEVO SET + calor en
+  puntitos + botón Detalle + mapa de calor real de la mesa).

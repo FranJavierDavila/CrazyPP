@@ -2601,7 +2601,18 @@ export const R_CIRCULO_ARTE = 124;
 export function sbRadioMarcoEnCirculo(marcoId, R) {
   const im = arteImagen('marco', marcoId);
   const r = im && im.__hueco ? R / (1.03 * im.__hueco) : R;
-  return Math.min(Math.max(r, R * 0.7), R * 1.6);   // AVT4b · cota sana
+  // v3.11.1-AVT4 · fase 225 · T3 (dueño: «algunos marcos se siguen
+  // recortando… algunos pueden no ser circulares según su diseño») —
+  // la cota ALTA era 1.6·R: los marcos de hueco fino (gema 0.617,
+  // campeon 0.652, imperial/sigilo/estelar…) salían con r hasta 204 px
+  // y el recorte de la textura del marcador (region y 0..474 con los
+  // centros a y 172 → máx ~172 px) LES CORTABA el remate superior y los
+  // flancos. Medido en vivo (__PP_HUECOS, 20 marcos): el máximo que el
+  // arte del marcador admite sin recorte es alcance 1.03·r ≤ 170 px
+  // (top 172 · izq 173 · der 174) → cota 1.33·R. Con hueco fino el marco
+  // queda algo más pequeño que el círculo pintado (el anillo del arte lo
+  // abraza por detrás) — NUNCA recortado.
+  return Math.min(Math.max(r, R * 0.7), R * 1.33);   // AVT4b · cota sana
 }
 
 /** AVT4 · radio `r` para sbDibujaAvatar de modo que el busto dibujado

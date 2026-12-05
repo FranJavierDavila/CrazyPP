@@ -465,6 +465,11 @@ async function socialInit(env) {
     "ALTER TABLE presencia ADD COLUMN elo INTEGER",
     "ALTER TABLE presencia ADD COLUMN xp INTEGER",
     "ALTER TABLE presencia ADD COLUMN av TEXT",
+    // v3.11.1-AVT4 · fase 225 · T2 (dueño: «ni su avatar, ni su marco»):
+    // el MARCO del MI PERFIL viaja en la presencia — el listado del pulso
+    // pinta a cada conectado con SU marco (los latidos viejos sin el
+    // campo siguen mostrando el default bronce, todo OPCIONAL).
+    "ALTER TABLE presencia ADD COLUMN mc TEXT",
   ]) {
     try { await env.DB.prepare(ALTER).run(); } catch (e) { /* ya existe */ }
   }
@@ -578,15 +583,17 @@ async function social(request, env, url, metodo) {
       const elo = Math.max(0, Math.min(10000, parseInt(cuerpo.elo, 10) || 0));
       const xp = Math.max(0, Math.min(1e7, parseInt(cuerpo.xp, 10) || 0));
       const av = texto(cuerpo.av, 16);
+      // v3.11.1-AVT4 · fase 225 · T2: el marco acompaña a av (fase 225)
+      const mc = texto(cuerpo.mc, 16);
       await env.DB.prepare(
-        `INSERT INTO presencia (pid, n, v, st, code, mj, vis, pais, elo, xp, av, token, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO presencia (pid, n, v, st, code, mj, vis, pais, elo, xp, av, mc, token, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(pid) DO UPDATE SET n=excluded.n, v=excluded.v,
            st=excluded.st, code=excluded.code, mj=excluded.mj, vis=excluded.vis,
            pais=excluded.pais, elo=excluded.elo, xp=excluded.xp, av=excluded.av,
-           token=excluded.token, t=excluded.t`
+           mc=excluded.mc, token=excluded.token, t=excluded.t`
       ).bind(pid, n, v, st, st === "sala" ? code : "",
         st === "sala" ? mj : "normal", st === "sala" ? vis : "pri",
-        pais, elo, xp, av, tok, ahora).run();
+        pais, elo, xp, av, mc, tok, ahora).run();
       const { n: total } = await env.DB
         .prepare("SELECT COUNT(*) n FROM presencia WHERE t >= ?")
         .bind(ahora - PRESENCIA_TTL)
@@ -615,7 +622,7 @@ async function social(request, env, url, metodo) {
       // públicas — el anfitrión conoce el suyo y las invitaciones salen de
       // la tabla, no del listado.
       const { results } = await env.DB.prepare(
-        "SELECT pid, n, st, CASE WHEN vis='pub' THEN code ELSE '' END code, mj, vis, pais, elo, xp, av, t FROM presencia WHERE t >= ? ORDER BY t DESC LIMIT 30"
+        "SELECT pid, n, st, CASE WHEN vis='pub' THEN code ELSE '' END code, mj, vis, pais, elo, xp, av, mc, t FROM presencia WHERE t >= ? ORDER BY t DESC LIMIT 30"
       ).bind(ahora - PRESENCIA_TTL).all();
       const jugadores = (results || []).map((r) => ({
         pid: r.pid, n: r.n, st: r.st, code: r.code || "",
@@ -624,6 +631,7 @@ async function social(request, env, url, metodo) {
         // seguros si el latido llegó de una build anterior a r185
         pais: (r.pais || "").slice(0, 2),
         elo: r.elo | 0, xp: r.xp | 0, av: r.av || "",
+        mc: r.mc || "",   // fase 225 · el marco viaja con la ficha
         hace: Math.max(0, Math.round((ahora - (r.t || ahora)) / 1000)),
       }));
       return json({ ok: true, n: total, jugadores, ts: ahora });

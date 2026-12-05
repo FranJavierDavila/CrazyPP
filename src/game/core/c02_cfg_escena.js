@@ -1231,13 +1231,20 @@ export const CONFIG_UI_TEMAS = {
               // r178 · rótulos ACORTADOS (dueño: «los nombres largos vamos
               // a acortarlos por Jugar, y Escalera» — el largo se salía del
               // botón con la alineación a la izquierda).
-              etiqueta: 'Jugar', tx: 150, f: 40 },
+              // v3.11.1-AVT4 · fase 225 · T1-bis: era TEXTO DURO «Jugar» —
+              // en inglés salaba el idioma (detectado al verificar T1);
+              // misma cura que su hermana Escalera.
+              etiquetaKey: 'jug_btn', tx: 150, f: 40 },
             { id: 'page:entrena', img: 'Jugar/btn_entrenamiento', x: 762, y: 830, w: 620, h: 155,
               etiquetaKey: 'jug_entrena', tx: 150, f: 40 },
             { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 90, y: 1015, w: 620, h: 155,
               etiquetaKey: 'sec_surv', tx: 150, f: 40 },
             { id: 'page:escalera', img: 'Jugar/btn_escalera', x: 762, y: 1015, w: 620, h: 155,
-              etiqueta: 'Escalera', tx: 150, f: 40 },
+              // v3.11.1-AVT4 · fase 225 · T1 (dueño: «el texto del botón
+              // Escalera no está traducido al inglés») — la etiqueta era
+              // TEXTO DURO y salaba el idioma; pasa a clave i18n como sus
+              // hermanas (ES «ESCALERA» / EN «LADDER» — corta, r178).
+              etiquetaKey: 'jug_escalera_btn', tx: 150, f: 40 },
             { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 90, y: 1200, w: 620, h: 155,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
             // r194 · FASE 194 · EL RETO DEL DÍA: sexto botón (2+2+2) en la

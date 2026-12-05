@@ -13729,6 +13729,13 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   qa_rendimiento 12/12 (línea base de tamaño refrescada — presupuesto.json
   — por los +5,899 B legítimos del haz: 2,763,787 → 2,796,284) · sello
   fase 230 (golden 5c61acbbdf6442f5 · 2,796,284 B).
+- CIERRE DEPLOY (mismo día, sesión siguiente a la petición): push main
+  d56e18a..1c6ed0f · build_zip 4 ZIPs v3116-mus2 · deploy_pages --push
+  --release --backup: smoke Playwright verde · pages → 91dd335 (880
+  ficheros) · Release v3.11.6-MUS2 (4 assets) · respaldo anti-rollback
+  main→proyecto 1c6ed0f · tag/Release/sw.js tres líneas iguales — FASE
+  230 CERRADA (la placa de la música cuelga de la pared de atrás con su
+  rayo selector desde la pala).
 
 ## §125 · VOZ1 · v3.11.7-VOZ1 · fase 231 · LA VOZ QUE CANTA LOS PUNTOS ESTRENA PLACA PROPIA — GEMELA DE LA DE LA MÚSICA EN LA PARED DE ATRÁS
 - PETICIÓN DEL DUEÑO (sobre la 230): «También se podría poner en esa
@@ -13780,3 +13787,20 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   presupuesto.json — por los +7,857 B legítimos de la gemela y su
   motor: 2,796,284 → 2,804,141) · sello fase 231 (golden
   893ead706fd6634d · 2,804,141 B).
+- CIERRE DEPLOY (sesión siguiente, PAT fresco del dueño): el token rota-
+  do entra por remote x-access-token (lección §122 confirmada) y GIT_TOKEN
+  en el entorno — CON CPP_RAIZ al repo vivo (el default del script apunta
+  al padre y git archive se fue a otro HEAD: segunda lección del día);
+  push main 1c6ed0f..2a32e76; build_zip 4 ZIPs v3117-voz1 (COMPLETO 266,6
+  MB · ligera 129,2 MB · CLOUDFLARE 266,5 MB · SOLO ~6 KB — integridad
+  zip verificada; el primer intento murió por DISCO LLENO: purgados los
+  ZIPs viejos v3114/v3115/v3116 de download/ y public/descargas, ya a
+  salvo en sus Releases — 4,3 GB liberados) · deploy_pages --push
+  --release --backup: smoke Playwright prefijo /CrazyPP 205 peticiones
+  verde (0 fallos de red · 0 pageerrors) · pages → 62e17d9c8 (880
+  ficheros · 278,8 MB · commit huérfano) · Release v3.11.7-VOZ1 (4
+  assets) · respaldo anti-rollback main→proyecto al día;
+  verify_pages_live 3.11.7-VOZ1 al intento 1: 204 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 231 CERRADA, la voz que canta los
+  puntos tiene placa propia junto a la de la música en la pared de
+  atrás.

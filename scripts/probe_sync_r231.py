@@ -22,6 +22,14 @@ quita sonido de la música del hall»):
   · REGRESIÓN r227/229/230/231: pose de las placas, haz compartido por
     placa más cercana, sin cruces, pointerdown de escritorio, liberación
     del mute inmediato al salir.
+  · r233/ICO1 · ARTE = FOTO DEL DUEÑO («Sustituir los iconos actuales
+    de música y voz por los que adjunto, con su versión muteada»): las
+    cuatro CanvasTexture (mus/voz × on/off) llevan pintada la foto
+    exterior (assets/externos/ico_*.png) sobre el respaldo horneado —
+    la MISMA textura de siempre, ahora con los colores ricos de la
+    foto (el respaldo tiene ~6 colores planos; la foto, cientos — se
+    cuentan colores únicos). Identidad texOn/texOff intacta: sync y
+    sondas sin cambios.
 Salidas: scripts/probe_out/sync_*.png + resumen PASS/FAIL."""
 import asyncio
 import functools
@@ -105,7 +113,7 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(2000)
         res['version'] = await pg.evaluate('() => window.__PP_VERSION')
-        afirmar('version_sync1', res['version'] == '3.11.9-SYNC1',
+        afirmar('version_sync1', res['version'] == '3.11.10-ICO1',
                 res['version'])
 
         # ══ 1 · PARTIDA VIVA: las DOS placas visibles y en su sitio (r230/231) ══
@@ -141,6 +149,36 @@ async def main():
                 abs(r1['xM'] - MUS[0]) < 0.01 and
                 abs(r1['zM'] - MUS[2]) < 0.01, str(r1))
         afirmar('al_lado_0_64', abs(r1['sep'] - 0.64) < 0.02, str(r1['sep']))
+
+        # ══ 1b · r233/ICO1 · LA FOTO DEL DUEÑO pinta las 4 texturas ══
+        # (dos placas × dos estados: colores únicos ≫ los ~6 del respaldo)
+        JS_RICOS = """() => {
+          const g = window.__PP_GAME;
+          const ricos = (tex) => {
+            const cvv = tex.image;
+            const d = cvv.getContext('2d')
+              .getImageData(0, 0, cvv.width, cvv.height).data;
+            const set = new Set();
+            for (let i = 0; i < d.length; i += 16)
+              set.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]);
+            return set.size;
+          };
+          return { musOn: ricos(g._musPartida.texOn),
+                   musOff: ricos(g._musPartida.texOff),
+                   vozOn: ricos(g._vozPartida.texOn),
+                   vozOff: ricos(g._vozPartida.texOff) };
+        }"""
+        try:
+            await pg.wait_for_function(
+                '() => { const r = (' + JS_RICOS + ')();'
+                ' return Object.values(r).every((v) => v > 40); }',
+                timeout=10000)
+        except Exception:
+            pass   # el chequeo de abajo cuenta el FAIL si la foto no llegó
+        r1b = await pg.evaluate(JS_RICOS)
+        afirmar('ico_foto_en_los_4_estados',
+                all(v > 40 for v in r1b.values()), str(r1b))
+        res['ico1_colores'] = r1b
 
         # ══ 2 · VOZ · EL ESTADO POR DEFECTO LO TOMA DE AJUSTES (voice=off) ══
         r2 = await pg.evaluate("""() => {

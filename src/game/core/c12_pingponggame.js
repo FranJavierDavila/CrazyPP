@@ -12924,12 +12924,20 @@ export class PingPongGame {
     try {
       const cv0 = this.renderer && this.renderer.domElement;
       if (!cv0) return;
-      // ARTE: dos placas 128×128 horneadas (medallón de la casa + altavoz;
-      // el mute con barra roja y aire apagado).
+      // ARTE v3.11.10-ICO1 (fase 233, petición del dueño: «Sustituir los
+      // iconos actuales de música y voz por los que adjunto, con su versión
+      // muteada»): la FOTO del dueño (assets/externos/ico_musica.png ·
+      // ico_musica_mute.png — medallón azul con altavoz de plata y ondas;
+      // mute con barra roja) caída ENCIMA del respaldo horneado. El dibujo
+      // viejo (mismo trazo, a escala ×2 en el lienzo 256) queda como
+      // RESPALDO mientras llega la foto o si la red la pierde — la placa
+      // nunca nace vacía y la CanvasTexture es SIEMPRE la misma (texOn/
+      // texOff inmutables: tick, sync con ajustes y sondas intactos).
       const hornea = (mute) => {
         const cv = document.createElement('canvas');
-        cv.width = 128; cv.height = 128;
+        cv.width = 256; cv.height = 256;
         const c = cv.getContext('2d');
+        c.scale(2, 2);
         c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2);
         c.fillStyle = mute ? 'rgba(20,26,36,0.82)' : 'rgba(23,78,130,0.82)';
         c.fill();
@@ -12951,6 +12959,20 @@ export class PingPongGame {
         }
         const tex = new THREE.CanvasTexture(cv);
         if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+        try {                        // r233/ICO1 · la foto del dueño
+          const im = new Image();
+          im.onload = () => {
+            try {
+              const c2 = cv.getContext('2d');
+              c2.setTransform(1, 0, 0, 1, 0, 0);   // suelta la escala ×2
+              c2.clearRect(0, 0, cv.width, cv.height);
+              c2.drawImage(im, 0, 0, cv.width, cv.height);
+              tex.needsUpdate = true;   // re-subida a la GPU, misma textura
+            } catch { /* el respaldo horneado sigue en pie */ }
+          };
+          im.src = mute ? 'assets/externos/ico_musica_mute.png'
+                        : 'assets/externos/ico_musica.png';
+        } catch { /* el respaldo horneado sigue en pie */ }
         return tex;
       };
       // r232/SYNC1 · el estado por defecto LO TOMA DE AJUSTES: el arte
@@ -13080,12 +13102,16 @@ export class PingPongGame {
       listo: false, _pto: null };
     if (typeof THREE === 'undefined') return;
     try {
-      // ARTE r232: busto de PERSONA hablando (cabeza + hombros) y las ondas
-      // de su VOZ; el mute con aire apagado y barra roja, como su hermana.
+      // ARTE r233/ICO1 (foto del dueño sobre el respaldo, como su hermana):
+      // respaldo r232 — busto de PERSONA hablando (cabeza + hombros) y las
+      // ondas de su VOZ; el mute con aire apagado y barra roja. ENCIMA cae
+      // assets/externos/ico_voz.png · ico_voz_mute.png (micrófono de plata
+      // con las ondas azules de su voz; mute con barra roja).
       const hornea = (mute) => {
         const cv = document.createElement('canvas');
-        cv.width = 128; cv.height = 128;
+        cv.width = 256; cv.height = 256;
         const c = cv.getContext('2d');
+        c.scale(2, 2);
         c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2);
         c.fillStyle = mute ? 'rgba(20,26,36,0.82)' : 'rgba(20,110,74,0.82)';
         c.fill();
@@ -13111,6 +13137,20 @@ export class PingPongGame {
         }
         const tex = new THREE.CanvasTexture(cv);
         if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+        try {                        // r233/ICO1 · la foto del dueño
+          const im = new Image();
+          im.onload = () => {
+            try {
+              const c2 = cv.getContext('2d');
+              c2.setTransform(1, 0, 0, 1, 0, 0);   // suelta la escala ×2
+              c2.clearRect(0, 0, cv.width, cv.height);
+              c2.drawImage(im, 0, 0, cv.width, cv.height);
+              tex.needsUpdate = true;   // re-subida a la GPU, misma textura
+            } catch { /* el respaldo horneado sigue en pie */ }
+          };
+          im.src = mute ? 'assets/externos/ico_voz_mute.png'
+                        : 'assets/externos/ico_voz.png';
+        } catch { /* el respaldo horneado sigue en pie */ }
         return tex;
       };
       // r232/SYNC1 · el estado por defecto LO TOMA DE AJUSTES: el arte

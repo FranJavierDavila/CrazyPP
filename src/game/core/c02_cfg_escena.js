@@ -1050,7 +1050,13 @@ export const CONFIG_MENUS = {
       // fórmula r69 recalcula tangencias y yaws sola; el hit-test vive en
       // el lienzo (uv) y no depende de la distancia.
       { id: 'L', x: 0, w: 948, altoM: 1.20, dist: 2.00 },
-      { id: 'C', x: 948, w: 1800, altoM: 1.20, dist: 2.00 },
+      // AVT4d · fase 218 · T2 (dueño: «vamos a hacerla en general un poco
+      // más grande… la ampliación puede ser de un 33 % aproximadamente»):
+      // altoM 1,20 → 1,60 en la panela CENTRAL — la fórmula r69 recalcula
+      // tangencias y yaws sola; el contenido en canvas NO cambia (la rodaja
+      // se estampa entera) → la cartela del centro (MI PERFIL y la concha
+      // compartida) crece ×1,33 en físico, y sus iconos/textos con ella.
+      { id: 'C', x: 948, w: 1800, altoM: 1.60, dist: 2.00 },
       { id: 'R', x: 2748, w: 948, altoM: 1.20, dist: 2.00 },
     ],
   },

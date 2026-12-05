@@ -1,10 +1,10 @@
 {
-  "version": "3.10.20-MAPA1",
-  "fase": 221,
-  "faseNombre": "SETF1: FANFARRIA DEL FIN + CARTELA NUEVO SET + ICONOS DEL RESUMEN",
+  "version": "3.10.21-AVT4",
+  "fase": 222,
+  "faseNombre": "AVT4d · TRES TAREAS del dueño: T1 AJUSTES — máscara dorada NUEVA (mascara.png 1087×113) sobre las CASILLAS HORIZONTALES de los nombres (antes sobre el disco del icono), encaje medido contra encaje.jpg (132,18 · centro 675 ≈ caja 674.5) rehornando 12 sprites _on · T2 MI PERFIL — panela C altoM 1,20→1,60 (×1,33), iconos partidos/victorias/racha 64→96 con textos re-maquetados (cifra+etiqueta centrados), fuera ico_logros → panel SUPERPODERES DE PALA (ico_poderes.png) con CARRUSEL de PODERES_PALA desbloqueados (3 medallones grandes, ‹ › con el mando, nombres con elipsis medida) · T3 CAMPEONATOS — carteles nuevos (c_astro/c_clown/c_forajido/c_wizard/c_zombi/r_general del zip), botones JUGAR (gemelas es/en) e INFO nuevos con estados _on (posiciones medidas del mockup_botones), y el COFRE del reverso (mockup_reverso: flotante arriba-centro, y 0.289, 0.345 m) con HALO azul perimetral del recorte (cofre_halo.png horneado del contorno alfa) pulsando en intensidad/transparencia + vaivén — ABIERTO para siempre tras GANAR el campeonato (predicado de la victoria)",
   "sdk": "1.6.0",
-  "fecha": "2026-12-04",
-  "hub": "v31020-mapa1",
+  "fecha": "2026-12-05",
+  "hub": "v31021-avt4",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2763787,
-  "golden": "5dafadca7dbbb333c197fef92d3a15dc54ca9561b11b4448c4fc0e769f549fb0"
+  "tamano": 2771749,
+  "golden": "4b417fb74e88d8d6ace510f9e31be5cb3b31869ae1dd50eb341ce0948f4c8d09"
 }

@@ -1,77 +1,69 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""AJUS2 · hornea los 6 botones de la cartela de Ajustes desde el sprite del
-dueño (fondo.png 1234×942, 6 filas de ~1234×148) + MÁSCARA dorada (mascara.png
-145×144, alfa natural ≤153) centrada en el disco del icono (76,74) para la
-variante _on (estado seleccionado — mockup «botón pulsado»).
-Salida: public/assets/ui/UI_Default/Ajustes/btn_<cat>.png y _on.png (12) +
-GEMELAS _en idénticas (convención r161 — el rótulo lo dibuja T() vivo,
-el arte es idioma-neutral: sin ellas el smoke/Producción da 12×404 en
-inglés) + montaje de verificación en scripts/probe_out/ajus2_montaje.png."""
+"""AVT4d · fase 218 · REHORNEA los 6 botones de la cartela de Ajustes con la
+MÁSCARA NUEVA del dueño (petición: «la sustituimos por una nueva máscara que
+se posiciona sobre las casillas horizontales que contienen los nombres de los
+apartados, ajustando su colocación perfectamente… diseñada para que encaje
+bien como en encaje.jpg»).
+
+ANTES (fase 214/214b): la máscara dorada (145×144) iba sobre el DISCO del
+icono (76,74). AHORA: la máscara nueva (upload/mascara.png, 1087×113, oro
+215/185/47, alfa media 153) va sobre la CASILLA HORIZONTAL del nombre:
+  · ALINEACIÓN MEDIDA contra encaje.jpg (1234×942 = el fondo nativo con la
+    fila 1 ya enmascarada): núcleo denso del encaje x 153..1208 · y 18..127;
+    núcleo denso de la máscara x 21..1085 · y 0..112 → colocar el canvas de
+    la máscara en (132, 18) sobre cada fila de 1234×149. El centro que
+    resulta (675) coincide con el centro real de la caja del nombre
+    (674.5, medido en btn_sonido) y el y0=18 es el centrado vertical
+    exacto ((149-113)/2) — encaje perfecto.
+  · DOBLE PASADA igual que la hornada r214b: alfa nativo ≈153 (60 %) → dos
+    pasadas ≈84 % (intensidad del mockup «botón pulsado» del dueño).
+  · Las BASES btn_<cat>.png (1234×149, limpias, ya hornadas en su día desde
+    fondo.png) no llevan máscara → se recomponen desde ellas, sin depender
+    de upload/ajustes_extract/.
+Salida: btn_<cat>_on.png + gemelas _en (12) + montaje de verificación en
+scripts/probe_out/ajus3_montaje.png + verificación numérica de oro."""
 from PIL import Image
 import numpy as np
 import os
 
 RAIZ = '/home/z/my-project/'
-SRC = RAIZ + 'upload/ajustes_extract/'
 DST = RAIZ + 'public/assets/ui/UI_Default/Ajustes/'
-os.makedirs(DST, exist_ok=True)
 os.makedirs(RAIZ + 'scripts/probe_out', exist_ok=True)
 
-FILAS = [0, 159, 318, 477, 635, 794]     # y de arranque de cada fila (medido)
-H = 149                                   # alto uniforme de recorte
 CATS = ['juego', 'sala', 'sonido', 'visual', 'rendi', 'pala']
-DISCO = (76, 74)                          # centro del icono en la fila (medido)
+POS = (132, 18)          # esquina del canvas de la máscara sobre la fila (medido)
 
-sp = Image.open(SRC + 'fondo.png').convert('RGBA')
-mk = Image.open(SRC + 'mascara.png').convert('RGBA')
+mk = Image.open(RAIZ + 'upload/mascara.png').convert('RGBA')
 
 piezas = []
-for i, cat in enumerate(CATS):
-    y0 = FILAS[i]
-    fila = sp.crop((0, y0, 1234, min(y0 + H, sp.height)))
-    lienzo = Image.new('RGBA', (1234, H), (0, 0, 0, 0))
-    lienzo.paste(fila, (0, 0), fila)
-    base = lienzo
-    on = lienzo.copy()
-    # máscara centrada en el disco (76, 74): el icono izquierdo SELECCIONADO.
-    # DOBLE PASADA: el alfa nativo de la máscara (≤153 = 60 %) cae por
-    # debajo del dorado del mockup «botón pulsado» del dueño (disco RGB
-    # medio 210,146,62) — dos pasadas dan alfa efectivo ≈84 % conservando
-    # el sombreado del icono, como en el mockup.
-    mx = DISCO[0] - mk.width // 2
-    my = DISCO[1] - mk.height // 2
-    on.alpha_composite(mk, (mx, my))
-    on.alpha_composite(mk, (mx, my))
-    base.save(DST + 'btn_' + cat + '.png')
+for cat in CATS:
+    base = Image.open(DST + 'btn_' + cat + '.png').convert('RGBA')
+    on = base.copy()
+    on.alpha_composite(mk, POS)
+    on.alpha_composite(mk, POS)
     on.save(DST + 'btn_' + cat + '_on.png')
-    # r161 · gemelas _en BYTE-IDENTICAS (rótulo vivo, arte sin texto)
-    base.save(DST + 'btn_' + cat + '_en.png')
     on.save(DST + 'btn_' + cat + '_on_en.png')
     piezas.append((cat, base, on))
-    print(cat, 'base', base.size, '· on con máscara en', (mx, my))
+    print(cat, '· _on con máscara nueva en', POS)
 
-# ── montaje de verificación: fila 3 (sonido) base | _on | disco pulsado real ──
-mock = Image.open(SRC + 'mockup_boton pulsado.jpg').convert('RGB')
-real = mock.crop((352, 396, 510, 550))    # disco pulsado del dueño (medido)
-m1 = piezas[2][1].resize((494, 60), Image.LANCZOS)
-m2 = piezas[2][2].resize((494, 60), Image.LANCZOS)
-real_r = real.resize((234, 220))
-mont = Image.new('RGBA', (760, 240), (10, 20, 40, 255))
-mont.paste(m1, (10, 10), m1)
-mont.paste(m2, (10, 80), m2)
-mont.paste(real_r, (10, 148))
-mont.save(RAIZ + 'scripts/probe_out/ajus2_montaje.png')
-print('montaje → scripts/probe_out/ajus2_montaje.png')
+# ── montaje de verificación: fila 3 (sonido) base | _on NUEVA | fila 1 del encaje.jpg
+enc = Image.open(RAIZ + 'upload/encaje.jpg').convert('RGB').crop((0, 0, 1234, 149))
+m1 = piezas[2][1].resize((618, 75), Image.LANCZOS)
+m2 = piezas[2][2].resize((618, 75), Image.LANCZOS)
+enc_r = enc.resize((618, 75), Image.LANCZOS)
+mont = Image.new('RGBA', (650, 260), (10, 20, 40, 255))
+mont.paste(m1, (16, 10), m1)
+mont.paste(m2, (16, 95), m2)
+mont.paste(enc_r, (16, 180))
+mont.save(RAIZ + 'scripts/probe_out/ajus3_montaje.png')
+print('montaje (base | _on nueva | referencia del dueño) → scripts/probe_out/ajus3_montaje.png')
 
-# verificación numérica: el _on del disco debe ser ORO (R-B alto) y la base no
-# (r214b · la condición ANTES medía la imagen ENTERA y cantaba «REVISAR»
-#  siempre — ahora usa el recorte zona del disco, igual que las medias)
-a0 = np.array(piezas[2][1]); a1 = np.array(piezas[2][2])
-d = (a1[:, :, 0].astype(int) - a1[:, :, 2].astype(int))
-b = (a0[:, :, 0].astype(int) - a0[:, :, 2].astype(int))
-zona = (slice(21, 128), slice(21, 128))
+# ── verificación numérica: la CASILLA del _on debe ser ORO (R-B alto) y la base no
+a0 = np.array(piezas[2][1]).astype(int)
+a1 = np.array(piezas[2][2]).astype(int)
+zona = (slice(25, 125), slice(160, 1190))     # interior de la casilla
+b = (a0[..., 0] - a0[..., 2]); d = (a1[..., 0] - a1[..., 2])
 mb = b[zona].mean(); md = d[zona].mean()
-print('R-B medio disco base:', round(mb, 1),
-      '· disco _on:', round(md, 1),
+print('R-B medio casilla base:', round(mb, 1), '· casilla _on:', round(md, 1),
       '→ dorado OK' if md > mb + 40 else '→ REVISAR')

@@ -2484,7 +2484,9 @@ export class PingPongGame {
         partidos: 'assets/ui/iconos/ico_partidos.png',
         victorias: 'assets/ui/iconos/ico_victorias.png',
         racha: 'assets/ui/iconos/ico_racha.png',
-        logros: 'assets/ui/iconos/ico_logros.png',
+        // AVT4d · fase 218 · T2 (dueño: «eliminar el ico_logros.png por
+        // ico_poderes.png»): el panel muestra los SUPERPODERES de pala
+        poderes: 'assets/ui/iconos/ico_poderes.png',
         volver: 'assets/ui/UI_Default/Jugar/btn_volver.png',
         volverOn: 'assets/ui/UI_Default/Jugar/btn_volver_on.png',
         // r185 · CARTELA MULTIJUGADOR — arte del dueño (arte_multijugador.zip):
@@ -9916,15 +9918,16 @@ export class PingPongGame {
         else { this.rules.startMatch('survival'); this.resetToss(); }
         this.closeMenu();
         break;
-      case 'achup':
-      case 'achdown': {
-        // r178 · SCROLL del panel de LOGROS (sólo insignias conseguidas):
-        // una FILA por paso; la barra dibuja el hueco visible del total.
-        const filas178 = Math.ceil((this._achConseguidas || 0) / 3);
-        const maxR178 = Math.max(0, filas178 - 2);
-        this._achScroll = Math.min(Math.max(0,
-          (this._achScroll || 0) + (r.id === 'achdown' ? 1 : -1)), maxR178);
+      case 'podiz':
+      case 'podder': {
+        // AVT4d · fase 218 · CARRUSEL de superpoderes de la ficha MI
+        // PERFIL (el panel de logros que lo llevaba se retiró — sus cases
+        // achup/achdown también): página adelante/atrás con el mando.
+        const maxP = this._podPagMax || 0;
+        this._podPag = Math.min(Math.max(0,
+          (this._podPag || 0) + (r.id === 'podder' ? 1 : -1)), maxP);
         this.drawMenu();
+        try { this.audio.playOsc(660, 880, 0.05, 'sine', 0.1, 0); } catch (eP2) { /* */ }
         break;
       }
       case 'pescup':
@@ -11968,66 +11971,82 @@ export class PingPongGame {
     const cw = (RW - 40) / 3;
     st.forEach((s, i) => {
       const sx = RX + i * (cw + 20);
-      panel(sx, 660, cw, 140);
-      if (!arte(s[0], sx + 52, 730, 64)) s[1](c, sx + 52, 730);
-      c.fillStyle = '#ffffff'; c.font = '900 42px Outfit, system-ui, sans-serif';
+      panel(sx, 660, cw, 150);
+      // AVT4d · fase 218 · T2 (dueño: «ampliar el tamaño de los iconos de
+      // ico_partidos, ico_victorias e ico_racha que casi no se distinguen y
+      // en consecuencia dejar bien maquetados los textos»): icono 64 → 96
+      // y el bloque texto centrado verticalmente: cifra (900 46) arriba,
+      // etiqueta (600 22) debajo, ambas a la misma x.
+      if (!arte(s[0], sx + 66, 735, 96)) s[1](c, sx + 66, 735);
       c.textAlign = 'left';
-      c.fillText(s[3], sx + 95, 742);
-      c.fillStyle = '#9aa7b4'; c.font = '600 21px Outfit, system-ui, sans-serif';
-      c.fillText(s[2], sx + 95, 780);
+      c.fillStyle = '#ffffff'; c.font = '900 46px Outfit, system-ui, sans-serif';
+      c.fillText(s[3], sx + 128, 728);
+      c.fillStyle = '#9aa7b4'; c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.fillText(s[2], sx + 128, 768);
     });
-    // ── panel LOGROS (DINÁMICO r178, dueño: «zona dinámica: sólo muestra
-    // las insignias conseguidas y si superan el número que permite mostrar
-    // su área aparece una barra de scroll»): rejilla 2×3 de medallones
-    // MÁS GRANDES (r 58); si las conseguidas llenan más de 2 filas,
-    // flechas + barra de scroll a la derecha (una fila por paso).
-    const conq = ACHIEVEMENTS.filter((a) => d.ach && d.ach[a.key]);
-    this._achConseguidas = conq.length;
-    const filasT = Math.ceil(conq.length / 3) || 1;
-    const sc = Math.min(this._achScroll || 0, Math.max(0, filasT - 2));
+    // ── panel SUPERPODERES DE PALA (AVT4d · fase 218 · T2, dueño:
+    // «eliminar el ico_logros.png por ico_poderes.png. Ahora no se
+    // mostrarán insignias sino los superpoderes de pala que tenga en su
+    // poder, aquellos de los que sea poseedor por tenerlos desbloqueados.
+    // Se mostrarán aquí con su correspondiente icono… como un carrusel,
+    // que podamos mover con el propio mando para ir adelante o hacia
+    // atrás») — CARRUSEL HORIZONTAL de los DESBLOQUEADOS
+    // (poderesDesbloqueados(), la BOLA LOCA nace de serie) con los iconos
+    // del registro PODERES_PALA en medallones grandes; ‹ › a los lados
+    // cuando no caben todos (3 por página — los huecos se saltan). Se
+    // dimensiona al espacio ACTUAL del panel (480 px de alto).
+    const pods = this.poderesDesbloqueados()
+      .map((id) => PODERES_PALA.find((p) => p.id === id))
+      .filter(Boolean);
+    const porPag = 3;
+    const pagsT = Math.max(1, Math.ceil(pods.length / porPag));
+    this._podPagMax = pagsT - 1;
+    const pag = Math.min(this._podPag || 0, pagsT - 1);
     panel(RX, 820, RW, 480);
-    if (!arte('logros', RX + 58, 868, 56)) {
+    if (!arte('poderes', RX + 58, 868, 56)) {
       c.fillStyle = '#f5c842'; c.font = '700 40px Outfit, system-ui, sans-serif';
-      c.textAlign = 'center'; c.fillText('🏆', RX + 58, 882);
+      c.textAlign = 'center'; c.fillText('⚡', RX + 58, 882);
       c.textAlign = 'left';
     }
     c.fillStyle = '#ffffff'; c.font = '800 34px Outfit, system-ui, sans-serif';
     c.textAlign = 'left';
-    c.fillText(T('wrl_col_logros'), RX + 100, 880);
+    c.fillText(T('perfil_poderes'), RX + 100, 880);
     c.strokeStyle = 'rgba(53,196,255,0.75)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(RX + 20, 912);
     c.lineTo(RX + RW - 20, 912); c.stroke();
-    if (filasT > 2) {
-      btn('achup', RX + RW - 64, 932, 48, 48, '▲', false,
-        undefined, undefined, 22);
-      btn('achdown', RX + RW - 64, 1252, 48, 48, '▼', false,
-        undefined, undefined, 22);
-      const ty0 = 994, ty1 = 1238;
-      // r180 · BARRA ARRASTRABLE (dueño: «las barras de scroll que sea
-      // arrastrables con el propio mando, al apuntar y arrastrar pulsando
-      // el gatillo como en el caso de los controles deslizadores»): el
-      // raíl es un rect slider — el case achtrack fija la fila AL PUNTO.
-      this._achScrollMax = Math.max(0, filasT - 2);
-      rects.push(this._mapRect({ x: RX + RW - 64, y: ty0, w: 48,
-        h: ty1 - ty0, id: 'achtrack', slider: true }));
-      this._vestRR(c, RX + RW - 56, ty0, 32, ty1 - ty0, 16);
-      c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
-      const th = Math.max(44, (ty1 - ty0) * 2 / filasT);
-      const ty = ty0 + (ty1 - ty0 - th) * (sc / Math.max(1, filasT - 2));
-      this._vestRR(c, RX + RW - 56, ty, 32, th, 16);
-      c.fillStyle = '#35c8ff'; c.fill();
+    if (pagsT > 1) {
+      btn('podiz', RX + 12, 1036, 52, 108, '‹', false, undefined, undefined, 30);
+      btn('podder', RX + RW - 64, 1036, 52, 108, '›', false, undefined, undefined, 30);
     }
-    conq.slice(sc * 3, sc * 3 + 6).forEach((a, i) => {
-      const bx = RX + 128 + (i % 3) * 196;
-      const by = 1014 + Math.floor(i / 3) * 158;
-      c.lineWidth = 8;
-      c.strokeStyle = '#f5c842';
+    const pw = (RW - 150) / porPag;
+    pods.slice(pag * porPag, pag * porPag + porPag).forEach((p, i) => {
+      const cx = RX + 75 + pw * i + pw / 2;
+      const cy = 1090;
+      c.lineWidth = 6;
+      c.strokeStyle = '#35c8ff';
       c.fillStyle = 'rgba(16,19,26,0.85)';
-      c.beginPath(); c.arc(bx, by, 58, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(bx, by, 58, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = '#f5c842';
-      c.font = '700 46px Outfit, system-ui, sans-serif'; c.textAlign = 'center';
-      c.fillText(a.emoji, bx, by + 16);
+      c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.stroke();
+      const imP = this._poderIconoImg(p.id);
+      if (imP && imP.complete && imP.naturalWidth) {
+        c.drawImage(imP, cx - 74, cy - 74, 148, 148);
+      } else {
+        c.fillStyle = '#7dd7ff'; c.font = '700 56px Outfit, system-ui, sans-serif';
+        c.textAlign = 'center'; c.fillText('⚡', cx, cy + 20);
+      }
+      c.fillStyle = '#cfe0ff'; c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      // el nombre cabe en SU slot (regla de la casa: nunca cortar a ciegas —
+      // medida real y elipsis honesta), así tres seguidos no se pegan
+      let nmP = String(p.nombre ? p.nombre() : p.id);
+      const maxW = pw - 12;
+      if (c.measureText(nmP).width > maxW) {
+        while (nmP.length > 4 && c.measureText(nmP + '…').width > maxW) {
+          nmP = nmP.slice(0, -1);
+        }
+        nmP = nmP.replace(/[\s!.¡?¿]+$/, '') + '…';
+      }
+      c.fillText(nmP, cx, 1222);
     });
     c.textAlign = 'left';
     c.restore();
@@ -12527,6 +12546,22 @@ export class PingPongGame {
       }
       return lista;
     } catch { return ['bolaloca']; }
+  }
+
+  /** AVT4d · fase 218 · Image en caché del icono de un superpoder (su
+   *  PODERES_PALA.png) para el carrusel de MI PERFIL — el menú repinta por
+   *  frame: al llegar el PNG el medallón se materializa solo. */
+  _poderIconoImg(id) {
+    if (!this._podIconos) this._podIconos = {};
+    if (this._podIconos[id]) return this._podIconos[id];
+    const p = PODERES_PALA.find((x) => x.id === id);
+    if (!p || !p.png) return null;
+    try {
+      const img = new Image();
+      img.src = p.png;
+      this._podIconos[id] = img;
+      return img;
+    } catch { return null; }
   }
 
   /** CORONACIÓN de un campeonato (duelo final ganado): libera UN superpoder
@@ -21462,11 +21497,18 @@ export class PingPongGame {
     // allá sólo se muestran TRES niveles de profundidad (lineal entre
     // puntos para el arrastre continuo)
     opacidad: [1, 0.6, 0.3, 0],
-    // JUGAR/INFO ANCLADOS a la carta enfocada (fracción del cartel
-    // 0.735×1.05): Jugar centrado en la parte baja (−0.345 medido de la
-    // captura) · Info en la esquina superior derecha (d = lado del quad)
-    btnPlay: { x: 0.0, y: -0.345, d: 0.15 },
-    btnInfo: { x: 0.289, y: 0.476, d: 0.16 },
+    // JUGAR/INFO ANCLADOS a la carta enfocada — AVT4d · fase 218 · T3
+    // (mockup_botones del dueño, MEDIDO: Jugar = placa 2:1 centrada abajo,
+    // centro y 0.900 y ancho 0.64 del cartel → 0.47×0.235 m; Info = badge
+    // cuadrado en la esquina superior derecha, centro (0.859, 0.099) y
+    // 0.16 del cartel → 0.12 m). Fracciones del cartel 0.735×1.05.
+    btnPlay: { x: 0.0, y: -0.42, w: 0.47, h: 0.235 },
+    btnInfo: { x: 0.264, y: 0.421, d: 0.12 },
+    // el COFRE del reverso (mockup_reverso del dueño, medido por los
+    // remaches naranjas): flotante en la parte superior del dorso, centro
+    // y 0.289 del cartel y ancho 0.47 → 0.345 m de ancho; el halo azul
+    // (cofre_halo.png) pulsa DETRÁS; ABIERTO para siempre tras ganar
+    cofre: { y: 0.2215, w: 0.345 },
     // el VOLVER de SIEMPRE, esquina superior izquierda DENTRO del panel —
     // MÁS GRANDE y bien visible (captura del dueño: «tenemos espacio»;
     // 206×80 px ↔ 0.34 m de ancho)
@@ -21577,6 +21619,10 @@ export class PingPongGame {
     if (this._chmpImgs) return this._chmpImgs;
     const nombres = ['btn_deslizar', 'btn_deslizar_on', 'btn_info', 'btn_info_on',
       'btn_play', 'btn_play_on',
+      // AVT4d · fase 218 · T3: gemela inglesa del play (zip del dueño) +
+      // el cofre del reverso (cerrado/abierto) y su halo perimetral
+      'btn_play_ingles', 'btn_play_ingles_on',
+      'cofre', 'cofre_open', 'cofre_halo',
       'candado', 'cinta', 'icono_victoria', 'nombre', 'r_general',
       'c_astro', 'c_clown', 'c_forajido', 'c_wizard', 'c_zombi'];
     const imgs = {};
@@ -21610,6 +21656,7 @@ export class PingPongGame {
         acercIdx: -1, acercK: 0, acerc: null, acercPendiente: false,
         hovers: [null, null], cards: [], posters: [], dorsos: [],
         candados: [], victorias: [], btns: {},
+        cofres: [], halos: [],   // AVT4d · el cofre del reverso + su halo
       };
       cc.im = this._chmpArte();   // registro del arte del dueño (llega async)
       // el arco del menú se aparta mientras la cartela vive
@@ -21729,6 +21776,39 @@ export class PingPongGame {
         victoria.userData.chmpIdx = i;
         card.add(victoria);
         cc.victorias.push(victoria);
+        // ── AVT4d · fase 218 · T3 · el COFRE del reverso (mockup_reverso
+        //    del dueño): flotante en la parte superior del dorso, mira hacia
+        //    ATRÁS como el dorso (culling: se ve sólo con la carta girada).
+        //    DETRÁS su HALO: trazo perimetral del propio recorte del cofre
+        //    (cofre_halo.png horneado del contorno alfa) con luz azulada
+        //    difuminada que PULSA en intensidad y transparencia (update).
+        //    ABIERTO para siempre cuando el campeonato ya se ganó (su
+        //    textura la fija _chmpColoca con el predicado de la victoria).
+        const texHalo = this._chmpTex(cc.im.cofre_halo);
+        const halo = new THREE.Mesh(
+          new THREE.PlaneGeometry(C.cofre.w * 1.62, C.cofre.w * 1.62 * 860 / 800),
+          new THREE.MeshBasicMaterial({ map: texHalo || null, transparent: true,
+            depthTest: false, depthWrite: false, fog: false,
+            blending: THREE.AdditiveBlending }));
+        halo.position.set(0, C.cofre.y, 0.005);
+        halo.rotation.y = Math.PI;
+        halo.renderOrder = 87;
+        halo.userData.chmpIdx = i;
+        card.add(halo);
+        cc.halos.push(halo);
+        const texCofre = this._chmpTex(cc.im.cofre);
+        const cofre = new THREE.Mesh(
+          new THREE.PlaneGeometry(C.cofre.w, C.cofre.w * 565 / 530),
+          new THREE.MeshBasicMaterial({ map: texCofre || null, transparent: true,
+            depthTest: false, depthWrite: false, fog: false }));
+        cofre.position.set(0, C.cofre.y, 0.008);
+        cofre.rotation.y = Math.PI;
+        cofre.renderOrder = 88;
+        cofre.userData.chmpIdx = i;
+        cofre.userData.yBase = C.cofre.y;
+        cofre.userData.ganado = null;   // la textura se fija en _chmpColoca
+        card.add(cofre);
+        cc.cofres.push(cofre);
         group.add(card);
         cc.cards.push(card);
       }
@@ -21736,10 +21816,15 @@ export class PingPongGame {
       // ── capas 2 · JUGAR / INFO ANCLADOS a la carta enfocada (mockup del
       //    dueño): Jugar CENTRADO en la parte baja · Info en la esquina
       //    superior derecha — la posición exacta la da _chmpColoca en cada
-      //    colocación; cada uno con sus DOS estados (btn_* / btn_*_on) ──
+      //    colocación; cada uno con sus DOS estados (btn_* / btn_*_on).
+      //    AVT4d · el play tiene GEMELA INGLESA (btn_play_ingles) y es 2:1;
+      //    el info es 1:1 — geometría por botón (medido del mockup).
       for (const [clave, cfg] of [['play', C.btnPlay], ['info', C.btnInfo]]) {
-        const par = this._chmpParBoton(clave === 'play' ? 'btn_play' : 'btn_info');
-        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cfg.d, cfg.d), par.mat);
+        const par = this._chmpParBoton(this._chmpNombreBoton(clave));
+        const geo = (clave === 'play')
+          ? new THREE.PlaneGeometry(cfg.w, cfg.h)
+          : new THREE.PlaneGeometry(cfg.d, cfg.d);
+        const mesh = new THREE.Mesh(geo, par.mat);
         mesh.renderOrder = 90;   // SOBRE la carta central (su frente es RO 86)
         mesh.userData.chmpBtn = clave;
         group.add(mesh);
@@ -21947,6 +22032,15 @@ export class PingPongGame {
     return lineas;
   }
 
+  /** AVT4d · fase 218 · nombre del arte de un botón: el PLAY tiene gemela
+   *  inglesa (botones_campeonato.zip: btn_play_ingles[_on]) y el resto es
+   *  idioma-neutral — misma elección al crear y al re-pintar el arte. */
+  _chmpNombreBoton(clave) {
+    const es = (typeof __ppLang !== 'undefined' && __ppLang === 'en');
+    return clave === 'play' ? (es ? 'btn_play_ingles' : 'btn_play')
+      : clave === 'info' ? 'btn_info' : 'btn_deslizar';
+  }
+
   /** Par de texturas base/_on de un botón (cae a la base sin gemela). */
   _chmpParBoton(nombre, espejo) {
     const cc = this.champCartela;
@@ -22101,8 +22195,7 @@ export class PingPongGame {
         if (clave === 'volver') continue;
         const b = cc.btns[clave];
         const espejo = clave === 'R';
-        const nomFicha = clave === 'play' ? 'btn_play'
-          : clave === 'info' ? 'btn_info' : 'btn_deslizar';
+        const nomFicha = this._chmpNombreBoton(clave);
         const imBase = cc.im[nomFicha];
         const texBase = this._chmpTex(imBase && imBase.width ? imBase : null);
         if (texBase) {
@@ -22133,6 +22226,24 @@ export class PingPongGame {
         const viejaM = dorso.material;
         dorso.material = mat;
         try { if (viejaM.map) viejaM.map.dispose(); viejaM.dispose(); } catch (e5) { /* */ }
+      }
+      // AVT4d · fase 218 · el COFRE y su HALO nacen sin mapa (la carga del
+      // arte es async) — al llegar cada PNG, textura en su material
+      for (let i = 0; i < cc.cofres.length; i++) {
+        const cof = cc.cofres[i];
+        const texCof = this._chmpTex(cc.im[cof.userData.ganado ? 'cofre_open' : 'cofre']);
+        if (texCof) {
+          if (cof.material.map) { try { cof.material.map.dispose(); } catch (e7) { /* */ } }
+          cof.material.map = texCof;
+          cof.material.needsUpdate = true;   // null→mapa exige recompilar
+        }
+        const hl = cc.halos[i];
+        const texH = this._chmpTex(cc.im.cofre_halo);
+        if (hl && texH) {
+          if (hl.material.map) { try { hl.material.map.dispose(); } catch (e8) { /* */ } }
+          hl.material.map = texH;
+          hl.material.needsUpdate = true;
+        }
       }
       this._chmpPintaNombre();
     } catch (eRA) { /* el repintado jamás rompe la cartela */ }
@@ -22286,6 +22397,8 @@ export class PingPongGame {
       card.children[1].renderOrder = ro;   // dorso
       card.children[2].renderOrder = ro + 2;   // candado
       card.children[3].renderOrder = ro + 2;   // victoria
+      if (card.children[4]) card.children[4].renderOrder = ro + 1;   // halo
+      if (card.children[5]) card.children[5].renderOrder = ro + 2;   // cofre
       // REGLA DE COLOR: sólo el índice N (|d| < 0.25) conserva color pleno;
       // el resto desatura y baja luz — esté bloqueado, abierto o ganado
       const gris = Math.max(0, Math.min(1, (Math.abs(d) - 0.25) / 0.5));
@@ -22309,6 +22422,20 @@ export class PingPongGame {
       const ganado = !!(ch && !ch.locked && (this.champs.championFlag(ch.id) ||
         (this.champs.leyendaFlag && this.champs.leyendaFlag(ch.id))));
       cc.victorias[i].visible = ganado;
+      // AVT4d · el COFRE del reverso: ABIERTO para siempre en los
+      // campeonatos ya ganados («indicando que ya se recogió su
+      // recompensa») — el cambio de textura sólo cuando el estado muta
+      // (esta colocación corre por frame durante el arrastre)
+      const cof = cc.cofres[i];
+      if (cof && cof.userData.ganado !== ganado) {
+        cof.userData.ganado = ganado;
+        const texCof = this._chmpTex(ganado ? cc.im.cofre_open : cc.im.cofre);
+        if (texCof) {
+          if (cof.material.map) { try { cof.material.map.dispose(); } catch (e6) { /* */ } }
+          cof.material.map = texCof;
+          cof.material.needsUpdate = true;   // null→mapa exige recompilar
+        }
+      }
       // hover honesto: el bloqueado no reacciona al puntero
       card.children[0].userData.sinHover = !!(ch && ch.locked);
     }
@@ -22353,6 +22480,21 @@ export class PingPongGame {
         const k = 1 - Math.pow(1 - cc.t / 0.4, 3);
         cc.group.scale.setScalar(0.12 + 0.88 * k);
       } else cc.group.scale.setScalar(1);
+      // AVT4d · fase 218 · T3: el cofre FLOTA (vaivén suave) y su halo
+      // azul PULSA en intensidad y transparencia — el trazo perimetral del
+      // recorte del cofre vivo; sólo en cartas visibles (opacidad de la
+      // profundidad manda: el halo la multiplica, nunca la supera)
+      for (let i = 0; i < cc.cofres.length; i++) {
+        const cf = cc.cofres[i], hl = cc.halos[i];
+        if (!cf || !cf.parent || !cf.parent.visible) continue;
+        cf.position.y = cf.userData.yBase +
+          Math.sin(cc.t * 1.7 + i * 1.1) * 0.012;
+        if (hl && hl.material.map) {
+          const pulso = 0.55 + 0.38 * Math.sin(cc.t * 2.3 + i * 1.7);
+          hl.material.opacity = cf.material.opacity * pulso;
+          hl.scale.setScalar(1 + 0.045 * Math.sin(cc.t * 2.3 + i * 1.7));
+        }
+      }
       // snap EaseInOutCubic (espec §Animación de Transición)
       if (cc.anim && !cc.drag) {
         cc.anim.t += dt;

@@ -2306,7 +2306,11 @@ export class PingPongGame {
     // r163 · precarga TEMPRANA (antes 5 s): el menú abre al arrancar y el
     // arte debía estar camino YA (informe del dueño: «el menú no se abre
     // al principio, sigue estando antiguo»).
-    setTimeout(() => { try { this._uiPrecarga(); } catch (eUIPC) { /* */ } }, 900);
+    setTimeout(() => {
+      try { this._uiPrecarga(); } catch (eUIPC) { /* */ }
+      // fase 218 · SHOP1 · el arte de la tienda flotante camino YA
+      try { this._shopArte(); } catch (eSHPC) { /* */ }
+    }, 900);
     this.menuTex = null;   // r68 · la textura «central» se crea en el bucle
     /* r70 · ASPECTO EXACTO (causa raíz de los círculos elípticos): r69
      * estrechó los anchos físicos de las panelas sin tocar el lienzo — la
@@ -4047,7 +4051,8 @@ export class PingPongGame {
       : this.menuPage === 'jugar' ? 'Jugar'
       : this.menuPage === 'escalera' ? 'Escalera'
       : this.menuPage === 'entrena' ? 'Entrena'
-      : this.menuPage === 'opts' ? 'Ajustes' : null;   // AJUS2 · fase 214
+      : this.menuPage === 'opts' ? 'Ajustes'   // AJUS2 · fase 214
+      : this.menuPage === 'tienda' ? 'Tienda' : null;   // fase 218 · SHOP1
     const uiCart = _uiNom ? this._uiCartelaDef(_uiNom) : null;
     // r172 · UNA SOLA PIEZA: la cartela Escalera retira el arco de tres
     // rodajas y monta su PANELA DEDICADA (lienzo completo, sin ranuras).
@@ -4063,8 +4068,17 @@ export class PingPongGame {
       this._menuLados = ['ESC'];
     } else {
       if (this._menuPanelaEscalera) this._menuPanelaEscalera.visible = false;
-      this._menuArco(uiCart && this._uiModo(_uiNom)
-        ? (uiCart.lados || ['C']) : ladosPag);
+      // fase 218 · SHOP1 · la cartela Main COMPARTE el arco con la
+      // cartela shop flotante (mockup del dueño: «al lado de la cartela
+      // principal»): la Main monta TAMBIÉN la L — tangente a la C por la
+      // fórmula r69 (la C sigue AL FRENTE, yaw 0, ancla intacta). La L
+      // queda vacía en las demás cartelas (cero impacto).
+      let ladosCart = (uiCart && this._uiModo(_uiNom))
+        ? (uiCart.lados || ['C']) : ladosPag;
+      if (_uiNom === 'Main' && ladosCart.indexOf('L') < 0) {
+        ladosCart = ['L'].concat(ladosCart);
+      }
+      this._menuArco(ladosCart);
     }
     if (LEG) {
       // r163c · CON CARTELA, SIN CONCHA: la cartela pinta SU panela
@@ -4233,6 +4247,12 @@ export class PingPongGame {
       // botones con estado _on al apuntar); si falta UNA pieza, el
       // vestíbulo legado sigue sin cambios (fallback progresivo).
       if (this._uiModo('Main') && this._uiCartela('Main', rects)) {
+        // fase 218 · SHOP1 · la CARTELA SHOP FLOTANTE al lado izquierdo de
+        // la Main (panela L del arco — mockup del dueño): arte shop.png
+        // RECORTADO a su alfa + hit que abre la cartela TIENDA. Las alertas
+        // promo_*.png viven en mallas vivas hijas de la L (_shopTick:
+        // flotación + halo que destella cada 10 s + rotación de la lista).
+        this._uiShopCartela(rects);
         this.menuRects = rects;
         this._menuState = this.rules.state;
         this._menuTipDraw(c, rects);   // tooltip del control apuntado
@@ -4244,6 +4264,26 @@ export class PingPongGame {
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);   // tooltip del control apuntado
       this._menuTexSube();
+      return;
+    }
+    // fase 218 · SHOP1 · CARTELA TIENDA: se abre desde la shop flotante y
+    // al abrirse DESAPARECEN TODAS las cartelas presentes («al pulsar sobre
+    // shop.png se abrirá una nueva cartela desapareciendo todas las que
+    // estuviesen presentes antes de abrirla» — dueño): esta página sólo
+    // monta la C con el montaje COMÚN VACÍO — sólo el Volver de SIEMPRE en
+    // su esquina superior izquierda (los contenidos de la tienda llegan en
+    // una fase posterior). El Volver (page:main) borra la cartela y
+    // restaura Main con shop y su icono de promoción.
+    if (this.menuPage === 'tienda') {
+      if (this._uiModo('Tienda') && this._uiCartela('Tienda', rects)) {
+        this.menuRects = rects;
+        this._menuState = this.rules.state;
+        this._menuTipDraw(c, rects);
+        this._menuTexSube();
+        return;
+      }
+      this.menuPage = 'main';   // sin arte: fallback progresivo, nada roto
+      this.drawMenu();
       return;
     }
     if (this.menuPage === 'multi') {
@@ -5735,7 +5775,8 @@ export class PingPongGame {
       : this.menuPage === 'jugar' ? 'Jugar'
       : this.menuPage === 'escalera' ? 'Escalera'
       : this.menuPage === 'entrena' ? 'Entrena'
-      : this.menuPage === 'opts' ? 'Ajustes' : null;   // AJUS2 · fase 214
+      : this.menuPage === 'opts' ? 'Ajustes'   // AJUS2 · fase 214
+      : this.menuPage === 'tienda' ? 'Tienda' : null;   // fase 218 · SHOP1
     if (!pag) return;
     if (this._uiCartelaLista(pag)) {
       if (this._uiModoVals[pag] === false &&
@@ -6453,6 +6494,260 @@ export class PingPongGame {
       this._uiMallaRecIn.visible = false;
       if (this._uiMallaRecOut) this._uiMallaRecOut.visible = false;
     }
+  }
+
+  /* =====================================================================
+   *  fase 218 · SHOP1 · LA TIENDA FLOTANTE (shop.png) — encargo del dueño
+   *  ---------------------------------------------------------------------
+   *  «Vamos a colocar al lado de la cartela principal Main una nueva
+   *  cartela flotante que será shop.png… mostrará superpuesta en su zona
+   *  central azul diferentes alertas de promociones (serán imágenes que
+   *  siempre empezarán por el texto promo_, por ejemplo promo_default.png
+   *  o avisos de alertas en la tienda). Estas alertas serán iconos
+   *  recortados con transparencia que tendrán un ligero movimiento de
+   *  flotación un poco por encima de la cartela de shop y sobre su zona de
+   *  presentación (ventana central azul) y dispondrán de un halo de color
+   *  en su perímetro que fluctuará o destellará de forma periódica cada
+   *  10 segundos. Al pulsar sobre shop.png se abrirá una nueva cartela
+   *  desapareciendo todas las que estuviesen presentes antes de abrirla…
+   *  con el botón volver que borrará la cartela de tienda y volverá a
+   *  mostrar la cartela de main, con shop y el icono de promoción».
+   *  · shop.png vive en la PANELA L del arco (tangente a la C de la
+   *    cartela Main — fórmula r69), pintada a canvas RECORTADA a su alfa
+   *    (regla de oro del proyecto) con su hit (page:tienda).
+   *  · Las alertas promo_*.png viven en MALLAS VIVAS hijas de la panela L
+   *    (lección r83: GPU pura, cero repintados de lienzo): flotación
+   *    suave, HALO aditivo dorado que destella UNA vez por ciclo de 10 s
+   *    y ROTACIÓN de la lista (promos.json) con crossfade de 400 ms.
+   *  · La cartela TIENDA (def data-driven en c02, montaje común) abre
+   *    VACÍA: sólo el Volver de SIEMPRE (page:main) — los contenidos
+   *    llegan en una fase posterior. En 'tienda' la shop NO se pinta
+   *    (pintor exclusivo de la página main) y _shopTick apaga las mallas.
+   *  ===================================================================== */
+  static SHOP = {
+    // arte del dueño (shop.png 768×1024 · promo_*.png recortados con alfa)
+    base: 'assets/ui/UI_Default/Shop/',
+    // GEOMETRÍA sobre la panela L (rodaja 948×1400 del lienzo 3696×1400):
+    // cartela 750×1000 centrada en la rodaja (99..849 · 200..1200) — el
+    // arte entra ×0.9766 UNIFORME (aspecto nativo 768×1024 intacto).
+    x: 99, y: 200, w: 750, h: 1000,
+    // CENTRO de la ventana de presentación (marco dorado del arte, medido
+    // sobre shop.png 768×1024: ventana x 128..392 · y 232..508)
+    ventCx: 260, ventCy: 370,
+    promoW: 452,      // ancho del icono en px de LIENZO (~60 % de la cartela)
+    flot: 10,         // px de flotación (vaivén suave ~4,5 s)
+    cicloMs: 10000,   // destello del halo + rotación de promos (dueño: 10 s)
+    halo: [255, 208, 92],   // dorado de la casa
+  };
+
+  /** fase 218 · CARGA del arte de la tienda flotante (una vez por sesión;
+   *  cada llegada repinta el menú abierto — mismo contrato que _uiArteLlego).
+   *  shop.png + la LISTA de alertas (promos.json del dueño): el nombre ES
+   *  el contrato — imágenes promo_*.png recortadas; sin JSON o sin lista
+   *  cae a promo_default.png (nunca rompe). */
+  _shopArte() {
+    if (this._shopImgs) return this._shopImgs;
+    const SH = this.constructor.SHOP;
+    const im = new Image();
+    this._shopImgs = { shop: im, ok: false };
+    im.onload = () => {
+      this._shopImgs.ok = true;
+      this._uiCv[SH.base + 'shop'] = im;   // caché estándar (_uiVivaTex)
+      try { if (this.menuOpen) this.drawMenu(); } catch (eSH) { /* */ }
+    };
+    im.onerror = () => { this._shopImgs.fallo = true; };
+    im.src = SH.base + 'shop.png';
+    this._shopPromoLis = [];     // nombres promo_*.png cargados (en orden)
+    this._shopPromoIdx = 0;
+    this._shopCiclo = -1;
+    try {
+      fetch(SH.base + 'promos.json', { cache: 'no-cache' })
+        .then((r2) => (r2.ok ? r2.json() : Promise.reject(new Error('http'))))
+        .then((j) => {
+          const lis = Array.isArray(j) ? j
+            : (j && Array.isArray(j.promos)) ? j.promos : [];
+          this._shopCargaPromos(lis.length ? lis : ['promo_default.png']);
+        })
+        .catch(() => this._shopCargaPromos(['promo_default.png']));
+    } catch (eF) { this._shopCargaPromos(['promo_default.png']); }
+    return this._shopImgs;
+  }
+
+  /** fase 218 · Carga UNA A UNA las alertas promo_*.png de la lista (el
+   *  nombre ES el contrato: fuera nombres que no empiezan por promo_; una
+   *  promo ausente se ignora sin romper la lista). */
+  _shopCargaPromos(nombres) {
+    const SH = this.constructor.SHOP;
+    for (const n of nombres) {
+      const nom = String(n || '');
+      if (nom.indexOf('promo_') !== 0) continue;   // contrato del dueño
+      const im = new Image();
+      im.onload = () => {
+        this._uiCv[SH.base + nom.replace(/\.png$/i, '')] = im;
+        if (this._shopPromoLis.indexOf(nom) < 0) this._shopPromoLis.push(nom);
+        try { if (this.menuOpen) this.drawMenu(); } catch (eP) { /* */ }
+      };
+      im.onerror = () => { /* el dueño la retiró: fuera sin ruido */ };
+      im.src = SH.base + nom;
+    }
+  }
+
+  /** fase 218 · PINTOR de la cartela shop flotante en la panela L (al lado
+   *  IZQUIERDO de la Main — mockup del dueño): arte RECORTADO a su alfa +
+   *  hit que abre la cartela TIENDA. Devuelve false sin arte (la Main
+   *  sigue tal cual — fallback progresivo, cero riesgo). */
+  _uiShopCartela(rects) {
+    const SH = this.constructor.SHOP;
+    if (!this._shopImgs) this._shopArte();
+    const im = (this._shopImgs && this._shopImgs.ok)
+      ? this._shopImgs.shop : null;
+    if (!im) return false;
+    const c = this.menuCanvas.getContext('2d');
+    const hov = this.menuHover.includes(rects.length);
+    c.save();
+    if (hov) {   // el apuntado ENCIEDE (mismo lenguaje que los medallones)
+      c.shadowColor = 'rgba(255,208,92,0.85)';
+      c.shadowBlur = 26;
+    }
+    c.drawImage(im, SH.x, SH.y, SH.w, SH.h);
+    c.restore();
+    rects.push({ x: SH.x - 8, y: SH.y - 8, w: SH.w + 16, h: SH.h + 16,
+      id: 'page:tienda' });
+    return true;
+  }
+
+  /** fase 218 · Textura del HALO (radial dorado de la casa, bordes muertos)
+   *  — generada UNA vez (el destello es OPACIDAD, no re-hornada). */
+  _shopHaloTex() {
+    if (this._shopHaloT) return this._shopHaloT;
+    const [r, g, b] = this.constructor.SHOP.halo;
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const c = cv.getContext('2d');
+    const g2 = c.createRadialGradient(128, 128, 8, 128, 128, 126);
+    g2.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.62)');
+    g2.addColorStop(0.42, 'rgba(' + r + ',' + g + ',' + b + ',0.30)');
+    g2.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+    c.fillStyle = g2;
+    c.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    this._shopHaloT = tex;
+    return tex;
+  }
+
+  /** fase 218 · Malla hija de la PANELA L (plano 1×1 escalado por frame —
+   *  el aspecto de cada promo manda; mismo pacto que _uiVivaMalla: sin
+   *  raycast y en frente del cristal). zPx en metros sobre el plano. */
+  _shopMalla(zPx) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false,
+        depthTest: false, opacity: 0 }));
+    mesh.position.z = zPx;
+    mesh.renderOrder = zPx >= 0.005 ? 10000 : 9999;   // halo bajo la promo
+    mesh.raycast = () => {};
+    this._menuPanelaDe.L.add(mesh);
+    return mesh;
+  }
+
+  /** fase 218 · LATIDO por fotograma de la tienda flotante (desde
+   *  menuFxTick — GPU pura, lección r83): flotación de la promo, HALO que
+   *  destella UNA vez por ciclo de 10 s y ROTACIÓN de la lista con
+   *  crossfade de 400 ms. Sólo vive en la CARTELA MAIN (página 'main' con
+   *  arte completo): al abrir la TIENDA —o cualquier otra cartela— las
+   *  mallas se apagan («desapareciendo todas las que estuviesen
+   *  presentes» — dueño). */
+  _shopTick(ahora) {
+    const SH = this.constructor.SHOP;
+    const vivo = !!(this.menuOpen && this.menuPage === 'main' &&
+      this._uiModoVals.Main && this._shopImgs && this._shopImgs.ok &&
+      this._menuPanelaDe && this._menuPanelaDe.L &&
+      this._menuPanelaDe.L.visible);
+    if (!vivo) {
+      for (const m of [this._shopMallaP, this._shopMallaP2,
+                       this._shopMallaH]) {
+        if (m && m.visible) { m.visible = false; m.material.opacity = 0; }
+      }
+      return;
+    }
+    const mL = this._menuPanelaDe.L;
+    const paL = mL.userData.panela;
+    const mX = paL.anchoM / paL.w;
+    const mY = paL.altoM / CONFIG_MENUS.lienzo.alto;
+    const promos = (this._shopPromoLis && this._shopPromoLis.length)
+      ? this._shopPromoLis : null;
+    if (!promos) return;   // sin alertas cargadas aún (llegan async)
+    const t = ahora / 1000;
+    const cx = SH.x + (SH.ventCx / 768) * SH.w;   // centro de la ventana
+    const cy = SH.y + (SH.ventCy / 1024) * SH.h;
+    const fy = Math.sin(t * 1.4) * SH.flot;       // flotación (~4,5 s)
+    const rz = Math.sin(t * 1.15 + 0.4) * 0.02;   // cabeceo mínimo
+    // ROTACIÓN de la lista cada ciclo (dueño: «diferentes alertas de
+    // promociones»); el crossfade lo arma el cambio de textura abajo
+    const ciclo = Math.floor(ahora / SH.cicloMs);
+    if (ciclo !== this._shopCiclo) {
+      if (this._shopCiclo >= 0 && promos.length > 1) {
+        this._shopPromoIdx = (this._shopPromoIdx + 1) % promos.length;
+      }
+      this._shopCiclo = ciclo;
+    }
+    const nomA = promos[this._shopPromoIdx % promos.length];
+    const imA = this._uiCv[SH.base + nomA.replace(/\.png$/i, '')];
+    if (!imA) return;
+    const texIn = this._uiVivaTex(SH.base +
+      nomA.replace(/\.png$/i, ''));
+    if (!texIn) return;
+    if (!this._shopMallaP) this._shopMallaP = this._shopMalla(0.005);
+    const mp = this._shopMallaP;
+    if (mp.material.map !== texIn) {
+      // el saliente se funde fuera (mismo crossfade que el recurso Jugar)
+      if (mp.material.map && mp.visible) {
+        if (!this._shopMallaP2) this._shopMallaP2 = this._shopMalla(0.005);
+        const mo = this._shopMallaP2;
+        mo.material.map = mp.material.map;
+        mo.material.opacity = mp.material.opacity || 1;
+        mo.scale.copy(mp.scale);
+        mo.position.copy(mp.position);
+        mo.rotation.z = mp.rotation.z;
+        mo.visible = true;
+      }
+      mp.material.map = texIn;
+      mp.material.opacity = 0;
+      this._shopFadeT0 = ahora;
+    }
+    // geometría viva: ancho FIJO, alto POR IMAGEN (recortes sin deformar)
+    const wP = SH.promoW * mX;
+    const hP = wP * (imA.height / Math.max(1, imA.width));
+    mp.scale.set(wP, hP, 1);
+    mp.position.x = (cx - paL.w / 2) * mX;
+    mp.position.y = (CONFIG_MENUS.lienzo.alto / 2 - (cy - fy)) * mY;
+    mp.rotation.z = rz;
+    // crossfade de la rotación (400 ms, receta r164)
+    const kf = Math.min(1, (ahora - (this._shopFadeT0 || ahora)) / 400);
+    mp.material.opacity = kf;
+    if (this._shopMallaP2 && this._shopMallaP2.visible) {
+      this._shopMallaP2.material.opacity = 1 - kf;
+      if (kf >= 1) this._shopMallaP2.visible = false;
+    }
+    // HALO dorado que destella UNA VEZ por ciclo de 10 s (dueño: «fluctuará
+    // o destellará de forma periódica cada 10 segundos»): seno^3 = un
+    // destello que sube y baja DENTRO del ciclo; reposo tenue el resto.
+    if (!this._shopMallaH) this._shopMallaH = this._shopMalla(0.0035);
+    const mh = this._shopMallaH;
+    if (!mh.material.map) mh.material.map = this._shopHaloTex();
+    mh.material.blending = THREE.AdditiveBlending;
+    const fase = (ahora % SH.cicloMs) / SH.cicloMs;
+    const destello = Math.pow(Math.max(0, Math.sin(Math.PI * fase)), 3);
+    mh.material.opacity = 0.14 + 0.72 * destello;
+    const kH = 1 + 0.10 * destello;
+    mh.scale.set(wP * 1.30 * kH, hP * 1.42 * kH, 1);
+    mh.position.x = mp.position.x;
+    mh.position.y = mp.position.y;
+    mh.rotation.z = rz;
+    mh.visible = true;
+    mp.visible = true;
   }
 
   /** r164 · la selección del recurso Jugar es EVENTO (no bucle): el hover
@@ -8691,6 +8986,7 @@ export class PingPongGame {
     this.menuFxSweep(ahora);   // r83 · el barrido vive también con el menú quieto
     this.menuFxVivo(ahora);    // r138 · flotación + halo de apuntado (GPU pura)
     this._uiVivasTick(ahora);  // r164 · vaivén + crossfade en mallas (GPU pura)
+    this._shopTick(ahora);     // fase 218 · tienda flotante: promo + halo 10 s
   }
 
   /** r138 · 13ª PASADA · EL MENÚ VIVO — movimiento continuo del arco.
@@ -9746,6 +10042,7 @@ export class PingPongGame {
             arg === 'jugar' || arg === 'perfil' || arg === 'perfil_edit' ||   // r156 · MI PERFIL + JUGAR
             arg === 'escalera' || arg === 'entrena' ||   // r166 · cartelas del modo ESCALERA y ENTRENAMIENTO
             arg === 'desafio' ||   // r194 · FASE 194 · RETO DEL DÍA (página propia)
+            arg === 'tienda' ||    // fase 230 · SHOP1 PORTE · cartela de la tienda (vía shop.png)
             arg === 'optsJuego' || arg === 'optsSala' || arg === 'optsSonido' ||
             arg === 'optsVisual' || arg === 'optsRendi' ||
             arg === 'optsPala' ||
@@ -9753,6 +10050,13 @@ export class PingPongGame {
             arg === 'optsSalaBola' || arg === 'optsSalaHall' ||
             arg === 'hallpick') {   // r96 · submenús SALA/MESA · r21 · BOLA · r23 · HALL
           this.menuPage = arg;
+          // fase 230 · SHOP1 PORTE · el FLASH de pulsación (r81) NO
+          // sobrevive a la navegación: su rect vive en coordenadas de la
+          // página ANTERIOR y los repintados vivos del flash (menuFxTick a
+          // 60 ms) horneaban el velo blanco sobre la página NUEVA — la
+          // cartela TIENDA (zonas transparentes) lo destapaba como un
+          // fantasma de la shop. El toque muere con la página que lo tuvo.
+          this._menuFlash = null;
           // r163 · entrar en JUGAR: la selección vuelve al defecto
           // (start — jugar.png en pantalla al abrir la cartela)
           // r164 · el fade vive en las mallas: aquí solo se resetea la
@@ -22555,9 +22859,9 @@ export class PingPongGame {
       if (cc.im.r_general && cc.im.r_general.width) {
         c.drawImage(cc.im.r_general, 0, 0, 690, 986);
       } else {
-        c.fillStyle = '#0a1120'; c.fillRect(0, 0, 690, 986);
+        c.fillStyle = '#f7eed8'; c.fillRect(0, 0, 690, 986);
       }
-    } catch (eD0) { c.fillStyle = '#0a1120'; c.fillRect(0, 0, 690, 986); }
+    } catch (eD0) { c.fillStyle = '#f7eed8'; c.fillRect(0, 0, 690, 986); }
     try {
       const ent = (this.champs.entries || []).find((x) => x.id === ch.id) || {};
       const man = ent.manifest || {};
@@ -22580,9 +22884,9 @@ export class PingPongGame {
         if (rw.level) premios.push(rw.level);
       } catch (eR) { /* */ }
       c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-      // título del dorso (bajo el emblema de la copa, zona y≈600)
+      // título del dorso (bajo el emblema de la copa, zona y≈600) — tinta oscura
       let ts = 40;
-      c.fillStyle = '#ffd257';
+      c.fillStyle = '#402a10';
       c.font = '600 ' + ts + 'px Outfit, system-ui, sans-serif';
       const tU = titulo.toUpperCase();
       while (ts > 24 && c.measureText(tU).width > 560) {
@@ -22590,7 +22894,7 @@ export class PingPongGame {
       }
       c.fillText(tU, 345, 636);
       // reseña breve (envuelta, jamás cortada)
-      c.fillStyle = '#cfe0ff';
+      c.fillStyle = '#4a3618';
       c.font = '500 23px Outfit, system-ui, sans-serif';
       let y = 682;
       if (resena) {
@@ -22600,13 +22904,13 @@ export class PingPongGame {
           y += 30;
         }
       }
-      // lista de premios
-      c.fillStyle = '#8fd8ff';
+      // lista de premios (acento ámbar oscuro, legible sobre el papel)
+      c.fillStyle = '#8a5c14';
       c.font = '600 21px Outfit, system-ui, sans-serif';
       y += 12;
       c.fillText(es ? '— PREMIOS —' : '— RECOMPENSAS —', 345, Math.min(y, 830));
       y = Math.min(y, 830) + 30;
-      c.fillStyle = '#cfe0ff';
+      c.fillStyle = '#4a3618';
       c.font = '500 20px Outfit, system-ui, sans-serif';
       for (const p of premios.slice(0, 3)) {
         for (const linea of this._chmpEnvuelve(c, '· ' + p, 560)) {

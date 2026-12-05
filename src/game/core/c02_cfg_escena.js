@@ -1370,6 +1370,24 @@ export const CONFIG_UI_TEMAS = {
           // nativo del arte 300×128) → la Cartela Principal (page:main).
           atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
         },
+        // fase 218 · CARTELA TIENDA (encargo del dueño): el MISMO MONTAJE
+        // que la cartela Jugar/Ajustes — misma base de cristal
+        // (Main/fondo.png) y mismo Volver de SIEMPRE (btn_volver/_on,
+        // d 128 a 44/28) — pero VACÍA de contenidos POR AHORA: «en este
+        // momento será una cartela vacía solo con el botón de volver en su
+        // esquina superior izquierda»; los contenidos de la tienda se
+        // diseñan en una fase posterior. Se abre desde la cartela SHOP
+        // flotante (panela L, page:tienda) y al abrirse TODAS las cartelas
+        // presentes desaparecen (main + shop + promos: la shop sólo se
+        // pinta en la página main y las mallas promo viven sólo en la
+        // cartela Main — _shopTick las apaga). El Volver (page:main) borra
+        // la cartela de tienda y restaura la Main con shop y su promo.
+        Tienda: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
+        },
       },
     },
   },
@@ -1411,6 +1429,8 @@ export const CONFIG_SECCIONES = {
     carrera: ['C'], carreradiv: ['C'],
     // r194 · RETO DEL DÍA: página propia (todo en la C)
     desafio: ['C'],
+    // fase 218 · TIENDA: cartela vacía con el Volver de SIEMPRE (la C)
+    tienda: ['C'],
     // r158 · JUGAR: su rejilla declara columnas ['C','R'] — sin esta entrada
     // la página montaba SÓLO la panela C y las tarjetas de la columna R
     // (SUPERVIVENCIA «survgo» y el tutorial «tut:go») pintaban fuera del

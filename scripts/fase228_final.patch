@@ -1,0 +1,1133 @@
+diff --git a/public/game.html b/public/game.html
+index 24ccd9b..af113a6 100644
+--- a/public/game.html
++++ b/public/game.html
+@@ -398,7 +398,7 @@
+       <span class="dot">·</span>
+       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
+       <span class="dot">·</span>
+-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.3-AVT4</span>
++      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.4-AVT4</span>
+     </div>
+   </main>
+ 
+@@ -4181,7 +4181,7 @@ const __PP_TELE = (() => {
+   // v3.5.0-ESC1.
+   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
+   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
+-  const VERSION = '3.11.3-AVT4';
++  const VERSION = '3.11.4-AVT4';
+   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
+   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
+   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
+@@ -7423,8 +7423,10 @@ const _ppApi = Object.assign({},
+   globalThis.PP_PHYS && globalThis.PP_PHYS.api,
+   globalThis.PP_AUDIO && globalThis.PP_AUDIO.api,
+   globalThis.PP_NET && globalThis.PP_NET.api);
++/* r228 · RESP_TUNE se suma al puente (fase 228: la respuesta de contacto
++ * pasa a ser datos en physics_engine; c13 la cuelga en __ppDebug.respTune). */
+ const { PADDLE_GEOM, tmpD, tmpT, tmpTarget, tmpV, tmpMountQ, tmpPrev,
+-  CCD_TUNE, applyAerodynamics, createPaddleSim, updatePaddleSim,
++  CCD_TUNE, RESP_TUNE, applyAerodynamics, createPaddleSim, updatePaddleSim,
+   sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, sdfBlade,
+   setPaddleBasis, collidePaddle, collidePaddleSweep, stepPhysics,
+   testPaddleContact, predictStrike, computeShotVelocity,
+@@ -7973,8 +7975,10 @@ class Rules {
+       if (this._netGuard && e.pos &&
+           (e.type === 'table' || e.type === 'floor' || e.type === 'wall') &&
+           !this.serveOwnPending && !this.isServeBall) {
+-        const czNaa = (typeof DIMS !== 'undefined' && DIMS &&
+-          DIMS.tableCenterZ !== undefined) ? DIMS.tableCenterZ : -1.6;
++        // r228 · FASE 228 · fuera el fallback -1.6 (duplicado detectado en la
++      // auditoría): DIMS se importa estático y c02:9 define tableCenterZ
++      // SIEMPRE — el literal muerto podía desincronizarse de la config.
++      const czNaa = DIMS.tableCenterZ;
+         if (e.pos.z < czNaa) continue;   // mitad del rival: árbitro ajeno
+       }
+ 
+@@ -44081,12 +44085,22 @@ class PingPongGame {
+   //                     normal de cara +Y local, incluye offset de calibración)
+   //   fromGrip=false -> ancla en el centro de la hoja (IA/demo: eje +Y, normal +Z)
+   clampPaddlePose(pos, q, fromGrip) {
+-    const R = DIMS.bladeRadius, halfT = 0.004, hR = 0.014;
+-    const D = 0.1303;                                  // mango -> centro de hoja
++    const R = DIMS.bladeRadius,
++      // r228 · FASE 228 · geometría del clamp como DATOS con origen:
++      // halfT = CCD_TUNE.bladeHalfT (0.004, el mismo semigrosor del CCD).
++      halfT = CCD_TUNE.bladeHalfT, hR = 0.014;
++    // D = |PALA_GRIP_Y − PALA_BLADE_Y|·PALA_SCALE de c01 (−0.130299,
++    // copiada redondeada a 0.1303 desde siempre — NO bit-derivable:
++    // 0.7 µm de diferencia; se queda literal nombrado, valor IDÉNTICO).
++    const PALA_D_MANGO_HOJA = 0.1303;                  // mango -> centro de hoja
++    const D = PALA_D_MANGO_HOJA;
+     // v3.6.46 · media LONGITUD del mango por debajo del ancla/agarre (la
+     // estimación antigua solo sumaba el RADIO del mango: el palo se metía
+-    // visualmente en la mesa — informe del dueño, ronda 54)
+-    const hHalf = 0.05;
++    // visualmente en la mesa — informe del dueño, ronda 54). Aproximación
++    // de PADDLE_GEOM.hanA→hanB sin GLB (0.0495 → 0.05); literal nombrado,
++    // valor IDÉNTICO (r228).
++    const PALA_HHALF_MANGO = 0.05;
++    const hHalf = PALA_HHALF_MANGO;
+     pcA.set(0, fromGrip ? 0 : 1, fromGrip ? -1 : 0).applyQuaternion(q);  // eje hoja
+     pcN.set(0, fromGrip ? 1 : 0, fromGrip ? 0 : 1).applyQuaternion(q);   // normal cara
+     pcC.copy(pos);
+@@ -47117,7 +47131,8 @@ loadPaddleModel().then((paddleModel) => {
+   serveTiers: SERVE_ASSIST_TIERS, serveTune: SERVE_TUNE, lastServe: null,
+   applyServeProgressiveAssist,
+   // v3.1.2-CCD1 · tune VIVO de la CCD + piezas para QA en casco/consola
+-  ccdTune: CCD_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
++  // r228 · respTune: la respuesta de contacto (red/suelo/sala/goma/relojes)
++  ccdTune: CCD_TUNE, respTune: RESP_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
+   // v3.1.0-SRV2 · LABORATORIO DE SAQUE (QA headless de los 9 casos del
+   // requisito): monta una pala sintética contra una bola sintética y pasa
+   // por la MISMA collidePaddle + asistencia que el juego real. Devuelve
+diff --git a/public/modules/physics_engine.js b/public/modules/physics_engine.js
+index 3cd4215..76c1ee1 100644
+--- a/public/modules/physics_engine.js
++++ b/public/modules/physics_engine.js
+@@ -222,6 +222,60 @@ export const KF_TUNE = {
+   warmN: 3,             // ticks hasta que el KF manda sobre la media-móvil
+ };
+ 
++/* =====================================================================
++ *  r228 · FASE 228 · RESP_TUNE — LA RESPUESTA DE CONTACTO COMO DATOS
++ *  ---------------------------------------------------------------------
++ *  Extensión de la directiva del dueño («todo data-driven», BOTE_TUNE
++ *  r56) a los literales de respuesta que aún vivían DENTRO de las
++ *  funciones: rebotes de red (cinta y cuerpo), suelo en dos regímenes,
++ *  muros y techo de la sala, esponja no lineal de la goma, rampa de
++ *  asistencia de golpeo, umbral de captura de reposo y relojes anti
++ *  doble-golpe. Valores IDÉNTICOS a los de siempre (el golden de
++ *  trayectorias test_fisica.mjs manda: moverlos no cambia ni un
++ *  milímetro la simulación — afinarlos ahora es editar UNA fila).
++ *  Vivo en window.__ppDebug.respTune (registro de c13).
++ *  ===================================================================== */
++export const RESP_TUNE = {
++  // --- red: cinta (yC < netTopY) y cuerpo (por encima de la cinta)
++  netCintaPad: 0.004,     // separación al posar la bola EN la cinta (m)
++  netCintaVelZ: -0.18,    // rebote Z contra la cinta (invierte y amortigua)
++  netCintaVelX: 0.55,     // fricción tangencial X de la cinta
++  netCintaVelY: 0.75,     // supervivencia vertical de la cinta
++  netCintaSpin: 0.4,      // giro que sobrevive a la cinta
++  netCuerpoVelZ: 0.35,    // rozado por el CUERPO de la red: Z
++  netCuerpoVelY: 0.4,     // cuerpo de la red: Y
++  netCuerpoSpin: 0.5,     // cuerpo de la red: giro
++  // --- suelo: zona muerta (impacto despreciable, r74) y bote vivo
++  sueloMuertoImpacto: 0.3, // < 0,3 m/s (caída de 4,6 mm) la bola SE POSA
++  sueloMuertoFric: 0.9,    // fricción X/Z del asentamiento
++  sueloMuertoSpin: 0.5,    // giro que sobrevive al asentamiento
++  sueloBoteK: 0.45,        // restitución vertical del bote vivo
++  sueloFric: 0.85,         // fricción X/Z del bote vivo
++  sueloSpin: 0.35,         // giro que sobrevive al bote vivo
++  // --- sala: techo y muros invisibles (restitución única, ×4 sitios)
++  salaRest: -0.4,          // × vel normal al rebotar (techo, ±X, ±Z)
++  // --- canto de la mesa (regla ITTF: el canto cuenta como bote válido)
++  cantoRestXZ: -0.45,      // salida lateral (X/Z) del interior del canto
++  cantoBoteK: 0.45,        // salida vertical: rebote con signo forzado
++  cantoSpin: 0.6,          // giro que sobrevive al golpe de canto
++  // --- esponja no lineal de la goma (FIS2), ruta con FIS on
++  esponjaLoImpacto: 0.8,   // impacto (m/s) donde la curva empieza
++  esponjaSpan: 6.5,        // ancho (m/s) hasta la saturación (~7,3 m/s)
++  esponjaE0: 0.68,         // e con toques suaves (absorbe)
++  esponjaEGanancia: 0.22,  // subida de e hasta ~0,90 (smash, bottoming-out)
++  // --- rampa de asistencia de golpeo (REST2)
++  asistLoVel: 1.2,         // ≤ 1,2 m/s sin halo (plataforma cero en reposo)
++  asistSpanVel: 1.8,       // plena a 3,0 m/s (1,2 + 1,8)
++  // --- captura de reposo (REST1): bola «realmente quieta»
++  reposoCapturaVel: 0.65,  // |vRel| (m/s) bajo el cual la bola está quieta
++  // --- relojes anti doble-golpe (PAD1/BLOC1)
++  lockCuelloSost: 0.010,   // apoyo sostenido contra el cuello (10 ms)
++  lockMango: 0.035,        // mango/canto vivo (35 ms)
++  lockCaraViva: 0.22,      // cara viva ≥ lockCaraVel (220 ms)
++  lockCaraRapida: 0.05,    // cara con impacto flojo (50 ms)
++  lockCaraVel: 1.5,        // impacto (m/s) que activa el lock largo
++};
++
+ /* SDF del disco con grosor (pala), en espacio LOCAL (origen = centro de la
+  * hoja, eje Z = normal de cara). Devuelve distancia con signo al sólido.
+  * Fórmula exacta para el cilindro: cara (qy), canto (qx) y esquina
+@@ -945,7 +999,8 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
+   // visual (cero plataforma en el aire: adiós al halo invisible en reposo
+   // y al peloteo lento que golpeaba donde no hay pala).
+   const actSpeed = Math.max(pad.vel.length(), ball.vel.length());
+-  const assistK = pad.serveFlight ? 1 : THREE.MathUtils.clamp((actSpeed - 1.2) / 1.8, 0, 1);
++  const assistK = pad.serveFlight ? 1 : THREE.MathUtils.clamp(
++    (actSpeed - RESP_TUNE.asistLoVel) / RESP_TUNE.asistSpanVel, 0, 1);
+   // CANTO1 · CANTO 1:1 REALISTA SIN HALO INVISIBLE EN RALLY (espec del dueño):
+   // la pala CALIBRADA del jugador (mismo gate que G más abajo: who==='player'
+   // && PADDLE_GEOM.calibrated) coincide en peloteo con su perímetro visual
+@@ -1227,7 +1282,7 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
+       Math.abs(lhz) >= hT &&
+       (lx * lx + dyy * dyy) <= restBladeLim * restBladeLim &&
+       -vRelN <= DIMS.paddleRestSpeed &&
+-      relVel.lengthSq() <= 0.65 * 0.65 &&    // REST1: bola realmente quieta (no rasante viva)
++      relVel.lengthSq() <= RESP_TUNE.reposoCapturaVel * RESP_TUNE.reposoCapturaVel &&    // REST1: bola realmente quieta (no rasante viva)
+       pad.vel.lengthSq() <= SERVE_TUNE.restPadSpeed * SERVE_TUNE.restPadSpeed) {
+     // Colocar estrictamente fuera del semigrosor de la hoja (hT + rB + 1 mm)
+     // PAD2 · reconstrucción EXACTA con el centro REAL de la hoja (bxG/bzG):
+@@ -1303,8 +1358,10 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
+   const impactSpeed = -vRelN;
+   let spongeRest = DIMS.paddleRestitution;
+   if (FIS) {
+-    const tSponge = THREE.MathUtils.clamp((impactSpeed - 0.8) / 6.5, 0, 1);
+-    spongeRest = 0.68 + 0.22 * (tSponge * tSponge * (3 - 2 * tSponge));
++    const tSponge = THREE.MathUtils.clamp(
++      (impactSpeed - RESP_TUNE.esponjaLoImpacto) / RESP_TUNE.esponjaSpan, 0, 1);
++    spongeRest = RESP_TUNE.esponjaE0 +
++      RESP_TUNE.esponjaEGanancia * (tSponge * tSponge * (3 - 2 * tSponge));
+   }
+ 
+   const ePad = spongeRest * (PK ? PK.power : 1) *
+@@ -1685,8 +1742,11 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
+   // 2-3 subpasos (≈ 6 mm de hundimiento por ciclo — hormigueo visible).
+   // Con 10 ms el ciclo de apoyo es ≈ 0.5 mm: resting liso contra el cuello.
+   // Los golpes VIVOS de mango/canto (≥ 1.2 m/s) conservan su 35 ms intacto.
+-  pad.physLockT = handleSoft ? 0.010 : (onHandle || !isFaceHit) ? 0.035 : 0.010;
+-  pad.backFaceLockT = (isFaceHit && !onHandle && impactSpeed >= 1.5) ? 0.22 : 0.05;
++  pad.physLockT = handleSoft ? RESP_TUNE.lockCuelloSost
++    : (onHandle || !isFaceHit) ? RESP_TUNE.lockMango : RESP_TUNE.lockCuelloSost;
++  pad.backFaceLockT = (isFaceHit && !onHandle &&
++    impactSpeed >= RESP_TUNE.lockCaraVel)
++    ? RESP_TUNE.lockCaraViva : RESP_TUNE.lockCaraRapida;
+   pad.lastFaceSide = isFaceHit ? faceSide : 0;
+   const ruleBlocked = pad.cooldown > 0;
+   if (!ruleBlocked) {
+@@ -1893,18 +1953,18 @@ function collideTable(ball, prevY, prev, events) {
+     if (penDown < penMin) { penMin = penDown; eje = 'down'; }
+     if (eje === 'x') {
+       pos.x += Math.sign(pos.x) * penX;
+-      vel.x *= -0.45;
++      vel.x *= RESP_TUNE.cantoRestXZ;
+     } else if (eje === 'z') {
+       pos.z = C + Math.sign(pos.z - C) * (DIMS.tableHalfLength + DIMS.ballRadius);
+-      vel.z *= -0.45;
++      vel.z *= RESP_TUNE.cantoRestXZ;
+     } else if (eje === 'up') {
+       pos.y = topR;                        // emerge SOBRE la mesa y ahí cae/bota
+-      vel.y = -Math.abs(vel.y) * 0.45;
++      vel.y = -Math.abs(vel.y) * RESP_TUNE.cantoBoteK;
+     } else {
+       pos.y = botY;                        // devuelve POR DEBAJO (la mesa bloquea)
+-      vel.y = -Math.abs(vel.y) * 0.45;
++      vel.y = -Math.abs(vel.y) * RESP_TUNE.cantoBoteK;
+     }
+-    spin.multiplyScalar(0.6);
++    spin.multiplyScalar(RESP_TUNE.cantoSpin);
+     // Regla ITTF: tocar el canto cuenta como bote válido
+     // r62: el evento lleva edge:true — el sonido del CANTO es el «ping»
+     // metálico con cola (muestra física propia en c03.tableEdge)
+@@ -1942,16 +2002,16 @@ function collideNet(ball, prevZ, prev, events) {
+   // vel) — c03 modula la resonancia corta de la tela (roce vs seco).
+   const tangNet = Math.hypot(vel.x, vel.y);
+   if (yC < DIMS.netTopY) {
+-    pos.z = nz + Math.sign(from) * (DIMS.ballRadius + 0.004);
+-    vel.z *= -0.18;
+-    vel.x *= 0.55;
+-    vel.y *= 0.75;
+-    spin.multiplyScalar(0.4);
++    pos.z = nz + Math.sign(from) * (DIMS.ballRadius + RESP_TUNE.netCintaPad);
++    vel.z *= RESP_TUNE.netCintaVelZ;
++    vel.x *= RESP_TUNE.netCintaVelX;
++    vel.y *= RESP_TUNE.netCintaVelY;
++    spin.multiplyScalar(RESP_TUNE.netCintaSpin);
+     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
+   } else {
+-    vel.z *= 0.35;
+-    vel.y *= 0.4;
+-    spin.multiplyScalar(0.5);
++    vel.z *= RESP_TUNE.netCuerpoVelZ;
++    vel.y *= RESP_TUNE.netCuerpoVelY;
++    spin.multiplyScalar(RESP_TUNE.netCuerpoSpin);
+     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
+   }
+ }
+@@ -1976,11 +2036,11 @@ function collideWorld(ball, events) {
+     // sonido, sin rebote fantasma. Un bote real (>= 0,3 m/s ≈ caída de
+     // 4,6 mm — el golden de física juega con velocidades de metros/segundo)
+     // suena exactamente igual que siempre.
+-    if (impact < 0.3) {
++    if (impact < RESP_TUNE.sueloMuertoImpacto) {
+       vel.y = 0;
+-      vel.x *= 0.9;
+-      vel.z *= 0.9;
+-      spin.multiplyScalar(0.5);
++      vel.x *= RESP_TUNE.sueloMuertoFric;
++      vel.z *= RESP_TUNE.sueloMuertoFric;
++      spin.multiplyScalar(RESP_TUNE.sueloMuertoSpin);
+       // r144 · H4 (agente de física, 9ª pasada): el asentamiento silencioso
+       // emitía CERO floor — el árbitro nunca veía el punto y el rallye
+       // quedaba colgado para siempre (bola posada en el suelo sin bote
+@@ -1992,10 +2052,10 @@ function collideWorld(ball, events) {
+         events.push({ type: 'floor', speed: impact, pos: pos.clone() });
+       }
+     } else {
+-      vel.y = impact * 0.45;
+-      vel.x *= 0.85;
+-      vel.z *= 0.85;
+-      spin.multiplyScalar(0.35);
++      vel.y = impact * RESP_TUNE.sueloBoteK;
++      vel.x *= RESP_TUNE.sueloFric;
++      vel.z *= RESP_TUNE.sueloFric;
++      spin.multiplyScalar(RESP_TUNE.sueloSpin);
+       ball.__floorRest = 0;
+       events.push({ type: 'floor', speed: impact, pos: pos.clone() });
+     }
+@@ -2007,24 +2067,24 @@ function collideWorld(ball, events) {
+   if (!ball.ignoreWalls) {
+     if (pos.y > DIMS.roomHeight - r && vel.y > 0) {
+       pos.y = DIMS.roomHeight - r;
+-      vel.y *= -0.4;
++      vel.y *= RESP_TUNE.salaRest;
+       events.push({ type: 'wall', speed: Math.abs(vel.y), pos: pos.clone() });
+     }
+     for (const sx of [-1, 1]) {
+       if (pos.x * sx > DIMS.roomHalfX - r && vel.x * sx > 0) {
+         pos.x = sx * (DIMS.roomHalfX - r);
+-        vel.x *= -0.4;
++        vel.x *= RESP_TUNE.salaRest;
+         events.push({ type: 'wall', speed: Math.abs(vel.x), pos: pos.clone() });
+       }
+     }
+     if (pos.z > DIMS.roomBackZ - r && vel.z > 0) {
+       pos.z = DIMS.roomBackZ - r;
+-      vel.z *= -0.4;
++      vel.z *= RESP_TUNE.salaRest;
+       events.push({ type: 'wall', speed: Math.abs(vel.z), pos: pos.clone() });
+     }
+     if (pos.z < DIMS.roomFrontZ + r && vel.z < 0) {
+       pos.z = DIMS.roomFrontZ + r;
+-      vel.z *= -0.4;
++      vel.z *= RESP_TUNE.salaRest;
+       events.push({ type: 'wall', speed: Math.abs(vel.z), pos: pos.clone() });
+     }
+   }
+@@ -2898,13 +2958,13 @@ export function __ppServeTelemetry(res, extra) {
+ 
+ /* MOD90 · REGISTRO: exports ES (arriba) + namespace globalThis + globales
+  * individuales (los que el shim del monolito y la QA esperan). */
+-const PP_PHYS_API = { MAX_SUBSTEP_DT, tmpPrev, padPos, crossPoint, relVel, tmpN, tmpM, tmpS, tmpT, tmpD, tmpV, tmpSurf, tmpR, tmpMountQ, ipNormal, ipRight, ipUp, tmpTarget, CCD_TUNE, PADDLE_GEOM, BOTE_TUNE, SOLVER_TUNE, KF_TUNE, sdfBlade, sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, capsuleNormalLocal, sdfBladeElliptic, bladeNormalEllipticLocal, sdfCapsuleAt, capsuleNormalAt, sweepBallVsBladeElliptic, sweepBallVsHandleGrip, sdfCapsuleAB, capsuleABNormalLocal, _solidHit, _solidN2, sweepBallVsPaddleSolid, ccdPosA, ccdNrmA, ccdRgtA, ccdUpA, ccdC0, ccdP, ccdNL, createPaddleSim, setPaddleBasis, applyAerodynamics, integraVuelo, updatePaddleSim, applyBounceSpin, bounceOnTable, paddlePerkFor, collidePaddle, collidePaddleSweep, stepPhysics, testPaddleContact, predictStrike, computeShotVelocity, computeShotVelocityReal, simulateServePath, findServeVelocity, applyServeProgressiveAssist, __ppServeTelemetry };
++const PP_PHYS_API = { MAX_SUBSTEP_DT, tmpPrev, padPos, crossPoint, relVel, tmpN, tmpM, tmpS, tmpT, tmpD, tmpV, tmpSurf, tmpR, tmpMountQ, ipNormal, ipRight, ipUp, tmpTarget, CCD_TUNE, RESP_TUNE, PADDLE_GEOM, BOTE_TUNE, SOLVER_TUNE, KF_TUNE, sdfBlade, sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, capsuleNormalLocal, sdfBladeElliptic, bladeNormalEllipticLocal, sdfCapsuleAt, capsuleNormalAt, sweepBallVsBladeElliptic, sweepBallVsHandleGrip, sdfCapsuleAB, capsuleABNormalLocal, _solidHit, _solidN2, sweepBallVsPaddleSolid, ccdPosA, ccdNrmA, ccdRgtA, ccdUpA, ccdC0, ccdP, ccdNL, createPaddleSim, setPaddleBasis, applyAerodynamics, integraVuelo, updatePaddleSim, applyBounceSpin, bounceOnTable, paddlePerkFor, collidePaddle, collidePaddleSweep, stepPhysics, testPaddleContact, predictStrike, computeShotVelocity, computeShotVelocityReal, simulateServePath, findServeVelocity, applyServeProgressiveAssist, __ppServeTelemetry };
+ if (typeof globalThis !== 'undefined') {
+   globalThis.PP_PHYS = { init: initPhysicsEngine, api: PP_PHYS_API };
+   try {
+     const g = globalThis;
+-    for (const k of ['CCD_TUNE', 'PADDLE_GEOM', 'BOTE_TUNE', 'SOLVER_TUNE',
+-      'KF_TUNE', 'MAX_SUBSTEP_DT', 'createPaddleSim', 'updatePaddleSim',
++    for (const k of ['CCD_TUNE', 'RESP_TUNE', 'PADDLE_GEOM', 'BOTE_TUNE',
++      'SOLVER_TUNE', 'KF_TUNE', 'MAX_SUBSTEP_DT', 'createPaddleSim',
+       'setPaddleBasis', 'integraVuelo', 'bounceOnTable', 'applyAerodynamics',
+       'stepPhysics', 'collidePaddle', 'collidePaddleSweep', 'testPaddleContact',
+       'predictStrike', 'computeShotVelocity', 'computeShotVelocityReal',
+diff --git a/public/sw.js b/public/sw.js
+index 4220edc..825128f 100755
+--- a/public/sw.js
++++ b/public/sw.js
+@@ -23,7 +23,7 @@
+  *    instalación no duplica el peso.
+  * ===================================================================== */
+ 
+-const CACHE = 'crazypp-v3.11.3-AVT4';   // ← SELLO: bump_version.py lo parchea
++const CACHE = 'crazypp-v3.11.4-AVT4';   // ← SELLO: bump_version.py lo parchea
+ 
+ const SHELL = [
+   './game.html',
+diff --git a/src/app/descargas/page.tsx b/src/app/descargas/page.tsx
+index 90c0c49..860e307 100755
+--- a/src/app/descargas/page.tsx
++++ b/src/app/descargas/page.tsx
+@@ -4,11 +4,11 @@ export default function Descargas() {
+   const files = [
+     {
+       emoji: "☁️",
+-      nombre: "Juego + CRAZY TV — V3.11.3-AVT4 (paquete Cloudflare)",
++      nombre: "Juego + CRAZY TV — V3.11.4-AVT4 (paquete Cloudflare)",
+       detalle:
+         "La web estática pura, lista para arrastrar a Cloudflare Pages sin wrangler: sin TypeScript ni package.json (por eso lo acepta la subida directa). La CARTELA DE AJUSTES corregida (= la del apartado Jugar, con sonido de hover) fundida con los marcadores y recursos AVT4. Juego con el SDK v1.x CERRADO (FASE 7: el STANDEE del rival en createRival y los tableros de etapa en createCartel viven en el champ_sdk v1.4.0 — ningún campeonato conserva ya decodeAudioData propio), el CARTEL DE SUPERPODER unificado en createPowerSign (FASE 6) y la MÚSICA unificada en createMusic (FASE 5), con el SDK DE CAMPEONATOS adoptado por los 5 campeonatos (FASE 4, kernel único: SFX, congelado, puente), con los SUPERPODERES REDEFINIDOS (aviso con la partida congelada, meteoritos en 3D, rayo tractor con dron que atrapa la bola, gravedad cero que hace rebotar la bola entre partículas), la voz del ASTRO (risa y enfado), el REACTOR DE IMPULSO en la etapa 2 (dianas visibles 2 s y la pelota que siempre vuelve a la base), el ESCUDO DE PALA en la etapa 4, PRECISIÓN CCD, saque VR realista, hall como hub + tv.html + los 5 campeonatos. El relay de TV va aparte: sácalo del paquete COMPLETO o del mini-zip para Railway/Render.",
+       tamano: "186,7 MB · ZIP · Cloudflare Pages",
+-      href: "/descargas/crazypp-v3113-avt4-CLOUDFLARE.zip",
++      href: "/descargas/crazypp-v3114-avt4-CLOUDFLARE.zip",
+       ver: null,
+       color: "from-sky-500/20 to-transparent",
+       borde: "border-sky-500/40",
+@@ -16,11 +16,11 @@ export default function Descargas() {
+     },
+     {
+       emoji: "🧊",
+-      nombre: "Juego + CRAZY TV — V3.11.3-AVT4 (paquete completo)",
++      nombre: "Juego + CRAZY TV — V3.11.4-AVT4 (paquete completo)",
+       detalle:
+-        "La V3.11.3-AVT4 íntegra: la CARTELA DE AJUSTES CORREGIDA (misma base que el apartado JUGAR, mismo botón Volver y su tamaño, arte de los 6 botones encima, icono dorado al seleccionar y SONIDO al pasar por encima) fundida con los DOS AJUSTES DEL DUEÑO del linaje AVT4 (el encaje avatar+marco de los marcadores referencia el CÍRCULO de neón del arte y los recursos de Jugar unificados full-bleed al tamaño del Reto del Día) · la FASE 79 trae el Campeonato de HALLOWEEN (el ZOMBI del dueño con sus 12 poses, su mapa del cementerio y su cartel de normas del artista; el Valle Neón se retira), la dificultad del Reto Diario escalonada por semanas (DAILY_DIF) y EL TALLER UGC (editor de etapas y campeonatos en /ugc) · la FASE 78 DESBLOQUEA DUELOS LOCOS (1 vs 1 online con el marcador de Normal más tres poderes netcode-safe: GIGANTE, FUEGO y LOCA) y cuelga EL PULSO CRAZY en la puerta del Hall (placas con el reto del día y la racha) · la FASE 8 repara la TELEMETRÍA anónima (el lote __PP_TELE viaja como array directo — el receptor de producción rechazaba el wrapper con 400 y los lotes se perdían en silencio desde v2.50 — y el endpoint se enruta por host: desarrollo → receptor local con panel /telemetria; producción → Worker; sin PII, con opt-out) · la FASE 7 CIERRA el SDK v1.x (champ_sdk v1.4.0) — createRival unifica el STANDEE del rival (el ASTRO orbital con su motor «perezoso» y ZETA-7 de Valle Neón con el suyo de «precarga», que además estrena FIX: carga el arte real rival_kraken.png y abandona la silueta gris que pintaba desde su v1) y createCartel unifica los tableros de etapa (la fontanería canvas→textura→plano; el ARTE sigue siendo de cada módulo) — y la música de la Estación Orbital (el ÚLTIMO decodeAudioData propio que quedaba) pasa a createMusic · antes, createPowerSign (champ_sdk v1.3.0) unificó el CARTEL DE SUPERPODER de los 4 campeonatos con duelos — la FASE 6 bajó al SDK el tablón «¡Super Power!!» con sus DOS coreografías exactas (la clásica del Oeste/Mago y la v2.40 de La Locura con su halo que respira) — · la FASE 5 (createMusic v1.2.0) unificó la MÚSICA en bucle (BSO del saloon, vagón y WAV de Valle Neón) con conducta idéntica · sobre la FASE 4, en la que el SDK DE CAMPEONATOS ya lo usan LOS 5 (SFX, congelados y puente en el kernel); adiós del todo a la familia de bugs copiados entre módulos · SUPERPODERES REDEFINIDOS por el dueño — el aviso «Super Power!!» CONGELA la partida de verdad (IA, física, saque y árbitro) hasta que desaparece, como siempre se presupuso · los METEORITOS son pequeñas ROCAS EN 3D procedurales (basalto con vetas de óxido, calor de entrada y tumbling) que estallan al bloquear la bola · el RAYO TRACTOR sale de un mini DRON posado encima del haz y la bola que lo cruza queda ATRAPADA flotando dentro del rayo hasta que desaparece y cae VERTICALMENTE · la GRAVEDAD CERO atrae la bola y la hace rebotar ENTRE las partículas blancas de manera aleatoria hasta que desaparecen y la dejan caer · AUDIOS del ASTRO (mp3 del dueño): risa_astro.mp3 con la pose de risas y enfado_astro.mp3 cuando pierde un punto · el REACTOR DE IMPULSO (etapa 2) conserva sus correcciones: la diana cuántica se ve 2 s (antes 1 s) y la pelota SIEMPRE vuelve a botar sobre la base flotante · más el ESCUDO DE PALA en la etapa 4 (orbes de plasma, drones piratas, Centinela y nave abordadora) · PRECISIÓN CCD SDF, saque VR realista, gracia del saque, bote honesto, prompt B, hall del anfitrión, física viva y palas con carácter. Incluye tv.html, el relay Node (live-service), la guía de despliegue, los 5 campeonatos y los extras Next.js. OJO: lleva extras con TypeScript — para la subida directa de Cloudflare Pages usa el paquete Cloudflare.",
++        "La V3.11.4-AVT4 íntegra: la CARTELA DE AJUSTES CORREGIDA (misma base que el apartado JUGAR, mismo botón Volver y su tamaño, arte de los 6 botones encima, icono dorado al seleccionar y SONIDO al pasar por encima) fundida con los DOS AJUSTES DEL DUEÑO del linaje AVT4 (el encaje avatar+marco de los marcadores referencia el CÍRCULO de neón del arte y los recursos de Jugar unificados full-bleed al tamaño del Reto del Día) · la FASE 79 trae el Campeonato de HALLOWEEN (el ZOMBI del dueño con sus 12 poses, su mapa del cementerio y su cartel de normas del artista; el Valle Neón se retira), la dificultad del Reto Diario escalonada por semanas (DAILY_DIF) y EL TALLER UGC (editor de etapas y campeonatos en /ugc) · la FASE 78 DESBLOQUEA DUELOS LOCOS (1 vs 1 online con el marcador de Normal más tres poderes netcode-safe: GIGANTE, FUEGO y LOCA) y cuelga EL PULSO CRAZY en la puerta del Hall (placas con el reto del día y la racha) · la FASE 8 repara la TELEMETRÍA anónima (el lote __PP_TELE viaja como array directo — el receptor de producción rechazaba el wrapper con 400 y los lotes se perdían en silencio desde v2.50 — y el endpoint se enruta por host: desarrollo → receptor local con panel /telemetria; producción → Worker; sin PII, con opt-out) · la FASE 7 CIERRA el SDK v1.x (champ_sdk v1.4.0) — createRival unifica el STANDEE del rival (el ASTRO orbital con su motor «perezoso» y ZETA-7 de Valle Neón con el suyo de «precarga», que además estrena FIX: carga el arte real rival_kraken.png y abandona la silueta gris que pintaba desde su v1) y createCartel unifica los tableros de etapa (la fontanería canvas→textura→plano; el ARTE sigue siendo de cada módulo) — y la música de la Estación Orbital (el ÚLTIMO decodeAudioData propio que quedaba) pasa a createMusic · antes, createPowerSign (champ_sdk v1.3.0) unificó el CARTEL DE SUPERPODER de los 4 campeonatos con duelos — la FASE 6 bajó al SDK el tablón «¡Super Power!!» con sus DOS coreografías exactas (la clásica del Oeste/Mago y la v2.40 de La Locura con su halo que respira) — · la FASE 5 (createMusic v1.2.0) unificó la MÚSICA en bucle (BSO del saloon, vagón y WAV de Valle Neón) con conducta idéntica · sobre la FASE 4, en la que el SDK DE CAMPEONATOS ya lo usan LOS 5 (SFX, congelados y puente en el kernel); adiós del todo a la familia de bugs copiados entre módulos · SUPERPODERES REDEFINIDOS por el dueño — el aviso «Super Power!!» CONGELA la partida de verdad (IA, física, saque y árbitro) hasta que desaparece, como siempre se presupuso · los METEORITOS son pequeñas ROCAS EN 3D procedurales (basalto con vetas de óxido, calor de entrada y tumbling) que estallan al bloquear la bola · el RAYO TRACTOR sale de un mini DRON posado encima del haz y la bola que lo cruza queda ATRAPADA flotando dentro del rayo hasta que desaparece y cae VERTICALMENTE · la GRAVEDAD CERO atrae la bola y la hace rebotar ENTRE las partículas blancas de manera aleatoria hasta que desaparecen y la dejan caer · AUDIOS del ASTRO (mp3 del dueño): risa_astro.mp3 con la pose de risas y enfado_astro.mp3 cuando pierde un punto · el REACTOR DE IMPULSO (etapa 2) conserva sus correcciones: la diana cuántica se ve 2 s (antes 1 s) y la pelota SIEMPRE vuelve a botar sobre la base flotante · más el ESCUDO DE PALA en la etapa 4 (orbes de plasma, drones piratas, Centinela y nave abordadora) · PRECISIÓN CCD SDF, saque VR realista, gracia del saque, bote honesto, prompt B, hall del anfitrión, física viva y palas con carácter. Incluye tv.html, el relay Node (live-service), la guía de despliegue, los 5 campeonatos y los extras Next.js. OJO: lleva extras con TypeScript — para la subida directa de Cloudflare Pages usa el paquete Cloudflare.",
+       tamano: "186,7 MB · ZIP · completo",
+-      href: "/descargas/crazypp-v3113-avt4-COMPLETO.zip",
++      href: "/descargas/crazypp-v3114-avt4-COMPLETO.zip",
+       ver: null,
+       color: "from-rose-500/20 to-transparent",
+       borde: "border-rose-500/40",
+@@ -28,11 +28,11 @@ export default function Descargas() {
+     },
+     {
+       emoji: "🪶",
+-      nombre: "V3.11.3-AVT4 — versión ligera (sin campeonatos)",
++      nombre: "V3.11.4-AVT4 — versión ligera (sin campeonatos)",
+       detalle:
+         "El mismo paquete para subir rápido a Netlify Drop: juego con el SDK v1.x cerrado (FASE 7: createRival + createCartel + cero decodeAudioData fuera del SDK), el tablón de superpoder unificado en createPowerSign (FASE 6), la música unificada en createMusic (FASE 5) y el SDK de campeonatos ya adoptado por los 5 (FASE 4), los superpoderes redefinidos, la voz del ASTRO, el Reactor de impulso (etapa 2), el Escudo de pala (etapa 4), la precisión CCD del contacto, saque VR realista, hall como hub, física viva y palas con carácter + tv.html + relay + guía. El juego funciona igual; la carpeta championships/ (con el SDK de campeonatos dentro) queda preparada para copiar del paquete completo (ahí viven la Estación Orbital con sus dos reactores y los 5 campeonatos). Tampoco vale para Cloudflare directo (lleva TypeScript).",
+       tamano: "58,5 MB · ZIP · Netlify",
+-      href: "/descargas/crazypp-v3113-avt4-ligera.zip",
++      href: "/descargas/crazypp-v3114-avt4-ligera.zip",
+       ver: null,
+       color: "from-rose-500/20 to-transparent",
+       borde: "border-rose-500/40",
+@@ -88,7 +88,7 @@ export default function Descargas() {
+           </p>
+           <p className="mx-auto mt-4 max-w-xl text-slate-400">
+             El paquete actual es la{" "}
+-            <strong className="text-amber-300">V3.11.3-AVT4</strong>: la{" "}
++            <strong className="text-amber-300">V3.11.4-AVT4</strong>: la{" "}
+             <strong className="text-slate-200">FASE 161</strong> estrenó{" "}
+             <strong className="text-slate-200">EL VESTÍBULO</strong> — los{" "}
+             menús principales redisenados al estilo caramelo de la referencia{" "}
+@@ -270,7 +270,7 @@ export default function Descargas() {
+         </section>
+ 
+         <footer className="mt-10 text-center text-xs text-slate-600">
+-          Crazy Ping Pong V3.11.3-AVT4 · WebXR · SDK v1.x cerrado ·
++          Crazy Ping Pong V3.11.4-AVT4 · WebXR · SDK v1.x cerrado ·
+           createRival · createPowerSign · createMusic · Superpoderes redefinidos ·
+           Escudo de pala · Estación Orbital · Precisión CCD · CRAZY TV · Meta
+           Quest 3
+diff --git a/src/game/03_body.html b/src/game/03_body.html
+index 81fd750..d25b532 100755
+--- a/src/game/03_body.html
++++ b/src/game/03_body.html
+@@ -48,7 +48,7 @@
+       <span class="dot">·</span>
+       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
+       <span class="dot">·</span>
+-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.3-AVT4</span>
++      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.4-AVT4</span>
+     </div>
+   </main>
+ 
+diff --git a/src/game/05b_mod_shim.js b/src/game/05b_mod_shim.js
+index 885ff07..89d15da 100755
+--- a/src/game/05b_mod_shim.js
++++ b/src/game/05b_mod_shim.js
+@@ -25,8 +25,10 @@ const _ppApi = Object.assign({},
+   globalThis.PP_PHYS && globalThis.PP_PHYS.api,
+   globalThis.PP_AUDIO && globalThis.PP_AUDIO.api,
+   globalThis.PP_NET && globalThis.PP_NET.api);
++/* r228 · RESP_TUNE se suma al puente (fase 228: la respuesta de contacto
++ * pasa a ser datos en physics_engine; c13 la cuelga en __ppDebug.respTune). */
+ const { PADDLE_GEOM, tmpD, tmpT, tmpTarget, tmpV, tmpMountQ, tmpPrev,
+-  CCD_TUNE, applyAerodynamics, createPaddleSim, updatePaddleSim,
++  CCD_TUNE, RESP_TUNE, applyAerodynamics, createPaddleSim, updatePaddleSim,
+   sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, sdfBlade,
+   setPaddleBasis, collidePaddle, collidePaddleSweep, stepPhysics,
+   testPaddleContact, predictStrike, computeShotVelocity,
+diff --git a/src/game/DEPENDENCIAS.md b/src/game/DEPENDENCIAS.md
+index 30abf29..73e878d 100755
+--- a/src/game/DEPENDENCIAS.md
++++ b/src/game/DEPENDENCIAS.md
+@@ -6,22 +6,22 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
+ 
+ | Fichero | Líneas | Declara | Exporta | Importa desde | Biblioteca |
+ |---|---|---|---|---|---|
+-| c00_pre_three.js | 3977 | 15 | 13 | — | — |
++| c00_pre_three.js | 4009 | 15 | 13 | — | — |
+ | c01_modelos_3d.js | 635 | 16 | 9 | c02(1) · c04(1) | — |
+-| c02_cfg_escena.js | 2102 | 59 | 52 | — | * as THREE ← three |
++| c02_cfg_escena.js | 2228 | 59 | 52 | — | * as THREE ← three |
+ | c03_audio_voz.js | 14 | 2 | 1 | c00(3) · c02(1) | — |
+-| c04_fisica_ccd.js | 11 | 66 | 28 | c02(2) | — |
+-| c05_colisiones_ia_golpeo.js | 16 | 66 | 28 | c02(2) · c00(1) | — |
+-| c06_logros_stats_ia_rival.js | 1972 | 37 | 4 | c02(6) · c04(5) | * as THREE ← three |
+-| c07_escena_sala.js | 1772 | 22 | 17 | c02(3) · c04(1) | * as THREE ← three |
+-| c08_hall_hud.js | 3591 | 52 | 21 | c00(2) · c02(5) | * as THREE ← three |
++| c04_fisica_ccd.js | 11 | 67 | 29 | c02(2) | — |
++| c05_colisiones_ia_golpeo.js | 16 | 67 | 29 | c02(2) · c00(1) | — |
++| c06_logros_stats_ia_rival.js | 1974 | 37 | 4 | c02(6) · c04(5) | * as THREE ← three |
++| c07_escena_sala.js | 1776 | 22 | 17 | c02(3) · c04(1) | * as THREE ← three |
++| c08_hall_hud.js | 4389 | 57 | 23 | c00(2) · c02(6) | * as THREE ← three |
+ | c09_red_netlink.js | 15 | 3 | 2 | c04(1) · c02(2) · c00(1) · c01(3) | — |
+ | c09b_red_nucleo.js | 6 | 3 | 2 | — | — |
+-| c09c_red_social.js | 527 | 1 | 1 | c00(2) | — |
++| c09c_red_social.js | 537 | 1 | 1 | c00(2) | — |
+ | c10_menu_saque.js | 111 | 42 | 36 | — | * as THREE ← three |
+ | c11_champloader.js | 1134 | 18 | 14 | c02(1) · c00(3) · c10(15) | * as THREE ← three |
+-| c12_pingponggame.js | 27076 | 218 | 7 | c03(1) · c06(4) · c00(9) · c02(43) · c04(20) · c09(2) · c07(17) · c08(21) · c01(4) · c11(14) · c09(1) · c10(22) · c13(1) | * as THREE ← three, GLTFLoader ← three/addons/loaders/GLTFLoader.js, RoomEnvironment ← three/addons/environments/RoomEnvironment.js |
+-| c13_ui_arranque.js | 7080 | 4 | 1 | c00(8) · c12(7) · c01(6) · c09(2) · c04(15) · c02(11) · c10(1) | * as THREE ← three, GLTFLoader ← three/addons/loaders/GLTFLoader.js |
++| c12_pingponggame.js | 29597 | 219 | 7 | c03(1) · c06(4) · c00(9) · c02(43) · c04(20) · c09(2) · c07(17) · c08(23) · c01(4) · c11(14) · c09(1) · c10(22) · c13(1) | * as THREE ← three, GLTFLoader ← three/addons/loaders/GLTFLoader.js, RoomEnvironment ← three/addons/environments/RoomEnvironment.js |
++| c13_ui_arranque.js | 7081 | 4 | 1 | c00(8) · c12(7) · c01(6) · c09(2) · c04(16) · c02(11) · c10(1) | * as THREE ← three, GLTFLoader ← three/addons/loaders/GLTFLoader.js |
+ 
+ ## Detalle de imports entre ficheros
+ 
+@@ -45,12 +45,12 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
+ - de `c00_pre_three.js`: TLang, VOICE_B64, VOICE_B64_EN
+ - de `c02_cfg_escena.js`: CONFIG_AUDIO
+ 
+-### c04_fisica_ccd.js — exporta 28, importa 2
+-- **exporta:** CCD_TUNE, PADDLE_GEOM, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, bladeNormalLocal, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, initPhysicsEngine, predictStrike, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpD, tmpMountQ, tmpPrev, tmpT, tmpTarget, tmpV, updatePaddleSim
++### c04_fisica_ccd.js — exporta 29, importa 2
++- **exporta:** CCD_TUNE, PADDLE_GEOM, RESP_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, bladeNormalLocal, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, initPhysicsEngine, predictStrike, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpD, tmpMountQ, tmpPrev, tmpT, tmpTarget, tmpV, updatePaddleSim
+ - de `c02_cfg_escena.js`: DIMS, SERVE_TUNE
+ 
+-### c05_colisiones_ia_golpeo.js — exporta 28, importa 3
+-- **exporta:** CCD_TUNE, PADDLE_GEOM, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, bladeNormalLocal, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, initPhysicsEngine, predictStrike, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpD, tmpMountQ, tmpPrev, tmpT, tmpTarget, tmpV, updatePaddleSim
++### c05_colisiones_ia_golpeo.js — exporta 29, importa 3
++- **exporta:** CCD_TUNE, PADDLE_GEOM, RESP_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, bladeNormalLocal, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, initPhysicsEngine, predictStrike, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpD, tmpMountQ, tmpPrev, tmpT, tmpTarget, tmpV, updatePaddleSim
+ - de `c02_cfg_escena.js`: DIMS, SERVE_TUNE
+ - de `c00_pre_three.js`: T
+ 
+@@ -67,11 +67,11 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
+ - de `c04_fisica_ccd.js`: tmpV
+ - globales del navegador que usa (top): THREE×194, Math×155, c×153, i×129, s×97, g×59, L×59, p×58
+ 
+-### c08_hall_hud.js — exporta 21, importa 7
+-- **exporta:** HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx
++### c08_hall_hud.js — exporta 23, importa 8
++- **exporta:** HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createHeatmapMesa, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx
+ - de `c00_pre_three.js`: T, TLang
+-- de `c02_cfg_escena.js`: ARCANO_CFG, DIMS, avatarDe, marcoDe, paisDe
+-- globales del navegador que usa (top): x×521, THREE×216, Math×185, c×171, ctx×163, d×162, W×131, i×122
++- de `c02_cfg_escena.js`: ARCANO_CFG, DIMS, FIN1_TUNE, avatarDe, marcoDe, paisDe
++- globales del navegador que usa (top): x×530, THREE×226, Math×217, ctx×216, d×187, c×180, W×144, i×135
+ 
+ ### c09_red_netlink.js — exporta 2, importa 7
+ - **exporta:** NetLink, PPNET
+@@ -87,7 +87,7 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
+ ### c09c_red_social.js — exporta 1, importa 2
+ - **exporta:** RedSocial
+ - de `c00_pre_three.js`: T, ppPlayerName
+-- globales del navegador que usa (top): r×25, e×14, g×14, net×13, j×13, p×10, ficha×10, base×8
++- globales del navegador que usa (top): r×25, e×14, g×14, p×13, net×13, j×13, ficha×10, base×8
+ 
+ ### c10_menu_saque.js — exporta 36, importa 0
+ - **exporta:** AIM_BLADE, AIM_BX, AIM_BY, AIM_BZ, AIM_FACE, AIM_FWD, AIM_RIGHT, AIM_XA, AIM_Z, AI_TOSS_T, BALL_HAND_LIFT, CHAMPS_STATE, MENU_LOGO_SRC, SWING_POSE, _dbQ1, _dbQ2, _dbV1, _rbQ, _rbV1, _rbV2, _rbV3, _rbV4, _rpSize, _rpV1, aimM, aimPitchQ, aimRollQ, closAx, closQ, closX, poseQ, rpDir, rpOrigin, rpQuat, rpRaycaster, swingV
+@@ -100,7 +100,7 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
+ - de `c10_menu_saque.js`: CHAMPS_STATE, _dbQ1, _dbQ2, _dbV1, _rbQ, _rbV1, _rbV2, _rbV3, _rbV4, _rpSize, _rpV1, rpDir, rpOrigin, rpQuat, rpRaycaster
+ - globales del navegador que usa (top): m×99, e×72, id×61, g×38, man×37, THREE×31, console×23, raw×18
+ 
+-### c12_pingponggame.js — exporta 7, importa 159
++### c12_pingponggame.js — exporta 7, importa 161
+ - **exporta:** PingPongGame, arBtn, overlay, playEn, playEs, statusEl, vrbtn
+ - de `c03_audio_voz.js`: GameAudio
+ - de `c06_logros_stats_ia_rival.js`: ACHIEVEMENTS, GameStats, OpponentAI, Rules
+@@ -109,21 +109,21 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
+ - de `c04_fisica_ccd.js`: CCD_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, predictStrike, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpMountQ, tmpTarget, tmpV, updatePaddleSim
+ - de `c09_red_netlink.js`: NetLink, PPNET
+ - de `c07_escena_sala.js`: AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa
+-- de `c08_hall_hud.js`: HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx
++- de `c08_hall_hud.js`: HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createHeatmapMesa, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx
+ - de `c01_modelos_3d.js`: PALA_BLADE_Y, PALA_GRIP_Y, PALA_SCALE, makePaddleVisual
+ - de `c11_champloader.js`: ChampLoader, NORMAS_SKIN, muDir, muGrip, muHead, muQ, muRaycaster, netTmpP, netTmpQ, netTmpV, pcA, pcC, pcN, pcT
+ - de `c09c_red_social.js`: RedSocial
+ - de `c10_menu_saque.js`: AIM_BLADE, AIM_BX, AIM_BY, AIM_BZ, AIM_FACE, AIM_FWD, AIM_RIGHT, AIM_XA, AIM_Z, AI_TOSS_T, BALL_HAND_LIFT, CHAMPS_STATE, MENU_LOGO_SRC, SWING_POSE, aimM, aimPitchQ, aimRollQ, closAx, closQ, closX, poseQ, swingV
+ - de `c13_ui_arranque.js`: wrapText
+-- globales del navegador que usa (top): c×2229, Math×883, THREE×440, e×318, i×312, y×301, m×272, rects×235
++- globales del navegador que usa (top): c×2387, Math×984, THREE×531, i×369, e×335, y×323, cc×298, m×296
+ 
+-### c13_ui_arranque.js — exporta 1, importa 50
++### c13_ui_arranque.js — exporta 1, importa 51
+ - **exporta:** wrapText
+ - de `c00_pre_three.js`: PP_ICONS, T, TLang, WORLDRANK, __ppLang, applyLangDOM, ppPlayerName, setLang
+ - de `c12_pingponggame.js`: PingPongGame, arBtn, overlay, playEn, playEs, statusEl, vrbtn
+ - de `c01_modelos_3d.js`: calibratePaddleGeom, fixInvertedMeshes, loadGunModel, loadPaddleModel, makeGunVisual, makePaddleVisual
+ - de `c09_red_netlink.js`: NetLink, PPNET
+-- de `c04_fisica_ccd.js`: CCD_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev
++- de `c04_fisica_ccd.js`: CCD_TUNE, RESP_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev
+ - de `c02_cfg_escena.js`: AI_PRESETS, CONFIG_LOGROS, CONFIG_MEDALLAS, CONFIG_MENUS, CONFIG_PIELES, CONFIG_RALLY, CONFIG_TORNEOS, DIMS, SERVE_ASSIST_TIERS, SERVE_TUNE, scalePreset
+ - de `c10_menu_saque.js`: BALL_HAND_LIFT
+ - globales del navegador que usa (top): c×652, G×379, st×274, g×273, Math×239, S×191, THREE×181, b×173
+@@ -149,9 +149,9 @@ Símbolos más importados entre subsistemas — la columna vertebral del núcleo
+ - `ARCANO_CFG` — lo importan 2 ficheros
+ - `avatarDe` — lo importan 2 ficheros
+ - `marcoDe` — lo importan 2 ficheros
++- `FIN1_TUNE` — lo importan 2 ficheros
+ - `mountQuatFor` — lo importan 2 ficheros
+ - `PALA_BLADE_Y` — lo importan 2 ficheros
+-- `PALA_GRIP_Y` — lo importan 2 ficheros
+ 
+ Sin declaraciones duplicadas entre ficheros ✓
+ 
+diff --git a/src/game/DEPS.json b/src/game/DEPS.json
+index bed1a29..694fd48 100755
+--- a/src/game/DEPS.json
++++ b/src/game/DEPS.json
+@@ -1,10 +1,10 @@
+ {
+   "fase": 2,
+-  "generado": "2026-12-03T08:24:44.272Z",
+-  "golden": "# SHA256 del game.html que produjo esta división (3.8.0-MOD90, fase 199 · MOD90 · extracción modular de los 3 motores + XR 72/90/120; sello actualizado",
++  "generado": "2026-12-05T18:51:22.032Z",
++  "golden": "# SHA256 del game.html que produjo esta división (3.11.4-AVT4, fase 228 · T1 · RESP_TUNE: la respuesta de contacto del motor como datos (red cinta y cuerpo, suelo en dos regímenes, canto de mesa, sala, esponja no lineal, rampa de asistencia, captura de reposo y relojes anti doble-golpe suben a un bloque nombrado con origen, vivo en window.__ppDebug.respTune) — extensión de la directiva «todo data-driven» de BOTE_TUNE r56; valores IDÉNTICOS (golden de física 12/12 y c05 17/17 sin una desviación). T2 · duplicados muertos fuera: el fallback -1.6 del centro de mesa en c06 (DIMS.tableCenterZ estático siempre existe) y las medidas sueltas del clamp del avatar (D=0.1303 y hHalf=0.05 a constantes nombradas con origen documentado c01/PADDLE_GEOM; halfT pasa a CCD_TUNE.bladeHalfT). Tras la auditoría data-driven del 5-12-2026: física inline 40-45% → ~25%; IA (~110 literales) y presentación 2D quedan para fases siguientes.; sello actualizado",
+   "ficheros": {
+     "c00_pre_three.js": {
+-      "lineas": 3977,
++      "lineas": 4009,
+       "declara": 15,
+       "exporta": [
+         "PP_ICONS",
+@@ -71,7 +71,7 @@
+       ]
+     },
+     "c02_cfg_escena.js": {
+-      "lineas": 2102,
++      "lineas": 2228,
+       "declara": 59,
+       "exporta": [
+         "AI_PRESETS",
+@@ -165,10 +165,11 @@
+     },
+     "c04_fisica_ccd.js": {
+       "lineas": 11,
+-      "declara": 66,
++      "declara": 67,
+       "exporta": [
+         "CCD_TUNE",
+         "PADDLE_GEOM",
++        "RESP_TUNE",
+         "__ppServeTelemetry",
+         "applyAerodynamics",
+         "applyServeProgressiveAssist",
+@@ -208,10 +209,11 @@
+     },
+     "c05_colisiones_ia_golpeo.js": {
+       "lineas": 16,
+-      "declara": 66,
++      "declara": 67,
+       "exporta": [
+         "CCD_TUNE",
+         "PADDLE_GEOM",
++        "RESP_TUNE",
+         "__ppServeTelemetry",
+         "applyAerodynamics",
+         "applyServeProgressiveAssist",
+@@ -253,7 +255,7 @@
+       "globalesTop": []
+     },
+     "c06_logros_stats_ia_rival.js": {
+-      "lineas": 1972,
++      "lineas": 1974,
+       "declara": 37,
+       "exporta": [
+         "ACHIEVEMENTS",
+@@ -296,7 +298,7 @@
+       ]
+     },
+     "c07_escena_sala.js": {
+-      "lineas": 1772,
++      "lineas": 1776,
+       "declara": 22,
+       "exporta": [
+         "AVATAR_IDENTIDADES",
+@@ -343,8 +345,8 @@
+       ]
+     },
+     "c08_hall_hud.js": {
+-      "lineas": 3591,
+-      "declara": 52,
++      "lineas": 4389,
++      "declara": 57,
+       "exporta": [
+         "HALL",
+         "applyHallVariant",
+@@ -354,6 +356,8 @@
+         "createConfetti",
+         "createFanfareBanner",
+         "createHall",
++        "createHeatmapMesa",
++        "createNuevoSetBanner",
+         "createScoreboard",
+         "createTelemPanel",
+         "drawArcanoPanel",
+@@ -376,6 +380,7 @@
+         "c02_cfg_escena.js": [
+           "ARCANO_CFG",
+           "DIMS",
++          "FIN1_TUNE",
+           "avatarDe",
+           "marcoDe",
+           "paisDe"
+@@ -386,14 +391,14 @@
+         "* as THREE ← three"
+       ],
+       "globalesTop": [
+-        "x×521",
+-        "THREE×216",
+-        "Math×185",
+-        "c×171",
+-        "ctx×163",
+-        "d×162",
+-        "W×131",
+-        "i×122"
++        "x×530",
++        "THREE×226",
++        "Math×217",
++        "ctx×216",
++        "d×187",
++        "c×180",
++        "W×144",
++        "i×135"
+       ]
+     },
+     "c09_red_netlink.js": {
+@@ -439,7 +444,7 @@
+       "globalesTop": []
+     },
+     "c09c_red_social.js": {
+-      "lineas": 527,
++      "lineas": 537,
+       "declara": 1,
+       "exporta": [
+         "RedSocial"
+@@ -456,9 +461,9 @@
+         "r×25",
+         "e×14",
+         "g×14",
++        "p×13",
+         "net×13",
+         "j×13",
+-        "p×10",
+         "ficha×10",
+         "base×8"
+       ]
+@@ -575,8 +580,8 @@
+       ]
+     },
+     "c12_pingponggame.js": {
+-      "lineas": 27076,
+-      "declara": 218,
++      "lineas": 29597,
++      "declara": 219,
+       "exporta": [
+         "PingPongGame",
+         "arBtn",
+@@ -706,6 +711,8 @@
+           "createConfetti",
+           "createFanfareBanner",
+           "createHall",
++          "createHeatmapMesa",
++          "createNuevoSetBanner",
+           "createScoreboard",
+           "createTelemPanel",
+           "drawArcanoPanel",
+@@ -780,18 +787,18 @@
+         "RoomEnvironment ← three/addons/environments/RoomEnvironment.js"
+       ],
+       "globalesTop": [
+-        "c×2229",
+-        "Math×883",
+-        "THREE×440",
+-        "e×318",
+-        "i×312",
+-        "y×301",
+-        "m×272",
+-        "rects×235"
++        "c×2387",
++        "Math×984",
++        "THREE×531",
++        "i×369",
++        "e×335",
++        "y×323",
++        "cc×298",
++        "m×296"
+       ]
+     },
+     "c13_ui_arranque.js": {
+-      "lineas": 7080,
++      "lineas": 7081,
+       "declara": 4,
+       "exporta": [
+         "wrapText"
+@@ -830,6 +837,7 @@
+         ],
+         "c04_fisica_ccd.js": [
+           "CCD_TUNE",
++          "RESP_TUNE",
+           "__ppServeTelemetry",
+           "applyServeProgressiveAssist",
+           "bladeNormalLocal",
+@@ -957,15 +965,15 @@
+       "ficherosQueImportan": 2
+     },
+     {
+-      "simbolo": "mountQuatFor",
++      "simbolo": "FIN1_TUNE",
+       "ficherosQueImportan": 2
+     },
+     {
+-      "simbolo": "PALA_BLADE_Y",
++      "simbolo": "mountQuatFor",
+       "ficherosQueImportan": 2
+     },
+     {
+-      "simbolo": "PALA_GRIP_Y",
++      "simbolo": "PALA_BLADE_Y",
+       "ficherosQueImportan": 2
+     }
+   ]
+diff --git a/src/game/GOLDEN_SHA256.txt b/src/game/GOLDEN_SHA256.txt
+index 0a81bea..5932a46 100755
+--- a/src/game/GOLDEN_SHA256.txt
++++ b/src/game/GOLDEN_SHA256.txt
+@@ -1,4 +1,3 @@
+-# SHA256 del game.html que produjo esta división (3.11.3-AVT4, fase 227 · CONMUTADOR DE MUSICA EN PARTIDA (peticion del dueño: «pequeño conmutador de sonido para activar/desactivar la musica durante una partida... colócalo en una esquina superior... el ambito de influencia solo afecta a la partida, una vez se sale de ella vuelve a su estado previo»): placita HUD hija de la CAMARA (esquina superior izquierda, ~7,5 cm a 0,85 m, depthTest OFF y renderOrder 999 — visible en VR y escritorio, ni pala ni mesa la tapan) con arte horneado 2 estados (medallón azul + altavoz con ondas / barra roja de silencio), visible SOLO en partida viva (mismas guardias que el avatar del rival: XR/online/2D, jamás hall, menú, entrenamiento, calibración, dobles ni prueba del champ) y el tick LIBERA el mute al dejar de ser partida («vuelve a su estado previo»; el fin:sig además lo suelta antes de la revancha contra la fuga misma-línea). MOTOR (audio_engine MOD90): setMusMutePartida(transitorio, SIN persistencia) silencia los 3 canales que pueden sonar en partida (pista del salón, música del menú y BSO del campeonato) y al soltar devuelve cada uno si su wanted sigue vivo; guardia musMutePartida en startMusic/startHallMusic/startArcadeMusic bloquea cualquier renacimiento mientras dure. CLIC: VR = rayo del mando (raycaster propio, patrón del icono de la pared — el gatillo SÓLO conmuta si apunta a la placita; el saque y el resto siguen su curso) · escritorio = pointerdown en el lienzo con proyección (clic lejos no conmuta). i18n msg_muspartida ES/EN · verificado en navegador (origen limpio tras depurar el caché del SW): ciclo mute/restore completo, guard anti-renacimiento, clic sintético conmuta y el lejano no, rayo VR end-to-end (pulso=true→conmutado), captura visual de la placa · batería: física 12/0 · c05 17/0 · MJ1 PASS · fin7 PASS; sello actualizado
+-# por re-golden_r62.py tras regenerar las muestras SFX reales con el
+-# contenedor WAV completo (RIFF incluido — la 1.ª iba sin cabecera))
+-c0654e5867837e18537463705824b358b463b73fabde0b4c0aa111f99f76be18
++# SHA256 del game.html que produjo esta división (3.11.4-AVT4, fase 228 · T1 · RESP_TUNE: la respuesta de contacto del motor como datos (red cinta y cuerpo, suelo en dos regímenes, canto de mesa, sala, esponja no lineal, rampa de asistencia, captura de reposo y relojes anti doble-golpe suben a un bloque nombrado con origen, vivo en window.__ppDebug.respTune) — extensión de la directiva «todo data-driven» de BOTE_TUNE r56; valores IDÉNTICOS (golden de física 12/12 y c05 17/17 sin una desviación). T2 · duplicados muertos fuera: el fallback -1.6 del centro de mesa en c06 (DIMS.tableCenterZ estático siempre existe) y las medidas sueltas del clamp del avatar (D=0.1303 y hHalf=0.05 a constantes nombradas con origen documentado c01/PADDLE_GEOM; halfT pasa a CCD_TUNE.bladeHalfT). Tras la auditoría data-driven del 5-12-2026: física inline 40-45% → ~25%; IA (~110 literales) y presentación 2D quedan para fases siguientes.; sello actualizado
++# por bump_version.py desde 3.11.3-AVT4)
++d776b2f80bd515f08277455477bff48c7aa18648adc997d0a517e38ccac4b358
+diff --git a/src/game/VERSION.json b/src/game/VERSION.json
+index 59e3fca..639cd44 100755
+--- a/src/game/VERSION.json
++++ b/src/game/VERSION.json
+@@ -1,10 +1,10 @@
+ {
+-  "version": "3.11.3-AVT4",
+-  "fase": 227,
+-  "faseNombre": "CONMUTADOR DE MUSICA EN PARTIDA (peticion del dueño: «pequeño conmutador de sonido para activar/desactivar la musica durante una partida... colócalo en una esquina superior... el ambito de influencia solo afecta a la partida, una vez se sale de ella vuelve a su estado previo»): placita HUD hija de la CAMARA (esquina superior izquierda, ~7,5 cm a 0,85 m, depthTest OFF y renderOrder 999 — visible en VR y escritorio, ni pala ni mesa la tapan) con arte horneado 2 estados (medallón azul + altavoz con ondas / barra roja de silencio), visible SOLO en partida viva (mismas guardias que el avatar del rival: XR/online/2D, jamás hall, menú, entrenamiento, calibración, dobles ni prueba del champ) y el tick LIBERA el mute al dejar de ser partida («vuelve a su estado previo»; el fin:sig además lo suelta antes de la revancha contra la fuga misma-línea). MOTOR (audio_engine MOD90): setMusMutePartida(transitorio, SIN persistencia) silencia los 3 canales que pueden sonar en partida (pista del salón, música del menú y BSO del campeonato) y al soltar devuelve cada uno si su wanted sigue vivo; guardia musMutePartida en startMusic/startHallMusic/startArcadeMusic bloquea cualquier renacimiento mientras dure. CLIC: VR = rayo del mando (raycaster propio, patrón del icono de la pared — el gatillo SÓLO conmuta si apunta a la placita; el saque y el resto siguen su curso) · escritorio = pointerdown en el lienzo con proyección (clic lejos no conmuta). i18n msg_muspartida ES/EN · verificado en navegador (origen limpio tras depurar el caché del SW): ciclo mute/restore completo, guard anti-renacimiento, clic sintético conmuta y el lejano no, rayo VR end-to-end (pulso=true→conmutado), captura visual de la placa · batería: física 12/0 · c05 17/0 · MJ1 PASS · fin7 PASS",
++  "version": "3.11.4-AVT4",
++  "fase": 228,
++  "faseNombre": "T1 · RESP_TUNE: la respuesta de contacto del motor como datos (red cinta y cuerpo, suelo en dos regímenes, canto de mesa, sala, esponja no lineal, rampa de asistencia, captura de reposo y relojes anti doble-golpe suben a un bloque nombrado con origen, vivo en window.__ppDebug.respTune) — extensión de la directiva «todo data-driven» de BOTE_TUNE r56; valores IDÉNTICOS (golden de física 12/12 y c05 17/17 sin una desviación). T2 · duplicados muertos fuera: el fallback -1.6 del centro de mesa en c06 (DIMS.tableCenterZ estático siempre existe) y las medidas sueltas del clamp del avatar (D=0.1303 y hHalf=0.05 a constantes nombradas con origen documentado c01/PADDLE_GEOM; halfT pasa a CCD_TUNE.bladeHalfT). Tras la auditoría data-driven del 5-12-2026: física inline 40-45% → ~25%; IA (~110 literales) y presentación 2D quedan para fases siguientes.",
+   "sdk": "1.6.0",
+   "fecha": "2026-12-05",
+-  "hub": "v3113-avt4",
++  "hub": "v3114-avt4",
+   "manifests": {
+     "oeste": 56,
+     "magia": 32,
+@@ -13,6 +13,6 @@
+     "halloween": 4
+   },
+   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
+-  "tamano": 2788116,
+-  "golden": "c0654e5867837e18537463705824b358b463b73fabde0b4c0aa111f99f76be18"
+-}
++  "tamano": 2788948,
++  "golden": "d776b2f80bd515f08277455477bff48c7aa18648adc997d0a517e38ccac4b358"
++}
+\ No newline at end of file
+diff --git a/src/game/core/c00_pre_three.js b/src/game/core/c00_pre_three.js
+index 53c2308..46916e7 100755
+--- a/src/game/core/c00_pre_three.js
++++ b/src/game/core/c00_pre_three.js
+@@ -3652,7 +3652,7 @@ export const __PP_TELE = (() => {
+   // v3.5.0-ESC1.
+   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
+   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
+-  const VERSION = '3.11.3-AVT4';
++  const VERSION = '3.11.4-AVT4';
+   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
+   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
+   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
+diff --git a/src/game/core/c06_logros_stats_ia_rival.js b/src/game/core/c06_logros_stats_ia_rival.js
+index e549cb2..b01e980 100755
+--- a/src/game/core/c06_logros_stats_ia_rival.js
++++ b/src/game/core/c06_logros_stats_ia_rival.js
+@@ -529,8 +529,10 @@ export class Rules {
+       if (this._netGuard && e.pos &&
+           (e.type === 'table' || e.type === 'floor' || e.type === 'wall') &&
+           !this.serveOwnPending && !this.isServeBall) {
+-        const czNaa = (typeof DIMS !== 'undefined' && DIMS &&
+-          DIMS.tableCenterZ !== undefined) ? DIMS.tableCenterZ : -1.6;
++        // r228 · FASE 228 · fuera el fallback -1.6 (duplicado detectado en la
++      // auditoría): DIMS se importa estático y c02:9 define tableCenterZ
++      // SIEMPRE — el literal muerto podía desincronizarse de la config.
++      const czNaa = DIMS.tableCenterZ;
+         if (e.pos.z < czNaa) continue;   // mitad del rival: árbitro ajeno
+       }
+ 
+diff --git a/src/game/core/c12_pingponggame.js b/src/game/core/c12_pingponggame.js
+index 6c786a2..ef3d21e 100755
+--- a/src/game/core/c12_pingponggame.js
++++ b/src/game/core/c12_pingponggame.js
+@@ -26719,12 +26719,22 @@ export class PingPongGame {
+   //                     normal de cara +Y local, incluye offset de calibración)
+   //   fromGrip=false -> ancla en el centro de la hoja (IA/demo: eje +Y, normal +Z)
+   clampPaddlePose(pos, q, fromGrip) {
+-    const R = DIMS.bladeRadius, halfT = 0.004, hR = 0.014;
+-    const D = 0.1303;                                  // mango -> centro de hoja
++    const R = DIMS.bladeRadius,
++      // r228 · FASE 228 · geometría del clamp como DATOS con origen:
++      // halfT = CCD_TUNE.bladeHalfT (0.004, el mismo semigrosor del CCD).
++      halfT = CCD_TUNE.bladeHalfT, hR = 0.014;
++    // D = |PALA_GRIP_Y − PALA_BLADE_Y|·PALA_SCALE de c01 (−0.130299,
++    // copiada redondeada a 0.1303 desde siempre — NO bit-derivable:
++    // 0.7 µm de diferencia; se queda literal nombrado, valor IDÉNTICO).
++    const PALA_D_MANGO_HOJA = 0.1303;                  // mango -> centro de hoja
++    const D = PALA_D_MANGO_HOJA;
+     // v3.6.46 · media LONGITUD del mango por debajo del ancla/agarre (la
+     // estimación antigua solo sumaba el RADIO del mango: el palo se metía
+-    // visualmente en la mesa — informe del dueño, ronda 54)
+-    const hHalf = 0.05;
++    // visualmente en la mesa — informe del dueño, ronda 54). Aproximación
++    // de PADDLE_GEOM.hanA→hanB sin GLB (0.0495 → 0.05); literal nombrado,
++    // valor IDÉNTICO (r228).
++    const PALA_HHALF_MANGO = 0.05;
++    const hHalf = PALA_HHALF_MANGO;
+     pcA.set(0, fromGrip ? 0 : 1, fromGrip ? -1 : 0).applyQuaternion(q);  // eje hoja
+     pcN.set(0, fromGrip ? 1 : 0, fromGrip ? 0 : 1).applyQuaternion(q);   // normal cara
+     pcC.copy(pos);
+diff --git a/src/game/core/c13_ui_arranque.js b/src/game/core/c13_ui_arranque.js
+index f423829..ae28af9 100755
+--- a/src/game/core/c13_ui_arranque.js
++++ b/src/game/core/c13_ui_arranque.js
+@@ -9,7 +9,7 @@ function renderPlayBtn() {
+ import { PP_ICONS, T, TLang, WORLDRANK, __ppLang, applyLangDOM, ppPlayerName, setLang } from './c00_pre_three.js';
+ import { calibratePaddleGeom, fixInvertedMeshes, loadGunModel, loadPaddleModel, makeGunVisual, makePaddleVisual } from './c01_modelos_3d.js';
+ import { AI_PRESETS, CONFIG_LOGROS, CONFIG_MEDALLAS, CONFIG_MENUS, CONFIG_PIELES, CONFIG_RALLY, CONFIG_TORNEOS, DIMS, SERVE_ASSIST_TIERS, SERVE_TUNE, scalePreset } from './c02_cfg_escena.js';
+-import { CCD_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev } from './c04_fisica_ccd.js';
++import { CCD_TUNE, RESP_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev } from './c04_fisica_ccd.js';
+ import { NetLink, PPNET } from './c09_red_netlink.js';
+ import { BALL_HAND_LIFT } from './c10_menu_saque.js';
+ import { PingPongGame, arBtn, overlay, playEn, playEs, statusEl, vrbtn } from './c12_pingponggame.js';
+@@ -180,7 +180,8 @@ loadPaddleModel().then((paddleModel) => {
+   serveTiers: SERVE_ASSIST_TIERS, serveTune: SERVE_TUNE, lastServe: null,
+   applyServeProgressiveAssist,
+   // v3.1.2-CCD1 · tune VIVO de la CCD + piezas para QA en casco/consola
+-  ccdTune: CCD_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
++  // r228 · respTune: la respuesta de contacto (red/suelo/sala/goma/relojes)
++  ccdTune: CCD_TUNE, respTune: RESP_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
+   // v3.1.0-SRV2 · LABORATORIO DE SAQUE (QA headless de los 9 casos del
+   // requisito): monta una pala sintética contra una bola sintética y pasa
+   // por la MISMA collidePaddle + asistencia que el juego real. Devuelve
+diff --git a/src/game/modules/physics_engine.js b/src/game/modules/physics_engine.js
+index 3cd4215..76c1ee1 100755
+--- a/src/game/modules/physics_engine.js
++++ b/src/game/modules/physics_engine.js
+@@ -222,6 +222,60 @@ export const KF_TUNE = {
+   warmN: 3,             // ticks hasta que el KF manda sobre la media-móvil
+ };
+ 
++/* =====================================================================
++ *  r228 · FASE 228 · RESP_TUNE — LA RESPUESTA DE CONTACTO COMO DATOS
++ *  ---------------------------------------------------------------------
++ *  Extensión de la directiva del dueño («todo data-driven», BOTE_TUNE
++ *  r56) a los literales de respuesta que aún vivían DENTRO de las
++ *  funciones: rebotes de red (cinta y cuerpo), suelo en dos regímenes,
++ *  muros y techo de la sala, esponja no lineal de la goma, rampa de
++ *  asistencia de golpeo, umbral de captura de reposo y relojes anti
++ *  doble-golpe. Valores IDÉNTICOS a los de siempre (el golden de
++ *  trayectorias test_fisica.mjs manda: moverlos no cambia ni un
++ *  milímetro la simulación — afinarlos ahora es editar UNA fila).
++ *  Vivo en window.__ppDebug.respTune (registro de c13).
++ *  ===================================================================== */
++export const RESP_TUNE = {
++  // --- red: cinta (yC < netTopY) y cuerpo (por encima de la cinta)
++  netCintaPad: 0.004,     // separación al posar la bola EN la cinta (m)
++  netCintaVelZ: -0.18,    // rebote Z contra la cinta (invierte y amortigua)
++  netCintaVelX: 0.55,     // fricción tangencial X de la cinta
++  netCintaVelY: 0.75,     // supervivencia vertical de la cinta
++  netCintaSpin: 0.4,      // giro que sobrevive a la cinta
++  netCuerpoVelZ: 0.35,    // rozado por el CUERPO de la red: Z
++  netCuerpoVelY: 0.4,     // cuerpo de la red: Y
++  netCuerpoSpin: 0.5,     // cuerpo de la red: giro
++  // --- suelo: zona muerta (impacto despreciable, r74) y bote vivo
++  sueloMuertoImpacto: 0.3, // < 0,3 m/s (caída de 4,6 mm) la bola SE POSA
++  sueloMuertoFric: 0.9,    // fricción X/Z del asentamiento
++  sueloMuertoSpin: 0.5,    // giro que sobrevive al asentamiento
++  sueloBoteK: 0.45,        // restitución vertical del bote vivo
++  sueloFric: 0.85,         // fricción X/Z del bote vivo
++  sueloSpin: 0.35,         // giro que sobrevive al bote vivo
++  // --- sala: techo y muros invisibles (restitución única, ×4 sitios)
++  salaRest: -0.4,          // × vel normal al rebotar (techo, ±X, ±Z)
++  // --- canto de la mesa (regla ITTF: el canto cuenta como bote válido)
++  cantoRestXZ: -0.45,      // salida lateral (X/Z) del interior del canto
++  cantoBoteK: 0.45,        // salida vertical: rebote con signo forzado
++  cantoSpin: 0.6,          // giro que sobrevive al golpe de canto
++  // --- esponja no lineal de la goma (FIS2), ruta con FIS on
++  esponjaLoImpacto: 0.8,   // impacto (m/s) donde la curva empieza
++  esponjaSpan: 6.5,        // ancho (m/s) hasta la saturación (~7,3 m/s)
++  esponjaE0: 0.68,         // e con toques suaves (absorbe)
++  esponjaEGanancia: 0.22,  // subida de e hasta ~0,90 (smash, bottoming-out)
++  // --- rampa de asistencia de golpeo (REST2)
++  asistLoVel: 1.2,         // ≤ 1,2 m/s sin halo (plataforma cero en reposo)
++  asistSpanVel: 1.8,       // plena a 3,0 m/s (1,2 + 1,8)
++  // --- captura de reposo (REST1): bola «realmente quieta»
++  reposoCapturaVel: 0.65,  // |vRel| (m/s) bajo el cual la bola está quieta
++  // --- relojes anti doble-golpe (PAD1/BLOC1)
++  lockCuelloSost: 0.010,   // apoyo sostenido contra el cuello (10 ms)
++  lockMango: 0.035,        // mango/canto vivo (35 ms)
++  lockCaraViva: 0.22,      // cara viva ≥ lockCaraVel (220 ms)
++  lockCaraRapida: 0.05,    // cara con impacto flojo (50 ms)
++  lockCaraVel: 1.5,        // impacto (m/s) que activa el lock largo
++};
++
+ /* SDF del disco con grosor (pala), en espacio LOCAL (origen = centro de la
+  * hoja, eje Z = normal de cara). Devuelve distancia con signo al sólido.
+  * Fórmula exacta para el cilindro: cara (qy), canto (qx) y esquina
+@@ -945,7 +999,8 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
+   // visual (cero plataforma en el aire: adiós al halo invisible en reposo
+   // y al peloteo lento que golpeaba donde no hay pala).
+   const actSpeed = Math.max(pad.vel.length(), ball.vel.length());
+-  const assistK = pad.serveFlight ? 1 : THREE.MathUtils.clamp((actSpeed - 1.2) / 1.8, 0, 1);
++  const assistK = pad.serveFlight ? 1 : THREE.MathUtils.clamp(
++    (actSpeed - RESP_TUNE.asistLoVel) / RESP_TUNE.asistSpanVel, 0, 1);
+   // CANTO1 · CANTO 1:1 REALISTA SIN HALO INVISIBLE EN RALLY (espec del dueño):
+   // la pala CALIBRADA del jugador (mismo gate que G más abajo: who==='player'
+   // && PADDLE_GEOM.calibrated) coincide en peloteo con su perímetro visual
+@@ -1227,7 +1282,7 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
+       Math.abs(lhz) >= hT &&
+       (lx * lx + dyy * dyy) <= restBladeLim * restBladeLim &&
+       -vRelN <= DIMS.paddleRestSpeed &&
+-      relVel.lengthSq() <= 0.65 * 0.65 &&    // REST1: bola realmente quieta (no rasante viva)
++      relVel.lengthSq() <= RESP_TUNE.reposoCapturaVel * RESP_TUNE.reposoCapturaVel &&    // REST1: bola realmente quieta (no rasante viva)
+       pad.vel.lengthSq() <= SERVE_TUNE.restPadSpeed * SERVE_TUNE.restPadSpeed) {
+     // Colocar estrictamente fuera del semigrosor de la hoja (hT + rB + 1 mm)
+     // PAD2 · reconstrucción EXACTA con el centro REAL de la hoja (bxG/bzG):
+@@ -1303,8 +1358,10 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
+   const impactSpeed = -vRelN;
+   let spongeRest = DIMS.paddleRestitution;
+   if (FIS) {
+-    const tSponge = THREE.MathUtils.clamp((impactSpeed - 0.8) / 6.5, 0, 1);
+-    spongeRest = 0.68 + 0.22 * (tSponge * tSponge * (3 - 2 * tSponge));
++    const tSponge = THREE.MathUtils.clamp(
++      (impactSpeed - RESP_TUNE.esponjaLoImpacto) / RESP_TUNE.esponjaSpan, 0, 1);
++    spongeRest = RESP_TUNE.esponjaE0 +
++      RESP_TUNE.esponjaEGanancia * (tSponge * tSponge * (3 - 2 * tSponge));
+   }
+ 
+   const ePad = spongeRest * (PK ? PK.power : 1) *
+@@ -1685,8 +1742,11 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
+   // 2-3 subpasos (≈ 6 mm de hundimiento por ciclo — hormigueo visible).
+   // Con 10 ms el ciclo de apoyo es ≈ 0.5 mm: resting liso contra el cuello.
+   // Los golpes VIVOS de mango/canto (≥ 1.2 m/s) conservan su 35 ms intacto.
+-  pad.physLockT = handleSoft ? 0.010 : (onHandle || !isFaceHit) ? 0.035 : 0.010;
+-  pad.backFaceLockT = (isFaceHit && !onHandle && impactSpeed >= 1.5) ? 0.22 : 0.05;
++  pad.physLockT = handleSoft ? RESP_TUNE.lockCuelloSost
++    : (onHandle || !isFaceHit) ? RESP_TUNE.lockMango : RESP_TUNE.lockCuelloSost;
++  pad.backFaceLockT = (isFaceHit && !onHandle &&
++    impactSpeed >= RESP_TUNE.lockCaraVel)
++    ? RESP_TUNE.lockCaraViva : RESP_TUNE.lockCaraRapida;
+   pad.lastFaceSide = isFaceHit ? faceSide : 0;
+   const ruleBlocked = pad.cooldown > 0;
+   if (!ruleBlocked) {
+@@ -1893,18 +1953,18 @@ function collideTable(ball, prevY, prev, events) {
+     if (penDown < penMin) { penMin = penDown; eje = 'down'; }
+     if (eje === 'x') {
+       pos.x += Math.sign(pos.x) * penX;
+-      vel.x *= -0.45;
++      vel.x *= RESP_TUNE.cantoRestXZ;
+     } else if (eje === 'z') {
+       pos.z = C + Math.sign(pos.z - C) * (DIMS.tableHalfLength + DIMS.ballRadius);
+-      vel.z *= -0.45;
++      vel.z *= RESP_TUNE.cantoRestXZ;
+     } else if (eje === 'up') {
+       pos.y = topR;                        // emerge SOBRE la mesa y ahí cae/bota
+-      vel.y = -Math.abs(vel.y) * 0.45;
++      vel.y = -Math.abs(vel.y) * RESP_TUNE.cantoBoteK;
+     } else {
+       pos.y = botY;                        // devuelve POR DEBAJO (la mesa bloquea)
+-      vel.y = -Math.abs(vel.y) * 0.45;
++      vel.y = -Math.abs(vel.y) * RESP_TUNE.cantoBoteK;
+     }
+-    spin.multiplyScalar(0.6);
++    spin.multiplyScalar(RESP_TUNE.cantoSpin);
+     // Regla ITTF: tocar el canto cuenta como bote válido
+     // r62: el evento lleva edge:true — el sonido del CANTO es el «ping»
+     // metálico con cola (muestra física propia en c03.tableEdge)
+@@ -1942,16 +2002,16 @@ function collideNet(ball, prevZ, prev, events) {
+   // vel) — c03 modula la resonancia corta de la tela (roce vs seco).
+   const tangNet = Math.hypot(vel.x, vel.y);
+   if (yC < DIMS.netTopY) {
+-    pos.z = nz + Math.sign(from) * (DIMS.ballRadius + 0.004);
+-    vel.z *= -0.18;
+-    vel.x *= 0.55;
+-    vel.y *= 0.75;
+-    spin.multiplyScalar(0.4);
++    pos.z = nz + Math.sign(from) * (DIMS.ballRadius + RESP_TUNE.netCintaPad);
++    vel.z *= RESP_TUNE.netCintaVelZ;
++    vel.x *= RESP_TUNE.netCintaVelX;
++    vel.y *= RESP_TUNE.netCintaVelY;
++    spin.multiplyScalar(RESP_TUNE.netCintaSpin);
+     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
+   } else {
+-    vel.z *= 0.35;
+-    vel.y *= 0.4;
+-    spin.multiplyScalar(0.5);
++    vel.z *= RESP_TUNE.netCuerpoVelZ;
++    vel.y *= RESP_TUNE.netCuerpoVelY;
++    spin.multiplyScalar(RESP_TUNE.netCuerpoSpin);
+     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
+   }
+ }
+@@ -1976,11 +2036,11 @@ function collideWorld(ball, events) {
+     // sonido, sin rebote fantasma. Un bote real (>= 0,3 m/s ≈ caída de
+     // 4,6 mm — el golden de física juega con velocidades de metros/segundo)
+     // suena exactamente igual que siempre.
+-    if (impact < 0.3) {
++    if (impact < RESP_TUNE.sueloMuertoImpacto) {
+       vel.y = 0;
+-      vel.x *= 0.9;
+-      vel.z *= 0.9;
+-      spin.multiplyScalar(0.5);
++      vel.x *= RESP_TUNE.sueloMuertoFric;
++      vel.z *= RESP_TUNE.sueloMuertoFric;
++      spin.multiplyScalar(RESP_TUNE.sueloMuertoSpin);
+       // r144 · H4 (agente de física, 9ª pasada): el asentamiento silencioso
+       // emitía CERO floor — el árbitro nunca veía el punto y el rallye
+       // quedaba colgado para siempre (bola posada en el suelo sin bote
+@@ -1992,10 +2052,10 @@ function collideWorld(ball, events) {
+         events.push({ type: 'floor', speed: impact, pos: pos.clone() });
+       }
+     } else {
+-      vel.y = impact * 0.45;
+-      vel.x *= 0.85;
+-      vel.z *= 0.85;
+-      spin.multiplyScalar(0.35);
++      vel.y = impact * RESP_TUNE.sueloBoteK;
++      vel.x *= RESP_TUNE.sueloFric;
++      vel.z *= RESP_TUNE.sueloFric;
++      spin.multiplyScalar(RESP_TUNE.sueloSpin);
+       ball.__floorRest = 0;
+       events.push({ type: 'floor', speed: impact, pos: pos.clone() });
+     }
+@@ -2007,24 +2067,24 @@ function collideWorld(ball, events) {
+   if (!ball.ignoreWalls) {
+     if (pos.y > DIMS.roomHeight - r && vel.y > 0) {
+       pos.y = DIMS.roomHeight - r;
+-      vel.y *= -0.4;
++      vel.y *= RESP_TUNE.salaRest;
+       events.push({ type: 'wall', speed: Math.abs(vel.y), pos: pos.clone() });
+     }
+     for (const sx of [-1, 1]) {
+       if (pos.x * sx > DIMS.roomHalfX - r && vel.x * sx > 0) {
+         pos.x = sx * (DIMS.roomHalfX - r);
+-        vel.x *= -0.4;
++        vel.x *= RESP_TUNE.salaRest;
+         events.push({ type: 'wall', speed: Math.abs(vel.x), pos: pos.clone() });
+       }
+     }
+     if (pos.z > DIMS.roomBackZ - r && vel.z > 0) {
+       pos.z = DIMS.roomBackZ - r;
+-      vel.z *= -0.4;
++      vel.z *= RESP_TUNE.salaRest;
+       events.push({ type: 'wall', speed: Math.abs(vel.z), pos: pos.clone() });
+     }
+     if (pos.z < DIMS.roomFrontZ + r && vel.z < 0) {
+       pos.z = DIMS.roomFrontZ + r;
+-      vel.z *= -0.4;
++      vel.z *= RESP_TUNE.salaRest;
+       events.push({ type: 'wall', speed: Math.abs(vel.z), pos: pos.clone() });
+     }
+   }
+@@ -2898,13 +2958,13 @@ export function __ppServeTelemetry(res, extra) {
+ 
+ /* MOD90 · REGISTRO: exports ES (arriba) + namespace globalThis + globales
+  * individuales (los que el shim del monolito y la QA esperan). */
+-const PP_PHYS_API = { MAX_SUBSTEP_DT, tmpPrev, padPos, crossPoint, relVel, tmpN, tmpM, tmpS, tmpT, tmpD, tmpV, tmpSurf, tmpR, tmpMountQ, ipNormal, ipRight, ipUp, tmpTarget, CCD_TUNE, PADDLE_GEOM, BOTE_TUNE, SOLVER_TUNE, KF_TUNE, sdfBlade, sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, capsuleNormalLocal, sdfBladeElliptic, bladeNormalEllipticLocal, sdfCapsuleAt, capsuleNormalAt, sweepBallVsBladeElliptic, sweepBallVsHandleGrip, sdfCapsuleAB, capsuleABNormalLocal, _solidHit, _solidN2, sweepBallVsPaddleSolid, ccdPosA, ccdNrmA, ccdRgtA, ccdUpA, ccdC0, ccdP, ccdNL, createPaddleSim, setPaddleBasis, applyAerodynamics, integraVuelo, updatePaddleSim, applyBounceSpin, bounceOnTable, paddlePerkFor, collidePaddle, collidePaddleSweep, stepPhysics, testPaddleContact, predictStrike, computeShotVelocity, computeShotVelocityReal, simulateServePath, findServeVelocity, applyServeProgressiveAssist, __ppServeTelemetry };
++const PP_PHYS_API = { MAX_SUBSTEP_DT, tmpPrev, padPos, crossPoint, relVel, tmpN, tmpM, tmpS, tmpT, tmpD, tmpV, tmpSurf, tmpR, tmpMountQ, ipNormal, ipRight, ipUp, tmpTarget, CCD_TUNE, RESP_TUNE, PADDLE_GEOM, BOTE_TUNE, SOLVER_TUNE, KF_TUNE, sdfBlade, sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, capsuleNormalLocal, sdfBladeElliptic, bladeNormalEllipticLocal, sdfCapsuleAt, capsuleNormalAt, sweepBallVsBladeElliptic, sweepBallVsHandleGrip, sdfCapsuleAB, capsuleABNormalLocal, _solidHit, _solidN2, sweepBallVsPaddleSolid, ccdPosA, ccdNrmA, ccdRgtA, ccdUpA, ccdC0, ccdP, ccdNL, createPaddleSim, setPaddleBasis, applyAerodynamics, integraVuelo, updatePaddleSim, applyBounceSpin, bounceOnTable, paddlePerkFor, collidePaddle, collidePaddleSweep, stepPhysics, testPaddleContact, predictStrike, computeShotVelocity, computeShotVelocityReal, simulateServePath, findServeVelocity, applyServeProgressiveAssist, __ppServeTelemetry };
+ if (typeof globalThis !== 'undefined') {
+   globalThis.PP_PHYS = { init: initPhysicsEngine, api: PP_PHYS_API };
+   try {
+     const g = globalThis;
+-    for (const k of ['CCD_TUNE', 'PADDLE_GEOM', 'BOTE_TUNE', 'SOLVER_TUNE',
+-      'KF_TUNE', 'MAX_SUBSTEP_DT', 'createPaddleSim', 'updatePaddleSim',
++    for (const k of ['CCD_TUNE', 'RESP_TUNE', 'PADDLE_GEOM', 'BOTE_TUNE',
++      'SOLVER_TUNE', 'KF_TUNE', 'MAX_SUBSTEP_DT', 'createPaddleSim',
+       'setPaddleBasis', 'integraVuelo', 'bounceOnTable', 'applyAerodynamics',
+       'stepPhysics', 'collidePaddle', 'collidePaddleSweep', 'testPaddleContact',
+       'predictStrike', 'computeShotVelocity', 'computeShotVelocityReal',

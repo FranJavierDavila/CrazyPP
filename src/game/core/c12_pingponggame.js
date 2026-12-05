@@ -26719,12 +26719,22 @@ export class PingPongGame {
   //                     normal de cara +Y local, incluye offset de calibración)
   //   fromGrip=false -> ancla en el centro de la hoja (IA/demo: eje +Y, normal +Z)
   clampPaddlePose(pos, q, fromGrip) {
-    const R = DIMS.bladeRadius, halfT = 0.004, hR = 0.014;
-    const D = 0.1303;                                  // mango -> centro de hoja
+    const R = DIMS.bladeRadius,
+      // r228 · FASE 228 · geometría del clamp como DATOS con origen:
+      // halfT = CCD_TUNE.bladeHalfT (0.004, el mismo semigrosor del CCD).
+      halfT = CCD_TUNE.bladeHalfT, hR = 0.014;
+    // D = |PALA_GRIP_Y − PALA_BLADE_Y|·PALA_SCALE de c01 (−0.130299,
+    // copiada redondeada a 0.1303 desde siempre — NO bit-derivable:
+    // 0.7 µm de diferencia; se queda literal nombrado, valor IDÉNTICO).
+    const PALA_D_MANGO_HOJA = 0.1303;                  // mango -> centro de hoja
+    const D = PALA_D_MANGO_HOJA;
     // v3.6.46 · media LONGITUD del mango por debajo del ancla/agarre (la
     // estimación antigua solo sumaba el RADIO del mango: el palo se metía
-    // visualmente en la mesa — informe del dueño, ronda 54)
-    const hHalf = 0.05;
+    // visualmente en la mesa — informe del dueño, ronda 54). Aproximación
+    // de PADDLE_GEOM.hanA→hanB sin GLB (0.0495 → 0.05); literal nombrado,
+    // valor IDÉNTICO (r228).
+    const PALA_HHALF_MANGO = 0.05;
+    const hHalf = PALA_HHALF_MANGO;
     pcA.set(0, fromGrip ? 0 : 1, fromGrip ? -1 : 0).applyQuaternion(q);  // eje hoja
     pcN.set(0, fromGrip ? 1 : 0, fromGrip ? 0 : 1).applyQuaternion(q);   // normal cara
     pcC.copy(pos);

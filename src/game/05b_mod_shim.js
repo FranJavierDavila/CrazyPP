@@ -25,8 +25,10 @@ const _ppApi = Object.assign({},
   globalThis.PP_PHYS && globalThis.PP_PHYS.api,
   globalThis.PP_AUDIO && globalThis.PP_AUDIO.api,
   globalThis.PP_NET && globalThis.PP_NET.api);
+/* r228 · RESP_TUNE se suma al puente (fase 228: la respuesta de contacto
+ * pasa a ser datos en physics_engine; c13 la cuelga en __ppDebug.respTune). */
 const { PADDLE_GEOM, tmpD, tmpT, tmpTarget, tmpV, tmpMountQ, tmpPrev,
-  CCD_TUNE, applyAerodynamics, createPaddleSim, updatePaddleSim,
+  CCD_TUNE, RESP_TUNE, applyAerodynamics, createPaddleSim, updatePaddleSim,
   sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, sdfBlade,
   setPaddleBasis, collidePaddle, collidePaddleSweep, stepPhysics,
   testPaddleContact, predictStrike, computeShotVelocity,

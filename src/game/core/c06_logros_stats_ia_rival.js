@@ -529,8 +529,10 @@ export class Rules {
       if (this._netGuard && e.pos &&
           (e.type === 'table' || e.type === 'floor' || e.type === 'wall') &&
           !this.serveOwnPending && !this.isServeBall) {
-        const czNaa = (typeof DIMS !== 'undefined' && DIMS &&
-          DIMS.tableCenterZ !== undefined) ? DIMS.tableCenterZ : -1.6;
+        // r228 · FASE 228 · fuera el fallback -1.6 (duplicado detectado en la
+      // auditoría): DIMS se importa estático y c02:9 define tableCenterZ
+      // SIEMPRE — el literal muerto podía desincronizarse de la config.
+      const czNaa = DIMS.tableCenterZ;
         if (e.pos.z < czNaa) continue;   // mitad del rival: árbitro ajeno
       }
 

@@ -608,21 +608,18 @@ export function createSkinnedAvatarSystem(THREE) {
    * con bisección queda como segundo guardián) */
   const MANO_DELTA_MAX = 0.55;   // muñeca total ≤ 45° con el bind a 13°
   /* fase 202 · ORDEN 3 · POLOS DEL CODO EN ESPACIO DEL TORSO — literales
-   * del dueño por pose (componentes en el marco torso-alineado de root:
-   * X = lateral (×domSign) · Y arriba · Z adelante; los ejes locales
-   * PROPIOS de Spine1 van girados −90° por el Hips, así que el marco
-   * torso-aligned de root es el que hace X=lateral de verdad):
-   *   Guardia          → lateral-abajo   (0.88·d, −0.42, −0.18)
-   *   Derecha (fh)     → lateral-abajo abierto (0.92·d, −0.40, −0.10)
-   *   Revés (bh)       → lateral-afuera ADELANTADO (0.95·d, −0.22, +0.48)
-   *   Estocada/Dejada  → lateral-adelantado (0.85·d, −0.18, +0.42)
-   * + restricción DURA anti-clipping: el codo queda a ≥ 0.22 m de la
-   * columna (girando el plano del brazo alrededor de hombro→muñeca). */
-  const POLO_GUARDIA = [0.88, -0.42, -0.18];
-  const POLO_DERECHA = [0.92, -0.40, -0.10];
-  const POLO_REVES = [0.95, -0.22, 0.48];
-  const POLO_ESTOCADA = [0.85, -0.18, 0.42];
-  const CODO_SEP_MIN = 0.22;      // separación lateral mínima codo↔columna
+   * del dueño (FASE 204 · BLOQUE 1.2: el codo cae POR DEBAJO del hombro
+   * y ligeramente afuera — fin del «ala de pollo» / codo en jarra):
+   *   Guardia          → (0.68·d, −0.72, −0.10)  lateral-abajo profundo
+   *   Derecha (fh)     → (0.76·d, −0.62, −0.05)
+   *   Revés (bh)       → (0.76·d, −0.52, +0.36)
+   *   Estocada/Dejada  → (0.70·d, −0.52, +0.36) */
+  const POLO_GUARDIA = [0.68, -0.72, -0.10];
+  const POLO_DERECHA = [0.76, -0.62, -0.05];
+  const POLO_REVES = [0.76, -0.52, 0.36];
+  const POLO_ESTOCADA = [0.70, -0.52, 0.36];
+  const CODO_SEP_MIN = 0.21;      // umbral de invasión del torso (FASE 204)
+  const CODO_SEP_MAX = 0.32;      // techo lateral: ni disparado a 0.37 m
   const CODO_ASSERT_MIN = 0.20;   // suelo del assert duro del dueño
   const CODO_GIRO_MAX = 1.6;      // tope del giro anti-clipping (rad)
   /* fase 202 · socket NATIVO (PaddleSocket del GLB del dueño) */
@@ -633,6 +630,12 @@ export function createSkinnedAvatarSystem(THREE) {
    * runtime es ahora qPaddleNaturalW: +Z = normal forehand física
    * EXACTA (física byte a byte) y +Y = la LÍNEA NATURAL DEL ANTEBRAZO
    * proyectada en el plano de la goma — el roll vive EN el plano. */
+  /* fase 204 · BLOQUE 1.1 · ELEVACIÓN CAPADA de la hoja hacia la
+   * diagonal erguida del dueño (rad): la base horneada aprobada rota
+   * hacia vRef SIN superar el presupuesto anatómico de la muñeca —
+   * «la muñeca SOSTIENE el marco» (déficit ~0). El torso y el polo
+   * compensan el resto (damped). */
+  const LIFT_HOJA_MAX = 0.55;
   /* fase 203 · temporales del MARCO NATURAL (cero alloc en update):
    * ancla del brazo (hombro/codo previo), proyección sobre ⊥ normal,
    * fallback lateral-arriba del dueño y ejes ortonormales finales. */
@@ -651,13 +654,32 @@ export function createSkinnedAvatarSystem(THREE) {
   const _qNatDelta = new THREE.Quaternion();   // exigencia S0 → marco final (capada)
   const _qNatDeltaShared = new THREE.Quaternion(); // capada compartida al bloque muñeca
   const _qNatId = new THREE.Quaternion();      // identidad (referencia slerp, cero alloc)
-  let _natDeltaViva = false;                   // hay capada compartida del frame
   const _qPaddleNaturalW = new THREE.Quaternion();
   const _mPaddleNaturalM = new THREE.Matrix4();
   const _vNatGripW = new THREE.Vector3();      // agarre: pBladeW − yAxis·bladeCenterOffsetM
   const _vNatShoulderW = new THREE.Vector3();  // hombro dominante en mundo
   let _natBladeOffM = 0;                       // bladeCenterOffsetM REAL medido (cache bind)
-  let _natElbowVivo = false;                   // hay codo resuelto del frame anterior
+  /* fase 204 · BLOQUE 1.1 · temporales del MARCO NATURAL v2 (cero alloc):
+   * vRef del torso (¡JAMÁS el codo previo — fin del bucle de
+   * realimentación del «codo en jarra»!), proyección ⊥ normal, eje
+   * arriba-del-torso para la guarda anti-pala-colgando y mezclas. */
+  const _vNatRef = new THREE.Vector3();        // vRef mundo (torso → hombro→pala)
+  const _vNatUp = new THREE.Vector3();         // +Y del torso proyectado ⊥ zAxis
+  const _vNatMix = new THREE.Vector3();        // mezcla de la guarda anti-colgante
+  /* fase 204 · BLOQUE 2 · temporales de la MANO IZQUIERDA viva (cero
+   * alloc en update): delta de palma arriba, ancla LeftBallSocket y
+   * corrección de continuidad del saque. */
+  const _vPalmIzqW = new THREE.Vector3();      // palma izquierda viva (mundo)
+  const _vPalmIzqDesW = new THREE.Vector3();   // palma deseada (arriba)
+  const _qPalmIzqDelta = new THREE.Quaternion();
+  const _vAnclaIzqW = new THREE.Vector3();     // LeftBallSocket en mundo
+  const _vServSpotW = new THREE.Vector3();     // spot de saque (c12)
+  const _qIzqTmp = new THREE.Quaternion();
+  const _qHandIzqW = new THREE.Quaternion();   // quaternion mundo de la mano izq
+  /* FASE 204 · radio de la bola de saque (DIMS.ballRadius = 40 mm de
+   * diámetro — el ancla repose a radio + piel sobre la palma) */
+  const BOLA_RADIO_M = 0.020;
+  const ANCLA_PIEL_M = 0.004;
   /* ORDEN 3 · τ por fase (s): prepare 65 ms · swing 16 ms · follow 85 ms ·
    * recuperación/guardia 110 ms — convertidos a λ = 1/τ */
   const TAU_PREPARE = 0.065;
@@ -1700,6 +1722,182 @@ export function createSkinnedAvatarSystem(THREE) {
     medirQRel('Right', _qRelR);
     medirQRel('Left', _qRelL);
 
+    /* ===================================================================
+     * fase 204 · BLOQUE 2.1 · MÁQUINA DE POSES ADITIVAS de la mano
+     * IZQUIERDA (cero allocations por frame — la derecha shakehand queda
+     * INTACTA: en nativo la pose horneada del dueño no se toca y en
+     * legacy aplicarPoseDedos(true) corre como siempre).
+     * ------------------------------------------------------------------
+     * En bind se PRECALCULAN las tablas de cuaterniones LOCALES por
+     * junta (5 dedos × juntas 1..3) para las poses del dueño, con los
+     * ejes de flexión auto-detectados de la mano izquierda:
+     *   rally_relaxed · dedos curvados ASIMÉTRICOS (meñique/anular más
+     *     cerrados que el índice) + variante rally_impact (+15 % de
+     *     tensión en el INSTANTE del impacto de la pala, se relaja en
+     *     el follow-through);
+     *   serve_cup     · palma arriba, pulgar separado, dedos en cuenco
+     *     para sostener la bola;
+     *   serve_release · apertura suave y progresiva acompañando el
+     *     lanzamiento hacia arriba;
+     *   react_fist    · puño contenido (gesto breve al ganar punto);
+     *   react_open    · mano abierta relajada (gesto breve al fallar).
+     * En update cada junta hace slerp amortiguado (τ 130 ms) hacia su
+     * objetivo desde el estado vivo _qIzqNow (preasignado) y escribe el
+     * hueso. Junta 4 → rest (convención del dueño, intacta).
+     * =================================================================== */
+    const POSES_IZQ = {
+      rally_relaxed: {
+        Thumb: [0.12, 0.08, 0.06], Index: [0.30, 0.40, 0.26],
+        Middle: [0.46, 0.56, 0.36], Ring: [0.56, 0.66, 0.44],
+        Pinky: [0.52, 0.62, 0.42],
+      },
+      /* +15 % de curl en todas las juntas (tensión del impacto) */
+      rally_impact: {
+        Thumb: [0.14, 0.09, 0.07], Index: [0.345, 0.46, 0.30],
+        Middle: [0.53, 0.64, 0.41], Ring: [0.64, 0.76, 0.51],
+        Pinky: [0.60, 0.71, 0.48],
+      },
+      serve_cup: {
+        Thumb: [-0.38, -0.10, 0], Index: [0.26, 0.30, 0.20],
+        Middle: [0.40, 0.44, 0.28], Ring: [0.44, 0.48, 0.32],
+        Pinky: [0.40, 0.44, 0.30],
+      },
+      serve_release: {
+        Thumb: [-0.55, -0.15, 0], Index: [0.10, 0.08, 0.05],
+        Middle: [0.14, 0.11, 0.07], Ring: [0.16, 0.12, 0.08],
+        Pinky: [0.15, 0.11, 0.07],
+      },
+      react_fist: {
+        Thumb: [0.70, 0.50, 0.30], Index: [0.95, 1.05, 0.70],
+        Middle: [1.05, 1.15, 0.80], Ring: [1.05, 1.15, 0.80],
+        Pinky: [0.95, 1.05, 0.70],
+      },
+      react_open: {
+        Thumb: [-0.30, -0.10, 0], Index: [0.10, 0.08, 0.05],
+        Middle: [0.12, 0.10, 0.06], Ring: [0.13, 0.10, 0.06],
+        Pinky: [0.13, 0.10, 0.06],
+      },
+    };
+    const POSE_IZQ_TAU = 0.13;         // slerp amortiguado (cero cortes)
+    const DEDOS_IZQ = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+    const izqPoseQ = {};               // {nombre: (Quaternion|null)[15]} — bind
+    const _qIzqNow = [];               // estado vivo por junta (15 quats)
+    const _izqHuesos = [];             // huesos de las juntas 1..3 (15)
+    let izqIni = false;
+    {
+      const prefI = 'Left';
+      for (const nom of Object.keys(POSES_IZQ)) {
+        const tabla = POSES_IZQ[nom];
+        const lista = [];
+        for (let f = 0; f < DEDOS_IZQ.length; f++) {
+          const dedo = DEDOS_IZQ[f];
+          const ang = tabla[dedo];
+          const ejes = flexEje[prefI];
+          for (let j = 1; j <= 3; j++) {
+            const b = bones[`mixamorig:${prefI}Hand${dedo}${j}`];
+            if (!b || !restQuats[b.name]) { lista.push(null); continue; }
+            const ej = ejes && ejes[dedo] ? ejes[dedo][j - 1] : null;
+            const q = new THREE.Quaternion();
+            _qIzqTmp.setFromAxisAngle(ej && ej.ax === 1 ? _EJE_Z : _EJE_X,
+              ang[j - 1] * (ej ? ej.sg : -1));
+            q.copy(restQuats[b.name]).multiply(_qIzqTmp);
+            lista.push(q);
+          }
+        }
+        izqPoseQ[nom] = lista;
+      }
+      for (let f = 0; f < DEDOS_IZQ.length; f++) {
+        for (let j = 1; j <= 3; j++) {
+          _izqHuesos.push(bones[`mixamorig:LeftHand${DEDOS_IZQ[f]}${j}`] || null);
+        }
+      }
+      for (let i = 0; i < 15; i++) _qIzqNow.push(new THREE.Quaternion());
+    }
+    function aplicaMaquinaDedosIzq(dt, nombre) {
+      const tabla = izqPoseQ[nombre] || izqPoseQ.rally_relaxed;
+      const lam = 1 - Math.exp(-dt / POSE_IZQ_TAU);
+      for (let i = 0; i < 15; i++) {
+        const b = _izqHuesos[i];
+        if (!b || !restQuats[b.name]) continue;
+        const qT = tabla[i];
+        if (!izqIni) {
+          if (qT) _qIzqNow[i].copy(qT);
+          else _qIzqNow[i].copy(restQuats[b.name]);
+        } else if (qT) {
+          _qIzqNow[i].slerp(qT, lam);
+        } else {
+          _qIzqNow[i].slerp(restQuats[b.name], lam);
+        }
+        b.quaternion.copy(_qIzqNow[i]);
+      }
+      izqIni = true;
+    }
+
+    /* fase 204 · BLOQUE 2 · PALMA ARRIBA en serve_cup (delta EXACTO a la
+     * primera: se mide contra la palma EN REST de hoy y se aplica como
+     * delta de MUNDO sobre el rest — sin arrastre de frames). La palma
+     * deseada se ortogonaliza contra el eje del antebrazo (sin torcer la
+     * muñeca) y se mezcla por el peso del saque (damp, cero cortes). */
+    function aplicaPalmaArriba() {
+      if (servPalmaSm <= 0.01 || !_izqHuesos.length) return;
+      const bHand = bones['mixamorig:LeftHand'];
+      if (!bHand || !restQuats[bHand.name]) return;
+      bHand.updateMatrixWorld(true);
+      bHand.parent.getWorldQuaternion(_qParentW);
+      _qRestW.copy(_qParentW).multiply(restQuats[bHand.name]);
+      _vPalmIzqW.copy(localMarcoL.palm).applyQuaternion(_qRestW);
+      _vPalmIzqDesW.set(0, 1, 0);
+      _vNatMix.subVectors(_vClampedWristW, _vElbowW);
+      if (_vPalmIzqW.lengthSq() < 1e-8 || _vNatMix.lengthSq() < 1e-8) return;
+      _vPalmIzqW.normalize();
+      _vNatMix.normalize();
+      _vPalmIzqDesW.addScaledVector(_vNatMix,
+        -_vPalmIzqDesW.dot(_vNatMix));
+      if (_vPalmIzqDesW.lengthSq() < 1e-6) return;
+      _vPalmIzqDesW.normalize();
+      if (_vPalmIzqW.dot(_vPalmIzqDesW) < 0.999) {
+        _qPalmIzqDelta.setFromUnitVectors(_vPalmIzqW, _vPalmIzqDesW);
+        _qIzqTmp.set(0, 0, 0, 1).slerp(_qPalmIzqDelta, servPalmaSm);
+        applyWorldDeltaFromRest(bHand, restQuats[bHand.name], _qIzqTmp);
+      }
+    }
+
+    /* ===================================================================
+     * fase 204 · BLOQUE 2.3 · ANCLA LeftBallSocket: punto de la PALMA
+     * donde la bola de 40 mm repose LIMPIA en serve_cup (sin atravesar
+     * los dedos): centro de palma vivo (midpoint Middle1/Ring1) + normal
+     * de palma · (radio de bola + piel). Medido EN MUNDO en bind y
+     * convertido a local del hueso LeftHand (inmune a las unidades del
+     * armature). Grupo hijo de LeftHand — el juego lee su posición para
+     * sostener visualmente la bola del saque rival. */
+    const leftBallSocket = new THREE.Group();
+    leftBallSocket.name = 'pp_avatar_left_ball_socket';
+    let leftBallOk = false;
+    {
+      const bHL = bones['mixamorig:LeftHand'];
+      const bM1L = bones['mixamorig:LeftHandMiddle1'];
+      const bR1L = bones['mixamorig:LeftHandRing1'];
+      if (bHL && bM1L && bR1L) {
+        root.updateMatrixWorld(true);
+        const pM1L = new THREE.Vector3();
+        bM1L.getWorldPosition(pM1L);
+        const pR1L = new THREE.Vector3();
+        bR1L.getWorldPosition(pR1L);
+        const centroL = pM1L.add(pR1L).multiplyScalar(0.5);
+        const qHL = new THREE.Quaternion();
+        bHL.getWorldQuaternion(qHL);
+        const palmWL = new THREE.Vector3().copy(localMarcoL.palm)
+          .applyQuaternion(qHL);
+        if (palmWL.lengthSq() < 1e-8) palmWL.set(0, 1, 0);
+        palmWL.normalize();
+        centroL.addScaledVector(palmWL, BOLA_RADIO_M + ANCLA_PIEL_M);
+        const locL = bHL.worldToLocal(centroL);
+        leftBallSocket.position.copy(locL);
+        bHL.add(leftBallSocket);
+        leftBallOk = true;
+      }
+    }
+
     /* ORDEN 2.3 · MONTAJE VISUAL POR GEOMETRÍA MEDIDA (fin de la pala al
      * revés — CORREGIDO): el clon de la pala (frame centro-de-hoja, como
      * aiPaddleMesh) nace HIJO del paddleSocket con una corrección MEDIDA,
@@ -2091,6 +2289,16 @@ export function createSkinnedAvatarSystem(THREE) {
     let compPoleRoll = 0;          // ORDEN 2.2 · giro del polo alrededor del
                                    // eje hombro→muñeca (pronación extra)
     let poleSuaveIni = false;      // fase 202 · primer frame del polo suave
+    /* fase 204 · estados suavizados nuevos (todo escalar — cero alloc):
+     * peso de PALMA ARRIBA del saque y mezcla de MIRADA al HMD */
+    let servPalmaSm = 0;
+    let gazeSm = 0;
+    /* fase 204 · corrección PERSISTENTE del ancla del saque: aprende el
+     * offset real muñeca→ancla del frame anterior (la palma y los dedos
+     * viven: el offset no es constante) — el hold converge a < 10 mm en
+     * 2-3 frames y se MANTIENE (la corrección intra-frame se perdía al
+     * recalcular el objetivo base cada frame). */
+    const servCorr = new THREE.Vector3();
 
     /* MEJORA 5 + ORDEN 5 · registro de pose POR FRAME para los asserts
      * duros del dueño (test_avt2 + probe_avt2_escena leen getUltimaPose()):
@@ -2125,6 +2333,15 @@ export function createSkinnedAvatarSystem(THREE) {
       aplicadoDeg: { tw: 0, fl: 0, dv: 0 },  // ángulos aplicados tras clamp
       demandaTotalDeg: 0,           // fase 203 · exigencia TOTAL de muñeca (< 38°)
       corrFidMm: -1,                // error socket↔agarre tras la corrección
+      /* fase 204 · BLOQUE 1/2 · medidas nuevas: codo bajo el hombro,
+       * pose activa de la mano izquierda y ancla LeftBallSocket (mundo) */
+      codoHombroDxM: 0,             // shoulderW.y − elbowW.y (≥ 0.12 en las 4 poses)
+      izqPose: 'rally_relaxed',     // pose activa de la máquina de dedos izq
+      leftBallW: new THREE.Vector3(),  // ancla de la bola en la palma izq
+      leftBallValid: false,
+      palaYAxisY: 1,                // componente Y del eje mango visual (≥ −0.15)
+      natYAxisY: 1,                 // yAxis CONSTRUIDA del marco natural (tras guarda)
+      torsoYawDeg: 0,               // yaw del torso aplicado (siluetas)
       /* fase 202 · ORDEN 2/3 · medidas nuevas del dueño: el marco MUNDIAL
        * REAL del clon YA renderizado (hijo de PaddleSocket) contra el
        * disco físico (goma < 15 mm · dot normal > 0.94 · dot eje > 0.92)
@@ -2139,36 +2356,39 @@ export function createSkinnedAvatarSystem(THREE) {
     };
 
     /* ==================================================================
-     * fase 203 · BLOQUE A.1 · CONSTRUCTOR del MARCO NATURAL del dueño
+     * fase 204 · BLOQUE A.1 · CONSTRUCTOR del MARCO NATURAL v2 del dueño
      * ------------------------------------------------------------------
      * Construye qPaddleNaturalW anclado EXACTO al disco físico
      * (pBladeW + nForehandW) y deja en _mPaddleWorld el marco de la pala
      * en mundo (T(pGripW)·R(qPaddleNaturalW)) para la inversión matricial
      * M_handTargetWorld = M_paddleWorld ⊗ M_socketLocalInv.
      *
-     * ROTACIÓN MÍNIMA (la exigencia de muñeca MÍNIMA posible para una
-     * cara fiel): el marco NEUTRO del ensamblaje mano+pala con la muñeca
-     * en reposo es S0 = FA_hoy ⊗ restH ⊗ qSocketInHand (el mango y la
-     * cara donde la pose horneada del dueño los deja al apuntar el
-     * antebrazo como hoy). El roll LIBRE en el plano de la goma elige el
-     * marco qPaddleNaturalW = S0 girado por la ROTACIÓN MÍNIMA que alinea
-     * su cara con la normal física EXACTA (qFace = arco mínimo f0→zAxis):
-     *   · zAxis = nForehandW — la física c04/c05 queda byte a byte
-     *     (dotN = 1.000 al alcanzar la muñeca el marco);
-     *   · yAxis = el mango neutro CARRIADO por qFace (⊥ zAxis — vive en
-     *     el plano de la goma);
-     *   · la demanda de muñeca del frame = EXACTAMENTE qFace (el giro más
-     *     pequeño que existe con cara fiel) — se reparte pronación 70/30 +
-     *     flex/dev anatómicos. En bind-consistente qFace = identidad
-     *     (demanda 0) y en guardia/derecha/revés queda en el canal 70/30.
-     * pGripW = pBladeW − yAxis·bladeCenterOffsetM REAL medido — pBladeW
-     * fijo AL MILÍMETRO. Sin neutral fiable (arneses legacy sin socket
-     * nativo) → proyección literal de vArm con fallback lateral-arriba.
+     * FASE 204 · BLOQUE 1.1 · FIN DEL BUCLE DEL «CODO EN JARRA»: el eje
+     * +Y de la pala (el roll en el plano de la goma) JAMÁS se deduce del
+     * codo resuelto el frame anterior (pBladeW − pElbowPrevW era
+     * realimentación positiva: codo que sube → antebrazo que apunta abajo
+     * → yAxis colgante → muñeca/IK que arrastran el codo MÁS arriba).
+     * La yAxis nace ahora de DOS referencias ESTABLES (sin el codo):
+     *   · BASE horneada consistente (modo nativo): el mango del marco
+     *     S0 = FA_hoy ⊗ restH ⊗ qSocketInHand proyectado ⊥ zAxis — la
+     *     guardia APROBADA por el dueño (el roll vive EN el plano);
+     *   · REFERENCIA vRef del dueño: normalize(−domSign·0.55, +0.80,
+     *     +0.22) en espacio del torso (root-local), mezclada ≤ 30 % con
+     *     hombro→pala SOLO en golpes altos/estirados — la hoja ERGUIDA.
+     * La yAxis FINAL = base S0 ROTADA hacia vRef por una ELEVACIÓN
+     * CAPADA (LIFT_HOJA_MAX = 0.55 rad): «la muñeca SOSTIENE el marco»
+     * (déficit ~0, demanda alcanzable) y la hoja sube progresivamente
+     * hacia la diagonal del dueño sin arrebatársela a la anatomía. El
+     * torso y el polo compensan el resto (damped). GUARDA DURA
+     * anti-pala-colgando al FINAL: yAxis.y ≥ −0.15 salvo remate sobre
+     * la cabeza o devolución extrema muy baja. La cara queda EXACTA
+     * (zAxis = normal física, dotN = 1.000 — física c04/c05 byte a
+     * byte) y el agarre anclado AL MILÍMETRO:
+     * pGripW = pBladeW − yAxis·bladeCenterOffsetM REAL medido.
      * Devuelve false si el ctx no trae un disco fiable — el llamador cae
      * al respaldo de fase 202. CERO allocations (todo preasignado).
      * ================================================================== */
     function _marcoNaturalConstruir(ctx, domObj, sockDom) {
-      _natDeltaViva = false;             // por defecto sin capada del frame
       if (!ctx.paddleBladeCenterW || ctx.paddleBladeCenterW.lengthSq() < 1e-4) {
         return false;                    // sin disco fiable: respaldo
       }
@@ -2182,105 +2402,80 @@ export function createSkinnedAvatarSystem(THREE) {
       /* 1 · zAxis = nForehandW — normal forehand del disco físico,
        * NUNCA invertida (hacia la red en derecha, atrás en revés) */
       _vNatZ.copy(ctx.paddleForehandNormalW).normalize();
-      if (sockDom && sockDom.qSocketInHand && restQuats[domObj.hand.name]) {
-        /* ============ ROTACIÓN MÍNIMA sobre el NEUTRO horneado ========= */
-        domObj.foreArm.getWorldQuaternion(_qFAW);
-        /* S0 = FA_hoy ⊗ restH ⊗ qRel — el marco del ensamblaje con la
-         * muñeca en reposo (el mango/cara de la pose frame-0 aprobada) */
-        _qNatS0.copy(_qFAW).multiply(restQuats[domObj.hand.name])
-          .multiply(sockDom.qSocketInHand);
-        _vNatProj.set(0, 1, 0).applyQuaternion(_qNatS0);      // mango neutro
-        _vNatProjN.set(0, 0, 1).applyQuaternion(_qNatS0);     // cara neutra
-        /* 2 · qFace = arco MÍNIMO cara-neutra → cara física: el giro más
-         * pequeño que alinea la cara (dotN = 1.000 al alcanzarlo) */
-        _qNatFace.set(0, 0, 0, 1);
-        if (_vNatProjN.lengthSq() > 1e-8 && _vNatProj.lengthSq() > 1e-8) {
-          _vNatProjN.normalize();
-          _qNatFace.setFromUnitVectors(_vNatProjN, _vNatZ);
-        }
-        /* 3 · PRESUPUESTO DE MUÑECA: la exigencia completa
-         * (S0 → S0⊗qFace) puede ser anatómicamente inalcanzable (la cara
-         * física a 36° del antebrazo contra la horneada a 110° ⇒ giro de
-         * 90° con eje casi ⊥ al antebrazo — el flex/dev de la muñeca
-         * topa a ±45°). El marco pedido se CAPA al presupuesto: la muñeca
-         * SOSTIENE el marco (déficit 0, la posición del agarre clava al
-         * milímetro) y la cara queda a la MÍNIMA distancia anatómica de
-         * la física. El roll EN el plano de la goma queda libre (física
-         * byte a byte) y el torso compensa el resto (ORDEN 2.2). */
-        _qNatFull.copy(_qNatS0).multiply(_qNatFace);
-        _qNatDelta.copy(_qNatFull).multiply(
-          _qNatS0Inv.copy(_qNatS0).invert());
-        const angFull = _qNatDelta.angleTo(_qNatId);
-        if (angFull > 0.55) {
-          _qNatDelta.copy(_qNatId).slerp(_qNatDelta, 0.55 / angFull);
-          _qPaddleNaturalW.copy(_qNatS0).multiply(_qNatDelta);
-        } else {
-          _qPaddleNaturalW.copy(_qNatFull);
-        }
-        /* fase 203 · la exigencia CAPADA sale compartida al bloque de la
-         * muñeca: el twist/flex se miden de ELLA (≤ 0.55 rad — medición
-         * fiable; la bruta de 90-160° con eje off-axis fabricaba twist
-         * fantasma y saturaba el roll del antebrazo) */
-        _qNatDeltaShared.copy(_qNatDelta);
-        _natDeltaViva = true;
-        /* 4 · ejes del marco FINAL (capado): +Y mango (⊥ cara — vive en el
-         * plano de la goma) y ortogonalización de seguridad */
-        _vNatProj.set(0, 1, 0).applyQuaternion(_qPaddleNaturalW);
-        _vNatProj.addScaledVector(_vNatZ, -_vNatProj.dot(_vNatZ));
-        const lenProj = _vNatProj.length();
-        if (lenProj < 0.15) {
-          /* mango casi paralelo a la normal: mezcla suave con el fallback
-           * lateral-arriba del dueño (−domSign·0.65, 0.76, 0 → mundo) */
-          root.getWorldQuaternion(_qRootW);
-          _vNatFb.set(-domObj.sideX * 0.65, 0.76, 0).applyQuaternion(_qRootW);
-          _vNatFb.addScaledVector(_vNatZ, -_vNatFb.dot(_vNatZ));
-          if (_vNatFb.lengthSq() > 1e-6) {
-            _vNatFb.normalize();
-            const kMez = Math.min(1, (0.15 - lenProj) / 0.15);
-            if (lenProj > 1e-9) _vNatProj.normalize().lerp(_vNatFb, kMez);
-            else _vNatProj.copy(_vNatFb);
-          }
-        }
-        if (_vNatProj.lengthSq() < 1e-8) return false;   // degenerado total
-        _vNatProj.normalize();
-      } else {
-        /* ============ CAMINO LITERAL (proyección de vArm) ==============
-         * arneses sin socket nativo: vArm = normalize(pBladeW − codo/hombro
-         * con sesgo) proyectado sobre ⊥ zAxis con el fallback del dueño */
+      /* 2 · REFERENCIA vRef del dueño (root-local → mundo): la hoja
+       * ERGUIDA/diagonal que el dueño pide — jamás colgando al suelo. */
+      _vNatRef.set(-domObj.sideX * 0.55, 0.80, 0.22).normalize()
+        .applyQuaternion(_qRootW);
+      /* mezcla ≤ 30 % con hombro→pala SOLO en golpes ALTOS o ESTIRADOS
+       * (el brazo acompaña el remate y el estirón sin perder la
+       * referencia anatómica en guardia/peloteo medio) */
+      if (ctx.targetHandWorld) {
         domObj.arm.getWorldPosition(_vNatShoulderW);
-        if (_natElbowVivo) {
-          _vNatAnchor.copy(_vElbowW);
-        } else {
-          _vNatAnchor.copy(_vNatShoulderW);
-          _vNatAnchor.x += domObj.sideX * 0.12;
-          _vNatAnchor.y -= 0.34;
-          _vNatAnchor.z += 0.04;
+        _vNatArm.copy(ctx.paddleBladeCenterW).sub(_vNatShoulderW);
+        if (_vNatArm.lengthSq() > 1e-8) {
+          _vNatArm.normalize();
+          const altoK = THREE.MathUtils.clamp(
+            (ctx.targetHandWorld.y - _vNatShoulderW.y) / 0.30, 0, 1);
+          const reachFull = Math.max(0.2, lensDom.upper + lensDom.fore);
+          const estiraK = THREE.MathUtils.clamp(
+            (_vNatShoulderW.distanceTo(ctx.targetHandWorld) -
+              0.84 * reachFull) / 0.12, 0, 1);
+          const kMezcla = 0.30 * Math.max(altoK, estiraK);
+          if (kMezcla > 1e-4) _vNatRef.lerp(_vNatArm, kMezcla).normalize();
         }
-        _vNatArm.copy(ctx.paddleBladeCenterW).sub(_vNatAnchor);
-        if (_vNatArm.lengthSq() < 1e-8) return false;
-        _vNatArm.normalize();
-        _vNatProj.copy(_vNatArm).addScaledVector(_vNatZ,
-          -_vNatArm.dot(_vNatZ));
-        const lenProj = _vNatProj.length();
-        if (lenProj < 0.15) {
-          root.getWorldQuaternion(_qRootW);
-          _vNatFb.set(-domObj.sideX * 0.65, 0.76, 0).applyQuaternion(_qRootW);
-          _vNatFb.addScaledVector(_vNatZ, -_vNatFb.dot(_vNatZ));
-          if (_vNatFb.lengthSq() > 1e-6) {
-            _vNatFb.normalize();
-            const kMez = Math.min(1, (0.15 - lenProj) / 0.15);
-            if (lenProj > 1e-9) _vNatProj.normalize().lerp(_vNatFb, kMez);
-            else _vNatProj.copy(_vNatFb);
+      }
+      /* 3 · yRef = vRef proyectado ⊥ zAxis (el roll vive EN el plano) +
+       * GUARDA DURA anti-pala-colgando sobre la REFERENCIA (yRef.y ≥
+       * −0.15 salvo remate sobre la cabeza o devolución extrema baja). */
+      _vNatUp.set(0, 1, 0).applyQuaternion(_qRootW);   // +Y del torso
+      const remateAlto = ctx.strokeType === 'smash' && ctx.targetHandWorld &&
+        ctx.targetHandWorld.y > _vNatShoulderW.y + 0.05;
+      const bolaExtremaBaja = Boolean(ctx.ballPosWorld &&
+        ctx.ballPosWorld.y < (ctx.tableTopY ?? 0.76) + 0.08);
+      _vNatProj.copy(_vNatRef).addScaledVector(_vNatZ,
+        -_vNatRef.dot(_vNatZ));
+      if (_vNatProj.lengthSq() > 1e-8) {
+        _vNatProj.normalize();
+        if (!remateAlto && !bolaExtremaBaja && _vNatProj.y < -0.15) {
+          _vNatUp.addScaledVector(_vNatZ, -_vNatUp.dot(_vNatZ));
+          if (_vNatUp.lengthSq() > 1e-6) {
+            _vNatUp.normalize();
+            let loG = 0, hiG = 1;
+            for (let itG = 0; itG < 6; itG++) {
+              const midG = (loG + hiG) * 0.5;
+              _vNatMix.copy(_vNatProj).lerp(_vNatUp, midG);
+              if (_vNatMix.lengthSq() < 1e-10) { loG = midG; continue; }
+              _vNatMix.normalize();
+              if (_vNatMix.y >= -0.15) hiG = midG; else loG = midG;
+            }
+            _vNatProj.lerp(_vNatUp, hiG).normalize();
           }
         }
-        if (_vNatProj.lengthSq() < 1e-8) return false;   // degenerado total
+      } else {
+        _vNatProj.copy(_vNatUp).addScaledVector(_vNatZ,
+          -_vNatUp.dot(_vNatZ));
+        if (_vNatProj.lengthSq() < 1e-8) return false;
         _vNatProj.normalize();
       }
-      /* 4 · base ortonormal DERECHA (x = y×z) → qPaddleNaturalW */
+      /* 4 · yAxis FINAL = yRef (la referencia erguida del dueño, ya con
+       * la guarda dura) en AMBOS caminos (nativo y legacy) — literal del
+       * espec. La demanda de muñeca que exige la rotación la absorben
+       * las capas existentes (pronación 70/30, techo de la mano) y el
+       * PLANO DEL BRAZO con la compensación PERSISTENTE compPoleRoll
+       * (alimentada por el componente de la demanda alrededor del eje
+       * hombro→muñeca — canal que existía y estaba muerto): la
+       * orientación natural de la mano CONVERGE hacia el marco del dueño
+       * y la hoja deja de colgar sin gastar muñeca. */
+      if (_vNatProj.lengthSq() < 1e-8) return false;   // degenerado total
+      _vNatProj.normalize();
+      /* fase 204 · el yAxis CONSTRUIDO (tras la guarda) sale expuesto
+       * para el assert duro del dueño: ≥ −0.15 salvo excepciones */
+      ultimaPose.natYAxisY = +_vNatProj.y.toFixed(3);
+      /* 6 · base ortonormal DERECHA (x = y×z) → qPaddleNaturalW */
       _vNatX.crossVectors(_vNatProj, _vNatZ).normalize();
       _mPaddleNaturalM.makeBasis(_vNatX, _vNatProj, _vNatZ);
       _qPaddleNaturalW.setFromRotationMatrix(_mPaddleNaturalM);
-      /* 5 · AGARRE anclado AL MILÍMETRO: pGripW = pBladeW − yAxis·offset
+      /* 7 · AGARRE anclado AL MILÍMETRO: pGripW = pBladeW − yAxis·offset
        * (el centro de la goma física queda FIJO — girar alrededor de
        * nForehandW no mueve la física) */
       _vNatGripW.copy(ctx.paddleBladeCenterW)
@@ -2312,9 +2507,10 @@ export function createSkinnedAvatarSystem(THREE) {
     function update(dt, ctx) {
       const cDt = Math.min(Math.max(dt || 0.016, 0.001), 0.05);
       breathPhase += cDt * 2.1;
-      /* ORDEN 3 · micro-vida: respiración del tronco (0.28 Hz) y balanceo
-       * lateral de peso (0.45 Hz), fases propias e independientes */
-      breathSpinePhase += cDt * (Math.PI * 2 * 0.28);
+      /* ORDEN 3 · micro-vida: respiración del tronco (FASE 204 · 0.25 Hz
+       * con 1.5° en Spine2) y balanceo lateral de peso (0.45 Hz), fases
+       * propias e independientes */
+      breathSpinePhase += cDt * (Math.PI * 2 * 0.25);
       swayPhase += cDt * (Math.PI * 2 * 0.45);
 
       /* ORDEN 3.2 · cadena cinética ESCALADA POR VELOCIDAD:
@@ -2439,6 +2635,20 @@ export function createSkinnedAvatarSystem(THREE) {
           desiredX += dxG * k;
           desiredZ += dzG * k;
         }
+      }
+
+      /* fase 204 · BLOQUE 2.3 · PASO DEL SACADOR: durante el hold/toss del
+       * saque rival la cadera se coloca DETRÁS de la bola del juego
+       * (aiServeSpot — junto a la mano derecha del asset) para que la mano
+       * IZQUIERDA alcance la bola en la palma: el servidor real da ese paso
+       * natural hacia su bola. La física c04 queda byte a byte (sólo
+       * cambia dónde para el cuerpo). */
+      const stServFoot = ctx.serveStage || 'none';
+      if ((stServFoot === 'hold' || stServFoot === 'toss') && ctx.serveSpotW) {
+        desiredX = THREE.MathUtils.clamp(
+          ctx.serveSpotW.x + domSideX * 0.10,
+          -(ctx.tableHalfWidth + 0.45), ctx.tableHalfWidth + 0.45);
+        desiredZ = ctx.serveSpotW.z + side * 0.14;
       }
 
       // MARGEN DURO del dueño (ORDEN 4): cadera a ≥ 0.22 m tras el borde
@@ -2762,23 +2972,27 @@ export function createSkinnedAvatarSystem(THREE) {
       const intenCurva = Math.pow(strokeIntensitySm, 1.5);
 
       let targetTwist = 0;
-      let targetPitch = 0.13 + Math.sin(breathPhase) * 0.015;
+      /* FASE 204 · BLOQUE 1.3 · POSTURA ATLÉTICA: flexión base hacia
+       * delante de 12–15° (0.21–0.26 rad) en guardia y peloteo — el
+       * jugador vivo se echa a la mesa, no está vertical — y GIRO REAL
+       * DE HOMBROS al armar: −18°..+22° según el lado, suavizado con el
+       * damp τ del torso (cero cortes bruscos). Siluetas CLARAMENTE
+       * distintas en Guardia / Derecha / Revés / Estocada. */
+      let targetPitch = 0.235 + Math.sin(breathPhase) * 0.012;
 
       const phase = ctx.strokePhase || 'idle';
       if (phase === 'prepare') {
-        // ORDEN 3.2 · preparación/backswing escalada: lerp(10°, 36°, c)
-        // en derecha · lerp(7°, 24°, c) en revés
+        // armado progresivo: derecha hasta +22° · revés hasta −18°
         targetTwist = isBH
-          ? -(0.122 + 0.297 * intenCurva) * domSign
-          : (0.175 + 0.455 * intenCurva) * domSign;
-        targetPitch = 0.13 + 0.05 * strokeIntensitySm;
+          ? -(0.080 + 0.235 * intenCurva) * domSign
+          : (0.100 + 0.285 * intenCurva) * domSign;
+        targetPitch = 0.24 + 0.05 * strokeIntensitySm;
       } else if (phase === 'swing' || phase === 'follow') {
-        // ORDEN 3.2 · descarga escalada: lerp(8°, 34°, c) derecha ·
-        // lerp(7°, 29°, c) revés (impacto/aceleración + acompañamiento)
+        // descarga escalada: la cadena cinética cruza el cuerpo
         targetTwist = isBH
-          ? (0.119 + 0.386 * intenCurva) * domSign
-          : -(0.140 + 0.454 * intenCurva) * domSign;
-        targetPitch = ctx.strokeType === 'smash' ? 0.22 : 0.15;
+          ? (0.070 + 0.190 * intenCurva) * domSign
+          : -(0.080 + 0.200 * intenCurva) * domSign;
+        targetPitch = ctx.strokeType === 'smash' ? 0.32 : 0.25;
       }
       // ORDEN 2.2 · compensación DAMPED del déficit anatómico acumulado:
       // el torso gira hacia el golpe y el polo del codo sube/baja para que
@@ -2820,10 +3034,14 @@ export function createSkinnedAvatarSystem(THREE) {
        * necesitan margen sobre el ±0.68 de la 3.ª (sin él el ratio de
        * diferenciación 0.95/0.30 del dueño se comprimía a 1.7×) */
       const yawRad = THREE.MathUtils.clamp(smoothSpineYaw, -0.85, 0.85);
-      // ORDEN 3.1 · respiración del tronco: ±0.014 rad a 0.28 Hz en
-      // Spine1/Spine2 (mitad cada uno); el ritmo respiratorio viejo
-      // (breathPhase) sigue en el pitch base
-      const breathSpine = Math.sin(breathSpinePhase) * 0.014;
+      /* fase 204 · el yaw del torso APLICADO sale expuesto (assert de
+       * siluetas diferenciadas del dueño) */
+      ultimaPose.torsoYawDeg = +(yawRad * 180 / Math.PI).toFixed(2);
+      // FASE 204 · respiración del tronco: 1.5° (0.026 rad) a 0.25 Hz en
+      // Spine2, atenuada al entrar en acción (el pecho no "respira" en un
+      // smash; vive en espera y entre puntos)
+      const breathSpine = Math.sin(breathSpinePhase) * 0.026 *
+        (0.35 + 0.65 * swayAtten);
       const aplicarColumna = (bone, frac, breathFrac) => {
         if (!bone || !restQuats[bone.name]) return;
         _eulerTmp.set(pitchRad * frac + breathSpine * (breathFrac || 0),
@@ -2833,8 +3051,8 @@ export function createSkinnedAvatarSystem(THREE) {
         applyWorldDeltaFromRest(bone, restQuats[bone.name], _qDeltaW);
       };
       if (spine) aplicarColumna(spine, 0.30, 0);
-      if (spine1) aplicarColumna(spine1, 0.35, 0.5);
-      if (spine2) aplicarColumna(spine2, 0.35, 0.5);
+      if (spine1) aplicarColumna(spine1, 0.35, 0);
+      if (spine2) aplicarColumna(spine2, 0.35, 1);
 
       root.updateMatrixWorld(true);
 
@@ -2967,6 +3185,25 @@ export function createSkinnedAvatarSystem(THREE) {
         if (_vClampedWristW.y < sueloWrist) _vClampedWristW.y = sueloWrist;
         if (_vElbowW.y < sueloCodo) _vElbowW.y = sueloCodo;
 
+        /* =========================================================
+         * FASE 204 · BLOQUE 1.2 · GUARDA «CODO BAJO EL HOMBRO» (fin del
+         * «ala de pollo»/codo en jarra): salvo en remate sobre la cabeza
+         * (anatómicamente natural), si el codo resuelto sube del hombro
+         * el POLO se inclina hacia abajo y se re-resuelve (la cadena se
+         * recalcula EXACTA — jamás se pega un clamp al codo). */
+        const remateCabeza = ctx.strokeType === 'smash' &&
+          _vTargetW.y > _vShoulderW.y + 0.05;
+        for (let itCb = 0; itCb < 2 && !remateCabeza &&
+            _vElbowW.y > _vShoulderW.y - 0.13; itCb++) {
+          _vPoleW.y -= 0.32 + (_vElbowW.y - (_vShoulderW.y - 0.13));
+          if (_vPoleW.lengthSq() < 1e-6) _vPoleW.set(domSign, -0.9, -0.1);
+          _vPoleW.normalize();
+          solveTwoBoneWorld(_vShoulderW, _vTargetW, _vPoleW,
+            lensDom.upper, lensDom.fore, _vElbowW, _vClampedWristW);
+          if (_vClampedWristW.y < sueloWrist) _vClampedWristW.y = sueloWrist;
+          if (_vElbowW.y < sueloCodo) _vElbowW.y = sueloCodo;
+        }
+
         /* =================================================================
          * fase 202 · ORDEN 3.2 · RESTRICCIÓN DURA ANTI-CLIPPING CODO↔TORSO
          * (literal del dueño): el codo resuelto se lleva a espacio local
@@ -3005,17 +3242,28 @@ export function createSkinnedAvatarSystem(THREE) {
           _vEjeGiro.subVectors(_vClampedWristW, _vShoulderW);
           if (_vEjeGiro.lengthSq() > 1e-8) {
             _vEjeGiro.normalize();
-            // dirección lateral deseada: +domSign·X del torso a mundo
-            _vLatDirW.set(domSign, 0, 0).applyQuaternion(_qRootW);
-            // signo del giro: el que ACERCA el codo a la dirección lateral
-            let sgnG = 1;
+            /* FASE 204 · BLOQUE 1.2 · dirección deseada del DESPEGUE:
+             * ABAJO y AFUERA (−Y + domSign·X del torso a mundo) — el codo
+             * escurre hacia su costado-bajo, JAMÁS hacia +Y (arriba): era
+             * la segunda pata del «codo en jarra» (la bisección antigua
+             * elegía el signo sólo por lateralidad y podía empujar arriba). */
+            _vLatDirW.set(domSign, -1.2, 0).applyQuaternion(_qRootW)
+              .normalize();
+            // signo del giro: el que MUEVE el codo hacia abajo-afuera
+            // (se ensaya ±0.15 y se mide el delta real del codo)
             _vPolePrueba.copy(_vPoleW).applyQuaternion(_qGiroPolo
               .setFromAxisAngle(_vEjeGiro, 0.15));
             solveTwoBoneWorld(_vShoulderW, _vTargetW, _vPolePrueba,
               lensDom.upper, lensDom.fore, _vElbowPrueba, _vWristPrueba);
-            _vCodoLocal.copy(_vElbowPrueba);
-            root.worldToLocal(_vCodoLocal);
-            if (_vCodoLocal.x * domSign < codoLat) sgnG = -1;
+            _vNatMix.subVectors(_vElbowPrueba, _vElbowW);
+            const scoreA = _vNatMix.dot(_vLatDirW);
+            _vPolePrueba.copy(_vPoleW).applyQuaternion(_qGiroPolo
+              .setFromAxisAngle(_vEjeGiro, -0.15));
+            solveTwoBoneWorld(_vShoulderW, _vTargetW, _vPolePrueba,
+              lensDom.upper, lensDom.fore, _vElbowPrueba, _vWristPrueba);
+            _vNatMix.subVectors(_vElbowPrueba, _vElbowW);
+            const scoreB = _vNatMix.dot(_vLatDirW);
+            const sgnG = scoreA >= scoreB ? 1 : -1;
             // bisección sobre θ: la separación crece con |θ| (monótona en
             // el arco útil) — 7 iteraciones bastan para < 1°
             let lo = 0, hi = CODO_GIRO_MAX, thetaFin = 0;
@@ -3043,6 +3291,55 @@ export function createSkinnedAvatarSystem(THREE) {
                   ctx.tableHalfLength + 0.02;
               const sueloCo2 = codoSH2 ? tableTopY + 0.02 : tableTopY - 0.16;
               if (_vElbowW.y < sueloCo2) _vElbowW.y = sueloCo2;
+              if (_vClampedWristW.y < sueloWrist) _vClampedWristW.y = sueloWrist;
+            }
+          }
+          _vCodoLocal.copy(_vElbowW);
+          root.worldToLocal(_vCodoLocal);
+          codoLat = _vCodoLocal.x * domSign;
+        }
+        /* FASE 204 · BLOQUE 1.2 · TECHO LATERAL (assert del dueño 0.20 ≤
+         * x·domSign ≤ 0.32 — ni metido en las costillas ni disparado a
+         * 0.37 m): si el codo sale DEMASIADO afuera, giro del plano del
+         * brazo hacia DENTRO (bisección sobre codoLat ≤ CODO_SEP_MAX). */
+        if (codoLat > CODO_SEP_MAX) {
+          _vEjeGiro.subVectors(_vClampedWristW, _vShoulderW);
+          if (_vEjeGiro.lengthSq() > 1e-8) {
+            _vEjeGiro.normalize();
+            _vLatDirW.set(-domSign, 0.35, 0).applyQuaternion(_qRootW)
+              .normalize();
+            _vPolePrueba.copy(_vPoleW).applyQuaternion(_qGiroPolo
+              .setFromAxisAngle(_vEjeGiro, 0.15));
+            solveTwoBoneWorld(_vShoulderW, _vTargetW, _vPolePrueba,
+              lensDom.upper, lensDom.fore, _vElbowPrueba, _vWristPrueba);
+            _vNatMix.subVectors(_vElbowPrueba, _vElbowW);
+            const scoreAi = _vNatMix.dot(_vLatDirW);
+            _vPolePrueba.copy(_vPoleW).applyQuaternion(_qGiroPolo
+              .setFromAxisAngle(_vEjeGiro, -0.15));
+            solveTwoBoneWorld(_vShoulderW, _vTargetW, _vPolePrueba,
+              lensDom.upper, lensDom.fore, _vElbowPrueba, _vWristPrueba);
+            _vNatMix.subVectors(_vElbowPrueba, _vElbowW);
+            const sgnAi = scoreAi >= _vNatMix.dot(_vLatDirW) ? 1 : -1;
+            let loD = 0, hiD = CODO_GIRO_MAX, thetaD = 0;
+            for (let itD = 0; itD < 7; itD++) {
+              const midD = (loD + hiD) * 0.5;
+              _vPolePrueba.copy(_vPoleW).applyQuaternion(_qGiroPolo
+                .setFromAxisAngle(_vEjeGiro, sgnAi * midD));
+              solveTwoBoneWorld(_vShoulderW, _vTargetW, _vPolePrueba,
+                lensDom.upper, lensDom.fore, _vElbowPrueba, _vWristPrueba);
+              _vCodoLocal.copy(_vElbowPrueba);
+              root.worldToLocal(_vCodoLocal);
+              const latD = _vCodoLocal.x * domSign;
+              if (latD <= CODO_SEP_MAX) { thetaD = midD; hiD = midD; }
+              else { loD = midD; }
+              if (hiD - loD < 0.02) break;
+            }
+            if (thetaD > 1e-4) {
+              _vPoleW.applyQuaternion(_qGiroPolo
+                .setFromAxisAngle(_vEjeGiro, sgnAi * thetaD));
+              solveTwoBoneWorld(_vShoulderW, _vTargetW, _vPoleW,
+                lensDom.upper, lensDom.fore, _vElbowW, _vClampedWristW);
+              if (_vElbowW.y < sueloCodo) _vElbowW.y = sueloCodo;
               if (_vClampedWristW.y < sueloWrist) _vClampedWristW.y = sueloWrist;
             }
           }
@@ -3205,6 +3502,23 @@ export function createSkinnedAvatarSystem(THREE) {
           _qNeutralH.copy(_qFAW).multiply(restH);
           _qNeutralInv.copy(_qNeutralH).invert();
           _qDeltaW.copy(_qHandTargetQ).multiply(_qNeutralInv);
+          /* fase 204 · BLOQUE 1.1 · COMPENSACIÓN PERSISTENTE del plano
+           * del brazo: el componente de la demanda alrededor del eje
+           * HOMBRO→MUÑECA alimenta compPoleRoll (el polo rota el plano
+           * del brazo en ese eje — el canal que ya existía y estaba
+           * muerto): la orientación natural de la mano CONVERGE hacia el
+           * marco del dueño y la hoja deja de colgar sin gastar muñeca. */
+          _vEjeGiro.subVectors(_vClampedWristW, _vElbowW);
+          if (_vEjeGiro.lengthSq() > 1e-8) {
+            _vEjeGiro.normalize();
+            const proyS = _qDeltaW.x * _vEjeGiro.x +
+              _qDeltaW.y * _vEjeGiro.y + _qDeltaW.z * _vEjeGiro.z;
+            let thetaS = 2 * Math.atan2(proyS, _qDeltaW.w);
+            if (thetaS > Math.PI) thetaS -= 2 * Math.PI;
+            if (thetaS < -Math.PI) thetaS += 2 * Math.PI;
+            compPoleRoll = THREE.MathUtils.damp(compPoleRoll,
+              THREE.MathUtils.clamp(thetaS, -0.6, 0.6), 2.5, cDt);
+          }
           _vHandFwdW.copy(decFw).applyQuaternion(_qNeutralH);
           _vHandSideW.copy(decSd).applyQuaternion(_qNeutralH);
           _vHandPalmW.copy(decPm).applyQuaternion(_qNeutralH);
@@ -3358,7 +3672,6 @@ export function createSkinnedAvatarSystem(THREE) {
                 -0.22, 0.22) * facDef, 4, cDt);
           }
           compPoleYSm = THREE.MathUtils.damp(compPoleYSm, 0, 4, cDt);
-          compPoleRoll = THREE.MathUtils.damp(compPoleRoll, 0, 4, cDt);
 
           // 8 · INVARIANTE DURO: ángulo(antebrazo codo→muñeca, mano
           // muñeca→Middle1) < 45° — si el local aplicado lo viola, se
@@ -3427,7 +3740,11 @@ export function createSkinnedAvatarSystem(THREE) {
           }
           if (guardBlend > 1e-3) {
             _eulerMuneca.set(0.05, 0.10, -0.12, 'ZYX');   // twist/flex/dev
-            _qGuardDelta.setFromEuler(_qDeltaLoc);
+            /* fase 204 · FIX del bug latente de fase 202: setFromEuler
+             * recibía un QUATERNION (_qDeltaLoc) en vez del Euler — el
+             * orden "undefined" fabricaba una rotación basura en la
+             * mezcla de guardia (avisos «unknown order» en el arnés). */
+            _qGuardDelta.setFromEuler(_eulerMuneca);
             _qDeltaFinal.slerp(_qGuardDelta, guardBlend);
             /* fase 203 · base del blend = REST horneado de la mano (la
              * guardia natural del dueño — no el marco del socket) */
@@ -3458,6 +3775,19 @@ export function createSkinnedAvatarSystem(THREE) {
             dom.arm.getWorldPosition(_vShoulderW);
             solveTwoBoneWorld(_vShoulderW, _vTargetW, _vPoleW,
               lensDom.upper, lensDom.fore, _vElbowW, _vClampedWristW);
+            /* fase 204 · la guarda «codo bajo el hombro» vive TAMBIÉN
+             * dentro del bucle de fidelidad: los re-solves con el polo
+             * rotado (anti-clipping/absorción) pueden subirlo de nuevo —
+             * se re-inclina el polo y se re-resuelve ANTES del re-aim. */
+            const remateFid = ctx.strokeType === 'smash' &&
+              _vTargetW.y > _vShoulderW.y + 0.05;
+            if (!remateFid && _vElbowW.y > _vShoulderW.y - 0.13) {
+              _vPoleW.y -= 0.34 + (_vElbowW.y - (_vShoulderW.y - 0.13));
+              if (_vPoleW.lengthSq() < 1e-6) _vPoleW.set(domSign, -0.9, -0.1);
+              _vPoleW.normalize();
+              solveTwoBoneWorld(_vShoulderW, _vTargetW, _vPoleW,
+                lensDom.upper, lensDom.fore, _vElbowW, _vClampedWristW);
+            }
             const codoSobreHuella2 = Math.abs(_vElbowW.x - centroX) <=
                 ctx.tableHalfWidth + 0.02 &&
               side * (_vElbowW.z - ctx.tableCenterZ) <=
@@ -3627,6 +3957,10 @@ export function createSkinnedAvatarSystem(THREE) {
             .addScaledVector(ctx.paddleHandleToBladeDirW, 0.1303);
         }
         ultimaPose.elbowDomW.copy(_vElbowW);
+        /* FASE 204 · BLOQUE 1.2 · codo BAJO el hombro: diferencia de
+         * altura hombro−codo (el arnés exige ≥ 0.12 m en las 4 poses) */
+        dom.arm.getWorldPosition(_vTmp1);
+        ultimaPose.codoHombroDxM = +(_vTmp1.y - _vElbowW.y).toFixed(4);
 
         /* ORDEN 5 + ORDEN 2 · pala visual (socket) y contacto de la palma
          * medido de los HUESOS VIVOS: blend Middle1/Ring1 al 58 % de la
@@ -3707,44 +4041,74 @@ export function createSkinnedAvatarSystem(THREE) {
         }
       }
 
-      // 4 · MEJORA 4.1 · brazo libre: GUARDIA ATLÉTICA del dueño (codo
-      // doblado ~85–105°, NUNCA colgando recto) + acompañamiento del
-      // saque (ctx.tossLift del puente c12) + respiración viva
+      // 4 · MEJORA 4.1 + FASE 204 · brazo libre: CONTRAPESO natural del
+      // giro de hombros (delante del torso/abdomen, codo relajado bajo el
+      // hombro — nunca pegado rígido a la cadera) + COREOGRAFÍA de saque
+      // (hold → toss con LeftBallSocket) + máquina de poses de dedos
+      // + respiración viva
       const off = getArmChain(false);
       if (off.arm && off.foreArm && off.hand) {
         medirCadenasSiCambiaEscala();
 
         const toss = ctx.tossLift ?? 0;
-        // objetivo del dueño en espacio local de root: (0.24·offSideX,
-        // tableTopY+0.16+tossLift·0.28+breath·0.012, 0.34+tossLift·0.14)
-        // ORDEN 3.2 · en prepare el brazo libre EQUILIBRA hacia el lado
-        // contrario del golpe (se abre más y un pelo adelante), escalado
-        // por la intensidad; en swing/follow vuelve a la guardia
-        const equilibra = phase === 'prepare'
-          ? (isBH ? -0.07 : 0.07) * (0.5 + 0.5 * strokeIntensitySm) : 0;
-        _vLocalTmp.set(
-          0.24 * off.sideX + equilibra,
-          tableTopY + 0.16 + toss * 0.28 + Math.sin(breathPhase) * 0.012,
-          0.34 + toss * 0.14 + (phase === 'prepare' ? 0.05 : 0)
-        );
-        _vOffTargetW.copy(_vLocalTmp);
-        root.localToWorld(_vOffTargetW);
+        const stServ = ctx.serveStage || 'none';
+        const servHold = stServ === 'hold' && ctx.serveSpotW;
+        const servToss = stServ === 'toss' && ctx.serveSpotW;
+        if (servHold || servToss) {
+          /* FASE 204 · BLOQUE 2.3 · SAQUE REAL del rival: la mano
+           * izquierda SOSTIENE la bola en el spot (hold) y la ACOMPAÑA
+           * hacia arriba abriendo los dedos (toss). El objetivo de muñeca
+           * sale del SPOT del juego (c12) — la física c04 queda byte a
+           * byte y la continuidad visual < 10 mm la garantiza la
+           * corrección de ancla que sigue al solve. */
+          _vServSpotW.copy(ctx.serveSpotW);
+          const alza = servToss ? toss * 0.45 : 0;
+          /* el ANCLA (palma + bola/piel) vive ~0.024 m sobre la muñeca
+           * con la palma arriba (el resto del offset — 0.068 por el eje
+           * de los dedos — lo aprende servCorr y lo clava el bucle de
+           * corrección intra-frame): el objetivo de muñeca nace JUSTO
+           * bajo el spot, dentro del alcance real del brazo. */
+          _vOffTargetW.set(_vServSpotW.x,
+            _vServSpotW.y - (0.024 - alza * 0.35), _vServSpotW.z - 0.02)
+            .add(servCorr);
+        } else {
+          // objetivo del dueño en espacio local de root: (0.24·offSideX,
+          // tableTopY+0.16+tossLift·0.28+breath·0.012, 0.34+tossLift·0.14)
+          // FASE 204 · BLOQUE 2.2 · CONTRAPESO: la mano libre se abre al
+          // lado OPUESTO del giro de hombros (−yawRad·0.14 en root-local
+          // — cuando el torso arma hacia su derecha, la izquierda cruza
+          // al frente contrapesando, como un jugador real)
+          const equilibra = phase === 'prepare'
+            ? (isBH ? -0.07 : 0.07) * (0.5 + 0.5 * strokeIntensitySm) : 0;
+          _vLocalTmp.set(
+            0.24 * off.sideX + equilibra - yawRad * 0.14,
+            tableTopY + 0.16 + toss * 0.28 + Math.sin(breathPhase) * 0.012,
+            0.34 + toss * 0.14 + (phase === 'prepare' ? 0.05 : 0)
+          );
+          _vOffTargetW.copy(_vLocalTmp);
+          root.localToWorld(_vOffTargetW);
+        }
 
         // banda de flexión del codo libre (ley de los cosenos): el radio
         // hombro→muñeca se acota a [d(65°), d(105°)] — el codo queda
-        // SIEMPRE doblado dentro de la banda, jamás colgando recto
+        // SIEMPRE doblado dentro de la banda, jamás colgando recto.
+        // FASE 204 · el SAQUE (hold/toss) usa la banda EXTENDIDA +0.06 m
+        // (codo ≈ 60° — un sacador real abre el brazo para el lanzamiento;
+        // sin ella el spot del juego queda fuera del radio y el ancla no
+        // alcanza la continuidad < 10 mm).
+        const dMaxServ = (servHold || servToss) ? offDmax + 0.06 : offDmax;
         off.arm.getWorldPosition(_vShoulderW);
         _vDirW.subVectors(_vOffTargetW, _vShoulderW);
         const dOff = _vDirW.length();
-        if (dOff > offDmax) {
-          _vOffTargetW.copy(_vShoulderW).addScaledVector(_vDirW, offDmax / dOff);
+        if (dOff > dMaxServ) {
+          _vOffTargetW.copy(_vShoulderW).addScaledVector(_vDirW, dMaxServ / dOff);
         } else if (dOff < offDmin && dOff > 1e-5) {
           _vOffTargetW.copy(_vShoulderW).addScaledVector(_vDirW, offDmin / dOff);
         }
 
-        // polo del codo libre del dueño: abierto hacia SU costado y abajo
-        // (root-local: (0.75·offSideX, −0.55, −0.35))
-        _vLocalTmp.set(0.75 * off.sideX, -0.55, -0.35);
+        // polo del codo libre (FASE 204): relajado bajo el hombro y
+        // delante del abdomen (root-local: (0.70·offSideX, −0.62, −0.20))
+        _vLocalTmp.set(0.70 * off.sideX, -0.62, -0.20);
         _vOffPoleW.copy(_vLocalTmp).applyQuaternion(_qRootW).normalize();
 
         solveTwoBoneWorld(
@@ -3774,6 +4138,74 @@ export function createSkinnedAvatarSystem(THREE) {
 
         aimBoneFromRest(off.arm, off.foreArm, _vElbowW, 0);
         aimBoneFromRest(off.foreArm, off.hand, _vClampedWristW, 0);
+
+        /* FASE 204 · BLOQUE 2 · palma ARRIBA (peso damped del saque) */
+        const pesoServ = servHold ? 1
+          : (servToss ? Math.max(0.15, 1 - toss * 0.8) : 0);
+        servPalmaSm = THREE.MathUtils.damp(servPalmaSm, pesoServ, 7, cDt);
+        aplicaPalmaArriba();
+
+        /* FASE 204 · BLOQUE 2.3 · CONTINUIDAD DEL SAQUE (< 10 mm): el
+         * ANCLA LeftBallSocket (no la muñeca) debe caer en el spot del
+         * juego. La corrección corre DESPUÉS del aim y de la palma arriba
+         * (el ancla depende de ambos) y re-aplica las DOS capas en cada
+         * iteración. La física c04 nunca se toca. */
+        if ((servHold || servToss) && leftBallOk) {
+          for (let itA = 0; itA < 4; itA++) {
+            leftBallSocket.updateWorldMatrix(true, false);
+            leftBallSocket.getWorldPosition(_vAnclaIzqW);
+            _vNatMix.subVectors(_vServSpotW, _vAnclaIzqW);
+            const errAncla = _vNatMix.length();
+            if (errAncla < 0.004 || errAncla > 0.35) break;
+            _vOffTargetW.add(_vNatMix);
+            _vDirW.subVectors(_vOffTargetW, _vShoulderW);
+            const dO2 = _vDirW.length();
+            if (dO2 > dMaxServ) {
+              _vOffTargetW.copy(_vShoulderW)
+                .addScaledVector(_vDirW, dMaxServ / dO2);
+            } else if (dO2 < offDmin && dO2 > 1e-5) {
+              _vOffTargetW.copy(_vShoulderW)
+                .addScaledVector(_vDirW, offDmin / dO2);
+            }
+            solveTwoBoneWorld(_vShoulderW, _vOffTargetW, _vOffPoleW,
+              lensOff.upper, lensOff.fore, _vElbowW, _vClampedWristW);
+            aimBoneFromRest(off.arm, off.foreArm, _vElbowW, 0);
+            aimBoneFromRest(off.foreArm, off.hand, _vClampedWristW, 0);
+            aplicaPalmaArriba();
+          }
+          /* fase 204 · el residual FINAL alimenta la corrección
+           * persistente del siguiente frame (clamp ±0.30 m — nunca
+           * persigue imposibles); fuera del saque decae a cero. */
+          leftBallSocket.updateWorldMatrix(true, false);
+          leftBallSocket.getWorldPosition(_vAnclaIzqW);
+          _vNatMix.subVectors(_vServSpotW, _vAnclaIzqW);
+          if (_vNatMix.length() < 0.30) {
+            servCorr.addScaledVector(_vNatMix, 0.6);   // parcial: sin oscilar
+            if (servCorr.length() > 0.25) servCorr.setLength(0.25);
+          }
+        } else {
+          servCorr.multiplyScalar(Math.max(0, 1 - 3 * cDt));   // decae
+        }
+
+        /* FASE 204 · BLOQUE 2.1 · MÁQUINA DE POSES de los dedos
+         * izquierdos (slerp amortiguado, cero alloc). Prioridad:
+         * saque (cup/release) > reacción entre puntos > rally (con la
+         * tensión +15 % en el INSTANTE del impacto). */
+        let poseIzq = 'rally_relaxed';
+        if (stServ === 'hold') poseIzq = 'serve_cup';
+        else if (stServ === 'toss') poseIzq = 'serve_release';
+        else if (ctx.offHandMood === 'fist' || ctx.offHandMood === 'open') {
+          poseIzq = ctx.offHandMood === 'fist' ? 'react_fist' : 'react_open';
+        } else if (phase === 'swing') poseIzq = 'rally_impact';
+        aplicaMaquinaDedosIzq(cDt, poseIzq);
+        ultimaPose.izqPose = poseIzq;
+        if (leftBallOk) {
+          leftBallSocket.updateWorldMatrix(true, false);
+          leftBallSocket.getWorldPosition(ultimaPose.leftBallW);
+          ultimaPose.leftBallValid = true;
+        } else {
+          ultimaPose.leftBallValid = false;
+        }
       }
 
       /* =================================================================
@@ -3799,8 +4231,19 @@ export function createSkinnedAvatarSystem(THREE) {
           head.quaternion.copy(smoothHeadQuat);
         } else {
           head.getWorldPosition(_vHeadPosW);
+          /* FASE 204 · BLOQUE 1.3 · MIRADA CONTEXTUAL: sigue la BOLA
+           * durante el peloteo y dirige la mirada al HMD del jugador
+           * justo antes de sacar y entre puntos (mezcla damped — cero
+           * cortes). Sin bola viva y sin HMD → centro de la mesa. */
+          gazeSm = THREE.MathUtils.damp(gazeSm,
+            THREE.MathUtils.clamp(ctx.gazeHmdK || 0, 0, 1), 5, cDt);
           if (ctx.ballPosWorld) {
             _vLookTargetW.copy(ctx.ballPosWorld);
+            if (ctx.playerHeadWorld && gazeSm > 0.01) {
+              _vLookTargetW.lerp(ctx.playerHeadWorld, gazeSm);
+            }
+          } else if (ctx.playerHeadWorld) {
+            _vLookTargetW.copy(ctx.playerHeadWorld);
           } else {
             // sin bola viva: centro de la mesa, un pelo abajo
             _vLocalTmp.set(0, tableTopY + 0.10, 1.2);
@@ -3855,10 +4298,9 @@ export function createSkinnedAvatarSystem(THREE) {
        * biomecánico de ambas manos en root-local (los asserts duros del
        * dueño lo miden también por su cuenta; aquí queda expuesto para
        * getUltimaPose()). */
-      /* fase 203 · el codo de ESTE frame queda resuelto: desde el frame
-       * siguiente el marco natural ancla en el codo REAL (1 micro-iteración
-       * del dueño — yAxis sigue la línea del antebrazo, retardo 1 frame) */
-      _natElbowVivo = true;
+      /* fase 204 · BLOQUE 1.1 · el marco natural YA NO ancla en el codo
+       * del frame anterior (vRef de torso estable — fin del bucle del
+       * «codo en jarra»; la micro-iteración de fase 202 se RETIRA). */
       ultimaPose.fase = phase;
       ultimaPose.lungeT = +lungeT.toFixed(3);
       const cadCierre = getArmChain(true);
@@ -3903,9 +4345,13 @@ export function createSkinnedAvatarSystem(THREE) {
         palaClonVisual.getWorldQuaternion(_qClonW);
         ultimaPose.clonNormalW.set(0, 0, 1).applyQuaternion(_qClonW);
         ultimaPose.clonEjeYW.set(0, 1, 0).applyQuaternion(_qClonW);
+        /* FASE 204 · BLOQUE 1.1 · la punta de la pala JAMÁS apunta al
+         * suelo en guardia/peloteo: componente Y del eje mango visual */
+        ultimaPose.palaYAxisY = +ultimaPose.clonEjeYW.y.toFixed(3);
         ultimaPose.clonListo = true;
       } else {
         ultimaPose.clonListo = false;
+        ultimaPose.palaYAxisY = 1;
       }
     }
 
@@ -4068,6 +4514,7 @@ export function createSkinnedAvatarSystem(THREE) {
       bones,
       paddleMount,
       headAccessoryMount,
+      leftBallSocket,   // fase 204 · BLOQUE 2.3 · ancla de la bola en la palma izq
       // ORDEN 1/2 · el paddleSocket dominante ACTUAL (grupo THREE hijo de
       // la mano dominante) y el montaje del clon visual de la pala
       get paddleSocket() {

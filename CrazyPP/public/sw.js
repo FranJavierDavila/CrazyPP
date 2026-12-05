@@ -4,7 +4,7 @@
  * PWA INSTALABLE: icono en el casco, arranque sin teclear URL y
  * actualizaciones que el BUMP GOBIERNA SOLO.
  *
- *  · El NOMBRE de la caché lleva la versión (const CACHE = 'crazypp-vX.Y.Z-SDK6').
+ *  · El NOMBRE de la caché lleva la versión (const CACHE = 'crazypp-v3.11.0-AVT2').
  *    bump_version.py parchea ese sello en cada bump: al publicarse una
  *    versión nueva el sw.js cambia de byte → el navegador actualiza el SW →
  *    activate BORRA las cachés viejas → invalidación automática. Adiós ?v=.

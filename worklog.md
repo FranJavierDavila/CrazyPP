@@ -13924,3 +13924,57 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   el salón (la verde con la voz de una persona dibujada, la azul
   gobernando la música del hall de verdad), sobre la fusión SHOP1-PORTE
   (v3.11.9-SYNC1, patrón fase 229).
+
+## §127 · ICO1 · v3.11.10-ICO1 · fase 233 · LOS ICONOS DEL DUEÑO SUSTITUYEN AL ARTE DIBUJADO EN LAS DOS PLACAS DE LA PARED DE ATRÁS (FOTO EXTERIOR SOBRE RESPALDO HORNEADO)
+
+- PETICIÓN DEL DUEÑO: «Sustituir los iconos actuales de música y voz que
+  acabamos de crear por los que adjunto, con su versión muteada» — cuatro
+  imágenes adjuntas (461×461 RGBA, medallón azul con marco de plata): el
+  ALTAVOZ de plata con ondas azules (ico_musica) y su mute con barra roja
+  (ico_musica_mute); el MICRÓFONO de plata con las ondas azules de su voz
+  (ico_voz) y su mute con barra roja (ico_voz_mute).
+- IMPLEMENTACIÓN (c12 · _musPartidaCrea/_vozPartidaCrea · hornea()): los
+  cuatro PNG entran como ASSETS EXTERNOS (patrón C2/r129 y PNG_PODER_*:
+  nada de base64 en el monolito) — public/assets/externos/ico_musica.png ·
+  ico_musica_mute.png · ico_voz.png · ico_voz_mute.png (256×256 cuantizado
+  a paleta: 16,8-18,6 KB cada uno, visualmente idénticos a los originales
+  según comparativa). La foto cae ENCIMA del arte horneado con new Image()
+  + onload: clearRect + drawImage a lienzo completo (setTransform suelta
+  la escala ×2 del respaldo) + tex.needsUpdate (re-subida a la GPU,
+  MISMA CanvasTexture). El dibujo viejo (mismo trazo, a escala ×2 en el
+  lienzo ahora 256×256) queda de RESPALDO: la placa nunca nace vacía —
+  pinta el arte de la casa mientras llega la foto (instantáneo en
+  localhost/Pages) o si la red la pierde. NINGUNA identidad cambia:
+  texOn/texOff inmutables → tick de sync con ajustes (r232), pose (r230),
+  haz compartido (r230/231), pointerdown de escritorio y sondas INTACTOS.
+- SONDA NUEVA probe_ico_r233.py (2 PASS): foto cargada en los 4 estados
+  (colores únicos >40 — el respaldo plano tiene ~6) y mapas de las
+  placas de acuerdo con los ajustes vivos; exporta los 4 lienzos
+  pixel-true (probe_out/ico_{mus,voz}_{on,off}.png) + capturas de la
+  pared en ambos estados. probe_sync_r231 ampliada a 33 aserciones
+  (nueva ico_foto_en_los_4_estados) y re-anclada a 3.11.10-ICO1;
+  probe_shop_r218 re-anclada también.
+- BATERÍA VERDE sobre el build final: probe_sync_r231 33/33 · probe_ico
+  PASS · probe_shop_r218 PASS · fin_maquina PASS · fin7 PASS · MJ1 PASS
+  · xr_fake PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 ·
+  REST+PAD 97 ok · MOD90 43 ok (los 2 de presupuesto preexistentes) ·
+  qa_version 29/29 · qa_rendimiento 12/12 (2,826,866 B — +2,265 B
+  legítimos, dentro del +1%: SIN refresco de baseline) · sello fase 233
+  (golden 4aaeab8c88203879 · 2,826,866 B).
+- CIERRE DEPLOY (GIT_TOKEN del remote x-access-token · CPP_RAIZ al repo
+  vivo): purgados los ZIPs v3119-sync1 de download/ y public/descargas
+  (ya a salvo en su Release) · build_zip 4 ZIPs v31110-ico1 (COMPLETO
+  269,7 MB · ligera 132,3 MB · CLOUDFLARE 269,6 MB · SOLO ~6 KB —
+  integridad zip verificada; los 4 iconos DENTRO del COMPLETO y el
+  index.html byte-exacto con el golden) · deploy_pages --push --release
+  --backup: smoke Playwright prefijo /CrazyPP 212 peticiones verde (0
+  fallos de red · 0 pageerrors) · pages → f94316340 (889 ficheros ·
+  281,9 MB · commit huérfano) · Release v3.11.10-ICO1 (4 assets) ·
+  respaldo anti-rollback main→proyecto al día · tag v3.11.10-ICO1 = main
+  (74f4518) = sw.js (crazypp-v3.11.10-ICO1), TRES LÍNEAS IGUALES; los 4
+  iconos EN VIVO en el CDN de Pages (200 · tamaños exactos);
+  verify_pages_live 3.11.10-ICO1 al intento 1: 211 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 233 CERRADA: las dos placas de la
+  pared de atrás lucen los iconos del dueño con sus versiones muteadas,
+  sin tocar ni una línea del motor de sync que las hizo AJUSTES
+  GLOBALES (v3.11.10-ICO1).

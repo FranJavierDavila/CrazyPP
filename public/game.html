@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.6-SHOP1</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.8-SHOP1</span>
     </div>
   </main>
 
@@ -802,6 +802,8 @@ const I18N_STRINGS = {
     hint_av3d: 'Cuerpo 3D del rival que sujeta su raqueta sí/no — apagado, sólo la raqueta',
     // v3.11.3-AVT4 · fase 227 · el conmutador de música en partida
     msg_muspartida: 'Música de la partida: {v}',
+    // v3.11.7-VOZ1 · fase 231 · el conmutador de la voz del megáfono
+    msg_vozpartida: 'Voz del marcador: {v}',
     // r61 · IA adaptativa visible + repetición del mejor intercambio
     btn_adapt: 'Rival adaptativo: {v}',
     // r115: rep_t/rep_slow/rep_chip retirados con la repetición del mejor
@@ -2131,6 +2133,8 @@ const I18N_STRINGS = {
     hint_av3d: 'Rival 3D body holding its paddle on/off — off shows the paddle only',
     // v3.11.3-AVT4 · fase 227 · the in-match music switch
     msg_muspartida: 'Match music: {v}',
+    // v3.11.7-VOZ1 · fase 231 · the megaphone voice switch
+    msg_vozpartida: 'Scoreboard voice: {v}',
     // r61 · adaptive rival toggle + best-rally replay
     btn_adapt: 'Adaptive rival: {v}',
     // r115: rep_t/rep_slow/rep_chip removed with the best-rally replay
@@ -4181,7 +4185,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.6-SHOP1';
+  const VERSION = '3.11.8-SHOP1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -18290,6 +18294,12 @@ class PingPongGame {
     // tick. Heredera del HUD de cámara de la fase 227.
     this._musPartidaCrea();
 
+    // v3.11.7-VOZ1 · fase 231 · PLACA GEMELA DE LA VOZ (dueño: «un icono
+    // para activar o mutear la voz que canta los puntos… con un compor-
+    // tamiento similar y a su lado») — misma pared trasera, al lado de la
+    // de la música; creación al arrancar, visible por tick.
+    this._vozPartidaCrea();
+
     this.demoPaddleMesh = makePaddleVisual(paddleModel, 'center');
     this.rig.add(this.demoPaddleMesh);
 
@@ -27302,7 +27312,9 @@ class PingPongGame {
       // fase 227 · el mute de la música muere CON la partida: la revancha
       // nace con el aire previo (el tick-libera cubre las salidas
       // asíncronas; aquí se evita la fuga misma-línea banner→partida).
+      // r231/VOZ1: el mute de la voz del megáfono, idéntico destino.
       this.audio.setMusMutePartida(false);
+      this.audio.setVozMutePartida(false);
       if (this.net.online) this.startOnlineMatch();
       else this.rules.startMatch(this.mode);
       this.resetToss();
@@ -30242,15 +30254,27 @@ class PingPongGame {
    *  · PLACA FIJA DEL SALÓN (r228 · corrección del dueño: «por error está
    *    vinculado al movimiento del casco... debe estar en una esquina
    *    superior izquierda del escenario del hall fijo siempre»): la placa
-   *    YA NO es hija de la cámara — cuelga del MUNDO en la esquina superior
-   *    IZQUIERDA de la sala de partida: pared izquierda (x −3,05) hacia el
-   *    frente (z −4,30), en alto (centro 2,38 m — sobre la banda ámbar de
-   *    2,1 m, bajo el techo 2,85), normal +X como la pared y 0,44 m de
-   *    lado (≈ el mismo tamaño angular que el HUD de 7,5 cm a 0,80 m
-   *    cuando el jugador mira desde el spawn). Fija SIEMPRE: no gira ni
-   *    se desplaza con la cabeza; depthTest normal, sin renderOrder.
-   *    Desde el spawn (0,0,0 mirando a −Z) queda a ~5,3 m: arriba a la
-   *    izquierda del escenario, visible y apuntable durante el rally.
+   *    YA NO es hija de la cámara — cuelga del MUNDO, fija SIEMPRE: no
+   *    gira ni se desplaza con la cabeza; depthTest normal, sin renderOrder.
+   *  · r230/MUS2 · A LA PARED DE ATRÁS (petición del dueño: «el icono de
+   *    silenciar la sala que esté en la pared que tiene el jugador a sus
+   *    espaldas»): deja la pared izquierda y cuelga de la PARED TRASERA
+   *    (DIMS.roomBackZ 2,35) — x −1,20 (mitad izquierda del salón,
+   *    continuidad de la «izquierda» de la 228), y 2,38 (bajo el techo
+   *    2,85), z 2,28 (7 cm dentro de la pared), rotY π (normal −Z, cara
+   *    al salón) y 0,44 m de lado. Pared limpia: el marcador vive en la
+   *    frontal. Desde el spawn queda a ~2,7 m — el jugador se gira y la
+   *    tiene arriba, a la vista y apuntable.
+   *  · r230/MUS2 · RAYO SELECTOR DESDE LA PALA (petición del dueño: «que
+   *    aparezca el rayo selector desde la pala cuando enfoque en su
+   *    dirección»): en partida el láser del menú DUERME (updateMenu no
+   *    corre sin menú/hall/arco/fin — el gate del tick) y hasta hoy no
+   *    había manera de APUNTAR a la placa. Estrena haz propio por mando
+   *    (mismo lenguaje que el láser del menú: cilindro fino, color de la
+   *    mano, renderOrder 9997) que nace en el mando y llega hasta la
+   *    placa cuando el rayo la busca (≤0,55 m del centro en el plano de
+   *    la pared) y ENGORDA 1,7× + cursor + tick + háptico al pisarla.
+   *    El gatillo consume igual que siempre (r227, sin cambios).
    *  · ARTE HORNEADO en 2 estados (sounding / mute) al nacer: conmutar
    *    sólo intercambia la textura (cero allocations por clic).
    *  · SÓLO EN PARTIDA VIVA: mismas guardias que el avatar del rival
@@ -30260,9 +30284,19 @@ class PingPongGame {
    *    suelta ANTES de la revancha (evita la fuga misma-línea).
    *  · CLIC: VR = rayo del mando (raycaster propio, como el icono de la
    *    pared) · escritorio = pointerdown en el lienzo con proyección.
+   *  · r231/VOZ1 · GEMELA DE LA VOZ (dueño: «un icono para activar o
+   *    mutear la voz que canta los puntos… con un comportamiento similar
+   *    y a su lado»): segunda placa HERMANA en la misma pared trasera
+   *    (x −1,84 · mismo y/z/rotY/tamaño, 0,64 m al lado de la de la
+   *    música — 20 cm de aire entre bordes), medallón VERDE con megáfono
+   *    y mute del MEGÁFONO del marcador (chime + locución), transitorio
+   *    como el de la música. El HAZ del apuntado es ÚNICO y COMPARTIDO:
+   *    el rayo elige la placa más cercana de las dos; gatillo y pointer-
+   *    down conmutan la placa pisada (raycaster/elección por placa).
    *  ==================================================================== */
   _musPartidaCrea() {
-    this._musPartida = { mesh: null, texOn: null, texOff: null, listo: false };
+    this._musPartida = { mesh: null, texOn: null, texOff: null, listo: false,
+      haz: [], punto: [], foco: [false, false] };
     if (typeof THREE === 'undefined') return;
     try {
       const cv0 = this.renderer && this.renderer.domElement;
@@ -30301,44 +30335,89 @@ class PingPongGame {
         new THREE.MeshBasicMaterial({
           map: hornea(false), transparent: true,
         }));
-      // r228 · FIJA DEL SALÓN: pared izquierda, alto, hacia el frente —
-      // coordenadas de MUNDO (DIMS.roomHalfX 3,05 · roomFrontZ −5,55 ·
-      // roomHeight 2,85): x −2,97 (7 cm dentro de la pared, delante de la
-      // banda ámbar), y 2,38, z −4,30 · rotY ½π (normal +X, cara al salón).
+      // r230/MUS2 · FIJA EN LA PARED DE ATRÁS: coordenadas de MUNDO
+      // (DIMS.roomBackZ 2,35 · roomHalfX 3,05 · roomHeight 2,85):
+      // x −1,20 (mitad izquierda del salón), y 2,38, z 2,28 (7 cm dentro
+      // de la pared) · rotY π (normal −Z, cara al salón) · 0,44 m de lado.
       mesh.scale.set(0.44, 0.44, 1);
-      mesh.position.set(-2.97, 2.38, -4.30);
-      mesh.rotation.y = Math.PI / 2;
+      mesh.position.set(-1.20, 2.38, 2.28);
+      mesh.rotation.y = Math.PI;
       mesh.visible = false;
       this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
       this._musPartida.mesh = mesh;
       this._musPartida.texOn = mesh.material.map;
       this._musPartida.texOff = hornea(true);
       this._musPartida.listo = true;
-      // ESCRITORIO: pointerdown sobre el lienzo → proyección del centro al
-      // píxel + radio angular del medallón (SÓLO con el botón visible).
+      // r230/MUS2 · EL HAZ DEL APUNTADO (petición del dueño): un cilindro
+      // fino por mando — el MISMO lenguaje que el láser del menú (geometry
+      // gemela: 0,0022 de radio, eje −Z, color por mano, renderOrder 9997,
+      // depthTest OFF) — más un cursor de 0,011 como el de las panelas.
+      // Nacen apagados: el tick de la placa los enciende sólo en partida
+      // viva y con el rayo buscando la pared de atrás.
+      const hazGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 8, 1, true);
+      hazGeo.rotateX(Math.PI / 2);      // eje del cilindro -> Z
+      hazGeo.translate(0, 0, -0.5);     // nace en el origen y crece hacia -Z
+      for (let h = 0; h < 2; h++) {
+        const haz = new THREE.Mesh(hazGeo, new THREE.MeshBasicMaterial({
+          color: h === 0 ? 0xe8b45a : 0x7fd4e8,
+          transparent: true, opacity: 0.85, depthTest: false,
+        }));
+        haz.renderOrder = 9997;
+        haz.visible = false;
+        haz.frustumCulled = false;
+        this.scene.add(haz);
+        this._musPartida.haz.push(haz);
+        const cur = new THREE.Mesh(new THREE.CircleGeometry(0.011, 24),
+          new THREE.MeshBasicMaterial({
+            color: h === 0 ? 0xe8b45a : 0x7fd4e8,
+            depthTest: false, transparent: true, opacity: 0.95,
+          }));
+        cur.renderOrder = 9999;
+        cur.visible = false;
+        cur.frustumCulled = false;
+        cur.rotation.y = Math.PI;   // cara al salón, como la placa
+        this.scene.add(cur);
+        this._musPartida.punto.push(cur);
+      }
+      // ESCRITORIO: pointerdown sobre el lienzo → proyección del centro
+      // al píxel + radio angular del medallón (SÓLO con el botón visible)
+      // · r231: con la GEMELA de la voz el clic elige la placa más
+      // cercana de las dos que estén visibles (ninguna doble conmutación).
       this._musPartida.down = (ev) => {
         try {
-          const mp = this._musPartida;
-          if (!mp || !mp.listo || !mp.mesh.visible) return;
+          const placas = [this._musPartida, this._vozPartida].filter(
+            (p) => p && p.listo && p.mesh && p.mesh.visible);
+          if (!placas.length) return;
           const r = cv0.getBoundingClientRect();
           const px = (ev.clientX - r.left) / r.width;
           const py = (ev.clientY - r.top) / r.height;
           if (px <= 0 || px >= 1 || py <= 0 || py >= 1) return;
-          const v = new THREE.Vector3().setFromMatrixPosition(mp.mesh.matrixWorld);
-          const d = v.distanceTo(this.camera.getWorldPosition(new THREE.Vector3()));
-          v.project(this.camera);
-          if (v.z >= 1) return;
-          const cx = (v.x * 0.5 + 0.5) * r.width + r.left;
-          const cy = (-v.y * 0.5 + 0.5) * r.height + r.top;
-          const rPx = Math.max(22, ((mp.mesh.scale.x * 0.5) /
-            Math.max(0.2, d)) *
-            (r.height / (2 * Math.tan(((this.camera.fov || 60) * Math.PI / 180) / 2))));
-          const dx = ev.clientX - cx;
-          const dy = ev.clientY - cy;
-          if (dx * dx + dy * dy <= rPx * rPx) {
+          const cam = this.camera.getWorldPosition(new THREE.Vector3());
+          let mejor = null;
+          for (let pi = 0; pi < placas.length; pi++) {
+            const p = placas[pi];
+            const v = new THREE.Vector3()
+              .setFromMatrixPosition(p.mesh.matrixWorld);
+            const d = v.distanceTo(cam);
+            v.project(this.camera);
+            if (v.z >= 1) continue;
+            const cx = (v.x * 0.5 + 0.5) * r.width + r.left;
+            const cy = (-v.y * 0.5 + 0.5) * r.height + r.top;
+            const rPx = Math.max(22, ((p.mesh.scale.x * 0.5) /
+              Math.max(0.2, d)) *
+              (r.height / (2 * Math.tan(((this.camera.fov || 60) * Math.PI / 180) / 2))));
+            const dx = ev.clientX - cx;
+            const dy = ev.clientY - cy;
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= rPx * rPx && (!mejor || d2 < mejor.d2)) {
+              mejor = { p, d2 };
+            }
+          }
+          if (mejor) {
             ev.preventDefault();
             ev.stopPropagation();
-            this._musPartidaConmuta();
+            if (mejor.p === this._vozPartida) this._vozPartidaConmuta();
+            else this._musPartidaConmuta();
           }
         } catch { /* el HUD nunca rompe el juego */ }
       };
@@ -30346,25 +30425,144 @@ class PingPongGame {
     } catch { /* el HUD nunca rompe el juego */ }
   }
 
+  /** r231/VOZ1 · PLACA GEMELA DE LA VOZ — «la voz que canta los puntos»
+   *  (el megáfono del marcador: chime + locución de las cifras). HERMANA
+   *  de la placa de la música en la misma pared trasera: x −1,84 (0,64 m
+   *  al lado de la de la música, −1,20 — 20 cm de aire entre bordes),
+   *  mismo y 2,38 · z 2,28 · rotY π · 0,44 m. Arte horneado 2 estados
+   *  (medallón VERDE + megáfono con ondas / barra roja al mutear). SIN
+   *  haz propio: el haz del apuntado es el de la música, COMPARTIDO (el
+   *  rayo elige la placa más cercana). El mute es TRANSITORIO
+   *  (audio.setVozMutePartida, sin persistencia) y el tick lo libera al
+   *  salir, igual que el de la música. */
+  _vozPartidaCrea() {
+    this._vozPartida = { mesh: null, texOn: null, texOff: null,
+      listo: false, _pto: null };
+    if (typeof THREE === 'undefined') return;
+    try {
+      // ARTE: medallón verde de la casa con MEGÁFONO (el del marcador);
+      // el mute con barra roja y aire apagado, como su hermana.
+      const hornea = (mute) => {
+        const cv = document.createElement('canvas');
+        cv.width = 128; cv.height = 128;
+        const c = cv.getContext('2d');
+        c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2);
+        c.fillStyle = mute ? 'rgba(20,26,36,0.82)' : 'rgba(20,110,74,0.82)';
+        c.fill();
+        c.lineWidth = 7;
+        c.strokeStyle = mute ? 'rgba(150,160,175,0.95)' : 'rgba(88,205,148,0.95)';
+        c.stroke();
+        c.fillStyle = '#ffffff';
+        c.beginPath();                 // megáfono: boca + bocina hacia la dcha
+        c.moveTo(38, 58); c.lineTo(44, 58);
+        c.lineTo(62, 44); c.lineTo(62, 84);
+        c.lineTo(44, 70); c.lineTo(38, 70);
+        c.closePath(); c.fill();
+        if (!mute) {
+          c.strokeStyle = '#ffffff'; c.lineWidth = 6;
+          c.beginPath(); c.arc(66, 64, 10, -0.75, 0.75); c.stroke();
+          c.beginPath(); c.arc(66, 64, 19, -0.7, 0.7); c.stroke();
+        } else {
+          c.strokeStyle = '#ff5a4a'; c.lineWidth = 9;
+          c.beginPath(); c.moveTo(30, 30); c.lineTo(98, 98); c.stroke();
+        }
+        const tex = new THREE.CanvasTexture(cv);
+        if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      };
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: hornea(false), transparent: true,
+        }));
+      mesh.scale.set(0.44, 0.44, 1);
+      mesh.position.set(-1.84, 2.38, 2.28);   // al lado de la de la música
+      mesh.rotation.y = Math.PI;
+      mesh.visible = false;
+      this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
+      this._vozPartida.mesh = mesh;
+      this._vozPartida.texOn = mesh.material.map;
+      this._vozPartida.texOff = hornea(true);
+      this._vozPartida.listo = true;
+    } catch { /* el HUD nunca rompe el juego */ }
+  }
+
   /** TICK del conmutador (por frame, junto al avatar): visible SÓLO en
-   *  partida viva; al dejar de serlo LIBERA el mute — el aire vuelve al
-   *  estado previo en cuanto se sale de la partida. */
+   *  partida viva; al dejar de serlo LIBERA los mutes (música r227 y voz
+   *  r231) — el aire vuelve al estado previo en cuanto se sale de la
+   *  partida. Y r230: el HAZ DEL APUNTADO por mando (el rayo selector
+   *  que nace en la pala y llega a la placa cuando el jugador la busca —
+   *  r231: a CUALQUIERA de las dos placas, la más cercana). */
   _musPartidaTick() {
     const mp = this._musPartida;
-    if (!mp || !mp.listo) return;
+    const vp = this._vozPartida;
+    const mpOk = !!(mp && mp.listo);
+    const vpOk = !!(vp && vp.listo);
+    if (!mpOk && !vpOk) return;
     const viva = (this.renderer.xr.isPresenting || this.net.online ||
       window.__pp2DPlay === true) && !this.inHall && !this.menuOpen &&
       !this.trainV3 && !this.calibPala && !this.doblesActivo &&
       !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
-    mp.mesh.visible = viva;
-    if (!viva && this.audio && this.audio.musMutePartida) {
-      this.audio.setMusMutePartida(false);   // «vuelve a su estado previo»
+    if (mpOk) mp.mesh.visible = viva;
+    if (vpOk) vp.mesh.visible = viva;   // r231: la gemela, misma guardia
+    if (!viva && this.audio) {
+      if (this.audio.musMutePartida) {
+        this.audio.setMusMutePartida(false);   // «vuelve a su estado previo»
+      }
+      if (this.audio.vozMutePartida) {
+        this.audio.setVozMutePartida(false);   // r231: la voz, igual
+      }
+    }
+    // r230/MUS2 · RAYO SELECTOR: sólo en partida viva y SIN menú ni panel
+    // del fin (esos traen el láser de la casa — nada de dobles haces).
+    if (mp.haz && mp.haz.length === 2) {
+      const finVivo = !!(this._finDatos && this.fanfareBanner &&
+        this.fanfareBanner.group.visible);
+      const conHaz = viva && !this.menuOpen && !finVivo;
+      for (let h = 0; h < 2; h++) {
+        const haz = mp.haz[h];
+        const cur = mp.punto[h];
+        const ap = conHaz ? this._musPartidaApunta(h) : null;
+        if (ap) {
+          const ray = this.rays[h];
+          ray.getWorldPosition(muGrip);
+          ray.getWorldQuaternion(muQ);
+          haz.visible = true;
+          haz.position.copy(muGrip);
+          haz.quaternion.copy(muQ);
+          const g2 = ap.exacto ? 1.7 : 1;
+          haz.scale.set(g2, g2, ap.d);
+          if (cur) {
+            cur.visible = ap.exacto;
+            if (ap.exacto) {
+              cur.position.copy(ap.placa._pto);   // r231: la placa pisada
+              cur.position.z -= 0.006;   // 6 mm delante de la placa
+            }
+          }
+        } else {
+          haz.visible = false;
+          if (cur) cur.visible = false;
+        }
+        // foco por EVENTO (mismo lenguaje del menú): tick + háptico al
+        // ganar el medallón, ni un sonido mientras se barre la pared.
+        const foco = !!(ap && ap.exacto);
+        if (foco !== mp.foco[h]) {
+          mp.foco[h] = foco;
+          if (foco) {
+            try { this.audio.playOsc(1180, 1420, 0.045, 'sine', 0.075, 0); }
+            catch (eMF) { /* */ }
+            if (this.renderer.xr && this.renderer.xr.isPresenting) {
+              this.haptic(h, 0.15, 18);
+            }
+          }
+        }
+      }
     }
   }
 
   /** ¿el mando i apunta al conmutador en partida? Raycaster propio (no
-   *  pisa el far del menú); la placa cuelga FIJA del salón (pared izq.,
-   *  ~5,3 m del spawn — el far llega de sobra). */
+   *  pisa el far del menú); la placa cuelga FIJA del salón (pared trasera,
+   *  ~2,7 m del spawn — el far llega de sobra). */
   _musPartidaRay(i) {
     const mp = this._musPartida;
     if (!mp || !mp.listo || !mp.mesh.visible) return false;
@@ -30388,6 +30586,52 @@ class PingPongGame {
     return true;
   }
 
+  /** r230/MUS2 · ¿va el rayo del mando i EN DIRECCIÓN de las placas?
+   *  (el láser del menú duerme en partida — el gate del tick — y el dueño
+   *  pide ver el rayo selector «cuando enfoque en su dirección»).
+   *  r231/VOZ1: con la GEMELA de la voz, interseca el PLANO de la pared
+   *  trasera (z de las placas, ambas al mismo plano) y mide EN PLANO
+   *  contra CADA placa para elegir la más cercana: exacto si cae dentro
+   *  de su medallón (½·0,44 en x/y), cercano si a ≤0,55 m de su centro —
+   *  el haz nace ya acompañando aunque aún no pise ninguna. Devuelve
+   *  { d, exacto, placa } con el punto en placa._pto (temporal propio,
+   *  cero allocations por frame) o null si el rayo no camina hacia la
+   *  pared de atrás. No toca el raycaster del menú. */
+  _musPartidaApunta(i) {
+    const placas = [];
+    const mp = this._musPartida;
+    if (mp && mp.listo && mp.mesh.visible) placas.push(mp);
+    const vp = this._vozPartida;
+    if (vp && vp.listo && vp.mesh.visible) placas.push(vp);
+    if (!placas.length) return null;
+    const ray = this.rays && this.rays[i];
+    if (!ray) return null;
+    ray.getWorldPosition(muGrip);
+    ray.getWorldQuaternion(muQ);
+    muDir.set(0, 0, -1).applyQuaternion(muQ);
+    const dz = muDir.z;
+    if (dz < 0.001) return null;   // no camina hacia la pared de atrás
+    const zPlaca = placas[0].mesh.position.z;   // las dos al mismo plano
+    const t = (zPlaca - muGrip.z) / dz;
+    if (!(t > 0.25) || t > 12) return null;   // degenerado o fuera del far
+    const qx = muGrip.x + muDir.x * t;
+    const qy = muGrip.y + muDir.y * t;
+    let mejor = null;
+    let dMin = Infinity;
+    for (let pi = 0; pi < placas.length; pi++) {
+      const p = placas[pi];
+      const dx = qx - p.mesh.position.x;
+      const dy = qy - p.mesh.position.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < dMin) { dMin = d2; mejor = { p, dx, dy }; }
+    }
+    const exacto = Math.abs(mejor.dx) <= 0.22 && Math.abs(mejor.dy) <= 0.22;
+    if (!exacto && dMin > 0.3025) return null;   // 0,55 m fuera de ambas
+    if (!mejor.p._pto) mejor.p._pto = new THREE.Vector3();
+    mejor.p._pto.set(qx, qy, zPlaca);
+    return { d: t, exacto, placa: mejor.p };
+  }
+
   /** CONMUTA el mute de la música en partida (motor c03) + arte + mensaje. */
   _musPartidaConmuta() {
     const nuevo = !(this.audio && this.audio.musMutePartida);
@@ -30398,6 +30642,48 @@ class PingPongGame {
       mp.mesh.material.needsUpdate = true;
     }
     this.rules.message = T('msg_muspartida',
+      { v: nuevo ? T('no') : T('yes') });
+    this.audio.playOsc(nuevo ? 520 : 720, nuevo ? 380 : 940, 0.09, 'sine', 0.14, 0);
+  }
+
+  /** r231/VOZ1 · ¿el mando i acierta a la placa de la VOZ? Gemelo del
+   *  raycaster de la música (mismo far 12, mismo raycaster _musPRay —
+   *  las placas comparten plano, el far las cubre igual de bien). */
+  _vozPartidaRay(i) {
+    const vp = this._vozPartida;
+    if (!vp || !vp.listo || !vp.mesh.visible) return false;
+    const ray = this.rays && this.rays[i];
+    if (!ray) return false;
+    if (!this._musPRay) this._musPRay = new THREE.Raycaster();
+    ray.getWorldPosition(muGrip);
+    ray.getWorldQuaternion(muQ);
+    muDir.set(0, 0, -1).applyQuaternion(muQ);
+    this._musPRay.far = 12;
+    this._musPRay.set(muGrip, muDir);
+    return !!this._musPRay.intersectObject(vp.mesh, false)[0];
+  }
+
+  /** r231/VOZ1 · GATILLO sobre la placa de la voz: conmuta el mute del
+   *  megáfono (transitorio). Devuelve true si lo impactó (el llamador
+   *  consume el clic — el saque y el resto no se disparan). */
+  _vozPartidaPulsa(i) {
+    if (!this._vozPartidaRay(i)) return false;
+    this._vozPartidaConmuta();
+    return true;
+  }
+
+  /** r231/VOZ1 · CONMUTA el mute del megáfono del marcador en partida
+   *  (motor c03) + arte + mensaje. La voz calla (chime y locución) sin
+   *  tocar la preferencia persistente del megáfono. */
+  _vozPartidaConmuta() {
+    const nuevo = !(this.audio && this.audio.vozMutePartida);
+    this.audio.setVozMutePartida(nuevo);
+    const vp = this._vozPartida;
+    if (vp && vp.mesh && vp.texOff) {
+      vp.mesh.material.map = nuevo ? vp.texOff : vp.texOn;
+      vp.mesh.material.needsUpdate = true;
+    }
+    this.rules.message = T('msg_vozpartida',
       { v: nuevo ? T('no') : T('yes') });
     this.audio.playOsc(nuevo ? 520 : 720, nuevo ? 380 : 940, 0.09, 'sine', 0.14, 0);
   }
@@ -31763,6 +32049,9 @@ class PingPongGame {
     // partida viva (aquí sólo se llega sin hall ni menú) el gatillo sobre
     // la placita de la esquina SÓLO conmuta el mute del aire; en cualquier
     // otro apuntado el saque y el resto de la cadena siguen su curso.
+    // r231/VOZ1: la gemela de la VOZ se consulta ANTES — mismo contrato,
+    // una placa pisada = un conmutador (jamás los dos con un rayo).
+    if (this._vozPartidaPulsa(i)) return;
     if (this._musPartidaPulsa(i)) return;
     // r65 · EL SAQUE ES EL DUEÑO DEL GATILLO (petición del dueño, máxima
     // prioridad: «no se puede sacar… no responde a los controles

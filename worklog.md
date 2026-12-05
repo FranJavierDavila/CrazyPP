@@ -13685,58 +13685,122 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   0 fallos de red · 0 pageerrors — FASE 229 CERRADA, el conmutador vive
   clavado a la esquina superior izquierda del salón.
 
-## §124 · SHOP1-PORTE · v3.11.6-SHOP1 · fase 230 · LA TIENDA FLOTANTE LLEGA AL LINAJE DE PRODUCCIÓN (fusión con 46 commits, fases 205-229)
+## §124 · MUS2 · v3.11.6-MUS2 · fase 230 · LA PLACA DE LA MÚSICA A LA PARED DE ATRÁS + RAYO SELECTOR DESDE LA PALA
+- PETICIÓN DEL DUEÑO (sobre la 229): «El icono de silenciar la sala que
+  esté en la pared que tiene el jugador a sus espaldas, y que aparezca el
+  rayo selector desde la pala cuando enfoque en su dirección.» Dos piezas:
+  UBICACIÓN y APUNTADO.
+- UBICACIÓN: la placa deja la pared izquierda (x −2,97 · z −4,30) y cuelga
+  de la PARED TRASERA (DIMS.roomBackZ 2,35): x −1,20 (mitad izquierda del
+  salón — continuidad de la «izquierda» de la 228), y 2,38 (bajo el techo
+  2,85), z 2,28 (7 cm dentro de la pared), rotY π (normal −Z, cara al
+  salón), 0,44 m de lado. Pared limpia (el marcador vive en la frontal).
+  Desde el spawn queda a ~2,7 m: el jugador se gira y la tiene arriba, a
+  la vista y apuntable. HIJA DE LA ESCENA, fija SIEMPRE — el casco se
+  mueve y la matriz no cambia ±2 mm (sonda).
+- APUNTADO (el hallazgo real): en partida el láser del menú DUERME — el
+  gate del tick (updateMenu sólo corre con menú/hall/arco/fin) lo dejaba
+  sin correr en partida viva, así que NO HABÍA RAYO con el que apuntar a
+  la placa. La placa estrena HAZ PROPIO POR MANDO: geometry GEMELA del
+  láser del menú (cilindro 0,0022, eje −Z, color por mano ámbar/cian,
+  renderOrder 9997, depthTest OFF) + cursor 0,011 como el de las panelas.
+  Nace en el mando y llega hasta la placa cuando el rayo la BUSCA
+  (_musPartidaApunta: interseca el plano de la pared trasera y mide en
+  plano — exacto si cae dentro del medallón ½·0,44, cercano si a ≤0,55 m
+  del centro; null si el rayo no camina hacia atrás). EXACTO: engorda
+  1,7× + cursor a 6 mm de la placa + tick 1180 Hz + háptico por EVENTO
+  (mismo lenguaje del foco del menú). SIN dobles haces: se apaga con menú
+  abierto o panel del fin vivo (esos traen el láser de la casa). Cero
+  allocations por frame (temporal _pto propio).
+- GATILLO INTACTO (r227): _musPartidaRay far 12 acierta a ~2,9 m, el
+  pulse consume el clic y el saque sigue su curso; escritorio pointerdown
+  con radio angular real (ahora con la cámara girada a la pared); mute
+  transitorio liberado al salir; arte horneado 2 estados; i18n intacto.
+- SONDA NUEVA probe_mus2_r229.py 28/28 PASS (pose en la trasera, detrás
+  del jugador, mitad izquierda alta, distancia 2,2-3,2 m, fija al mover
+  casco, rayo acierta y consume, far ≥3,5, mute+arte+mensaje, segundo
+  pulse apaga, rayo fuera no conmuta, HAZ nace al buscar · engorda exacto
+  · cerca acompaña sin cursor · lejos apagado · nada en el rally · nada
+  con menú, pointerdown girado conmuta y el lejano no, captura mus2_
+  pared_trasera.png, al salir todo apagado y LIBERA, 0 pageerrors).
+- BATERÍA VERDE: fin_maquina PASS · fin7 PASS · MJ1 PASS · xr_fake PASS ·
+  física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 43 ok (los 2
+  de presupuesto MOD90 preexistentes desde la 228) · qa_version 29/29 ·
+  qa_rendimiento 12/12 (línea base de tamaño refrescada — presupuesto.json
+  — por los +5,899 B legítimos del haz: 2,763,787 → 2,796,284) · sello
+  fase 230 (golden 5c61acbbdf6442f5 · 2,796,284 B).
+- CIERRE DEPLOY (mismo día, sesión siguiente a la petición): push main
+  d56e18a..1c6ed0f · build_zip 4 ZIPs v3116-mus2 · deploy_pages --push
+  --release --backup: smoke Playwright verde · pages → 91dd335 (880
+  ficheros) · Release v3.11.6-MUS2 (4 assets) · respaldo anti-rollback
+  main→proyecto 1c6ed0f · tag/Release/sw.js tres líneas iguales — FASE
+  230 CERRADA (la placa de la música cuelga de la pared de atrás con su
+  rayo selector desde la pala).
 
-- SITUACIÓN: mientras este linaje tenía las fases 205-218 SIN CONFIRMAR en
-  el árbol (CHMP propio, AJUS propio, FIN7 propio de los 4 ajustes del dueño
-  y SHOP1), origin/main había publicado EN PARALELO sus propias fases
-  205-229 (CHMP/CHP2-5 · FIN3-5 · AJUS1-2 · AVT4b-c · FIN7 · BTN1 · SETF1 ·
-  MAPA1 · AVT4d-g · AVT4h · AVT4i · DATA1 · MUS1) con deploys verificados
-  (producción v3.11.5-MUS1). Las MISMAS peticiones del dueño quedaron
-  implementadas DOS veces por linajes paralelos; producción manda.
-- DECISIÓN DE FUSIÓN (precedente §115/§116): merge origin/main (38
-  conflictos, TODOS resueltos al remoto — su implementación está desplegada
-  y 10 fases de trabajo propio se apilan encima) + PORTE QUIRÚRGICO de lo
-  que producción NO tiene (scripts/porte_shop1_r230.py, 15 edits asertados:
-  cada ancla única o cuenta esperada, aborta si se desvía):
-  · c12 · _uiNom y _uiArteLlego aprenden 'tienda' · el montaje Main inyecta
-    la panela L (ladosCart, fórmula r69, yaw C 0 intacto) · el pintor de la
-    Main cuelga _uiShopCartela (arte recortado a alfa + hit page:tienda) ·
-    la página 'tienda' con el montaje común VACÍO (sólo el Volver de
-    SIEMPRE; sin arte cae a main) · precarga temprana añade _shopArte() ·
-    bloque SHOP estático + _shopArte/_shopCargaPromos/_uiShopCartela/
-    _shopHaloTex/_shopMalla/_shopTick (flotación seno ~4,5 s ±10 px +
-    cabeceo, halo dorado aditivo con destello seno³ UNA vez por ciclo de
-    10 s, rotación de promos con crossfade 400 ms) · menuFxTick cuelga
-    _shopTick · REVERSOS de campeonatos en tinta oscura (#402a10 título ·
-    #4a3618 reseña y premios · #8a5c14 acento PREMIOS, respaldo papel
-    #f7eed8 — la petición del dueño que producción aún no llevaba).
-  · c02 · def Tienda (data-driven, panela C, fondo Main/fondo.png, atras
-    btn_volver d 128 a 44/28) + CONFIG_SECCIONES.lados.tienda = ['C'].
-  · c12 · whitelist del despachador page: acepta 'tienda' (la ausencia de
-    esta línea en el primer porte dejó el clic de la shop muerto — 6 fallos
-    de la sonda con UNA causa raíz).
-  · c12 · FIX DEL VELO FANTASMA (hallazgo de la sonda en el árbol
-    fusionado, diagnóstico en 4 rondas con drawImage/fill/stroke
-    interceptados): el FLASH de pulsación r81 (_menuTexSube, velo blanco
-    0.5·(1−dt/170) sobre el rect pulsado) sobrevivía a la NAVEGACIÓN — al
-    pulsar shop.png el despachador cambiaba a 'tienda' y los repintados
-    vivos del flash (menuFxTick a 60 ms) horneaban el velo blanco sobre la
-    página NUEVA, que quedaba clavada (el flash moría sin repintado
-    posterior): un fantasma de la shop exacto a su rect (91,192,766,1016 ·
-    alfa 14-35 medido) sobre la cartela vacía. FIX: _menuFlash = null en el
-    despacho page: — el toque muere con la página que lo tuvo (las páginas
-    opacas lo escondían; la Tienda lo destapó).
-- ASSETS del dueño byte-exactos desde upload/: assets/ui/UI_Default/Shop/
-  {shop.png 1,077,158 B · promo_default.png 239,099 B · promos.json 771 B}
-  · arte_ref/ (referencias de mockups) · las reservas scripts/_reserva_*
-  siguen sin trackear.
-- ARNÉS: probe_shop_r218 (43/43 PASS sobre el árbol fusionado, pin
-  3.10.17→3.11.6-SHOP1) · probe_mapa_r221 re-anclada (32/32) · batería del
-  linaje remoto VERDE: qa_version 31/31 · probe_fin_maquina PASS ·
-  probe_fin7_r218 PASS · probe_mj1_r195 PASS · probe_xr_fake PASS.
-- SELLO: bump 3.10.17-SHOP1(local) → 3.11.6-SHOP1 fase 230 vía
-  bump_version.py (game.html 2,806,677 B · golden 8c58fb6b5e1b2daa… ·
-  c00+badge+hub+sw CACHE) · build_zip 4 ZIPs v3116-shop1.
-- DEPLOY: push main + deploy_pages.py --push --release --backup +
-  verify_pages_live.py 3.11.6-SHOP1 (al cierre de esta fase).
+## §125 · VOZ1 · v3.11.7-VOZ1 · fase 231 · LA VOZ QUE CANTA LOS PUNTOS ESTRENA PLACA PROPIA — GEMELA DE LA DE LA MÚSICA EN LA PARED DE ATRÁS
+- PETICIÓN DEL DUEÑO (sobre la 230): «También se podría poner en esa
+  misma pared un icono para activar o mutear la voz que canta los
+  puntos. Con un comportamiento similar y a su lado.» Dos piezas: la
+  PLACA HERMANA y el MUTE del megáfono del marcador.
+- UBICACIÓN: segunda placa en la MISMA pared trasera (DIMS.roomBackZ
+  2,35): x −1,84 — 0,64 m al lado de la de la música (−1,20), 20 cm de
+  aire entre bordes de 0,44 m — mismo y 2,38 · z 2,28 · rotY π (normal
+  −Z, cara al salón) · 0,44 m de lado. HIJA DE LA ESCENA, fija SIEMPRE
+  (sonda: el casco se mueve ±2 mm y su matriz no cambia). ARTE HORNEADO
+  2 estados: medallón VERDE de la casa con MEGÁFONO y ondas / barra roja
+  y aire apagado al mutear — familia de la azul de la música, distinta
+  de un vistazo.
+- MOTOR (c03/audio_engine): setVozMutePartida TRANSITORIO, gemelo del
+  setMusMutePartida (227) — calla el MEGÁFONO del marcador (chime +
+  locución: announce() lo consulta en su early-return, v2.29 intacto)
+  SIN tocar la preferencia persistente ppxr_voz_v1 (setVoice) ni la voz
+  del rival de campeonato (SU personaje, no canta puntos). Al mutear
+  corta la speechSynthesis en vuelo (respaldo 2D). Sin persistencia:
+  cada partida nace con él apagado; el tick LO LIBERA al dejar de ser
+  partida viva y el fin:sig lo suelta antes de la revancha (misma fuga
+  misma-línea cubierta que la música).
+- PLUMBERÍA GEMELA (c12): _vozPartidaCrea (placa + texOn/texOff) y
+  _vozPartidaRay/_vozPartidaPulsa/_vozPartidaConmuta espejo de las de
+  la música (mismo raycaster _musPRay y far 12, mensaje msg_vozpartida
+  ES/EN «Voz del marcador: {v}», osc de confirmación). El HAZ del
+  apuntado sigue siendo ÚNICO y COMPARTIDO: _musPartidaApunta ahora
+  mide contra LAS DOS placas y elige la MÁS CERCANA ({d, exacto, placa}
+  — el cursor va al _pto de la placa pisada); el pointerdown de
+  escritorio también elige la más cercana de las visibles. El gatillo
+  consulta la gemela ANTES de la de la música (una placa pisada = un
+  conmutador; jamás doble conmutación). Regresión r227/r229/r230
+  INTACTA (sonda: pulsa música OK, haz llega a la música, sin cruces).
+- SONDA NUEVA probe_voz_r230.py 36/36 PASS (pose al lado de la música
+  con sep 0,64 · fija al mover casco · arte horneado · rayo acierta y
+  consume · mute sin tocar la preferencia ni la música · arte+mensaje
+  ES · segundo pulse apaga · rayo fuera no conmuta · SIN CRUCES en
+  ambos sentidos · MEGÁFONO CALLA DE VERDAD con spy de voicePlan (0
+  llamadas con mute, ≥1 sin) · haz nace hacia la voz · engorda 1,7× +
+  cursor EN la voz · cerca acompaña · lejos apagado · haz-regresión a
+  la música · pointerdown girado conmuta la voz y no la música y
+  viceversa · lejano nada · al salir las DOS placas fuera y los DOS
+  mutes liberados · 0 pageerrors).
+- BATERÍA VERDE: fin_maquina PASS · fin7 PASS · MJ1 PASS · xr_fake
+  PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97
+  ok · MOD90 43 ok (los 2 de presupuesto preexistentes) · qa_version
+  29/29 · qa_rendimiento 12/12 (línea base de tamaño refrescada —
+  presupuesto.json — por los +7,857 B legítimos de la gemela y su
+  motor: 2,796,284 → 2,804,141) · sello fase 231 (golden
+  893ead706fd6634d · 2,804,141 B).
+- CIERRE DEPLOY (sesión siguiente, PAT fresco del dueño): el token rota-
+  do entra por remote x-access-token (lección §122 confirmada) y GIT_TOKEN
+  en el entorno — CON CPP_RAIZ al repo vivo (el default del script apunta
+  al padre y git archive se fue a otro HEAD: segunda lección del día);
+  push main 1c6ed0f..2a32e76; build_zip 4 ZIPs v3117-voz1 (COMPLETO 266,6
+  MB · ligera 129,2 MB · CLOUDFLARE 266,5 MB · SOLO ~6 KB — integridad
+  zip verificada; el primer intento murió por DISCO LLENO: purgados los
+  ZIPs viejos v3114/v3115/v3116 de download/ y public/descargas, ya a
+  salvo en sus Releases — 4,3 GB liberados) · deploy_pages --push
+  --release --backup: smoke Playwright prefijo /CrazyPP 205 peticiones
+  verde (0 fallos de red · 0 pageerrors) · pages → 62e17d9c8 (880
+  ficheros · 278,8 MB · commit huérfano) · Release v3.11.7-VOZ1 (4
+  assets) · respaldo anti-rollback main→proyecto al día;
+  verify_pages_live 3.11.7-VOZ1 al intento 1: 204 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 231 CERRADA, la voz que canta los
+  puntos tiene placa propia junto a la de la música en la pared de
+  atrás.

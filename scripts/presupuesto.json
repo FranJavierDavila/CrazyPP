@@ -1,6 +1,6 @@
 {
   "tamano": {
-    "game.html": 2763787,
+    "game.html": 2804141,
     "sdk": 69299,
     "oeste": 645952,
     "magia": 222505,
@@ -9,12 +9,12 @@
     "halloween": 133192
   },
   "fisica": {
-    "sweep200k": 43.9,
-    "bounce100k": 5.5,
-    "aero200k": 6.4,
-    "solverFresh64": 12.6,
-    "solverHot64": 6.6
+    "sweep200k": 46.8,
+    "bounce100k": 5.4,
+    "aero200k": 6.3,
+    "solverFresh64": 10.5,
+    "solverHot64": 7.8
   },
   "nota": "L\u00edneas base del presupuesto de rendimiento. Refrescar SOLO tras un cambio intencional: python3 scripts/qa_rendimiento.py --update",
-  "fecha": "2026-12-04"
+  "fecha": "2026-12-05"
 }

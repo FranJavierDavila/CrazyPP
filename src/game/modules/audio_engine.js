@@ -240,6 +240,15 @@ export class GameAudio {
     // salir de ella el juego lo libera — NO toca preferencias (musicOn,
     // hallMute) ni persistencia; cada partida nace con él apagado.
     this.musMutePartida = false;
+    // v3.11.7-VOZ1 · fase 231 · MUTE DE LA VOZ EN PARTIDA (dueño: «un
+    // icono para activar o mutear la voz que canta los puntos… con un
+    // comportamiento similar» al de la música): el MEGÁFONO del marcador
+    // (chime + locución — announce() lo respeta) calla mientras dure, sin
+    // tocar la preferencia persistente ppxr_voz_v1 (setVoice) ni el rival
+    // del campeonato (su voz es SU personaje, no canta puntos). Igual de
+    // TRANSITORIO: cada partida nace con él apagado, c12 lo libera al
+    // salir de la partida y al cerrar la cartela del fin.
+    this.vozMutePartida = false;
     this._hallUrl = null;      // pista ACTIVA (cambia al cambiar de salón)
     this._hallBufs = {};       // caché de buffers por URL (máx. 3 salones)
     // v3.6.142 · FASE 144 · orden LRU de la caché (la expulsión era una
@@ -722,6 +731,19 @@ export class GameAudio {
     if (this.hallPlaying && !cambioUrl) return;            // ya suena la suya
     if (this.hallPlaying && cambioUrl) this.stopHallMusic();  // salón nuevo
     this.startHallMusic();
+  }
+
+  setVozMutePartida(on) {
+    /* v3.11.7-VOZ1 · fase 231 · gemelo del setMusMutePartida (fase 227)
+     * para el megáfono del marcador: TRANSITORIO y sin persistencia — no
+     * toca voice (ppxr_voz_v1) ni ambience. No necesita devolver nada al
+     * soltarlo: announce() consulta la bandera en cada llamada y el
+     * murmullo/aplausos (ambBus) jamás dependieron del megáfono. */
+    const v = !!on;
+    if (v === this.vozMutePartida) return;
+    this.vozMutePartida = v;
+    try { if (v && typeof window !== 'undefined' && window.speechSynthesis &&
+      window.speechSynthesis.speaking) window.speechSynthesis.cancel(); } catch { /* */ }
   }
 
   setMusMutePartida(on) {
@@ -2302,7 +2324,9 @@ export class GameAudio {
       this._lastAnnounce = now;
       // v2.29: el megáfono SOLO depende de su propio interruptor — antes,
       // apagar el AMBIENTE silenciaba también la voz del marcador.
-      if (!this.voice) return;
+      // v3.11.7-VOZ1: la placa de la voz (fase 231) lo calla TRANSITORIO
+      // en partida — chime y locución, todo dentro de este early-return.
+      if (!this.voice || this.vozMutePartida) return;
       const duckOn = () => {
         const b = this.ambBus;
         if (!b || !this.ctx) return;

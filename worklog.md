@@ -13684,3 +13684,48 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   al día; verify_pages_live 3.11.5-MUS1 al intento 1: 204 peticiones OK ·
   0 fallos de red · 0 pageerrors — FASE 229 CERRADA, el conmutador vive
   clavado a la esquina superior izquierda del salón.
+
+## §124 · MUS2 · v3.11.6-MUS2 · fase 230 · LA PLACA DE LA MÚSICA A LA PARED DE ATRÁS + RAYO SELECTOR DESDE LA PALA
+- PETICIÓN DEL DUEÑO (sobre la 229): «El icono de silenciar la sala que
+  esté en la pared que tiene el jugador a sus espaldas, y que aparezca el
+  rayo selector desde la pala cuando enfoque en su dirección.» Dos piezas:
+  UBICACIÓN y APUNTADO.
+- UBICACIÓN: la placa deja la pared izquierda (x −2,97 · z −4,30) y cuelga
+  de la PARED TRASERA (DIMS.roomBackZ 2,35): x −1,20 (mitad izquierda del
+  salón — continuidad de la «izquierda» de la 228), y 2,38 (bajo el techo
+  2,85), z 2,28 (7 cm dentro de la pared), rotY π (normal −Z, cara al
+  salón), 0,44 m de lado. Pared limpia (el marcador vive en la frontal).
+  Desde el spawn queda a ~2,7 m: el jugador se gira y la tiene arriba, a
+  la vista y apuntable. HIJA DE LA ESCENA, fija SIEMPRE — el casco se
+  mueve y la matriz no cambia ±2 mm (sonda).
+- APUNTADO (el hallazgo real): en partida el láser del menú DUERME — el
+  gate del tick (updateMenu sólo corre con menú/hall/arco/fin) lo dejaba
+  sin correr en partida viva, así que NO HABÍA RAYO con el que apuntar a
+  la placa. La placa estrena HAZ PROPIO POR MANDO: geometry GEMELA del
+  láser del menú (cilindro 0,0022, eje −Z, color por mano ámbar/cian,
+  renderOrder 9997, depthTest OFF) + cursor 0,011 como el de las panelas.
+  Nace en el mando y llega hasta la placa cuando el rayo la BUSCA
+  (_musPartidaApunta: interseca el plano de la pared trasera y mide en
+  plano — exacto si cae dentro del medallón ½·0,44, cercano si a ≤0,55 m
+  del centro; null si el rayo no camina hacia atrás). EXACTO: engorda
+  1,7× + cursor a 6 mm de la placa + tick 1180 Hz + háptico por EVENTO
+  (mismo lenguaje del foco del menú). SIN dobles haces: se apaga con menú
+  abierto o panel del fin vivo (esos traen el láser de la casa). Cero
+  allocations por frame (temporal _pto propio).
+- GATILLO INTACTO (r227): _musPartidaRay far 12 acierta a ~2,9 m, el
+  pulse consume el clic y el saque sigue su curso; escritorio pointerdown
+  con radio angular real (ahora con la cámara girada a la pared); mute
+  transitorio liberado al salir; arte horneado 2 estados; i18n intacto.
+- SONDA NUEVA probe_mus2_r229.py 28/28 PASS (pose en la trasera, detrás
+  del jugador, mitad izquierda alta, distancia 2,2-3,2 m, fija al mover
+  casco, rayo acierta y consume, far ≥3,5, mute+arte+mensaje, segundo
+  pulse apaga, rayo fuera no conmuta, HAZ nace al buscar · engorda exacto
+  · cerca acompaña sin cursor · lejos apagado · nada en el rally · nada
+  con menú, pointerdown girado conmuta y el lejano no, captura mus2_
+  pared_trasera.png, al salir todo apagado y LIBERA, 0 pageerrors).
+- BATERÍA VERDE: fin_maquina PASS · fin7 PASS · MJ1 PASS · xr_fake PASS ·
+  física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 43 ok (los 2
+  de presupuesto MOD90 preexistentes desde la 228) · qa_version 29/29 ·
+  qa_rendimiento 12/12 (línea base de tamaño refrescada — presupuesto.json
+  — por los +5,899 B legítimos del haz: 2,763,787 → 2,796,284) · sello
+  fase 230 (golden 5c61acbbdf6442f5 · 2,796,284 B).

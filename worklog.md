@@ -13729,3 +13729,54 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   qa_rendimiento 12/12 (línea base de tamaño refrescada — presupuesto.json
   — por los +5,899 B legítimos del haz: 2,763,787 → 2,796,284) · sello
   fase 230 (golden 5c61acbbdf6442f5 · 2,796,284 B).
+
+## §125 · VOZ1 · v3.11.7-VOZ1 · fase 231 · LA VOZ QUE CANTA LOS PUNTOS ESTRENA PLACA PROPIA — GEMELA DE LA DE LA MÚSICA EN LA PARED DE ATRÁS
+- PETICIÓN DEL DUEÑO (sobre la 230): «También se podría poner en esa
+  misma pared un icono para activar o mutear la voz que canta los
+  puntos. Con un comportamiento similar y a su lado.» Dos piezas: la
+  PLACA HERMANA y el MUTE del megáfono del marcador.
+- UBICACIÓN: segunda placa en la MISMA pared trasera (DIMS.roomBackZ
+  2,35): x −1,84 — 0,64 m al lado de la de la música (−1,20), 20 cm de
+  aire entre bordes de 0,44 m — mismo y 2,38 · z 2,28 · rotY π (normal
+  −Z, cara al salón) · 0,44 m de lado. HIJA DE LA ESCENA, fija SIEMPRE
+  (sonda: el casco se mueve ±2 mm y su matriz no cambia). ARTE HORNEADO
+  2 estados: medallón VERDE de la casa con MEGÁFONO y ondas / barra roja
+  y aire apagado al mutear — familia de la azul de la música, distinta
+  de un vistazo.
+- MOTOR (c03/audio_engine): setVozMutePartida TRANSITORIO, gemelo del
+  setMusMutePartida (227) — calla el MEGÁFONO del marcador (chime +
+  locución: announce() lo consulta en su early-return, v2.29 intacto)
+  SIN tocar la preferencia persistente ppxr_voz_v1 (setVoice) ni la voz
+  del rival de campeonato (SU personaje, no canta puntos). Al mutear
+  corta la speechSynthesis en vuelo (respaldo 2D). Sin persistencia:
+  cada partida nace con él apagado; el tick LO LIBERA al dejar de ser
+  partida viva y el fin:sig lo suelta antes de la revancha (misma fuga
+  misma-línea cubierta que la música).
+- PLUMBERÍA GEMELA (c12): _vozPartidaCrea (placa + texOn/texOff) y
+  _vozPartidaRay/_vozPartidaPulsa/_vozPartidaConmuta espejo de las de
+  la música (mismo raycaster _musPRay y far 12, mensaje msg_vozpartida
+  ES/EN «Voz del marcador: {v}», osc de confirmación). El HAZ del
+  apuntado sigue siendo ÚNICO y COMPARTIDO: _musPartidaApunta ahora
+  mide contra LAS DOS placas y elige la MÁS CERCANA ({d, exacto, placa}
+  — el cursor va al _pto de la placa pisada); el pointerdown de
+  escritorio también elige la más cercana de las visibles. El gatillo
+  consulta la gemela ANTES de la de la música (una placa pisada = un
+  conmutador; jamás doble conmutación). Regresión r227/r229/r230
+  INTACTA (sonda: pulsa música OK, haz llega a la música, sin cruces).
+- SONDA NUEVA probe_voz_r230.py 36/36 PASS (pose al lado de la música
+  con sep 0,64 · fija al mover casco · arte horneado · rayo acierta y
+  consume · mute sin tocar la preferencia ni la música · arte+mensaje
+  ES · segundo pulse apaga · rayo fuera no conmuta · SIN CRUCES en
+  ambos sentidos · MEGÁFONO CALLA DE VERDAD con spy de voicePlan (0
+  llamadas con mute, ≥1 sin) · haz nace hacia la voz · engorda 1,7× +
+  cursor EN la voz · cerca acompaña · lejos apagado · haz-regresión a
+  la música · pointerdown girado conmuta la voz y no la música y
+  viceversa · lejano nada · al salir las DOS placas fuera y los DOS
+  mutes liberados · 0 pageerrors).
+- BATERÍA VERDE: fin_maquina PASS · fin7 PASS · MJ1 PASS · xr_fake
+  PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97
+  ok · MOD90 43 ok (los 2 de presupuesto preexistentes) · qa_version
+  29/29 · qa_rendimiento 12/12 (línea base de tamaño refrescada —
+  presupuesto.json — por los +7,857 B legítimos de la gemela y su
+  motor: 2,796,284 → 2,804,141) · sello fase 231 (golden
+  893ead706fd6634d · 2,804,141 B).

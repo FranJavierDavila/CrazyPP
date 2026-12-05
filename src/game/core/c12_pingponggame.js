@@ -904,6 +904,12 @@ export class PingPongGame {
     // tick. Heredera del HUD de cámara de la fase 227.
     this._musPartidaCrea();
 
+    // v3.11.7-VOZ1 · fase 231 · PLACA GEMELA DE LA VOZ (dueño: «un icono
+    // para activar o mutear la voz que canta los puntos… con un compor-
+    // tamiento similar y a su lado») — misma pared trasera, al lado de la
+    // de la música; creación al arrancar, visible por tick.
+    this._vozPartidaCrea();
+
     this.demoPaddleMesh = makePaddleVisual(paddleModel, 'center');
     this.rig.add(this.demoPaddleMesh);
 
@@ -9620,7 +9626,9 @@ export class PingPongGame {
       // fase 227 · el mute de la música muere CON la partida: la revancha
       // nace con el aire previo (el tick-libera cubre las salidas
       // asíncronas; aquí se evita la fuga misma-línea banner→partida).
+      // r231/VOZ1: el mute de la voz del megáfono, idéntico destino.
       this.audio.setMusMutePartida(false);
+      this.audio.setVozMutePartida(false);
       if (this.net.online) this.startOnlineMatch();
       else this.rules.startMatch(this.mode);
       this.resetToss();
@@ -12582,6 +12590,15 @@ export class PingPongGame {
    *    suelta ANTES de la revancha (evita la fuga misma-línea).
    *  · CLIC: VR = rayo del mando (raycaster propio, como el icono de la
    *    pared) · escritorio = pointerdown en el lienzo con proyección.
+   *  · r231/VOZ1 · GEMELA DE LA VOZ (dueño: «un icono para activar o
+   *    mutear la voz que canta los puntos… con un comportamiento similar
+   *    y a su lado»): segunda placa HERMANA en la misma pared trasera
+   *    (x −1,84 · mismo y/z/rotY/tamaño, 0,64 m al lado de la de la
+   *    música — 20 cm de aire entre bordes), medallón VERDE con megáfono
+   *    y mute del MEGÁFONO del marcador (chime + locución), transitorio
+   *    como el de la música. El HAZ del apuntado es ÚNICO y COMPARTIDO:
+   *    el rayo elige la placa más cercana de las dos; gatillo y pointer-
+   *    down conmutan la placa pisada (raycaster/elección por placa).
    *  ==================================================================== */
   _musPartidaCrea() {
     this._musPartida = { mesh: null, texOn: null, texOff: null, listo: false,
@@ -12668,31 +12685,45 @@ export class PingPongGame {
         this.scene.add(cur);
         this._musPartida.punto.push(cur);
       }
-      // ESCRITORIO: pointerdown sobre el lienzo → proyección del centro al
-      // píxel + radio angular del medallón (SÓLO con el botón visible).
+      // ESCRITORIO: pointerdown sobre el lienzo → proyección del centro
+      // al píxel + radio angular del medallón (SÓLO con el botón visible)
+      // · r231: con la GEMELA de la voz el clic elige la placa más
+      // cercana de las dos que estén visibles (ninguna doble conmutación).
       this._musPartida.down = (ev) => {
         try {
-          const mp = this._musPartida;
-          if (!mp || !mp.listo || !mp.mesh.visible) return;
+          const placas = [this._musPartida, this._vozPartida].filter(
+            (p) => p && p.listo && p.mesh && p.mesh.visible);
+          if (!placas.length) return;
           const r = cv0.getBoundingClientRect();
           const px = (ev.clientX - r.left) / r.width;
           const py = (ev.clientY - r.top) / r.height;
           if (px <= 0 || px >= 1 || py <= 0 || py >= 1) return;
-          const v = new THREE.Vector3().setFromMatrixPosition(mp.mesh.matrixWorld);
-          const d = v.distanceTo(this.camera.getWorldPosition(new THREE.Vector3()));
-          v.project(this.camera);
-          if (v.z >= 1) return;
-          const cx = (v.x * 0.5 + 0.5) * r.width + r.left;
-          const cy = (-v.y * 0.5 + 0.5) * r.height + r.top;
-          const rPx = Math.max(22, ((mp.mesh.scale.x * 0.5) /
-            Math.max(0.2, d)) *
-            (r.height / (2 * Math.tan(((this.camera.fov || 60) * Math.PI / 180) / 2))));
-          const dx = ev.clientX - cx;
-          const dy = ev.clientY - cy;
-          if (dx * dx + dy * dy <= rPx * rPx) {
+          const cam = this.camera.getWorldPosition(new THREE.Vector3());
+          let mejor = null;
+          for (let pi = 0; pi < placas.length; pi++) {
+            const p = placas[pi];
+            const v = new THREE.Vector3()
+              .setFromMatrixPosition(p.mesh.matrixWorld);
+            const d = v.distanceTo(cam);
+            v.project(this.camera);
+            if (v.z >= 1) continue;
+            const cx = (v.x * 0.5 + 0.5) * r.width + r.left;
+            const cy = (-v.y * 0.5 + 0.5) * r.height + r.top;
+            const rPx = Math.max(22, ((p.mesh.scale.x * 0.5) /
+              Math.max(0.2, d)) *
+              (r.height / (2 * Math.tan(((this.camera.fov || 60) * Math.PI / 180) / 2))));
+            const dx = ev.clientX - cx;
+            const dy = ev.clientY - cy;
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= rPx * rPx && (!mejor || d2 < mejor.d2)) {
+              mejor = { p, d2 };
+            }
+          }
+          if (mejor) {
             ev.preventDefault();
             ev.stopPropagation();
-            this._musPartidaConmuta();
+            if (mejor.p === this._vozPartida) this._vozPartidaConmuta();
+            else this._musPartidaConmuta();
           }
         } catch { /* el HUD nunca rompe el juego */ }
       };
@@ -12700,21 +12731,93 @@ export class PingPongGame {
     } catch { /* el HUD nunca rompe el juego */ }
   }
 
+  /** r231/VOZ1 · PLACA GEMELA DE LA VOZ — «la voz que canta los puntos»
+   *  (el megáfono del marcador: chime + locución de las cifras). HERMANA
+   *  de la placa de la música en la misma pared trasera: x −1,84 (0,64 m
+   *  al lado de la de la música, −1,20 — 20 cm de aire entre bordes),
+   *  mismo y 2,38 · z 2,28 · rotY π · 0,44 m. Arte horneado 2 estados
+   *  (medallón VERDE + megáfono con ondas / barra roja al mutear). SIN
+   *  haz propio: el haz del apuntado es el de la música, COMPARTIDO (el
+   *  rayo elige la placa más cercana). El mute es TRANSITORIO
+   *  (audio.setVozMutePartida, sin persistencia) y el tick lo libera al
+   *  salir, igual que el de la música. */
+  _vozPartidaCrea() {
+    this._vozPartida = { mesh: null, texOn: null, texOff: null,
+      listo: false, _pto: null };
+    if (typeof THREE === 'undefined') return;
+    try {
+      // ARTE: medallón verde de la casa con MEGÁFONO (el del marcador);
+      // el mute con barra roja y aire apagado, como su hermana.
+      const hornea = (mute) => {
+        const cv = document.createElement('canvas');
+        cv.width = 128; cv.height = 128;
+        const c = cv.getContext('2d');
+        c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2);
+        c.fillStyle = mute ? 'rgba(20,26,36,0.82)' : 'rgba(20,110,74,0.82)';
+        c.fill();
+        c.lineWidth = 7;
+        c.strokeStyle = mute ? 'rgba(150,160,175,0.95)' : 'rgba(88,205,148,0.95)';
+        c.stroke();
+        c.fillStyle = '#ffffff';
+        c.beginPath();                 // megáfono: boca + bocina hacia la dcha
+        c.moveTo(38, 58); c.lineTo(44, 58);
+        c.lineTo(62, 44); c.lineTo(62, 84);
+        c.lineTo(44, 70); c.lineTo(38, 70);
+        c.closePath(); c.fill();
+        if (!mute) {
+          c.strokeStyle = '#ffffff'; c.lineWidth = 6;
+          c.beginPath(); c.arc(66, 64, 10, -0.75, 0.75); c.stroke();
+          c.beginPath(); c.arc(66, 64, 19, -0.7, 0.7); c.stroke();
+        } else {
+          c.strokeStyle = '#ff5a4a'; c.lineWidth = 9;
+          c.beginPath(); c.moveTo(30, 30); c.lineTo(98, 98); c.stroke();
+        }
+        const tex = new THREE.CanvasTexture(cv);
+        if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      };
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: hornea(false), transparent: true,
+        }));
+      mesh.scale.set(0.44, 0.44, 1);
+      mesh.position.set(-1.84, 2.38, 2.28);   // al lado de la de la música
+      mesh.rotation.y = Math.PI;
+      mesh.visible = false;
+      this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
+      this._vozPartida.mesh = mesh;
+      this._vozPartida.texOn = mesh.material.map;
+      this._vozPartida.texOff = hornea(true);
+      this._vozPartida.listo = true;
+    } catch { /* el HUD nunca rompe el juego */ }
+  }
+
   /** TICK del conmutador (por frame, junto al avatar): visible SÓLO en
-   *  partida viva; al dejar de serlo LIBERA el mute — el aire vuelve al
-   *  estado previo en cuanto se sale de la partida. Y r230: el HAZ DEL
-   *  APUNTADO por mando (el rayo selector que nace en la pala y llega a
-   *  la placa cuando el jugador la busca). */
+   *  partida viva; al dejar de serlo LIBERA los mutes (música r227 y voz
+   *  r231) — el aire vuelve al estado previo en cuanto se sale de la
+   *  partida. Y r230: el HAZ DEL APUNTADO por mando (el rayo selector
+   *  que nace en la pala y llega a la placa cuando el jugador la busca —
+   *  r231: a CUALQUIERA de las dos placas, la más cercana). */
   _musPartidaTick() {
     const mp = this._musPartida;
-    if (!mp || !mp.listo) return;
+    const vp = this._vozPartida;
+    const mpOk = !!(mp && mp.listo);
+    const vpOk = !!(vp && vp.listo);
+    if (!mpOk && !vpOk) return;
     const viva = (this.renderer.xr.isPresenting || this.net.online ||
       window.__pp2DPlay === true) && !this.inHall && !this.menuOpen &&
       !this.trainV3 && !this.calibPala && !this.doblesActivo &&
       !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
-    mp.mesh.visible = viva;
-    if (!viva && this.audio && this.audio.musMutePartida) {
-      this.audio.setMusMutePartida(false);   // «vuelve a su estado previo»
+    if (mpOk) mp.mesh.visible = viva;
+    if (vpOk) vp.mesh.visible = viva;   // r231: la gemela, misma guardia
+    if (!viva && this.audio) {
+      if (this.audio.musMutePartida) {
+        this.audio.setMusMutePartida(false);   // «vuelve a su estado previo»
+      }
+      if (this.audio.vozMutePartida) {
+        this.audio.setVozMutePartida(false);   // r231: la voz, igual
+      }
     }
     // r230/MUS2 · RAYO SELECTOR: sólo en partida viva y SIN menú ni panel
     // del fin (esos traen el láser de la casa — nada de dobles haces).
@@ -12738,7 +12841,7 @@ export class PingPongGame {
           if (cur) {
             cur.visible = ap.exacto;
             if (ap.exacto) {
-              cur.position.copy(mp._pto);
+              cur.position.copy(ap.placa._pto);   // r231: la placa pisada
               cur.position.z -= 0.006;   // 6 mm delante de la placa
             }
           }
@@ -12789,18 +12892,24 @@ export class PingPongGame {
     return true;
   }
 
-  /** r230/MUS2 · ¿va el rayo del mando i EN DIRECCIÓN de la placa? (el
-   *  láser del menú duerme en partida — el gate del tick — y el dueño
-   *  pide ver el rayo selector «cuando enfoque en su dirección»). Interseca
-   *  el PLANO de la pared trasera (z de la placa) y mide EN PLANO: exacto
-   *  si cae dentro del medallón (½·0,44 en x/y), cercano si a ≤0,55 m del
-   *  centro — el haz nace ya acompañando aunque aún no pise la placa.
-   *  Devuelve { d, exacto } con el punto en mp._pto (temporal propio,
+  /** r230/MUS2 · ¿va el rayo del mando i EN DIRECCIÓN de las placas?
+   *  (el láser del menú duerme en partida — el gate del tick — y el dueño
+   *  pide ver el rayo selector «cuando enfoque en su dirección»).
+   *  r231/VOZ1: con la GEMELA de la voz, interseca el PLANO de la pared
+   *  trasera (z de las placas, ambas al mismo plano) y mide EN PLANO
+   *  contra CADA placa para elegir la más cercana: exacto si cae dentro
+   *  de su medallón (½·0,44 en x/y), cercano si a ≤0,55 m de su centro —
+   *  el haz nace ya acompañando aunque aún no pise ninguna. Devuelve
+   *  { d, exacto, placa } con el punto en placa._pto (temporal propio,
    *  cero allocations por frame) o null si el rayo no camina hacia la
    *  pared de atrás. No toca el raycaster del menú. */
   _musPartidaApunta(i) {
+    const placas = [];
     const mp = this._musPartida;
-    if (!mp || !mp.listo || !mp.mesh.visible) return null;
+    if (mp && mp.listo && mp.mesh.visible) placas.push(mp);
+    const vp = this._vozPartida;
+    if (vp && vp.listo && vp.mesh.visible) placas.push(vp);
+    if (!placas.length) return null;
     const ray = this.rays && this.rays[i];
     if (!ray) return null;
     ray.getWorldPosition(muGrip);
@@ -12808,17 +12917,25 @@ export class PingPongGame {
     muDir.set(0, 0, -1).applyQuaternion(muQ);
     const dz = muDir.z;
     if (dz < 0.001) return null;   // no camina hacia la pared de atrás
-    const t = (mp.mesh.position.z - muGrip.z) / dz;
+    const zPlaca = placas[0].mesh.position.z;   // las dos al mismo plano
+    const t = (zPlaca - muGrip.z) / dz;
     if (!(t > 0.25) || t > 12) return null;   // degenerado o fuera del far
     const qx = muGrip.x + muDir.x * t;
     const qy = muGrip.y + muDir.y * t;
-    const dx = qx - mp.mesh.position.x;
-    const dy = qy - mp.mesh.position.y;
-    const exacto = Math.abs(dx) <= 0.22 && Math.abs(dy) <= 0.22;
-    if (!exacto && dx * dx + dy * dy > 0.3025) return null;   // 0,55 m fuera
-    if (!mp._pto) mp._pto = new THREE.Vector3();
-    mp._pto.set(qx, qy, mp.mesh.position.z);
-    return { d: t, exacto };
+    let mejor = null;
+    let dMin = Infinity;
+    for (let pi = 0; pi < placas.length; pi++) {
+      const p = placas[pi];
+      const dx = qx - p.mesh.position.x;
+      const dy = qy - p.mesh.position.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < dMin) { dMin = d2; mejor = { p, dx, dy }; }
+    }
+    const exacto = Math.abs(mejor.dx) <= 0.22 && Math.abs(mejor.dy) <= 0.22;
+    if (!exacto && dMin > 0.3025) return null;   // 0,55 m fuera de ambas
+    if (!mejor.p._pto) mejor.p._pto = new THREE.Vector3();
+    mejor.p._pto.set(qx, qy, zPlaca);
+    return { d: t, exacto, placa: mejor.p };
   }
 
   /** CONMUTA el mute de la música en partida (motor c03) + arte + mensaje. */
@@ -12831,6 +12948,48 @@ export class PingPongGame {
       mp.mesh.material.needsUpdate = true;
     }
     this.rules.message = T('msg_muspartida',
+      { v: nuevo ? T('no') : T('yes') });
+    this.audio.playOsc(nuevo ? 520 : 720, nuevo ? 380 : 940, 0.09, 'sine', 0.14, 0);
+  }
+
+  /** r231/VOZ1 · ¿el mando i acierta a la placa de la VOZ? Gemelo del
+   *  raycaster de la música (mismo far 12, mismo raycaster _musPRay —
+   *  las placas comparten plano, el far las cubre igual de bien). */
+  _vozPartidaRay(i) {
+    const vp = this._vozPartida;
+    if (!vp || !vp.listo || !vp.mesh.visible) return false;
+    const ray = this.rays && this.rays[i];
+    if (!ray) return false;
+    if (!this._musPRay) this._musPRay = new THREE.Raycaster();
+    ray.getWorldPosition(muGrip);
+    ray.getWorldQuaternion(muQ);
+    muDir.set(0, 0, -1).applyQuaternion(muQ);
+    this._musPRay.far = 12;
+    this._musPRay.set(muGrip, muDir);
+    return !!this._musPRay.intersectObject(vp.mesh, false)[0];
+  }
+
+  /** r231/VOZ1 · GATILLO sobre la placa de la voz: conmuta el mute del
+   *  megáfono (transitorio). Devuelve true si lo impactó (el llamador
+   *  consume el clic — el saque y el resto no se disparan). */
+  _vozPartidaPulsa(i) {
+    if (!this._vozPartidaRay(i)) return false;
+    this._vozPartidaConmuta();
+    return true;
+  }
+
+  /** r231/VOZ1 · CONMUTA el mute del megáfono del marcador en partida
+   *  (motor c03) + arte + mensaje. La voz calla (chime y locución) sin
+   *  tocar la preferencia persistente del megáfono. */
+  _vozPartidaConmuta() {
+    const nuevo = !(this.audio && this.audio.vozMutePartida);
+    this.audio.setVozMutePartida(nuevo);
+    const vp = this._vozPartida;
+    if (vp && vp.mesh && vp.texOff) {
+      vp.mesh.material.map = nuevo ? vp.texOff : vp.texOn;
+      vp.mesh.material.needsUpdate = true;
+    }
+    this.rules.message = T('msg_vozpartida',
       { v: nuevo ? T('no') : T('yes') });
     this.audio.playOsc(nuevo ? 520 : 720, nuevo ? 380 : 940, 0.09, 'sine', 0.14, 0);
   }
@@ -14196,6 +14355,9 @@ export class PingPongGame {
     // partida viva (aquí sólo se llega sin hall ni menú) el gatillo sobre
     // la placita de la esquina SÓLO conmuta el mute del aire; en cualquier
     // otro apuntado el saque y el resto de la cadena siguen su curso.
+    // r231/VOZ1: la gemela de la VOZ se consulta ANTES — mismo contrato,
+    // una placa pisada = un conmutador (jamás los dos con un rayo).
+    if (this._vozPartidaPulsa(i)) return;
     if (this._musPartidaPulsa(i)) return;
     // r65 · EL SAQUE ES EL DUEÑO DEL GATILLO (petición del dueño, máxima
     // prioridad: «no se puede sacar… no responde a los controles

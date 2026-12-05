@@ -1,10 +1,10 @@
 {
-  "version": "3.11.6-MUS2",
-  "fase": 230,
-  "faseNombre": "MUS2: PLACA DE ATRAS (pared del jugador) + RAYO SELECTOR DESDE LA PALA",
+  "version": "3.11.7-VOZ1",
+  "fase": 231,
+  "faseNombre": "VOZ1: CONMUTADOR DE LA VOZ DEL MEGAFONO EN LA PARED DE ATRAS, GEMELA DE LA PLACA DE LA MUSICA",
   "sdk": "1.6.0",
   "fecha": "2026-12-05",
-  "hub": "v3116-mus2",
+  "hub": "v3117-voz1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2796284,
-  "golden": "5c61acbbdf6442f57d7b65e41be8b26d5d7ed4d3c2b5dcb421ce16d6cd47cbbd"
+  "tamano": 2804141,
+  "golden": "893ead706fd6634dfe694fe422d9e8958ef6358292598cfa4e4648f8f689af26"
 }

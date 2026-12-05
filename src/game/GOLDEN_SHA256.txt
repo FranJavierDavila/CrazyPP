@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.6-MUS2, fase 230 · MUS2: PLACA DE ATRAS (pared del jugador) + RAYO SELECTOR DESDE LA PALA; sello actualizado
-# por bump_version.py desde 3.11.5-MUS1)
-5c61acbbdf6442f57d7b65e41be8b26d5d7ed4d3c2b5dcb421ce16d6cd47cbbd
+# SHA256 del game.html que produjo esta división (3.11.7-VOZ1, fase 231 · VOZ1: CONMUTADOR DE LA VOZ DEL MEGAFONO EN LA PARED DE ATRAS, GEMELA DE LA PLACA DE LA MUSICA; sello actualizado
+# por bump_version.py desde 3.11.6-MUS2)
+893ead706fd6634dfe694fe422d9e8958ef6358292598cfa4e4648f8f689af26

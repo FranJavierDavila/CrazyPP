@@ -616,24 +616,14 @@ export function createHall(base) {
    * de pieles, neón y cartel de puerta — RETIRADOS: el artista pinta
    * gloria, logros, insignias y vitrinas en las texturas de las caras) */
 
-  /* ---- SORPRESA: 7 bolas doradas flotando en vaivén de museo ---- */
-  const ballMat2 = new THREE.MeshStandardMaterial({
-    color: 0xf6e3ae, emissive: 0x6b4a12, emissiveIntensity: 0.55, roughness: 0.4 });
+  /* (v3.10.22-AVT4 · fase 223 · T3, petición del dueño: «en el Hall aparece
+   *  la pelota de ping pong con sombra flotando en medio de la nada, eso
+   *  nunca puede aparecer en el hall» — FUERA las 7 bolas doradas de la
+   *  «sorpresa de museo»: flotando en el aire a y 1.25..1.97 el dueño las
+   *  leía como la bola del juego perdida con su sombra. La lista `balls`
+   *  sigue existiendo (el animador fx la recorre) pero VACÍA — el vaivén
+   *  de museo queda disponible para el arte que venga.) */
   const balls = [];
-  for (let i = 0; i < 7; i++) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.026 + (i % 3) * 0.007, 12, 10), ballMat2);
-    const ang = i * 2.39996;               // ángulo dorado: reparto sin patrón
-    const bx = Math.sin(ang) * 1.9;
-    const bz = HALL.cz + Math.cos(ang) * 2.3;
-    const bfx = {
-      x0: bx, y0: 1.25 + (i % 4) * 0.24, ph: ang * 2.1,
-      s: 0.55 + (i % 3) * 0.16, a: 0.07 + (i % 2) * 0.035,
-    };
-    b.position.set(bx, bfx.y0, bz);
-    b.userData.fx = bfx;
-    g.add(b);
-    balls.push(b);
-  }
 
   /* r84 · EL PULSO CRAZY EN LA PUERTA: dos placas de museo (drawHallSign)
    * a los flancos de la pared de la puerta (z1) — «EL PULSO CRAZY · reto

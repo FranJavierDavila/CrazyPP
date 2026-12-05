@@ -11984,33 +11984,31 @@ export class PingPongGame {
       c.fillStyle = '#9aa7b4'; c.font = '600 22px Outfit, system-ui, sans-serif';
       c.fillText(s[2], sx + 128, 768);
     });
-    // ── panel SUPERPODERES DE PALA (AVT4d · fase 218 · T2, dueño:
-    // «eliminar el ico_logros.png por ico_poderes.png. Ahora no se
-    // mostrarán insignias sino los superpoderes de pala que tenga en su
-    // poder, aquellos de los que sea poseedor por tenerlos desbloqueados.
-    // Se mostrarán aquí con su correspondiente icono… como un carrusel,
-    // que podamos mover con el propio mando para ir adelante o hacia
-    // atrás») — CARRUSEL HORIZONTAL de los DESBLOQUEADOS
-    // (poderesDesbloqueados(), la BOLA LOCA nace de serie) con los iconos
-    // del registro PODERES_PALA en medallones grandes; ‹ › a los lados
-    // cuando no caben todos (3 por página — los huecos se saltan). Se
-    // dimensiona al espacio ACTUAL del panel (480 px de alto).
-    const pods = this.poderesDesbloqueados()
-      .map((id) => PODERES_PALA.find((p) => p.id === id))
-      .filter(Boolean);
+    // ── panel SUPERPODERES DE PALA (v3.10.22-AVT4 · fase 223 · T2, dueño:
+    // «el icono que identifica los superpoderes está muy pequeño… se debe
+    // mostrar un carrusel de los diferentes superpoderes disponible por el
+    // jugador, pero podemos mostrarlos todos solo que los que no tiene
+    // desbloqueados aparecen como en caso de los campeonatos con un
+    // candado») — CARRUSEL de TODO el registro PODERES_PALA: los
+    // DESBLOQUEADOS (poderesDesbloqueados(), la BOLA LOCA de serie) en
+    // medallón cian y los CERRADOS con el candado del arte de campeonatos
+    // sobre el icono apagado (mismo lenguaje que las cartas CHMP); ‹ › a
+    // los lados con el mando (3 por página). Icono de cabecera 56 → 80.
+    const libres = this.poderesDesbloqueados();
+    const pods = PODERES_PALA.slice();
     const porPag = 3;
     const pagsT = Math.max(1, Math.ceil(pods.length / porPag));
     this._podPagMax = pagsT - 1;
     const pag = Math.min(this._podPag || 0, pagsT - 1);
     panel(RX, 820, RW, 480);
-    if (!arte('poderes', RX + 58, 868, 56)) {
-      c.fillStyle = '#f5c842'; c.font = '700 40px Outfit, system-ui, sans-serif';
-      c.textAlign = 'center'; c.fillText('⚡', RX + 58, 882);
+    if (!arte('poderes', RX + 64, 872, 80)) {
+      c.fillStyle = '#f5c842'; c.font = '700 52px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center'; c.fillText('⚡', RX + 64, 890);
       c.textAlign = 'left';
     }
     c.fillStyle = '#ffffff'; c.font = '800 34px Outfit, system-ui, sans-serif';
     c.textAlign = 'left';
-    c.fillText(T('perfil_poderes'), RX + 100, 880);
+    c.fillText(T('perfil_poderes'), RX + 120, 880);
     c.strokeStyle = 'rgba(53,196,255,0.75)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(RX + 20, 912);
     c.lineTo(RX + RW - 20, 912); c.stroke();
@@ -12022,8 +12020,10 @@ export class PingPongGame {
     pods.slice(pag * porPag, pag * porPag + porPag).forEach((p, i) => {
       const cx = RX + 75 + pw * i + pw / 2;
       const cy = 1090;
+      const esLibre = libres.indexOf(p.id) >= 0;
       c.lineWidth = 6;
-      c.strokeStyle = '#35c8ff';
+      // el borde habla del estado: CIAN libre · GRIS con candado (CHMP)
+      c.strokeStyle = esLibre ? '#35c8ff' : '#5a6b7a';
       c.fillStyle = 'rgba(16,19,26,0.85)';
       c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.fill();
       c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.stroke();
@@ -12034,7 +12034,28 @@ export class PingPongGame {
         c.fillStyle = '#7dd7ff'; c.font = '700 56px Outfit, system-ui, sans-serif';
         c.textAlign = 'center'; c.fillText('⚡', cx, cy + 20);
       }
-      c.fillStyle = '#cfe0ff'; c.font = '600 22px Outfit, system-ui, sans-serif';
+      if (!esLibre) {
+        // CERRADO: velo oscuro sobre el icono + el candado de campeonatos
+        // centrado (el MISMO arte que viaja con las cartas CHMP)
+        c.save();
+        c.beginPath(); c.arc(cx, cy, 89, 0, Math.PI * 2); c.clip();
+        c.fillStyle = 'rgba(3,8,20,0.62)'; c.fillRect(cx - 89, cy - 89, 178, 178);
+        c.restore();
+        if (!this._candadoChmpImg) {
+          const imC = new Image();
+          imC.src = 'assets/ui/Campeonatos/candado.png';
+          this._candadoChmpImg = imC;
+        }
+        const imCan = this._candadoChmpImg;
+        if (imCan.complete && imCan.naturalWidth) {
+          c.drawImage(imCan, cx - 34, cy - 44, 68, 88);
+        } else {
+          c.fillStyle = '#9fc6ff'; c.font = '700 58px Outfit, system-ui, sans-serif';
+          c.textAlign = 'center'; c.fillText('🔒', cx, cy + 20);
+        }
+      }
+      c.fillStyle = esLibre ? '#cfe0ff' : '#7a8a9a';
+      c.font = '600 22px Outfit, system-ui, sans-serif';
       c.textAlign = 'center';
       // el nombre cabe en SU slot (regla de la casa: nunca cortar a ciegas —
       // medida real y elipsis honesta), así tres seguidos no se pegan
@@ -21485,7 +21506,13 @@ export class PingPongGame {
                         // niveles profundos saturan DENTRO de la cartela
     arrastre: 0.25,     // m de gesto del mando por cartel — MUY reactivo:
                         // un movimiento pequeño ya arrastra los carteles
-    acercar: { x: 0, y: -0.02, z: 1.75 },  // al girar, la carta se acerca a
+    // v3.10.22-AVT4 · fase 223 · T1 («ojo cuando se acerque el reverso del
+    // cartel seleccionado ahora que se pone más cerca»): el punto de
+    // lectura es LOCAL del grupo — con la cartela a −2.00 el z 1.75 había
+    // dejado la carta volada a 0.25 m del rostro (¡demasiado cerca!). El
+    // 1.00 conserva la distancia de lectura EXACTA de siempre (la carta a
+    // 1 m del visor) aunque la cartela se acerque.
+    acercar: { x: 0, y: -0.02, z: 1.0 },   // al girar, la carta se acerca a
                         // ~1 m del jugador (el grupo vive a z −2.75 del RIG)
     durSnap: 0.4,       // segundos del snap (espec: 0.3–0.5)
     durFlip: 0.6,       // segundos del giro de la carta (espec)
@@ -21570,7 +21597,14 @@ export class PingPongGame {
     if (!im || !im.width) return null;
     const t = new THREE.Texture(im);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 4;
+    // v3.10.22-AVT4 · fase 223 · T1 («se ve con poca definición»): la
+    // anisotropía 4 emborronaba los carteles del arco en ángulo — al máximo
+    // que ofrezca el GPU (tope 16) los mipmaps dejan de lavar el arte
+    try {
+      const maxAniso = (this.renderer && this.renderer.capabilities)
+        ? this.renderer.capabilities.getMaxAnisotropy() : 8;
+      t.anisotropy = Math.max(4, Math.min(16, maxAniso || 8));
+    } catch (eAn) { t.anisotropy = 8; }
     t.needsUpdate = true;
     return t;
   }
@@ -21666,7 +21700,13 @@ export class PingPongGame {
       this.menuHover = [-1, -1];
 
       const group = cc.group = new THREE.Group();
-      group.position.set(0, 1.72, -2.75);
+      // v3.10.22-AVT4 · fase 223 · T1 (dueño: «se ve con poca definición y
+      // es mejor acercarla más al jugador como el resto de cartelas»): el
+      // grupo pasa de z −2.75 a −2.00 — la MISMA distancia 2,00 m de las
+      // panelas del arco (c02, dist 2.00). La geometría interna (arco de
+      // cartas, panel, botones) vive en local del grupo: no se toca. El
+      // telón de la INTRO (showChampIntro) conserva SU distancia propia.
+      group.position.set(0, 1.72, -2.0);
       this.rig.add(group);
 
       // ── CARTELA DE FONDO con el ESTILO DE LA CASA (fase 212 — captura

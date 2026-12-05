@@ -13907,3 +13907,20 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   probe_shop_r218 PASS · fin_maquina/fin7/MJ1/xr_fake PASS · física
   12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97 ok · qa 29/29
   · rendi 12/12 (baseline de tamaño refrescada de nuevo: 2,824,601).
+- CIERRE DEPLOY (GIT_TOKEN del remote x-access-token — lección §122 ·
+  CPP_RAIZ al repo vivo): purgados los ZIPs v3117-voz1 de download/ y
+  public/descargas (ya a salvo en su Release) · build_zip 4 ZIPs
+  v3119-sync1 (COMPLETO 269,6 MB · ligera 132,2 MB · CLOUDFLARE 269,6
+  MB · SOLO ~6 KB — integridad zip verificada; 6 menciones de la
+  versión dentro del COMPLETO) · deploy_pages --push --release
+  --backup: smoke Playwright prefijo /CrazyPP 208 peticiones verde (0
+  fallos de red · 0 pageerrors) · pages → 0a76d6cdd (885 ficheros ·
+  281,8 MB · commit huérfano) · Release v3.11.9-SYNC1 (4 assets) ·
+  respaldo anti-rollback main→proyecto al día (6a5b9ee91) · tag
+  v3.11.9-SYNC1 = main = sw.js, TRES LÍNEAS IGUALES;
+  verify_pages_live 3.11.9-SYNC1 al intento 1: 207 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 232 CERRADA: las dos placas de la
+  pared de atrás son ajustes GLOBALES sincronizados con ajustes y con
+  el salón (la verde con la voz de una persona dibujada, la azul
+  gobernando la música del hall de verdad), sobre la fusión SHOP1-PORTE
+  (v3.11.9-SYNC1, patrón fase 229).

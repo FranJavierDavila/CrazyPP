@@ -1,0 +1,6 @@
+version=3.11.8-SHOP1
+fuente_commit=7914947f92a06a86c68fb326ab7c78e6609eb26d
+game_sha256=2b771c41cfa45dc7b4f5cda152435f4d836427fa591eb8003c2ea35d48d6b5e7
+reescrituras=2
+fecha=2026-12-05T21:06:38
+url=https://franjavierdavila.github.io/CrazyPP/

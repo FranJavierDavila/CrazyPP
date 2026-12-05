@@ -13978,3 +13978,53 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   pared de atrás lucen los iconos del dueño con sus versiones muteadas,
   sin tocar ni una línea del motor de sync que las hizo AJUSTES
   GLOBALES (v3.11.10-ICO1).
+
+## §128 · ICO2 · v3.11.11-ICO2 · fase 234 · EL ICONO DE MÚSICA DEL SALÓN ESTRENA TAMBIÉN LA FOTO DEL DUEÑO (DOS ESTADOS, SWAP DE TEXTURA)
+
+- INFORME DEL DUEÑO: «no veo los iconos cambiados». Verificación EN VIVO
+  primero (probe_live_r233 — navegador fresco contra Pages): la versión
+  3.11.10-ICO1 llegaba y las DOS PLACAS de la pared de atrás mostraban la
+  foto (capturas ico_live_on/off.png). Causas cubiertas: (a) CACHÉ del
+  navegador del dueño (sw.js ya es red-primero no-store con skipWaiting —
+  1-2 recargas bastan; sello V3.11.11-ICO2 visible en la portada) y (b)
+  el ICONO DE LA PARED FRONTAL DEL SALÓN (r32) — ese SÍ se quedó con el
+  dibujo vectorial dorado cuando la 233 vistió las placas: la 234 lo
+  viste con la MISMA foto.
+- IMPLEMENTACIÓN (c08 · icono r32): DOS lienzos/texturas (musTexOn/
+  musTexOff, 256×256) con el dibujo dorado de la casa de RESPALDO y la
+  foto ico_musica.png · ico_musica_mute.png caída ENCIMA (patrón búho
+  r39 + patrón placas r233: new Image + onload → setTransform/clearRect/
+  drawImage/needsUpdate — MISMA CanvasTexture). repinta(mute, visible)
+  ya no redibuja el glyph: CAMBIA el material.map entre las dos texturas
+  (swap sólo en el cambio — cero coste, el mismo lenguaje del tick de
+  las placas). drawHallMusica intacto como respaldo; c12 (_hallMusica
+  Repinta, rayo, hover) SIN cambios — repinta conserva su contrato.
+  El catálogo musical del salón es el mismo conmutador global
+  (audio.hallMute/pp_hallmus): ahora las TRES superficies del
+  interruptor (placa de la pared de atrás, icono del salón, ajustes)
+  comparten arte Y estado.
+- SONDA probe_ico_r233 ampliada a 3 aserciones: foto en las 6 texturas
+  (4 placas + 2 del salón, colores únicos >40) · repinta cambia el mapa
+  (texOff en mute, texOn en normal) · restaura el estado real tras la
+  prueba. probe_live_r233 se queda como sonda de verificación EN VIVO
+  (envoltorio de renderer.render que fuerza la cámara a la pared de
+  atrás — la cámara del juego se re-pone cada frame).
+- BATERÍA VERDE sobre el build final: probe_ico 3/3 · probe_sync_r231
+  33/33 · mus1/mus2 PASS · fin_maquina/fin7/MJ1/xr_fake PASS · física
+  12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97 ok · MOD90 43
+  ok (los 2 de presupuesto preexistentes) · qa_version 29/29 ·
+  qa_rendimiento 12/12 (2,828,999 B — +2,133 B legítimos, dentro del
+  +1%: SIN refresco de baseline) · sello fase 234 (golden
+  527ea6896829ae91 · 2,828,999 B).
+- CIERRE DEPLOY: purgados los ZIPs v31110-ico1 (ya a salvo en su
+  Release) · build_zip 4 ZIPs v31111-ico2 (integridad verificada; 6
+  menciones de la versión en el COMPLETO) · deploy_pages --push
+  --release --backup: smoke verde prefijo /CrazyPP · pages → 6df61b98b
+  (889 ficheros · commit huérfano) · Release v3.11.11-ICO2 (4 assets) ·
+  respaldo main→proyecto al día · main (e71f33f) = tag v3.11.11-ICO2 =
+  sw.js (crazypp-v3.11.11-ICO2), TRES LÍNEAS IGUALES;
+  verify_pages_live 3.11.11-ICO2 al intento 1: 211 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 234 CERRADA: el interruptor de la
+  música luce la foto del dueño en TODAS sus superficies (placa de la
+  pared de atrás + icono del salón) y la voz en la suya (placa verde),
+  cada una con sus dos estados (v3.11.11-ICO2).

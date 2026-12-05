@@ -673,28 +673,68 @@ export function createHall(base) {
    *  doradas = SONANDO · barra roja en diagonal = SILENCIADO. Sólo se
    *  ve en salones CON música (neón/observatorio/dojo): repinta() decide
    *  visibilidad y estado — drawHall (c12) la llama en cada entrada.
+   *  v3.11.11-ICO2 (fase 234, petición del dueño: «no veo los iconos
+   *  cambiados» — este icono del SALÓN se quedó con el dibujo vectorial
+   *  cuando la 233 vistió las placas de la pared de atrás): DOS lienzos/
+   *  texturas (normal + muteado) y la MISMA FOTO del dueño de la 233
+   *  (assets/externos/ico_musica.png · ico_musica_mute.png) pintada
+   *  ENCIMA del respaldo vectorial (patrón búho r39: la foto cae en
+   *  cuanto llega; si la red la pierde, el dibujo dorado de la casa
+   *  sigue en pie). repinta() ya no redibuja: CAMBIA el material.map
+   *  entre las dos texturas (mismo patrón de las placas r233 — ninguna
+   *  re-subida al conmutar, cero coste).
    *  ===================================================================== */
-  const musCv = hallCanvas(256, 256);
-  drawHallMusica(musCv, false);
-  const musTex = new THREE.CanvasTexture(musCv);
-  try { musTex.colorSpace = THREE.SRGBColorSpace; musTex.anisotropy = 4; } catch (eTM1) { /* */ }
+  const musCvOn = hallCanvas(256, 256);
+  const musCvOff = hallCanvas(256, 256);
+  drawHallMusica(musCvOn, false);
+  drawHallMusica(musCvOff, true);
+  const musTexOn = new THREE.CanvasTexture(musCvOn);
+  const musTexOff = new THREE.CanvasTexture(musCvOff);
+  try { musTexOn.colorSpace = THREE.SRGBColorSpace; musTexOn.anisotropy = 4;
+        musTexOff.colorSpace = THREE.SRGBColorSpace; musTexOff.anisotropy = 4; } catch (eTM1) { /* */ }
   const musMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36),
-    new THREE.MeshBasicMaterial({ map: musTex, transparent: true }));
+    new THREE.MeshBasicMaterial({ map: musTexOn, transparent: true }));
   musMesh.position.set(0, 2.42, z0 + 0.016);   // sobre la placa de insignias
   g.add(musMesh);
   const musica = {
-    mesh: musMesh, cv: musCv, tex: musTex,
+    mesh: musMesh, cv: musCvOn, tex: musTexOn,   // compatibilidad r32 (texOn)
+    texOn: musTexOn, texOff: musTexOff,           // ICO2 · los dos estados
     hover: false,          // el rayo de algún mando encima (c12, ray loop)
-    /** Estado + visibilidad: sólo salones CON música enseñan el icono. */
+    /** Estado + visibilidad: sólo salones CON música enseñan el icono.
+     *  ICO2 · el estado CAMBIA el material.map entre las dos texturas
+     *  (swap sólo en el cambio — como las placas r233). */
     repinta(mute, visible) {
       try {
         musMesh.visible = !!visible;
         if (!visible) return;
-        drawHallMusica(musCv, !!mute);
-        musTex.needsUpdate = true;
+        const quiero = mute ? musTexOff : musTexOn;
+        if (musMesh.material.map !== quiero) {
+          musMesh.material.map = quiero;
+          musMesh.material.needsUpdate = true;
+        }
       } catch { /* el icono nunca rompe el hall */ }
     },
   };
+  // ICO2 · la FOTO del dueño pinta los dos lienzos encima del respaldo
+  // vectorial (mismo patrón de las placas r233: setTransform suelta
+  // escalas, clearRect, drawImage, needsUpdate re-sube la misma textura).
+  const musFoto = (cv, tex, url) => {
+    try {
+      const im = new Image();
+      im.onload = () => {
+        try {
+          const c = cv.getContext('2d');
+          c.setTransform(1, 0, 0, 1, 0, 0);
+          c.clearRect(0, 0, cv.width, cv.height);
+          c.drawImage(im, 0, 0, cv.width, cv.height);
+          tex.needsUpdate = true;
+        } catch { /* el respaldo vectorial sigue en pie */ }
+      };
+      im.src = url;
+    } catch { /* el respaldo vectorial sigue en pie */ }
+  };
+  musFoto(musCvOn, musTexOn, 'assets/externos/ico_musica.png');
+  musFoto(musCvOff, musTexOff, 'assets/externos/ico_musica_mute.png');
 
   /* =====================================================================
    *  r39 (v3.6.135) · EL BÚHO DEL ARCANO — placa con el arte del dueño

@@ -1,10 +1,10 @@
 {
-  "version": "3.11.10-ICO1",
-  "fase": 233,
-  "faseNombre": "ICO1 · iconos del dueño en las dos placas de la pared de atrás (foto exterior sobre el respaldo horneado)",
+  "version": "3.11.11-ICO2",
+  "fase": 234,
+  "faseNombre": "ICO2 · la misma foto del dueño en el icono de música del salón (dos estados, swap de textura)",
   "sdk": "1.6.0",
   "fecha": "2026-12-05",
-  "hub": "v31110-ico1",
+  "hub": "v31111-ico2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2826866,
-  "golden": "4aaeab8c88203879f98fd29f23ae651f44e898cd5457479302dbb5ef909861ec"
+  "tamano": 2828999,
+  "golden": "527ea6896829ae91b29835e19ef2aca7aed8329f01c752eb2ea2fba4b28dbd6e"
 }

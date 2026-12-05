@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.10-ICO1, fase 233 · ICO1 · iconos del dueño en las dos placas de la pared de atrás (foto exterior sobre el respaldo horneado); sello actualizado
-# por bump_version.py desde 3.11.9-SYNC1)
-4aaeab8c88203879f98fd29f23ae651f44e898cd5457479302dbb5ef909861ec
+# SHA256 del game.html que produjo esta división (3.11.11-ICO2, fase 234 · ICO2 · la misma foto del dueño en el icono de música del salón (dos estados, swap de textura); sello actualizado
+# por bump_version.py desde 3.11.10-ICO1)
+527ea6896829ae91b29835e19ef2aca7aed8329f01c752eb2ea2fba4b28dbd6e

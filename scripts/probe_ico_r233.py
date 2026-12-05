@@ -107,7 +107,8 @@ async def main():
         await pg.wait_for_timeout(600)
         await pg.evaluate(CAMARA)
 
-        # espera a que la FOTO pinte las 4 texturas (colores únicos > 40)
+        # espera a que la FOTO pinte las 4 texturas + las 2 del salón
+        # (ICO2 · icono de la pared frontal: musica.texOn/texOff)
         await pg.wait_for_function("""() => {
           const g = window.__PP_GAME;
           const ricos = (tex) => {
@@ -119,11 +120,32 @@ async def main():
               set.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]);
             return set.size;
           };
+          const mu = g.hallGroup && g.hallGroup.userData &&
+            g.hallGroup.userData.hall && g.hallGroup.userData.hall.musica;
+          if (!mu || !mu.texOn || !mu.texOff) return false;
           return [g._musPartida.texOn, g._musPartida.texOff,
-                  g._vozPartida.texOn, g._vozPartida.texOff]
-            .every((t) => ricos(t) > 40);
+                  g._vozPartida.texOn, g._vozPartida.texOff,
+                  mu.texOn, mu.texOff].every((t) => ricos(t) > 40);
         }""", timeout=10000)
         afirmar('foto_cargada_en_las_4', True, '')
+
+        # ICO2 · el icono del SALÓN: repinta() CAMBIA el material.map
+        hall2 = await pg.evaluate("""() => {
+          const g = window.__PP_GAME;
+          const mu = g.hallGroup.userData.hall.musica;
+          const antes = mu.mesh.material.map;
+          mu.repinta(true, true);
+          const enMute = mu.mesh.material.map === mu.texOff;
+          mu.repinta(false, true);
+          const enOn = mu.mesh.material.map === mu.texOn;
+          mu.repinta(!!g.audio.hallMute, true);   // restaurar el estado real
+          return { antes, enMute, enOn,
+                   restaura: mu.mesh.material.map ===
+                     ((g.audio.hallMute) ? mu.texOff : mu.texOn) };
+        }""")
+        afirmar('salon_repinta_cambia_mapa',
+                hall2['enMute'] is True and hall2['enOn'] is True,
+                str(hall2))
 
         # exportación pixel-true de los 4 lienzos
         t = await pg.evaluate(TEXTURAS)

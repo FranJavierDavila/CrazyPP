@@ -898,6 +898,10 @@ export class PingPongGame {
     this.telemPanel = createTelemPanel();
     this.rig.add(this.telemPanel.group);
 
+    // v3.11.3-AVT4 · fase 227 · CONMUTADOR de música en partida (HUD de
+    // cámara, esquina superior) — creación al arrancar, visible por tick.
+    this._musPartidaCrea();
+
     this.demoPaddleMesh = makePaddleVisual(paddleModel, 'center');
     this.rig.add(this.demoPaddleMesh);
 
@@ -9611,6 +9615,10 @@ export class PingPongGame {
       this._finCierra(true);
       this._finDatos = null;
       cierraBanner();
+      // fase 227 · el mute de la música muere CON la partida: la revancha
+      // nace con el aire previo (el tick-libera cubre las salidas
+      // asíncronas; aquí se evita la fuga misma-línea banner→partida).
+      this.audio.setMusMutePartida(false);
       if (this.net.online) this.startOnlineMatch();
       else this.rules.startMatch(this.mode);
       this.resetToss();
@@ -12532,6 +12540,161 @@ export class PingPongGame {
     return true;
   }
 
+  /* ====================================================================
+   *  v3.11.3-AVT4 · fase 227 · CONMUTADOR DE MÚSICA EN PARTIDA (dueño)
+   *  ------------------------------------------------------------------
+   *  «pequeño conmutador de sonido para activar/desactivar la música
+   *  durante una partida… colócalo en una esquina superior… el ámbito
+   *  de influencia sólo afecta a la partida: una vez se sale de ella
+   *  vuelve a su estado previo» — un mute del aire de la estancia.
+   *  · HUD DE CÁMARA: placa circular hija de la cámara (esquina superior
+   *    izquierda, ~7,5 cm a 0,80 m), depthTest OFF y renderOrder alto —
+   *    se ve en VR y en escritorio y ni pala ni mesa la tapan.
+   *  · ARTE HORNEADO en 2 estados (sounding / mute) al nacer: conmutar
+   *    sólo intercambia la textura (cero allocations por clic).
+   *  · SÓLO EN PARTIDA VIVA: mismas guardias que el avatar del rival
+   *    (XR/online/2D, jamás hall, menú abierto, entrenamiento, calibración,
+   *    dobles ni prueba del champ). Al dejar de ser partida viva el tick
+   *    LIBERA el mute — «vuelve a su estado previo»; el fin:sig además lo
+   *    suelta ANTES de la revancha (evita la fuga misma-línea).
+   *  · CLIC: VR = rayo del mando (raycaster propio, como el icono de la
+   *    pared) · escritorio = pointerdown en el lienzo con proyección.
+   *  ==================================================================== */
+  _musPartidaCrea() {
+    this._musPartida = { mesh: null, texOn: null, texOff: null, listo: false };
+    if (typeof THREE === 'undefined') return;
+    try {
+      const cv0 = this.renderer && this.renderer.domElement;
+      if (!cv0) return;
+      // ARTE: dos placas 128×128 horneadas (medallón de la casa + altavoz;
+      // el mute con barra roja y aire apagado).
+      const hornea = (mute) => {
+        const cv = document.createElement('canvas');
+        cv.width = 128; cv.height = 128;
+        const c = cv.getContext('2d');
+        c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2);
+        c.fillStyle = mute ? 'rgba(20,26,36,0.82)' : 'rgba(23,78,130,0.82)';
+        c.fill();
+        c.lineWidth = 7;
+        c.strokeStyle = mute ? 'rgba(150,160,175,0.95)' : 'rgba(73,144,232,0.95)';
+        c.stroke();
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.moveTo(38, 54); c.lineTo(52, 54); c.lineTo(66, 40);
+        c.lineTo(66, 88); c.lineTo(52, 74); c.lineTo(38, 74);
+        c.closePath(); c.fill();
+        if (!mute) {
+          c.strokeStyle = '#ffffff'; c.lineWidth = 6;
+          c.beginPath(); c.arc(70, 64, 14, -0.9, 0.9); c.stroke();
+          c.beginPath(); c.arc(70, 64, 24, -0.8, 0.8); c.stroke();
+        } else {
+          c.strokeStyle = '#ff5a4a'; c.lineWidth = 9;
+          c.beginPath(); c.moveTo(30, 30); c.lineTo(98, 98); c.stroke();
+        }
+        const tex = new THREE.CanvasTexture(cv);
+        if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      };
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: hornea(false), transparent: true, depthTest: false,
+        }));
+      mesh.scale.set(0.075, 0.075, 1);
+      mesh.position.set(-0.52, 0.30, -0.85);   // esquina superior izquierda
+      mesh.renderOrder = 999;
+      mesh.visible = false;
+      this.camera.add(mesh);
+      this._musPartida.mesh = mesh;
+      this._musPartida.texOn = mesh.material.map;
+      this._musPartida.texOff = hornea(true);
+      this._musPartida.listo = true;
+      // ESCRITORIO: pointerdown sobre el lienzo → proyección del centro al
+      // píxel + radio angular del medallón (SÓLO con el botón visible).
+      this._musPartida.down = (ev) => {
+        try {
+          const mp = this._musPartida;
+          if (!mp || !mp.listo || !mp.mesh.visible) return;
+          const r = cv0.getBoundingClientRect();
+          const px = (ev.clientX - r.left) / r.width;
+          const py = (ev.clientY - r.top) / r.height;
+          if (px <= 0 || px >= 1 || py <= 0 || py >= 1) return;
+          const v = new THREE.Vector3().setFromMatrixPosition(mp.mesh.matrixWorld);
+          const d = v.distanceTo(this.camera.getWorldPosition(new THREE.Vector3()));
+          v.project(this.camera);
+          if (v.z >= 1) return;
+          const cx = (v.x * 0.5 + 0.5) * r.width + r.left;
+          const cy = (-v.y * 0.5 + 0.5) * r.height + r.top;
+          const rPx = Math.max(22, (0.05 / Math.max(0.2, d)) *
+            (r.height / (2 * Math.tan(((this.camera.fov || 60) * Math.PI / 180) / 2))));
+          const dx = ev.clientX - cx;
+          const dy = ev.clientY - cy;
+          if (dx * dx + dy * dy <= rPx * rPx) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            this._musPartidaConmuta();
+          }
+        } catch { /* el HUD nunca rompe el juego */ }
+      };
+      cv0.addEventListener('pointerdown', this._musPartida.down);
+    } catch { /* el HUD nunca rompe el juego */ }
+  }
+
+  /** TICK del conmutador (por frame, junto al avatar): visible SÓLO en
+   *  partida viva; al dejar de serlo LIBERA el mute — el aire vuelve al
+   *  estado previo en cuanto se sale de la partida. */
+  _musPartidaTick() {
+    const mp = this._musPartida;
+    if (!mp || !mp.listo) return;
+    const viva = (this.renderer.xr.isPresenting || this.net.online ||
+      window.__pp2DPlay === true) && !this.inHall && !this.menuOpen &&
+      !this.trainV3 && !this.calibPala && !this.doblesActivo &&
+      !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
+    mp.mesh.visible = viva;
+    if (!viva && this.audio && this.audio.musMutePartida) {
+      this.audio.setMusMutePartida(false);   // «vuelve a su estado previo»
+    }
+  }
+
+  /** ¿el mando i apunta al conmutador en partida? Raycaster propio (no
+   *  pisa el far del menú); la placa vive PEGADA A LA CÁMARA. */
+  _musPartidaRay(i) {
+    const mp = this._musPartida;
+    if (!mp || !mp.listo || !mp.mesh.visible) return false;
+    const ray = this.rays && this.rays[i];
+    if (!ray) return false;
+    if (!this._musPRay) this._musPRay = new THREE.Raycaster();
+    ray.getWorldPosition(muGrip);
+    ray.getWorldQuaternion(muQ);
+    muDir.set(0, 0, -1).applyQuaternion(muQ);
+    this._musPRay.far = 2.0;
+    this._musPRay.set(muGrip, muDir);
+    return !!this._musPRay.intersectObject(mp.mesh, false)[0];
+  }
+
+  /** GATILLO sobre el conmutador en partida: conmuta el mute del aire
+   *  (transitorio). Devuelve true si el rayo lo impactó (el llamador
+   *  consume el clic — el saque y el resto no se disparan). */
+  _musPartidaPulsa(i) {
+    if (!this._musPartidaRay(i)) return false;
+    this._musPartidaConmuta();
+    return true;
+  }
+
+  /** CONMUTA el mute de la música en partida (motor c03) + arte + mensaje. */
+  _musPartidaConmuta() {
+    const nuevo = !(this.audio && this.audio.musMutePartida);
+    this.audio.setMusMutePartida(nuevo);
+    const mp = this._musPartida;
+    if (mp && mp.mesh && mp.texOff) {
+      mp.mesh.material.map = nuevo ? mp.texOff : mp.texOn;
+      mp.mesh.material.needsUpdate = true;
+    }
+    this.rules.message = T('msg_muspartida',
+      { v: nuevo ? T('no') : T('yes') });
+    this.audio.playOsc(nuevo ? 520 : 720, nuevo ? 380 : 940, 0.09, 'sine', 0.14, 0);
+  }
+
   /* ======================================================================
    *  r39 (v3.6.135) · EL APARTADO ARCANO — petición del dueño: el hall
    *  estrena un icono con forma de búho (Arcano.png) que emite un ligero
@@ -13889,6 +14052,11 @@ export class PingPongGame {
       this._hallMusicaPulsa(i);
       return;
     }
+    // v3.11.3-AVT4 · fase 227 · CONMUTADOR DE MÚSICA EN PARTIDA: en
+    // partida viva (aquí sólo se llega sin hall ni menú) el gatillo sobre
+    // la placita de la esquina SÓLO conmuta el mute del aire; en cualquier
+    // otro apuntado el saque y el resto de la cadena siguen su curso.
+    if (this._musPartidaPulsa(i)) return;
     // r65 · EL SAQUE ES EL DUEÑO DEL GATILLO (petición del dueño, máxima
     // prioridad: «no se puede sacar… no responde a los controles
     // correctamente»). Hasta hoy el lanzamiento vivía AL FINAL de la cadena
@@ -24991,6 +25159,10 @@ export class PingPongGame {
     // AVT1 · avatar del rival (IA + online): IK de dos huesos desde la
     // pose FINAL de la pala lejana — cero allocations, sólo transforms.
     if (this._avat && !frozen) this._avatarTick(dt);
+
+    // AVT4-f227 · conmutador de música en partida: visibilidad por guardias
+    // de partida viva + liberación del mute al salir (esquina superior).
+    this._musPartidaTick();
 
     for (const m of this.markers) {
       if (!m.visible) continue;

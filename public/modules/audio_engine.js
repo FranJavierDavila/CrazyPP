@@ -234,6 +234,12 @@ export class GameAudio {
     this.hallMute = false;     // icono de la pared (persistente)
     try { this.hallMute = localStorage.getItem('pp_hallmus') === '1'; } catch { /* */ }
     this._hallSinMute = false; // r160: la sala ARCANO suena aunque el salón esté mudo
+    // v3.11.3-AVT4 · fase 227 · MUTE DE LA MÚSICA EN PARTIDA (dueño):
+    // conmutador pequeño en una esquina superior del HUD de partida.
+    // TRANSITORIO por diseño: silencia lo que suena en la partida y al
+    // salir de ella el juego lo libera — NO toca preferencias (musicOn,
+    // hallMute) ni persistencia; cada partida nace con él apagado.
+    this.musMutePartida = false;
     this._hallUrl = null;      // pista ACTIVA (cambia al cambiar de salón)
     this._hallBufs = {};       // caché de buffers por URL (máx. 3 salones)
     // v3.6.142 · FASE 144 · orden LRU de la caché (la expulsión era una
@@ -478,7 +484,8 @@ export class GameAudio {
   startMusic() {
     try {
       this.kick();
-      if (!this.ctx || !this.master || !this.musicOn || !this.musicWanted) return;
+      if (!this.ctx || !this.master || !this.musicOn || !this.musicWanted ||
+          this.musMutePartida) return;   // fase 227: mute en partida
       // r32 · INVARIANTE UNA MELODÍA (sentido SALÓN→menú): con la música
       // del salón activada NO NACE la del menú — «la música del hall
       // activada es prioritaria sobre las otras que puedan sonar». Si el
@@ -575,7 +582,8 @@ export class GameAudio {
   startArcadeMusic() {
     try {
       this.kick();
-      if (!this.ctx || !this.master || !this.arcWanted || this.arcMute) return;
+      if (!this.ctx || !this.master || !this.arcWanted || this.arcMute ||
+          this.musMutePartida) return;   // fase 227: mute en partida
       if (this.arcPlaying) return;
       // v2.124 · INVARIANTE UNA MELODÍA (sentido BSO→menú): si la BSO va a
       // sonar DE VERDAD, la música del menú se retira ella (v2.122 cubría
@@ -716,6 +724,33 @@ export class GameAudio {
     this.startHallMusic();
   }
 
+  setMusMutePartida(on) {
+    /* v3.11.3-AVT4 · fase 227 · CONMUTADOR DE MÚSICA EN PARTIDA (dueño):
+     * «pequeño conmutador de sonido para activar/desactivar la música
+     * durante una partida… el ámbito de influencia sólo afecta a la
+     * partida, una vez se sale de ella vuelve a su estado previo».
+     * Silencia AHORA los tres canales que pueden sonar en partida (pista
+     * del salón, música del menú y BSO del campeonato) y al soltarlo los
+     * devuelve si su wanted sigue vivo — las guardias de los start* ya
+     * bloquean cualquier renacimiento mientras el mute dure. SIN
+     * persistencia: no toca musicOn ni hallMute; cada partida arranca
+     * con él apagado (c12 lo libera al cerrar la cartela del fin). */
+    const v = !!on;
+    if (v === this.musMutePartida) return;
+    this.musMutePartida = v;
+    try {
+      if (v) {
+        this.stopHallMusic();
+        this.stopMusic();
+        this.stopArcadeMusic();
+      } else {
+        if (this.hallWanted) this.startHallMusic();
+        if (this.musicWanted && this.musicOn) this.startMusic();
+        if (this.arcWanted && !this.arcMute) this.startArcadeMusic();
+      }
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+
   /** Descarga y decodifica la pista del salón (UNA vez por URL: la caché
    *  evita re-descargas al alternar salones — patrón _loadMusic v2.31).
    *  v3.6.142 · FASE 144 · LRU REAL con tope 3: cada AudioBuffer son PCM
@@ -772,7 +807,8 @@ export class GameAudio {
     try {
       this.kick();
       if (!this.ctx || !this.master || !this.hallWanted ||
-          (this.hallMute && !this._hallSinMute)) return;
+          (this.hallMute && !this._hallSinMute) ||
+          this.musMutePartida) return;   // fase 227: mute en partida
       if (this.hallPlaying) return;
       // INVARIANTE UNA MELODÍA (sentido SALÓN→menú): la pista del salón
       // manda — la del menú se retira ELLA (mismo patrón BSO v2.124).

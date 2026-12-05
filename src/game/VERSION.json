@@ -1,10 +1,10 @@
 {
-  "version": "3.11.2-AVT4",
-  "fase": 226,
-  "faseNombre": "CONMUTADOR DEL AVATAR 3D en Ajustes-Visuales (peticion del dueño: «que si lo desactivamos solo veamos la raqueta y no todo el resto del cuerpo»): nueva fila av3d en la categoria VISUAL del mismo lenguaje que sus hermanas (medallon + check), persistente en ppxr_avatar3d_v1 (por defecto ACTIVO — el sistema sigue en pruebas y hoy se comporta igual), subtitulo vivo de la tarjeta Visuales con el estado, hint propio en ES/EN y mensaje de confirmacion — el corte real en _avatarTick con activoCuerpo: apagado oculta SOLO el cuerpo (el GLB skinned del rival y el procedural AVT1 de respaldo) y dejan intactas la pala-rival y la telemetria; el cycle verificad en navegador: fila renderizada (indice 5), click=off + localStorage 0, tick con glb visible=false y raqueta=true, segundo click=on y glb visible=true, captura de la pagina VISUALES con la fila 3D Avatar: On integrada sin desbordes",
+  "version": "3.11.3-AVT4",
+  "fase": 227,
+  "faseNombre": "CONMUTADOR DE MUSICA EN PARTIDA (peticion del dueño: «pequeño conmutador de sonido para activar/desactivar la musica durante una partida... colócalo en una esquina superior... el ambito de influencia solo afecta a la partida, una vez se sale de ella vuelve a su estado previo»): placita HUD hija de la CAMARA (esquina superior izquierda, ~7,5 cm a 0,85 m, depthTest OFF y renderOrder 999 — visible en VR y escritorio, ni pala ni mesa la tapan) con arte horneado 2 estados (medallón azul + altavoz con ondas / barra roja de silencio), visible SOLO en partida viva (mismas guardias que el avatar del rival: XR/online/2D, jamás hall, menú, entrenamiento, calibración, dobles ni prueba del champ) y el tick LIBERA el mute al dejar de ser partida («vuelve a su estado previo»; el fin:sig además lo suelta antes de la revancha contra la fuga misma-línea). MOTOR (audio_engine MOD90): setMusMutePartida(transitorio, SIN persistencia) silencia los 3 canales que pueden sonar en partida (pista del salón, música del menú y BSO del campeonato) y al soltar devuelve cada uno si su wanted sigue vivo; guardia musMutePartida en startMusic/startHallMusic/startArcadeMusic bloquea cualquier renacimiento mientras dure. CLIC: VR = rayo del mando (raycaster propio, patrón del icono de la pared — el gatillo SÓLO conmuta si apunta a la placita; el saque y el resto siguen su curso) · escritorio = pointerdown en el lienzo con proyección (clic lejos no conmuta). i18n msg_muspartida ES/EN · verificado en navegador (origen limpio tras depurar el caché del SW): ciclo mute/restore completo, guard anti-renacimiento, clic sintético conmuta y el lejano no, rayo VR end-to-end (pulso=true→conmutado), captura visual de la placa · batería: física 12/0 · c05 17/0 · MJ1 PASS · fin7 PASS",
   "sdk": "1.6.0",
   "fecha": "2026-12-05",
-  "hub": "v3112-avt4",
+  "hub": "v3113-avt4",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2779586,
-  "golden": "96573be1652a071f3d332dfb1f80fee6cc1eb3853d3d500f3a2c2c16dbd275ed"
+  "tamano": 2788116,
+  "golden": "c0654e5867837e18537463705824b358b463b73fabde0b4c0aa111f99f76be18"
 }

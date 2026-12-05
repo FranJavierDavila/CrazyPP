@@ -34,8 +34,6 @@ function extract(text) {
   let m;
   while ((m = chain.exec(text)) !== null) {
     candidates.add("/" + m[1] + m[2]);
-    // variantes: el nombre puede llevar subcarpeta intermedia
-    candidates.add("/" + m[1] + "a/" + m[2]); // placeholder descartable, solo si 200
   }
   // 3) prefijo sin assets: salas dinámicas "assets/hall/" + sala + "/frente.jpg"
   const roomTpl = new RegExp(`["'](assets\\/[\\w.\\-]+\\/)["']\\s*\\+\\s*[\\w.$\\[\\]"']{1,40}\\s*\\+\\s*["']\\/?([\\w\\-]+)\\/([\\w\\-]+\\.(?:${EXTS}))["']`, "g");
@@ -43,6 +41,13 @@ function extract(text) {
   // 4) nombres de sala sueltos
   const reId = /["']([a-z0-9_]{3,24})["']/g;
   while ((m = reId.exec(text)) !== null) rooms.add(m[1]);
+  // 5) src/href de HTML (rutas relativas a la raíz)
+  const attr = new RegExp(`(?:src|href)\\s*=\\s*["']([^"']+\\.(?:${EXTS}))`, "g");
+  while ((m = attr.exec(text)) !== null) {
+    let p = m[1].split("?")[0];
+    if (/^https?:|^\/\//.test(p)) continue;
+    candidates.add("/" + p.replace(/^\//, ""));
+  }
 }
 
 const done = new Set();
@@ -76,7 +81,7 @@ for (const f of await listFiles(OUT)) {
 }
 
 // fuerza bruta de salas × plantillas estándar
-const hallFiles = ["frente.jpg","suelo.jpg","techo.jpg","derecha.jpg","izquierda.jpg","fondo.jpg","arade.mp3"];
+const hallFiles = ["frente.jpg","suelo.jpg","techo.jpg","derecha.jpg","izquierda.jpg","fondo.jpg"];
 for (const r of [...rooms]) {
   for (const f of hallFiles) candidates.add(`/assets/hall/${r}/${f}`);
   candidates.add(`/assets/hall/${r}/${r}.mp3`);
@@ -91,10 +96,6 @@ async function pool(paths, n = 10) {
     while (it.length) {
       const p = it.shift();
       if (done.has(p)) continue;
-      if (p.includes("/a/")) { // variante placeholder: validar sin guardar doble
-        if (await tryFetch(p, true)) continue;
-        continue;
-      }
       await tryFetch(p, true);
     }
   }));

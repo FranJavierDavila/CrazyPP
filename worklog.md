@@ -13894,3 +13894,16 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   tamaño refrescada por los +4,170 B legítimos del contrato global:
   2,804,141 → 2,808,311) · sello fase 232 (golden 60d64aa49fecad4a ·
   2,808,311 B).
+- FUSIÓN AL SINCRONIZAR (patrón fase 229): el otro linaje del dueño
+  subió en paralelo SHOP1-PORTE (v3.11.8-SHOP1 — la TIENDA FLOTANTE y
+  los reversos oscuros, fase 218 porteada) y ocupó el 3.11.8 — colisión
+  de versión y de sellos detectada al push. Resolución: merge de
+  origin/main (c12 AUTO-FUSIONADO: las placas r232 y las cartelas de la
+  tienda conviven), sellos re-sellados a 3.11.9-SYNC1 vía
+  bump_version.py (c00 · badge · hub · sw.js · VERSION.json · rebuild
+  2,824,601 B — golden 967cb19f48d79d2b) y probe_shop_r218 re-anclada
+  a la versión fusionada (43/43 PASS — la tienda vive). Batería
+  REPETIDA sobre el árbol fusionado: probe_sync_r231 32/32 ·
+  probe_shop_r218 PASS · fin_maquina/fin7/MJ1/xr_fake PASS · física
+  12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97 ok · qa 29/29
+  · rendi 12/12 (baseline de tamaño refrescada de nuevo: 2,824,601).

@@ -1176,9 +1176,12 @@ export const CONFIG_UI_TEMAS = {
           // gemelas _en idénticas por la convención r161): sustituye al
           // medallón pintado, que queda como fallback si el arte no llega.
           // r178 · el banner sube a h 84 (el tamaño de la concha).
+          // r205 · y ahora a h 128 (tamaño NATIVO del arte 300×128 —
+          // informe del dueño: «muy pequeño y casi no se lee»): +52 % de
+          // alto, el rótulo «Volver» gana de 25 a 38 px de fuente.
           // r179 · SIN PALAS DE IDIOMA aquí (dueño: «fuera de todas —
           // sólo quedan las dos banderitas en la cartela principal»).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver' },
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
           recurso: {
             // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
             // bastante más espacio, al menos el doble»): 830×415 →
@@ -1256,9 +1259,10 @@ export const CONFIG_UI_TEMAS = {
           unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
           // r170 · LOS 5 BLOQUES DE LA ESCALERA (arte del dueño en
           // Escalera/: Carrera_<id>_open/_close 2048×256, btn_play(+_on)
@@ -1300,10 +1304,76 @@ export const CONFIG_UI_TEMAS = {
             { id: 'trv3:semana', img: 'Entrena/btn_reto_semanal', x: 744, y: 1162, w: 600, h: 150,
               etiquetaKey: 'semana_t', tx: 150, f: 40 },
           ],
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
+        },
+        // r214 · fase 214 · CARTELA AJUSTES (petición del dueño tras la
+        // fase 213: «la cartela de ajustes no es esa que has puesto, coge
+        // la misma que la del apartado jugar, con el mismo botón de volver
+        // y su tamaño, y sobre esa colocas el arte de los botones»):
+        // EXACTAMENTE el mismo MONTAJE que la cartela Jugar — misma base
+        // de cristal (Main/fondo.png), mismo Volver (btn_volver/_on, d 128
+        // a 44/28) y encima el ARTE DE LOS BOTONES de ajustes.zip: sprite
+        // fondo.png (1234×942, 6 barras con su icono circular a la
+        // izquierda) troceado en 6 botones (Ajustes/btn_*, horneados por
+        // scripts/hornea_ajus_botones.py). Las barras llegan VACÍAS: el
+        // rótulo lo pinta T() (claves cat_* de la rejilla legada, es/en).
+        // El estado SELECCIONADO es la MÁSCARA DORADA del dueño
+        // (mascara.png sobre el disco del icono, hornada en el _on) — el
+        // hover/_on del pintador la muestra sólo en la fila apuntada.
+        // Geometría sobre la rodaja 1472 (el pintador la centra en la C
+        // ensanchada): barras 1240×150 a x 116, filas 170/380/590/800/
+        // 1010/1220 (período 210, la última cierra en 1370). Los ids son
+        // EXACTOS del despachador — cada categoría abre SU página legada.
+        Ajustes: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          tituloKey: 'opts_title',
+          botones: [
+            { id: 'page:optsJuego', img: 'Ajustes/btn_juego',
+              x: 116, y: 170, w: 1240, h: 150,
+              etiquetaKey: 'cat_juego', tx: 73, fFija: 50 },
+            { id: 'page:optsSala', img: 'Ajustes/btn_sala',
+              x: 116, y: 380, w: 1240, h: 150,
+              etiquetaKey: 'cat_sala', tx: 73, fFija: 50 },
+            { id: 'page:optsSonido', img: 'Ajustes/btn_sonido',
+              x: 116, y: 590, w: 1240, h: 150,
+              etiquetaKey: 'cat_sonido', tx: 73, fFija: 50 },
+            { id: 'page:optsVisual', img: 'Ajustes/btn_visual',
+              x: 116, y: 800, w: 1240, h: 150,
+              etiquetaKey: 'cat_visual', tx: 73, fFija: 50 },
+            { id: 'page:optsRendi', img: 'Ajustes/btn_rendi',
+              x: 116, y: 1010, w: 1240, h: 150,
+              etiquetaKey: 'cat_rendi', tx: 73, fFija: 50 },
+            { id: 'page:optsPala', img: 'Ajustes/btn_pala',
+              x: 116, y: 1220, w: 1240, h: 150,
+              etiquetaKey: 'cat_pala', tx: 73, fFija: 50 },
+          ],
+          // mismo Volver de SIEMPRE, mismo tamaño que Jugar (r205: d 128,
+          // nativo del arte 300×128) → la Cartela Principal (page:main).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
+        },
+        // fase 218 · CARTELA TIENDA (encargo del dueño): el MISMO MONTAJE
+        // que la cartela Jugar/Ajustes — misma base de cristal
+        // (Main/fondo.png) y mismo Volver de SIEMPRE (btn_volver/_on,
+        // d 128 a 44/28) — pero VACÍA de contenidos POR AHORA: «en este
+        // momento será una cartela vacía solo con el botón de volver en su
+        // esquina superior izquierda»; los contenidos de la tienda se
+        // diseñan en una fase posterior. Se abre desde la cartela SHOP
+        // flotante (panela L, page:tienda) y al abrirse TODAS las cartelas
+        // presentes desaparecen (main + shop + promos: la shop sólo se
+        // pinta en la página main y las mallas promo viven sólo en la
+        // cartela Main — _shopTick las apaga). El Volver (page:main) borra
+        // la cartela de tienda y restaura la Main con shop y su promo.
+        Tienda: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
         },
       },
     },
@@ -1346,6 +1416,8 @@ export const CONFIG_SECCIONES = {
     carrera: ['C'], carreradiv: ['C'],
     // r194 · RETO DEL DÍA: página propia (todo en la C)
     desafio: ['C'],
+    // fase 218 · TIENDA: cartela vacía con el Volver de SIEMPRE (la C)
+    tienda: ['C'],
     // r158 · JUGAR: su rejilla declara columnas ['C','R'] — sin esta entrada
     // la página montaba SÓLO la panela C y las tarjetas de la columna R
     // (SUPERVIVENCIA «survgo» y el tutorial «tut:go») pintaban fuera del
@@ -1612,7 +1684,8 @@ export const CONFIG_TORNEOS = {
   caminos: { locura: 5, magia: 5, oeste: 5, estacion_orbital: 5, halloween: 5 },
   etapasPorDefecto: 5,
   portada: 'locura',
-  candados: ['estacion_orbital'],
+  // fase 210: «Mi amigo Zombi» nace BLOQUEADO (petición del dueño)
+  candados: ['estacion_orbital', 'halloween'],
   circuito: {
     niveles: [
       { min: 0, k: 'lvl0' }, { min: 150, k: 'lvl1' }, { min: 400, k: 'lvl2' },
@@ -1936,26 +2009,34 @@ export const FIN1_TUNE = {
   // y fichas RIVAL (mitad lejana) / TÚ (mitad propia) junto a la mesa
   cartAF: 0.7025,             // aspecto ancho/alto de la tarjeta (1686/2400)
   cartR: 34,                  // radio de esquina
-  filaAF: 0.1495,             // diámetro del icono circular / ancho tarjeta
+  // FASE 217 · FIN7 «LA CARTELA RESPIRA» (informe del dueño: «muy comprimida
+  // y apelotonada, debe ser más grande y los textos respirar»): TODAS las
+  // fuentes pasan a FRACCIÓN del ancho de tarjeta (antes px fijos — se
+  // veían enanas sobre el banner), las filas ganan paso (los iconos se
+  // SOLAPABAN: paso 0.1376 < diámetro 0.1495) y la fila baja bajo la pala
+  // volver (antes la 1.ª fila se metía bajo la esquina de la pala).
+  filaAF: 0.126,              // diámetro del icono circular / ancho tarjeta
   filaXF: 0.0492,             // margen izq del icono / ancho tarjeta
   filaWF: 0.8285,             // ancho del cuerpo de fila / ancho tarjeta
-  filaPasoF: 0.1376,          // paso vertical entre filas / ancho tarjeta
-  filaY0F: 0.0553,            // top de la 1.ª fila / alto tarjeta
-  fTit: 0.0355,               // fuente del título (34.5 → 40 visibles)
-  fLab: 25,                   // fuente de la etiqueta (25 → 29 visibles)
-  fVal: 30,                   // fuente del valor (30 → 34.8 visibles)
-  zonasYF: 0.5542,            // top de la píldora «Zonas» / alto tarjeta
-  zonasHF: 0.0477,            // alto de la píldora / alto tarjeta
+  filaPasoF: 0.152,           // paso vertical entre filas (hueco real ≥ 26 px)
+  filaY0F: 0.098,             // top de la 1.ª fila / alto tarjeta (bajo la pala)
+  fTit: 0.040,                // fuente del título / ancho tarjeta
+  fLabF: 0.032,               // fuente de la etiqueta / ancho tarjeta
+  fValF: 0.040,               // fuente del valor / ancho tarjeta
+  zonasHuecoF: 0.022,         // hueco filas → píldora «Zonas» / ancho tarjeta
+  zonasHF: 0.049,             // alto de la píldora / alto tarjeta
   zonasXF: 0.0563,            // margen izq de la píldora / ancho tarjeta
   zonasWF: 0.8867,            // ancho de la píldora / ancho tarjeta
   mesaXF: 0.5071,             // margen izq de la mesa / ancho tarjeta
-  mesaWF: 0.3203,             // ancho de la mesa / ancho tarjeta
-  mesaAF: 0.612,              // aspecto ancho/alto de la mesa (540/880)
+  mesaWF: 0.315,              // ancho MÁXIMO de la mesa / ancho tarjeta
+  mesaAF: 0.72,               // aspecto ancho/alto de la mesa (algo más plana)
   fichaRF: 0.0801,            // radio del anillo de la ficha / ancho tarjeta
   fichaXF: 0.1186,            // centro del anillo / ancho tarjeta
   fichaNombreXF: 0.264,       // arranque del nombre / ancho tarjeta
-  fichaNombreF: 0.0247,       // fuente del nombre (24 → 28 visibles)
-  heatRad: 30,                // radio del grano de calor (px)
+  fichaNombreF: 0.028,        // fuente del nombre / ancho tarjeta
+  heatRadF: 0.062,            // radio del grano / ANCHO de la mesa (antes 30 px
+                              // fijos: en la mesa pequeña del banner eran un 13 %
+                              // del ancho — «puntos demasiado grandes», dueño)
   heatMax: 600,               // tope de impactos almacenados por partido
   // colores de la cartela (misma voz que las placas del Vestíbulo)
   cartFondo: 'rgba(6,16,38,0.965)',

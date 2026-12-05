@@ -1,10 +1,10 @@
 {
-  "version": "3.10.2-FIN2",
-  "fase": 204,
-  "faseNombre": "FIN2 · fin de partida según los mockups del dueño (portado al linaje AVT4): cuadrado centrado (copa+bandas+botones agrupados de frente, Siguiente Juego naranja), banda grande con banderas+nombres+marcador blanco, cartela de estadísticas a página completa (tarjeta vertical, 5 franjas, mesa grande con fichas RIVAL/TÚ anillo·nombre·bandera), fuentes del fin en la pila Outfit del MOD90",
+  "version": "3.10.17-SHOP1",
+  "fase": 218,
+  "faseNombre": "SHOP1: cartela shop flotante al lado de Main (promos promo_* con flotacion + halo destello 10s + rotacion) + cartela TIENDA vacia con volver + reversos de campeonatos con tinta oscura sobre papel claro",
   "sdk": "1.6.0",
-  "fecha": "2026-12-03",
-  "hub": "v3102-fin2",
+  "fecha": "2026-12-05",
+  "hub": "v31017-shop1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 3
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2625968,
-  "golden": "0bc3d49417f05a1b8d5638776d01d6c21069c543fb1c604f75ac7db75329b069"
+  "tamano": 2735395,
+  "golden": "6162f59842da4f3083b8658af723aca3ee8c575d9ae3f1b23298a2a66c6ddbd3"
 }

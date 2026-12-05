@@ -2419,6 +2419,35 @@ function arteImagen(tipo, id) {
           }
         }
       } catch (e) { /* el arte nunca rompe */ }
+    } else if (tipo === 'avatar') {   // AVT4 · busto MEDIDO del arte (8
+      try {                           // rayos, mediana) / semilado — junto
+        const lado = im.naturalWidth || 512;   // al hueco del marco, ancla
+        const mc = document.createElement('canvas');   // el encaje al
+        mc.width = lado; mc.height = lado;             // círculo del arte
+        const mx = mc.getContext('2d', { willReadFrequently: true });
+        if (mx) {
+          mx.drawImage(im, 0, 0, lado, lado);
+          const dat = mx.getImageData(0, 0, lado, lado).data;
+          const rads = [];   // AVT4b · la medalla del avatar es un DISCO
+          for (const rayo of [[1, 0], [0, 1], [-1, 0],   // relleno (alfa
+            [0, -1], [0.71, 0.71], [-0.71, 0.71],        // 255 en el centro):
+            [0.71, -0.71], [-0.71, -0.71]]) {            // el radio útil es
+            let ultimo = 0;   // la ÚLTIMA opacidad de cada rayo — la 1ª
+            for (let rr = 2; rr < lado / 2; rr++) {   // siempre pega en el
+              const x = ((lado / 2) + rayo[0] * rr) | 0;   // centro del disco
+              const y = ((lado / 2) + rayo[1] * rr) | 0;   // y daba busto
+              if (dat[(y * lado + x) * 4 + 3] > 40) ultimo = rr;   // ~0.008
+            }   // → radio gigante → rectángulo tapándolo todo (AVT4b)
+            if (ultimo) rads.push(ultimo);
+          }
+          rads.sort((a, b) => a - b);
+          if (rads.length) im.__busto = rads[rads.length >> 1] / (lado / 2);
+          if (im.__busto) {   // gancho QA (probe AVT4 · ancla al círculo)
+            window.__PP_BUSTOS = window.__PP_BUSTOS || {};
+            window.__PP_BUSTOS[def.id] = im.__busto;
+          }
+        }
+      } catch (e) { /* el arte nunca rompe */ }
     }
     try {   // r174 · repintado inmediato del menú/perfil si está abierto
       const g = window.__PP_GAME;
@@ -2563,6 +2592,36 @@ export function sbRadioAvatarEnMarco(marcoId, r) {
   const im = arteImagen('marco', marcoId);
   if (im && im.__hueco) return r * im.__hueco * 1.03 * 0.99;
   return r;
+}
+
+/** AVT4 · LA REFERENCIA FIJA DEL DUEÑO: el círculo de neón DIBUJADO en el
+ *  arte del marcador, medido con precisión de píxel
+ *  (scripts/mide_circulos_marcador.py: 1440/1440 rayos con trazo en
+ *  r 113-114 → pico del anillo 113,5 sobre el canvas 2048×512). Ambas
+ *  piezas se escalan desde esa MISMA referencia: el marco para que su
+ *  PERÍMETRO INTERIOR (hueco medido __hueco) caiga EXACTO en el círculo
+ *  y el avatar para que su busto (medido __busto) lo llene — colocación
+ *  idéntica siempre, con cualquier marco y cualquier avatar. */
+export const R_CIRCULO_ARTE = 113.5;
+
+/** AVT4 · radio `r` para sbDibujaMarco de modo que el hueco interior del
+ *  anillo (1.03·r · __hueco) caiga sobre el círculo de referencia R. Sin
+ *  arte, el anillo procedural abraza justo r (hueco ≈ r). */
+export function sbRadioMarcoEnCirculo(marcoId, R) {
+  const im = arteImagen('marco', marcoId);
+  const r = im && im.__hueco ? R / (1.03 * im.__hueco) : R;
+  return Math.min(Math.max(r, R * 0.7), R * 1.6);   // AVT4b · cota sana
+}
+
+/** AVT4 · radio `r` para sbDibujaAvatar de modo que el busto dibujado
+ *  (1.28·r · __busto, recortado por el clip en r) termine EXACTO en el
+ *  círculo de referencia R. Calibración base 400/512: 1.28·0.78125 = 1. */
+export function sbRadioAvatarEnCirculo(avatarId, R) {
+  const im = arteImagen('avatar', avatarId);
+  const busto = (im && im.__busto) || 0.78125;
+  const k = 1.28 * busto;          // busto dibujado = k·r (clip en r)
+  const r = k <= 1 ? R / k : R;    // si el arte desborda, el clip manda
+  return Math.min(Math.max(r, R * 0.7), R * 1.6);   // AVT4b · cota sana
 }
 
 /** r174 · MARCO del dueño: el anillo mN.png (512×512, interior
@@ -2964,9 +3023,10 @@ export function createScoreboard() {
 
     /* r169 · MAQUETACIÓN FINA (revisión del dueño): el arte ACTUALIZADO
      * trae los huecos de avatar como CÍRCULOS de neón — medidos: azul
-     * (314,184) y rojo (1700,184), r≈115 (trazo interior ~110), así que
-     * busto+marco se ENCAJAN dentro: fitR reduce el radio según el
-     * espesor del marco para que ni anillo ni laurel se salgan. Los
+     * (314,184) y rojo (1700,184). AVT4 · REGLA DEL DUEÑO (referencia
+     * fija): el hueco del marco cae EXACTO sobre el círculo del arte
+     * (r 113,5 medido) y el busto lo LLENA — el anillo abraza el círculo
+     * por fuera (fitR de r169, retirado). Los
      * puntos se centran en el hueco libre anillo↔indicador de saque y
      * SUBEN (baseline 298) para no tocar la línea inferior (338); el
      * nombre+bandera viven DENTRO de su franja (y 80-146) sin cruzar
@@ -2974,22 +3034,14 @@ export function createScoreboard() {
      * arte (cy 224) y el mensaje centra su bloque en la banda (362-420).
      * Los circulitos del arte vuelven a su oficio: se rellenan de oro
      * cuando ese lado SACA. */
-    const fitR = (marcoId) => {
-      const m = marcoDe(marcoId);
-      const esp = (m && m.esp) || 5;
-      const crowned = m && (m.id === 'campeon' || m.id === 'olimpico');
-      const k = crowned ? (1 + esp / 40 * 1.9 + 1 / 24)
-        : (1 + esp / 40 * 1.05);
-      return Math.floor(106 / k);   // marco entero dentro del anillo del arte
-    };
     const lado = (izq, nombre, pais, avatar, marco, puntos) => {
       const cxA = izq ? 314 : 1700;   // centros de los anillos del arte
       const cyA = 184;
       const cxN = izq ? 566 : 1452;   // hueco libre anillo↔indicador
-      const rA = fitR(marco);
+      const rA = sbRadioMarcoEnCirculo(marco, R_CIRCULO_ARTE);
       if (avatar) {
-        sbDibujaAvatar(ctx, cxA, cyA, sbRadioAvatarEnMarco(marco, rA),
-          avatar);   // r175 · el busto encaja en el hueco del anillo
+        sbDibujaAvatar(ctx, cxA, cyA, sbRadioAvatarEnCirculo(avatar,
+          R_CIRCULO_ARTE), avatar);
         sbDibujaMarco(ctx, cxA, cyA, rA, marco);
       }
       ctx.fillStyle = '#f2f4f6';
@@ -3313,17 +3365,34 @@ export function createCalibPanel() {
 /* =====================================================================
  *  FANFARRIA DE FIN DE PARTIDO · cartel 3D flotante sobre la red con el
  *  ARTE OFICIAL del juego (v2.26: imágenes ¡HAS GANADO! / ¡HAS PERDIDO!;
- *  v2.27: versión por idioma — castellano e inglés incrustados en base64)
- *  + chip con el marcador final y la revancha. Lluvia de confeti 3D cuando
- *  se gana. Se muestra en todo el estado 'over'. Si la imagen aún no está
- *  decodificada (primer instante) se dibuja un panel de respaldo con el
- *  mismo texto; al cargar se repinta sola.
+ *  v2.27: versión por idioma — castellano e inglés incrustados en base64).
+ *  Lluvia de confeti 3D cuando se gana. Se muestra en todo el estado
+ *  'over'. Si la imagen aún no está decodificada (primer instante) se
+ *  dibuja un panel de respaldo con el mismo texto; al cargar se repinta
+ *  sola.
+ *
+ *  FASE 208 · FIN4 · EL BANNER ES EL PANEL (mockup del dueño sobre la
+ *  captura de la partida real): existían DOS avisos de fin a la vez — el
+ *  banner 3D (copa + chips de marcador/stats) y la página finpartido del
+ *  arco (3 cartelas negras, la central con marcador/monedas/botones).
+ *  El dueño manda UN SOLO sistema: fuera las 3 cartelas y fuera los chips
+ *  («esa información ya la tenemos, y más ampliada, a través del botón de
+ *  estadísticas»); los RECURSOS — monedas/XP y los 3 botones — viven SOBRE
+ *  este lienzo TRANSPARENTE, en la banda libre del cartel (y 660..1024
+ *  medida con alfa), acompañando al recorte. Tres modos:
+ *    'fanf'  · fanfarria pura: sólo el arte (draw)
+ *    'panel' · arte + píldoras de recompensa + 3 botones (drawPanel)
+ *    'stats' · la cartela de estadísticas del dueño pintada por c12
+ *              (_finCartela) SOBRE este lienzo (drawStats)
+ *  Los rects del modo activo viven en `rects` (coordenadas del lienzo
+ *  1024²) y el hover por mando en `hover` — el bucle de rayos de c12 los
+ *  consume (uv de la MALLA del banner) y finBannerClick despacha.
  * ===================================================================== */
 const POSTER_SRC = {
   es: { win: 'assets/externos/poster_es_win.webp', lose: 'assets/externos/poster_es_lose.webp' },
   en: { win: 'assets/externos/poster_en_win.webp', lose: 'assets/externos/poster_en_lose.webp' },
 };
-export function createFanfareBanner() {
+export function createFanfareBanner(g) {
   // v2.44: carteles CUADRADOS (1024x1024) — victoria/derrota (ES) y
   // victory/lost (EN), arte WebP con alfa incrustado por build
   const W = 1024, H = 1024;
@@ -3351,6 +3420,14 @@ export function createFanfareBanner() {
   // se usa el panel de respaldo dibujado en el canvas).
   const posters = {};
   let lastArgs = null;
+  const api = {
+    group, mesh, canvas,
+    mode: 'fanf',          // 'fanf' | 'panel' | 'stats'
+    datos: null,           // _finDatos del partido en pantalla
+    hover: [-1, -1],       // índice de rect apuntado POR MANDO
+    rects: [],             // rects del modo activo (lienzo 1024²)
+    draw, drawPanel, drawStats, repinta, langChanged,
+  };
   const ensurePoster = (lang, key) => {
     if (posters[key + ':' + lang] !== undefined) return;
     const url = (POSTER_SRC[lang] || POSTER_SRC.es)[key] || '';
@@ -3359,16 +3436,35 @@ export function createFanfareBanner() {
     const img = new Image();
     img.onload = () => {
       posters[key + ':' + lang] = img;
-      if (group.visible && lastArgs) draw(...lastArgs);   // repinta si está en pantalla
+      if (group.visible) repinta();           // repinta el modo activo
     };
     img.src = url;
   };
+  // FASE 210 · FIN6 · PRECARGA de los 4 carteles (2 idiomas × victoria/
+  // derrota — ~413 KB en total): el arte del resultado ya está decodificado
+  // cuando el partido termina y el panel abre CON LA COPA desde el primer
+  // fotograma. Informe del dueño: «tarda un poco en aparecer los botones y
+  // el resultado pero esto debería ser inmediato y salir al mismo tiempo»
+  // — antes el cartel iba por demanda y el PRIMER fin de la sesión pintaba
+  // el respaldo hasta que el WebP llegaba.
+  ensurePoster('es', 'win');
+  ensurePoster('es', 'lose');
+  ensurePoster('en', 'win');
+  ensurePoster('en', 'lose');
 
-  function draw(win, pScore, aScore, stats) {
-    lastArgs = [win, pScore, aScore, stats];
+  /** Cartel y rótulo comunes de los modos fin (fanf/panel): el arte o su
+   *  respaldo. FASE 208: SIN chips de marcador/stats — esa información ya
+   *  la tiene la cartela que abre ESTADÍSTICAS (petición del dueño).
+   *  FASE 217 · FIN7: aquí también se DESHACE el modo 'stats' — el lienzo
+   *  vuelve a 1024² y la malla a escala 1:1 (drawStats los agranda). */
+  function pintaCartel(win) {
     const lang = (typeof TLang === 'function') ? TLang() : 'es';
     const key = win ? 'win' : 'lose';
     ensurePoster(lang, key);
+    if (canvas.height !== H || mesh.scale.x !== 1) {
+      canvas.height = H;                    // redimensionar LIMPIA el lienzo
+      mesh.scale.set(1, 1, 1);              // el cartel cuadrado de siempre
+    }
     ctx.clearRect(0, 0, W, H);
     const img = posters[key + ':' + lang];
     if (img) {
@@ -3389,105 +3485,246 @@ export function createFanfareBanner() {
       ctx.font = '900 128px Outfit, system-ui, sans-serif';
       ctx.fillText(T(win ? 'fanf_win' : 'fanf_lose'), W / 2, H / 2 - 40);
       ctx.shadowBlur = 0;
-      ctx.fillStyle = '#f2f4f6';
-      ctx.font = '800 78px Outfit, system-ui, sans-serif';
-      ctx.fillText(`${pScore} - ${aScore}`, W / 2, H / 2 + 90);
     }
+  }
 
-    // chip inferior con el marcador final y la revancha (legible sobre el arte)
-    const txt = T('fanf_chip', { p: pScore, q: aScore });
-    ctx.font = '800 44px Outfit, system-ui, sans-serif';
-    const tw = ctx.measureText(txt).width;
-    const cw = tw + 56, ch = 72;
-    const cx = W / 2, cy = H - 58;
-    ctx.fillStyle = win ? 'rgba(12,20,34,0.82)' : 'rgba(8,10,16,0.82)';
-    ctx.strokeStyle = win ? 'rgba(255,211,92,0.9)' : 'rgba(255,107,91,0.9)';
-    ctx.lineWidth = 5;
-    roundRectPath(ctx, cx - cw / 2, cy - ch / 2, cw, ch, 36);
-    ctx.fill();
-    ctx.stroke();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(txt, cx, cy + 2);
-    ctx.textBaseline = 'alphabetic';
-
-    // r95 · ESTADÍSTICAS DEL DUELO (petición del dueño: «al final de cada
-    // duelo: velocidad máx. de bola, rally más largo, % precisión») — chip
-    // delgado ENCIMA del marcador, mismo lenguaje visual. Con guard: si no
-    // llegan stats (repintados viejos) no se pinta nada.
-    if (stats && (stats.vmax > 0 || stats.rally > 0 || stats.prec > 0)) {
-      const stTxt = T('fanf_stats', {
-        v: (Math.round((stats.vmax || 0) * 10) / 10).toFixed(1),
-        r: stats.rally || 0,
-        p: stats.prec || 0,
-      });
-      ctx.font = '700 34px Outfit, system-ui, sans-serif';
-      const sw = ctx.measureText(stTxt).width;
-      const scw = sw + 48, sch = 56;
-      const scy = cy - ch / 2 - 44;
-      ctx.fillStyle = 'rgba(8,12,20,0.72)';
-      ctx.strokeStyle = win ? 'rgba(232,180,90,0.75)' : 'rgba(150,165,180,0.55)';
-      ctx.lineWidth = 4;
-      roundRectPath(ctx, cx - scw / 2, scy - sch / 2, scw, sch, 28);
+  /** Botón de arte del dueño 512×128 (fEst/fMenu/fSig) + rótulo en la
+   *  ventana libre medida r187 — la MISMA voz de _mjArtBtn (c12) pintada
+   *  en el lienzo del banner. Devuelve el rect (o null si es plano). */
+  function pintaBotonArte(rects, id, x, y, w, h, txt, art, plano) {
+    // FASE 217 · FIN7 · EL HOVER VIVO (raíz del informe del dueño: «los
+    // botones al seleccionarlos no están cambiando de estado»): api.hover
+    // nacía [-1,-1] y nadie lo actualizaba — c12 llama drawPanel/drawStats
+    // SIN el argumento hover, así que el rayo apuntaba y el botón JAMÁS se
+    // encendía. Ahora el pintor lee _finHover del juego (hover POR MANDO
+    // del banner, actualizado en vivo por el bucle de rayos).
+    const hovF = (g && g._finHover) || api.hover;
+    const hovered = plano ? false : rects.length === hovF[0] ||
+      rects.length === hovF[1];
+    // FASE 217 · FIN7 · ESTADO PULSADO (misma voz que _mjArtBtn de c12):
+    // el id recién pulsado (g._btnPulsa) entra 4 % y ARDE con su arte _on —
+    // finBannerClick deja la huella y repinta el banner.
+    const tP = (id && g && g._btnPulsa) ? g._btnPulsa[id] : 0;
+    const pulsado = !plano && !!tP && (performance.now() - tP) < 260;
+    const encendido = hovered || pulsado;
+    const A = (g && g._icoArt) || {};
+    const im = A[encendido ? (art + 'On') : art] || A[art];
+    ctx.save();
+    if (im && im.complete && im.naturalWidth) {
+      const kP = pulsado ? 0.96 : 1;   // el botón ENTRA al pulsarlo
+      const dxP = (w - w * kP) / 2, dyP = (h - h * kP) / 2;
+      ctx.shadowColor = pulsado ? 'rgba(255,205,90,0.6)'
+        : hovered ? 'rgba(255,170,60,0.45)' : 'rgba(47,158,255,0.35)';
+      ctx.shadowBlur = pulsado ? 30 : hovered ? 24 : 12;
+      ctx.drawImage(im, x + dxP, y + dyP, w * kP, h * kP);
+    } else {
+      roundRectPath(ctx, x, y, w, h, Math.min(24, h / 2));
+      ctx.fillStyle = pulsado ? 'rgba(255,190,80,0.92)'
+        : hovered ? 'rgba(255,150,40,0.85)' : 'rgba(23,78,130,0.85)';
       ctx.fill();
-      ctx.stroke();
+    }
+    ctx.restore();
+    if (txt) {
+      // r187 · rótulo en la VENTANA LIBRE MEDIDA del arte 512×128 (icono
+      // hasta x≈0.29 · barra interior hasta x≈0.89), mapeada por el
+      // estirado real; autoajuste con suelo 15 y sangre a cada lado.
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#e9edf2';
-      ctx.fillText(stTxt, cx, scy + 1);
+      const zI = 0.29, zF = 0.89;
+      const xI = x + w * zI, xF = x + w * zF;
+      const sangre = Math.max(8, (xF - xI) * 0.08);
+      const maxw = (xF - xI) - 2 * sangre;
+      let f = Math.round(h * 0.30);
+      ctx.font = `800 ${f}px Outfit, system-ui, sans-serif`;
+      while (f > 15 && ctx.measureText(txt).width > maxw) {
+        f -= 2;
+        ctx.font = `800 ${f}px Outfit, system-ui, sans-serif`;
+      }
+      if (hovered) { ctx.shadowColor = 'rgba(8,12,24,0.9)'; ctx.shadowBlur = 6; }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(txt, (xI + xF) / 2, y + h / 2 + 1);
+      ctx.shadowBlur = 0;
+      ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
+    }
+    if (id && !plano) {
+      rects.push({ x: x - 5, y: y - 3, w: w + 10, h: h + 6, id });
+    }
+  }
 
-      // r97 · MAPA DE CALOR DEL PARTIDO (petición del dueño: «zonas donde
-      // pierdes puntos»): mini-mesa 3×3 a la izquierda del chip de
-      // estadísticas — cada celda se enciende ROJO según los puntos
-      // perdidos en esa zona (corta/media/fondo × izq/centro/der). Con
-      // guard: sólo con ≥3 puntos perdidos (menos no dice nada).
-      if (stats.heat && stats.heat.g) {
-        const hg = stats.heat.g;
-        let tot = 0; for (let i = 0; i < 9; i++) tot += hg[i] | 0;
-        if (tot >= 3) {
-          let maxC = 1; for (let i = 0; i < 9; i++) maxC = Math.max(maxC, hg[i] | 0);
-          const gx = cx - scw / 2 - 88, gy = scy - 26;
-          ctx.fillStyle = 'rgba(8,12,20,0.72)';
-          ctx.strokeStyle = win ? 'rgba(232,180,90,0.55)' : 'rgba(150,165,180,0.45)';
-          ctx.lineWidth = 3;
-          roundRectPath(ctx, gx, gy, 76, 56, 12);
-          ctx.fill();
-          ctx.stroke();
-          for (let r = 0; r < 3; r++) {
-            for (let cI = 0; cI < 3; cI++) {
-              const v = hg[r * 3 + cI] | 0;
-              const alfa = v > 0 ? (0.18 + 0.72 * (v / maxC)) : 0.05;
-              ctx.fillStyle = v > 0
-                ? 'rgba(255,82,70,' + alfa.toFixed(2) + ')'
-                : 'rgba(255,255,255,0.05)';
-              ctx.fillRect(gx + 6 + cI * 22, gy + 6 + r * 16, 20, 14);
-            }
-          }
-          // red (línea superior) + etiqueta corta
-          ctx.fillStyle = 'rgba(255,255,255,0.55)';
-          ctx.fillRect(gx + 4, gy + 3, 68, 2);
-          ctx.font = '600 13px Outfit, system-ui, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#93a3b5';
-          ctx.fillText(T('heat_t'), gx + 38, gy + 68);
-          ctx.textBaseline = 'alphabetic';
-        }
+  /** FASE 208 · modo 'fanf': SOLO el arte (la fanfarria respira). */
+  function draw(win, pScore, aScore, stats) {
+    lastArgs = [win, pScore, aScore, stats];
+    api.mode = 'fanf';
+    api.datos = null;
+    api.rects = [];
+    pintaCartel(win);
+    tex.needsUpdate = true;
+  }
+
+  /** FASE 208 · modo 'panel': EL PANEL DEL FIN SOBRE EL RECORTE — arte +
+   *  píldoras de recompensa (monedas · XP) + los 3 botones del dueño, todo
+   *  TRANSPARENTE (sin cartela alguna: se recorta con su alfa sobre la
+   *  sala). mockup MOCKUP_PANEL_PARTIDA.png sin la banda de marcador (esa
+   *  información vive en la cartela de ESTADÍSTICAS). */
+  function drawPanel(datos, hover) {
+    if (hover) api.hover = hover;
+    api.mode = 'panel';
+    api.datos = datos || null;
+    api.rects = [];
+    lastArgs = null;
+    const d = datos || {};
+    pintaCartel(!!d.win);
+    if (!datos) { tex.needsUpdate = true; return; }
+    // ── RECURSOS · píldoras de recompensa: [ico monedas] +N · [ico XP] +N XP
+    const A = (g && g._icoArt) || {};
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 38px Outfit, system-ui, sans-serif';
+    const items = [
+      { ico: A.monedas, txt: `+${d.mon | 0}` },
+      { ico: A.xp, txt: `+${d.xp | 0} XP` },
+    ];
+    const hP = 78, gap = 24, pad = 26, icoS = 54;
+    let totW = -gap;
+    const meds = items.map((it) => {
+      const tw = ctx.measureText(it.txt).width;
+      const w = pad + icoS + 14 + tw + pad;
+      totW += w + gap;
+      return { it, tw, w };
+    });
+    let px = (W - totW) / 2;
+    const py = 702;
+    for (const m of meds) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 14;
+      ctx.fillStyle = 'rgba(12,20,38,0.66)';
+      roundRectPath(ctx, px, py, m.w, hP, hP / 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(232,180,90,0.9)';
+      ctx.lineWidth = 4;
+      roundRectPath(ctx, px, py, m.w, hP, hP / 2);
+      ctx.stroke();
+      if (m.it.ico && m.it.ico.complete && m.it.ico.naturalWidth) {
+        ctx.drawImage(m.it.ico, px + pad, py + (hP - icoS) / 2, icoS, icoS);
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(m.it.txt, px + pad + icoS + 14, py + hP / 2 + 2);
+      px += m.w + gap;
+    }
+    // ── RECURSOS · los 3 botones del dueño (fila única baja, mockup):
+    // Estadísticas · Volver Menú · Siguiente Juego (naranja). El invitado
+    // ve el suyo decorativo («esperando al anfitrión»).
+    const yB = 818, hB = 92, wB = 324, junta = 16;
+    const x0 = (W - (3 * wB + 2 * junta)) / 2;
+    // FASE 217 · FIN7 · CARTELA OSCURA bajo los botones (petición del dueño:
+    // «una pequeña cartela oscura solo en esa zona»): el arte llega con la
+    // franja de botones TRANSPARENTE (alfa 0 — medido) y los botones flotan
+    // sobre la sala. Tira navy redondeada SOLO detrás de la fila, la misma
+    // voz de las bandas del arte — victoria y derrota.
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = 'rgba(8,18,42,0.93)';
+    roundRectPath(ctx, 6, yB - 36, W - 12, hB + 66, 30);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(73,144,232,0.42)';
+    ctx.lineWidth = 3;
+    roundRectPath(ctx, 6, yB - 36, W - 12, hB + 66, 30);
+    ctx.stroke();
+    const orden = [
+      ['fin:est', T('fin_btn_est'), 'fEst'],
+      ['fin:menu', T('fin_btn_menu'), 'fMenu'],
+      ['fin:sig', T('fin_btn_sig'), 'fSig'],
+    ];
+    for (let i = 0; i < 3; i++) {
+      const [id, txt, art] = orden[i];
+      const xB = x0 + i * (wB + junta);
+      if (id === 'fin:sig' && d.guest) {
+        // autoridad del anfitrión (NETAAA T1): la revancha la dicta él —
+        // SIN rect (decorativo) mientras se espera el mstart
+        pintaBotonArte(api.rects, null, xB, yB, wB, hB, T('fin_espera'),
+          art, true);
+      } else {
+        pintaBotonArte(api.rects, id, xB, yB, wB, hB, txt, art);
       }
     }
-
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
     tex.needsUpdate = true;
+  }
+
+  /** FASE 208 · modo 'stats': la CARTELA DE ESTADÍSTICAS del dueño
+   *  (mockup estadisticas.png) pintada por c12 (_finCartela) SOBRE ESTE
+   *  lienzo — mismo diseño que aprobó el dueño, sin arco ni cartelas
+   *  negras: una tarjeta flotante que se cierra con la pala roja.
+   *  FASE 217 · FIN7 (dueño: «muy comprimida, debe ser más grande»): la
+   *  tarjeta pasa a PÁGINA COMPLETA — el lienzo toma el ASPECTO de la
+   *  tarjeta (0.7025 → 1024×1458) y la malla se escala (≈0.93×1.33: panel
+   *  de 1.10×1.56 m frente al cuadrado 1.18 m). La cartela GANA un 45 % de
+   *  ancho útil y sus fuentes — fracción del ancho — crecen con ella.
+   *  pintaCartel deshace lienzo y escala al volver a 'fanf'/'panel'. */
+  function drawStats(datos, hover) {
+    if (hover) api.hover = hover;
+    api.mode = 'stats';
+    api.datos = datos || null;
+    api.rects = [];
+    lastArgs = null;
+    const aC = 0.7025;                       // el aspecto de la tarjeta
+    if (canvas.height !== Math.round(canvas.width / aC)) {
+      canvas.height = Math.round(canvas.width / aC);   // 1024 → 1458
+      mesh.scale.set(0.932, 1.326, 1);       // malla más alta, algo más estrecha
+    }
+    const wV = canvas.width, hV = canvas.height;
+    ctx.clearRect(0, 0, wV, hV);
+    if (datos && g && typeof g._finCartela === 'function') {
+      // el pintor del dueño vive en el juego: le presto ESTE contexto y le
+      // presto el hover del banner (la pala volver responde al apuntado);
+      // FASE 217 · FIN7: el hover prestado es el VIVO (_finHover por mando,
+      // no el api.hover fósil que moría en [-1,-1]);
+      // _menuMap null → rects en coordenadas de ESTE lienzo (VIVO)
+      const mm0 = g._menuMap, mh0 = g.menuHover;
+      g._menuMap = null;
+      g.menuHover = (g && g._finHover) || api.hover;
+      try {
+        g._finCartela(ctx, api.rects, { x: 0, w: wV }, hV);
+      } finally {
+        g._menuMap = mm0;
+        g.menuHover = mh0;
+      }
+    } else {
+      // respaldo: título de la cartela mientras los datos llegan
+      ctx.fillStyle = 'rgba(6,16,38,0.94)';
+      roundRectPath(ctx, Math.round(wV * 0.156), 8,
+        Math.round(wV * 0.688), hV - 16, 34);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(73,144,232,0.85)';
+      ctx.lineWidth = 3;
+      roundRectPath(ctx, Math.round(wV * 0.156), 8,
+        Math.round(wV * 0.688), hV - 16, 34);
+      ctx.stroke();
+    }
+    tex.needsUpdate = true;
+  }
+
+  /** Repinta el modo ACTIVO (llegada de arte, hover o idioma nuevo). */
+  function repinta() {
+    if (!group.visible) return;
+    if (api.mode === 'panel') drawPanel(api.datos);
+    else if (api.mode === 'stats') drawStats(api.datos);
+    else if (lastArgs) draw(...lastArgs);
   }
 
   // v2.27: al cambiar el idioma con el cartel en pantalla se repinta en el idioma nuevo
   function langChanged() {
-    if (group.visible && lastArgs) draw(...lastArgs);
+    if (group.visible) repinta();
   }
 
   // canvas expuesto SOLO lectura (diagnóstico/verificación headless)
-  return { group, draw, canvas, langChanged };
+  return api;
 }
 
 /** r115 · RETIRO DEL DUEÑO: el cartel de la REPETICIÓN del mejor

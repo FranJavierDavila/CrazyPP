@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.7-VOZ1, fase 231 · VOZ1: CONMUTADOR DE LA VOZ DEL MEGAFONO EN LA PARED DE ATRAS, GEMELA DE LA PLACA DE LA MUSICA; sello actualizado
-# por bump_version.py desde 3.11.6-MUS2)
-893ead706fd6634dfe694fe422d9e8958ef6358292598cfa4e4648f8f689af26
+# SHA256 del game.html que produjo esta división (3.11.8-SYNC1, fase 232 · SYNC1 · las dos placas son ajustes globales; sello actualizado
+# por bump_version.py desde 3.11.7-VOZ1)
+60d64aa49fecad4a2a6223d4256b28115f3e1f45f5998c1502c038270878ca53

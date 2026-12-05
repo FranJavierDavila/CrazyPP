@@ -9626,9 +9626,10 @@ export class PingPongGame {
       // fase 227 · el mute de la música muere CON la partida: la revancha
       // nace con el aire previo (el tick-libera cubre las salidas
       // asíncronas; aquí se evita la fuga misma-línea banner→partida).
-      // r231/VOZ1: el mute de la voz del megáfono, idéntico destino.
+      // r232/SYNC1: la voz ya NO lleva mute transitorio — la placa es el
+      // AJUSTE global (audio.voice) y no se libera al salir; sólo el
+      // silencio inmediato del aire (musMutePartida) muere con ella.
       this.audio.setMusMutePartida(false);
-      this.audio.setVozMutePartida(false);
       if (this.net.online) this.startOnlineMatch();
       else this.rules.startMatch(this.mode);
       this.resetToss();
@@ -12599,6 +12600,18 @@ export class PingPongGame {
    *    como el de la música. El HAZ del apuntado es ÚNICO y COMPARTIDO:
    *    el rayo elige la placa más cercana de las dos; gatillo y pointer-
    *    down conmutan la placa pisada (raycaster/elección por placa).
+   *  · r232/SYNC1 (corrección del dueño: «No están funcionando los
+   *    botones… deben estar sincronizados [con ajustes]… aquí se podrá
+   *    cambiar también de manera global»): LAS DOS PLACAS SON AJUSTES
+   *    GLOBALES, no mutes de partida — la de la VOZ es el MISMO conmutador
+   *    que Ajustes→Sonido→«Megáfono del marcador» (audio.voice,
+   *    ppxr_voz_v1) y la de la MÚSICA el MISMO que el icono de la pared
+   *    del salón (audio.hallMute, pp_hallmus). El estado lo TOMAN de
+   *    ajustes (arte inicial y tick), cambiar aquí CAMBIA el ajuste
+   *    (persistente, visible en ajustes y en el salón) y se sincronizan
+   *    en ambos sentidos. La música conserva el paro INMEDIATO del aire
+   *    en partida (setMusMutePartida) para que el clic se OIGA — se
+   *    libera al salir, como siempre; la preferencia global NO.
    *  ==================================================================== */
   _musPartidaCrea() {
     this._musPartida = { mesh: null, texOn: null, texOff: null, listo: false,
@@ -12636,10 +12649,15 @@ export class PingPongGame {
         if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
         return tex;
       };
+      // r232/SYNC1 · el estado por defecto LO TOMA DE AJUSTES: el arte
+      // inicial es el de la preferencia real (audio.hallMute).
+      const texMusOn = hornea(false);
+      const texMusOff = hornea(true);
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1),
         new THREE.MeshBasicMaterial({
-          map: hornea(false), transparent: true,
+          map: (this.audio && this.audio.hallMute) ? texMusOff : texMusOn,
+          transparent: true,
         }));
       // r230/MUS2 · FIJA EN LA PARED DE ATRÁS: coordenadas de MUNDO
       // (DIMS.roomBackZ 2,35 · roomHalfX 3,05 · roomHeight 2,85):
@@ -12651,8 +12669,8 @@ export class PingPongGame {
       mesh.visible = false;
       this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
       this._musPartida.mesh = mesh;
-      this._musPartida.texOn = mesh.material.map;
-      this._musPartida.texOff = hornea(true);
+      this._musPartida.texOn = texMusOn;
+      this._musPartida.texOff = texMusOff;
       this._musPartida.listo = true;
       // r230/MUS2 · EL HAZ DEL APUNTADO (petición del dueño): un cilindro
       // fino por mando — el MISMO lenguaje que el láser del menú (geometry
@@ -12735,19 +12753,31 @@ export class PingPongGame {
    *  (el megáfono del marcador: chime + locución de las cifras). HERMANA
    *  de la placa de la música en la misma pared trasera: x −1,84 (0,64 m
    *  al lado de la de la música, −1,20 — 20 cm de aire entre bordes),
-   *  mismo y 2,38 · z 2,28 · rotY π · 0,44 m. Arte horneado 2 estados
-   *  (medallón VERDE + megáfono con ondas / barra roja al mutear). SIN
-   *  haz propio: el haz del apuntado es el de la música, COMPARTIDO (el
-   *  rayo elige la placa más cercana). El mute es TRANSITORIO
-   *  (audio.setVozMutePartida, sin persistencia) y el tick lo libera al
-   *  salir, igual que el de la música. */
+   *  mismo y 2,38 · z 2,28 · rotY π · 0,44 m. SIN haz propio: el haz del
+   *  apuntado es el de la música, COMPARTIDO (el rayo elige la placa más
+   *  cercana).
+   *  r232/SYNC1 · ES EL AJUSTE GLOBAL (corrección del dueño): «debe actuar
+   *  sobre el sonido “Megáfono para la voz”… cambiarlo aquí tiene el
+   *  mismo efecto que cambiarlo en ajustes, de hecho deben estar
+   *  sincronizados… el icono mejor un dibujo que represente la voz de
+   *  una persona… dos estados, el normal y el muteado; el estado por
+   *  defecto lo toma de ajustes, pero aquí se podrá cambiar también de
+   *  manera global, ya que este sonido sólo afecta a las partidas»:
+   *  · ARTE: busto de persona (cabeza + hombros) con las ONDAS de su voz
+   *    saliendo de la boca — dos estados: normal (medallón VERDE + ondas
+   *    blancas) y MUTEADO (aire apagado + barra roja, como su hermana).
+   *  · ESTADO: audio.voice (ppxr_voz_v1) — el MISMO interruptor de
+   *    Ajustes→Sonido→«Megáfono del marcador»: arte inicial y tick lo
+   *    LEEN de ajustes y el clic ESCRIBE en él (setVoice — persistente y
+   *    global; el megáfono obedece al momento porque announce() consulta
+   *    audio.voice en su early-return). */
   _vozPartidaCrea() {
     this._vozPartida = { mesh: null, texOn: null, texOff: null,
       listo: false, _pto: null };
     if (typeof THREE === 'undefined') return;
     try {
-      // ARTE: medallón verde de la casa con MEGÁFONO (el del marcador);
-      // el mute con barra roja y aire apagado, como su hermana.
+      // ARTE r232: busto de PERSONA hablando (cabeza + hombros) y las ondas
+      // de su VOZ; el mute con aire apagado y barra roja, como su hermana.
       const hornea = (mute) => {
         const cv = document.createElement('canvas');
         cv.width = 128; cv.height = 128;
@@ -12759,15 +12789,18 @@ export class PingPongGame {
         c.strokeStyle = mute ? 'rgba(150,160,175,0.95)' : 'rgba(88,205,148,0.95)';
         c.stroke();
         c.fillStyle = '#ffffff';
-        c.beginPath();                 // megáfono: boca + bocina hacia la dcha
-        c.moveTo(38, 58); c.lineTo(44, 58);
-        c.lineTo(62, 44); c.lineTo(62, 84);
-        c.lineTo(44, 70); c.lineTo(38, 70);
+        c.beginPath();                 // cabeza de la persona
+        c.arc(50, 42, 14, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();                 // busto: hombros redondeados
+        c.moveTo(26, 92);
+        c.bezierCurveTo(28, 68, 38, 60, 50, 60);
+        c.bezierCurveTo(62, 60, 72, 68, 74, 92);
         c.closePath(); c.fill();
         if (!mute) {
-          c.strokeStyle = '#ffffff'; c.lineWidth = 6;
-          c.beginPath(); c.arc(66, 64, 10, -0.75, 0.75); c.stroke();
-          c.beginPath(); c.arc(66, 64, 19, -0.7, 0.7); c.stroke();
+          c.strokeStyle = '#ffffff'; c.lineWidth = 5;   // VOZ: ondas
+          c.beginPath(); c.arc(71, 44, 9, -0.85, 0.85); c.stroke();
+          c.beginPath(); c.arc(71, 44, 17, -0.8, 0.8); c.stroke();
         } else {
           c.strokeStyle = '#ff5a4a'; c.lineWidth = 9;
           c.beginPath(); c.moveTo(30, 30); c.lineTo(98, 98); c.stroke();
@@ -12776,10 +12809,15 @@ export class PingPongGame {
         if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
         return tex;
       };
+      // r232/SYNC1 · el estado por defecto LO TOMA DE AJUSTES: el arte
+      // inicial es el de la preferencia real (audio.voice).
+      const texVozOn = hornea(false);
+      const texVozOff = hornea(true);
       const mesh = new THREE.Mesh(
         new THREE.PlaneGeometry(1, 1),
         new THREE.MeshBasicMaterial({
-          map: hornea(false), transparent: true,
+          map: (this.audio && this.audio.voice) ? texVozOn : texVozOff,
+          transparent: true,
         }));
       mesh.scale.set(0.44, 0.44, 1);
       mesh.position.set(-1.84, 2.38, 2.28);   // al lado de la de la música
@@ -12787,18 +12825,24 @@ export class PingPongGame {
       mesh.visible = false;
       this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
       this._vozPartida.mesh = mesh;
-      this._vozPartida.texOn = mesh.material.map;
-      this._vozPartida.texOff = hornea(true);
+      this._vozPartida.texOn = texVozOn;
+      this._vozPartida.texOff = texVozOff;
       this._vozPartida.listo = true;
     } catch { /* el HUD nunca rompe el juego */ }
   }
 
   /** TICK del conmutador (por frame, junto al avatar): visible SÓLO en
-   *  partida viva; al dejar de serlo LIBERA los mutes (música r227 y voz
-   *  r231) — el aire vuelve al estado previo en cuanto se sale de la
-   *  partida. Y r230: el HAZ DEL APUNTADO por mando (el rayo selector
-   *  que nace en la pala y llega a la placa cuando el jugador la busca —
-   *  r231: a CUALQUIERA de las dos placas, la más cercana). */
+   *  partida viva; al dejar de serlo LIBERA el silencio inmediato del
+   *  aire (musMutePartida, r227 — «vuelve a su estado previo»); las
+   *  preferencias GLOBALES (audio.voice · audio.hallMute, r232) NO se
+   *  tocan — son ajustes, no mutes de partida.
+   *  r232/SYNC1 · LOS ICONOS SE SINCRONIZAN CON AJUSTES cada frame (swap
+   *  sólo en el cambio — cero coste): cambies la voz o la música donde
+   *  las cambies (placa, menú de ajustes, icono del salón), la placa
+   *  muestra SIEMPRE el estado real.
+   *  Y r230: el HAZ DEL APUNTADO por mando (el rayo selector que nace en
+   *  la pala y llega a la placa cuando el jugador la busca — r231: a
+   *  CUALQUIERA de las dos placas, la más cercana). */
   _musPartidaTick() {
     const mp = this._musPartida;
     const vp = this._vozPartida;
@@ -12811,13 +12855,27 @@ export class PingPongGame {
       !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
     if (mpOk) mp.mesh.visible = viva;
     if (vpOk) vp.mesh.visible = viva;   // r231: la gemela, misma guardia
-    if (!viva && this.audio) {
-      if (this.audio.musMutePartida) {
-        this.audio.setMusMutePartida(false);   // «vuelve a su estado previo»
+    // r232/SYNC1 · ARTE = AJUSTE: la música pinta el estado del salón
+    // (audio.hallMute — el MISMO del icono de la pared) y la voz el del
+    // megáfono (audio.voice — el MISMO de Ajustes→Sonido).
+    if (mpOk && mp.texOn && mp.mesh) {
+      const quieroMus = (this.audio && this.audio.hallMute)
+        ? mp.texOff : mp.texOn;
+      if (mp.mesh.material.map !== quieroMus) {
+        mp.mesh.material.map = quieroMus;
+        mp.mesh.material.needsUpdate = true;
       }
-      if (this.audio.vozMutePartida) {
-        this.audio.setVozMutePartida(false);   // r231: la voz, igual
+    }
+    if (vpOk && vp.texOn && vp.mesh) {
+      const quieroVoz = (this.audio && this.audio.voice)
+        ? vp.texOn : vp.texOff;
+      if (vp.mesh.material.map !== quieroVoz) {
+        vp.mesh.material.map = quieroVoz;
+        vp.mesh.material.needsUpdate = true;
       }
+    }
+    if (!viva && this.audio && this.audio.musMutePartida) {
+      this.audio.setMusMutePartida(false);   // r227: «vuelve a su estado previo»
     }
     // r230/MUS2 · RAYO SELECTOR: sólo en partida viva y SIN menú ni panel
     // del fin (esos traen el láser de la casa — nada de dobles haces).
@@ -12938,16 +12996,23 @@ export class PingPongGame {
     return { d: t, exacto, placa: mejor.p };
   }
 
-  /** CONMUTA el mute de la música en partida (motor c03) + arte + mensaje. */
+  /** CONMUTA la MÚSICA: r232/SYNC1 — es el AJUSTE GLOBAL del salón (el
+   *  MISMO del icono de la pared frontal, audio.hallMute/pp_hallmus:
+   *  persistente y visible en el salón) MÁS el paro inmediato del aire
+   *  en partida (setMusMutePartida, r227 — se OYE al instante y se libera
+   *  al salir; la preferencia global NO se libera). Arte + mensaje
+   *  msg_hallmus (el mismo del icono de la pared: mismo conmutador). */
   _musPartidaConmuta() {
-    const nuevo = !(this.audio && this.audio.musMutePartida);
-    this.audio.setMusMutePartida(nuevo);
+    if (!this.audio) return;
+    const nuevo = !this.audio.hallMute;
+    this.audio.setHallMute(nuevo);          // r232: el ajuste global
+    this.audio.setMusMutePartida(nuevo);    // r227: se oye YA en la partida
     const mp = this._musPartida;
     if (mp && mp.mesh && mp.texOff) {
       mp.mesh.material.map = nuevo ? mp.texOff : mp.texOn;
       mp.mesh.material.needsUpdate = true;
     }
-    this.rules.message = T('msg_muspartida',
+    this.rules.message = T('msg_hallmus',
       { v: nuevo ? T('no') : T('yes') });
     this.audio.playOsc(nuevo ? 520 : 720, nuevo ? 380 : 940, 0.09, 'sine', 0.14, 0);
   }
@@ -12978,18 +13043,21 @@ export class PingPongGame {
     return true;
   }
 
-  /** r231/VOZ1 · CONMUTA el mute del megáfono del marcador en partida
-   *  (motor c03) + arte + mensaje. La voz calla (chime y locución) sin
-   *  tocar la preferencia persistente del megáfono. */
+  /** r232/SYNC1 · CONMUTA la VOZ del megáfono del marcador: es el AJUSTE
+   *  GLOBAL (setVoice — el MISMO interruptor de Ajustes→Sonido→«Megáfono
+   *  del marcador», ppxr_voz_v1: persistente, global, sincronizado en
+   *  ambos sentidos; announce() obedece al momento). Arte + mensaje
+   *  msg_mic (el mismo del ajuste: mismo conmutador). */
   _vozPartidaConmuta() {
-    const nuevo = !(this.audio && this.audio.vozMutePartida);
-    this.audio.setVozMutePartida(nuevo);
+    if (!this.audio) return;
+    this.audio.setVoice(!this.audio.voice);   // r232: el ajuste global
+    const nuevo = !this.audio.voice;          // tras el set: ¿quedó muteada?
     const vp = this._vozPartida;
     if (vp && vp.mesh && vp.texOff) {
       vp.mesh.material.map = nuevo ? vp.texOff : vp.texOn;
       vp.mesh.material.needsUpdate = true;
     }
-    this.rules.message = T('msg_vozpartida',
+    this.rules.message = T('msg_mic',
       { v: nuevo ? T('no') : T('yes') });
     this.audio.playOsc(nuevo ? 520 : 720, nuevo ? 380 : 940, 0.09, 'sine', 0.14, 0);
   }

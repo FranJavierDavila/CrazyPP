@@ -13804,3 +13804,93 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   fallos de red · 0 pageerrors — FASE 231 CERRADA, la voz que canta los
   puntos tiene placa propia junto a la de la música en la pared de
   atrás.
+
+## §126 · SYNC1 · v3.11.8-SYNC1 · fase 232 · LAS DOS PLACAS DE LA PARED DE ATRÁS SON AJUSTES GLOBALES (VOZ ↔ AJUSTES · MÚSICA ↔ SALÓN), SINCRONIZADOS EN AMBOS SENTIDOS
+- PETICIÓN DEL DUEÑO (informe sobre la 231): «No están funcionando los
+  botones (El Nuevo que está verde debe actuar sobre el sonido
+  "Megáfono para la voz" — cambiarlo aquí tiene el mismo efecto que
+  cambiarlo en ajustes, de hecho deben estar sincronizados. El icono
+  mejor poner un dibujo que represente la voz de una persona; debe
+  tener dos estados, el normal y el muteado; el estado por defecto lo
+  toma de ajustes, pero aquí se podrá cambiar también de manera global,
+  ya que este sonido solo afecta a las partidas. El otro conmutador
+  pone o quita sonido de la música del hall (pero parece que no está
+  funcionado)». DIAGNÓSTICO honesto: los botones CONMUTABAN (sondas
+  229/230/231 verdes) pero NO HACÍAN lo que el dueño espera: la voz era
+  un mute TRANSITORIO (no sincronizado con ajustes, y con el megáfono
+  apagado en ajustes la placa no podía encenderlo — announce() exige
+  audio.voice), y la música sólo paraba el aire de la partida sin tocar
+  la preferencia del SALÓN — en salón sin pista (anfitrión) el clic se
+  quedaba sordo. La corrección NO es de rayos ni de placas: es de
+  CONTRATO — las dos placas pasan a SER los ajustes.
+- VOZ (placa verde, x −1,84): es el MISMO interruptor de
+  Ajustes→Sonido→«Megáfono del marcador» — audio.voice (ppxr_voz_v1).
+  El estado por defecto LO TOMA DE AJUSTES (arte inicial y tick); el
+  clic ESCRIBE el ajuste (setVoice: persistente, global, vale para
+  todas las partidas — «este sonido solo afecta a las partidas») y el
+  megáfono OBEDECE AL MOMENTO (announce() consulta audio.voice en su
+  early-return, v2.29). MENSAJE msg_mic («Megáfono del marcador: SÍ/NO»)
+  — el mismo del ajuste: mismo conmutador. ARTE NUEVO según el dueño:
+  DIBUJO DE LA VOZ DE UNA PERSONA — busto blanco (cabeza + hombros) con
+  las ONDAS de su voz saliendo hacia la boca / estado MUTEADO con aire
+  apagado + BARRA ROJA (familia de la hermana). Los dos estados
+  verificados pixel a pixel exportando las CanvasTexture vivas
+  (scripts/arte_placas_r231.py → probe_out/arte_voz_on.png /
+  arte_voz_off.png).
+- MÚSICA (placa azul, x −1,20): es el MISMO interruptor que el icono de
+  la pared frontal del salón (r32) — audio.hallMute (pp_hallmus):
+  «pone o quita sonido de la música del hall» DE MANERA GLOBAL y
+  persistente (el salón abierto y las canchas de partida obedecen por
+  construcción, canal hall). MÁS el paro INMEDIATO del aire en la
+  partida (setMusMutePartida, r227 intacta: se OYE al instante — la
+  pista del salón de la cancha se para de verdad con pista real NEÓN
+  cargada; se LIBERA al salir, como siempre) — la preferencia global NO
+  se libera nunca. MENSAJE msg_hallmus («Música del salón: SÍ/NO») — el
+  mismo del icono de la pared: mismo conmutador. El ARTE inicial y el
+  tick también aquí LEEN del ajuste (si el salón está muteado, la placa
+  nace muteada).
+- SYNC EN AMBOS SENTIDOS (tick r232): cada frame las dos placas comparan
+  su textura con el ajuste real (swap sólo en el cambio — cero coste,
+  cero allocations): cambies voz o música DONDE las cambies (placa,
+  menú de ajustes, icono del salón), la placa muestra SIEMPRE el estado
+  real — y el menú de ajustes ya leía audio.voice/hallMute en vivo
+  (filaN), así que el círculo cierra.
+- MOTOR (c03/audio_engine): setVoice GANA el corte de la locución en
+  vuelo (speechSynthesis.cancel al callar — el corte vale para el
+  ajuste Y para la placa, que son el mismo interruptor). El mute
+  TRANSITORIO de la voz (fase 231) se RETIRA: setVozMutePartida queda
+  como NO-OP defensivo (ningún camino antiguo rompe, jamás silencia),
+  vozMutePartida eliminada de announce() y del constructor; c12 deja de
+  llamarla en tick/fin:sig (el fin:sig conserva sólo el
+  setMusMutePartida(false) de la 227). Regresión de la VOZ DEL RIVAL de
+  campeonato intacta (SU personaje jamás pasó por aquí).
+- PLUMBERÍA (c12): _vozPartidaCrea (arte busto+ondas, estado inicial de
+  ajustes), _vozPartidaConmuta (setVoice + msg_mic),
+  _musPartidaCrea/_musPartidaConmuta (estado inicial de hallMute +
+  setHallMute+setMusMutePartida + msg_hallmus), _musPartidaTick (sync de
+  arte por frame + liberación del paro inmediato al salir, SIN tocar
+  ajustes). Rayos, haz compartido, gatillo, pointerdown de escritorio y
+  pose de las dos placas: INTACTOS (r227/229/230/231).
+- SONDA NUEVA probe_sync_r231.py 32/32 PASS (version SYNC1 · pose de las
+  dos placas intacta · la voz NACE MUTEADA con ajustes off · clic voz =
+  ajuste global persistido ppxr_voz_v1 + arte + mensaje del ajuste ·
+  sin transitorio · el megáfono obedece al ajuste con spy de voicePlan
+  (habla con ON, calla con OFF) · setVoice corta la locución en vuelo
+  (speechSynthesis falsa: 1 cancel al mutear, 0 al desmutear) · sync
+  ajustes→placa en ambos sentidos por tick · pista REAL del NEÓN sonando
+  en la cancha (pp_hallvar + stats sembradas) · clic música = hallMute
+  persistido + paro inmediato de la pista + mensaje del salón · segundo
+  clic devuelve el aire y despersiste · sync salón→placa · al salir se
+  libera el paro inmediato y NO los ajustes globales · sin cruces de
+  rayos · haz compartido elige la placa pisada · pointerdown de
+  escritorio conmuta · 0 pageerrors). Las sondas de fase VOZ1/MUS2
+  (probe_voz_r230 · probe_mus2_r229) quedan SUPERADAS en sus aserciones
+  de contrato (mute transitorio y mensaje de partida) — son historia;
+  su cobertura mecánica vive en la nueva.
+- BATERÍA VERDE sobre el build final: fin_maquina PASS · fin7 PASS ·
+  MJ1 PASS · xr_fake PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA
+  62/0 · REST+PAD 97 ok · MOD90 43 ok (los 2 de presupuesto
+  preexistentes) · qa_version 29/29 · qa_rendimiento 12/12 (baseline de
+  tamaño refrescada por los +4,170 B legítimos del contrato global:
+  2,804,141 → 2,808,311) · sello fase 232 (golden 60d64aa49fecad4a ·
+  2,808,311 B).

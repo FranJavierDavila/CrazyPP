@@ -1,18 +1,18 @@
 {
-  "version": "3.10.17-SHOP1",
-  "fase": 218,
-  "faseNombre": "SHOP1: cartela shop flotante al lado de Main (promos promo_* con flotacion + halo destello 10s + rotacion) + cartela TIENDA vacia con volver + reversos de campeonatos con tinta oscura sobre papel claro",
+  "version": "3.11.6-SHOP1",
+  "fase": 230,
+  "faseNombre": "SHOP1 PORTE: la tienda flotante (shop.png al lado de Main + promos promo_* con flotacion y halo que destella cada 10s + cartela TIENDA vacia con Volver) y los reversos oscuros de campeonatos (tinta #402a10/#4a3618/#8a5c14 sobre papel #f7eed8) llegan al linaje de produccion (fusion con 46 commits del otro linaje: fases 205-229 CHMP/AJUS/FIN7/BTN1/SETF1/MAPA1/AVT4d-g/DATA1/MUS1)",
   "sdk": "1.6.0",
   "fecha": "2026-12-05",
-  "hub": "v31017-shop1",
+  "hub": "v3116-shop1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
     "locura": 23,
     "estacion_orbital": 16,
-    "halloween": 3
+    "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2735395,
-  "golden": "6162f59842da4f3083b8658af723aca3ee8c575d9ae3f1b23298a2a66c6ddbd3"
+  "tamano": 2806677,
+  "golden": "8c58fb6b5e1b2daa1eaf20215fe5fafe95275abe680be4b99d4fbdd3976e8346"
 }

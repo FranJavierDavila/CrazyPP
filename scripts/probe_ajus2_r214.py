@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""AJUS2 · probe de la fase 217 (v3.10.15→3.10.16-AJUS2 tras las mezclas AVT4 y AVT4b
+"""AJUS2 · probe de la fase 214 (v3.10.13→3.10.15-AJUS2 tras las mezclas AVT4 y AVT4b
 · fase 215) — CARTELA DE AJUSTES EN LA
 PANELA (petición del dueño: «coge la misma que la del apartado jugar, con el
 mismo botón de volver y su tamaño, y sobre esa colocas el arte de los botones»
@@ -31,7 +31,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 SAL = RAIZ / 'scripts' / 'probe_out'
 SAL.mkdir(exist_ok=True)
 PUERTO = 3025
-VER = '3.10.17-SHOP1'
+VER = '3.10.15-AJUS2'
 FAKE = RAIZ / 'scripts' / 'xr_fake_session.js'
 
 CATS = ['juego', 'sala', 'sonido', 'visual', 'rendi', 'pala']

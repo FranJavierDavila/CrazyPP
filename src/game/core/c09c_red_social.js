@@ -172,7 +172,7 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
       // r185 · ficha pública del conectado (cartela multijugador):
       // país + avatar del MI PERFIL y ELO/XP de ppxr_stats_v1. El worker
       // los trata como opcionales (builds viejas siguen funcionando).
-      pais: this._pais(), av: this._avatar(),
+      pais: this._pais(), av: this._avatar(), mc: this._marco(),
       elo: this._elo(), xp: this._xp(),
     });
     this._pendBeat = true;
@@ -384,6 +384,16 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
       return (p && typeof p.avatar === 'string') ? p.avatar.slice(0, 16) : '';
     } catch { return ''; }
   }
+  _marco() {
+    // v3.11.1-AVT4 · fase 225 · T2 (dueño: «en multijugador no está
+    // representando la configuración correcta del jugador… ni su avatar,
+    // ni su marco») — el MARCO ya viaja en el duelo (hp.mc) pero NO en la
+    // presencia: el listado pintaba a todos en bronce. Mismo patrón r185.
+    try {
+      const p = this.game && this.game._perfil;
+      return (p && typeof p.marco === 'string') ? p.marco.slice(0, 16) : '';
+    } catch { return ''; }
+  }
   _elo() {
     try {
       const s = this.game && this.game.stats && this.game.stats.data;
@@ -403,7 +413,7 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     return {
       pid: this.pid, n: this.nombre(), st: e.st,
       code: e.code || '', mj: e.mj || 'normal', vis: e.vis || 'pri',
-      pais: this._pais(), av: this._avatar(),
+      pais: this._pais(), av: this._avatar(), mc: this._marco(),
       elo: this._elo(), xp: this._xp(), hace: 0,
     };
   }

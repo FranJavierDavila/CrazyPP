@@ -1,3 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.10.17-SHOP1, fase 218 · SHOP1: cartela shop flotante al lado de Main (promos promo_* con flotacion + halo destello 10s + rotacion) + cartela TIENDA vacia con volver + reversos de campeonatos con tinta oscura sobre papel claro; sello actualizado
-# por bump_version.py desde 3.10.16-AJUS2)
-6162f59842da4f3083b8658af723aca3ee8c575d9ae3f1b23298a2a66c6ddbd3
+# SHA256 del game.html que produjo esta división (3.11.6-SHOP1, fase 230 · SHOP1 PORTE: la tienda flotante (shop.png al lado de Main + promos promo_* con flotacion y halo que destella cada 10s + cartela TIENDA vacia con Volver) y los reversos oscuros de campeonatos (tinta #402a10/#4a3618/#8a5c14 sobre papel #f7eed8) llegan al linaje de produccion (fusion con 46 commits del otro linaje: fases 205-229 CHMP/AJUS/FIN7/BTN1/SETF1/MAPA1/AVT4d-g/DATA1/MUS1); golden refrescado tras rebuild con build_game.py --escribir
+8c58fb6b5e1b2daa1eaf20215fe5fafe95275abe680be4b99d4fbdd3976e8346

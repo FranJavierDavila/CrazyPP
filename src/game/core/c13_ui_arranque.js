@@ -9,7 +9,7 @@ function renderPlayBtn() {
 import { PP_ICONS, T, TLang, WORLDRANK, __ppLang, applyLangDOM, ppPlayerName, setLang } from './c00_pre_three.js';
 import { calibratePaddleGeom, fixInvertedMeshes, loadGunModel, loadPaddleModel, makeGunVisual, makePaddleVisual } from './c01_modelos_3d.js';
 import { AI_PRESETS, CONFIG_LOGROS, CONFIG_MEDALLAS, CONFIG_MENUS, CONFIG_PIELES, CONFIG_RALLY, CONFIG_TORNEOS, DIMS, SERVE_ASSIST_TIERS, SERVE_TUNE, scalePreset } from './c02_cfg_escena.js';
-import { CCD_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev } from './c04_fisica_ccd.js';
+import { CCD_TUNE, RESP_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev } from './c04_fisica_ccd.js';
 import { NetLink, PPNET } from './c09_red_netlink.js';
 import { BALL_HAND_LIFT } from './c10_menu_saque.js';
 import { PingPongGame, arBtn, overlay, playEn, playEs, statusEl, vrbtn } from './c12_pingponggame.js';
@@ -180,7 +180,8 @@ loadPaddleModel().then((paddleModel) => {
   serveTiers: SERVE_ASSIST_TIERS, serveTune: SERVE_TUNE, lastServe: null,
   applyServeProgressiveAssist,
   // v3.1.2-CCD1 · tune VIVO de la CCD + piezas para QA en casco/consola
-  ccdTune: CCD_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
+  // r228 · respTune: la respuesta de contacto (red/suelo/sala/goma/relojes)
+  ccdTune: CCD_TUNE, respTune: RESP_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
   // v3.1.0-SRV2 · LABORATORIO DE SAQUE (QA headless de los 9 casos del
   // requisito): monta una pala sintética contra una bola sintética y pasa
   // por la MISMA collidePaddle + asistencia que el juego real. Devuelve

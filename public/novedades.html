@@ -50,6 +50,107 @@
      antes de cada despliegue.</p>
 
   <article>
+    <h2><span class="tag">3.10.20-MAPA1</span> Puerta del «NUEVO SET», puntitos que se calientan y mapa de calor real (fase 221)</h2>
+    <ul>
+      <li><b>La partida espera al cartel:</b> el juego ya NO se reanuda
+          mientras la cartela «NUEVO SET» cruza la pantalla — y cuando sale,
+          espera todavía 2 segundos más antes de permitir el saque. El
+          gatillo no lanza la bola, soltar el grip no sirve y la CPU (y la
+          demo espectadora) congelan su cuenta de saque; la física no se
+          toca: sólo se cierra SU PUERTA.</li>
+      <li><b>Puntitos más pequeños y que se calientan:</b> en el mapa de
+          impactos de la cartela de estadísticas los granos son ahora la
+          mitad de pequeños y, cuando varios caen juntos, suben la escala
+          térmica sin saltos: azul oscuro → azul/cian → verde → amarillo →
+          naranja → rojo. Un bote aislado se ve azul; media docena apilada
+          quema en rojo.</li>
+      <li><b>Botón «Detalle» junto a la mesa:</b> al lado de la mini-mesa de
+          la cartela hay un botón nuevo que construye el <b>mapa de calor
+          real sobre la mesa 3D</b>: cada pulsación cicla apagado → todos →
+          tú → rival (rótulo bajo el botón) y la superficie de la mesa se
+          tiñe con un mapa de densidad continuo alineado a sus dimensiones
+          exactas, con la red y las líneas respetadas.</li>
+      <li><b>Datos honestos y baratos:</b> el mapa registra el punto REAL de
+          contacto pelota-mesa (interpolado por la física en el cruce, sin
+          tocar el CCD), el lado, el tipo (bote/canto) y el instante — cada
+          bote cuenta UNA vez (las ráfagas del subpaso se deduplican), la
+          rejilla 128×64 se suaviza con gaussiano separable y la textura
+          sólo se rehornea con el mapa visible y sucio, a 10 Hz como máximo
+          (Quest 3 / WebXR). Datos nuevos en cada partido sin recargar.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.19-SETF1</span> Fanfarria completa y la cartela «NUEVO SET» (fase 220)</h2>
+    <ul>
+      <li><b>Recompensas con sus iconos:</b> la fila de resumen de la cartela
+          de fin recupera los iconos que faltaban en el mockup — la moneda
+          dorada junto a «+monedas» y la insignia XP junto a «+XP», medidos
+          del arte del dueño.</li>
+      <li><b>Victoria a lo grande:</b> al ganar suena la fanfarria y llueve
+          confeti sobre la mesa en TODOS los caminos (también en el
+          invitado del duelo online, que antes se quedaba sin celebración).</li>
+      <li><b>Derrota con despedida:</b> al perder suena el trombón triste y
+          la copa del cartel <b>se desintegra en trocitos</b> que salen
+          volando girando y se funden, dejando solo la banda con el texto
+          ¡DERROTA! sobre el azul de la cartela.</li>
+      <li><b>NUEVO SET:</b> al terminar un set y antes de empezar el
+          siguiente, la cartela «NUEVO SET» (o «NEW SET» en inglés) cruza la
+          pantalla: entra por la derecha con 0% de opacidad, se coloca en el
+          centro a 1 metro de la mesa, espera 2 segundos al 100% y sale por
+          la izquierda fundiéndose — la salida es el espejo exacto de la
+          entrada.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.18-BTN1</span> Botones que responden y estadísticas con aire (fase 219)</h2>
+    <ul>
+      <li><b>Botones con estado al apuntarlos:</b> en la cartela de victoria
+          y derrota los tres botones (Estadísticas · Volver Menú · Siguiente
+          Juego) y la pala volver cambiaban de nada al seleccionarlos —
+          ahora al apuntarlos con el láser se pintan en su estado naranja
+          (<i>_on</i>) y vuelven a su color al apartar, igual que el resto
+          de cartelas del juego.</li>
+      <li><b>Estadísticas más grandes:</b> la cartela de estadísticas se
+          muestra ampliada sobre la mesa (el cartel crece ×1,3 solo en esa
+          vista) para leerla sin esfuerzo.</li>
+      <li><b>Fin del amontonamiento:</b> el diseño ya no monta sobre el botón
+          volver — la primera franja baja por debajo de la pala, las cinco
+          franjas respiran entre sí (antes se pisaban), el título se alinea
+          con el renglón de la pala y la mesa de zonas de impacto vuelve a
+          su caja del mockup.</li>
+      <li><b>Texto a su medida:</b> las fuentes y márgenes de la tarjeta se
+          escalan con el tamaño de la cartela (banner y arco), sin letras
+          comiéndose las píldoras.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.17-FIN7</span> La cartela enmarcada del fin de partida (tu captura correcto.png)</h2>
+    <ul>
+      <li><b>Fondo de cartela con marco:</b> la pantalla de victoria y
+          derrota deja de flotar sobre la sala — ahora vive dentro de una
+          cartela azul profundo con borde fino azul claro que enmarca el
+          trofeo, la banda ¡VICTORIA!/¡DERROTA!, el marcador, el resumen y
+          los botones, exactamente como en tu captura.</li>
+      <li><b>El marcador dentro de la cartela:</b> barra de marcador con la
+          bandera y el nombre de cada jugador a los lados y el resultado
+          grande en el centro (banderas reales del perfil y del rival
+          online; la CPU no inventa bandera). El marcador grande de la mesa
+          se retira mientras el panel está abierto para no tapar nada.</li>
+      <li><b>Resumen limpio:</b> monedas y XP como texto claro bajo el
+          marcador (+monedas · +XP), fuera las píldoras antiguas.</li>
+      <li><b>Botones en su fila:</b> Estadísticas · Volver Menú · Siguiente
+          Juego alineados en la base de la cartela, con su icono y su azul/
+          naranja de siempre.</li>
+      <li><b>Estadísticas intactas:</b> la tarjeta de estadísticas sigue
+          abriéndose sobre la misma cartela con sus 5 franjas, zonas de
+          impacto y las fichas con anillo, nombre y bandera.</li>
+    </ul>
+  </article>
+
+  <article>
     <h2><span class="tag">3.10.14-AJUS2</span> Ajustes, ahora igual que Jugar (y con sonido al apuntar)</h2>
     <ul>
       <li><b>La misma cartela que el apartado Jugar:</b> Ajustes ya no abre

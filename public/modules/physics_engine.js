@@ -222,6 +222,60 @@ export const KF_TUNE = {
   warmN: 3,             // ticks hasta que el KF manda sobre la media-móvil
 };
 
+/* =====================================================================
+ *  r228 · FASE 228 · RESP_TUNE — LA RESPUESTA DE CONTACTO COMO DATOS
+ *  ---------------------------------------------------------------------
+ *  Extensión de la directiva del dueño («todo data-driven», BOTE_TUNE
+ *  r56) a los literales de respuesta que aún vivían DENTRO de las
+ *  funciones: rebotes de red (cinta y cuerpo), suelo en dos regímenes,
+ *  muros y techo de la sala, esponja no lineal de la goma, rampa de
+ *  asistencia de golpeo, umbral de captura de reposo y relojes anti
+ *  doble-golpe. Valores IDÉNTICOS a los de siempre (el golden de
+ *  trayectorias test_fisica.mjs manda: moverlos no cambia ni un
+ *  milímetro la simulación — afinarlos ahora es editar UNA fila).
+ *  Vivo en window.__ppDebug.respTune (registro de c13).
+ *  ===================================================================== */
+export const RESP_TUNE = {
+  // --- red: cinta (yC < netTopY) y cuerpo (por encima de la cinta)
+  netCintaPad: 0.004,     // separación al posar la bola EN la cinta (m)
+  netCintaVelZ: -0.18,    // rebote Z contra la cinta (invierte y amortigua)
+  netCintaVelX: 0.55,     // fricción tangencial X de la cinta
+  netCintaVelY: 0.75,     // supervivencia vertical de la cinta
+  netCintaSpin: 0.4,      // giro que sobrevive a la cinta
+  netCuerpoVelZ: 0.35,    // rozado por el CUERPO de la red: Z
+  netCuerpoVelY: 0.4,     // cuerpo de la red: Y
+  netCuerpoSpin: 0.5,     // cuerpo de la red: giro
+  // --- suelo: zona muerta (impacto despreciable, r74) y bote vivo
+  sueloMuertoImpacto: 0.3, // < 0,3 m/s (caída de 4,6 mm) la bola SE POSA
+  sueloMuertoFric: 0.9,    // fricción X/Z del asentamiento
+  sueloMuertoSpin: 0.5,    // giro que sobrevive al asentamiento
+  sueloBoteK: 0.45,        // restitución vertical del bote vivo
+  sueloFric: 0.85,         // fricción X/Z del bote vivo
+  sueloSpin: 0.35,         // giro que sobrevive al bote vivo
+  // --- sala: techo y muros invisibles (restitución única, ×4 sitios)
+  salaRest: -0.4,          // × vel normal al rebotar (techo, ±X, ±Z)
+  // --- canto de la mesa (regla ITTF: el canto cuenta como bote válido)
+  cantoRestXZ: -0.45,      // salida lateral (X/Z) del interior del canto
+  cantoBoteK: 0.45,        // salida vertical: rebote con signo forzado
+  cantoSpin: 0.6,          // giro que sobrevive al golpe de canto
+  // --- esponja no lineal de la goma (FIS2), ruta con FIS on
+  esponjaLoImpacto: 0.8,   // impacto (m/s) donde la curva empieza
+  esponjaSpan: 6.5,        // ancho (m/s) hasta la saturación (~7,3 m/s)
+  esponjaE0: 0.68,         // e con toques suaves (absorbe)
+  esponjaEGanancia: 0.22,  // subida de e hasta ~0,90 (smash, bottoming-out)
+  // --- rampa de asistencia de golpeo (REST2)
+  asistLoVel: 1.2,         // ≤ 1,2 m/s sin halo (plataforma cero en reposo)
+  asistSpanVel: 1.8,       // plena a 3,0 m/s (1,2 + 1,8)
+  // --- captura de reposo (REST1): bola «realmente quieta»
+  reposoCapturaVel: 0.65,  // |vRel| (m/s) bajo el cual la bola está quieta
+  // --- relojes anti doble-golpe (PAD1/BLOC1)
+  lockCuelloSost: 0.010,   // apoyo sostenido contra el cuello (10 ms)
+  lockMango: 0.035,        // mango/canto vivo (35 ms)
+  lockCaraViva: 0.22,      // cara viva ≥ lockCaraVel (220 ms)
+  lockCaraRapida: 0.05,    // cara con impacto flojo (50 ms)
+  lockCaraVel: 1.5,        // impacto (m/s) que activa el lock largo
+};
+
 /* SDF del disco con grosor (pala), en espacio LOCAL (origen = centro de la
  * hoja, eje Z = normal de cara). Devuelve distancia con signo al sólido.
  * Fórmula exacta para el cilindro: cara (qy), canto (qx) y esquina
@@ -945,7 +999,8 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // visual (cero plataforma en el aire: adiós al halo invisible en reposo
   // y al peloteo lento que golpeaba donde no hay pala).
   const actSpeed = Math.max(pad.vel.length(), ball.vel.length());
-  const assistK = pad.serveFlight ? 1 : THREE.MathUtils.clamp((actSpeed - 1.2) / 1.8, 0, 1);
+  const assistK = pad.serveFlight ? 1 : THREE.MathUtils.clamp(
+    (actSpeed - RESP_TUNE.asistLoVel) / RESP_TUNE.asistSpanVel, 0, 1);
   // CANTO1 · CANTO 1:1 REALISTA SIN HALO INVISIBLE EN RALLY (espec del dueño):
   // la pala CALIBRADA del jugador (mismo gate que G más abajo: who==='player'
   // && PADDLE_GEOM.calibrated) coincide en peloteo con su perímetro visual
@@ -1227,7 +1282,7 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
       Math.abs(lhz) >= hT &&
       (lx * lx + dyy * dyy) <= restBladeLim * restBladeLim &&
       -vRelN <= DIMS.paddleRestSpeed &&
-      relVel.lengthSq() <= 0.65 * 0.65 &&    // REST1: bola realmente quieta (no rasante viva)
+      relVel.lengthSq() <= RESP_TUNE.reposoCapturaVel * RESP_TUNE.reposoCapturaVel &&    // REST1: bola realmente quieta (no rasante viva)
       pad.vel.lengthSq() <= SERVE_TUNE.restPadSpeed * SERVE_TUNE.restPadSpeed) {
     // Colocar estrictamente fuera del semigrosor de la hoja (hT + rB + 1 mm)
     // PAD2 · reconstrucción EXACTA con el centro REAL de la hoja (bxG/bzG):
@@ -1303,8 +1358,10 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   const impactSpeed = -vRelN;
   let spongeRest = DIMS.paddleRestitution;
   if (FIS) {
-    const tSponge = THREE.MathUtils.clamp((impactSpeed - 0.8) / 6.5, 0, 1);
-    spongeRest = 0.68 + 0.22 * (tSponge * tSponge * (3 - 2 * tSponge));
+    const tSponge = THREE.MathUtils.clamp(
+      (impactSpeed - RESP_TUNE.esponjaLoImpacto) / RESP_TUNE.esponjaSpan, 0, 1);
+    spongeRest = RESP_TUNE.esponjaE0 +
+      RESP_TUNE.esponjaEGanancia * (tSponge * tSponge * (3 - 2 * tSponge));
   }
 
   const ePad = spongeRest * (PK ? PK.power : 1) *
@@ -1685,8 +1742,11 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // 2-3 subpasos (≈ 6 mm de hundimiento por ciclo — hormigueo visible).
   // Con 10 ms el ciclo de apoyo es ≈ 0.5 mm: resting liso contra el cuello.
   // Los golpes VIVOS de mango/canto (≥ 1.2 m/s) conservan su 35 ms intacto.
-  pad.physLockT = handleSoft ? 0.010 : (onHandle || !isFaceHit) ? 0.035 : 0.010;
-  pad.backFaceLockT = (isFaceHit && !onHandle && impactSpeed >= 1.5) ? 0.22 : 0.05;
+  pad.physLockT = handleSoft ? RESP_TUNE.lockCuelloSost
+    : (onHandle || !isFaceHit) ? RESP_TUNE.lockMango : RESP_TUNE.lockCuelloSost;
+  pad.backFaceLockT = (isFaceHit && !onHandle &&
+    impactSpeed >= RESP_TUNE.lockCaraVel)
+    ? RESP_TUNE.lockCaraViva : RESP_TUNE.lockCaraRapida;
   pad.lastFaceSide = isFaceHit ? faceSide : 0;
   const ruleBlocked = pad.cooldown > 0;
   if (!ruleBlocked) {
@@ -1846,7 +1906,14 @@ function collideTable(ball, prevY, prev, events) {
         0.45, DIMS.efectoBoteSideMax || 1.5);
       vel.x += lado * kick;
     }
-    events.push({ type: 'table', side: pos.z > C ? 'player' : 'ai', speed: impact, pos: pos.clone() });
+    // FASE 221 · MAPA1 · el evento lleva el PUNTO REAL DE CONTACTO con la
+    // superficie (xC/zC interpolados en la fracción del cruce vertical —
+    // las mismas coordenadas de la huella r144): el mapa de calor del dueño
+    // exige «las coordenadas del punto real de contacto de la pelota con
+    // la superficie, no la posición del centro ni una aproximación». Pure
+    // CARGA ÚTIL añadida al evento: CERO cambios de comportamiento CCD —
+    // la detección, los impulsos y el spin siguen byte a byte idénticos.
+    events.push({ type: 'table', side: pos.z > C ? 'player' : 'ai', speed: impact, pos: pos.clone(), contacto: { x: xC, z: zC } });
     return;
   }
 
@@ -1886,22 +1953,23 @@ function collideTable(ball, prevY, prev, events) {
     if (penDown < penMin) { penMin = penDown; eje = 'down'; }
     if (eje === 'x') {
       pos.x += Math.sign(pos.x) * penX;
-      vel.x *= -0.45;
+      vel.x *= RESP_TUNE.cantoRestXZ;
     } else if (eje === 'z') {
       pos.z = C + Math.sign(pos.z - C) * (DIMS.tableHalfLength + DIMS.ballRadius);
-      vel.z *= -0.45;
+      vel.z *= RESP_TUNE.cantoRestXZ;
     } else if (eje === 'up') {
       pos.y = topR;                        // emerge SOBRE la mesa y ahí cae/bota
-      vel.y = -Math.abs(vel.y) * 0.45;
+      vel.y = -Math.abs(vel.y) * RESP_TUNE.cantoBoteK;
     } else {
       pos.y = botY;                        // devuelve POR DEBAJO (la mesa bloquea)
-      vel.y = -Math.abs(vel.y) * 0.45;
+      vel.y = -Math.abs(vel.y) * RESP_TUNE.cantoBoteK;
     }
-    spin.multiplyScalar(0.6);
+    spin.multiplyScalar(RESP_TUNE.cantoSpin);
     // Regla ITTF: tocar el canto cuenta como bote válido
     // r62: el evento lleva edge:true — el sonido del CANTO es el «ping»
     // metálico con cola (muestra física propia en c03.tableEdge)
-    events.push({ type: 'table', edge: true, side: pos.z > C ? 'player' : 'ai', speed: 1.5, pos: pos.clone() });
+    // FASE 221 · MAPA1 · mismo CARGA ÚTIL del contacto interpolado (canto)
+    events.push({ type: 'table', edge: true, side: pos.z > C ? 'player' : 'ai', speed: 1.5, pos: pos.clone(), contacto: { x: xC, z: zC } });
   }
 }
 
@@ -1934,16 +2002,16 @@ function collideNet(ball, prevZ, prev, events) {
   // vel) — c03 modula la resonancia corta de la tela (roce vs seco).
   const tangNet = Math.hypot(vel.x, vel.y);
   if (yC < DIMS.netTopY) {
-    pos.z = nz + Math.sign(from) * (DIMS.ballRadius + 0.004);
-    vel.z *= -0.18;
-    vel.x *= 0.55;
-    vel.y *= 0.75;
-    spin.multiplyScalar(0.4);
+    pos.z = nz + Math.sign(from) * (DIMS.ballRadius + RESP_TUNE.netCintaPad);
+    vel.z *= RESP_TUNE.netCintaVelZ;
+    vel.x *= RESP_TUNE.netCintaVelX;
+    vel.y *= RESP_TUNE.netCintaVelY;
+    spin.multiplyScalar(RESP_TUNE.netCintaSpin);
     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
   } else {
-    vel.z *= 0.35;
-    vel.y *= 0.4;
-    spin.multiplyScalar(0.5);
+    vel.z *= RESP_TUNE.netCuerpoVelZ;
+    vel.y *= RESP_TUNE.netCuerpoVelY;
+    spin.multiplyScalar(RESP_TUNE.netCuerpoSpin);
     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
   }
 }
@@ -1968,11 +2036,11 @@ function collideWorld(ball, events) {
     // sonido, sin rebote fantasma. Un bote real (>= 0,3 m/s ≈ caída de
     // 4,6 mm — el golden de física juega con velocidades de metros/segundo)
     // suena exactamente igual que siempre.
-    if (impact < 0.3) {
+    if (impact < RESP_TUNE.sueloMuertoImpacto) {
       vel.y = 0;
-      vel.x *= 0.9;
-      vel.z *= 0.9;
-      spin.multiplyScalar(0.5);
+      vel.x *= RESP_TUNE.sueloMuertoFric;
+      vel.z *= RESP_TUNE.sueloMuertoFric;
+      spin.multiplyScalar(RESP_TUNE.sueloMuertoSpin);
       // r144 · H4 (agente de física, 9ª pasada): el asentamiento silencioso
       // emitía CERO floor — el árbitro nunca veía el punto y el rallye
       // quedaba colgado para siempre (bola posada en el suelo sin bote
@@ -1984,10 +2052,10 @@ function collideWorld(ball, events) {
         events.push({ type: 'floor', speed: impact, pos: pos.clone() });
       }
     } else {
-      vel.y = impact * 0.45;
-      vel.x *= 0.85;
-      vel.z *= 0.85;
-      spin.multiplyScalar(0.35);
+      vel.y = impact * RESP_TUNE.sueloBoteK;
+      vel.x *= RESP_TUNE.sueloFric;
+      vel.z *= RESP_TUNE.sueloFric;
+      spin.multiplyScalar(RESP_TUNE.sueloSpin);
       ball.__floorRest = 0;
       events.push({ type: 'floor', speed: impact, pos: pos.clone() });
     }
@@ -1999,24 +2067,24 @@ function collideWorld(ball, events) {
   if (!ball.ignoreWalls) {
     if (pos.y > DIMS.roomHeight - r && vel.y > 0) {
       pos.y = DIMS.roomHeight - r;
-      vel.y *= -0.4;
+      vel.y *= RESP_TUNE.salaRest;
       events.push({ type: 'wall', speed: Math.abs(vel.y), pos: pos.clone() });
     }
     for (const sx of [-1, 1]) {
       if (pos.x * sx > DIMS.roomHalfX - r && vel.x * sx > 0) {
         pos.x = sx * (DIMS.roomHalfX - r);
-        vel.x *= -0.4;
+        vel.x *= RESP_TUNE.salaRest;
         events.push({ type: 'wall', speed: Math.abs(vel.x), pos: pos.clone() });
       }
     }
     if (pos.z > DIMS.roomBackZ - r && vel.z > 0) {
       pos.z = DIMS.roomBackZ - r;
-      vel.z *= -0.4;
+      vel.z *= RESP_TUNE.salaRest;
       events.push({ type: 'wall', speed: Math.abs(vel.z), pos: pos.clone() });
     }
     if (pos.z < DIMS.roomFrontZ + r && vel.z < 0) {
       pos.z = DIMS.roomFrontZ + r;
-      vel.z *= -0.4;
+      vel.z *= RESP_TUNE.salaRest;
       events.push({ type: 'wall', speed: Math.abs(vel.z), pos: pos.clone() });
     }
   }
@@ -2890,13 +2958,13 @@ export function __ppServeTelemetry(res, extra) {
 
 /* MOD90 · REGISTRO: exports ES (arriba) + namespace globalThis + globales
  * individuales (los que el shim del monolito y la QA esperan). */
-const PP_PHYS_API = { MAX_SUBSTEP_DT, tmpPrev, padPos, crossPoint, relVel, tmpN, tmpM, tmpS, tmpT, tmpD, tmpV, tmpSurf, tmpR, tmpMountQ, ipNormal, ipRight, ipUp, tmpTarget, CCD_TUNE, PADDLE_GEOM, BOTE_TUNE, SOLVER_TUNE, KF_TUNE, sdfBlade, sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, capsuleNormalLocal, sdfBladeElliptic, bladeNormalEllipticLocal, sdfCapsuleAt, capsuleNormalAt, sweepBallVsBladeElliptic, sweepBallVsHandleGrip, sdfCapsuleAB, capsuleABNormalLocal, _solidHit, _solidN2, sweepBallVsPaddleSolid, ccdPosA, ccdNrmA, ccdRgtA, ccdUpA, ccdC0, ccdP, ccdNL, createPaddleSim, setPaddleBasis, applyAerodynamics, integraVuelo, updatePaddleSim, applyBounceSpin, bounceOnTable, paddlePerkFor, collidePaddle, collidePaddleSweep, stepPhysics, testPaddleContact, predictStrike, computeShotVelocity, computeShotVelocityReal, simulateServePath, findServeVelocity, applyServeProgressiveAssist, __ppServeTelemetry };
+const PP_PHYS_API = { MAX_SUBSTEP_DT, tmpPrev, padPos, crossPoint, relVel, tmpN, tmpM, tmpS, tmpT, tmpD, tmpV, tmpSurf, tmpR, tmpMountQ, ipNormal, ipRight, ipUp, tmpTarget, CCD_TUNE, RESP_TUNE, PADDLE_GEOM, BOTE_TUNE, SOLVER_TUNE, KF_TUNE, sdfBlade, sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, capsuleNormalLocal, sdfBladeElliptic, bladeNormalEllipticLocal, sdfCapsuleAt, capsuleNormalAt, sweepBallVsBladeElliptic, sweepBallVsHandleGrip, sdfCapsuleAB, capsuleABNormalLocal, _solidHit, _solidN2, sweepBallVsPaddleSolid, ccdPosA, ccdNrmA, ccdRgtA, ccdUpA, ccdC0, ccdP, ccdNL, createPaddleSim, setPaddleBasis, applyAerodynamics, integraVuelo, updatePaddleSim, applyBounceSpin, bounceOnTable, paddlePerkFor, collidePaddle, collidePaddleSweep, stepPhysics, testPaddleContact, predictStrike, computeShotVelocity, computeShotVelocityReal, simulateServePath, findServeVelocity, applyServeProgressiveAssist, __ppServeTelemetry };
 if (typeof globalThis !== 'undefined') {
   globalThis.PP_PHYS = { init: initPhysicsEngine, api: PP_PHYS_API };
   try {
     const g = globalThis;
-    for (const k of ['CCD_TUNE', 'PADDLE_GEOM', 'BOTE_TUNE', 'SOLVER_TUNE',
-      'KF_TUNE', 'MAX_SUBSTEP_DT', 'createPaddleSim', 'updatePaddleSim',
+    for (const k of ['CCD_TUNE', 'RESP_TUNE', 'PADDLE_GEOM', 'BOTE_TUNE',
+      'SOLVER_TUNE', 'KF_TUNE', 'MAX_SUBSTEP_DT', 'createPaddleSim',
       'setPaddleBasis', 'integraVuelo', 'bounceOnTable', 'applyAerodynamics',
       'stepPhysics', 'collidePaddle', 'collidePaddleSweep', 'testPaddleContact',
       'predictStrike', 'computeShotVelocity', 'computeShotVelocityReal',

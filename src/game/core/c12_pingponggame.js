@@ -4285,7 +4285,9 @@ class PingPongGame {
     const _uiNom = this.menuPage === 'main' ? 'Main'
       : this.menuPage === 'jugar' ? 'Jugar'
       : this.menuPage === 'escalera' ? 'Escalera'
-      : this.menuPage === 'entrena' ? 'Entrena' : null;
+      : this.menuPage === 'entrena' ? 'Entrena'
+      // FASE 205 · LA TIENDA: cartela del dueño (pieza dedicada)
+      : this.menuPage === 'tienda' ? 'Tienda' : null;
     const uiCart = _uiNom ? this._uiCartelaDef(_uiNom) : null;
     // r172 · UNA SOLA PIEZA: la cartela Escalera retira el arco de tres
     // rodajas y monta su PANELA DEDICADA (lienzo completo, sin ranuras).
@@ -4335,7 +4337,10 @@ class PingPongGame {
         // r157 · 'optsPerfil' fuera: la categoría PERFIL Y DATOS se mudó a
         // MI PERFIL › EDITAR › DATOS
         'optsRendi', 'optsPala',
-        'join', 'name', 'gripname', 'trainext', 'trainarea']
+        'join', 'name', 'gripname', 'trainext', 'trainarea',
+        // FASE 205 · LA TIENDA (cartela + categorías a panel completa)
+        'tienda', 'tiendav', 'tiendama', 'tiendabo', 'tiendapa',
+        'tiendaha', 'tiendame', 'tiendaav3', 'tiendapo', 'tiendarec']
         .includes(this.menuPage);
       // r80 · 'rank' se migra a banda (fuera la placa legada que se pintaba
       // DETRÁS de la tabla nueva). r84 · F180: trainext y trainarea quedan
@@ -4768,6 +4773,19 @@ class PingPongGame {
     // r70 · DIVISIÓN ABIERTA (rivales candy + DESAFIAR)
     if (this.menuPage === 'carreradiv') {
       this.drawMenuCarreraDiv(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
+
+    // FASE 205 · LA TIENDA: cartela principal del dueño + 8 categorías +
+    // recarga. La cartela (arte compuesto) vive en la pieza dedicada; las
+    // categorías son páginas legado en la concha (montaje MI PERFIL).
+    if (this.menuPage === 'tienda' ||
+        (this.menuPage && this.menuPage.indexOf('tienda') === 0)) {
+      this.drawMenuTienda(rects);
       this.menuRects = rects;
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);
@@ -5746,6 +5764,8 @@ class PingPongGame {
    *  expresiones que pintaba el HUB de r111-r115.
    *  ===================================================================== */
   _vestSubPorId(id, def) {
+    // FASE 205 · LA TIENDA: subtítulo propio de la tarjeta del vestíbulo
+    if (id === 'page:tienda') return T('tienda_sub');
     const yn = (v) => (v ? T('yes') : T('no'));
     switch (id) {
       case 'start':
@@ -5925,7 +5945,9 @@ class PingPongGame {
     const pag = this.menuPage === 'main' ? 'Main'
       : this.menuPage === 'jugar' ? 'Jugar'
       : this.menuPage === 'escalera' ? 'Escalera'
-      : this.menuPage === 'entrena' ? 'Entrena' : null;
+      : this.menuPage === 'entrena' ? 'Entrena'
+      // FASE 205 · LA TIENDA: cartela del dueño (pieza dedicada)
+      : this.menuPage === 'tienda' ? 'Tienda' : null;
     if (!pag) return;
     if (this._uiCartelaLista(pag)) {
       if (this._uiModoVals[pag] === false &&
@@ -6244,6 +6266,9 @@ class PingPongGame {
     // r170 · BLOQUES DE LA ESCALERA: después del fondo/título/volver,
     // la cartela Escalera viste sus 5 carreras con estado vivo.
     if (def.escalera) this._uiEscaleraBloques(c, ox, span, def, rects);
+    // FASE 205 · TIENDA: contenido vivo sobre el arte del dueño
+    // (monedas, más vendidos, promos, máscara de categorías, volver).
+    if (def.tienda) this._uiTiendaContenido(c, ox, span, rects);
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
     // solo se repinta en cambios reales (hover/navegación/arte/flash).
@@ -9787,6 +9812,10 @@ class PingPongGame {
             arg === 'optsPala' ||
             arg === 'optsSalaRoom' || arg === 'optsSalaMesa' ||
             arg === 'optsSalaBola' || arg === 'optsSalaHall' ||
+            arg === 'tienda' ||   // FASE 205 · LA TIENDA (dueño: shop.png en el menú)
+            arg === 'tiendav' || arg === 'tiendama' || arg === 'tiendabo' ||
+            arg === 'tiendapa' || arg === 'tiendaha' || arg === 'tiendame' ||
+            arg === 'tiendaav3' || arg === 'tiendapo' || arg === 'tiendarec' ||
             arg === 'hallpick') {   // r96 · submenús SALA/MESA · r21 · BOLA · r23 · HALL
           this.menuPage = arg;
           // r163 · entrar en JUGAR: la selección vuelve al defecto
@@ -11090,6 +11119,94 @@ class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'tbest': {
+        // FASE 205 · MÁS VENDIDOS de la cartela: arg «tipo:id» — cauce
+        // común de compra de la TIENDA (arm de dos toques, economía r85).
+        const ciT = arg.indexOf(':');
+        if (ciT > 0) {
+          this._tiendaCompraFluye(arg.slice(0, ciT), arg.slice(ciT + 1));
+        }
+        this.drawMenu();
+        break;
+      }
+      case 'tbo':
+        // FASE 205 · TIENDA › BOLAS: equipar o comprar (dos toques)
+        this._tiendaCompraFluye('bola', arg);
+        this.drawMenu();
+        break;
+      case 'tpo': {
+        // FASE 205 · TIENDA › SUPERPODERES: la compra es DESBLOQUEO real
+        // (entra en pp_poderes_v1; Duelos Locos y el Arcano lo reciben).
+        const pP = PODERES_PALA.find((x) => x.id === arg);
+        if (pP) {
+          const desP = this.poderesDesbloqueados();
+          if (desP.indexOf(pP.id) >= 0) {
+            this.rules.message = T('arcono_desbloq') + ' · ' + pP.nombre();
+            this.audio.playOsc(660, 990, 0.08, 'triangle', 0.12, 0);
+          } else {
+            const costeP = TIENDA_PODER_PRECIO[pP.id] || 0;
+            const monP = ((this.stats && this.stats.data.monedas) || 0) | 0;
+            const armP2 = this._compraArm;
+            if (costeP > monP) {
+              this.rules.message = T('shop_falta',
+                { n: Math.max(1, costeP - monP) });
+              this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+            } else if (armP2 && armP2.tipo === 'poder' &&
+                       armP2.id === pP.id) {
+              if (this._comprar('poder', pP.id, costeP)) {
+                const listaP = desP.slice();
+                listaP.push(pP.id);
+                try { localStorage.setItem('pp_poderes_v1',
+                  JSON.stringify(listaP)); } catch (eP3) { /* */ }
+                this.rules.message = T('shop_ok',
+                  { v: pP.nombre(), n: costeP });
+                this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
+              } else {
+                this.rules.message = T('shop_falta', { n: costeP });
+                this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+              }
+              this._compraArm = null;
+            } else {
+              this._compraArm = { tipo: 'poder', id: pP.id };
+              this.rules.message = T('shop_ask',
+                { v: pP.nombre(), n: costeP });
+            }
+          }
+        }
+        this.drawMenu();
+        break;
+      }
+      case 'tpack':
+        // FASE 205 · los packs de pago real llegan en una próxima fase
+        this.rules.message = T('tienda_prox_t') + ' · ' + T('tienda_packs_t');
+        this.drawMenu();
+        break;
+      case 'tkofi': {
+        // FASE 205 · RECARGAR: apoyo al proyecto (mismo canal que la portada)
+        try { window.open(window.PP_KOFI_URL || 'https://ko-fi.com/escala3d',
+          '_blank', 'noopener'); } catch (eKF) { /* */ }
+        this.rules.message = T('tienda_ganar');
+        this.drawMenu();
+        break;
+      }
+      case 'tescup':
+      case 'tescdown': {
+        // FASE 205 · scroll de las rejillas de la TIENDA (estado propio)
+        const claveS = this.menuPage === 'tiendama' ? 'marco'
+          : this.menuPage === 'tiendabo' ? 'bola'
+          : this.menuPage === 'tiendapo' ? 'poder' : 'avatar';
+        const nS = claveS === 'marco' ? MARCOS.length
+          : claveS === 'bola' ? BOLA_ASPECTOS.length
+          : claveS === 'poder' ? PODERES_PALA.length : AVATARES.length;
+        const colS = claveS === 'poder' ? 4 : 3;
+        const maxS = Math.max(0, Math.ceil(nS / colS) - 3);
+        const sS = this._teScroll || (this._teScroll = {});
+        sS[claveS] = Math.max(0, Math.min(maxS,
+          (sS[claveS] || 0) + (ns === 'tescup' ? -1 : 1)));
+        this.audio.playOsc(560, 720, 0.05, 'sine', 0.08, 0);
+        this.drawMenu();
+        break;
+      }
       case 'hallv':
         // r108 · EL PANEL 3D «PICK A HALL» VUELVE A LA VIDA: sus rects
         // hallv:<id> caían al vacío (sin caso en el dispatcher) — por
@@ -12159,7 +12276,11 @@ class PingPongGame {
       // de avatares o marcos»): 3 por fila de 336×240 con el busto a r 92
       // (el doble del 46 viejo) y, si la lista no cabe (24 avatares · 20
       // marcos = 8 y 7 filas), flechas + barra de scroll a la derecha.
-      const lista = tab === 'avatar' ? AVATARES : MARCOS;
+      // FASE 205 · MI PERFIL muestra SÓLO lo libre o comprado (orden
+      // del dueño: «el resto estarán en la tienda»): los candados
+      // con precio viven ahora en la TIENDA › AVATARES / MARCOS.
+      const lista = (tab === 'avatar' ? AVATARES : MARCOS)
+        .filter((it) => this._perfilLibre(tab, it));
       const filasT = Math.ceil(lista.length / 3);
       const sP = this._peScroll || {};
       const sc = Math.min(sP[tab] || 0, Math.max(0, filasT - 3));
@@ -12535,6 +12656,854 @@ class PingPongGame {
     return true;
   }
 
+
+  /* =====================================================================
+   *  FASE 205 · LA TIENDA (encargo del dueño)
+   *  ---------------------------------------------------------------------
+   *  «montar la cartela de la tienda a la que accedemos desde el menú
+   *  principal pinchando sobre shop.png… el mockup manda» (dueño).
+   *  · CARTELA TIENDA (unaPieza, arte fondo.png/fondo_en.png compuesto a
+   *    2600×1400 desde tienda_es/en.png del dueño): banner, caja de
+   *    monedas viva, MÁS VENDIDOS (3 ítems REALES del catálogo), botón
+   *    RECARGAR MONEDAS, 2 promos del mockup pintadas a canvas y las 8
+   *    categorías del arte — al apuntar, la MÁSCARA amarilla del dueño
+   *    cubre el botón; el sonidito lo pone el blip común de menuClick.
+   *  · CATEGORÍAS (page:tiendav/ma/bo/pa/ha/me/av3/po): montaje copiado
+   *    de MI PERFIL › EDITAR (fichas circulares, candado, precio ◉,
+   *    marca COMPRADO, arm de dos toques) pero con TODOS los recursos:
+   *    avatares/marcos reusan pavatar:/pmarco:, halls hallv:, bolas tbo:
+   *    y poderes tpo: (comprar = desbloquear de verdad).
+   *  · PALAS / MESAS / AVATARES 3D: «Próximamente» (sin catálogo aún).
+   *  · MI PERFIL muestra SÓLO lo libre o comprado (filtro en su rejilla)
+   *    y la galería del ARCANO ídem — el catálogo completo vive aquí.
+   *  ===================================================================== */
+
+  /** Geometría del arte compuesto (2600×1400; medido con
+   *  scripts/fase205_assets.py sobre tienda_es.png del dueño). */
+  _tiendaGeo() {
+    return this._tGeo || (this._tGeo = {
+      monedas: [2157, 28, 370, 126],
+      paneles: [[44, 449, 671, 277], [723, 449, 648, 277],
+        [1382, 449, 648, 277]],
+      recarga: [2093, 462, 442, 261],
+      promos: [[44, 778, 1224, 210], [1332, 778, 1224, 210]],
+      btns: [[91, 1034, 276, 333], [406, 1034, 276, 333],
+        [718, 1034, 276, 333], [1019, 1034, 276, 333],
+        [1314, 1034, 276, 333], [1617, 1034, 276, 333],
+        [1924, 1034, 276, 333], [2226, 1034, 276, 333]],
+    });
+  }
+
+  /** Los 3 «más vendidos» del mockup — ítems REALES del catálogo:
+   *  Bola Plasma 450 (nueva) · Avatar Cyber 1.200 (nuevo) · Marco
+   *  Neón 700. La compra cae al MISMO cauce de las categorías. */
+  _tiendaTop() {
+    return [['bola', 'plasma'], ['avatar', 'cyber'], ['marco', 'neon']];
+  }
+
+  /** Nombre vivo de un ítem (bola por nameKey; avatar/marco es/en). */
+  _tiendaNombre(def) {
+    if (def && def.nameKey) return T(def.nameKey);
+    if (!def) return '';
+    return __ppLang === 'en'
+      ? (def.en || def.es || '') : (def.es || def.en || '');
+  }
+
+  /** MÁSCARA amarilla del dueño (mascara.png con alfa) para el apuntado
+   *  de las categorías; al llegar, repinta la cartela sola. */
+  _tiendaMascara() {
+    if (this._tMasc !== undefined) return this._tMasc;
+    try {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          if (this.menuOpen && this.menuPage === 'tienda') this.drawMenu();
+        } catch (eM1) { /* */ }
+      };
+      img.src = 'assets/ui/UI_Default/Tienda/mascara.png';
+      this._tMasc = img;
+    } catch (eM2) { this._tMasc = null; }
+    return this._tMasc;
+  }
+
+  /** Iconos de los poderes para la rejilla de la TIENDA (caché propia:
+   *  el onload repinta SOLO esta página). */
+  _tiendaPoderImg(id) {
+    if (this._tPoderImgs && this._tPoderImgs[id]) {
+      return this._tPoderImgs[id];
+    }
+    const p = PODERES_PALA.find((x) => x.id === id);
+    if (!p || !p.png) return null;
+    try {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          if (this.menuOpen && this.menuPage === 'tiendapo') {
+            this.drawMenu();
+          }
+        } catch (eP1) { /* */ }
+      };
+      img.src = p.png;
+      if (!this._tPoderImgs) this._tPoderImgs = {};
+      this._tPoderImgs[id] = img;
+      return img;
+    } catch (eP2) { return null; }
+  }
+
+  /** Contenido VIVO de la cartela TIENDA (ox/span = pieza dedicada). */
+  _uiTiendaContenido(c, ox, span, rects) {
+    const G = this._tiendaGeo();
+    const rrP = (px2, py2, pw2, ph2, r2) => {
+      c.beginPath();
+      c.moveTo(px2 + r2, py2);
+      c.arcTo(px2 + pw2, py2, px2 + pw2, py2 + ph2, r2);
+      c.arcTo(px2 + pw2, py2 + ph2, px2, py2 + ph2, r2);
+      c.arcTo(px2, py2 + ph2, px2, py2, r2);
+      c.arcTo(px2, py2, px2 + pw2, py2, r2);
+      c.closePath();
+    };
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    // — VOLVER (arriba-izquierda: el arte del dueño «pala + Volver») —
+    const hovV = this.menuHover.includes(rects.length);
+    const wV = this._btnVolverDibuja(c, ox + 24, 30, 92, hovV);
+    rects.push(this._mapRect({ x: ox + 18, y: 26,
+      w: (wV || 220) + 12, h: 100, id: 'page:main' }));
+    // — MONEDAS (la caja del arte con la cifra viva) —
+    const [mx, my, mw, mh] = G.monedas;
+    c.textAlign = 'right'; c.textBaseline = 'middle';
+    c.font = '900 56px system-ui, sans-serif';
+    c.fillStyle = '#ffd257';
+    c.shadowColor = 'rgba(4,12,30,0.75)'; c.shadowBlur = 8;
+    c.fillText(mon.toLocaleString('es-ES'),
+      ox + mx + mw - 26, my + mh / 2 + 2);
+    c.shadowBlur = 0; c.textAlign = 'left';
+    // — MÁS VENDIDOS (3 paneles del arte, ítems reales) —
+    this._tiendaTop().forEach((t, i) => {
+      const [px, py, pw, ph] = G.paneles[i];
+      const def = t[0] === 'bola'
+        ? BOLA_ASPECTOS.find((s) => s.id === t[1])
+        : (t[0] === 'avatar' ? avatarDe(t[1]) : marcoDe(t[1]));
+      if (!def) return;
+      const libre = t[0] === 'bola'
+        ? this._aspectoLibre('bola', def)
+        : this._perfilLibre(t[0], def);
+      const comprado = libre && this._comprado(t[0], def.id);
+      const hovB = this.menuHover.includes(rects.length);
+      if (hovB) {
+        c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 5;
+        c.shadowColor = 'rgba(120,200,255,0.9)'; c.shadowBlur = 16;
+        rrP(ox + px + 3, py + 3, pw - 6, ph - 6, 20); c.stroke();
+        c.shadowBlur = 0;
+      }
+      const icx = ox + px + 128, icy = py + ph / 2 - 10;
+      if (t[0] === 'bola') {
+        c.save();
+        c.shadowColor = 'rgba(186,85,255,0.9)'; c.shadowBlur = 26;
+        c.fillStyle = '#' + (def.color || 0xb44dff)
+          .toString(16).padStart(6, '0');
+        c.beginPath(); c.arc(icx, icy, 74, 0, Math.PI * 2); c.fill();
+        c.restore();
+        c.fillStyle = 'rgba(255,255,255,0.8)';
+        c.beginPath(); c.arc(icx - 26, icy - 28, 16, 0, Math.PI * 2); c.fill();
+      } else if (t[0] === 'avatar') {
+        this._avatarDibuja(c, icx, icy, 84, def.id);
+      } else {
+        this._avatarDibuja(c, icx, icy,
+          sbRadioAvatarEnMarco(def.id, 84),
+          (this._perfil && this._perfil.avatar) || 'robot');
+        this._marcoDibuja(c, icx, icy, 84, def.id);
+      }
+      c.fillStyle = '#ffffff';
+      c.font = '800 40px system-ui, sans-serif';
+      c.textBaseline = 'alphabetic';
+      c.shadowColor = 'rgba(4,12,30,0.7)'; c.shadowBlur = 6;
+      c.fillText(this._tiendaNombre(def), ox + px + 238, py + 96);
+      c.shadowBlur = 0;
+      if (comprado) {
+        // sello COMPRADO bien visible (marca de agua verde inclinada)
+        c.save();
+        c.translate(ox + px + 238, py + 158); c.rotate(-0.10);
+        c.font = '900 38px system-ui, sans-serif'; c.textAlign = 'left';
+        c.fillStyle = 'rgba(140,233,154,0.95)';
+        c.fillText(T('own_comprado'), 0, 0);
+        c.restore();
+      } else if (libre) {
+        c.fillStyle = '#8ce99a';
+        c.font = '800 32px system-ui, sans-serif'; c.textAlign = 'left';
+        c.fillText('✓ ' + T('own_desbl'), ox + px + 238, py + 158);
+      } else {
+        c.fillStyle = '#ffd257';
+        c.font = '800 34px system-ui, sans-serif'; c.textAlign = 'left';
+        c.fillText('◉ ' + (def.coste | 0) + ' ' + T('tienda_mon'),
+          ox + px + 238, py + 158);
+      }
+      c.textAlign = 'left';
+      rects.push(this._mapRect({ x: ox + px, y: py, w: pw, h: ph,
+        id: 'tbest:' + t[0] + ':' + t[1] }));
+    });
+    // — PROMOS del mockup (pago real: llega en una próxima fase) —
+    const PROMOS = [['tienda_pack1_t', 'tienda_pack1_sub'],
+      ['tienda_pack2_t', 'tienda_pack2_sub']];
+    PROMOS.forEach((p, i) => {
+      const [px, py, pw, ph] = G.promos[i];
+      const hovP = this.menuHover.includes(rects.length);
+      c.save();
+      c.shadowColor = hovP ? 'rgba(120,200,255,0.85)'
+        : 'rgba(10,30,70,0.6)';
+      c.shadowBlur = hovP ? 22 : 10;
+      c.fillStyle = 'rgba(8,22,52,0.94)';
+      rrP(ox + px, py, pw, ph, 24); c.fill();
+      c.restore();
+      c.strokeStyle = hovP ? '#7ec8ff' : 'rgba(90,160,240,0.7)';
+      c.lineWidth = 3;
+      rrP(ox + px, py, pw, ph, 24); c.stroke();
+      c.fillStyle = '#ffffff'; c.font = '900 44px system-ui, sans-serif';
+      c.textBaseline = 'alphabetic';
+      c.fillText(T(p[0]), ox + px + 36, py + 78);
+      c.fillStyle = 'rgba(150,214,255,0.95)';
+      c.font = '600 26px system-ui, sans-serif';
+      c.fillText(T(p[1]), ox + px + 36, py + 126);
+      c.save();
+      c.translate(ox + px + pw - 180, py + ph / 2); c.rotate(-0.08);
+      c.font = '900 34px system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillStyle = 'rgba(255,210,87,0.95)';
+      c.fillText(T('tienda_prox_t'), 0, 0);
+      c.restore();
+      c.textAlign = 'left';
+      rects.push(this._mapRect({ x: ox + px, y: py, w: pw, h: ph,
+        id: 'tpack' }));
+    });
+    // — RECARGAR MONEDAS (el botón dorado del arte) —
+    const [rx, ry, rw, rh] = G.recarga;
+    const hovR = this.menuHover.includes(rects.length);
+    if (hovR) {
+      c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 5;
+      c.shadowColor = 'rgba(255,214,60,0.9)'; c.shadowBlur = 18;
+      rrP(ox + rx + 3, ry + 3, rw - 6, rh - 6, 20); c.stroke();
+      c.shadowBlur = 0;
+    }
+    rects.push(this._mapRect({ x: ox + rx, y: ry, w: rw, h: rh,
+      id: 'page:tiendarec' }));
+    // — LAS 8 CATEGORÍAS del arte + MÁSCARA amarilla al apuntar —
+    const CATS = [['tiendav', 'tienda_av_t'], ['tiendama', 'tienda_ma_t'],
+      ['tiendabo', 'tienda_bo_t'], ['tiendapa', 'tienda_pa_t'],
+      ['tiendaha', 'tienda_ha_t'], ['tiendame', 'tienda_me_t'],
+      ['tiendaav3', 'tienda_av3_t'], ['tiendapo', 'tienda_po_t']];
+    const masc = this._tiendaMascara();
+    CATS.forEach((k, i) => {
+      const [bx, by, bw2, bh2] = G.btns[i];
+      const hovC = this.menuHover.includes(rects.length);
+      if (hovC) {
+        c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 5;
+        c.shadowColor = 'rgba(255,214,60,0.9)'; c.shadowBlur = 18;
+        rrP(ox + bx + 4, by + 4, bw2 - 8, bh2 - 8, 24); c.stroke();
+        c.shadowBlur = 0;
+        if (masc && masc.complete && masc.naturalWidth) {
+          c.drawImage(masc, ox + bx + 4, by + 4, bw2 - 8, bh2 - 8);
+        }
+      }
+      rects.push(this._mapRect({ x: ox + bx, y: by, w: bw2, h: bh2,
+        id: 'page:' + k[0] }));
+    });
+  }
+
+  /** Despacho de la TIENDA: la cartela del dueño o, si el arte no llegó,
+   *  el pintor legado completo; debajo, las categorías. */
+  drawMenuTienda(rects) {
+    if (this.menuPage === 'tienda') {
+      if (this._uiModo('Tienda') && this._uiCartela('Tienda', rects)) return;
+      this._tiendaPrincipal(rects);
+      return;
+    }
+    switch (this.menuPage) {
+      case 'tiendav': this._tiendaRejillaAspecto(rects, 'avatar'); return;
+      case 'tiendama': this._tiendaRejillaAspecto(rects, 'marco'); return;
+      case 'tiendabo': this._tiendaBolas(rects); return;
+      case 'tiendaha': this._tiendaHalls(rects); return;
+      case 'tiendapo': this._tiendaPoderes(rects); return;
+      case 'tiendarec': this._tiendaRecarga(rects); return;
+      default: this._tiendaProximamente(rects); return;
+    }
+  }
+
+  /** Fichas circulares de AVATARES / MARCOS con TODO el catálogo (el
+   *  montaje r178/r180 de MI PERFIL; los candados aquí SÍ se compran por
+   *  el cauce pavatar:/pmarco: existente — equipar, dos toques, precio). */
+  _tiendaRejillaAspecto(rects, tab) {
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const pf = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
+    const lista = tab === 'avatar' ? AVATARES : MARCOS;
+    const filasT = Math.ceil(lista.length / 3);
+    const sP = this._teScroll || (this._teScroll = {});
+    const sc = Math.min(sP[tab] || 0, Math.max(0, filasT - 3));
+    const y0 = 330;
+    lista.slice(sc * 3, sc * 3 + 9).forEach((it, i) => {
+      const cx = x0 + (i % 3) * 360;
+      const cy = y0 + Math.floor(i / 3) * 272;
+      const libre = this._perfilLibre(tab, it);
+      const act = (tab === 'avatar' ? pf.avatar : pf.marco) === it.id;
+      const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+      const sinMon = !libre && it.coste != null && (it.coste | 0) > mon;
+      const hitoSin = !libre && it.coste == null;
+      const comprado = libre && !act && it.coste != null &&
+        this._comprado(tab, it.id);
+      const idxT = rects.length;
+      rects.push(this._mapRect({ x: cx, y: cy, w: 336, h: 248,
+        id: (tab === 'avatar' ? 'pavatar:' : 'pmarco:') + it.id }));
+      const hovT = this.menuHover.includes(idxT);
+      const ccx = cx + 168, ccy = cy + 106;
+      c.fillStyle = act ? 'rgba(18,24,36,0.92)' : 'rgba(10,16,28,0.82)';
+      c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.fill();
+      c.lineWidth = act ? 9 : 6;
+      c.strokeStyle = act ? '#f5c842'
+        : (sinMon || hitoSin) ? 'rgba(150,160,175,0.5)'
+        : (hovT ? '#ffffff' : 'rgba(53,196,255,0.55)');
+      if (act) {
+        c.shadowColor = 'rgba(245,200,66,0.55)'; c.shadowBlur = 18;
+      }
+      c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.stroke();
+      c.shadowBlur = 0;
+      if (tab === 'avatar') {
+        this._avatarDibuja(c, ccx, ccy, 94, it.id);
+      } else {
+        this._avatarDibuja(c, ccx, ccy,
+          sbRadioAvatarEnMarco(it.id, 94), pf.avatar);
+        this._marcoDibuja(c, ccx, ccy, 94, it.id);
+      }
+      if (sinMon || hitoSin) {
+        c.fillStyle = 'rgba(6,10,18,0.55)';
+        c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.fill();
+        PP_ICONS.candado(c, ccx, ccy - 6, 2.4);
+      } else if (comprado) {
+        c.save();
+        c.translate(ccx, ccy + 38); c.rotate(-0.12);
+        c.font = '900 30px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillStyle = 'rgba(140,233,154,0.5)';
+        c.fillText(T('own_comprado'), 0, 0);
+        c.restore();
+      }
+      c.fillStyle = act ? '#10131a' : '#cfe6ff';
+      c.font = '700 22px system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillText(this._tiendaNombre(it), ccx, cy + 228);
+      c.fillStyle = libre ? '#8ce99a' : (sinMon ? '#ffa94d' : '#f5c842');
+      c.font = '600 19px system-ui, sans-serif';
+      c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
+        : (it.coste != null
+          ? '◉ ' + (it.coste | 0) + ' ' + T('tienda_mon') : '🔒'),
+        ccx, cy + 246);
+    });
+    const byF = y0 + 3 * 272;
+    c.fillStyle = 'rgba(154,167,180,0.9)';
+    c.font = '600 22px system-ui, sans-serif'; c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.fillText(T('shop_hint'), x0, Math.min(byF + 48, 1356));
+    if (filasT > 3) {
+      const bx2 = x0 + 1080;
+      btn('tescup', bx2, 340, 56, 56, '▲', false, undefined, undefined, 26);
+      btn('tescdown', bx2, 1100, 56, 56, '▼', false,
+        undefined, undefined, 26);
+      this._vestRR(c, bx2 + 12, 410, 32, 680, 16);
+      c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
+      const th = Math.max(60, 680 * 3 / filasT);
+      const ty = 410 + (680 - th) * (sc / Math.max(1, filasT - 3));
+      this._vestRR(c, bx2 + 12, ty, 32, th, 16);
+      c.fillStyle = '#35c8ff'; c.fill();
+    }
+    c.restore();
+  }
+
+  /** TIENDA › BOLAS: BOLA_ASPECTOS completo con bola procedural, candado,
+   *  precio y COMPRADO — compra/equipo por tbo: (aspectoLibre + comprar
+   *  + _bolaTinte, la maquinaria r21/r85 intacta). */
+  _tiendaBolas(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    let actB = 'blanca';
+    try { actB = localStorage.getItem('pp_bolaskin') || 'blanca'; }
+    catch (eB0) { /* */ }
+    const filasT = Math.ceil(BOLA_ASPECTOS.length / 3);
+    const sP = this._teScroll || (this._teScroll = {});
+    const sc = Math.min(sP.bola || 0, Math.max(0, filasT - 3));
+    const y0 = 330;
+    BOLA_ASPECTOS.slice(sc * 3, sc * 3 + 9).forEach((sk, i) => {
+      const cx = x0 + (i % 3) * 360;
+      const cy = y0 + Math.floor(i / 3) * 272;
+      const libre = this._aspectoLibre('bola', sk);
+      const act = actB === sk.id;
+      const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+      const sinMon = !libre && sk.coste != null && (sk.coste | 0) > mon;
+      const hitoSin = !libre && sk.coste == null;
+      const comprado = libre && !act && sk.coste != null &&
+        this._comprado('bola', sk.id);
+      const idxT = rects.length;
+      rects.push(this._mapRect({ x: cx, y: cy, w: 336, h: 248,
+        id: 'tbo:' + sk.id }));
+      const hovT = this.menuHover.includes(idxT);
+      const ccx = cx + 168, ccy = cy + 106;
+      c.fillStyle = act ? 'rgba(18,24,36,0.92)' : 'rgba(10,16,28,0.82)';
+      c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.fill();
+      c.lineWidth = act ? 9 : 6;
+      c.strokeStyle = act ? '#f5c842'
+        : (sinMon || hitoSin) ? 'rgba(150,160,175,0.5)'
+        : (hovT ? '#ffffff' : 'rgba(53,196,255,0.55)');
+      c.beginPath(); c.arc(ccx, ccy, 104, 0, Math.PI * 2); c.stroke();
+      c.save();
+      c.shadowColor = '#' + (sk.emis || sk.color || 0x666666)
+        .toString(16).padStart(6, '0');
+      c.shadowBlur = 18;
+      c.fillStyle = '#' + (sk.color || 0xffffff)
+        .toString(16).padStart(6, '0');
+      c.beginPath(); c.arc(ccx, ccy - 4, 62, 0, Math.PI * 2); c.fill();
+      c.restore();
+      c.fillStyle = 'rgba(255,255,255,0.8)';
+      c.beginPath(); c.arc(ccx - 22, ccy - 26, 14, 0, Math.PI * 2); c.fill();
+      if (sk.ring) {
+        c.strokeStyle = 'rgba(255,212,87,0.85)'; c.lineWidth = 5;
+        c.beginPath();
+        c.ellipse(ccx, ccy + 44, 52, 12, 0.35, 0, Math.PI * 2); c.stroke();
+      }
+      if (sinMon || hitoSin) {
+        c.fillStyle = 'rgba(6,10,18,0.55)';
+        c.beginPath(); c.arc(ccx, ccy - 4, 62, 0, Math.PI * 2); c.fill();
+        PP_ICONS.candado(c, ccx, ccy - 10, 1.9);
+      } else if (comprado) {
+        c.save();
+        c.translate(ccx, ccy + 46); c.rotate(-0.12);
+        c.font = '900 24px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillStyle = 'rgba(140,233,154,0.7)';
+        c.fillText(T('own_comprado'), 0, 0);
+        c.restore();
+      }
+      c.fillStyle = act ? '#10131a' : '#cfe6ff';
+      c.font = '700 22px system-ui, sans-serif'; c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.fillText(T(sk.nameKey), ccx, cy + 228);
+      c.fillStyle = libre ? '#8ce99a' : (sinMon ? '#ffa94d' : '#f5c842');
+      c.font = '600 19px system-ui, sans-serif';
+      c.fillText(libre ? (act ? T('own_enuso') : '✓')
+        : (sk.coste != null
+          ? '◉ ' + (sk.coste | 0) + ' ' + T('tienda_mon') : '🔒'),
+        ccx, cy + 246);
+    });
+    const byF = y0 + 3 * 272;
+    c.fillStyle = 'rgba(154,167,180,0.9)';
+    c.font = '600 22px system-ui, sans-serif'; c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.fillText(T('shop_hint'), x0, Math.min(byF + 48, 1356));
+    if (filasT > 3) {
+      const bx2 = x0 + 1080;
+      btn('tescup', bx2, 340, 56, 56, '▲', false, undefined, undefined, 26);
+      btn('tescdown', bx2, 1100, 56, 56, '▼', false,
+        undefined, undefined, 26);
+      this._vestRR(c, bx2 + 12, 410, 32, 680, 16);
+      c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
+      const th = Math.max(60, 680 * 3 / filasT);
+      const ty = 410 + (680 - th) * (sc / Math.max(1, filasT - 3));
+      this._vestRR(c, bx2 + 12, ty, 32, th, 16);
+      c.fillStyle = '#35c8ff'; c.fill();
+    }
+    c.restore();
+  }
+
+  /** TIENDA › HALLS: HALL_VARIANTES completo con el frontal de cada
+   *  salón (_hallImg) — en uso, desbloqueado o candado por hito (los
+   *  halls se GANAN, no se compran). Equipado por el cauce hallv:. */
+  _tiendaHalls(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    let hallAct = 'anfitrion';
+    try { hallAct = localStorage.getItem('pp_hallvar') || 'anfitrion'; }
+    catch (eH0) { /* */ }
+    HALL_VARIANTES.forEach((hv, i) => {
+      const hx = x0 + (i % 2) * 620, hy = 330 + Math.floor(i / 2) * 300;
+      const libreH = !hv.lock || this._mesaLibre(hv.lock);
+      const actH = hallAct === hv.id;
+      const idxH = rects.length;
+      rects.push(this._mapRect({ x: hx, y: hy, w: 600, h: 280,
+        id: 'hallv:' + hv.id }));
+      const hovH = this.menuHover.includes(idxH);
+      this._vestRR(c, hx, hy, 600, 280, 20);
+      c.fillStyle = actH ? 'rgba(245,200,66,0.16)' : 'rgba(10,16,28,0.8)';
+      c.fill();
+      c.strokeStyle = actH ? '#f5c842'
+        : (libreH ? (hovH ? '#ffffff' : 'rgba(53,196,255,0.55)')
+                  : 'rgba(150,160,175,0.5)');
+      c.lineWidth = actH ? 7 : 4;
+      c.stroke();
+      const imgH = this._hallImg(hv.id,
+        (hv.base || 'assets/hall/') + 'frente.jpg');
+      if (imgH) c.drawImage(imgH, hx + 16, hy + 60, 300, 140);
+      else {
+        c.fillStyle = 'rgba(53,196,255,0.12)';
+        c.fillRect(hx + 16, hy + 60, 300, 140);
+      }
+      if (!libreH) {
+        c.fillStyle = 'rgba(6,10,18,0.55)';
+        c.fillRect(hx + 16, hy + 60, 300, 140);
+        PP_ICONS.candado(c, hx + 166, hy + 124, 1.8);
+      }
+      c.fillStyle = '#ffffff';
+      c.font = '800 30px system-ui, sans-serif';
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillText(T(hv.nameKey), hx + 340, hy + 106);
+      c.fillStyle = libreH ? (actH ? '#ffd257' : '#8ce99a') : '#9aa7b4';
+      c.font = '600 24px system-ui, sans-serif';
+      c.fillText(libreH ? (actH ? T('own_enuso') : T('own_desbl'))
+        : '🔒', hx + 340, hy + 148);
+      if (!libreH && hv.lock) {
+        c.fillStyle = 'rgba(154,167,180,0.85)';
+        c.font = '600 20px system-ui, sans-serif';
+        c.fillText(this._mesaLockTxt(hv.lock) || '', hx + 340, hy + 184);
+      }
+    });
+    c.fillStyle = 'rgba(154,167,180,0.9)';
+    c.font = '600 22px system-ui, sans-serif';
+    c.fillText(T('shop_hint'), x0, 1318);
+    c.restore();
+  }
+
+  /** TIENDA › SUPERPODERES: PODERES_PALA completo con candado y precio
+   *  (TIENDA_PODER_PRECIO) — comprar = desbloqueo REAL: entra en
+   *  pp_poderes_v1 y Duelos Locos + la galería del Arcano lo reciben. */
+  _tiendaPoderes(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const des = this.poderesDesbloqueados();
+    const filasT = Math.ceil(PODERES_PALA.length / 4);
+    const sP = this._teScroll || (this._teScroll = {});
+    const sc = Math.min(sP.poder || 0, Math.max(0, filasT - 3));
+    const y0 = 320;
+    PODERES_PALA.slice(sc * 4, sc * 4 + 12).forEach((p, i) => {
+      const cx = x0 + (i % 4) * 328;
+      const cy = y0 + Math.floor(i / 4) * 330;
+      const tengo = des.indexOf(p.id) >= 0;
+      const coste = TIENDA_PODER_PRECIO[p.id] || null;
+      const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+      const sinMon = !tengo && coste != null && coste > mon;
+      const compradoP = tengo && this._comprado('poder', p.id);
+      const tipo = this._arconoTipoDe(p.id);
+      const idxT = rects.length;
+      rects.push(this._mapRect({ x: cx, y: cy, w: 300, h: 306,
+        id: 'tpo:' + p.id }));
+      const hovT = this.menuHover.includes(idxT);
+      this._vestRR(c, cx, cy, 300, 306, 20);
+      c.fillStyle = 'rgba(10,16,28,0.82)'; c.fill();
+      c.strokeStyle = tengo
+        ? (compradoP ? 'rgba(140,233,154,0.75)' : '#f5c842')
+        : (sinMon ? 'rgba(150,160,175,0.5)'
+          : (hovT ? '#ffffff' : 'rgba(160,120,255,0.6)'));
+      c.lineWidth = tengo ? 6 : 4;
+      c.stroke();
+      const icx = cx + 150, icy = cy + 108;
+      c.beginPath(); c.arc(icx, icy, 74, 0, Math.PI * 2);
+      c.fillStyle = 'rgba(0,0,0,0.3)'; c.fill();
+      c.strokeStyle = tipo[1]; c.lineWidth = 3.5;
+      c.beginPath(); c.arc(icx, icy, 74, 0, Math.PI * 2); c.stroke();
+      const imgP = this._tiendaPoderImg(p.id);
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      if (imgP && imgP.complete && imgP.naturalWidth) {
+        c.drawImage(imgP, icx - 62, icy - 62, 124, 124);
+      } else {
+        c.fillStyle = '#ffd257'; c.font = '900 64px system-ui, sans-serif';
+        c.fillText('⚡', icx, icy + 2);
+      }
+      if (!tengo) {
+        c.fillStyle = 'rgba(6,10,18,0.55)';
+        c.beginPath(); c.arc(icx, icy, 74, 0, Math.PI * 2); c.fill();
+        PP_ICONS.candado(c, icx, icy - 6, 1.9);
+      } else if (compradoP) {
+        c.save();
+        c.translate(icx, icy + 96); c.rotate(-0.10);
+        c.font = '900 22px system-ui, sans-serif';
+        c.fillStyle = 'rgba(140,233,154,0.8)';
+        c.fillText(T('own_comprado'), 0, 0);
+        c.restore();
+      }
+      c.fillStyle = '#cfe6ff';
+      c.font = '700 21px system-ui, sans-serif';
+      c.textBaseline = 'alphabetic';
+      const nomP = p.nombre();
+      let fN = 21;
+      while (fN > 14 && c.measureText(nomP).width > 280) {
+        fN -= 1; c.font = '700 ' + fN + 'px system-ui, sans-serif';
+      }
+      c.fillText(nomP, cx + 150, cy + 232);
+      c.fillStyle = tengo ? '#8ce99a' : (sinMon ? '#ffa94d' : '#c39bff');
+      c.font = '600 19px system-ui, sans-serif';
+      c.fillText(tengo ? '✓'
+        : '◉ ' + coste + ' ' + T('tienda_mon'), cx + 150, cy + 262);
+    });
+    c.fillStyle = 'rgba(154,167,180,0.9)';
+    c.font = '600 22px system-ui, sans-serif'; c.textAlign = 'left';
+    c.fillText(T('shop_hint'), x0, Math.min(y0 + 3 * 330 + 12, 1322));
+    if (filasT > 3) {
+      const bx2 = x0 + 1090;
+      btn('tescup', bx2, 330, 56, 56, '▲', false, undefined, undefined, 26);
+      btn('tescdown', bx2, 1100, 56, 56, '▼', false,
+        undefined, undefined, 26);
+    }
+    c.restore();
+  }
+
+  /** TIENDA › RECARGAR: monedero vivo + los 2 packs del mockup (pago
+   *  real: «Próximamente») + apoyo Ko-fi (canal de la portada). */
+  _tiendaRecarga(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80, W = pC.w - 160;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    this._vestRR(c, x0, 300, W, 110, 20);
+    c.fillStyle = 'rgba(10,18,38,0.6)'; c.fill();
+    c.strokeStyle = 'rgba(255,210,87,0.7)'; c.lineWidth = 3; c.stroke();
+    c.fillStyle = '#ffd257'; c.font = '900 58px system-ui, sans-serif';
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillText('◉', x0 + 36, 355);
+    c.fillStyle = '#ffffff'; c.font = '900 50px system-ui, sans-serif';
+    c.fillText(mon.toLocaleString('es-ES') + ' ' + T('tienda_mon'),
+      x0 + 116, 357);
+    c.textBaseline = 'alphabetic';
+    const packs = [['tienda_pack1_t', 'tienda_pack1_sub'],
+      ['tienda_pack2_t', 'tienda_pack2_sub']];
+    packs.forEach((p, i) => {
+      const pw = W / 2 - 12;
+      const px = x0 + i * (W / 2 + 12), py = 450, ph = 330;
+      const hovP = this.menuHover.includes(rects.length);
+      this._vestPlaca73(c, px, py, pw, ph, 24);
+      this._vestRR(c, px, py, pw, ph, 24);
+      c.strokeStyle = hovP ? '#ffffff' : 'rgba(232,180,90,0.4)';
+      c.lineWidth = hovP ? 5 : 3; c.stroke();
+      c.fillStyle = '#ffffff'; c.font = '900 40px system-ui, sans-serif';
+      c.textAlign = 'left';
+      c.fillText(T(p[0]), px + 30, py + 78);
+      c.fillStyle = 'rgba(150,214,255,0.95)';
+      c.font = '600 24px system-ui, sans-serif';
+      c.fillText(T(p[1]), px + 30, py + 124);
+      c.save();
+      c.translate(px + pw / 2, py + 210); c.rotate(-0.08);
+      c.font = '900 38px system-ui, sans-serif'; c.textAlign = 'center';
+      c.fillStyle = 'rgba(255,210,87,0.92)';
+      c.fillText(T('tienda_prox_t'), 0, 0);
+      c.restore();
+      c.textAlign = 'left';
+      c.fillStyle = 'rgba(154,167,180,0.85)';
+      c.font = '600 19px system-ui, sans-serif';
+      c.fillText(T('tienda_packs_sub'), px + 30, py + 288);
+      rects.push(this._mapRect({ x: px, y: py, w: pw, h: ph,
+        id: 'tpack' }));
+    });
+    btn('tkofi', x0, 820, W, 120, T('tienda_kofi'), false,
+      undefined, undefined, 36);
+    c.fillStyle = 'rgba(154,167,180,0.9)';
+    c.font = '600 24px system-ui, sans-serif'; c.textAlign = 'left';
+    c.fillText(T('tienda_ganar'), x0, 986);
+    c.restore();
+  }
+
+  /** PALAS / MESAS / AVATARES 3D: «Próximamente» — no hay catálogo de
+   *  economía para esos recursos todavía (orden del dueño: las 8
+   *  categorías existen; el contenido llega en fases siguientes). */
+  _tiendaProximamente(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const cx = pC.x + pC.w / 2;
+    this._vestMedallion(c, cx, 470, 150, 'plus');
+    c.fillStyle = '#ffd257';
+    c.font = '900 64px system-ui, sans-serif'; c.textAlign = 'center';
+    c.textBaseline = 'alphabetic';
+    c.fillText(T('tienda_prox_t'), cx, 700);
+    c.fillStyle = 'rgba(154,167,180,0.95)';
+    c.font = '600 30px system-ui, sans-serif';
+    c.fillText(T('tienda_prox_sub'), cx, 772);
+    c.restore();
+  }
+
+  /** Fallback LEGADO de la cartela TIENDA si el arte del dueño no llegara
+   *  (misma funcionalidad, estética de la casa). */
+  _tiendaPrincipal(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 60, W = pC.w - 120;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    this._vestRR(c, x0 + W - 340, 40, 340, 96, 18);
+    c.fillStyle = 'rgba(10,18,38,0.6)'; c.fill();
+    c.strokeStyle = 'rgba(255,210,87,0.7)'; c.lineWidth = 3; c.stroke();
+    c.fillStyle = '#ffd257'; c.font = '900 44px system-ui, sans-serif';
+    c.textAlign = 'right'; c.textBaseline = 'middle';
+    c.fillText('◉ ' + mon.toLocaleString('es-ES'), x0 + W - 30, 88);
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    this._tiendaTop().forEach((t, i) => {
+      const pw = (W - 380) / 3 - 16;
+      const px = x0 + i * ((W - 380) / 3), py = 190, ph = 250;
+      const def = t[0] === 'bola'
+        ? BOLA_ASPECTOS.find((s) => s.id === t[1])
+        : (t[0] === 'avatar' ? avatarDe(t[1]) : marcoDe(t[1]));
+      if (!def) return;
+      const hovB = this.menuHover.includes(rects.length);
+      this._vestPlaca73(c, px, py, pw, ph, 20);
+      this._vestRR(c, px, py, pw, ph, 20);
+      c.strokeStyle = hovB ? '#ffffff' : 'rgba(232,180,90,0.4)';
+      c.lineWidth = hovB ? 5 : 3; c.stroke();
+      const icx = px + 110, icy = py + 125;
+      if (t[0] === 'bola') {
+        c.save(); c.shadowColor = 'rgba(186,85,255,0.85)'; c.shadowBlur = 22;
+        c.fillStyle = '#' + (def.color || 0xb44dff)
+          .toString(16).padStart(6, '0');
+        c.beginPath(); c.arc(icx, icy, 58, 0, Math.PI * 2); c.fill();
+        c.restore();
+      } else if (t[0] === 'avatar') {
+        this._avatarDibuja(c, icx, icy, 66, def.id);
+      } else {
+        this._avatarDibuja(c, icx, icy,
+          sbRadioAvatarEnMarco(def.id, 66),
+          (this._perfil && this._perfil.avatar) || 'robot');
+        this._marcoDibuja(c, icx, icy, 66, def.id);
+      }
+      c.fillStyle = '#ffffff'; c.font = '800 28px system-ui, sans-serif';
+      c.fillText(this._tiendaNombre(def), px + 205, py + 88);
+      c.fillStyle = '#ffd257'; c.font = '800 24px system-ui, sans-serif';
+      c.fillText('◉ ' + (def.coste | 0) + ' ' + T('tienda_mon'),
+        px + 205, py + 130);
+      c.fillStyle = 'rgba(150,214,255,0.9)';
+      c.font = '600 20px system-ui, sans-serif';
+      c.fillText(T('tienda_ver'), px + 205, py + 176);
+      rects.push(this._mapRect({ x: px, y: py, w: pw, h: ph,
+        id: 'tbest:' + t[0] + ':' + t[1] }));
+    });
+    const CATS = [['tiendav', 'tienda_av_t'], ['tiendama', 'tienda_ma_t'],
+      ['tiendabo', 'tienda_bo_t'], ['tiendapa', 'tienda_pa_t'],
+      ['tiendaha', 'tienda_ha_t'], ['tiendame', 'tienda_me_t'],
+      ['tiendaav3', 'tienda_av3_t'], ['tiendapo', 'tienda_po_t']];
+    CATS.forEach((k, i) => {
+      const bx = x0 + (i % 4) * (W / 4 + 4), bw2 = W / 4 - 24;
+      const by = 470 + Math.floor(i / 4) * 150;
+      btn('page:' + k[0], bx, by, bw2, 130, T(k[1]), false,
+        undefined, undefined, 26);
+    });
+    btn('page:tiendarec', x0, 790, W, 120, T('tienda_recarga'), false,
+      undefined, undefined, 36);
+    c.restore();
+  }
+
+  /** FASE 205 · cauce común de compra de la TIENDA (dos toques, la
+   *  economía r85/r180 intacta): libre → equipa; con precio → arma y
+   *  compra con _comprar (pp_compras) y aplica el equipado al vuelo. */
+  _tiendaCompraFluye(tipo, id) {
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    if (tipo === 'bola') {
+      const skB = BOLA_ASPECTOS.find((s) => s.id === id);
+      if (!skB) return;
+      const nombreB = this._tiendaNombre(skB);
+      if (this._aspectoLibre('bola', skB)) {
+        try { localStorage.setItem('pp_bolaskin', skB.id); }
+        catch (eB1) { /* */ }
+        this._bolaTinte(skB);
+        this.rules.message = T('msg_bola_skin', { v: nombreB });
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        return;
+      }
+      if (skB.coste == null) {
+        this.rules.message =
+          this._mesaLockTxt(skB.lock) || T('mesa_lock_hint');
+        this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+        return;
+      }
+      if ((skB.coste | 0) > mon) {
+        this.rules.message = T('shop_falta',
+          { n: Math.max(1, (skB.coste | 0) - mon) });
+        this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+        return;
+      }
+      const armB = this._compraArm;
+      if (armB && armB.tipo === 'bola' && armB.id === skB.id) {
+        if (this._comprar('bola', skB.id, skB.coste)) {
+          try { localStorage.setItem('pp_bolaskin', skB.id); }
+          catch (eB2) { /* */ }
+          this._bolaTinte(skB);
+          this.rules.message = T('shop_ok', { v: nombreB, n: skB.coste });
+          this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
+        } else {
+          this.rules.message = T('shop_falta', { n: skB.coste });
+          this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+        }
+        this._compraArm = null;
+      } else {
+        this._compraArm = { tipo: 'bola', id: skB.id };
+        this.rules.message = T('shop_ask', { v: nombreB, n: skB.coste });
+      }
+      return;
+    }
+    // avatar / marco — el mismo cauce r156/r180 del MI PERFIL
+    const defP = tipo === 'avatar' ? avatarDe(id) : marcoDe(id);
+    if (!defP || !this._perfil) return;
+    const nombreP = this._tiendaNombre(defP);
+    if (this._perfilLibre(tipo, defP)) {
+      this._perfil[tipo] = defP.id;
+      this._perfilGuarda();
+      this.rules.message = T('perfil_guardado');
+      this.audio.playOsc(660, 990, 0.09, 'triangle', 0.14, 0);
+      return;
+    }
+    if (defP.coste == null) {
+      this.rules.message = this._lockNombre(defP);
+      this.audio.playOsc(330, 260, 0.12, 'sine', 0.12, 0);
+      return;
+    }
+    if ((defP.coste | 0) > mon) {
+      this.rules.message = T('perfil_falta',
+        { n: Math.max(1, (defP.coste | 0) - mon) });
+      this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+      return;
+    }
+    const armP = this._compraArm;
+    if (armP && armP.tipo === tipo && armP.id === defP.id) {
+      if (this._comprar(tipo, defP.id, defP.coste)) {
+        this._perfil[tipo] = defP.id;
+        this._perfilGuarda();
+        this.rules.message = T('perfil_compra_ok');
+        this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
+      } else {
+        this.rules.message = T('perfil_falta', { n: defP.coste });
+        this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+      }
+      this._compraArm = null;
+    } else {
+      this._compraArm = { tipo, id: defP.id };
+      this.rules.message = T('perfil_compra',
+        { v: nombreP, n: defP.coste });
+    }
+  }
+
   /* ======================================================================
    *  r39 (v3.6.135) · EL APARTADO ARCANO — petición del dueño: el hall
    *  estrena un icono con forma de búho (Arcano.png) que emite un ligero
@@ -12590,7 +13559,9 @@ class PingPongGame {
       // honesto. La BOLA LOCA conserva su siembra de serie (regla FASE
       // 160 del dueño, arriba).
       const iCripto = lista.indexOf('cripto');
-      if (iCripto >= 0) {
+      // FASE 205 · si la Criptonita se COMPRÓ en la TIENDA, el retiro
+      // r108 no corre: la compra es un desbloqueo real y estable.
+      if (iCripto >= 0 && !this._comprado('poder', 'cripto')) {
         lista.splice(iCripto, 1);
         try {
           localStorage.setItem('pp_poderes_v1', JSON.stringify(lista));
@@ -12658,6 +13629,16 @@ class PingPongGame {
     return t;
   }
 
+  /** FASE 205 · la galería del ARCANO muestra SÓLO los superpoderes
+   *  libres o comprados (orden del dueño: «el resto estarán en la
+   *  tienda») — el catálogo completo con candados vive en TIENDA ›
+   *  SUPERPODERES, donde además se COMPRAN con monedas. */
+  _arconoLista() {
+    let des = [];
+    try { des = this.poderesDesbloqueados(); } catch (eAL) { des = []; }
+    return PODERES_PALA.filter((p) => des.indexOf(p.id) >= 0);
+  }
+
   /** REPIINTA el panel de la galería con el poder del índice vivo.
    *  r41 · conVoz=false silencia la presentación (la ENTRADA anuncia el
    *  hint primero y presenta el poder 2,3 s después — UNA voz viva). */
@@ -12665,10 +13646,14 @@ class PingPongGame {
     if (!this.arcaneGroup) return;
     const A = this.arcaneGroup.userData && this.arcaneGroup.userData.arcono;
     if (!A) return;
-    const n = PODERES_PALA.length;
+    // FASE 205 · la galería muestra SÓLO los libres o comprados
+    // (orden del dueño): el registro completo vive en la TIENDA.
+    const listaA = this._arconoLista();
+    const n = listaA.length;
+    if (!n) return;
     if (this._arconoIdx >= n) this._arconoIdx = n - 1;
     if (this._arconoIdx < 0) this._arconoIdx = 0;
-    const p = PODERES_PALA[this._arconoIdx];
+    const p = listaA[this._arconoIdx];
     const des = this.poderesDesbloqueados();
     const bloqueado = des.indexOf(p.id) < 0;
     const tipo = this._arconoTipoDe(p.id);
@@ -12747,7 +13732,8 @@ class PingPongGame {
     if (!A) return false;
     if (A.flechas.R && A.flechas.R.mesh.visible &&
         this._arconoRayMesh(i, A.flechas.R.mesh)) {
-      this._arconoIdx = Math.min(PODERES_PALA.length - 1, this._arconoIdx + 1);
+      this._arconoIdx = Math.min(this._arconoLista().length - 1,
+        this._arconoIdx + 1);
       this._arconoRepinta();
       this.audio.playOsc(620, 880, 0.08, 'sine', 0.1, 0);
       return true;
@@ -12837,7 +13823,7 @@ class PingPongGame {
       // YA DESBLOQUEADO (nace sin candado — poderesDesbloqueados la
       // siembra) es la primera ficha que el dueño ve; el joystick ⟷
       // cicla el resto del registro (índice AUTOMÁTICO, data-driven).
-      this._arconoIdx = Math.max(0, PODERES_PALA.findIndex(
+      this._arconoIdx = Math.max(0, this._arconoLista().findIndex(
         (x) => x.id === 'bolaloca'));
       if (this.hallGroup) this.hallGroup.visible = false;
       if (this.menuGroup) this.menuGroup.visible = false;

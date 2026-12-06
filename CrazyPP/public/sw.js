@@ -23,7 +23,7 @@
  *    instalación no duplica el peso.
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.10.0-AVT2';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.12.0-AVT2';   // ← SELLO: bump_version.py lo parchea · FASE 205   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',

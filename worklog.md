@@ -14269,3 +14269,88 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   SOLO-relay) · main empujado 8003424d..b4c6be35 · verify_pages_live
   3.11.14-SALIR1: 217 OK · 0 fallos de red · 0 pageerrors AL INTENTO 1 ·
   tag/Release/sw.js tres líneas iguales (crazypp-v3.11.14-SALIR1).
+
+## §132 · CREAR1 · v3.11.15-CREAR1 · fase 238 · LA CARTELA «CREAR PARTIDAS» DE MULTIJUGADOR ESTRENA EL ARTE DEL DUEÑO — BASE ES/EN CON RÓTULOS HORNEADOS Y MÁSCARA ORO AL APUNTAR
+
+- INCIDENCIA DE SESIÓN (patrón conocido): el sandbox se recicló ENTRE
+  mensajes y /home/z/my-project/CrazyPP dejó de ser el repo del juego
+  (directorio vacío con otro proyecto montado encima en la raíz) — el
+  historial completo estaba a salvo en GitHub hasta d01d8196 (§131) y el
+  repo se RESTAURÓ por clon (remote con el GIT_TOKEN del dueño en
+  .git/config, jamás en disco): HEAD d01d8196 · tags v3.11.13-PERF1 y
+  v3.11.14-SALIR1 en sitio · node_modules regenerado con npm install (el
+  clon no lo trae — los test_fisica*.mjs morían por «three» sin más).
+- PETICIÓN DEL DUEÑO (crear.zip): «crear la cartela del apartado
+  Multijugador de Crear partidas. Te dejo un mockup, y el arte necesario
+  para montarlo» — crear_es.png / crear_en.png 1672×941 (rótulos
+  HORNEADOS en ambos idiomas — patrón nuevo_set r220: el pintor elige el
+  arte por idioma), crear_mascara.png 655×267 (marco oro + medallón de
+  herramientas + banda semi) y crear_mockup.jpg (tarjeta sup-izq
+  seleccionada en oro).
+- DOS DECISIONES DEL DUEÑO (preguntadas antes de cablear): (1) las dos
+  tarjetas «JUEGOS POR PAREJAS» del arte son DECORATIVAS — el 2v2 online
+  no existe aún (sólo el prototipo local DOBLES 2v2 de r119 contra IA
+  en Ajustes›Juego); se pintan y se visten con el oro al apuntar pero el
+  clic no abre flujo alguno (case 'mjpair' documentado en menuClick —
+  clic honesto). (2) El estado oro es HOVER: cada una de las 4 tarjetas
+  dibuja la máscara cuando el rayo pasa sobre ella (mismo lenguaje que
+  el oro de salir/fin).
+- ARTE (public/assets/ui/Crear/, 751 KB frente a 4.6 MB del zip):
+  optimiza_crear_r238 NUEVO (el optimizador de r236 se perdió con el
+  sandbox) — PNG paleta 256 con alfa vía FASTOCTREE+Floyd-Steinberg:
+  crear_es 2232→359 KB (error medio 8.2 · p99 27 · alfa 0.62) · crear_en
+  2203→355 KB (8.4 · 28 · 0.65) · crear_mascara 156→27 KB (6.3 · 21 ·
+  1.64).
+- GEOMETRÍA MEDIDA CON PIL sobre el arte 1672×941: tarjetas TL x147..794
+  · TR x891..1542, filas y294..591 (individuales, borde superior
+  294..302) e y605..877 (por parejas) — la máscara (opaco x8..654,
+  647 px = ancho EXACTO de la tarjeta izquierda) se alinea al borde
+  INFERIOR de la tarjeta (origen y = borde − 265), como el mockup; el
+  borde azul superior de la tarjeta queda a la vista sobre el oro (el
+  mockup lo limpiaba — lectura de PLACA DE SELECCIÓN sobre la tarjeta,
+  pacto con el dueño). Banner MULTIJUGADOR y cabeceras DUELOS
+  CLÁSICOS/★ DUELOS LOCOS ★ horneadas (medición por barridos: pala roja
+  x390..560 · y40..170; oro de Locos y~215..270).
+- PINTOR (c12 · _multiCrear reescrito, patrón SALIR1): arte cargado →
+  drawImage a ESCALA NATIVA (1672 cabe en la C útil 1680 — cero
+  reescalado, la máscara cae exacta) en ay 345 bajo el VOLVER r187
+  (mjcrearsel, intacto) · hover ANTES de empujar rects (los 4 índices
+  consecutivos tras el volver, truco _mjArtBtn) → máscara sobre la
+  tarjeta apuntada · rects: mjnorm (TL) y mjduel (TR) CON ids del
+  despachador INTACTOS (cada tarjeta abre la elección
+  PÚBLICA/PRIVADA r80/r74) + 2 mjpair decorativas · FALLBACK: sin arte
+  (o a medio cargar) la página r185 sigue TAL CUAL — título oro
+  mj_crear_t + dos tarjetas de modo placa-de-museo r73.
+- ARNÉS: probe_crear_r238 NUEVA (32 asertos: arte ES/EN/máscara en
+  caché · ids vivos con coords NATIVAS ax1012/ay345 — mjnorm en
+  (1159,639) 647×297 y mjduel 651×297 · mjcrearsel · píxeles del
+  horneado: pala roja del banner, rótulo blanco, borde neón, oro de
+  Locos · SIN oro en reposo · hover oro sobre las 4 tarjetas (mjnorm,
+  mjduel y las 2 decorativas) · clic decorativa INERTES (page/modo
+  intactos) · clic mjnorm → _mjMode 'normal' (flujo r80 intacto) ·
+  arte EN ≠ ES por diff de píxeles tras persistir pp_lang y RECARGAR ·
+  fallback: ids vivos + título oro + texto blanco de tarjeta + SIN
+  pala roja · 6 PNG pixel-true). LECCIÓN DE SONDA: el headless nace con
+  navigator.language=en-US — la primera instalación del juego detecta
+  EN y el snapshot «ES» era EN (diff 0); anclado con add_init_script
+  que fija pp_lang='es' SOLO si no existe (el setItem('en') del §8
+  sobrevive a la recarga). Otra lección: los botones DOM del arranque
+  (c13 · data-lang) y las banderas de la cartela Main viven FUERA del
+  alcance de la sonda — la persistencia+recarga es el camino real
+  verificable.
+- BATERÍA (fase 238, build 3.11.15-CREAR1): probe_crear 32/32 ·
+  probe_sync 33/33 · probe_salir PASS (regresión fase 237) ·
+  probe_shop2 11/11 (PERF1 intacta) · probe_ico 3/3 · probe_shop PASS ·
+  probe_setf 25/25 · fin_maquina PASS · fin7 PASS · MJ1 PASS ·
+  qa_version 29/29 (BYTE-EXACTO contra el golden nuevo) ·
+  qa_rendimiento 12/12 (2,840,452 B dentro del +1 %) · física 12
+  escenarios · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 ·
+  MOD90 43 ok + 2 de presupuesto preexistentes. probe_voz_r230 sigue
+  stale (fase 232 — verificado también sobre baseline limpio).
+- Sello fase 238 vía bump_version.py desde 3.11.14-SALIR1 (golden
+  6eb60bdf70e4e78d… · 2,840,452 B · byte-exacto · hub
+  v31114-salir1 → v31115-crear1).
+- DESPLIEGUE (estado): 4 ZIPs v31115-crear1 en download/ y
+  public/descargas/ (COMPLETO · ligera · CLOUDFLARE · SOLO-relay,
+  integridad zip verificada por build_zip) — deploy pages + Release +
+  backup tras el commit (GIT_TOKEN del dueño en .git/config del clon).

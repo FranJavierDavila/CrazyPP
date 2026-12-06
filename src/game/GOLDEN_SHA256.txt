@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.14-SALIR1, fase 237 · SALIR1; sello actualizado
-# por bump_version.py desde 3.11.13-PERF1)
-437963b2005fee62c2c24d2064f3212fd92958b793e1524708c526db05892bd9
+# SHA256 del game.html que produjo esta división (3.11.15-CREAR1, fase 238 · CREAR1; sello actualizado
+# por bump_version.py desde 3.11.14-SALIR1)
+6eb60bdf70e4e78d16b2cf7c7cdfd8c967910fb8a20eeeb71cebabae1082108a

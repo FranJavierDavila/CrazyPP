@@ -2551,6 +2551,15 @@ export class PingPongGame {
         sSalirOn: 'assets/ui/Salir/btn_salir_on.png',
         sMenu: 'assets/ui/Salir/btn_menu.png',
         sMenuOn: 'assets/ui/Salir/btn_menu_on.png',
+        // CREAR1 · fase 238 · CARTELA «CREAR PARTIDAS» — arte del dueño
+        // (crear.zip): base ES/EN 1672×941 con los RÓTULOS HORNEADOS (el
+        // pintor elige el arte por idioma — patrón nuevo_set r220) y la
+        // MÁSCARA oro 655×267 del estado al apuntar (marco + medallón de
+        // herramientas + banda semi). Sin arte la página r185 sigue tal
+        // cual (fallback progresivo).
+        cEs: 'assets/ui/Crear/crear_es.png',
+        cEn: 'assets/ui/Crear/crear_en.png',
+        cMasc: 'assets/ui/Crear/crear_mascara.png',
       };
       for (const [k177, f177] of Object.entries(arte177)) {
         const im177 = new Image();
@@ -3210,12 +3219,14 @@ export class PingPongGame {
       : { x: x - 6, y: y0 - 3, w: 16 + 12, h: hR + 6, id: ns + ':track' });
   }
 
-  /** r185 · CREAR SALA — elección de MODALIDAD (Normal / Duelo Loco) con
-   *  las tarjetas r80 (ids mjnorm/mjduel intactos: cada una abre la
-   *  elección PÚBLICA/PRIVADA r74). Vuelta al landing con mjcrearsel. */
+  /** r185 · CREAR SALA — elección de MODALIDAD con el arte del dueño
+   *  (CREAR1 · fase 238: cartela 1672×941 ES/EN + máscara oro al apuntar;
+   *  ids mjnorm/mjduel intactos: cada tarjeta abre la elección
+   *  PÚBLICA/PRIVADA r74; las «por parejas» son decorativas). Vuelta al
+   *  landing con mjcrearsel; sin arte, las tarjetas r185 de reserva. */
   _multiCrear(rects) {
     const c = this.menuCanvas.getContext('2d');
-    const { x0, w0 } = this._multiEnC();
+    const { pC, x0, w0 } = this._multiEnC();
     const mm0 = this._menuMap;
     this._menuMap = null;
     c.save();
@@ -3228,20 +3239,73 @@ export class PingPongGame {
       this._mjArtBtn(rects, 'mjcrearsel', x0, y, 214, 74,
         '◀  ' + T('tab_multi').slice(0, 11), 'mAmigos');
     }
-    y += 108;
-    c.textAlign = 'left';
-    c.textBaseline = 'alphabetic';
-    c.fillStyle = '#e8b45a';
-    c.font = '800 27px Outfit, system-ui, sans-serif';
-    c.fillText(T('mj_crear_t'), x0, y);
-    y += 30;
-    this._modeCard(rects, 'mjnorm', x0, y, w0, 150,
-      T('mj_norm_t'), T('mj_norm_s'), '#2f9e44', '#1e7c33',
-      PP_ICONS.match);
-    y += 174;
-    this._modeCard(rects, 'mjduel', x0, y, w0, 150,
-      T('mj_duel_t'), T('mj_duel_s'), '#ba58ff', '#7a1fd0',
-      PP_ICONS.match);
+    // CREAR1 · fase 238 · CARTELA «CREAR PARTIDAS» CON EL ARTE DEL DUEÑO
+    // (crear.zip): base 1672×941 ES/EN con los rótulos HORNEADOS (el
+    // pintor elige el arte por idioma — patrón nuevo_set) y la MÁSCARA
+    // oro 655×267 (marco + medallón de herramientas + banda semi) que se
+    // dibuja SOBRE la tarjeta apuntada (hover — decisión del dueño: cada
+    // una de las 4 la viste al apuntarla, como el oro de salir/fin).
+    // Geometría medida con PIL sobre el arte: tarjetas TL x147..794 ·
+    // TR x891..1542 con filas y294..591 (individuales) e y605..877 (por
+    // parejas); la máscara (opaco x8..654) se alinea al borde INFERIOR
+    // de la tarjeta, como el mockup. Dibujo a ESCALA NATIVA (1672 cabe
+    // en la C útil 1680 — cero reescalado, la máscara cae exacta).
+    // PULSABLES: TL → mjnorm (DUELOS CLÁSICOS · individuales) y TR →
+    // mjduel (★ DUELOS LOCOS ★ · individuales) — ids del despachador
+    // INTACTOS. Las dos «JUEGOS POR PAREJAS» son DECORATIVAS por ahora
+    // (decisión del dueño: el 2v2 online no existe aún — case mjpair
+    // documentado en menuClick). Sin arte (o a medio cargar) la página
+    // r185 sigue TAL CUAL (fallback progresivo — mismo pacto que
+    // Salir/Ajustes/Fin).
+    const art = this._icoArt && (TLang() === 'en'
+      ? this._icoArt.cEn : this._icoArt.cEs);
+    const masc = this._icoArt && this._icoArt.cMasc;
+    if (art && art.complete && art.naturalWidth) {
+      const ax = pC.x + pC.w / 2 - art.naturalWidth / 2;
+      const ay = 345;
+      c.drawImage(art, ax, ay, art.naturalWidth, art.naturalHeight);
+      // hover ANTES de empujar los rects (los 4 índices son consecutivos
+      // tras el VOLVER — mismo truco que _mjArtBtn con rects.length)
+      const i0 = rects.length;
+      const TARJ = [
+        { x: 147, y: 294, w: 647, h: 297, id: 'mjnorm', mx: 139,
+          hv: this.menuHover.includes(i0) },
+        { x: 891, y: 294, w: 651, h: 297, id: 'mjduel', mx: 885,
+          hv: this.menuHover.includes(i0 + 1) },
+        { x: 147, y: 605, w: 647, h: 272, id: 'mjpair', mx: 139,
+          hv: this.menuHover.includes(i0 + 2) },
+        { x: 891, y: 605, w: 651, h: 272, id: 'mjpair', mx: 885,
+          hv: this.menuHover.includes(i0 + 3) },
+      ];
+      if (masc && masc.complete && masc.naturalWidth) {
+        for (const t of TARJ) {
+          if (!t.hv) continue;
+          // máscara al borde INFERIOR (mockup): origen y = borde − 265
+          c.drawImage(masc, ax + t.mx, ay + (t.y + t.h - 265),
+            masc.naturalWidth, masc.naturalHeight);
+        }
+      }
+      for (const t of TARJ) {
+        rects.push(this._mapRect({ x: ax + t.x, y: ay + t.y,
+          w: t.w, h: t.h, id: t.id }));
+      }
+    } else {
+      // FALLBACK r185 · título + dos tarjetas de modo (tal cual)
+      y += 108;
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.fillStyle = '#e8b45a';
+      c.font = '800 27px Outfit, system-ui, sans-serif';
+      c.fillText(T('mj_crear_t'), x0, y);
+      y += 30;
+      this._modeCard(rects, 'mjnorm', x0, y, w0, 150,
+        T('mj_norm_t'), T('mj_norm_s'), '#2f9e44', '#1e7c33',
+        PP_ICONS.match);
+      y += 174;
+      this._modeCard(rects, 'mjduel', x0, y, w0, 150,
+        T('mj_duel_t'), T('mj_duel_s'), '#ba58ff', '#7a1fd0',
+        PP_ICONS.match);
+    }
     c.restore();
     this._menuMap = mm0;
   }
@@ -10767,6 +10831,13 @@ export class PingPongGame {
         this.rules.message = '';
         this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
         this.drawMenu();
+        break;
+      case 'mjpair':
+        // CREAR1 · fase 238 · «JUEGOS POR PAREJAS» DECORATIVAS (decisión
+        // del dueño): el 2v2 online no existe aún — la tarjeta se viste y
+        // apunta con su máscara oro, pero el clic no abre flujo alguno
+        // (clic honesto). Cuando la fase del 2v2 llegue, este caso manda
+        // a su sala.
         break;
       case 'net':
         if (arg === 'host') {

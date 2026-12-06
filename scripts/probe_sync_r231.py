@@ -113,7 +113,7 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(2000)
         res['version'] = await pg.evaluate('() => window.__PP_VERSION')
-        afirmar('version_sync1', res['version'] == '3.11.14-SALIR1',
+        afirmar('version_sync1', res['version'] == '3.11.15-CREAR1',
                 res['version'])
 
         # ══ 1 · PARTIDA VIVA: las DOS placas visibles y en su sitio (r230/231) ══

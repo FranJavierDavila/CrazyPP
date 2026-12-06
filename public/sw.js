@@ -23,7 +23,7 @@
  *    instalación no duplica el peso.
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.11.11-ICO2';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.11.12-SHOP2';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',

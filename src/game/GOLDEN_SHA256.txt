@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.11-ICO2, fase 234 · ICO2 · la misma foto del dueño en el icono de música del salón (dos estados, swap de textura); sello actualizado
-# por bump_version.py desde 3.11.10-ICO1)
-527ea6896829ae91b29835e19ef2aca7aed8329f01c752eb2ea2fba4b28dbd6e
+# SHA256 del game.html que produjo esta división (3.11.12-SHOP2, fase 235 · SHOP2: la promo CENTRADA en la ventana dorada real de shop.png (barrido de pixeles neutros con mediana: interior x 194..577 y 355..786, centro 386,570 - la medida antigua 260/370 apuntaba al tejadillo) + LATIDO lub-dub (escalado secuencial 12.5%/8% por ciclo de 1,7s en promo y halo, escala desde el centro) + SONIDITO de atencion sincronizado (ding-dong 880/1174 Hz por el bus FX, silencio sin ctx) - re-sellado sobre ICO2 (fase 234) con los 6 hunks SHOP2 re-aplicados sin solape; sello actualizado
+# por bump_version.py desde 3.11.11-ICO2)
+5d365a099d01cde2fe0a52dc7d04db3b47f55b4691e7506d68d2715af595602e

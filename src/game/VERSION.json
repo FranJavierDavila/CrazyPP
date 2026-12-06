@@ -1,10 +1,10 @@
 {
-  "version": "3.11.11-ICO2",
-  "fase": 234,
-  "faseNombre": "ICO2 · la misma foto del dueño en el icono de música del salón (dos estados, swap de textura)",
+  "version": "3.11.12-SHOP2",
+  "fase": 235,
+  "faseNombre": "SHOP2: la promo CENTRADA en la ventana dorada real de shop.png (barrido de pixeles neutros con mediana: interior x 194..577 y 355..786, centro 386,570 - la medida antigua 260/370 apuntaba al tejadillo) + LATIDO lub-dub (escalado secuencial 12.5%/8% por ciclo de 1,7s en promo y halo, escala desde el centro) + SONIDITO de atencion sincronizado (ding-dong 880/1174 Hz por el bus FX, silencio sin ctx) - re-sellado sobre ICO2 (fase 234) con los 6 hunks SHOP2 re-aplicados sin solape",
   "sdk": "1.6.0",
-  "fecha": "2026-12-05",
-  "hub": "v31111-ico2",
+  "fecha": "2026-12-06",
+  "hub": "v31112-shop2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2828999,
-  "golden": "527ea6896829ae91b29835e19ef2aca7aed8329f01c752eb2ea2fba4b28dbd6e"
+  "tamano": 2831926,
+  "golden": "5d365a099d01cde2fe0a52dc7d04db3b47f55b4691e7506d68d2715af595602e"
 }

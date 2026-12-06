@@ -6531,12 +6531,22 @@ export class PingPongGame {
     // cartela 750×1000 centrada en la rodaja (99..849 · 200..1200) — el
     // arte entra ×0.9766 UNIFORME (aspecto nativo 768×1024 intacto).
     x: 99, y: 200, w: 750, h: 1000,
-    // CENTRO de la ventana de presentación (marco dorado del arte, medido
-    // sobre shop.png 768×1024: ventana x 128..392 · y 232..508)
-    ventCx: 260, ventCy: 370,
-    promoW: 452,      // ancho del icono en px de LIENZO (~60 % de la cartela)
+    // CENTRO de la ventana de presentación — MEDIDO sobre shop.png 768×1024
+    // (SHOP2 · barrido de píxeles neutros brillantes con mediana por filas
+    // y columnas: interior claro x 194..577 · y 355..786 · centro 386,570).
+    // La medida antigua 260/370 apuntaba AL TEJADILLO: el icono nacía arriba-
+    // izquierda tapando la marquesina (captura 2 del dueño) — su círculo
+    // verde de la captura 1 manda: la promo vive CENTRADA en la ventana.
+    ventCx: 386, ventCy: 570,
+    promoW: 330,      // ancho del icono en px de LIENZO (~88 % de la ventana
+                      // 374 px — proporción de la captura del dueño; antes
+                      // 452 se salía de la ventana por encima del marco)
     flot: 10,         // px de flotación (vaivén suave ~4,5 s)
     cicloMs: 10000,   // destello del halo + rotación de promos (dueño: 10 s)
+    latMs: 1700,      // SHOP2 · ciclo del LATIDO (lub-dub + pausa — dueño:
+                      // «movimiento de escalado secuencial… como un latido»)
+    latAmp: [0.125, 0.08],   // amplitud de cada golpe (el 2.º, más suave)
+    alarmaMs: 150,    // separación ding→dong del sonidito de atención
     halo: [255, 208, 92],   // dorado de la casa
   };
 
@@ -6655,10 +6665,12 @@ export class PingPongGame {
   /** fase 218 · LATIDO por fotograma de la tienda flotante (desde
    *  menuFxTick — GPU pura, lección r83): flotación de la promo, HALO que
    *  destella UNA vez por ciclo de 10 s y ROTACIÓN de la lista con
-   *  crossfade de 400 ms. Sólo vive en la CARTELA MAIN (página 'main' con
-   *  arte completo): al abrir la TIENDA —o cualquier otra cartela— las
-   *  mallas se apagan («desapareciendo todas las que estuviesen
-   *  presentes» — dueño). */
+   *  crossfade de 400 ms. SHOP2 · la promo late (escalado secuencial
+   *  lub-dub del dueño) y CADA ciclo dispara su sonidito de atención
+   *  (_shopAlarma — sonido y latido nacen juntos). Sólo vive en la
+   *  CARTELA MAIN (página 'main' con arte completo): al abrir la TIENDA
+   *  —o cualquier otra cartela— las mallas se apagan y el latido calla
+   *  («desapareciendo todas las que estuviesen presentes» — dueño). */
   _shopTick(ahora) {
     const SH = this.constructor.SHOP;
     const vivo = !!(this.menuOpen && this.menuPage === 'main' &&
@@ -6684,6 +6696,25 @@ export class PingPongGame {
     const cy = SH.y + (SH.ventCy / 1024) * SH.h;
     const fy = Math.sin(t * 1.4) * SH.flot;       // flotación (~4,5 s)
     const rz = Math.sin(t * 1.15 + 0.4) * 0.02;   // cabeceo mínimo
+    // SHOP2 · LATIDO («escalado secuencial… como un latido» — dueño):
+    // doble golpe lub-dub — sube 12,5 %, baja, vuelve a subir 8 % y baja de
+    // nuevo, reposa lo restante del ciclo. kLat multiplica promo Y halo
+    // (escalan desde el CENTRO de la malla: no deriva la posición).
+    const latP = (ahora % SH.latMs) / SH.latMs;
+    const th1 = latP < 0.14
+      ? Math.sin(Math.PI * latP / 0.14) : 0;
+    const th2 = (latP >= 0.20 && latP < 0.34)
+      ? Math.sin(Math.PI * (latP - 0.20) / 0.14) : 0;
+    const kLat = 1 + SH.latAmp[0] * th1 + SH.latAmp[1] * th2;
+    // SHOP2 · «un sonidito o alarma» (dueño): ding-dong suave al ARRANCAR
+    // cada ciclo — el oído recibe el mismo ritmo que el ojo. Bus FX:
+    // respeta el volumen de efectos; sin ctx (sin gesto aún) no suena y
+    // el bucle NUNCA se entera.
+    const latN = Math.floor(ahora / SH.latMs);
+    if (latN !== this._shopLatN) {
+      this._shopLatN = latN;
+      this._shopAlarma();
+    }
     // ROTACIÓN de la lista cada ciclo (dueño: «diferentes alertas de
     // promociones»); el crossfade lo arma el cambio de textura abajo
     const ciclo = Math.floor(ahora / SH.cicloMs);
@@ -6718,9 +6749,10 @@ export class PingPongGame {
       this._shopFadeT0 = ahora;
     }
     // geometría viva: ancho FIJO, alto POR IMAGEN (recortes sin deformar)
+    // × el latido del dueño (SHOP2)
     const wP = SH.promoW * mX;
     const hP = wP * (imA.height / Math.max(1, imA.width));
-    mp.scale.set(wP, hP, 1);
+    mp.scale.set(wP * kLat, hP * kLat, 1);
     mp.position.x = (cx - paL.w / 2) * mX;
     mp.position.y = (CONFIG_MENUS.lienzo.alto / 2 - (cy - fy)) * mY;
     mp.rotation.z = rz;
@@ -6741,13 +6773,34 @@ export class PingPongGame {
     const fase = (ahora % SH.cicloMs) / SH.cicloMs;
     const destello = Math.pow(Math.max(0, Math.sin(Math.PI * fase)), 3);
     mh.material.opacity = 0.14 + 0.72 * destello;
-    const kH = 1 + 0.10 * destello;
+    const kH = (1 + 0.10 * destello) * kLat;   // el halo late CON la promo
     mh.scale.set(wP * 1.30 * kH, hP * 1.42 * kH, 1);
     mh.position.x = mp.position.x;
     mh.position.y = mp.position.y;
     mh.rotation.z = rz;
     mh.visible = true;
     mp.visible = true;
+  }
+
+  /** SHOP2 · «un sonidito o alarma» de la promo (dueño): par ding-dong
+   *  SUAVE — dos senos puros del motor de audio (bus FX: respeta el
+   *  volumen de efectos del menú de ajustes), 880 Hz → 1174 Hz con
+   *  decaimiento rápido, en el arranque de CADA latido. Llama la
+   *  atención sin tapar la música del menú; sin ctx aún (sin gesto) no
+   *  suena y el audio NUNCA rompe el bucle del juego. */
+  _shopAlarma() {
+    try {
+      const A = this.audio;
+      if (!A || !A.ctx) return;
+      A.playOsc(880, 880, 0.30, 'sine', 0.17, 0);
+      window.setTimeout(() => {
+        try {
+          if (this.audio && this.audio.ctx) {
+            this.audio.playOsc(1174, 1174, 0.38, 'sine', 0.13, 0);
+          }
+        } catch { /* */ }
+      }, this.constructor.SHOP.alarmaMs);
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
 
   /** r164 · la selección del recurso Jugar es EVENTO (no bucle): el hover

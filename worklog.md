@@ -14258,3 +14258,14 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   integridad zip verificada por build_zip) — deploy pages + Release +
   backup tras el commit (GIT_TOKEN del dueño en el entorno, jamás en
   disco).
+- CIERRE DEPLOY (GIT_TOKEN del remote x-access-token · CPP_RAIZ al repo
+  vivo): sitio ensamblado desde HEAD b4c6be354 (894 ficheros · 282.0 MB ·
+  sellos sw.js/game.html/actualizar.html verificados) · smoke bajo
+  /CrazyPP/: 218 peticiones · 0 fallos de red · 0 pageerrors ·
+  refs/heads/pages → f29a48560 (commit huérfano; sustituye al
+  SOLO-SALIR1 8e6de9973 del intento anterior) · backup main→proyecto ✓
+  (fast-forward tras la reconciliación) · Release v3.11.14-SALIR1 (4
+  assets: CLOUDFLARE 269,7 MB · COMPLETO 269,8 MB · ligera 132,4 MB ·
+  SOLO-relay) · main empujado 8003424d..b4c6be35 · verify_pages_live
+  3.11.14-SALIR1: 217 OK · 0 fallos de red · 0 pageerrors AL INTENTO 1 ·
+  tag/Release/sw.js tres líneas iguales (crazypp-v3.11.14-SALIR1).

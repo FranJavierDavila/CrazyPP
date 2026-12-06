@@ -14401,3 +14401,49 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   16/16 · SHOPEN re-corrido sobre el sellado final 16/16.
 - SELLO v3.11.16-SHOPEN vía bump_version.py (fase 239 · golden 0723ad35c22784a7 ·
   2,876,636 B) · worklog §133.
+
+## §134 · TIENDA2 · v3.11.17-TIENDA2 · fase 240 · LA TIENDA LUCE ESPECTACULAR — MONEDA REAL DEL DUEÑO, HALLS CON FRONTAL, DISEÑO GRANDE, CANDADOS AL 75% Y SIN PITIDO EN LA MAIN
+
+- OCHO ENCARGOS DEL DUEÑO (un mismo envío): (1) «En MI perfil los Halls solo se muestran los que
+  tenemos» · (2) «el icono de la moneda no te lo inventes — ya tenemos uno asignado» (sube
+  moneda.png) · (3) «la forma de presentar los Halls debe ser como la que tenemos en Mi perfil,
+  que es más vistosa» · (4) «avatares y marcos un poco más grandes para verlos bien (pueden
+  perimetral exactamente el círculo inferior para que no se vea)» · (5) «en toda la tienda los
+  candados serán un 75% de opacos para dejar ver algo el diseño que tapa» · (6) «eliminar el
+  pitido del icono de promo que palpita, que resulta molesto en la cartela principal» · (7-8)
+  «los iconos de la Tienda de avatares, marcos, bolas, más vistosos y con sus textos no tan
+  juntos… deben lucir espectaculares para que les apetezca comprarlo».
+- MONEDA REAL (c12 · _tiendaMoneda nuevo): moneda.png 89×89 del dueño (oro con estrella, fondo
+  transparente) en assets/ui/UI_Default/Shop/ — carga en _tiendaArte (llega → repinta el menú
+  abierto) y REEMPLAZA la monedita inventada en los 3 sitios que la dibujaban: píldora del precio
+  de los DESTACADOS, pie de precio de la REJILLA y píldora del MONEDERO de las sub-cartelas.
+  Sin arte cae a la monedita de la casa (fallback progresivo, pacto intacto).
+- HALLS COMO EN MI PERFIL (c12 · drawMenuTiendaSub rama hall): fuera la placa estrecha de 148 px
+  con medallón del r238 — ahora CLON del frontal del perfil: placas anchas 660×310 en 2×3 con la
+  IMAGEN del salón (frente.jpg 1849×864 → 356×166, ratio intacto, loader _hallImg con repintado
+  extendido a tienda_hall), nombre + estado/hito envuelto a 2 líneas a la derecha y chip «EN USO»
+  dorado (own_enuso) en el vivo. Mi perfil › halls FILTRA a los nuestros (de serie + hito
+  superado — el catálogo completo con candados vive en la TIENDA).
+- DISEÑO MÁS GRANDE (rejilla de medallones): bustos de avatar/marco 94 → 112 (cubren el pozo
+  r 106 — el anillo interior ya no se ve arriba, encargo literal), bolas 86 → 100, poderes
+  164 → 176 px.
+- CANDADOS AL 75% (toda la tienda): velo rgba(6,10,18,0.55) → 0.75 en la rejilla Y en las placas
+  de hall — el diseño se INTUYE (25%) sin descubrirse; el velo de la rejilla sube a r 114 para
+  cubrir el busto grande (nada asoma sin velar).
+- SIN PITIDO (SHOP2 retirado a medias): _shopAlarma (ding-dong 880→1174 Hz de la fase 235) y su
+  llamada en _shopTick SE ELIMINAN — el latido lub-dub queda SOLO VISUAL y la Main vuelve a ser
+  silenciosa. SHOP.alarmaMs fuera de la config.
+- DESTACADOS ESPECTACULARES (drawMenuTienda): icono 74 → 84 con RESPLANDOR dorado radial detrás,
+  placa de PUESTO 1·2·3 (oro con filete navy, universal sin idioma) anclada al hueco del arte,
+  nombre con aire (cyT−18) y el precio en PÍLDORA navy 900 con filete oro, moneda del dueño y
+  cifra 34 px — «que les apetezca comprarlo».
+- ARNÉS · probe_tienda2_r240 15/15 (moneda 89 px cargada y pintada en los 3 sitios · placa «1»
+  oro · filete de la píldora · glow Δr 16.1 · busto reach 111 · velo 75% en rejilla banda sin
+  candado max 22 · hall cerrado max 53 · frontal vivo variedad 23 · 6 placas hallv 660×310 ·
+  perfil halls [anfitrion] · Main 0 tonos 880/1174 en 2+ ciclos) · probe_shop2_r234 actualizado
+  al nuevo contrato (silencio en vez de alarma — 11 asertos OK, latido lub-dub intacto) ·
+  probe_tienda_r238 32/32 · probe_shopen_r239 16/16 · probe_sync_r231 33/33 (pin
+  3.11.17-TIENDA2) · ITTF 8/8 · qa_version 31/31 · qa_rendimiento 16/16 · TIENDA2 re-corrida
+  sobre el sellado final 15/15.
+- SELLO v3.11.17-TIENDA2 vía bump_version.py (fase 240 · golden 877e706033b17ed3 ·
+  2,883,066 B) · worklog §134.

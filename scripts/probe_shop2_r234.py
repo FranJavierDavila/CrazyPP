@@ -7,7 +7,9 @@
   2. LATIDO — escalado secuencial lub-dub: el hook de _shopTick registra
      scale.x en CADA fotograma (sin carreras de muestreo a baja FPS) y se
      afirma pulsación ≥6 % (amplitudes 12,5 %/8 % por ciclo de 1,7 s).
-  3. ALARMA — espía _shopAlarma + audio.playOsc: ≥2 disparos (2 ciclos).
+  3. TIENDA2 · SIN PITIDO — el bus FX queda SILENCIOSO 2+ ciclos (el
+     ding-dong 880/1174 se retiró en la fase 240: «resulta molesto») y
+     el latido VISUAL sigue intacto (§2).
 Lección de las sondas 1-3: el servidor local suelta peticiones y el bucle
 corre a 1-3 FPS bajo SwiftShader — TODAS las esperas son condicionales
 (wait_for_function), jamás tiempos fijos.
@@ -90,9 +92,13 @@ async def main():
           document.querySelectorAll('#overlay > div').forEach((d) => d.remove());
           if (!g.menuOpen) g.toggleMenu();
           // — espías persistentes (sobreviven a cualquier cadencia del bucle) —
+          // TIENDA2: _shopAlarma está RETIRADO (sin pitido) — el espía del
+          // osc del bus FX es el testigo del silencio.
           g.__alarmaN = 0; g.__oscN = 0; g.__tones = []; g.__scales = [];
-          const oA = g._shopAlarma.bind(g);
-          g._shopAlarma = () => { g.__alarmaN++; return oA(); };
+          if (g._shopAlarma) {
+            const oA = g._shopAlarma.bind(g);
+            g._shopAlarma = () => { g.__alarmaN++; return oA(); };
+          }
           if (g.audio && g.audio.playOsc) {
             const oO = g.audio.playOsc.bind(g.audio);
             g.audio.playOsc = (f, ef, d, t, gn, pn) => {
@@ -187,25 +193,23 @@ async def main():
                    (lat['kMax'] - lat['kMin']) >= 0.03,
                    f'kMin={lat["kMin"]:.3f} · kMax={lat["kMax"]:.3f}')
 
-        # — 3 · ALARMA (≥2 disparos — espera condicional, 2+ ciclos) —
-        try:
-            await pg.wait_for_function(
-                '() => window.__PP_GAME.__alarmaN >= 2', timeout=20000)
-        except Exception:
-            pass
+        # — 3 · TIENDA2 (fase 240) · SIN PITIDO (dueño: «eliminar el
+        #   pitido del icono de promo que palpita, que resulta molesto»):
+        #   el latido SIGUE vivo (§2) pero NINGÚN osc sale del promo. Se
+        #   vigila el bus FX durante 2+ ciclos (latMs 1700) y se afirma
+        #   silencio TOTAL + método retirado —
+        await pg.wait_for_timeout(3800)   # ≥2 ciclos reales del latido
         al = await pg.evaluate(
             '() => ({ n: window.__PP_GAME.__alarmaN,'
             ' osc: window.__PP_GAME.__oscN,'
-            ' t: window.__PP_GAME.__tones })')
-        afirma('alarma disparada ≥2 veces', al['n'] >= 2, f'n={al["n"]}')
-        if al['osc']:
-            tiene = 880 in al['t'] and 1174 in al['t']
-            afirma('par ding-dong 880→1174 Hz en el bus FX', tiene,
-                   f'tonos={sorted(set(al["t"]))[:8]}')
-        else:
-            print('· [INFO] sin AudioContext en la sonda: el disparo de '
-                  '_shopAlarma cuenta igual — con gesto real el par '
-                  '880/1174 sale por el bus FX (panNode→fxBus)')
+            ' t: window.__PP_GAME.__tones,'
+            ' hay: typeof window.__PP_GAME._shopAlarma })')
+        afirma('el promo ya NO dispara la alarma (método retirado)',
+               al['hay'] == 'undefined', f'_shopAlarma={al["hay"]}')
+        afirma('SIN pitido: 0 tonos 880/1174 Hz en 2+ ciclos',
+               (al['osc'] == 0) or
+               (880 not in al['t'] and 1174 not in al['t']),
+               f'osc={al["osc"]} tonos={sorted(set(al["t"]))[:8]}')
 
         # — capturas del fotograma WebGL —
         async def vuelca(nombre):
@@ -222,7 +226,8 @@ async def main():
             "() => window.__PP_GAME.menuPage === 'tienda'", timeout=15000)
         await pg.wait_for_timeout(600)
         await vuelca('shop2_tienda.png')
-        n_en_tienda = await pg.evaluate('() => window.__PP_GAME.__alarmaN')
+        n_en_tienda = await pg.evaluate(
+            '() => window.__PP_GAME.__oscN')
         await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           const idx = g.menuRects.findIndex((r) => r.id === 'page:main');
@@ -231,10 +236,11 @@ async def main():
         await pg.wait_for_function(
             "() => window.__PP_GAME.menuPage === 'main'", timeout=15000)
         await pg.wait_for_timeout(2000)
-        n_vuelta = await pg.evaluate('() => window.__PP_GAME.__alarmaN')
-        afirma('en TIENDA el latido calla (0 alarmas nuevas) y al volver a '
-               'Main retoma', n_vuelta >= n_en_tienda,
-               f'alarmas en tienda={n_en_tienda} · tras vuelta={n_vuelta}')
+        n_vuelta = await pg.evaluate('() => window.__PP_GAME.__oscN')
+        afirma('en TIENDA el promo calla y al volver a Main NO pita '
+               '(TIENDA2: latido sólo visual)',
+               n_vuelta >= n_en_tienda,
+               f'osc en tienda={n_en_tienda} · tras vuelta={n_vuelta}')
         await vuelca('shop2_vuelta.png')
         await b.close()
         if FALLOS:

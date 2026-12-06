@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.15-TIENDA1, fase 238 · TIENDA1: la cartela de la tienda se MONTA con el arte del dueno (tienda_es/en.webp 3200x2200 medidos por barrido de pixeles): monedero real, 3 destacados (El Maestro 1200 · Holo 450 · Titanio 400), hit RECARGAR y los 8 botones del mockup con la MASCARA del dueno al apuntar + acorde propio; 5 cartelas de recurso (AVATARES · MARCOS · BOLAS · HALLS · SUPERPODERES) clonando el montaje de Mi perfil (medallones, candado, SELLO COMPRADO verde bien visible); compras por el cauce r85 ampliadas a 5 familias + superpoderes COMPRABLES (TIENDA_PODER_COSTE 500) fusionados a poderesDesbloqueados; Mi perfil SOLO muestra los equipables (avatares/marcos filtrados a _perfilLibre); FIX r85: los de serie (bola/mesa sin candado ni coste) vuelven a ser libres; FIX drawImage fuera de rango que envenenaba el clip; sello actualizado
-# por bump_version.py desde 3.11.14-SALIR1)
-8c0bc4c2b67a8bdbc097c37ccb24e2feb8dc530eb96c241c995a32e74de7461a
+# SHA256 del game.html que produjo esta división (3.11.16-SHOPEN, fase 239 · LA TIENDA VIVE EN INGLES; sello actualizado
+# por bump_version.py desde 3.11.15-TIENDA1)
+0723ad35c22784a7a05459571f662b18e3303cc8cc951440bedb8f33c647b75e

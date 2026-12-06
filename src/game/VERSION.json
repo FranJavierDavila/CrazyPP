@@ -1,10 +1,10 @@
 {
-  "version": "3.11.15-TIENDA1",
-  "fase": 238,
-  "faseNombre": "TIENDA1: la cartela de la tienda se MONTA con el arte del dueno (tienda_es/en.webp 3200x2200 medidos por barrido de pixeles): monedero real, 3 destacados (El Maestro 1200 · Holo 450 · Titanio 400), hit RECARGAR y los 8 botones del mockup con la MASCARA del dueno al apuntar + acorde propio; 5 cartelas de recurso (AVATARES · MARCOS · BOLAS · HALLS · SUPERPODERES) clonando el montaje de Mi perfil (medallones, candado, SELLO COMPRADO verde bien visible); compras por el cauce r85 ampliadas a 5 familias + superpoderes COMPRABLES (TIENDA_PODER_COSTE 500) fusionados a poderesDesbloqueados; Mi perfil SOLO muestra los equipables (avatares/marcos filtrados a _perfilLibre); FIX r85: los de serie (bola/mesa sin candado ni coste) vuelven a ser libres; FIX drawImage fuera de rango que envenenaba el clip",
+  "version": "3.11.16-SHOPEN",
+  "fase": 239,
+  "faseNombre": "LA TIENDA VIVE EN INGLES",
   "sdk": "1.6.0",
   "fecha": "2026-12-06",
-  "hub": "v31115-tienda1",
+  "hub": "v31116-shopen",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2876127,
-  "golden": "8c0bc4c2b67a8bdbc097c37ccb24e2feb8dc530eb96c241c995a32e74de7461a"
+  "tamano": 2876636,
+  "golden": "0723ad35c22784a7a05459571f662b18e3303cc8cc951440bedb8f33c647b75e"
 }

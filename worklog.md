@@ -14373,3 +14373,31 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
 - SELLO v3.11.15-TIENDA1 vía bump_version.py (fase 238 · golden
   8c0bc4c2b67a8bdb · 2,876,127 B) · ZIPs v31115-tienda1 (4) · worklog
   §132.
+
+## §133 · SHOPEN · v3.11.16-SHOPEN · fase 239 · LA TIENDA VIVE EN LA VERSIÓN INGLESA — EL FALLBACK DE shop.png YA CAE AL ARTE NEUTRO (BUG r235)
+
+- REPORTE DEL DUEÑO: «en la versión de ingles no tenemos tienda». Diagnóstico con la sonda
+  (scripts/probe_shopen_r239.py): con pp_lang='en' la cartela flotante shop NO se pintaba y sin
+  ella desaparecía la ENTRADA a la tienda (el hit page:tienda sólo se registra cuando el arte
+  cargó — _uiShopCartela devuelve false antes de empujar el rect).
+- CAUSA (bug de la fase 235 en _shopArte · c12): con idioma EN el primer intento carga
+  shop_en.png (el dueño aún no lo ha subido a assets/ui/UI_Default/Shop/) y el onerror
+  REINTENTABA EL MISMO shop_en.png — el segundo fallo marcaba _shopImgs.fallo=true sin probar
+  jamás shop.png. El contrato escrito en el propio comentario («si no existe, el arte NEUTRO de
+  siempre sigue en pie») estaba roto por el src de la línea de abajo. La cartela MONTADA sí
+  caía bien (tienda_en.webp → tienda_es.webp, contrato _en de r238) — pero era inalcanzable.
+- FIX (una línea + lección): el 2.º intento del onerror es SH.base+'shop.png' — el arte NEUTRO.
+  Mismo patrón que _tiendaArte. Si mañana el dueño sube shop_en.png, EN lo estrena sin tocar
+  código (el primer intento sigue siendo la variante _en).
+- ARNÉS · probe_shopen_r239 16/16: arranque EN pinta la shop flotante (hit page:tienda) ·
+  _shopImgs.ok · src==shop.png · _enProbado=true · sin fallo · textura viva en la ventana azul
+  del lienzo (dispersión 639) · page:tienda abre la TIENDA con tienda_en.webp y los 8 botones ·
+  volver y la shop reaparece · bandera lang:es carga shop.png directo (_enProbado=false) ·
+  bandera lang:en en vivo vuelve vía fallback (el caso EXACTO del dueño). Capturas en
+  scripts/probe_out/shopen_{main_en,tienda_en,main_es}.png (Main EN con shop visible · SHOP
+  BEST SELLERS · vuelta ES).
+- REGRESIÓN: probe_tienda_r238 32/32 · probe_shop2_r234 OK (11) · probe_sync_r231 33/33 (pin
+  version_sync1 actualizado a 3.11.16-SHOPEN) · ITTF 8/8 · qa_version 31/31 · qa_rendimiento
+  16/16 · SHOPEN re-corrido sobre el sellado final 16/16.
+- SELLO v3.11.16-SHOPEN vía bump_version.py (fase 239 · golden 0723ad35c22784a7 ·
+  2,876,636 B) · worklog §133.

@@ -6650,9 +6650,16 @@ export class PingPongGame {
       // con idioma EN el PRIMER intento es shop_en.png (arte inglés que el
       // dueño subirá a assets/ui/UI_Default/Shop/); si no existe, el arte
       // NEUTRO de siempre sigue en pie — la tienda nunca se queda vacía.
+      // BUG v3.11.15 (reporte del dueño: «en la versión de inglés no
+      // tenemos tienda»): el fallback REINTENTABA shop_en.png — el MISMO
+      // archivo que ya falló — y el segundo error marcaba fallo=true sin
+      // probar jamás shop.png: la cartela flotante no se pintaba en EN y
+      // con ella desaparecía la ENTRADA a la tienda. Ahora el 2.º intento
+      // es el arte NEUTRO shop.png (mismo contrato que _tiendaArte:
+      // tienda_en.webp → tienda_es.webp, que SÍ caía bien).
       if (this._uiLang() === 'en' && !this._shopImgs._enProbado) {
         this._shopImgs._enProbado = true;
-        im.src = SH.base + 'shop_en.png';
+        im.src = SH.base + 'shop.png';
       } else {
         this._shopImgs.fallo = true;
       }

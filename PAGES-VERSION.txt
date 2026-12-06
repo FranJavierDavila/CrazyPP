@@ -1,0 +1,6 @@
+version=3.11.15-TIENDA1
+fuente_commit=e8ce8df99506bbe4d2cc59469262c8a4b47fc74c
+game_sha256=37c13360a8cfdaa9864514c8cabdf96091787cec25c5b178d198ab5e94d181ba
+reescrituras=2
+fecha=2026-12-06T14:36:35
+url=https://franjavierdavila.github.io/CrazyPP/

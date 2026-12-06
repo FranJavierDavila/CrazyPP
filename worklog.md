@@ -14087,3 +14087,19 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
 - VERIFICADO: probe_shop2 TODO OK (11/11) · probe_shop PASS · probe_sync
   33/33 · qa_version 31/31 (:3000/:81 byte-exacto) · sello fase 235
   (golden 5d365a099d01cde2 · 2,831,926 B).
+- DESPLIEGUE A PRODUCCIÓN (deploy_pages.py --push --release --backup, token
+  GIT_TOKEN SÓLO como variable de entorno del proceso — jamás en disco):
+  sitio ensamblado desde HEAD d89fc65b4 (889 ficheros · 281.9 MB) · smoke
+  Playwright bajo prefijo /CrazyPP/: 212 peticiones, juego arrancado,
+  0 fallos de red · 0 pageerrors · refs/heads/pages → 7aa7d17b8 en GitHub
+  (commit huérfano encadenado; el primer intento paró en la Release por
+  los 4 ZIPs ausentes en public/descargas — build_zip.py los regeneró,
+  v31112-shop2, y el segundo pasó entero) · Release v3.11.12-SHOP2 con los
+  4 ZIPs (COMPLETO 269.7 MB · ligera 132.3 MB · CLOUDFLARE 269.6 MB ·
+  SOLO-relay) · respaldo anti-rollback al día: main → proyecto ·
+  verify_pages_live 3.11.12-SHOP2 al intento 1: 211 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 235 CERRADA: la promo de la tienda
+  vive CENTRADA en la ventana dorada real de shop.png (386,570 medidos por
+  barrido de píxeles), late lub-dub (12,5 %/8 % por ciclo de 1,7 s) con su
+  ding-dong sincronizado por el bus FX, y el halo destella cada 10 s
+  (v3.11.12-SHOP2).

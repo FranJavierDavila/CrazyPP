@@ -14448,7 +14448,7 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   sobre el sellado final 15/15.
 - SELLO v3.11.17-TIENDA2 vía bump_version.py (fase 240 · golden 877e706033b17ed3 ·
   2,883,066 B) · worklog §134.
-## §135 · CREAR1 · v3.11.15-CREAR1 · fase 238 (re-sellado v3.11.18-CREAR1 en la fusión — ver §136) · LA CARTELA «CREAR PARTIDAS» DE MULTIJUGADOR ESTRENA EL ARTE DEL DUEÑO — BASE ES/EN CON RÓTULOS HORNEADOS Y MÁSCARA ORO AL APUNTAR
+## §135 · CREAR1 · v3.11.18-CREAR1 · fase 238 · LA CARTELA «CREAR PARTIDAS» DE MULTIJUGADOR ESTRENA EL ARTE DEL DUEÑO — BASE ES/EN CON RÓTULOS HORNEADOS Y MÁSCARA ORO AL APUNTAR (nacida como v3.11.15 en su linaje; re-sellada en la fusión — §136) · LA CARTELA «CREAR PARTIDAS» DE MULTIJUGADOR ESTRENA EL ARTE DEL DUEÑO — BASE ES/EN CON RÓTULOS HORNEADOS Y MÁSCARA ORO AL APUNTAR
 
 - INCIDENCIA DE SESIÓN (patrón conocido): el sandbox se recicló ENTRE
   mensajes y /home/z/my-project/CrazyPP dejó de ser el repo del juego
@@ -14525,11 +14525,48 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   escenarios · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 ·
   MOD90 43 ok + 2 de presupuesto preexistentes. probe_voz_r230 sigue
   stale (fase 232 — verificado también sobre baseline limpio).
-- Sello fase 238 vía bump_version.py desde 3.11.14-SALIR1 (golden
-  6eb60bdf70e4e78d… · 2,840,452 B · byte-exacto · hub
-  v31114-salir1 → v31115-crear1).
+- Sello fase 238 en su linaje vía bump_version.py desde
+  3.11.14-SALIR1 (golden 6eb60bdf70e4e78d… · 2,840,452 B ·
+  byte-exacto) y RE-SELLO v3.11.18-CREAR1 en la fusión (golden
+  7b7222f081987faa… · 2,887,012 B — ver §136).
 - DESPLIEGUE (estado): 4 ZIPs v31115-crear1 en download/ y
   public/descargas/ (COMPLETO · ligera · CLOUDFLARE · SOLO-relay,
   integridad zip verificada por build_zip) — deploy pages + Release +
   backup tras el commit (GIT_TOKEN del dueño en .git/config del clon).
 
+
+## §136 · FUSION1 · v3.11.18-CREAR1 · fase 240 · RECONCILIACIÓN DE LINAJES CREAR1↔TIENDA1/SHOPEN/TIENDA2 — TRES FASES PUBLICADAS EN PARALELO, UNA SOLA PRODUCCIÓN
+
+- SEGUNDA COLISIÓN DE LINAJES DE LA JORNADA (patrón §131, ahora ×3):
+  mientras esta sesión construía CREAR1 (fase 238), OTRA sesión publicó
+  en paralelo TIENDA1 (v3.11.15-TIENDA1 · 14:37) → SHOPEN
+  (v3.11.16-SHOPEN · 19:18) → TIENDA2 (v3.11.17-TIENDA2 · 20:23) — tres
+  Releases, tags y worklog §132/§133/§134 propios, SIEMPRE desde
+  d01d8196 (§131). El deploy de CREAR1 (--push) dejó el sitio de
+  TIENDA2 sustituido en pages por uno SOLO-CREAR1 (rollback accidental)
+  y el backup main→proyecto rebotó (6bba65d1 no era ancestro).
+- CAMINO LIMPIO (patrón §131 ampliado a tres fases): rama de seguridad
+  crear1-linaje (1ba02ab1) → git merge 6bba65d1 → c12 se AUTO-FUSIONÓ
+  (regiones ajenas: cartela Crear @@3227 + case mjpair @@11792
+  conviven con la maquinaria tienda/halls/perfil — verificado: 16
+  referencias cMasc/mjpair/_tiendaMoneda/_tiendaArte en el fichero
+  fusionado) → sellos y sondas de TIENDA2 como base (--theirs; el bump
+  re-sella todo) → worklog reordenado: su numeración PUBLICADA intacta
+  (§132 TIENDA1 · §133 SHOPEN · §134 TIENDA2) y CREAR1 pasa de §132 a
+  §135 · re-sello v3.11.18-CREAR1 --fase 240 (el hueco v3.11.15 quedó
+  ocupado por TIENDA1 publicado; golden 7b7222f081987faa… · 2,887,012 B
+  · byte-exacto · hub v31117-tienda2 → v31118-crear1) · pins de TODAS
+  las sondas (sync/shop/setf/salir/crear) a 3.11.18-CREAR1.
+- BATERÍA DE LA FUSIÓN (build 3.11.18-CREAR1 — AMBAS líneas): probe_crear
+  32/32 · probe_tienda_r238 32/32 (TIENDA1) · probe_shopen 16/16
+  (SHOPEN) · probe_tienda2 15/15 (TIENDA2) · probe_shop2 OK (contrato
+  nuevo sin pitido) · probe_sync 33/33 · probe_salir PASS · probe_ico
+  3/3 · probe_setf 25/25 · fin_maquina PASS · fin7 PASS · MJ1 PASS ·
+  qa_version 29/29 (BYTE-EXACTO) · qa_rendimiento 12/12 (2,887,012 B
+  dentro del +1 %) · física 12 escenarios · ITTF 8/8 · c05 17/0 ·
+  NETAAA 62/0 · REST+PAD 97/0 · MOD90 43 ok + 2 de presupuesto.
+  probe_shop_r218 NO entra (stale desde TIENDA1 — la cubre
+  probe_tienda_r238 32/32); probe_voz_r230 sigue stale (fase 232).
+- DESPLIEGUE (estado): 4 ZIPs v31118-crear1 en download/ y
+  public/descargas/ (integridad verificada por build_zip) — deploy
+  pages + Release + backup tras el commit.

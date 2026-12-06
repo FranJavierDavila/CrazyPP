@@ -704,7 +704,23 @@ export const BOLA_ASPECTOS = [
   { id: 'saturno', lock: 'wins10', coste: 500, nameKey: 'bola_asp_saturno', tex: 'saturno',
     color: 0xffffff, rough: 0.45, metal: 0.0, emis: 0x554a30, emisInt: 0.3,
     trail: [0.9, 0.78, 0.5], ring: true },
+  // FASE 205 · BOLA PLASMA — la «Bola Plasma 450» del mockup de la
+  // TIENDA (reutiliza la textura neón con tinte violeta: cero nueva
+  // textura, misma maquinaria r21 de _bolaTinte).
+  { id: 'plasma', lock: null, coste: 450, nameKey: 'bola_asp_plasma', tex: 'neon',
+    color: 0xb44dff, rough: 0.2, metal: 0.1, emis: 0x8a2be2, emisInt: 1.0,
+    trail: [0.72, 0.3, 1.0], ring: false },
 ];
+
+/* FASE 205 · TIENDA › SUPERPODERES — precio en monedas de cada poder
+ * bloqueado (la TIENDA los vende; la coronación de campeonatos sigue
+ * liberando al azar como siempre). La BOLA LOCA nace libre (no está
+ * aquí: su ficha sale sin precio y sin candado en la tienda). */
+const TIENDA_PODER_PRECIO = {
+  mega: 250, efecto: 250, iman: 250, portal: 300, clon: 300, red: 300,
+  elec: 400, fenix: 400, crono: 400, oscuridad: 450, prisma: 450,
+  onda: 450, salva: 500, ancla: 500, cripto: 800,
+};
 /* =====================================================================
  *  r24 (v3.6.119) · VARIANTES DEL HALL DEL ANFITRIÓN — el arte de la
  *  estancia que PRESUME. El hall es una caja de 6 planos con JPGs
@@ -1002,6 +1018,8 @@ export const ICONOS_MENUS = {
     entrar: { src: 'assets/externos/icono_entrar.png', escala: 1.0 },
     // r194 · FASE 194 · el medallón del RETO DEL DÍA (rejilla JUGAR)
     desafio: { src: 'assets/externos/icono_desafio.png', escala: 1.0 },
+    // FASE 205 · LA TIENDA (menú principal → shop.png del dueño)
+    tienda: { src: 'assets/externos/shop.png', escala: 1.0 },
   },
 };
 
@@ -1082,6 +1100,9 @@ export const CONFIG_MENUS = {
       ] },
     { id: 'casa', tituloKey: 'vest_casa', x: 2788, y: 250, w: 848, h: 1100,
       tarjetas: [
+        // FASE 205 · LA TIENDA: entrada del menú principal (shop.png)
+        { id: 'page:tienda', icono: 'tienda', etiquetaKey: 'tienda_t',
+          gradiente: ['#ffca1e', '#d88c00'] },
         { id: 'page:hallpick', icono: 'vestibulo', etiquetaKey: 'hall_pick_btn',
           gradiente: ['#7c94c4', '#3c5280'] },
         { id: 'page:opts', icono: 'ajustes', etiquetaKey: 'opts_title',
@@ -1357,6 +1378,21 @@ export const CONFIG_UI_TEMAS = {
           // nativo del arte 300×128) → la Cartela Principal (page:main).
           atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
         },
+
+        // FASE 205 · CARTERA TIENDA (encargo del dueño): pieza DEDICADA
+        // (unaPieza, como la Escalera) con el ARTE COMPUESTO del dueño
+        // (tienda_es/en.png → Tienda/fondo.png / fondo_en.png, 2600×1400).
+        // El arte trae banner TIENDA, caja de monedas, MÁS VENDIDOS con
+        // 3 paneles, RECARGAR MONEDAS y las 8 categorías; el contenido
+        // vivo (monedas, ítems, promos, máscara y volver) lo pinta
+        // _uiTiendaContenido. Sin título/atras: el arte los trae.
+        Tienda: {
+          panela: 'C',
+          lados: ['L', 'C', 'R'],
+          unaPieza: true,
+          fondo: 'Tienda/fondo.png',
+          tienda: true,
+        },
       },
     },
   },
@@ -1415,6 +1451,11 @@ export const CONFIG_SECCIONES = {
     // bandas cocidas) vive en la C y los 3 botones ocupan TODA la zona
     // baja del arco — uno por panela L·C·R (ajuste del dueño: casi ×2)
     finpartido: ['L', 'C', 'R'],
+    // FASE 205 · LA TIENDA: cartela en pieza dedicada; categorías en C
+    tienda: ['C'],
+    tiendav: ['C'], tiendama: ['C'], tiendabo: ['C'],
+    tiendapa: ['C'], tiendaha: ['C'], tiendame: ['C'],
+    tiendaav3: ['C'], tiendapo: ['C'], tiendarec: ['C'],
   },
   defaultLados: ['C'],
   shell: {
@@ -1484,6 +1525,18 @@ export const CONFIG_SECCIONES = {
     desafio: { tituloKey: 'des_lbl', icono: 'desafio', volver: 'page:jugar' },
     carreradiv: { tituloKey: '', icono: 'carrera', volver: 'carrera:abre',
       dinamico: 'carreradiv' },
+    // FASE 205 · LA TIENDA: la cartela usa su arte (sin shell) pero
+    // el fallback legado y las categorías necesitan concha propia.
+    tienda: { tituloKey: 'tienda_t', icono: 'tienda', volver: 'page:main' },
+    tiendav: { tituloKey: 'tienda_av_t', icono: 'usuario', volver: 'page:tienda' },
+    tiendama: { tituloKey: 'tienda_ma_t', icono: 'ojo', volver: 'page:tienda' },
+    tiendabo: { tituloKey: 'tienda_bo_t', icono: 'partido', volver: 'page:tienda' },
+    tiendapa: { tituloKey: 'tienda_pa_t', icono: 'partido', volver: 'page:tienda' },
+    tiendaha: { tituloKey: 'tienda_ha_t', icono: 'vestibulo', volver: 'page:tienda' },
+    tiendame: { tituloKey: 'tienda_me_t', icono: 'mesa', volver: 'page:tienda' },
+    tiendaav3: { tituloKey: 'tienda_av3_t', icono: 'usuario', volver: 'page:tienda' },
+    tiendapo: { tituloKey: 'tienda_po_t', icono: 'arcano', volver: 'page:tienda' },
+    tiendarec: { tituloKey: 'tienda_rec_t', icono: 'plus', volver: 'page:tienda' },
   },
   rejillas: {
     ajustes: { columnas: ['C', 'R'], y: 300, h: 220, gap: 24,
@@ -2157,30 +2210,33 @@ export function paisDe(id) {
  * carga. El catálogo CRECE: nuevas entregas del dueño se añaden aquí.
  * El default (coste null y sin candado) es el robot b0. */
 export const AVATARES = [
-  { id: 'robot', es: 'Robot', en: 'Robot', coste: null, lock: null, img: 'b0.png' },
-  { id: 'as', es: 'El As', en: 'The Ace', coste: 250, lock: null, img: 'b1.png' },
-  { id: 'promesa', es: 'La Promesa', en: 'The Prospect', coste: 250, lock: null, img: 'b2.png' },
-  { id: 'gafas', es: 'Gafas', en: 'Shades', coste: 250, lock: null, img: 'b3.png' },
-  { id: 'visera', es: 'La Visera', en: 'The Visor', coste: 250, lock: null, img: 'b4.png' },
-  { id: 'veterano', es: 'El Veterano', en: 'The Veteran', coste: 300, lock: null, img: 'b5.png' },
-  { id: 'sonrisas', es: 'El Sonrisas', en: 'Smiley', coste: 300, lock: null, img: 'b6.png' },
-  { id: 'hielo', es: 'Hielo', en: 'Frost', coste: 300, lock: null, img: 'b7.png' },
-  { id: 'rosa', es: 'Rosa', en: 'Pink', coste: 350, lock: null, img: 'b8.png' },
-  { id: 'clasico', es: 'Clásico', en: 'Classic', coste: 350, lock: null, img: 'b9.png' },
-  { id: 'veloz', es: 'La Veloz', en: 'Swift', coste: 350, lock: 'logro:gigante', img: 'b10.png' },
-  { id: 'tranquilo', es: 'El Tranquilo', en: 'Chill', coste: 550, lock: null, img: 'b11.png' },
-  { id: 'jefa', es: 'La Jefa', en: 'The Boss', coste: 550, lock: null, img: 'b12.png' },
-  { id: 'rayo', es: 'El Rayo', en: 'Lightning', coste: 550, lock: 'logro:racha3', img: 'b13.png' },
-  { id: 'foco', es: 'Foco', en: 'Focus', coste: 800, lock: null, img: 'b14.png' },
-  { id: 'barba', es: 'Barba Verde', en: 'Green Beard', coste: 800, lock: null, img: 'b15.png' },
-  { id: 'picara', es: 'Pícara', en: 'Sly', coste: 800, lock: 'logro:maraton', img: 'b16.png' },
-  { id: 'intocable', es: 'El Intocable', en: 'Untouchable', coste: 1000, lock: null, img: 'b17.png' },
-  { id: 'profe', es: 'El Profe', en: 'The Geek', coste: 1000, lock: null, img: 'b18.png' },
-  { id: 'sol', es: 'Sol', en: 'Sunny', coste: 1000, lock: null, img: 'b19.png' },
-  { id: 'maestro', es: 'El Maestro', en: 'The Master', coste: 1200, lock: null, img: 'b20.png' },
-  { id: 'novata', es: 'Novata', en: 'Rookie', coste: 1400, lock: null, img: 'b21.png' },
-  { id: 'zen', es: 'Zen', en: 'Zen', coste: 1600, lock: 'elo:1500', img: 'b22.png' },
-  { id: 'nordico', es: 'Nórdico', en: 'Norse', coste: 2000, lock: null, img: 'b23.png' },
+  { id: 'robot', es: 'Robot', en: 'Robot', coste: null, lock: null, img: 'b0.png' , f: { tipo: 'robot', c1: '#4a5872', c2: '#ffd257' } },
+  { id: 'as', es: 'El As', en: 'The Ace', coste: 250, lock: null, img: 'b1.png' , f: { tipo: 'ninja', c1: '#3b3f4f', c2: '#e05252' } },
+  { id: 'promesa', es: 'La Promesa', en: 'The Prospect', coste: 250, lock: null, img: 'b2.png' , f: { tipo: 'mono', c1: '#8a6a4a', c2: '#ffd9a8' } },
+  { id: 'gafas', es: 'Gafas', en: 'Shades', coste: 250, lock: null, img: 'b3.png' , f: { tipo: 'panda', c1: '#2b3440', c2: '#f2f6ff' } },
+  { id: 'visera', es: 'La Visera', en: 'The Visor', coste: 250, lock: null, img: 'b4.png' , f: { tipo: 'zorro', c1: '#c96a2b', c2: '#ffe0b8' } },
+  { id: 'veterano', es: 'El Veterano', en: 'The Veteran', coste: 300, lock: null, img: 'b5.png' , f: { tipo: 'leon', c1: '#8f6a2e', c2: '#ffd257' } },
+  { id: 'sonrisas', es: 'El Sonrisas', en: 'Smiley', coste: 300, lock: null, img: 'b6.png' , f: { tipo: 'gato', c1: '#5a7a8f', c2: '#cfe6ff' } },
+  { id: 'hielo', es: 'Hielo', en: 'Frost', coste: 300, lock: null, img: 'b7.png' , f: { tipo: 'panda', c1: '#6fb8e8', c2: '#eaf7ff' } },
+  { id: 'rosa', es: 'Rosa', en: 'Pink', coste: 350, lock: null, img: 'b8.png' , f: { tipo: 'gato', c1: '#e88ab8', c2: '#fff0f6' } },
+  { id: 'clasico', es: 'Clásico', en: 'Classic', coste: 350, lock: null, img: 'b9.png' , f: { tipo: 'robot', c1: '#6a7a8a', c2: '#d0d8e0' } },
+  { id: 'veloz', es: 'La Veloz', en: 'Swift', coste: 350, lock: 'logro:gigante', img: 'b10.png' , f: { tipo: 'tigre', c1: '#e8912b', c2: '#3b2a14' } },
+  { id: 'tranquilo', es: 'El Tranquilo', en: 'Chill', coste: 550, lock: null, img: 'b11.png' , f: { tipo: 'panda', c1: '#5a8f6a', c2: '#e8fff0' } },
+  { id: 'jefa', es: 'La Jefa', en: 'The Boss', coste: 550, lock: null, img: 'b12.png' , f: { tipo: 'leon', c1: '#a84a5f', c2: '#ffd9e0' } },
+  { id: 'rayo', es: 'El Rayo', en: 'Lightning', coste: 550, lock: 'logro:racha3', img: 'b13.png' , f: { tipo: 'tigre', c1: '#ffd257', c2: '#1c2b4a' } },
+  { id: 'foco', es: 'Foco', en: 'Focus', coste: 800, lock: null, img: 'b14.png' , f: { tipo: 'ninja', c1: '#2b4a8f', c2: '#8fb6ff' } },
+  { id: 'barba', es: 'Barba Verde', en: 'Green Beard', coste: 800, lock: null, img: 'b15.png' , f: { tipo: 'zorro', c1: '#7a5a3f', c2: '#e8d0b0' } },
+  { id: 'picara', es: 'Pícara', en: 'Sly', coste: 800, lock: 'logro:maraton', img: 'b16.png' , f: { tipo: 'zorro', c1: '#8f4a6a', c2: '#ffd0e0' } },
+  { id: 'intocable', es: 'El Intocable', en: 'Untouchable', coste: 1000, lock: null, img: 'b17.png' , f: { tipo: 'ninja', c1: '#1c2b3f', c2: '#ffd257' } },
+  { id: 'profe', es: 'El Profe', en: 'The Geek', coste: 1000, lock: null, img: 'b18.png' , f: { tipo: 'panda', c1: '#4a5a8f', c2: '#d0e8ff' } },
+  { id: 'sol', es: 'Sol', en: 'Sunny', coste: 1000, lock: null, img: 'b19.png' , f: { tipo: 'leon', c1: '#e8b83a', c2: '#fff4c8' } },
+  { id: 'maestro', es: 'El Maestro', en: 'The Master', coste: 1200, lock: null, img: 'b20.png' , f: { tipo: 'robot', c1: '#8f5a2b', c2: '#ffd9a8' } },
+  { id: 'novata', es: 'Novata', en: 'Rookie', coste: 1400, lock: null, img: 'b21.png' , f: { tipo: 'mono', c1: '#6a8f5a', c2: '#e0ffe8' } },
+  { id: 'zen', es: 'Zen', en: 'Zen', coste: 1600, lock: 'elo:1500', img: 'b22.png' , f: { tipo: 'dragon', c1: '#2b8f7a', c2: '#c8ffe8' } },
+  { id: 'nordico', es: 'Nórdico', en: 'Norse', coste: 2000, lock: null, img: 'b23.png' , f: { tipo: 'fantasma', c1: '#b8c8e8', c2: '#f2f8ff' } },
+  // FASE 205 · AVATAR CYBER — el «más vendido» del mockup de la TIENDA
+  // (1.200 monedas, sin candado: se compra y se equipa como el resto).
+  { id: 'cyber', es: 'Cyber', en: 'Cyber', coste: 1200, lock: null, img: 'b24.png' , f: { tipo: 'astro', c1: '#2b3f8f', c2: '#8fd0ff' } },
 ];
 export function avatarDe(id) {
   return AVATARES.find((a) => a.id === id) || AVATARES[0];

@@ -8,6 +8,198 @@
  *    castellano (compatibilidad total con partidas y tests previos).
  *  Uso: T('clave', {param: valor}) sustituye {param} en la plantilla.
  * ===================================================================== */
+/* =====================================================================
+ *  r241 · PERFILES · MULTI-PERFIL EN EL DISPOSITIVO
+ *  ---------------------------------------------------------------------
+ *  Varios jugadores comparten las mismas gafas y CADA UNO conserva TODO:
+ *  monedas, logros, estadísticas, XP/ELO, compras de la tienda, skins,
+ *  ajustes, idioma, tutorial, nombre y su PID/token online. Cómo: el juego
+ *  persiste en claves localStorage pp* y ppxr* (54 de 54 inventariadas en
+ *  r241) — aquí ARRIBA DEL TODO, antes de que el bloque I18N lea pp_lang,
+ *  se INSTALA un localStorage POR PERFIL: las claves reales viven bajo el
+ *  prefijo del perfil activo («pp1:», «pp2:»…) y el juego entero (monolito
+ *  + módulos ES + campeonatos) las ve sin saber nada. El registro y el
+ *  perfil activo viven FUERA del prefijo (claves reservadas), y las claves
+ *  pp_tele_* del dashboard de telemetría quedan a NIVEL DISPOSITIVO.
+ *  Primer arranque: MIGRACIÓN — las claves legadas se mueven al perfil
+ *  «Jugador 1» (cero pérdida). Cambiar de perfil = escribir la clave
+ *  activa + location.reload() (una sola fuente de estado vivo).
+ *  API para la página PERFILES de c12: window.__PP_PERFILES
+ *  {lista, actual, crear, renombrar, borrar, cambiar, nombre}.
+ *  QA headless (Node): no hay window → nada de esto corre.
+ *  ===================================================================== */
+(function () {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  let NATIVO = null;
+  try { NATIVO = window.localStorage; } catch (e0) { return; }
+  if (!NATIVO || window.__PP_PERFILES) return;   // ya instalado: no envolver dos veces
+  const R_CLAVE = 'pp_perfiles_v1';      // registro (fuera del prefijo)
+  const A_CLAVE = 'pp_perfil_activo';    // activo (fuera del prefijo)
+  const MAX_PERFILES = 5;
+
+  const leeNat = (k) => { try { return NATIVO.getItem(k); } catch (e) { return null; } };
+  const escNat = (k, v) => { try { NATIVO.setItem(k, v); } catch (e) { /* */ } };
+  const borNat = (k) => { try { NATIVO.removeItem(k); } catch (e) { /* */ } };
+  const json = (s, d) => { try { const v = JSON.parse(s); return v || d; } catch (e) { return d; } };
+  // claves de NIVEL DISPOSITIVO: la config del dashboard de telemetría la
+  // escribe/lee SU página sin proxy — no se prefijan ni se migran.
+  const esDispositivo = (k) => (k === R_CLAVE || k === A_CLAVE ||
+    k.indexOf('pp_tele_') === 0);
+
+  function registro() { return json(leeNat(R_CLAVE), null); }
+  function guardaRegistro(r) { escNat(R_CLAVE, JSON.stringify(r)); }
+  function activoId() { return leeNat(A_CLAVE) || ''; }
+  function prefijo(id) { return id + ':'; }
+  function nombreLegado() { return leeNat('pp_player_name') || ''; }
+
+  function creaRegistro() {
+    // MIGRACIÓN · primer arranque con datos legados: perfil pp1 = TODO lo
+    // que había en el dispositivo (copia + borrado bajo el prefijo).
+    const r = { v: 1, seq: 1, perfiles: [{
+      id: 'pp1', nombre: nombreLegado() || 'Jugador 1', nacido: Date.now(),
+    }] };
+    try {
+      const quitan = [];
+      for (let i = 0; i < NATIVO.length; i++) {
+        const k = NATIVO.key(i);
+        if (k && !esDispositivo(k) &&
+            (k === 'pp_player_name' || k.indexOf('pp_') === 0 ||
+             k.indexOf('ppxr_') === 0)) quitan.push(k);
+      }
+      quitan.forEach((k) => {
+        const v = leeNat(k);
+        if (v != null) escNat(prefijo('pp1') + k, v);
+        borNat(k);
+      });
+    } catch (eM) { /* migración tolerante: sigue con registro limpio */ }
+    guardaRegistro(r);
+    escNat(A_CLAVE, 'pp1');
+    return r;
+  }
+  function asegurar() {
+    let r = registro();
+    if (!r || !Array.isArray(r.perfiles) || !r.perfiles.length) r = creaRegistro();
+    return r;
+  }
+  function monedasDe(id) {
+    const s = json(leeNat(prefijo(id) + 'ppxr_stats_v1'), null);
+    return s ? (s.monedas | 0) : 0;
+  }
+
+  window.__PP_PERFILES = {
+    lista() {
+      const r = asegurar();
+      const act = activoId();
+      return r.perfiles.map((p) => ({
+        id: p.id, nombre: p.nombre, activo: p.id === act,
+        monedas: monedasDe(p.id),
+      }));
+    },
+    actual() {
+      const r = asegurar();
+      const act = activoId();
+      return r.perfiles.find((p) => p.id === act) ||
+        r.perfiles[0] || { id: 'pp1', nombre: 'Jugador 1' };
+    },
+    crear() {
+      const r = asegurar();
+      if (r.perfiles.length >= MAX_PERFILES) return null;
+      r.seq = (r.seq | 0) + 1;
+      const id = 'pp' + r.seq;
+      r.perfiles.push({ id, nombre: 'Jugador ' + r.seq, nacido: Date.now() });
+      guardaRegistro(r);
+      return id;
+    },
+    renombrar(id, nombre) {
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p) return false;
+      p.nombre = String(nombre || '').replace(/\s+/g, ' ').trim().slice(0, 12) || p.nombre;
+      guardaRegistro(r);
+      return true;
+    },
+    nombre(id) {
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      return p ? p.nombre : '';
+    },
+    borrar(id) {
+      const r = asegurar();
+      if (id === activoId() || r.perfiles.length <= 1) return false;
+      const i = r.perfiles.findIndex((x) => x.id === id);
+      if (i < 0) return false;
+      try {
+        const quitan = [];
+        for (let j = 0; j < NATIVO.length; j++) {
+          const k = NATIVO.key(j);
+          if (k && k.indexOf(prefijo(id)) === 0) quitan.push(k);
+        }
+        quitan.forEach(borNat);
+      } catch (eB) { /* */ }
+      r.perfiles.splice(i, 1);
+      guardaRegistro(r);
+      return true;
+    },
+    cambiar(id) {
+      const r = asegurar();
+      if (!r.perfiles.some((p) => p.id === id)) return false;
+      if (id === activoId()) return false;
+      escNat(A_CLAVE, id);
+      try { window.location.reload(); } catch (eR) { /* */ }
+      return true;
+    },
+    // diagnóstico/QA: prefijo CONGELADO de esta página e id activo (qa_r241)
+    _qa: { prefijo: () => PRE_VIVO || prefijo(activoId() || 'pp1'), id: activoId },
+  };
+
+  // ── EL LOCALSTORAGE POR PERFIL ── el juego entero pasa por aquí sin
+  // saberlo: misma superficie (getItem/setItem/removeItem/key/length/clear)
+  // sobre las claves reales prefijadas. clear() = sólo las de este perfil.
+  // r241 · FIX de la QA r241: el prefijo se CONGELA al instalar. Si se
+  // leyera vivo (A_CLAVE) el save de descarga de la página moribunda
+  // escribiría — con los datos del perfil VIEJO — dentro del namespace del
+  // perfil NUEVO (la clave activa ya cambió antes de la recarga). El
+  // perfil de una página = fijo: cambiar = escribir la clave + reload.
+  let PRE_VIVO = null;
+  function instala() {
+    const PRE = prefijo(activoId() || 'pp1');
+    PRE_VIVO = PRE;
+    const mias = () => {
+      const out = [];
+      try {
+        for (let i = 0; i < NATIVO.length; i++) {
+          const k = NATIVO.key(i);
+          if (k && k.indexOf(PRE) === 0) out.push(k.slice(PRE.length));
+        }
+      } catch (e) { /* */ }
+      return out;
+    };
+    const PP_LS = {
+      getItem(k) { return leeNat(PRE + String(k)); },
+      setItem(k, v) { escNat(PRE + String(k), String(v)); },
+      removeItem(k) { borNat(PRE + String(k)); },
+      key(i) { const ks = mias(); return (i >= 0 && i < ks.length) ? ks[i] : null; },
+      clear() { mias().forEach((k) => borNat(PRE + k)); },
+    };
+    Object.defineProperty(PP_LS, 'length', { get() { return mias().length; } });
+    try {
+      // ensombrecer el accessor nativo en la INSTANCIA de window: todos los
+      // `localStorage` desnudos del monolito y de los módulos caen aquí.
+      Object.defineProperty(window, 'localStorage', {
+        value: PP_LS, writable: false, configurable: true,
+      });
+    } catch (eD) {
+      // navegador que no deja ensombrecerlo: sin multi-perfil, el juego
+      // sigue con el comportamiento de siempre (mismo storage único)
+      PRE_VIVO = null;
+      return;
+    }
+    try { window.__PP_LS_NATIVO = NATIVO; } catch (eW) { /* */ }
+  }
+  asegurar();   // registro + migración ANTES de que nada del juego lea LS
+  instala();
+})();
+
 export let __ppLang = 'es';
 try {
   const saved = localStorage.getItem('pp_lang');
@@ -920,6 +1112,37 @@ const I18N_STRINGS = {
     // r85 · ECONOMÍA CRAZY — monedas y tienda de bolas/mesas
     mon_bal: 'Monedas: {n}',
     mon_hint: 'gana partidos · +25 victoria · +8 derrota',
+    // r241 · ECON1 + PERFILES · economía visible y multi-perfil
+    eco_tile_hoy: 'hoy {m}/{t} mon',
+    eco_tile_modo: 'modo agotado hoy',
+    eco_tile_global: 'TOPE DIARIO · sin monedas hoy',
+    eco_plus: '+{m} mon',
+    eco_surv_premio: 'Supervivencia cerrada: +{m} monedas por {o} oleadas',
+    eco_champ_premio: '¡CONSEGUIDO! +{m} monedas de campeonato',
+    eco_tope_msg: 'Tope diario alcanzado ({t} monedas). ¡Sigue jugando: mañana más!',
+    eco_t: 'ECONOMÍA',
+    eco_global_hoy: 'Hoy: {m}/{t} monedas',
+    eco_saldo: 'Monedero: {n} monedas',
+    eco_sin_tope: 'sin tope diario',
+    eco_politica: 'Política: tope diario global de {t} monedas repartido por modo. Al llegar al tope se sigue jugando sin monedas.',
+    eco_m_ia: 'Partidos (IA y carrera)',
+    eco_m_p2p: 'Duelos online',
+    eco_m_carrera: 'Etapas de carrera',
+    eco_m_champ: 'Premios de campeonato',
+    eco_m_champT: 'Coronaciones (título)',
+    eco_m_surv: 'Supervivencia (oleadas)',
+    eco_m_train: 'Metas de entrenamiento',
+    eco_m_reto: 'Reto del día',
+    eco_m_tut: 'Tutorial',
+    eco_m_logro: 'Logros',
+    perfiles_t: 'PERFILES',
+    perf_sel: 'PERFILES DEL DISPOSITIVO',
+    perf_activo: 'ACTIVO',
+    perf_nuevo: '+ NUEVO PERFIL',
+    perf_cambiar: 'JUGAR',
+    perf_renombrar: 'RENOMBRAR',
+    perf_borrar: 'BORRAR',
+    perf_recarga: 'Cambiar de perfil reinicia el juego · cada perfil guarda sus monedas, logros, compras, skins, ajustes y nombre',
     shop_t: 'TIENDA CRAZY',
     shop_ask: '¿Comprar «{v}» por {n} monedas?',
     shop_buy: 'COMPRAR · {n}',
@@ -2253,6 +2476,37 @@ const I18N_STRINGS = {
     // r85 · CRAZY ECONOMY — coins and ball/table shop
     mon_bal: 'Coins: {n}',
     mon_hint: 'win matches · +25 win · +8 loss',
+    // r241 · ECON1 + PERFILES · visible economy and multi-profile
+    eco_tile_hoy: 'today {m}/{t} coins',
+    eco_tile_modo: 'mode capped today',
+    eco_tile_global: 'DAILY CAP · no coins today',
+    eco_plus: '+{m} coins',
+    eco_surv_premio: 'Survival run closed: +{m} coins for {o} waves',
+    eco_champ_premio: 'GOT IT! +{m} championship coins',
+    eco_tope_msg: 'Daily cap reached ({t} coins). Keep playing: more tomorrow!',
+    eco_t: 'ECONOMY',
+    eco_global_hoy: 'Today: {m}/{t} coins',
+    eco_saldo: 'Wallet: {n} coins',
+    eco_sin_tope: 'no daily cap',
+    eco_politica: 'Policy: global daily cap of {t} coins split by mode. Past the cap you keep playing with no coins.',
+    eco_m_ia: 'Matches (AI & career)',
+    eco_m_p2p: 'Online duels',
+    eco_m_carrera: 'Career stages',
+    eco_m_champ: 'Championship prizes',
+    eco_m_champT: 'Coronations (title)',
+    eco_m_surv: 'Survival (waves)',
+    eco_m_train: 'Training goals',
+    eco_m_reto: 'Daily challenge',
+    eco_m_tut: 'Tutorial',
+    eco_m_logro: 'Achievements',
+    perfiles_t: 'PROFILES',
+    perf_sel: 'DEVICE PROFILES',
+    perf_activo: 'ACTIVE',
+    perf_nuevo: '+ NEW PROFILE',
+    perf_cambiar: 'PLAY',
+    perf_renombrar: 'RENAME',
+    perf_borrar: 'DELETE',
+    perf_recarga: 'Switching profiles restarts the game · each profile keeps its own coins, achievements, purchases, skins, settings and name',
     shop_t: 'CRAZY SHOP',
     shop_ask: 'Buy "{v}" for {n} coins?',
     shop_buy: 'BUY · {n}',
@@ -3674,7 +3928,7 @@ export const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.18-CREAR1';
+  const VERSION = '3.11.19-ECON1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios

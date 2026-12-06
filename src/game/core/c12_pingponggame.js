@@ -650,6 +650,7 @@ export class PingPongGame {
     try {
       this.survivalBest = Math.max(0, parseInt(localStorage.getItem('ppxr_surv_best') || '0', 10) || 0);
     } catch { this.survivalBest = 0; }
+    this._survBestAlEntrar = this.survivalBest;   // r241 · ECON1 · récord de la run
     this.stats = new GameStats();  // victorias, rachas y logros persistentes
     this._perfil = this._perfilCarga();   // r156 · MI PERFIL: país/avatar/marco (pp_perfil_v1)
     this.confettiBurst = 0;        // ráfaga de confeti al desbloquear logros
@@ -1524,8 +1525,25 @@ export class PingPongGame {
     this.closeTrainingV3();   // v3.0.3 · estanqueidad
     if (this.calib || this.mode === mode) return;
     this.exitHall();          // v3.1.0-SRV2: arrancar un modo saca del hall
+    // r241 · ECON1 · FIN DE RUN DE SUPERVIVENCIA: el modo no tiene «fin de
+    // partida» propio (la run muere al SALIR) — cobrar aquí, ANTES de
+    // resetear el contador, con las oleadas sobrevividas de la sesión y el
+    // bonus de récord si esta sesión superó el mejor histórico de entrada.
+    if (this.mode === 'survival' && (this.survivalRallies | 0) > 0) {
+      try {
+        const rS = this.stats.premio('surv', {
+          oleadas: this.survivalRallies,
+          record: this.survivalBest > (this._survBestAlEntrar || 0),
+        });
+        if (rS.mon > 0) {
+          this.rules.message = T('eco_surv_premio', { m: rS.mon, o: this.survivalRallies });
+          try { this.audio.announce(this.rules.message, true); } catch (eSP1) { /* */ }
+        }
+      } catch (eEcoS) { /* la economía jamás rompe el cambio de modo */ }
+    }
     this.mode = mode;
     this.survivalRallies = 0;
+    this._survBestAlEntrar = this.survivalBest;   // r241 · ECON1 (récord de run)
     // v3.6.29 · MEJOR DE 3: el PARTIDO libre se disputa al mejor de 3 juegos
     // (2 victorias = campeón del enfrentamiento, petición del dueño).
     this.rules.bestOf = CONFIG_TORNEOS.partido.bestOfLibre;   // r61: dato (el PARTIDO libre va al mejor de N)
@@ -4474,6 +4492,24 @@ export class PingPongGame {
       this._menuTexSube();
       return;
     }
+    // r241 · ECON1 · página ECONOMÍA — el panel resumen de todas las pruebas
+    if (this.menuPage === 'eco') {
+      this.drawMenuEconomia(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
+    // r241 · página PERFILES — varios jugadores en el mismo dispositivo
+    if (this.menuPage === 'perfiles') {
+      this.drawMenuPerfiles(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
     // r156 · MI PERFIL: ficha del jugador (hub de 6 secciones)
     if (this.menuPage === 'perfil') {
       this.drawMenuPerfil(rects);
@@ -5683,6 +5719,12 @@ export class PingPongGame {
    *  expresiones que pintaba el HUB de r111-r115.
    *  ===================================================================== */
   _vestSubPorId(id, def) {
+    // r241 · ECON1 · el estado económico del día viaja EN el subtítulo de
+    // cada tile («hoy X/N mon») y avisa cuando el modo o el día llegaron a
+    // su tope. El texto bruto lo calcula _vestSubBruto (igual que siempre).
+    return this._ecoSubTile(id, this._vestSubBruto(id, def));
+  }
+  _vestSubBruto(id, def) {
     const yn = (v) => (v ? T('yes') : T('no'));
     switch (id) {
       case 'start':
@@ -11185,6 +11227,32 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'pfgo':
+        // r241 · PERFILES · cambiar de perfil = marcar activo + RECARGAR.
+        // Todo el estado (monedas, logros, stats, compras, skins, ajustes,
+        // nombre, PID online) vive bajo el prefijo del perfil: al recargar
+        // arranca el otro jugador exacto donde lo dejó.
+        try { if (window.__PP_PERFILES) window.__PP_PERFILES.cambiar(arg); } catch (ePF) { /* */ }
+        break;
+      case 'pfnew':
+        try { if (window.__PP_PERFILES) window.__PP_PERFILES.crear(); } catch (ePFN) { /* */ }
+        this.drawMenu();
+        break;
+      case 'pfren':
+        // r241 · el teclado abre con destino al REGISTRO de perfiles (no a
+        // pp_player_name): _namePerfilId lo declara y el case 'nkey'/'ok'
+        // lo desvía.
+        this._nameVuelta = 'perfiles';
+        this._namePerfilId = arg;
+        this._nameBuf = ((typeof window !== 'undefined') && window.__PP_PERFILES)
+          ? (window.__PP_PERFILES.nombre(arg) || '') : '';
+        this.menuPage = 'name';
+        this.drawMenu();
+        break;
+      case 'pfdel':
+        try { if (window.__PP_PERFILES) window.__PP_PERFILES.borrar(arg); } catch (ePFD) { /* */ }
+        this.drawMenu();
+        break;
       case 'page':
         // v2.110 · HUB: navegación entre páginas del menú
         // r71 · + subpáginas de AJUSTES (optsJuego/optsSala/optsSonido/
@@ -11870,6 +11938,19 @@ export class PingPongGame {
           if ((this._nameBuf || '').length < 12 && this._nameBuf.slice(-1) !== ' ') this._nameBuf += ' ';
         } else if (arg === 'ok') {
           const _nm = (this._nameBuf || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+          // r241 · PERFILES · si el teclado se abrió para RENOMBRAR un
+          // perfil (no el nombre de jugador del perfil activo), el nombre
+          // va al REGISTRO de perfiles y no a pp_player_name.
+          if (this._namePerfilId && (typeof window !== 'undefined') &&
+              window.__PP_PERFILES) {
+            try { window.__PP_PERFILES.renombrar(this._namePerfilId, _nm || 'Jugador'); } catch { /* */ }
+            this._namePerfilId = null;
+            this._nameBuf = '';
+            this.menuPage = this._nameVuelta || 'perfiles';
+            this._nameVuelta = null;
+            this.drawMenu();
+            break;
+          }
           try {
             if (_nm) localStorage.setItem('pp_player_name', _nm);
             else localStorage.removeItem('pp_player_name');
@@ -11883,6 +11964,7 @@ export class PingPongGame {
           this.audio.playOsc(660, 990, 0.09, 'triangle', 0.14, 0);
         } else if (arg === 'cancel') {
           this._nameBuf = '';
+          this._namePerfilId = null;   // r241 · PERFILES · renombrado abortado
           this.menuPage = this._nameVuelta || 'main';   // r156 · vuelta viva
           this._nameVuelta = null;
         } else if ((this._nameBuf || '').length < 12) {
@@ -13333,7 +13415,9 @@ export class PingPongGame {
     const st = this._carreraEstado ? this._carreraEstado() : { div: 0, done: {}, crowned: false };
     const divD = CARRERA_DIVISIONES[st.div] || CARRERA_DIVISIONES[0];
     const nV = (divD.rivales || []).filter((r) => st.done && st.done[r.id]).length;
-    return {
+    // r241 · ECON1 · cada subtítulo sale por _ecoSubAplica: lleva «hoy X/N»
+    // y el aviso de tope (del modo o global) sin tocar los textos de arriba.
+    return this._ecoSubAplica({
       'start': T('hub_vs', { v: T('diff_' + (this.difficulty || 'medium') + '_btn') }),
       'carrera:abre': st.crowned ? '✦ ' + T('carrera_d_leyenda')
         : T('carrera_hub_sub', { v: T(divD.nameKey), n: nV }),
@@ -13345,7 +13429,38 @@ export class PingPongGame {
         : ((this._desafioEstado().racha | 0) > 0
           ? T('des_racha') + ': ' + (this._desafioEstado().racha | 0)
           : T('des_sub')),
-    };
+    });
+  }
+
+  /** r241 · ECON1 · EL ESTADO DIARIO EN LOS TILES. _ecoSubTile(id, base)
+   *  busca la fila de ECONOMIA_MODOS cuyo `tile` sea el id y añade al
+   *  subtítulo «hoy X/N mon» (el máximo global del día, el número que el
+   *  dueño quiere visible) y, cuando toca, el aviso de tope del modo o el
+   *  de tope global — ese último REEMPLAZA el subtítulo (el aviso no se
+   *  recorta: manda sobre el texto de base). Sin stats (arranque) = base. */
+  _ecoSubTile(id, base) {
+    const fila = ECONOMIA_MODOS.find((f) => f.tile === id);
+    if (!fila || !this.stats || !this.stats.ecoHoy) return base;
+    try {
+      const eco = this.stats.ecoHoy();
+      const yo = eco.filas.find((f) => f.id === fila.id);
+      if (eco.globalTope) return T('eco_tile_global');
+      let sub = String(base || '');
+      if (yo) {
+        sub += (sub ? '  ·  ' : '') + T('eco_tile_hoy', { m: eco.total, t: eco.tope });
+        if (yo.tope) sub += '  ·  ' + T('eco_tile_modo');
+      }
+      return sub;
+    } catch (eEco) { return base; }
+  }
+  /** r241 · ECON1 · aplica _ecoSubTile a cada clave de un mapa de
+   *  subtítulos de rejilla (la clave = el id del tile). */
+  _ecoSubAplica(mapa) {
+    const out = {};
+    Object.keys(mapa || {}).forEach((k) => {
+      out[k] = this._ecoSubTile(k, mapa[k]);
+    });
+    return out;
   }
 
   /** BANDERA simplificada (franjas + un extra) — cero descargas: los emoji
@@ -13464,6 +13579,17 @@ export class PingPongGame {
       T('perfil_editar'), false, undefined, undefined, 32);
     c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
     c.fillText('✎', x0 + 68, 1119);
+    // ── r241 · ECON1 · ECONOMÍA y PERFILES: páginas propias (el dueño
+    // pidió «un sitio donde ver la economía» y perfiles múltiples en el
+    // mismo dispositivo). Bajo EDITAR, mismo estilo de botón.
+    btn('page:eco', x0 + 30, 1196, 500, 108,
+      T('eco_t'), false, undefined, undefined, 30);
+    c.fillStyle = '#f5c842'; c.font = '700 30px Outfit, system-ui, sans-serif';
+    c.fillText('◎', x0 + 68, 1256);
+    btn('page:perfiles', x0 + 30, 1318, 500, 108,
+      T('perfiles_t'), false, undefined, undefined, 30);
+    c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
+    c.fillText('⇄', x0 + 68, 1378);
     // ── panel 1 · bandera + nombre + monedas (ARTE pila de monedas)
     panel(RX, 280, RW, 140);
     this._banderaDibuja(c, RX + 30, 325, 76, 50, pf.pais);
@@ -13604,6 +13730,139 @@ export class PingPongGame {
 
   /** MI PERFIL › EDITAR — pestañas Nombre · País · Avatar · Marco (+tienda
    *  con arm de dos toques y autosave; 65 banderas en rejilla). */
+  /** r241 · ECON1 · PÁGINA ECONOMÍA — el panel resumen pedido por el dueño:
+   *  todas las pruebas con su cuota diaria y lo cobrado hoy, el estado del
+   *  tope global y el monedero total. Data-driven de ECONOMIA_MODOS (c02,
+   *  deduplicada por acción): un modo nuevo allí aparece aquí sin tocar
+   *  pintores. Política VISIBLE: al llegar al tope se sigue jugando SIN
+   *  monedas — el tile del modo y esta página lo dicen en naranja. */
+  drawMenuEconomia(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this.drawMenuHeader(rects);
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80, W = pC.w - 160;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const panel = (px, py, pw, ph) => {
+      this._vestRR(c, px, py, pw, ph, 18);
+      c.fillStyle = 'rgba(10,18,38,0.55)'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2; c.stroke();
+    };
+    let eco = null;
+    try { eco = (this.stats && this.stats.ecoHoy) ? this.stats.ecoHoy() : null; } catch (eE) { /* */ }
+    const eco0 = eco || { total: 0, tope: 0, globalTope: false, monedas: 0, filas: [] };
+    // cabecera: volver + título
+    btn('page:perfil', x0, 150, 120, 96, '‹', false, undefined, undefined, 34);
+    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.font = '900 56px Outfit, system-ui, sans-serif';
+    c.fillText(T('eco_t'), x0 + 150, 215);
+    // panel superior · estado del día + monedero total
+    panel(x0, 280, W, 150);
+    c.fillStyle = eco0.globalTope ? '#ff9d5c' : '#35c8ff';
+    c.font = '800 40px Outfit, system-ui, sans-serif';
+    c.fillText(T('eco_global_hoy', { m: eco0.total, t: eco0.tope }), x0 + 36, 345);
+    c.fillStyle = '#9aa7b4'; c.font = '600 24px Outfit, system-ui, sans-serif';
+    c.fillText(T('eco_saldo', { n: eco0.monedas | 0 }), x0 + 36, 398);
+    if (eco0.globalTope) {
+      c.fillStyle = '#ffd257'; c.font = '700 24px Outfit, system-ui, sans-serif';
+      c.textAlign = 'right';
+      c.fillText(T('eco_tile_global'), x0 + W - 36, 345);
+      c.textAlign = 'left';
+    }
+    // filas por modo (dedup por acción: los dos tiles de P2P = una fila),
+    // a DOS COLUMNAS para caber en el arco
+    const vistos = {};
+    const filas = eco0.filas.filter((f) =>
+      (vistos[f.acc] ? false : (vistos[f.acc] = true)));
+    const colW = (W - 24) / 2, hF = 118, sep = 16, y0 = 480;
+    filas.forEach((f, i) => {
+      const col = i % 2, filaY = Math.floor(i / 2);
+      const px = x0 + col * (colW + 24), py = y0 + filaY * (hF + sep);
+      panel(px, py, colW, hF);
+      c.textAlign = 'left';
+      c.fillStyle = f.tope ? '#ff9d5c' : '#ffffff';
+      c.font = '700 28px Outfit, system-ui, sans-serif';
+      c.fillText(T(f.ek), px + 28, py + 46);
+      c.fillStyle = f.tope ? '#ff9d5c' : '#9aa7b4';
+      c.font = '600 24px Outfit, system-ui, sans-serif';
+      c.fillText(f.cap != null ? ('' + f.cnt + ' / ' + f.cap) : T('eco_sin_tope'),
+        px + 28, py + 84);
+      c.textAlign = 'right';
+      c.fillStyle = '#f5c842'; c.font = '800 36px Outfit, system-ui, sans-serif';
+      c.fillText('+' + (f.mon | 0), px + colW - 28, py + 62);
+      c.textAlign = 'left';
+    });
+    // nota de política al pie
+    c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
+    c.fillText(T('eco_politica', { t: eco0.tope }), x0 + 10,
+      y0 + Math.ceil(filas.length / 2) * (hF + sep) + 46);
+    c.textAlign = 'left';
+    c.restore();
+  }
+
+  /** r241 · PERFILES · PÁGINA DE PERFILES DEL DISPOSITIVO: varios jugadores
+   *  en las mismas gafas, cada uno con TODA su información (monedas, logros,
+   *  estadísticas, compras, skins, ajustes, nombre, PID online). El motor
+   *  vive en c00 (prefijo de localStorage + registro + migración); aquí
+   *  sólo se pinta la lista y se despachan pfgo/pfren/pfdel/pfnew. Cambiar
+   *  de perfil REINICIA el juego (una sola fuente de estado vivo). */
+  drawMenuPerfiles(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this.drawMenuHeader(rects);
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80, W = pC.w - 160;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const panel = (px, py, pw, ph) => {
+      this._vestRR(c, px, py, pw, ph, 18);
+      c.fillStyle = 'rgba(10,18,38,0.55)'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2; c.stroke();
+    };
+    const API = (typeof window !== 'undefined') ? window.__PP_PERFILES : null;
+    let lista = [];
+    try { lista = API ? API.lista() : []; } catch (ePL) { /* */ }
+    btn('page:perfil', x0, 150, 120, 96, '‹', false, undefined, undefined, 34);
+    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.font = '900 56px Outfit, system-ui, sans-serif';
+    c.fillText(T('perf_sel'), x0 + 150, 215);
+    const y0 = 300, hF = 132, sep = 16, maxF = 5;
+    lista.slice(0, maxF).forEach((p, i) => {
+      const y = y0 + i * (hF + sep);
+      panel(x0, y, W, hF);
+      c.textAlign = 'left';
+      c.fillStyle = p.activo ? '#35c8ff' : '#ffffff';
+      c.font = '800 40px Outfit, system-ui, sans-serif';
+      c.fillText(p.nombre || ('#' + p.id), x0 + 36, y + 55);
+      c.fillStyle = p.activo ? '#7dd7ff' : '#6b7a8a';
+      c.font = '600 24px Outfit, system-ui, sans-serif';
+      c.fillText(p.activo
+        ? T('perf_activo') + '  ·  ' + T('eco_saldo', { n: p.monedas | 0 })
+        : T('eco_saldo', { n: p.monedas | 0 }), x0 + 36, y + 98);
+      if (!p.activo) {
+        const bx = x0 + W - 436;
+        btn('pfgo:' + p.id, bx, y + 24, 118, 86, T('perf_cambiar'),
+          false, undefined, undefined, 24);
+        btn('pfren:' + p.id, bx + 128, y + 24, 182, 86, T('perf_renombrar'),
+          false, undefined, undefined, 22);
+        btn('pfdel:' + p.id, bx + 320, y + 24, 104, 86, T('perf_borrar'),
+          false, undefined, undefined, 22);
+      }
+    });
+    // nuevo perfil (hasta 5: un casco compartido no necesita más) + nota
+    if (lista.length < maxF) {
+      btn('pfnew', x0, y0 + Math.min(lista.length, maxF) * (hF + sep) + 24,
+        W, 110, T('perf_nuevo'), false, undefined, undefined, 30);
+    }
+    c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
+    c.fillText(T('perf_recarga'), x0 + 10,
+      y0 + Math.min(lista.length + 1, maxF + 1) * (hF + sep) + 92);
+    c.restore();
+  }
+
   drawMenuPerfilEdit(rects) {
     const c = this.menuCanvas.getContext('2d');
     const btn = this._menuBtn;
@@ -15247,6 +15506,8 @@ export class PingPongGame {
     if (won) rec.w++; else rec.l++;
     st.rec[cm.rId] = rec;
     let promo = null;
+    // r241 · ECON1 · la etapa era NUEVA si no estaba hecha ANTES de marcarla
+    const etapaNueva = won && !st.done[cm.rId];
     if (won && !st.done[cm.rId]) {
       st.done[cm.rId] = true;
       const quedan = div.rivales.some((r) => !st.done[r.id]);
@@ -15261,10 +15522,18 @@ export class PingPongGame {
       }
     }
     this._carreraGuarda(st);
+    // r241 · ECON1 · la ETAPA de carrera se paga AL GANAR (nueva 60 / rep
+    // 10 — cuota carreraEtapasDia vía premio()→cobra()); el mensaje del
+    // panel lleva el ingreso para que el jugador lo vea al momento.
+    let premCar = null;
+    if (won && this.stats) {
+      try { premCar = this.stats.premio('carrera', { nueva: etapaNueva }); } catch (eEcoC) { /* */ }
+    }
     const nombre = (__ppLang === 'en')
       ? ((CARRERA_DIVISIONES[cm.div].rivales.find((r) => r.id === cm.rId) || {}).en || cm.nombre)
       : cm.nombre;
     const msg = won ? T('carrera_win_msg', { v: nombre }) : T('carrera_lose_msg', { v: nombre });
+    if (premCar && premCar.mon > 0) msg += ' ' + T('eco_plus', { m: premCar.mon });
     const msgPromo = promo === 'corona' ? T('carrera_crown_msg')
       : (promo ? T('carrera_promo_msg', { v: __ppLang === 'en' ? promo.en : T(promo.nameKey) }) : null);
     window.setTimeout(() => {
@@ -15397,9 +15666,9 @@ export class PingPongGame {
       while (claves.length > 40) delete st.hist[claves.shift()];   // recorte
       if (this.stats) {
         try {
-          this.stats.data.monedas = ((this.stats.data.monedas | 0) + prem.mon) | 0;
-          this.stats.registrarXP(prem.xp);
-          this.stats.save();
+          // r241 · ECON1 · vía cobra(): cuenta para el tope global del día
+          // (su cuota propia retoTopeDia ya la aplicaba el hist[dia]).
+          this.stats.cobra('reto', prem.mon, prem.xp, 1);
         } catch (ePR) { /* la economía jamás rompe el fin de partido */ }
       }
       msg = T('des_win_msg', { m: prem.mon });
@@ -15597,8 +15866,22 @@ export class PingPongGame {
     this.pstOn = this.inAR && this.pendingAR;
     this._pstAplicar(this.pstOn);
     // ---- modo de juego (normal / supervivencia)
+    // r241 · ECON1 · la sesión anterior pudo morir EN supervivencia (corte
+    // de VR, salida directa): cobrar la run ANTES de resetear el contador.
+    if (this.mode === 'survival' && (this.survivalRallies | 0) > 0) {
+      try {
+        const rS2 = this.stats.premio('surv', {
+          oleadas: this.survivalRallies,
+          record: this.survivalBest > (this._survBestAlEntrar || 0),
+        });
+        if (rS2.mon > 0) {
+          try { this.audio.announce(T('eco_surv_premio', { m: rS2.mon, o: this.survivalRallies }), true); } catch (eSP2) { /* */ }
+        }
+      } catch (eEcoS2) { /* la economía jamás rompe el arranque */ }
+    }
     this.mode = this.pendingMode;
     this.survivalRallies = 0;
+    this._survBestAlEntrar = this.survivalBest;   // r241 · ECON1 (récord de run)
     this.closeTrainingV3();   // v3.0.3 · estanqueidad al entrar en VR
     // v3.6.51 (r59) · LA ACADEMIA: si la sesión anterior murió en pleno
     // tutorial, nace RECOGIDO — el guion nunca sobrevive a una sesión VR.
@@ -29078,6 +29361,16 @@ export class PingPongGame {
           this._finPend = { win: it.winner === 'player',
             recomp: { mon: (this.stats.data.monedas | 0) - _finM0,
               xp: (this.stats.data.xp | 0) - _finX0 }, t: 0 };
+          // r241 · ECON1 · AVISO DEL TOPE GLOBAL: si el día llegó al máximo
+          // de monedas se sigue jugando SIN ingresos — se dice por megafono
+          // UNA vez por fin de partido (no machacar en cada punto).
+          try {
+            const ecoF = this.stats.ecoHoy();
+            if (ecoF.globalTope) {
+              this.rules.message = T('eco_tope_msg', { t: ecoF.tope });
+              try { this.audio.announce(this.rules.message, true); } catch (eEcoG2) { /* */ }
+            }
+          } catch (eEcoG) { /* */ }
           this.emitStats();
           // M5b (r115) · resultado del desafío de la escalera (progreso,
           // ascenso y corona); sin desafío activo no toca nada.
@@ -30270,7 +30563,7 @@ export class PingPongGame {
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { PP_ICONS, T, TLang, WORLDRANK, __PP_TELE, __ppLang, ppPlayerName, setLang, wrlBadgeImg } from './c00_pre_three.js';
 import { PALA_BLADE_Y, PALA_GRIP_Y, PALA_SCALE, makePaddleVisual } from './c01_modelos_3d.js';
-import { AI_PRESETS, ARCANO_CFG, AVATARES, BOLA_ASPECTOS, CARRERA_DIVISIONES, CONFIG_DESAFIO, CONFIG_DIFICULTAD, CONFIG_MENU, CONFIG_MENUS, CONFIG_SECCIONES, CONFIG_TORNEOS, CONFIG_UI_TEMAS, DIMS, ELO_CPU, FIN1_TUNE, HALL_VARIANTES, ICONOS_MENUS, MARCOS, MESA_ALTOS, MESA_ALTO_MAX, MESA_ALTO_MIN, MESA_ASPECTOS, MESA_NET_H, MOUNT_QUAT_RIGHT, OPPONENT_STYLES, PAISES, ROOM_THEMES, SERVE_ASSIST_TIERS, SERVE_TUNE, XR_HZ, avatarDe, bolaAspectoPorId, estiloAplicar, estiloDePersonalidad, hallVariantePorId, marcoDe, mountQuatFor, nivelDe, rangoDeElo, rivalPorElo, scalePreset, xpAcum, xpPara } from './c02_cfg_escena.js';
+import { AI_PRESETS, ARCANO_CFG, AVATARES, BOLA_ASPECTOS, CARRERA_DIVISIONES, CONFIG_DESAFIO, CONFIG_DIFICULTAD, CONFIG_MENU, CONFIG_MENUS, CONFIG_SECCIONES, CONFIG_TORNEOS, CONFIG_UI_TEMAS, DIMS, ECONOMIA_MODOS, ELO_CPU, FIN1_TUNE, HALL_VARIANTES, ICONOS_MENUS, MARCOS, MESA_ALTOS, MESA_ALTO_MAX, MESA_ALTO_MIN, MESA_ASPECTOS, MESA_NET_H, MOUNT_QUAT_RIGHT, OPPONENT_STYLES, PAISES, ROOM_THEMES, SERVE_ASSIST_TIERS, SERVE_TUNE, XR_HZ, avatarDe, bolaAspectoPorId, estiloAplicar, estiloDePersonalidad, hallVariantePorId, marcoDe, mountQuatFor, nivelDe, rangoDeElo, rivalPorElo, scalePreset, xpAcum, xpPara } from './c02_cfg_escena.js';
 import { GameAudio } from './c03_audio_voz.js';
 import { CCD_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, predictStrike, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpMountQ, tmpTarget, tmpV, updatePaddleSim } from './c04_fisica_ccd.js';
 import { ACHIEVEMENTS, GameStats, OpponentAI, Rules } from './c06_logros_stats_ia_rival.js';

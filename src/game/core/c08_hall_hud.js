@@ -3865,6 +3865,23 @@ export function createFanfareBanner(g) {
     ctx.shadowBlur = 0;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
+    // r241 · ECON1 · el estado del día junto a la ganancia: «hoy X/N mon»
+    // y, si el tope global llegó, la franja naranja del aviso (el dueño
+    // pidió saber SIEMPRE dónde rascar y dónde ya no dan más).
+    try {
+      if (g && g.stats && g.stats.ecoHoy) {
+        const ecoB = g.stats.ecoHoy();
+        ctx.font = '700 30px Outfit, system-ui, sans-serif';
+        ctx.fillStyle = ecoB.globalTope ? '#ff9d5c' : '#9aa7b4';
+        ctx.textAlign = 'center';
+        ctx.fillText(
+          ecoB.globalTope
+            ? T('eco_tile_global')
+            : T('eco_tile_hoy', { m: ecoB.total, t: ecoB.tope }),
+          Math.round(W * 0.432), cYR + 58);
+        ctx.textAlign = 'left';
+      }
+    } catch (eEcoB) { /* el aviso jamás rompe la cartela */ }
     // ── los 3 botones del dueño (fila única baja, mockup: y 930, x
     // 25..997): Estadísticas · Volver Menú · Siguiente Juego (naranja).
     // El invitado ve el suyo decorativo («esperando al anfitrión»).

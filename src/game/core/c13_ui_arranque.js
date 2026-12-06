@@ -2250,6 +2250,10 @@ loadPaddleModel().then((paddleModel) => {
         addPts(bonus);
         // r97 · RETO SEMANAL «entrenamiento»: una meta completada cuenta
         try { if (G && G._retosEvento) G._retosEvento('entrenamiento', 1); } catch (eRE) { /* */ }
+        // r241 · ECON1 · la META de entrenamiento PAGA (cuota trainMetasDia
+        // vía premio()→cobra()); el ingreso viaja en el panel ECONOMÍA y en
+        // el tile del hub. El cobro jamás rompe el entrenamiento.
+        try { if (G && G.stats) G.stats.premio('train', { meta: true }); } catch (eEcoT) { /* */ }
         if (active === 't5a') recordBest(active, st.rally);
         // v3.0.7-PLAY1 · estrellas + precisión + celebración al completar
         let suffix = '';
@@ -4577,6 +4581,20 @@ window.__PP_CORE = {
   // ¡CONSEGUIDO!, fanfarria y confeti. opts: { title, sub, msg, dur }.
   showChampConseguido(id, opts) {
     const G = (typeof window !== 'undefined') ? window.__game : null;
+    // r241 · ECON1 · PREMIO DE CAMPEONATO vía stats.premio: coronación
+    // (campeon:true / coronacion:true) = cuota champTituloDia (300); los
+    // demás paneles de campeonato (etapas, leyenda, trofeos) = champEtapasDia
+    // (40). Valores y topes en c02 — los módulos de campeonatos NO tocan
+    // la economía: el ingreso se anuncia en el panel si no traía msg propio.
+    if (G && G.stats) {
+      try {
+        const oC = opts || {};
+        const pCH = G.stats.premio('champ', { titulo: !!(oC.campeon || oC.coronacion) });
+        if (pCH.mon > 0 && typeof oC.msg !== 'string') {
+          oC.msg = T('eco_champ_premio', { m: pCH.mon });
+        }
+      } catch (eEcoCH) { /* la economía jamás rompe la coronación */ }
+    }
     if (G && typeof G.showChampConseguido === 'function') {
       try { G.showChampConseguido(id, opts); } catch (e) { /* nunca rompe */ }
     }
@@ -6951,6 +6969,9 @@ if (typeof window !== 'undefined') {
     } catch (eTE) { /* la telemetría nunca rompe */ }
     if (opts.done) {
       try { localStorage.setItem('pp_tut_done', '1'); } catch (e) { /* */ }
+      // r241 · ECON1 · el tutorial COMPLETADO paga una vez (la cuota la da
+      // el propio flag pp_tut_done: una vez por perfil — multi-perfil r241).
+      try { if (gm.stats) gm.stats.premio('tut'); } catch (eEcoTU) { /* */ }
       try { gm.audio.announce(T('tut_done_msg'), true); } catch (e) { /* */ }
       try { gm.confettiBurst = Math.max(gm.confettiBurst || 0, 6); } catch (e) { /* */ }
     }

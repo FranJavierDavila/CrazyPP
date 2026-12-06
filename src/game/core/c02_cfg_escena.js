@@ -2104,7 +2104,50 @@ export const MONEDAS_ACCION = {
   survOleada: 2, survTope: 30, survRecord: 50,
   trainMeta: 20, tut: 50,
   logro: 50,
+  /* r241 · ECON1 · TOPES DIARIOS por modo (política anti-farm VISIBLE:
+   * el jugador ve «hoy X/N» en cada tile del hub y en MI PERFIL › ECONOMÍA;
+   * al llegar al tope se sigue jugando SIN monedas y el tile lo dice).
+   * Unidades = ACCIONES pagadas al día (partidos, oleadas, premios), no
+   * monedas — el tope GLOBAL de monedas del día vive en ECONOMIA.topeDia.
+   * Los logros (lista finita de ACHIEVEMENTS) no llevan tope propio: su
+   * auto-tope es la propia lista, pero SÍ suman al global. Balance: la
+   * doctrina de scripts/calc_economia_perfil.py (sesión casual ≈ 196)
+   * deja el global en ~2 sesiones buenas; los topes por modo lo reparten. */
+  iaTopeDia: 12,          // partidos IA puntuados al día (V/D)
+  survOleadasDia: 60,     // oleadas pagadas al día (2 monedas/oleada)
+  champEtapasDia: 8,      // premios de etapa/campeonato al día
+  champTituloDia: 1,      // coronaciones pagadas al día (anti re-juego fácil)
+  carreraEtapasDia: 3,    // etapas de carrera pagadas al día (nueva o rep)
+  trainMetasDia: 5,       // metas de entrenamiento pagadas al día
+  retoTopeDia: 1,         // el reto del día ya pagaba 1 vez (ahora es dato)
 };
+
+/* r241 · ECON1 · POLÍTICA GLOBAL de la economía del juego (una fila, un
+ * número, visible en MI PERFIL › ECONOMÍA y en el aviso de tope). Al
+ * alcanzarlo TODOS los modos dejan de dar monedas ese día natural (la
+ * fecha local manda, mismo patrón que p2pDia) sin bloquear el juego. */
+export const ECONOMIA = { topeDia: 400 };
+
+/* r241 · ECON1 · LAS FILAS DEL PANEL y de los tiles: cada modo/prueba del
+ * hub con su acción de cobro, su tope diario y sus textos. El panel MI
+ * PERFIL › ECONOMÍA pinta esta lista (data-driven: añadir un modo aquí lo
+ * añade al panel y a los subtítulos del hub sin tocar pintores). `tile` =
+ * id del rect de la rejilla JUGAR/MULTI cuya subtítulo lleva «hoy X/N»
+ * (null = solo panel: premios sin tile propio). `cap` = clave del tope en
+ * MONEDAS_ACCION (null = sin tope diario). */
+export const ECONOMIA_MODOS = [
+  { id: 'ia',      tile: 'start',        ek: 'eco_m_ia',      cap: 'iaTopeDia',        acc: 'ia' },
+  { id: 'p2p1',    tile: 'mjnorm',       ek: 'eco_m_p2p',     cap: 'p2pTopeDia',       acc: 'p2p' },
+  { id: 'p2p2',    tile: 'mjduel',       ek: 'eco_m_p2p',     cap: 'p2pTopeDia',       acc: 'p2p' },
+  { id: 'carrera', tile: 'carrera:abre', ek: 'eco_m_carrera', cap: 'carreraEtapasDia', acc: 'carrera' },
+  { id: 'champ',   tile: null,           ek: 'eco_m_champ',   cap: 'champEtapasDia',   acc: 'champ' },
+  { id: 'champT',  tile: null,           ek: 'eco_m_champT',  cap: 'champTituloDia',   acc: 'champT' },
+  { id: 'surv',    tile: 'survgo',       ek: 'eco_m_surv',    cap: 'survOleadasDia',   acc: 'surv' },
+  { id: 'train',   tile: 'traingo',      ek: 'eco_m_train',   cap: 'trainMetasDia',    acc: 'train' },
+  { id: 'reto',    tile: 'page:desafio', ek: 'eco_m_reto',    cap: 'retoTopeDia',      acc: 'reto' },
+  { id: 'tut',     tile: 'tut:go',       ek: 'eco_m_tut',     cap: null,               acc: 'tut' },
+  { id: 'logro',   tile: null,           ek: 'eco_m_logro',   cap: null,               acc: 'logro' },
+];
 
 /* PAÍSES — 64 prioritarios + nombres es/en. La BANDERA se dibuja
  * proceduralmente (f: franjas 'h'/'v' + un extra x) — cero descargas y

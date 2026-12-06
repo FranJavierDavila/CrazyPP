@@ -2,7 +2,7 @@ export const ACHIEVEMENTS = CONFIG_LOGROS.core.map((a) => ({   // r61 · FASE 15
   key: a.key, emoji: a.emoji, nameKey: a.nameKey, descKey: a.descKey,
 }));
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
-import { CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS, MONEDAS_ACCION, XP_ACCION } from './c02_cfg_escena.js';
+import { CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS, ECONOMIA, ECONOMIA_MODOS, MONEDAS_ACCION, XP_ACCION } from './c02_cfg_escena.js';
 import { computeShotVelocityReal, predictStrike, tmpD, tmpT, tmpTarget } from './c04_fisica_ccd.js';
 import * as THREE from 'three';
 /* DEPS-FASE2-FIN */
@@ -42,6 +42,12 @@ export class GameStats {
       eloHist: [],
       mejorDia: { dia: '', v: 0 },
       hoyDia: { dia: '', v: 0 },
+      // r241 · ECON1 · el DÍA ECONÓMICO: cuánto se ha cobrado hoy y en qué
+      // modo (dia local YYYY-MM-DD, total de monedas del día, cnt = acciones
+      // por modo, por = monedas por modo). La política vive en c02 (ECONOMIA
+      // + topes *TopeDia de MONEDAS_ACCION); aquí sólo se registra y se
+      // aplica. Rueda solo al cambiar la fecha (cobra() la re-crea).
+      diaEco: { dia: '', total: 0, cnt: {}, por: {} },
     };
     try {
       const raw = localStorage.getItem(this.KEY);
@@ -68,10 +74,84 @@ export class GameStats {
         Object.keys(this.data.ach || {}).length * MONEDAS_ACCION.logro);
     }
     if (!this.data.p2pDia || typeof this.data.p2pDia !== 'object') this.data.p2pDia = { dia: '', n: 0 };
+    // r241 · ECON1 · migración tolerante del día económico (datos viejos)
+    if (!this.data.diaEco || typeof this.data.diaEco !== 'object' ||
+        typeof this.data.diaEco.total !== 'number') {
+      this.data.diaEco = { dia: '', total: 0, cnt: {}, por: {} };
+    }
   }
 
   save() {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch { /* */ }
+  }
+
+  /** r241 · ECON1 · ÚNICO PUNTO DE COBRO de monedas del juego (política
+   *  completa en c02: ECONOMIA.topeDia global + topes por modo en las claves
+   *  *TopeDia de MONEDAS_ACCION, resueltas por ECONOMIA_MODOS). accion =
+   *  'ia'|'p2p'|'carrera'|'champ'|'champT'|'surv'|'train'|'tut'|'reto'|'logro'.
+   *  Los partidos IA y de carrera comparten cuota de «partidos» (iaTopeDia);
+   *  la ETAPA de carrera va aparte por premio(). cnt = cuánto suma al
+   *  contador diario del modo (1 por defecto; surv pasa OLEADAS; logro pasa
+   *  0 — no consume cuota de modo pero SÍ suma al global). Recorta (y avisa
+   *  con tope=true) cuando el modo o el día llegaron a su tope: se sigue
+   *  jugando SIN monedas. El XP no se recorta (progresión, no moneda).
+   *  Guarda él mismo: un cobro = un evento atómico. Devuelve {mon, xp, tope}
+   *  con lo REALMENTE pagado — el panel FIN y los tiles leen el estado vía
+   *  ecoHoy(). */
+  cobra(accion, mon, xp, cnt) {
+    const Mo = MONEDAS_ACCION;
+    const n = (typeof cnt === 'number' && cnt >= 0) ? cnt : 1;
+    const d = new Date(); const p2 = (v) => (v < 10 ? '0' : '') + v;
+    const hoy = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    if (!this.data.diaEco || typeof this.data.diaEco !== 'object' ||
+        this.data.diaEco.dia !== hoy) {
+      this.data.diaEco = { dia: hoy, total: 0, cnt: {}, por: {} };   // rueda del día
+    }
+    const E = this.data.diaEco;
+    let pagado = Math.max(0, mon | 0);
+    let recortado = false;
+    const fila = ECONOMIA_MODOS.find((f) => f.acc === accion);
+    if (fila && fila.cap && typeof Mo[fila.cap] === 'number' &&
+        (E.cnt[accion] | 0) >= Mo[fila.cap]) {
+      pagado = 0; recortado = true;   // tope del MODO: hoy ya no paga
+    }
+    const libre = Math.max(0, (ECONOMIA.topeDia | 0) - (E.total | 0));
+    if (pagado > libre) { pagado = libre; recortado = true; }   // tope GLOBAL
+    E.cnt[accion] = (E.cnt[accion] | 0) + n;
+    E.por[accion] = (E.por[accion] | 0) + pagado;
+    E.total = (E.total | 0) + pagado;
+    if (pagado > 0) this.data.monedas = (this.data.monedas | 0) + pagado;
+    if ((xp | 0) > 0) this.registrarXP(xp);
+    this.save();
+    return { mon: pagado, xp: xp | 0, tope: recortado };
+  }
+
+  /** r241 · ECON1 · el estado del DÍA para el panel MI PERFIL › ECONOMÍA y
+   *  para los subtítulos «hoy X/N» de los tiles del hub. Data-driven de
+   *  ECONOMIA_MODOS (c02): añadir un modo allí lo añade aquí sin tocar
+   *  pintores. cnt se recorta al tope para pintar X/N saneado. */
+  ecoHoy() {
+    const Mo = MONEDAS_ACCION;
+    const E = (this.data.diaEco && typeof this.data.diaEco === 'object')
+      ? this.data.diaEco : { dia: '', total: 0, cnt: {}, por: {} };
+    const filas = ECONOMIA_MODOS.map((f) => {
+      const cap = (f.cap && typeof Mo[f.cap] === 'number') ? Mo[f.cap] : null;
+      const usado = (E.cnt[f.acc] | 0);
+      return {
+        id: f.id, ek: f.ek, tile: f.tile, acc: f.acc, cap,
+        cnt: cap != null ? Math.min(usado, cap) : usado,
+        mon: (E.por[f.acc] | 0),
+        tope: cap != null && usado >= cap,
+      };
+    });
+    return {
+      dia: E.dia || '',
+      total: (E.total | 0),
+      tope: ECONOMIA.topeDia,
+      globalTope: (E.total | 0) >= ECONOMIA.topeDia,
+      monedas: (this.data.monedas | 0),
+      filas,
+    };
   }
 
   unlock(key) {
@@ -79,7 +159,9 @@ export class GameStats {
     this.data.ach[key] = Date.now();
     // r156 · insignia NUEVA = monedas (PLAN-MI-PERFIL §7: MONEDAS_ACCION.
     // logro) — el desbloqueo también alimenta la tienda de avatares.
-    this.data.monedas = (this.data.monedas | 0) + MONEDAS_ACCION.logro;
+    // r241 · ECON1 · vía cobra(): sin cuota de modo (la lista de logros es
+    // finita = auto-tope) pero contando para el tope GLOBAL del día.
+    this.cobra('logro', MONEDAS_ACCION.logro, 0, 0);
     this.save();
     // r46 · el evento de DESBLOQUEO lo firma c12·celebrate (única vía por la
     // que pasan TODOS los logros: recordPoint/survival/match → celebrate) —
@@ -158,10 +240,12 @@ export class GameStats {
         : (e.oro ? Mo.oro : (e.plata ? Mo.plata : (e.bronce ? Mo.bronce : Mo.champEtapa)));
       xp += e.titulo ? X2.champTitulo : X2.champEtapa;
     }
-    this.data.monedas = (this.data.monedas | 0) + mon;
-    this.registrarXP(xp);
-    this.save();
-    return { mon, xp };
+    // r241 · ECON1 · el cobro va por cobra(): topes del modo y global de
+    // c02 aplicados en un solo sitio. El título de campeonato = cuota
+    // propia (champTituloDia) y surv cuenta OLEADAS (survOleadasDia).
+    const acc = (que === 'champ') ? (e.titulo ? 'champT' : 'champ') : que;
+    const cob = this.cobra(acc, mon, xp, que === 'surv' ? (e.oleadas | 0) : 1);
+    return { mon: cob.mon, xp: cob.xp, tope: cob.tope };
   }
 
   /** Fin de PARTIDO. Devuelve logros nuevos.
@@ -209,23 +293,22 @@ export class GameStats {
     // por recordMatch (c12:1681 ia · c12:21336 carrera · c09:973 p2p),
     // así que una sola tabla cubre el núcleo. Alimenta la TIENDA de
     // avatares/marcos sin tocar ELO, logros ni física.
+    // r85 → r156 · ECONOMÍA CRAZY v2 (PLAN-MI-PERFIL §7, tablas en c02):
+    // IA 25/8 (+5 hard) · P2P 40/12 con TOPE DIARIO (anti-farm) · XP.
+    // r241 · ECON1 · el cobro pasa por cobra(): el tope p2pTopeDia deja de
+    // ser un caso especial (data.p2pDia queda por compatibilidad de datos
+    // viejos; la cuota viva ahora es diaEco.cnt) y TODOS los partidos suman
+    // al tope global ECONOMIA.topeDia. IA y CARRERA comparten la cuota de
+    // partidos (iaTopeDia); la etapa de carrera la cobra _carreraResultado
+    // vía premio() con su cuota propia.
     const difB = (difficulty === 'hard') ? 1 : 0;
-    const hoyE = new Date();
-    const diaE = hoyE.getFullYear() + '-' + ('0' + (hoyE.getMonth() + 1)).slice(-2) + '-' + ('0' + hoyE.getDate()).slice(-2);
-    let mon = 0;
-    if (modo === 'p2p') {
-      const pd = (this.data.p2pDia && this.data.p2pDia.dia === diaE) ? this.data.p2pDia : { dia: diaE, n: 0 };
-      pd.n = (pd.n | 0) + 1;
-      this.data.p2pDia = pd;
-      mon = (pd.n <= MONEDAS_ACCION.p2pTopeDia) ? (win ? MONEDAS_ACCION.p2pV : MONEDAS_ACCION.p2pD) : 0;
-    } else {
-      mon = win ? (MONEDAS_ACCION.iaV + difB * MONEDAS_ACCION.hardBonus) : MONEDAS_ACCION.iaD;
-    }
-    this.data.monedas = (this.data.monedas | 0) + mon;
-    this.registrarXP(modo === 'p2p'
+    const xp = modo === 'p2p'
       ? (win ? XP_ACCION.p2pV : XP_ACCION.p2pD)
-      : (win ? XP_ACCION.partidoV + difB * XP_ACCION.hardBonus : XP_ACCION.partidoD));
-    this.save();
+      : (win ? XP_ACCION.partidoV + difB * XP_ACCION.hardBonus : XP_ACCION.partidoD);
+    const mon = modo === 'p2p'
+      ? (win ? MONEDAS_ACCION.p2pV : MONEDAS_ACCION.p2pD)
+      : (win ? MONEDAS_ACCION.iaV + difB * MONEDAS_ACCION.hardBonus : MONEDAS_ACCION.iaD);
+    this.cobra(modo === 'p2p' ? 'p2p' : 'ia', mon, xp, 1);
     return out;
   }
 }

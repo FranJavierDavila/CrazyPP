@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.13-PERF1</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.14-SALIR1</span>
     </div>
   </main>
 
@@ -4185,7 +4185,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.13-PERF1';
+  const VERSION = '3.11.14-SALIR1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -19967,6 +19967,20 @@ class PingPongGame {
         fMenuOn: 'assets/ui/FinPartida/btn_menu_on.png',
         fSig: 'assets/ui/FinPartida/btn_siguiente.png',
         fSigOn: 'assets/ui/FinPartida/btn_siguiente_on.png',
+        // SALIR1 · fase 236 · CARTELA DE SALIDA — arte del dueño
+        // (cartela_salir.zip): base salir_modal.png (insignia de puerta +
+        // dos bandas vacías, 1280×700) y los dos botones de respuesta
+        // 512×128 con icono horneado y DOS estados (azul reposo / oro _on):
+        // btn_salir (puerta) = el SÍ · btn_menu (casa) = el NO. El rótulo
+        // lo pinta _mjArtBtn (ventana libre medida, r187); la base la
+        // pinta _vestPrompt sobre las bandas (diseño común, sólo cambia
+        // el texto). Cada carga repinta el menú (onload de arriba); sin
+        // arte el PROMPT caramelo r68 sigue tal cual (fallback).
+        sModal: 'assets/ui/Salir/salir_modal.png',
+        sSalir: 'assets/ui/Salir/btn_salir.png',
+        sSalirOn: 'assets/ui/Salir/btn_salir_on.png',
+        sMenu: 'assets/ui/Salir/btn_menu.png',
+        sMenuOn: 'assets/ui/Salir/btn_menu_on.png',
       };
       for (const [k177, f177] of Object.entries(arte177)) {
         const im177 = new Image();
@@ -22778,7 +22792,11 @@ class PingPongGame {
       c.fillText(T('menu_hint'), pC.x + pC.w / 2, 1348);
     }
     // BANDA DE NAVEGACIÓN COMÚN sobre el bloque central: ATRÁS + título
-    const esPrompt = this.menuPage === 'salirask' || this.menuPage === 'hallask';
+    // SALIR1 · fase 236 · el DUELOASK entra en el grupo PROMPT: los tres
+    // prompts comparten la CARTELA COMÚN del dueño (su título ya vive en
+    // la banda grande del arte — no se duplica en la cabecera de la concha)
+    const esPrompt = this.menuPage === 'salirask' ||
+      this.menuPage === 'hallask' || this.menuPage === 'dueloask';
     {
       const bx = pC.x + 36, by = 36, bw = 250, bh = 120;
       // r205 · MÁS GRANDE Y LEGIBLE (informe del dueño: «el botón de
@@ -24579,6 +24597,76 @@ class PingPongGame {
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     const cx = pC.x + pC.w / 2;
+    // SALIR1 · fase 236 · CARTELA DE SALIDA CON EL ARTE DEL DUEÑO
+    // (salir_modal.png): diseño COMÚN para los tres prompts (hallask ·
+    // salirask · dueloask) — la insignia de la puerta va HORNEADA en el
+    // arte y sólo cambia el TEXTO: título en la banda GRANDE (oro con
+    // contorno navy, como el mockup) y pregunta en la banda PEQUEÑA
+    // (blanca). Las dos respuestas visten los BOTONES del dueño con su
+    // estado _on al apuntar (rótulo en la ventana libre r187):
+    //   SÍ  → btn_salir (puerta)  · NO → btn_menu (casa)
+    // Geometría medida con PIL sobre el arte 1280×700: banda grande
+    // interior y 413..548 (centro 480) · x 70..1214; banda pequeña
+    // interior y 572..658 (centro 614) · x 196..1083; botones del mockup
+    // en y 755..895 (fondo 170 + escala 1,172 ≈ y 1134 centro).
+    // Sin arte (o a medio cargar) el PROMPT caramelo r68 sigue TAL CUAL
+    // (fallback progresivo — mismo pacto que Jugar/Ajustes/Fin).
+    const art = this._icoArt && this._icoArt.sModal;
+    if (art && art.complete && art.naturalWidth) {
+      const AW = 1500, AH = AW * art.naturalHeight / art.naturalWidth;
+      const ax = cx - AW / 2, ay = 170;
+      c.drawImage(art, ax, ay, AW, AH);
+      const k = AW / art.naturalWidth;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      // TÍTULO en la banda grande (oro, contorno navy del mockup)
+      const yT = ay + 480 * k;
+      const maxT = 1144 * k - 2 * Math.max(12, 1144 * k * 0.05);
+      let fT = 104;
+      c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
+      while (fT > 44 && c.measureText(T(cfg.tituloKey)).width > maxT) {
+        fT -= 2;
+        c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
+      }
+      c.lineWidth = 7;
+      c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(6,16,40,0.9)';
+      c.strokeText(T(cfg.tituloKey), cx, yT);
+      c.fillStyle = '#ffd25e';
+      c.fillText(T(cfg.tituloKey), cx, yT);
+      // PREGUNTA en la banda pequeña (blanca, autoajuste con suelo 28)
+      const yS = ay + 614 * k;
+      const maxS = 887 * k - 80;
+      let fS = 54;
+      c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
+      while (fS > 28 && c.measureText(T(cfg.subKey)).width > maxS) {
+        fS -= 2;
+        c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
+      }
+      c.fillStyle = '#eaf2ff';
+      c.fillText(T(cfg.subKey), cx, yS);
+      // RESPUESTAS: los botones del dueño (SÍ a la izquierda, NO a la
+      // derecha — reparten el ancho con el hueco del mockup) con su arte
+      // _on al apuntar y el rótulo autoajustado en la ventana libre.
+      // r80 (patrón _invitaCardVirtual): _menuMap es el del LEGADO aquí
+      // (las páginas sin placa lo heredan puesto) y estos botones dibujan
+      // NATIVO a lienzo — se anula al empujar sus rects o el hit-test del
+      // rayo caería desplazado (mismo arreglo que las fichas r80).
+      const bw = 700, bh = 160, gy = 1054, gap = 24;
+      const mm0 = this._menuMap;
+      this._menuMap = null;
+      this._mjArtBtn(rects, cfg.si.id, cx - bw - gap / 2, gy, bw, bh,
+        T(cfg.si.key), 'sSalir');
+      this._mjArtBtn(rects, cfg.no.id, cx + gap / 2, gy, bw, bh,
+        T(cfg.no.key), 'sMenu');
+      this._menuMap = mm0;
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      c.restore();
+      this._menuTexSube();
+      return;
+    }
     this._vestMedallion(c, cx, 300, 110, cfg.icono);
     c.textAlign = 'center';
     c.textBaseline = 'middle';

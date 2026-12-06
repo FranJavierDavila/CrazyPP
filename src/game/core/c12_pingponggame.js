@@ -2537,6 +2537,20 @@ export class PingPongGame {
         fMenuOn: 'assets/ui/FinPartida/btn_menu_on.png',
         fSig: 'assets/ui/FinPartida/btn_siguiente.png',
         fSigOn: 'assets/ui/FinPartida/btn_siguiente_on.png',
+        // SALIR1 · fase 236 · CARTELA DE SALIDA — arte del dueño
+        // (cartela_salir.zip): base salir_modal.png (insignia de puerta +
+        // dos bandas vacías, 1280×700) y los dos botones de respuesta
+        // 512×128 con icono horneado y DOS estados (azul reposo / oro _on):
+        // btn_salir (puerta) = el SÍ · btn_menu (casa) = el NO. El rótulo
+        // lo pinta _mjArtBtn (ventana libre medida, r187); la base la
+        // pinta _vestPrompt sobre las bandas (diseño común, sólo cambia
+        // el texto). Cada carga repinta el menú (onload de arriba); sin
+        // arte el PROMPT caramelo r68 sigue tal cual (fallback).
+        sModal: 'assets/ui/Salir/salir_modal.png',
+        sSalir: 'assets/ui/Salir/btn_salir.png',
+        sSalirOn: 'assets/ui/Salir/btn_salir_on.png',
+        sMenu: 'assets/ui/Salir/btn_menu.png',
+        sMenuOn: 'assets/ui/Salir/btn_menu_on.png',
       };
       for (const [k177, f177] of Object.entries(arte177)) {
         const im177 = new Image();
@@ -5348,7 +5362,11 @@ export class PingPongGame {
       c.fillText(T('menu_hint'), pC.x + pC.w / 2, 1348);
     }
     // BANDA DE NAVEGACIÓN COMÚN sobre el bloque central: ATRÁS + título
-    const esPrompt = this.menuPage === 'salirask' || this.menuPage === 'hallask';
+    // SALIR1 · fase 236 · el DUELOASK entra en el grupo PROMPT: los tres
+    // prompts comparten la CARTELA COMÚN del dueño (su título ya vive en
+    // la banda grande del arte — no se duplica en la cabecera de la concha)
+    const esPrompt = this.menuPage === 'salirask' ||
+      this.menuPage === 'hallask' || this.menuPage === 'dueloask';
     {
       const bx = pC.x + 36, by = 36, bw = 250, bh = 120;
       // r205 · MÁS GRANDE Y LEGIBLE (informe del dueño: «el botón de
@@ -7149,6 +7167,76 @@ export class PingPongGame {
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     const cx = pC.x + pC.w / 2;
+    // SALIR1 · fase 236 · CARTELA DE SALIDA CON EL ARTE DEL DUEÑO
+    // (salir_modal.png): diseño COMÚN para los tres prompts (hallask ·
+    // salirask · dueloask) — la insignia de la puerta va HORNEADA en el
+    // arte y sólo cambia el TEXTO: título en la banda GRANDE (oro con
+    // contorno navy, como el mockup) y pregunta en la banda PEQUEÑA
+    // (blanca). Las dos respuestas visten los BOTONES del dueño con su
+    // estado _on al apuntar (rótulo en la ventana libre r187):
+    //   SÍ  → btn_salir (puerta)  · NO → btn_menu (casa)
+    // Geometría medida con PIL sobre el arte 1280×700: banda grande
+    // interior y 413..548 (centro 480) · x 70..1214; banda pequeña
+    // interior y 572..658 (centro 614) · x 196..1083; botones del mockup
+    // en y 755..895 (fondo 170 + escala 1,172 ≈ y 1134 centro).
+    // Sin arte (o a medio cargar) el PROMPT caramelo r68 sigue TAL CUAL
+    // (fallback progresivo — mismo pacto que Jugar/Ajustes/Fin).
+    const art = this._icoArt && this._icoArt.sModal;
+    if (art && art.complete && art.naturalWidth) {
+      const AW = 1500, AH = AW * art.naturalHeight / art.naturalWidth;
+      const ax = cx - AW / 2, ay = 170;
+      c.drawImage(art, ax, ay, AW, AH);
+      const k = AW / art.naturalWidth;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      // TÍTULO en la banda grande (oro, contorno navy del mockup)
+      const yT = ay + 480 * k;
+      const maxT = 1144 * k - 2 * Math.max(12, 1144 * k * 0.05);
+      let fT = 104;
+      c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
+      while (fT > 44 && c.measureText(T(cfg.tituloKey)).width > maxT) {
+        fT -= 2;
+        c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
+      }
+      c.lineWidth = 7;
+      c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(6,16,40,0.9)';
+      c.strokeText(T(cfg.tituloKey), cx, yT);
+      c.fillStyle = '#ffd25e';
+      c.fillText(T(cfg.tituloKey), cx, yT);
+      // PREGUNTA en la banda pequeña (blanca, autoajuste con suelo 28)
+      const yS = ay + 614 * k;
+      const maxS = 887 * k - 80;
+      let fS = 54;
+      c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
+      while (fS > 28 && c.measureText(T(cfg.subKey)).width > maxS) {
+        fS -= 2;
+        c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
+      }
+      c.fillStyle = '#eaf2ff';
+      c.fillText(T(cfg.subKey), cx, yS);
+      // RESPUESTAS: los botones del dueño (SÍ a la izquierda, NO a la
+      // derecha — reparten el ancho con el hueco del mockup) con su arte
+      // _on al apuntar y el rótulo autoajustado en la ventana libre.
+      // r80 (patrón _invitaCardVirtual): _menuMap es el del LEGADO aquí
+      // (las páginas sin placa lo heredan puesto) y estos botones dibujan
+      // NATIVO a lienzo — se anula al empujar sus rects o el hit-test del
+      // rayo caería desplazado (mismo arreglo que las fichas r80).
+      const bw = 700, bh = 160, gy = 1054, gap = 24;
+      const mm0 = this._menuMap;
+      this._menuMap = null;
+      this._mjArtBtn(rects, cfg.si.id, cx - bw - gap / 2, gy, bw, bh,
+        T(cfg.si.key), 'sSalir');
+      this._mjArtBtn(rects, cfg.no.id, cx + gap / 2, gy, bw, bh,
+        T(cfg.no.key), 'sMenu');
+      this._menuMap = mm0;
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      c.restore();
+      this._menuTexSube();
+      return;
+    }
     this._vestMedallion(c, cx, 300, 110, cfg.icono);
     c.textAlign = 'center';
     c.textBaseline = 'middle';

@@ -14570,3 +14570,14 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
 - DESPLIEGUE (estado): 4 ZIPs v31118-crear1 en download/ y
   public/descargas/ (integridad verificada por build_zip) — deploy
   pages + Release + backup tras el commit.
+- CIERRE DEPLOY (GIT_TOKEN del remote x-access-token · CPP_RAIZ al repo
+  vivo): sitio ensamblado desde HEAD (901 ficheros · sellos
+  sw.js/game.html/actualizar.html verificados) · smoke bajo /CrazyPP/:
+  221 peticiones · 0 fallos de red · 0 pageerrors · refs/heads/pages →
+  3ad0e1216 (restaura TIENDA1/SHOPEN/TIENDA2 junto a CREAR1 en
+  producción) · backup main→proyecto ✓ (fast-forward tras la fusión) ·
+  Release v3.11.18-CREAR1 (4 assets: CLOUDFLARE 271,4 MB · COMPLETO
+  271,4 MB · ligera 134,1 MB · SOLO-relay) · main empujado
+  1ba02ab1..a792e16b · verify_pages_live 3.11.18-CREAR1: 220 OK · 0
+  fallos de red · 0 pageerrors AL INTENTO 1 · tag/Release/sw.js tres
+  líneas iguales (crazypp-v3.11.18-CREAR1).

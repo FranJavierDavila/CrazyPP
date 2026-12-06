@@ -246,7 +246,7 @@ function _bolRng(seed) {
   };
 }
 const BOLA_TEX_CANVAS = {};
-function bolaTex(tipo) {
+export function bolaTex(tipo) {
   if (BOLA_TEX_CANVAS[tipo]) return BOLA_TEX_CANVAS[tipo];
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 256;

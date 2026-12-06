@@ -14270,7 +14270,185 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   3.11.14-SALIR1: 217 OK · 0 fallos de red · 0 pageerrors AL INTENTO 1 ·
   tag/Release/sw.js tres líneas iguales (crazypp-v3.11.14-SALIR1).
 
-## §132 · CREAR1 · v3.11.15-CREAR1 · fase 238 · LA CARTELA «CREAR PARTIDAS» DE MULTIJUGADOR ESTRENA EL ARTE DEL DUEÑO — BASE ES/EN CON RÓTULOS HORNEADOS Y MÁSCARA ORO AL APUNTAR
+
+## §132 · TIENDA1 · v3.11.15-TIENDA1 · fase 238 · LA CARTELA DE LA TIENDA SE MONTA COMO EL MOCKUP — 8 BOTONES CON MÁSCARA, 5 CARTELAS DE RECURSO CON SELLO «COMPRADO» Y MI PERFIL PASA A MOSTRAR SOLO LO EQUIPABLE
+
+- PETICIÓN DEL DUEÑO (mockup_tienda.jpg + tienda_es.png + tienda_en.png +
+  mascara.png + recursos.zip): «vamos a montar la cartela de la tienda a
+  la que accedemos desde el menú principal pinchando sobre shop.png. La
+  cartela ya existe pero solo tiene el botón volver… la mascara se
+  colocará sobre cada uno de los 8 botones inferiores de tal forma que al
+  seleccionarlos nos abrirán la cartela específica del recurso… se
+  emitirá un sonidito al seleccionar cada botón… de todas estas nuevas
+  cartelas podemos crear la de avatares, la de marcos, la de
+  superpoderes, la de Halls y la de bolas, copiando los montajes de como
+  se estaban mostrando estos recursos de la cartela Mi perfil… aquellos
+  que vayamos comprando se indicarán en la tienda con un sello superpuesto
+  y bien visible de COMPRADO… dentro de Mi perfil SOLO se muestren las
+  opciones compradas».
+- ARTE (public/assets/ui/UI_Default/Shop/): tienda_es.webp 436 KB +
+  tienda_en.webp 428 KB (optimizados por scripts/optimiza_tienda_r238.py
+  — WebP q92 elegido frente a paleta 256: err medio 1.33-1.34 · p99 13.7,
+  invisible al pintar a 0.5625) + mascara.png del dueño tal cual (3.8 KB).
+  Zonas MEDIDAS con barrido de píxeles (scripts/mide_tienda_r238.py y
+  _r238b): píldora del monedero x 2663..3135 · y 42..196; los 3 huecos
+  «más vendidos» [65,566,861,895] [906,581,1668,894] [1714,581,2480,895];
+  RECARGAR [2520,552,3199,930]; los 8 botones y 1754..2151 con anchos
+  365..387 px — ES y EN comparten layout EXACTO (verificado) y la máscara
+  359×374 encaja 1:1 sobre cada botón del arte.
+- PINTOR (c12 · drawMenuTienda): velo FIN2 + tarjeta que ocupa EXACTAMENTE
+  la rodaja C (948..2748 → 1800×1238, aspecto 3200:2200 intacto, esquinas
+  28 + filete oro) — la 1.ª versión sobresalía 66 px por lado y el troceo
+  r67 cortaba RECARGAR y la cifra del monedero (lección TIENDA1b).
+  Contenido vivo: MONEDERO real (900 blanco con sombra navy en la píldora
+  del arte, cX(monX 3110)·cY(monCy 119)); las 3 tarjetas con productos
+  REALES del catálogo (destacados en el estático TIENDA: El Maestro 1200 ·
+  Bola Holo 450 · Marco Titanio 400 — iconos con los pintores de la casa
+  _avatarDibuja/_marcoDibuja/_bolaMiniDibuja, nombre autoajustado y
+  precio con monedita) cuyo clic abre la cartela de SU familia; hit
+  RECARGAR MONEDAS (aviso honesto mon_hint — las monedas se ganan
+  JUGANDO, r85); VOLVER pala del dueño arriba-izquierda (page:main); los
+  8 BOTONES del mockup con la MÁSCARA del dueño al apuntar (drawImage
+  sobre el rect medido + contorno blanco) y acorde propio de tienda
+  (660→990 triangle sobre el blip común r163). Sin arte cae al montaje
+  vacío r218 (fallback progresivo — pacto intacto).
+- CINCO CARTELAS DE RECURSO (c12 · drawMenuTiendaSub · páginas
+  tienda_avat/tienda_marco/tienda_bola/tienda_hall/tienda_poder): tarjeta
+  de cristal navy con el MISMO silueta, título-placa oro (diseño r165),
+  píldora del monedero arriba-derecha y el MONTAJE MI PERFIL: rejilla de
+  MEDALLONES (pozo + anillo ORO si ya es tuyo / CIAN libre / gris+candado
+  cerrado, busto 94 — r179) con catálogo COMPLETO (24 avatares · 20
+  marcos · 16 bolas · 16 poderes · 6 halls en placas de museo r74 con
+  hit hallv que EQUIPA en vivo), elipsis honesta, paginación ‹ › 3×3 (el
+  carrusel del perfil) y pie con estado. SELLO «COMPRADO» (dueño: «sello
+  superpuesto y bien visible»): banda verde girada −0.14 con borde blanco
+  y sombra, ×1.34 del medallón — mucho más presente que la marca de agua
+  r180 del perfil. _tiendaItems(tipo) computa estados: comprado
+  (pp_compras) · libre (de serie/hito) · precio (comprable AHORA) ·
+  candado (sin monedas o hito pendiente) · actual (el hall vivo).
+- ECONOMÍA (cauce r85 ampliado): el despachador estrena casos tienda:*
+  (8 botones + recargar: 5 montadas + «próximamente» honesto para
+  pala/mesa/av3d), tiendac:tipo:id (poseído → tienda_ya; comprable →
+  modal SÍ/NO _tiendaModal con los mismos textos shop_ask/shop_buy;
+  sin monedas → shop_falta + blip bajo) y tpag:iz/de (paginación). El
+  caso shop:si se abre a las 5 familias vía _tiendaDef/_tiendaCoste/
+  _tiendaNombre (precios REALES del catálogo; el superpoder cuesta
+  TIENDA_PODER_COSTE = 500 — «por conseguirlos o comprarlos» del dueño;
+  un solo dato para afinar). Mesa/bola conservan «comprado = seleccionado»
+  (r85); avatar/marco/poder se ADQUIEREN sin equipar (se equipan en Mi
+  perfil / el Arcano). poderesDesbloqueados() fusiona las compras
+  (pp_compras 'poder:<id>') DESPUÉS del recorte del cripto sembrado r109
+  — la compra es un desbloqueo honesto y el sorteo de coronaciones la
+  excluye sola.
+- MI PERFIL (c12 · drawMenuPerfilEdit): «Solo los Avatares libres o
+  comprados, lo mismo para Marcos» (dueño) — las galerías FILTRAN a los
+  equipables: AVATARES/MARCOS.filter(_perfilLibre) (de serie + hito
+  superado + comprado); el scroll r178 se acota a la lista filtrada. El
+  carrusel de poderes ya filtraba desde PERF1 (§130).
+- BUGS CAZADOS POR LA SONDA (probe_tienda_r238, 32 asertos):
+  (1) drawImage con rect fuente fuera del mapa 512×256 de bolaTex LANZABA
+  y el c.restore() nunca corría — el CLIP circular quedaba envenenando
+  toda la cartela (slots 2-3 vacíos con los 13 rects perfectos: la
+  huella clásica del clip zombi). Fix: save fuera del try, restore en
+  finally + cuadrado fuente 240² DENTRO de rango.
+  (2) BUG r85 PREEXISTENTE: _aspectoLibre devolvía false para los de
+  SERIE (blanca/naranja/menta y mesas azul/verde/neón, sin candado ni
+  coste) — candado fantasma en Ajustes y en la tienda. Fix: regla
+  de-serie idéntica a _perfilLibre (coste==null && !lock → libre).
+  (3) el precio de las rejillas se pintaba con el textAlign center
+  heredado del nombre — la monedita tapaba el primer dígito («●00» en vez
+  de «● 500»). Fix: medir y pintar en LEFT con la fuente final.
+  (4) caché de idioma: el caso lang desmonta _tiendaImgs y re-arma
+  _tiendaArte (contrato _en — tienda_en.webp ↔ tienda_es.webp en vivo).
+- ARNÉS: probe_tienda_r238 32/32 (montaje, coords medidas ±6 px, monedero
+  pintado con muestreo SÍNCRONO drawMenu+getImageData en el MISMO
+  evaluate — lección r238: el bucle de repintado se cuela en las lecturas
+  async; máscara amarilla 12222 px; compra avatar:as −250 con sello verde
+  3529 px; poderes sin monedas → shop_falta y con 900 → compra +
+  poderesDesbloqueados; perfil filtrado robot+as / bronce; idioma EN/ES)
+  · probe_shop2 11/11 (promo intacta) · probe_sync 33/33 · probe_salir
+  PASS · física 12/0 · c05 17/0 · ITTF 8/8 · NETAAA 62/0 · REST+PAD 97/0
+  · qa_version 31/31 (:3000/:81 byte-exacto) · qa_rendimiento 16/16 tras
+  --update del presupuesto (game.html 2,876,127 B — +51 KB del código
+  TIENDA1) · probe_setf 25/25 · probe_ico PASS · probe_fin7 PASS.
+- SELLO v3.11.15-TIENDA1 vía bump_version.py (fase 238 · golden
+  8c0bc4c2b67a8bdb · 2,876,127 B) · ZIPs v31115-tienda1 (4) · worklog
+  §132.
+
+## §133 · SHOPEN · v3.11.16-SHOPEN · fase 239 · LA TIENDA VIVE EN LA VERSIÓN INGLESA — EL FALLBACK DE shop.png YA CAE AL ARTE NEUTRO (BUG r235)
+
+- REPORTE DEL DUEÑO: «en la versión de ingles no tenemos tienda». Diagnóstico con la sonda
+  (scripts/probe_shopen_r239.py): con pp_lang='en' la cartela flotante shop NO se pintaba y sin
+  ella desaparecía la ENTRADA a la tienda (el hit page:tienda sólo se registra cuando el arte
+  cargó — _uiShopCartela devuelve false antes de empujar el rect).
+- CAUSA (bug de la fase 235 en _shopArte · c12): con idioma EN el primer intento carga
+  shop_en.png (el dueño aún no lo ha subido a assets/ui/UI_Default/Shop/) y el onerror
+  REINTENTABA EL MISMO shop_en.png — el segundo fallo marcaba _shopImgs.fallo=true sin probar
+  jamás shop.png. El contrato escrito en el propio comentario («si no existe, el arte NEUTRO de
+  siempre sigue en pie») estaba roto por el src de la línea de abajo. La cartela MONTADA sí
+  caía bien (tienda_en.webp → tienda_es.webp, contrato _en de r238) — pero era inalcanzable.
+- FIX (una línea + lección): el 2.º intento del onerror es SH.base+'shop.png' — el arte NEUTRO.
+  Mismo patrón que _tiendaArte. Si mañana el dueño sube shop_en.png, EN lo estrena sin tocar
+  código (el primer intento sigue siendo la variante _en).
+- ARNÉS · probe_shopen_r239 16/16: arranque EN pinta la shop flotante (hit page:tienda) ·
+  _shopImgs.ok · src==shop.png · _enProbado=true · sin fallo · textura viva en la ventana azul
+  del lienzo (dispersión 639) · page:tienda abre la TIENDA con tienda_en.webp y los 8 botones ·
+  volver y la shop reaparece · bandera lang:es carga shop.png directo (_enProbado=false) ·
+  bandera lang:en en vivo vuelve vía fallback (el caso EXACTO del dueño). Capturas en
+  scripts/probe_out/shopen_{main_en,tienda_en,main_es}.png (Main EN con shop visible · SHOP
+  BEST SELLERS · vuelta ES).
+- REGRESIÓN: probe_tienda_r238 32/32 · probe_shop2_r234 OK (11) · probe_sync_r231 33/33 (pin
+  version_sync1 actualizado a 3.11.16-SHOPEN) · ITTF 8/8 · qa_version 31/31 · qa_rendimiento
+  16/16 · SHOPEN re-corrido sobre el sellado final 16/16.
+- SELLO v3.11.16-SHOPEN vía bump_version.py (fase 239 · golden 0723ad35c22784a7 ·
+  2,876,636 B) · worklog §133.
+
+## §134 · TIENDA2 · v3.11.17-TIENDA2 · fase 240 · LA TIENDA LUCE ESPECTACULAR — MONEDA REAL DEL DUEÑO, HALLS CON FRONTAL, DISEÑO GRANDE, CANDADOS AL 75% Y SIN PITIDO EN LA MAIN
+
+- OCHO ENCARGOS DEL DUEÑO (un mismo envío): (1) «En MI perfil los Halls solo se muestran los que
+  tenemos» · (2) «el icono de la moneda no te lo inventes — ya tenemos uno asignado» (sube
+  moneda.png) · (3) «la forma de presentar los Halls debe ser como la que tenemos en Mi perfil,
+  que es más vistosa» · (4) «avatares y marcos un poco más grandes para verlos bien (pueden
+  perimetral exactamente el círculo inferior para que no se vea)» · (5) «en toda la tienda los
+  candados serán un 75% de opacos para dejar ver algo el diseño que tapa» · (6) «eliminar el
+  pitido del icono de promo que palpita, que resulta molesto en la cartela principal» · (7-8)
+  «los iconos de la Tienda de avatares, marcos, bolas, más vistosos y con sus textos no tan
+  juntos… deben lucir espectaculares para que les apetezca comprarlo».
+- MONEDA REAL (c12 · _tiendaMoneda nuevo): moneda.png 89×89 del dueño (oro con estrella, fondo
+  transparente) en assets/ui/UI_Default/Shop/ — carga en _tiendaArte (llega → repinta el menú
+  abierto) y REEMPLAZA la monedita inventada en los 3 sitios que la dibujaban: píldora del precio
+  de los DESTACADOS, pie de precio de la REJILLA y píldora del MONEDERO de las sub-cartelas.
+  Sin arte cae a la monedita de la casa (fallback progresivo, pacto intacto).
+- HALLS COMO EN MI PERFIL (c12 · drawMenuTiendaSub rama hall): fuera la placa estrecha de 148 px
+  con medallón del r238 — ahora CLON del frontal del perfil: placas anchas 660×310 en 2×3 con la
+  IMAGEN del salón (frente.jpg 1849×864 → 356×166, ratio intacto, loader _hallImg con repintado
+  extendido a tienda_hall), nombre + estado/hito envuelto a 2 líneas a la derecha y chip «EN USO»
+  dorado (own_enuso) en el vivo. Mi perfil › halls FILTRA a los nuestros (de serie + hito
+  superado — el catálogo completo con candados vive en la TIENDA).
+- DISEÑO MÁS GRANDE (rejilla de medallones): bustos de avatar/marco 94 → 112 (cubren el pozo
+  r 106 — el anillo interior ya no se ve arriba, encargo literal), bolas 86 → 100, poderes
+  164 → 176 px.
+- CANDADOS AL 75% (toda la tienda): velo rgba(6,10,18,0.55) → 0.75 en la rejilla Y en las placas
+  de hall — el diseño se INTUYE (25%) sin descubrirse; el velo de la rejilla sube a r 114 para
+  cubrir el busto grande (nada asoma sin velar).
+- SIN PITIDO (SHOP2 retirado a medias): _shopAlarma (ding-dong 880→1174 Hz de la fase 235) y su
+  llamada en _shopTick SE ELIMINAN — el latido lub-dub queda SOLO VISUAL y la Main vuelve a ser
+  silenciosa. SHOP.alarmaMs fuera de la config.
+- DESTACADOS ESPECTACULARES (drawMenuTienda): icono 74 → 84 con RESPLANDOR dorado radial detrás,
+  placa de PUESTO 1·2·3 (oro con filete navy, universal sin idioma) anclada al hueco del arte,
+  nombre con aire (cyT−18) y el precio en PÍLDORA navy 900 con filete oro, moneda del dueño y
+  cifra 34 px — «que les apetezca comprarlo».
+- ARNÉS · probe_tienda2_r240 15/15 (moneda 89 px cargada y pintada en los 3 sitios · placa «1»
+  oro · filete de la píldora · glow Δr 16.1 · busto reach 111 · velo 75% en rejilla banda sin
+  candado max 22 · hall cerrado max 53 · frontal vivo variedad 23 · 6 placas hallv 660×310 ·
+  perfil halls [anfitrion] · Main 0 tonos 880/1174 en 2+ ciclos) · probe_shop2_r234 actualizado
+  al nuevo contrato (silencio en vez de alarma — 11 asertos OK, latido lub-dub intacto) ·
+  probe_tienda_r238 32/32 · probe_shopen_r239 16/16 · probe_sync_r231 33/33 (pin
+  3.11.17-TIENDA2) · ITTF 8/8 · qa_version 31/31 · qa_rendimiento 16/16 · TIENDA2 re-corrida
+  sobre el sellado final 15/15.
+- SELLO v3.11.17-TIENDA2 vía bump_version.py (fase 240 · golden 877e706033b17ed3 ·
+  2,883,066 B) · worklog §134.
+## §135 · CREAR1 · v3.11.15-CREAR1 · fase 238 (re-sellado v3.11.18-CREAR1 en la fusión — ver §136) · LA CARTELA «CREAR PARTIDAS» DE MULTIJUGADOR ESTRENA EL ARTE DEL DUEÑO — BASE ES/EN CON RÓTULOS HORNEADOS Y MÁSCARA ORO AL APUNTAR
 
 - INCIDENCIA DE SESIÓN (patrón conocido): el sandbox se recicló ENTRE
   mensajes y /home/z/my-project/CrazyPP dejó de ser el repo del juego
@@ -14354,3 +14532,4 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   public/descargas/ (COMPLETO · ligera · CLOUDFLARE · SOLO-relay,
   integridad zip verificada por build_zip) — deploy pages + Release +
   backup tras el commit (GIT_TOKEN del dueño en .git/config del clon).
+

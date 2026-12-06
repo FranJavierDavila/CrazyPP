@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.15-CREAR1, fase 238 · CREAR1; sello actualizado
-# por bump_version.py desde 3.11.14-SALIR1)
-6eb60bdf70e4e78d16b2cf7c7cdfd8c967910fb8a20eeeb71cebabae1082108a
+# SHA256 del game.html que produjo esta división (3.11.17-TIENDA2, fase 240 · LA TIENDA LUCE ESPECTACULAR; sello actualizado
+# por bump_version.py desde 3.11.16-SHOPEN)
+877e706033b17ed3bd53898dc2b5e164fcdd40e79cf096ca1146c67db88ed7c9

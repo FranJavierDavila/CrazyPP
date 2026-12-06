@@ -14164,3 +14164,97 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   1174, silencio en Tienda y re-toma al volver · qa_version 31/31
   (:3000/:81 byte-exacto) · sello fase 236 (golden b19ec82af3f390d7 ·
   2,831,875 B).
+
+## §131 · SALIR1 · v3.11.14-SALIR1 · fase 237 · LAS CARTELAS DE SALIDA ESTRENAN EL ARTE DEL DUEÑO — UN DISEÑO COMÚN EN EL QUE SÓLO CAMBIA EL TEXTO · RECONCILIACIÓN DE LINAJES PERF1↔SALIR1
+
+- RECONCILIACIÓN DE LINAJES (lección mayor de la sesión): la fase de la
+  cartela nació PARALELA a PERF1 — dos sandbox, la misma base 218065b
+  (§129 SHOP2), el mismo hueco de versión (v3.11.13-*) y el mismo número
+  de §130; el sandbox SALIR1 se recicló, perdió el GIT_TOKEN y su main
+  local quedó sin empujar (c44a8eee + §130) mientras el linaje PERF1 se
+  publicó íntegro (v3.11.13-PERF1 · pages 278df136c · Release ·
+  verify_pages_live al intento 1). Al llegar el GIT_TOKEN del dueño, el
+  primer intento de deploy (--push) subió a pages un sitio SOLO-SALIR1
+  (8e6de9973) que carecía del trabajo PERF1 — y el backup main→proyecto
+  rebotó (proyecto remoto 6d644ea4 no era ancestro). CAMINO LIMPIO
+  (patrón §130-PERF1): rama de seguridad salvar-salir1 (5d9874ad) →
+  git reset --hard origin/main 8003424d → deltas SALIR1 re-aplicados:
+  parche c12 (3 hunks @@2537/@@5348/@@7137, SIN solape con los hunks
+  PERF1 @@6565/@@10371/@@12388) + assets ui/Salir/ + probe_salir_r236 +
+  pins de sondas + page.tsx vía checkout; los sellos y artefactos NO se
+  copian — se regeneran (lección §130-PERF1). Re-sello v3.11.14-SALIR1:
+  el hueco v3.11.13 queda ocupado por PERF1 ya publicado (lección §128 —
+  jamás reutilizar una versión publicada; el SW del dueño distingue
+  cachés por el nombre). El sitio SOLO-SALIR1 que quedó en pages se
+  sustituye con el redeploy de la fusión (este mismo deploy).
+- PETICIÓN DEL DUEÑO (cartela_salir.zip): «las cartelas que se lanzan
+  cuando en un partido pulsamos la tecla B para abrir el menú, cuando
+  desde el menú principal pulsamos Salir a la web, o en otros casos donde
+  aparezca esa cartela de salir. Un diseño común en el que solo cambia el
+  texto. La base de arte es salir_modal.png. En la parte inferior dos
+  botones con dos estados (btn_salir y btn_menu). Sobre btn_salir los
+  mensajes del SÍ (ejemplo SÍ, SALIR AL HALL) y sobre btn_menu los del NO
+  (por ejemplo No, seguir aquí)».
+- ARTE (public/assets/ui/Salir/, 97 KB frente a ~600 KB del zip):
+  salir_modal.png 1280×700 (insignia de puerta + DOS BANDAS VACÍAS, fondo
+  transparente 52 % — optimizado a PNG paleta 256 · error opaco medio 5,8
+  · p99 ±19, mejor worst-case que WebP q92) y los 4 botones 512×128 con
+  icono horneado y DOS estados (azul reposo / oro _on): btn_salir (puerta)
+  · btn_salir_on · btn_menu (casa) · btn_menu_on (paleta 256, ~11 KB cada
+  uno · error medio 6,6 · p99 ±20).
+- PINTOR (c12 · _vestPrompt): rama NUEVA cuando el arte está en caché —
+  drawImage del modal 1500 px de ancho (ax 1098 · ay 170 en lienzo, k
+  1,171875 medido con PIL: banda grande interior y 413..548 centro 480 ·
+  x 70..1214; banda pequeña y 572..658 centro 614 · x 196..1083; botones
+  del mockup y 755..895) · TÍTULO en la banda grande ORO #ffd25e con
+  contorno navy rgba(6,16,40,.9) lineWidth 7 (autoajuste 104→44) ·
+  PREGUNTA en la banda pequeña blanca #eaf2ff (autoajuste 54→28) ·
+  RESPUESTAS con _mjArtBtn 700×160 en y 1054 (SÍ = btn_salir izquierda ·
+  NO = btn_menu derecha, hueco 24 px — mismo reparto del mockup), rótulo
+  en la ventana libre r187 (icono hasta x 130/512, barra hasta 460/512).
+  La insignia de la puerta va HORNEADA en el arte: el medallón por página
+  (multijugador/vestíbulo/salir) desaparece de la rama nueva.
+- HIT-TEST (lección mayor): los rects de los botones se empujaban por
+  _mjArtBtn CON el _menuMap del LEGADO puesto (las páginas sin placa lo
+  heredan: s 0,911 · dx 1381) mientras el pintor dibuja NATIVO a lienzo —
+  los rects salían doble-mapeados (hallask_si x 2412 en vez de 1136) y el
+  rayo habría caído desplazado. Arreglo con el patrón r80
+  (_invitaCardVirtual): mm0 = _menuMap · _menuMap = null · push · restore.
+  La sonda lo cazó (hallask_si_izquierda FAIL) y ahora los tres ids viven
+  en coords de lienzo exactas (w 710 = 700+10 · h 166 = 160+6, padding
+  estándar).
+- DISEÑO COMÚN REAL: dueloask entra en esPrompt de la concha (los tres
+  prompts comparten cartela — su título ya vive en la banda grande del
+  arte y no se duplica en la cabecera). Ficha de textos intacta (c00 ·
+  CONFIG_MENU.salir.confirmacion): sólo cambia el texto entre páginas.
+- FALLBACK PROGRESIVO (mismo pacto que Jugar/Ajustes/Fin): sin arte (o a
+  medio cargar, Image.complete=false) el PROMPT caramelo r68 sigue TAL
+  CUAL — medallón + título + sub + SI/NO candy + hint (verificado por la
+  sonda: candy verde en el fallback · ids vivos).
+- ARNÉS: probe_salir_r236 NUEVA (24 asertos: arte del dueño en caché ·
+  ids hallask_si/no + salirweb_si/no + dueloask_si/no vivos y NATIVOS en
+  lienzo · SÍ a la izquierda dentro de la panela C · tamaño dueño 710×166
+  · título oro ≥900 px · pregunta blanca ≥400 px · botones azules reposo
+  · rótulo blanco en la ventana · hover = botón ORO (estado _on) ·
+  fallback caramelo verde · 5 PNG pixel-true de la panela C) · capturas
+  ES (hallask «MENÚ PRINCIPAL / ¿Salir al Hall del anfitrión? / Sí, SALIR
+  AL HALL / No, seguir aquí» — idéntico al mockup del dueño) ·
+  probe_sync_r231, probe_shop_r218 y probe_setf_r220 re-ancladas a
+  3.11.14-SALIR1.
+- BATERÍA DE LA FUSIÓN (fase 237, build 3.11.14-SALIR1): probe_salir
+  24/24 · probe_sync 33/33 · probe_shop2 11/11 (superficie PERF1 intacta
+  sobre la fusión) · probe_ico 3/3 · probe_shop PASS · probe_setf 25/25 ·
+  fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12 escenarios · ITTF
+  8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · MOD90 43 ok + 2 de
+  presupuesto preexistentes · qa_version 29/29 (BYTE-EXACTO contra el
+  golden nuevo) · qa_rendimiento 12/12 (2,836,504 B dentro del +1 %).
+  probe_voz_r230 NO entra (stale desde la fase 232 — verificado también
+  sobre baseline limpio; las placas actuales las cubre probe_sync 33/33).
+- Sello fase 237 vía bump_version.py desde 3.11.13-PERF1 (golden
+  437963b2005fee62c2c24d2064f3212fd92958b793e1524708c526db05892bd9 ·
+  2,836,504 B · byte-exacto · hub v31113-perf1 → v31114-salir1).
+- DESPLIEGUE (estado): 4 ZIPs v31114-salir1 en download/ y
+  public/descargas/ (COMPLETO · ligera · CLOUDFLARE · SOLO-relay,
+  integridad zip verificada por build_zip) — deploy pages + Release +
+  backup tras el commit (GIT_TOKEN del dueño en el entorno, jamás en
+  disco).

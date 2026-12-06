@@ -14269,3 +14269,107 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   SOLO-relay) · main empujado 8003424d..b4c6be35 · verify_pages_live
   3.11.14-SALIR1: 217 OK · 0 fallos de red · 0 pageerrors AL INTENTO 1 ·
   tag/Release/sw.js tres líneas iguales (crazypp-v3.11.14-SALIR1).
+
+## §132 · TIENDA1 · v3.11.15-TIENDA1 · fase 238 · LA CARTELA DE LA TIENDA SE MONTA COMO EL MOCKUP — 8 BOTONES CON MÁSCARA, 5 CARTELAS DE RECURSO CON SELLO «COMPRADO» Y MI PERFIL PASA A MOSTRAR SOLO LO EQUIPABLE
+
+- PETICIÓN DEL DUEÑO (mockup_tienda.jpg + tienda_es.png + tienda_en.png +
+  mascara.png + recursos.zip): «vamos a montar la cartela de la tienda a
+  la que accedemos desde el menú principal pinchando sobre shop.png. La
+  cartela ya existe pero solo tiene el botón volver… la mascara se
+  colocará sobre cada uno de los 8 botones inferiores de tal forma que al
+  seleccionarlos nos abrirán la cartela específica del recurso… se
+  emitirá un sonidito al seleccionar cada botón… de todas estas nuevas
+  cartelas podemos crear la de avatares, la de marcos, la de
+  superpoderes, la de Halls y la de bolas, copiando los montajes de como
+  se estaban mostrando estos recursos de la cartela Mi perfil… aquellos
+  que vayamos comprando se indicarán en la tienda con un sello superpuesto
+  y bien visible de COMPRADO… dentro de Mi perfil SOLO se muestren las
+  opciones compradas».
+- ARTE (public/assets/ui/UI_Default/Shop/): tienda_es.webp 436 KB +
+  tienda_en.webp 428 KB (optimizados por scripts/optimiza_tienda_r238.py
+  — WebP q92 elegido frente a paleta 256: err medio 1.33-1.34 · p99 13.7,
+  invisible al pintar a 0.5625) + mascara.png del dueño tal cual (3.8 KB).
+  Zonas MEDIDAS con barrido de píxeles (scripts/mide_tienda_r238.py y
+  _r238b): píldora del monedero x 2663..3135 · y 42..196; los 3 huecos
+  «más vendidos» [65,566,861,895] [906,581,1668,894] [1714,581,2480,895];
+  RECARGAR [2520,552,3199,930]; los 8 botones y 1754..2151 con anchos
+  365..387 px — ES y EN comparten layout EXACTO (verificado) y la máscara
+  359×374 encaja 1:1 sobre cada botón del arte.
+- PINTOR (c12 · drawMenuTienda): velo FIN2 + tarjeta que ocupa EXACTAMENTE
+  la rodaja C (948..2748 → 1800×1238, aspecto 3200:2200 intacto, esquinas
+  28 + filete oro) — la 1.ª versión sobresalía 66 px por lado y el troceo
+  r67 cortaba RECARGAR y la cifra del monedero (lección TIENDA1b).
+  Contenido vivo: MONEDERO real (900 blanco con sombra navy en la píldora
+  del arte, cX(monX 3110)·cY(monCy 119)); las 3 tarjetas con productos
+  REALES del catálogo (destacados en el estático TIENDA: El Maestro 1200 ·
+  Bola Holo 450 · Marco Titanio 400 — iconos con los pintores de la casa
+  _avatarDibuja/_marcoDibuja/_bolaMiniDibuja, nombre autoajustado y
+  precio con monedita) cuyo clic abre la cartela de SU familia; hit
+  RECARGAR MONEDAS (aviso honesto mon_hint — las monedas se ganan
+  JUGANDO, r85); VOLVER pala del dueño arriba-izquierda (page:main); los
+  8 BOTONES del mockup con la MÁSCARA del dueño al apuntar (drawImage
+  sobre el rect medido + contorno blanco) y acorde propio de tienda
+  (660→990 triangle sobre el blip común r163). Sin arte cae al montaje
+  vacío r218 (fallback progresivo — pacto intacto).
+- CINCO CARTELAS DE RECURSO (c12 · drawMenuTiendaSub · páginas
+  tienda_avat/tienda_marco/tienda_bola/tienda_hall/tienda_poder): tarjeta
+  de cristal navy con el MISMO silueta, título-placa oro (diseño r165),
+  píldora del monedero arriba-derecha y el MONTAJE MI PERFIL: rejilla de
+  MEDALLONES (pozo + anillo ORO si ya es tuyo / CIAN libre / gris+candado
+  cerrado, busto 94 — r179) con catálogo COMPLETO (24 avatares · 20
+  marcos · 16 bolas · 16 poderes · 6 halls en placas de museo r74 con
+  hit hallv que EQUIPA en vivo), elipsis honesta, paginación ‹ › 3×3 (el
+  carrusel del perfil) y pie con estado. SELLO «COMPRADO» (dueño: «sello
+  superpuesto y bien visible»): banda verde girada −0.14 con borde blanco
+  y sombra, ×1.34 del medallón — mucho más presente que la marca de agua
+  r180 del perfil. _tiendaItems(tipo) computa estados: comprado
+  (pp_compras) · libre (de serie/hito) · precio (comprable AHORA) ·
+  candado (sin monedas o hito pendiente) · actual (el hall vivo).
+- ECONOMÍA (cauce r85 ampliado): el despachador estrena casos tienda:*
+  (8 botones + recargar: 5 montadas + «próximamente» honesto para
+  pala/mesa/av3d), tiendac:tipo:id (poseído → tienda_ya; comprable →
+  modal SÍ/NO _tiendaModal con los mismos textos shop_ask/shop_buy;
+  sin monedas → shop_falta + blip bajo) y tpag:iz/de (paginación). El
+  caso shop:si se abre a las 5 familias vía _tiendaDef/_tiendaCoste/
+  _tiendaNombre (precios REALES del catálogo; el superpoder cuesta
+  TIENDA_PODER_COSTE = 500 — «por conseguirlos o comprarlos» del dueño;
+  un solo dato para afinar). Mesa/bola conservan «comprado = seleccionado»
+  (r85); avatar/marco/poder se ADQUIEREN sin equipar (se equipan en Mi
+  perfil / el Arcano). poderesDesbloqueados() fusiona las compras
+  (pp_compras 'poder:<id>') DESPUÉS del recorte del cripto sembrado r109
+  — la compra es un desbloqueo honesto y el sorteo de coronaciones la
+  excluye sola.
+- MI PERFIL (c12 · drawMenuPerfilEdit): «Solo los Avatares libres o
+  comprados, lo mismo para Marcos» (dueño) — las galerías FILTRAN a los
+  equipables: AVATARES/MARCOS.filter(_perfilLibre) (de serie + hito
+  superado + comprado); el scroll r178 se acota a la lista filtrada. El
+  carrusel de poderes ya filtraba desde PERF1 (§130).
+- BUGS CAZADOS POR LA SONDA (probe_tienda_r238, 32 asertos):
+  (1) drawImage con rect fuente fuera del mapa 512×256 de bolaTex LANZABA
+  y el c.restore() nunca corría — el CLIP circular quedaba envenenando
+  toda la cartela (slots 2-3 vacíos con los 13 rects perfectos: la
+  huella clásica del clip zombi). Fix: save fuera del try, restore en
+  finally + cuadrado fuente 240² DENTRO de rango.
+  (2) BUG r85 PREEXISTENTE: _aspectoLibre devolvía false para los de
+  SERIE (blanca/naranja/menta y mesas azul/verde/neón, sin candado ni
+  coste) — candado fantasma en Ajustes y en la tienda. Fix: regla
+  de-serie idéntica a _perfilLibre (coste==null && !lock → libre).
+  (3) el precio de las rejillas se pintaba con el textAlign center
+  heredado del nombre — la monedita tapaba el primer dígito («●00» en vez
+  de «● 500»). Fix: medir y pintar en LEFT con la fuente final.
+  (4) caché de idioma: el caso lang desmonta _tiendaImgs y re-arma
+  _tiendaArte (contrato _en — tienda_en.webp ↔ tienda_es.webp en vivo).
+- ARNÉS: probe_tienda_r238 32/32 (montaje, coords medidas ±6 px, monedero
+  pintado con muestreo SÍNCRONO drawMenu+getImageData en el MISMO
+  evaluate — lección r238: el bucle de repintado se cuela en las lecturas
+  async; máscara amarilla 12222 px; compra avatar:as −250 con sello verde
+  3529 px; poderes sin monedas → shop_falta y con 900 → compra +
+  poderesDesbloqueados; perfil filtrado robot+as / bronce; idioma EN/ES)
+  · probe_shop2 11/11 (promo intacta) · probe_sync 33/33 · probe_salir
+  PASS · física 12/0 · c05 17/0 · ITTF 8/8 · NETAAA 62/0 · REST+PAD 97/0
+  · qa_version 31/31 (:3000/:81 byte-exacto) · qa_rendimiento 16/16 tras
+  --update del presupuesto (game.html 2,876,127 B — +51 KB del código
+  TIENDA1) · probe_setf 25/25 · probe_ico PASS · probe_fin7 PASS.
+- SELLO v3.11.15-TIENDA1 vía bump_version.py (fase 238 · golden
+  8c0bc4c2b67a8bdb · 2,876,127 B) · ZIPs v31115-tienda1 (4) · worklog
+  §132.

@@ -4283,20 +4283,41 @@ export class PingPongGame {
     // fase 218 · SHOP1 · CARTELA TIENDA: se abre desde la shop flotante y
     // al abrirse DESAPARECEN TODAS las cartelas presentes («al pulsar sobre
     // shop.png se abrirá una nueva cartela desapareciendo todas las que
-    // estuviesen presentes antes de abrirla» — dueño): esta página sólo
-    // monta la C con el montaje COMÚN VACÍO — sólo el Volver de SIEMPRE en
-    // su esquina superior izquierda (los contenidos de la tienda llegan en
-    // una fase posterior). El Volver (page:main) borra la cartela y
-    // restaura Main con shop y su icono de promoción.
-    if (this.menuPage === 'tienda') {
-      if (this._uiModo('Tienda') && this._uiCartela('Tienda', rects)) {
+    // estuviesen presentes antes de abrirla» — dueño) · TIENDA1 · fase 238 ·
+    // MONTADA con el arte del dueño (tienda_es/en.webp): monedero real, 3
+    // destacados, hit RECARGAR y los 8 botones del mockup (máscara +
+    // sonidito) + las 5 sub-cartelas de recurso (tienda_<tipo>). Sin arte
+    // cae al montaje vacío de siempre (fallback progresivo, pacto r218).
+    if (this.menuPage === 'tienda' ||
+        this.menuPage.indexOf('tienda_') === 0) {
+      if (this.menuPage === 'tienda') {
+        if (this.drawMenuTienda(rects)) {
+          this.menuRects = rects;
+          this._menuState = this.rules.state;
+          this._menuTipDraw(c, rects);
+          this._menuTexSube();
+          return;
+        }
+        if (this._uiModo('Tienda') && this._uiCartela('Tienda', rects)) {
+          this.menuRects = rects;
+          this._menuState = this.rules.state;
+          this._menuTipDraw(c, rects);
+          this._menuTexSube();
+          return;
+        }
+        this.menuPage = 'main';   // sin arte: fallback progresivo, nada roto
+        this.drawMenu();
+        return;
+      }
+      // sub-cartelas de recurso — pintor propio, sin arte externo que pierda
+      if (this.drawMenuTiendaSub(rects, this.menuPage.slice('tienda_'.length))) {
         this.menuRects = rects;
         this._menuState = this.rules.state;
         this._menuTipDraw(c, rects);
         this._menuTexSube();
         return;
       }
-      this.menuPage = 'main';   // sin arte: fallback progresivo, nada roto
+      this.menuPage = 'tienda';   // tipo desconocido: de vuelta a la tienda
       this.drawMenu();
       return;
     }
@@ -6568,6 +6589,47 @@ export class PingPongGame {
     halo: [255, 208, 92],   // dorado de la casa
   };
 
+  /** TIENDA1 · fase 238 · GEOMETRÍA de la cartela TIENDA MONTADA (mockup
+   *  mockup_tienda.jpg del dueño; artes tienda_es/tienda_en 3200×2200).
+   *  Zonas MEDIDAS con barrido de píxeles (scripts/mide_tienda_r238.py):
+   *  ES y EN comparten layout EXACTO (verificado r238b). Coordenadas en
+   *  px DEL ARTE — el pintor las escala a la tarjeta centrada del lienzo
+   *  (margen 36 → 1932×1328, patrón velo FIN2). La MÁSCARA del dueño
+   *  (mascara.png 359×374) encaja 1:1 sobre cada botón del arte. */
+  static TIENDA = {
+    base: 'assets/ui/UI_Default/Shop/',
+    aw: 3200, ah: 2200,           // tamaño nativo del arte
+    margen: 36,                   // tarjeta en el lienzo 3696×1400
+    monX: 3110, monCy: 119,       // monedero: cifra alineada a la derecha
+    // los 3 huecos navy «más vendidos» del arte: [x0, y0, x1, y1]
+    tarjetas: [[65, 566, 861, 895], [906, 581, 1668, 894],
+               [1714, 581, 2480, 895]],
+    // destacados de la casa — productos REALES del catálogo con SUS
+    // precios (la tienda no inventa economía); el dueño los cambia aquí
+    destacados: [
+      { tipo: 'avatar', id: 'maestro' },   // El Maestro · 1200 monedas
+      { tipo: 'bola', id: 'holo' },        // Holo · 450 monedas
+      { tipo: 'marco', id: 'titanio' },    // Titanio · 400 monedas
+    ],
+    // botón RECARGAR MONEDAS (dorado horneado en el arte): hit del aviso
+    recargar: [2520, 552, 3199, 930],
+    // los 8 botones inferiores del mockup: [x0, y0, x1, y1, id]
+    botones: [
+      [93, 1754, 479, 2151, 'tienda:avat'],
+      [482, 1754, 855, 2151, 'tienda:marco'],
+      [861, 1754, 1233, 2151, 'tienda:bola'],
+      [1238, 1754, 1602, 2151, 'tienda:pala'],
+      [1607, 1754, 1975, 2151, 'tienda:hall'],
+      [1979, 1754, 2348, 2151, 'tienda:mesa'],
+      [2353, 1754, 2723, 2151, 'tienda:av3d'],
+      [2727, 1754, 3094, 2151, 'tienda:poder'],
+    ],
+    // cartelas de recurso YA MONTADAS en la fase 238 — el resto de
+    // botones existe (el arte los hornea) y avisa «próximamente» honesto
+    montadas: { avat: 'avatar', marco: 'marco', bola: 'bola',
+                hall: 'hall', poder: 'poder' },
+  };
+
   /** fase 218 · CARGA del arte de la tienda flotante (una vez por sesión;
    *  cada llegada repinta el menú abierto — mismo contrato que _uiArteLlego).
    *  shop.png + la LISTA de alertas (promos.json del dueño): el nombre ES
@@ -6832,6 +6894,706 @@ export class PingPongGame {
       }, this.constructor.SHOP.alarmaMs);
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
+
+  /* =====================================================================
+   *  TIENDA1 · fase 238 · LA CARTELA TIENDA SE MONTA COMO EL MOCKUP
+   *  ---------------------------------------------------------------------
+   *  Encargo del dueño: «vamos a montar la cartela de la tienda a la que
+   *  accedemos desde el menú principal pinchando sobre shop.png… te paso
+   *  tienda_es.png / tienda_en.png y una mascara.png que se colocará sobre
+   *  cada uno de los 8 botones inferiores… al seleccionarlos abrirán la
+   *  cartela específica del recurso… y se emitirá un sonidito». Las
+   *  cartelas de AVATARES · MARCOS · BOLAS · HALLS · SUPERPODERES clonan
+   *  el montaje de Mi perfil (todos los recursos, candado si no se puede
+   *  comprar, SELLO «COMPRADO» bien visible en los adquiridos) y Mi
+   *  perfil pasa a mostrar SOLO los equipables (de serie · hito · compra).
+   *  ===================================================================== */
+
+  /** TIENDA1 · carga del ARTE de la tienda montada (tienda_es/en.webp
+   *  optimizados por scripts/optimiza_tienda_r238.py · err medio 1.3) +
+   *  la MÁSCARA del dueño. Patrón _shopArte/_en (r235): con idioma EN el
+   *  primer intento es la variante _en; si falta, cae al arte ES — la
+   *  tienda nunca se queda vacía. Cada llegada repinta el menú abierto. */
+  _tiendaArte() {
+    if (this._tiendaImgs) return this._tiendaImgs;
+    const TN = this.constructor.TIENDA;
+    const st = { ok: false, fallo: false, _enProbado: false, mascara: null };
+    this._tiendaImgs = st;
+    const im = new Image();
+    im.onload = () => {
+      st.ok = true;
+      try { if (this.menuOpen) this.drawMenu(); } catch (eT) { /* */ }
+    };
+    im.onerror = () => {
+      if (this._uiLang() === 'en' && !st._enProbado) {
+        st._enProbado = true;
+        im.src = TN.base + 'tienda_es.webp';
+      } else st.fallo = true;
+    };
+    st.im = im;
+    im.src = (this._uiLang() === 'en')
+      ? TN.base + 'tienda_en.webp' : TN.base + 'tienda_es.webp';
+    const m2 = new Image();
+    st.mascara = m2;
+    m2.src = TN.base + 'mascara.png';
+    return st;
+  }
+
+  /** TIENDA1 · tarjeta del ARTE en el lienzo: ocupa EXACTAMENTE la rodaja
+   *  C (948..2748 → 1800 de ancho), alto por ASPECTO nativo 3200×2200 →
+   *  1238, centrada verticalmente (81 px de banda arriba/abajo — velo). */
+  _tiendaCard() {
+    const TN = this.constructor.TIENDA;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const al = CONFIG_MENUS.lienzo.alto;
+    // TIENDA1b · la tarjeta CABE EN LA RODAJA C (948..2748): sobresalir
+    // 66 px por lado era cortar el RECARGAR y la cifra del monedero (el
+    // troceo r67 sólo sube la franja de la panela montada)
+    const w = pC.w;
+    const h = Math.round(w * TN.ah / TN.aw);
+    return { x: pC.x, y: Math.round((al - h) / 2), w, h, k: w / TN.aw };
+  }
+
+  /** TIENDA1 · definición / coste / nombre de un recurso por familia —
+   *  datos REALES del catálogo (la tienda no inventa economía). El
+   *  superpoder cuesta TIENDA_PODER_COSTE («por conseguirlos o
+   *  comprarlos» — dueño). */
+  _tiendaDef(tipo, id) {
+    if (tipo === 'avatar') return AVATARES.find((a) => a.id === id) || null;
+    if (tipo === 'marco') return MARCOS.find((m) => m.id === id) || null;
+    if (tipo === 'bola') return BOLA_ASPECTOS.find((s) => s.id === id) || null;
+    if (tipo === 'mesa') return MESA_ASPECTOS.find((s) => s.id === id) || null;
+    if (tipo === 'poder') return PODERES_PALA.find((p) => p.id === id) || null;
+    return null;
+  }
+  _tiendaCoste(tipo, def) {
+    if (tipo === 'poder') return TIENDA_PODER_COSTE;
+    return def.coste != null ? (def.coste | 0) : null;
+  }
+  _tiendaNombre(tipo, def) {
+    if (tipo === 'poder') return def.nombre ? String(def.nombre()) : String(def.id);
+    if (def.nameKey) return T(def.nameKey);
+    return __ppLang === 'en' ? String(def.en) : String(def.es);
+  }
+
+  /** TIENDA1 · miniatura 2D de una bola: textura REAL de c07 (la misma
+   *  que viste la bola 3D — bolaTex) recortada al cuadrado de la marca +
+   *  tinte multiplicativo del color del material + brillo de esfera. */
+  _bolaMiniDibuja(c, cx, cy, r, def) {
+    c.save();
+    try {
+      const tex = bolaTex(def.tex || 'blanca');
+      c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.clip();
+      // cuadrado de fuente DENTRO del mapa 512×256 (lección r238: un rect
+      // fuente fuera de rango LANZA y el clip quedaba envenenando toda la
+      // cartela — el restore en finally lo blinda)
+      c.drawImage(tex, 120, 8, 240, 240, cx - r, cy - r, r * 2, r * 2);
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = '#' +
+        Number(def.color || 0xffffff).toString(16).padStart(6, '0');
+      c.fillRect(cx - r, cy - r, r * 2, r * 2);
+      c.globalCompositeOperation = 'source-over';
+      const g = c.createRadialGradient(cx - r * 0.38, cy - r * 0.42,
+        r * 0.1, cx, cy, r * 1.05);
+      g.addColorStop(0, 'rgba(255,255,255,0.42)');
+      g.addColorStop(0.55, 'rgba(255,255,255,0.05)');
+      g.addColorStop(1, 'rgba(8,14,28,0.42)');
+      c.fillStyle = g;
+      c.fillRect(cx - r, cy - r, r * 2, r * 2);
+      if (def.ring) {   // Saturno: el aro hijo decorativo de la casa
+        c.strokeStyle = 'rgba(245,200,66,0.85)'; c.lineWidth = r * 0.14;
+        c.beginPath();
+        c.ellipse(cx, cy, r * 1.36, r * 0.42, -0.35, 0, Math.PI * 2);
+        c.stroke();
+      }
+    } catch {
+      c.globalCompositeOperation = 'source-over';
+      c.fillStyle = '#' +
+        Number(def.color || 0xffffff).toString(16).padStart(6, '0');
+      c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+    } finally {
+      c.restore();
+    }
+  }
+
+  /** TIENDA1 · SELLO «COMPRADO» (dueño: «un sello superpuesto y bien
+   *  visible»): banda verde girada con borde blanco y sombra — mucho más
+   *  presente que la marca de agua de Mi perfil (r180). */
+  _tiendaSello(c, sx, sy, s) {
+    c.save();
+    c.translate(sx, sy + s * 0.34);
+    c.rotate(-0.14);
+    const bw = s * 1.34, bh = s * 0.36;
+    c.shadowColor = 'rgba(4,12,30,0.55)';
+    c.shadowBlur = 10;
+    this._vestRR(c, -bw / 2, -bh / 2, bw, bh, bh * 0.24);
+    c.fillStyle = 'rgba(46,160,84,0.94)';
+    c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = 'rgba(255,255,255,0.85)';
+    c.lineWidth = 3;
+    c.stroke();
+    c.fillStyle = '#ffffff';
+    c.font = `900 ${Math.round(bh * 0.52)}px Outfit, system-ui, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(T('own_comprado'), 0, 1);
+    c.restore();
+  }
+
+  /** TIENDA1 · items de una cartela de recurso (catálogo COMPLETO — el
+   *  montaje Mi perfil: se presentan TODOS los recursos del tipo y se
+   *  incide en su estado). estado: comprado (pp_compras) · libre (de
+   *  serie / hito superado) · precio (comprable con el monedero actual) ·
+   *  candado (sin monedas o hito pendiente) · actual (el hall vivo). */
+  _tiendaItems(tipo) {
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    const out = [];
+    if (tipo === 'avatar' || tipo === 'marco') {
+      const src = tipo === 'avatar' ? AVATARES : MARCOS;
+      for (const it of src) {
+        const libre = this._perfilLibre(tipo, it);
+        const comprado = this._comprado(tipo, it.id);
+        out.push({ def: it, nombre: this._tiendaNombre(tipo, it),
+          estado: libre ? (comprado ? 'comprado' : 'libre')
+            : (it.coste != null && (it.coste | 0) <= mon
+              ? 'precio' : 'candado'),
+          precio: it.coste != null ? (it.coste | 0) : null });
+      }
+    } else if (tipo === 'bola') {
+      for (const it of BOLA_ASPECTOS) {
+        const libre = this._aspectoLibre('bola', it);
+        const comprado = this._comprado('bola', it.id);
+        out.push({ def: it, nombre: this._tiendaNombre('bola', it),
+          estado: libre ? (comprado ? 'comprado' : 'libre')
+            : (it.coste != null && (it.coste | 0) <= mon
+              ? 'precio' : 'candado'),
+          precio: it.coste != null ? (it.coste | 0) : null });
+      }
+    } else if (tipo === 'poder') {
+      const libres = this.poderesDesbloqueados();
+      for (const it of PODERES_PALA) {
+        const libre = libres.indexOf(it.id) >= 0;
+        const comprado = this._comprado('poder', it.id);
+        out.push({ def: it, nombre: this._tiendaNombre('poder', it),
+          estado: libre ? (comprado ? 'comprado' : 'libre')
+            : (TIENDA_PODER_COSTE <= mon ? 'precio' : 'candado'),
+          precio: TIENDA_PODER_COSTE });
+      }
+    } else if (tipo === 'hall') {
+      const varAct = this._hallVarDef();
+      for (const it of HALL_VARIANTES) {
+        const libre = !it.lock || this._mesaLibre(it.lock);
+        const activo = varAct && varAct.id === it.id;
+        out.push({ def: it, nombre: T(it.nameKey),
+          estado: activo ? 'actual' : (libre ? 'libre' : 'candado'),
+          precio: null, hito: libre ? '' :
+            (this._mesaLockTxt(it.lock) || T('mesa_lock_hint')) });
+      }
+    }
+    return out;
+  }
+
+  /** TIENDA1 · PINTOR de la cartela TIENDA montada (mockup del dueño):
+   *  velo FIN2 + tarjeta con el arte del dueño + contenido vivo encima —
+   *  monedero real, las 3 tarjetas «más vendidos» con productos REALES
+   *  del catálogo, hit RECARGAR MONEDAS y los 8 botones inferiores con la
+   *  MÁSCARA del dueño al apuntar. Devuelve false sin arte (cae al
+   *  montaje vacío r218 — fallback progresivo, el pacto sigue en pie). */
+  drawMenuTienda(rects) {
+    const TN = this.constructor.TIENDA;
+    if (!this._tiendaImgs) this._tiendaArte();
+    const st = this._tiendaImgs;
+    const im = (st && st.ok && st.im &&
+      st.im.complete && st.im.naturalWidth) ? st.im : null;
+    if (!im) return false;
+    this._menuMap = null;   // r158 · identidad: pinta en el lienzo virtual
+    const c = this.menuCanvas.getContext('2d');
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const LN = CONFIG_MENUS.lienzo;
+    c.fillStyle = 'rgba(4,9,20,0.82)';
+    c.fillRect(0, 0, LN.ancho, LN.alto);
+    const T2 = this._tiendaCard();
+    const cX = (px) => T2.x + px * T2.k;
+    const cY = (py) => T2.y + py * T2.k;
+    // tarjeta con esquinas redondeadas + filete oro (lenguaje FIN2)
+    this._vestRR(c, T2.x, T2.y, T2.w, T2.h, 28);
+    c.save();
+    c.clip();
+    c.drawImage(im, T2.x, T2.y, T2.w, T2.h);
+    c.restore();
+    c.strokeStyle = 'rgba(255,210,87,0.55)';
+    c.lineWidth = 3;
+    this._vestRR(c, T2.x, T2.y, T2.w, T2.h, 28);
+    c.stroke();
+    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    // ── MONEDERO real: la cifra vive en la píldora del arte (blanco 900
+    // con sombra navy — legible sobre el azul del dueño)
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    c.fillStyle = '#ffffff';
+    c.font = `900 ${Math.round(72 * T2.k)}px Outfit, system-ui, sans-serif`;
+    c.textAlign = 'right';
+    c.textBaseline = 'middle';
+    c.shadowColor = 'rgba(4,12,30,0.65)';
+    c.shadowBlur = 8;
+    c.fillText(String(mon), cX(TN.monX), cY(TN.monCy));
+    c.shadowBlur = 0;
+    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    // ── VOLVER (pala del dueño — esquina superior izquierda del mockup)
+    const hovV = this.menuHover.includes(rects.length);
+    const wV = this._btnVolverDibuja(c, T2.x + 26, T2.y + 22, 128, hovV);
+    if (!wV) this._vestMedallion(c, T2.x + 90, T2.y + 86, 64, 'atras');
+    rects.push({ x: T2.x + 26, y: T2.y + 22, w: wV || 128, h: 128,
+      id: 'page:main' });
+    // ── LAS 3 TARJETAS «MÁS VENDIDOS»: productos REALES del catálogo;
+    // el clic abre la cartela de SU familia (pala → la tienda completa)
+    TN.tarjetas.forEach((z, i) => {
+      const dst = TN.destacados[i];
+      if (!dst) return;
+      const def = this._tiendaDef(dst.tipo, dst.id);
+      if (!def) return;
+      const rect0 = rects.length;
+      rects.push({ x: cX(z[0]) - 6, y: cY(z[1]) - 6,
+        w: (z[2] - z[0]) * T2.k + 12, h: (z[3] - z[1]) * T2.k + 12,
+        id: 'tienda:' + dst.tipo });
+      const hovC = this.menuHover.includes(rect0);
+      if (hovC) {   // el apuntado ENCIEDE (mismo lenguaje que los botones)
+        c.save();
+        c.strokeStyle = 'rgba(255,255,255,0.85)';
+        c.lineWidth = 5;
+        this._vestRR(c, cX(z[0]) + 4, cY(z[1]) + 4,
+          (z[2] - z[0]) * T2.k - 8, (z[3] - z[1]) * T2.k - 8, 14);
+        c.stroke();
+        c.restore();
+      }
+      const cyT = cY((z[1] + z[3]) / 2);
+      const ix = cX(z[0]) + 92 * (T2.k / 0.604) + 24;
+      const ir = 74 * (T2.k / 0.604);
+      if (dst.tipo === 'avatar') this._avatarDibuja(c, ix, cyT, ir, def.id);
+      else if (dst.tipo === 'marco') {
+        this._avatarDibuja(c, ix, cyT,
+          sbRadioAvatarEnMarco(def.id, ir), this._perfil.avatar || 'pinguino');
+        this._marcoDibuja(c, ix, cyT, ir, def.id);
+      } else this._bolaMiniDibuja(c, ix, cyT, ir * 0.86, def);
+      // nombre + precio a la derecha del icono
+      const nx = cX(z[0]) + 220 * (T2.k / 0.604);
+      const maxN = (z[2] - z[0]) * T2.k - (nx - cX(z[0])) - 26;
+      let fN = 40;
+      const nm = this._tiendaNombre(dst.tipo, def);
+      c.font = `900 ${fN}px Outfit, system-ui, sans-serif`;
+      while (fN > 22 && c.measureText(nm).width > maxN) {
+        fN -= 2;
+        c.font = `900 ${fN}px Outfit, system-ui, sans-serif`;
+      }
+      c.fillStyle = '#ffffff';
+      c.textAlign = 'left';
+      c.shadowColor = 'rgba(4,12,30,0.55)';
+      c.shadowBlur = 6;
+      c.fillText(nm, nx, cyT - 8);
+      c.shadowBlur = 0;
+      // precio con su monedita (el lenguaje de Mi Perfil)
+      const costeD = this._tiendaCoste(dst.tipo, def);
+      if (costeD != null) {
+        const pyT = cyT + 42;
+        c.fillStyle = '#f5c842';
+        c.beginPath();
+        c.arc(nx + 14, pyT - 8, 15, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#10131a';
+        c.font = '800 17px Outfit, system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('m', nx + 14, pyT - 7);
+        c.textBaseline = 'alphabetic';
+        c.fillStyle = '#f5c842';
+        c.font = '800 30px Outfit, system-ui, sans-serif';
+        c.textAlign = 'left';
+        c.fillText(String(costeD), nx + 38, pyT);
+      }
+    });
+    // ── RECARGAR MONEDAS (dorado horneado en el arte): el aviso honesto
+    // del monedero (las monedas se ganan JUGANDO — r85)
+    {
+      const rz = TN.recargar;
+      const rect0 = rects.length;
+      rects.push({ x: cX(rz[0]) - 6, y: cY(rz[1]) - 6,
+        w: (rz[2] - rz[0]) * T2.k + 12, h: (rz[3] - rz[1]) * T2.k + 12,
+        id: 'tienda:recargar' });
+      if (this.menuHover.includes(rect0)) {
+        c.save();
+        c.strokeStyle = 'rgba(255,255,255,0.85)';
+        c.lineWidth = 5;
+        this._vestRR(c, cX(rz[0]) + 4, cY(rz[1]) + 4,
+          (rz[2] - rz[0]) * T2.k - 8, (rz[3] - rz[1]) * T2.k - 8, 16);
+        c.stroke();
+        c.restore();
+      }
+    }
+    // ── LOS 8 BOTONES INFERIORES (mockup): hit + MÁSCARA del dueño al
+    // apuntar (el estado del AVATARES del mockup) — el clic abre la
+    // cartela de la familia con su sonidito (despachador tienda:*).
+    const mas = st.mascara && st.mascara.complete && st.mascara.naturalWidth
+      ? st.mascara : null;
+    for (const b of TN.botones) {
+      const bx = cX(b[0]), by = cY(b[1]);
+      const bw = (b[2] - b[0]) * T2.k, bh = (b[3] - b[1]) * T2.k;
+      const rect0 = rects.length;
+      rects.push({ x: bx - 6, y: by - 6, w: bw + 12, h: bh + 12, id: b[4] });
+      if (this.menuHover.includes(rect0)) {
+        if (mas) c.drawImage(mas, bx, by, bw, bh);
+        c.save();
+        c.strokeStyle = 'rgba(255,255,255,0.9)';
+        c.lineWidth = 4;
+        this._vestRR(c, bx + 2, by + 2, bw - 4, bh - 4, 18);
+        c.stroke();
+        c.restore();
+      }
+    }
+    c.restore();
+    return true;
+  }
+
+  /** TIENDA1 · cartelas de RECURSO (avat · marco · bola · hall · poder):
+   *  clon del montaje Mi perfil — rejilla de MEDALLONES CIRCULARES con
+   *  candado si no se puede comprar y SELLO «COMPRADO» en lo adquirido;
+   *  los HALLS conservan sus placas de museo (montaje Mi Casa aprobado
+   *  r74, equipan en vivo vía hallv). Paginación ‹ › (3 por página, como
+   *  el carrusel de poderes del perfil). El clic arma la compra (modal
+   *  SÍ/NO del cauce r85). */
+  drawMenuTiendaSub(rects, tipoP) {
+    const tipo = this.constructor.TIENDA.montadas[tipoP];
+    if (!tipo) return false;
+    this._menuMap = null;   // r158 · identidad
+    this._tiendaPagT = tipoP;
+    if (!this._tiendaPag) this._tiendaPag = {};
+    const c = this.menuCanvas.getContext('2d');
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const LN = CONFIG_MENUS.lienzo;
+    c.fillStyle = 'rgba(4,9,20,0.82)';
+    c.fillRect(0, 0, LN.ancho, LN.alto);
+    const T2 = this._tiendaCard();
+    // tarjeta de cristal navy (misma silueta que la tienda — un lenguaje)
+    this._vestRR(c, T2.x, T2.y, T2.w, T2.h, 28);
+    c.fillStyle = 'rgba(9,22,46,0.94)';
+    c.fill();
+    c.strokeStyle = 'rgba(255,210,87,0.5)';
+    c.lineWidth = 3;
+    c.stroke();
+    // ── título (placa navy + rótulo oro — el diseño del r165)
+    const tit = T('tienda_t_' + tipoP);
+    const cx2 = T2.x + T2.w / 2;
+    c.font = '900 54px Outfit, system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const tw = c.measureText(tit).width;
+    const pw2 = Math.max(380, tw + 190), ph2 = 84, py2 = T2.y + 30;
+    c.shadowColor = 'rgba(4,12,30,0.55)';
+    c.shadowBlur = 16;
+    this._vestRR(c, cx2 - pw2 / 2, py2, pw2, ph2, 24);
+    c.fillStyle = 'rgba(9,30,58,0.85)';
+    c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = 'rgba(255,210,87,0.9)';
+    c.lineWidth = 3;
+    this._vestRR(c, cx2 - pw2 / 2, py2, pw2, ph2, 24);
+    c.stroke();
+    const gT = c.createLinearGradient(0, py2 + 16, 0, py2 + ph2 - 16);
+    gT.addColorStop(0, '#ffeaa0');
+    gT.addColorStop(1, '#ffbd3d');
+    c.fillStyle = gT;
+    c.shadowColor = 'rgba(6,20,44,0.7)';
+    c.shadowBlur = 10;
+    c.fillText(tit, cx2, py2 + ph2 / 2 + 2);
+    c.shadowBlur = 0;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    // ── VOLVER → la tienda
+    const hovV = this.menuHover.includes(rects.length);
+    const wV = this._btnVolverDibuja(c, T2.x + 26, T2.y + 22, 128, hovV);
+    if (!wV) this._vestMedallion(c, T2.x + 90, T2.y + 86, 64, 'atras');
+    rects.push({ x: T2.x + 26, y: T2.y + 22, w: wV || 128, h: 128,
+      id: 'page:tienda' });
+    // ── píldora del monedero arriba-derecha (el lenguaje de Mi Perfil)
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    {
+      const mx2 = T2.x + T2.w - 300, my2 = T2.y + 44;
+      this._vestRR(c, mx2, my2, 276, 56, 28);
+      c.fillStyle = 'rgba(10,30,58,0.85)';
+      c.fill();
+      c.strokeStyle = 'rgba(255,210,87,0.65)';
+      c.lineWidth = 2;
+      c.stroke();
+      c.fillStyle = '#f5c842';
+      c.beginPath();
+      c.arc(mx2 + 34, my2 + 28, 19, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#10131a';
+      c.font = '800 20px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('m', mx2 + 34, my2 + 29);
+      c.textBaseline = 'alphabetic';
+      c.fillStyle = '#ffffff';
+      c.font = '800 30px Outfit, system-ui, sans-serif';
+      c.textAlign = 'right';
+      c.fillText(String(mon), mx2 + 262, my2 + 38);
+      c.textAlign = 'left';
+    }
+    // ── contenido: los items del catálogo COMPLETO con su estado
+    const items = this._tiendaItems(tipo);
+    const y0 = T2.y + 168;
+    if (tipo === 'hall') {
+      // HALLS · placas de museo (montaje Mi Casa r74) — el clic EQUIPA en
+      // vivo por el cauce hallv: existente; las bloqueadas llevan candado
+      // + hito (los salones no se compran: se ganan)
+      let yH = y0 + 10;
+      const wH = T2.w - 110, xH = T2.x + 55;
+      for (const it of items) {
+        const hR = 148;
+        const hovH = this.menuHover.includes(rects.length);
+        const activoH = it.estado === 'actual';
+        const libreH = it.estado !== 'candado';
+        this._vestPlaca73(c, xH, yH, wH, hR, 22);
+        this._vestRR(c, xH, yH, wH, hR, 22);
+        c.strokeStyle = activoH ? 'rgba(255,210,87,0.85)'
+          : (hovH && libreH ? '#ffffff' : 'rgba(232,180,90,0.32)');
+        c.lineWidth = (activoH || hovH) ? 4 : 2;
+        c.stroke();
+        const ir = 46;
+        this._vestMedallion(c, xH + 34 + ir, yH + hR / 2, ir, 'vestibulo',
+          activoH ? '#ffd25e' : (libreH ? null : '#5f7183'));
+        c.textAlign = 'left';
+        c.textBaseline = 'alphabetic';
+        c.fillStyle = '#ffffff';
+        c.font = '800 32px Outfit, system-ui, sans-serif';
+        c.fillText(it.nombre, xH + 112, yH + 60);
+        const hito = activoH ? T('hall_actual')
+          : (libreH ? T('hall_disponible') : it.hito);
+        c.font = '600 22px Outfit, system-ui, sans-serif';
+        const maxHito = wH - 190;
+        let hito2 = String(hito);
+        if (c.measureText(hito2).width > maxHito) {
+          while (hito2.length > 2 &&
+            c.measureText(hito2 + '…').width > maxHito) {
+            hito2 = hito2.slice(0, -1);
+          }
+          hito2 += '…';
+        }
+        c.fillStyle = activoH ? '#ffd257'
+          : (libreH ? 'rgba(228,240,255,0.92)' : '#93a1b0');
+        c.fillText(hito2, xH + 112, yH + 102);
+        if (!libreH) PP_ICONS.candado(c, xH + wH - 64, yH + hR / 2, 1.15);
+        rects.push({ x: xH - 6, y: yH - 4, w: wH + 12, h: hR + 8,
+          id: 'hallv:' + it.def.id });
+        yH += hR + 22;
+      }
+      c.restore();
+      return true;
+    }
+    // rejilla de MEDALLONES (el montaje Mi perfil) — 3 por página
+    const porPag = 9;
+    const pags = Math.max(1, Math.ceil(items.length / porPag));
+    const pag = Math.min(this._tiendaPag[tipoP] || 0, pags - 1);
+    this._tiendaPag[tipoP] = pag;
+    const celdas = items.slice(pag * porPag, pag * porPag + porPag);
+    const pad = 44, gap = 22;
+    const cW = (T2.w - pad * 2 - gap * 2) / 3;
+    const cH = 330;
+    celdas.forEach((it, i) => {
+      const cx = T2.x + pad + (i % 3) * (cW + gap);
+      const cy = y0 + Math.floor(i / 3) * cH;
+      const rect0 = rects.length;
+      rects.push({ x: cx, y: cy, w: cW, h: cH - 10,
+        id: 'tiendac:' + tipo + ':' + it.def.id });
+      const hov = this.menuHover.includes(rect0);
+      const ccx = cx + cW / 2, ccy = cy + 128;
+      const rM = 106;
+      // pozo + anillo (lenguaje r179): ORO si ya es tuyo (comprado o
+      // actual), CIAN si libre, gris con velo y candado si cerrado
+      c.fillStyle = 'rgba(10,16,28,0.82)';
+      c.beginPath(); c.arc(ccx, ccy, rM, 0, Math.PI * 2); c.fill();
+      const esTuyo = it.estado === 'comprado' || it.estado === 'actual';
+      const cerrado = it.estado === 'candado';
+      c.lineWidth = esTuyo ? 9 : 6;
+      c.strokeStyle = esTuyo ? '#f5c842'
+        : it.estado === 'libre' ? '#35c8ff'
+          : cerrado ? 'rgba(150,160,175,0.5)'
+            : (hov ? '#ffffff' : 'rgba(53,196,255,0.55)');
+      if (esTuyo) {
+        c.shadowColor = 'rgba(245,200,66,0.55)';
+        c.shadowBlur = 18;
+      }
+      c.beginPath(); c.arc(ccx, ccy, rM, 0, Math.PI * 2); c.stroke();
+      c.shadowBlur = 0;
+      // icono por familia (el MISMO de Mi perfil)
+      if (tipo === 'avatar') this._avatarDibuja(c, ccx, ccy, 94, it.def.id);
+      else if (tipo === 'marco') {
+        this._avatarDibuja(c, ccx, ccy,
+          sbRadioAvatarEnMarco(it.def.id, 94), this._perfil.avatar || 'pinguino');
+        this._marcoDibuja(c, ccx, ccy, 94, it.def.id);
+      } else if (tipo === 'bola') {
+        this._bolaMiniDibuja(c, ccx, ccy, 86, it.def);
+      } else {
+        const imP = this._poderIconoImg(it.def.id);
+        if (imP && imP.complete && imP.naturalWidth) {
+          c.drawImage(imP, ccx - 82, ccy - 82, 164, 164);
+        } else {
+          c.fillStyle = '#7dd7ff';
+          c.font = '700 64px Outfit, system-ui, sans-serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('⚡', ccx, ccy + 4);
+          c.textBaseline = 'alphabetic';
+          c.textAlign = 'left';
+        }
+      }
+      if (cerrado) {   // velo + candado grande (r180 — el dueño manda)
+        c.fillStyle = 'rgba(6,10,18,0.55)';
+        c.beginPath(); c.arc(ccx, ccy, rM, 0, Math.PI * 2); c.fill();
+        PP_ICONS.candado(c, ccx, ccy - 6, 2.4);
+      }
+      if (it.estado === 'comprado') this._tiendaSello(c, ccx, ccy, rM);
+      // nombre con elipsis honesta (regla de la casa — nunca cortar a ciegas)
+      c.fillStyle = '#cfe0ff';
+      c.font = '600 26px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      let nmC = String(it.nombre);
+      const maxW = cW - 14;
+      if (c.measureText(nmC).width > maxW) {
+        while (nmC.length > 4 && c.measureText(nmC + '…').width > maxW) {
+          nmC = nmC.slice(0, -1);
+        }
+        nmC = nmC.replace(/[\s!.¡?¿]+$/, '') + '…';
+      }
+      c.fillText(nmC, ccx, cy + 264);
+      // pie: estado del recurso (precio · candado · tuyo)
+      const pyC = cy + 296;
+      if (it.estado === 'precio' || it.estado === 'candado') {
+        const pep = it.estado === 'precio' ? '#f5c842' : '#ffa94d';
+        // r238b · medir con la fuente FINAL y en LEFT (el heredado center
+        // ponía el texto centrado en su x y la monedita tapaba el primer
+        // dígito: «●00» en lugar de «● 500»)
+        c.font = '700 26px Outfit, system-ui, sans-serif';
+        c.textAlign = 'left';
+        const wP2 = c.measureText(String(it.precio)).width;
+        c.fillStyle = pep;
+        c.beginPath();
+        c.arc(ccx - wP2 / 2 - 16, pyC - 9, 12, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = pep;
+        c.fillText(String(it.precio), ccx - wP2 / 2, pyC);
+      } else {
+        c.fillStyle = it.estado === 'actual' ? '#ffd257' : '#8ce99a';
+        c.font = '700 24px Outfit, system-ui, sans-serif';
+        c.fillText(it.estado === 'actual' ? T('hall_actual')
+          : (it.estado === 'comprado' ? T('own_comprado') : '✓'), ccx, pyC);
+      }
+      c.textAlign = 'left';
+    });
+    // ── paginación ‹ › (el carrusel de Mi perfil) — sólo si hay páginas
+    if (pags > 1) {
+      const gy = T2.y + T2.h - 78;
+      this._menuBtn('tpag:iz', T2.x + T2.w / 2 - 210, gy, 120, 64, '‹',
+        false, undefined, undefined, 34);
+      this._menuBtn('tpag:de', T2.x + T2.w / 2 + 90, gy, 120, 64, '›',
+        false, undefined, undefined, 34);
+      c.fillStyle = '#7dd7ff';
+      c.font = '700 26px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.fillText((pag + 1) + ' / ' + pags, T2.x + T2.w / 2, gy + 42);
+      c.textAlign = 'left';
+    }
+    // ── modal de COMPRA (cauce r85) por encima de la rejilla
+    this._tiendaModal(c, rects, T2);
+    c.restore();
+    return true;
+  }
+
+  /** TIENDA1 · modal de COMPRA sobre las cartelas de tienda — el MISMO
+   *  cauce r85 (_tiendaCompra + ids shop:si / shop:no del despachador),
+   *  pintado aquí porque la tienda no vive en el sistema de items de
+   *  Ajustes. Con monedas naranjas + falta, sin ellas verdes. */
+  _tiendaModal(c, rects, T2) {
+    const tc = this._tiendaCompra;
+    if (!tc) return;
+    const def = this._tiendaDef(tc.tipo, tc.id);
+    if (!def) {
+      this._tiendaCompra = null;
+      return;
+    }
+    const coste = this._tiendaCoste(tc.tipo, def);
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    const wM = 980, hM = 430;
+    const xM = (CONFIG_MENUS.lienzo.ancho - wM) / 2;
+    const yM = (CONFIG_MENUS.lienzo.alto - hM) / 2 + 40;
+    c.fillStyle = 'rgba(3,8,18,0.55)';
+    c.fillRect(T2.x, T2.y, T2.w, T2.h);
+    this._vestRR(c, xM, yM, wM, hM, 30);
+    c.fillStyle = 'rgba(9,22,46,0.97)';
+    c.fill();
+    c.strokeStyle = 'rgba(255,210,87,0.85)';
+    c.lineWidth = 4;
+    c.stroke();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#ffd257';
+    c.font = '900 46px Outfit, system-ui, sans-serif';
+    c.fillText(T('shop_t'), xM + wM / 2, yM + 64);
+    c.fillStyle = '#eaf2ff';
+    let fA = 30;
+    const pregunta = T('shop_ask',
+      { v: this._tiendaNombre(tc.tipo, def), n: coste });
+    c.font = `800 ${fA}px Outfit, system-ui, sans-serif`;
+    while (fA > 20 && c.measureText(pregunta).width > wM - 120) {
+      fA -= 2;
+      c.font = `800 ${fA}px Outfit, system-ui, sans-serif`;
+    }
+    c.fillText(pregunta, xM + wM / 2, yM + 140);
+    c.fillStyle = mon >= coste ? '#8ce99a' : '#ffa94d';
+    c.font = '700 24px Outfit, system-ui, sans-serif';
+    c.fillText(T('mon_bal', { n: mon }) +
+      (mon < coste ? ' · ' + T('shop_falta', { n: coste - mon }) : ''),
+      xM + wM / 2, yM + 190);
+    const bw = 380, bh = 110, gy = yM + hM - 150;
+    const hovS = this.menuHover.includes(rects.length);
+    this._vestRR(c, xM + 90, gy, bw, bh, 24);
+    const gS = c.createLinearGradient(0, gy, 0, gy + bh);
+    gS.addColorStop(0, '#f0873f');
+    gS.addColorStop(1, '#d05c1f');
+    c.fillStyle = gS;
+    c.fill();
+    if (hovS) {
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 5;
+      c.stroke();
+    }
+    c.fillStyle = '#ffffff';
+    c.font = '900 32px Outfit, system-ui, sans-serif';
+    c.fillText(T('shop_buy', { n: coste }), xM + 90 + bw / 2, gy + bh / 2);
+    rects.push({ x: xM + 90, y: gy, w: bw, h: bh, id: 'shop:si' });
+    const hovN = this.menuHover.includes(rects.length);
+    this._vestRR(c, xM + wM - 90 - bw, gy, bw, bh, 24);
+    c.fillStyle = 'rgba(28,40,66,0.92)';
+    c.fill();
+    if (hovN) {
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 5;
+      c.stroke();
+    }
+    c.fillStyle = '#eaf2ff';
+    c.font = '800 30px Outfit, system-ui, sans-serif';
+    c.fillText(T('shop_cancel'), xM + wM - 90 - bw / 2, gy + bh / 2);
+    rects.push({ x: xM + wM - 90 - bw, y: gy, w: bw, h: bh, id: 'shop:no' });
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+  }
+
 
   /** r164 · la selección del recurso Jugar es EVENTO (no bucle): el hover
    *  cambió → el rect apuntado decide POR ID y el crossfade de las mallas
@@ -10170,6 +10932,73 @@ export class PingPongGame {
         }
         this.drawMenu();
         break;
+      case 'tienda': {
+        // TIENDA1 · fase 238 · LOS 8 BOTONES del mockup: 5 cartelas de
+        // recurso MONTADAS (avat · marco · bola · hall · poder) + las 3
+        // futuras (pala · mesa · av3d — aviso honesto «próximamente») +
+        // RECARGAR MONEDAS. El sonidito propio suena ENCIMA del blip común
+        // (r163) — acorde corto de tienda, como el de la sección crazy.
+        if (arg === 'recargar') {
+          this.rules.message = T('mon_hint');
+          this.audio.playOsc(880, 1180, 0.09, 'triangle', 0.13, 0);
+          this.drawMenu();
+          break;
+        }
+        this.audio.playOsc(660, 990, 0.07, 'triangle', 0.14, 0);
+        const montada = this.constructor.TIENDA.montadas[arg];
+        if (montada) {
+          if (!this._tiendaPag) this._tiendaPag = {};
+          this._tiendaPag[arg] = 0;
+          this._tiendaPagT = arg;
+          this.menuPage = 'tienda_' + arg;
+        } else {
+          this.rules.message = T('tienda_proximo');
+        }
+        this.drawMenu();
+        break;
+      }
+      case 'tiendac': {
+        // TIENDA1 · fase 238 · clic sobre un RECURSO de la cartela:
+        // poseído → aviso honesto; comprable → modal SÍ/NO del cauce r85
+        // (shop:si); sin monedas → mensaje del que falta + blip bajo.
+        const pi0 = arg.indexOf(':');
+        const tipoC = pi0 < 0 ? arg : arg.slice(0, pi0);
+        const idC = pi0 < 0 ? '' : arg.slice(pi0 + 1);
+        const defC = this._tiendaDef(tipoC, idC);
+        if (defC) {
+          const esPoder = tipoC === 'poder';
+          const yaTiene = esPoder
+            ? this.poderesDesbloqueados().indexOf(idC) >= 0
+            : (tipoC === 'bola' ? this._aspectoLibre('bola', defC)
+              : this._perfilLibre(tipoC, defC));
+          const costeC = this._tiendaCoste(tipoC, defC);
+          const monC = ((this.stats && this.stats.data.monedas) || 0) | 0;
+          if (yaTiene) {
+            this.rules.message = esPoder ? T('tienda_ya_poder') : T('tienda_ya');
+            this.audio.playOsc(720, 720, 0.06, 'sine', 0.10, 0);
+          } else if (costeC != null && costeC <= monC) {
+            this._tiendaCompra = { tipo: tipoC, id: idC };
+            this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+          } else {
+            this.rules.message = costeC != null
+              ? T('shop_falta', { n: Math.max(1, costeC - monC) })
+              : (this._mesaLockTxt(defC.lock) || T('mesa_lock_hint'));
+            this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
+          }
+        }
+        this.drawMenu();
+        break;
+      }
+      case 'tpag': {
+        // TIENDA1 · fase 238 · paginación ‹ › de las sub-cartelas (el
+        // carrusel de Mi perfil): ±1 página acotada por el pintor.
+        if (!this._tiendaPag) this._tiendaPag = {};
+        const tK = this._tiendaPagT || 'avat';
+        this._tiendaPag[tK] = Math.max(0,
+          (this._tiendaPag[tK] || 0) + (arg === 'iz' ? -1 : 1));
+        this.drawMenu();
+        break;
+      }
       case 'page':
         // v2.110 · HUB: navegación entre páginas del menú
         // r71 · + subpáginas de AJUSTES (optsJuego/optsSala/optsSonido/
@@ -10476,6 +11305,12 @@ export class PingPongGame {
           // drawMenu la recarga con _shopArte() — mismo contrato que las
           // variantes _en del tema (r161).
           try { this._shopImgs = null; this._shopArte(); } catch (eSHL) { /* */ }
+          // TIENDA1 · fase 238 · la cartela MONTADA también viste idioma:
+          // tienda_en.webp ↔ tienda_es.webp con el mismo contrato _en.
+          try {
+            this._tiendaImgs = null;
+            this._tiendaArte();
+          } catch (eTIL) { /* */ }
           // r163 · el blip común de menuClick cubre la selección
         }
         this.drawMenu();
@@ -11510,20 +12345,28 @@ export class PingPongGame {
         const tc = this._tiendaCompra;
         this._tiendaCompra = null;
         if (tc && arg === 'si') {
-          const def = tc.tipo === 'mesa'
-            ? MESA_ASPECTOS.find((x) => x.id === tc.id)
-            : BOLA_ASPECTOS.find((x) => x.id === tc.id);
-          if (def && def.coste) {
-            if (this._comprar(tc.tipo, tc.id, def.coste)) {
-              try { localStorage.setItem(
-                tc.tipo === 'mesa' ? 'pp_mesaskin' : 'pp_bolaskin', def.id);
-              } catch { /* */ }
-              if (tc.tipo === 'mesa') this._mesaTinte(def);
-              else this._bolaTinte(def);
-              this.rules.message = T('shop_ok', { v: T(def.nameKey), n: def.coste });
+          // TIENDA1 · fase 238 · el cauce r85 se abre a las 5 familias de
+          // la tienda (avatar · marco · bola · mesa · poder) vía
+          // _tiendaDef/_tiendaCoste — precios REALES del catálogo (el
+          // superpoder cuesta TIENDA_PODER_COSTE). Mesa/bola conservan su
+          // regla r85 «comprado = seleccionado»; avatar/marco/poder se
+          // ADQUIEREN sin equipar (se equipan en Mi perfil / el Arcano).
+          const def = this._tiendaDef(tc.tipo, tc.id);
+          const coste = def ? this._tiendaCoste(tc.tipo, def) : null;
+          if (def && coste != null) {
+            if (this._comprar(tc.tipo, tc.id, coste)) {
+              if (tc.tipo === 'mesa') {
+                try { localStorage.setItem('pp_mesaskin', def.id); } catch { /* */ }
+                this._mesaTinte(def);
+              } else if (tc.tipo === 'bola') {
+                try { localStorage.setItem('pp_bolaskin', def.id); } catch { /* */ }
+                this._bolaTinte(def);
+              }
+              this.rules.message = T('shop_ok',
+                { v: this._tiendaNombre(tc.tipo, def), n: coste });
               this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
             } else {
-              this.rules.message = T('shop_falta', { n: def.coste });
+              this.rules.message = T('shop_falta', { n: coste });
               this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
             }
           }
@@ -11991,6 +12834,11 @@ export class PingPongGame {
   /** ¿El aspecto (MESA_ASPECTOS/BOLA_ASPECTOS) es seleccionable? Hito
    *  superado O comprado (r85). */
   _aspectoLibre(tipo, def) {
+    // r238 · los de SERIE (sin candado y sin precio) son LIBRES — la
+    // economía r85 los trataba como comprados-no: blanca/naranja/menta
+    // (bola) y azul/verde/neón (mesa) quedaban con candado fantasma y el
+    // clic respondía el texto del hito. Regla idéntica a _perfilLibre.
+    if (def.coste == null && !def.lock) return true;
     if (def.lock && this._mesaLibre(def.lock)) return true;
     return this._comprado(tipo, def.id);
   }
@@ -12616,7 +13464,13 @@ export class PingPongGame {
       // de avatares o marcos»): 3 por fila de 336×240 con el busto a r 92
       // (el doble del 46 viejo) y, si la lista no cabe (24 avatares · 20
       // marcos = 8 y 7 filas), flechas + barra de scroll a la derecha.
-      const lista = tab === 'avatar' ? AVATARES : MARCOS;
+      // TIENDA1 · fase 238 · «dentro de Mi perfil SOLO se muestren las
+      // opciones compradas… los Avatares libres o comprados, lo mismo para
+      // Marcos» (dueño): la galería FILTRA a los EQUIPABLES (_perfilLibre:
+      // de serie + hito superado + comprado en la tienda) — el resto vive
+      // en la TIENDA, que es el centro de compra (fase 238).
+      const lista = (tab === 'avatar' ? AVATARES : MARCOS)
+        .filter((it) => this._perfilLibre(tab, it));
       const filasT = Math.ceil(lista.length / 3);
       const sP = this._peScroll || {};
       const sc = Math.min(sP[tab] || 0, Math.max(0, filasT - 3));
@@ -13604,6 +14458,25 @@ export class PingPongGame {
           localStorage.setItem('pp_poderes_v1', JSON.stringify(lista));
         } catch { /* la sesión la lleva en memoria */ }
       }
+      // TIENDA1 · fase 238 · los superpoderes COMPRADOS en la tienda
+      // (pp_compras 'poder:<id>') desbloquean igual que las coronaciones
+      // («por conseguirlos o comprarlos» — dueño). DESPUÉS del recorte del
+      // cripto sembrado (r109): una compra es un desbloqueo honesto y se
+      // respeta — la semilla retirada no vuelve, la compra sí.
+      try {
+        const compras238 = JSON.parse(
+          localStorage.getItem('pp_compras') || '[]');
+        if (Array.isArray(compras238)) {
+          for (const s of compras238) {
+            if (typeof s === 'string' && s.indexOf('poder:') === 0) {
+              const idP = s.slice(6);
+              if (ok.indexOf(idP) >= 0 && lista.indexOf(idP) < 0) {
+                lista.push(idP);
+              }
+            }
+          }
+        }
+      } catch { /* sin compras: vía normal */ }
       return lista;
     } catch { return ['bolaloca']; }
   }
@@ -29203,7 +30076,7 @@ import { AI_PRESETS, ARCANO_CFG, AVATARES, BOLA_ASPECTOS, CARRERA_DIVISIONES, CO
 import { GameAudio } from './c03_audio_voz.js';
 import { CCD_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, predictStrike, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpMountQ, tmpTarget, tmpV, updatePaddleSim } from './c04_fisica_ccd.js';
 import { ACHIEVEMENTS, GameStats, OpponentAI, Rules } from './c06_logros_stats_ia_rival.js';
-import { AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa } from './c07_escena_sala.js';
+import { AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, bolaTex, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa } from './c07_escena_sala.js';
 import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createHeatmapMesa, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
 import { NetLink, PPNET } from './c09_red_netlink.js';
 import { RedSocial } from './c09c_red_social.js';
@@ -30065,6 +30938,12 @@ const PODERES_PALA = [
   { id: 'cripto', dur: ARCANO_CFG.ventanas.cripto, nombre: () => T('poder_cripto'),
     voz: VOZ_PODER_CRIPTO, vozEn: VOZ_PODER_CRIPTO_EN, png: PNG_PODER_CRIPTO },
 ];
+// TIENDA1 · fase 238 · el precio ÚNICO de un superpoder en la tienda
+// («por conseguirlos o comprarlos» — dueño): las coronaciones siguen
+// liberando al azar GRATIS y la BOLA LOCA nace de serie; esta cifra sólo
+// manda en la cartela de SUPERPODERES de la tienda. Un solo dato — el
+// dueño lo afina aquí sin tocar la rejilla.
+const TIENDA_PODER_COSTE = 500;
 // r39 (v3.6.135) · LA GALERÍA DEL ARCANO — el TIPO de cada poder para la
 // ficha (ataque/defensa/distracción) y su color. Junto al registro a
 // propósito: un poder nuevo declara aquí SU tipo (si no, nace DEFENSA).

@@ -65,7 +65,14 @@ REWRITES = [
     ('src="/vendor/socket.io.min.js"', 'src="vendor/socket.io.min.js"', 1),
     ('href="/tv.html"', 'href="tv.html"', 1),
 ]
-SMOKE_ALLOW_404 = ('/favicon.ico',)      # petición automática del navegador
+SMOKE_ALLOW_404 = ('/favicon.ico',      # petición automática del navegador
+                   # PERF1 · fase 236: el arte INGLÉS de la tienda aún no
+                   # está en el repo (el dueño lo volverá a subir — se perdió
+                   # con los fallos del sandbox). La carga _en cae al arte
+                   # neutro (funciona), pero el 404 del primer intento se
+                   # TOLERA aquí hasta que llegue Shop/shop_en.png.
+                   '/CrazyPP/assets/ui/UI_Default/Shop/shop_en.png',
+                   '/assets/ui/UI_Default/Shop/shop_en.png')
 SMOKE_ALLOW_PREFIX = ('/socket.io',      # sondeo del cliente incluido en vendor/
                       '/api/')           # ronda 11: bajo 127.0.0.1 el juego enruta la telemetría al receptor LOCAL (que en el sitio estático no existe — en producción real va al Worker); el beacon de 5 s cae al vacío y se tolera
 

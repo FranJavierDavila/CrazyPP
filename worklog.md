@@ -14103,3 +14103,64 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   barrido de píxeles), late lub-dub (12,5 %/8 % por ciclo de 1,7 s) con su
   ding-dong sincronizado por el bus FX, y el halo destella cada 10 s
   (v3.11.12-SHOP2).
+
+## §130 · PERF1 · v3.11.13-PERF1 · fase 236 · MI PERFIL SÓLO MUESTRA LOS SUPERPODERES DISPONIBLES Y LA TIENDA VISTE IDIOMA (shop_en.png CON CAÍDA AL ARTE NEUTRO)
+
+- TRES OBSERVACIONES DEL DUEÑO sobre producción v3.11.12-SHOP2: (1) «te
+  mandé un arte para la versión en inglés de la tienda que no está
+  colocado» — el fichero NO llegó al repo (las cuatro imágenes de upload/
+  son capturas in-game de la fase anterior: el arte inglés se perdió con
+  los fallos de arranque del sandbox); se monta la MAQUINARIA y el arte
+  caerá en su sitio en cuanto el dueño lo vuelva a subir.
+  (2) «En la cartela Mi perfil, sólo se deben mostrar los superpoderes
+  que el jugador tiene disponibles (por conseguirlos o comprarlos)».
+  (3) «el icono de promo flotante… centrado sobre la zona blanca de
+  shop.png, latido y un pequeño destello sutil» — YA EN PRODUCCIÓN desde
+  la v3.11.12-SHOP2 (centro 386,570 por barrido de píxeles, lub-dub
+  12,5 %/8 % cada 1,7 s, halo dorado que destella una vez por ciclo de
+  10 s): probe_shop2 re-verificada en esta fase, dx=0. La captura del
+  dueño de las 21:49 con el círculo verde CONFIRMA el centro correcto —
+  la 21:50 es la captura ANTIGUA (pre-SHOP2): sello V3.11.12 visible en
+  portada + 1-2 recargas para la caché del SW.
+- PERFIL (c12 · drawMenuPerfil): el carrusel de la fase 223 mostraba TODO
+  el registro PODERES_PALA (~16) con velo oscuro y candado de campeonatos
+  en los cerrados; ORDEN NUEVO: PODERES_PALA.filter(p => libres.indexOf(
+  p.id) >= 0) — sólo los DISPONIBLES del jugador (poderesDesbloqueados():
+  la lista persistente pp_poderes_v1 que visten coronaciones de
+  campeonatos y vestirán las compras de la tienda cuando lleguen; la BOLA
+  LOCA de serie garantiza al menos un medallón). Fuera velo y candado (la
+  rama !esLibre de la 223 se retira entera con su _candadoChmpImg — cero
+  usos restantes): todos los mostrados en medallón CIAN de libre,
+  nombres con elipsis honesta intacta, ‹ › sólo si la página lo pide
+  (pagsT>1 con la lista filtrada — un jugador nuevo ve UNA página sin
+  flechas). La paginación del mando (podiz/podder) y el clamp _podPagMax
+  intactos.
+- TIENDA EN IDIOMA (c12 · _shopArte): patrón _en de r161/_uiPide — con
+  pp_lang=en el PRIMER intento carga Shop/shop_en.png y si no existe cae
+  al arte NEUTRO de siempre (la tienda nunca se queda vacía); la clave de
+  caché sigue siendo Shop/shop (pintor y _uiVivaTex sin cambios). El caso
+  'lang' del despachador desmonta this._shopImgs y re-arma _shopArte() al
+  cambiar bandera EN VIVO (shop_en ↔ shop sin recargar la sesión). El
+  arte en sí (768×1024 con alfa, mismo hueco de ventana) lo sube el
+  dueño; promo_*.png ya son iconos sin texto (sin variante).
+- INCIDENCIA DE SESIÓN RESUELTA (lección): el sandbox reciclado a mitad
+  del arnés rebobinó main LOCAL a 6a96640 (FIN2) — origin/main quedó
+  intacto en 218065b (SHOP2 empujado) — y el primer commit PERF1
+  (b17783e, NO empujado) nació con la base equivocada: el sitio ensamblado
+  desde él perdía los ficheros de las fases 205-234 (smoke del deploy:
+  404 en assets/externos ico_musica/ico_voz/nuevo_set · 831 ficheros
+  frente a 889). CAMINO LIMPIO aplicado: deltas PERF1 extraídos del árbol
+  (5 hunks de c12) → git reset --hard origin/main 218065b → parche
+  re-aplicado → build + RE-SELLO (golden b19ec82a idéntico al build ya
+  verificado — reproducibilidad byte-exacto). Nunca commitear sin
+  rev-parse HEAD~1 en la pantalla: el padre manda.
+- qa_perfil (r156-157): 134 OK · 4 fallos PREEXISTENTES del arnés estático
+  desanclado de la evolución del juego (petab 5ª pestaña DATOS del hub ·
+  T(perfil_monedas)/T(perfil_insignias) · doble vía _perfilLibre de
+  avatar/marco) — ninguna superficie tocada por esta fase; el carrusel de
+  poderes no interviene en esos 4 checks.
+- ARNÉS: probe_shop2_r234 TODO OK (11/11) sobre el CARGADOR nuevo —
+  promo viva, centro dx=0, lub-dub fotograma a fotograma, ding-dong 880/
+  1174, silencio en Tienda y re-toma al volver · qa_version 31/31
+  (:3000/:81 byte-exacto) · sello fase 236 (golden b19ec82af3f390d7 ·
+  2,831,875 B).

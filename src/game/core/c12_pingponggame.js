@@ -6565,8 +6565,20 @@ export class PingPongGame {
       this._uiCv[SH.base + 'shop'] = im;   // caché estándar (_uiVivaTex)
       try { if (this.menuOpen) this.drawMenu(); } catch (eSH) { /* */ }
     };
-    im.onerror = () => { this._shopImgs.fallo = true; };
-    im.src = SH.base + 'shop.png';
+    im.onerror = () => {
+      // fase 235 · «un arte para la versión en inglés de la tienda» (dueño):
+      // con idioma EN el PRIMER intento es shop_en.png (arte inglés que el
+      // dueño subirá a assets/ui/UI_Default/Shop/); si no existe, el arte
+      // NEUTRO de siempre sigue en pie — la tienda nunca se queda vacía.
+      if (this._uiLang() === 'en' && !this._shopImgs._enProbado) {
+        this._shopImgs._enProbado = true;
+        im.src = SH.base + 'shop_en.png';
+      } else {
+        this._shopImgs.fallo = true;
+      }
+    };
+    im.src = (this._uiLang() === 'en')
+      ? SH.base + 'shop_en.png' : SH.base + 'shop.png';
     this._shopPromoLis = [];     // nombres promo_*.png cargados (en orden)
     this._shopPromoIdx = 0;
     this._shopCiclo = -1;
@@ -10371,6 +10383,11 @@ export class PingPongGame {
           setLang(arg, this);
           this.rules.message = '';
           this.syncDom();
+          // fase 235 · el ARTE DE LA TIENDA viste el idioma vivo: el cambio
+          // de bandera la desmonta (shop_en.png ↔ shop.png) y el siguiente
+          // drawMenu la recarga con _shopArte() — mismo contrato que las
+          // variantes _en del tema (r161).
+          try { this._shopImgs = null; this._shopArte(); } catch (eSHL) { /* */ }
           // r163 · el blip común de menuClick cubre la selección
         }
         this.drawMenu();
@@ -12388,18 +12405,18 @@ export class PingPongGame {
       c.fillStyle = '#9aa7b4'; c.font = '600 22px Outfit, system-ui, sans-serif';
       c.fillText(s[2], sx + 128, 768);
     });
-    // ── panel SUPERPODERES DE PALA (v3.10.22-AVT4 · fase 223 · T2, dueño:
-    // «el icono que identifica los superpoderes está muy pequeño… se debe
-    // mostrar un carrusel de los diferentes superpoderes disponible por el
-    // jugador, pero podemos mostrarlos todos solo que los que no tiene
-    // desbloqueados aparecen como en caso de los campeonatos con un
-    // candado») — CARRUSEL de TODO el registro PODERES_PALA: los
-    // DESBLOQUEADOS (poderesDesbloqueados(), la BOLA LOCA de serie) en
-    // medallón cian y los CERRADOS con el candado del arte de campeonatos
-    // sobre el icono apagado (mismo lenguaje que las cartas CHMP); ‹ › a
-    // los lados con el mando (3 por página). Icono de cabecera 56 → 80.
+    // ── panel SUPERPODERES DE PALA (fase 223 T2 CARRUSEL → fase 235,
+    // orden nuevo del dueño: «Solo se deben mostrar los superpoderes que
+    // el jugador tiene disponibles (por conseguirlos o comprarlos)») —
+    // el carrusel ya NO enseña el registro entero con candados: FILTRA a
+    // los DISPONIBLES del jugador (poderesDesbloqueados() — la lista
+    // persistente pp_poderes_v1 que visten coronaciones de campeonatos y
+    // las compras de la tienda cuando lleguen; la BOLA LOCA de serie
+    // garantiza al menos uno). Todos en medallón CIAN de libre — fuera
+    // velo y candado de la fase 223 — con ‹ › a los lados (3 por página).
+    // Icono de cabecera 80 (r223).
     const libres = this.poderesDesbloqueados();
-    const pods = PODERES_PALA.slice();
+    const pods = PODERES_PALA.filter((p) => libres.indexOf(p.id) >= 0);
     const porPag = 3;
     const pagsT = Math.max(1, Math.ceil(pods.length / porPag));
     this._podPagMax = pagsT - 1;
@@ -12424,10 +12441,9 @@ export class PingPongGame {
     pods.slice(pag * porPag, pag * porPag + porPag).forEach((p, i) => {
       const cx = RX + 75 + pw * i + pw / 2;
       const cy = 1090;
-      const esLibre = libres.indexOf(p.id) >= 0;
       c.lineWidth = 6;
-      // el borde habla del estado: CIAN libre · GRIS con candado (CHMP)
-      c.strokeStyle = esLibre ? '#35c8ff' : '#5a6b7a';
+      // todos los mostrados son DISPONIBLES del jugador: medallón CIAN
+      c.strokeStyle = '#35c8ff';
       c.fillStyle = 'rgba(16,19,26,0.85)';
       c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.fill();
       c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.stroke();
@@ -12438,27 +12454,7 @@ export class PingPongGame {
         c.fillStyle = '#7dd7ff'; c.font = '700 56px Outfit, system-ui, sans-serif';
         c.textAlign = 'center'; c.fillText('⚡', cx, cy + 20);
       }
-      if (!esLibre) {
-        // CERRADO: velo oscuro sobre el icono + el candado de campeonatos
-        // centrado (el MISMO arte que viaja con las cartas CHMP)
-        c.save();
-        c.beginPath(); c.arc(cx, cy, 89, 0, Math.PI * 2); c.clip();
-        c.fillStyle = 'rgba(3,8,20,0.62)'; c.fillRect(cx - 89, cy - 89, 178, 178);
-        c.restore();
-        if (!this._candadoChmpImg) {
-          const imC = new Image();
-          imC.src = 'assets/ui/Campeonatos/candado.png';
-          this._candadoChmpImg = imC;
-        }
-        const imCan = this._candadoChmpImg;
-        if (imCan.complete && imCan.naturalWidth) {
-          c.drawImage(imCan, cx - 34, cy - 44, 68, 88);
-        } else {
-          c.fillStyle = '#9fc6ff'; c.font = '700 58px Outfit, system-ui, sans-serif';
-          c.textAlign = 'center'; c.fillText('🔒', cx, cy + 20);
-        }
-      }
-      c.fillStyle = esLibre ? '#cfe0ff' : '#7a8a9a';
+      c.fillStyle = '#cfe0ff';
       c.font = '600 22px Outfit, system-ui, sans-serif';
       c.textAlign = 'center';
       // el nombre cabe en SU slot (regla de la casa: nunca cortar a ciegas —

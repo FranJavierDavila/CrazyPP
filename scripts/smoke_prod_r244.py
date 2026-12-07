@@ -9,14 +9,17 @@
 Salida: RESULTADO: N OK · N fallos · capturas en /home/z/my-project/download/
 """
 import asyncio
+import json
 import sys
+from pathlib import Path
 
 from playwright.async_api import async_playwright
 
 BASE = 'https://franjavierdavila.github.io/CrazyPP/game.html'
+VER_ESPERADA = json.loads(Path('/home/z/my-project/CrazyPP/src/game/VERSION.json').read_text(encoding='utf-8'))['version']
 ok_n = [0]
 fail_n = [0]
-CAPTURA = '/home/z/my-project/download/auditoria_r244_boot_produccion.png'
+CAPTURA = '/home/z/my-project/download/smoke_boot_produccion_r244.png'
 
 
 def chk(cond, label):
@@ -53,7 +56,8 @@ async def main():
         chk(vivo, 'el juego ARRANCA en producción (window.__game vivo)')
         version = await page.evaluate("() => String(window.__PP_VERSION || (window.__game && window.__game.VERSION) || window.VERSION || '')")
         chk(bool(version), f'versión expuesta por el juego: {version!r}')
-        chk('-PIN1' in str(version), 'la versión viva es la del Release (…-PIN1)')
+        chk('-HIGI1' in str(version) or str(version) == VER_ESPERADA,
+            f'la versión viva es la del Release ({VER_ESPERADA})')
         await page.wait_for_timeout(8000)   # dejar respirar el arranque (8 s)
         canvas = await page.evaluate("""() => {
           const cs = Array.from(document.querySelectorAll('canvas'));

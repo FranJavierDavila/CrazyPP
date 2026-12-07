@@ -14657,3 +14657,57 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   estado
   limpio; solo deuda de mantenimiento documentada. Sin cambios de
   juego: sin bump, sin deploy (producción YA sirve PIN1 verificado).
+
+## §138 · HIGIENE1 · v3.11.20-HIGI1 · fase 244 · LA DEUDA DE LA AUDITORÍA r244, LIQUIDADA — AVATARES AL CATÁLOGO VIVO (robot), TEST FÓSIL RESUCITADO (36/0), SONDAS RE-PINADAS O ARCHIVADAS, PRESUPUESTO FRESCO · PRODUCCIÓN VERIFICADA (220 OK + SMOKE 10/0)
+
+- PEDIDO DEL DUEÑO: «vamos con fase de higiene» — ejecutar la deuda que
+  §137 documentó tras la auditoría. Toque de fuente viva (c12) → sello
+  nuevo OBLIGATORIO: 3.11.19-PIN1 → 3.11.20-HIGI1 (--fase 244; slot
+  libre: v3.11.19 quedó ocupado por ECON1/ECON2/PIN1).
+- AVATARES AL CATÁLOGO VIVO: el rg de §137 quedó truncado por head -5 —
+  los fallbacks 'pinguino' de c12 eran 11, no 5 (3115/7341/7674/13454/
+  13464/14498/14530/27866/27874/29878/29889). sed 'pinguino'→'robot' en
+  c12 (robot = AVATARES[0], gratis, y el juego YA lo usaba como default
+  en 13456/27874/29878 — ahora el código armoniza entero) + comentario
+  default de c08 (2604) actualizado. El avatarDe de c02 ya saneaba
+  (|| AVATARES[0]) — el cambio elimina los ids muertos del código, no
+  cambia lógica.
+- TEST FÓSIL RESUCITADO: test_perfil_datos.mjs (era r156) actualizado al
+  ARTE DEL DUEÑO r174: 24 bustos (img b0-b23) / 20 marcos (m1-m20),
+  default robot/bronce, checks por img o spec procedural — 36 OK · 0
+  fallos (antes 30 OK · 6 FALLOS por catálogo muerto).
+- SONDAS: re-pin quirúrgico (solo en asertos ==, notas históricas
+  intactas) de las 5 vivas a 3.11.20-HIGI1 (sync/salir/setf/crear/mapa)
+  y ARCHIVO de las 3 fósiles a scripts/archivo/ (mus1 9 fallos · mus2 1
+  · voz 10 — todas por DRIFT DEL MUNDO: la placa ya no está donde MUS1
+  la fijó (hall rediseñado en TIENDA2/r240), el arte cambió en ICO1/
+  r233, la voz la re-hizo SYNC1/r232; errores:0 en las tres = sin
+  excepciones, solo expectativas de un mundo que ya no existe. El mundo
+  vivo lo cubre probe_sync 33/33). Veredicto de ejecución: sync 33/33 ·
+  salir PASS · setf 25/25 · crear PASS · mapa 32 PASS.
+- PRESUPUESTO: qa_rendimiento --update tras el bump (lección: la baseline
+  debe refrescarse EN el bump, no una fase después) → verificación
+  16/16 (game.html 2,945,044 B contra su propia línea base; boot vivo
+  2,624 ms medido al sellar).
+- BATERÍA DEL SELLO: qa_version 29/0 (golden nuevo 65d5fc539d27af2a… ·
+  2,945,044 B · byte-exacto) · audit_r244 20 OK · 0 avisos · 0 fallos
+  (los 8 pins viejos dejaron de ser deuda) · motor: economía 43/0 ·
+  física 12/0 · c05 17/0 · ITTF 8/0 · red 60/0 · REST+PAD 97/0 ·
+  perfil_datos 36/0 · NETAAA 62/0 · MOD90 43+2 presupuestados · QA
+  dirigida: r243_pin 46/0 · r243_vis 3/0 · r241 28/0 · r118 29/0 (el
+  cambio de avatar pasa por toques reales de las páginas de perfiles).
+- DEPLOY (después del COMMIT del sello b9a50147 — el sitio se ensambla
+  desde git archive HEAD): 4 ZIPs v31120-higi1 (COMPLETO 271,4 MB ·
+  ligera 134,1 MB · CLOUDFLARE 271,4 MB · SOLO-relay) · sitio 901
+  ficheros · 283,8 MB · smoke de deploy 221 peticiones · 0 fallos · 0
+  pageerrors · refs/heads/pages → c71fa6cf3 · Release v3.11.20-HIGI1
+  (4 assets) · backup main→proyecto ✓ · verify_pages_live
+  3.11.20-HIGI1: 220 OK · 0 fallos · 0 pageerrors AL INTENTO 1 · smoke
+  de producción 10/0 (boot vivo, SW activo, 0 pageerrors; único 404 el
+  shop_en.png diseñado — arte pendiente del dueño). Captura:
+  download/smoke_boot_produccion_r244.png.
+- DEUDA RESTANTE (solo una): el arte shop_en.png sigue pendiente de
+  entrega del dueño (con degradación elegante por diseño). Las fases
+  241-243 (ECON1/ECON2/PIN1) siguen descritas en sus commits
+  (c680b5a5/e1adef36/2351cefe) — esta §138 sirve de índice; no se
+  renumera el worklog publicado.

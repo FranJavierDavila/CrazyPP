@@ -14894,3 +14894,85 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   diseñado; el 405 del relay del ranking, informativo).
 - DEUDA RESTANTE (la de siempre): el arte shop_en.png sigue pendiente de
   entrega del dueño (con degradación elegante por diseño).
+
+## §141 · TIENDA3 · v3.11.23-TIENDA3 · fase 247 · EL MARCO DE MI PERFIL YA NO LO PISA EL RANGO + EL BOTÓN DE LA TIENDA SE HACE MODESTO (shop.png 591×512 ALINEADO CON EL TOP DE LA CARTELA, PROMO ENCIMA CON SU MOVIMIENTO Y RESPLANDOR) · PRODUCCIÓN VERIFICADA (220 OK + SMOKE 10/0)
+
+- ENTRADA: dos ajustes del dueño sobre el ENTRA1 recién publicado
+  («Un par de ajustes, en Mi perfil, tanto el avatar como el marco deben
+  estar un poco más arriba para evitar que se pise por el botón.
+  Actualizamos el botón de la tienda por algo más modesto, shop.png
+  alineado con la cartela por su parte superior y encima el icono de
+  promo tal como lo tenemos ahora con su movimiento y resplandor. En la
+  captura adjunta lo indico») — captura con el puesto con toldo TACHADO
+  en rojo y el carrito nuevo señalado con círculo y flecha verdes.
+- MI PERFIL · EL MARCO FUERA DEL ALCANCE DEL RANGO: la subida r246 dejó
+  herida — avatar -50 px pero rango -180 px → el arco inferior del marco
+  (r 260 · pie 770) quedaba 100 px DENTRO del panel del rango (top 670;
+  captura r247_perfil_C «antes» lo muestra). FIX a dos manos: el bloque
+  del avatar SUBE 80 (centro 510→430 · top 170, despejada la banda de
+  título que acaba en y 156 — el subrayado empieza en x 1427 y el apex
+  del marco vive en x≈1308, sin cruce) y el rango CEDE 40 (670→710) para
+  que el pie del marco (690) quede 20 px por encima del panel. Los tres
+  botones acompañan al rango con su ritmo INTACTO (editar 902 · economía
+  1038 · perfiles 1160; huecos 32/18/14) y el pie de PERFILES queda en
+  1268 sobre el lienzo de 1400 (aire 132 px — pacto ENTRA1 de no cortes
+  se conserva). Internos del rango desplazados en bloque (medallón 790 ·
+  ★ 810 · textos 762/812/848) y los glifos ✎/◎/⇄ con sus botones
+  (961/1098/1220).
+- TIENDA3 · SHOP MODESTA ALINEADA AL TOP DE LA CARTELA: el arte del dueño
+  shop.png 591×512 (carrito azul con luz) SUSTITUYE al puesto con toldo
+  768×1024 (su X roja en la captura) — mismo contrato de nombre
+  (_shopArte ES/en + fallback neutro intacto, la deuda shop_en.png
+  sigue con su degradación elegante). GEOMETRÍA nueva en SHOP: 430×372
+  UNIFORME (aspecto 591:512 intacto, distorsión 0,17 %) centrado en la
+  rodaja L con borde superior en y 130. La alineación con la cartela es
+  VISUAL y queda MEDIDA (script nuevo mide_shop_r247.py, sesión fake-VR):
+  el tablero C es full-bleed (top en y≈4 del lienzo · +0,795 m) y la
+  rodaja L sólo alcanza +0,60 m — alinear por altura física es
+  IMPOSIBLE dentro de L, así que se calibra por proyección con el puesto
+  viejo (canvas 200→140 px de página · icono 236→163 · pendiente 0,64
+  px/px): y 130 proyecta el top del carrito en la MISMA banda alta que el
+  borde superior de la cartela central (como el círculo verde de la
+  captura del dueño). La promo (megáfono) deja las ventCx/ventCy del arte
+  jubilado y pasa a FRACCIONES del rect de la shop (ventFx 0,5 · ventFy
+  0,42 — sobre el centro del carrito) para no volver a depender del
+  tamaño del arte; CONSERVA flotación (~4,5 s), latido lub-dub (1700 ms),
+  halo dorado de 10 s y crossfade de rotación — «tal como lo tenemos
+  ahora con su movimiento y resplandor», intacto. promoW 330→260 (el
+  halo ×1,30 sigue dentro del arte y de la rodaja). El hit page:tienda y
+  el hover dorado viajan con el rect nuevo.
+- SONDA/CAPTURAS: captura_r247.py (canvas de MI PERFIL y Main 2D, captura
+  SÍNCRONA — lección: la máquina de estados re-navega entre el draw y
+  una captura async) · captura_shop_r247.py (Main en VR fake, heredera de
+  la panorámica r234) · mide_shop_r247.py (barrido de píxeles del borde
+  del tablero y del icono + cálculo del SH.y de alineación).
+- QA: capturas antes/después revisadas (r247_perfil_C: marco libre con
+  20 px sobre el rango; r247_shop_panoramica: carrito en la banda alta,
+  vestíbulo limpio tras jubilar el puesto) · probe_entra_r246 29/0 (B
+  re-valida los 4 rects de MI PERFIL con el pie 1268 — asertos dinámicos,
+  sin valores cocidos) · qa_r243_pin 46/0 · qa_r241 28/0 · r118 29/0 ·
+  probe_inv_r245 21/0 · sondas vivas re-pinadas a 3.11.23-TIENDA3 (sed de
+  los 5): sync 33/33 · salir PASS · setf 25/25 · crear PASS · mapa 32/32.
+- SELLADO: bump_version 3.11.22-ENTRA1 → 3.11.23-TIENDA3 (--fase 247) ·
+  sellos: c00 const VERSION + 03_body verBadge + hub /descargas (6×
+  versión + 3×v31123-tienda3) + sw.js CACHE 'crazypp-v3.11.23-TIENDA3' ·
+  golden nuevo fdff1fbab95e4cc3… (2,958,696 B · contra-verificación
+  BYTE-EXACTO) · qa_version 31/0 · audit_r244 20 OK · 0 avisos · 0
+  fallos · presupuesto refrescado EN el bump (--update → presupuesto.json
+  2026-12-07).
+- DEPLOY (después del COMMIT del sello b67b2667 — el sitio se ensambla
+  desde git archive HEAD): incidente de disco (rootfs al 100 % con los
+  ZIPs de higi1/inv1/entra1 en download/ y descargas/) resuelto
+  liberando 4,5 GB — los ZIPs viejos son reemplazables, el árbol vive en
+  git · 4 ZIPs v31123-tienda3 (COMPLETO 270,7 MB · ligera 133,4 MB ·
+  CLOUDFLARE 270,7 MB · SOLO-relay) · sitio 901 ficheros · 283,1 MB ·
+  smoke de deploy bajo prefijo /CrazyPP/ 221 peticiones · 0 fallos · 0
+  pageerrors · refs/heads/pages → 89df7147d · Release v3.11.23-TIENDA3
+  (4 assets) · backup main→proyecto ✓ · GIT_TOKEN inyectado al entorno
+  DESDE el remote de .git/config en línea de comando (nunca impreso ni
+  escrito a fichero) · verify_pages_live 3.11.23-TIENDA3: 220 OK · 0
+  fallos · 0 pageerrors AL INTENTO 1 · smoke de producción 10/0 (boot
+  vivo, SW activo, 0 pageerrors; único 404 del sitio el shop_en.png
+  diseñado; el 405 del relay del ranking, informativo).
+- DEUDA RESTANTE (la de siempre): el arte shop_en.png sigue pendiente de
+  entrega del dueño (con degradación elegante por diseño).

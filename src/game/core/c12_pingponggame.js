@@ -6686,22 +6686,30 @@ export class PingPongGame {
    *    (pintor exclusivo de la página main) y _shopTick apaga las mallas.
    *  ===================================================================== */
   static SHOP = {
-    // arte del dueño (shop.png 768×1024 · promo_*.png recortados con alfa)
+    // arte del dueño (r247 · shop.png 591×512 · promo_*.png recortados con alfa)
     base: 'assets/ui/UI_Default/Shop/',
-    // GEOMETRÍA sobre la panela L (rodaja 948×1400 del lienzo 3696×1400):
-    // cartela 750×1000 centrada en la rodaja (99..849 · 200..1200) — el
-    // arte entra ×0.9766 UNIFORME (aspecto nativo 768×1024 intacto).
-    x: 99, y: 200, w: 750, h: 1000,
-    // CENTRO de la ventana de presentación — MEDIDO sobre shop.png 768×1024
-    // (SHOP2 · barrido de píxeles neutros brillantes con mediana por filas
-    // y columnas: interior claro x 194..577 · y 355..786 · centro 386,570).
-    // La medida antigua 260/370 apuntaba AL TEJADILLO: el icono nacía arriba-
-    // izquierda tapando la marquesina (captura 2 del dueño) — su círculo
-    // verde de la captura 1 manda: la promo vive CENTRADA en la ventana.
-    ventCx: 386, ventCy: 570,
-    promoW: 330,      // ancho del icono en px de LIENZO (~88 % de la ventana
-                      // 374 px — proporción de la captura del dueño; antes
-                      // 452 se salía de la ventana por encima del marco)
+    // r247 · TIENDA3 · ARTE MODESTO (dueño: «Actualizamos el botón de la
+    // tienda por algo más modesto, shop.png alineado con la cartela por su
+    // parte superior y encima el icono de promo tal como lo tenemos ahora
+    // con su movimiento y resplandor»): el puesto con toldo (768×1024) se
+    // jubila — el nuevo carrito 591×512 entra UNIFORME (aspecto intacto)
+    // a 430×372 CENTRADO en la rodaja L y con su borde SUPERIOR en y 130:
+    // la alineación con el borde superior de la cartela es VISUAL (medida
+    // mide_shop_r247.py): el tablero C es full-bleed (top +0,795 m) y la
+    // rodaja L sólo llega a +0,60 m — la línea del top de la cartela en
+    // proyección cae en y≈130 del lienzo L (calibrado con el puesto viejo:
+    // canvas 200→140 px de página · icono 236→163; pendiente 0,64 px/px),
+    // así el carrito nace en la MISMA banda alta que la cartela central,
+    // como el círculo verde de la captura del dueño.
+    x: 274, y: 130, w: 430, h: 372,
+    // CENTRO de la promo sobre el icono — FRACCIONES del rect de la shop
+    // (antes ventCx/ventCy en píxeles nativos del arte jubilado 768×1024):
+    // centrada en X y elevada al 42 % del alto — sobre el centro del
+    // carrito, el sitio del círculo verde de la captura del dueño.
+    ventFx: 0.5, ventFy: 0.42,
+    promoW: 260,      // ancho del icono de promo en px de LIENZO (~60 % de
+                      // la shop de 430 — proporción modesta; el halo ×1.30
+                      // sigue dentro del arte y de la rodaja de 948)
     flot: 10,         // px de flotación (vaivén suave ~4,5 s)
     cicloMs: 10000,   // destello del halo + rotación de promos (dueño: 10 s)
     latMs: 1700,      // SHOP2 · ciclo del LATIDO (lub-dub + pausa — dueño:
@@ -6916,8 +6924,10 @@ export class PingPongGame {
       ? this._shopPromoLis : null;
     if (!promos) return;   // sin alertas cargadas aún (llegan async)
     const t = ahora / 1000;
-    const cx = SH.x + (SH.ventCx / 768) * SH.w;   // centro de la ventana
-    const cy = SH.y + (SH.ventCy / 1024) * SH.h;
+    // r247 · TIENDA3 · centro de la promo por FRACCIONES del rect de la
+    // shop (ventFx/ventFy) — independiente del tamaño del arte del dueño.
+    const cx = SH.x + SH.w * SH.ventFx;   // centro de la promo sobre la shop
+    const cy = SH.y + SH.h * SH.ventFy;
     const fy = Math.sin(t * 1.4) * SH.flot;       // flotación (~4,5 s)
     const rz = Math.sin(t * 1.15 + 0.4) * 0.02;   // cabeceo mínimo
     // SHOP2 · LATIDO («escalado secuencial… como un latido» — dueño):
@@ -13635,41 +13645,50 @@ export class PingPongGame {
     // de 1400 (c02 · CONFIG_MENUS.lienzo.alto) — se cortaba por abajo.
     // avatar 560→510 · rango 850→670 · editar 1060→862 · economía
     // 1196→998 · perfiles 1318→1120: el conjunto entero cabe (pie 1228).
-    this._avatarDibuja(c, x0 + 280, 510,
+    // r247 · TIENDA3 · EL MARCO YA NO LO PISA EL RANGO (dueño: «en Mi
+    // perfil, tanto el avatar como el marco deben estar un poco más arriba
+    // para evitar que se pise por el botón»): el arco inferior del marco
+    // (r 260 · pie 770) quedaba 100 px DENTRO del panel del rango (top
+    // 670). El bloque sube 80 (centro 510→430: top 170, despejada la banda
+    // de título que acaba en y 156) y el rango CEDE 40 (670→710) para que
+    // el pie del marco (690) quede 20 px por encima; los tres botones
+    // acompañan al rango con su ritmo INTACTO (32/18/14) y el pie de
+    // PERFILES queda en 1268 sobre el lienzo de 1400 (aire 132 px).
+    this._avatarDibuja(c, x0 + 280, 430,
       sbRadioAvatarEnMarco(pf.marco, 260), pf.avatar);
-    this._marcoDibuja(c, x0 + 280, 510, 260, pf.marco);
+    this._marcoDibuja(c, x0 + 280, 430, 260, pf.marco);
     // ── rango (el panel entero abre el ranking mundial)
-    btn('wrl:open', x0, 670, 560, 160, '', false, undefined, undefined, 20);
+    btn('wrl:open', x0, 710, 560, 160, '', false, undefined, undefined, 20);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     c.fillStyle = rg.col; c.beginPath();
-    c.arc(x0 + 110, 750, 70, 0, Math.PI * 2); c.fill();
+    c.arc(x0 + 110, 790, 70, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#ffffff'; c.beginPath();
-    c.arc(x0 + 110, 750, 50, 0, Math.PI * 2); c.fill();
+    c.arc(x0 + 110, 790, 50, 0, Math.PI * 2); c.fill();
     c.fillStyle = rg.col; c.font = '800 58px Outfit, system-ui, sans-serif';
-    c.textAlign = 'center'; c.fillText('★', x0 + 110, 770);
+    c.textAlign = 'center'; c.fillText('★', x0 + 110, 810);
     c.textAlign = 'left';
     c.fillStyle = '#9aa7b4'; c.font = '600 26px Outfit, system-ui, sans-serif';
-    c.fillText(T('perfil_rango'), x0 + 205, 722);
+    c.fillText(T('perfil_rango'), x0 + 205, 762);
     c.fillStyle = '#ffd257'; c.font = '800 46px Outfit, system-ui, sans-serif';
-    c.fillText(__ppLang === 'en' ? rg.en : rg.es, x0 + 205, 772);
+    c.fillText(__ppLang === 'en' ? rg.en : rg.es, x0 + 205, 812);
     c.fillStyle = '#6b7a8a'; c.font = '600 20px Outfit, system-ui, sans-serif';
-    c.fillText('ELO ' + Math.round(d.elo || 1000), x0 + 205, 808);
+    c.fillText('ELO ' + Math.round(d.elo || 1000), x0 + 205, 848);
     // ── editar perfil (lápiz + texto) abajo-izquierda
-    btn('page:perfil_edit', x0 + 30, 862, 500, 118,
+    btn('page:perfil_edit', x0 + 30, 902, 500, 118,
       T('perfil_editar'), false, undefined, undefined, 32);
     c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
-    c.fillText('✎', x0 + 68, 921);
+    c.fillText('✎', x0 + 68, 961);
     // ── r241 · ECON1 · ECONOMÍA y PERFILES: páginas propias (el dueño
     // pidió «un sitio donde ver la economía» y perfiles múltiples en el
     // mismo dispositivo). Bajo EDITAR, mismo estilo de botón.
-    btn('page:eco', x0 + 30, 998, 500, 108,
+    btn('page:eco', x0 + 30, 1038, 500, 108,
       T('eco_t'), false, undefined, undefined, 30);
     c.fillStyle = '#f5c842'; c.font = '700 30px Outfit, system-ui, sans-serif';
-    c.fillText('◎', x0 + 68, 1058);
-    btn('page:perfiles', x0 + 30, 1120, 500, 108,
+    c.fillText('◎', x0 + 68, 1098);
+    btn('page:perfiles', x0 + 30, 1160, 500, 108,
       T('perfiles_t'), false, undefined, undefined, 30);
     c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
-    c.fillText('⇄', x0 + 68, 1180);
+    c.fillText('⇄', x0 + 68, 1220);
     // ── panel 1 · bandera + nombre + monedas (ARTE pila de monedas)
     panel(RX, 280, RW, 140);
     this._banderaDibuja(c, RX + 30, 325, 76, 50, pf.pais);

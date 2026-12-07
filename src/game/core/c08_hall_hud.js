@@ -2601,7 +2601,7 @@ export function sbDibujaAvatar(c, cx, cy, r, avId) {
       tri(c2, [[6, -2], [14, -8], [10, 2]]);   // hocico/llama
       ojo(-4, -14, c2, 2.4); ojo(4, -14, c2, 2.4);
       break;
-    default:   // pinguino
+    default:   // robot (default tras r174; saneado por avatarDe)
       cuerpo(c1); disco(c1, 0, -10, 13);
       disco(c2, 0, -4, 9);              // panza
       ojo(-4, -14, '#ffffff', 2.4); ojo(4, -14, '#ffffff', 2.4);

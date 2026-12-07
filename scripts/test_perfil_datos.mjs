@@ -1,4 +1,6 @@
 // r156 · TEST DE DATOS MI PERFIL (node directo, importa c02 real)
+// r244 · HIGIENE1 · actualizado al catálogo del ARTE DEL DUEÑO r174
+// (24 bustos por img b0-b23 + 20 marcos m1-m20; default robot/bronce).
 // Verifica: escala de rangos sin huecos, curva XP monótona calibrada al
 // mock (L27≈5.000), catálogos únicos con costes/locks válidos y helpers
 // de saneado. Ejecutar: node scripts/test_perfil_datos.mjs
@@ -50,18 +52,18 @@ const lockOk = (l) => l == null ||
 const costOk = (c) => c == null || (Number.isInteger(c) && c > 0);
 CHK(new Set(PAISES.map((p) => p.id)).size === PAISES.length && PAISES.length >= 60,
   `países únicos=${PAISES.length}`);
-CHK(new Set(AVATARES.map((a) => a.id)).size === AVATARES.length && AVATARES.length === 20,
-  `avatares únicos=20 (${AVATARES.length})`);
-CHK(new Set(MARCOS.map((m) => m.id)).size === MARCOS.length && MARCOS.length === 10,
-  `marcos únicos=10 (${MARCOS.length})`);
+CHK(new Set(AVATARES.map((a) => a.id)).size === AVATARES.length && AVATARES.length === 24,
+  `avatares únicos=24 (${AVATARES.length})`);
+CHK(new Set(MARCOS.map((m) => m.id)).size === MARCOS.length && MARCOS.length === 20,
+  `marcos únicos=20 (${MARCOS.length})`);
 CHK(PAISES.every((p) => /^[A-Z]{2}$/.test(p.id) && p.es && p.en && p.f && Array.isArray(p.f.c) && p.f.c.length),
   'países: ISO-2 + nombres es/en + spec de bandera');
-CHK(AVATARES.every((a) => costOk(a.coste) && lockOk(a.lock) && a.f && a.f.tipo),
-  'avatares: coste/lock válidos');
-CHK(MARCOS.every((m) => costOk(m.coste) && lockOk(m.lock) && m.col && m.esp > 0),
-  'marcos: coste/lock válidos');
-CHK(AVATARES[0].id === 'pinguino' && AVATARES[0].coste == null && AVATARES[0].lock == null,
-  'avatar por defecto SIEMPRE existe (pinguino, gratis)');
+CHK(AVATARES.every((a) => costOk(a.coste) && lockOk(a.lock) && (a.img || (a.f && a.f.tipo))),
+  'avatares: coste/lock válidos (arte r174 por img o busto procedural)');
+CHK(MARCOS.every((m) => costOk(m.coste) && lockOk(m.lock) && m.esp > 0 && (m.img || m.col)),
+  'marcos: coste/lock válidos (arte r174 por img o anillo procedural)');
+CHK(AVATARES[0].id === 'robot' && AVATARES[0].coste == null && AVATARES[0].lock == null,
+  'avatar por defecto SIEMPRE existe (robot, gratis)');
 CHK(MARCOS[0].id === 'bronce' && MARCOS[0].coste == null && MARCOS[0].lock == null,
   'marco por defecto SIEMPRE existe (bronce, gratis)');
 // algún desbloqueo por logro y por ELO (petición del dueño: mezcla)
@@ -71,7 +73,8 @@ CHK(AVATARES.some((a) => a.lock && a.lock.indexOf('logro:') === 0) &&
 
 // 5 · Helpers de fallback: id inválido → default, jamás undefined
 CHK(paisDe('ZZ') === null && paisDe('ES').id === 'ES', 'paisDe sanea');
-CHK(avatarDe('hack').id === 'pinguino' && avatarDe('gato').id === 'gato', 'avatarDe sanea');
+CHK(avatarDe('hack').id === 'robot' && avatarDe('robot').id === 'robot' && avatarDe('sol').id === 'sol',
+  'avatarDe sanea al default (robot) y respeta ids vivos');
 CHK(marcoDe('x').id === 'bronce' && marcoDe('neon').id === 'neon', 'marcoDe sanea');
 
 // 6 · Tablas de economía: números del PLAN (verificados con Python)
@@ -80,5 +83,5 @@ CHK(MONEDAS_ACCION.iaV === 25 && MONEDAS_ACCION.iaD === 8 && MONEDAS_ACCION.p2pV
 CHK(XP_ACCION.partidoV === 40 && XP_ACCION.p2pV === 60 && XP_ACCION.champTitulo === 250,
   'XP por acción del PLAN');
 
-console.log(`\nDATOS MI PERFIL r156: ${ok} OK · ${fails.length} FALLOS`);
+console.log(`\nDATOS MI PERFIL r244 (catálogo arte r174): ${ok} OK · ${fails.length} FALLOS`);
 if (fails.length) { fails.forEach((f) => console.log('  ✗ ' + f)); process.exit(1); }

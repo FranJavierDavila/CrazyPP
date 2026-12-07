@@ -3112,7 +3112,7 @@ export class PingPongGame {
     c.stroke();
     c.restore();
     // MARCO + AVATAR grandes (identificación del dueño) + punto de conexión
-    const avId = f.av || 'pinguino';
+    const avId = f.av || 'robot';
     const mcId = (typeof f.mc === 'string' && f.mc) ? f.mc : 'bronce';
     const rAv = 54;                      // MJ1c · mockup: iconos GRANDES
     const cxAv = x + 76;
@@ -7338,7 +7338,7 @@ export class PingPongGame {
       if (dst.tipo === 'avatar') this._avatarDibuja(c, ix, cyT, ir, def.id);
       else if (dst.tipo === 'marco') {
         this._avatarDibuja(c, ix, cyT,
-          sbRadioAvatarEnMarco(def.id, ir), this._perfil.avatar || 'pinguino');
+          sbRadioAvatarEnMarco(def.id, ir), this._perfil.avatar || 'robot');
         this._marcoDibuja(c, ix, cyT, ir, def.id);
       } else this._bolaMiniDibuja(c, ix, cyT, ir * 0.86, def);
       // placa del PUESTO (1·2·3 — universal, sin idioma): oro con filete
@@ -7671,7 +7671,7 @@ export class PingPongGame {
       if (tipo === 'avatar') this._avatarDibuja(c, ccx, ccy, rBust, it.def.id);
       else if (tipo === 'marco') {
         this._avatarDibuja(c, ccx, ccy,
-          sbRadioAvatarEnMarco(it.def.id, rBust), this._perfil.avatar || 'pinguino');
+          sbRadioAvatarEnMarco(it.def.id, rBust), this._perfil.avatar || 'robot');
         this._marcoDibuja(c, ccx, ccy, rBust, it.def.id);
       } else if (tipo === 'bola') {
         this._bolaMiniDibuja(c, ccx, ccy, 100, it.def);
@@ -13451,7 +13451,7 @@ export class PingPongGame {
       const o = (typeof raw === 'object' && raw) ? raw : {};
       return {
         pais: (typeof o.pais === 'string' && PAISES.find((p) => p.id === o.pais)) ? o.pais : '',
-        avatar: (typeof o.avatar === 'string' && AVATARES.find((a) => a.id === o.avatar)) ? o.avatar : 'pinguino',
+        avatar: (typeof o.avatar === 'string' && AVATARES.find((a) => a.id === o.avatar)) ? o.avatar : 'robot',
         marco: (typeof o.marco === 'string' && MARCOS.find((m) => m.id === o.marco)) ? o.marco : 'bronce',
       };
     } catch { return { pais: '', avatar: 'robot', marco: 'bronce' }; }
@@ -13461,7 +13461,7 @@ export class PingPongGame {
     try {
       localStorage.setItem('pp_perfil_v1', JSON.stringify({
         pais: (PAISES.find((x) => x.id === p.pais) ? p.pais : ''),
-        avatar: (AVATARES.find((x) => x.id === p.avatar) ? p.avatar : 'pinguino'),
+        avatar: (AVATARES.find((x) => x.id === p.avatar) ? p.avatar : 'robot'),
         marco: (MARCOS.find((x) => x.id === p.marco) ? p.marco : 'bronce'),
       }));
     } catch { /* */ }
@@ -14495,7 +14495,7 @@ export class PingPongGame {
       // r156 · MI PERFIL: país/avatar/marco/nivel del dueño (saneados en
       // onPeerHall contra catálogo — patrón sk/hp)
       pv: (this._perfil && PAISES.find((p) => p.id === this._perfil.pais)) ? this._perfil.pais : '',
-      av: (this._perfil && AVATARES.find((a0) => a0.id === this._perfil.avatar)) ? this._perfil.avatar : 'pinguino',
+      av: (this._perfil && AVATARES.find((a0) => a0.id === this._perfil.avatar)) ? this._perfil.avatar : 'robot',
       mc: (this._perfil && MARCOS.find((m0) => m0.id === this._perfil.marco)) ? this._perfil.marco : 'bronce',
       nv: nivelDe((this.stats && this.stats.data.xp) || 0),
       // r168 · MARCADOR: el nombre viaja con la ficha (parámetro
@@ -14527,7 +14527,7 @@ export class PingPongGame {
         // r156 · ficha del rival: país/avatar/marco/nivel (ids contra
         // catálogo, default SIEMPRE válido — el peor caso es otro look)
         pv: (typeof hp.pv === 'string' && P_OK.indexOf(hp.pv) >= 0) ? hp.pv : '',
-        av: (typeof hp.av === 'string' && A2_OK.indexOf(hp.av) >= 0) ? hp.av : 'pinguino',
+        av: (typeof hp.av === 'string' && A2_OK.indexOf(hp.av) >= 0) ? hp.av : 'robot',
         mc: (typeof hp.mc === 'string' && M2_OK.indexOf(hp.mc) >= 0) ? hp.mc : 'bronce',
         nv: Math.max(1, Math.min(99, num(hp.nv) || 1)),
         // r168 · nombre del rival para el marcador (limpio y acotado)
@@ -27863,7 +27863,7 @@ export class PingPongGame {
         : 0,
       pName: ppPlayerName() || T('no_name'),
       pPais: (this._perfil && this._perfil.pais) || '',
-      pAvatar: (this._perfil && this._perfil.avatar) || 'pinguino',
+      pAvatar: (this._perfil && this._perfil.avatar) || 'robot',
       pMarco: (this._perfil && this._perfil.marco) || 'bronce',
       rName: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
         ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
@@ -27871,7 +27871,7 @@ export class PingPongGame {
       rPais: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
         ? ((this._hallPeer && this._hallPeer.pv) || '') : '',
       rAvatar: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.av) || 'pinguino') : 'robot',
+        ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot',
       rMarco: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
         ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce',
       // r79 · v2: calidad de conexión visible (ping + degradación)
@@ -29875,7 +29875,7 @@ export class PingPongGame {
       ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
       : r.opp();
     const rAvatar = (r.oppLabel === 'rival' && online)
-      ? ((this._hallPeer && this._hallPeer.av) || 'pinguino') : 'robot';
+      ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot';
     const rMarco = (r.oppLabel === 'rival' && online)
       ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce';
     const seg = r.matchT0
@@ -29886,7 +29886,7 @@ export class PingPongGame {
       gp: r.gamesPlayer | 0, ga: r.gamesAi | 0,
       esSerie: r.bestOf > 1 && r.mode === 'match',
       pNombre: ppPlayerName() || T('no_name'),
-      pAvatar: (this._perfil && this._perfil.avatar) || 'pinguino',
+      pAvatar: (this._perfil && this._perfil.avatar) || 'robot',
       pMarco: (this._perfil && this._perfil.marco) || 'bronce',
       rNombre, rAvatar, rMarco,
       mon: recomp.mon | 0, xp: recomp.xp | 0,

@@ -1,10 +1,10 @@
 {
-  "version": "3.11.19-PIN1",
-  "fase": 243,
-  "faseNombre": "PIN1 · T3 · PROTECCIÓN DE PERFILES POR PIN + INVITADO (dueño: «una persona que se ponga las gafas puede libremente coger uno de los perfiles para jugar aunque no sea el suyo? ¿hay forma sencilla de que solo el creador del perfil pueda usarlo?»): PIN opt-in de 4 dígitos por perfil en c00 — sha256 síncrono + sal aleatoria por perfil (el PIN NUNCA en claro: pinHash 64hex + pinSalt 32hex en pp_perfiles_v1), API pinTiene/pinPon/pinVerifica/pinCambia/pinQuita/pinQuitaSesion/desbloqueado (Set de sesión: muere con la página/recarga) + resetDispositivo (la única salida de «he olvidado el PIN»: borra TODOS los perfiles y su registro, pp_tele_* sobrevive). UI c12: candado dibujado tras el nombre en la lista, botón PIN en cada fila real (también el ACTIVO gestiona el suyo), página PIN (menuPage 'pin', en sinPlaca) con pad numérico 3×4, 4 círculos del código y 5 modos (desbloquear pfgo / autorizar borrado pfdel / PIN actual → nuevo con QUITAR / nuevo → confirm): 3 intentos fallidos devuelven a la lista SIN acción; el enlace «¿olvidaste el PIN?» arma a dos toques el reset del dispositivo. INVITADO: fila fija siempre en la lista (prefijo invitado: NO persiste — el arranque lo vacía), solo JUGAR, sin PIN/borrado/gestión. Renombrar sigue abierto (etiqueta, no datos). QA: scripts/qa_r243_pin.py (46 checks: motor, hash con sal, sesión, alta con confirmación, 3 intentos, cambiar/quitar, pfdel, invitado sin persistencia, reset armado — todo por TOQUES REALES menuClick por rect) + qa_r243_vis.py (capturas de lista y pad). Balance: el desbloqueo pide el código 1 vez por página y sesión; la recarga de cambiar-perfil limpia el Set.",
+  "version": "3.11.20-HIGI1",
+  "fase": 244,
+  "faseNombre": "HIGIENE1 · deuda de la auditoría r244: los 11 fallbacks de avatar de c12 van al catálogo vivo (robot, AVATARES[0] gratis — 'pinguino' dejó de existir con el arte r174), comentario default de c08 saneado, test_perfil_datos actualizado al arte r174 (24 bustos/20 marcos), re-pin de 8 sondas a la versión viva, baseline de presupuesto refrescada (--update) y recap de las fases 241-243 en el worklog",
   "sdk": "1.6.0",
   "fecha": "2026-12-07",
-  "hub": "v31119-pin1",
+  "hub": "v31120-higi1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2945036,
-  "golden": "ba265cfa930bc9b2eff7da05a34fd89fb8cab79d49a36b976227317b248efe23"
+  "tamano": 2945044,
+  "golden": "65d5fc539d27af2a4511b5f403dfa87b6bdb18b56c50c2c3648bfa4f3ba22612"
 }

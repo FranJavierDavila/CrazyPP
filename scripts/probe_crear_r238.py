@@ -140,7 +140,7 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(1500)
         res['version'] = await pg.evaluate('() => window.__PP_VERSION')
-        afirmar('version_crear1', res['version'] == '3.11.18-CREAR1',
+        afirmar('version_crear1', res['version'] == '3.11.20-HIGI1',
                 res['version'])
 
         # ══ 0 · el ARTE del dueño llegó a la caché de menús ══

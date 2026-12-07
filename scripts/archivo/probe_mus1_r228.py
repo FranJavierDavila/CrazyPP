@@ -1,24 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""MUS2 · fase 230 · sonda del CONMUTADOR DE MÚSICA — PARED DE ATRÁS +
-RAYO SELECTOR DESDE LA PALA (peticiones del dueño sobre la fase 229):
-  · «el icono de silenciar la sala que esté en la pared que tiene el
-    jugador a sus espaldas» → la placa deja la pared izquierda (x −2,97 ·
-    z −4,30) y cuelga de la PARED TRASERA (DIMS.roomBackZ 2,35):
-    x −1,20 · y 2,38 · z 2,28 (7 cm dentro), rotY π (normal −Z, cara al
-    salón), 0,44 m de lado. HIJA DE LA ESCENA, fija SIEMPRE: mover/rotar
-    el casco no la mueve ni un milímetro.
-  · «que aparezca el rayo selector desde la pala cuando enfoque en su
-    dirección» → haz propio por mando (gemelo del láser del menú) que
-    nace en el mando y llega a la placa cuando el rayo la busca
-    (≤0,55 m del centro en el plano de la pared), engorda 1,7× + cursor
-    + tick + háptico al pisarla; NO aparece en el rally normal (rayo a
-    −Z), ni con menú abierto, ni con el panel del fin (nada de dobles
-    haces). El gatillo sigue consumiendo igual (r227 intacto).
-  · interacción intacta: rayo a ~2,9 m (far 12) conmuta, pulse devuelve
-    true; escritorio = pointerdown (cámara girada a la pared); el mute
-    se LIBERA al salir de la partida.
-Salidas: scripts/probe_out/mus2_*.png + resumen PASS/FAIL."""
+"""MUS1 · fase 228 · sonda del CONMUTADOR DE MÚSICA — PLACA FIJA DEL SALÓN
+(corrección del dueño sobre la fase 227):
+  · «por error está vinculado al movimiento del casco y es erróneo» → la
+    placa YA NO es hija de la cámara: cuelga del MUNDO, hija de la escena.
+  · «debe estar en una esquina superior izquierda del escenario del hall
+    fijo siempre» → pared izquierda (x −3,05) hacia el frente (z −4,30),
+    centro a 2,38 m (sobre la banda ámbar, bajo el techo 2,85), normal +X
+    (rotY ½π) y 0,44 m de lado. FIJA: mover/rotar el casco NO la mueve NI
+    la gira un milímetro.
+  · desde el spawn (0, 1,6, 0 mirando a −Z) se ve arriba a la izquierda
+    (proyección al cuadrante superior-izquierdo del lienzo).
+  · interacción intacta: rayo del mando a ~5,3 m (far 12) conmuta, pulse
+    devuelve true y consume el clic; escritorio = pointerdown con radio
+    angular REAL (½·escala); el mute se LIBERA al salir de la partida.
+Salidas: scripts/probe_out/mus1_*.png + resumen PASS/FAIL."""
 import asyncio
 import functools
 import http.server
@@ -29,8 +25,8 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 SAL = RAIZ / 'scripts' / 'probe_out'
 SAL.mkdir(exist_ok=True)
-PUERTO = 3132
-POS = (-1.20, 2.38, 2.28)      # pared trasera (roomBackZ 2,35 − 0,07)
+PUERTO = 3131
+POS = (-2.97, 2.38, -4.30)
 
 
 def sirve():
@@ -76,10 +72,10 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(2000)
         res['version'] = await pg.evaluate('() => window.__PP_VERSION')
-        afirmar('version_mus2', res['version'] == '3.11.6-MUS2',
+        afirmar('version_mus1', res['version'] == '3.11.20-HIGI1',
                 res['version'])
 
-        # ══ 1 · HIJA DEL MUNDO (nunca de la cámara) + pose en la trasera ══
+        # ══ 1 · HIJA DEL MUNDO (nunca de la cámara) + pose fija ══
         r0 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           const m = g._musPartida && g._musPartida.mesh;
@@ -98,16 +94,16 @@ async def main():
         }""")
         afirmar('hija_del_mundo', r0 and r0['padreEscena'] and
                 not r0['padreCam'], str(r0))
-        afirmar('pose_pared_trasera', r0 and
+        afirmar('pose_fija', r0 and
                 abs(r0['x'] - POS[0]) < 0.01 and
                 abs(r0['y'] - POS[1]) < 0.01 and
                 abs(r0['z'] - POS[2]) < 0.01 and
                 abs(r0['escala'] - 0.44) < 0.005 and
-                abs(r0['rotY'] - 3.1416) < 0.01, str(r0))
+                abs(r0['rotY'] - 1.5708) < 0.01, str(r0))
         afirmar('depth_test_normal', r0 and r0['depthTest'] is True and
                 r0['renderOrder'] == 0, str(r0))
 
-        # ══ 2 · PARTIDA VIVA: visible · DETRÁS del jugador · mitad izq. ══
+        # ══ 2 · PARTIDA VIVA: visible + cuadrante superior-izquierdo ══
         await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           window.__pp2DPlay = true;
@@ -119,6 +115,8 @@ async def main():
           g.resetToss();
         }""")
         await pg.wait_for_timeout(800)
+        # pose de spawn + proyección EN EL MISMO tick (el bucle vivo no
+        # re-posiciona la cámara entre medias — medida determinista)
         r1 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           const V3 = g.camera.position.constructor;
@@ -130,26 +128,20 @@ async def main():
           const m = g._musPartida.mesh;
           m.updateMatrixWorld(true);
           const w = new V3().setFromMatrixPosition(m.matrixWorld);
-          // cara de la placa mirando al salón: normal −Z (rotY π)
+          const v = w.clone().project(g.camera);
           return {
             vis: m.visible,
-            detras: w.z > g.camera.position.z,   // pared a las espaldas
-            mitadIzq: w.x < 0,                   // continuidad «izquierda»
-            alto: w.y > 2.0 && w.y < 2.85,
+            sx: v.x * 0.5 + 0.5, sy: -v.y * 0.5 + 0.5,
             dist: +w.distanceTo(new V3(0, 1.6, 0)).toFixed(2),
-            hazN: g._musPartida.haz ? g._musPartida.haz.length : 0,
-            puntoN: g._musPartida.punto ? g._musPartida.punto.length : 0,
           };
         }""")
-        afirmar('visible_en_partida', r1['vis'] is True, str(r1['vis']))
-        afirmar('pared_trasera_detras', r1['detras'] is True, str(r1))
-        afirmar('mitad_izquierda_alta', r1['mitadIzq'] and r1['alto'],
+        vis = r1['vis']
+        afirmar('visible_en_partida', vis is True, str(vis))
+        afirmar('esquina_sup_izq', r1['sx'] < 0.45 and r1['sy'] < 0.45,
                 str(r1))
-        afirmar('distancia_spawn', 2.2 < r1['dist'] < 3.2, str(r1['dist']))
-        afirmar('haz_y_cursor_por_mando', r1['hazN'] == 2 and
-                r1['puntoN'] == 2, str(r1))
+        afirmar('distancia_spawn', 4.8 < r1['dist'] < 5.8, str(r1['dist']))
 
-        # ══ 3 · EL CASCO SE MUEVE — la placa NO (fija siempre) ══
+        # ══ 3 · EL BUG DEL DUEÑO: el casco SE MUEVE — la placa NO ══
         prev = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           const m = g._musPartida.mesh;
@@ -175,7 +167,11 @@ async def main():
         fija = all(abs(a - b_) < 0.002 for a, b_ in zip(prev, post))
         afirmar('fija_al_mover_casco', fija, f'{prev} → {post}')
 
-        # ══ 4 · RAYO VR: apunta a la placa → conmuta (gatillo intacto) ══
+        # ══ 4 · RAYO VR desde la mano: apunta → conmuta; falla → no ══
+        # OJO r228: los targetRay de three.js tienen matrixAutoUpdate =
+        # false (su pose la escribe XR en .matrix cada frame) — la pose se
+        # compone EN .matrix, no en position/quaternion.
+        # pose de spawn restaurada para el tramo (determinismo)
         await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           g.rig.position.set(0, 0, 0);
@@ -184,11 +180,12 @@ async def main():
         }""")
         rayo = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
-          const V3 = g.camera.position.constructor;
-          const QQ = g.rig.quaternion.constructor;
+          const V3 = g.camera.position.constructor;   // THREE.Vector3 vivo
+          const M4 = g.rig.matrix.constructor;        // THREE.Matrix4 vivo
+          const QQ = g.rig.quaternion.constructor;    // THREE.Quaternion
           const ray = g.rays[0];
           const pos = new V3(0.35, 1.0, 0.30);
-          const dir = new V3(-1.20, 2.38, 2.28).sub(pos).normalize();
+          const dir = new V3(-2.97, 2.38, -4.30).sub(pos).normalize();
           const quat = new QQ().setFromUnitVectors(new V3(0, 0, -1), dir);
           ray.matrix.compose(pos, quat, new V3(1, 1, 1));
           ray.matrixWorld.copy(ray.matrix);   // padre (rig) en identidad
@@ -202,14 +199,15 @@ async def main():
                            g._musPartida.texOff,
                    msg: String(g.rules.message || '') };
         }""")
-        afirmar('rayo_acierta_trasera', rayo['hit'] and rayo['pulsa'],
+        afirmar('rayo_lejano_acierta', rayo['hit'] and rayo['pulsa'],
                 str(rayo))
-        afirmar('far_cubre_distancia', rayo['far'] is not None and
-                rayo['far'] >= 3.5, str(rayo['far']))
+        afirmar('far_cubre_pared', rayo['far'] is not None and
+                rayo['far'] >= 5.5, str(rayo['far']))
         afirmar('mute_activado', rayo['mute'] is True, str(rayo['mute']))
         afirmar('arte_mute', rayo['texOff'] is True, str(rayo['texOff']))
         afirmar('mensaje_es', 'partida' in rayo['msg'].lower(),
                 rayo['msg'])
+        # segundo pulse → vuelve al estado previo
         rayo2 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           const ok = g._musPartidaPulsa(0);
@@ -217,6 +215,7 @@ async def main():
         }""")
         afirmar('segundo_pulse_apaga', rayo2['ok'] and
                 rayo2['mute'] is False, str(rayo2))
+        # rayo a otro lado NO consume
         fallo = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           const V3 = g.camera.position.constructor;
@@ -230,116 +229,14 @@ async def main():
         }""")
         afirmar('rayo_fuera_no_conmuta', fallo is False, str(fallo))
 
-        # ══ 5 · EL HAZ DEL APUNTADO (r230) ══
-        # 5a · rayo hacia la placa → tick → haz NACE en el mando y LLEGA,
-        #     engorda 1,7× y cursor visible (exacto).
-        hazA = await pg.evaluate("""() => {
-          const g = window.__PP_GAME;
-          const V3 = g.camera.position.constructor;
-          const QQ = g.rig.quaternion.constructor;
-          const ray = g.rays[0];
-          const pos = new V3(0.35, 1.0, 0.30);
-          const dir = new V3(-1.20, 2.38, 2.28).sub(pos).normalize();
-          const quat = new QQ().setFromUnitVectors(new V3(0, 0, -1), dir);
-          ray.matrix.compose(pos, quat, new V3(1, 1, 1));
-          ray.matrixWorld.copy(ray.matrix);
-          ray.updateMatrixWorld(true);
-          g._musPartidaTick();
-          const mp = g._musPartida;
-          const haz = mp.haz[0];
-          return { vis: haz.visible,
-                   grosor: +haz.scale.x.toFixed(2),
-                   largo: +haz.scale.z.toFixed(2),
-                   nace: haz.position.distanceTo(pos) < 0.01,
-                   cursor: mp.punto[0].visible,
-                   foco: mp.foco[0],
-                   enPlaca: Math.abs(haz.position.x + haz.scale.z *
-                     (dir.x) * -1 - 0) === 0 };
-        }""")
-        afirmar('haz_nace_al_buscar', hazA['vis'] and hazA['nace'] and
-                hazA['largo'] > 2.5, str(hazA))
-        afirmar('haz_engorda_exacto', hazA['grosor'] == 1.7 and
-                hazA['cursor'] and hazA['foco'], str(hazA))
-        # 5b · rayo CERCA (0,40 m al lado del centro) → haz acompaña sin
-        #     engordar, cursor fuera.
-        hazB = await pg.evaluate("""() => {
-          const g = window.__PP_GAME;
-          const V3 = g.camera.position.constructor;
-          const QQ = g.rig.quaternion.constructor;
-          const ray = g.rays[0];
-          const pos = new V3(0.35, 1.0, 0.30);
-          const obj = new V3(-1.20 + 0.40, 2.38, 2.28);
-          const dir = obj.sub(pos).normalize();
-          const quat = new QQ().setFromUnitVectors(new V3(0, 0, -1), dir);
-          ray.matrix.compose(pos, quat, new V3(1, 1, 1));
-          ray.matrixWorld.copy(ray.matrix);
-          ray.updateMatrixWorld(true);
-          g._musPartidaTick();
-          const mp = g._musPartida;
-          return { vis: mp.haz[0].visible,
-                   grosor: +mp.haz[0].scale.x.toFixed(2),
-                   cursor: mp.punto[0].visible,
-                   foco: mp.foco[0] };
-        }""")
-        afirmar('haz_cerca_acompana', hazB['vis'] and hazB['grosor'] == 1.0
-                and not hazB['cursor'] and not hazB['foco'], str(hazB))
-        # 5c · rayo LEJOS de la placa (0,80 m al lado) → sin haz.
-        hazC = await pg.evaluate("""() => {
-          const g = window.__PP_GAME;
-          const V3 = g.camera.position.constructor;
-          const QQ = g.rig.quaternion.constructor;
-          const ray = g.rays[0];
-          const pos = new V3(0.35, 1.0, 0.30);
-          const obj = new V3(-1.20 + 0.80, 2.38, 2.28);
-          const dir = obj.sub(pos).normalize();
-          const quat = new QQ().setFromUnitVectors(new V3(0, 0, -1), dir);
-          ray.matrix.compose(pos, quat, new V3(1, 1, 1));
-          ray.matrixWorld.copy(ray.matrix);
-          ray.updateMatrixWorld(true);
-          g._musPartidaTick();
-          const mp = g._musPartida;
-          return { vis: mp.haz[0].visible,
-                   cursor: mp.punto[0].visible };
-        }""")
-        afirmar('haz_lejos_apagado', hazC['vis'] is False and
-                hazC['cursor'] is False, str(hazC))
-        # 5d · rayo al RALLY (a −Z, la mesa) → sin haz: el selector sólo
-        #     vive mirando a SU pared.
-        hazD = await pg.evaluate("""() => {
-          const g = window.__PP_GAME;
-          const V3 = g.camera.position.constructor;
-          const QQ = g.rig.quaternion.constructor;
-          const ray = g.rays[0];
-          ray.matrix.compose(new V3(0.35, 1.0, 0.30), new QQ(),
-                             new V3(1, 1, 1));
-          ray.matrixWorld.copy(ray.matrix);
-          ray.updateMatrixWorld(true);
-          g._musPartidaTick();
-          const mp = g._musPartida;
-          return { vis: mp.haz[0].visible, vis1: mp.haz[1].visible };
-        }""")
-        afirmar('haz_no_en_rally', hazD['vis'] is False and
-                hazD['vis1'] is False, str(hazD))
-        # 5e · con MENÚ abierto no hay doble haz (el menú trae el suyo).
-        hazE = await pg.evaluate("""() => {
-          const g = window.__PP_GAME;
-          g.menuOpen = true;
-          g._musPartidaTick();
-          const mp = g._musPartida;
-          const r = { vis: mp.haz[0].visible, placa: mp.mesh.visible };
-          g.menuOpen = false;
-          g._musPartidaTick();
-          return r;
-        }""")
-        afirmar('sin_doble_haz_con_menu', hazE['vis'] is False,
-                str(hazE))
-
-        # ══ 6 · ESCRITORIO: pointerdown (cámara GIRADA a la pared) ══
+        # ══ 5 · ESCRITORIO: pointerdown SINTÉTICO en el MISMO tick ══
+        # (evita la carrera: el bucle vivo no re-pone la cámara entre la
+        # proyección y el evento)
         clic = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
-          const V3 = g.camera.position.constructor;
+          const V3 = g.camera.position.constructor;   // THREE.Vector3 vivo
           g.rig.position.set(0, 0, 0);
-          g.rig.rotation.set(0, Math.PI, 0);   // el jugador se gira
+          g.rig.rotation.set(0, 0, 0);
           g.camera.position.set(0, 1.6, 0);
           g.camera.rotation.set(0, 0, 0);
           g.rig.updateMatrixWorld(true);
@@ -360,36 +257,23 @@ async def main():
             pointerId: 2 }));
           return { x, y, trasCentro, trasLejos: g.audio.musMutePartida };
         }""")
-        afirmar('pointerdown_conmuta_girado', clic['trasCentro'] is True,
+        afirmar('pointerdown_conmuta', clic['trasCentro'] is True,
                 str(clic))
         afirmar('clic_lejano_no_conmuta', clic['trasLejos'] is False,
                 str(clic))
 
-        # ══ 7 · CAPTURA VISUAL para el dueño (haz encendido hacia la placa)
+        # ══ 6 · CAPTURA VISUAL para el dueño ══
         await pg.evaluate("""() => {
           const g = window.__PP_GAME;
-          const V3 = g.camera.position.constructor;
-          const QQ = g.rig.quaternion.constructor;
           g.rig.position.set(0, 0, 0);
           g.rig.rotation.set(0, 0, 0);
           g.camera.position.set(0, 1.6, 0);
           g.camera.rotation.set(0, 0, 0);
-          const ray = g.rays[0];
-          const pos = new V3(0.35, 1.0, 0.30);
-          const dir = new V3(-1.20, 2.38, 2.28).sub(pos).normalize();
-          const quat = new QQ().setFromUnitVectors(new V3(0, 0, -1), dir);
-          ray.matrix.compose(pos, quat, new V3(1, 1, 1));
-          ray.matrixWorld.copy(ray.matrix);
-          ray.updateMatrixWorld(true);
-          g._musPartidaTick();
-          // cámara mirando a la pared de atrás para la foto
-          g.rig.rotation.set(0, Math.PI, 0);
-          g.rig.updateMatrixWorld(true);
         }""")
         await pg.wait_for_timeout(300)
-        await pg.screenshot(path=str(SAL / 'mus2_pared_trasera.png'))
+        await pg.screenshot(path=str(SAL / 'mus1_escena.png'))
 
-        # ══ 8 · SALIR DE PARTIDA: placa fuera, haz fuera + mute LIBERADO ══
+        # ══ 7 · SALIR DE PARTIDA: placa fuera + mute LIBERADO ══
         await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           g.audio.setMusMutePartida(true);   // deja el mute puesto a posta
@@ -399,17 +283,16 @@ async def main():
         fin = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           return { vis: g._musPartida.mesh.visible,
-                   haz: g._musPartida.haz[0].visible,
                    mute: g.audio.musMutePartida };
         }""")
-        afirmar('al_salir_todo_apagado', fin['vis'] is False and
-                fin['haz'] is False and fin['mute'] is False, str(fin))
+        afirmar('al_salir_oculta_y_libera', fin['vis'] is False and
+                fin['mute'] is False, str(fin))
 
         await b.close()
 
     res['errores_n'] = len(res['errores'])
     afirmar('sin_pageerrors', not res['errores'], str(res['errores'][:3]))
-    print('\n═══════ RESUMEN probe_mus2_r229 ═══════')
+    print('\n═══════ RESUMEN probe_mus1_r228 ═══════')
     for k, v in res.items():
         if k != 'errores':
             print(f'  {k}: {v}')

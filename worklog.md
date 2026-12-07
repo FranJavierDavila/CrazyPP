@@ -14784,3 +14784,113 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   de producción 10/0.
 - DEUDA RESTANTE (solo una, la de siempre): el arte shop_en.png sigue
   pendiente de entrega del dueño (con degradación elegante por diseño).
+
+## §140 · ENTRA1 · v3.11.22-ENTRA1 · fase 246 · LOS CINCO ENCARGOS DEL DUEÑO EN UN ENVÍO — INVITADO CON IDENTIDAD, MI PERFIL SIN CORTES, SUPERPODER AL CÍRCULO EXACTO, CANDADOS AL 75%, CAMBIO DE PERFIL EN UN TOQUE Y ENTRADA EN VR DE UNA PULSACIÓN · PRODUCCIÓN VERIFICADA (220 OK + SMOKE 10/0)
+
+- PEDIDO DEL DUEÑO (un envío, cinco encargos + dos pulidos): «la forma de
+  cambiar el perfil es muy engorrosa, al invitado no lo dejes sin nombre
+  ponle (invitado/guest), y le asignas un avatar y un marco. Monedas a
+  cero, y ELO el más bajo que permita el juego» · «no me gusta la entrada
+  desde la Web: pulsamos Jugar VR y en la siguiente volvemos a pulsar
+  Jugar en VR, además muestra un error de sesión que queda muy mal —
+  una sola pulsación» · «en Mi perfil todo el bloque de Avatar y marco,
+  rango y los tres botones subirlos para que no se corten» · «el
+  superpoder ocupe exactamente el área del círculo inferior, así con
+  todos los artes» · «los candados de bloqueo al 75% de opacidad».
+- INVITADO CON IDENTIDAD (c00): el vaciado del prefijo ppinv: de la r243
+  se queda EXACTO como estaba (nada persiste) y a CONTINUACIÓN se SIEMBRA
+  la ficha de sesión: pp_player_name (invitado)/(guest) según idioma (el
+  pp_lang de nivel dispositivo que deja la portada — desde r241 el juego
+  lee pp_lang PREFIJADO, la clave de la portada había dejado de cruzar:
+  la semilla del invitado la recoge como respaldo), pp_perfil_v1
+  robot+bronce (lo más bajo del catálogo c02) y ppxr_stats_v1
+  {elo:100 = CONFIG_DIFICULTAD.elo.piso, monedas:0} — GameStats fusiona
+  la semilla parcial con Object.assign y el resto nace de defaults. La
+  lista de PERFILES muestra (invitado)/(guest) vía perf_invitado.
+- MI PERFIL SIN CORTES (c12 drawMenuPerfil): el botón PERFILES acababa en
+  y 1426 sobre el lienzo virtual de 1400 (corte real desde ECON1/r241).
+  Bloque entero subido: avatar 560→510 · rango 850→670 · editar 1060→862
+  · economía 1196→998 · perfiles 1318→1120 — pie 1228, aire 172 px.
+  Y en drawMenuPerfiles la nota al pie recupera textAlign LEFT (heredaba
+  center de los botones y colgaba fuera del panel).
+- SUPERPODER AL CÍRCULO EXACTO: el arte pasa de 148→184×184 en el
+  carrusel de MI PERFIL (medallón r92) y de 176→212×212 en los medallones
+  de la tienda (r106), con RECORTE CIRCULAR (clip al círculo) y el anillo
+  del estado repintado ENCIMA (estAnillo hoisted para reutilizar el
+  estilo). «Así con todos los artes»: son los DOS sitios que pintan el
+  arte de poder (_poderIconoImg, c12 ×2).
+- CANDADOS AL 75%: el pintor ÚNICO PP_ICONS.candado (c00) dibuja con
+  globalAlpha 0.75 — un punto para los 10 sitios (rejilla ARCANOS,
+  escalera muerta, variantes de hall, rivales de otras divisiones, skins,
+  catálogos de MI PERFIL y tienda). El candado dorado del PIN
+  (_candadoDibuja, c12) sigue OPACO: no tapa arte ninguno. La tienda ya
+  llevaba el velo al 75% (TIENDA2/r240); ahora el propio candado deja ver
+  el arte que tiene debajo en TODO el juego.
+- CAMBIO DE PERFIL EN UN TOQUE: la FILA ENTERA de la página PERFILES es
+  clicable (rect pfgo de ancho completo registrado DESPUÉS de los
+  botones — el hit-test gana el PRIMER rect que contiene el punto,
+  findIndex ~10444: los botones siguen mandando donde viven). Mismo
+  camino pfgo: el despachador pide el PIN si el perfil lo lleva. La fila
+  ACTIVA no se registra. Con la vuelta en un toque del casco (INV1/r245)
+  el cambio completo queda en: Perfiles → tocar la fila → (en VR) un
+  toque para volver a entrar.
+- ENTRADA EN VR DE UNA PULSACIÓN DESDE LA WEB: la portada (LANDING de
+  deploy_pages.py) PRECARGA game.html en un IFRAME same-origin oculto
+  (#ppframe, allow="xr-spatial-tracking") al abrir; al pulsar JUGAR EN VR
+  (o PASSTHROUGH) muestra el marco a pantalla completa y le pasa
+  {pp:'jugar-vr', ar} — la activación del toque se PROPAGA al iframe del
+  MISMO ORIGEN (Chromium/Quest Browser) y el juego (c13, listener nuevo
+  junto al bloque ?vr=1) pide la sesión XR al momento: sin segunda
+  pantalla. Reintentos de ping hasta «lista» (el juego contesta proactiva
+  al arrancar) y fallback honesto a game.html?vr=1 a los 15 s (el href
+  original se conserva para middle-click/sin-JS). El idioma de la portada
+  cruza al juego vivo con {pp:'set-lang'} (lección r241: cada perfil
+  tiene su pp_lang en SU prefijo).
+- ADIÓS AL ERROR DE SESIÓN CRUDO: los DOS caminos de fallo (?vr=1 y el
+  mensaje de la portada) muestran ahora «VR NO DISPONIBLE AQUÍ — EL SALÓN
+  SIGUE EN 2D» (o su EN), se va solo a los 4,5 s y el toque en cualquier
+  parte REINTENTA (r152). El «⚠️+err.message» crudo se retira del juego
+  entero.
+- SONDA NUEVA probe_entra_r246.py 29/0: A·semilla del invitado completa
+  (ES/EN) + recarga = semilla otra vez (monedas/elo manipulados vuelven a
+  la siembra) · B·los 4 rects de la columna de MI PERFIL caben en 1400 y
+  PERFILES ya no acaba en 1426 · C·drawImage 184/212 grabado EN VIVO con
+  patch del prototipo (y 148/176 extintos) · D·globalAlpha 0.75 grabado
+  en vivo en la tienda · E·fila entera = cambio real con recarga +
+  fila con PIN abre el pad · F·ping→lista con reintentos (el listener se
+  arma en loadPaddleModel().then()) + jugar-vr → aviso amable sin texto
+  crudo. Lección de sonda: la init-script de playwright se re-ejecuta en
+  CADA navegación (machacaba el perfil activo tras el reload) — condicional
+  «sólo si la clave no existe»; los iconos de poder llegan ASYNC (1.er
+  pintado = fallback ⚡: doble pintado con espera); enterVR rechaza en
+  ~1,2 s en headless (espera 4 s, no 1,5).
+- REGRESIÓN: probe_inv_r245 re-anclada (A5 ahora = semilla (invitado),
+  contrato r246) 21/0 · QA dirigida: r243_pin 46/0 · r241 28/0 · r118
+  29/0 · motor: economía+perfiles 43/0 · física 12/0 · c05 17/0 · ITTF
+  8/0 · NETAAA 62/0 · REST+PAD 97/0 · red_nucleo 60/0 · saque 30/0 ·
+  perfil_datos 36/0 · AVT1 60/0 · AVT2 78/1 (los fallos sin --expose-gc
+  son instrucción del propio arnés; el 1 restante es PREEXISTENTE,
+  verificado con stash contra el árbol limpio) · MOD90 43+2
+  presupuestados · sondas vivas re-pinadas a 3.11.22-ENTRA1 (sed de los
+  5): sync 33/33 · salir PASS · setf 25/25 · crear PASS · mapa 32/32.
+- SELLADO: bump_version 3.11.21-INV1 → 3.11.22-ENTRA1 (--fase 246; slot
+  libre: 3.11.21 quedó ocupado por INV1) · sellos: c00 const VERSION +
+  03_body verBadge + hub /descargas (6×versión + 3×v31122-entra1) + sw.js
+  CACHE 'crazypp-v3.11.22-ENTRA1' · golden nuevo 013313763cc53e0d…
+  (2,957,297 B · contra-verificación BYTE-EXACTO) · qa_version 31/0 ·
+  audit_r244 20 OK · 0 avisos · 0 fallos (pins de las 5 vivas
+  verificados) · presupuesto refrescado EN el bump (--update, lección
+  r244).
+- DEPLOY (después del COMMIT del sello f658df31 — el sitio se ensambla
+  desde git archive HEAD): 4 ZIPs v31122-entra1 (COMPLETO 271,4 MB ·
+  ligera 134,1 MB · CLOUDFLARE 271,4 MB · SOLO-relay) · sitio 901
+  ficheros · 283,8 MB · smoke de deploy bajo prefijo /CrazyPP/ 221
+  peticiones · 0 fallos · 0 pageerrors · refs/heads/pages → b5b58c713 ·
+  Release v3.11.22-ENTRA1 (4 assets) · backup main→proyecto ✓ ·
+  verify_pages_live 3.11.22-ENTRA1: 220 OK · 0 fallos · 0 pageerrors AL
+  INTENTO 1 (un 503 transitorio del CDN en icono_carrera.png en la 1.ª
+  pasada; el fichero existe y está trackeado) · smoke de producción 10/0
+  (boot vivo, SW activo, 0 pageerrors; único 404 del sitio el shop_en.png
+  diseñado; el 405 del relay del ranking, informativo).
+- DEUDA RESTANTE (la de siempre): el arte shop_en.png sigue pendiente de
+  entrega del dueño (con degradación elegante por diseño).

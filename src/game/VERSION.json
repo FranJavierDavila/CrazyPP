@@ -1,10 +1,10 @@
 {
-  "version": "3.11.19-ECON1",
-  "fase": 241,
-  "faseNombre": "ECON1 · T1 · ECONOMÍA VISIBLE Y CON LIMITES (dueño: «revisar la economía y las políticas de concesión para limitar su obtención máxima diaria… avisar en cada prueba… un panel resumen… no se están sumando las monedas»): BUG RAIZ — premio() era código muerto (0 llamadas: surv/carrera-etapa/champ/train/tut no pagaban nada) y oro/plata/bronce no tenían fuente de datos. Política data-driven en c02 (MONEDAS_ACCION.*TopeDia + ECONOMIA.topeDia=400 + ECONOMIA_MODOS): topes por modo (ia 12, p2p 10, surv 60 oleadas, champ 8+1 título, carrera 3 etapas, train 5 metas, reto 1) + tope global 400/día con recorte parcial; cobra() = ÚNICO punto de cobro en c06 (unlock/recordMatch/premio/reto vía cobra) con rueda de día diaEco y XP sin recortar; sitios cableados: surv al salir (switchMode + arranque de sesión con bonus de récord), carrera (_carreraResultado nueva/rep), champ (wrapper __PP_CORE.showChampConseguido), train (hitGoal), tut (stop done), reto. UI: subtítulos «hoy X/N mon» en los tiles del hub (_jugarSubs + _vestSubPorId vía _ecoSubTile/_ecoSubAplica), estado diario en la cartela FIN (c08), aviso de tope global por megafono al fin de partido, páginas nuevas ECONOMÍA (drawMenuEconomia, filas data-driven dedup por acción) y PERFILES. T2 · MULTI-PERFIL EN EL DISPOSITIVO (dueño: «que dos personas distintas puedan jugar y el dispositivo guarde TODA la información»): motor en c00 ANTES del I18N — localStorage por PERFIL (prefijo pp1:/pp2:… sobre las 54 claves pp* del juego), registro pp_perfiles_v1 + activo fuera del prefijo, pp_tele_* a nivel dispositivo, migración legada al perfil Jugador 1 sin pérdida, window.__PP_PERFILES {lista/actual/crear/renombrar/borrar/cambiar}, página PERFILES (cambiar=recarga, renombrar=teclado con _namePerfilId, borrar con guardas, tope 5 perfiles) — cada jugador conserva monedas, logros, stats, XP/ELO, compras, skins, ajustes, idioma y su PID online. QA: test_economia_perfiles.mjs (43 checks de política) en la batería r61. Balance doctrina casa (calc_economia_perfil.py: sesión ≈ 196): el global 400 = ~2 sesiones buenas.",
+  "version": "3.11.19-ECON2",
+  "fase": 242,
+  "faseNombre": "ECON2 · fase 242 · ARREGLO REPORTADO POR EL DUEÑO: «en Mi Perfil aparecen los dos botones nuevos de Economía y Perfiles pero ambos no hacen nada». CAUSA: el despachador de páginas del menú (case 'page' de menuClick en c12) usa una LISTA BLANCA de ids conocidos — 'eco' y 'perfiles' faltaban en ella (la misma lección r79 de «hallpick no hacía nada»): el toque llegaba (blip + flash), el bloque del if se saltaba entero y NADA cambiaba. La QA r241 no lo cazó porque pintaba las páginas por llamada DIRECTA (menuPage=…; drawMenu()) sin pasar por el despachador real — lección doble: todo botón nuevo se prueba POR TOQUE (menuClick por rect). FIX: 'eco'/'perfiles' en la lista blanca del case 'page' + en sinPlaca (pintan nativo a lienzo completo como perfil). QA r241 ampliada (28 checks): TOQUES REALES page:eco/page:perfiles/atrás + pfnew/pfren/nkey:ok/pfdel — la gestión completa de perfiles por el camino del mando, no por API.",
   "sdk": "1.6.0",
-  "fecha": "2026-12-06",
-  "hub": "v31119-econ1",
+  "fecha": "2026-12-07",
+  "hub": "v31119-econ2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2921985,
-  "golden": "da3f67031ccee678eb95e4033ddbe817b98b9f8f4a66ce3844bb53d45acb2a4c"
+  "tamano": 2922776,
+  "golden": "156bd3728a1d78dbe719f79eb6fa9edd87a782b4f4feeff9352006d24bc95003"
 }

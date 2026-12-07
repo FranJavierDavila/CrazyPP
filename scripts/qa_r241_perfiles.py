@@ -143,6 +143,88 @@ async def main():
         chk(bool(pinta.get('perfiles')), '6 · página PERFILES pinta sin excepción'
             + ('' if pinta.get('perfiles') else ' · ' + str(pinta.get('err2'))[:120]))
 
+        # ── 7 · LOS BOTONES DESPACHAN DE VERDAD (fase 242) ───────────────
+        # La fase 241 pintaba las páginas por llamada directa y NO probaba
+        # el camino del toque: 'page:eco'/'page:perfiles' faltaban en la
+        # LISTA BLANCA del case 'page' del despachador — el rect existía,
+        # el blip sonaba y el bloque se saltaba (botón muerto, lección r79
+        # de 'hallpick'). Aquí se pulsa como el mando: menuClick por RECT.
+        taps = await page.evaluate(r"""() => {
+          const G = window.__game;
+          const idxDe = (id) => {
+            G.drawMenu();
+            const rects = G.menuRects || [];
+            for (let i = 0; i < rects.length; i++) if (rects[i] && rects[i].id === id) return i;
+            return -1;
+          };
+          const out = {};
+          // el toque desde la ficha MI PERFIL
+          G.menuPage = 'perfil'; G.drawMenu();
+          const iEco = idxDe('page:eco');
+          out.hayEco = iEco >= 0;
+          if (iEco >= 0) { G.menuClick(iEco, 0); out.despachaEco = G.menuPage === 'eco'; }
+          // volver a MI PERFIL: los rects existen POR PÁGINA, buscar en la
+          // equivocada devolvería -1 (artefacto de la fase anterior del QA)
+          G.menuPage = 'perfil'; G.drawMenu();
+          const iPf = idxDe('page:perfiles');
+          out.hayPf = iPf >= 0;
+          if (iPf >= 0) { G.menuClick(iPf, 0); out.despachaPf = G.menuPage === 'perfiles'; }
+          // el botón ATRÁS de la página PERFILES devuelve a MI PERFIL
+          const iBack = idxDe('page:perfil');
+          out.hayBack = iBack >= 0;
+          if (iBack >= 0) { G.menuClick(iBack, 0); out.vuelvePerfil = G.menuPage === 'perfil'; }
+          return out;
+        }""")
+        chk(bool(taps.get('hayEco')), '7 · el rect de ECONOMÍA existe en MI PERFIL')
+        chk(bool(taps.get('despachaEco')), '7 · TOQUE REAL page:eco → abre ECONOMÍA')
+        chk(bool(taps.get('hayPf')), '7 · el rect de PERFILES existe en MI PERFIL')
+        chk(bool(taps.get('despachaPf')), '7 · TOQUE REAL page:perfiles → abre PERFILES')
+        chk(bool(taps.get('hayBack')), '7 · el rect ATRÁS existe en PERFILES')
+        chk(bool(taps.get('vuelvePerfil')), '7 · TOQUE REAL page:perfil → vuelve a MI PERFIL')
+        # pfnew / pfren / pfdel por toque real (sin recarga)
+        ops = await page.evaluate(r"""() => {
+          const G = window.__game;
+          const idxDe = (id) => {
+            G.drawMenu();
+            const rects = G.menuRects || [];
+            for (let i = 0; i < rects.length; i++) if (rects[i] && rects[i].id === id) return i;
+            return -1;
+          };
+          const out = {};
+          const antes = window.__PP_PERFILES.lista().length;
+          G.menuPage = 'perfiles'; G.drawMenu();
+          const iNew = idxDe('pfnew');
+          if (iNew >= 0) G.menuClick(iNew, 0);
+          out.crea = window.__PP_PERFILES.lista().length === antes + 1;
+          const nuevo = window.__PP_PERFILES.lista().find((p) => !p.activo);
+          if (nuevo) {
+            const iRen = idxDe('pfren:' + nuevo.id);
+            if (iRen >= 0) G.menuClick(iRen, 0);
+            out.teclado = G.menuPage === 'name' && G._namePerfilId === nuevo.id;
+            // r241 fase 242 · el OK del teclado con renombrado pendiente:
+            // el nombre va al REGISTRO (no a pp_player_name) y vuelve
+            try {
+              G._nameBuf = 'QA Renom';
+              const iOk = idxDe('nkey:ok');
+              if (iOk >= 0) { G.menuClick(iOk, 0); }
+              out.okRenombra = G.menuPage === 'perfiles' &&
+                window.__PP_PERFILES.nombre(nuevo.id) === 'QA Renom' &&
+                G._namePerfilId === null;
+            } catch (eOK) { out.okErr = String(eOK); }
+            G.menuPage = 'perfiles'; G.drawMenu();
+            const iDel = idxDe('pfdel:' + nuevo.id);
+            if (iDel >= 0) G.menuClick(iDel, 0);
+            out.borra = window.__PP_PERFILES.lista().length === antes;
+          }
+          G.menuPage = 'perfil'; G.drawMenu();
+          return out;
+        }""")
+        chk(bool(ops.get('crea')), '7 · TOQUE REAL pfnew → crea el perfil')
+        chk(bool(ops.get('teclado')), '7 · TOQUE REAL pfren → abre el teclado al registro')
+        chk(bool(ops.get('okRenombra')), '7 · TOQUE REAL nkey:ok → renombra el perfil y vuelve'
+            + ('' if ops.get('okRenombra') else ' · ' + str(ops.get('okErr'))[:120]))
+        chk(bool(ops.get('borra')), '7 · TOQUE REAL pfdel → borra el perfil')
+
         await browser.close()
 
     print('RESULTADO: %d OK · %d fallos' % (ok_n[0], fail_n[0]))

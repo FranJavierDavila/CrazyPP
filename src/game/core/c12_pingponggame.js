@@ -4202,6 +4202,7 @@ export class PingPongGame {
         'champs', 'train', 'carrera', 'carreradiv', 'champuno',
         'rankme', 'rank', 'champhist', 'hallpick', 'dueloask',
         'jugar', 'perfil', 'perfil_edit',   // r156 · MI PERFIL + JUGAR
+        'eco', 'perfiles',   // r241 · ECONOMÍA y PERFILES pintan nativo (sin placa legada)
         'optsJuego', 'optsSala', 'optsSalaRoom', 'optsSalaMesa',
         'optsSalaBola', 'optsSalaHall', 'optsSonido', 'optsVisual',
         // r157 · 'optsPerfil' fuera: la categoría PERFIL Y DATOS se mudó a
@@ -11276,6 +11277,10 @@ export class PingPongGame {
             arg === 'rankini' || arg === 'rankme' || arg === 'multi' ||
             arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' ||
             arg === 'jugar' || arg === 'perfil' || arg === 'perfil_edit' ||   // r156 · MI PERFIL + JUGAR
+            // r241 fase 242 · ECONOMÍA y PERFILES en la lista blanca: sin
+            // ellas el toque llega, suena… y el bloque se salta (id muerto —
+            // la lección r79 de «hallpick no hacía nada», otra vez)
+            arg === 'eco' || arg === 'perfiles' ||
             arg === 'escalera' || arg === 'entrena' ||   // r166 · cartelas del modo ESCALERA y ENTRENAMIENTO
             arg === 'desafio' ||   // r194 · FASE 194 · RETO DEL DÍA (página propia)
             arg === 'tienda' ||    // fase 230 · SHOP1 PORTE · cartela de la tienda (vía shop.png)

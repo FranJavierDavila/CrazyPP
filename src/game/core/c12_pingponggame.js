@@ -7652,10 +7652,13 @@ export class PingPongGame {
       const esTuyo = it.estado === 'comprado' || it.estado === 'actual';
       const cerrado = it.estado === 'candado';
       c.lineWidth = esTuyo ? 9 : 6;
-      c.strokeStyle = esTuyo ? '#f5c842'
+      // r246 · ENTRA1 · estilo del anillo en CONSTANTE: el arte del
+      // superpoder (abajo) repinta el anillo encima y reutiliza ESTE valor
+      const stAnillo = esTuyo ? '#f5c842'
         : it.estado === 'libre' ? '#35c8ff'
           : cerrado ? 'rgba(150,160,175,0.5)'
             : (hov ? '#ffffff' : 'rgba(53,196,255,0.55)');
+      c.strokeStyle = stAnillo;
       if (esTuyo) {
         c.shadowColor = 'rgba(245,200,66,0.55)';
         c.shadowBlur = 18;
@@ -7678,7 +7681,19 @@ export class PingPongGame {
       } else {
         const imP = this._poderIconoImg(it.def.id);
         if (imP && imP.complete && imP.naturalWidth) {
-          c.drawImage(imP, ccx - 88, ccy - 88, 176, 176);
+          // r246 · ENTRA1 · el arte del superpoder OCUPA EXACTAMENTE el
+          // círculo del medallón (dueño: «que el superpoder ocupe
+          // exactamente el area del circulo inferior para que quede tapado
+          // por el arte del superpoder, así con todos los artes de
+          // superpoder»): recorte circular + 212×212 = el diámetro entero
+          // (r 106); el anillo del estado se vuelve a trazar ENCIMA.
+          c.save();
+          c.beginPath(); c.arc(ccx, ccy, rM, 0, Math.PI * 2); c.clip();
+          c.drawImage(imP, ccx - rM, ccy - rM, rM * 2, rM * 2);
+          c.restore();
+          c.lineWidth = esTuyo ? 9 : 6;
+          c.strokeStyle = stAnillo;
+          c.beginPath(); c.arc(ccx, ccy, rM, 0, Math.PI * 2); c.stroke();
         } else {
           c.fillStyle = '#7dd7ff';
           c.font = '700 64px Outfit, system-ui, sans-serif';
@@ -13612,41 +13627,49 @@ export class PingPongGame {
     };
     const RX = x0 + 600, RW = W - 600;   // columna derecha (712 px)
     // ── izquierda · avatar+marco GRANDE (el anillo envuelve al busto)
-    this._avatarDibuja(c, x0 + 280, 560,
+    // r246 · ENTRA1 · TODO EL BLOQUE IZQUIERDO SUBE (dueño: «todo el bloque
+    // de Avatar y marco, rango Y los tres botones de editar perfil,
+    // Economia y Perfiles subirlos para que no se corten y todo el conjunto
+    // esté bien colocado — subiendo todos los elementos un poco ya quedaría
+    // bien»): el botón PERFILES acababa en y 1426 sobre el lienzo virtual
+    // de 1400 (c02 · CONFIG_MENUS.lienzo.alto) — se cortaba por abajo.
+    // avatar 560→510 · rango 850→670 · editar 1060→862 · economía
+    // 1196→998 · perfiles 1318→1120: el conjunto entero cabe (pie 1228).
+    this._avatarDibuja(c, x0 + 280, 510,
       sbRadioAvatarEnMarco(pf.marco, 260), pf.avatar);
-    this._marcoDibuja(c, x0 + 280, 560, 260, pf.marco);
+    this._marcoDibuja(c, x0 + 280, 510, 260, pf.marco);
     // ── rango (el panel entero abre el ranking mundial)
-    btn('wrl:open', x0, 850, 560, 160, '', false, undefined, undefined, 20);
+    btn('wrl:open', x0, 670, 560, 160, '', false, undefined, undefined, 20);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     c.fillStyle = rg.col; c.beginPath();
-    c.arc(x0 + 110, 930, 70, 0, Math.PI * 2); c.fill();
+    c.arc(x0 + 110, 750, 70, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#ffffff'; c.beginPath();
-    c.arc(x0 + 110, 930, 50, 0, Math.PI * 2); c.fill();
+    c.arc(x0 + 110, 750, 50, 0, Math.PI * 2); c.fill();
     c.fillStyle = rg.col; c.font = '800 58px Outfit, system-ui, sans-serif';
-    c.textAlign = 'center'; c.fillText('★', x0 + 110, 950);
+    c.textAlign = 'center'; c.fillText('★', x0 + 110, 770);
     c.textAlign = 'left';
     c.fillStyle = '#9aa7b4'; c.font = '600 26px Outfit, system-ui, sans-serif';
-    c.fillText(T('perfil_rango'), x0 + 205, 902);
+    c.fillText(T('perfil_rango'), x0 + 205, 722);
     c.fillStyle = '#ffd257'; c.font = '800 46px Outfit, system-ui, sans-serif';
-    c.fillText(__ppLang === 'en' ? rg.en : rg.es, x0 + 205, 952);
+    c.fillText(__ppLang === 'en' ? rg.en : rg.es, x0 + 205, 772);
     c.fillStyle = '#6b7a8a'; c.font = '600 20px Outfit, system-ui, sans-serif';
-    c.fillText('ELO ' + Math.round(d.elo || 1000), x0 + 205, 988);
+    c.fillText('ELO ' + Math.round(d.elo || 1000), x0 + 205, 808);
     // ── editar perfil (lápiz + texto) abajo-izquierda
-    btn('page:perfil_edit', x0 + 30, 1060, 500, 118,
+    btn('page:perfil_edit', x0 + 30, 862, 500, 118,
       T('perfil_editar'), false, undefined, undefined, 32);
     c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
-    c.fillText('✎', x0 + 68, 1119);
+    c.fillText('✎', x0 + 68, 921);
     // ── r241 · ECON1 · ECONOMÍA y PERFILES: páginas propias (el dueño
     // pidió «un sitio donde ver la economía» y perfiles múltiples en el
     // mismo dispositivo). Bajo EDITAR, mismo estilo de botón.
-    btn('page:eco', x0 + 30, 1196, 500, 108,
+    btn('page:eco', x0 + 30, 998, 500, 108,
       T('eco_t'), false, undefined, undefined, 30);
     c.fillStyle = '#f5c842'; c.font = '700 30px Outfit, system-ui, sans-serif';
-    c.fillText('◎', x0 + 68, 1256);
-    btn('page:perfiles', x0 + 30, 1318, 500, 108,
+    c.fillText('◎', x0 + 68, 1058);
+    btn('page:perfiles', x0 + 30, 1120, 500, 108,
       T('perfiles_t'), false, undefined, undefined, 30);
     c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
-    c.fillText('⇄', x0 + 68, 1378);
+    c.fillText('⇄', x0 + 68, 1180);
     // ── panel 1 · bandera + nombre + monedas (ARTE pila de monedas)
     panel(RX, 280, RW, 140);
     this._banderaDibuja(c, RX + 30, 325, 76, 50, pf.pais);
@@ -13758,11 +13781,21 @@ export class PingPongGame {
       c.strokeStyle = '#35c8ff';
       c.fillStyle = 'rgba(16,19,26,0.85)';
       c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.stroke();
       const imP = this._poderIconoImg(p.id);
       if (imP && imP.complete && imP.naturalWidth) {
-        c.drawImage(imP, cx - 74, cy - 74, 148, 148);
+        // r246 · ENTRA1 · el arte del superpoder OCUPA EXACTAMENTE el
+        // círculo del medallón (dueño: «que el superpoder ocupe exactamente
+        // el area del circulo inferior para que quede tapado por el arte
+        // del superpoder, así con todos los artes de superpoder»): recorte
+        // circular + 184×184 = el diámetro entero (r 92); el anillo CIAN se
+        // vuelve a trazar ENCIMA para no perder el marco.
+        c.save();
+        c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.clip();
+        c.drawImage(imP, cx - 92, cy - 92, 184, 184);
+        c.restore();
+        c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.stroke();
       } else {
+        c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.stroke();
         c.fillStyle = '#7dd7ff'; c.font = '700 56px Outfit, system-ui, sans-serif';
         c.textAlign = 'center'; c.fillText('⚡', cx, cy + 20);
       }
@@ -14087,6 +14120,22 @@ export class PingPongGame {
         btn('pfdel:' + p.id, bx + 426, y + 24, 104, 86, T('perf_borrar'),
           false, undefined, undefined, 22);
       }
+      // r246 · ENTRA1 · CAMBIO DE PERFIL EN UN TOQUE (dueño: «la forma de
+      // cambiar el perfil es muy engorrosa»): la FILA ENTERA cambia de
+      // perfil. Los rects de los botones se registraron ANTES, y el
+      // hit-test gana el PRIMER rect que contiene el punto (findIndex,
+      // c12 ~10444): los botones siguen mandando donde viven y el resto
+      // de la fila abre el MISMO camino pfgo (con su PIN si el perfil lo
+      // lleva — el despachador lo decide). La fila ACTIVA no se registra:
+      // ya estás en ella.
+      if (!p.activo) {
+        const iFila = rects.length;
+        rects.push({ x: x0, y, w: W, h: hF, id: 'pfgo:' + p.id });
+        if (this.menuHover.includes(iFila)) {
+          c.strokeStyle = 'rgba(53,196,255,0.65)'; c.lineWidth = 3;
+          this._vestRR(c, x0, y, W, hF, 18); c.stroke();
+        }
+      }
     });
     // nuevo perfil (hasta 5: un casco compartido no necesita más) + nota
     const reales = lista.filter((p) => !p.invitado).length;
@@ -14095,6 +14144,9 @@ export class PingPongGame {
         W, 110, T('perf_nuevo'), false, undefined, undefined, 30);
     }
     c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
+    // r246 · ENTRA1 · la nota heredaba textAlign='center' de los botones y
+    // salía del panel por la izquierda: alineación IZQUIERDA explícita
+    c.textAlign = 'left';
     c.fillText(T('perf_recarga'), x0 + 10,
       y0 + Math.min(lista.length + 1, maxF + 1) * (hF + sep) + 92);
     // r243 · aviso del gestor (PIN puesto/quitado, borrado, bloqueo de

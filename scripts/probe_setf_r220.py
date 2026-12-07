@@ -107,7 +107,7 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(2500)
         res['version'] = await pg.evaluate('() => window.__PP_VERSION')
-        afirmar('version_setf1', res['version'] == '3.11.21-INV1',
+        afirmar('version_setf1', res['version'] == '3.11.22-ENTRA1',
                 res['version'])
 
         # ══ 1 · CARTELA «NUEVO SET» — victoria del juego 1 de la serie ══

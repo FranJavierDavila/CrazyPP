@@ -149,17 +149,105 @@ loadPaddleModel().then((paddleModel) => {
         try { game.audio.ensure(); } catch (eAU) { /* */ }
         _hint.textContent = _es ? 'ARRANCANDO VR…' : 'STARTING VR…';
         game.enterVR(false, _autoAR)
-          .catch((err) => {
-            // sin WebXR (escritorio): mensaje honesto, el salón sigue en 2D
-            _hint.textContent = '⚠️ ' + ((err && err.message)
-              || (_es ? 'No se pudo entrar en VR' : 'Could not enter VR'));
+          .catch(() => {
+            // r246 · ENTRA1 · NADA DE MENSAJES CRUDOS del error de sesión
+            // (dueño: «muestra un error de sesión que queda muy mal» — el
+            // ⚠️+err.message crudo se retira): texto honesto que se va solo
+            // y el toque en cualquier parte reintenta (r152). El salón 2D
+            // sigue vivo detrás en cualquier caso.
+            _hint.textContent = _es
+              ? 'VR NO DISPONIBLE AQUÍ — EL SALÓN SIGUE EN 2D'
+              : 'VR NOT AVAILABLE HERE — THE HALL STAYS IN 2D';
             _hint.classList.add('mal');
+            try {
+              setTimeout(() => { try { _hint.remove(); } catch (eRM) { /* */ } },
+                4500);
+            } catch (eTM) { /* */ }
+            const _reM = () => {
+              try {
+                window.removeEventListener('pointerdown', _reM);
+                window.removeEventListener('keydown', _reM);
+              } catch (eOffM) { /* */ }
+              try { game.audio.ensure(); } catch (eAU2) { /* */ }
+              game.enterVR(false, _autoAR)
+                .catch(() => { /* 2.º fallo: el salón 2D de siempre, sin ruido */ });
+            };
+            window.addEventListener('pointerdown', _reM);
+            window.addEventListener('keydown', _reM);
           });
       };
       window.addEventListener('pointerdown', _goVR);
       window.addEventListener('keydown', _goVR);
     }
   } catch (eTap) { /* nunca rompe el boot */ }
+  // r246 · ENTRA1 · ENTRADA DE UNA SOLA PULSACIÓN DESDE LA PORTADA (dueño:
+  // «tenemos que buscar una forma de que desde la web principal iniciemos
+  // sesión VR con SOLO una pulsación de botón» — hoy: JUGAR EN VR en la
+  // portada → game.html?vr=1 → volver a pulsar/tocar, y si la sesión cae
+  // un mensaje crudo de error que «queda muy mal»). La portada precarga
+  // game.html en un IFRAME same-origin y al pulsar le pasa {pp:'jugar-vr'}:
+  // la activación del toque se propaga al iframe del MISMO ORIGEN
+  // (Chromium — el Quest Browser lo es) y aquí pedimos la sesión XR al
+  // momento, sin segunda pantalla. Si la sesión no llega (sin visor,
+  // activación caducada), aviso AMABLE y el camino r152: un toque en
+  // cualquier parte reintenta — nunca el texto crudo del error. La
+  // portada también sincroniza el idioma ({pp:'set-lang'}) que desde r241
+  // ya no cruza por localStorage (cada perfil tiene el suyo).
+  try {
+    window.addEventListener('message', (evM) => {
+      const dM = evM && evM.data;
+      if (!dM || (dM.pp !== 'jugar-vr' && dM.pp !== 'ping' &&
+                  dM.pp !== 'set-lang')) return;
+      // saludo para la portada: «estoy lista» (tras un ping o un encargo)
+      try {
+        if (evM.source) evM.source.postMessage({ pp: 'lista' }, '*');
+      } catch (ePL) { /* */ }
+      if (dM.pp === 'set-lang' && (dM.l === 'es' || dM.l === 'en')) {
+        try {
+          window.__setLang(dM.l);
+          window.__applyLangDOM();
+          renderPlayBtn();
+        } catch (eSL) { /* */ }
+        return;
+      }
+      if (dM.pp !== 'jugar-vr') return;
+      const esM = TLang() !== 'en';
+      try { game.audio.ensure(); } catch (eAU) { /* */ }
+      game.enterVR(false, dM.ar === true).catch(() => {
+        // 1.er fallo: aviso amable + reintento con un toque (r152)
+        const hM = document.createElement('div');
+        hM.id = 'tapvr';
+        hM.textContent = esM ? 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN VR'
+          : 'TAP ANYWHERE TO ENTER VR';
+        document.body.appendChild(hM);
+        const _goM = () => {
+          try {
+            window.removeEventListener('pointerdown', _goM);
+            window.removeEventListener('keydown', _goM);
+          } catch (eOffM) { /* */ }
+          try { game.audio.ensure(); } catch (eAU2) { /* */ }
+          game.enterVR(false, dM.ar === true).catch(() => {
+            // 2.º fallo: VR no está aquí — mensaje honesto que SE VA solo
+            hM.textContent = esM
+              ? 'VR NO DISPONIBLE AQUÍ — EL SALÓN SIGUE EN 2D'
+              : 'VR NOT AVAILABLE HERE — THE HALL STAYS IN 2D';
+            hM.classList.add('mal');
+            try {
+              setTimeout(() => { try { hM.remove(); } catch (eRM) { /* */ } },
+                4500);
+            } catch (eTM) { /* */ }
+          });
+        };
+        window.addEventListener('pointerdown', _goM);
+        window.addEventListener('keydown', _goM);
+      });
+    });
+    if (window.parent && window.parent !== window) {
+      // anuncio proactivo: el juego del iframe ya está listo (la portada
+      // activa el JUGAR en cuanto nos oye)
+      try { window.parent.postMessage({ pp: 'lista' }, '*'); } catch (eHL) { /* */ }
+    }
+  } catch (eMsg) { /* nunca rompe el boot */ }
   window.__NetLink = NetLink;   // accesible para pruebas headless (módulo ES)
   try { window.__PPNET = PPNET; } catch (e0) { /* r79: núcleo de red para QA */ }
   // v2.38: cargar la pistola de rayos y montarla en ambos mandos

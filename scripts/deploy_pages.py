@@ -184,6 +184,15 @@ LANDING = """<!doctype html>
      que tenía game.html (logo, palas de idioma, JUGAR EN VR). El idioma se
      guarda en pp_lang (la MISMA clave que lee c00 al arrancar el juego) y
      el botón lleva a game.html?vr=1 → un toque cualquiera y estás en VR. */
+  /* r246 · ENTRA1 · ENTRADA DE UNA SOLA PULSACIÓN (dueño: «tenemos que
+     buscar una forma de que desde la web principal iniciemos sesión VR con
+     SOLO una pulsación de botón»): game.html vive PRECARGADO en un iframe
+     same-origin oculto; la pulsación de JUGAR EN VR muestra el marco y le
+     pasa {pp:'jugar-vr'} — la activación del toque se propaga al iframe
+     (mismo origen, Chromium/Quest Browser) y el juego pide la sesión XR al
+     momento. Sin segunda pantalla, sin «JUGAR EN VR» repetido. Fallback
+     honesto: si el juego no contesta en 15 s, navegamos a game.html?vr=1
+     de toda la vida. */
   :root { color-scheme: dark; }
   * { margin:0; padding:0; box-sizing:border-box; }
   html, body { height:100%; }
@@ -245,6 +254,13 @@ LANDING = """<!doctype html>
     filter:drop-shadow(0 14px 30px rgba(0,0,0,0.55)); transition:transform .18s; }
   #vrbtn:hover img { transform:scale(1.06); }
   #vrbtn:active img { transform:scale(0.97); }
+  /* r246 · ENTRA1 · el juego precargado, oculto bajo la portada; al pulsar
+     JUGAR EN VR sube a pantalla completa y entra en VR con la MISMA
+     pulsación (la activación se propaga al iframe del mismo origen). */
+  #ppframe { position:fixed; inset:0; width:100%; height:100%; border:0;
+    opacity:0; pointer-events:none; z-index:5; background:#050810;
+    transition:opacity .4s ease; }
+  #ppframe.vivo { opacity:1; pointer-events:auto; z-index:50; }
   #status { font-size:13.5px; color:#8d9aa8; min-height:20px; text-align:center;
     max-width:720px; line-height:1.5; }
   .footer { display:flex; flex-wrap:wrap; align-items:center; justify-content:center;
@@ -308,6 +324,50 @@ LANDING = """<!doctype html>
   var lang = savedLang();
   var xrOK = false, checked = false;
   var statusEl = document.getElementById('status');
+  /* r246 · ENTRA1 · IFRAME PRECARGADO + UNA PULSACIÓN — el mecanismo: */
+  var frame = null, lista = false, pend = null, tmPing = null, t0Pulsa = 0;
+  function montarFrame() {
+    if (frame) return;
+    frame = document.createElement('iframe');
+    frame.id = 'ppframe';
+    frame.src = 'game.html';
+    frame.setAttribute('allow', 'xr-spatial-tracking');
+    frame.setAttribute('title', 'CRAZY PING PONG');
+    document.body.appendChild(frame);
+  }
+  montarFrame();          // precarga silenciosa al abrir la portada
+  window.addEventListener('message', function (ev) {
+    if (!ev.data || ev.data.pp !== 'lista') return;
+    lista = true;
+    if (tmPing) { clearInterval(tmPing); tmPing = null; }
+    if (pend) enviar();
+  });
+  function enviar() {
+    if (!frame || !frame.contentWindow) return;
+    frame.contentWindow.postMessage(
+      { pp: 'jugar-vr', ar: pend === 'ar' }, '*');
+    pend = null;
+  }
+  function jugarVR(ar) {
+    pend = ar ? 'ar' : 'vr';
+    montarFrame();
+    frame.classList.add('vivo');
+    statusEl.textContent = lang === 'en' ? 'STARTING VR…' : 'ARRANCANDO VR…';
+    if (lista) { enviar(); return; }
+    t0Pulsa = Date.now();
+    if (tmPing) clearInterval(tmPing);
+    tmPing = setInterval(function () {
+      if (lista) { clearInterval(tmPing); tmPing = null; return; }
+      if (Date.now() - t0Pulsa > 15000) {
+        // Fallback honesto: el juego no contestó (red lenta, navegador
+        // raro) — el camino de siempre: ?vr=1 y un toque dentro.
+        clearInterval(tmPing); tmPing = null;
+        location.href = 'game.html?' + (pend === 'ar' ? 'ar=1' : 'vr=1');
+        return;
+      }
+      try { frame.contentWindow.postMessage({ pp: 'ping' }, '*'); } catch (e) { /* */ }
+    }, 350);
+  }
   var TXT = {
     es: { ok: '✅ VR LISTO — ponte el visor y pulsa JUGAR',
           no: '🖥️ Sin visor: entra igual — el salón ya vive en 2D',
@@ -332,7 +392,28 @@ LANDING = """<!doctype html>
       lang = b.dataset.lang;
       try { localStorage.setItem('pp_lang', lang); } catch (e) { /* */ }
       paint();
+      // r246 · ENTRA1 · el idioma también cruza al juego vivo del iframe
+      // (desde r241 cada perfil tiene su pp_lang en SU prefijo: la clave
+      // de nivel dispositivo de la portada ya no lo alcanza solo)
+      try {
+        if (frame && frame.contentWindow) {
+          frame.contentWindow.postMessage({ pp: 'set-lang', l: lang }, '*');
+        }
+      } catch (e) { /* */ }
     });
+  });
+  // r246 · ENTRA1 · JUGAR EN VR = UNA PULSACIÓN (el href se conserva como
+  // fallback honesto para middle-click / sin-JS; el toque izquierdo no
+  // navega: sube el iframe y pasa la activación al juego)
+  document.getElementById('vrbtn').addEventListener('click', function (ev) {
+    ev.preventDefault();
+    try { localStorage.setItem('pp_lang', lang); } catch (e) { /* */ }
+    jugarVR(false);
+  });
+  document.getElementById('arlink').addEventListener('click', function (ev) {
+    ev.preventDefault();
+    try { localStorage.setItem('pp_lang', lang); } catch (e) { /* */ }
+    jugarVR(true);
   });
   if (navigator.xr && navigator.xr.isSessionSupported) {
     navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {

@@ -160,8 +160,12 @@ async def main():
                 json.dumps(e))
         vacio = await pg.evaluate(
             '() => window.__PP_LS_NATIVO.getItem("invitado:pp_player_name")')
-        afirmar('A5 · el prefijo invitado arranca VACÍO (r243 intacto)',
-                vacio is None, repr(vacio))
+        # r246 · ENTRA1 · el prefijo invitado ya no queda VACÍO: se SEMBRA
+        # su identidad de sesión en cada arranque (nombre (invitado),
+        # avatar+marco, ELO piso 100, monedas 0) — la regla r243 «no
+        # persiste» se mantiene: se vacía y se re-siembra en cada boot.
+        afirmar('A5 · el prefijo invitado arranca SEMBRADO ((invitado), r246)',
+                vacio == '(invitado)', repr(vacio))
         activo = await pg.evaluate('() => window.__PP_PERFILES.actual().id')
         afirmar('A6 · la sesión quedó en el invitado', activo == 'invitado',
                 repr(activo))

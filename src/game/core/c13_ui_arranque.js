@@ -102,18 +102,37 @@ loadPaddleModel().then((paddleModel) => {
   // sesión VR directo al salón, sin segunda diana. El aviso es
   // pointer-events:none (00_head) y el listener vive en window: acepta el
   // toque en CUALQUIER parte del lienzo.
+  // r245 · INV1 · VUELTA EN UN TOQUE TRAS CAMBIAR DE PERFIL: el cambio
+  // recarga la página y la sesión XR muere con el documento (el dueño:
+  // «al darle a jugar como invitado desde Mi perfil me saca del juego»).
+  // El motor deja pp_volver_vr en sessionStorage cuando el reload sale de
+  // una sesión viva ('1' VR · 'ar' passthrough): aquí se CONSUME y se
+  // re-arma el mismo aviso del ?vr=1 — un toque en cualquier parte y estás
+  // dentro de nuevo, ya en el perfil nuevo. Sin señal (cambio en 2D, boots
+  // normales) nada cambia: el salón 2D de siempre.
   try {
     const _q = new URLSearchParams(location.search);
-    const _autoAR = _q.get('ar') === '1';
-    if (_q.get('vr') === '1' || _autoAR) {
+    let _autoAR = _q.get('ar') === '1';
+    let _deCambio = false;
+    try {
+      const _vuelta = window.sessionStorage.getItem('pp_volver_vr');
+      if (_vuelta) {
+        window.sessionStorage.removeItem('pp_volver_vr');
+        _deCambio = true;
+        if (_vuelta === 'ar') _autoAR = true;
+      }
+    } catch (eVuelta) { /* sessionStorage ausente: sin cortesía */ }
+    if (_q.get('vr') === '1' || _autoAR || _deCambio) {
       const _es = TLang() !== 'en';
       const _hint = document.createElement('div');
       _hint.id = 'tapvr';
-      _hint.textContent = _es
-        ? (_autoAR ? 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN TU HABITACIÓN'
-                   : 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN VR')
-        : (_autoAR ? 'TAP ANYWHERE TO ENTER YOUR ROOM'
-                   : 'TAP ANYWHERE TO ENTER VR');
+      _hint.textContent = _deCambio
+        ? (_es ? 'PERFIL CAMBIADO — TOCA EN CUALQUIER PARTE PARA VOLVER A ENTRAR EN VR'
+               : 'PROFILE SWITCHED — TAP ANYWHERE TO RE-ENTER VR')
+        : (_es ? (_autoAR ? 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN TU HABITACIÓN'
+                          : 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN VR')
+               : (_autoAR ? 'TAP ANYWHERE TO ENTER YOUR ROOM'
+                          : 'TAP ANYWHERE TO ENTER VR'));
       document.body.appendChild(_hint);
       if (_autoAR) {
         // mismo camino que el arbtn de la portada antigua: pref persistente

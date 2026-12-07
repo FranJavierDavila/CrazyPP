@@ -86,18 +86,106 @@
     return s ? (s.monedas | 0) : 0;
   }
 
+  // ── r243 · PIN DE PERFIL ── protección opt-in de un perfil en las gafas
+  // compartidas. El PIN (4 dígitos) NUNCA se guarda en claro: SHA-256
+  // síncrono con sal aleatoria por perfil (Web Crypto es asíncrono y el
+  // menú no puede esperar). El desbloqueo vive en SESIÓN (Set en memoria):
+  // muere con la página — cambiar de perfil recarga y limpia solo.
+  const DESBLOQ = new Set();
+  function sha256hex(mjs) {
+    const bytes = (typeof TextEncoder !== 'undefined')
+      ? new TextEncoder().encode(String(mjs))
+      : (function () {
+        const s = unescape(encodeURIComponent(String(mjs))); const a = [];
+        for (let i = 0; i < s.length; i++) a.push(s.charCodeAt(i) & 255);
+        return a;
+      })();
+    const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+      0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+      0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+      0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+      0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+      0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+      0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+      0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+      0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    let H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f,
+      0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const L = bytes.length;
+    const total = (((L + 8) >> 6) + 1) << 6;   // longitud con relleno + cola
+    const M = new Array(total).fill(0);
+    for (let i = 0; i < L; i++) M[i] = bytes[i];
+    M[L] = 0x80;
+    const bits = L * 8;
+    M[total - 4] = (bits >>> 24) & 255;
+    M[total - 3] = (bits >>> 16) & 255;
+    M[total - 2] = (bits >>> 8) & 255;
+    M[total - 1] = bits & 255;
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    const w = new Array(64);
+    for (let b0 = 0; b0 < total; b0 += 64) {
+      for (let t = 0; t < 16; t++) {
+        w[t] = (M[b0 + t * 4] << 24) | (M[b0 + t * 4 + 1] << 16) |
+          (M[b0 + t * 4 + 2] << 8) | M[b0 + t * 4 + 3];
+      }
+      for (let t = 16; t < 64; t++) {
+        const s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+        const s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+      }
+      let a = H[0], b = H[1], c2 = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let t = 0; t < 64; t++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[t] + w[t]) | 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const mj = (a & b) ^ (a & c2) ^ (b & c2);
+        const t2 = (S0 + mj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0;
+        d = c2; c2 = b; b = a; a = (t1 + t2) | 0;
+      }
+      H = [(H[0] + a) | 0, (H[1] + b) | 0, (H[2] + c2) | 0, (H[3] + d) | 0,
+        (H[4] + e) | 0, (H[5] + f) | 0, (H[6] + g) | 0, (H[7] + h) | 0];
+    }
+    return H.map((x) => ('00000000' + (x >>> 0).toString(16)).slice(-8)).join('');
+  }
+  function salNueva() {
+    try {
+      const a = new Uint8Array(16);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      return Array.from(a).map((x) => ('0' + x.toString(16)).slice(-2)).join('');
+    } catch (eS) {
+      let s = '';
+      for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
+      return s;
+    }
+  }
+  function pinOk(pin) { return /^\d{4}$/.test(String(pin || '')); }
+  const ID_INVITADO = 'invitado';   // r243 · perfil virtual de INVITADO
+
   window.__PP_PERFILES = {
     lista() {
       const r = asegurar();
       const act = activoId();
-      return r.perfiles.map((p) => ({
+      const filas = r.perfiles.map((p) => ({
         id: p.id, nombre: p.nombre, activo: p.id === act,
         monedas: monedasDe(p.id),
+        pin: !!(p.pinHash && p.pinSalt),   // r243 · candado en la lista
       }));
+      // r243 · el INVITADO = entrada fija SIEMPRE disponible, sin registro
+      // ni persistencia: su prefijo ppinv: se vacía al arrancar cada sesión
+      filas.push({
+        id: ID_INVITADO, nombre: 'Invitado', activo: act === ID_INVITADO,
+        monedas: monedasDe(ID_INVITADO), pin: false, invitado: true,
+      });
+      return filas;
     },
     actual() {
       const r = asegurar();
       const act = activoId();
+      if (act === ID_INVITADO) return { id: ID_INVITADO, nombre: 'Invitado', invitado: true };
       return r.perfiles.find((p) => p.id === act) ||
         r.perfiles[0] || { id: 'pp1', nombre: 'Jugador 1' };
     },
@@ -125,6 +213,7 @@
     },
     borrar(id) {
       const r = asegurar();
+      if (id === ID_INVITADO) return false;   // r243 · el invitado no se borra
       if (id === activoId() || r.perfiles.length <= 1) return false;
       const i = r.perfiles.findIndex((x) => x.id === id);
       if (i < 0) return false;
@@ -142,10 +231,81 @@
     },
     cambiar(id) {
       const r = asegurar();
-      if (!r.perfiles.some((p) => p.id === id)) return false;
+      // r243 · el INVITADO es clicable sin estar en el registro
+      if (id !== ID_INVITADO && !r.perfiles.some((p) => p.id === id)) return false;
       if (id === activoId()) return false;
       escNat(A_CLAVE, id);
       try { window.location.reload(); } catch (eR) { /* */ }
+      return true;
+    },
+    // ── r243 · PIN DE PERFIL ── el UI (c12) pide/verifica; el motor guarda
+    // el hash y recuerda el desbloqueo de SESIÓN. Campos del registro:
+    // pinSalt (32 hex) + pinHash (64 hex) — ausentes = perfil sin PIN.
+    pinTiene(id) {
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      return !!(p && p.pinHash && p.pinSalt);
+    },
+    pinPon(id, pin) {
+      if (!pinOk(pin)) return false;
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p) return false;
+      p.pinSalt = salNueva();
+      p.pinHash = sha256hex(p.pinSalt + ':' + pin);
+      guardaRegistro(r);
+      return true;
+    },
+    pinVerifica(id, pin) {
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p || !p.pinHash || !pinOk(pin)) return false;
+      if (sha256hex(p.pinSalt + ':' + pin) !== p.pinHash) return false;
+      DESBLOQ.add(id);   // válido para la sesión (muere con la página)
+      return true;
+    },
+    desbloqueado(id) { return DESBLOQ.has(id); },
+    pinCambia(id, actual, nuevo) {
+      if (!this.pinVerifica(id, actual)) return false;
+      return this.pinPon(id, nuevo);
+    },
+    pinQuita(id, pin) {
+      if (!this.pinVerifica(id, pin)) return false;
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p) return false;
+      delete p.pinHash; delete p.pinSalt;
+      guardaRegistro(r);
+      return true;
+    },
+    // quitar el PIN tras haberlo demostrado en la SESIÓN (desbloquear para
+    // jugar): pide lo mismo una vez por página, no en cada operación
+    pinQuitaSesion(id) {
+      if (!DESBLOQ.has(id)) return false;
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p) return false;
+      delete p.pinHash; delete p.pinSalt;
+      guardaRegistro(r);
+      return true;
+    },
+    // r243 · «he olvidado el PIN»: la única salida honesta es borrar TODO
+    // el dispositivo (todos los perfiles, sus datos y el registro). El
+    // dueño real nunca queda bloqueado sin escape; nadie se apropia del
+    // perfil de otro. La telemetría (pp_tele_*) es de nivel dispositivo
+    // y sobrevive: no es de ningún perfil.
+    resetDispositivo() {
+      try {
+        const quitan = [];
+        for (let i = 0; i < NATIVO.length; i++) {
+          const k = NATIVO.key(i);
+          if (k && (k === R_CLAVE || k === A_CLAVE ||
+              (k.indexOf('pp') === 0 && k.indexOf('pp_tele_') !== 0))) quitan.push(k);
+        }
+        quitan.forEach(borNat);
+      } catch (eR) { /* */ }
+      DESBLOQ.clear();
+      try { window.location.reload(); } catch (eRL) { /* */ }
       return true;
     },
     // diagnóstico/QA: prefijo CONGELADO de esta página e id activo (qa_r241)
@@ -197,6 +357,18 @@
     try { window.__PP_LS_NATIVO = NATIVO; } catch (eW) { /* */ }
   }
   asegurar();   // registro + migración ANTES de que nada del juego lea LS
+  // r243 · la sesión INVITADO no persiste: al ARRANCAR con el invitado
+  // activo se vacía su prefijo — el invitado juega con nada y deja nada.
+  if (activoId() === ID_INVITADO) {
+    try {
+      const quitan = [];
+      for (let i = 0; i < NATIVO.length; i++) {
+        const k = NATIVO.key(i);
+        if (k && k.indexOf(prefijo(ID_INVITADO)) === 0) quitan.push(k);
+      }
+      quitan.forEach(borNat);
+    } catch (eG) { /* */ }
+  }
   instala();
 })();
 
@@ -1143,6 +1315,27 @@ const I18N_STRINGS = {
     perf_renombrar: 'RENOMBRAR',
     perf_borrar: 'BORRAR',
     perf_recarga: 'Cambiar de perfil reinicia el juego · cada perfil guarda sus monedas, logros, compras, skins, ajustes y nombre',
+    // r243 · PIN por perfil + invitado
+    perf_invitado: 'INVITADO',
+    perf_inv_sub: 'sín guardar · nada se conserva al salir',
+    perf_pin: 'PIN',
+    pin_titulo_go: 'DESBLOQUEA «{v}»',
+    pin_titulo_del: 'PARA BORRAR «{v}»',
+    pin_titulo_nuevo: 'PIN NUEVO DE 4 CIFRAS',
+    pin_titulo_confirm: 'REPITE EL PIN',
+    pin_titulo_cambiar: 'ESCRIBE EL PIN ACTUAL',
+    pin_aviso_mal: 'PIN INCORRECTO · QUEDAN {n}',
+    pin_aviso_corta: 'FALTAN CIFRAS',
+    pin_aviso_distinto: 'NO COINCIDE · EMPIEZA DE NUEVO',
+    pin_puesto: 'PIN GUARDADO',
+    pin_quito: 'PIN QUITADO',
+    pin_quita: 'QUITAR PIN',
+    pin_reset: '¿OLVIDASTE EL PIN? RESTABLECER DISPOSITIVO',
+    pin_reset_arm: 'SE BORRARÁN TODOS LOS PERFILES · TOCA OTRA VEZ',
+    pin_bloqueo: '3 INTENTOS FALLIDOS · VUELVE A LA LISTA',
+    pin_intentos: 'INTENTOS RESTANTES: {n}',
+    pin_borro: 'PERFIL BORRADO',
+    perf_pin_sub: 'El PIN protege este perfil en estas gafas · optativo',
     shop_t: 'TIENDA CRAZY',
     shop_ask: '¿Comprar «{v}» por {n} monedas?',
     shop_buy: 'COMPRAR · {n}',
@@ -2507,6 +2700,27 @@ const I18N_STRINGS = {
     perf_renombrar: 'RENAME',
     perf_borrar: 'DELETE',
     perf_recarga: 'Switching profiles restarts the game · each profile keeps its own coins, achievements, purchases, skins, settings and name',
+    // r243 · PIN per profile + guest
+    perf_invitado: 'GUEST',
+    perf_inv_sub: 'not saved · nothing is kept',
+    perf_pin: 'PIN',
+    pin_titulo_go: 'UNLOCK «{v}»',
+    pin_titulo_del: 'TO DELETE «{v}»',
+    pin_titulo_nuevo: 'NEW 4-DIGIT PIN',
+    pin_titulo_confirm: 'REPEAT THE PIN',
+    pin_titulo_cambiar: 'TYPE THE CURRENT PIN',
+    pin_aviso_mal: 'WRONG PIN · {n} LEFT',
+    pin_aviso_corta: 'MORE DIGITS NEEDED',
+    pin_aviso_distinto: 'THEY DO NOT MATCH · START AGAIN',
+    pin_puesto: 'PIN SAVED',
+    pin_quito: 'PIN REMOVED',
+    pin_quita: 'REMOVE PIN',
+    pin_reset: 'FORGOT THE PIN? RESET DEVICE',
+    pin_reset_arm: 'ALL PROFILES WILL BE ERASED · TAP AGAIN',
+    pin_bloqueo: '3 FAILED ATTEMPTS · BACK TO THE LIST',
+    pin_intentos: 'ATTEMPTS LEFT: {n}',
+    pin_borro: 'PROFILE DELETED',
+    perf_pin_sub: 'The PIN protects this profile on these goggles · optional',
     shop_t: 'CRAZY SHOP',
     shop_ask: 'Buy "{v}" for {n} coins?',
     shop_buy: 'BUY · {n}',
@@ -3928,7 +4142,7 @@ export const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.19-ECON2';
+  const VERSION = '3.11.19-PIN1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios

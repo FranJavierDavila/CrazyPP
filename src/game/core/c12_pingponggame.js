@@ -4203,6 +4203,7 @@ export class PingPongGame {
         'rankme', 'rank', 'champhist', 'hallpick', 'dueloask',
         'jugar', 'perfil', 'perfil_edit',   // r156 · MI PERFIL + JUGAR
         'eco', 'perfiles',   // r241 · ECONOMÍA y PERFILES pintan nativo (sin placa legada)
+        'pin',   // r243 · PIN1 · el pad numérico también pinta nativo
         'optsJuego', 'optsSala', 'optsSalaRoom', 'optsSalaMesa',
         'optsSalaBola', 'optsSalaHall', 'optsSonido', 'optsVisual',
         // r157 · 'optsPerfil' fuera: la categoría PERFIL Y DATOS se mudó a
@@ -4505,6 +4506,16 @@ export class PingPongGame {
     // r241 · página PERFILES — varios jugadores en el mismo dispositivo
     if (this.menuPage === 'perfiles') {
       this.drawMenuPerfiles(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
+    // r243 · PIN1 · página PIN — pad numérico para desbloquear/autorizar/
+    // poner el PIN de un perfil (protección opt-in en gafas compartidas)
+    if (this.menuPage === 'pin') {
+      this.drawMenuPin(rects);
       this.menuRects = rects;
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);
@@ -11233,7 +11244,16 @@ export class PingPongGame {
         // Todo el estado (monedas, logros, stats, compras, skins, ajustes,
         // nombre, PID online) vive bajo el prefijo del perfil: al recargar
         // arranca el otro jugador exacto donde lo dejó.
-        try { if (window.__PP_PERFILES) window.__PP_PERFILES.cambiar(arg); } catch (ePF) { /* */ }
+        // r243 · PIN1 · un perfil con PIN pide su código ANTES de cambiar
+        // (3 intentos; al tercero vuelve a la lista sin cambiar nada).
+        try {
+          const PFA = window.__PP_PERFILES;
+          if (PFA && PFA.pinTiene && PFA.pinTiene(arg) && !PFA.desbloqueado(arg)) {
+            this._pinAbre('go', arg);
+            break;
+          }
+          if (PFA) PFA.cambiar(arg);
+        } catch (ePF) { /* */ }
         break;
       case 'pfnew':
         try { if (window.__PP_PERFILES) window.__PP_PERFILES.crear(); } catch (ePFN) { /* */ }
@@ -11251,8 +11271,39 @@ export class PingPongGame {
         this.drawMenu();
         break;
       case 'pfdel':
-        try { if (window.__PP_PERFILES) window.__PP_PERFILES.borrar(arg); } catch (ePFD) { /* */ }
+        // r243 · PIN1 · borrar un perfil PROTEGIDO pide su PIN primero
+        // (nadie elimina el perfil ajeno por vicio; el dueño demostrando
+        // la clave en la sesión ya no se la piden dos veces).
+        try {
+          const PFD = window.__PP_PERFILES;
+          if (PFD && PFD.pinTiene && PFD.pinTiene(arg) && !PFD.desbloqueado(arg)) {
+            this._pinAbre('del', arg);
+            break;
+          }
+          if (PFD && PFD.borrar(arg)) this._pinAviso = T('pin_borro');
+        } catch (ePFD) { /* */ }
         this.drawMenu();
+        break;
+      case 'pfpin':
+        // r243 · PIN1 · gestión del PIN: ponerlo si no lo tiene; cambiarlo
+        // o quitarlo si lo tiene (pidiendo el actual, salvo que la sesión
+        // ya lo haya demostrado al desbloquear para jugar). El INVITADO no
+        // tiene PIN (no guarda nada que proteger).
+        try {
+          const PFP = window.__PP_PERFILES;
+          const esInv = PFP && PFP.lista().some((p) => p.id === arg && p.invitado);
+          if (PFP && !esInv) {
+            if (PFP.pinTiene(arg)) {
+              if (PFP.desbloqueado(arg)) this._pinAbre('nuevo', arg, true);
+              else this._pinAbre('cambiar', arg);
+            } else this._pinAbre('nuevo', arg, false);
+          }
+        } catch (ePFP) { /* */ }
+        this.drawMenu();
+        break;
+      case 'pinkey':
+        // r243 · PIN1 · teclas del pad numérico de la página PIN
+        this._pinTecla(arg);
         break;
       case 'page':
         // v2.110 · HUB: navegación entre páginas del menú
@@ -11263,6 +11314,7 @@ export class PingPongGame {
         // (carrusel de posters en el fondo actual). Sin XR (portada 2D) o
         // sin catálogo cargado, cae a la página legada como hasta hoy.
         this._tiendaCompra = null;   // r85 · la tienda no sobrevive a la navegación
+        this._pinAviso = null;   // r243 · el aviso del gestor de perfiles tampoco
         // AJUS2 · fase 214 · «Ajustes» ya NO abre una cartela 3D aparte:
         // vive en la panela del arco como el apartado JUGAR (cartela
         // data-driven del tema) — el arco recibe el rayo, el hover SUENA
@@ -13813,6 +13865,171 @@ export class PingPongGame {
    *  vive en c00 (prefijo de localStorage + registro + migración); aquí
    *  sólo se pinta la lista y se despachan pfgo/pfren/pfdel/pfnew. Cambiar
    *  de perfil REINICIA el juego (una sola fuente de estado vivo). */
+  // ── r243 · PIN1 · helpers del PIN de perfil ──────────────────────────
+  // La página PIN (menuPage 'pin') se abre con _pinAbre y sus teclas
+  // llegan por el despachador ('pinkey'). Estados: _pinMode go|del|
+  // cambiar|nuevo|confirm · _pinId · _pinBuf · _pinPend (primera entrada
+  // del alta) · _pinIntentos (0-3) · _pinAviso · _pinReset (armado del
+  // reset de dispositivo) · _pinQuita (QUITAR PIN visible en 'nuevo').
+  _pinAbre(modo, id, quita) {
+    this._pinMode = modo;
+    this._pinId = id;
+    this._pinBuf = '';
+    this._pinPend = null;
+    this._pinIntentos = 0;
+    this._pinAviso = null;
+    this._pinReset = 0;
+    this._pinQuita = !!quita;
+    this.audio.playOsc(720, 900, 0.05, 'sine', 0.1, 0);
+    this.menuPage = 'pin';
+    this.drawMenu();
+  }
+  _pinLimpia() {
+    this._pinMode = null;
+    this._pinId = null;
+    this._pinBuf = '';
+    this._pinPend = null;
+    this._pinIntentos = 0;
+    this._pinAviso = null;
+    this._pinReset = 0;
+    this._pinQuita = false;
+  }
+  _pinTecla(arg) {
+    const API = (typeof window !== 'undefined') ? window.__PP_PERFILES : null;
+    // ¿OLVIDASTE EL PIN? → armado y segundo toque = reset del dispositivo
+    if (arg === 'reset') {
+      if (!this._pinReset) {
+        this._pinReset = 1;
+        this.audio.playOsc(300, 220, 0.12, 'square', 0.12, 0);
+        this.drawMenu();
+        return;
+      }
+      try { if (API) API.resetDispositivo(); } catch (eRS) { /* */ }
+      return;
+    }
+    this._pinReset = 0;   // cualquier otra tecla desarma el reset
+    if (arg === 'back') {
+      this._pinLimpia();
+      this.menuPage = 'perfiles';
+      this.drawMenu();
+      return;
+    }
+    if (arg === 'quit') {
+      // QUITAR PIN: sólo si la clave se demostró en esta sesión
+      let okQ = false;
+      try { okQ = API && API.pinQuitaSesion(this._pinId); } catch (eQ) { /* */ }
+      this._pinLimpia();
+      this.menuPage = 'perfiles';
+      this._pinAviso = okQ ? T('pin_quito') : T('pin_bloqueo');
+      this.drawMenu();
+      return;
+    }
+    if (arg === 'del') {
+      this._pinBuf = (this._pinBuf || '').slice(0, -1);
+      this.drawMenu();
+      return;
+    }
+    if (arg === 'ok') {
+      const buf = this._pinBuf || '';
+      const modo = this._pinMode;
+      if (modo === 'nuevo') {
+        // alta: pedirlo dos veces (_pinPend guarda la primera)
+        if (buf.length < 4) {
+          this._pinAviso = T('pin_aviso_corta');
+          this.drawMenu();
+          return;
+        }
+        this._pinPend = buf;
+        this._pinBuf = '';
+        this._pinMode = 'confirm';
+        this._pinAviso = null;
+        this.drawMenu();
+        return;
+      }
+      if (modo === 'confirm') {
+        if (buf === this._pinPend) {
+          let okP = false;
+          try { okP = API && API.pinPon(this._pinId, buf); } catch (eP) { /* */ }
+          this._pinLimpia();
+          this.menuPage = 'perfiles';
+          this._pinAviso = okP ? T('pin_puesto') : T('pin_aviso_distinto');
+          this.drawMenu();
+        } else {
+          this._pinMode = 'nuevo';
+          this._pinPend = null;
+          this._pinBuf = '';
+          this._pinAviso = T('pin_aviso_distinto');
+          this.drawMenu();
+        }
+        return;
+      }
+      // verificación (go · del · cambiar)
+      let okV = false;
+      try { okV = API && API.pinVerifica(this._pinId, buf); } catch (eV) { /* */ }
+      if (!okV) {
+        this._pinIntentos = (this._pinIntentos | 0) + 1;
+        if (this._pinIntentos >= 3) {
+          this._pinLimpia();
+          this._pinAviso = T('pin_bloqueo');
+          this.menuPage = 'perfiles';
+          this.drawMenu();
+        } else {
+          this._pinBuf = '';
+          this._pinAviso = T('pin_aviso_mal', { n: 3 - this._pinIntentos });
+          this.drawMenu();
+        }
+        return;
+      }
+      if (modo === 'go') {
+        const pid = this._pinId;
+        this._pinLimpia();
+        try { if (API) API.cambiar(pid); } catch (eG) { /* */ }   // recarga
+        return;
+      }
+      if (modo === 'del') {
+        const pid = this._pinId;
+        let okD = false;
+        try { okD = API && API.borrar(pid); } catch (eD) { /* */ }
+        this._pinLimpia();
+        this.menuPage = 'perfiles';
+        this._pinAviso = okD ? T('pin_borro') : T('pin_bloqueo');
+        this.drawMenu();
+        return;
+      }
+      if (modo === 'cambiar') {
+        // el actual es correcto → pedir el NUEVO (con QUITAR disponible)
+        this._pinMode = 'nuevo';
+        this._pinPend = null;
+        this._pinBuf = '';
+        this._pinAviso = null;
+        this._pinQuita = true;
+        this.audio.playOsc(660, 990, 0.09, 'triangle', 0.12, 0);
+        this.drawMenu();
+      }
+      return;
+    }
+    if (/^\d$/.test(arg) && (this._pinBuf || '').length < 4) {
+      this._pinBuf = (this._pinBuf || '') + arg;
+      this._pinAviso = null;
+      this.audio.playOsc(520, 700, 0.04, 'sine', 0.08, 0);
+      this.drawMenu();
+    }
+  }
+  _candadoDibuja(c, x, y, s) {
+    // r243 · candado de perfil: asa (arco) + cuerpo redondeado, a juego
+    // con los iconos del arco sin cargar imagen
+    c.save();
+    c.strokeStyle = '#ffd25e';
+    c.fillStyle = '#ffd25e';
+    c.lineWidth = Math.max(2, s * 0.16);
+    c.beginPath();
+    c.arc(x + s / 2, y + s * 0.38, s * 0.26, Math.PI, 0);
+    c.stroke();
+    this._vestRR(c, x, y + s * 0.38, s, s * 0.6, s * 0.12);
+    c.fill();
+    c.restore();
+  }
+
   drawMenuPerfiles(rects) {
     const c = this.menuCanvas.getContext('2d');
     const btn = this._menuBtn;
@@ -13834,37 +14051,138 @@ export class PingPongGame {
     c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     c.font = '900 56px Outfit, system-ui, sans-serif';
     c.fillText(T('perf_sel'), x0 + 150, 215);
-    const y0 = 300, hF = 132, sep = 16, maxF = 5;
+    const y0 = 300, hF = 132, sep = 16, maxF = 6;   // 5 perfiles + INVITADO
     lista.slice(0, maxF).forEach((p, i) => {
       const y = y0 + i * (hF + sep);
       panel(x0, y, W, hF);
+      const nom = p.invitado ? T('perf_invitado') : (p.nombre || ('#' + p.id));
       c.textAlign = 'left';
       c.fillStyle = p.activo ? '#35c8ff' : '#ffffff';
       c.font = '800 40px Outfit, system-ui, sans-serif';
-      c.fillText(p.nombre || ('#' + p.id), x0 + 36, y + 55);
+      c.fillText(nom, x0 + 36, y + 55);
+      if (p.pin) this._candadoDibuja(c, x0 + 46 + c.measureText(nom).width, y + 18, 32);
       c.fillStyle = p.activo ? '#7dd7ff' : '#6b7a8a';
       c.font = '600 24px Outfit, system-ui, sans-serif';
       c.fillText(p.activo
         ? T('perf_activo') + '  ·  ' + T('eco_saldo', { n: p.monedas | 0 })
-        : T('eco_saldo', { n: p.monedas | 0 }), x0 + 36, y + 98);
-      if (!p.activo) {
-        const bx = x0 + W - 436;
-        btn('pfgo:' + p.id, bx, y + 24, 118, 86, T('perf_cambiar'),
-          false, undefined, undefined, 24);
-        btn('pfren:' + p.id, bx + 128, y + 24, 182, 86, T('perf_renombrar'),
+        : (p.invitado ? T('perf_inv_sub')
+          : T('eco_saldo', { n: p.monedas | 0 })), x0 + 36, y + 98);
+      if (p.invitado) {
+        // r243 · el INVITADO: sólo JUGAR — sin registro, sin datos que
+        // proteger ni borrar
+        if (!p.activo) btn('pfgo:' + p.id, x0 + W - 146, y + 24, 110, 86,
+          T('perf_cambiar'), false, undefined, undefined, 24);
+      } else if (p.activo) {
+        // r243 · el perfil ACTIVO gestiona su propio PIN desde su fila
+        btn('pfpin:' + p.id, x0 + W - 126, y + 24, 90, 86, T('perf_pin'),
           false, undefined, undefined, 22);
-        btn('pfdel:' + p.id, bx + 320, y + 24, 104, 86, T('perf_borrar'),
+      } else {
+        const bx = x0 + W - 536;
+        btn('pfgo:' + p.id, bx, y + 24, 110, 86, T('perf_cambiar'),
+          false, undefined, undefined, 24);
+        btn('pfpin:' + p.id, bx + 120, y + 24, 90, 86, T('perf_pin'),
+          false, undefined, undefined, 22);
+        btn('pfren:' + p.id, bx + 220, y + 24, 196, 86, T('perf_renombrar'),
+          false, undefined, undefined, 20);
+        btn('pfdel:' + p.id, bx + 426, y + 24, 104, 86, T('perf_borrar'),
           false, undefined, undefined, 22);
       }
     });
     // nuevo perfil (hasta 5: un casco compartido no necesita más) + nota
-    if (lista.length < maxF) {
+    const reales = lista.filter((p) => !p.invitado).length;
+    if (reales < 5) {
       btn('pfnew', x0, y0 + Math.min(lista.length, maxF) * (hF + sep) + 24,
         W, 110, T('perf_nuevo'), false, undefined, undefined, 30);
     }
     c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
     c.fillText(T('perf_recarga'), x0 + 10,
       y0 + Math.min(lista.length + 1, maxF + 1) * (hF + sep) + 92);
+    // r243 · aviso del gestor (PIN puesto/quitado, borrado, bloqueo de
+    // intentos): bajo el título, siempre visible sin empujar el layout
+    if (this._pinAviso) {
+      c.fillStyle = '#ffd25e'; c.font = '800 24px Outfit, system-ui, sans-serif';
+      c.textAlign = 'left';
+      c.fillText(this._pinAviso, x0 + 150, 268);
+    }
+    c.restore();
+  }
+
+  drawMenuPin(rects) {
+    // r243 · PIN1 · pad numérico del PIN de perfil. Modos (_pinMode):
+    // go (desbloquear para jugar) · del (autorizar el borrado) ·
+    // cambiar (PIN actual) · nuevo (alta de 4 cifras) · confirm (repite).
+    // En verificación: 3 intentos y a la lista; «¿olvidaste el PIN?»
+    // armado a dos toques → resetDispositivo (borra TODOS los perfiles).
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this.drawMenuHeader(rects);
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80, W = pC.w - 160;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const API = (typeof window !== 'undefined') ? window.__PP_PERFILES : null;
+    const modo = this._pinMode || 'go';
+    const verif = (modo === 'go' || modo === 'del' || modo === 'cambiar');
+    let nombre = '';
+    try { nombre = API ? (API.nombre(this._pinId) || ('#' + this._pinId)) : ''; } catch (eN) { /* */ }
+    btn('pinkey:back', x0, 150, 120, 96, '‹', false, undefined, undefined, 34);
+    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.font = '900 56px Outfit, system-ui, sans-serif';
+    c.fillText(modo === 'go' ? T('pin_titulo_go', { v: nombre })
+      : modo === 'del' ? T('pin_titulo_del', { v: nombre })
+      : modo === 'confirm' ? T('pin_titulo_confirm')
+      : modo === 'cambiar' ? T('pin_titulo_cambiar')
+      : T('pin_titulo_nuevo'), x0 + 150, 215);
+    // los 4 círculos del código (rellenos según lo tecleado)
+    const buf = this._pinBuf || '';
+    for (let i = 0; i < 4; i++) {
+      const cx = x0 + W / 2 + (i - 1.5) * 96;
+      c.beginPath();
+      c.arc(cx, 330, 26, 0, Math.PI * 2);
+      if (i < buf.length) {
+        c.fillStyle = '#ffd25e';
+        c.fill();
+      } else {
+        c.strokeStyle = 'rgba(255,255,255,0.4)';
+        c.lineWidth = 3;
+        c.stroke();
+      }
+    }
+    c.textAlign = 'center';
+    if (this._pinAviso) {
+      c.fillStyle = '#ffd25e'; c.font = '800 26px Outfit, system-ui, sans-serif';
+      c.fillText(this._pinAviso, x0 + W / 2, 406);
+    } else if (verif) {
+      c.fillStyle = '#6b7a8a'; c.font = '600 24px Outfit, system-ui, sans-serif';
+      c.fillText(T('pin_intentos', { n: 3 - (this._pinIntentos | 0) }), x0 + W / 2, 406);
+    }
+    // el pad (calculadora: 789 arriba) — 3 columnas × 4 filas
+    const bw = 300, bh = 118, gp = 18;
+    const px0 = x0 + (W - (bw * 3 + gp * 2)) / 2;
+    const py0 = 460;
+    [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['del', '0', 'ok']]
+      .forEach((fila, f) => fila.forEach((t, col) => {
+        btn('pinkey:' + t, px0 + col * (bw + gp), py0 + f * (bh + gp), bw, bh,
+          t === 'del' ? 'DEL' : t === 'ok' ? 'OK' : t,
+          false, undefined, undefined, t === 'del' || t === 'ok' ? 30 : 44);
+      }));
+    const abajo = py0 + 4 * (bh + gp) + 6;
+    if (modo === 'nuevo' && this._pinQuita) {
+      // cambiar/poner con PIN ya demostrado: QUITAR disponible
+      btn('pinkey:quit', px0, abajo, bw * 3 + gp * 2, 96, T('pin_quita'),
+        false, undefined, undefined, 26);
+      c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.fillText(T('perf_pin_sub'), px0 + (bw * 3 + gp * 2) / 2, abajo + 130);
+    } else if (verif) {
+      // ¿OLVIDASTE EL PIN? → doble toque = reset del dispositivo entero
+      btn('pinkey:reset', px0, abajo, bw * 3 + gp * 2, 96,
+        this._pinReset ? T('pin_reset_arm') : T('pin_reset'),
+        !!this._pinReset, undefined, undefined, 24);
+    } else {
+      c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.fillText(T('perf_pin_sub'), px0 + (bw * 3 + gp * 2) / 2, abajo + 40);
+    }
     c.restore();
   }
 

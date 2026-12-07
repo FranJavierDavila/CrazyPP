@@ -14976,3 +14976,70 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   diseñado; el 405 del relay del ranking, informativo).
 - DEUDA RESTANTE (la de siempre): el arte shop_en.png sigue pendiente de
   entrega del dueño (con degradación elegante por diseño).
+
+## §142 · SHOP4/TIENDA4 · v3.11.24-TIENDA4 · fase 248 · LA SHOP SE VUELVE MINI-CARTELA PEGADA A LA GRANDE (PROMO ENCIMA DEL CARRITO SIN SOLAPARLO) Y LA TIENDA DEJA SUS FONDOS AZULES PARA VESTIRSE CON LA PIEL REAL DE LA CARTELA (ARTE TRANSPARENTE DEL DUEÑO) · PRODUCCIÓN VERIFICADA (220 OK + SMOKE)
+
+- ENCARGO DEL DUEÑO (dos ajustes en un envío): «el icono de shop, y la
+  ilustración de promo vamos a colocarlas como un añadido de la cartela
+  con una pequeña cartela propia pegada a la grande como muestro en el
+  adjunto y el icono de promo encima del carrito sin solaparse. Dentro de
+  la tienda se suprimen las areas de fondo azules (que aparecen en
+  mockup_tienda.png) que serían nuestra cartela y colocar todos los
+  elementos directamente sobre el fondo de la cartela respetando la
+  transparencia original de los diseños».
+- (1) SHOP4 · MINI-CARTELA PEGADA: el carrito suelto de r247 (430×372 a
+  x 274, flotando con 244 px de aire) pasa a ser UNA PEQUEÑA CARTELA
+  PROPIA de 350×360 (rect SH x 598 · y 140) vestida con la MISMA piel que
+  la Main (fondo.png resuelto por TEMA con la clave sin extensión _uiK —
+  lección de la 1.ª pasada: la caché _uiCv guarda 'Main/fondo', NO
+  'Main/fondo.png'; fallback a cristal navy pintado si faltara) y con el
+  borde DERECHO del tablero en x 948 = el canto izquierdo de la panela C:
+  PEGADA a la gran cartela por la tangente del arco (la pancarta
+  proyectada del adjunto). El CARRITO (shop.png 591×512 — alfa limpio,
+  sin tablero horneado, verificado) vive DENTRO: cartW 220 centrado,
+  apoyado 22 px sobre el pie (cartPieM) → top en y≈288. LA PROMO encima
+  SIN SOLAPARLO: el centro Y se ancla POR DEBAJO (cartTop − promoGap 22)
+  y se recalcula por frame con el alto REAL de la promo viva (cada arte
+  manda su aspecto; cartTop deriva del arte CARGADO — shop_en podría
+  traer otro aspecto). Peor caso flotación abajo (−10) + latido lleno
+  (+12,5 %) → borde inferior y≈283: 5 px POR ENCIMA del carrito. El
+  apuntado enciende la MINI-CARTELA entera (sombra dorada sobre el alfa
+  del fondo); hit page:tienda 590..956 × 132..508. Flotación, lub-dub,
+  halo cada 10 s y crossfade: INTACTOS (promoW 260→180, el halo ×1.30
+  sigue dentro del tablero).
+- (2) TIENDA4 · ARTE TRANSPARENTE SOBRE LA CARTELA REAL: el dueño
+  RE-ENTREGÓ tienda_es.png / tienda_en.png (3200×2200 RGBA) con las
+  bandas de fondo del mockup ahora TRANSPARENTES (43,7/43,9 % de alfa —
+  el optimizador r238 las había aplastado a RGB con .convert('RGB')).
+  optimiza_tienda_r248.py compara candidatos CON alfa (WebP q92/q85/q80 ·
+  PNG RGBA · paleta FASTOCTREE) midiendo el error RGB SOLO sobre píxeles
+  opacos + fidelidad del ALFA: instala webp q92 (451/444 KB — peso
+  equivalente al arte aplastado; PNG RGBA 6,7× descartado por presupuesto)
+  con ALFA EXACTO (±0.000 %) en los nombres canónicos tienda_es/en.webp —
+  el cargador c12 no cambia y el fallback _en → _es queda intacto. El
+  pintor drawMenuTienda tiende ahora el arte ENCIMA de la MISMA piel que
+  la Main (fondo.png del tema, clave _uiK) dentro del clip FIN2 (radio 28
+  + filete oro): rótulo TIENDA, píldora del monedero, MÁS VENDIDOS, las 3
+  tarjetas navy, RECARGAR y los 8 botones caen DIRECTOS sobre el cristal
+  de la cartela — las bandas grises/azules del mockup desaparecen (los
+  8 grupos de X del adjunto del dueño = exactamente el alfa nuevo).
+- LECCIONES DE LA FASE: (a) build_game.py SIN CPP_RAIZ aborta con «piezas
+  que faltan» y su primera pasada fue ensayo seco — la regla de la casa
+  (CPP_RAIZ en TODO script) volvió a cobrarse una pasada; (b) la sonda
+  probe_entra_r246 ARRASTRABA UNA FUGA de navegador: el de D2 (línea 292)
+  nunca se cerraba y F arrancaba con dos SwiftShader vivos → el kernel
+  mataba el 2.º (EPIPE del driver, crash reproducible de Node 24.11.1)
+  — parcheado cerrando el navegador de cada sección como hacen A-D/E;
+  (c) el diagnóstico con estado del juego (diag_r248.py) distingue en
+  segundos «código viejo servido» (SH antiguo) de «clave de caché errónea»
+  (uiCvKeys) — herramienta de casa nueva.
+- QA: capturas antes/después (r248_shop_panoramica · r248_tienda_cartela
+  — mini-cartela pegada con promo respirando encima; tienda con los
+  elementos directos sobre el cristal) · probe_entra_r246 29/0 (con el
+  cierre de la fuga) · probe_inv_r245 21/0 · qa_r243_pin 46/0 · qa_r241
+  28/0 · r118 29/0 · qa_version 31/0 · audit_r244 20 OK · 0 avisos ·
+  sondas vivas re-pinadas a 3.11.24-TIENDA4: sync 33/33 · salir PASS ·
+  setf 25/25 · crear PASS · mapa 32/32 · sellos bump_version (c00 + badge
+  + hub + sw.js CACHE + VERSION.json) · golden nuevo 9413f50942d46ad5…
+  (2,962,178 B · contra-verificación BYTE-EXACTO) · 0 pageerrors en las
+  capturas.

@@ -299,6 +299,11 @@ async def main():
           return true;
         }""")
         afirmar('D2 · el candado de PIN se dibuja sin receta nueva', gapi)
+        # r248 · cierre del navegador de D2 — quedaba ABIERTO y F arrancaba
+        # con dos SwiftShader vivos: el kernel mataba el 2.º (EPIPE del
+        # driver) y la F entera se caía (lección: cada sección cierra el
+        # SUYO, como hacen A-D y E)
+        await b.close()
 
         # ══ E · CAMBIO DE PERFIL EN UN TOQUE ══
         print('E · la fila entera de PERFILES cambia de perfil (y pide PIN)')

@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.23-TIENDA3</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.24-TIENDA4</span>
     </div>
   </main>
 
@@ -4730,7 +4730,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.23-TIENDA3';
+  const VERSION = '3.11.24-TIENDA4';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -24806,28 +24806,34 @@ class PingPongGame {
   static SHOP = {
     // arte del dueño (r247 · shop.png 591×512 · promo_*.png recortados con alfa)
     base: 'assets/ui/UI_Default/Shop/',
-    // r247 · TIENDA3 · ARTE MODESTO (dueño: «Actualizamos el botón de la
-    // tienda por algo más modesto, shop.png alineado con la cartela por su
-    // parte superior y encima el icono de promo tal como lo tenemos ahora
-    // con su movimiento y resplandor»): el puesto con toldo (768×1024) se
-    // jubila — el nuevo carrito 591×512 entra UNIFORME (aspecto intacto)
-    // a 430×372 CENTRADO en la rodaja L y con su borde SUPERIOR en y 130:
-    // la alineación con el borde superior de la cartela es VISUAL (medida
-    // mide_shop_r247.py): el tablero C es full-bleed (top +0,795 m) y la
-    // rodaja L sólo llega a +0,60 m — la línea del top de la cartela en
-    // proyección cae en y≈130 del lienzo L (calibrado con el puesto viejo:
-    // canvas 200→140 px de página · icono 236→163; pendiente 0,64 px/px),
-    // así el carrito nace en la MISMA banda alta que la cartela central,
-    // como el círculo verde de la captura del dueño.
-    x: 274, y: 130, w: 430, h: 372,
-    // CENTRO de la promo sobre el icono — FRACCIONES del rect de la shop
-    // (antes ventCx/ventCy en píxeles nativos del arte jubilado 768×1024):
-    // centrada en X y elevada al 42 % del alto — sobre el centro del
-    // carrito, el sitio del círculo verde de la captura del dueño.
-    ventFx: 0.5, ventFy: 0.42,
-    promoW: 260,      // ancho del icono de promo en px de LIENZO (~60 % de
-                      // la shop de 430 — proporción modesta; el halo ×1.30
-                      // sigue dentro del arte y de la rodaja de 948)
+    // r248 · SHOP4 · MINI-CARTELA PEGADA A LA GRANDE (dueño: «el icono de
+    // shop y la ilustración de promo vamos a colocarlas como un añadido de
+    // la cartela con una pequeña cartela propia pegada a la grande como
+    // muestro en el adjunto y el icono de promo encima del carrito sin
+    // solaparse»): el carrito SUELTO de r247 (430×372 a x 274, flotando con
+    // aire) se convierte en UNA PEQUEÑA CARTELA PROPIA de 350×360 vestida
+    // con la MISMA piel que la Main (fondo.png — cristal navy con su borde,
+    // como el adjunto del dueño) y con el borde DERECHO del tablero en
+    // x 948 = el canto izquierdo de la panela C: PEGADA a la gran cartela
+    // (la tangente del arco las une — la pancarta proyectada del adjunto),
+    // con el top en y 140 (la banda alta de la alineación r247).
+    x: 598, y: 140, w: 350, h: 360,
+    // EL CARRITO vive DENTRO de la mini-cartela (shop.png es SÓLO el
+    // carrito — alfa limpio, sin tablero horneado): ancho 220, centrado en
+    // X y apoyado 22 px sobre el pie del tablero → su top nace en y≈288
+    // (el carrito bajo del adjunto, con la promo respirando encima).
+    cartW: 220, cartPieM: 22,
+    // LA PROMO, ENCIMA DEL CARRITO SIN SOLAPARLO (dueño): su borde INFERIOR
+    // estático cae en cartTop − promoGap (22 px de aire) y el CENTRO se
+    // recalcula por frame con el alto REAL de la promo viva (cada arte
+    // manda su aspecto). Peor caso —flotación abajo (−10) + latido lleno
+    // (+12,5 %)— roza y 283: 5 px POR ENCIMA del top del carrito (288):
+    // jamás lo pisa. Movimiento (flotación + lub-dub), halo cada 10 s y
+    // crossfade: INTACTOS (dueño: «tal como lo tenemos ahora»). ventFx
+    // centra la promo en el eje del tablero.
+    ventFx: 0.5, promoGap: 22,
+    promoW: 180,      // ancho de la promo dentro de la mini-cartela (el
+                      // halo ×1.30 = 234 sigue dentro del tablero de 350)
     flot: 10,         // px de flotación (vaivén suave ~4,5 s)
     cicloMs: 10000,   // destello del halo + rotación de promos (dueño: 10 s)
     latMs: 1700,      // SHOP2 · ciclo del LATIDO (lub-dub + pausa — dueño:
@@ -24954,7 +24960,14 @@ class PingPongGame {
   /** fase 218 · PINTOR de la cartela shop flotante en la panela L (al lado
    *  IZQUIERDO de la Main — mockup del dueño): arte RECORTADO a su alfa +
    *  hit que abre la cartela TIENDA. Devuelve false sin arte (la Main
-   *  sigue tal cual — fallback progresivo, cero riesgo). */
+   *  sigue tal cual — fallback progresivo, cero riesgo).
+   *  r248 · SHOP4 · la shop ya NO es el carrito suelto: es UNA PEQUEÑA
+   *  CARTELA PROPIA (la piel EXACTA de la Main — fondo.png del tema, ya en
+   *  caché porque _uiCartela('Main') acaba de pintar con ella; sin ella en
+   *  caché, cristal navy del cauce común) PEGADA al canto izquierdo de la
+   *  gran cartela, con el carrito del dueño DENTRO y la promo flotando
+   *  ENCIMA sin solaparlo (_shopTick). El apuntado ENCIEDE la mini-cartela
+   *  entera (mismo lenguaje que los medallones). */
   _uiShopCartela(rects) {
     const SH = this.constructor.SHOP;
     if (!this._shopImgs) this._shopArte();
@@ -24963,13 +24976,36 @@ class PingPongGame {
     if (!im) return false;
     const c = this.menuCanvas.getContext('2d');
     const hov = this.menuHover.includes(rects.length);
+    // r248 · LA MINI-CARTELA (fondo.png = la piel de la Main — resuelta por
+    // el TEMA activo con la clave sin extensión del manifiesto _uiK, la
+    // misma que acabó de pintar _uiCartela('Main'); la sombra
+    // dorada del apuntado acompaña a SU alfa, como en el arte suelto)
+    const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
+    const fondo = tema
+      ? this._uiCv[tema.base + this._uiK('Main/fondo.png')] : null;
     c.save();
     if (hov) {   // el apuntado ENCIEDE (mismo lenguaje que los medallones)
       c.shadowColor = 'rgba(255,208,92,0.85)';
       c.shadowBlur = 26;
     }
-    c.drawImage(im, SH.x, SH.y, SH.w, SH.h);
+    if (fondo) {
+      c.drawImage(fondo, SH.x, SH.y, SH.w, SH.h);
+    } else {
+      this._vestRR(c, SH.x, SH.y, SH.w, SH.h, 18);
+      c.fillStyle = 'rgba(9,22,46,0.94)';
+      c.fill();
+      c.strokeStyle = 'rgba(255,210,87,0.5)';
+      c.lineWidth = 3;
+      c.stroke();
+    }
     c.restore();
+    // EL CARRITO del dueño DENTRO del tablero (alfa limpio, centrado en X,
+    // apoyado en el pie — cartPieM): el mismo rect que _shopTick usa para
+    // anclar la promo ENCIMA sin solaparlo.
+    const cw = SH.cartW;
+    const ch = Math.round(cw * im.height / Math.max(1, im.width));
+    c.drawImage(im, SH.x + (SH.w - cw) / 2, SH.y + SH.h - SH.cartPieM - ch,
+      cw, ch);
     rects.push({ x: SH.x - 8, y: SH.y - 8, w: SH.w + 16, h: SH.h + 16,
       id: 'page:tienda' });
     return true;
@@ -25042,10 +25078,12 @@ class PingPongGame {
       ? this._shopPromoLis : null;
     if (!promos) return;   // sin alertas cargadas aún (llegan async)
     const t = ahora / 1000;
-    // r247 · TIENDA3 · centro de la promo por FRACCIONES del rect de la
-    // shop (ventFx/ventFy) — independiente del tamaño del arte del dueño.
+    // r248 · SHOP4 · centro X de la promo en el eje de la mini-cartela
+    // (ventFx); el Y se ancla DEBAJO — tras conocer el alto real de la
+    // promo viva — con el borde inferior estático en cartTop − promoGap:
+    // ENCIMA del carrito SIN solaparlo (dueño), con flotación y latido
+    // íntegros.
     const cx = SH.x + SH.w * SH.ventFx;   // centro de la promo sobre la shop
-    const cy = SH.y + SH.h * SH.ventFy;
     const fy = Math.sin(t * 1.4) * SH.flot;       // flotación (~4,5 s)
     const rz = Math.sin(t * 1.15 + 0.4) * 0.02;   // cabeceo mínimo
     // SHOP2 · LATIDO («escalado secuencial… como un latido» — dueño):
@@ -25096,9 +25134,17 @@ class PingPongGame {
       this._shopFadeT0 = ahora;
     }
     // geometría viva: ancho FIJO, alto POR IMAGEN (recortes sin deformar)
-    // × el latido del dueño (SHOP2)
+    // × el latido del dueño (SHOP2). r248 · el centro Y de la promo se
+    // calcula AQUÍ: cartTop deriva del arte del carrito CARGADO (shop_en
+    // podría traer otro aspecto) y el centro = cartTop − promoGap − hP/2
+    // (borde inferior estático anclado — sin solape pase lo que pase con
+    // el aspecto de la promo).
     const wP = SH.promoW * mX;
     const hP = wP * (imA.height / Math.max(1, imA.width));
+    const imShop = this._shopImgs.shop;
+    const cartTop = SH.y + SH.h - SH.cartPieM -
+      SH.cartW * imShop.naturalHeight / Math.max(1, imShop.naturalWidth);
+    const cy = cartTop - SH.promoGap - hP / 2;
     mp.scale.set(wP * kLat, hP * kLat, 1);
     mp.position.x = (cx - paL.w / 2) * mX;
     mp.position.y = (CONFIG_MENUS.lienzo.alto / 2 - (cy - fy)) * mY;
@@ -25394,11 +25440,27 @@ class PingPongGame {
     const T2 = this._tiendaCard();
     const cX = (px) => T2.x + px * T2.k;
     const cY = (py) => T2.y + py * T2.k;
-    // tarjeta con esquinas redondeadas + filete oro (lenguaje FIN2)
+    // r248 · TIENDA4 · LA CARTELA REAL DEBAJO DE LOS ELEMENTOS (dueño:
+    // «se suprimen las áreas de fondo azules … y colocar todos los
+    // elementos directamente sobre el fondo de la cartela respetando la
+    // transparencia original de los diseños»): el arte REGENERADO del dueño
+    // (tienda_es/en.webp con su canal alfa — las bandas de fondo del mockup
+    // ahora son transparentes) se tiende ENCIMA de la MISMA piel que la
+    // Main (fondo.png del tema, clave sin extensión _uiK); sin ella en
+    // caché, cristal navy del cauce común (fallback progresivo). El filete
+    // oro y el radio FIN2 siguen.
+    const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
     this._vestRR(c, T2.x, T2.y, T2.w, T2.h, 28);
     c.save();
     c.clip();
-    c.drawImage(im, T2.x, T2.y, T2.w, T2.h);
+    const fondoT = tema
+      ? this._uiCv[tema.base + this._uiK('Main/fondo.png')] : null;
+    if (fondoT) c.drawImage(fondoT, T2.x, T2.y, T2.w, T2.h);
+    else {
+      c.fillStyle = 'rgba(9,22,46,0.94)';
+      c.fillRect(T2.x, T2.y, T2.w, T2.h);
+    }
+    c.drawImage(im, T2.x, T2.y, T2.w, T2.h);   // elementos con SU alfa
     c.restore();
     c.strokeStyle = 'rgba(255,210,87,0.55)';
     c.lineWidth = 3;

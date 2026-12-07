@@ -6688,28 +6688,34 @@ export class PingPongGame {
   static SHOP = {
     // arte del dueño (r247 · shop.png 591×512 · promo_*.png recortados con alfa)
     base: 'assets/ui/UI_Default/Shop/',
-    // r247 · TIENDA3 · ARTE MODESTO (dueño: «Actualizamos el botón de la
-    // tienda por algo más modesto, shop.png alineado con la cartela por su
-    // parte superior y encima el icono de promo tal como lo tenemos ahora
-    // con su movimiento y resplandor»): el puesto con toldo (768×1024) se
-    // jubila — el nuevo carrito 591×512 entra UNIFORME (aspecto intacto)
-    // a 430×372 CENTRADO en la rodaja L y con su borde SUPERIOR en y 130:
-    // la alineación con el borde superior de la cartela es VISUAL (medida
-    // mide_shop_r247.py): el tablero C es full-bleed (top +0,795 m) y la
-    // rodaja L sólo llega a +0,60 m — la línea del top de la cartela en
-    // proyección cae en y≈130 del lienzo L (calibrado con el puesto viejo:
-    // canvas 200→140 px de página · icono 236→163; pendiente 0,64 px/px),
-    // así el carrito nace en la MISMA banda alta que la cartela central,
-    // como el círculo verde de la captura del dueño.
-    x: 274, y: 130, w: 430, h: 372,
-    // CENTRO de la promo sobre el icono — FRACCIONES del rect de la shop
-    // (antes ventCx/ventCy en píxeles nativos del arte jubilado 768×1024):
-    // centrada en X y elevada al 42 % del alto — sobre el centro del
-    // carrito, el sitio del círculo verde de la captura del dueño.
-    ventFx: 0.5, ventFy: 0.42,
-    promoW: 260,      // ancho del icono de promo en px de LIENZO (~60 % de
-                      // la shop de 430 — proporción modesta; el halo ×1.30
-                      // sigue dentro del arte y de la rodaja de 948)
+    // r248 · SHOP4 · MINI-CARTELA PEGADA A LA GRANDE (dueño: «el icono de
+    // shop y la ilustración de promo vamos a colocarlas como un añadido de
+    // la cartela con una pequeña cartela propia pegada a la grande como
+    // muestro en el adjunto y el icono de promo encima del carrito sin
+    // solaparse»): el carrito SUELTO de r247 (430×372 a x 274, flotando con
+    // aire) se convierte en UNA PEQUEÑA CARTELA PROPIA de 350×360 vestida
+    // con la MISMA piel que la Main (fondo.png — cristal navy con su borde,
+    // como el adjunto del dueño) y con el borde DERECHO del tablero en
+    // x 948 = el canto izquierdo de la panela C: PEGADA a la gran cartela
+    // (la tangente del arco las une — la pancarta proyectada del adjunto),
+    // con el top en y 140 (la banda alta de la alineación r247).
+    x: 598, y: 140, w: 350, h: 360,
+    // EL CARRITO vive DENTRO de la mini-cartela (shop.png es SÓLO el
+    // carrito — alfa limpio, sin tablero horneado): ancho 220, centrado en
+    // X y apoyado 22 px sobre el pie del tablero → su top nace en y≈288
+    // (el carrito bajo del adjunto, con la promo respirando encima).
+    cartW: 220, cartPieM: 22,
+    // LA PROMO, ENCIMA DEL CARRITO SIN SOLAPARLO (dueño): su borde INFERIOR
+    // estático cae en cartTop − promoGap (22 px de aire) y el CENTRO se
+    // recalcula por frame con el alto REAL de la promo viva (cada arte
+    // manda su aspecto). Peor caso —flotación abajo (−10) + latido lleno
+    // (+12,5 %)— roza y 283: 5 px POR ENCIMA del top del carrito (288):
+    // jamás lo pisa. Movimiento (flotación + lub-dub), halo cada 10 s y
+    // crossfade: INTACTOS (dueño: «tal como lo tenemos ahora»). ventFx
+    // centra la promo en el eje del tablero.
+    ventFx: 0.5, promoGap: 22,
+    promoW: 180,      // ancho de la promo dentro de la mini-cartela (el
+                      // halo ×1.30 = 234 sigue dentro del tablero de 350)
     flot: 10,         // px de flotación (vaivén suave ~4,5 s)
     cicloMs: 10000,   // destello del halo + rotación de promos (dueño: 10 s)
     latMs: 1700,      // SHOP2 · ciclo del LATIDO (lub-dub + pausa — dueño:
@@ -6836,7 +6842,14 @@ export class PingPongGame {
   /** fase 218 · PINTOR de la cartela shop flotante en la panela L (al lado
    *  IZQUIERDO de la Main — mockup del dueño): arte RECORTADO a su alfa +
    *  hit que abre la cartela TIENDA. Devuelve false sin arte (la Main
-   *  sigue tal cual — fallback progresivo, cero riesgo). */
+   *  sigue tal cual — fallback progresivo, cero riesgo).
+   *  r248 · SHOP4 · la shop ya NO es el carrito suelto: es UNA PEQUEÑA
+   *  CARTELA PROPIA (la piel EXACTA de la Main — fondo.png del tema, ya en
+   *  caché porque _uiCartela('Main') acaba de pintar con ella; sin ella en
+   *  caché, cristal navy del cauce común) PEGADA al canto izquierdo de la
+   *  gran cartela, con el carrito del dueño DENTRO y la promo flotando
+   *  ENCIMA sin solaparlo (_shopTick). El apuntado ENCIEDE la mini-cartela
+   *  entera (mismo lenguaje que los medallones). */
   _uiShopCartela(rects) {
     const SH = this.constructor.SHOP;
     if (!this._shopImgs) this._shopArte();
@@ -6845,13 +6858,36 @@ export class PingPongGame {
     if (!im) return false;
     const c = this.menuCanvas.getContext('2d');
     const hov = this.menuHover.includes(rects.length);
+    // r248 · LA MINI-CARTELA (fondo.png = la piel de la Main — resuelta por
+    // el TEMA activo con la clave sin extensión del manifiesto _uiK, la
+    // misma que acabó de pintar _uiCartela('Main'); la sombra
+    // dorada del apuntado acompaña a SU alfa, como en el arte suelto)
+    const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
+    const fondo = tema
+      ? this._uiCv[tema.base + this._uiK('Main/fondo.png')] : null;
     c.save();
     if (hov) {   // el apuntado ENCIEDE (mismo lenguaje que los medallones)
       c.shadowColor = 'rgba(255,208,92,0.85)';
       c.shadowBlur = 26;
     }
-    c.drawImage(im, SH.x, SH.y, SH.w, SH.h);
+    if (fondo) {
+      c.drawImage(fondo, SH.x, SH.y, SH.w, SH.h);
+    } else {
+      this._vestRR(c, SH.x, SH.y, SH.w, SH.h, 18);
+      c.fillStyle = 'rgba(9,22,46,0.94)';
+      c.fill();
+      c.strokeStyle = 'rgba(255,210,87,0.5)';
+      c.lineWidth = 3;
+      c.stroke();
+    }
     c.restore();
+    // EL CARRITO del dueño DENTRO del tablero (alfa limpio, centrado en X,
+    // apoyado en el pie — cartPieM): el mismo rect que _shopTick usa para
+    // anclar la promo ENCIMA sin solaparlo.
+    const cw = SH.cartW;
+    const ch = Math.round(cw * im.height / Math.max(1, im.width));
+    c.drawImage(im, SH.x + (SH.w - cw) / 2, SH.y + SH.h - SH.cartPieM - ch,
+      cw, ch);
     rects.push({ x: SH.x - 8, y: SH.y - 8, w: SH.w + 16, h: SH.h + 16,
       id: 'page:tienda' });
     return true;
@@ -6924,10 +6960,12 @@ export class PingPongGame {
       ? this._shopPromoLis : null;
     if (!promos) return;   // sin alertas cargadas aún (llegan async)
     const t = ahora / 1000;
-    // r247 · TIENDA3 · centro de la promo por FRACCIONES del rect de la
-    // shop (ventFx/ventFy) — independiente del tamaño del arte del dueño.
+    // r248 · SHOP4 · centro X de la promo en el eje de la mini-cartela
+    // (ventFx); el Y se ancla DEBAJO — tras conocer el alto real de la
+    // promo viva — con el borde inferior estático en cartTop − promoGap:
+    // ENCIMA del carrito SIN solaparlo (dueño), con flotación y latido
+    // íntegros.
     const cx = SH.x + SH.w * SH.ventFx;   // centro de la promo sobre la shop
-    const cy = SH.y + SH.h * SH.ventFy;
     const fy = Math.sin(t * 1.4) * SH.flot;       // flotación (~4,5 s)
     const rz = Math.sin(t * 1.15 + 0.4) * 0.02;   // cabeceo mínimo
     // SHOP2 · LATIDO («escalado secuencial… como un latido» — dueño):
@@ -6978,9 +7016,17 @@ export class PingPongGame {
       this._shopFadeT0 = ahora;
     }
     // geometría viva: ancho FIJO, alto POR IMAGEN (recortes sin deformar)
-    // × el latido del dueño (SHOP2)
+    // × el latido del dueño (SHOP2). r248 · el centro Y de la promo se
+    // calcula AQUÍ: cartTop deriva del arte del carrito CARGADO (shop_en
+    // podría traer otro aspecto) y el centro = cartTop − promoGap − hP/2
+    // (borde inferior estático anclado — sin solape pase lo que pase con
+    // el aspecto de la promo).
     const wP = SH.promoW * mX;
     const hP = wP * (imA.height / Math.max(1, imA.width));
+    const imShop = this._shopImgs.shop;
+    const cartTop = SH.y + SH.h - SH.cartPieM -
+      SH.cartW * imShop.naturalHeight / Math.max(1, imShop.naturalWidth);
+    const cy = cartTop - SH.promoGap - hP / 2;
     mp.scale.set(wP * kLat, hP * kLat, 1);
     mp.position.x = (cx - paL.w / 2) * mX;
     mp.position.y = (CONFIG_MENUS.lienzo.alto / 2 - (cy - fy)) * mY;
@@ -7276,11 +7322,27 @@ export class PingPongGame {
     const T2 = this._tiendaCard();
     const cX = (px) => T2.x + px * T2.k;
     const cY = (py) => T2.y + py * T2.k;
-    // tarjeta con esquinas redondeadas + filete oro (lenguaje FIN2)
+    // r248 · TIENDA4 · LA CARTELA REAL DEBAJO DE LOS ELEMENTOS (dueño:
+    // «se suprimen las áreas de fondo azules … y colocar todos los
+    // elementos directamente sobre el fondo de la cartela respetando la
+    // transparencia original de los diseños»): el arte REGENERADO del dueño
+    // (tienda_es/en.webp con su canal alfa — las bandas de fondo del mockup
+    // ahora son transparentes) se tiende ENCIMA de la MISMA piel que la
+    // Main (fondo.png del tema, clave sin extensión _uiK); sin ella en
+    // caché, cristal navy del cauce común (fallback progresivo). El filete
+    // oro y el radio FIN2 siguen.
+    const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
     this._vestRR(c, T2.x, T2.y, T2.w, T2.h, 28);
     c.save();
     c.clip();
-    c.drawImage(im, T2.x, T2.y, T2.w, T2.h);
+    const fondoT = tema
+      ? this._uiCv[tema.base + this._uiK('Main/fondo.png')] : null;
+    if (fondoT) c.drawImage(fondoT, T2.x, T2.y, T2.w, T2.h);
+    else {
+      c.fillStyle = 'rgba(9,22,46,0.94)';
+      c.fillRect(T2.x, T2.y, T2.w, T2.h);
+    }
+    c.drawImage(im, T2.x, T2.y, T2.w, T2.h);   // elementos con SU alfa
     c.restore();
     c.strokeStyle = 'rgba(255,210,87,0.55)';
     c.lineWidth = 3;

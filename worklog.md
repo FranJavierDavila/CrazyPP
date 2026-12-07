@@ -14711,3 +14711,76 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   241-243 (ECON1/ECON2/PIN1) siguen descritas en sus commits
   (c680b5a5/e1adef36/2351cefe) — esta §138 sirve de índice; no se
   renumera el worklog publicado.
+
+## §139 · INV1 · v3.11.21-INV1 · fase 245 · EL JUGAR DEL INVITADO NO VUELVE A SACAR AL DUEÑO DEL CASCO — LA VUELTA EN UN TOQUE TRAS CAMBIAR DE PERFIL · PRODUCCIÓN VERIFICADA (220 OK + SMOKE 10/0)
+
+- PEDIDO DEL DUEÑO: «Al darle a jugar como invitado desde Mi perfil me
+  saca del juego». DIAGNÓSTICO CON SONDA (probe_inv_r245.py, pre-fix
+  14 PASS · 7 FAIL — los 7 fallos SON el informe): el cambio de perfil
+  siempre fue limpio EN 2D (A: recarga, 0 pageerrors, prefijo del
+  invitado vaciado, sin aviso; la QA r243 lo vio pasar 46/0) pero
+  DENTRO DEL CASCO el reload MATA la sesión WebXR (la sesión es del
+  documento: muere con la página) y NO QUEDABA CAMINO DE VUELTA: el
+  arranque sólo arma el aviso de entrada en un toque con ?vr=1 en la
+  URL (r152) y el PWA arranca en game.html pelado (manifest start_url
+  sin query) — el dueño quedaba en el salón 2D del navegador.
+- POR QUÉ NO HOT-SWITCH SIN RELOAD (decisión de diseño): la lección
+  r241 (el prefijo se CONGELA al instalar; el save de la página
+  moribunda escribía en el namespace del perfil nuevo) + el estado
+  entero del juego vive en memoria (stats/monedas/logros/ajustes/
+  skins/PID online/idioma) — cambiar sin recargar exige re-instanciar
+  el arranque completo (refactor inviable como hotfix y con riesgo de
+  fuga de datos del perfil real hacia la sesión invitada); y WebXR
+  exige un GESTO para re-entrar (requestSession innegociable,
+  documentado en r151/r152): el toque único ES el mínimo honesto.
+- FIX EN DOS PIEZAS (commit 3fdb47f8f): (1) motor c00 · senalVueltaVR()
+  — cambiar() y resetDispositivo() dejan pp_volver_vr en sessionStorage
+  (nivel dispositivo, muere con la pestaña) cuando el reload sale de
+  una sesión VIVA: '1' VR · 'ar' passthrough (environmentBlendMode !=
+  opaque); en 2D no dejan señal, el salón 2D de siempre. (2) arranque
+  c13 · el bloque de entrada en un toque del ?vr=1 (r152) CONSUME la
+  señal y re-arma el MISMO aviso con texto propio («PERFIL CAMBIADO —
+  TOCA EN CUALQUIER PARTE PARA VOLVER A ENTRAR EN VR»): un toque en
+  cualquier parte y estás dentro, ya en el perfil nuevo. Los tres
+  caminos quedan cubiertos: JUGAR del invitado, CAMBIAR de un perfil
+  real y el reset del dispositivo («he olvidado el PIN»).
+- SONDA NUEVA probe_inv_r245.py 21/0 post-fix: A·cambio 2D sin aviso
+  ni señal (regresión cero) · B·cambio EN VR (presenting simulado con
+  defineProperty) → señal armada + aviso + señal consumida · C·el toque
+  dispara enterVR y falla HONESTO en headless sin XR, 0 pageerrors ·
+  D·misma regla para pfgo real y resetDispositivo. Nota de la sonda: la
+  señal se captura en document-start (init-script __ppFlagVista) porque
+  el arranque la consume — Location es LegacyUnforgeable: el reload NO
+  se puede talonar.
+- SMOKE DE PRODUCCIÓN HONESTO (smoke_prod_r244.py → clasificación
+  r245): las ≥400 del SITIO (salvo el 404 diseñado de shop_en.png)
+  fallan el smoke; los SERVICIOS DE TERCEROS son informativos — el 405
+  intermitente del relay del ranking (api.restful-api.dev, sandbox
+  público) no puede enrojecer el smoke: el juego ya degrada con gracia
+  por diseño («todo fallo de red se ignora en silencio y la partida
+  sigue igual»). También retirado el relic '-HIGI1' del aserto de
+  versión. RESULTADO: 10/0 (boot vivo, SW activo, 0 pageerrors, el
+  único 404 del sitio el shop_en.png diseñado — arte pendiente).
+- SELLADO: bump_version 3.11.20-HIGI1 → 3.11.21-INV1 (--fase 245; slot
+  libre: 3.11.20 quedó ocupado por HIGI1) · sellos: c00 const VERSION +
+  03_body verBadge + hub /descargas + sw.js CACHE 'crazypp-v3.11.21-INV1'
+  · golden nuevo a0a10e62da61d02b… (2,947,515 B · byte-exacto contra-su-
+  propio-golden) · sondas vivas re-pinadas a 3.11.21-INV1 (sync/salir/
+  setf/crear/mapa).
+- BATERÍA DEL SELLO: qa_version 31/0 · audit_r244 20 OK · 0 avisos · 0
+  fallos · sonda nueva 21/0 · QA dirigida: r243_pin 46/0 · r241 28/0 ·
+  r118 29/0 · motor: economía+perfiles 43/0 · física 12/0 · c05 17/0 ·
+  ITTF 8/0 · NETAAA 62/0 · MOD90 43/0 · perfil_datos 36/0 · sondas
+  vivas: sync 33/33 · salir PASS · setf 25/25 · crear PASS · mapa 32/32.
+- PRESUPUESTO: 16/16 SIN --update (el ensamblado cabe en su línea base
+  por tolerancia; boot vivo 2758 ms ≤ 2624×1,6+2 s).
+- DEPLOY (después del COMMIT del sello 3fdb47f8f — el sitio se ensambla
+  desde git archive HEAD): 4 ZIPs v31121-inv1 (COMPLETO 271,4 MB ·
+  ligera 134,1 MB · CLOUDFLARE 271,4 MB · SOLO-relay) · sitio 901
+  ficheros · 283,8 MB · smoke de deploy verde (221 peticiones · 0
+  fallos · 0 pageerrors) · refs/heads/pages → 65307bc9c · Release
+  v3.11.21-INV1 (4 assets) · backup main→proyecto ✓ · verify_pages_live
+  3.11.21-INV1: 220 OK · 0 fallos · 0 pageerrors AL INTENTO 1 · smoke
+  de producción 10/0.
+- DEUDA RESTANTE (solo una, la de siempre): el arte shop_en.png sigue
+  pendiente de entrega del dueño (con degradación elegante por diseño).

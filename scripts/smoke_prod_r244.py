@@ -56,7 +56,7 @@ async def main():
         chk(vivo, 'el juego ARRANCA en producción (window.__game vivo)')
         version = await page.evaluate("() => String(window.__PP_VERSION || (window.__game && window.__game.VERSION) || window.VERSION || '')")
         chk(bool(version), f'versión expuesta por el juego: {version!r}')
-        chk('-HIGI1' in str(version) or str(version) == VER_ESPERADA,
+        chk(str(version) == VER_ESPERADA,
             f'la versión viva es la del Release ({VER_ESPERADA})')
         await page.wait_for_timeout(8000)   # dejar respirar el arranque (8 s)
         canvas = await page.evaluate("""() => {
@@ -75,10 +75,21 @@ async def main():
     print(f'  · console.error: {len(cerrors)}' + (f' → {cerrors[:4]}' if cerrors else ''))
     print(f'  · respuestas ≥400: {len(notfound)}' + (f' → {notfound[:6]}' if notfound else ''))
     chk(not pageerrors, '0 pageerrors en 26 s de vida en producción')
-    # shop_en.png 404 = degradación diseñada (arte pendiente; el juego cae al neutro)
-    externos = [n for n in notfound if 'shop_en' not in n]
-    chk(not externos, 'ninguna respuesta ≥400 salvo el 404 diseñado de shop_en.png' if externos
-        else '404 REAL en producción: ' + ', '.join(externos[:6]))
+    # r245 · clasificación honesta de las respuestas ≥400: los RECURSOS DEL
+    # SITIO no pueden fallar (salvo el 404 diseñado de shop_en.png — arte EN
+    # pendiente, el juego cae al neutro); los SERVICIOS DE TERCEROS (relay
+    # del ranking mundial en api.restful-api.dev) son INFORMATIVOS: el juego
+    # ya degrada con gracia por diseño («todo fallo de red se ignora en
+    # silencio y la partida sigue igual») y una intermitencia del sandbox
+    # público no puede enrojecer el smoke del sitio.
+    sitio = BASE.split('/')[2] if '/' in BASE else ''
+    del_sitio = [n for n in notfound if sitio in n and 'shop_en' not in n]
+    terceros = [n for n in notfound if sitio not in n]
+    chk(not del_sitio, '0 respuestas ≥400 del sitio salvo el 404 diseñado de shop_en.png'
+        if not del_sitio else '≥400 REALES del sitio: ' + ', '.join(del_sitio[:6]))
+    if terceros:
+        print(f'  · informativo · terceros ≥400 (el juego degrada con gracia): '
+              f'{terceros[:3]}')
     chk(not [c for c in cerrors if 'Failed to load resource' not in c],
         '0 console.error aparte de los 404 de recursos')
     print(f'RESULTADO: {ok_n[0]} OK · {fail_n[0]} fallos')

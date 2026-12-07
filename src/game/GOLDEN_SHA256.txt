@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.24-TIENDA4, fase 248 · SHOP4/TIENDA4 mini-cartela + tienda transparente; sello actualizado
-# por bump_version.py desde 3.11.23-TIENDA3)
-9413f50942d46ad56005de93090a72a7b9fe1dec2cae08a26b3790f7983892a3
+# SHA256 del game.html que produjo esta división (3.11.25-SHOP5, fase 249 · SHOP5; sello actualizado
+# por bump_version.py desde 3.11.24-TIENDA4)
+d656c56328f2f80dacac9f46632d6c6cd3c5e96afcb92cb9a18a81c42cc8e5b6

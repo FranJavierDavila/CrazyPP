@@ -196,6 +196,12 @@ export class PingPongGame {
     // Visuales). Por defecto ACTIVO (el sistema sigue en pruebas): apagar
     // oculta cuerpo GLB y procedural y deja la pala-rival intacta.
     try { this.showAvatar3d = localStorage.getItem('ppxr_avatar3d_v1') !== '0'; } catch { this.showAvatar3d = true; }
+    // SHOP5 · fase 249 · TIENDA EN EL SALÓN SÍ/NO (dueño: «La visibilidad
+    // de la tienda se puede controlar desde Ajustes Visuales, con un
+    // conmutador on/off»). Por defecto ACTIVA: apagada, la página principal
+    // queda SIN mini-cartela NI promos (0 mallas — _uiShopCartela no se
+    // llama y _shopTick oculta las suyas).
+    try { this.shopSalonOn = localStorage.getItem('ppxr_shopsalon_v1') !== '0'; } catch { this.shopSalonOn = true; }
     // AVT1 · TELEMETRÍA PRO TRAINING (pp_train_telem): «auto» = sólo en
     // entrenamiento (spec del dueño: entrenamiento ON, partida oculta);
     // «on»/«off» fuerzan. Los datos (km/h · RPM/eje · margen red) se
@@ -4350,7 +4356,10 @@ export class PingPongGame {
         // RECORTADO a su alfa + hit que abre la cartela TIENDA. Las alertas
         // promo_*.png viven en mallas vivas hijas de la L (_shopTick:
         // flotación + halo que destella cada 10 s + rotación de la lista).
-        this._uiShopCartela(rects);
+        // r249 · SHOP5 · el CONMUTADOR manda (Ajustes › Visuales › Tienda
+        // en el salón): apagada, SIN mini-cartela y SIN hit — y _shopTick
+        // deja SUS mallas en cero (0 mallas de tienda en el salón).
+        if (this.shopSalonOn !== false) this._uiShopCartela(rects);
         this.menuRects = rects;
         this._menuState = this.rules.state;
         this._menuTipDraw(c, rects);   // tooltip del control apuntado
@@ -6697,9 +6706,13 @@ export class PingPongGame {
     // con la MISMA piel que la Main (fondo.png — cristal navy con su borde,
     // como el adjunto del dueño) y con el borde DERECHO del tablero en
     // x 948 = el canto izquierdo de la panela C: PEGADA a la gran cartela
-    // (la tangente del arco las une — la pancarta proyectada del adjunto),
-    // con el top en y 140 (la banda alta de la alineación r247).
-    x: 598, y: 140, w: 350, h: 360,
+    // (la tangente del arco las une — la pancarta proyectada del adjunto).
+    // r249 · SHOP5 · el top ALINEADO ARRIBA con la cartela principal
+    // (dueño: «debería tener los bordes redondeados y estar alineada por
+    // arriba con la cartela principal y no flotando en un lado»): la Main
+    // cubre la panela desde y 0 — la mini-cartela iguala SU top con
+    // Δ 2 px (el borde redondeado no se come el canto de la panela).
+    x: 598, y: 2, w: 350, h: 360,
     // EL CARRITO vive DENTRO de la mini-cartela (shop.png es SÓLO el
     // carrito — alfa limpio, sin tablero horneado): ancho 220, centrado en
     // X y apoyado 22 px sobre el pie del tablero → su top nace en y≈288
@@ -6709,7 +6722,7 @@ export class PingPongGame {
     // estático cae en cartTop − promoGap (22 px de aire) y el CENTRO se
     // recalcula por frame con el alto REAL de la promo viva (cada arte
     // manda su aspecto). Peor caso —flotación abajo (−10) + latido lleno
-    // (+12,5 %)— roza y 283: 5 px POR ENCIMA del top del carrito (288):
+    // (+12,5 %)— deja 5 px de aire sobre el top del carrito:
     // jamás lo pisa. Movimiento (flotación + lub-dub), halo cada 10 s y
     // crossfade: INTACTOS (dueño: «tal como lo tenemos ahora»). ventFx
     // centra la promo en el eje del tablero.
@@ -6865,21 +6878,33 @@ export class PingPongGame {
     const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
     const fondo = tema
       ? this._uiCv[tema.base + this._uiK('Main/fondo.png')] : null;
+    // r249 · SHOP5 · BORDES REDONDEADOS (dueño): la piel de la Main se
+    // tiende DENTRO de un clip de radio 26 — el lenguaje de la placa del
+    // título y del clip FIN2 de la TIENDA (r248) — y remata con filete de
+    // oro: la piel estirada ya no enseña esquinas cuadradas. El halo del
+    // apuntado vive AHORA en el filete (con el clip, la sombra exterior
+    // se perdía).
+    if (fondo) {
+      c.save();
+      this._vestRR(c, SH.x, SH.y, SH.w, SH.h, 26);
+      c.clip();
+      c.drawImage(fondo, SH.x, SH.y, SH.w, SH.h);
+      c.restore();
+    } else {
+      this._vestRR(c, SH.x, SH.y, SH.w, SH.h, 26);
+      c.fillStyle = 'rgba(9,22,46,0.94)';
+      c.fill();
+    }
     c.save();
     if (hov) {   // el apuntado ENCIEDE (mismo lenguaje que los medallones)
       c.shadowColor = 'rgba(255,208,92,0.85)';
       c.shadowBlur = 26;
     }
-    if (fondo) {
-      c.drawImage(fondo, SH.x, SH.y, SH.w, SH.h);
-    } else {
-      this._vestRR(c, SH.x, SH.y, SH.w, SH.h, 18);
-      c.fillStyle = 'rgba(9,22,46,0.94)';
-      c.fill();
-      c.strokeStyle = 'rgba(255,210,87,0.5)';
-      c.lineWidth = 3;
-      c.stroke();
-    }
+    this._vestRR(c, SH.x, SH.y, SH.w, SH.h, 26);
+    c.strokeStyle = hov ? 'rgba(255,224,130,0.95)'
+      : 'rgba(255,210,87,0.62)';
+    c.lineWidth = 3;
+    c.stroke();
     c.restore();
     // EL CARRITO del dueño DENTRO del tablero (alfa limpio, centrado en X,
     // apoyado en el pie — cartPieM): el mismo rect que _shopTick usa para
@@ -6941,8 +6966,11 @@ export class PingPongGame {
    *  («desapareciendo todas las que estuviesen presentes» — dueño). */
   _shopTick(ahora) {
     const SH = this.constructor.SHOP;
+    // r249 · SHOP5 · el conmutador TIENDA EN EL SALÓN corta TODO el vivo
+    // de las mallas promo (apagada = 0 mallas — informe del dueño).
     const vivo = !!(this.menuOpen && this.menuPage === 'main' &&
-      this._uiModoVals.Main && this._shopImgs && this._shopImgs.ok &&
+      this._uiModoVals.Main && this.shopSalonOn !== false &&
+      this._shopImgs && this._shopImgs.ok &&
       this._menuPanelaDe && this._menuPanelaDe.L &&
       this._menuPanelaDe.L.visible);
     if (!vivo) {
@@ -7021,12 +7049,18 @@ export class PingPongGame {
     // podría traer otro aspecto) y el centro = cartTop − promoGap − hP/2
     // (borde inferior estático anclado — sin solape pase lo que pase con
     // el aspecto de la promo).
+    // r249 · SHOP5 · FIX DE UNIDADES de r248: hP está en METROS (wP ×
+    // aspecto) y esta fórmula trabaja en PX de lienzo — el hP/2 sin
+    // convertir dejaba el centro ~22 px más abajo y la promo PISABA el
+    // carrito (~26 px medidos por la sonda r249). halfH en px = (hP/mY)/2
+    // → el borde inferior queda EXACTO a promoGap (22 px) sobre el
+    // carrito y en el peor caso del latido conserva el aire del spec.
     const wP = SH.promoW * mX;
     const hP = wP * (imA.height / Math.max(1, imA.width));
     const imShop = this._shopImgs.shop;
     const cartTop = SH.y + SH.h - SH.cartPieM -
       SH.cartW * imShop.naturalHeight / Math.max(1, imShop.naturalWidth);
-    const cy = cartTop - SH.promoGap - hP / 2;
+    const cy = cartTop - SH.promoGap - (hP / mY) / 2;
     mp.scale.set(wP * kLat, hP * kLat, 1);
     mp.position.x = (cx - paL.w / 2) * mX;
     mp.position.y = (CONFIG_MENUS.lienzo.alto / 2 - (cy - fy)) * mY;
@@ -9795,6 +9829,13 @@ export class PingPongGame {
             et: T('btn_av3d', { v: yn(this.showAvatar3d !== false) }),
             check: this.showAvatar3d !== false,
             act: this.showAvatar3d !== false },
+          // r249 · SHOP5 · TIENDA EN EL SALÓN sí/no (dueño: «La visibilidad
+          // de la tienda se puede controlar desde Ajustes Visuales, con un
+          // conmutador on/off»): apagada, el salón queda SIN tienda.
+          { id: 'shopSalon', icono: 'partido',
+            et: T('btn_shopsalon', { v: yn(this.shopSalonOn !== false) }),
+            check: this.shopSalonOn !== false,
+            act: this.shopSalonOn !== false },
         );
         break;
       }
@@ -10964,7 +11005,7 @@ export class PingPongGame {
       'fvol-': 'hint_fvol', 'fvol+': 'hint_fvol',
       'mvolset': 'hint_mvolset', 'fvolset': 'hint_fvolset',
       'trail': 'hint_trail', 'tips': 'hint_tips', 'hapt': 'hint_hapt',
-      'av3d': 'hint_av3d',
+      'av3d': 'hint_av3d', 'shopSalon': 'hint_shopsalon',
       'telem': 'hint_telem',
       'pname': 'hint_pname', 'tele': 'hint_tele', 'reset': 'hint_reset',
       'perfAuto': 'hint_perfAuto', 'perfRecal': 'hint_perfRecal',
@@ -12488,6 +12529,21 @@ export class PingPongGame {
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.rules.message = T('msg_av3d',
           { v: this.showAvatar3d ? T('yes') : T('no') });
+        this.drawMenu();
+        break;
+      }
+      case 'shopSalon': {
+        // r249 · SHOP5 · TIENDA EN EL SALÓN sí/no (persistente):
+        // ppxr_shopsalon_v1 — la mini-cartela de la Main y las mallas de
+        // promo obedecen al conmutador (apagada = 0 mallas).
+        this.shopSalonOn = this.shopSalonOn === false;
+        try {
+          localStorage.setItem('ppxr_shopsalon_v1',
+            this.shopSalonOn ? '1' : '0');
+        } catch { /* */ }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.rules.message = T('msg_shopsalon',
+          { v: this.shopSalonOn ? T('yes') : T('no') });
         this.drawMenu();
         break;
       }
@@ -14384,7 +14440,11 @@ export class PingPongGame {
       const sc = Math.min(sP[tab] || 0, Math.max(0, filasT - 3));
       lista.slice(sc * 3, sc * 3 + 9).forEach((it, i) => {
         const cx = x0 + (i % 3) * 360;
-        const cy = y + Math.floor(i / 3) * 272;
+        // r249 · SHOP5 · paso de fila 272 → 288 (el tile crece 248 → 268 y
+        // los DOS textos respiran: dueño, «los textos del nombre,
+        // disponibilidad y coste no tan pegados que casi se pisan, deben
+        // respirar»).
+        const cy = y + Math.floor(i / 3) * 288;
         const libre = this._perfilLibre(tab, it);
         const act = (tab === 'avatar' ? pf.avatar : pf.marco) === it.id;
         // r180 · ECONOMÍA EN LA FICHA (dueño: «con las compras en general
@@ -14407,7 +14467,7 @@ export class PingPongGame {
         // no) y el busto a r 94 DENTRO de un anillo de r 104 (antes
         // r 92 sin contenedor). El hit queda cuadrado alrededor.
         const idxT = rects.length;
-        rects.push(this._mapRect({ x: cx, y: cy, w: 336, h: 248,
+        rects.push(this._mapRect({ x: cx, y: cy, w: 336, h: 268,
           id: (tab === 'avatar' ? 'pavatar:' : 'pmarco:') + it.id }));
         const hovT = this.menuHover.includes(idxT);
         const ccx = cx + 168, ccy = cy + 106;
@@ -14445,26 +14505,33 @@ export class PingPongGame {
           c.fillText(T('own_comprado'), 0, 0);
           c.restore();
         }
-        c.fillStyle = act ? '#10131a' : '#cfe6ff';
+        // r249 · SHOP5 · el nombre del tile EQUIPADO antes era #10131a
+        // (casi negro sobre el navy — invisible en la captura r249): el
+        // oro del proyecto lo hace legible y el AIRE de los textos se
+        // aprecia (dueño: «deben respirar»).
+        c.fillStyle = act ? '#ffd257' : '#cfe6ff';
         c.font = '700 22px Outfit, system-ui, sans-serif'; c.textAlign = 'center';
-        c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 228);
+        // r249 · SHOP5 · AIRE entre los tres textos (nombre +232 · estado
+        // +262 — Δ 30 px medidos; antes +228/+246 se ROZABAN):
+        c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 232);
         c.fillStyle = libre ? '#8ce99a' : (sinMon ? '#ffa94d' : '#f5c842');
         c.font = '600 19px Outfit, system-ui, sans-serif';
         c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
-          : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 246);
+          : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 262);
       });
       // r178 · el GUARDAR ya no flota sobre las fichas: el y baja a la
       // primera fila LIBRE bajo las 3 visibles (barra de acción fija)
-      y = 390 + 3 * 272;
+      // r249 · SHOP5 · filas a 288 → el y del GUARDAR sube en bloque.
+      y = 390 + 3 * 288;
       if (filasT > 3) {
         const bx2 = x0 + 1080;
         // r180 · BARRA ARRASTRABLE (mismo patrón de achtrack): el raíl es
         // slider y el drag vertical fija la primera fila visible.
         this._peScrollMax = Math.max(0, filasT - 3);
         btn('pescup', bx2, 400, 56, 56, '▲', false, undefined, undefined, 26);
-        btn('pescdown', bx2, 1160, 56, 56, '▼', false,
+        btn('pescdown', bx2, 1176, 56, 56, '▼', false,
           undefined, undefined, 26);
-        const ty0 = 470, ty1 = 1150;
+        const ty0 = 470, ty1 = 1200;
         rects.push(this._mapRect({ x: bx2, y: ty0, w: 56,
           h: ty1 - ty0, id: 'pesctrack', slider: true }));
         this._vestRR(c, bx2 + 12, ty0, 32, ty1 - ty0, 16);

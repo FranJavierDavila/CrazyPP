@@ -1,10 +1,10 @@
 {
-  "version": "3.11.24-TIENDA4",
-  "fase": 248,
-  "faseNombre": "SHOP4/TIENDA4 mini-cartela + tienda transparente",
+  "version": "3.11.25-SHOP5",
+  "fase": 249,
+  "faseNombre": "SHOP5",
   "sdk": "1.6.0",
   "fecha": "2026-12-07",
-  "hub": "v31124-tienda4",
+  "hub": "v31125-shop5",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2962178,
-  "golden": "9413f50942d46ad56005de93090a72a7b9fe1dec2cae08a26b3790f7983892a3"
+  "tamano": 2966661,
+  "golden": "d656c56328f2f80dacac9f46632d6c6cd3c5e96afcb92cb9a18a81c42cc8e5b6"
 }

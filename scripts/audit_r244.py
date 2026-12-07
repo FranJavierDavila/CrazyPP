@@ -19,7 +19,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-RAIZ = Path(os.environ.get('CPP_RAIZ') or '/home/z/my-project/CrazyPP')
+RAIZ = Path(os.environ.get('CPP_RAIZ') or
+    Path(__file__).resolve().parent.parent)   # r249 · portátil
 SRC = RAIZ / 'src' / 'game'
 PUB = RAIZ / 'public'
 

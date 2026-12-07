@@ -23,7 +23,7 @@
  *    instalación no duplica el peso.
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.11.24-TIENDA4';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.11.25-SHOP5';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',

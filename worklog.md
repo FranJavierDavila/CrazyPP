@@ -15043,3 +15043,76 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   + hub + sw.js CACHE + VERSION.json) · golden nuevo 9413f50942d46ad5…
   (2,962,178 B · contra-verificación BYTE-EXACTO) · 0 pageerrors en las
   capturas.
+
+## §143 · fase 249 · 3.11.25-SHOP5 · SHOP5
+- LOS TRES ENCARGOS DEL DUEÑO EN UN ENVÍO. Historia de la fase: el
+  encargo se hizo en OTRA sesión (v3.11.25-SHOP5) cuya publicación
+  abortó (403 — token de solo lectura) y cuyo material (commit 982bcc97,
+  4 ZIPs, commit de Pages 8a5e5a02) vive en SU sandbox — aquí se PORTEÓ
+  desde TIENDA4 (e49c7654, la de producción) sobre la rama fase249,
+  rehaciendo los tres puntos con sonda propia de la casa. Al recuperarse
+  el espacio de trabajo se detectó y reparó un DESFASE de overlays (el
+  .git decía fase249 pero el árbol servía el game.html de TIENDA2 —
+  reset --hard a e49c7654 y golden 9413f509 byte-exacto de vuelta).
+- (1) SHOP · MINI-CARTELA ALINEADA ARRIBA + BORDES REDONDEADOS (dueño:
+  «debería tener los bordes redondeados y estar alineada por arriba con
+  la cartela principal y no flotando en un lado»): SHOP.y 140 → 2 — la
+  Main cubre la panela desde y 0 y la mini iguala SU top con Δ 2 px
+  (el redondeo no se come el canto); la piel (fondo.png del tema) se
+  tiende DENTRO de un clip roundRect radio 26 — el lenguaje de la placa
+  del título y del clip FIN2 de la TIENDA — y remata con FILETE DE ORO
+  (rgba 255,210,87 · 3 px, halo dorado del apuntado sobre el filete: con
+  el clip la sombra exterior se perdía). El carrito y la promo anclan
+  por geometría relativa → suben en bloque con el top.
+- (2) FIX DE UNIDADES heredado de r248 (descubierto por la sonda r249):
+  en _shopTick el centro de la promo mezclaba METROS (hP) en una fórmula
+  en PX de lienzo (cy = cartTop − promoGap − hP/2) — el término hP/2 era
+  despreciable en px y la promo PISABA el carrito ~26 px medidos (bottom
+  190 vs cartTop 149 en y=2). Corrección: halfH en px = (hP/mY)/2 → el
+  borde inferior queda EXACTO a promoGap (22 px) sobre el carrito y en
+  el peor caso del latido conserva el aire del spec (5 px). El halo
+  (misma position) se corrige en bloque. Verificado por geometría viva:
+  bottom 119 vs cartTop 149 (aire 30 px · reposo).
+- (3) CONMUTADOR «TIENDA EN EL SALÓN: SÍ/NO» en Ajustes › Visuales
+  (dueño: «La visibilidad de la tienda se puede controlar desde Ajustes
+  Visuales, con un conmutador on/off»): patrón fase 226 (av3d) — fila
+  shopSalon en case 'visual' (icono partido + yn), case 'shopSalon' en
+  el despachador (toggle + ppxr_shopsalon_v1 + msg_shopsalon + drawMenu),
+  carga inicial ppxr_shopsalon_v1 !== '0', textos ES/EN en c00
+  (btn/msg/hint_shopsalon) y hint map. EFECTO APAGADO = 0 MALLAS: la
+  Main no llama _uiShopCartela (sin mini-cartela y sin hit page:tienda)
+  y _shopTick añade shopSalonOn !== false a su «vivo» → sus 3 mallas
+  (promo + promo2 + halo) quedan visibles=false con opacidad 0.
+- (4) MI PERFIL · AIRE DE TEXTOS (dueño: «tanto en avatares como marcos
+  los textos del nombre, disponibilidad y coste no tan pegados que casi
+  se pisan, deben respirar»): nombre cy+228 → +232 y estado/coste
+  cy+246 → +262 (Δ baselines 18 → 30 px), tile 248 → 268 de alto y paso
+  de fila 272 → 288 (el GUARDAR baja a 390+3·288=1254 y el rail del
+  scroll crece a 470..1200 con ▼ en 1176); y el nombre del tile
+  EQUIPADO pintaba #10131a (casi negro sobre el navy — invisible en la
+  captura r249): ahora ORO #ffd257 (lenguaje del proyecto).
+- LECCIONES DE LA FASE: (a) la navegación de AJUSTES usa page:opts como
+  atrás de las categorías (page:main es el atrás del listado y de las
+  cartelas) — una sonda que asuma page:main desde optsVisual se queda
+  parada con falsos positivos; (b) el toggleMenu() tras un reload debe
+  ser CONDICIONAL (if !menuOpen) — incondicional CERRABA el menú que el
+  reload ya había abierto; (c) un solo Chromium por proceso y cierre
+  determinista os._exit tras el resumen (el aexit de Playwright puede
+  colgar con SwiftShader cargado — EPIPE intermitente del driver);
+  (d) audit_r244 tenía la RAÍ de OTRO sandbox hard-codificada — ahora
+  portátil (CPP_RAIZ o padre del script).
+- QA: probe_shop5_r249 25/0 (hit alineado y=-6 · pegada al canto x=590 ·
+  promo dentro del tablero y sin solape con el carrito por geometría
+  viva · clip radio 26 y filete en el game.html · conmutador SÍ→NO→SÍ
+  con persistencia y RELOAD sobrevivido · apagada sin hit y 0 mallas ·
+  tienda abre/vuelve · 0 pageerrors) · probe_shop5_en_r249 4/0 (EN:
+  mini-cartela alineada · fila del conmutador con rótulo EN) · capturas
+  r249_main_es/en · r249_main_off · r249_visual_on · r249_perfil_avatar
+  (+ zooms r249_mini_zoom y r249_perfil_zoom: redondeo y filete VISUALES
+  · «Robot» oro + «Equipado» verde con aire) · probe_entra_r246 29/0 ·
+  probe_inv_r245 21/0 · probe_sync_r231 33/33 · salir PASS · setf 25/25
+  · crear PASS · mapa 32/32 · qa_r118_dirigida 29/0 · qa_version 31/0 ·
+  qa_r241_perfiles 28/0 · qa_r243_pin 46/0 · audit_r244 20 OK ·
+  qa_rendimiento 16/0 · sondas vivas re-pinadas a 3.11.25-SHOP5 · sello
+  bump_version (c00 + badge + hub + sw.js CACHE + VERSION.json) ·
+  golden nuevo d656c56328f2f80d… (2,966,661 B · byte-exacto).

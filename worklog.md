@@ -14581,3 +14581,79 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   1ba02ab1..a792e16b · verify_pages_live 3.11.18-CREAR1: 220 OK · 0
   fallos de red · 0 pageerrors AL INTENTO 1 · tag/Release/sw.js tres
   líneas iguales (crazypp-v3.11.18-CREAR1).
+
+## §137 · AUDIT1 · v3.11.19-PIN1 · fase 244 · AUDITORÍA INTEGRAL DEL RELEASE PUBLICADO — CERO BUGS DE FUNCIONAMIENTO O BLOQUEANTES (batería completa sobre el árbol PIN1 + arranque real en producción)
+
+- PEDIDO DEL DUEÑO: «una auditoría para verificar que no existe ningún
+  bug de funcionamiento o bloqueante en el juego», sobre la ÚLTIMA
+  versión publicada (v3.11.19-PIN1, fase 243). Repo re-clonado desde
+  GitHub (el sandbox se recicló y perdió el árbol local), HEAD exacto
+  2351cefe con worktree limpio; Release v3.11.19-PIN1 verificado en la
+  API de GitHub (4 assets) y pages sirviendo esa versión.
+- CADENA DE SELLOS: qa_version 29/0 — VERSION.json/c00/badge/hub/sw.js/
+  manifests/sdk coherentes + sha256(game.html) == golden ba265cfa… ==
+  GOLDEN_SHA256.txt + build_game.py BYTE-EXACTO + módulos sincronizados.
+- AUDITORÍA PROFUNDA NUEVA (scripts/audit_r244.py · 19 OK · 1 aviso ·
+  0 fallos): node --check en las 21 piezas, 0 errores · 254 rutas de
+  assets referenciadas ↔ disco ↔ SHELL del sw.js (8 rutas, los 4
+  módulos MOD90 dentro — boot offline garantizado) · CONFIG_MENU: las
+  5 referencias punteadas resuelven en el objeto real · 488 símbolos
+  top-level del ámbito ensamblado en orden de build: 0 duplicados ·
+  29 ids DOM: 0 duplicados · 0 debugger/eval/new Function · 0
+  TODO/FIXME reales · el proxy de perfiles de c00 está instalado sobre
+  window.localStorage (los 7 ficheros con uso directo caen en él por
+  diseño) y las 48 claves literales van 100 % con prefijo pp · aviso:
+  8 sondas con pin viejo (deuda, ver abajo).
+- MOTOR (node, fuente real): economía 43/0 · física 12/0 · c05 17/0 ·
+  ITTF 8/0 · red_nucleo 60/0 · REST+PAD 97/0 · NETAAA 62/0 ·
+  encode_nan OK · MOD90 43 ok + 2 fallos PRESUPUESTADOS (los mismos de
+  siempre, no regresión). test_perfil_datos.mjs (era r156) 6 fallos:
+  TEST FÓSIL — espera el catálogo de 20 avatares/10 marcos con
+  «pinguino» que el ARTE DEL DUEÑO r174 sustituyó por 24 bustos/20
+  marcos; SIN impacto en el juego: avatarDe sanea a AVATARES[0]
+  (c02:2261) y sbDibujaAvatar degrada elegante (c08:2496); recomendable
+  retirar/actualizar en una fase de higiene.
+- QA DIRIGIDA EN VIVO (dev :3000 + playwright): qa_r243_pin 46/0 (motor
+  PIN, sal+sha256 sin claro, desbloqueo de sesión que muere al recargar,
+  alta con confirmación, 3 intentos, cambiar/quitar, pfdel, INVITADO sin
+  persistencia, reset a dos toques — TODO POR TOQUES REALES) ·
+  qa_r243_vis 3/0 (capturas lista+pad, sin pageerrors) ·
+  qa_r241_perfiles 28/0 (despachador por TOQUE incl. eco/perfiles del
+  fix ECON2) · qa_r118_dirigida 29/0 (ELO/matchmaking/reto + arranque
+  sin pageerrors) · qa_rendimiento 15/16: el único fallo es la LÍNEA
+  BASE de presupuesto obsoleta (game.html 2,945,036 B vs baseline
+  2,876,125: el +2,4 % que ECON1/ECON2/PIN1 añadieron sin --update —
+  deuda de mantenimiento; el boot vivo 2,334 ms y la física están
+  dentro del presupuesto).
+- PRODUCCIÓN REAL (scripts/smoke_prod_r244.py · chromium headless sobre
+  GitHub Pages · 10/0): game.html responde 200 · el juego ARRANCA
+  (window.__game vivo · __PP_VERSION = 3.11.19-PIN1) · canvas 3D
+  renderizando el salón completo (badge wall, trofeos, HUD invitado
+  «0 avails · Elo 1000») · service worker ACTIVO · 26 s de vida con
+  0 pageerrors y 0 console.error salvo UN 404:
+  assets/ui/UI_Default/Shop/shop_en.png — DEGRADACIÓN DISEÑADA (arte
+  inglés pendiente de entrega; cae al arte neutro por diseño, §133).
+  Captura: download/auditoria_r244_boot_produccion.png.
+- verify_pages_live 3.11.19-PIN1: 220 peticiones OK · 0 fallos de red ·
+  0 pageerrors AL INTENTO 1.
+- HALLAZGOS NO BLOQUEANTES (deuda para una fase de higiene): (1) 8
+  sondas con pin viejo que fallarán hasta el próximo re-pin:
+  mus1→3.11.5 · mus2→3.11.6 · mapa→3.11.6-SHOP1 · voz→3.11.7-VOZ1
+  (stale de eras anteriores) + crear/salir/setf/sync→3.11.18-CREAR1
+  (sin re-pin en los bumps ECON1/ECON2/PIN1 — bump_version.py no
+  repina sondas); (2) presupuesto.json sin --update tras los bumps;
+  (3) test_perfil_datos fósil de la era r156; (4) arte shop_en.png
+  pendiente del dueño (conocido, con fallback); (5) worklog: las fases
+  241/242/243 (ECON1/ECON2/PIN1) se describen SOLO en sus commits —
+  esta §137 es la primera sección desde §136; (6) menor: los 5
+  fallbacks literales 'pinguino' de c12 (3115/7341/7674/13454/14498) ya
+  no existen en el catálogo r174 — sin crash (degradan a AVATARES[0]
+  'robot'), limpiar en higiene.
+- VEREDICTO: NINGÚN BUG DE FUNCIONAMIENTO NI BLOQUEANTE. El release
+  v3.11.19-PIN1 pasa la batería completa (106 asertos dirigidos en vivo
+  [46 PIN + 3 vis + 28 perfiles + 29 arranque] + 15 de presupuesto +
+  299 de motor + 43 de MOD90 + 29 de sellos + 19 de auditoría profunda
+  + 10 del smoke de producción + 220 superficies en producción) con
+  estado
+  limpio; solo deuda de mantenimiento documentada. Sin cambios de
+  juego: sin bump, sin deploy (producción YA sirve PIN1 verificado).

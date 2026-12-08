@@ -15358,3 +15358,7 @@ RAMA A ORIGIN HECHO (2.º PAT con Contents Read+write; el 1.º era read-only)
 mismo día, ce05d8ad verificado en remoto · MERGE SAQUE1 integrado en la rama
 (saque natural v3.11.27-SAQUE1: el saque por gesto ascendente convive con el
 saque por slot del dobles; conflictos solo en worklog, código auto-fusionado).
+QA DEL MERGE (árbol fusionado, mismo día): node --check 7 ficheros OK ·
+build_game --escribir OK (3,002,446 B · golden 02b72d83071b2c5f…) ·
+qa_dobles_arbitro_r251 19/0 · qa_rendimiento 12/0 (sweep200k 42,9 ms) ·
+probe_saque_r251 PASS (los 3 modos de saque coexisten, 0 pageerrors).

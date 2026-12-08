@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """SMOKE DE PRODUCCIÓN r244 · arranca el game.html VIVO de GitHub Pages
-(Release v3.11.19-PIN1) en chromium headless:
+(Release v3.11.34-R258) en chromium headless:
   1 · carga la URL de producción y espera al juego (window.__game o __PP_GAME)
   2 · captura pageerror + console.error durante 18 s
   3 · verifica sellos: const VERSION en la página, canvas 3D presente

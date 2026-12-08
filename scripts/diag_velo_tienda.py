@@ -11,7 +11,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / 'scripts'))
-VER = '3.11.6-SHOP1'
+VER = '3.11.34-R258'
 PUERTO = 3028
 
 

@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """porte_shop1_r230.py — PORTA el trabajo único SHOP1 (fase 218 del linaje
 local, commit 2a82a22) sobre el linaje de PRODUCCIÓN (origin/main ·
-v3.11.5-MUS1 · fase 229), que ya cubre por su cuenta CHMP/AJUS/FIN7/BTN1/
+v3.11.34-R258 · fase 229), que ya cubre por su cuenta CHMP/AJUS/FIN7/BTN1/
 SETF1/MAPA1/MUS1 (las mismas peticiones del dueño, implementadas por el otro
 linaje y YA desplegadas). El porte añade SÓLO lo que producción NO tiene:
 

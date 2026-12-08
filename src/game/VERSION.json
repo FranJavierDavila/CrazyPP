@@ -1,10 +1,10 @@
 {
-  "version": "3.11.33-FLUID4",
-  "fase": 257,
-  "faseNombre": "FLUID4 · FLUIDEZ SIN PÉRDIDA DE CALIDAD (dueño: «más FPS sin pérdida de calidad, tiene que ir mucho más fluido»). AUDITORÍA (sonda render + código): el pipeline ya está sano (high-performance, antialias, sin copia de framebuffer), el SW está bien (red-primero, sello actual — el dueño recibe cada build) y el coste por frame escondía tres trabajos que sobran: (1) el MAPA DE SOMBRAS 1024² se volcaba CADA FRAME aunque nadie que proyecta se moviera — la mesa y el arte del salón son estáticos y en saques/pausas la bola apenas vibra: ahora shadowMap.autoUpdate=false y _sombrasOnDemand() re-vuelca SOLO cuando un caster cambia (umbral 1,5 cm, invisible con PCF; lista de 36 casters descubierta una vez) — imagen IDÉNTICA con el pass fuera en los momentos estáticos; (2) NUEVA palanca del gobernador SOMBRA 512²: el depth pass cuesta ¼ y la sombra sigue siendo un disco PCF suave — encadena en _stepDown bola→512²→escala (la escala solo baja al agotar las palancas de sombra) y _stepUp la recupera; el MODO MÁXIMA FLUIDEZ también la restaura; (3) el suelo arcono repintaba clear+redraw+subida de textura 512² CADA FRAME aunque no hubiese destellos ni rellenos vivos: ahora solo con vida o si quedó sucio (c08). QA: probe_fluid4_r257 NUEVA 15/0 · fluid3 16/0 · blind1 VERDE · fluid2 36/0 · perfil255 17/0 · r118 29/0 · golden byte-exacto. Navegación de las sondas viejas migrada a game.html+load con actualizar.html bloqueado.",
+  "version": "3.11.34-R258",
+  "fase": 258,
+  "faseNombre": "R258 · CARTELA MULTI VOLVER AL PIE + HIGIENE DE SALIDA AL HALL (sobre BLINDAJE1..FLUID4)",
   "sdk": "1.6.0",
   "fecha": "2026-12-08",
-  "hub": "v31133-fluid4",
+  "hub": "v31134-r258",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 3002184,
-  "golden": "fd5fae6c3e0ddb3e3aeef99509f6a2ba26ef65b8215f817c917f0e9056b70fba"
+  "tamano": 3011458,
+  "golden": "032bed720371a3b1c3c052d8c17f755b161573cd12130e1ab3698afbaaca0b47"
 }

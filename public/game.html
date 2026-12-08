@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.33-FLUID4</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.34-R258</span>
     </div>
   </main>
 
@@ -4752,7 +4752,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.33-FLUID4';
+  const VERSION = '3.11.34-R258';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -8489,6 +8489,54 @@ class Rules {
     // marcador nuevo lo pinta mm:ss en el centro). Los caminos de
     // arranque pasan por aquí: un solo punto, todos los modos.
     this.matchT0 = 0;
+    // FASE 251 · DOBLES ITTF (fase 251, rama dobles-fase251): árbitro de
+    // dobles con SLOTS. null = desactivado (1v1 y dobles local M7c intactos).
+    //  · srvOrder: rueda de saque [A1,B1,A2,B2] desde el abridor
+    //  · names: {player, mate, ai, ai2} para mensajes/marcador
+    //  · diagonal: el saque sale del campo DERECHO del sacador y cae en el
+    //    campo DERECHO del receptor (ITTF 2.6.2) — x>0 el derecho del lado
+    //    jugador (mira −z), x<0 el derecho del lado IA (mira +z).
+    this.dbSlots = null;
+    this.lastSlot = null;          // último SLOT que golpeó (alternancia ITTF)
+    this.nextServerSlot = null;    // slot que sirve el próximo punto (rueda)
+    this.dbNames = null;           // nombres por slot
+    this._dbUltimo = null;         // {player, ai} último slot de CADA equipo
+    this.firstServeBounce = false; // ¿ya botó el 1.er bote del saque (para diagonal)?
+  }
+
+  /** FASE 251 · DOBLES · activa el árbitro de dobles (slots + rueda +
+   *  diagonal). cfg: { opener: 'player'|'ai', names: {…} } — srvOrder se
+   *  deriva del abridor (A1→B1→A2→B2). setDobles(null) apaga y deja el
+   *  árbitro EXACTO de siempre (regresión cero en 1v1/local). */
+  setDobles(cfg) {
+    if (!cfg) {
+      this.dbSlots = null; this.lastSlot = null;
+      this.nextServerSlot = null; this.dbNames = null;
+      return;
+    }
+    this.dbSlots = {
+      srvOrder: cfg.opener === 'ai'
+        ? ['ai', 'player', 'ai2', 'mate']
+        : ['player', 'ai', 'mate', 'ai2'],
+    };
+    this.dbNames = cfg.names || null;
+    this.lastSlot = null;
+    this._dbUltimo = { player: null, ai: null };
+    this.nextServerSlot = this.dbSlots.srvOrder[0];
+  }
+
+  /** equipo de un slot ('player'/'mate' → player · 'ai'/'ai2' → ai) */
+  _dbEquipo(slot) {
+    return (slot === 'player' || slot === 'mate') ? 'player' : 'ai';
+  }
+
+  /** nombre a mostrar de un slot (dbNames o genérico) */
+  nombreSlot(slot) {
+    if (this.dbNames && this.dbNames[slot]) return this.dbNames[slot];
+    return slot === 'player' ? T('word_you')
+      : slot === 'mate' ? T('db_word_mate')
+      : slot === 'ai' ? this.opp()
+      : T('db_word_ai2');
   }
 
   /** Nombre del oponente para los mensajes (CPU o humano remoto).
@@ -8567,10 +8615,17 @@ class Rules {
   /** Comienza el rally tras un golpe de saque válido (al caer, tras la línea).
    *  v3.6.71 · r79: cada rallye recibe identidad única (rallySeq) — viaja
    *  en los POINT_CLAIM/ACK del multijugador binario. */
-  beginServeRally(server) {
+  beginServeRally(server, slot) {
     this.state = 'rally';
     this.rallySeq++;
     this.lastHitter = server;
+    // FASE 251 · DOBLES: el slot sacador arranca la alternancia ITTF
+    this.lastSlot = this.dbSlots ? (slot || this.nextServerSlot || server) : null;
+    // la memoria de alternancia por equipo renace con cada saque
+    this._dbUltimo = this.dbSlots ? { player: null, ai: null } : null;
+    if (this.dbSlots && this.lastSlot) {
+      this._dbUltimo[this._dbEquipo(this.lastSlot)] = this.lastSlot;
+    }
     this.isServeBall = true;
     this.serveOwnPending = true;
     this.mustBounceOpp = false;
@@ -8579,11 +8634,24 @@ class Rules {
     this.rallyHits = 0;
   }
 
-  registerPaddleHit(who, remote) {
+  registerPaddleHit(who, remote, slot) {
     if (this.state !== 'rally') return [];
+    // FASE 251 · DOBLES · slot explícito (árbitro ITTF). Sin slot (1v1 y
+    // dobles local) el slot ES el who de siempre: cero cambios de conducta.
+    const sl = (this.dbSlots && slot) ? slot : who;
+    const equipo = this.dbSlots ? this._dbEquipo(sl) : who;
+    const whoEf = this.dbSlots ? equipo : who;
+    // FASE 251 · ITTF 2.8.1 · ALTERNANCIA ENTRE COMPAÑEROS: los dos
+    // compañeros DEBEN alternar sus golpes durante TODO el rallye — el
+    // mismo slot jamás golpea dos veces para su equipo (A1 → B1 → A1 es
+    // falta: debía volver A2). Memoria por equipo, no golpe consecutivo.
+    if (this.dbSlots && this._dbUltimo && this.rallyHits >= 1 &&
+        this._dbUltimo[equipo] === sl) {
+      return this.applyPoint(this.other(equipo), 'dblhit');
+    }
     // Nadie puede golpear dos veces seguidas (doble golpe = falta)
-    if (who === this.lastHitter) {
-      return this.applyPoint(this.other(who), 'dblhit');
+    if (whoEf === this.lastHitter) {
+      return this.applyPoint(this.other(whoEf), 'dblhit');
     }
     // Volea: golpear antes de que la bote en su campo el receptor.
     // r81 · la VOLEA la juzga el ÁRBITRO DE ESA MITAD (spec §7): un golpe
@@ -8595,7 +8663,9 @@ class Rules {
     if (!remote && (this.serveOwnPending || (this.mustBounceOpp && !this.validBounce))) {
       return this.applyPoint(this.lastHitter, 'volley');
     }
-    this.lastHitter = who;
+    this.lastHitter = whoEf;
+    this.lastSlot = sl;
+    if (this.dbSlots && this._dbUltimo) this._dbUltimo[equipo] = sl;
     this.mustBounceOpp = true;
     this.validBounce = false;
     this.isServeBall = false;
@@ -8672,6 +8742,22 @@ class Rules {
   }
 
   computeNextServer() {
+    const n = this.totalPoints;
+    const base = this.gameOpener || this.firstServer;
+    // FASE 251 · DOBLES ITTF · RUEDA DE SAQUE: A1→B1→A2→B2 (cada uno 2
+    // puntos; en iguala 1). El orden de equipos lo fija el abridor del
+    // juego (gameOpener — misma lección de perspectiva r82).
+    if (this.dbSlots) {
+      const FD = this.formato || CONFIG_TORNEOS.partido;
+      const deuceD = this.scorePlayer >= FD.igualaEn && this.scoreAi >= FD.igualaEn;
+      const cadaD = Math.max(1, deuceD ? FD.saqueIguala : FD.saqueCada);
+      const ordD = base === 'player'
+        ? ['player', 'ai', 'mate', 'ai2']
+        : ['ai', 'player', 'ai2', 'mate'];
+      const slotD = ordD[Math.floor(n / cadaD) % 4];
+      this.nextServerSlot = slotD;
+      return (slotD === 'player' || slotD === 'mate') ? 'player' : 'ai';
+    }
     // v3.6.74 · r82 · LA ROTACIÓN ES RELATIVA AL PRIMER SACADOR DEL JUEGO
     // (gameOpener), no a 'player': en el INVITADO el abridor es 'ai' en SU
     // perspectiva (el anfitrión abre) y la fórmula antigua (hardcode
@@ -8680,8 +8766,6 @@ class Rules {
     // ningún saque llega, el partido se atasca tras el punto 1 en
     // dispositivos reales (cazado EN VIVO por la batería multi). El espejo
     // de perspectiva sale gratis derivándolo del abridor del juego.
-    const n = this.totalPoints;
-    const base = this.gameOpener || this.firstServer;
     const otro = base === 'player' ? 'ai' : 'player';
     const F = this.formato || CONFIG_TORNEOS.partido;   // r61: dato · r194: formato del día si existe
     if (this.scorePlayer >= F.igualaEn && this.scoreAi >= F.igualaEn) {
@@ -8730,7 +8814,18 @@ class Rules {
           const opp = this.other(own);
 
           if (this.serveOwnPending) {
+            // FASE 251 · DOBLES ITTF · SAQUE DIAGONAL (2.6.2): el 1.er bote
+            // debe caer en el campo DERECHO del sacador — x>0 en el lado
+            // jugador (mira −z: su derecha es +x), x<0 en el lado IA (su
+            // derecha es −x). Sin dbSlots: juicio clásico intacto.
             if (e.side === own) {
+              if (this.dbSlots) {
+                const bien = own === 'player' ? e.pos.x > 0 : e.pos.x < 0;
+                if (!bien) {
+                  intents.push(...this.applyPoint(opp, 'srvdiag'));
+                  break;
+                }
+              }
               // 1er bote del saque en el campo del sacador: correcto
               this.serveOwnPending = false;
               this.mustBounceOpp = true;
@@ -8740,6 +8835,16 @@ class Rules {
             }
           } else if (this.mustBounceOpp) {
             if (e.side === opp) {
+              // FASE 251 · DOBLES ITTF · el 2.º bote del saque cae en el
+              // campo DERECHO del RECEPTOR (diagonal del derecho del
+              // sacador): jugador saca → x<0 en lado IA; IA saca → x>0.
+              if (this.dbSlots && this.isServeBall) {
+                const bienR = own === 'player' ? e.pos.x < 0 : e.pos.x > 0;
+                if (!bienR) {
+                  intents.push(...this.applyPoint(opp, 'srvdiag'));
+                  break;
+                }
+              }
               this.validBounce = true;
               if (this.isServeBall && this.netTouched) {
                 // LET: rozó la red en saque pero pasó y botó bien
@@ -16529,8 +16634,10 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     if (net.online || net.status === 'online') return { st: 'juego' };
     if (net.status === 'waiting' && net.code) {
       // r74 · FASE 169 · la sala anuncia SU modalidad y visibilidad
+      // FASE 251 · DOBLES · las modalidades 2v2 viajan en el mismo campo
       return { st: 'sala', code: net.code,
-        mj: net.modoSala === 'duelos' ? 'duelos' : 'normal',
+        mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
+          net.modoSala === 'dobles4') ? net.modoSala : 'normal',
         vis: net.visSala === 'pub' ? 'pub' : 'pri' };
     }
     return { st: 'libre' };
@@ -16689,7 +16796,8 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
         body: JSON.stringify({
           de: this.pid, deN: this.nombre(), para: pidRival, code: net.code,
           k: 'inv',                                        // r74 · FASE 169
-          mj: net.modoSala === 'duelos' ? 'duelos' : 'normal',
+          mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
+            net.modoSala === 'dobles4') ? net.modoSala : 'normal',
         }),
       }, '_pendPostCtl', 8000);
       return !!(r && r.ok);
@@ -16722,8 +16830,10 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     this._borrarBuzon();
     try {
       // r74 · FASE 169 · la invitación viaja con SU modalidad
-      g._mjMode = (inv.mj === 'duelos') ? 'duelos' : 'normal';
-      g.net.joinRoom(inv.code);
+      // FASE 251 · DOBLES 4 · el invitado de una sala de 4 entra salaSolo
+      g._mjMode = (inv.mj === 'duelos' || inv.mj === 'doblesIA' ||
+        inv.mj === 'dobles4') ? inv.mj : 'normal';
+      g.net.joinRoom(inv.code, { salaSolo: inv.mj === 'dobles4' });
       return true;
     } catch { return false; }
   }
@@ -21212,6 +21322,14 @@ class PingPongGame {
       c.fillText(soc ? T('mj_sin_pub') : T('mj_sin_soc'),
         xR + 30, rowsY0 + 60);
     }
+    // r258 · ENCARGO DEL DUEÑO: la cartela MULTIJUGADOR lleva su VOLVER
+    // GRANDE al pie (vuelve a la cartela principal page:main). Con
+    // invitación pendiente el pie lo ocupa su tarjeta (que trae sus
+    // botones propios y el gatillo B sigue siendo volver).
+    if (!(soc && soc.hayInvitas())) {
+      this._mjArtBtn(rects, 'page:main', x0, 1252, w0, 96,
+        '\u25C0  ' + T('btn_back'), null, false);
+    }
     c.restore();
     this._menuMap = mm0;
   }
@@ -23716,6 +23834,19 @@ class PingPongGame {
     // la banda grande del arte — no se duplica en la cabecera de la concha)
     const esPrompt = this.menuPage === 'salirask' ||
       this.menuPage === 'hallask' || this.menuPage === 'dueloask';
+    // r258 · ENCARGO DEL DUEÑO: en la cartela MULTIJUGADOR el ATRÁS de la
+    // concha SOBRA en su LANDING (la página pinta su VOLVER GRANDE al pie,
+    // misma decisión que en la principal r258) — se omite y el título
+    // ocupa la banda desde el borde. Los subestados de multi (sala viva,
+    // elegir modo, crear sala) CONSERVAN su ATRÁS de concha: su pie está
+    // ocupado por contenido y no llevan el VOLVER del pie.
+    const stM = this.net ? (this.net.online ? 'online' : this.net.status)
+      : 'off';
+    const sinAtras = this.menuPage === 'multi' &&
+      !(this.net && this.net.online) &&
+      !((stM !== 'off') && !(stM === 'waiting' && this._salaEnEspera)) &&
+      !this._mjMode && !this._mjCrear;
+    let vw = null;
     {
       const bx = pC.x + 36, by = 36, bw = 250, bh = 120;
       // r205 · MÁS GRANDE Y LEGIBLE (informe del dueño: «el botón de
@@ -23724,28 +23855,31 @@ class PingPongGame {
       // 300×128 del dueño pasa de h 84 (197×84) a h 120 → 281×120, +53 %
       // de alto y +43 % de ancho; el rótulo autoajusta a la ventana libre
       // del arte y la banda de título desplaza sola (tx = bx + vw + 34).
-      const hovered = this.menuHover.includes(rects.length);
       // r177 · VOLVER = el BANNER del dueño (pala + marco dorado) con el
       // texto DENTRO (petición: «el icono de la pala para volver que
       // tenga a su lado el texto volver») — sustituye al medallón
       // 'atras' (el «otro icono anterior») en TODAS las cartelas, que
       // comparten esta concha. Fallback = barra neón de r139.
-      const vw = this._btnVolverDibuja(c, bx, by, bh, hovered);
-      if (vw == null) {
-        this._vestBarraNeon(c, bx, by, bw, bh, 24, false, hovered);
-        this._vestMedallion(c, bx + 50, by + bh / 2, 30, 'atras');
-        c.textAlign = 'left';
-        c.textBaseline = 'middle';
-        c.fillStyle = '#ffffff';
-        c.font = '800 32px Outfit, system-ui, sans-serif';
-        c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
+      if (!sinAtras) {
+        const hovered = this.menuHover.includes(rects.length);
+        vw = this._btnVolverDibuja(c, bx, by, bh, hovered);
+        if (vw == null) {
+          this._vestBarraNeon(c, bx, by, bw, bh, 24, false, hovered);
+          this._vestMedallion(c, bx + 50, by + bh / 2, 30, 'atras');
+          c.textAlign = 'left';
+          c.textBaseline = 'middle';
+          c.fillStyle = '#ffffff';
+          c.font = '800 32px Outfit, system-ui, sans-serif';
+          c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
+        }
+        rects.push({ x: bx - 6, y: by - 4, w: (vw || bw) + 12, h: bh + 8,
+          id: sh.volver });
       }
-      rects.push({ x: bx - 6, y: by - 4, w: (vw || bw) + 12, h: bh + 8,
-        id: sh.volver });
       // TÍTULO con medallón a la derecha del ATRÁS (los PROMPTS pintan el
-      // suyo grande y centrado: la concha no lo duplica)
+      // suyo grande y centrado: la concha no lo duplica). r258 · en el
+      // landing multi sin ATRÁS el título arranca desde el borde.
       if (!esPrompt) {
-        const tx = bx + (vw || bw) + 34;
+        const tx = sinAtras ? bx : bx + (vw || bw) + 34;
         const imP177 = this._icoArt && this._icoArt.perfil;
         if (sh.icono === 'usuario' && imP177 && imP177.complete &&
             imP177.naturalWidth) {
@@ -23771,6 +23905,10 @@ class PingPongGame {
         }
         c.fillStyle = '#ffffff';
         c.font = '900 54px Outfit, system-ui, sans-serif';
+        if (sinAtras) {   // r258 · sin ATRÁS no hay quien deje left/middle
+          c.textAlign = 'left';
+          c.textBaseline = 'middle';
+        }
         // r187 · la reserva 330 guardaba sitio a las PALAS DE IDIOMA que
         // r179 retiró de la concha: liberado a 150 (el título completo de
         // «CÓDIGO DE LA SALA DE TU AMIGO» ya no se corta en «…TU AMIG»)
@@ -28308,6 +28446,14 @@ class PingPongGame {
     this.closeTrainingV3();
     if (this.calib) this.exitCalib();   // recoge panel/entrenamiento y restaura
     if (this.champs) this.champs.leaveAll();
+    // r258 · HIGIENE TOTAL DE SALIDA (encargo del dueño: «elementos del
+    // escenario no se matan y persisten en el Hall; nada debe persistir
+    // de una partida de la que hemos salido»): apagar TODOS los poderes
+    // vivos y barrer los restos visuales de la partida antes de entrar
+    // al Hall. Cada pieza con try propio: la higiene jamás tumba la salida
+    // ni el mensaje de aborto de r252, que se canta DESPUÉS de enterHall.
+    try { this._poderesCortina(); } catch (eCort) { /* */ }
+    try { this._higieneRestos(); } catch (eHig) { /* */ }
     this.resetToss();
     this.aiToss = null;
     this.demoToss = null;
@@ -28317,6 +28463,38 @@ class PingPongGame {
       try { this.audio.announce(T('msg_abortada'), true); } catch (eABr) { /* */ }
     }
     return true;
+  }
+
+  /** r258 · HIGIENE DE SALIDA (encargo del dueño: «elementos del escenario
+   *  no se matan y persisten en el Hall; nada debe persistir de una partida
+   *  de la que hemos salido»). Barrido de los restos visuales que
+   *  sobrevivían al goHomeHall: marcas de rebote, confeti del fin de
+   *  partido, fanfarria de victoria, pala fantasma del SALVA y chispas
+   *  sueltas. enterHall ya cubre mesa/bola/pala/marcador/árbitro y
+   *  _poderesCortina apaga los poderes — esto es la última pasada. */
+  _higieneRestos() {
+    try {   // marcas de rebote (pool fijo): fuera y muertas
+      for (const m of this.markers || []) {
+        m.visible = false;
+        m.userData.t = 1;
+      }
+    } catch (eMk) { /* */ }
+    try {   // confeti: todas las partículas fuera, el cañón desarmado
+      const cf = this.confetti;
+      if (cf && cf.N && cf.kill) for (let i = 0; i < cf.N; i++) cf.kill(i);
+      if (cf && cf.points) cf.points.visible = false;
+      this.confettiBurst = 0;
+    } catch (eCf) { /* */ }
+    try {   // fanfarria de fin de partido: retirada y con escala sana
+      if (this.fanfareBanner && this.fanfareBanner.group) {
+        this.fanfareBanner.group.visible = false;
+        this.fanfareBanner.group.scale.setScalar(1);
+      }
+      this.fanfareT = 0;
+      this.fanfareWin = false;
+    } catch (eFa) { /* */ }
+    try { this._salvaFin(); } catch (eSa) { /* */ }   // pala fantasma del SALVA
+    try { if (this.chispas && this.chispas.clear) this.chispas.clear(); } catch (eCh) { /* */ }
   }
 
   closeMenu() {

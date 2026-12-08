@@ -24,7 +24,7 @@ writer.add_metadata({
     "/Author": "Z.ai",
     "/Creator": "Z.ai",
     "/Subject": "Verificación de parámetros data-driven vs hardcodeados "
-                "(v3.11.3-AVT4, fase 227, commit bed802d)",
+                "(v3.11.34-R258, fase 227, commit bed802d)",
 })
 salida = "/home/z/my-project/download/Auditoria_datadriven_CrazyPingPong.pdf"
 with open(salida, "wb") as f:

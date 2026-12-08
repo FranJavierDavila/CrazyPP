@@ -15204,3 +15204,15 @@ re-declarados en el PUT (MANTENER_CLAVE=1 re-deploy sin conocer la clave) ·
 el arte perezoso de la tienda exige DOBLE pasada en las sondas (abrir →
 esperar .ok → re-dibujar) · un solo Chromium por proceso (r246) incluso
 para el cambio de idioma: reload con pp_lang en vez de 2.ª página.
+
+DEPLOY fase 250 CERRADA — pages 4e9610fcf (fuente 714e229a4 · game cd1c2470c210
+· +2 reescrituras) · Release v3.11.26-MESAS1 (4 assets: COMPLETO · ligera ·
+CLOUDFLARE · live-service-SOLO) · backup ✓ (main → proyecto) · verify_pages_live
+220 OK intento 1 (0 fallos de red · 0 pageerrors) · produccion PAGES-VERSION
+v3.11.26-MESAS1 · telemetria en vivo tras deploy: {ok:true, total:5308,
+haceSeg ~23 min} · NOTA DEPLOY: 1.er PAT (github_pat_…b2uKTu1lrTEY…) seguia en
+Read-only pese a que /repos reportaba push:true (refleja el ROL del usuario
+admin, no el permiso del token; la prueba honesta es el git push: 403 en pages
+y en rama de prueba) — el dueño genero un 2.º fine-grained con Contents
+Read+write y el pipeline completo salio a la primera. worklog.md sin acentos
+solo en esta linea de cierre por el heredoc.

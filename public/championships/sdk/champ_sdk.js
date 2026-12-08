@@ -283,6 +283,14 @@ export function createSfx(moduleURL, getGame, opts) {
         nodo = pn;
       }
       nodo.connect(actx.destination);
+      // FIS2 · limpieza de nodos al terminar cada SFX: sin esto cada disparo
+      // dejaba src+gain+paner colgados hasta el GC del contexto (acumulación
+      // en sesiones largas de campeonato)
+      src.onended = () => {
+        try { src.disconnect(); } catch (e) { /* */ }
+        try { gn.disconnect(); } catch (e) { /* */ }
+        try { if (nodo !== gn) nodo.disconnect(); } catch (e) { /* */ }
+      };
       delete pend[name];     // v1.5.3: el disparo real CONSUME el pend
       src.start();
       return true;
@@ -474,12 +482,20 @@ export function createMusic(getGame, opts) {
       if (!mus) return;
       const sf = o.stopFade || 0;
       if (sf > 0) {
+        // FIS2 · parada PROGRAMADA en el reloj del contexto (antes
+        // window.setTimeout: si la pestaña se suspendía, el stop podía
+        // dispararse fuera de tiempo o no llegar nunca) + desconexión del
+        // gain en onended (nada queda colgado)
         const s = mus.src, gn = mus.gain;
         const c = s.context;
-        gn.gain.cancelScheduledValues(c.currentTime);
-        gn.gain.setValueAtTime(gn.gain.value, c.currentTime);
-        gn.gain.linearRampToValueAtTime(0.0001, c.currentTime + sf);
-        window.setTimeout(() => { try { s.stop(); } catch (e) { /* */ } }, 500);
+        const t = c.currentTime;
+        gn.gain.cancelScheduledValues(t);
+        gn.gain.setValueAtTime(Math.max(0.0001, gn.gain.value || 0.0001), t);
+        gn.gain.linearRampToValueAtTime(0.0001, t + sf);
+        s.stop(t + sf + 0.05);
+        s.onended = () => {
+          try { gn.disconnect(); } catch (e) { /* */ }
+        };
       } else {
         try { mus.src.stop(); } catch (e) { /* */ }
         try { mus.gain.disconnect(); } catch (e) { /* */ }
@@ -1332,7 +1348,11 @@ export function createRival(THREE, getGame, opts) {
   function estadoPerezoso(st) {
     try {
       const img = new Image();
+      // FIS2 · guard de carrera: si el estado cambió mientras volaba la
+      // imagen (el rival pasó de «saca» a «gana» en <1 s), la cara vieja
+      // no sobreescribe a la nueva
       img.onload = () => {
+        if (estado_ !== st) return;
         if (tex) {
           tex.image = img;
           tex.needsUpdate = true;

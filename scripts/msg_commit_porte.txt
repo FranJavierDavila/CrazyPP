@@ -1,0 +1,51 @@
+SHOP1-PORTE · v3.11.6-SHOP1 · fase 230 · LA TIENDA FLOTANTE Y LOS REVERSOS OSCUROS LLEGAN A PRODUCCIÓN (fusión con las fases 205-229 del otro linaje)
+
+- FUSIÓN origin/main (6a96640..287280d · 46 commits · CHMP/CHP2-5 · FIN3-5 ·
+  AJUS1-2 · AVT4b-c · FIN7 · BTN1 · SETF1 · MAPA1 · AVT4d-g · AVT4h · AVT4i ·
+  DATA1 · MUS1 · 4 cierres de deploy verificados en vivo): las MISMAS
+  peticiones del dueño quedaron implementadas DOS veces por linajes
+  paralelos — producción manda (precedente §115/§116). 38 conflictos, TODOS
+  resueltos al remoto (su implementación está desplegada y 10 fases propias
+  se apilan encima: SETF1/DATA1/MUS1 construyen sobre FIN7/BTN1/MAPA1).
+- PORTE QUIRÚRGICO de lo que producción NO tiene (scripts/porte_shop1_r230.py,
+  15 edits con anclas asertadas + whitelist + fix del velo, abajo):
+  · CARTELA SHOP FLOTANTE (§118 local): shop.png del dueño (768×1024, ×0.9766
+    UNIFORME) en la panela L inyectada al montaje Main (['L','C'], fórmula
+    r69, yaw C 0, ancla intacta), recortada a su alfa con hover dorado y hit
+    page:tienda; alertas promo_*.png (contrato promos.json, el nombre ES el
+    contrato) en MALLAS VIVAS hijas de la L: centro sobre la ventana del
+    arte, flotación seno ~4,5 s ±10 px + cabeceo, HALO dorado aditivo con
+    destello seno³ UNA vez por ciclo de 10 s, rotación de lista con
+    crossfade 400 ms; sin arte → fallback progresivo (la Main tal cual).
+  · CARTELA TIENDA (§118 local): def data-driven en c02 (panela C, fondo
+    Main/fondo.png, Volver de SIEMPRE d 128 a 44/28) VACÍA por encargo del
+    dueño («sólo el botón de volver en su esquina superior izquierda»);
+    whitelist del despachador acepta page:tienda; al abrir DESAPARECEN
+    todas las cartelas (la shop sólo pinta en 'main' y _shopTick apaga las
+    mallas); el Volver restaura Main con shop y su promo; sin arte cae a
+    main (nada roto).
+  · REVERSOS DE CAMPEONATOS EN TINTA OSCURA (§118 local, la petición del
+    dueño que producción NO llevaba: dorso con textos oro/azul claro sobre
+    papel claro): título #402a10 · reseña y premios #4a3618 · acento
+    PREMIOS #8a5c14 · respaldo sin arte papel #f7eed8 · tipografía Outfit
+    intacta. El frente y el póster procedural NO se tocan.
+  · FIX DEL VELO FANTASMA (hallazgo de probe_shop sobre el árbol fusionado,
+    4 rondas de diagnóstico con drawImage/fill/stroke/fillRect interceptados
+    en vivo): el FLASH de pulsación r81 (_menuTexSube pinta velo blanco
+    0.5·(1−dt/170) sobre el rect pulsado) SOBREVIVÍA a la navegación — al
+    pulsar shop.png el despachador cambiaba a 'tienda' y los repintados
+    vivos del flash (menuFxTick a 60 ms) horneaban el velo blanco sobre la
+    página NUEVA, clavado para siempre (el flash moría sin repintado
+    posterior): fantasma exacto al rect de la shop (91,192,766,1016 · alfa
+    14-35 medido) sobre la cartela vacía de la tienda. FIX: _menuFlash =
+    null en el despacho page: — el toque muere con la página que lo tuvo.
+- ASSETS del dueño byte-exactos: assets/ui/UI_Default/Shop/{shop.png ·
+  promo_default.png · promos.json} · arte_ref/ · arnés nuevo (probe_shop_r218
+  · probe_shop_visual_r218 · porte_shop1_r230 · diag_velo* de la sesión).
+- VERIFICADO sobre el árbol fusionado: qa_version 31/31 · probe_shop_r218
+  43/43 PASS (pin →3.11.6-SHOP1) · probe_fin_maquina PASS · probe_fin7_r218
+  PASS · probe_mj1_r195 PASS · probe_mapa_r221 32/32 (re-anclada) ·
+  probe_xr_fake PASS · golden 8c58fb6b5e1b2daa… · game.html 2,806,677 B ·
+  build_zip 4 ZIPs v3116-shop1 (COMPLETO 269,6 MB · ligera 132,2 MB ·
+  CLOUDFLARE 269,6 MB · SOLO 6,7 KB).
+- worklog §124. Las reservas scripts/_reserva_* siguen sin trackear.

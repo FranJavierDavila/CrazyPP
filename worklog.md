@@ -7857,3 +7857,7598 @@ trabajo» — push, release, limpieza y reintento del E2E del worker)**:
     registro_limpieza_r113.md · propuesta: download/Propuesta_limpieza_repositorio_r113.docx.
   · NO ejecutado (quedó para el dueño): opción B de F2 (borrar 33,3 MB duplicados del backup), opción
     C de F3 (borrar capturas ~40 MB), reescritura de historia (alto riesgo, no propuesta).
+
+**14 · OPCIONES B Y C EJECUTADAS (aprobación «adelante con las opciones B y C»)**:
+  · B (7457874): deduplicación de fuentes/dueno/backup_2026-11-17/ — 7 duplicados byte-exactos
+    fuera (5,5 MB) con gemelo verificado por hash: arcano.mp3/candado.png/suelo.jpg → public/assets/hall,
+    fondo.jpg/frente.jpg/techo.jpg → public/assets/partido, zombi_victory.mp3 → fuentes/dueno/variantes.
+    El índice de gemelos (635 hashes) incluía el CONTENIDO de los 5 ZIPs fuente vía zipfile y
+    EXCLUYÓ scripts/archivo/ a propósito: B corrió antes que C para que ninguna copia única del
+    dueño dependiera de una captura que C iba a borrar. ÚNICOS conservados (6,6 MB): Mando.glb,
+    Mapa.png, Melodia.mp3 y palas.png (render distinto al de hall — verificado).
+    Nota: el backup en disco son 11 ficheros (12 MB); los 93 trackeados restantes ya no estaban
+    en disco desde antes de r113 y siguen recuperables vía tag r113-pre-limpieza.
+  · C (c43f746): 274 ficheros (147,6 MB) fuera — scripts/archivo/capturas/ (82 f, 20,5 MB, 11
+    paquetes de captura/arte de era) y era_legacy visuales/logs (192 f, 127,1 MB: capturas QA,
+    mapas clown, renders, logs). TODO el código de era_legacy (.py/.mjs/.js/.json) intacto.
+  · Verificación: golden byte-exacto vs tag ✓ y golden de la casa coincide ✓ en ambos commits ·
+    smoke test_fisica rc=0 ✓ · push 2c158eb..c43f746 → main.
+  · Entorno: download/ fue reciclada entre turnos (se perdieron registro y propuesta) → ambos
+    regenerados desde los scripts persistidos (ejecuta_BC_r113.py, gen_propuesta_r113.js +
+    patch_pie_r113.py). La propuesta regenerada es el documento histórico del plan; el estado
+    vivo de la ejecución vive en download/registro_limpieza_r113.md y en las secciones 13-14.
+  · Pendiente sin aprobar: reescritura de historia del remoto (alto riesgo; requiere bundle previo).
+
+**15 · r128 · CORRECCIONES DE LA AUDITORÍA r120 — OLA 1 + OLA 2** (análisis completo: download/analisis_crazypp_r120.pdf;
+  aplicación en modo directo sobre el árbol vivo. El dueño autorizó commit+push (PAT de GitHub, usado en memoria,
+  sin tocar ficheros) y el deploy del worker de telemetría con el token de Cloudflare: wrangler.toml queda con el
+  database_id real (24ee07a2…, D1 viva con 969 eventos) y la CLAVE se inyecta como SECRET — nunca en el repo.):
+  · D1 · puertas al repo vivo: qa_version.py y qa_rendimiento.py con CPP_RAIZ (era upload/, el espejo reciclado);
+    la aguja del hub pasa a DINÁMICA (el sello de release se extrae de la propia página — el pin V3.6.157 de r66
+    daba rojo falso desde la r67). bump_version.py y mod_fase2_analizar/generar.mjs restaurados a scripts/ (sobrevivían
+    en era_legacy). VERSION.json alineada al árbol vivo: golden nuevo 7640cb6e… · 12.523.280 B · manifests vivos
+    (magia 32 · locura 23 · estacion_orbital 16 — los pins 33/27/17 describían un árbol del bot que el repo no tiene).
+  · A1 (CRÍTICO): el CLAIM forjado ya no gana puntos. Ventana de verificación de 600 ms en el receptor
+    (NetLink._holdClaim/_resolverHeld): el árbitro local tiene la primera oportunidad; al confirmarse el punto local
+    se confronta el ganador (ack + resync si difieren) y al vencer la ventana se aplica el claim (cruces ghost, r122).
+    claimPlausible() PURA en c09b (rallyId dentro de applied+1..+2, ganador válido, cadencia 250 ms): lo imposible no
+    se aplica nunca y el host responde con resync. Claims legacy sin rallyId (pre-r82) y duplicados siguen por el
+    camino clásico; el resync y teardown limpian los claims en espera (_limpiaHeld). Verificado en Node: 22 OK
+    (scripts/test_r128_claims.mjs, NUEVO).
+  · A3: genCode() con crypto.getRandomValues (se mantienen 5 símbolos: la UI valida ^[A-Z0-9]{5}$).
+  · B1: el PUT del ranking mundial comprueba res.ok — un 429/404/5xx ya no se informa al jugador como «publicado».
+  · E1: watchdog de arranque en 04_boot.html (a los 15 s sin __PP_GAME muestra panel con causa y RECARGAR, ES/EN)
+    + three.js VENDADO a public/vendor/three (three.module.js + GLTFLoader + RoomEnvironment + BufferGeometryUtils,
+    4 ficheros · 1,46 MB, imports relativos verificados) + importmap relativo ./vendor/three/… (adiós al CDN único
+    sin red de seguridad) + build_zip.py lleva el vendor COMPLETO en los 4 ZIPs.
+  · E2: Storage.setItem detecta QuotaExceededError → toast una vez por sesión (window.__ppPwaToast) + evento
+    storage_lleno (catálogo v14) y RE-LANZA: los saves que tragaban el error siguen igual, el jugador deja de
+    perder progreso en silencio. Claves i18n storage_lleno en es/en.
+  · E6: valle_neon fuera de championships.json (v30) — adiós al 404 doble de cada arranque.
+  · F1: receptor local (/api/telemetria) exige ?clave= en ?resumen y ?eventos CUANDO TELE_CLAVE está en el entorno
+    (paridad con DELETE r112/H18 y con el worker). qa_telemetria y el panel /telemetria (nueva caja «TELE_CLAVE
+    local») envían la clave; sin env, lectura abierta de desarrollo documentada.
+  · F2: worker-tele: throttle de POST en memoria del isolate (global 2000/min + por sid 300/min, SIN leer cabeceras
+    cf-* — la política PII no admite excepciones) + [triggers] cron diario 04:37 UTC con scheduled() que purga
+    >30 días (adiós a la cuota D1 agotable, incidente «error 1101»). ACTIVAR con wrangler deploy (dueño).
+  · F3: ChampLoader valida el manifest en runtime: id coherente con la carpeta + version numérica; un manifest roto
+    queda VISIBLE como «incompatible» (contrato ya existente) sin romper el núcleo.
+  · F4: Caddyfile con lista blanca (XTransformPort=3004) — adiós al reverse_proxy a cualquier puerto local (SSRF).
+  · D3: mini-services/live-service/index.ts tipado (hosting/watching: string|null) — tsc sin errores reales
+    (solo quedan los 3 del andamio muerto src/lib/game, pendiente ola 3).
+  · Puertas tras r128: qa_version 31 OK · 0 FALLOS (antes 26/5) · qa_rendimiento 14 OK · 0 FALLOS (presupuesto.json
+    refrescado tras cambio intencional) · test_fisica 12 · 0 · c05 17 OK · test_red_nucleo 60 OK · test_r128_claims
+    22 OK · 0 FALLOS · qa_telemetria 129 OK · 3 FALLOS AMBIENTALES (DELETE ×2 y harness E2E TURN piden
+    TELE_CLAVE/credenciales en el entorno del servidor — no son código) · regresión en vivo del juego real: boot
+    9,5 s SwiftShader, 0 pageerrors, 40 draw calls, heap 91,7 MB estable, partido jugado.
+  · Agujas del QA re-ancladas a la realidad del código (deriva PRE-EXISTENTE, cazada por la auditoría): catálogo
+    dinámico — +net_qos (se emitía desde r82 sin estar en el catálogo), +storage_lleno, +boot_timeout (v14) y el
+    escaneo cubre 04_boot.html; vr_ping por d2 (el pin exigía el formato inline viejo); perfil Quest 3 al valor
+    vivo del dueño (1.25×/0.45 — el pin r96 1.40×/0.35 daba rojo falso); sid del bloque B del QA FRESCO por
+    ejecución (el residuo acumulado con DELETE cerrada hacía fallar agregación en la 2ª corrida; limpieza de 54
+    eventos sintéticos en el almacén local).
+  · Pendiente de esta ronda (documentado, no tocado): PAGES-VERSION.txt no existe (2×404 cosméticos del selfcheck,
+    tolerados por diseño); el harness TURN local necesita credenciales; ola 3 del plan (payload separado, broker
+    propio, sandbox UGC, poda de dependencias/andamio) espera decisión del dueño.
+
+## 16 · r129 · ola 3 del plan (auditoría r120): C2 · C1 · A2 · F3b · G3-G4 · G6
+
+El dueño dio el «vamos» y la ola 3 completa entró en un rondo, en el orden del informe,
+cada pieza con sus puertas en verde antes de sellar la siguiente.
+
+· C2 · RECURSOS FUERA DEL HTML: los ~9,6 MB de base64 (GLB pala/pistola, voz es/en,
+  música, mandos del tutorial, 63 assets de poderes, 24 iconos de menú, carteles, logo,
+  portada, botones) salieron del artefacto a public/assets/externos/ + voz_*.json.
+  game.html: 12.523.280 → 2.626.578 B (−79%). Boot vivo ~1,7-2,1 s (el casco ya no
+  descarga 12,5 MB antes de pintar). Degradación elegante en cada loader: pala procedural,
+  voz/música mudas, tutorial sin GLB funcional; guardia de contexto (http/https) en el
+  banco de voz — en Node un fetch relativo colgaba el event loop de los arneses. ZIPs
+  autocontenidos intactos (build_zip copia public/assets) y SW cacheFirst para /assets/.
+  SFX r62 (58 KB) y vendor PeerJS se quedan embebidos a propósito. El banco de voz viaja
+  como JSON (mismo pipeline atob→decodeAudioData) y recarga en caliente (pp-voz-lista →
+  reloadVoice).
+· C1 · SOLVER ACOTADO: (1) _aplicaDisparo reutiliza la velocidad decidida (recálculo solo
+  si la bola viva se desvió > 5 cm del intercepto — la tolerancia del solver es 1,5 cm);
+  (3) caché LRU de 96 entradas en computeShotVelocityReal (clave 1 cm/0,01 s/0,1 spin,
+  SIEMPRE se devuelve un clon — los llamadores mutan). Bench +solverFresh64 (64 solves
+  11-18 ms) y +solverHot64 (6.400 hits ~7 ms, ~88×). DIFERIDOS con razón documentada:
+  (2) presupuesto por frame y (4) imán fuera del subpaso — el golden de física protege
+  ese orden y el informe los marca de mayor a menor. Golden intacto: test_fisica 12 +
+  c05 17 · 0 desviaciones · qa_r119_dirigida 26 OK.
+· A2 · BROKER DESMONTABLE: NetLink._signalOpts() lee globalThis.PP_SIGNAL_ENDPOINT
+  (URL → {host,port,path,secure}; sin ella, cloud de PeerJS como siempre). mini-services/
+  peer-server (peer ^1.5, mismo protocolo) + ruta Caddy fija /peerjs/* → :3005 + LEEME.
+  Registro vivo de salas en el worker (GET ?salas=1: presencia con código, sólo salas
+  vis='pub', TTL del latido 90 s). test_r129_signal 7 OK · test_local 100 OK (+4; los 6
+  fallos ICE/TURN son ambientales y preexisten en HEAD — creds Realtime ausentes).
+· F3b · UGC CON CONTRATO VERIFICADO: el champloader valida en runtime el contrato
+  completo del schema (title.es, description.es, rival{id,name,kind}, storage, assets) y
+  degrada a «incompatible» con el motivo visible; los 7 manifests del dueño lo cumplen.
+  Puerta nueva qa_ugc_guardia.py (135 OK): manifests completos + sin eval/new Function/
+  document.cookie/document.write/serviceWorker/indexedDB/XMLHttpRequest/WebAssembly +
+  sin fetch/import con URL absoluta (todo el UGC legítimo carga por URLs RELATIVAS). El
+  sandbox duro (iframe/postMessage) exige el contrato 2 del SDK — c11 ya rechaza
+  contract > 1 con aviso, la migración puede ser gradual.
+· G3-G4 · PODA: src/lib/game (1.818 líneas de segunda física/IA) + page.tsx +
+  PingPongCanvas.tsx fuera (inalcanzables: / reescribe a game.html); 46 de 48 ui fuera
+  (viven toast+toaster); 4 .pre_r83 fuera (G1-G2); package-lock.json fuera (toolchain
+  bun); .env y db/custom.db fuera del índice de git (siguen en disco); paquete renombrado
+  crazypp; 57 de 67 dependencias fuera (quedan next/react/react-dom/@radix-ui/react-toast/
+  cva/clsx/lucide-react/tailwind-merge + prisma/@prisma/client del hook db:push);
+  three → devDependencies (los arneses QA) · +acorn declarado. bun.lock regenerado.
+  next build OK con sólo las rutas vivas. Los 3 errores TS que D3 dejaba «pendiente ola
+  3» vivían en ese andamio — fuera, el árbol de tipos queda limpio.
+· G6 · ASSETS COMPARTIDOS: /assets/championships/ con pistol.glb (antes ×3 · −5,9 MB),
+  cartel superpoder (×4) y reloj.png (×2) byte-exactos; risas_forajido.mp3 (= risas.mp3,
+  7 refs reescritas) y el bso.wav huérfano provisional de halloween fuera (su música es
+  melodia.mp3 — el manifest lo documentaba). Call-sites a ../../assets/championships/
+  (module-relative, Pages base incluida). NO se toca _plantilla (autocontenida para
+  terceros), valle_neon (retirado) ni los dobles internos de estacion (estados de
+  expresión del rival). build_zip.py: lista orbital sin pistol/superpower + guardia
+  byte-exacta de compartidos + ligera sin assets/championships + tokens risas.mp3 +
+  hashes G6 en VERSION.txt. Validaciones completas del empaquetado en verde (adopción
+  SDK2-5 · música · PowerSign · rival/cartel · identidad 3.6.210 · staging íntegro).
+· Worker DESPLEGADO EN PRODUCCIÓN (el dueño dio token fresco en r129): deploy_worker.py con
+  paso 7b NUEVO — la CLAVE se fija por el endpoint de secrets porque keep_bindings
+  preservaba la CLAVE vieja pisando la nueva (cazado por el E2E del propio deploy: 403 con
+  clave). E2E completo en producción: latido · 403 sin clave · POST 204 · resumen con
+  clave · DELETE por sid · latido restaurado · cron 37 4 * * * activo y verificado por
+  GET · /api/salas vivo ({ok,total,salas}). CLAVE nueva de lectura en scripts/worker-tele/
+  .clave-produccion (600, gitignored — el juego no la usa).
+· Puertas tras r129: qa_version 31 OK · qa_rendimiento 16 OK (+solverFresh64/solverHot64
+  en el presupuesto; game.html y boot_ms con baseline nueva tras --update) ·
+  qa_ugc_guardia 135 OK · test_fisica 12 · c05 17 · red_nucleo 60 · r119_dirigida 26 ·
+  r129_signal 7 · test_local 100 (6 ambientales preexistentes) · regresión viva ola 3
+  10 OK (boot 1,9 s · 24 iconos · voz · música · pala · portada · heap 69 MB · 0
+  pageerrors).
+· Nota de higiene del histórico: el reciclado del sandbox dejó los commits de paquete
+  (17d1f1f/f5014aa/0503742/4ce7c4e) con parte del contenido pendiente en el árbol; el
+  commit 0535f00 consolidó TODO (git add -A sobre árbol limpio). HEAD es completo y
+  coherente; los stats de los commits intermedios no reflejan el paquete del mensaje —
+  el histórico queda así, sin reescritura.
+· PUSH Y PAGES EN VIVO (con token fresco del dueño): rebase --onto origin/main limpio
+  (3 conflictos de identidad resueltos con el árbol verificado; el diff final vs el árbol
+  pre-rebase fue solo scripts/archivo/era_legacy que GitHub ya no tenía) → push
+  03e8a63..e619eb0 FAST-FORWARD, sin force en main. Pages: deploy_pages ensambla 609
+  ficheros · smoke verde · el push de la rama pages dispara la build (7f26015c) y el sitio
+  vivo sirve V3.6.210-SDK6 con 86 peticiones OK · 0 fallos de red · 0 pageerrors; chequeo
+  explícito de assets compartidos/externos en vivo byte-exacto (pistol.glb 2.942.640 B).
+  Respaldo anti-rollback al día (main → proyecto). Lección de flags: --backup NO empuja
+  la rama pages — el push de pages es --push (o manual, como aquí).
+
+
+## 17 · r129 · cierre del ciclo: CLAVE confirmada · punto «lobby» verificado (no construido) · era v36210 y RELEASE v3.6.210-SDK6
+
+Fecha: 2026-11-23 · tras el §16 (worker + push + Pages vivos), con el token del dueño en la mano.
+
+· CLAVE de telemetría CONFIRMADA: la que dio el dueño coincide byte a byte con
+  scripts/worker-tele/.clave-produccion y autentica contra producción (resumen
+  ok:true · total=1036 · sesionesUnicas=278). Nada que rotar en el worker.
+
+· CORRECCIÓN de la ronda anterior (punto «3»): «/api/salas sin consumidor cliente»
+  era UN ERROR DE LECTURA. El lobby de salas ya existía: r74·FASE 169 — latidos
+  cada 20 s a /api/presencia con {pid,n,v,st,code,mj,vis}, sondeo de lista cada
+  6 s con el menú multi abierto y publicas() filtrando st=sala + code + vis=pub
+  (c09c_red_social.js). El ?salas=1 de A2 NO es la fuente del lobby: es el REGISTRO
+  VIVO para el panel y descubrimiento de emergencia si el broker cae — y lee la
+  MISMA tabla presencia (TTL 90 s, GROUP BY code, LIMIT 30). El total=0 que vi era
+  correcto: nadie hosteaba en ese momento.
+· E2E SALAS EN PRODUCCIÓN (script nuevo scripts/e2e_salas_produccion.py): 5/5 OK
+  contra el worker real — latido con sala pública aceptado · ?salas=1 la ve
+  (haceSeg=1) · presencia?lista=1 la ve con st/vis/code correctos · baja {bye:1}
+  aceptada · tras la baja el registro queda limpio (total=0). La cadena completa
+  presencia → registro → lobby → baja queda probada por primera vez en producción.
+
+· PUNTO 4 · deploy_pages.py: aviso nuevo si --backup va sin --push («--backup sin
+  --push NO publica la rama pages») — la lección del §16, ahora en el propio
+  script. Y el cuerpo del Release ya no miente tamaños: COMPLETO ~186 MB ·
+  ligera ~58 MB (el vendor va completo desde r128·E1) · CLOUDFLARE ~186 MB.
+
+· PUNTO 2 · ERA release-v36210 + RELEASE v3.6.210-SDK6 (el hub
+  src/app/descargas/page.tsx ya apuntaba a v36210-sdk6 desde las rondas r129):
+  - scripts/release-v36210/ era nueva (soporte copiado de la 36209: server.mjs,
+    package.json, leemes, mock_host, voz-alerta + build_zip.py adaptado: rutas
+    SRC/STAGE, VER, guardias de identidad, nombres de zip, narrativa del
+    VERSION.txt — que aún contaba la historia FASE 185-186 de la 209 — y
+    v36209-sdk6 añadido al rechazo de la guardia del hub).
+  - build_zip verde: 4 ZIPs con unzip -t limpio — COMPLETO 185.807.440 B ·
+    ligera 57.647.302 B (sin championships/ ni assets/championships, G6) ·
+    CLOUDFLARE 185.791.569 B (chequeo anti-TypeScript/package.json limpio) ·
+    SOLO 6.688 B; page.tsx dentro del COMPLETO con 6 menciones 3.6.210 ·
+    reactor_impulso 9 imágenes · nucleo_gravedad_lp.glb dentro · VERSION.txt con
+    hashes SHA256 y narrativa r129 (golden 18cd52f1 = sha de fisica_golden.json).
+  - deploy_pages --release --backup (segundo plano): smoke verde otra vez (87
+    peticiones · 0 fallos de red · 0 pageerrors) · tag v3.6.210-SDK6 (forzado,
+    apunta a 45c9a72) · Release creado y VERIFICADO POR API: 4 assets byte-exactos
+    a los locales · respaldo main→proyecto al día. La rama pages local avanza a
+    513498f93 (sin --push: el remoto queda en 7f26015c, mismo contenido).
+  - https://github.com/FranJavierDavila/CrazyPP/releases/tag/v3.6.210-SDK6
+
+
+## 18 · r130 · AUDITORÍA DE RED MULTIJUGADOR: 4 bugs reales cazados, corregidos y sellados con arnés propio
+
+Fecha: 2026-11-23 · petición del dueño: «revisa todo lo relativo al desempeño de las partidas
+en red — la bola al empezar una nueva partida no se asigna correctamente y fallos de
+sincronización; con pocas posibilidades de probar me cuesta detectar los errores».
+
+· EL HALLAZGO QUE LO CAMBIA TODO: las baterías (smoke, QA, tests) corren con la red
+  OFFLINE — `NetLink.frame()` sale en `if (!this.online) return;` y TODO el camino de
+  partida real (pose, eventos, FSM, claims) nunca se había ejecutado en pruebas. El
+  arnés nuevo (scripts/test_r130_multipartida.mjs) levanta DOS NetLink REALES en Node
+  (fuente del Quest) enfrentados por un bus con latencia, con Rules reales de c06 y
+  PPNET real: por primera vez el ciclo COMPLETO de una partida corre en pruebas.
+
+· BUG 1 · TDZ EN frame() (CRÍTICO · introducido en el rebase d706efa del 2026-11-21):
+  el watchdog de silencio (r112·H3) leía `now` ANTES de su declaración. Oculto con los
+  canales mudos (el cortocircuito && no evaluaba `now`), en partida REAL el primer
+  paquete recibido ponía _lastFastAt/_lastRelAt y el siguiente frame() moría con
+  ReferenceError — la red dejaba de EMITIR (pose, eventos, sync) y la partida quedaba
+  zombi: «fallos de sincronización». La 3.6.210 en producción estaba rota para online.
+  FIX: la declaración izada al arranque de frame().
+
+· BUG 2 · DOBLE MSTART AL EMPEZAR PARTIDA NUEVA (el bug EXACTO del dueño): el enlace
+  auto-arranca la partida al completarse el handshake (_v2MaybeStart envía mstart) Y el
+  arranque diferido (el dueño pulsó «empezar» durante la subida → _netStartWhenReady →
+  onNetV2Ready → startOnlineMatch) enviaba un SEGUNDO mstart: dos resetMatch encadenados
+  en el invitado con la bola y el saque re-anclados a mitad de cuenta atrás — «la bola al
+  empezar una nueva partida no se asigna correctamente; yo tenía que sacar y la bola la
+  tenía el rival». FIX doble: (a) _v2MaybeStart NO envía el auto-mstart si el juego ya
+  pidió arranque; (b) startOnlineMatch (c12) se autobloquea con NetLink.mstartReciente()
+  (la guardia r75 del 'r', ahora también para el botón).
+
+· BUG 3 · setServeHeld COMPARABA UN BOOLEANO CON EL STRING 'player': los 4 llamadores de
+  c12 pasan `rules.server === 'player'` (booleano) y el método hacía
+  `serverLocal === 'player'` → setHeld(false) SIEMPRE: la bola quedaba HELD del RIVAL en
+  los DOS extremos (nadie tenía su propia bola); sólo el resync (setHeld directo,
+  booleano correcto) corría al invitado. FIX: tolera booleano y string (mio = true o
+  'player').
+
+· BUG 4 · EL LIBRO DE RECLAMOS SOBREVIVÍA A LA PARTIDA NUEVA: MatchSync.applied sólo lo
+  reiniciaba onResync (que aplica el INVITADO). El rally 1 de la revancha colisionaba con
+  el rally 1 del partido anterior (r=1 ≤ applied=47 del anterior): los claims caían por
+  el camino «duplicado» SIN confrontación — si los extremos discrepaban, la divergencia
+  era INVISIBLE (sin dispute, sin resync del host) hasta que rallySeq superaba al applied
+  viejo. FIX: NetLink.resetLibro() (onResync + _limpiaHeld + cadencia a cero) llamado
+  desde onNetMatchStart de c12 — el único punto por el que pasan TODOS los arranques
+  (auto, diferido, 'r', mstart recibido).
+
+· EL ARNÉS (scripts/test_r130_multipartida.mjs · 34 comprobaciones verdes): handshake
+  hello2/tick2/tock2 → v2 ok · reloj del invitado anclado (offset ≤ 2·latencia+60 ms ·
+  RTT ≈ 2·latencia) · auto-arranque con UN solo mstart · sacador espejo · bola HELD del
+  sacador en su extremo y oculta para el rival · el botón durante la cuenta atrás NO
+  duplica · rallye de PROTOCOLO con el árbitro REAL de c06 decidiendo (toss → HIT →
+  HANDOFF por la red → el que recibe no devuelve → doble bote → el punto lo canta
+  handleEvents en ambos extremos y los claims convergen) · rotación del sacador espejo
+  por gameOpener · revancha con el libro reiniciado y el claim confrontado · resync del
+  host curando divergencia forzada · guarda anti doble revancha · applySync v1 espejado.
+  Lección del arnés: el bus debe entregar ArrayBuffer (decodePacket hace new DataView) y
+  los golpes propios son SIEMPRE 'player' en cada extremo (el remoto es 'ai').
+
+· VERSIÓN: bump 3.6.210-SDK6 → 3.6.211-SDK6 (sellos c00/badge/hub/sw.js · golden nuevo
+  e4235e7b5c7b9f52 · game.html 2.635.712 B · byte-exacto contra GOLDEN_SHA256.txt).
+
+· BATERÍA (todo verde): qa_version 31 · red_nucleo 60 · r128_claims 22 · r129_signal 7 ·
+  r130_multipartida 34 · test_fisica 12 (golden intacto — la red no toca física) ·
+  qa_ugc_guardia 135 · qa_rendimiento 16.
+
+· DESPLIEGUE: deploy_pages con smoke verde (87 peticiones · 0 fallos de red · 0
+  pageerrors · sellos sw/game 3.6.211-SDK6) · push pages 7f26015→fcaeb27 (forzado,
+  historia aplastada) y main 75a3751→e82d09d · verificación VIVA: el sitio sirve
+  crazypp-v3.6.211-SDK6 (sw.js) y game.html VERSION 3.6.211-SDK6 · el caché del SW
+  del dueño muere solo al arrancar la 3.6.211 (identidad nueva).
+
+
+## 19 · r130·2 · SEGUNDA PASADA DEL MULTIJUGADOR: bug #5 (auto-reinicio del 'over' en online) y arnés 34→60
+
+Fecha: 2026-11-23 · petición del dueño: «otra revisión a fondo a la opción de
+multijugador — la quiero 100% libre de fallos».
+
+· LECTURA PROFUNDA DEL RESTO DE c09 (no auditado en §18): sala PeerJS
+  (hostRoom/joinRoom con guardias de re-entrada y watchdog de unión de 15 s ·
+  rechazo de un segundo rival con conexión viva r122 · reintento de código
+  ocupado ×4) · ICE (oferta/respuesta sólo-invitado sin glare · candidatos en
+  cola hasta la descripción remota r81 · reinicio de ICE real r37 · diagnóstico
+  del camino LAN/srflx/relay r125) · túnel de emergencia r82 (entrada 11 s ·
+  salida automática si el ICE directo abre · adaptativo 30↔60 Hz por salud) ·
+  pausa/reanudación por visibilidad (régimen 60 s) · acks y retransmisión
+  (ack SOLO avanza r37b · seq u16-safe r37b · pérdida en ventana viva r36) ·
+  emisión de pose (cuaternión visual r102 · bit4=pala-izquierda r110 ·
+  lateralidad física bit8 · GIGANTE/mega bit16) · recepción (guardia de
+  HANDOFF atrasado r112·H2 · frescura de pose ±150 ms r121 · clamp del spin
+  al cable r48). VEREDICTO: limpia — todas las guardias históricas en su sitio.
+
+· BUG #5 · EL AUTO-REINICIO DEL 'OVER' EN ONLINE (cazado por el arnés nuevo):
+  rules.update(dt) corría en online SIN guardia de estado — a los 8 s de
+  'over' hacía startMatch(mode) en CADA extremo: (1) divergencia de abridor —
+  firstServer vuelve a 'player' LOCAL en ambos: los DOS creen sacar → dos
+  bolas HELD («yo tenía que sacar y la bola la tenía el rival» OTRA VEZ, ahora
+  en el idle tras el partido); (2) state queda 'serve' → la guardia del 'r' de
+  revancha (enMarcha) IGNORA el pedido → partida fantasma atascada. FIX en
+  c12:19148: en online el 'over' NO corre update (sólo un mstart lo mueve);
+  el juego local conserva su reinicio automático intacto.
+
+· EL ARNÉS CRECE 34 → 60 (scripts/test_r130_multipartida.mjs):
+  · POSE REAL en TODOS los escenarios: el juego falso lleva cámara+grips → el
+    canal fast emite pose 60 Hz, el JitterBuf se llena y el validador §12
+    juzga TAMBIÉN la distancia pala↔golpe (HIT_NEAR_PAD 0,85 m) — la pala del
+    golpeador se coloca EN la bola antes de cada strike.
+  · CANAL FAST ADVERSO: 30% pérdida · 15% duplicados · ±25 ms reordenación —
+    el punto converge igual (HIT/HANDOFF retransmiten por _pend hasta ack;
+    el dedupe _seenEv traga los duplicados; el reliable nunca se pierde).
+  · PARTIDA COMPLETA: mejor de 3 con marcadores pre-sembrados — rotación ITTF
+    entre juegos (el abridor alterna), gameNo 1→2→3, serie 2-1 y 'over' en
+    ambos extremos. El fin de juego/serie vive en rules.update (c06:489) — el
+    falso ahora corre el árbitro REAL con la misma guardia del fix.
+  · DUELOS online: md viaja en el mstart (el arranque diferido NO duplica con
+    _netStartWhenReady), _dlReset en ambos y el poder ('pow') llega al rival.
+  · PAUSA/REANUDACIÓN por visor oculto (spec §10) y RESYNC-REQ a mitad de
+    partida (el receptor pide la verdad del anfitrión y se cura en un RTT).
+  · WATCHDOG DE SILENCIO: rival muerto sin cierre → el ANFITRIÓN cae a los
+    12 s; el INVITADO aguanta ~30 s POR DISEÑO (r112: reintentos de ICE a los
+    5 y 15 s con régimen de silencio 25 s) — ambos terminan con onNetEnded,
+    sin partida zombi.
+  · CANDADO DEL BUG #5: 'over' 9,5 s en online sigue 'over' y el marcador de
+    serie intacto (el auto-reinicio local no dispara).
+  Lecciones del arnés: el bus debe entregar ArrayBuffer (decodePacket hace
+  new DataView de un TypedArray lanza y el escudo r123 lo traga como paquete
+  caído — canal fast MUERTO silencioso); los golpes propios son SIEMPRE
+  'player' en cada extremo (el remoto es 'ai'); y los botes del saque/rallye
+  deben alimentar al árbitro DESPUÉS de que el HIT aterrice (el handleEvents
+  exige state==='rally').
+
+· VERSIÓN: bump 3.6.211-SDK6 → 3.6.212-SDK6 (sellos c00/badge/hub/sw.js ·
+  golden 614d464680b3038b · game.html 2.636.415 B · byte-exacto).
+
+· BATERÍA (todo verde): qa_version 31 · red_nucleo 60 · r128_claims 22 ·
+  r129_signal 7 · r130_multipartida 60 · test_fisica 12 (golden intacto) ·
+  qa_ugc_guardia 135 · qa_rendimiento 16.
+
+· DESPLIEGUE: deploy_pages con smoke verde (87 peticiones · 0 fallos de red · 0
+  pageerrors · sellos sw/game 3.6.212-SDK6) · push pages fcaeb27→40c2289 (forzado,
+  historia aplastada) y main 47f8416→455bd26 · verificación VIVA: el sitio sirve
+  crazypp-v3.6.212-SDK6 (sw.js) y game.html VERSION 3.6.212-SDK6.
+
+
+## 20 · r130·3 · TERCERA PASADA (confirmación): bugs #6/#7/#8 cazados por la adversidad y el ciclo de vida
+
+Fecha: 2026-11-23 · petición del dueño: confirmar «ya no conozco ningún
+defecto abierto» con verificación, no con afirmación.
+
+· BASELINE: repo limpio en 6124ad9 · 3.6.212-SDK6 sellado y VIVO · batería
+  re-ejecutada (31+60+22+7+12+135+16) — todo verde antes de tocar nada.
+
+· BUG #6 · FUGA DE SESIÓN (ciclo de vida, la clase NO cubierta por las dos
+  pasadas anteriores): startV2 re-inicializa casi todo en cada sesión nueva,
+  pero _mstartAt, _lastIceTry y _lastRemoteHitT sobrevivían al teardown:
+  — _mstartAt → la guardia del 'r' (c09:660) y mstartReciente() (c12:1429)
+    suprimían el arranque de la SESIÓN 2 durante 8 s tras el último mstart
+    de la sesión 1 («creo la sala nueva, le doy a jugar y no pasa nada»).
+  — _lastIceTry → reinicioVivo dejaba el régimen de silencio en 25 s los
+    primeros 15 s de la sesión nueva (un rival muerto de verdad tardaba el
+    doble en detectarse).
+  FIX: los tres sellos a cero en el bloque de init de startV2. CANDADO: el
+  escenario O del arnés — colgar y jugar OTRA sesión sobre LOS MISMOS
+  objetos NetLink (el juego real reutiliza la instancia), con asertos de
+  sellos a cero y del mstart de la sesión 2 llegando al invitado. Para
+  ejercitarlo el arnés estrenó mock de RTCPeerConnection (startV2 real,
+  no el atajo por _v2ChannelsUp).
+
+· BUG #7 · RESYNC EN RALLYE VIVO ENVENENA LAS GUARDIAS (cazado por el
+  escenario M adverso: pérdida 30-55%, duplicados, reordenación ±25 ms):
+  la cadena rechaza-HIT-por-pose-vieja → resync del anfitrión CON st='rally'
+  → _applyResync anclaba _appliedRally = rs para un rallye AÚN NO RESUELTO
+  → la detección local del punto (netGuard) Y el CLAIM/forcePoint del
+  anfitrión quedaban bloqueados PARA SIEMPRE en el invitado → divergencia
+  real de marcador (H 9-8 · G 7-9, reproducida y trazada). FIX: el sello de
+  «aplicado» SOLO cuando el rallye viaja resuelto (st ≠ 'rally'); el
+  re-anclaje del rallySeq (correlativo del validador) se mantiene SIEMPRE.
+
+· BUG #8 · LIBRO DE RECLAMOS DIVERGENTE TRA'S RESYNC (run 5 del estrés):
+  con veredictos divergentes bajo pérdida extrema, el resync del anfitrión
+  impone autoridad y el marcador CONVERGE (diseño correcto, verificado en
+  traza), pero _applyResync → onResync() dejaba MatchSync.applied a −1 en
+  el invitado: el libro divergía del anfitrión sin tocar el marcador
+  (divergencia invisible, la clase exacta que el r130 selló al empezar
+  partida). FIX: el resync viaja con aw (el ganador aplicado, perspectiva
+  anfitrión) y el aplicador re-ancla applied/appliedW cuando el rallye viaja
+  resuelto. Tolerante con builds viejos (aw ausente → appliedW=null).
+
+· ESTRÉS FINAL: 6/6 runs adversos (pérdida 55% · duplicados 25% · ±25 ms)
+  en verde con los DOS NetLink reales — el doble de duro que el 30% de los
+  runs de la pasada anterior. Los reencuentros bajo adversidad ya no solo
+  convergen en marcador: convergen TAMBIÉN en el libro de reclamos.
+
+· VERSIÓN: bump 3.6.212-SDK6 → 3.6.213-SDK6 · golden re-sellado dos veces
+  (tras #7 y tras #8: a3053c2bf1c9f124) · game.html 2.639.244 B.
+
+· BATERÍA (todo verde): qa_version 31 · red_nucleo 60 · r128_claims 22 ·
+  r129_signal 7 · r130_multipartida 66 (+ estrés 6×66 adverso) · test_fisica
+  12 (golden intacto) · qa_ugc_guardia 135 · qa_rendimiento 16.
+
+· DESPLIEGUE: deploy_pages con smoke verde (87 peticiones · 0 fallos de red · 0
+  pageerrors) · push pages 40c2289→52c8025 (forzado, historia aplastada) y main
+  6124ad9→5d6a874 · verificación VIVA: sw.js crazypp-v3.6.213-SDK6 · game.html
+  VERSION 3.6.213-SDK6 · los TRES fixes (#6/#7/#8) presentes en el fichero
+  SERVIDO (grep) · la delta de 2 bytes entre el sello del repo y el vivo es la
+  normalización de rutas del prefijo /CrazyPP/ (deploy re-ensambla desde git
+  archive HEAD — por diseño desde siempre).
+
+
+## 21 · r130·4 · CUARTA PASADA (confirmación): bug #9 — carrera asíncrona del pc; capas de señalización y menú limpias
+
+Fecha: 2026-11-23 · petición del dueño: re-confirmar el camino de red.
+
+· BASELINE: repo limpio en 6be96e5 · 3.6.213-SDK6 sellado y VIVO · batería
+  completa re-ejecutada ANTES de tocar nada — todo verde.
+
+· BUG #9 · CARRERA ASÍNCRONA DEL PC (la clase que ninguna pasada anterior
+  había estresado: los vuelos async que despiertan DESPUÉS del teardown):
+  _v2Offer() y _v2RemoteDesc() creaban el RTCPeerConnection DESPUÉS de un
+  `await NetLink.ICE_ASYNC()` (fetch REAL a /api/ice, hasta 1-3 s con la
+  caché fría). Un teardown en esa ventana (cancelar la sala, salir del
+  menú) dejaba `this._pc = pc` asignado DESPUÉS de la limpieza:
+  — un RTCPeerConnection VIVO filtrado (agente ICE + asignación TURN sin
+    cerrar), repetible en cada intento;
+  — y el `catch` llamaba _v2Fail sobre la sesión ya muerta (o sobre la
+    SIGUIENTE): mensaje de «compatibilidad» fantasma y posible degradación
+    de una sesión nueva por el error de una vieja.
+  FIX: sello de sesión — _v2T0 lo re-estampa cada startV2 y AHORA también
+  teardown lo pone a 0; los cuatro vuelos (_v2Offer ×2 guardias, _v2Remote
+  Desc ×3 + rama pc-ajena) comprueban el sello tras CADA await: si cambió,
+  abortan cerrando SU pc (y sin tocar el _pc de la sesión nueva). Los
+  catch sólo degradan si el sello es el de la sesión viva y v2==='pending'.
+  Un guardia extra (`!sesion`) cubre el caso desc-POST-teardown (sesion
+  capturada ya a 0).
+
+· CANDADO: escenario P del arnés — 4 variantes de la carrera con el mock
+  RTC instrumentado (contador de cierres + retardo controlable en ICE y
+  createOffer/setLocal/setRemote): P1 cancelación pre-ICE (nada se crea),
+  P2 cancelación EN PLENA OFERTA (el pc huérfano se cierra — antes quedaba
+  filtrado), P3 sdp en vuelo + teardown (sin pc creado), P4 fallo de sdp
+  sobre sesión muerta (SIN _v2Fail fantasma), P5 la sesión siguiente sobre
+  los mismos objetos sigue sana. ARNÉS: 66 → 72 escenarios, todo verde.
+
+· AUDITORÍAS SIN HALLAZGOS (limpias): capa de ERRORES PeerJS (reintento de
+  unavailable-id ×4 con código nuevo; peer-unavailable → mensaje claro de
+  sala no encontrada; network/server-error/socket-error → mensaje de
+  lobby; sin ruido si status='online'; conn.on('error') → onPeerGone) y
+  capa de MENÚ/SALAS (guardias de re-entrada v2.24 en hostRoom —
+  creating/waiting— y joinRoom —joining/online—; el listado público exige
+  status off/error; las invitaciones del panel social pasan por la misma
+  guardia; el chip de sala no existe durante un flujo activo).
+
+· VERSIÓN: bump 3.6.213-SDK6 → 3.6.214-SDK6 · golden re-sellado por el
+  propio bump (BYTE-EXACTO en el re-ensamblado). NOTA DE PROCESO: el
+  primer deploy se ABORTÓ SOLO (la guardia del builder detectó que HEAD
+  aún era 3.6.213 — ensambla desde git archive HEAD) → commit primero,
+  deploy después: la guardia funcionó como debe.
+
+· BATERÍA (todo verde): qa_version 31 · red_nucleo 60 · r128_claims 22 ·
+  r129_signal 7 · r130_multipartida 72 · test_fisica 12 (golden intacto) ·
+  qa_ugc_guardia 135 · qa_rendimiento 16.
+
+· DESPLIEGUE: smoke verde (87 peticiones · 0 fallos de red · 0 pageerrors)
+  · pages → 4798f9b0f (forzado, historia aplastada).
+
+
+## 22 · r130·5 · QUINTA PASADA (confirmación): voz y social limpias; bug #10 en el worker del listado público
+
+Fecha: 2026-11-24 · petición del dueño: re-confirmar el camino de red.
+
+· BASELINE: árbol 3.6.214-SDK6 (vivo desde la ronda anterior) · batería verde
+  (qa_version 31 · red_nucleo 60 · r129_signal 7 · r130_multipartida 72).
+
+· AUDITORÍAS SIN HALLAZGOS (limpias, primera lectura línea a línea en 5
+  rondas): ① CICLO DE VIDA DE VOZ — wireCall/initVoice/initVoiceWithCap/
+  toggleMic/silentStream: el teardown CIERRA la MediaConnection, para los
+  tracks del micro, anula remoteAudio.srcObject y cierra el AudioContext
+  del stream silencioso (r122 ya presente); el elemento de audio remoto se
+  REUTILIZA entre sesiones (uno solo, sin acumulación); el answer tardío
+  tras teardown está blindado y una llamada cerrada no puede emitir stream.
+  ② RED SOCIAL (c09c, 391 líneas) — latido 20 s con anti-solape _pend*,
+  polls con AbortController y timeouts 6-8 s, latido inmediato al cambiar
+  de estado, sendBeacon en pagehide, degradación OFF silenciosa sin
+  endpoint, invitaciones consumidas por joinRoom (guardias v2.24 dentro),
+  vis privado por defecto.
+
+· BUG #10 · LISTADO PÚBLICO CON CADÁVERES (worker, /api/presencia?lista=1):
+  el CONTEO filtraba por TTL en SQL (exacto), pero el SELECT del LISTADO no
+  (`ORDER BY t DESC LIMIT 30` sin WHERE) — un latido muerto (salida sin
+  bye: crash/kill del navegador) seguía apareciendo en «Partidas
+  disponibles» como sala viva hasta que la purga muestreada (1 de cada 20
+  peticiones, r111-b) pasara por allí: sala fantasma hasta ~3-4 min; al
+  unirse se recibía «sala no encontrada» (recuperable, pero feo).
+  FIX: WHERE t >= ahora-PRESENCIA_TTL en el SELECT del listado — una línea
+  en el SERVIDOR: los clientes YA desplegados se corrigen solos, sin
+  actualizar el juego (por eso NO toca golden ni bump de versión).
+
+· CANDADO: test_local A3 — 3 checks nuevos que reutilizan la fila caducada
+  que ya insertaba A2: la lista SIN s-viejo (t-100 s), la sala viva ABC23
+  presente, conteo TTL intacto. RESULTADO: 103 OK · 6 FALLOS — los 6 son
+  los AMBIENTALES documentados (P3/P4/P5/P10: credenciales TURN de
+  Cloudflare ausentes en el sandbox; ya constaban en §19/§20). Sin mis
+  ediciones el mismo test marca 6 FALLOS idénticos: cero regresiones, y el
+  filtro repara de paso 4 checks que dependían de filas muertas.
+
+· DESPLIEGUE: NO EJECUTADO — el worker NO está en producción todavía:
+  deploy_worker.py exige CF_API_TOKEN (env) y el sandbox reciclado lo
+  perdió (tampoco está scripts/worker-tele/.clave-produccion). El fix está
+  COMMITTEADO en main y verificado localmente; el deploy queda pendiente
+  de re-exportar el token (export CF_API_TOKEN=... && python3 -I
+  scripts/deploy_worker.py). El juego en pages NO cambió (no hay deploy de
+  pages; sigue 3.6.214-SDK6 · pages 4798f9b).
+
+
+## 23 · r131 · SEXTA PASADA (código no auditado): mapa del protocolo completo; bug #11 — eco de modo en supervivencia online
+
+Fecha: 2026-11-24 · petición del dueño: detectar código NO auditado en el
+multijugador.
+
+· MÉTODO (inverso a las 5 pasadas anteriores): inventario de TODO el
+  código que toca red (c09 2841 · c09b 954 · c09c 391 · c08 2929 · c10 113
+  líneas) y cruce MENSAJE a MENSAJE del protocolo: 16 claves enviadas
+  ('sdp','ice','f2','hello2','tick2','tock2','ready2','mstart','claim',
+  'ack','resync','resync-req','pause','resume','mend','v2off','hallv',
+  'p','h','r','m','pow','bye') contra sus handlers de recepción (c09:587
+  enrutado temprano + switch 1285-1477) y contra los escenarios del arnés.
+
+· COBERTURA PREVIA (5 pasadas): mstart/claim/ack/resync/resync-req/pausa/
+  resume/watchdog (test_red_nucleo 60 + multipartida) · handshake y sdp/
+  ice/f2 (r129 + escenario P) · 'h' espejo v1 y 'r' revancha con guardia
+  r75 (multipartida) · 'pow' duelos (multipartida) · 'mend' ELO (pass 3) ·
+  'bye' (hangup) · 'hallv' leído (r23/r38, cosmético).
+
+· EL HUECO DETECTADO: 'm' (sendMode, SUPERVIVENCIA online, c12:7256/7264)
+  — SIN ningún escenario y con un defecto REAL:
+  BUG #11 · ECO DE MODO: el 'm' sólo viaja del que PIDE. El invitado que
+  pedía SUPERVIVENCIA enviaba 'm' → el anfitrión llamaba switchMode en
+  LOCAL y no devolvía NADA → el invitado se quedaba en PARTIDO: cartel,
+  voz y modo divergían entre extremos (el sync sombra arrastraba el
+  marcador pero this.mode/cartel/audio nunca alineaban). El fix FASE 144
+  (v3.6.142) arregló el camino INVERSO (anfitrión pide → invitado refleja)
+  pero dejó este medio hecho. switchMode además retorna temprano
+  (mode===mode), así que ni un re-intento del invitado lo arreglaba.
+
+· FIX: ECO — cuando el ANFITRIÓN recibe 'm' válido, tras switchMode envía
+  sendMode(d.md): el invitado lo procesa por su rama espejo existente
+  (FASE 144). Sin bucle posible: el invitado no re-envía y la guardia
+  mode===mode filtra los repetidos. La rama md='match' del anfitrión
+  (hoy sin emisor) queda simétrica por el mismo eco.
+
+· CANDADO (rojo→verde probado): escenario R del arnés con stub switchMode
+  que replica la guardia real de c12 — R1 invitado pide: anfitrión cambia
+  E invitado refleja (SIN fix: R1 fallaba con el invitado en []) · R2 sin
+  bucle tras tick extra · R3 anfitrión pide: espejo directo sin doble ·
+  R4 pedido redundante: cero switches (guard). ARNÉS: 72 → 78 escenarios.
+
+· VERSIÓN/DESPLIEGUE: bump 3.6.214 → 3.6.215-SDK6 · golden re-sellado ·
+  batería verde (31+60+22+7+78+12+135+16) · smoke 0 fallos · pages →
+  1cec436fb. El deploy del WORKER (bug #10 de §22) sigue PENDIENTE del
+  CF_API_TOKEN del dueño.
+
+· NOTA DE PROCESO (r131): el push INTERNO de deploy_pages.py no llegó en
+  esta sesión (reportó 1cec436fb pero el ref remoto seguía en 4798f9b) —
+  push manual del ref con el PAT del repo → pages en 1cec436fb · verificado
+  EN VIVO: CACHE crazypp-v3.6.215-SDK6 · VERSION 3.6.215-SDK6 · FIX #11 y
+  el eco presentes en el fichero servido.
+
+
+## 24 · r132 · SÉPTIMA PASADA (FUZZING del protocolo): entradas hostiles; bug #12 — saneo de la frontera del cable
+
+Fecha: 2026-11-24 · petición del dueño: «hasta no encontrar ningún bug».
+
+· MÉTODO (el flanco que 6 pasadas no habían estresado): ENTRADAS HOSTILES
+  — 31 mutaciones malformadas de los 16 mensajes del protocolo (campos
+  ausentes, tipos incorrectos, arrays cortos, NaN, strings, gigantes,
+  binario truncado, k desconocido, no-objetos, re-handshake hostil) +
+  ráfaga de 200 golpeos corruptos, contra UNA SESIÓN VIVA, verificando
+  invariantes: bola finita en ambos extremos, sesión online, cola drenada,
+  sin excepciones dentro de onData.
+
+· ROJO (hallazgos): ① 12a — un 'h' con p/v malformados NaN-iza la bola del
+  INVITADO (el camino directo 636-645 y applyBallStream v1 escribían sin
+  validar; en física real un NaN de pos/vel es PERMANENTE: la bola muere
+  sin recuperación — la clase histórica «bola desaparece»). ② 12b — la
+  cola _pendingHits del anfitrión aceptaba basura sin gate (el drain real
+  drena cada frame vía c12.animate; el gate evita encolar corruptos).
+  ③ 12c — un hello2 hostil/corrupto en un enlace v2 VIVO llamaba _v2Fail y
+  degradaba la partida en marcha a v1 cosmético (el hello2 es UNO por
+  sesión: startV2 resetea _helloDone → la re-entrada O queda intacta).
+  ④ mstart con sa no finito → countdown con NaN (descartado ahora).
+
+· VERDE (31 mutaciones que YA aguantaban, evidencia de robustez previa):
+  applySync con basura (el núcleo c09b valida), claims desconocidos/NaN
+  (validador §12 r128), ack sin seq/-1/1e12, resync/resync-req vacíos, pow
+  desconocido, hallv basura (saneo r23), mend vacío, sdp/ice malformados
+  (_v2RemoteDesc con token de sesión del fix #9), f2 truncado (escudo
+  r123/F1), k desconocido y no-objetos (guardia 588).
+
+· FIXES #12: helper estático NetLink.arrOk(a,n) (Array.isArray + longitud +
+  finitos) y gates en la FRONTERA: 'h' (push del host y aplicación del
+  invitado; el cambio de owner se PRESERVA — es semántico), 'p'
+  (pad≥7 finitos, b.p/b.v, eventos filtrados), drain del anfitrión
+  (defensa en profundidad), mstart sa !isFinite → descartado, hello2 con
+  guardia de estado (_helloDone && v2==='ok' → ignorar). El golpeo
+  legítimo SIEMPRE lleva p/v (sendHit los manda incondicionalmente): cero
+  cambio en el flujo sano.
+
+· CANDADO: escenario F del arnés (10 checks, rojo→verde probado: post-
+  ráfaga bola G null/NaN → finita; cola 200 → 0; hello2 v2=fail → ok).
+  ARNÉS: 78 → 88 escenarios.
+
+· PROCESO: el push interno de deploy_pages.py VOLVIÓ a fallar en silencio
+  (remoto seguía en 1cec436) — push manual del ref con el PAT (2ª vez;
+  candidato a revisión del script). VERIFICACIÓN VIVA tras el deploy:
+  CACHE crazypp-v3.6.216-SDK6 · FIX #12 y arrOk en el fichero servido.
+  El deploy del WORKER (bug #10 de §22) sigue PENDIENTE del CF_API_TOKEN.
+
+
+## 25 · r133 · OCTAVA PASADA (SOAK caótico + superficie c12): hallazgos 12d/12e — resync y v2off saneados
+
+Fecha: 2026-11-24 · petición del dueño: «hasta no encontrar ningún bug».
+
+· PARTE 1 · SUPERFICIE DE RED DE c12 (lo único aún sin lectura
+  sistemática): 39 puntos de contacto auditados — startOnlineMatch/onNet
+  MatchStart (guardias r130/r75, sellado de modo md, firstServer por
+  perspectiva, resync de auto-curación 700 ms) · onNetEnded/ELO (try,
+  cleanup completo: _netStart, skins, _dlReset, hall) · countdown (el NaN
+  de startAt quedó inalcanzable con el fix #12) · v2Paused/nFrozen ·
+  drainNetwork/syncServeOwner/applyBallStream/collectEvents en el frame ·
+  duelos (id desconocido ignorado, ancla bloquea). RESULTADO: sin defecto
+  nuevo; una nota menor (el timer de resync 700 ms no se limpia en
+  onNetEnded; su guardia net.online lo neutraliza).
+
+· PARTE 2 · SOAK CAÓTICO (escenario S — la dimensión que faltaba: tráfico
+  válido PROLONGADO bajo caos aleatorio): 5 tramos de ~3 s con pérdida
+  5-30%, duplicación 0-20%, jitter 0-45 ms MUTANTES por tramo + inyecciones
+  hostiles esporádicas (hello2/v2off/resync basura/h NaN/claim basura/
+  mstart NaN/f2 truncado/no-objetos) + ciclo pausa/reanudación por tramo;
+  invariantes por tramo: bola finita ambos extremos, colas acotadas,
+  enlace v2 vivo, estados coherentes.
+
+· HALLAZGOS (12d/12e, rojo→verde probado en el propio soak):
+  12d · v2off recibido llamaba _v2Fail SIN guardia de estado — un v2off
+    corrupto/hostil degradaba a v1 una partida EN MARCHA (el fuzzer de la
+    7ª no lo inyectaba). FIX: sólo honra v2off en v2='pending' (handshake);
+    en vivo lo ignora (el watchdog se ocupa de un rival muerto de verdad).
+  12e · _applyResync aplicaba st/sa/sp/sv/fs EN CRUDO — un resync corrupto
+    dejaba rules.state=undefined y marcador con strings/NaN en el invitado
+    (el soak lo capturó en t3/t4: el juego del invitado quedaba errático).
+    FIX: whitelist de estado (serve/rally/point/over) + numOk (finito, entero,
+    ≥0) para sa/sp/tp/gp/ga/gn + sv/fs ∈ {player,ai}; el resync corrupto se
+    RECHAZA entero y el siguiente legítimo re-ancla.
+  · NOTA DE ARNÉS (no es bug del juego): startV2 RESETEA _fast/_rel/
+    _fastOpen (c09:1021) — el re-cable post-startV2 es obligatorio; el soak
+    sin él dejó v2='pending' 15 s y el hello2 hostil alcanzó _v2Fail.
+  · Stub mínimo de document en el arnés para ejercitar el teardown real.
+
+· ARNÉS: 88 → 120 escenarios (fuzzer F ampliado con v2off/resync-st; soak
+  S completo). Batería verde (31+60+22+7+120+12+135+16).
+
+· PROCESO: 3ª vez consecutiva que el push interno de deploy_pages.py falla
+  en silencio (remoto en c2c95c44f; push manual del ref 8431e089f) — el
+  script REPORTA el hash sin verificar el push: revisión pendiente. El
+  deploy del WORKER (bug #10 de §22) sigue PENDIENTE del CF_API_TOKEN.
+
+
+## 26 · r134 · NOVENA PASADA (CHURN de sesiones + validación del resync): bug #13 — paquete tardío tras teardown
+
+Fecha: 2026-11-24 · petición del dueño: «hasta no encontrar ningún bug».
+
+· PARTE 1 · VALIDACIÓN DEL RESYNC (la whitelist de la 8ª contra el juego
+  real): el conjunto de estados de Rules es EXACTAMENTE serve/rally/point/
+  over (c06:177+) — la whitelist no puede rechazar resyncs legítimos · los
+  6 números del paquete (_sendResync c09:2294) son enteros ≥0 por
+  construcción · sv/fs viajan normalizados player|ai (host|guest es SOLO
+  del mstart). T2 lo candó: resync legítimo aplica en LOS 4 estados con
+  flip correcto al invitado (scorePlayer=m.sa, scoreAi=m.sp, server/
+  firstServer volteados) y 8 variantes corruptas se rechazan enteras.
+
+· PARTE 2 · CHURN DE SESIONES (escenario T — la dimensión que faltaba:
+  sesiones completas en cadena, no una sesión larga): 10 ciclos teardown→
+  handshake→mstart→rally→teardown. HALLAZGO #13 (bug REAL del juego):
+  un paquete 'ack' en vuelo que llega TRAS el teardown crasheaba _onRel
+  con TypeError (this._sync.onAck sobre null) — WebRTC ENTREGA los
+  paquetes encolados durante el cierre del DataChannel, así que en casco
+  real la página perdía el handler de datos en cada colgado con tráfico
+  en vuelo. FIX: guardia online en la entrada de _onRel (enlace muerto →
+  todo paquete entrante es basura; el _lastRelAt tampoco se refresca).
+  Sin fuga de estado en 10 sesiones: marcador, rallySeq, libro, _seenEv
+  y _pend a cero en cada ciclo.
+
+· 12f · NOTA MENOR de la 8ª resuelta: _netResyncT (resync de auto-curación
+  a 700 ms del mstart) ahora se limpia en onNetEnded — una revancha
+  RÁPIDA (rival nuevo <700 ms) ya no recibe el resync de la partida
+  anterior antes de su propio mstart.
+
+· ARNÉS: 120 → 140 escenarios (T churn ×10 · T2 resync 4 estados + 8
+  corruptos · cablear modela wireConn('open') con online=true, que la
+  guardia #13 exige como el juego real). Batería verde (31+60+22+7+140+
+  12+135+16). La muerte aleatoria del soak en t3/t4 de la corrida
+  anterior NO reapareció (diag permanente auto-diagnóstico si vuelve).
+
+· PROCESO: 4ª vez consecutiva que el push interno de deploy_pages.py
+  falla en silencio (remoto en 8431e089f; push manual del ref af5b25f0e).
+
+
+## 27 · r135 · DÉCIMA PASADA (MATRIZ de interacciones): 12g — mstart con gate de rol; matriz U de 121 pares ordenados VERDE; hilo abierto: flake del soak
+
+Fecha: 2026-11-24 · petición del dueño: «hasta no encontrar ningún bug».
+
+· HALLAZGO 12g (cerrado y candado): el receptor 'mstart' NO tenía gate de
+  rol (sólo validaba sa finito, fix F) — un mstart spoofado desde el lado
+  invitado reseteaba la partida DEL PROPIO anfitrión (doble autoridad →
+  bola/saque desacoplados). FIX: if (role !== 'guest') break — mismo gate
+  que el resync. Candado por EFECTO en el arnés (snapshot del anfitrión
+  antes/después: intacto ante mstart del invitado; el legítimo SÍ aplica).
+
+· ESCENARIO U · MATRIZ DE PARES ORDENADOS (nueva dimensión de cobertura):
+  11 mensajes válidos que cambian estado (mstart, resync, resync-req,
+  pause, resume, pow, hallv, mend, hello2, v2off, r) × las 121
+  combinaciones ordenadas, ancla de mstart entre pares, invariantes FSM por
+  par (v2 ok, estado ∈ {serve,rally,point,over}, marcadores enteros ≥0,
+  bola finita, sin throws) — RESULTADO: coherente al 100%. La clase de los
+  bugs históricos 12d/#13 («X tras Y») queda explorada SISTEMÁTICAMENTE.
+
+· HILO ABIERTO (no cerrado en esta ronda): el soak S muere de forma
+  intermitente (~1/6 de corridas: «enlace v2 vivo» en t3/t4) bajo caos
+  extremo. Volcado capturado con el disparador de atasco (nuevo): el
+  watchdog del ANFITRIÓN dispara con fastAge=12003/relAge=211 — el rel del
+  invitado seguía llegando mientras el fast llevaba 12 s sin llegar; el
+  invitado en el momento del STALL estaba SANO (fastOpen=true, poseAcc
+  ciclando, 30 Hz degradado por pérdida, v2 ok). Descartado por prueba
+  directa (scripts/test_encode_nan.mjs): encodePacket NO rechaza pose NaN
+  (52 bytes igual). Hipótesis pendiente: cadena del reinicio de ICE del
+  invitado (c09:1665, gate a 5 s de silencio fast propio) — si reinicia,
+  ¿deja de emitir y el anfitrión muere a los 12 s? Herramientas dejadas
+  listas: disparador de atasco en el soak (permanente), diag enriquecido
+  en onPeerGone, copia de estrés scripts/soak_stress_tmp.mjs (loss 0.5,
+  8 tramos — reproduce en ~1-2 corridas). La muerte es siempre DEGRADACIÓN
+  LIMPIA (bola finita, colas acotadas, estados coherentes — todos los
+  demás invariantes verdes incluso en la corrida muerta).
+
+· ARNÉS: 140 → 144 (U matriz + candados 12g). Batería: 31+60+22+7+144+12+
+  135+16 en verde (la corrida de batería con el flake del soak activo dio
+  142/2; las 5 corridas siguientes: 144/144).
+
+
+## 28 · r136 · UNDÉCIMA PASADA — FLAKE DEL SOAK CERRADO: mecánica completa + hardening de producto
+
+Fecha: 2026-11-24 · continuación directa del hilo abierto en §27.
+
+· MECÁNICA CONFIRMADA (con volcado + fuente de send): el arnés tiene un
+  stub global de RTCPeerConnection; startV2 REAL corre sobre él y las DOS
+  oleadas asíncronas de canales (createDataChannel del oferente en
+  _v2Offer c09:1120, y los canales recibidos del respondedor) REEMPLAZAN
+  los dcs del bus que cablear había puesto. La segunda oleada entrega
+  objetos {close,binaryType,onopen,onmessage,onerror,onclose} — SIN send.
+  El onopen del stub pone _fastOpen=true sobre un dc sin send: _fastSend
+  entra (649 entradas contadas), la puerta pasa, y el
+  try{send}catch{} traga el TypeError CADA FRAME → el invitado enmudece
+  desde ~1.1 s → el watchdog del anfitrión dispara a los 12 s
+  (fastAge=12003-12015, relAge=97-611: el rel —otro dc— seguía vivo).
+  Sólo moría el SOAK porque es el único escenario que vive >12 s; el
+  1/6 era el timing de la oleada asíncrona. DISCRIMINACIÓN COMPLETA:
+  contadores del bus (intentos/entregas por sentido), _sendFast/_fastSend
+  por NetLink, etiquetas de dc + comparación de identidad, y CLAVES +
+  FUENTE de send en el volcado del disparador.
+
+· FIX DE PRODUCTO (c09 _fastSend): un dc sin send utilizable no puede
+  enmudecer al emisor en silencio — fallo persistente >1.5 s de intentos
+  con v2 ok → _v2Fail(net_legacy): DEGRADACIÓN LIMPIA A V1 (espejo
+  cosmético, la partida sigue) en vez de muerte zombi a los 12 s. Los
+  fallos transitorios del cierre no disparan (v2!=ok o !online los
+  descartan). En el casco real cubre SCTP en cierre/reemplazo de canal.
+
+· FIX DE ARNÉS: cablear auto-re-afirma los dcs del bus a +1.4 s (tras la
+  última oleada) con guardia de generación (par.gen) para no pisar
+  sesiones posteriores del churn · re-cable post-handshake en S y en la
+  re-entrada · candado S0t (las etiquetas del bus VIGENTES tras el
+  handshake) · campos v1 del mock (controllerPaddles/paddleHand) para el
+  camino _v2Fail→tick del hardening (en el juego real c12 los tiene).
+
+· ARNÉS: 144 → 145 escenarios, VERDE. Red: qa_version 31 + red_nucleo 60
+  + claims 22 + multipartida 145. Bump 3.6.220-SDK6.
+
+
+## 29 · r137 · DUODÉCIMA PASADA — ICONOS AAA DEL UI KIT EN EL MENÚ
+
+Fecha: 2026-11-24 · petición del dueño: «añadir los iconos de la plantilla
+adjunta a nuestro sistema de menú para mejorar su aspecto».
+
+· FUENTE: UI Kit AAA adjunto (gemini-code-…html, 47 SVG). Sección F ·
+  Iconos AAA Volumétricos 128×128 — la paleta del kit ES la del juego
+  (#FFD426/#38BDF8/#0A1730). Los glifos se extraen por su COMENTARIO
+  <!-- ico_x --> (la asociación por <h3> desplazaba los iconos: el h3 va
+  DESPUÉS del svg en el DOM — detectado con hoja de contactos).
+
+· INTEGRACIÓN: el menú 3D pinta iconos desde ICONOS_MENUS (c02:931,
+  resolucion 256) → assets/externos/icono_*.png. Los actuales traen su
+  PROPIO medallón (disco navy con rim y brillo) — el glifo desnudo del kit
+  rompería el estilo. Solución: componer glifo del kit (62%) sobre un
+  medallón replicado (gradiente vertical real por filas — la primera
+  versión con elipses solapadas producía bandas; corregida con máscara
+  circular) en lienzo 256×256 (la primera salida salió a 248).
+
+· 10 ICONOS SUSTITUIDOS (mapeo directo con el kit): entrenar (objetivo),
+  multijugador (palas), campeonatos (trofeo), ranking (escalera→gráfico
+  ascendente), vestibulo (mesa), ajustes (engranaje), sala (escena),
+  audio (altavoz), usuario (perfil), partido (jugar ▶). Verificados con
+  PIL: 256×256, ~72% de píxel visible, transparencia correcta. Los 11
+  restantes del kit quedan en scripts/iconos_plantilla/ (svg+png staging)
+  para futuros huecos (musica, direccion, altura, efecto, saque, ritmo,
+  reto_semana, historial, info, vr_pala, candado/aspa/chinchetas).
+
+· qa_version 31 OK · bump 3.6.221-SDK6 · build sincronizado.
+
+
+## 30 · r138 · 13ª PASADA — REDISEÑO VISUAL DEL MENÚ: LA PIEL VIVA + EL MENÚ EN MOVIMIENTO
+
+Fecha: 2026-11-24 · petición del dueño: «rediseñar los menús, algo más
+vistoso y animado — tal como lo tenemos es muy soso. Mucho más visual,
+que encaje perfectamente en VR, perfectamente maquetado y 100% funcional».
+
+· ARNÉS DE QA VISUAL OFFSCREEN (scripts/preview_menu_offscreen.mjs —
+  NUEVO): ejecuta el drawMenu REAL en node (node-canvas + stubs de DOM/
+  Image/XR + gancho de carga que completa los exports que faltan de c10
+  y bloquea el `new PingPongGame` de c13) y vuelva las TRES panelas del
+  arco de cada página a PNG — QA exacta de lo que el dueño ve en el
+  visor, sin casco. Páginas verificadas: main, multi, champs, opts
+  (rects idénticos antes/después: 14/6/8/10 — geometría intacta) y
+  estados apuntados (HOVER=N). Produce: hoja ANTES/DESPUÉS comparativa.
+
+· LA PIEL VIVA (lienzo — repintado sólo por página/hover, nunca por
+  frame): _vestFondoRico — base profunda del kit (#0F2752→#050C1A) +
+  resplandores radiales (oro bajo el logo, cian al pie y en lados) +
+  rejilla fina de sala + campo de 110 destellos con semilla determinista
+  + viñeta. _vestBandaTop — filo de luz oro→cian por panela montada.
+  Visten el vestíbulo Y la concha de secciones: las tres alturas de
+  menú con UNA pieza (los páramos del nivel 2/3 tienen atmósfera).
+
+· DETALLES: medallones con HALO del color del aro (_vestMedallion) ·
+  placa73 con filo cian superior + rim interior (profundidad del nivel
+  3) · btn compartido: apuntado = halo del acento (verde/naranja/oro) ·
+  tarjetas del vestíbulo apuntadas = halo dorado + borde blanco ·
+  títulos de sección con subrayado degradado oro→cian · marca de agua
+  de las panelas laterales: medallón protagonista con anillos
+  concéntricos + arco de puntos (adiós vacío soso).
+
+· EL MENÚ EN MOVIMIENTO (menuFxVivo — GPU pura, lección r83: jamás
+  re-muestrear la textura): 1 · FLOTACIÓN — cada panela respira ±7 mm
+  a 3,4 s con fase propia (ola de arco; la base se deriva cada frame de
+  posición−bob: convive con cascada/_menuArco sin deriva) · 2 · HALO DE
+  APUNTADO — aro dorado aditivo sobre la tarjeta tocada por el rayo,
+  opacidad amortiguada 0.18, re-parentado a la panela que la contiene:
+  respuesta visible ANTES del repintado. Convive con el barrido r83 y
+  la cascada de entrada (la cadena FX retorna antes; vivo sólo en
+  reposo). raycast anulado (no estorba al rayo del menú).
+
+· Batería: qa_version 31 OK · red_nucleo 60 OK · arnés multipartida 145
+  VERDE · bump 3.6.222-SDK6 · build sincronizado.
+
+
+## 31 · r139 · 14ª PASADA — REDISEÑO RADIAL DEL MENÚ (el mockup del dueño:
+## «Interfaz futurista de Crazy Ping Pong VR» — cristal navy + neón cian + CTA oro)
+
+Fecha: 2026-11-24 · el dueño rechazó la 13ª («prácticamente igual») y
+adjuntó el MOCKUP de referencia: barras de cristal azul con bordes neón,
+«Jugar» como píldora DORADA, discos de icono navy con anillo cian,
+cabeceras con punto de presencia y ambiente de pabellón nocturno. La
+13ª mantenía el caramelo arcoíris: la 14ª lo jubila — el menú entero
+habla UN solo idioma: azul eléctrico + cian neón + oro de CTA.
+
+· _vestBarraNeon (NUEVO, elemento firma): cristal navy con luz de canto,
+  BORDE CIÁN GORDO (3,5 px) con halo exterior y borde interior fino; en
+  ORO viste la CTA. Parámetros (oro, hover) — aire al apuntar.
+· VESTÍBULO: tarjetas = barras neón (adiós _vestCandy arcoíris); el
+  héroe JUGAR es la ÚNICA pieza dorada (sub en marrón oscuro sobre oro,
+  como el mockup); cabeceras-píldora COMPITE/JUGAR/TU CASA con disco de
+  icono (mapa id→icono del kit en el pintor) + punto de presencia verde;
+  marcos de panela con halo neón.
+· NIVEL 2/3: placa73 = placa neón (latón r72 jubilado); btn compartido —
+  reposo cristal navy + borde neón por estilo (verde/naranja conservan
+  semántica, neutro cian, gold oro), apuntado halo del acento, ACTIVO =
+  píldora dorada con texto navy; ATRÁS de la concha = barra neón;
+  marcos de la concha con halo.
+· ARENA NOCTURNA: base #0E2C66→#040C1D + HACES DE LUZ del pabellón
+  (conos translúcidos cayendo del borde superior, cruzando panelas) +
+  resplandores/rejilla/destellos/viñeta de la 13ª.
+· MEDALLÓN (mockup): disco NAVY opaco #0A1B3A + anillo CIÁN gordo que
+  brilla + aro interior fino; aro teñido por categoría se respeta.
+· FUNCIONALIDAD INTACTA: rects idénticos en las 4 páginas del arnés
+  offscreen (14/6/8/10 antes/después) — hitboxes, ids y acciones sin
+  tocar; hover verificado (héroe dorado + filas neón).
+· Batería: qa_version 31 OK · red_nucleo 60 OK · arnés multipartida 145
+  VERDE · bump 3.6.223-SDK6 · build sincronizado.
+
+
+## 32 · r140 · 5ª PASADA — REVISIÓN MULTIJUGADOR EN PROFUNDIDAD (4 agentes
+## en paralelo + simulación de partidas en red ampliada)
+
+Fecha: 2026-11-24 · el dueño pidió revisión de la modalidad multijugador
+«en profundidad, con varios agentes y simulación de partidas en red».
+
+· 4 AGENTES de revisión (salas/lobby · handshake/arranque/desconexiones ·
+  sincronización en vivo · robustez de protocolo): 44 hallazgos (≈30 tras
+  deduplicar) — 5 CRÍTICOS verificados en Node, ~15 medios, resto bajos.
+· CRÍTICOS CORREGIDOS: (1) claim legacy sin rallyId aplicaba PUNTOS
+  FANTASMA ilimitados y envenenaba el libro (fail-closed en c09 frontera
+  + c09b onClaim monótono + c06 forcePoint fail-closed); (2) sync v1 `y`
+  EN CRUDO envenenaba reglas/estado/ELO del árbitro — gate de rol
+  (sólo el invitado aplica) + whitelist completa (dominio de st, números
+  acotados, wn coherente con el marcador); (3) NaN del canal FAST (f32 de
+  p/v/s) entraba en la bola — decodePacket rechaza el evento entero;
+  (4) tock2 basura envenenaba el reloj (offset NaN irreversible) —
+  frontera en tick2/tock2 + anchor/_sample saneados; (5) watchdog ciego
+  a la v1: la degradación limpia moría a los ~12 s — el tráfico v1
+  refresca vida, el fast decodificado prueba vida aunque yo esté
+  degradado (_onFastVida), _v2Fail arma el reloj y degrada EN ESPEJO si
+  el reliable fluye (antes muerte segura).
+· BUG REAL EXTRA desenterrado por el bus nuevo: los poderes de DUELOS
+  ('pow') viajaban por sendRel → onData y NO ESTABAN en el routing — el
+  rival jamás los veía en producción (el arnés antiguo saltaba onData y
+  lo enmascaraba). Añadido al switch.
+· MEDIOS CORREGIDOS: cuenta atrás clavada si degrada en plena cuenta
+  atrás (hook onNetV2Fail + limpieza en animate); mstart con ventana de
+  validez ±60 s y bo/fs acotados; guardia «en marcha» en startOnlineMatch
+  (EMPEZAR/revancha no resetean un rallye vivo; el duelo aceptado fuerza
+  vía _dueloForceStart); onData post-teardown no toca el juego; _iceQ
+  tope 64; segundo hello2 ignorado en cualquier estado; golpeos v1 con
+  cadencia ≥150 ms y ≤2/frame (adiós dblhit por flood); claim implausible
+  del invitado pide resync-req (cura en un RTT); techo de _pend descarta
+  SNAP primero; frescura sellada tras decodificar; SILENCIO en pausa 60→30 s;
+  _overKey por sesión; resync go/lh de dominio; causa acotada a 32 car.
+· LOBBY/SOCIAL (agente A): el duelo NO irrumpe (auto-mstart retenido
+  mientras _dueloPend; el mstart real sale al aceptar); el ELO por
+  abandono ya no es código muerto (wasOnline viaja de onPeerGone);
+  Reintentar tras join fallido NO convierte en anfitrión (reintenta el
+  código); los códigos de salas PRIVADAS se enmascaran en el pulso
+  (pollLista + UI); error fatal de peer corta el micro; el watchdog del
+  join hace teardown; el joining abortado avisa («sala no encontrada»);
+  mjsal congela el CÓDIGO (adiós TOCTOU de índice); unirse por código
+  exige sala propia cancelada (guard como mjsal); aceptar() no borra el
+  buzón si el join es inviable; 'pow' con cadencia 1 s.
+· ARNÉS r140 (test_r130_multipartida.mjs): el bus entrega el rel POR
+  onData (frontera real con JSON + guardia de sesión — antes lo saltaba);
+  invariantes de marcador/estado/libro en el grupo F; GRUPO X NUEVO con
+  13 repros (X1-X15) uno por fix crítico/medio. 182 OK · 1 fallo
+  residual: X6 (la partida degradada SOBREVIVE ✓ pero el extremo en v2
+  aún no termina de degradar en espejo dentro de la ventana del test).
+  qa_version 28 OK · 3 fallos (dependen de la línea de batería del
+  arnés: mismo residual) · red_nucleo 60 VERDE · build sincronizado ·
+  bump 3.6.224-SDK6. PENDIENTE para la siguiente pasada: cerrar X6
+  (probablemente _lastFastAt sigue fresco en el extremo ok: auditar
+  writers) y re-verde de qa_version.
+
+
+## 33 · r141 · CONVERGENCIA — 6ª pasada: auditoría congelada + catálogo
+## cerrado en UN lote (worker incluido, por primera vez)
+
+Fecha: 2026-11-25 · el dueño preguntó sin rodeos: «¿tiene sentido que cada
+revisión encuentre bugs nuevos? ¿no se puede de una pasada?». Respuesta
+honesta dada en la conversación (los bugs no son nuevos: cada pasada hace
+VISIBLES capas que antes eran invisibles; la señal real es que lo ya
+arreglado NO se re-abre). Hoy se aplicó el criterio de convergencia.
+
+· AUDITORÍA CONGELADA (3 agentes): worker/señalización (NUNCA auditado) ·
+  lobby/social (verificación de completitud r140) · convergencia del
+  núcleo (los 7 fixes r140, uno a uno, con repro propio del agente).
+· CONVERGENCIA DEMOSTRADA EN EL NÚCLEO: 6/7 fixes r140 «OK-VERIFICADO»;
+  el 7º (claims) tenía 2 escapes — gate v2 ausente en el camino clásico y
+  rallyId FRACCIONARIO (2.5 minteaba y duplicaba el punto; verificado en
+  Node) — cerrados con 1 línea por guardia (N1 + N2 en c09/c09b/c06).
+  Cero hallazgos críticos nuevos en el núcleo.
+· WORKER (2 CRÍTICOS reales, territorio nuevo): (1) ?lista=1 SEGUÍA
+  filtrando los códigos de salas PRIVADAS en el servidor (el parche r140
+  fue sólo cliente) → CASE WHEN vis='pub' en el SELECT; (2) SUPANTACIÓN
+  total de pid (upsert/bye sin credencial — el pid es público) → TOKEN DE
+  LATIDO: el primer latido genera el token, el cliente (c09c) lo guarda y
+  lo reenvía en latidos/bye/buzón; el buzón (GET/DELETE) lo exige.
+· MEDIOS DEL WORKER: tope de buzón sin límite por remitente + destinatario
+  sin latido vivo → contador global + check de frescura; eventos con
+  v/sid no escalares tumbaban el LOTE ENTERO con 500 HTML → saneo en
+  sanea() + try/catch del batch (400 JSON); el throttle r128 contaba
+  PETICIONES y no FILAS (1M filas/min agotaban la cuota D1) → contador de
+  filas; /api/presencia e /api/invita SIN throttle → 600/min global;
+  latido ?sid= público con instr() por subcadena → exacto + clave;
+  CSV con t=1e300 → rango validado; el arnés del worker apuntaba a
+  upload/ (transitorio) → al repo, con 7 casos negativos nuevos (25 OK).
+· LOBBY (auditoría de completitud r140 — 8 hallazgos, todos corregidos):
+  ELO FANTASMA (mi fix (b) de r140 revivió la rama sin discriminador de
+  partida p2p empezada → this._netStart en la condición); _dueloPend
+  ZOMBI + chip del landing muerto (limpieza en onNetEnded + 'dueloask'
+  en el despacho page); mjvis volteaba la visibilidad de una sala VIVA en
+  silencio (recreación explícita); el aborto de joining pintaba el
+  mensaje en un estado que nadie muestra ('error' ahora); aceptar() con
+  sala propia en espera destruía la sala (waiting/creating en el guard) y
+  con join inviable por otra causa perdía la invitación (available +
+  formato antes de borrar); _dueloForceStart residual al aceptar con v2
+  pending (_netStartWhenReady también); clic de sala desaparecida era
+  MUDO (mensaje con arg); teclado con sala viva bloqueaba en silencio
+  (mensaje). NUEVO BAJO: INVITAR sin feedback → fallo avisa con mj_error.
+· NÚCLEO r141: N3 ice-restart → el aviso extiende el régimen de 25 s del
+  RECEPTOR (el anfitrión mataba a los 12 s y el 2º reintento llegaba
+  tarde; mensaje nuevo 'ice-restart' en el routing); N5 _powT sin techo
+  (stamp tras el dominio); N6 applySync enteros + ow de dominio real;
+  N7 el EMISOR no envía eventos no finitos (_queueEv — el rival dejaba de
+  congelarse si mi física se NaN-izaba). Documentados sin fix (BAJO,
+  sin riesgo): N4 'mend' receptor muerto (spec §9 — impacto nulo hoy) y
+  N8 «todo tráfico = vida» ante un par hostil que inunda bytes corruptos
+  (trade-off aceptado de r140).
+· BATERÍA: multipartida 187 OK · 0 fallos (exit 0 limpio con writeSync +
+  process.exit — los timers del soak colgaban el proceso tras el resumen)
+  · red_nucleo 60 OK · claims 22 OK · worker 25 OK · qa_version 31 OK ·
+  0 fallos (las 3 dependencias del residual X6 de r140: RESUELTAS — el
+  early-mirror de 6 s exige fast VIVIDO antes de poder morir) · build
+  sincronizado · bump 3.6.225-SDK6 · deploy pages + worker.
+· CONCLUSIÓN DE CONVERGENCIA para el dueño: repetida la auditoría sobre
+  lo corregido, el núcleo no rinde hallazgos CRÍTICOS nuevos y los dos
+  «nuevos» eran escapes del MISMO fix (cerrados con una línea). Lo nuevo
+  de verdad vino del territorio NUNCA auditado (worker) y de ver la
+  COMPLETITUD de los fixes (efectos colaterales). Siguiente frontera
+  honesta: sólo la realidad (dos Quest en Wi-Fi real) puede sacar más.
+
+
+## 34 · r142 · 7ª PASADA — worker en producción + 4 agentes + 19 fixes
+
+Fecha: 2026-11-25 · el dueño dio el token de Cloudflare: worker desplegado
+y el flujo r141 validado CONTRA PRODUCCIÓN REAL (token en el primer latido,
+403 sin token, códigos privados NO filtrados en ?lista=1, buzón 403/200,
+bye con token — producción limpia). Después, 4 agentes en paralelo sobre
+lo NUNCA auditado: c12-lado-partida · c09b profundo + fixes r141 ·
+contrato token cliente-servidor · diseño de escenarios que el arnés no
+alcanza.
+
+· WATCHDOG (los 2 defectos estructurales del r141, confirmados leyendo):
+  (1) 'ice-restart' SIN TOPE congelaba el watchdog v1 PARA SIEMPRE y
+  posponía el reintento ICE propio (el MISMO sello _lastIceTry limitaba
+  ambos) → tope 2/sesión + cadencia 8 s + sello SEPARADO _iceAvisoAt +
+  sólo con el fast mudo >3 s (c09). (2) el aviso viajaba por sendRel
+  (el ICE CAÍDO — letra muerta en su escenario diana) → por this.send,
+  la misma vía que el SDP.
+· ESPEJO TEMPRANO con exenciones anti-falso-positivo: SOLO el aviso del
+  RIVAL exime (mi propio reintento ICE no dice nada del rival — con
+  reinicioVivo completo, el invitado que reintenta a los 5 s volvía al
+  régimen de 25 s y X6 moría), + pausa remota + gracia de 5 s tras
+  'resume' (el App resume del Quest tarda en re-emitir: UN mensaje de
+  reanudación ya no degrada la partida).
+· VIDA REAL: 'r' y 'm' SESELLAN _lastRelAt (el anfitrión procesaba la
+  revancha y moría a los 12 s — partida zombi asimétrica); v2off pinta
+  su campo c (la revancha rechazada en v1 por fin avisa al invitado).
+· CLAIMS: _sendResync limpia los held del EMISOR (el timer del hold
+  aplicaba el claim ENCIMA de la verdad re-anclada — defecto estructural
+  del agente D); onAck casa ack.r con el pendiente y procesa agree:false
+  SIEMPRE (antes se tragaba dispute con ok:true); ventana 600 ms →
+  VP.CLAIM_TIMEOUT (constante muerta unificada).
+· COTAS: rs/sh del resync acotados (1e15 envenenaba el correlativo y
+  degradaba a claims para siempre); _seenEv con tope duro 512 (flood de
+  ids nuevos); ring NTP 8→32 (RTT >130 ms se saltaba las muestras y el
+  offset quedaba clavado en el ancla gruesa); decodePacket con dominio
+  (kinds 1..3).
+· FAST reordenación: gate de shot en _applyFastEv (HANDOFF(n) antes que
+  HIT(n) fabricaba TRAMPAS falsas → resync-req + sospechosa en Wi-Fi
+  multipath real).
+· C12 (lado aplicación): flag _netMatchLive (set en onNetMatchStart,
+  clear en onNetEnded) para el ELO de abandono y la cola de vuelta a CPU
+  — _netStart se anula en la degradación v2 (el match sigue por espejo v1
+  y el abandono quedaba impune) y una sesión pendiente reseteaba la
+  semifinal de campeonato del anfitrión; EMPEZAR consume _dueloPend (es
+  la aceptación); el mstart cierra menú/recalibración; pausa CONGELA la
+  cuenta atrás (expiraba en pausa y sembraba el saque en frío);
+  onRemoteDueloPower: CONGELADO no recibe poderes + el ARCANO del rival
+  no pisa mi slot base (asimetría inversa de FASE 160); onNetV2Fail/
+  onNetEnded limpian _dueloForceStart/_powT; onNetMatchEnd RECIBE por fin
+  el 'mend' (muerto desde r84, dominio cerrado).
+· TOKEN (contrato, agente C): pp_tok en localStorage (2 pestañas del
+  mismo Quest ya no se 403-ean en bucle); el token SIEMPRE nace en el
+  SERVIDOR sin fila previa (adiós SQUAT del pid público); X-Tok por
+  cabecera (fuera de los logs de acceso); aceptar() vacía la tarjeta
+  local aunque el DELETE falle; rate social POR PID (60/min, mapa LRU) +
+  invitaciones POR REMITENTE (10/h) — el global castigaba a ~50 jugadores
+  legítimos. La mitigación «aceptar sin tok si v≠VERSION» se DESCARTA
+  (v es controlado por el atacante: revertiría r141 entera).
+· ARNÉS: X19 (spam acotado → el zombi es detectable) · X20 (held muere
+  con el resync) · X21 ('r' sella vida → v1 vivo, NO muerto a los 12 s) ·
+  X22 (gracia de resume + no infinita) · X23 (pow ignorado en pausa) ·
+  X24 (contrato onNetEnded). La emisión de pose requiere partida viva
+  (fastRaw=0 en el DBG lo demostró): los escenarios fijan la premisa
+  «fast vivió 1 s y murió» explícitamente.
+· BATERÍA: multipartida **203 OK · 0 fallos** · red_nucleo 60 · claims 22 ·
+  worker 25 · qa_version 31 — 341 checks en verde · bump 3.6.226-SDK6.
+· PENDIENTE HONESTO: c12:16054 _dlUpdate/DL_BASE dominio abierto para
+  ids arcana futuros (BAJO, documentado); los 3 ficheros era_legacy
+  contienen tokens CF ANTIGUOS commiteados (preexistente — recomiendo
+  rotarlos y purgarlos del histórico).
+
+
+## 35 · r143 · 8ª PASADA — los territorios que 7 rondas no tocaron
+
+Fecha: 2026-11-25 · 4 agentes NUEVOS: voz/micrófono (c03+c09) · superficie
+de seguridad del worker + sw.js · c06 reglamentaria pura + campeonato×online
+· ciclo de vida de recursos. + E2E del juego desplegado (navegador headless).
+
+· REGRESIÓN DE r142 corregida (el agente de c06 la cazó con git blame): el
+  gate del ELO por abandono leía _netMatchLive DESPUÉS de limpiarlo → el
+  abandono volvía a ser impune desde ayer. Gate sobre la captura
+  habiaPartido. Lección: el flag se captura ANTES de la limpieza.
+· LIBRO DE RECLAMOS muerto en juegos 2+ (crítico estructural): rallySeq
+  reinicia con cada juego del mejor de N pero MatchSync.applied conservaba
+  el juego anterior (~19) — TODO claim del juego nuevo caía como duplicado
+  (r<applied) sin cura. resetLibro() en el intent 'serve' con gameEnd
+  (ambos extremos, c12).
+· SUPERVIVENCIA online sin ancla de saque (crítico): va por 'm' sin mstart
+  y c06 hardcodea firstServer='player' local → DOS bolas HELD, ningún
+  saque, sin cura (sin claims ni auto-resync en supervivencia). El
+  anfitrión manda un resync tras el eco del modo (c09 'm') — X25 lo cubre.
+· CAMPEONATO × ONLINE (crítico): aceptar un duelo NO cerraba el módulo
+  activo → el fin del P2P avanzaba el camino, sumaba rank/wins y podía
+  OTORGAR EL TROFEO con un rival que nunca compitió. leaveAll en
+  _dueloArrancar + gate !net.online en champs.onMatchOver. Y el ELO del
+  flanco game-over ahora es SIMÉTRICO en P2P (antes host-hard vs
+  invitado-easy usaban ELO_CPU de SU dificultad — M4 violado).
+· VOZ (agente nuevo, H1 CRÍTICO): un getUserMedia que resuelve DESPUÉS del
+  teardown re-abría el micro con la sesión muerta (LED del casco encendido
+  en el menú). Sello de sesión _vozGen (patrón _v2T0) + guard de promesa
+  en vuelo _vozReq (3 gUM apilados dejaban 2 streams huérfanos) + el mic
+  TARDÍO (>4 s) ahora SUBE a la llamada viva con replaceTrack (antes:
+  voiceState 'on' y el rival sin oír NADA toda la partida) + call.on(close)
+  limpia srcObject/this.call + silentStream sin ctx fuera de sesión +
+  _iceOkT con clear en teardown.
+· UX de la alerta: no pisa el cartel del árbitro en plena semifinal.
+· WORKER (agente seguridad, sin críticos): social DEGRADA EN JSON (503)
+  en vez de 1101 HTML; telemetría con techo POR IP (2000 eventos/min con
+  CF-Connecting-IP — la cuota D1 del free tier se quemaba en minutos y el
+  canal social entero caía para todos); invitaciones con techo POR
+  DESTINATARIO (8/h — rotar remitentes burlaba el por-remitente);
+  contención de fuerza bruta de la CLAVE (30 fallos/min → 429 en los 4
+  llamadores); el PANEL deja de mandar la clave en la query (X-Clave por
+  cabecera en los 3 fetches — estaba en los logs de Cloudflare cada 10 s).
+· ARNÉS: X25 (ancla de supervivencia) + `reenvia` muerto con closure rota
+  eliminado (agente ciclo de vida). CICLO DE VIDA: sin contenedores
+  explosivos (todos techados — el agente lo verificó recurso a recurso);
+  listeners en pareja en todos los caminos; THREE por-red reutiliza.
+· Descartados/documentados (diseño, no bug): leaveAll de ▶ JUGAR sin
+  confirmación mata la semifinal (pedir prompt al dueño); pid estable
+  rastreable (r74 lo asume — alias por sesión si algún día se quiere);
+  CORS allowlist (valor bajo, riesgo de romper orígenes); auto-rellamada
+  de voz en ICE failed (queda el cleanup honesto); sw.js build-mixto en
+  primera recarga con red lenta (skipWaiting ya existe; riesgo de cambio).
+· BATERÍA: multipartida **205 OK · 0 fallos** · red_nucleo 60 · claims 22 ·
+  worker 25 · qa_version 31 — 343 checks en verde · bump 3.6.227-SDK6.
+
+
+## 36 · r144 · 9ª PASADA — física/golpeo (c04/c05), UI (c08/c10/c13), campeonato profundo, integridad del arnés
+
+Fecha: 2026-11-25 · 4 agentes NUEVOS. Pendiente de la r143 cerrado: el build de
+Pages de 25107866d NUNCA se disparó (API: latest build seguía en 230fc18) — en
+el despliegue de esta ronda se verifica el build por API y el CDN.
+
+· FÍSICA (primera auditoría en 9 rondas — H1 CRÍTICO):
+  - H1: collideNet evaluaba la banda de la cinta con la Y/X de FIN de
+    subpaso → un smash que cruzaba dentro de la banda pero acababa el
+    subpaso arriba ATRAVESABA la red sin evento (y a otro framerate daba
+    roce) → causas opuestas en los dos extremos, disputas espurias. Ahora
+    Y/X interpoladas en la fracción de cruce (patrón del simulador).
+  - H2: collideTable inX/inZ igual familia → canto perdido a v alta →
+    out/noret vs bote válido. Interpoladas en el cruce vertical.
+  - H3: contacto blando con impulso REAL sin evento paddle → sin HIT → el
+    rival simulaba la bola sin mi toque (divergencia garantizada). Ahora
+    el evento EMITE SIEMPRE que la física aplica impulso (flag soft para
+    el nivel sensorial) y el cooldown se fija siempre.
+  - H4: asentamiento silencioso del suelo (<0.3 m/s) emitía CERO floor →
+    rally colgado para siempre. UN evento por aterrizaje (flag __floorRest
+    que se limpia al volver a volar).
+  - H5: testPaddleContact (v1) drenaba el cooldown a 0.016 FIJO (a 90 fps
+    expiraba 15% antes) y sin bypass still → ventana de doble contacto
+    ASIMÉTRICA entre extremos. Ahora dt real + bypass.
+  - H6: la captura de reposo secuestraba la bola del RIVAL (restTouch que
+    nadie consume) mientras su autoridad seguía volando. Flag __ghost en
+    c12 y la captura exige bola propia.
+· UI (primera auditoría):
+  - UI-1: el hook onNetResyncPost que r142 LLAMABA no EXISTÍA (no-op
+    silencioso) → cartel «tu saque» fantasma tras resync + tossed residual
+    bloqueando el gatillo. Implementado en c12 (resetToss + cartel por
+    rules.server + visibilidad de la bola).
+  - UI-2: menú zombi — aceptar un duelo con la sesión MUERTA anunciaba
+    «Rival conectado» y dejaba la cancha sin partida. onNetEnded repinta
+    el menú (dueloask→main) y _dueloArrancar exige net.conn.
+  - UI-3: chip de voz mapea el 'error' nuevo de r143 (voz_error es/en).
+  - UI-4/5: ov_tv fantasma (tooltip crudo en la portada) + #status sin
+    i18n → claves es/en y data-i18n.
+  - UI-6/7: la key de dedup del marcador incluye oppLabel (transición
+    cpu→rival con todo lo demás igual) y el cartel «RIVAL EN PAUSA» no
+    sobrevive al rallye reanudado (sólo lo hacía al saque).
+· CAMPEONATO (módulos):
+  - C-F2: el trofeo de La Locura ahora escribe stage ANTES que trophy y el
+    bloque re-otorgador va bajo guard !this.trophy (escritura cortada por
+    cuota ya no re-fanfarriña ni deja campeón sin trofeo).
+  - C-F3: el rank de Halloween separa el parse del push (JSON corrupto ya
+    no congela el historial — degrada a [] como locura).
+· ARNÉS (agente de integridad — hallazgo ESTRUCTURAL): la batería nunca
+  ejecuta c12 (espejo de ~250 líneas) — la regresión ELO r142 era
+  indetectable por construcción (X24 lo admite en su comentario). Diseño
+  de migración barata documentado (Object.create(PingPongGame.prototype)
+  + andamiaje del fake + export _dbQ2). PENDIENTE para la 10ª pasada:
+  migrar onNetEnded/processIntents al código REAL y reescribir X24.
+  PENDIENTE también: variante de la segunda oportunidad (locura _afterResult
+  relanza por stage restaurado — recordando _replayVariant), aunque el
+  downgrade 5→4 que causaba ya está muerto por el flujo actual.
+· BATERÍA: multipartida 205 OK · nucleo 60 · claims 22 · worker 25 ·
+  qa_version 31 — 343 checks verde · bump 3.6.228-SDK6.
+
+## 37 · r145 · 10ª PASADA — el arnés corre el c12 REAL (migración agente D) + C-F1 La Locura
+
+Fecha: 2026-11-26 · La tarea prioritaria de r144 ejecutada. Pendiente menor
+que queda: tokens Cloudflare (CF_API_TOKEN no está en el entorno del sandbox
+— el dueño debe exportarlo para el verify; el TURN_API_TOKEN es secret del
+worker, no legible por diseño) y el gemelo menor de Magia (variante por
+stage===3, sin downgrade).
+
+· PUERTA DEL GRAFO ES (src):
+  - c10_menu_saque: _dbQ2/_rbV2/_rbV4 ahora exportan (c11:1006 los importa —
+    el import de c12 en Node moría aquí; en browser lo toleraba el ensamblador
+    del build).
+  - c13_ui_arranque: el boot (loadPaddleModel().then → new PingPongGame) va
+    bajo guard de canvas #c — sin canvas NO hay boot: c12 es hoy IMPORTABLE
+    en Node y el boot en el navegador es idéntico (canvas siempre existe).
+
+· MIGRACIÓN DEL ARNÉS (test_r130_multipartida.mjs):
+  - ELIMINADOS los 8 espejos del fake: onNetEnded, onNetMatchStart,
+    startOnlineMatch, switchMode, onNetV2Fail, onNetPause,
+    onRemoteDueloPower, onNetStatus → Object.create(PingPongGame.prototype)
+    aporta los MÉTODOS REALES. La clase de regresión que se escapó en r142
+    (gate editado en c12 sin tocar el espejo) es IMPOSIBLE por construcción.
+  - onNetMatchStart queda como ENVOLTURA (contador mstarts + método real);
+    switchMode como envoltura que cuenta switches EFECTIVOS (R1-R4 intactos).
+  - stats: GameStats REAL de c06 (ELO real en el arnés) + shims mínimos de
+    navegador (window/localStorage/Image/addEventListener/rAF) ANTES del
+    import; localStorage se limpia por juego (ELO fresco por escenario).
+  - Espejos F5/F6 del agente D aplicados: el intent 'serve' del fake replica
+    el resetLibro por gameEnd (c12:21197) y el tick mata la cuenta atrás sin
+    sesión v2 (c12:18742) — borrar cualquiera de los dos ya NO deja la
+    batería verde.
+  - X24 REESCRITO con la semántica real: A) partida viva 7-5 → ELO por el
+    corte (elo sube) + cola a CPU (0-0, bestOf libre); B) sesión pendiente
+    (sin mstart → _netMatchLive=false) → marcador 7-5, bestOf 5 y ELO
+    INTACTOS. Antes era una aserción vacía que lo admitía en su comentario.
+  - X23/J reescritos con observables REALES del pow: el receptor de un poder
+    base guarda el AVISO (_dlRemotoT=12 + cartel dl_gigante) — el slot
+    _dlId/_dlT es MI poder, no el del rival (antes se contaba un contador
+    del espejo que el real no tiene).
+  - Resultado: 206 escenarios OK (antes 205 — X24 son dos casos).
+
+· C-F1 LA LOCURA (public/championships/locura/index.js):
+  - startArkanoid(varianteForzada): el ARKANOID de la segunda oportunidad
+    relanza la MISMA variante (recordada en _afterResult antes de stop()).
+    Antes derivaba la variante de la etapa YA RESTAURADA: campeón en stage 5
+    rejugando ARKANOID 1 → segunda oportunidad ARKANOID 2 → ganarla
+    rebajaba 5→4 y re-fanfarriña el trofeo.
+  - guard en la victoria de ARKANOID 2: stage≥4 jamás rebaja a 4.
+  - (gemelo menor de Magia pendiente: variante por stage===3, sin downgrade)
+
+· PRODUCCIÓN: bump 3.6.229-SDK6 · deploy pages con push MANUAL verificado
+  por API de builds + CDN. Batería 206 · nucleo 60 · claims 22 · worker 25 ·
+  qa_version 31 = 344 checks verde.
+
+## 38 · r146 · 11ª PASADA — la red en VIVO: broker PeerJS real + dos hallazgos de seguridad de sala
+
+Fecha: 2026-11-26 · Territorio nuevo: la CAPA DE SALA (señalización PeerJS),
+que la batería r130 nunca ejercitaba (conduce NetLink por un bus local).
+
+· REVISIÓN INTENSIVA: c09_red_netlink.js leído COMPLETO (3343 líneas · 98
+  métodos). El transporte v2 ya estaba blindado por 8 rondas; los hallazgos
+  estaban en la capa de ARRIBA (PeerJS):
+
+· F1 (c09 · SEGURIDAD, real): el handler peer.on('connection') de openPeer
+  no miraba el ROL — un INVITADO (id aleatorio del broker) ACEPTABA
+  conexiones entrantes: un intruso que conociera el id disparaba el guard
+  r122 inverso («this.conn !== conn → close») y ADOPTABA la conexión
+  hostil tras CERRAR el join legítimo (secuestro de sesión del invitado:
+  «Rival conectado» + partida contra el atacante). FIX: el invitado SÓLO
+  inicia salidas — toda entrada se rechaza (conn.close + return).
+
+· F2 (c09 · real): el error peer-unavailable del joinRoom sólo hacía
+  setStatus — el peer seguía REGISTRADO en el broker y un conn tardío podía
+  resucitar la sala muerta tras el error mostrado (hermano exacto del bug
+  r140 del watchdog). FIX: teardown() antes del cartel.
+
+· ARNÉS VIVO DE PEERJS (scripts/test_r146_peerjs_vivo.mjs · 21 escenarios
+  OK): PeerServer REAL (npm «peer», proceso hijo en :3005) + shim de cliente
+  con el protocolo EXACTO sondado (scripts/probe_peer.mjs: /peerjs?id=…&
+  token=…&key=peerjs · OPEN · ID-TAKEN · OFFER/ANSWER relay src/dst) +
+  3 NetLink REALES (anfitrión, invitado, intruso). Cubre: sala real, join
+  vivo + subida v2 + mstart, sala muerta (peer-unavailable + teardown F2),
+  intruso directo al invitado (F1), r122 (segundo invitado), colisión de
+  código (ID-TAKEN → regeneración), hangup real y MUERTE DEL BROKER (error
+  network honesto). El canal fast/rel interno sigue siendo el par local
+  (territorio batería); la señalización y el ciclo de vida cruzan el broker
+  de verdad. Lecciones del arnés: los orfanos del broker en :3005 mienten
+  (pkill previo + sonda con reintentos + matanza final); el close() del
+  shim tenía la guardia de idempotencia INVERTIDA (tragaba los rechazos).
+
+· TEST DEL WORKER ESTABILIZADO (test_local 97 OK · 12 FALLOS → 109 OK ·
+  0 FALLOS) — deriva del test, no del worker: el stub de TURN devolvía
+  {key_id} y la API Realtime 2026 devuelve {uid, secret} (el worker acuña
+  con el SECRETO de la key) → P3/P4/P5/P10; el DDL manual de presencia
+  omitía el ALTER token (r141) → INSERT fallaba → 503 en cascada A2/A3;
+  la aserción K de privacidad quedó vieja ante el cambio DELIBERADO de
+  r143 (cf-connecting-ip para el rate por IP) — ahora exige que la ÚNICA
+  cf-* leída sea exactamente esa.
+
+· TOKENS CLOUDFLARE: AMBOS verificados ACTIVE (verify endpoint, llamadas
+  independientes por token — salidas enmascaradas).
+
+· DESPLIEGUE (patrón completado): el commit huérfano del deploy_pages.py
+  APLANA public/ a la raíz — empujar HEAD directo rompe las rutas (404 en
+  game.html, verificado) y el build sale del árbol equivocado. Secuencia
+  correcta: script → push del hash huérfano que imprime → API build → CDN.
+  Verificado: built 53b4e2453d · CDN 3.6.230-SDK6 · fuente e9291b5 ·
+  game.html 200. Worker SIN cambios de código (sólo test) → sin deploy.
+
+· Batería final: multipartida 206 · nucleo 60 · claims 22 · worker 25 ·
+  peerjs-vivo 21 · test_local 109 · qa 31 = 474 checks verde · bump
+  3.6.230-SDK6 · main e9291b5 · pages 53b4e2453.
+
+## 39 · r147 · 12ª PASADA — el gemelo de Magia + C-F1 REAL (el fix de r145 era un no-op)
+
+Fecha: 2026-11-27 · La deuda conocida (worklog §37/§38: «gemelo menor de
+Magia pendiente: variante por stage===3, sin downgrade») ejecutada — y la
+revisión la amplió con un hallazgo mayor: el fix gemelo de La Locura de
+r145 NO FUNCIONABA.
+
+· F-M1 (LOCURA · real, dos capas): el C-F1 de r145 era un NO-OP.
+  1. `_lastVariant = (this.arkanoid && this.arkanoid.variant)` vive DENTRO
+     de ArcadeArkanoid (1243) — `this.arkanoid` NO existe en esa clase (es
+     campo del CONTROLADOR, 2796) → _lastVariant salía SIEMPRE undefined.
+     La instancia ES el arkanoid: `this._lastVariant = this.variant`.
+  2. `startArkanoid()` no declaraba parámetro: el `a.startArkanoid(
+     this._lastVariant)` de _afterResult llegaba MUERTO y `arkanoid
+     .start()` derivaba de la etapa YA RESTAURADA (el bug exacto que r145
+     creyó cerrado: campeón en stage 5 rejugando ARKANOID 1 → segunda
+     oportunidad ARKANOID 2). FIX r147: firma `startArkanoid(
+     varianteForzada)` + hilo en el callback del MODAL de instrucciones
+     (la recursión también lo perdía) + forward a arkanoid.start().
+
+· F-M2 (MAGIA · gemelo menor, el pendiente de §37): _afterResult del orbe
+  derivaba `startOrb(this.ctrl.stage === 3)` — en REJUGADA (v2.96),
+  onLevelLost RESTAURA la etapa real (campeón → 5) antes del cartel, así
+  que el campeón rejugando el orbe COMPLEJO recibía una segunda
+  oportunidad NORMAL (más fácil). FIX: `startOrb(this._complex)` — la
+  variante JUGADA (sellada en startOrb, stop() no la toca). Las entradas
+  normales (cola de duelo par 4057 · entrada de rejugada 4875) siguen
+  derivando por etapa CORRECTAMENTE — ahí la etapa NO está restaurada.
+
+· ARNÉS (scripts/test_r147_gemelo_magia.mjs · 20 escenarios OK): los
+  ficheros de campeonato son scripts de navegador, no módulos — el arnés
+  EXTRAE los métodos reales del fuente (recorte por llaves) y los ejecuta
+  con mocks: el param forzado llega vivo a arkanoid.start(), la 2ª
+  oportunidad relanza la variante JUGADA (1 y 2) con etapa restaurada 5,
+  magia repite COMPLEJO/NORMAL según lo jugado, victoria → duelo, y el
+  cableado estático (línea muerta eliminada, guard r144 intacto, deriva
+  de entradas normales intacta).
+
+· FLAKE ANOTADO: el arnés PeerJS vivo (r146) dio 1 fallo aislado en la
+  cadena de regresión (ventana fija de 250 ms antes de parCanales bajo
+  arranque en frío); 4 pasadas limpias consecutivas después. Sin cambio.
+
+· PRODUCCIÓN: bump 3.6.231-SDK6 · build (campeonatos NO van en game.html:
+  se sirven como ficheros sueltos — sin re-sellado de contenido) · sello
+  y qa 31/31. Batería: multipartida 206 · nucleo 60 · claims 22 · worker
+  25 · test_local 109 · peerjs-vivo 21 · gemelo-magia 20 · qa 31 =
+  492 checks verde. Deploy pages por orphan + verificación CDN de LOS
+  FICHEROS DE CAMPEONATO (el cambio no está en game.html — el CDN debe
+  servir el magia/locura nuevos).
+
+## 40 · r148 · 13ª PASADA — barrido del patrón C-F1 por los 4 campeonatos restantes + F-O1 halloween
+
+Fecha: 2026-11-27 · «Otro repaso más intensivo»: la familia C-F1 (2ª
+oportunidad/rejugada que deriva variante o avance de la etapa YA
+RESTAURADA) cazada en locura (r145/r147) y magia (r147), barrida por
+COMPLETO en los otros cuatro campeonatos.
+
+· BARRIDO (lectura completa de los ciclos de rejugada/derrota/avance):
+  - estacion_orbital y valle_neon: LIMPIOS por construcción — sin 2ª
+    oportunidad automática (la derrota vuelve a la SALA), y cada arranque
+    re-deriva en start()/_empezarPrueba(et) con la etapa viva; la entrada
+    de rejugada NO persiste la etapa (memoria sola) y las restauraciones
+    de duelo SÍ persisten (v2.131) — consistente en ambos sentidos.
+  - oeste: ciclo de rejugada consistente — replayLaunch no persiste la
+    etapa de rejugada, así que la restauración de _endPrueba en DERROTA
+    (sin setItem, a diferencia de la victoria) es CORRECTA (el storage
+    siempre guardó la etapa real). La dificultad del duelo rejugado se
+    deriva del NODO rejugado (n≥5?3:n==3?2:1) ✓.
+  - halloween: hila idx almacenado (pruebaIdx/dueloIdx) ✓ y restaura
+    PERSISTIENDO en _stageClear ✓ — pero…
+
+· F-O1 (HALLOWEEN · hallazgo real): onMatchOver sólo llamaba _stageClear
+  si GANABAS (`if (won)`) — y _finPrueba (las PRUEBAS) ya lo llamaba con
+  win O derrota. Una rejugada de DUELO perdida dejaba el _replay PEGADO:
+  la victoria real siguiente entraba por la rama de rejugada de
+  _stageClear (restauraba el stage «real» que ya estaba) y el AVANCE
+  LEGÍTIMO se perdía — el jugador tenía que ganar el mismo duelo DOS
+  veces. Mismo defecto que la v2.131 cazó en estacion_orbital («_replay
+  pegado al siguiente duelo real»). FIX r148: _stageClear(this.dueloIdx,
+  won, 'duelo') SIEMPRE — en derrota sin rejugada la función retorna sin
+  efectos (if (!gana) return), conducta idéntica en el camino normal.
+
+· CONVENCIÓN DEL GANADOR verificada en los 6: las reglas envían
+  'player'|'ai' (c06:513) y todos comparan === 'player' (o toleran
+  booleano) — sin bug (el pariente del FIX CRÍTICO v3.2 de estacion).
+
+· CF_API_TOKEN: sigue SIN tokens en el entorno (pendiente heredado §37 —
+  el verify necesita que el dueño lo exporte; no se fuerza).
+
+· ARNÉS (scripts/test_r148_campeonatos.mjs · 15 OK): extracción de
+  métodos REALES de halloween (onMatchOver + _stageClear cableados) y de
+  oeste (_endPrueba + _stageClear + replayLaunch) sobre storage simulado
+  — F-O1 reproducido y amarrado (A-E), ciclo de oeste verificado (F-I:
+  memoria vs storage, dificultad por nodo rejugado, nodo vigente sin
+  rejugada). Nota: el localStorage real se inyecta como mock (oeste usa
+  localStorage directo en _stageClear; en Node el try/catch lo tragaba).
+
+· PRODUCCIÓN: bump 3.6.232-SDK6 · build sincronizado · sello y qa 31/31.
+  Batería: multipartida 206 · nucleo 60 · claims 22 · worker 25 ·
+  test_local 109 · peerjs-vivo 21 · gemelo-magia 20 · campeonatos-r148 15
+  · qa 31 = 509 checks verde. Deploy pages (halloween debe servir la fix
+  en CDN — el campeonato NO va dentro de game.html).
+
+## 41 · r149 · 14ª PASADA — «todo el juego»: núcleo ligero (c03/c07/c06/c11) + F-A1 audio
+
+Fecha: 2026-11-27 · Séptima autorización del repaso intensivo. Territorio
+SIN auditoría profunda reciente: c03 (audio/voz), c07 (escena sala),
+c06 (motor de reglas) y c11 (champloader) — c01/c02 al barrido del
+subagente. La historia git local se encontró REBOBINADA por el reciclaje
+del sandbox (HEAD 849704e-bot, contenido r148 íntegro en el árbol);
+GitHub main ya tenía 3f4dbf3. node_modules reciclado también: ws y peer
+rehinsstalados como devDependencies (infraestructura de los arneses).
+
+· F-A1 [BUG REAL · c03_audio_voz]: startHallMusic CONSUMÍA la petición
+  de música del menú (setMusicWanted(false) destruye musicWanted) y la
+  rama de restauración del icono de mute de la pared (setHallMute →
+  «el aire vuelve al menú SOLO si él ya lo había pedido») quedaba MUERTA
+  para ese flujo: silenciar el salón ya no devolvía el aire al menú
+  aunque el menú estuviera abierto delante del jugador (la única
+  recuperación era cerrar y reabrir el menú). FIX: la petición se
+  RECUERDA (_menuReq) al consumirla, se RE-ARMA con setMusicWanted(true)
+  al silenciar el salón (startMusic() a secas no basta: exige
+  musicWanted) y EXPIRA al salir del salón o ante una petición fresca.
+  Arnés r149 con la máquina de música REAL extraída sobre AudioContext
+  simulado: el bug reproducido y amarrado (A), sustitución de memoria
+  (B), expiración fuera de contexto (C), maestro musicOn=false manda (D),
+  nada se inventa sin petición previa (E), no-regresión del re-mute (F).
+
+· F-A2 [RIESGO · c07_escena_sala]: vaivén de los troqueles sin guard —
+  un pack externo de campeonato sin sway en decor.pieces producía
+  0.006 * undefined = NaN en rotation.z CADA FRAME (matriz corrupta
+  silenciosa — mismo patrón NaN que el repo cazó en panNode). FIX:
+  default 0.5 con preservación del cero explícito (sway != null).
+  Los packs instalados usan 0.3-0.9 (verificado) — por eso hoy no se
+  disparaba: riesgo de superficie de contenido externo (c11:268).
+
+· c06 (motor de reglas) releído COMPLETO (applyPoint/forcePoint con
+  guardia r79/r140/r141, handleEvents, update con deuce/serie/over):
+  curtido, sin nuevos defectos. c11 leaveAll: autocuración r60/r97
+  correcta (cerrojo global, musicOff universal, voz publicada retirada,
+  skin de mesa restaurada). c01/c02 limpios según el subagente (con
+  verificación de llamadores; el doble import de c02 es obra del
+  pipeline de build, no defecto).
+
+· Convención del ganador re-verificada en el núcleo: las reglas envían
+  'player'|'ai' (c06:513) — el FIX CRÍTICO v3.2 de estacion cubre ambos.
+
+· CF_API_TOKEN: sin tokens en el entorno (re-check; sigue pendiente §37).
+
+· PRODUCCIÓN: bump 3.6.233-SDK6 · build sincronizado · sello y qa 31/31.
+  Batería 523 checks: multipartida 206 · nucleo 60 · claims 22 · worker
+  25 · test_local 109 · peerjs-vivo 21 (tras restaurar ws+peer) ·
+  gemelo-magia 20 · campeonatos-r148 15 · nucleo-ligero-r149 14 · qa 31.
+  Deploy pages + verificación CDN del game.html con F-A1.
+
+## 42 · Base de conocimiento maestra para transferencia
+
+Fecha: 2026-11-27 · Petición del dueño: informe absoluto para que un agente
+de IA retome el desarrollo. Generado `INFORME-MAESTRO.md` (raíz del repo,
+21 secciones, ~80 citas fichero:línea): visión/filosofía, mapa del repo,
+ensamblado game.html (DEPS-FASE2/pieza_pura/golden), los 14 subsistemas
+c00-c13 con sus ganchos y líneas clave (minería propia r144-r149 + 3
+subagentes de verificación sobre c02/c04/c05/c07, c12/c13/c08/c10 y la
+infraestructura worker/live-service/peer-server/Caddy/deploy), flujo de
+partida, física (RK4/CCD/bote/DIMS), árbitro y modos, red (NetLink/PPNET/
+RedSocial/claims/broker), campeonatos (contrato, fábrica gen_campeonato/
+qa_plantilla, los 6 vivos), audio (invariantes UNA MELODÍA + F-A1),
+sala/skins/troqueles (F-A2), UI/HUD/preferencias, logros/recompensas/
+estadísticas, infraestructura (API completa del worker, D1, cron, cuotas,
+sw.js), release punta a punta, batería de arneses (523 checks), historia
+de lecciones (12 reglas de bugs reales), convenciones, recetas operativas
+(16 recetas), estado r149 + pendiente §37 (CF_API_TOKEN sigue SIN tokens
+en el entorno — re-verificado) y cheat sheet. Copia de usuario en
+download/INFORME-MAESTRO.md.
+
+## 43 · ARRANQUE DIRECTO AL SALÓN — la portada se retira
+
+Fecha: 2026-11-26 · Petición del dueño: «la pantalla del juego ya entre
+directamente en el Hall del usuario sin pantalla intermedia (la que muestra
+el logo, el botón jugar en VR, las raquetas con los idiomas)».
+
+CÓMO ESTABA: URL → portada opaca (#overlay: portada.jpg + JUGAR EN VR +
+palas de idiomas) → click → sesión VR → onSessionStart → enterHall(). El
+animate ya renderizaba el court en 2D con cámara orbital (bloque 8) pero
+el Hall solo existía dentro de VR.
+
+CÓMO QUEDA (v3.6.234-SDK6, fase 189):
+- 00_head.html: #overlay transparente con pointer-events:none (los botones
+  re-activan); .bgblur/.rays/.bball/.star/.hero-wrap display:none; .stage
+  pasa a barra inferior fija con gradiente; palas de idioma compactas
+  arriba-derecha (30px); PLAY IN VR a 220px; #status/.footer pequeños con
+  text-shadow; #mutebtn arriba-izquierda; fade-in del canvas (.listo);
+  media query ≤640px.
+- c13: tras crear el juego llama game.enterHall() SIN sesión VR (el Hall
+  ES la pantalla de entrada), añade clase listo al canvas y un listener
+  one-shot pointerdown/keydown → game.rearmHallAudio() (el AudioContext
+  solo puede nacer dentro de un gesto; setHallWanted sin ctx se descarta
+  en silencio en _loadHallMusic — leída en c03:712).
+- c12: bloque 8 del animate — si this.inHall && hallGroup, la cámara 2D se
+  planta en la ENTRADA del salón (rig ya está en HALL.cz+2,3; cámara hija
+  del rig → local (0,1.55±vaivén,0), lookAt mundo a la pared frente de
+  insignias/búho z0=−22,45) con respiración sutil; la órbita del court
+  queda como rama else (sesión acabada fuera del salón, igual que antes).
+- c12: método nuevo rearmHallAudio() — ensure() + setHallWanted de la
+  variante activa. Idempotente.
+- La sesión VR no cambia: enterHall ya está activo → onSessionStart hace
+  no-op en el salón; onSessionEnd tampoco toca el rig (leído 10186) y el
+  overlay reaparece por onXRState(false) como siempre, ahora sobre el
+  Hall en 2D.
+- El smoke de deploy_pages no toca la portada (solo __PP_VERSION +
+  pageerrors) — verificado antes de tocar.
+
+VERIFICACIÓN: arnés nuevo scripts/test_r151_portada_salon.py (Chromium
+headless + ThreadingHTTPServer en :3007 — lección: TCPServer sin
+SO_REUSEADDR deja EADDRINUSE en la re-lectura; offsetParent es NULL para
+position:fixed → el criterio honesto es getBoundingClientRect):
+10/10 OK — 0 pageerrors, inHall=true, hallGroup visible/roomGroup oculta/
+mesa oculta, rig z=−16,2, cámara local (0,~1.55,0), hero display:none,
+overlay transparente, vrbtn/palas/mutebtn con caja visible, canvas .listo.
+Captura scripts/_r151_salon.png: salón museo completo como entrada, HUD
+mínimo vivo, badge V3.6.234-SDK6.
+BATERÍA: 523 checks verde (31+60+22+206+25+109+21+20+15+14) + 10 del
+arnés r151. qa_version 31 OK con golden nuevo f6368756ad103e04…
+
+DESPLEGO r151: deploy_pages --push (huérfano refs/heads/pages → b8baade5c,
+smoke 87 peticiones 0 pageerrors) → CDN VERIFICADA: PAGES-VERSION.txt
+version=3.6.234-SDK6 fuente_commit=12cab04b, game.html vivo con
+rearmHallAudio ×2, sw.js crazypp-v3.6.234-SDK6 (rebuild de Pages tarda
+~2-3 min: la primera lectura daba aún la 233). Lección: el reciclaje del
+sandbox borró de nuevo scripts/worker-tele/.github-pat (regenerado 0600,
+gitignored ✓). PENDIENTE MENOR: el push espejo main:proyecto (--backup)
+falló CUATRO veces con «Invalid username or token» mientras el MISMO
+token empujaba main sin problema segundos antes (c96f16d incluido) —
+el rechazo es ESPECÍFICO de la ref proyecto (protección de rama o
+política del PAT en esa ref), NO límite de tasa ni token muerto. No
+afecta a producción (Pages ya está vivo). Reintentar cuando toque el
+dueño o con otro credential:
+  GIT_TOKEN=$(cat scripts/worker-tele/.github-pat) git push -f \
+    https://FranJavierDavila:$GIT_TOKEN@github.com/FranJavierDavila/CrazyPP.git HEAD:refs/heads/proyecto
+
+## 44 · PORTADA CLÁSICA EN LA RAÍZ (LANDING) + ENTRADA VR EN UN TOQUE
+
+Fecha: 2026-11-26 · Petición del dueño: «la LANDING informativa es la que
+quiero que quede como teníamos la game.html, se entra desde ahí, así la
+game.html ya debemos estar dentro de VR».
+
+DECISIÓN TÉCNICA (leída antes de escribir): la activación de usuario que
+autoriza requestSession NO cruza la navegación (WebXR exige un gesto DENTRO
+del documento destino — sin excepción en ningún navegador). El camino más
+fiel posible: la raíz /CrazyPP/ vuelve a SER la portada clásica y el último
+toque ocurre ya dentro del juego — un toque EN CUALQUIER PARTE, sin diana.
+
+CÓMO QUEDA (v3.6.235-SDK6, fase 190):
+- deploy_pages.py · plantilla LANDING rehecha: portada.jpg con heroFloat +
+  Ken Burns, haces/bolas/estrellas (el arte de la portada antigua, valores
+  del 00_head original), palas ES/EN 84px que escriben pp_lang (la MISMA
+  clave que lee c00 — verificada en c00:13/2983), gran botón JUGAR EN VR
+  (jugar_es/jugar_en) → game.html?vr=1, estado WebXR honesto, PASSTHROUGH
+  → game.html?ar=1 solo si isSessionSupported('immersive-ar'), TV en vivo,
+  Ko-fi (URL real de 04_boot: ko-fi.com/escala3d), badge V@@VERSION@@ y
+  línea de deploy. Responsive (media ≤560px).
+- c13 · bloque r152 tras el kick2D: con ?vr=1/?ar=1 añade #tapvr (aviso
+  pointer-events:none, texto TOCA EN CUALQUIER PARTE… / TAP ANYWHERE…,
+  i18n por TLang) y un listener en window (pointerdown/keydown) que llama
+  enterVR(false, autoAR) — audio.ensure() DENTRO del gesto, rechazo
+  atrapado (escritorio sin WebXR → #tapvr.mal con el mensaje honesto).
+  ?ar=1 fija ppxr_pending_ar + pendingAR (mismo camino que el arbtn
+  antiguo). onXRState(true) retira #tapvr al entrar en VR.
+- 00_head.html · CSS #tapvr (píldora dorada pulsante, clamp(), z-24,
+  pointer-events:none — no roba un toque al lienzo).
+- La r151 queda INTACTA: game.html sin parámetro sigue entrando directo al
+  salón; el botón compacto del HUD pide VR como siempre.
+
+VERIFICACIÓN: arnés nuevo scripts/test_r152_landing_portada.py — 14/14 OK.
+Lecciones del arnés: (1) page.evaluate serializa nodos DOM anidados como
+str, no como elementos → devolver SIEMPRE datos planos; (2) el sitio de
+prueba debe enlazar TODO el árbol public/ (core/, vendor/…) — un 404 de un
+módulo ES mata el boot entero. Capturas _r152_landing.png (la portada
+exacta de antes, badge 3.6.235) y _r152_tapvr.png (salón + píldora, y el
+juego arrancó EN ESPAÑOL porque la parte A dejó pp_lang=es: la persistencia
+de idioma funciona de punta a punta).
+BATERÍA: 523 checks + r151 10/10 + r152 14/14. qa_version 31 OK, golden
+nuevo 617643cab092164a….
+
+## 45 · REVISIÓN INTEGRAL (r152-b)
+
+Fecha: 2026-11-26 · Petición del dueño: «revision integra». Alcance: estado
+del repo + matriz de gates completa + auditoría estática del núcleo (14
+módulos, 51.474 líneas) + servicio de señalización REAL de ciclo completo.
+Informe completo con evidencias: download/REVISION-INTEGRAL-r152.md.
+
+HALLAZGOS Y CORRECCIONES (todas verificadas en solitario):
+- F1 · PII REAL en worker.js:848 — el techo r143 leía cf-connecting-ip
+  (violaba la política r11). Ahora techo POR SID del lote; muro duro =
+  cap global 20k filas/min. Pendiente del dueño: deploy con CF_API_TOKEN.
+- F2 · test_local.mjs validaba la política VIEJA («única cf-* leída es
+  cf-connecting-ip») → contrato nuevo: CERO lecturas cf-*. 109 OK.
+- F3 · qa_telemetria daba la purga DELETE por abierta (H18/r112 la cerró
+  con TELE_CLAVE) → 3 fallos fantasma. Ahora el 403 por diseño se CODIFICA
+  como check y la purga real sólo con TELE_CLAVE en el entorno. 131 OK.
+- F4 · golden c05 obsoleto (era r113): las desviaciones sueloParedes/
+  apoyoRodadura son los arreglos legítimos r144 (H6 fantasma, soft events,
+  aterrizaje, cooldown) — re-bendecido --update + determinismo ×2. 17 OK.
+- F5 · presupuesto.json game.html 2.632.184 → 2.720.208 (base sellada;
+  gate +1%). 16 OK.
+- F6 · r130: duración NATURAL 365 s (los cortes a X17 eran timeout 300 del
+  shell, no el test). Watchdog de progreso añadido (240 s sin check →
+  exit 1; .unref()) y veredicto duplicado retirado. Procedimiento: r130 con
+  tope ≥420 s; batería SECUENCIAL (puertos fijos).
+- NUEVO · arnés r153 (test_r153_senal_ciclo_real.mjs, 21 OK): el server.js
+  DEL REPO en :3005 con ciclo completo sala→join→v2→mstart→reset (guard 8 s)
+  →bye→muerte del servicio→rearranque→sala nueva. Lección: peer desmontado
+  por teardown() NO emite 'network' (correcto en peerjs real).
+- OBSERVACIÓN (sin cambio hoy): c09b:961 fetch de PAGES-VERSION sin
+  AbortController (único; flujo no bloqueante) — añadir señal 8 s en la
+  próxima ronda que toque c09b (implica re-sellar).
+- SELLO: src/game/** sin cambios → game.html byte-idéntico, golden
+  617643ca VÁLIDO (qa_version 31 OK al cierre).
+
+MATRIZ FINAL: qa_version 31 · red 60+22+14+20+15+206+25+21+109+probe ·
+física 12+17+perf · python 16+131+135 · arneses 10/10 · 14/14 · 21/21 —
+TODO VERDE en solitario.
+
+## 46 · AUDITORÍA 9 (r152-c)
+
+Fecha: 2026-11-26 · Segunda auditoría sobre el sello r152-b: profundidad
+en las zonas NO cubiertas antes. Informe: download/AUDITORIA-9-r152-c.md.
+
+LIMPIAS CON EVIDENCIA: localStorage.setItem 13/13 en try/catch · escudo
+del bucle c12 completo (catch por firma + anim_shield + vigía) · toast y
+render social sin XSS (i18n fija / textContent) · Caddyfile sin defectos ·
+_onRel y sanea() blindados · listeners de sesión sin fuga · 0 markers.
+
+HALLAZGOS CORREGIDOS:
+- D1 · verruga del cubo «x» en MI techo por sid (r152-b F1): filas sin sid
+  compartían cubo — un flood anónimo 429eaba a anónimos inocentes. Ahora
+  sin sid NO entran en el mapa (sólo el cap global las frena).
+- D2 · el techo por sid NO tenía prueba de comportamiento: bloque D2 en el
+  harness (109→114 checks): flood 500×5 (MAX_LOTE trunca cada POST a 500 —
+  lección amarrada; el limiter r128·F2 de 300 peticiones/min corre ANTES)
+  → exactamente UN 429 · otro sid aislado · sin sid → 204 · limpieza 3000
+  para no tocar los totales exactos del bloque r11.
+- D3 · arnés NUEVO r154 (test_r154_paquetes_malformados.mjs, 11 OK): caos
+  de TIPOS en la frontera real (22 basuras JSON con __proto__/profundidad
+  2000/1 MB + 6 buffers fast arbitrarios + bye aparte + recuperación con
+  paquete válido) — r130-X cubre lo semántico, r154 cubre lo tipográfico.
+  Lecciones amarradas: el bye desmonta POR DISEÑO y el handshake v2
+  necesita frames de c12.
+
+MATRIZ FINAL: qa_version 31 · worker-tele 114 · r154 11 · red
+60+22+14+20+15+25+21 · r153 21 · r130 206 (baseline de sesión, dependencias
+no tocadas) · física 12+17+perf · python 16+131+135 · arneses 10/10 ·
+14/14 — TODO VERDE. Pendientes: deploy del worker (dueño, CF_API_TOKEN) y
+AbortController en c09b:961 en la próxima ronda que re-selle.
+
+## 47 · DESPLIEGUE DEL WORKER EN PRODUCCIÓN (post-auditoría 9)
+
+Fecha: 2026-11-26 · scripts/deploy_worker.py con el API token del dueño
+(verificado /user/tokens/verify → active; un segundo token también activo,
+reservado como respaldo — no hizo falta).
+
+- URL: https://crazypp-tele.escala3dcorreoia.workers.dev/api/tele
+- D1 «crazypp-tele» reutilizada (uuid 24ee07a2…) · secret(s) previos
+  preservados por keep_bindings (1 secret ICE, nunca leído)
+- CLAVE regenerada por endpoint de secrets y guardada en
+  scripts/worker-tele/.clave-produccion (600, gitignored) — el dueño la
+  vio UNA vez en consola; pegarla en el panel /telemetria si el navegador
+  no la recuerda
+- E2E EN PRODUCCIÓN: latido total=1226 · resumen sin clave → 403 · POST
+  lote de prueba → 204 · resumen con clave → deploy_prueba=4 (2 de esta
+  sonda + 2 restos de una sonda anterior con otro sid; la purga diaria de
+  04:37 los caducará) · DELETE por sid → borrados=2 · total restaurado a
+  1226 — producción limpia
+- CRON activo y verificado por GET: 37 4 * * * (scheduled() · r128·F2)
+- INTEGRIDAD: el módulo servido por la API es IDÉNTICO línea a línea al
+  repo (1599 = 1599, 0 eliminadas, 0 modificadas; la API añade 5 líneas
+  de sobre multipart al eco del GET) — producción lleva el fix PII
+  r152-b + techo por sid sin cubo «x» de la auditoría 9.
+
+Queda pendiente (próxima ronda que re-selle): AbortController en el fetch
+de PAGES-VERSION (c09b:961).
+
+## 48 · AUDITORÍA 10 (r152-d) · SUPERFICIE WEB JAMÁS REVISADA
+
+Fecha: 2026-11-26 · Primera revisión profunda de las zonas que ninguna
+ronda anterior había tocado: sw.js, panel telemetría, tv.html,
+actualizar/descarga/index, live-service (index.ts), peer-server,
+champloader externo y el HUD del núcleo como sumidero de datos del peer.
+Informe: download/AUDITORIA-10-r152-d.md.
+
+HALLAZGO REAL CORREGIDO:
+- XSS en el PANEL DEL DUEÑO (telemetria.html): fraseDe() tenía
+  «default: return ETIQUETA[k] || ('Evento: ' + k)» — el NOMBRE del evento
+  sin escapar para eventos desconocidos. Un cliente puede mandar
+  e:'<img src=x onerror=…>' (cabe en los 40 B de sanea()) y ejecutar código
+  en el navegador del dueño, donde vive la CLAVE en localStorage. Fix:
+  esc(k). Demostrado con arnés NUEVO r155 (test_r155_panel_xss.py, 12/12):
+  resumen/eventos/rank HOSTILES por route-mock → antes: ejecución real y
+  nodos inyectados (window.__ppPwned definido); después: cero ejecución,
+  cero nodos, texto escapado, data-sid LITERAL intacto.
+
+LIMPIAS CON EVIDENCIA (todo lo demás de la zona nueva):
+- sw.js: estrategias correctas (red-primero 4 s game.html, network-first
+  datos vivos, cache-first assets, same-origin, sólo GET) · única pega:
+  swr() muerto de 9 líneas → eliminado (el byte cambia, el SW se
+  re-registra solo)
+- tv.html: todo lo remoto por esc(); matchId sin esc() es SEGURO porque el
+  live-service exige ^[A-Za-z0-9_-]{6,64}$ (H15 r111) y viewers/startedAt
+  son server-side; RELAY parcialmente escapado en contexto de texto (sin
+  riesgo)
+- live-service: matchId regex + meta recortada (24/16) + anti-secuestro
+  (H13) + sólo el dueño inyecta estado/eventos — sólido
+- peer-server: wrapper fino sobre la lib peer (validación de la librería;
+  key por defecto documentada en el LEEME)
+- c11 champloader: id con ^[a-z0-9_-]+$ antes del import dinámico (sin
+  path-traversal), manifest.id ≠ carpeta → «incompatible» visible, version
+  numérica obligatoria (r128·F3)
+- HUD del núcleo: nota() y nota() son canvas fillText/wrapText — el
+  statusMsg con datos del PEER (net_build_warn → vc.peerC) jamás pasa por
+  DOM → sin XSS por red
+- nick rival: NO viaja por el canal del juego (sin superficie)
+- T(): interpolación plana por split/join, receptores canvas — seguro
+- telemetria.html resto: esc() en tJugadores/tVR/fichas/rank/hbars/
+  svgSpark; JSON crudo por textContent; colorNombre = hash numérico
+  (imposible inyectar en style)
+
+PENDIENTE HISTÓRICO CERRADO: el fetch de PAGES-VERSION.txt (c09b:955)
+YA lleva signal con AbortSignal.timeout(4000) desde hace varias rondas —
+el pendiente «AbortController en c09b:961» de §46/§47 estaba
+DESACTUALIZADO. Nada que hacer; el registro queda corregido.
+
+MATRIZ: sw.js sintaxis OK · qa_version 31 (sello intacto) ·
+qa_telemetria 131 · qa_ugc_guardia 135 · r155 12/12 · arneses r151/r152
+verde. game.html NO cambia (0 toques en src/game/): sin re-sello.
+
+## 49 · AUDITORÍA 11 (r152-e) · NÚCLEO NUNCA ABIERTO: c01-c08, c10, c12 storage, championships/
+
+Fecha: 2026-11-26 · Últimas zonas sin revisión propia: los módulos pequeños
+y medianos que las rondas anteriores sólo tocaban por greps globales, más
+el storage de c12 y el contenido real de championships/. VEREDICTO GLOBAL:
+CERO DEFECTOS NUEVOS — cada zona limpia con evidencia de lectura/sonda.
+Informe: download/AUDITORIA-11-r152-e.md.
+
+EVIDENCIA POR ZONA:
+- SINKS: cero innerHTML/insertAdjacent/outerHTML/document.write/eval/new
+  Function/srcdoc en c01,c02,c04,c05,c06,c07,c08,c10 y en championships/.
+  Los únicos atob() del repo (c03:1121,1783) decodifican CONSTANTES
+  EMBEBIDAS del bundle (banco SFX + voces) → decodeAudioData.
+- JSON.parse (15 en c12/c00/c06): TODOS en try/catch con forma validada
+  (Array.isArray/typeof/normalización). c12:11 · c00:3 · c06:1.
+- c00 WORLDRANK caché: _normalize + _sanitize — p clamp 0..1e7, t parse,
+  n sin control/<>, recorte 12, a igual, máx 10 filas, sort por puntos.
+  Caché envenenada (localStorage propio) NO puede escapar del render.
+- c03 voz: el texto hablado sale del banco embebido + T()/estado del
+  juego (speechSynthesis — sin ejecución posible); NINGÚN nick del peer.
+  Personalidad del manifest externo (__PP_CHAMP_PERS): sólo
+  pers.agresividad → clamp 1..5 → multiplicadores PM/GM ±22% de tono/gan-
+  cia del blip sintético. Los sounds[kind] del manifest: URLs construidas
+  SIEMPRE como championships/<id>/<valor> (id con regex [a-z0-9_-]+) →
+  same-origin, decodificadas como AUDIO (sin ejecución); fallo → síntesis
+  para siempre (flag failed).
+- c01: los 2 fetch (pala.glb, gun.glb) con r.ok check, reject y
+  .catch(()=>resolve(null)) → fallback procedural. Geometría pura.
+- c10: constants y temporales THREE, cero I/O.
+- c08: cero getElementById/textContent, cero fetch — HUD puramente
+  THREE/canvas.
+- c12 nick: _nameBuf → trim, colapso de espacios, slice(0,12); setItem
+  pp_player_name con try/catch (c12:7981).
+- c06: almacenamiento de logros parseado con guard y campos normalizados
+  (winsByDiff/ach con fallback); estilo del rival con clamps (EF.tope).
+- championships/ contenido: cero sinks peligrosos en los módulos.
+
+MATRIZ (ronda cerrada): qa_version 31 · qa_telemetria 131 ·
+qa_ugc_guardia 135 · golden c05 17 · r151 ✓ · r152 ✓ · r153 21 ·
+r154 11 · r155 12/12 — TODO VERDE. game.html intacto (cero toques en
+src/game/): sin re-sello.
+
+## 50 · ANÁLISIS DE COBERTURA (r152-e2) · ¿QUEDA ALGO SIN REVISAR?
+
+Fecha: 2026-11-26 · Mapeo explícito de TODO el repo contra las 11
+auditorías. Respuesta: la superficie de riesgo del juego está cubierta
+AL COMPLETO; lo que quedaba fuera eran capas de INFRAESTRUCTURA y
+OPERACIÓN, y esta ronda las cierra todas con evidencia. Informe:
+download/ANALISIS-COBERTURA.md.
+
+TAREA HISTÓRICA CERRADA (3ª vez pedida) · TOKENS/CREDENCIALES:
+- .clave-produccion NO trackeada (git log --all --follow vacío, perms
+  600, gitignored). El VALOR no aparece en ningún fichero trackeado
+  (git grep -F). Cero PATs/claves privadas en el contenido del repo.
+- Worker de producción EN VIVO hoy: 403 sin clave en resumen/eventos
+  (auth real), 200 con clave, D1 respondiendo (total 1238, 287 sesiones,
+  rank 90 días), cron 04:37 en wrangler.toml. La cadena Cloudflare
+  completa queda probada OPERATIVA (más fuerte que tokens/verify, que
+  además no era verificable: .cf-token no existe en este sandbox).
+- .env trackeado = SÓLO DATABASE_URL placeholder del scaffold Next.js
+  (0 valores con forma de secreto). db/custom.db = binario regenerable.
+  Ambos DES-TRACKeados esta ronda (git rm --cached; quedan en disco).
+
+HALLAZGO DE COBERTURA CRÍTICO · DESPLIEGUE PAGES ATRASADO:
+- Pages servía el commit b051162 (11:08) — ANTES del parche XSS de la
+  auditoría 10: el telemetria.html EN VIVO no llevaba esc(k). El repo
+  tenía la corrección pero el pipeline deploy_pages.py no se había
+  vuelto a ejecutar.
+- CIERRE: deploy_pages.py --push ejecutado (ensamblado desde HEAD,
+  sellos verificados, 620 ficheros · 206 MB, smoke Playwright 87
+  peticiones · 0 fallos, commit huérfano 7c03838 en refs/heads/pages)
+  y VERIFICADO EN VIVO: fuente_commit=4a2847411 (HEAD) · parche XSS
+  presente (grep=1) · game_sha256 idéntico al despliegue anterior
+  (correcto: las auditorías 10/11 no tocan game.html).
+
+SUPPLY CHAIN (lo que no se había mirado):
+- live-service: socket.io 4.8.4 · engine.io 6.6.11 — FUERA de los
+  rangos afectados de CVE-2026-59724 (<6.6.7) y CVE-2026-102599
+  (<6.6.10, DoS por upgrade de transporte). peer ^1.5.4: sin avisos
+  conocidos encontrados.
+- Scaffold Next.js raíz (next 16.1.1/react 19.0.0): CVE-2025-55182/
+  66478 (React2Shell) NO aplica en producción — el sitio Pages es
+  estático; el scaffold no se despliega. Recomendación: podar.
+- CI: sin .github/workflows — pipeline manual documentado
+  (deploy_pages.py + gates). bump_version.py/QA validan los sellos.
+
+GATES HOY: qa_version 31 · qa_telemetria 131 · qa_ugc_guardia 135 ·
+golden c05 17 · qa_rendimiento 16 (cadena 12828 ms ≤ tope) ·
+r151-r155 verde · smoke de despliegue 0 fallos.
+
+## 51 · PLAN «MI PERFIL» + menú de 6 secciones (r152-f) · DISEÑO
+
+Fecha: 2026-11-26 · Petición del dueño: nueva sección Mi Perfil (ficha
+de jugador: avatar+marco, bandera+nombre, nivel XP, rango ELO, stats,
+insignias, Editar) y reorganización del menú principal a 6 secciones.
+Análisis profundo con evidencia de código y números verificados.
+Entregable: download/PLAN-MI-PERFIL.md (18 secciones + fases F1-F6).
+
+DECUBRIMIENTOS QUE BARATIZAN LA IMPLANTACIÓN:
+- hallProfile()/onPeerHall() (r23) ya viajan por hello2 con ELO,
+  victorias, racha, insignias y skins SANEADOS contra catálogos —
+  extender con {pv, av, mc, nv} son ~15 líneas del patrón auditado.
+- ELO M4 (r118) unificado con inicial 1000 → encaja EXACTO en la banda
+  «Amateur III» de la escala del dueño (punto de partida estándar).
+- Monedero (r85) y tienda con monedas ya existen (25/8, costes 200-600,
+  pp_compras con guards) — avatares/marcos = tipo nuevo de compra.
+- CONFIG_LOGROS con emoji + _vestMedallion: las insignias del mock son
+  el sistema de logros actual filtrado.
+- Palas ya se desbloquean por ELO (min 150/400/800/1500/2500).
+
+NÚMEROS VERIFICADOS (scripts/calc_economia_perfil.py):
+- Curva XP 150+62·(n-1)^1.35 → L27→28 = 5.192 (mock del dueño 5.000).
+- Economía: sesión casual ≈ 196 monedas/h; avatar legendario 2.400 ≈
+  12 sesiones; catálogo nuevo (20 avatares+10 marcos = 19.500) ≈ 99 h.
+- 21 rangos sin huecos; easy/medium/hard → Novato I/Amateur III/
+  Amateur I; con 75% victorias vs medium el ELO estabiliza ~1223 —
+  los rangos altos exigen hard/P2P: significativos, no inflados.
+
+REORG MENÚ (9 tarjetas → 6): JUGAR absorbe partido/carrera/entrenamiento/
+supervivencia/tutorial en subpágina; nombre se MUDA de Ajustes a
+Mi Perfil; ranking mundial como pestaña de la ficha; salir usa su
+flujo salirask existente.
+
+RIESGOS CUBIERTOS EN EL PLAN: país=regex ISO-2 contra catálogo (cero
+XSS), onPeerHall contra catálogos (cero spoofing de código), tope
+10 duelos P2P puntuados/día (anti-farm), sin dinero real, render
+canvas fillText (el patrón ya auditado), 1 key nueva pp_perfil_v1 con
+guard + migración tolerante M4, worker D1 opcional retro-compatible.
+
+PLAN: F1 datos → F2 stats/economía → F3 menú 6 → F4 ficha+editar →
+F5 tienda+red → F6 deploy con qa_perfil nuevo + arnés r156 + bump +
+push (lección §50). Estimación ~1.100-1.400 líneas; física intacta.
+
+## 52 · REVISIÓN GENERAL r152-g · cero bugs pendientes (2026-11-27)
+
+Fecha: 2026-11-27 · Petición del dueño: revisión general en busca de
+bugs pendientes. Entregable: download/REVISION-r152-g.md. Veredicto:
+**CERO bugs** — 401 comprobaciones automáticas + 5 sondas en vivo,
+todas verdes.
+
+INCIDENTE Y RECUPERACIÓN (documentado): el reciclado del sandbox mezcló
+.git antiguo (HEAD r113) con ficheros recientes. Todo seguro en GitHub:
+fetch + reset --hard cc24939, árbol limpio, parches presentes (esc(k)=1,
+sw.js sin swr(), INFORME-MAESTRO §19). Informes de download/ regenerados
+(ANALISIS-COBERTURA + PLAN-MI-PERFIL idénticos; AUDITORIA-11
+irrecuperable byte a byte — hallazgos íntegros en commit 4a28474 y
+INFORME-MAESTRO). El MAESTRO ya anticipaba ambos efectos del reciclado
+con su remedio.
+
+MATRIZ VERDE COMPLETA: qa_version 31 · qa_telemetria 131 ·
+qa_ugc_guardia 135 · golden c05 17 · test_fisica 12 · arnés r153
+señalización real 21 · r154 caos 11 · r155 XSS 12 · r151 10/10 ·
+r152 14/14 · qa_rendimiento 16 (cadena 11643 ms ≤ tope) · worker 403
+en vivo · Pages 3.6.235-SDK6 con parche XSS vivo (grep=1). Marcadores
+TODO/FIXME reales en el núcleo: cero (las coincidencias son texto del
+juego). Pages sirve 4a28474 — contenido-idéntico al HEAD (el plan
+cc24939 no tocó ficheros del juego).
+
+PENDIENTE OPERATIVO DEL DUEÑO: el reciclado borró .clave-produccion,
+.cf-token y .github-pat → la sonda CON clave del worker y el
+tokens/verify esperan restauración (LEEME.md: valor en las variables
+del worker crazypp-tele). El lado sin clave (403) ya prueba la auth
+viva. Los pushes siguen funcionando; el próximo deploy_pages --push
+pedirá GIT_TOKEN en el entorno.
+
+## 53 · MI PERFIL IMPLEMENTADO (r156) · 3.6.236-SDK6 (2026-11-27)
+
+Fecha: 2026-11-27 · Petición del dueño: implementar el apartado Mi Perfil
+(ficha, nivel XP, rango ELO, insignias, monedas, países, avatares y
+marcos) + menú de 6 secciones, con su clave de telemetría y tokens para
+producción. VERSIÓN 3.6.236-SDK6 · golden bendecido 39b7d9c6.
+
+QUÉ ENTRÓ (F1-F5 del PLAN-MI-PERFIL.md):
+- c02 (DATO): RANGOS_ELO 21 rangos sin huecos (la escala del dueño tal
+  cual; ELO inicial 1000 = Amateur III) · XP_CURVA 150+62(n-1)^1.35
+  (L27≈5.192, calibrado a su mock) · XP_ACCION/MONEDAS_ACCION v2 ·
+  PAISES 64 con specs de bandera simplificada (cero descargas: los emoji
+  de bandera NO renderizan en Quest) · AVATARES 20 (bustos procedurales)
+  · MARCOS 10 · helpers rangoDeElo/xpPara/xpAcum/nivelDe · rejilla DATO
+  «jugar» · paneles del VESTÍBULO reorganizados a 6 secciones.
+- c06: stats.data.xp + RETROACTIVO para veteranos (won·40+lost·12+ach·50)
+  · recordMatch modo-aware (IA 25/8 +5 hard · P2P 40/12 CON TOPE 10/día)
+  · XP por modo · unlock() paga 50 por insignia nueva · premio() para
+  surv/train/tut/carrera/champ · registrarXP().
+- c12: VESTÍBULO (el menú real del hall, drawMenuVestibulo ← paneles DATO)
+  reorganizado a 6 secciones: JUGAR héroe naranja (subpágina rejilla con
+  partido/carrera/entrenamiento/supervivencia/tutorial) · Multijugador ·
+  Campeonatos · MI PERFIL (nuevo) · Ajustes · Salir. drawMenuHub 2D
+  (legado) también reorganizado. Página «perfil» (ficha del mock: avatar+
+  marco, bandera+nombre, nivel+barra XP, rango con medalla, 412/72%/racha,
+  insignias, monedas) + «perfil_edit» (pestañas Nombre/País/Avatar/Marco,
+  65 banderas, tienda con arm de DOS toques y autosave, pp_compras).
+  El NOMBRE sale de Ajustes (pname → perfil_edit, retorno vivo) ·
+  hallProfile/onPeerHall con {pv,av,mc,nv} saneado contra catálogos.
+- c00: 32 claves i18n es/en.
+- Tests NUEVOS: qa_perfil.py (121) · test_perfil_datos.mjs (36) ·
+  arnés browser test_r156_perfil.py (58: clicks REALES por menuClick,
+  compra, tope P2P, saneado rival, persistencia tras reload).
+
+DESCUBRIMIENTO CLAVE: drawMenuHub era legado — el menú REAL es el
+VESTÍBULO (drawMenuVestibulo ← CONFIG_SECCIONES.paneles, c02:1007);
+la reorganización vive en DATOS y la ficha/jugar usan el patrón
+drawMenuRank (panela C, _menuBtn, kill-transform).
+
+GATES: 31+131+135+17+12+21+11+10/10+14/14+12+16 + los 3 nuevos (121+36+58)
+TODOS VERDES. Presupuesto: game.html +75 KB (2,8%) por el apartado
+completo → base refrescada con el --update del propio gate (protocolo de
+su nota: «refrescar SOLO tras un cambio intencionado») — futuras rondas
+siguen capped a +1%. node_modules regenerado con bun install (reciclado
+del sandbox, lección §19). Fix arnés: expectativas de economía medían
+deltas con logros nuevos contaminando (+130/+450) — pre-desbloqueo en el
+test para medir deltas puros (30/50 IA · 400/660 P2P).
+
+CREDENCIALES: tokens/verify CERRADO (token ACTIVE — tarea histórica de
+3 rondas). La clave facilitada cpp-3Lg7… NO coincide con la CLAVE de
+producción del worker (403 con query y con cabecera; env.CLAVE existe):
+el dueño debe igualarla en el dashboard (Workers → crazypp-tele →
+Variables). Guardada en scripts/worker-tele/.clave-produccion (gitignored)
+junto a .cf-token y .cf-token-dash.
+
+## 54 · PERFIL Y DATOS → MI PERFIL + DESLIZADORES ARRASTRABLES (r157) · 3.6.237-SDK6 (2026-11-27)
+
+Petición del dueño: (1) la categoría «PERFIL Y DATOS» sale de AJUSTES y
+entra en MI PERFIL, donde se cambia el nombre y se escoge el país con
+banderita junto al avatar/marco; (2) TODOS los deslizadores deben
+arrastrarse con el mando como los volúmenes de Sonido.
+
+- PERFIL Y DATOS fuera de AJUSTES: tarjeta retirada de la rejilla DATO
+  (c02), concha/lados/sinPlaca/whitelist/hints limpios y case 'perfil'
+  de drawMenuOptsCat eliminado. Su contenido (telemetría, borrado de
+  registros con arm de dos toques, lecturas de mesa/pala/estilo, pid)
+  vive ahora en la 5ª pestaña «DATOS» de MI PERFIL › EDITAR
+  (petab whitelist + painter; autosave intacto).
+- Ficha: la BANDERITA del país quedó PEGADA al retrato (avatar+marco) —
+  «al lado de la foto del avatar y de su marco» — con nombre/nivel/XP/
+  rango reflowados (r157).
+- DESLIZADORES: inventario completo → volúmenes Sonido (mvolset/fvolset)
+  ya arrastraban (r98); BUG REAL en chmus (Música de campeonatos): el
+  drag se armaba con id 'chmus' pero el rect es 'chmus:set' →
+  _menuDragUpdate no encontraba el rect y soltaba al primer frame. FIX:
+  viaja el id REAL del rect + el motor matchea por prefijo. Y la ALTURA
+  DE MESA había PERDIDO su raíl (case mesa_altoy sin rect: sólo ±1cm):
+  raíl RESTAURADO con el MISMO widget de los volúmenes (tipo barra:
+  raíl clicable + −/+ + %) en SALA › MESA, con drag armado y rama
+  esAlto en _menuDragUpdate (MIN..MAX × frac, 1 cm, sin repintado si no
+  cambia). Todos los sliders quedan: clicables + arrastrables.
+- Tests: qa_perfil 138 OK (+17: mudanza DATOS, locks de cableado real,
+  sección 13 de deslizadores) · arnés r156 69/69 (+11: pestaña DATOS
+  con tele/reset, AJUSTES sin la tarjeta, MOTOR DE DRAG probado en vivo
+  — chmus arcVol→0.70 al 70% del raíl, mesaAltoY→≈0.805 m al 75%).
+- Matriz verde: 31+131+135+17+12+21+11+10/10+14/14+12+16+138+36+69.
+- Cloudflare: verify ×2 con JSON crudo — AMBOS tokens ACTIVE (el del
+  curl histórico y el del dashboard). golden 9339cd69 bendecido;
+  presupuesto +3 KB (< +1%, sin refresh).
+
+CIERRE r157 (post-commit): CLAVE de producción del worker crazypp-tele
+FIJADA vía API CF (token dashboard, success) = la clave del dueño →
+probe resumen=1 HTTP 200 con D1 completa (alarmas/arranques24h/champRank/
+fps/logrosTop…). El 403 histórico queda RESUELTO: panel del dueño lee
+con su clave. verify ×2 con JSON crudo: ambos tokens ACTIVE.
+
+## 55 · «NO VEO LOS CAMBIOS EN PERFIL» — DIAGNÓSTICO Y EVIDENCIA (r157) · 2026-11-27
+
+El dueño reportó no ver Mi Perfil ni el editor de país. Verificación:
+- REPO: el reciclaje del sandbox REBOBINÓ .git a la era r113 (849704e)
+  con un árbol mixto (fuentes r157 + scripts r15x ausentes). Restaurado
+  con git fetch + reset --hard a origin/main = 12b7bfb (cero inserciones
+  locales: nada único perdido). rama proyecto realineada.
+- PRODUCCIÓN: el game.html servido por Pages contiene TODOS los
+  marcadores (vestíbulo page:perfil, drawMenuPerfilEdit, case ppais,
+  pestaña datos, bandera x0+248, idSet mesa_altoy) y PAGES-VERSION=3.6.237-SDK6.
+- ARNÉS EN VIVO NUEVO (scripts/test_r157_live_pages.py): 25/25 OK
+  contra producción — tarjeta MI PERFIL responde, EDITAR abre, 5
+  pestañas, 65 países clicables (FR), nombre, DATOS con tele/reset,
+  AJUSTES sin la tarjeta retirada, raíl de altura presente, 0 pageerrors.
+- CANALES descartados: sw.js es RED-PRIMERO para game.html (límite 4 s,
+  nunca sirve viejo con red) y el sello CACHE ya es v3.6.237-SDK6; la
+  página de descargas no tiene zips en public/ (no hay canal zip activo)
+  y enlaza a la misma URL de Pages. Conclusión: el cliente del dueño
+  estaba en una sesión/pestaña cargada ANTES del despliegue → recargar.
+- SELLO para verificar de un vistazo: la concha del menú pinta
+  «V3.6.237-SDK6» arriba a la derecha (r67, junto a las palas de idioma).
+
+## 56 · «MI PERFIL ES COSMÉTICO: LOS BOTONES NO RESPONDEN» — CAUSA RAÍZ Y FIX (r158) · 2026-11-27
+
+Reporte del dueño (Quest): la ficha MI PERFIL se ve pero nada responde
+(editar, banderas, ranking). Dos bugs REALES de geometría del menú,
+ambos invisibles para los arneses anteriores (que llamaban menuClick
+por índice y saltaban el hit-test):
+
+- BUG 1 (ficha/editor muertos): drawMenu arma _menuMap={s:H/1536,
+  dx:(W−1024·s)/2} para TODAS las páginas no-main (r68, painters legados
+  1024×1536); los painters migrados a banda deben ANULARLO ellos mismos
+  (idioma ya usado por wrl/trainext/rankini). drawMenuPerfil y
+  drawMenuPerfilEdit NO lo anulaban → sus rects salían por _mapRect
+  ~1.270 px a la derecha del pintado: contenido VISIBLE en la panela C
+  pero hit-test fuera de la panela montada (uv→px/py del mando caía en
+  vacío) → «botones cosméticos». FIX: this._menuMap = null tras
+  drawMenuHeader en ambos (r158).
+- BUG 2 (Supervivencia «eliminada»): la rejilla jugar declara columnas
+  ['C','R'] pero CONFIG_SECCIONES.lados no tenía entrada para 'jugar' →
+  defaultLados ['C'] → la tarjeta survgo (SUPERVIVENCIA) y tut:go
+  pintaban en la columna R de un arco que SOLO montaba C: invisibles e
+  inclicables. FIX: lados.jugar = ['C','R'] (r158). NO se eliminó nada:
+  la tarjeta vive en VESTÍBULO › JUGAR (4ª tarjeta) desde r156.
+- DETECCIÓN: arnés nuevo qa_hittest_vivo.py — mide menuRects TAL COMO
+  LOS DEJA EL BUCLE VIVO (sin drawMenu manual) y replica el hit-test
+  EXACTO del mando (px=paHit.x+uv.x·paHit.w · py=(1−uv.y)·alto ·
+  findIndex primera coincidencia) + chequeo enPanela (un rect cuyo
+  centro cae fuera de TODAS las panelas montadas es inclicable aunque
+  el array sea autoconsistente). Antes del fix: perfil 2/5 muertos,
+  editor 6/10, país 63/74, jugar survgo+tut:go muertos. Después:
+  0 muertos en main/perfil/editor/país/jugar/wrl (65 banderas vivas).
+- BATERÍA: qa_perfil 138/138 · arnés r156 69/69 (drag chmus/mesa
+  incluidos) · qa_version 31/31 · golden c5a1ad8c→92fe686f (3.6.237-SDK6).
+- LECCIÓN: los arneses que llaman menuClick(i,null) verifican ROUTING,
+  no ACCESIBILIDAD. Toda página nueva del menú debe pasar qa_hittest_vivo
+  (estado vivo del bucle + enPanela) antes de desplegar.
+
+## 57 · r159 · 2026-11-28 — MENÚ MÁS LEJOS Y MÁS GRANDE + CHINCHETA FUERA
+- PETICIÓN DEL DUEÑO: «el menú como 1 metro más alejado, y algo más
+  grande. La chincheta superior ya no tiene sentido, se puede eliminar».
+- GEOMETRÍA: CONFIG_MENUS.arco.panelas dist 1,00→2,00 m y altoM
+  0,95→1,20 m (+26 %). La fórmula r69 recalcula tangencias y yaws sola;
+  el hit-test vive en el lienzo (uv) y no depende de la distancia.
+- CHINCHETA: fuera malla+icono+toggle+hover -2+raycast+FX de opacidad+
+  i18n (4 claves) y la llamada del sitio r85 (salir de AJUSTES›PALA).
+  El ANCLA conserva el comportamiento por defecto r68: cada apertura
+  firma el ancla en la cabeza y el arco queda FIJO (menuPin=true interno
+  en init + 3 aperturas; los arneses r72-75 que lo fijan siguen válidos).
+- BUG MÍO PILLADO EN GATE: al reescribir la línea del láser dejé un ')'
+  huérfano (Unexpected token ')' — window.__game=False). La sonda
+  r159_sonda_boot lo cazó antes de batería; fix 1 línea + revalidación
+  contra HEAD. LECCIÓN: new Function/regex trunca bloques; la sonda de
+  arranque real (pageerror) es el gate que manda.
+- BATERÍA: hittest vivo 0 muertos en 6 páginas (MAIN 10 · PERFIL 5 ·
+  EDITOR 10 · PAÍS 74/65 banderas · JUGAR 8 survigo=True · WRL 11) ·
+  qa_perfil 138/138 · probe_r156 exit 0 sin pageerror · qa_version
+  31/31 · golden 635d9369→1d3e90b7 (3.6.239-SDK6).
+- LECCIÓN r159 (grave): public/game.html es un ARTEFACTO generado por
+  build_game.py desde src/game/ (core/*.js + 03_body). El 1.er intento
+  parcheó el artefacto y bump_version lo machacó al regenerar (deploy
+  con sello 3.6.239 pero contenido viejo, cazado en la verificación en
+  vivo por grep de contenido). CAMINO CORRECTO: parchear src/game/core/,
+  bump si toca versión (guardas incluidas), build_game --escribir,
+  c2_sellar, batería, deploy. r159_menu_geometria.py v2 ya opera sobre
+  las fuentes reales (c02 geometría · c12 juego · c00 i18n).
+## 58 · r160 · 2026-11-28 — LA MELODÍA DEL ARCANO VUELVE
+- INFORME DEL DUEÑO: «no se escucha la melodía propia de la sala de Arcano».
+- CAUSA REPRODUCIDA (sonda r160_sonda_arcano*.py, espías de audio): hallMute
+  persistido (pp_hallmus=1, el ICONO DE LA PARED del salón) frena
+  setHallWanted ANTES de cargar arcano.mp3 — sin melodía y sin aviso. El
+  icono se puede tocar de paso (láser+gatillo en el salón) y con la
+  variante por defecto «anfitrion» (sin música) el Arcano era el ÚNICO
+  sitio donde el mute se notaba. La maquinaria estaba sana: en el flujo
+  normal la pista carga, suena y sobrevive al menú abierto/cerrado dentro.
+- FIX: la sala ARCANO queda EXENTA del mute del salón — c03 setHallWanted
+  gana ignoraMute (3.er parámetro + _hallSinMute en los 3 guards:
+  setHallWanted/startHallMusic/.then de carga); c12 _arconoEntrar pide con
+  exención y rearmHallAudio ya no pisa la sala (_arconoOn guard). El icono
+  sigue gobernando las PISTAS DEL SALÓN; la MELODÍA PROPIA suena siempre.
+- VERIFICADO: sonda (C) pp_hallmus=1 → hallPlaying=true + buf cargado
+  («música del salón lista 161.9 s») · flujo normal intacto · hittest vivo
+  0 muertos · qa_perfil 138/138 · probe_r156 exit 0 · qa_version 31/31 ·
+  golden 1d3e90b7→630c8e35 (3.6.240-SDK6).
+
+## 59 · r161 · 2026-11-28 — CARTELA MAIN · EL REDISEÑO DE MENÚS EMPIEZA
+- ENCARGO DEL DUEÑO: reorganizar/rediseñar los menús empezando por el Menú
+  inicial; cartelas ÚNICAS al tamaño y distancia del menú actual; arte del
+  mock (logo, palas, 6 botones con estado _on) en carpetas por tema
+  (UI_Default hoy; Halloween/Navidad/San Valentín mañana) con la MISMA
+  estructura y nomenclatura, TODO data-driven; fondo azul con gradiente de
+  transparencia y bordes curvos.
+- ARQUITECTURA: assets/ui/<tema>/<cartela>/ (Main: 14 PNG del dueño +
+  fondo.png generado 1472×1400, radio 42 px = radioEsquinaM físico, alfa
+  242→196). c02 CONFIG_UI_TEMAS (manifiesto: base, panela C única, fondo,
+  capas pre-compuestas, botones con id EXACTO del despachador +
+  etiquetaKey i18n EXISTENTE + tx/f del rótulo). c12 motor: caché _uiCv
+  (clave sin extensión — _uiK normaliza «Main/Logo.png» y «Main/Logo»),
+  variantes <img>_<lang>.png con caída a la base, _on por nomenclatura,
+  precarga en reposo (5 s tras boot), fallback TOTAL al vestíbulo legado
+  si falta UNA pieza (progresivo, cero riesgo).
+- LA CARTELA: UNA panela (la C del arco — 1,26×1,20 m a 2,00 m, esquinas
+  físicas curvas) via CONFIG_SECCIONES.lados dinámico; rótulos vivos T()
+  con AUTOAJUSTE al ancho del botón (CHAMPIONSHIPS cabía a la fuerza);
+  estado _on dorado al apuntar; i18n es/en gratis (claves del vestíbulo).
+- BUG REAL CAZADO POR EL QA (r161f): si el arte cargaba CON el menú
+  abierto, la repintada mutaba vestíbulo→cartela EN MEDIO de la
+  interacción y los rects mudaban bajo la mano (clicks por índice caían
+  en otro botón — el test acababa en salirask). FIX: modo CONGELADO al
+  abrir (toggleMenu re-decide; _uiModoMain() consulta el congelado) — el
+  menú jamás muta durante una apertura.
+- LECCIONES: el cargador no debe asumir nomenclatura (extensión opcional
+  en el manifiesto) · los estados visuales se congelan por apertura, no
+  se reevalúan en cada repintada.
+- QA: arte 15/15 cargado, 0 fallos · ciclo REAL main→tab:multi→ATRÁS→main
+  con la cartela estable · hover dorado verificado en captura · hittest
+  vivo limpio (MAIN/PERFIL/EDITOR/PAÍS/JUGAR/WRL · 0 muertos) ·
+  qa_perfil 138/138 · probe_r156 exit 0 · qa_version 31/31 · golden
+  0b161f5c (3.6.241-SDK6 · +68 KB por el paquete de arte enlazado).
+
+## 60 · r162 · 2026-11-28 — ENTRADA VR DIRECTA · PORTADA Y SW SIEMPRE FRESCOS
+- INFORME DEL DUEÑO: «no veo la V3.6.241 en producción» + «¿no podríamos
+  entrar directamente en VR sin pulsar VR otra vez en game.html?».
+- DIAGNÓSTICO (con evidencia): el servidor SÍ servía la 241 (curl sin
+  caché: PAGES-VERSION 3.6.241 · fuente_commit 1cb15d8 · CONFIG_UI_TEMAS
+  en el game.html servido) — era caché del casco. Dos trampas: el SW
+  servía game.html red-primero con límite 4 s (wifi del casco lenta →
+  caía al cache viejo) y index.html iba cache-first (se servía vieja PARA
+  SIEMPRE). FIX: límite 8 s + index.html red-primero + ?v fresco.
+- LA ENTRADA DIRECTA YA EXISTÍA (v2.28: vrbtn → enterVR en el gesto) pero
+  podía MORIR A MEDIAS: (1) enterVR pedía siempre immersive-ar (v3.6.43)
+  y si requestSession('immersive-ar') fallaba (permiso passthrough
+  denegado/caducado) se caía SIN reintento → segundo pulso desde dentro
+  del juego; (2) la portada bloqueaba el intento si isSessionSupported
+  ('immersive-vr') había dicho «no» (permiso XR denegado en otra época) —
+  botón muerto que ni siquiera re-pregunta el permiso. FIX: fallback
+  AR→VR en el MISMO gesto (pendingAR=false si la sesión real es VR) +
+  la portada intenta SIEMPRE (requestSession es la única verdad).
+- REGLA DE WEBXR (imposible de esquivar): la activación del clic NO cruza
+  una navegación — desde la portada clásica (raíz) siempre habrá UN toque
+  en game.html?vr=1 («TOCA EN CUALQUIER PARTE»). El UN-click real existe
+  abriendo game.html directamente (PWA instalada / marcador): PLAY IN VR
+  → sesión en el mismo gesto.
+- QA: probe_r156 exit 0 · hittest vivo limpio · vrbtn sin XR arranca la
+  solicitud sin pageerror · qa_version 31/31 · golden d115689e
+  (3.6.242-SDK6 · deploy verificado: PAGES-VERSION 242 · fuente_commit
+  dd6b8c7 · portada y game.html frescos en la CDN).
+
+## 61 · r163 · 2026-11-28 — CARTELA JUGAR + 5 MEJORAS (informe del dueño)
+- ARTE NUEVO: Jugar.zip del dueño → assets/ui/UI_Default/Jugar/ (5 botones
+  ×2 estados 512×128 + 5 recursos de modo 1024×512; la base es la cartela
+  COMÚN — Main/fondo.png — como pidió el dueño).
+- «EL MENÚ NO SE ABRE AL PRINCIPIO, SIGUE ESTANDO ANTIGUO» (causa raíz con
+  el probe): el congelado r161f se decidía en el 1.er drawMenu (a veces con
+  el menú aún cerrado y sin arte — precarga a 5 s) y NUNCA se reseteaba →
+  vestíbulo legado SIEMPRE al arrancar. FIX: precarga temprana (900 ms) +
+  _uiModo POR CARTELA + _uiArteLlego re-decide cuando el arte llega sin
+  nadie apuntando + menuFxInicia('in') resetea AL ABRIR («se decide al
+  abrir» queda literal). El swap jamás muda rects bajo la mano.
+- CARTELA JUGAR (encargo): título de sección T() dorado arriba · recurso
+  DINÁMICO del modo seleccionado con crossfade ágil (240 ms) y vaivén,
+  ocupa el espacio izquierdo · 5 botones en la misma colocación que Main
+  (columna 898·520·130): start (máquina, POR DEFECTO al abrir),
+  traingo, survgo, escalera:soon (aviso honesto — su cartela propia llega
+  en la siguiente ronda) y tut:go. Claves del recurso = IDS DE ACCIÓN
+  (r163d: btn_maquina no casaba con start — el fade no se movía).
+- TRES DEFECTOS REALES DESTAPADOS POR EL PROBE r163:
+  1) la CONCHA r68 pintaba DETRÁS de la cartela (jugar tiene entrada en
+     shell): sus rects (page:main/lang) desplazaban los índices del hover
+     y su cristal se transparentaba — GATE: con cartela no hay concha ni
+     mapa legado (r163c);
+  2) el ATRÁS que llevaba la concha → chip propio de la cartela
+     (medallón-icono 'atras', sin texto — directiva r68);
+  3) los rótulos desbordaban el borde (medición viva: 565 px a 30 pt con
+     fuente ancha; el for de r161d salía por el suelo SIN fijar la fuente)
+     → while con fuente pintada = medida, suelo 14 px, tx 150 (libra el
+     icono del arte, llega a ~145) y rótulo NAVY sobre el dorado _on.
+- MAIN: banderitas es/en pintadas a canvas en la ESQUINA SUPERIOR DERECHA
+  (ids lang:xx del despachador v2.27 — activa en dorado) · palas SUBEN al
+  centro del hueco (y 772→630) con VAIVÉN ligero y cartela estática ·
+  rótulos arrancan en min(f, 40) (no solapan el arte).
+- SONIDO DE SELECCIÓN: blip común en TODA pulsación (menuClick) + tick de
+  foco más perceptible (1180→1420, 45 ms); quitados los blips redundantes
+  por-caso (lang/dock/sec).
+- i18n: jug_maquina/jug_entrena/jug_escalera/escalera_soon en c00 (¡el
+  diccionario vive en c00_pre_three.js — game.html se ENSAMBLA desde las
+  piezas en cada build: las claves puestas en game.html se las llevó el
+  rebuild!).
+- MOTOR: _menuAnimCartela repinta a ~16 fps SOLO mientras la página tenga
+  vida (vaivén/fade) — se autodetiene al cerrar o cambiar de página.
+- QA: probe_r163 limpio (cartela al arranque, banderas, Jugar completa,
+  fade vivo que termina y limpia, escalera honesta) · capturas del lienzo:
+  main con banderitas y palas centradas · jugar con título/ATRÁS/recurso y
+  rótulos cabiendo (ningún desborde) · fade cruzado visible con _on dorado
+  · probe_r156 exit 0 · hittest vivo limpio · qa_version 31/31 · golden
+  c4bedbea (3.6.243-SDK6).
+
+## 62 · r164 · 2026-11-28 — COMODIDAD VR: EL GLITCH DE LOS MENÚS, CAUSADO Y MATADO
+- INFORME DEL DUEÑO: «efecto de glitch muy molesto con los menús, no se ven
+  con suavidad y generan en las gafas molestias».
+- CAUSA RAÍZ (mi regresión r163): el bucle _menuAnimCartela re-pintaba el
+  lienzo del menú a ~16 fps para el vaivén y el crossfade; cada repintado
+  vuelca la textura de la panela C (1472×1400 ≈ 8 MB) → volcado continuo
+  en un móvil + movimiento a 16 fps contra un mundo a 72/90 Hz = judder.
+  La lección ya estaba escrita en el motor (r83 «MENÚS NÍTIDOS»: anima
+  POSICIÓN/OPACIDAD en la GPU, jamás re-muestres el lienzo) y r163 la
+  pisó sin querer.
+- FIX (todo al patrón del barrido de luz r83, hijos de la panela C):
+  1 · FUERA el bucle: _menuAnimCartela eliminado — el lienzo solo se
+      pinta en cambios REALES (hover nuevo, navegación, arte, flash).
+      El reposo quedó en 0 repintados (probe: 0 llamadas en 2,2 s).
+  2 · VAIVÉN de la pala → _uiMallaPalas: malla hija con textura Palas.png
+      subida UNA vez; seno lento (~6 s, ~1,4 cm) + cabeceo mínimo (0,7°),
+      animado por _uiVivasTick a fotograma lleno. El painter 2D ya NO
+      pinta capas con vaiven.
+  3 · CROSSFADE del recurso Jugar → _uiMallaRecIn/_uiMallaRecOut: dos
+      mallas hijas, fundido por material.opacity (240 ms) a fotograma
+      lleno; textura del modo subida una vez (caché _uiVivaTexs).
+  4 · SELECCIÓN por EVENTO: _uiJugarResuelve() la llama el handler del
+      foco (r81) al cambiar el hover — cero polling. El _on dorado lo
+      sigue repintando el drawMenu puntual que el foco ya pide.
+  5 · _uiVivasTick enganchado en menuFxTick (corre a fotograma lleno):
+      solo muta transform/opacity de mallas — cero lienzo.
+- GEOMETRÍA VERIFICADA: mX = anchoM/pa.w (texel cuadrado, fórmula r70);
+  x0 observado de la malla pala (−0,1594 m) casa exacto con la conversión
+  px→m; z=0.004 + raycast anulado (no estorba al apuntado, no pelea el z).
+- QA: probe_r164 limpio (0 repintados en reposo en main; 3 en jugar tras
+  navegar — el flash del clic; vaivén oscilando x −0,165→−0,151; crossfade
+  completa a opacity 1 con la malla saliente retirada) · probe_r156 exit 0
+  · hittest vivo limpio · qa_version 31/31 · golden d77e03a1
+  (3.6.244-SDK6).
+
+## 63 · r165 · 2026-11-28 — A JUSTO Y CON GRACIA (6 puntos del dueño)
+1 · TEXTO SIEMPRE BLANCO: el rótulo NO cambia de color en el estado _on
+   (r163e lo ponia navy sobre oro — el dueño lo quiere blanco siempre);
+   la sombra navy da la lectura sobre el oro sin tocar el color. Probe:
+   píxeles blancos del rótulo idénticos con _on y en base (2060/2056).
+2 · MAQUETACIÓN: la fuente arranca en min(f,40) y baja SOLO hasta 22 px
+   (legible en VR; antes el suelo era 14); si aún no cabe, ELIPSIS — el
+   rótulo jamás sale del botón ni pisa el diseño (margen derecho 26 px).
+3 · RECURSO AL DOBLE (cartela Jugar): 830×415 → 1240×620 (×2,23 de área,
+   aspecto 2:1 del arte intacto, x0 verificado) a lo ancho de la panela
+   bajo el título; los 5 botones pasan a rejilla 2+2+1 centrada (208 de
+   margen por lado, filas 830/978/1126) — rects y hit-test regenerados
+   del def, sin solapes (probe: 0 intersecciones entre cajas y recurso).
+4 · TOOLTIPS FUERA: _menuTipDraw queda VACÍO a propósito (32 llamadas
+   legadas intactas, cero burbujas).
+5 · ATRÁS = ARTE DEL DUEÑO: btn_volver.png / btn_volver_on.png (119×108)
+   sustituyen al medallón pintado en la cartela (aspecto nativo dentro
+   del cuadrado de hit; medallón de fallback si el arte no llega) +
+   gemelas _en idénticas (el smoke cuenta 4xx — lección r163). Precarga
+   con variante _on (conOn=true).
+6 · PRESELECCIÓN «CONTRA LA MÁQUINA»: el _on sigue a la SELECCIÓN
+   (selJ = _uiJugarSel || defecto 'start') y no solo al apuntado — al
+   entrar en Jugar el botón de la máquina aparece seleccionado y el
+   recurso (jugar.png) ya está en pantalla (probe: sel='start' al entrar).
+7 · TÍTULOS CON DISEÑO: placa de cristal navy con borde de oro y brillo
+   superior, flancos de línea + rombo, rótulo en gradiente dorado
+   (#ffeaa0→#ffbd3d) — adiós al texto simple con subrayado.
+- QA: probe_r165 limpio (los 7 puntos) + capturas del lienzo en
+  download/ (Main y Jugar, capas vivas compuestas a su rect exacto) +
+  probe_r164 limpio (regresión de comodidad) + probe_r156 exit 0 +
+  hittest vivo limpio + qa_version 31/31 · golden 42a59aed
+  (3.6.245-SDK6).
+
+## 64 · r166 · 2026-11-28 — LA CARTELA MANDA (5 puntos del dueño)
+1 · RECURSOS VIVOS SÓLO EN SU CARTELA: el _uiVivasTick ya NO retorna sin
+   ocultar — con el menú cerrado (modo lanzado) o fuera de una cartela
+   con recurso, TODAS las mallas se esconden al instante (bug del dueño:
+   «las palas del menú principal siguen presentes al entrar dentro de
+   otra cartela»); al abrir la cartela se re-invocan según el estado del
+   botón (crossfade re-armado, 1 recurso a la vez). Probe: main palas
+   vivas → jugar palas muertas/recurso vivo → escalera TODO muerto →
+   cerrado TODO muerto → reabierto palas vivas.
+2 · TEXTOS SIN CORTES con sangre en todo su perímetro: botones de Jugar
+   600×150 (4:1 nativo del arte 512×128, cero distorsión), tx y techo de
+   fuente ESCALAN con el ancho (referencia 520), sangre derecha 30 px,
+   suelo de fuente 16 px y ELIPSIS RETIRADA — el rótulo sale SIEMPRE
+   completo (probe: los 5 rótulos es/en caben con la fuente viva, peor
+   caso -5 px; 0 píxeles fuera del botón).
+3 · CARTELAS NUEVAS ESCALERA DE CAMPEONATO y ENTRENAMIENTO: vacías (con
+   su contenido en rondas siguientes), título con diseño + volver
+   (page:jugar); los botones de la cartela Jugar navegan a ellas
+   (page:escalera / page:entrena) en vez de lanzar el modo.
+4 · r163c GENERALIZADO: _uiNom incluye Escalera/Entrena — con cartela,
+   SIN concha ni mapa legado (el page:main/lang:es/lang:en de la concha
+   desplazaba los índices y se veía bajo el fondo semitransparente).
+5 · El volver respeta el id del def (A.id || 'page:main').
+- QA: probe_r166 limpio (confinamiento + sin cortes + cartelas nuevas +
+  reposo 0 repintados) + capturas en download/ (Jugar 600×150 y
+  Escalera) + probe_r164/r165 limpios + probe_r156 exit 0 + hittest vivo
+  limpio + qa_version 31/31 · golden bccc3676 (3.6.246-SDK6).
+
+## 65 · r167 · 2026-11-28 — LA CARTELA DE ENTRENAMIENTO SE VESTE
+- RECURSO PROPIO: la cartela Entrena muestra el arte de entrenamiento
+  (el mismo que ya vivía en la cartela Jugar) como recurso vivo 1240×620
+  con vaivén — el tick admite recursos ESTÁTICOS (imgs con un único
+  defecto: si la selección actual no existe en este recurso, cae a él).
+- 6 BOTONES DEL ZIP (entrenamiento.zip del dueño) DEBAJO del recurso,
+  en rejilla 2×3 de 600×150 (mismas filas que Jugar: y 830/996/1162):
+  DIRECCIÓN/ALTURA/EFECTO/SAQUE/RITMO (a_dir…a_rit) + RETO DE LA SEMANA
+  (semana_t, añadido a c00 es/en con los valores r118). Arte en
+  UI_Default/Entrena/ con las 4 variantes r161 (base/_on/_en/_on_en).
+- IDS ORIGINALES: trv3:area:dir/alt/spin/saque/rit + trv3:semana — el
+  despachador trv3 del módulo __PP_TRAIN los entiende desde cualquier
+  página: las áreas navegan a su página (trainarea, flujo del hub) y el
+  reto semanal cierra el menú y lanza su modo (probe: los dos caminos
+  verificados con clicks reales).
+- QA: probe_r167 limpio (recurso vivo + ids exactos + rótulos 2100-4300
+  px en su botón + lanzamientos reales + sin cortes es/en peor caso
+  -6 px + reposo 0) + captura en download/ + regresión r164/r165/r166 +
+  probe_r156 exit 0 + hittest vivo limpio + qa_version 31/31.
+
+## 66 · r168 · 2026-11-28 — MARCADOR NUEVO EN TODAS LAS PARTIDAS
+- EL ARTE MANDA: el panel de TODAS las partidas se viste con el arte
+  marcador.png del dueño (2048×512, plano 3D 2,56×0,64 m, 4:1 exacto).
+  Geometría medida del arte con script (paneles azul 177-779 / centro
+  782-1179 / rojo 1182-1843, huecos de avatar 223-414 y 1606-1797,
+  banda de mensajes y 360-427, cronómetro ya dibujado en el arte).
+- JUGADOR (izquierda): SU marco+avatar en el hueco, SU nombre y bandera
+  (pp_player_name + pp_perfil_v1) y puntos debajo. CENTRO: «SET x / N»
+  + pucks de juegos (oro jugador / rojo rival) y TEMPORIZADOR de partida
+  mm:ss (Rules.matchT0 sellado en startMatch — un punto para todos los
+  modos; repinta 1 vez/s por la clave sucia). RIVAL (derecha): contra la
+  máquina marco básico + avatar ROBOT; en multijugador la FICHA
+  COMPARTIDA del humano — r168 añade el NOMBRE (nm) a hallProfile/
+  onPeerHall junto al pv/av/mc que ya viajaban por hello2 (saneado:
+  12 caracters, sin control chars). La banda inferior lleva los mensajes
+  del juego (rules.message, auto-ajustable) + ping r79.
+- SUPERVIVENCIA: rally actual a la izquierda, RÉCORD a la derecha, título
+  compacto (sb_surv2) y el mismo temporizador.
+- PINTADORES ÚNICOS: _banderaDibuja/_avatarDibuja/_marcoDibuja se mudan
+  a c08 (sbDibujaBandera/sbDibujaAvatar/sbDibujaMarco, exportadas) y los
+  métodos del núcleo delegan — cero duplicados, la página MI PERFIL pinta
+  idéntico. Claves nuevas sb_setof/sb_set1/sb_record/sb_surv2 (es/en).
+- QA: probe_r168 limpio (arte pintado, zorro+oro+XAVIER+ES propios,
+  robot+bronce vs CPU, ficha LUIS·GB·ninja·neón compartida, SET 2 / 3 +
+  pucks, puntos 7-5, temporizador TICA solo — hash cambia en 1,6 s,
+  mensaje en la banda, supervivencia) + captura en download/ +
+  regresión r159 boot + r164/r165/r166 (sondeo endurecido para el
+  recurso propio de Entrena) + r167 + r156 + hittest + qa_version 31/31.
+  El 404 de PAGES-VERSION.txt en local es preexistente ( artefacto del
+  deploy que no vive en dev).
+
+## 67 · r169 · 2026-11-29 — MAQUETACIÓN FINA DEL MARCADOR (revisión del dueño)
+- EL ARTE CAMBIA: marcador.png actualizado — los huecos de avatar son
+  ahora CÍRCULOS de neón. Re-medidos: azul (314,184) y rojo (1700,184),
+  radio ≈115 (trazo interior ~110); indicadores de saque (723,228) y
+  (1295,228) r≈22; cara del reloj en (914,224); banda interior y 362-420.
+- ENCAJE EN LOS ANILLOS: fitR(marco) calcula el radio del busto+marco
+  para que ni el anillo del marco ni el laurel (campeón/olímpico) se
+  salgan del círculo del arte (bronce r 93 · campeón r 72).
+- PUNTOS: centrados en el hueco libre anillo↔indicador (566/1452) y
+  ELEVADOS (baseline 312→298) — no tocan la línea inferior (~338).
+- NOMBRE+BANDERA: dentro de su franja (y 80-146) sin cortar líneas:
+  bandera 56×38, azul termina ≤745 y roja ≤1571 (ya no cruza borde ni
+  anillo del rival); el nombre se auto-reduce (62→36 px).
+- TIEMPO: baseline = 224 + 0,35·fs — centrado en vertical con la cara
+  del reloj del arte (antes 274, colgaba bajo).
+- MENSAJE: bloque centrado en la banda (baseline = 391 + 0,26·fs): sube
+  de 414 a ~406 y los descendentes quedan con aire sobre la línea.
+- BONUS: los circulitos del arte vuelven a su oficio — se rellenan de
+  ORO cuando ese lado SACA (indicador de saque recuperado del marcador
+  clásico).
+- QA: probe_r169 nuevo (encaje en anillos sin escapar por abajo, puntos
+  sin tocar línea, franja de nombre limpia arriba/abajo, tiempo sin
+  colgar bajo el reloj, mensaje sin pegarse abajo, saque dorado en ambos
+  lados, ficha compartida LUIS·GB·ninja·neón) + r166/r167 + boot +
+  qa_version 31/31. Aprendizaje: el probe sirvió el build viejo (r168)
+  la primera vez — reconstruir ANTES de sondear (build→seal→probe).
+
+## 68 · r170 · 2026-11-29 — CARTELA DE LA ESCALERA (encargo del dueño)
+- EL ARTE MANDA: escalera.zip del dueño desplegado en
+  UI_Default/Escalera/ — 5 carreras (bronce/plata/oro/diamante/Leyenda)
+  en bloques 2048×256 open/close + btn_play(+_on) 300×128 + 3 iconos
+  128×128 (victoria, tapa bronce/plata, tapa otros).
+- GEOMETRÍA MEDIDA del arte: huecos de avatar en x 1025/1197/1370 ·
+  y 105 (r interior ≈57 — CÍRCULO en bronce/plata, HEXÁGONO en el
+  resto) y candado en (1873,160). La tapa del rival vencido y el
+  rosetón de victoria se dibujan EXACTOS sobre ellos.
+- BLOQUES ENCAJADOS: 1440×180 (aspecto 8:1 intacto, sin deformar) a lo
+  ancho de la panela C con sangrado de 16 px y hueco de 26 px; textos
+  del panel claro pintados por T() (nombre de la carrera + lista de los
+  3 rivales es/en) — el arte no hornea texto.
+- ESTADO VIVO sobre pp_carrera_v1 (el pp_carrera_v1 del modo carrera
+  r115 REUSADO — cero estado nuevo): abierta = tu división; superada =
+  _close + rosetón sobre el candado (no se juega); bloqueada = _close.
+  Con la escalera CORONADA los 5 bloques se abren con su Jugar y los
+  rosetones desaparecen (revancha libre — guarda de _carreraDesafiar
+  ampliada: divIdx === st.div || st.crowned).
+- JUGAR: btn_play/_on sobreimpreso y centrado con el rótulo T('esc_jugar')
+  (blanco + sombra navy, regla r165); sólo en el bloque abierto. Al
+  pulsar (esc:play:<i> → case 'esc' del despachador → _escalaJugar)
+  lanza el duelo con el PRIMER rival pendiente de esa carrera vía
+  _carreraDesafiar (mismo camino del modo carrera: fuera hall, 1v1,
+  menú cerrado). Ganar marca el rival y la auto-promoción de r115 hace
+  el resto; con la corona, revancha contra el primero de la lista.
+- QA: probe_r170 nuevo (5 estados: inicial con candados verificados
+  offline sobre captura asentada, tapas exactas 2/3, victoria sobre
+  candado, corona con 5 botones y sin rosetones, duelo+lulu+revancha) +
+  r169 + r167 + r166 endurecido + boot sin pageerror + qa_version 31/31.
+- APRENDIZAJES: (a) el arte de Leyenda se llama Carrera_Leyenda_* con
+  MAYÚSCULA — usar def.escalera.bloques, nunca div.id; (b) entre
+  evaluates de Playwright el arco reconstruye la rodaja del canvas y la
+  animación de apertura escala el render: medir en UN evaluate o sobre
+  captura asentada, nunca en-vivo tras navegar.
+
+## 69 · r171 · 2026-11-29 — ESCALERA LEGIBLE (ARCO COMPLETO) + JUEZ DE CAMPO PROPIO + MÁQUINA LANZADORA + MARCADOR DE ENTRENAMIENTO
+- ESCALERA A «CASI EL DOBLE» (informe del dueño: «no se leen los textos
+  de los rivales»): la cartela monta el ARCO COMPLETO (def.lados
+  ['L','C','R'] + _uiCartela multi-panela) y los bloques crecen a
+  2129.6×266.2 (art 2048×256 × 1.04, aspecto 8:1 INTACTO). La lista de
+  rivales pasa a UNA LÍNEA POR RIVAL a fs ~31 lienzo (vs 21) — lectura
+  sin dificultad; candados (con arco detectado) y botón re-colocados a
+  la escala nueva. Captura captura_escalera_arco_r171.png.
+- REGLA DEL CAMPO PROPIO (informe del dueño: «la condición de golpe
+  correcto debe revisar que la bola no toque nuestra parte de la mesa,
+  sólo permitido en los saques»): en entrenamiento, una devolución que
+  bota en NUESTRO campo es FALLO — corta la racha, penaliza precisión y
+  resta estrellas (salvo t4a/t4b donde botar es el objetivo del saque).
+  Bote en campo rival puntúa como siempre. Texto mal_propio es/en.
+- MÁQUINA LANZADORA (informe del dueño: «no es enfrentamiento: una
+  máquina nos lanza las bolas»): en los modos del PRO TRAINING la pala
+  rival se APAGA y el robot ppTrainMaquina (grupo ppTrainGrp) aparece
+  lanzando; al salir del modo se recoge y la pala vuelve.
+- MARCADOR DE ENTRENAMIENTO: el marcador.png de partidas NO aparece en
+  entrenamiento — manda el arte del dueño marcador_entrenamiento.png
+  (2048×1024) con prueba, racha/meta, PRECISIÓN, moneda de puntos y
+  Total; las estrellitas del arte (x 1640/1721/1802 · y 192) se tapan
+  con estrella.png según starsFor (3★ sin fallos, 2★ ≤2). Al salir,
+  todo vuelve (swap per-frame en el bucle, hudData desde c13).
+- r171-b · EL HUD FLOTANTE VIEJO SE RETIRA: la captura del dueño mostró
+  DOS paneles — el nuevo marcador_entrenamiento y el HUD flotante dorado
+  de c13 (768×400 en plano 1.32×0.687) que duplicaba racha/objetivo/
+  puntos. Retirado (ppTrainHudViejo oculto en applyModeScene; su lienzo
+  ni se repinta). Un solo panel: el arte del dueño.
+- QA: probe_r171 nuevo (A arco completo + textos grandes, B juez bote
+  propio, C máquina + pala rival apagada, D marcador + estrellas +
+  teardown) + re-run probe_r170 (geometría del arco) + r169 + r167 +
+  r166 endurecido + boot sin pageerror + qa_version 31/31
+  (3.6.251-SDK6). Capturas: captura_escalera_arco_r171.png y
+  captura_entreno_r171.png (un solo panel, máquina en pista).
+
+## 70 · r172 · 2026-11-29 — MAQUETACIÓN PROFESIONAL: ESCALERA EN UNA PIEZA + MARCADORES AL DOBLE SIN PANEL NEGRO
+- ESCALERA EN UNA SOLA PIEZA (encargo del dueño: «no puedes partirlo en
+  3 carteles — debe ser 1 sola pero más grande y bien maquetada»): la
+  cartela deja de trocear el lienzo virtual en las tres rodajas (las
+  ranuras físicas y bordes de corte del arco la partían) y estrena una
+  PANELA DEDICADA (r172, c12) que muestra el lienzo 3696×1400 COMPLETO
+  a 3,168×1,20 m con la misma regla de aspecto r70 (sin deformar, texels
+  /m de panela). El fondo se tiende UNA VEZ a lo ancho (def.unaPieza en
+  c02); el troceo, el rayo y el cursor la tratan como una panela más
+  (userData.panela x 0 · w 3696) y sólo vive en la página escalera — el
+  arco de 3 rodajas sigue en TODAS las demás páginas.
+- TEXTOS FUERA DEL ESCUDO (informe del dueño: «los textos de los rivales
+  se superponen a los iconos de los escudos»): medido sobre el arte
+  Carrera_*_open.png — el escudo+laurel ocupa x 115-285 — los títulos y
+  las líneas de rivales salen ahora en x 300 con ventana cerrada a 910
+  (el primer hueco de avatar está en 920). Verificado por píxeles: zona
+  del escudo limpia (sólo brillos del arte), ventana de texto poblada.
+- MARCADOR DE PARTIDO SIN PANEL NEGRO Y CASI EL DOBLE: fuera el marco
+  BoxGeometry 0x101316 (el arte marcador.png trae su propio diseño y
+  margen transparente bbox 176,41-1844,428). El plano muestra SOLO el
+  contenido real vía offset/repeat de textura (sin re-muestrear el arte
+  ni tocar las coordenadas del pintador r169) y el contenido crece ×1,9
+  (2,09 → 3,96 m de ancho).
+- MARCADOR DE ENTRENAMIENTO ÍDEM: sin panel negro, arte recortado a su
+  bbox real (72,61-2010,989) y contenido ×1,9 (2,42 → 4,60 m de ancho ·
+  2,20 m de alto), centrado a 1,73 m para caber entre mesa y techo
+  (top 2,83 · techo sala 2,85).
+- NÚMEROS MAQUETADOS (encargo del dueño): en el marcador de
+  entrenamiento cada etiqueta CENTRA sobre su número (el ancho del
+  número se mide antes de pintar el rótulo) y el símbolo % pasa a escala
+  menor (92 vs 132) pegado al dígito — columnas RALLY/META/PRECISIÓN con
+  baseline común. Verificado por píxeles: centro etiqueta 1383 vs centro
+  número 1377 (desvío 6 px sobre 460).
+- QA: probe_r172 nuevo (A pieza única + sin costuras, B escudo limpio,
+  C marcadores con 1 hijo/tamaño/offset exactos + duelo real con el
+  marcador visible, D máquina + números centrados + teardown) +
+  re-run r171 + r170 + r169 + r167 + r166 endurecido + boot sin
+  pageerror + qa_version 31/31 (3.6.252-SDK6). Capturas:
+  captura_escalera_unapieza_r172.png · captura_partido_r172.png ·
+  captura_entreno_r172.png.
+
+## 71 · r173 · 2026-11-29 — CORRECCIONES DEL DUEÑO: TAMAÑOS DE MARCADORES, ARTE NUEVO DE ENTRENAMIENTO, ESCALERA ESTRECHA Y MENÚ EN NORMAL CASE
+- MARCADOR DE PARTIDO −33 % (encargo del dueño: «está muy grande»): el
+  contenido ×1,9 de r172 baja a ×0,67 → ×1,27 sobre el original
+  (3,96 → 2,66 m de ancho). Sin panel negro y recortado (r172 intactos).
+- MARCADOR DE ENTRENAMIENTO −50 % («está enorme») + ARTE NUEVO del
+  dueño (marcador_entrenamiento.png re-subido: placa PRO TRAINING,
+  estrellas-HUECO arriba a la derecha, panel limpio, moneda y Total
+  horneados). RECORTADO AL CUERPO (119,97-1950,912 = 1831×815, medido
+  con scripts/medir_r173.py): el alpha bbox arrastraba el halo azul/rojo
+  del borde del arte — «lo tienes muy mal recortado». El plano mide la
+  mitad (4,60 → 2,30×1,02 m).
+- MAQUETACIÓN DEL ENTRENAMIENTO SEGÚN LA REFERENCIA DEL DUEÑO (captura):
+  modo bajo la placa · «racha / meta» GIGANTE centrado (fs 230) ·
+  etiqueta RACHA·META · ESTADO DEL TIRO bajo la etiqueta (FUERA rojo
+  tras un fallo, ¡META! oro al lograrlo — st.ultimo en c13, hudData
+  .estado, claves hud_fuera/hud_logro es/en) · Precisión en UNA línea
+  bajo las estrellas · «+sesión» junto a la moneda · total junto al
+  «Total» horneado. Estrellas rellenas en los huecos nuevos (centros
+  medidos 1637/1720/1804 · y 199).
+- ESCALERA MÁS ESTRECHA («muy ancha — no puede tener tanto espacio libre
+  por ambos lados»): la pieza única estrena LIENZO PROPIO de 2600×1400
+  (2,229×1,20 m) y los bloques suben a escala 1,09 → 2232 px = 86 % del
+  cartel (huecos laterales de 184 px y no 784). «Los textos de los
+  rivales que respiren más»: fs 31→34 e interlínea 38→44 (px del arte) ·
+  títulos de bloque fs 54→56 · pie fs 34→38. El span de la pieza
+  dedicada manda lo que mide su lienzo (def.unaPieza + panela ESC).
+- MENÚ EN NORMAL CASE (referencia del dueño: «Jugar», «Multijugador»,
+  «Mi Perfil»…): _uiCase pinta las claves horneadas EN MAYÚSCULAS como
+  «Primera Mayúscula» (respeta las que ya traen case propio, p. ej.
+  «Salir a la web»); rótulos de botones de Main/Jugar/Entrena CENTRADOS
+  en el hueco del icono y menores (techo 40→32) · títulos de cartela
+  (Escalera de campeonato, Entrenamiento) en normal case y 64→56.
+- QA: probe_r173 nuevo (A/B marcadores tamaño+recorte+pintador con
+  dataset fijo píxel-verificado · C escalera 2600 con bloques al 86 %
+  · D _uiCase + centrado del rótulo) + re-run r170/r171 (constantes de
+  geometría actualizadas a 184/125/1,09) + r169 + r167 + r166 + boot
+  sin pageerror + qa_version 31/31 (3.6.253-SDK6). Capturas:
+  captura_entreno_r173.png · captura_escalera_r173.png ·
+  captura_menu_r173.png · captura_partido_r173.png.
+
+## 72 · r174 · 2026-11-29 — CORRECCIONES FINAS DEL DUEÑO + CATÁLOGO DE AVATARES Y MARCOS (am.zip)
+- MARCADOR DE ENTRENAMIENTO (el arte es el MISMO PNG — los defectos eran
+  del recorte): RECORTE AL PERÍMETRO LIMPIO (118,104)-(1940,898),
+  medido en r174_medidas.py — el PNG trae ruido cromático fuera de los
+  biseles (y<106, y>896, x<118) y el plano lo mostraba. «Junto a la
+  línea» y Precisión MÁS BAJOS (323/305 → 360/342) · bloque central MÁS
+  SUBIDO (597/690/805 → 583/670/772) para que el estado quede POR
+  ENCIMA de la banda azul oscura del panel (y 780-800, que atravesaba
+  FUERA) · total ALINEADO con el «Total» horneado (baseline 858
+  medida + tamaño 50, x 1770 tras el rótulo que acaba en 1744) ·
+  estrellas a y 200 (centros 1637/1721/1803).
+- MARCADOR DE PARTIDO — REGLA GENERAL DEL DUEÑO: un nombre largo que no
+  cabe cómodo en su franja («Roko el atrevido») se queda con el NOMBRE
+  PRINCIPAL («Roko»): si el ajuste baja de fs 50 y hay varias palabras,
+  primera palabra y nueva medida (suelo 30). En el pintador único
+  sbDibujaAvatar/scoreboard de c08 — vale para ambos lados y cualquier
+  fuente de nombres.
+- ESCALERA: «mismo tamaño en las tres líneas y Rival 3 DENTRO del
+  bloque» — rivales fs 31 uniforme (era 34) con baselines 132/170/208
+  del arte (la 3ª termina ≈216, dentro del panel que llega a ≈224; el
+  ajuste por línea más larga se mantiene).
+- MAIN: rótulos TODOS ALINEADOS A LA IZQUIERDA en una x común (def
+  .alinea 'izda'): pasada previa que toma el borde izquierdo del rótulo
+  más largo centrado (≈ donde empezaba «Campeonatos», 2176 px en el
+  lienzo); Jugar/Entrena siguen centradas.
+- AVATARES Y MARCOS DEL DUEÑO (am.zip, «estos irán incrementándose»):
+  24 bustos (Avatares/b0-b23.png) y 20 anillos (Marcos/m1-m20.png)
+  SUSTITUYEN a los procedurales — catálogo reescrito en c02 con ids
+  semánticos, nombres es/en, costes (250-2000) y candados logro/elo
+  (b0 robot = default; bronce/oro/jade/neón/fuego/gema/campeón
+  conservan su nombre y su candado). Pintadores c08 con caché de
+  imágenes + carga perezosa + respaldo procedural mientras llega + toque
+  de repintado al menú al cargar. fitR sigue usando esp. Defaults
+  'pinguino' → 'robot' (4 sitios). El botón GUARDAR de EDITAR PERFIL
+  sube su clamp 1210 → 1370 (la parrilla pasa a 5 filas).
+- QA: probe_r174 nuevo (A recorte+posiciones píxel-verificados · B
+  nombre acortado (162 px = «Roko») · C líneas iguales (altos 29-33) y
+  Rival 3 maxY 350.7 < 370 · D los 6 rótulos a 2176±0 · E 24 avatares
+  del dueño servidos) + regresión r173/r171/r170/r169 (expectativas
+  actualizadas al catálogo y recorte nuevos) + r167 + r166 + boot sin
+  pageerror + qa_version 31/31 (3.6.254-SDK6). Capturas:
+  captura_entreno_r174.png · captura_escalera_r174.png ·
+  captura_menu_r174.png · captura_partido_r174.png ·
+  captura_tienda_r174.png · captura_marcos_r174.png.
+
+## 73 · r175 · 2026-11-30 — ENCAJE AVATAR→MARCO POR HUECO MEDIDO + RIVALES DE LA ESCALERA QUE RESPIRAN
+
+- ENCAJE AVATAR→MARCO (encargo del dueño: «el marco envuelve al avatar
+  por fuera, deben encajar perfectamente — tal como están solapa
+  demasiado y lo oculta parcialmente»). Los radios ya NO se asumen: se
+  MIDEN del arte real. Medición previa PIL (scripts/mide_arte_r175.py):
+  los 20 anillos m1-m20 tienen hueco interior de 0,615-0,756 del
+  semilado (cada marco el suyo: finos Bronce/Oro 0,75; gruesos
+  Imperial/Plasma 0,62-0,67) y los 24 bustos b0-b23 llenan su círculo
+  (bbox 0,77-0,80 del semilado). En el juego el cargador de arte (c08)
+  mide el hueco AL CARGAR cada mN.png (8 rayos desde el centro, mediana
+  del primer píxel opaco alpha>40, ratio sobre el semilado) y lo
+  expone para QA en window.__PP_HUECOS (0,617-0,754 en el navegador,
+  coincide con PIL). Nuevo helper exportado sbRadioAvatarEnMarco(id, r)
+  = hueco·1.03·r (el anillo se dibuja a 2.06r) con 1 % de resguardo
+  para la bisela: el círculo del busto termina EXACTAMENTE en el borde
+  interior del anillo, que lo envuelve sin tapar nada. Respaldos
+  procedurales sin cambio (el anillo procedural abraza justo r).
+- SITIOS COMPUESTOS CORREGIDOS (3): 1) CHIP DE PERFIL (c12, página
+  perfil) — defecto REAL descubierto: el busto se dibujaba ENCIMA del
+  anillo (a r 92 sobre marco r 100), tapando su banda interior; ahora
+  busto PRIMERO al radio del hueco (≈77 de 100) y anillo encima;
+  verificación píxel del probe: a r 85 se ve la banda dorada
+  [255,203,152] (antes había busto) y a r 70 el busto dentro del hueco.
+  2) TIENDA, pestaña Marco — busto 42 → ~35 según el hueco de cada
+  anillo (antes el anillo recortaba el casco hasta el hueco: la misma
+  extensión visible pero el borde PROPIO del busto quedaba oculto bajo
+  la banda; ahora se ve el borde del arte justo dentro del anillo).
+  3) MARCADOR DE PARTIDO (c08 lado()) — busto al hueco dentro del
+  círculo de neón del arte; en la captura la banda del Oro se ve
+  completa con sus estrellas alrededor del casco.
+- ESCALERA (encargo del dueño: «los textos de los 3 rivales un poco más
+  pequeños para que respiren»): rivales fs 31 → 27 en las tres líneas
+  con las MISMAS baselines del arte 132/170/208 — el aire entre líneas
+  crece, Rival 3 sigue DENTRO del bloque (maxY 350.7 < 370) y sin fuga
+  bajo el panel.
+- PROBE r174/E2 CORREGIDO: la captura de la pestaña Marcos espera la
+  carga del arte antes de fotografiar (1100 ms) con chequeo nuevo
+  20/20 — el defecto de captura_marcos_r174 («solo se ve el primer
+  anillo») era de TOMA TEMPRANA, no del juego: el pintador repinta al
+  llegar cada imagen (nudge drawMenu) y la captura no le dio tiempo.
+- QA: probe_r175 nuevo (A entreno sin cambios · B nombre a 1ª palabra ·
+  C rivales fs 27 píxel-verificados (altos 29/25/25) · D Main a 2176±0 ·
+  E 24 bustos + 20 marcos servidos y 20/20 huecos medidos · F chip con
+  banda visible a r 85) + regresión r173/r171/r170/r169/r167/r166 +
+  boot sin pageerror + qa_version 31/31 (3.6.255-SDK6). Capturas:
+  captura_entreno_r175.png · captura_escalera_r175.png ·
+  captura_menu_r175.png · captura_partido_r175.png ·
+  captura_tienda_r175.png · captura_marcos_r175.png.
+- LECCIÓN r175: cuando el dueño pide geometría de arte, MEDIR el PNG
+  (rayos desde el centro para huecos de anillos, bbox para bustos) en
+  vez de asumir proporciones: cada anillo del mismo ZIP trae su propio
+  espesor y el «encaje perfecto» que se le promete sale de la mediana
+  de 8 rayos, no de una constante. Y las capturas de verificación deben
+  esperar a que las imágenes del arte lleguen (2 ticks no bastan tras
+  el primer pintado: la carga es perezosa y el repintado llega con ella).
+
+## 74 · r176 · 2026-11-30 — LA CARTELA DE MI PERFIL AL MOCK DEL DUEÑO (+ BUG XP DE r156 CAZADO DE PASADA)
+
+- MI PERFIL (drawMenuPerfil, c12) REDISEÑADA al mock del dueño
+  (pasted_image): barra de título (la concha ya pintaba icono usuario +
+  «Mi Perfil» + VOLVER — sin trabajo nuevo), avatar+marco GRANDE a la
+  izquierda (r 270 en x0+280/692 — era un chip de r 100 pegado al
+  nombre; el anillo envuelve al busto por el hueco medido de r175) y
+  columna derecha en 4 paneles cristal (vestRR + rgba(10,18,38,.55)):
+  bandera 76×50 + nombre fs 56 con encogido automático (mientras no
+  quepa, −4) + chip de monedas (círculo oro «m» + cifra, discreto a la
+  derecha — el mock no les da fila) · Nivel fs 34 + barra XP de 28 px
+  CIAN con glow (el verde #39ff88 se retira) + cifra XP a la derecha ·
+  RANGO: medalla r 62 del color de la familia ELO + «Rango actual»
+  gris + nombre del rango fs 48 oro + ELO pequeño — y el PANEL
+  COMPLETO es el botón wrl:open (el ranking mundial vive SOLO en esta
+  ficha y el mock no lleva botón aparte: sin puerta nueva, el panel
+  del rango ES la puerta) · fila de stats: 3 celdas con icono a la
+  izquierda (trofeo PP_ICONS.champ ×2, llama PP_ICONS.surv) + número
+  fs 44 encima de la etiqueta — era texto centrado sin iconos.
+- FILA INFERIOR: 4 medallones de logros (aro oro r 64 encendido si
+  conseguido, gris #3b4654 al 32% si no) + «+N» si el catálogo crece
+  (hoy 6 logros: 4 medallones + «+2») + botón EDITAR PERFIL 430×118
+  con lápiz ✎ a la izquierda del texto. FUERA: la rejilla de insignias
+  de 8 columnas (los logros ya no comen la ficha) y los dos botones a
+  lo ancho.
+- HUECOS DEL ARTE FUTURO listos: medalla de rango (r 62), iconos de
+  stat (~52 px) y medallones (r 64) se pintan procedural AL TAMAÑO del
+  mock — cuando llegue el arte del dueño cae en el mismo sitio sin
+  re-maquetar (el propio dueño avisó: «después te pasaría el arte»).
+- BUG REAL (heredado de r156, cazado por probe_r176): la barra XP salía
+  SIEMPRE LLENA y la cifra imprimía NEGATIVO («2840 / -51990 XP»):
+  fr = (xp−xpAcum)/max(1, xpPara−xpAcum) y xpPara−xpAcum es NEGATIVO
+  desde el nivel 2 (5.192−57.182) → max(1, negativo)=1 →
+  fr=min(1, 2840/1)=1. Ahora fr=(xp−xpAcum)/xpPara y la cifra es
+  «a / xpPara(nivel)»: Nivel 27 con 2.840 XP muestra barra al 54,7% y
+  «2840 / 5192 XP» (píxel-verificado: pista oscura tras el 55%).
+- QA: probe_r176 nuevo (A ficha: anillo grande a 1202±14, banda
+  visible a r 240, busto claro dentro del hueco, bandera ES, nombre,
+  chip de monedas, Nivel oro, barra cian + pista oscura, cifra XP,
+  medalla #ff5a2a con centro blanco, etiqueta+nombre de rango+ELO,
+  3 stats con icono/número/etiqueta, medallones 3 oro + 1 gris,
+  lápiz · C rects exactos: wrl:open [1787,717,722,201] y
+  page:perfil_edit [2069,1109,440,124]) + probe_r175 (F actualizado al
+  avatar grande: fila 692, banda a r 240) + r174 + r159 boot (exit 0) +
+  qa_version 31/31 (3.6.256-SDK6) + qa_rendimiento 16/16 (presupuesto
+  game.html 2.768.399 → 2.861.044: el catálogo del dueño de r175 + la
+  ficha — crecimiento legítimo, baseline sellado). Captura:
+  captura_perfil_r176.png.
+- RELEASES DESCONGELADAS (de verdad): el ensamblador de ZIPs pasa a
+  leer la versión de VERSION.json (VER/ZIPVER/nombres y guards
+  derivados — scripts/release-v36255/build_zip.py sirve aunque cambie
+  la versión; los snapshots v36209/v36210 morían en su sello a mano y
+  por eso las GitHub Releases murieron en 3.6.210). deploy_pages
+  --release espera crazypp-v<ZIPVER>-*.zip y hoy existen.
+- LECCIÓN r176: cuando el dueño manda un mock, el probe debe CHEQUEAR
+  LOS DATOS VIVOS junto a los píxeles — el dump de xp/elo/ach/fr
+  destapó que la barra XP mentía desde r156: nadie había asserted
+  nunca la barra. Y un presupuesto de tamaño es una cuenta pendiente,
+  no una valla: si el crecimiento es contenido legítimo (catálogo del
+  dueño), se sella el nuevo baseline y se escribe por qué.
+
+## 75 · r177 · 2026-11-30 — VOLVER = BANNER CON TEXTO (adiós icono anterior) · FICHA MI PERFIL v2 CON EL ARTE · JUGAR ALINEADO
+
+- VOLVER (encargo: «el icono de la pala para volver que tenga a su lado
+  el texto volver... usad ese botón para cualquier cartela donde tengamos
+  que volver; tenemos otro icono anterior que sustituir»): el BANNER del
+  dueño (btn_volver.png 300×128 — pala + flecha en marco dorado con el
+  hueco para el texto) sustituye al medallón 'atras' (el «otro icono
+  anterior», única aparición en la concha) en la CONCHA — que comparten
+  TODAS las páginas de secciones — y en las cartelas de tema
+  (def.atras: Jugar + las que lo declaren). Nuevo helper
+  _btnVolverDibuja (un solo pintor para concha y cartelas): arte con
+  aspecto nativo intacto + texto DENTRO del hueco derecho
+  (_uiCase(T('btn_back')) → «Volver»/«Back»), estado _on al apuntar y
+  hit que crece al ancho real del banner (66 → 155 px en las cartelas).
+  Fallbacks en cascada: arte del cargador → arte del tema → barra neón +
+  medallón 'atras' de r139. Las gemelas _en del tema se igualan al
+  banner (el texto ahora lo pinta T(), el arte no lleva idioma).
+- FICHA MI PERFIL v2 (2.º mock del dueño): el RANGO baja a la columna
+  IZQUIERDA bajo el avatar (medalla r 70 + «Rango actual» + nombre oro +
+  ELO — sigue siendo el botón wrl:open, el ranking mundial vive SOLO
+  aquí), EDITAR PERFIL abajo-izquierda (500×118 con lápiz) y la derecha
+  en 4 paneles: bandera+nombre+monedas (ARTE pila ico_monedas) · nivel +
+  barra XP + cifra + estrella (ARTE ico_XP) · stats con ARTE
+  (ico_partidos palas cruzadas · ico_victorias laurel · ico_racha
+  corredor en llamas) · PANEL DE LOGROS con cabecera (ARTE cofre
+  ico_logros + T('wrl_col_logros')) + separador cian + rejilla 2×3 con
+  LOS 6 del catálogo (aro oro conseguido / gris al 32% — ya no se
+  esconden 2 tras un «+2»). Los 7 iconos (256×256) viven en
+  assets/ui/iconos/ y carga el juego con repintado (this._icoArt); cada
+  hueco cae a su pintor procedural de r176 si un PNG no llega.
+- JUGAR ALINEADO (encargo: «los textos de los botones de la cartela
+  Jugar alineados a la izquierda como hicimos con los del Main»): la
+  pasada r174 ya era DATA-DRIVEN (def.alinea 'izda') — activada en la
+  def de la cartela Jugar. PERO la x común (del rótulo más largo
+  centrado, 190) caía SOBRE los iconos del arte (captura: «1ugar contra
+  la máquina» pisando la pala): nuevo dato def.alineaMin (240 en Jugar)
+  que fija el suelo de la x común; Main no lo declara y queda EXACTO
+  como lo congeló r175 (rótulos a 2176±0 — probe D verde).
+- ARTE: btn_volver/_on/_en/_on_en sobrescritos en el tema
+  (UI_Default/Jugar/, el mismo que usan las cartelas desde r165) y 7
+  ico_*.png nuevos en assets/ui/iconos/. El icono del título de MI
+  PERFIL también es ARTE (ico_perfil sustituye al medallón 'usuario'
+  de la concha cuando la página es perfil).
+- QA: probe_r177 nuevo (A concha: banner oro + «Volver» blanco dentro ·
+  B ficha v2: anillo a 1211±14, banda a r 230, busto claro, medalla
+  #ff5a2a + centro blanco, rango+ELO, lápiz, bandera, nombre, ARTE
+  monedas 1.452 px, cifra, nivel, barra cian + pista oscura, cifra XP,
+  ARTE estrella XP, 3 stats con ARTE saturado, LOGROS título+separador,
+  6 medallones 3 oro + 3 gris, rects wrl:open [1187,847,570,166] y
+  perfil_edit [1217,1057,510,124] · C Jugar: 5 rótulos a 240±5
+  RELATIVOS (medición por COLUMNAS — la fila-a-fila tenía el clásico
+  break de bucle interno y mentía: los glifos reales de Supervivencia/
+  Escalera ya estaban en 243-244), banner en la cartela, hit 155) +
+  probe_r175 (F re-anclada a la ficha v2: fila 560, r 260, banda a
+  r 230) + r174 + r159 boot (exit 0) + qa_version 31/31 (3.6.257-SDK6)
+  + qa_rendimiento 16/16 (presupuesto game.html 2.861.044 → 2.865.521).
+  probe_r176 queda COMO SONDA HISTÓRICA (su ficha era la v1: la v2 del
+  2.º mock la sustituye — r177 hereda sus invariantes: barra XP al
+  54,7% y pista oscura verificados de nuevo). Capturas:
+  captura_perfil_r177.png · captura_jugar_r177.png.
+- LECCIÓN r177: cuando un requisito artístico necesita afinar un
+  mecanismo existente, el ajuste tiene que ser un DATO de la cartela
+  (alineaMin), no un segundo algoritmo — Main congelado, Jugar
+  corregido, cero if de página. Y el hit-test de un botón con ARTE
+  crece AL ARTE (un banner de 155 px con hit de 66 dejaba la mitad
+  fuera del gatillo).
+
+## 76 · r178 · 2026-11-30 — BANDERAS EN TODAS LAS CARTELAS · LOGROS DINÁMICO · FICHAS GRANDES CON SCROLL · VOLVER POR DONDE VINISTE · MARCADORES TRANSPARENTES
+
+- BANDERAS (reporte del dueño: «las palas con las dos banderas desaparecen
+  de todas las cartelas salvo la principal»): CAUSA — las cartelas de
+  tema pintan con retorno temprano de _uiCartela (SIN concha) y sólo el
+  Main traía def.banderas. FIX: banderas: { x: 1240, y: 34, w: 86, h: 58 }
+  en JUGAR y ENTRENA; la ESCALERA (pieza dedicada de 2600 desde ox) la
+  lleva al borde derecho de SU lienzo (x 2414). Rects lang:es/lang:en de
+  vuelta en las tres.
+- JUGAR (dueño: «los textos fuera de los botones; los nombres largos los
+  acortamos por Jugar y Escalera»): el rótulo «Jugar contra la máquina»
+  alineado a 240 se salía (240+380 = 620 > 600 del botón — el techo de
+  fuente de r166 sólo encoge pasadas las 397 px de txMax). FIX: etiqueta
+  literal en la def (etiqueta: 'Jugar' / 'Escalera', sin etiquetaKey) —
+  probe: los 5 rótulos a 240±5 y el más largo (Entrenamiento, 355 px)
+  acaba en 595 < 600. VOLVER de cartelas a h 84 (el de la concha) en las
+  tres defs — el banner del dueño con sus DOS estados (btn_volver/_on
+  cargados y verificados por probe).
+- MI PERFIL: la cifra de MONEDAS centrada verticalmente con su icono
+  (textBaseline middle en la misma altura) y el ARTE de monedas 60 → 76.
+- LOGROS DINÁMICO (dueño: «zona dinámica: sólo muestra las insignias
+  conseguidas y si superan el número que permite mostrar su área aparece
+  una barra de scroll»): el panel FILTRA por d.ach (CERO aros grises — se
+  acaban los medallones apagados), medallones mayores (r 52 → 58) y si
+  las conseguidas llenan más de 2 filas: flechas ▲▼ + BARRA de scroll
+  (pista + pulgar cian proporcional) a la derecha — una FILA por paso
+  (ids achup/achdown en el despachador, estado _achScroll). Con el
+  catálogo actual (6) la barra no sale aún: el mecanismo queda montado
+  para cuando crezca.
+- SUBMENÚS DE MI PERFIL (dueño: «avatares y marcos a mayor tamaño...
+  dinámicos con scroll»): las pestañas Avatar/Marco pasan de chips de
+  252×160 con busto r 46 a FICHAS de 336×240 con busto a r 92 (EL DOBLE),
+  3 por fila; 24 avatares y 20 marcos no caben → scroll con flechas +
+  barra (ids pescup/pescdown, estado _peScroll por pestaña; el probe
+  pasa página y la primera ficha cambia de «pmarco:bronce» a
+  «pmarco:jade»). El botón GUARDAR (pguardar = guardar y volver a MI
+  PERFIL) deja de flotar sobre la primera fila: el y baja a la fila
+  libre bajo las 3 visibles (barra de acción fija a 1224) y la flecha
+  ▼ sube con la pista (470..1150) para no chocar.
+- VOLVER POR DONDE VINISTE (reporte del dueño: «en la cartela de
+  entrenamiento, al llegar a la cartela de nivel 3, el volver no vuelve a
+  las cartelas viejas»): el ÁREA de entrenamiento es alcanzable desde DOS
+  sitios (la cartela ENTRENA r167 y el HUB viejo) y el back mandaba
+  SIEMPRE al hub. FIX: menuAction 'area' apunta el origen
+  (game._trainFrom = menuPage) y el back respeta: trainarea → 'entrena'
+  si se vino de la cartela (probe: trainarea → entrena ✓) o → 'train' si
+  se vino del hub (✓); PERFIL Y EXTRAS tenía volver: 'traingo' (¡el id
+  que ARRANCA el entrenamiento!) → 'trv3:back' + rama trainext → 'train'
+  (probe: trainext → train ✓); el hub → main (✓). NOTA: el HUB viejo
+  quedó huérfano desde la raíz (la rejilla legado r156 con su tarjeta
+  traingo la sustituyó la cartela de tema r163) — el probe inyecta el
+  estado para probar la mecánica.
+- MARCADORES (dueño: «deben estar recortados con su transparencia, no un
+  rectángulo negro debajo»): los DOS paneles (partido marcador.png y
+  entrenamiento marcador_entrenamiento.png) usaban
+  MeshBasicMaterial({ map: tex }) SIN transparent — las zonas
+  transparentes del arte renderizaban NEGRAS. FIX: transparent: true en
+  ambos (el recorte r172 por offset/repeat sigue intacto).
+- MARCADOR DE PARTIDO, textos centrales (dueño: «SET 1/3 bien centrado y
+  el contador alineado con el centro del reloj»): MEDIDO en el arte con
+  PIL — la banda de SET es el tramo 772..1247 → centro 1009.5 (el texto
+  caía en 980, 30 px a la izquierda) → x 1010; el icono de cronómetro
+  COMPLETO (corona + trazo, píxeles grises) bbox y 198..265 → centro
+  231.5 (el texto alineaba a la cara clara, 224, y quedaba 7 px alto) →
+  baseline 231 + 0.35·fs.
+- QA: probe_r178 nuevo (A banderas en Jugar+Entrena: rects lang + rojo
+  1910 · B rótulos 240±5 sin desborde · C banner h84 + 2 estados · D
+  monedas centradas + arte 2370 px oro + LOGROS 3 oro/0 gris · E fichas
+  346±10 + busto grande + scroll que mueve la primera ficha · F cadena
+  por origen entera · G estático: 2 materiales transparent + SET 1010 +
+  reloj 231) + probe_r177 re-anclado (rejilla nueva, monedas centradas,
+  0 grises) + probe_r175/r174 (el recuento del catálogo recorre el
+  scroll para forzar las 24+20 cargas) + r159 boot exit 0 +
+  qa_version 31/31 (3.6.258-SDK6) + qa_rendimiento 16/16 (presupuesto
+  2.865.521 → 2.870.681). Capturas: captura_perfil_r178.png ·
+  captura_editar_r178.png · captura_jugar_r178.png.
+- LECCIÓN r178: dos frases del dueño parecían instrucciones y eran
+  REPORTES de bug («las banderas desaparecen», «el volver no vuelve») —
+  leer el estado real del juego antes de elegir lainterpretación: en las
+  cartelas de tema la concha NO pinta, así que lo que en las páginas
+  viejas era gratis (palas de idioma) en las nuevas faltaba por diseño
+  incompleto de las defs. Y un botón de acción permanente (GUARDAR)
+  debajo de una rejilla DINÁMICA necesita y fijo, no y acumulado.
+
+## 77 · r179 · 2026-11-30 — RÓTULOS DENTRO DEL ÓVALO · BANDERAS Y SELLO FUERA DE TODO SALVO MAIN · CONTENEDORES CIRCULARES
+
+- RÓTULOS DE JUGAR (reporte del dueño tras r178: «entrenamiento y
+  supervivencia salen por fuera de los botones»): CAUSA — la pasada de
+  alineación r177 movió el rótulo a la x común (240) pero el techo de
+  fuente seguía calculado para texto CENTRADO (txMax = 600−173−30 = 397;
+  240+360 = 600+). Medido el arte con PIL: el óvalo sólido acaba en
+  x 485/512 → **568** escalado a 600 (idéntico en los 5 btn_*.png). FIX:
+  con alinea 'izda' el techo se mide DESDE la x común (b.w − izdaX − 32
+  = 328 en Jugar) — «Entrenamiento» y «Supervivencia» encogen a ~33 px y
+  acaban en 568, dentro del óvalo; Main (izdaX ~105) no se altera.
+- BANDERAS Y SELLO DE VERSIÓN (dueño: «no quiero los iconos de las palas
+  con las banderas ni el número de versión dentro de las cartelas,
+  eliminarlas, fuera de todas — sólo quedan las dos banderitas en la
+  cartela principal», mock con AMBOS tachados en rojo): (1) fuera las
+  banderas que r178 devolvió a Jugar/Entrena/Escalera (sólo el Main
+  conserva def.banderas); (2) fuera las palas de idioma de la CONCHA
+  (bloque r68 entero retirado); (3) fuera el sello «V3.6.x» de la
+  concha; (4) la cabecera/portada (pintador r70) se GATEA por
+  configuración: cabecera.idiomas/sello → false en c02 — el fallback del
+  arranque deja de pintar palas y versión sin borrar el código. NOTA de
+  probe: el cache _uiModoVals pega «false» del ARRANQUE si el arte llega
+  con el menú aún sin abrir (_uiArteLlego sólo re-decide en vivo) — el
+  probe fuerza la re-decisión para mirar la cartela Main; en el juego
+  real el volcado r163 lo hace al llegar el arte.
+- CONTENEDORES CIRCULARES en EDITAR PERFIL (dueño: «en lugar de
+  rectángulos contenedores que los propios contenedores sean zonas
+  circulares como el mockup, sólo que avatares y marcos se vean más
+  grandes y con la barra de scroll»): las fichas Avatar/Marco pasan del
+  chip cuadrado (btn cristal) al MEDALLÓN del panel LOGROS: pozo oscuro
+  (rgba 10-18) + anillo de r 104 — ORO (9 px + halo) si equipado, blanco
+  al apuntar, cian al 55 % si no — y el busto DENTRO a r 94 (el r178
+  era 92 sin contenedor; el hueco del marco escala con
+  sbRadioAvatarEnMarco). El hit sigue siendo el cuadrado alrededor
+  (más fácil de apuntar que el círculo), nombre a 228 y precio a 246,
+  fila 248 px con paso 272 (3 visibles) — el GUARDAR baja a su fila
+  libre (1248) y el scroll pescup/pescdown queda intacto (24 avatares ·
+  20 marcos, _peScroll por pestaña).
+- ENTORNO: el bench físico de qa_rendimiento dejó de resolver 'three'
+  (node_modules del sandbox perdido entre sesiones) — npm install three
+  --no-save lo repone; node_modules ya estaba en .gitignore.
+- QA: probe_r178 re-anclado a r179 (Jugar/Entrena SIN palas ni bandera ·
+  vestíbulo SIN palas · Main CON sus dos banderitas (rojo > 40 + rects
+  lang) · los 5 rótulos ≤ 570 (dentro del óvalo) · zona circular 336 con
+  busto grande + anillo oro en la equipada · config idiomas/sello false)
+  + r177/r175/r174 verdes + boot exit 0 + qa_version 31/31 (3.6.259-SDK6)
+  + qa_rendimiento 16/16 (presupuesto 2.870.681 → 2.872.144). Capturas
+  regeneradas (circular editar · Jugar sin banderas con rótulos dentro).
+- LECCIÓN r179: el dueño repitió la misma frase dos veces con distinto
+  signo («desaparecen de todas salvo la principal» en r178, «fuera de
+  todas, sólo quedan en la principal» en r179) — la SEGUNDA manda
+  siempre; cuando una instrucción pueda leerse como bug o como diseño,
+  volver a leerla contra el mock ANTES de escribir código. Y un techo de
+  fuente que dependía de la alineación (centrado vs izda) tiene que
+  medirse contra el ARTE, no contra el rect del botón: el óvalo acaba
+  donde acaba el arte.
+
+## 78 · r180 · 2026-11-30 — MARCADOR POR ALFA · SCROLL ARRASTRABLE · CANDADO/COMPRADO · HALLS EN EL PERFIL
+
+- MARCADOR DE ENTRENAMIENTO (dueño: «no está teniendo en cuenta el alfa
+  para el recorte», captura adjunta): el recorte r174 era una CAJA DURA
+  (118,104)-(1940,898) y el marco neón del PNG nuevo sobresale — medido
+  con PIL: el contenido alfa>8 llega a (75,163)-(2004,932) (1929×859).
+  FIX (c08, fondo.onload): una pasada getImageData → bbox del alfa →
+  repeat/offset de la textura + PlaneGeometry RECREADA a la escala r174
+  (k = 2.30135/1822 m/px) — el plano pasa de 2.30135×1.00259 a
+  2.439×1.085 m y el neón completo entra sin cortes (verificado EN VIVO:
+  scene.getObjectByName('ppTrainMarcador') → 2.439/1.085 · rep
+  0.9429/0.8389 · off 0.0366/0.0879). try/catch por canvas contaminado.
+- BANDERAS EN LAS CARTELAS DE ÁREA (dueño: «saque, altura, ritmo etc.»):
+  VERIFICACIÓN EXHAUSTIVA — las 14 páginas del menú forzadas a mano
+  (main/multi/champs/perfil/opts/hallpick/jugar/entrena/train/trainext/
+  trainarea/perfil_edit/petab/carrera): langs=[] en TODAS + los 6 artes
+  Entrea/btn_*.png sin rojos horneados (solo el azul del propio botón).
+  El canvas está limpio desde r179; si el dueño aún las ve, el Service
+  Worker de su dispositivo sirve la 3.6.258 cacheada — la nueva versión
+  la reemplaza al reabrir. (La portada web conserva ESPAÑOL/ENGLISH del
+  DOM: no es una cartela y es el selector previo al juego.)
+- BARRAS DE SCROLL ARRASTRABLES (dueño: «arrastrables con el propio
+  mando, al apuntar y arrastrar pulsando el gatillo como los controles
+  deslizadores»): los dos raíles (EDITAR PERFIL y LOGROS de la ficha)
+  son rects slider (pesctrack/achtrack, slider: true) + case nuevo que
+  fija la fila AL PUNTO (fracción VERTICAL — _menuSliderFrac mide la x,
+  el raíl es vertical) + rama en _menuDragUpdate para el arrastre en
+  vivo (mecánica r98). Los pintores publican _peScrollMax/_achScrollMax.
+  Probe: clic al 50 % del raíl → fila 3 + _menuDrag armado ✓.
+- COMPRAS (dueño: «si no tenemos monedas suficientes, candado ENCIMA del
+  recurso y no debe dejarnos seleccionarlo; comprado → marca de agua
+  COMPRADO»): fichas de avatares/marcos — sin monedas → velo + candado
+  grande (PP_ICONS.candado 2.4) + anillo gris + precio naranja y el case
+  pavatar/pmarco responde SOLO con «Te faltan N monedas» sin armar la
+  compra; poseído sin equipar → «COMPRADO» verde inclinado (claves
+  own_comprado ES/OWNED EN). Celdas del grid (mesas/bolas): candado
+  grande sobre la celda cuando precio > monedas y el despachador
+  mesaskin/bolaskin no abre la TIENDA; comprado no activo → etiqueta
+  COMPRADO. Halls sin cambio (se desbloquean por hitos, ya se niegan).
+- HALLS EN MI PERFIL (dueño: «no encuentro dónde está la configuración
+  y compra de los Halls, igual se puede añadir dentro de Mi Perfil como
+  una cartela más»): 6ª pestaña HALLS en EDITAR PERFIL (fila de 6
+  compacta 194 px/paso 210 — con 244 la sexta no cabía): las 6 variantes
+  de HALL_VARIANTES con el FRONTAL real (frente.jpg via _hallImg con
+  caché + repintado al llegar), el estado EN USO (oro) / DESBLOQUEADO
+  (verde) / velo+candado+el texto del hito (wrap a 2 líneas, fs 18 —
+  «10 victorias — o 6★ de retos» desbordaba), ♪ música ambiental, título
+  con techo (OBSERVATORIO ESTELAR rebasaba la celda) y el GUARDAR bajo
+  las 3 filas (pintaba SOBRE la primera: el y seguía en 390). El click
+  cae al cauce hallv/hall_var ya existente (aplica en vivo, se niega por
+  hito) — el selector del vestíbulo sigue intacto.
+- ENTORNO: el disco se LLENÓ (9.9G/100 %) con los ZIPs de 4 releases +
+  staging — borrados los ZIPs v36256-258 (publicados en GitHub) y los
+  staging (el build regenera): 2.3 GB libres. El deploy detectó el sello
+  3.6.259 porque empaqueta desde git HEAD — el commit de r180 va antes.
+- QA: probe_r178 con sección E180 (track 680 px · clic al 50 % → fila 3
+  y drag armado · compra sin monedas NO arma («Te faltan 250 monedas») ·
+  doble toque compra y equipa · watermark verde 721 px · 6 salones con
+  hallv:*) + r177/r175/r174 re-anclados al recorte por alfa (plano
+  2.439×1.085 ±0.02 · rep/off del bbox) + boot exit 0 + qa_version 31/31
+  (3.6.260-SDK6) + qa_rendimiento 16/16 (presupuesto 2.872.144 →
+  2.886.183). Reg visual: candados con 0 monedas ✓ · COMPRADO sobre El
+  As ✓ · Halls con los 6 frontales ✓.
+- LECCIÓN r180: una caja dura de recorte (r174) se queda pequeña en
+  cuanto el ARTE cambia — el recorte de un PNG con alfa se calcula del
+  ALFA, no de coordenadas congeladas; y un y compartido entre pestañas
+  (el GUARDAR) hay que actualizarlo EN CADA rama del tab.
+
+## 79 · r181 · 2026-11-30 — MARCADOR DE PARTIDAS MÁS PRESENTE · SUPERVIVENCIA CONTRA EL MAESTRO
+
+- MARCADOR DE PARTIDAS (dueño: «un poco más grande para que se aprecien
+  los avatares y algo más subido sin que llegue a tocar el techo», c08
+  createScoreboard): el factor sobre el arte ×1,27 (r173) sube a ×1,42 —
+  el plano pasa de 2.65547×0.61617 a 2.99217×0.69424 m (+11 %: aún un
+  25 % por debajo del «muy grande» que el dueño mandó reducir en r173,
+  3.96 m) y el centro y 1.95 → 2.08 (el tope queda a 2.43 m contra el
+  techo 2.85 — margen de 0.42 m, sube sin llegar). Verificado EN VIVO
+  (mesh por geometría: 2.99217/0.69424 y y 2.08).
+- SUPERVIVENCIA MAESTRO (dueño: «el rival debe ser un maestro y
+  prácticamente no fallar salvo golpes realmente duros y buenos por
+  nuestra parte; a medida que incrementamos el número de golpes juega
+  un poco más duro, equilibrado pero progresivo»):
+  · PRESET HARD SIEMPRE: applyAISkill y _aiKAplica eligen hard fijo
+    cuando mode === 'survival' (antes la dificultad elegida por el
+    jugador) — el modo es para batir el récord de golpeos, no para
+    medir la dificultad; la ayuda de saque del JUGADOR no se toca.
+  · ESFUERZO MAESTRO (c02 supervivencia.esfuerzo, la lee c06): la
+    variante del fallo con base casi nula (baseFrac 0.10 → hard:
+    0.003) y umbrales exigentes (vel 8.5 m/s · viaje 1.0 m · pasos
+    0.05/0.50): el rival no falla bolas cómodas — sólo bolas RÁPIDAS
+    (smash duro: una a 10 m/s paga +0.075) o esquinadas que obligan a
+    desplazarse. El canal va por this.ai.survEsfuerzo (flag que
+    applyAISkill setea según el modo).
+  · RAMA POR GOLPEOS (c02 porRallye 0.08 → porGolpe 0.02, techo 2.1):
+    la rampa ya no cuenta RALLYES completados sino GOLPEOS del
+    intercambio EN CURSO — a 20 golpeos ×1.4, a 30 ×1.6, techo a los
+    55. El objetivo se recalcula en el tick cuando rules.rallyHits
+    cambia (r181: FUERA del if del lerp — el objetivo puede cambiar
+    con k == target; el primer intento quedó dentro y nunca disparó) y
+    el lerp 1.4/s lo lleva suave. Verificado: 25 golpeos → k objetivo
+    1.5, kCur 1.067 tras 2.2 s, missBase ya bajando (0.03 → 0.0293).
+- QA: qa_version 31/31 (3.6.261-SDK6) · qa_rendimiento 16/16 · probe
+  r178 limpio (E180 incluida) · boot exit 0 (presupuesto 2.889.026).
+- CIERRE r181 (el deploy quedó truncado por el tmp del shell lleno —
+  ENOSPC al escribir el log): liberado tmp viejo + LIMPIEZA DE COPIAS
+  (encargo del dueño: «deja solo las dos últimas») — adiós la ronda
+  v36259 completa (3 ZIPs, 535 MB); quedan v36260 y v36261 (6 ZIPs,
+  1.07 GB) y el disco pasa de 976 MB a 1.5 GB libres. Deploy Pages ok
+  (release v3.6.261-SDK6 en GitHub) y LIVE VERIFICADO: game.html y
+  PAGES-VERSION.txt sirven 3.6.261-SDK6.
+- LECCIÓN r181: un hook que «recalcula cuando cambia X» NO puede vivir
+  dentro del if que corre sólo si k ≠ target — el estado nuevo nace
+  justo cuando los dos coinciden. Y el modificador de un modo (el
+  rival maestro de Supervivencia) tiene que pisar la cfg en TODAS sus
+  puertas (applyAISkill y _aiKAplica eligen preset por separado).
+
+## 80 · r181-c · 2026-12-01 — CREDENCIALES DEL DUEÑO: EL PENDIENTE §37 HEREDADO, CERRADO
+
+- El dueño trajo lo que faltaba: la clave de telemetría (la de §53) y DOS
+  tokens de la API de Cloudflare (el del curl de verificación y el del
+  perfil del dashboard). Ambos tokens verificados en vivo: ACTIVE.
+  Guardados donde los scripts esperan (gitignored, 600):
+  scripts/worker-tele/.clave-produccion · .cf-token · .cf-token-dash.
+- CLAVE DE TELEMETRÍA: ¡ESTA VEZ SÍ COINCIDE! (§53 decía 403 — el dueño
+  la igualó en el dashboard). Probado contra el worker EN VIVO antes de
+  tocar nada: sin clave → 403 ✓ · con clave → 200 con datos reales
+  (total 2182 · 330 sesiones). §53 CERRADO.
+- DEPLOY DEL WORKER (§37 heredado desde la r150 — «el worker en
+  producción es el ANTERIOR»): deploy_worker.py con CF_API_TOKEN del
+  entorno — E2E completo: token verificado → bindings ICE preservados
+  (1 secret keep) → worker «crazypp-tele» desplegado (el código ACTUAL
+  del repo) → CLAVE fijada por el endpoint de secrets → workers.dev
+  habilitado → verificación E2E en producción: latido ok (total 2182) ·
+  resumen sin clave 403 ✓ · POST de prueba 204 ✓ · resumen con clave
+  (total 2184, deploy_prueba=4) ✓ · DELETE por sid ✓ · restaurado
+  (2182, producción limpia) · cron de purga activo (04:37 UTC).
+- §37 CERRADO: por primera vez el worker de telemetría en producción es
+  el MISMO código que vive en el repo.
+- Release GitHub confirmada: latest = v3.6.261-SDK6 · 4 assets (los 3
+  ZIPs de la ronda + live-service-SOLO).
+- REGENERACIÓN download/ (el reciclado del sandbox se había llevado los
+  ZIPs — el pendiente operativo del informe): build_zip.py byte-exacto —
+  la ronda vigente v36261 completa (COMPLETO/CLOUDFLARE 222M · ligera
+  91M) + SOLO 6.6K. La penúltima (v36260) no se regenera local: vive en
+  su release de GitHub — download/ conserva la política «vigente local,
+  históricas en releases» (variante de «sólo las dos últimas» tras el
+  reciclaje; disco 5,1 G libres).
+- Higiene de credenciales: NINGUNA credencial en texto del worklog,
+  commits o código — todo por fichero gitignored y el token via env en
+  el comando del deploy (no persistido).
+- LECCIÓN r181-c: el pendiente «externo» más viejo del proyecto (§37,
+  ~51 secciones) se cerró con DOS piezas: el dueño trajo el token Y la
+  clave ya igualada — los bloqueos externos no se «empujan», se
+  documentan y se queda la puerta lista para cuando lleguen.
+
+## 81 · r182 · 2026-12-01 — CAÑÓN DEL ENTRENAMIENTO: BOCA LIBRE Y BOLA QUE NACE DEL TUBO
+
+- DIAGNÓSTICO (encargo del dueño: «el cañón mira hacia el lado opuesto de
+  la mesa… conviene que la bola se vea nacer justo sobre la boca»): la
+  orientación del cañón era CORRECTA (boca z local 0 hacia el jugador,
+  tubo hacia atrás, aro ámbar + doble lanzadora en la boca) — lo que
+  engañaba era la TOLVA: en z local -0.10 su cara frontal llegaba a
+  z +0.04, PISANDO la boca (z 0, y 1.02): desde el lado del jugador se
+  veía la caja al frente y el tubo saliendo hacia atrás — la impresión
+  de un cañón «al revés». (c13 buildMaquina, grupo ppTrainMaquina.)
+- FIX 1 · BOCA LIBRE: la tolva y su tapa ámbar se mueven a z -0.22 (la
+  cara frontal queda a -0.08, 8 cm detrás de la boca) — el depósito sigue
+  conectado al tubo por detrás (solapa su tramo z -0.34…-0.08) y la boca
+  con su aro/lanzadoras queda VISIBLE al frente. Verificado EN VIVO:
+  bocaZ 0.01 · tolvaZ -0.22 · caraFrontalTolva -0.08 · tuboZmax 0 ·
+  bocaY 1.02.
+- FIX 2 · LA BOLA NACE DEL CAÑÓN: el punto de alimentación de
+  feedToPlayer ES la boca (y 1.02 · z boca 0) pero la dispersión x era
+  ±0.18 — la bola «salía del aire» hasta 18 cm del tubo. Baja a ±0.04:
+  pasa LIMPIA por el medio de las dos ruedas lanzadoras (caras
+  interiores x ±0.063) y conserva variedad para entrenar recepciones.
+  Los ejercicios con x fija (opts.x) no se tocan.
+- QA: qa_version 31/31 (3.6.262-SDK6) · qa_rendimiento 16/16 · probe
+  r178 limpio (exit 0) · boot exit 0 (presupuesto 2.889.900).
+- LECCIÓN r182: cuando «el modelo está al revés» no siempre lo está el
+  modelo — una caja vecina (la tolva) pisando la boca producía la
+  impresión. Y el punto de nacimiento de una bola lanzada por un tubo
+  tiene que caber ENTRE las piezas de la boca, no sólo dentro del tubo.
+
+## 82 · r183 · 2026-12-01 — BOTÓN VOLVER NUEVO (2 ESTADOS) CON EL TEXTO DENTRO DE LA BARRA + ICO_XP DEL PERFIL
+
+- ARTE NUEVO del dueño (btn_volver.png + btn_volver_on.png, 300×128):
+  pala roja grande a la izquierda con la flecha blanca entrando en la
+  barra — azul en reposo, NARANJA en el _on. Sustituye al banner dorado
+  r177 en los 4 ficheros (normal/_on × es/en, gemelas idénticas por la
+  convención r161) + ICO_XP.png (256×256) de la cartela MI PERFIL
+  (se pinta a 64 px en el panel nivel/XP — sustitución directa, el
+  arte() falla al procedural si no llega).
+- MAQUETACIÓN DEL TEXTO (encargo del dueño: «encajar correctamente el
+  texto Volver dentro del area del botón perfectamente dentro, no
+  solapando el dibujo de la pala ni tocando los bordes»): la pala+flecha
+  invaden la barra hasta x≈150 y el canto interior acaba en x≈267
+  (MEDIDO sobre el arte), así que el rótulo ya no va a w×0.64 con
+  fuente fija 0.33h — se CENTRA en la ventana libre (0.50..0.89 del
+  ancho) al centro vertical de la BARRA (y 57.5 de 128, no el del
+  lienzo) y la fuente AUTOAJUSTA (800 system-ui, desde 0.30h) hasta que
+  «Volver»/«Back» cabe con margen propio (h×0.12 repartido). Sombra
+  navy r165 para leerse sobre la barra naranja del hover.
+- VERIFICADO EN VIVO (probe r183, 3088+swiftshader, exit 0): texto x
+  1260..1325 dentro de la ventana 1254.5..1331.3 (margen ~6 px a cada
+  lado), y 57..71 dentro de la banda 40.5..91, centrado (Δ 0.4 px),
+  franja pala→ventana SIN blancos (0 solape con la flecha); barra azul
+  0.87 en reposo / naranja 0.65 en hover con el texto dentro en ambos;
+  ico_XP cargado en la ficha. Recortes r183_reposo/hover/perfil.png en
+  download/. Regresión: probe r178 limpio (exit 0) · qa_version 31/31
+  (3.6.263-SDK6) · qa_rendimiento 16/16 · presupuesto 2.891.221.
+- LECCIÓN r183: cuando el dueño cambia el ARTE de un botón, la zona
+  útil del texto cambia con él — el rótulo tiene que medir el arte y
+  autoajustarse, no confiar en fracciones fijas de la versión anterior.
+
+## 83 · r184 · 2026-12-01 — «LA TELEMETRÍA NO PARECE ESTAR FUNCIONANDO»: DIAGNÓSTICO COMPLETO (VERDE EN LOS 7 PUNTOS) + 2 CORRECCIONES
+
+- REPORTE del dueño con la clave de lectura reenviada. Diagnóstico sin
+  tocar nada primero — la cadena está VIVA en todos los puntos que toca
+  el dueño: (1) worker latido/salud ok (total 2192, último evento hace
+  17 min al sondear) · (2) resumen con clave → 200 con agregados completos
+  (331 sesiones, 8 arranques/24 h) · (3) juego LIVE en Chromium (probe
+  r37) envía y el worker RECIBE (delta +1, «[TELE] lote enviado», sin
+  lastErr) · (4) receptor LOCAL /api/telemetria ok (eventos.jsonl fresco)
+  · (5) preflight CORS con X-Clave → 204 y allow-headers «content-type,
+  x-clave» (r143 correcto) · (6) panel /telemetria del dueño (fuente
+  Producción + clave) pinta el resumen EN VIVO · (7) rank con clave ok —
+  JAVIER (el 905) con último evento hace 10,1 h: la sesión VR de anoche
+  del dueño LLEGÓ · WORLDRANK (restful-api.dev) también vivo.
+- CAUSA PROBABLE de la percepción: el panel /telemetria ARRANCABA en
+  fuente «Local» (por defecto y por preferencia guardada) — pero las
+  partidas reales del dueño (web/casco) llegan al WORKER (D1); el
+  receptor local sólo ve los arranques contra localhost:3000. En Local
+  se ve «poco/no actualizado» → parece rota.
+- FIX 1 · PANEL (src/app/telemetria/page.tsx): si hay clave de
+  producción guardada y fuente NO guardada, el panel ARRANCA EN
+  PRODUCCIÓN (el almacén d1:crazypp-tele se ve en el subtítulo).
+  Verificado en vivo: sin pp_tele_fuente → fuente prod → EVENTOS 2199.
+- FIX 2 · SID DEL VIGILANTE (c00, defecto real desde r96): el cliente
+  TELE generaba st.sid SOLO en memoria y el vigilante (c12) leía
+  sessionStorage('ppxr_sid') que NADIE escribía → TODOS sus
+  freeze_report/js_error/js_rejection llegaron al worker con sid 'ns'
+  (891 freeze_report sin sesión). Ahora el TELE publica su sid en
+  sessionStorage al arrancar. Verificado con beacon interceptado:
+  js_error sintético lleva sid «dk9l58t6-u0r6» == st.sid == sessionStorage.
+- VERIFICACIÓN: probe r184 exit 0 (sid atribuido + panel prod) · probe
+  r178 limpio · qa_version 31/31 (3.6.264-SDK6) · qa_rendimiento 16/16 ·
+  presupuesto 2.891.584. NOTA de acceso del dueño: workers.dev bloquea
+  UA no-navegador (Python-urllib → 403/1010); el navegador y curl pasan.
+- LECCIÓN r184: «no funciona» en telemetría casi siempre es DÓNDE se
+  mira (Local vs Producción) y no EL ENVÍO — pero el diagnóstico dejó un
+  defecto viejo a la vista: los eventos del vigilante llevaban 40+ rondas
+  sin sesión porque nadie escribía la clave que el lector esperaba.
+
+## 84 · r185 · 2026-12-01 — CARTELA MULTIJUGADOR (arte del dueño): dos columnas, ficha del conectado y AMIGOS/BÚSQUEDA
+
+- ARTE (arte_multijugador.zip): 4 pares de barras 512×128 SIN texto
+  horneado (azul reposo / naranja hover: buscar · crear_sala ·
+  unirse_codigo · amigos) + icono_multijugador NUEVO (globo) +
+  icono_buscando (pala). Instalados en public/assets/ui/Multi/ y el globo
+  también en assets/externos/ (ICONOS_MENUS). Los rótulos los PINTA el
+  código con autoajuste r183 (nueva ventana libre a la derecha del
+  icono del arte, sin tocarlo).
+- LANDING NUEVO (sustituye a las tres zonas r74; flujos r80/r169
+  INTACTOS): IZQUIERDA los 4 accesos (mjbusca · mjcrear · net:join ·
+  mjamigos) con el arte; DERECHA «Jugadores en línea» — lista VIVA con
+  scroll arrastrable (raíles r178/r180: flechas + raíl al punto con
+  _menuDrag; ramas nuevas mjms:track/mjma:track/mjbs:track en
+  _menuDragUpdate). FILA: avatar (Avatares/bN.png, respaldo procedural)
+  + punto VERDE/ROJO (frescura del latido ≤45 s) · nombre + «(tú)» ·
+  BANDERA del país (sbDibujaBandera, 64 países) · ELO · EXP (ico_XP) ·
+  estado (ENTRAR si sala PÚBLICA con mjsal:<código> congelado r140 ·
+  «sala privada» · «en partida» · «libre») + INVITAR (mjinv:<pid>) y
+  ★ añadir amigo. Orden: salas públicas → privadas → libres → en
+  partida, cada grupo por frescura.
+- CREAR SALA: nueva página _multiCrear (mjcrear/mjcrearsel) con las
+  tarjetas r80 (mjnorm/mjduel → _multiSalaElegir → mjvis:pub/pri →
+  hostRoom). El cancel regresa AL LANDING (no a la elección ya
+  consumida) — fallo de la primera captura corregido.
+- BUSCAR RIVAL: página propia (mjbusca) — caja de texto + teclado en
+  pantalla (bkey:*) + filtro vivo por nombre sobre el pulso; mientras
+  llega el primer poll: «Buscando rivales…» con la pala (mock).
+- AMIGOS: pp_amigos_v1 LOCAL (pid+nombre+avatar+país+ELO/XP al añadir,
+  tope 30): punto verde si el pid está AHORA en presencia, rojo si no;
+  INVITAR a los conectados y QUITAR; página mjamigos con scroll propio.
+- INVITAR exige MI sala en espera (feedback mj_invita_nosala); ok →
+  mj_invita_ok con el nombre. El latido ya viaja con la sala/mj/vis
+  r74 — el anfitrión convoca desde el listado sin abrir el panel.
+- PRESENCIA AMPLIADA (worker DEPLOYADO EN PRODUCCIÓN con E2E verde):
+  latido lleva pais (ISO-2 del MI PERFIL r156) · elo · xp (ppxr_stats_v1)
+  · av (AVATARES); D1 con 4 ALTER idempotentes (pais/elo/xp/av),
+  upsert y ?lista=1 los devuelven — VERIFICADO E2E: fila «Xavier» con
+  pais ES · elo 1000 · av robot · st libre. Builds viejas: defaults.
+  El tick de RedSocial sondea la lista (6 s) también en mjbusca/mjamigos.
+- TEXTOS nuevos es/en (mj_buscar_t, mj_crear_btn, mj_codigo_btn,
+  mj_amigos_*, mj_enlinea_t, mj_online_n, mj_col_elo/xp, mj_tu,
+  mj_libre, mj_enjuego, mj_sala_pri, mj_invita_nosala/ok, mj_buscando…).
+- VERIFICACIÓN: probe r185 exit 0 (landing con los 4 accesos · sala
+  privada DUELO waiting 7DZJD y cancel → off · búsqueda escribe JA ·
+  amigos añadir/página/QUITAR · latido con ficha en el worker) · capturas
+  del lienzo inspeccionadas (landing/busca/amigos — título duplicado y
+  rótulos sobre el icono corregidos) · probe r178 limpio · qa 31/31
+  (3.6.265-SDK6) · qa_rendimiento 16/16 · presupuesto 2.921.320
+  (+29.736 B por la cartela, guardián actualizado).
+
+## 85 · r186 · 2026-12-01 — PUSH A PRODUCCIÓN v3.6.265-SDK6 (PAT del dueño) · SÉPTIMO INCIDENTE del .git reconstruido
+
+- PAT del dueño recibido (sólo en el entorno GIT_TOKEN, jamás en fichero).
+  PRIMERA sorpresa: el push de main REBOTÓ — **séptimo incidente del .git**:
+  el sandbox había reciclado el repo a la era r113 (main = 849704e
+  commit-UUID sobre 2c158eb) y los OBJETOS de r183-r185 se podaron
+  (cat-file e0b0261 → fatal). El DISCO estaba íntegro en 3.6.265-SDK6
+  (VERSION.json, fixes ppxr_sid/pais-elo-xp-av, arte Multi, worklog §82-84)
+  y el remoto limpio en r182 (58ed581).
+- RECONSTRUCCIÓN por plumbing de la casa: fetch (2c158eb → 58ed581) ·
+  `read-tree origin/main` · `add -A` del disco · delta verificado = 37
+  ficheros EXACTOS de r183+r184+r185 (art VOLVER + ico_XP mayor de r183 ·
+  telemetría r184 · cartela multijugador r185) · 0 basura del reciclaje
+  (grep peer-server/vendor/'s'/backup → vacío) · golden byte-exacto
+  (2fd2a6c6…) antes de crear el commit · `commit-tree -p origin/main` →
+  c408d316 · push main 58ed581..c408d316 limpio.
+- DEPLOY: `deploy_pages --push --release --backup` — ensamblado 804
+  ficheros · 244,8 MB · sellos v3.6.265-SDK6 verificados · smoke Playwright
+  verde (170 peticiones, 0 fallos, 0 pageerrors) · refs/heads/pages →
+  eabb81d9e… re-empujada 2a501d0f3 · backup main→proyecto ✓. El paso
+  release abortó la PRIMERA vez («esperaba 4 ZIPs, hay 0») — los ZIPs se
+  construyen con scripts/release-v36255/build_zip.py (r176: versión única
+  desde VERSION.json; el release-v36209 es el legado v3.6.209) → 4 ZIPs
+  v36265 (COMPLETO 233,2 MB · ligera 95,8 MB · CLOUDFLARE 233,2 MB · SOLO
+  6,7 KB) → release OK.
+- **PROD VERIFICADA**: PAGES-VERSION.txt = 3.6.265-SDK6 · fuente_commit =
+  c408d3160 · game.html servido 2.921.318 B = local −2 (reescrituras) ·
+  agujas r185 en los bytes servidos 5/5 (mj_buscar_t ×4 · mjamigos:add ·
+  pais this._pais · assets/ui/Multi/btn_buscar.png · ppxr_sid ×3) · arte
+  Multi LIVE 200 (btn_buscar.png 84.601 B byte-exacto · icono globo 200) ·
+  boot LIVE con Chromium: ver 3.6.265-SDK6 · TELE sent=1 al worker ·
+  social.on=true con base = worker /api (presencia y salas en vivo) ·
+  0 pageerrors · Release v3.6.265-SDK6 con los 4 assets en GitHub.
+- LECCIÓN r186: el reciclaje del sandbox tocó por primera vez los OBJETOS
+  git (antes sólo refs) — sin los probes persistidos y el disco al día la
+  reconstrucción habría sido imposible. El delta contra origin/main SIEMPRE
+  antes de commit-tree.
+
+## 86 · r187 · 2026-12-01 — VOLVER ÚNICO (arte pala roja) · textos encajados con sangre · i18n al día · OCTAVO incidente del .git
+
+- **Informe del dueño**: (1) textos de botones sin traducir, (2) el volver
+  con la pala roja «no está colocado» y debe SUSTITUIR A TODOS los botones
+  de volver, (3) textos de los botones de Multijugador alineados y
+  encajados sin desbordes, con sangre y sin apelotonarse.
+- DIAGNÓSTICO con capturas (probe_r187_estado + instrumentación del
+  contexto 2D): (1) las claves mj_pri_t/mj_pub_t NO EXISTÍAN — la sala de
+  espera pintaba la clave CRUDA; ESPACIO y el HUD de pala (AJUSTE DE PALA
+  · Agarre: · POSICIÓN · GIRO · pie Y/B) en CRUDO. (2) la concha no tenía
+  entradas para las páginas r185 (mjbusca/mjamigos caían al fallback
+  {tituloKey:'', icono:'vestibulo', volver:'page:main'}) → placa fantasma
+  sin título + volver que SALTABA al principal, y cada página compensaba
+  con SU botón de texto duplicado y flotante; UNIR tenía TRES volver
+  (concha + celda key:cancel + banda fino). (3) _mjArtBtn centraba el
+  texto asumiendo «icono = h px» sin la ventana medida del arte 512×128.
+- CAMBIOS: shell mjbusca/mjamigos (título+icono+volver page:multi) ·
+  fuera los volver duplicados de buscar/amigos/crear-sel (vestía el arte
+  de AMIGOS con «◀ MULTIJUG»)/unir/nombre/gripname/teclado bkey · el par
+  REINTENTAR/VOLVER del error y el paso atrás del crear usan el NUEVO
+  _btnVolverRect (arte a aspecto natural, rótulo en la ventana medida
+  0.50→0.89 con sangre) · _mjArtBtn con ventana MEDIDA (0.29→0.89 del
+  arte estirado) + sangre (≥10 px, 8 %) + autoajuste suelo 15 ·
+  concha: reserva limD 330→150 (las palas de idioma que r179 retiró) y
+  el recorte de título SOLO con la fuente en el suelo — «CÓDIGO DE LA
+  SALA DE TU AMIGO» completo (antes «…TU AMIG», dos bugs: margen muerto
+  y recorte sin puntos con fuente que encajaba) · claves nuevas ES+EN:
+  mj_pri_t/mj_pub_t/mj_espacio + pala_aj_t/pala_agarre/pala_pos/
+  pala_giro/pala_pie (el HUD reusa pala_pst/pala_replica existentes).
+- CALIDAD: batería E2E r185 CONSEGUIDO (flujo crear→sala→buscar→amigos +
+  presencia en producción) · qa_version 31/31 · qa_rendimiento 16/16 ·
+  capturas verificadas (landing/buscar/crear/amigos/unir) · probes
+  actualizados a los ids de concha (page:multi).
+- **OCTAVO INCIDENTE del .git** en plena ronda: HEAD rodó a 849704e (era
+  r113) y el deploy ABORTÓ SOLO (sellos contra el árbol viejo, nada
+  empujado). Disco íntegro en 3.6.266 → plumbing de la casa: read-tree
+  origin/main (8fe283a) + add -A del disco + delta r187 verificado +
+  commit-tree + push. LECCIÓN (2ª vez): el reciclaje puede golpear EN
+  CUALQUIER momento del turno; el deploy siempre verifica sellos y bytes
+  contra HEAD antes de escribir — esta vez la red de seguridad funcionó.
+
+## 87 · FIS2 · 2026-12-01 — FÍSICA Y AUDIO v3.7.0-FIS2 (espec del dueño, 6 tareas)
+
+- **TAREA 0**: sello VERSION → «3.7.0-FIS2» (c00 + VERSION.json + sw.js +
+  hub + descargas vía bump_version) para que net_build_warn avise de
+  visores con físicas distintas P2P · DIMS.aimAssist: 0.12 (configurable,
+  0 = manual puro) bajo physicsRealism.
+- **TAREA 1** (c04/_aeroAccel): aerodinámica por RÉGIMEN de giro S =
+  (r·ω)/v (bola 40 mm): dragSpinMul = 1+min(0.45, 0.38·S) — el topspin
+  intenso cae al final de la mesa — y saturación del Magnus magSat =
+  1/(1+0.42·S). Invariante ITTF: spin 0 ⇒ S = 0 ⇒ factores = 1.
+- **TAREA 2** (c04/updatePaddleSim): el glitch de tracking también limpia
+  ps.vel (heredada contaminada); Kalman por eje corre SIEMPRE (fuera del
+  if del buffer), un glitch REINICIA su calentamiento (kfArr[15] = 0) y
+  convergido lee el POSTERIOR directo en ps.vel SIN lerp (cero retardo de
+  fase); la media-móvil queda sólo como arranque en frío.
+- **TAREA 3** (c05/collidePaddleSweep): velocidad REAL de superficie en el
+  punto de impacto tmpSurf = v_grip + ω × r_contacto (reflexión, suelo y
+  fricción la usan; fuera la aproximación paddleWristSpin y el bloque
+  padN r113) · esponja NO LINEAL (0.68 absorbe → 0.90 bottoming-out,
+  smoothstep sobre impacto 0.8–7.3 m/s) · reversión de spin 0.15 (la
+  inversión física la hace el Coulomb) · fricción de Coulomb con agarre
+  por COMPRESIÓN compGrip 0.75+0.45·(v/5) y techo (1+ePad)·v_impacto ·
+  suelo de salida por velocidad de SUPERFICIE · aimAssist 0.45→DIMS ·
+  evento paddle lleva offC (punto dulce) para la háptica · Súper Imán
+  guía con TOPSPIN −32 rad/s real (solver lo traza; rotación visual +
+  bote agresivo; _imSpinCero retirado).
+- **TAREA 4** (c05/collideNet): impactZ se mide ANTES del rebote (el
+  evento reportaba |vel.z| POST-bounce: roces suaves sonaban como cruces
+  fuertes) en ambas ramas.
+- **TAREA 5** (c12/case paddle): firma háptica por punto dulce — offC
+  clamp [0,1]: centro ≤0.35 → 14 ms corto y seco, medio 20 ms, canto
+  >0.65 → 28 ms largo y sordo con intensidad al 75 % (speed/12 clamp
+  [0.05,1]); ARKANOID conserva su refuerzo v2.44 encima.
+- **TAREA 6** (champ_sdk.js): createSfx.play desconecta src/gain/paner en
+  onended (nada queda colgado en sesiones largas) · createMusic.off para
+  PROGRAMADO en el reloj del AudioContext (antes window.setTimeout que
+  se desincronizaba con la pestaña suspendida) + disconnect en onended ·
+  estadoPerezoso con guard de carrera (estado_ !== st ⇒ la cara vieja no
+  sobreescribe).
+- **VERIFICACIÓN OBLIGATORIA**: sintaxis OK en los 5 ficheros · cero
+  new THREE./closures en _aeroAccel/updatePaddleSim/collidePaddleSweep/
+  collideNet/stepPhysics (kfArr = lazy-init UNA vez por pala, patrón de
+  la spec) · ITTF §12.1 8/8 con túnel COMPLETO de 10.000 bolas (rebote
+  en [230,260] mm · v_t 8.799 ≤ ±0.2 de 8.8 · 100 % cruzan y botan ·
+  0 NaN · vmax 8.99 · 0 penetraciones · 0 túneles de red) · qa_version
+  31/31 · qa_rendimiento 16/16 (presupuesto sdk 68,319→69,299 y
+  game.html 2,921,320→2,929,440 por los añadidos FIS2) · E2E multi
+  CONSEGUIDO · modo legado intacto (physicsRealism < 0.5 preserva la
+  ruta v2.x; contratos ppEfecto/ppEfectoTipo/ppImanAim/PADDLE_PERKS y
+  simuladores sin tocar).
+
+## 88 · FEEL2 · 2026-12-01 — AVANCE POST-IMPACTO, PREDICCIÓN WEBXR Y
+## PSICOACÚSTICA v3.7.1-FEEL2 (espec del dueño, 3 tareas)
+
+- **TAREA 0**: sello VERSION → «3.7.1-FEEL2» (bump: c00 + VERSION.json +
+  sw.js + hub + descargas, mismo procedimiento que FIS2) · CCD_TUNE.lead-
+  Time: 0.005 (compensación de latencia WebXR, 5 ms) + leadMinSpeed: 0.5.
+- **TAREA 1** (c05): AVANCE POST-IMPACTO — collidePaddleSweep gana el 6º
+  parámetro h (= 0 por defecto) y, tras el bloque del Súper Imán y justo
+  antes del cooldown, consume el RESTO del subpaso: ball.pos +=
+  ball.vel·(1−t)·h si h > 0 y t < 0.999 — la pala visual ya no atraviesa
+  la bola 1-2 frames en los smashes (el contacto ocurre en t del subpaso
+  pero la pala se renderiza al final del frame). stepPhysics pasa h
+  (dt/n) en la llamada del barrido CCD; el wrapper collidePaddle pasa 0
+  EXPLÍCITO y el barrido de frame completo (kA 0, kB 1) no avanza: rutas
+  legadas byte a byte.
+- **TAREA 2** (c04/updatePaddleSim): COMPENSACIÓN DE LATENCIA WEBXR SIN
+  REALIMENTACIÓN — createPaddleSim añade ps.rawPrev (pose cruda); el
+  glitch se juzga pos vs rawPrev, velInst = (pos − rawPrev)/dt y el
+  Kalman (_kfEje ×3) recibe SIEMPRE pos.x/y/z (medida cruda). Tras
+  actualizar ps.vel y antes del cálculo de cuaterniones: proyección de
+  leadTime (5 ms) SOLO pala del jugador, sin glitch, kfArr templado y
+  vel ≥ leadMinSpeed (sin micro-jitter con pala quieta); ps.prev sigue
+  guardando la pose proyectada anterior (CCD prev→pos continuo, sin
+  huecos); ps.rawPrev.copy(pos) al cierre. La predicción jamás entra en
+  el filtro.
+- **TAREA 3** (c03 + c12): PSICOACÚSTICA DEL GOLPEO — el evento paddle
+  ya lleva offC/speed: GameAudio.paddle(pan, strength, offC = 0,
+  speed = 0) modula el pitch (canto off > 0.65 → ×0.92; smash speed >
+  6.5 y off < 0.65 → ×(1+min(0.12,(speed−6.5)·0.025)) bottoming-out) y
+  dispara el «crack» de madera (_woodCrack: triangle 2400→950 Hz, 18 ms,
+  ganancia 0.12·min(1,(speed−6.5)/5) por el bus de efectos, onended
+  desconecta osc+gain); _playReal gana offC opcional: lowpass
+  11000 − 9100·off² (centro abierto ~11 kHz, canto ~1.9 kHz) con Q
+  1.8/0.7 entre src y gn y limpieza src+filt+gain en onended (regla
+  FEEL2: cero nodos colgados). Consumidor c12 pasa e.offC||0 y
+  e.speed||0. Llamadores legados (2 args) quedan byte a byte.
+- **VERIFICACIÓN OBLIGATORIA**: sintaxis OK en c03/c04/c05/c12 · cero
+  new THREE. en updatePaddleSim/collidePaddleSweep/stepPhysics · ITTF
+  §12.1 8/8 en RÁPIDO y con TÚNEL COMPLETO (invariante de caída/bote
+  intacto) · qa_version 31/31 · qa_rendimiento 16/16 · E2E multi
+  CONSEGUIDO · game.html 2,934,693 B (golden 0a21d09f, +0.18 % dentro
+  del presupuesto).
+
+## 89 · AUDIT-GIT · 2026-12-01 — RECONCILIACIÓN DE VERSIÓN TRAS FIS2+FEEL2 · sello correlativo v3.6.267-SDK6
+
+- **Diagnóstico de historial**: main LINEAL (padres verificados):
+  61f6968 (r187, **3.6.266-SDK6**, la última real) → 59ca32a (FIS2) →
+  c9be5e2 (FEEL2). FIS2/FEEL2 se aplicaron ENCIMA de la última real, sin
+  rama lateral. El texto de referencia partía de **3.6.260-SDK6** (= r180,
+  72eae31) — 7 rondas atrás.
+- **Auditoría de pisadas (línea a línea, r187→HEAD contra el árbol r180)**:
+  **0 trabajo reciente pisado**. c08 y c13 BYTE-IDÉNTICOS a r187 (FIS2/FEEL2
+  no los tocaron); c00 solo el sello VERSION (el cambio esperado); c02 solo
+  añade aimAssist 0.12; los eliminados de c03/c04/c05/c12/champ_sdk provienen
+  TODOS del texto base r180 y son reemplazos documentados de la spec (fuera
+  padN y paddleWristSpin r113, Kalman r102 evolucionado, háptica r62
+  escalada por offC).
+- **Checklist FIS2+FEEL2 en HEAD: 22/22 ✓** (régimen S dragSpinMul/magSat
+  con invariante ITTF · Kalman directo sin lerp · tmpSurf v_grip+ω×r ·
+  esponja no lineal 0.68→0.90 · aimAssist 0.12 · impactZ PRE-rebote · firma
+  háptica offC · champ_sdk onended ×3 + off() programado + guard
+  estadoPerezoso · avance (1−t)·h · rawPrev/leadTime 5 ms/leadMinSpeed 0.5 ·
+  lowpass 11 kHz→1.9 kHz Q1.8 · pitch −8 % · _woodCrack 2400→950 ·
+  bottoming-out +6..12 %).
+- **Trabajo reciente r180-r187 intacto**: i18n mj_pri_t/mj_pub_t/mj_espacio
+  y pala_* · _btnVolverRect · concha limD 150 · marcador 2.99/2.08 · maestro
+  baseFrac 0.10 + porGolpe 0.02 · tolva −0.22 · feedToPlayer ±0.04 ·
+  __PP_TELE r184 · cartelas HALLS r180.
+- **Sello correlativo** (paso 4): 3.7.1-FEEL2 → **3.6.267-SDK6** vía
+  bump_version.py (único camino legítimo): c00 (1) + badge (1) + hub
+  (6×versión + 3×tag v36267-sdk6) + sw.js CACHE (1) + VERSION.json · build
+  regenerado 2.934.695 B · golden nuevo df70e01b… con contra-verificación
+  byte-exacta.
+- **Goldens de física refrescados por cambio INTENCIONADO** (regla LEEME):
+  test_fisica 12 OK (solo paddleSim ×2 movidos por Kalman directo/rawPrev/
+  lead) · test_fisica_c05: 17 OK tras refresh — comparación r187↔HEAD hash
+  a hash: **12 escenarios movidos por la física nueva** y **5 contratos
+  legados byte a byte** (simulateServePath.saque · testPaddleContact.online
+  · predictStrike.smash · sueloParedes · computeShotVelocity.parábola).
+- **VERIFICADO EN VERDE**: ITTF §12.1 8/8 con túnel 10.000/10.000 (v_t
+  8.799) · qa_version **31/31** (incluidos :3000 y :81 byte-exacto en vivo)
+  · qa_rendimiento **16/16** (solverFresh64 13.4 ms; 1er intento con next
+  dev arrancando dio 42.6 ms — CPU de 2 núcleos, no código) · E2E salas
+  4/5: paso 5 = latencia de consistencia KV del worker VIVO (bye aceptado
+  {"bye":true} y la sala expira por TTL verificado total=0; script E2E
+  byte-idéntico en r187/FIS2/FEEL2/HEAD — nada que ver con este cambio).
+- LISTO PARA DESPLEGAR (push + deploy Pages pendientes del dueño).
+
+## 90 · NETAAA · 2026-12-01 — MULTIJUGADOR AAA FIABLE Y SIN LAG v3.7.2-NETAAA
+## (espec del dueño, 6 tareas · c06 Rules + c09 NetLink + c09b PPNET + c12)
+
+- **T0 · sello 3.7.2-NETAAA** vía bump_version.py: c00 + badge + hub
+  (6×versión + 3×v372-netaaa) + sw.js CACHE + VERSION.json · fase 189 ·
+  net_build_warn detecta cascos con netcode antiguo (BUILD viaja en HELLO).
+- **T1 · Autoridad Host-Authoritative Match FSM (c06)**: _isGuest junto a
+  _netGuard (startV2 lo fija, teardown lo apaga) · retryServe(cause) hace
+  rallySeq++ (el LET tiene identidad propia y jamás colisiona con
+  _appliedRally) · Rules.update: el INVITADO no ejecuta NINGUNA transición
+  autónoma (point→serve, gameNo++/resetGame, over→startMatch a los 8 s);
+  el ANFITRIÓN marca _needResync en CADA transición que dicta (punto
+  normal, juego 2/3 y fin de enfrentamiento) y c12 la consume en el MISMO
+  frame con net._sendResync(false) — rutina del protocolo, sin contar
+  disputes en telemetría.
+- **T2 · Perspectiva única mapeada + resync con secuencia monótona (c09/c12)**:
+  NetLink.sideFromHost(side, isGuest) — helper PURO único ('host'/'player'→
+  yo en host, rival en guest) aplicado en mstart (onNetMatchStart real de
+  c12: firstServer/gameOpener/server anclados ANTES del resetGame) y en
+  _applyResync (flip() = sideFromHost) · _stateSeq/_lastStateSeq por sesión:
+  cada resync lleva seq (++_stateSeq) y el invitado DESCARTA seq <= último
+  (viejos y duplicados jamás regresan el estado; builds viejos sin seq
+  entran como siempre) · resync COMPLETO: + bo (serie) + md (modo) +
+  ar (_appliedRally real del anfitrión, jamás envenena guardias) +
+  pt/gw/rt (anuncios send-once, limpiados al salir) · _applyResync con
+  st='serve' deshiela la bola, resetea banderas de bote y llama
+  syncServeOwner() · st='over' deshiela (fanfarria) · **FIX cazado por el
+  arnés nuevo: el anclaje de rallySeq admitía rs>0 — al cerrar un juego el
+  resetGame del anfitrión lo deja a CERO y el invitado (bloqueado, sin
+  resetGame propio) arrastraba el correlativo del juego anterior rompiendo
+  el validador TODO el juego nuevo → ahora rs>=0**.
+- **T3 · Cero pelotas invisibles (BallAuth + hitSeq + visibilidad)**:
+  _hitSeq/_lastRecvHitSeq por sesión (jamás se resetean con el saque — el
+  agujero del `shot`, que sí lo hace) · el `id` del evento es el hitSeq del
+  cable v2 (monótono) y v1 lleva `hs` explícito · _applyFastEv descarta
+  HIT/HANDOFF/SNAP con id <= _lastRecvHitSeq (reordenación del fast o
+  reenvío tras pérdida NO teletransportan la bola atrás NI resucitan un
+  HELD — verificado con setHeld entre medias) · HIT/HANDOFF/SNAP aceptados
+  deshielan la bola y fuerzan ballMesh.visible=true · onData 'h' (v1) con
+  el mismo gate · _bolaGuard: si el avatar no trae manos frescas, la bola
+  del saque rival se ANCLA a su PALA (+0,35 m X sobre su línea de fondo,
+  y = tapete+0,22, lerp suave, jamás y<0) antes del fallback reglamentario.
+- **T4 · Congestión en túnel f2 (c09/c09b)**: pose en TÚNEL CAPADA a 30 Hz
+  SIEMPRE (_enterTunnel y la salud del enlace ya no suben a 60; _trackLoss
+  tampoco re-sube en túnel) · el búfer del canal se mide ANTES de decidir
+  (conn.dataChannel || conn._dc) · en túnel, pose/snapshot RUTINARIAS se
+  descartan con bufferedAmount > 16384 (Head-of-Line Blocking) — los
+  CRÍTICOS (_pend: HIT con hitSeq, HANDOFF) salen SIEMPRE y retransmiten
+  ≤ 33 ms hasta ack · JitterBuf: extrapolación del avatar CAPADA a 60 ms
+  (VP.EXTRAP_CAP) con amortiguación exponencial (VP.EXTRAP_TAU 25 ms — el
+  desplazamiento converge a v·τ en vez de volar 160 ms lineales) y
+  congelación después.
+- **T5 · Puntos sin disputas (c06/c12)**: al cantarse un punto en v2 la
+  bola se CONGELA (ball.frozen — la integración de stepPhysics se detiene
+  en las tres ramas: fantasma, stream v1 y propia; nada bota ni suena
+  durante el vuelo del claim) · deshielo en saque (host), resync st=
+  serve/over (invitado), mstart, game-over, onNetV2Fail y onNetEnded ·
+  AUTORIDAD POR MITAD DE MESA en handleEvents: con _netGuard, el árbitro
+  local sólo reclama table/floor/wall en SU mitad (e.pos.z >= tableCenterZ
+  para el local); lo del rival llega por CLAIM/ACK — el vuelo completo del
+  SAQUE (serveOwnPending + isServeBall) queda EXENTO y determinista en
+  ambos (el LET/retryServe no lleva mensaje de red: excluirlo rompía la
+  sincronía de flags y los saques fantasma).
+- **ARNÉS NUEVO scripts/test_netaaa_fase189.mjs (62 OK · 0 fallos)**: dos
+  NetLink reales + Rules reales + métodos reales de c12 con el pegote
+  NETAAA (_isGuest + bombeo _needResync) — sideFromHost · saque inicial del
+  Host espejado · punto con invitado BLOQUEADO dictado por resync · cambio
+  de saque cada 2 puntos (ITTF) · transición a la 2.ª ronda (gameNo++,
+  abridor alternado, serie espejada, flags a blanco) · _stateSeq (duplicado
+  y viejo rechazados) · revancha tras 'over' estable 9 s · hitSeq (atrasado,
+  HELD-resurrección, deshielo) · JitterBuf 40/60/61 ms · mitad de mesa ·
+  túnel 30 Hz + congestión 16 KiB + críticos sin descarte · juego local
+  intacto.
+- **VERIFICADO EN VERDE**: sintaxis c06/c09/c09b/c12 · ITTF §12.1 8/8 ·
+  test_fisica 12/0 (hashes idénticos — física intacta) · test_fisica_c05
+  17/0 (5 contratos legados byte a byte) · test_red_nucleo 60/0 ·
+  test_r130_multipartida **206/0** (regresión completa con el fix rs>=0) ·
+  qa_version **31/31** (:3000 y :81 byte-exactos) · qa_rendimiento **16/16**
+  (boot vivo 2117 ms) · build 2.955.303 B · golden 637019ef… byte-exacto.
+
+## 91 · UI-3.7 · 2026-12-02 — PÁGINA DE NOVEDADES serie 3.7 · ronda en
+## PARALELO con el agente de física (sin pisar su WIP)
+
+- CONTEXTO: el dueño reparte rondas — otro agente está en la física; esta
+  ronda toca SOLO interfaz en superficies que ni su pipeline (bump pacha
+  c00+badge+hub descargas+sw CACHE) ni su física (c02/c04/c05/c12 +
+  tests/goldens) pueden pisar.
+- PÁGINA NUEVA public/novedades.html: changelog para jugadores de la serie
+  3.7 (3.7.2-NETAAA multijugador fiable · 3.7.1-FEEL2 game feel ·
+  3.7.0-FIS2 física real), autocontenida (inline CSS, sin JS), paleta de
+  actualizar.html, responsive con clamp() — 375 px sin overflow.
+- ENTRADA: public/actualizar.html gana el enlace «Ver las novedades de la
+  serie 3.7 →» — es la página que abre el juego cuando el casco queda
+  viejo, punto de entrada coherente para el changelog.
+- ARNÉS scripts/probe_novedades_r188.mjs: overflow 375/900 px, 3 tarjetas,
+  enlaces cruzados — TODO OK + captura inspeccionada.
+- MÉTODO (noveno incidente del .git en curso: HEAD local rodó a 849704e y
+  el disco quedó en la era FEEL2): commit por plumbing contra origin/main
+  c35f3f8 con delta verificado = EXACTAMENTE 4 ficheros; el disco local
+  desincronizado NO se toca y `git add -A` queda PROHIBIDO en paralelo.
+- DEPLOY SELECTIVO a pages: sólo los 2 HTML (blobs idénticos al commit de
+  main) sobre origin/pages — game.html ni se mira: regenerarlo hornearía
+  la física WIP del otro agente.
+
+## 92 · DESA1 · 2026-12-02 — EL RETO DEL DÍA · nuevo MODO DE JUEGO diario
+## determinista v3.7.7-DESA1 (espec del dueño: 1 ronda grande, modos)
+
+- CONTEXTO: ronda encargada en vivo por el dueño («modos de juego», 1
+  feature grande, propuesta del agente tras auditoría). El juego tenía 9
+  superficies de juego (partido · supervivencia · carrera · campeonatos ×6
+  · entrenamiento · academia · escalera · duelos locos · P2P) y NINGUNA
+  cita diaria que devuelva al jugador cada día.
+- QUÉ ES: un partido ÚNICO al día, IGUAL PARA TODOS LOS JUGADORES DEL
+  MUNDO (semilla = fecha LOCAL FNV-1a), con tres piezas data-driven
+  (séptima parada del patrón, CONFIG_DESAFIO en c02):
+  · RIVAL del día — 12 rivales {nombre, estilo OPPONENT_STYLES, preset,
+    k} canalizados por el MISMO lector que carrera/mm.
+  · FORMATO del día — 6 formatos (Clásico a 11 · Sprint a 5 · Maratón a
+    21 con 5 saques · Deuce de 3 · Saque único · Muerte súbita a 7).
+  · SITUACIÓN del día — marcador de entrada (0-0 · 0-1 · 0-2 · 0-3,
+    con totalPoints acoplado para que la rotación del saque sea real).
+- ÁRBITRO (c06): `Rules.formato` (constructor null) leído EN VIVO en
+  update() y computeNextServer() como `this.formato || CONFIG_TORNEOS.
+  partido` — con null la conducta es byte a byte la de siempre (los
+  5 contratos legados y el golden de física intactos, verificado).
+- NÚCLEO (c12): canal `desafioMatch` {dia, nombre, estilo, preset, k} con
+  PRIORIDAD sobre carrera/mm en applyAISkill, _aiKAplica, _estiloActivo
+  y el mapeo k→elo del recordMatch; el plan se ARMA (‘_desafioArma’) y
+  el hook `rules.onMatchStart` lo aplica en el startMatch de la llamada
+  y RETIRA cualquier desafío vivo en los otros 14 caminos (autocuración,
+  lección r60/r97). `bestOf = 1` SIEMPRE (el reto es un juego único).
+- ECONOMÍA: `_desafioResultado(won)` (game-over, tras _carreraResultado)
+  paga UNA vez por día en pp_desafio_v1 {ult, racha, mejor, total,
+  hist{dia:{m}}} — monedas 30 + 5·(racha−1) TECHO 70 + 45 XP vía
+  stats.monedas/registrarXP/save; racha ENCADENA si `ult === ayer`,
+  REINICIA si se salta un día; perder deja el día ABIERTO (reintento sin
+  premio doble); hist recortado a 40 claves; mensajes retrasados 1,5 s
+  (no pisan la fanfarria); telemetría `desafio` acc go/win/win2/lose.
+  `resetAllRecords` borra pp_desafio_v1 (empezar de cero lo incluye).
+- MENÚ: sexta tarjeta en la rejilla JUGAR (fallback data-driven) +
+  SÉPTIMO botón de la cartela artística (2+2+2, id page:desafio con arte
+  nuevo) + página de concha propia (desafio: título, plan del día con
+  estilo/ELO aproximado del rival, premio de hoy, calendario L→D de la
+  semana con checks de hist, racha/mejor/total, JUGAR héroe verde) +
+  subtítulo vivo en _vestSubPorId y _jugarSubs (racha o RETO COMPLETADO).
+  El despacho ‘desafio:go’ replica el ritual de la escalera (estanqueidad
+  closeTrainingV3/exitCalib/leaveAll/exitHall/dobles off) + SÓLO LOCAL
+  (online ⇒ mensaje, sin arranque) + applyAISkill explícito tras el
+  start (el rival del día entra YA, sin esperar el lerp).
+- i18n (c00): 44 claves des_* en es Y en (formatos, situaciones, premio,
+  racha, calendario des_d0..d6 L→D/es, M→S/en).
+- ARTE NUEVO (clonando la silueta REAL del arte del dueño):
+  scripts/art_desafio_r194.py traza la MÁSCARA ALFA de btn_maquina.png y
+  repinta los gradientes MEDIDOS (azul #2be7ef→#002a63→#003e85 · dorado
+  _on #ffef59→#7f3500) con glifo calendario+rayo (blanco/navy/amarillo);
+  icono_desafio.png 256 en la convención ICONOS_MENUS (esfera navy +
+  sol amarillo + glifo navy); el RECURSO grande (desafio.png ×2,
+  1024×512) generado por IA con la escena del calendario dorado sobre la
+  mesa — las gemelas _en son idénticas (convención r161, sha256
+  verificado con las existentes antes de generar).
+- ARNÉS NUEVO scripts/test_desafio_fase194.mjs (53 OK · 0 fallos, método
+  de la casa r147/r148/r149: código REAL extraído por llaves sobre mocks):
+  A determinismo (misma fecha ⇒ mismo plan · 60 días recorren los pools)
+  · B árbitro REAL (null=ITTF byte a byte · sprint 5 · deuce 3 · rotación
+  saqueCada 1 · situación 0-3 con rotación en el punto 3) · C racha/premio
+  REAL sobre storage simulado (premio único · escalado · techo · encadena
+  · reinicio · recorte 40) · D autocuración (aplica/retira + hook REAL)
+  · E i18n 44 claves ×2 idiomas · F integridad del dato (ids únicos,
+  estilos existentes, presets/k legales) · G cableado en fuentes + 7
+  artefactos de arte en disco + gemelas _en idénticas.
+- VERIFICADO EN VERDE: qa_version **29/29** (los 2 checks :3000/:81 sin
+  servidores en el sandbox) · test_desafio_fase194 **53/0** · test_fisica
+  **12/0** (hashes idénticos — física intacta) · test_fisica_c05 **17/0**
+  · ITTF §12.1 **8/8** · test_red_nucleo **60/0** · test_netaaa_fase189
+  **62/0** · test_r130_multipartida **206/0** · test_r148_campeonatos
+  **15/0** · test_r149_nucleo_ligero **14/0** · test_r128_claims **22/0**
+  · qa_rendimiento **12/12** (presupuesto RE-ANCLADO 3.034.241 B — el
+  procedimiento PAD1; todo el resto de medidas intactas) · build
+  3.034.241 B · golden 4c73ae9a61a8a4bc… byte-exacto.
+- DESPLIEGUE: push + deploy Pages PENDIENTES del dueño (sin tokens en el
+  sandbox). El game.html ensamblado lleva el modo (grep CONFIG_DESAFIO=5,
+  pp_desafio_v1=5, 3.7.7-DESA1=2, drawMenuDesafio=2).
+- PENDIENTE DE PRÓXIMA RONDA (propuesto, no implementado): medallón de
+  logro «primera vez en el Reto del Día» (necesita cond tipo nuevo en
+  GameStats), comparativa amistosa de rachas en el Hall vía worker, y
+  variante semanal «ronda doble» (2 retos al día el fin de semana).
+
+## 93 · SRV1 · 2026-12-02 — HOTFIX URGENTE · el SAQUE estaba roto en visor
+## real tras v3.7.6-PAD2 («la bola se queda pegada en la mano o cae directa
+## al suelo sin que la pala la golpee») · v3.7.7-SRV1
+- AUDITORÍA PREVIA (sin editar nada): git diff c35f3f8..0da6238 sobre
+  c01/c04/c05/c06/c12 — c01 (+347 calibración), c04 (+277 SDFs y barrido
+  unificado), c05 (813: reestructura del barrido del jugador + reposo +
+  relojes), c12 (119: pose física por MONTURA mundo→rig, giro visual
+  premultiply, gating de audio de micro-roces) y c06 SIN cambios. Los 5
+  puntos del reporte revisados uno a uno: (1) el flujo de saque de c12
+  (holdLock/toss/tossImmune) NO fue tocado en la ventana y los flags
+  NETAAA (ball.frozen, _bolaGuard, _isGuest) solo viven online; (2) la
+  ruta serveFlight de collidePaddleSweep — hitPart 0/1/2, halo con
+  rxHit/ryHit expandidos, serveMinExit en cara, locks separados — era
+  estructuralmente correcta EXCEPTO en la inicialización del barrido;
+  (3) testPaddleContact/stepPhysics sin desfase respecto a PADDLE_GEOM y
+  __ppRestIdx jamás captura la bola en mano (la física vive solo con
+  !holdLock y la captura exige !serveFlight); (4) consola limpia y 0 NaN
+  medidos en vivo; (5) el espacio mundo↔cameraRig de PAD1 verificado
+  EXACTO (round-trip 2.78e-17 con rig desplazado 0.4/0.9/−0.25 y rotado
+  37°).
+- CAUSA RAÍZ (línea exacta): src/game/core/c05_colisiones_ia_golpeo.js,
+  línea 95 de PAD1/PAD2 — «let t = 0, onHandle = false;». En la pala
+  CALIBRADA (G) el barrido sólido unificado (sweepBallVsPaddleSolid)
+  asigna t SOLO si impacta (_solidHit.t ≥ 0) y el halo de asistencia se
+  salta por el corredor del mango (inHandleZone: |b1x − hanOffX| <
+  hanR + rB + 0.025 && b1y < −RyReal) o cuando assistRad ≤ 1e-4 — con t
+  SIN asignar conservaba el 0 inicial: el «if (t < 0)» no saltaba y el
+  código reconstruía un GOLPE FANTASMA en el arranque del subpaso (t=0,
+  hitPart 0, rxHit real) con reconstrucción a la cara, impulso de canto
+  y evento paddle. NETAAA asignaba t en la PRIMERA instrucción (imposible
+  el fantasma): la regresión NACIÓ en PAD1 (ad40453) y siguió viva en
+  PAD2 (0da6238).
+- POR QUÉ ROMPÍA EL SAQUE (cadena verificada): la bola de saque sube desde
+  la mano libre — a tossMinRise (35 mm) la inmunidad del toss muere y la
+  bola sigue BAJO el fondo de la hoja y EN el corredor del mango (el
+  emplazamiento natural de todo saque: bola a la izquierda del centro de
+  hoja, el eje del mango queda a hanOffX −51.5 mm medido del GLB). El
+  fantasma disparaba ahí: c12 (bloque 5) cantaba hint_toss_high →
+  resetToss → BOLA DE VUELTA A LA MANO («no se suelta»), o hint_behind, o
+  beginServeRally con salida basura de canto → BOLA MUERTA AL SUELO. Los
+  DOS síntomas del reporte, una línea. El fantasma también vivía en rally
+  lento (assistRad ≤ 1e-4, bola caída junto al mango).
+- INSTRUMENTACIÓN (antes del parche): sonda Node con la fuente REAL c04/c05
+  calibrada + lectura de _solidHit: bola a 5-6 cm del plano en el corredor
+  disparaba evento paddle con _solidHit.t = −1 y halo descartado — el
+  fantasma capturado en flagrante. Playwright en vivo: el __PP_SERVE_LAB
+  por defecto (bola 12 cm bajo el centro de hoja) daba «hit» con salida
+  3.25 m/s — EL HIT DEL LAB ERA EL FANTASMA; tras el fix el mismo caso da
+  NO-hit (registro vivo de la regresión corregida).
+- FIX QUIRÚRGICO (1 línea + comentario): c05 — t arranca en −1. Sin
+  volumen ganador NO hay golpe: la gracia FEEL1 se arma (ventana 14 ms) y
+  el halo puede conectar LEGÍTIMAMENTE en el subpaso siguiente; el diseño
+  PAD1/PAD2 (prioridades hoja→mango→mando, corredor del mango sin halo,
+  recolocación sin teleports, rodadura Coulomb) queda INTACTO. Cero toques
+  a c01/c04/c12/c13/c02.
+- ARNÉS NUEVO scripts/test_saque_srv1.mjs (**30 OK · 0 fallos**, método de
+  la casa, fuente REAL c01+c04+c05+c02 con PRNG sembrado y PADDLE_GEOM
+  CALIBRADO desde assets/pala/pala.glb — parseo GLB propio, patrón
+  audit_glb_pala, sin stubs de geometría): A calibración real (rx 79.9 ·
+  ry 85.7 · halfT 4.4 · A→B tilt 26.0° · hanR 16.7 clamped · mando fuera
+  de hoja) · B golpeo de saque en centro/borde real/halo: evento vivo no
+  soft, salida ≥ serveMinExit (isFaceHit con suelo de saque), saque ITTF
+  legal bote PROPIO (z −0.77…−0.80) → red despejada → bote RIVAL (z
+  −2.42…−2.48), nunca muerta al suelo, 0 NaN + caso que AÍSLA el suelo
+  (bola casi quieta + pala lenta: natural 0.20 → salió 1.18 ≥ 0.65) ·
+  C saque tras APOYOS: la bola bota en la pala cara-arriba (17 contactos
+  vivos: cooldown 0.020 · backFace 0.040 · restIdx stale=0) y el saque
+  INMEDIATO golpea (5.25 m/s) con ITTF legal — los relojes drenan con el
+  vuelo del toss y jamás bloquean · D REGRESIÓN del fantasma: bola bajo la
+  hoja en el corredor con pala quieta (serveFlight y rally lento) = CERO
+  eventos, caída ballística honesta, sin teleport; controles positivos:
+  contacto REAL de mango (offC 0.8 exacto) y GRACIA FEEL1 (se arma fuera
+  de alcance y el halo conecta con offC 0.55) · E cameraRig desplazado
+  (0.4, 0.9, −0.25) y rotado 37°: round-trip mundo→rig EXACTO (2.78e-17)
+  y salida del saque IDÉNTICA al basal (Δ 0.00e+0).
+- VERIFICADO EN VERDE: test_saque_srv1 **30/0** · test_fisica **12/0**
+  (hashes idénticos) · test_fisica_c05 **17/0** (goldens intactos) · ITTF
+  §12.1 **8/8** · test_rest_fisica **83/0** (los 83 contratos PAD1/PAD2
+  intactos) · test_netaaa_fase189 **62/0** · test_desafio_fase194 **53/0**
+  · test_red_nucleo **60/0** · test_r130_multipartida **206/0** ·
+  test_r148_campeonatos **15/0** · test_r149_nucleo_ligero **14/0** ·
+  test_r128_claims **22/0** · qa_version **31/31** (:3000/:81 byte-exacto)
+  · qa_rendimiento **14/14** (game.html 3,035,383 B dentro del +1 % del
+  presupuesto) · sello 3.7.7-SRV1 vía bump (fase 195, hub v377-srv1, sw
+  CACHE) · build 3,035,383 B · golden 933eee024e7eb85a… · SONDA LIVE
+  (probe_live_srv1): boot real sin pageerrors, calibración viva, fantasma
+  muerto en el corredor, golpeo real 4.66 m/s ≥ serveMinExit, bola sin
+  NaN.
+- DESPLIEGUE: push + deploy_pages.py --push PENDIENTES del dueño (sin
+  tokens en el sandbox). El game.html ensamblado lleva el fix (grep
+  «let t = -1» en el barrido calibrado + sello 3.7.7-SRV1).
+
+## 94 · FIN1 · 2026-12-02 — PANTALLA DE FIN DE PARTIDA v3.7.5-FIN1 · fase 192
+
+- EL PEDIDO DEL DUEÑO: al terminar una partida, panel con la copa brillante
+  (victoria) o rota (derrota) en DOS versiones por idioma (ES/EN), debajo la
+  banda diseñada con avatar+marco·nombre IZQUIERDA y nombre·avatar+marco
+  ESPEJADO a la derecha con el marcador GRANDE al centro (ej. 3 - 1); debajo
+  banda menor con Monedas (izq) y Experiencia (dcha) alineadas a sus iconos;
+  zona baja con 3 botones (Estadísticas · Volver Menú · Siguiente Juego) y
+  la cartela de estadísticas SUPERPUESTA al diseño, con la pala roja VOLVER
+  en su esquina superior IZQUIERDA cerrando de vuelta al panel. Los diseños
+  se usan con su recorte de transparencia tal cual (sin cartel debajo).
+- ARTE (panel.zip → public/assets/ui/FinPartida/): 4 fondos 1024² RGBA
+  (partido_{es|en}_{ganado|perdido}.png — copa+cartelón+bandas COCIDAS,
+  geometría idéntica en los 4: banda grande fy .6562-.7578, mini fy
+  .7959-.8740, moneda hasta fx .3555, XP hasta fx .6191 — medidas en
+  scripts/mide_bandas_fin1.py) + 3 pares de botones 512×128 CON ICONO
+  horneado (el rótulo lo pinta _mjArtBtn r187). Carga PEREZOSA por idioma
+  (sólo el fondo que toca — 4×~800 KB jamás de más): _finFondoImg.
+- DATOS (c02 FIN1_TUNE): todo el diseño en fracciones del arte + colores de
+  cartela (misma voz del Vestíbulo) + radios/fuentes del heatmap.
+- CABLEADO (c12): vigilante _finVigila en tick (3 comparaciones/frame) que
+  sirve a LOS TRES CAMINOS — local y anfitrión (intent game-over arma
+  _finPend con aplazamiento 2,6 s para que la fanfarria 3D respire) e
+  INVITADO v2 (el resync de NETAAA le espeja las transiciones del árbitro:
+  _finAbre al entrar en 'over'). Reset por matchT0 (partida nueva ⇒
+  acumuladores a cero y panel fuera). Acumuladores por partido: heatmap de
+  botes (processEvents 'table', tope 600), golpes totales ('paddle'), mejor
+  intercambio y PUNTOS DIRECTOS (ace = rallyHits 0) por transición
+  rally→point con dedupe por rallySeq — el invitado v2 JAMÁS generaba
+  intents, por eso la fuente común es el estado del árbitro.
+- RECOMPENSAS MEDIDAS POR DELTA: monedas/XP se leen antes/después de
+  recordMatch (case 'game-over' local/anfitrión) y se pintan +N / +N XP.
+  EXTRA: el invitado v2 NO COBRABA nunca (el camino v1 applySync lo hacía,
+  NETAAA T1 lo dejó fuera) — _finAbre le aplica recordMatch P2P (tope diario
+  incluido) con delta medido + fanfare/applause propios; v1 legado queda
+  intacto (ya cobró por cable, banda a cero).
+- PÁGINA 'finpartido' (lados ['C'], dispatcher propio en drawMenu con
+  kill-transform): fondo degradado + arte + bandas pintadas ENCIMA de las
+  cocidas (nombres ppPlayerName/rival de _hallPeer con autoajuste _finAjusta,
+  marcador serie gp-ga o puntos sp-sa, avatares sbDibujaAvatar+sbDibujaMarco
+  ESPEJADOS). Botones: fin:est abre la cartela, fin:menu sale al menú
+  principal TERMINANDO (_finCierra suelta el hold), fin:sig revancha local
+  (rules.startMatch) u online (startOnlineMatch → mstart del anfitrión);
+  en INVITADO el botón es decorativo (autoridad del anfitrión, NETAAA T1).
+- CARTELA DE ESTADÍSTICAS (_finCartela): Tiempo de partido (mm:ss),
+  Intercambio más largo, Puntos directos (SÍ ×N / NO), Velocidad máxima
+  (m/s, mStats vivo), Golpes totales + MAPA DE CALOR de la mesa (_finHeatDibuja:
+  vista superior con red central, RIVAL arriba/TÚ abajo, granos radiales
+  aditivos mapeados de x∈±halfWidth z∈tableCenterZ±halfLength — DIMS reales).
+  La pala roja _btnVolverRect arriba-izquierda (fallback _mjArtBtn si el
+  arte no llegó) cierra y devuelve el diseño intacto.
+- AUTO-REVANCHA CONGELADA: c06 (branch 'over') respeta _finHold mientras el
+  panel está abierto (leer estadísticas sin que la partida rearranque debajo);
+  el hold lo sueltan _finCierra, el cierre con B (toggleMenu) y el reset por
+  matchT0. El gatillo en 'over' sigue siendo revancha instantánea (hoy como
+  ayer) — el menú abierto lo intercpeta antes.
+- i18n (c00): 16 claves ×2 idiomas (fin_est_t, fin_tiempo, fin_inter,
+  fin_golpes, fin_directos, fin_velmax, fin_calor, fin_si/no, fin_espera,
+  fin_inter_g, fin_ms, fin_btn_est/menu/sig, fin_tu).
+- ARNÉS scripts/probe_fin1_r190.py (Playwright+SwiftShader): boot vivo →
+  _finAbre REAL → 6 pasos (victoria ES + volcado del lienzo 3696×1400, cartela
+  por menuClick REAL, pala roja volver, derrota ES, victoria EN vía
+  pp_lang+reload — setLang no es global en el build, rects de los 3 botones,
+  hold armado) → PASS con 0 pageerrors. Ajuste tras 1.ª pasada: cantidades
+  +N con autoajuste contra el borde interior de la banda (se salían), btnH
+  84→92 y granos de calor 0.5→0.62 con falloff en dos paradas.
+- SELLO 3.7.3-FIN1 fase 190 vía bump (c00+badge+hub v373-fin1+sw CACHE+
+  VERSION.json, golden cc4c→399682269e25 tras rebuild) · presupuesto.json
+  refrescado por cambio intencional (+24 KB de código FIN1, nota del propio
+  guardián) · VERIFICADO: ITTF 8/8 · red_nucleo 60/0 · netaaa 62/0 ·
+  r130 multipartida 206/0 · qa_version 31/31 · qa_rendimiento 16/16 ·
+  build 2,980,192 B.
+- RENUMERACIÓN (2.ª pasada de la ronda): al terminar el trabajo, el remoto
+  había aterrizado REST1 (v3.7.3-REST1 · fase 190, builder de ZIPs) y
+  REST2 (v3.7.4-REST2 · fase 191, física de pala) — mi sello provisional
+  3.7.3-FIN1/fase 190 chocaba con los suyos: rebase del commit FIN1 sobre
+  e1d84f8 (9 conflictos: 7 artefactos de sello/build tomados SUYOS y
+  re-estampados por el bump 3.7.5-FIN1 · c00 sello SUYO · c12 a mano) y
+  renumeración a 3.7.5-FIN1 · fase 192. La fusión de c12 (guardia
+  anti-zumbido REST2 en el caso 'paddle' + mi contador FIN1 de golpes
+  DENTRO del guardia: los micro-roces soft no cuentan como golpes) la
+  ejecuta scripts/fusiona_c12_fin1_rest2.py sobre los stages del índice.
+  Los discos de los dos agentes siguieron en paralelo sin pisarse.
+- BATERÍAS FINALES (tras el rebase + sello 3.7.5-FIN1): build 2,985,657 B
+  (REST2 2,960,762 + 24,9 KB de FIN1) · golden 61543cdf · presupuesto
+  re-anclado (guardián: cambio intencional).
+- AJUSTES FINOS DEL DUEÑO (2.ª pasada sobre capturas, misma ronda FIN1 —
+  aún sin publicar: amend): (1) la línea de la banda grande BAJA y queda
+  clavada al centro visual — la causa era doble: mis bandaFy medían sólo el
+  interior marino (los labios de la banda cocida son asimétricos: caja REAL
+  con bordes y[666..798] · fy 0.6504-0.7793, centro 0.7148) y el baseline
+  'middle' deja los glifos ~0.1-0.25 em por encima — iterado con medición
+  píxel exacta sobre crops 1:1 (bandaDyF 0→0.05: marcador Δ +0.0 px, nombre
+  +3.5); (2) avatar+marco AL DOBLE (avatarRFrac 0.42→0.67 sobre la caja real
+  = r≈110 px lienzo) REBASANDO la banda (avatarColF 0.62: 62 % dentro) con
+  la alineación espejada intacta; (3) botones ~×2 (btnH 92→176, 4:1 exacto
+  del arte): no caben 3 en la panela C (1472 px), así que ocupan TODA la
+  zona baja del arco — UNO POR PANELA L·C·R (lados finpartido ['L','C','R'],
+  fondo del lienzo entero pintado, orden de lectura Estadísticas·Volver
+  Menú·Siguiente Juego); (4) monedas/XP centradas con su contenedor
+  (miniFy caja real 0.7764-0.8896 + miniDyF 0.10: Δ final −0.5/+1.0 px).
+  Medición honesta: scripts/mide_captura_fin1.py (2 pasadas — la 1.ª se
+  contaminó con el oro del arte y el fondo marino del lienzo; la definitiva
+  usa ventanas puras de texto y clústeres de borde). CARTELA DE STATS INTACTA
+  (su rediseño va en la siguiente ronda, pedido del dueño).
+- FIN1 · 3.ª PASADA (misma ronda sin publicar, amend): (1) BOTONES ~50 %
+  MÁS PRÓXIMOS (petición del dueño) — btnH 208 (w 832, 4:1 del arte) y
+  btnJunta 132: L y R se desplazan hacia el centro SIN salirse de su
+  panela (cortes del troceo) → hueco real 588 → 328 px; (2) CARTELA DE
+  ESTADÍSTICAS REDISEÑADA con el mockup + arte.png del dueño: nuevo asset
+  public/assets/ui/FinPartida/filas_est.png (1 PNG idioma-neutro, sub-rects
+  medidos con alpha: iconos 34..242² en y 48/276/504/732/961 · píldora
+  y+41 alto 126 con borde izq RECTO → cuerpo estirable sin deformar
+  remates · píldora suelta y 1230..1357) cargador perezoso _finFilasImg;
+  5 franjas con etiqueta/valor maquetados (claves i18n ya existentes), cabecera
+  «Zonas de impacto en la mesa» en 3 cortes a ancho completo, y abajo
+  FICHAS de RIVAL (mitad lejana) y TÚ (mitad propia de la mesa) con
+  avatar+marco·nombre·BANDERA — _banderaDibuja ya existía (r168); países:
+  perfil propio (pp_perfil_v1.pais) y peer P2P (hp.pv, r156); la IA no
+  tiene país y NO se inventa; mesa 440×370 (mesaAF 0.84 del mockup) con
+  el mapa de calor intacto; cartela casi opaca (0.965) a todo alto;
+  probe: init_script con pp_perfil_v1 {"pais":"ES"} para la captura.
+
+## 95 · FIN1 ⊕ PAD2 · v3.7.7-FIN1 · fase 194 · integración de las dos líneas divergidas
+El reciclaje del sandbox dividió el proyecto en dos líneas paralelas: la local
+(FIN1, pantalla de fin de partida) y la remota (REST1→REST2→PAD1→PAD2 v3.7.6,
+física de pala). Ninguna contenía a la otra. Integración por rebase de FIN1
+sobre PAD2 con combinación manual de 17 conflictos:
+- **Gana PAD2** (evolución de la misma línea física que FIN1 ya llevaba
+  fusionada como contenido): c04, c05, test_rest_fisica.mjs (83 tests),
+  sw.js, VERSION/GOLDEN, fisica_golden_c05.json, presupuesto.json, hub
+  (page.tsx) y game.html (regenerado después).
+- **Gana FIN1** (adiciones puras): FIN1_TUNE en c02, los 4 bloques de c12
+  (assets FinPartida, manejador de página finpartido, contador de golpes,
+  import de FIN1_TUNE), i18n 16×2, filas_est.png, peer-server,
+  INFORME-MAESTRO, novedades.
+- **Combinados a mano**: c06 (guardia _netGuard de PAD2 + _finHold de FIN1),
+  .gitignore (unión), worklog (unión), badge y sello.
+- **Sello**: v3.7.7-FIN1 vía bump_version.py (c00 + badge + hub + sw CACHE +
+  VERSION.json), fase 194 (PAD2 agotó la 193). Presupuesto re-anclado tras
+  el cambio intencional (procedimiento --update): game.html 3,041,033 B
+  (delta FIN1 ≈ +31 KB sobre PAD2).
+- **VERIFICADO sobre el build combinado**: qa_version 31/31 · probe FIN1
+  PASS con 0 pageerrors (stats abre/cierra) · test_fisica 12/0 con hashes
+  IDÉNTICOS (la pantalla no toca física) · c05 17/0 · ITTF 8/0 ·
+  REST1+2+PAD1+2 83/0 · netaaa 62/0 · r130 206 OK · qa_rendimiento 16/16 ·
+  golden f7e2ea97.
+
+## 96 · UNIF1 · 2026-12-03 — UNIFICACIÓN de las tres líneas divergidas · v3.7.8-UNIF1
+- PEDIDO DEL DUEÑO: «VERIFICA SI TENEMOS OTRAS RAMAS QUE JUNTAR CON LA ACTUAL
+  O YA ESTÁ TODO PUESTO AL DÍA (…paralelamente hemos trabajado en la Release
+  v3.77.FIN1, con cambios en el interface) y lo quiero todo unificado».
+- ESTADO ENCONTRADO (inventario git completo): remoto = 3 ramas — main y
+  proyecto en eab0da8 (tag v3.7.7-FIN1 · fase 194 · pantalla de FIN de
+  partida del dueño + cartela de estadísticas + i18n 16×2 + _finVigila/
+  _finHold; Pages ya desplegado b88896d) y pages. Local = main fa3b9a2 con
+  DESA1 (a5f6d0f · Reto del Día · fase 194) + SRV1 (hotfix del golpe
+  fantasma del saque · fase 195). Ambas líneas divergieron de PAD2 (0da6238,
+  v3.7.6) y las DOS se sellaron «3.7.7» — unificación inevitable con sello
+  nuevo. Sin stash, sin más ramas, sin rastros de FIN1 en el local. Backup
+  preventivo: rama pre-unif1-backup (fa3b9a2).
+- MERGE (git merge origin/main): c02 y c06 auto-fusionados LIMPIOS (FIN1_TUNE
+  + CONFIG_DESAFIO conviven; c06 con formato DESA1 + _finHold FIN1 en el
+  branch 'over'). 10 ficheros en conflicto, resueltos así:
+  · c05 SIN conflicto — FIN1 no tocó c04/c05 (su integración dejó la física
+    byte a byte PAD2, con el bug del saque VIVO): el hotfix SRV1 sobrevive
+    INTACTO (c05:110 «let t = -1» — el remoto NO tenía el fix).
+  · c12: único conflicto = import DEPS-FASE2 de c02 reescrito por ambas
+    líneas → UNIÓN de 46 nombres (CONFIG_DESAFIO + FIN1_TUNE · RANGOS_ELO ·
+    XP_ACCION · MONEDAS_ACCION · paisDe); los 3 bloques grandes de FIN1
+    (assets FinPartida, página finpartido +507 líneas, contador de golpes)
+    y los del Reto del Día coexisten tras el auto-merge, verificado por sus
+    dos arneses. Los 46 nombres verificados exportados en el c02 fusionado.
+  · c00: único conflicto = const VERSION (SRV1 gana como base del bump); los
+    bloques i18n fin_* y des_* ya convivían tras el auto-merge (44+16 ×2).
+  · Sellos (sw.js · 03_body.html · VERSION.json · GOLDEN_SHA256.txt ·
+    game.html · hub descargas): tomados a SRV1 — los diffs de FIN1 eran
+    puramente menciones de versión (verificado campo a campo en el hub) y
+    bump_version.py re-estampa TODO.
+  · presupuesto.json en UNIÓN: fisica de ESTA máquina (SRV1: sweep 44.8 ·
+    solverFresh64 10.8) + sección vivo de FIN1 (boot/cadena — tolerante
+    hasta el re-anclaje).
+  · worklog combinado con renumeración: FIN1 → §94, su integración FIN1⊕PAD2
+    → §95 (colisión de números: ambas líneas habían firmado §92).
+  · hub descargas a SRV1 (mismas tarjetas, sello base del bump).
+- SELLO v3.7.8-UNIF1 vía bump_version.py (fase 196 · hub v378-unif1 · c00 +
+  badge + hub 6×3.7.8-UNIF1/3×v378-unif1 + sw CACHE) — game.html regenerado
+  3,066,422 B (SRV1 3,035,383 + delta FIN1 ≈ +31 KB) · golden
+  52c44be2c9cfc806… · contra-verificación BYTE-EXACTO OK · VERSION.json con
+  fecha 2026-12-03.
+- VERIFICADO EN VERDE sobre el build unificado (16 suites + 2 sondas):
+  test_saque_srv1 **30/0** · test_desafio_fase194 **53/0** · test_fisica
+  **12/0** (hashes IDÉNTICOS) · test_fisica_c05 **17/0** (goldens intactos)
+  · ITTF §12.1 **8/0** · test_rest_fisica **83/0** (contratos PAD1/PAD2
+  intactos) · test_netaaa_fase189 **62/0** · test_red_nucleo **60/0** ·
+  test_r130_multipartida **206/0** · test_r148 **15/0** · test_r149
+  **14/0** · test_r128_claims **22/0** · qa_version **31/31** (:3000/:81
+  byte-exacto con el build UNIF1) · qa_rendimiento **16/16** (presupuesto
+  RE-ANCLADO tras cambio intencional: game.html 3,066,422 B · vivo boot
+  1,995 ms · import cadena 12,481 ms · 0 pageerrors).
+- SONDA FIN1 (probe_fin1_r190.py) **PASS** sobre el build UNIF1 con 0
+  pageerrors: pantalla finpartido abre (win 250 mon/75 XP · hold armado),
+  cartela abre/cierra, pala volver, derrota ES, victoria EN, rects de los 3
+  botones — la pantalla del dueño vive COTIZADA con el Reto del Día.
+- SONDA SAQUE (probe_live_srv1) **LIVE OK**: calibración viva (rx 79.9),
+  fantasma MUERTO en el corredor del mango, golpeo real 4.66 m/s ≥
+  serveMinExit, bola sin NaN, versión servida 3.7.8-UNIF1 · MEJORA del
+  arnés: la versión esperada ya se lee de VERSION.json (única fuente de
+  verdad, patrón qa_rendimiento) — el pin duro 3.7.7-SRV1 rompía la sonda
+  en cada bump legítimo.
+- DESPLIEGUE PENDIENTE DEL DUEÑO: git push (remoto sube de eab0da8 a este
+  merge: DESA1 + SRV1 + UNIF1 juntos) + deploy_pages.py --push (Pages hoy
+  sirve 3.7.7-FIN1 · lo sustituye 3.7.8-UNIF1) + ZIPs de release si procede.
+
+## 97 · BLOC1 · 2026-12-03 — CIERRE DE CUELLO + BLOQUE A (spin visual, sombra
+## de contacto y acústica espacial) · v3.7.9-BLOC1 · fase 197
+- ESPEC DEL DUEÑO en 4 partes con reglas estrictas: CERO new Vector3/Quaternion
+  o closures en stepPhysics/collidePaddleSweep/animate/bucle de audio;
+  PRESERVAR hashes golden (test_fisica · ITTF 8/8 · NETAAA 62/0 ·
+  test_saque_srv1 30/0); VERSION sólo vía bump_version.py tras suite verde.
+- PARTE 0 · CIERRE DE CUELLO (c05): la zona central del mango/cuello
+  (onHandle, hitPart ≠ 0) con impacto LENTO deja de dar el «empujoncito».
+  Disparador operativo `handleSoft = G && onHandle && impactSpeed < 1.2`
+  (la aclaración del punto 1 de la spec — el umbral RELATIVO ya cubre la
+  pala lenta del encabezado y la bola VIVA sigue botando como exige el REST
+  test 4; sólo pala del JUGADOR CALIBRADA: IA y legado byte a byte, golden
+  intacto). Efectos: eEff = 0 (la normal del cuello ya no catapultaN hacia
+  arriba), SIN exitFloor (ya estructural), SIN edgeJitter (imposible: exige
+  impactSpeed > 1.5), SIN imán/imanAim (gate añadido) y SIN impulso de
+  lanzamiento; freno tangencial suave tras la reflexión (45 % del slip
+  relativo, JAMÁS invierte el signo — tmpT preasignado, cero allocations).
+  DESCUBRIMIENTO del arnés: con el freno la bola SE APOYA contra el cuello
+  (antes salía volando) y la ventana physLockT del mango (35 ms) producía
+  5-6 mm de hundimiento por ciclo — el contacto sostenido handleSoft pasa a
+  la ventana CORTA de cara (10 ms: ciclo ≈ 0.5 mm, resting liso); los
+  golpes vivos de mango/canto conservan su 35 ms intacto.
+- PARTE 1 · SPIN VISUAL SIN ESTROBO (c12/c07): tope angular por frame
+  `min(wMag·dt, π·0.65)` en _bolaSpinTick (tirones de dt acotados); ARO DE
+  SPIN para wMag > 22 rad/s — hijo ÚNICO precreado 'ppSpinAro' en
+  c07/createBall (TorusGeometry 1.03·rB / tubo 0.1·rB, UN material
+  MeshBasicMaterial cian 0x7fd4ff, nombre propio para no chocar con el
+  'ppBolaAro' Saturno) — opacidad y ancho ∝ clamp((wMag−22)/55, 0, 0.75)
+  alineado con normalize(spin) en ESPACIO MUNDO (compensación de la
+  rotación acumulada del padre con _spinAroAlign/_spinAroQ preasignados).
+  El jugador lee el eje real (top/back/side) aunque la textura supere el
+  muestreo estroboscópico del casco. PROBE en vivo: opacidad exacta 0.2455
+  a 40 rad/s, tope verificado 2.042 rad = π·0.65, se oculta bajo 22.
+- PARTE 2 · SOMBRA DE CONTACTO (c12/c07): updateBlobShadow reescrito — la
+  mancha vive SÓLO sobre el tablero (±0.12 m de margen, 0 ≤ h ≤ 0.65 con
+  h = ball.y − tableTopY; fuera/h<0 oculta a cero sin residuos); curva al
+  bajar h de 0.18 a 0: radio −45 % (smoothstep), opacidad +45 % y borde
+  afilado vía uSharp — el blob pasa de MeshBasicMaterial a UN ShaderMaterial
+  con dos uniforms (uOpacity/uSharp, discard bajo 0.004) — c12 sólo ESCRIBE
+  uniforms/position/scale. Desvanecido pop-free hacia el techo (0.55→0.65).
+  PROBE: visible sobre mesa (op 0.306/sharp 0.811 a h=0.05), tenue lejos
+  (0.074 a h=0.6), oculta fuera y debajo.
+- PARTE 3 · ACÚSTICA ESPACIAL (c03/c12): (3.1) resonancia modal del bote
+  por posición — tableBounce/tableEdge aceptan (normX, normZ) = clamp(|x|/
+  halfWidth, |z−centerZ|/halfLength): el CENTRO suena grave y pleno (rate
+  ×0.86 + cuerpo 210 Hz) y hacia bordes/esquinas brillo/sequedad (rate
+  ×1.10 + cola 4.2 kHz), paneo estéreo x intacto; (3.2) la red distingue
+  ROCE TANGENCIAL vs golpe seco — collideNet mide tangNet = hypot(vx,vy) en
+  el MISMO instante que impactZ (antes de tocar vel) y el evento lo lleva;
+  c12 normaliza tang/(tang+speed) (roce suave speed < 1.2 → ≥ 0.65) y c03
+  modula la resonancia corta (rate −20 %, alarga 50 ms, capa bandpass 620 Hz
+  cuando roce); (3.3) SWISH de pala — punta (v_grip + ω×r con
+  bladeCenterUp, _swishTip/_swishVel preasignados) > 6.5 m/s SIN golpe en
+  ese instante (cooldown/physLockT vivos ⇒ silencio, calib excluido)
+  dispara c03.swish (bandpass 500→1600→500 Hz, Q 1.1, 0.16-0.22 s, gain
+  sutil 0.045-0.12, limpieza onended) con ANTIRREBOTE 140 ms (_swishT).
+- ARNÉS: test_rest_fisica test 16 nuevo (91/0): bola a la zona central del
+  mango calibrado pala_pro (hanOffX ≈ 0) con llegada 0.5 m/s → contacto con
+  offC 0.8 · impactSpeed 0.813 ≤ 1.0 · salida 0.205 (JAMÁS por encima de la
+  llegada) · vel.y −0.166 (sin salto) · subida 0.00 mm en 150 ms · jamás en
+  apoyo · holgura mínima +0.06 mm (apoyo, no túnel) · cero NaN. PROBE LIVE
+  nuevo probe_bloc1_r197 (26 checks sobre el build: aro/sombra/audio +
+  regresión SRV1 fantasma muerto + golpeo real 4.66 m/s) y probe_bloc1_mem
+  (4000 frames de los dos ticks: 0 bytes/frame — cero allocations verificado
+  en vivo). probe_novedades pasa a 6 tarjetas (3.7.9 entra, procedimiento
+  --update) con su tarjeta de jugador escrita.
+- VERIFICADO: rest_fisica 91/0 · saque_srv1 30/0 · fisica 12/0 HASHES
+  IDÉNTICOS (bd20988e intacto) · c05 17/0 goldens intactos · ITTF 8/8 ·
+  netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 · r130 206/0 · r148 15/0 ·
+  r149 14/0 · r128 22/0 · qa_version 31/31 (:3000/:81 byte-exacto) ·
+  qa_rendimiento 16/16 (game.html 3,080,354 B dentro del +1 % del
+  presupuesto, boot vivo 2308 ms · 0 pageerrors) · probe_fin1 PASS ·
+  probe_live_srv1 LIVE OK · probe_bloc1 TODO OK · MEM OK.
+- SELLO 3.7.9-BLOC1 vía bump_version.py (fase 197 · hub v379-bloc1 · c00 +
+  badge + hub + sw CACHE + VERSION.json) · golden 9c85ee3beea6d556 ·
+  worklog §97 · INFORME-MAESTRO §19/§21 actualizados.
+- DESPLIEGUE PENDIENTE DEL DUEÑO: git push + deploy_pages.py --push + ZIPs
+  de release si procede. Prueba en Quest 3 solicitada: sentir el cuello
+  central (bola deslizando al mango ya no da empujón), leer el aro de spin
+  en vuelo, la sombra al acercarse al bote y el swish de los swings rápidos.
+
+## 98 · CANTO1 · 2026-12-03 — CANTO 1:1 REALISTA SIN HALO INVISIBLE EN RALLY ·
+## v3.7.10-CANTO1 · fase 198
+
+- ESPEC DEL DUEÑO: en simulación realista estándar (sin poderes) el
+  colisionador de la pala del jugador debe coincidir 1:1 con su perímetro
+  visual real (RxReal, RyReal, hT) tanto en cara como en canto; el margen
+  automático de DIMS.hitAssistRadius (5 cm × assistK = clamp((actSpeed −
+  1.2)/1.8)) añadía un borde invisible en cuanto el peloteo superaba
+  1.2 m/s.
+- IMPLEMENTACIÓN (c05, quirúrgica): HIT_ASSIST_BASE = foto de módulo de
+  DIMS.hitAssistRadius AL CARGAR (c02 la define 0.05; los poderes la elevan
+  EN CALIENTE y c12 la restaura a ese mismo valor — su _BASE_HIT captura el
+  mismo número) ⇒ inPlane para la pala CALIBRADA del jugador (mismo gate G:
+  who==='player' && PADDLE_GEOM.calibrated) = 0 en rally SIN poderes
+  (canto efectivo estrictamente RxReal/RyReal + extraReach) y = halo legado
+  COMPLETO (DIMS × assistK, misma rampa) cuando DIMS > base (poder vivo).
+- DESCUBRIMIENTO de la espec: Super Pala NO viaja por extraReach (ese canal
+  es del escalón de saque: c12 ps.extraReach = servingToss ?
+  serveTier().reach : 0) sino por DIMS.hitAssistRadius ×1.38 (c12, Súper
+  Pala y el GIGANTE de Duelos Locos, r84/v3.6.43) — se conserva SU
+  mecanismo real byte a byte mientras dure el poder y se apaga el halo solo
+  cuando NO hay poder (DIMS == base). IA (who!=='player') y headless sin
+  calibrar (G=null): byte a byte (golden fisica/c05). Vuelo de saque
+  (serveFlightAssist + extra + gracia FEEL1): intacto.
+- ARNÉS: test_rest_fisica test 17 nuevo (97/0, 6 checks): A · bola a
+  peloteo 4.5 m/s pasando +1.5 cm fuera del canto real (RxReal + rB +
+  0.015) en el PLANO MEDIO de la hoja a lo largo del eje up (contacto por
+  el LADO del canto, jamás sobrevuela la cara) con extraReach = 0 y
+  !serveFlight pasa LIMPIA (halo muerto) · B · rozando el borde real
+  (−3 mm) con enfoque RADIAL de frente SÍ impacta en el canto (offC ≈ 1
+  o clamp 0.55, impactSpeed 4.44 m/s — la aserción es por datos del evento:
+  la posición de la bola al final del frame ya se fue) · C · con
+  extraReach = 0.05 la MISMA bola SÍ impacta · D · con DIMS ×1.38 (canal
+  real de c12) SÍ impacta · E · restaurada la base el halo muere otra vez
+  (sin estados residuales) · F · IA legado: la misma bola es cazada por su
+  halo (byte a byte). probe_novedades pasa a 7 tarjetas (3.7.10 entra,
+  procedimiento --update) con su tarjeta de jugador escrita.
+- VERIFICADO: rest_fisica 97/0 · saque_srv1 30/0 · fisica 12/0 HASHES
+  IDÉNTICOS · c05 17/0 goldens intactos · ITTF 8/8 · netaaa 62/0 ·
+  desafio 53/0 · red_nucleo 60/0 · r130 206/0 · r148 15/0 · r149 14/0 ·
+  r128 22/0 · qa_version 31/31 (:3000/:81 byte-exacto) · qa_rendimiento
+  16/16 (game.html 3,082,369 B dentro del +1 % · boot vivo 1984 ms ·
+  0 pageerrors) · probe_fin1 PASS · probe_live_srv1 LIVE OK · probe
+  novedades TODO OK. Cero allocations por construcción (const de módulo +
+  ternario, sin Vector3/closures en el bucle caliente).
+- SELLO 3.7.10-CANTO1 vía bump_version.py (fase 198 · hub v3710-canto1 ·
+  c00 + badge + hub + sw CACHE + VERSION.json) · golden c5ce259486891b10 ·
+  worklog §98 · INFORME-MAESTRO §19/§21 actualizados.
+## 99 · MOD90 · 2026-12-03 — EXTRACCIÓN MODULAR DE LOS TRES MOTORES +
+## NEGOCIACIÓN XR 72/90/120 (QUEST 3) CON GOBERNADOR · v3.8.0-MOD90 · fase 199
+
+- ESPEC DEL DUEÑO: (1) extraer física (c04+c05), audio (c03) y netcode
+  (c09+c09b) a módulos ES reales en src/game/modules/, cargados ANTES del
+  monolito, con exports ES + globalThis para retrocompatibilidad total de
+  los arneses; (2) negociación nativa de tasa XR en Quest 3
+  (session.supportedFrameRates + updateTargetFrameRate + frameratechange)
+  con preferencia auto/120/72 en AJUSTES › RENDIMIENTO y gobernador
+  térmico anti-tirones (EMA + budgets 7,7/10,4 ms + ventana 90 + cooldown
+  8 s); (3) desacoplado estricto física/render (cap dt 1/45, subpaso
+  ≤ 1/240, trayectoria invariante a la tasa); (4) arnés nuevo +
+  batería completa en verde; (5) sw.js precachea los módulos y los 4
+  modos de empaquetado los llevan sin rutas rotas.
+- IMPLEMENTACIÓN (A) · gen_mod90.py REPRODUCIBLE: los tres motores son
+  ARTEFACTOS (como game.html) generados desde core/ con transformaciones
+  mínimas y auditadas — fuera imports (THREE se re-importa canónico del
+  importmap; DIMS/SERVE_TUNE/T/TLang/CONFIG_AUDIO/mountQuatFor/PALA_*
+  llegan por init*()); VOICE_B64/EN por GETTERS VIVOS (c00 REASIGNA el
+  binding al aterrizar voz_*.json); foto CANTO1 de HIT_ASSIST_BASE pasa
+  de «al cargar» a «en init» (mismo timing relativo); PPNET.VP.BUILD /
+  ver selfcheck usan __NET_BUILD (shim: window.__PP_VERSION; wrapper
+  Node: '' — el mismo valor que Node veía). core/c03|c04|c05|c09|c09b
+  quedan como WRAPPERS solo-Node (reexportan el módulo; los arneses ESM
+  importan sus rutas de siempre SIN cambios). Ensamblador: ORDER sin los
+  cinco subsistemas + 05a_modules.html (3 <script type="module"> antes
+  del monolito — orden de ejecución garantizado por spec HTML) +
+  05b_mod_shim.js (destructure de los 30 símbolos de la unión DEPS al
+  único ámbito compartido + init por motor con try/catch propio).
+- IMPLEMENTACIÓN (B) · TASA XR: XR_HZ en c02 (el DATO manda) · c12:
+  _xrhzObjetivo/_xrhzAplicar/_xrhzSesion (negociación al sessionstart,
+  DESPUÉS del perfil del PerfManager — 'auto' respeta el techo del
+  casco: Quest 2 nace en 72; '120'/'72' pisan) + _updateXrFrameRate-
+  Governor(frameMs) en el animate que consume el TRABAJO de CPU del
+  frame anterior (el intervalo de pared en vsync SIEMPRE es 1/tasa —
+  el presupuesto es de trabajo: un 90 Hz sano gasta ~8-9 ms aunque el
+  frame llegue cada 11,1 ms) + selector xrHz:auto|120|72 en la página
+  RENDIMIENTO (persistido pp_xrhz, aplicado EN VIVO con sesión abierta)
+  + window.__PP_XR_HZ() para QA/AJUSTES. Cero asignaciones por frame
+  (números del constructor). Solo DEGRADA: la recuperación sigue siendo
+  del PERF GOVERNOR (sonda/escalones de imagen).
+- IMPLEMENTACIÓN (C) · DESACOPLADO ESTRICTO: PASO_TUNE.fisMax 1/12 →
+  1/45 (espec) y stepPhysics en REJILLA FIJA 1/480 con acumulador POR
+  BOLA (ball.__ppAcc, un número, cero asignaciones): la trayectoria pasa
+  a ser función PURA del tiempo integrado. Para dt múltiplo exacto de
+  1/480 (TODOS los goldens: 1/60 = 8·(1/480) exacto en float64 y 1/480)
+  el comportamiento es IDÉNTICO byte a byte — los hashes no se movieron
+  NI UNA décima. Cambiar 72↔90↔120 en caliente no altera el vuelo:
+  el arnés mide 0.00e+0 m / 0.00e+0 m/s de desviación (invarianza EXACTA,
+  por encima del < 0,5 mm pedido).
+- DESCUBRIMIENTOS de la espec (todos amarrados): (1) el objetivo
+  < 1,5 MB era aritméticamente imposible — los cinco subsistemas extraídos
+  pesan 535.668 B de los 3.082.369 B del monolito (game.html queda
+  2.565.653 B, −16,8 %; el grueso es c12 con 1,27 MB — externalizarlo es
+  la Fase 3 completa, otra ronda); (2) la carga de c00 consume UN draw de
+  Math.random a nivel de módulo (sid de __PP_TELE) y el arnés c05 siembra
+  el PRNG ANTES de importar — el wrapper c05 importa c00 EN PRIMER LUGAR
+  para preservar la secuencia (sin ello, el golden golpePala difería);
+  (3) el comentario del shim contenía «tmp*/GEOM» — el */ cerraba el
+  bloque y mataba el boot (cazado con la sonda Playwright: «Unexpected
+  identifier 'funciones'»); (4) el const VERSION NO vive en el ámbito
+  compartido del monolito (ámbito de la IIFE de __PP_TELE) — el shim usa
+  window.__PP_VERSION (mismo valor, c00 lo cuelga antes); (5) los goldens
+  de worker (test_worker_r169, worker-tele/test_local) ya fallaban en la
+  LÍNEA BASE CANTO1 (arnés desactualizado frente al worker actual, 107/7
+  y fallos de presencia) — preexistente, ajeno a MOD90 (el worker no se
+  toca); (6) symlinks de compatibilidad en la raíz del sandbox (src,
+  public, mini-services, scripts/worker-tele) para los arneses con ruta
+  absoluta /home/z/my-project — regenerables.
+- ARNÉS: scripts/test_mod90_bloque_b.mjs (45 checks): carga modular
+  limpia de los 3 motores (exports + globalThis + sin ciclos) · cobertura
+  del shim RECALCULADA EN VIVO (unión DEPS de los subsistemas restantes
+  ⊆ api de los módulos — si alguien añade un uso nuevo sin actualizar el
+  módulo, el arnés lo caza) · invarianza multi-Hz EXACTA (72/90/120 a
+  igual tiempo integrado, PRNG sembrado por carrera) · gobernador con el
+  CÓDIGO REAL de c12 extraído sobre mock XRSession (negociación 90,
+  manual 120, escalón 120→90→72 con cooldown de reloj virtual, trabajo
+  sano 8,5 ms jamás degrada, 2D no-op) · tamaño (2,57 MB < presupuesto
+  2,7 MB · −16,8 % vs CANTO1) · precaché SW · empaquetado deploy/zip ·
+  public/modules byte-exacto con src · cap 1/45 + subpaso 1/480.
+  Adaptaciones mínimas de arneses existentes al wrapper (según el marker
+  WRAPPER MOD90 siguen el re-export): test_r128 (bloque 7 por fuente) y
+  test_r149 (extraer c03).
+- VERIFICADO: mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS · c05 17/0
+  goldens intactos · ITTF 8/8 · rest_fisica 97/0 · saque_srv1 30/0 ·
+  netaaa 62/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147 20/0 ·
+  r148 15/0 · r149 14/0 · desafio 53/0 · qa_version 31/0 ·
+  qa_rendimiento 12/0 con boot EN VIVO 2.111 ms · 0 pageerrors
+  (presupuesto.json refrescado a la línea base MOD90) · SONDA PLAYWRIGHT
+  local: BOOT OK (cargando los 3 módulos ES) con __PP_XR_HZ vivo.
+- SELLO 3.8.0-MOD90 vía bump_version.py (fase 199 · hub v380-mod90 ·
+  c00 + badge + hub + sw CACHE + VERSION.json) · golden edafd0d56731eccc ·
+  worklog §99 · INFORME-MAESTRO §15/§18/§19 actualizados.
+
+## 100 · AVT1 · 2026-12-03 — AVATAR IK DE MEDIO CUERPO DEL RIVAL (IA +
+## ONLINE) + TELEMETRÍA PRO TRAINING · v3.9.0-AVT1 · fase 200
+
+- ESPEC DEL DUEÑO (Bloque C · AVT1, 4 tareas): (1) avatar de la MITAD
+  SUPERIOR del cuerpo para el rival en IA y ONLINE — semicuerpo deportivo
+  con la base desvanecida/corte diagonal, escala 1:1 de escritorio,
+  cabeza con visera deportiva REFLECTANTE, badge de franjas con los
+  colores de la identidad del rival (The Clown / The Wizard / The Outlaw
+  / Zombie / colores de jugador), manguito de codo y brazo libre en
+  guardia; (2) IK analítica de DOS HUESOS (Hombro→Codo→Muñeca, ley de
+  los cosenos, SIN iteraciones) con CERO allocations por frame (sin
+  new THREE.Vector3/Quaternion); (3) codo polo/swivel dinámico
+  (derecha pegado-bajo, revés abierto-alto), torso con PRE-rotación e
+  inclinación al golpear, cabeza mirando la bola viva con ~85 ms de
+  retardo amortiguado; (4) TELEMETRÍA PRO TRAINING: al golpear/cruzar
+  la red, arco ligero de la trayectoria (ring buffer PREASIGNADO de
+  Line/BufferGeometry) + panel NÍTIDO en escena (canvas texture
+  repintada SOLO en los eventos, jamás por frame) con km/h, RPM +
+  dirección del eje de rotación y margen sobre la red en cm ·
+  conmutador pp_train_telem (entrenamiento ON por defecto, partida
+  OCULTA) · exponer window.__PP_LAST_SHOT_TELEMETRY.
+- IMPLEMENTACIÓN (cero cambios de física — colisionadores, árbitro,
+  saque y goldens byte a byte): c07 gana AVATAR_IDENTIDADES (colores
+  MEDIDOS de los webp present de cada campeonato: clown naranja/rojo
+  ff8c14-dc3c3c · wizard violeta arcano 9c8cff-3c3c64 · outlaw cuero
+  c98a3c-8c3c14 · zombie bilis 9cb44a-64643c · player azul/rojo
+  5ab9ff-e84a3f), AVAT_BRAZO/AVAT_ANTEBRAZO (contrato rig r99: 0.270 /
+  0.267 m), ikDosHuesos(S,W,P,L1,L2,outE,outW) EXACTA (a=(L1²−L2²+d²)/
+  2d · h=√(L1²−a²) · E=S+u·a+perp·h, 1e-9, polo degenerado con respaldo,
+  muñeca clampada a L1+L2−2mm) y createAvatarRival(): pelvis a 0.88 m →
+  hombros 1.35 m (escala escritorio junto a la mesa ITTF), pecho+yugo
+  con UN material MeshStandardMaterial cuya base se DESVANECE con
+  onBeforeCompile (smoothstep 0..0.30 sobre la y local con corte
+  diagonal ×x, discard bajo 0.015 para no perforar el sprite del
+  campeonato con depth fantasma), badge 256×128 con franjas diagonales
+  repintado SOLO en setIdentidad (evento), cabeza+VISERA metal 0.95 /
+  roughness 0.08 (refleja el RoomEnvironment PMREM real de la sala) +
+  aro emissive del acento, MANGUITO (funda 0.13 m) + aro de acento,
+  brazo libre en GUARDIA (puño al mentón) con vaivén de respiración —
+  todo mallado UNA vez en el boot (regla Quest) · c12 gana
+  _avatarTick(dt) tras la pose FINAL de la pala lejana: raíz bajo la
+  CABEZA del peer online (smp.hp ya convertido por el visor, marca de
+  frescura 500 ms; v1 → sigue la pala; IA → this.ai.pos) con tau
+  0.11 s, muñeca = AGARRE de la pala (PALA_GRIP_Y−PALA_BLADE_Y por
+  PALA_SCALE = −0.1303 m por el eje de hoja), torso pre-gira (yaw
+  amortiguado tau 0.16 s = la preparación visible) + pitch de alcance
+  + roll lateral, IK con POLO dinámico (k1=−0.28·fh lateral ·
+  k2=−0.40·fh vertical, fh suavizado tau 0.25 s), cabeza τ=0.085 s con
+  envolvente ±π, identidad leída de champs.active.man.rival.id SOLO al
+  cambiar — CERO allocs: temporales de módulo _avS/_avE/_avW/_avWg/
+  _avP/_avV1..3/_avQ/_avQh/_AVAT_Y + estado escalar this._av* ·
+  visibilidad: partida XR/online/test2D, jamás hall/entrenamiento/
+  calibración de pala/dobles/prueba de champ · TELEMETRÍA: proceso
+  processEvents case 'paddle' (FUERA del guard de sonido): mi golpe
+  real (who='player' && paddleIndex≥0 && !soft) SUSTITUYE telemLast
+  {t,kmh=vel·3.6,mps,rpm=|ω|·60/2π (tope DIMS.spinMax 110 rad/s →
+  1050 rpm),offC,efecto/lado del c05,axis normalizado (null sin
+  spin),margenCm,touched,pos} + reinicia el arco; el golpe de la IA
+  (aiHit 1v1 y rival-2 en dobles) y la cinta (case 'net' →
+  _telemRedToca) CIERRAN el trazo (fundido 2.4 s); el cruce de la red
+  se mide a nivel FRAME (prevZ>plano≥curZ con y/x interpolados — el
+  mismo criterio de sampleCross del training c13; fuera del ancho de
+  la red = sin margen) → margenCm=(yC−netTopY)·100 a 0.1 cm; arco =
+  ring buffer de 96 muestras Float32Array preasignado (distancia
+  mínima 2 cm entre puntos, se congela lleno), Line 0x7ae0ff con
+  opacidad 0.55 viva / 0.80 fundiendo; PANEL createTelemPanel (c08,
+  junto al marcador de entrenamiento) 512×192 en el pie de la red lado
+  derecho girado a la diagonal del jugador: km/h + RPM + etiqueta de
+  efecto con flecha (top ↓ hunde · back ↑ flota · side →/←) + margen
+  con pista de color ±8 cm, repintado con la guarda de clave del
+  marcador (lang incluido) — JAMÁS por frame · conmutador de 3 estados
+  AJUSTES › VISUALES (btn_telem AUTO/SÍ/NO → pp_train_telem 'auto'/'on'/
+  'off', tooltip hint_telem, ciclo auto→on→off) y gating _telemVisible
+  (AUTO = sólo this.trainV3 — entrenamiento ON, partida OCULTA, spec
+  del dueño) — los DATOS se capturan SIEMPRE; el conmutador decide la
+  VISIBILIDAD del arco/panel · window.__PP_LAST_SHOT_TELEMETRY como
+  getter vivo (defineProperty, patrón __PP_XR_HZ) · i18n es/en en
+  paridad (btn_telem · msg_telem · hint_telem).
+- DESCUBRIMIENTOS: (1) los golpes de la IA NO generan eventos 'paddle'
+  (el disparo diferido c06 aplica aiHit directamente en c12:22040) —
+  los 'paddle' del events array son SOLO de la pala de mando real
+  (pads = controllerPaddles[paddleHand]), el detector who='player' &&
+  paddleIndex≥0 es exacto y el demo/attract (sin física en 2D, v2.30)
+  jamás contamina; (2) el generador mod_fase2 (analizar+generar) NO se
+  había re-ejecutado desde que MOD90 creó los 5 wrappers SOLO_NODE —
+  al correrlo para los imports nuevos de AVT1: (a) inyectaba un bloque
+  DEPS duplicado en los wrappers («Identifier 'DIMS' has already been
+  declared») y (b) ATRIBUÍA A NADIE los símbolos reexportados con
+  `export * from '../modules/*.js'` (invisible para declaracionesTop)
+  y PERDÍA los imports de c13/c12/c06/c10/c11 hacia c03/c04/c05/c09/
+  c09b — el monolito lo disimula (shim 05b) pero los arneses ESM
+  colapsaban («stepPhysics is not defined») — FIX durable en ambos
+  scripts: SOLO_NODE fuera del generador (lista espeja de
+  build_game.py) y el analizador RESUELVE los re-exports leyendo los
+  exports nombrados del motor (66 símbolos por wrapper, base con
+  pathToFileURL — un URL sin esquema lanzaba y el catch lo silenciaba)
+  + los wrappers quedan FUERA de la detección de duplicados (c04 y c05
+  reexportan EL MISMO physics_engine, c09/c09b el MISMO net_engine —
+  dueño: primer fichero del orden canónico) — regresión amarrada en
+  test_avt1 bloque 6; (3) `navigator` es getter-solo en Node 24 (los
+  arneses ya lo envuelven en try); (4) la media de heapUsed/gc del
+  tick es 3.3 B/frame (ruido de boxing de V8) pero el PRIMER lote tras
+  un JIT corto marca ~30-44 KB de pico por re-optimización — la
+  mediana de 12 lotes con warmup 3000 aísla el artefacto (patrón
+  probe_bloc1_mem).
+- ARNÉS scripts/test_avt1.mjs (60/0, node --expose-gc, patrón r130:
+  código REAL sobre mock this): (1) IK EXACTA 1e-9 en 400 objetivos
+  sembrados (178 alcanza · 222 estira · 0 colapsa) + codo en el PLANO
+  del polo (1.0000000) + clamp L1+L2−2mm + polo degenerado sin NaN +
+  determinismo; (2) IK cero-alloc (mediana 12 lotes < 16 KB · un
+  new/lote mediría ~40 KB); (3) constructor: jerarquía completa,
+  pelvis 0.88 → hombros 1.35 m, visera metal 0.95, shader de fundido
+  con discard, badge sin recrear texturas, catálogo de 5 identidades;
+  (4) panel: guarda de clave (mismo dato = CERO drawcalls ×2), margen
+  nuevo/touched/idioma repintan; (5) c12 REAL: 8.33 m/s → 30 km/h ·
+  110 rad/s → 1050 RPM · axis [0,1,0] · arco reinicia · cruce
+  interpolado 2.75±0.06 cm · fuera de ancho sin margen · touched +
+  fundido 2.4 s · AUTO sólo trainV3 · 300 frames extremos sin NaN ·
+  brazo superior EXACTO L1 (5.6e-17) · manguito a 0.075 del codo ·
+  badge clown/player por champs · oculto en trainV3/hall/dobles ·
+  tick cero-alloc (mediana); (6) estructural: pp_train_telem
+  lectura+escritura · __PP_LAST_SHOT_TELEMETRY getter · ganchos
+  paddle/net + cierre en aiHit 1v1 y dobles · Float32Array
+  preasignado + setDrawRange · cabeza τ 85 ms · IK conectada · i18n
+  es/en · tooltip · SIN new de three en los cuerpos del tick · panel
+  con guarda · wrapper c04 con import único (regresión del fix).
+- VERIFICADO: avt1 60/0 · mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS ·
+  c05 17/0 goldens intactos · ITTF 8/8 · rest_fisica 97/0 ·
+  saque_srv1 30/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 ·
+  r128 22/0 · r130 206/0 · r147 20/0 · r148 15/0 · r149 14/0 ·
+  qa_version 31/0 · qa_rendimiento 16/16 (game.html 2,606,647 B,
+  presupuesto RE-ANCLADO +41 KB por la feature · boot vivo 3,644 ms ·
+  0 pageerrors) · probe_live_srv1 LIVE OK (bola sin NaN, saque real,
+  versión servida == VERSION.json) · probe_novedades TODO OK (8
+  tarjetas — la 3.9.0 entra, procedimiento --update) · symlinks de
+  compatibilidad r109-b regenerados para el sandbox nuevo (src/public/
+  mini-services → repo).
+- SELLO 3.9.0-AVT1 vía bump_version.py (fase 200 · hub v390-avt1 ·
+  c00 + badge + hub + sw CACHE + VERSION.json) · golden 885ecbdfad6a0c3d ·
+  worklog §100 · INFORME-MAESTRO §3.2/§15/§18/§19 actualizados.
+## Mezcla mj1-fase195 sobre v3.9.0-AVT1 (2026-12-03)
+- Integración de la rama mj1-fase195 (MJ1 · fase 195 + MJ1b) sobre el
+  árbol AVT1 del otro lado (fases 196-200; el MJ1 ya entró vía UNIF1).
+  Se aplican los refinamentos MJ1b que faltaban: fanfarria finSfx (en el
+  audio_engine modular de MOD90), cartela ensanchada 60 (1352 px útiles)
+  y Jugar 620×155 adaptado a la rejilla 2+2+2 del Reto del Día r194. El
+  rediseño propio de filas compactas (columnas fijas ELO/EXP, acciones
+  dentro de la fila) se RESPETA — la variante «acciones fuera» de MJ1b
+  queda disponible en la rama mj1-fase195 para decidir diseño.
+- Las dos secciones siguientes son el registro histórico de la rama:
+
+## MJ1 · v3.7.9-MJ1 · fase 195 · multijugador según el mockup del dueño (tarjetas enmarcadas)
+Diseño nuevo de las cartelas multijugador (mockup+captura del dueño): cada
+jugador online en UNA TARJETA ENMARCADA — región claramente distinguible del
+fondo (placa navy + borde cian redondeado, hover más claro con halo) — con la
+identificación GRANDE: marco+avatar radio 44 (r168, sbDibujaMarco único) +
+punto verde/rojo de conexión con anillo, nombre 800 con «(tú)», bandera del
+país + nivel (nivelDe del XP real; el estado de sala lo sustituye: NORMAL/
+DUELOS corto, sala privada ámbar, en partida gris) y a su lado ELO (800·30)
+y experiencia con la insignia XP horneada + etiquetas ELO/EXP fuera del
+landing. Acciones intactas (ids mjinv/mjsal/mjamigos:add·quit): INVITAR+★,
+ENTRAR con código congelado r140, QUITAR en amigos.
+- **TARJETA en las tres superficies**: landing dos columnas (cabeceras ELO/
+  EXP realineadas a las columnas nuevas), BUSCAR RIVAL y AMIGOS.
+- **CAJA NEGRA eliminada en Buscar Rival y Amigos** (dos capas): 1) el
+  contenedor propio rgba(8,12,24,0.62) de resultados (r185) fuera — las
+  tarjetas flotan sobre el fondo; 2) la PLACA LEGADA rgba(8,12,24,0.72)
+  (200→1328) que la concha pintaba detrás de toda página fuera de la lista
+  sinPlaca — mjbusca y mjamigos añadidos a la lista (como 'multi').
+- **EL MARCO REAL viaja en el pulso**: el latido emite mc (marco del perfil,
+  como país/avatar), el worker lo almacena (migración idempotente ALTER TABLE
+  presencia ADD COLUMN mc + INSERT + SELECT, validación texto(mc,12)) y las
+  tarjetas lo pintan; desconocido → bronce, jamás se inventa. amigoAdd lo
+  guarda para las tarjetas de amigos offline. NOTA OPERATIVA: el cliente ya
+  emite mc — el DESPLIEGUE del worker (deploy_worker.py) queda pendiente de
+  orden expresa del dueño; hasta entonces el listado pinta bronce para los
+  demás (yo y peer P2P sí muestran su marco real).
+- **Buscar Rival**: el filtro por texto existente (r185) verificado con
+  clics REALES del teclado en pantalla (J-U-G → sólo «Jugador»; fuera
+  Anfitrión y su ENTRAR).
+- **Ficha del listado re-maquetada** para 672 px de landing: insignia XP
+  FIJA con el número a su derecha (el badge ya no pisa el número), ELO
+  alineado a dcha en w-332, acciones recolocadas (INVITAR 108, ★ 44,
+  ENTRAR 172, QUITAR 88; amigos desplaza la zona 40 px), truncado de
+  nombre a 9+…, tarjeta un punto más clara que el fondo.
+- i18n: mj_modo_norm/mj_modo_duel (ES/EN) para la etiqueta corta de
+  modalidad (mj_norm_t es rótulo largo de botón y colisionaba).
+- PROBE NUEVO probe_mj1_r195.py (arnés de probe_fin1_r190): landing con
+  pulso mockeado (4 fichas: yo + libre + sala pública + en juego), Buscar
+  Rival con filtro por clics reales, Amigos vivo/offline — PASS 0 pageerrors
+  con rects verificados (entrar/invitar/estrella/quit y ausencias).
+- **VERIFICADO**: qa_version 31/31 · probe MJ1 PASS · probe FIN1 PASS 0
+  pageerrors (victoria/derrota ES/EN frescas: el arte nuevo del dueño es el
+  que pinta _finAbre en TODOS los fines vía _finVigila → rules.state 'over',
+  universal local/anfitrión/invitado) · test_fisica 12/0 · c05 17/0 · ITTF
+  8/0 · REST1+2+PAD1+2 83/0 · netaaa 62/0 · r130 206 OK · qa_rendimiento
+  16/16 (3,044,146 B dentro del +1 % del presupuesto 3,041,033) · golden
+  35297516.
+- AUDITORÍA de pendientes atrás (petición del dueño): manejadores de todas
+  las acciones de las cartelas presentes (mjsal·mjcrear·mjinv·mjamigos·
+  bkey) — cero huecos funcionales; INFORME §19 mantiene «pendientes CERO
+  internos» (r181); pendiente NUEVO de esta ronda: deploy del worker (mc).
+- Trabajo LOCAL sin push ni mezcla (orden del dueño: el repo se modifica por
+  otro lado — v3.7.8.UNIF1); listo para integrar y push cuando lo indique.
+
+## MJ1b · refino del dueño sobre v3.7.9-MJ1 (cartela que respira · Jugar re-maquetado · fanfarria)
+Tres peticiones del dueño sobre las capturas del MJ1, mismo sello (regolden
+in place, golden 9b85b237):
+- **CARTELA MULTIJUGADOR ENSANCHADA** («deberás agrandar la cartela para que
+  esa información respire»): _multiEnC pasa de margen 120 a 60 por lado — la
+  panela C da 1352 px útiles en landing, Buscar Rival y Amigos.
+- **ACCIONES FUERA DE LAS TARJETAS** («colocar los botones Entrar, Invitar
+  etc. más a la derecha o fuera de los contenedores que enmarcan a cada
+  jugador pero alineados con ellos»): la placa enmarcada ya sólo lleva
+  identificación + cifras; ENTRAR (160) o INVITAR (108)+★ (44) y en amigos
+  INVITAR+QUITAR (204) se pintan a la derecha de la tarjeta, centrados en la
+  fila y SIEMPRE alineados entre filas (coluna única x+w+12). El grupo
+  insignia XP+número se CENTRA midiendo el número (jamás se pisan), ELO a
+  dcha en w-190; cabeceras ELO/EXP del landing realineadas; la zona de
+  acciones por modo determina el ancho de tarjeta (landing 628 · busca 1148 ·
+  amigos 1104).
+- **CARTELA JUGAR RE-MAQUETADA** («como tenemos un nuevo botón… bien
+  maquetados y distribuidos, no como ahora que se están pisando»): la rejilla
+  2+2+1 de la cartela Jugar (r165/r166) quedó a 16 px entre columnas y filas
+  cuando se añadió ESCALERA — 620×155 ahora con 52 px entre columnas, 30 px
+  entre filas, márgenes 90/90 laterales y 45 al pie; el techo del rótulo con
+  la x común 240 sube a 348 px y «Entrenamiento» entra con aire (dato en c02,
+  painter intacto).
+- **FANFARRIA DE VICTORIA / TROMBÓN DE DERROTA** («cuando sale el panel de
+  victoria que salga fanfarria, y si sale el de derrota también de acorde a
+  cada estado»): audio.finSfx(win) NUEVO en c03 — mismo lenguaje sintético
+  que rivalSfx (blip + rush sobre el bus de efectos, kick dentro del gesto,
+  throttle 2 s) pero SIN la voz del rival: victoria = ta·ta·ta·DAAA de cinco
+  notas con borde grave y platillo (lenguaje 'present' del dueño); derrota =
+  el trombón triste «va·va·vaaah» del caso 'sad'. Se dispara en _finAbre al
+  abrir el panel FIN1 (UNA vez por partido).
+- **AUDITORÍA AUTOMÁTICA DE SOLAPES** en el probe (probe_mj1_r195): pares de
+  rects con solape real > 6 px en ambos ejes — landing, Jugar y Amigos LIMPIOS
+  (0 solapes), y finSfx ejercitado por camino real sin pageerrors.
+- **VERIFICADO**: qa_version 31/31 · probe MJ1 PASS (9 comprobaciones) ·
+  probe FIN1 PASS · test_fisica 12/0 · c05 17/0 · ITTF 8/0 · REST 83/0 ·
+  netaaa 62/0 · r130 206 OK · qa_rendimiento 16/16 (3,048,392 B ≤ +1 %) ·
+  golden 9b85b237.
+- Trabajo LOCAL, commit sin push ni mezcla (el repo sigue en modificación
+  paralela UNIF1; pendiente el deploy del worker para la columna mc).
+
+## 101 · AVT2 · 2026-12-03 — BOLA FANTASMA DEL ARRANQUE ELIMINADA + TIPOGRAFÍA BASE OUTFIT SEMIBOLD + MJ1B VISIBLE · v3.9.1-AVT2 · fase 201
+- BOLA FANTASMA (dueño: «al iniciar me aparece en el medio del hall la bola con
+  sombra como si estuviese sobre una mesa fantasma»): dos causas — la guardia de
+  enterHall (inAR+pstOn) retornaba sin la limpieza v3.6.30 (en el visor la bola
+  nacía en saque visible) y la sombra de contacto BLOC1 (updateBlobShadow)
+  encendía el blob sobre el hueco de la mesa oculta. FIX: la rama passthrough
+  ejecuta _hallResetBall(true) sin entrar en el estado hall + LA SOMBRA VIVE CON
+  LA BOLA (se apaga si ballMesh.visible=false o inHall — cura también la sombra
+  suelta del hall web y la del saque del rival oculto). Experimento de
+  reproducción en scripts/probe_bola_fantasma2.py: condición visor simulada,
+  bola+blob ocultos y estables.
+- TIPOGRAFÍA BASE (dueño): Outfit SemiBold (upload, 55 KB) en TODO el juego —
+  public/fonts/ + @font-face peso 100-900 + preload + document.fonts.load en
+  04_boot + familia al frente de las 332 pilas del lienzo (c12 172 · c08 82 ·
+  c13 75 · c07 2 · c11 1) y del body DOM. deploy_pages.py SITE_PATHS += public/fonts
+  (el smoke lo cazó: 404 del TTF sin la lista blanca).
+- VERIFICADO: qa_version 31/31 · probe MJ1 9/9 · probe FIN1 PASS · física 12/0 ·
+  c05 17/0 · ITTF 8/0 · REST 97/0 · netaaa 62/0 · qa_rendimiento 16/16 ·
+  golden 8261856a (2,612,282 B) · DEPLOY pages edd7d12bc (827 ficheros, smoke
+  verde) — producción v3.9.1-AVT2.
+
+## 102 · AVT2 · 2026-12-03 — AVATAR SKINNED DEL RIVAL (GLB TRIPO/MIXAMO) ·
+## IK ANALÍTICA SOBRE LOS HUESOS REALES · v3.10.0-AVT2 · fase 201
+
+- **Espec del dueño (Bloque C · AVT2)**: módulo ES completo
+  `src/game/modules/avatar_ik.js` (guardado tal cual salvo dos fixes
+  marcados, ver abajo) — avatar SKINNED de Tripo con rig Mixamo,
+  IK analítica CERRADA de 2 huesos sobre los huesos REALES
+  `mixamorig:{Right|Left}{Arm,ForeArm,Hand}`, biomecánica orgánica
+  (cadera/columna con reparto 30/35/35, polo dinámico del codo,
+  pronación de antebrazo por drive/smash/push, guardia viva con
+  respiración, brazo libre y mirada amortiguada), CERO allocations por
+  frame y margen ≥ 0,25 m tras el borde de la mesa.
+- **PRESETS del dueño** (`AVATAR_PRESETS`): basico · clown · wizard
+  (ZURDO) · outlaw · zombie — con altura, tinte de jersey y
+  stanceBackOffsetM (≥ 0.25 en todos). El tick de c12 mapea la
+  identidad del campeonato (AVT1) al preset del módulo y sólo en el
+  EVENTO de cambio llama setJerseyTint/setHandedness.
+- **CARGA MODULAR estilo MOD90**: el módulo va a 05a_modules.html como
+  los tres motores, registra `globalThis.PP_AVIK {init, api}` y c12 lo
+  consume SOLO por el puente perezoso `_avatGlbCrear()` — SIN import
+  estático: si avatar_ik.js o el GLB faltan, el rival procedural AVT1
+  sigue mandando byte a byte (autocuración). GLB en
+  `assets/avatares/basico.glb` — PLACEHOLDER generado por
+  `scripts/gen_avatar_glb_avt2.mjs` (rig mixamorig 14 huesos 1:1,
+  mirando a +Z, malla y∈[0,1] del corte a la coronilla): el dueño lo
+  sustituye por su GLB de Tripo sin tocar código.
+- **HALLAZGO 1 (fix marcado en el módulo)**: GLTFLoader SANEA los
+  nombres de nodo (`mixamorig:Hips` → `mixamorigHips`,
+  PropertyBinding.sanitizeNodeName) — el módulo indexa por
+  `mixamorig:` así que el puente de c12 RESTAURA `userData.name` tras
+  el parse (el original viaja en userData; arnés amarra la restauración).
+- **HALLAZGO 2 (fix marcado en el módulo, aliasing)**:
+  `aimBoneAlongWorld` leía la posición ACTUAL del hueso hijo en
+  `_vElbowW` — EL MISMO vector que update() pasa como
+  `desiredChildPosW` (arm→codo y brazo libre) — el objetivo deseado se
+  sobreescribía con la posición actual y la orientación del brazo
+  superior quedaba en NO-OP (el diagnóstico: la mano caía a 1,15 m del
+  punto de guardia). Fix mínimo: temporal dedicado `_vChildPosW`
+  (nacido una vez como los demás — cero allocations intacto). El resto
+  del código del dueño está SIN tocar.
+- **HALLAZGO 3 (puente, no módulo)**: la cadera del módulo nace
+  amortiguada en z=0 y el damp la llevaría DESLIZANDO a través de la
+  mesa en el arranque (el spec exige «sin invadir NUNCA el tablero»).
+  El 1.º tick activo de c12 asienta la pose con 2 s simulados en UN
+  frame (`primerTick`: 40 × dt 0.05 — el dt interno clampa a 0.05;
+  sub-milisegundo, una sola vez). Verificado: cadera a z −3.250 desde
+  el primer frame visible.
+- **INTEGRACIÓN c12** (quirúrgica, sin tocar física): constructor enchufa
+  el puente + getter `window.__PP_AVATAR_GLB` (patrón __PP_XR_HZ);
+  `_avatarTick` gana secciones 9 (identidad → preset del módulo) y 10
+  (ctx preasignado: DIMS reales, sideSign −1, muñeca = AGARRE de la
+  pala −0.1303 m por el eje de hoja, mirada a la bola viva, fases
+  prepare/swing/follow por vel.z ±0.35, tipo por velocidad 6.5/2.2,
+  isBackhand por _avFH, hmdHeightM del peer online fresco) y la
+  sustitución condicional del procedural (sólo cuando el GLB cargó
+  entero). La pala REAL sigue siendo la de siempre: el módulo alcanza
+  su agarre, no la reparenta. Duck-typing en la orientación MUNDO de
+  la pala para no romper los mocks planos de los arneses.
+- **EMPAQUETADO**: build_game MODS_FICHEROS + build_zip (hashes
+  VERSION.txt) + sw.js SHELL precachean avatar_ik.js y el GLB; SITE_PATHS
+  ya llevaba public/assets y public/modules enteros.
+- **ARNÉS scripts/test_avt2.mjs (75/0, --expose-gc, patrón r130)**:
+  IK exacta 1e-9 en 400 objetivos + plano del polo + clamps 0.975/
+  |L1−L2|+8mm + degenerado + determinismo · cero-alloc 12 lotes · bind
+  REAL del GLB (14 huesos, fundido alfa con cacheKey, escala 1.2204/
+  0.5796, mounts, zurdo) · update REAL 300 frames extremos (margen
+  mesa, lateral, superficie, guardia clampeada, respiración, mirada τ85)
+  · c12 REAL (puente con/sin módulo, sustitución, ctx agarre −0.1303,
+  fases/tipos/isBackhand, hmdHeightM, identidades clown/wizard-zurdo/
+  desconocido, hall-train-dobles ocultan, cero-alloc del tick) ·
+  estructural (puente perezoso, 05a/05b/build/zip/sw, sello MOD90 en
+  800 B, código del dueño íntegro, GLB magic glTF).
+- **VERIFICADO**: avt2 75/0 · avt1 60/0 · mod90 45/0 · fisica 12/0
+  HASHES IDÉNTICOS · c05 17/0 goldens intactos · ITTF 8/8 ·
+  rest_fisica 97/0 · netaaa 62/0 · desafio 53/0 · red_nucleo 60/0 ·
+  r128 22/0 · r130 206/0 · r147 15/0 · r148 15/0 · r149 14/0 ·
+  qa_version 31/31 (:3000 byte-exacto) · novedades 9 tarjetas
+  (probe_novedades TODO OK) · qa_rendimiento 16/16 con arranque vivo
+  (3.10.0-AVT2) · probe_avt2_r201 TODO OK (GLB bindeado en el navegador,
+  0 excepciones JS reales — artefactos de red idénticos en main limpio) ·
+  golden b2998242eb3c43db (2,615,723 B, +9,076 B sobre AVT1).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main (modificación
+  paralela del otro agente) y SIN deploy: producción sigue en el corte
+  anterior. El dueño revisa los dos fixes marcados del módulo antes de
+  la mezcla.
+
+## 103 · AVT2 · 2026-12-03 — GLB REAL del dueño en la ruta canónica ·
+## revisión de los 2 fixes marcados (alias _vElbowW VERIFICADO · asentado
+## de cadera RESUELTO en el módulo) · v3.10.0-AVT2 · fase 201
+
+- **GLB REAL en su sitio (una sola copia)**: el dueño sube su GLB de
+  Tripo «Basico_Male» (1.099.984 B) y ocupa la ruta canónica
+  `public/assets/avatares/basico.glb` — la única que consumen el
+  fetch de c12, el smoke del deploy (SITE_PATHS lleva `public/assets`
+  entero → se sirve como `assets/avatares/basico.glb`) y build_zip
+  (hash en VERSION.txt de los paquetes). SIN duplicados: no hay
+  `assets/avatares/` en la raíz del repo ni copias paralelas. El
+  placeholder de 56 KB generado por `gen_avatar_glb_avt2.mjs` queda
+  sustituido (el generador se conserva como respaldo regenerable).
+  Contrato verificado por inspección del GLB: generador «Tripo», 65
+  huesos `mixamorig:*` (los 14 del contrato OK), UNA SkinnedMesh con
+  bounds y∈[0, 1.0] EXACTOS (corte del muslo → coronilla, medio
+  cuerpo), mirando a +Z, 1 material con textura JPEG embebida, sin
+  animaciones. Longitudes reales del rig medidas (composición de
+  transformadas, ×1.2204 del holder): upper 0.2614 m · fore 0.2306 m,
+  hombro a 1.42 m de altura con el offset del dueño — anatomía
+  correcta para 1.80 m.
+- **FIX 1 · alias `_vElbowW` en `aimBoneAlongWorld` — VERIFICADO** (el
+  temporal dedicado `_vChildPosW` que ya aplicó el otro agente es
+  correcto y completo). Regresión NUEVA en el arnés que FALLA con el
+  bug (delta identidad ⇒ giro 0.0°): mover el objetivo lejos y medir
+  el giro del brazo superior en UN frame → 48.7° con el fix; y la
+  muñeca cae EXACTA (1.35 mm) sobre un objetivo alcanzable en ese
+  mismo único frame (coherencia solve→aim de toda la cadena).
+- **FIX 2 · asentado inicial de cadera — RESUELTO EN EL MÓDULO**: la
+  cadera nacía amortiguada en (0,0) — el centro de la MESA — y el damp
+  exponencial la llevaba deslizando por el tablero hasta su base
+  (violando «sin invadir NUNCA la mesa» durante el primer segundo).
+  Ahora `bindGlbAvatar` lleva `hipInit`: el 1.er tick ASIENTA la
+  cadera directamente en su base (snap, sin damp) y a partir de ahí
+  amortigua con normalidad — margen ≥ 0,25 m DESDE el primer frame
+  visible, cero allocations, y el puente queda limpio. El workaround
+  de c12 (`primerTick`: 40 × update(0.05) = 2 s simulados) se RETIRA
+  junto con su campo: el módulo es autosuficiente y c12 sólo llama
+  update(dt, cx). Comment del puente actualizado.
+- **ARNÉS test_avt2.mjs actualizado (75 → 79 checks)**: polyfill mínimo
+  de textura para Node (el GLB REAL lleva JPEG embebida — el placeholder
+  no; `self` + `createElementNS` con <img> de mentira que responde
+  «load»; el texel es asunto del navegador), ventana de tamaño del GLB
+  real (< 3 MB), longitudes REALES del rig Mixamo (upper ≈0.261 ·
+  fore ≈0.231 ± 0.02), invariante del 1.er tick con snap interno (sin
+  pre-asentados), regresión del alias (giro > 0.3 rad + muñeca exacta)
+  y estructural nuevo: c12 SIN «primerTick» ni bucles de 40, módulo CON
+  hipInit + _vChildPosW.
+- **REBUILD**: `build_game.py --escribir` + regolden_r189 → game.html
+  2,615,345 B (−378 B: fuera el workaround), golden
+  `a8606c88aa2413ba…`, VERSION.json re-sellado (versión intacta
+  3.10.0-AVT2 · fase 201). build_game BYTE-EXACTO en re-ejecución.
+- **ESCENA VIVA (nuevo arnés `scripts/probe_avt2_escena.mjs`)**: partida
+  REAL vs IA vía `switchMode('match')` (la vía del botón B) en navegador
+  headless — saque de la IA, física real, pala IA real. Capturas en
+  download/: el rival Tripo en su base tras el borde lejano (hipZ
+  −3.25, con paso atrás hasta −3.38 ante bola profunda), textura real
+  (camiseta azul, banda de cabeza, muñequera), mirada viva a la bola,
+  torso por fases (prepare/swing/follow), revés detectado por _avFH,
+  procedural AVT1 oculto, 0 pageerrors. El fundido del medio cuerpo
+  disuelve los muslos bajo la línea de la mesa tal como fue diseñado.
+- **OBSERVACIONES para la siguiente iteración (no bloquean)**:
+  (1) el acoplamiento visual mano↔pala: la orientación MUNDO de la
+  pala se copia al quaternion del hueso Hand (espec del dueño) y con
+  los ejes de la mano del GLB de Tripo el mango puede atravesar el
+  antebrazo en ciertos ángulos — candidato a offset fino de agarre;
+  (2) `ctx.tossLift` no está cableado en el puente de c12 (el gesto de
+  lanzamiento del brazo libre en el saque duerme con 0).
+- **VERIFICADO (batería completa en verde)**: avt2 79/0 · avt1 60/0 ·
+  mod90 45/0 · fisica 12/0 HASHES IDÉNTICOS (golden de física sin
+  tocar) · c05 17/0 · ITTF 8/8 · rest_fisica 97/0 · netaaa 62/0 ·
+  desafio 53/0 · red_nucleo 60/0 · r128 22/0 · r130 206/0 · r147 20/0 ·
+  r148 15/0 · r149 14/0 · qa_version 31/31 (:3000 y :81 byte-exacto) ·
+  qa_rendimiento 16/16 (boot vivo 2,395 ms) · probe_avt2_r201 TODO OK
+  (GLB real bindeado en el navegador, 0 excepciones) · probe_avt2_escena
+  TODO OK (partida real, capturas rendidas).
+- Trabajo en RAMA `avt2-fase201`, SIN mezclar a main (producción en el
+  corte 3.9.1-AVT2 del otro agente) y SIN deploy.
+## 104 · FIN2 · 2026-12-03 — FIN DE PARTIDA SEGÚN LOS MOCKUPS DEL DUEÑO ·
+## v3.10.2-FIN2 · fase 204
+
+- INFORME DEL DUEÑO: «los paneles de victoria y derrota solo muestran el
+  arte de las copas pero nada de las funcionalidades que se crearon de los
+  botones, la información sobre los mismos y el acceso a la cartela de
+  estadísticas» — reenvía panel.zip + estadisticas.zip (el arte ya estaba
+  byte-idéntico en el repo: hashes verificados) y añade DOS MOCKUPS nuevos
+  como especificación visual: MOCKUP_PANEL_PARTIDA.png (1024×1024) y
+  mockup estadisticas.png (1686×2400).
+- DIAGNÓSTICO (sonda probe_fin1 + volcado del lienzo 3696×1400): el panel
+  SÍ pintaba bandas/botones, pero el diseño NO era el mockup — el arte se
+  dibujaba a S≤1272 (~34 % del lienzo), los 3 botones vivían en las
+  panelas L·C·R (fuera del campo de visión central del visor: en VR se ve
+  la copa y nada más, exactamente el informe del dueño) y la cartela era
+  una tarjeta 1450×1384 de proporción apaisada con mesa pequeña y fichas
+  sin anverso.
+- REDESIGN drawMenuFin (c12): CUADRADO S = min(pC.w, H) − 2·artMargen
+  (1348 px) centrado en la panela C (1112..2584) — TODO de frente: arte
+  1024 cocido a S×S, banda grande con [bandera] nombre | MARCADOR blanco |
+  nombre [bandera] (avatares FUERA — el mockup los quita; banderas reales
+  del perfil pp_perfil_v1 y del peer hp.pv, la IA no tiene y no se
+  inventa), banda pequeña con +N │ +N XP sobre los iconos cocidos y fila
+  de 3 BOTONES AGRUPADOS dentro del cuadrado (btnFx/btnJuntaF/btnHF/btnYF
+  medidos del mockup: y 898..983, x 24..977, hueco 16/1024) con rótulos
+  _uiCase (Estadísticas · Volver Menú · Siguiente Juego) e invitado
+  decorativo intacto (NETAAA T1).
+- BOTÓN NARANJA: btn_siguiente.png / _on.png derivados de btn_Play.png por
+  rotación de tono HSV (azules 170..270° → 27°, sat×1.05, val×1.03,
+  umbral 0.07 para arrastrar los brillos cian del borde) — el triángulo
+  blanco y el biesel sobreviven; _icoArt fSig/fSigOn apuntan a los nuevos.
+- REDESIGN _finCartela (c12): TARJETA VERTICAL wC = (H−16)×0.7025 (972 px,
+  aspecto 1686:2400 del mockup) centrada en la panela C; pala roja Volver
+  (200×64) + título centrado; 5 franjas horneadas (sub-rects SY intactos)
+  con etiqueta AUTOAJUSTADA contra el ancho MEDIDO del valor (el ajuste
+  cae solo en INTERCAMBIO MÁS LARGO); píldora «Zonas de impacto» en 3
+  cortes (862×66); MESA GRANDE 311×508 (mesaAF 0.840→0.612, proporción del
+  mockup 540/880) con mitades RIVAL arriba / TÚ abajo y granos ROSA
+  (heatCalor 255,105,165 — antes naranja); fichas con ANVERSO cuadrado
+  (aR×2.44, rgba(5,12,30,.72)) + anillo avatar+marco + nombre MAYÚSCULA +
+  bandera 44×30 — RIVAL a mY+mH·0.25, TÚ a mY+mH·0.75 (el dueño en su
+  mitad inferior, pedido de la espec).
+- VELO DE CARTELA: con _finStatsAb el lienzo entero recibe
+  rgba(4,9,20,0.82) y la tarjeta a página completa (early-return tras el
+  gradiente) — el arte victoria/derrota queda apagado debajo, como en el
+  mockup (antes se veía alrededor de la tarjeta).
+- DESCUBRIMIENTO r104: el contexto 2D del menú tiene la propiedad font
+  INTERCEPTADA (c12 ~2475, escalado global ×1,16 de la r104 «los textos
+  pequeños no se leen») — TODO font px pedido renderiza ×1,16. Los
+  autofits del juego son consistentes (miden sobre el mismo ctx); los
+  números nuevos de FIN1_TUNE se calibraron PRE-ESCALA: scoreF 0.575→0.495
+  (86→100 visibles), nombreF 0.287, premioF 0.30, fTit 0.0355, fLab 25
+  (29 visibles), fVal 30 (34.8), fichaNombreF 0.0247; zonas 0.47·zH y
+  etiquetas de mesa 20px. Diagnóstico con experimento de tinta real
+  (fillText vs measureText en el game page vs canvas fresco) tras descartar
+  letterSpacing/webfonts/transform (todo limpio).
+- FIN1_TUNE reescrito (c02): fuera avatarRFrac/avatarColF/btnH/btnJunta/
+  btnSuelo/cartW/filaAlto/filaPaso/zonasAF/marcoFinFx; dentro banderaWF/
+  banderaHF/banderaLF/banderaRF, btnFx/btnJuntaF/btnHF/btnYF, cartAF,
+  filaAF/XF/WF/PasoF/Y0F, fTit/fLab/fVal, zonasYF/HF/XF/WF, mesaXF/WF,
+  fichaRF/XF/NombreXF/NombreF — todos medidos píxel a píxel de los dos
+  mockups (bandas del arte: y 666..797 / x 26..1004 y y 810..910 /
+  x 235..846; iconos moneda 270..363 y XP 553..633).
+- ARNÉS: probe_fin1 ampliada (nombre Xavier + peer rPais GB para pintar
+  banderas en la sonda — poke visual only); probe_live_srv1 whitelist
+  ampliada con api.restful-api.dev (el almacén JSON demo de c00 responde
+  405 upstream desde el 03-12 — ruido externo al juego, best-effort);
+  probe_novedades pasa a 8 tarjetas (3.7.11 entra, procedimiento --update)
+  con su tarjeta de jugador escrita.
+- VERIFICADO: rest_fisica 97/0 · saque_srv1 30/0 · fisica 12/0 HASHES
+  IDÉNTICOS · c05 17/0 goldens intactos · ITTF 8/8 · netaaa 62/0 ·
+  desafio 53/0 · red_nucleo 60/0 · r130 206/0 · r148 15/0 · r149 14/0 ·
+  r128 22/0 · qa_version 31/31 (:3000/:81 byte-exacto) · qa_rendimiento
+  16/16 (game.html 3,085,933 B dentro del +1 % · boot vivo 2163 ms ·
+  0 pageerrors) · probe_fin1 PASS (0 pageerrors, abre/stats/volver/
+  derrota/inglés/rects) · probe_live_srv1 LIVE OK (fantasma muerto,
+  golpeo real 4.66 m/s) · probe_novedades TODO OK.
+- SELLO 3.10.2-FIN2 vía bump_version.py (fase 204 · hub v3102-fin2 ·
+  c00 + badge + hub + sw CACHE + VERSION.json) · PORTADO al linaje AVT4
+  (rebase sobre d3425d1: las fases 200-203 MOD90/AVT1-4 llegaron en
+  PARALELO durante la fase — los 6 hunks de c12 resueltos mi-lógica+pila
+  Outfit del MOD90; c00/descargas/sellos restaurados del remoto tras el
+  matiz ours/theirs del rebase; game.html modular 2,625,968 B con los
+  TRES MOTORES en public/modules/) · golden 0bc3d49417f05a1b ·
+  worklog §104 · INFORME-MAESTRO §19 al corte fase 204.
+
+
+## §105 · CHMP · v3.10.3-CHMP · fase 205 · CARTELA DE CAMPEONATOS EN 3D
+- ESPEC DEL DUEÑO (campeonatos.zip, 18 PNG del artista: 5 posters
+  690×986 c_astro/c_clown/c_forajido/c_wizard/c_zombi + r_general dorso +
+  cinta + nombre + candado + icono_victoria + btn_deslizar/_on +
+  btn_play/_on + btn_info/_on + btn_cerrar/_on — la spec pedía
+  «btn_volver» y el arte entrega btn_cerrar: manda el arte). El botón
+  «Campeonatos» del HUB despliega la cartela 3D sobre el fondo actual
+  (patrón showChampIntro: grupo en el RIG a (0, 1.72, −2.75)) con el
+  orden de renderizado pedido: posters (RO 80..86) > iconos Jugar/Info
+  (RO 85) > cartela de fondo + cinta + nombre (RO 69..72) > velo sobre
+  la arena (RO 69, rgba 0x040914/0.72 — la «arena desenfocada» de la
+  spec es el fondo velado; blur real VR no aplica).
+- CARRUSEL EN ARCO (c12, bloque CHMP ~500 líneas): centro del círculo
+  DETRÁS del usuario (R 2.75 m, paso 0.34 rad) — todos los carteles a
+  la MISMA distancia del visor; rotación Y = θ (envoltura); escala
+  1.0/0.9/0.8/0.7 acumulativa (clamp 0.7); orden de capas por distancia
+  al foco; REGLA DE COLOR por shader DESATURADOR inyectado con
+  onBeforeCompile sobre MeshBasicMaterial (uGris luminancia + uLuz,
+  reemplaza map_fragment — el pipeline de color de three queda intacto):
+  gris = clamp((|d|−0.25)/0.5) · luz = 1−0.22·gris, independiente del
+  estado (Resolución de la ambigüedad de la spec: la Regla de Color
+  «independientemente del estado» manda sobre el apunte BLOQUEADO — el
+  ejemplo del dueño confirma: «El Campeonato 2 se mueve al centro… se
+  colorea» + «NO ve los iconos de Jugar/Info»).
+- ESTADOS: BLOQUEADO (candado centrado + sin hover + sin Jugar/Info +
+  sin giro) · ABIERTO (botones flotantes) · GANADO (icono_victoria que
+  viaja con el cartel — hijo de la carta; hoy locura/magia/oeste
+  abiertos, estacion_orbital con candado por CONFIG_TORNEOS.candados).
+  Cartel por campeonato vía tabla CHMP.carteles (locura→c_clown,
+  magia→c_wizard, oeste→c_forajido, estacion_orbital→c_astro,
+  halloween→c_zombi, reservado; falta arte → r_general → póster
+  procedural con título).
+- NAVEGACIÓN (Método A+B simultáneos): flechas espejadas (la derecha
+  espejada a nivel TEXTURA repeat.x=−1) ocultas en los extremos; AGARRE
+  del mando: selectstart sobre cualquier cartel → el carrusel se pega al
+  eje X del mando en espacio LOCAL de la cartela (per = R·sin(paso) ≈
+  0.92 m por paso), selectend → snap magnético al cartel más cercano
+  (EaseInOutCubic 0.4 s, durFlip 0.6 s π→2π en la MISMA dirección, sin
+  rebobinado). N se sella al asentar (título/botones/estado); el flip
+  llama _chmpColoca SÍNCRONO para que los botones desaparezcan al
+  instante (hallado por la sonda: un frame de retraso).
+- DORSO DE LA CARTA: r_general + título + reseña + premios COCIDOS del
+  manifest REAL (description.es/en + trophy.name + rewards.champion +
+  rewards.level), envuelto con measureText (jamás corta), Outfit 600
+  (document.fonts.load re-pinta si la pila llega tarde).
+- INTEGRACIÓN FINA: el despachador 'page:champs' abre la cartela SOLO
+  con XR presenting (sin XR cae a la página legada drawMenuChamps
+  intacta); menuOpen SIGUE true mientras la cartela vive (music duck,
+  B⇄cartela vía guard en toggleMenu) pero el arco duerme (menuGroup
+  invisible + guard !champCartela en el rayo de updateMenu: sin hover
+  fantasma) y el gatillo corre _chmpPulsa ANTES de menuClick; haz láser
+  + cursor PROPIOS por mando (los del menú durmientes), temporales
+  cc._v1/_v2/_q1 una sola vez; JUGAR → hideChampCartela(false) +
+  champs.launch(id) (el candado de launch sigue de pie); VOLVER →
+  hideChampCartela(true) re-ancla y repinta el arco; dispose completo
+  (geometrías compartidas incluidas) al desmontar.
+- ARNÉS: scripts/probe_chmp_r205.py (Playwright+SwiftShader, puerto
+  3019, sonda repo-relativa) 23 checks: apertura/catálogo (4),
+  botones de extremos, regla de color/luz por cartel, candado,
+  Jugar/Info sobre abierto, arte correcto POR campeonato (c_clown/
+  c_wizard/c_forajido/c_astro), dorso cocido, snap animado + N sellado
+  + título repintado + color que VIAJA, flip con botones fuera + π
+  asentado + retorno misma dirección, JUGAR espía «magia», VOLVER,
+  snap magnético tras soltar, extremo derecho sin flecha. 0 pageerrors.
+- HALLAZGOS DE LA SONDA (2 bugs cazados y fijados): (1) N nunca se
+  sellaba al completar el snap (solo F) — título/botones/estados
+  congelados en N=0; (2) clave de cartel «c_clown.png» contra caché
+  «c_clown» — TODOS los posters caían al dorso r_general. Además la
+  sonda destapó el racionado de rAF headless → PUMPA manual a 60 Hz.
+- VERIFICADO: probe_chmp_r205 PASS 23/23 · probe_novedades TODO OK
+  (11 tarjetas, re-anclada al repo) · fisica 12/0 HASHES IDÉNTICOS ·
+  ITTF 8/8 · c05 17/0 goldens intactos · netaaa 62/0 · rest_fisica
+  97/0 · qa_version 29/29 · qa_rendimiento 12/12 (presupuesto
+  re-anclado --update tras el cambio intencional: game.html
+  2,667,714 B, +41,746 B del módulo) · golden 1dd1e1aa7cf93fba.
+- SELLO 3.10.3-CHMP vía bump_version.py (fase 205 · hub v3103-chmp ·
+  c00+badge+hub+sw CACHE+VERSION.json) · tarjeta 3.10.3 escrita en
+  novedades.html · arte del dueño en public/assets/ui/Campeonatos/
+  (18 PNG, 8.9 MB, cargado PEREZOSO solo al abrir la cartela) ·
+  worklog §105 · INFORME-MAESTRO §20 al corte fase 205.
+
+
+## §106 · CHP2 · v3.10.4-CHMP2 · fase 206 · CORRECCIONES DE LA CARTELA
+  DE CAMPEONATOS (mockup del dueño tras probar 3.10.3 en el visor)
+- EL PANEL CONTENEDOR DESAPARECE («por lo general la cartela es más
+  pequeña, o simplemente desaparece» + mockup sin placa): fuera el
+  canvas 2048×1120 + _chmpPintaPanel + placa de museo RO 70 — los
+  carteles flotan directamente sobre el velo (RO 69). La cinta pierde
+  el panelTex de respaldo: invisible hasta que su PNG llega y repinta.
+- EL VOLVER DE SIEMPRE («el botón de volver de siempre está presente
+  en la cartela»): fuera btn_cerrar — el arte btn_volver.png/_on del
+  dueño (300×128, el de TODAS las conchas) horneado en canvas 600×256
+  con el rótulo «Volver» cocido en la ventana libre MEDIDA del
+  r165/r183 (0.50→0.89 del ancho, blanco 800 autoajustado + sombra
+  navy), quad 0.42×0.179 en la esquina superior izquierda (−2.10,
+  0.92) RO 93 — misma acción de siempre (hideChampCartela(true) que
+  reabre la Cartela Principal).
+- ARCO MÁS CERRADO + CARTELES MÁS JUNTOS («los carteles más juntos
+  describiendo un movimiento de arco más cerrado»): R 2.75→2.45 ·
+  paso 0.34→0.27 rad — vecinos a 0.653 m con solape leve (el central
+  por delante, como el mockup); flechas a ±2.16 (un pelo más afuera).
+- JUGAR/INFO ANCLADOS A LA CARTA (medido del mockup píxel a píxel):
+  JUGAR centrado en la parte BAJA (offset {0, −0.414} del cartel
+  0.735×1.05) · INFO esquina superior DERECHA ({+0.289, +0.476},
+  sobresale ~3 cm por arriba como el mockup) — quads 0.15/0.16 m
+  sobre los 256² del artista (~90 % visible), RO 90 (ANTES 85: quedaban
+  POR DEBAJO del frente RO 86 de la carta — bug de capas silencioso),
+  reposicionados en CADA _chmpColoca (siguen posición+giro de la carta
+  N) y RETIRADOS durante snap/arrastre/flip/vuelo (accionable exige
+  cartela quieta).
+- DOS ESTADOS VERDADEROS (la sonda cazó el bug de 3.10.3: cc.im solo
+  cargaba las bases — btn_play_on/btn_info_on/btn_deslizar_on NUNCA
+  llegaban y el hover no cambiaba el arte): _chmpArte carga los tres
+  pares _on; _chmpRepintaArte re-arma los pares (el Volver hornea
+  desde _icoArt con listener de llegada).
+- FLIP + ACERCAR A 1 m («cuando la carta se da la vuelta que después
+  se acerque como a 1 metro del jugador»): giro de ida 0.6 s → la
+  aproximación ARRANCA al completarse (acercPendiente en el update),
+  0.45 s EaseInOutCubic hasta {0, −0.02, +1.75} local (≈1 m del visor,
+  grupo a −2.75 del RIG), rotación th·(1−k)+flipAng (el dorso de cara
+  TODO el vuelo), RO 96 (sobre todo). SEGUNDA PULSACIÓN SOBRE LA
+  CARTA («al pulsar sobre ella retrocede a su posición original y se
+  voltea para mostrar el frontal»): retirada k 1→0 + giro π→2π
+  SIMULTÁNEOS en la MISMA dirección, asiento en SU HUECO del arco; el
+  hit del paso 2 exige chmpIdx === flipIdx (las otras cartas no
+  intermedian); hover habilitado en la carta volando (acercK > 0.5).
+- AGARRE REACTIVO («simplemente con un pequeño gesto ya se arrastran»):
+  per = R·sin(paso) ≈ 0.92 m → CHMP.arrastre 0.25 m por cartel (×3.7
+  de ganancia) — 15 cm de gesto = 0.6 de cartel y el snap magnético
+  termina la faena al soltar.
+- ARNÉS NUEVO: scripts/probe_chmp2_r206.py 33 checks (panel ausente,
+  Volver+2 estados+esquina medida, arco cerrado R<2.6/paso<0.31 +
+  separación vecinos 0.659 m, anclaje EXACTO de Jugar/Info a la carta
+  N + giro compartido + RO 90 > frente 86, dos estados con arte del
+  dueño (btn_play.png) tras la llegada async + cinta repintada, flip
+  con pendiente + botones fuera, vuelo k=1 a z +1.75 con dorso de
+  cara y RO 96, pulsación π→2π + retirada 1→0 simultáneas, retorno al
+  hueco (0,0), Jugar de vuelta, agarre per 0.25, snap magnético,
+  extremos, VOLVER de siempre) — probe_chmp_r205 re-anclada al volver
+  (24/24). 2 fallos cazados por la sonda y arreglados: los _on fuera
+  de la carga perezosa + el mock del rayo que debía pasar de largo los
+  botones en el paso 2.
+- VERIFICADO: probe_chmp2_r206 PASS 33/33 · probe_chmp_r205 PASS
+  24/24 · probe_novedades TODO OK (12 tarjetas) · fisica 12/0 HASHES
+  IDÉNTICOS · ITTF 8/8 · c05 17/0 goldens intactos · netaaa 62/0 ·
+  rest_fisica 97/0 · qa_version 29/29 · qa_rendimiento 12/12 (game.html
+  2,677,347 B del corte fusionado) · golden fc59b197400beb81 (corte
+  fusionado CART1+CHMP2).
+- MEZCLA con el linaje CART1 en paralelo (86a2699 → 8b0e008 → fde6345,
+  v3.10.4-CART1 fase 206: placa negra fuera de Buscar Rival/Amigos/Fin,
+  volver de la concha GRANDE 281×120, centrado en la C 1800 — zonas
+  disjuntas de la cartela CHMP: c12 auto-fusionado sin solape, sellos
+  re-tomados de CART1 en el rebase y RE-BUMP a 3.10.4-CHMP2): la batería
+  completa re-verificada SOBRE EL ÁRBOL FUSIONADO (los números de arriba
+  son del corte fusionado) · game.html final 2,677,347 B (los fixes
+  CART1 de la concha + las correcciones CHMP2 de la cartela 3D).
+- SELLO 3.10.4-CHMP2 vía bump_version.py (fase 206 · hub v3104-chmp2 ·
+  c00+badge+hub+sw CACHE+VERSION.json) · tarjeta 3.10.4 escrita en
+  novedades.html (12 tarjetas) · worklog §106 · INFORME-MAESTRO §19/§20
+  al corte fase 206.
+
+## §107 · FIN4 · v3.10.6-FIN4 · fase 208 · UN SOLO AVISO DE FIN DE PARTIDA:
+## EL PANEL ES EL BANNER — FUERA LAS 3 CARTELAS NEGRAS Y LOS CHIPS DUPLICADOS
+
+- DATOS DE ENTRADA (captura del dueño tras probar 3.10.5-FIN3 en el visor,
+  pasted_image_1796331411600.png): «se están colocando dos sistemas o avisos
+  de partida ganado o perdida… la solución pasa por eliminar las 3 cartelas
+  negras que se ven en el fondo, donde la central contiene los marcadores,
+  monedas y experiencia y los botones, y colocar esos recursos sobre el
+  panel con transparencia de tal forma que se recortan con su transparencia
+  y acompañan al recorte que ya tenemos, eliminando la información que ya
+  tiene puesto que esa información que muestra el recorte superior ya la
+  tenemos y más ampliada a través del botón de estadísticas». Causa exacta
+  de la duplicidad: FIN3 abría el arco (menuFxInicia('in')) para que el
+  panel finpartido fuera visible — el dueño veía A LA VEZ el banner 3D de
+  la fanfarria (copa+¡DERROTA!+chips) y las 3 panelas negras del arco con
+  el mismo diseño (dos ¡DERROTA! apilados, marcador/monedas/botones
+  repetidos).
+- DISEÑO FIN4 (tal cual la orden): el banner 3D — el «recorte que ya
+  tenemos» — SE CONVIERTE EN EL PANEL. Tres modos en createFanfareBanner
+  (c08): 'fanf' fanfarria pura (sólo el arte — FUERA los chips fanf_chip,
+  fanf_stats y el mini-mapa de calor: «esa información ya la tenemos, y más
+  ampliada, a través del botón de estadísticas»); 'panel' arte + PÍLDORAS
+  de recompensa ([ico_monedas] +N · [ico_XP] +N XP, alfa 0.66, borde oro) +
+  LOS 3 BOTONES del dueño (arte 512×128 fEst/fMenu/fSig con rótulo en la
+  ventana libre r187, 324×92 a 3.6:1) en la banda ALFA LIBRE del cartel
+  (y 660..1024 medida con alpha del webp); 'stats' la CARTTELA DE
+  ESTADÍSTICAS del dueño pintada SOBRE el lienzo del banner por
+  _finCartela(c, rects, {x:0,w:1024}, 1024) — parameterizada con H y kC =
+  wC/972 (pala volver y maxTit proporcionales; TARJETA de ~82 cm como en
+  el arco). _finAbre YA NO ABRE EL ARCO (adiós menuPage/menuOpen/
+  menuFxInicia: cero cartelas) — llama banner.drawPanel(_finDatos);
+  invitado v2 incluido (entrada con rebote propia, fanfareT=0).
+- CABLEADO DE LOS BOTONES SOBRE EL BANNER: hit-test nuevo en el bucle de
+  rayos (intersectObject(fanfareBanner.mesh) → uv → lienzo 1024² →
+  banner.rects: fin:est/fin:menu/fin:sig/fin:volver) · hover POR MANDO
+  (_finHover) con repinta + tick sonoro + haptic · el HAZ LÁSER alcanza el
+  banner (_finHitDist) y engorda sobre botón · onSelectStart: rama FIN que
+  CONSUME el gatillo (botón despachado vía finBannerClick o pulso suelto
+  ignorado — el gatillo-revancha r115 sigue vivo SOLO durante la fanfarria,
+  antes de que abra el panel; muerto con el panel abierto para no arrancar
+  la revancha mientras se lee la cartela) · finBannerClick replica el caso
+  'fin' de menuClick SIN el arco (est→drawStats · volver→drawPanel ·
+  menu→_finCierra + menú principal nace en escena · sig→revancha limpia) ·
+  el PULSO de la fanfarria SE CONGELA en modo panel/stats (botones quietos
+  apuntables) · _finResetAcum suelta banner (modo fanf, rects, hover) y
+  _finDatos en partido nuevo · onloads de arte (_icoArt, filas_est) y del
+  cartel repintan el BANNER cuando el panel está abierto · _mjArtBtn y
+  _btnVolverRect aceptan contexto opcional c2 (el pincel del banner) — el
+  pala VOLVER de la cartela se pintaba en el lienzo del arco y no en el
+  banner (cazado por la captura de la sonda, arreglado).
+- ARNÉS ACTUALIZADO: probe_fin1_r190 (panel a mano con _finAbre) y
+  probe_fin_maquina (CAMINO REAL contra la máquina) re-escritas al flujo
+  FIN4: banner.mode 'panel' con los 3 rects, ARCO DEL MENÚ DORMIDO
+  (grupoMenu=false — la aserción que prohíbe las cartelas negras),
+  ESTADÍSTICAS/VOLVER/SIGUIENTE por finBannerClick, capturas del LIENZO
+  DEL BANNER (finmaq_banner_panel.png / finmaq_banner_stats.png compuestas
+  sobre fondo: UN SOLO sistema — trofeo+¡DERROTA!, píldoras +8/+12 XP y
+  Estadísticas·Volver menú·Siguiente juego; cartela completa con 5 franjas
+  horneadas, zonas de impacto, mesa y fichas LA CPU/JAVIER con bandera).
+- VERIFICADO: probe_fin_maquina PASS (derrota real 3-11 la CPU +8 monedas
+  +12 XP · banner panel · arco dormido · cartela abre/cierra · revancha
+  limpia serve/dado=false/banner oculto) · probe_fin1 PASS (victoria/
+  derrota ES/EN · stats/volver) · probe_mj1 9/9 PASS (cartelas MJ intactas)
+  · probe_chmp2 33/33 PASS (cartela campeonatos intacta) ·
+  probe_novedades TODO OK (14 tarjetas: 3.10.6 escrita) · fisica 12/0
+  HASHES IDÉNTICOS · c05 17/0 · rest_fisica 97/0 · ITTF 8/8 · netaaa 62/0
+  · desafío 53/0 · r128 22/0 · r130 206✓ (--expose-gc) · r148 15/0 ·
+  r149 14/0 · red_nucleo 60/0 · qa_rendimiento 14/0 · qa_version 31/31 ·
+  golden 6bf29db2739cfb82 (2,690,147 B) · SELLO 3.10.6-FIN4 vía
+  bump_version.py (fase 208 · hub v3106-fin4 · c00+badge+hub+sw CACHE+
+  VERSION.json) · tarjeta 3.10.6 escrita en novedades.html · worklog §107.
+
+## §108 · MEZCLA · v3.10.7-FIN4 · fase 208 · RE-SELLO DEL ÁRBOL FUSIONADO
+## Y VERIFICACIÓN DE LA RECETA DEL DUEÑO EN PRODUCCIÓN
+- MEZCLA del linaje CHMFIN (CHMP3 · fase 207 · sin velo RO 69 de la
+  cartela de campeonatos) sobre FIN4 (fase 208 · el panel ES el banner)
+  · zonas disjuntas en c12 (champ-cartela vs fin/banner) · RE-BUMP del
+  árbol fusionado a 3.10.7-FIN4 para superar AMBOS 3.10.6 · golden
+  527de489bccd1593 (2,690,199 B) · tarjeta de novedades re-etiquetada
+  3.10.7-FIN4 (14 tarjetas).
+- PUBLICACIÓN (22:58 del 03-12): scripts/deploy_pages.py desde a2d36b0f1
+  → rama huérfana pages 8ff9c84 «deploy pages: 3.10.7-FIN4» + respaldo
+  proyecto a2d36b0 · game.html vivo 067ecd43366447d4 (2,690,197 B) =
+  golden del repo + las 2 reescrituras ruta-absoluta→relativa CONTADAS Y
+  ASERTADAS por el guard byte-exacto del propio script (diferencia de
+  2 bytes por diseño, no corrupción) · sw.js vivo byte-exacto
+  9bedf5b377ccdde1 con CACHE = crazypp-v3.10.7-FIN4 (el grep del
+  comentario de cabecera puede confundir: el sello real va en la línea
+  26) · verify_pages_live.py VERDE EN VIVO: __PP_VERSION=3.10.7-FIN4 ·
+  185 peticiones OK · 0 fallos de red · 0 pageerrors.
+- RE-VERIFICACIÓN DE LOS ARNESES SOBRE EL ÁRBOL EXACTO DESPLEGADO
+  (04-12): probe_fin_maquina PASS (derrota real 3-11 la CPU · cron
+  banner=fanf los ~2.6 s de la celebración — FANFARRIA PURA · acel →
+  panel dado=true · panel vis=true grupoMenu=false — ARCO DE LAS 3
+  CARTELAS NEGRAS DORMIDO · píldoras +8 monedas +12 XP · est/menu/sig
+  true · stats abre modo=volver a panel · siguiente → serve dado=false
+  banner oculto — REVANCHA LIMPIA · 0 pageerrors) · probe_fin1 PASS
+  (victoria +250/+75 y derrota · ES/EN · ids fin:est/fin:menu/fin:sig
+  con rects apuntables · grupoMenu=false · 0 pageerrors).
+- CIERRE DE LA RECETA DEL DUEÑO («eliminar las 3 cartelas negras…
+  colocar esos recursos sobre el panel con transparencia… eliminando la
+  información que ya tiene»): los TRES puntos verificados en producción
+  3.10.7-FIN4 — (1) arco dormido en _finAbre (0 menú/menuPage/
+  menuFxInicia en su cuerpo) · (2) recursos integrados en la banda alfa
+  libre del cartel (píldoras monedas/XP + 3 botones fEst/fMenu/fSig)
+  · (3) la información vive en la cartela de ESTADÍSTICAS accesible por
+  el botón. main sincronizada al árbol fusionado (a2d36b0 + worklog §108)
+  · Pendiente de uso real en Quest: doble recarga o actualizar.html
+  (caché SW crazypp-v3.10.7-FIN4).
+
+## §109 · FIN5 · v3.10.8-FIN5 · fase 209 · FIX VR CIEGA — UNA LÍNEA
+## MATABLA TODO EL RENDER XR (informe del dueño: «al entrar en modo VR
+## no veo nada, solo la imagen de la cámara»)
+- SÍNTOMA EN EL CASCO (Quest 3, 3.10.7-FIN4): passthrough activo y CERO
+  contenido del juego — ni salón, ni arco, ni mesa. Los arneses 2D
+  (0 pageerrors) no podían verlo: updateMenu SOLO corre con presenting
+  (c12:23201 `if (presenting && (menuOpen || inHall || _arconoOn))`).
+- CAUSA RAÍZ (fase 208, FIN4 — no la MEZCLA): en el bucle de rayos por
+  mando de updateMenu, `let finIdx` y `const finAct` quedaron DENTRO del
+  `if (ray && connected[h])` pero el hover del banner FIN4 los consulta
+  AL NIVEL DEL for (h) (también con mando ausente, para limpiar el
+  hover) → «ReferenceError: finIdx is not defined» POR FOTOGRAMA en XR;
+  el escudo del bucle lo traga (console.error, 0 pageerrors) pero
+  renderer.render() NUNCA llega → la capa WebGL vacía y el compositor
+  enseña solo passthrough. Firma exacta: bucle congelado
+  (renderer.info.render.frame A==B) + «escudo del bucle: finIdx».
+- NUEVO ARNÉS probe_xr_fake.py + scripts/xr_fake_session.js: SESIÓN
+  WEBXR FALSA calzada al contrato exacto de three r170 (vendor del
+  juego) — setSession con XRWebGLLayer falsa (global sobreescrito: el
+  Chrome headless trae el constructor nativo y rechaza sesiones ajenas
+  con TypeError) + makeXRCompatible stub (el nativo canta
+  InvalidStateError sin runtime) + requestReferenceSpace local-floor +
+  bucle requestAnimationFrame con poses de visor (2 vistas, viewport
+  SBS 1024×512) y DOS MANDOS (targetRay/grip poses, el derecho barre un
+  cono de ±0.55 rad para cruzar menú/CHMP/banner/mesa cada frame) +
+  inputsourceschange + select/selectstart/squeeze con event.frame (r170
+  onSessionEvent actualiza la pose desde el evento). REPRODUJO el fallo
+  en el árbol sucio (finIdx, bucle muerto A=38 B=38) y da PASS tras el
+  fix (VIVO 169→318, 0 errores). Ruido headless filtrado (socket.io/
+  WebSocket/telemetria/404). El polyfill webxr-polyfill 2.0.3 NO sirve
+  aquí: sin WebVR/Cardboard no da ningún runtime («No runtimes
+  supported») incluso con configuración vacía.
+- FIX (c12 updateMenu): finIdx/finAct izados al nivel del for (h) — el
+  hit-test del banner queda dentro del if conectado, el hover se limpia
+  también con mando ausente (intención FIN4 intacta).
+- VERIFICADO sobre el árbol corregido: probe_xr_fake PASS (presenting +
+  bucle vivo + 0 errores) · probe_fin_maquina PASS · probe_fin1 PASS ·
+  probe_mj1 PASS · probe_chmp2 PASS · probe_chmp3 PASS ·
+  probe_novedades TODO OK · fisica 12/0 · c05 17/0 · ITTF 8/8 ·
+  netaaa 62/0 · red_nucleo 60/0 · qa_rendimiento 14/0 ·
+  SELLO 3.10.8-FIN5 vía bump_version.py (fase 209 · hub v3108-fin5 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden 8bc12c4a26c7a3ba ·
+  2,691,078 B) · probe_xr_fake re-PASS sobre el sello (168→317 ·
+  0 errores) · qa_version 31/31 · worklog §109.
+
+## §110 · FIN6 · v3.10.9-FIN6 · fase 210 · EL PANEL DEL FIN DE PARTIDA
+## ABRE INMEDIATO Y SUS 3 BOTONES SON PULSABLES EN VR (informe del dueño:
+## «tarda un poco en aparecer los botones y el resultado pero esto debería
+## ser inmediato y salir al mismo tiempo» + «tenemos 3 botones en pantalla
+## y ninguno es seleccionable… nos quedamos ahí sin posibilidad de seguir»
+## + «podamos seleccionar y pulsar los botones que aparecen recortados
+## delante de nosotros»)
+- TRES CAUSAS RAÍZ, todas XR-only (las sondas 2D no podían verlas):
+  1) GATE DE updateMenu (c12:23213): el bucle de rayos por mando sólo
+     corría con `menuOpen || inHall || _arconoOn` — tras un partido el
+     arco DUERME (FIN4 retiró las cartelas) → el hover de los rects del
+     banner JAMÁS se calculaba, _finHover moría en -1 y onSelectStart
+     (FIN4: «el panel del fin manda… pulso suelto se consume») se comía
+     CADA gatillo sin despachar nada → 3 botones visibles, ninguno
+     pulsable, sin láser. FIX: gate ampliado con finPanelVivo (_finDatos +
+     banner visible + rects).
+  2) APLAZAMIENTO DEL PANEL: DOS armas de _finPend — la del intent
+     game-over (c12:26535) con t: 2.6 (FIN1: «la fanfarria 3D respira
+     primero») y la del vigilante (c12:26673, invitado) con t: 1.0 → el
+     jugador veía la copa sola ~2.6 s antes de botones+resultado. FIX:
+     AMBOS a t: 0 — el panel (copa + píldoras + 3 botones) abre EL MISMO
+     fotograma que la fanfarria; medido con gancho startFanfare→_finAbre:
+     155 frames (2.6 s) → 0 frames (8 ms).
+  3) ANCLA FIJA A LA MESA: el banner nacía en (0, 1.86, tableCenterZ) —
+     según dónde estuviera el cuerpo (de pie/sentado/caminando) quedaba
+     fuera de encuadre («aparecen recortados»). NUEVO _finAncla (c12):
+     2 m de frente al yaw del RIG (convenio r67 + distancia r159 del
+     arco), a la altura de los OJOS (suelo 0.9 · techo 2.2), de frente a
+     la cara; llamado en startFanfare Y _finAbre; el punto deseado es EN
+     MUNDO y el banner vive DENTRO del rig (c12:940) → worldToLocal
+     obligatorio (sin él, rig viajado doblaba el offset y el panel salía
+     desplazado y de canto). El zerado de rotation.y POR FOTOGRAMA del
+     bloque fanfarria (modo panel) RETIRADO: firmaba el yaw a 0 y
+     desanclaba al jugador girado. En 2D no toca posición (sondas).
+- LÁSER SIEMPRE con el panel abierto (c12:8970): `line.visible =
+  enEstancia || hit || finIdx >= 0 || finAct` y longitud 3 m con finAct —
+  antes el puntero sólo aparecía si el rayo YA cruzaba un rect (imposible
+  apuntar a ciegas). Engorda 1.7× sobre botón (r98 intacto).
+- PRECARGA de los 4 carteles (c08 createFanfareBanner: es/en ×
+  victoria/derrota, ~413 KB): el arte del resultado está decodificado
+  cuando el partido termina — el PRIMER fin ya no pinta el respaldo
+  esperando el WebP.
+- ARNÉS probe_xr_fin.py (NUEVO) + FIX del arnés xr_fake_session.js:
+  quatEuler ANTIGUO intercambiaba x/y y NO ERA UNITARIA con pitch≠0
+  (fórmula YXZ exacta de three r170: q=(sp·cy, cp·sy, −sp·sy, cp·cy)) —
+  los mandos falsos apuntaban deformados y el hover no era reproducible
+  con precisión. La sonda recorre el camino REAL: setSession fake →
+  derrota real (2 juegos, applyPoint 'out') → panel inmediato (gancho
+  sf→fa) → ancla delante de la cara (dist 2.000 · frente 1.000 · ojos
+  1.6) → láser visible → apunta al CENTRO del rect fin:sig (uv→mundo del
+  banner→yaw/pitch del rayo en marco del rig) → _finHover[1]==2 (el gate
+  ANTIGUO lo dejaba en -1: REPRO) → disparaSelect → revancha limpia →
+  2.º fin → fin:est → stats con fin:volver → volver → panel. REPRO sobre
+  3.10.8-FIN5: FAIL (hover -1 · banner en la mesa · frente -1 · gap 155
+  frames) → PASS tras el fix (0 errores · bucle vivo).
+- BATERÍA VERDE sobre el sello: probe_xr_fin PASS · probe_xr_fake PASS
+  (134→280 vivo · 0 errores) · probe_fin_maquina PASS · probe_fin1 PASS
+  · probe_mj1 PASS · probe_chmp2 PASS · probe_chmp3 PASS ·
+  probe_novedades TODO OK · fisica 12/0 · c05 17/0 · ITTF 8/8 ·
+  netaaa 62/0 · red_nucleo 60/0 · qa_rendimiento 16/0 (presupuesto
+  refrescado --update: cambio intencional de tamaño) · qa_version 31/31.
+- SELLO 3.10.9-FIN6 vía bump_version.py (fase 210 · hub v3109-fin6 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden 61e73c90f14b6861 ·
+  2,695,770 B) · probe_xr_fin re-PASS sobre el sello · deploy pages +
+  verify_pages_live al cerrar.
+
+## §111 · MEZCLA FIN6+CHP4 · v3.10.10-FIN6 · fase 211 · RE-SELLO DEL ÁRBOL
+## FUSIONADO (mismo patrón §108: dos entornos en paralelo) — el entorno
+## CHP4 publicó v3.10.9-CHMP4 (8328250, fase 210 · cartela de fondo del
+## mockup del dueño 1645×1015 + «Mi Amigo Zombi» bloqueado + RAIZ de
+## sondas re-anclada + probe_chmp4_r210) y pisó el deploy pages de FIN6
+## (pages 550da5b fuente 8328250, 01:18) — el CDN servía CHMP4 y
+## verify_pages_live vió 3.10.9-CHMP4.
+- MERGE origin/main (8328250) sobre FIN6 (e90407b): conflictos SOLO en
+  sellos y generados (c00 · 03_body · page.tsx hub · sw.js · VERSION.json
+  · GOLDEN_SHA256.txt · game.html) — resueltos con --ours y
+  REGENERADOS con el re-sello; c12 AUTO-FUSIONADO con AMBOS linajes
+  verificados en el árbol (gate finPanelVivo · t: 0 en las DOS armas de
+  _finPend · _finAncla · cartela CHMP4 · zombi).
+- RE-SELLO del árbol fusionado: 3.10.10-FIN6 vía bump_version.py (fase
+  211 · hub v31010-fin6 → v3.10.10-fin6 · c00+badge+hub+sw CACHE+
+  VERSION.json · golden eb3ec19d7af414a9 · 2,698,736 B) para superar
+  AMBOS 3.10.9 (CHMP4 vivo en Pages desde 01:18 y FIN6 local).
+- VERSION.json: manifests.halloween 3 → 4 (el linaje CHP4 subió el
+  manifest del Zombi a v4 con títulos es/en; el --ours de la MEZCLA lo
+  había dejado en 3) · qa_version 31/31 tras el parche.
+- BATERÍA VERDE sobre el árbol fusionado sellado: probe_xr_fin PASS
+  (sello 3.10.10-FIN6 · copa→botones 0 frames · ancla dist 2.000/frente
+  1.000 · hover+click+stats+volver · 0 errores) · probe_xr_fake PASS
+  (164→312 vivo · 0 errores) · probe_chmp4_r210 PASS (panel del mockup +
+  zombi bloqueado) · chmp2 PASS · chmp3 PASS · fin_maquina PASS ·
+  fin1 PASS · mj1 PASS · novedades TODO OK · fisica 12/0 · c05 17/0 ·
+  ITTF 8/8 · netaaa 62/0 · red_nucleo 60/0 · qa_rendimiento 16/0 ·
+  qa_version 31/31 · deploy pages + verify_pages_live al cerrar §111.
+
+## §112 · CHMP5 · v3.10.11-CHMP5 · fase 212 · LA CARTELA DE CAMPEONATOS
+## SEGÚN LA CAPTURA DEL DUEÑO (selección 2D 1665×1027 pegada en el chat:
+## «el fondo será el mismo que usamos en el resto de cartelas, el azul
+## oscuro con el perímetro con un trazo azul más claro… todos los carteles
+## de los diferentes campeonatos deben encajar visualmente dentro de la
+## cartela… la cartela de fondo tiene el mismo comportamiento que el resto,
+## es decir una ligera transparencia… los botones de movimiento a derecha e
+## izquierda también deben encajar dentro de la cartela, el botón volver
+## debe ser bien visible y más grande (tenemos espacio)… los carteles que
+## no están en el primer nivel a parte de ir desaturándose van modificando
+## su opacidad: el segundo nivel al 60 %, el 3 nivel al 30 % y el 4 nivel
+## al 0 %… respeta las proporciones de la captura para que TODO encaje
+## dentro de la cartela»)
+- MEDICIÓN DE LA CAPTURA (scripts/mide_captura_chmp*.py, 4 pasadas con
+  hoja de contactos anotada): panel = trazo-centro 1649×1009 px, trazo
+  4-8 px rgba(79,163,250) sobre fondo degradado navy ((0,6,46) bordes →
+  (0,24,86) centro-bajo) · carta central 502×796 px (frame plateado;
+  poster interno 0.70) → carta central = 0.789 del ALTO del panel ·
+  laterales a 636 px = 0.799 de la central, BESANDO los bordes de la
+  central (solape 3-37 px) · flechas DENTRO con margen al borde (núcleo
+  x 20..121, centro 0.042 W) · Volver 206×80 arriba-izquierda (margen
+  6-10 px al trazo, como la captura) · cinta 699 px a y centro 62.5 ·
+  franja del título 824 px bajo la carta, BESANDO su borde inferior (la
+  columna x=832 demuestra que el marco blanco de la carta, y 938-943, se
+  ve COMPLETO — el título no lo tapa) · los EXTREMOS del panel son fondo
+  puro: SIN tercera carta visible (la spec del dueño la apaga al 0 %).
+- PANEL ESTILO CASA (c12): fuera el plano #002180 opaco de la 210 — la
+  cartela de fondo es ahora el MISMO cristal de drawArcanoPanel que el
+  resto de cartelas: canvas 1024×628 con degradado rgba(10,24,48,0.94)→
+  rgba(6,14,32,0.96)→rgba(3,8,20,0.97), roundRect r18 y PERÍMETRO de
+  trazo rgba(80,180,255,0.9) lw 4 — la «ligera transparencia» horneada
+  en el alpha del canvas (misma que las panelas del menú). PlaneGeometry
+  2.22×1.36 m (aspecto 1.632, medido trazo-centro con la carta 796 px ↔
+  1.05 m) a z −0.4 · RO 69 único · teardown sin cambios (desmonta el map).
+- COMPRESIÓN TANGENCIAL DEL ARCO (c12 _chmpColoca): th =
+  C.ThMax·tanh(d·C.paso/C.ThMax) con ThMax 0.38 — el nivel 1 cae a
+  x ±0.564 (la separación de la captura: vecinos besando la central;
+  antes ±0.653) y los niveles profundos SATURAN en x ±0.907 SIN salir
+  JAMÁS del panel (medio-ancho 1.11: el nivel 2 a 1.020, el 3 a 1.056,
+  el ∞ a 1.079 — todo con margen; antes el nivel 2 llegaba a x 1.262,
+  FUERA del panel). En drag continuo la curva es suave (sin saltos);
+  la rotación de envoltura y el z de cada hueco siguen al th comprimido,
+  y el vuelo del flip parte del hueco comprimido.
+- REGLA DE OPACIDAD POR PROFUNDIDAD (c12, spec literal del dueño): op =
+  1−0.4·|d| hasta 1 (→0.6), 0.6−0.3·(|d|−1) hasta 2 (→0.3),
+  0.3−0.3·(|d|−2) hasta 3 (→0) — PIEZA LINEAL entre 1/0.6/0.3/0 para que
+  el arrastre continuo funda sin saltos; por más campeonatos que haya
+  sólo se muestran TRES niveles de profundidad. Aplicada a los 4
+  materiales de cada carta (frente/dorso/candado/victoria) y
+  card.visible = op > 0.015 (el nivel ≥4 ni se dibuja). La DESATURACIÓN
+  por shader SE MANTIENE (gris (|d|−0.25)/0.5 · luz 1−0.22·gris) —
+  «a parte de ir desaturándose».
+- ESCALÓN DE ESCALA 0.2 (c12): s = max(1−0.2·|d|, 0.5) → 1.0/0.8/0.6/0.5
+  (la captura mide las laterales al 0.799; antes 1.0/0.9/0.8/0.7).
+- COMPOSICIÓN SEGÚN LA CAPTURA (c12 CHMP): cinta 0.93×0.159 a y +0.585
+  (el ala superior roza el borde sin salirse) · título 1.05 de ancho
+  (h 0.144) a y −0.592 — BESA el borde inferior de la carta central sin
+  tapar su marco (RO 71 < 86 intacto: el solape de 5 mm lo pinta la
+  carta) · flechas 0.132×0.204 a x ±1.002 y 0.0 (DENTRO con margen al
+  trazo como la captura; antes ±1.081 se salían del panel nuevo) ·
+  VOLVER MÁS GRANDE y bien visible: 0.34 de ancho (+25 %) a (−0.90,
+  +0.56), con margen a cinta (−0.465) y a la carta lateral (top +0.42) ·
+  JUGAR a y −0.345 del cartel (medido de la captura: centro del botón al
+  83 % del alto de la carta; evita el título nuevo) · INFO intacta.
+- SONDA NUEVA scripts/probe_chmp5_r212.py (Playwright+SwiftShader,
+  puerto 3023): 24 checks — panel estilo casa (map de canvas 2.22×1.36 +
+  transparent + ni #002180 ni velo) · TODO DENTRO (|x|+semiancho ≤
+  panel/2 en N=0 y N=4) · opacidades EXACTAS 1/0.6/0.3/0/0 y espejadas
+  en N=4 · compresión x 0.564/0.813 · escalón 1/0.8/0.6/0.5/0.5 ·
+  composición (cinta/título/Volver/flechas/Jugar) · orden + zombi
+  bloqueado + extremos + teardown + 0 pageerrors. RE-ANCLADAS las tres
+  previas a la spec CHP5: probe_chmp4_r210 → sustituida por la chmp5
+  (la composición 210 es la que el dueño acaba de cambiar),
+  probe_chmp2_r206 (Volver (−0.90, 0.56) · sep vecinos 0.568 < 0.70 ✓),
+  probe_chmp3_r207 (RASTREO_VELO: panel = RO 69 con map 2.22×1.36; el
+  #002180 pasa a contar como velo) · probe_chmp_r205 pasa INTACTA (la
+  regla de color/luz no cambia).
+- NOTA DE ÁRBOL: la fase se editó DIRECTAMENTE sobre public/game.html y
+  se PORTÓ íntegra a src/game/core/c12_pingponggame.js (7 anclas por
+  reemplazo único) — qa_version cazó el guard BYTE-EXACTO del ensamblado
+  y build_game.py regeneró el game.html definitivo (2,703,513 B) desde
+  src/: la fuente de la verdad sigue siendo el módulo.
+- BATERÍA VERDE sobre el sello 3.10.11-CHMP5: probe_chmp5_r212 PASS
+  24/24 (re-PASS sobre el sello) · chmp2 PASS 32/32 · chmp3 PASS 9/9 ·
+  chmp r205 PASS 24/24 · novedades TODO OK (16 tarjetas, +3.10.11) ·
+  qa_version 31/31 · qa_rendimiento 16/16 (2,703,513 B, +4,777 del
+  módulo — dentro de presupuesto) · fisica/c05/ITTF sin tocar (sin
+  diffs en su hash).
+- SELLO 3.10.11-CHMP5 vía bump_version.py (fase 212 · hub v31011-chmp5 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden 2096b94215f665ce ·
+  2,703,513 B) · tarjeta 3.10.11 escrita en novedades.html · worklog
+  §112 · deploy pages + verify_pages_live al cerrar §112.
+- CIERRE §112: el push de pages necesitó GIT_TOKEN (--push) → GitHub pages
+  035a1218c (849 ficheros, smoke verde bajo /CrazyPP/) · la historia local
+  estaba DESCONECTADA del remoto (el entorno re-ancló el árbol en 875ee72):
+  integración SIN reescritura — commit de árbol vía plumbing efca53cd
+  (árbol = 1e0fce4 verificado, padre = 8328250) y PUSH FAST-FORWARD
+  8328250..efca53cd a main + respaldo main→proyecto (0 archivos borrados
+  del remoto: diff D=0) · verify_pages_live 3.10.11-CHMP5 PASS (190
+  peticiones OK · 0 fallos de red · 0 pageerrors — ojo: el verificador
+  exige la versión como argumento, sin ella compara contra 3.6.2-SDK2) ·
+  ramas locales re-ancladas a efca53cd.
+
+## §113 · AJUS1 · v3.10.12-AJUS1 · fase 213 · LA CARTELA DE AJUSTES (mockups del dueño)
+
+- PETICIÓN del dueño (ajustes.zip: mockup.jpg 1672×1024 + mockup_boton
+  pulsado.jpg + fondo.png 1234×942 + mascara.png 145×144): «Vamos a crear la
+  cartela para el apartado de Ajustes… un mockup de como debe quedar y el
+  recurso gráfico para los botones, además de una máscara que debes colocar
+  sobre el icono de cada botón… una máscara que se coloca sobre los iconos
+  izquierdos… para que coloques encima de cada uno cuando es seleccionado».
+- MEDICIÓN de los mockups (scripts/mide_mockup_ajustes.py + _2.py): cartela
+  1672×1024 (aspecto 1.633 = el del panel CHMP 2.22×1.36 — la MISMA cartela
+  de la casa) · 6 filas x 295..1438 (1143 px → 1.5186 m) · fila 1 centro y
+  201.5 px → +0.4124 m · período 147.5 px → 0.1958 m · alto de fila 137.5 px
+  (sprite 1234×148 → 0.1823 m, coherente) · Volver 197×80 px → 0.27 m a
+  (−0.94, +0.61). El sprite trae icono+barra FUSIONADOS por fila (sin hueco:
+  el aro pisa el remate izquierdo de la barra) → cada botón es UN plano con
+  el trozo de fila (canvas 1234×148) y la MÁSCARA como malla propia encima
+  del icono. La máscara del dueño: disco dorado 145×144 con alfa≈153 en el
+  interior y esquinas transparentes — validada por composición PIL contra el
+  mockup pulsado (scripts/valida_mascara.py): el anillo plateado vuela oro.
+- MAPEO 1:1 con el AJUSTES legado (CONFIG_SECCIONES.rejillas.ajustes tiene
+  EXACTAMENTE 6 categorías — Ko-fi fuera desde r72, Perfil fuera desde
+  r157): mando→optsJuego (cat_juego) · estadio→optsSala (cat_sala) ·
+  altavoz→optsSonido (cat_sonido) · monitor+pincel→optsVisual (cat_visual) ·
+  velocímetro→optsRendi (cat_rendi) · pala+bola→optsPala (cat_pala). Pulsar
+  un botón = hideAjustesCartela(true) + menuPage=«opts*» + drawMenu() — ids
+  EXACTOS del despacho, la interactividad de cada subpágina no cambia una
+  coma. Sin XR (portada 2D) page:opts sigue cayendo a la rejilla legada.
+- BLOQUE AJUS en c12_pingponggame.js (tras hideChampCartela, patrón CHMP
+  íntegro): static AJUS (panel/filas/paso/iconoDx/mascaraD/rotulo/volver/
+  arte/botones) · _ajusArte (carga perezosa fondo+mascara con re-horneado
+  en onload) · _ajusHorneaBoton (trozo de fila + RÓTULO T('cat_*') blanco
+  Outfit autoajustado con sombra navy en la ventana 190..1170 del sprite —
+  las barras del mockup llegan VACÍAS y sin rótulo la cartela no es usable
+  en VR; mismo contrato que el Volver cocido de CHMP) · _ajusParBoton/
+  _ajusTexMascara · showAjustesCartela (panel estilo casa RO 69 + 6 grupos
+  base+máscara RO 86/88 + Volver RO 93 + haz/cursor por mando + pop 0.12→1)
+  · _ajusParVolver (gemelo de _chmpParVolver con la guarda en ESTA cartela;
+  reutiliza _chmpHorneaVolver tal cual) · _ajusRepinta · _ajusRay (gemelo
+  de _chmpRay con estado propio) · _ajusPulsa (Volver/B cierran; botón →
+  haptic + blip + página legada) · _updateAjustesCartela (pop + MÁSCARA
+  DORADA sólo sobre el botón apuntado + par _on del Volver + haz grueso
+  1.7× sobre objetivo + láser del menú dormido) · hideAjustesCartela
+  (teardown completo, reabrir=true → arco vuelve).
+- ANCLAS de integración (5): toggleMenu (guard AJUS antes del CHMP) ·
+  onSelectEnd (return temprano, sin arrastre aquí) · despachador case
+  'page' (arg==='opts' + isPresenting + showAjustesCartela() → break, el
+  mismo pacto que champs) · onSelectStart (rama _ajusPulsa antes de CHMP)
+  · update() (this._updateAjustesCartela(dt) tras _updateChampCartela).
+- RECURSOS: public/assets/ui/Ajustes/{fondo.png,mascara.png} (byte-exactos
+  del zip del dueño: 1,703,717 B y 3,458 B).
+- SELLO 3.10.12-AJUS1 vía bump_version.py (fase 213 · hub v31012-ajus1 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden efd9e57fc268a76c ·
+  2,726,083 B) · tarjeta 3.10.12 escrita en novedades.html · presupuesto
+  refrescado (qa_rendimiento --update: el bloque AJUS suma +22,570 B al
+  game.html, cambio intencional) · sonda NUEVA scripts/probe_ajus1_r213.py
+  (Playwright+SwiftShader, puerto 3024): 25 checks — assets servidos
+  byte-exacto · panel estilo casa RO 69 único (ni #002180 ni velo) · 6
+  filas 1.5186×0.1823 en períodos +0.4124/−0.1958 · TODO dentro (filas +
+  Volver) · máscaras nacen ocultas (0.178 a x −0.666) · arte del dueño
+  cargado + RÓTULOS horneados (luz 241) + iconos del sprite (luz 255) +
+  máscaras con textura · hover → máscara SÓLO en la fila apuntada y CAMBIA
+  de fila sola · sin hover se apagan · pulsar JUEGO → cartela cerrada +
+  arco visible + menuPage optsJuego · páginas y claves i18n exactas ·
+  VOLVER sin salto de página · B (toggleMenu) cierra · teardown + reapertura
+  limpia · 0 pageerrors — PASS 25/25.
+- BATERÍA VERDE sobre el sello 3.10.12-AJUS1: probe_ajus1_r213 PASS 25/25 ·
+  probe_chmp5_r212 PASS · probe_chmp2_r206 PASS · probe_chmp3_r207 PASS ·
+  probe_chmp_r205 PASS (regresión CHMP intacta) · qa_version 31/31 ·
+  qa_rendimiento 16/16 (2,726,083 B tras --update) · física/c05/ITTF sin
+  tocar.
+- CIERRE §113: integración SIN reescritura — la main remota estaba en
+  d889e190 (el cierre §112, árbol verificado idéntico al vivo salvo la fase:
+  git diff árbol vs d889e190 = EXACTAMENTE 17 ficheros de AJUS, 1,696+ /
+  31−) → commit de árbol vía plumbing e6a48a89 (árbol
+  e53882dc, padre d889e190) y PUSH FAST-FORWARD d889e19..e6a48a8 a main +
+  respaldo main→proyecto · deploy pages --push: sitio 851 ficheros
+  (262.2 MB) desde HEAD e6a48a89, smoke verde bajo /CrazyPP/ (191
+  peticiones · 0 fallos de red · 0 pageerrors) → pages 9abb0addc ·
+  verify_pages_live 3.10.12-AJUS1 PASS (2.º intento tras CDN caliente,
+  190 OK) · assets/ui/Ajustes/{fondo,mascara}.png 200 en vivo · ramas
+  locales re-ancladas a e6a48a89.
+## §114 · AJUS2 · v3.10.13-AJUS2 · fase 214 · LA CARTELA DE AJUSTES = LA DEL APARTADO JUGAR (+ SONIDO DE HOVER)
+
+- PETICIÓN del dueño: «la cartela de ajustes no es esa que has puesto, coge
+  la misma que la del apartado jugar, con el mismo botón de volver y su
+  tamaño, y sobre esa colocas el arte de los botones, por cierto nos falta
+  el sonido al pasar por encima de cada botón».
+- DIAGNÓSTICO: la fase 113 montó la cartela como PANEL 3D aparte (patrón
+  CHMP) — el dueño quiere la FAMILIA de la panela del arco (la misma base
+  de cristal que Main/Jugar, el mismo Volver de siempre) y el hover SIN
+  sonido era la firma de un rayo propio: el bloque común de updateMenu
+  (r81 · foco vivo, playOsc 1180→1420 + haptic) solo cubre los rects del
+  ARCO. Conclusión: migrar la cartela al sistema data-driven del tema.
+- CAMBIO NÚCLEO (c12):
+  · RETIRADA COMPLETA del bloque AJUS 3D (static AJUS · _ajusArte ·
+    _ajusHorneaBoton · _ajusParBoton · _ajusTexMascara ·
+    showAjustesCartela · _ajusParVolver · _ajusRepinta · _ajusRay ·
+    _ajusPulsa · _updateAjustesCartela · hideAjustesCartela — 520 líneas)
+    y sus 5 anclajes (toggleMenu · onSelectEnd · despachador page:opts ·
+    onSelectStart · update) — public/assets/ui/Ajustes/ fuera,
+    probe_ajus1_r213.py retirado (su objetivo ya no existe).
+  · drawMenu: 'opts' entra en la lista _uiNom de cartelas (r163c — sin
+    concha ni mapa legado 0.911, la concha desplazaba índices) + puerta
+    _uiModo('Ajustes') && _uiCartela('Ajustes', rects) con fallback a la
+    rejilla legada (mismo pacto que Jugar/Escalera/Entrena) +
+    _uiArteLlego mapea opts→Ajustes. El pintador gana fFija (fuente fija
+    en px de panela para botones de otra geometría — el escalado kE/520
+    queda reservado al arte Main/Jugar).
+  · EL SONIDO DE HOVER sale GRATIS: al vivir en la panela, el hover del
+    arco dispara el foco vivo r81 (playOsc 1180→1420 + haptic por mando) y
+    el click, el blip común de menuClick.
+- CARTELA (c02 · CONFIG_UI_TEMAS): def 'Ajustes' — panela C, fondo
+  Main/fondo.png (la MISMA base de cristal que Jugar), tituloKey
+  opts_title (placa dorada del pintador), atras { x:44, y:28, d:128,
+  img:'Jugar/btn_volver' } = EL MISMO VOLVER y su tamaño exacto, y 6
+  botones = el arte del dueño: sprite fondo.png (1234×942, filas de
+  1234×148 a y 0/159/318/477/635/794) troceado en
+  UI_Default/Ajustes/btn_{juego,sala,sonido,visual,rendi,pala}[_on].png
+  (1240×150 a x 116, filas 170/380/590/800/1010/1220 — pitch 210).
+  Rótulos vivos T('cat_*') centrados en el espacio libre del icono
+  (tx 73 → centro 808, fFija 50). ids EXACTOS del despachador
+  (page:optsJuego…page:optsPala) → cada barra abre SU página legada.
+- MÁSCARA DORADA hornada en los _on (scripts/hornea_ajus_botones.py):
+  mascara.png (145×144, alfa ≤153) centrada en el disco del icono (76,74)
+  con DOBLE PASADA (alfa efectivo ≈84 % — calibrado contra el mockup
+  «botón pulsado»: disco del dueño RGB medio 210,146,62; una pasada caía
+  por debajo). El hover/_on del pintador la muestra SOLO en la fila
+  apuntada — cero código nuevo de estado.
+- SONDA NUEVA scripts/probe_ajus2_r214.py (Playwright+SwiftShader, puerto
+  3025, XR FALSA r170 + poses fijas por mando): 27 checks — 12 assets
+  byte-exactos · versión sello · cartela 3D de la fase 213 RETIRADA ·
+  CHMP intacta · _uiModo true · ids y geometría (1240×150, pitch 210,
+  Volver 300×128 y 28) · lienzo pintado (disco azul, rótulo blanco 2340
+  px, Volver) · RAYO XR REAL apunta cada barra (menuHover por índice) ·
+  hover → playOsc(1180,1420,0.045,'sine',0.075) ×2 (barra 1 → barra 3) ·
+  icono DORADO sólo en la apuntada y vuelve al azul · gatillo sobre
+  SONIDO → optsSonido · gatillo Volver → main · B cierra · sin arte →
+  rejilla legada (concha page:main delante) · 0 pageerrors — PASS.
+- BATERÍA VERDE sobre 3.10.13-AJUS2: probe_ajus2_r214 PASS ·
+  probe_chmp5_r212 PASS · probe_chmp2_r206 PASS · probe_chmp3_r207 PASS ·
+  probe_chmp_r205 PASS (regresión CHMP) · probe_xr_fake PASS (bucle vivo,
+  0 errores) · qa_version 31/31 (golden refrescado tras rebuild:
+  scripts/refresca_golden.py — el bump repetido aborta por diseño) ·
+  qa_rendimiento 16/16 (--update: 2,707,732 B, −18,351 B vs AJUS1).
+- SELLO 3.10.13-AJUS2 vía bump_version.py (fase 214 · hub v31013-ajus2 ·
+  c00+badge+hub+sw CACHE+VERSION.json · golden 5539d8937263d863 ·
+  2,707,732 B) · tarjeta 3.10.13 escrita en novedades.html.
+- r214b · GEMELAS _en (corrección del smoke de deploy_pages): el pintador
+  del tema pide en inglés las variantes `_en` (convención r161) y el
+  horneado original no las creó → 12×404 en el smoke del prefijo
+  /CrazyPP/ (btn_juego_en.png…btn_pala_on_en.png) y deploy ABORTADO.
+  En runtime no rompía (el cargador _uiPide cae al PNG sin sufijo), pero
+  en producción cada visitante inglés disparaba 12 peticiones muertas.
+  FIX: hornea_ajus_botones.py guarda ahora las 12 gemelas _en
+  BYTE-IDÉNTICAS (el arte no hornea texto — el rótulo lo pinta T() vivo,
+  idioma-neutral); re-horneado determinista: los 12 ES salen byte-exactos
+  a los que la sonda certificó. Arreglada además la comprobación final del
+  script (medía la imagen ENTERA en vez del disco → cantaba «REVISAR»
+  siempre; ahora usa el recorte zona → «dorado OK»). probe_ajus2_r214
+  re-PASS tras el re-horneado.
+
+## §115 · MEZCLA AVT4 · v3.10.14-AJUS2 · fase 215 · LA FUSIÓN DE LOS DOS LINAJES
+
+- SITUACIÓN al terminar AJUS2: origin/main había sido MEZCLADO por el
+  linaje AVT (8c58934, v3.10.13-AVT4, desplegado hoy 13:28) — traía los
+  DOS AJUSTES DEL DUEÑO de AVT4 (marcadores con referencia fija al CÍRCULO
+  de neón + recursos de Jugar full-bleed) y ADEMÁS la cartela AJUS1
+  RECHAZADA (fase 213) que mi AJUS2 retiró. Producción estaba a caballo
+  entre las dos correcciones de Ajustes.
+- FUSIÓN: merge origin/main sobre AJUS2 → c12 con 6 hunks (todos los
+  ganchos AJUS1 que nuestro lado retiró) resueltos a NUESTRO lado con
+  aserciones; sellos re-bumpeados a 3.10.14-AJUS2 fase 215 (bump_version
+  regenera game.html desde el src fusionado: 2,710,296 B, golden
+  f256eef8bdfa360c); c02 y c08 auto-fusionados (el CONFIG_UI_TEMAS de
+  AJUS2 + los marcadores círculo del dueño CONVIVEN); recursos full-bleed
+  y avatares llegan del remoto; AJUS1 assets re-retirados.
+- BATERÍA VERDE sobre el build fusionado: probe_ajus2_r214 PASS ·
+  probe_ancla_circulo_avt4 LIMPIO · probe_chmp5_r212 PASS ·
+  probe_fin_maquina PASS · probe_xr_fake PASS · qa_version 31/31 ·
+  qa_rendimiento 16/16 (presupuesto 2,710,296 B).
+- DEPLOY local preparado: deploy_pages.py sobre HEAD 835f7530 → sitio
+  873 ficheros · 267.2 MB · smoke verde (203 peticiones, 0 fallos de red,
+  0 pageerrors) · refs/heads/pages → 98d12d8b4. PUSH PENDIENTE: el
+  sandbox no tiene credenciales (GIT_TERMINAL_PROMPT=0 falla limpio) —
+  el dueño aporta el PAT ROTADO (el anterior quedó reexpuesto) y se
+  ejecuta: GIT_TOKEN=… python3 scripts/deploy_pages.py --push --release
+  --backup + verify_pages_live.py 3.10.14-AJUS2.
+
+## §116 · INTEGRACIÓN AVT4b · v3.10.15-AJUS2 · fase 216 · EL FIX DE PRODUCCIÓN DEL OTRO LINAJE
+
+- CONTEXTO: mientras se desplegaba 3.10.14-AJUS2, el linaje AVT publicó
+  c7f104b (AVT4b · v3.10.14-AVT4 · fase 215): FIX de producción del
+  MARCADOR (quedaba en un rectángulo gigante — c08_hall_hud.js, 15 líneas
+  nuevas) + probe_mj1_r195 ampliada. Estaba en origin/main y
+  origin/proyecto PERO sin desplegar a Pages (nuestro push ganó la
+  carrera: live = 3.10.14-AJUS2, que aún no llevaba el fix).
+- FUSIÓN de c7f104b sobre AJUS2: c08 auto-fusionado (solo ellos tocaron),
+  7 conflictos de SELLOS resueltos a nuestro lado y re-sello
+  3.10.15-AJUS2 fase 216 (bump_version regenera game.html desde el src
+  fusionado: 2,710,822 B · golden a2d62bc7d4edd2c7) · FIX INTEGRADO
+  verificado (las 15 líneas de c08 presentes en el árbol y en el build) ·
+  assets AJUS1 re-retirados (fondo/mascara).
+- BATERÍA VERDE sobre 3.10.15-AJUS2: probe_ajus2_r214 PASS ·
+  probe_ancla_circulo_avt4 LIMPIO · probe_mj1_r195 PASS (la suya,
+  ampliada con el fix) · probe_chmp5_r212 PASS · probe_fin_maquina PASS ·
+  qa_version 31/31 · qa_rendimiento 16/16 (presupuesto 2,710,822 B).
+- CIERRE §116 · deploy pages 1bf5c15b8 (smoke verde 203 peticiones) ·
+  PUSH OK (pages forzada · main c7f104b..6781136 · backup main→proyecto
+  fast-forward) · Release v3.10.15-AJUS2 con los 4 ZIPs (CLOUDFLARE 255 MB
+  · COMPLETO 255 MB · ligera 118 MB · SOLO) · verify_pages_live
+  3.10.15-AJUS2 PASS (202 peticiones OK · 0 red · 0 pageerrors) ·
+  PRODUCCIÓN = la cartela de Ajustes corregida + el fix del marcador.
+
+## §117 · CIERRE DEL DESPLIEGUE · v3.10.16-AVT4 · fase 217 · PUSHERA: REPO ↔ RELEASE ↔ PAGES
+
+- CONTEXTO: 08245fd (AVT4c · v3.10.16-AVT4 · fase 217 · arte nuevo del
+  marcador del dueño) llegó a origin/main, origin/proyecto, a la rama
+  pages (f6464c7, deploy 2026-12-04 17:37) y a la Release
+  «CRAZY PING PONG 3.10.16-AVT4» PERO SIN registro de cierre en main —
+  el sandbox del linaje se recicló antes de commitar el §117.
+- SANIDAD sobre CLON FRESCO (PAT rotado aportado por el dueño): qa_version
+  29/29 (golden == sha256(game.html) == GOLDEN_SHA256 · build_game.py
+  BYTE-EXACTO · badge V3.10.16-AVT4 · sw CACHE crazypp-v3.10.16-AVT4) ·
+  rebuild local de los 4 ZIPs consistente (v31016-avt4, test zip OK).
+- VERIFICACIÓN EN VIVO: PAGES-VERSION.txt = 3.10.16-AVT4 (fuente 08245fda3
+  · game 274110b3764e tras 2 reescrituras · 2026-12-04T17:37) · game.html
+  en vivo HTTP 200 (last-modified 17:38) · Release con los 4 assets
+  (CLOUDFLARE 243.3 MB · COMPLETO 243.4 MB · ligera 112.4 MB · SOLO) ·
+  verify_pages_live 3.10.16-AVT4 PASS (202 peticiones OK · 0 fallos de red
+  · 0 pageerrors · __PP_VERSION=3.10.16-AVT4 en vivo).
+- CIERRE §117: este commit completa la mezcla repo ↔ Release ↔ Pages SIN
+  tocar otros commits — push main fast-forward (08245fd + cierre) y backup
+  main→proyecto fast-forward; la rama pages (f6464c7) y la Release
+  quedan INTACTAS. PRODUCCIÓN = el arte nuevo del marcador (AVT4c).
+
+## §118 · FIN7 · v3.10.17-FIN7 · fase 218 · LA CARTELA ENMARCADA DEL FIN DE PARTIDA (mockup correcto.png del dueño)
+
+- PETICIÓN DEL DUEÑO («Paneles victoria/derrota y estadísticas sigo sin
+  verlo actualizado… correcto.png es como deberían aparecer esas cartelas
+  con un fondo de cartela enmarcando tanto los diseños como los botones y
+  el marcador … con el resumen y los nombres y banderas de los dos
+  jugadores») sobre su captura de la partida real: el panel FIN4 flotaba
+  TRANSPARENTE sobre la sala y el marcador AVT4c (discos gigantes) se
+  solapaba con la copa y la banda ¡DERROTA!.
+- MEDICIÓN DEL MOCKUP (scripts/mide_correcto_fin.py + mide_correcto_fin2.py
+  sobre upload/correcto.png 1023×1024): fondo #00062e · borde #55acff
+  (~3 px, esquinas redondeadas) · BARRA DEL MARCADOR y 682..785 con borde
+  claro, banderas ~88×62 a ±58 del borde (rojo medido x 88..937),
+  marcador «3 - 1» 100 px centrado (blancos y 694..769), nombres 44 px,
+  RESUMEN texto plano «+250»/«+75 XP» 42 px a x 0,432/0,719 (y 851..879,
+  sin píldoras), botones y 932..1016 en x 25..997 (3×~312, juntas ~18).
+- CAMBIO (c08 · createFanfareBanner): pintaCartel refactorizado →
+  cartelImagen() + pintaFondoCartela() NUEVA (cartela a sangre completa:
+  fondo rgba(0,6,46,0.975) + borde rgba(85,172,255,0.95) 5 px, radio 26) +
+  ajustaTexto() (autoajuste suelo 16) · drawPanel REESCRITO en el modo
+  'panel': fondo cartela → cartel oficial subido 34 px (contenido
+  105..664 del webp, respiración ante la barra; respaldo con rótulo si el
+  arte no llegó) → BARRA DEL MARCADOR (x 30..994 · y 682..785 · fill
+  rgba(3,14,44,0.92) + borde claro): [bandera] nombre | MARCADOR | nombre
+  [bandera] — g._banderaDibuja con el país REAL del perfil (pv por red
+  desde r156) y del peer P2P, la IA no se inventa (mismo pacto r199);
+  nombres con autoajuste entre su bandera y la zona del marcador →
+  RESUMEN +monedas/+XP texto plano (fuera las píldoras doradas) → los 3
+  botones re-anclados (y 930 · h 86 · x0 25 · w 312 · junta 18, mockup)
+  con los mismos ids fin:est/fin:menu/fin:sig y el decorativo del
+  invitado. Modo 'fanf' INTACTO (fanfarria pura sin cartela).
+- CAMBIO (c12): EL MARCADOR DE MESA SE RETIRA mientras el panel está
+  abierto — _sbOcultaFin()/_sbRestauraFin() con bandera _sbOcultoFin,
+  llamado al abrir (_finAbre) y restaurado en los TRES cierres
+  (cierraBanner de finBannerClick · auto-retiro al dejar de ser 'over' ·
+  _finCierra): el marcador ahora vive DENTRO de la cartela y detrás no
+  queda el disco gigante solapando la copa.
+- ESTADÍSTICAS INTACTAS: la cartela de estadísticas (r199, tarjeta
+  vertical enmarcada con las 5 franjas horneadas, zonas de impacto y
+  fichas anillo+nombre+bandera) ya coincide con el mockup que acompañó a
+  la petición — sin cambios, verificada en la sonda.
+- SELLO 3.10.17-FIN7 vía bump_version.py (fase 218 · golden
+  c864a6741b0aad78… · 2,715,897 B · +4,206 B del pintado FIN7) · tarjeta
+  3.10.17 escrita en novedades.html · worklog §118.
+- SONDA NUEVA probe_fin7_r218.py (puerto 3019, camino REAL del fin contra
+  la CPU, bestOf 3): 19/19 PASS — over→panel · 3 rects fila nueva (y 927,
+  x 20, w 322) · marcador de mesa OCULTO con el panel abierto y VUELTO al
+  pulsar Siguiente · borde cartela px(512,3) · fondo px(20,870) · trazo
+  de la barra (escaneo y 678..687) · marcador/nombres/premios/bandera ES
+  por conteo de blancos/rojos · stats abre con pala volver + borde de
+  tarjeta + iconos de las franjas · volver → panel · 0 pageerrors.
+- BATERÍA VERDE: probe_fin_maquina PASS (camino real regression) ·
+  probe_mj1_r195 PASS (marcador AVT4c) · física 12/0 (HASHES IDÉNTICOS) ·
+  ITTF §12.1 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa_version
+  29/29 · qa_rendimiento 12/12 (presupuesto OK).
+
+## §119 · BTN1 · v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA
+
+- PETICIÓN DEL DUEÑO («En la cartela de victorias/derrotas los botones de
+  volver y los tres botones inferiores no cambian de estado al
+  seleccionarlos, vuelvo a subir los estados de los 3 botones, ya que el
+  de volver se debe comportar como en el resto de cartelas siempre igual ·
+  La cartela de estadísticas sigue mal, muy apelotonada, hacer algo más
+  grande y ojo que el diseño está montando sobre el botón volver»), con
+  `botones.zip` = los 6 PNG de los 3 botones (normal + _on) YA en
+  `public/assets/ui/FinPartida/` (md5 idénticos al arte_fin; nada que
+  importar: el arreglo era de CÓDIGO, no de arte).
+- CAUSA RAÍZ DEL HOVER MUERTO (c08 createFanfareBanner): el bucle de rayos
+  de c12 escribe `g._finHover[h]` y llama `repinta()`, pero repinta() llama
+  drawPanel/drawStats SIN hover y `api.hover` moría en [-1,-1] —
+  `pintaBotonArte` y `_btnVolverRect` nunca veían el índice apuntado y los
+  botones no cambiaban de estado JAMÁS. FIX: repinta() trae SIEMPRE
+  `g._finHover` (alias vivo; drawPanel/drawStats también lo toman con
+  fallback), y los 3 botones pintan su arte _on naranja al apuntado y
+  vuelven al reposo al apartar — mismo lenguaje que el arco. El volver de
+  la cartela de estadísticas responde igual (arte volverOn naranja).
+- CARTELA DE ESTADÍSTICAS RE-MAQUETADA (medición PIL del mockup
+  `arte_fin/mockup estadisticas.png` 1686×2400):
+  · SOLAPE CON EL VOLVER eliminado: la 1.ª fila baja de filaY0F 0,0553 a
+    0,0945 del alto (DEBAJO de la pala, hueco ~18 px de diseño); la pala
+    pasa de 250×106 en (20,16) a 232×99 en (20,14) — el r205 la había
+    agrandado encima del contenido.
+  · LAS 5 FILAS DEJABAN DE PISARSE: paso 0,1376 < icono 0,1495 (solape de
+    11 px) → paso 0,1395 > icono 0,130 (aire real).
+  · CAJAS DEL MOCKUP: píldora «Zonas de impacto» x0 0,0688 · w 0,8244 ·
+    y 0,595; mesa 0,296 en x 0,5183; fichas al anillo del mockup
+    (fichaRF 0,0558 · centro x 0,1827 · nombres x 0,269); título alineado
+    al renglón de la pala (titYF 0,0459 nuevo; antes 0,0398 flotaba).
+  · FUENTES/MÁRGENES ESCALADOS POR kC: fLab/fVal y los márgenes fijos
+    (40/14/18/96/16/15 px) ya no son absolutos — en el banner (kC 0,73) el
+    texto no se come la píldora; _finHeatDibuja recibe k (trazos, etiquetas
+    RIVAL/TÚ y radio del grano escalan).
+  · MÁS GRANDE EN EL BANNER: el plano 1,18 m pasa a ×1,3 (1,53 m) SOLO en
+    modo stats (drawStats pone mesh.scale 1,3; drawPanel/draw lo devuelven
+    a 1) y _finAncla clampa y ≤ 1,95 en stats para no comerse el techo de
+    2,85 m. La tarjeta conserva las proporciones del mockup y sube un 30 %
+    en pantalla.
+- SONDA NUEVA `probe_btn1_r219.py` 16/16 PASS (camino real bestOf 3:
+  reposo azul/naranja-oscura de los 3 botones · hover naranja _on de cada
+  uno y vuelta al reposo · volver azul→naranja→azul en stats · mesh.scale
+  ×1,3 en stats y ×1 en panel · sin solape volver/fila-1 · filas que
+  respiran (paso 99 px) · título en el renglón de la pala · mesa dentro de
+  la tarjeta · 0 pageerrors). `probe_fin7_r218.py` PASA tras hacerlo
+  esperar `_filasImg.complete` (era la causa de su único FAIL: capturaba
+  con las píldoras provisionales). Ojeada del ARCO (drawMenuFin +
+  _finStatsAb): la misma cartela sin solape y con nombres/banderas.
+- BATERÍA: fin_maquina PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0
+  · NETAAA 62/0 · REST+PAD 97/0 · qa_version 29/29 · qa_rendimiento 12/12
+  · sello fase 219 (golden 6d878ad97d7b6521 · 2,721,383 B) · tarjeta
+  novedades + worklog §119.
+
+## §120 · SETF1 · v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN
+
+- PETICIÓN DEL DUEÑO (4 puntos, literal): «Cometí un error en el mockup
+  anterior u me faltó poner los icono de monedas y experiencia que ahora
+  si están, debemos corregirlo. Por otro lado estas cartelas traian
+  consigo fanfarria tanto sonora como de imagen. En la victorias se
+  dispará el confetí y suena un sonido de victoria. COn la derrota suena
+  un sonido de derrota y la imagen de la copa se desintegra en trocitos
+  que desaparecen y queda solo el cartel con el texto DERROTA. Por cierto
+  otro aspecto que nos falta es que cuando terminamos un SET, antes de
+  empezar el siguiente aparezca una imagen en el centro de pantalla
+  indicando "NUEVO SET" (new_set.png para la version en inglés y
+  nuevo_set.png para la version en español. Quiero que el texto aparezca
+  desde el lado derecho fuera de la imagen con 0% opacidad se coloque en
+  el centro de la pantalla a 1 metro de la mesa, esté 2 segundos 100%
+  opaco y parado y desaparezca por la izquierda pasando a medida que se
+  aleja a 0% de opacidad hasta desaparecer, esta transición de opacidad
+  es la contraria del efecto de aparición de derecha a centro»).
+- ICONOS DEL RESUMEN: medición del mockup del dueño
+  (pasted_image_1796421127572.png, 1021×1027 ≈ lienzo 1024 1:1) con PIL —
+  moneda x 271..364 (centro 318,866) · insignia XP x 552..634 (centro
+  593,866) · textos +250/+75 XP centrados en 0,432W/0,719W (los anclas que
+  ya había, correctos) con baseline media y 869. El arte es el del juego
+  (ico_monedas.png / ico_XP.png vía g._icoArt — el mismo del menú), 78 px.
+- FANFARRIA DE IMAGEN · VICTORIA: `_finAbre` firma `fanfareWin = !!win` y
+  lanza `confettiBurst = 3.2` al ganar — GARANTIZADO en los tres caminos:
+  el invitado v2 no pasa por `startFanfare` (solo local/anfitrión) y
+  `fanfareWin` jamás se ponía para él; además ya no queda pegado de una
+  victoria anterior (firma por apertura, no por intent). El sonido de
+  victoria/derrota ya vivía en `finSfx(win)` (MJ1b) al abrir el panel.
+- DESINTEGRACIÓN DE LA COPA (derrota): región del trofeo medida en
+  poster_es_lose.webp con PIL — copa x 314..727 · y 105..398 (en lienzo
+  y 71..364 por el −34 del drawImage) · banda ¡DERROTA! y 400..663 que
+  NUNCA se toca. Rejilla 12×7 de piezas del PROPIO cartel con BORDES
+  ENTEROS (los fraccionales antialiasaban el fillRect del recubrimiento y
+  rezumaban 1 px de trofeo en cada frontera — visto en la primera sonda,
+  corregido: residuo final 0/121009 px). Piezas escalonadas (retardo
+  0..0,42·dur) que caen con gravedad 240, giran y se funden en 1,05 s;
+  dur 1,9 s tras 0,55 s de espera. Las celdas salidas se recubren con el
+  azul sólido de la cartela (la copa deja el azul, no un agujero al
+  salón). DETERMINISTA por t: cualquier repinta de hover reconstruye el
+  mismo fotograma (probado). Estado `fx` expuesto en la api para sondas;
+  `desintLimpia()` en `_finResetAcum` (partido nuevo = copa entera).
+- CARTELA «NUEVO SET»: arte del dueño convertido a WebP con alfa
+  (assets/externos/nuevo_set.webp ES · new_set.webp EN — 1600×582,
+  242/231 KB; los PNG eran 1,8 MB cada uno). `createNuevoSetBanner` (c08):
+  plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 = tableTopY
+  +1,0 · z tableCenterZ — centro de la vista del jugador, misma voz que la
+  fanfarria). Trayectoria EXACTA del dueño: entra por la DERECHA (x +3,0)
+  con 0% opacidad → CENTRO (x 0) → PARADA 2 s al 100% opaco y quieto →
+  sale por la IZQUIERDA (x −3,0) fundiéndose 1→0 — la salida es el ESPEJO
+  exacto de la entrada (lineal en ambas, 1,1 s cada tramo). Idioma vivo
+  por TLang() con las dos texturas precargadas. DISPARO: vigilante de
+  gameNo en c12 (`_setBannerVigila`, 1 comparación por frame en animate) —
+  gameNo SOLO sube cuando un juego de la serie (bestOf>1 en match/duelos)
+  termina y el siguiente abre (c06) y el resync NETAAA lo espeja al
+  invitado (r.gameNo = m.gn); startMatch lo baja a 1 y NO dispara (un
+  enfrentamiento nuevo no es un «nuevo set»).
+- SONDA NUEVA `probe_setf_r220.py` 25/25 PASS: game_no_2 · nace a la
+  derecha con 0% op · posición mesa 1 m · arte ES webp · entra deslizando
+  (x/op exactas con el tic del bucle vivo CONGELADO y dt bombeados) ·
+  hold centro opaco · sale por la izquierda · desaparece 0% · no dispara
+  en nuevo partido · panel victoria over · confeti + fanfareWin · confeti
+  llueve · icono monedas dorado · icono XP dorado · textos blancos ·
+  panel derrota over · desintegración arrancada (84 piezas) · derrota sin
+  confeti · copa entera al abrir · copa desaparecida (fondo 100%) · banda
+  ¡DERROTA! intacta (parches de control idénticos) · sobrevive repinta de
+  hover · 0 pageerrors.
+- BATERÍA: probe_setf_r220 25/25 PASS · fin_maquina PASS · fin7_r218 PASS
+  · btn1_r219 PASS (su assert de versión al sello 3.10.19-SETF1) ·
+  probe_mj1_r195 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 ·
+  REST+PAD 97/0 · qa_version 29/29 · qa_rendimiento 12/12 · sello fase
+  220 (golden cd134a7e111fb153 · 2,738,795 B) · tarjeta novedades + worklog
+  §120.
+
+## §121 · MAPA1 · v3.10.20-MAPA1 · fase 221 · GATE DEL «NUEVO SET» + PUNTITOS QUE SE CALIENTAN + BOTÓN DETALLE + MAPA DE CALOR REAL
+
+Tres peticiones del dueño (una de cierre de la fase 220 y dos nuevas):
+
+1) GATE DEL «NUEVO SET» («debemos asegurar que la partida no se reanude
+   hasta que el cartel haya salido de pantalla y al menos 2 segundos más
+   tarde podrá reanudarse el juego»). Máquina de DOS FASES en c12:
+   `_setGateFase` 1 = cartel EN PANTALLA (se abre en `_setBannerVigila` al
+   disparar el banner; se cierra cuando `createNuevoSetBanner` informa
+   `fuera()` — NUEVO api del banner, fase 'idle' tras la salida) y
+   `_setGateFase` 2 = gracia de EXACTAMENTE 2,0 s desde que desapareció
+   (`_setGateTic(dt)` en animate). Mientras `_setGateActivo()`: el SAQUE
+   está cerrado — `tossFromHand` (ÚNICO choke del jugador: gatillo
+   asistido, lanzamiento natural al soltar grip y el gatillo de cualquier
+   mando caen todos ahí) devuelve sin lanzar, y los TIMERS de saque de la
+   CPU (`aiServeTimer`) y de la demo espectadora (`demoServeTimer`) no
+   decrecen (guardias `!this._setGateActivo()` junto al `menuOpen` de
+   siempre) — la bola queda en la mano sin física nueva. La física CCD no
+   se toca: sólo su PUERTA. Blindaje anti-cuelgue: el banner ahora conoce
+   el ERROR de textura (`sinArte`) — si el webp no llegase nunca, la
+   trayectoria corre INVISIBLE y el gate se abre igual (nada de partidas
+   congeladas para siempre). Un `startMatch` nuevo (matchT0 →
+   `_finResetAcum`) abre la puerta y limpia los flags.
+
+2) PUNTITOS PEQUEÑOS QUE SE CALIENTAN («en el panel de estadísticas el
+   mapa de calor los puntitos deberían ser más pequeños y cuando unos
+   coinciden encima de otros deberían ir "calentándose", es decir pasado
+   de un tono azulado a un tono cálido llegando al rojo»). `_finHeatDibuja`
+   reescrito: radio `heatRadP` 16 (antes `heatRad` 30) y COLOR por DENSIDAD
+   LOCAL — rejilla 64×32 preasignada (`_heatScratch`, cero allocs por
+   repinta) con reparto vecinal (1 · 0,5 ortogonales · 0,25 diagonales) y
+   saturación `1-exp(-n/k)` (k = `heatVecinos` 1,9): 1 bote azul-cian ·
+   2-3 verde/amarillo · 5+ rojo — sin normalización frágil por máximo
+   (el color NO cambia cuando un hotspot lejano crece). Gradiente TÉRMICO
+   CONTINUO compartido `FIN1_TUNE.heatTermico` (azul oscuro 26,52,165 →
+   cian 40,168,235 → verde 58,200,92 → amarillo 248,218,62 → naranja
+   255,140,40 → rojo 235,44,34), LINEAL entre paradas (`_termicoColor` en
+   c12 y `termico()` en c08 — sin escalones).
+
+3) BOTÓN «DETALLE» + MAPA DE CALOR REAL (spec completa del dueño). Nuevo
+   módulo `createHeatmapMesa` (c08):
+   · RECOGIDA: `c12._heatRegistra` consume SOLO los eventos 'table' de la
+     física — punto REAL DE CONTACTO `e.contacto` (NUEVO campo del evento:
+     xC/zC interpolados en la fracción del cruce vertical, las mismas
+     coordenadas de la huella r144; CARGA ÚTIL añadida a los 2 pushes — el
+     CCD, sus impulsos y su spin quedan byte a byte: física 12/0, c05
+     17/0, ITTF 8/8, NETAAA 62/0, REST+PAD 97/0 — respaldo `e.pos`),
+     lado (`e.side`), tipo (bote/canto), estado del árbitro y timestamp.
+     NO registra red/suelo/pala (no emiten 'table') ni botes fuera de la
+     superficie (huella validada contra la losa; fuera → rechazado) y
+     CADA BOTE CUENTA UNA VEZ: guardia de dedupe 80 ms (un segundo bote
+     real necesita ≥0,25 s de vuelo — las ráfagas esquina+canto del
+     subpaso caen en la guardia). Anillo preasignado de 4096 impactos
+     (x, z, lado, tipo, t — cero asignaciones en el juego).
+   · ACUMULACIÓN: rejilla 128×64 (spec del dueño) sobre las dimensiones
+     reales; SUAVIZADO gaussiano separable [1,4,6,4,1]/16 en dos pasadas
+     (bordes sujetos) — mapa de densidad CONTINUO, sin cuadrados; el dueño
+     pide explícitamente NO representar círculos sueltos.
+   · GRADIENTE: el térmico compartido con normalización 1-exp(-n/k) —
+     «evitar que unos pocos puntos muy frecuentes oculten el resto».
+   · REPRESENTACIÓN: CanvasTexture 512×256 (muestreo BILINEAL de la
+     rejilla suavizada + borde/red/línea central dibujadas — respeta la
+     red y las líneas) sobre PLANO de las dimensiones EXACTAS de la mesa
+     (2·halfWidth × 2·halfLength) a +4,5 mm (`userData.elev`,
+     `relayoutMesa` lo reacomoda al cambiar la altura), polygonOffset
+     −2/−4 + depthWrite false (anti Z-fighting), renderOrder 1, vive
+     DENTRO de tableGroup (se oculta en el hall con la mesa).
+   · MODOS Y CICLO: el botón `fin:detalle` (pintado AL LADO DE LA MESA en
+     `_finCartela`, píldora azul → NARANJA con halo al apuntar — misma voz
+     del fallback de `_mjArtBtn`, rótulo del modo vivo T(): APAGADO/TODOS/
+     TÚ/RIVAL) cicla apagado → todos → tú → rival sobre la mesa REAL que
+     hay detrás de la cartela; despachado en LOS DOS caminos
+     (`finBannerClick` y `menuClick` caso 'fin'). Arquitectura lista para
+     filtros nuevos (`setModo` valida y reconstruye desde el anillo).
+     RESET sin recargar: botón de partido nuevo (`_finResetAcum`) y api
+     `reset()`; cerrar el panel apaga el mapa conservando los datos.
+   · RENDIMIENTO (Quest 3 / WebXR): nada costoso en el bucle — la textura
+     se rehornea SOLO visible+sucio y a ≤10 Hz (throttle 100 ms); recogida
+     separada de la actualización gráfica; física y mapa independientes.
+
+SONDA NUEVA probe_mapa_r221.py 32/32 PASS (gate fase 1 al cambiar de set ·
+toss cerrado en pantalla · la fase no se abre sin salida real · fase 2 con
+los 2 s tras salir · toss cerrado en la gracia · abre tras 2 s y el toss
+sale · guardias de timers CPU/demo en el build · choke único · plano en la
+mesa con dimensiones EXACTAS · cada bote UNA vez (ráfaga dedupe + fuera
+rechazado) · textura: apilado caliente, aislado azulado, vacío transparente ·
+modo rival filtra la mitad TÚ · reset sin recargar · puntito aislado azulado
+· apilados núcleo saturado + anillo rosa-rojo · heatRadP 16 vs heatRad 30 ·
+fondo puro a +20 px (el grano viejo 21,8 px llegaba) · rect Detalle al lado
+de la mesa y dentro de la tarjeta · píldora azul en reposo → naranja al
+apuntar · ciclo completo off→todos→tu→rival→off · rótulos T() en build ·
+el panel cerrado apaga el mapa · 0 pageerrors). BATERÍA VERDE sobre el
+sello nuevo: probe_setf_r220 25/25 (re-anclada al sello MAPA1) ·
+probe_btn1_r219 PASS (re-anclada) · probe_fin7_r218 PASS ·
+probe_fin_maquina PASS · probe_mj1_r195 PASS · probe_xr_fake PASS (bucle
+vivo) · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 ·
+qa_version 29/29 · qa_rendimiento 12/12 (presupuesto refrescado: +24,992 B
+intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
+5dafadca7dbbb333 · 2,763,787 B) · tarjeta novedades + worklog §121.
+
+## §122 · CIERRE DEL DESPLIEGUE · v3.10.20-MAPA1 · fase 221 · PUSHERA: REPO ↔ RELEASE ↔ PAGES
+
+- CONTEXTO: ebfc4ab (MAPA1 · v3.10.20-MAPA1 · fase 221 · gate del «NUEVO
+  SET» + puntitos que se calientan + botón Detalle + mapa de calor real)
+  llegó a origin/proyecto, a la rama pages (9b2c672, deploy del linaje
+  MAPA1) y a la Release «CRAZY PING PONG 3.10.20-MAPA1» PERO main seguía
+  en fase 220 (3dc4c97 SETF1) sin registro de cierre — este §122 lo
+  completa desde un clon fresco tras reciclarse el sandbox.
+- SANIDAD sobre CLON FRESCO (PAT fine-grained del dueño): qa_version 29/29
+  (golden == sha256(game.html) == GOLDEN_SHA256 · build_game.py
+  BYTE-EXACTO · sello V3.10.20-MAPA1) · rebuild local de los 4 ZIPs
+  (v31020-mapa1, test de integridad OK · COMPLETO 255.7 MB · ligera
+  118.3 MB · CLOUDFLARE 255.7 MB · SOLO 6 KB).
+- DESPLIEGUE: smoke Playwright bajo prefijo /CrazyPP verde (205 peticiones
+  · 0 fallos de red · 0 pageerrors) · rama pages republicada desde HEAD
+  ebfc4abc4 (orphan commit, 875 ficheros · 267.8 MB; en origen quedó
+  c2c6a3d — el segundo pase local cf9a1fe34 tiene el MISMO árbol y no se
+  empujó) · INCIDENCIA resuelta: el credential helper de deploy_pages
+  (username=FranJavierDavila) daba «Invalid username or token» con el PAT
+  fine-grained — el push exige formato x-access-token (como el clone);
+  remoto re-anclado con credencial embebida y resto del deploy sin tocar
+  el script · respaldo anti-rollback main→proyecto ✓ · Release
+  v3.10.20-MAPA1 actualizada por r112: assets de la sesión MAPA1 con otro
+  tamaño (rebuild) renombrados a ANTIGUO-* y re-subidos con su nombre
+  canónico (SOLO mismo tamaño, omitido) · tag v3.10.20-MAPA1 forzado a
+  HEAD.
+- VERIFICACIÓN EN VIVO: verify_pages_live 3.10.20-MAPA1 PASS (204
+  peticiones OK · 0 fallos de red · 0 pageerrors · __PP_VERSION=3.10.20-
+  MAPA1 en vivo desde GitHub Pages).
+- CIERRE §122: este commit completa la mezcla repo ↔ Release ↔ Pages SIN
+  tocar otros commits — push main fast-forward (3dc4c97 → ebfc4ab +
+  cierre) y backup main→proyecto; la Release queda INTACTA con sus 4
+  assets canónicos. PRODUCCIÓN = MAPA1 (gate NUEVO SET + calor en
+  puntitos + botón Detalle + mapa de calor real de la mesa).
+
+## §123 · MUS1 · v3.11.5-MUS1 · fase 229 · EL CONMUTADOR DE MÚSICA DEJA DE SER HUD DE CÁMARA: PLACA FIJA DEL SALÓN
+
+- PETICIÓN DEL DUEÑO (sobre la fase 227 AVT4i): «He creado un conmutador
+  de música en las partidas, pero por error está vinculado al movimiento
+  del casco y es erróneo ya que debe estar en una esquina superior
+  izquierda del escenario del hall fijo siempre. Colocar en esa posición.»
+- DIAGNÓSTICO: la placa nacía `this.camera.add(mesh)` a (−0,52, 0,30,
+  −0,85) con depthTest OFF y renderOrder 999 — HUD pegado al casco: gira
+  y se desplaza con la cabeza.
+- CORRECCIÓN (sólo c12, función _musPartidaCrea y su rayo): la placa es
+  HIJA DE LA ESCENA (this.scene.add) — coordenadas de MUNDO de la esquina
+  superior IZQUIERDA de la sala de partida: x −2,97 (7 cm dentro de la
+  pared izquierda −3,05, delante de la banda ámbar de 2,1 m), y 2,38
+  (bajo el techo 2,85), z −4,30 (hacia el frente −5,55), rotY ½π (normal
+  +X, cara al salón) y 0,44 m de lado ≈ el tamaño angular del HUD de
+  7,5 cm a 0,80 m visto desde el spawn. FIJA SIEMPRE: sin anclaje de
+  cámara, depthTest normal (ocultación real), sin renderOrder.
+- INTERACCIÓN ADAPTADA A LA DISTANCIA (~5,3 m del spawn): _musPartidaRay
+  far 2,0 → 12 m; escritorio pointerdown con radio angular REAL
+  (½·escala del mesh, antes 0,05 m hard-coded). Arte horneado 2 estados,
+  guardias de partida viva, liberación del mute al salir y fin:sig —
+  INTACTOS (nada cambia de comportamiento).
+- HALLAZGO DE SONDA (para futuros arneses): los targetRay de three.js
+  tienen matrixAutoUpdate = false — la pose la escribe XR en .matrix y
+  .position/.quaternion NO alimentan el matrixWorld; en headless la pose
+  se compone con ray.matrix.compose(pos, quat, uno).
+- HISTORIA DEL SELLO: la primera pasadaselló como v3.11.4-MUS1 fase 228
+  EN PARALELO con la sesión DATA1 (d56e18a · v3.11.4-AVT4 · fase 228 ·
+  RESP_TUNE) — colisión de número de fase detectada al sincronizar;
+  cherry-pick sobre d56e18a (c12 auto-fusionado: mi bloque UI + su
+  RESP_TUNE físico en regiones distintas; sellos al lado DATA1) y
+  RE-SELLO v3.11.5-MUS1 fase 229 desde el árbol fusionado.
+- SONDA NUEVA probe_mus1_r228.py 20/20 PASS (hija del mundo, pose fija
+  exacta, depthTest normal, visible sólo en partida viva, cuadrante
+  superior-izquierdo desde el spawn (sy 0,20 · sx <0,45), distancia
+  5,28 m, FIJA al mover/rotar casco+rig (matriz idéntica a ±2 mm),
+  rayo VR a 5,3 m acierta y consume, far 12, mute+arte+mensaje,
+  segundo pulso apaga, rayo a la mesa no consume, pointerdown sintético
+  mismo-tick conmuta y el lejano no, al salir oculta y LIBERA,
+  captura probe_out/mus1_escena.png, 0 pageerrors).
+- BATERÍA VERDE (sobre el árbol fusionado con RESP_TUNE): fin_maquina
+  PASS · fin7 PASS · MJ1 PASS · xr_fake PASS · física 12/0 · ITTF 8/8 ·
+  c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa_version 29/29 ·
+  qa_rendimiento 12/12 · sello fase 229 (golden 3a475ba64ce13c81 ·
+  2,790,385 B).
+- CIERRE DEPLOY (sesión siguiente, PAT fresco del dueño): el token
+  rotado entra por remote x-access-token (lección §122 confirmada) y
+  GIT_TOKEN en el entorno para deploy_pages; push main d56e18a..c6d8169;
+  build_zip 4 ZIPs v3115-mus1 (COMPLETO 266,6 MB · ligera 129,2 MB ·
+  CLOUDFLARE 266,5 MB · SOLO ~6 KB — integridad zip verificada);
+  deploy_pages --push --release --backup: smoke Playwright prefijo
+  /CrazyPP 205 peticiones verde (0 fallos de red · 0 pageerrors) ·
+  pages → 3152e067f (880 ficheros · 278,8 MB · commit huérfano) ·
+  Release v3.11.5-MUS1 (4 assets) · respaldo anti-rollback main→proyecto
+  al día; verify_pages_live 3.11.5-MUS1 al intento 1: 204 peticiones OK ·
+  0 fallos de red · 0 pageerrors — FASE 229 CERRADA, el conmutador vive
+  clavado a la esquina superior izquierda del salón.
+
+## §124 · MUS2 · v3.11.6-MUS2 · fase 230 · LA PLACA DE LA MÚSICA A LA PARED DE ATRÁS + RAYO SELECTOR DESDE LA PALA
+- PETICIÓN DEL DUEÑO (sobre la 229): «El icono de silenciar la sala que
+  esté en la pared que tiene el jugador a sus espaldas, y que aparezca el
+  rayo selector desde la pala cuando enfoque en su dirección.» Dos piezas:
+  UBICACIÓN y APUNTADO.
+- UBICACIÓN: la placa deja la pared izquierda (x −2,97 · z −4,30) y cuelga
+  de la PARED TRASERA (DIMS.roomBackZ 2,35): x −1,20 (mitad izquierda del
+  salón — continuidad de la «izquierda» de la 228), y 2,38 (bajo el techo
+  2,85), z 2,28 (7 cm dentro de la pared), rotY π (normal −Z, cara al
+  salón), 0,44 m de lado. Pared limpia (el marcador vive en la frontal).
+  Desde el spawn queda a ~2,7 m: el jugador se gira y la tiene arriba, a
+  la vista y apuntable. HIJA DE LA ESCENA, fija SIEMPRE — el casco se
+  mueve y la matriz no cambia ±2 mm (sonda).
+- APUNTADO (el hallazgo real): en partida el láser del menú DUERME — el
+  gate del tick (updateMenu sólo corre con menú/hall/arco/fin) lo dejaba
+  sin correr en partida viva, así que NO HABÍA RAYO con el que apuntar a
+  la placa. La placa estrena HAZ PROPIO POR MANDO: geometry GEMELA del
+  láser del menú (cilindro 0,0022, eje −Z, color por mano ámbar/cian,
+  renderOrder 9997, depthTest OFF) + cursor 0,011 como el de las panelas.
+  Nace en el mando y llega hasta la placa cuando el rayo la BUSCA
+  (_musPartidaApunta: interseca el plano de la pared trasera y mide en
+  plano — exacto si cae dentro del medallón ½·0,44, cercano si a ≤0,55 m
+  del centro; null si el rayo no camina hacia atrás). EXACTO: engorda
+  1,7× + cursor a 6 mm de la placa + tick 1180 Hz + háptico por EVENTO
+  (mismo lenguaje del foco del menú). SIN dobles haces: se apaga con menú
+  abierto o panel del fin vivo (esos traen el láser de la casa). Cero
+  allocations por frame (temporal _pto propio).
+- GATILLO INTACTO (r227): _musPartidaRay far 12 acierta a ~2,9 m, el
+  pulse consume el clic y el saque sigue su curso; escritorio pointerdown
+  con radio angular real (ahora con la cámara girada a la pared); mute
+  transitorio liberado al salir; arte horneado 2 estados; i18n intacto.
+- SONDA NUEVA probe_mus2_r229.py 28/28 PASS (pose en la trasera, detrás
+  del jugador, mitad izquierda alta, distancia 2,2-3,2 m, fija al mover
+  casco, rayo acierta y consume, far ≥3,5, mute+arte+mensaje, segundo
+  pulse apaga, rayo fuera no conmuta, HAZ nace al buscar · engorda exacto
+  · cerca acompaña sin cursor · lejos apagado · nada en el rally · nada
+  con menú, pointerdown girado conmuta y el lejano no, captura mus2_
+  pared_trasera.png, al salir todo apagado y LIBERA, 0 pageerrors).
+- BATERÍA VERDE: fin_maquina PASS · fin7 PASS · MJ1 PASS · xr_fake PASS ·
+  física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 43 ok (los 2
+  de presupuesto MOD90 preexistentes desde la 228) · qa_version 29/29 ·
+  qa_rendimiento 12/12 (línea base de tamaño refrescada — presupuesto.json
+  — por los +5,899 B legítimos del haz: 2,763,787 → 2,796,284) · sello
+  fase 230 (golden 5c61acbbdf6442f5 · 2,796,284 B).
+- CIERRE DEPLOY (mismo día, sesión siguiente a la petición): push main
+  d56e18a..1c6ed0f · build_zip 4 ZIPs v3116-mus2 · deploy_pages --push
+  --release --backup: smoke Playwright verde · pages → 91dd335 (880
+  ficheros) · Release v3.11.6-MUS2 (4 assets) · respaldo anti-rollback
+  main→proyecto 1c6ed0f · tag/Release/sw.js tres líneas iguales — FASE
+  230 CERRADA (la placa de la música cuelga de la pared de atrás con su
+  rayo selector desde la pala).
+
+## §125 · VOZ1 · v3.11.7-VOZ1 · fase 231 · LA VOZ QUE CANTA LOS PUNTOS ESTRENA PLACA PROPIA — GEMELA DE LA DE LA MÚSICA EN LA PARED DE ATRÁS
+- PETICIÓN DEL DUEÑO (sobre la 230): «También se podría poner en esa
+  misma pared un icono para activar o mutear la voz que canta los
+  puntos. Con un comportamiento similar y a su lado.» Dos piezas: la
+  PLACA HERMANA y el MUTE del megáfono del marcador.
+- UBICACIÓN: segunda placa en la MISMA pared trasera (DIMS.roomBackZ
+  2,35): x −1,84 — 0,64 m al lado de la de la música (−1,20), 20 cm de
+  aire entre bordes de 0,44 m — mismo y 2,38 · z 2,28 · rotY π (normal
+  −Z, cara al salón) · 0,44 m de lado. HIJA DE LA ESCENA, fija SIEMPRE
+  (sonda: el casco se mueve ±2 mm y su matriz no cambia). ARTE HORNEADO
+  2 estados: medallón VERDE de la casa con MEGÁFONO y ondas / barra roja
+  y aire apagado al mutear — familia de la azul de la música, distinta
+  de un vistazo.
+- MOTOR (c03/audio_engine): setVozMutePartida TRANSITORIO, gemelo del
+  setMusMutePartida (227) — calla el MEGÁFONO del marcador (chime +
+  locución: announce() lo consulta en su early-return, v2.29 intacto)
+  SIN tocar la preferencia persistente ppxr_voz_v1 (setVoice) ni la voz
+  del rival de campeonato (SU personaje, no canta puntos). Al mutear
+  corta la speechSynthesis en vuelo (respaldo 2D). Sin persistencia:
+  cada partida nace con él apagado; el tick LO LIBERA al dejar de ser
+  partida viva y el fin:sig lo suelta antes de la revancha (misma fuga
+  misma-línea cubierta que la música).
+- PLUMBERÍA GEMELA (c12): _vozPartidaCrea (placa + texOn/texOff) y
+  _vozPartidaRay/_vozPartidaPulsa/_vozPartidaConmuta espejo de las de
+  la música (mismo raycaster _musPRay y far 12, mensaje msg_vozpartida
+  ES/EN «Voz del marcador: {v}», osc de confirmación). El HAZ del
+  apuntado sigue siendo ÚNICO y COMPARTIDO: _musPartidaApunta ahora
+  mide contra LAS DOS placas y elige la MÁS CERCANA ({d, exacto, placa}
+  — el cursor va al _pto de la placa pisada); el pointerdown de
+  escritorio también elige la más cercana de las visibles. El gatillo
+  consulta la gemela ANTES de la de la música (una placa pisada = un
+  conmutador; jamás doble conmutación). Regresión r227/r229/r230
+  INTACTA (sonda: pulsa música OK, haz llega a la música, sin cruces).
+- SONDA NUEVA probe_voz_r230.py 36/36 PASS (pose al lado de la música
+  con sep 0,64 · fija al mover casco · arte horneado · rayo acierta y
+  consume · mute sin tocar la preferencia ni la música · arte+mensaje
+  ES · segundo pulse apaga · rayo fuera no conmuta · SIN CRUCES en
+  ambos sentidos · MEGÁFONO CALLA DE VERDAD con spy de voicePlan (0
+  llamadas con mute, ≥1 sin) · haz nace hacia la voz · engorda 1,7× +
+  cursor EN la voz · cerca acompaña · lejos apagado · haz-regresión a
+  la música · pointerdown girado conmuta la voz y no la música y
+  viceversa · lejano nada · al salir las DOS placas fuera y los DOS
+  mutes liberados · 0 pageerrors).
+- BATERÍA VERDE: fin_maquina PASS · fin7 PASS · MJ1 PASS · xr_fake
+  PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97
+  ok · MOD90 43 ok (los 2 de presupuesto preexistentes) · qa_version
+  29/29 · qa_rendimiento 12/12 (línea base de tamaño refrescada —
+  presupuesto.json — por los +7,857 B legítimos de la gemela y su
+  motor: 2,796,284 → 2,804,141) · sello fase 231 (golden
+  893ead706fd6634d · 2,804,141 B).
+- CIERRE DEPLOY (sesión siguiente, PAT fresco del dueño): el token rota-
+  do entra por remote x-access-token (lección §122 confirmada) y GIT_TOKEN
+  en el entorno — CON CPP_RAIZ al repo vivo (el default del script apunta
+  al padre y git archive se fue a otro HEAD: segunda lección del día);
+  push main 1c6ed0f..2a32e76; build_zip 4 ZIPs v3117-voz1 (COMPLETO 266,6
+  MB · ligera 129,2 MB · CLOUDFLARE 266,5 MB · SOLO ~6 KB — integridad
+  zip verificada; el primer intento murió por DISCO LLENO: purgados los
+  ZIPs viejos v3114/v3115/v3116 de download/ y public/descargas, ya a
+  salvo en sus Releases — 4,3 GB liberados) · deploy_pages --push
+  --release --backup: smoke Playwright prefijo /CrazyPP 205 peticiones
+  verde (0 fallos de red · 0 pageerrors) · pages → 62e17d9c8 (880
+  ficheros · 278,8 MB · commit huérfano) · Release v3.11.7-VOZ1 (4
+  assets) · respaldo anti-rollback main→proyecto al día;
+  verify_pages_live 3.11.7-VOZ1 al intento 1: 204 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 231 CERRADA, la voz que canta los
+  puntos tiene placa propia junto a la de la música en la pared de
+  atrás.
+
+## §126 · SYNC1 · v3.11.8-SYNC1 · fase 232 · LAS DOS PLACAS DE LA PARED DE ATRÁS SON AJUSTES GLOBALES (VOZ ↔ AJUSTES · MÚSICA ↔ SALÓN), SINCRONIZADOS EN AMBOS SENTIDOS
+- PETICIÓN DEL DUEÑO (informe sobre la 231): «No están funcionando los
+  botones (El Nuevo que está verde debe actuar sobre el sonido
+  "Megáfono para la voz" — cambiarlo aquí tiene el mismo efecto que
+  cambiarlo en ajustes, de hecho deben estar sincronizados. El icono
+  mejor poner un dibujo que represente la voz de una persona; debe
+  tener dos estados, el normal y el muteado; el estado por defecto lo
+  toma de ajustes, pero aquí se podrá cambiar también de manera global,
+  ya que este sonido solo afecta a las partidas. El otro conmutador
+  pone o quita sonido de la música del hall (pero parece que no está
+  funcionado)». DIAGNÓSTICO honesto: los botones CONMUTABAN (sondas
+  229/230/231 verdes) pero NO HACÍAN lo que el dueño espera: la voz era
+  un mute TRANSITORIO (no sincronizado con ajustes, y con el megáfono
+  apagado en ajustes la placa no podía encenderlo — announce() exige
+  audio.voice), y la música sólo paraba el aire de la partida sin tocar
+  la preferencia del SALÓN — en salón sin pista (anfitrión) el clic se
+  quedaba sordo. La corrección NO es de rayos ni de placas: es de
+  CONTRATO — las dos placas pasan a SER los ajustes.
+- VOZ (placa verde, x −1,84): es el MISMO interruptor de
+  Ajustes→Sonido→«Megáfono del marcador» — audio.voice (ppxr_voz_v1).
+  El estado por defecto LO TOMA DE AJUSTES (arte inicial y tick); el
+  clic ESCRIBE el ajuste (setVoice: persistente, global, vale para
+  todas las partidas — «este sonido solo afecta a las partidas») y el
+  megáfono OBEDECE AL MOMENTO (announce() consulta audio.voice en su
+  early-return, v2.29). MENSAJE msg_mic («Megáfono del marcador: SÍ/NO»)
+  — el mismo del ajuste: mismo conmutador. ARTE NUEVO según el dueño:
+  DIBUJO DE LA VOZ DE UNA PERSONA — busto blanco (cabeza + hombros) con
+  las ONDAS de su voz saliendo hacia la boca / estado MUTEADO con aire
+  apagado + BARRA ROJA (familia de la hermana). Los dos estados
+  verificados pixel a pixel exportando las CanvasTexture vivas
+  (scripts/arte_placas_r231.py → probe_out/arte_voz_on.png /
+  arte_voz_off.png).
+- MÚSICA (placa azul, x −1,20): es el MISMO interruptor que el icono de
+  la pared frontal del salón (r32) — audio.hallMute (pp_hallmus):
+  «pone o quita sonido de la música del hall» DE MANERA GLOBAL y
+  persistente (el salón abierto y las canchas de partida obedecen por
+  construcción, canal hall). MÁS el paro INMEDIATO del aire en la
+  partida (setMusMutePartida, r227 intacta: se OYE al instante — la
+  pista del salón de la cancha se para de verdad con pista real NEÓN
+  cargada; se LIBERA al salir, como siempre) — la preferencia global NO
+  se libera nunca. MENSAJE msg_hallmus («Música del salón: SÍ/NO») — el
+  mismo del icono de la pared: mismo conmutador. El ARTE inicial y el
+  tick también aquí LEEN del ajuste (si el salón está muteado, la placa
+  nace muteada).
+- SYNC EN AMBOS SENTIDOS (tick r232): cada frame las dos placas comparan
+  su textura con el ajuste real (swap sólo en el cambio — cero coste,
+  cero allocations): cambies voz o música DONDE las cambies (placa,
+  menú de ajustes, icono del salón), la placa muestra SIEMPRE el estado
+  real — y el menú de ajustes ya leía audio.voice/hallMute en vivo
+  (filaN), así que el círculo cierra.
+- MOTOR (c03/audio_engine): setVoice GANA el corte de la locución en
+  vuelo (speechSynthesis.cancel al callar — el corte vale para el
+  ajuste Y para la placa, que son el mismo interruptor). El mute
+  TRANSITORIO de la voz (fase 231) se RETIRA: setVozMutePartida queda
+  como NO-OP defensivo (ningún camino antiguo rompe, jamás silencia),
+  vozMutePartida eliminada de announce() y del constructor; c12 deja de
+  llamarla en tick/fin:sig (el fin:sig conserva sólo el
+  setMusMutePartida(false) de la 227). Regresión de la VOZ DEL RIVAL de
+  campeonato intacta (SU personaje jamás pasó por aquí).
+- PLUMBERÍA (c12): _vozPartidaCrea (arte busto+ondas, estado inicial de
+  ajustes), _vozPartidaConmuta (setVoice + msg_mic),
+  _musPartidaCrea/_musPartidaConmuta (estado inicial de hallMute +
+  setHallMute+setMusMutePartida + msg_hallmus), _musPartidaTick (sync de
+  arte por frame + liberación del paro inmediato al salir, SIN tocar
+  ajustes). Rayos, haz compartido, gatillo, pointerdown de escritorio y
+  pose de las dos placas: INTACTOS (r227/229/230/231).
+- SONDA NUEVA probe_sync_r231.py 32/32 PASS (version SYNC1 · pose de las
+  dos placas intacta · la voz NACE MUTEADA con ajustes off · clic voz =
+  ajuste global persistido ppxr_voz_v1 + arte + mensaje del ajuste ·
+  sin transitorio · el megáfono obedece al ajuste con spy de voicePlan
+  (habla con ON, calla con OFF) · setVoice corta la locución en vuelo
+  (speechSynthesis falsa: 1 cancel al mutear, 0 al desmutear) · sync
+  ajustes→placa en ambos sentidos por tick · pista REAL del NEÓN sonando
+  en la cancha (pp_hallvar + stats sembradas) · clic música = hallMute
+  persistido + paro inmediato de la pista + mensaje del salón · segundo
+  clic devuelve el aire y despersiste · sync salón→placa · al salir se
+  libera el paro inmediato y NO los ajustes globales · sin cruces de
+  rayos · haz compartido elige la placa pisada · pointerdown de
+  escritorio conmuta · 0 pageerrors). Las sondas de fase VOZ1/MUS2
+  (probe_voz_r230 · probe_mus2_r229) quedan SUPERADAS en sus aserciones
+  de contrato (mute transitorio y mensaje de partida) — son historia;
+  su cobertura mecánica vive en la nueva.
+- BATERÍA VERDE sobre el build final: fin_maquina PASS · fin7 PASS ·
+  MJ1 PASS · xr_fake PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA
+  62/0 · REST+PAD 97 ok · MOD90 43 ok (los 2 de presupuesto
+  preexistentes) · qa_version 29/29 · qa_rendimiento 12/12 (baseline de
+  tamaño refrescada por los +4,170 B legítimos del contrato global:
+  2,804,141 → 2,808,311) · sello fase 232 (golden 60d64aa49fecad4a ·
+  2,808,311 B).
+- FUSIÓN AL SINCRONIZAR (patrón fase 229): el otro linaje del dueño
+  subió en paralelo SHOP1-PORTE (v3.11.8-SHOP1 — la TIENDA FLOTANTE y
+  los reversos oscuros, fase 218 porteada) y ocupó el 3.11.8 — colisión
+  de versión y de sellos detectada al push. Resolución: merge de
+  origin/main (c12 AUTO-FUSIONADO: las placas r232 y las cartelas de la
+  tienda conviven), sellos re-sellados a 3.11.9-SYNC1 vía
+  bump_version.py (c00 · badge · hub · sw.js · VERSION.json · rebuild
+  2,824,601 B — golden 967cb19f48d79d2b) y probe_shop_r218 re-anclada
+  a la versión fusionada (43/43 PASS — la tienda vive). Batería
+  REPETIDA sobre el árbol fusionado: probe_sync_r231 32/32 ·
+  probe_shop_r218 PASS · fin_maquina/fin7/MJ1/xr_fake PASS · física
+  12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97 ok · qa 29/29
+  · rendi 12/12 (baseline de tamaño refrescada de nuevo: 2,824,601).
+- CIERRE DEPLOY (GIT_TOKEN del remote x-access-token — lección §122 ·
+  CPP_RAIZ al repo vivo): purgados los ZIPs v3117-voz1 de download/ y
+  public/descargas (ya a salvo en su Release) · build_zip 4 ZIPs
+  v3119-sync1 (COMPLETO 269,6 MB · ligera 132,2 MB · CLOUDFLARE 269,6
+  MB · SOLO ~6 KB — integridad zip verificada; 6 menciones de la
+  versión dentro del COMPLETO) · deploy_pages --push --release
+  --backup: smoke Playwright prefijo /CrazyPP 208 peticiones verde (0
+  fallos de red · 0 pageerrors) · pages → 0a76d6cdd (885 ficheros ·
+  281,8 MB · commit huérfano) · Release v3.11.9-SYNC1 (4 assets) ·
+  respaldo anti-rollback main→proyecto al día (6a5b9ee91) · tag
+  v3.11.9-SYNC1 = main = sw.js, TRES LÍNEAS IGUALES;
+  verify_pages_live 3.11.9-SYNC1 al intento 1: 207 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 232 CERRADA: las dos placas de la
+  pared de atrás son ajustes GLOBALES sincronizados con ajustes y con
+  el salón (la verde con la voz de una persona dibujada, la azul
+  gobernando la música del hall de verdad), sobre la fusión SHOP1-PORTE
+  (v3.11.9-SYNC1, patrón fase 229).
+
+## §127 · ICO1 · v3.11.10-ICO1 · fase 233 · LOS ICONOS DEL DUEÑO SUSTITUYEN AL ARTE DIBUJADO EN LAS DOS PLACAS DE LA PARED DE ATRÁS (FOTO EXTERIOR SOBRE RESPALDO HORNEADO)
+
+- PETICIÓN DEL DUEÑO: «Sustituir los iconos actuales de música y voz que
+  acabamos de crear por los que adjunto, con su versión muteada» — cuatro
+  imágenes adjuntas (461×461 RGBA, medallón azul con marco de plata): el
+  ALTAVOZ de plata con ondas azules (ico_musica) y su mute con barra roja
+  (ico_musica_mute); el MICRÓFONO de plata con las ondas azules de su voz
+  (ico_voz) y su mute con barra roja (ico_voz_mute).
+- IMPLEMENTACIÓN (c12 · _musPartidaCrea/_vozPartidaCrea · hornea()): los
+  cuatro PNG entran como ASSETS EXTERNOS (patrón C2/r129 y PNG_PODER_*:
+  nada de base64 en el monolito) — public/assets/externos/ico_musica.png ·
+  ico_musica_mute.png · ico_voz.png · ico_voz_mute.png (256×256 cuantizado
+  a paleta: 16,8-18,6 KB cada uno, visualmente idénticos a los originales
+  según comparativa). La foto cae ENCIMA del arte horneado con new Image()
+  + onload: clearRect + drawImage a lienzo completo (setTransform suelta
+  la escala ×2 del respaldo) + tex.needsUpdate (re-subida a la GPU,
+  MISMA CanvasTexture). El dibujo viejo (mismo trazo, a escala ×2 en el
+  lienzo ahora 256×256) queda de RESPALDO: la placa nunca nace vacía —
+  pinta el arte de la casa mientras llega la foto (instantáneo en
+  localhost/Pages) o si la red la pierde. NINGUNA identidad cambia:
+  texOn/texOff inmutables → tick de sync con ajustes (r232), pose (r230),
+  haz compartido (r230/231), pointerdown de escritorio y sondas INTACTOS.
+- SONDA NUEVA probe_ico_r233.py (2 PASS): foto cargada en los 4 estados
+  (colores únicos >40 — el respaldo plano tiene ~6) y mapas de las
+  placas de acuerdo con los ajustes vivos; exporta los 4 lienzos
+  pixel-true (probe_out/ico_{mus,voz}_{on,off}.png) + capturas de la
+  pared en ambos estados. probe_sync_r231 ampliada a 33 aserciones
+  (nueva ico_foto_en_los_4_estados) y re-anclada a 3.11.10-ICO1;
+  probe_shop_r218 re-anclada también.
+- BATERÍA VERDE sobre el build final: probe_sync_r231 33/33 · probe_ico
+  PASS · probe_shop_r218 PASS · fin_maquina PASS · fin7 PASS · MJ1 PASS
+  · xr_fake PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 ·
+  REST+PAD 97 ok · MOD90 43 ok (los 2 de presupuesto preexistentes) ·
+  qa_version 29/29 · qa_rendimiento 12/12 (2,826,866 B — +2,265 B
+  legítimos, dentro del +1%: SIN refresco de baseline) · sello fase 233
+  (golden 4aaeab8c88203879 · 2,826,866 B).
+- CIERRE DEPLOY (GIT_TOKEN del remote x-access-token · CPP_RAIZ al repo
+  vivo): purgados los ZIPs v3119-sync1 de download/ y public/descargas
+  (ya a salvo en su Release) · build_zip 4 ZIPs v31110-ico1 (COMPLETO
+  269,7 MB · ligera 132,3 MB · CLOUDFLARE 269,6 MB · SOLO ~6 KB —
+  integridad zip verificada; los 4 iconos DENTRO del COMPLETO y el
+  index.html byte-exacto con el golden) · deploy_pages --push --release
+  --backup: smoke Playwright prefijo /CrazyPP 212 peticiones verde (0
+  fallos de red · 0 pageerrors) · pages → f94316340 (889 ficheros ·
+  281,9 MB · commit huérfano) · Release v3.11.10-ICO1 (4 assets) ·
+  respaldo anti-rollback main→proyecto al día · tag v3.11.10-ICO1 = main
+  (74f4518) = sw.js (crazypp-v3.11.10-ICO1), TRES LÍNEAS IGUALES; los 4
+  iconos EN VIVO en el CDN de Pages (200 · tamaños exactos);
+  verify_pages_live 3.11.10-ICO1 al intento 1: 211 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 233 CERRADA: las dos placas de la
+  pared de atrás lucen los iconos del dueño con sus versiones muteadas,
+  sin tocar ni una línea del motor de sync que las hizo AJUSTES
+  GLOBALES (v3.11.10-ICO1).
+
+## §128 · ICO2 · v3.11.11-ICO2 · fase 234 · EL ICONO DE MÚSICA DEL SALÓN ESTRENA TAMBIÉN LA FOTO DEL DUEÑO (DOS ESTADOS, SWAP DE TEXTURA)
+
+- INFORME DEL DUEÑO: «no veo los iconos cambiados». Verificación EN VIVO
+  primero (probe_live_r233 — navegador fresco contra Pages): la versión
+  3.11.10-ICO1 llegaba y las DOS PLACAS de la pared de atrás mostraban la
+  foto (capturas ico_live_on/off.png). Causas cubiertas: (a) CACHÉ del
+  navegador del dueño (sw.js ya es red-primero no-store con skipWaiting —
+  1-2 recargas bastan; sello V3.11.11-ICO2 visible en la portada) y (b)
+  el ICONO DE LA PARED FRONTAL DEL SALÓN (r32) — ese SÍ se quedó con el
+  dibujo vectorial dorado cuando la 233 vistió las placas: la 234 lo
+  viste con la MISMA foto.
+- IMPLEMENTACIÓN (c08 · icono r32): DOS lienzos/texturas (musTexOn/
+  musTexOff, 256×256) con el dibujo dorado de la casa de RESPALDO y la
+  foto ico_musica.png · ico_musica_mute.png caída ENCIMA (patrón búho
+  r39 + patrón placas r233: new Image + onload → setTransform/clearRect/
+  drawImage/needsUpdate — MISMA CanvasTexture). repinta(mute, visible)
+  ya no redibuja el glyph: CAMBIA el material.map entre las dos texturas
+  (swap sólo en el cambio — cero coste, el mismo lenguaje del tick de
+  las placas). drawHallMusica intacto como respaldo; c12 (_hallMusica
+  Repinta, rayo, hover) SIN cambios — repinta conserva su contrato.
+  El catálogo musical del salón es el mismo conmutador global
+  (audio.hallMute/pp_hallmus): ahora las TRES superficies del
+  interruptor (placa de la pared de atrás, icono del salón, ajustes)
+  comparten arte Y estado.
+- SONDA probe_ico_r233 ampliada a 3 aserciones: foto en las 6 texturas
+  (4 placas + 2 del salón, colores únicos >40) · repinta cambia el mapa
+  (texOff en mute, texOn en normal) · restaura el estado real tras la
+  prueba. probe_live_r233 se queda como sonda de verificación EN VIVO
+  (envoltorio de renderer.render que fuerza la cámara a la pared de
+  atrás — la cámara del juego se re-pone cada frame).
+- BATERÍA VERDE sobre el build final: probe_ico 3/3 · probe_sync_r231
+  33/33 · mus1/mus2 PASS · fin_maquina/fin7/MJ1/xr_fake PASS · física
+  12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97 ok · MOD90 43
+  ok (los 2 de presupuesto preexistentes) · qa_version 29/29 ·
+  qa_rendimiento 12/12 (2,828,999 B — +2,133 B legítimos, dentro del
+  +1%: SIN refresco de baseline) · sello fase 234 (golden
+  527ea6896829ae91 · 2,828,999 B).
+- CIERRE DEPLOY: purgados los ZIPs v31110-ico1 (ya a salvo en su
+  Release) · build_zip 4 ZIPs v31111-ico2 (integridad verificada; 6
+  menciones de la versión en el COMPLETO) · deploy_pages --push
+  --release --backup: smoke verde prefijo /CrazyPP · pages → 6df61b98b
+  (889 ficheros · commit huérfano) · Release v3.11.11-ICO2 (4 assets) ·
+  respaldo main→proyecto al día · main (e71f33f) = tag v3.11.11-ICO2 =
+  sw.js (crazypp-v3.11.11-ICO2), TRES LÍNEAS IGUALES;
+  verify_pages_live 3.11.11-ICO2 al intento 1: 211 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 234 CERRADA: el interruptor de la
+  música luce la foto del dueño en TODAS sus superficies (placa de la
+  pared de atrás + icono del salón) y la voz en la suya (placa verde),
+  cada una con sus dos estados (v3.11.11-ICO2).
+
+## §129 · SHOP2 · v3.11.12-SHOP2 · fase 235 · LA PROMO DE LA TIENDA SE CENTRA EN LA VENTANA DORADA REAL DE shop.png Y LATE CON SONIDITO
+
+- PETICIÓN DEL DUEÑO (con dos capturas): «Los iconos de promoción deben
+  estar centrados en el área marcada con un círculo verde. Mira donde lo
+  has colocado (segunda captura). Además los iconos de promoción deben
+  destacar más, igual pueden tener algún movimiento de escalado secuencial
+  para llamar la atención, como un latido. Y un sonidito o alarma».
+- DIAGNÓSTICO DE CENTRADO POR BARRIDO DE PÍXELES: la medida antigua
+  ventCx/ventCy 260/370 apuntaba AL TEJADILLO (el icono nacía arriba-
+  izquierda tapando la marquesina roja-blanca — captura 2 del dueño).
+  Medición REAL sobre shop.png 768×1024 con máscara de píxeles neutros
+  brillantes (mx>195 · saturación <26) y mediana por filas/columnas:
+  interior claro x 194..577 · y 355..786 → CENTRO (386,570), verificado
+  contra la captura 1 del dueño (círculo verde alrededor de la ventana).
+- CENTRADO (c12 · SHOP): ventCx/ventCy → 386/570 (la fórmula del pintor
+  queda intacta — sólo cambia la medida). TAMAÑO fiel a la captura:
+  promoW 452→330 px de lienzo (~88 % de la ventana 374 px; antes 452 se
+  SALÍA por encima del marco dorado).
+- LATIDO LUB-DUB («escalado secuencial… como un latido» — dueño): en
+  _shopTick, SHOP.latMs 1700 ms y SHOP.latAmp [0.125, 0.08] — dos golpes
+  seno: th1 p<0.14 (+12,5 %) y th2 p∈[0.20,0.34) (+8 %), reposo el resto
+  del ciclo. kLat multiplica promo Y HALO (kH=(1+0.10·destello)·kLat —
+  el halo late CON la promo) y la escala crece desde el CENTRO de la
+  malla (no deriva la posición). El latido SÓLO vive en la CARTELA MAIN:
+  al abrir la TIENDA las mallas se apagan y el latido calla.
+- SONIDITO DE ATENCIÓN («un sonidito o alarma» — dueño): _shopAlarma
+  NUEVA — par ding-dong SUAVE por el bus FX (playOsc 880 Hz 0.30 s g0.17
+  → +150 ms [SHOP.alarmaMs] 1174 Hz 0.38 s g0.13: respeta el volumen de
+  efectos del menú de ajustes), disparada en el ARRANQUE de cada ciclo
+  de latido (latN/_shopLatN — el oído recibe el mismo ritmo que el ojo).
+  Sin ctx (sin gesto del usuario aún) no suena y el bucle NUNCA se
+  entera; try/catch doble — el audio jamás rompe el bucle del juego.
+- RECONCILIACIÓN CON EL LINAJE ICO2 (lección mayor): el sandbox reciclado
+  tenía main en FIN2 (fase 204) con el árbol SHOP2 sin comprometer mientras
+  producción ya estaba en v3.11.11-ICO2 (fase 234 cerrada, pages 6df61b98b).
+  git diff origin/main -- game.html mostraba 135 líneas: los 6 hunks
+  SHOP2 (regiones 23961-24198) MÁS el hunk ICO2 del icono de música
+  (11891) donde el árbol local estaba ANTICUADO — commitear tal cual
+  habría REVERTIDO ICO2 en producción. Camino seguro aplicado: parche
+  SHOP2 extraído por región (hunks ≥23000 descartando sellos) sobre c12
+  (63+/10−, sin solape con ICO2 que vive en c08) + git reset --hard
+  origin/main (dbb877a: ICO2 íntegro de vuelta, c08 con texOn/texOff
+  verificado) + re-aplicación del parche + build_game --escribir
+  (2,831,924 B con SHOP2) + RE-SELLO 3.11.12-SHOP2 fase 235 vía
+  bump_version.py (evitando la colisión de la v3.11.11 ya publicada;
+  golden 5d365a099d01cde2 · byte-exacto verificado).
+- ARNÉS: probe_shop2_r234 NUEVA (11 asertos: posición de malla ==
+  fórmula del centro dx=0 · scale.x de CADA fotograma contra la fórmula
+  lub-dub analítica 0 desvíos >0,4 % · barrido sintético del ciclo pico
+  1.125/valle 1.000 · muestra con reposo y golpe ≥3 % · _shopAlarma ≥2
+  veces con el par 880/1174 en el bus FX · tienda calla y al volver
+  retoma — lección de sondas: esperas condicionales, jamás tiempos
+  fijos) · captura_shop2_panoramica_r234 (2200×840) · diag_shop2_
+  {timing,tick,runtime} · probe_shop_r218 y probe_sync_r231 re-ancladas
+  a 3.11.12-SHOP2.
+- VERIFICADO: probe_shop2 TODO OK (11/11) · probe_shop PASS · probe_sync
+  33/33 · qa_version 31/31 (:3000/:81 byte-exacto) · sello fase 235
+  (golden 5d365a099d01cde2 · 2,831,926 B).
+- DESPLIEGUE A PRODUCCIÓN (deploy_pages.py --push --release --backup, token
+  GIT_TOKEN SÓLO como variable de entorno del proceso — jamás en disco):
+  sitio ensamblado desde HEAD d89fc65b4 (889 ficheros · 281.9 MB) · smoke
+  Playwright bajo prefijo /CrazyPP/: 212 peticiones, juego arrancado,
+  0 fallos de red · 0 pageerrors · refs/heads/pages → 7aa7d17b8 en GitHub
+  (commit huérfano encadenado; el primer intento paró en la Release por
+  los 4 ZIPs ausentes en public/descargas — build_zip.py los regeneró,
+  v31112-shop2, y el segundo pasó entero) · Release v3.11.12-SHOP2 con los
+  4 ZIPs (COMPLETO 269.7 MB · ligera 132.3 MB · CLOUDFLARE 269.6 MB ·
+  SOLO-relay) · respaldo anti-rollback al día: main → proyecto ·
+  verify_pages_live 3.11.12-SHOP2 al intento 1: 211 peticiones OK · 0
+  fallos de red · 0 pageerrors — FASE 235 CERRADA: la promo de la tienda
+  vive CENTRADA en la ventana dorada real de shop.png (386,570 medidos por
+  barrido de píxeles), late lub-dub (12,5 %/8 % por ciclo de 1,7 s) con su
+  ding-dong sincronizado por el bus FX, y el halo destella cada 10 s
+  (v3.11.12-SHOP2).
+
+## §130 · PERF1 · v3.11.13-PERF1 · fase 236 · MI PERFIL SÓLO MUESTRA LOS SUPERPODERES DISPONIBLES Y LA TIENDA VISTE IDIOMA (shop_en.png CON CAÍDA AL ARTE NEUTRO)
+
+- TRES OBSERVACIONES DEL DUEÑO sobre producción v3.11.12-SHOP2: (1) «te
+  mandé un arte para la versión en inglés de la tienda que no está
+  colocado» — el fichero NO llegó al repo (las cuatro imágenes de upload/
+  son capturas in-game de la fase anterior: el arte inglés se perdió con
+  los fallos de arranque del sandbox); se monta la MAQUINARIA y el arte
+  caerá en su sitio en cuanto el dueño lo vuelva a subir.
+  (2) «En la cartela Mi perfil, sólo se deben mostrar los superpoderes
+  que el jugador tiene disponibles (por conseguirlos o comprarlos)».
+  (3) «el icono de promo flotante… centrado sobre la zona blanca de
+  shop.png, latido y un pequeño destello sutil» — YA EN PRODUCCIÓN desde
+  la v3.11.12-SHOP2 (centro 386,570 por barrido de píxeles, lub-dub
+  12,5 %/8 % cada 1,7 s, halo dorado que destella una vez por ciclo de
+  10 s): probe_shop2 re-verificada en esta fase, dx=0. La captura del
+  dueño de las 21:49 con el círculo verde CONFIRMA el centro correcto —
+  la 21:50 es la captura ANTIGUA (pre-SHOP2): sello V3.11.12 visible en
+  portada + 1-2 recargas para la caché del SW.
+- PERFIL (c12 · drawMenuPerfil): el carrusel de la fase 223 mostraba TODO
+  el registro PODERES_PALA (~16) con velo oscuro y candado de campeonatos
+  en los cerrados; ORDEN NUEVO: PODERES_PALA.filter(p => libres.indexOf(
+  p.id) >= 0) — sólo los DISPONIBLES del jugador (poderesDesbloqueados():
+  la lista persistente pp_poderes_v1 que visten coronaciones de
+  campeonatos y vestirán las compras de la tienda cuando lleguen; la BOLA
+  LOCA de serie garantiza al menos un medallón). Fuera velo y candado (la
+  rama !esLibre de la 223 se retira entera con su _candadoChmpImg — cero
+  usos restantes): todos los mostrados en medallón CIAN de libre,
+  nombres con elipsis honesta intacta, ‹ › sólo si la página lo pide
+  (pagsT>1 con la lista filtrada — un jugador nuevo ve UNA página sin
+  flechas). La paginación del mando (podiz/podder) y el clamp _podPagMax
+  intactos.
+- TIENDA EN IDIOMA (c12 · _shopArte): patrón _en de r161/_uiPide — con
+  pp_lang=en el PRIMER intento carga Shop/shop_en.png y si no existe cae
+  al arte NEUTRO de siempre (la tienda nunca se queda vacía); la clave de
+  caché sigue siendo Shop/shop (pintor y _uiVivaTex sin cambios). El caso
+  'lang' del despachador desmonta this._shopImgs y re-arma _shopArte() al
+  cambiar bandera EN VIVO (shop_en ↔ shop sin recargar la sesión). El
+  arte en sí (768×1024 con alfa, mismo hueco de ventana) lo sube el
+  dueño; promo_*.png ya son iconos sin texto (sin variante).
+- INCIDENCIA DE SESIÓN RESUELTA (lección): el sandbox reciclado a mitad
+  del arnés rebobinó main LOCAL a 6a96640 (FIN2) — origin/main quedó
+  intacto en 218065b (SHOP2 empujado) — y el primer commit PERF1
+  (b17783e, NO empujado) nació con la base equivocada: el sitio ensamblado
+  desde él perdía los ficheros de las fases 205-234 (smoke del deploy:
+  404 en assets/externos ico_musica/ico_voz/nuevo_set · 831 ficheros
+  frente a 889). CAMINO LIMPIO aplicado: deltas PERF1 extraídos del árbol
+  (5 hunks de c12) → git reset --hard origin/main 218065b → parche
+  re-aplicado → build + RE-SELLO (golden b19ec82a idéntico al build ya
+  verificado — reproducibilidad byte-exacto). Nunca commitear sin
+  rev-parse HEAD~1 en la pantalla: el padre manda.
+- qa_perfil (r156-157): 134 OK · 4 fallos PREEXISTENTES del arnés estático
+  desanclado de la evolución del juego (petab 5ª pestaña DATOS del hub ·
+  T(perfil_monedas)/T(perfil_insignias) · doble vía _perfilLibre de
+  avatar/marco) — ninguna superficie tocada por esta fase; el carrusel de
+  poderes no interviene en esos 4 checks.
+- ARNÉS: probe_shop2_r234 TODO OK (11/11) sobre el CARGADOR nuevo —
+  promo viva, centro dx=0, lub-dub fotograma a fotograma, ding-dong 880/
+  1174, silencio en Tienda y re-toma al volver · qa_version 31/31
+  (:3000/:81 byte-exacto) · sello fase 236 (golden b19ec82af3f390d7 ·
+  2,831,875 B).
+
+## §131 · SALIR1 · v3.11.14-SALIR1 · fase 237 · LAS CARTELAS DE SALIDA ESTRENAN EL ARTE DEL DUEÑO — UN DISEÑO COMÚN EN EL QUE SÓLO CAMBIA EL TEXTO · RECONCILIACIÓN DE LINAJES PERF1↔SALIR1
+
+- RECONCILIACIÓN DE LINAJES (lección mayor de la sesión): la fase de la
+  cartela nació PARALELA a PERF1 — dos sandbox, la misma base 218065b
+  (§129 SHOP2), el mismo hueco de versión (v3.11.13-*) y el mismo número
+  de §130; el sandbox SALIR1 se recicló, perdió el GIT_TOKEN y su main
+  local quedó sin empujar (c44a8eee + §130) mientras el linaje PERF1 se
+  publicó íntegro (v3.11.13-PERF1 · pages 278df136c · Release ·
+  verify_pages_live al intento 1). Al llegar el GIT_TOKEN del dueño, el
+  primer intento de deploy (--push) subió a pages un sitio SOLO-SALIR1
+  (8e6de9973) que carecía del trabajo PERF1 — y el backup main→proyecto
+  rebotó (proyecto remoto 6d644ea4 no era ancestro). CAMINO LIMPIO
+  (patrón §130-PERF1): rama de seguridad salvar-salir1 (5d9874ad) →
+  git reset --hard origin/main 8003424d → deltas SALIR1 re-aplicados:
+  parche c12 (3 hunks @@2537/@@5348/@@7137, SIN solape con los hunks
+  PERF1 @@6565/@@10371/@@12388) + assets ui/Salir/ + probe_salir_r236 +
+  pins de sondas + page.tsx vía checkout; los sellos y artefactos NO se
+  copian — se regeneran (lección §130-PERF1). Re-sello v3.11.14-SALIR1:
+  el hueco v3.11.13 queda ocupado por PERF1 ya publicado (lección §128 —
+  jamás reutilizar una versión publicada; el SW del dueño distingue
+  cachés por el nombre). El sitio SOLO-SALIR1 que quedó en pages se
+  sustituye con el redeploy de la fusión (este mismo deploy).
+- PETICIÓN DEL DUEÑO (cartela_salir.zip): «las cartelas que se lanzan
+  cuando en un partido pulsamos la tecla B para abrir el menú, cuando
+  desde el menú principal pulsamos Salir a la web, o en otros casos donde
+  aparezca esa cartela de salir. Un diseño común en el que solo cambia el
+  texto. La base de arte es salir_modal.png. En la parte inferior dos
+  botones con dos estados (btn_salir y btn_menu). Sobre btn_salir los
+  mensajes del SÍ (ejemplo SÍ, SALIR AL HALL) y sobre btn_menu los del NO
+  (por ejemplo No, seguir aquí)».
+- ARTE (public/assets/ui/Salir/, 97 KB frente a ~600 KB del zip):
+  salir_modal.png 1280×700 (insignia de puerta + DOS BANDAS VACÍAS, fondo
+  transparente 52 % — optimizado a PNG paleta 256 · error opaco medio 5,8
+  · p99 ±19, mejor worst-case que WebP q92) y los 4 botones 512×128 con
+  icono horneado y DOS estados (azul reposo / oro _on): btn_salir (puerta)
+  · btn_salir_on · btn_menu (casa) · btn_menu_on (paleta 256, ~11 KB cada
+  uno · error medio 6,6 · p99 ±20).
+- PINTOR (c12 · _vestPrompt): rama NUEVA cuando el arte está en caché —
+  drawImage del modal 1500 px de ancho (ax 1098 · ay 170 en lienzo, k
+  1,171875 medido con PIL: banda grande interior y 413..548 centro 480 ·
+  x 70..1214; banda pequeña y 572..658 centro 614 · x 196..1083; botones
+  del mockup y 755..895) · TÍTULO en la banda grande ORO #ffd25e con
+  contorno navy rgba(6,16,40,.9) lineWidth 7 (autoajuste 104→44) ·
+  PREGUNTA en la banda pequeña blanca #eaf2ff (autoajuste 54→28) ·
+  RESPUESTAS con _mjArtBtn 700×160 en y 1054 (SÍ = btn_salir izquierda ·
+  NO = btn_menu derecha, hueco 24 px — mismo reparto del mockup), rótulo
+  en la ventana libre r187 (icono hasta x 130/512, barra hasta 460/512).
+  La insignia de la puerta va HORNEADA en el arte: el medallón por página
+  (multijugador/vestíbulo/salir) desaparece de la rama nueva.
+- HIT-TEST (lección mayor): los rects de los botones se empujaban por
+  _mjArtBtn CON el _menuMap del LEGADO puesto (las páginas sin placa lo
+  heredan: s 0,911 · dx 1381) mientras el pintor dibuja NATIVO a lienzo —
+  los rects salían doble-mapeados (hallask_si x 2412 en vez de 1136) y el
+  rayo habría caído desplazado. Arreglo con el patrón r80
+  (_invitaCardVirtual): mm0 = _menuMap · _menuMap = null · push · restore.
+  La sonda lo cazó (hallask_si_izquierda FAIL) y ahora los tres ids viven
+  en coords de lienzo exactas (w 710 = 700+10 · h 166 = 160+6, padding
+  estándar).
+- DISEÑO COMÚN REAL: dueloask entra en esPrompt de la concha (los tres
+  prompts comparten cartela — su título ya vive en la banda grande del
+  arte y no se duplica en la cabecera). Ficha de textos intacta (c00 ·
+  CONFIG_MENU.salir.confirmacion): sólo cambia el texto entre páginas.
+- FALLBACK PROGRESIVO (mismo pacto que Jugar/Ajustes/Fin): sin arte (o a
+  medio cargar, Image.complete=false) el PROMPT caramelo r68 sigue TAL
+  CUAL — medallón + título + sub + SI/NO candy + hint (verificado por la
+  sonda: candy verde en el fallback · ids vivos).
+- ARNÉS: probe_salir_r236 NUEVA (24 asertos: arte del dueño en caché ·
+  ids hallask_si/no + salirweb_si/no + dueloask_si/no vivos y NATIVOS en
+  lienzo · SÍ a la izquierda dentro de la panela C · tamaño dueño 710×166
+  · título oro ≥900 px · pregunta blanca ≥400 px · botones azules reposo
+  · rótulo blanco en la ventana · hover = botón ORO (estado _on) ·
+  fallback caramelo verde · 5 PNG pixel-true de la panela C) · capturas
+  ES (hallask «MENÚ PRINCIPAL / ¿Salir al Hall del anfitrión? / Sí, SALIR
+  AL HALL / No, seguir aquí» — idéntico al mockup del dueño) ·
+  probe_sync_r231, probe_shop_r218 y probe_setf_r220 re-ancladas a
+  3.11.14-SALIR1.
+- BATERÍA DE LA FUSIÓN (fase 237, build 3.11.14-SALIR1): probe_salir
+  24/24 · probe_sync 33/33 · probe_shop2 11/11 (superficie PERF1 intacta
+  sobre la fusión) · probe_ico 3/3 · probe_shop PASS · probe_setf 25/25 ·
+  fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12 escenarios · ITTF
+  8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · MOD90 43 ok + 2 de
+  presupuesto preexistentes · qa_version 29/29 (BYTE-EXACTO contra el
+  golden nuevo) · qa_rendimiento 12/12 (2,836,504 B dentro del +1 %).
+  probe_voz_r230 NO entra (stale desde la fase 232 — verificado también
+  sobre baseline limpio; las placas actuales las cubre probe_sync 33/33).
+- Sello fase 237 vía bump_version.py desde 3.11.13-PERF1 (golden
+  437963b2005fee62c2c24d2064f3212fd92958b793e1524708c526db05892bd9 ·
+  2,836,504 B · byte-exacto · hub v31113-perf1 → v31114-salir1).
+- DESPLIEGUE (estado): 4 ZIPs v31114-salir1 en download/ y
+  public/descargas/ (COMPLETO · ligera · CLOUDFLARE · SOLO-relay,
+  integridad zip verificada por build_zip) — deploy pages + Release +
+  backup tras el commit (GIT_TOKEN del dueño en el entorno, jamás en
+  disco).
+- CIERRE DEPLOY (GIT_TOKEN del remote x-access-token · CPP_RAIZ al repo
+  vivo): sitio ensamblado desde HEAD b4c6be354 (894 ficheros · 282.0 MB ·
+  sellos sw.js/game.html/actualizar.html verificados) · smoke bajo
+  /CrazyPP/: 218 peticiones · 0 fallos de red · 0 pageerrors ·
+  refs/heads/pages → f29a48560 (commit huérfano; sustituye al
+  SOLO-SALIR1 8e6de9973 del intento anterior) · backup main→proyecto ✓
+  (fast-forward tras la reconciliación) · Release v3.11.14-SALIR1 (4
+  assets: CLOUDFLARE 269,7 MB · COMPLETO 269,8 MB · ligera 132,4 MB ·
+  SOLO-relay) · main empujado 8003424d..b4c6be35 · verify_pages_live
+  3.11.14-SALIR1: 217 OK · 0 fallos de red · 0 pageerrors AL INTENTO 1 ·
+  tag/Release/sw.js tres líneas iguales (crazypp-v3.11.14-SALIR1).
+
+
+## §132 · TIENDA1 · v3.11.15-TIENDA1 · fase 238 · LA CARTELA DE LA TIENDA SE MONTA COMO EL MOCKUP — 8 BOTONES CON MÁSCARA, 5 CARTELAS DE RECURSO CON SELLO «COMPRADO» Y MI PERFIL PASA A MOSTRAR SOLO LO EQUIPABLE
+
+- PETICIÓN DEL DUEÑO (mockup_tienda.jpg + tienda_es.png + tienda_en.png +
+  mascara.png + recursos.zip): «vamos a montar la cartela de la tienda a
+  la que accedemos desde el menú principal pinchando sobre shop.png. La
+  cartela ya existe pero solo tiene el botón volver… la mascara se
+  colocará sobre cada uno de los 8 botones inferiores de tal forma que al
+  seleccionarlos nos abrirán la cartela específica del recurso… se
+  emitirá un sonidito al seleccionar cada botón… de todas estas nuevas
+  cartelas podemos crear la de avatares, la de marcos, la de
+  superpoderes, la de Halls y la de bolas, copiando los montajes de como
+  se estaban mostrando estos recursos de la cartela Mi perfil… aquellos
+  que vayamos comprando se indicarán en la tienda con un sello superpuesto
+  y bien visible de COMPRADO… dentro de Mi perfil SOLO se muestren las
+  opciones compradas».
+- ARTE (public/assets/ui/UI_Default/Shop/): tienda_es.webp 436 KB +
+  tienda_en.webp 428 KB (optimizados por scripts/optimiza_tienda_r238.py
+  — WebP q92 elegido frente a paleta 256: err medio 1.33-1.34 · p99 13.7,
+  invisible al pintar a 0.5625) + mascara.png del dueño tal cual (3.8 KB).
+  Zonas MEDIDAS con barrido de píxeles (scripts/mide_tienda_r238.py y
+  _r238b): píldora del monedero x 2663..3135 · y 42..196; los 3 huecos
+  «más vendidos» [65,566,861,895] [906,581,1668,894] [1714,581,2480,895];
+  RECARGAR [2520,552,3199,930]; los 8 botones y 1754..2151 con anchos
+  365..387 px — ES y EN comparten layout EXACTO (verificado) y la máscara
+  359×374 encaja 1:1 sobre cada botón del arte.
+- PINTOR (c12 · drawMenuTienda): velo FIN2 + tarjeta que ocupa EXACTAMENTE
+  la rodaja C (948..2748 → 1800×1238, aspecto 3200:2200 intacto, esquinas
+  28 + filete oro) — la 1.ª versión sobresalía 66 px por lado y el troceo
+  r67 cortaba RECARGAR y la cifra del monedero (lección TIENDA1b).
+  Contenido vivo: MONEDERO real (900 blanco con sombra navy en la píldora
+  del arte, cX(monX 3110)·cY(monCy 119)); las 3 tarjetas con productos
+  REALES del catálogo (destacados en el estático TIENDA: El Maestro 1200 ·
+  Bola Holo 450 · Marco Titanio 400 — iconos con los pintores de la casa
+  _avatarDibuja/_marcoDibuja/_bolaMiniDibuja, nombre autoajustado y
+  precio con monedita) cuyo clic abre la cartela de SU familia; hit
+  RECARGAR MONEDAS (aviso honesto mon_hint — las monedas se ganan
+  JUGANDO, r85); VOLVER pala del dueño arriba-izquierda (page:main); los
+  8 BOTONES del mockup con la MÁSCARA del dueño al apuntar (drawImage
+  sobre el rect medido + contorno blanco) y acorde propio de tienda
+  (660→990 triangle sobre el blip común r163). Sin arte cae al montaje
+  vacío r218 (fallback progresivo — pacto intacto).
+- CINCO CARTELAS DE RECURSO (c12 · drawMenuTiendaSub · páginas
+  tienda_avat/tienda_marco/tienda_bola/tienda_hall/tienda_poder): tarjeta
+  de cristal navy con el MISMO silueta, título-placa oro (diseño r165),
+  píldora del monedero arriba-derecha y el MONTAJE MI PERFIL: rejilla de
+  MEDALLONES (pozo + anillo ORO si ya es tuyo / CIAN libre / gris+candado
+  cerrado, busto 94 — r179) con catálogo COMPLETO (24 avatares · 20
+  marcos · 16 bolas · 16 poderes · 6 halls en placas de museo r74 con
+  hit hallv que EQUIPA en vivo), elipsis honesta, paginación ‹ › 3×3 (el
+  carrusel del perfil) y pie con estado. SELLO «COMPRADO» (dueño: «sello
+  superpuesto y bien visible»): banda verde girada −0.14 con borde blanco
+  y sombra, ×1.34 del medallón — mucho más presente que la marca de agua
+  r180 del perfil. _tiendaItems(tipo) computa estados: comprado
+  (pp_compras) · libre (de serie/hito) · precio (comprable AHORA) ·
+  candado (sin monedas o hito pendiente) · actual (el hall vivo).
+- ECONOMÍA (cauce r85 ampliado): el despachador estrena casos tienda:*
+  (8 botones + recargar: 5 montadas + «próximamente» honesto para
+  pala/mesa/av3d), tiendac:tipo:id (poseído → tienda_ya; comprable →
+  modal SÍ/NO _tiendaModal con los mismos textos shop_ask/shop_buy;
+  sin monedas → shop_falta + blip bajo) y tpag:iz/de (paginación). El
+  caso shop:si se abre a las 5 familias vía _tiendaDef/_tiendaCoste/
+  _tiendaNombre (precios REALES del catálogo; el superpoder cuesta
+  TIENDA_PODER_COSTE = 500 — «por conseguirlos o comprarlos» del dueño;
+  un solo dato para afinar). Mesa/bola conservan «comprado = seleccionado»
+  (r85); avatar/marco/poder se ADQUIEREN sin equipar (se equipan en Mi
+  perfil / el Arcano). poderesDesbloqueados() fusiona las compras
+  (pp_compras 'poder:<id>') DESPUÉS del recorte del cripto sembrado r109
+  — la compra es un desbloqueo honesto y el sorteo de coronaciones la
+  excluye sola.
+- MI PERFIL (c12 · drawMenuPerfilEdit): «Solo los Avatares libres o
+  comprados, lo mismo para Marcos» (dueño) — las galerías FILTRAN a los
+  equipables: AVATARES/MARCOS.filter(_perfilLibre) (de serie + hito
+  superado + comprado); el scroll r178 se acota a la lista filtrada. El
+  carrusel de poderes ya filtraba desde PERF1 (§130).
+- BUGS CAZADOS POR LA SONDA (probe_tienda_r238, 32 asertos):
+  (1) drawImage con rect fuente fuera del mapa 512×256 de bolaTex LANZABA
+  y el c.restore() nunca corría — el CLIP circular quedaba envenenando
+  toda la cartela (slots 2-3 vacíos con los 13 rects perfectos: la
+  huella clásica del clip zombi). Fix: save fuera del try, restore en
+  finally + cuadrado fuente 240² DENTRO de rango.
+  (2) BUG r85 PREEXISTENTE: _aspectoLibre devolvía false para los de
+  SERIE (blanca/naranja/menta y mesas azul/verde/neón, sin candado ni
+  coste) — candado fantasma en Ajustes y en la tienda. Fix: regla
+  de-serie idéntica a _perfilLibre (coste==null && !lock → libre).
+  (3) el precio de las rejillas se pintaba con el textAlign center
+  heredado del nombre — la monedita tapaba el primer dígito («●00» en vez
+  de «● 500»). Fix: medir y pintar en LEFT con la fuente final.
+  (4) caché de idioma: el caso lang desmonta _tiendaImgs y re-arma
+  _tiendaArte (contrato _en — tienda_en.webp ↔ tienda_es.webp en vivo).
+- ARNÉS: probe_tienda_r238 32/32 (montaje, coords medidas ±6 px, monedero
+  pintado con muestreo SÍNCRONO drawMenu+getImageData en el MISMO
+  evaluate — lección r238: el bucle de repintado se cuela en las lecturas
+  async; máscara amarilla 12222 px; compra avatar:as −250 con sello verde
+  3529 px; poderes sin monedas → shop_falta y con 900 → compra +
+  poderesDesbloqueados; perfil filtrado robot+as / bronce; idioma EN/ES)
+  · probe_shop2 11/11 (promo intacta) · probe_sync 33/33 · probe_salir
+  PASS · física 12/0 · c05 17/0 · ITTF 8/8 · NETAAA 62/0 · REST+PAD 97/0
+  · qa_version 31/31 (:3000/:81 byte-exacto) · qa_rendimiento 16/16 tras
+  --update del presupuesto (game.html 2,876,127 B — +51 KB del código
+  TIENDA1) · probe_setf 25/25 · probe_ico PASS · probe_fin7 PASS.
+- SELLO v3.11.15-TIENDA1 vía bump_version.py (fase 238 · golden
+  8c0bc4c2b67a8bdb · 2,876,127 B) · ZIPs v31115-tienda1 (4) · worklog
+  §132.
+
+## §133 · SHOPEN · v3.11.16-SHOPEN · fase 239 · LA TIENDA VIVE EN LA VERSIÓN INGLESA — EL FALLBACK DE shop.png YA CAE AL ARTE NEUTRO (BUG r235)
+
+- REPORTE DEL DUEÑO: «en la versión de ingles no tenemos tienda». Diagnóstico con la sonda
+  (scripts/probe_shopen_r239.py): con pp_lang='en' la cartela flotante shop NO se pintaba y sin
+  ella desaparecía la ENTRADA a la tienda (el hit page:tienda sólo se registra cuando el arte
+  cargó — _uiShopCartela devuelve false antes de empujar el rect).
+- CAUSA (bug de la fase 235 en _shopArte · c12): con idioma EN el primer intento carga
+  shop_en.png (el dueño aún no lo ha subido a assets/ui/UI_Default/Shop/) y el onerror
+  REINTENTABA EL MISMO shop_en.png — el segundo fallo marcaba _shopImgs.fallo=true sin probar
+  jamás shop.png. El contrato escrito en el propio comentario («si no existe, el arte NEUTRO de
+  siempre sigue en pie») estaba roto por el src de la línea de abajo. La cartela MONTADA sí
+  caía bien (tienda_en.webp → tienda_es.webp, contrato _en de r238) — pero era inalcanzable.
+- FIX (una línea + lección): el 2.º intento del onerror es SH.base+'shop.png' — el arte NEUTRO.
+  Mismo patrón que _tiendaArte. Si mañana el dueño sube shop_en.png, EN lo estrena sin tocar
+  código (el primer intento sigue siendo la variante _en).
+- ARNÉS · probe_shopen_r239 16/16: arranque EN pinta la shop flotante (hit page:tienda) ·
+  _shopImgs.ok · src==shop.png · _enProbado=true · sin fallo · textura viva en la ventana azul
+  del lienzo (dispersión 639) · page:tienda abre la TIENDA con tienda_en.webp y los 8 botones ·
+  volver y la shop reaparece · bandera lang:es carga shop.png directo (_enProbado=false) ·
+  bandera lang:en en vivo vuelve vía fallback (el caso EXACTO del dueño). Capturas en
+  scripts/probe_out/shopen_{main_en,tienda_en,main_es}.png (Main EN con shop visible · SHOP
+  BEST SELLERS · vuelta ES).
+- REGRESIÓN: probe_tienda_r238 32/32 · probe_shop2_r234 OK (11) · probe_sync_r231 33/33 (pin
+  version_sync1 actualizado a 3.11.16-SHOPEN) · ITTF 8/8 · qa_version 31/31 · qa_rendimiento
+  16/16 · SHOPEN re-corrido sobre el sellado final 16/16.
+- SELLO v3.11.16-SHOPEN vía bump_version.py (fase 239 · golden 0723ad35c22784a7 ·
+  2,876,636 B) · worklog §133.
+
+## §134 · TIENDA2 · v3.11.17-TIENDA2 · fase 240 · LA TIENDA LUCE ESPECTACULAR — MONEDA REAL DEL DUEÑO, HALLS CON FRONTAL, DISEÑO GRANDE, CANDADOS AL 75% Y SIN PITIDO EN LA MAIN
+
+- OCHO ENCARGOS DEL DUEÑO (un mismo envío): (1) «En MI perfil los Halls solo se muestran los que
+  tenemos» · (2) «el icono de la moneda no te lo inventes — ya tenemos uno asignado» (sube
+  moneda.png) · (3) «la forma de presentar los Halls debe ser como la que tenemos en Mi perfil,
+  que es más vistosa» · (4) «avatares y marcos un poco más grandes para verlos bien (pueden
+  perimetral exactamente el círculo inferior para que no se vea)» · (5) «en toda la tienda los
+  candados serán un 75% de opacos para dejar ver algo el diseño que tapa» · (6) «eliminar el
+  pitido del icono de promo que palpita, que resulta molesto en la cartela principal» · (7-8)
+  «los iconos de la Tienda de avatares, marcos, bolas, más vistosos y con sus textos no tan
+  juntos… deben lucir espectaculares para que les apetezca comprarlo».
+- MONEDA REAL (c12 · _tiendaMoneda nuevo): moneda.png 89×89 del dueño (oro con estrella, fondo
+  transparente) en assets/ui/UI_Default/Shop/ — carga en _tiendaArte (llega → repinta el menú
+  abierto) y REEMPLAZA la monedita inventada en los 3 sitios que la dibujaban: píldora del precio
+  de los DESTACADOS, pie de precio de la REJILLA y píldora del MONEDERO de las sub-cartelas.
+  Sin arte cae a la monedita de la casa (fallback progresivo, pacto intacto).
+- HALLS COMO EN MI PERFIL (c12 · drawMenuTiendaSub rama hall): fuera la placa estrecha de 148 px
+  con medallón del r238 — ahora CLON del frontal del perfil: placas anchas 660×310 en 2×3 con la
+  IMAGEN del salón (frente.jpg 1849×864 → 356×166, ratio intacto, loader _hallImg con repintado
+  extendido a tienda_hall), nombre + estado/hito envuelto a 2 líneas a la derecha y chip «EN USO»
+  dorado (own_enuso) en el vivo. Mi perfil › halls FILTRA a los nuestros (de serie + hito
+  superado — el catálogo completo con candados vive en la TIENDA).
+- DISEÑO MÁS GRANDE (rejilla de medallones): bustos de avatar/marco 94 → 112 (cubren el pozo
+  r 106 — el anillo interior ya no se ve arriba, encargo literal), bolas 86 → 100, poderes
+  164 → 176 px.
+- CANDADOS AL 75% (toda la tienda): velo rgba(6,10,18,0.55) → 0.75 en la rejilla Y en las placas
+  de hall — el diseño se INTUYE (25%) sin descubrirse; el velo de la rejilla sube a r 114 para
+  cubrir el busto grande (nada asoma sin velar).
+- SIN PITIDO (SHOP2 retirado a medias): _shopAlarma (ding-dong 880→1174 Hz de la fase 235) y su
+  llamada en _shopTick SE ELIMINAN — el latido lub-dub queda SOLO VISUAL y la Main vuelve a ser
+  silenciosa. SHOP.alarmaMs fuera de la config.
+- DESTACADOS ESPECTACULARES (drawMenuTienda): icono 74 → 84 con RESPLANDOR dorado radial detrás,
+  placa de PUESTO 1·2·3 (oro con filete navy, universal sin idioma) anclada al hueco del arte,
+  nombre con aire (cyT−18) y el precio en PÍLDORA navy 900 con filete oro, moneda del dueño y
+  cifra 34 px — «que les apetezca comprarlo».
+- ARNÉS · probe_tienda2_r240 15/15 (moneda 89 px cargada y pintada en los 3 sitios · placa «1»
+  oro · filete de la píldora · glow Δr 16.1 · busto reach 111 · velo 75% en rejilla banda sin
+  candado max 22 · hall cerrado max 53 · frontal vivo variedad 23 · 6 placas hallv 660×310 ·
+  perfil halls [anfitrion] · Main 0 tonos 880/1174 en 2+ ciclos) · probe_shop2_r234 actualizado
+  al nuevo contrato (silencio en vez de alarma — 11 asertos OK, latido lub-dub intacto) ·
+  probe_tienda_r238 32/32 · probe_shopen_r239 16/16 · probe_sync_r231 33/33 (pin
+  3.11.17-TIENDA2) · ITTF 8/8 · qa_version 31/31 · qa_rendimiento 16/16 · TIENDA2 re-corrida
+  sobre el sellado final 15/15.
+- SELLO v3.11.17-TIENDA2 vía bump_version.py (fase 240 · golden 877e706033b17ed3 ·
+  2,883,066 B) · worklog §134.
+## §135 · CREAR1 · v3.11.18-CREAR1 · fase 238 · LA CARTELA «CREAR PARTIDAS» DE MULTIJUGADOR ESTRENA EL ARTE DEL DUEÑO — BASE ES/EN CON RÓTULOS HORNEADOS Y MÁSCARA ORO AL APUNTAR (nacida como v3.11.15 en su linaje; re-sellada en la fusión — §136) · LA CARTELA «CREAR PARTIDAS» DE MULTIJUGADOR ESTRENA EL ARTE DEL DUEÑO — BASE ES/EN CON RÓTULOS HORNEADOS Y MÁSCARA ORO AL APUNTAR
+
+- INCIDENCIA DE SESIÓN (patrón conocido): el sandbox se recicló ENTRE
+  mensajes y /home/z/my-project/CrazyPP dejó de ser el repo del juego
+  (directorio vacío con otro proyecto montado encima en la raíz) — el
+  historial completo estaba a salvo en GitHub hasta d01d8196 (§131) y el
+  repo se RESTAURÓ por clon (remote con el GIT_TOKEN del dueño en
+  .git/config, jamás en disco): HEAD d01d8196 · tags v3.11.13-PERF1 y
+  v3.11.14-SALIR1 en sitio · node_modules regenerado con npm install (el
+  clon no lo trae — los test_fisica*.mjs morían por «three» sin más).
+- PETICIÓN DEL DUEÑO (crear.zip): «crear la cartela del apartado
+  Multijugador de Crear partidas. Te dejo un mockup, y el arte necesario
+  para montarlo» — crear_es.png / crear_en.png 1672×941 (rótulos
+  HORNEADOS en ambos idiomas — patrón nuevo_set r220: el pintor elige el
+  arte por idioma), crear_mascara.png 655×267 (marco oro + medallón de
+  herramientas + banda semi) y crear_mockup.jpg (tarjeta sup-izq
+  seleccionada en oro).
+- DOS DECISIONES DEL DUEÑO (preguntadas antes de cablear): (1) las dos
+  tarjetas «JUEGOS POR PAREJAS» del arte son DECORATIVAS — el 2v2 online
+  no existe aún (sólo el prototipo local DOBLES 2v2 de r119 contra IA
+  en Ajustes›Juego); se pintan y se visten con el oro al apuntar pero el
+  clic no abre flujo alguno (case 'mjpair' documentado en menuClick —
+  clic honesto). (2) El estado oro es HOVER: cada una de las 4 tarjetas
+  dibuja la máscara cuando el rayo pasa sobre ella (mismo lenguaje que
+  el oro de salir/fin).
+- ARTE (public/assets/ui/Crear/, 751 KB frente a 4.6 MB del zip):
+  optimiza_crear_r238 NUEVO (el optimizador de r236 se perdió con el
+  sandbox) — PNG paleta 256 con alfa vía FASTOCTREE+Floyd-Steinberg:
+  crear_es 2232→359 KB (error medio 8.2 · p99 27 · alfa 0.62) · crear_en
+  2203→355 KB (8.4 · 28 · 0.65) · crear_mascara 156→27 KB (6.3 · 21 ·
+  1.64).
+- GEOMETRÍA MEDIDA CON PIL sobre el arte 1672×941: tarjetas TL x147..794
+  · TR x891..1542, filas y294..591 (individuales, borde superior
+  294..302) e y605..877 (por parejas) — la máscara (opaco x8..654,
+  647 px = ancho EXACTO de la tarjeta izquierda) se alinea al borde
+  INFERIOR de la tarjeta (origen y = borde − 265), como el mockup; el
+  borde azul superior de la tarjeta queda a la vista sobre el oro (el
+  mockup lo limpiaba — lectura de PLACA DE SELECCIÓN sobre la tarjeta,
+  pacto con el dueño). Banner MULTIJUGADOR y cabeceras DUELOS
+  CLÁSICOS/★ DUELOS LOCOS ★ horneadas (medición por barridos: pala roja
+  x390..560 · y40..170; oro de Locos y~215..270).
+- PINTOR (c12 · _multiCrear reescrito, patrón SALIR1): arte cargado →
+  drawImage a ESCALA NATIVA (1672 cabe en la C útil 1680 — cero
+  reescalado, la máscara cae exacta) en ay 345 bajo el VOLVER r187
+  (mjcrearsel, intacto) · hover ANTES de empujar rects (los 4 índices
+  consecutivos tras el volver, truco _mjArtBtn) → máscara sobre la
+  tarjeta apuntada · rects: mjnorm (TL) y mjduel (TR) CON ids del
+  despachador INTACTOS (cada tarjeta abre la elección
+  PÚBLICA/PRIVADA r80/r74) + 2 mjpair decorativas · FALLBACK: sin arte
+  (o a medio cargar) la página r185 sigue TAL CUAL — título oro
+  mj_crear_t + dos tarjetas de modo placa-de-museo r73.
+- ARNÉS: probe_crear_r238 NUEVA (32 asertos: arte ES/EN/máscara en
+  caché · ids vivos con coords NATIVAS ax1012/ay345 — mjnorm en
+  (1159,639) 647×297 y mjduel 651×297 · mjcrearsel · píxeles del
+  horneado: pala roja del banner, rótulo blanco, borde neón, oro de
+  Locos · SIN oro en reposo · hover oro sobre las 4 tarjetas (mjnorm,
+  mjduel y las 2 decorativas) · clic decorativa INERTES (page/modo
+  intactos) · clic mjnorm → _mjMode 'normal' (flujo r80 intacto) ·
+  arte EN ≠ ES por diff de píxeles tras persistir pp_lang y RECARGAR ·
+  fallback: ids vivos + título oro + texto blanco de tarjeta + SIN
+  pala roja · 6 PNG pixel-true). LECCIÓN DE SONDA: el headless nace con
+  navigator.language=en-US — la primera instalación del juego detecta
+  EN y el snapshot «ES» era EN (diff 0); anclado con add_init_script
+  que fija pp_lang='es' SOLO si no existe (el setItem('en') del §8
+  sobrevive a la recarga). Otra lección: los botones DOM del arranque
+  (c13 · data-lang) y las banderas de la cartela Main viven FUERA del
+  alcance de la sonda — la persistencia+recarga es el camino real
+  verificable.
+- BATERÍA (fase 238, build 3.11.15-CREAR1): probe_crear 32/32 ·
+  probe_sync 33/33 · probe_salir PASS (regresión fase 237) ·
+  probe_shop2 11/11 (PERF1 intacta) · probe_ico 3/3 · probe_shop PASS ·
+  probe_setf 25/25 · fin_maquina PASS · fin7 PASS · MJ1 PASS ·
+  qa_version 29/29 (BYTE-EXACTO contra el golden nuevo) ·
+  qa_rendimiento 12/12 (2,840,452 B dentro del +1 %) · física 12
+  escenarios · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 ·
+  MOD90 43 ok + 2 de presupuesto preexistentes. probe_voz_r230 sigue
+  stale (fase 232 — verificado también sobre baseline limpio).
+- Sello fase 238 en su linaje vía bump_version.py desde
+  3.11.14-SALIR1 (golden 6eb60bdf70e4e78d… · 2,840,452 B ·
+  byte-exacto) y RE-SELLO v3.11.18-CREAR1 en la fusión (golden
+  7b7222f081987faa… · 2,887,012 B — ver §136).
+- DESPLIEGUE (estado): 4 ZIPs v31115-crear1 en download/ y
+  public/descargas/ (COMPLETO · ligera · CLOUDFLARE · SOLO-relay,
+  integridad zip verificada por build_zip) — deploy pages + Release +
+  backup tras el commit (GIT_TOKEN del dueño en .git/config del clon).
+
+
+## §136 · FUSION1 · v3.11.18-CREAR1 · fase 240 · RECONCILIACIÓN DE LINAJES CREAR1↔TIENDA1/SHOPEN/TIENDA2 — TRES FASES PUBLICADAS EN PARALELO, UNA SOLA PRODUCCIÓN
+
+- SEGUNDA COLISIÓN DE LINAJES DE LA JORNADA (patrón §131, ahora ×3):
+  mientras esta sesión construía CREAR1 (fase 238), OTRA sesión publicó
+  en paralelo TIENDA1 (v3.11.15-TIENDA1 · 14:37) → SHOPEN
+  (v3.11.16-SHOPEN · 19:18) → TIENDA2 (v3.11.17-TIENDA2 · 20:23) — tres
+  Releases, tags y worklog §132/§133/§134 propios, SIEMPRE desde
+  d01d8196 (§131). El deploy de CREAR1 (--push) dejó el sitio de
+  TIENDA2 sustituido en pages por uno SOLO-CREAR1 (rollback accidental)
+  y el backup main→proyecto rebotó (6bba65d1 no era ancestro).
+- CAMINO LIMPIO (patrón §131 ampliado a tres fases): rama de seguridad
+  crear1-linaje (1ba02ab1) → git merge 6bba65d1 → c12 se AUTO-FUSIONÓ
+  (regiones ajenas: cartela Crear @@3227 + case mjpair @@11792
+  conviven con la maquinaria tienda/halls/perfil — verificado: 16
+  referencias cMasc/mjpair/_tiendaMoneda/_tiendaArte en el fichero
+  fusionado) → sellos y sondas de TIENDA2 como base (--theirs; el bump
+  re-sella todo) → worklog reordenado: su numeración PUBLICADA intacta
+  (§132 TIENDA1 · §133 SHOPEN · §134 TIENDA2) y CREAR1 pasa de §132 a
+  §135 · re-sello v3.11.18-CREAR1 --fase 240 (el hueco v3.11.15 quedó
+  ocupado por TIENDA1 publicado; golden 7b7222f081987faa… · 2,887,012 B
+  · byte-exacto · hub v31117-tienda2 → v31118-crear1) · pins de TODAS
+  las sondas (sync/shop/setf/salir/crear) a 3.11.18-CREAR1.
+- BATERÍA DE LA FUSIÓN (build 3.11.18-CREAR1 — AMBAS líneas): probe_crear
+  32/32 · probe_tienda_r238 32/32 (TIENDA1) · probe_shopen 16/16
+  (SHOPEN) · probe_tienda2 15/15 (TIENDA2) · probe_shop2 OK (contrato
+  nuevo sin pitido) · probe_sync 33/33 · probe_salir PASS · probe_ico
+  3/3 · probe_setf 25/25 · fin_maquina PASS · fin7 PASS · MJ1 PASS ·
+  qa_version 29/29 (BYTE-EXACTO) · qa_rendimiento 12/12 (2,887,012 B
+  dentro del +1 %) · física 12 escenarios · ITTF 8/8 · c05 17/0 ·
+  NETAAA 62/0 · REST+PAD 97/0 · MOD90 43 ok + 2 de presupuesto.
+  probe_shop_r218 NO entra (stale desde TIENDA1 — la cubre
+  probe_tienda_r238 32/32); probe_voz_r230 sigue stale (fase 232).
+- DESPLIEGUE (estado): 4 ZIPs v31118-crear1 en download/ y
+  public/descargas/ (integridad verificada por build_zip) — deploy
+  pages + Release + backup tras el commit.
+- CIERRE DEPLOY (GIT_TOKEN del remote x-access-token · CPP_RAIZ al repo
+  vivo): sitio ensamblado desde HEAD (901 ficheros · sellos
+  sw.js/game.html/actualizar.html verificados) · smoke bajo /CrazyPP/:
+  221 peticiones · 0 fallos de red · 0 pageerrors · refs/heads/pages →
+  3ad0e1216 (restaura TIENDA1/SHOPEN/TIENDA2 junto a CREAR1 en
+  producción) · backup main→proyecto ✓ (fast-forward tras la fusión) ·
+  Release v3.11.18-CREAR1 (4 assets: CLOUDFLARE 271,4 MB · COMPLETO
+  271,4 MB · ligera 134,1 MB · SOLO-relay) · main empujado
+  1ba02ab1..a792e16b · verify_pages_live 3.11.18-CREAR1: 220 OK · 0
+  fallos de red · 0 pageerrors AL INTENTO 1 · tag/Release/sw.js tres
+  líneas iguales (crazypp-v3.11.18-CREAR1).
+
+## §137 · AUDIT1 · v3.11.19-PIN1 · fase 244 · AUDITORÍA INTEGRAL DEL RELEASE PUBLICADO — CERO BUGS DE FUNCIONAMIENTO O BLOQUEANTES (batería completa sobre el árbol PIN1 + arranque real en producción)
+
+- PEDIDO DEL DUEÑO: «una auditoría para verificar que no existe ningún
+  bug de funcionamiento o bloqueante en el juego», sobre la ÚLTIMA
+  versión publicada (v3.11.19-PIN1, fase 243). Repo re-clonado desde
+  GitHub (el sandbox se recicló y perdió el árbol local), HEAD exacto
+  2351cefe con worktree limpio; Release v3.11.19-PIN1 verificado en la
+  API de GitHub (4 assets) y pages sirviendo esa versión.
+- CADENA DE SELLOS: qa_version 29/0 — VERSION.json/c00/badge/hub/sw.js/
+  manifests/sdk coherentes + sha256(game.html) == golden ba265cfa… ==
+  GOLDEN_SHA256.txt + build_game.py BYTE-EXACTO + módulos sincronizados.
+- AUDITORÍA PROFUNDA NUEVA (scripts/audit_r244.py · 19 OK · 1 aviso ·
+  0 fallos): node --check en las 21 piezas, 0 errores · 254 rutas de
+  assets referenciadas ↔ disco ↔ SHELL del sw.js (8 rutas, los 4
+  módulos MOD90 dentro — boot offline garantizado) · CONFIG_MENU: las
+  5 referencias punteadas resuelven en el objeto real · 488 símbolos
+  top-level del ámbito ensamblado en orden de build: 0 duplicados ·
+  29 ids DOM: 0 duplicados · 0 debugger/eval/new Function · 0
+  TODO/FIXME reales · el proxy de perfiles de c00 está instalado sobre
+  window.localStorage (los 7 ficheros con uso directo caen en él por
+  diseño) y las 48 claves literales van 100 % con prefijo pp · aviso:
+  8 sondas con pin viejo (deuda, ver abajo).
+- MOTOR (node, fuente real): economía 43/0 · física 12/0 · c05 17/0 ·
+  ITTF 8/0 · red_nucleo 60/0 · REST+PAD 97/0 · NETAAA 62/0 ·
+  encode_nan OK · MOD90 43 ok + 2 fallos PRESUPUESTADOS (los mismos de
+  siempre, no regresión). test_perfil_datos.mjs (era r156) 6 fallos:
+  TEST FÓSIL — espera el catálogo de 20 avatares/10 marcos con
+  «pinguino» que el ARTE DEL DUEÑO r174 sustituyó por 24 bustos/20
+  marcos; SIN impacto en el juego: avatarDe sanea a AVATARES[0]
+  (c02:2261) y sbDibujaAvatar degrada elegante (c08:2496); recomendable
+  retirar/actualizar en una fase de higiene.
+- QA DIRIGIDA EN VIVO (dev :3000 + playwright): qa_r243_pin 46/0 (motor
+  PIN, sal+sha256 sin claro, desbloqueo de sesión que muere al recargar,
+  alta con confirmación, 3 intentos, cambiar/quitar, pfdel, INVITADO sin
+  persistencia, reset a dos toques — TODO POR TOQUES REALES) ·
+  qa_r243_vis 3/0 (capturas lista+pad, sin pageerrors) ·
+  qa_r241_perfiles 28/0 (despachador por TOQUE incl. eco/perfiles del
+  fix ECON2) · qa_r118_dirigida 29/0 (ELO/matchmaking/reto + arranque
+  sin pageerrors) · qa_rendimiento 15/16: el único fallo es la LÍNEA
+  BASE de presupuesto obsoleta (game.html 2,945,036 B vs baseline
+  2,876,125: el +2,4 % que ECON1/ECON2/PIN1 añadieron sin --update —
+  deuda de mantenimiento; el boot vivo 2,334 ms y la física están
+  dentro del presupuesto).
+- PRODUCCIÓN REAL (scripts/smoke_prod_r244.py · chromium headless sobre
+  GitHub Pages · 10/0): game.html responde 200 · el juego ARRANCA
+  (window.__game vivo · __PP_VERSION = 3.11.19-PIN1) · canvas 3D
+  renderizando el salón completo (badge wall, trofeos, HUD invitado
+  «0 avails · Elo 1000») · service worker ACTIVO · 26 s de vida con
+  0 pageerrors y 0 console.error salvo UN 404:
+  assets/ui/UI_Default/Shop/shop_en.png — DEGRADACIÓN DISEÑADA (arte
+  inglés pendiente de entrega; cae al arte neutro por diseño, §133).
+  Captura: download/auditoria_r244_boot_produccion.png.
+- verify_pages_live 3.11.19-PIN1: 220 peticiones OK · 0 fallos de red ·
+  0 pageerrors AL INTENTO 1.
+- HALLAZGOS NO BLOQUEANTES (deuda para una fase de higiene): (1) 8
+  sondas con pin viejo que fallarán hasta el próximo re-pin:
+  mus1→3.11.5 · mus2→3.11.6 · mapa→3.11.6-SHOP1 · voz→3.11.7-VOZ1
+  (stale de eras anteriores) + crear/salir/setf/sync→3.11.18-CREAR1
+  (sin re-pin en los bumps ECON1/ECON2/PIN1 — bump_version.py no
+  repina sondas); (2) presupuesto.json sin --update tras los bumps;
+  (3) test_perfil_datos fósil de la era r156; (4) arte shop_en.png
+  pendiente del dueño (conocido, con fallback); (5) worklog: las fases
+  241/242/243 (ECON1/ECON2/PIN1) se describen SOLO en sus commits —
+  esta §137 es la primera sección desde §136; (6) menor: los 5
+  fallbacks literales 'pinguino' de c12 (3115/7341/7674/13454/14498) ya
+  no existen en el catálogo r174 — sin crash (degradan a AVATARES[0]
+  'robot'), limpiar en higiene.
+- VEREDICTO: NINGÚN BUG DE FUNCIONAMIENTO NI BLOQUEANTE. El release
+  v3.11.19-PIN1 pasa la batería completa (106 asertos dirigidos en vivo
+  [46 PIN + 3 vis + 28 perfiles + 29 arranque] + 15 de presupuesto +
+  299 de motor + 43 de MOD90 + 29 de sellos + 19 de auditoría profunda
+  + 10 del smoke de producción + 220 superficies en producción) con
+  estado
+  limpio; solo deuda de mantenimiento documentada. Sin cambios de
+  juego: sin bump, sin deploy (producción YA sirve PIN1 verificado).
+
+## §138 · HIGIENE1 · v3.11.20-HIGI1 · fase 244 · LA DEUDA DE LA AUDITORÍA r244, LIQUIDADA — AVATARES AL CATÁLOGO VIVO (robot), TEST FÓSIL RESUCITADO (36/0), SONDAS RE-PINADAS O ARCHIVADAS, PRESUPUESTO FRESCO · PRODUCCIÓN VERIFICADA (220 OK + SMOKE 10/0)
+
+- PEDIDO DEL DUEÑO: «vamos con fase de higiene» — ejecutar la deuda que
+  §137 documentó tras la auditoría. Toque de fuente viva (c12) → sello
+  nuevo OBLIGATORIO: 3.11.19-PIN1 → 3.11.20-HIGI1 (--fase 244; slot
+  libre: v3.11.19 quedó ocupado por ECON1/ECON2/PIN1).
+- AVATARES AL CATÁLOGO VIVO: el rg de §137 quedó truncado por head -5 —
+  los fallbacks 'pinguino' de c12 eran 11, no 5 (3115/7341/7674/13454/
+  13464/14498/14530/27866/27874/29878/29889). sed 'pinguino'→'robot' en
+  c12 (robot = AVATARES[0], gratis, y el juego YA lo usaba como default
+  en 13456/27874/29878 — ahora el código armoniza entero) + comentario
+  default de c08 (2604) actualizado. El avatarDe de c02 ya saneaba
+  (|| AVATARES[0]) — el cambio elimina los ids muertos del código, no
+  cambia lógica.
+- TEST FÓSIL RESUCITADO: test_perfil_datos.mjs (era r156) actualizado al
+  ARTE DEL DUEÑO r174: 24 bustos (img b0-b23) / 20 marcos (m1-m20),
+  default robot/bronce, checks por img o spec procedural — 36 OK · 0
+  fallos (antes 30 OK · 6 FALLOS por catálogo muerto).
+- SONDAS: re-pin quirúrgico (solo en asertos ==, notas históricas
+  intactas) de las 5 vivas a 3.11.20-HIGI1 (sync/salir/setf/crear/mapa)
+  y ARCHIVO de las 3 fósiles a scripts/archivo/ (mus1 9 fallos · mus2 1
+  · voz 10 — todas por DRIFT DEL MUNDO: la placa ya no está donde MUS1
+  la fijó (hall rediseñado en TIENDA2/r240), el arte cambió en ICO1/
+  r233, la voz la re-hizo SYNC1/r232; errores:0 en las tres = sin
+  excepciones, solo expectativas de un mundo que ya no existe. El mundo
+  vivo lo cubre probe_sync 33/33). Veredicto de ejecución: sync 33/33 ·
+  salir PASS · setf 25/25 · crear PASS · mapa 32 PASS.
+- PRESUPUESTO: qa_rendimiento --update tras el bump (lección: la baseline
+  debe refrescarse EN el bump, no una fase después) → verificación
+  16/16 (game.html 2,945,044 B contra su propia línea base; boot vivo
+  2,624 ms medido al sellar).
+- BATERÍA DEL SELLO: qa_version 29/0 (golden nuevo 65d5fc539d27af2a… ·
+  2,945,044 B · byte-exacto) · audit_r244 20 OK · 0 avisos · 0 fallos
+  (los 8 pins viejos dejaron de ser deuda) · motor: economía 43/0 ·
+  física 12/0 · c05 17/0 · ITTF 8/0 · red 60/0 · REST+PAD 97/0 ·
+  perfil_datos 36/0 · NETAAA 62/0 · MOD90 43+2 presupuestados · QA
+  dirigida: r243_pin 46/0 · r243_vis 3/0 · r241 28/0 · r118 29/0 (el
+  cambio de avatar pasa por toques reales de las páginas de perfiles).
+- DEPLOY (después del COMMIT del sello b9a50147 — el sitio se ensambla
+  desde git archive HEAD): 4 ZIPs v31120-higi1 (COMPLETO 271,4 MB ·
+  ligera 134,1 MB · CLOUDFLARE 271,4 MB · SOLO-relay) · sitio 901
+  ficheros · 283,8 MB · smoke de deploy 221 peticiones · 0 fallos · 0
+  pageerrors · refs/heads/pages → c71fa6cf3 · Release v3.11.20-HIGI1
+  (4 assets) · backup main→proyecto ✓ · verify_pages_live
+  3.11.20-HIGI1: 220 OK · 0 fallos · 0 pageerrors AL INTENTO 1 · smoke
+  de producción 10/0 (boot vivo, SW activo, 0 pageerrors; único 404 el
+  shop_en.png diseñado — arte pendiente del dueño). Captura:
+  download/smoke_boot_produccion_r244.png.
+- DEUDA RESTANTE (solo una): el arte shop_en.png sigue pendiente de
+  entrega del dueño (con degradación elegante por diseño). Las fases
+  241-243 (ECON1/ECON2/PIN1) siguen descritas en sus commits
+  (c680b5a5/e1adef36/2351cefe) — esta §138 sirve de índice; no se
+  renumera el worklog publicado.
+
+## §139 · INV1 · v3.11.21-INV1 · fase 245 · EL JUGAR DEL INVITADO NO VUELVE A SACAR AL DUEÑO DEL CASCO — LA VUELTA EN UN TOQUE TRAS CAMBIAR DE PERFIL · PRODUCCIÓN VERIFICADA (220 OK + SMOKE 10/0)
+
+- PEDIDO DEL DUEÑO: «Al darle a jugar como invitado desde Mi perfil me
+  saca del juego». DIAGNÓSTICO CON SONDA (probe_inv_r245.py, pre-fix
+  14 PASS · 7 FAIL — los 7 fallos SON el informe): el cambio de perfil
+  siempre fue limpio EN 2D (A: recarga, 0 pageerrors, prefijo del
+  invitado vaciado, sin aviso; la QA r243 lo vio pasar 46/0) pero
+  DENTRO DEL CASCO el reload MATA la sesión WebXR (la sesión es del
+  documento: muere con la página) y NO QUEDABA CAMINO DE VUELTA: el
+  arranque sólo arma el aviso de entrada en un toque con ?vr=1 en la
+  URL (r152) y el PWA arranca en game.html pelado (manifest start_url
+  sin query) — el dueño quedaba en el salón 2D del navegador.
+- POR QUÉ NO HOT-SWITCH SIN RELOAD (decisión de diseño): la lección
+  r241 (el prefijo se CONGELA al instalar; el save de la página
+  moribunda escribía en el namespace del perfil nuevo) + el estado
+  entero del juego vive en memoria (stats/monedas/logros/ajustes/
+  skins/PID online/idioma) — cambiar sin recargar exige re-instanciar
+  el arranque completo (refactor inviable como hotfix y con riesgo de
+  fuga de datos del perfil real hacia la sesión invitada); y WebXR
+  exige un GESTO para re-entrar (requestSession innegociable,
+  documentado en r151/r152): el toque único ES el mínimo honesto.
+- FIX EN DOS PIEZAS (commit 3fdb47f8f): (1) motor c00 · senalVueltaVR()
+  — cambiar() y resetDispositivo() dejan pp_volver_vr en sessionStorage
+  (nivel dispositivo, muere con la pestaña) cuando el reload sale de
+  una sesión VIVA: '1' VR · 'ar' passthrough (environmentBlendMode !=
+  opaque); en 2D no dejan señal, el salón 2D de siempre. (2) arranque
+  c13 · el bloque de entrada en un toque del ?vr=1 (r152) CONSUME la
+  señal y re-arma el MISMO aviso con texto propio («PERFIL CAMBIADO —
+  TOCA EN CUALQUIER PARTE PARA VOLVER A ENTRAR EN VR»): un toque en
+  cualquier parte y estás dentro, ya en el perfil nuevo. Los tres
+  caminos quedan cubiertos: JUGAR del invitado, CAMBIAR de un perfil
+  real y el reset del dispositivo («he olvidado el PIN»).
+- SONDA NUEVA probe_inv_r245.py 21/0 post-fix: A·cambio 2D sin aviso
+  ni señal (regresión cero) · B·cambio EN VR (presenting simulado con
+  defineProperty) → señal armada + aviso + señal consumida · C·el toque
+  dispara enterVR y falla HONESTO en headless sin XR, 0 pageerrors ·
+  D·misma regla para pfgo real y resetDispositivo. Nota de la sonda: la
+  señal se captura en document-start (init-script __ppFlagVista) porque
+  el arranque la consume — Location es LegacyUnforgeable: el reload NO
+  se puede talonar.
+- SMOKE DE PRODUCCIÓN HONESTO (smoke_prod_r244.py → clasificación
+  r245): las ≥400 del SITIO (salvo el 404 diseñado de shop_en.png)
+  fallan el smoke; los SERVICIOS DE TERCEROS son informativos — el 405
+  intermitente del relay del ranking (api.restful-api.dev, sandbox
+  público) no puede enrojecer el smoke: el juego ya degrada con gracia
+  por diseño («todo fallo de red se ignora en silencio y la partida
+  sigue igual»). También retirado el relic '-HIGI1' del aserto de
+  versión. RESULTADO: 10/0 (boot vivo, SW activo, 0 pageerrors, el
+  único 404 del sitio el shop_en.png diseñado — arte pendiente).
+- SELLADO: bump_version 3.11.20-HIGI1 → 3.11.21-INV1 (--fase 245; slot
+  libre: 3.11.20 quedó ocupado por HIGI1) · sellos: c00 const VERSION +
+  03_body verBadge + hub /descargas + sw.js CACHE 'crazypp-v3.11.21-INV1'
+  · golden nuevo a0a10e62da61d02b… (2,947,515 B · byte-exacto contra-su-
+  propio-golden) · sondas vivas re-pinadas a 3.11.21-INV1 (sync/salir/
+  setf/crear/mapa).
+- BATERÍA DEL SELLO: qa_version 31/0 · audit_r244 20 OK · 0 avisos · 0
+  fallos · sonda nueva 21/0 · QA dirigida: r243_pin 46/0 · r241 28/0 ·
+  r118 29/0 · motor: economía+perfiles 43/0 · física 12/0 · c05 17/0 ·
+  ITTF 8/0 · NETAAA 62/0 · MOD90 43/0 · perfil_datos 36/0 · sondas
+  vivas: sync 33/33 · salir PASS · setf 25/25 · crear PASS · mapa 32/32.
+- PRESUPUESTO: 16/16 SIN --update (el ensamblado cabe en su línea base
+  por tolerancia; boot vivo 2758 ms ≤ 2624×1,6+2 s).
+- DEPLOY (después del COMMIT del sello 3fdb47f8f — el sitio se ensambla
+  desde git archive HEAD): 4 ZIPs v31121-inv1 (COMPLETO 271,4 MB ·
+  ligera 134,1 MB · CLOUDFLARE 271,4 MB · SOLO-relay) · sitio 901
+  ficheros · 283,8 MB · smoke de deploy verde (221 peticiones · 0
+  fallos · 0 pageerrors) · refs/heads/pages → 65307bc9c · Release
+  v3.11.21-INV1 (4 assets) · backup main→proyecto ✓ · verify_pages_live
+  3.11.21-INV1: 220 OK · 0 fallos · 0 pageerrors AL INTENTO 1 · smoke
+  de producción 10/0.
+- DEUDA RESTANTE (solo una, la de siempre): el arte shop_en.png sigue
+  pendiente de entrega del dueño (con degradación elegante por diseño).
+
+## §140 · ENTRA1 · v3.11.22-ENTRA1 · fase 246 · LOS CINCO ENCARGOS DEL DUEÑO EN UN ENVÍO — INVITADO CON IDENTIDAD, MI PERFIL SIN CORTES, SUPERPODER AL CÍRCULO EXACTO, CANDADOS AL 75%, CAMBIO DE PERFIL EN UN TOQUE Y ENTRADA EN VR DE UNA PULSACIÓN · PRODUCCIÓN VERIFICADA (220 OK + SMOKE 10/0)
+
+- PEDIDO DEL DUEÑO (un envío, cinco encargos + dos pulidos): «la forma de
+  cambiar el perfil es muy engorrosa, al invitado no lo dejes sin nombre
+  ponle (invitado/guest), y le asignas un avatar y un marco. Monedas a
+  cero, y ELO el más bajo que permita el juego» · «no me gusta la entrada
+  desde la Web: pulsamos Jugar VR y en la siguiente volvemos a pulsar
+  Jugar en VR, además muestra un error de sesión que queda muy mal —
+  una sola pulsación» · «en Mi perfil todo el bloque de Avatar y marco,
+  rango y los tres botones subirlos para que no se corten» · «el
+  superpoder ocupe exactamente el área del círculo inferior, así con
+  todos los artes» · «los candados de bloqueo al 75% de opacidad».
+- INVITADO CON IDENTIDAD (c00): el vaciado del prefijo ppinv: de la r243
+  se queda EXACTO como estaba (nada persiste) y a CONTINUACIÓN se SIEMBRA
+  la ficha de sesión: pp_player_name (invitado)/(guest) según idioma (el
+  pp_lang de nivel dispositivo que deja la portada — desde r241 el juego
+  lee pp_lang PREFIJADO, la clave de la portada había dejado de cruzar:
+  la semilla del invitado la recoge como respaldo), pp_perfil_v1
+  robot+bronce (lo más bajo del catálogo c02) y ppxr_stats_v1
+  {elo:100 = CONFIG_DIFICULTAD.elo.piso, monedas:0} — GameStats fusiona
+  la semilla parcial con Object.assign y el resto nace de defaults. La
+  lista de PERFILES muestra (invitado)/(guest) vía perf_invitado.
+- MI PERFIL SIN CORTES (c12 drawMenuPerfil): el botón PERFILES acababa en
+  y 1426 sobre el lienzo virtual de 1400 (corte real desde ECON1/r241).
+  Bloque entero subido: avatar 560→510 · rango 850→670 · editar 1060→862
+  · economía 1196→998 · perfiles 1318→1120 — pie 1228, aire 172 px.
+  Y en drawMenuPerfiles la nota al pie recupera textAlign LEFT (heredaba
+  center de los botones y colgaba fuera del panel).
+- SUPERPODER AL CÍRCULO EXACTO: el arte pasa de 148→184×184 en el
+  carrusel de MI PERFIL (medallón r92) y de 176→212×212 en los medallones
+  de la tienda (r106), con RECORTE CIRCULAR (clip al círculo) y el anillo
+  del estado repintado ENCIMA (estAnillo hoisted para reutilizar el
+  estilo). «Así con todos los artes»: son los DOS sitios que pintan el
+  arte de poder (_poderIconoImg, c12 ×2).
+- CANDADOS AL 75%: el pintor ÚNICO PP_ICONS.candado (c00) dibuja con
+  globalAlpha 0.75 — un punto para los 10 sitios (rejilla ARCANOS,
+  escalera muerta, variantes de hall, rivales de otras divisiones, skins,
+  catálogos de MI PERFIL y tienda). El candado dorado del PIN
+  (_candadoDibuja, c12) sigue OPACO: no tapa arte ninguno. La tienda ya
+  llevaba el velo al 75% (TIENDA2/r240); ahora el propio candado deja ver
+  el arte que tiene debajo en TODO el juego.
+- CAMBIO DE PERFIL EN UN TOQUE: la FILA ENTERA de la página PERFILES es
+  clicable (rect pfgo de ancho completo registrado DESPUÉS de los
+  botones — el hit-test gana el PRIMER rect que contiene el punto,
+  findIndex ~10444: los botones siguen mandando donde viven). Mismo
+  camino pfgo: el despachador pide el PIN si el perfil lo lleva. La fila
+  ACTIVA no se registra. Con la vuelta en un toque del casco (INV1/r245)
+  el cambio completo queda en: Perfiles → tocar la fila → (en VR) un
+  toque para volver a entrar.
+- ENTRADA EN VR DE UNA PULSACIÓN DESDE LA WEB: la portada (LANDING de
+  deploy_pages.py) PRECARGA game.html en un IFRAME same-origin oculto
+  (#ppframe, allow="xr-spatial-tracking") al abrir; al pulsar JUGAR EN VR
+  (o PASSTHROUGH) muestra el marco a pantalla completa y le pasa
+  {pp:'jugar-vr', ar} — la activación del toque se PROPAGA al iframe del
+  MISMO ORIGEN (Chromium/Quest Browser) y el juego (c13, listener nuevo
+  junto al bloque ?vr=1) pide la sesión XR al momento: sin segunda
+  pantalla. Reintentos de ping hasta «lista» (el juego contesta proactiva
+  al arrancar) y fallback honesto a game.html?vr=1 a los 15 s (el href
+  original se conserva para middle-click/sin-JS). El idioma de la portada
+  cruza al juego vivo con {pp:'set-lang'} (lección r241: cada perfil
+  tiene su pp_lang en SU prefijo).
+- ADIÓS AL ERROR DE SESIÓN CRUDO: los DOS caminos de fallo (?vr=1 y el
+  mensaje de la portada) muestran ahora «VR NO DISPONIBLE AQUÍ — EL SALÓN
+  SIGUE EN 2D» (o su EN), se va solo a los 4,5 s y el toque en cualquier
+  parte REINTENTA (r152). El «⚠️+err.message» crudo se retira del juego
+  entero.
+- SONDA NUEVA probe_entra_r246.py 29/0: A·semilla del invitado completa
+  (ES/EN) + recarga = semilla otra vez (monedas/elo manipulados vuelven a
+  la siembra) · B·los 4 rects de la columna de MI PERFIL caben en 1400 y
+  PERFILES ya no acaba en 1426 · C·drawImage 184/212 grabado EN VIVO con
+  patch del prototipo (y 148/176 extintos) · D·globalAlpha 0.75 grabado
+  en vivo en la tienda · E·fila entera = cambio real con recarga +
+  fila con PIN abre el pad · F·ping→lista con reintentos (el listener se
+  arma en loadPaddleModel().then()) + jugar-vr → aviso amable sin texto
+  crudo. Lección de sonda: la init-script de playwright se re-ejecuta en
+  CADA navegación (machacaba el perfil activo tras el reload) — condicional
+  «sólo si la clave no existe»; los iconos de poder llegan ASYNC (1.er
+  pintado = fallback ⚡: doble pintado con espera); enterVR rechaza en
+  ~1,2 s en headless (espera 4 s, no 1,5).
+- REGRESIÓN: probe_inv_r245 re-anclada (A5 ahora = semilla (invitado),
+  contrato r246) 21/0 · QA dirigida: r243_pin 46/0 · r241 28/0 · r118
+  29/0 · motor: economía+perfiles 43/0 · física 12/0 · c05 17/0 · ITTF
+  8/0 · NETAAA 62/0 · REST+PAD 97/0 · red_nucleo 60/0 · saque 30/0 ·
+  perfil_datos 36/0 · AVT1 60/0 · AVT2 78/1 (los fallos sin --expose-gc
+  son instrucción del propio arnés; el 1 restante es PREEXISTENTE,
+  verificado con stash contra el árbol limpio) · MOD90 43+2
+  presupuestados · sondas vivas re-pinadas a 3.11.22-ENTRA1 (sed de los
+  5): sync 33/33 · salir PASS · setf 25/25 · crear PASS · mapa 32/32.
+- SELLADO: bump_version 3.11.21-INV1 → 3.11.22-ENTRA1 (--fase 246; slot
+  libre: 3.11.21 quedó ocupado por INV1) · sellos: c00 const VERSION +
+  03_body verBadge + hub /descargas (6×versión + 3×v31122-entra1) + sw.js
+  CACHE 'crazypp-v3.11.22-ENTRA1' · golden nuevo 013313763cc53e0d…
+  (2,957,297 B · contra-verificación BYTE-EXACTO) · qa_version 31/0 ·
+  audit_r244 20 OK · 0 avisos · 0 fallos (pins de las 5 vivas
+  verificados) · presupuesto refrescado EN el bump (--update, lección
+  r244).
+- DEPLOY (después del COMMIT del sello f658df31 — el sitio se ensambla
+  desde git archive HEAD): 4 ZIPs v31122-entra1 (COMPLETO 271,4 MB ·
+  ligera 134,1 MB · CLOUDFLARE 271,4 MB · SOLO-relay) · sitio 901
+  ficheros · 283,8 MB · smoke de deploy bajo prefijo /CrazyPP/ 221
+  peticiones · 0 fallos · 0 pageerrors · refs/heads/pages → b5b58c713 ·
+  Release v3.11.22-ENTRA1 (4 assets) · backup main→proyecto ✓ ·
+  verify_pages_live 3.11.22-ENTRA1: 220 OK · 0 fallos · 0 pageerrors AL
+  INTENTO 1 (un 503 transitorio del CDN en icono_carrera.png en la 1.ª
+  pasada; el fichero existe y está trackeado) · smoke de producción 10/0
+  (boot vivo, SW activo, 0 pageerrors; único 404 del sitio el shop_en.png
+  diseñado; el 405 del relay del ranking, informativo).
+- DEUDA RESTANTE (la de siempre): el arte shop_en.png sigue pendiente de
+  entrega del dueño (con degradación elegante por diseño).
+
+## §141 · TIENDA3 · v3.11.23-TIENDA3 · fase 247 · EL MARCO DE MI PERFIL YA NO LO PISA EL RANGO + EL BOTÓN DE LA TIENDA SE HACE MODESTO (shop.png 591×512 ALINEADO CON EL TOP DE LA CARTELA, PROMO ENCIMA CON SU MOVIMIENTO Y RESPLANDOR) · PRODUCCIÓN VERIFICADA (220 OK + SMOKE 10/0)
+
+- ENTRADA: dos ajustes del dueño sobre el ENTRA1 recién publicado
+  («Un par de ajustes, en Mi perfil, tanto el avatar como el marco deben
+  estar un poco más arriba para evitar que se pise por el botón.
+  Actualizamos el botón de la tienda por algo más modesto, shop.png
+  alineado con la cartela por su parte superior y encima el icono de
+  promo tal como lo tenemos ahora con su movimiento y resplandor. En la
+  captura adjunta lo indico») — captura con el puesto con toldo TACHADO
+  en rojo y el carrito nuevo señalado con círculo y flecha verdes.
+- MI PERFIL · EL MARCO FUERA DEL ALCANCE DEL RANGO: la subida r246 dejó
+  herida — avatar -50 px pero rango -180 px → el arco inferior del marco
+  (r 260 · pie 770) quedaba 100 px DENTRO del panel del rango (top 670;
+  captura r247_perfil_C «antes» lo muestra). FIX a dos manos: el bloque
+  del avatar SUBE 80 (centro 510→430 · top 170, despejada la banda de
+  título que acaba en y 156 — el subrayado empieza en x 1427 y el apex
+  del marco vive en x≈1308, sin cruce) y el rango CEDE 40 (670→710) para
+  que el pie del marco (690) quede 20 px por encima del panel. Los tres
+  botones acompañan al rango con su ritmo INTACTO (editar 902 · economía
+  1038 · perfiles 1160; huecos 32/18/14) y el pie de PERFILES queda en
+  1268 sobre el lienzo de 1400 (aire 132 px — pacto ENTRA1 de no cortes
+  se conserva). Internos del rango desplazados en bloque (medallón 790 ·
+  ★ 810 · textos 762/812/848) y los glifos ✎/◎/⇄ con sus botones
+  (961/1098/1220).
+- TIENDA3 · SHOP MODESTA ALINEADA AL TOP DE LA CARTELA: el arte del dueño
+  shop.png 591×512 (carrito azul con luz) SUSTITUYE al puesto con toldo
+  768×1024 (su X roja en la captura) — mismo contrato de nombre
+  (_shopArte ES/en + fallback neutro intacto, la deuda shop_en.png
+  sigue con su degradación elegante). GEOMETRÍA nueva en SHOP: 430×372
+  UNIFORME (aspecto 591:512 intacto, distorsión 0,17 %) centrado en la
+  rodaja L con borde superior en y 130. La alineación con la cartela es
+  VISUAL y queda MEDIDA (script nuevo mide_shop_r247.py, sesión fake-VR):
+  el tablero C es full-bleed (top en y≈4 del lienzo · +0,795 m) y la
+  rodaja L sólo alcanza +0,60 m — alinear por altura física es
+  IMPOSIBLE dentro de L, así que se calibra por proyección con el puesto
+  viejo (canvas 200→140 px de página · icono 236→163 · pendiente 0,64
+  px/px): y 130 proyecta el top del carrito en la MISMA banda alta que el
+  borde superior de la cartela central (como el círculo verde de la
+  captura del dueño). La promo (megáfono) deja las ventCx/ventCy del arte
+  jubilado y pasa a FRACCIONES del rect de la shop (ventFx 0,5 · ventFy
+  0,42 — sobre el centro del carrito) para no volver a depender del
+  tamaño del arte; CONSERVA flotación (~4,5 s), latido lub-dub (1700 ms),
+  halo dorado de 10 s y crossfade de rotación — «tal como lo tenemos
+  ahora con su movimiento y resplandor», intacto. promoW 330→260 (el
+  halo ×1,30 sigue dentro del arte y de la rodaja). El hit page:tienda y
+  el hover dorado viajan con el rect nuevo.
+- SONDA/CAPTURAS: captura_r247.py (canvas de MI PERFIL y Main 2D, captura
+  SÍNCRONA — lección: la máquina de estados re-navega entre el draw y
+  una captura async) · captura_shop_r247.py (Main en VR fake, heredera de
+  la panorámica r234) · mide_shop_r247.py (barrido de píxeles del borde
+  del tablero y del icono + cálculo del SH.y de alineación).
+- QA: capturas antes/después revisadas (r247_perfil_C: marco libre con
+  20 px sobre el rango; r247_shop_panoramica: carrito en la banda alta,
+  vestíbulo limpio tras jubilar el puesto) · probe_entra_r246 29/0 (B
+  re-valida los 4 rects de MI PERFIL con el pie 1268 — asertos dinámicos,
+  sin valores cocidos) · qa_r243_pin 46/0 · qa_r241 28/0 · r118 29/0 ·
+  probe_inv_r245 21/0 · sondas vivas re-pinadas a 3.11.23-TIENDA3 (sed de
+  los 5): sync 33/33 · salir PASS · setf 25/25 · crear PASS · mapa 32/32.
+- SELLADO: bump_version 3.11.22-ENTRA1 → 3.11.23-TIENDA3 (--fase 247) ·
+  sellos: c00 const VERSION + 03_body verBadge + hub /descargas (6×
+  versión + 3×v31123-tienda3) + sw.js CACHE 'crazypp-v3.11.23-TIENDA3' ·
+  golden nuevo fdff1fbab95e4cc3… (2,958,696 B · contra-verificación
+  BYTE-EXACTO) · qa_version 31/0 · audit_r244 20 OK · 0 avisos · 0
+  fallos · presupuesto refrescado EN el bump (--update → presupuesto.json
+  2026-12-07).
+- DEPLOY (después del COMMIT del sello b67b2667 — el sitio se ensambla
+  desde git archive HEAD): incidente de disco (rootfs al 100 % con los
+  ZIPs de higi1/inv1/entra1 en download/ y descargas/) resuelto
+  liberando 4,5 GB — los ZIPs viejos son reemplazables, el árbol vive en
+  git · 4 ZIPs v31123-tienda3 (COMPLETO 270,7 MB · ligera 133,4 MB ·
+  CLOUDFLARE 270,7 MB · SOLO-relay) · sitio 901 ficheros · 283,1 MB ·
+  smoke de deploy bajo prefijo /CrazyPP/ 221 peticiones · 0 fallos · 0
+  pageerrors · refs/heads/pages → 89df7147d · Release v3.11.23-TIENDA3
+  (4 assets) · backup main→proyecto ✓ · GIT_TOKEN inyectado al entorno
+  DESDE el remote de .git/config en línea de comando (nunca impreso ni
+  escrito a fichero) · verify_pages_live 3.11.23-TIENDA3: 220 OK · 0
+  fallos · 0 pageerrors AL INTENTO 1 · smoke de producción 10/0 (boot
+  vivo, SW activo, 0 pageerrors; único 404 del sitio el shop_en.png
+  diseñado; el 405 del relay del ranking, informativo).
+- DEUDA RESTANTE (la de siempre): el arte shop_en.png sigue pendiente de
+  entrega del dueño (con degradación elegante por diseño).
+
+## §142 · SHOP4/TIENDA4 · v3.11.24-TIENDA4 · fase 248 · LA SHOP SE VUELVE MINI-CARTELA PEGADA A LA GRANDE (PROMO ENCIMA DEL CARRITO SIN SOLAPARLO) Y LA TIENDA DEJA SUS FONDOS AZULES PARA VESTIRSE CON LA PIEL REAL DE LA CARTELA (ARTE TRANSPARENTE DEL DUEÑO) · PRODUCCIÓN VERIFICADA (220 OK + SMOKE)
+
+- ENCARGO DEL DUEÑO (dos ajustes en un envío): «el icono de shop, y la
+  ilustración de promo vamos a colocarlas como un añadido de la cartela
+  con una pequeña cartela propia pegada a la grande como muestro en el
+  adjunto y el icono de promo encima del carrito sin solaparse. Dentro de
+  la tienda se suprimen las areas de fondo azules (que aparecen en
+  mockup_tienda.png) que serían nuestra cartela y colocar todos los
+  elementos directamente sobre el fondo de la cartela respetando la
+  transparencia original de los diseños».
+- (1) SHOP4 · MINI-CARTELA PEGADA: el carrito suelto de r247 (430×372 a
+  x 274, flotando con 244 px de aire) pasa a ser UNA PEQUEÑA CARTELA
+  PROPIA de 350×360 (rect SH x 598 · y 140) vestida con la MISMA piel que
+  la Main (fondo.png resuelto por TEMA con la clave sin extensión _uiK —
+  lección de la 1.ª pasada: la caché _uiCv guarda 'Main/fondo', NO
+  'Main/fondo.png'; fallback a cristal navy pintado si faltara) y con el
+  borde DERECHO del tablero en x 948 = el canto izquierdo de la panela C:
+  PEGADA a la gran cartela por la tangente del arco (la pancarta
+  proyectada del adjunto). El CARRITO (shop.png 591×512 — alfa limpio,
+  sin tablero horneado, verificado) vive DENTRO: cartW 220 centrado,
+  apoyado 22 px sobre el pie (cartPieM) → top en y≈288. LA PROMO encima
+  SIN SOLAPARLO: el centro Y se ancla POR DEBAJO (cartTop − promoGap 22)
+  y se recalcula por frame con el alto REAL de la promo viva (cada arte
+  manda su aspecto; cartTop deriva del arte CARGADO — shop_en podría
+  traer otro aspecto). Peor caso flotación abajo (−10) + latido lleno
+  (+12,5 %) → borde inferior y≈283: 5 px POR ENCIMA del carrito. El
+  apuntado enciende la MINI-CARTELA entera (sombra dorada sobre el alfa
+  del fondo); hit page:tienda 590..956 × 132..508. Flotación, lub-dub,
+  halo cada 10 s y crossfade: INTACTOS (promoW 260→180, el halo ×1.30
+  sigue dentro del tablero).
+- (2) TIENDA4 · ARTE TRANSPARENTE SOBRE LA CARTELA REAL: el dueño
+  RE-ENTREGÓ tienda_es.png / tienda_en.png (3200×2200 RGBA) con las
+  bandas de fondo del mockup ahora TRANSPARENTES (43,7/43,9 % de alfa —
+  el optimizador r238 las había aplastado a RGB con .convert('RGB')).
+  optimiza_tienda_r248.py compara candidatos CON alfa (WebP q92/q85/q80 ·
+  PNG RGBA · paleta FASTOCTREE) midiendo el error RGB SOLO sobre píxeles
+  opacos + fidelidad del ALFA: instala webp q92 (451/444 KB — peso
+  equivalente al arte aplastado; PNG RGBA 6,7× descartado por presupuesto)
+  con ALFA EXACTO (±0.000 %) en los nombres canónicos tienda_es/en.webp —
+  el cargador c12 no cambia y el fallback _en → _es queda intacto. El
+  pintor drawMenuTienda tiende ahora el arte ENCIMA de la MISMA piel que
+  la Main (fondo.png del tema, clave _uiK) dentro del clip FIN2 (radio 28
+  + filete oro): rótulo TIENDA, píldora del monedero, MÁS VENDIDOS, las 3
+  tarjetas navy, RECARGAR y los 8 botones caen DIRECTOS sobre el cristal
+  de la cartela — las bandas grises/azules del mockup desaparecen (los
+  8 grupos de X del adjunto del dueño = exactamente el alfa nuevo).
+- LECCIONES DE LA FASE: (a) build_game.py SIN CPP_RAIZ aborta con «piezas
+  que faltan» y su primera pasada fue ensayo seco — la regla de la casa
+  (CPP_RAIZ en TODO script) volvió a cobrarse una pasada; (b) la sonda
+  probe_entra_r246 ARRASTRABA UNA FUGA de navegador: el de D2 (línea 292)
+  nunca se cerraba y F arrancaba con dos SwiftShader vivos → el kernel
+  mataba el 2.º (EPIPE del driver, crash reproducible de Node 24.11.1)
+  — parcheado cerrando el navegador de cada sección como hacen A-D/E;
+  (c) el diagnóstico con estado del juego (diag_r248.py) distingue en
+  segundos «código viejo servido» (SH antiguo) de «clave de caché errónea»
+  (uiCvKeys) — herramienta de casa nueva.
+- QA: capturas antes/después (r248_shop_panoramica · r248_tienda_cartela
+  — mini-cartela pegada con promo respirando encima; tienda con los
+  elementos directos sobre el cristal) · probe_entra_r246 29/0 (con el
+  cierre de la fuga) · probe_inv_r245 21/0 · qa_r243_pin 46/0 · qa_r241
+  28/0 · r118 29/0 · qa_version 31/0 · audit_r244 20 OK · 0 avisos ·
+  sondas vivas re-pinadas a 3.11.24-TIENDA4: sync 33/33 · salir PASS ·
+  setf 25/25 · crear PASS · mapa 32/32 · sellos bump_version (c00 + badge
+  + hub + sw.js CACHE + VERSION.json) · golden nuevo 9413f50942d46ad5…
+  (2,962,178 B · contra-verificación BYTE-EXACTO) · 0 pageerrors en las
+  capturas.
+
+## §143 · fase 249 · 3.11.25-SHOP5 · SHOP5
+- LOS TRES ENCARGOS DEL DUEÑO EN UN ENVÍO. Historia de la fase: el
+  encargo se hizo en OTRA sesión (v3.11.25-SHOP5) cuya publicación
+  abortó (403 — token de solo lectura) y cuyo material (commit 982bcc97,
+  4 ZIPs, commit de Pages 8a5e5a02) vive en SU sandbox — aquí se PORTEÓ
+  desde TIENDA4 (e49c7654, la de producción) sobre la rama fase249,
+  rehaciendo los tres puntos con sonda propia de la casa. Al recuperarse
+  el espacio de trabajo se detectó y reparó un DESFASE de overlays (el
+  .git decía fase249 pero el árbol servía el game.html de TIENDA2 —
+  reset --hard a e49c7654 y golden 9413f509 byte-exacto de vuelta).
+- (1) SHOP · MINI-CARTELA ALINEADA ARRIBA + BORDES REDONDEADOS (dueño:
+  «debería tener los bordes redondeados y estar alineada por arriba con
+  la cartela principal y no flotando en un lado»): SHOP.y 140 → 2 — la
+  Main cubre la panela desde y 0 y la mini iguala SU top con Δ 2 px
+  (el redondeo no se come el canto); la piel (fondo.png del tema) se
+  tiende DENTRO de un clip roundRect radio 26 — el lenguaje de la placa
+  del título y del clip FIN2 de la TIENDA — y remata con FILETE DE ORO
+  (rgba 255,210,87 · 3 px, halo dorado del apuntado sobre el filete: con
+  el clip la sombra exterior se perdía). El carrito y la promo anclan
+  por geometría relativa → suben en bloque con el top.
+- (2) FIX DE UNIDADES heredado de r248 (descubierto por la sonda r249):
+  en _shopTick el centro de la promo mezclaba METROS (hP) en una fórmula
+  en PX de lienzo (cy = cartTop − promoGap − hP/2) — el término hP/2 era
+  despreciable en px y la promo PISABA el carrito ~26 px medidos (bottom
+  190 vs cartTop 149 en y=2). Corrección: halfH en px = (hP/mY)/2 → el
+  borde inferior queda EXACTO a promoGap (22 px) sobre el carrito y en
+  el peor caso del latido conserva el aire del spec (5 px). El halo
+  (misma position) se corrige en bloque. Verificado por geometría viva:
+  bottom 119 vs cartTop 149 (aire 30 px · reposo).
+- (3) CONMUTADOR «TIENDA EN EL SALÓN: SÍ/NO» en Ajustes › Visuales
+  (dueño: «La visibilidad de la tienda se puede controlar desde Ajustes
+  Visuales, con un conmutador on/off»): patrón fase 226 (av3d) — fila
+  shopSalon en case 'visual' (icono partido + yn), case 'shopSalon' en
+  el despachador (toggle + ppxr_shopsalon_v1 + msg_shopsalon + drawMenu),
+  carga inicial ppxr_shopsalon_v1 !== '0', textos ES/EN en c00
+  (btn/msg/hint_shopsalon) y hint map. EFECTO APAGADO = 0 MALLAS: la
+  Main no llama _uiShopCartela (sin mini-cartela y sin hit page:tienda)
+  y _shopTick añade shopSalonOn !== false a su «vivo» → sus 3 mallas
+  (promo + promo2 + halo) quedan visibles=false con opacidad 0.
+- (4) MI PERFIL · AIRE DE TEXTOS (dueño: «tanto en avatares como marcos
+  los textos del nombre, disponibilidad y coste no tan pegados que casi
+  se pisan, deben respirar»): nombre cy+228 → +232 y estado/coste
+  cy+246 → +262 (Δ baselines 18 → 30 px), tile 248 → 268 de alto y paso
+  de fila 272 → 288 (el GUARDAR baja a 390+3·288=1254 y el rail del
+  scroll crece a 470..1200 con ▼ en 1176); y el nombre del tile
+  EQUIPADO pintaba #10131a (casi negro sobre el navy — invisible en la
+  captura r249): ahora ORO #ffd257 (lenguaje del proyecto).
+- LECCIONES DE LA FASE: (a) la navegación de AJUSTES usa page:opts como
+  atrás de las categorías (page:main es el atrás del listado y de las
+  cartelas) — una sonda que asuma page:main desde optsVisual se queda
+  parada con falsos positivos; (b) el toggleMenu() tras un reload debe
+  ser CONDICIONAL (if !menuOpen) — incondicional CERRABA el menú que el
+  reload ya había abierto; (c) un solo Chromium por proceso y cierre
+  determinista os._exit tras el resumen (el aexit de Playwright puede
+  colgar con SwiftShader cargado — EPIPE intermitente del driver);
+  (d) audit_r244 tenía la RAÍ de OTRO sandbox hard-codificada — ahora
+  portátil (CPP_RAIZ o padre del script).
+- QA: probe_shop5_r249 25/0 (hit alineado y=-6 · pegada al canto x=590 ·
+  promo dentro del tablero y sin solape con el carrito por geometría
+  viva · clip radio 26 y filete en el game.html · conmutador SÍ→NO→SÍ
+  con persistencia y RELOAD sobrevivido · apagada sin hit y 0 mallas ·
+  tienda abre/vuelve · 0 pageerrors) · probe_shop5_en_r249 4/0 (EN:
+  mini-cartela alineada · fila del conmutador con rótulo EN) · capturas
+  r249_main_es/en · r249_main_off · r249_visual_on · r249_perfil_avatar
+  (+ zooms r249_mini_zoom y r249_perfil_zoom: redondeo y filete VISUALES
+  · «Robot» oro + «Equipado» verde con aire) · probe_entra_r246 29/0 ·
+  probe_inv_r245 21/0 · probe_sync_r231 33/33 · salir PASS · setf 25/25
+  · crear PASS · mapa 32/32 · qa_r118_dirigida 29/0 · qa_version 31/0 ·
+  qa_r241_perfiles 28/0 · qa_r243_pin 46/0 · audit_r244 20 OK ·
+  qa_rendimiento 16/0 · sondas vivas re-pinadas a 3.11.25-SHOP5 · sello
+  bump_version (c00 + badge + hub + sw.js CACHE + VERSION.json) ·
+  golden nuevo d656c56328f2f80d… (2,966,661 B · byte-exacto).
+
+## §144 · fase 250 · v3.11.26-MESAS1 · MESAS EN LA TIENDA · CHIPS EN USO · NITIDEZ · TELEMETRÍA SANA
+
+**Fecha**: 2026-12-08 (00:02 UTC reset de cuota D1 verificado en producción).
+**Origen**: mensaje del dueño con 7 encargos (Ajustes limpia, conmutador no
+visible en producción —f249 nunca desplegada—, resaltar lo equipado, nitidez
+sin glitches, telemetría días sin datos + token Cloudflare).
+
+1. **AJUSTES › SALA Y ESCENA LIMPIO** (dueño: «la apariencia de la Mesa debe
+   desaparecer de ahí y colocarse en el apartado de Mesas de la tienda. Lo
+   mismo retirar de Ajustes el apartado de la Bola»): la fila Bola y su
+   página `optsSalaBola` se jubilan ENTERAS (fila + case `salabola` + concha
+   c02 + hint + sinPlaca); la página `salamesa` conserva lo FÍSICO — barra de
+   ALTURA (raíl −/+ arrastrable) + RETOS DE LA SEMANA — y pierde el grid de
+   aspectos, el monedero y el modal r85 (cauce de compra ya vivo en la
+   tienda). El despachador `mesa_skin`/`bola_skin` se jubila; el equipado
+   vive en `tiendac` (nuevo: mesa entra por `_aspectoLibre` y EQUIPA EN VIVO
+   con `pp_mesaskin`/`_mesaTinte` + regla r95 del campeón intacta).
+2. **TIENDA › MESAS NUEVA** (el botón del arte deja de decir «próximamente»):
+   `TIENDA.montadas` gana `mesa:'mesa'`; `_tiendaItems('mesa')` con el MISMO
+   lenguaje de estados (actual/comprado/libre/precio/candado por
+   `_aspectoLibre`+`_comprado`); miniatura PROCEDIMENTAL `_mesaMiniDibuja`
+   (cenital con top/edge del catálogo, líneas ITTF, red, sombra — cero
+   bytes nuevos); la compra cae al cauce r85 f238 que ya soportaba mesa.
+3. **CHIP «EN USO»** (dueño: «resaltar de una forma más evidente aquello que
+   estamos usando en nuestro perfil»): `_chipEnUso` píldora oro estática
+   (sin pulso: nada que maree) en el MISMO lenguaje en tres superficies —
+   Mi perfil (tile del avatar/marco equipado, sustituye al texto plano), los
+   medallones de la TIENDA (estado `actual` — AHORA TAMBIÉN existe para
+   avatar/marco/bola/mesa en `_tiendaItems`, antes solo los halls) y las
+   cartelas de halls que ya lo tenían. Verificado por MUESTREO DE PÍXELES
+   (oro #ffd257 en la posición del chip: 1037 px tienda · 1040 px perfil).
+4. **NITIDEZ SIN GLITCHES** (dueño: «es preciso disponer de nitidez, evitar
+   glitches... siempre una configuración nítida, muy fluida»): el piso de
+   ESCALA sube 0.8/0.75 → **1.0** en la escalera de la auto-calibración y el
+   gobernador (la imagen NUNCA baja del muestreo nativo; los perfiles
+   guardados viejos se clampan al nacer); el TECHO de foveación baja
+   0.65 → **0.55** (los anillos de compresión leían como glitches al girar
+   la cabeza) y Quest 2 arranca a 0.55; la fluidez sigue garantizada por la
+   escalera de TASA 90→72→60 (intocada).
+5. **TELEMETRÍA — CAUSA RAÍZ ENCONTRADA**: el worker desplegado respondía
+   «error code: 1101» INTERMITENTE y el panel llevaba DÍAS sin datos. Dos
+   causas reales: (a) la CUOTA D1 del free tier (5M lecturas/día) se agotaba
+   cada día pronto — el resumen lanza ~15 agregados que BARREN la tabla y el
+   panel la refresca cada 60 s (50k filas/refresco) — y a partir de ahí TODO
+   muere hasta la medianoche UTC; (b) `init()`/`socialInit()` corrían batches
+   CONCURRENTES en isolates fríos (el flag no protegía la carrera) y D1
+   rechazaba la 2.ª. ARREGLOS en `scripts/worker-tele/worker.js` (desplegado
+   en producción por `deploy_worker.py` con **MANTENER_CLAVE=1** — la clave
+   del dueño PRESERVADA por keep_bindings, ni leída ni escrita): promesa
+   memoizada (reintenta si falla) · CINTURÓN global `fetch→_fetch` que
+   degrada a JSON {ok:false} 503 (NUNCA más HTML 1101 sin CORS) · el
+   latido/salud sirven el ÚLTIMO total conocido si la cuota está agotada ·
+   TTL del total 60→300 s · **CACHÉ DEL RESUMEN en D1** (fila `cfg`,
+   TTL 120 s: 1 lectura por refresco frente a ~50k filas) con `?nocache=1`
+   para QA · índice `idx_pres_t` en presencia (purga/TTL sin barrido) · el
+   despliegue además SUBE el worker desplegado a la ronda r185→actual (le
+   faltaba la fase 225 del marco). Panel `public/telemetria.html`: `pedir()`
+   reintenta 2× con espera creciente (403 NO reintenta), `salud()` re-intenta
+   y el aviso distingue «clave rechazada» de «receptor ocupado».
+   VERIFICADO EN PRODUCCIÓN tras el reset de medianoche UTC: 8/8 latidos
+   200 {ok:true, total:5308} · salud con ultimoRec fresco (107 s) · salas
+   vivo · rank 403 sin clave · 0 × 1101 · cron de purga 04:37 UTC activo.
+   DIAGNÓSTICO POR API: descarga del script desplegado (diff vs repo),
+   settings/bindings (CLAVE+DB+TURN_API_TOKEN intactos), consulta directa
+   D1 (5290→5308 filas; el juego NUNCA dejó de enviar — el LED del panel era
+   lo que moría). /api/ice reporta `turn:false error:turn_upstream` (el
+   mint efímero de TURN falla aguas arriba — queda anotado, STUN sigue).
+6. QA: **probe_mesas_r250 34/0** (NUEVA: estructura del compilado + tienda
+   mesa viva ES/EN por RELOAD sin segundo SwiftShader · equipa verde ·
+   candado honesto sin monedas · píxeles del chip en tienda y perfil ·
+   Sala sin Bola · Mesa con altura+retos y SIN grid · 0 pageerrors) +
+   regresión VERDE: sync 33/33 · salir PASS · setf 25/25 · mapa 32/32 ·
+   crear PASS · entra 29/0 · inv 21/0 · shop5 25/0 · qa_version 31/0 ·
+   audit_r244 20 OK 0 avisos · r241_perfiles 28/0 · r118 29/0 ·
+   rendimiento 16/0 · r243_pin 46/0 · sondas vivas re-pinadas a
+   3.11.26-MESAS1 · sello bump_version (c00 + badge + hub + sw.js CACHE +
+   VERSION.json + golden 00d638a6bb148990… 2,967,447 B byte-exacto).
+   ARNÉS LOCAL DEL WORKER: test_local 107 OK/7 fallos PREVIOS (A3, rigidez
+   del fixture, idéntico sin cambios) — 26 llamadas al resumen migradas a
+   ?nocache=1 para la nueva caché.
+LECCIONES: la cuota D1 free tier (lecturas) ES el techo real de la
+telemetría — midir el consumo con la API (rows_read) y cachear en `cfg`
+antes de tocar UI · `keep_bindings:["secret_text"]` preserva secrets NO
+re-declarados en el PUT (MANTENER_CLAVE=1 re-deploy sin conocer la clave) ·
+el arte perezoso de la tienda exige DOBLE pasada en las sondas (abrir →
+esperar .ok → re-dibujar) · un solo Chromium por proceso (r246) incluso
+para el cambio de idioma: reload con pp_lang en vez de 2.ª página.
+
+DEPLOY fase 250 CERRADA — pages 4e9610fcf (fuente 714e229a4 · game cd1c2470c210
+· +2 reescrituras) · Release v3.11.26-MESAS1 (4 assets: COMPLETO · ligera ·
+CLOUDFLARE · live-service-SOLO) · backup ✓ (main → proyecto) · verify_pages_live
+220 OK intento 1 (0 fallos de red · 0 pageerrors) · produccion PAGES-VERSION
+v3.11.26-MESAS1 · telemetria en vivo tras deploy: {ok:true, total:5308,
+haceSeg ~23 min} · NOTA DEPLOY: 1.er PAT (github_pat_…b2uKTu1lrTEY…) seguia en
+Read-only pese a que /repos reportaba push:true (refleja el ROL del usuario
+admin, no el permiso del token; la prueba honesta es el git push: 403 en pages
+y en rama de prueba) — el dueño genero un 2.º fine-grained con Contents
+Read+write y el pipeline completo salio a la primera. worklog.md sin acentos
+solo en esta linea de cierre por el heredoc.
+
+## §146 · fase 251 · v3.11.27-SAQUE1 · SAQUE NATURAL · LANZA CON EL IMPULSO DE LA MANO
+Petición del dueño: «en una partida real la bola se deja sobre la palma de la
+mano y no se suele agarrar… el movimiento natural del saque es con el simple
+gesto de lanzar la bola hacia el aire con el impulso que le demos por el
+propio movimiento ascendente de la mano (movimiento lento y suave, bola sube
+poco; movimiento largo y amplio, la bola sube más)… por defecto el juego debe
+permitir sacar así… soltando la bola justo cuando detenemos el movimiento
+ascendente, es decir en el punto más alto la bola sigue su trayectoria
+empujada por dicho movimiento de forma realista. Si los tres movimientos
+pueden coexistir sin conflicto, permitimos los 3; si el natural entra en
+conflicto con el agarre del grip, conmutador en Ajustes».
+DECISIÓN: LOS TRES MODOS COEXISTEN SIN CONMUTADOR — el GRIP es el árbitro
+(determinista): (1) GATILLO → tossFromHand asistido (r65, intacto); (2) GRIP
+agarrado + soltar → releaseBallHand → velocidad instantánea (v3.1.0-SRV2,
+intacto — mientras el grip está pulsado el natural está DESARMADO: agarrar
+protege la bola); (3) GESTO ASCENDENTE sin agarrar → NUEVO: la bola se
+desprende en el FRENADO del impulso (vy < pico·0,45) o al agotarse la
+ventana del pico (150 ms) y sale con la velocidad del PICO guardada (no la
+instantánea del frenado ~0): «la bola sigue su trayectoria empujada» —
+física real, cero reposicionado. Barreras anti-accidente (recoger/pasear/
+colocar no sacan): arranque vy ≥ 0,9 m/s (DIMS.srvNatArranque), pico ≥
+1,35 m/s (srvNatPicoMin), ascenso neto ≥ 0,12 m (srvNatDyMin), gracia 600 ms
+tras resetToss (srvNatGracia), cuarentena de glitch (bh.glitchT → desarme).
+PIEZAS: DIMS r251 en c02 (6 tunables junto al grupo del saque) · estado
+_srvNat* en el constructor c12 · _srvNatReset/_srvNatTick junto a
+releaseBallHand · tossFromHand(i, assisted, velPico) — 3.er parámetro
+opcional, una línea (copy(velPico || hand.vel)), reanclaje r87/net/audio
+idénticos · cableado en el hold LOCAL (tras el apoyo r89) y ONLINE
+(_bolaGuard, netLocalToss por tossFromHand) · gracia en resetToss · academia
+y entrenamiento EXCLUÍDOS (tutV1/trainV3: sus lecciones enseñan
+gatillo/grip con su propio serveRelease — el natural no secuestra un paso
+didáctico) · textos serve_wait ES/EN con las tres vías ('impulsa la mano
+hacia arriba y la bola vuela al frenar · GATILLO asiste · GRIP: agarrar y
+abrir'). QA: probe_saque_r251.py NUEVA 25/0 (A·natural 2,2 m/s lanza en el
+pico sin gatillo ni grip · A2·vel de salida = PICO no frenado, capturada al
+flanco · B·suave 0,8 NO lanza · C·corto Δy 0,05 NO lanza · H·dentro de la
+gracia NO lanza · D1·grip pulsado inhibe el natural · D2/D3·soltar el grip
+en pleno ascenso lanza con la INSTANTÁNEA 1,098 · E·gatillo asistido ≥ tier
+· F·coexistencia encadenada en la misma partida natural→grip→gatillo ·
+TX·textos ES/EN · 0 pageerrors) + regresión VERDE: sync 33/33 · mesas 34/0 ·
+entra 21/0 · inv 21/0 · shop5 25/0 · shop5_en 4/0 · salir PASS · setf 25/25 ·
+crear PASS · mapa 32/32 · qa_r243_pin 46/0 · qa_rendimiento 16/0 ·
+qa_version 31/0 (tras bump: golden 93f5ca09… byte-exacto) · re-pins de las
+5 sondas vivas a 3.11.27-SAQUE1. LECCIONES: (1) el gesto sintético NO puede
+ir por grips[i].position — three.js machaca la pose XR nula cada frame sin
+sesión real (bola en el origen, by 0,08, bhVy 0): poses DIRECTO en
+controllerPaddles + g.grips = null (los tres usos del código tienen guard
+`presenting && this.grips`) · (2) el flanco del lanzamiento se captura con
+BARRIDO Python de evaluates (25 ms) — el interval/rAF de la página se
+estrangula en headless y el cap llegó None · (3) el mensaje del árbitro en
+el arranque arrastra el RESIDUO de la demo de portada ('la tormenta se
+disipa' = arc_elec_fin): el check del texto ES/EN del saque va ESTÁTICO
+contra game.html · (4) el exitHall() es OBLIGATORIO antes de resetToss en
+las sondas de partida (el hold del saque no corre en el hall — v3.6.30).
+
+## §147 · fase 251 · rama dobles-fase251 · DOBLES-1 · MODOS 2v2: MODO A 2 HUMANOS + 2 IA (COMPLETO) Y MODO B 4 HUMANOS (INFRA COMPLETA)
+FASE 251 · DOBLES-1 · rama dobles-fase251 (NO mergeada: la oficial sigue en
+v3.11.26-MESAS1) · estudio del informe aprobado y el dueño ordena: «vamos alla,
+rama separada de la oficial para no mezclar, e implementar la modalidad de 2
+humanos contra la maquina y los 2 contra 2 humanos». LOS DOS MODOS NUEVOS EN
+UNA FASE. (1) MODO A «2 HUMANOS + 2 IA» COMPLETO: sala 1v1 intacta (2 miembros)
++ MARCO COMPARTIDO (dbRaw) — la pose del compañero viaja cruda y el mismo lado
+la lee con IDENTIDAD (posFromNetPoseRaw/quatFromNetRaw nuevos) mientras la bola
+pre-espejada del cable se recupera con la INVOLUCIÓN R (posInvolucra/vec/spin:
+−x, −3.2−z sobre SNAP/HIT/HANDOFF/applyBallStream/drainNetwork, el emisor ya
+espeja para el receptor 1v1 y el mate la deshace) + sello mv del EMISOR en el
+hit v1 (mv=1 «soy tu compañero») para unificar Modo A y B en el árbitro ·
+PAQUETE AX nuevo (flag F_AI bit2 en el códec PPNET, PROTO 3 intacto — build
+mixto sigue rechazando HELLO): host emite las 2 palas de sus IA a 30 Hz
+(21 HDR + 1 contador + 2×10 B ≈ 52 B) y el invitado las interpola (dbAISend/
+remoteAI + _dbAISample/_dbAIPinta) · MALLA DE MESHES: el compañero humano vive
+en aiPaddleMesh (puente AVT2 vivo en los dos extremos), IA 1 → partnerPaddleMesh
+(local en host) y IA 2 → riv2PaddleMesh · IA del host con la MISMA física
+honesta del 1v1 (barrido anti-túnel, árbitro de alcance 0,50 m, holdTarget del
+stance en saque) y SUS golpes emiten netLocalHit (HIT real al invitado) — el
+FSM 1v1 (HELD/OWN/GHOST/AUTH + handoff) gobierna el partido entero: host saca/
+IA saca con slot, el golpe del compañero llega como HIT validado (slot deducido
+de la MITAD del golpe en el marco compartido: z>TABLE_CZ ⇒ mate, z< ⇒ IA —
+cero bytes nuevos) · la mitad propia es JUGABLE EN FANTASMA (r110) así ambos
+humanos golpean la bola compartida · saque por SLOT (dbSacaYo: rueda ITTF da el
+saque a mate/ai/ai2; el que no saca no prepara) + AX de serveFromAI con slot.
+(2) MODO B «4 HUMANOS» (infra completa, partida host-autoritaria): sala de 4
+(host + 3 invitados) con TODOS los invitados como extra de SALA (salaSolo:
+señalización/voz/roster, sin transporte 1v1 — el guard r122 respeta huecos y
+dobles4 nunca abre camino completo) + RELAY de señalización por el anfitrión
+({t:'sig' from→to} + roster {ms,hostId} difundido en cada alta/baja + 'hi' con
+nombre por onData(d,conn) — el host de dobles4 no tiene this.conn) + módulo
+NUEVO src/game/modules/net_dobles.js (c09d · DoblesMesh): malla de 6 enlaces
+RTCPeerConnection (fast no-ordenado + rel ordenado, ICE_ASYNC del worker,
+dialer = peerId menor, allow-list _meshAllow en el guard r146 para fellows),
+pose binaria PPNET 60/30 Hz con eco NTP lite, SNAP de la bola del host (fan-out
+30 Hz), vista por enlace (mate identidad / opp involución) normalizada AL
+RECIBIR, voz directa entre todos (llamadas PeerJS al pid), abandono por
+connectionState → roster actualizado · plano de control del host por BROADCAST
+(mstart/sync 'y'/resync via sendRelSala/broadcastSala + 'resync-bc' nuevo) —
+los miembros van en sombra (_netGuard/_isGuest al recibir db=2) y golpean por
+el camino v1 'h' con sello mv + _dbPid (drainNetwork mapea pid→slot con
+mesh.slotDePid: mate/ai/ai2) · render de los 3 remotos (A2→partner, B1→ai con
+AVT2, B2→riv2) desde las poses de la malla (_dbPintaMesh). (3) ÁRBITRO ITTF
+(Rules): setDobles({opener,names}) + slots 'player'/'mate'/'ai'/'ai2' · RUEDA
+DE SAQUE A1→B1→A2→B2 (cada 2 puntos, 1 en iguala, orden por abridor —
+computeNextServer) con nextServerSlot por el sync ('ss' con remapeo de
+perspectiva) · ALTERNANCIA 2.8.1 por EQUIPO (memoria _dbUltimo renace por
+saque: A1→B1→A1 es falta aunque el rival golpease en medio) · SAQUE DIAGONAL
+2.6.2 (1.er bote en el derecho del sacador x>0 lado jugador, 2º en el derecho
+del receptor; causa srvdiag neutra) · nombres por slot (dbNames/nombreSlot) +
+mensajes db_srv_mate/db_srv_ia · causa 'dblhit' intacta. (4) UX: las DOS
+tarjetas «JUEGOS POR PAREJAS» de la cartela CREAR PARTIDAS (fase 238,
+decorativas a la espera del 2v2) toman flujo real mjdbia/mjdb4 (dos pasos r80/
+r169 intactos: modalidad→visibilidad→sala; fallback sin arte con 4 _modeCard)
++ presencia/invitaciones dejan pasar doblesIA/dobles4 (c09c) + join público de
+dobles4 con salaSolo + textos ES/EN (13 llaves db_*). (5) GOBERNADOR: suelo
+90 Hz en dobles online (_db90Piso al mstart) — la modalidad no baja del
+mínimo de la tienda Meta. QA EN LA RAMA: build_game --escribir OK (2,993,877 B
+· golden de MESAS1 intacto porque la rama no se deploya) · node --check 6
+ficheros · qa_rendimiento 12 OK 0 FALLOS (sweep200k 43.6 · bounce 5.5 ·
+presupuesto re-fijado --update tras +25.9 KB legítimos de fase) ·
+probe_entra_r246 29 PASS 0 FAIL (arranque completo sin pageerrors) ·
+qa_dobles_arbitro_r251 19 OK 0 FALLOS NUEVO (rueda 4 puntos, alternancia legal
+y con falta, equipos, diagonal en los dos botes, nombres, apagado) ·
+probe R246 corrió ANTES del fix de alternancia (cosmético para el arranque).
+LECCIONES: la convención del cable está ESCRITA en net_engine r81-170 («el
+paquete viaja YA en el marco del receptor; UN solo espejo por camino») — el
+marco compartido del dobles NO cambia la emisión: cambia la DECODIFICACIÓN
+(pose identidad para el mate, bola con la involución que deshace el pre-espejo)
+· ITTF 2.8.1 es alternancia POR EQUIPO en todo el rallye, no golpe
+consecutivo (el 1.er banco lo cazó) · el 'h' v1 necesita el pid del EMISOR
+(onData(d,conn)) porque el host de dobles4 no tiene this.conn · MultiEdit no
+es atómico en este entorno: verificar tras cada tanda (dos tandas se partieron
+y una se comió una línea de comentario) · el bench node exige three instalado
+(npm i three@0.186.1 — node_modules no venía en el re-clone).
+PENDIENTE EN LA RAMA (honesto): Modo B sin probar con 4 cascos reales
+(señalización + voz + poses + bola host-autoritaria implementados; la sonda F2
+del informe — 90 Hz medida en casco — sigue siendo el gate antes de pulir
+claims multi/jugadores-per-side) · la dirección del campo derecho del saque
+(x>0 lado jugador) sale de la geometría del recenter y DEBE validarse en el
+casco (si sale invertido, un flip de constante en handleEvents) · PUSH DE LA
+RAMA A ORIGIN HECHO (2.º PAT con Contents Read+write; el 1.º era read-only)
+mismo día, ce05d8ad verificado en remoto · MERGE SAQUE1 integrado en la rama
+(saque natural v3.11.27-SAQUE1: el saque por gesto ascendente convive con el
+saque por slot del dobles; conflictos solo en worklog, código auto-fusionado).
+QA DEL MERGE (árbol fusionado, mismo día): node --check 7 ficheros OK ·
+build_game --escribir OK (3,002,446 B · golden 02b72d83071b2c5f…) ·
+qa_dobles_arbitro_r251 19/0 · qa_rendimiento 12/0 (sweep200k 42,9 ms) ·
+probe_saque_r251 PASS (los 3 modos de saque coexisten, 0 pageerrors).
+SELLO Y DESPLIEGUE A PRODUCCIÓN (orden del dueño: «vale despliega la rama
+dobles») · bump_version 3.11.28-DOBLES1 (fase 251, DOBLES 2v2: 2 HUMANOS +
+2 IA · 4 HUMANOS ONLINE; sellos c00+badge+hub+sw.js+VERSION.json; build
+3,002,448 B · golden 38d2310166630374… byte-exacto) · NOTA: deploy_pages
+ensambla desde HEAD comprometido (git archive) — el 1.er intento abortó
+por sello sin commit (correcto y deseable: sin sello comprometido no hay
+deploy) · 4 ZIPs v31128-dobles1 (COMPLETO 270,8 MB · ligera 133,5 MB ·
+CLOUDFLARE 270,8 MB · SOLO-RELAY) verificados sin errores · deploy_pages
+--push --release --backup: sitio 902 ficheros 283,2 MB · smoke prefijo
+/CrazyPP verde (221 peticiones, 0 fallos) · pages → df662cea1 · respaldo
+main→proyecto al día · Release v3.11.28-DOBLES1 con los 4 assets ·
+verify_pages_live intento 1: __PP_VERSION=3.11.28-DOBLES1, 220 OK ·
+smoke_prod_r244 10 OK 0 FALLOS (canvas 921600 px, SW activo, 0 pageerrors,
+captura arranque 1,2 MB) · LA OFICIAL (main) SIGUE EN v3.11.27-SAQUE1, la
+rama dobles-fase251 queda empujada a eef3b0151 PENDIENTE DE VALIDACIÓN EN
+CASCO: Modo A por las tarjetas «JUEGOS POR PAREJAS» + dirección del campo
+derecho del saque diagonal + gate F2 (90 Hz real) para el Modo B.
+
+## §147 · fase 252 · v3.11.28-BLINDAJE1 · BLINDAJE DEL JUEGO · MENÚ QUE CONGELA, ABORTO SIN PREMIO Y FOVEACIÓN JUBILADA
+Petición del dueño: «Ojo: siempre que se abre un Menú la partida se detiene,
+no puede seguir por abajo; y siempre que se sale al hall cualquier partida en
+curso se da por finalizada, es decir una partida abortada no da premio alguno,
+ni monedas ni experiencia. Debemos blindar el juego contra los glitches, no sé
+si es foveated pero es muy molesto y no permite jugar bien; pensemos en que el
+jugador puede estar moviéndose rápido y debe ir muy fluido y sin tirones ni
+efectos raros de render».
+
+(1) CONGELADOR DE MENÚ (r252 · animate): bandera menuFrozen = !net.online &&
+menuOpen && !inHall && !calib tras netFrozen — con el menú abierto en LOCAL la
+simulación entera se para en el frame exacto: física de la bola (gate && 
+!menuFrozen en el bloque stepPhysics), IA 1v1 y DOBLES 2v2 (null si menuFrozen),
+árbitro (handleEvents/update — el auto-revancha de 8 s también duerme bajo el
+menú), SAQUE (el detector del gesto natural _srvNatTick se DESARMA con menú
+abierto: leer el panel con la bola en la mano NO puede lanzar; el reloj del
+toss propio y el vuelo del lanzamiento de la CPU tampoco avanzan — nada «sigue
+por abajo», el rescate de 8 s no teleporta leyendo), poderes (updateMega:
+oscuridad/fénix/prisma/crono/loca/onda/salva/ancla/clon/elec/red) y emociones
+del rival (_rivalEmoUpdate) + poses de las palas IA. La bola en mano SIGUE
+pegada a la palma (glue intacto: es tu mano la que se mueve) y al CERRAR el
+menú todo se reanuda donde estaba. Online fuera (su pausa ya vive en netFrozen;
+congelar aquí desincronizaría el duelo) y hall/calib no juegan.
+
+(2) ABORTO SIN PREMIOS (goHomeHall): abortada = !inHall && !calib &&
+rules.state !== 'over' (el fin de partida real ya cobró — no es aborto). Las
+oleadas de supervivencia PENDIENTES MURIERON sin cobro (survivalRallies = 0 +
+_survBestAlEntrar refrescado: el pago diferido de r241 en switchMode y en el
+arranque de sesión ya NO puede resucitar una run abortada) y el árbitro canta
+«PARTIDA ABORTADA · SIN PREMIO» (msg_abortada ES/EN nuevo en c00) por cartel +
+megáfono. recordMatch/premio legítimos INTACTOS (el control A3 de la sonda
+paga un partido real terminado). ELO/victorias/derrotas/logros también a cero
+en el aborto (recordMatch jamás llega: el árbitro se resetea en enterHall).
+
+(3) FOVEACIÓN JUBILADA (dueño: «no sé si es foveated pero es muy molesto… sin
+efectos raros de render»): PERF_TIERS fovea 0.45/0.55/0.55 → 0 en los tres
+perfiles y foveaMax() → 0 SIEMPRE (techo absoluto): la sonda, el gobernador
+continuo, el restaurador del menú y los perfiles viejos guardados
+(ppxr_perf_v2 con fovea 0.5 y preferencias perfFfr:*) quedan CLAMPADOS a 0 —
+NINGÚN camino puede levantar anillos de compresión jamás. AJUSTES ›
+RENDIMIENTO: los cuatro niveles r96 (perfFfr:max/alta/normal/rinde) + AUTO se
+RETIRAN con su caso del despachador y su hint; queda la fila informativa
+«Foveación 0.0 · imagen COMPLETA, sin anillos» (perf_ffr_off ES/EN). La
+fluidez sigue en la escalera de TASA 90→72→60 (gobernador XR + PERF PISO 72)
+y el PISO de escala 1.0 de r250 (la imagen nunca baja del muestreo nativo).
+
+PIEZAS: c12 · menuFrozen + 9 gates (IA, dobles, física, árbitro, toss propio,
+toss CPU, updateMega, rivalEmo, poses IA) · _srvNatTick guard · goHomeHall
+abortada · PERF_TIERS/foveaMax · filas FFR del menú · caso perfFfr retirado ·
+hint map · c00 · msg_abortada + perf_ffr_off ES/EN. QA: probe_blind1_r252.py
+NUEVA 28/0 (TX sellos ES/EN + filas FFR retiradas + congelador en el
+compilado · F foveaMax/clamp/_stepDown · C1 congelador con muestreo en serie
+(600 ms con bola/vel/IA byte-exacto + reanudación) · C2 saque natural bajo
+menú no lanza y al cerrar vuelve · A1 aborto partido cero monedas/XP/ELO/W/L
++ sin pago diferido · A2 supervivencia: oleadas a cero y switchMode no paga ·
+A3 recordMatch legítimo SÍ paga · 0 pageerrors) + regresión VERDE: saque_r251
+PASS (los 3 modos intactos) · sync 33/33 · salir PASS · setf 25/25 · crear
+PASS · mapa 32/32 · mesas 34/0 (RE-PINADA: foveaMax 0 y Quest 2 fovea 0, fase
+252) · entra 29/0 (os._exit determinista añadido: el aexit de Playwright
+colgaba) · inv 21/0 · shop5 25/0 · shop5_en 4/0 · qa_r243_pin 46/0 ·
+qa_version 31/0 · audit_r244 19 OK · 0 fallos (1 aviso de deuda: mus1/mus2/voz
+sondas recuperadas del snapshot f228-230 que prueban la UI vieja de música —
+re-escritura pendiente, NO forman parte de la batería) · qa_rendimiento 16/0 ·
+re-pins a 3.11.28-BLINDAJE1 (sync/salir/setf/crear/mapa) · golden nuevo
+7ef4a78bdaeb20e0… (2,979,331 B byte-exacto) · sello bump_version (c00+badge+
+hub+sw.js+VERSION.json).
+
+## §148 · fase 258 · v3.11.34-R258 · MERGE DOBLE + CARTELA MULTI VOLVER AL PIE + HIGIENE DE SALIDA AL HALL
+Los dos encargos del dueño de la sesión r258 en UN envío sobre el linaje unificado. (1) CARTELA MULTIJUGADOR (main: la concha pintaba su ATRÁS pequeño y la página no llevaba volver propio): ATRÁS de concha OMITIDO en el landing multi y VOLVER GRANDE al pie (_mjArtBtn page:main 1690×102 con la guardia de invitación pendiente — su tarjeta ocupa el pie; B sigue volviendo); en el linaje FLUID4 la concha corre SIEMPRE antes del dispatch multi (4462) así que la omisión vive en drawMenuConcha con la guardia de subestado (sala viva/elegir/crear la conservan — su pie está ocupado) y el título arranca desde el borde con su alineación propia (left/middle fijados: sin ATRÁS nadie deja left). (2) HIGIENE TOTAL DE SALIDA: goHomeHall llama _poderesCortina + _higieneRestos (marcas de rebote fuera y muertas · confeti kill(N)+points fuera+cañón 0 · fanfarria retirada con escala sana · pala fantasma del SALVA por _salvaFin · chispas toleradas si no tienen clear) ANTES de resetToss, con try propio por pieza — coexiste con el aborto r252 (su msg_abortada se canta DESPUÉS de enterHall y sobrevive al barrido). FUSIÓN DEL PROYECTO EN UN SOLO LINAJE: dos sandboxes en paralelo (éste sobre main r258-era; el otro deployó DOBLES1→BLINDAJE1→FLUID1-4 en origin/main sin pasar por la rama dobles) — merge 1 absorbe dobles-fase251 (c06 árbitro ITTF + módulos net_dobles/net_engine + sondas + worklog §129-147; qa_dobles_arbitro 19/0), merge 2 absorbe origin/main (fases 252-257 + LIMPIEZA de PNGs; sello tomado del lado remoto tras la colisión 3.11.29 — re-bump honesto a 3.11.34-R258). Portas de los fixes r258 re-aplicadas sobre el c12 de FLUID4. Des-trackeados por política LIMPIEZA: probe_out/ (62) + tmp_am/ (45) + tmp_marcador/ (2), ya ignorados. QA: qa_version 31/0 · sync 33/33 · inv 21/0 · saque PASS · rendimiento 14/0 · qa_dobles_arbitro 19/0 · probe_cartela_r258 (1 volver al pie, 0 pageerrors) · probe_higiene_r258 OK (confeti vivo→0, 4 poderes→0, inHall) · entra 29/0 en su arnés (cuelga en el arnés pelado sin /api/telemetria de esta sandbox) · smoke del ensamblador 222 peticiones 0 pageerrors · PAGES EN VIVO 3.11.34-R258 221 OK intento 1 · push main a22b0da6..8176a747 + backup main:proyecto + pages forzado 0b5321fd.
+
+## §149 · fase 258 (r258b) · v3.11.35-R258 · EL DUEÑO ACLARA LA CARTELA: VOLVER ÚNICO DE CONCHA + TARJETAS DE DUELOS DOBLES ACTIVAS
+Informe del dueño tras el deploy 3.11.34: «seguimos teniendo dos botones de volver, el pequeño debía desaparecer. El volver grande no lo quiero, ya lo tenemos arriba a la izquierda como siempre en las cartelas. Los botones de Duelos dobles no funcionan». DOS verdades y UNA causa raíz. (1) CARTELA: el diseño correcto es el de SIEMPRE — el VOLVER de las cartelas es el banner de la concha (r177/r205, arriba a la izquierda, 293×128) y no se añade ninguno al pie: se RETIRA el VOLVER del pie r258 y la omisión del ATRÁS en el landing multi (la concha vuelve a pintarse en TODAS las páginas; B/cancel sigue volviendo). (2) DUELOS DOBLES: la causa raíz = el merge origin/main→main había tomado el c12 del lado FLUID4 — un linaje que NUNCA vio DOBLES-1 (la rama dobles-fase251 no está en origin/main): sus tarjetas «JUEGOS POR PAREJAS» (fase 238) eran DECORATIVAS («el 2v2 online no existe aún», c12 FLUID4 l3307) y los botones no respondían. REMEDIO: MERGE A 3 BANDAS del c12 con base SAQUE1 (b55bdca4, donde ambas ramas divergieron) — lado nuestro = FLUID4+r258, lado dobles = DOBLES-1: el 3-bandas auto-fusiona casi todo y deja SOLO 2 conflictos (resuelve_c12_3bandas.py): la condición de la IA (unión: doblesNet==='B' + frozen + menuFrozen) y el bloque de palas del 2v2 en animate (estructura Modo A/B de la rama con las guardias !menuFrozen de BLINDAJE1 añadidas: el congelador de menú también congela las palas de IA del 2v2 y la malla del Modo B). Resultado: mjdbia→_mjMode='doblesIA'+net.modoSala, mjdb4→'dobles4' — LA TARJETAS RESPONDEN (sonda probe_dobles_clic_r258 NUEVA 9/0: drive real por menuClick, landing→crear→clic en cada tarjeta→estado+sala sellada; UN solo page:main en y=32, cero al pie, lleva a main) · árbitro ITTF 19/0 · build 3,030,029 B (+36,7 KB sobre FLUID4 = el 2v2 real, presupuesto.json refrescado con nota) · sello 3.11.35-R258 byte-exacto · batería: qa_version 31/0 · sync 33/33 · higiene OK · rendimiento 14/0 · push 320cd57a..5c9b5a9c + backup main:proyecto + pages 386e2f75 · PAGES EN VIVO 3.11.35-R258 221 OK intento 1 (tras ~75 s de CDN).

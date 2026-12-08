@@ -34,7 +34,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 SAL = RAIZ / 'scripts' / 'probe_out'
 SAL.mkdir(exist_ok=True)
 PUERTO = 3026
-VER = '3.11.34-R258'
+VER = '3.11.35-R258'
 FAKE = RAIZ / 'scripts' / 'xr_fake_session.js'
 
 

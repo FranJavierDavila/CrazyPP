@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.34-R258, fase 258 · R258 · CARTELA MULTI VOLVER AL PIE + HIGIENE DE SALIDA AL HALL (sobre BLINDAJE1..FLUID4); sello actualizado
-# por bump_version.py desde 3.11.33-FLUID4)
-032bed720371a3b1c3c052d8c17f755b161573cd12130e1ab3698afbaaca0b47
+# SHA256 del game.html que produjo esta división (3.11.35-R258, fase 258 · R258b · TARJETAS DUELOS DOBLES ACTIVAS (3-bandas c12) + VOLVER ÚNICO DE CONCHA (encargo del dueño); sello actualizado
+# por bump_version.py desde 3.11.34-R258)
+c19dfb345ffc345d5167ecd9e8b33d9991f333ff0af1ba6a75e1aac4cfe0b11b

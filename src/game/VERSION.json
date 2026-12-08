@@ -1,10 +1,10 @@
 {
-  "version": "3.11.34-R258",
+  "version": "3.11.35-R258",
   "fase": 258,
-  "faseNombre": "R258 · CARTELA MULTI VOLVER AL PIE + HIGIENE DE SALIDA AL HALL (sobre BLINDAJE1..FLUID4)",
+  "faseNombre": "R258b · TARJETAS DUELOS DOBLES ACTIVAS (3-bandas c12) + VOLVER ÚNICO DE CONCHA (encargo del dueño)",
   "sdk": "1.6.0",
   "fecha": "2026-12-08",
-  "hub": "v31134-r258",
+  "hub": "v31135-r258",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 3011458,
-  "golden": "032bed720371a3b1c3c052d8c17f755b161573cd12130e1ab3698afbaaca0b47"
+  "tamano": 3030029,
+  "golden": "c19dfb345ffc345d5167ecd9e8b33d9991f333ff0af1ba6a75e1aac4cfe0b11b"
 }

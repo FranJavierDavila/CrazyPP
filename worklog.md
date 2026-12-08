@@ -15116,3 +15116,91 @@ intencionales — módulo heatmap + gate + textos) · sello fase 221 (golden
   qa_rendimiento 16/0 · sondas vivas re-pinadas a 3.11.25-SHOP5 · sello
   bump_version (c00 + badge + hub + sw.js CACHE + VERSION.json) ·
   golden nuevo d656c56328f2f80d… (2,966,661 B · byte-exacto).
+
+## §144 · fase 250 · v3.11.26-MESAS1 · MESAS EN LA TIENDA · CHIPS EN USO · NITIDEZ · TELEMETRÍA SANA
+
+**Fecha**: 2026-12-08 (00:02 UTC reset de cuota D1 verificado en producción).
+**Origen**: mensaje del dueño con 7 encargos (Ajustes limpia, conmutador no
+visible en producción —f249 nunca desplegada—, resaltar lo equipado, nitidez
+sin glitches, telemetría días sin datos + token Cloudflare).
+
+1. **AJUSTES › SALA Y ESCENA LIMPIO** (dueño: «la apariencia de la Mesa debe
+   desaparecer de ahí y colocarse en el apartado de Mesas de la tienda. Lo
+   mismo retirar de Ajustes el apartado de la Bola»): la fila Bola y su
+   página `optsSalaBola` se jubilan ENTERAS (fila + case `salabola` + concha
+   c02 + hint + sinPlaca); la página `salamesa` conserva lo FÍSICO — barra de
+   ALTURA (raíl −/+ arrastrable) + RETOS DE LA SEMANA — y pierde el grid de
+   aspectos, el monedero y el modal r85 (cauce de compra ya vivo en la
+   tienda). El despachador `mesa_skin`/`bola_skin` se jubila; el equipado
+   vive en `tiendac` (nuevo: mesa entra por `_aspectoLibre` y EQUIPA EN VIVO
+   con `pp_mesaskin`/`_mesaTinte` + regla r95 del campeón intacta).
+2. **TIENDA › MESAS NUEVA** (el botón del arte deja de decir «próximamente»):
+   `TIENDA.montadas` gana `mesa:'mesa'`; `_tiendaItems('mesa')` con el MISMO
+   lenguaje de estados (actual/comprado/libre/precio/candado por
+   `_aspectoLibre`+`_comprado`); miniatura PROCEDIMENTAL `_mesaMiniDibuja`
+   (cenital con top/edge del catálogo, líneas ITTF, red, sombra — cero
+   bytes nuevos); la compra cae al cauce r85 f238 que ya soportaba mesa.
+3. **CHIP «EN USO»** (dueño: «resaltar de una forma más evidente aquello que
+   estamos usando en nuestro perfil»): `_chipEnUso` píldora oro estática
+   (sin pulso: nada que maree) en el MISMO lenguaje en tres superficies —
+   Mi perfil (tile del avatar/marco equipado, sustituye al texto plano), los
+   medallones de la TIENDA (estado `actual` — AHORA TAMBIÉN existe para
+   avatar/marco/bola/mesa en `_tiendaItems`, antes solo los halls) y las
+   cartelas de halls que ya lo tenían. Verificado por MUESTREO DE PÍXELES
+   (oro #ffd257 en la posición del chip: 1037 px tienda · 1040 px perfil).
+4. **NITIDEZ SIN GLITCHES** (dueño: «es preciso disponer de nitidez, evitar
+   glitches... siempre una configuración nítida, muy fluida»): el piso de
+   ESCALA sube 0.8/0.75 → **1.0** en la escalera de la auto-calibración y el
+   gobernador (la imagen NUNCA baja del muestreo nativo; los perfiles
+   guardados viejos se clampan al nacer); el TECHO de foveación baja
+   0.65 → **0.55** (los anillos de compresión leían como glitches al girar
+   la cabeza) y Quest 2 arranca a 0.55; la fluidez sigue garantizada por la
+   escalera de TASA 90→72→60 (intocada).
+5. **TELEMETRÍA — CAUSA RAÍZ ENCONTRADA**: el worker desplegado respondía
+   «error code: 1101» INTERMITENTE y el panel llevaba DÍAS sin datos. Dos
+   causas reales: (a) la CUOTA D1 del free tier (5M lecturas/día) se agotaba
+   cada día pronto — el resumen lanza ~15 agregados que BARREN la tabla y el
+   panel la refresca cada 60 s (50k filas/refresco) — y a partir de ahí TODO
+   muere hasta la medianoche UTC; (b) `init()`/`socialInit()` corrían batches
+   CONCURRENTES en isolates fríos (el flag no protegía la carrera) y D1
+   rechazaba la 2.ª. ARREGLOS en `scripts/worker-tele/worker.js` (desplegado
+   en producción por `deploy_worker.py` con **MANTENER_CLAVE=1** — la clave
+   del dueño PRESERVADA por keep_bindings, ni leída ni escrita): promesa
+   memoizada (reintenta si falla) · CINTURÓN global `fetch→_fetch` que
+   degrada a JSON {ok:false} 503 (NUNCA más HTML 1101 sin CORS) · el
+   latido/salud sirven el ÚLTIMO total conocido si la cuota está agotada ·
+   TTL del total 60→300 s · **CACHÉ DEL RESUMEN en D1** (fila `cfg`,
+   TTL 120 s: 1 lectura por refresco frente a ~50k filas) con `?nocache=1`
+   para QA · índice `idx_pres_t` en presencia (purga/TTL sin barrido) · el
+   despliegue además SUBE el worker desplegado a la ronda r185→actual (le
+   faltaba la fase 225 del marco). Panel `public/telemetria.html`: `pedir()`
+   reintenta 2× con espera creciente (403 NO reintenta), `salud()` re-intenta
+   y el aviso distingue «clave rechazada» de «receptor ocupado».
+   VERIFICADO EN PRODUCCIÓN tras el reset de medianoche UTC: 8/8 latidos
+   200 {ok:true, total:5308} · salud con ultimoRec fresco (107 s) · salas
+   vivo · rank 403 sin clave · 0 × 1101 · cron de purga 04:37 UTC activo.
+   DIAGNÓSTICO POR API: descarga del script desplegado (diff vs repo),
+   settings/bindings (CLAVE+DB+TURN_API_TOKEN intactos), consulta directa
+   D1 (5290→5308 filas; el juego NUNCA dejó de enviar — el LED del panel era
+   lo que moría). /api/ice reporta `turn:false error:turn_upstream` (el
+   mint efímero de TURN falla aguas arriba — queda anotado, STUN sigue).
+6. QA: **probe_mesas_r250 34/0** (NUEVA: estructura del compilado + tienda
+   mesa viva ES/EN por RELOAD sin segundo SwiftShader · equipa verde ·
+   candado honesto sin monedas · píxeles del chip en tienda y perfil ·
+   Sala sin Bola · Mesa con altura+retos y SIN grid · 0 pageerrors) +
+   regresión VERDE: sync 33/33 · salir PASS · setf 25/25 · mapa 32/32 ·
+   crear PASS · entra 29/0 · inv 21/0 · shop5 25/0 · qa_version 31/0 ·
+   audit_r244 20 OK 0 avisos · r241_perfiles 28/0 · r118 29/0 ·
+   rendimiento 16/0 · r243_pin 46/0 · sondas vivas re-pinadas a
+   3.11.26-MESAS1 · sello bump_version (c00 + badge + hub + sw.js CACHE +
+   VERSION.json + golden 00d638a6bb148990… 2,967,447 B byte-exacto).
+   ARNÉS LOCAL DEL WORKER: test_local 107 OK/7 fallos PREVIOS (A3, rigidez
+   del fixture, idéntico sin cambios) — 26 llamadas al resumen migradas a
+   ?nocache=1 para la nueva caché.
+LECCIONES: la cuota D1 free tier (lecturas) ES el techo real de la
+telemetría — midir el consumo con la API (rows_read) y cachear en `cfg`
+antes de tocar UI · `keep_bindings:["secret_text"]` preserva secrets NO
+re-declarados en el PUT (MANTENER_CLAVE=1 re-deploy sin conocer la clave) ·
+el arte perezoso de la tienda exige DOBLE pasada en las sondas (abrir →
+esperar .ok → re-dibujar) · un solo Chromium por proceso (r246) incluso
+para el cambio de idioma: reload con pp_lang en vez de 2.ª página.

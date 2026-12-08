@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.25-SHOP5</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.26-MESAS1</span>
     </div>
   </main>
 
@@ -1977,7 +1977,10 @@ const I18N_STRINGS = {
     cat_salaroom: 'SALA',
     cat_salamesa: 'MESA',
     sub_sala_sub: 'Temas de la estancia y passthrough · se ven EN VIVO',
-    sub_mesa_sub: 'Altura y aspecto de la mesa · se ve EN VIVO',
+    // r250 · MESAS1 · el ASPECTO vive en TIENDA › MESAS (dueño): aquí
+    // queda la altura física y los retos que alimentan los candados
+    sub_mesa_sub: 'Altura de juego y retos de la semana · se ve EN VIVO',
+    tienda_t_mesa: 'MESAS',
     sala_preview: 'Sala de partidos · los cambios se aplican en vivo',
     mesa_alto_lbl: 'Altura de la mesa',
     mesa_alto_cm: '{v} cm',
@@ -3365,7 +3368,8 @@ const I18N_STRINGS = {
     cat_salaroom: 'ROOM',
     cat_salamesa: 'TABLE',
     sub_sala_sub: 'Room themes and passthrough · LIVE preview',
-    sub_mesa_sub: 'Table height and look · LIVE preview',
+    sub_mesa_sub: 'Play height and weekly challenges · LIVE preview',
+    tienda_t_mesa: 'TABLES',
     sala_preview: 'Game room · changes apply live',
     mesa_alto_lbl: 'Table height',
     mesa_alto_cm: '{v} cm',
@@ -4736,7 +4740,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.25-SHOP5';
+  const VERSION = '3.11.26-MESAS1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -7164,7 +7168,8 @@ const CONFIG_SECCIONES = {
     opts: ['C', 'R'],
     optsJuego: ['C'], optsSala: ['C'], optsSonido: ['C'], optsVisual: ['C'],
     optsRendi: ['C'], optsPala: ['C'],
-    optsSalaRoom: ['C'], optsSalaMesa: ['C'], optsSalaBola: ['C'],
+    optsSalaRoom: ['C'], optsSalaMesa: ['C'],
+    // r250 · MESAS1 · optsSalaBola retirado del arco (su página se jubila)
     optsSalaHall: ['C'],
     salirask: ['C'], hallask: ['C'], tutask: ['C'],
     // v3.7.5-FIN1 · PANTALLA DE FIN DE PARTIDA: el diseño (arte 1024² con
@@ -7217,8 +7222,8 @@ const CONFIG_SECCIONES = {
       volver: 'page:optsSala' },
     optsSalaMesa: { tituloKey: 'cat_salamesa', icono: 'mesa',
       volver: 'page:optsSala' },
-    optsSalaBola: { tituloKey: 'cat_salabola', icono: 'mesa',
-      volver: 'page:optsSala' },
+    // r250 · MESAS1 · optsSalaBola fuera de la concha: la BOLA se gestiona
+    // en TIENDA › BOLAS (dueño) — sin fila, sin página, sin volver huérfano
     optsSalaHall: { tituloKey: 'cat_salahall', icono: 'sala',
       volver: 'page:optsSala' },
     salirask: { tituloKey: 'salirask_title', icono: 'salir', volver: 'page:main' },
@@ -22335,7 +22340,8 @@ class PingPongGame {
         'eco', 'perfiles',   // r241 · ECONOMÍA y PERFILES pintan nativo (sin placa legada)
         'pin',   // r243 · PIN1 · el pad numérico también pinta nativo
         'optsJuego', 'optsSala', 'optsSalaRoom', 'optsSalaMesa',
-        'optsSalaBola', 'optsSalaHall', 'optsSonido', 'optsVisual',
+        // r250 · MESAS1 · 'optsSalaBola' fuera del listado con su página
+        'optsSalaHall', 'optsSonido', 'optsVisual',
         // r157 · 'optsPerfil' fuera: la categoría PERFIL Y DATOS se mudó a
         // MI PERFIL › EDITAR › DATOS
         'optsRendi', 'optsPala',
@@ -24901,7 +24907,10 @@ class PingPongGame {
     ],
     // cartelas de recurso YA MONTADAS en la fase 238 — el resto de
     // botones existe (el arte los hornea) y avisa «próximamente» honesto
-    montadas: { avat: 'avatar', marco: 'marco', bola: 'bola',
+    // r250 · MESAS1 · la MESA entra montada (dueño: «la apariencia de la
+    // Mesa debe desaparecer de Ajustes y colocarse en el apartado de Mesas
+    // de la tienda») — el botón tienda:mesa del arte deja de avisar.
+    montadas: { avat: 'avatar', marco: 'marco', bola: 'bola', mesa: 'mesa',
                 hall: 'hall', poder: 'poder' },
   };
 
@@ -25404,6 +25413,73 @@ class PingPongGame {
     }
   }
 
+  /** r250 · MESAS1 · chip «EN USO» (ES/EN): píldora oro con halo suave —
+   *  el MISMO lenguaje en Mi perfil (avatares/marcos), en los medallones de
+   *  la tienda y en las cartelas de halls (dueño: «resaltar de una forma
+   *  más evidente aquello que estamos usando en nuestro perfil, para
+   *  identificarlo claramente»). Estático (sin pulso: nada que maree). */
+  _chipEnUso(c, cx, cy) {
+    const eU = T('own_enuso');
+    c.save();
+    c.font = '900 20px Outfit, system-ui, sans-serif';
+    const wU = c.measureText(eU).width + 40;
+    c.shadowColor = 'rgba(245,200,66,0.45)';
+    c.shadowBlur = 12;
+    this._vestRR(c, cx - wU / 2, cy - 17, wU, 34, 17);
+    c.fillStyle = 'rgba(245,200,66,0.22)';
+    c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = '#ffd257';
+    c.lineWidth = 2.5;
+    this._vestRR(c, cx - wU / 2, cy - 17, wU, 34, 17);
+    c.stroke();
+    c.fillStyle = '#ffdf7e';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(eU, cx, cy + 1);
+    c.restore();
+  }
+
+  /** r250 · MESAS1 · miniatura PROCEDIMENTAL de un aspecto de MESA (la
+   *  nueva sección MESAS de la tienda): tablero en vista cenital con los
+   *  colores del catálogo (top/edge de MESA_ASPECTOS), líneas blancas
+   *  reglamentarias, red central y sombra de apoyo — cero bytes nuevos. */
+  _mesaMiniDibuja(c, cx, cy, r, def) {
+    const top = '#' + ((def.top || 0x17539e) >>> 0).toString(16).padStart(6, '0');
+    const edge = '#' + ((def.edge || 0x0e3a73) >>> 0).toString(16).padStart(6, '0');
+    const wT = r * 1.66, hT = r * 1.04, rr0 = r * 0.10;
+    c.save();
+    // sombra de apoyo (desplazada abajo-derecha, nunca tapa el tablero)
+    this._vestRR(c, cx - wT / 2 + 7, cy - hT / 2 + 9, wT, hT, rr0);
+    c.fillStyle = 'rgba(4,9,20,0.42)';
+    c.fill();
+    // tablero
+    this._vestRR(c, cx - wT / 2, cy - hT / 2, wT, hT, rr0);
+    c.fillStyle = top;
+    c.fill();
+    c.strokeStyle = edge;
+    c.lineWidth = Math.max(4, r * 0.07);
+    c.stroke();
+    // líneas reglamentarias (borde interior + eje largo)
+    c.strokeStyle = 'rgba(255,255,255,0.5)';
+    c.lineWidth = Math.max(1.5, r * 0.022);
+    this._vestRR(c, cx - wT / 2 + r * 0.10, cy - hT / 2 + r * 0.10,
+      wT - r * 0.20, hT - r * 0.20, rr0 * 0.7);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(cx - wT / 2 + r * 0.10, cy);
+    c.lineTo(cx + wT / 2 - r * 0.10, cy);
+    c.stroke();
+    // RED central (banda blanca + postes) — perpendicular al lado largo
+    const nW = Math.max(4, r * 0.05);
+    c.fillStyle = 'rgba(244,247,255,0.95)';
+    c.fillRect(cx - nW / 2, cy - hT / 2 + r * 0.09, nW, hT - r * 0.18);
+    c.fillStyle = 'rgba(12,18,30,0.55)';
+    c.fillRect(cx - nW * 0.9, cy - hT / 2 + r * 0.02, nW * 1.8, r * 0.09);
+    c.fillRect(cx - nW * 0.9, cy + hT / 2 - r * 0.11, nW * 1.8, r * 0.09);
+    c.restore();
+  }
+
   /** TIENDA1 · items de una cartela de recurso (catálogo COMPLETO — el
    *  montaje Mi perfil: se presentan TODOS los recursos del tipo y se
    *  incide en su estado). estado: comprado (pp_compras) · libre (de
@@ -25414,11 +25490,17 @@ class PingPongGame {
     const out = [];
     if (tipo === 'avatar' || tipo === 'marco') {
       const src = tipo === 'avatar' ? AVATARES : MARCOS;
+      const pfIt = this._perfil || {};
       for (const it of src) {
         const libre = this._perfilLibre(tipo, it);
         const comprado = this._comprado(tipo, it.id);
+        // r250 · MESAS1 · el EQUIPADO se marca 'actual' (anillo oro + chip
+        // EN USO en el pintor — dueño: «resaltar de una forma más
+        // evidente aquello que estamos usando en nuestro perfil»)
+        const actual = (tipo === 'avatar' ? pfIt.avatar : pfIt.marco) === it.id;
         out.push({ def: it, nombre: this._tiendaNombre(tipo, it),
-          estado: libre ? (comprado ? 'comprado' : 'libre')
+          estado: actual ? 'actual'
+            : libre ? (comprado ? 'comprado' : 'libre')
             : (it.coste != null && (it.coste | 0) <= mon
               ? 'precio' : 'candado'),
           precio: it.coste != null ? (it.coste | 0) : null });
@@ -25428,7 +25510,23 @@ class PingPongGame {
         const libre = this._aspectoLibre('bola', it);
         const comprado = this._comprado('bola', it.id);
         out.push({ def: it, nombre: this._tiendaNombre('bola', it),
-          estado: libre ? (comprado ? 'comprado' : 'libre')
+          estado: this.bolaSkin === it.id ? 'actual'
+            : libre ? (comprado ? 'comprado' : 'libre')
+            : (it.coste != null && (it.coste | 0) <= mon
+              ? 'precio' : 'candado'),
+          precio: it.coste != null ? (it.coste | 0) : null });
+      }
+    } else if (tipo === 'mesa') {
+      // r250 · MESAS1 · la sección MESAS de la tienda (dueño): catálogo
+      // COMPLETO con el MISMO lenguaje de estados — actual (mesaSkin),
+      // comprado, libre (hito), precio y candado. La compra/equipado cae
+      // al cauce r85 ya abierto para mesa desde la f238.
+      for (const it of MESA_ASPECTOS) {
+        const libre = this._aspectoLibre('mesa', it);
+        const comprado = this._comprado('mesa', it.id);
+        out.push({ def: it, nombre: this._tiendaNombre('mesa', it),
+          estado: this.mesaSkin === it.id ? 'actual'
+            : libre ? (comprado ? 'comprado' : 'libre')
             : (it.coste != null && (it.coste | 0) <= mon
               ? 'precio' : 'candado'),
           precio: it.coste != null ? (it.coste | 0) : null });
@@ -25908,6 +26006,10 @@ class PingPongGame {
         this._marcoDibuja(c, ccx, ccy, rBust, it.def.id);
       } else if (tipo === 'bola') {
         this._bolaMiniDibuja(c, ccx, ccy, 100, it.def);
+      } else if (tipo === 'mesa') {
+        // r250 · MESAS1 · miniatura PROCEDIMENTAL de la mesa (vista cenital
+        // con los colores top/edge del aspecto) — cero arte nuevo.
+        this._mesaMiniDibuja(c, ccx, ccy, 104, it.def);
       } else {
         const imP = this._poderIconoImg(it.def.id);
         if (imP && imP.complete && imP.naturalWidth) {
@@ -25972,11 +26074,16 @@ class PingPongGame {
         this._tiendaMoneda(c, ccx - wP2 / 2 - 17, pyC - 9, 14);
         c.fillStyle = pep;
         c.fillText(String(it.precio), ccx - wP2 / 2, pyC);
+      } else if (it.estado === 'actual') {
+        // r250 · MESAS1 · el EQUIPADO se identifica CLARO en toda la
+        // tienda (dueño: «resaltar de una forma más evidente aquello que
+        // estamos usando en nuestro perfil, para identificarlo claramente»):
+        // chip EN USO — el mismo lenguaje de las cartelas de halls.
+        this._chipEnUso(c, ccx, pyC - 8);
       } else {
-        c.fillStyle = it.estado === 'actual' ? '#ffd257' : '#8ce99a';
+        c.fillStyle = '#8ce99a';
         c.font = '700 24px Outfit, system-ui, sans-serif';
-        c.fillText(it.estado === 'actual' ? T('hall_actual')
-          : (it.estado === 'comprado' ? T('own_comprado') : '✓'), ccx, pyC);
+        c.fillText(it.estado === 'comprado' ? T('own_comprado') : '✓', ccx, pyC);
       }
       c.textAlign = 'left';
     });
@@ -27687,9 +27794,10 @@ class PingPongGame {
           { id: 'page:optsSalaMesa', icono: 'mesa',
             grad: ['#2f9e44', '#1e7c33'], et: T('cat_salamesa'),
             sk: T('sub_mesa_sub') },
-          { id: 'page:optsSalaBola', icono: 'mesa',
-            grad: ['#e8b45a', '#b3841f'], et: T('cat_salabola'),
-            sk: T('sub_bola_sub') },
+          // r250 · MESAS1 · la BOLA sale de Ajustes (dueño: «Lo mismo
+          // retirar de Ajustes el apartado de la Bola que ya lo tenemos en
+          // la tienda») — las skins viven en TIENDA › BOLAS desde la f238;
+          // la fila y su página optsSalaBola se jubilan aquí.
           { tipo: 'lectura',
             et: T('mesa_no_champ') + ' · ' + T('mesa_lock_hint'),
             col: '#93a1b0', f: 18 },
@@ -27719,31 +27827,12 @@ class PingPongGame {
       }
       case 'salamesa': {
         // r96/r98 · MESA: altura con LECTURA viva (se agarra en 3D) y
-        // −/+ a banda completa; aspectos en grid 3 col; retos como filas.
-        // r85 · TIENDA CRAZY: modal de compra de aspecto con monedas
-        if (this._tiendaCompra && this._tiendaCompra.tipo === 'mesa') {
-          const skT = MESA_ASPECTOS.find((x) => x.id === this._tiendaCompra.id);
-          if (skT && skT.coste) {
-            const monT = ((this.stats && this.stats.data.monedas) || 0) | 0;
-            const faltaT = Math.max(0, skT.coste - monT);
-            items.push(
-              { tipo: 'titulo', et: T('shop_t'), col: '#ffd257' },
-              { tipo: 'lectura', et: T('shop_ask', { v: T(skT.nameKey), n: skT.coste }),
-                f: 24, col: '#e9edf2' },
-              { tipo: 'lectura', col: faltaT ? '#ffa94d' : '#8ce99a', f: 19,
-                et: T('mon_bal', { n: monT }) +
-                  (faltaT ? ' · ' + T('shop_falta', { n: faltaT }) : '') },
-              { tipo: 'lectura', et: T('mon_hint'), col: '#93a1b0', f: 17 },
-              { tipo: 'filaN', wFr: [0.5, 0.5], cells: [
-                { id: 'shop:si', et: T('shop_buy', { n: skT.coste }), act: true,
-                  grad: ['#f0873f', '#d05c1f'] },
-                { id: 'shop:no', et: T('shop_cancel') },
-              ] },
-            );
-            break;
-          }
-          this._tiendaCompra = null;
-        }
+        // −/+ a banda completa + retos como filas.
+        // r250 · MESAS1 · la APARIENCIA sale de Ajustes (dueño: «la
+        // apariencia de la Mesa debe desaparecer de ahí y colocarse en el
+        // apartado de Mesas de la tienda») — el grid y su modal r85 viven
+        // en TIENDA › MESAS; aquí queda lo FÍSICO (altura) y los retos que
+        // alimentan los candados.
         const ocup = this.mesaOcupada();
         const y0m = this.mesaAltoY;
         const cm = Math.round(y0m * 100);
@@ -27775,26 +27864,11 @@ class PingPongGame {
             { id: 'mesa_altomen', et: '−' },
             { id: 'mesa_altomas', et: '+' },
           ] },
-          { tipo: 'titulo', et: T('mesa_aspecto_lbl'), col: '#98a6b4' },
-          { tipo: 'lectura', col: '#ffd257', f: 20,
-            et: T('mon_bal', { n: ((this.stats && this.stats.data.monedas) || 0) | 0 }) +
-              ' · ' + T('mon_hint') },
-          { tipo: 'grid', cols: 3, fs: 20,
-            celdas: MESA_ASPECTOS.map((s) => ({
-              id: 'mesa_skin:' + s.id, et: T(s.nameKey),
-              act: this.mesaSkin === s.id,
-              check: this.mesaSkin === s.id,
-              lock: !this._aspectoLibre('mesa', s),   // r85 · hito superado O comprado
-              precio: s.coste || 0,
-              // r180 · marca «COMPRADO» en el poseído que no está activo
-              comprado: s.coste > 0 && this._aspectoLibre('mesa', s) &&
-                this.mesaSkin !== s.id,
-            })) },
         );
-        if (MESA_ASPECTOS.some((s) => !this._aspectoLibre('mesa', s))) {
-          items.push({ tipo: 'lectura', et: T('shop_hint'),
-            col: '#93a1b0', f: 17 });
-        }
+        // r250 · MESAS1 · fuera el título del aspecto, el monedero, el grid
+        // de aspectos y su hint: TIENDA › MESAS es su casa (el grid y el
+        // modal de compra r85 ya existían ahí para bola/poder — la mesa se
+        // suma a la misma cartela).
         // r97 · RETOS DE LA SEMANA: lo que ALIMENTA los candados de arriba
         const act97 = this._retosActivos();
         const st97 = this._retosEstado();
@@ -27815,57 +27889,10 @@ class PingPongGame {
           col: '#a9b8cc', f: 17 });
         break;
       }
-      case 'salabola': {
-        // r21 · BOLA: 16 skins (clásicas + locura + planetas), candados
-        // r85 · TIENDA CRAZY: modal de compra de aspecto con monedas
-        if (this._tiendaCompra && this._tiendaCompra.tipo === 'bola') {
-          const skT = BOLA_ASPECTOS.find((x) => x.id === this._tiendaCompra.id);
-          if (skT && skT.coste) {
-            const monT = ((this.stats && this.stats.data.monedas) || 0) | 0;
-            const faltaT = Math.max(0, skT.coste - monT);
-            items.push(
-              { tipo: 'titulo', et: T('shop_t'), col: '#ffd257' },
-              { tipo: 'lectura', et: T('shop_ask', { v: T(skT.nameKey), n: skT.coste }),
-                f: 24, col: '#e9edf2' },
-              { tipo: 'lectura', col: faltaT ? '#ffa94d' : '#8ce99a', f: 19,
-                et: T('mon_bal', { n: monT }) +
-                  (faltaT ? ' · ' + T('shop_falta', { n: faltaT }) : '') },
-              { tipo: 'lectura', et: T('mon_hint'), col: '#93a1b0', f: 17 },
-              { tipo: 'filaN', wFr: [0.5, 0.5], cells: [
-                { id: 'shop:si', et: T('shop_buy', { n: skT.coste }), act: true,
-                  grad: ['#f0873f', '#d05c1f'] },
-                { id: 'shop:no', et: T('shop_cancel') },
-              ] },
-            );
-            break;
-          }
-          this._tiendaCompra = null;
-        }
-        items.push(
-          { tipo: 'titulo', et: T('bola_aspecto_lbl'), col: '#98a6b4' },
-          { tipo: 'lectura', col: '#ffd257', f: 20,
-            et: T('mon_bal', { n: ((this.stats && this.stats.data.monedas) || 0) | 0 }) +
-              ' · ' + T('mon_hint') },
-          { tipo: 'grid', cols: 3, fs: 20,
-            celdas: BOLA_ASPECTOS.map((s) => ({
-              id: 'bola_skin:' + s.id, et: T(s.nameKey),
-              act: this.bolaSkin === s.id,
-              check: this.bolaSkin === s.id,
-              lock: !this._aspectoLibre('bola', s),
-              precio: s.coste || 0,
-              // r180 · marca «COMPRADO» en el poseído que no está activo
-              comprado: s.coste > 0 && this._aspectoLibre('bola', s) &&
-                this.bolaSkin !== s.id,
-            })) },
-        );
-        if (BOLA_ASPECTOS.some((s) => !this._aspectoLibre('bola', s))) {
-          items.push({ tipo: 'lectura', et: T('shop_hint'),
-            col: '#93a1b0', f: 17 });
-        }
-        items.push({ tipo: 'lectura', et: T('bola_cosmetica'),
-          col: '#8ce99a', f: 18 });
-        break;
-      }
+      // r250 · MESAS1 · LA PÁGINA 'salabola' SE JUBILA ENTERA (dueño: «Lo
+      // mismo retirar de Ajustes el apartado de la Bola que ya lo tenemos
+      // en la tienda»): las 16 skins con sus candados, precios, el modal
+      // r85 y la nota cosmética viven en TIENDA › BOLAS desde la f238.
       case 'salahall': {
         /* r23 · HALL: entrar a la estancia de las insignias. Local: la
          * TUYA. Online como invitado: EL DEL ANFITRIÓN. En pleno rally no
@@ -29109,7 +29136,7 @@ class PingPongGame {
       'page:optsRendi': 'hint_cat_rendi',
       'page:optsPala': 'hint_cat_pala',
       'page:optsSalaRoom': 'hint_sala_sala', 'page:optsSalaMesa': 'hint_sala_mesa',
-      'page:optsSalaBola': 'hint_sala_bola',
+      // r250 · MESAS1 · la hint de la Bola se jubila con su fila
       'page:optsSalaHall': 'hint_sala_hall', 'hall_entrar': 'hint_hall_entrar',
       'hall_var:anfitrion': 'hint_hall_var_a', 'hall_var:cabana': 'hint_hall_var_c',
       'hall_var:neon': 'hint_hall_var_neon',   // r26b · 3 halls nuevos
@@ -29461,13 +29488,39 @@ class PingPongGame {
           const esPoder = tipoC === 'poder';
           const yaTiene = esPoder
             ? this.poderesDesbloqueados().indexOf(idC) >= 0
-            : (tipoC === 'bola' ? this._aspectoLibre('bola', defC)
+            : ((tipoC === 'bola' || tipoC === 'mesa')
+              ? this._aspectoLibre(tipoC, defC)   // r250 · mesa entra aquí
               : this._perfilLibre(tipoC, defC));
           const costeC = this._tiendaCoste(tipoC, defC);
           const monC = ((this.stats && this.stats.data.monedas) || 0) | 0;
           if (yaTiene) {
-            this.rules.message = esPoder ? T('tienda_ya_poder') : T('tienda_ya');
-            this.audio.playOsc(720, 720, 0.06, 'sine', 0.10, 0);
+            // r250 · MESAS1 · MESA/BOLA se EQUIPAN desde la tienda: desde
+            // que sus grids salieron de Ajustes, el medallón de la tienda es
+            // SU superficie de equipado (avatar/marco siguen equipándose en
+            // Mi perfil — ahí viven sus fichas). El ya-activo avisa honesto.
+            const activoMB = tipoC === 'mesa' ? this.mesaSkin === idC
+              : tipoC === 'bola' ? this.bolaSkin === idC : null;
+            if (activoMB === false) {
+              if (tipoC === 'mesa' && this.mesaOcupada()) {
+                // la regla r95 sobrevive: en campeonato no se viste la mesa
+                this.rules.message = T('mesa_no_champ');
+                this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
+              } else {
+                if (tipoC === 'mesa') {
+                  try { localStorage.setItem('pp_mesaskin', idC); } catch { /* */ }
+                  this._mesaTinte(defC);   // r96: la altura NO se toca
+                  this.rules.message = T('msg_mesa_skin', { v: T(defC.nameKey) });
+                } else {
+                  try { localStorage.setItem('pp_bolaskin', idC); } catch { /* */ }
+                  this._bolaTinte(defC);   // aplica en vivo (champ → oficial)
+                  this.rules.message = T('msg_bola_skin', { v: T(defC.nameKey) });
+                }
+                this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+              }
+            } else {
+              this.rules.message = esPoder ? T('tienda_ya_poder') : T('tienda_ya');
+              this.audio.playOsc(720, 720, 0.06, 'sine', 0.10, 0);
+            }
           } else if (costeC != null && costeC <= monC) {
             this._tiendaCompra = { tipo: tipoC, id: idC };
             this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
@@ -30861,81 +30914,11 @@ class PingPongGame {
         this.drawMenu();
         break;
       }
-      case 'mesa_skin': {
-        // r95 · ASPECTO DE LA MESA: 3 por defecto + 2 liberables con
-        // recompensas (10 victorias / racha de 5 — datos del Hall).
-        if (this.mesaOcupada()) {
-          this.rules.message = T('mesa_no_champ');
-          this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-          this.drawMenu();
-          break;
-        }
-        const skin = MESA_ASPECTOS.find((s) => s.id === arg);
-        if (skin) {
-          if (!this._aspectoLibre('mesa', skin)) {
-            // r85 · ECONOMÍA: bloqueado — con precio abre la TIENDA (compra
-            // con monedas); sin precio repite el texto del hito.
-            // r180 · SIN MONEDAS SUFICIENTES NO ABRE LA TIENDA (dueño: «no
-            // debe dejarnos seleccionarlo») — sólo el mensaje de cuántas
-            // faltan; el candado grande sobre la celda lo anticipa.
-            if (skin.coste) {
-              const mon180 = ((this.stats && this.stats.data.monedas) || 0) | 0;
-              if ((skin.coste | 0) > mon180) {
-                this.rules.message = T('shop_falta', {
-                  n: Math.max(1, (skin.coste | 0) - mon180) });
-                this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-              } else {
-                this._tiendaCompra = { tipo: 'mesa', id: skin.id };
-                this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
-              }
-            } else {
-              this.rules.message = this._mesaLockTxt(skin.lock) || T('mesa_lock_hint');
-              this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-            }
-          } else {
-            try { localStorage.setItem('pp_mesaskin', skin.id); } catch { /* */ }
-            this._mesaTinte(skin);   // r96: la altura NO se toca, sólo el tinte
-            this.rules.message = T('msg_mesa_skin', { v: T(skin.nameKey) });
-            this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
-          }
-        }
-        this.drawMenu();
-        break;
-      }
-      case 'bola_skin': {
-        // r21 · SKIN DE LA BOLA: 16 aspectos, candados como las mesas
-        // (10 victorias o 6★ / racha de 5 o 3★) y regla del dueño: en
-        // campeonato la bola cae a la oficial aunque el ajuste se guarde.
-        const skB = BOLA_ASPECTOS.find((s) => s.id === arg);
-        if (skB) {
-          if (!this._aspectoLibre('bola', skB)) {
-            // r85 · ECONOMÍA: bloqueado — con precio abre la TIENDA (compra
-            // con monedas); sin precio repite el texto del hito.
-            // r180 · SIN MONEDAS SUFICIENTES NO ABRE LA TIENDA (dueño).
-            if (skB.coste) {
-              const mon180 = ((this.stats && this.stats.data.monedas) || 0) | 0;
-              if ((skB.coste | 0) > mon180) {
-                this.rules.message = T('shop_falta', {
-                  n: Math.max(1, (skB.coste | 0) - mon180) });
-                this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-              } else {
-                this._tiendaCompra = { tipo: 'bola', id: skB.id };
-                this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
-              }
-            } else {
-              this.rules.message = this._mesaLockTxt(skB.lock) || T('mesa_lock_hint');
-              this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-            }
-          } else {
-            try { localStorage.setItem('pp_bolaskin', skB.id); } catch { /* */ }
-            this._bolaTinte(skB);   // aplica en vivo (champ → oficial)
-            this.rules.message = T('msg_bola_skin', { v: T(skB.nameKey) });
-            this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
-          }
-        }
-        this.drawMenu();
-        break;
-      }
+      // r250 · MESAS1 · LOS CASOS 'mesa_skin'/'bola_skin' SE JUBILAN: sus
+      // grids vivían en las páginas salamesa/salabola de Ajustes, retiradas
+      // por el dueño («la apariencia de la Mesa … en la tienda · lo mismo
+      // con la Bola»). El equipado/compra ahora corre por el cauce 'tiendac'
+      // (arriba) y 'shop' (abajo) — MISMO resultado, una sola superficie.
       case 'shop': {
         // r85 · TIENDA CRAZY — compra del aspecto pendiente (_tiendaCompra).
         // El despacho vive en el PREFIJO ('shop' + arg si/no): la lección
@@ -32638,10 +32621,16 @@ class PingPongGame {
         // r249 · SHOP5 · AIRE entre los tres textos (nombre +232 · estado
         // +262 — Δ 30 px medidos; antes +228/+246 se ROZABAN):
         c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 232);
-        c.fillStyle = libre ? '#8ce99a' : (sinMon ? '#ffa94d' : '#f5c842');
-        c.font = '600 19px Outfit, system-ui, sans-serif';
-        c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
-          : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 262);
+        if (libre && act) {
+          // r250 · MESAS1 · chip EN USO — la identificación clara del
+          // equipado que pide el dueño (misma píldora que en la tienda).
+          this._chipEnUso(c, ccx, cy + 256);
+        } else {
+          c.fillStyle = libre ? '#8ce99a' : (sinMon ? '#ffa94d' : '#f5c842');
+          c.font = '600 19px Outfit, system-ui, sans-serif';
+          c.fillText(libre ? '✓'
+            : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 262);
+        }
       });
       // r178 · el GUARDAR ya no flota sobre las fichas: el y baja a la
       // primera fila LIBRE bajo las 3 visibles (barra de acción fija)
@@ -49402,7 +49391,10 @@ const PERF_FFR_MODOS = {
  * de fábrica. */
 const PERF_TIERS = {
   quest3: { label: 'Quest 3', scale: 1.25, fovea: 0.45, rate: 90 },
-  quest2: { label: 'Quest 2', scale: 1.05, fovea: 0.65, rate: 72 },
+  // r250 · MESAS1 · nitidez (dueño: «es preciso disponer de nitidez...
+  // debemos tener siempre una configuración nítida, muy fluida y sin
+  // glitches»): la Quest 2 arranca con menos compresión periférica.
+  quest2: { label: 'Quest 2', scale: 1.05, fovea: 0.55, rate: 72 },
   gen: { label: 'VR', scale: 1.20, fovea: 0.55, rate: 72 },
 };
 /* =====================================================================
@@ -49462,7 +49454,9 @@ class PerfManager {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(PERF_LS) || 'null'); } catch (e) { d = null; }
     if (d && d.tier === this.tier && typeof d.scale === 'number') {
-      this.scale = d.scale;
+      // r250 · MESAS1 · la nitidez tiene PISO: un perfil guardado por la
+      // auto-calibración vieja (escala 0,8) no puede volver a nacer borroso
+      this.scale = Math.max(1.0, d.scale);
       this.fovea = typeof d.fovea === 'number' ? d.fovea : PERF_TIERS[this.tier].fovea;
       // r76 · perfil guardado bajo el piso 72 → se recupera al piso (la
       // barra del dueño manda; el gobernador regala imagen, no tasa)
@@ -49478,14 +49472,16 @@ class PerfManager {
     // r96 · el tope del dueño se respeta SIEMPRE al nacer
     this.fovea = Math.min(this.fovea, this.foveaMax());
   }
-  /** r96 · techo de fovea: el tope del dueño (FFR) o el techo honesto 0,65
-   *  (antes el gobernador llegaba a 0,8 — anillos de compresión visibles
-   *  en plena vista, la «deformación» que reportó el dueño). */
+  /** r96 · techo de fovea: el tope del dueño (FFR) o el techo honesto
+   *  0,55 (r250 · MESAS1: era 0,65 — dueño: «evitar glitches... siempre
+   *  una configuración nítida»; la foveación alta leía como anillos que
+   *  se movían al girar la cabeza. La fluidez la garantiza la escalera de
+   *  TASA 90→72→60, no la compresión periférica). */
   foveaMax() {
     if (this.ffr !== 'def' && PERF_FFR_MODOS[this.ffr] != null) {
       return PERF_FFR_MODOS[this.ffr];
     }
-    return 0.65;
+    return 0.55;
   }
   /** r96 · ajusta el tope de nitidez EN VIVO ('max'|'alta'|'normal'|'rinde'|'def'). */
   setFfr(mode) {
@@ -49588,12 +49584,13 @@ class PerfManager {
     if (p.round === 0) this.fovea = Math.min(this.foveaMax(), this.fovea + 0.10);
     else if (p.round === 1) {
       // 90 → 72: más presupuesto de GPU por frame SIN bajar del piso; en
-      // cascos que ya van a 72 regala ESCALA
+      // cascos que ya van a 72 regala ESCALA (r250 · piso 1,0: nunca
+      // POR DEBAJO del muestreo nativo — dueño: «siempre nítida»)
       if (this.rate > PERF_PISO + 0.5) this.rate = PERF_PISO;
-      else this.scale = Math.max(0.8, this.scale - 0.15);
+      else this.scale = Math.max(1.0, this.scale - 0.15);
     }
     else {
-      this.scale = Math.max(0.8, this.scale - 0.15);   // próxima sesión
+      this.scale = Math.max(1.0, this.scale - 0.15);   // próxima sesión
       this.fovea = Math.min(this.foveaMax(), this.fovea + 0.05);
     }
     this.applyLive();
@@ -49689,8 +49686,8 @@ class PerfManager {
   }
 
   /** bajo un escalón — r76 · el piso 72 manda: tasa 90→72 primero, luego
-   *  fovea, luego escala (tope 0,8) y SOLO con la imagen al mínimo la
-   *  emergencia 60 */
+   *  fovea, luego escala (r250 · MESAS1 · tope 1,0 — la imagen nunca baja
+   *  del muestreo nativo) y SOLO con la imagen al mínimo la emergencia 60 */
   _stepDown(bajaTasa) {
     // r96 · techo del FFR también en el gobernador continuo
     // r84 · F180 · con el MENÚ ABIERTO la imagen NO se degrada (el dueño
@@ -49702,14 +49699,14 @@ class PerfManager {
       this.rate = PERF_PISO;
     } else if (!menuViendo && this.fovea < this.foveaMax() - 0.005) {
       this.fovea = Math.min(this.foveaMax(), this.fovea + 0.08);
-    } else if (!menuViendo && this.scale > 0.805) {
-      this.scale = Math.max(0.8, this.scale - 0.10);   // ya para la próxima
+    } else if (!menuViendo && this.scale > 1.005) {
+      this.scale = Math.max(1.0, this.scale - 0.10);   // ya para la próxima
     } else if (this.rate > PERF_PISO + 0.5) {
       this.rate = PERF_PISO;         // entró con 90 y la imagen ya al mínimo
     } else if (this.rate > 62) {
       this.rate = 60;                // EMERGENCIA honesta (imagen al mínimo)
-    } else if (!menuViendo) {
-      this.scale = Math.max(0.75, this.scale - 0.05);  // colchón final
+    } else if (!menuViendo && this.scale > 1.005) {
+      this.scale = Math.max(1.0, this.scale - 0.05);   // colchón final (r250: piso 1,0)
     }
     this._coolDown = 15; this._upStreak = 0;
     this.applyLive(); this.save();

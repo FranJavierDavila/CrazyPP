@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.25-SHOP5, fase 249 · SHOP5; sello actualizado
-# por bump_version.py desde 3.11.24-TIENDA4)
-d656c56328f2f80dacac9f46632d6c6cd3c5e96afcb92cb9a18a81c42cc8e5b6
+# SHA256 del game.html que produjo esta división (3.11.26-MESAS1, fase 250 · MESAS EN LA TIENDA · CHIPS EN USO · NITIDEZ · TELEMETRIA SANA; sello actualizado
+# por bump_version.py desde 3.11.25-SHOP5)
+00d638a6bb148990375a36d3be2f66f6bae2e73026da189c1d68827f753aed94

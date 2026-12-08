@@ -109,12 +109,36 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_ev_sid ON eventos(sid)`,
 ];
 
-/** Inicialización perezosa del esquema (una vez por isolate). */
-let listo = false;
-async function init(env) {
-  if (listo) return;
-  await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
-  listo = true;
+/** Inicialización perezosa del esquema (una vez por isolate).
+ *  r250 · LA PROMESA, NO EL FLAG: el flag `listo` dejaba pasar DOS (o más)
+ *  init() CONCURRENTES en un isolate frío — las dos corrían env.DB.batch a
+ *  la vez y D1 rechazaba la segunda («cannot start a transaction within a
+ *  transaction») → el worker moría SIN CATCH → «error code: 1101» HTML
+ *  INTERMITENTE (el panel de telemetría disparaba latido+salud+resumen+rank
+ *  EN PARALELO: la primera ola de cada isolate frío moría y el dueño veía
+ *  el panel sin datos). Ahora la promesa se MEMOIZA: todos los llamantes
+ *  esperan EL MISMO batch; si el batch falla, la promesa se suelta para que
+ *  la siguiente petición reintente. */
+let pCfg = null;
+function cfgInit(env) {
+  // r250 · la tabla cfg la creaba SOLO socialInit (el resumen nunca la
+  // tocaba) — ahora la caché del resumen vive AQUÍ: arranque perezoso propio.
+  if (!pCfg) {
+    pCfg = env.DB
+      .prepare("CREATE TABLE IF NOT EXISTS cfg (k TEXT PRIMARY KEY, v TEXT)")
+      .run()
+      .catch((e) => { pCfg = null; throw e; });
+  }
+  return pCfg;
+}
+
+let pInit = null;
+function init(env) {
+  if (!pInit) {
+    pInit = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)))
+      .catch((e) => { pInit = null; throw e; });
+  }
+  return pInit;
 }
 
 /* r111-b · CUPO D1 (7500→1101): el free tier de D1 limita las LECTURAS por
@@ -130,12 +154,24 @@ async function init(env) {
  * El POST de eventos y el resumen con clave quedan INTACTOS (contrato
  * del juego sin cambios). */
 let cacheTotal = { n: 0, ultimo: null, expira: 0 };
-const TOTAL_TTL = 60_000;
+const TOTAL_TTL = 300_000;   // r250 · 60→300 s: 5 veces menos COUNT por día
 async function totalEventos(env) {
   if (Date.now() < cacheTotal.expira) return cacheTotal;
-  const fila = await env.DB.prepare(
-    "SELECT COUNT(*) n, MAX(rec) ultimo FROM eventos"
-  ).first();
+  let fila = null;
+  try {
+    fila = await env.DB.prepare(
+      "SELECT COUNT(*) n, MAX(rec) ultimo FROM eventos"
+    ).first();
+  } catch (eQ) {
+    // r250 · CUOTA D1 AGOTADA: se sirve el ÚLTIMO valor conocido (aunque
+    // sea rancio) — el LED del panel sigue vivo, el latido responde 200 y
+    // la cuenta se reconcilia al reset diario (medianoche UTC).
+    if (cacheTotal.expira) {
+      cacheTotal.expira = Date.now() + TOTAL_TTL;
+      return cacheTotal;
+    }
+    throw eQ;
+  }
   cacheTotal = {
     n: fila ? fila.n : 0,
     ultimo: fila ? fila.ultimo : null,
@@ -440,19 +476,26 @@ const SOCIAL_SCHEMA = [
      t INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_inv_para ON invitas(para)`,
   `CREATE INDEX IF NOT EXISTS idx_inv_t ON invitas(t)`,
+  // r250 · CUOTA D1: con índice, la purga y el recuento con TTL dejan de
+  // barrer la tabla de presencia entera (1 de cada 20 peticiones lo hacía)
+  `CREATE INDEX IF NOT EXISTS idx_pres_t ON presencia(t)`,
   // ronda 19: pequeño almacén de configuración (turn_key_id)
   `CREATE TABLE IF NOT EXISTS cfg (
      k TEXT PRIMARY KEY,
      v TEXT)`,
 ];
-let socialListo = false;
+let pSocial = null;
 async function socialInit(env) {
-  if (socialListo) return;
-  await env.DB.batch(SOCIAL_SCHEMA.map((s) => env.DB.prepare(s)));
-  // r74 · FASE 169 · MODALIDAD + VISIBILIDAD de las salas (listado público
-  // del Multijugador) y MODALIDAD de las invitaciones. ALTER idempotente:
-  // si la columna ya existe el error se ignora — nunca se borra nada.
-  for (const ALTER of [
+  if (!pSocial) {
+    // r250 · la misma promesa-memoización que init(): un isolate frío con
+    // varias peticiones sociales concurrentes ya no corre dos batch+ALTER
+    // en paralelo (la 2.ª moría → 1101).
+    pSocial = (async () => {
+      await env.DB.batch(SOCIAL_SCHEMA.map((s) => env.DB.prepare(s)));
+      // r74 · FASE 169 · MODALIDAD + VISIBILIDAD de las salas (listado público
+      // del Multijugador) y MODALIDAD de las invitaciones. ALTER idempotente:
+      // si la columna ya existe el error se ignora — nunca se borra nada.
+      for (const ALTER of [
     "ALTER TABLE presencia ADD COLUMN mj TEXT",
     "ALTER TABLE presencia ADD COLUMN vis TEXT",
     "ALTER TABLE invitas ADD COLUMN mj TEXT",
@@ -470,10 +513,12 @@ async function socialInit(env) {
     // pinta a cada conectado con SU marco (los latidos viejos sin el
     // campo siguen mostrando el default bronce, todo OPCIONAL).
     "ALTER TABLE presencia ADD COLUMN mc TEXT",
-  ]) {
-    try { await env.DB.prepare(ALTER).run(); } catch (e) { /* ya existe */ }
+      ]) {
+        try { await env.DB.prepare(ALTER).run(); } catch (e) { /* ya existe */ }
+      }
+    })().catch((e) => { pSocial = null; throw e; });   // r250 · reintenta la siguiente
   }
-  socialListo = true;
+  return pSocial;
 }
 
 const PRESENCIA_TTL = 90 * 1000;      // latidos vivos: 90 s
@@ -755,7 +800,26 @@ async function social(request, env, url, metodo) {
 }
 
 export default {
-  async fetch(request, env) {
+  /** r250 · CINTURÓN GLOBAL: NINGÚN camino del worker puede volver a
+   *  soltar una excepción sin catch — Cloudflare respondería «error code:
+   *  1101» HTML SIN CORS y el panel del dueño moría en el json(). Todo el
+   *  cuerpo vive en _fetch(); aquí se captura TODO y se degrada a JSON
+   *  {ok:false} 503 (el cliente reintenta; el LED del panel se enciende). */
+  async fetch(request, env, ctx) {
+    try {
+      return await this._fetch(request, env, ctx);
+    } catch (eTop) {
+      try {
+        // r250 · diagnóstico honesto: la clase del error (sin stack, sin PII)
+        return json({ ok: false, error: "degradado", ts: Date.now(),
+          msg: String((eTop && eTop.message) || eTop).slice(0, 220) }, 503);
+      } catch (eJ) {
+        return new Response(JSON.stringify({ ok: false, error: "degradado" }),
+          { status: 503, headers: { "content-type": "application/json; charset=utf-8" } });
+      }
+    }
+  },
+  async _fetch(request, env) {
     const url = new URL(request.url);
     const metodo = request.method;
 
@@ -906,7 +970,9 @@ export default {
           );
         } catch (errDB) {
           // r141 · un fallo de DB responde 400 JSON, no 500 HTML sin CORS
-          return json({ ok: false, error: "db" }, 400);
+          // r250 · el MENSAJE del error viaja (sin PII: es un error de D1)
+          return json({ ok: false, error: "db",
+            msg: String((errDB && errDB.message) || errDB).slice(0, 220) }, 400);
         }
       }
       // Contrato de producción vigente: 204 sin cuerpo (el juego no lee la respuesta)
@@ -1156,6 +1222,29 @@ export default {
       }
 
       // GET ?resumen=1 → agregados (misma forma que el receptor local)
+      // r250 · CACHÉ DEL RESUMEN EN D1 (fila cfg, TTL 120 s): el resumen
+      // lanza ~15 consultas que BARREN la tabla y el panel la refresca cada
+      // 60 s — la cuota de lecturas del free tier (5M filas/día) moría en
+      // horas y TODO el receptor caía hasta la medianoche UTC (el dueño:
+      // «hace días que no veo ninguna información»). Sin filtros ?dias/?sid
+      // el resumen se sirve de la caché: 1 lectura por refresco.
+      // ?nocache=1 (QA/dueño): salta la caché por lectura y por escritura.
+      const sinCache = url.searchParams.get("nocache") !== null;
+      if (!fil && !arg.length && !sinCache) {
+        try {
+          await cfgInit(env);
+          const filaC = await env.DB
+            .prepare("SELECT v FROM cfg WHERE k='res_cache'")
+            .first();
+          if (filaC && filaC.v) {
+            const cR = JSON.parse(filaC.v);
+            if (cR && cR._ct && cR._r && cR._r.ok &&
+                Date.now() - cR._ct < 120000) {
+              return json(cR._r);
+            }
+          }
+        } catch (eC) { /* sin caché: se recalcula (nunca rompe) */ }
+      }
       const total = (
         await env.DB.prepare("SELECT COUNT(*) n FROM eventos" + fil).bind(...arg).first()
       ).n;
@@ -1544,7 +1633,7 @@ export default {
           .all()
       ).results.map((r) => [r.logro, r.n]);
 
-      return json({
+      const RES = {
         ok: true,
         ts: Date.now(),
         total,
@@ -1577,7 +1666,22 @@ export default {
         logrosTop,
         alarmas,
         almacen: "d1:crazypp-tele",
-      });
+      };
+      // r250 · guarda el resumen en la caché cfg (best-effort: sin caché el
+      // resumen se recalcula siempre, como hasta hoy; ?nocache=1 tampoco escribe)
+      if (!sinCache) {
+        try {
+          await cfgInit(env);
+          await env.DB
+            .prepare(
+              "INSERT INTO cfg (k, v) VALUES ('res_cache', ?) " +
+                "ON CONFLICT(k) DO UPDATE SET v=excluded.v"
+            )
+            .bind(JSON.stringify({ _ct: Date.now(), _r: RES }))
+            .run();
+        } catch (eC2) { /* best-effort */ }
+      }
+      return json(RES);
     }
 
     // ----------------------------------------------------------- DELETE

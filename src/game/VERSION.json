@@ -1,10 +1,10 @@
 {
-  "version": "3.11.25-SHOP5",
-  "fase": 249,
-  "faseNombre": "SHOP5",
+  "version": "3.11.26-MESAS1",
+  "fase": 250,
+  "faseNombre": "MESAS EN LA TIENDA · CHIPS EN USO · NITIDEZ · TELEMETRIA SANA",
   "sdk": "1.6.0",
   "fecha": "2026-12-07",
-  "hub": "v31125-shop5",
+  "hub": "v31126-mesas1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2966661,
-  "golden": "d656c56328f2f80dacac9f46632d6c6cd3c5e96afcb92cb9a18a81c42cc8e5b6"
+  "tamano": 2967447,
+  "golden": "00d638a6bb148990375a36d3be2f66f6bae2e73026da189c1d68827f753aed94"
 }

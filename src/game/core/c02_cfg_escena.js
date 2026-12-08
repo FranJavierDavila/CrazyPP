@@ -1441,7 +1441,8 @@ export const CONFIG_SECCIONES = {
     opts: ['C', 'R'],
     optsJuego: ['C'], optsSala: ['C'], optsSonido: ['C'], optsVisual: ['C'],
     optsRendi: ['C'], optsPala: ['C'],
-    optsSalaRoom: ['C'], optsSalaMesa: ['C'], optsSalaBola: ['C'],
+    optsSalaRoom: ['C'], optsSalaMesa: ['C'],
+    // r250 · MESAS1 · optsSalaBola retirado del arco (su página se jubila)
     optsSalaHall: ['C'],
     salirask: ['C'], hallask: ['C'], tutask: ['C'],
     // v3.7.5-FIN1 · PANTALLA DE FIN DE PARTIDA: el diseño (arte 1024² con
@@ -1494,8 +1495,8 @@ export const CONFIG_SECCIONES = {
       volver: 'page:optsSala' },
     optsSalaMesa: { tituloKey: 'cat_salamesa', icono: 'mesa',
       volver: 'page:optsSala' },
-    optsSalaBola: { tituloKey: 'cat_salabola', icono: 'mesa',
-      volver: 'page:optsSala' },
+    // r250 · MESAS1 · optsSalaBola fuera de la concha: la BOLA se gestiona
+    // en TIENDA › BOLAS (dueño) — sin fila, sin página, sin volver huérfano
     optsSalaHall: { tituloKey: 'cat_salahall', icono: 'sala',
       volver: 'page:optsSala' },
     salirask: { tituloKey: 'salirask_title', icono: 'salir', volver: 'page:main' },

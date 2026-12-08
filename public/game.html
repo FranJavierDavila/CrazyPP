@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.29-FLUID1</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.30-FLUID2</span>
     </div>
   </main>
 
@@ -1996,8 +1996,8 @@ const I18N_STRINGS = {
     perf_ffr_rinde: 'Rinde',
     perf_ffr_v: 'Nitidez aplicada ahora: fovea {v}',
     msg_perf_ffr: 'Nitidez del visor: {v} · el gobernador nunca pasará de ahí',
-    // r252 · BLINDAJE1 · foveación jubilada (imagen completa) + aborto de partida
-    perf_ffr_off: 'Foveación {v} · imagen COMPLETA, sin anillos',
+    // r254 · FLUID2 · foveación sutil auto (techo 0,30 del gobernador)
+    perf_ffr_off: 'Foveación {v} · sutil auto ≤0,3 · imagen completa',
     msg_abortada: 'PARTIDA ABORTADA · SIN PREMIO',
     // MOD90 (v3.8.0) · TASA XR (Quest 3): negociación 72/90/120 + gobernador
     perf_xrhz: 'TASA XR (QUEST 3)',
@@ -3388,8 +3388,8 @@ const I18N_STRINGS = {
     perf_ffr_rinde: 'Fast',
     perf_ffr_v: 'Sharpness applied now: fovea {v}',
     msg_perf_ffr: 'Headset sharpness: {v} · the governor will never go past it',
-    // r252 · BLINDAJE1 · foveation retired (full image) + match abort
-    perf_ffr_off: 'Foveation {v} · FULL image, no rings',
+    // r254 · FLUID2 · subtle auto foveation (governor cap 0.30)
+    perf_ffr_off: 'Foveation {v} · subtle auto ≤0.3 · full image',
     msg_abortada: 'MATCH ABORTED · NO REWARD',
     // MOD90 (v3.8.0) · XR FRAME RATE (Quest 3): 72/90/120 negotiation + governor
     perf_xrhz: 'XR FRAME RATE (QUEST 3)',
@@ -4746,7 +4746,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.29-FLUID1';
+  const VERSION = '3.11.30-FLUID2';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -15520,6 +15520,14 @@ function createFanfareBanner(g) {
   function updatePanelFx(dt) {
     if (!fx.activo || !group.visible || api.mode !== 'panel') return;
     fx.t += dt;
+    // r254 · FLUID2 · la animación de entrada respira a 30 Hz: el lienzo
+    // 1024² se subía al GPU POR FRAME (~290 MB/s al acabar el partido — el
+    // tirón que el dueño notaba al cerrar la cartela). La animación es
+    // determinista por t: a 30 Hz se ve igual y cuesta la mitad; al
+    // terminar (fx.activo false) no vuelve a repintar por frame.
+    fx._acc = (fx._acc || 0) + dt;
+    if (fx._acc < 1 / 30) return;
+    fx._acc = 0;
     const tAnim = fx.t - DESIN.retraso;
     if (tAnim > DESIN.dur + DESIN.vida + 0.05) {
       // TODAS las piezas ya desaparecieron: copa fuera, banda intacta
@@ -44852,6 +44860,19 @@ class PingPongGame {
     const menuFrozen = !this.net.online && this.menuOpen &&
       !this.inHall && !this.calib;
 
+    // r254 · FLUID2 · SILENCIO EN EL RALLY — el flanco del estado del
+    // árbitro manda, TEMPRANO en el animate y siempre alcanzable: el audio
+    // no esencial (ambiente, música de cancha, parloteo) sale del camino
+    // en el intercambio y vuelve al caer el punto. UNA rampa por
+    // transición: cero coste por frame.
+    try {
+      const _rq = this.rules && this.rules.state === 'rally';
+      if (_rq !== this._rallyQEstado) {
+        this._rallyQEstado = _rq;
+        this.audio.rallyQuiet(_rq);
+      }
+    } catch (eRQ) { /* */ }
+
     // 1) Palas de los mandos (solo en VR)
     if (presenting && this.grips) {
       const servingToss = !this.calib && this.tossed &&
@@ -45522,9 +45543,13 @@ class PingPongGame {
           // el árbitro ya decidió el punto — la bola vuela de adorno
           // r79 · v2: observador de SUBPASO del cruce de la red — el
           // traspaso (BALL_HANDOFF) sale con el estado EXACTO del subpaso
+          // r254 · FLUID2 · la closure del cruce nace UNA vez (antes: una
+          // por frame en duelo v2 — churn de GC en pleno rally)
+          if (v2on && this.net.ballState() === 'own' && !this._xNetObs) {
+            this._xNetObs = (bX) => { this.net.watchOwnCross(bX); };
+          }
           const _xNet = (v2on && this.net.ballState() === 'own')
-            ? (bX) => { this.net.watchOwnCross(bX); }
-            : null;
+            ? this._xNetObs : null;
           // r43: física en tiempo REAL (dtFis) — la bola nunca va lenta
           stepPhysics(dtFis * this._dilF, this.ball, pads, this.events, _xNet);
           // v3.6.74 · r82 · EL GOLPE PROPIO EN v2 SE ANUNCIA (era EL defecto
@@ -46337,45 +46362,48 @@ class PingPongGame {
         }
       }
     } catch { /* */ }
-    this.scoreboardUpdate({
-      player: this.rules.scorePlayer,
-      ai: this.rules.scoreAi,
-      server: this.rules.server,
-      message: this.calib ? T('calib_msg') : this.rules.message,
-      oppLabel: this.rules.oppLabel,
-      mode: this.mode,
-      rally: this.rules.rallyHits,
-      rallyes: this.survivalRallies,
-      best: this.survivalBest,
-      // v3.6.29 · MEJOR DE 3: la serie vive en el marcador
-      gameNo: this.rules.gameNo,
-      gamesPlayer: this.rules.gamesPlayer,
-      gamesAi: this.rules.gamesAi,
-      bestOf: this.rules.bestOf,
-      // r168 · MARCADOR NUEVO: identidad de los dos lados (marco+avatar,
-      // nombre, bandera) y TEMPORIZADOR de partida (mm:ss desde el
-      // startMatch). Contra la máquina, marco básico+avatar ROBOT; en
-      // online, la ficha del humano (_hallPeer: pv/av/mc/nm por hello2).
-      timer: this.rules.matchT0
-        ? Math.max(0, Math.floor((Date.now() - this.rules.matchT0) / 1000))
-        : 0,
-      pName: ppPlayerName() || T('no_name'),
-      pPais: (this._perfil && this._perfil.pais) || '',
-      pAvatar: (this._perfil && this._perfil.avatar) || 'robot',
-      pMarco: (this._perfil && this._perfil.marco) || 'bronce',
-      rName: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
-        : this.rules.opp(),
-      rPais: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.pv) || '') : '',
-      rAvatar: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot',
-      rMarco: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce',
-      // r79 · v2: calidad de conexión visible (ping + degradación)
-      netPing: (this.net.online && this.net.v2 === 'ok') ? this.net.pingMs() : -1,
-      netDeg: this.net.online ? !!this.net.degraded() : false,
-    });
+    // r254 · FLUID2 · el argumento del marcador ya no nace por frame
+    // (72-90 objetos/s con ~30 campos = churn de GC en pleno rally):
+    // un objeto REUTILIZADO que scoreboardUpdate sobrescribe campo a campo.
+    const _sb = this._sbArg || (this._sbArg = {});
+    _sb.player = this.rules.scorePlayer;
+    _sb.ai = this.rules.scoreAi;
+    _sb.server = this.rules.server;
+    _sb.message = this.calib ? T('calib_msg') : this.rules.message;
+    _sb.oppLabel = this.rules.oppLabel;
+    _sb.mode = this.mode;
+    _sb.rally = this.rules.rallyHits;
+    _sb.rallyes = this.survivalRallies;
+    _sb.best = this.survivalBest;
+    // v3.6.29 · MEJOR DE 3: la serie vive en el marcador
+    _sb.gameNo = this.rules.gameNo;
+    _sb.gamesPlayer = this.rules.gamesPlayer;
+    _sb.gamesAi = this.rules.gamesAi;
+    _sb.bestOf = this.rules.bestOf;
+    // r168 · MARCADOR NUEVO: identidad de los dos lados (marco+avatar,
+    // nombre, bandera) y TEMPORIZADOR de partida (mm:ss desde el
+    // startMatch). Contra la máquina, marco básico+avatar ROBOT; en
+    // online, la ficha del humano (_hallPeer: pv/av/mc/nm por hello2).
+    _sb.timer = this.rules.matchT0
+      ? Math.max(0, Math.floor((Date.now() - this.rules.matchT0) / 1000))
+      : 0;
+    _sb.pName = ppPlayerName() || T('no_name');
+    _sb.pPais = (this._perfil && this._perfil.pais) || '';
+    _sb.pAvatar = (this._perfil && this._perfil.avatar) || 'robot';
+    _sb.pMarco = (this._perfil && this._perfil.marco) || 'bronce';
+    _sb.rName = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
+      : this.rules.opp();
+    _sb.rPais = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.pv) || '') : '';
+    _sb.rAvatar = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot';
+    _sb.rMarco = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce';
+    // r79 · v2: calidad de conexión visible (ping + degradación)
+    _sb.netPing = (this.net.online && this.net.v2 === 'ok') ? this.net.pingMs() : -1;
+    _sb.netDeg = this.net.online ? !!this.net.degraded() : false;
+    this.scoreboardUpdate(_sb);
     this.syncDom();
 
     // 8) Cámara de escritorio (órbita suave)
@@ -49581,13 +49609,16 @@ const PERF_FFR_MODOS = {
  * completo: fovea 0 en los tres perfiles y techo foveaMax() = 0. La
  * fluidez la garantiza la escalera de TASA 90→72→60 y el piso de escala
  * 1.0 (r250); la imagen queda COMPLETA, sin anillos ni deformaciones. */
+/* r254 · FLUID2 · TIERS HONESTOS (auditoría con agentes): la configuración
+ * r250×r252 (escala alta + foveación 0) dejó a la Quest 2 sin margen y al
+ * gobernador sin más remedio que la tasa. Los perfiles prometen lo que el
+ * casco SOSTIENE en sesión larga: Quest 2 vuelve al muestreo nativo 1,00 y
+ * el perfil genérico baja a 1,10; la Quest 3 mantiene 1,25/90. La fovea
+ * nace a 0: la palanca sutil es del GOBERNADOR, no de fábrica. */
 const PERF_TIERS = {
   quest3: { label: 'Quest 3', scale: 1.25, fovea: 0, rate: 90 },
-  // r250 · MESAS1 · nitidez (dueño: «es preciso disponer de nitidez...
-  // debemos tener siempre una configuración nítida, muy fluida y sin
-  // glitches»): la Quest 2 arranca con menos compresión periférica.
-  quest2: { label: 'Quest 2', scale: 1.05, fovea: 0, rate: 72 },
-  gen: { label: 'VR', scale: 1.20, fovea: 0, rate: 72 },
+  quest2: { label: 'Quest 2', scale: 1.00, fovea: 0, rate: 72 },
+  gen: { label: 'VR', scale: 1.10, fovea: 0, rate: 72 },
 };
 /* =====================================================================
  *  r76 · FASE 172 · CADENCIA ASEGURADA — el dueño fija la barra: «al
@@ -49680,12 +49711,14 @@ class PerfManager {
    *  se movían al girar la cabeza. La fluidez la garantiza la escalera de
    *  TASA 90→72→60, no la compresión periférica). */
   foveaMax() {
-    // r252 · BLINDAJE1 · SIEMPRE 0: la foveación se jubila (sospecha del
-    // dueño: «no sé si es foveated pero es muy molesto»). Las preferencias
-    // FFR viejas (ppxr_perf_v2 · perfFfr:* en el registro) quedan inertes:
-    // el techo es cero y NINGÚN camino (sonda, gobernador, menú) puede
-    // levantar anillos de compresión jamás.
-    return 0;
+    // r254 · FLUID2 · la foveación vuelve como PALANCA SUTIL del gobernador
+    // con techo 0,30 (la de 0,55/0,65 que se leía como anillos al girar la
+    // cabeza se jubiló en r252 por decisión del dueño). De fábrica y con
+    // el menú abierto: 0 — imagen COMPLETA. Sólo el gobernador la sube a
+    // pasos de 0,08 cuando el casco no sostiene, y jamás por encima de
+    // 0,30: imperceptible. Las preferencias FFR manuales siguen jubiladas
+    // (el dueño nunca elige anillos).
+    return 0.30;
   }
   /** r96 · ajusta el tope de nitidez EN VIVO ('max'|'alta'|'normal'|'rinde'|'def'). */
   setFfr(mode) {

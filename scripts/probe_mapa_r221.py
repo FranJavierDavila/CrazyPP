@@ -157,7 +157,7 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(2500)
         res['version'] = await pg.evaluate('() => window.__PP_VERSION')
-        afirmar('version_mapa1', res['version'] == '3.11.28-BLINDAJE1',
+        afirmar('version_mapa1', res['version'] == '3.11.30-FLUID2',
                 res['version'])
 
         # ══ 1 · GATE «NUEVO SET»: fuera de pantalla + 2 s ANTES de reanudar ══

@@ -768,9 +768,19 @@ export function updatePaddleSim(ps, pos, quat, now, dt) {
     // v2.29: velocidad INSTANTÁNEA disponible (con techo anti-picos)
     ps.velInst.copy(tmpV);
     if (ps.velInst.length() > DIMS.paddleVelClamp) ps.velInst.setLength(DIMS.paddleVelClamp);
-    ps.velBuf.push({ t: now, x: tmpV.x, y: tmpV.y, z: tmpV.z });
+    // r254 · FLUID2 · POOL de muestras: el push por frame ya no fabrica un
+    // objeto (1-2/frame × 72-90 fps = churn de GC en pleno rally — hitches
+    // del dueño); el shift() devuelve el sample al pool y el push lo
+    // recicla. La forma {t,x,y,z} es idéntica: el consumidor no cambia.
+    const _velPool = ps.velPool || (ps.velPool = []);
+    const _vs = _velPool.pop() || {};
+    _vs.t = now; _vs.x = tmpV.x; _vs.y = tmpV.y; _vs.z = tmpV.z;
+    ps.velBuf.push(_vs);
   }
-  while (ps.velBuf.length && now - ps.velBuf[0].t > SERVE_TUNE.velWindow) ps.velBuf.shift();
+  while (ps.velBuf.length && now - ps.velBuf[0].t > SERVE_TUNE.velWindow) {
+    const _velPool2 = ps.velPool || (ps.velPool = []);
+    _velPool2.push(ps.velBuf.shift());   // r254: el sample vuelve al pool
+  }
 
   // FIS2 · KALMAN POR EJE SIN RETARDO DE FASE (evolución del r102 §7.2):
   // el filtro corre SIEMPRE (aun con el buffer vacío en cuarentena) y un

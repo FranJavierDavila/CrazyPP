@@ -26702,6 +26702,19 @@ export class PingPongGame {
     const menuFrozen = !this.net.online && this.menuOpen &&
       !this.inHall && !this.calib;
 
+    // r254 · FLUID2 · SILENCIO EN EL RALLY — el flanco del estado del
+    // árbitro manda, TEMPRANO en el animate y siempre alcanzable: el audio
+    // no esencial (ambiente, música de cancha, parloteo) sale del camino
+    // en el intercambio y vuelve al caer el punto. UNA rampa por
+    // transición: cero coste por frame.
+    try {
+      const _rq = this.rules && this.rules.state === 'rally';
+      if (_rq !== this._rallyQEstado) {
+        this._rallyQEstado = _rq;
+        this.audio.rallyQuiet(_rq);
+      }
+    } catch (eRQ) { /* */ }
+
     // 1) Palas de los mandos (solo en VR)
     if (presenting && this.grips) {
       const servingToss = !this.calib && this.tossed &&
@@ -27372,9 +27385,13 @@ export class PingPongGame {
           // el árbitro ya decidió el punto — la bola vuela de adorno
           // r79 · v2: observador de SUBPASO del cruce de la red — el
           // traspaso (BALL_HANDOFF) sale con el estado EXACTO del subpaso
+          // r254 · FLUID2 · la closure del cruce nace UNA vez (antes: una
+          // por frame en duelo v2 — churn de GC en pleno rally)
+          if (v2on && this.net.ballState() === 'own' && !this._xNetObs) {
+            this._xNetObs = (bX) => { this.net.watchOwnCross(bX); };
+          }
           const _xNet = (v2on && this.net.ballState() === 'own')
-            ? (bX) => { this.net.watchOwnCross(bX); }
-            : null;
+            ? this._xNetObs : null;
           // r43: física en tiempo REAL (dtFis) — la bola nunca va lenta
           stepPhysics(dtFis * this._dilF, this.ball, pads, this.events, _xNet);
           // v3.6.74 · r82 · EL GOLPE PROPIO EN v2 SE ANUNCIA (era EL defecto
@@ -28187,45 +28204,48 @@ export class PingPongGame {
         }
       }
     } catch { /* */ }
-    this.scoreboardUpdate({
-      player: this.rules.scorePlayer,
-      ai: this.rules.scoreAi,
-      server: this.rules.server,
-      message: this.calib ? T('calib_msg') : this.rules.message,
-      oppLabel: this.rules.oppLabel,
-      mode: this.mode,
-      rally: this.rules.rallyHits,
-      rallyes: this.survivalRallies,
-      best: this.survivalBest,
-      // v3.6.29 · MEJOR DE 3: la serie vive en el marcador
-      gameNo: this.rules.gameNo,
-      gamesPlayer: this.rules.gamesPlayer,
-      gamesAi: this.rules.gamesAi,
-      bestOf: this.rules.bestOf,
-      // r168 · MARCADOR NUEVO: identidad de los dos lados (marco+avatar,
-      // nombre, bandera) y TEMPORIZADOR de partida (mm:ss desde el
-      // startMatch). Contra la máquina, marco básico+avatar ROBOT; en
-      // online, la ficha del humano (_hallPeer: pv/av/mc/nm por hello2).
-      timer: this.rules.matchT0
-        ? Math.max(0, Math.floor((Date.now() - this.rules.matchT0) / 1000))
-        : 0,
-      pName: ppPlayerName() || T('no_name'),
-      pPais: (this._perfil && this._perfil.pais) || '',
-      pAvatar: (this._perfil && this._perfil.avatar) || 'robot',
-      pMarco: (this._perfil && this._perfil.marco) || 'bronce',
-      rName: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
-        : this.rules.opp(),
-      rPais: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.pv) || '') : '',
-      rAvatar: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot',
-      rMarco: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce',
-      // r79 · v2: calidad de conexión visible (ping + degradación)
-      netPing: (this.net.online && this.net.v2 === 'ok') ? this.net.pingMs() : -1,
-      netDeg: this.net.online ? !!this.net.degraded() : false,
-    });
+    // r254 · FLUID2 · el argumento del marcador ya no nace por frame
+    // (72-90 objetos/s con ~30 campos = churn de GC en pleno rally):
+    // un objeto REUTILIZADO que scoreboardUpdate sobrescribe campo a campo.
+    const _sb = this._sbArg || (this._sbArg = {});
+    _sb.player = this.rules.scorePlayer;
+    _sb.ai = this.rules.scoreAi;
+    _sb.server = this.rules.server;
+    _sb.message = this.calib ? T('calib_msg') : this.rules.message;
+    _sb.oppLabel = this.rules.oppLabel;
+    _sb.mode = this.mode;
+    _sb.rally = this.rules.rallyHits;
+    _sb.rallyes = this.survivalRallies;
+    _sb.best = this.survivalBest;
+    // v3.6.29 · MEJOR DE 3: la serie vive en el marcador
+    _sb.gameNo = this.rules.gameNo;
+    _sb.gamesPlayer = this.rules.gamesPlayer;
+    _sb.gamesAi = this.rules.gamesAi;
+    _sb.bestOf = this.rules.bestOf;
+    // r168 · MARCADOR NUEVO: identidad de los dos lados (marco+avatar,
+    // nombre, bandera) y TEMPORIZADOR de partida (mm:ss desde el
+    // startMatch). Contra la máquina, marco básico+avatar ROBOT; en
+    // online, la ficha del humano (_hallPeer: pv/av/mc/nm por hello2).
+    _sb.timer = this.rules.matchT0
+      ? Math.max(0, Math.floor((Date.now() - this.rules.matchT0) / 1000))
+      : 0;
+    _sb.pName = ppPlayerName() || T('no_name');
+    _sb.pPais = (this._perfil && this._perfil.pais) || '';
+    _sb.pAvatar = (this._perfil && this._perfil.avatar) || 'robot';
+    _sb.pMarco = (this._perfil && this._perfil.marco) || 'bronce';
+    _sb.rName = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
+      : this.rules.opp();
+    _sb.rPais = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.pv) || '') : '';
+    _sb.rAvatar = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot';
+    _sb.rMarco = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce';
+    // r79 · v2: calidad de conexión visible (ping + degradación)
+    _sb.netPing = (this.net.online && this.net.v2 === 'ok') ? this.net.pingMs() : -1;
+    _sb.netDeg = this.net.online ? !!this.net.degraded() : false;
+    this.scoreboardUpdate(_sb);
     this.syncDom();
 
     // 8) Cámara de escritorio (órbita suave)
@@ -31449,13 +31469,16 @@ const PERF_FFR_MODOS = {
  * completo: fovea 0 en los tres perfiles y techo foveaMax() = 0. La
  * fluidez la garantiza la escalera de TASA 90→72→60 y el piso de escala
  * 1.0 (r250); la imagen queda COMPLETA, sin anillos ni deformaciones. */
+/* r254 · FLUID2 · TIERS HONESTOS (auditoría con agentes): la configuración
+ * r250×r252 (escala alta + foveación 0) dejó a la Quest 2 sin margen y al
+ * gobernador sin más remedio que la tasa. Los perfiles prometen lo que el
+ * casco SOSTIENE en sesión larga: Quest 2 vuelve al muestreo nativo 1,00 y
+ * el perfil genérico baja a 1,10; la Quest 3 mantiene 1,25/90. La fovea
+ * nace a 0: la palanca sutil es del GOBERNADOR, no de fábrica. */
 const PERF_TIERS = {
   quest3: { label: 'Quest 3', scale: 1.25, fovea: 0, rate: 90 },
-  // r250 · MESAS1 · nitidez (dueño: «es preciso disponer de nitidez...
-  // debemos tener siempre una configuración nítida, muy fluida y sin
-  // glitches»): la Quest 2 arranca con menos compresión periférica.
-  quest2: { label: 'Quest 2', scale: 1.05, fovea: 0, rate: 72 },
-  gen: { label: 'VR', scale: 1.20, fovea: 0, rate: 72 },
+  quest2: { label: 'Quest 2', scale: 1.00, fovea: 0, rate: 72 },
+  gen: { label: 'VR', scale: 1.10, fovea: 0, rate: 72 },
 };
 /* =====================================================================
  *  r76 · FASE 172 · CADENCIA ASEGURADA — el dueño fija la barra: «al
@@ -31548,12 +31571,14 @@ class PerfManager {
    *  se movían al girar la cabeza. La fluidez la garantiza la escalera de
    *  TASA 90→72→60, no la compresión periférica). */
   foveaMax() {
-    // r252 · BLINDAJE1 · SIEMPRE 0: la foveación se jubila (sospecha del
-    // dueño: «no sé si es foveated pero es muy molesto»). Las preferencias
-    // FFR viejas (ppxr_perf_v2 · perfFfr:* en el registro) quedan inertes:
-    // el techo es cero y NINGÚN camino (sonda, gobernador, menú) puede
-    // levantar anillos de compresión jamás.
-    return 0;
+    // r254 · FLUID2 · la foveación vuelve como PALANCA SUTIL del gobernador
+    // con techo 0,30 (la de 0,55/0,65 que se leía como anillos al girar la
+    // cabeza se jubiló en r252 por decisión del dueño). De fábrica y con
+    // el menú abierto: 0 — imagen COMPLETA. Sólo el gobernador la sube a
+    // pasos de 0,08 cuando el casco no sostiene, y jamás por encima de
+    // 0,30: imperceptible. Las preferencias FFR manuales siguen jubiladas
+    // (el dueño nunca elige anillos).
+    return 0.30;
   }
   /** r96 · ajusta el tope de nitidez EN VIVO ('max'|'alta'|'normal'|'rinde'|'def'). */
   setFfr(mode) {

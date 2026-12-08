@@ -3599,6 +3599,14 @@ export function createFanfareBanner(g) {
   function updatePanelFx(dt) {
     if (!fx.activo || !group.visible || api.mode !== 'panel') return;
     fx.t += dt;
+    // r254 · FLUID2 · la animación de entrada respira a 30 Hz: el lienzo
+    // 1024² se subía al GPU POR FRAME (~290 MB/s al acabar el partido — el
+    // tirón que el dueño notaba al cerrar la cartela). La animación es
+    // determinista por t: a 30 Hz se ve igual y cuesta la mitad; al
+    // terminar (fx.activo false) no vuelve a repintar por frame.
+    fx._acc = (fx._acc || 0) + dt;
+    if (fx._acc < 1 / 30) return;
+    fx._acc = 0;
     const tAnim = fx.t - DESIN.retraso;
     if (tAnim > DESIN.dur + DESIN.vida + 0.05) {
       // TODAS las piezas ya desaparecieron: copa fuera, banda intacta

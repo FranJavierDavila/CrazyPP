@@ -173,15 +173,23 @@ async def main():
                "estado: this.bolaSkin === it.id ? 'actual'" in game_html and
                "estado: this.mesaSkin === it.id ? 'actual'" in game_html)
 
-        # — 2 · NITIDEZ (estructural) —
-        afirma('PERF·piso de escala 1.0 en la escalera',
-               game_html.count('Math.max(1.0, this.scale') >= 3)
-        # r252 · BLINDAJE1 · la foveación se jubila: techo SIEMPRE 0
-        afirma('PERF·foveaMax 0 (r252)', '    return 0;' in game_html)
-        afirma('PERF·Quest 2 arranca fovea 0 (r252)',
-               "quest2: { label: 'Quest 2', scale: 1.05, fovea: 0, rate: 72 }" in game_html)
-        afirma('PERF·perfil guardado nunca nace bajo 1.0',
-               'this.scale = Math.max(1.0, d.scale);' in game_html)
+        # — 2 · NITIDEZ + FLUID (estructural) —
+        # r253/r254 · FLUID · la escalera honesta: la imagen se ajusta antes
+        # que la tasa — fovea sutil ≤0,30 → sombra de la bola → resolución
+        # dinámica hasta 0,80 — y LA TASA JAMÁS BAJA DE 72 (adiós a la
+        # cámara lenta: la emergencia a 60 se jubiló).
+        afirma('PERF·FLUID piso de escala dinámica 0,80 en la escalera',
+               game_html.count('PERF_ESCALA_MIN, this.scale') >= 1 and
+               game_html.count('PERF_ESCALA_MIN = 0.80') == 1)
+        afirma('PERF·la tasa jamás baja de 72 (sin rama de emergencia 60)',
+               'this.rate = 60' not in game_html and
+               game_html.count('PERF_PISO') >= 5)
+        # r254 · FLUID2 · fovea sutil del gobernador: techo 0,30, fábrica 0
+        afirma('PERF·foveaMax sutil 0,30 (r254)', 'return 0.30;' in game_html)
+        afirma('PERF·Quest 2 arranca nativo y sin anillos (r254)',
+               "quest2: { label: 'Quest 2', scale: 1.00, fovea: 0, rate: 72 }" in game_html)
+        afirma('PERF·perfil guardado nace dentro de [0,80..perfil] (r253)',
+               'Math.max(PERF_ESCALA_MIN, d.scale)' in game_html)
 
         # — 3 · VIVO · TIENDA › MESAS —
         # r239/r249 · los hits de la tienda existen SOLO con el arte cargado;

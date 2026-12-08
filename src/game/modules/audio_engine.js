@@ -766,6 +766,54 @@ export class GameAudio {
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
 
+  /** r254 · FLUID2 · SILENCIO EN EL RALLY (petición del dueño): durante el
+   *  intercambio el render va al límite y el audio NO esencial sale del
+   *  camino. Transitorio y sin persistencia (espejo del bloque probado de
+   *  setMusMutePartida — el invariante «una melodía» queda intacto):
+   *  (1) el bus de AMBIENTE (murmullo, aplausos, ohh) baja a 0 con rampa
+   *  de 0,3 s y vuelve a su dato al caer el punto;
+   *  (2) la música de cancha/menú/BSO se pausa vía wanteds;
+   *  (3) el parloteo del rival se calla salvo el aviso de poder (v2.35);
+   *  (4) el megáfono encola la locución (tope 2) y la suelta al caer el
+   *  punto — los `force` de red hablan siempre.
+   *  LOS PINGS DE JUGABILIDAD NUNCA: pala, bote, canto, red, suelo, swish,
+   *  tick, serve, point y fanfarria viven por fxBus — intactos. */
+  rallyQuiet(on) {
+    const v = !!on;
+    if (v === this._rallyQ) return;
+    this._rallyQ = v;
+    try {
+      if (this.ambBus && this.ctx) {
+        const t = this.ctx.currentTime;
+        const gg = this.ambBus.gain;
+        gg.cancelScheduledValues(t);
+        gg.setValueAtTime(Math.min(1, gg.value || 1), t);
+        gg.linearRampToValueAtTime(v ? 0.0001 : CONFIG_AUDIO.buses.ambiente,
+          t + 0.3);
+      }
+      if (v) {
+        this.stopHallMusic();
+        this.stopMusic();
+        this.stopArcadeMusic();
+      } else {
+        if (this.hallWanted) this.startHallMusic();
+        if (this.musicWanted && this.musicOn) this.startMusic();
+        if (this.arcWanted && !this.arcMute) this.startArcadeMusic();
+        this._vaciarColaRally();
+      }
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+  /** r254 · suelta la cola de locuciones guardadas durante el rally; el
+   *  throttle de 6 s de announce manda — nunca ametralla el punto muerto. */
+  _vaciarColaRally() {
+    const cola = this._colaRally;
+    this._colaRally = null;
+    if (!cola || !cola.length) return;
+    for (const t of cola) {
+      try { this.announce(t, false); } catch { /* */ }
+    }
+  }
+
   /** Descarga y decodifica la pista del salón (UNA vez por URL: la caché
    *  evita re-descargas al alternar salones — patrón _loadMusic v2.31).
    *  v3.6.142 · FASE 144 · LRU REAL con tope 3: cada AudioBuffer son PCM
@@ -1519,6 +1567,10 @@ export class GameAudio {
       this.kick();
       if (!this.ctx || !this.master) return;
       if (!kind) return;
+      // r254 · FLUID2 · silencio en el rally: el parloteo espera al punto;
+      // el aviso de superpoder es JUGABLE y pasa (v2.35 ya lo protegía).
+      // Antes del throttle: no consume los gaps por tipo.
+      if (this._rallyQ && kind !== 'powerup') return;
       // throttle: gap global + gap por tipo (las risas no se ametrallan)
       const nowMs = Date.now();
       const GAPS = { laugh: 3200, crazy: 3600, angry: 3600, surprised: 2200,
@@ -2322,6 +2374,16 @@ export class GameAudio {
    *  Throttle de 6 s salvo force. */
   announce(text, force) {
     try {
+      // r254 · FLUID2 · en rally el megáfono NO suena (silencio): la
+      // locución se encola (tope 2, se pierde la vieja) y se suelta al
+      // caer el punto; los `force` de red hablan siempre. ANTES del
+      // throttle: la cola no consume el stamp de 6 s — la locución guarda
+      // su turno para cuando suena de verdad.
+      if (this._rallyQ && !force && this.voice) {
+        this._colaRally = this._colaRally || [];
+        if (this._colaRally.length < 2) this._colaRally.push(text);
+        return;
+      }
       const now = performance.now();
       if (!force && now - this._lastAnnounce < 6000) return;
       this._lastAnnounce = now;
@@ -2342,7 +2404,10 @@ export class GameAudio {
       const duckOff = (delay) => {
         const b = this.ambBus;
         if (!b || !this.ctx) return;
-        b.gain.setTargetAtTime(1, this.ctx.currentTime + delay, 0.45);
+        // r254 · FLUID2 · si el rally sigue en silencio, el ducking NO
+        // reactiva el ambiente al soltarse: vuelve a 0,0001 hasta el punto
+        b.gain.setTargetAtTime(this._rallyQ ? 0.0001 : 1,
+          this.ctx.currentTime + delay, 0.45);
       };
       this.playOsc(660, 660, 0.12, 'sine', 0.2, 0);
       window.setTimeout(() => this.playOsc(990, 990, 0.16, 'sine', 0.2, 0), 140);

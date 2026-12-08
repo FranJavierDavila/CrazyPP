@@ -15217,6 +15217,62 @@ y en rama de prueba) — el dueño genero un 2.º fine-grained con Contents
 Read+write y el pipeline completo salio a la primera. worklog.md sin acentos
 solo en esta linea de cierre por el heredoc.
 
+## §146 · fase 251 · v3.11.27-SAQUE1 · SAQUE NATURAL · LANZA CON EL IMPULSO DE LA MANO
+Petición del dueño: «en una partida real la bola se deja sobre la palma de la
+mano y no se suele agarrar… el movimiento natural del saque es con el simple
+gesto de lanzar la bola hacia el aire con el impulso que le demos por el
+propio movimiento ascendente de la mano (movimiento lento y suave, bola sube
+poco; movimiento largo y amplio, la bola sube más)… por defecto el juego debe
+permitir sacar así… soltando la bola justo cuando detenemos el movimiento
+ascendente, es decir en el punto más alto la bola sigue su trayectoria
+empujada por dicho movimiento de forma realista. Si los tres movimientos
+pueden coexistir sin conflicto, permitimos los 3; si el natural entra en
+conflicto con el agarre del grip, conmutador en Ajustes».
+DECISIÓN: LOS TRES MODOS COEXISTEN SIN CONMUTADOR — el GRIP es el árbitro
+(determinista): (1) GATILLO → tossFromHand asistido (r65, intacto); (2) GRIP
+agarrado + soltar → releaseBallHand → velocidad instantánea (v3.1.0-SRV2,
+intacto — mientras el grip está pulsado el natural está DESARMADO: agarrar
+protege la bola); (3) GESTO ASCENDENTE sin agarrar → NUEVO: la bola se
+desprende en el FRENADO del impulso (vy < pico·0,45) o al agotarse la
+ventana del pico (150 ms) y sale con la velocidad del PICO guardada (no la
+instantánea del frenado ~0): «la bola sigue su trayectoria empujada» —
+física real, cero reposicionado. Barreras anti-accidente (recoger/pasear/
+colocar no sacan): arranque vy ≥ 0,9 m/s (DIMS.srvNatArranque), pico ≥
+1,35 m/s (srvNatPicoMin), ascenso neto ≥ 0,12 m (srvNatDyMin), gracia 600 ms
+tras resetToss (srvNatGracia), cuarentena de glitch (bh.glitchT → desarme).
+PIEZAS: DIMS r251 en c02 (6 tunables junto al grupo del saque) · estado
+_srvNat* en el constructor c12 · _srvNatReset/_srvNatTick junto a
+releaseBallHand · tossFromHand(i, assisted, velPico) — 3.er parámetro
+opcional, una línea (copy(velPico || hand.vel)), reanclaje r87/net/audio
+idénticos · cableado en el hold LOCAL (tras el apoyo r89) y ONLINE
+(_bolaGuard, netLocalToss por tossFromHand) · gracia en resetToss · academia
+y entrenamiento EXCLUÍDOS (tutV1/trainV3: sus lecciones enseñan
+gatillo/grip con su propio serveRelease — el natural no secuestra un paso
+didáctico) · textos serve_wait ES/EN con las tres vías ('impulsa la mano
+hacia arriba y la bola vuela al frenar · GATILLO asiste · GRIP: agarrar y
+abrir'). QA: probe_saque_r251.py NUEVA 25/0 (A·natural 2,2 m/s lanza en el
+pico sin gatillo ni grip · A2·vel de salida = PICO no frenado, capturada al
+flanco · B·suave 0,8 NO lanza · C·corto Δy 0,05 NO lanza · H·dentro de la
+gracia NO lanza · D1·grip pulsado inhibe el natural · D2/D3·soltar el grip
+en pleno ascenso lanza con la INSTANTÁNEA 1,098 · E·gatillo asistido ≥ tier
+· F·coexistencia encadenada en la misma partida natural→grip→gatillo ·
+TX·textos ES/EN · 0 pageerrors) + regresión VERDE: sync 33/33 · mesas 34/0 ·
+entra 21/0 · inv 21/0 · shop5 25/0 · shop5_en 4/0 · salir PASS · setf 25/25 ·
+crear PASS · mapa 32/32 · qa_r243_pin 46/0 · qa_rendimiento 16/0 ·
+qa_version 31/0 (tras bump: golden 93f5ca09… byte-exacto) · re-pins de las
+5 sondas vivas a 3.11.27-SAQUE1. LECCIONES: (1) el gesto sintético NO puede
+ir por grips[i].position — three.js machaca la pose XR nula cada frame sin
+sesión real (bola en el origen, by 0,08, bhVy 0): poses DIRECTO en
+controllerPaddles + g.grips = null (los tres usos del código tienen guard
+`presenting && this.grips`) · (2) el flanco del lanzamiento se captura con
+BARRIDO Python de evaluates (25 ms) — el interval/rAF de la página se
+estrangula en headless y el cap llegó None · (3) el mensaje del árbitro en
+el arranque arrastra el RESIDUO de la demo de portada ('la tormenta se
+disipa' = arc_elec_fin): el check del texto ES/EN del saque va ESTÁTICO
+contra game.html · (4) el exitHall() es OBLIGATORIO antes de resetToss en
+las sondas de partida (el hold del saque no corre en el hall — v3.6.30).
+
+## §147 · fase 251 · rama dobles-fase251 · DOBLES-1 · MODOS 2v2: MODO A 2 HUMANOS + 2 IA (COMPLETO) Y MODO B 4 HUMANOS (INFRA COMPLETA)
 FASE 251 · DOBLES-1 · rama dobles-fase251 (NO mergeada: la oficial sigue en
 v3.11.26-MESAS1) · estudio del informe aprobado y el dueño ordena: «vamos alla,
 rama separada de la oficial para no mezclar, e implementar la modalidad de 2
@@ -15297,5 +15353,8 @@ PENDIENTE EN LA RAMA (honesto): Modo B sin probar con 4 cascos reales
 del informe — 90 Hz medida en casco — sigue siendo el gate antes de pulir
 claims multi/jugadores-per-side) · la dirección del campo derecho del saque
 (x>0 lado jugador) sale de la geometría del recenter y DEBE validarse en el
-casco (si sale invertido, un flip de constante en handleEvents) · push de la
-rama pendiente de token con Contents Read+write.
+casco (si sale invertido, un flip de constante en handleEvents) · PUSH DE LA
+RAMA A ORIGIN HECHO (2.º PAT con Contents Read+write; el 1.º era read-only)
+mismo día, ce05d8ad verificado en remoto · MERGE SAQUE1 integrado en la rama
+(saque natural v3.11.27-SAQUE1: el saque por gesto ascendente convive con el
+saque por slot del dobles; conflictos solo en worklog, código auto-fusionado).

@@ -142,6 +142,18 @@ export class PingPongGame {
     this.sources = [null, null];
     this.handOf = ['right', 'right'];   // lateralidad de cada mando
 
+    // r251 · SAQUE NATURAL (3.er modo del saque, coexiste con gatillo y
+    // grip+soltar — ver _srvNatTick): rastreo del gesto ascendente con la
+    // bola en mano y el grip SIN pulsar. El pico del impulso (velocidad del
+    // mando en el punto más alto del empuje) es la velocidad de salida de
+    // la bola: gesto suave → sube poco · gesto amplio → sube más.
+    this._srvNatPico = new THREE.Vector3();  // vel del mando en el pico (copiada)
+    this._srvNatPicoVy = 0;                  // vy del pico registrado
+    this._srvNatY0 = 0;                      // altura de la mano al arrancar el gesto
+    this._srvNatT = 0;                       // performance.now() del último pico
+    this._srvNatActivo = false;              // gesto ascendente en curso
+    this._srvNatCoolT = performance.now();   // gracia tras la bola volver a la mano
+
     // Ajuste del agarre (offsets sobre la montura natural) y modo entrenamiento
     this.gripOffset = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 };
     this.gripOffsetQ = new THREE.Quaternion();
@@ -16879,6 +16891,9 @@ export class PingPongGame {
     if (this.ball) this.ball.__ppRestIdx = -1;
     this._srvReanclaAviso = false;   // r86 · P0-1: el aviso de reanclaje vive por INTENTO
     this.apexSignaled = false;
+    // r251 · SAQUE NATURAL: la bola VUELVE a la mano — gracia anti-saque
+    // accidental mientras el jugador la recoge y se coloca (DIMS.srvNatGracia)
+    this._srvNatCoolT = performance.now();
     this.gripDown[0] = false;
     this.gripDown[1] = false;
     // r122 · v2: un lanzamiento CAÍDO (a mesa/suelo o timeout 8 s) no puede
@@ -17211,6 +17226,102 @@ export class PingPongGame {
     this.tossFromHand(i, false);
   }
 
+  /** r251 · DESARMA el rastreo del gesto natural (el pico y la fase mueren;
+   *  la gracia _srvNatCoolT NO se toca aquí — la pone resetToss al devolver
+   *  la bola a la mano). Cero asignaciones por frame. */
+  _srvNatReset() {
+    this._srvNatActivo = false;
+    this._srvNatPicoVy = 0;
+  }
+
+  /** r251 · SAQUE NATURAL SIN GATILLO NI GRIP (petición del dueño): «en una
+   *  partida real la bola se deja sobre la palma de la mano y no se suele
+   *  agarrar, por lo que el movimiento natural del saque es con el simple
+   *  gesto de lanzar la bola hacia el aire con el impulso que le demos por
+   *  el propio movimiento ascendente de la mano… soltando la bola justo
+   *  cuando detenemos el movimiento ascendente, es decir en el punto más
+   *  alto del movimiento la bola sigue su trayectoria empujada por dicho
+   *  movimiento de forma realista».
+   *
+   *  TERCER MODO DEL SAQUE — LOS TRES COEXISTEN SIN CONMUTADOR (el GRIP es
+   *  el árbitro, y el árbitro es determinista):
+   *   1) GATILLO (selectstart) → tossFromHand asistido — r65, intacto.
+   *   2) GRIP agarrado + soltar → releaseBallHand → velocidad instantánea
+   *      de la mano — v3.1.0-SRV2, intacto. MIENTRAS el grip está pulsado
+   *      el natural está DESARMADO: agarrar la bola protege el modo agarre
+   *      (la bola no puede «escaparse» por el gesto) y el squeezeend manda.
+   *   3) GESTO ASCENDENTE sin agarrar → aquí: la bola se desprende en el
+   *      frenado del impulso (vy < pico·srvNatFrenado) o al agotarse la
+   *      ventana del pico, y sale con la velocidad del PICO guardada — no
+   *      la instantánea del frenado (~0): «la bola sigue su trayectoria
+   *      empujada por dicho movimiento». Lento y suave sube poco; largo y
+   *      amplio sube más. FÍSICA REAL, cero reposicionado.
+   *
+   *  Barreras anti-saque accidental (recoger la bola, pasearla, colocarla):
+   *   · arranque sólo con vy ≥ srvNatArranque (0,9 m/s) — colocación no llega
+   *   · desprendimiento sólo con pico ≥ srvNatPicoMin (1,35 m/s) y ascenso
+   *     neto ≥ srvNatDyMin (0,12 m) — un empuje real supera ambos
+   *   · gracia srvNatGracia (600 ms) tras la bola volver a la mano
+   *   · cuarentena de glitch de tracking (§7.5-LITE): vel contaminada ⇒ el
+   *     gesto se desarma y no se decide nada (la bola no escapa al re-centrar)
+   *
+   *  Llamada desde el hold del saque LOCAL (bola-en-mano, cada frame con
+   *  pose válida) y desde el hold ONLINE (_bolaGuard) — el lanzamiento pasa
+   *  por tossFromHand, que ya canta el netLocalToss al rival. En la academia
+   *  y el entrenamiento NO corre (sus lecciones enseñan gatillo/grip con su
+   *  propio serveRelease: el natural no secuestra un paso didáctico). */
+  _srvNatTick(bh) {
+    if (!bh || this.tutV1 || (this.calib && this.trainV3)) return;
+    const now = performance.now();
+    // ÁRBITRO: grip pulsado = el jugador AGARRA la bola (modo 2). El natural
+    // se desarma sin más (cero conflicto; el squeezeend lanzará al soltar).
+    if (this.gripDown[this.ballHand]) { this._srvNatReset(); return; }
+    // gracia tras la bola volver a la mano (nuevo punto / retry / arranque)
+    if (now - this._srvNatCoolT < DIMS.srvNatGracia) return;
+    // cuarentena de glitch: la velocidad está contaminada, nada se decide
+    if (bh.glitchT > 0) { this._srvNatReset(); return; }
+    const vy = bh.vel.y;
+    if (!this._srvNatActivo) {
+      // el gesto ARRANCA: la mano ya empuja hacia arriba de verdad
+      if (vy >= DIMS.srvNatArranque) {
+        this._srvNatActivo = true;
+        this._srvNatY0 = bh.pos.y;
+        this._srvNatPicoVy = vy;
+        this._srvNatPico.copy(bh.vel);
+        this._srvNatT = now;
+      }
+      return;
+    }
+    // gesto activo: el PICO del impulso manda (velocidad y su instante)
+    if (vy > this._srvNatPicoVy) {
+      this._srvNatPicoVy = vy;
+      this._srvNatPico.copy(bh.vel);
+      this._srvNatT = now;
+    }
+    const dy = bh.pos.y - this._srvNatY0;
+    const impulsoOk = this._srvNatPicoVy >= DIMS.srvNatPicoMin &&
+                      dy >= DIMS.srvNatDyMin;
+    if (!impulsoOk) {
+      // gesto insuficiente (colocación/paseo que arrancó por encima del
+      // umbral pero no es un saque): desarma al morir la subida
+      if (vy < DIMS.srvNatArranque * 0.5 && now - this._srvNatT > 120) {
+        this._srvNatReset();
+      }
+      return;
+    }
+    // el impulso ya es de saque: soltar EN EL FRENADO («justo cuando
+    // detenemos el movimiento ascendente») o al agotarse la ventana del
+    // pico (empuje continuo sin frenado claro — la bola no puede quedarse)
+    const frenado = vy < this._srvNatPicoVy * DIMS.srvNatFrenado;
+    const ventana = (now - this._srvNatT) > DIMS.srvNatVentPico;
+    if (frenado || ventana) {
+      const mano = this.ballHand;
+      const pico = this._srvNatPico;   // Vector3 vivo del objeto (copy interno en tossFromHand)
+      this._srvNatReset();
+      this.tossFromHand(mano, false, pico);
+    }
+  }
+
   /** r65 · validez de la pose del mando libre para el SAQUE: activo, pose
    *  sellada hace <400 ms (los mocks de QA sin seenT cuentan como frescos)
    *  y PLAUSIBLE (a menos de 2,2 m de la cabeza — un mando nunca queda más
@@ -17247,13 +17358,21 @@ export class PingPongGame {
     return null;
   }
 
-  tossFromHand(i, assisted) {
-    // FASE 221 · GATE DEL NUEVO SET: mientras el cartel cruza la pantalla
-    // (y los 2 s de gracia) la partida está SIN reanudar — el gatillo y el
-    // gesto natural no lanzan el saque (única puerta: aquí; física intacta)
+  /** Lanza la bola del saque con la velocidad REAL de la mano.
+   *  r251 · 3.er parámetro opcional `velPico`: el SAQUE NATURAL (_srvNatTick)
+   *  entrega la velocidad del PICO del impulso (la mano ya frena al soltar —
+   *  su velocidad instantánea es ~0 y la bola se caería); con él la bola
+   *  «sigue su trayectoria empujada por el movimiento» exactamente como pide
+   *  el dueño: gesto suave → sube poco · gesto amplio → sube más. Sin el
+   *  parámetro, todo idéntico a siempre (gatillo asistido y grip+soltar).
+   *  FASE 221 · GATE DEL NUEVO SET: mientras el cartel cruza la pantalla
+   *  (y los 2 s de gracia) la partida está SIN reanudar — el gatillo y el
+   *  gesto natural no lanzan el saque (única puerta: aquí; física intacta)
+   */
+  tossFromHand(i, assisted, velPico) {
     if (this._setGateActivo()) return;
     const hand = this.controllerPaddles[i];
-    const v = new THREE.Vector3().copy(hand.vel);
+    const v = new THREE.Vector3().copy(velPico || hand.vel);
     // v3.0.9-HALL1 · subida mínima del saque asistido según dificultad
     const vyMin = this.serveTier().vy;
     if (assisted && v.y < vyMin) {
@@ -19828,6 +19947,9 @@ export class PingPongGame {
                   Math.abs(this.ball.pos.z - DIMS.tableCenterZ) < DIMS.tableHalfLength) {
                 this.ball.pos.y = DIMS.tableTopY + DIMS.ballRadius;
               }
+              // r251 · SAQUE NATURAL también ONLINE: mismo detector en el
+              // hold del guardián; el toss canta netLocalToss por tossFromHand.
+              this._srvNatTick(bh);
             } else if (this.renderer.xr.isPresenting) {
               const fBg = tmpV.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
               fBg.y = 0;
@@ -27211,6 +27333,10 @@ export class PingPongGame {
                   Math.abs(this.ball.pos.z - DIMS.tableCenterZ) < DIMS.tableHalfLength) {
                 this.ball.pos.y = DIMS.tableTopY + DIMS.ballRadius;
               }
+              // r251 · SAQUE NATURAL: la bola está SENTADA en la mano con la
+              // pose del mando fresca — aquí vive el detector del gesto
+              // ascendente (grip sin pulsar; coexiste con gatillo y grip).
+              this._srvNatTick(bh);
             } else {
               // r65 · RESPALDO EN LA MANO VIRTUAL DEL JUGADOR: el punto fijo
               // antiguo (0,3 · 1,05 · fondo+0,4) podía quedar DETRÁS del

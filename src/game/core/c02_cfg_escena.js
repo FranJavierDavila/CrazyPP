@@ -200,6 +200,21 @@ export const DIMS = {
   tossMinRise: 0.035,       // lanzamiento mínimo ~3,5 cm
   serveEndLineTol: 0.45,    // margen tras la línea de fondo (muy indulgente)
   serveAssistVy: 3.1,       // vy mínimo del saque asistido (toss más alto = más tiempo para golpear)
+  // --- SAQUE NATURAL r251 (3.º modo, petición del dueño: «la bola se deja
+  // sobre la palma y no se suele agarrar… el movimiento natural del saque
+  // es con el simple gesto de lanzar la bola hacia el aire con el impulso…
+  // soltando la bola justo cuando detenemos el movimiento ascendente… en
+  // el punto más alto la bola sigue su trayectoria de forma realista») ---
+  // La bola sale con la velocidad del PICO del impulso (no la instantánea
+  // del frenado, que es ~0): gesto lento y suave → sube poco; gesto largo
+  // y amplio → sube más. Coexiste con gatillo (asistido) y grip+soltar:
+  // el GRIP es el árbitro — agarrado = modo agarre, sin agarrar = natural.
+  srvNatArranque: 0.9,      // vy (m/s) que ARRANCA el gesto ascendente (colocar/pasear la mano no llega)
+  srvNatPicoMin: 1.35,      // impulso mínimo del pico para que el desprendimiento sea SAQUE (anti-accidente)
+  srvNatDyMin: 0.12,        // ascenso neto mínimo del gesto (m) — un empuje real sube más de 12 cm
+  srvNatFrenado: 0.45,      // vy < pico·0,45 ⇒ la mano frena el ascenso → SOLTAR (el punto más alto del empuje)
+  srvNatVentPico: 150,      // ms desde el último pico sin frenado claro: soltar igual (empuje continuo)
+  srvNatGracia: 600,        // ms de gracia tras la bola volver a la mano (nuevo punto/retry) sin rastrear
   // --- sala ---
   roomHalfX: 3.05,
   roomBackZ: 2.35,

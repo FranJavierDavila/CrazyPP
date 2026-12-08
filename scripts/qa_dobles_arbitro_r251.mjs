@@ -5,7 +5,7 @@ process.env.CPP_RAIZ = process.env.CPP_RAIZ || '/home/z/my-project/CrazyPP';
 
 /* patrón del arnés r130: el monolito comparte ámbito — en Node, stubs */
 globalThis.T = (k, _v) => k;
-globalThis.VERSION = '3.11.27-DEV';
+globalThis.VERSION = '3.11.29-R258';
 globalThis.window = globalThis.window || globalThis;
 globalThis.localStorage = globalThis.localStorage || {
   _m: new Map(),

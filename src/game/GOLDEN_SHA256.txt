@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.28-DOBLES1, fase 251 · DOBLES 2v2: 2 HUMANOS + 2 IA · 4 HUMANOS ONLINE; sello actualizado
-# por bump_version.py desde 3.11.27-SAQUE1)
-38d2310166630374cb53f15924bde075443bf2d0c22a332ef324fad4277e7cc1
+# SHA256 del game.html que produjo esta división (3.11.29-R258, fase 252 · MERGE DOBLES→MAIN · CARTELA MULTI VOLVER AL PIE · HIGIENE DE SALIDA AL HALL (r258); sello actualizado
+# por bump_version.py desde 3.11.28-DOBLES1)
+eee4226775b001affb98cd173bb4d590ebf1722f93bfaa483526dbda362aace5

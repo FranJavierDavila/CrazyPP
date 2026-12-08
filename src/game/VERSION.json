@@ -1,10 +1,10 @@
 {
-  "version": "3.11.28-DOBLES1",
-  "fase": 251,
-  "faseNombre": "DOBLES 2v2: 2 HUMANOS + 2 IA · 4 HUMANOS ONLINE",
+  "version": "3.11.29-R258",
+  "fase": 252,
+  "faseNombre": "MERGE DOBLES→MAIN · CARTELA MULTI VOLVER AL PIE · HIGIENE DE SALIDA AL HALL (r258)",
   "sdk": "1.6.0",
   "fecha": "2026-12-08",
-  "hub": "v31128-dobles1",
+  "hub": "v31129-r258",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 3002448,
-  "golden": "38d2310166630374cb53f15924bde075443bf2d0c22a332ef324fad4277e7cc1"
+  "tamano": 3005945,
+  "golden": "eee4226775b001affb98cd173bb4d590ebf1722f93bfaa483526dbda362aace5"
 }

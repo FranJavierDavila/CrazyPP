@@ -14192,6 +14192,20 @@ export class PingPongGame {
     c.restore();
   }
 
+  /** r253 · FLUID1 · la PALANCA DE SOMBRAS de la bola: saca/entra la bola
+   *  del mapa de sombras (1024², re-renderizado cada frame). Su sombra de
+   *  contacto (blob, updateBlobShadow) sigue dibujándose SIEMPRE — el
+   *  caster del mapa era redundante para el gameplay y el pass pierde un
+   *  caster. Devuelve true si cambió algo. */
+  shadowLever(on) {
+    try {
+      if (!this.ballMesh) return false;
+      if (this.ballMesh.castShadow === !!on) return false;
+      this.ballMesh.castShadow = !!on;
+      return true;
+    } catch (eSL) { return false; }
+  }
+
   drawMenuPerfiles(rects) {
     const c = this.menuCanvas.getContext('2d');
     const btn = this._menuBtn;
@@ -31453,6 +31467,12 @@ const PERF_TIERS = {
  *  media y peor segundo ≥55 (72 sostenidos con margen).
  *  ===================================================================== */
 const PERF_PISO = 72;
+/* r253 · FLUID1 · PISO DE ESCALA de la resolución dinámica honesta: la
+ * última palanca de imagen antes de admitir derrota. La EMERGENCIA A 60 Hz
+ * de r76 se RETIRA — era la «cámara lenta»: el compositor repinta con la
+ * pose vieja y el mundo se arrastra. Con el casco al límite la imagen se
+ * suaviza (0,90 → 0,80) y la TASA JAMÁS baja de 72. */
+const PERF_ESCALA_MIN = 0.80;
 class PerfManager {
   constructor(game) {
     this.g = game;
@@ -31501,8 +31521,12 @@ class PerfManager {
     try { d = JSON.parse(localStorage.getItem(PERF_LS) || 'null'); } catch (e) { d = null; }
     if (d && d.tier === this.tier && typeof d.scale === 'number') {
       // r250 · MESAS1 · la nitidez tiene PISO: un perfil guardado por la
-      // auto-calibración vieja (escala 0,8) no puede volver a nacer borroso
-      this.scale = Math.max(1.0, d.scale);
+      // auto-calibración vieja (escala 0,8) no puede volver a nacer borroso.
+      // r253 · FLUID1 · honesto en AMBOS lados: lo guardado nace dentro de
+      // [0,80..perfil] — la resolución dinámica nueva (0,80) es legítima y
+      // lo que exceda al perfil del casco se clamp al nacer.
+      this.scale = Math.min(PERF_TIERS[this.tier].scale,
+        Math.max(PERF_ESCALA_MIN, d.scale));
       this.fovea = typeof d.fovea === 'number' ? d.fovea : PERF_TIERS[this.tier].fovea;
       // r76 · perfil guardado bajo el piso 72 → se recupera al piso (la
       // barra del dueño manda; el gobernador regala imagen, no tasa)
@@ -31645,9 +31669,10 @@ class PerfManager {
     this.save();
     p.round++;
     if (p.round >= 3) {
-      // r76 · sin margen ni al mínimo de imagen: 72 Hz como suelo digno;
-      // 60 SOLO si la media ni siquiera llega a 60 (emergencia honesta)
-      this.rate = fpsAvg >= 60 ? Math.min(this.rate, PERF_PISO) : 60;
+      // r253 · FLUID1 · sin margen ni al mínimo de imagen: 72 Hz como suelo
+      // DIGNO Y JAMÁS MENOS — la emergencia a 60 (la cámara lenta) se
+      // jubila; la imagen se ajusta en el gobernador, el reloj no se toca
+      this.rate = Math.min(this.rate, PERF_PISO);
       this.lastCal = { fps: Math.round(fpsAvg), when: Date.now(), round: 3 };
       this.applyLive();
       this.save();
@@ -31741,20 +31766,25 @@ class PerfManager {
     // r84 · F180 · con el MENÚ ABIERTO la imagen NO se degrada (el dueño
     // está LEYENDO): fovea/escala intactas — sólo baja la tasa, que no
     // afecta a la nitidez del texto del arco.
+    // r253 · FLUID1 · «adiós a la cámara lenta» (dueño: «debe ir muy
+    // fluido y sin tirones»): con r250 (piso de escala 1,0) y r252
+    // (foveaMax=0) la escalera se quedó SIN palancas y el casco al límite
+    // aterrizaba en la emergencia a 60 Hz — el compositor repinta con la
+    // pose vieja y el juego se LEÍA A CÁMARA LENTA. Nuevo orden honesto:
+    // tasa 90→72 → fovea sutil (r254, techo 0,30) → palanca de sombra de
+    // la bola (el blob de contacto ya la dibuja) → resolución dinámica
+    // 0,90→0,80. LA TASA JAMÁS BAJA DE 72.
     const menuViendo = this.g.menuOpen && this.g.menuGroup &&
       this.g.menuGroup.visible;
     if (bajaTasa && this.rate > PERF_PISO + 0.5) {
       this.rate = PERF_PISO;
     } else if (!menuViendo && this.fovea < this.foveaMax() - 0.005) {
       this.fovea = Math.min(this.foveaMax(), this.fovea + 0.08);
-    } else if (!menuViendo && this.scale > 1.005) {
-      this.scale = Math.max(1.0, this.scale - 0.10);   // ya para la próxima
-    } else if (this.rate > PERF_PISO + 0.5) {
-      this.rate = PERF_PISO;         // entró con 90 y la imagen ya al mínimo
-    } else if (this.rate > 62) {
-      this.rate = 60;                // EMERGENCIA honesta (imagen al mínimo)
-    } else if (!menuViendo && this.scale > 1.005) {
-      this.scale = Math.max(1.0, this.scale - 0.05);   // colchón final (r250: piso 1,0)
+    } else if (!menuViendo && !this._sinSombraBola && this.g.shadowLever &&
+        this.g.shadowLever(false)) {
+      this._sinSombraBola = true;   // la bola sale del mapa: una vez por sesión
+    } else if (!menuViendo && this.scale > PERF_ESCALA_MIN + 0.005) {
+      this.scale = Math.max(PERF_ESCALA_MIN, this.scale - 0.10);   // próxima sesión
     }
     this._coolDown = 15; this._upStreak = 0;
     this.applyLive(); this.save();
@@ -31772,6 +31802,11 @@ class PerfManager {
       this.scale = Math.min(p.scale, this.scale + 0.10); subido = true;  // próxima sesión
     } else if (this.rate < p.rate) {
       this.rate = Math.min(p.rate, this.rate + 12); subido = true;
+    } else if (this._sinSombraBola && this.g.shadowLever &&
+        this.g.shadowLever(true)) {
+      // r253 · FLUID1 · con escala y tasa de vuelta al perfil, la bola
+      // vuelve al mapa de sombras
+      this._sinSombraBola = false; subido = true;
     } else if (this.fovea > p.fovea + 0.005) {
       this.fovea = Math.max(p.fovea, this.fovea - 0.06); subido = true;
     }

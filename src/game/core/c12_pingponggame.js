@@ -9916,22 +9916,13 @@ export class PingPongGame {
               et: pf.presenting ? T('perf_recal') : T('perf_recal_next'),
               grad: pf.presenting ? ['#ffd257', '#b3841f'] : null,
               col: pf.presenting ? '#ffe9a8' : null },
-            // r96 · NITIDEZ DEL VISOR (FFR): cuatro niveles EN VIVO
+            // r252 · BLINDAJE1 · FOVEACIÓN JUBILADA (dueño: «no sé si es
+            // foveated pero es muy molesto»): imagen COMPLETA siempre — la
+            // fila es informativa, SIN controles (los cuatro niveles r96 y
+            // su caso del despachador se retiran con esta fase).
             { tipo: 'titulo', et: T('perf_ffr') },
-            { tipo: 'filaN', fs: 20, cells: [
-              { id: 'perfFfr:max', et: T('perf_ffr_max'),
-                act: this.perf.ffr === 'max' },
-              { id: 'perfFfr:alta', et: T('perf_ffr_alta'),
-                act: this.perf.ffr === 'alta' },
-              { id: 'perfFfr:normal', et: T('perf_ffr_normal'),
-                act: this.perf.ffr === 'normal' },
-              { id: 'perfFfr:rinde', et: T('perf_ffr_rinde'),
-                act: this.perf.ffr === 'rinde' },
-            ] },
-            { id: 'perfFfr:def', icono: 'gauge', fino: true,
-              et: (this.perf.ffr === 'def' ? '✓ ' : '') + T('perf_tier_auto')
-                + ' · ' + T('perf_ffr_v', { v: pf.fovea.toFixed(2) }),
-              act: this.perf.ffr === 'def' },
+            { tipo: 'lectura', et: T('perf_ffr_off', { v: pf.fovea.toFixed(1) }),
+              col: '#98a6b4', f: 18 },
             // MOD90 (v3.8.0) · TASA XR (Quest 3): auto/120/72 — negociación
             // nativa al entrar en VR + gobernador anti-tirones (XR_HZ en c02)
             { tipo: 'titulo', et: T('perf_xrhz') },
@@ -10095,6 +10086,17 @@ export class PingPongGame {
    * el SI del prompt B ('hallask_si'). Online/passthrough: no aplica. */
   goHomeHall() {
     if (this.net.online) return false;
+    // r252 · BLINDAJE1 · SALIR AL HALL = PARTIDA ABORTADA (petición del
+    // dueño: «siempre que se sale al hall cualquier partida en curso se da
+    // por finalizada, es decir una partida abortada no da premio alguno,
+    // ni monedas ni experiencia»). La recogida de abajo ya resetea el
+    // árbitro (enterHall → startMatch): aquí se GARANTIZA el cero de
+    // premios — las oleadas de supervivencia pendientes MUEREN sin cobro
+    // (el pago diferido a la siguiente partida desaparece) — y el árbitro
+    // y el megáfono cantan el aborto. Fin de partida real ('over') no es
+    // aborto: su premio ya se cobró al cerrarse el punto definitivo.
+    const abortada = !this.inHall && !this.calib &&
+      !!(this.rules && this.rules.state && this.rules.state !== 'over');
     // r83 · el ajuste de pala se recoge ANTES de mirar el passthrough: al
     // salir del ajuste el fondo vuelve al estado del jugador y el Hall entra
     // limpio (exitCalib ya deja la estancia recuperada y el menú delante).
@@ -10102,6 +10104,11 @@ export class PingPongGame {
     if (eraPala) this.exitCalib();
     if (this.inAR && this.pstOn) return false;
     if (eraPala) return true;   // exitCalib ya dejó Hall + menú en su sitio
+    if (abortada && this.mode === 'survival' &&
+        (this.survivalRallies | 0) > 0) {
+      this.survivalRallies = 0;                    // la run abortada NO premia
+      this._survBestAlEntrar = this.survivalBest;  // el bonus de récord muere con ella
+    }
     this.closeTrainingV3();
     if (this.calib) this.exitCalib();   // recoge panel/entrenamiento y restaura
     if (this.champs) this.champs.leaveAll();
@@ -10109,6 +10116,10 @@ export class PingPongGame {
     this.aiToss = null;
     this.demoToss = null;
     this.enterHall();
+    if (abortada) {
+      this.rules.message = T('msg_abortada');
+      try { this.audio.announce(T('msg_abortada'), true); } catch (eABr) { /* */ }
+    }
     return true;
   }
 
@@ -11007,7 +11018,6 @@ export class PingPongGame {
     if (id.indexOf('diff:') === 0) return 'hint_diff';
     if (id.indexOf('mesa_skin:') === 0) return 'hint_mesa_skin';
     if (id.indexOf('perfTier:') === 0) return 'hint_perfTier';
-    if (id.indexOf('perfFfr:') === 0) return 'hint_perfFfr';
     if (id.indexOf('xrHz:') === 0) return 'hint_xrHz';   // MOD90
     if (id.indexOf('gripLoad:') === 0 || id.indexOf('gripDel:') === 0) return 'hint_cat_pala';
     const EXACT = {
@@ -13043,18 +13053,10 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
-      case 'perfFfr': {
-        // r96 · NITIDEZ DEL VISOR (foveado fijo): el dueño notaba una
-        // «deformación» en plena pantalla — el FFR agresivo del gobernador
-        // es el sospechoso. Tope manual: el gobernador nunca supera aquí.
-        if (this.perf) {
-          this.perf.setFfr(arg);
-          this.rules.message = T('msg_perf_ffr', { v: this.perf.ffrLabel() });
-        }
-        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
-        this.drawMenu();
-        break;
-      }
+      // r252 · BLINDAJE1 · caso 'perfFfr' RETIRADO: la foveación es cero
+      // por diseño (foveaMax()=0) y el Ajuste ya no ofrece niveles — la
+      // imagen es completa siempre; setFfr queda inerte para el registro
+      // viejo.
       case 'xrHz': {
         // MOD90 (v3.8.0) · TASA XR: preferencia del jugador (auto/120/72),
         // persistida en pp_xrhz y aplicada EN VIVO si hay sesión XR
@@ -17009,6 +17011,10 @@ export class PingPongGame {
    *  propio serveRelease: el natural no secuestra un paso didáctico). */
   _srvNatTick(bh) {
     if (!bh || this.tutV1 || (this.calib && this.trainV3)) return;
+    // r252 · BLINDAJE1: bajo el MENÚ la partida está detenida — el detector
+    // del gesto natural SE DESARMA (leer el menú con la bola en la mano NO
+    // es un saque: la bola no puede escaparse «por debajo» del menú).
+    if (this.menuOpen) { this._srvNatReset(); return; }
     const now = performance.now();
     // ÁRBITRO: grip pulsado = el jugador AGARRA la bola (modo 2). El natural
     // se desarma sin más (cero conflicto; el squeezeend lanzará al soltar).
@@ -26671,6 +26677,16 @@ export class PingPongGame {
         ? T('net_paused_long')
         : T('net_paused');
     }
+    // r252 · BLINDAJE1 · CONGELADOR DE MENÚ (petición del dueño: «siempre
+    // que se abre un Menú la partida se detiene, no puede seguir por
+    // abajo»): con el menú abierto en LOCAL nada corre — bola, IA(s),
+    // árbitro, saque (natural incluido), poderes y emociones quedan en el
+    // frame exacto en que se abrió; al cerrarlo TODO se reanuda donde
+    // estaba. Online fuera (su pausa ya vive en netFrozen; congelar aquí
+    // desincronizaría el duelo). El hall no juega (inHall) y el ajuste de
+    // pala/entrenamiento no es una partida (calib).
+    const menuFrozen = !this.net.online && this.menuOpen &&
+      !this.inHall && !this.calib;
 
     // 1) Palas de los mandos (solo en VR)
     if (presenting && this.grips) {
@@ -26771,7 +26787,7 @@ export class PingPongGame {
     //    v3.6.30 · en el HALL la IA duerme (su pala ya está oculta por
     //    _hallHidden): nada de pasear al rival invisible por el museo.
     const aiHit = (!active || this.inHall || this.calib || this.net.online ||
-      frozen)                                 // r29: fuera el congelador
+      frozen || menuFrozen)                  // r29: fuera el congelador · r252: menú
       ? null
       : this.ai.update(dt, this.ball, {
       canHit,
@@ -26860,7 +26876,8 @@ export class PingPongGame {
     // registerPaddleHit('player'|'ai') comparte marcador por EQUIPO y la
     // falta de doble golpe (mismo who dos veces) ya vive en Rules.
     if (this.doblesActivo && !this.net.online && !this.inHall && !this.calib &&
-        !frozen && active && !(this.champs && (this.champs.active || this.champs.testActive))) {
+        !frozen && !menuFrozen && active &&
+        !(this.champs && (this.champs.active || this.champs.testActive))) {
       const _dbSeg = this._prevBallForAI || this.ball.pos;   // barrido anti-túnel
       // — COMPAÑERO (sign +1): respeta tu alcance —
       const _dbCercaJug = playerPad.active
@@ -27023,8 +27040,10 @@ export class PingPongGame {
             // reanclaje vive ahora SOLO en el INSTANTE DE SOLTAR (ver el
             // arranque del toss, este mismo round): ahí la legalidad del
             // saque manda — huella dentro ⇒ línea de fondo +0,10 + aviso.
-          } else {
-            // bola lanzada: física real
+          } else if (!menuFrozen) {
+            // bola lanzada: física real (r252 · BLINDAJE1: bajo el menú ni
+            // siquiera el reloj del lanzamiento avanza — nada «sigue por
+            // abajo»; el rescate de 8 s no puede teleportar leyendo el menú)
             this.tossTimer += dt;
             const vy = this.ball.vel.y;
             if (this.preVy > 0 && vy <= 0 && !this.apexSignaled) {
@@ -27135,7 +27154,10 @@ export class PingPongGame {
           this.ball.vel.set(0, DIMS.serveAssistVy, 0.05);
           this.audio.serve();
         }
-      } else {
+      } else if (!menuFrozen) {
+        // r252 · el vuelo del lanzamiento de la CPU TAMBIÉN se congela con
+        // el menú abierto (antes el timer seguía y la CPU sacaba «por
+        // debajo» del panel)
         this.preVy = this.ball.vel.y;
         this.aiToss.timer -= dt;
         if (this.aiToss.timer <= 0) {
@@ -27245,7 +27267,8 @@ export class PingPongGame {
     // saque en partido: sin física, sin captura, sin peleas de amos.
     const _teeHeld = this.calib && this.trainV3 && window.__PP_TRAIN &&
       window.__PP_TRAIN.ballHeld && window.__PP_TRAIN.ballHeld() === true;
-    if (active && !holdLock && !frozen && !netFrozen && !this.inHall &&
+    if (active && !holdLock && !frozen && !netFrozen && !menuFrozen &&
+        !this.inHall &&
         !(this.champs && this.champs.testActive) && !_teeHeld) {   // prueba con la bola tomada
       const pads = [];
       if (presenting) {
@@ -27649,7 +27672,7 @@ export class PingPongGame {
     //    era falso y por eso nunca se reprodujo aquí). En el hall LOCAL no
     //    hay partido que arbitrar — la física se congela (la visita ONLINE
     //    conserva su árbitro: el fantasma y el CLAIM/ACK siguen vivos).
-    if (active && !this.calib && !frozen && !netFrozen &&
+    if (active && !this.calib && !frozen && !netFrozen && !menuFrozen &&
         !(this.inHall && !this.net.online) &&
         !(this.net.online && this.net.v2 !== 'ok' && this.net.role === 'guest')) {
       // r130 · FIX AUTO-REINICIO EN ONLINE (bug #5 de la auditoría): el
@@ -27697,10 +27720,10 @@ export class PingPongGame {
     }
     // v3.6.34 · MEGA PALA NORMATIVA: carga por rally 11+, efecto activo,
     // icono y restauraciones — barato y perezoso (nada vivo si no toca).
-    this.updateMega(dt);
+    if (!menuFrozen) this.updateMega(dt);   // r252: los poderes también duermen bajo el menú
     this._dlUpdate(dt);       // r84 · DUELOS LOCOS: tick de poderes online
     this._bolaGuard(dt);      // r25 (v3.6.120) · CONTROL TOTAL de la bola online
-    this._rivalEmoUpdate(dt);   // v3.6.49 (r57): NORMA DE EMOCIONES DEL RIVAL
+    if (!menuFrozen) this._rivalEmoUpdate(dt);   // v3.6.49 (r57) · r252: emociones quietas bajo el menú
     if (window.__PP_TRAIN) window.__PP_TRAIN.tick(dt);   // v3.0: cosmética global + entrenamiento
     if (window.__PP_TUT) window.__PP_TUT.tick(dt);       // v3.6.51 (r59): LA ACADEMIA (guion/prácticas)
     // r171 · MARCADOR DE ENTRENAMIENTO: en los modos del PRO TRAINING no
@@ -27962,8 +27985,9 @@ export class PingPongGame {
         this.aiPaddleMesh.visible = !this.inHall;   // r23: silencio visual en la visita
       }
     } else {
-      // v2.40: congelado — la pala IA conserva su última pose
-      if (!frozen) this.updateAIPaddlePose(this.aiPaddleMesh, this.ai, 'ai', dt);
+      // v2.40: congelado — la pala IA conserva su última pose (r252: TAMBIÉN
+      // bajo el menú — el rival queda quieto del todo, nada de paseos)
+      if (!frozen && !menuFrozen) this.updateAIPaddlePose(this.aiPaddleMesh, this.ai, 'ai', dt);
       // r99 · RETIRO DE LOS BRAZOS (decisión del dueño: «prefiero eliminar
       // los brazos y dejar solo un movimiento de pala correcto, que ahora
       // tampoco está correcto, no golpea la bola»): NI el GLB ni las cápsu-
@@ -27982,11 +28006,11 @@ export class PingPongGame {
       !(this.champs && (this.champs.active || this.champs.testActive));
     if (this.partnerPaddleMesh) {
       this.partnerPaddleMesh.visible = _dbOn;
-      if (_dbOn && !frozen) this.updateAIPaddlePose(this.partnerPaddleMesh, this.aiComp, 'partner', dt);
+      if (_dbOn && !frozen && !menuFrozen) this.updateAIPaddlePose(this.partnerPaddleMesh, this.aiComp, 'partner', dt);
     }
     if (this.riv2PaddleMesh) {
       this.riv2PaddleMesh.visible = _dbOn;
-      if (_dbOn && !frozen) this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
+      if (_dbOn && !frozen && !menuFrozen) this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
     }
     // v2.38/2.69: durante la PRUEBA del campeonato activo (ARKANOID de
     // La Locura o la de cualquier carpeta) la pala flotante NO se ve
@@ -31404,13 +31428,20 @@ const PERF_FFR_MODOS = {
  * gobernador SUBE cuando sobra (_stepUp vuelve al techo del tier con 20 s
  * seguidos de margen): la nitidez se gana jugando; la fluidez se hereda
  * de fábrica. */
+/* r252 · BLINDAJE1 · FOVEACIÓN CERO (petición del dueño: «no sé si es
+ * foveated pero es muy molesto y no permite jugar bien… sin tirones ni
+ * efectos raros de render»): la foveación fija — los anillos de compresión
+ * que se mueven al girar la cabeza o al moverse rápido — se RETIRA por
+ * completo: fovea 0 en los tres perfiles y techo foveaMax() = 0. La
+ * fluidez la garantiza la escalera de TASA 90→72→60 y el piso de escala
+ * 1.0 (r250); la imagen queda COMPLETA, sin anillos ni deformaciones. */
 const PERF_TIERS = {
-  quest3: { label: 'Quest 3', scale: 1.25, fovea: 0.45, rate: 90 },
+  quest3: { label: 'Quest 3', scale: 1.25, fovea: 0, rate: 90 },
   // r250 · MESAS1 · nitidez (dueño: «es preciso disponer de nitidez...
   // debemos tener siempre una configuración nítida, muy fluida y sin
   // glitches»): la Quest 2 arranca con menos compresión periférica.
-  quest2: { label: 'Quest 2', scale: 1.05, fovea: 0.55, rate: 72 },
-  gen: { label: 'VR', scale: 1.20, fovea: 0.55, rate: 72 },
+  quest2: { label: 'Quest 2', scale: 1.05, fovea: 0, rate: 72 },
+  gen: { label: 'VR', scale: 1.20, fovea: 0, rate: 72 },
 };
 /* =====================================================================
  *  r76 · FASE 172 · CADENCIA ASEGURADA — el dueño fija la barra: «al
@@ -31493,10 +31524,12 @@ class PerfManager {
    *  se movían al girar la cabeza. La fluidez la garantiza la escalera de
    *  TASA 90→72→60, no la compresión periférica). */
   foveaMax() {
-    if (this.ffr !== 'def' && PERF_FFR_MODOS[this.ffr] != null) {
-      return PERF_FFR_MODOS[this.ffr];
-    }
-    return 0.55;
+    // r252 · BLINDAJE1 · SIEMPRE 0: la foveación se jubila (sospecha del
+    // dueño: «no sé si es foveated pero es muy molesto»). Las preferencias
+    // FFR viejas (ppxr_perf_v2 · perfFfr:* en el registro) quedan inertes:
+    // el techo es cero y NINGÚN camino (sonda, gobernador, menú) puede
+    // levantar anillos de compresión jamás.
+    return 0;
   }
   /** r96 · ajusta el tope de nitidez EN VIVO ('max'|'alta'|'normal'|'rinde'|'def'). */
   setFfr(mode) {

@@ -10,8 +10,9 @@
      candado (sin monedas NO abre compra) y la regla del campeón.
   3) CHIP «EN USO» en Mi perfil (tile equipado) y en la tienda (medallón
      'actual'): muestreo de píxeles oro #ffd257 en la posición del chip.
-  4) NITIDEZ: piso de escala 1.0 (nunca 0.8/0.75), foveaMax 0.55,
-     Quest 2 arranca a fovea 0.55 — asertos estructurales del compilado.
+  4) NITIDEZ: piso de escala 1.0 (nunca 0.8/0.75); r252 · BLINDAJE1:
+     foveaMax 0 (foveación jubilada) y Quest 2 arranca a fovea 0 — asertos
+     estructurales del compilado (re-pinados a la fase 252).
 Capturas en scripts/probe_out/r250_*.png · 0 pageerrors exigido.
 NOTA DE NAVEGACIÓN: los retornos usan ESTADO directo (menuPage = … +
 drawMenu) — el arnés histórico cubre los botones de atrás."""
@@ -175,9 +176,10 @@ async def main():
         # — 2 · NITIDEZ (estructural) —
         afirma('PERF·piso de escala 1.0 en la escalera',
                game_html.count('Math.max(1.0, this.scale') >= 3)
-        afirma('PERF·foveaMax 0.55', '    return 0.55;' in game_html)
-        afirma('PERF·Quest 2 arranca fovea 0.55',
-               "quest2: { label: 'Quest 2', scale: 1.05, fovea: 0.55, rate: 72 }" in game_html)
+        # r252 · BLINDAJE1 · la foveación se jubila: techo SIEMPRE 0
+        afirma('PERF·foveaMax 0 (r252)', '    return 0;' in game_html)
+        afirma('PERF·Quest 2 arranca fovea 0 (r252)',
+               "quest2: { label: 'Quest 2', scale: 1.05, fovea: 0, rate: 72 }" in game_html)
         afirma('PERF·perfil guardado nunca nace bajo 1.0',
                'this.scale = Math.max(1.0, d.scale);' in game_html)
 

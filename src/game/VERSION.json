@@ -1,10 +1,10 @@
 {
-  "version": "3.11.27-SAQUE1",
-  "fase": 251,
-  "faseNombre": "SAQUE NATURAL: LANZA CON EL IMPULSO DE LA MANO",
+  "version": "3.11.28-BLINDAJE1",
+  "fase": 252,
+  "faseNombre": "BLINDAJE1",
   "sdk": "1.6.0",
   "fecha": "2026-12-08",
-  "hub": "v31127-saque1",
+  "hub": "v31128-blindaje1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2976016,
-  "golden": "93f5ca095122c265171f70fd788ec6864e15b0f79760d63deaa1248847dc8693"
+  "tamano": 2979331,
+  "golden": "7ef4a78bdaeb20e01fe3a854317f2bcc07666f6942ac9fde9d0f97a5d56fdea4"
 }

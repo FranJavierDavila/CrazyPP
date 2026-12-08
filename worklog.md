@@ -15271,3 +15271,70 @@ el arranque arrastra el RESIDUO de la demo de portada ('la tormenta se
 disipa' = arc_elec_fin): el check del texto ES/EN del saque va ESTÁTICO
 contra game.html · (4) el exitHall() es OBLIGATORIO antes de resetToss en
 las sondas de partida (el hold del saque no corre en el hall — v3.6.30).
+
+## §147 · fase 252 · v3.11.28-BLINDAJE1 · BLINDAJE DEL JUEGO · MENÚ QUE CONGELA, ABORTO SIN PREMIO Y FOVEACIÓN JUBILADA
+Petición del dueño: «Ojo: siempre que se abre un Menú la partida se detiene,
+no puede seguir por abajo; y siempre que se sale al hall cualquier partida en
+curso se da por finalizada, es decir una partida abortada no da premio alguno,
+ni monedas ni experiencia. Debemos blindar el juego contra los glitches, no sé
+si es foveated pero es muy molesto y no permite jugar bien; pensemos en que el
+jugador puede estar moviéndose rápido y debe ir muy fluido y sin tirones ni
+efectos raros de render».
+
+(1) CONGELADOR DE MENÚ (r252 · animate): bandera menuFrozen = !net.online &&
+menuOpen && !inHall && !calib tras netFrozen — con el menú abierto en LOCAL la
+simulación entera se para en el frame exacto: física de la bola (gate && 
+!menuFrozen en el bloque stepPhysics), IA 1v1 y DOBLES 2v2 (null si menuFrozen),
+árbitro (handleEvents/update — el auto-revancha de 8 s también duerme bajo el
+menú), SAQUE (el detector del gesto natural _srvNatTick se DESARMA con menú
+abierto: leer el panel con la bola en la mano NO puede lanzar; el reloj del
+toss propio y el vuelo del lanzamiento de la CPU tampoco avanzan — nada «sigue
+por abajo», el rescate de 8 s no teleporta leyendo), poderes (updateMega:
+oscuridad/fénix/prisma/crono/loca/onda/salva/ancla/clon/elec/red) y emociones
+del rival (_rivalEmoUpdate) + poses de las palas IA. La bola en mano SIGUE
+pegada a la palma (glue intacto: es tu mano la que se mueve) y al CERRAR el
+menú todo se reanuda donde estaba. Online fuera (su pausa ya vive en netFrozen;
+congelar aquí desincronizaría el duelo) y hall/calib no juegan.
+
+(2) ABORTO SIN PREMIOS (goHomeHall): abortada = !inHall && !calib &&
+rules.state !== 'over' (el fin de partida real ya cobró — no es aborto). Las
+oleadas de supervivencia PENDIENTES MURIERON sin cobro (survivalRallies = 0 +
+_survBestAlEntrar refrescado: el pago diferido de r241 en switchMode y en el
+arranque de sesión ya NO puede resucitar una run abortada) y el árbitro canta
+«PARTIDA ABORTADA · SIN PREMIO» (msg_abortada ES/EN nuevo en c00) por cartel +
+megáfono. recordMatch/premio legítimos INTACTOS (el control A3 de la sonda
+paga un partido real terminado). ELO/victorias/derrotas/logros también a cero
+en el aborto (recordMatch jamás llega: el árbitro se resetea en enterHall).
+
+(3) FOVEACIÓN JUBILADA (dueño: «no sé si es foveated pero es muy molesto… sin
+efectos raros de render»): PERF_TIERS fovea 0.45/0.55/0.55 → 0 en los tres
+perfiles y foveaMax() → 0 SIEMPRE (techo absoluto): la sonda, el gobernador
+continuo, el restaurador del menú y los perfiles viejos guardados
+(ppxr_perf_v2 con fovea 0.5 y preferencias perfFfr:*) quedan CLAMPADOS a 0 —
+NINGÚN camino puede levantar anillos de compresión jamás. AJUSTES ›
+RENDIMIENTO: los cuatro niveles r96 (perfFfr:max/alta/normal/rinde) + AUTO se
+RETIRAN con su caso del despachador y su hint; queda la fila informativa
+«Foveación 0.0 · imagen COMPLETA, sin anillos» (perf_ffr_off ES/EN). La
+fluidez sigue en la escalera de TASA 90→72→60 (gobernador XR + PERF PISO 72)
+y el PISO de escala 1.0 de r250 (la imagen nunca baja del muestreo nativo).
+
+PIEZAS: c12 · menuFrozen + 9 gates (IA, dobles, física, árbitro, toss propio,
+toss CPU, updateMega, rivalEmo, poses IA) · _srvNatTick guard · goHomeHall
+abortada · PERF_TIERS/foveaMax · filas FFR del menú · caso perfFfr retirado ·
+hint map · c00 · msg_abortada + perf_ffr_off ES/EN. QA: probe_blind1_r252.py
+NUEVA 28/0 (TX sellos ES/EN + filas FFR retiradas + congelador en el
+compilado · F foveaMax/clamp/_stepDown · C1 congelador con muestreo en serie
+(600 ms con bola/vel/IA byte-exacto + reanudación) · C2 saque natural bajo
+menú no lanza y al cerrar vuelve · A1 aborto partido cero monedas/XP/ELO/W/L
++ sin pago diferido · A2 supervivencia: oleadas a cero y switchMode no paga ·
+A3 recordMatch legítimo SÍ paga · 0 pageerrors) + regresión VERDE: saque_r251
+PASS (los 3 modos intactos) · sync 33/33 · salir PASS · setf 25/25 · crear
+PASS · mapa 32/32 · mesas 34/0 (RE-PINADA: foveaMax 0 y Quest 2 fovea 0, fase
+252) · entra 29/0 (os._exit determinista añadido: el aexit de Playwright
+colgaba) · inv 21/0 · shop5 25/0 · shop5_en 4/0 · qa_r243_pin 46/0 ·
+qa_version 31/0 · audit_r244 19 OK · 0 fallos (1 aviso de deuda: mus1/mus2/voz
+sondas recuperadas del snapshot f228-230 que prueban la UI vieja de música —
+re-escritura pendiente, NO forman parte de la batería) · qa_rendimiento 16/0 ·
+re-pins a 3.11.28-BLINDAJE1 (sync/salir/setf/crear/mapa) · golden nuevo
+7ef4a78bdaeb20e0… (2,979,331 B byte-exacto) · sello bump_version (c00+badge+
+hub+sw.js+VERSION.json).

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba visual · composición exacta del marcador (v3.10.14)</title>
+<style>body{margin:0;background:#0b0e12;color:#cfd8e0;font:14px/1.5 system-ui;padding:16px}canvas{max-width:100%;height:auto;display:block;margin:12px 0}</style></head>
+<body>
+<h2 style="margin:0 0 4px">Composición EXACTA del scoreboard (matemática del pintador c08 · v3.10.14-AVT4)</h2>
+<p style="margin:0 0 8px">Los valores medidos EN PRODUCCIÓN: busto robot = 0.796875 (antes, con el bug: 0.0078) · hueco bronce = 0.75390625 · R_CIRCULO_ARTE = 113.5</p>
+<canvas id="sb" width="2048" height="512"></canvas>
+<script>
+const R = 113.5, cxA = [314, 1700], cyA = 184;
+const busto = 0.796875, hueco = 0.75390625;          // medidos en producción
+const k = 1.28 * busto;
+const rAvatar = Math.min(Math.max((k <= 1 ? R / k : R), R * 0.7), R * 1.6);   // 113.5 (clip manda)
+const rMarco  = Math.min(Math.max(R / (1.03 * hueco), R * 0.7), R * 1.6);     // ≈146.2
+const cv = document.getElementById('sb'), ctx = cv.getContext('2d');
+
+// exactamente como el cargador: pintar el arte y medir
+function mide(img, tipo) {
+  const lado = img.naturalWidth || 512, mc = document.createElement('canvas');
+  mc.width = lado; mc.height = lado;
+  const mx = mc.getContext('2d', { willReadFrequently: true });
+  mx.drawImage(img, 0, 0, lado, lado);
+  const dat = mx.getImageData(0, 0, lado, lado).data, rads = [];
+  for (const rayo of [[1,0],[0,1],[-1,0],[0,-1],[.71,.71],[-.71,.71],[.71,-.71],[-.71,-.71]]) {
+    let ultimo = 0;
+    if (tipo === 'avatar') {
+      for (let rr = 2; rr < lado / 2; rr++) {
+        const x = ((lado/2) + rayo[0]*rr)|0, y = ((lado/2) + rayo[1]*rr)|0;
+        if (dat[(y*lado + x)*4 + 3] > 40) ultimo = rr;     // ÚLTIMA opacidad (fix AVT4b)
+      }
+    } else {
+      for (let rr = 2; rr < lado / 2; rr++) {
+        const x = ((lado/2) + rayo[0]*rr)|0, y = ((lado/2) + rayo[1]*rr)|0;
+        if (dat[(y*lado + x)*4 + 3] > 40) { ultimo = rr; break; }   // 1ª = hueco del anillo
+      }
+    }
+    if (ultimo) rads.push(ultimo);
+  }
+  rads.sort((a, b) => a - b);
+  return rads.length ? rads[rads.length >> 1] / (lado / 2) : 0;
+}
+
+function dibujaAvatar(c, cx, cy, r, im) {
+  c.save(); c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.clip();
+  const s = r * 2.56; c.drawImage(im, cx - s/2, cy - s/2, s, s); c.restore();
+}
+function dibujaMarco(c, cx, cy, r, im) {
+  c.save(); c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.clip();
+  const s = r * 2; c.drawImage(im, cx - s/2, cy - s/2, s, s); c.restore();
+}
+
+function pinta(fondo, av, mc) {
+  ctx.clearRect(0, 0, 2048, 512);
+  ctx.drawImage(fondo, 0, 0, 2048, 512);            // el recorte del dueño (alfa intacta)
+  const bMed = mide(av, 'avatar'), hMed = mide(mc, 'marco');
+  const kM = 1.28 * bMed;
+  const rA = Math.min(Math.max((kM <= 1 ? R / kM : R), R * 0.7), R * 1.6);
+  const rM = Math.min(Math.max(R / (1.03 * hMed), R * 0.7), R * 1.6);
+  document.getElementById('out').textContent =
+    `medido en esta página · busto=${bMed.toFixed(4)} → r avatar=${rA.toFixed(1)} px · hueco=${hMed.toFixed(4)} → r marco=${rM.toFixed(1)} px`;
+  for (const cx of cxA) {
+    dibujaAvatar(ctx, cx, cyA, rA, av);
+    dibujaMarco(ctx, cx, cyA, rM, mc);
+  }
+  ctx.fillStyle = '#f2f4f6'; ctx.font = '800 172px system-ui'; ctx.textAlign = 'center';
+  ctx.fillText('7', 566, 298); ctx.fillText('5', 1452, 298);
+}
+
+const fondo = new Image(), av = new Image(), mc = new Image();
+let n = 0;
+const listo = () => { if (++n === 3) pinta(fondo, av, mc); };
+fondo.onload = listo; av.onload = listo; mc.onload = listo;
+fondo.src = '../../public/assets/ui/marcador.png';
+av.src = '../../public/assets/ui/Avatares/b8.png';
+mc.src = '../../public/assets/ui/Marcos/m4.png';
+</script>
+<p id="out">cargando arte…</p>
+</body></html>

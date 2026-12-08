@@ -15216,3 +15216,86 @@ admin, no el permiso del token; la prueba honesta es el git push: 403 en pages
 y en rama de prueba) — el dueño genero un 2.º fine-grained con Contents
 Read+write y el pipeline completo salio a la primera. worklog.md sin acentos
 solo en esta linea de cierre por el heredoc.
+
+FASE 251 · DOBLES-1 · rama dobles-fase251 (NO mergeada: la oficial sigue en
+v3.11.26-MESAS1) · estudio del informe aprobado y el dueño ordena: «vamos alla,
+rama separada de la oficial para no mezclar, e implementar la modalidad de 2
+humanos contra la maquina y los 2 contra 2 humanos». LOS DOS MODOS NUEVOS EN
+UNA FASE. (1) MODO A «2 HUMANOS + 2 IA» COMPLETO: sala 1v1 intacta (2 miembros)
++ MARCO COMPARTIDO (dbRaw) — la pose del compañero viaja cruda y el mismo lado
+la lee con IDENTIDAD (posFromNetPoseRaw/quatFromNetRaw nuevos) mientras la bola
+pre-espejada del cable se recupera con la INVOLUCIÓN R (posInvolucra/vec/spin:
+−x, −3.2−z sobre SNAP/HIT/HANDOFF/applyBallStream/drainNetwork, el emisor ya
+espeja para el receptor 1v1 y el mate la deshace) + sello mv del EMISOR en el
+hit v1 (mv=1 «soy tu compañero») para unificar Modo A y B en el árbitro ·
+PAQUETE AX nuevo (flag F_AI bit2 en el códec PPNET, PROTO 3 intacto — build
+mixto sigue rechazando HELLO): host emite las 2 palas de sus IA a 30 Hz
+(21 HDR + 1 contador + 2×10 B ≈ 52 B) y el invitado las interpola (dbAISend/
+remoteAI + _dbAISample/_dbAIPinta) · MALLA DE MESHES: el compañero humano vive
+en aiPaddleMesh (puente AVT2 vivo en los dos extremos), IA 1 → partnerPaddleMesh
+(local en host) y IA 2 → riv2PaddleMesh · IA del host con la MISMA física
+honesta del 1v1 (barrido anti-túnel, árbitro de alcance 0,50 m, holdTarget del
+stance en saque) y SUS golpes emiten netLocalHit (HIT real al invitado) — el
+FSM 1v1 (HELD/OWN/GHOST/AUTH + handoff) gobierna el partido entero: host saca/
+IA saca con slot, el golpe del compañero llega como HIT validado (slot deducido
+de la MITAD del golpe en el marco compartido: z>TABLE_CZ ⇒ mate, z< ⇒ IA —
+cero bytes nuevos) · la mitad propia es JUGABLE EN FANTASMA (r110) así ambos
+humanos golpean la bola compartida · saque por SLOT (dbSacaYo: rueda ITTF da el
+saque a mate/ai/ai2; el que no saca no prepara) + AX de serveFromAI con slot.
+(2) MODO B «4 HUMANOS» (infra completa, partida host-autoritaria): sala de 4
+(host + 3 invitados) con TODOS los invitados como extra de SALA (salaSolo:
+señalización/voz/roster, sin transporte 1v1 — el guard r122 respeta huecos y
+dobles4 nunca abre camino completo) + RELAY de señalización por el anfitrión
+({t:'sig' from→to} + roster {ms,hostId} difundido en cada alta/baja + 'hi' con
+nombre por onData(d,conn) — el host de dobles4 no tiene this.conn) + módulo
+NUEVO src/game/modules/net_dobles.js (c09d · DoblesMesh): malla de 6 enlaces
+RTCPeerConnection (fast no-ordenado + rel ordenado, ICE_ASYNC del worker,
+dialer = peerId menor, allow-list _meshAllow en el guard r146 para fellows),
+pose binaria PPNET 60/30 Hz con eco NTP lite, SNAP de la bola del host (fan-out
+30 Hz), vista por enlace (mate identidad / opp involución) normalizada AL
+RECIBIR, voz directa entre todos (llamadas PeerJS al pid), abandono por
+connectionState → roster actualizado · plano de control del host por BROADCAST
+(mstart/sync 'y'/resync via sendRelSala/broadcastSala + 'resync-bc' nuevo) —
+los miembros van en sombra (_netGuard/_isGuest al recibir db=2) y golpean por
+el camino v1 'h' con sello mv + _dbPid (drainNetwork mapea pid→slot con
+mesh.slotDePid: mate/ai/ai2) · render de los 3 remotos (A2→partner, B1→ai con
+AVT2, B2→riv2) desde las poses de la malla (_dbPintaMesh). (3) ÁRBITRO ITTF
+(Rules): setDobles({opener,names}) + slots 'player'/'mate'/'ai'/'ai2' · RUEDA
+DE SAQUE A1→B1→A2→B2 (cada 2 puntos, 1 en iguala, orden por abridor —
+computeNextServer) con nextServerSlot por el sync ('ss' con remapeo de
+perspectiva) · ALTERNANCIA 2.8.1 por EQUIPO (memoria _dbUltimo renace por
+saque: A1→B1→A1 es falta aunque el rival golpease en medio) · SAQUE DIAGONAL
+2.6.2 (1.er bote en el derecho del sacador x>0 lado jugador, 2º en el derecho
+del receptor; causa srvdiag neutra) · nombres por slot (dbNames/nombreSlot) +
+mensajes db_srv_mate/db_srv_ia · causa 'dblhit' intacta. (4) UX: las DOS
+tarjetas «JUEGOS POR PAREJAS» de la cartela CREAR PARTIDAS (fase 238,
+decorativas a la espera del 2v2) toman flujo real mjdbia/mjdb4 (dos pasos r80/
+r169 intactos: modalidad→visibilidad→sala; fallback sin arte con 4 _modeCard)
++ presencia/invitaciones dejan pasar doblesIA/dobles4 (c09c) + join público de
+dobles4 con salaSolo + textos ES/EN (13 llaves db_*). (5) GOBERNADOR: suelo
+90 Hz en dobles online (_db90Piso al mstart) — la modalidad no baja del
+mínimo de la tienda Meta. QA EN LA RAMA: build_game --escribir OK (2,993,877 B
+· golden de MESAS1 intacto porque la rama no se deploya) · node --check 6
+ficheros · qa_rendimiento 12 OK 0 FALLOS (sweep200k 43.6 · bounce 5.5 ·
+presupuesto re-fijado --update tras +25.9 KB legítimos de fase) ·
+probe_entra_r246 29 PASS 0 FAIL (arranque completo sin pageerrors) ·
+qa_dobles_arbitro_r251 19 OK 0 FALLOS NUEVO (rueda 4 puntos, alternancia legal
+y con falta, equipos, diagonal en los dos botes, nombres, apagado) ·
+probe R246 corrió ANTES del fix de alternancia (cosmético para el arranque).
+LECCIONES: la convención del cable está ESCRITA en net_engine r81-170 («el
+paquete viaja YA en el marco del receptor; UN solo espejo por camino») — el
+marco compartido del dobles NO cambia la emisión: cambia la DECODIFICACIÓN
+(pose identidad para el mate, bola con la involución que deshace el pre-espejo)
+· ITTF 2.8.1 es alternancia POR EQUIPO en todo el rallye, no golpe
+consecutivo (el 1.er banco lo cazó) · el 'h' v1 necesita el pid del EMISOR
+(onData(d,conn)) porque el host de dobles4 no tiene this.conn · MultiEdit no
+es atómico en este entorno: verificar tras cada tanda (dos tandas se partieron
+y una se comió una línea de comentario) · el bench node exige three instalado
+(npm i three@0.186.1 — node_modules no venía en el re-clone).
+PENDIENTE EN LA RAMA (honesto): Modo B sin probar con 4 cascos reales
+(señalización + voz + poses + bola host-autoritaria implementados; la sonda F2
+del informe — 90 Hz medida en casco — sigue siendo el gate antes de pulir
+claims multi/jugadores-per-side) · la dirección del campo derecho del saque
+(x>0 lado jugador) sale de la geometría del recenter y DEBE validarse en el
+casco (si sale invertido, un flip de constante en handleEvents) · push de la
+rama pendiente de token con Contents Read+write.

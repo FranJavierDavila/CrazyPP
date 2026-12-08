@@ -504,6 +504,13 @@ export class PingPongGame {
     this._megaIconModo = '';          // '' | 'inv' inventario | 'act' activo
     // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) + voz
     this.net = new NetLink(this);
+    // FASE 251 · DOBLES ONLINE · estado de los modos 2v2 (rama
+    // dobles-fase251): 'A' = 2 humanos + 2 IA · 'B' = 4 humanos (malla).
+    // null = 1v1 clásico; dobles LOCAL (M7c) sigue su camino propio.
+    this.doblesNet = null;
+    this._db90Activo = false;    // suelo de 90 Hz del gobernador activo
+    this._dbRoster = null;       // { ms, hostId } sala de 4
+    this.mesh = null;            // DoblesMesh (c09d) — sólo Modo B
     // r127 · P4.2 · AUTODIAGNÓSTICO DE VERSIÓN: mi build contra la web
     // (PAGES-VERSION.txt, red primero). Fire-and-forget: jamás bloquea el
     // arranque; sin red o sin fichero → silencio. Si los DOS cascos
@@ -1578,6 +1585,167 @@ export class PingPongGame {
    * El anfitrión lleva las reglas y el marcador; el invitado recibe el
    * estado por red (reglas sombra). Cada lado simula la bola cuando es su
    * dueño (último golpeador / sacador) y la emite a 20 Hz. */
+  /* ---------- FASE 251 · DOBLES ONLINE — helpers del núcleo ---------- */
+
+  /** nombre propio para el roster/marcador (capa social, tolerante) */
+  netNombre() {
+    try { return (this.social && typeof this.social.nombre === 'function') ? this.social.nombre() : ''; } catch { return ''; }
+  }
+
+  /** nombres HOST-relativos [A1,A2,B1,B2] para el mstart de dobles:
+   *  A1 = yo (anfitrión) · A2 = invitado (roster 'hi') · B1/B2 = IA.
+   *  En Modo B (4 humanos) B1/B2 son los invitados 2.º/3.er del roster. */
+  _dbNombresMstart() {
+    const yo = String(this.netNombre() || '').slice(0, 12) || 'J1';
+    if (this.net.modoSala === 'dobles4') {
+      const ms = (this._dbRoster && this._dbRoster.ms) || [];
+      const otros = ms.map((x) => String((x && x.n) || '').slice(0, 12));
+      return [yo, otros[0] || 'J2', otros[1] || 'J3', otros[2] || 'J4'];
+    }
+    const nomInv = (() => {
+      try {
+        if (this.net.conn && this.net._guestNames) return this.net._guestNames.get(this.net.conn.peer) || '';
+      } catch { /* */ }
+      return '';
+    })();
+    return [yo, nomInv || 'J2', T('db_ai_name1'), T('db_ai_name2')];
+  }
+
+  /** gobernador · SUELO DE 90 Hz en dobles online (compromiso del estudio:
+   *  la modalidad exige la tasa mínima de la tienda Meta en todo momento;
+   *  la escalera 90→72→60 queda reservada al 1v1/entrenamiento). */
+  _db90Piso() {
+    this._db90Activo = true;
+    try {
+      if (this._xrSess && typeof this._xrSess.updateTargetFrameRate === 'function') {
+        this._xrSess.updateTargetFrameRate(90);
+        this.xrTargetHz = 90;
+      }
+    } catch { /* la sesión aplica su piso en el próximo frame */ }
+  }
+
+  /** mensaje de saque con SLOT ITTF (dobles): quién saca y con qué nombre */
+  _dbSrvMsg() {
+    if (!this.doblesActivo || !this.rules.dbSlots) return null;
+    const sl = this.rules.nextServerSlot;
+    if (!sl || sl === 'player') return T('serve_go');
+    if (sl === 'mate') return T('db_srv_mate', { n: this.rules.nombreSlot('mate') });
+    return T('db_srv_ia', { n: this.rules.nombreSlot(sl) });
+  }
+
+  /** FASE 251 · ¿la bola del SAQUE es MÍA (en mi mano)? En dobles la rueda
+   *  ITTF puede dar el saque al COMPAÑERO (slot 'mate') o a una IA del
+   *  equipo rival — el equipo ('player'/'ai') ya NO basta. */
+  _dbSacaYo(serverTeam) {
+    if (!this.doblesActivo || !this.rules.dbSlots) return serverTeam === 'player';
+    const sl = this.rules.nextServerSlot;
+    if (this.doblesNet === 'A') {
+      return this.net.role === 'host'
+        ? (sl === 'player' || sl === 'ai' || sl === 'ai2')   // humano local o IA
+        : sl === 'mate';                                     // sólo el compañero
+    }
+    return serverTeam === 'player';   // Modo B: decide la malla (fase 251.2)
+  }
+
+  /** FASE 251 · Modo A · pinta una pala de IA REMOTA (paquete AX): arrays
+   *  ya en marco compartido (el códec re-ancla la Y) → identidad + lerp. */
+  _dbAIPinta(mesh, idx, dt) {
+    const list = this.net.remoteAI;
+    if (!list || !list[idx]) return;
+    const s = list[idx];
+    if (!this._dbAITmpP) {
+      this._dbAITmpP = new THREE.Vector3();
+      this._dbAITmpQ = new THREE.Quaternion();
+    }
+    this._dbAITmpP.set(s.pp[0], s.pp[1], s.pp[2]);
+    this._dbAITmpQ.set(s.pq[0], s.pq[1], s.pq[2], s.pq[3]);
+    const f = 1 - Math.exp(-16 * dt);
+    mesh.position.lerp(this._dbAITmpP, f);
+    mesh.quaternion.slerp(this._dbAITmpQ, f);
+  }
+
+  /** FASE 251 · Modo B · pinta los 3 humanos remotos desde la malla:
+   *  A2 (compañero) → partnerPaddleMesh · B1 → aiPaddleMesh · B2 → riv2. */
+  _dbPintaMesh(dt) {
+    if (!this.mesh || !this.mesh.activo) return;
+    const poseDe = (sl) => {
+      const pid = this.mesh.pidDeSlot(sl);
+      const l = pid && this.mesh.links.get(pid);
+      return (l && l.remotePose && (performance.now() - l.remotePoseT < 600)) ? l.remotePose : null;
+    };
+    const pinta = (mesh, s) => {
+      if (!mesh || !s) return;
+      if (!this._dbAITmpP) {
+        this._dbAITmpP = new THREE.Vector3();
+        this._dbAITmpQ = new THREE.Quaternion();
+      }
+      this._dbAITmpP.set(s.pp[0], s.pp[1], s.pp[2]);
+      this._dbAITmpQ.set(s.pq[0], s.pq[1], s.pq[2], s.pq[3]);
+      const f = 1 - Math.exp(-18 * dt);
+      mesh.position.lerp(this._dbAITmpP, f);
+      mesh.quaternion.slerp(this._dbAITmpQ, f);
+    };
+    pinta(this.partnerPaddleMesh, poseDe('mate'));
+    pinta(this.aiPaddleMesh, poseDe('ai'));
+    pinta(this.riv2PaddleMesh, poseDe('ai2'));
+  }
+
+  /** FASE 251 · Modo A · muestra AX del ANFITRIÓN: pose de las dos palas
+   *  de IA en crudo compartido (rig-local, igual que la pose humana) —
+   *  reutiliza los dos slots del paquete, cero allocations. */
+  _dbAISample() {
+    if (!this.net.online || this.net.role !== 'host') return;
+    if (!this.partnerPaddleMesh || !this.riv2PaddleMesh) return;
+    if (!this.net.dbAISend) {
+      this.net.dbAISend = [
+        { pp: [0, 0, 0], pq: [0, 0, 0, 1] },
+        { pp: [0, 0, 0], pq: [0, 0, 0, 1] },
+      ];
+    }
+    const a = this.net.dbAISend;
+    const m1 = this.partnerPaddleMesh, m2 = this.riv2PaddleMesh;
+    a[0].pp[0] = m1.position.x; a[0].pp[1] = m1.position.y; a[0].pp[2] = m1.position.z;
+    a[0].pq[0] = m1.quaternion.x; a[0].pq[1] = m1.quaternion.y;
+    a[0].pq[2] = m1.quaternion.z; a[0].pq[3] = m1.quaternion.w;
+    a[1].pp[0] = m2.position.x; a[1].pp[1] = m2.position.y; a[1].pp[2] = m2.position.z;
+    a[1].pq[0] = m2.quaternion.x; a[1].pq[1] = m2.quaternion.y;
+    a[1].pq[2] = m2.quaternion.z; a[1].pq[3] = m2.quaternion.w;
+  }
+
+  /** FASE 251 · MI slot ITTF para el sello mv del cable (sendHit):
+   *  Modo A: anfitrión 'player' · invitado 'mate'. Modo B: lo fija la malla. */
+  _dbMiSlot() {
+    if (this.doblesNet === 'B' && this.mesh) return this.mesh.miSlotDe() || 'ai';
+    return this.net.role === 'guest' ? 'mate' : 'player';
+  }
+
+  /** FASE 251 · DOBLES 4 · roster de la sala (host difunde; c09d lo usa) */
+  onDoblesRoster(ms, hostId) {
+    this._dbRoster = { ms: Array.isArray(ms) ? ms : [], hostId: hostId || '' };
+    // la malla nace con el primer roster de una sala de 4 (antes del
+    // mstart: los dials de señalización se arman en la sala)
+    if (!this.mesh && this.net.modoSala === 'dobles4') {
+      this.mesh = new DoblesMesh(this);
+    }
+    try { if (this.mesh) this.mesh.roster(this._dbRoster); } catch { /* */ }
+  }
+
+  /** señalización de la malla reenviada por el anfitrión */
+  onDoblesSig(from, pay) {
+    try { if (this.mesh) this.mesh.sigEntrante(from, pay); } catch { /* */ }
+  }
+
+  /** miembro extra en la sala (salaSolo): mensaje honesto de espera */
+  onSalaSoloLista() {
+    this._dueloPend = false;
+    this.rules.message = T('db_salasolo_msg');
+  }
+
+  /** conn entrante de un FELLOW de la malla (guard r146 filtrado) */
+  onDoblesMeshIn(conn) {
+    try { if (this.mesh) this.mesh.connEntrante(conn); else conn.close(); } catch { /* */ }
+  }
+
   startOnlineSession() {
     this._salaEnEspera = false;   // r78 · la sala dejó de esperar: hay duelo
     // r74 · FASE 170 · EL DUELO NO IRRUMPE: si soy el ANFITRIÓN, la sesión
@@ -1671,7 +1839,10 @@ export class PingPongGame {
       return;
     }
     this._dueloForceStart = false;
-    if (this.net.v2 === 'ok') {
+    // FASE 251 · DOBLES 4 · la partida arranca con la malla lista (el
+    // transporte 1v1 no existe en dobles4: todos los invitados son de sala)
+    const meshLista = this.doblesNet === 'B' || ((this.net.modoSala === 'dobles4') && this.mesh && this.mesh.lista());
+    if (this.net.v2 === 'ok' || (meshLista && this.net.modoSala === 'dobles4')) {
       // r130 · GUARDA ANTI DOBLE MSTART: si hay una cuenta atrás viva (el
       // auto-arranque del enlace, o un pulsón segundos atrás), un segundo
       // mstart re-resetaría la partida EN EL INVITADO a mitad de arranque
@@ -1681,10 +1852,18 @@ export class PingPongGame {
       if (this.net.mstartReciente && this.net.mstartReciente()) return;
       // r79 · v2: nueva partida = nuevo MATCH_START sincronizado (spec §3.8)
       // r84 · + md: el modo elegido por el ANFITRIÓN viaja en el mstart
+      // FASE 251 · DOBLES · + db (variante) y nm (nombres de los 4 slots
+      // HOST-relativos [A1,A2,B1,B2]): 1 = «2 humanos + 2 IA», 2 = «4 humanos».
       const md = (this._mjMode === 'duelos') ? 'duelos' : 'match';
+      const dbM = (this.net.modoSala === 'doblesIA') ? 1
+        : (this.net.modoSala === 'dobles4') ? 2 : 0;
+      const nmM = dbM ? this._dbNombresMstart() : null;
       const startAt = this.net.hostNowMs() + PPNET.VP.COUNTDOWN_MS;
-      this.net.sendRel({ k: 'mstart', sa: startAt, fs: 'host', bo: 3, md });
-      this.onNetMatchStart({ startAt, fs: 'host', bo: 3, md });
+      // FASE 251 · DOBLES 4 · el mstart viaja por broadcast (sin this.conn)
+      const mst = { k: 'mstart', sa: startAt, fs: 'host', bo: 3, md, db: dbM, nm: nmM };
+      if (dbM === 2) this.net.sendRelSala(mst);
+      else this.net.sendRel(mst);
+      this.onNetMatchStart({ startAt, fs: 'host', bo: 3, md, db: dbM, nm: nmM });
       return;
     }
     if (this.net.v2 === 'pending') {
@@ -1726,7 +1905,58 @@ export class PingPongGame {
     // r23 · si alguien está visitando el museo, la cancha VUELVE antes de
     // la cuenta atrás (el hall escondía mesa/marcador: nacería invisible)
     if (this.inHall) this.exitHall();
-    this.doblesActivo = false;   // M7c (r119): online JAMÁS lleva dobles
+    // FASE 251 · DOBLES ONLINE · db en el mstart (autoridad del anfitrión):
+    // 1 = Modo A «2 humanos + 2 IA» · 2 = Modo B «4 humanos». Los nombres
+    // viajan en nm [A1,A2,B1,B2] HOST-relativos → remapeo de perspectiva
+    // (el slot 'player' del anfitrión es el 'mate' del invitado, y viceversa).
+    const dbM = (m && (m.db === 1 || m.db === 2)) ? m.db : 0;
+    this.doblesNet = dbM === 1 ? 'A' : dbM === 2 ? 'B' : null;
+    this.doblesActivo = !!this.doblesNet;
+    // FASE 251 · marco compartido: en Modo A TODOS son mates (identidad);
+    // en Modo B la vista depende del slot (mate → identidad, opp → espejo
+    // del stream v1 — el host no decodifica stream: dbRaw=false).
+    if (this.doblesNet === 'A') this.net.dbRaw = true;
+    else if (this.doblesNet === 'B') {
+      const sl = this.mesh ? this.mesh.miSlotDe() : null;
+      this.net.dbRaw = sl === 'mate';
+      // miembros sombra (reglas del anfitrión mandan por resync/sync):
+      if (this.net.role === 'guest') {
+        this.net._netGuard = true;
+        this.rules._netGuard = true;
+        this.rules._isGuest = true;
+      }
+    } else this.net.dbRaw = false;
+    // M7c (r119) derogado por la fase 251: el dobles online ya ES el modo
+    // que el mstart sella (db 1/2) — el dobles LOCAL (sin red) conserva su
+    // camino propio en case 'dobles'.
+    if (this.doblesActivo) {
+      const nmS = (m && Array.isArray(m.nm)) ? m.nm : null;
+      const myName = String(this.netNombre?.() || '').slice(0, 12);
+      const nm = (i) => String((nmS && nmS[i]) || '').slice(0, 12);
+      // nombres en PERSPECTIVA LOCAL: invitado = A2 (nm[1]), su mate = A1
+      this.rules.setDobles({
+        opener: NetLink.sideFromHost(m.fs, guest) === 'player' ? 'player' : 'ai',
+        names: {
+          player: guest ? (nm(1) || myName) : (nm(0) || myName),
+          mate: guest ? (nm(0) || '') : (nm(1) || ''),
+          ai: nm(2),
+          ai2: nm(3),
+        },
+      });
+      if (this.doblesNet === 'A') {
+        // Modo A: equipo rival = dos IA del anfitrión (invitado: remotas AX;
+        // anfitrión: locales). Ambos nacen en casa y NO golpean en el
+        // invitado (su lógica vive sólo en el anfitrión).
+        this.aiComp.reset();
+        this.aiRiv2.reset();
+        this.applyAISkill();
+      }
+      this.rules.message = T('db_start_msg');
+      this.audio.announce(T('db_start_msg'), true);
+      this._db90Piso();   // gobernador: suelo de 90 Hz en dobles online
+    } else {
+      this.rules.setDobles(null);   // higiene: 1v1 sin árbitro de dobles
+    }
     // r84 · DUELOS LOCOS: el modo lo sella el mstart del anfitrión (md) —
     // antes era 'match' hard-coded; sin eso el invitado jamás jugaba duelos.
     const md = (m && m.md === 'duelos') ? 'duelos' : 'match';
@@ -1766,7 +1996,7 @@ export class PingPongGame {
     // (revancha del rival) que llegue dentro de la ventana se ignora
     // (guarda en c09) y el anfitrión empuja SU estado como autoridad.
     this.net._mstartAt = performance.now();
-    this.net.setServeHeld(this.rules.server === 'player');
+    this.net.setServeHeld(this._dbSacaYo(this.rules.server));   // FASE 251: por slot
     // r75 · v3.6.166 · EL SAQUE DE LA SEGUNDA PARTIDA SE SELA: informe del
     // dueño (Quest 3 + Quest 2, misma WiFi) — «yo tenía que sacar y la bola
     // la tenía el rival». Cualquier resto del partido anterior (CLAIM
@@ -1815,9 +2045,9 @@ export class PingPongGame {
     // varios segundos («RIVAL EN PAUSA» con el rallye ya corriendo)
     else if (!on && (this.rules.state === 'serve' || this.rules.state === 'rally')) {
       this.rules.message = this.rules.state === 'serve' && this.rules.server !== 'player'
-        ? T('serve_opp', { opp: this.rules.opp() })
+        ? (this._dbSrvMsg() || T('serve_opp', { opp: this.rules.opp() }))
         : this.rules.server === 'player'
-          ? T('serve_go')
+          ? (this._dbSrvMsg() || T('serve_go'))
           : T('serve_opp', { opp: this.rules.opp() });
     }
     if (this.menuOpen) this.drawMenu();
@@ -1833,7 +2063,9 @@ export class PingPongGame {
     try {
       this.resetToss();
       const r = this.rules;
-      r.message = r.server === 'player' ? T('serve_go') : T('serve_opp', { opp: r.opp() });
+      r.message = r.server === 'player'
+        ? (this._dbSrvMsg() || T('serve_go'))
+        : (this._dbSrvMsg() || T('serve_opp', { opp: r.opp() }));
       if (this.ballMesh) this.ballMesh.visible = r.server === 'player';
     } catch { /* el cartel no puede romper el resync */ }
   }
@@ -3296,9 +3528,9 @@ export class PingPongGame {
           hv: this.menuHover.includes(i0) },
         { x: 891, y: 294, w: 651, h: 297, id: 'mjduel', mx: 885,
           hv: this.menuHover.includes(i0 + 1) },
-        { x: 147, y: 605, w: 647, h: 272, id: 'mjpair', mx: 139,
+        { x: 147, y: 605, w: 647, h: 272, id: 'mjdbia', mx: 139,
           hv: this.menuHover.includes(i0 + 2) },
-        { x: 891, y: 605, w: 651, h: 272, id: 'mjpair', mx: 885,
+        { x: 891, y: 605, w: 651, h: 272, id: 'mjdb4', mx: 885,
           hv: this.menuHover.includes(i0 + 3) },
       ];
       if (masc && masc.complete && masc.naturalWidth) {
@@ -3328,6 +3560,15 @@ export class PingPongGame {
       y += 174;
       this._modeCard(rects, 'mjduel', x0, y, w0, 150,
         T('mj_duel_t'), T('mj_duel_s'), '#ba58ff', '#7a1fd0',
+        PP_ICONS.match);
+      y += 174;
+      // FASE 251 · DOBLES · las parejas también en el fallback (sin arte)
+      this._modeCard(rects, 'mjdbia', x0, y, w0, 150,
+        T('db_mj_ia_t'), T('db_mj_ia_s'), '#ff6026', '#d02c00',
+        PP_ICONS.match);
+      y += 174;
+      this._modeCard(rects, 'mjdb4', x0, y, w0, 150,
+        T('db_mj_4_t'), T('db_mj_4_s'), '#1ed8cc', '#0a8892',
         PP_ICONS.match);
     }
     c.restore();
@@ -11898,7 +12139,11 @@ export class PingPongGame {
           // (una PRIVADA pasaba a PÚBLICA con su código en el listado —
           // reabre la fuga que r140 cerró). Recreación explícita.
           if (this.net && this.net.status === 'waiting') this.net.cancel();
-          this.net.modoSala = (this._mjMode === 'duelos') ? 'duelos' : 'normal';
+          // FASE 251 · DOBLES · modalidad por defecto (el mstart sella la
+          // real — aquí sólo anuncia la sala en presencia/listado)
+          this.net.modoSala = (this._mjMode === 'duelos') ? 'duelos'
+            : (this._mjMode === 'doblesIA') ? 'doblesIA'
+            : (this._mjMode === 'dobles4') ? 'dobles4' : 'normal';
           this.net.visSala = arg;
           this._salaEnEspera = false;   // r78 · sala recién creada: al frente
           this.menuPage = 'multi';
@@ -11919,9 +12164,13 @@ export class PingPongGame {
           const fila = filas.find((f) => f && f.code === arg);
           if (fila && fila.code && this.net &&
               (this.net.status === 'off' || this.net.status === 'error')) {
-            this._mjMode = (fila.mj === 'duelos') ? 'duelos' : 'normal';
+            this._mjMode = (fila.mj === 'duelos') ? 'duelos'
+              : (fila.mj === 'doblesIA') ? 'doblesIA'
+              : (fila.mj === 'dobles4') ? 'dobles4' : 'normal';
+            // FASE 251 · DOBLES 4 · el invitado de una sala de 4 entra SOLO
+            // a la sala (su partida corre por la malla de DoblesMesh).
             this.menuPage = 'multi';
-            this.net.joinRoom(fila.code);
+            this.net.joinRoom(fila.code, { salaSolo: fila.mj === 'dobles4' });
           } else if (arg) {
             // la sala del clic ya no está en el listado (se llenó/cerró o
             // el re-poll la quitó entre render y clic — antes el clic era
@@ -12090,12 +12339,26 @@ export class PingPongGame {
         this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
         this.drawMenu();
         break;
-      case 'mjpair':
-        // CREAR1 · fase 238 · «JUEGOS POR PAREJAS» DECORATIVAS (decisión
-        // del dueño): el 2v2 online no existe aún — la tarjeta se viste y
-        // apunta con su máscara oro, pero el clic no abre flujo alguno
-        // (clic honesto). Cuando la fase del 2v2 llegue, este caso manda
-        // a su sala.
+      case 'mjdbia':
+        // CREAR1 · fase 251 · «DOBLES · 2 HUMANOS + 2 IA» — la tarjeta TL
+        // de «JUEGOS POR PAREJAS» (fase 238, decorativa a la espera) toma
+        // el flujo de sala de dos pasos r80/r169 INTACTO. El mstart sella
+        // db=1 y la partida corre por el 1v1 con marco compartido + IA del
+        // anfitrión (espejo también en el fallback sin arte).
+        this._mjMode = 'doblesIA';
+        this.net.modoSala = 'doblesIA';
+        this.rules.message = '';
+        this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
+        this.drawMenu();
+        break;
+      case 'mjdb4':
+        // CREAR1 · fase 251 · «DOBLES · 4 HUMANOS» — sala de 4 (host + 3
+        // invitados) con malla de señalización; el mstart sella db=2.
+        this._mjMode = 'dobles4';
+        this.net.modoSala = 'dobles4';
+        this.rules.message = '';
+        this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
+        this.drawMenu();
         break;
       case 'net':
         if (arg === 'host') {
@@ -16625,7 +16888,7 @@ export class PingPongGame {
     if (this._netTossLive) {
       this._netTossLive = false;
       if (this.net && this.net.online && this.net.v2 === 'ok') {
-        this.net.setServeHeld(this.rules.server === 'player');
+        this.net.setServeHeld(this._dbSacaYo(this.rules.server));   // FASE 251: por slot
         if (this.ballMesh) this.ballMesh.visible = this.rules.server === 'player';
       }
     }
@@ -19649,7 +19912,8 @@ export class PingPongGame {
           // FSM 'idle' en saque (nadie tiene la bola) → re-armar HELD
           try {
             if (this.net.ballState && this.net.ballState() === 'idle') {
-              this.net.setServeHeld(false);   // saca el rival (perspectiva local)
+              // FASE 251 · DOBLES · re-armado por SLOT (la rueda manda)
+              this.net.setServeHeld(this._dbSacaYo(this.rules.server));
             }
           } catch (eFsm) { /* */ }
         }
@@ -26649,6 +26913,7 @@ export class PingPongGame {
     //    v3.6.30 · en el HALL la IA duerme (su pala ya está oculta por
     //    _hallHidden): nada de pasear al rival invisible por el museo.
     const aiHit = (!active || this.inHall || this.calib || this.net.online ||
+      this.doblesNet === 'B' ||               // FASE 251: Modo B sin IA
       frozen)                                 // r29: fuera el congelador
       ? null
       : this.ai.update(dt, this.ball, {
@@ -26825,6 +27090,75 @@ export class PingPongGame {
     // v2.30: el "jugador demo" del escritorio se retiró — nadie golpea por
     // el lado del jugador en la portada.
 
+    // FASE 251 · DOBLES ONLINE · MODO A («2 humanos + 2 IA»): las DOS IA
+    // del equipo rival golpean SOLO en el ANFITRIÓN (su máquina las dueña y
+    // la bola autoritativa es suya) — el invitado las VE por el paquete AX
+    // y nunca las simula. Misma física honesta del 1v1 (OpponentAI
+    // simétrica por sign, barrido anti-túnel y árbitro de alcance: la IA 2
+    // sólo toma la bola que la IA 1 no alcanza, radio 0,50 m como M7c).
+    // Slots ITTF: IA 1 → 'ai' · IA 2 → 'ai2' (la alternancia entre
+    // compañeros y la rueda de saque viven en Rules.setDobles).
+    if (this.doblesActivo && this.doblesNet === 'A' && this.net.online &&
+        this.net.role === 'host' && !this.inHall && !this.calib &&
+        !frozen && active && !(this.champs && (this.champs.active || this.champs.testActive))) {
+      const _dbSegA = this._prevBallForAI || this.ball.pos;   // barrido anti-túnel
+      // — IA 1 (partnerPaddleMesh en el anfitrión; respeta el alcance del
+      //   jugador humano para no robarle la bola) —
+      const _dbCercaJugA = playerPad.active
+        ? _dbDistSeg(playerPad.pos, _dbSegA, this.ball.pos) < 0.50
+        : false;
+      if (!_dbCercaJugA) {
+        const hitA1 = this.ai.update(dt, this.ball, {
+          canHit,
+          validBounce: this.rules.validBounce,
+          oppPadX: playerPad.active && presenting ? playerPad.pos.x : (this._dbMatePad ? this._dbMatePad.x : 0),
+          oppPadZ: playerPad.active && presenting ? playerPad.pos.z : (this._dbMatePad ? this._dbMatePad.z : 0),
+          rallyHits: this.rules.rallyHits,
+          // FASE 251 · el saque IA camina a su stance (slots 'ai'/'ai2')
+          holdTarget: (this.rules.state === 'serve' &&
+            (this.rules.nextServerSlot === 'ai' || this.rules.nextServerSlot === 'ai2'))
+            ? this.aiServeStance : null,
+          prevBall: this._prevBallForAI || null,
+        });
+        if (hitA1) {
+          this.ball.vel.copy(hitA1);
+          try { if (this.ondaEsfera && this.ondaEsfera.viva()) this._ondaEsferaMuere(); } catch (eOEA) { /* */ }
+          this.processIntents(this.rules.registerPaddleHit('ai', false, 'ai'));
+          // FASE 251 · el golpe de la IA es UN HIT para el invitado (el
+          // anfitrión es dueño de sus IA: mismo cable que un golpe propio)
+          if (this.net.v2 === 'ok') this.net.netLocalHit(false);
+          this.audio.paddle(
+            THREE.MathUtils.clamp(this.ball.pos.x / 2.5, -1, 1),
+            Math.min(1, hitA1.length() / 9),
+          );
+        }
+      }
+      // — IA 2 (riv2PaddleMesh; sólo la bola que la IA 1 no alcanza) —
+      const _dbCercaRivA = _dbDistSeg(this.ai.pos, _dbSegA, this.ball.pos) < 0.50;
+      if (!_dbCercaRivA) {
+        const hitA2 = this.aiRiv2.update(dt, this.ball, {
+          canHit,
+          validBounce: this.rules.validBounce,
+          oppPadX: presenting && playerPad.active ? playerPad.pos.x : 0,
+          oppPadZ: presenting && playerPad.active ? playerPad.pos.z : 0,
+          rallyHits: this.rules.rallyHits,
+          holdTarget: null,
+          prevBall: this._prevBallForAI || null,
+        });
+        if (hitA2) {
+          this.ball.vel.copy(hitA2);
+          try { if (this.ondaEsfera && this.ondaEsfera.viva()) this._ondaEsferaMuere(); } catch (eOEA2) { /* */ }
+          this.processIntents(this.rules.registerPaddleHit('ai', false, 'ai2'));
+          // FASE 251 · idem IA 2 (HIT para el invitado)
+          if (this.net.v2 === 'ok') this.net.netLocalHit(false);
+          this.audio.paddle(
+            THREE.MathUtils.clamp(this.ball.pos.x / 2.5, -1, 1),
+            Math.min(1, hitA2.length() / 9),
+          );
+        }
+      }
+    }
+
     // 3) Preparación del saque
     let holdLock = false;
     // v3.6.74 · r82 · durante la CUENTA ATRÁS del MATCH_START la bola del
@@ -26843,7 +27177,10 @@ export class PingPongGame {
     // el árbitro duerma en calib — se enseña con la misma mecánica de verdad.
     if (active && !frozen && !netFrozen && !this.inHall && !this._netStart &&
         this.rules.state === 'serve' && (!this.calib || this.tutV1)) {
-      if (this.rules.server === 'player') {
+      // FASE 251 · DOBLES · la rueda ITTF decide QUIÉN prepara el saque:
+      // si el slot no es mío (compañero/humano remoto), mi rama no corre.
+      const _dbPrepara = this._dbSacaYo(this.rules.server);
+      if (this.rules.server === 'player' && _dbPrepara) {
         if (presenting) {
           if (!this.tossed) {
             // bola apoyada en la mano libre (cinemática pura)
@@ -26989,7 +27326,7 @@ export class PingPongGame {
             }
           }
         }
-      } else if (!this.aiToss) {
+      } else if (!this.aiToss && _dbPrepara) {
         // la CPU camina a su posición de saque, sostiene la bola y la lanza:
         // nada de sacar desde donde la pilló el punto anterior
         holdLock = true;
@@ -27752,7 +28089,10 @@ export class PingPongGame {
           // r81 · ESPEJO DE POSE (solo X/Z): la Y llega YA anclada a mi
           // tapete por el códec (yAnchor). posFromNet sumaba T OTRA vez y
           // el rival flotaba ~76 cm por encima de su altura real.
-          NetLink.posFromNetPose(hpa, netTmpP);
+          // FASE 251 · DOBLES · dbRaw: el remoto es mi COMPAÑERO (mismo
+          // lado físico) → identidad pura, sin involución.
+          if (this.doblesNet) NetLink.posFromNetPoseRaw(hpa, netTmpP);
+          else NetLink.posFromNetPose(hpa, netTmpP);
           // v3.6.94 · r102 · el cuaternión de la mano-con-pala YA ES la
           // visual completa del emisor (grip ⊗ montura viva — c09
           // _samplePose): quatFromNet lo conjuga por el espejo de 180° y
@@ -27760,7 +28100,9 @@ export class PingPongGame {
           // mountQuatFor(sin conjugar) tras conjugar el grip rodaba la pala
           // del rival ~166° y mandaba su hoja ~26 cm fuera («la partida
           // multijugador es imposible»).
-          NetLink.quatFromNet(hqa, netTmpQ);
+          // FASE 251 · DOBLES · dbRaw: cuaternión sin conjugación (identidad).
+          if (this.doblesNet) NetLink.quatFromNetRaw(hqa, netTmpQ);
+          else NetLink.quatFromNet(hqa, netTmpQ);
           // r84 · DUELOS LOCOS · GIGANTE del rival (bit 16 de pose.fl):
           // escala visual de la pala del avatar — el efecto REAL (radio de
           // golpeo) vive en SU extremo; aquí sólo se VE
@@ -27800,7 +28142,9 @@ export class PingPongGame {
         const show = code >= 0 && stale < 500 && !this.inHall;   // r23: tampoco el visor
         this._netVisor.visible = show;
         if (show) {
-          NetLink.posFromNetPose(smp.hp, netTmpP);   // r81: pose, no bola
+          // FASE 251 · DOBLES · dbRaw: cabeza del compañero sin involución
+          if (this.doblesNet) NetLink.posFromNetPoseRaw(smp.hp, netTmpP);   // r81: pose, no bola
+          else NetLink.posFromNetPose(smp.hp, netTmpP);   // r81: pose, no bola
           this._netVisor.position.lerp(netTmpP, 1 - Math.exp(-20 * dt));
           // AVT1 · la cabeza del peer ANCLA el torso del avatar (el tick
           // la amortigua) — la conversión ya estaba hecha, la copia es un
@@ -27856,11 +28200,51 @@ export class PingPongGame {
       !(this.champs && (this.champs.active || this.champs.testActive));
     if (this.partnerPaddleMesh) {
       this.partnerPaddleMesh.visible = _dbOn;
-      if (_dbOn && !frozen) this.updateAIPaddlePose(this.partnerPaddleMesh, this.aiComp, 'partner', dt);
+      if (_dbOn && !frozen) {
+        // FASE 251 · DOBLES ONLINE · Modo A: el COMPAÑERO humano vive en
+        // aiPaddleMesh (puente AVT2 intacto en ambos extremos) y esta pala
+        // es la IA 1 — LOCAL en el anfitrión (this.ai), REMOTA (AX) en el
+        // invitado. Local M7c: aiComp como siempre (camino intacto).
+        if (this.doblesNet === 'A') {
+          if (this.net.role === 'host') {
+            this.updateAIPaddlePose(this.partnerPaddleMesh, this.ai, 'partner', dt);
+          } else {
+            this._dbAIPinta(this.partnerPaddleMesh, 0, dt);
+          }
+        } else {
+          this.updateAIPaddlePose(this.partnerPaddleMesh, this.aiComp, 'partner', dt);
+        }
+      }
     }
     if (this.riv2PaddleMesh) {
       this.riv2PaddleMesh.visible = _dbOn;
-      if (_dbOn && !frozen) this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
+      if (_dbOn && !frozen) {
+        if (this.doblesNet === 'A') {
+          if (this.net.role === 'host') {
+            this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
+          } else {
+            this._dbAIPinta(this.riv2PaddleMesh, 1, dt);
+          }
+        } else {
+          this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
+        }
+      }
+    }
+    // FASE 251 · Modo A: muestra AX de las dos IA (anfitrión) y recuerdo
+    // de la pala del compañero para el árbitro de alcance de la IA 1.
+    if (this.doblesNet === 'A') {
+      this._dbAISample();
+      if (this.aiPaddleMesh) {
+        if (!this._dbMatePad) this._dbMatePad = new THREE.Vector3();
+        this._dbMatePad.copy(this.aiPaddleMesh.position);
+      }
+    }
+    // FASE 251 · Modo B: tick de la malla (pose 60/30 Hz) + SNAP de la
+    // bola autoritativa del anfitrión + render de los 3 humanos remotos.
+    if (this.mesh && this.doblesNet === 'B') {
+      this.mesh.tick(dt);
+      if (this.net.role === 'host' && this.ball) this.mesh.emiteSnap(this.ball);
+      this._dbPintaMesh(dt);
     }
     // v2.38/2.69: durante la PRUEBA del campeonato activo (ARKANOID de
     // La Locura o la de cualquier carpeta) la pala flotante NO se ve
@@ -28655,7 +29039,16 @@ export class PingPongGame {
     const { v, spin } = findServeVelocity(this.ball.pos, ownSign);
     this.ball.vel.copy(v);
     this.ball.spin.copy(spin);
-    this.rules.beginServeRally(side);
+    // FASE 251 · DOBLES Modo A: el saque de la IA del ANFITRIÓN emite el
+    // HIT de saque (kind 1) hacia el invitado y anota el SLOT ITTF en el
+    // árbitro ('ai' o 'ai2' según la rueda). Local: camino de siempre.
+    if (this.doblesActivo && this.doblesNet === 'A' && this.net.online) {
+      const slA = this.rules.nextServerSlot === 'ai2' ? 'ai2' : 'ai';
+      this.rules.beginServeRally('ai', slA);
+      if (this.net.v2 === 'ok') this.net.netLocalHit(true);
+    } else {
+      this.rules.beginServeRally(side);
+    }
     this.audio.serve();
   }
 
@@ -29749,8 +30142,9 @@ export class PingPongGame {
             // r79 · v2: HELD determinista desde el marcador (spec §9)
             if (this.net.v2 === 'ok') {
               this._netTossLive = false;
-              this.net.setServeHeld(it.server === 'player');
-              if (this.ballMesh) this.ballMesh.visible = it.server === 'player';
+              // FASE 251 · DOBLES · la rueda ITTF decide la MANO del saque
+              this.net.setServeHeld(this._dbSacaYo(it.server));
+              if (this.ballMesh) this.ballMesh.visible = this._dbSacaYo(it.server) || (this.doblesNet === 'A' && this.net.role === 'host' && (this.rules.nextServerSlot === 'ai' || this.rules.nextServerSlot === 'ai2'));
             } else {
               this.net.owner = it.server === 'player' ? this.net.mySide() : this.net.oppSide();
             }
@@ -31077,6 +31471,7 @@ import { ACHIEVEMENTS, GameStats, OpponentAI, Rules } from './c06_logros_stats_i
 import { AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, bolaTex, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa } from './c07_escena_sala.js';
 import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createHeatmapMesa, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
 import { NetLink, PPNET } from './c09_red_netlink.js';
+import { DoblesMesh } from '../modules/net_dobles.js';   // FASE 251 · malla de 4
 import { RedSocial } from './c09c_red_social.js';
 import { AIM_BLADE, AIM_BX, AIM_BY, AIM_BZ, AIM_FACE, AIM_FWD, AIM_RIGHT, AIM_XA, AIM_Z, AI_TOSS_T, BALL_HAND_LIFT, CHAMPS_STATE, MENU_LOGO_SRC, SWING_POSE, aimM, aimPitchQ, aimRollQ, closAx, closQ, closX, poseQ, swingV } from './c10_menu_saque.js';
 import { ChampLoader, NORMAS_SKIN, muDir, muGrip, muHead, muQ, muRaycaster, netTmpP, netTmpQ, netTmpV, pcA, pcC, pcN, pcT } from './c11_champloader.js';

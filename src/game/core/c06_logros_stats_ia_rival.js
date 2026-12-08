@@ -393,6 +393,54 @@ export class Rules {
     // marcador nuevo lo pinta mm:ss en el centro). Los caminos de
     // arranque pasan por aquí: un solo punto, todos los modos.
     this.matchT0 = 0;
+    // FASE 251 · DOBLES ITTF (fase 251, rama dobles-fase251): árbitro de
+    // dobles con SLOTS. null = desactivado (1v1 y dobles local M7c intactos).
+    //  · srvOrder: rueda de saque [A1,B1,A2,B2] desde el abridor
+    //  · names: {player, mate, ai, ai2} para mensajes/marcador
+    //  · diagonal: el saque sale del campo DERECHO del sacador y cae en el
+    //    campo DERECHO del receptor (ITTF 2.6.2) — x>0 el derecho del lado
+    //    jugador (mira −z), x<0 el derecho del lado IA (mira +z).
+    this.dbSlots = null;
+    this.lastSlot = null;          // último SLOT que golpeó (alternancia ITTF)
+    this.nextServerSlot = null;    // slot que sirve el próximo punto (rueda)
+    this.dbNames = null;           // nombres por slot
+    this._dbUltimo = null;         // {player, ai} último slot de CADA equipo
+    this.firstServeBounce = false; // ¿ya botó el 1.er bote del saque (para diagonal)?
+  }
+
+  /** FASE 251 · DOBLES · activa el árbitro de dobles (slots + rueda +
+   *  diagonal). cfg: { opener: 'player'|'ai', names: {…} } — srvOrder se
+   *  deriva del abridor (A1→B1→A2→B2). setDobles(null) apaga y deja el
+   *  árbitro EXACTO de siempre (regresión cero en 1v1/local). */
+  setDobles(cfg) {
+    if (!cfg) {
+      this.dbSlots = null; this.lastSlot = null;
+      this.nextServerSlot = null; this.dbNames = null;
+      return;
+    }
+    this.dbSlots = {
+      srvOrder: cfg.opener === 'ai'
+        ? ['ai', 'player', 'ai2', 'mate']
+        : ['player', 'ai', 'mate', 'ai2'],
+    };
+    this.dbNames = cfg.names || null;
+    this.lastSlot = null;
+    this._dbUltimo = { player: null, ai: null };
+    this.nextServerSlot = this.dbSlots.srvOrder[0];
+  }
+
+  /** equipo de un slot ('player'/'mate' → player · 'ai'/'ai2' → ai) */
+  _dbEquipo(slot) {
+    return (slot === 'player' || slot === 'mate') ? 'player' : 'ai';
+  }
+
+  /** nombre a mostrar de un slot (dbNames o genérico) */
+  nombreSlot(slot) {
+    if (this.dbNames && this.dbNames[slot]) return this.dbNames[slot];
+    return slot === 'player' ? T('word_you')
+      : slot === 'mate' ? T('db_word_mate')
+      : slot === 'ai' ? this.opp()
+      : T('db_word_ai2');
   }
 
   /** Nombre del oponente para los mensajes (CPU o humano remoto).
@@ -471,10 +519,17 @@ export class Rules {
   /** Comienza el rally tras un golpe de saque válido (al caer, tras la línea).
    *  v3.6.71 · r79: cada rallye recibe identidad única (rallySeq) — viaja
    *  en los POINT_CLAIM/ACK del multijugador binario. */
-  beginServeRally(server) {
+  beginServeRally(server, slot) {
     this.state = 'rally';
     this.rallySeq++;
     this.lastHitter = server;
+    // FASE 251 · DOBLES: el slot sacador arranca la alternancia ITTF
+    this.lastSlot = this.dbSlots ? (slot || this.nextServerSlot || server) : null;
+    // la memoria de alternancia por equipo renace con cada saque
+    this._dbUltimo = this.dbSlots ? { player: null, ai: null } : null;
+    if (this.dbSlots && this.lastSlot) {
+      this._dbUltimo[this._dbEquipo(this.lastSlot)] = this.lastSlot;
+    }
     this.isServeBall = true;
     this.serveOwnPending = true;
     this.mustBounceOpp = false;
@@ -483,11 +538,24 @@ export class Rules {
     this.rallyHits = 0;
   }
 
-  registerPaddleHit(who, remote) {
+  registerPaddleHit(who, remote, slot) {
     if (this.state !== 'rally') return [];
+    // FASE 251 · DOBLES · slot explícito (árbitro ITTF). Sin slot (1v1 y
+    // dobles local) el slot ES el who de siempre: cero cambios de conducta.
+    const sl = (this.dbSlots && slot) ? slot : who;
+    const equipo = this.dbSlots ? this._dbEquipo(sl) : who;
+    const whoEf = this.dbSlots ? equipo : who;
+    // FASE 251 · ITTF 2.8.1 · ALTERNANCIA ENTRE COMPAÑEROS: los dos
+    // compañeros DEBEN alternar sus golpes durante TODO el rallye — el
+    // mismo slot jamás golpea dos veces para su equipo (A1 → B1 → A1 es
+    // falta: debía volver A2). Memoria por equipo, no golpe consecutivo.
+    if (this.dbSlots && this._dbUltimo && this.rallyHits >= 1 &&
+        this._dbUltimo[equipo] === sl) {
+      return this.applyPoint(this.other(equipo), 'dblhit');
+    }
     // Nadie puede golpear dos veces seguidas (doble golpe = falta)
-    if (who === this.lastHitter) {
-      return this.applyPoint(this.other(who), 'dblhit');
+    if (whoEf === this.lastHitter) {
+      return this.applyPoint(this.other(whoEf), 'dblhit');
     }
     // Volea: golpear antes de que la bote en su campo el receptor.
     // r81 · la VOLEA la juzga el ÁRBITRO DE ESA MITAD (spec §7): un golpe
@@ -499,7 +567,9 @@ export class Rules {
     if (!remote && (this.serveOwnPending || (this.mustBounceOpp && !this.validBounce))) {
       return this.applyPoint(this.lastHitter, 'volley');
     }
-    this.lastHitter = who;
+    this.lastHitter = whoEf;
+    this.lastSlot = sl;
+    if (this.dbSlots && this._dbUltimo) this._dbUltimo[equipo] = sl;
     this.mustBounceOpp = true;
     this.validBounce = false;
     this.isServeBall = false;
@@ -576,6 +646,22 @@ export class Rules {
   }
 
   computeNextServer() {
+    const n = this.totalPoints;
+    const base = this.gameOpener || this.firstServer;
+    // FASE 251 · DOBLES ITTF · RUEDA DE SAQUE: A1→B1→A2→B2 (cada uno 2
+    // puntos; en iguala 1). El orden de equipos lo fija el abridor del
+    // juego (gameOpener — misma lección de perspectiva r82).
+    if (this.dbSlots) {
+      const FD = this.formato || CONFIG_TORNEOS.partido;
+      const deuceD = this.scorePlayer >= FD.igualaEn && this.scoreAi >= FD.igualaEn;
+      const cadaD = Math.max(1, deuceD ? FD.saqueIguala : FD.saqueCada);
+      const ordD = base === 'player'
+        ? ['player', 'ai', 'mate', 'ai2']
+        : ['ai', 'player', 'ai2', 'mate'];
+      const slotD = ordD[Math.floor(n / cadaD) % 4];
+      this.nextServerSlot = slotD;
+      return (slotD === 'player' || slotD === 'mate') ? 'player' : 'ai';
+    }
     // v3.6.74 · r82 · LA ROTACIÓN ES RELATIVA AL PRIMER SACADOR DEL JUEGO
     // (gameOpener), no a 'player': en el INVITADO el abridor es 'ai' en SU
     // perspectiva (el anfitrión abre) y la fórmula antigua (hardcode
@@ -584,8 +670,6 @@ export class Rules {
     // ningún saque llega, el partido se atasca tras el punto 1 en
     // dispositivos reales (cazado EN VIVO por la batería multi). El espejo
     // de perspectiva sale gratis derivándolo del abridor del juego.
-    const n = this.totalPoints;
-    const base = this.gameOpener || this.firstServer;
     const otro = base === 'player' ? 'ai' : 'player';
     const F = this.formato || CONFIG_TORNEOS.partido;   // r61: dato · r194: formato del día si existe
     if (this.scorePlayer >= F.igualaEn && this.scoreAi >= F.igualaEn) {
@@ -634,7 +718,18 @@ export class Rules {
           const opp = this.other(own);
 
           if (this.serveOwnPending) {
+            // FASE 251 · DOBLES ITTF · SAQUE DIAGONAL (2.6.2): el 1.er bote
+            // debe caer en el campo DERECHO del sacador — x>0 en el lado
+            // jugador (mira −z: su derecha es +x), x<0 en el lado IA (su
+            // derecha es −x). Sin dbSlots: juicio clásico intacto.
             if (e.side === own) {
+              if (this.dbSlots) {
+                const bien = own === 'player' ? e.pos.x > 0 : e.pos.x < 0;
+                if (!bien) {
+                  intents.push(...this.applyPoint(opp, 'srvdiag'));
+                  break;
+                }
+              }
               // 1er bote del saque en el campo del sacador: correcto
               this.serveOwnPending = false;
               this.mustBounceOpp = true;
@@ -644,6 +739,16 @@ export class Rules {
             }
           } else if (this.mustBounceOpp) {
             if (e.side === opp) {
+              // FASE 251 · DOBLES ITTF · el 2.º bote del saque cae en el
+              // campo DERECHO del RECEPTOR (diagonal del derecho del
+              // sacador): jugador saca → x<0 en lado IA; IA saca → x>0.
+              if (this.dbSlots && this.isServeBall) {
+                const bienR = own === 'player' ? e.pos.x < 0 : e.pos.x > 0;
+                if (!bienR) {
+                  intents.push(...this.applyPoint(opp, 'srvdiag'));
+                  break;
+                }
+              }
               this.validBounce = true;
               if (this.isServeBall && this.netTouched) {
                 // LET: rozó la red en saque pero pasó y botó bien

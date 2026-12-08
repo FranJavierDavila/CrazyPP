@@ -132,8 +132,10 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     if (net.online || net.status === 'online') return { st: 'juego' };
     if (net.status === 'waiting' && net.code) {
       // r74 · FASE 169 · la sala anuncia SU modalidad y visibilidad
+      // FASE 251 · DOBLES · las modalidades 2v2 viajan en el mismo campo
       return { st: 'sala', code: net.code,
-        mj: net.modoSala === 'duelos' ? 'duelos' : 'normal',
+        mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
+          net.modoSala === 'dobles4') ? net.modoSala : 'normal',
         vis: net.visSala === 'pub' ? 'pub' : 'pri' };
     }
     return { st: 'libre' };
@@ -292,7 +294,8 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
         body: JSON.stringify({
           de: this.pid, deN: this.nombre(), para: pidRival, code: net.code,
           k: 'inv',                                        // r74 · FASE 169
-          mj: net.modoSala === 'duelos' ? 'duelos' : 'normal',
+          mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
+            net.modoSala === 'dobles4') ? net.modoSala : 'normal',
         }),
       }, '_pendPostCtl', 8000);
       return !!(r && r.ok);
@@ -325,8 +328,10 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     this._borrarBuzon();
     try {
       // r74 · FASE 169 · la invitación viaja con SU modalidad
-      g._mjMode = (inv.mj === 'duelos') ? 'duelos' : 'normal';
-      g.net.joinRoom(inv.code);
+      // FASE 251 · DOBLES 4 · el invitado de una sala de 4 entra salaSolo
+      g._mjMode = (inv.mj === 'duelos' || inv.mj === 'doblesIA' ||
+        inv.mj === 'dobles4') ? inv.mj : 'normal';
+      g.net.joinRoom(inv.code, { salaSolo: inv.mj === 'dobles4' });
       return true;
     } catch { return false; }
   }

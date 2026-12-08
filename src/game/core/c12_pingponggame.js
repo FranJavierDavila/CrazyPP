@@ -9905,6 +9905,12 @@ export class PingPongGame {
             { id: 'perfAuto', icono: 'gauge',
               et: T('perf_auto', { v: yn(pf.auto) }),
               check: !!pf.auto, act: !!pf.auto },
+            // r256 · FLUID3 · MODO MÁXIMA FLUIDEZ: el interruptor de
+            // EMERGENCIA del dueño (45 fps en gafas): 72 Hz + nativo +
+            // sombras fuera + gobernador congelado — el máximo margen.
+            { id: 'perfMax', icono: 'gauge',
+              et: T('perf_max', { v: yn(pf.maxFluidez) }),
+              check: !!pf.maxFluidez, act: !!pf.maxFluidez },
             { tipo: 'titulo', et: T('perf_calidad') },
             { tipo: 'filaN', cells: [
               { id: 'perfTier:auto', et: T('perf_tier_auto'),
@@ -13027,6 +13033,17 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'perfMax': {
+        // r256 · FLUID3 · MODO MÁXIMA FLUIDEZ (el interruptor del dueño):
+        // 72 Hz · nativo · fovea ≤0,30 · mapa de sombras FUERA · congelado
+        if (this.perf) {
+          this.perf.setMaxFluidez(!this.perf.maxFluidez);
+          this.rules.message = T('msg_perf_max', { v: yn(this.perf.maxFluidez) });
+        }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
       case 'perfTier': {
         // r81 · perfil manual del casco (auto = detección por GPU)
         if (this.perf) {
@@ -14405,6 +14422,27 @@ export class PingPongGame {
       this.ballMesh.castShadow = !!on;
       return true;
     } catch (eSL) { return false; }
+  }
+
+  /** r256 · FLUID3 · la PALANCA DEL MAPA DE SOMBRAS ENTERO: apaga/enciende
+   *  el shadow pass completo (el blob de contacto de la bola sigue
+   *  dibujándose SIEMPRE — el gameplay no lo nota). Al apagar se marca
+   *  needsUpdate en TODOS los materiales para que three recompile una vez
+   *  sin sombras — y de ahí en adelante CADA frame ahorra el mapa 1024². */
+  _sombrasMapa(on) {
+    try {
+      const r = this.renderer;
+      if (r.shadowMap.enabled === !!on) return false;
+      r.shadowMap.enabled = !!on;
+      r.shadowMap.needsUpdate = true;
+      this.scene.traverse((o) => {
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mt of mats) mt.needsUpdate = true;
+        }
+      });
+      return true;
+    } catch (eSM) { return false; }
   }
 
   drawMenuPerfiles(rects) {
@@ -31718,6 +31756,12 @@ class PerfManager {
     this._upCool = 0;
     this._sessScale = null;       // escala con la que NACIÓ esta sesión
     this._recal = false;          // petición manual pendiente
+    // r256 · FLUID3 · MODO MÁXIMA FLUIDEZ (el interruptor del dueño):
+    // 72 Hz + muestreo nativo 1,00 + fovea techo 0,30 + MAPA DE SOMBRAS
+    // FUERA + gobernador congelado (sin sonda, sin subidas). El máximo
+    // margen posible de la GPU — y si aun así el visor marca 45, la
+    // evidencia apunta a TÉRMICA, no a configuración.
+    this.maxFluidez = false;
     this._detectTier();
     this._load();
     try { window.__PP_PERF = this; } catch (e) { /* */ }
@@ -31758,12 +31802,17 @@ class PerfManager {
       this.auto = d.auto !== false;
       this.ffr = PERF_FFR_MODOS[d.ffr] != null ? d.ffr : 'def';
       this.lastCal = d.cal || null;
+      this.maxFluidez = d.maxFluidez === true;   // r256 · FLUID3
     } else {
       const t = PERF_TIERS[this.tier];
-      this.scale = t.scale; this.fovea = t.fovea; this.rate = t.rate;
+      this.scale = t.scale; this.rate = t.rate;
       if (d && PERF_FFR_MODOS[d.ffr] != null) this.ffr = d.ffr;
     }
-    // r96 · el tope del dueño se respeta SIEMPRE al nacer
+    // r254 · FLUID2 · la fovea es palanca del GOBERNADOR, no de fábrica:
+    // nace SIEMPRE a 0 (imagen completa). r256 · FLUID3 · el save YA NO la
+    // arrastra al nacer — un perfil viejo guardado con 0,55 nacía a 0,30
+    // por el clamp; el gobernador la sube en vivo si el casco lo necesita.
+    this.fovea = 0;
     this.fovea = Math.min(this.fovea, this.foveaMax());
   }
   /** r96 · techo de fovea: el tope del dueño (FFR) o el techo honesto
@@ -31799,7 +31848,7 @@ class PerfManager {
       localStorage.setItem(PERF_LS, JSON.stringify({
         tier: this.tier, auto: this.auto, scale: +this.scale.toFixed(3),
         fovea: +this.fovea.toFixed(3), rate: this.rate, cal: this.lastCal,
-        ffr: this.ffr,
+        ffr: this.ffr, maxFluidez: this.maxFluidez === true,
       }));
     } catch (e) { /* almacenamiento ausente */ }
   }
@@ -31813,11 +31862,13 @@ class PerfManager {
 
   /** foveation + tasa objetivo al vuelo (dentro de la sesión XR) */
   applyLive() {
-    try { this.g.renderer.xr.setFoveation(this.fovea); } catch (e) { /* */ }
+    try { this.g.renderer.xr.setFoveation(Math.min(this.fovea, 0.30)); } catch (e) { /* */ }
     const s = this.g.renderer.xr.getSession && this.g.renderer.xr.getSession();
     if (s && s.supportedFrameRates && s.updateTargetFrameRate) {
       try {
-        const rates = s.supportedFrameRates.filter((f) => f >= 55 && f <= this.rate + 0.5);
+        // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ la tasa objetivo = 72 SIEMPRE
+        const tasaObj = this.maxFluidez ? PERF_PISO : this.rate;
+        const rates = s.supportedFrameRates.filter((f) => f >= 55 && f <= tasaObj + 0.5);
         if (rates.length) {
           const best = Math.max(...rates);
           if (best > 0 && Math.abs((s.frameRate || 0) - best) > 0.5) s.updateTargetFrameRate(best);
@@ -31832,15 +31883,18 @@ class PerfManager {
     this._ema = 0; this._emaN = 0; this._hist.length = 0;
     this._coolDown = 0; this._upStreak = 0; this._upCool = 0;
     // tasa del perfil (el casco nunca pasa de lo que el perfil pide)
+    // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ la tasa se clava a 72 y la
+    // sonda de arranque NO corre (el gobernador está congelado)
     try {
+      const tasaXR = this.maxFluidez ? Math.min(this.rate, PERF_PISO) : this.rate;
       if (session && session.supportedFrameRates && session.updateTargetFrameRate) {
-        const cand = session.supportedFrameRates.filter((f) => f <= this.rate + 0.5);
+        const cand = session.supportedFrameRates.filter((f) => f <= tasaXR + 0.5);
         const best = cand.length ? Math.max(...cand) : 0;
         if (best > 0 && best > (session.frameRate || 0)) session.updateTargetFrameRate(best);
       }
     } catch (e) { /* tasa por defecto del runtime */ }
     // sonda: sin calibración de este casco o RECALIBRAR pedido a mano
-    if (this.auto && (this._recal || !this.lastCal)) {
+    if (this.auto && !this.maxFluidez && (this._recal || !this.lastCal)) {
       this._recal = false;
       this.probeStart('boot');
     }
@@ -31948,7 +32002,9 @@ class PerfManager {
     const pTier = PERF_TIERS[this.tier];
     const menuViendo = this.g.menuOpen && this.g.menuGroup &&
       this.g.menuGroup.visible;
-    if (menuViendo && (this.fovea > pTier.fovea + 0.005 ||
+    // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ el menú NO restaura la escala
+    // por encima del nativo (el modo manda también al leer)
+    if (menuViendo && !this.maxFluidez && (this.fovea > pTier.fovea + 0.005 ||
         this.scale < pTier.scale - 0.005)) {
       this.fovea = pTier.fovea;
       this.scale = pTier.scale;
@@ -32020,8 +32076,10 @@ class PerfManager {
       }
     } catch (e) { /* */ }
   }
-  /** sube un escalón si sobra margen (nunca por encima del perfil base) */
+  /** sube un escalón si sobra margen (nunca por encima del perfil base)
+   *  r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ JAMÁS sube: el modo es un pacto */
   _stepUp() {
+    if (this.maxFluidez) return;
     const p = PERF_TIERS[this.tier];
     let subido = false;
     if (this.scale < p.scale - 0.005) {
@@ -32051,7 +32109,35 @@ class PerfManager {
       probeRound: this.probe ? this.probe.round : -1,
       lastCal: this.lastCal, sessionRate: s && s.frameRate ? Math.round(s.frameRate) : 0,
       presenting: !!this.g.renderer.xr.isPresenting,
+      maxFluidez: this.maxFluidez === true,   // r256 · FLUID3
     };
+  }
+  /** r256 · FLUID3 · MODO MÁXIMA FLUIDEZ: el interruptor del dueño.
+   *  ON  → 72 Hz · muestreo nativo 1,00 · fovea ≤0,30 · MAPA DE SOMBRAS
+   *         FUERA (el blob de contacto sigue dibujándose) · gobernador
+   *         congelado (sin sonda, sin _stepUp). El máximo margen posible.
+   *  OFF → vuelta al perfil del tier (el mapa de sombras vuelve; la escala
+   *         nativa aplicada en caliente se conserva hasta la próxima sesión). */
+  setMaxFluidez(on) {
+    this.maxFluidez = !!on;
+    if (this.maxFluidez) {
+      this.rate = Math.min(this.rate, PERF_PISO);
+      this.scale = Math.min(this.scale, 1.0);
+      this.fovea = Math.min(this.fovea, 0.30);
+      this.probe = null;                 // sin sonda en marcha
+      this._upStreak = 0;
+      if (this.g.shadowLever) this.g.shadowLever(false);
+      if (this.g._sombrasMapa) this.g._sombrasMapa(false);
+    } else {
+      const t = PERF_TIERS[this.tier];
+      this.rate = Math.max(PERF_PISO, t.rate);
+      this.scale = t.scale;
+      this.fovea = Math.min(t.fovea, this.foveaMax());
+      this._sinSombraBola = false;       // el perfil vuelve completo
+      if (this.g.shadowLever) this.g.shadowLever(true);
+      if (this.g._sombrasMapa) this.g._sombrasMapa(true);
+    }
+    this.applyLive(); this.save();
   }
   setTier(t) {
     if (!PERF_TIERS[t]) return;
@@ -32060,6 +32146,13 @@ class PerfManager {
     this.scale = d.scale; this.rate = d.rate;
     this.fovea = Math.min(d.fovea, this.foveaMax());   // r96: el tope FFR manda
     this.lastCal = null;
+    // r256 · FLUID3 · si el MODO MÁXIMA FLUIDEZ está ON, el perfil elegido
+    // no rompe el pacto (el modo re-fuerza tasa/escala al aplicar)
+    if (this.maxFluidez) {
+      this.rate = Math.min(this.rate, PERF_PISO);
+      this.scale = Math.min(this.scale, 1.0);
+      this.fovea = 0;
+    }
     this.applyToRenderer(); this.save();
   }
   _detectTierSilent() {

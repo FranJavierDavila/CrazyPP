@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.29-R258</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.33-FLUID4</span>
     </div>
   </main>
 
@@ -1206,20 +1206,6 @@ const I18N_STRINGS = {
     // M7c (r119) · DOBLES 2v2 (prototipo)
     dobles_btn: 'DOBLES 2v2 — pruébalo',
     dobles_msg: '¡DOBLES! Tu compañero cubre la bola que no llegues a tocar',
-    // FASE 251 · DOBLES ONLINE (rama dobles-fase251)
-    db_mj_ia_t: 'DOBLES · 2 + 2 IA',
-    db_mj_ia_s: 'Dos humanos juntos contra dos IA — sala por código o pública',
-    db_mj_4_t: 'DOBLES · 4 HUMANOS',
-    db_mj_4_s: 'Dos contra dos online, cuatro cascos — malla P2P con voz',
-    db_start_msg: '¡DOBLES ONLINE! Alternad los golpes y sacad en diagonal',
-    db_srv_mate: 'SACA TU COMPAÑERO · {n}',
-    db_srv_ia: 'SACA {n}',
-    db_salasolo_msg: 'En la sala — esperando al anfitrión (dobles)',
-    db_ai_name1: 'IA·1',
-    db_ai_name2: 'IA·2',
-    db_word_mate: 'Compañero',
-    db_word_ai2: 'IA·2',
-    cause_srvdiag: 'saque fuera del campo diagonal',
     room_label: 'SALA',
     extras_label: 'EXTRAS',
     lang_label: 'IDIOMA',
@@ -1521,6 +1507,9 @@ const I18N_STRINGS = {
     perf_fps: 'FPS ahora: {v} · casco a {r} Hz',
     perf_fps_short: '{v} FPS',
     perf_auto: 'Calibración automática: {v}',
+    // r256 · FLUID3 · el interruptor de emergencia del dueño (45 fps)
+    perf_max: 'MODO MÁXIMA FLUIDEZ: {v}',
+    msg_perf_max: 'Máxima fluidez {v}: 72 Hz, resolución nativa y sombras fuera — el máximo margen de tu visor',
     perf_calidad: 'PERFIL DEL CASCO',
     perf_tier_auto: 'AUTO',
     perf_t_quest3: 'Quest 3 · máxima',
@@ -2010,6 +1999,9 @@ const I18N_STRINGS = {
     perf_ffr_rinde: 'Rinde',
     perf_ffr_v: 'Nitidez aplicada ahora: fovea {v}',
     msg_perf_ffr: 'Nitidez del visor: {v} · el gobernador nunca pasará de ahí',
+    // r254 · FLUID2 · foveación sutil auto (techo 0,30 del gobernador)
+    perf_ffr_off: 'Foveación {v} · sutil auto ≤0,3 · imagen completa',
+    msg_abortada: 'PARTIDA ABORTADA · SIN PREMIO',
     // MOD90 (v3.8.0) · TASA XR (Quest 3): negociación 72/90/120 + gobernador
     perf_xrhz: 'TASA XR (QUEST 3)',
     perf_xrhz_auto: 'Auto (90 Hz)',
@@ -2618,20 +2610,6 @@ const I18N_STRINGS = {
     // M7c (r119) · DOBLES 2v2 (prototype)
     dobles_btn: 'DOUBLES 2v2 — give it a try',
     dobles_msg: 'DOUBLES! Your partner covers the ball you can\'t reach',
-    // FASE 251 · DOBLES ONLINE (dobles-fase251 branch)
-    db_mj_ia_t: 'DOUBLES · 2 + 2 AI',
-    db_mj_ia_s: 'Two humans side by side against two AI — public or code room',
-    db_mj_4_t: 'DOUBLES · 4 HUMANS',
-    db_mj_4_s: 'Two versus two online, four headsets — P2P mesh with voice',
-    db_start_msg: 'ONLINE DOUBLES! Alternate shots and serve diagonally',
-    db_srv_mate: 'YOUR PARTNER SERVES · {n}',
-    db_srv_ia: '{n} SERVES',
-    db_salasolo_msg: 'In the room — waiting for the host (doubles)',
-    db_ai_name1: 'AI·1',
-    db_ai_name2: 'AI·2',
-    db_word_mate: 'Partner',
-    db_word_ai2: 'AI·2',
-    cause_srvdiag: 'serve outside the diagonal court',
     room_label: 'ROOM',
     extras_label: 'EXTRAS',
     lang_label: 'LANGUAGE',
@@ -2938,6 +2916,9 @@ const I18N_STRINGS = {
     perf_fps: 'FPS now: {v} · headset at {r} Hz',
     perf_fps_short: '{v} FPS',
     perf_auto: 'Auto calibration: {v}',
+    // r256 · FLUID3 · the owner's emergency switch (45 fps)
+    perf_max: 'MAX FLUIDITY MODE: {v}',
+    msg_perf_max: 'Max fluidity {v}: 72 Hz, native resolution, shadows off — your headset’s maximum headroom',
     perf_calidad: 'HEADSET PROFILE',
     perf_tier_auto: 'AUTO',
     perf_t_quest3: 'Quest 3 · max quality',
@@ -3413,6 +3394,9 @@ const I18N_STRINGS = {
     perf_ffr_rinde: 'Fast',
     perf_ffr_v: 'Sharpness applied now: fovea {v}',
     msg_perf_ffr: 'Headset sharpness: {v} · the governor will never go past it',
+    // r254 · FLUID2 · subtle auto foveation (governor cap 0.30)
+    perf_ffr_off: 'Foveation {v} · subtle auto ≤0.3 · full image',
+    msg_abortada: 'MATCH ABORTED · NO REWARD',
     // MOD90 (v3.8.0) · XR FRAME RATE (Quest 3): 72/90/120 negotiation + governor
     perf_xrhz: 'XR FRAME RATE (QUEST 3)',
     perf_xrhz_auto: 'Auto (90 Hz)',
@@ -4768,7 +4752,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.29-R258';
+  const VERSION = '3.11.33-FLUID4';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -8505,54 +8489,6 @@ class Rules {
     // marcador nuevo lo pinta mm:ss en el centro). Los caminos de
     // arranque pasan por aquí: un solo punto, todos los modos.
     this.matchT0 = 0;
-    // FASE 251 · DOBLES ITTF (fase 251, rama dobles-fase251): árbitro de
-    // dobles con SLOTS. null = desactivado (1v1 y dobles local M7c intactos).
-    //  · srvOrder: rueda de saque [A1,B1,A2,B2] desde el abridor
-    //  · names: {player, mate, ai, ai2} para mensajes/marcador
-    //  · diagonal: el saque sale del campo DERECHO del sacador y cae en el
-    //    campo DERECHO del receptor (ITTF 2.6.2) — x>0 el derecho del lado
-    //    jugador (mira −z), x<0 el derecho del lado IA (mira +z).
-    this.dbSlots = null;
-    this.lastSlot = null;          // último SLOT que golpeó (alternancia ITTF)
-    this.nextServerSlot = null;    // slot que sirve el próximo punto (rueda)
-    this.dbNames = null;           // nombres por slot
-    this._dbUltimo = null;         // {player, ai} último slot de CADA equipo
-    this.firstServeBounce = false; // ¿ya botó el 1.er bote del saque (para diagonal)?
-  }
-
-  /** FASE 251 · DOBLES · activa el árbitro de dobles (slots + rueda +
-   *  diagonal). cfg: { opener: 'player'|'ai', names: {…} } — srvOrder se
-   *  deriva del abridor (A1→B1→A2→B2). setDobles(null) apaga y deja el
-   *  árbitro EXACTO de siempre (regresión cero en 1v1/local). */
-  setDobles(cfg) {
-    if (!cfg) {
-      this.dbSlots = null; this.lastSlot = null;
-      this.nextServerSlot = null; this.dbNames = null;
-      return;
-    }
-    this.dbSlots = {
-      srvOrder: cfg.opener === 'ai'
-        ? ['ai', 'player', 'ai2', 'mate']
-        : ['player', 'ai', 'mate', 'ai2'],
-    };
-    this.dbNames = cfg.names || null;
-    this.lastSlot = null;
-    this._dbUltimo = { player: null, ai: null };
-    this.nextServerSlot = this.dbSlots.srvOrder[0];
-  }
-
-  /** equipo de un slot ('player'/'mate' → player · 'ai'/'ai2' → ai) */
-  _dbEquipo(slot) {
-    return (slot === 'player' || slot === 'mate') ? 'player' : 'ai';
-  }
-
-  /** nombre a mostrar de un slot (dbNames o genérico) */
-  nombreSlot(slot) {
-    if (this.dbNames && this.dbNames[slot]) return this.dbNames[slot];
-    return slot === 'player' ? T('word_you')
-      : slot === 'mate' ? T('db_word_mate')
-      : slot === 'ai' ? this.opp()
-      : T('db_word_ai2');
   }
 
   /** Nombre del oponente para los mensajes (CPU o humano remoto).
@@ -8631,17 +8567,10 @@ class Rules {
   /** Comienza el rally tras un golpe de saque válido (al caer, tras la línea).
    *  v3.6.71 · r79: cada rallye recibe identidad única (rallySeq) — viaja
    *  en los POINT_CLAIM/ACK del multijugador binario. */
-  beginServeRally(server, slot) {
+  beginServeRally(server) {
     this.state = 'rally';
     this.rallySeq++;
     this.lastHitter = server;
-    // FASE 251 · DOBLES: el slot sacador arranca la alternancia ITTF
-    this.lastSlot = this.dbSlots ? (slot || this.nextServerSlot || server) : null;
-    // la memoria de alternancia por equipo renace con cada saque
-    this._dbUltimo = this.dbSlots ? { player: null, ai: null } : null;
-    if (this.dbSlots && this.lastSlot) {
-      this._dbUltimo[this._dbEquipo(this.lastSlot)] = this.lastSlot;
-    }
     this.isServeBall = true;
     this.serveOwnPending = true;
     this.mustBounceOpp = false;
@@ -8650,24 +8579,11 @@ class Rules {
     this.rallyHits = 0;
   }
 
-  registerPaddleHit(who, remote, slot) {
+  registerPaddleHit(who, remote) {
     if (this.state !== 'rally') return [];
-    // FASE 251 · DOBLES · slot explícito (árbitro ITTF). Sin slot (1v1 y
-    // dobles local) el slot ES el who de siempre: cero cambios de conducta.
-    const sl = (this.dbSlots && slot) ? slot : who;
-    const equipo = this.dbSlots ? this._dbEquipo(sl) : who;
-    const whoEf = this.dbSlots ? equipo : who;
-    // FASE 251 · ITTF 2.8.1 · ALTERNANCIA ENTRE COMPAÑEROS: los dos
-    // compañeros DEBEN alternar sus golpes durante TODO el rallye — el
-    // mismo slot jamás golpea dos veces para su equipo (A1 → B1 → A1 es
-    // falta: debía volver A2). Memoria por equipo, no golpe consecutivo.
-    if (this.dbSlots && this._dbUltimo && this.rallyHits >= 1 &&
-        this._dbUltimo[equipo] === sl) {
-      return this.applyPoint(this.other(equipo), 'dblhit');
-    }
     // Nadie puede golpear dos veces seguidas (doble golpe = falta)
-    if (whoEf === this.lastHitter) {
-      return this.applyPoint(this.other(whoEf), 'dblhit');
+    if (who === this.lastHitter) {
+      return this.applyPoint(this.other(who), 'dblhit');
     }
     // Volea: golpear antes de que la bote en su campo el receptor.
     // r81 · la VOLEA la juzga el ÁRBITRO DE ESA MITAD (spec §7): un golpe
@@ -8679,9 +8595,7 @@ class Rules {
     if (!remote && (this.serveOwnPending || (this.mustBounceOpp && !this.validBounce))) {
       return this.applyPoint(this.lastHitter, 'volley');
     }
-    this.lastHitter = whoEf;
-    this.lastSlot = sl;
-    if (this.dbSlots && this._dbUltimo) this._dbUltimo[equipo] = sl;
+    this.lastHitter = who;
     this.mustBounceOpp = true;
     this.validBounce = false;
     this.isServeBall = false;
@@ -8758,22 +8672,6 @@ class Rules {
   }
 
   computeNextServer() {
-    const n = this.totalPoints;
-    const base = this.gameOpener || this.firstServer;
-    // FASE 251 · DOBLES ITTF · RUEDA DE SAQUE: A1→B1→A2→B2 (cada uno 2
-    // puntos; en iguala 1). El orden de equipos lo fija el abridor del
-    // juego (gameOpener — misma lección de perspectiva r82).
-    if (this.dbSlots) {
-      const FD = this.formato || CONFIG_TORNEOS.partido;
-      const deuceD = this.scorePlayer >= FD.igualaEn && this.scoreAi >= FD.igualaEn;
-      const cadaD = Math.max(1, deuceD ? FD.saqueIguala : FD.saqueCada);
-      const ordD = base === 'player'
-        ? ['player', 'ai', 'mate', 'ai2']
-        : ['ai', 'player', 'ai2', 'mate'];
-      const slotD = ordD[Math.floor(n / cadaD) % 4];
-      this.nextServerSlot = slotD;
-      return (slotD === 'player' || slotD === 'mate') ? 'player' : 'ai';
-    }
     // v3.6.74 · r82 · LA ROTACIÓN ES RELATIVA AL PRIMER SACADOR DEL JUEGO
     // (gameOpener), no a 'player': en el INVITADO el abridor es 'ai' en SU
     // perspectiva (el anfitrión abre) y la fórmula antigua (hardcode
@@ -8782,6 +8680,8 @@ class Rules {
     // ningún saque llega, el partido se atasca tras el punto 1 en
     // dispositivos reales (cazado EN VIVO por la batería multi). El espejo
     // de perspectiva sale gratis derivándolo del abridor del juego.
+    const n = this.totalPoints;
+    const base = this.gameOpener || this.firstServer;
     const otro = base === 'player' ? 'ai' : 'player';
     const F = this.formato || CONFIG_TORNEOS.partido;   // r61: dato · r194: formato del día si existe
     if (this.scorePlayer >= F.igualaEn && this.scoreAi >= F.igualaEn) {
@@ -8830,18 +8730,7 @@ class Rules {
           const opp = this.other(own);
 
           if (this.serveOwnPending) {
-            // FASE 251 · DOBLES ITTF · SAQUE DIAGONAL (2.6.2): el 1.er bote
-            // debe caer en el campo DERECHO del sacador — x>0 en el lado
-            // jugador (mira −z: su derecha es +x), x<0 en el lado IA (su
-            // derecha es −x). Sin dbSlots: juicio clásico intacto.
             if (e.side === own) {
-              if (this.dbSlots) {
-                const bien = own === 'player' ? e.pos.x > 0 : e.pos.x < 0;
-                if (!bien) {
-                  intents.push(...this.applyPoint(opp, 'srvdiag'));
-                  break;
-                }
-              }
               // 1er bote del saque en el campo del sacador: correcto
               this.serveOwnPending = false;
               this.mustBounceOpp = true;
@@ -8851,16 +8740,6 @@ class Rules {
             }
           } else if (this.mustBounceOpp) {
             if (e.side === opp) {
-              // FASE 251 · DOBLES ITTF · el 2.º bote del saque cae en el
-              // campo DERECHO del RECEPTOR (diagonal del derecho del
-              // sacador): jugador saca → x<0 en lado IA; IA saca → x>0.
-              if (this.dbSlots && this.isServeBall) {
-                const bienR = own === 'player' ? e.pos.x < 0 : e.pos.x > 0;
-                if (!bienR) {
-                  intents.push(...this.applyPoint(opp, 'srvdiag'));
-                  break;
-                }
-              }
               this.validBounce = true;
               if (this.isServeBall && this.netTouched) {
                 // LET: rozó la red en saque pero pasó y botó bien
@@ -13872,6 +13751,10 @@ function updateArcanoFx(g, dt, now) {
   const S = A.suelo && A.suelo.userData;
   if (S) {
     // — 1 · nace un destello (temporizador propio, tope ~9 vivos) —
+    // r257 · FLUID4 · SIN VIDA NO HAY LIENZO: el bloque de abajo sólo
+    // redibuja y sube la textura 512² cuando hay trazos/rellenos vivos o
+    // quedó sucio del último frame. El temporizador de nacimiento sigue
+    // vivo: en cuanto nazca otro destello vuelve a repintarse.
     S.prox -= dt;
     if (S.prox <= 0 && S.trazos.length < 9) {
       S.prox = 0.30 + Math.random() * 0.70;
@@ -13888,6 +13771,11 @@ function updateArcanoFx(g, dt, now) {
       });
     }
     // — 2 · repintado del lienzo: clear + rellenos + trazos vivos —
+    // r257 · FLUID4 · sólo con vida o si quedó sucio (un último redraw de
+    // limpieza cuando muere el último destello, y luego NI CANVAS NI
+    // SUBIDA DE TEXTURA hasta que nazca el siguiente).
+    const vivoSuelo = S.trazos.length > 0 || S.lit.length > 0;
+    if (vivoSuelo || S.sucio) {
     const fx = S.tCtx, pw = S.paso, L = S.N;
     fx.clearRect(0, 0, 512, 512);
     // — rellenos: celdas azules de la banda del dueño (nacen→aguantan→
@@ -13970,6 +13858,9 @@ function updateArcanoFx(g, dt, now) {
     }
     fx.globalAlpha = 1;
     S.tex.needsUpdate = true;
+    S.sucio = vivoSuelo;   // r257 · FLUID4 · el último que muere deja el
+                           // lienzo limpio y luego el suelo no cuesta nada
+    }
   }
   // — cometas: cruce lejano cada tanto; el halo azul queda tras la cabeza —
   for (const c of A.cometas) {
@@ -15647,6 +15538,14 @@ function createFanfareBanner(g) {
   function updatePanelFx(dt) {
     if (!fx.activo || !group.visible || api.mode !== 'panel') return;
     fx.t += dt;
+    // r254 · FLUID2 · la animación de entrada respira a 30 Hz: el lienzo
+    // 1024² se subía al GPU POR FRAME (~290 MB/s al acabar el partido — el
+    // tirón que el dueño notaba al cerrar la cartela). La animación es
+    // determinista por t: a 30 Hz se ve igual y cuesta la mitad; al
+    // terminar (fx.activo false) no vuelve a repintar por frame.
+    fx._acc = (fx._acc || 0) + dt;
+    if (fx._acc < 1 / 30) return;
+    fx._acc = 0;
     const tAnim = fx.t - DESIN.retraso;
     if (tAnim > DESIN.dur + DESIN.vida + 0.05) {
       // TODAS las piezas ya desaparecieron: copa fuera, banda intacta
@@ -16630,10 +16529,8 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     if (net.online || net.status === 'online') return { st: 'juego' };
     if (net.status === 'waiting' && net.code) {
       // r74 · FASE 169 · la sala anuncia SU modalidad y visibilidad
-      // FASE 251 · DOBLES · las modalidades 2v2 viajan en el mismo campo
       return { st: 'sala', code: net.code,
-        mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
-          net.modoSala === 'dobles4') ? net.modoSala : 'normal',
+        mj: net.modoSala === 'duelos' ? 'duelos' : 'normal',
         vis: net.visSala === 'pub' ? 'pub' : 'pri' };
     }
     return { st: 'libre' };
@@ -16792,8 +16689,7 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
         body: JSON.stringify({
           de: this.pid, deN: this.nombre(), para: pidRival, code: net.code,
           k: 'inv',                                        // r74 · FASE 169
-          mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
-            net.modoSala === 'dobles4') ? net.modoSala : 'normal',
+          mj: net.modoSala === 'duelos' ? 'duelos' : 'normal',
         }),
       }, '_pendPostCtl', 8000);
       return !!(r && r.ok);
@@ -16826,10 +16722,8 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     this._borrarBuzon();
     try {
       // r74 · FASE 169 · la invitación viaja con SU modalidad
-      // FASE 251 · DOBLES 4 · el invitado de una sala de 4 entra salaSolo
-      g._mjMode = (inv.mj === 'duelos' || inv.mj === 'doblesIA' ||
-        inv.mj === 'dobles4') ? inv.mj : 'normal';
-      g.net.joinRoom(inv.code, { salaSolo: inv.mj === 'dobles4' });
+      g._mjMode = (inv.mj === 'duelos') ? 'duelos' : 'normal';
+      g.net.joinRoom(inv.code);
       return true;
     } catch { return false; }
   }
@@ -18303,6 +18197,14 @@ class PingPongGame {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // r257 · FLUID4 · MAPA DE SOMBRAS A DEMANDA: el depth pass 1024² se
+    // volcaba CADA FRAME aunque ningún caster se moviera (la mesa y el
+    // arte del salón son estáticos; en sacques, puntos muertos y menús la
+    // bola y las palas apenas vibraban). autoUpdate=false CONGELA el mapa
+    // y _sombrasOnDemand() lo re-vuelca sólo cuando un caster cambia — la
+    // imagen es IDÉNTICA y el pass desaparece exactamente cuando no aporta.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -18798,13 +18700,6 @@ class PingPongGame {
     this._megaIconModo = '';          // '' | 'inv' inventario | 'act' activo
     // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) + voz
     this.net = new NetLink(this);
-    // FASE 251 · DOBLES ONLINE · estado de los modos 2v2 (rama
-    // dobles-fase251): 'A' = 2 humanos + 2 IA · 'B' = 4 humanos (malla).
-    // null = 1v1 clásico; dobles LOCAL (M7c) sigue su camino propio.
-    this.doblesNet = null;
-    this._db90Activo = false;    // suelo de 90 Hz del gobernador activo
-    this._dbRoster = null;       // { ms, hostId } sala de 4
-    this.mesh = null;            // DoblesMesh (c09d) — sólo Modo B
     // r127 · P4.2 · AUTODIAGNÓSTICO DE VERSIÓN: mi build contra la web
     // (PAGES-VERSION.txt, red primero). Fire-and-forget: jamás bloquea el
     // arranque; sin red o sin fichero → silencio. Si los DOS cascos
@@ -19879,167 +19774,6 @@ class PingPongGame {
    * El anfitrión lleva las reglas y el marcador; el invitado recibe el
    * estado por red (reglas sombra). Cada lado simula la bola cuando es su
    * dueño (último golpeador / sacador) y la emite a 20 Hz. */
-  /* ---------- FASE 251 · DOBLES ONLINE — helpers del núcleo ---------- */
-
-  /** nombre propio para el roster/marcador (capa social, tolerante) */
-  netNombre() {
-    try { return (this.social && typeof this.social.nombre === 'function') ? this.social.nombre() : ''; } catch { return ''; }
-  }
-
-  /** nombres HOST-relativos [A1,A2,B1,B2] para el mstart de dobles:
-   *  A1 = yo (anfitrión) · A2 = invitado (roster 'hi') · B1/B2 = IA.
-   *  En Modo B (4 humanos) B1/B2 son los invitados 2.º/3.er del roster. */
-  _dbNombresMstart() {
-    const yo = String(this.netNombre() || '').slice(0, 12) || 'J1';
-    if (this.net.modoSala === 'dobles4') {
-      const ms = (this._dbRoster && this._dbRoster.ms) || [];
-      const otros = ms.map((x) => String((x && x.n) || '').slice(0, 12));
-      return [yo, otros[0] || 'J2', otros[1] || 'J3', otros[2] || 'J4'];
-    }
-    const nomInv = (() => {
-      try {
-        if (this.net.conn && this.net._guestNames) return this.net._guestNames.get(this.net.conn.peer) || '';
-      } catch { /* */ }
-      return '';
-    })();
-    return [yo, nomInv || 'J2', T('db_ai_name1'), T('db_ai_name2')];
-  }
-
-  /** gobernador · SUELO DE 90 Hz en dobles online (compromiso del estudio:
-   *  la modalidad exige la tasa mínima de la tienda Meta en todo momento;
-   *  la escalera 90→72→60 queda reservada al 1v1/entrenamiento). */
-  _db90Piso() {
-    this._db90Activo = true;
-    try {
-      if (this._xrSess && typeof this._xrSess.updateTargetFrameRate === 'function') {
-        this._xrSess.updateTargetFrameRate(90);
-        this.xrTargetHz = 90;
-      }
-    } catch { /* la sesión aplica su piso en el próximo frame */ }
-  }
-
-  /** mensaje de saque con SLOT ITTF (dobles): quién saca y con qué nombre */
-  _dbSrvMsg() {
-    if (!this.doblesActivo || !this.rules.dbSlots) return null;
-    const sl = this.rules.nextServerSlot;
-    if (!sl || sl === 'player') return T('serve_go');
-    if (sl === 'mate') return T('db_srv_mate', { n: this.rules.nombreSlot('mate') });
-    return T('db_srv_ia', { n: this.rules.nombreSlot(sl) });
-  }
-
-  /** FASE 251 · ¿la bola del SAQUE es MÍA (en mi mano)? En dobles la rueda
-   *  ITTF puede dar el saque al COMPAÑERO (slot 'mate') o a una IA del
-   *  equipo rival — el equipo ('player'/'ai') ya NO basta. */
-  _dbSacaYo(serverTeam) {
-    if (!this.doblesActivo || !this.rules.dbSlots) return serverTeam === 'player';
-    const sl = this.rules.nextServerSlot;
-    if (this.doblesNet === 'A') {
-      return this.net.role === 'host'
-        ? (sl === 'player' || sl === 'ai' || sl === 'ai2')   // humano local o IA
-        : sl === 'mate';                                     // sólo el compañero
-    }
-    return serverTeam === 'player';   // Modo B: decide la malla (fase 251.2)
-  }
-
-  /** FASE 251 · Modo A · pinta una pala de IA REMOTA (paquete AX): arrays
-   *  ya en marco compartido (el códec re-ancla la Y) → identidad + lerp. */
-  _dbAIPinta(mesh, idx, dt) {
-    const list = this.net.remoteAI;
-    if (!list || !list[idx]) return;
-    const s = list[idx];
-    if (!this._dbAITmpP) {
-      this._dbAITmpP = new THREE.Vector3();
-      this._dbAITmpQ = new THREE.Quaternion();
-    }
-    this._dbAITmpP.set(s.pp[0], s.pp[1], s.pp[2]);
-    this._dbAITmpQ.set(s.pq[0], s.pq[1], s.pq[2], s.pq[3]);
-    const f = 1 - Math.exp(-16 * dt);
-    mesh.position.lerp(this._dbAITmpP, f);
-    mesh.quaternion.slerp(this._dbAITmpQ, f);
-  }
-
-  /** FASE 251 · Modo B · pinta los 3 humanos remotos desde la malla:
-   *  A2 (compañero) → partnerPaddleMesh · B1 → aiPaddleMesh · B2 → riv2. */
-  _dbPintaMesh(dt) {
-    if (!this.mesh || !this.mesh.activo) return;
-    const poseDe = (sl) => {
-      const pid = this.mesh.pidDeSlot(sl);
-      const l = pid && this.mesh.links.get(pid);
-      return (l && l.remotePose && (performance.now() - l.remotePoseT < 600)) ? l.remotePose : null;
-    };
-    const pinta = (mesh, s) => {
-      if (!mesh || !s) return;
-      if (!this._dbAITmpP) {
-        this._dbAITmpP = new THREE.Vector3();
-        this._dbAITmpQ = new THREE.Quaternion();
-      }
-      this._dbAITmpP.set(s.pp[0], s.pp[1], s.pp[2]);
-      this._dbAITmpQ.set(s.pq[0], s.pq[1], s.pq[2], s.pq[3]);
-      const f = 1 - Math.exp(-18 * dt);
-      mesh.position.lerp(this._dbAITmpP, f);
-      mesh.quaternion.slerp(this._dbAITmpQ, f);
-    };
-    pinta(this.partnerPaddleMesh, poseDe('mate'));
-    pinta(this.aiPaddleMesh, poseDe('ai'));
-    pinta(this.riv2PaddleMesh, poseDe('ai2'));
-  }
-
-  /** FASE 251 · Modo A · muestra AX del ANFITRIÓN: pose de las dos palas
-   *  de IA en crudo compartido (rig-local, igual que la pose humana) —
-   *  reutiliza los dos slots del paquete, cero allocations. */
-  _dbAISample() {
-    if (!this.net.online || this.net.role !== 'host') return;
-    if (!this.partnerPaddleMesh || !this.riv2PaddleMesh) return;
-    if (!this.net.dbAISend) {
-      this.net.dbAISend = [
-        { pp: [0, 0, 0], pq: [0, 0, 0, 1] },
-        { pp: [0, 0, 0], pq: [0, 0, 0, 1] },
-      ];
-    }
-    const a = this.net.dbAISend;
-    const m1 = this.partnerPaddleMesh, m2 = this.riv2PaddleMesh;
-    a[0].pp[0] = m1.position.x; a[0].pp[1] = m1.position.y; a[0].pp[2] = m1.position.z;
-    a[0].pq[0] = m1.quaternion.x; a[0].pq[1] = m1.quaternion.y;
-    a[0].pq[2] = m1.quaternion.z; a[0].pq[3] = m1.quaternion.w;
-    a[1].pp[0] = m2.position.x; a[1].pp[1] = m2.position.y; a[1].pp[2] = m2.position.z;
-    a[1].pq[0] = m2.quaternion.x; a[1].pq[1] = m2.quaternion.y;
-    a[1].pq[2] = m2.quaternion.z; a[1].pq[3] = m2.quaternion.w;
-  }
-
-  /** FASE 251 · MI slot ITTF para el sello mv del cable (sendHit):
-   *  Modo A: anfitrión 'player' · invitado 'mate'. Modo B: lo fija la malla. */
-  _dbMiSlot() {
-    if (this.doblesNet === 'B' && this.mesh) return this.mesh.miSlotDe() || 'ai';
-    return this.net.role === 'guest' ? 'mate' : 'player';
-  }
-
-  /** FASE 251 · DOBLES 4 · roster de la sala (host difunde; c09d lo usa) */
-  onDoblesRoster(ms, hostId) {
-    this._dbRoster = { ms: Array.isArray(ms) ? ms : [], hostId: hostId || '' };
-    // la malla nace con el primer roster de una sala de 4 (antes del
-    // mstart: los dials de señalización se arman en la sala)
-    if (!this.mesh && this.net.modoSala === 'dobles4') {
-      this.mesh = new DoblesMesh(this);
-    }
-    try { if (this.mesh) this.mesh.roster(this._dbRoster); } catch { /* */ }
-  }
-
-  /** señalización de la malla reenviada por el anfitrión */
-  onDoblesSig(from, pay) {
-    try { if (this.mesh) this.mesh.sigEntrante(from, pay); } catch { /* */ }
-  }
-
-  /** miembro extra en la sala (salaSolo): mensaje honesto de espera */
-  onSalaSoloLista() {
-    this._dueloPend = false;
-    this.rules.message = T('db_salasolo_msg');
-  }
-
-  /** conn entrante de un FELLOW de la malla (guard r146 filtrado) */
-  onDoblesMeshIn(conn) {
-    try { if (this.mesh) this.mesh.connEntrante(conn); else conn.close(); } catch { /* */ }
-  }
-
   startOnlineSession() {
     this._salaEnEspera = false;   // r78 · la sala dejó de esperar: hay duelo
     // r74 · FASE 170 · EL DUELO NO IRRUMPE: si soy el ANFITRIÓN, la sesión
@@ -20133,10 +19867,7 @@ class PingPongGame {
       return;
     }
     this._dueloForceStart = false;
-    // FASE 251 · DOBLES 4 · la partida arranca con la malla lista (el
-    // transporte 1v1 no existe en dobles4: todos los invitados son de sala)
-    const meshLista = this.doblesNet === 'B' || ((this.net.modoSala === 'dobles4') && this.mesh && this.mesh.lista());
-    if (this.net.v2 === 'ok' || (meshLista && this.net.modoSala === 'dobles4')) {
+    if (this.net.v2 === 'ok') {
       // r130 · GUARDA ANTI DOBLE MSTART: si hay una cuenta atrás viva (el
       // auto-arranque del enlace, o un pulsón segundos atrás), un segundo
       // mstart re-resetaría la partida EN EL INVITADO a mitad de arranque
@@ -20146,18 +19877,10 @@ class PingPongGame {
       if (this.net.mstartReciente && this.net.mstartReciente()) return;
       // r79 · v2: nueva partida = nuevo MATCH_START sincronizado (spec §3.8)
       // r84 · + md: el modo elegido por el ANFITRIÓN viaja en el mstart
-      // FASE 251 · DOBLES · + db (variante) y nm (nombres de los 4 slots
-      // HOST-relativos [A1,A2,B1,B2]): 1 = «2 humanos + 2 IA», 2 = «4 humanos».
       const md = (this._mjMode === 'duelos') ? 'duelos' : 'match';
-      const dbM = (this.net.modoSala === 'doblesIA') ? 1
-        : (this.net.modoSala === 'dobles4') ? 2 : 0;
-      const nmM = dbM ? this._dbNombresMstart() : null;
       const startAt = this.net.hostNowMs() + PPNET.VP.COUNTDOWN_MS;
-      // FASE 251 · DOBLES 4 · el mstart viaja por broadcast (sin this.conn)
-      const mst = { k: 'mstart', sa: startAt, fs: 'host', bo: 3, md, db: dbM, nm: nmM };
-      if (dbM === 2) this.net.sendRelSala(mst);
-      else this.net.sendRel(mst);
-      this.onNetMatchStart({ startAt, fs: 'host', bo: 3, md, db: dbM, nm: nmM });
+      this.net.sendRel({ k: 'mstart', sa: startAt, fs: 'host', bo: 3, md });
+      this.onNetMatchStart({ startAt, fs: 'host', bo: 3, md });
       return;
     }
     if (this.net.v2 === 'pending') {
@@ -20199,58 +19922,7 @@ class PingPongGame {
     // r23 · si alguien está visitando el museo, la cancha VUELVE antes de
     // la cuenta atrás (el hall escondía mesa/marcador: nacería invisible)
     if (this.inHall) this.exitHall();
-    // FASE 251 · DOBLES ONLINE · db en el mstart (autoridad del anfitrión):
-    // 1 = Modo A «2 humanos + 2 IA» · 2 = Modo B «4 humanos». Los nombres
-    // viajan en nm [A1,A2,B1,B2] HOST-relativos → remapeo de perspectiva
-    // (el slot 'player' del anfitrión es el 'mate' del invitado, y viceversa).
-    const dbM = (m && (m.db === 1 || m.db === 2)) ? m.db : 0;
-    this.doblesNet = dbM === 1 ? 'A' : dbM === 2 ? 'B' : null;
-    this.doblesActivo = !!this.doblesNet;
-    // FASE 251 · marco compartido: en Modo A TODOS son mates (identidad);
-    // en Modo B la vista depende del slot (mate → identidad, opp → espejo
-    // del stream v1 — el host no decodifica stream: dbRaw=false).
-    if (this.doblesNet === 'A') this.net.dbRaw = true;
-    else if (this.doblesNet === 'B') {
-      const sl = this.mesh ? this.mesh.miSlotDe() : null;
-      this.net.dbRaw = sl === 'mate';
-      // miembros sombra (reglas del anfitrión mandan por resync/sync):
-      if (this.net.role === 'guest') {
-        this.net._netGuard = true;
-        this.rules._netGuard = true;
-        this.rules._isGuest = true;
-      }
-    } else this.net.dbRaw = false;
-    // M7c (r119) derogado por la fase 251: el dobles online ya ES el modo
-    // que el mstart sella (db 1/2) — el dobles LOCAL (sin red) conserva su
-    // camino propio en case 'dobles'.
-    if (this.doblesActivo) {
-      const nmS = (m && Array.isArray(m.nm)) ? m.nm : null;
-      const myName = String(this.netNombre?.() || '').slice(0, 12);
-      const nm = (i) => String((nmS && nmS[i]) || '').slice(0, 12);
-      // nombres en PERSPECTIVA LOCAL: invitado = A2 (nm[1]), su mate = A1
-      this.rules.setDobles({
-        opener: NetLink.sideFromHost(m.fs, guest) === 'player' ? 'player' : 'ai',
-        names: {
-          player: guest ? (nm(1) || myName) : (nm(0) || myName),
-          mate: guest ? (nm(0) || '') : (nm(1) || ''),
-          ai: nm(2),
-          ai2: nm(3),
-        },
-      });
-      if (this.doblesNet === 'A') {
-        // Modo A: equipo rival = dos IA del anfitrión (invitado: remotas AX;
-        // anfitrión: locales). Ambos nacen en casa y NO golpean en el
-        // invitado (su lógica vive sólo en el anfitrión).
-        this.aiComp.reset();
-        this.aiRiv2.reset();
-        this.applyAISkill();
-      }
-      this.rules.message = T('db_start_msg');
-      this.audio.announce(T('db_start_msg'), true);
-      this._db90Piso();   // gobernador: suelo de 90 Hz en dobles online
-    } else {
-      this.rules.setDobles(null);   // higiene: 1v1 sin árbitro de dobles
-    }
+    this.doblesActivo = false;   // M7c (r119): online JAMÁS lleva dobles
     // r84 · DUELOS LOCOS: el modo lo sella el mstart del anfitrión (md) —
     // antes era 'match' hard-coded; sin eso el invitado jamás jugaba duelos.
     const md = (m && m.md === 'duelos') ? 'duelos' : 'match';
@@ -20290,7 +19962,7 @@ class PingPongGame {
     // (revancha del rival) que llegue dentro de la ventana se ignora
     // (guarda en c09) y el anfitrión empuja SU estado como autoridad.
     this.net._mstartAt = performance.now();
-    this.net.setServeHeld(this._dbSacaYo(this.rules.server));   // FASE 251: por slot
+    this.net.setServeHeld(this.rules.server === 'player');
     // r75 · v3.6.166 · EL SAQUE DE LA SEGUNDA PARTIDA SE SELA: informe del
     // dueño (Quest 3 + Quest 2, misma WiFi) — «yo tenía que sacar y la bola
     // la tenía el rival». Cualquier resto del partido anterior (CLAIM
@@ -20339,9 +20011,9 @@ class PingPongGame {
     // varios segundos («RIVAL EN PAUSA» con el rallye ya corriendo)
     else if (!on && (this.rules.state === 'serve' || this.rules.state === 'rally')) {
       this.rules.message = this.rules.state === 'serve' && this.rules.server !== 'player'
-        ? (this._dbSrvMsg() || T('serve_opp', { opp: this.rules.opp() }))
+        ? T('serve_opp', { opp: this.rules.opp() })
         : this.rules.server === 'player'
-          ? (this._dbSrvMsg() || T('serve_go'))
+          ? T('serve_go')
           : T('serve_opp', { opp: this.rules.opp() });
     }
     if (this.menuOpen) this.drawMenu();
@@ -20357,9 +20029,7 @@ class PingPongGame {
     try {
       this.resetToss();
       const r = this.rules;
-      r.message = r.server === 'player'
-        ? (this._dbSrvMsg() || T('serve_go'))
-        : (this._dbSrvMsg() || T('serve_opp', { opp: r.opp() }));
+      r.message = r.server === 'player' ? T('serve_go') : T('serve_opp', { opp: r.opp() });
       if (this.ballMesh) this.ballMesh.visible = r.server === 'player';
     } catch { /* el cartel no puede romper el resync */ }
   }
@@ -21542,14 +21212,6 @@ class PingPongGame {
       c.fillText(soc ? T('mj_sin_pub') : T('mj_sin_soc'),
         xR + 30, rowsY0 + 60);
     }
-    // r258 · ENCARGO DEL DUEÑO: la cartela MULTIJUGADOR lleva su VOLVER
-    // GRANDE al pie (vuelve a la cartela principal page:main). Con
-    // invitación pendiente el pie lo ocupa su tarjeta (que trae sus
-    // botones propios y el gatillo B sigue siendo volver).
-    if (!(soc && soc.hayInvitas())) {
-      this._mjArtBtn(rects, 'page:main', x0, 1252, w0, 96,
-        '\u25C0  ' + T('btn_back'), null, false);
-    }
     c.restore();
     this._menuMap = mm0;
   }
@@ -21830,9 +21492,9 @@ class PingPongGame {
           hv: this.menuHover.includes(i0) },
         { x: 891, y: 294, w: 651, h: 297, id: 'mjduel', mx: 885,
           hv: this.menuHover.includes(i0 + 1) },
-        { x: 147, y: 605, w: 647, h: 272, id: 'mjdbia', mx: 139,
+        { x: 147, y: 605, w: 647, h: 272, id: 'mjpair', mx: 139,
           hv: this.menuHover.includes(i0 + 2) },
-        { x: 891, y: 605, w: 651, h: 272, id: 'mjdb4', mx: 885,
+        { x: 891, y: 605, w: 651, h: 272, id: 'mjpair', mx: 885,
           hv: this.menuHover.includes(i0 + 3) },
       ];
       if (masc && masc.complete && masc.naturalWidth) {
@@ -21862,15 +21524,6 @@ class PingPongGame {
       y += 174;
       this._modeCard(rects, 'mjduel', x0, y, w0, 150,
         T('mj_duel_t'), T('mj_duel_s'), '#ba58ff', '#7a1fd0',
-        PP_ICONS.match);
-      y += 174;
-      // FASE 251 · DOBLES · las parejas también en el fallback (sin arte)
-      this._modeCard(rects, 'mjdbia', x0, y, w0, 150,
-        T('db_mj_ia_t'), T('db_mj_ia_s'), '#ff6026', '#d02c00',
-        PP_ICONS.match);
-      y += 174;
-      this._modeCard(rects, 'mjdb4', x0, y, w0, 150,
-        T('db_mj_4_t'), T('db_mj_4_s'), '#1ed8cc', '#0a8892',
         PP_ICONS.match);
     }
     c.restore();
@@ -22660,6 +22313,9 @@ class PingPongGame {
     const W = CONFIG_MENUS.lienzo.ancho, H = CONFIG_MENUS.lienzo.alto;
     const rects = [];
     const over = this.rules.state === 'over';
+    // r255 · PERFIL1 · la cartela secundaria de perfil SÓLO vive en 'main':
+    // cualquier repintado de otra página la oculta de inmediato
+    this._perfilBanner(false);
 
     const rr = (x, y, w, h, r) => {
       c.beginPath();
@@ -22890,6 +22546,9 @@ class PingPongGame {
     // r67 · FASE 161 · EL VESTÍBULO: la página principal se compone a
     // canvas completo desde CONFIG_MENUS (cabecera + 3 paneles + dock).
     if (this.menuPage === 'main') {
+      // r255 · PERFIL1 · CARTELA SECUNDARIA de perfil sobre la Main
+      // (malla hija de la panela C — redibujado por firma, no por frame)
+      this._perfilBanner(true);
       // r161 · CARTELA ARTÍSTICA del tema (Main): si el arte COMPLETO del
       // tema está en caché pinta la cartela única (fondo + logo + palas +
       // botones con estado _on al apuntar); si falta UNA pieza, el
@@ -24057,19 +23716,6 @@ class PingPongGame {
     // la banda grande del arte — no se duplica en la cabecera de la concha)
     const esPrompt = this.menuPage === 'salirask' ||
       this.menuPage === 'hallask' || this.menuPage === 'dueloask';
-    // r258 · ENCARGO DEL DUEÑO: en la cartela MULTIJUGADOR el ATRÁS de la
-    // concha SOBRA en su LANDING (la página pinta su VOLVER GRANDE al pie,
-    // misma decisión que en la principal r258) — se omite y el título
-    // ocupa la banda desde el borde. Los subestados de multi (sala viva,
-    // elegir modo, crear sala) CONSERVAN su ATRÁS de concha: su pie está
-    // ocupado por contenido y no llevan el VOLVER del pie.
-    const stM = this.net ? (this.net.online ? 'online' : this.net.status)
-      : 'off';
-    const sinAtras = this.menuPage === 'multi' &&
-      !(this.net && this.net.online) &&
-      !((stM !== 'off') && !(stM === 'waiting' && this._salaEnEspera)) &&
-      !this._mjMode && !this._mjCrear;
-    let vw = null;
     {
       const bx = pC.x + 36, by = 36, bw = 250, bh = 120;
       // r205 · MÁS GRANDE Y LEGIBLE (informe del dueño: «el botón de
@@ -24078,31 +23724,28 @@ class PingPongGame {
       // 300×128 del dueño pasa de h 84 (197×84) a h 120 → 281×120, +53 %
       // de alto y +43 % de ancho; el rótulo autoajusta a la ventana libre
       // del arte y la banda de título desplaza sola (tx = bx + vw + 34).
+      const hovered = this.menuHover.includes(rects.length);
       // r177 · VOLVER = el BANNER del dueño (pala + marco dorado) con el
       // texto DENTRO (petición: «el icono de la pala para volver que
       // tenga a su lado el texto volver») — sustituye al medallón
       // 'atras' (el «otro icono anterior») en TODAS las cartelas, que
       // comparten esta concha. Fallback = barra neón de r139.
-      if (!sinAtras) {
-        const hovered = this.menuHover.includes(rects.length);
-        vw = this._btnVolverDibuja(c, bx, by, bh, hovered);
-        if (vw == null) {
-          this._vestBarraNeon(c, bx, by, bw, bh, 24, false, hovered);
-          this._vestMedallion(c, bx + 50, by + bh / 2, 30, 'atras');
-          c.textAlign = 'left';
-          c.textBaseline = 'middle';
-          c.fillStyle = '#ffffff';
-          c.font = '800 32px Outfit, system-ui, sans-serif';
-          c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
-        }
-        rects.push({ x: bx - 6, y: by - 4, w: (vw || bw) + 12, h: bh + 8,
-          id: sh.volver });
+      const vw = this._btnVolverDibuja(c, bx, by, bh, hovered);
+      if (vw == null) {
+        this._vestBarraNeon(c, bx, by, bw, bh, 24, false, hovered);
+        this._vestMedallion(c, bx + 50, by + bh / 2, 30, 'atras');
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        c.fillStyle = '#ffffff';
+        c.font = '800 32px Outfit, system-ui, sans-serif';
+        c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
       }
+      rects.push({ x: bx - 6, y: by - 4, w: (vw || bw) + 12, h: bh + 8,
+        id: sh.volver });
       // TÍTULO con medallón a la derecha del ATRÁS (los PROMPTS pintan el
-      // suyo grande y centrado: la concha no lo duplica). r258 · en el
-      // landing multi sin ATRÁS el título arranca desde el borde.
+      // suyo grande y centrado: la concha no lo duplica)
       if (!esPrompt) {
-        const tx = sinAtras ? bx : bx + (vw || bw) + 34;
+        const tx = bx + (vw || bw) + 34;
         const imP177 = this._icoArt && this._icoArt.perfil;
         if (sh.icono === 'usuario' && imP177 && imP177.complete &&
             imP177.naturalWidth) {
@@ -24128,10 +23771,6 @@ class PingPongGame {
         }
         c.fillStyle = '#ffffff';
         c.font = '900 54px Outfit, system-ui, sans-serif';
-        if (sinAtras) {   // r258 · sin ATRÁS no hay quien deje left/middle
-          c.textAlign = 'left';
-          c.textBaseline = 'middle';
-        }
         // r187 · la reserva 330 guardaba sitio a las PALAS DE IDIOMA que
         // r179 retiró de la concha: liberado a 150 (el título completo de
         // «CÓDIGO DE LA SALA DE TU AMIGO» ya no se corta en «…TU AMIG»)
@@ -28450,6 +28089,12 @@ class PingPongGame {
             { id: 'perfAuto', icono: 'gauge',
               et: T('perf_auto', { v: yn(pf.auto) }),
               check: !!pf.auto, act: !!pf.auto },
+            // r256 · FLUID3 · MODO MÁXIMA FLUIDEZ: el interruptor de
+            // EMERGENCIA del dueño (45 fps en gafas): 72 Hz + nativo +
+            // sombras fuera + gobernador congelado — el máximo margen.
+            { id: 'perfMax', icono: 'gauge',
+              et: T('perf_max', { v: yn(pf.maxFluidez) }),
+              check: !!pf.maxFluidez, act: !!pf.maxFluidez },
             { tipo: 'titulo', et: T('perf_calidad') },
             { tipo: 'filaN', cells: [
               { id: 'perfTier:auto', et: T('perf_tier_auto'),
@@ -28467,22 +28112,13 @@ class PingPongGame {
               et: pf.presenting ? T('perf_recal') : T('perf_recal_next'),
               grad: pf.presenting ? ['#ffd257', '#b3841f'] : null,
               col: pf.presenting ? '#ffe9a8' : null },
-            // r96 · NITIDEZ DEL VISOR (FFR): cuatro niveles EN VIVO
+            // r252 · BLINDAJE1 · FOVEACIÓN JUBILADA (dueño: «no sé si es
+            // foveated pero es muy molesto»): imagen COMPLETA siempre — la
+            // fila es informativa, SIN controles (los cuatro niveles r96 y
+            // su caso del despachador se retiran con esta fase).
             { tipo: 'titulo', et: T('perf_ffr') },
-            { tipo: 'filaN', fs: 20, cells: [
-              { id: 'perfFfr:max', et: T('perf_ffr_max'),
-                act: this.perf.ffr === 'max' },
-              { id: 'perfFfr:alta', et: T('perf_ffr_alta'),
-                act: this.perf.ffr === 'alta' },
-              { id: 'perfFfr:normal', et: T('perf_ffr_normal'),
-                act: this.perf.ffr === 'normal' },
-              { id: 'perfFfr:rinde', et: T('perf_ffr_rinde'),
-                act: this.perf.ffr === 'rinde' },
-            ] },
-            { id: 'perfFfr:def', icono: 'gauge', fino: true,
-              et: (this.perf.ffr === 'def' ? '✓ ' : '') + T('perf_tier_auto')
-                + ' · ' + T('perf_ffr_v', { v: pf.fovea.toFixed(2) }),
-              act: this.perf.ffr === 'def' },
+            { tipo: 'lectura', et: T('perf_ffr_off', { v: pf.fovea.toFixed(1) }),
+              col: '#98a6b4', f: 18 },
             // MOD90 (v3.8.0) · TASA XR (Quest 3): auto/120/72 — negociación
             // nativa al entrar en VR + gobernador anti-tirones (XR_HZ en c02)
             { tipo: 'titulo', et: T('perf_xrhz') },
@@ -28646,6 +28282,17 @@ class PingPongGame {
    * el SI del prompt B ('hallask_si'). Online/passthrough: no aplica. */
   goHomeHall() {
     if (this.net.online) return false;
+    // r252 · BLINDAJE1 · SALIR AL HALL = PARTIDA ABORTADA (petición del
+    // dueño: «siempre que se sale al hall cualquier partida en curso se da
+    // por finalizada, es decir una partida abortada no da premio alguno,
+    // ni monedas ni experiencia»). La recogida de abajo ya resetea el
+    // árbitro (enterHall → startMatch): aquí se GARANTIZA el cero de
+    // premios — las oleadas de supervivencia pendientes MUEREN sin cobro
+    // (el pago diferido a la siguiente partida desaparece) — y el árbitro
+    // y el megáfono cantan el aborto. Fin de partida real ('over') no es
+    // aborto: su premio ya se cobró al cerrarse el punto definitivo.
+    const abortada = !this.inHall && !this.calib &&
+      !!(this.rules && this.rules.state && this.rules.state !== 'over');
     // r83 · el ajuste de pala se recoge ANTES de mirar el passthrough: al
     // salir del ajuste el fondo vuelve al estado del jugador y el Hall entra
     // limpio (exitCalib ya deja la estancia recuperada y el menú delante).
@@ -28653,53 +28300,23 @@ class PingPongGame {
     if (eraPala) this.exitCalib();
     if (this.inAR && this.pstOn) return false;
     if (eraPala) return true;   // exitCalib ya dejó Hall + menú en su sitio
+    if (abortada && this.mode === 'survival' &&
+        (this.survivalRallies | 0) > 0) {
+      this.survivalRallies = 0;                    // la run abortada NO premia
+      this._survBestAlEntrar = this.survivalBest;  // el bonus de récord muere con ella
+    }
     this.closeTrainingV3();
     if (this.calib) this.exitCalib();   // recoge panel/entrenamiento y restaura
     if (this.champs) this.champs.leaveAll();
-    // r258 · HIGIENE TOTAL DE SALIDA (encargo del dueño: «elementos del
-    // escenario no se matan y persisten en el Hall; nada debe persistir
-    // de una partida de la que hemos salido»): apagar TODOS los poderes
-    // vivos y barrer los restos visuales de la partida antes de entrar
-    // al Hall. Cada pieza con try propio: la higiene jamás tumba la salida.
-    try { this._poderesCortina(); } catch (eCort) { /* */ }
-    try { this._higieneRestos(); } catch (eHig) { /* */ }
     this.resetToss();
     this.aiToss = null;
     this.demoToss = null;
     this.enterHall();
+    if (abortada) {
+      this.rules.message = T('msg_abortada');
+      try { this.audio.announce(T('msg_abortada'), true); } catch (eABr) { /* */ }
+    }
     return true;
-  }
-
-  /** r258 · HIGIENE DE SALIDA (encargo del dueño: «elementos del escenario
-   *  no se matan y persisten en el Hall; nada debe persistir de una partida
-   *  de la que hemos salido»). Barrido de los restos visuales que
-   *  sobrevivían al goHomeHall: marcas de rebote, confeti del fin de
-   *  partido, fanfarria de victoria, pala fantasma del SALVA y chispas
-   *  sueltas. enterHall ya cubre mesa/bola/pala/marcador/árbitro y
-   *  _poderesCortina apaga los poderes — esto es la última pasada. */
-  _higieneRestos() {
-    try {   // marcas de rebote (pool fijo): fuera y muertas
-      for (const m of this.markers || []) {
-        m.visible = false;
-        m.userData.t = 1;
-      }
-    } catch (eMk) { /* */ }
-    try {   // confeti: todas las partículas fuera, el cañón desarmado
-      const cf = this.confetti;
-      if (cf && cf.N && cf.kill) for (let i = 0; i < cf.N; i++) cf.kill(i);
-      if (cf && cf.points) cf.points.visible = false;
-      this.confettiBurst = 0;
-    } catch (eCf) { /* */ }
-    try {   // fanfarria de fin de partido: retirada y con escala sana
-      if (this.fanfareBanner && this.fanfareBanner.group) {
-        this.fanfareBanner.group.visible = false;
-        this.fanfareBanner.group.scale.setScalar(1);
-      }
-      this.fanfareT = 0;
-      this.fanfareWin = false;
-    } catch (eFa) { /* */ }
-    try { this._salvaFin(); } catch (eSa) { /* */ }   // pala fantasma del SALVA
-    try { if (this.chispas && this.chispas.clear) this.chispas.clear(); } catch (eCh) { /* */ }
   }
 
   closeMenu() {
@@ -29597,7 +29214,6 @@ class PingPongGame {
     if (id.indexOf('diff:') === 0) return 'hint_diff';
     if (id.indexOf('mesa_skin:') === 0) return 'hint_mesa_skin';
     if (id.indexOf('perfTier:') === 0) return 'hint_perfTier';
-    if (id.indexOf('perfFfr:') === 0) return 'hint_perfFfr';
     if (id.indexOf('xrHz:') === 0) return 'hint_xrHz';   // MOD90
     if (id.indexOf('gripLoad:') === 0 || id.indexOf('gripDel:') === 0) return 'hint_cat_pala';
     const EXACT = {
@@ -30500,11 +30116,7 @@ class PingPongGame {
           // (una PRIVADA pasaba a PÚBLICA con su código en el listado —
           // reabre la fuga que r140 cerró). Recreación explícita.
           if (this.net && this.net.status === 'waiting') this.net.cancel();
-          // FASE 251 · DOBLES · modalidad por defecto (el mstart sella la
-          // real — aquí sólo anuncia la sala en presencia/listado)
-          this.net.modoSala = (this._mjMode === 'duelos') ? 'duelos'
-            : (this._mjMode === 'doblesIA') ? 'doblesIA'
-            : (this._mjMode === 'dobles4') ? 'dobles4' : 'normal';
+          this.net.modoSala = (this._mjMode === 'duelos') ? 'duelos' : 'normal';
           this.net.visSala = arg;
           this._salaEnEspera = false;   // r78 · sala recién creada: al frente
           this.menuPage = 'multi';
@@ -30525,13 +30137,9 @@ class PingPongGame {
           const fila = filas.find((f) => f && f.code === arg);
           if (fila && fila.code && this.net &&
               (this.net.status === 'off' || this.net.status === 'error')) {
-            this._mjMode = (fila.mj === 'duelos') ? 'duelos'
-              : (fila.mj === 'doblesIA') ? 'doblesIA'
-              : (fila.mj === 'dobles4') ? 'dobles4' : 'normal';
-            // FASE 251 · DOBLES 4 · el invitado de una sala de 4 entra SOLO
-            // a la sala (su partida corre por la malla de DoblesMesh).
+            this._mjMode = (fila.mj === 'duelos') ? 'duelos' : 'normal';
             this.menuPage = 'multi';
-            this.net.joinRoom(fila.code, { salaSolo: fila.mj === 'dobles4' });
+            this.net.joinRoom(fila.code);
           } else if (arg) {
             // la sala del clic ya no está en el listado (se llenó/cerró o
             // el re-poll la quitó entre render y clic — antes el clic era
@@ -30700,26 +30308,12 @@ class PingPongGame {
         this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
         this.drawMenu();
         break;
-      case 'mjdbia':
-        // CREAR1 · fase 251 · «DOBLES · 2 HUMANOS + 2 IA» — la tarjeta TL
-        // de «JUEGOS POR PAREJAS» (fase 238, decorativa a la espera) toma
-        // el flujo de sala de dos pasos r80/r169 INTACTO. El mstart sella
-        // db=1 y la partida corre por el 1v1 con marco compartido + IA del
-        // anfitrión (espejo también en el fallback sin arte).
-        this._mjMode = 'doblesIA';
-        this.net.modoSala = 'doblesIA';
-        this.rules.message = '';
-        this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
-        this.drawMenu();
-        break;
-      case 'mjdb4':
-        // CREAR1 · fase 251 · «DOBLES · 4 HUMANOS» — sala de 4 (host + 3
-        // invitados) con malla de señalización; el mstart sella db=2.
-        this._mjMode = 'dobles4';
-        this.net.modoSala = 'dobles4';
-        this.rules.message = '';
-        this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
-        this.drawMenu();
+      case 'mjpair':
+        // CREAR1 · fase 238 · «JUEGOS POR PAREJAS» DECORATIVAS (decisión
+        // del dueño): el 2v2 online no existe aún — la tarjeta se viste y
+        // apunta con su máscara oro, pero el clic no abre flujo alguno
+        // (clic honesto). Cuando la fase del 2v2 llegue, este caso manda
+        // a su sala.
         break;
       case 'net':
         if (arg === 'host') {
@@ -31623,6 +31217,17 @@ class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'perfMax': {
+        // r256 · FLUID3 · MODO MÁXIMA FLUIDEZ (el interruptor del dueño):
+        // 72 Hz · nativo · fovea ≤0,30 · mapa de sombras FUERA · congelado
+        if (this.perf) {
+          this.perf.setMaxFluidez(!this.perf.maxFluidez);
+          this.rules.message = T('msg_perf_max', { v: yn(this.perf.maxFluidez) });
+        }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
       case 'perfTier': {
         // r81 · perfil manual del casco (auto = detección por GPU)
         if (this.perf) {
@@ -31655,18 +31260,10 @@ class PingPongGame {
         this.drawMenu();
         break;
       }
-      case 'perfFfr': {
-        // r96 · NITIDEZ DEL VISOR (foveado fijo): el dueño notaba una
-        // «deformación» en plena pantalla — el FFR agresivo del gobernador
-        // es el sospechoso. Tope manual: el gobernador nunca supera aquí.
-        if (this.perf) {
-          this.perf.setFfr(arg);
-          this.rules.message = T('msg_perf_ffr', { v: this.perf.ffrLabel() });
-        }
-        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
-        this.drawMenu();
-        break;
-      }
+      // r252 · BLINDAJE1 · caso 'perfFfr' RETIRADO: la foveación es cero
+      // por diseño (foveaMax()=0) y el Ajuste ya no ofrece niveles — la
+      // imagen es completa siempre; setFfr queda inerte para el registro
+      // viejo.
       case 'xrHz': {
         // MOD90 (v3.8.0) · TASA XR: preferencia del jugador (auto/120/72),
         // persistida en pp_xrhz y aplicada EN VIVO si hay sesión XR
@@ -32308,6 +31905,201 @@ class PingPongGame {
 
   /** MI PERFIL — la ficha (mock del dueño). Patrón drawMenuRank: espacio
    *  real de la panela C (kill-transform) + rects crudos en _menuBtn. */
+  /* =====================================================================
+   *  r255 · PERFIL1 · CARTELA SECUNDARIA DE PERFIL (petición del dueño:
+   *  «añadir en la cartela Principal, colocado a lo largo de toda ella,
+   *  una cartela secundaria con nuestro perfil público… datos que se
+   *  sacan de Mi Perfil pero que se mostrarán directamente en la pantalla
+   *  principal en la zona superior… y en la parte derecha una zona para
+   *  el clan desaturada y con un candado — diseño temporal del dueño»).
+   *  MALLA HIJA de la panela C (hereda yaw y posición del arco — el
+   *  patrón de las mallas vivas r164): SU canvas 1760×330 se redibuja
+   *  SÓLO cuando cambia la firma del perfil (nombre, país, avatar,
+   *  marco, monedas, XP, ELO, idioma o arte) — cero coste por frame y
+   *  sin tocar el arte de la cartela ni las banderas es/en.
+   *  IZQUIERDA: avatar+marco · píldora de rango («Rango actual» + rango
+   *  + ELO, mismo trato que la ficha r177) · panel de datos con
+   *  bandera+nombre+monedero y Nivel+barra XP+cifra (matemática
+   *  idéntica a la ficha). DERECHA: el arte temporal del dueño
+   *  clan_temporal.png (SIN CLAN · candado — cuando llegue el clan se
+   *  sustituye). Visibilidad: sólo en la página 'main'.
+   *  ===================================================================== */
+  _perfilBanner(ver) {
+    if (!this.menuGroup || !this.menuMesh) return;
+    let m = this._perfilBannerMalla;
+    if (!m) {
+      const cv = document.createElement('canvas');
+      cv.width = 1760; cv.height = 330;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = false;    // r83 · F179: texto nítido, sin mips
+      tex.minFilter = THREE.LinearFilter;
+      tex.anisotropy = 1;
+      m = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: tex, transparent: true, depthTest: false }),
+      );
+      m.renderOrder = 9998.5;         // sobre la panela (9998), bajo la chapa
+      m.visible = false;
+      m.userData.cv = cv; m.userData.tex = tex;
+      this._perfilBannerMalla = m;
+      this._perfilBannerSig = '';
+      this._perfilBannerImg = new Image();
+      this._perfilBannerImg.src = 'assets/ui/UI_Default/Main/clan_temporal.png';
+    }
+    if (!ver) {
+      if (m.visible) m.visible = false;
+      return;
+    }
+    // enganche ÚNICO a la panela C: ancho = el ancho FÍSICO de la panela
+    // (bounding box de su geometría redondeada), alto por aspecto 1760:330
+    if (m.parent !== this.menuMesh) {
+      const geo = this.menuMesh.geometry;
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      const anchoM = Math.max(0.01, bb.max.x - bb.min.x);
+      const altoM = anchoM * 330 / 1760;
+      m.geometry.dispose();
+      m.geometry = new THREE.PlaneGeometry(anchoM, altoM);
+      m.position.set(0, bb.max.y + altoM / 2 + 0.012, 0.004);
+      this.menuMesh.add(m);
+    }
+    // redibujado por FIRMA — jamás por frame
+    const d = (this.stats && this.stats.data) || {};
+    const pf = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
+    const ia = this._icoArt || {};
+    const sig = [__ppLang, ppPlayerName() || '', pf.pais || '', pf.avatar || '',
+      pf.marco || '', (d.monedas | 0), (d.xp | 0), Math.round(d.elo || 1000),
+      this._perfilBannerImg.complete,
+      !!(ia.monedas && ia.monedas.complete), !!(ia.xp && ia.xp.complete),
+    ].join('|');
+    if (sig === this._perfilBannerSig && m.visible) return;
+    this._perfilBannerSig = sig;
+    this._perfilBannerDibuja(m.userData.cv.getContext('2d'), d, pf);
+    m.userData.tex.needsUpdate = true;
+    m.visible = true;
+  }
+
+  /** r255 · el pintor del banner: 1760×330, dos zonas (perfil · clan). */
+  _perfilBannerDibuja(c, d, pf) {
+    const nm = ppPlayerName() || T('no_name');
+    const xp = d.xp | 0;
+    const nv = nivelDe(xp);
+    const a2 = xpPara(nv), a1 = xpAcum(nv);
+    const fr = Math.max(0, Math.min(1, (xp - a1) / Math.max(1, a2)));
+    const rg = rangoDeElo(d.elo || 1000);
+    const mon = (d.monedas | 0);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, 1760, 330);
+    const rr = (x, y, w, h, r) => {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    };
+    // contenedor general
+    rr(6, 6, 1748, 318, 24);
+    c.fillStyle = 'rgba(8,14,34,0.92)'; c.fill();
+    c.strokeStyle = 'rgba(80,140,255,0.9)'; c.lineWidth = 3; c.stroke();
+    // ── ZONA IZQUIERDA · PERFIL ──
+    rr(26, 20, 990, 290, 18);
+    c.fillStyle = 'rgba(10,20,44,0.5)'; c.fill();
+    c.strokeStyle = 'rgba(80,140,255,0.5)'; c.lineWidth = 2; c.stroke();
+    // avatar+marco: el anillo envuelve al busto (mismo trato que Mi Perfil)
+    this._avatarDibuja(c, 168, 126,
+      sbRadioAvatarEnMarco(pf.marco, 90), pf.avatar || 'robot');
+    this._marcoDibuja(c, 168, 126, 90, pf.marco || 'bronce');
+    // píldora de rango: estrella + «Rango actual» + rango + ELO
+    rr(52, 230, 268, 70, 14);
+    c.fillStyle = 'rgba(6,12,26,0.8)'; c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = rg.col; c.beginPath();
+    c.arc(88, 265, 23, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath();
+    c.arc(88, 265, 16, 0, Math.PI * 2); c.fill();
+    c.fillStyle = rg.col; c.font = '800 20px Outfit, system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    c.fillText('★', 88, 272);
+    c.textAlign = 'left';
+    c.fillStyle = '#9aa7b4'; c.font = '600 14px Outfit, system-ui, sans-serif';
+    c.fillText(T('perfil_rango'), 120, 252);
+    c.fillStyle = '#ffd257'; c.font = '800 20px Outfit, system-ui, sans-serif';
+    c.fillText(__ppLang === 'en' ? rg.en : rg.es, 120, 274);
+    c.fillStyle = '#6b7a8a'; c.font = '600 12px Outfit, system-ui, sans-serif';
+    c.fillText('ELO ' + Math.round(d.elo || 1000), 120, 292);
+    // panel de datos: bandera + nombre + monedero · Nivel + barra XP + cifra
+    rr(352, 38, 644, 254, 16);
+    c.fillStyle = 'rgba(9,17,38,0.65)'; c.fill();
+    c.strokeStyle = 'rgba(80,140,255,0.75)'; c.lineWidth = 2; c.stroke();
+    if (pf.pais) this._banderaDibuja(c, 376, 60, 64, 40, pf.pais);
+    c.fillStyle = '#ffffff'; c.font = '800 42px Outfit, system-ui, sans-serif';
+    let tN = nm;
+    while (tN.length > 1 && c.measureText(tN).width > 380) {
+      tN = tN.slice(0, -2) + '…';
+    }
+    c.fillText(tN, 462, 100);
+    // monedero (el arte del dueño ico_monedas.png; sin arte, moneda pintada)
+    c.fillStyle = '#f5c842'; c.font = '900 32px Outfit, system-ui, sans-serif';
+    c.textAlign = 'right';
+    c.fillText(String(mon), 916, 96);
+    c.textAlign = 'left';
+    if (!this._bannerArte('monedas', 954, 82, 52)) {
+      c.fillStyle = '#f5c842'; c.beginPath();
+      c.arc(954, 82, 24, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#c99a18'; c.lineWidth = 3; c.beginPath();
+      c.arc(954, 82, 17, 0, Math.PI * 2); c.stroke();
+    }
+    // Nivel + barra XP (matemática idéntica a la ficha r176 — no miente)
+    c.fillStyle = '#ffd257'; c.font = '800 30px Outfit, system-ui, sans-serif';
+    c.fillText(T('perfil_nivel') + ' ' + nv, 376, 172);
+    const bx = 376, bw = 560;
+    this._vestRR(c, bx, 190, bw, 28, 14);
+    c.fillStyle = 'rgba(255,255,255,0.14)'; c.fill();
+    if (fr > 0) {
+      c.save();
+      c.shadowColor = 'rgba(53,196,255,0.65)'; c.shadowBlur = 16;
+      this._vestRR(c, bx, 190, Math.max(18, bw * fr), 28, 14);
+      c.fillStyle = '#35c8ff'; c.fill();
+      c.restore();
+    }
+    c.fillStyle = '#7dd7ff'; c.font = '700 20px Outfit, system-ui, sans-serif';
+    c.textAlign = 'right';
+    c.fillText(T('perfil_xp_txt', { a: Math.max(0, xp - a1) | 0, b: a2 }),
+      916, 256);
+    c.textAlign = 'left';
+    if (!this._bannerArte('xp', 950, 248, 44)) {
+      c.fillStyle = '#f5c842'; c.beginPath();
+      c.arc(950, 248, 20, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#7a4a00'; c.font = '800 13px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText('XP', 950, 253);
+      c.textAlign = 'left';
+    }
+    // ── ZONA DERECHA · CLAN (arte temporal del dueño: SIN CLAN + candado) ──
+    const imC = this._perfilBannerImg;
+    if (imC && imC.complete && imC.naturalWidth) {
+      const zw = 700, zh = 288, zx = 1048, zy = 25;
+      const k = Math.min(zw / imC.naturalWidth, zh / imC.naturalHeight);
+      const w2 = imC.naturalWidth * k, h2 = imC.naturalHeight * k;
+      c.drawImage(imC, zx + (zw - w2) / 2, zy + (zh - h2) / 2, w2, h2);
+    }
+  }
+
+  /** r255 · arte de icono del banner (ico_*.png del dueño) sobre SU canvas. */
+  _bannerArte(k, cx, cy, tam) {
+    const im = this._icoArt && this._icoArt[k];
+    if (im && im.complete && im.naturalWidth) {
+      const c = this._perfilBannerMalla.userData.cv.getContext('2d');
+      c.drawImage(im, cx - tam / 2, cy - tam / 2, tam, tam);
+      return true;
+    }
+    return false;
+  }
+
   drawMenuPerfil(rects) {
     const c = this.menuCanvas.getContext('2d');
     const btn = this._menuBtn;
@@ -32800,6 +32592,89 @@ class PingPongGame {
     this._vestRR(c, x, y + s * 0.38, s, s * 0.6, s * 0.12);
     c.fill();
     c.restore();
+  }
+
+  /** r253 · FLUID1 · la PALANCA DE SOMBRAS de la bola: saca/entra la bola
+   *  del mapa de sombras (1024², re-renderizado cada frame). Su sombra de
+   *  contacto (blob, updateBlobShadow) sigue dibujándose SIEMPRE — el
+   *  caster del mapa era redundante para el gameplay y el pass pierde un
+   *  caster. Devuelve true si cambió algo. */
+  shadowLever(on) {
+    try {
+      if (!this.ballMesh) return false;
+      if (this.ballMesh.castShadow === !!on) return false;
+      this.ballMesh.castShadow = !!on;
+      // r257 · FLUID4 · la bola entra/sale del mapa: un volcado inmediato
+      this.renderer.shadowMap.needsUpdate = true;
+      return true;
+    } catch (eSL) { return false; }
+  }
+
+  /** r256 · FLUID3 · la PALANCA DEL MAPA DE SOMBRAS ENTERO: apaga/enciende
+   *  el shadow pass completo (el blob de contacto de la bola sigue
+   *  dibujándose SIEMPRE — el gameplay no lo nota). Al apagar se marca
+   *  needsUpdate en TODOS los materiales para que three recompile una vez
+   *  sin sombras — y de ahí en adelante CADA frame ahorra el mapa 1024². */
+  _sombrasMapa(on) {
+    try {
+      const r = this.renderer;
+      if (r.shadowMap.enabled === !!on) return false;
+      r.shadowMap.enabled = !!on;
+      r.shadowMap.needsUpdate = true;
+      this.scene.traverse((o) => {
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mt of mats) mt.needsUpdate = true;
+        }
+      });
+      return true;
+    } catch (eSM) { return false; }
+  }
+
+  /** r257 · FLUID4 · el VOLCADO A DEMANDA del mapa de sombras. La lista de
+   *  casters se descubre UNA vez (bola, palas, mesa, arte del salón); cada
+   *  frame se compara transform contra el último volcado (umbral 1,5 cm —
+   *  con PCF el lag es invisible) y si NADIE se movió el mapa queda
+   *  congelado: cero pass, imagen idéntica. */
+  _sombrasOnDemand() {
+    try {
+      const SM = this.renderer.shadowMap;
+      if (!SM.enabled || SM.needsUpdate) return;
+      if (!this._sombrasMob) {
+        this._sombrasMob = [];
+        this.scene.traverse((o) => {
+          if (o.isMesh && o.castShadow) this._sombrasMob.push(o);
+        });
+      }
+      for (const m of this._sombrasMob) {
+        const ud = m.userData;
+        if (!ud.__smP) { ud.__smP = m.position.clone(); ud.__smQ = m.quaternion.clone(); continue; }
+        if (m.visible && (ud.__smP.distanceToSquared(m.position) > 2.25e-4 ||
+            !ud.__smQ.equals(m.quaternion))) {
+          ud.__smP.copy(m.position);
+          ud.__smQ.copy(m.quaternion);
+          SM.needsUpdate = true;        // un volcado este frame
+          return;
+        }
+      }
+    } catch (eSD) { /* el mapa congelado no tumba el frame */ }
+  }
+
+  /** r257 · FLUID4 · palanca del GOBERNADOR: medio mapa de sombras (512²).
+   *  El depth pass cuesta la CUARTA parte y la sombra proyectada sigue
+   *  siendo un disco PCF suave bajo la bola — la imagen del JUEGO (muestreo
+   *  nativo, fovea, colores) NO cambia. Devuelve true si cambió algo. */
+  sombraResLever(mitad) {
+    try {
+      const luz = this.dirLight;
+      if (!luz || !luz.shadow) return false;
+      const target = mitad ? 512 : 1024;
+      if (luz.shadow.mapSize.x === target) return false;
+      luz.shadow.mapSize.set(target, target);
+      if (luz.shadow.map) { luz.shadow.map.dispose(); luz.shadow.map = null; }
+      this.renderer.shadowMap.needsUpdate = true;
+      return true;
+    } catch (eSR) { return false; }
   }
 
   drawMenuPerfiles(rects) {
@@ -35252,7 +35127,7 @@ class PingPongGame {
     if (this._netTossLive) {
       this._netTossLive = false;
       if (this.net && this.net.online && this.net.v2 === 'ok') {
-        this.net.setServeHeld(this._dbSacaYo(this.rules.server));   // FASE 251: por slot
+        this.net.setServeHeld(this.rules.server === 'player');
         if (this.ballMesh) this.ballMesh.visible = this.rules.server === 'player';
       }
     }
@@ -35621,6 +35496,10 @@ class PingPongGame {
    *  propio serveRelease: el natural no secuestra un paso didáctico). */
   _srvNatTick(bh) {
     if (!bh || this.tutV1 || (this.calib && this.trainV3)) return;
+    // r252 · BLINDAJE1: bajo el MENÚ la partida está detenida — el detector
+    // del gesto natural SE DESARMA (leer el menú con la bola en la mano NO
+    // es un saque: la bola no puede escaparse «por debajo» del menú).
+    if (this.menuOpen) { this._srvNatReset(); return; }
     const now = performance.now();
     // ÁRBITRO: grip pulsado = el jugador AGARRA la bola (modo 2). El natural
     // se desarma sin más (cero conflicto; el squeezeend lanzará al soltar).
@@ -38383,8 +38262,7 @@ class PingPongGame {
           // FSM 'idle' en saque (nadie tiene la bola) → re-armar HELD
           try {
             if (this.net.ballState && this.net.ballState() === 'idle') {
-              // FASE 251 · DOBLES · re-armado por SLOT (la rueda manda)
-              this.net.setServeHeld(this._dbSacaYo(this.rules.server));
+              this.net.setServeHeld(false);   // saca el rival (perspectiva local)
             }
           } catch (eFsm) { /* */ }
         }
@@ -45284,6 +45162,29 @@ class PingPongGame {
         ? T('net_paused_long')
         : T('net_paused');
     }
+    // r252 · BLINDAJE1 · CONGELADOR DE MENÚ (petición del dueño: «siempre
+    // que se abre un Menú la partida se detiene, no puede seguir por
+    // abajo»): con el menú abierto en LOCAL nada corre — bola, IA(s),
+    // árbitro, saque (natural incluido), poderes y emociones quedan en el
+    // frame exacto en que se abrió; al cerrarlo TODO se reanuda donde
+    // estaba. Online fuera (su pausa ya vive en netFrozen; congelar aquí
+    // desincronizaría el duelo). El hall no juega (inHall) y el ajuste de
+    // pala/entrenamiento no es una partida (calib).
+    const menuFrozen = !this.net.online && this.menuOpen &&
+      !this.inHall && !this.calib;
+
+    // r254 · FLUID2 · SILENCIO EN EL RALLY — el flanco del estado del
+    // árbitro manda, TEMPRANO en el animate y siempre alcanzable: el audio
+    // no esencial (ambiente, música de cancha, parloteo) sale del camino
+    // en el intercambio y vuelve al caer el punto. UNA rampa por
+    // transición: cero coste por frame.
+    try {
+      const _rq = this.rules && this.rules.state === 'rally';
+      if (_rq !== this._rallyQEstado) {
+        this._rallyQEstado = _rq;
+        this.audio.rallyQuiet(_rq);
+      }
+    } catch (eRQ) { /* */ }
 
     // 1) Palas de los mandos (solo en VR)
     if (presenting && this.grips) {
@@ -45384,8 +45285,7 @@ class PingPongGame {
     //    v3.6.30 · en el HALL la IA duerme (su pala ya está oculta por
     //    _hallHidden): nada de pasear al rival invisible por el museo.
     const aiHit = (!active || this.inHall || this.calib || this.net.online ||
-      this.doblesNet === 'B' ||               // FASE 251: Modo B sin IA
-      frozen)                                 // r29: fuera el congelador
+      frozen || menuFrozen)                  // r29: fuera el congelador · r252: menú
       ? null
       : this.ai.update(dt, this.ball, {
       canHit,
@@ -45474,7 +45374,8 @@ class PingPongGame {
     // registerPaddleHit('player'|'ai') comparte marcador por EQUIPO y la
     // falta de doble golpe (mismo who dos veces) ya vive en Rules.
     if (this.doblesActivo && !this.net.online && !this.inHall && !this.calib &&
-        !frozen && active && !(this.champs && (this.champs.active || this.champs.testActive))) {
+        !frozen && !menuFrozen && active &&
+        !(this.champs && (this.champs.active || this.champs.testActive))) {
       const _dbSeg = this._prevBallForAI || this.ball.pos;   // barrido anti-túnel
       // — COMPAÑERO (sign +1): respeta tu alcance —
       const _dbCercaJug = playerPad.active
@@ -45561,75 +45462,6 @@ class PingPongGame {
     // v2.30: el "jugador demo" del escritorio se retiró — nadie golpea por
     // el lado del jugador en la portada.
 
-    // FASE 251 · DOBLES ONLINE · MODO A («2 humanos + 2 IA»): las DOS IA
-    // del equipo rival golpean SOLO en el ANFITRIÓN (su máquina las dueña y
-    // la bola autoritativa es suya) — el invitado las VE por el paquete AX
-    // y nunca las simula. Misma física honesta del 1v1 (OpponentAI
-    // simétrica por sign, barrido anti-túnel y árbitro de alcance: la IA 2
-    // sólo toma la bola que la IA 1 no alcanza, radio 0,50 m como M7c).
-    // Slots ITTF: IA 1 → 'ai' · IA 2 → 'ai2' (la alternancia entre
-    // compañeros y la rueda de saque viven en Rules.setDobles).
-    if (this.doblesActivo && this.doblesNet === 'A' && this.net.online &&
-        this.net.role === 'host' && !this.inHall && !this.calib &&
-        !frozen && active && !(this.champs && (this.champs.active || this.champs.testActive))) {
-      const _dbSegA = this._prevBallForAI || this.ball.pos;   // barrido anti-túnel
-      // — IA 1 (partnerPaddleMesh en el anfitrión; respeta el alcance del
-      //   jugador humano para no robarle la bola) —
-      const _dbCercaJugA = playerPad.active
-        ? _dbDistSeg(playerPad.pos, _dbSegA, this.ball.pos) < 0.50
-        : false;
-      if (!_dbCercaJugA) {
-        const hitA1 = this.ai.update(dt, this.ball, {
-          canHit,
-          validBounce: this.rules.validBounce,
-          oppPadX: playerPad.active && presenting ? playerPad.pos.x : (this._dbMatePad ? this._dbMatePad.x : 0),
-          oppPadZ: playerPad.active && presenting ? playerPad.pos.z : (this._dbMatePad ? this._dbMatePad.z : 0),
-          rallyHits: this.rules.rallyHits,
-          // FASE 251 · el saque IA camina a su stance (slots 'ai'/'ai2')
-          holdTarget: (this.rules.state === 'serve' &&
-            (this.rules.nextServerSlot === 'ai' || this.rules.nextServerSlot === 'ai2'))
-            ? this.aiServeStance : null,
-          prevBall: this._prevBallForAI || null,
-        });
-        if (hitA1) {
-          this.ball.vel.copy(hitA1);
-          try { if (this.ondaEsfera && this.ondaEsfera.viva()) this._ondaEsferaMuere(); } catch (eOEA) { /* */ }
-          this.processIntents(this.rules.registerPaddleHit('ai', false, 'ai'));
-          // FASE 251 · el golpe de la IA es UN HIT para el invitado (el
-          // anfitrión es dueño de sus IA: mismo cable que un golpe propio)
-          if (this.net.v2 === 'ok') this.net.netLocalHit(false);
-          this.audio.paddle(
-            THREE.MathUtils.clamp(this.ball.pos.x / 2.5, -1, 1),
-            Math.min(1, hitA1.length() / 9),
-          );
-        }
-      }
-      // — IA 2 (riv2PaddleMesh; sólo la bola que la IA 1 no alcanza) —
-      const _dbCercaRivA = _dbDistSeg(this.ai.pos, _dbSegA, this.ball.pos) < 0.50;
-      if (!_dbCercaRivA) {
-        const hitA2 = this.aiRiv2.update(dt, this.ball, {
-          canHit,
-          validBounce: this.rules.validBounce,
-          oppPadX: presenting && playerPad.active ? playerPad.pos.x : 0,
-          oppPadZ: presenting && playerPad.active ? playerPad.pos.z : 0,
-          rallyHits: this.rules.rallyHits,
-          holdTarget: null,
-          prevBall: this._prevBallForAI || null,
-        });
-        if (hitA2) {
-          this.ball.vel.copy(hitA2);
-          try { if (this.ondaEsfera && this.ondaEsfera.viva()) this._ondaEsferaMuere(); } catch (eOEA2) { /* */ }
-          this.processIntents(this.rules.registerPaddleHit('ai', false, 'ai2'));
-          // FASE 251 · idem IA 2 (HIT para el invitado)
-          if (this.net.v2 === 'ok') this.net.netLocalHit(false);
-          this.audio.paddle(
-            THREE.MathUtils.clamp(this.ball.pos.x / 2.5, -1, 1),
-            Math.min(1, hitA2.length() / 9),
-          );
-        }
-      }
-    }
-
     // 3) Preparación del saque
     let holdLock = false;
     // v3.6.74 · r82 · durante la CUENTA ATRÁS del MATCH_START la bola del
@@ -45648,10 +45480,7 @@ class PingPongGame {
     // el árbitro duerma en calib — se enseña con la misma mecánica de verdad.
     if (active && !frozen && !netFrozen && !this.inHall && !this._netStart &&
         this.rules.state === 'serve' && (!this.calib || this.tutV1)) {
-      // FASE 251 · DOBLES · la rueda ITTF decide QUIÉN prepara el saque:
-      // si el slot no es mío (compañero/humano remoto), mi rama no corre.
-      const _dbPrepara = this._dbSacaYo(this.rules.server);
-      if (this.rules.server === 'player' && _dbPrepara) {
+      if (this.rules.server === 'player') {
         if (presenting) {
           if (!this.tossed) {
             // bola apoyada en la mano libre (cinemática pura)
@@ -45709,8 +45538,10 @@ class PingPongGame {
             // reanclaje vive ahora SOLO en el INSTANTE DE SOLTAR (ver el
             // arranque del toss, este mismo round): ahí la legalidad del
             // saque manda — huella dentro ⇒ línea de fondo +0,10 + aviso.
-          } else {
-            // bola lanzada: física real
+          } else if (!menuFrozen) {
+            // bola lanzada: física real (r252 · BLINDAJE1: bajo el menú ni
+            // siquiera el reloj del lanzamiento avanza — nada «sigue por
+            // abajo»; el rescate de 8 s no puede teleportar leyendo el menú)
             this.tossTimer += dt;
             const vy = this.ball.vel.y;
             if (this.preVy > 0 && vy <= 0 && !this.apexSignaled) {
@@ -45801,7 +45632,7 @@ class PingPongGame {
             }
           }
         }
-      } else if (!this.aiToss && _dbPrepara) {
+      } else if (!this.aiToss) {
         // la CPU camina a su posición de saque, sostiene la bola y la lanza:
         // nada de sacar desde donde la pilló el punto anterior
         holdLock = true;
@@ -45821,7 +45652,10 @@ class PingPongGame {
           this.ball.vel.set(0, DIMS.serveAssistVy, 0.05);
           this.audio.serve();
         }
-      } else {
+      } else if (!menuFrozen) {
+        // r252 · el vuelo del lanzamiento de la CPU TAMBIÉN se congela con
+        // el menú abierto (antes el timer seguía y la CPU sacaba «por
+        // debajo» del panel)
         this.preVy = this.ball.vel.y;
         this.aiToss.timer -= dt;
         if (this.aiToss.timer <= 0) {
@@ -45931,7 +45765,8 @@ class PingPongGame {
     // saque en partido: sin física, sin captura, sin peleas de amos.
     const _teeHeld = this.calib && this.trainV3 && window.__PP_TRAIN &&
       window.__PP_TRAIN.ballHeld && window.__PP_TRAIN.ballHeld() === true;
-    if (active && !holdLock && !frozen && !netFrozen && !this.inHall &&
+    if (active && !holdLock && !frozen && !netFrozen && !menuFrozen &&
+        !this.inHall &&
         !(this.champs && this.champs.testActive) && !_teeHeld) {   // prueba con la bola tomada
       const pads = [];
       if (presenting) {
@@ -46021,9 +45856,13 @@ class PingPongGame {
           // el árbitro ya decidió el punto — la bola vuela de adorno
           // r79 · v2: observador de SUBPASO del cruce de la red — el
           // traspaso (BALL_HANDOFF) sale con el estado EXACTO del subpaso
+          // r254 · FLUID2 · la closure del cruce nace UNA vez (antes: una
+          // por frame en duelo v2 — churn de GC en pleno rally)
+          if (v2on && this.net.ballState() === 'own' && !this._xNetObs) {
+            this._xNetObs = (bX) => { this.net.watchOwnCross(bX); };
+          }
           const _xNet = (v2on && this.net.ballState() === 'own')
-            ? (bX) => { this.net.watchOwnCross(bX); }
-            : null;
+            ? this._xNetObs : null;
           // r43: física en tiempo REAL (dtFis) — la bola nunca va lenta
           stepPhysics(dtFis * this._dilF, this.ball, pads, this.events, _xNet);
           // v3.6.74 · r82 · EL GOLPE PROPIO EN v2 SE ANUNCIA (era EL defecto
@@ -46335,7 +46174,7 @@ class PingPongGame {
     //    era falso y por eso nunca se reprodujo aquí). En el hall LOCAL no
     //    hay partido que arbitrar — la física se congela (la visita ONLINE
     //    conserva su árbitro: el fantasma y el CLAIM/ACK siguen vivos).
-    if (active && !this.calib && !frozen && !netFrozen &&
+    if (active && !this.calib && !frozen && !netFrozen && !menuFrozen &&
         !(this.inHall && !this.net.online) &&
         !(this.net.online && this.net.v2 !== 'ok' && this.net.role === 'guest')) {
       // r130 · FIX AUTO-REINICIO EN ONLINE (bug #5 de la auditoría): el
@@ -46383,10 +46222,10 @@ class PingPongGame {
     }
     // v3.6.34 · MEGA PALA NORMATIVA: carga por rally 11+, efecto activo,
     // icono y restauraciones — barato y perezoso (nada vivo si no toca).
-    this.updateMega(dt);
+    if (!menuFrozen) this.updateMega(dt);   // r252: los poderes también duermen bajo el menú
     this._dlUpdate(dt);       // r84 · DUELOS LOCOS: tick de poderes online
     this._bolaGuard(dt);      // r25 (v3.6.120) · CONTROL TOTAL de la bola online
-    this._rivalEmoUpdate(dt);   // v3.6.49 (r57): NORMA DE EMOCIONES DEL RIVAL
+    if (!menuFrozen) this._rivalEmoUpdate(dt);   // v3.6.49 (r57) · r252: emociones quietas bajo el menú
     if (window.__PP_TRAIN) window.__PP_TRAIN.tick(dt);   // v3.0: cosmética global + entrenamiento
     if (window.__PP_TUT) window.__PP_TUT.tick(dt);       // v3.6.51 (r59): LA ACADEMIA (guion/prácticas)
     // r171 · MARCADOR DE ENTRENAMIENTO: en los modos del PRO TRAINING no
@@ -46493,6 +46332,7 @@ class PingPongGame {
     // del panel SOLO cuando hay evento nuevo. Coste: escalares.
     this._telemTick(dt);
     this.updateBlobShadow();
+    this._sombrasOnDemand();
     // r21 · chispas de bote: paso de física visual (barato, pool fijo)
     if (this.chispas) {
       try { this.chispas.update(dt); } catch { /* */ }
@@ -46564,10 +46404,7 @@ class PingPongGame {
           // r81 · ESPEJO DE POSE (solo X/Z): la Y llega YA anclada a mi
           // tapete por el códec (yAnchor). posFromNet sumaba T OTRA vez y
           // el rival flotaba ~76 cm por encima de su altura real.
-          // FASE 251 · DOBLES · dbRaw: el remoto es mi COMPAÑERO (mismo
-          // lado físico) → identidad pura, sin involución.
-          if (this.doblesNet) NetLink.posFromNetPoseRaw(hpa, netTmpP);
-          else NetLink.posFromNetPose(hpa, netTmpP);
+          NetLink.posFromNetPose(hpa, netTmpP);
           // v3.6.94 · r102 · el cuaternión de la mano-con-pala YA ES la
           // visual completa del emisor (grip ⊗ montura viva — c09
           // _samplePose): quatFromNet lo conjuga por el espejo de 180° y
@@ -46575,9 +46412,7 @@ class PingPongGame {
           // mountQuatFor(sin conjugar) tras conjugar el grip rodaba la pala
           // del rival ~166° y mandaba su hoja ~26 cm fuera («la partida
           // multijugador es imposible»).
-          // FASE 251 · DOBLES · dbRaw: cuaternión sin conjugación (identidad).
-          if (this.doblesNet) NetLink.quatFromNetRaw(hqa, netTmpQ);
-          else NetLink.quatFromNet(hqa, netTmpQ);
+          NetLink.quatFromNet(hqa, netTmpQ);
           // r84 · DUELOS LOCOS · GIGANTE del rival (bit 16 de pose.fl):
           // escala visual de la pala del avatar — el efecto REAL (radio de
           // golpeo) vive en SU extremo; aquí sólo se VE
@@ -46617,9 +46452,7 @@ class PingPongGame {
         const show = code >= 0 && stale < 500 && !this.inHall;   // r23: tampoco el visor
         this._netVisor.visible = show;
         if (show) {
-          // FASE 251 · DOBLES · dbRaw: cabeza del compañero sin involución
-          if (this.doblesNet) NetLink.posFromNetPoseRaw(smp.hp, netTmpP);   // r81: pose, no bola
-          else NetLink.posFromNetPose(smp.hp, netTmpP);   // r81: pose, no bola
+          NetLink.posFromNetPose(smp.hp, netTmpP);   // r81: pose, no bola
           this._netVisor.position.lerp(netTmpP, 1 - Math.exp(-20 * dt));
           // AVT1 · la cabeza del peer ANCLA el torso del avatar (el tick
           // la amortigua) — la conversión ya estaba hecha, la copia es un
@@ -46655,8 +46488,9 @@ class PingPongGame {
         this.aiPaddleMesh.visible = !this.inHall;   // r23: silencio visual en la visita
       }
     } else {
-      // v2.40: congelado — la pala IA conserva su última pose
-      if (!frozen) this.updateAIPaddlePose(this.aiPaddleMesh, this.ai, 'ai', dt);
+      // v2.40: congelado — la pala IA conserva su última pose (r252: TAMBIÉN
+      // bajo el menú — el rival queda quieto del todo, nada de paseos)
+      if (!frozen && !menuFrozen) this.updateAIPaddlePose(this.aiPaddleMesh, this.ai, 'ai', dt);
       // r99 · RETIRO DE LOS BRAZOS (decisión del dueño: «prefiero eliminar
       // los brazos y dejar solo un movimiento de pala correcto, que ahora
       // tampoco está correcto, no golpea la bola»): NI el GLB ni las cápsu-
@@ -46675,51 +46509,11 @@ class PingPongGame {
       !(this.champs && (this.champs.active || this.champs.testActive));
     if (this.partnerPaddleMesh) {
       this.partnerPaddleMesh.visible = _dbOn;
-      if (_dbOn && !frozen) {
-        // FASE 251 · DOBLES ONLINE · Modo A: el COMPAÑERO humano vive en
-        // aiPaddleMesh (puente AVT2 intacto en ambos extremos) y esta pala
-        // es la IA 1 — LOCAL en el anfitrión (this.ai), REMOTA (AX) en el
-        // invitado. Local M7c: aiComp como siempre (camino intacto).
-        if (this.doblesNet === 'A') {
-          if (this.net.role === 'host') {
-            this.updateAIPaddlePose(this.partnerPaddleMesh, this.ai, 'partner', dt);
-          } else {
-            this._dbAIPinta(this.partnerPaddleMesh, 0, dt);
-          }
-        } else {
-          this.updateAIPaddlePose(this.partnerPaddleMesh, this.aiComp, 'partner', dt);
-        }
-      }
+      if (_dbOn && !frozen && !menuFrozen) this.updateAIPaddlePose(this.partnerPaddleMesh, this.aiComp, 'partner', dt);
     }
     if (this.riv2PaddleMesh) {
       this.riv2PaddleMesh.visible = _dbOn;
-      if (_dbOn && !frozen) {
-        if (this.doblesNet === 'A') {
-          if (this.net.role === 'host') {
-            this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
-          } else {
-            this._dbAIPinta(this.riv2PaddleMesh, 1, dt);
-          }
-        } else {
-          this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
-        }
-      }
-    }
-    // FASE 251 · Modo A: muestra AX de las dos IA (anfitrión) y recuerdo
-    // de la pala del compañero para el árbitro de alcance de la IA 1.
-    if (this.doblesNet === 'A') {
-      this._dbAISample();
-      if (this.aiPaddleMesh) {
-        if (!this._dbMatePad) this._dbMatePad = new THREE.Vector3();
-        this._dbMatePad.copy(this.aiPaddleMesh.position);
-      }
-    }
-    // FASE 251 · Modo B: tick de la malla (pose 60/30 Hz) + SNAP de la
-    // bola autoritativa del anfitrión + render de los 3 humanos remotos.
-    if (this.mesh && this.doblesNet === 'B') {
-      this.mesh.tick(dt);
-      if (this.net.role === 'host' && this.ball) this.mesh.emiteSnap(this.ball);
-      this._dbPintaMesh(dt);
+      if (_dbOn && !frozen && !menuFrozen) this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
     }
     // v2.38/2.69: durante la PRUEBA del campeonato activo (ARKANOID de
     // La Locura o la de cualquier carpeta) la pala flotante NO se ve
@@ -46882,45 +46676,48 @@ class PingPongGame {
         }
       }
     } catch { /* */ }
-    this.scoreboardUpdate({
-      player: this.rules.scorePlayer,
-      ai: this.rules.scoreAi,
-      server: this.rules.server,
-      message: this.calib ? T('calib_msg') : this.rules.message,
-      oppLabel: this.rules.oppLabel,
-      mode: this.mode,
-      rally: this.rules.rallyHits,
-      rallyes: this.survivalRallies,
-      best: this.survivalBest,
-      // v3.6.29 · MEJOR DE 3: la serie vive en el marcador
-      gameNo: this.rules.gameNo,
-      gamesPlayer: this.rules.gamesPlayer,
-      gamesAi: this.rules.gamesAi,
-      bestOf: this.rules.bestOf,
-      // r168 · MARCADOR NUEVO: identidad de los dos lados (marco+avatar,
-      // nombre, bandera) y TEMPORIZADOR de partida (mm:ss desde el
-      // startMatch). Contra la máquina, marco básico+avatar ROBOT; en
-      // online, la ficha del humano (_hallPeer: pv/av/mc/nm por hello2).
-      timer: this.rules.matchT0
-        ? Math.max(0, Math.floor((Date.now() - this.rules.matchT0) / 1000))
-        : 0,
-      pName: ppPlayerName() || T('no_name'),
-      pPais: (this._perfil && this._perfil.pais) || '',
-      pAvatar: (this._perfil && this._perfil.avatar) || 'robot',
-      pMarco: (this._perfil && this._perfil.marco) || 'bronce',
-      rName: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
-        : this.rules.opp(),
-      rPais: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.pv) || '') : '',
-      rAvatar: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot',
-      rMarco: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce',
-      // r79 · v2: calidad de conexión visible (ping + degradación)
-      netPing: (this.net.online && this.net.v2 === 'ok') ? this.net.pingMs() : -1,
-      netDeg: this.net.online ? !!this.net.degraded() : false,
-    });
+    // r254 · FLUID2 · el argumento del marcador ya no nace por frame
+    // (72-90 objetos/s con ~30 campos = churn de GC en pleno rally):
+    // un objeto REUTILIZADO que scoreboardUpdate sobrescribe campo a campo.
+    const _sb = this._sbArg || (this._sbArg = {});
+    _sb.player = this.rules.scorePlayer;
+    _sb.ai = this.rules.scoreAi;
+    _sb.server = this.rules.server;
+    _sb.message = this.calib ? T('calib_msg') : this.rules.message;
+    _sb.oppLabel = this.rules.oppLabel;
+    _sb.mode = this.mode;
+    _sb.rally = this.rules.rallyHits;
+    _sb.rallyes = this.survivalRallies;
+    _sb.best = this.survivalBest;
+    // v3.6.29 · MEJOR DE 3: la serie vive en el marcador
+    _sb.gameNo = this.rules.gameNo;
+    _sb.gamesPlayer = this.rules.gamesPlayer;
+    _sb.gamesAi = this.rules.gamesAi;
+    _sb.bestOf = this.rules.bestOf;
+    // r168 · MARCADOR NUEVO: identidad de los dos lados (marco+avatar,
+    // nombre, bandera) y TEMPORIZADOR de partida (mm:ss desde el
+    // startMatch). Contra la máquina, marco básico+avatar ROBOT; en
+    // online, la ficha del humano (_hallPeer: pv/av/mc/nm por hello2).
+    _sb.timer = this.rules.matchT0
+      ? Math.max(0, Math.floor((Date.now() - this.rules.matchT0) / 1000))
+      : 0;
+    _sb.pName = ppPlayerName() || T('no_name');
+    _sb.pPais = (this._perfil && this._perfil.pais) || '';
+    _sb.pAvatar = (this._perfil && this._perfil.avatar) || 'robot';
+    _sb.pMarco = (this._perfil && this._perfil.marco) || 'bronce';
+    _sb.rName = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
+      : this.rules.opp();
+    _sb.rPais = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.pv) || '') : '';
+    _sb.rAvatar = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot';
+    _sb.rMarco = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce';
+    // r79 · v2: calidad de conexión visible (ping + degradación)
+    _sb.netPing = (this.net.online && this.net.v2 === 'ok') ? this.net.pingMs() : -1;
+    _sb.netDeg = this.net.online ? !!this.net.degraded() : false;
+    this.scoreboardUpdate(_sb);
     this.syncDom();
 
     // 8) Cámara de escritorio (órbita suave)
@@ -47514,16 +47311,7 @@ class PingPongGame {
     const { v, spin } = findServeVelocity(this.ball.pos, ownSign);
     this.ball.vel.copy(v);
     this.ball.spin.copy(spin);
-    // FASE 251 · DOBLES Modo A: el saque de la IA del ANFITRIÓN emite el
-    // HIT de saque (kind 1) hacia el invitado y anota el SLOT ITTF en el
-    // árbitro ('ai' o 'ai2' según la rueda). Local: camino de siempre.
-    if (this.doblesActivo && this.doblesNet === 'A' && this.net.online) {
-      const slA = this.rules.nextServerSlot === 'ai2' ? 'ai2' : 'ai';
-      this.rules.beginServeRally('ai', slA);
-      if (this.net.v2 === 'ok') this.net.netLocalHit(true);
-    } else {
-      this.rules.beginServeRally(side);
-    }
+    this.rules.beginServeRally(side);
     this.audio.serve();
   }
 
@@ -48617,9 +48405,8 @@ class PingPongGame {
             // r79 · v2: HELD determinista desde el marcador (spec §9)
             if (this.net.v2 === 'ok') {
               this._netTossLive = false;
-              // FASE 251 · DOBLES · la rueda ITTF decide la MANO del saque
-              this.net.setServeHeld(this._dbSacaYo(it.server));
-              if (this.ballMesh) this.ballMesh.visible = this._dbSacaYo(it.server) || (this.doblesNet === 'A' && this.net.role === 'host' && (this.rules.nextServerSlot === 'ai' || this.rules.nextServerSlot === 'ai2'));
+              this.net.setServeHeld(it.server === 'player');
+              if (this.ballMesh) this.ballMesh.visible = it.server === 'player';
             } else {
               this.net.owner = it.server === 'player' ? this.net.mySide() : this.net.oppSide();
             }
@@ -50129,13 +49916,23 @@ const PERF_FFR_MODOS = {
  * gobernador SUBE cuando sobra (_stepUp vuelve al techo del tier con 20 s
  * seguidos de margen): la nitidez se gana jugando; la fluidez se hereda
  * de fábrica. */
+/* r252 · BLINDAJE1 · FOVEACIÓN CERO (petición del dueño: «no sé si es
+ * foveated pero es muy molesto y no permite jugar bien… sin tirones ni
+ * efectos raros de render»): la foveación fija — los anillos de compresión
+ * que se mueven al girar la cabeza o al moverse rápido — se RETIRA por
+ * completo: fovea 0 en los tres perfiles y techo foveaMax() = 0. La
+ * fluidez la garantiza la escalera de TASA 90→72→60 y el piso de escala
+ * 1.0 (r250); la imagen queda COMPLETA, sin anillos ni deformaciones. */
+/* r254 · FLUID2 · TIERS HONESTOS (auditoría con agentes): la configuración
+ * r250×r252 (escala alta + foveación 0) dejó a la Quest 2 sin margen y al
+ * gobernador sin más remedio que la tasa. Los perfiles prometen lo que el
+ * casco SOSTIENE en sesión larga: Quest 2 vuelve al muestreo nativo 1,00 y
+ * el perfil genérico baja a 1,10; la Quest 3 mantiene 1,25/90. La fovea
+ * nace a 0: la palanca sutil es del GOBERNADOR, no de fábrica. */
 const PERF_TIERS = {
-  quest3: { label: 'Quest 3', scale: 1.25, fovea: 0.45, rate: 90 },
-  // r250 · MESAS1 · nitidez (dueño: «es preciso disponer de nitidez...
-  // debemos tener siempre una configuración nítida, muy fluida y sin
-  // glitches»): la Quest 2 arranca con menos compresión periférica.
-  quest2: { label: 'Quest 2', scale: 1.05, fovea: 0.55, rate: 72 },
-  gen: { label: 'VR', scale: 1.20, fovea: 0.55, rate: 72 },
+  quest3: { label: 'Quest 3', scale: 1.25, fovea: 0, rate: 90 },
+  quest2: { label: 'Quest 2', scale: 1.00, fovea: 0, rate: 72 },
+  gen: { label: 'VR', scale: 1.10, fovea: 0, rate: 72 },
 };
 /* =====================================================================
  *  r76 · FASE 172 · CADENCIA ASEGURADA — el dueño fija la barra: «al
@@ -50147,6 +49944,12 @@ const PERF_TIERS = {
  *  media y peor segundo ≥55 (72 sostenidos con margen).
  *  ===================================================================== */
 const PERF_PISO = 72;
+/* r253 · FLUID1 · PISO DE ESCALA de la resolución dinámica honesta: la
+ * última palanca de imagen antes de admitir derrota. La EMERGENCIA A 60 Hz
+ * de r76 se RETIRA — era la «cámara lenta»: el compositor repinta con la
+ * pose vieja y el mundo se arrastra. Con el casco al límite la imagen se
+ * suaviza (0,90 → 0,80) y la TASA JAMÁS baja de 72. */
+const PERF_ESCALA_MIN = 0.80;
 class PerfManager {
   constructor(game) {
     this.g = game;
@@ -50168,6 +49971,13 @@ class PerfManager {
     this._upCool = 0;
     this._sessScale = null;       // escala con la que NACIÓ esta sesión
     this._recal = false;          // petición manual pendiente
+    // r256 · FLUID3 · MODO MÁXIMA FLUIDEZ (el interruptor del dueño):
+    // 72 Hz + muestreo nativo 1,00 + fovea techo 0,30 + MAPA DE SOMBRAS
+    // FUERA + gobernador congelado (sin sonda, sin subidas). El máximo
+    // margen posible de la GPU — y si aun así el visor marca 45, la
+    // evidencia apunta a TÉRMICA, no a configuración.
+    this.maxFluidez = false;
+    this._sombras512 = false;    // r257 · FLUID4 · palanca 512² del gobernador
     this._detectTier();
     this._load();
     try { window.__PP_PERF = this; } catch (e) { /* */ }
@@ -50195,8 +50005,12 @@ class PerfManager {
     try { d = JSON.parse(localStorage.getItem(PERF_LS) || 'null'); } catch (e) { d = null; }
     if (d && d.tier === this.tier && typeof d.scale === 'number') {
       // r250 · MESAS1 · la nitidez tiene PISO: un perfil guardado por la
-      // auto-calibración vieja (escala 0,8) no puede volver a nacer borroso
-      this.scale = Math.max(1.0, d.scale);
+      // auto-calibración vieja (escala 0,8) no puede volver a nacer borroso.
+      // r253 · FLUID1 · honesto en AMBOS lados: lo guardado nace dentro de
+      // [0,80..perfil] — la resolución dinámica nueva (0,80) es legítima y
+      // lo que exceda al perfil del casco se clamp al nacer.
+      this.scale = Math.min(PERF_TIERS[this.tier].scale,
+        Math.max(PERF_ESCALA_MIN, d.scale));
       this.fovea = typeof d.fovea === 'number' ? d.fovea : PERF_TIERS[this.tier].fovea;
       // r76 · perfil guardado bajo el piso 72 → se recupera al piso (la
       // barra del dueño manda; el gobernador regala imagen, no tasa)
@@ -50204,12 +50018,17 @@ class PerfManager {
       this.auto = d.auto !== false;
       this.ffr = PERF_FFR_MODOS[d.ffr] != null ? d.ffr : 'def';
       this.lastCal = d.cal || null;
+      this.maxFluidez = d.maxFluidez === true;   // r256 · FLUID3
     } else {
       const t = PERF_TIERS[this.tier];
-      this.scale = t.scale; this.fovea = t.fovea; this.rate = t.rate;
+      this.scale = t.scale; this.rate = t.rate;
       if (d && PERF_FFR_MODOS[d.ffr] != null) this.ffr = d.ffr;
     }
-    // r96 · el tope del dueño se respeta SIEMPRE al nacer
+    // r254 · FLUID2 · la fovea es palanca del GOBERNADOR, no de fábrica:
+    // nace SIEMPRE a 0 (imagen completa). r256 · FLUID3 · el save YA NO la
+    // arrastra al nacer — un perfil viejo guardado con 0,55 nacía a 0,30
+    // por el clamp; el gobernador la sube en vivo si el casco lo necesita.
+    this.fovea = 0;
     this.fovea = Math.min(this.fovea, this.foveaMax());
   }
   /** r96 · techo de fovea: el tope del dueño (FFR) o el techo honesto
@@ -50218,10 +50037,14 @@ class PerfManager {
    *  se movían al girar la cabeza. La fluidez la garantiza la escalera de
    *  TASA 90→72→60, no la compresión periférica). */
   foveaMax() {
-    if (this.ffr !== 'def' && PERF_FFR_MODOS[this.ffr] != null) {
-      return PERF_FFR_MODOS[this.ffr];
-    }
-    return 0.55;
+    // r254 · FLUID2 · la foveación vuelve como PALANCA SUTIL del gobernador
+    // con techo 0,30 (la de 0,55/0,65 que se leía como anillos al girar la
+    // cabeza se jubiló en r252 por decisión del dueño). De fábrica y con
+    // el menú abierto: 0 — imagen COMPLETA. Sólo el gobernador la sube a
+    // pasos de 0,08 cuando el casco no sostiene, y jamás por encima de
+    // 0,30: imperceptible. Las preferencias FFR manuales siguen jubiladas
+    // (el dueño nunca elige anillos).
+    return 0.30;
   }
   /** r96 · ajusta el tope de nitidez EN VIVO ('max'|'alta'|'normal'|'rinde'|'def'). */
   setFfr(mode) {
@@ -50241,7 +50064,7 @@ class PerfManager {
       localStorage.setItem(PERF_LS, JSON.stringify({
         tier: this.tier, auto: this.auto, scale: +this.scale.toFixed(3),
         fovea: +this.fovea.toFixed(3), rate: this.rate, cal: this.lastCal,
-        ffr: this.ffr,
+        ffr: this.ffr, maxFluidez: this.maxFluidez === true,
       }));
     } catch (e) { /* almacenamiento ausente */ }
   }
@@ -50255,11 +50078,13 @@ class PerfManager {
 
   /** foveation + tasa objetivo al vuelo (dentro de la sesión XR) */
   applyLive() {
-    try { this.g.renderer.xr.setFoveation(this.fovea); } catch (e) { /* */ }
+    try { this.g.renderer.xr.setFoveation(Math.min(this.fovea, 0.30)); } catch (e) { /* */ }
     const s = this.g.renderer.xr.getSession && this.g.renderer.xr.getSession();
     if (s && s.supportedFrameRates && s.updateTargetFrameRate) {
       try {
-        const rates = s.supportedFrameRates.filter((f) => f >= 55 && f <= this.rate + 0.5);
+        // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ la tasa objetivo = 72 SIEMPRE
+        const tasaObj = this.maxFluidez ? PERF_PISO : this.rate;
+        const rates = s.supportedFrameRates.filter((f) => f >= 55 && f <= tasaObj + 0.5);
         if (rates.length) {
           const best = Math.max(...rates);
           if (best > 0 && Math.abs((s.frameRate || 0) - best) > 0.5) s.updateTargetFrameRate(best);
@@ -50274,15 +50099,18 @@ class PerfManager {
     this._ema = 0; this._emaN = 0; this._hist.length = 0;
     this._coolDown = 0; this._upStreak = 0; this._upCool = 0;
     // tasa del perfil (el casco nunca pasa de lo que el perfil pide)
+    // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ la tasa se clava a 72 y la
+    // sonda de arranque NO corre (el gobernador está congelado)
     try {
+      const tasaXR = this.maxFluidez ? Math.min(this.rate, PERF_PISO) : this.rate;
       if (session && session.supportedFrameRates && session.updateTargetFrameRate) {
-        const cand = session.supportedFrameRates.filter((f) => f <= this.rate + 0.5);
+        const cand = session.supportedFrameRates.filter((f) => f <= tasaXR + 0.5);
         const best = cand.length ? Math.max(...cand) : 0;
         if (best > 0 && best > (session.frameRate || 0)) session.updateTargetFrameRate(best);
       }
     } catch (e) { /* tasa por defecto del runtime */ }
     // sonda: sin calibración de este casco o RECALIBRAR pedido a mano
-    if (this.auto && (this._recal || !this.lastCal)) {
+    if (this.auto && !this.maxFluidez && (this._recal || !this.lastCal)) {
       this._recal = false;
       this.probeStart('boot');
     }
@@ -50337,9 +50165,10 @@ class PerfManager {
     this.save();
     p.round++;
     if (p.round >= 3) {
-      // r76 · sin margen ni al mínimo de imagen: 72 Hz como suelo digno;
-      // 60 SOLO si la media ni siquiera llega a 60 (emergencia honesta)
-      this.rate = fpsAvg >= 60 ? Math.min(this.rate, PERF_PISO) : 60;
+      // r253 · FLUID1 · sin margen ni al mínimo de imagen: 72 Hz como suelo
+      // DIGNO Y JAMÁS MENOS — la emergencia a 60 (la cámara lenta) se
+      // jubila; la imagen se ajusta en el gobernador, el reloj no se toca
+      this.rate = Math.min(this.rate, PERF_PISO);
       this.lastCal = { fps: Math.round(fpsAvg), when: Date.now(), round: 3 };
       this.applyLive();
       this.save();
@@ -50389,7 +50218,9 @@ class PerfManager {
     const pTier = PERF_TIERS[this.tier];
     const menuViendo = this.g.menuOpen && this.g.menuGroup &&
       this.g.menuGroup.visible;
-    if (menuViendo && (this.fovea > pTier.fovea + 0.005 ||
+    // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ el menú NO restaura la escala
+    // por encima del nativo (el modo manda también al leer)
+    if (menuViendo && !this.maxFluidez && (this.fovea > pTier.fovea + 0.005 ||
         this.scale < pTier.scale - 0.005)) {
       this.fovea = pTier.fovea;
       this.scale = pTier.scale;
@@ -50433,20 +50264,30 @@ class PerfManager {
     // r84 · F180 · con el MENÚ ABIERTO la imagen NO se degrada (el dueño
     // está LEYENDO): fovea/escala intactas — sólo baja la tasa, que no
     // afecta a la nitidez del texto del arco.
+    // r253 · FLUID1 · «adiós a la cámara lenta» (dueño: «debe ir muy
+    // fluido y sin tirones»): con r250 (piso de escala 1,0) y r252
+    // (foveaMax=0) la escalera se quedó SIN palancas y el casco al límite
+    // aterrizaba en la emergencia a 60 Hz — el compositor repinta con la
+    // pose vieja y el juego se LEÍA A CÁMARA LENTA. Nuevo orden honesto:
+    // tasa 90→72 → fovea sutil (r254, techo 0,30) → palanca de sombra de
+    // la bola (el blob de contacto ya la dibuja) → resolución dinámica
+    // 0,90→0,80. LA TASA JAMÁS BAJA DE 72.
     const menuViendo = this.g.menuOpen && this.g.menuGroup &&
       this.g.menuGroup.visible;
     if (bajaTasa && this.rate > PERF_PISO + 0.5) {
       this.rate = PERF_PISO;
     } else if (!menuViendo && this.fovea < this.foveaMax() - 0.005) {
       this.fovea = Math.min(this.foveaMax(), this.fovea + 0.08);
-    } else if (!menuViendo && this.scale > 1.005) {
-      this.scale = Math.max(1.0, this.scale - 0.10);   // ya para la próxima
-    } else if (this.rate > PERF_PISO + 0.5) {
-      this.rate = PERF_PISO;         // entró con 90 y la imagen ya al mínimo
-    } else if (this.rate > 62) {
-      this.rate = 60;                // EMERGENCIA honesta (imagen al mínimo)
-    } else if (!menuViendo && this.scale > 1.005) {
-      this.scale = Math.max(1.0, this.scale - 0.05);   // colchón final (r250: piso 1,0)
+    } else if (!menuViendo && !this._sinSombraBola && this.g.shadowLever &&
+        this.g.shadowLever(false)) {
+      this._sinSombraBola = true;   // la bola sale del mapa: una vez por sesión
+    } else if (!menuViendo && !this._sombras512 && this.g.sombraResLever &&
+        this.g.sombraResLever(true)) {
+      // r257 · FLUID4 · el mapa a 512² (¼ del coste del depth pass) ANTES
+      // de tocar la escala: la imagen del juego no cambia
+      this._sombras512 = true;
+    } else if (!menuViendo && this.scale > PERF_ESCALA_MIN + 0.005) {
+      this.scale = Math.max(PERF_ESCALA_MIN, this.scale - 0.10);   // próxima sesión
     }
     this._coolDown = 15; this._upStreak = 0;
     this.applyLive(); this.save();
@@ -50456,14 +50297,25 @@ class PerfManager {
       }
     } catch (e) { /* */ }
   }
-  /** sube un escalón si sobra margen (nunca por encima del perfil base) */
+  /** sube un escalón si sobra margen (nunca por encima del perfil base)
+   *  r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ JAMÁS sube: el modo es un pacto */
   _stepUp() {
+    if (this.maxFluidez) return;
     const p = PERF_TIERS[this.tier];
     let subido = false;
     if (this.scale < p.scale - 0.005) {
       this.scale = Math.min(p.scale, this.scale + 0.10); subido = true;  // próxima sesión
     } else if (this.rate < p.rate) {
       this.rate = Math.min(p.rate, this.rate + 12); subido = true;
+    } else if (this._sinSombraBola && this.g.shadowLever &&
+        this.g.shadowLever(true)) {
+      // r253 · FLUID1 · con escala y tasa de vuelta al perfil, la bola
+      // vuelve al mapa de sombras
+      this._sinSombraBola = false; subido = true;
+    } else if (this._sombras512 && this.g.sombraResLever &&
+        this.g.sombraResLever(false)) {
+      // r257 · FLUID4 · el mapa vuelve a 1024² con margen recuperado
+      this._sombras512 = false; subido = true;
     } else if (this.fovea > p.fovea + 0.005) {
       this.fovea = Math.max(p.fovea, this.fovea - 0.06); subido = true;
     }
@@ -50482,7 +50334,39 @@ class PerfManager {
       probeRound: this.probe ? this.probe.round : -1,
       lastCal: this.lastCal, sessionRate: s && s.frameRate ? Math.round(s.frameRate) : 0,
       presenting: !!this.g.renderer.xr.isPresenting,
+      maxFluidez: this.maxFluidez === true,   // r256 · FLUID3
     };
+  }
+  /** r256 · FLUID3 · MODO MÁXIMA FLUIDEZ: el interruptor del dueño.
+   *  ON  → 72 Hz · muestreo nativo 1,00 · fovea ≤0,30 · MAPA DE SOMBRAS
+   *         FUERA (el blob de contacto sigue dibujándose) · gobernador
+   *         congelado (sin sonda, sin _stepUp). El máximo margen posible.
+   *  OFF → vuelta al perfil del tier (el mapa de sombras vuelve; la escala
+   *         nativa aplicada en caliente se conserva hasta la próxima sesión). */
+  setMaxFluidez(on) {
+    this.maxFluidez = !!on;
+    if (this.maxFluidez) {
+      this.rate = Math.min(this.rate, PERF_PISO);
+      this.scale = Math.min(this.scale, 1.0);
+      this.fovea = Math.min(this.fovea, 0.30);
+      this.probe = null;                 // sin sonda en marcha
+      this._upStreak = 0;
+      if (this.g.shadowLever) this.g.shadowLever(false);
+      if (this.g._sombrasMapa) this.g._sombrasMapa(false);
+    } else {
+      const t = PERF_TIERS[this.tier];
+      this.rate = Math.max(PERF_PISO, t.rate);
+      this.scale = t.scale;
+      this.fovea = Math.min(t.fovea, this.foveaMax());
+      this._sinSombraBola = false;       // el perfil vuelve completo
+      if (this.g.shadowLever) this.g.shadowLever(true);
+      // r257 · FLUID4 · la resolución del mapa vuelve a 1024² al apagar
+      if (this._sombras512 && this.g.sombraResLever) {
+        this.g.sombraResLever(false); this._sombras512 = false;
+      }
+      if (this.g._sombrasMapa) this.g._sombrasMapa(true);
+    }
+    this.applyLive(); this.save();
   }
   setTier(t) {
     if (!PERF_TIERS[t]) return;
@@ -50491,6 +50375,13 @@ class PerfManager {
     this.scale = d.scale; this.rate = d.rate;
     this.fovea = Math.min(d.fovea, this.foveaMax());   // r96: el tope FFR manda
     this.lastCal = null;
+    // r256 · FLUID3 · si el MODO MÁXIMA FLUIDEZ está ON, el perfil elegido
+    // no rompe el pacto (el modo re-fuerza tasa/escala al aplicar)
+    if (this.maxFluidez) {
+      this.rate = Math.min(this.rate, PERF_PISO);
+      this.scale = Math.min(this.scale, 1.0);
+      this.fovea = 0;
+    }
     this.applyToRenderer(); this.save();
   }
   _detectTierSilent() {

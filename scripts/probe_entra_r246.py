@@ -425,7 +425,11 @@ async def main():
     print('RESULTADO: %d PASS · %d FAIL' % (n_ok, len(fallos)))
     for f in fallos:
         print('  FAIL: ' + f)
-    raise SystemExit(0 if not fallos else 1)
+    # cierre DETERMINISTA (lección r249/r252): el aexit de Playwright puede
+    # colgar con SwiftShader cargado (navegadores de secciones sin cerrar) —
+    # os._exit salta el desenredo y entrega el veredicto YA.
+    import os as _os
+    _os._exit(0 if not fallos else 1)
 
 
 if __name__ == '__main__':

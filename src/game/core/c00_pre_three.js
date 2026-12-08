@@ -677,20 +677,6 @@ const I18N_STRINGS = {
     // M7c (r119) · DOBLES 2v2 (prototipo)
     dobles_btn: 'DOBLES 2v2 — pruébalo',
     dobles_msg: '¡DOBLES! Tu compañero cubre la bola que no llegues a tocar',
-    // FASE 251 · DOBLES ONLINE (rama dobles-fase251)
-    db_mj_ia_t: 'DOBLES · 2 + 2 IA',
-    db_mj_ia_s: 'Dos humanos juntos contra dos IA — sala por código o pública',
-    db_mj_4_t: 'DOBLES · 4 HUMANOS',
-    db_mj_4_s: 'Dos contra dos online, cuatro cascos — malla P2P con voz',
-    db_start_msg: '¡DOBLES ONLINE! Alternad los golpes y sacad en diagonal',
-    db_srv_mate: 'SACA TU COMPAÑERO · {n}',
-    db_srv_ia: 'SACA {n}',
-    db_salasolo_msg: 'En la sala — esperando al anfitrión (dobles)',
-    db_ai_name1: 'IA·1',
-    db_ai_name2: 'IA·2',
-    db_word_mate: 'Compañero',
-    db_word_ai2: 'IA·2',
-    cause_srvdiag: 'saque fuera del campo diagonal',
     room_label: 'SALA',
     extras_label: 'EXTRAS',
     lang_label: 'IDIOMA',
@@ -992,6 +978,9 @@ const I18N_STRINGS = {
     perf_fps: 'FPS ahora: {v} · casco a {r} Hz',
     perf_fps_short: '{v} FPS',
     perf_auto: 'Calibración automática: {v}',
+    // r256 · FLUID3 · el interruptor de emergencia del dueño (45 fps)
+    perf_max: 'MODO MÁXIMA FLUIDEZ: {v}',
+    msg_perf_max: 'Máxima fluidez {v}: 72 Hz, resolución nativa y sombras fuera — el máximo margen de tu visor',
     perf_calidad: 'PERFIL DEL CASCO',
     perf_tier_auto: 'AUTO',
     perf_t_quest3: 'Quest 3 · máxima',
@@ -1481,6 +1470,9 @@ const I18N_STRINGS = {
     perf_ffr_rinde: 'Rinde',
     perf_ffr_v: 'Nitidez aplicada ahora: fovea {v}',
     msg_perf_ffr: 'Nitidez del visor: {v} · el gobernador nunca pasará de ahí',
+    // r254 · FLUID2 · foveación sutil auto (techo 0,30 del gobernador)
+    perf_ffr_off: 'Foveación {v} · sutil auto ≤0,3 · imagen completa',
+    msg_abortada: 'PARTIDA ABORTADA · SIN PREMIO',
     // MOD90 (v3.8.0) · TASA XR (Quest 3): negociación 72/90/120 + gobernador
     perf_xrhz: 'TASA XR (QUEST 3)',
     perf_xrhz_auto: 'Auto (90 Hz)',
@@ -2089,20 +2081,6 @@ const I18N_STRINGS = {
     // M7c (r119) · DOBLES 2v2 (prototype)
     dobles_btn: 'DOUBLES 2v2 — give it a try',
     dobles_msg: 'DOUBLES! Your partner covers the ball you can\'t reach',
-    // FASE 251 · DOBLES ONLINE (dobles-fase251 branch)
-    db_mj_ia_t: 'DOUBLES · 2 + 2 AI',
-    db_mj_ia_s: 'Two humans side by side against two AI — public or code room',
-    db_mj_4_t: 'DOUBLES · 4 HUMANS',
-    db_mj_4_s: 'Two versus two online, four headsets — P2P mesh with voice',
-    db_start_msg: 'ONLINE DOUBLES! Alternate shots and serve diagonally',
-    db_srv_mate: 'YOUR PARTNER SERVES · {n}',
-    db_srv_ia: '{n} SERVES',
-    db_salasolo_msg: 'In the room — waiting for the host (doubles)',
-    db_ai_name1: 'AI·1',
-    db_ai_name2: 'AI·2',
-    db_word_mate: 'Partner',
-    db_word_ai2: 'AI·2',
-    cause_srvdiag: 'serve outside the diagonal court',
     room_label: 'ROOM',
     extras_label: 'EXTRAS',
     lang_label: 'LANGUAGE',
@@ -2409,6 +2387,9 @@ const I18N_STRINGS = {
     perf_fps: 'FPS now: {v} · headset at {r} Hz',
     perf_fps_short: '{v} FPS',
     perf_auto: 'Auto calibration: {v}',
+    // r256 · FLUID3 · the owner's emergency switch (45 fps)
+    perf_max: 'MAX FLUIDITY MODE: {v}',
+    msg_perf_max: 'Max fluidity {v}: 72 Hz, native resolution, shadows off — your headset’s maximum headroom',
     perf_calidad: 'HEADSET PROFILE',
     perf_tier_auto: 'AUTO',
     perf_t_quest3: 'Quest 3 · max quality',
@@ -2884,6 +2865,9 @@ const I18N_STRINGS = {
     perf_ffr_rinde: 'Fast',
     perf_ffr_v: 'Sharpness applied now: fovea {v}',
     msg_perf_ffr: 'Headset sharpness: {v} · the governor will never go past it',
+    // r254 · FLUID2 · subtle auto foveation (governor cap 0.30)
+    perf_ffr_off: 'Foveation {v} · subtle auto ≤0.3 · full image',
+    msg_abortada: 'MATCH ABORTED · NO REWARD',
     // MOD90 (v3.8.0) · XR FRAME RATE (Quest 3): 72/90/120 negotiation + governor
     perf_xrhz: 'XR FRAME RATE (QUEST 3)',
     perf_xrhz_auto: 'Auto (90 Hz)',
@@ -4239,7 +4223,7 @@ export const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.29-R258';
+  const VERSION = '3.11.33-FLUID4';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios

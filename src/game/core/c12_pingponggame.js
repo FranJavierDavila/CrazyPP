@@ -4129,6 +4129,9 @@ export class PingPongGame {
     const W = CONFIG_MENUS.lienzo.ancho, H = CONFIG_MENUS.lienzo.alto;
     const rects = [];
     const over = this.rules.state === 'over';
+    // r255 · PERFIL1 · la cartela secundaria de perfil SÓLO vive en 'main':
+    // cualquier repintado de otra página la oculta de inmediato
+    this._perfilBanner(false);
 
     const rr = (x, y, w, h, r) => {
       c.beginPath();
@@ -4359,6 +4362,9 @@ export class PingPongGame {
     // r67 · FASE 161 · EL VESTÍBULO: la página principal se compone a
     // canvas completo desde CONFIG_MENUS (cabecera + 3 paneles + dock).
     if (this.menuPage === 'main') {
+      // r255 · PERFIL1 · CARTELA SECUNDARIA de perfil sobre la Main
+      // (malla hija de la panela C — redibujado por firma, no por frame)
+      this._perfilBanner(true);
       // r161 · CARTELA ARTÍSTICA del tema (Main): si el arte COMPLETO del
       // tema está en caché pinta la cartela única (fondo + logo + palas +
       // botones con estado _on al apuntar); si falta UNA pieza, el
@@ -13698,6 +13704,201 @@ export class PingPongGame {
 
   /** MI PERFIL — la ficha (mock del dueño). Patrón drawMenuRank: espacio
    *  real de la panela C (kill-transform) + rects crudos en _menuBtn. */
+  /* =====================================================================
+   *  r255 · PERFIL1 · CARTELA SECUNDARIA DE PERFIL (petición del dueño:
+   *  «añadir en la cartela Principal, colocado a lo largo de toda ella,
+   *  una cartela secundaria con nuestro perfil público… datos que se
+   *  sacan de Mi Perfil pero que se mostrarán directamente en la pantalla
+   *  principal en la zona superior… y en la parte derecha una zona para
+   *  el clan desaturada y con un candado — diseño temporal del dueño»).
+   *  MALLA HIJA de la panela C (hereda yaw y posición del arco — el
+   *  patrón de las mallas vivas r164): SU canvas 1760×330 se redibuja
+   *  SÓLO cuando cambia la firma del perfil (nombre, país, avatar,
+   *  marco, monedas, XP, ELO, idioma o arte) — cero coste por frame y
+   *  sin tocar el arte de la cartela ni las banderas es/en.
+   *  IZQUIERDA: avatar+marco · píldora de rango («Rango actual» + rango
+   *  + ELO, mismo trato que la ficha r177) · panel de datos con
+   *  bandera+nombre+monedero y Nivel+barra XP+cifra (matemática
+   *  idéntica a la ficha). DERECHA: el arte temporal del dueño
+   *  clan_temporal.png (SIN CLAN · candado — cuando llegue el clan se
+   *  sustituye). Visibilidad: sólo en la página 'main'.
+   *  ===================================================================== */
+  _perfilBanner(ver) {
+    if (!this.menuGroup || !this.menuMesh) return;
+    let m = this._perfilBannerMalla;
+    if (!m) {
+      const cv = document.createElement('canvas');
+      cv.width = 1760; cv.height = 330;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = false;    // r83 · F179: texto nítido, sin mips
+      tex.minFilter = THREE.LinearFilter;
+      tex.anisotropy = 1;
+      m = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: tex, transparent: true, depthTest: false }),
+      );
+      m.renderOrder = 9998.5;         // sobre la panela (9998), bajo la chapa
+      m.visible = false;
+      m.userData.cv = cv; m.userData.tex = tex;
+      this._perfilBannerMalla = m;
+      this._perfilBannerSig = '';
+      this._perfilBannerImg = new Image();
+      this._perfilBannerImg.src = 'assets/ui/UI_Default/Main/clan_temporal.png';
+    }
+    if (!ver) {
+      if (m.visible) m.visible = false;
+      return;
+    }
+    // enganche ÚNICO a la panela C: ancho = el ancho FÍSICO de la panela
+    // (bounding box de su geometría redondeada), alto por aspecto 1760:330
+    if (m.parent !== this.menuMesh) {
+      const geo = this.menuMesh.geometry;
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      const anchoM = Math.max(0.01, bb.max.x - bb.min.x);
+      const altoM = anchoM * 330 / 1760;
+      m.geometry.dispose();
+      m.geometry = new THREE.PlaneGeometry(anchoM, altoM);
+      m.position.set(0, bb.max.y + altoM / 2 + 0.012, 0.004);
+      this.menuMesh.add(m);
+    }
+    // redibujado por FIRMA — jamás por frame
+    const d = (this.stats && this.stats.data) || {};
+    const pf = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
+    const ia = this._icoArt || {};
+    const sig = [__ppLang, ppPlayerName() || '', pf.pais || '', pf.avatar || '',
+      pf.marco || '', (d.monedas | 0), (d.xp | 0), Math.round(d.elo || 1000),
+      this._perfilBannerImg.complete,
+      !!(ia.monedas && ia.monedas.complete), !!(ia.xp && ia.xp.complete),
+    ].join('|');
+    if (sig === this._perfilBannerSig && m.visible) return;
+    this._perfilBannerSig = sig;
+    this._perfilBannerDibuja(m.userData.cv.getContext('2d'), d, pf);
+    m.userData.tex.needsUpdate = true;
+    m.visible = true;
+  }
+
+  /** r255 · el pintor del banner: 1760×330, dos zonas (perfil · clan). */
+  _perfilBannerDibuja(c, d, pf) {
+    const nm = ppPlayerName() || T('no_name');
+    const xp = d.xp | 0;
+    const nv = nivelDe(xp);
+    const a2 = xpPara(nv), a1 = xpAcum(nv);
+    const fr = Math.max(0, Math.min(1, (xp - a1) / Math.max(1, a2)));
+    const rg = rangoDeElo(d.elo || 1000);
+    const mon = (d.monedas | 0);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, 1760, 330);
+    const rr = (x, y, w, h, r) => {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    };
+    // contenedor general
+    rr(6, 6, 1748, 318, 24);
+    c.fillStyle = 'rgba(8,14,34,0.92)'; c.fill();
+    c.strokeStyle = 'rgba(80,140,255,0.9)'; c.lineWidth = 3; c.stroke();
+    // ── ZONA IZQUIERDA · PERFIL ──
+    rr(26, 20, 990, 290, 18);
+    c.fillStyle = 'rgba(10,20,44,0.5)'; c.fill();
+    c.strokeStyle = 'rgba(80,140,255,0.5)'; c.lineWidth = 2; c.stroke();
+    // avatar+marco: el anillo envuelve al busto (mismo trato que Mi Perfil)
+    this._avatarDibuja(c, 168, 126,
+      sbRadioAvatarEnMarco(pf.marco, 90), pf.avatar || 'robot');
+    this._marcoDibuja(c, 168, 126, 90, pf.marco || 'bronce');
+    // píldora de rango: estrella + «Rango actual» + rango + ELO
+    rr(52, 230, 268, 70, 14);
+    c.fillStyle = 'rgba(6,12,26,0.8)'; c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = rg.col; c.beginPath();
+    c.arc(88, 265, 23, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath();
+    c.arc(88, 265, 16, 0, Math.PI * 2); c.fill();
+    c.fillStyle = rg.col; c.font = '800 20px Outfit, system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    c.fillText('★', 88, 272);
+    c.textAlign = 'left';
+    c.fillStyle = '#9aa7b4'; c.font = '600 14px Outfit, system-ui, sans-serif';
+    c.fillText(T('perfil_rango'), 120, 252);
+    c.fillStyle = '#ffd257'; c.font = '800 20px Outfit, system-ui, sans-serif';
+    c.fillText(__ppLang === 'en' ? rg.en : rg.es, 120, 274);
+    c.fillStyle = '#6b7a8a'; c.font = '600 12px Outfit, system-ui, sans-serif';
+    c.fillText('ELO ' + Math.round(d.elo || 1000), 120, 292);
+    // panel de datos: bandera + nombre + monedero · Nivel + barra XP + cifra
+    rr(352, 38, 644, 254, 16);
+    c.fillStyle = 'rgba(9,17,38,0.65)'; c.fill();
+    c.strokeStyle = 'rgba(80,140,255,0.75)'; c.lineWidth = 2; c.stroke();
+    if (pf.pais) this._banderaDibuja(c, 376, 60, 64, 40, pf.pais);
+    c.fillStyle = '#ffffff'; c.font = '800 42px Outfit, system-ui, sans-serif';
+    let tN = nm;
+    while (tN.length > 1 && c.measureText(tN).width > 380) {
+      tN = tN.slice(0, -2) + '…';
+    }
+    c.fillText(tN, 462, 100);
+    // monedero (el arte del dueño ico_monedas.png; sin arte, moneda pintada)
+    c.fillStyle = '#f5c842'; c.font = '900 32px Outfit, system-ui, sans-serif';
+    c.textAlign = 'right';
+    c.fillText(String(mon), 916, 96);
+    c.textAlign = 'left';
+    if (!this._bannerArte('monedas', 954, 82, 52)) {
+      c.fillStyle = '#f5c842'; c.beginPath();
+      c.arc(954, 82, 24, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#c99a18'; c.lineWidth = 3; c.beginPath();
+      c.arc(954, 82, 17, 0, Math.PI * 2); c.stroke();
+    }
+    // Nivel + barra XP (matemática idéntica a la ficha r176 — no miente)
+    c.fillStyle = '#ffd257'; c.font = '800 30px Outfit, system-ui, sans-serif';
+    c.fillText(T('perfil_nivel') + ' ' + nv, 376, 172);
+    const bx = 376, bw = 560;
+    this._vestRR(c, bx, 190, bw, 28, 14);
+    c.fillStyle = 'rgba(255,255,255,0.14)'; c.fill();
+    if (fr > 0) {
+      c.save();
+      c.shadowColor = 'rgba(53,196,255,0.65)'; c.shadowBlur = 16;
+      this._vestRR(c, bx, 190, Math.max(18, bw * fr), 28, 14);
+      c.fillStyle = '#35c8ff'; c.fill();
+      c.restore();
+    }
+    c.fillStyle = '#7dd7ff'; c.font = '700 20px Outfit, system-ui, sans-serif';
+    c.textAlign = 'right';
+    c.fillText(T('perfil_xp_txt', { a: Math.max(0, xp - a1) | 0, b: a2 }),
+      916, 256);
+    c.textAlign = 'left';
+    if (!this._bannerArte('xp', 950, 248, 44)) {
+      c.fillStyle = '#f5c842'; c.beginPath();
+      c.arc(950, 248, 20, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#7a4a00'; c.font = '800 13px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText('XP', 950, 253);
+      c.textAlign = 'left';
+    }
+    // ── ZONA DERECHA · CLAN (arte temporal del dueño: SIN CLAN + candado) ──
+    const imC = this._perfilBannerImg;
+    if (imC && imC.complete && imC.naturalWidth) {
+      const zw = 700, zh = 288, zx = 1048, zy = 25;
+      const k = Math.min(zw / imC.naturalWidth, zh / imC.naturalHeight);
+      const w2 = imC.naturalWidth * k, h2 = imC.naturalHeight * k;
+      c.drawImage(imC, zx + (zw - w2) / 2, zy + (zh - h2) / 2, w2, h2);
+    }
+  }
+
+  /** r255 · arte de icono del banner (ico_*.png del dueño) sobre SU canvas. */
+  _bannerArte(k, cx, cy, tam) {
+    const im = this._icoArt && this._icoArt[k];
+    if (im && im.complete && im.naturalWidth) {
+      const c = this._perfilBannerMalla.userData.cv.getContext('2d');
+      c.drawImage(im, cx - tam / 2, cy - tam / 2, tam, tam);
+      return true;
+    }
+    return false;
+  }
+
   drawMenuPerfil(rects) {
     const c = this.menuCanvas.getContext('2d');
     const btn = this._menuBtn;

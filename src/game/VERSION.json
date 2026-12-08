@@ -1,10 +1,10 @@
 {
-  "version": "3.11.30-FLUID2",
-  "fase": 254,
-  "faseNombre": "FLUID2 · T-FLUID · AUDITORÍA CON AGENTES Y REMEDIOS (dueño: «cámara lenta» + «muy fluido y sin tirones»): auditoría de render y audio con agentes (causa real: el coste de render de r250×r252 sin palancas vivas). (1) TIERS HONESTOS: quest2 vuelve al muestreo nativo 1,00 y gen baja a 1,10 — los perfiles prometen lo que el casco sostiene; quest3 mantiene 1,25/90; lo guardado se clamp al perfil al nacer. (2) FOVEA SUTIL ≤0,30: foveaMax()=0,30 — la foveación vuelve como PALANCA SUTIL del gobernador (pasos de 0,08, imperceptible; de fábrica y en menú: 0 = imagen completa; las FFR manuales siguen jubiladas); la fila de AJUSTES › RENDIMIENTO dice la verdad (Foveación {v} · sutil auto ≤0,3). (3) SILENCIO EN EL RALLY: rallyQuiet(on) en audio_engine (espejo del bloque probado de setMusMutePartida, transitorio sin persistencia) — el bus de ambiente (murmullo/aplausos/ohh) baja a 0 con rampa 0,3s, la música de cancha se pausa vía wanteds (invariante una melodía), el parloteo del rival espera salvo el aviso de poder (v2.35), el megáfono encola (tope 2) SIN consumir el throttle de 6s y suelta al caer el punto; los force de red hablan; ducking restaura al silencio si el rally sigue. Flanco del árbitro TEMPRANO en animate (siempre alcanzable): UNA rampa por transición, cero coste por frame. LOS PINGS DE JUGABILIDAD (pala/bote/canto/red/suelo/swish/tick/serve/point/fanfarria por fxBus) NUNCA se tocan. (4) ANTI-CHURN de la auditoría: el argumento del marcador ya no nace por frame (_sbArg reutilizado, ~30 campos × 72-90 fps), el panel FIN respira a 30 Hz (el lienzo 1024² se subía POR FRAME ~290 MB/s al cerrar partido), velBuf de la física con POOL de muestras (adiós 1-2 objetos/frame por pala), la closure del cruce online nace UNA vez. QA: probe_fluid_r254 NUEVA 36/0 (escalera completa NUNCA <72, sombra, clamps nacimiento ×3 recargas, silencio completo, flanco, anti-churn) + regresión casa.",
+  "version": "3.11.31-PERFIL1",
+  "fase": 255,
+  "faseNombre": "PERFIL1 · T-PERFIL · CARTELA SECUNDARIA DE PERFIL EN LA PRINCIPAL (petición del dueño: «añadir en la cartela Principal, colocado a lo largo de toda ella, una cartela secundaria con nuestro perfil público… datos que se sacan del apartado Mi Perfil pero que se mostrarán directamente en la pantalla principal en la zona superior… en la parte derecha una zona para el clan desaturada y con un candado de bloqueo — diseño temporal del dueño temporal.png»). MALLA HIJA de la panela C (hereda yaw/posición del arco — patrón r164): canvas propio 1760×330 redibujado SOLO cuando cambia la firma del perfil (nombre, país, avatar, marco, monedas, XP, ELO, idioma, arte) — cero coste por frame, sin tocar el arte de la cartela ni las banderas es/en; ancho físico = el de la panela (aspecto 1760:330), colocada ENCIMA con renderOrder 9998.5. ZONA IZQUIERDA: avatar+marco (mismo trato que la ficha r177) · píldora de rango (estrella + T(perfil_rango) + rango es/en + ELO) · panel de datos con bandera+nombre+monedero (ico_monedas.png con fallback pintado) y Nivel+barra XP+cifra (matemática idéntica a la ficha r176 — no miente; ico_XP.png con fallback). ZONA DERECHA: el arte temporal del dueño clan_temporal.png (corona+laurel desaturada, candado cerrado, SIN CLAN) a ajuste proporcional — cuando llegue el clan se sustituye. Visibilidad: sólo en la página 'main' (drawMenu oculta al entrar en cualquier otra). Arte: public/assets/ui/UI_Default/Main/clan_temporal.png (809×352 del dueño). QA: probe_perfil_r255 NUEVA 17/0 (malla/padre/ancho físico/aspecto/colocación, canvas pintado con la zona clan, redibujado por firma, visibilidad por página) + blind1 re-pinado a la política FLUID (foveaMax 0,30) + regresión r118 29/0 · fluid 36/0 · golden byte-exacto.",
   "sdk": "1.6.0",
   "fecha": "2026-12-08",
-  "hub": "v31130-fluid2",
+  "hub": "v31131-perfil1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 2983281,
-  "golden": "b4d1277cd94dbb3c78f8912ab837f26cdd78405bf99f8b1fa64daa4385adab10"
+  "tamano": 2992754,
+  "golden": "ceea99cadc400423cd98772358682f66d6463220cc3a72027e9803e11291f758"
 }

@@ -176,9 +176,11 @@ async def main():
             'PARTIDA ABORTADA · SIN PREMIO' in game_txt, '')
     afirmar('TX · texto EN del aborto presente (msg_abortada)',
             'MATCH ABORTED · NO REWARD' in game_txt, '')
-    afirmar('TX · texto ES de foveación jubilada (perf_ffr_off)',
-            'imagen COMPLETA, sin anillos' in game_txt, '')
-    afirmar('TX · los niveles FFR del Ajuste están retirados',
+    # r254 · FLUID2 · la foveación vuelve SUTIL (techo 0,30 del gobernador):
+    # la fila de AJUSTES dice la verdad y las FFR manuales siguen retiradas
+    afirmar('TX · texto ES de foveación sutil auto (perf_ffr_off r254)',
+            'sutil auto ≤0,3 · imagen completa' in game_txt, '')
+    afirmar('TX · los niveles FFR del Ajuste siguen retirados',
             "perfFfr:max" not in game_txt and "perfFfr:rinde" not in game_txt, '')
     afirmar('TX · congelador de menú presente en el núcleo',
             'CONGELADOR DE MENÚ' in game_txt and 'const menuFrozen' in game_txt, '')
@@ -264,12 +266,14 @@ async def main():
           return { antes, foveaMax: g.perf.foveaMax(), clamp,
                    tras, statusFovea: st.fovea, tierFovea: st.fovea };
         }""")
-        afirmar('F1 · foveaMax() === 0 (techo cero absoluto)',
-                f0['foveaMax'] == 0, repr(f0))
-        afirmar('F2 · un perfil viejo (fovea 0,5) naca clavado a 0',
-                f0['clamp'] == 0, repr(f0))
-        afirmar('F3 · _stepDown no levanta fovea (sin anillos jamás)',
-                f0['tras'] == 0 and f0['statusFovea'] == 0, repr(f0))
+        # r254 · FLUID2 · foveaMax() = 0,30: la palanca SUTIL del gobernador
+        # (de fábrica y en menú = 0 — imagen completa; jamás anillos fuertes)
+        afirmar('F1 · foveaMax() === 0,30 (techo sutil FLUID)',
+                f0['foveaMax'] == 0.3, repr(f0))
+        afirmar('F2 · un perfil viejo (fovea 0,5) nace clampado al techo 0,30',
+                f0['clamp'] == 0.3, repr(f0))
+        afirmar('F3 · _stepDown levanta fovea SÓLO dentro del techo 0,30',
+                0 < f0['tras'] <= 0.301 and f0['statusFovea'] <= 0.301, repr(f0))
 
         # ══ C1 · CONGELADOR DE MENÚ ══
         print('C1 · abrir el menú DETIENE la partida entera; cerrar la reanuda')

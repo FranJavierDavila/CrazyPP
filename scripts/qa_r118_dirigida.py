@@ -41,7 +41,8 @@ async def main():
         browser = await pw.chromium.launch()
         page = await browser.new_page()
         page.on('pageerror', lambda e: errs.append(str(e)))
-        await page.goto(BASE, wait_until='domcontentloaded', timeout=60000)
+        await page.route('**/actualizar.html*', lambda route: route.abort())
+        await page.goto(BASE + '/game.html', wait_until='load', timeout=60000)
         try:
             await page.wait_for_function('() => !!window.__PP_GAME && !!window.__PP_ELO && !!window.__PP_GameStats', timeout=45000)
         except Exception:

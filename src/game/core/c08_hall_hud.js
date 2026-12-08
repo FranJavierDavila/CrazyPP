@@ -1824,6 +1824,10 @@ export function updateArcanoFx(g, dt, now) {
   const S = A.suelo && A.suelo.userData;
   if (S) {
     // — 1 · nace un destello (temporizador propio, tope ~9 vivos) —
+    // r257 · FLUID4 · SIN VIDA NO HAY LIENZO: el bloque de abajo sólo
+    // redibuja y sube la textura 512² cuando hay trazos/rellenos vivos o
+    // quedó sucio del último frame. El temporizador de nacimiento sigue
+    // vivo: en cuanto nazca otro destello vuelve a repintarse.
     S.prox -= dt;
     if (S.prox <= 0 && S.trazos.length < 9) {
       S.prox = 0.30 + Math.random() * 0.70;
@@ -1840,6 +1844,11 @@ export function updateArcanoFx(g, dt, now) {
       });
     }
     // — 2 · repintado del lienzo: clear + rellenos + trazos vivos —
+    // r257 · FLUID4 · sólo con vida o si quedó sucio (un último redraw de
+    // limpieza cuando muere el último destello, y luego NI CANVAS NI
+    // SUBIDA DE TEXTURA hasta que nazca el siguiente).
+    const vivoSuelo = S.trazos.length > 0 || S.lit.length > 0;
+    if (vivoSuelo || S.sucio) {
     const fx = S.tCtx, pw = S.paso, L = S.N;
     fx.clearRect(0, 0, 512, 512);
     // — rellenos: celdas azules de la banda del dueño (nacen→aguantan→
@@ -1922,6 +1931,9 @@ export function updateArcanoFx(g, dt, now) {
     }
     fx.globalAlpha = 1;
     S.tex.needsUpdate = true;
+    S.sucio = vivoSuelo;   // r257 · FLUID4 · el último que muere deja el
+                           // lienzo limpio y luego el suelo no cuesta nada
+    }
   }
   // — cometas: cruce lejano cada tanto; el halo azul queda tras la cabeza —
   for (const c of A.cometas) {

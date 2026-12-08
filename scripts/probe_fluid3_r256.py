@@ -37,8 +37,9 @@ async def main():
         browser = await pw.chromium.launch()
         page = await browser.new_page()
         page.on('pageerror', lambda e: errs.append(str(e)))
+        await page.route('**/actualizar.html*', lambda route: route.abort())
         # 1 · el save viejo con fovea 0,55 debe nacer LIMPIO (0)
-        await page.goto('http://localhost:3000', wait_until='domcontentloaded',
+        await page.goto('http://localhost:3000/game.html', wait_until='load',
                         timeout=60000)
         await page.evaluate("""() => localStorage.setItem('ppxr_perf_v2',
             JSON.stringify({tier:'gen', auto:true, scale:1.1, fovea:0.55,

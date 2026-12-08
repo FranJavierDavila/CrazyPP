@@ -21,6 +21,14 @@ export class PingPongGame {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // r257 · FLUID4 · MAPA DE SOMBRAS A DEMANDA: el depth pass 1024² se
+    // volcaba CADA FRAME aunque ningún caster se moviera (la mesa y el
+    // arte del salón son estáticos; en sacques, puntos muertos y menús la
+    // bola y las palas apenas vibraban). autoUpdate=false CONGELA el mapa
+    // y _sombrasOnDemand() lo re-vuelca sólo cuando un caster cambia — la
+    // imagen es IDÉNTICA y el pass desaparece exactamente cuando no aporta.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -14420,6 +14428,8 @@ export class PingPongGame {
       if (!this.ballMesh) return false;
       if (this.ballMesh.castShadow === !!on) return false;
       this.ballMesh.castShadow = !!on;
+      // r257 · FLUID4 · la bola entra/sale del mapa: un volcado inmediato
+      this.renderer.shadowMap.needsUpdate = true;
       return true;
     } catch (eSL) { return false; }
   }
@@ -14443,6 +14453,52 @@ export class PingPongGame {
       });
       return true;
     } catch (eSM) { return false; }
+  }
+
+  /** r257 · FLUID4 · el VOLCADO A DEMANDA del mapa de sombras. La lista de
+   *  casters se descubre UNA vez (bola, palas, mesa, arte del salón); cada
+   *  frame se compara transform contra el último volcado (umbral 1,5 cm —
+   *  con PCF el lag es invisible) y si NADIE se movió el mapa queda
+   *  congelado: cero pass, imagen idéntica. */
+  _sombrasOnDemand() {
+    try {
+      const SM = this.renderer.shadowMap;
+      if (!SM.enabled || SM.needsUpdate) return;
+      if (!this._sombrasMob) {
+        this._sombrasMob = [];
+        this.scene.traverse((o) => {
+          if (o.isMesh && o.castShadow) this._sombrasMob.push(o);
+        });
+      }
+      for (const m of this._sombrasMob) {
+        const ud = m.userData;
+        if (!ud.__smP) { ud.__smP = m.position.clone(); ud.__smQ = m.quaternion.clone(); continue; }
+        if (m.visible && (ud.__smP.distanceToSquared(m.position) > 2.25e-4 ||
+            !ud.__smQ.equals(m.quaternion))) {
+          ud.__smP.copy(m.position);
+          ud.__smQ.copy(m.quaternion);
+          SM.needsUpdate = true;        // un volcado este frame
+          return;
+        }
+      }
+    } catch (eSD) { /* el mapa congelado no tumba el frame */ }
+  }
+
+  /** r257 · FLUID4 · palanca del GOBERNADOR: medio mapa de sombras (512²).
+   *  El depth pass cuesta la CUARTA parte y la sombra proyectada sigue
+   *  siendo un disco PCF suave bajo la bola — la imagen del JUEGO (muestreo
+   *  nativo, fovea, colores) NO cambia. Devuelve true si cambió algo. */
+  sombraResLever(mitad) {
+    try {
+      const luz = this.dirLight;
+      if (!luz || !luz.shadow) return false;
+      const target = mitad ? 512 : 1024;
+      if (luz.shadow.mapSize.x === target) return false;
+      luz.shadow.mapSize.set(target, target);
+      if (luz.shadow.map) { luz.shadow.map.dispose(); luz.shadow.map = null; }
+      this.renderer.shadowMap.needsUpdate = true;
+      return true;
+    } catch (eSR) { return false; }
   }
 
   drawMenuPerfiles(rects) {
@@ -28100,6 +28156,7 @@ export class PingPongGame {
     // del panel SOLO cuando hay evento nuevo. Coste: escalares.
     this._telemTick(dt);
     this.updateBlobShadow();
+    this._sombrasOnDemand();
     // r21 · chispas de bote: paso de física visual (barato, pool fijo)
     if (this.chispas) {
       try { this.chispas.update(dt); } catch { /* */ }
@@ -31762,6 +31819,7 @@ class PerfManager {
     // margen posible de la GPU — y si aun así el visor marca 45, la
     // evidencia apunta a TÉRMICA, no a configuración.
     this.maxFluidez = false;
+    this._sombras512 = false;    // r257 · FLUID4 · palanca 512² del gobernador
     this._detectTier();
     this._load();
     try { window.__PP_PERF = this; } catch (e) { /* */ }
@@ -32065,6 +32123,11 @@ class PerfManager {
     } else if (!menuViendo && !this._sinSombraBola && this.g.shadowLever &&
         this.g.shadowLever(false)) {
       this._sinSombraBola = true;   // la bola sale del mapa: una vez por sesión
+    } else if (!menuViendo && !this._sombras512 && this.g.sombraResLever &&
+        this.g.sombraResLever(true)) {
+      // r257 · FLUID4 · el mapa a 512² (¼ del coste del depth pass) ANTES
+      // de tocar la escala: la imagen del juego no cambia
+      this._sombras512 = true;
     } else if (!menuViendo && this.scale > PERF_ESCALA_MIN + 0.005) {
       this.scale = Math.max(PERF_ESCALA_MIN, this.scale - 0.10);   // próxima sesión
     }
@@ -32091,6 +32154,10 @@ class PerfManager {
       // r253 · FLUID1 · con escala y tasa de vuelta al perfil, la bola
       // vuelve al mapa de sombras
       this._sinSombraBola = false; subido = true;
+    } else if (this._sombras512 && this.g.sombraResLever &&
+        this.g.sombraResLever(false)) {
+      // r257 · FLUID4 · el mapa vuelve a 1024² con margen recuperado
+      this._sombras512 = false; subido = true;
     } else if (this.fovea > p.fovea + 0.005) {
       this.fovea = Math.max(p.fovea, this.fovea - 0.06); subido = true;
     }
@@ -32135,6 +32202,10 @@ class PerfManager {
       this.fovea = Math.min(t.fovea, this.foveaMax());
       this._sinSombraBola = false;       // el perfil vuelve completo
       if (this.g.shadowLever) this.g.shadowLever(true);
+      // r257 · FLUID4 · la resolución del mapa vuelve a 1024² al apagar
+      if (this._sombras512 && this.g.sombraResLever) {
+        this.g.sombraResLever(false); this._sombras512 = false;
+      }
       if (this.g._sombrasMapa) this.g._sombrasMapa(true);
     }
     this.applyLive(); this.save();

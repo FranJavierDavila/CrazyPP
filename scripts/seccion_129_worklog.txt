@@ -1,0 +1,59 @@
+
+## §129 · SHOP2 · v3.11.12-SHOP2 · fase 235 · LA PROMO DE LA TIENDA SE CENTRA EN LA VENTANA DORADA REAL DE shop.png Y LATE CON SONIDITO
+
+- PETICIÓN DEL DUEÑO (con dos capturas): «Los iconos de promoción deben
+  estar centrados en el área marcada con un círculo verde. Mira donde lo
+  has colocado (segunda captura). Además los iconos de promoción deben
+  destacar más, igual pueden tener algún movimiento de escalado secuencial
+  para llamar la atención, como un latido. Y un sonidito o alarma».
+- DIAGNÓSTICO DE CENTRADO POR BARRIDO DE PÍXELES: la medida antigua
+  ventCx/ventCy 260/370 apuntaba AL TEJADILLO (el icono nacía arriba-
+  izquierda tapando la marquesina roja-blanca — captura 2 del dueño).
+  Medición REAL sobre shop.png 768×1024 con máscara de píxeles neutros
+  brillantes (mx>195 · saturación <26) y mediana por filas/columnas:
+  interior claro x 194..577 · y 355..786 → CENTRO (386,570), verificado
+  contra la captura 1 del dueño (círculo verde alrededor de la ventana).
+- CENTRADO (c12 · SHOP): ventCx/ventCy → 386/570 (la fórmula del pintor
+  queda intacta — sólo cambia la medida). TAMAÑO fiel a la captura:
+  promoW 452→330 px de lienzo (~88 % de la ventana 374 px; antes 452 se
+  SALÍA por encima del marco dorado).
+- LATIDO LUB-DUB («escalado secuencial… como un latido» — dueño): en
+  _shopTick, SHOP.latMs 1700 ms y SHOP.latAmp [0.125, 0.08] — dos golpes
+  seno: th1 p<0.14 (+12,5 %) y th2 p∈[0.20,0.34) (+8 %), reposo el resto
+  del ciclo. kLat multiplica promo Y HALO (kH=(1+0.10·destello)·kLat —
+  el halo late CON la promo) y la escala crece desde el CENTRO de la
+  malla (no deriva la posición). El latido SÓLO vive en la CARTELA MAIN:
+  al abrir la TIENDA las mallas se apagan y el latido calla.
+- SONIDITO DE ATENCIÓN («un sonidito o alarma» — dueño): _shopAlarma
+  NUEVA — par ding-dong SUAVE por el bus FX (playOsc 880 Hz 0.30 s g0.17
+  → +150 ms [SHOP.alarmaMs] 1174 Hz 0.38 s g0.13: respeta el volumen de
+  efectos del menú de ajustes), disparada en el ARRANQUE de cada ciclo
+  de latido (latN/_shopLatN — el oído recibe el mismo ritmo que el ojo).
+  Sin ctx (sin gesto del usuario aún) no suena y el bucle NUNCA se
+  entera; try/catch doble — el audio jamás rompe el bucle del juego.
+- RECONCILIACIÓN CON EL LINAJE ICO2 (lección mayor): el sandbox reciclado
+  tenía main en FIN2 (fase 204) con el árbol SHOP2 sin comprometer mientras
+  producción ya estaba en v3.11.11-ICO2 (fase 234 cerrada, pages 6df61b98b).
+  git diff origin/main -- game.html mostraba 135 líneas: los 6 hunks
+  SHOP2 (regiones 23961-24198) MÁS el hunk ICO2 del icono de música
+  (11891) donde el árbol local estaba ANTICUADO — commitear tal cual
+  habría REVERTIDO ICO2 en producción. Camino seguro aplicado: parche
+  SHOP2 extraído por región (hunks ≥23000 descartando sellos) sobre c12
+  (63+/10−, sin solape con ICO2 que vive en c08) + git reset --hard
+  origin/main (dbb877a: ICO2 íntegro de vuelta, c08 con texOn/texOff
+  verificado) + re-aplicación del parche + build_game --escribir
+  (2,831,924 B con SHOP2) + RE-SELLO 3.11.12-SHOP2 fase 235 vía
+  bump_version.py (evitando la colisión de la v3.11.11 ya publicada;
+  golden 5d365a099d01cde2 · byte-exacto verificado).
+- ARNÉS: probe_shop2_r234 NUEVA (11 asertos: posición de malla ==
+  fórmula del centro dx=0 · scale.x de CADA fotograma contra la fórmula
+  lub-dub analítica 0 desvíos >0,4 % · barrido sintético del ciclo pico
+  1.125/valle 1.000 · muestra con reposo y golpe ≥3 % · _shopAlarma ≥2
+  veces con el par 880/1174 en el bus FX · tienda calla y al volver
+  retoma — lección de sondas: esperas condicionales, jamás tiempos
+  fijos) · captura_shop2_panoramica_r234 (2200×840) · diag_shop2_
+  {timing,tick,runtime} · probe_shop_r218 y probe_sync_r231 re-ancladas
+  a 3.11.12-SHOP2.
+- VERIFICADO: probe_shop2 TODO OK (11/11) · probe_shop PASS · probe_sync
+  33/33 · qa_version 31/31 (:3000/:81 byte-exacto) · sello fase 235
+  (golden 5d365a099d01cde2 · 2,831,926 B).

@@ -223,6 +223,10 @@ export function relayoutMesa(group) {
       m.position.y = topY + netH;
     } else if (m.name === 'ppTablePost') {
       m.position.y = topY + netH / 2;
+    } else if (m.name === 'ppHeatMesa') {
+      // FASE 221 · MAPA1 · el plano del MAPA DE CALOR sigue a la mesa
+      // cuando el dueño cambia la altura (su elevación vive en userData)
+      m.position.y = topY + (m.userData && m.userData.elev ? m.userData.elev : 0.0045);
     }
   }
 }
@@ -242,7 +246,7 @@ function _bolRng(seed) {
   };
 }
 const BOLA_TEX_CANVAS = {};
-function bolaTex(tipo) {
+export function bolaTex(tipo) {
   if (BOLA_TEX_CANVAS[tipo]) return BOLA_TEX_CANVAS[tipo];
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 256;
@@ -285,7 +289,7 @@ function bolaTex(tipo) {
       c.beginPath(); c.ellipse(0, -8, 11, 14, 0, 0, Math.PI * 2); c.fill();
       c.fillRect(-2.5, 2, 5, 17);
       c.restore();
-      c.font = '700 17px system-ui, sans-serif';
+      c.font = '700 17px Outfit, system-ui, sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('CRAZY', mx, 158);
     }
@@ -324,7 +328,7 @@ function bolaTex(tipo) {
     c.fillStyle = '#f4f4f4';
     c.beginPath(); c.arc(256, 128, 78, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#141418';
-    c.font = '800 96px system-ui, sans-serif';
+    c.font = '800 96px Outfit, system-ui, sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText('8', 256, 130);
   } else if (tipo === 'ojo') {
@@ -461,6 +465,24 @@ export function createBall(skin) {
   mesh.castShadow = true;
   try { applyBallSkin(mesh, def); } catch { /* skin es cosmética: nunca rompe */ }
 
+  // BLOC1 · PARTE 1 · ARO DE SPIN — indicador de giro de alta velocidad
+  // angular (wMag > 22 rad/s, efecto estroboscópico del casco). UN ÚNICO
+  // hijo precreado con UN material: c12 sólo escribe opacity/quaternion/
+  // scale por frame — CERO allocations en el bucle. Nombre propio
+  // ('ppSpinAro') para no chocar con el 'ppBolaAro' de las skins Saturno.
+  // Toro en el plano XY (eje local Z): alineado con normalize(spin) por
+  // el tick de c12, con opacidad/ancho ∝ clamp((wMag − 22)/55, 0, 0.75).
+  const spinAro = new THREE.Mesh(
+    new THREE.TorusGeometry(DIMS.ballRadius * 1.03, DIMS.ballRadius * 0.1, 6, 40),
+    new THREE.MeshBasicMaterial({
+      color: 0x7fd4ff, transparent: true, opacity: 0, depthWrite: false,
+    }),
+  );
+  spinAro.name = 'ppSpinAro';
+  spinAro.visible = false;
+  spinAro.renderOrder = 3;
+  mesh.add(spinAro);
+
   const TRAIL_N = 22;
   const positions = new Float32Array(TRAIL_N * 3);
   const colors = new Float32Array(TRAIL_N * 3);
@@ -526,7 +548,7 @@ export function createBall(skin) {
     geo.attributes.color.needsUpdate = true;
   };
 
-  return { mesh, trail, trailUpdate };
+  return { mesh, trail, trailUpdate, spinAro };
 }
 
 /* =====================================================================
@@ -1213,13 +1235,317 @@ export function createCristalesCripto() {
 }
 
 export function createBlobShadow() {
+  // BLOC1 · PARTE 2 · sombra de contacto con borde VARIABLE: UN material
+  // shader con dos uniforms (uOpacity, uSharp) — c12 sólo ESCRIBE uniforms
+  // y scale por frame (cero allocations). d = distancia radial al centro;
+  // el ancho del borde baja de 0.55 (suave, bola alta) a 0.06 (definido,
+  // bote inminente) con uSharp — la curva de nitidez la traza c12 con la
+  // altura h de la bola sobre el tablero.
   const m = new THREE.Mesh(
-    new THREE.CircleGeometry(0.05, 20),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }),
+    new THREE.CircleGeometry(0.05, 24),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uOpacity: { value: 0.3 },
+        uSharp: { value: 0 },
+      },
+      vertexShader: [
+        'varying vec2 vUv;',
+        'void main() {',
+        '  vUv = uv;',
+        '  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);',
+        '}',
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec2 vUv;',
+        'uniform float uOpacity;',
+        'uniform float uSharp;',
+        'void main() {',
+        '  float d = length(vUv - 0.5) * 2.0;',
+        '  float w = mix(0.55, 0.06, uSharp);',
+        '  float a = (1.0 - smoothstep(1.0 - w, 1.0, d)) * uOpacity;',
+        '  if (a < 0.004) discard;',
+        '  gl_FragColor = vec4(0.0, 0.0, 0.0, a);',
+        '}',
+      ].join('\n'),
+    }),
   );
   m.rotation.x = -Math.PI / 2;
   m.renderOrder = 2;
   return m;
+}
+
+/* =====================================================================
+ *  AVT1 · v3.9.0 · AVATAR DEPORTIVO DE MEDIO CUERPO + IK DE DOS HUESOS
+ *  ---------------------------------------------------------------------
+ *  Espec del dueño (Bloque C · AVT1): un atleta de MEDIO CUERPO que
+ *  sostiene la pala del rival (IA y ONLINE — el demo y el entrenamiento
+ *  siguen sin cuerpo). Todo lo construido aquí son MALLAS estáticas y
+ *  MATERIALES únicos que nacen UNA VEZ en el boot (regla Quest: nada se
+ *  crea por partida); c12 sólo escribe transforms y colores (cero
+ *  allocations por frame, sin new THREE.Vector3/Quaternion).
+ *
+ *  · MEDIO CUERPO: el torso desvanece su base (gradiente alfa +
+ *    descarte por píxel bajo el umbral, sin escritura de depth en el
+ *    hueco) con corte diagonal — nunca hay piernas.
+ *  · ESCALA 1:1 DE ESCRITORIO: hombros a 1,35 m del suelo (contrato del
+ *    rig r99: brazo 0,270 m · antebrazo 0,267 m) junto a la mesa ITTF
+ *    de 0,76 m — un deportivo real, no un sprite gigante.
+ *  · CABEZA CON VISERA DEPORTIVA REFLECTANTE: metal 0.95 / roughness
+ *    0.08 sobre el PMREM RoomEnvironment de la sala — refleja el mundo
+ *    de verdad, sin texturas falsas.
+ *  · BADGE DE IDENTIDAD: franjas diagonales en el pecho repintadas SOLO
+ *    al cambiar de rival (evento, nunca por frame). Colores medidos de
+ *    los sprites webp reales de cada campeonato (present.webp).
+ *  · MANGUITO DE CODO (codo manguito): funda deportiva sobre el
+ *    antebrazo con anillo de acento del color de la identidad.
+ *  · IK ANALÍTICA DE DOS HUESOS (ikDosHuesos): ley de los cosenos,
+ *    SIN iteraciones, SIN allocations — exactitud al 1e-9 (arnés).
+ * ===================================================================== */
+
+/** Identidades del rival → colores del badge/jersey/visera. «player» es
+ *  el genérico (partida rápida IA + online). Medido de los sprites. */
+export const AVATAR_IDENTIDADES = {
+  clown: { a: 0xff8c14, b: 0xdc3c3c, jersey: 0x2b2b33, visor: 0x141317 },
+  wizard: { a: 0x9c8cff, b: 0x3c3c64, jersey: 0x241f3c, visor: 0x0d1220 },
+  outlaw: { a: 0xc98a3c, b: 0x8c3c14, jersey: 0x382a1c, visor: 0x161009 },
+  zombie: { a: 0x9cb44a, b: 0x64643c, jersey: 0x2e3230, visor: 0x10140f },
+  player: { a: 0x5ab9ff, b: 0xe84a3f, jersey: 0x232b38, visor: 0x0c1220 },
+};
+
+/** Medidas del esqueleto (r99 · plan_medidas_rig: brazo 0,270 ·
+ *  antebrazo 0,267 m — la misma firma que el sistema retirado). */
+export const AVAT_BRAZO = 0.270;
+export const AVAT_ANTEBRAZO = 0.267;
+
+/* temporales del IK a nivel de módulo: la IK se llama UNA vez por frame
+ * (brazo de la pala) — sin reentrada, cero allocations garantizadas. */
+const _ikU = new THREE.Vector3();
+const _ikPerp = new THREE.Vector3();
+
+/** AVT1 · IK analítica de DOS HUESOS (Hombro→Codo→Muñeca).
+ *  Ley de los cosenos: a = (L1²−L2²+d²)/2d es la proyección del codo
+ *  sobre el eje hombro→muñeca y h = √(L1²−a²) su altura en el plano
+ *  definido por el polo P — E = S + u·a + perp·h es EXACTO (|E−S| = L1,
+ *  |W−E| = L2) sin una sola iteración.
+ *  S/W/P/outE/outW son THREE.Vector3 propiedad del LLAMADOR (preasignados
+ *  en c12); la función no asigna nada. P es la dirección del «polo» que
+ *  decide hacia dónde dobla el codo (swivel). Devuelve 1 = alcanzado,
+ *  0 = estirado (muñeca clampada a L1+L2), −1 = colapsado (bajo |L1−L2|).
+ *  outW recibe SIEMPRE la muñeca clampada (la que usa el brazo). */
+export function ikDosHuesos(S, W, P, L1, L2, outE, outW) {
+  _ikU.copy(W).sub(S);
+  const dRaw = _ikU.length();
+  const maxD = L1 + L2 - 0.002;
+  const minD = Math.abs(L1 - L2) + 0.004;
+  const d = Math.min(maxD, Math.max(minD, dRaw));
+  if (dRaw > 1e-9) _ikU.multiplyScalar(1 / dRaw);
+  else _ikU.set(0, 1, 0);
+  if (outW) outW.copy(S).addScaledVector(_ikU, d);
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d);
+  const h2 = L1 * L1 - a * a;
+  const h = h2 > 0 ? Math.sqrt(h2) : 0;
+  _ikPerp.copy(P).addScaledVector(_ikU, -P.dot(_ikU));
+  if (_ikPerp.lengthSq() < 1e-10) {
+    // polo degenerado (paralelo al eje): respaldo «codo hacia arriba»
+    _ikPerp.set(0, 1, 0).addScaledVector(_ikU, -_ikU.y);
+    if (_ikPerp.lengthSq() < 1e-10) _ikPerp.set(1, 0, 0);
+  }
+  _ikPerp.normalize();
+  outE.copy(S).addScaledVector(_ikU, a).addScaledVector(_ikPerp, h);
+  return dRaw <= maxD ? (dRaw >= minD ? 1 : -1) : 0;
+}
+
+/** AVT1 · CONSTRUCTOR del atleta rival. Geometrías y materiales nacen
+ *  aquí UNA vez; c12 mueve transforms por frame y llama setIdentidad()
+ *  SOLO cuando cambia el rival (repinta el canvas del badge en ese
+ *  evento, jamás en el bucle). Jerarquía:
+ *    group (raíz en el SUELO, sin rotación — c12 escribe position)
+ *     ├─ torsoG (pivote en la pelvis y=0.88 — c12 escribe rotation YXZ)
+ *     │    ├─ torso (pecho + yugo de hombros, material con fundido alfa)
+ *     │    ├─ badge (plano con canvas de franjas — evento)
+ *     │    ├─ brazoI (brazo libre en guardia — pose fija + vaivén)
+ *     │    └─ cabeza (cuello/cráneo/visera — c12 escribe rotation)
+ *     └─ brazoD { upper, codo, manguito, aro, fore, mano } (raíz — c12
+ *          escribe position/quaternion por frame desde la IK en rig)
+ */
+export function createAvatarRival() {
+  const group = new THREE.Group();
+  group.visible = false;
+
+  /* — torso: PECHO + YUGO, un material con fundido de base — el shader
+   * se inyecta con onBeforeCompile (manteniendo la luz PBR estándar):
+   * alfa = smoothstep sobre la y LOCAL del torso con corte diagonal
+   * (position.x desplaza el umbral), descarte bajo 0.015 para que el
+   * hueco no escriba depth ni perfore al sprite que hay detrás. */
+  const torsoMat = new THREE.MeshStandardMaterial({
+    color: AVATAR_IDENTIDADES.player.jersey, roughness: 0.72, metalness: 0.08,
+    transparent: true,
+  });
+  torsoMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vAvF;')
+      .replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvAvF = smoothstep(0.0, 0.30, position.y + position.x * 0.35);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAvF;')
+      .replace('#include <alphatest_fragment>',
+        '#include <alphatest_fragment>\nif (vAvF < 0.015) discard;\ndiffuseColor.a *= vAvF;');
+  };
+
+  const torsoG = new THREE.Group();
+  torsoG.position.set(0, 0.88, 0);      // pelvis (hombros quedan a 1,35 m)
+  group.add(torsoG);
+
+  const chestGeo = new THREE.CylinderGeometry(0.155, 0.118, 0.50, 14, 1);
+  chestGeo.translate(0, 0.30, 0);       // y local 0.05..0.55 sobre la pelvis
+  const chest = new THREE.Mesh(chestGeo, torsoMat);
+  torsoG.add(chest);
+  const yokeGeo = new THREE.SphereGeometry(0.16, 18, 12);
+  yokeGeo.scale(1.30, 0.52, 0.78);
+  yokeGeo.translate(0, 0.47, 0.01);     // yugo de hombros (junta a ±0.155)
+  const yoke = new THREE.Mesh(yokeGeo, torsoMat);
+  torsoG.add(yoke);
+
+  /* — BADGE de identidad: canvas 256×128 con franjas diagonales; se
+   * repinta SOLO en setIdentidad (evento) — jamás por frame. */
+  const badgeCv = document.createElement('canvas');
+  badgeCv.width = 256; badgeCv.height = 128;
+  const badgeCx = badgeCv.getContext('2d');
+  const badgeTex = new THREE.CanvasTexture(badgeCv);
+  badgeTex.colorSpace = THREE.SRGBColorSpace;
+  const badge = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.26, 0.13),
+    new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true, depthWrite: false }),
+  );
+  badge.position.set(0, 0.34, 0.158);   // pecho, delante del cilindro
+  torsoG.add(badge);
+
+  /* — CABEZA + VISERA: cráneo en tono jersey, visera esférica (casquete
+   * que envuelve los ojos) en METAL puro — con el environment de la sala
+   * refleja el mundo de verdad; aro emissive con el acento de identidad. */
+  const cabeza = new THREE.Group();
+  cabeza.position.set(0, 0.60, 0.02);   // cuello (mundo ≈ 1,48)
+  torsoG.add(cabeza);
+  const craneoMat = new THREE.MeshStandardMaterial({
+    color: 0x2a2f3a, roughness: 0.62, metalness: 0.12,
+  });
+  const craneo = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 14), craneoMat);
+  craneo.position.y = 0.11;
+  cabeza.add(craneo);
+  const visorMat = new THREE.MeshStandardMaterial({
+    color: 0x0a0e16, metalness: 0.95, roughness: 0.08, envMapIntensity: 1.6,
+  });
+  // casquete 223° centrado en el frente (+Z local) a la altura de los ojos
+  const visor = new THREE.Mesh(
+    new THREE.SphereGeometry(0.118, 24, 8, Math.PI / 2 - 1.95, 3.9, 1.18, 0.72),
+    visorMat,
+  );
+  visor.position.set(0, 0.12, 0.004);
+  cabeza.add(visor);
+  const trimMat = new THREE.MeshStandardMaterial({
+    color: AVATAR_IDENTIDADES.player.a, roughness: 0.4, metalness: 0.2,
+    emissive: AVATAR_IDENTIDADES.player.a, emissiveIntensity: 0.55,
+  });
+  const trim = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.0045, 6, 28), trimMat);
+  trim.rotation.x = Math.PI / 2;
+  trim.position.y = 0.12;
+  cabeza.add(trim);
+
+  /* — MANGUITO del codo: funda + anillo de acento (materiales vivos que
+   * setIdentidad re-colorea con .setHex — sin recrear nada). */
+  const manguitoMat = new THREE.MeshStandardMaterial({
+    color: 0xe8e6e0, roughness: 0.85, metalness: 0.0,
+  });
+  const aroMat = new THREE.MeshStandardMaterial({
+    color: AVATAR_IDENTIDADES.player.a, roughness: 0.55, metalness: 0.1,
+  });
+
+  /* — BRAZO DE LA PALA (hombro→codo→muñeca): mallás hijas de la RAÍZ;
+   * c12 las posiciona en espacio de rig cada frame desde la IK. */
+  const upperGeo = new THREE.CapsuleGeometry(0.042, AVAT_BRAZO - 0.084, 4, 10);
+  const foreGeo = new THREE.CapsuleGeometry(0.036, AVAT_ANTEBRAZO - 0.072, 4, 10);
+  const upper = new THREE.Mesh(upperGeo, torsoMat);
+  const fore = new THREE.Mesh(foreGeo, torsoMat);
+  const codo = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), torsoMat);
+  const manguito = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.053, 0.047, 0.13, 12), manguitoMat);
+  const aro = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.0555, 0.0555, 0.022, 12), aroMat);
+  const mano = new THREE.Mesh(new THREE.SphereGeometry(0.043, 12, 10), torsoMat);
+  for (const m of [upper, codo, manguito, aro, fore, mano]) group.add(m);
+
+  /* — BRAZO LIBRE en GUARDIA: pose fija relativa al torso (puño cerca del
+   * mentón, codo recogido) + vaivén de respiración que c12 escribe en
+   * brazoI.rotation.x. Hijas del torsoG (heredan el giro del cuerpo). */
+  const brazoI = new THREE.Group();
+  brazoI.position.set(0.155, 0.47, 0.01);   // hombro izquierdo (diestro)
+  torsoG.add(brazoI);
+  const _poseQ = new THREE.Quaternion();
+  const _poseD = new THREE.Vector3();
+  const _YUP = new THREE.Vector3(0, 1, 0);
+  const poseMiembro = (r0, r1, radio) => {
+    _poseD.copy(r1).sub(r0);
+    const len = _poseD.length();
+    _poseD.divideScalar(len || 1);
+    _poseQ.setFromUnitVectors(_YUP, _poseD);
+    const m = new THREE.Mesh(
+      new THREE.CapsuleGeometry(radio, Math.max(0.02, len - radio * 2), 4, 10),
+      torsoMat,
+    );
+    m.position.copy(r0).addScaledVector(_poseD, len / 2);
+    m.quaternion.copy(_poseQ);
+    brazoI.add(m);
+    return m;
+  };
+  const hombroI = new THREE.Vector3(0, 0, 0);
+  const codoI = new THREE.Vector3(0.06, -0.16, 0.10);
+  const punoI = new THREE.Vector3(-0.10, -0.02, 0.20);
+  poseMiembro(hombroI, codoI, 0.038);
+  poseMiembro(codoI, punoI, 0.033);
+  const manoI = new THREE.Mesh(new THREE.SphereGeometry(0.041, 12, 10), torsoMat);
+  manoI.position.copy(punoI);
+  brazoI.add(manoI);
+  const codoIesfera = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), torsoMat);
+  codoIesfera.position.copy(codoI);
+  brazoI.add(codoIesfera);
+
+  /* — BADGE: repintado por identidad (SOLO evento). Franjas diagonales
+   * a + b sobre el jersey con borde fino. */
+  const setIdentidad = (id) => {
+    const I = AVATAR_IDENTIDADES[id] || AVATAR_IDENTIDADES.player;
+    torsoMat.color.setHex(I.jersey);
+    trimMat.color.setHex(I.a);
+    trimMat.emissive.setHex(I.a);
+    visorMat.color.setHex(I.visor);
+    aroMat.color.setHex(I.a);
+    const c = badgeCx;
+    c.clearRect(0, 0, 256, 128);
+    c.fillStyle = '#10141c';
+    c.beginPath();
+    if (c.roundRect) c.roundRect(4, 4, 248, 120, 14); else c.rect(4, 4, 248, 120);
+    c.fill();
+    c.save();
+    c.beginPath();
+    if (c.roundRect) c.roundRect(4, 4, 248, 120, 14); else c.rect(4, 4, 248, 120);
+    c.clip();
+    c.fillStyle = '#' + I.a.toString(16).padStart(6, '0');
+    c.beginPath(); c.moveTo(28, 124); c.lineTo(118, 4); c.lineTo(168, 4); c.lineTo(78, 124); c.closePath(); c.fill();
+    c.fillStyle = '#' + I.b.toString(16).padStart(6, '0');
+    c.beginPath(); c.moveTo(96, 124); c.lineTo(186, 4); c.lineTo(236, 4); c.lineTo(146, 124); c.closePath(); c.fill();
+    c.restore();
+    badgeTex.needsUpdate = true;
+  };
+  setIdentidad('player');
+
+  return {
+    group, torsoG, cabeza, badge,
+    brazoD: { upper, codo, manguito, aro, fore, mano },
+    brazoI,
+    setIdentidad,
+    identidad: 'player',
+  };
 }
 
 /* =====================================================================
@@ -1383,7 +1709,8 @@ export function createChampDecor(game) {
         p.angX = THREE.MathUtils.clamp(p.angX + p.avX * dt, -0.22, 0.22);
         p.angZ = THREE.MathUtils.clamp(p.angZ + p.avZ * dt, -0.26, 0.26);
         p.panel.rotation.x = p.angX;
-        p.panel.rotation.z = p.angZ + Math.sin(now * 0.9 + p.phase) * 0.006 * p.cfg.sway;
+        p.panel.rotation.z = p.angZ + Math.sin(now * 0.9 + p.phase) * 0.006
+          * (p.cfg.sway != null ? p.cfg.sway : 0.5);   // r149 · F-A2: guard NaN — un pack externo sin sway corrompía rotation.z CADA frame (NaN silencioso, mismo patrón que el panNode de c03); el cero explícito se respeta
 
         if (p.cool > 0) continue;
         // 1) la bola pasa cerca → el cartón se tambalea (la bola NO se toca)

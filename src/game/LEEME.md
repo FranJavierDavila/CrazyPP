@@ -156,6 +156,28 @@ FASES COMPLETADAS (plan P0 acordado con el dueño)
     reales son .png) y llevaba la silueta gris de reserva desde su v1 —
     ahora carga el arte ZETA-7 real. Ningún campeonato conserva ya
     decodeAudioData propio (orbital v16 · valle v4).
+MOD90 (v3.8.0) · LOS TRES MOTORES SON MÓDULOS EXTERNOS
+  · src/game/modules/{physics_engine,audio_engine,net_engine}.js
+    (física ← c04+c05 · audio ← c03 · red ← c09+c09b) son ARTEFACTOS
+    REPRODUCIBLES de scripts/gen_mod90.py y se CARGAN como
+    <script type="module" src="modules/…"> ANTES del monolito
+    (05a_modules.html). El juego YA NO es un único fichero
+    autocontenido: public/modules/ va con game.html SIEMPRE (Pages,
+    sw.js SHELL, ZIPs COMPLETO/ligera/CLOUDFLARE).
+  · El shim 05b_mod_shim.js puentea los 30 símbolos de la unión DEPS
+    al único ámbito compartido y enchufa la config (DIMS/SERVE_TUNE/T/
+    voz viva/PALA_*/window.__PP_VERSION) tras c02 — el MISMO timing
+    relativo que la carga inline.
+  · core/c03|c04|c05|c09|c09b son WRAPPERS solo-Node (marker
+    «WRAPPER MOD90»): reexportan el módulo para los arneses ESM —
+    JAMÁS añadirlos a ORDER.
+  · Desde el aterrizaje, los motores se EDITAN DIRECTO en modules/;
+    gen_mod90.py queda como herramienta de migración histórica.
+  · El cap de física es PASO_TUNE.fisMax = 1/45 y stepPhysics integra
+    en REJILLA FIJA 1/480 con acumulador por bola (ball.__ppAcc) —
+    trayectoria función pura del tiempo integrado (invarianza 72/90/
+    120 exacta; goldens byte a byte).
+
 PRÓXIMA FASE
   · SDK v1.x CERRADO. La migración de arquitectura continúa con el
     roadmap P1: version.json único, tests de física deterministas,

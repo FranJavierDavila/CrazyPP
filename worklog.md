@@ -15362,3 +15362,20 @@ QA DEL MERGE (árbol fusionado, mismo día): node --check 7 ficheros OK ·
 build_game --escribir OK (3,002,446 B · golden 02b72d83071b2c5f…) ·
 qa_dobles_arbitro_r251 19/0 · qa_rendimiento 12/0 (sweep200k 42,9 ms) ·
 probe_saque_r251 PASS (los 3 modos de saque coexisten, 0 pageerrors).
+SELLO Y DESPLIEGUE A PRODUCCIÓN (orden del dueño: «vale despliega la rama
+dobles») · bump_version 3.11.28-DOBLES1 (fase 251, DOBLES 2v2: 2 HUMANOS +
+2 IA · 4 HUMANOS ONLINE; sellos c00+badge+hub+sw.js+VERSION.json; build
+3,002,448 B · golden 38d2310166630374… byte-exacto) · NOTA: deploy_pages
+ensambla desde HEAD comprometido (git archive) — el 1.er intento abortó
+por sello sin commit (correcto y deseable: sin sello comprometido no hay
+deploy) · 4 ZIPs v31128-dobles1 (COMPLETO 270,8 MB · ligera 133,5 MB ·
+CLOUDFLARE 270,8 MB · SOLO-RELAY) verificados sin errores · deploy_pages
+--push --release --backup: sitio 902 ficheros 283,2 MB · smoke prefijo
+/CrazyPP verde (221 peticiones, 0 fallos) · pages → df662cea1 · respaldo
+main→proyecto al día · Release v3.11.28-DOBLES1 con los 4 assets ·
+verify_pages_live intento 1: __PP_VERSION=3.11.28-DOBLES1, 220 OK ·
+smoke_prod_r244 10 OK 0 FALLOS (canvas 921600 px, SW activo, 0 pageerrors,
+captura arranque 1,2 MB) · LA OFICIAL (main) SIGUE EN v3.11.27-SAQUE1, la
+rama dobles-fase251 queda empujada a eef3b0151 PENDIENTE DE VALIDACIÓN EN
+CASCO: Modo A por las tarjetas «JUEGOS POR PAREJAS» + dirección del campo
+derecho del saque diagonal + gate F2 (90 Hz real) para el Modo B.

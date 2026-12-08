@@ -2462,6 +2462,15 @@ export class PingPongGame {
       undefined, undefined, 28);
     y += 134;
     nota(T('mj_priv_hint'), y + 6);
+    // r258 · ENCARGO DEL DUEÑO: la cartela MULTIJUGADOR lleva su VOLVER
+    // GRANDE al pie (vuelve a la cartela principal page:main) — el ATRÁS
+    // pequeño de la concha se omitió en drawMenuConcha. Con invitación
+    // pendiente el pie lo ocupa su tarjeta (que trae sus botones propios
+    // y el gatillo B sigue siendo volver).
+    if (!(soc && soc.hayInvitas())) {
+      btn('page:main', x0, 1252, w0, 84,
+        '◀  ' + T('btn_back'), false, undefined, undefined, 34);
+    }
     c.restore();
     this._menuMap = mm0;
     // r87 · invitación pendiente: tarjeta ámbar bajo las zonas (ids vivos)
@@ -3856,24 +3865,30 @@ export class PingPongGame {
       c.fillText(T('menu_hint'), pC.x + pC.w / 2, 1348);
     }
     // BANDA DE NAVEGACIÓN COMÚN sobre el bloque central: ATRÁS + título
+    // r258 · ENCARGO DEL DUEÑO: en la cartela MULTIJUGADOR el ATRÁS
+    // pequeño de la concha SOBRA (la página pinta su Volver GRANDE al pie)
+    // — se omite y el título ocupa la banda desde el borde.
     const esPrompt = this.menuPage === 'salirask' || this.menuPage === 'hallask';
+    const sinAtras = this.menuPage === 'multi';
     {
       const bx = pC.x + 36, by = 36, bw = 250, bh = 84;
-      const hovered = this.menuHover.includes(rects.length);
-      this._vestCandy(c, bx, by, bw, bh,
-        hovered ? ['#3a76d8', '#1d3f8f'] : ['#22335e', '#131e3c'], 24);
-      this._vestMedallion(c, bx + 50, by + bh / 2, 30, 'atras');
-      c.textAlign = 'left';
-      c.textBaseline = 'middle';
-      c.fillStyle = '#ffffff';
-      c.font = '800 32px system-ui, sans-serif';
-      c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
-      rects.push({ x: bx - 6, y: by - 4, w: bw + 12, h: bh + 8,
-        id: sh.volver });
+      if (!sinAtras) {
+        const hovered = this.menuHover.includes(rects.length);
+        this._vestCandy(c, bx, by, bw, bh,
+          hovered ? ['#3a76d8', '#1d3f8f'] : ['#22335e', '#131e3c'], 24);
+        this._vestMedallion(c, bx + 50, by + bh / 2, 30, 'atras');
+        c.textAlign = 'left';
+        c.fillStyle = '#ffffff';
+        c.font = '800 32px system-ui, sans-serif';
+        c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
+        rects.push({ x: bx - 6, y: by - 4, w: bw + 12, h: bh + 8,
+          id: sh.volver });
+      }
       // TÍTULO con medallón a la derecha del ATRÁS (los PROMPTS pintan el
       // suyo grande y centrado: la concha no lo duplica)
       if (!esPrompt) {
-        const tx = bx + bw + 34;
+        const tx = sinAtras ? bx : bx + bw + 34;
+        c.textBaseline = 'middle';   // r258 · ya no lo hereda del ATRÁS en multi
         this._vestMedallion(c, tx + 48, by + bh / 2, 46, sh.icono);
         let tit = sh.tituloKey ? T(sh.tituloKey) : '';
         // r70 · títulos DINÁMICOS de las páginas nuevas (dato `dinámico`)
@@ -6024,11 +6039,50 @@ export class PingPongGame {
     this.closeTrainingV3();
     if (this.calib) this.exitCalib();   // recoge panel/entrenamiento y restaura
     if (this.champs) this.champs.leaveAll();
+    // r258 · HIGIENE TOTAL DE SALIDA (encargo del dueño: «elementos del
+    // escenario no se matan y persisten en el Hall; nada debe persistir
+    // de una partida de la que hemos salido»): apagar TODOS los poderes
+    // vivos y barrer los restos visuales de la partida antes de entrar
+    // al Hall. Cada pieza con try propio: la higiene jamás tumba la salida.
+    try { this._poderesCortina(); } catch (eCort) { /* */ }
+    try { this._higieneRestos(); } catch (eHig) { /* */ }
     this.resetToss();
     this.aiToss = null;
     this.demoToss = null;
     this.enterHall();
     return true;
+  }
+
+  /** r258 · HIGIENE DE SALIDA (encargo del dueño: «elementos del escenario
+   *  no se matan y persisten en el Hall; nada debe persistir de una partida
+   *  de la que hemos salido»). Barrido de los restos visuales que
+   *  sobrevivían al goHomeHall: marcas de rebote, confeti del fin de
+   *  partido, fanfarria de victoria, pala fantasma del SALVA y chispas
+   *  sueltas. enterHall ya cubre mesa/bola/pala/marcador/árbitro y
+   *  _poderesCortina apaga los poderes — esto es la última pasada. */
+  _higieneRestos() {
+    try {   // marcas de rebote (pool fijo): fuera y muertas
+      for (const m of this.markers || []) {
+        m.visible = false;
+        m.userData.t = 1;
+      }
+    } catch (eMk) { /* */ }
+    try {   // confeti: todas las partículas fuera, el cañón desarmado
+      const cf = this.confetti;
+      if (cf && cf.N && cf.kill) for (let i = 0; i < cf.N; i++) cf.kill(i);
+      if (cf && cf.points) cf.points.visible = false;
+      this.confettiBurst = 0;
+    } catch (eCf) { /* */ }
+    try {   // fanfarria de fin de partido: retirada y con escala sana
+      if (this.fanfareBanner && this.fanfareBanner.group) {
+        this.fanfareBanner.group.visible = false;
+        this.fanfareBanner.group.scale.setScalar(1);
+      }
+      this.fanfareT = 0;
+      this.fanfareWin = false;
+    } catch (eFa) { /* */ }
+    try { this._salvaFin(); } catch (eSa) { /* */ }   // pala fantasma del SALVA
+    try { if (this.chispas && this.chispas.clear) this.chispas.clear(); } catch (eCh) { /* */ }
   }
 
   closeMenu() {

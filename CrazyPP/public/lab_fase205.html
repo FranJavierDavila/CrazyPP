@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- FASE 205 · LABORATORIO DE CAPTURA COMPUESTA: los 5 momentos clave
+     (idle · golpe f19 · revés f16 · defensivo f12 · saque f20 suelta ·
+     saque f37 impacto) en una rejilla 3×2 — el dueño revisa a ojo
+     tirones, cruces y el agarre de la pala (regla 1). -->
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head><body style="margin:0;background:#101820">
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createSkinnedAvatarSystem, AVATAR_PRESETS } from './modules/avatar_ik.js';
+
+const W = 1600, H = 1080, CW = W / 3, CH = H / 2;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+document.body.appendChild(renderer.domElement);
+const esc = new THREE.Scene();
+esc.background = new THREE.Color(0x101820);
+esc.add(new THREE.AmbientLight(0xffffff, 0.9));
+const sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(2, 4, 3); esc.add(sol);
+const piso = new THREE.Mesh(new THREE.PlaneGeometry(8, 8),
+  new THREE.MeshLambertMaterial({ color: 0x1b2a38 }));
+piso.rotation.x = -Math.PI / 2; esc.add(piso);
+
+const glb = await new Promise((res, rej) => new GLTFLoader().load(
+  'assets/avatares/basico.glb', res, undefined, rej));
+glb.scene.traverse((o) => { const n = o.userData && o.userData.name;
+  if (typeof n === 'string' && n.indexOf('mixamorig:') === 0) o.name = n; });
+const sys = createSkinnedAvatarSystem(THREE);
+const atado = sys.bindGlbAvatar(glb.scene, AVATAR_PRESETS.basico);
+esc.add(atado.root);
+
+const IDS = ['idle', 'golpe', 'reves', 'defensivo', 'saque'];
+const URLS = { idle: 'basico_idle', golpe: 'basico_golpe_derechas',
+  reves: 'basico_bloqueo_reves', defensivo: 'basico_bloqueo_derecha_defensivo',
+  saque: 'basico_saque_derecha_bajo' };
+for (const id of IDS) {
+  const g = await new Promise((res, rej) => new GLTFLoader().load(
+    'assets/avatares/mocap/' + URLS[id] + '.glb', res, undefined, rej));
+  atado.mocapAdjuntar(id, g);
+}
+
+/* momentos clave: [accion, tiempo] */
+const MOMENTOS = [
+  ['idle', 1.0, 'idle (guardia)'],
+  ['golpe', 19 / 30, 'golpe_derechas f19 (impacto)'],
+  ['reves', 16 / 30, 'bloqueo_reves f16 (impacto)'],
+  ['defensivo', 12 / 30, 'defensivo f12 (impacto)'],
+  ['saque', 20 / 30, 'saque f20 (suelta)'],
+  ['saque', 37 / 30, 'saque f37 (impacto)'],
+];
+
+const cam = new THREE.PerspectiveCamera(34, CW / CH, 0.1, 20);
+const ctx = { tableCenterZ: -1.6, tableHalfLength: 1.37, tableHalfWidth: 0.7625,
+  tableTopY: 0.76, sideSign: -1, targetHandWorld: new THREE.Vector3(-0.3, 1.02, -2.75),
+  targetHandQuat: new THREE.Quaternion(), ballPosWorld: new THREE.Vector3(0, 1.25, -2.9),
+  strokePhase: 'swing', strokeType: 'drive', isBackhand: false, tossLift: 0 };
+atado.update(1 / 60, ctx);
+atado.root.position.set(0, 0, 0);   // pose centrada para la rejilla
+
+const etiqueta = (txt, x0, y0) => {
+  const c = document.createElement('canvas'); c.width = CW; c.height = 46;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(0,0,0,0.65)'; g.fillRect(0, 0, CW, 46);
+  g.fillStyle = '#ffd75e'; g.font = '600 26px sans-serif';
+  g.fillText(txt, 14, 33);
+  renderer.domElement.getContext('webgl2'); // (la etiqueta va por overlay CSS)
+  const d = document.createElement('div');
+  d.style.cssText = `position:fixed;left:${x0 + 10}px;top:${y0 + H + 40}px;color:#ffd75e;font:600 22px sans-serif`;
+  d.textContent = txt; document.body.appendChild(d);
+};
+
+let li = 0;
+const dormir=(ms)=>new Promise((r)=>setTimeout(r,ms));
+for (const [id, tS, nombre] of MOMENTOS) {
+  const col = li % 3, fila = Math.floor(li / 3);
+  const x0 = col * CW, y0 = fila * CH;
+  atado.mocapAIdle(); await dormir(250);
+  if (id === 'idle') { await dormir(100); }
+  else {
+    atado.mocapGolpear(id, 0.5, false);          // timeScale según ETA 0.5 s
+    await dormir(Math.max(0, Math.round(tS * 1000 * (0.6333 / 0.5))));
+  }
+  const est = atado.mocapEstado();
+  cam.position.set(1.6, 1.5, -4.4); cam.lookAt(0, 1.05, -0.2);
+  renderer.setViewport(x0, H - y0 - CH, CW, CH);
+  renderer.setScissor(x0, H - y0 - CH, CW, CH);
+  renderer.setScissorTest(true);
+  renderer.render(esc, cam);
+  const d = document.createElement('div');
+  d.style.cssText = 'position:fixed;left:' + (x0 + 12) + 'px;top:' + (y0 + 12) +
+    'px;color:#ffd75e;font:600 24px sans-serif;background:rgba(0,0,0,.6);padding:4px 10px';
+  d.textContent = nombre + ' · t=' + est.t.toFixed(3) + ' s';
+  document.body.appendChild(d);
+  li++;
+}
+window.__listo = true;
+</script></body></html>

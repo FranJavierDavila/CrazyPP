@@ -126,7 +126,20 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const CORE = (f) => fileURLToPath(new URL(`../src/game/core/${f}`, import.meta.url));
 const MODS = (f) => fileURLToPath(new URL(`../src/game/modules/${f}`, import.meta.url));
-const GLB = fileURLToPath(new URL('../public/assets/avatares/basico.glb', import.meta.url));
+/* FASE 205 · resolución robusta de public/: en clones donde el symlink
+ * top-level no resuelve (layout reciclado), cae al espejo del sitio. */
+const PUB = (() => {
+  const cands = ['../public', '../CrazyPP/public'];
+  for (const c of cands) {
+    try {
+      readFileSync(fileURLToPath(new URL(c + '/assets/avatares/basico.glb', import.meta.url)));
+      return fileURLToPath(new URL(c, import.meta.url));
+    } catch (ePub) { /* siguiente candidato */ }
+  }
+  return fileURLToPath(new URL('../public', import.meta.url));
+})();
+const PUB_F = (rel) => PUB + '/' + rel;
+const GLB = PUB_F('assets/avatares/basico.glb');
 
 let ok = 0, fails = 0;
 const chk = (c, l) => {
@@ -272,7 +285,7 @@ let atado, sysBind, gltfEscena, aiPaddleReal;
     bladeOffX: 0, bladeOffY: 0.1165, bladeOffZ: 0,
     gripOffX: 0, gripOffY: -0.1303, gripOffZ: 0,
   };
-  const bufPala = readFileSync(fileURLToPath(new URL('../public/assets/pala/pala.glb', import.meta.url)));
+  const bufPala = readFileSync(PUB_F('assets/pala/pala.glb'));
   chk(bufPala.slice(0, 4).toString('ascii') === 'glTF' &&
       bufPala.readUInt32LE(4) === 2 && bufPala.byteLength > 200000,
     `GLB REAL de la pala en disco: ${bufPala.byteLength.toLocaleString('es')} B (montaje por geometría medida)`);
@@ -1702,7 +1715,7 @@ console.log('\n— 6 · estructura: puente perezoso, empaquetado y sello');
   const a05b = readFileSync(fileURLToPath(new URL('../src/game/05b_mod_shim.js', import.meta.url)), 'utf8');
   const bg = readFileSync(fileURLToPath(new URL('../scripts/build_game.py', import.meta.url)), 'utf8');
   const bz = readFileSync(fileURLToPath(new URL('../scripts/build_zip.py', import.meta.url)), 'utf8');
-  const swj = readFileSync(fileURLToPath(new URL('../public/sw.js', import.meta.url)), 'utf8');
+  const swj = readFileSync(PUB_F('sw.js'), 'utf8');
 
   chk((c12.match(/globalThis\.PP_AVIK/g) || []).length >= 3,
     `c12 consume el módulo SOLO por globalThis.PP_AVIK (${(c12.match(/globalThis\.PP_AVIK/g) || []).length} menciones)`);

@@ -23745,6 +23745,13 @@ class PingPongGame {
           this.aiToss = { timer: AI_TOSS_T };
           this.ball.vel.set(0, DIMS.serveAssistVy, 0.05);
           this.audio.serve();
+          // FASE 205 · el clip del saque re-ancla f37 al vuelo físico real
+          // (AI_TOSS_T + 0.22 del strike) — la física c04 JAMÁS se toca
+          if (this._avatGlb && this._avatGlb.atado &&
+              this._avatGlb.atado.mocapRetargetVuelo) {
+            try { this._avatGlb.atado.mocapRetargetVuelo(AI_TOSS_T + 0.22); }
+            catch (eMcR) { /* sin clips: flujo fase 204 intacto */ }
+          }
         }
       } else {
         this.preVy = this.ball.vel.y;
@@ -25482,6 +25489,10 @@ class PingPongGame {
                 ctrl.root.visible = false;
                 if (this.rig) this.rig.add(ctrl.root);
                 ctrl.listo = true;
+                // FASE 205 · BLOQUE 1 · los 5 clips mocap (30 FPS) — carga
+                // perezosa NO bloqueante: el juego nunca espera y un fallo
+                // HTTP/parse sólo retira ESE clip (fallback del módulo).
+                this._avMocapCargar(ctrl);
               } catch (eB) { ctrl.listo = false; }
             }, () => { ctrl.listo = false; });
           })
@@ -25489,6 +25500,37 @@ class PingPongGame {
       } catch (eF) { ctrl.listo = false; }
       return ctrl;
     } catch (e) { return null; }
+  }
+
+  /* FASE 205 · BLOQUE 1 · carga perezosa de los 5 clips mocap del dueño
+   * (assets/avatares/mocap/*.glb · 30 FPS). Cada clip entra cuando llega
+   * y un fallo sólo retira ESE clip: el fallback del módulo toma el
+   * disponible más cercano → idle (el bucle jamás se rompe). */
+  _avMocapCargar(ctrl) {
+    const LISTA = [
+      ['idle', 'assets/avatares/mocap/basico_idle.glb'],
+      ['golpe', 'assets/avatares/mocap/basico_golpe_derechas.glb'],
+      ['reves', 'assets/avatares/mocap/basico_bloqueo_reves.glb'],
+      ['defensivo', 'assets/avatares/mocap/basico_bloqueo_derecha_defensivo.glb'],
+      ['saque', 'assets/avatares/mocap/basico_saque_derecha_bajo.glb'],
+    ];
+    for (const par of LISTA) {
+      try {
+        fetch(par[1])
+          .then((r) => (r.ok ? r.arrayBuffer()
+            : Promise.reject(new Error('HTTP ' + r.status))))
+          .then((buf) => {
+            new GLTFLoader().parse(buf, '', (gltf) => {
+              try {
+                if (ctrl.atado && ctrl.atado.mocapAdjuntar) {
+                  ctrl.atado.mocapAdjuntar(par[0], gltf);
+                }
+              } catch (eMcA) { /* fallback del módulo */ }
+            }, () => { /* clip ausente: fallback */ });
+          })
+          .catch(() => { /* clip ausente: fallback */ });
+      } catch (eMcF) { /* fetch ausente (arneses Node): fallback */ }
+    }
   }
 
   /* ===================================================================
@@ -25876,6 +25918,36 @@ class PingPongGame {
         cx.strokePhase = 'idle';
         cx.strokeType = 'drive';
         cx.shotSpeedMs = 5;
+      }
+      // FASE 205 · BLOQUE 2 · disparo de clips mocap por jugada: transición
+      // detectada por comparación (cero allocations), ETA de impacto con
+      // aritmética pura — el módulo clampea el timeScale y decide fallback
+      if (avGlb.atado && avGlb.atado.mocapGolpear) {
+        const faseMc = cx.strokePhase;
+        if (faseMc === 'prepare' && this._mcFasePrev !== 'prepare') {
+          const vLm = this.ball ? this.ball.vel.length() : 5;
+          const vz = this.ball ? this.ball.vel.z : 0;
+          const eta = (vz < -0.1 && this.ai) ?
+            THREE.MathUtils.clamp(
+              (this.ai.pos.z - this.ball.pos.z) / vz, 0.08, 1.5) : 0.35;
+          avGlb.atado.mocapGolpear(
+            cx.isBackhand ? 'reves'
+              : (cx.strokeType === 'push' ? 'defensivo' : 'golpe'),
+            eta, vLm > 6.5);
+        }
+        this._mcFasePrev = faseMc;
+        // saque del rival: el clip arranca en el hold (f20 ≈ lanzamiento)
+        if (cx.serveStage === 'hold') {
+          if (!this._mcSaqueDisp) {
+            const restH = Math.max(this.aiServeTimer || 0, 0.08);
+            if (restH <= 0.95) {
+              avGlb.atado.mocapSaque(restH);
+              this._mcSaqueDisp = true;
+            }
+          }
+        } else if (cx.serveStage !== 'toss' && cx.serveStage !== 'strike') {
+          this._mcSaqueDisp = false;   // punto nuevo: el saque puede re-disparar
+        }
       }
       // AVT2 · el módulo ASIENTA la cadera en su base en el 1.er tick
       // (hipInit interno tras la revisión del dueño): margen ≥ 0,25 m tras

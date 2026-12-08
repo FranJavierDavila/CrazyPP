@@ -1857,7 +1857,7 @@ export function createSkinnedAvatarSystem(THREE) {
       _vPalmIzqDesW.normalize();
       if (_vPalmIzqW.dot(_vPalmIzqDesW) < 0.999) {
         _qPalmIzqDelta.setFromUnitVectors(_vPalmIzqW, _vPalmIzqDesW);
-        _qIzqTmp.set(0, 0, 0, 1).slerp(_qPalmIzqDelta, servPalmaSm);
+        _qIzqTmp.set(0, 0, 0, 1).slerp(_qPalmIzqDelta, servPalmaSm * _mcLibreK);
         applyWorldDeltaFromRest(bHand, restQuats[bHand.name], _qIzqTmp);
       }
     }
@@ -2506,6 +2506,7 @@ export function createSkinnedAvatarSystem(THREE) {
      */
     function update(dt, ctx) {
       const cDt = Math.min(Math.max(dt || 0.016, 0.001), 0.05);
+      actualizarMocap(cDt, ctx);   // FASE 205 · capa base mocap (si hay mixer)
       breathPhase += cDt * 2.1;
       /* ORDEN 3 · micro-vida: respiración del tronco (FASE 204 · 0.25 Hz
        * con 1.5° en Spine2) y balanceo lateral de peso (0.45 Hz), fases
@@ -2711,11 +2712,12 @@ export function createSkinnedAvatarSystem(THREE) {
        * prepare/swing (damp λ6) — el jugador vivo nunca está quieto. */
       swayAtten = THREE.MathUtils.damp(swayAtten,
         (faseDip === 'idle') ? 1 : 0, 6, cDt);
-      const swayX = Math.sin(swayPhase) * 0.012 * swayAtten;
+      const swayX = Math.sin(swayPhase) * 0.012 * swayAtten * _mcVidaK;
 
       root.position.set(smoothHipX + swayX, smoothDipY, smoothHipZ);
       root.updateMatrixWorld(true);
       root.getWorldQuaternion(_qRootW);
+      _mcCorrigeImpacto(cDt, ctx);   // FASE 205 · BLOQUE 2.3 (tras footwork)
       _qRootInvW.copy(_qRootW).invert();
 
       /* ORDEN 2.3 · el clon de la pala montado en el socket sigue la
@@ -3041,7 +3043,7 @@ export function createSkinnedAvatarSystem(THREE) {
       // Spine2, atenuada al entrar en acción (el pecho no "respira" en un
       // smash; vive en espera y entre puntos)
       const breathSpine = Math.sin(breathSpinePhase) * 0.026 *
-        (0.35 + 0.65 * swayAtten);
+        (0.35 + 0.65 * swayAtten) * _mcVidaK;
       const aplicarColumna = (bone, frac, breathFrac) => {
         if (!bone || !restQuats[bone.name]) return;
         _eulerTmp.set(pitchRad * frac + breathSpine * (breathFrac || 0),
@@ -3050,9 +3052,9 @@ export function createSkinnedAvatarSystem(THREE) {
         _qDeltaW.copy(_qRootW).multiply(_qDeltaRootW).multiply(_qRootInvW);
         applyWorldDeltaFromRest(bone, restQuats[bone.name], _qDeltaW);
       };
-      if (spine) aplicarColumna(spine, 0.30, 0);
-      if (spine1) aplicarColumna(spine1, 0.35, 0);
-      if (spine2) aplicarColumna(spine2, 0.35, 1);
+      if (spine) aplicarColumna(spine, 0.30 * _mcTorsoK, 0);
+      if (spine1) aplicarColumna(spine1, 0.35 * _mcTorsoK, 0);
+      if (spine2) aplicarColumna(spine2, 0.35 * _mcTorsoK, 1);
 
       root.updateMatrixWorld(true);
 
@@ -4284,11 +4286,11 @@ export function createSkinnedAvatarSystem(THREE) {
 
           // reparto 75 % Head · 25 % Neck (el total queda en el clamp)
           if (restQuats[head.name]) {
-            _qScaleW.set(0, 0, 0, 1).slerp(smoothHeadDelta, 0.75);
+            _qScaleW.set(0, 0, 0, 1).slerp(smoothHeadDelta, 0.75 * _mcCabezaK);
             applyWorldDeltaFromRest(head, restQuats[head.name], _qScaleW);
           }
           if (neck && restQuats[neck.name]) {
-            _qScaleW.set(0, 0, 0, 1).slerp(smoothHeadDelta, 0.25);
+            _qScaleW.set(0, 0, 0, 1).slerp(smoothHeadDelta, 0.25 * _mcCabezaK);
             applyWorldDeltaFromRest(neck, restQuats[neck.name], _qScaleW);
           }
         }
@@ -4509,6 +4511,252 @@ export function createSkinnedAvatarSystem(THREE) {
       return ultimaPose;
     }
 
+    /* ===================================================================
+     * FASE 205 · MOCAP/CASCADEUR (30 FPS) — clips reales del dueño sobre
+     * un THREE.AnimationMixer montado en ESTE esqueleto mixamorig.
+     * -----------------------------------------------------------------
+     * · El clip es la CAPA BASE de pose; el IK de arriba es la capa
+     *   correctiva: la muñeca dominante SIEMPRE cae en el agarre real de
+     *   la pala física (pala sagrada, regla 1) y los pesos _mc* apagan
+     *   las capas procedurales que el clip sustituye (respiración, sway,
+     *   columna, mirada, palma del saque) — sin doble animación.
+     * · Regla 1 del dueño: los dedos de la mano DERECHA jamás reciben
+     *   curvas (filtro defensivo en la remapación — los 5 clips reales
+     *   no traen ninguna: la cadena derecha acaba en RightHand).
+     * · CERO allocations por frame: acciones y temporales nacen UNA vez
+     *   en la carga; el frame sólo llama métodos y reusa los _mc*.
+     * · Fallback (BLOQUE 1): clip ausente → el disponible más cercano →
+     *   idle; sin mixer todo sigue EXACTO como antes (fase 204 intacta).
+     * =================================================================== */
+    const MC_FPS = 30;
+    const MC_CLIPS = {
+      idle: { tImpact: -1, tRelease: -1 },                        // 60 f · 2.000 s
+      golpe: { tImpact: 19 / MC_FPS, tRelease: -1 },              // 38 f · f19 impacto
+      reves: { tImpact: 16 / MC_FPS, tRelease: -1 },              // 38 f · f16 impacto
+      defensivo: { tImpact: 12 / MC_FPS, tRelease: -1 },          // 28 f · f12 impacto
+      saque: { tImpact: 37 / MC_FPS, tRelease: 20 / MC_FPS },     // 52 f · f20 suelta · f37 impacto
+    };
+    // cadena de fallback: el disponible más cercano (el dueño, BLOQUE 1)
+    const MC_FALLBACK = {
+      golpe: ['reves', 'defensivo'], reves: ['golpe', 'defensivo'],
+      defensivo: ['golpe', 'reves'], saque: ['golpe', 'reves'],
+    };
+    const MC_TS_MIN = 0.70, MC_TS_MAX = 1.55;  // BLOQUE 2.2 · clamp honesto
+    let _mcMixer = null;                       // un solo AnimationMixer
+    const _mcAcc = { idle: null, golpe: null, reves: null, defensivo: null, saque: null };
+    const _mcInfo = { golpe: null, reves: null, defensivo: null, saque: null };
+    let _mcActivo = null;                      // clip una-vez en curso (null = idle)
+    let _mcSaqueEnMarcha = false;
+    let _mcRestHip = null;                     // rest de la cadera (load-time)
+    let _mcHips = null;
+    // pesos del frame (re-usados; los escribe actualizarMocap):
+    let _mcVidaK = 1, _mcTorsoK = 1, _mcCabezaK = 1, _mcLibreK = 1;
+    let _mcCorrSuavK = 0;                      // micro-corrección amortiguada
+    const _mcCorrTmp = new THREE.Vector3();
+    // estado para el puente (objeto RE-USADO — mocapEstado no asigna)
+    const _mcEstado = { activo: 'idle', t: 0, tImpact: -1, tRelease: -1,
+      saqueEnMarcha: false, listo: false };
+
+    /* remapación de tracks al esqueleto REAL por UUID de hueso (los
+     * nombres mixamorig:* llevan «:» restaurado y PropertyBinding PARTE
+     * el nombre en el «:» — el enlace por uuid es rename-proof) + filtro
+     * regla 1. Load-time. */
+    function _mcRemapClip(clip) {
+      const map = {};
+      for (const k in bones) map[k.replace(/:/g, '').toLowerCase()] = bones[k].uuid;
+      const pistas = [];
+      for (let i = 0; i < clip.tracks.length; i++) {
+        const tr = clip.tracks[i];
+        const parts = tr.name.split('.');
+        const prop = parts.pop();
+        const canon = parts.join('.').replace(/:/g, '').toLowerCase();
+        if (/right.*hand.*(thumb|index|middle|ring|pinky)/.test(canon)) continue;
+        const uuid = map[canon];
+        if (!uuid) continue;                   // hueso que no existe aquí
+        const t2 = tr.clone();
+        t2.name = uuid + '.' + prop;
+        pistas.push(t2);
+      }
+      return new THREE.AnimationClip(clip.name || 'mc', clip.duration, pistas);
+    }
+
+    /* registrar UN clip (el puente parsea cada GLB y llama por id) */
+    function mocapAdjuntar(id, gltf) {
+      const cfg = MC_CLIPS[id];
+      if (!cfg || !gltf || !gltf.animations || !gltf.animations.length) return false;
+      try {
+        if (!_mcMixer) {
+          _mcMixer = new THREE.AnimationMixer(root);
+          _mcHips = bones['mixamorig:Hips'] || null;
+          if (!_mcHips) {
+            for (const k in bones) if (/hips/i.test(k)) { _mcHips = bones[k]; break; }
+          }
+          if (_mcHips) _mcRestHip = _mcHips.position.clone();
+        }
+        const clip = _mcRemapClip(gltf.animations[0]);
+        if (!clip.tracks.length) return false;
+        const acc = _mcMixer.clipAction(clip);
+        if (id === 'idle') {
+          acc.setLoop(THREE.LoopRepeat);       // 60 f · bucle de espera
+        } else {
+          acc.setLoop(THREE.LoopOnce);         // golpes: una vez y clampan
+          acc.clampWhenFinished = true;
+        }
+        acc.enabled = true;
+        acc.setEffectiveWeight(id === 'idle' ? 1 : 0);
+        acc.play();
+        _mcAcc[id] = acc;
+        _mcInfo[id] = { dur: clip.duration,
+          tImpact: cfg.tImpact >= 0 && cfg.tImpact <= clip.duration ? cfg.tImpact : -1,
+          tRelease: cfg.tRelease >= 0 && cfg.tRelease <= clip.duration ? cfg.tRelease : -1 };
+        return true;
+      } catch (eMc) { return false; }
+    }
+
+    /* cross-fade limpio hacia un clip (sin cortes secos, BLOQUE 1) */
+    function _mcLanzar(id, fade) {
+      if (!_mcMixer || !_mcAcc.idle) return false;
+      let id2 = id;
+      if (!_mcAcc[id2]) {                      // fallback: el más cercano
+        const cand = MC_FALLBACK[id2];
+        id2 = (cand && cand.find((c) => _mcAcc[c])) || 'idle';
+      }
+      if (_mcActivo === id2 || (id2 === 'idle' && !_mcActivo)) return true;
+      const cur = _mcActivo ? _mcAcc[_mcActivo] : _mcAcc.idle;
+      const nxt = _mcAcc[id2];
+      if (!nxt) return false;
+      nxt.reset();
+      nxt.setEffectiveWeight(0);
+      nxt.play();
+      if (cur && cur !== nxt) cur.crossFadeTo(nxt, fade, false);
+      _mcActivo = (id2 === 'idle') ? null : id2;
+      return true;
+    }
+
+    /* BLOQUE 2 · golpe del rival: selección + timeScale clampeado */
+    function mocapGolpear(tipo, tTargetImpact, urgencia) {
+      const id = tipo === 'reves' ? 'reves'
+        : (tipo === 'defensivo' ? 'defensivo' : 'golpe');
+      const fade = urgencia ? 0.14 : 0.20;     // urgencia del golpe (BLOQUE 1)
+      if (!_mcLanzar(id, fade)) return false;
+      const inf = _mcInfo[_mcActivo];
+      if (inf && inf.tImpact > 0) {
+        const ts = THREE.MathUtils.clamp(
+          inf.tImpact / Math.max(tTargetImpact || 0, 0.08), MC_TS_MIN, MC_TS_MAX);
+        _mcAcc[_mcActivo].setEffectiveTimeScale(ts);
+      }
+      return true;
+    }
+
+    /* BLOQUE 2 · saque del rival: f20 ≈ suelta física · f37 ≈ impacto */
+    function mocapSaque(holdRestante) {
+      if (!_mcLanzar('saque', 0.16)) return false;
+      const inf = _mcInfo.saque;
+      if (inf && inf.tRelease > 0) {
+        const ts = THREE.MathUtils.clamp(
+          inf.tRelease / Math.max(holdRestante || 0, 0.08), MC_TS_MIN, MC_TS_MAX);
+        _mcAcc.saque.setEffectiveTimeScale(ts);
+      }
+      _mcSaqueEnMarcha = true;
+      return true;
+    }
+
+    /* tras el LANZAMIENTO físico: re-ancla f37 al instante del impacto
+     * (vuelo = AI_TOSS_T + strike); física c04 JAMÁS se toca */
+    function mocapRetargetVuelo(tVuelo) {
+      const inf = _mcInfo.saque;
+      if (!inf || inf.tImpact <= 0 || inf.tRelease <= 0 || !_mcSaqueEnMarcha) return false;
+      const acc = _mcAcc.saque;
+      const ts = THREE.MathUtils.clamp(
+        (inf.tImpact - inf.tRelease) / Math.max(tVuelo || 0, 0.08), MC_TS_MIN, MC_TS_MAX);
+      acc.setEffectiveTimeScale(ts);
+      acc.time = inf.tRelease;                 // el lanzamiento físico es AHORA
+      return true;
+    }
+
+    /* vuelta limpia a idle (entre puntos / fin de jugada) */
+    function mocapAIdle() {
+      _mcSaqueEnMarcha = false;
+      return _mcLanzar('idle', 0.18);
+    }
+
+    /* estado para el puente (objeto re-usado — cero allocations) */
+    function mocapEstado() {
+      const inf = _mcActivo ? _mcInfo[_mcActivo] : null;
+      const acc = _mcActivo ? _mcAcc[_mcActivo] : _mcAcc.idle;
+      _mcEstado.activo = _mcActivo || 'idle';
+      _mcEstado.t = acc ? acc.time : 0;
+      _mcEstado.tImpact = inf ? inf.tImpact : -1;
+      _mcEstado.tRelease = inf ? inf.tRelease : -1;
+      _mcEstado.saqueEnMarcha = _mcSaqueEnMarcha;
+      _mcEstado.listo = Boolean(_mcMixer);
+      return _mcEstado;
+    }
+
+    /* tick por frame: mixer → pesos → clamp de cadera. CERO allocations. */
+    function actualizarMocap(cDt, ctx) {
+      if (!_mcMixer) { _mcVidaK = _mcTorsoK = _mcCabezaK = _mcLibreK = 1; return; }
+      _mcMixer.update(cDt);
+      const wIdle = _mcAcc.idle ? _mcAcc.idle.getEffectiveWeight() : 0;
+      let wGolpe = 0;
+      for (const id in _mcInfo) wGolpe += _mcAcc[id] ? _mcAcc[id].getEffectiveWeight() : 0;
+      const strokeK = Math.min(1, wGolpe);
+      _mcVidaK = Math.max(0, 1 - wIdle - strokeK);    // sin doble micro-vida
+      _mcTorsoK = Math.max(0, 1 - strokeK);
+      _mcCabezaK = 1 - 0.65 * strokeK;                // la mirada sigue viva
+      _mcLibreK = _mcActivo === 'saque' ? 0 : Math.max(0, 1 - strokeK);
+      // fin de un clip una-vez → cross-fade limpio de vuelta a idle
+      if (_mcActivo && !_mcAcc[_mcActivo].isRunning()) {
+        _mcSaqueEnMarcha = false;
+        _mcLanzar('idle', 0.18);
+      } else if (_mcSaqueEnMarcha && ctx && ctx.serveStage === 'none') {
+        _mcSaqueEnMarcha = false;                     // punto muerto a mitad
+        _mcLanzar('idle', 0.18);
+      }
+      // TRASLACIÓN de cadera CONGELADA al rest: el viaje del cuerpo lo
+      // manda el footwork IK (margen duro ≥ 0,22 tras el borde jamás
+      // negociable) — el mocap aporta la ROTACIÓN de cadera y todo el
+      // lenguaje corporal, jamás un paso que coma el margen de mesa.
+      if (_mcHips && _mcRestHip) _mcHips.position.copy(_mcRestHip);
+    }
+
+    /* BLOQUE 2.3 · micro-corrección acotada cerca del impacto: mueve el
+     * ROOT (jamás la pala — sagrada) ≤ 6 cm con gaussiana que desvanece
+     * fuera de la ventana; se llama tras el footwork (root ya asentado). */
+    function _mcCorrigeImpacto(cDt, ctx) {
+      if (!_mcActivo || _mcActivo === 'saque' || !_mcMixer ||
+          !ctx || !ctx.ballPosWorld) { _mcCorrSuavK = 0; return; }
+      const inf = _mcInfo[_mcActivo];
+      const acc = _mcAcc[_mcActivo];
+      if (!inf || inf.tImpact <= 0 || !acc) { _mcCorrSuavK = 0; return; }
+      const d = acc.time - inf.tImpact;
+      if (d < -0.18 || d > 0.10) {
+        _mcCorrSuavK *= Math.exp(-8 * cDt);           // desvanecer suave
+        if (_mcCorrSuavK < 0.01) _mcCorrSuavK = 0;
+        return;
+      }
+      _mcCorrSuavK = Math.exp(-(d * d) / (2 * 0.0081));
+      _mcCorrTmp.subVectors(ctx.ballPosWorld, root.position);
+      _mcCorrTmp.y *= 0.3;                            // el vertical lo pone el IK
+      const len = _mcCorrTmp.length();
+      const maxLen = 0.06 * _mcCorrSuavK;
+      if (len > maxLen) _mcCorrTmp.multiplyScalar(maxLen / len);
+      // el margen de mesa es JAMÁS negociable (ORDEN 4 · piso 0,22): la
+      // corrección se proyecta al semiplano que no lo reduzca
+      const sideMc = (ctx.sideSign >= 0) ? 1 : -1;
+      const bordeMc = (ctx.tableCenterZ ?? 0) - sideMc * (ctx.tableHalfLength ?? 1.37);
+      const margenPre = sideMc < 0 ? (bordeMc - root.position.z)
+        : (root.position.z - bordeMc);
+      root.position.add(_mcCorrTmp);
+      const margenPost = sideMc < 0 ? (bordeMc - root.position.z)
+        : (root.position.z - bordeMc);
+      if (margenPost < Math.min(margenPre, 0.219)) {
+        root.position.z = sideMc < 0 ? bordeMc - Math.min(margenPre, 0.219)
+          : bordeMc + Math.min(margenPre, 0.219);    // recorta la componente z
+      }
+      root.updateMatrixWorld(true);                   // el IK lee matrices vivas
+    }
+
     return {
       root,
       bones,
@@ -4533,6 +4781,13 @@ export function createSkinnedAvatarSystem(THREE) {
       getChains,
       getDebugState,
       getUltimaPose,
+      // FASE 205 · clips mocap del dueño (BLOQUE 1/2)
+      mocapAdjuntar,
+      mocapGolpear,
+      mocapSaque,
+      mocapRetargetVuelo,
+      mocapAIdle,
+      mocapEstado,
     };
   }
 

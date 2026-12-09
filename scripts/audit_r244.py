@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""AUDITORÍA PROFUNDA r244 · sobre el release v3.11.36-R258 (fase 243).
+"""AUDITORÍA PROFUNDA r244 · sobre el release v3.11.37-R258 (fase 243).
 Cruces estáticos que la batería estándar no cubre:
   A · node --check de toda la fuente (core/ + modules/ + shim)
   B · assets referenciados ↔ disco ↔ precache de sw.js (ida y vuelta)

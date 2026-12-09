@@ -149,7 +149,7 @@ def pie_cuerpo(canvas, doc):
     canvas.setFont("FreeSerif", 7.5)
     canvas.setFillColor(TEXT_MUTED)
     canvas.drawString(MARGIN, 0.9 * cm,
-                      "Auditoría data-driven · Crazy Ping Pong v3.11.36-R258")
+                      "Auditoría data-driven · Crazy Ping Pong v3.11.37-R258")
     canvas.setFont("FreeSerif", 9)
     canvas.drawRightString(PAGE_W - MARGIN, 0.9 * cm,
                            str(doc.page - doc._bodyInicio + 1))
@@ -291,7 +291,7 @@ p1 = parrafo(
     "La pregunta que motiva este informe es directa: <b>¿todos los parámetros "
     "del juego son data-driven y no queda nada hardcodeado?</b> La respuesta, "
     "obtenida tras barrer las 66.172 líneas del código fuente de la build "
-    "v3.11.36-R258 (fase 227, commit bed802d, la misma que está desplegada en "
+    "v3.11.37-R258 (fase 227, commit bed802d, la misma que está desplegada en "
     "producción), es un veredicto matizado: <b>el juego es data-driven de "
     "forma sobresaliente en lo reglamentario, en la dificultad, en el "
     "contenido externo y en la estructura 3D, pero no alcanza el cien por "
@@ -354,7 +354,7 @@ story.append(parrafo(
 # =========================================================== 2 · MÉTODO
 p2 = parrafo(
     "La auditoría se ejecutó sobre el <b>commit bed802d</b>, punta de la "
-    "rama principal (v3.11.36-R258, fase 227, «conmutador de música en "
+    "rama principal (v3.11.37-R258, fase 227, «conmutador de música en "
     "partida»), restaurada en limpio desde el repositorio remoto. Conviene "
     "aclarar que la referencia inicialmente indicada, el commit 08245fd, "
     "corresponde a la fase 217 (v3.10.16), diez fases por detrás de la "

@@ -10397,6 +10397,10 @@ export class PingPongGame {
     this.aiToss = null;
     this.demoToss = null;
     this.enterHall();
+    // r258c · segundo barrido de orfos DESPUÉS de enterHall: la re-apertura
+    // del menú puede re-encender el panel huérfano del prompt tras el
+    // primer pase (verificado por censo — los ffd257 volvían a verse).
+    try { this._higieneOrafos(); } catch (eOrf2) { /* */ }
     if (abortada) {
       this.rules.message = T('msg_abortada');
       try { this.audio.announce(T('msg_abortada'), true); } catch (eABr) { /* */ }
@@ -10434,6 +10438,31 @@ export class PingPongGame {
     } catch (eFa) { /* */ }
     try { this._salvaFin(); } catch (eSa) { /* */ }   // pala fantasma del SALVA
     try { if (this.chispas && this.chispas.clear) this.chispas.clear(); } catch (eCh) { /* */ }
+    try { this._higieneOrafos(); } catch (eOrf) { /* */ }
+  }
+
+  /** r258c · ORFOS DE UI: Groups SIN nombre y SIN referencia en el juego
+   *  que la partida encendió y la salida deja visibles (el panel del
+   *  PROMPT v2.28 «el gran panel DELANTE de la cabeza» — censo r258c6:
+   *  mallas ffd257 vivas en el Hall tras salir). Firma estrecha: hijo
+   *  DIRECTO de la escena, Group sin nombre, ≤4 hijos y todos Mesh con
+   *  material dorado ffd257; el mapa de identidad verificó que NINGUNA
+   *  propiedad del juego lo porta, así que apagarlo devuelve el Hall a su
+   *  estado pre-partida y su dueño lo re-enciende cuando lo necesite.
+   *  Se llama dos veces: dentro de _higieneRestos (antes de enterHall) y
+   *  desde goHomeHall DESPUÉS de enterHall — la re-apertura del menú puede
+   *  re-encenderlo después del primer barrido. Idempotente: un grupo ya
+   *  barrido se marca y no se re-toca. */
+  _higieneOrafos() {
+    for (const h of this.scene.children) {
+      if (h.type !== 'Group' || h.name) continue;
+      const hs = h.children;
+      if (!hs.length || hs.length > 4) continue;
+      const oro = hs.every((x) => x.isMesh && x.material &&
+        x.material.color && x.material.color.getHexString() === 'ffd257');
+      if (oro) h.visible = false;   // la marca queda a título de diagnóstico
+      h.userData.ppHigieneOrafo = true;
+    }
   }
 
   closeMenu() {

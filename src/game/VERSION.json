@@ -1,10 +1,10 @@
 {
-  "version": "3.11.36-R258",
+  "version": "3.11.37-R258",
   "fase": 258,
-  "faseNombre": "R258c · UN SOLO VOLVER por cartela: retirado el volver pequeño de ELEGIR MODALIDAD (mjcrearsel 214×74) — el banner de concha hereda su papel",
+  "faseNombre": "R258d · Higiene de salida extendida: barrido de orfos de UI (panel del prompt) en goHomeHall, dos pases",
   "sdk": "1.6.0",
-  "fecha": "2026-12-08",
-  "hub": "v31136-r258",
+  "fecha": "2026-12-09",
+  "hub": "v31137-r258",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 3030530,
-  "golden": "2a1c93030f422aa4fafc0b525ab8e611be2f18476d20e0ee8a71b6fc558497c5"
+  "tamano": 3032191,
+  "golden": "31d8a3ae415568631f7ffd751be240e1b7993b85d9f646df58f6a9b44ee84be4"
 }

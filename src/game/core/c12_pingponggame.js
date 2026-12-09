@@ -17849,7 +17849,10 @@ export class PingPongGame {
     if (this.ballMesh) this.ballMesh.visible = true;
     if (this.net.online && this.net.v2 === 'ok') this.net.netLocalToss();
     this.rules.message = T('hint_hit');
-    this.audio.serve();
+    // r117 · el sonido del saque JAMÁS rompe el final del toss (estaba sin
+    // guard: una excepción del audio (banco/ctx en tormenta) dejaba el
+    // haptic sin disparar y el dispatch del caller con el frame roto)
+    try { this.audio.serve(); } catch (eSrv) { /* el sonido nunca rompe */ }
     this.haptic(i, 0.45);
   }
 
@@ -27943,7 +27946,23 @@ export class PingPongGame {
     // sin física, sin eventos, sin sonido) y c13 la coloca donde convenga
     // (sobre la mesa, en la palma del mando demo…). c13 pone
     // G.tutBolaViva = true SOLO con bola en juego (saque, rally, demos).
-    if (this.tutV1 && !this.tutBolaViva && !holdLock) {
+    // r117 · LA DORMIDA JAMÁS CAZA UNA BOLA CON VELOCIDAD — el informe del
+    // dueño tras VOZ2: «en el tutorial, al sacar, la bola se queda congelada
+    // en el aire». El bloque dormía CUALQUIER bola con tutBolaViva=false —
+    // y si el flag se apaga mientras la bola VUELA (transición de fase del
+    // guion, un instante XR que se tambalea en el mismo frame de un saque,
+    // la tormenta de re-decodificación del banco de 58 MB que _wire repite
+    // en CADA entrada a VR y en cada restauración de contexto GL), la bola
+    // quedaba CLAVADA donde estuviera: suspendida en el aire, para siempre.
+    // La regla honesta: la dormida sólo toma bolas PRÁCTICAMENTE QUIETAS
+    // (|v| < 0,2 m/s — las poses cinemáticas, siempre a vel 0) — una bola
+    // lanzada TERMINA su vuelo (cae, bota, la recoge el guardián de siempre)
+    // y jamás cuelga. Las rutas diseñadas re-colocan la bola el MISMO frame
+    // en que apagan el flag (posaBolaDemo/posaBolaMesa/resetToss), así que
+    // nada cambia para ellas; y el goteo r66 (micro-botes de la bola quieta
+    // en la mesa) sigue muerto: esa bola está a vel ~0.
+    if (this.tutV1 && !this.tutBolaViva && !holdLock &&
+        this.ball.vel.lengthSq() < 0.04) {
       holdLock = true;
       this.ball.vel.set(0, 0, 0);
       this.ball.spin.set(0, 0, 0);

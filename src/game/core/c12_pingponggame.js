@@ -47,16 +47,57 @@ export class PingPongGame {
     this.glLosts = 0;
     canvas.addEventListener('webglcontextlost', (eGL) => {
       this.glLosts++;
+      const tGLp = performance.now();
+      // r118 · REC1 · VENTANA CIEGA: mientras el contexto está perdido el
+      // render es un no-op y la lógica seguiría corriendo a ciegas (física,
+      // árbitro, academia, red desincronizando el mundo). Se marca la ceguera
+      // (el animate la pausa) y se suspende el audio para que nada ruga.
+      this._glCiega = true;
+      this._glPerdidas = this._glPerdidas || [];
+      this._glPerdidas.push(tGLp);
+      try { if (this.audio && this.audio.ctx &&
+              this.audio.ctx.state === 'running') this.audio.ctx.suspend(); }
+      catch (eGLs) { /* */ }
       try { console.warn('[GL] contexto perdido #' + this.glLosts +
-        ' — three.js re-subirá el estado al restaurar'); } catch (eGLc) { /* */ }
+        ' — pausa ciega; three.js re-subirá el estado al restaurar'); } catch (eGLc) { /* */ }
       try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_lost', { n: this.glLosts }); }
       catch (eGLt) { /* la telemetría nunca rompe */ }
+      // r118 · REC1 · RÁFAGA (el retrato del dueño: «congelado a ráfagas»):
+      // 3+ pérdidas en 60 s = ciclo de presión GPU. Alivio GPU inmediato
+      // (foveación del governor a 0.9 — menos píxeles periféricos, la palanca
+      // más barata) + mensaje HONESTO de recarga en el mundo (visible en las
+      // ventanas restauradas). En XR la pérdida EXPULSA la sesión y el canvas
+      // conserva el último frame — exactamente «la imagen bloqueada».
+      const en60 = this._glPerdidas.filter((tGLf) => tGLp - tGLf < 60000).length;
+      if (en60 >= 3) {
+        try { if (this.perf) this.perf.fovea = 0.9; } catch (eGLf1) { /* */ }
+        try { this.renderer.xr.setFoveation(0.9); } catch (eGLf2) { /* */ }
+        try { this.rules.message = T('gl_recarga'); } catch (eGLm) { /* */ }
+        try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_rafaga', { n: en60 }); }
+        catch (eGLr) { /* */ }
+      }
     });
     canvas.addEventListener('webglcontextrestored', () => {
-      try { console.warn('[GL] contexto restaurado — estado re-subido'); }
-      catch (eGLc2) { /* */ }
-      try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_restored', { n: this.glLosts }); }
-      catch (eGLt2) { /* */ }
+      const msGL = (this._glPerdidas && this._glPerdidas.length)
+        ? Math.round(performance.now() - this._glPerdidas[this._glPerdidas.length - 1]) : 0;
+      this._glCiega = false;
+      try { if (this.audio && this.audio.ctx) this.audio.ctx.resume(); }
+      catch (eGLs2) { /* */ }
+      try { console.warn('[GL] contexto restaurado en ' + msGL +
+        ' ms — estado re-subido'); } catch (eGLc2) { /* */ }
+      try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_restored',
+        { n: this.glLosts, ms: msGL }); } catch (eGLt2) { /* */ }
+    });
+    // r118 · REC1 · EL FIN DE SESIÓN TRAS PÉRDIDA: si el contexto expulsa la
+    // sesión XR (el mecanismo probable del «imagen bloqueada»: el casco sale
+    // y el canvas conserva el último frame pintado), queda ANOTADO — el
+    // telemetría lo confirmará con los datos del dueño.
+    this.renderer.xr.addEventListener('sessionend', () => {
+      const tUE = performance.now();
+      const tras = !!(this._glPerdidas && this._glPerdidas.some(
+        (tGLx) => tUE - tGLx < 5000));
+      try { if (window.__PP_TELE) window.__PP_TELE.ev('xr_end_tras_gl_lost',
+        { n: this.glLosts, si: tras }); } catch (eGLt3) { /* */ }
     });
     // v3.6.6 (ronda 10 · AUDITORÍA DE FPS): la telemetría vr_end midió 38
     // fps de media en sesión larga — GPU saturada por nitidez máxima
@@ -27059,6 +27100,15 @@ export class PingPongGame {
     // registra UNA vez por firma y el frame continúa: el casco no se
     // queda en negro por una excepción puntual de un efecto/UI.
     try {
+      // r118 · REC1 · VENTANA CIEGA: el contexto GL está perdido — el render
+      // sería un no-op y la lógica (física, árbitro, academia, red) correría
+      // a ciegas desincronizando el mundo. PAUSA LIMPIA: nada se simula y el
+      // reloj del frame avanza (al restaurar, el dt nace pequeño: sin
+      // teletransportes ni botes fantasma tras el apagón).
+      if (this._glCiega) {
+        this.lastTime = time * 0.001;
+        return;
+      }
     const now = time * 0.001;
     // v3.1.2-CCD1 · dtFrame limitado a 1/30 s (spec A): con un bajón de FPS
     // la física prefiere ir lenta antes que barrer un intervalo enorme con

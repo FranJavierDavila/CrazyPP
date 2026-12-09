@@ -34,6 +34,30 @@ export class PingPongGame {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
+    // r115 · ESCUDO DE CONTEXTO GL — el informe del dueño («la imagen se ha
+    // congelado y aparece parpadeando bloqueada, a ráfagas intermitentes»,
+    // en partida tras terminar la academia) es el retrato EXACTO de una
+    // pérdida de contexto WebGL en ciclo: Quest pierde y restaura el contexto
+    // bajo presión GPU (sesión larga de academia VOZ2 + partido; ya hubo
+    // saturación medida en r14), three.js r170 hace preventDefault y re-subir
+    // el estado… pero NADIE lo anotaba: ni telemetría ni pista visible —
+    // cada pérdida era invisible para el diagnóstico. Ahora cada lost/restored
+    // queda contado, avisado y enviado a D1 (gl_lost/gl_restored): la próxima
+    // ráfaga del dueño trae su causa en el telemetría.
+    this.glLosts = 0;
+    canvas.addEventListener('webglcontextlost', (eGL) => {
+      this.glLosts++;
+      try { console.warn('[GL] contexto perdido #' + this.glLosts +
+        ' — three.js re-subirá el estado al restaurar'); } catch (eGLc) { /* */ }
+      try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_lost', { n: this.glLosts }); }
+      catch (eGLt) { /* la telemetría nunca rompe */ }
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      try { console.warn('[GL] contexto restaurado — estado re-subido'); }
+      catch (eGLc2) { /* */ }
+      try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_restored', { n: this.glLosts }); }
+      catch (eGLt2) { /* */ }
+    });
     // v3.6.6 (ronda 10 · AUDITORÍA DE FPS): la telemetría vr_end midió 38
     // fps de media en sesión larga — GPU saturada por nitidez máxima
     // (1.7× = ~2.9× píxeles/ojo + foveation 0 + sombras PCFSoft 2048²).

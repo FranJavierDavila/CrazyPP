@@ -2310,6 +2310,12 @@ export class GameAudio {
         items.push({ buf, off, dur, g, gap: a.gap || 0.042 });
         total += dur + (a.gap || 0.042);
       }
+      // r115 · CINTA DE SEGURIDAD: la mezcla es SÍNCRONA, muestra a muestra,
+      // en el hilo principal (por eso un plan desbocado congelaría el frame:
+      // el síntoma «congelado a ráfagas» del dueño hace sospechar de él).
+      // 30 s de audio compuesto son ~20× la locución legítima más larga:
+      // un plan que pida más es un bug aguas arriba y se rechaza entero.
+      if (total > 30) return false;
       const n = Math.ceil((total + 0.12) * sr);
       const out = this.ctx.createBuffer(1, n, sr);
       const dst = out.getChannelData(0);

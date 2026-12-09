@@ -4941,15 +4941,42 @@ if (typeof window !== 'undefined') {
       im.src = TUT_PIZARRA;
     } catch (e) { /* sin pizarra: fondo oscuro de respaldo */ }
   }
+  /* r115 · DESPACHADOR DE GPU DE LA ACADEMIA — hasta hoy el desmontaje
+   * quitaba los objetos de la escena pero NUNCA llamaba dispose(): las
+   * geometrías, materiales y CanvasTextures del panel, los mandos GLB, el
+   * holo-marcador, los aros y la raqueta del rival seguían RESIDIRIENDO en
+   * la GPU durante el partido siguiente (el informe del dueño: imagen
+   * congelada a ráfagas tras la academia — presión GPU que antes no
+   * existía). El juego ya sufrió saturación GPU medida (r14, 38 fps);
+   * esta ronda deja la partida limpia: dispose() libera el buffer de la
+   * GPU y three.js lo re-sube transparentemente si algo se vuelve a
+   * pintar (idempotente y a prueba de todo).                              */
+  function _despachar(o) {
+    if (!o) return;
+    try {
+      o.traverse((h) => {
+        try { if (h.geometry) h.geometry.dispose(); } catch (eG) { /* */ }
+        const ms = Array.isArray(h.material) ? h.material
+          : (h.material ? [h.material] : []);
+        for (const m of ms) {
+          try { if (m.map) m.map.dispose(); } catch (eM) { /* */ }
+          try { if (m.envMap) m.envMap.dispose(); } catch (eE) { /* */ }
+          try { m.dispose(); } catch (eD) { /* */ }
+        }
+      });
+    } catch (eT) { /* nunca rompe la salida */ }
+  }
   function teardownPanel() {
     try { if (grp && G && G.rig) G.rig.remove(grp);
           else if (grp && grp.parent) grp.parent.remove(grp); } catch (e) { /* */ }
+    _despachar(grp);                    // r115 · la GPU del panel sale AHORA
     // r67 · los mandos ANCLADOS salen de los grips reales (cada mont es
     // hijo de G.grips[h] — desmontarlos NO toca la pala ni el mando XR)
     if (anclados && G && G.grips) {
       for (const a of anclados) {
         try { if (a && a.mont && a.mont.parent) a.mont.parent.remove(a.mont); }
         catch (e2) { /* */ }
+        _despachar(a && a.mont);        // r115 · GLB+halos fuera de la GPU
       }
     }
     limpiarRaqueta();                   // r68 · la pala del rival sale con el guion
@@ -5338,6 +5365,7 @@ if (typeof window !== 'undefined') {
   function limpiarRaqueta() {
     if (raqGrp) {
       try { if (raqGrp.parent) raqGrp.parent.remove(raqGrp); } catch (e) { /* */ }
+      _despachar(raqGrp);               // r115 · la GPU de la pala rival también
     }
     raqGrp = null; raqVis = null; raqDe = null; raqContacto = null;
     raqMeta = null; raqModo = 'oculta'; raqT = 0; feed5T = 0;
@@ -5977,6 +6005,7 @@ if (typeof window !== 'undefined') {
   function limpiarHolo() {
     if (!holo) return;
     try { if (holo.parent) holo.parent.remove(holo); } catch (e) { /* */ }
+    _despachar(holo);                   // r115 · pips/cartels fuera de la GPU
     holo = null; holoPips = null; holoGhost = null; holoTokens = null;
     holoCartel2 = null;
   }
@@ -6007,6 +6036,7 @@ if (typeof window !== 'undefined') {
   function limpiarAros() {
     if (!arosGrp) return;
     try { if (arosGrp.parent) arosGrp.parent.remove(arosGrp); } catch (e) { /* */ }
+    _despachar(arosGrp);                // r115 · toros/materiales fuera de la GPU
     arosGrp = null; aroIzq = null; aroDer = null;
   }
   function tickAros(dt) {

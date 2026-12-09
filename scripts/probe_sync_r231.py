@@ -34,6 +34,7 @@ Salidas: scripts/probe_out/sync_*.png + resumen PASS/FAIL."""
 import asyncio
 import functools
 import http.server
+import json
 import socketserver
 import threading
 from pathlib import Path
@@ -113,7 +114,13 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(2000)
         res['version'] = await pg.evaluate('() => window.__PP_VERSION')
-        afirmar('version_sync1', res['version'] == '3.11.37-R258',
+        # r115 · el pin CONGELADO (era '3.11.37-R258') caducaba CADA ronda y
+        # daba FAIL falso tras cada bump legítimo — el esperado SE LEE ahora
+        # de la fuente única (src/game/VERSION.json): la sonda afirma que el
+        # build sirve la versión declarada, sea cual sea la ronda.
+        v_esperada = json.loads((RAIZ / 'src/game/VERSION.json').read_text(
+            encoding='utf-8'))['version']
+        afirmar('version_sync1', res['version'] == v_esperada,
                 res['version'])
 
         # ══ 1 · PARTIDA VIVA: las DOS placas visibles y en su sitio (r230/231) ══

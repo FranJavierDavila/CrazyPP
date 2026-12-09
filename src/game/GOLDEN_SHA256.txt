@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.39-GL1, fase 259 · VOZ2 · banco de voz nuevo del tutorial (MP3 del dueño) + gatillo resaltado en su paso + tutfin al terminar la academia; sello actualizado
-# por bump_version.py desde 3.11.38-VOZ2)
-e314054ea6f67f106b10c8b0612b164813a3047474f7d430d904ff44fd6b06c8
+# SHA256 del game.html que produjo esta división (3.11.40-GAT1, fase 259 · VOZ2 · banco de voz nuevo del tutorial (MP3 del dueño) + gatillo resaltado en su paso + tutfin al terminar la academia; sello actualizado
+# por bump_version.py desde 3.11.39-GL1)
+a0ae737d1a43b1cd3cde2f31cfa1cac42ea7e736f5e21c4b65801e520154da97

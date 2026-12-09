@@ -5222,11 +5222,19 @@ if (typeof window !== 'undefined') {
   /* resalte por paso/subfase: ¿qué pieza menciona el guion ahora mismo? */
   function hlDePaso() {
     if (step === 1 && subfase < 4) {
-      // r114 · el gatillo NO se anuncia antes de tiempo: mientras tutv1b
-      // espera (mandos aún cargando), sin halo ni etiqueta — el informe del
-      // dueño: «se le dice que apriete el gatillo pero aún no se explicaron
-      // los mandos». El resalto llega CON la voz (ver tick paso 1).
-      if (subfase === 0 && pend1b) return null;
+      // r116 · EL RESALTE SIGUE A LA VISIBILIDAD, NO AL TEMPORIZADOR —
+      // el informe del dueño tras GL1: «se dice "pulsa el gatillo de la
+      // réplica que aparecerá resaltado"… y el resalte no aparece». Causa:
+      // r114 apagaba el halo sólo MIENTRAS pend1b (el guard de 7 s narra la
+      // voz AUNQUE el GLB no haya anclado todavía — y con el banco de voz de
+      // 58 MB decodificando en el mismo hilo al arrancar, 7 s se quedan
+      // cortos). Resultado: voz sin halo, y si el jugador pulsaba para
+      // probar, la subfase avanzaba y el resalte no llegaba NUNCA. La regla
+      // correcta es UNA: el gatillo se resalta exactamente cuando las
+      // réplicas están de verdad en las manos (fade ≥ 0.8) — la voz llega
+      // antes o después, pero el resalte NUNCA miente. Sin GLB no hay halo
+      // (nada que resaltar: el paso sigue jugable, igual que r114).
+      if (subfase === 0 && mandosVis < 0.8) return null;
       return ['gatillo', 'grip', 'stick', 'botones'][Math.min(subfase, 3)];
     }
     return null;
@@ -6155,7 +6163,12 @@ if (typeof window !== 'undefined') {
         break;
       case 1:
         subfase = 0;
-        pend1b = true; pend1bT = 7;    // r114 · tutv1b espera a los mandos
+        pend1b = true; pend1bT = 14;   // r116 · guarda 7→14 s: con el banco de
+                                       // voz (58 MB PCM) decodificando en el
+                                       // mismo hilo al arrancar la academia,
+                                       // 7 s narraba la voz ANTES de que el
+                                       // GLB anclara (el resalte, ahora que
+                                       // sigue a mandosVis, aún no existía)
         G.rules.state = 'point';
         G.resetToss();
         G.rules.message = '';

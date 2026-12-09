@@ -1,0 +1,2031 @@
+<!doctype html>
+<!-- v5b-parche-aplicado · FASE 205 · LABORATORIO MOCAP v4 — «laboratorio de los 5 clips aislados».
+     ENCARGO DEL DUEÑO (2026-12-09): «nada más arrancar el personaje se hunde
+     en el suelo y solo muestra la cabeza con un fundido» + (v3) «no reproduce
+     ninguna postura correcta; todos los movimientos quedan parados».
+
+     CAUSAS RAÍZ (v3→v4, verificadas con auditoría GLB + headless):
+     1 · BIND DE ROTACIÓN DISTINTO: los 5 clips (Cascadeur) comparten
+         topología y longitudes de hueso con basico.glb (77/78 rest-TRA
+         idénticas) PERO 49/78 rest-ROT distintas (convención de ejes del
+         export). La sustitución directa de rotaciones locales (v3) daba
+         poses rotas → cuerpo bajo el suelo → suelo opaco + fundido dejaban
+         solo la cabeza visible.
+     2 · BASES DE TIEMPOS POR PISTA: cada pista trae su propia rejilla
+         (26–38 claves) → re-muestreo a rejilla uniforme de 30 fps.
+     3 · CADERA FLOTANTE DEL CLIP: el export de Cascadeur deja el personaje
+         a +0.588 m (Hips a Y 0.91, Z −1.77). TRA de Hips por DELTA contra
+         el rest (dest = rest_basico + (clip − rest_clip) / escala_holder)
+         — mata el offset y conserva el vaivén biomecánico en metros reales.
+     4 · ANCLAJE DEL LAB INVENTADO (v3 anclaba pies al suelo). El motor usa
+         setSubjectHeightMeters(1.80) (avatar_ik.js ORDEN 1): corte del
+         muslo a h·0.322 = 0.5796 m y coronilla a h, con bounds REALES de
+         la malla skinneada en bind. v4 replica el cálculo EXACTO → lo que
+         se ve en el lab es lo que el juego renderizará.
+     5 · SCRUBBER CONGELABA PARA SIEMPRE (scrubbing=true sin soltar) — ese
+         era el «todo parado en la misma postura» tras tocar el slider.
+
+     v4 = visor PURO + paridad del motor:
+     · Retarget por ROTACIÓN-MUNDIAL: qLocalDest(j) = qWorldDest(padre)⁻¹ ⊗
+       qWorldClip(j) — el esqueleto de basico reproduce exactamente las
+       rotaciones mundiales del clip (huesos animados) o su propio rest
+       (huesos sin pista). Preprocesado al cargar: cero allocations/frame.
+     · Fundido inferior IDÉNTICO al juego (applyLowerBodyFadeShader v2:
+       umbrales CRUDOS lo=min+1%·span, hi=min+14%·span sobre position.y)
+       + botón «Piernas» para ver el esqueleto negro de las piernas.
+     · Cámara frontal +Z (frente fijo, como el motor: holder a identidad)
+       con órbita MANUAL + auto-órbita opcional + reset.
+     · CARGA DINÁMICA: botón «Cargar GLB» + arrastrar-soltar → nuevos golpes
+       se retargetizan al vuelo y entran en el ciclo AUTO (workflow del
+       dueño: validar aquí antes de ordenar el pase al juego).
+     · ?modo=captura → rejilla QA 3×2 DETERMINISTA (contrato window.__listo
+       de scripts/captura_fase205.py, sin cambios).
+
+     v5b (2026-12-09, petición del dueño):
+     · FOTOGRAMAS CLAVE visibles: banner grande al cruzar SUELTA (saque
+       f20) e IMPACTO (saque f37 · golpe f19 · reves f16 · defensivo f12),
+       marcas rojas en el scrubber, ficha persistente «CLAVES» con el t
+       exacto y la posición MUNDIAL de ambas manos en ese instante
+       (metros · raíz del personaje = 0,0,0 · frente +Z) y esferas 3D en
+       esos puntos (amarillo = suelta, rojo = impacto, botón «Marcas»).
+       Los valores que el juego necesita, medidos, no a ojo.
+     · CARGADOR DE AVATARES: «Cargar avatar» (o soltar un .glb CON malla
+       y SIN animaciones) → retargetiza TODOS los clips (5 base + los
+       dinámicos ya cargados) al esqueleto del nuevo avatar — nombres
+       Mixamo con o sin prefijo («mixamorig:LeftArm», «LeftArm», «Hips»),
+       re-escala el cuerpo a la altura del motor (1,80 m de sujeto, la
+       misma regla de setSubjectHeightMeters) y sigue el ciclo AUTO.
+       «Girar 180°» corrige el frente si el avatar viene de espaldas.
+
+     v5c (2026-12-09, el dueño: «no entiendo el funcionamiento de las
+     marcas» + «al cargar un clip debería poder marcar los fotogramas de
+     suelta y golpeo para que el sistema los conozca»):
+     · AYUDA (?) — panel paso a paso: qué es cada marca (amarillo =
+       SUELTA de bola, rojo = IMPACTO/golpeo), dónde se ven y cómo
+       marcar un clip cargado.
+     · MARCADO MANUAL en CUALQUIER clip (los cargados con «Cargar clip»
+       no traen marcas conocidas): scrubber o «◀ f / f ▶» (teclado ←/→)
+       al fotograma exacto → «Marcar suelta» (S) / «Marcar impacto» (I)
+       · «Borrar marcas» reinicia. Las marcas entran al momento en
+       ticks/esferas/banner/CLAVES, se recalculan al cambiar de avatar y
+       salen en el JSON.
+     · AL SOLTAR EL SCRUBBER la pose queda CONGELADA en el fotograma
+       (determinista para marcar; «Seguir»/Espacio reanuda) — antes se
+       reanudaba al instante y era imposible marcar el fotograma justo.
+     · «Copiar JSON» — datos para el juego (f, t, posición de las manos
+       en metros) de TODOS los clips marcados, al portapapeles con
+       fallback de modal (file:// no siempre da clipboard).
+     · CLARIDAD: «Marcas» → «Esferas» (solo muestra/oculta las esferas),
+       ticks de color (amarillo suelta, rojo impacto), panel CLAVES con
+       leyenda y marcas pendientes, manos en espacio LOCAL de la raíz
+       (independientes del giro del visor), errores fatales persistentes
+       en el HUD, banner de onboarding al cargar clip/avatar.
+
+     v5d (2026-12-09): PERSISTENCIA de las marcas — quedan guardadas en
+     el navegador por NOMBRE de clip (localStorage): al recargar la
+     página o al volver a cargar el mismo .glb, las marcas SUELTA /
+     IMPACTO se restauran solas (los ids dinN cambian entre sesiones,
+     el nombre no; file:// puede bloquear storage → try/catch, sin
+     persistencia el lab funciona igual). Además re-marcar el IMPACTO
+     de un clip base ya SOBREESCRIBE su clave «f» original — antes la
+     f del análisis ganaba siempre a fImpacto y la marca nueva se
+     ignoraba en ticks/CLAVES/JSON.
+
+     v6 (2026-12-09, encargo del dueño: «convertir el laboratorio en una
+     herramienta para la preparación de avatares 3D para el juego …
+     cambiar aspectos estéticos, materiales u objetos añadidos (máscaras
+     u otros complementos) … trabajar aquí visualmente y trasladar
+     directamente al juego») — ESTUDIO DE ESTÉTICA:
+     · MATERIAL por malla (lista o «Elegir con clic» — raycast que
+       respeta la pose animada): color, rugosidad, metal y emisivo.
+       El material se clona al primer toque (los GLB COMPARTEN material
+       entre mallas) y el fundido del motor se re-parchea en el clon.
+       «Restaurar malla/todo» vuelve al original.
+     · COMPLEMENTOS: objetos .glb SIN animaciones ni esqueleto humanoide
+       (máscaras, gorras, raquetas…) que el drop ya NO confunde con un
+       avatar: se anclan a UN HUESO con transform LOCAL (pos/rot°/escala)
+       y siguen la animación. Editor con sliders + «Quitar».
+     · PERSISTENCIA (localStorage lab205_estetica_v1): configs por NOMBRE
+       de malla + base64 del objeto (≤ 2 MB) — sobreviven a la recarga y
+       al cambio de avatar (re-anclaje por nombre canónico de hueso).
+     · SALIDA: «Copiar JSON estética» — contrato para el juego:
+       {materiales:[{malla,color,rugosidad,metal,emisivo,emisivoInt}],
+        complementos:[{nombre,hueso,pos,rotGrados,escala}]} en espacio
+       LOCAL del hueso → el juego ancla y aplica exactamente estos
+       números. window.__lab205.estetica expone el estado en vivo. -->
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+  html, body { margin:0; background:#101820; overflow:hidden; }
+  #hud { position:fixed; top:0; left:0; right:0; z-index:10; display:flex;
+    flex-wrap:wrap; gap:8px; align-items:center; padding:10px 12px;
+    background:rgba(6,12,18,.78); backdrop-filter:blur(3px); }
+  #hud .tit { color:#ffd75e; font:700 16px sans-serif; margin-right:6px; }
+  #hud .hint { color:#7f96ab; font:400 12px sans-serif; margin-left:auto; }
+  #hud button, #hud2 button { min-height:44px; padding:8px 14px; background:#1b2a38;
+    color:#ffd75e; font:600 15px sans-serif; border:1px solid #3a506b;
+    border-radius:8px; cursor:pointer; }
+  #hud button:active, #hud2 button:active { background:#2a4056; }
+  #hud button.sel, #hud2 button.sel { background:#3a506b; border-color:#ffd75e; }
+  #hud input[type=range], #hud2 input[type=range] { width:220px; height:44px; accent-color:#ffd75e; }
+  #hud input[type=file] { display:none; }
+  #etq { position:fixed; left:50%; bottom:20px; transform:translateX(-50%);
+    z-index:9; color:#ffd75e; font:600 16px sans-serif;
+    background:rgba(0,0,0,.62); padding:7px 16px; border-radius:8px;
+    white-space:nowrap; pointer-events:none; }
+  #etq b { color:#9fd8ff; font-weight:600; }
+  #etq .imp { color:#ff5e5e; font-weight:700; }
+  #etq.err { color:#ff5e5e; }
+  #medidas { position:fixed; left:12px; bottom:16px; z-index:9;
+    color:#7f96ab; font:500 12px monospace; background:rgba(0,0,0,.5);
+    padding:5px 10px; border-radius:6px; pointer-events:none;
+    white-space:pre; }
+  #clave { position:fixed; top:22%; left:50%; transform:translateX(-50%);
+    z-index:12; font:700 26px sans-serif; padding:10px 24px;
+    border-radius:10px; background:rgba(0,0,0,.74); opacity:0;
+    transition:opacity .3s; pointer-events:none; white-space:nowrap; }
+  #clave.suelta { color:#ffd75e; }
+  #clave.impacto { color:#ff5e5e; }
+  #claves { position:fixed; right:12px; bottom:72px; z-index:9;
+    color:#cfe3f7; font:500 12px monospace; background:rgba(0,0,0,.55);
+    padding:6px 10px; border-radius:6px; pointer-events:none;
+    white-space:pre; text-align:right; }
+  #scrubWrap { display:inline-flex; flex-direction:column;
+    justify-content:center; }
+  #ticks { position:relative; height:7px; width:220px;
+    border-top:1px solid #3a506b; }
+  #ticks i { position:absolute; top:-1px; width:2px; height:7px;
+    background:#ff5e5e; }
+  .etq { position:fixed; z-index:5; color:#ffd75e; font:600 22px sans-serif;
+    background:rgba(0,0,0,.6); padding:4px 10px; border-radius:6px;
+    pointer-events:none; white-space:nowrap; }
+  #ticks i.s { background:#ffd75e; }         /* amarillo = suleta */
+  #ticks i.i { background:#ff5e5e; }         /* rojo = impacto */
+  #ayuda, #jsonBox { position:fixed; inset:0; z-index:30; display:none;
+    background:rgba(4,8,12,.72); }
+  #ayuda.abierto, #jsonBox.abierto { display:block; }
+  #ayudaPanel { position:absolute; left:50%; top:50%;
+    transform:translate(-50%,-50%); width:min(680px, 92vw);
+    max-height:86vh; overflow:auto; background:#16222e;
+    border:1px solid #3a506b; border-radius:12px; padding:18px 22px;
+    color:#cfe3f7; font:400 14px/1.55 sans-serif; }
+  #ayudaPanel h3 { color:#ffd75e; font:700 17px sans-serif;
+    margin:14px 0 6px; }
+  #ayudaPanel h3:first-child { margin-top:0; }
+  #ayudaPanel .ys { color:#ffd75e; font-weight:700; }
+  #ayudaPanel .ir { color:#ff5e5e; font-weight:700; }
+  #ayudaPanel kbd { background:#1b2a38; border:1px solid #3a506b;
+    border-radius:4px; padding:1px 6px; font:600 12px monospace;
+    color:#ffd75e; }
+  #ayudaPanel ul { margin:4px 0 0 18px; padding:0; }
+  #ayudaPanel li { margin:3px 0; }
+  #ayudaPanel b { color:#9fd8ff; }
+  #btnAyudaCerrar { margin-top:14px; width:100%; }
+  #jsonPanel { position:absolute; left:50%; top:50%;
+    transform:translate(-50%,-50%); width:min(760px, 92vw);
+    background:#16222e; border:1px solid #3a506b; border-radius:12px;
+    padding:16px 18px; }
+  #jsonPanel textarea { width:100%; height:320px; background:#0b141c;
+    color:#9fd8ff; border:1px solid #3a506b; border-radius:8px;
+    font:400 12px monospace; padding:8px; box-sizing:border-box; }
+  #jsonPanel .fila { margin-top:8px; display:flex; gap:8px; }
+  #jsonPanel .fila button { flex:1; }
+  /* v6 · ESTUDIO DE ESTÉTICA */
+  #estetica { position:fixed; right:12px; top:118px; z-index:11;
+    width:312px; max-height:calc(100vh - 250px); overflow:auto;
+    background:rgba(6,12,18,.92); border:1px solid #3a506b;
+    border-radius:12px; padding:10px 12px; color:#cfe3f7;
+    font:400 13px sans-serif; display:none; }
+  #estetica.abierto { display:block; }
+  #estetica .eTit { color:#ffd75e; font:700 14px sans-serif; display:flex;
+    justify-content:space-between; align-items:center; margin-bottom:6px; }
+  #estetica .eSec { color:#9fd8ff; font:700 12px sans-serif;
+    margin:10px 0 4px; border-top:1px solid #24384a; padding-top:8px; }
+  #estetica .eFila { display:flex; gap:6px; align-items:center; margin:4px 0; }
+  #estetica .eFila label { color:#7f96ab; min-width:72px;
+    font:500 12px sans-serif; }
+  #estetica .eVal { color:#9fd8ff; font:500 11px monospace;
+    min-width:46px; text-align:right; }
+  #estetica select { flex:1; background:#0b141c; color:#cfe3f7;
+    border:1px solid #3a506b; border-radius:6px; padding:4px 6px;
+    font:400 12px sans-serif; max-width:100%; }
+  #estetica input[type=color] { width:44px; height:28px; padding:0;
+    background:#0b141c; border:1px solid #3a506b; border-radius:6px; }
+  #estetica input[type=range] { flex:1; min-width:110px; height:26px;
+    accent-color:#ffd75e; }
+  #estetica button { min-height:34px; padding:5px 10px; background:#1b2a38;
+    color:#ffd75e; font:600 13px sans-serif; border:1px solid #3a506b;
+    border-radius:7px; cursor:pointer; }
+  #estetica button:active { background:#2a4056; }
+  #estetica button.sel { background:#3a506b; border-color:#ffd75e; }
+  #listaComp { margin:4px 0; }
+  #listaComp button { display:block; width:100%; text-align:left;
+    margin:3px 0; font:600 12px sans-serif; }
+  #edComp { border-top:1px dashed #24384a; margin-top:6px; padding-top:4px; }
+  #estetica .eNota { color:#5f7e99; font:400 11px sans-serif; margin-top:8px; }
+  #btnEstCerrar { width:28px; min-height:28px; padding:0;
+    font:700 16px sans-serif; }
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head><body>
+<div id="hud">
+  <span class="tit">FASE 205 · LAB MOCAP v4 · ESTUDIO DE AVATARES</span>
+  <button id="btnPausa">Pausa</button>
+  <button id="btnVel">Vel: 1×</button>
+  <button id="btnAuto">Auto: sí</button>
+  <button id="btnOrbita">Auto-órbita: no</button>
+  <button id="btnResetCam">Reset cámara</button>
+  <button id="btnPiernas">Piernas: juego</button>
+  <button id="btnCargar">Cargar clip</button>
+  <input id="inpGlb" type="file" accept=".glb" multiple>
+  <button id="btnAvatar">Avatar: basico</button>
+  <input id="inpAvatar" type="file" accept=".glb">
+</div>
+<div id="hud2" style="position:fixed;top:62px;left:0;right:0;z-index:10;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:rgba(6,12,18,.55);">
+  <button data-clip="idle">idle</button>
+  <button data-clip="golpe">golpe_derechas</button>
+  <button data-clip="reves">bloqueo_reves</button>
+  <button data-clip="defensivo">defensivo</button>
+  <button data-clip="saque">saque_bajo</button>
+  <span id="scrubWrap"><input id="scrub" type="range" min="0" max="60" step="0.25" value="0"><span id="ticks"></span></span>
+  <button id="btnFPrev" title="fotograma anterior (tecla ←)">◀ f</button>
+  <button id="btnFNext" title="fotograma siguiente (tecla →)">f ▶</button>
+  <button id="btnGirar">Girar 180°</button>
+  <button id="btnEsferas" title="muestra u oculta las esferas 3D en las manos en los fotogramas clave">Esferas: sí</button>
+  <button id="btnMarcarS" title="marca el fotograma actual como SUELTA DE BOLA (tecla S)">Marcar suelta (S)</button>
+  <button id="btnMarcarI" title="marca el fotograma actual como IMPACTO (tecla I)">Marcar impacto (I)</button>
+  <button id="btnBorrar" title="borra las marcas del clip actual">Borrar marcas</button>
+  <button id="btnCopiar" title="copia los datos de todos los clips (JSON) para implementarlos en el juego">Copiar JSON</button>
+  <button id="btnEstetica" title="panel de estética: materiales y complementos del avatar">Estética: sí</button>
+  <button id="btnAyuda">Ayuda</button>
+  <span class="hint" id="scrubTxt" style="color:#7f96ab;font:400 12px sans-serif;">—</span>
+  <span class="hint">suelta un .glb: clip = moción · avatar = malla sin animaciones</span>
+</div>
+<div id="etq">cargando…</div>
+<div id="medidas"></div>
+<div id="clave"></div>
+<div id="claves"></div>
+<div id="ayuda"><div id="ayudaPanel">
+  <h3>Cómo funcionan las marcas</h3>
+  <ul>
+    <li><span class="ys">Amarillo = SUELTA DE BOLA</span>: el fotograma exacto en el que la mano suelta la bola (en los saques).</li>
+    <li><span class="ir">Rojo = IMPACTO</span>: el fotograma exacto del golpeo (contacto con la bola en el saque, o con el brazo rival en bloqueos y golpes).</li>
+  </ul>
+  <h3>Dónde se ven</h3>
+  <ul>
+    <li>Banner grande al cruzar el fotograma (reproduciendo o con el scrubber).</li>
+    <li>Tick de color bajo el scrubber, en su fotograma.</li>
+    <li>Esferas 3D en la posición de las manos en ese instante (botón «Esferas»).</li>
+    <li>Panel <b>CLAVES</b> (abajo a la derecha): fotograma, tiempo y posición de las manos en metros — <b>esos son los valores para implementar el clip en el juego</b>.</li>
+  </ul>
+  <h3>Marcar un clip cargado (los 5 base ya vienen marcados)</h3>
+  <ul>
+    <li>1 · Carga el clip («Cargar clip» o arrastrando el .glb) y pulsa su botón.</li>
+    <li>2 · Colócate en el fotograma exacto con el scrubber o con <kbd>←</kbd>/<kbd>→</kbd>. Al soltar el scrubber la pose queda congelada; pulsa «Seguir» (o <kbd>Espacio</kbd>) para reanudar.</li>
+    <li>3 · Pulsa «Marcar suelta» (<kbd>S</kbd>) y «Marcar impacto» (<kbd>I</kbd>). «Borrar marcas» para empezar de nuevo.</li>
+    <li>4 · «Copiar JSON» lleva los datos de todos los clips (fotogramas, tiempos y posiciones) al portapapeles para pasárselos al juego.</li>
+    <li>Las marcas se guardan en el navegador: al recargar la página (o al volver a cargar el mismo .glb) se restauran solas.</li>
+  </ul>
+  <h3>Estética y complementos (preparar el avatar para el juego)</h3>
+  <ul>
+    <li><b>MATERIAL</b>: elige la malla en la lista del panel o «Elegir con clic» (un toque sobre el cuerpo) y ajusta color, rugosidad, metal y emisivo. «Restaurar» vuelve al original.</li>
+    <li><b>COMPLEMENTOS</b>: «Cargar objeto» (o suelta un .glb SIN animaciones — una máscara, una gorra…) → se ancla a un hueso; mueve pos/rot/escala hasta encajar (máscaras en mixamorig:Head, objetos en una mano…). Sigue la animación como si fuera parte del cuerpo.</li>
+    <li>Todo se guarda en el navegador y «Copiar JSON estética» entrega el contrato para el juego: material por malla + hueso y transform LOCAL de cada complemento.</li>
+  </ul>
+  <h3>Atajos</h3>
+  <ul>
+    <li><kbd>←</kbd>/<kbd>→</kbd> fotograma anterior/siguiente · <kbd>S</kbd> marcar suelta · <kbd>I</kbd> marcar impacto · <kbd>Espacio</kbd> pausa/seguir · <kbd>H</kbd> esta ayuda</li>
+  </ul>
+  <button id="btnAyudaCerrar">Entendido</button>
+</div></div>
+<div id="jsonBox"><div id="jsonPanel">
+  <div id="estTitulo" style="color:#ffd75e;font:700 15px sans-serif;margin-bottom:8px;">Datos para el juego (JSON)</div>
+  <textarea id="jsonTxt" readonly></textarea>
+  <div class="fila">
+    <button id="btnJsonSel">Seleccionar todo</button>
+    <button id="btnJsonCerrar">Cerrar</button>
+  </div>
+</div></div>
+<div id="estetica" class="abierto">
+  <div class="eTit"><span>ESTÉTICA DEL AVATAR</span>
+    <button id="btnEstCerrar" title="cierra el panel">×</button></div>
+  <div class="eSec">MATERIAL</div>
+  <div class="eFila"><select id="selMalla"></select></div>
+  <div class="eFila"><button id="btnPickMalla" title="un clic sobre el cuerpo selecciona su malla">Elegir con clic</button>
+    <span id="pickHint" style="color:#7f96ab;font:400 11px sans-serif;"></span></div>
+  <div class="eFila"><label>color</label><input id="matColor" type="color" value="#ffffff"></div>
+  <div class="eFila"><label>rugosidad</label><input id="matRug" type="range" min="0" max="1" step="0.01" value="1"><span class="eVal" id="valRug">1.00</span></div>
+  <div class="eFila"><label>metal</label><input id="matMetal" type="range" min="0" max="1" step="0.01" value="0"><span class="eVal" id="valMetal">0.00</span></div>
+  <div class="eFila"><label>emisivo</label><input id="matEmi" type="color" value="#000000"><label>int</label><input id="matEmiInt" type="range" min="0" max="3" step="0.05" value="1"><span class="eVal" id="valEmiInt">1.00</span></div>
+  <div class="eFila"><button id="btnMatRestaurar">Restaurar malla</button>
+    <button id="btnMatTodo">Restaurar todo</button></div>
+  <div class="eSec">COMPLEMENTOS · máscaras y objetos</div>
+  <button id="btnObjeto">Cargar objeto (.glb)</button>
+  <input id="inpObjeto" type="file" accept=".glb" multiple style="display:none">
+  <div id="listaComp"></div>
+  <div id="edComp" style="display:none">
+    <div class="eFila"><label>hueso</label><select id="selHueso"></select></div>
+    <div class="eFila"><label>pos X</label><input id="cPx" type="range" min="-1" max="1" step="0.005" value="0"><span class="eVal" id="vPx">0.00</span></div>
+    <div class="eFila"><label>pos Y</label><input id="cPy" type="range" min="-1" max="1" step="0.005" value="0"><span class="eVal" id="vPy">0.00</span></div>
+    <div class="eFila"><label>pos Z</label><input id="cPz" type="range" min="-1" max="1" step="0.005" value="0"><span class="eVal" id="vPz">0.00</span></div>
+    <div class="eFila"><label>rot X°</label><input id="cRx" type="range" min="-180" max="180" step="1" value="0"><span class="eVal" id="vRx">0.00</span></div>
+    <div class="eFila"><label>rot Y°</label><input id="cRy" type="range" min="-180" max="180" step="1" value="0"><span class="eVal" id="vRy">0.00</span></div>
+    <div class="eFila"><label>rot Z°</label><input id="cRz" type="range" min="-180" max="180" step="1" value="0"><span class="eVal" id="vRz">0.00</span></div>
+    <div class="eFila"><label>escala</label><input id="cEs" type="range" min="0.001" max="10" step="0.001" value="1"><span class="eVal" id="vEs">1.000</span></div>
+    <button id="btnCompQuitar">Quitar complemento</button>
+  </div>
+  <div class="eSec">SALIDA PARA EL JUEGO</div>
+  <button id="btnEstJson" title="copia el JSON con materiales + complementos que el juego aplicará tal cual">Copiar JSON estética</button>
+  <div class="eNota">se guarda solo en el navegador · para el juego: este JSON + el .glb del avatar y el .glb de cada complemento</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const MODO_CAPTURA = new URLSearchParams(location.search).get('modo') === 'captura';
+
+/* el lab es una página de QA/dev: sin service worker (el HTML fresco
+ * manda siempre tras cada redeploy del preview) */
+try {
+  if (navigator.serviceWorker) {
+    navigator.serviceWorker.getRegistrations().then((rs) => {
+      for (const r of rs) r.unregister();
+    }).catch(() => {});          /* file:// → «invalid state», benigno */
+  }
+} catch (e) { /* sin SW no pasa nada */ }
+
+const FPS = 30;
+const IDS = ['idle', 'golpe', 'reves', 'defensivo', 'saque'];
+const URLS = { idle: 'basico_idle', golpe: 'basico_golpe_derechas',
+  reves: 'basico_bloqueo_reves', defensivo: 'basico_bloqueo_derecha_defensivo',
+  saque: 'basico_saque_derecha_bajo' };
+const NOMBRES = { idle: 'idle (guardia)', golpe: 'golpe_derechas',
+  reves: 'bloqueo_reves', defensivo: 'bloqueo_derecha_defensivo',
+  saque: 'saque_derecha_bajo' };
+const IMPACTOS = { golpe: { f: 19 }, reves: { f: 16 },
+  defensivo: { f: 12 }, saque: { fSuelta: 20, fImpacto: 37 }, idle: null };
+const DWELL_FIN = 0.70;          // pausa clamped tras el golpe (ritmo del juego)
+const DWELL_GUARDIA = 0.55;      // pausa en idle entre golpes
+const FADE = 0.18;               // cross-fade (ventana del juego 0.14–0.20)
+const VEL_CICLO = [1, 0.5, 1.5];
+
+/* paridad con el preset «basico» del motor (avatar_ik.js) */
+const H_SUJETO = 1.80;           // defaultHeightM del preset basico
+const KORTE = 0.322;             // corte del muslo a h·0.322
+const KORTE_Y = H_SUJETO * KORTE;   // 0.5796 m
+
+const etq = document.getElementById('etq');
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+/* v5c: un error fatal queda FIJO en el HUD — antes el bucle de pintado
+ * lo sobrescribía en el frame siguiente y nadie llegaba a verlo */
+let errTravado = false;
+function fatal(msg) { errTravado = true;
+  etq.textContent = 'ERROR · ' + msg; etq.className = 'err'; }
+window.addEventListener('error', (e) => fatal(e.message || 'excepción'));
+window.addEventListener('unhandledrejection', (e) =>
+  fatal(String(e.reason && e.reason.message || e.reason || 'rechazo')));
+
+const cargador = new GLTFLoader();
+
+const esc = new THREE.Scene();
+esc.background = new THREE.Color(0x101820);
+esc.add(new THREE.AmbientLight(0xffffff, 0.85));
+const sol = new THREE.DirectionalLight(0xffffff, 1.5);
+sol.position.set(2, 4, 3); esc.add(sol);
+const contra = new THREE.DirectionalLight(0x9fb8ff, 0.6);
+contra.position.set(-2.5, 3, -2.5); esc.add(contra);
+
+/* ─────────────  carga del jugador + rig destino (rest ANTES del mixer)  ── */
+etq.textContent = 'cargando basico.glb…';
+const gltfBase = await cargador.loadAsync('assets/avatares/basico.glb');
+/* raiz (yaw de orientación) → holder (escala+altura del motor) → modelo */
+const raiz = new THREE.Group(); raiz.name = 'lab205_raiz';
+const holder = new THREE.Group(); holder.name = 'lab205_holder';
+raiz.add(holder); esc.add(raiz);
+
+const canon = (n) => String(n || '').replace(/:/g, '').toLowerCase();
+let modelo = null, skMesh = null, ESCALA = 1, nombreAvatar = 'basico';
+/* v6 · COMPLEMENTOS (máscaras y objetos .glb anclados a huesos): vive a
+ * nivel de módulo porque montaModelo (que corre también en modo captura)
+ * debe SEPARAR los pivots del modelo viejo ANTES de destruirlo — si no,
+ * el dispose se comería las geometrías del complemento */
+const COMPS = [];
+let fadeLoBase = -10, fadeHiBase = -9.99, modoPiernas = false;
+const fadeU = { lo: { value: -10 }, hi: { value: -9.99 } };
+function aplicaPiernas() {
+  fadeU.lo.value = modoPiernas ? -10 : fadeLoBase;
+  fadeU.hi.value = modoPiernas ? -9.99 : fadeHiBase;
+}
+
+/* montaje de UN avatar (basico o cargado por el dueño): ANCLAJE = paridad
+ * EXACTA con setSubjectHeightMeters (avatar_ik.js ORDEN 1) — bounds REALES
+ * de la malla skinneada en bind (holder a identidad) → escala a 1,80 m de
+ * sujeto + coronilla a h + fundido inferior con umbrales CRUDOS (position.y
+ * crudo en el shader). Lo que se ve aquí es lo que renderizará el juego
+ * para CUALQUIER avatar montado con esta misma regla. */
+function aplicaFade(m) {
+  if (!m || !m.material) return;
+  m.material.transparent = true;
+  m.material.depthWrite = true;
+  m.material.customProgramCacheKey = () => 'pp_lab205_fade_v4';
+  m.material.onBeforeCompile = (shader) => {
+    shader.uniforms.ppFadeLo = fadeU.lo;
+    shader.uniforms.ppFadeHi = fadeU.hi;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>',
+        '#include <common>\nvarying float vPpLocalY;')
+      .replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvPpLocalY = position.y;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>',
+        '#include <common>\nvarying float vPpLocalY;\nuniform float ppFadeLo;\nuniform float ppFadeHi;')
+      .replace('#include <dithering_fragment>',
+        'float ppFade = smoothstep(ppFadeLo, ppFadeHi, vPpLocalY);\ngl_FragColor.a *= ppFade;\nif (gl_FragColor.a < 0.02) discard;\n#include <dithering_fragment>');
+  };
+}
+function montaModelo(nuevo) {
+  /* los complementos cuelgan de HUESOS del modelo: se separan antes del
+   * dispose; el estudio los re-ancla al esqueleto nuevo por nombre */
+  for (const c of COMPS) c.pivot.removeFromParent();
+  if (modelo) {
+    holder.remove(modelo);
+    modelo.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      const ms = Array.isArray(o.material) ? o.material :
+        (o.material ? [o.material] : []);
+      for (const mm of ms) mm.dispose();
+    });
+  }
+  modelo = nuevo;
+  holder.scale.setScalar(1); holder.position.y = 0;
+  holder.add(modelo);
+  let bindMinY = 0, bindMaxY = 1, crudoMinY = 0, crudoMaxY = 0.01;
+  skMesh = null;
+  modelo.traverse((o) => { if (o.isSkinnedMesh && !skMesh) skMesh = o; });
+  if (skMesh && skMesh.geometry && skMesh.geometry.attributes.position) {
+    raiz.updateMatrixWorld(true);
+    const posA = skMesh.geometry.attributes.position;
+    const paso = posA.count > 24000 ? Math.ceil(posA.count / 24000) : 1;
+    const _v = new THREE.Vector3();
+    let mn = Infinity, mx = -Infinity, cmn = Infinity, cmx = -Infinity;
+    for (let i = 0; i < posA.count; i += paso) {
+      /* v6c · bounds en BIND desde el atributo CRUDO: getVertexPosition
+       * aplicaba el SKINNING del instante y un monte hecho con el ciclo
+       * animándose leía la pose animada (avatar flotando/hundido). El
+       * atributo crudo ES el bind — determinista en cualquier monta y
+       * el mismo dato que usa el motor. */
+      _v.fromBufferAttribute(posA, i);
+      if (_v.y < cmn) cmn = _v.y;
+      if (_v.y > cmx) cmx = _v.y;
+      skMesh.localToWorld(_v);           // espacio raíz (holder a identidad)
+      if (_v.y < mn) mn = _v.y;
+      if (_v.y > mx) mx = _v.y;
+    }
+    if (mx > mn) { bindMinY = mn; bindMaxY = mx; }
+    if (cmx > cmn) { crudoMinY = cmn; crudoMaxY = cmx; }
+  }
+  ESCALA = (H_SUJETO - KORTE_Y) / Math.max(1e-3, bindMaxY - bindMinY);
+  holder.scale.setScalar(ESCALA);
+  holder.position.y = KORTE_Y - bindMinY * ESCALA;
+  const spanCrudo = Math.max(1e-9, crudoMaxY - crudoMinY);
+  fadeLoBase = crudoMinY + 0.01 * spanCrudo;
+  fadeHiBase = crudoMinY + 0.14 * spanCrudo;
+  aplicaFade(skMesh);
+  aplicaPiernas();
+}
+montaModelo(gltfBase.scene);
+const rigBase = new Map();      // canon → {nodo, padre, restQ, restP}
+modelo.traverse((o) => {
+  const n = String(o.name || '');
+  if (!o.isBone && n.indexOf('mixamorig:') !== 0) return;
+  let p = o.parent;
+  while (p && String(p.name || '').indexOf('mixamorig:') !== 0) p = p.parent;
+  /* rest leído ANTES de crear/lanzar cualquier acción: el mixer sobrescribe
+   * las transforms locales de los huesos al primer update */
+  rigBase.set(canon(n), { nodo: o, padre: p ? canon(p.name) : null,
+    restQ: o.quaternion.clone(), restP: o.position.clone() });
+});
+if (rigBase.size < 40) fatal('basico.glb sin esqueleto mixamorig (' +
+  rigBase.size + ' huesos)');
+const restMundoBase = (() => {   // canon → Quaternion mundo (producto desde root)
+  const out = new Map();
+  const q = (c) => {
+    if (out.has(c)) return out.get(c);
+    const e = rigBase.get(c);
+    const r = new THREE.Quaternion();
+    if (e) { if (e.padre && rigBase.has(e.padre)) r.copy(q(e.padre));
+      r.multiply(e.restQ); }
+    out.set(c, r); return r;
+  };
+  for (const c of rigBase.keys()) q(c);
+  return out;
+})();
+
+/* huesos CORE que un avatar humanoide debe mapear (se toleran ≤4 en falta) */
+const CORE = ['mixamorighips', 'mixamorigspine', 'mixamorigspine1',
+  'mixamorigspine2', 'mixamorigneck', 'mixamorighead',
+  'mixamorigleftshoulder', 'mixamorigleftarm', 'mixamorigleftforearm',
+  'mixamoriglefthand', 'mixamorigrightshoulder', 'mixamorigrightarm',
+  'mixamorigrightforearm', 'mixamorigrighthand', 'mixamorigleftupleg',
+  'mixamorigleftleg', 'mixamorigleftfoot', 'mixamorigrightupleg',
+  'mixamorigrightleg', 'mixamorigrightfoot'];
+
+/* TOKENS del esqueleto basico → mapear avatares con OTROS nombres de hueso
+ * (Mixamo «mixamorig:LeftArm», «LeftArm», «Hips», «b_Hips»…) al canon del
+ * clip. Los no reconocidos no reciben pista (quedan en su rest). */
+const TOKENS = new Map();
+for (const k of rigBase.keys())
+  if (k.indexOf('mixamorig') === 0)
+    TOKENS.set(k.slice(9).replace(/_/g, ''), k);
+function canonAvatar(n) {
+  let s = String(n || '').toLowerCase().replace(/[\s._\-:]/g, '');
+  if (s.indexOf('mixamorig') === 0) s = s.slice(9);
+  return TOKENS.get(s) || '';
+}
+/* rig de un avatar cargado: huesos reales (isBone) + nodos con nombre
+ * humanoide; los no reconocidos reciben un canon artificial (sin colisión
+ * con los nombres del clip → sin pistas → rest). */
+function mapeaRigAvatar(escena) {
+  const canonDe = new Map();
+  escena.traverse((o) => {
+    const mapeado = canonAvatar(o.name);
+    if (o.isBone || mapeado) canonDe.set(o, mapeado ||
+      'x' + String(o.name || 'hueso').toLowerCase().replace(/[^a-z0-9]/g, '') +
+      canonDe.size);
+  });
+  const rig = new Map();
+  for (const [o, c] of canonDe) {
+    let p = o.parent;
+    while (p && !canonDe.has(p)) p = p.parent;
+    rig.set(c, { nodo: o, padre: p ? canonDe.get(p) : null,
+      restQ: o.quaternion.clone(), restP: o.position.clone() });
+  }
+  return rig;
+}
+/* sustituye el rig destino EN SITIO (las cierres siguen apuntando al Map) */
+function sustituyeRig(rigNvo) {
+  rigBase.clear();
+  for (const [k, v] of rigNvo) rigBase.set(k, v);
+  restMundoBase.clear();
+  const q = (c) => {
+    if (restMundoBase.has(c)) return restMundoBase.get(c);
+    const e = rigBase.get(c);
+    const r = new THREE.Quaternion();
+    if (e) { if (e.padre && rigBase.has(e.padre)) r.copy(q(e.padre));
+      r.multiply(e.restQ); }
+    restMundoBase.set(c, r); return r;
+  };
+  for (const c of rigBase.keys()) q(c);
+}
+
+let mixer = new THREE.AnimationMixer(raiz);
+
+/* ─────────────  RETARGET POR ROTACIÓN-MUNDIAL (el corazón de la v4)  ─────
+ * El esqueleto destino reproduce las rotaciones MUNDIALES del clip:
+ *   qLocalDest(j) = qWorldDest(padre)⁻¹ ⊗ qWorldClip(j)
+ * — con lo que qWorldDest(j) = qWorldClip(j) para todo hueso animado
+ * (padres animados) o = rest-mundo del destino (padres sin pista).
+ * TRA de Hips por DELTA contra el rest (el clip flota +0.588 m en su
+ * export): dest(t) = rest_basico + (clip(t) − rest_clip) / ESCALA.
+ * Todo re-muestreado a rejilla uniforme de 30 fps. Preprocesado al
+ * cargar → cero allocations por frame. */
+function mapaRig(escena) {
+  const rig = new Map();
+  escena.traverse((o) => {
+    const n = String(o.name || '');
+    if (!o.isBone && n.indexOf('mixamorig:') !== 0) return;
+    let p = o.parent;
+    while (p && String(p.name || '').indexOf('mixamorig:') !== 0) p = p.parent;
+    rig.set(canon(n), { nodo: o, padre: p ? canon(p.name) : null,
+      restQ: o.quaternion.clone(), restP: o.position.clone() });
+  });
+  return rig;
+}
+const IDENT = new THREE.Quaternion();
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion();
+const _qc = new THREE.Quaternion(), _qd = new THREE.Quaternion();
+const _qi = new THREE.Quaternion();
+
+function retargetClip(clipCrudo, rigClip, nombre) {
+  const rot = new Map(), tra = new Map();
+  for (const tr of clipCrudo.tracks) {
+    const ptos = tr.name.split('.');
+    const prop = ptos.pop();
+    const c = canon(ptos.join('.'));
+    if (prop === 'quaternion') rot.set(c, { t: tr.times, v: tr.values });
+    else if (prop === 'position' && c === 'mixamorighips')
+      tra.set(c, { t: tr.times, v: tr.values });
+  }
+  if (!rot.size) throw new Error('clip sin pistas de rotación: ' + nombre);
+  const dur = clipCrudo.duration;
+  const n = Math.round(dur * FPS) + 1;
+  const tiempos = new Array(n);
+  for (let i = 0; i < n; i++) tiempos[i] = Math.min(dur, i / FPS);
+
+  /* orden topológico (padres primero) sobre los huesos animados */
+  const orden = [], visto = new Set();
+  const visita = (c) => {
+    if (visto.has(c) || !rigClip.has(c)) return;
+    visto.add(c);
+    const e = rigClip.get(c);
+    if (e.padre) visita(e.padre);
+    if (rot.has(c)) orden.push(c);
+  };
+  for (const c of rot.keys()) visita(c);
+
+  /* rest-mundo del rig del clip (para padres sin pista) */
+  const restMundoClip = (() => {
+    const out = new Map();
+    const q = (c) => {
+      if (out.has(c)) return out.get(c);
+      const e = rigClip.get(c);
+      const r = new THREE.Quaternion();
+      if (e) { if (e.padre && rigClip.has(e.padre)) r.copy(q(e.padre));
+        r.multiply(e.restQ); }
+      out.set(c, r); return r;
+    };
+    for (const c of rigClip.keys()) q(c);
+    return out;
+  })();
+
+  function muestreaQ(p, t, fuera) {
+    const ts = p.t, v = p.v, m = ts.length;
+    if (m === 1 || t <= ts[0]) { fuera.fromArray(v, 0); return fuera; }
+    if (t >= ts[m - 1]) { fuera.fromArray(v, (m - 1) * 4); return fuera; }
+    let lo = 0, hi = m - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1;
+      if (ts[mid] <= t) lo = mid; else hi = mid; }
+    const a = (t - ts[lo]) / Math.max(1e-9, ts[hi] - ts[lo]);
+    _qa.fromArray(v, lo * 4); _qb.fromArray(v, hi * 4);
+    return fuera.slerpQuaternions(_qa, _qb, a);
+  }
+  function muestreaV(p, t, fuera) {
+    const ts = p.t, v = p.v, m = ts.length;
+    if (m === 1 || t <= ts[0]) return fuera.fromArray(v, 0);
+    if (t >= ts[m - 1]) return fuera.fromArray(v, (m - 1) * 3);
+    let lo = 0, hi = m - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1;
+      if (ts[mid] <= t) lo = mid; else hi = mid; }
+    const a = (t - ts[lo]) / Math.max(1e-9, ts[hi] - ts[lo]);
+    fuera.set(v[lo*3] + (v[hi*3] - v[lo*3]) * a,
+              v[lo*3+1] + (v[hi*3+1] - v[lo*3+1]) * a,
+              v[lo*3+2] + (v[hi*3+2] - v[lo*3+2]) * a);
+    return fuera;
+  }
+
+  /* paso por muestras: reconstruye el mundo del clip y re-expresa en el
+   * espacio local del destino (mapas reutilizados, cero basura) */
+  const qWorldClip = new Map(), salida = new Map();
+  for (const c of orden) { qWorldClip.set(c, new THREE.Quaternion());
+    salida.set(c, new Float32Array(n * 4)); }
+  for (let i = 0; i < n; i++) {
+    const t = tiempos[i];
+    for (const c of orden) {
+      const eC = rigClip.get(c);
+      let qPadre = IDENT;
+      if (eC.padre) {
+        if (qWorldClip.has(eC.padre)) qPadre = qWorldClip.get(eC.padre);
+        else if (restMundoClip.has(eC.padre)) qPadre = restMundoClip.get(eC.padre);
+      }
+      muestreaQ(rot.get(c), t, _qc);
+      qWorldClip.get(c).multiplyQuaternions(qPadre, _qc);
+      /* lado destino: padre animado → su mundo YA es el del clip;
+       * padre sin pista → rest-mundo del destino */
+      let qPadreDest = IDENT;
+      if (eC.padre) {
+        if (qWorldClip.has(eC.padre)) qPadreDest = qWorldClip.get(eC.padre);
+        else if (restMundoBase.has(eC.padre)) qPadreDest = restMundoBase.get(eC.padre);
+      }
+      _qi.copy(qPadreDest).invert();
+      _qd.multiplyQuaternions(_qi, qWorldClip.get(c));
+      _qd.toArray(salida.get(c), i * 4);
+    }
+  }
+
+  const pistas = [];
+  for (const c of orden) {
+    const e = rigBase.get(c);
+    if (!e) continue;                 // hueso del clip que no existe en basico
+    pistas.push(new THREE.QuaternionKeyframeTrack(
+      e.nodo.uuid + '.quaternion', tiempos, salida.get(c)));
+  }
+  if (tra.has('mixamorighips') && rigBase.has('mixamorighips')) {
+    const pB = rigBase.get('mixamorighips').restP;
+    const pC = rigClip.get('mixamorighips').restP;
+    const arr = new Float32Array(n * 3);
+    const _v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      muestreaV(tra.get('mixamorighips'), tiempos[i], _v);
+      arr[i*3]   = pB.x + (_v.x - pC.x) / ESCALA;
+      arr[i*3+1] = pB.y + (_v.y - pC.y) / ESCALA;
+      arr[i*3+2] = pB.z + (_v.z - pC.z) / ESCALA;
+    }
+    pistas.push(new THREE.VectorKeyframeTrack(
+      rigBase.get('mixamorighips').nodo.uuid + '.position', tiempos, arr));
+  }
+  return new THREE.AnimationClip(nombre, dur, pistas);
+}
+
+/* ─────────────  acciones de los 5 clips  ───────────── */
+const acciones = {}, DUR = {};
+/* crudos: cada clip SIN retargetizar → al cambiar de avatar se
+ * re-retargetizan TODOS (5 base + los dinámicos) al esqueleto nuevo */
+const crudos = {};
+function montaAccion(id, clip, enBucle) {
+  const acc = mixer.clipAction(clip);
+  if (enBucle) acc.setLoop(THREE.LoopRepeat);
+  else { acc.setLoop(THREE.LoopOnce); acc.clampWhenFinished = true; }
+  acc.setEffectiveWeight(id === 'idle' ? 1 : 0);
+  acc.play();
+  acciones[id] = acc;
+  DUR[id] = clip.duration;
+  return acc;
+}
+async function registraClip(id, url, nombreVisible) {
+  etq.textContent = 'cargando ' + (nombreVisible || id) + '…';
+  const gltf = await cargador.loadAsync(url);
+  const rigClip = mapaRig(gltf.scene);
+  crudos[id] = { anim: gltf.animations[0], rigClip };
+  montaAccion(id, retargetClip(crudos[id].anim, rigClip, id), id === 'idle');
+  if (nombreVisible) NOMBRES[id] = nombreVisible;
+  return acciones[id];
+}
+for (const id of IDS) await registraClip(id, 'assets/avatares/mocap/' + URLS[id] + '.glb');
+
+/* pose EXACTA en un fotograma (scrubber y modo captura, determinista) */
+function poseExacta(id, t) {
+  for (const k of IDS) acciones[k].setEffectiveWeight(k === id ? 1 : 0);
+  const acc = acciones[id];
+  acc.enabled = true;
+  acc.paused = true;
+  acc.time = Math.max(0, Math.min(t, acc.getClip().duration));
+  acc.play();
+  mixer.update(0);
+}
+
+/* ─────────────  FOTOGRAMAS CLAVE + posiciones de las manos  ─────────────
+ * lo que el juego necesita: f exacta de SUELTA (saque f20) e IMPACTO
+ * (saque f37 · golpe f19 · reves f16 · defensivo f12) + dónde quedan las
+ * manos en ese instante. POSCLAVES es espacio LOCAL de la raíz (metros ·
+ * origen = raíz del personaje = (0,0,0) · frente +Z) — independiente del
+ * yaw del visor, así el dato no cambia si el dueño gira la cámara o el
+ * avatar. Se recalcula al montar cada avatar y al marcar a mano. */
+const POSCLAVES = {};
+function calculaClavesUno(id) {
+  const imp = IMPACTOS[id];
+  if (!imp || !acciones[id]) return;
+  const manoD = rigBase.get('mixamorigrighthand');
+  const manoI = rigBase.get('mixamoriglefthand');
+  const claves = [];
+  if (imp.f !== undefined) claves.push(['f', imp.f]);
+  if (imp.fSuelta !== undefined) claves.push(['fSuelta', imp.fSuelta]);
+  if (imp.fImpacto !== undefined) claves.push(['fImpacto', imp.fImpacto]);
+  const pos = {};
+  for (const [k, f] of claves) {
+    poseExacta(id, f / FPS);
+    raiz.updateMatrixWorld(true);
+    const e = {};
+    if (manoD) e.d = raiz.worldToLocal(
+      manoD.nodo.getWorldPosition(new THREE.Vector3()));
+    if (manoI) e.i = raiz.worldToLocal(
+      manoI.nodo.getWorldPosition(new THREE.Vector3()));
+    pos[k] = e;
+  }
+  POSCLAVES[id] = pos;
+}
+function calculaClaves() {
+  for (const k of Object.keys(POSCLAVES)) delete POSCLAVES[k];
+  for (const id of IDS) calculaClavesUno(id);
+  /* poseExacta deja la última pose pausada → volver a idle vivo en t 0 */
+  if (acciones.idle) { poseExacta('idle', 0); acciones.idle.paused = false; }
+}
+
+/* ─────────────  orientación: el frente del clip a +Z (como el motor)  ────
+ * el motor monta el holder a IDENTIDAD (frente del GLB a +Z verificado en
+ * escena); el retarget trae el frente del EXPORT de Cascadeur, que puede
+ * venir girado — se mide con los hombros y se corrige el yaw de raiz. */
+const _vP = new THREE.Vector3();
+function yawFrente() {
+  poseExacta('idle', 0);
+  raiz.rotation.y = 0;
+  raiz.updateMatrixWorld(true);
+  const hR = rigBase.get('mixamorigrightshoulder');
+  const hL = rigBase.get('mixamorigleftshoulder');
+  if (!hR || !hL) return 0;
+  const r = hR.nodo.getWorldPosition(new THREE.Vector3());
+  const l = hL.nodo.getWorldPosition(new THREE.Vector3());
+  const dx = r.x - l.x, dz = r.z - l.z;       // vector izquierda→derecha
+  /* frente = up × (R−L); con el rig diestro del motor, R−L apunta a −X y
+   * el frente sale +Z. Si el clip viniera girado, atan2 lo corrige. */
+  const fx = dz, fz = -dx;                    // up×(dx,0,dz) = (dz,0,−dx)
+  if (fx * fx + fz * fz < 1e-12) return 0;
+  return -Math.atan2(fx, fz);
+}
+let YAW = yawFrente();
+raiz.rotation.y = YAW;
+raiz.updateMatrixWorld(true);
+
+/* ─────────────────────────────  MODO CAPTURA  ───────────────────────────── */
+if (MODO_CAPTURA) {
+  const W = 1600, H = 1080, CW = W / 3, CH = H / 2;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(W, H);
+  document.body.appendChild(renderer.domElement);
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(12, 12),
+    new THREE.MeshLambertMaterial({ color: 0x6b7a8c }));
+  piso.rotation.x = -Math.PI / 2; esc.add(piso);
+  const MOMENTOS = [
+    ['idle', 30 / FPS, 'idle f30 (guardia)'],
+    ['golpe', 19 / FPS, 'golpe_derechas f19 (impacto)'],
+    ['reves', 16 / FPS, 'bloqueo_reves f16 (impacto)'],
+    ['defensivo', 12 / FPS, 'defensivo f12 (impacto)'],
+    ['saque', 20 / FPS, 'saque f20 (suelta de bola)'],
+    ['saque', 37 / FPS, 'saque f37 (impacto)'],
+  ];
+  document.getElementById('etq').style.display = 'none';
+  document.getElementById('medidas').style.display = 'none';
+  document.getElementById('clave').style.display = 'none';
+  document.getElementById('claves').style.display = 'none';
+  const cam = new THREE.PerspectiveCamera(34, CW / CH, 0.1, 20);
+  let li = 0;
+  for (const [id, tS, nombre] of MOMENTOS) {
+    poseExacta(id, tS);
+    const col = li % 3, fila = Math.floor(li / 3);
+    const x0 = col * CW, y0 = fila * CH;
+    cam.position.set(Math.sin(0.42) * 3.45, 1.55, Math.cos(0.42) * 3.45);
+    cam.lookAt(0, 0.98, 0);
+    renderer.setViewport(x0, H - y0 - CH, CW, CH);
+    renderer.setScissor(x0, H - y0 - CH, CW, CH);
+    renderer.setScissorTest(true);
+    renderer.render(esc, cam);
+    const d = document.createElement('div');
+    d.className = 'etq';
+    d.style.cssText = 'left:' + (x0 + 12) + 'px;top:' + (y0 + CH - 46) + 'px;';
+    d.textContent = nombre;
+    document.body.appendChild(d);
+    li++;
+  }
+  window.__listo = true;
+} else {
+/* ─────────────────────────────  VISOR EN VIVO  ───────────────────────────── */
+  let W = innerWidth, H = innerHeight;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(W, H);
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  renderer.domElement.style.touchAction = 'none';
+  document.body.appendChild(renderer.domElement);
+  addEventListener('resize', () => { W = innerWidth; H = innerHeight;
+    renderer.setSize(W, H); cam.aspect = W / H; cam.updateProjectionMatrix(); });
+
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(40, 40),
+    new THREE.MeshLambertMaterial({ color: 0x58697a }));
+  piso.rotation.x = -Math.PI / 2; esc.add(piso);
+  const marca = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.5, 48),
+    new THREE.MeshBasicMaterial({ color: 0x2c4258, side: THREE.DoubleSide }));
+  marca.rotation.x = -Math.PI / 2; marca.position.y = 0.003; esc.add(marca);
+
+  /* cámara orbital MANUAL, frontal +Z (el frente del personaje) */
+  const cam = new THREE.PerspectiveCamera(42, W / H, 0.1, 60);
+  const OBJETIVO = new THREE.Vector3(0, 1.06, 0);
+  const camState = { theta: 0, phi: 1.44, radio: 3.3, auto: false };
+  const PHI_MIN = 0.35, PHI_MAX = 1.75, RAD_MIN = 1.2, RAD_MAX = 12;
+  const resetCam = () => { camState.theta = 0; camState.phi = 1.44;
+    camState.radio = 3.3; OBJETIVO.set(0, 1.06, 0); };
+  const arrastre = { activo: false, modo: '', x: 0, y: 0, d2: 0 };
+  const punteros = new Map();
+  renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+  renderer.domElement.addEventListener('pointerdown', (e) => {
+    punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (punteros.size === 1) {
+      arrastre.activo = true;
+      arrastre.modo = (e.button === 2 || e.shiftKey) ? 'pan' : 'girar';
+      arrastre.x = e.clientX; arrastre.y = e.clientY;
+    }
+    renderer.domElement.setPointerCapture(e.pointerId);
+  });
+  renderer.domElement.addEventListener('pointermove', (e) => {
+    if (!punteros.has(e.pointerId)) return;
+    punteros.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (punteros.size === 2) {                 // pellizco = zoom
+      const it = Array.from(punteros.values());
+      const d = Math.hypot(it[0].x - it[1].x, it[0].y - it[1].y);
+      if (arrastre.d2 > 0) camState.radio =
+        Math.min(RAD_MAX, Math.max(RAD_MIN, camState.radio * arrastre.d2 / d));
+      arrastre.d2 = d;
+      return;
+    }
+    if (!arrastre.activo) return;
+    const dx = e.clientX - arrastre.x, dy = e.clientY - arrastre.y;
+    arrastre.x = e.clientX; arrastre.y = e.clientY;
+    if (arrastre.modo === 'pan') {
+      const k = camState.radio * 0.0016;
+      const sx = Math.sin(camState.theta), cx = Math.cos(camState.theta);
+      OBJETIVO.x -= (cx * dx - sx * dy) * k;
+      OBJETIVO.z -= (sx * dx + cx * dy) * k;
+      OBJETIVO.y = Math.min(2.4, Math.max(0.2, OBJETIVO.y + dy * k));
+      OBJETIVO.x = Math.min(2.5, Math.max(-2.5, OBJETIVO.x));
+      OBJETIVO.z = Math.min(2.5, Math.max(-2.5, OBJETIVO.z));
+    } else {
+      camState.theta -= dx * 0.005;
+      camState.phi = Math.min(PHI_MAX, Math.max(PHI_MIN, camState.phi - dy * 0.004));
+    }
+  });
+  const sueltaP = (e) => { punteros.delete(e.pointerId); arrastre.d2 = 0;
+    if (!punteros.size) arrastre.activo = false; };
+  renderer.domElement.addEventListener('pointerup', sueltaP);
+  renderer.domElement.addEventListener('pointercancel', sueltaP);
+  renderer.domElement.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    camState.radio = Math.min(RAD_MAX, Math.max(RAD_MIN,
+      camState.radio * (e.deltaY > 0 ? 1.09 : 0.92)));
+  }, { passive: false });
+
+  /* HUD */
+  const btnPausa = document.getElementById('btnPausa');
+  const btnVel = document.getElementById('btnVel');
+  const btnAuto = document.getElementById('btnAuto');
+  const btnOrbita = document.getElementById('btnOrbita');
+  const btnResetCam = document.getElementById('btnResetCam');
+  const btnPiernas = document.getElementById('btnPiernas');
+  const btnCargar = document.getElementById('btnCargar');
+  const inpGlb = document.getElementById('inpGlb');
+  const scrub = document.getElementById('scrub');
+  const scrubTxt = document.getElementById('scrubTxt');
+  const hud2 = document.getElementById('hud2');
+  const medidas = document.getElementById('medidas');
+  const btnAvatar = document.getElementById('btnAvatar');
+  const inpAvatar = document.getElementById('inpAvatar');
+  const btnGirar = document.getElementById('btnGirar');
+  const btnEsferas = document.getElementById('btnEsferas');
+  const btnFPrev = document.getElementById('btnFPrev');
+  const btnFNext = document.getElementById('btnFNext');
+  const btnMarcarS = document.getElementById('btnMarcarS');
+  const btnMarcarI = document.getElementById('btnMarcarI');
+  const btnBorrar = document.getElementById('btnBorrar');
+  const btnCopiar = document.getElementById('btnCopiar');
+  const btnAyuda = document.getElementById('btnAyuda');
+  const scrubWrap = document.getElementById('scrubWrap');
+  const ticks = document.getElementById('ticks');
+  const claveEl = document.getElementById('clave');
+  const clavesDiv = document.getElementById('claves');
+  const btnClips = () => Array.from(document.querySelectorAll('button[data-clip]'));
+  let pausa = false, vel = 1, auto = true, scrubbing = false;
+  let yawExtra = 0, verEsferas = true, tClave = 0, fPrev = -1;
+  let avisoScrub = false;
+  let clipAuto = 'golpe';                      // clip que el AUTO relanza
+  let activo = 'idle', fase = 'guardia', tFase = 0;
+  const reanuda = () => { pausa = false; scrubbing = false;
+    acciones[activo].paused = false; fase = 'clip';
+    btnPausa.textContent = 'Pausa'; };
+  btnPausa.onclick = () => { if (pausa) reanuda();
+    else { pausa = true; btnPausa.textContent = 'Seguir'; } };
+  btnVel.onclick = () => { const i = VEL_CICLO.indexOf(vel);
+    vel = VEL_CICLO[(i + 1) % VEL_CICLO.length];
+    btnVel.textContent = 'Vel: ' + String(vel).replace('.', ',') + '×'; };
+  btnAuto.onclick = () => { auto = !auto;
+    btnAuto.textContent = 'Auto: ' + (auto ? 'sí' : 'no'); };
+  btnOrbita.onclick = () => { camState.auto = !camState.auto;
+    btnOrbita.textContent = 'Auto-órbita: ' + (camState.auto ? 'sí' : 'no'); };
+  btnResetCam.onclick = resetCam;
+  btnPiernas.onclick = () => { modoPiernas = !modoPiernas;
+    aplicaPiernas();
+    btnPiernas.textContent = modoPiernas ? 'Piernas: ver' : 'Piernas: juego'; };
+  btnCargar.onclick = () => inpGlb.click();
+  btnAvatar.onclick = () => inpAvatar.click();
+  inpAvatar.addEventListener('change', () => {
+    const f = (inpAvatar.files || [])[0];
+    if (f) cambiaAvatar(f);
+    inpAvatar.value = '';
+  });
+  btnGirar.onclick = () => { yawExtra = (yawExtra + Math.PI) % (2 * Math.PI);
+    raiz.rotation.y = YAW + yawExtra; pintaEsferas(); };
+  btnEsferas.onclick = () => { verEsferas = !verEsferas;
+    btnEsferas.textContent = 'Esferas: ' + (verEsferas ? 'sí' : 'no');
+    pintaEsferas(); };
+
+  /* esferas 3D en los puntos clave (amarillo = suelta, rojo = impacto) */
+  const geEsf = new THREE.SphereGeometry(0.045, 16, 12);
+  const matSuelta = new THREE.MeshBasicMaterial({ color: 0xffd75e,
+    depthTest: false, transparent: true, opacity: 0.92 });
+  const matImpacto = new THREE.MeshBasicMaterial({ color: 0xff5e5e,
+    depthTest: false, transparent: true, opacity: 0.92 });
+  const esferas = {};
+  for (const nb of ['sueltaD', 'sueltaI', 'impD', 'impI']) {
+    const m = new THREE.Mesh(geEsf,
+      nb.indexOf('suelta') === 0 ? matSuelta : matImpacto);
+    m.renderOrder = 999; m.visible = false;
+    esc.add(m); esferas[nb] = m;
+  }
+  function pintaEsferas() {
+    const pos = POSCLAVES[activo], imp = IMPACTOS[activo];
+    /* POSCLAVES es espacio LOCAL de la raíz → la esfera va en MUNDO:
+     * raiz.localToWorld aplica el yaw actual del visor */
+    const pon = (m, p, ver) => {
+      if (ver && verEsferas && p) {
+        m.position.copy(p); raiz.localToWorld(m.position);
+        m.visible = true;
+      } else m.visible = false;
+    };
+    const hayS = !!(imp && imp.fSuelta !== undefined);
+    const kI = imp ? (imp.f !== undefined ? 'f' :
+      (imp.fImpacto !== undefined ? 'fImpacto' : null)) : null;
+    pon(esferas.sueltaD, pos && pos.fSuelta && pos.fSuelta.d, hayS);
+    pon(esferas.sueltaI, pos && pos.fSuelta && pos.fSuelta.i, hayS);
+    pon(esferas.impD, pos && kI && pos[kI] && pos[kI].d, !!kI);
+    pon(esferas.impI, pos && kI && pos[kI] && pos[kI].i, !!kI);
+  }
+  /* ficha persistente «CLAVES» (valores para implementar en el juego) */
+  function pintaClaves() {
+    const imp = IMPACTOS[activo], pos = POSCLAVES[activo];
+    const fTot = Math.round(DUR[activo] * FPS);
+    const fmt = (p) => p ? '(' + p.x.toFixed(2) + ', ' + p.y.toFixed(2) +
+      ', ' + p.z.toFixed(2) + ')' : '(sin mano mapeada)';
+    let txt = 'CLAVES · ' + (NOMBRES[activo] || activo) + ' · ' + fTot +
+      ' f @ 30 fps\n';
+    if (imp && imp.fSuelta !== undefined)
+      txt += 'SUELTA  f' + imp.fSuelta + ' · t ' +
+        (imp.fSuelta / FPS).toFixed(3) + ' s · manoD ' +
+        fmt(pos && pos.fSuelta && pos.fSuelta.d) + ' · manoI ' +
+        fmt(pos && pos.fSuelta && pos.fSuelta.i) + '\n';
+    const fI = imp ? (imp.f !== undefined ? imp.f : imp.fImpacto) : null;
+    if (fI !== null && fI !== undefined) {
+      const k = imp.f !== undefined ? 'f' : 'fImpacto';
+      txt += 'IMPACTO f' + fI + ' · t ' + (fI / FPS).toFixed(3) +
+        ' s · manoD ' + fmt(pos && pos[k] && pos[k].d) + ' · manoI ' +
+        fmt(pos && pos[k] && pos[k].i) + '\n';
+    }
+    if (!imp) {
+      txt += (activo === 'idle')
+        ? 'sin marcas — el idle no es un golpeo\n'
+        : 'sin marcas — colócate en el fotograma y pulsa S / I\n';
+    } else if (imp.f === undefined && imp.fImpacto === undefined)
+      txt += 'IMPACTO sin marcar — colócate en el golpeo y pulsa I\n';
+    txt += 'amarillo = suelta · rojo = impacto\n' +
+      'metros · raíz del personaje = (0, 0, 0) · frente +Z';
+    clavesDiv.textContent = txt;
+  }
+  /* banner grande transitorio (marcas cruzadas, confirmaciones, avisos) */
+  function banner(txt, ms, cls) {
+    claveEl.textContent = txt;
+    claveEl.className = cls || '';
+    claveEl.style.opacity = '1';
+    clearTimeout(tClave);
+    tClave = setTimeout(() => { claveEl.style.opacity = '0'; }, ms || 1400);
+  }
+  /* banner grande al cruzar (o posarse sobre) un fotograma clave */
+  function muestraClave(tipo, f) {
+    banner(tipo === 'suelta'
+      ? 'SUELTA DE BOLA · f' + f + ' · t ' + (f / FPS).toFixed(3) + ' s'
+      : 'IMPACTO · f' + f + ' · t ' + (f / FPS).toFixed(3) + ' s', 1400, tipo);
+  }
+  /* ticks DE COLOR en el scrubber: amarillo = suelta · rojo = impacto */
+  function pintaTicks() {
+    ticks.innerHTML = '';
+    const imp = IMPACTOS[activo];
+    if (!imp) return;
+    const fTot = Math.max(1, Math.round(DUR[activo] * FPS));
+    const fs = [];
+    if (imp.fSuelta !== undefined) fs.push([imp.fSuelta, 's']);
+    if (imp.f !== undefined) fs.push([imp.f, 'i']);
+    if (imp.fImpacto !== undefined) fs.push([imp.fImpacto, 'i']);
+    for (const [f, cls] of fs) {
+      const i = document.createElement('i');
+      i.className = cls;
+      i.style.left = 'calc(' + (f / fTot * 100).toFixed(2) + '% - 1px)';
+      ticks.appendChild(i);
+    }
+  }
+  function pintaSel() { for (const b of btnClips())
+    b.classList.toggle('sel', b.dataset.clip === activo); }
+  function enlazaBoton(b) {
+    b.onclick = () => { const id = b.dataset.clip;
+      clipAuto = (id === 'idle') ? null : id;
+      scrubbing = false; lanzar(id); };
+  }
+  for (const b of btnClips()) enlazaBoton(b);
+  scrub.addEventListener('pointerdown', () => { scrubbing = true; });
+  scrub.addEventListener('input', () => {
+    scrubbing = true;
+    const v = parseFloat(scrub.value);
+    poseExacta(activo, v / FPS);
+    const imp = IMPACTOS[activo];
+    if (imp) {
+      const cerca = (f) => Math.abs(v - f) < 0.75;
+      const fI = imp.f !== undefined ? imp.f : imp.fImpacto;
+      if (imp.fSuelta !== undefined && cerca(imp.fSuelta))
+        muestraClave('suelta', imp.fSuelta);
+      else if (fI !== undefined && cerca(fI))
+        muestraClave('impacto', fI);
+    }
+  });
+  /* v5c: al SOLTAR el scrubber la pose queda CONGELADA en el fotograma
+   * exacto — así el marcado S/I es determinista (sin carrera de tiempo):
+   * se suelta el scrubber en el fotograma buscado y se pulsa S/I.
+   * «Seguir» (o Espacio, o elegir un clip) reanuda. El flag scrubbing se
+   * limpia a nivel WINDOW aunque el puntero se suelte fuera (fix v5a). */
+  const sueltaScrub = () => { if (!scrubbing) return;
+    scrubbing = false;
+    pausa = true; btnPausa.textContent = 'Seguir';
+    if (!avisoScrub) { avisoScrub = true;
+      banner('pose congelada en el fotograma · «Seguir» (o Espacio) reanuda',
+        2600, ''); }
+  };
+  addEventListener('pointerup', sueltaScrub);
+  addEventListener('pointercancel', sueltaScrub);
+
+  /* ───────  MARCADO MANUAL de fotogramas clave (v5c)  ───────
+   * Los 5 clips base vienen marcados del análisis (saque f20/f37, golpe
+   * f19, reves f16, defensivo f12); los clips que el dueño carga NO
+   * traen marcas conocidas: se marcan aquí a mano y el sistema los usa
+   * igual (ticks, esferas, banner, CLAVES y JSON para el juego). */
+  function marcarF(tipo) {
+    if (activo === 'idle') {
+      banner('elige un clip de golpeo (no idle) para marcar', 2400, 'impacto');
+      return;
+    }
+    const f = Math.max(0, Math.min(Math.round(acciones[activo].time * FPS),
+      Math.round(DUR[activo] * FPS)));
+    if (!IMPACTOS[activo]) IMPACTOS[activo] = {};
+    /* v5d: si el clip base usa la clave «f» (un solo impacto del
+     * análisis), re-marcar el impacto SOBREESCRIBE esa clave — antes
+     * «f» ganaba siempre a «fImpacto» y la marca nueva se ignoraba. */
+    if (tipo === 'suelta') IMPACTOS[activo].fSuelta = f;
+    else if (IMPACTOS[activo].f !== undefined) IMPACTOS[activo].f = f;
+    else IMPACTOS[activo].fImpacto = f;
+    const tPrev = acciones[activo].time;
+    const corria = !acciones[activo].paused && !scrubbing && !pausa;
+    calculaClavesUno(activo);
+    poseExacta(activo, tPrev);
+    if (corria) acciones[activo].paused = false;
+    pintaClaves(); pintaTicks(); pintaEsferas();
+    guardaMarcasLS();
+    banner((tipo === 'suelta' ? 'MARCADA SUELTA DE BOLA' : 'MARCADO IMPACTO') +
+      ' · f' + f + ' · t ' + (f / FPS).toFixed(3) + ' s', 2000, tipo);
+  }
+  function borrarMarcas() {
+    delete IMPACTOS[activo]; delete POSCLAVES[activo];
+    pintaClaves(); pintaTicks(); pintaEsferas();
+    guardaMarcasLS();
+    banner('marcas borradas de «' + (NOMBRES[activo] || activo) +
+      '» · colócate en el fotograma y pulsa S / I', 2600, '');
+  }
+  /* paso a paso de UN fotograma (◀ f / f ▶ / teclado ←→): congela la
+   * pose igual que el scrubber — «Seguir» reanuda. Es la forma precisa
+   * de dar con el fotograma exacto antes de marcar S/I. */
+  function pasoF(d) {
+    const acc = acciones[activo];
+    const t = Math.max(0, Math.min(acc.time + d / FPS,
+      acc.getClip().duration));
+    poseExacta(activo, t);
+    pausa = true; btnPausa.textContent = 'Seguir';
+    scrub.value = String(t * FPS);
+    const imp = IMPACTOS[activo];
+    if (imp) {
+      const f = t * FPS;
+      const cerca = (ff) => Math.abs(f - ff) < 0.75;
+      const fI = imp.f !== undefined ? imp.f : imp.fImpacto;
+      if (imp.fSuelta !== undefined && cerca(imp.fSuelta))
+        muestraClave('suelta', imp.fSuelta);
+      else if (fI !== undefined && cerca(fI))
+        muestraClave('impacto', fI);
+    }
+  }
+  btnFPrev.onclick = () => pasoF(-1);
+  btnFNext.onclick = () => pasoF(1);
+  btnMarcarS.onclick = () => marcarF('suelta');
+  btnMarcarI.onclick = () => marcarF('impacto');
+  btnBorrar.onclick = borrarMarcas;
+
+  /* teclado: ←/→ paso de fotograma · S/I marca · Espacio pausa · H ayuda */
+  addEventListener('keydown', (e) => {
+    const tgt = e.target, tag = tgt ? tgt.tagName : '';
+    if (tag === 'TEXTAREA' ||
+        (tag === 'INPUT' && tgt.type !== 'range')) return;
+    const k = e.key;
+    if (k === 'ArrowLeft') { e.preventDefault(); pasoF(-1); }
+    else if (k === 'ArrowRight') { e.preventDefault(); pasoF(1); }
+    else if (k === 's' || k === 'S') marcarF('suelta');
+    else if (k === 'i' || k === 'I') marcarF('impacto');
+    else if (k === ' ') { if (tag === 'BUTTON') return;
+      e.preventDefault(); btnPausa.onclick(); }
+    else if (k === 'h' || k === 'H' || k === '?') ayudaSet(true);
+    else if (k === 'Escape') { ayudaSet(false); jsonSet(false); }
+  });
+
+  /* ───────  AYUDA (el dueño: «no entiendo el funcionamiento de las
+   * marcas») — panel con la explicación completa y los atajos.  ─────── */
+  const ayudaEl = document.getElementById('ayuda');
+  const jsonBoxEl = document.getElementById('jsonBox');
+  const jsonTxt = document.getElementById('jsonTxt');
+  const ayudaSet = (on) => ayudaEl.classList.toggle('abierto', !!on);
+  const jsonSet = (on) => jsonBoxEl.classList.toggle('abierto', !!on);
+  btnAyuda.onclick = () => ayudaSet(true);
+  document.getElementById('btnAyudaCerrar').onclick = () => ayudaSet(false);
+  document.getElementById('btnJsonCerrar').onclick = () => jsonSet(false);
+  document.getElementById('btnJsonSel').onclick = () => {
+    jsonTxt.focus(); jsonTxt.select(); };
+  ayudaEl.addEventListener('pointerdown', (e) => {
+    if (e.target === ayudaEl) ayudaSet(false); });
+  jsonBoxEl.addEventListener('pointerdown', (e) => {
+    if (e.target === jsonBoxEl) jsonSet(false); });
+
+  /* ───────  DATOS PARA EL JUEGO (JSON)  ───────
+   * fotogramas marcados + tiempos + posición LOCAL de las manos (metros,
+   * origen = raíz del personaje, frente +Z) de TODOS los clips marcados
+   * (base y cargados). Es lo que el juego necesita para preparar cada
+   * animación: spawn de la bola en SUELTA, contacto en IMPACTO. */
+  function datosJuego() {
+    const v = (p) => p ? [+p.x.toFixed(4), +p.y.toFixed(4), +p.z.toFixed(4)]
+      : null;
+    const clips = {};
+    for (const id of IDS) {
+      const imp = IMPACTOS[id];
+      if (!imp) continue;
+      const c = { nombre: NOMBRES[id] || id,
+        duracion_s: +DUR[id].toFixed(4),
+        fotogramas: Math.round(DUR[id] * FPS) };
+      const pos = POSCLAVES[id];
+      if (imp.fSuelta !== undefined)
+        c.suelta = { f: imp.fSuelta, t_s: +(imp.fSuelta / FPS).toFixed(4),
+          manoD: v(pos && pos.fSuelta && pos.fSuelta.d),
+          manoI: v(pos && pos.fSuelta && pos.fSuelta.i) };
+      const fI = imp.f !== undefined ? imp.f : imp.fImpacto;
+      const kI = imp.f !== undefined ? 'f' : 'fImpacto';
+      if (fI !== undefined)
+        c.impacto = { f: fI, t_s: +(fI / FPS).toFixed(4),
+          manoD: v(pos && pos[kI] && pos[kI].d),
+          manoI: v(pos && pos[kI] && pos[kI].i) };
+      clips[id] = c;
+    }
+    return { fps: FPS, avatar: nombreAvatar, alturaSujeto_m: H_SUJETO,
+      espacio: 'metros · origen = raíz del personaje · frente +Z', clips };
+  }
+  async function copiarDatos() {
+    const json = JSON.stringify(datosJuego(), null, 2);
+    let ok = false;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(json); ok = true; } } catch (e) {}
+    if (!ok) {
+      try { const ta = document.createElement('textarea');
+        ta.value = json;
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta); ta.select();
+        ok = document.execCommand('copy'); ta.remove(); } catch (e) {}
+    }
+    if (ok) banner('JSON copiado al portapapeles · pégalo en la orden para el juego',
+      2600, '');
+    else { estTitulo.textContent = 'Datos para el juego (JSON)';
+      jsonTxt.value = json; jsonSet(true);
+      jsonTxt.focus(); jsonTxt.select(); }
+  }
+  btnCopiar.onclick = copiarDatos;
+
+  /* ───────  PERSISTENCIA de las marcas (v5d)  ───────
+   * localStorage por NOMBRE de clip: sobreviven a la recarga de la
+   * página y a volver a cargar el mismo .glb (los ids «dinN» cambian
+   * entre sesiones, el nombre no). file:// puede bloquear storage →
+   * try/catch: sin persistencia el lab funciona exactamente igual. */
+  const LS_MARCAS = 'lab205_marcas_v1';
+  function leeLS() { try {
+      return JSON.parse(localStorage.getItem(LS_MARCAS) || '{}') || {};
+    } catch (e) { return {}; } }
+  function guardaMarcasLS() { try {
+      const g = {};
+      for (const id of IDS) { const imp = IMPACTOS[id];
+        if (!imp) continue;
+        const m = {};
+        if (imp.fSuelta !== undefined) m.fSuelta = imp.fSuelta;
+        if (imp.f !== undefined) m.fImpacto = imp.f;
+        if (imp.fImpacto !== undefined) m.fImpacto = imp.fImpacto;
+        if (m.fSuelta !== undefined || m.fImpacto !== undefined)
+          g[NOMBRES[id] || id] = m;
+      }
+      localStorage.setItem(LS_MARCAS, JSON.stringify(g));
+    } catch (e) {} }
+  function restauraMarcas(id) { const m = leeLS()[NOMBRES[id] || id];
+    if (!m || (m.fSuelta === undefined && m.fImpacto === undefined))
+      return false;
+    if (!IMPACTOS[id]) IMPACTOS[id] = {};
+    if (m.fSuelta !== undefined) IMPACTOS[id].fSuelta = m.fSuelta;
+    if (m.fImpacto !== undefined) {
+      /* los clips base de un solo impacto usan la clave «f»: conserva
+       * esa convención al restaurar (pantalla y JSON la leen de «f») */
+      if (IMPACTOS[id].f !== undefined) IMPACTOS[id].f = m.fImpacto;
+      else IMPACTOS[id].fImpacto = m.fImpacto;
+    }
+    return true; }
+
+  /* ═══════  ESTUDIO DE ESTÉTICA (v6) — materiales + complementos  ═══════
+   * preparar aquí el ASPECTO del avatar y trasladarlo al juego:
+   *  · MATERIAL por malla (lista o «Elegir con clic» — raycast que respeta
+   *    la pose animada): color, rugosidad, metal, emisivo. El material se
+   *    CLONA al primer toque (los GLB suelen COMPARTIR material entre
+   *    mallas) y el fundido del motor se re-parchea en el clon.
+   *  · COMPLEMENTOS: objetos .glb sin animaciones ni esqueleto humanoide,
+   *    anclados a UN HUESO con transform LOCAL (pos/rot°/escala) — siguen
+   *    la animación como parte del cuerpo.
+   *  · PERSISTENCIA (localStorage lab205_estetica_v1): configs por NOMBRE
+   *    de malla + base64 del objeto (≤ 2 MB). Re-anclaje por nombre
+   *    canónico al cambiar de avatar.
+   *  · SALIDA: jsonEstetica() — contrato para el juego. */
+  const LS_EST = 'lab205_estetica_v1';
+  const estPanel = document.getElementById('estetica');
+  const btnEstetica = document.getElementById('btnEstetica');
+  const btnEstCerrar = document.getElementById('btnEstCerrar');
+  const selMalla = document.getElementById('selMalla');
+  const btnPickMalla = document.getElementById('btnPickMalla');
+  const pickHint = document.getElementById('pickHint');
+  const matColor = document.getElementById('matColor');
+  const matRug = document.getElementById('matRug');
+  const valRug = document.getElementById('valRug');
+  const matMetal = document.getElementById('matMetal');
+  const valMetal = document.getElementById('valMetal');
+  const matEmi = document.getElementById('matEmi');
+  const matEmiInt = document.getElementById('matEmiInt');
+  const valEmiInt = document.getElementById('valEmiInt');
+  const btnMatRestaurar = document.getElementById('btnMatRestaurar');
+  const btnMatTodo = document.getElementById('btnMatTodo');
+  const btnObjeto = document.getElementById('btnObjeto');
+  const inpObjeto = document.getElementById('inpObjeto');
+  const listaComp = document.getElementById('listaComp');
+  const edCompEl = document.getElementById('edComp');
+  const selHueso = document.getElementById('selHueso');
+  const btnCompQuitar = document.getElementById('btnCompQuitar');
+  const btnEstJson = document.getElementById('btnEstJson');
+  const estTitulo = document.getElementById('estTitulo');
+  const slidersComp = { px: document.getElementById('cPx'),
+    py: document.getElementById('cPy'), pz: document.getElementById('cPz'),
+    rx: document.getElementById('cRx'), ry: document.getElementById('cRy'),
+    rz: document.getElementById('cRz'), es: document.getElementById('cEs') };
+  const valsComp = { px: document.getElementById('vPx'),
+    py: document.getElementById('vPy'), pz: document.getElementById('vPz'),
+    rx: document.getElementById('vRx'), ry: document.getElementById('vRy'),
+    rz: document.getElementById('vRz'), es: document.getElementById('vEs') };
+  const EST = { mats: [], sel: -1, compSel: -1, pick: false };
+  const hex = (c) => '#' + c.getHexString();
+  /* el nombre EXACTO del nodo (el juego busca el hueso por ese nombre;
+   * reconstruirlo desde el canon en minúsculas perdía las mayúsculas:
+   * «righthand» → «righthand» en vez de «RightHand») */
+  const huesoPretty = (k) => { const e = rigBase.get(k);
+    return e && e.nodo && e.nodo.name ? e.nodo.name : k; };
+  const claveMalla = (e) => e.nombre + (e.idx ? '[' + e.idx + ']' : '');
+
+  btnEstetica.onclick = () => { const on = !estPanel.classList.contains('abierto');
+    estPanel.classList.toggle('abierto', on);
+    btnEstetica.textContent = on ? 'Estética: sí' : 'Estética: no'; };
+  btnEstCerrar.onclick = () => { estPanel.classList.remove('abierto');
+    btnEstetica.textContent = 'Estética: no'; };
+
+  /* ── MATERIAL ── */
+  function montaListaMateriales() {
+    EST.mats.length = 0; EST.sel = -1;
+    if (!modelo) return;
+    modelo.traverse((o) => {
+      /* excluye los complementos (descendientes de un pivot comp_*) */
+      for (let p = o; p; p = p.parent)
+        if (String(p.name || '').indexOf('comp_') === 0) return;
+      if (!o.isMesh || !o.material) return;
+      const ms = Array.isArray(o.material) ? o.material : [o.material];
+      const nom = o.name || 'malla';
+      ms.forEach((mat, idx) => {
+        if (!mat) return;
+        EST.mats.push({ mesh: o, nombre: nom, idx, mat, clonado: false,
+          esSkin: o === skMesh && !Array.isArray(o.material),
+          base: { color: mat.color ? hex(mat.color) : '#ffffff',
+            rug: mat.roughness !== undefined ? mat.roughness : 1,
+            metal: mat.metalness !== undefined ? mat.metalness : 0,
+            emi: mat.emissive ? hex(mat.emissive) : '#000000',
+            emiInt: mat.emissiveIntensity !== undefined
+              ? mat.emissiveIntensity : 1 },
+          cfg: null });
+      });
+    });
+    rellenaSelMalla();
+    reaplicaMatsGuardados();
+  }
+  function rellenaSelMalla() {
+    selMalla.innerHTML = '';
+    EST.mats.forEach((e, i) => {
+      const op = document.createElement('option');
+      op.value = String(i);
+      op.textContent = claveMalla(e) + (e.esSkin ? ' (cuerpo)' : '');
+      selMalla.appendChild(op);
+    });
+  }
+  function seleccionaMalla(i) {
+    if (i < 0 || i >= EST.mats.length) return;
+    EST.sel = i; selMalla.value = String(i);
+    const e = EST.mats[i], c = e.cfg || e.base;
+    const std = 'roughness' in e.mat;
+    matRug.disabled = matMetal.disabled = matEmi.disabled =
+      matEmiInt.disabled = !std;
+    matColor.value = c.color;
+    matRug.value = String(c.rug); valRug.textContent = (+c.rug).toFixed(2);
+    matMetal.value = String(c.metal);
+    valMetal.textContent = (+c.metal).toFixed(2);
+    matEmi.value = c.emi; matEmiInt.value = String(c.emiInt);
+    valEmiInt.textContent = (+c.emiInt).toFixed(2);
+  }
+  function clonaSiToca(e) {
+    if (e.clonado) return;
+    e.mat = e.mat.clone();
+    if (Array.isArray(e.mesh.material)) {
+      const ms = e.mesh.material.slice();
+      ms[e.idx] = e.mat; e.mesh.material = ms;
+    } else e.mesh.material = e.mat;
+    if (e.esSkin) aplicaFade(e.mesh);   // fundido del motor sobre el clon
+    e.clonado = true;
+  }
+  function aplicaCfgMat(e, cfg) {
+    clonaSiToca(e);
+    e.mat.color.set(cfg.color);
+    if ('roughness' in e.mat) e.mat.roughness = +cfg.rug;
+    if ('metalness' in e.mat) e.mat.metalness = +cfg.metal;
+    if (e.mat.emissive) e.mat.emissive.set(cfg.emi);
+    if ('emissiveIntensity' in e.mat) e.mat.emissiveIntensity = +cfg.emiInt;
+    e.cfg = { color: cfg.color, rug: +cfg.rug, metal: +cfg.metal,
+      emi: cfg.emi, emiInt: +cfg.emiInt };
+  }
+  function editaMat(campo, valor) {
+    if (EST.sel < 0) return;
+    const e = EST.mats[EST.sel];
+    const c = Object.assign({}, e.cfg || e.base);
+    c[campo] = valor;
+    aplicaCfgMat(e, c);
+    guardaEsteticaLS();
+  }
+  selMalla.addEventListener('change', () => seleccionaMalla(+selMalla.value));
+  matColor.addEventListener('input', () => editaMat('color', matColor.value));
+  matRug.addEventListener('input', () => { editaMat('rug', matRug.value);
+    valRug.textContent = (+matRug.value).toFixed(2); });
+  matMetal.addEventListener('input', () => { editaMat('metal', matMetal.value);
+    valMetal.textContent = (+matMetal.value).toFixed(2); });
+  matEmi.addEventListener('input', () => editaMat('emi', matEmi.value));
+  matEmiInt.addEventListener('input', () => {
+    editaMat('emiInt', matEmiInt.value);
+    valEmiInt.textContent = (+matEmiInt.value).toFixed(2); });
+  btnMatRestaurar.onclick = () => { if (EST.sel < 0) return;
+    const e = EST.mats[EST.sel];
+    aplicaCfgMat(e, e.base); e.cfg = null;
+    guardaEsteticaLS(); seleccionaMalla(EST.sel);
+    banner('material restaurado («' + claveMalla(e) + '»)', 1600, ''); };
+  btnMatTodo.onclick = () => { for (const e of EST.mats) {
+      aplicaCfgMat(e, e.base); e.cfg = null; }
+    guardaEsteticaLS();
+    if (EST.sel >= 0) seleccionaMalla(EST.sel);
+    banner('materiales restaurados (todos)', 1600, ''); };
+
+  /* elegir malla con UN toque sobre el cuerpo: raycast en fase de captura
+   * (así no arranca la órbita) — three skinnea el raycast a la pose viva */
+  const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
+  btnPickMalla.onclick = () => { EST.pick = !EST.pick;
+    btnPickMalla.classList.toggle('sel', EST.pick);
+    pickHint.textContent = EST.pick ? 'toca una parte del cuerpo…' : ''; };
+  renderer.domElement.addEventListener('pointerdown', (ev) => {
+    if (!EST.pick) return;
+    ev.stopImmediatePropagation(); ev.preventDefault();
+    const r = renderer.domElement.getBoundingClientRect();
+    _ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1,
+             -((ev.clientY - r.top) / r.height) * 2 + 1);
+    _ray.setFromCamera(_ndc, cam);
+    const hits = _ray.intersectObjects(EST.mats.map((e) => e.mesh), false);
+    if (hits.length) {
+      const h = hits[0];
+      const i = EST.mats.findIndex((e) => e.mesh === h.object &&
+        (!Array.isArray(e.mesh.material) || e.idx === h.face.materialIndex));
+      if (i >= 0) { seleccionaMalla(i);
+        banner('malla «' + claveMalla(EST.mats[i]) + '» seleccionada',
+          1600, ''); }
+    }
+    EST.pick = false; btnPickMalla.classList.remove('sel');
+    pickHint.textContent = '';
+  }, true);
+
+  /* ── COMPLEMENTOS ── */
+  function rellenaHuesos() {
+    selHueso.innerHTML = '';
+    for (const k of Array.from(rigBase.keys()).sort()) {
+      const op = document.createElement('option');
+      op.value = k;
+      op.textContent = huesoPretty(k);
+      selHueso.appendChild(op);
+    }
+  }
+  function anclaComplemento(c) {
+    c.pivot.removeFromParent();
+    const e = rigBase.get(c.hueso);
+    if (e) { e.nodo.add(c.pivot); c.pivot.visible = true; }
+    else c.pivot.visible = false;      // hueso ausente en este avatar
+    /* v6c · UNIDADES EN METROS, MÉTODO EXACTO: los rigs Mixamo arrastran
+     * escalas de cadena con shear (×100 cadera → 122 con el holder) y
+     * decompose no basta. pos = offset en METROS desde el origen del
+     * hueso en el ESPACIO DEL AVATAR (raiz, frente +Z) → offset local
+     * EXACTO = inversa(matrixWorld del hueso) × (origen + pos). El
+     * contenido escala con la media de las 3 direcciones del hueso. */
+    if (e) {
+      raiz.updateMatrixWorld(true);
+      _pA.setFromMatrixPosition(e.nodo.matrixWorld);   // hueso (mundo)
+      _pB.copy(_pA); raiz.worldToLocal(_pB);           // hueso (raiz)
+      _pB.x += c.pos[0]; _pB.y += c.pos[1]; _pB.z += c.pos[2];
+      raiz.localToWorld(_pB);                          // destino (mundo)
+      _mA.copy(e.nodo.matrixWorld).invert();
+      _pB.applyMatrix4(_mA);                           // offset local exacto
+      c.pivot.position.copy(_pB);
+      const f = (deltaMundoLocal(e, _EJEX) + deltaMundoLocal(e, _EJEY) +
+        deltaMundoLocal(e, _EJEZ)) / 3;
+      c.fix.scale.setScalar(f > 1e-6 ? 1 / f : 1);
+    } else c.fix.scale.setScalar(1);
+    c.pivot.rotation.set(c.rotDeg[0] * Math.PI / 180,
+      c.rotDeg[1] * Math.PI / 180, c.rotDeg[2] * Math.PI / 180);
+    c.pivot.scale.setScalar(1);
+    c.cont.scale.setScalar(c.escala);
+  }
+  /* re-ancla UN complemento con el matrixWorld ACTUAL (se llama por frame
+   * desde el bucle: el offset sigue la animación y los metros son exactos
+   * SIEMPRE — sin esto, el ancla horneada con la matriz de un instante
+   * quedaba desfasada respecto de la pose que se renderiza) */
+  function reanclaUno(c) {
+    if (!c.pivot.parent) return;       // hueso ausente en este avatar
+    const e = rigBase.get(c.hueso);
+    if (!e) return;
+    raiz.updateMatrixWorld(true);
+    _pA.setFromMatrixPosition(e.nodo.matrixWorld);
+    _pB.copy(_pA); raiz.worldToLocal(_pB);
+    _pB.x += c.pos[0]; _pB.y += c.pos[1]; _pB.z += c.pos[2];
+    raiz.localToWorld(_pB);
+    _mA.copy(e.nodo.matrixWorld).invert();
+    _pB.applyMatrix4(_mA);
+    c.pivot.position.copy(_pB);
+    const f = (deltaMundoLocal(e, _EJEX) + deltaMundoLocal(e, _EJEY) +
+      deltaMundoLocal(e, _EJEZ)) / 3;
+    c.fix.scale.setScalar(f > 1e-6 ? 1 / f : 1);
+  }
+  const _mA = new THREE.Matrix4(), _pA = new THREE.Vector3(),
+    _pB = new THREE.Vector3(), _pC = new THREE.Vector3();
+  const _EJEX = new THREE.Vector3(1, 0, 0), _EJEY = new THREE.Vector3(0, 1, 0),
+    _EJEZ = new THREE.Vector3(0, 0, 1);
+  function deltaMundoLocal(e, v) {
+    /* longitud en mundo del vector local v del hueso (inmune a shear) */
+    _pC.set(v.x, v.y, v.z).applyMatrix4(e.nodo.matrixWorld);
+    _pA.setFromMatrixPosition(e.nodo.matrixWorld);
+    return _pC.sub(_pA).length();
+  }
+  /* monta la estructura pivot → fix (anula la escala del hueso) → cont
+   * (escala del usuario) → escena del objeto */
+  function montaComplemento(gltf, nombre, def) {
+    const pivot = new THREE.Group();
+    pivot.name = 'comp_' + nombre;
+    const fix = new THREE.Group(); fix.name = 'comp_fix';
+    const cont = new THREE.Group(); cont.name = 'comp_cont';
+    cont.add(gltf.scene); fix.add(cont); pivot.add(fix);
+    return { nombre, hueso: def.hueso || (rigBase.has('mixamorighead')
+        ? 'mixamorighead' : (selHueso.value || 'mixamorighips')),
+      pivot, fix, cont, pos: def.pos || [0, 0, 0],
+      rotDeg: def.rotDeg || [0, 0, 0], escala: def.escala || 1,
+      glbB64: def.glbB64 || null };
+  }
+  function reanclaComplementos() { for (const c of COMPS) anclaComplemento(c); }
+  function anadeComplemento(gltf, nombre, b64) {
+    const c = montaComplemento(gltf, nombre, { glbB64: b64 });
+    COMPS.push(c);
+    anclaComplemento(c);
+    /* auto-encaje inicial: el objeto entra a ~0.25 m de lado máximo
+     * (el usuario lo afina con los sliders; el JSON guarda el valor) */
+    const e = rigBase.get(c.hueso);
+    let f = 1;
+    if (e) { raiz.updateMatrixWorld(true);
+      f = (deltaMundoLocal(e, _EJEX) + deltaMundoLocal(e, _EJEY) +
+        deltaMundoLocal(e, _EJEZ)) / 3; }
+    const caja = new THREE.Box3().setFromObject(gltf.scene);
+    const tam = caja.getSize(new THREE.Vector3());
+    const mx = Math.max(tam.x, tam.y, tam.z) || 1;
+    c.escala = Math.min(10, Math.max(0.001, 0.25 / (mx * f || 1)));
+    anclaComplemento(c);
+    EST.compSel = COMPS.length - 1;
+    rellenaHuesos(); pintaListaComp(); editaCompUI();
+    guardaEsteticaLS();
+    banner('complemento «' + nombre + '» en ' + huesoPretty(c.hueso) +
+      ' · ajusta pos/rot/escala', 2600, '');
+  }
+  function pintaListaComp() {
+    listaComp.innerHTML = '';
+    COMPS.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.textContent = (i === EST.compSel ? '▸ ' : '') + c.nombre +
+        ' · ' + huesoPretty(c.hueso);
+      if (i === EST.compSel) b.classList.add('sel');
+      b.onclick = () => { EST.compSel = i; pintaListaComp(); editaCompUI(); };
+      listaComp.appendChild(b);
+    });
+  }
+  function editaCompUI() {
+    const c = COMPS[EST.compSel];
+    edCompEl.style.display = c ? 'block' : 'none';
+    if (!c) return;
+    selHueso.value = rigBase.has(c.hueso) ? c.hueso : '';
+    slidersComp.px.value = String(c.pos[0]);
+    slidersComp.py.value = String(c.pos[1]);
+    slidersComp.pz.value = String(c.pos[2]);
+    slidersComp.rx.value = String(c.rotDeg[0]);
+    slidersComp.ry.value = String(c.rotDeg[1]);
+    slidersComp.rz.value = String(c.rotDeg[2]);
+    slidersComp.es.value = String(c.escala);
+    for (const k of ['px', 'py', 'pz', 'rx', 'ry', 'rz', 'es'])
+      valsComp[k].textContent = (+slidersComp[k].value).toFixed(3);
+  }
+  function editComp(k, v) {
+    const c = COMPS[EST.compSel]; if (!c) return;
+    if (k === 'es') c.escala = +v;
+    else if (k[0] === 'p') c.pos['xyz'.indexOf(k[1])] = +v;
+    else c.rotDeg['xyz'.indexOf(k[1])] = +v;
+    anclaComplemento(c);
+    guardaEsteticaLS();
+  }
+  for (const k of ['px', 'py', 'pz', 'rx', 'ry', 'rz', 'es']) {
+    slidersComp[k].addEventListener('input', () => {
+      editComp(k, slidersComp[k].value);
+      valsComp[k].textContent = (+slidersComp[k].value).toFixed(2); });
+  }
+  selHueso.addEventListener('change', () => {
+    const c = COMPS[EST.compSel];
+    if (c && selHueso.value) { c.hueso = selHueso.value;
+      anclaComplemento(c); guardaEsteticaLS(); pintaListaComp(); } });
+  btnCompQuitar.onclick = () => { const c = COMPS[EST.compSel];
+    if (!c) return;
+    c.pivot.removeFromParent();
+    c.pivot.traverse((o) => { if (o.geometry) o.geometry.dispose();
+      const ms = Array.isArray(o.material) ? o.material :
+        (o.material ? [o.material] : []);
+      for (const m of ms) m.dispose(); });
+    COMPS.splice(EST.compSel, 1);
+    EST.compSel = Math.min(EST.compSel, COMPS.length - 1);
+    pintaListaComp(); editaCompUI(); guardaEsteticaLS();
+    banner('complemento quitado', 1600, ''); };
+  btnObjeto.onclick = () => inpObjeto.click();
+  inpObjeto.addEventListener('change', () => {
+    cargaObjetos(Array.from(inpObjeto.files || []));
+    inpObjeto.value = '';
+  });
+  async function cargaObjetos(files) {
+    for (const f of files) {
+      if (!/\.glb$/i.test(f.name)) continue;
+      try {
+        const buf = await f.arrayBuffer();
+        const gltf = await new Promise((ok, ko) =>
+          cargador.parse(buf, '', ok, ko));
+        anadeComplemento(gltf, f.name.replace(/\.glb$/i, '') || 'objeto',
+          arrayBufferABase64(buf));
+      } catch (err) { fatal('objeto ' + f.name + ': ' + (err.message || err)); }
+    }
+  }
+  function arrayBufferABase64(buf) {
+    const b = new Uint8Array(buf); let s = '';
+    for (let i = 0; i < b.length; i += 0x8000)
+      s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return btoa(s);
+  }
+  function base64ABuffer(b64) {
+    const s = atob(b64), b = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i);
+    return b.buffer;
+  }
+
+  /* ── PERSISTENCIA + SALIDA (JSON = contrato del juego) ── */
+  function guardaEsteticaLS() { try {
+      const g = { mats: {}, comps: [] };
+      for (const e of EST.mats) { if (!e.cfg) continue;
+        g.mats[claveMalla(e)] = { color: e.cfg.color, rug: e.cfg.rug,
+          metal: e.cfg.metal, emi: e.cfg.emi, emiInt: e.cfg.emiInt }; }
+      for (const c of COMPS) g.comps.push({ nombre: c.nombre,
+        hueso: c.hueso, pos: c.pos, rotDeg: c.rotDeg, escala: c.escala,
+        glb: c.glbB64 || null });
+      localStorage.setItem(LS_EST, JSON.stringify(g));
+    } catch (e) {} }
+  function leeEsteticaLS() { try {
+      return JSON.parse(localStorage.getItem(LS_EST) || '{}') || {};
+    } catch (e) { return {}; } }
+  function reaplicaMatsGuardados() {
+    const ms = leeEsteticaLS().mats || {};
+    for (const e of EST.mats) {
+      const cfg = ms[claveMalla(e)]; if (!cfg) continue;
+      aplicaCfgMat(e, cfg);
+    }
+    if (EST.mats.length) seleccionaMalla(0);
+  }
+  async function restauraComplementosLS() {
+    const cs = leeEsteticaLS().comps || [];
+    for (const c of cs) {
+      if (!c.nombre || !c.hueso) continue;
+      if (!c.glb) { banner('«' + c.nombre + '» guardado sin el .glb (>2 MB): ' +
+        'vuelve a cargarlo con «Cargar objeto»', 3200, ''); continue; }
+      try {
+        const gltf = await new Promise((ok, ko) =>
+          cargador.parse(base64ABuffer(c.glb), '', ok, ko));
+        COMPS.push(montaComplemento(gltf, c.nombre,
+          { hueso: c.hueso, pos: c.pos, rotDeg: c.rotDeg,
+            escala: c.escala, glbB64: c.glb }));
+        anclaComplemento(COMPS[COMPS.length - 1]);
+      } catch (e) {}
+    }
+    if (COMPS.length) { EST.compSel = COMPS.length - 1;
+      rellenaHuesos(); pintaListaComp(); editaCompUI(); }
+  }
+  function jsonEstetica() {
+    const v = (a) => a.map((x) => +(+x).toFixed(4));
+    const mats = [];
+    for (const e of EST.mats) { if (!e.cfg) continue;
+      mats.push({ malla: claveMalla(e), color: e.cfg.color,
+        rugosidad: +e.cfg.rug.toFixed(3), metal: +e.cfg.metal.toFixed(3),
+        emisivo: e.cfg.emi, emisivoInt: +e.cfg.emiInt.toFixed(3) }); }
+    const comps = COMPS.map((c) => ({ nombre: c.nombre + '.glb',
+      hueso: huesoPretty(c.hueso), pos: v(c.pos),
+      rotGrados: v(c.rotDeg), escala: +(+c.escala).toFixed(4) }));
+    return { version: 1, tipo: 'estetica_avatar_crazypp',
+      avatar: nombreAvatar, alturaSujeto_m: H_SUJETO,
+      espacio: 'pos = offset en METROS desde el origen del hueso, en el espacio del avatar (frente +Z) · rotGrados = giro sobre los ejes locales del hueso · escala multiplica el objeto · el juego lo recalcula POR FRAME igual que el lab: position del grupo anclado al hueso = inversa(matrixWorld del hueso) × (origenMundoDelHueso + pos) y un grupo interior con scale = 1 / media(longitudesMundoDeLos3EjesDelHueso)',
+      materiales: mats, complementos: comps };
+  }
+  async function copiarEstetica() {
+    const json = JSON.stringify(jsonEstetica(), null, 2);
+    let ok = false;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(json); ok = true; } } catch (e) {}
+    if (ok) banner('JSON de estética copiado al portapapeles', 2400, '');
+    else { estTitulo.textContent =
+        'Estética del avatar (JSON para el juego)';
+      jsonTxt.value = json; jsonSet(true);
+      jsonTxt.focus(); jsonTxt.select(); }
+  }
+  btnEstJson.onclick = copiarEstetica;
+
+  function lanzar(id) {
+    const nxt = acciones[id];
+    const cur = acciones[activo];
+    nxt.paused = false;
+    /* FIX v5a (el «no reproduce ninguna animación»): el peso BASE del
+     * clip entrante debe ser 1. crossFadeTo→fadeIn multiplica base ×
+     * rampa 0→1: con base 0 (como hacía setEffectiveWeight(0)) el peso
+     * efectivo era 0 para SIEMPRE y el personaje quedaba petrificado en
+     * el rest aunque el label/scrubber siguieran avanzando. */
+    if (cur === nxt) { nxt.reset(); nxt.setEffectiveWeight(1); nxt.play(); }
+    else { nxt.reset(); nxt.setEffectiveWeight(1); nxt.play();
+      cur.crossFadeTo(nxt, FADE, false); }
+    activo = id; fase = 'clip'; tFase = 0;
+    /* lanzar SIEMPRE reanuda (v5c): sale del congelado del scrubber/
+     * paso a paso — si no, un clip elegido tras congelar quedaba parado */
+    pausa = false; scrubbing = false;
+    btnPausa.textContent = 'Pausa';
+    fPrev = -1;
+    scrub.max = String(Math.round(DUR[id] * FPS));
+    scrub.value = '0';
+    pintaSel(); pintaClaves(); pintaTicks(); pintaEsferas();
+  }
+
+  /* ─────────  carga DINÁMICA de GLB (workflow del dueño)  ───────── */
+  let nDin = 0;
+  async function cargaArchivos(files) {
+    for (const f of files) {
+      if (!/\.glb$/i.test(f.name)) continue;
+      try {
+        const buf = await f.arrayBuffer();
+        const gltf = await new Promise((ok, ko) =>
+          cargador.parse(buf, '', ok, ko));
+        /* los clips de Cascadeur traen malla + 1 animación; un avatar
+         * típico trae malla y NINGUNA animación. Si trae malla Y animación
+         * se asume clip (workflow del dueño); para avatares con animación
+         * horneada está el botón «Cargar avatar». */
+        let conMalla = false;
+        gltf.scene.traverse((o) => { if (o.isSkinnedMesh) conMalla = true; });
+        /* v6 · tres clases de .glb (en este orden): CON animaciones →
+         * CLIP (los mocap de Cascadeur son humanoides Y traen animación:
+         * hay que mirar las animaciones PRIMERO o el saque se montaría
+         * como avatar) · sin animaciones + esqueleto humanoide → AVATAR ·
+         * sin animaciones y sin esqueleto humanoide → COMPLEMENTO
+         * (máscara, gorra, raqueta…). Antes un accesorio abortaba con
+         * «esqueleto humanoide no reconocido». */
+        const esHumanoide = conMalla &&
+          mapeaRigAvatar(gltf.scene).has('mixamorighips');
+        if (gltf.animations.length) {
+          /* → sigue el flujo de clip más abajo */
+        } else if (esHumanoide) {
+          await montaNuevoAvatar(gltf,
+            f.name.replace(/\.glb$/i, '') || 'avatar');
+          continue;
+        } else {
+          anadeComplemento(gltf,
+            f.name.replace(/\.glb$/i, '') || 'objeto',
+            arrayBufferABase64(buf));
+          continue;
+        }
+        const nombre = f.name.replace(/\.glb$/i, '').replace(/^basico_/, '') ||
+          'clip' + (++nDin);
+        const id = 'din' + (++nDin);
+        const rigClip = mapaRig(gltf.scene);
+        crudos[id] = { anim: gltf.animations[0], rigClip };
+        montaAccion(id, retargetClip(crudos[id].anim, rigClip, id), false);
+        NOMBRES[id] = nombre;
+        IMPACTOS[id] = null;            // sin marcas: las pone el dueño (S/I)
+        /* v5d: el mismo .glb ya marcado en una sesión anterior → sus
+         * marcas vuelven solas (por nombre) y el sistema las aplica */
+        const restaura = restauraMarcas(id);
+        if (restaura) calculaClavesUno(id);
+        IDS.push(id);
+        const b = document.createElement('button');
+        b.dataset.clip = id; b.textContent = nombre;
+        hud2.insertBefore(b, scrubWrap);
+        enlazaBoton(b);
+        clipAuto = id; lanzar(id);      // lo lanza ya para verlo al momento
+        banner('clip «' + nombre + '» cargado' + (restaura ?
+          ' · marcas restauradas de la sesión anterior' : '') +
+          ' · para el juego: colócate en el fotograma exacto (scrubber o ←/→) y pulsa S = suelta de bola · I = impacto', 3600, '');
+      } catch (err) { fatal('GLB ' + f.name + ': ' + (err.message || err)); }
+    }
+  }
+  inpGlb.addEventListener('change', () => {
+    cargaArchivos(Array.from(inpGlb.files || []));
+    inpGlb.value = '';
+  });
+  addEventListener('dragover', (e) => e.preventDefault());
+  addEventListener('drop', (e) => { e.preventDefault();
+    cargaArchivos(Array.from(e.dataTransfer ? e.dataTransfer.files : [])); });
+
+  /* ─────────  cargador de AVATARES (mismos movimientos en otro cuerpo)  ──
+   * retargetiza TODOS los clips (5 base + dinámicos) al esqueleto nuevo:
+   * nombres Mixamo con o sin prefijo o Hips/Spine/LeftArm…; re-escala el
+   * cuerpo a la altura del motor (1,80 m de sujeto) y sigue el ciclo AUTO. */
+  async function montaNuevoAvatar(gltf, nombre) {
+    const rigNvo = mapeaRigAvatar(gltf.scene);
+    const faltan = CORE.filter((c) => !rigNvo.has(c));
+    if (!rigNvo.has('mixamorighips') || faltan.length > 4)
+      throw new Error('esqueleto humanoide no reconocido («' + nombre +
+        '»): mapeados ' + rigNvo.size + ' huesos, faltan ' + faltan.length +
+        ' core (' + faltan.slice(0, 4).join(', ') + '…)');
+    montaModelo(gltf.scene);
+    sustituyeRig(rigNvo);
+    const mezclaVieja = mixer;
+    mezclaVieja.stopAllAction();
+    if (mezclaVieja.getRoot()) mezclaVieja.uncacheRoot(mezclaVieja.getRoot());
+    mixer = new THREE.AnimationMixer(raiz);
+    for (const k of Object.keys(acciones)) delete acciones[k];
+    for (const id of IDS) {
+      const c = crudos[id];
+      if (!c) continue;
+      montaAccion(id, retargetClip(c.anim, c.rigClip, id), id === 'idle');
+    }
+    YAW = yawFrente();
+    raiz.rotation.y = YAW + yawExtra;
+    calculaClaves();
+    nombreAvatar = nombre;
+    btnAvatar.textContent = 'Avatar: ' + nombreAvatar;
+    pintaClaves(); pintaTicks(); pintaEsferas(); pintaSel();
+    /* v6 · el estudio sigue al avatar nuevo: mallas del cuerpo, huesos
+     * del select y complementos re-anclados por nombre canónico */
+    montaListaMateriales(); rellenaHuesos(); reanclaComplementos();
+    fase = 'guardia'; tFase = 0;
+    lanzar(auto && clipAuto ? clipAuto : activo);
+    banner('avatar «' + nombreAvatar + '» montado · ' + IDS.length +
+      ' clips retargetizados · huesos ' + rigNvo.size, 3000, '');
+  }
+  async function cambiaAvatar(file) {
+    try {
+      etq.textContent = 'cargando avatar ' + file.name + '…';
+      const buf = await file.arrayBuffer();
+      const gltf = await new Promise((ok, ko) =>
+        cargador.parse(buf, '', ok, ko));
+      await montaNuevoAvatar(gltf, file.name.replace(/\.glb$/i, '') ||
+        'avatar');
+    } catch (err) {
+      fatal('avatar ' + file.name + ': ' + (err.message || err));
+    }
+  }
+
+  /* v5d: marcas guardadas por el navegador en sesiones anteriores */
+  let nRest = 0;
+  for (const id of IDS) if (restauraMarcas(id)) nRest++;
+  if (nRest) banner('marcas restauradas de la sesión anterior (' + nRest +
+    ' clips)', 2800, '');
+
+  /* arranque: idle BREATHING (fix v4: v3 lo dejaba pausado/congelado por
+   * poseExacta del anclaje) y el AUTO entra en el ciclo del golpe */
+  calculaClaves();                  // posiciones mundiales de suelta/impacto
+  pintaSel(); pintaClaves(); pintaTicks(); pintaEsferas();
+  /* v6 · estudio de estética: mallas editables + huesos + complementos
+   * guardados en sesiones anteriores (base64 → re-anclaje) */
+  montaListaMateriales();
+  rellenaHuesos();
+  restauraComplementosLS();
+  acciones.idle.paused = false;
+  scrub.max = String(Math.round(DUR.idle * FPS));
+
+  /* medidas en vivo (detección visual de hundimiento) */
+  function medidasTxt() {
+    const hC = rigBase.get('mixamorigheadtop_end') ||
+      rigBase.get('mixamorighead');
+    const hCa = rigBase.get('mixamorighips');
+    const pI = rigBase.get('mixamorigleftfoot');
+    const pD = rigBase.get('mixamorigrightfoot');
+    if (!hC || !hCa) return '';
+    const c = hC.nodo.getWorldPosition(_vP).y;
+    const ca = hCa.nodo.getWorldPosition(_vP).y;
+    let p = NaN;
+    if (pI) p = pI.nodo.getWorldPosition(_vP).y;
+    if (pD) p = Math.min(p, pD.nodo.getWorldPosition(_vP).y);
+    return 'cabeza ' + c.toFixed(2) + ' · cadera ' + ca.toFixed(2) +
+      ' · pie ' + p.toFixed(2) + ' m · escala ' + ESCALA.toFixed(3) +
+      ' · yaw ' + ((YAW + yawExtra) * 180 / Math.PI).toFixed(0) + '°';
+  }
+
+  let prev = performance.now(), tMed = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
+    const dts = (pausa || scrubbing) ? 0 : dt * vel;
+    if (camState.auto) camState.theta += 0.30 * dt;
+
+    /* ciclo del juego: golpe → clamp f-final (DWELL_FIN) → idle
+     * (DWELL_GUARDIA) → relanza el clip del AUTO */
+    const acc = acciones[activo];
+    if (dts > 0) {
+      tFase += dts;
+      if (activo === 'idle') {
+        if (auto && clipAuto && tFase >= DWELL_GUARDIA) lanzar(clipAuto);
+      } else if (!acc.isRunning()) {
+        if (auto && clipAuto && tFase >= DWELL_FIN) lanzar('idle');
+        else fase = 'fin';
+      } else fase = 'clip';
+    }
+    mixer.update(dts);
+
+    /* v6c · re-anclar los complementos al matrixWorld ACTUAL de su hueso
+     * (tras el mixer, antes del render) — el accesorio sigue la animación
+     * y el offset en metros se mantiene exacto en cualquier pose */
+    if (COMPS.length) for (const c of COMPS) reanclaUno(c);
+
+    /* cámara orbital (sin allocations) */
+    const sp = Math.sin(camState.phi), cp = Math.cos(camState.phi);
+    cam.position.set(
+      OBJETIVO.x + camState.radio * sp * Math.sin(camState.theta),
+      OBJETIVO.y + camState.radio * cp,
+      OBJETIVO.z + camState.radio * sp * Math.cos(camState.theta));
+    cam.lookAt(OBJETIVO);
+    renderer.render(esc, cam);
+
+    /* etiqueta + scrubber + medidas */
+    const tAcc = acc.time, fAcc = tAcc * FPS;
+    const fTot = Math.round(DUR[activo] * FPS);
+    const imp = IMPACTOS[activo];
+    let marca = '';
+    if (imp && imp.f !== undefined && Math.abs(fAcc - imp.f) < 0.6)
+      marca = ' · <span class="imp">● IMPACTO f' + imp.f + '</span>';
+    if (imp && imp.fSuelta !== undefined && Math.abs(fAcc - imp.fSuelta) < 0.6)
+      marca = ' · <span class="imp">● SUELTA f' + imp.fSuelta + '</span>';
+    if (imp && imp.fImpacto !== undefined && Math.abs(fAcc - imp.fImpacto) < 0.6)
+      marca = ' · <span class="imp">● IMPACTO f' + imp.fImpacto + '</span>';
+    /* banner al CRUZAR un fotograma clave en reproducción (no en scrub) */
+    if (!scrubbing && fPrev >= 0 && fAcc > fPrev && imp) {
+      const cruza = (f) => fPrev < f && fAcc >= f;
+      if (imp.fSuelta !== undefined && cruza(imp.fSuelta))
+        muestraClave('suelta', imp.fSuelta);
+      const fImp = imp.f !== undefined ? imp.f : imp.fImpacto;
+      if (fImp !== undefined && cruza(fImp)) muestraClave('impacto', fImp);
+    }
+    fPrev = fAcc;
+    const estado = scrubbing ? ' · scrub' : pausa ? ' · congelado' :
+      (!acc.isRunning() && activo !== 'idle') ? ' · fin (clamp)' :
+      (fase === 'guardia' ? ' · guardia' : '');
+    /* v5c: si hay un error fatal, el HUD lo conserva (no se pisa) */
+    if (!errTravado) etq.innerHTML = '<b>' + (NOMBRES[activo] || activo) +
+      '</b> · f' + Math.min(fTot, Math.round(fAcc)) + '/' + fTot + ' · t ' +
+      tAcc.toFixed(2) + ' s' + marca + estado;
+    if (!scrubbing && document.activeElement !== scrub) {
+      scrub.max = String(Math.round(DUR[activo] * FPS));
+      scrub.value = String(fAcc);
+      let tMarcas;
+      if (!imp) tMarcas = (activo === 'idle')
+        ? 'idle — sin marcas (no aplica)'
+        : 'sin marcas — pulsa S (suelta) / I (impacto) en el fotograma';
+      else {
+        const hayS = imp.fSuelta !== undefined;
+        const fI = imp.f !== undefined ? imp.f : imp.fImpacto;
+        tMarcas = (hayS ? 'suelta f' + imp.fSuelta
+          : 'suelta sin marcar (S, solo saques)') + ' → ' +
+          (fI !== undefined ? 'impacto f' + fI
+            : 'impacto sin marcar (I)');
+      }
+      scrubTxt.textContent = (NOMBRES[activo] || activo) + ' — ' +
+        tMarcas + ' · duración ' + DUR[activo].toFixed(3) + ' s';
+    }
+    tMed += dt;
+    if (tMed > 0.25) { tMed = 0; medidas.textContent = medidasTxt(); }
+    window.__lab205 = { activo, fase, clipAuto, t: +tAcc.toFixed(3),
+      frame: Math.round(fAcc), fTot, dur: DUR[activo],
+      avatar: nombreAvatar, claves: IMPACTOS, posClaves: POSCLAVES,
+      lanzar, poseExacta, marcar: marcarF, borrarMarcas, datosJuego,
+      acciones, mixer, raiz, rigBase, ESCALA, YAW,
+      estetica: { mats: EST.mats, comps: COMPS, json: jsonEstetica,
+        selecciona: seleccionaMalla },
+      medidas: medidasTxt() };
+  }
+  requestAnimationFrame(frame);
+}
+</script></body></html>

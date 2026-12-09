@@ -1,0 +1,14 @@
+{
+  "created": 1796805603,
+  "id": "20261209164002fb6f0d4b45ed4751",
+  "request_id": "20261209164002fb6f0d4b45ed4751",
+  "text": "Si el rival no la devuelve punto para ti, mira el ejemplo.",
+  "usage": {
+    "completion_tokens": 17,
+    "prompt_tokens": 114,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 131
+  }
+}

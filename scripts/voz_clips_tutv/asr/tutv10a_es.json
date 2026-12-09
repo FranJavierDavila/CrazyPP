@@ -1,0 +1,14 @@
+{
+  "created": 1796805070,
+  "id": "20261209163110985c2777f95c4b34",
+  "request_id": "20261209163110985c2777f95c4b34",
+  "text": "已知道一切，点击开始游戏，我们在桌游中见面。",
+  "usage": {
+    "completion_tokens": 15,
+    "prompt_tokens": 116,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 131
+  }
+}

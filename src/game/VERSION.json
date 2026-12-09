@@ -1,10 +1,10 @@
 {
-  "version": "3.11.37-R258",
-  "fase": 258,
-  "faseNombre": "R258d · Higiene de salida extendida: barrido de orfos de UI (panel del prompt) en goHomeHall, dos pases",
+  "version": "3.11.38-VOZ2",
+  "fase": 259,
+  "faseNombre": "VOZ2 · banco de voz nuevo del tutorial (MP3 del dueño) + gatillo resaltado en su paso + tutfin al terminar la academia",
   "sdk": "1.6.0",
   "fecha": "2026-12-09",
-  "hub": "v31137-r258",
+  "hub": "v31138-voz2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 3032191,
-  "golden": "31d8a3ae415568631f7ffd751be240e1b7993b85d9f646df58f6a9b44ee84be4"
+  "tamano": 3034265,
+  "golden": "3a1fa20c0cb5521d540c996acf25ae955e8025b49579b1f0c519931c03a39b58"
 }

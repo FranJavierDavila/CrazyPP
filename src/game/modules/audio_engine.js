@@ -54,6 +54,8 @@ const VOICE_FULL = {
     'dificultad facil': ['dificultad_facil'],
     'dificultad media': ['dificultad_media'],
     'dificultad dificil': ['dificultad_dificil'],
+    // r114 · fin de la academia con la voz del dueño (átomo tutfin)
+    'ya sabes jugar bienvenido a crazy ping pong': ['tutfin'],
   },
   en: {
     'survival mode keep the rally going': ['modo_supervivencia'],
@@ -81,6 +83,8 @@ const VOICE_FULL = {
     'easy difficulty': ['dificultad_facil'],
     'medium difficulty': ['dificultad_media'],
     'hard difficulty': ['dificultad_dificil'],
+    // r114 · end of the academy with the owner's voice (tutfin atom)
+    'you know how to play welcome to crazy ping pong': ['tutfin'],
   },
 };
 

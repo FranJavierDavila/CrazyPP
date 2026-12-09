@@ -4826,6 +4826,8 @@ window.__PP_CORE = {
 
   let step = 0;
   let subfase = 0;              // r65 · acción actual del paso 1 (0..4)
+  let pend1b = false;           // r114 · tutv1b (el gatillo) espera a los mandos visibles
+  let pend1bT = 0;              // r114 · guarda: narra aun si el GLB tarda o falla
   let sway = 0;                 // progreso del paso 2 (vaivén de la pala)
   let demoT = 0;                // r65 · segundos de demo de reglas ya vistos
   let saqCount = 0;             // saques válidos del paso 5
@@ -4959,6 +4961,7 @@ if (typeof window !== 'undefined') {
     mandosVis = 0; mandosVisMeta = 0;
     etiqueta = null; etiquetaTxt = '';
     hlParte = null;
+    pend1b = false; pend1bT = 0;
     pizImg = null;
   }
 
@@ -5192,6 +5195,11 @@ if (typeof window !== 'undefined') {
   /* resalte por paso/subfase: ¿qué pieza menciona el guion ahora mismo? */
   function hlDePaso() {
     if (step === 1 && subfase < 4) {
+      // r114 · el gatillo NO se anuncia antes de tiempo: mientras tutv1b
+      // espera (mandos aún cargando), sin halo ni etiqueta — el informe del
+      // dueño: «se le dice que apriete el gatillo pero aún no se explicaron
+      // los mandos». El resalto llega CON la voz (ver tick paso 1).
+      if (subfase === 0 && pend1b) return null;
       return ['gatillo', 'grip', 'stick', 'botones'][Math.min(subfase, 3)];
     }
     return null;
@@ -5201,7 +5209,10 @@ if (typeof window !== 'undefined') {
     if (parte === 'botones') {
       return T('tut_lab_btns_i') + '  ·  ' + T('tut_lab_btns_d');
     }
-    return T('tut_lab_' + parte) || '';
+    // r114 · el gatillo se etiqueta: la clave vive como tut_lab_trigger —
+    // antes se pedía tut_lab_gatillo (inexistente) y la píldora salía VACÍA
+    // justo en la primera acción que se le pide al jugador.
+    return T('tut_lab_' + (parte === 'gatillo' ? 'trigger' : parte)) || '';
   }
   /* r67 · tick de los mandos ANCLADOS: NADA de giro ni flotación (van
    * pegados a los mandos reales) — sólo fades, pulso de halos y etiqueta */
@@ -6080,7 +6091,10 @@ if (typeof window !== 'undefined') {
    * 8 final.                                                       */
   const VOCES_PASO = [
     ['tutv0a', 'tutv0b'],                    // 0 bienvenida
-    ['tutv1a', 'tutv1b'],                    // 1 mando+raqueta (c/d/e por acción)
+    ['tutv1a'],                              // 1 mando+raqueta (c/d/e por acción)
+                                             // r114: tutv1b (el gatillo) narra
+                                             // cuando los mandos ya están EN las
+                                             // manos — nunca antes (ver tick)
     ['tutv3a', 'tutv3b'],                    // 2 saque: demo del profesor (d en práctica)
     ['tutv4a'],                              // 3 intercambio (b al ganarlo)
     ['tutv5a', 'tutv5b'],                    // 4 marcador
@@ -6111,6 +6125,7 @@ if (typeof window !== 'undefined') {
         break;
       case 1:
         subfase = 0;
+        pend1b = true; pend1bT = 7;    // r114 · tutv1b espera a los mandos
         G.rules.state = 'point';
         G.resetToss();
         G.rules.message = '';
@@ -6304,6 +6319,22 @@ if (typeof window !== 'undefined') {
         // → stick → botones) y después el VAIVÉN con la ÚNICA raqueta (la
         // pala real en tu mano). El gatillo llega por onTrigger; grip/stick
         // /botones se sondean aquí.
+        // r114 · EL GATILLO SE PIDE CON LOS MANDOS DELANTE: tutv1b + halo en
+        // AMBOS gatillos + etiqueta «GATILLO» sólo cuando los dos GLB ya están
+        // cargados y fundidos en las manos (mandosVis > 0.8). Antes la voz
+        // pedía el gatillo al ENTRAR y el modelo podía seguir cargando: el
+        // jugador oía «aprieta el gatillo» sin nada a la vista que lo dijera.
+        // Guarda de 7 s: si el GLB no llega (o el mando no lo soporta) la voz
+        // narra igual y el paso sigue jugable sin modelo.
+        if (pend1b) {
+          const listos = (anclados || []).length === 2 &&
+            (anclados || []).every((a) => a.glb && a.halos) && mandosVis > 0.8;
+          pend1bT -= dt;
+          if (listos || pend1bT <= 0) {
+            pend1b = false;
+            narra(['tutv1b']);
+          }
+        }
         if (subfase === 1 || subfase === 3) {
           for (let h = 0; h < 2; h++) {
             const gp = G.sources && G.sources[h] && G.sources[h].gamepad;
@@ -6654,6 +6685,7 @@ if (typeof window !== 'undefined') {
    * ellos (r66, petición del dueño) y la voz lo celebra. */
   function accionMandoOk() {
     subfase++;
+    pend1b = false;                  // r114 · si ya acertó el gatillo, tutv1b no narra
     chime(true);
     paintStep();
     try { G.haptic(G.paddleHand, 0.4, 70); } catch (e) { /* */ }

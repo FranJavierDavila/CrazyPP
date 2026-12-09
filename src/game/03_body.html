@@ -1,0 +1,88 @@
+<body>
+<canvas id="c"></canvas>
+
+<div id="overlay">
+  <div class="bgblur"></div>
+  <div class="rays r1"></div>
+  <div class="rays r2"></div>
+  <span class="bball b1"></span>
+  <span class="bball b2"></span>
+  <span class="bball b3"></span>
+  <span class="star s1"></span><span class="star s2"></span><span class="star s3"></span>
+  <span class="star s4"></span><span class="star s5"></span><span class="star s6"></span>
+
+  <main class="stage">
+    <div class="hero-wrap">
+      <img src="assets/externos/portada.jpg" alt="CRAZY PING PONG" />
+    </div>
+
+    <div class="padrow">
+      <button class="padbtn" data-lang="es">
+        <img id="padEs" src="assets/externos/pad_es.png" alt="Español" />
+        <span class="padlbl">ESPAÑOL</span>
+      </button>
+      <button class="padbtn" data-lang="en">
+        <img id="padEn" src="assets/externos/pad_en.png" alt="English" />
+        <span class="padlbl">ENGLISH</span>
+      </button>
+    </div>
+
+    <button id="vrbtn" aria-label="Jugar en VR">
+      <img id="playEs" src="assets/externos/jugar_es.png" alt="JUGAR EN VR" />
+      <img id="playEn" src="assets/externos/jugar_en.png" alt="PLAY IN VR" style="display:none" />
+    </button>
+
+    <div id="status">Comprobando compatibilidad con WebXR…</div>
+    <div class="footer">
+      <button id="wrlbtn" data-i18n="sec_rank">🌍 RANKING MUNDIAL</button>
+      <span class="dot">·</span>
+      <button id="arbtn" class="footlink" data-i18n="ov_ar">🏠 PASSTHROUGH · tu habitación</button>
+      <span class="dot">·</span>
+      <button id="introbtn" title="INTRO">🎬 INTRO</button>
+      <span class="dot">·</span>
+      <!-- r109 · M3 PWA: instalar en el casco (antes de Ko-fi) -->
+      <button id="pwabtn" class="footlink" data-i18n="ov_pwa">📲 INSTALAR EN EL CASCO</button>
+      <span class="dot">·</span>
+      <button id="kofibtn" class="footlink" data-i18n="ov_kofi">☕ Apoyar en Ko-fi</button>
+      <span class="dot">·</span>
+      <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
+      <span class="dot">·</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.37-R258</span>
+    </div>
+  </main>
+
+  <button id="mutebtn" data-i18n-title="music_title">🔊</button>
+</div>
+
+<!-- v2.68 · RANKING MUNDIAL 2D: panel flotante de la portada (fuera del
+     overlay para que no herede su blur). Datos: el MISMO almacén mundial
+     que el menú VR (window.__PP_WORLD). -->
+<div id="wrlov">
+  <div class="wrlpanel" role="dialog" aria-modal="true">
+    <div class="wrlhead">
+      <span class="wrltitle" data-i18n="sec_rank">RANKING MUNDIAL</span>
+      <button id="wrlclose" title="Cerrar">✕</button>
+    </div>
+    <div class="wrlrow">
+      <select id="wrlsel" aria-label="Campeonato"></select>
+      <button id="wrlref" data-i18n="wrl_refresh_short">↻</button>
+    </div>
+    <div id="wrlstat"></div>
+    <table class="wrlgrid">
+      <thead>
+        <tr>
+          <th style="width:34px">#</th>
+          <th data-i18n="wrl_col_name">NOMBRE</th>
+          <th id="wrlthPts" data-i18n="wrl_points">PUNTOS</th>
+          <th data-i18n="wrl_col_logros">LOGROS</th>
+        </tr>
+      </thead>
+      <tbody id="wrlbody"></tbody>
+    </table>
+    <div class="wrlfoot" data-i18n="wrl_2d_hint">Se publica solo al ganar: firma tus registros con TU NOMBRE en Opciones (dentro del juego).</div>
+  </div>
+</div>
+
+<!-- v2.30: eliminado el HUD del modo espectador (la demo se retiró) -->
+
+<!-- v2.50 · FASE 1 · apoyo Ko-fi + endpoint de telemetría (EDITA AQUÍ) -->

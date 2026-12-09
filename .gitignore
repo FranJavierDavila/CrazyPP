@@ -9,3 +9,4 @@ download/
 .f204-backup/
 .avt2-bateria/
 scripts_orig/
+node_modules/

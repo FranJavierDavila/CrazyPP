@@ -1194,6 +1194,7 @@ class PingPongGame {
     // si falta el módulo o el GLB, el camino AVT1 sigue mandando byte a
     // byte (autocuración r99). API de depuración: window.__PP_AVATAR_GLB.
     this._avatGlb = this._avatGlbCrear();
+    this._mcDisparo = false;         // F205 · un disparo de clip por aproximación
     if (this._avatGlb && this._avatGlb.root) this.rig.add(this._avatGlb.root);
     try {
       const _selfAvG = this;
@@ -25924,7 +25925,8 @@ class PingPongGame {
       // aritmética pura — el módulo clampea el timeScale y decide fallback
       if (avGlb.atado && avGlb.atado.mocapGolpear) {
         const faseMc = cx.strokePhase;
-        if (faseMc === 'prepare' && this._mcFasePrev !== 'prepare') {
+        if (faseMc === 'prepare' && this._mcFasePrev !== 'prepare' &&
+            !this._mcDisparo) {
           const vLm = this.ball ? this.ball.vel.length() : 5;
           const vz = this.ball ? this.ball.vel.z : 0;
           const eta = (vz < -0.1 && this.ai) ?
@@ -25934,7 +25936,9 @@ class PingPongGame {
             cx.isBackhand ? 'reves'
               : (cx.strokeType === 'push' ? 'defensivo' : 'golpe'),
             eta, vLm > 6.5);
+          this._mcDisparo = true;
         }
+        if (faseMc === 'follow' || faseMc === 'idle') this._mcDisparo = false;
         this._mcFasePrev = faseMc;
         // saque del rival: el clip arranca en el hold (f20 ≈ lanzamiento)
         if (cx.serveStage === 'hold') {
@@ -26003,6 +26007,79 @@ class PingPongGame {
         }
       }
       avGlb.atado.update(dt, cx);
+      /* F205 · rótulo discreto del clip (?mclip=1 · tecla M) — duck-typing:
+       * los arneses Node llaman _avatarTick con un this parcial */
+      if (typeof this._mcIndicadorTick === 'function') this._mcIndicadorTick(dt);
+    }
+  }
+
+  /* ===================================================================
+   * FASE 205 · INDICADOR DISCRETO DEL CLIP MOCAP (petición del dueño:
+   * «indicador/log opcional que muestre qué clip se reproduce y en qué
+   * frame va»). Rótulo DOM fuera del canvas (cero coste en el bucle 3D,
+   * repinta como mucho a 8 Hz y sólo si cambió el texto). OFF por
+   * defecto: se enciende con ?mclip=1, con la tecla M en partida y se
+   * recuerda en localStorage('pp_mclip'). */
+  _mcIndicadorTick(dt) {
+    const av = this._avatGlb;
+    if (!av || !av.atado || !av.atado.mocapEstado) return;
+    if (!this._mcInd) {
+      let on = false;
+      try {
+        on = localStorage.getItem('pp_mclip') === '1';
+        if (typeof location !== 'undefined' && location.search &&
+            location.search.indexOf('mclip=1') >= 0) {
+          on = true;
+          try { localStorage.setItem('pp_mclip', '1'); } catch (eLS2) { /* */ }
+        }
+      } catch (eLS) { on = false; }
+      this._mcInd = { on, nodo: null, t: 0 };
+      try {
+        if (typeof document !== 'undefined' && document.createElement) {
+          const n = document.createElement('div');
+          n.id = 'ppMclip';
+          n.style.cssText = 'position:fixed;left:10px;bottom:46px;z-index:60;' +
+            'font:11px/1.4 monospace;color:#cfe9ff;' +
+            'background:rgba(6,20,38,.55);padding:3px 8px;border-radius:6px;' +
+            'pointer-events:none;display:none;text-shadow:0 1px 2px rgba(0,0,0,.8);';
+          (document.body || document.documentElement).appendChild(n);
+          this._mcInd.nodo = n;
+        }
+      } catch (eDOM) { this._mcInd.nodo = null; }
+      try {
+        if (typeof window !== 'undefined' && window.addEventListener) {
+          window.addEventListener('keydown', (ev) => {
+            if (ev && (ev.key === 'm' || ev.key === 'M') && this._mcInd) {
+              this._mcInd.on = !this._mcInd.on;
+              try { localStorage.setItem('pp_mclip', this._mcInd.on ? '1' : '0'); }
+              catch (eL2) { /* */ }
+            }
+          });
+        }
+      } catch (eK) { /* arneses Node */ }
+    }
+    const I = this._mcInd;
+    if (!I.on) {
+      if (I.nodo && I.nodo.style.display !== 'none') I.nodo.style.display = 'none';
+      return;
+    }
+    I.t -= dt;
+    if (I.t > 0 && I.nodo && I.nodo.style.display === 'block') return;
+    I.t = 0.125;
+    const est = av.atado.mocapEstado();
+    let txt;
+    if (!est.listo) {
+      txt = 'MC · clips no cargados';
+    } else {
+      const pct = est.fTot > 0
+        ? Math.round(100 * Math.min(1, est.frame / est.fTot)) : 0;
+      txt = 'MC ' + est.activo + ' · f' + est.frame + '/' + est.fTot +
+        ' · ' + pct + '%' + (Math.abs(est.ts - 1) > 0.01
+          ? ' · x' + est.ts.toFixed(2) : '');
+    }
+    if (I.nodo) {
+      if (I.nodo.textContent !== txt) I.nodo.textContent = txt;
+      I.nodo.style.display = 'block';
     }
   }
 

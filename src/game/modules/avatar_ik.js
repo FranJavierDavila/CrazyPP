@@ -2507,6 +2507,16 @@ export function createSkinnedAvatarSystem(THREE) {
     function update(dt, ctx) {
       const cDt = Math.min(Math.max(dt || 0.016, 0.001), 0.05);
       actualizarMocap(cDt, ctx);   // FASE 205 · capa base mocap (si hay mixer)
+      /* F205 · REGLA 4 · PROPIEDAD DE HUESOS: con el mixer vivo los 5 clips
+       * son la ÚNICA capa que escribe Hips, Spine*, brazos, manos, Neck y
+       * Head — el idle LoopRepeat SIEMPRE está sonando, así que “el mixer
+       * está reproduciendo un clip” es permanente mientras haya clips
+       * cargados. Todo el IK procedimental de huesos (columna, brazos,
+       * palma, dedos, cabeza) se SALTA: sin mixer (clips no llegados) la
+       * fase 204 manda byte a byte como siempre. El ROOT (Group) y la
+       * pala visual siguen siendo del juego: footwork, saque y
+       * micro-corrección de impacto no tocan huesos. */
+      const mcCuerpo = Boolean(_mcMixer);
       breathPhase += cDt * 2.1;
       /* ORDEN 3 · micro-vida: respiración del tronco (FASE 204 · 0.25 Hz
        * con 1.5° en Spine2) y balanceo lateral de peso (0.45 Hz), fases
@@ -2688,6 +2698,7 @@ export function createSkinnedAvatarSystem(THREE) {
        * total (−0.05 de carga + −0.09 de zancada) — la cadera baja de
        * verdad al entrar hacia la mesa */
       dipT -= LUNGE_KNEE_M * lungeT;
+      if (mcCuerpo) dipT = 0;   // F205 · la verticalidad del cuerpo es del clip
       dipT = THREE.MathUtils.clamp(dipT, -0.14, 0.020);
       smoothDipY = THREE.MathUtils.damp(smoothDipY, dipT, 9, cDt);
 
@@ -2741,6 +2752,7 @@ export function createSkinnedAvatarSystem(THREE) {
         palaClonEscala = modelHolder.scale.x;
       }
 
+      if (!mcCuerpo) {
       /* ================================================================
        * 1.5 · ORDEN 2 · OBJETIVO DE MUÑECA POR INVERSIÓN MATRICIAL
        * EXACTA (adelantado a la columna: la inclinación de ORDEN 3
@@ -4295,6 +4307,7 @@ export function createSkinnedAvatarSystem(THREE) {
           }
         }
       }
+      }   // fin !mcCuerpo · F205 REGLA 4 (el clip posee los huesos listados)
 
       /* MEJORA 5 · cierre del registro de pose del frame: pasillo
        * biomecánico de ambas manos en root-local (los asserts duros del
@@ -4303,7 +4316,7 @@ export function createSkinnedAvatarSystem(THREE) {
       /* fase 204 · BLOQUE 1.1 · el marco natural YA NO ancla en el codo
        * del frame anterior (vRef de torso estable — fin del bucle del
        * «codo en jarra»; la micro-iteración de fase 202 se RETIRA). */
-      ultimaPose.fase = phase;
+      ultimaPose.fase = faseDip;
       ultimaPose.lungeT = +lungeT.toFixed(3);
       const cadCierre = getArmChain(true);
       if (cadCierre.hand) {
@@ -4555,7 +4568,8 @@ export function createSkinnedAvatarSystem(THREE) {
     const _mcCorrTmp = new THREE.Vector3();
     // estado para el puente (objeto RE-USADO — mocapEstado no asigna)
     const _mcEstado = { activo: 'idle', t: 0, tImpact: -1, tRelease: -1,
-      saqueEnMarcha: false, listo: false };
+      saqueEnMarcha: false, listo: false, frame: 0, fTot: 0, ts: 1,
+      manda: false };
 
     /* remapación de tracks al esqueleto REAL por UUID de hueso (los
      * nombres mixamorig:* llevan «:» restaurado y PropertyBinding PARTE
@@ -4633,10 +4647,17 @@ export function createSkinnedAvatarSystem(THREE) {
       return true;
     }
 
-    /* BLOQUE 2 · golpe del rival: selección + timeScale clampeado */
+    /* BLOQUE 2 · golpe del rival: selección + timeScale clampeado.
+     * F205 · R4-anti-rebote: un clip aún en PREPARACIÓN (no llegó a su
+     * impacto ni terminó) NO se reinicia — el vaivén de vel.z cerca del
+     * cruce −0.35 no es una jugada nueva; reiniciarlo a mitad de armado
+     * era la receta del gesto «recortado» en partida. */
     function mocapGolpear(tipo, tTargetImpact, urgencia) {
       const id = tipo === 'reves' ? 'reves'
         : (tipo === 'defensivo' ? 'defensivo' : 'golpe');
+      if (_mcActivo === id && _mcAcc[id] && _mcInfo[id] &&
+          _mcInfo[id].tImpact > 0 && _mcAcc[id].isRunning() &&
+          _mcAcc[id].time < _mcInfo[id].tImpact + 0.10) return false;
       const fade = urgencia ? 0.14 : 0.20;     // urgencia del golpe (BLOQUE 1)
       if (!_mcLanzar(id, fade)) return false;
       const inf = _mcInfo[_mcActivo];
@@ -4648,8 +4669,12 @@ export function createSkinnedAvatarSystem(THREE) {
       return true;
     }
 
-    /* BLOQUE 2 · saque del rival: f20 ≈ suelta física · f37 ≈ impacto */
+    /* BLOQUE 2 · saque del rival: f20 ≈ suelta física · f37 ≈ impacto
+     * (mismo anti-rebote R4: un saque ya en el hold no se re-dispara) */
     function mocapSaque(holdRestante) {
+      if (_mcActivo === 'saque' && _mcAcc.saque && _mcInfo.saque &&
+          _mcInfo.saque.tRelease > 0 && _mcAcc.saque.isRunning() &&
+          _mcAcc.saque.time < _mcInfo.saque.tRelease + 0.10) return false;
       if (!_mcLanzar('saque', 0.16)) return false;
       const inf = _mcInfo.saque;
       if (inf && inf.tRelease > 0) {
@@ -4680,7 +4705,9 @@ export function createSkinnedAvatarSystem(THREE) {
       return _mcLanzar('idle', 0.18);
     }
 
-    /* estado para el puente (objeto re-usado — cero allocations) */
+    /* estado para el puente (objeto re-usado — cero allocations).
+     * F205 · frame/fTot (indicador discreto del dueño) y manda (REGLA 4:
+     * el mixer vive ⇒ los huesos listados son DEL CLIP). */
     function mocapEstado() {
       const inf = _mcActivo ? _mcInfo[_mcActivo] : null;
       const acc = _mcActivo ? _mcAcc[_mcActivo] : _mcAcc.idle;
@@ -4690,6 +4717,11 @@ export function createSkinnedAvatarSystem(THREE) {
       _mcEstado.tRelease = inf ? inf.tRelease : -1;
       _mcEstado.saqueEnMarcha = _mcSaqueEnMarcha;
       _mcEstado.listo = Boolean(_mcMixer);
+      _mcEstado.manda = Boolean(_mcMixer);
+      _mcEstado.frame = acc ? (Math.floor(acc.time * MC_FPS) + 1) : 0;
+      _mcEstado.fTot = (acc && acc.getClip())
+        ? Math.round(acc.getClip().duration * MC_FPS) : 0;
+      _mcEstado.ts = acc ? acc.getEffectiveTimeScale() : 1;
       return _mcEstado;
     }
 
@@ -4713,11 +4745,13 @@ export function createSkinnedAvatarSystem(THREE) {
         _mcSaqueEnMarcha = false;                     // punto muerto a mitad
         _mcLanzar('idle', 0.18);
       }
-      // TRASLACIÓN de cadera CONGELADA al rest: el viaje del cuerpo lo
-      // manda el footwork IK (margen duro ≥ 0,22 tras el borde jamás
-      // negociable) — el mocap aporta la ROTACIÓN de cadera y todo el
-      // lenguaje corporal, jamás un paso que coma el margen de mesa.
-      if (_mcHips && _mcRestHip) _mcHips.position.copy(_mcRestHip);
+      /* F205 · REGLA 4 (orden del dueño): la congelación de la traslación
+       * de cadera queda RETIRADA — ningún extractor reescribe Hips con el
+       * mixer vivo. Los 5 GLB remontados traen su traslación CLAVADA al
+       * rest (pistas de traslación estáticas verificadas byte a byte en
+       * los 5 GLB: var ≤ 1 mm), así que el mixer YA la deja en sitio; el
+       * viaje del cuerpo lo manda el footwork sobre el ROOT (Group, jamás
+       * hueso) con su margen duro ≥ 0,22 m tras el borde. */
     }
 
     /* BLOQUE 2.3 · micro-corrección acotada cerca del impacto: mueve el
@@ -4742,9 +4776,13 @@ export function createSkinnedAvatarSystem(THREE) {
       const maxLen = 0.06 * _mcCorrSuavK;
       if (len > maxLen) _mcCorrTmp.multiplyScalar(maxLen / len);
       // el margen de mesa es JAMÁS negociable (ORDEN 4 · piso 0,22): la
-      // corrección se proyecta al semiplano que no lo reduzca
+      // corrección se proyecta al semiplano que no lo reduzca.
+      // F205 · FIX de signo: el borde PROPIO es center + side·halfLen
+      // (side −1 → −2.97 — el borde del RIVAL); la fórmula anterior
+      // restaba side, medía el borde LEJANO y el guard nunca protegía
+      // (el empuje de 6 cm podía cruzar el piso duro de 0,22 m)
       const sideMc = (ctx.sideSign >= 0) ? 1 : -1;
-      const bordeMc = (ctx.tableCenterZ ?? 0) - sideMc * (ctx.tableHalfLength ?? 1.37);
+      const bordeMc = (ctx.tableCenterZ ?? 0) + sideMc * (ctx.tableHalfLength ?? 1.37);
       const margenPre = sideMc < 0 ? (bordeMc - root.position.z)
         : (root.position.z - bordeMc);
       root.position.add(_mcCorrTmp);

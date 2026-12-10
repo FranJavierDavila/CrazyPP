@@ -153,6 +153,8 @@ export class PingPongGame {
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.05, 60);
     this.camera.position.set(2.2, 1.5, 1.4);
     this.rig.add(this.camera);
+    // r124 · el velo de carga se ancla a ESTA escena/cámara (capa 2D + plano VR)
+    try { CARGA._monta(this.renderer, this.scene, this.camera); } catch (eVeloM) { /* */ }
 
     this.audio = new GameAudio();
     this.rules = new Rules();
@@ -1648,6 +1650,28 @@ export class PingPongGame {
   switchMode(mode) {
     this.closeTrainingV3();   // v3.0.3 · estanqueidad
     if (this.calib || this.mode === mode) return;
+    // r124 · VELO DE PARTIDA · PINTA PRIMERO, MONTA DESPUÉS: el DOM no
+    // pinta hasta que la tarea suelta el hilo — el cuerpo pesado corre en
+    // el frame siguiente, con el velo YA en pantalla (el dueño ve el icono,
+    // jamás el bloqueo). El revelo espera frames estables (cierraAuto).
+    try { CARGA.muestra('Preparando la partida…'); } catch (eVeloP) { /* */ }
+    // DOS rAF anidados: el primero garantiza que el velo SE PINTA, el
+    // segundo corre el cuerpo ya con el negro en pantalla (un rAF solo
+    // ejecuta el cuerpo ANTES del pintado — inútil)
+    const __trasPintado = () => requestAnimationFrame(() => {
+      try {
+        this._switchModeCuerpo(mode);
+      } finally {
+        try { CARGA.cierraAuto(500); } catch (eVeloC) { /* */ }
+      }
+    });
+    try { requestAnimationFrame(__trasPintado); }
+    catch (eRAp) { setTimeout(() => this._switchModeCuerpo(mode), 50); }
+  }
+
+  /** r124 · el cuerpo real del cambio de modo (extraído para correrlo
+   *  DETRÁS del velo: el frame anterior pintó el negro y el icono). */
+  _switchModeCuerpo(mode) {
     this.exitHall();          // v3.1.0-SRV2: arrancar un modo saca del hall
     // r241 · ECON1 · FIN DE RUN DE SUPERVIVENCIA: el modo no tiene «fin de
     // partida» propio (la run muere al SALIR) — cobrar aquí, ANTES de
@@ -2428,6 +2452,12 @@ export class PingPongGame {
   // ---------- API pública ----------
 
   async enterVR(startCalib = false, useAR = false, mode = 'match') {
+    // r124 · VELO DE ENTRADA DESDE EL CLIC: la petición XR tarda segundos
+    // (permiso del visor) y las primeras frames XR son las más duras —
+    // el dueño mira al icono de carga desde el primer instante. El revelo
+    // se arma cuando la sesión está viva (más abajo) y SI XR FALLA el velo
+    // se retira solo (el juego sigue en 2D).
+    try { CARGA.muestra('Entrando…'); } catch (eVeloE) { /* */ }
     // Preparación de audio DENTRO de este clic (gesto de usuario): repara un
     // contexto enfermo (suspendido/cerrado) recreándolo, pero NO destruye un
     // contexto sano. Si la sesión XR lo suspende, el kick() recreativo de los
@@ -2477,6 +2507,8 @@ export class PingPongGame {
       this.audio.rebind('entrada en VR: contexto dentro del gesto de solicitud');
     }
     this.audio.nudgeSink();
+    // r124 · la sesión vive: el velo se revela cuando renderice estable
+    try { CARGA.cierraAuto(650); } catch (eVeloVR2) { /* */ }
     // Primer gatillo de la sesión = segunda oportunidad dentro de gesto real:
     // los hooks XR (selectstart/squeezestart) llaman gestureKick(), que
     // re-crea el contexto si sigue sin estar confirmado (vrBound).
@@ -17376,7 +17408,10 @@ export class PingPongGame {
       const modoPsthru = this._xrSwitchTo;
       this._xrSwitchTo = null;
       this.enterVR(false, modoPsthru, this.pendingMode || 'match')
-        .catch(() => { /* la portada queda delante con el ajuste fijado */ });
+        .catch(() => {
+          // r124 · XR falló al re-entrar: el velo de entrada se retira solo
+          try { CARGA.cierra(); } catch (eVeloX) { /* */ }
+        });
     }
   };
 
@@ -27180,6 +27215,9 @@ export class PingPongGame {
         this.lastTime = time * 0.001;
         return;
       }
+      // r124 · VELO DE CARGA: un tick por frame (estabilidad, icono que
+      // gira y revelo sólo cuando el mundo renderiza estable)
+      try { CARGA.tick(time); } catch (eCargaTick) { /* jamás rompe el bucle */ }
     const now = time * 0.001;
     // v3.1.2-CCD1 · dtFrame limitado a 1/30 s (spec A): con un bajón de FPS
     // la física prefiere ir lenta antes que barrer un intervalo enorme con

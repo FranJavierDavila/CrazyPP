@@ -78,7 +78,17 @@ loadPaddleModel().then((paddleModel) => {
   // (requestSession es innegociable): el gran botón —compacto, abajo— la
   // pide exactamente igual que siempre.
   try { game.enterHall(); } catch (eHall2D) { /* nunca rompe el boot */ }
-  try { _bootCanvas.classList.add('listo'); } catch (eVis) { /* */ }
+  // r124 · PRECARGA ANTES DE REVELAR EL SALÓN: la pizarra de la academia
+  // se decodifica YA y los shaders se compilan UNA vez — todo lo pesado
+  // ocurre con la pantalla de arranque delante, no delante del dueño.
+  // El salón se revela ('listo') cuando eso termina y hay 2 frames vivos.
+  (async () => {
+    try { if (window.__PP_TUT && window.__PP_TUT.precarga) window.__PP_TUT.precarga(); } catch (ePre1) { /* */ }
+    try { game.renderer.compile(game.scene, game.camera); } catch (ePre2) { /* */ }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    try { _bootCanvas.classList.add('listo'); } catch (eVis) { /* */ }
+  })();
   // Primer gesto en 2D: el AudioContext solo puede nacer DENTRO de un gesto
   // (política de autoplay del navegador). enterHall pidió la música del
   // salón sin contexto y c03 la descarta en silencio (_loadHallMusic sale
@@ -4413,6 +4423,8 @@ loadPaddleModel().then((paddleModel) => {
     game.enterVR(false, arPref)
       .catch((err) => {
         statusEl.textContent = '⚠️ ' + (err?.message || T('status_vr_fail'));
+        // r124 · XR falló: el velo de entrada se retira (seguimos en 2D)
+        try { window.__PP_CARGA && window.__PP_CARGA.cierra(); } catch (eVeloF) { /* */ }
       });
   });
 
@@ -4427,6 +4439,8 @@ loadPaddleModel().then((paddleModel) => {
       game.enterVR(false, true)
         .catch((err) => {
           statusEl.textContent = '⚠️ ' + (err?.message || T('status_ar_fail'));
+          // r124 · XR falló: el velo de entrada se retira (seguimos en 2D)
+          try { window.__PP_CARGA && window.__PP_CARGA.cierra(); } catch (eVeloG) { /* */ }
         });
     });
   }
@@ -7118,6 +7132,12 @@ if (typeof window !== 'undefined') {
       return;
     }
     G = gm;
+    // r124 · VELO DE ACADEMIA · PINTA PRIMERO, MONTA DESPUÉS: el DOM no
+    // pinta mientras esta tarea sujeta el hilo — el cuerpo entero corre en
+    // el frame siguiente (__trasVelo, cierre al final de la función), con
+    // el velo YA en pantalla: el dueño ve el icono, jamás el montaje.
+    try { CARGA.muestra('Preparando la academia…'); } catch (eVeloA) { /* */ }
+    const __trasVelo = () => {
     try { if (G._instr) G.hideInstrucciones(true); } catch (e) { /* */ }
     if (G.trainV3 || G.trainV3Hub) G.closeTrainingV3();   // estanqueidad
     if (G.champs) { try { G.champs.leaveAll(); } catch (e) { /* */ } }
@@ -7190,6 +7210,22 @@ if (typeof window !== 'undefined') {
     if (grp) grp.visible = true;
     chime(false);
     try { G.haptic(G.paddleHand, 0.5, 110); } catch (e) { /* */ }
+    };
+    // r124 · cuerpo ejecutado tras el velo YA PINTADO (dos rAF anidados:
+    // pintar → siguiente frame → montar) y el revelo espera frames
+    // estables (con tope de seguridad: el velo jamás atrapa al dueño).
+    // try/finally: aunque el cuerpo TROKEE, el velo se retira SIEMPRE.
+    try {
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        try {
+          __trasVelo();
+        } finally {
+          try { CARGA.cierraAuto(550); } catch (eVeloCF) { /* */ }
+        }
+      }));
+    } catch (eRAc) {
+      try { __trasVelo(); } finally { try { CARGA.cierraAuto(550); } catch (eVeloCG) { /* */ } }
+    }
   }
 
   /* ---------------- cierre (jugar ya · saltar · fin) ----------------- */
@@ -7293,6 +7329,11 @@ if (typeof window !== 'undefined') {
     version: 'r70-academia-perfecta-todo-al-rig',
     STEPS,
     start, stop, tick, onTrigger, drawAsk, menuAction,
+    // r124 · PRECARGA DE LA ACADEMIA desde el boot: la pizarra (webp) se
+    // decodifica con la pantalla de arranque delante, no al entrar
+    precarga() {
+      try { asegurarPizarra(); } catch (ePrePiz) { /* */ }
+    },
     // r120 · SALTADOR DE PASO (sólo QA/forense 2D): entra directo a un paso
     // del guion sin jugar los anteriores. No altera nada en XR (nadie lo
     // llama fuera de las sondas); permite reproducir pasos concretos —

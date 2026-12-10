@@ -86,6 +86,7 @@ ORDER = [
     ('core/c11_champloader.js',         b'class ChampLoader'),
     ('core/c12_pingponggame.js',        b'class PingPongGame'),
     ('core/c13_ui_arranque.js',         b'function renderPlayBtn'),
+    ('core/c14_carga.js',               b'c14 (VELO DE CARGA'),
     ('06_module_close.html', b'</script>'),
     ('07_tail.html',        b'<script>'),
 ]

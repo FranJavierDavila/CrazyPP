@@ -1,3 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.11.48-INT3, fase 259 · VOZ2 · banco de voz nuevo del tutorial (MP3 del dueño) + gatillo resaltado en su paso + tutfin al terminar la academia; sello actualizado
-# por bump_version.py desde 3.11.47-INT2)
-1d7af73e768eef53ccd0fe0fb4d349ec67d0c71e8eaa5b86e5c265959d2d342b
+# re-golden r124 (velo de carga + precarga en boot)
+944c2190a87d0033f922d17c0445ff9a2b036a55dc6fcd3cb9e9fc42432e3e29

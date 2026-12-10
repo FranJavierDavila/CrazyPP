@@ -6,22 +6,22 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
 
 | Fichero | Líneas | Declara | Exporta | Importa desde | Biblioteca |
 |---|---|---|---|---|---|
-| c00_pre_three.js | 3977 | 15 | 13 | — | — |
+| c00_pre_three.js | 4009 | 15 | 13 | — | — |
 | c01_modelos_3d.js | 635 | 16 | 9 | c02(1) · c04(1) | — |
-| c02_cfg_escena.js | 2102 | 59 | 52 | — | * as THREE ← three |
+| c02_cfg_escena.js | 2228 | 59 | 52 | — | * as THREE ← three |
 | c03_audio_voz.js | 14 | 2 | 1 | c00(3) · c02(1) | — |
-| c04_fisica_ccd.js | 11 | 66 | 28 | c02(2) | — |
-| c05_colisiones_ia_golpeo.js | 16 | 66 | 28 | c02(2) · c00(1) | — |
-| c06_logros_stats_ia_rival.js | 1972 | 37 | 4 | c02(6) · c04(5) | * as THREE ← three |
-| c07_escena_sala.js | 1772 | 22 | 17 | c02(3) · c04(1) | * as THREE ← three |
-| c08_hall_hud.js | 3591 | 52 | 21 | c00(2) · c02(5) | * as THREE ← three |
+| c04_fisica_ccd.js | 11 | 67 | 29 | c02(2) | — |
+| c05_colisiones_ia_golpeo.js | 16 | 67 | 29 | c02(2) · c00(1) | — |
+| c06_logros_stats_ia_rival.js | 1974 | 37 | 4 | c02(6) · c04(5) | * as THREE ← three |
+| c07_escena_sala.js | 1776 | 22 | 17 | c02(3) · c04(1) | * as THREE ← three |
+| c08_hall_hud.js | 4389 | 57 | 23 | c00(2) · c02(6) | * as THREE ← three |
 | c09_red_netlink.js | 15 | 3 | 2 | c04(1) · c02(2) · c00(1) · c01(3) | — |
 | c09b_red_nucleo.js | 6 | 3 | 2 | — | — |
-| c09c_red_social.js | 527 | 1 | 1 | c00(2) | — |
+| c09c_red_social.js | 537 | 1 | 1 | c00(2) | — |
 | c10_menu_saque.js | 111 | 42 | 36 | — | * as THREE ← three |
 | c11_champloader.js | 1134 | 18 | 14 | c02(1) · c00(3) · c10(15) | * as THREE ← three |
-| c12_pingponggame.js | 27076 | 218 | 7 | c03(1) · c06(4) · c00(9) · c02(43) · c04(20) · c09(2) · c07(17) · c08(21) · c01(4) · c11(14) · c09(1) · c10(22) · c13(1) | * as THREE ← three, GLTFLoader ← three/addons/loaders/GLTFLoader.js, RoomEnvironment ← three/addons/environments/RoomEnvironment.js |
-| c13_ui_arranque.js | 7080 | 4 | 1 | c00(8) · c12(7) · c01(6) · c09(2) · c04(15) · c02(11) · c10(1) | * as THREE ← three, GLTFLoader ← three/addons/loaders/GLTFLoader.js |
+| c12_pingponggame.js | 29597 | 219 | 7 | c03(1) · c06(4) · c00(9) · c02(43) · c04(20) · c09(2) · c07(17) · c08(23) · c01(4) · c11(14) · c09(1) · c10(22) · c13(1) | * as THREE ← three, GLTFLoader ← three/addons/loaders/GLTFLoader.js, RoomEnvironment ← three/addons/environments/RoomEnvironment.js |
+| c13_ui_arranque.js | 7081 | 4 | 1 | c00(8) · c12(7) · c01(6) · c09(2) · c04(16) · c02(11) · c10(1) | * as THREE ← three, GLTFLoader ← three/addons/loaders/GLTFLoader.js |
 
 ## Detalle de imports entre ficheros
 
@@ -45,12 +45,12 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
 - de `c00_pre_three.js`: TLang, VOICE_B64, VOICE_B64_EN
 - de `c02_cfg_escena.js`: CONFIG_AUDIO
 
-### c04_fisica_ccd.js — exporta 28, importa 2
-- **exporta:** CCD_TUNE, PADDLE_GEOM, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, bladeNormalLocal, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, initPhysicsEngine, predictStrike, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpD, tmpMountQ, tmpPrev, tmpT, tmpTarget, tmpV, updatePaddleSim
+### c04_fisica_ccd.js — exporta 29, importa 2
+- **exporta:** CCD_TUNE, PADDLE_GEOM, RESP_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, bladeNormalLocal, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, initPhysicsEngine, predictStrike, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpD, tmpMountQ, tmpPrev, tmpT, tmpTarget, tmpV, updatePaddleSim
 - de `c02_cfg_escena.js`: DIMS, SERVE_TUNE
 
-### c05_colisiones_ia_golpeo.js — exporta 28, importa 3
-- **exporta:** CCD_TUNE, PADDLE_GEOM, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, bladeNormalLocal, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, initPhysicsEngine, predictStrike, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpD, tmpMountQ, tmpPrev, tmpT, tmpTarget, tmpV, updatePaddleSim
+### c05_colisiones_ia_golpeo.js — exporta 29, importa 3
+- **exporta:** CCD_TUNE, PADDLE_GEOM, RESP_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, bladeNormalLocal, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, initPhysicsEngine, predictStrike, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpD, tmpMountQ, tmpPrev, tmpT, tmpTarget, tmpV, updatePaddleSim
 - de `c02_cfg_escena.js`: DIMS, SERVE_TUNE
 - de `c00_pre_three.js`: T
 
@@ -67,11 +67,11 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
 - de `c04_fisica_ccd.js`: tmpV
 - globales del navegador que usa (top): THREE×194, Math×155, c×153, i×129, s×97, g×59, L×59, p×58
 
-### c08_hall_hud.js — exporta 21, importa 7
-- **exporta:** HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx
+### c08_hall_hud.js — exporta 23, importa 8
+- **exporta:** HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createHeatmapMesa, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx
 - de `c00_pre_three.js`: T, TLang
-- de `c02_cfg_escena.js`: ARCANO_CFG, DIMS, avatarDe, marcoDe, paisDe
-- globales del navegador que usa (top): x×521, THREE×216, Math×185, c×171, ctx×163, d×162, W×131, i×122
+- de `c02_cfg_escena.js`: ARCANO_CFG, DIMS, FIN1_TUNE, avatarDe, marcoDe, paisDe
+- globales del navegador que usa (top): x×530, THREE×226, Math×217, ctx×216, d×187, c×180, W×144, i×135
 
 ### c09_red_netlink.js — exporta 2, importa 7
 - **exporta:** NetLink, PPNET
@@ -87,7 +87,7 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
 ### c09c_red_social.js — exporta 1, importa 2
 - **exporta:** RedSocial
 - de `c00_pre_three.js`: T, ppPlayerName
-- globales del navegador que usa (top): r×25, e×14, g×14, net×13, j×13, p×10, ficha×10, base×8
+- globales del navegador que usa (top): r×25, e×14, g×14, p×13, net×13, j×13, ficha×10, base×8
 
 ### c10_menu_saque.js — exporta 36, importa 0
 - **exporta:** AIM_BLADE, AIM_BX, AIM_BY, AIM_BZ, AIM_FACE, AIM_FWD, AIM_RIGHT, AIM_XA, AIM_Z, AI_TOSS_T, BALL_HAND_LIFT, CHAMPS_STATE, MENU_LOGO_SRC, SWING_POSE, _dbQ1, _dbQ2, _dbV1, _rbQ, _rbV1, _rbV2, _rbV3, _rbV4, _rpSize, _rpV1, aimM, aimPitchQ, aimRollQ, closAx, closQ, closX, poseQ, rpDir, rpOrigin, rpQuat, rpRaycaster, swingV
@@ -100,7 +100,7 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
 - de `c10_menu_saque.js`: CHAMPS_STATE, _dbQ1, _dbQ2, _dbV1, _rbQ, _rbV1, _rbV2, _rbV3, _rbV4, _rpSize, _rpV1, rpDir, rpOrigin, rpQuat, rpRaycaster
 - globales del navegador que usa (top): m×99, e×72, id×61, g×38, man×37, THREE×31, console×23, raw×18
 
-### c12_pingponggame.js — exporta 7, importa 159
+### c12_pingponggame.js — exporta 7, importa 161
 - **exporta:** PingPongGame, arBtn, overlay, playEn, playEs, statusEl, vrbtn
 - de `c03_audio_voz.js`: GameAudio
 - de `c06_logros_stats_ia_rival.js`: ACHIEVEMENTS, GameStats, OpponentAI, Rules
@@ -109,21 +109,21 @@ Generado por `scripts/mod_fase2_analizar.mjs` (acorn, scopes AST). Golden: `# SH
 - de `c04_fisica_ccd.js`: CCD_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, predictStrike, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpMountQ, tmpTarget, tmpV, updatePaddleSim
 - de `c09_red_netlink.js`: NetLink, PPNET
 - de `c07_escena_sala.js`: AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa
-- de `c08_hall_hud.js`: HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx
+- de `c08_hall_hud.js`: HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createHeatmapMesa, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx
 - de `c01_modelos_3d.js`: PALA_BLADE_Y, PALA_GRIP_Y, PALA_SCALE, makePaddleVisual
 - de `c11_champloader.js`: ChampLoader, NORMAS_SKIN, muDir, muGrip, muHead, muQ, muRaycaster, netTmpP, netTmpQ, netTmpV, pcA, pcC, pcN, pcT
 - de `c09c_red_social.js`: RedSocial
 - de `c10_menu_saque.js`: AIM_BLADE, AIM_BX, AIM_BY, AIM_BZ, AIM_FACE, AIM_FWD, AIM_RIGHT, AIM_XA, AIM_Z, AI_TOSS_T, BALL_HAND_LIFT, CHAMPS_STATE, MENU_LOGO_SRC, SWING_POSE, aimM, aimPitchQ, aimRollQ, closAx, closQ, closX, poseQ, swingV
 - de `c13_ui_arranque.js`: wrapText
-- globales del navegador que usa (top): c×2229, Math×883, THREE×440, e×318, i×312, y×301, m×272, rects×235
+- globales del navegador que usa (top): c×2387, Math×984, THREE×531, i×369, e×335, y×323, cc×298, m×296
 
-### c13_ui_arranque.js — exporta 1, importa 50
+### c13_ui_arranque.js — exporta 1, importa 51
 - **exporta:** wrapText
 - de `c00_pre_three.js`: PP_ICONS, T, TLang, WORLDRANK, __ppLang, applyLangDOM, ppPlayerName, setLang
 - de `c12_pingponggame.js`: PingPongGame, arBtn, overlay, playEn, playEs, statusEl, vrbtn
 - de `c01_modelos_3d.js`: calibratePaddleGeom, fixInvertedMeshes, loadGunModel, loadPaddleModel, makeGunVisual, makePaddleVisual
 - de `c09_red_netlink.js`: NetLink, PPNET
-- de `c04_fisica_ccd.js`: CCD_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev
+- de `c04_fisica_ccd.js`: CCD_TUNE, RESP_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev
 - de `c02_cfg_escena.js`: AI_PRESETS, CONFIG_LOGROS, CONFIG_MEDALLAS, CONFIG_MENUS, CONFIG_PIELES, CONFIG_RALLY, CONFIG_TORNEOS, DIMS, SERVE_ASSIST_TIERS, SERVE_TUNE, scalePreset
 - de `c10_menu_saque.js`: BALL_HAND_LIFT
 - globales del navegador que usa (top): c×652, G×379, st×274, g×273, Math×239, S×191, THREE×181, b×173
@@ -149,9 +149,9 @@ Símbolos más importados entre subsistemas — la columna vertebral del núcleo
 - `ARCANO_CFG` — lo importan 2 ficheros
 - `avatarDe` — lo importan 2 ficheros
 - `marcoDe` — lo importan 2 ficheros
+- `FIN1_TUNE` — lo importan 2 ficheros
 - `mountQuatFor` — lo importan 2 ficheros
 - `PALA_BLADE_Y` — lo importan 2 ficheros
-- `PALA_GRIP_Y` — lo importan 2 ficheros
 
 Sin declaraciones duplicadas entre ficheros ✓
 

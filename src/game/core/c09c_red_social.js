@@ -172,7 +172,7 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
       // r185 · ficha pública del conectado (cartela multijugador):
       // país + avatar del MI PERFIL y ELO/XP de ppxr_stats_v1. El worker
       // los trata como opcionales (builds viejas siguen funcionando).
-      pais: this._pais(), av: this._avatar(),
+      pais: this._pais(), av: this._avatar(), mc: this._marco(),
       elo: this._elo(), xp: this._xp(),
     });
     this._pendBeat = true;
@@ -384,6 +384,16 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
       return (p && typeof p.avatar === 'string') ? p.avatar.slice(0, 16) : '';
     } catch { return ''; }
   }
+  _marco() {
+    // v3.11.1-AVT4 · fase 225 · T2 (dueño: «en multijugador no está
+    // representando la configuración correcta del jugador… ni su avatar,
+    // ni su marco») — el MARCO ya viaja en el duelo (hp.mc) pero NO en la
+    // presencia: el listado pintaba a todos en bronce. Mismo patrón r185.
+    try {
+      const p = this.game && this.game._perfil;
+      return (p && typeof p.marco === 'string') ? p.marco.slice(0, 16) : '';
+    } catch { return ''; }
+  }
   _elo() {
     try {
       const s = this.game && this.game.stats && this.game.stats.data;
@@ -403,7 +413,7 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     return {
       pid: this.pid, n: this.nombre(), st: e.st,
       code: e.code || '', mj: e.mj || 'normal', vis: e.vis || 'pri',
-      pais: this._pais(), av: this._avatar(),
+      pais: this._pais(), av: this._avatar(), mc: this._marco(),
       elo: this._elo(), xp: this._xp(), hace: 0,
     };
   }
@@ -479,6 +489,19 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
 
   /* ------------------------------ TICK ------------------------------- */
   tick(dt) {
+    // r254 · FLUID2 · EN PARTIDA VR NO HAY RED SOCIAL: la auditoría del
+    // dueño («sobrecaergas de información por debajo») señaló las 3
+    // cadencias vivas en pleno rally (latido 20 s · polls 10-30 s · buzón
+    // 20 s — fetch que despierta la radio Wi-Fi, parsea JSON en el main
+    // thread y compite con la física del casco). El tick se SALTA entero
+    // mientras el dueño juega en el visor; los acumuladores conservan su
+    // valor y al salir al hall (o terminar la partida) la cadencia viva
+    // dispara inmediata. El medallón del menú no se pierde: con el menú
+    // abierto o fuera del visor el tick corre SIEMPRE.
+    const g2 = this.game;
+    if (g2 && g2.renderer && g2.renderer.xr && g2.renderer.xr.isPresenting &&
+        !g2.inHall && !g2.menuOpen && g2.rules &&
+        g2.rules.state !== 'over') return;
     const base = this.base();
     if (!base || !this.pid) { this.on = false; return; }
     this._beatAcc += dt;

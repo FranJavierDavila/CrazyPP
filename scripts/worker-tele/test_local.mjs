@@ -71,6 +71,11 @@ const chk = (cond, label) => {
 const env = { DB: new D1Sim(), CLAVE: "qa-clave-r8" };
 const BASE = "https://worker.test/api/tele";
 const req = (path, opts = {}) => new Request(BASE + path, opts);
+// r250 · el resumen con caché D1 (TTL 120 s) serviría el primer caso
+// vacío a TODOS los siguientes en este arnés (una DB compartida):
+// el QA siempre pide ?nocache=1 — el panel real, no.
+const reqNC = (path, opts = {}) =>
+  new Request(BASE + path.replace(/resumen=1/, "resumen=1&nocache=1"), opts);
 const cuerpo = (r) => r.text().then((t) => (t.startsWith("{") || t.startsWith("[") ? JSON.parse(t) : t));
 
 const ev = (e, extra = {}) => ({ e, t: Date.now(), v: "qa", sid: "s-r8", ...extra });
@@ -106,21 +111,21 @@ try {
   await worker.fetch(
     req("/", { method: "POST", body: JSON.stringify([{ t: 1 }, ev("qa_sin_e")]), headers: { "content-type": "text/plain" } }), env, {}
   );
-  let j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  let j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.porEvento["qa_sin_e"] === 1 && j.total === 8,
     `saneo selectivo: {t:1} descartado, qa_sin_e guardado, el lote sobrevive (total ${j.total})`);
   r = await worker.fetch(
     req("/", { method: "POST", body: JSON.stringify([{ e: "qa_grande", m: "x".repeat(2100) }]) }), env, {}
   );
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(r.status === 204 && j.total === 8, `evento >2000 B descartado del lote (${r.status}, total sigue ${j.total})`);
   r = await worker.fetch(req("/", { method: "POST", body: "x".repeat(256 * 1024 + 1) }), env, {});
   chk(r.status === 413, `cuerpo >256 KB → 413 (${r.status})`);
 
   // E · privacidad de lectura: sin clave → 403; clave mala → 403
-  r = await worker.fetch(req("/?resumen=1"), env, {});
+  r = await worker.fetch(reqNC("/?resumen=1"), env, {});
   chk(r.status === 403, `resumen sin clave → 403 (${r.status})`);
-  r = await worker.fetch(req("/?resumen=1&clave=otra"), env, {});
+  r = await worker.fetch(reqNC("/?resumen=1&clave=otra"), env, {});
   chk(r.status === 403, `resumen con clave equivocada → 403 (${r.status})`);
   r = await worker.fetch(req("/?eventos=2"), env, {});
   chk(r.status === 403, `eventos sin clave → 403 (${r.status})`);
@@ -128,7 +133,7 @@ try {
   chk(r.status === 403, `DELETE sin clave → 403 (${r.status})`);
 
   // F · resumen completo con clave (agregados SQL)
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.ok === true && j.almacen === "d1:crazypp-tele", `resumen con clave ok (almacén ${j.almacen})`);
   chk(j.total === 8, `total agregado (${j.total})`);
   chk(j.porEvento["boot"] === 1 && j.porEvento["qa_e"] === 3 && j.porEvento["vr_end"] === 1,
@@ -154,7 +159,7 @@ try {
   chk(j.eventos.length === 8, `filtro ?sid en eventos (${j.eventos.length})`);
 
   // H · clave por cabecera X-Clave
-  r = await worker.fetch(req("/?resumen=1", { headers: { "x-clave": "qa-clave-r8" } }), env, {});
+  r = await worker.fetch(reqNC("/?resumen=1", { headers: { "x-clave": "qa-clave-r8" } }), env, {});
   chk(r.status === 200, "lectura con clave por cabecera X-Clave");
 
   // L · ANÁLISIS (ronda 9): duraciones, vrDuracion, porDia, versiones
@@ -172,7 +177,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.duraciones && j.duraciones.n === 2 && j.duraciones.media === 450 && j.duraciones.max === 600,
     `duraciones SQL media/max/n de page_close.dur (${JSON.stringify(j.duraciones)})`);
   chk(j.vrDuracion && j.vrDuracion.n === 1 && j.vrDuracion.media === 61 && j.vrDuracion.max === 61,
@@ -182,7 +187,7 @@ try {
     `porDia SQL dia/eventos/boots/sesiones (${JSON.stringify(j.porDia[0])})`);
   chk(Array.isArray(j.versiones) && j.versiones[0]?.v === "qa" && j.versiones[0]?.eventos === 10 && j.versiones[0]?.sesiones === 2,
     `versiones SQL eventos/sesiones (${JSON.stringify(j.versiones[0])})`);
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=s-r9"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=s-r9"), env, {}));
   chk(j.duraciones.n === 1 && j.duraciones.media === 600 && j.porDia[0]?.eventos === 2 && j.versiones[0]?.eventos === 2,
     `análisis con filtro ?sid (${j.duraciones.n}/${j.duraciones.media}/${j.porDia[0]?.eventos}/${j.versiones[0]?.eventos})`);
 
@@ -192,12 +197,12 @@ try {
   );
   j = await cuerpo(r);
   chk(j.borrados === 9, `DELETE ?sid purga su ámbito (${j.borrados})`);
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.total === 2, `tras la purga parcial quedan solo los de s-r9 (${j.total})`);
   r = await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
   j = await cuerpo(r);
   chk(j.borrados === 2, `purga total borra el resto (${j.borrados})`);
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.total === 0 && j.duraciones.n === 0 && j.porDia.length === 0,
     "tras la purga total el almacén queda a 0 (con análisis vacíos)");
 
@@ -227,7 +232,7 @@ try {
   r = await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
   j = await cuerpo(r);
   chk(j.borrados === 3000, `limpieza del flood D2: 4×500+500+500 filas (${j.borrados})`);
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.total === 0, `almacén a 0 tras la limpieza D2 (${j.total})`);
 
   // M · EMBUDO POR CAMPEONATO (ronda 11): stage/champion llevan id desde 3.6.8
@@ -247,14 +252,14 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.porCampeonato?.magia?.stage === 2 && j.porCampeonato?.magia?.champion === 1,
     `porCampeonato agrega magia stage/champion (${JSON.stringify(j.porCampeonato?.magia)})`);
   chk(j.porCampeonato?.locura?.stage === 1 && j.porCampeonato?.locura?.champion === 1,
     `porCampeonato separa locura (${JSON.stringify(j.porCampeonato?.locura)})`);
   chk(j.porCampeonato?.qa === undefined,
     "stage/champion SIN id quedan fuera del porCampeonato (tolerante con datos viejos)");
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=r11-a"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=r11-a"), env, {}));
   chk(j.porCampeonato?.magia?.stage === 2 && j.porCampeonato?.magia?.champion === 1 &&
       j.porCampeonato?.locura?.champion === undefined,
     "porCampeonato respeta el filtro ?sid (locura sin su champion de otro sid)");
@@ -281,7 +286,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(Array.isArray(j.sesionesVR) && j.sesionesVR.length === 3,
     `sesionesVR lista 3 ciclos (${j.sesionesVR?.length})`);
   chk(!j.sesionesVR.some((x) => x.sid === "r14-h"),
@@ -300,7 +305,7 @@ try {
   const sc = j.sesionesVR.find((x) => x.sid === "r14-c");
   chk(sc && sc.estado === "abierta" && sc.dur === null && sc.pings === 0,
     `abierta sin pings (${JSON.stringify(sc)})`);
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=r14-a"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=r14-a"), env, {}));
   chk(j.sesionesVR?.length === 1 && j.sesionesVR[0]?.sid === "r14-a",
     "sesionesVR respeta el filtro ?sid");
   r = await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
@@ -331,7 +336,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(al(j) && al(j).nivel === "rojo", `O1 · nivel global rojo (${al(j)?.nivel})`);
   const aFps = al(j).items.find((x) => x.id === "fps_bajo");
   const aErr = al(j).items.find((x) => x.id === "errores_js");
@@ -358,7 +363,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(al(j) && al(j).nivel === "verde" && al(j).items.length === 0,
     `O2 · perfil sano → VERDE sin items (${JSON.stringify(al(j))})`);
   await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
@@ -381,7 +386,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   const aF2 = al(j).items.find((x) => x.id === "fps_bajo");
   const aE2 = al(j).items.find((x) => x.id === "errores_js");
   chk(aF2 && aF2.nivel === "amarillo" && aF2.datos.medio === 68,
@@ -391,14 +396,14 @@ try {
   chk(!al(j).items.some((x) => x.id === "vr_cortas"),
     "O3 · vr_cortas NO dispara con las 3 sesiones largas");
   chk(al(j).nivel === "rojo", `O3 · nivel global = el PEOR de los items (${al(j).nivel})`);
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=r18-g"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=r18-g"), env, {}));
   const aE3 = al(j).items.find((x) => x.id === "errores_js");
   chk(aE3 && aE3.datos.errores === 3 && aE3.datos.sesiones === 1,
     `O3 · alarmas respetan el filtro ?sid (${JSON.stringify(aE3?.datos)})`);
   await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
 
   // O4 · almacén vacío → verde (nada que alarmar)
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(al(j) && al(j).nivel === "verde" && al(j).items.length === 0,
     "O4 · almacén vacío → VERDE (nada que alarmar)");
 
@@ -422,7 +427,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   const aSon = al(j).items.find((x) => x.id === "sin_sonido");
   chk(aSon && aSon.nivel === "amarillo" && aSon.datos.senales === 3 && aSon.datos.sesiones === 3,
     `O5 · sin_sonido AMARILLO 3 señales / 3 sesiones (${JSON.stringify(aSon)})`);
@@ -445,15 +450,15 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   const aSonR = al(j).items.find((x) => x.id === "sin_sonido");
   chk(aSonR && aSonR.nivel === "rojo" && aSonR.datos.senales === 9 && aSonR.datos.media === 3,
     `O5b · sin_sonido ROJO 9 señales / 3 sesiones = media 3 (${JSON.stringify(aSonR)})`);
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=m5b-c"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=m5b-c"), env, {}));
   chk(al(j).items.find((x) => x.id === "sin_sonido")?.datos.senales === 1,
     "O5b · sin_sonido respeta el filtro ?sid (m5b-c: 1 señal)");
   await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
-  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(al(j).nivel === "verde" && al(j).items.length === 0,
     "O5c · tras la purga el almacén vuelve a VERDE sin items");
 
@@ -696,7 +701,7 @@ try {
     `R46 · «hace» fresco para Bo (${j.rank.elo[1] && j.rank.elo[1].hace}s)`);
 
   // resumen: retención + logrosTop
-  r = await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {});
+  r = await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {});
   j = await cuerpo(r);
   const ret = j.retencion || {};
   chk(ret.jugadores === 2, `R46 · retención: 2 jugadores (${ret.jugadores})`);
@@ -711,7 +716,7 @@ try {
 
   // sin identidad alguna → secciones vacías y nada roto
   await worker.fetch(req("/?clave=qa-clave-r8", { method: "DELETE" }), env, {});
-  r = await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {});
+  r = await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {});
   j = await cuerpo(r);
   chk(j.retencion && j.retencion.jugadores === 0 && j.retencion.d1 === null,
     "R46 · sin pid: retención vacía tolerante (jugadores 0, d1 null)");

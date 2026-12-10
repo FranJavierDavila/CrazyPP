@@ -200,6 +200,21 @@ export const DIMS = {
   tossMinRise: 0.035,       // lanzamiento mínimo ~3,5 cm
   serveEndLineTol: 0.45,    // margen tras la línea de fondo (muy indulgente)
   serveAssistVy: 3.1,       // vy mínimo del saque asistido (toss más alto = más tiempo para golpear)
+  // --- SAQUE NATURAL r251 (3.º modo, petición del dueño: «la bola se deja
+  // sobre la palma y no se suele agarrar… el movimiento natural del saque
+  // es con el simple gesto de lanzar la bola hacia el aire con el impulso…
+  // soltando la bola justo cuando detenemos el movimiento ascendente… en
+  // el punto más alto la bola sigue su trayectoria de forma realista») ---
+  // La bola sale con la velocidad del PICO del impulso (no la instantánea
+  // del frenado, que es ~0): gesto lento y suave → sube poco; gesto largo
+  // y amplio → sube más. Coexiste con gatillo (asistido) y grip+soltar:
+  // el GRIP es el árbitro — agarrado = modo agarre, sin agarrar = natural.
+  srvNatArranque: 0.9,      // vy (m/s) que ARRANCA el gesto ascendente (colocar/pasear la mano no llega)
+  srvNatPicoMin: 1.35,      // impulso mínimo del pico para que el desprendimiento sea SAQUE (anti-accidente)
+  srvNatDyMin: 0.12,        // ascenso neto mínimo del gesto (m) — un empuje real sube más de 12 cm
+  srvNatFrenado: 0.45,      // vy < pico·0,45 ⇒ la mano frena el ascenso → SOLTAR (el punto más alto del empuje)
+  srvNatVentPico: 150,      // ms desde el último pico sin frenado claro: soltar igual (empuje continuo)
+  srvNatGracia: 600,        // ms de gracia tras la bola volver a la mano (nuevo punto/retry) sin rastrear
   // --- sala ---
   roomHalfX: 3.05,
   roomBackZ: 2.35,
@@ -1050,7 +1065,13 @@ export const CONFIG_MENUS = {
       // fórmula r69 recalcula tangencias y yaws sola; el hit-test vive en
       // el lienzo (uv) y no depende de la distancia.
       { id: 'L', x: 0, w: 948, altoM: 1.20, dist: 2.00 },
-      { id: 'C', x: 948, w: 1800, altoM: 1.20, dist: 2.00 },
+      // AVT4d · fase 218 · T2 (dueño: «vamos a hacerla en general un poco
+      // más grande… la ampliación puede ser de un 33 % aproximadamente»):
+      // altoM 1,20 → 1,60 en la panela CENTRAL — la fórmula r69 recalcula
+      // tangencias y yaws sola; el contenido en canvas NO cambia (la rodaja
+      // se estampa entera) → la cartela del centro (MI PERFIL y la concha
+      // compartida) crece ×1,33 en físico, y sus iconos/textos con ella.
+      { id: 'C', x: 948, w: 1800, altoM: 1.60, dist: 2.00 },
       { id: 'R', x: 2748, w: 948, altoM: 1.20, dist: 2.00 },
     ],
   },
@@ -1176,9 +1197,12 @@ export const CONFIG_UI_TEMAS = {
           // gemelas _en idénticas por la convención r161): sustituye al
           // medallón pintado, que queda como fallback si el arte no llega.
           // r178 · el banner sube a h 84 (el tamaño de la concha).
+          // r205 · y ahora a h 128 (tamaño NATIVO del arte 300×128 —
+          // informe del dueño: «muy pequeño y casi no se lee»): +52 % de
+          // alto, el rótulo «Volver» gana de 25 a 38 px de fuente.
           // r179 · SIN PALAS DE IDIOMA aquí (dueño: «fuera de todas —
           // sólo quedan las dos banderitas en la cartela principal»).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver' },
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
           recurso: {
             // r165 · EL RECURSO MANDA (petición del dueño: «debe ocupar
             // bastante más espacio, al menos el doble»): 830×415 →
@@ -1222,13 +1246,20 @@ export const CONFIG_UI_TEMAS = {
               // r178 · rótulos ACORTADOS (dueño: «los nombres largos vamos
               // a acortarlos por Jugar, y Escalera» — el largo se salía del
               // botón con la alineación a la izquierda).
-              etiqueta: 'Jugar', tx: 150, f: 40 },
+              // v3.11.1-AVT4 · fase 225 · T1-bis: era TEXTO DURO «Jugar» —
+              // en inglés salaba el idioma (detectado al verificar T1);
+              // misma cura que su hermana Escalera.
+              etiquetaKey: 'jug_btn', tx: 150, f: 40 },
             { id: 'page:entrena', img: 'Jugar/btn_entrenamiento', x: 762, y: 830, w: 620, h: 155,
               etiquetaKey: 'jug_entrena', tx: 150, f: 40 },
             { id: 'survgo', img: 'Jugar/btn_supervivencia', x: 90, y: 1015, w: 620, h: 155,
               etiquetaKey: 'sec_surv', tx: 150, f: 40 },
             { id: 'page:escalera', img: 'Jugar/btn_escalera', x: 762, y: 1015, w: 620, h: 155,
-              etiqueta: 'Escalera', tx: 150, f: 40 },
+              // v3.11.1-AVT4 · fase 225 · T1 (dueño: «el texto del botón
+              // Escalera no está traducido al inglés») — la etiqueta era
+              // TEXTO DURO y salaba el idioma; pasa a clave i18n como sus
+              // hermanas (ES «ESCALERA» / EN «LADDER» — corta, r178).
+              etiquetaKey: 'jug_escalera_btn', tx: 150, f: 40 },
             { id: 'tut:go', img: 'Jugar/btn_tutorial', x: 90, y: 1200, w: 620, h: 155,
               etiquetaKey: 'tut_hub', tx: 150, f: 40 },
             // r194 · FASE 194 · EL RETO DEL DÍA: sexto botón (2+2+2) en la
@@ -1256,9 +1287,10 @@ export const CONFIG_UI_TEMAS = {
           unaPieza: true,
           fondo: 'Main/fondo.png',
           tituloKey: 'jug_escalera',
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
           // r170 · LOS 5 BLOQUES DE LA ESCALERA (arte del dueño en
           // Escalera/: Carrera_<id>_open/_close 2048×256, btn_play(+_on)
@@ -1300,10 +1332,76 @@ export const CONFIG_UI_TEMAS = {
             { id: 'trv3:semana', img: 'Entrena/btn_reto_semanal', x: 744, y: 1162, w: 600, h: 150,
               etiquetaKey: 'semana_t', tx: 150, f: 40 },
           ],
-          // r178 · banner a h 84 como la concha. r179 · sin palas de
-          // idioma (sólo la cartela principal las conserva).
-          atras: { x: 44, y: 28, d: 84, img: 'Jugar/btn_volver',
+          // r178 · banner a h 84 como la concha. r205 · h 128 NATIVO del
+          // arte (dueño: «muy pequeño y casi no se lee»). r179 · sin palas
+          // de idioma (sólo la cartela principal las conserva).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver',
             id: 'page:jugar' },
+        },
+        // r214 · fase 214 · CARTELA AJUSTES (petición del dueño tras la
+        // fase 213: «la cartela de ajustes no es esa que has puesto, coge
+        // la misma que la del apartado jugar, con el mismo botón de volver
+        // y su tamaño, y sobre esa colocas el arte de los botones»):
+        // EXACTAMENTE el mismo MONTAJE que la cartela Jugar — misma base
+        // de cristal (Main/fondo.png), mismo Volver (btn_volver/_on, d 128
+        // a 44/28) y encima el ARTE DE LOS BOTONES de ajustes.zip: sprite
+        // fondo.png (1234×942, 6 barras con su icono circular a la
+        // izquierda) troceado en 6 botones (Ajustes/btn_*, horneados por
+        // scripts/hornea_ajus_botones.py). Las barras llegan VACÍAS: el
+        // rótulo lo pinta T() (claves cat_* de la rejilla legada, es/en).
+        // El estado SELECCIONADO es la MÁSCARA DORADA del dueño
+        // (mascara.png sobre el disco del icono, hornada en el _on) — el
+        // hover/_on del pintador la muestra sólo en la fila apuntada.
+        // Geometría sobre la rodaja 1472 (el pintador la centra en la C
+        // ensanchada): barras 1240×150 a x 116, filas 170/380/590/800/
+        // 1010/1220 (período 210, la última cierra en 1370). Los ids son
+        // EXACTOS del despachador — cada categoría abre SU página legada.
+        Ajustes: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          tituloKey: 'opts_title',
+          botones: [
+            { id: 'page:optsJuego', img: 'Ajustes/btn_juego',
+              x: 116, y: 170, w: 1240, h: 150,
+              etiquetaKey: 'cat_juego', tx: 73, fFija: 50 },
+            { id: 'page:optsSala', img: 'Ajustes/btn_sala',
+              x: 116, y: 380, w: 1240, h: 150,
+              etiquetaKey: 'cat_sala', tx: 73, fFija: 50 },
+            { id: 'page:optsSonido', img: 'Ajustes/btn_sonido',
+              x: 116, y: 590, w: 1240, h: 150,
+              etiquetaKey: 'cat_sonido', tx: 73, fFija: 50 },
+            { id: 'page:optsVisual', img: 'Ajustes/btn_visual',
+              x: 116, y: 800, w: 1240, h: 150,
+              etiquetaKey: 'cat_visual', tx: 73, fFija: 50 },
+            { id: 'page:optsRendi', img: 'Ajustes/btn_rendi',
+              x: 116, y: 1010, w: 1240, h: 150,
+              etiquetaKey: 'cat_rendi', tx: 73, fFija: 50 },
+            { id: 'page:optsPala', img: 'Ajustes/btn_pala',
+              x: 116, y: 1220, w: 1240, h: 150,
+              etiquetaKey: 'cat_pala', tx: 73, fFija: 50 },
+          ],
+          // mismo Volver de SIEMPRE, mismo tamaño que Jugar (r205: d 128,
+          // nativo del arte 300×128) → la Cartela Principal (page:main).
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
+        },
+        // fase 218 · CARTELA TIENDA (encargo del dueño): el MISMO MONTAJE
+        // que la cartela Jugar/Ajustes — misma base de cristal
+        // (Main/fondo.png) y mismo Volver de SIEMPRE (btn_volver/_on,
+        // d 128 a 44/28) — pero VACÍA de contenidos POR AHORA: «en este
+        // momento será una cartela vacía solo con el botón de volver en su
+        // esquina superior izquierda»; los contenidos de la tienda se
+        // diseñan en una fase posterior. Se abre desde la cartela SHOP
+        // flotante (panela L, page:tienda) y al abrirse TODAS las cartelas
+        // presentes desaparecen (main + shop + promos: la shop sólo se
+        // pinta en la página main y las mallas promo viven sólo en la
+        // cartela Main — _shopTick las apaga). El Volver (page:main) borra
+        // la cartela de tienda y restaura la Main con shop y su promo.
+        Tienda: {
+          panela: 'C',
+          lados: ['C'],
+          fondo: 'Main/fondo.png',
+          atras: { x: 44, y: 28, d: 128, img: 'Jugar/btn_volver' },
         },
       },
     },
@@ -1346,6 +1444,8 @@ export const CONFIG_SECCIONES = {
     carrera: ['C'], carreradiv: ['C'],
     // r194 · RETO DEL DÍA: página propia (todo en la C)
     desafio: ['C'],
+    // fase 218 · TIENDA: cartela vacía con el Volver de SIEMPRE (la C)
+    tienda: ['C'],
     // r158 · JUGAR: su rejilla declara columnas ['C','R'] — sin esta entrada
     // la página montaba SÓLO la panela C y las tarjetas de la columna R
     // (SUPERVIVENCIA «survgo» y el tutorial «tut:go») pintaban fuera del
@@ -1356,7 +1456,8 @@ export const CONFIG_SECCIONES = {
     opts: ['C', 'R'],
     optsJuego: ['C'], optsSala: ['C'], optsSonido: ['C'], optsVisual: ['C'],
     optsRendi: ['C'], optsPala: ['C'],
-    optsSalaRoom: ['C'], optsSalaMesa: ['C'], optsSalaBola: ['C'],
+    optsSalaRoom: ['C'], optsSalaMesa: ['C'],
+    // r250 · MESAS1 · optsSalaBola retirado del arco (su página se jubila)
     optsSalaHall: ['C'],
     salirask: ['C'], hallask: ['C'], tutask: ['C'],
     // v3.7.5-FIN1 · PANTALLA DE FIN DE PARTIDA: el diseño (arte 1024² con
@@ -1409,8 +1510,8 @@ export const CONFIG_SECCIONES = {
       volver: 'page:optsSala' },
     optsSalaMesa: { tituloKey: 'cat_salamesa', icono: 'mesa',
       volver: 'page:optsSala' },
-    optsSalaBola: { tituloKey: 'cat_salabola', icono: 'mesa',
-      volver: 'page:optsSala' },
+    // r250 · MESAS1 · optsSalaBola fuera de la concha: la BOLA se gestiona
+    // en TIENDA › BOLAS (dueño) — sin fila, sin página, sin volver huérfano
     optsSalaHall: { tituloKey: 'cat_salahall', icono: 'sala',
       volver: 'page:optsSala' },
     salirask: { tituloKey: 'salirask_title', icono: 'salir', volver: 'page:main' },
@@ -1612,7 +1713,8 @@ export const CONFIG_TORNEOS = {
   caminos: { locura: 5, magia: 5, oeste: 5, estacion_orbital: 5, halloween: 5 },
   etapasPorDefecto: 5,
   portada: 'locura',
-  candados: ['estacion_orbital'],
+  // fase 210: «Mi amigo Zombi» nace BLOQUEADO (petición del dueño)
+  candados: ['estacion_orbital', 'halloween'],
   circuito: {
     niveles: [
       { min: 0, k: 'lvl0' }, { min: 150, k: 'lvl1' }, { min: 400, k: 'lvl2' },
@@ -1934,29 +2036,65 @@ export const FIN1_TUNE = {
   // Cartela de ESTADÍSTICAS — TARJETA VERTICAL del mockup (1686×2400):
   // pala volver + título, 5 franjas horneadas, píldora «Zonas de impacto»
   // y fichas RIVAL (mitad lejana) / TÚ (mitad propia) junto a la mesa
+  // v3.10.18-BTN1 fase 219 · RE-MAQUETACIÓN medida del mockup con PIL
+  // (informe del dueño: «muy apelotonada · el diseño está montando sobre
+  // el botón volver»): la pala volver deja de comerse la 1.ª fila (antes
+  // filaY0 0,0553 → icono EN el volver), las 5 filas dejan de solaparse
+  // entre sí (paso 0,1376 < icono 0,1495) y mesa/fichas vuelven a la caja
+  // del mockup (icono 0,122·paso 0,133·ficha Ø0,112·centros x 0,183).
   cartAF: 0.7025,             // aspecto ancho/alto de la tarjeta (1686/2400)
   cartR: 34,                  // radio de esquina
-  filaAF: 0.1495,             // diámetro del icono circular / ancho tarjeta
+  filaAF: 0.130,              // diámetro del icono circular / ancho tarjeta
+                              // (mockup 205 px / 1686 = 0,1216 + aire de lectura)
   filaXF: 0.0492,             // margen izq del icono / ancho tarjeta
   filaWF: 0.8285,             // ancho del cuerpo de fila / ancho tarjeta
-  filaPasoF: 0.1376,          // paso vertical entre filas / ancho tarjeta
-  filaY0F: 0.0553,            // top de la 1.ª fila / alto tarjeta
+  filaPasoF: 0.1395,          // paso vertical entre filas / ancho tarjeta
+                              // (paso > icono: las filas RESPIRAN, antes se
+                              // solapaban 11 px)
+  filaY0F: 0.0945,            // top de la 1.ª fila / alto tarjeta — DEBAJO de
+                              // la pala volver (0,014..0,082 del alto): fin de
+                              // «el diseño está montando sobre el volver»
   fTit: 0.0355,               // fuente del título (34.5 → 40 visibles)
+  titYF: 0.0459,              // centro vertical del título / alto tarjeta —
+                              // ALINEADO con la pala volver (63.5/1384 del
+                              // mockup; antes 0,0398 flotaba sobre ella)
   fLab: 25,                   // fuente de la etiqueta (25 → 29 visibles)
   fVal: 30,                   // fuente del valor (30 → 34.8 visibles)
-  zonasYF: 0.5542,            // top de la píldora «Zonas» / alto tarjeta
+  zonasYF: 0.595,             // top de la píldora «Zonas» / alto tarjeta
   zonasHF: 0.0477,            // alto de la píldora / alto tarjeta
-  zonasXF: 0.0563,            // margen izq de la píldora / ancho tarjeta
-  zonasWF: 0.8867,            // ancho de la píldora / ancho tarjeta
-  mesaXF: 0.5071,             // margen izq de la mesa / ancho tarjeta
-  mesaWF: 0.3203,             // ancho de la mesa / ancho tarjeta
+  zonasXF: 0.0688,            // margen izq de la píldora / ancho tarjeta
+  zonasWF: 0.8244,            // ancho de la píldora / ancho tarjeta
+  mesaXF: 0.5183,             // margen izq de la mesa / ancho tarjeta
+  mesaWF: 0.296,              // ancho de la mesa / ancho tarjeta
   mesaAF: 0.612,              // aspecto ancho/alto de la mesa (540/880)
-  fichaRF: 0.0801,            // radio del anillo de la ficha / ancho tarjeta
-  fichaXF: 0.1186,            // centro del anillo / ancho tarjeta
-  fichaNombreXF: 0.264,       // arranque del nombre / ancho tarjeta
+  fichaRF: 0.0558,            // radio del anillo de la ficha / ancho tarjeta
+                              // (mockup: anillo Ø 188 px = 0,1116 del ancho)
+  fichaXF: 0.1827,            // centro del anillo / ancho tarjeta (mockup 308)
+  fichaNombreXF: 0.269,       // arranque del nombre / ancho tarjeta
   fichaNombreF: 0.0247,       // fuente del nombre (24 → 28 visibles)
-  heatRad: 30,                // radio del grano de calor (px)
+  heatRad: 30,                // radio del grano de calor (px) — LEGADO (fanfarria)
   heatMax: 600,               // tope de impactos almacenados por partido
+  // FASE 221 · MAPA1 (petición del dueño): «en el panel de estadísticas el
+  // mapa de calor los puntitos deberían ser más pequeños y cuando unos
+  // coinciden encima de otros deberían ir "calentándose", es decir pasado
+  // de un tono azulado a un tono cálido llegando al rojo».
+  heatRadP: 16,               // radio del grano PEQUEÑO (era 30: «más pequeños»)
+  heatCeldasX: 64,            // rejilla de densidad LOCAL de la mini-mesa
+  heatCeldasZ: 32,
+  heatVecinos: 1.9,           // saturación: n impactos apilados → 1-exp(-n/k)
+                              // (1 bote azul-cian · 2-3 verde/amarillo · 5+ rojo)
+  // GRADIENTE TÉRMICO continuo (sin escalones): azul oscuro → azul/cian →
+  // verde → amarillo → naranja → rojo — «la transición entre colores debe
+  // ser progresiva» (spec del mapa de calor del dueño). Compartido por la
+  // mini-mesa de la cartela y por el mapa REAL createHeatmapMesa (c08).
+  heatTermico: [
+    [0.00, [26, 52, 165]],      // azul oscuro (densidad muy baja)
+    [0.25, [40, 168, 235]],     // azul / cian (baja)
+    [0.50, [58, 200, 92]],      // verde (moderada)
+    [0.72, [248, 218, 62]],     // amarillo (alta)
+    [0.87, [255, 140, 40]],     // naranja (muy alta)
+    [1.00, [235, 44, 34]],      // rojo (máxima)
+  ],
   // colores de la cartela (misma voz que las placas del Vestíbulo)
   cartFondo: 'rgba(6,16,38,0.965)',
   cartBorde: 'rgba(73,144,232,0.85)',
@@ -1982,7 +2120,50 @@ export const MONEDAS_ACCION = {
   survOleada: 2, survTope: 30, survRecord: 50,
   trainMeta: 20, tut: 50,
   logro: 50,
+  /* r241 · ECON1 · TOPES DIARIOS por modo (política anti-farm VISIBLE:
+   * el jugador ve «hoy X/N» en cada tile del hub y en MI PERFIL › ECONOMÍA;
+   * al llegar al tope se sigue jugando SIN monedas y el tile lo dice).
+   * Unidades = ACCIONES pagadas al día (partidos, oleadas, premios), no
+   * monedas — el tope GLOBAL de monedas del día vive en ECONOMIA.topeDia.
+   * Los logros (lista finita de ACHIEVEMENTS) no llevan tope propio: su
+   * auto-tope es la propia lista, pero SÍ suman al global. Balance: la
+   * doctrina de scripts/calc_economia_perfil.py (sesión casual ≈ 196)
+   * deja el global en ~2 sesiones buenas; los topes por modo lo reparten. */
+  iaTopeDia: 12,          // partidos IA puntuados al día (V/D)
+  survOleadasDia: 60,     // oleadas pagadas al día (2 monedas/oleada)
+  champEtapasDia: 8,      // premios de etapa/campeonato al día
+  champTituloDia: 1,      // coronaciones pagadas al día (anti re-juego fácil)
+  carreraEtapasDia: 3,    // etapas de carrera pagadas al día (nueva o rep)
+  trainMetasDia: 5,       // metas de entrenamiento pagadas al día
+  retoTopeDia: 1,         // el reto del día ya pagaba 1 vez (ahora es dato)
 };
+
+/* r241 · ECON1 · POLÍTICA GLOBAL de la economía del juego (una fila, un
+ * número, visible en MI PERFIL › ECONOMÍA y en el aviso de tope). Al
+ * alcanzarlo TODOS los modos dejan de dar monedas ese día natural (la
+ * fecha local manda, mismo patrón que p2pDia) sin bloquear el juego. */
+export const ECONOMIA = { topeDia: 400 };
+
+/* r241 · ECON1 · LAS FILAS DEL PANEL y de los tiles: cada modo/prueba del
+ * hub con su acción de cobro, su tope diario y sus textos. El panel MI
+ * PERFIL › ECONOMÍA pinta esta lista (data-driven: añadir un modo aquí lo
+ * añade al panel y a los subtítulos del hub sin tocar pintores). `tile` =
+ * id del rect de la rejilla JUGAR/MULTI cuya subtítulo lleva «hoy X/N»
+ * (null = solo panel: premios sin tile propio). `cap` = clave del tope en
+ * MONEDAS_ACCION (null = sin tope diario). */
+export const ECONOMIA_MODOS = [
+  { id: 'ia',      tile: 'start',        ek: 'eco_m_ia',      cap: 'iaTopeDia',        acc: 'ia' },
+  { id: 'p2p1',    tile: 'mjnorm',       ek: 'eco_m_p2p',     cap: 'p2pTopeDia',       acc: 'p2p' },
+  { id: 'p2p2',    tile: 'mjduel',       ek: 'eco_m_p2p',     cap: 'p2pTopeDia',       acc: 'p2p' },
+  { id: 'carrera', tile: 'carrera:abre', ek: 'eco_m_carrera', cap: 'carreraEtapasDia', acc: 'carrera' },
+  { id: 'champ',   tile: null,           ek: 'eco_m_champ',   cap: 'champEtapasDia',   acc: 'champ' },
+  { id: 'champT',  tile: null,           ek: 'eco_m_champT',  cap: 'champTituloDia',   acc: 'champT' },
+  { id: 'surv',    tile: 'survgo',       ek: 'eco_m_surv',    cap: 'survOleadasDia',   acc: 'surv' },
+  { id: 'train',   tile: 'traingo',      ek: 'eco_m_train',   cap: 'trainMetasDia',    acc: 'train' },
+  { id: 'reto',    tile: 'page:desafio', ek: 'eco_m_reto',    cap: 'retoTopeDia',      acc: 'reto' },
+  { id: 'tut',     tile: 'tut:go',       ek: 'eco_m_tut',     cap: null,               acc: 'tut' },
+  { id: 'logro',   tile: null,           ek: 'eco_m_logro',   cap: null,               acc: 'logro' },
+];
 
 /* PAÍSES — 64 prioritarios + nombres es/en. La BANDERA se dibuja
  * proceduralmente (f: franjas 'h'/'v' + un extra x) — cero descargas y

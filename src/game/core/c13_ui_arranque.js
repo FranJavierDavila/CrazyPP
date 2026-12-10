@@ -9,7 +9,7 @@ function renderPlayBtn() {
 import { PP_ICONS, T, TLang, WORLDRANK, __ppLang, applyLangDOM, ppPlayerName, setLang } from './c00_pre_three.js';
 import { calibratePaddleGeom, fixInvertedMeshes, loadGunModel, loadPaddleModel, makeGunVisual, makePaddleVisual } from './c01_modelos_3d.js';
 import { AI_PRESETS, CONFIG_LOGROS, CONFIG_MEDALLAS, CONFIG_MENUS, CONFIG_PIELES, CONFIG_RALLY, CONFIG_TORNEOS, DIMS, SERVE_ASSIST_TIERS, SERVE_TUNE, scalePreset } from './c02_cfg_escena.js';
-import { CCD_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev } from './c04_fisica_ccd.js';
+import { CCD_TUNE, RESP_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev } from './c04_fisica_ccd.js';
 import { NetLink, PPNET } from './c09_red_netlink.js';
 import { BALL_HAND_LIFT } from './c10_menu_saque.js';
 import { PingPongGame, arBtn, overlay, playEn, playEs, statusEl, vrbtn } from './c12_pingponggame.js';
@@ -102,18 +102,37 @@ loadPaddleModel().then((paddleModel) => {
   // sesión VR directo al salón, sin segunda diana. El aviso es
   // pointer-events:none (00_head) y el listener vive en window: acepta el
   // toque en CUALQUIER parte del lienzo.
+  // r245 · INV1 · VUELTA EN UN TOQUE TRAS CAMBIAR DE PERFIL: el cambio
+  // recarga la página y la sesión XR muere con el documento (el dueño:
+  // «al darle a jugar como invitado desde Mi perfil me saca del juego»).
+  // El motor deja pp_volver_vr en sessionStorage cuando el reload sale de
+  // una sesión viva ('1' VR · 'ar' passthrough): aquí se CONSUME y se
+  // re-arma el mismo aviso del ?vr=1 — un toque en cualquier parte y estás
+  // dentro de nuevo, ya en el perfil nuevo. Sin señal (cambio en 2D, boots
+  // normales) nada cambia: el salón 2D de siempre.
   try {
     const _q = new URLSearchParams(location.search);
-    const _autoAR = _q.get('ar') === '1';
-    if (_q.get('vr') === '1' || _autoAR) {
+    let _autoAR = _q.get('ar') === '1';
+    let _deCambio = false;
+    try {
+      const _vuelta = window.sessionStorage.getItem('pp_volver_vr');
+      if (_vuelta) {
+        window.sessionStorage.removeItem('pp_volver_vr');
+        _deCambio = true;
+        if (_vuelta === 'ar') _autoAR = true;
+      }
+    } catch (eVuelta) { /* sessionStorage ausente: sin cortesía */ }
+    if (_q.get('vr') === '1' || _autoAR || _deCambio) {
       const _es = TLang() !== 'en';
       const _hint = document.createElement('div');
       _hint.id = 'tapvr';
-      _hint.textContent = _es
-        ? (_autoAR ? 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN TU HABITACIÓN'
-                   : 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN VR')
-        : (_autoAR ? 'TAP ANYWHERE TO ENTER YOUR ROOM'
-                   : 'TAP ANYWHERE TO ENTER VR');
+      _hint.textContent = _deCambio
+        ? (_es ? 'PERFIL CAMBIADO — TOCA EN CUALQUIER PARTE PARA VOLVER A ENTRAR EN VR'
+               : 'PROFILE SWITCHED — TAP ANYWHERE TO RE-ENTER VR')
+        : (_es ? (_autoAR ? 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN TU HABITACIÓN'
+                          : 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN VR')
+               : (_autoAR ? 'TAP ANYWHERE TO ENTER YOUR ROOM'
+                          : 'TAP ANYWHERE TO ENTER VR'));
       document.body.appendChild(_hint);
       if (_autoAR) {
         // mismo camino que el arbtn de la portada antigua: pref persistente
@@ -130,17 +149,105 @@ loadPaddleModel().then((paddleModel) => {
         try { game.audio.ensure(); } catch (eAU) { /* */ }
         _hint.textContent = _es ? 'ARRANCANDO VR…' : 'STARTING VR…';
         game.enterVR(false, _autoAR)
-          .catch((err) => {
-            // sin WebXR (escritorio): mensaje honesto, el salón sigue en 2D
-            _hint.textContent = '⚠️ ' + ((err && err.message)
-              || (_es ? 'No se pudo entrar en VR' : 'Could not enter VR'));
+          .catch(() => {
+            // r246 · ENTRA1 · NADA DE MENSAJES CRUDOS del error de sesión
+            // (dueño: «muestra un error de sesión que queda muy mal» — el
+            // ⚠️+err.message crudo se retira): texto honesto que se va solo
+            // y el toque en cualquier parte reintenta (r152). El salón 2D
+            // sigue vivo detrás en cualquier caso.
+            _hint.textContent = _es
+              ? 'VR NO DISPONIBLE AQUÍ — EL SALÓN SIGUE EN 2D'
+              : 'VR NOT AVAILABLE HERE — THE HALL STAYS IN 2D';
             _hint.classList.add('mal');
+            try {
+              setTimeout(() => { try { _hint.remove(); } catch (eRM) { /* */ } },
+                4500);
+            } catch (eTM) { /* */ }
+            const _reM = () => {
+              try {
+                window.removeEventListener('pointerdown', _reM);
+                window.removeEventListener('keydown', _reM);
+              } catch (eOffM) { /* */ }
+              try { game.audio.ensure(); } catch (eAU2) { /* */ }
+              game.enterVR(false, _autoAR)
+                .catch(() => { /* 2.º fallo: el salón 2D de siempre, sin ruido */ });
+            };
+            window.addEventListener('pointerdown', _reM);
+            window.addEventListener('keydown', _reM);
           });
       };
       window.addEventListener('pointerdown', _goVR);
       window.addEventListener('keydown', _goVR);
     }
   } catch (eTap) { /* nunca rompe el boot */ }
+  // r246 · ENTRA1 · ENTRADA DE UNA SOLA PULSACIÓN DESDE LA PORTADA (dueño:
+  // «tenemos que buscar una forma de que desde la web principal iniciemos
+  // sesión VR con SOLO una pulsación de botón» — hoy: JUGAR EN VR en la
+  // portada → game.html?vr=1 → volver a pulsar/tocar, y si la sesión cae
+  // un mensaje crudo de error que «queda muy mal»). La portada precarga
+  // game.html en un IFRAME same-origin y al pulsar le pasa {pp:'jugar-vr'}:
+  // la activación del toque se propaga al iframe del MISMO ORIGEN
+  // (Chromium — el Quest Browser lo es) y aquí pedimos la sesión XR al
+  // momento, sin segunda pantalla. Si la sesión no llega (sin visor,
+  // activación caducada), aviso AMABLE y el camino r152: un toque en
+  // cualquier parte reintenta — nunca el texto crudo del error. La
+  // portada también sincroniza el idioma ({pp:'set-lang'}) que desde r241
+  // ya no cruza por localStorage (cada perfil tiene el suyo).
+  try {
+    window.addEventListener('message', (evM) => {
+      const dM = evM && evM.data;
+      if (!dM || (dM.pp !== 'jugar-vr' && dM.pp !== 'ping' &&
+                  dM.pp !== 'set-lang')) return;
+      // saludo para la portada: «estoy lista» (tras un ping o un encargo)
+      try {
+        if (evM.source) evM.source.postMessage({ pp: 'lista' }, '*');
+      } catch (ePL) { /* */ }
+      if (dM.pp === 'set-lang' && (dM.l === 'es' || dM.l === 'en')) {
+        try {
+          window.__setLang(dM.l);
+          window.__applyLangDOM();
+          renderPlayBtn();
+        } catch (eSL) { /* */ }
+        return;
+      }
+      if (dM.pp !== 'jugar-vr') return;
+      const esM = TLang() !== 'en';
+      try { game.audio.ensure(); } catch (eAU) { /* */ }
+      game.enterVR(false, dM.ar === true).catch(() => {
+        // 1.er fallo: aviso amable + reintento con un toque (r152)
+        const hM = document.createElement('div');
+        hM.id = 'tapvr';
+        hM.textContent = esM ? 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN VR'
+          : 'TAP ANYWHERE TO ENTER VR';
+        document.body.appendChild(hM);
+        const _goM = () => {
+          try {
+            window.removeEventListener('pointerdown', _goM);
+            window.removeEventListener('keydown', _goM);
+          } catch (eOffM) { /* */ }
+          try { game.audio.ensure(); } catch (eAU2) { /* */ }
+          game.enterVR(false, dM.ar === true).catch(() => {
+            // 2.º fallo: VR no está aquí — mensaje honesto que SE VA solo
+            hM.textContent = esM
+              ? 'VR NO DISPONIBLE AQUÍ — EL SALÓN SIGUE EN 2D'
+              : 'VR NOT AVAILABLE HERE — THE HALL STAYS IN 2D';
+            hM.classList.add('mal');
+            try {
+              setTimeout(() => { try { hM.remove(); } catch (eRM) { /* */ } },
+                4500);
+            } catch (eTM) { /* */ }
+          });
+        };
+        window.addEventListener('pointerdown', _goM);
+        window.addEventListener('keydown', _goM);
+      });
+    });
+    if (window.parent && window.parent !== window) {
+      // anuncio proactivo: el juego del iframe ya está listo (la portada
+      // activa el JUGAR en cuanto nos oye)
+      try { window.parent.postMessage({ pp: 'lista' }, '*'); } catch (eHL) { /* */ }
+    }
+  } catch (eMsg) { /* nunca rompe el boot */ }
   window.__NetLink = NetLink;   // accesible para pruebas headless (módulo ES)
   try { window.__PPNET = PPNET; } catch (e0) { /* r79: núcleo de red para QA */ }
   // v2.38: cargar la pistola de rayos y montarla en ambos mandos
@@ -180,7 +287,8 @@ loadPaddleModel().then((paddleModel) => {
   serveTiers: SERVE_ASSIST_TIERS, serveTune: SERVE_TUNE, lastServe: null,
   applyServeProgressiveAssist,
   // v3.1.2-CCD1 · tune VIVO de la CCD + piezas para QA en casco/consola
-  ccdTune: CCD_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
+  // r228 · respTune: la respuesta de contacto (red/suelo/sala/goma/relojes)
+  ccdTune: CCD_TUNE, respTune: RESP_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
   // v3.1.0-SRV2 · LABORATORIO DE SAQUE (QA headless de los 9 casos del
   // requisito): monta una pala sintética contra una bola sintética y pasa
   // por la MISMA collidePaddle + asistencia que el juego real. Devuelve
@@ -2249,6 +2357,10 @@ loadPaddleModel().then((paddleModel) => {
         addPts(bonus);
         // r97 · RETO SEMANAL «entrenamiento»: una meta completada cuenta
         try { if (G && G._retosEvento) G._retosEvento('entrenamiento', 1); } catch (eRE) { /* */ }
+        // r241 · ECON1 · la META de entrenamiento PAGA (cuota trainMetasDia
+        // vía premio()→cobra()); el ingreso viaja en el panel ECONOMÍA y en
+        // el tile del hub. El cobro jamás rompe el entrenamiento.
+        try { if (G && G.stats) G.stats.premio('train', { meta: true }); } catch (eEcoT) { /* */ }
         if (active === 't5a') recordBest(active, st.rally);
         // v3.0.7-PLAY1 · estrellas + precisión + celebración al completar
         let suffix = '';
@@ -4576,6 +4688,20 @@ window.__PP_CORE = {
   // ¡CONSEGUIDO!, fanfarria y confeti. opts: { title, sub, msg, dur }.
   showChampConseguido(id, opts) {
     const G = (typeof window !== 'undefined') ? window.__game : null;
+    // r241 · ECON1 · PREMIO DE CAMPEONATO vía stats.premio: coronación
+    // (campeon:true / coronacion:true) = cuota champTituloDia (300); los
+    // demás paneles de campeonato (etapas, leyenda, trofeos) = champEtapasDia
+    // (40). Valores y topes en c02 — los módulos de campeonatos NO tocan
+    // la economía: el ingreso se anuncia en el panel si no traía msg propio.
+    if (G && G.stats) {
+      try {
+        const oC = opts || {};
+        const pCH = G.stats.premio('champ', { titulo: !!(oC.campeon || oC.coronacion) });
+        if (pCH.mon > 0 && typeof oC.msg !== 'string') {
+          oC.msg = T('eco_champ_premio', { m: pCH.mon });
+        }
+      } catch (eEcoCH) { /* la economía jamás rompe la coronación */ }
+    }
     if (G && typeof G.showChampConseguido === 'function') {
       try { G.showChampConseguido(id, opts); } catch (e) { /* nunca rompe */ }
     }
@@ -6950,6 +7076,9 @@ if (typeof window !== 'undefined') {
     } catch (eTE) { /* la telemetría nunca rompe */ }
     if (opts.done) {
       try { localStorage.setItem('pp_tut_done', '1'); } catch (e) { /* */ }
+      // r241 · ECON1 · el tutorial COMPLETADO paga una vez (la cuota la da
+      // el propio flag pp_tut_done: una vez por perfil — multi-perfil r241).
+      try { if (gm.stats) gm.stats.premio('tut'); } catch (eEcoTU) { /* */ }
       try { gm.audio.announce(T('tut_done_msg'), true); } catch (e) { /* */ }
       try { gm.confettiBurst = Math.max(gm.confettiBurst || 0, 6); } catch (e) { /* */ }
     }

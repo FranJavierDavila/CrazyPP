@@ -200,7 +200,15 @@
     } catch (e) { return ''; }
   })();
   const PATH = '/live/socket.io';
-  const HZ_MS = 33;                       // ~30 Hz
+  const HZ_MS = 33;                       // ~30 Hz (salón / espectador / 2D)
+  // r254 · FLUID2 · EN PARTIDA VR el estado baja a 10 Hz y sale VOLÁTIL:
+  // la auditoría del dueño («sobrecaergas de información por debajo») lo
+  // señal — el tap de __PP_LIVE corre en CADA frame de la partida y a 30
+  // Hz serializa un snapshot completo (poses + bola + marcador) por el
+  // WebSocket EN PLENO RALLY, con socket.io BUFFERANDO los paquetes si el
+  // relay no responde. 10 Hz sigue siendo TV en directo usable; el relay
+  // en el salón (sin visor) conserva los 30 Hz.
+  const HZ_MS_VR = 100;
   const CZ = -1.6;                        // centro de mesa del mundo del juego
   const MATCH_ID = 'pp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
 
@@ -398,10 +406,17 @@
         else if (e.type === 'net') sock.emit('event', MATCH_ID, { type: 'net' });
       }
 
-      // estado continuo a ritmo fijo
-      if (now - ultimoEnvio < HZ_MS / 1000) return;
+      // estado continuo a ritmo fijo — r254: 10 Hz en partida VR (100 ms),
+      // 30 Hz fuera del visor; VOLÁTIL: si el relay no responde el paquete
+      // se descarta en vez de bufferizarse (sin crecimiento de memoria en
+      // el rally)
+      const _hzMs = (presenting && !g.menuOpen) ? HZ_MS_VR : HZ_MS;
+      if (now - ultimoEnvio < _hzMs / 1000) return;
       ultimoEnvio = now;
-      try { sock.emit('state', MATCH_ID, snapshot(g)); } catch { /* */ }
+      try {
+        const emisor = sock.volatile || sock;
+        emisor.emit('state', MATCH_ID, snapshot(g));
+      } catch { /* */ }
     },
 
     /** tap del árbitro: point / serve / game-over */

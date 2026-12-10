@@ -234,6 +234,19 @@ export class GameAudio {
     this.hallMute = false;     // icono de la pared (persistente)
     try { this.hallMute = localStorage.getItem('pp_hallmus') === '1'; } catch { /* */ }
     this._hallSinMute = false; // r160: la sala ARCANO suena aunque el salón esté mudo
+    // v3.11.3-AVT4 · fase 227 · MUTE DE LA MÚSICA EN PARTIDA (dueño):
+    // conmutador pequeño en una esquina superior del HUD de partida.
+    // TRANSITORIO por diseño: silencia lo que suena en la partida y al
+    // salir de ella el juego lo libera — NO toca preferencias (musicOn,
+    // hallMute) ni persistencia; cada partida nace con él apagado.
+    // r232/SYNC1: la placa de la pared lo usa como PARO INMEDIATO del
+    // aire (el clic se OYE) — la preferencia global vive en hallMute.
+    this.musMutePartida = false;
+    // r232/SYNC1 · el mute TRANSITORIO de la voz (fase 231) se RETIRA:
+    // el dueño manda que la placa de la voz SEA el ajuste global («el
+    // mismo efecto que cambiarlo en ajustes… deben estar sincronizados»)
+    // — el megáfono obedece a audio.voice (ppxr_voz_v1) y su corte en
+    // vuelo vive en setVoice (speechSynthesis.cancel).
     this._hallUrl = null;      // pista ACTIVA (cambia al cambiar de salón)
     this._hallBufs = {};       // caché de buffers por URL (máx. 3 salones)
     // v3.6.142 · FASE 144 · orden LRU de la caché (la expulsión era una
@@ -478,7 +491,8 @@ export class GameAudio {
   startMusic() {
     try {
       this.kick();
-      if (!this.ctx || !this.master || !this.musicOn || !this.musicWanted) return;
+      if (!this.ctx || !this.master || !this.musicOn || !this.musicWanted ||
+          this.musMutePartida) return;   // fase 227: mute en partida
       // r32 · INVARIANTE UNA MELODÍA (sentido SALÓN→menú): con la música
       // del salón activada NO NACE la del menú — «la música del hall
       // activada es prioritaria sobre las otras que puedan sonar». Si el
@@ -575,7 +589,8 @@ export class GameAudio {
   startArcadeMusic() {
     try {
       this.kick();
-      if (!this.ctx || !this.master || !this.arcWanted || this.arcMute) return;
+      if (!this.ctx || !this.master || !this.arcWanted || this.arcMute ||
+          this.musMutePartida) return;   // fase 227: mute en partida
       if (this.arcPlaying) return;
       // v2.124 · INVARIANTE UNA MELODÍA (sentido BSO→menú): si la BSO va a
       // sonar DE VERDAD, la música del menú se retira ella (v2.122 cubría
@@ -716,6 +731,41 @@ export class GameAudio {
     this.startHallMusic();
   }
 
+  setVozMutePartida(on) {
+    /* r232/SYNC1 · RETIRADO el mute transitorio de la voz (fase 231): la
+     * placa ES el ajuste global (setVoice — ppxr_voz_v1) y el megáfono
+     * obedece a audio.voice. El método queda como NO-OP defensivo para
+     * que ningún camino antiguo rompa; jamás silencia ya nada. */
+    void on;
+  }
+
+  setMusMutePartida(on) {
+    /* v3.11.3-AVT4 · fase 227 · CONMUTADOR DE MÚSICA EN PARTIDA (dueño):
+     * «pequeño conmutador de sonido para activar/desactivar la música
+     * durante una partida… el ámbito de influencia sólo afecta a la
+     * partida, una vez se sale de ella vuelve a su estado previo».
+     * Silencia AHORA los tres canales que pueden sonar en partida (pista
+     * del salón, música del menú y BSO del campeonato) y al soltarlo los
+     * devuelve si su wanted sigue vivo — las guardias de los start* ya
+     * bloquean cualquier renacimiento mientras el mute dure. SIN
+     * persistencia: no toca musicOn ni hallMute; cada partida arranca
+     * con él apagado (c12 lo libera al cerrar la cartela del fin). */
+    const v = !!on;
+    if (v === this.musMutePartida) return;
+    this.musMutePartida = v;
+    try {
+      if (v) {
+        this.stopHallMusic();
+        this.stopMusic();
+        this.stopArcadeMusic();
+      } else {
+        if (this.hallWanted) this.startHallMusic();
+        if (this.musicWanted && this.musicOn) this.startMusic();
+        if (this.arcWanted && !this.arcMute) this.startArcadeMusic();
+      }
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+
   /** Descarga y decodifica la pista del salón (UNA vez por URL: la caché
    *  evita re-descargas al alternar salones — patrón _loadMusic v2.31).
    *  v3.6.142 · FASE 144 · LRU REAL con tope 3: cada AudioBuffer son PCM
@@ -772,7 +822,8 @@ export class GameAudio {
     try {
       this.kick();
       if (!this.ctx || !this.master || !this.hallWanted ||
-          (this.hallMute && !this._hallSinMute)) return;
+          (this.hallMute && !this._hallSinMute) ||
+          this.musMutePartida) return;   // fase 227: mute en partida
       if (this.hallPlaying) return;
       // INVARIANTE UNA MELODÍA (sentido SALÓN→menú): la pista del salón
       // manda — la del menú se retira ELLA (mismo patrón BSO v2.124).
@@ -1819,10 +1870,20 @@ export class GameAudio {
   }
 
   /** v2.22 · Conmutador del megáfono del marcador (chime + voz del narrador),
-   *  persistente e independiente del ambiente de torneo. */
+   *  persistente e independiente del ambiente de torneo.
+   *  r232/SYNC1 · al CALLAR corta la locución EN VUELO (speechSynthesis,
+   *  respaldo 2D) — el interruptor lo comparten Ajustes y la PLACA de la
+   *  pared de atrás (gemela de la de la música), así que el corte vale
+   *  para los dos caminos y el megáfono obedece al momento. */
   setVoice(on) {
     this.voice = !!on;
     try { localStorage.setItem('ppxr_voz_v1', this.voice ? '1' : '0'); } catch { /* */ }
+    try {
+      if (!this.voice && typeof window !== 'undefined' &&
+          window.speechSynthesis && window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+      }
+    } catch { /* el audio NUNCA rompe el juego */ }
   }
 
   /** Murmullo de público de fondo: bucle de ruido filtrado con vaivén lento.
@@ -2266,6 +2327,8 @@ export class GameAudio {
       this._lastAnnounce = now;
       // v2.29: el megáfono SOLO depende de su propio interruptor — antes,
       // apagar el AMBIENTE silenciaba también la voz del marcador.
+      // r232/SYNC1: la placa de la voz ES ese interruptor (audio.voice,
+      // ppxr_voz_v1) — chime y locución, todo dentro de este early-return.
       if (!this.voice) return;
       const duckOn = () => {
         const b = this.ambBus;

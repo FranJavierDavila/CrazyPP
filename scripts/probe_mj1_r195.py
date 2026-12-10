@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from PIL import Image
 
-RAIZ = Path('/home/z/my-project')
+RAIZ = Path(__file__).resolve().parent.parent   # el REPO vivo (antes: fósil — servía 404)
 SAL = RAIZ / 'scripts' / 'probe_out'
 SAL.mkdir(exist_ok=True)
 PUERTO = 3018
@@ -145,6 +145,21 @@ async def main():
                    enJuegoSinAcciones: !ids.includes('mjinv:probe-r4') };
         }""")
         res['rects_landing_solapes'] = await audita_rects('multi')
+
+        # ── MJ1c · SANIDAD DEL ARTE MEDIDO (AVT4b): los bustos y huecos
+        #        que mide el cargador deben caer en rangos plausibles —
+        #        un busto ~0 (la medalla del avatar es un DISCO relleno y
+        #        la 1ª opacidad de cada rayo pegaba en el centro) disparaba
+        #        el radio del avatar a ~11k px: rectángulo gigante sobre
+        #        el marcador (rotura vista en producción)
+        await pg.wait_for_timeout(700)     # onload + medición del arte
+        res['arte_medido'] = await pg.evaluate("""() => {
+          const bs = Object.values(window.__PP_BUSTOS || {});
+          const hs = Object.values(window.__PP_HUECOS || {});
+          return { bustosMedidos: bs.length > 0,
+                   bustosSanos: bs.every(b => b >= 0.4 && b <= 1.05),
+                   huecosSanos: hs.every(h => h >= 0.3 && h <= 0.98) };
+        }""")
 
         # ── 2 · BUSCAR RIVAL: filtro con CLICS reales del teclado
         r2 = await clic('mjbusca')

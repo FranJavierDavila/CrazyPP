@@ -1,2 +1,2 @@
-# re-golden r125 (REC3: recuperacion real de gl_lost en el casco)
-c88033ebad72941a2e4fd0b9300188e73eb00aa8f8e18c3a9bbcc1990ff23e72
+# re-golden r126 (REC4 reintentos + REC5 watchdog + auto-actualizacion real)
+3e0c0d438526fd8fc86bd1e12d7da8a96fd872df1ce4bda69679aa07b5bcdd69

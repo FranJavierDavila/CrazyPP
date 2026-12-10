@@ -90,23 +90,56 @@ export class PingPongGame {
           catch (eFR) { /* sin fuerza disponible */ }
         }, 1500);
       } catch (eRecF) { /* */ }
-      // r121 · REC2 · RECUPERACIÓN AUTOMÁTICA (informe del dueño: «cuando
-      // termino el tutorial y empiezo una partida se me congela la imagen»;
-      // el ciclo 2D está limpio — la pérdida es la clase GPU del casco y
-      // NO SIEMPRE restaura): si en 6 s el contexto no ha vuelto, la página
-      // se RECARGA sola — el SW sirve el build al instante y el jugador
-      // vuelve a entrar; jamás un casco congelado esperando al botón.
+      // r126 · REC4 · CARTEL DOM DE RECUPERACIÓN: el velo del mundo vive en
+      // WebGL — con el contexto muerto NO PUEDE pintarse en el casco. Este
+      // cartel es DOM puro: si el casco sale a 2D (session.end/recarga) el
+      // dueño ve «RECUPERANDO…» en vez de una página muerta.
+      try {
+        let recDom = document.getElementById('ppRecDom');
+        if (!recDom) {
+          recDom = document.createElement('div');
+          recDom.id = 'ppRecDom';
+          recDom.textContent = 'RECUPERANDO… RECARGANDO EL JUEGO';
+          recDom.setAttribute('style', 'position:fixed;left:0;right:0;top:0;'
+            + 'z-index:2147483647;background:#c62828;color:#fff;'
+            + 'font:bold 18px sans-serif;text-align:center;padding:16px 8px;');
+          (document.body || document.documentElement).appendChild(recDom);
+        }
+      } catch (eRecD) { /* */ }
+      // r121/r126 · REC2+REC4 · RECUPERACIÓN AUTOMÁTICA CON REINTENTOS (la
+      // saga del casco congelado): UNA recarga a los 6 s no bastaba — Quest
+      // Browser puede tragar la primera navegación con la sesión aún viva.
+      // Ahora: intento cada 2,5 s hasta 6 veces; CADA intento re-pide el
+      // fin de sesión (el visor suelta la página) y recarga. El primero que
+      // prospere saca al dueño del frame muerto.
       try {
         if (this.renderer.xr && this.renderer.xr.isPresenting) {
           clearTimeout(this._glReloadT);
-          this._glReloadT = setTimeout(() => {
-            if (!this._glCiega) return;             // restauró a tiempo: nada
+          clearInterval(this._glReloadIv);
+          this._glReloadN = 0;
+          this._glReloadIv = setInterval(() => {
+            if (!this._glCiega) {                    // restauró a tiempo: nada
+              clearInterval(this._glReloadIv);
+              this._glReloadIv = null;
+              return;
+            }
+            this._glReloadN++;
+            if (this._glReloadN > 6) {               // agotado: desiste limpio
+              clearInterval(this._glReloadIv);
+              this._glReloadIv = null;
+              return;
+            }
             try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_autorecarga',
-              { n: this.glLosts }); } catch (eARt) { /* */ }
-            try { console.warn('[GL] sin restaurar en 6 s — recarga automática'); }
-            catch (eARc) { /* */ }
+              { n: this.glLosts, i: this._glReloadN }); } catch (eARt) { /* */ }
+            try {
+              const sesR = (this.renderer.xr && this.renderer.xr.getSession)
+                ? this.renderer.xr.getSession() : null;
+              if (sesR && typeof sesR.end === 'function') sesR.end();
+            } catch (eARs) { /* */ }
+            try { console.warn('[GL] sin restaurar — recarga automática #' +
+              this._glReloadN); } catch (eARc) { /* */ }
             try { location.reload(); } catch (eARr) { /* */ }
-          }, 6000);
+          }, 2500);
         }
       } catch (eAR) { /* nunca rompe la pérdida */ }
       // r118 · REC1 · RÁFAGA (el retrato del dueño: «congelado a ráfagas»):
@@ -129,7 +162,13 @@ export class PingPongGame {
         ? Math.round(performance.now() - this._glPerdidas[this._glPerdidas.length - 1]) : 0;
       this._glCiega = false;
       try { clearTimeout(this._glReloadT); } catch (eARx) { /* */ }   // r121 · REC2
+      try { clearInterval(this._glReloadIv); this._glReloadIv = null; }
+      catch (eARz) { /* */ }                                          // r126 · REC4
       try { clearTimeout(this._glForceT); } catch (eARy) { /* */ }    // r125 · REC3
+      try {
+        const rd = document.getElementById('ppRecDom');
+        if (rd) rd.remove();
+      } catch (eARd) { /* */ }                                        // r126 · cartel DOM fuera
       try { CARGA.cierra(); } catch (eARv) { /* */ }                  // r125 · velo escudo fuera
       try { if (this.audio && this.audio.ctx) this.audio.ctx.resume(); }
       catch (eGLs2) { /* */ }
@@ -164,6 +203,61 @@ export class PingPongGame {
         } catch (eRecR) { /* */ }
       }
     });
+    // r126 · REC5 · WATCHDOG DEL BUCLE (la pérdida JAMÁS avisa a veces):
+    // hay muertes donde ni webglcontextlost ni sessionend llegan (el bucle
+    // rAF queda muerto con la sesión XR viva proyectando el último frame —
+    // el «imagen estática anclada a la cabeza» del vídeo del dueño). Este
+    // guardián vive en setInterval (los TIMERS sobreviven a un rAF muerto):
+    // si en sesión y sin ceguera declarada el juego lleva >3 s sin pintar
+    // un frame, declara la ceguera y arma la MISMA cadena de recuperación
+    // (velo + fin de sesión + reintentos de recarga). El latido lo escribe
+    // el animate tras el render (this._lastPaintedAt).
+    try {
+      clearInterval(this._recWatchT);
+      this._recWatchT = setInterval(() => {
+        try {
+          if (this.disposed || !this.renderer || !this.renderer.xr) return;
+          if (!this.renderer.xr.isPresenting || this._glCiega) return;
+          const tW = performance.now();
+          if (!(this._lastPaintedAt > 0) || tW - this._lastPaintedAt < 3000) return;
+          // bucle muerto: cadena de recuperación completa
+          this._glCiega = true;
+          this.glLosts++;
+          this._glPerdidas = this._glPerdidas || [];
+          this._glPerdidas.push(tW);
+          try { CARGA.muestra('Recuperando…'); } catch (eWV) { /* */ }
+          try {
+            let recDom2 = document.getElementById('ppRecDom');
+            if (!recDom2) {
+              recDom2 = document.createElement('div');
+              recDom2.id = 'ppRecDom';
+              recDom2.textContent = 'RECUPERANDO… RECARGANDO EL JUEGO';
+              recDom2.setAttribute('style', 'position:fixed;left:0;right:0;top:0;'
+                + 'z-index:2147483647;background:#c62828;color:#fff;'
+                + 'font:bold 18px sans-serif;text-align:center;padding:16px 8px;');
+              (document.body || document.documentElement).appendChild(recDom2);
+            }
+          } catch (eWD) { /* */ }
+          try {
+            const sesW = (this.renderer.xr.getSession)
+              ? this.renderer.xr.getSession() : null;
+            if (sesW && typeof sesW.end === 'function') sesW.end();
+          } catch (eWS) { /* */ }
+          clearTimeout(this._glReloadT);
+          clearInterval(this._glReloadIv);
+          this._glReloadN = 0;
+          this._glReloadIv = setInterval(() => {
+            if (!this._glCiega) { clearInterval(this._glReloadIv); return; }
+            this._glReloadN = (this._glReloadN || 0) + 1;
+            if (this._glReloadN > 6) { clearInterval(this._glReloadIv); return; }
+            try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_autorecarga',
+              { n: this.glLosts, i: this._glReloadN, via: 'watchdog' }); }
+            catch (eWT) { /* */ }
+            try { location.reload(); } catch (eWR) { /* */ }
+          }, 2500);
+        } catch (eRec5) { /* el guardián jamás rompe */ }
+      }, 1000);
+    } catch (eRecW) { /* */ }
     // v3.6.6 (ronda 10 · AUDITORÍA DE FPS): la telemetría vr_end midió 38
     // fps de media en sesión larga — GPU saturada por nitidez máxima
     // (1.7× = ~2.9× píxeles/ojo + foveation 0 + sombras PCFSoft 2048²).
@@ -29281,6 +29375,9 @@ export class PingPongGame {
 
     // 9) Render
     this.renderer.render(this.scene, this.camera);
+    // r126 · REC5 · LATIDO DEL WATCHDOG: frame pintado — si esto deja de
+    // escribirse 3 s en sesión, el guardián declara bucle muerto.
+    this._lastPaintedAt = performance.now();
     // MOD90 · cierre del bloque de trabajo del frame: el gobernador del
     // SIGUIENTE frame lo consume (dos números, cero asignaciones).
     if (_xrWorkT0) this._xrLastWorkMs = performance.now() - _xrWorkT0;

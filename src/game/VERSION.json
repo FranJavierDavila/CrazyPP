@@ -1,10 +1,10 @@
 {
-  "version": "3.11.50-INT5",
+  "version": "3.11.50-INT6",
   "fase": 259,
   "faseNombre": "VOZ2 · banco de voz nuevo del tutorial (MP3 del dueño) + gatillo resaltado en su paso + tutfin al terminar la academia",
   "sdk": "1.6.0",
   "fecha": "2026-12-10",
-  "hub": "v31150-int5",
+  "hub": "v31150-int6",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -12,7 +12,7 @@
     "estacion_orbital": 16,
     "halloween": 4
   },
-  "nota": "r125 · REC3 (auditoría del dueño: «se congela la imagen en plena partida, estática anclada a la cabeza»): la causa NO es el audio, es la maquinaria de recuperación de la era audio — REC1 pausaba el render sin preventDefault (la restauración quedaba desarmada) y REC2 recargaba con la sesión XR viva (Quest Browser ignora la navegación y el compositador proyecta el último frame para siempre) · AHORA: preventDefault explícito + velo escudo «Recuperando…» + session.end INMEDIATO (el visor suelta la página) + forceContextRestore a 1,5 s + recarga corta (1,2 s) ya sin sesión · verificado por sonda r125_rec (A: cadena completa ok:true · B: la recarga navega) · worker de voz libera el JSON de 58 MB al entregar el banco",
-  "tamano": 3073767,
-  "golden": "c88033ebad72941a2e4fd0b9300188e73eb00aa8f8e18c3a9bbcc1990ff23e72"
+  "nota": "r126 · INT6 (el dueño manda vídeo: «se sigue bloqueando» y el vídeo NO muestra velo REC3 ni salto a 2D = el casco corría builds VIEJOS) · 1) PAGES-VERSION.txt YA SE GENERA en el build (la red de aviso r98 era código muerto: el fichero nunca existió — el dueño llevaba rondas sin ver jamás el aviso) · 2) AUTO-ACTUALIZACIÓN en 2D: versión nueva → SKIP_WAITING + recarga sola (una vez por versión, overlay ACTUALIZANDO; en XR el banner rojo de tocar) · 3) REC4: recarga con REINTENTOS (cada 2,5 s hasta 6, re-pidiendo session.end cada intento) + cartel DOM RECUPERANDO (el velo WebGL no puede pintar con el contexto muerto) · 4) REC5 watchdog: timers > rAF muerto — presenting sin frame pintado 3 s → cadena de recuperación completa aunque gl_lost/sessionend jamás lleguen",
+  "tamano": 3080830,
+  "golden": "3e0c0d438526fd8fc86bd1e12d7da8a96fd872df1ce4bda69679aa07b5bcdd69"
 }

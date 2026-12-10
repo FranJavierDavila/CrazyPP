@@ -148,6 +148,14 @@ def main() -> None:
         except json.JSONDecodeError as e:
             sys.exit(f'FALLO: VERSION.json no es JSON válido: {e}')
 
+    # 1c. r126 · PAGES-VERSION.txt: el aviso r98 de versión nueva compara su
+    #     sello contra este fichero — SIN él la red de actualización entera
+    #     era código muerto (el fetch fallaba y el banner jamás apareció:
+    #     el dueño llevaba rondas probando builds viejos del casco).
+    if vjson.exists() and vdat.get('version'):
+        (RAIZ / 'public' / 'PAGES-VERSION.txt').write_text(
+            f"version={vdat['version']}\n", encoding='utf-8')
+
     # 2. tokens de identidad
     fallos_tok = []
     for nombre, tok in ORDER:

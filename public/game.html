@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.50-INT5</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.50-INT6</span>
     </div>
   </main>
 
@@ -4762,7 +4762,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.50-INT5';
+  const VERSION = '3.11.50-INT6';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -4795,6 +4795,39 @@ const __PP_TELE = (() => {
             var m = /version=([^\s]+)/.exec(String(t || ''));
             var nueva = m && m[1];
             if (!nueva || nueva === VERSION) return;
+            // r126 · AUTO-ACTUALIZACIÓN EN 2D (la saga del dueño: «cada ronda
+            // lo pruebo y vuelve a bloquearse» — el casco seguía corriendo
+            // builds viejos): en 2D ya NO se pide tocar un banner — la página
+            // pide SKIP_WAITING al SW y SE RECARGA sola, una sola vez por
+            // versión (sessionStorage evita el bucle si la red sigue vieja).
+            // En sesión XR no se yankuea: el banner rojo de siempre (a la
+            // salida, la recarga ya está armada).
+            var enXR = false;
+            try {
+              enXR = !!(window.__PP_GAME && __PP_GAME.renderer &&
+                __PP_GAME.renderer.xr && __PP_GAME.renderer.xr.isPresenting);
+            } catch (eXRs) { /* 2D */ }
+            var yaFue = false;
+            try { yaFue = sessionStorage.getItem('ppAutoVer') === nueva; }
+            catch (eSSs) { /* */ }
+            if (!enXR && !yaFue) {
+              try { sessionStorage.setItem('ppAutoVer', nueva); } catch (eSSw) { /* */ }
+              if (document.getElementById('ppAutoVerAviso')) return;
+              var av = document.createElement('div');
+              av.id = 'ppAutoVerAviso';
+              av.textContent = 'ACTUALIZANDO EL JUEGO A LA VERSIÓN ' + nueva + '…';
+              av.setAttribute('style', 'position:fixed;left:0;right:0;top:0;'
+                + 'z-index:2147483647;background:#000;color:#fff;'
+                + 'font:bold 18px sans-serif;text-align:center;padding:16px 8px;');
+              (document.body || document.documentElement).appendChild(av);
+              try {
+                if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                  navigator.serviceWorker.controller.postMessage('SKIP_WAITING');
+                }
+              } catch (eSWs) { /* sin SW: la recarga trae red-primero igual */ }
+              setTimeout(function () { location.reload(); }, 900);
+              return;
+            }
             if (document.getElementById('ppAvisoVer')) return;
             var b = document.createElement('div');
             b.id = 'ppAvisoVer';
@@ -18381,23 +18414,56 @@ class PingPongGame {
           catch (eFR) { /* sin fuerza disponible */ }
         }, 1500);
       } catch (eRecF) { /* */ }
-      // r121 · REC2 · RECUPERACIÓN AUTOMÁTICA (informe del dueño: «cuando
-      // termino el tutorial y empiezo una partida se me congela la imagen»;
-      // el ciclo 2D está limpio — la pérdida es la clase GPU del casco y
-      // NO SIEMPRE restaura): si en 6 s el contexto no ha vuelto, la página
-      // se RECARGA sola — el SW sirve el build al instante y el jugador
-      // vuelve a entrar; jamás un casco congelado esperando al botón.
+      // r126 · REC4 · CARTEL DOM DE RECUPERACIÓN: el velo del mundo vive en
+      // WebGL — con el contexto muerto NO PUEDE pintarse en el casco. Este
+      // cartel es DOM puro: si el casco sale a 2D (session.end/recarga) el
+      // dueño ve «RECUPERANDO…» en vez de una página muerta.
+      try {
+        let recDom = document.getElementById('ppRecDom');
+        if (!recDom) {
+          recDom = document.createElement('div');
+          recDom.id = 'ppRecDom';
+          recDom.textContent = 'RECUPERANDO… RECARGANDO EL JUEGO';
+          recDom.setAttribute('style', 'position:fixed;left:0;right:0;top:0;'
+            + 'z-index:2147483647;background:#c62828;color:#fff;'
+            + 'font:bold 18px sans-serif;text-align:center;padding:16px 8px;');
+          (document.body || document.documentElement).appendChild(recDom);
+        }
+      } catch (eRecD) { /* */ }
+      // r121/r126 · REC2+REC4 · RECUPERACIÓN AUTOMÁTICA CON REINTENTOS (la
+      // saga del casco congelado): UNA recarga a los 6 s no bastaba — Quest
+      // Browser puede tragar la primera navegación con la sesión aún viva.
+      // Ahora: intento cada 2,5 s hasta 6 veces; CADA intento re-pide el
+      // fin de sesión (el visor suelta la página) y recarga. El primero que
+      // prospere saca al dueño del frame muerto.
       try {
         if (this.renderer.xr && this.renderer.xr.isPresenting) {
           clearTimeout(this._glReloadT);
-          this._glReloadT = setTimeout(() => {
-            if (!this._glCiega) return;             // restauró a tiempo: nada
+          clearInterval(this._glReloadIv);
+          this._glReloadN = 0;
+          this._glReloadIv = setInterval(() => {
+            if (!this._glCiega) {                    // restauró a tiempo: nada
+              clearInterval(this._glReloadIv);
+              this._glReloadIv = null;
+              return;
+            }
+            this._glReloadN++;
+            if (this._glReloadN > 6) {               // agotado: desiste limpio
+              clearInterval(this._glReloadIv);
+              this._glReloadIv = null;
+              return;
+            }
             try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_autorecarga',
-              { n: this.glLosts }); } catch (eARt) { /* */ }
-            try { console.warn('[GL] sin restaurar en 6 s — recarga automática'); }
-            catch (eARc) { /* */ }
+              { n: this.glLosts, i: this._glReloadN }); } catch (eARt) { /* */ }
+            try {
+              const sesR = (this.renderer.xr && this.renderer.xr.getSession)
+                ? this.renderer.xr.getSession() : null;
+              if (sesR && typeof sesR.end === 'function') sesR.end();
+            } catch (eARs) { /* */ }
+            try { console.warn('[GL] sin restaurar — recarga automática #' +
+              this._glReloadN); } catch (eARc) { /* */ }
             try { location.reload(); } catch (eARr) { /* */ }
-          }, 6000);
+          }, 2500);
         }
       } catch (eAR) { /* nunca rompe la pérdida */ }
       // r118 · REC1 · RÁFAGA (el retrato del dueño: «congelado a ráfagas»):
@@ -18420,7 +18486,13 @@ class PingPongGame {
         ? Math.round(performance.now() - this._glPerdidas[this._glPerdidas.length - 1]) : 0;
       this._glCiega = false;
       try { clearTimeout(this._glReloadT); } catch (eARx) { /* */ }   // r121 · REC2
+      try { clearInterval(this._glReloadIv); this._glReloadIv = null; }
+      catch (eARz) { /* */ }                                          // r126 · REC4
       try { clearTimeout(this._glForceT); } catch (eARy) { /* */ }    // r125 · REC3
+      try {
+        const rd = document.getElementById('ppRecDom');
+        if (rd) rd.remove();
+      } catch (eARd) { /* */ }                                        // r126 · cartel DOM fuera
       try { CARGA.cierra(); } catch (eARv) { /* */ }                  // r125 · velo escudo fuera
       try { if (this.audio && this.audio.ctx) this.audio.ctx.resume(); }
       catch (eGLs2) { /* */ }
@@ -18455,6 +18527,61 @@ class PingPongGame {
         } catch (eRecR) { /* */ }
       }
     });
+    // r126 · REC5 · WATCHDOG DEL BUCLE (la pérdida JAMÁS avisa a veces):
+    // hay muertes donde ni webglcontextlost ni sessionend llegan (el bucle
+    // rAF queda muerto con la sesión XR viva proyectando el último frame —
+    // el «imagen estática anclada a la cabeza» del vídeo del dueño). Este
+    // guardián vive en setInterval (los TIMERS sobreviven a un rAF muerto):
+    // si en sesión y sin ceguera declarada el juego lleva >3 s sin pintar
+    // un frame, declara la ceguera y arma la MISMA cadena de recuperación
+    // (velo + fin de sesión + reintentos de recarga). El latido lo escribe
+    // el animate tras el render (this._lastPaintedAt).
+    try {
+      clearInterval(this._recWatchT);
+      this._recWatchT = setInterval(() => {
+        try {
+          if (this.disposed || !this.renderer || !this.renderer.xr) return;
+          if (!this.renderer.xr.isPresenting || this._glCiega) return;
+          const tW = performance.now();
+          if (!(this._lastPaintedAt > 0) || tW - this._lastPaintedAt < 3000) return;
+          // bucle muerto: cadena de recuperación completa
+          this._glCiega = true;
+          this.glLosts++;
+          this._glPerdidas = this._glPerdidas || [];
+          this._glPerdidas.push(tW);
+          try { CARGA.muestra('Recuperando…'); } catch (eWV) { /* */ }
+          try {
+            let recDom2 = document.getElementById('ppRecDom');
+            if (!recDom2) {
+              recDom2 = document.createElement('div');
+              recDom2.id = 'ppRecDom';
+              recDom2.textContent = 'RECUPERANDO… RECARGANDO EL JUEGO';
+              recDom2.setAttribute('style', 'position:fixed;left:0;right:0;top:0;'
+                + 'z-index:2147483647;background:#c62828;color:#fff;'
+                + 'font:bold 18px sans-serif;text-align:center;padding:16px 8px;');
+              (document.body || document.documentElement).appendChild(recDom2);
+            }
+          } catch (eWD) { /* */ }
+          try {
+            const sesW = (this.renderer.xr.getSession)
+              ? this.renderer.xr.getSession() : null;
+            if (sesW && typeof sesW.end === 'function') sesW.end();
+          } catch (eWS) { /* */ }
+          clearTimeout(this._glReloadT);
+          clearInterval(this._glReloadIv);
+          this._glReloadN = 0;
+          this._glReloadIv = setInterval(() => {
+            if (!this._glCiega) { clearInterval(this._glReloadIv); return; }
+            this._glReloadN = (this._glReloadN || 0) + 1;
+            if (this._glReloadN > 6) { clearInterval(this._glReloadIv); return; }
+            try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_autorecarga',
+              { n: this.glLosts, i: this._glReloadN, via: 'watchdog' }); }
+            catch (eWT) { /* */ }
+            try { location.reload(); } catch (eWR) { /* */ }
+          }, 2500);
+        } catch (eRec5) { /* el guardián jamás rompe */ }
+      }, 1000);
+    } catch (eRecW) { /* */ }
     // v3.6.6 (ronda 10 · AUDITORÍA DE FPS): la telemetría vr_end midió 38
     // fps de media en sesión larga — GPU saturada por nitidez máxima
     // (1.7× = ~2.9× píxeles/ojo + foveation 0 + sombras PCFSoft 2048²).
@@ -47572,6 +47699,9 @@ class PingPongGame {
 
     // 9) Render
     this.renderer.render(this.scene, this.camera);
+    // r126 · REC5 · LATIDO DEL WATCHDOG: frame pintado — si esto deja de
+    // escribirse 3 s en sesión, el guardián declara bucle muerto.
+    this._lastPaintedAt = performance.now();
     // MOD90 · cierre del bloque de trabajo del frame: el gobernador del
     // SIGUIENTE frame lo consume (dos números, cero asignaciones).
     if (_xrWorkT0) this._xrLastWorkMs = performance.now() - _xrWorkT0;

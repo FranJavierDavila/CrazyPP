@@ -37,6 +37,10 @@ async def run_once():
                 if r.status >= 400:
                     path = r.url.split(ORIGIN)[1]
                     if not path.startswith('/CrazyPP/socket.io') and path != '/favicon.ico':
+                        # r122 · shop_<idioma>.png = opcional por diseño
+                        # (fase 235, fallback al arte neutro documentado en c12)
+                        if '/Shop/shop_en.png' in path or '/Shop/shop_es.png' in path:
+                            return
                         bad.append((r.status, path))
 
         def on_fail(r):

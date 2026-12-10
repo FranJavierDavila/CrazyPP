@@ -2316,9 +2316,12 @@ export class GameAudio {
       // r115 · CINTA DE SEGURIDAD: la mezcla es SÍNCRONA, muestra a muestra,
       // en el hilo principal (por eso un plan desbocado congelaría el frame:
       // el síntoma «congelado a ráfagas» del dueño hace sospechar de él).
-      // 30 s de audio compuesto son ~20× la locución legítima más larga:
-      // un plan que pida más es un bug aguas arriba y se rechaza entero.
-      if (total > 30) return false;
+      // r119 · TOPE 30→90 s: el plan de MODOS con las tomas del dueño suma
+      // ~44,7 s recortados (65 s brutos; las viejas cabían en 30) — el guard
+      // rechazaba el plan ENTERO y el paso de modos quedaba MUDO en ambos
+      // idiomas (informe del dueño tras VOZ3). Sigue cortando planes
+      // desbocados; coste medido de la mezcla: 57,5 ms (sonda r119).
+      if (total > 90) return false;
       const n = Math.ceil((total + 0.12) * sr);
       const out = this.ctx.createBuffer(1, n, sr);
       const dst = out.getChannelData(0);

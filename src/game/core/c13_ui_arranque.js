@@ -5234,7 +5234,15 @@ if (typeof window !== 'undefined') {
       // réplicas están de verdad en las manos (fade ≥ 0.8) — la voz llega
       // antes o después, pero el resalte NUNCA miente. Sin GLB no hay halo
       // (nada que resaltar: el paso sigue jugable, igual que r114).
-      if (subfase === 0 && mandosVis < 0.8) return null;
+      // r119 · PUERTA 0.8→0.35: con el banco de voz decodificando en el
+      // hilo principal, el fade de los mandos se arrastra y el guard r114
+      // narraba a ciegas — la voz prometía «el gatillo resaltado» y la
+      // puerta 0.8 lo mantenía apagado (sólo brillaba al pasar a la 2ª
+      // acción, que no tiene puerta: exactamente el informe del dueño).
+      // El halo aparece EN CUANTO los mandos se ven (>0.35) y crece CON
+      // ellos (su opacidad ya multiplica mandosVis) — el resalte nunca
+      // miente, y sin GLB sigue sin halo (nada que resaltar).
+      if (subfase === 0 && mandosVis < 0.35) return null;
       return ['gatillo', 'grip', 'stick', 'botones'][Math.min(subfase, 3)];
     }
     return null;
@@ -6306,13 +6314,21 @@ if (typeof window !== 'undefined') {
   function poseDestino() {
     if (step === 2 || step === 3 || step === 4 || step === 5) {
       // pala en mano 1 (derecha) → panel a la IZQUIERDA del jugador (x<0)
+      // r119 · (dueño: «más grande y que no estorbe sobre la mesa, como en
+      // el paso 3») la pose 'lado' estaba a y=1.24 al 0.72: BAJO, pequeño
+      // (letra fina ilegible) y aún cruzando la vista de la mesa al
+      // devolver. Sube a lo alto de marcador (y≈1.97: se lee mirando un
+      // pelín arriba, la mesa y el arco de la bola quedan libres), más
+      // lejos y un 32% más grande. El giro hacia el jugador se conserva.
       const sgn = (G && G.paddleHand === 1) ? -1 : 1;
       return {
-        x: sgn * 0.66, y: 1.24, z: -0.60,
-        rx: 0.02, ry: -sgn * 0.62, s: 0.72, nombre: 'lado',
+        x: sgn * 0.72, y: 1.97, z: -0.95,
+        rx: 0.16, ry: -sgn * 0.62, s: 0.95, nombre: 'lado',
       };
     }
-    return { x: 0, y: 1.52, z: -0.86, rx: 0.05, ry: 0, s: 1, nombre: 'frente' };
+    // r119 · pasos de TEXTO: un poco más grande (dueño: «la letra pequeña
+    // con comodidad») y algo más lejos/alta para no dominar la vista.
+    return { x: 0, y: 1.56, z: -0.94, rx: 0.07, ry: 0, s: 1.12, nombre: 'frente' };
   }
   function tickPose(dt) {
     if (!grp) return;

@@ -1,2 +1,2 @@
-# re-golden r124 (velo de carga + precarga en boot)
-944c2190a87d0033f922d17c0445ff9a2b036a55dc6fcd3cb9e9fc42432e3e29
+# re-golden r125 (REC3: recuperacion real de gl_lost en el casco)
+c88033ebad72941a2e4fd0b9300188e73eb00aa8f8e18c3a9bbcc1990ff23e72

@@ -48,6 +48,11 @@ export class PingPongGame {
     canvas.addEventListener('webglcontextlost', (eGL) => {
       this.glLosts++;
       const tGLp = performance.now();
+      // r125 · REC3-A · ARMAR LA RESTAURACIÓN: la especifica WebGL exige
+      // preventDefault en el lost para que el contexto PUEDA volver — sin
+      // él, restauración jamás. three.js ya lo llama en su listener; aquí
+      // es idempotente y no depende del orden de registro.
+      try { eGL.preventDefault(); } catch (eGLpd) { /* */ }
       // r118 · REC1 · VENTANA CIEGA: mientras el contexto está perdido el
       // render es un no-op y la lógica seguiría corriendo a ciegas (física,
       // árbitro, academia, red desincronizando el mundo). Se marca la ceguera
@@ -62,6 +67,29 @@ export class PingPongGame {
         ' — pausa ciega; three.js re-subirá el estado al restaurar'); } catch (eGLc) { /* */ }
       try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_lost', { n: this.glLosts }); }
       catch (eGLt) { /* la telemetría nunca rompe */ }
+      // r125 · REC3 · RECUPERACIÓN REAL EN EL CASCO (la causa raíz del
+      // «imagen estática anclada a la cabeza» del dueño, en plena partida):
+      // la recarga sola NO BASTA — Quest Browser ignora/cuelga la navegación
+      // con la sesión XR viva y el compositador sigue proyectando el último
+      // frame para siempre. Orden correcto: (1) VELO ESCUDO (el jugador ve
+      // «Recuperando…», no un cadáver de frame), (2) CERRAR la sesión XR YA
+      // (el visor suelta la página — el frame congelado desaparece del casco),
+      // (3) pedir la restauración a 1,5 s, (4) la recarga de REC2 a 6 s como
+      // última red — y ahora SÍ puede navegar (sesión cerrada).
+      try { CARGA.muestra('Recuperando…'); } catch (eRecV) { /* */ }
+      try {
+        const sesGL = (this.renderer.xr && this.renderer.xr.getSession)
+          ? this.renderer.xr.getSession() : null;
+        if (sesGL && typeof sesGL.end === 'function') sesGL.end();
+      } catch (eRecS) { /* la sesión ya murió sola */ }
+      try {
+        clearTimeout(this._glForceT);
+        this._glForceT = setTimeout(() => {
+          if (!this._glCiega) return;
+          try { this.renderer.forceContextRestore(); }
+          catch (eFR) { /* sin fuerza disponible */ }
+        }, 1500);
+      } catch (eRecF) { /* */ }
       // r121 · REC2 · RECUPERACIÓN AUTOMÁTICA (informe del dueño: «cuando
       // termino el tutorial y empiezo una partida se me congela la imagen»;
       // el ciclo 2D está limpio — la pérdida es la clase GPU del casco y
@@ -101,6 +129,8 @@ export class PingPongGame {
         ? Math.round(performance.now() - this._glPerdidas[this._glPerdidas.length - 1]) : 0;
       this._glCiega = false;
       try { clearTimeout(this._glReloadT); } catch (eARx) { /* */ }   // r121 · REC2
+      try { clearTimeout(this._glForceT); } catch (eARy) { /* */ }    // r125 · REC3
+      try { CARGA.cierra(); } catch (eARv) { /* */ }                  // r125 · velo escudo fuera
       try { if (this.audio && this.audio.ctx) this.audio.ctx.resume(); }
       catch (eGLs2) { /* */ }
       try { console.warn('[GL] contexto restaurado en ' + msGL +
@@ -118,6 +148,21 @@ export class PingPongGame {
         (tGLx) => tUE - tGLx < 5000));
       try { if (window.__PP_TELE) window.__PP_TELE.ev('xr_end_tras_gl_lost',
         { n: this.glLosts, si: tras }); } catch (eGLt3) { /* */ }
+      // r125 · REC3-B · SI LA SESIÓN MURIÓ CON EL CONTEXTO PERDIDO: el visor
+      // ya soltó la página — la recarga CORTA (1,2 s) es posible AHORA y
+      // devuelve el juego al dueño sin tocar el botón. Es el final honesto
+      // del camino REC3: velo escudo en 2D → sesión cerrada → reiga limpia.
+      if (this._glCiega) {
+        try {
+          clearTimeout(this._glReloadT);
+          this._glReloadT = setTimeout(() => {
+            if (!this._glCiega) return;             // restauró mientras: nada
+            try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_autorecarga',
+              { n: this.glLosts, via: 'sessionend' }); } catch (eARt2) { /* */ }
+            try { location.reload(); } catch (eARr2) { /* */ }
+          }, 1200);
+        } catch (eRecR) { /* */ }
+      }
     });
     // v3.6.6 (ronda 10 · AUDITORÍA DE FPS): la telemetría vr_end midió 38
     // fps de media en sesión larga — GPU saturada por nitidez máxima

@@ -1,10 +1,10 @@
 {
-  "version": "3.11.49-INT4",
+  "version": "3.11.50-INT5",
   "fase": 259,
   "faseNombre": "VOZ2 · banco de voz nuevo del tutorial (MP3 del dueño) + gatillo resaltado en su paso + tutfin al terminar la academia",
   "sdk": "1.6.0",
   "fecha": "2026-12-10",
-  "hub": "v31149-int4",
+  "hub": "v31150-int5",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -12,7 +12,7 @@
     "estacion_orbital": 16,
     "halloween": 4
   },
-  "nota": "r124 · VELO DE CARGA (petición del dueño): negro a pantalla completa con icono animado (assets/ui/carga/carga_icono.png del dueño, spinner de reserva) + barra de progreso + texto, en 2D y EN VR (plano que sigue a la cámara) · todo lo pesado ocurre DETRÁS del velo: precarga en boot (pizarra de la academia + compilación de shaders antes de revelar el salón), entrada VR, academia y cambio de modo/partida diferidos a frame pintado · revelo SÓLO con frames estables (6 <120 ms) con tope de seguridad de 15 s (el velo jamás atrapa)",
-  "tamano": 3071087,
-  "golden": "944c2190a87d0033f922d17c0445ff9a2b036a55dc6fcd3cb9e9fc42432e3e29"
+  "nota": "r125 · REC3 (auditoría del dueño: «se congela la imagen en plena partida, estática anclada a la cabeza»): la causa NO es el audio, es la maquinaria de recuperación de la era audio — REC1 pausaba el render sin preventDefault (la restauración quedaba desarmada) y REC2 recargaba con la sesión XR viva (Quest Browser ignora la navegación y el compositador proyecta el último frame para siempre) · AHORA: preventDefault explícito + velo escudo «Recuperando…» + session.end INMEDIATO (el visor suelta la página) + forceContextRestore a 1,5 s + recarga corta (1,2 s) ya sin sesión · verificado por sonda r125_rec (A: cadena completa ok:true · B: la recarga navega) · worker de voz libera el JSON de 58 MB al entregar el banco",
+  "tamano": 3073767,
+  "golden": "c88033ebad72941a2e4fd0b9300188e73eb00aa8f8e18c3a9bbcc1990ff23e72"
 }

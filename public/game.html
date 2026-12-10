@@ -398,7 +398,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.45-TUT2</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.46-INT1</span>
     </div>
   </main>
 
@@ -1232,6 +1232,10 @@ const I18N_STRINGS = {
     // v2.50 · FASE 1 · confort + telemetría + apoyo Ko-fi
     btn_hapt: 'Vibración en los golpes: {v}',
     msg_hapt: 'Vibración {v}',
+    // r120 · saque por movimiento (partidos; academia y entreno siempre)
+    btn_srvnat: 'Saque por movimiento de la mano: {v}',
+    msg_srvnat: 'Saque por movimiento {v}',
+    hint_srvnat: 'Lanzar la bola solo con el gesto natural, sin botones',
     btn_tips: 'Consejos para empezar: {v}',
     msg_tips: 'Consejos {v}',
     btn_tele: 'Telemetría anónima: {v}',
@@ -2346,10 +2350,10 @@ const I18N_STRINGS = {
     tut_m1_lado: 'MUÉVELA HACIA LOS LADOS · vaivén firme con la pala',
     // r66 · pasos rediseñados: saque e intercambio REALES sobre la mesa
     tut_d3_t: 'EL SAQUE · MIRA LA MESA',
-    tut_d3_l1: 'La bola descansa en la mano libre; el GATILLO la suelta.',
+    tut_d3_l1: 'Saca como quieras: GATILLO, soltar el GRIP o solo el gesto.',
     tut_d3_l2: 'Debe botar en TU campo y después en el del rival.',
     tut_d3_l3: 'Si el rival no la devuelve: PUNTO para ti.',
-    tut_d3_go: 'GATILLO · TU TURNO: 3 SAQUES VÁLIDOS',
+    tut_d3_go: 'TU TURNO: 3 SAQUES VÁLIDOS (gatillo, grip o gesto)',
     tut_d3_p1: '1º TU CAMPO',
     tut_p1r: '1º SU CAMPO (rival)',
     tut_d3_p2: '2º EL RIVAL',
@@ -2637,6 +2641,10 @@ const I18N_STRINGS = {
     // v2.50 · PHASE 1 · comfort + telemetry + Ko-fi support
     btn_hapt: 'Haptics on hits: {v}',
     msg_hapt: 'Haptics {v}',
+    // r120 · motion serve (matches; academy and training always allow it)
+    btn_srvnat: 'Motion-hand serve: {v}',
+    msg_srvnat: 'Motion serve {v}',
+    hint_srvnat: 'Throw the ball with the natural gesture, no buttons',
     btn_tips: 'Beginner tips: {v}',
     msg_tips: 'Tips {v}',
     btn_tele: 'Anonymous telemetry: {v}',
@@ -3736,10 +3744,10 @@ const I18N_STRINGS = {
     tut_m1_lado: 'MOVE IT SIDE TO SIDE · firm swing with the paddle',
     // r66 · redesigned steps: REAL serve and rally on the table
     tut_d3_t: 'THE SERVE · WATCH THE TABLE',
-    tut_d3_l1: 'The ball rests in the free hand; the TRIGGER releases it.',
+    tut_d3_l1: 'Serve any way you like: TRIGGER, release GRIP, or just motion.',
     tut_d3_l2: 'It must bounce on YOUR side first, then on theirs.',
     tut_d3_l3: 'No return from the rival: POINT for you.',
-    tut_d3_go: 'TRIGGER · YOUR TURN: 3 VALID SERVES',
+    tut_d3_go: 'YOUR TURN: 3 VALID SERVES (trigger, grip or motion)',
     tut_d3_p1: '1st YOUR SIDE',
     tut_p1r: '1st HIS SIDE (rival)',
     tut_d3_p2: '2nd OPPONENT',
@@ -4754,7 +4762,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.45-TUT2';
+  const VERSION = '3.11.46-INT1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -18611,6 +18619,12 @@ class PingPongGame {
     // v2.50 · FASE 1 · CONFORO: háptica desactivable + consejos de 1ª vez
     try { this.hapticsOn = localStorage.getItem('pp_hapt') !== '0'; } catch { this.hapticsOn = true; }
     try { this.showTips = localStorage.getItem('pp_tips_v1') !== '0'; } catch { this.showTips = true; }
+    // r120 · SAQUE POR MOVIMIENTO (petición del dueño): conmutador en
+    // AJUSTES › JUEGO para el gesto natural r251 en PARTIDOS NORMALES —
+    // «por si a algún jugador le resulta molesto», POR DEFECTO OFF. En la
+    // academia (paso del saque: se practican LAS TRES modalidades) y en
+    // los entrenamientos el gesto vive SIEMPRE, sin conmutador.
+    try { this.srvNat = localStorage.getItem('pp_srvnat_v1') === '1'; } catch { this.srvNat = false; }
     // r78 · FASE 174 · SISTEMA DE ALERTAS: abierto para todos POR
     // DEFECTO; AJUSTES › JUEGO lo silencia (pp_alertas_v1)
     try { this.alertasOn = localStorage.getItem('pp_alertas_v1') !== '0'; } catch { this.alertasOn = true; }
@@ -28264,6 +28278,12 @@ class PingPongGame {
           { id: 'rivstyle', icono: 'partido',
             et: T('btn_rivstyle', { v: yn(this.rivStyleOn !== false) }),
             check: this.rivStyleOn !== false, act: this.rivStyleOn !== false },
+          // r120 · SAQUE POR MOVIMIENTO (dueño): gesto natural r251 en
+          // partidos sí/no — por defecto OFF; academia y entrenamientos
+          // siempre lo permiten (allí se enseña y se practica)
+          { id: 'srvnat', icono: 'partido',
+            et: T('btn_srvnat', { v: yn(this.srvNat) }),
+            check: !!this.srvNat, act: !!this.srvNat },
           // M5a (r112) · ESTILO DEL RIVAL: ciclo ‹ › dentro de la fila
           { id: 'estilo:next', icono: 'partido',
             izq: { id: 'estilo:prev', et: '‹' }, et: T('estilo_lbl'),
@@ -31645,6 +31665,16 @@ class PingPongGame {
         this.hapticsOn = !this.hapticsOn;
         try { localStorage.setItem('pp_hapt', this.hapticsOn ? '1' : '0'); } catch { /* */ }
         this.rules.message = T('msg_hapt', { v: this.hapticsOn ? T('yes') : T('no') });
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
+      case 'srvnat': {
+        // r120 · SAQUE POR MOVIMIENTO en partidos sí/no (persistente,
+        // por defecto OFF). La academia y el entrenamiento no lo consultan.
+        this.srvNat = !this.srvNat;
+        try { localStorage.setItem('pp_srvnat_v1', this.srvNat ? '1' : '0'); } catch { /* */ }
+        this.rules.message = T('msg_srvnat', { v: this.srvNat ? T('yes') : T('no') });
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.drawMenu();
         break;
@@ -36016,11 +36046,32 @@ class PingPongGame {
    *  y el entrenamiento NO corre (sus lecciones enseñan gatillo/grip con su
    *  propio serveRelease: el natural no secuestra un paso didáctico). */
   _srvNatTick(bh) {
-    if (!bh || this.tutV1 || (this.calib && this.trainV3)) return;
+    if (!bh) return;
+    // r120 · EL GESTO NATURAL TAMBIÉN EN LA ACADEMIA Y EL ENTRENAMIENTO
+    // (petición del dueño: «el lanzamiento con la suelta de la bola solo
+    // con el movimiento debería permitirse en el tutorial y en los
+    // entrenamientos también»): el paso del saque practica LAS TRES
+    // modalidades (gatillo, grip y gesto) y el entrenamiento lanza como
+    // un partido. En PARTIDOS NORMALES manda el conmutador srvNat
+    // (AJUSTES › JUEGO, por defecto OFF, «por si resulta molesto»).
+    const enAcademia = !!this.tutV1;
+    const enEntreno = !!(this.calib && this.trainV3);
+    if (!enAcademia && !enEntreno && !this.srvNat) {
+      this._srvNatReset();
+      return;
+    }
     // r252 · BLINDAJE1: bajo el MENÚ la partida está detenida — el detector
     // del gesto natural SE DESARMA (leer el menú con la bola en la mano NO
     // es un saque: la bola no puede escaparse «por debajo» del menú).
     if (this.menuOpen) { this._srvNatReset(); return; }
+    // r120 · EN LA ACADEMIA el gesto sólo corre con la bola POR SERVIR
+    // (el mismo contrato que releaseBallHand tutV1): fuera de la ventana
+    // de saque no hay gesto que valga.
+    if (enAcademia && (this.rules.state !== 'serve' ||
+        this.rules.server !== 'player' || this.tossed)) {
+      this._srvNatReset();
+      return;
+    }
     const now = performance.now();
     // ÁRBITRO: grip pulsado = el jugador AGARRA la bola (modo 2). El natural
     // se desarma sin más (cero conflicto; el squeezeend lanzará al soltar).
@@ -36067,6 +36118,14 @@ class PingPongGame {
       const mano = this.ballHand;
       const pico = this._srvNatPico;   // Vector3 vivo del objeto (copy interno en tossFromHand)
       this._srvNatReset();
+      // r120 · ENTRENAMIENTO: el módulo valida su fase del tee (mismo
+      // camino que la suelta del grip); academia y partidos: lanzamiento
+      // natural directo (velocidad del pico, física real, r251 intacto)
+      if (this.calib && this.trainV3 && window.__PP_TRAIN &&
+          window.__PP_TRAIN.serveRelease) {
+        try { window.__PP_TRAIN.serveRelease(mano); } catch (eN) { /* */ }
+        return;
+      }
       this.tossFromHand(mano, false, pico);
     }
   }
@@ -56626,6 +56685,7 @@ window.__PP_CORE = {
   let rfVueltas = 0;            // r66 · devoluciones ya hechas en el paso 4
   let rfHecho = false;          // r66 · el intercambio del paso 4 ya se ganó
   let rfVueltaVista = false;    // r66 · la devolución del rival ya se ejecutó
+  let rfT = 0;                  // r120 · vigilante de fase (ver RELOJ abajo)
   const btn5Prev = [true, true]; // B/Y por mando (true = no saltar al entrar)
   const btn1Prev = [true, true]; // r65 · grip por mando (borde)
   const btn3Prev = [true, true]; // r65 · stick-click por mando (repetir voz)
@@ -56776,18 +56836,27 @@ if (typeof window !== 'undefined') {
    * ETIQUETA de la pieza pedida + RAQUETA FANTASMA que aparece sobre
    * ellos («para asociar que el mando va a ser nuestra raqueta»).        */
   const ANCLAS_MANDO = {
-    gatillo: [-0.0189, -0.021, 0.036],
-    stick:   [0.0076, 0.0192, 0.0342],
-    botones: [-0.004, 0.0162, 0.0219],
-    grip:    [-0.0157, -0.0079, -0.0102],
+    // r120 · RE-MEDIDAS sobre el gun.glb REAL (el GLB externo de C2/r129)
+    // leyendo la CAJA de cada malla del GLB (11 piezas p00..p10): las
+    // anclas de r66 eran del Mando.glb embebido de 520 KB que ya no existe
+    // — los halos flotaban FUERA del modelo nuevo y en el casco no se veía
+    // NINGÚN resalte («los mandos aparecen sin la marca»). Piezas:
+    // p06 hoja del gatillo (200 vértices, plana, dentro del armazón),
+    // p04 nube frontal superior (joystick), p10 frontal ancho (botones),
+    // p05 empuñadura (baja hasta y −0.094).
+    gatillo: [0, 0.004, -0.006],
+    stick:   [0, 0.088, 0.015],
+    botones: [0, 0.030, 0.062],
+    grip:    [0, -0.030, 0.037],
   };
-  /* El derecho es el ESPEJO geométrico del izquierdo (verificado por
-   * clustering de vértices r66: cabeza X negada, mango simétrico). */
+  /* El derecho es el ESPEJO geométrico del izquierdo (r66: cabeza X
+   * negada, mango simétrico). Las anclas r120 son simétricas (x=0):
+   * espejo identidad. */
   const ANCLAS_MANDO_DER = {
-    gatillo: [0.0189, -0.021, 0.036],
-    stick:   [-0.0076, 0.0192, 0.0342],
-    botones: [0.004, 0.0162, 0.0219],
-    grip:    [0.0157, -0.0079, -0.0102],
+    gatillo: [0, 0.004, -0.006],
+    stick:   [0, 0.088, 0.015],
+    botones: [0, 0.030, 0.062],
+    grip:    [0, -0.030, 0.037],
   };
   function _haloTex() {
     const cvh = document.createElement('canvas');
@@ -58266,11 +58335,54 @@ if (typeof window !== 'undefined') {
       case 3: {
         // EL INTERCAMBIO REAL (r66→r67): sacas, el RIVAL devuelve y el
         // intercambio corre hasta que él falla; entonces rota el sacador.
+        // r120 · VIGILANTE DE FASE (informe del dueño tras TUT2: «se bloquea
+        // en el intercambio, el rival no devuelve y se queda parado, la bola
+        // se vuelve a congelar»): repro 2D con qaPaso — el saque asistido
+        // sólo da velocidad VERTICAL y si el golpe no cruza la bola rebota
+        // en el suelo junto al jugador MIENTRAS rfFase vive clavado en
+        // 'vuelo' (la bola muerta de r116 exige |vy|<0.6 a ras de suelo y
+        // los rebotes tardan ~30 s en caer ahí), y con un GOLPE PERFECTO el
+        // rival tampoco se movió: las puertas exigían z < centro−0.1, así
+        // que los botes de la MITAD CERCANA del rival (hasta 10 cm pasada
+        // la red) nunca contaban. Arreglo triple: puertas a centro+0.10
+        // (cualquier bote del lado rival cuenta), reloj por fase y vuelta
+        // honesta al saque si nada ocurre en 8 s (adiós al limbo para
+        // siempre: «otra vez» y bola en mano, como en los demás reintentos).
         const b = G.ball;
+        rfT += dt;
+        if (rfFase !== 'saque' && rfT > 8) {
+          rfT = 0;
+          if (!rfVueltaVista) {
+            rfFase = 'saque';
+            rfVueltas = 0; farBounced = false; rfVueltaVista = false;
+            G.rules.state = 'serve';
+            G.resetToss();
+            G.tutBolaViva = false;
+            flashAgain = 2.4;
+            paintStep();
+            narra(['tutotra']);
+            break;
+          }
+        }
         if (rfFase !== 'saque' && G.rules.state !== 'rally') G.rules.state = 'rally';
         switch (rfFase) {
           case 'saque':
+            rfT = 0;
             G.tutBolaViva = false;
+            // r120 · EL SAQUE LLEGA POR CUALQUIER MODALIDAD (informe del
+            // dueño: «se bloquea en el intercambio... la bola se vuelve a
+            // congelar»): el gatillo ponía rfFase='vuelo' en onTrigger, pero
+            // un saque por GRIP o por GESTO NATURAL lanzaba la bola SIN
+            // cambiar de fase — el tick seguía en 'saque' y congelaba
+            // (tutBolaViva=false) una bola que ya volaba: bola clavada en
+            // el aire, rival parado, paso bloqueado. La fase avanza sola
+            // en cuanto la bola está servida (tossed), venga como venga.
+            if (G.tossed) {
+              rfFase = 'vuelo';
+              farBounced = false; rfVueltaVista = false;
+              rfT = 0;
+              G.tutBolaViva = true;
+            }
             break;
           case 'vuelo': {
             // la bola va hacia el rival: espera el bote lejano para devolver
@@ -58298,14 +58410,18 @@ if (typeof window !== 'undefined') {
               narra(['tutotra']);
               break;
             }
-            if (!rfVueltaVista && b.pos.z < (DIMS.tableCenterZ - 0.1)) {
+            // r120 · puerta del lado rival: centro+0.10 (antes centro−0.1:
+            // los botes del tercio cercano del rival NO abrían la ventana y
+            // el profesor se quedaba en 'reposo' para siempre)
+            if (!rfVueltaVista && b.pos.z < (DIMS.tableCenterZ + 0.10)) {
               if (!farBounced && b.vel.y > 0.3 && b.pos.y < DIMS.tableTopY + 0.5) {
                 farBounced = true;
                 raquetaPreparar();        // r68 · el rival ARMA la devolución
               }
-              if (farBounced && b.vel.y < 1.1 && _cero) {
-                rfVueltaVista = true;
-                rfVueltas++;
+            if (farBounced && b.vel.y < 1.1 && _cero) {
+              rfVueltaVista = true;
+              rfVueltas++;
+              rfT = 0;              // r120 · ventana fresca para la devolución
                 if (rfVueltas >= 3) {
                   // el rival FALLA: la devolución se queda corta y muere en
                   // la red — punto limpio y visible (r69 · sale al paso de
@@ -58351,8 +58467,12 @@ if (typeof window !== 'undefined') {
               narra(['tutotra']);
               break;
             }
-            if (b.pos.z < (DIMS.tableCenterZ - 0.06) && b.vel.z < -0.9) {
+            // r120 · misma anchura de puerta que 'vuelo' (centro+0.10):
+            // el golpe del jugador cruza y re-arma la devolución del rival
+            // aunque el cruce sea pegado a la red
+            if (b.pos.z < (DIMS.tableCenterZ + 0.10) && b.vel.z < -0.9) {
               farBounced = false; rfVueltaVista = false;
+              rfT = 0;
               rfFase = 'vuelo';
               try { G.haptic(G.paddleHand, 0.4, 80); } catch (e) { /* */ }
             }
@@ -58983,6 +59103,18 @@ if (typeof window !== 'undefined') {
     version: 'r70-academia-perfecta-todo-al-rig',
     STEPS,
     start, stop, tick, onTrigger, drawAsk, menuAction,
+    // r120 · SALTADOR DE PASO (sólo QA/forense 2D): entra directo a un paso
+    // del guion sin jugar los anteriores. No altera nada en XR (nadie lo
+    // llama fuera de las sondas); permite reproducir pasos concretos —
+    // p.ej. el intercambio — sin recorrer toda la academia cada vez.
+    qaPaso(n) {
+      if (!G || !active) return false;
+      step = Math.max(0, Math.min(STEPS - 1, n | 0));
+      subfase = 0;
+      enterStep();
+      paintStep();
+      return true;
+    },
     // introspección para QA (solo lectura, sin tocar estado)
     // r67 · mandos anclados a grips, escala 75%, aura de la pala real
     estado() {
@@ -59038,6 +59170,8 @@ if (typeof window !== 'undefined') {
         demoTxt: demoTxt ? demoTxt.txt : null,
         rfFase,
         rfHecho,
+        rfT: Math.round(rfT * 10) / 10,
+        farBounced,
         demoPtos,
         demoDeuce,
         bolaViva: !!(G && G.tutBolaViva),

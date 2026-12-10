@@ -4863,6 +4863,7 @@ window.__PP_CORE = {
   let rfVueltas = 0;            // r66 · devoluciones ya hechas en el paso 4
   let rfHecho = false;          // r66 · el intercambio del paso 4 ya se ganó
   let rfVueltaVista = false;    // r66 · la devolución del rival ya se ejecutó
+  let rfT = 0;                  // r120 · vigilante de fase (ver RELOJ abajo)
   const btn5Prev = [true, true]; // B/Y por mando (true = no saltar al entrar)
   const btn1Prev = [true, true]; // r65 · grip por mando (borde)
   const btn3Prev = [true, true]; // r65 · stick-click por mando (repetir voz)
@@ -5013,18 +5014,27 @@ if (typeof window !== 'undefined') {
    * ETIQUETA de la pieza pedida + RAQUETA FANTASMA que aparece sobre
    * ellos («para asociar que el mando va a ser nuestra raqueta»).        */
   const ANCLAS_MANDO = {
-    gatillo: [-0.0189, -0.021, 0.036],
-    stick:   [0.0076, 0.0192, 0.0342],
-    botones: [-0.004, 0.0162, 0.0219],
-    grip:    [-0.0157, -0.0079, -0.0102],
+    // r120 · RE-MEDIDAS sobre el gun.glb REAL (el GLB externo de C2/r129)
+    // leyendo la CAJA de cada malla del GLB (11 piezas p00..p10): las
+    // anclas de r66 eran del Mando.glb embebido de 520 KB que ya no existe
+    // — los halos flotaban FUERA del modelo nuevo y en el casco no se veía
+    // NINGÚN resalte («los mandos aparecen sin la marca»). Piezas:
+    // p06 hoja del gatillo (200 vértices, plana, dentro del armazón),
+    // p04 nube frontal superior (joystick), p10 frontal ancho (botones),
+    // p05 empuñadura (baja hasta y −0.094).
+    gatillo: [0, 0.004, -0.006],
+    stick:   [0, 0.088, 0.015],
+    botones: [0, 0.030, 0.062],
+    grip:    [0, -0.030, 0.037],
   };
-  /* El derecho es el ESPEJO geométrico del izquierdo (verificado por
-   * clustering de vértices r66: cabeza X negada, mango simétrico). */
+  /* El derecho es el ESPEJO geométrico del izquierdo (r66: cabeza X
+   * negada, mango simétrico). Las anclas r120 son simétricas (x=0):
+   * espejo identidad. */
   const ANCLAS_MANDO_DER = {
-    gatillo: [0.0189, -0.021, 0.036],
-    stick:   [-0.0076, 0.0192, 0.0342],
-    botones: [0.004, 0.0162, 0.0219],
-    grip:    [0.0157, -0.0079, -0.0102],
+    gatillo: [0, 0.004, -0.006],
+    stick:   [0, 0.088, 0.015],
+    botones: [0, 0.030, 0.062],
+    grip:    [0, -0.030, 0.037],
   };
   function _haloTex() {
     const cvh = document.createElement('canvas');
@@ -6503,11 +6513,54 @@ if (typeof window !== 'undefined') {
       case 3: {
         // EL INTERCAMBIO REAL (r66→r67): sacas, el RIVAL devuelve y el
         // intercambio corre hasta que él falla; entonces rota el sacador.
+        // r120 · VIGILANTE DE FASE (informe del dueño tras TUT2: «se bloquea
+        // en el intercambio, el rival no devuelve y se queda parado, la bola
+        // se vuelve a congelar»): repro 2D con qaPaso — el saque asistido
+        // sólo da velocidad VERTICAL y si el golpe no cruza la bola rebota
+        // en el suelo junto al jugador MIENTRAS rfFase vive clavado en
+        // 'vuelo' (la bola muerta de r116 exige |vy|<0.6 a ras de suelo y
+        // los rebotes tardan ~30 s en caer ahí), y con un GOLPE PERFECTO el
+        // rival tampoco se movió: las puertas exigían z < centro−0.1, así
+        // que los botes de la MITAD CERCANA del rival (hasta 10 cm pasada
+        // la red) nunca contaban. Arreglo triple: puertas a centro+0.10
+        // (cualquier bote del lado rival cuenta), reloj por fase y vuelta
+        // honesta al saque si nada ocurre en 8 s (adiós al limbo para
+        // siempre: «otra vez» y bola en mano, como en los demás reintentos).
         const b = G.ball;
+        rfT += dt;
+        if (rfFase !== 'saque' && rfT > 8) {
+          rfT = 0;
+          if (!rfVueltaVista) {
+            rfFase = 'saque';
+            rfVueltas = 0; farBounced = false; rfVueltaVista = false;
+            G.rules.state = 'serve';
+            G.resetToss();
+            G.tutBolaViva = false;
+            flashAgain = 2.4;
+            paintStep();
+            narra(['tutotra']);
+            break;
+          }
+        }
         if (rfFase !== 'saque' && G.rules.state !== 'rally') G.rules.state = 'rally';
         switch (rfFase) {
           case 'saque':
+            rfT = 0;
             G.tutBolaViva = false;
+            // r120 · EL SAQUE LLEGA POR CUALQUIER MODALIDAD (informe del
+            // dueño: «se bloquea en el intercambio... la bola se vuelve a
+            // congelar»): el gatillo ponía rfFase='vuelo' en onTrigger, pero
+            // un saque por GRIP o por GESTO NATURAL lanzaba la bola SIN
+            // cambiar de fase — el tick seguía en 'saque' y congelaba
+            // (tutBolaViva=false) una bola que ya volaba: bola clavada en
+            // el aire, rival parado, paso bloqueado. La fase avanza sola
+            // en cuanto la bola está servida (tossed), venga como venga.
+            if (G.tossed) {
+              rfFase = 'vuelo';
+              farBounced = false; rfVueltaVista = false;
+              rfT = 0;
+              G.tutBolaViva = true;
+            }
             break;
           case 'vuelo': {
             // la bola va hacia el rival: espera el bote lejano para devolver
@@ -6535,14 +6588,18 @@ if (typeof window !== 'undefined') {
               narra(['tutotra']);
               break;
             }
-            if (!rfVueltaVista && b.pos.z < (DIMS.tableCenterZ - 0.1)) {
+            // r120 · puerta del lado rival: centro+0.10 (antes centro−0.1:
+            // los botes del tercio cercano del rival NO abrían la ventana y
+            // el profesor se quedaba en 'reposo' para siempre)
+            if (!rfVueltaVista && b.pos.z < (DIMS.tableCenterZ + 0.10)) {
               if (!farBounced && b.vel.y > 0.3 && b.pos.y < DIMS.tableTopY + 0.5) {
                 farBounced = true;
                 raquetaPreparar();        // r68 · el rival ARMA la devolución
               }
-              if (farBounced && b.vel.y < 1.1 && _cero) {
-                rfVueltaVista = true;
-                rfVueltas++;
+            if (farBounced && b.vel.y < 1.1 && _cero) {
+              rfVueltaVista = true;
+              rfVueltas++;
+              rfT = 0;              // r120 · ventana fresca para la devolución
                 if (rfVueltas >= 3) {
                   // el rival FALLA: la devolución se queda corta y muere en
                   // la red — punto limpio y visible (r69 · sale al paso de
@@ -6588,8 +6645,12 @@ if (typeof window !== 'undefined') {
               narra(['tutotra']);
               break;
             }
-            if (b.pos.z < (DIMS.tableCenterZ - 0.06) && b.vel.z < -0.9) {
+            // r120 · misma anchura de puerta que 'vuelo' (centro+0.10):
+            // el golpe del jugador cruza y re-arma la devolución del rival
+            // aunque el cruce sea pegado a la red
+            if (b.pos.z < (DIMS.tableCenterZ + 0.10) && b.vel.z < -0.9) {
               farBounced = false; rfVueltaVista = false;
+              rfT = 0;
               rfFase = 'vuelo';
               try { G.haptic(G.paddleHand, 0.4, 80); } catch (e) { /* */ }
             }
@@ -7220,6 +7281,18 @@ if (typeof window !== 'undefined') {
     version: 'r70-academia-perfecta-todo-al-rig',
     STEPS,
     start, stop, tick, onTrigger, drawAsk, menuAction,
+    // r120 · SALTADOR DE PASO (sólo QA/forense 2D): entra directo a un paso
+    // del guion sin jugar los anteriores. No altera nada en XR (nadie lo
+    // llama fuera de las sondas); permite reproducir pasos concretos —
+    // p.ej. el intercambio — sin recorrer toda la academia cada vez.
+    qaPaso(n) {
+      if (!G || !active) return false;
+      step = Math.max(0, Math.min(STEPS - 1, n | 0));
+      subfase = 0;
+      enterStep();
+      paintStep();
+      return true;
+    },
     // introspección para QA (solo lectura, sin tocar estado)
     // r67 · mandos anclados a grips, escala 75%, aura de la pala real
     estado() {
@@ -7275,6 +7348,8 @@ if (typeof window !== 'undefined') {
         demoTxt: demoTxt ? demoTxt.txt : null,
         rfFase,
         rfHecho,
+        rfT: Math.round(rfT * 10) / 10,
+        farBounced,
         demoPtos,
         demoDeuce,
         bolaViva: !!(G && G.tutBolaViva),

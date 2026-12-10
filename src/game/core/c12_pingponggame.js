@@ -323,6 +323,12 @@ export class PingPongGame {
     // v2.50 · FASE 1 · CONFORO: háptica desactivable + consejos de 1ª vez
     try { this.hapticsOn = localStorage.getItem('pp_hapt') !== '0'; } catch { this.hapticsOn = true; }
     try { this.showTips = localStorage.getItem('pp_tips_v1') !== '0'; } catch { this.showTips = true; }
+    // r120 · SAQUE POR MOVIMIENTO (petición del dueño): conmutador en
+    // AJUSTES › JUEGO para el gesto natural r251 en PARTIDOS NORMALES —
+    // «por si a algún jugador le resulta molesto», POR DEFECTO OFF. En la
+    // academia (paso del saque: se practican LAS TRES modalidades) y en
+    // los entrenamientos el gesto vive SIEMPRE, sin conmutador.
+    try { this.srvNat = localStorage.getItem('pp_srvnat_v1') === '1'; } catch { this.srvNat = false; }
     // r78 · FASE 174 · SISTEMA DE ALERTAS: abierto para todos POR
     // DEFECTO; AJUSTES › JUEGO lo silencia (pp_alertas_v1)
     try { this.alertasOn = localStorage.getItem('pp_alertas_v1') !== '0'; } catch { this.alertasOn = true; }
@@ -9976,6 +9982,12 @@ export class PingPongGame {
           { id: 'rivstyle', icono: 'partido',
             et: T('btn_rivstyle', { v: yn(this.rivStyleOn !== false) }),
             check: this.rivStyleOn !== false, act: this.rivStyleOn !== false },
+          // r120 · SAQUE POR MOVIMIENTO (dueño): gesto natural r251 en
+          // partidos sí/no — por defecto OFF; academia y entrenamientos
+          // siempre lo permiten (allí se enseña y se practica)
+          { id: 'srvnat', icono: 'partido',
+            et: T('btn_srvnat', { v: yn(this.srvNat) }),
+            check: !!this.srvNat, act: !!this.srvNat },
           // M5a (r112) · ESTILO DEL RIVAL: ciclo ‹ › dentro de la fila
           { id: 'estilo:next', icono: 'partido',
             izq: { id: 'estilo:prev', et: '‹' }, et: T('estilo_lbl'),
@@ -13357,6 +13369,16 @@ export class PingPongGame {
         this.hapticsOn = !this.hapticsOn;
         try { localStorage.setItem('pp_hapt', this.hapticsOn ? '1' : '0'); } catch { /* */ }
         this.rules.message = T('msg_hapt', { v: this.hapticsOn ? T('yes') : T('no') });
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
+      case 'srvnat': {
+        // r120 · SAQUE POR MOVIMIENTO en partidos sí/no (persistente,
+        // por defecto OFF). La academia y el entrenamiento no lo consultan.
+        this.srvNat = !this.srvNat;
+        try { localStorage.setItem('pp_srvnat_v1', this.srvNat ? '1' : '0'); } catch { /* */ }
+        this.rules.message = T('msg_srvnat', { v: this.srvNat ? T('yes') : T('no') });
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.drawMenu();
         break;
@@ -17728,11 +17750,32 @@ export class PingPongGame {
    *  y el entrenamiento NO corre (sus lecciones enseñan gatillo/grip con su
    *  propio serveRelease: el natural no secuestra un paso didáctico). */
   _srvNatTick(bh) {
-    if (!bh || this.tutV1 || (this.calib && this.trainV3)) return;
+    if (!bh) return;
+    // r120 · EL GESTO NATURAL TAMBIÉN EN LA ACADEMIA Y EL ENTRENAMIENTO
+    // (petición del dueño: «el lanzamiento con la suelta de la bola solo
+    // con el movimiento debería permitirse en el tutorial y en los
+    // entrenamientos también»): el paso del saque practica LAS TRES
+    // modalidades (gatillo, grip y gesto) y el entrenamiento lanza como
+    // un partido. En PARTIDOS NORMALES manda el conmutador srvNat
+    // (AJUSTES › JUEGO, por defecto OFF, «por si resulta molesto»).
+    const enAcademia = !!this.tutV1;
+    const enEntreno = !!(this.calib && this.trainV3);
+    if (!enAcademia && !enEntreno && !this.srvNat) {
+      this._srvNatReset();
+      return;
+    }
     // r252 · BLINDAJE1: bajo el MENÚ la partida está detenida — el detector
     // del gesto natural SE DESARMA (leer el menú con la bola en la mano NO
     // es un saque: la bola no puede escaparse «por debajo» del menú).
     if (this.menuOpen) { this._srvNatReset(); return; }
+    // r120 · EN LA ACADEMIA el gesto sólo corre con la bola POR SERVIR
+    // (el mismo contrato que releaseBallHand tutV1): fuera de la ventana
+    // de saque no hay gesto que valga.
+    if (enAcademia && (this.rules.state !== 'serve' ||
+        this.rules.server !== 'player' || this.tossed)) {
+      this._srvNatReset();
+      return;
+    }
     const now = performance.now();
     // ÁRBITRO: grip pulsado = el jugador AGARRA la bola (modo 2). El natural
     // se desarma sin más (cero conflicto; el squeezeend lanzará al soltar).
@@ -17779,6 +17822,14 @@ export class PingPongGame {
       const mano = this.ballHand;
       const pico = this._srvNatPico;   // Vector3 vivo del objeto (copy interno en tossFromHand)
       this._srvNatReset();
+      // r120 · ENTRENAMIENTO: el módulo valida su fase del tee (mismo
+      // camino que la suelta del grip); academia y partidos: lanzamiento
+      // natural directo (velocidad del pico, física real, r251 intacto)
+      if (this.calib && this.trainV3 && window.__PP_TRAIN &&
+          window.__PP_TRAIN.serveRelease) {
+        try { window.__PP_TRAIN.serveRelease(mano); } catch (eN) { /* */ }
+        return;
+      }
       this.tossFromHand(mano, false, pico);
     }
   }

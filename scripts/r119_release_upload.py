@@ -18,7 +18,7 @@ TOKEN = os.environ.get('GT')
 if not TOKEN:
     raise SystemExit('export GT=<token> antes de lanzar este script')
 RAIZ = Path('/home/z/my-project')
-TAG = 'v3.11.43-VOZ3'
+TAG = "v3.11.44-TUT1"
 REPO = 'FranJavierDavila/CrazyPP'
 H = {'Authorization': f'Bearer {TOKEN}',
      'Accept': 'application/vnd.github+json'}
@@ -31,9 +31,9 @@ presentes = {a['name'] for a in rel.get('assets', [])}
 print(f'release {TAG} id={rel_id} · ya presentes: {presentes or "ninguno"}')
 
 FICHEROS = ['crazypp-live-service-SOLO.zip',
-            'crazypp-v31143-voz3-ligera.zip',
-            'crazypp-v31143-voz3-CLOUDFLARE.zip',
-            'crazypp-v31143-voz3-COMPLETO.zip']
+            'crazypp-v31144-tut1-ligera.zip',
+            'crazypp-v31144-tut1-CLOUDFLARE.zip',
+            'crazypp-v31144-tut1-COMPLETO.zip']
 
 for nombre in FICHEROS:
     if nombre in presentes:

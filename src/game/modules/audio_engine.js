@@ -83,8 +83,11 @@ const VOICE_FULL = {
     'easy difficulty': ['dificultad_facil'],
     'medium difficulty': ['dificultad_media'],
     'hard difficulty': ['dificultad_dificil'],
-    // r114 · end of the academy with the owner's voice (tutfin atom)
-    'you know how to play welcome to crazy ping pong': ['tutfin'],
+    // r119 · la frase del fin de academia EN se RETIRA: su átomo tutfin es
+    // la toma EN CASTELLANO del dueño (no existe toma inglesa) y sonaba
+    // español en el modo inglés — el bug que el dueño reportó. En ES se
+    // conserva (voz del dueño en su idioma). Si el dueño graba la toma EN,
+    // se re-añade aquí: 'you know how to play welcome to crazy ping pong'.
   },
 };
 

@@ -1,10 +1,10 @@
 {
-  "version": "3.11.42-REC1",
+  "version": "3.11.43-VOZ3",
   "fase": 259,
   "faseNombre": "VOZ2 · banco de voz nuevo del tutorial (MP3 del dueño) + gatillo resaltado en su paso + tutfin al terminar la academia",
   "sdk": "1.6.0",
-  "fecha": "2026-12-09",
-  "hub": "v31142-rec1",
+  "fecha": "2026-12-10",
+  "hub": "v31143-voz3",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -14,5 +14,5 @@
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
   "tamano": 3043108,
-  "golden": "8e461a378b6fd7ddac4dd955f90f704bedf2694d88601445dcf43fe3eeba137b"
+  "golden": "99690e3c8b99615040a8e6d9d3aec4a89b8cde7f079b9f81d5b35dd24b063538"
 }

@@ -40069,11 +40069,13 @@ class PingPongGame {
           this.aiToss = { timer: AI_TOSS_T };
           this.ball.vel.set(0, DIMS.serveAssistVy, 0.05);
           this.audio.serve();
-          // FASE 205 · el clip del saque re-ancla f37 al vuelo físico real
-          // (AI_TOSS_T + 0.22 del strike) — la física c04 JAMÁS se toca
+          // FASE 205 · el clip del saque re-ancla f37 al vuelo físico REAL
+          // (AI_TOSS_T — el strike físico sucede EXACTAMENTE ahí; el +0.22
+          // del R4 hacía llegar f37 0.22 s TARDE al golpe: defecto ③ del
+          // dueño) — la física c04 JAMÁS se toca
           if (this._avatGlb && this._avatGlb.atado &&
               this._avatGlb.atado.mocapRetargetVuelo) {
-            try { this._avatGlb.atado.mocapRetargetVuelo(AI_TOSS_T + 0.22); }
+            try { this._avatGlb.atado.mocapRetargetVuelo(AI_TOSS_T); }
             catch (eMcR) { /* sin clips: flujo fase 204 intacto */ }
           }
         }
@@ -41776,6 +41778,13 @@ class PingPongGame {
           paddleCanonQuatW: new THREE.Quaternion(),
           paddleGripCanonW: new THREE.Vector3(),
           ballPosWorld: null,
+          /* F205 · ORDEN T1/T3 · contacto predicho por el predictor c06
+           * (mcImpactoW + bandera) y velocidad viva de la bola (parábola
+           * del saque T3-B) — PREASIGNADOS una vez (cero alloc/frame) */
+          mcImpactoW: new THREE.Vector3(),
+          mcImpactoOk: false,
+          ballVelW: new THREE.Vector3(),
+          airDragK: DIMS.airDragK,   // F205 · arrastre real para la balística del servo
           strokePhase: 'idle', strokeType: 'drive', isBackhand: false, tossLift: 0,
           // ORDEN 3.2 · velocidad de golpeo estimada (m/s de la bola) que
           // alimenta strokeIntensity = clamp(v/13, 0.25, 1.0) — escalar,
@@ -42228,6 +42237,21 @@ class PingPongGame {
             (this.ball.pos.y - this.aiServeSpot.y) / 0.30))
         : 0;
       cx.ballPosWorld = mirar ? this.ball.pos : null;
+      // F205 · ORDEN T1 · contacto predicho por el predictor c06 (el servo
+      // del módulo lleva el centro de la hoja del clip EXACTAMENTE ahí en
+      // el fotograma de impacto) + velocidad viva de la bola (parábola del
+      // saque T3-B). Campos PREASIGNADOS — cero allocations por frame.
+      const predV = (this.ai && this.ai.predictValid && this.ai.predict)
+        ? this.ai : null;
+      if (mirar && predV) {
+        cx.mcImpactoW.copy(predV.predict);
+        cx.mcImpactoOk = true;
+        cx.ballVelW.copy(this.ball.vel);
+      } else {
+        cx.mcImpactoOk = false;
+        if (mirar) cx.ballVelW.copy(this.ball.vel);
+        else cx.ballVelW.set(0, 0, 0);
+      }
       cx.isBackhand = this._avFH < 0;
       if (mirar) {
         cx.strokePhase = this.ball.vel.z < -0.35 ? 'prepare'
@@ -42243,31 +42267,53 @@ class PingPongGame {
         cx.strokeType = 'drive';
         cx.shotSpeedMs = 5;
       }
-      // FASE 205 · BLOQUE 2 · disparo de clips mocap por jugada: transición
-      // detectada por comparación (cero allocations), ETA de impacto con
-      // aritmética pura — el módulo clampea el timeScale y decide fallback
+      // FASE 205 · ORDEN T1 · disparo de clips mocap por jugada:
+      //   · ETA = predictT del predictor c06 (vuelo REAL hasta el contacto
+      //     — el eta lineal vel.z del R4 sesgaba el timeScale y el impacto
+      //     caía fuera de la bola);
+      //   · reintentado CADA frame de la aproximación: el módulo decide
+      //     (banda legal [0.80, 1.30] · fallback defensivo · espera si la
+      //     bola aún está lejos) y el token se gasta SOLO al lanzar;
+      //   · T4 · el MISMO clip en preparación jamás se reinicia (guard
+      //     interno hasta impacto+4f) — el follow-through no se recorta.
       if (avGlb.atado && avGlb.atado.mocapGolpear) {
         const faseMc = cx.strokePhase;
-        if (faseMc === 'prepare' && this._mcFasePrev !== 'prepare' &&
-            !this._mcDisparo) {
+        // F205 · el disparo exige un PUNTO VIVO con bola entrante: entre
+        // puntos (state 'point'/'over') o con la bola quieta alejándose no
+        // hay impacto que alinear — disparar el clip ahí era el gesto
+        // fantasma sobre bola muerta que la verificación en vivo cazó
+        const stR = (this.rules && this.rules.state) || '';
+        const entreP = stR === 'point' || stR === 'over';
+        const bolaEntra = this.ball && this.ball.vel.z < -0.1;
+        const hayJugada = Boolean(this.ai && this.ai.predictValid) || bolaEntra;
+        if ((faseMc === 'prepare' || faseMc === 'swing') && !this._mcDisparo &&
+            !entreP && hayJugada) {
+          let tTarget = 0.35;
+          if (this.ai && this.ai.predictValid && this.ai.predictT > 0.02) {
+            tTarget = this.ai.predictT;                 // predictor c04/c06
+          } else {
+            const vzE = this.ball ? this.ball.vel.z : 0;
+            if (vzE < -0.1 && this.ai) {
+              tTarget = THREE.MathUtils.clamp(
+                (this.ai.pos.z - this.ball.pos.z) / vzE, 0.08, 1.5);
+            }
+          }
           const vLm = this.ball ? this.ball.vel.length() : 5;
-          const vz = this.ball ? this.ball.vel.z : 0;
-          const eta = (vz < -0.1 && this.ai) ?
-            THREE.MathUtils.clamp(
-              (this.ai.pos.z - this.ball.pos.z) / vz, 0.08, 1.5) : 0.35;
-          avGlb.atado.mocapGolpear(
+          if (avGlb.atado.mocapGolpear(
             cx.isBackhand ? 'reves'
               : (cx.strokeType === 'push' ? 'defensivo' : 'golpe'),
-            eta, vLm > 6.5);
-          this._mcDisparo = true;
+            tTarget, vLm > 6.5)) {
+            this._mcDisparo = true;                     // lanzado de verdad
+          }
         }
         if (faseMc === 'follow' || faseMc === 'idle') this._mcDisparo = false;
-        this._mcFasePrev = faseMc;
-        // saque del rival: el clip arranca en el hold (f20 ≈ lanzamiento)
+        // saque del rival · ORDEN T3-A: se arma en la ventana legal
+        // restH ≤ tRelease/0.80 = 0.8333 s → f20 (suelta) cae EXACTO en
+        // el lanzamiento físico; el retarget del vuelo clava f37 al strike
         if (cx.serveStage === 'hold') {
           if (!this._mcSaqueDisp) {
             const restH = Math.max(this.aiServeTimer || 0, 0.08);
-            if (restH <= 0.95) {
+            if (restH <= 0.8333) {
               avGlb.atado.mocapSaque(restH);
               this._mcSaqueDisp = true;
             }

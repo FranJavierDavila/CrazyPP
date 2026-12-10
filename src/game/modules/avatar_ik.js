@@ -1933,7 +1933,94 @@ export function createSkinnedAvatarSystem(THREE) {
       altoClonM: 0, factorEscala: 1,   // fase 202 · alto del clon en mundo + ratio socket/holder
       bladeInHand: new THREE.Vector3(),
       buttInHand: new THREE.Vector3(),
+      /* F205 · T1/T2 · GEOMETRÍA del clon medida UNA vez (load-time):
+       * yHoja = centro de la HOJA (goma) en el frame local del clon — el
+       * punto de contacto que el servo de alineación lleva a la bola — y
+       * extremos = 26 puntos de soporte del casco convexo (6 ejes + 12
+       * aristas + 8 esquinas): el borde INFERIOR real de la pala para
+       * cualquier orientación, jamás estimado por el centro. */
+      clonListo: false, yHoja: 0.0765, radioHoja: 0.0795,
+      extremos: null,                  // Float32Array(26·3) — nace al montar
     };
+
+    /* F205 · mide UNA vez (montaje: allocations permitidas) el centro de
+     * la hoja (banda más ancha del clon) y 26 puntos de soporte del casco
+     * convexo: para CUALQUIER orientación el punto más bajo del mundo es
+     * uno de ellos (soporte por dirección — 6 ejes, 12 aristas, 8
+     * esquinas). El bucle del frame sólo transforma 26 puntos preasignados. */
+    function mideExtremosPalaClon(clon) {
+      if (!clon) return;
+      clon.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(clon.matrixWorld).invert();
+      const mRel = new THREE.Matrix4();
+      const v = new THREE.Vector3();
+      const DIRS = [];
+      for (let sx = -1; sx <= 1; sx++) {
+        for (let sy = -1; sy <= 1; sy++) {
+          for (let sz = -1; sz <= 1; sz++) {
+            if (!sx && !sy && !sz) continue;
+            DIRS.push(new THREE.Vector3(sx, sy, sz).normalize());
+          }
+        }
+      }
+      const puntos = [];
+      let nTot = 0;
+      const NS = 24;                        // bandas Y para localizar la hoja
+      const bandas = [];
+      for (let s = 0; s < NS; s++) bandas.push({ n: 0, ext: 0, y: 0 });
+      let gminY = Infinity, gmaxY = -Infinity;
+      clon.traverse((o) => {
+        if (!o.isMesh || !o.geometry || !o.geometry.attributes.position) return;
+        mRel.multiplyMatrices(inv, o.matrixWorld);
+        const pos = o.geometry.attributes.position;
+        const paso = Math.max(1, Math.floor(pos.count / 2500));
+        for (let i = 0; i < pos.count; i += paso) {
+          v.fromBufferAttribute(pos, i).applyMatrix4(mRel);
+          nTot++;
+          puntos.push(v.x, v.y, v.z);
+          if (v.y < gminY) gminY = v.y;
+          if (v.y > gmaxY) gmaxY = v.y;
+        }
+      });
+      if (!nTot) return;
+      const hTot = Math.max(1e-6, gmaxY - gminY);
+      for (let i = 0; i < nTot; i++) {
+        const px = puntos[i * 3], py = puntos[i * 3 + 1], pz = puntos[i * 3 + 2];
+        const s = Math.min(NS - 1, Math.max(0,
+          Math.floor((py - gminY) / hTot * NS)));
+        const b = bandas[s];
+        b.n++; b.y += py;
+        const ext = Math.sqrt(px * px + pz * pz);
+        if (ext > b.ext) b.ext = ext;
+      }
+      let mejor = 0, extMejor = -1;
+      for (let s = 0; s < NS; s++) {
+        if (bandas[s].n >= 3 && bandas[s].ext > extMejor) {
+          extMejor = bandas[s].ext; mejor = s;
+        }
+      }
+      montaje.yHoja = bandas[mejor].y / bandas[mejor].n;
+      montaje.radioHoja = Math.max(0.05, Math.min(0.12, extMejor));
+      // 26 soportes: el vértice más lejano en cada dirección canónica
+      const ext = new Float32Array(26 * 3);
+      let peor = 0;
+      for (let d = 0; d < 26; d++) {
+        const dir = DIRS[d];
+        let mejorDot = -Infinity, ix = 0;
+        for (let i = 0; i < nTot; i++) {
+          const dot = puntos[i * 3] * dir.x + puntos[i * 3 + 1] * dir.y +
+            puntos[i * 3 + 2] * dir.z;
+          if (dot > mejorDot) { mejorDot = dot; ix = i; }
+        }
+        ext[peor] = puntos[ix * 3];
+        ext[peor + 1] = puntos[ix * 3 + 1];
+        ext[peor + 2] = puntos[ix * 3 + 2];
+        peor += 3;
+      }
+      montaje.extremos = ext;
+      montaje.altoClonM = hTot;
+      montaje.clonListo = true;
+    }
     let palaClonVisual = null;
     let palaClonEscala = 0;
     function medirGeometriaClon(clon) {
@@ -2198,6 +2285,7 @@ export function createSkinnedAvatarSystem(THREE) {
         !(montaje.idxDotFH > 0.015 && montaje.thumbDotFH < -0.015);
       palaClonVisual = clon;
       palaClonEscala = modelHolder.scale.x;
+      mideExtremosPalaClon(clon);   // F205 · T1/T2 · hoja + casco convexo
       return true;
     }
 
@@ -2255,6 +2343,7 @@ export function createSkinnedAvatarSystem(THREE) {
       montaje.ok = Math.abs(montaje.altoClonM - 0.26365) < 0.005;
       palaClonVisual = clon;
       palaClonEscala = modelHolder.scale.x;
+      mideExtremosPalaClon(clon);   // F205 · T1/T2 · hoja + casco convexo
       return true;
     }
 
@@ -2728,7 +2817,11 @@ export function createSkinnedAvatarSystem(THREE) {
       root.position.set(smoothHipX + swayX, smoothDipY, smoothHipZ);
       root.updateMatrixWorld(true);
       root.getWorldQuaternion(_qRootW);
-      _mcCorrigeImpacto(cDt, ctx);   // FASE 205 · BLOQUE 2.3 (tras footwork)
+      /* F205 · ORDEN T1/T3 · servo de alineación de impacto y luego el
+       * límite duro T2 anti-penetración de mesa (ambos mueven SOLO el
+       * ROOT — jamás huesos) */
+      _mcAlineaImpacto(cDt, ctx);
+      _mcClaraMesa(cDt, ctx);
       _qRootInvW.copy(_qRootW).invert();
 
       /* ORDEN 2.3 · el clon de la pala montado en el socket sigue la
@@ -4554,7 +4647,17 @@ export function createSkinnedAvatarSystem(THREE) {
       golpe: ['reves', 'defensivo'], reves: ['golpe', 'defensivo'],
       defensivo: ['golpe', 'reves'], saque: ['golpe', 'reves'],
     };
-    const MC_TS_MIN = 0.70, MC_TS_MAX = 1.55;  // BLOQUE 2.2 · clamp honesto
+    /* F205 · ORDEN T1 · banda LEGAL del timeScale: [0.80, 1.30] — el 1.55
+     * del BLOQUE 2.2 queda PROHIBIDO (robotizaba el swing y rompía la
+     * lectura del gesto); el T4 fija los fades y la guarda de reinicio. */
+    const MC_TS_MIN = 0.80, MC_TS_MAX = 1.30;
+    const MC_GUARDA_F = 4;                     // T4 · frames tras el impacto sin reinicio del MISMO clip
+    const MC_FADE_IN = 0.18;                   // T4 · idle→golpe/saque (crossFade, warp=false)
+    const MC_FADE_OUT = 0.24;                  // T4 · golpe/saque→idle
+    const MC_SEGUIR = 0.85;                    // T4 · el follow-through no se corta antes del 85 %
+    const MC_CLARA = 0.025;                    // T2 · clearance duro pala↔tapa de mesa (m)
+    const MC_ALIN_MAX_V = 2.6;                 // T1 · techo de velocidad de la corrección del ROOT (m/s)
+    const MC_ALIN_MAX = 0.55;                  // T1 · techo del desplazamiento total del ROOT (m)
     let _mcMixer = null;                       // un solo AnimationMixer
     const _mcAcc = { idle: null, golpe: null, reves: null, defensivo: null, saque: null };
     const _mcInfo = { golpe: null, reves: null, defensivo: null, saque: null };
@@ -4564,12 +4667,39 @@ export function createSkinnedAvatarSystem(THREE) {
     let _mcHips = null;
     // pesos del frame (re-usados; los escribe actualizarMocap):
     let _mcVidaK = 1, _mcTorsoK = 1, _mcCabezaK = 1, _mcLibreK = 1;
-    let _mcCorrSuavK = 0;                      // micro-corrección amortiguada
-    const _mcCorrTmp = new THREE.Vector3();
     // estado para el puente (objeto RE-USADO — mocapEstado no asigna)
     const _mcEstado = { activo: 'idle', t: 0, tImpact: -1, tRelease: -1,
       saqueEnMarcha: false, listo: false, frame: 0, fTot: 0, ts: 1,
-      manda: false };
+      manda: false,
+      /* F205 · métricas del servo (T5 las lee: arnés + vivo ?mclip=1) */
+      bajoY: 0,      // borde inferior REAL de la pala (mundo, m)
+      alinM: -1,     // |centro hoja − punto de contacto| en el fotograma de impacto (m)
+      corrM: 0,      // magnitud actual de la corrección del ROOT (m)
+      claraY: 0,     // elevación anti-penetración activa (m)
+      sobreMesa: 0 }; // 1 si la hoja está sobre la LOSA de la mesa (el límite T2 aplica)
+    /* F205 · T1/T2/T3 · estado del SERVO (todo PREASIGNADO — el frame
+     * jamás llama a new) */
+    const _mcPalaW = new THREE.Vector3();      // centro de la hoja (mundo)
+    const _mcPalaPrevW = new THREE.Vector3();
+    const _mcPalaVelW = new THREE.Vector3();   // velocidad suavizada de la herramienta
+    const _mcManoIzqW = new THREE.Vector3();   // ancla de la palma izquierda
+    const _mcObjW = new THREE.Vector3();       // objetivo del frame (contacto/bola)
+    const _mcPredW = new THREE.Vector3();
+    const _mcErrW = new THREE.Vector3();
+    const _mcCorrW = new THREE.Vector3();      // corrección PERSISTENTE del ROOT
+    const _mcCorrVelW = new THREE.Vector3();
+    const _mcCorrVelSmW = new THREE.Vector3(); // velocidad mandada (amortiguada)
+    const _mcCorrPreW = new THREE.Vector3();   // la corrección YA APLICADA este frame
+    const _mcTmpMcV = new THREE.Vector3();
+    let _mcPalaViva = false;                   // hay 2 medidas para la velocidad
+    let _mcFaseMc = 0;                         // fase del servo (0 nada · 1 golpe · 2 saque A · 3 saque B)
+    let _mcClaraY = 0;                         // elevación anti-penetración activa (m)
+    let _mcBajoY = 0;                          // último borde inferior medido (m)
+    let _mcBajoPrevY = 0;                      // borde inferior del frame previo
+    let _mcBajoVelY = 0;                       // velocidad vertical del borde (m/s)
+    let _mcBajoVivo = false;                   // hay 2 medidas del borde
+    let _mcAlinM = -1;                         // última distancia de impacto medida (m)
+    let _mcSobreMesa = 0;                      // 1 si la hoja está sobre la losa
 
     /* remapación de tracks al esqueleto REAL por UUID de hueso (los
      * nombres mixamorig:* llevan «:» restaurado y PropertyBinding PARTE
@@ -4644,38 +4774,71 @@ export function createSkinnedAvatarSystem(THREE) {
       nxt.play();
       if (cur && cur !== nxt) cur.crossFadeTo(nxt, fade, false);
       _mcActivo = (id2 === 'idle') ? null : id2;
+      _mcAlinM = -1;                           // nueva ventana de medición T5
       return true;
     }
 
-    /* BLOQUE 2 · golpe del rival: selección + timeScale clampeado.
-     * F205 · R4-anti-rebote: un clip aún en PREPARACIÓN (no llegó a su
-     * impacto ni terminó) NO se reinicia — el vaivén de vel.z cerca del
-     * cruce −0.35 no es una jugada nueva; reiniciarlo a mitad de armado
-     * era la receta del gesto «recortado» en partida. */
+    /* BLOQUE 2 · golpe del rival: selección + timeScale de la ORDEN T1.
+     * · ts = tImpactClip / tImpactTarget clampeado a [0.80, 1.30] (el 1.55
+     *   está PROHIBIDO — robotizaba el swing).
+     * · tTarget mayor que la ventana legal (bola lenta) → el clip NO se
+     *   lanza aún: el puente reintenta cada frame y el disparo se arma
+     *   CUANDO la bola entra en la ventana (impacto exacto sin esperar
+     *   armaduras de 1 s).
+     * · tTarget menor que tImpact/1.30 (no llega ni a toda velocidad) →
+     *   ORDEN T1: se pasa al DEFENSIVO (0.40 s) si su ventana cabe.
+     * · T4 · anti-rebote: el MISMO clip no se reinicia hasta impacto+4f;
+     *   el follow-through jamás se recorta por un vaivén de vel.z. */
     function mocapGolpear(tipo, tTargetImpact, urgencia) {
-      const id = tipo === 'reves' ? 'reves'
+      let id = tipo === 'reves' ? 'reves'
         : (tipo === 'defensivo' ? 'defensivo' : 'golpe');
-      if (_mcActivo === id && _mcAcc[id] && _mcInfo[id] &&
-          _mcInfo[id].tImpact > 0 && _mcAcc[id].isRunning() &&
-          _mcAcc[id].time < _mcInfo[id].tImpact + 0.10) return false;
-      const fade = urgencia ? 0.14 : 0.20;     // urgencia del golpe (BLOQUE 1)
-      if (!_mcLanzar(id, fade)) return false;
-      const inf = _mcInfo[_mcActivo];
-      if (inf && inf.tImpact > 0) {
+      const tgt = (tTargetImpact && tTargetImpact > 0) ? tTargetImpact : 0;
+      let inf = _mcInfo[id];
+      // T4 · guard del MISMO clip en preparación (impacto+4f)
+      if (_mcActivo === id && _mcAcc[id] && inf && inf.tImpact > 0 &&
+          _mcAcc[id].isRunning() &&
+          _mcAcc[id].time < inf.tImpact + MC_GUARDA_F / MC_FPS) return false;
+      if (inf && inf.tImpact > 0 && tgt > 0 && !urgencia &&
+          tgt > inf.tImpact / MC_TS_MIN) return false;   // demasiado pronto: se espera
+      // T1 · la bola no espera ni a 1.30 → defensivo si su ventana cabe
+      if (inf && inf.tImpact > 0 && tgt > 0 &&
+          tgt < inf.tImpact / MC_TS_MAX && id !== 'defensivo' &&
+          _mcAcc.defensivo && _mcInfo.defensivo &&
+          _mcInfo.defensivo.tImpact > 0 &&
+          _mcInfo.defensivo.tImpact / MC_TS_MAX <= tgt) {
+        id = 'defensivo';
+        inf = _mcInfo.defensivo;
+        if (_mcActivo === id && _mcAcc[id].isRunning() && inf &&
+            inf.tImpact > 0 &&
+            _mcAcc[id].time < inf.tImpact + MC_GUARDA_F / MC_FPS) return false;
+      }
+      if (!_mcLanzar(id, MC_FADE_IN)) return false;
+      const infAct = _mcInfo[_mcActivo];
+      if (infAct && infAct.tImpact > 0) {
         const ts = THREE.MathUtils.clamp(
-          inf.tImpact / Math.max(tTargetImpact || 0, 0.08), MC_TS_MIN, MC_TS_MAX);
+          infAct.tImpact / Math.max(tgt || infAct.tImpact, 0.08),
+          MC_TS_MIN, MC_TS_MAX);
         _mcAcc[_mcActivo].setEffectiveTimeScale(ts);
       }
       return true;
     }
 
-    /* BLOQUE 2 · saque del rival: f20 ≈ suelta física · f37 ≈ impacto
-     * (mismo anti-rebote R4: un saque ya en el hold no se re-dispara) */
+    /* BLOQUE 2 · saque del rival · ORDEN T3 (52 f en 3 fases):
+     * A · f0→f20 la bola descansa en la palma izquierda (el servo lleva
+     *     el ancla LeftBallSocket al spot — c04 jamás se toca);
+     * B · en f20 (suelta) el puente llama mocapRetargetVuelo con el vuelo
+     *     físico REAL y f37 cae EXACTO en el impacto;
+     * C · f37→52 follow-through COMPLETO (T4: nunca antes del 85 %) y
+     *     cross-fade 0.24 s a idle.
+     * El puente dispara con restH ≤ tRelease/MC_TS_MIN (0.8333 s): f20
+     * cae en el lanzamiento físico sin clamps (deriva ≤ 1 frame). */
     function mocapSaque(holdRestante) {
       if (_mcActivo === 'saque' && _mcAcc.saque && _mcInfo.saque &&
           _mcInfo.saque.tRelease > 0 && _mcAcc.saque.isRunning() &&
-          _mcAcc.saque.time < _mcInfo.saque.tRelease + 0.10) return false;
-      if (!_mcLanzar('saque', 0.16)) return false;
+          _mcAcc.saque.time < _mcInfo.saque.tRelease + MC_GUARDA_F / MC_FPS) {
+        return false;
+      }
+      if (!_mcLanzar('saque', MC_FADE_IN)) return false;
       const inf = _mcInfo.saque;
       if (inf && inf.tRelease > 0) {
         const ts = THREE.MathUtils.clamp(
@@ -4686,23 +4849,27 @@ export function createSkinnedAvatarSystem(THREE) {
       return true;
     }
 
-    /* tras el LANZAMIENTO físico: re-ancla f37 al instante del impacto
-     * (vuelo = AI_TOSS_T + strike); física c04 JAMÁS se toca */
+    /* tras el LANZAMIENTO físico: f37 cae en el instante del impacto REAL
+     * (el puente pasa el vuelo vivo = AI_TOSS_T — antes sumaba +0.22 y f37
+     * llegaba 0.22 s TARDE al golpe: defecto ③ del dueño). El timeScale
+     * absorbe la deriva DESDE EL TIEMPO ACTUAL del clip (el retardo de
+     * cuantización del disparo, ≤1.3 frames): f37 queda EXACTO en el
+     * strike sin saltos de pose — la verificación en vivo lo confirma. */
     function mocapRetargetVuelo(tVuelo) {
       const inf = _mcInfo.saque;
       if (!inf || inf.tImpact <= 0 || inf.tRelease <= 0 || !_mcSaqueEnMarcha) return false;
       const acc = _mcAcc.saque;
+      if (acc.time >= inf.tImpact) acc.time = inf.tRelease;   // patológico: re-ancla
       const ts = THREE.MathUtils.clamp(
-        (inf.tImpact - inf.tRelease) / Math.max(tVuelo || 0, 0.08), MC_TS_MIN, MC_TS_MAX);
+        (inf.tImpact - acc.time) / Math.max(tVuelo || 0, 0.08), MC_TS_MIN, MC_TS_MAX);
       acc.setEffectiveTimeScale(ts);
-      acc.time = inf.tRelease;                 // el lanzamiento físico es AHORA
       return true;
     }
 
-    /* vuelta limpia a idle (entre puntos / fin de jugada) */
+    /* vuelta limpia a idle (entre puntos / fin de jugada) — T4: 0.24 s */
     function mocapAIdle() {
       _mcSaqueEnMarcha = false;
-      return _mcLanzar('idle', 0.18);
+      return _mcLanzar('idle', MC_FADE_OUT);
     }
 
     /* estado para el puente (objeto re-usado — cero allocations).
@@ -4722,6 +4889,12 @@ export function createSkinnedAvatarSystem(THREE) {
       _mcEstado.fTot = (acc && acc.getClip())
         ? Math.round(acc.getClip().duration * MC_FPS) : 0;
       _mcEstado.ts = acc ? acc.getEffectiveTimeScale() : 1;
+      /* F205 · métricas del servo (T5: arnés + verificación en vivo) */
+      _mcEstado.bajoY = _mcBajoY;
+      _mcEstado.alinM = _mcAlinM;
+      _mcEstado.corrM = _mcCorrW.length();
+      _mcEstado.claraY = _mcClaraY;
+      _mcEstado.sobreMesa = _mcSobreMesa;
       return _mcEstado;
     }
 
@@ -4737,13 +4910,19 @@ export function createSkinnedAvatarSystem(THREE) {
       _mcTorsoK = Math.max(0, 1 - strokeK);
       _mcCabezaK = 1 - 0.65 * strokeK;                // la mirada sigue viva
       _mcLibreK = _mcActivo === 'saque' ? 0 : Math.max(0, 1 - strokeK);
-      // fin de un clip una-vez → cross-fade limpio de vuelta a idle
+      // fin de un clip una-vez → follow-through COMPLETO (LoopOnce + clamp
+      // mantiene la pose final) y cross-fade de T4 (0.24 s) a idle
       if (_mcActivo && !_mcAcc[_mcActivo].isRunning()) {
         _mcSaqueEnMarcha = false;
-        _mcLanzar('idle', 0.18);
+        _mcLanzar('idle', MC_FADE_OUT);
       } else if (_mcSaqueEnMarcha && ctx && ctx.serveStage === 'none') {
-        _mcSaqueEnMarcha = false;                     // punto muerto a mitad
-        _mcLanzar('idle', 0.18);
+        // T4 · el follow-through del saque NO se corta antes del 85 % del
+        // clip (el cierre completo se lee; sólo un aborto real lo mata)
+        const durS = _mcInfo.saque ? _mcInfo.saque.dur : 0;
+        if (!durS || _mcAcc.saque.time >= durS * MC_SEGUIR) {
+          _mcSaqueEnMarcha = false;                   // punto muerto a mitad
+          _mcLanzar('idle', MC_FADE_OUT);
+        }
       }
       /* F205 · REGLA 4 (orden del dueño): la congelación de la traslación
        * de cadera queda RETIRADA — ningún extractor reescribe Hips con el
@@ -4754,45 +4933,295 @@ export function createSkinnedAvatarSystem(THREE) {
        * hueso) con su margen duro ≥ 0,22 m tras el borde. */
     }
 
-    /* BLOQUE 2.3 · micro-corrección acotada cerca del impacto: mueve el
-     * ROOT (jamás la pala — sagrada) ≤ 6 cm con gaussiana que desvanece
-     * fuera de la ventana; se llama tras el footwork (root ya asentado). */
-    function _mcCorrigeImpacto(cDt, ctx) {
-      if (!_mcActivo || _mcActivo === 'saque' || !_mcMixer ||
-          !ctx || !ctx.ballPosWorld) { _mcCorrSuavK = 0; return; }
-      const inf = _mcInfo[_mcActivo];
-      const acc = _mcAcc[_mcActivo];
-      if (!inf || inf.tImpact <= 0 || !acc) { _mcCorrSuavK = 0; return; }
-      const d = acc.time - inf.tImpact;
-      if (d < -0.18 || d > 0.10) {
-        _mcCorrSuavK *= Math.exp(-8 * cDt);           // desvanecer suave
-        if (_mcCorrSuavK < 0.01) _mcCorrSuavK = 0;
-        return;
+    /* F205 · predicción balística de la bola viva hasta el instante de
+     * impacto: gravedad + arrastre cuadrático del motor (k = DIMS.airDragK
+     * que llega por ctx) integrada en 4 subpasos con ESCALARES — cero
+     * allocations y suficientemente fiel (el error de integración queda
+     * por debajo del error del propio predictor de c04). */
+    function _mcPrediceBola(px, py, pz, vx, vy, vz, tB, kDrag) {
+      if (!(tB > 0)) return;
+      const h = tB / 4;
+      for (let i = 0; i < 4; i++) {
+        const v2 = Math.sqrt(vx * vx + vy * vy + vz * vz);
+        const kD = kDrag * v2;
+        vx -= kD * vx * h;
+        vy -= (kD * vy + 9.81) * h;
+        vz -= kD * vz * h;
+        px += vx * h;
+        py += vy * h;
+        pz += vz * h;
       }
-      _mcCorrSuavK = Math.exp(-(d * d) / (2 * 0.0081));
-      _mcCorrTmp.subVectors(ctx.ballPosWorld, root.position);
-      _mcCorrTmp.y *= 0.3;                            // el vertical lo pone el IK
-      const len = _mcCorrTmp.length();
-      const maxLen = 0.06 * _mcCorrSuavK;
-      if (len > maxLen) _mcCorrTmp.multiplyScalar(maxLen / len);
-      // el margen de mesa es JAMÁS negociable (ORDEN 4 · piso 0,22): la
-      // corrección se proyecta al semiplano que no lo reduzca.
-      // F205 · FIX de signo: el borde PROPIO es center + side·halfLen
-      // (side −1 → −2.97 — el borde del RIVAL); la fórmula anterior
-      // restaba side, medía el borde LEJANO y el guard nunca protegía
-      // (el empuje de 6 cm podía cruzar el piso duro de 0,22 m)
+      _mcObjW.set(px, py, pz);
+    }
+
+    /* F205 · mide el CENTRO DE LA HOJA del clon montado (la herramienta
+     * del servo en golpes y en la fase B del saque):
+     * socket.matrixWorld · (0, yHoja, 0) — yHoja medido al montar. */
+    function _mcMideHoja() {
+      const sock = socketDomActual && socketDomActual.grupo;
+      if (sock && montaje.clonListo) {
+        _mcPalaW.set(0, montaje.yHoja, 0).applyMatrix4(sock.matrixWorld);
+      } else if (sock) {
+        _mcPalaW.setFromMatrixPosition(sock.matrixWorld);
+      }
+    }
+
+    /* ===================================================================
+     * F205 · ORDEN T1/T3 · SERVO DE ALINEACIÓN DE IMPACTO — mueve el ROOT
+     * (Group, jamás huesos: REGLA 4) con una ley de persecución
+     * amortiguada para que la HERRAMIENTA del clip (centro de la hoja en
+     * los golpes · ancla de la palma izquierda en la fase A del saque)
+     * caiga sobre el punto de contacto EXACTAMENTE en el fotograma de
+     * impacto (f19 / f16 / f12 / f37):
+     *   · golpes: objetivo = contacto predicho por el predictor c06
+     *     (ctx.mcImpactoW — el puente lo refresca cada frame);
+     *   · saque A (f0→f20): la bola descansa en el spot del juego
+     *     (ctx.serveSpotW) — la palma la alcanza SIN tocar c04;
+     *   · saque B (f20→f37): parábola analítica de la bola viva
+     *     (pos + vel·t − ½g·t²; el arrastre en 0,55 s de vuelo sesga
+     *     ≤ 2 cm y el objetivo se re-apunta cada frame).
+     * Ley: predice dónde estará la herramienta al llegar el impacto con
+     * su velocidad medida y manda una velocidad de ROOT que cancela el
+     * error justo en ese instante; la velocidad mandada se amortigua
+     * (λ 9 — suave, sin vibrar) y queda acotada (2.6 m/s · 0.55 m).
+     * Tras el impacto la corrección se desvanece (τ ≈ 0.29 s) y el
+     * footwork recupera el mando — SIN teletransportes.
+     * ORDEN 4 · el margen duro 0.219 m tras el borde PROPIO recorta la
+     * componente z de la corrección: JAMÁS negociable.
+     * CERO allocations: todo _mc* preasignado. Se llama tras el footwork
+     * (root asentado, matrices vivas): aplica la corrección vigente,
+     * mide, y deja la nueva para el siguiente frame (retardo 1 frame,
+     * estable). */
+    function _mcAlineaImpacto(cDt, ctx) {
+      const acc = _mcActivo ? _mcAcc[_mcActivo] : null;
+      const inf = _mcActivo ? _mcInfo[_mcActivo] : null;
+      if (!_mcMixer || !acc || !inf || !ctx) { _mcFaseMc = 0; return; }
+      const ts = acc.getEffectiveTimeScale() || 1;
+      // 1 · el piso DURO del dueño se referencia al root del FOOTWORK
+      //     (sin corrección): el margen 0.219 tras el borde propio manda
       const sideMc = (ctx.sideSign >= 0) ? 1 : -1;
-      const bordeMc = (ctx.tableCenterZ ?? 0) + sideMc * (ctx.tableHalfLength ?? 1.37);
+      const bordeMc = (ctx.tableCenterZ ?? 0) +
+        sideMc * (ctx.tableHalfLength ?? 1.37);
       const margenPre = sideMc < 0 ? (bordeMc - root.position.z)
         : (root.position.z - bordeMc);
-      root.position.add(_mcCorrTmp);
-      const margenPost = sideMc < 0 ? (bordeMc - root.position.z)
-        : (root.position.z - bordeMc);
-      if (margenPost < Math.min(margenPre, 0.219)) {
-        root.position.z = sideMc < 0 ? bordeMc - Math.min(margenPre, 0.219)
-          : bordeMc + Math.min(margenPre, 0.219);    // recorta la componente z
+      if (_mcCorrW.lengthSq() > 1e-10) root.position.add(_mcCorrW);
+      root.updateMatrixWorld(true);
+      // 2 · fase del clip → herramienta + objetivo del frame
+      let faseNueva = 0, tRem = -1, conObjetivo = false;
+      if (_mcActivo === 'saque' && _mcSaqueEnMarcha &&
+          inf.tRelease > 0 && inf.tImpact > inf.tRelease) {
+        if (acc.time < inf.tRelease) {
+          // FASE A · f0→f20 · la bola en la palma izquierda
+          faseNueva = 2;
+          if (leftBallSocket && leftBallSocket.parent) {
+            leftBallSocket.updateWorldMatrix(true, false);
+            leftBallSocket.getWorldPosition(_mcPalaW);
+          } else {
+            _mcMideHoja();
+          }
+          if (ctx.serveSpotW) { _mcObjW.copy(ctx.serveSpotW); conObjetivo = true; }
+          tRem = (inf.tRelease - acc.time) / ts;
+        } else if (acc.time < inf.tImpact) {
+          // FASE B · f20→f37 · bola en vuelo (parábola hasta f37)
+          faseNueva = 3;
+          _mcMideHoja();
+          tRem = (inf.tImpact - acc.time) / ts;
+          if (ctx.ballPosWorld) {
+            const tB = Math.min(Math.max(tRem, 0), 0.60);
+            if (ctx.ballVelW) {
+              _mcPrediceBola(ctx.ballPosWorld.x, ctx.ballPosWorld.y,
+                ctx.ballPosWorld.z, ctx.ballVelW.x, ctx.ballVelW.y,
+                ctx.ballVelW.z, tB, ctx.airDragK || 0.1267);
+            } else {
+              _mcObjW.copy(ctx.ballPosWorld);
+            }
+            conObjetivo = true;
+          }
+        }
+      } else if (_mcActivo !== 'saque' && inf.tImpact > 0) {
+        // GOLPES · f0→fImpact · contacto predicho por el predictor c06.
+        // Sin predicción (bola corta/baja que predictStrike no puede
+        // interceptar — semántica propia de c04), parábola analítica de la
+        // bola VIVA hasta el fotograma de impacto: el servo sigue apuntando
+        // a donde la bola VA a estar cuando el clip cruza f19/f16/f12.
+        faseNueva = 1;
+        _mcMideHoja();
+        tRem = (inf.tImpact - acc.time) / ts;
+        if (ctx.mcImpactoOk && ctx.mcImpactoW) {
+          _mcObjW.copy(ctx.mcImpactoW);
+          conObjetivo = true;
+        } else if (ctx.ballPosWorld) {
+          const tB = Math.min(Math.max(tRem, 0), 0.60);
+          if (ctx.ballVelW) {
+            _mcPrediceBola(ctx.ballPosWorld.x, ctx.ballPosWorld.y,
+              ctx.ballPosWorld.z, ctx.ballVelW.x, ctx.ballVelW.y,
+              ctx.ballVelW.z, tB, ctx.airDragK || 0.1267);
+          } else {
+            _mcObjW.copy(ctx.ballPosWorld);
+          }
+          conObjetivo = true;
+        }
       }
-      root.updateMatrixWorld(true);                   // el IK lee matrices vivas
+      if (faseNueva !== _mcFaseMc) {
+        _mcFaseMc = faseNueva;            // cambio de fase/herramienta:
+        _mcPalaViva = false;              // la velocidad se re-mide desde cero
+        _mcCorrVelSmW.set(0, 0, 0);
+      }
+      if (faseNueva === 0) {              // clip fuera de ventana: decay
+        _mcCorrVelSmW.multiplyScalar(Math.exp(-9 * cDt));
+        _mcCorrW.multiplyScalar(Math.exp(-3.5 * cDt));
+        if (_mcCorrW.lengthSq() < 1e-6) _mcCorrW.set(0, 0, 0);
+        _mcCorrPreW.copy(_mcCorrW);       // lo aplicado este frame (paso 1)
+        return;
+      }
+      // 3 · velocidad de la herramienta (diferencia finita amortiguada —
+      // se mide del frame ANTERIOR ya aplicado; el libro va al final)
+      if (_mcPalaViva) {
+        _mcTmpMcV.subVectors(_mcPalaW, _mcPalaPrevW)
+          .multiplyScalar(1 / Math.max(cDt, 1e-3));
+        _mcPalaVelW.lerp(_mcTmpMcV, 0.4);
+      } else {
+        _mcPalaVelW.set(0, 0, 0);
+        _mcPalaViva = true;
+      }
+      // 4 · ley de persecución: cancela el error justo en el impacto. El
+      // horizonte de predicción es CORTO (0.05 s ≈ 1.5 frames): compensa
+      // la velocidad de la HERRAMIENTA en el tramo final del swing sin
+      // sobrestimar a mitad de armado (el perfil del swing NO es lineal —
+      // con horizonte largo el servo se frena y llega tarde: defecto ①).
+      if (conObjetivo && tRem > 0.004 && tRem < 2.0) {
+        _mcPredW.copy(_mcPalaW)
+          .addScaledVector(_mcPalaVelW, Math.min(tRem, 0.05));
+        _mcErrW.subVectors(_mcObjW, _mcPredW);
+        if (_mcErrW.length() > MC_ALIN_MAX) _mcErrW.setLength(MC_ALIN_MAX);
+        _mcCorrVelW.copy(_mcErrW).multiplyScalar(1 / Math.max(tRem, 0.05));
+        if (_mcCorrVelW.length() > MC_ALIN_MAX_V) {
+          _mcCorrVelW.setLength(MC_ALIN_MAX_V);
+        }
+        // amortiguación ADAPTATIVA: lejos del impacto λ 9 (suave, sin
+        // vibrar); en el sprint final (tRem < 0.25 s) la ganancia sube
+        // hasta λ 69 — la corrección se aplica YA (sin retraso de colaN
+        // que dejaría el residuo del defecto ① en el fotograma clave)
+        const lamMc = 9 + 60 * Math.max(0, 1 - tRem / 0.25);
+        _mcCorrVelSmW.lerp(_mcCorrVelW, 1 - Math.exp(-lamMc * cDt));
+        _mcCorrW.addScaledVector(_mcCorrVelSmW, cDt);
+        if (_mcCorrW.length() > MC_ALIN_MAX) _mcCorrW.setLength(MC_ALIN_MAX);
+      } else {
+        _mcCorrVelSmW.multiplyScalar(Math.exp(-9 * cDt));
+        _mcCorrW.multiplyScalar(Math.exp(-3.5 * cDt));
+        if (_mcCorrW.lengthSq() < 1e-6) _mcCorrW.set(0, 0, 0);
+      }
+      // 5 · ORDEN 4 · el piso 0.219 también recorta la componente z de la
+      // NUEVA corrección (evita integrar empujes que habría que deshacer)
+      if (_mcCorrW.lengthSq() > 1e-10) {
+        const pisoNew = Math.min(Math.max(margenPre, 0), 0.219);
+        const zCon = root.position.z + _mcCorrW.z;
+        const margenZ = sideMc < 0 ? (bordeMc - zCon) : (zCon - bordeMc);
+        if (margenZ < pisoNew) {
+          _mcCorrW.z = sideMc < 0 ? (bordeMc - pisoNew) - root.position.z
+            : (bordeMc + pisoNew) - root.position.z;
+        }
+      }
+      // 6 · APLICACIÓN EN EL MISMO FRAME (sin lag: el residuo del defecto ①
+      // se va entero): el delta entre la corrección nueva y la aplicada
+      // entra AHORA, el piso duro se hace cumplir sobre la posición real
+      // y las matrices quedan vivas para el clamp T2 y el render
+      _mcTmpMcV.subVectors(_mcCorrW, _mcCorrPreW);
+      if (_mcTmpMcV.lengthSq() > 1e-12) {
+        root.position.add(_mcTmpMcV);
+        const margenPost = sideMc < 0 ? (bordeMc - root.position.z)
+          : (root.position.z - bordeMc);
+        const pisoMc = Math.min(Math.max(margenPre, 0), 0.219);
+        if (margenPost < pisoMc) {
+          root.position.z = sideMc < 0 ? bordeMc - pisoMc : bordeMc + pisoMc;
+        }
+        root.updateMatrixWorld(true);
+        if (faseNueva === 2 && leftBallSocket && leftBallSocket.parent) {
+          // la herramienta de la fase A es la PALMA, no la hoja: re-mide
+          // la MISMA herramienta (la velocidad del siguiente frame sale
+          // coherente)
+          leftBallSocket.updateWorldMatrix(true, false);
+          leftBallSocket.getWorldPosition(_mcPalaW);
+        } else {
+          _mcMideHoja();                     // re-mide la hoja YA asentada
+        }
+      }
+      _mcCorrPreW.copy(_mcCorrW);            // la aplicada = la vigente
+      _mcPalaPrevW.copy(_mcPalaW);           // libro de velocidad al final
+      // 7 · métrica T5: |centro hoja − contacto| en el fotograma de impacto
+      //     (medida sobre la hoja YA corregida — lo que se RENDERIZA)
+      const enImpacto = (faseNueva === 1 && inf.tImpact > 0) ||
+        (faseNueva === 3 && inf.tImpact > 0);
+      // ventana ±1.5 frames de clip: a 60 fps el paso (0.5 frame) cae
+      // DENTRO y el min toma el frame más cercano; en entornos degradados
+      // (2-10 fps, headless) el paso salta la ventana estrecha — la amplia
+      // garantiza SIEMPRE una medición en el fotograma clave
+      if (enImpacto && conObjetivo &&
+          Math.abs(acc.time - inf.tImpact) <= 1.5 / MC_FPS) {
+        _mcTmpMcV.subVectors(_mcObjW, _mcPalaW);
+        const dMc = _mcTmpMcV.length();
+        if (_mcAlinM < 0 || dMc < _mcAlinM) _mcAlinM = dMc;
+      }
+    }
+
+    /* ===================================================================
+     * F205 · ORDEN T2 · LÍMITE DURO ANTI-PENETRACIÓN DE MESA — tras el
+     * servo (ROOT ya corregido) mide el borde INFERIOR REAL de la pala
+     * (26 soportes del casco convexo medidos al montar el clon: jamás
+     * sólo el centro) y, si la pala está sobre la LOSA de la mesa
+     * (mismo criterio de clampPaddlePose del juego: R·0.85) y por debajo
+     * de tapa + 0.025 m, SUBE el ROOT lo justo:
+     *   · subida INMEDIATA — el límite es duro, ni un frame penetra;
+     *   · RETORNO amortiguado (λ 7) — sin rebotes ni flotación al salir
+     *     del rectángulo (el «阻尼回退» del dueño).
+     * Cero allocations. */
+    function _mcClaraMesa(cDt, ctx) {
+      const sock = socketDomActual && socketDomActual.grupo;
+      if (!sock || !montaje.clonListo || !montaje.extremos || !ctx) {
+        _mcClaraY = 0; _mcBajoY = 0; return;
+      }
+      _mcMideHoja();
+      let bajo = 9;
+      const EX = montaje.extremos;
+      for (let i = 0; i < 26; i++) {
+        _mcTmpMcV.set(EX[i * 3], EX[i * 3 + 1], EX[i * 3 + 2])
+          .applyMatrix4(sock.matrixWorld);
+        if (_mcTmpMcV.y < bajo) bajo = _mcTmpMcV.y;
+      }
+      _mcBajoY = bajo;
+      const halfW = ctx.tableHalfWidth ?? 0.7625;
+      const halfL = ctx.tableHalfLength ?? 1.37;
+      const centroZ = ctx.tableCenterZ ?? 0;
+      const mA = montaje.radioHoja * 0.85;
+      const enX = Math.abs(_mcPalaW.x) < halfW + mA;
+      const enZ = Math.abs(_mcPalaW.z - centroZ) < halfL + mA;
+      _mcSobreMesa = (enX && enZ) ? 1 : 0;
+      // ANTICIPACIÓN (2 frames): la pala llega donde su velocidad la lleva —
+      // la elevación ARRANCA antes del descenso y el «salto duro» queda
+      // repartido en pasos pequeños en lugar de un teletransporte
+      if (_mcBajoVivo) {
+        _mcBajoVelY += ((bajo - _mcBajoPrevY) / Math.max(cDt, 1e-3) - _mcBajoVelY) * 0.4;
+      } else {
+        _mcBajoVivo = true;
+        _mcBajoVelY = 0;
+      }
+      _mcBajoPrevY = bajo;
+      const bajoPred = Math.min(bajo, bajo + _mcBajoVelY * 2 * cDt);
+      const objetivo = (enX && enZ)
+        ? Math.max(0, ((ctx.tableTopY ?? 0.76) + MC_CLARA) - bajoPred) : 0;
+      if (objetivo > _mcClaraY) _mcClaraY = objetivo;       // duro al subir
+      else {
+        _mcClaraY += (objetivo - _mcClaraY) *
+          (1 - Math.exp(-7 * cDt));                          // suave al bajar
+        if (_mcClaraY < 1e-5) _mcClaraY = 0;
+      }
+      if (_mcClaraY > 0) {
+        root.position.y += _mcClaraY;
+        root.updateMatrixWorld(true);
+        // el estado reporta el borde RENDERIZADO (post-elevación): el
+        // invariante del dueño se verifica sobre lo que se dibuja
+        _mcBajoY = bajo + _mcClaraY;
+      }
     }
 
     return {

@@ -62,6 +62,25 @@ export class PingPongGame {
         ' — pausa ciega; three.js re-subirá el estado al restaurar'); } catch (eGLc) { /* */ }
       try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_lost', { n: this.glLosts }); }
       catch (eGLt) { /* la telemetría nunca rompe */ }
+      // r121 · REC2 · RECUPERACIÓN AUTOMÁTICA (informe del dueño: «cuando
+      // termino el tutorial y empiezo una partida se me congela la imagen»;
+      // el ciclo 2D está limpio — la pérdida es la clase GPU del casco y
+      // NO SIEMPRE restaura): si en 6 s el contexto no ha vuelto, la página
+      // se RECARGA sola — el SW sirve el build al instante y el jugador
+      // vuelve a entrar; jamás un casco congelado esperando al botón.
+      try {
+        if (this.renderer.xr && this.renderer.xr.isPresenting) {
+          clearTimeout(this._glReloadT);
+          this._glReloadT = setTimeout(() => {
+            if (!this._glCiega) return;             // restauró a tiempo: nada
+            try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_autorecarga',
+              { n: this.glLosts }); } catch (eARt) { /* */ }
+            try { console.warn('[GL] sin restaurar en 6 s — recarga automática'); }
+            catch (eARc) { /* */ }
+            try { location.reload(); } catch (eARr) { /* */ }
+          }, 6000);
+        }
+      } catch (eAR) { /* nunca rompe la pérdida */ }
       // r118 · REC1 · RÁFAGA (el retrato del dueño: «congelado a ráfagas»):
       // 3+ pérdidas en 60 s = ciclo de presión GPU. Alivio GPU inmediato
       // (foveación del governor a 0.9 — menos píxeles periféricos, la palanca
@@ -81,6 +100,7 @@ export class PingPongGame {
       const msGL = (this._glPerdidas && this._glPerdidas.length)
         ? Math.round(performance.now() - this._glPerdidas[this._glPerdidas.length - 1]) : 0;
       this._glCiega = false;
+      try { clearTimeout(this._glReloadT); } catch (eARx) { /* */ }   // r121 · REC2
       try { if (this.audio && this.audio.ctx) this.audio.ctx.resume(); }
       catch (eGLs2) { /* */ }
       try { console.warn('[GL] contexto restaurado en ' + msGL +

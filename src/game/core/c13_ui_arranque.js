@@ -4822,6 +4822,7 @@ window.__PP_CORE = {
   let mandoMats = [];           // materiales de AMBOS GLB (fade + pulso)
   let halos = null;             // r67 · { pieza: [Sprite izq, Sprite der] }
   let hlParte = null;           // pieza resaltada ahora mismo
+  let hlParteQA = null;         // r121 · anulador sólo-sondas (qaHl)
   let pizImg = null;            // r65 · imagen de la pizarra decodificada
 
   let step = 0;
@@ -5014,27 +5015,24 @@ if (typeof window !== 'undefined') {
    * ETIQUETA de la pieza pedida + RAQUETA FANTASMA que aparece sobre
    * ellos («para asociar que el mando va a ser nuestra raqueta»).        */
   const ANCLAS_MANDO = {
-    // r120 · RE-MEDIDAS sobre el gun.glb REAL (el GLB externo de C2/r129)
-    // leyendo la CAJA de cada malla del GLB (11 piezas p00..p10): las
-    // anclas de r66 eran del Mando.glb embebido de 520 KB que ya no existe
-    // — los halos flotaban FUERA del modelo nuevo y en el casco no se veía
-    // NINGÚN resalte («los mandos aparecen sin la marca»). Piezas:
-    // p06 hoja del gatillo (200 vértices, plana, dentro del armazón),
-    // p04 nube frontal superior (joystick), p10 frontal ancho (botones),
-    // p05 empuñadura (baja hasta y −0.094).
-    gatillo: [0, 0.004, -0.006],
-    stick:   [0, 0.088, 0.015],
-    botones: [0, 0.030, 0.062],
-    grip:    [0, -0.030, 0.037],
+    // r121 · MEDIDAS EN EL NAVEGADOR sobre los modelos REALES montados
+    // (mando_izq/der.glb vía GLTFLoader, transformaciones de nodos
+    // aplicadas): clústeres de vértices por pieza → centroide / (esc·1.12).
+    // IZQ: gatillo saliendo bajo la cara en −x; stick = círculo grande de
+    // la cara (+x); botones = círculo pequeño (−x); grip = banda del mango.
+    gatillo: [-0.0044, -0.0161, 0.0334],
+    stick:   [0.0169, 0.0156, 0.0365],
+    botones: [-0.0098, 0.0150, 0.0343],
+    grip:    [0.0018, -0.0186, -0.0080],
   };
-  /* El derecho es el ESPEJO geométrico del izquierdo (r66: cabeza X
-   * negada, mango simétrico). Las anclas r120 son simétricas (x=0):
-   * espejo identidad. */
+  /* El derecho ES el espejo geométrico del izquierdo (verificado r121:
+   * gatillo +x, stick en −x, botones en +x — y/z idénticos; el grip sale
+   * del CENTRO DE CAJA del mango puro, estable entre triangulaciones). */
   const ANCLAS_MANDO_DER = {
-    gatillo: [0, 0.004, -0.006],
-    stick:   [0, 0.088, 0.015],
-    botones: [0, 0.030, 0.062],
-    grip:    [0, -0.030, 0.037],
+    gatillo: [0.0044, -0.0161, 0.0334],
+    stick:   [-0.0169, 0.0156, 0.0365],
+    botones: [0.0098, 0.0150, 0.0343],
+    grip:    [-0.0021, -0.0185, -0.0072],
   };
   function _haloTex() {
     const cvh = document.createElement('canvas');
@@ -5157,7 +5155,14 @@ if (typeof window !== 'undefined') {
         { mano: 'right', bin: TUT_MANDO_DER_GLB, anclas: ANCLAS_MANDO_DER },
       ];
       for (let h = 0; h < 2; h++) {
-        const def = defs.find((d) => d.mano === G.handOf[h]) || defs[h];
+        // r121 · LATERALIDAD: el default del núcleo es ['right','right'] y
+        // el find por handOf montaba el modelo DERECHO en LAS DOS manos
+        // (la marca de un lado caía donde no hay pieza). Sólo se consulta
+        // handOf cuando de verdad declara dos lados distintos; si no, cae
+        // por índice (mano 0 = modelo izq, mano 1 = modelo der).
+        const sep = G.handOf && G.handOf[0] !== G.handOf[1];
+        const def = sep ? (G.handOf[h] === 'left' ? defs[0] : defs[1])
+                        : defs[h];
         const mont = new THREE.Group();
         mont.name = 'ppTutMando' + h;
         // el origen del grip queda dentro del mango: el centro del modelo
@@ -5231,6 +5236,11 @@ if (typeof window !== 'undefined') {
   }
   /* resalte por paso/subfase: ¿qué pieza menciona el guion ahora mismo? */
   function hlDePaso() {
+    // r121 · LA MARCA DESDE EL COMIENZO (petición del dueño: «la marca
+    // inicial sobre los grips... debe aparecer desde el comienzo»): en la
+    // BIENVENIDA (paso 0) los mandos ya se presentan con el GRIP marcado —
+    // se ven con su marca antes de que se pida la primera acción.
+    if (step === 0) return 'grip';
     if (step === 1 && subfase < 4) {
       // r116 · EL RESALTE SIGUE A LA VISIBILIDAD, NO AL TEMPORIZADOR —
       // el informe del dueño tras GL1: «se dice "pulsa el gatillo de la
@@ -5308,7 +5318,9 @@ if (typeof window !== 'undefined') {
       }
     }
     // halos de la pieza pedida (en el mando REAL de cada mano)
-    hlParte = hlDePaso();
+    // r121 · anulador sólo-QA: la sonda fuerza la pieza (qaHl) para medir
+    // los halos contra el modelo real; el juego nunca la usa.
+    hlParte = hlParteQA !== null ? hlParteQA : hlDePaso();
     const pulso = (0.72 + 0.28 * Math.sin(mandoT * 5)) * mandosVis;
     for (const a of (anclados || [])) {
       if (!a.halos) continue;
@@ -7293,6 +7305,8 @@ if (typeof window !== 'undefined') {
       paintStep();
       return true;
     },
+    // r121 · SÓLO SONDA: fuerza la pieza resaltada (null = vuelve al guion)
+    qaHl(parte) { hlParteQA = parte || null; return hlParteQA; },
     // introspección para QA (solo lectura, sin tocar estado)
     // r67 · mandos anclados a grips, escala 75%, aura de la pala real
     estado() {

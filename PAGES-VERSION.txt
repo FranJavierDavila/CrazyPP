@@ -1,0 +1,6 @@
+version=3.11.52-INT8
+fuente_commit=52a32270943f8fd97a12042233ebfbe46322fef7
+game_sha256=68dacf3af056114997fbf89504a3b2b0d8dadf1c5f01c027cb4bc663857e1598
+reescrituras=2
+fecha=2026-12-10T20:55:56
+url=https://franjavierdavila.github.io/CrazyPP/

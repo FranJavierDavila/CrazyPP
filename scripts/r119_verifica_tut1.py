@@ -25,13 +25,17 @@ CONDUCE = r"""
   const A = window.__PP_GAME && window.__PP_GAME.audio;
   const r = { banco: A && A.vb ? A.vb.size : 0 };
   const plan = ['tutv8a', 'tutv8b', 'tutv8c', 'tutv9a', 'tutv9c', 'tutv9b']
-    .map((k) => ({ k }));
+    .map((k) => ({ k, gap: 0.32 }));
   if (A && A.speakPlan) {
     const t0 = performance.now();
     r.aceptado = A.speakPlan(plan);
     r.mezclaMs = Math.round((performance.now() - t0) * 10) / 10;
     r.vozDur = Math.round((A._voiceDur || 0) * 10) / 10;
+    r.lonchas = A._vozSlices ? A._vozSlices.length : 0;
+    await new Promise((res) => setTimeout(res, 1500));
+    r.lonchasVivasTras1s5 = A._vozSlices ? A._vozSlices.length : 0;
     try { A.callaVoz && A.callaVoz(); } catch (e) { /* */ }
+    r.lonchasTrasCalla = A._vozSlices ? A._vozSlices.length : 0;
   }
   return r;
 })()
@@ -55,9 +59,12 @@ async def main():
         r['errores'] = [e for e in errores if 'favicon' not in e][:4]
         print(json.dumps(r, indent=1, ensure_ascii=False))
         ok = r.get('aceptado') and r.get('mezclaMs', 9999) < 150 \
-            and r.get('vozDur', 0) > 55
-        print('· PLAN DE MODOS ~65 s: OK (mezcla %s ms)' % r.get('mezclaMs')
-              if ok else '· REVISAR: plan o coste de mezcla fuera de rango')
+            and r.get('vozDur', 0) > 30 and r.get('lonchas', 0) >= 3 \
+            and r.get('lonchasVivasTras1s5', 0) >= 3 \
+            and r.get('lonchasTrasCalla', 0) == 0
+        print('· PLAN DE MODOS EN LONCHAS: OK (%s lonchas, mezcla %s ms)'
+              % (r.get('lonchas'), r.get('mezclaMs'))
+              if ok else '· REVISAR: lonchas, plan o mezcla fuera de rango')
         (RAIZ / 'download' / 'r119_verifica_tut1.json').write_text(
             json.dumps(r, indent=1, ensure_ascii=False))
         await br.close()

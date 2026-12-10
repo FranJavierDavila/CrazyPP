@@ -1,10 +1,10 @@
 {
-  "version": "3.11.44-TUT1",
+  "version": "3.11.45-TUT2",
   "fase": 259,
   "faseNombre": "VOZ2 · banco de voz nuevo del tutorial (MP3 del dueño) + gatillo resaltado en su paso + tutfin al terminar la academia",
   "sdk": "1.6.0",
   "fecha": "2026-12-10",
-  "hub": "v31144-tut1",
+  "hub": "v31145-tut2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r128 · correcciones de la auditoría r120 (ola 1+2): A1 claims verificados, A3 código crypto, B1 res.ok en el PUT, D1 puertas al repo vivo, E1 watchdog + three vendado, E2 cuota, E6 valle_neon, F1 clave en lecturas locales, F2 throttle+cron worker, F3 manifest validado, F4 Caddy, D3 TS live-service",
-  "tamano": 3044304,
-  "golden": "8e4c67fa1e584818a299c4bec6a60278b531ee0ad115e5f04bf1cfb9077e8438"
+  "tamano": 3044710,
+  "golden": "85b7f82682b71145c63f03e164abfeaaf838a04fd9a315ceb12b0cc86352a378"
 }

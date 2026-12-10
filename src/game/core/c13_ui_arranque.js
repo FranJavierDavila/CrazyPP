@@ -5234,15 +5234,15 @@ if (typeof window !== 'undefined') {
       // réplicas están de verdad en las manos (fade ≥ 0.8) — la voz llega
       // antes o después, pero el resalte NUNCA miente. Sin GLB no hay halo
       // (nada que resaltar: el paso sigue jugable, igual que r114).
-      // r119 · PUERTA 0.8→0.35: con el banco de voz decodificando en el
-      // hilo principal, el fade de los mandos se arrastra y el guard r114
-      // narraba a ciegas — la voz prometía «el gatillo resaltado» y la
-      // puerta 0.8 lo mantenía apagado (sólo brillaba al pasar a la 2ª
-      // acción, que no tiene puerta: exactamente el informe del dueño).
-      // El halo aparece EN CUANTO los mandos se ven (>0.35) y crece CON
-      // ellos (su opacidad ya multiplica mandosVis) — el resalte nunca
-      // miente, y sin GLB sigue sin halo (nada que resaltar).
-      if (subfase === 0 && mandosVis < 0.35) return null;
+      // r119b · SIN PUERTA ALGUNA (petición del dueño tras TUT1: «mejor que
+      // los mandos se presenten con el resalte ya aplicado al inicio de su
+      // carga»): el gatillo llega RESALTADO desde el arranque del paso — la
+      // opacidad del halo multiplica mandosVis, así que se enciende A LA VEZ
+      // que los mandos funden de entrada y crece con ellos (antes, con el
+      // banco de voz decodificando en el hilo, el fade se arrastraba y las
+      // puertas sucesivas 0.8/0.35 dejaban la primera acción a ciegas).
+      // El resalte NUNCA miente: nada se ve mientras no hay mandos, y sin
+      // GLB no hay halo (el paso sigue jugable, igual que r114).
       return ['gatillo', 'grip', 'stick', 'botones'][Math.min(subfase, 3)];
     }
     return null;
@@ -7243,6 +7243,12 @@ if (typeof window !== 'undefined') {
         pose,
         demoT,
         voz: narrKeys ? narrKeys[0] : null,
+        // r119b · introspección de la VOZ (forense del casco: ¿se aceptó el
+        // plan? ¿cuántas lonchas viven? ¿cuánto dura la mezcla compuesta?)
+        vozDur: (G && G.audio && G.audio._voiceDur)
+          ? Math.round(G.audio._voiceDur * 10) / 10 : 0,
+        vozLonchas: (G && G.audio && G.audio._vozSlices)
+          ? G.audio._vozSlices.length : 0,
         holo: !!holo,
         // r67 · anclaje REAL: hijo de los grips XR, no del rig
         anclados: dosAnclados,

@@ -2294,11 +2294,7 @@ export class GameAudio {
       // anterior — antes las fuentes se apilaban (tutok + voz del paso
       // siguiente sonaban a la vez, y el STICK duplicaba). La última
       // locución SIEMPRE gana, en la academia y en el marcador.
-      if (this._vozSrc) {
-        try { this._vozSrc.stop(0); } catch (e) { /* ya parada */ }
-        try { this._vozSrc.disconnect(); } catch (e) { /* */ }
-        this._vozSrc = null;
-      }
+      this._paraVoz();
       const sr = this.ctx.sampleRate;
       const HEAD = 0.34;                      // deja sonar el chime primero
       const items = [];
@@ -2345,19 +2341,57 @@ export class GameAudio {
         w += Math.round(len / r) + Math.floor(it.gap * sr);
       }
       this._voiceDur = Math.max(0.4, w / sr - HEAD);
-      const src = this.ctx.createBufferSource();
-      src.buffer = out;
       const g = this.ctx.createGain();
       g.gain.value = 1.12;                    // megáfono: por encima de la sala
-      src.connect(g);
       g.connect(this.master);
-      this._vozSrc = src;                     // r67 · la voz viva ahora mismo
-      src.onended = () => {
-        if (this._vozSrc === src) this._vozSrc = null;
+      // r119b · LA LOCUCIÓN LARGA SE SIRVE EN LONCHAS: en el casco del dueño
+      // la locución de MODOS (~46 s en UNA sola BufferSource) se oía MUDA
+      // mientras TODOS los planes cortos (<20 s) sonaban perfectos — el
+      // pipeline de audio del visor no traga fuentes largas aunque el buffer
+      // compuesto esté perfecto (coste de mezcla medido: 57,5 ms, aceptado).
+      // La MISMA mezcla se programa en lonchas de ≤12 s con start(when,
+      // offset, duration): costuras muestra-exactas POR CONSTRUCCIÓN (todo
+      // sale del mismo buffer, cero regeneración) y cada fuente es tan corta
+      // como las que el casco ya reproduce sin fallar. La cancelación r67
+      // (última voz gana) para todas las lonchas vivas.
+      const gen = this._vozGen = (this._vozGen || 0) + 1;
+      const T0 = this.ctx.currentTime + 0.02;
+      const LONCHA = 12;
+      const slices = [];
+      for (let off = 0; off < out.duration; off += LONCHA) {
+        const s2 = this.ctx.createBufferSource();
+        s2.buffer = out;
+        s2.connect(g);
+        s2.start(T0 + off, off, Math.min(LONCHA, out.duration - off));
+        slices.push(s2);
+      }
+      this._vozSlices = slices;
+      this._vozGain = g;
+      this._vozSrc = null;                    // la verdad vive en _vozSlices
+      const ultima = slices[slices.length - 1];
+      ultima.onended = () => {
+        if (this._vozGen === gen) this._vozSlices = null;
       };
-      src.start(this.ctx.currentTime + 0.02);
       return true;
     } catch { return false; }
+  }
+
+  /** r119b · PARA LA VOZ VIVA: corta TODAS las lonchas del plan compuesto
+   *  (antes una sola fuente _vozSrc), su ganancia compartida y el estado.
+   *  Idempotente; la usan el arranque de un plan nuevo y callaVoz(). */
+  _paraVoz() {
+    this._vozGen = (this._vozGen || 0) + 1;
+    try {
+      for (const s of (this._vozSlices || [])) {
+        try { s.onended = null; } catch (e0) { /* */ }
+        try { s.stop(0); } catch (e1) { /* ya parada */ }
+        try { s.disconnect(); } catch (e2) { /* */ }
+      }
+    } catch (e) { /* nunca rompe */ }
+    try { if (this._vozGain) this._vozGain.disconnect(); } catch (e3) { /* */ }
+    this._vozSlices = null;
+    this._vozGain = null;
+    this._vozSrc = null;
   }
 
   /** r70 · CALLA LA VOZ AHORA MISMO: corta el buffer compuesto vivo
@@ -2366,14 +2400,7 @@ export class GameAudio {
    *  sonando y esta terminaba allí («la voz sigue sonando y debe
    *  terminar»). Idempotente y a prueba de todo. */
   callaVoz() {
-    try {
-      if (this._vozSrc) {
-        try { this._vozSrc.onended = null; } catch (e0) { /* */ }
-        try { this._vozSrc.stop(0); } catch (e1) { /* ya parada */ }
-        try { this._vozSrc.disconnect(); } catch (e2) { /* */ }
-        this._vozSrc = null;
-      }
-    } catch (e) { /* nunca rompe */ }
+    this._paraVoz();
     try {
       const ss = window.speechSynthesis;
       if (ss && ss.speaking) ss.cancel();

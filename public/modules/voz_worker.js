@@ -29,6 +29,12 @@ self.onmessage = (eEv) => {
       let iE = 0;
       const paso = () => {
         if (iE >= claves.length) {
+          // r125 · HIGIENE DE MEMORIA: el banco ya viajó ENTERO al hilo
+          // principal (transferido, cero copia) — el JSON de ~58 MB con las
+          // ~77 MB de cadenas base64 queda MUERTO aquí dentro. El tab del
+          // casco comparte presupuesto con el worker: soltarlo ya baja la
+          // presión que tumba el contexto GL en plena partida.
+          jE = null;
           postMessage({ fin: true, n: claves.length, lang });
           return;
         }

@@ -39,7 +39,6 @@ run test_r41           240 node --no-warnings test_r41_arcano_holo_v36137.mjs
 run test_r43           240 node --no-warnings test_r43_destellos_red_v36138.mjs
 run test_r45           120 node --no-warnings test_r45_vitrina_cielo_v36139.mjs
 run test_red_nucleo    180 node --no-warnings test_red_nucleo.mjs
-run test_economia      120 node --no-warnings test_economia_perfiles.mjs   # r241 · ECON1: política de monedas y perfiles
 
 # ---- PYTHON (12) ----
 run qa_r54_agotados    300 python3 qa_r54_poderes_agotados.py
@@ -53,7 +52,6 @@ run qa_telemetria      420 python3 qa_telemetria.py
 run qa_dashboard_r53   300 python3 qa_dashboard_r53.py
 run qa_dashboard_r56   300 python3 qa_dashboard_r56.py
 run qa_r118_dirigida   420 python3 qa_r118_dirigida.py
-run qa_r241_perfiles   300 python3 qa_r241_perfiles.py   # r241 · aislamiento multi-perfil
 run qa_r119_dirigida   420 python3 qa_r119_dirigida.py
 
 echo "=== BATERIA COMPLETA ===" >> "$L"

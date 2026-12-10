@@ -81,20 +81,6 @@ const MAX_BODY = 256 * 1024;
 const MAX_EVENTO = 2000;
 const MAX_LOTE = 500;
 
-// r128 · F2 (auditoría r120): estado del throttle del POST (en memoria del
-// isolate, sin persistencia y SIN cabeceras cf-*: la política PII del
-// worker prohíbe tocar IP/geo — lo audita el QA). Dos capas: global y por sid.
-let _rlGlob = null;
-let _rlSid = null;
-let _rlSoc = null;    // r141 · throttle global de las rutas sociales
-let _rlSocP = null;   // r142 · throttle social POR PID (mapa acotado)
-let _rlInv = null;    // r141 · throttle de invitaciones (por minuto global)
-let _rlInvDe = null;  // r142 · invitaciones POR REMITENTE (10/h)
-let _rlInvPara = null; // r143 · invitaciones POR DESTINATARIO (8/h — rotar
-                       // remitentes burlaba el por-remitente)
-let _rlTeleIp = null; // r143 · telemetría POR IP (la cuota D1 se quemaba)
-let _rlC403 = null;   // r143 · contención de fuerza bruta de la clave
-
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS eventos (
      id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -109,36 +95,12 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS idx_ev_sid ON eventos(sid)`,
 ];
 
-/** Inicialización perezosa del esquema (una vez por isolate).
- *  r250 · LA PROMESA, NO EL FLAG: el flag `listo` dejaba pasar DOS (o más)
- *  init() CONCURRENTES en un isolate frío — las dos corrían env.DB.batch a
- *  la vez y D1 rechazaba la segunda («cannot start a transaction within a
- *  transaction») → el worker moría SIN CATCH → «error code: 1101» HTML
- *  INTERMITENTE (el panel de telemetría disparaba latido+salud+resumen+rank
- *  EN PARALELO: la primera ola de cada isolate frío moría y el dueño veía
- *  el panel sin datos). Ahora la promesa se MEMOIZA: todos los llamantes
- *  esperan EL MISMO batch; si el batch falla, la promesa se suelta para que
- *  la siguiente petición reintente. */
-let pCfg = null;
-function cfgInit(env) {
-  // r250 · la tabla cfg la creaba SOLO socialInit (el resumen nunca la
-  // tocaba) — ahora la caché del resumen vive AQUÍ: arranque perezoso propio.
-  if (!pCfg) {
-    pCfg = env.DB
-      .prepare("CREATE TABLE IF NOT EXISTS cfg (k TEXT PRIMARY KEY, v TEXT)")
-      .run()
-      .catch((e) => { pCfg = null; throw e; });
-  }
-  return pCfg;
-}
-
-let pInit = null;
-function init(env) {
-  if (!pInit) {
-    pInit = env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)))
-      .catch((e) => { pInit = null; throw e; });
-  }
-  return pInit;
+/** Inicialización perezosa del esquema (una vez por isolate). */
+let listo = false;
+async function init(env) {
+  if (listo) return;
+  await env.DB.batch(SCHEMA.map((s) => env.DB.prepare(s)));
+  listo = true;
 }
 
 /* r111-b · CUPO D1 (7500→1101): el free tier de D1 limita las LECTURAS por
@@ -154,24 +116,12 @@ function init(env) {
  * El POST de eventos y el resumen con clave quedan INTACTOS (contrato
  * del juego sin cambios). */
 let cacheTotal = { n: 0, ultimo: null, expira: 0 };
-const TOTAL_TTL = 300_000;   // r250 · 60→300 s: 5 veces menos COUNT por día
+const TOTAL_TTL = 60_000;
 async function totalEventos(env) {
   if (Date.now() < cacheTotal.expira) return cacheTotal;
-  let fila = null;
-  try {
-    fila = await env.DB.prepare(
-      "SELECT COUNT(*) n, MAX(rec) ultimo FROM eventos"
-    ).first();
-  } catch (eQ) {
-    // r250 · CUOTA D1 AGOTADA: se sirve el ÚLTIMO valor conocido (aunque
-    // sea rancio) — el LED del panel sigue vivo, el latido responde 200 y
-    // la cuenta se reconcilia al reset diario (medianoche UTC).
-    if (cacheTotal.expira) {
-      cacheTotal.expira = Date.now() + TOTAL_TTL;
-      return cacheTotal;
-    }
-    throw eQ;
-  }
+  const fila = await env.DB.prepare(
+    "SELECT COUNT(*) n, MAX(rec) ultimo FROM eventos"
+  ).first();
   cacheTotal = {
     n: fila ? fila.n : 0,
     ultimo: fila ? fila.ultimo : null,
@@ -197,12 +147,6 @@ function sanea(e) {
   if (!e || typeof e !== "object" || Array.isArray(e)) return null;
   if (typeof e.e !== "string" || !e.e.length || e.e.length > 40) return null;
   if (e.t !== undefined && typeof e.t !== "number") return null;
-  // r141 · v/sid/t acotados: un objeto o array en v/sid llegaba a .bind()
-  // y el LOTE ENTERO moría con 500 HTML (error 1101, sin JSON ni CORS);
-  // un t=1e300 reventaba después la exportación CSV con RangeError.
-  if (e.v !== undefined && e.v !== null && typeof e.v !== "string") return null;
-  if (e.sid !== undefined && e.sid !== null && typeof e.sid !== "string") return null;
-  if (typeof e.t === "number" && !(e.t >= 0 && e.t <= 8.64e15)) return null;
   let s;
   try {
     s = JSON.stringify(e);
@@ -213,8 +157,8 @@ function sanea(e) {
   return {
     e: e.e,
     t: e.t ?? null,
-    v: typeof e.v === "string" ? e.v.slice(0, 64) : null,
-    sid: typeof e.sid === "string" ? e.sid.slice(0, 48) : null,
+    v: e.v ?? null,
+    sid: e.sid ?? null,
     json: s,
     rec: Date.now(),
   };
@@ -223,15 +167,8 @@ function sanea(e) {
 /** La clave llega por ?clave= o cabecera X-Clave y casa con env.CLAVE. */
 function claveOk(url, request, env) {
   if (!env.CLAVE) return false; // sin CLAVE configurada no hay lectura
-  // r143 · contención de fuerza bruta: 30 fallos/min por isolate → null
-  // (el llamador responde 429). Con la clave real (28 chars mixtos) la
-  // bruta es impracticable, pero si se FILTRA el ?csv=1 escanea 50k filas
-  // sin contención alguna
-  if (!_rlC403 || Date.now() - _rlC403.t0 > 60000) _rlC403 = { t0: Date.now(), n: 0 };
   const dada = url.searchParams.get("clave") ?? request.headers.get("x-clave");
-  const okC = typeof dada === "string" && dada === env.CLAVE;
-  if (!okC && ++_rlC403.n > 30) return null;
-  return okC;
+  return typeof dada === "string" && dada === env.CLAVE;
 }
 
 /* ======================================================================
@@ -476,49 +413,26 @@ const SOCIAL_SCHEMA = [
      t INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS idx_inv_para ON invitas(para)`,
   `CREATE INDEX IF NOT EXISTS idx_inv_t ON invitas(t)`,
-  // r250 · CUOTA D1: con índice, la purga y el recuento con TTL dejan de
-  // barrer la tabla de presencia entera (1 de cada 20 peticiones lo hacía)
-  `CREATE INDEX IF NOT EXISTS idx_pres_t ON presencia(t)`,
   // ronda 19: pequeño almacén de configuración (turn_key_id)
   `CREATE TABLE IF NOT EXISTS cfg (
      k TEXT PRIMARY KEY,
      v TEXT)`,
 ];
-let pSocial = null;
+let socialListo = false;
 async function socialInit(env) {
-  if (!pSocial) {
-    // r250 · la misma promesa-memoización que init(): un isolate frío con
-    // varias peticiones sociales concurrentes ya no corre dos batch+ALTER
-    // en paralelo (la 2.ª moría → 1101).
-    pSocial = (async () => {
-      await env.DB.batch(SOCIAL_SCHEMA.map((s) => env.DB.prepare(s)));
-      // r74 · FASE 169 · MODALIDAD + VISIBILIDAD de las salas (listado público
-      // del Multijugador) y MODALIDAD de las invitaciones. ALTER idempotente:
-      // si la columna ya existe el error se ignora — nunca se borra nada.
-      for (const ALTER of [
+  if (socialListo) return;
+  await env.DB.batch(SOCIAL_SCHEMA.map((s) => env.DB.prepare(s)));
+  // r74 · FASE 169 · MODALIDAD + VISIBILIDAD de las salas (listado público
+  // del Multijugador) y MODALIDAD de las invitaciones. ALTER idempotente:
+  // si la columna ya existe el error se ignora — nunca se borra nada.
+  for (const ALTER of [
     "ALTER TABLE presencia ADD COLUMN mj TEXT",
     "ALTER TABLE presencia ADD COLUMN vis TEXT",
     "ALTER TABLE invitas ADD COLUMN mj TEXT",
-    // r141 · TOKEN DE LATIDO (anti-suplantación de pid): ver POST presencia
-    "ALTER TABLE presencia ADD COLUMN token TEXT",
-    // r185 · CARTELA MULTIJUGADOR: ficha pública mínima de cada conectado
-    // (país ISO-2 del MI PERFIL, ELO, experiencia y avatar) — todo OPCIONAL:
-    // los latidos viejos sin estos campos muestran defaults en el listado.
-    "ALTER TABLE presencia ADD COLUMN pais TEXT",
-    "ALTER TABLE presencia ADD COLUMN elo INTEGER",
-    "ALTER TABLE presencia ADD COLUMN xp INTEGER",
-    "ALTER TABLE presencia ADD COLUMN av TEXT",
-    // v3.11.1-AVT4 · fase 225 · T2 (dueño: «ni su avatar, ni su marco»):
-    // el MARCO del MI PERFIL viaja en la presencia — el listado del pulso
-    // pinta a cada conectado con SU marco (los latidos viejos sin el
-    // campo siguen mostrando el default bronce, todo OPCIONAL).
-    "ALTER TABLE presencia ADD COLUMN mc TEXT",
-      ]) {
-        try { await env.DB.prepare(ALTER).run(); } catch (e) { /* ya existe */ }
-      }
-    })().catch((e) => { pSocial = null; throw e; });   // r250 · reintenta la siguiente
+  ]) {
+    try { await env.DB.prepare(ALTER).run(); } catch (e) { /* ya existe */ }
   }
-  return pSocial;
+  socialListo = true;
 }
 
 const PRESENCIA_TTL = 90 * 1000;      // latidos vivos: 90 s
@@ -567,50 +481,11 @@ async function social(request, env, url, metodo) {
 
     if (metodo === "POST") {
       const pid = cuerpo.pid;
-      // r141 · THROTTLE SOCIAL · r142 · POR PID (mapa LRU acotado) +
-      // global holgado: el contador SÓLO global castigaba a todos los
-      // jugadores del isolate (50 jugadores con el landing multi abierto
-      // ≈ 600/min LEGÍTIMOS → 429 esporádicos)
-      if (!_rlSocP) _rlSocP = new Map();
-      if (_rlSocP.size > 5000) _rlSocP.clear();
-      const rlP = _rlSocP.get(pid);
-      if (!rlP || Date.now() - rlP.t0 > 60000) {
-        _rlSocP.set(pid, { t0: Date.now(), n: 1 });
-      } else if (++rlP.n > 60) return json({ ok: false, error: "rate" }, 429);
-      if (!_rlSoc || Date.now() - _rlSoc.t0 > 60000) {
-        _rlSoc = { t0: Date.now(), n: 0 };
-      }
-      if (++_rlSoc.n > 2000) return json({ ok: false, error: "rate" }, 429);
       if (cuerpo.bye) {
-        // r141 · el bye exige el token si la fila lo tiene: el pid va en el
-        // listado público y cualquiera lo borraba con {pid, bye:1}
-        const tokB = typeof cuerpo.tok === "string" ? cuerpo.tok.slice(0, 64) : "";
-        if (pidOk(pid)) {
-          await env.DB.prepare(
-            "DELETE FROM presencia WHERE pid = ? AND (token IS NULL OR token = ?)"
-          ).bind(pid, tokB).run();
-        }
+        if (pidOk(pid)) await env.DB.prepare("DELETE FROM presencia WHERE pid = ?").bind(pid).run();
         return json({ ok: true, bye: true, ts: ahora });
       }
       if (!pidOk(pid)) return json({ ok: false, error: "pid inválido" }, 400);
-      // r141 · TOKEN DE LATIDO: el pid es PÚBLICO (viaja en el listado), así
-      // que sin credencial cualquiera lo suplantaba (upsert de nombre/sala/
-      // visibilidad ajena) y secuestraba su buzón. El primer latido genera
-      // un token que el cliente guarda y reenvía (latidos, bye, buzón).
-      // Filas pre-token se admiten una vez: el upsert les estampa token.
-      const filaPrev = await env.DB.prepare(
-        "SELECT token FROM presencia WHERE pid = ?"
-      ).bind(pid).first();
-      let tok = typeof cuerpo.tok === "string" ? cuerpo.tok.slice(0, 64) : "";
-      if (filaPrev && filaPrev.token && filaPrev.token !== tok) {
-        return json({ ok: false, error: "token de latido inválido" }, 403);
-      }
-      if (filaPrev && filaPrev.token) tok = filaPrev.token;
-      // r142 · SIN fila (o pre-token) el token SIEMPRE nace en el SERVIDOR:
-      // adoptar el del cuerpo permitía el SQUAT del pid público (latear
-      // ANTES que la víctima = estampar mi token = víctima en 403 hasta la
-      // purga). El cliente sobrescribe desde r.tok — self-heal intacto.
-      else tok = crypto.randomUUID().replace(/-/g, "");
       const n = texto(cuerpo.n, 20) || "Jugador";
       const v = texto(cuerpo.v, 24);
       const st = ["libre", "sala", "juego"].includes(cuerpo.st) ? cuerpo.st : "libre";
@@ -620,32 +495,17 @@ async function social(request, env, url, metodo) {
       // muestra salas anunciadas expresamente como PÚBLICAS.
       const mj = cuerpo.mj === "duelos" ? "duelos" : "normal";
       const vis = cuerpo.vis === "pub" ? "pub" : "pri";
-      // r185 · ficha pública del conectado (cartela multijugador): país
-      // ISO-2 (MI PERFIL), ELO y experiencia (ppxr_stats_v1) e id de
-      // avatar (catálogo AVATARES). Todo opcional y acotado: los latidos
-      // antiguos llegan sin los campos y el listado pinta defaults.
-      const pais = texto(cuerpo.pais, 2).toUpperCase();
-      const elo = Math.max(0, Math.min(10000, parseInt(cuerpo.elo, 10) || 0));
-      const xp = Math.max(0, Math.min(1e7, parseInt(cuerpo.xp, 10) || 0));
-      const av = texto(cuerpo.av, 16);
-      // v3.11.1-AVT4 · fase 225 · T2: el marco acompaña a av (fase 225)
-      const mc = texto(cuerpo.mc, 16);
       await env.DB.prepare(
-        `INSERT INTO presencia (pid, n, v, st, code, mj, vis, pais, elo, xp, av, mc, token, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO presencia (pid, n, v, st, code, mj, vis, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(pid) DO UPDATE SET n=excluded.n, v=excluded.v,
-           st=excluded.st, code=excluded.code, mj=excluded.mj, vis=excluded.vis,
-           pais=excluded.pais, elo=excluded.elo, xp=excluded.xp, av=excluded.av,
-           mc=excluded.mc, token=excluded.token, t=excluded.t`
+           st=excluded.st, code=excluded.code, mj=excluded.mj, vis=excluded.vis, t=excluded.t`
       ).bind(pid, n, v, st, st === "sala" ? code : "",
-        st === "sala" ? mj : "normal", st === "sala" ? vis : "pri",
-        pais, elo, xp, av, mc, tok, ahora).run();
+        st === "sala" ? mj : "normal", st === "sala" ? vis : "pri", ahora).run();
       const { n: total } = await env.DB
         .prepare("SELECT COUNT(*) n FROM presencia WHERE t >= ?")
         .bind(ahora - PRESENCIA_TTL)
         .first();
-      // r141 · el cliente aprende su token en la respuesta (lo guarda y
-      // lo reenvía: latidos, bye, buzón de invitaciones)
-      return json({ ok: true, n: total, ts: ahora, tok });
+      return json({ ok: true, n: total, ts: ahora });
     }
 
     if (metodo === "GET") {
@@ -656,27 +516,12 @@ async function social(request, env, url, metodo) {
       if (url.searchParams.get("lista") == null) {
         return json({ ok: true, n: total, ts: ahora });
       }
-      // r130·5 · FIX #10: el listado FILTRA POR TTL igual que el conteo —
-      // antes un latido muerto (salida sin bye: crash, kill del navegador)
-      // seguía en «Partidas disponibles» hasta que la purga muestreada
-      // (1 de cada 20) pasara por allí: sala fantasma hasta ~3-4 min.
-      // r141 · CRÍTICO: el servidor SEGUÍA filtrando los códigos PRIVADOS
-      // (el parche r140 fue sólo cliente) — ?lista=1 entregaba a cualquiera
-      // el código de cada sala privada viva. El patrón correcto ya existía
-      // en ?salas=1 (vis='pub'): aquí el CASE deja el código SOLO a las
-      // públicas — el anfitrión conoce el suyo y las invitaciones salen de
-      // la tabla, no del listado.
       const { results } = await env.DB.prepare(
-        "SELECT pid, n, st, CASE WHEN vis='pub' THEN code ELSE '' END code, mj, vis, pais, elo, xp, av, mc, t FROM presencia WHERE t >= ? ORDER BY t DESC LIMIT 30"
-      ).bind(ahora - PRESENCIA_TTL).all();
+        "SELECT pid, n, st, code, mj, vis, t FROM presencia ORDER BY t DESC LIMIT 30"
+      ).all();
       const jugadores = (results || []).map((r) => ({
         pid: r.pid, n: r.n, st: r.st, code: r.code || "",
         mj: r.mj || "normal", vis: r.vis || "pri",   // r74 · FASE 169
-        // r185 · ficha del conectado (cartela multijugador) — defaults
-        // seguros si el latido llegó de una build anterior a r185
-        pais: (r.pais || "").slice(0, 2),
-        elo: r.elo | 0, xp: r.xp | 0, av: r.av || "",
-        mc: r.mc || "",   // fase 225 · el marco viaja con la ficha
         hace: Math.max(0, Math.round((ahora - (r.t || ahora)) / 1000)),
       }));
       return json({ ok: true, n: total, jugadores, ts: ahora });
@@ -707,37 +552,6 @@ async function social(request, env, url, metodo) {
       if (!remitente || remitente.st !== "sala" || remitente.code !== code) {
         return json({ ok: false, error: "sala no activa" }, 409);
       }
-      // r141 · anti-spam POR REMITENTE (la guardia contaba por DESTINATARIO:
-      // un flood llenaba 5/5 el buzón de cada pid cosechado del listado y
-      // las invitaciones legítimas rebotaban durante 6 h) + el destinatario
-      // debe tener latido vivo (adiós filas huérfanas para pids inventados).
-      // r142 · el envío masivo también es POR `de` (10/h): el global de
-      // 120/min no protegía el buzón de CADA pid frente a un flood decidido
-      if (!_rlInv || Date.now() - _rlInv.t0 > 60000) {
-        _rlInv = { t0: Date.now(), n: 0 };
-      }
-      if (++_rlInv.n > 120) return json({ ok: false, error: "rate" }, 429);
-      if (!_rlInvDe) _rlInvDe = new Map();
-      if (_rlInvDe.size > 5000) _rlInvDe.clear();
-      const rlD = _rlInvDe.get(de);
-      if (!rlD || Date.now() - rlD.t0 > 3600000) {
-        _rlInvDe.set(de, { t0: Date.now(), n: 1 });
-      } else if (++rlD.n > 10) return json({ ok: false, error: "rate" }, 429);
-      // r143 · techo POR DESTINATARIO (8/h): rotar N remitentes burlaba el
-      // por-remitente y llenaba 5/5 el buzón de cada pid cosechado del
-      // listado (las invitaciones legítimas rebotaban 6 h)
-      if (!_rlInvPara) _rlInvPara = new Map();
-      if (_rlInvPara.size > 5000) _rlInvPara.clear();
-      const rlV = _rlInvPara.get(para);
-      if (!rlV || Date.now() - rlV.t0 > 3600000) {
-        _rlInvPara.set(para, { t0: Date.now(), n: 1 });
-      } else if (++rlV.n > 8) return json({ ok: false, error: "rate" }, 429);
-      const destino = await env.DB.prepare(
-        "SELECT t FROM presencia WHERE pid = ?"
-      ).bind(para).first();
-      if (!destino || !(destino.t >= ahora - PRESENCIA_TTL)) {
-        return json({ ok: false, error: "destinatario sin latido vivo" }, 409);
-      }
       const { n: ya } = await env.DB.prepare(
         "SELECT COUNT(*) n FROM invitas WHERE para = ?"
       ).bind(para).first();
@@ -751,18 +565,7 @@ async function social(request, env, url, metodo) {
 
     if (metodo === "GET") {
       const pid = url.searchParams.get("pid");
-      // r142 · el token TAMBIÉN por cabecera X-Tok (en la URL quedaba en
-      // los logs de acceso del worker y de intermediarios)
-      const tokQ = url.searchParams.get("tok") || request.headers.get("x-tok") || "";
       if (!pidOk(pid)) return json({ ok: false, error: "pid inválido" }, 400);
-      // r141 · el buzón exige el TOKEN del latido: el pid era público y el
-      // buzarón de cualquiera se leía y vaciaba con dos peticiones
-      const filaTok = await env.DB.prepare(
-        "SELECT token FROM presencia WHERE pid = ?"
-      ).bind(pid).first();
-      if (!filaTok || !filaTok.token || filaTok.token !== tokQ) {
-        return json({ ok: false, error: "token de latido requerido" }, 403);
-      }
       const { results } = await env.DB.prepare(
         "SELECT id, de, deN, code, mj, t FROM invitas WHERE para = ? ORDER BY t DESC LIMIT 8"
       ).bind(pid).all();
@@ -776,22 +579,16 @@ async function social(request, env, url, metodo) {
 
     if (metodo === "DELETE") {
       const pid = url.searchParams.get("pid");
-      const tokD = url.searchParams.get("tok") || request.headers.get("x-tok") || "";
       const id = parseInt(url.searchParams.get("id") || "0", 10) || 0;
-      // r141 · mismo token que el GET (borrar el buzón ajeno bloqueaba la
-      // entrega de invitaciones reales durante 6 h)
-      const filaTokD = pidOk(pid) ? await env.DB.prepare(
-        "SELECT token FROM presencia WHERE pid = ?"
-      ).bind(pid).first() : null;
-      if (!filaTokD || !filaTokD.token || filaTokD.token !== tokD) {
-        return json({ ok: false, error: "token de latido requerido" }, 403);
-      }
-      if (id > 0) {
+      if (id > 0 && pidOk(pid)) {
         const r = await env.DB.prepare("DELETE FROM invitas WHERE id = ? AND para = ?").bind(id, pid).run();
         return json({ ok: true, borrados: r.meta ? r.meta.changes : 0 });
       }
-      const r = await env.DB.prepare("DELETE FROM invitas WHERE para = ?").bind(pid).run();
-      return json({ ok: true, borrados: r.meta ? r.meta.changes : 0 });
+      if (pidOk(pid)) {
+        const r = await env.DB.prepare("DELETE FROM invitas WHERE para = ?").bind(pid).run();
+        return json({ ok: true, borrados: r.meta ? r.meta.changes : 0 });
+      }
+      return json({ ok: false, error: "pid inválido" }, 400);
     }
     return json({ ok: false, error: "método no soportado en /api/invita" }, 405);
   }
@@ -800,26 +597,7 @@ async function social(request, env, url, metodo) {
 }
 
 export default {
-  /** r250 · CINTURÓN GLOBAL: NINGÚN camino del worker puede volver a
-   *  soltar una excepción sin catch — Cloudflare respondería «error code:
-   *  1101» HTML SIN CORS y el panel del dueño moría en el json(). Todo el
-   *  cuerpo vive en _fetch(); aquí se captura TODO y se degrada a JSON
-   *  {ok:false} 503 (el cliente reintenta; el LED del panel se enciende). */
-  async fetch(request, env, ctx) {
-    try {
-      return await this._fetch(request, env, ctx);
-    } catch (eTop) {
-      try {
-        // r250 · diagnóstico honesto: la clase del error (sin stack, sin PII)
-        return json({ ok: false, error: "degradado", ts: Date.now(),
-          msg: String((eTop && eTop.message) || eTop).slice(0, 220) }, 503);
-      } catch (eJ) {
-        return new Response(JSON.stringify({ ok: false, error: "degradado" }),
-          { status: 503, headers: { "content-type": "application/json; charset=utf-8" } });
-      }
-    }
-  },
-  async _fetch(request, env) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     const metodo = request.method;
 
@@ -854,30 +632,11 @@ export default {
     }
 
     if (url.pathname === "/api/presencia" || url.pathname === "/api/invita") {
-      // r143 · el canal social DEGRADA EN JSON (no en 1101 HTML): un flood
-      // de telemetría que queme la cuota de escritura D1 dejaba la
-      // presencia entera en excepción sin catch — el cliente al menos ve
-      // {ok:false} y reintenta en el siguiente latido
-      try {
-        return await social(request, env, url, metodo);
-      } catch (eSoc) {
-        return json({ ok: false, error: "social degradado" }, 503);
-      }
+      return social(request, env, url, metodo);
     }
 
     // ------------------------------------------------------------- POST
     if (metodo === "POST") {
-      // r128 · F2 (auditoría r120): THROTTLE GLOBAL en la memoria del
-      // isolate (best-effort). El juego real emite ~1 lote/min por sesión;
-      // 2000/min corta ráfagas de envenenamiento a escala sin tocar a una
-      // base legítima. El límite POR SID (300/min, tras el parse) acota el
-      // abuso por sesión; el sid viaja en los propios eventos, así que no
-      // hace falta leer NINGUNA cabecera (política PII sin excepciones).
-      if (!_rlGlob || Date.now() - _rlGlob.t0 > 60000) {
-        _rlGlob = { t0: Date.now(), n: 0 };
-      }
-      _rlGlob.n++;
-      if (_rlGlob.n > 2000) return json({ ok: false, error: "rate" }, 429);
       let crudo;
       try {
         crudo = await request.text();
@@ -905,75 +664,19 @@ export default {
           400
         );
       }
-      // r128 · F2: límite POR SID (300/min) — el sid llega en los eventos
-      // mismos, así que no se lee ninguna cabecera. Map acotado a 5000.
-      if (!_rlSid) _rlSid = new Map();
-      if (_rlSid.size > 5000) _rlSid.clear();
-      let sidRl = "anon";
-      for (const e of evs) {
-        if (e && typeof e === "object" && typeof e.sid === "string" && e.sid) {
-          sidRl = e.sid.slice(0, 40);
-          break;
-        }
-      }
-      const rlS = _rlSid.get(sidRl);
-      if (!rlS || Date.now() - rlS.t0 > 60000) {
-        _rlSid.set(sidRl, { t0: Date.now(), n: 1 });
-      } else {
-        rlS.n++;
-        if (rlS.n > 300) return json({ ok: false, error: "rate" }, 429);
-      }
       const filas = [];
       for (const e of evs.slice(0, MAX_LOTE)) {
         const r = sanea(e);
         if (r) filas.push(r);
       }
       if (filas.length) {
-        // r141 · el throttle cuenta FILAS, no peticiones: 2000 peticiones ×
-        // 500 eventos = 1M filas/min burlaban el r128 y agotaban la cuota
-        // D1 del free tier (el worker ENTERO en 500/1101 para todos).
-        if (!_rlGlob.f || Date.now() - _rlGlob.t0 > 60000) _rlGlob.f = 0;
-        _rlGlob.f += filas.length;
-        if (_rlGlob.f > 20000) return json({ ok: false, error: "rate" }, 429);
-        // r143 · techo POR CLIENTE (2000 eventos/min): el cap global por
-        // isolate no frena N isolates — la cuota de escritura D1 del free
-        // tier se quemaba en minutos y el canal SOCIAL entero caía para
-        // todos. r152 · REVISIÓN INTEGRAL: la clave era cf-connecting-ip y
-        // violaba la política PII propia del worker (r11/r152: NO se leen
-        // cabeceras cf-* — sin IP/geo). Ahora el techo se apoya en el sid
-        // DEL PROPIO lote (identidad que el cliente ya envía en cada fila).
-        // Un flood con sids rotados sigue frenado por el cap global de
-        // arriba: el muro duro es la cuota D1; este techo frena al cliente
-        // legítimo desbocado (bucle de reintentos, pestaña loca).
-        // AUDITORÍA 9 · filas SIN sid (qa/manual) NO entran en el mapa:
-        // antes caían todas en un cubo compartido «x» — un flood anónimo
-        // habría 429eado al resto de anónimos inocentes. Sin sid el techo
-        // por cliente NO aplica (sólo el cap global las frena).
-        const sidT = (filas[0] && typeof filas[0].sid === "string" && filas[0].sid) || null;
-        if (sidT) {
-          if (!_rlTeleIp) _rlTeleIp = new Map();
-          if (_rlTeleIp.size > 5000) _rlTeleIp.clear();
-          const rlI = _rlTeleIp.get(sidT);
-          if (!rlI || Date.now() - rlI.t0 > 60000) {
-            _rlTeleIp.set(sidT, { t0: Date.now(), n: filas.length });
-          } else if ((rlI.n += filas.length) > 2000) {
-            return json({ ok: false, error: "rate" }, 429);
-          }
-        }
         await init(env);
         const st = env.DB.prepare(
           "INSERT INTO eventos (e, t, v, sid, json, rec) VALUES (?, ?, ?, ?, ?, ?)"
         );
-        try {
-          await env.DB.batch(
-            filas.map((f) => st.bind(f.e, f.t, f.v, f.sid, f.json, f.rec))
-          );
-        } catch (errDB) {
-          // r141 · un fallo de DB responde 400 JSON, no 500 HTML sin CORS
-          // r250 · el MENSAJE del error viaja (sin PII: es un error de D1)
-          return json({ ok: false, error: "db",
-            msg: String((errDB && errDB.message) || errDB).slice(0, 220) }, 400);
-        }
+        await env.DB.batch(
+          filas.map((f) => st.bind(f.e, f.t, f.v, f.sid, f.json, f.rec))
+        );
       }
       // Contrato de producción vigente: 204 sin cuerpo (el juego no lee la respuesta)
       return new Response(null, { status: 204, headers: CORS });
@@ -998,33 +701,6 @@ export default {
         });
       }
 
-      // A2 (r129 · ola 3) · REGISTRO VIVO DE SALAS: el código de sala ya
-      // viaja en el latido de presencia — aquí se agrega (TTL del latido,
-      // 90 s) para el panel y como descubrimiento de emergencia si el
-      // broker de señalización cae: la sala sigue visible mientras el
-      // anfitrión respire. Público (el code ya es público en presencia).
-      if (url.searchParams.get("salas") !== null) {
-        await socialInit(env);
-        const vivas = await env.DB.prepare(
-          "SELECT code, pid, n, v, MAX(t) t FROM presencia " +
-          "WHERE code IS NOT NULL AND code <> '' AND vis = 'pub' AND t > ? " +
-          "GROUP BY code ORDER BY t DESC LIMIT 30"
-        ).bind(Date.now() - PRESENCIA_TTL).all();
-        const ahora = Date.now();
-        return json({
-          ok: true,
-          ts: ahora,
-          total: (vivas.results || []).length,
-          salas: (vivas.results || []).map((s) => ({
-            code: s.code,
-            pid: s.pid,
-            n: s.n,
-            v: s.v,
-            haceSeg: Math.max(0, Math.round((ahora - s.t) / 1000)),
-          })),
-        });
-      }
-
       // latido público (sin detalle): {ok, total, ts} — filtro sid opcional
       if (
         url.searchParams.get("resumen") === null &&
@@ -1033,29 +709,21 @@ export default {
         url.searchParams.get("rank") === null   // r45 · el rank va detrás
       ) {
         const sid = url.searchParams.get("sid");
-        // r111-b · sin filtro sid → caché 60 s (el LED del panel).
-        // r141 · con sid → EXACTO y CON CLAVE: el ?sid= público con instr()
-        // sondeaba el tamaño de cualquier sesión y enumeraba por subcadena.
-        if (sid) {
-          const okC = claveOk(url, request, env);
-          if (okC === null) return json({ ok: false, error: "rate" }, 429);
-          if (!okC) {
-            return json({ ok: false, error: "clave requerida para ?sid" }, 403);
-          }
-          const total = (await env.DB
-            .prepare("SELECT COUNT(*) n FROM eventos WHERE sid = ?")
-            .bind(sid.slice(0, 40))
-            .first()).n;
-          return json({ ok: true, total, ts: Date.now() });
-        }
-        const total = (await totalEventos(env)).n;
+        // r111-b · sin filtro sid → caché 60 s (el LED del panel); con sid
+        // sigue directo (uso puntual del dueño)
+        const total = sid
+          ? (
+              await env.DB
+                .prepare("SELECT COUNT(*) n FROM eventos WHERE instr(sid, ?) > 0")
+                .bind(sid)
+                .first()
+            ).n
+          : (await totalEventos(env)).n;
         return json({ ok: true, total, ts: Date.now() });
       }
 
       // resumen y eventos son PRIVADOS: requieren la clave
-      const okR = claveOk(url, request, env);
-      if (okR === null) return json({ ok: false, error: "rate" }, 429);
-      if (!okR) {
+      if (!claveOk(url, request, env)) {
         if (!env.CLAVE) {
           return json(
             { ok: false, error: "worker sin CLAVE configurada: crea la variable CLAVE en el worker" },
@@ -1222,29 +890,6 @@ export default {
       }
 
       // GET ?resumen=1 → agregados (misma forma que el receptor local)
-      // r250 · CACHÉ DEL RESUMEN EN D1 (fila cfg, TTL 120 s): el resumen
-      // lanza ~15 consultas que BARREN la tabla y el panel la refresca cada
-      // 60 s — la cuota de lecturas del free tier (5M filas/día) moría en
-      // horas y TODO el receptor caía hasta la medianoche UTC (el dueño:
-      // «hace días que no veo ninguna información»). Sin filtros ?dias/?sid
-      // el resumen se sirve de la caché: 1 lectura por refresco.
-      // ?nocache=1 (QA/dueño): salta la caché por lectura y por escritura.
-      const sinCache = url.searchParams.get("nocache") !== null;
-      if (!fil && !arg.length && !sinCache) {
-        try {
-          await cfgInit(env);
-          const filaC = await env.DB
-            .prepare("SELECT v FROM cfg WHERE k='res_cache'")
-            .first();
-          if (filaC && filaC.v) {
-            const cR = JSON.parse(filaC.v);
-            if (cR && cR._ct && cR._r && cR._r.ok &&
-                Date.now() - cR._ct < 120000) {
-              return json(cR._r);
-            }
-          }
-        } catch (eC) { /* sin caché: se recalcula (nunca rompe) */ }
-      }
       const total = (
         await env.DB.prepare("SELECT COUNT(*) n FROM eventos" + fil).bind(...arg).first()
       ).n;
@@ -1633,7 +1278,7 @@ export default {
           .all()
       ).results.map((r) => [r.logro, r.n]);
 
-      const RES = {
+      return json({
         ok: true,
         ts: Date.now(),
         total,
@@ -1666,29 +1311,12 @@ export default {
         logrosTop,
         alarmas,
         almacen: "d1:crazypp-tele",
-      };
-      // r250 · guarda el resumen en la caché cfg (best-effort: sin caché el
-      // resumen se recalcula siempre, como hasta hoy; ?nocache=1 tampoco escribe)
-      if (!sinCache) {
-        try {
-          await cfgInit(env);
-          await env.DB
-            .prepare(
-              "INSERT INTO cfg (k, v) VALUES ('res_cache', ?) " +
-                "ON CONFLICT(k) DO UPDATE SET v=excluded.v"
-            )
-            .bind(JSON.stringify({ _ct: Date.now(), _r: RES }))
-            .run();
-        } catch (eC2) { /* best-effort */ }
-      }
-      return json(RES);
+      });
     }
 
     // ----------------------------------------------------------- DELETE
     if (metodo === "DELETE") {
-      const okD = claveOk(url, request, env);
-      if (okD === null) return json({ ok: false, error: "rate" }, 429);
-      if (!okD) {
+      if (!claveOk(url, request, env)) {
         return json({ ok: false, error: "clave requerida" }, 403);
       }
       await init(env);
@@ -1708,25 +1336,5 @@ export default {
     }
 
     return json({ ok: false, error: "ruta o método desconocido — usa /api/tele" }, 404);
-  },
-
-  // r128 · F2 (auditoría r120): RETENCIÓN AUTOMÁTICA — Cron Trigger diario
-  // (wrangler.toml [triggers]) que purga lo ANTERIOR a 30 días. El borrado
-  // manual ?dias=N ya existía; esto evita que la cuota D1 se agote sola
-  // (el incidente «HTTP 500 error code 1101» documentado en el worklog).
-  // Requiere `wrangler deploy` del dueño para activarse en producción.
-  async scheduled(controller, env, ctx) {
-    ctx.waitUntil((async () => {
-      try {
-        await init(env);
-        const r = await env.DB
-          .prepare("DELETE FROM eventos WHERE rec < ?")
-          .bind(Date.now() - 30 * 86400000)
-          .run();
-        console.log("[tele] cron retención: borrados", r.meta ? r.meta.changes : 0);
-      } catch (e) {
-        console.log("[tele] cron retención falló:", String(e).slice(0, 200));
-      }
-    })());
   },
 };

@@ -23,7 +23,7 @@
  *    instalación no duplica el peso.
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.11.47-INT2';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.11.48-INT3';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
@@ -35,6 +35,9 @@ const SHELL = [
   './modules/physics_engine.js',
   './modules/audio_engine.js',
   './modules/net_engine.js',
+  // r122 · el cargador del banco de voz en worker (sin él, offline no hay
+  // megafonía: fetch+parse+atob del banco viven en este fichero)
+  './modules/voz_worker.js',
   // AVT2 · avatar skinned (opcional; precacheado para boot completo offline)
   './modules/avatar_ik.js',
 ];

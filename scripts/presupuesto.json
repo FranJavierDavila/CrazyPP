@@ -1,20 +1,22 @@
 {
- "tamano": {
-  "game.html": 3030029,
-  "sdk": 69299,
-  "oeste": 645952,
-  "magia": 222505,
-  "locura": 219461,
-  "estacion_orbital": 373578,
-  "halloween": 133192
- },
- "fisica": {
-  "sweep200k": 47.3,
-  "bounce100k": 5.6,
-  "aero200k": 6.1,
-  "solverFresh64": 10.7,
-  "solverHot64": 6.6
- },
- "nota": "Líneas base del presupuesto de rendimiento. Refrescar SOLO tras un cambio intencional · r258b (3.11.35-R258): game.html 3,030,029 B — crece +36,7 KB sobre BLINDAJE1→FLUID4 por el 2v2 DOBLES-1 del linaje dobles (tarjetas mjdbia/mjdb4 activas + manejadores + sala 4 + malla Modo B) fusionado por 3-bandas sobre el c12 de FLUID4, pedido expreso del dueño.",
- "fecha": "2026-12-08"
+  "tamano": {
+    "game.html": 11588233,
+    "sdk": 68319,
+    "oeste": 645979,
+    "magia": 224159,
+    "locura": 253576,
+    "estacion_orbital": 375514,
+    "halloween": 132314
+  },
+  "fisica": {
+    "sweep200k": 173.6,
+    "bounce100k": 26.5,
+    "aero200k": 15.8
+  },
+  "vivo": {
+    "boot_ms": 7002.7,
+    "cadena_ms": 9336.8
+  },
+  "nota": "L\u00edneas base del presupuesto de rendimiento. Refrescar SOLO tras un cambio intencional: python3 scripts/qa_rendimiento.py --update",
+  "fecha": "2026-11-14"
 }

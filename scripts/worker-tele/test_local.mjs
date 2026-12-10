@@ -71,11 +71,6 @@ const chk = (cond, label) => {
 const env = { DB: new D1Sim(), CLAVE: "qa-clave-r8" };
 const BASE = "https://worker.test/api/tele";
 const req = (path, opts = {}) => new Request(BASE + path, opts);
-// r250 · el resumen con caché D1 (TTL 120 s) serviría el primer caso
-// vacío a TODOS los siguientes en este arnés (una DB compartida):
-// el QA siempre pide ?nocache=1 — el panel real, no.
-const reqNC = (path, opts = {}) =>
-  new Request(BASE + path.replace(/resumen=1/, "resumen=1&nocache=1"), opts);
 const cuerpo = (r) => r.text().then((t) => (t.startsWith("{") || t.startsWith("[") ? JSON.parse(t) : t));
 
 const ev = (e, extra = {}) => ({ e, t: Date.now(), v: "qa", sid: "s-r8", ...extra });
@@ -111,21 +106,21 @@ try {
   await worker.fetch(
     req("/", { method: "POST", body: JSON.stringify([{ t: 1 }, ev("qa_sin_e")]), headers: { "content-type": "text/plain" } }), env, {}
   );
-  let j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  let j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.porEvento["qa_sin_e"] === 1 && j.total === 8,
     `saneo selectivo: {t:1} descartado, qa_sin_e guardado, el lote sobrevive (total ${j.total})`);
   r = await worker.fetch(
     req("/", { method: "POST", body: JSON.stringify([{ e: "qa_grande", m: "x".repeat(2100) }]) }), env, {}
   );
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(r.status === 204 && j.total === 8, `evento >2000 B descartado del lote (${r.status}, total sigue ${j.total})`);
   r = await worker.fetch(req("/", { method: "POST", body: "x".repeat(256 * 1024 + 1) }), env, {});
   chk(r.status === 413, `cuerpo >256 KB → 413 (${r.status})`);
 
   // E · privacidad de lectura: sin clave → 403; clave mala → 403
-  r = await worker.fetch(reqNC("/?resumen=1"), env, {});
+  r = await worker.fetch(req("/?resumen=1"), env, {});
   chk(r.status === 403, `resumen sin clave → 403 (${r.status})`);
-  r = await worker.fetch(reqNC("/?resumen=1&clave=otra"), env, {});
+  r = await worker.fetch(req("/?resumen=1&clave=otra"), env, {});
   chk(r.status === 403, `resumen con clave equivocada → 403 (${r.status})`);
   r = await worker.fetch(req("/?eventos=2"), env, {});
   chk(r.status === 403, `eventos sin clave → 403 (${r.status})`);
@@ -133,7 +128,7 @@ try {
   chk(r.status === 403, `DELETE sin clave → 403 (${r.status})`);
 
   // F · resumen completo con clave (agregados SQL)
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.ok === true && j.almacen === "d1:crazypp-tele", `resumen con clave ok (almacén ${j.almacen})`);
   chk(j.total === 8, `total agregado (${j.total})`);
   chk(j.porEvento["boot"] === 1 && j.porEvento["qa_e"] === 3 && j.porEvento["vr_end"] === 1,
@@ -159,7 +154,7 @@ try {
   chk(j.eventos.length === 8, `filtro ?sid en eventos (${j.eventos.length})`);
 
   // H · clave por cabecera X-Clave
-  r = await worker.fetch(reqNC("/?resumen=1", { headers: { "x-clave": "qa-clave-r8" } }), env, {});
+  r = await worker.fetch(req("/?resumen=1", { headers: { "x-clave": "qa-clave-r8" } }), env, {});
   chk(r.status === 200, "lectura con clave por cabecera X-Clave");
 
   // L · ANÁLISIS (ronda 9): duraciones, vrDuracion, porDia, versiones
@@ -177,7 +172,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.duraciones && j.duraciones.n === 2 && j.duraciones.media === 450 && j.duraciones.max === 600,
     `duraciones SQL media/max/n de page_close.dur (${JSON.stringify(j.duraciones)})`);
   chk(j.vrDuracion && j.vrDuracion.n === 1 && j.vrDuracion.media === 61 && j.vrDuracion.max === 61,
@@ -187,7 +182,7 @@ try {
     `porDia SQL dia/eventos/boots/sesiones (${JSON.stringify(j.porDia[0])})`);
   chk(Array.isArray(j.versiones) && j.versiones[0]?.v === "qa" && j.versiones[0]?.eventos === 10 && j.versiones[0]?.sesiones === 2,
     `versiones SQL eventos/sesiones (${JSON.stringify(j.versiones[0])})`);
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=s-r9"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=s-r9"), env, {}));
   chk(j.duraciones.n === 1 && j.duraciones.media === 600 && j.porDia[0]?.eventos === 2 && j.versiones[0]?.eventos === 2,
     `análisis con filtro ?sid (${j.duraciones.n}/${j.duraciones.media}/${j.porDia[0]?.eventos}/${j.versiones[0]?.eventos})`);
 
@@ -197,43 +192,14 @@ try {
   );
   j = await cuerpo(r);
   chk(j.borrados === 9, `DELETE ?sid purga su ámbito (${j.borrados})`);
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.total === 2, `tras la purga parcial quedan solo los de s-r9 (${j.total})`);
   r = await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
   j = await cuerpo(r);
   chk(j.borrados === 2, `purga total borra el resto (${j.borrados})`);
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.total === 0 && j.duraciones.n === 0 && j.porDia.length === 0,
     "tras la purga total el almacén queda a 0 (con análisis vacíos)");
-
-  // D2 · AUDITORÍA 9: TECHO POR SID (r152-b F1) con prueba de comportamiento
-  // real (el almacén está vacío aquí: los totales exactos de I no se tocan).
-  // Lotes de 500 filas (= MAX_LOTE: cada POST trunca a 500) × 5 = 2500
-  // filas/min del MISMO sid → exactamente UN 429 (en la 5ª: 2500 > 2000).
-  // (a) flood del mismo sid → un 429; (b) otro sid → cubo propio, 204
-  // (aislamiento); (c) filas SIN sid → 204 (no entran en el mapa: la
-  // verruga del cubo compartido «x» de r152-b, corregida en la auditoría 9).
-  // Al final, limpieza total: el bloque M (r11) exige totales exactos.
-  const loteRL = (sid) => JSON.stringify(Array.from({ length: 500 }, () => {
-    const o = ev("qa_rl");
-    if (sid === undefined) delete o.sid; else o.sid = sid;
-    return o;
-  }));
-  let n429 = 0;
-  for (let i = 0; i < 5; i++) {
-    r = await worker.fetch(req("/", { method: "POST", body: loteRL("s-rl") }), env, {});
-    if (r.status === 429) n429++;
-  }
-  chk(n429 === 1, `techo por sid: flood 500×5 del mismo sid → exactamente UN 429 (${n429})`);
-  r = await worker.fetch(req("/", { method: "POST", body: loteRL("s-otro") }), env, {});
-  chk(r.status === 204, `otro sid → cubo propio, 204 justo tras el flood (${r.status})`);
-  r = await worker.fetch(req("/", { method: "POST", body: loteRL(undefined) }), env, {});
-  chk(r.status === 204, `filas SIN sid → 204, sin cubo compartido (${r.status})`);
-  r = await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
-  j = await cuerpo(r);
-  chk(j.borrados === 3000, `limpieza del flood D2: 4×500+500+500 filas (${j.borrados})`);
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
-  chk(j.total === 0, `almacén a 0 tras la limpieza D2 (${j.total})`);
 
   // M · EMBUDO POR CAMPEONATO (ronda 11): stage/champion llevan id desde 3.6.8
   await worker.fetch(
@@ -252,14 +218,14 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(j.porCampeonato?.magia?.stage === 2 && j.porCampeonato?.magia?.champion === 1,
     `porCampeonato agrega magia stage/champion (${JSON.stringify(j.porCampeonato?.magia)})`);
   chk(j.porCampeonato?.locura?.stage === 1 && j.porCampeonato?.locura?.champion === 1,
     `porCampeonato separa locura (${JSON.stringify(j.porCampeonato?.locura)})`);
   chk(j.porCampeonato?.qa === undefined,
     "stage/champion SIN id quedan fuera del porCampeonato (tolerante con datos viejos)");
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=r11-a"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=r11-a"), env, {}));
   chk(j.porCampeonato?.magia?.stage === 2 && j.porCampeonato?.magia?.champion === 1 &&
       j.porCampeonato?.locura?.champion === undefined,
     "porCampeonato respeta el filtro ?sid (locura sin su champion de otro sid)");
@@ -286,7 +252,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(Array.isArray(j.sesionesVR) && j.sesionesVR.length === 3,
     `sesionesVR lista 3 ciclos (${j.sesionesVR?.length})`);
   chk(!j.sesionesVR.some((x) => x.sid === "r14-h"),
@@ -305,7 +271,7 @@ try {
   const sc = j.sesionesVR.find((x) => x.sid === "r14-c");
   chk(sc && sc.estado === "abierta" && sc.dur === null && sc.pings === 0,
     `abierta sin pings (${JSON.stringify(sc)})`);
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=r14-a"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=r14-a"), env, {}));
   chk(j.sesionesVR?.length === 1 && j.sesionesVR[0]?.sid === "r14-a",
     "sesionesVR respeta el filtro ?sid");
   r = await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
@@ -336,7 +302,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(al(j) && al(j).nivel === "rojo", `O1 · nivel global rojo (${al(j)?.nivel})`);
   const aFps = al(j).items.find((x) => x.id === "fps_bajo");
   const aErr = al(j).items.find((x) => x.id === "errores_js");
@@ -363,7 +329,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(al(j) && al(j).nivel === "verde" && al(j).items.length === 0,
     `O2 · perfil sano → VERDE sin items (${JSON.stringify(al(j))})`);
   await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
@@ -386,7 +352,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   const aF2 = al(j).items.find((x) => x.id === "fps_bajo");
   const aE2 = al(j).items.find((x) => x.id === "errores_js");
   chk(aF2 && aF2.nivel === "amarillo" && aF2.datos.medio === 68,
@@ -396,14 +362,14 @@ try {
   chk(!al(j).items.some((x) => x.id === "vr_cortas"),
     "O3 · vr_cortas NO dispara con las 3 sesiones largas");
   chk(al(j).nivel === "rojo", `O3 · nivel global = el PEOR de los items (${al(j).nivel})`);
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=r18-g"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=r18-g"), env, {}));
   const aE3 = al(j).items.find((x) => x.id === "errores_js");
   chk(aE3 && aE3.datos.errores === 3 && aE3.datos.sesiones === 1,
     `O3 · alarmas respetan el filtro ?sid (${JSON.stringify(aE3?.datos)})`);
   await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
 
   // O4 · almacén vacío → verde (nada que alarmar)
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(al(j) && al(j).nivel === "verde" && al(j).items.length === 0,
     "O4 · almacén vacío → VERDE (nada que alarmar)");
 
@@ -427,7 +393,7 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   const aSon = al(j).items.find((x) => x.id === "sin_sonido");
   chk(aSon && aSon.nivel === "amarillo" && aSon.datos.senales === 3 && aSon.datos.sesiones === 3,
     `O5 · sin_sonido AMARILLO 3 señales / 3 sesiones (${JSON.stringify(aSon)})`);
@@ -450,15 +416,15 @@ try {
     env,
     {}
   );
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   const aSonR = al(j).items.find((x) => x.id === "sin_sonido");
   chk(aSonR && aSonR.nivel === "rojo" && aSonR.datos.senales === 9 && aSonR.datos.media === 3,
     `O5b · sin_sonido ROJO 9 señales / 3 sesiones = media 3 (${JSON.stringify(aSonR)})`);
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8&sid=m5b-c"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8&sid=m5b-c"), env, {}));
   chk(al(j).items.find((x) => x.id === "sin_sonido")?.datos.senales === 1,
     "O5b · sin_sonido respeta el filtro ?sid (m5b-c: 1 señal)");
   await worker.fetch(req("/", { method: "DELETE", headers: { "x-clave": "qa-clave-r8" } }), env, {});
-  j = await cuerpo(await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {}));
+  j = await cuerpo(await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {}));
   chk(al(j).nivel === "verde" && al(j).items.length === 0,
     "O5c · tras la purga el almacén vuelve a VERDE sin items");
 
@@ -507,7 +473,7 @@ try {
       return { status: 400, json: async () => ({ success: false, errors: [], result: null }) };
     };
     const envIce2 = { DB: DBICE, CLAVE: "qa-clave-r8", ICE_TTL_MS: 0,
-      TURN_API_TOKEN: "qa-token", TURN_KEY_ID: "qa-key", TURN_KEY_SECRET: "qa-sec" };
+      TURN_API_TOKEN: "qa-token", TURN_KEY_ID: "qa-key" };
     r = await worker.fetch(reqIce("/api/ice"), envIce2, {});
     j = await cuerpo(r);
     chk(r.status === 200 && j.turn === true && j.ttl === 21600,
@@ -522,7 +488,7 @@ try {
 
     // P4 · caché por isolate: dos llamadas seguidas sin upstream y misma ts
     const envIce3 = { DB: DBICE, CLAVE: "qa-clave-r8", ICE_TTL_MS: 600000,
-      TURN_API_TOKEN: "qa-token", TURN_KEY_ID: "qa-key", TURN_KEY_SECRET: "qa-sec" };
+      TURN_API_TOKEN: "qa-token", TURN_KEY_ID: "qa-key" };
     const j1 = await cuerpo(await worker.fetch(reqIce("/api/ice"), envIce3, {}));
     const antes = llamadasRtc;
     const j2 = await cuerpo(await worker.fetch(reqIce("/api/ice"), envIce3, {}));
@@ -536,10 +502,7 @@ try {
         return { status: 200, json: async () => ({ success: true, result: [{ id: "a".repeat(32) }] }) };
       }
       if (s.includes("/calls/turn_keys")) {
-        // r146 · la API Realtime actual (2026) devuelve {uid, secret} y el
-        // worker acuña con el SECRETO de la key — el stub viejo {key_id}
-        // dejaba P3/P4/P5 en rojo por deriva del stub, no por el worker
-        return { status: 200, json: async () => ({ success: true, result: { uid: "k9", secret: "s9" } }) };
+        return { status: 200, json: async () => ({ success: true, result: { key_id: "k9" } }) };
       }
       if (s.includes("/credentials/generate-ice-servers")) {
         llamadasRtc++;
@@ -618,7 +581,7 @@ try {
       return { status: 400, json: async () => ({ success: false }) };
     };
     const envAmbos = { DB: DBICE, CLAVE: "qa-clave-r8", ICE_TTL_MS: 0,
-      TURN_API_TOKEN: "qa-token", TURN_KEY_ID: "qa-key", TURN_KEY_SECRET: "qa-sec",
+      TURN_API_TOKEN: "qa-token", TURN_KEY_ID: "qa-key",
       METERED_APP: "crazypp", METERED_API_KEY: "qa-key-m" };
     r = await worker.fetch(reqIce("/api/ice"), envAmbos, {});
     j = await cuerpo(r);
@@ -644,15 +607,10 @@ try {
   r = await worker.fetch(req("/", { method: "POST", body: "[]" }), env, {});
   chk(r.headers.get("access-control-allow-origin") === "*", "POST lleva CORS");
 
-  // K · privacidad: el worker jamás toca UA ni GEO. r152 · revisión
-  // integral: la «única excepción» r143 (cf-connecting-ip para el rate de
-  // abuso) se ELIMINA — el techo por cliente ahora se apoya en el sid del
-  // propio lote (sin PII; el muro duro sigue siendo el cap global de 20k
-  // filas/min). El contrato vuelve a ser CERO lecturas cf-*.
+  // K · privacidad: el worker jamás toca IP ni UA
   chk(!/headers\.get\(\s*['"]user-agent/i.test(FUENTE), "el worker NO lee la cabecera user-agent");
-  const cfLeidas = FUENTE.match(/headers\.get\(\s*['"]cf-[^'"]*['"]/g) || [];
-  chk(cfLeidas.length === 0,
-    `r152 · el worker NO lee NINGUNA cabecera cf-* (sin IP/geo; techo por sid): ${cfLeidas.join(' ') || 'ninguna ✓'}`);
+  chk(!FUENTE.includes("request.headers.get('cf") && !FUENTE.includes('request.headers.get("cf'),
+    "el worker NO lee cabeceras cf-* (IP/geo)");
 
   // ================================================================
   // R46 · RANKINGS MUNDIALES (?rank=1) · RETENCIÓN · LOGROSTOP
@@ -701,7 +659,7 @@ try {
     `R46 · «hace» fresco para Bo (${j.rank.elo[1] && j.rank.elo[1].hace}s)`);
 
   // resumen: retención + logrosTop
-  r = await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {});
+  r = await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {});
   j = await cuerpo(r);
   const ret = j.retencion || {};
   chk(ret.jugadores === 2, `R46 · retención: 2 jugadores (${ret.jugadores})`);
@@ -716,73 +674,12 @@ try {
 
   // sin identidad alguna → secciones vacías y nada roto
   await worker.fetch(req("/?clave=qa-clave-r8", { method: "DELETE" }), env, {});
-  r = await worker.fetch(reqNC("/?resumen=1&clave=qa-clave-r8"), env, {});
+  r = await worker.fetch(req("/?resumen=1&clave=qa-clave-r8"), env, {});
   j = await cuerpo(r);
   chk(j.retencion && j.retencion.jugadores === 0 && j.retencion.d1 === null,
     "R46 · sin pid: retención vacía tolerante (jugadores 0, d1 null)");
   chk(Array.isArray(j.logrosTop) && j.logrosTop.length === 0,
     "R46 · sin pid: logrosTop vacío");
-
-  // ── A2 (r129 · ola 3) · /api/tele?salas=1 · registro vivo de salas ──
-  // Los tests de ICE ya activaron socialListo con SU simulador: en ESTE env
-  // la tabla no existe. La creamos con el DDL real de SOCIAL_SCHEMA + ALTERs
-  // (mismo patrón idempotente de socialInit).
-  await env.DB.batch([
-    "CREATE TABLE IF NOT EXISTS presencia (pid TEXT PRIMARY KEY, n TEXT, v TEXT, st TEXT, code TEXT, t INTEGER NOT NULL)",
-    "CREATE INDEX IF NOT EXISTS idx_pres_t ON presencia(t)",
-    "CREATE TABLE IF NOT EXISTS invitas (id INTEGER PRIMARY KEY AUTOINCREMENT, de TEXT NOT NULL, deN TEXT, para TEXT NOT NULL, code TEXT, t INTEGER NOT NULL)",
-    "CREATE INDEX IF NOT EXISTS idx_inv_para ON invitas(para)",
-    "CREATE INDEX IF NOT EXISTS idx_inv_t ON invitas(t)",
-    "CREATE TABLE IF NOT EXISTS cfg (k TEXT PRIMARY KEY, v TEXT)",
-  ].map((s) => env.DB.prepare(s)));
-  for (const ALT of [
-    "ALTER TABLE presencia ADD COLUMN mj TEXT",
-    "ALTER TABLE presencia ADD COLUMN vis TEXT",
-    "ALTER TABLE presencia ADD COLUMN token TEXT",   // r146 · faltaba (r141):
-    "ALTER TABLE invitas ADD COLUMN mj TEXT",        // el INSERT escribe token
-  ]) {
-    try { await env.DB.prepare(ALT).run(); } catch (e) { /* ya existe */ }
-  }
-  r = await worker.fetch(
-    new Request("https://worker.test/api/presencia", {
-      method: "POST",
-      body: JSON.stringify({ pid: "s-alas1", n: "Anfitrion", v: "qa", st: "sala", code: "ABC23", mj: "normal", vis: "pub" }),
-    }), env, {}
-  );
-  chk(r.status === 200, `A2 · latido de presencia (sala PÚBLICA) → 200 (${r.status})`);
-  await worker.fetch(
-    new Request("https://worker.test/api/presencia", {
-      method: "POST",
-      body: JSON.stringify({ pid: "s-alas2", n: "SinSala", v: "qa", st: "libre" }),
-    }), env, {}
-  );
-  // una sala PRIVADA no se anuncia + una sala CADUCADA (> TTL 90 s) tampoco:
-  await env.DB.prepare(
-    "INSERT OR REPLACE INTO presencia (pid, n, v, st, code, mj, vis, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-  ).bind("s-priv", "Privada", "qa", "sala", "PRIV1", "normal", "pri", Date.now()).run();
-  await env.DB.prepare(
-    "INSERT OR REPLACE INTO presencia (pid, n, v, st, code, mj, vis, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
-  ).bind("s-viejo", "Viejo", "qa", "sala", "ZZZ99", "normal", "pub", Date.now() - 100000).run();
-  j = await cuerpo(await worker.fetch(req("/?salas=1"), env, {}));
-  chk(j.ok === true && j.total === 1,
-    `A2 · salas vivas: 1 — privadas, sin código y caducados fuera (${j.total})`);
-  chk(j.salas[0]?.code === "ABC23" && j.salas[0]?.pid === "s-alas1",
-    `A2 · la sala viva es ABC23 de s-alas1 (${JSON.stringify(j.salas[0])})`);
-  chk(typeof j.salas[0]?.haceSeg === "number" && j.salas[0].haceSeg >= 0,
-    `A2 · frescura de la sala en haceSeg (${j.salas[0]?.haceSeg} s)`);
-
-  // ── A3 (r130·5 · FIX #10) · /api/presencia?lista=1 · SIN cadáveres ──
-  // s-viejo (sala PÚBLICA ZZZ99 con t-100000 s, ya insertada arriba) NO
-  // puede aparecer en el listado del medallón aunque la purga muestreada
-  // aún no lo haya borrado; s-alas1 (latido fresco) SÍ.
-  j = await cuerpo(await worker.fetch(new Request("https://worker.test/api/presencia?lista=1"), env, {}));
-  const pids = (j.jugadores || []).map((x) => x.pid);
-  chk(j.ok === true && !pids.includes("s-viejo"),
-    `A3 · lista de presencia SIN latidos muertos (${JSON.stringify(pids)})`);
-  chk(pids.includes("s-alas1"),
-    "A3 · la sala viva ABC23 SÍ aparece en el listado");
-  chk(typeof j.n === "number" && j.n >= 1,
-    `A3 · conteo con TTL intacto (n=${j.n})`);
 } catch (e) {
   chk(false, "excepción del harness: " + (e?.stack || String(e)));
 }

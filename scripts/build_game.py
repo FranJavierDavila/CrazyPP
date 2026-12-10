@@ -101,7 +101,8 @@ SOLO_NODE = {
 MODS_SRC = SRC / 'modules'
 MODS_PUB = RAIZ / 'public' / 'modules'
 MODS_FICHEROS = ('physics_engine.js', 'audio_engine.js', 'net_engine.js',
-                 'avatar_ik.js')   # AVT2 · módulo OPCIONAL del avatar skinned
+                 'avatar_ik.js',   # AVT2 · módulo OPCIONAL del avatar skinned
+                 'voz_worker.js')  # r122 · banco de voz fuera del hilo principal
 
 def main() -> None:
     escribir = '--escribir' in sys.argv

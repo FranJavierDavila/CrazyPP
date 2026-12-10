@@ -2099,14 +2099,26 @@ export class GameAudio {
   }
 
   /** Decodifica el banco de voz del idioma activo para el contexto dado.
-   *  v2.120: los AudioBuffer son válidos en CUALQUIER contexto (igual que la
-   *  música de _loadMusic) — se decodifican UNA vez por idioma y se reusan
-   *  en cada _wire(): entrar/salir de VR ya no re-decodifica el banco entero.
-   *  Normalización 0.60. */
+   *  v2.120: los AudioBuffer son válidos en CUALQUIER contexto — se
+   *  decodifican UNA vez por idioma y se reusan en cada _wire().
+   *  Normalización 0.60.
+   *  r122 · BANCO POR WORKER — LA CURA DEL «BLOQUEO DE LAS PARTIDAS»
+   *  (informe del dueño: «empezó cuando metimos los audios nuevos, antes
+   *  jamás se había bloqueado una partida»). Hasta hoy este hilo hacía el
+   *  fetch+JSON.parse de ~58 MB (c00), el atob+charCodeAt de ~77 MB de
+   *  base64 EN UNA SOLA TAREA y disparaba TODAS las decodificaciones a la
+   *  vez; el ctx de audio nace con el PRIMER GESTO («JUGAR») y la partida
+   *  arrancaba dentro de la tormenta: imagen congelada. Ahora voz_worker.js
+   *  hace fetch+parse+atob FUERA DEL HILO y entrega clips transferibles;
+   *  aquí sólo queda decodeAudioData (fuera de hilo) y el escaneo de pico/
+   *  recorte por pieza (~1-3 ms). El banco queda usable pieza a pieza (los
+   *  planes con una pieza aún ausente cantan el chime sólo, unos segundos,
+   *  y SOLO la primera sesión: la caché de idioma hace el resto instantáneo).
+   *  Fallback SIN worker (file://, CSP estricta): la carga escalonada en el
+   *  propio hilo — una pieza por tarea, jamás una ráfaga. */
   _loadVoice(ctx) {
     this.vb = null; this.vbGain = null; this.vbTrim = null; this.vbCtx = ctx;
     const BANK = this._voiceBank();
-    if (!BANK || !ctx || !ctx.decodeAudioData) return;
     const lang = TLang();
     const C = (this._voiceCache && this._voiceCache.lang === lang)
       ? this._voiceCache : null;
@@ -2116,65 +2128,141 @@ export class GameAudio {
         C.bufs.size, 'fragmentos');
       return;
     }
-    const keys = Object.keys(BANK);
-    if (!keys.length) return;
     const bank = new Map();
     const gains = new Map();
     const trims = new Map();
-    let pend = keys.length;
-    const done = () => {
-      if (pend > 0) return;
-      if (this.vbCtx === ctx && bank.size) {
-        this.vb = bank;
-        this.vbGain = gains;
-        this.vbTrim = trims;
+    // disponible DESDE YA: los planes van encontrando sus piezas según se
+    // decodifican (una pieza ausente invalida el plan → chime sólo, sin
+    // medias frases)
+    this.vb = bank; this.vbGain = gains; this.vbTrim = trims;
+    this._voiceJob = (this._voiceJob || 0) + 1;
+    const job = this._voiceJob;
+    const procesa = (k, buf, alTerminar) => {
+      let ok = false;
+      try {
+        // r122 · TOMAS LARGAS (>8 s: las lonchas del paso de modos, 10-45 s)
+        // SIN getChannelData: la realización a JS de ~17 MB de PCM costaba
+        // 300-500 ms de hilo por pieza SOLO para alimentar los escaneos de
+        // pico/recorte — en una toma larga el recorte (0,2-0,3 s de silencio
+        // en cola) es irrelevante y las tomas salen normalizadas de fábrica
+        // (VOZ2). El buffer queda opaco: coste CERO en el hilo principal.
+        if (buf.duration > 8) {
+          bank.set(k, buf);
+          gains.set(k, 1);
+          return true;
+        }
+        let peak = 0;
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < ch.length; i += 16) {
+          const v = Math.abs(ch[i]);
+          if (v > peak) peak = v;
+        }
+        bank.set(k, buf);
+        gains.set(k, peak > 1e-4 ? Math.min(2.4, Math.max(0.35, 0.6 / peak)) : 1);
+        // v2.22 · RECORTE DE SILENCIOS: Piper deja ~0,1-0,3 s de silencio
+        // a cada lado de cada fragmento; al encadenarlos se acumulaba una
+        // pausa artificial (el "corte" antes de la segunda cifra).
+        try {
+          const sr = buf.sampleRate || 44100;
+          const thr = Math.max(0.012, peak * 0.07);   // umbral relativo al pico
+          const n = ch.length;
+          let i0 = 0, i1 = n - 1;
+          while (i0 < n && Math.abs(ch[i0]) < thr) i0++;
+          while (i1 > i0 && Math.abs(ch[i1]) < thr) i1--;
+          if (i1 > i0) {
+            const t0 = Math.max(0, i0 / sr - 0.010);   // pre-roll corto
+            const t1 = Math.min(buf.duration, i1 / sr + 0.030); // cola natural
+            if (t1 - t0 > 0.04) trims.set(k, [t0, t1]);
+          }
+        } catch { /* sin recorte: se reproduce el buffer entero */ }
+        ok = true;
+      } catch { /* pieza mal herida: se omite */ }
+      if (alTerminar) alTerminar();
+      return ok;
+    };
+    const termina = () => {
+      if (job !== this._voiceJob || this.vbCtx !== ctx) return;
+      if (bank.size) {
         this._voiceCache = { lang, bufs: bank, gains, trims };
-        console.info('[Audio] banco de voz listo (' + TLang() + ') ·', bank.size, 'fragmentos · silencios recortados');
+        // r122 · SIN evento pp-voz-lista aquí: el propio motor escucha ese
+        // evento con reloadVoice() (línea de arriba) — dispararlo desde la
+        // carga sería un bucle infinito de recargas. El evento era el aviso
+        // de c00; ahora el motor ES el cargador.
+        console.info('[Audio] banco de voz listo (' + lang + ') ·',
+          bank.size, 'fragmentos · por worker · escalonado');
       }
     };
-    for (const k of keys) {
-      try {
-        const bin = atob(BANK[k]);
-        const ab = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) ab[i] = bin.charCodeAt(i);
-        const onOk = (buf) => {
-          try {
-            let peak = 0;
-            const ch = buf.getChannelData(0);
-            for (let i = 0; i < ch.length; i += 16) {
-              const v = Math.abs(ch[i]);
-              if (v > peak) peak = v;
-            }
-            bank.set(k, buf);
-            gains.set(k, peak > 1e-4 ? Math.min(2.4, Math.max(0.35, 0.6 / peak)) : 1);
-            // v2.22 · RECORTE DE SILENCIOS: Piper deja ~0,1-0,3 s de silencio
-            // a cada lado de cada fragmento; al encadenarlos se acumulaba una
-            // pausa artificial (el "corte" antes de la segunda cifra).
-            // Detectamos el primer/último muestra con voz y guardamos [t0,t1];
-            // speakPlan reproducirá solo ese tramo.
+    // ——— CAMINO WORKER (el normal en la web) ———
+    let w = null;
+    try {
+      if (typeof Worker !== 'undefined' && typeof location !== 'undefined' &&
+          /^https?:$/.test(location.protocol)) {
+        // r122 · el worker de una carga ANTERIOR (cambio de idioma en
+        // caliente) muere aquí: dos workers no deben difundir a la vez
+        try { if (this._vozWorker) this._vozWorker.terminate(); } catch { /* */ }
+        this._vozWorker = null;
+        const urlW = new URL('modules/voz_worker.js', location).href;
+        const urlBanco = new URL('assets/audio/voz_' + lang + '.json', location).href;
+        w = new Worker(urlW);
+        this._vozWorker = w;
+        w.onmessage = (eW) => {
+          const d = eW.data || {};
+          if (d.lang !== lang || job !== this._voiceJob) return;   // obsoleto
+          if (d.claves) { this._voiceClaves = d.claves; return; }
+          if (d.error) { console.warn('[Audio] worker de voz:', d.error); return; }
+          if (d.fin) { termina(); try { w.terminate(); } catch { /* */ }
+            if (this._vozWorker === w) this._vozWorker = null; return; }
+          if (d.k && d.buf) {
             try {
-              const sr = buf.sampleRate || 44100;
-              const thr = Math.max(0.012, peak * 0.07);   // umbral relativo al pico
-              const n = ch.length;
-              let i0 = 0, i1 = n - 1;
-              while (i0 < n && Math.abs(ch[i0]) < thr) i0++;
-              while (i1 > i0 && Math.abs(ch[i1]) < thr) i1--;
-              if (i1 > i0) {
-                const t0 = Math.max(0, i0 / sr - 0.010);   // pre-roll corto
-                const t1 = Math.min(buf.duration, i1 / sr + 0.030); // cola natural
-                if (t1 - t0 > 0.04) trims.set(k, [t0, t1]);
-              }
-            } catch { /* sin recorte: se reproduce el buffer entero */ }
-          } catch { /* */ }
-          pend--; done();
+              ctx.decodeAudioData(d.buf).then((buf) => {
+                if (job !== this._voiceJob) return;
+                procesa(d.k, buf);
+              }, () => { /* pieza indecodificable: se omite */ });
+            } catch { /* pieza perdida: se omite */ }
+          }
         };
-        const onErr = () => { pend--; done(); };
-        try { ctx.decodeAudioData(ab.buffer.slice(0)).then(onOk, onErr); }
-        catch { onErr(); }
-      } catch { pend--; done(); }
-    }
+        w.onerror = () => {          // sin worker: fallback escalonado
+          try { w.terminate(); } catch { /* */ }
+          if (this._vozWorker === w) this._vozWorker = null;
+          if (job === this._voiceJob) this._cargaEscalonada(ctx, lang, BANK,
+            bank, gains, trims, job, procesa, termina);
+        };
+        w.postMessage({ url: urlBanco, lang });
+        return;
+      }
+    } catch { /* cae al fallback */ }
+    // ——— FALLBACK ESCALONADO (una pieza por tarea, sin ráfaga) ———
+    this._cargaEscalonada(ctx, lang, BANK, bank, gains, trims, job,
+      procesa, termina);
   }
 
+  /** r122 · carga del banco en el PROPIO hilo cuando no hay worker: UNA
+   *  pieza por tarea (setTimeout entre piezas) — ninguna tarea pasa de
+   *  ~15 ms y el hilo nunca se para. Es el respaldo del camino worker. */
+  _cargaEscalonada(ctx, lang, BANK, bank, gains, trims, job, procesa, termina) {
+    if (!BANK || !ctx || !ctx.decodeAudioData) return;
+    const keys = Object.keys(BANK);
+    if (!keys.length) return;
+    let i = 0;
+    const paso = () => {
+      if (job !== this._voiceJob || this.vbCtx !== ctx) return;  // obsoleta
+      if (i >= keys.length) { termina(); return; }
+      const k = keys[i++];
+      try {
+        const bin = atob(BANK[k]);                 // UNA pieza por tarea
+        const ab = new Uint8Array(bin.length);
+        for (let j = 0; j < bin.length; j++) ab[j] = bin.charCodeAt(j);
+        try {
+          ctx.decodeAudioData(ab.buffer.slice(0)).then((buf) => {
+            if (job !== this._voiceJob) return;
+            procesa(k, buf);
+            setTimeout(paso, 0);                   // siguiente: OTRA tarea
+          }, () => { if (job === this._voiceJob) setTimeout(paso, 0); });
+        } catch { setTimeout(paso, 0); }
+      } catch { setTimeout(paso, 0); }
+    };
+    setTimeout(paso, 0);
+  }
   /** Normaliza texto para comparar: minúsculas, sin acentos ni signos. */
   _normVoice(s) {
     return String(s).toLowerCase()

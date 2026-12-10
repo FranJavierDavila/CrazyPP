@@ -19,11 +19,6 @@ USO
    export CF_ACCOUNT_ID='...'         # solo si la cuenta tiene varias cuentas
    export TELE_CLAVE='...'            # opcional: clave de lectura del dueño
                                       # (si falta, se genera una fuerte)
-   export MANTENER_CLAVE=1            # r250 · NO toca la CLAVE de producción:
-                                      # la secret_text existente se PRESERVA por
-                                      # keep_bindings (para redeploys desde un
-                                      # sandbox que no conoce la clave del dueño
-                                      # — su panel sigue leyendo sin cambios)
    python3 scripts/deploy_worker.py
 
 El token NUNCA se imprime. La CLAVE se muestra UNA vez y queda guardada en
@@ -111,30 +106,23 @@ def exigir(status, j, contexto):
 def multipart(worker_js, database_id, clave, extra_bindings=None):
     """Construye el multipart del PUT del script módulo.
 
-    clave=None → NO se declara el binding CLAVE (r250 · MANTENER_CLAVE):
-    keep_bindings por TIPO conserva el secret_text ya existente en la nube.
-
     extra_bindings: bindings adicionales con valor fresco del entorno
     (plain_text/secret_text con "text").
 
     keep_bindings por TIPO: todo secret_text ya existente en la nube que
-    NO venga en «bindings» conserva su valor (TURN_API_TOKEN, METERED_*,
-    CLAVE con MANTENER_CLAVE=1) — la API ya no acepta secret_text sin
-    "text" (error 10021), así que los redeploys nunca pierden secrets cuyo
-    valor no se puede leer.
+    NO venga en «bindings» conserva su valor (TURN_API_TOKEN, METERED_*)
+    — la API ya no acepta secret_text sin "text" (error 10021), así que
+    los redeploys nunca pierden secrets cuyo valor no se puede leer.
     """
     limite = "----cpp" + secrets.token_hex(12)
-    binds = [
-        {"type": "d1", "name": BINDING_D1, "id": database_id},
-    ]
-    if clave:
-        binds.append({"type": "secret_text", "name": VAR_CLAVE, "text": clave})
-    binds.extend(extra_bindings or [])
     meta_dic = {
         "main_module": "worker.js",
         "compatibility_date": COMPAT_DATE,
         "keep_bindings": ["secret_text"],
-        "bindings": binds,
+        "bindings": [
+            {"type": "d1", "name": BINDING_D1, "id": database_id},
+            {"type": "secret_text", "name": VAR_CLAVE, "text": clave},
+        ] + list(extra_bindings or []),
     }
     meta = json.dumps(meta_dic).encode()
     mod = worker_js.encode()
@@ -245,14 +233,8 @@ def main():
     # ── 5 · clave de lectura
     paso(5, "clave de lectura (CLAVE)")
     clave_nueva = False
-    mantener = os.environ.get("MANTENER_CLAVE", "").strip() == "1"
-    clave = ""
-    if mantener:
-        # r250 MESAS1: el sandbox NO conoce la clave del dueño y NO debe
-        # tocarla — el binding secret_text existente se PRESERVA por
-        # keep_bindings (ni se declara aquí ni se sobrescribe en el 7b).
-        ok("MANTENER_CLAVE=1: la CLAVE de producción NO se toca (keep_bindings)")
-    elif (clave := os.environ.get("TELE_CLAVE", "").strip()):
+    clave = os.environ.get("TELE_CLAVE", "").strip()
+    if clave:
         ok("clave del dueño (TELE_CLAVE)")
     elif os.path.exists(FICHERO_CLAVE):
         with open(FICHERO_CLAVE, "r", encoding="utf-8") as f:
@@ -262,9 +244,8 @@ def main():
         clave = "cpp-" + secrets.token_urlsafe(18)
         clave_nueva = True
         ok("clave nueva generada")
-    if clave:
-        guarda_clave(clave)
-        ok("guardada en scripts/worker-tele/.clave-produccion (600, gitignored)")
+    guarda_clave(clave)
+    ok("guardada en scripts/worker-tele/.clave-produccion (600, gitignored)")
 
     # ── 6 · bindings extra (preservar secrets del dashboard + variables ICE)
     paso(6, "bindings ICE existentes (preservar secrets, nunca se leen)")
@@ -317,28 +298,6 @@ def main():
     exigir(st, j, "subida del worker")
     ok("worker desplegado")
 
-    # ── 7b · CLAVE por el endpoint de secrets: keep_bindings preserva los
-    # secret_text existentes (TURN_API_TOKEN, METERED_*) — y también una
-    # CLAVE vieja, que pisaría la nueva declarada en el bindings. El
-    # endpoint de secrets SOBREESCRIBE sin ambigüedad.
-    if clave:
-        paso("7b", "fijando CLAVE por el endpoint de secrets (sobrescribe la vieja)")
-        st, j = req("PUT", f"/accounts/{cuenta_id}/workers/scripts/{NOMBRE_SCRIPT}/secrets",
-                    token, cuerpo={"name": VAR_CLAVE, "text": clave, "type": "secret_text"})
-        if st >= 400:
-            fallo("fijando la CLAVE (endpoint de secrets)", f"HTTP {st} · {json.dumps(j)[:300]}")
-        ok("CLAVE activa (valor nuevo, sobrescrito por API)")
-    else:
-        paso("7b", "CLAVE intacta (MANTENER_CLAVE=1) - verificación por settings")
-        st, j = req("GET", f"/accounts/{cuenta_id}/workers/scripts/{NOMBRE_SCRIPT}/settings", token)
-        binds = (j.get("result") or {}).get("bindings") or [] if st == 200 else []
-        hay_clave = any(b.get("name") == VAR_CLAVE and b.get("type") == "secret_text"
-                        for b in binds)
-        if not hay_clave:
-            fallo("la CLAVE NO sobrevivió al PUT (keep_bindings no la conservó)",
-                  "bindings: " + json.dumps(binds)[:400])
-        ok("CLAVE preservada en producción (secret_text presente tras el PUT)")
-
     # ── 8 · subdomain activado
     paso(8, "asegurando workers.dev activado")
     st, j = req("POST", f"/accounts/{cuenta_id}/workers/scripts/{NOMBRE_SCRIPT}/subdomain",
@@ -385,65 +344,38 @@ def main():
         fallo("resumen sin clave DEBE dar 403", f"HTTP {st} · {txt[:200]}")
     ok("resumen sin clave → 403 (protegido)")
 
-    if clave:
-        sonda = "deploy-probe-" + secrets.token_hex(6)
-        lote = json.dumps([
-            {"e": "deploy_prueba", "t": int(time.time() * 1000), "v": "ronda8-deploy",
-             "sid": sonda, "fps": 60},
-            {"e": "deploy_prueba", "t": int(time.time() * 1000), "v": "ronda8-deploy",
-             "sid": sonda},
-        ]).encode()
-        st, txt = probe("POST", "", cuerpo_b=lote, ctype_p="application/json")
-        if st != 204:
-            fallo("POST del lote de prueba", f"HTTP {st} · {txt[:200]}")
-        ok("POST lote de prueba → 204")
+    sonda = "deploy-probe-" + secrets.token_hex(6)
+    lote = json.dumps([
+        {"e": "deploy_prueba", "t": int(time.time() * 1000), "v": "ronda8-deploy",
+         "sid": sonda, "fps": 60},
+        {"e": "deploy_prueba", "t": int(time.time() * 1000), "v": "ronda8-deploy",
+         "sid": sonda},
+    ]).encode()
+    st, txt = probe("POST", "", cuerpo_b=lote, ctype_p="application/json")
+    if st != 204:
+        fallo("POST del lote de prueba", f"HTTP {st} · {txt[:200]}")
+    ok("POST lote de prueba → 204")
 
-        st, txt = probe("GET", f"?resumen=1&clave={clave}")
-        res = json.loads(txt) if st == 200 and txt.startswith("{") else {}
-        n = (res.get("porEvento") or {}).get("deploy_prueba", 0)
-        if st != 200 or res.get("ok") is not True or n < 2:
-            fallo("resumen con clave no ve los eventos de prueba",
-                  f"HTTP {st} · {txt[:300]}")
-        ok(f"resumen con clave → total={res.get('total')} · sesiones={res.get('sesionesUnicas')} "
-           f"· porEvento.deploy_prueba={n} · almacen={res.get('almacen')}")
+    st, txt = probe("GET", f"?resumen=1&clave={clave}")
+    res = json.loads(txt) if st == 200 and txt.startswith("{") else {}
+    n = (res.get("porEvento") or {}).get("deploy_prueba", 0)
+    if st != 200 or res.get("ok") is not True or n < 2:
+        fallo("resumen con clave no ve los eventos de prueba",
+              f"HTTP {st} · {txt[:300]}")
+    ok(f"resumen con clave → total={res.get('total')} · sesiones={res.get('sesionesUnicas')} "
+       f"· porEvento.deploy_prueba={n} · almacen={res.get('almacen')}")
 
-        st, txt = probe("DELETE", f"?sid={sonda}&clave={clave}")
-        bor = json.loads(txt) if st == 200 and txt.startswith("{") else {}
-        if st != 200 or (bor.get("borrados") or 0) < 2:
-            fallo("purga por sid", f"HTTP {st} · {txt[:200]}")
-        ok(f"DELETE por sid → borrados={bor.get('borrados')}")
+    st, txt = probe("DELETE", f"?sid={sonda}&clave={clave}")
+    bor = json.loads(txt) if st == 200 and txt.startswith("{") else {}
+    if st != 200 or (bor.get("borrados") or 0) < 2:
+        fallo("purga por sid", f"HTTP {st} · {txt[:200]}")
+    ok(f"DELETE por sid → borrados={bor.get('borrados')}")
 
-        st, txt = probe("GET")
-        lat2 = json.loads(txt) if st == 200 and txt.startswith("{") else {}
-        if lat2.get("total") != total_antes:
-            fallo("el total no se restauró tras la purga", f"{lat} → {lat2}")
-        ok(f"latido restaurado (total={lat2.get('total')}) · producción limpia")
-    else:
-        ok("E2E con clave OMITIDO (MANTENER_CLAVE=1): latido + 403 verificados; "
-           "el POST del juego real es la prueba en producción")
-
-
-    # ── 8 · cron de purga (r128 · F2): el [triggers] de wrangler.toml, por API
-    # (el PUT del script sin schedules puede arrastrarse un cron previo — se
-    # fija explícito y se verifica por GET; si la API cambiara de forma, queda
-    # avisado sin bloquear el despliegue).
-    paso(10, "cron de purga (scheduled() · 04:37 UTC)")
-    cron_expr = "37 4 * * *"
-    st, txt = req("PUT", f"/accounts/{cuenta_id}/workers/scripts/{NOMBRE_SCRIPT}/schedules",
-                  token, cuerpo={"cron": [cron_expr]})
-    if st != 200:
-        st2, txt2 = req("PUT", f"/accounts/{cuenta_id}/workers/scripts/{NOMBRE_SCRIPT}/schedules",
-                        token, cuerpo=[{"cron": cron_expr}])
-        if st2 != 200:
-            ok(f"cron NO confirmado por API (HTTP {st}/{st2}) — queda el [triggers] de "
-               "wrangler.toml para el dueño con wrangler deploy")
-        else:
-            ok(f"cron activo: {cron_expr}")
-    else:
-        ok(f"cron activo: {cron_expr}")
-    st, txt = req("GET", f"/accounts/{cuenta_id}/workers/scripts/{NOMBRE_SCRIPT}/schedules", token)
-    if st == 200 and cron_expr in txt:
-        ok(f"cron verificado por GET: {cron_expr}")
+    st, txt = probe("GET")
+    lat2 = json.loads(txt) if st == 200 and txt.startswith("{") else {}
+    if lat2.get("total") != total_antes:
+        fallo("el total no se restauró tras la purga", f"{lat} → {lat2}")
+    ok(f"latido restaurado (total={lat2.get('total')}) · producción limpia")
 
     # ── fin
     print("\n" + "=" * 74)
@@ -453,12 +385,9 @@ def main():
     if clave_nueva:
         print("  CLAVE (léela UNA vez y guárdala en tu gestor de contraseñas):\n")
         print(f"      {clave}\n")
-    elif clave:
+    else:
         print("  CLAVE: conservada (la del dueño) — vive en scripts/worker-tele/")
         print("  .clave-produccion (gitignored). NO se imprime en la consola.")
-    else:
-        print("  CLAVE: INTOCADA (MANTENER_CLAVE=1) — la de producción sigue")
-        print("  siendo la que el panel del dueño ya tiene en localStorage.")
     print("  Siguiente paso (tuyo, 30 s): abre el panel /telemetria → pega la")
     print("  CLAVE si el navegador no la recuerda (localStorage).")
     sys.exit(0)

@@ -129,7 +129,10 @@ const CARGA = (() => {
     plano = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), mat);
     plano.renderOrder = 9999;
     plano.frustumCulled = false;
-    plano.position.z = -0.55;
+    // AUDIT1 · el dueño: «el icono está pegado a la cara, debería estar
+    // metro y medio o dos más alejado de la cabeza» — era 0,55 m (a un
+    // palmo del visor); 2,15 m = 0,55 + 1,60 de más, zona cómoda del HUD.
+    plano.position.z = -2.15;
     plano.visible = false;
     grupo = new THREE.Group();
     grupo.add(plano);

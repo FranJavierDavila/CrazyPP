@@ -1800,6 +1800,24 @@ export class PingPongGame {
     const __trasPintado = () => requestAnimationFrame(() => {
       try {
         this._switchModeCuerpo(mode);
+        // AUDIT1 · PRECARGA REAL BAJO EL VELO (lo que el dueño siempre
+        // entendió que hacía la pantalla de carga y NO hacía: el velo era
+        // solo cosmético — auditado en vivo, el arsenal caía a mitad de
+        // partido). El bucle sigue detrás del negro y el cierre estable
+        // RETIENE el velo mientras los decodes tiren (frames >120 ms
+        // reinician la cuenta de estabilidad, MAX_ESPERA 6 s de techo).
+        try { this._megaPrewarm(); } catch (ePW0) { /* */ }
+        try { this._vozSelPrewarm(); } catch (ePW1) { /* */ }
+        try { this._arconoPrecalentar(); } catch (ePW2) { /* */ }
+        // AUDIT3 · drenaje COMPLETO del arsenal bajo el velo (una pieza
+        // por frame EN PARTIDA = tirones del arranque) + precompilación de
+        // shaders de toda la escena: la partida arranca caliente, sin
+        // compilar programas en el primer intercambio.
+        try {
+          const qPW = this._megaPrewarmQ;
+          if (qPW) { while (qPW.length) { const pPW = qPW.shift(); try { pPW(); } catch (ePW3) { /* */ } } }
+        } catch (ePW4) { /* */ }
+        try { if (this.renderer && this.renderer.compile) this.renderer.compile(this.scene, this.camera); } catch (ePW5) { /* */ }
       } finally {
         try { CARGA.cierraAuto(500); } catch (eVeloC) { /* */ }
       }
@@ -22248,7 +22266,19 @@ export class PingPongGame {
         fetch(fuente)
           .then((r2) => r2.arrayBuffer())
           .then((ab) => A.ctx.decodeAudioData(ab))
-          .then((buf) => { entry.buf = buf; entry.busy = false; })
+          .then((buf) => {
+            entry.buf = buf; entry.busy = false;
+            // AUDIT1 · FEDERACIÓN de cachés: el MISMO fichero lo comparten
+            // la voz del selector (sel_<id>) y la voz del megáfono (<id>) —
+            // antes cada mapa lo descargaba y decodificaba POR SU CUENTA
+            // (el auditivo en vivo vio poder_31..57.mp3 descargados DOS
+            // veces: hitches de ~0,5 s repartidos por la partida). Quien
+            // llega primero alimenta AL MAPA HERMANO si su hueco está libre.
+            try {
+              const ex = A._megaVozBuf[key];
+              if (!ex || (!ex.buf && !ex.busy)) A._megaVozBuf[key] = entry;
+            } catch (eF) { /* nunca rompe */ }
+          })
           .catch(() => { entry.busy = false; entry.failed = true; });
       }
     } catch { /* */ }
@@ -22682,7 +22712,16 @@ export class PingPongGame {
       fetch(fuente)
         .then((r) => r.arrayBuffer())
         .then((ab) => A.ctx.decodeAudioData(ab))
-        .then((buf) => { entry.buf = buf; entry.busy = false; })
+        .then((buf) => {
+          entry.buf = buf; entry.busy = false;
+          // AUDIT1 · FEDERACIÓN (espejo de _vozSelPrewarm): el buffer del
+          // megáfono alimenta también la voz del selector — un solo fetch
+          // y un solo decode por fichero de voz, en ambos idiomas.
+          try {
+            const ex = A._megaVozBuf['sel_' + key];
+            if (!ex || (!ex.buf && !ex.busy)) A._megaVozBuf['sel_' + key] = entry;
+          } catch (eF2) { /* nunca rompe */ }
+        })
         .catch(() => { entry.busy = false; entry.failed = true; });
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
@@ -28199,7 +28238,7 @@ export class PingPongGame {
             }
           }
         }
-      } else if (!this.aiToss && _dbPrepara) {
+      } else if (!this.aiToss && (_dbPrepara || !this.doblesActivo)) {
         // la CPU camina a su posición de saque, sostiene la bola y la lanza:
         // nada de sacar desde donde la pilló el punto anterior
         holdLock = true;
@@ -32528,7 +32567,13 @@ const BOLA_SPIN_GANANCIA = BOLA_TUNE.spinGanancia;
  * misma base temporal que la bola — con frames de 33-83 ms la velocidad
  * del swing ya no se infla (Δpos real ÷ cap de 1/30) y el golpe no depende
  * del lag del casco. Frames < 33 ms (72-120 Hz): dt == dtFis, bit a bit. */
-const PASO_TUNE = { uiMax: 1 / 30, fisMax: 1 / 45 };
+// AUDIT3 · fisMax 1/45 → 1/30 (informe del dueño: «las partidas van muy
+// lentas, van a cámara lenta… con el tiempo se recupera»): con el cap de
+// 22,2 ms todo frame de 22-33 ms (30-45 FPS) integraba MENOS tiempo del
+// real — la bola al 66-100 % y el vuelo se LEÍA a cámara lenta justo en
+// los baches del arranque. El cap sigue blindando el barrido (33 ms máx =
+// 16 subpasos a 480 Hz, dentro del tope 96) y a 72/90/120 Hz nunca toca.
+const PASO_TUNE = { uiMax: 1 / 30, fisMax: 1 / 30 };
 /* MOD90 (v3.8.0) · fisMax 1/12 → 1/45 (espec del dueño): el cap del dt de
  * física baja a 22,2 ms para el DESACOPLAO ESTRICTO física/render — a 72/90
  * o 120 Hz el dt real de frame nunca lo toca (13,9/11,1/8,3 ms); solo

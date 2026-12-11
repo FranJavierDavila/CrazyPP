@@ -371,6 +371,29 @@ export class ChampLoader {
       try { if (telon) telon.cierra(); } catch (eT1) { /* */ }
       return;
     }
+    // AUDIT1 · PRECARGA REAL BAJO EL TELÓN (el dueño: «que todo esté
+    // montado antes de empezar las partidas» — auditado en vivo, la BSO
+    // del campeonato decodificaba a mitad de partido (+7,5 s del arranque)
+    // y las voces de poder caían en los primeros rallies con hitches de
+    // ~0,5 s). El módulo ya publicó __PP_ARCADE_DATA (init en preload):
+    // la BSO se descarga AQUÍ y el arsenal de superpoderes se precalienta
+    // mientras el telón tapa; una sola descarga por fichero (cachés
+    // federadas megáfono/selector).
+    try {
+      if (g.audio && typeof g.audio._loadArcMusic === 'function') g.audio._loadArcMusic();
+    } catch (ePA0) { /* */ }
+    try { if (typeof g._megaPrewarm === 'function') g._megaPrewarm(); } catch (ePA1) { /* */ }
+    try { if (typeof g._vozSelPrewarm === 'function') g._vozSelPrewarm(); } catch (ePA2) { /* */ }
+    try { if (typeof g._arconoPrecalentar === 'function') g._arconoPrecalentar(); } catch (ePA3) { /* */ }
+    // AUDIT3 · DRENAJE DEL ARSENAL BAJO EL TELÓN: la cola del precaliente
+    // consumía UNA pieza por frame DENTRO de la partida (35 construcciones
+    // THREE repartidas por los primeros segundos = tirones del arranque).
+    // Con el telón delante se hace TODO ahora (es lo que el dueño siempre
+    // entendió que hacía la pantalla de carga).
+    try {
+      const qPA = (typeof g._megaPrewarm === 'function') ? g._megaPrewarmQ : null;
+      if (qPA) { while (qPA.length) { const pPA = qPA.shift(); try { pPA(); } catch (ePA4) { /* */ } } }
+    } catch (ePA5) { /* */ }
     this.leaveAll();
     this.activeId = id;
     // r97 · VOZ DE PERSONALIDAD DEL RIVAL: (a) los ARCHIVOS de voz del
@@ -417,6 +440,14 @@ export class ChampLoader {
       try { if (telon) telon.cierra(); } catch (eT2) { /* */ }
       return;
     }
+    // AUDIT3 · segundo drenaje: el reset de partida (que corre DENTRO de
+    // m.start()) re-llena la cola del precaliente (c12 «arranca al empezar
+    // la partida») — con el telón todavía delante se vuelve a vaciar AQUÍ:
+    // la cola queda a cero y el updateMega ya no construye nada en juego.
+    try {
+      const qPA2 = (typeof g._megaPrewarm === 'function') ? g._megaPrewarmQ : null;
+      if (qPA2) { while (qPA2.length) { const pPA2 = qPA2.shift(); try { pPA2(); } catch (ePA6) { /* */ } } }
+    } catch (ePA7) { /* */ }
     // r72 · ¿CUÁNDO SE LEVANTA EL TELÓN? La sala del campeonato con sus
     // claves de arte cargadas (champRoom.loadedKeys tras el update() que
     // recoloca builtFor) + la calma del propio tick (0,9 s mínimo + 0,3 s
@@ -431,6 +462,7 @@ export class ChampLoader {
       if (verIntroTemprana) {
         try { telon.cierra(); } catch (eT5) { /* */ }
       } else {
+        let __compilo = false;
         try {
           telon.espera(() => {
             const room = g.champRoom;
@@ -439,9 +471,21 @@ export class ChampLoader {
             const cfg = (mod && mod.room) || null;
             const KEYS = ['floor', 'ceil', 'left', 'right', 'back', 'front'];
             const want = cfg ? KEYS.filter((k) => cfg[k]) : [];
-            if (!want.length) return true;   // sin arte propio: la sala clásica ya está
             const have = room.loadedKeys || [];
-            return want.every((k) => have.includes(k));
+            const ok = want.length
+              ? want.every((k) => have.includes(k)) : true;
+            // AUDIT3 · PRECOMPILACIÓN DE SHADERS BAJO EL TELÓN (una sola
+            // vez, en cuanto el arte del campeonato está): sin esto, cada
+            // material nuevo compilaba SU programa en el primer render
+            // real — hitches de cientos de ms al empezar la partida (el
+            // dueño: «empieza muy lento y con el tiempo se recupera»).
+            // renderer.compile recorre TODA la escena (incluidas las
+            // piezas del arsenal aún invisibles) y cachea programas.
+            if (ok && !__compilo && g.renderer) {
+              __compilo = true;
+              try { g.renderer.compile(g.scene, g.camera); } catch (eC1) { /* */ }
+            }
+            return ok;
           });
         } catch (eT6) { try { telon.cierra(); } catch (eT7) { /* */ } }
       }

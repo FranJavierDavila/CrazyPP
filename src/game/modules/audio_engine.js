@@ -570,13 +570,25 @@ export class GameAudio {
   }
 
   _loadArcMusic() {
-    if (this._arcBuf || this._arcLoading) return;
+    if (this._arcLoading) return;
     let url = null;
     try {
       url = (typeof window !== 'undefined' && window.__PP_ARCADE_DATA &&
         window.__PP_ARCADE_DATA.musicUrl) || null;
     } catch { /* */ }
     if (!url || typeof fetch !== 'function') return;
+    // AUDIT3 · la BSO es POR CAMPEONATO (locura bso.ogg · halloween
+    // melodia.mp3 · oeste/magia bso.mp3 · valle/orbital bso.wav) y el
+    // buffer era ETERNO: el 2.º campeonato de la sesión heredaba la pista
+    // del 1.º (o no tenía ninguna). Si el musicUrl publicado cambió, el
+    // buffer viejo NO vale: fuera (el tema vivo muere con su rampa de
+    // salida — la recarga llega bajo el telón/telón de carga) y fetch del
+    // nuevo. Mismo tema → el buffer sigue sirviendo (cero descargas).
+    if (this._arcBuf && this._arcUrl !== url) {
+      this._arcBuf = null;
+      if (this.arcPlaying) this.stopArcadeMusic();
+    }
+    if (this._arcBuf) return;
     const ctx = this.ctx;
     if (!ctx) return;
     this._arcLoading = true;
@@ -586,6 +598,7 @@ export class GameAudio {
       }),
     ).then((buf) => {
       this._arcBuf = buf;
+      this._arcUrl = url;
       console.info('[Audio] BSO del campeonato lista (' +
         (buf.duration || 0).toFixed(1) + ' s)');
       if (this.ctx && this.arcWanted && !this.arcMute) this.startArcadeMusic();
@@ -658,7 +671,7 @@ export class GameAudio {
     try {
       const t = this.ctx.currentTime;
       const to = (this.arcMute || this._arcDucked)
-        ? 0.0001 : Math.max(0.0001, this.arcVol * this.musicVol);   // r95: canal música
+        ? 0.0001 : Math.max(0.0001, this.arcVol * this.musicVol);   // r95: canal música · AUDIT3: la BSO ya no se ducha en el rally (rallyQuiet)
       this._arcGain.gain.cancelScheduledValues(t);
       this._arcGain.gain.setValueAtTime(
         Math.max(0.0001, this._arcGain.gain.value || 0.0001), t);
@@ -798,14 +811,44 @@ export class GameAudio {
         gg.linearRampToValueAtTime(v ? 0.0001 : CONFIG_AUDIO.buses.ambiente,
           t + 0.3);
       }
-      if (v) {
-        this.stopHallMusic();
-        this.stopMusic();
-        this.stopArcadeMusic();
-      } else {
-        if (this.hallWanted) this.startHallMusic();
-        if (this.musicWanted && this.musicOn) this.startMusic();
-        if (this.arcWanted && !this.arcMute) this.startArcadeMusic();
+      // AUDIT1 · DUCHA EN VEZ DE MUERTE (informe del dueño: «se está
+      // reiniciando continuamente la música del campeonato, cada poco»):
+      // Web Audio NO sabe pausar un BufferSource — el stop+start anterior
+      // destruía la fuente y al caer el punto el tema renacía EN CERO por
+      // cada punto del partido. Ahora las melodías VIVAS se duchan
+      // (ganancia → 0,0001 con rampa) y al soltar vuelven a SU volumen
+      // EXACTO: la fuente jamás muere, la posición del tema se conserva.
+      // Los mutes/ducks vigentes mandan en el volumen de vuelta (una
+      // melodía duchada por el menú NO resucita bajo el rally).
+      const ducha = (g, destino) => {
+        if (!g || !this.ctx) return;
+        try {
+          const t = this.ctx.currentTime;
+          g.gain.cancelScheduledValues(t);
+          g.gain.setValueAtTime(Math.max(0.0001, g.gain.value || 0.0001), t);
+          g.gain.linearRampToValueAtTime(Math.max(0.0001, destino), t + 0.3);
+        } catch { /* canal dormido: nada */ }
+      };
+      const volHall = (this.hallMute && !this._hallSinMute)
+        ? 0.0001 : CONFIG_AUDIO.salon.base * this.musicVol;
+      const volMenu = (!this.musicOn)
+        ? 0.0001 : CONFIG_AUDIO.musica.base * this.musicVol;
+      // AUDIT3 · la BSO del campeonato queda FUERA de la ducha del rally:
+      // informe del dueño sobre AUDIT2 — «el sonido no se inicia, se
+      // congela y pasado un momento vuelve a sonar»: el silencio por punto
+      // (r254/AUDIT2) se leía como avería. El tema en bucle tras un gain
+      // no cuesta CPU alguna (el coste real del rally lo pagaba el
+      // DECODE, que ya corre bajo el telón); los mutes/ducks vigentes
+      // siguen mandando por sus propios caminos. El AMBIENTE sí se ducha
+      // (murmullo/aplausos fuera del intercambio, r254 intacto).
+      ducha(this._hallGain, v ? 0.0001 : volHall);
+      ducha(this._musicGain, v ? 0.0001 : volMenu);
+      if (!v) {
+        // melodías que DEBÍAN sonar y aún no nacieron (buffer en vuelo
+        // durante el rally): los start* levantan ahora, igual que antes
+        if (this.hallWanted && !this.hallPlaying) this.startHallMusic();
+        if (this.musicWanted && this.musicOn && !this.musicPlaying) this.startMusic();
+        if (this.arcWanted && !this.arcMute && !this.arcPlaying) this.startArcadeMusic();
         this._vaciarColaRally();
       }
     } catch { /* el audio NUNCA rompe el bucle del juego */ }

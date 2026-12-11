@@ -100,7 +100,14 @@ function hardenPaddle(model) {
   }
   model.traverse((o) => {
     if (o.isMesh) {
-      o.castShadow = true;
+      // AUDIT3 · SIN SOMBRA DE PALA (petición del dueño: «la raqueta está
+      // proyectando sombra… si suprimimos la sombra de la pala igual
+      // ganamos también fluidez. La pelota sí, dejarla»): un caster que se
+      // mueve CADA FRAME forzaba el volcado del mapa 1024² continuo
+      // (FLUID4 de dump-a-demanda, derrotado). La sombra visible de la
+      // bola vive en su blob de contacto (updateBlobShadow) y su caster
+      // se queda; la pala NO aporta al gameplay — fuera del depth pass.
+      o.castShadow = false;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if (!m) continue;
@@ -525,7 +532,7 @@ export function makePaddleVisual(model, mode) {
     );
     blade.rotation.x = Math.PI / 2;
     blade.position.y = mode === 'grip' ? 0.14 : 0;
-    blade.castShadow = true;
+    blade.castShadow = false;   // AUDIT3 · sin sombra de pala (como el GLB)
     g.add(blade);
     const handle = new THREE.Mesh(
       new THREE.BoxGeometry(0.03, 0.02, 0.1),
@@ -568,7 +575,8 @@ export function loadGunModel() {
         fixInvertedMeshes(model);
         model.traverse((o) => {
           if (!o.isMesh) return;
-          o.castShadow = true;
+          o.castShadow = false;   // AUDIT3 · la pistola acompaña a la mano
+                                  // CADA FRAME — mismo coste que la pala, fuera
           const mats = Array.isArray(o.material) ? o.material : [o.material];
           for (const m of mats) {
             if (!m) continue;

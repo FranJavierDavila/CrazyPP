@@ -7121,7 +7121,19 @@ if (typeof window !== 'undefined') {
   /* ---------------- arranque de la academia -------------------------- */
   function start(gme) {
     const gm = gme || g();
-    if (!gm || active) return;
+    if (!gm) return;
+    // AUDIT3 · AUTOCURA (el dueño: «el botón de tutorial no funciona» —
+    // sin MENSAJE ni reacción: el guardia silencioso de `active` pegado).
+    // Si una sesión media-muerta dejó active=true pero la academia ya no
+    // está en escena (sin tutV1 vivo / sin panel visible), el resto se
+    // desmonta y el arranque PROSIGUE limpio. Los guardias que callan
+    // ahora AVISAN en el mensaje del árbitro.
+    if (active) {
+      const viva = !!(G && G.tutV1 && grp && grp.visible);
+      if (viva) return;              // de verdad en marcha: no duplicar
+      try { stop({}); } catch (eAu) { active = false; }   // restos fuera
+      active = false;
+    }
     if (gm.net && gm.net.online) {
       gm.rules.message = T('tut_bad_online');
       try { gm.closeMenu(); } catch (e) { /* */ }

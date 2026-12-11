@@ -27519,7 +27519,7 @@ export class PingPongGame {
             }
           }
         }
-      } else if (!this.aiToss && _dbPrepara) {
+      } else if (!this.aiToss && (_dbPrepara || !this.doblesActivo)) {
         // la CPU camina a su posición de saque, sostiene la bola y la lanza:
         // nada de sacar desde donde la pilló el punto anterior
         holdLock = true;

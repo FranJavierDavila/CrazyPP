@@ -1,0 +1,6 @@
+version=3.11.27-SAQUE1
+fuente_commit=b55bdca46913c45962eef243f62ba51318f82e53 (bisect paso 3: SAQUE1 a secas (saque natural f251), sin DOBLES1 ni BLINDAJE1/FLUID ni fixes R258)
+game_sha256=fc20ddcf220710615d7335e78ed7edac7159375f805c24a294f0ca3a4a23356e
+parche=bisect del bloqueo: TND1 3.11.12 LIMPIO · MESAS1 3.11.26 LIMPIO · 3.11.29-R258 (SAQUE1+DOBLES1) CONGELA · R258 3.11.35 CONGELA · este tiro prueba el SAQUE NATURAL solo: si congela -> culpable SAQUE1 (transicion de saque: _srvNatTick/_srvNatReset/resetToss con gracia); si va limpio -> culpable DOBLES1 (net_engine 2v2) · siguiente tiro: el que quede
+fecha=2026-12-11T09:53:23
+url=https://franjavierdavila.github.io/CrazyPP/

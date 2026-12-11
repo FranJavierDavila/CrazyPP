@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.51-GA1, fase 260 · GA1 · telemetría profesional GameAnalytics (SDK v5.1.0 vendado + puente __PP_TELE sin límites de cuota + vigilante por la casa + economía GA + canal legado champ_rank); sello actualizado
-# por bump_version.py desde 3.11.50-INT6)
-360506bce855d22835df653a6815b25e620909825f03c88d81839c7c54805926
+# SHA256 del game.html que produjo esta división (3.11.52-GA2, fase 261 · GA2 · claves del dueño integradas y despliegue (telemetría GameAnalytics en producción); sello actualizado
+# por bump_version.py desde 3.11.51-GA1)
+bc97fce5da48d095e7d819a6d3b37e219767de0f1ceda72170adc78265140775

@@ -13,22 +13,20 @@ VIGILANTE de bloqueos (c12) suelta por la casa en vez de por sendBeacon.
 
 ---
 
-## 1 · ACTIVACIÓN (5 minutos, una vez)
+## 1 · ACTIVACIÓN (5 minutos, una vez) — ✅ HECHA en r127 (deploy 3.11.52-GA2)
 
 1. Crea la cuenta en **gameanalytics.com** (plan gratuito, sin límites de
-   eventos).
-2. En el panel: **Add Game → plataforma «Other / Web»** → nombre `CrazyPP`.
+   eventos). — ✅ cuenta y juego `CrazyPP` creados por el dueño.
+2. En el panel: **Add Game → plataforma «Other / Web»** → nombre `CrazyPP`. — ✅
 3. Copia las dos claves del juego (Settings → **Game Keys**):
-   `Game Key` (32 hex) y `Secret Key` (40 hex).
-4. Pégalas en `src/game/04_boot.html`:
-
-   ```js
-   window.PP_GA = { key: 'PEGAAQUI32HEX', secret: 'PEGAAQUI40HEX' };
-   ```
-
-5. Redespliega (o prueba en local sin rebuild: en consola del juego,
+   `Game Key` (32 hex) y `Secret Key` (40 hex). — ✅
+4. Pégalas en `src/game/04_boot.html`. — ✅ HECHO: el `window.PP_GA` del
+   juego lleva las claves del dueño desde r127 (build 3.11.52-GA2); el
+   sello de verificación en vivo es que `__PP_TELE.st.ga === 'on'`.
+5. Redespliega. — ✅ deploy_pages --push --release --backup (r127).
+   El override de QA sigue disponible sin rebuild: en consola del juego,
    `localStorage.setItem('pp_ga_key','…'); localStorage.setItem('pp_ga_secret','…')`
-   y recarga — override de QA).
+   y recarga.
 
 Sin claves (`PP_GA` vacío) el juego funciona EXACTAMENTE igual: la
 telemetría se queda en local (`__PP_TELE.st.ring`, últimos 40 eventos) y

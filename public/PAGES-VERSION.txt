@@ -1,1 +1,1 @@
-version=3.11.51-GA1
+version=3.11.52-GA2

@@ -21,10 +21,15 @@ window.PP_TELEMETRY_ENDPOINT =
  * redespliega. VACÍO = la telemetría se queda EN LOCAL (cola de
  * diagnóstico + consola), no sale a nadie. Override de QA sin rebuild:
  * localStorage pp_ga_key / pp_ga_secret.
+ * HECHO r127: las claves del dueño viven ABAJO (deploy 3.11.52-GA2) —
+ * la telemetría sale al dashboard de GA en producción.
  * OJO: PP_TELEMETRY_ENDPOINT NO es de telemetría analítica — de él derivan
  * el ranking social (c09c), ICE/TURN del multijugador (net_engine) y el
  * canal legado champ_rank: NO vaciar. */
-window.PP_GA = { key: '', secret: '' };
+window.PP_GA = {
+  key: 'cd182fcbce920a96feaa1e708dabbd17',
+  secret: '650f5282d5e18935a2fdadf3cdc3b78c65b2fc27'
+};
 
 /* MJ1c · FUENTE BASE (petición del dueño): arranca la carga de Outfit
  * SemiBold — el preload del head ya la baja; esto la confirma ante el

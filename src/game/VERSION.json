@@ -1,10 +1,10 @@
 {
-  "version": "3.11.51-GA1",
-  "fase": 260,
-  "faseNombre": "GA1 · telemetría profesional GameAnalytics (SDK v5.1.0 vendado + puente __PP_TELE sin límites de cuota + vigilante por la casa + economía GA + canal legado champ_rank)",
+  "version": "3.11.52-GA2",
+  "fase": 261,
+  "faseNombre": "GA2 · claves del dueño integradas y despliegue (telemetría GameAnalytics en producción)",
   "sdk": "1.6.0",
   "fecha": "2026-12-11",
-  "hub": "v31151-ga1",
+  "hub": "v31152-ga2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -12,7 +12,7 @@
     "estacion_orbital": 16,
     "halloween": 4
   },
-  "nota": "r126 · INT6 (el dueño manda vídeo: «se sigue bloqueando» y el vídeo NO muestra velo REC3 ni salto a 2D = el casco corría builds VIEJOS) · 1) PAGES-VERSION.txt YA SE GENERA en el build (la red de aviso r98 era código muerto: el fichero nunca existió — el dueño llevaba rondas sin ver jamás el aviso) · 2) AUTO-ACTUALIZACIÓN en 2D: versión nueva → SKIP_WAITING + recarga sola (una vez por versión, overlay ACTUALIZANDO; en XR el banner rojo de tocar) · 3) REC4: recarga con REINTENTOS (cada 2,5 s hasta 6, re-pidiendo session.end cada intento) + cartel DOM RECUPERANDO (el velo WebGL no puede pintar con el contexto muerto) · 4) REC5 watchdog: timers > rAF muerto — presenting sin frame pintado 3 s → cadena de recuperación completa aunque gl_lost/sessionend jamás lleguen",
-  "tamano": 3097710,
-  "golden": "360506bce855d22835df653a6815b25e620909825f03c88d81839c7c54805926"
+  "nota": "r127 · GA2 (despliegue de GA1 con las CLAVES DEL DUEÑO: el dueño creó el juego en gameanalytics.com y facilitó Game Key + Secret Key; quedan integradas en window.PP_GA de 04_boot) · código de juego IDÉNTICO a 3.11.51-GA1 (solo cambian las claves y los sellos) · telemetría analítica en producción: sesiones, progresión, errores, freezes (vigilante REC), VR, economía y champ_rank espejo → dashboard GA sin cuotas; el canal legado del worker se conserva SOLO para el ranking (lectura) · sonda EN VIVO: init + eventos 200 contra api.gameanalytics.com con las claves reales · el bisect del bloqueo en curso (R258 en vivo desde 08:24) no se ve forzado: en XR el aviso de versión nueva es banner de tocar",
+  "tamano": 3097918,
+  "golden": "bc97fce5da48d095e7d819a6d3b37e219767de0f1ceda72170adc78265140775"
 }

@@ -60321,10 +60321,15 @@ const CARGA = (() => {
         if (estado.dir) {
           plano.position.copy(estado.dir).multiplyScalar(1.9);
           plano.position.y += 0.05;
+          // Orientación ANALÍTICA: la cara +Z del plano apunta en −dir
+          // (de vuelta a la cabeza). lookAt() contra el grupo aún en el
+          // origen daba un cabeceo falso; con rumbo horizontal la rotación
+          // Y exacta es atan2(−dx, −dz) y no depende de la posición.
+          plano.rotation.set(0, Math.atan2(-estado.dir.x, -estado.dir.z), 0);
         } else {
           plano.position.set(0, 0.05, -1.9);
+          plano.rotation.set(0, 0, 0);
         }
-        try { plano.lookAt(grupo.position); } catch (eLook) { /* */ }
       }
       if (esfera) { esfera.visible = true; esfera.material.opacity = 1; }
       vrDibuja();

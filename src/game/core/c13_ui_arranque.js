@@ -2622,6 +2622,16 @@ loadPaddleModel().then((paddleModel) => {
      *  TICK · se llama cada frame desde el bucle del núcleo
      *  (siempre: actualiza cosmética global; entrena sólo si hay modo)
      *  ================================================================= */
+    /** AUDIT4 · el velo de precarga tapa la vista → la máquina de bolas NO
+     *  alimenta debajo (el dueño la vio lanzar con el negro puesto). El
+     *  temporizador se RETIENE y el feed arranca al levantarse el velo.
+     *  (A nivel de módulo: cero allocations por tick.) */
+    const veloCubreTrain = () => {
+      try {
+        return !!(typeof CARGA !== 'undefined' && CARGA.cubriendo &&
+          CARGA.cubriendo());
+      } catch (eVcT) { return false; }
+    };
     function modeFeed() {
       // alimentación específica por modo (máquina o soporte de saque)
       if (active === 't1a' || active === 't1b' || active === 't1c' || active === 't2a' || active === 't2b' || active === 't5a') {
@@ -2929,14 +2939,18 @@ loadPaddleModel().then((paddleModel) => {
           }
         } else if (!st.live) {
           // punto cerrado (el juez ya puntuó o falló) → nuevo soporte
-          st.wait -= dt;
-          if (st.wait <= 0) serveTee();
+          if (!veloCubreTrain()) {   // AUDIT4 · ídem: sin feeds bajo el velo
+            st.wait -= dt;
+            if (st.wait <= 0) serveTee();
+          }
         }
       }
       // 4) alimentación temporizada (t4a/t4b la lleva el soporte del paso 3)
       if (!st.live && !(active === 't4a' || active === 't4b')) {
-        st.wait -= dt;
-        if (st.wait <= 0) { modeFeed(); st.wait = isRallyM() ? BEAT_INT() : 2.2; }
+        if (!veloCubreTrain()) {
+          st.wait -= dt;
+          if (st.wait <= 0) { modeFeed(); st.wait = isRallyM() ? BEAT_INT() : 2.2; }
+        }
       } else if (isRallyM()) {
         // v3.0.2 · FIX «la bola desaparece»: el beat ya NO roba la bola en
         // vuelo. Sólo sustituye cuando la anterior está ASENTADA (muerta, ya
@@ -7223,20 +7237,37 @@ if (typeof window !== 'undefined') {
     chime(false);
     try { G.haptic(G.paddleHand, 0.5, 110); } catch (e) { /* */ }
     };
-    // r124 · cuerpo ejecutado tras el velo YA PINTADO (dos rAF anidados:
-    // pintar → siguiente frame → montar) y el revelo espera frames
-    // estables (con tope de seguridad: el velo jamás atrapa al dueño).
-    // try/finally: aunque el cuerpo TROKEE, el velo se retira SIEMPRE.
+    // r124 · cuerpo ejecutado tras el velo YA PINTADO y el revelo espera
+    // frames estables (con tope de seguridad: el velo jamás atrapa al dueño).
+    // AUDIT4 · CAUSA RAÍZ del «tutorial no funciona en el visor»: el doble
+    // window.requestAnimationFrame NO DISPARA mientras la sesión WebXR está
+    // presentando — el bucle vivo en XR es el de la sesión (lo certifica el
+    // watchdog REC5) y el cuerpo jamás llegaba: la academia no se montaba,
+    // active seguía false (la autocura AUDIT3 no tenía nada que curar) y el
+    // velo colgaba los 15 s del failsafe revelando un salón vacío. En el
+    // navegador 2D funcionaba — por eso las pruebas headless pasaban.
+    // setTimeout SOBREVIVE en XR → camino XR con doble salto (~2 frames);
+    // en 2D se conserva el doble rAF de r124 (pinta → frame → monta).
+    const __monta = () => {
+      try {
+        __trasVelo();
+      } finally {
+        try { CARGA.cierraAuto(550); } catch (eVeloCF) { /* */ }
+      }
+    };
+    let __xrTut = false;
     try {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        try {
-          __trasVelo();
-        } finally {
-          try { CARGA.cierraAuto(550); } catch (eVeloCF) { /* */ }
-        }
-      }));
+      __xrTut = !!(G && G.renderer && G.renderer.xr &&
+        G.renderer.xr.isPresenting);
+    } catch (eXrT) { __xrTut = false; }
+    try {
+      if (__xrTut) {
+        window.setTimeout(() => window.setTimeout(__monta, 16), 16);
+      } else {
+        requestAnimationFrame(() => requestAnimationFrame(__monta));
+      }
     } catch (eRAc) {
-      try { __trasVelo(); } finally { try { CARGA.cierraAuto(550); } catch (eVeloCG) { /* */ } }
+      try { window.setTimeout(__monta, 33); } catch (eRAc2) { __monta(); }
     }
   }
 

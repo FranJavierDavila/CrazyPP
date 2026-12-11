@@ -1,10 +1,10 @@
 {
-  "version": "3.11.56-AUDIT3",
-  "fase": 265,
-  "faseNombre": "AUDIT3 · sonido continuo · cámara lenta · sombra pala · tutorial (port byte-exacto a src/)",
+  "version": "3.11.57-AUDIT4",
+  "fase": 266,
+  "faseNombre": "AUDIT4 · tutorial XR · velo 360º con % · gating de saques · perf marcador",
   "sdk": "1.6.0",
   "fecha": "2026-12-11",
-  "hub": "v31156-audit3",
+  "hub": "v31157-audit4",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r127 · GA2 (despliegue de GA1 con las CLAVES DEL DUEÑO: el dueño creó el juego en gameanalytics.com y facilitó Game Key + Secret Key; quedan integradas en window.PP_GA de 04_boot) · código de juego IDÉNTICO a 3.11.51-GA1 (solo cambian las claves y los sellos) · telemetría analítica en producción: sesiones, progresión, errores, freezes (vigilante REC), VR, economía y champ_rank espejo → dashboard GA sin cuotas; el canal legado del worker se conserva SOLO para el ranking (lectura) · sonda EN VIVO: init + eventos 200 contra api.gameanalytics.com con las claves reales · el bisect del bloqueo en curso (R258 en vivo desde 08:24) no se ve forzado: en XR el aviso de versión nueva es banner de tocar",
-  "tamano": 3104058,
-  "golden": "537eaab671c7cc2dfd02f0f213f949475f7b0523c05e1071df14ecd5d5af4b57"
+  "tamano": 3113181,
+  "golden": "135a071991e1163ecef83b273497fe8d61934ca5175b784dd2aab50ffb49dae5"
 }

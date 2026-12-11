@@ -1800,15 +1800,21 @@ export class PingPongGame {
     const __trasPintado = () => requestAnimationFrame(() => {
       try {
         this._switchModeCuerpo(mode);
+        try { if (CARGA.avanza) CARGA.avanza(0.15); } catch (eAV0) { /* */ }
         // AUDIT1 · PRECARGA REAL BAJO EL VELO (lo que el dueño siempre
         // entendió que hacía la pantalla de carga y NO hacía: el velo era
         // solo cosmético — auditado en vivo, el arsenal caía a mitad de
         // partido). El bucle sigue detrás del negro y el cierre estable
         // RETIENE el velo mientras los decodes tiren (frames >120 ms
         // reinician la cuenta de estabilidad, MAX_ESPERA 6 s de techo).
+        // AUDIT4 · avanza() entre pasos: la barra marca % REAL de las
+        // etapas de precarga (el dueño: «barra de progreso en %»).
         try { this._megaPrewarm(); } catch (ePW0) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.4); } catch (eAV1) { /* */ }
         try { this._vozSelPrewarm(); } catch (ePW1) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.55); } catch (eAV2) { /* */ }
         try { this._arconoPrecalentar(); } catch (ePW2) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.7); } catch (eAV3) { /* */ }
         // AUDIT3 · drenaje COMPLETO del arsenal bajo el velo (una pieza
         // por frame EN PARTIDA = tirones del arranque) + precompilación de
         // shaders de toda la escena: la partida arranca caliente, sin
@@ -1817,12 +1823,29 @@ export class PingPongGame {
           const qPW = this._megaPrewarmQ;
           if (qPW) { while (qPW.length) { const pPW = qPW.shift(); try { pPW(); } catch (ePW3) { /* */ } } }
         } catch (ePW4) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.85); } catch (eAV4) { /* */ }
         try { if (this.renderer && this.renderer.compile) this.renderer.compile(this.scene, this.camera); } catch (ePW5) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.97); } catch (eAV5) { /* */ }
       } finally {
         try { CARGA.cierraAuto(500); } catch (eVeloC) { /* */ }
       }
     });
-    try { requestAnimationFrame(__trasPintado); }
+    // AUDIT4 · planificador XR-safe (mismo remedio que la academia): con la
+    // sesión WebXR presentando el window-rAF NO dispara — el velo colgaba
+    // los 15 s del failsafe y el modo nunca cambiaba (silencio total en el
+    // casco). setTimeout sobrevive en XR; en 2D se conserva el rAF de r124.
+    let __xrSM = false;
+    try {
+      __xrSM = !!(this.renderer && this.renderer.xr &&
+        this.renderer.xr.isPresenting);
+    } catch (eXrSM) { __xrSM = false; }
+    try {
+      if (__xrSM) {
+        window.setTimeout(() => window.setTimeout(__trasPintado, 16), 16);
+      } else {
+        requestAnimationFrame(__trasPintado);
+      }
+    }
     catch (eRAp) { setTimeout(() => this._switchModeCuerpo(mode), 50); }
   }
 
@@ -18095,6 +18118,10 @@ export class PingPongGame {
    */
   tossFromHand(i, assisted, velPico) {
     if (this._setGateActivo()) return;
+    // AUDIT4 · bajo el velo de precarga el gatillo NO lanza (la bola sigue
+    // armada en la mano; el saque se repite al levantarse el velo — igual
+    // que el gate del cartel NUEVO SET).
+    if (this._veloCubre()) return;
     const hand = this.controllerPaddles[i];
     const v = new THREE.Vector3().copy(velPico || hand.vel);
     // v3.0.9-HALL1 · subida mínima del saque asistido según dificultad
@@ -28196,7 +28223,8 @@ export class PingPongGame {
             this.demoServeWait += dt;
             const near = this.demoAI.pos.distanceTo(this.demoServeStance) < 0.09;
             // FASE 221 · GATE DEL SET: la demo espectadora también espera
-            if (!this._setGateActivo() && (near || this.demoServeWait > 3)) {
+            if (!this._setGateActivo() && !this._veloCubre() &&
+                (near || this.demoServeWait > 3)) {
               this.demoServeTimer -= dt;
             }
             if (this.demoServeTimer <= 0) {
@@ -28251,7 +28279,8 @@ export class PingPongGame {
         // espera al primer EMPEZAR/cierre del menú
         // FASE 221 · GATE DEL SET: el timer de saque de la CPU tampoco
         // decrece mientras el cartel NUEVO SET está en pantalla + 2 s
-        if (!this.menuOpen && !this._setGateActivo() &&
+        // AUDIT4 · ídem bajo el velo de precarga (la CPU no saca a ciegas)
+        if (!this.menuOpen && !this._setGateActivo() && !this._veloCubre() &&
             (near || this.aiServeWait > 3)) this.aiServeTimer -= dt;
         if (this.aiServeTimer <= 0) {
           this.aiToss = { timer: AI_TOSS_T };
@@ -29386,7 +29415,11 @@ export class PingPongGame {
     _sb.rMarco = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
       ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce';
     // r79 · v2: calidad de conexión visible (ping + degradación)
-    _sb.netPing = (this.net.online && this.net.v2 === 'ok') ? this.net.pingMs() : -1;
+    // AUDIT4 · ping redondeado a DECENAS: el jitter (27→33→29 ms) repintaba
+    // el canvas 2048×512 y subía ~4 MB a la GPU por fluctuación; con el
+    // redondeo el dedupe solo cede al cambiar el ping de decena.
+    _sb.netPing = (this.net.online && this.net.v2 === 'ok')
+      ? Math.round(this.net.pingMs() / 10) * 10 : -1;
     _sb.netDeg = this.net.online ? !!this.net.degraded() : false;
     this.scoreboardUpdate(_sb);
     this.syncDom();
@@ -29952,6 +29985,16 @@ export class PingPongGame {
    * fondo (0,3 m) a una altura natural y pala a su lado derecho (postura
    * lateral real). Cada saque varía la posición lateral.
    */
+  /** AUDIT4 · el velo de precarga tapa la vista → la partida NO arranca
+   *  debajo (el dueño: «no tiene sentido que bajo la pantalla ya arranquen
+   *  las partidas»). Los saques IA/demo RETIENEN su timer y el gatillo del
+   *  jugador espera; todo fluye al levantarse el velo (CARGA.cubriendo). */
+  _veloCubre() {
+    try {
+      return !!(typeof CARGA !== 'undefined' && CARGA.cubriendo &&
+        CARGA.cubriendo());
+    } catch (eVc) { return false; }
+  }
   setupAIServe() {
     const s = this.ai.sign;                    // -1 (fondo -Z)
     const x = (Math.random() * 2 - 1) * 0.2;

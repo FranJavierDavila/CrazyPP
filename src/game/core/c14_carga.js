@@ -35,6 +35,8 @@ const CARGA = (() => {
     tVisible: 0, cierre: null,          // { auto, minMs } al armar el cierre
     estables: 0, ultT: 0,
     fundido: 0,                         // 0..1 progreso del fundido de salida
+    dir: null,                          // AUDIT4 · rumbo capturado al pintar
+    cola: null,                         // AUDIT4 · difidos alCerrar(fn)
   };
 
   /* ---------- 2D · capa DOM ---------- */
@@ -111,8 +113,18 @@ const CARGA = (() => {
     } catch (eS) { /* */ }
   };
 
-  /* ---------- VR · plano en la escena ---------- */
-  let cv = null, tex = null, plano = null, grupo = null;
+  /* ---------- VR · esfera 360º + panel de progreso ---------- */
+  /* AUDIT4 · el dueño: «no debe estar anclada a nuestra cabeza sino que
+   * debe ser un espacio 360º envolvente negro con el icono en frente y la
+   * barra de progreso en %». Antes: un PLANO 3,2 m que copiaba posición Y
+   * ROTACIÓN de la cámara cada tick — giraba pegado a la cara y dejaba ver
+   * el escenario por los bordes (el FOV del casco ≈100° supera los ~74°
+   * que cubría el plano a 2,15 m). Ahora: ESFERA negra BackSide (cubre el
+   * FOV entero, cualquier giro) centrada en el jugador y que SOLO sigue la
+   * POSICIÓN (nunca la rotación — es una sala, no una máscara), y el panel
+   * de icono/barra/% se PLANTA en el rumbo que miraba el jugador al entrar
+   * el velo (fijo en el espacio, como una pared de la sala).             */
+  let cv = null, tex = null, plano = null, esfera = null, grupo = null;
   let refs = null;                      // { renderer, scene, camera }
   let ang = 0;
 
@@ -123,22 +135,35 @@ const CARGA = (() => {
     cv.width = 512; cv.height = 512;
     tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    // AUDIT4 · la sala 360º: negra, sin depth (pinta sobre TODO, última
+    // menos el panel), se funde junto al panel al revelar.
+    esfera = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6, 24, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0x000000, side: THREE.BackSide,
+        transparent: true, opacity: 1,
+        depthTest: false, depthWrite: false, fog: false,
+      }),
+    );
+    esfera.renderOrder = 9998;
+    esfera.frustumCulled = false;
+    esfera.visible = false;
     const mat = new THREE.MeshBasicMaterial({
       map: tex, transparent: true, depthTest: false, depthWrite: false,
+      fog: false,
     });
     plano = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), mat);
     plano.renderOrder = 9999;
     plano.frustumCulled = false;
-    // AUDIT1 · el dueño: «el icono está pegado a la cara, debería estar
-    // metro y medio o dos más alejado de la cabeza» — era 0,55 m (a un
-    // palmo del visor); 2,15 m = 0,55 + 1,60 de más, zona cómoda del HUD.
-    plano.position.z = -2.15;
+    // AUDIT1 · el dueño: «el icono está pegado a la cara…» — la distancia
+    // ahora la fija pinta() (1,9 m en el RUMBO capturado), no un eje fijo.
     plano.visible = false;
     grupo = new THREE.Group();
+    grupo.add(esfera);
     grupo.add(plano);
     grupo.visible = false;
     scene.add(grupo);
-    void camera; void renderer;   // la cámara se sigue CADA tick (XR vive)
+    void camera; void renderer;   // la posición se sigue CADA tick (XR vive)
   };
 
   const vrDibuja = () => {
@@ -180,6 +205,14 @@ const CARGA = (() => {
     g.font = '600 30px Outfit, system-ui, sans-serif';
     g.textAlign = 'center';
     g.fillText(estado.texto || 'Cargando…', cx, by + 56);
+    // AUDIT4 · % REAL junto a la barra (el dueño: «barra de progreso en %»).
+    // Solo con progreso REAL (avanza): sin datos, el pulso respira SIN
+    // cifra — inventar un porcentaje es el bug que se denunció.
+    if (estado.frac > 0) {
+      g.fillStyle = '#e8b64c';
+      g.font = '800 42px Outfit, system-ui, sans-serif';
+      g.fillText(Math.round(estado.frac * 100) + '%', cx, by + 104);
+    }
     if (tex) tex.needsUpdate = true;
   };
 
@@ -187,13 +220,13 @@ const CARGA = (() => {
     if (!grupo || !refs) return;
     const { renderer } = refs;
     try {
+      // AUDIT4 · SOLO la POSICIÓN: la esfera envuelve al jugador donde esté
+      // pero NO copia la rotación — girar la cabeza no arrastra el velo ni
+      // el panel (antes quedaba pegado a la cara).
       if (renderer.xr && renderer.xr.isPresenting) {
-        const xc = renderer.xr.getCamera();
-        xc.getWorldPosition(grupo.position);
-        xc.getWorldQuaternion(grupo.quaternion);
+        renderer.xr.getCamera().getWorldPosition(grupo.position);
       } else if (refs.camera) {
         refs.camera.getWorldPosition(grupo.position);
-        refs.camera.getWorldQuaternion(grupo.quaternion);
       }
     } catch (eCam) { /* sin sesión aún: se queda donde está */ }
   };
@@ -216,8 +249,37 @@ const CARGA = (() => {
     vrCrea();
     if (grupo) {
       grupo.visible = true;
-      plano.visible = true;
-      plano.material.opacity = 1;
+      // AUDIT4 · rumbo del jugador al entrar el velo: el panel se PLANTA
+      // ahí (1,9 m, altura de ojos) y queda FIJO en la sala 360º.
+      estado.dir = null;
+      try {
+        if (refs) {
+          const c3 = (refs.renderer && refs.renderer.xr &&
+                      refs.renderer.xr.isPresenting)
+            ? refs.renderer.xr.getCamera() : refs.camera;
+          if (c3 && typeof THREE !== 'undefined') {
+            const q3 = new THREE.Quaternion();
+            const v3 = new THREE.Vector3(0, 0, -1);
+            c3.getWorldQuaternion(q3);
+            v3.applyQuaternion(q3);
+            v3.y = 0;
+            if (v3.lengthSq() < 1e-6) v3.set(0, 0, -1);
+            estado.dir = v3.normalize();
+          }
+        }
+      } catch (eDir) { estado.dir = null; }
+      if (plano) {
+        plano.visible = true;
+        plano.material.opacity = 1;
+        if (estado.dir) {
+          plano.position.copy(estado.dir).multiplyScalar(1.9);
+          plano.position.y += 0.05;
+        } else {
+          plano.position.set(0, 0.05, -1.9);
+        }
+        try { plano.lookAt(grupo.position); } catch (eLook) { /* */ }
+      }
+      if (esfera) { esfera.visible = true; esfera.material.opacity = 1; }
       vrDibuja();
     }
   };
@@ -241,6 +303,24 @@ const CARGA = (() => {
     cierra() {
       if (!estado.visible) return;
       estado.cierre = { auto: false, minMs: 0 };
+    },
+    /** AUDIT4 · GATING DEL VELO: true mientras el negro tapa la vista (el
+     *  fundido de salida aún no empezó). El núcleo lo consulta para que la
+     *  partida NO arranque debajo: saques IA/demo, máquina de entrenamiento
+     *  y lanzamientos del jugador esperan al revelado (el dueño: «no tiene
+     *  sentido que bajo la pantalla de precarga ya arranquen las partidas»). */
+    cubriendo() {
+      return !!(estado.visible && estado.fundido === 0);
+    },
+    /** AUDIT4 · difiere fn al revelado. Con el velo fuera, ejecuta YA. */
+    alCerrar(fn) {
+      if (typeof fn !== 'function') return;
+      if (!estado.visible || estado.fundido > 0) {
+        try { fn(); } catch (eQ0) { /* */ }
+        return;
+      }
+      estado.cola = estado.cola || [];
+      estado.cola.push(fn);
     },
     /** vela(texto, fn): muestra → 2 frames → fn(avanza) → cierre estable. */
     async vela(texto, fn) {
@@ -291,12 +371,21 @@ const CARGA = (() => {
         const op = 1 - estado.fundido;
         if (dom) dom.style.opacity = String(op);
         if (plano) plano.material.opacity = op;
+        if (esfera) esfera.material.opacity = op;
         if (estado.fundido >= 1) {
           estado.visible = false;
           estado.cierre = null;
           estado.fundido = 0;
           if (dom) { dom.style.visibility = 'hidden'; }
-          if (grupo) { grupo.visible = false; plano.visible = false; }
+          if (grupo) { grupo.visible = false; plano.visible = false;
+                       esfera.visible = false; }
+          // AUDIT4 · drenaje de los difidos alCerrar: los saques y feeds
+          // postergados arrancan JUSTO al levantarse el velo.
+          const cola = estado.cola;
+          estado.cola = null;
+          if (cola) for (const fQ of cola) {
+            try { fQ(); } catch (eCola) { /* */ }
+          }
         }
       } else if (grupo && grupo.visible) {
         vrSigueCamara();

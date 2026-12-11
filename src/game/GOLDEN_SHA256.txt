@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.56-AUDIT3, fase 265 · AUDIT3 · sonido continuo · cámara lenta · sombra pala · tutorial (port byte-exacto a src/); sello actualizado
-# por bump_version.py desde 3.11.52-GA2)
-537eaab671c7cc2dfd02f0f213f949475f7b0523c05e1071df14ecd5d5af4b57
+# SHA256 del game.html que produjo esta división (3.11.57-AUDIT4, fase 266 · AUDIT4 · tutorial XR · velo 360º con % · gating de saques · perf marcador; sello actualizado
+# por bump_version.py desde 3.11.56-AUDIT3)
+135a071991e1163ecef83b273497fe8d61934ca5175b784dd2aab50ffb49dae5

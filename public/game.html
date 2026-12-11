@@ -403,7 +403,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.56-AUDIT3</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.57-AUDIT4</span>
     </div>
   </main>
 
@@ -4786,7 +4786,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.56-AUDIT3';
+  const VERSION = '3.11.57-AUDIT4';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -20534,15 +20534,21 @@ class PingPongGame {
     const __trasPintado = () => requestAnimationFrame(() => {
       try {
         this._switchModeCuerpo(mode);
+        try { if (CARGA.avanza) CARGA.avanza(0.15); } catch (eAV0) { /* */ }
         // AUDIT1 · PRECARGA REAL BAJO EL VELO (lo que el dueño siempre
         // entendió que hacía la pantalla de carga y NO hacía: el velo era
         // solo cosmético — auditado en vivo, el arsenal caía a mitad de
         // partido). El bucle sigue detrás del negro y el cierre estable
         // RETIENE el velo mientras los decodes tiren (frames >120 ms
         // reinician la cuenta de estabilidad, MAX_ESPERA 6 s de techo).
+        // AUDIT4 · avanza() entre pasos: la barra marca % REAL de las
+        // etapas de precarga (el dueño: «barra de progreso en %»).
         try { this._megaPrewarm(); } catch (ePW0) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.4); } catch (eAV1) { /* */ }
         try { this._vozSelPrewarm(); } catch (ePW1) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.55); } catch (eAV2) { /* */ }
         try { this._arconoPrecalentar(); } catch (ePW2) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.7); } catch (eAV3) { /* */ }
         // AUDIT3 · drenaje COMPLETO del arsenal bajo el velo (una pieza
         // por frame EN PARTIDA = tirones del arranque) + precompilación de
         // shaders de toda la escena: la partida arranca caliente, sin
@@ -20551,12 +20557,29 @@ class PingPongGame {
           const qPW = this._megaPrewarmQ;
           if (qPW) { while (qPW.length) { const pPW = qPW.shift(); try { pPW(); } catch (ePW3) { /* */ } } }
         } catch (ePW4) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.85); } catch (eAV4) { /* */ }
         try { if (this.renderer && this.renderer.compile) this.renderer.compile(this.scene, this.camera); } catch (ePW5) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.97); } catch (eAV5) { /* */ }
       } finally {
         try { CARGA.cierraAuto(500); } catch (eVeloC) { /* */ }
       }
     });
-    try { requestAnimationFrame(__trasPintado); }
+    // AUDIT4 · planificador XR-safe (mismo remedio que la academia): con la
+    // sesión WebXR presentando el window-rAF NO dispara — el velo colgaba
+    // los 15 s del failsafe y el modo nunca cambiaba (silencio total en el
+    // casco). setTimeout sobrevive en XR; en 2D se conserva el rAF de r124.
+    let __xrSM = false;
+    try {
+      __xrSM = !!(this.renderer && this.renderer.xr &&
+        this.renderer.xr.isPresenting);
+    } catch (eXrSM) { __xrSM = false; }
+    try {
+      if (__xrSM) {
+        window.setTimeout(() => window.setTimeout(__trasPintado, 16), 16);
+      } else {
+        requestAnimationFrame(__trasPintado);
+      }
+    }
     catch (eRAp) { setTimeout(() => this._switchModeCuerpo(mode), 50); }
   }
 
@@ -36829,6 +36852,10 @@ class PingPongGame {
    */
   tossFromHand(i, assisted, velPico) {
     if (this._setGateActivo()) return;
+    // AUDIT4 · bajo el velo de precarga el gatillo NO lanza (la bola sigue
+    // armada en la mano; el saque se repite al levantarse el velo — igual
+    // que el gate del cartel NUEVO SET).
+    if (this._veloCubre()) return;
     const hand = this.controllerPaddles[i];
     const v = new THREE.Vector3().copy(velPico || hand.vel);
     // v3.0.9-HALL1 · subida mínima del saque asistido según dificultad
@@ -46930,7 +46957,8 @@ class PingPongGame {
             this.demoServeWait += dt;
             const near = this.demoAI.pos.distanceTo(this.demoServeStance) < 0.09;
             // FASE 221 · GATE DEL SET: la demo espectadora también espera
-            if (!this._setGateActivo() && (near || this.demoServeWait > 3)) {
+            if (!this._setGateActivo() && !this._veloCubre() &&
+                (near || this.demoServeWait > 3)) {
               this.demoServeTimer -= dt;
             }
             if (this.demoServeTimer <= 0) {
@@ -46985,7 +47013,8 @@ class PingPongGame {
         // espera al primer EMPEZAR/cierre del menú
         // FASE 221 · GATE DEL SET: el timer de saque de la CPU tampoco
         // decrece mientras el cartel NUEVO SET está en pantalla + 2 s
-        if (!this.menuOpen && !this._setGateActivo() &&
+        // AUDIT4 · ídem bajo el velo de precarga (la CPU no saca a ciegas)
+        if (!this.menuOpen && !this._setGateActivo() && !this._veloCubre() &&
             (near || this.aiServeWait > 3)) this.aiServeTimer -= dt;
         if (this.aiServeTimer <= 0) {
           this.aiToss = { timer: AI_TOSS_T };
@@ -48120,7 +48149,11 @@ class PingPongGame {
     _sb.rMarco = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
       ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce';
     // r79 · v2: calidad de conexión visible (ping + degradación)
-    _sb.netPing = (this.net.online && this.net.v2 === 'ok') ? this.net.pingMs() : -1;
+    // AUDIT4 · ping redondeado a DECENAS: el jitter (27→33→29 ms) repintaba
+    // el canvas 2048×512 y subía ~4 MB a la GPU por fluctuación; con el
+    // redondeo el dedupe solo cede al cambiar el ping de decena.
+    _sb.netPing = (this.net.online && this.net.v2 === 'ok')
+      ? Math.round(this.net.pingMs() / 10) * 10 : -1;
     _sb.netDeg = this.net.online ? !!this.net.degraded() : false;
     this.scoreboardUpdate(_sb);
     this.syncDom();
@@ -48686,6 +48719,16 @@ class PingPongGame {
    * fondo (0,3 m) a una altura natural y pala a su lado derecho (postura
    * lateral real). Cada saque varía la posición lateral.
    */
+  /** AUDIT4 · el velo de precarga tapa la vista → la partida NO arranca
+   *  debajo (el dueño: «no tiene sentido que bajo la pantalla ya arranquen
+   *  las partidas»). Los saques IA/demo RETIENEN su timer y el gatillo del
+   *  jugador espera; todo fluye al levantarse el velo (CARGA.cubriendo). */
+  _veloCubre() {
+    try {
+      return !!(typeof CARGA !== 'undefined' && CARGA.cubriendo &&
+        CARGA.cubriendo());
+    } catch (eVc) { return false; }
+  }
   setupAIServe() {
     const s = this.ai.sign;                    // -1 (fondo -Z)
     const x = (Math.random() * 2 - 1) * 0.2;
@@ -55137,6 +55180,16 @@ loadPaddleModel().then((paddleModel) => {
      *  TICK · se llama cada frame desde el bucle del núcleo
      *  (siempre: actualiza cosmética global; entrena sólo si hay modo)
      *  ================================================================= */
+    /** AUDIT4 · el velo de precarga tapa la vista → la máquina de bolas NO
+     *  alimenta debajo (el dueño la vio lanzar con el negro puesto). El
+     *  temporizador se RETIENE y el feed arranca al levantarse el velo.
+     *  (A nivel de módulo: cero allocations por tick.) */
+    const veloCubreTrain = () => {
+      try {
+        return !!(typeof CARGA !== 'undefined' && CARGA.cubriendo &&
+          CARGA.cubriendo());
+      } catch (eVcT) { return false; }
+    };
     function modeFeed() {
       // alimentación específica por modo (máquina o soporte de saque)
       if (active === 't1a' || active === 't1b' || active === 't1c' || active === 't2a' || active === 't2b' || active === 't5a') {
@@ -55444,14 +55497,18 @@ loadPaddleModel().then((paddleModel) => {
           }
         } else if (!st.live) {
           // punto cerrado (el juez ya puntuó o falló) → nuevo soporte
-          st.wait -= dt;
-          if (st.wait <= 0) serveTee();
+          if (!veloCubreTrain()) {   // AUDIT4 · ídem: sin feeds bajo el velo
+            st.wait -= dt;
+            if (st.wait <= 0) serveTee();
+          }
         }
       }
       // 4) alimentación temporizada (t4a/t4b la lleva el soporte del paso 3)
       if (!st.live && !(active === 't4a' || active === 't4b')) {
-        st.wait -= dt;
-        if (st.wait <= 0) { modeFeed(); st.wait = isRallyM() ? BEAT_INT() : 2.2; }
+        if (!veloCubreTrain()) {
+          st.wait -= dt;
+          if (st.wait <= 0) { modeFeed(); st.wait = isRallyM() ? BEAT_INT() : 2.2; }
+        }
       } else if (isRallyM()) {
         // v3.0.2 · FIX «la bola desaparece»: el beat ya NO roba la bola en
         // vuelo. Sólo sustituye cuando la anterior está ASENTADA (muerta, ya
@@ -59738,20 +59795,37 @@ if (typeof window !== 'undefined') {
     chime(false);
     try { G.haptic(G.paddleHand, 0.5, 110); } catch (e) { /* */ }
     };
-    // r124 · cuerpo ejecutado tras el velo YA PINTADO (dos rAF anidados:
-    // pintar → siguiente frame → montar) y el revelo espera frames
-    // estables (con tope de seguridad: el velo jamás atrapa al dueño).
-    // try/finally: aunque el cuerpo TROKEE, el velo se retira SIEMPRE.
+    // r124 · cuerpo ejecutado tras el velo YA PINTADO y el revelo espera
+    // frames estables (con tope de seguridad: el velo jamás atrapa al dueño).
+    // AUDIT4 · CAUSA RAÍZ del «tutorial no funciona en el visor»: el doble
+    // window.requestAnimationFrame NO DISPARA mientras la sesión WebXR está
+    // presentando — el bucle vivo en XR es el de la sesión (lo certifica el
+    // watchdog REC5) y el cuerpo jamás llegaba: la academia no se montaba,
+    // active seguía false (la autocura AUDIT3 no tenía nada que curar) y el
+    // velo colgaba los 15 s del failsafe revelando un salón vacío. En el
+    // navegador 2D funcionaba — por eso las pruebas headless pasaban.
+    // setTimeout SOBREVIVE en XR → camino XR con doble salto (~2 frames);
+    // en 2D se conserva el doble rAF de r124 (pinta → frame → monta).
+    const __monta = () => {
+      try {
+        __trasVelo();
+      } finally {
+        try { CARGA.cierraAuto(550); } catch (eVeloCF) { /* */ }
+      }
+    };
+    let __xrTut = false;
     try {
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        try {
-          __trasVelo();
-        } finally {
-          try { CARGA.cierraAuto(550); } catch (eVeloCF) { /* */ }
-        }
-      }));
+      __xrTut = !!(G && G.renderer && G.renderer.xr &&
+        G.renderer.xr.isPresenting);
+    } catch (eXrT) { __xrTut = false; }
+    try {
+      if (__xrTut) {
+        window.setTimeout(() => window.setTimeout(__monta, 16), 16);
+      } else {
+        requestAnimationFrame(() => requestAnimationFrame(__monta));
+      }
     } catch (eRAc) {
-      try { __trasVelo(); } finally { try { CARGA.cierraAuto(550); } catch (eVeloCG) { /* */ } }
+      try { window.setTimeout(__monta, 33); } catch (eRAc2) { __monta(); }
     }
   }
 
@@ -60008,6 +60082,8 @@ const CARGA = (() => {
     tVisible: 0, cierre: null,          // { auto, minMs } al armar el cierre
     estables: 0, ultT: 0,
     fundido: 0,                         // 0..1 progreso del fundido de salida
+    dir: null,                          // AUDIT4 · rumbo capturado al pintar
+    cola: null,                         // AUDIT4 · difidos alCerrar(fn)
   };
 
   /* ---------- 2D · capa DOM ---------- */
@@ -60084,8 +60160,18 @@ const CARGA = (() => {
     } catch (eS) { /* */ }
   };
 
-  /* ---------- VR · plano en la escena ---------- */
-  let cv = null, tex = null, plano = null, grupo = null;
+  /* ---------- VR · esfera 360º + panel de progreso ---------- */
+  /* AUDIT4 · el dueño: «no debe estar anclada a nuestra cabeza sino que
+   * debe ser un espacio 360º envolvente negro con el icono en frente y la
+   * barra de progreso en %». Antes: un PLANO 3,2 m que copiaba posición Y
+   * ROTACIÓN de la cámara cada tick — giraba pegado a la cara y dejaba ver
+   * el escenario por los bordes (el FOV del casco ≈100° supera los ~74°
+   * que cubría el plano a 2,15 m). Ahora: ESFERA negra BackSide (cubre el
+   * FOV entero, cualquier giro) centrada en el jugador y que SOLO sigue la
+   * POSICIÓN (nunca la rotación — es una sala, no una máscara), y el panel
+   * de icono/barra/% se PLANTA en el rumbo que miraba el jugador al entrar
+   * el velo (fijo en el espacio, como una pared de la sala).             */
+  let cv = null, tex = null, plano = null, esfera = null, grupo = null;
   let refs = null;                      // { renderer, scene, camera }
   let ang = 0;
 
@@ -60096,22 +60182,35 @@ const CARGA = (() => {
     cv.width = 512; cv.height = 512;
     tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
+    // AUDIT4 · la sala 360º: negra, sin depth (pinta sobre TODO, última
+    // menos el panel), se funde junto al panel al revelar.
+    esfera = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6, 24, 16),
+      new THREE.MeshBasicMaterial({
+        color: 0x000000, side: THREE.BackSide,
+        transparent: true, opacity: 1,
+        depthTest: false, depthWrite: false, fog: false,
+      }),
+    );
+    esfera.renderOrder = 9998;
+    esfera.frustumCulled = false;
+    esfera.visible = false;
     const mat = new THREE.MeshBasicMaterial({
       map: tex, transparent: true, depthTest: false, depthWrite: false,
+      fog: false,
     });
     plano = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), mat);
     plano.renderOrder = 9999;
     plano.frustumCulled = false;
-    // AUDIT1 · el dueño: «el icono está pegado a la cara, debería estar
-    // metro y medio o dos más alejado de la cabeza» — era 0,55 m (a un
-    // palmo del visor); 2,15 m = 0,55 + 1,60 de más, zona cómoda del HUD.
-    plano.position.z = -2.15;
+    // AUDIT1 · el dueño: «el icono está pegado a la cara…» — la distancia
+    // ahora la fija pinta() (1,9 m en el RUMBO capturado), no un eje fijo.
     plano.visible = false;
     grupo = new THREE.Group();
+    grupo.add(esfera);
     grupo.add(plano);
     grupo.visible = false;
     scene.add(grupo);
-    void camera; void renderer;   // la cámara se sigue CADA tick (XR vive)
+    void camera; void renderer;   // la posición se sigue CADA tick (XR vive)
   };
 
   const vrDibuja = () => {
@@ -60153,6 +60252,14 @@ const CARGA = (() => {
     g.font = '600 30px Outfit, system-ui, sans-serif';
     g.textAlign = 'center';
     g.fillText(estado.texto || 'Cargando…', cx, by + 56);
+    // AUDIT4 · % REAL junto a la barra (el dueño: «barra de progreso en %»).
+    // Solo con progreso REAL (avanza): sin datos, el pulso respira SIN
+    // cifra — inventar un porcentaje es el bug que se denunció.
+    if (estado.frac > 0) {
+      g.fillStyle = '#e8b64c';
+      g.font = '800 42px Outfit, system-ui, sans-serif';
+      g.fillText(Math.round(estado.frac * 100) + '%', cx, by + 104);
+    }
     if (tex) tex.needsUpdate = true;
   };
 
@@ -60160,13 +60267,13 @@ const CARGA = (() => {
     if (!grupo || !refs) return;
     const { renderer } = refs;
     try {
+      // AUDIT4 · SOLO la POSICIÓN: la esfera envuelve al jugador donde esté
+      // pero NO copia la rotación — girar la cabeza no arrastra el velo ni
+      // el panel (antes quedaba pegado a la cara).
       if (renderer.xr && renderer.xr.isPresenting) {
-        const xc = renderer.xr.getCamera();
-        xc.getWorldPosition(grupo.position);
-        xc.getWorldQuaternion(grupo.quaternion);
+        renderer.xr.getCamera().getWorldPosition(grupo.position);
       } else if (refs.camera) {
         refs.camera.getWorldPosition(grupo.position);
-        refs.camera.getWorldQuaternion(grupo.quaternion);
       }
     } catch (eCam) { /* sin sesión aún: se queda donde está */ }
   };
@@ -60189,8 +60296,37 @@ const CARGA = (() => {
     vrCrea();
     if (grupo) {
       grupo.visible = true;
-      plano.visible = true;
-      plano.material.opacity = 1;
+      // AUDIT4 · rumbo del jugador al entrar el velo: el panel se PLANTA
+      // ahí (1,9 m, altura de ojos) y queda FIJO en la sala 360º.
+      estado.dir = null;
+      try {
+        if (refs) {
+          const c3 = (refs.renderer && refs.renderer.xr &&
+                      refs.renderer.xr.isPresenting)
+            ? refs.renderer.xr.getCamera() : refs.camera;
+          if (c3 && typeof THREE !== 'undefined') {
+            const q3 = new THREE.Quaternion();
+            const v3 = new THREE.Vector3(0, 0, -1);
+            c3.getWorldQuaternion(q3);
+            v3.applyQuaternion(q3);
+            v3.y = 0;
+            if (v3.lengthSq() < 1e-6) v3.set(0, 0, -1);
+            estado.dir = v3.normalize();
+          }
+        }
+      } catch (eDir) { estado.dir = null; }
+      if (plano) {
+        plano.visible = true;
+        plano.material.opacity = 1;
+        if (estado.dir) {
+          plano.position.copy(estado.dir).multiplyScalar(1.9);
+          plano.position.y += 0.05;
+        } else {
+          plano.position.set(0, 0.05, -1.9);
+        }
+        try { plano.lookAt(grupo.position); } catch (eLook) { /* */ }
+      }
+      if (esfera) { esfera.visible = true; esfera.material.opacity = 1; }
       vrDibuja();
     }
   };
@@ -60214,6 +60350,24 @@ const CARGA = (() => {
     cierra() {
       if (!estado.visible) return;
       estado.cierre = { auto: false, minMs: 0 };
+    },
+    /** AUDIT4 · GATING DEL VELO: true mientras el negro tapa la vista (el
+     *  fundido de salida aún no empezó). El núcleo lo consulta para que la
+     *  partida NO arranque debajo: saques IA/demo, máquina de entrenamiento
+     *  y lanzamientos del jugador esperan al revelado (el dueño: «no tiene
+     *  sentido que bajo la pantalla de precarga ya arranquen las partidas»). */
+    cubriendo() {
+      return !!(estado.visible && estado.fundido === 0);
+    },
+    /** AUDIT4 · difiere fn al revelado. Con el velo fuera, ejecuta YA. */
+    alCerrar(fn) {
+      if (typeof fn !== 'function') return;
+      if (!estado.visible || estado.fundido > 0) {
+        try { fn(); } catch (eQ0) { /* */ }
+        return;
+      }
+      estado.cola = estado.cola || [];
+      estado.cola.push(fn);
     },
     /** vela(texto, fn): muestra → 2 frames → fn(avanza) → cierre estable. */
     async vela(texto, fn) {
@@ -60264,12 +60418,21 @@ const CARGA = (() => {
         const op = 1 - estado.fundido;
         if (dom) dom.style.opacity = String(op);
         if (plano) plano.material.opacity = op;
+        if (esfera) esfera.material.opacity = op;
         if (estado.fundido >= 1) {
           estado.visible = false;
           estado.cierre = null;
           estado.fundido = 0;
           if (dom) { dom.style.visibility = 'hidden'; }
-          if (grupo) { grupo.visible = false; plano.visible = false; }
+          if (grupo) { grupo.visible = false; plano.visible = false;
+                       esfera.visible = false; }
+          // AUDIT4 · drenaje de los difidos alCerrar: los saques y feeds
+          // postergados arrancan JUSTO al levantarse el velo.
+          const cola = estado.cola;
+          estado.cola = null;
+          if (cola) for (const fQ of cola) {
+            try { fQ(); } catch (eCola) { /* */ }
+          }
         }
       } else if (grupo && grupo.visible) {
         vrSigueCamara();

@@ -1,3 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.11.57-AUDIT4, fase 266 · AUDIT4 · tutorial XR · velo 360º con % · gating de saques · perf marcador; sello actualizado
-# por bump_version.py desde 3.11.56-AUDIT3)
-135a071991e1163ecef83b273497fe8d61934ca5175b784dd2aab50ffb49dae5
+# SHA256 del game.html que produjo esta división (3.11.57-AUDIT4, fase 266 · AUDIT4 · tutorial XR · velo 360º con % · gating de saques · perf marcador; golden refrescado tras rebuild con build_game.py --escribir
+9ad666fccedfb8208224d821398428f780f533ba7aca3e26c042d4e54afd0f87

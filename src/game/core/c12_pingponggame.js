@@ -314,7 +314,14 @@ export class PingPongGame {
         // se re-ancla en CADA startMatch: un solo punto cubre menú, revancha
         // por gatillo, reinicio automático del 'over' y arranque de sesión.
         try {
-          this.rules.oppName = this.carreraMatch
+          // AUDIT6 · NOMBRES · con un CAMPEONATO activo el nombre del
+          // marcador es el SUYO (el oppLabel del manifest → «CLOWN»): el
+          // estado de la escalera NO se re-ancla — una escalera abandonada
+          // sin _carreraResultado filtraba su rival (CARLA CUCHILLA) al
+          // marcador del campeonato. Cubre además los startMatch internos
+          // de los módulos (locura ronda 2589) que no pasan por launch().
+          this.rules.oppName = (this.champs && this.champs.active) ? null
+            : this.carreraMatch
             ? ((__ppLang === 'en')
               ? (((CARRERA_DIVISIONES[this.carreraMatch.div] || {}).rivales || [])
                 .find((r) => r.id === this.carreraMatch.rId) || {}).en || this.carreraMatch.nombre

@@ -1,10 +1,10 @@
 {
-  "version": "3.11.58-AUDIT5",
-  "fase": 267,
-  "faseNombre": "AUDIT5 · sombra de la bola en máxima fluidez por defecto (512² + fuera del mapa)",
+  "version": "3.11.59-AUDIT6",
+  "fase": 268,
+  "faseNombre": "AUDIT6 · estanqueidad de nombres: escalera abandonada no filtra su rival al marcador del campeonato",
   "sdk": "1.6.0",
   "fecha": "2026-12-11",
-  "hub": "v31158-audit5",
+  "hub": "v31159-audit6",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "r127 · GA2 (despliegue de GA1 con las CLAVES DEL DUEÑO: el dueño creó el juego en gameanalytics.com y facilitó Game Key + Secret Key; quedan integradas en window.PP_GA de 04_boot) · código de juego IDÉNTICO a 3.11.51-GA1 (solo cambian las claves y los sellos) · telemetría analítica en producción: sesiones, progresión, errores, freezes (vigilante REC), VR, economía y champ_rank espejo → dashboard GA sin cuotas; el canal legado del worker se conserva SOLO para el ranking (lectura) · sonda EN VIVO: init + eventos 200 contra api.gameanalytics.com con las claves reales · el bisect del bloqueo en curso (R258 en vivo desde 08:24) no se ve forzado: en XR el aviso de versión nueva es banner de tocar",
-  "tamano": 3115477,
-  "golden": "e7f0e8518f41be1c62736b870e37005e3c4b2c7c11d6a324216749474cb6fe9b"
+  "tamano": 3116668,
+  "golden": "95e7d6e0be1f0b28ecdb0c2f6dd91cc2765893e0f58b32ddddf7fba9015a55ec"
 }

@@ -352,6 +352,17 @@ export class ChampLoader {
     if (!/^[a-z0-9_-]+$/i.test(id)) return;
     if (g.net.online) { g.rules.message = T('msg_guest_mode'); return; }
     g.exitHall();             // v3.1.0-SRV2: un campeonato se juea en la cancha
+    // AUDIT6 · NOMBRES · ESTANQUEIDAD de la escalera: el campeonato nace
+    // LIMPIO del estado de la escalera/matchmaking/desafío. Si una escalera
+    // quedó SIN cerrar (abandono a mitad de partido: _carreraResultado sólo
+    // corre con ganador), su carreraMatch sobrevivía y el re-ancla de
+    // oppName en CADA startMatch (M5b) ponía SU rival — el marcador del
+    // campeonato mostraba «CARLA CUCHILLA» en el duelo contra el Clown.
+    // Limpieza espejo de la del caso DOBLES y del lanzador de la escalera.
+    g.carreraMatch = null;
+    g.mmMatch = null;
+    g.desafioMatch = null;
+    try { if (g.rules) g.rules.oppName = null; } catch (eON6) { /* */ }
     // r74 · EL MENÚ SE RECOGE AL ENTRAR EN CUALQUIER CAMPEONATO (el dueño:
     // «al seleccionar este campeonato dentro no desaparece el menú principal
     // desde el que se llamó»): locura/magia lo cerraban en SU start() y el

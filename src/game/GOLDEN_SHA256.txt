@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.58-AUDIT5, fase 267 · AUDIT5 · sombra de la bola en máxima fluidez por defecto (512² + fuera del mapa); sello actualizado
-# por bump_version.py desde 3.11.57-AUDIT4)
-e7f0e8518f41be1c62736b870e37005e3c4b2c7c11d6a324216749474cb6fe9b
+# SHA256 del game.html que produjo esta división (3.11.59-AUDIT6, fase 268 · AUDIT6 · estanqueidad de nombres: escalera abandonada no filtra su rival al marcador del campeonato; sello actualizado
+# por bump_version.py desde 3.11.58-AUDIT5)
+95e7d6e0be1f0b28ecdb0c2f6dd91cc2765893e0f58b32ddddf7fba9015a55ec

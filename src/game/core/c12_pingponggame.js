@@ -32740,6 +32740,7 @@ class PerfManager {
     // evidencia apunta a TÉRMICA, no a configuración.
     this.maxFluidez = false;
     this._sombras512 = false;    // r257 · FLUID4 · palanca 512² del gobernador
+    this._sombraFluidezON = false;  // AUDIT5 · sombra bola en máxima fluidez YA aplicada
     this._detectTier();
     this._load();
     try { window.__PP_PERF = this; } catch (e) { /* */ }
@@ -32871,6 +32872,9 @@ class PerfManager {
         if (best > 0 && best > (session.frameRate || 0)) session.updateTargetFrameRate(best);
       }
     } catch (e) { /* tasa por defecto del runtime */ }
+    // AUDIT5 · SOMBR5 · la sombra de la bola nace en máxima fluidez
+    // (512² + fuera del mapa) — decisión del dueño tras la auditoría
+    this.sombraFluidez();
     // sonda: sin calibración de este casco o RECALIBRAR pedido a mano
     if (this.auto && !this.maxFluidez && (this._recal || !this.lastCal)) {
       this._recal = false;
@@ -32941,7 +32945,38 @@ class PerfManager {
   }
 
   /** latido por frame (animate): EMA de FPS, sonda y gobernador */
+  /** AUDIT5 · SOMBR5 · LA SOMBRA DE LA BOLA NACE EN MÁXIMA FLUIDEZ
+   *  (decisión del dueño tras la auditoría por frame de AUDIT4): desde que
+   *  la pala/pistola salieron del mapa (AUDIT3), la bola es el ÚNICO caster
+   *  móvil y su movimiento fuerza el volcado del depth pass CASI CADA FRAME
+   *  de rally. Palanca aplicada UNA VEZ por sesión (idempotente, reintenta
+   *  hasta que existen ballMesh/dirLight): ① la bola SALE del mapa de
+   *  sombras (shadowLever(false) — su sombra de CONTACTO, el blob que el
+   *  gameplay usa como referencia de bote, sigue dibujándose SIEMPRE) y
+   *  ② el mapa queda a 512² (¼ del coste del pass que queda, la sombra
+   *  proyectada del decorado no cambia a la vista). El gobernador ya NO la
+   *  restaura: baja el escalón de sombras y se queda ahí (el dueño manda). */
+  sombraFluidez() {
+    if (this._sombraFluidezON) return false;
+    try {
+      const listo = () => this.g.ballMesh && this.g.ballMesh.castShadow === false &&
+        this.g.dirLight && this.g.dirLight.shadow &&
+        this.g.dirLight.shadow.mapSize.x === 512;
+      if (!listo()) {
+        if (this.g.shadowLever) this.g.shadowLever(false);
+        if (this.g.sombraResLever) this.g.sombraResLever(true);
+        if (!listo()) return false;    // piezas aún no creadas: reintento
+      }
+      this._sombraFluidezON = true;
+      this._sinSombraBola = true;      // el gobernador no la toca
+      this._sombras512 = true;
+      return true;
+    } catch (eSF) { return false; }
+  }
+
   feed(dt, presenting) {
+    // AUDIT5 · aplicación diferida de la palanca de sombras (una vez)
+    if (!this._sombraFluidezON) this.sombraFluidez();
     if (!dt || dt <= 0 || dt > 1) { /* frame raro: no contamina */ } else {
       const inst = 1 / dt;
       this._ema = this._emaN === 0 ? inst : this._ema + (inst - this._ema) * 0.06;
@@ -33060,7 +33095,11 @@ class PerfManager {
     } catch (e) { /* */ }
   }
   /** sube un escalón si sobra margen (nunca por encima del perfil base)
-   *  r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ JAMÁS sube: el modo es un pacto */
+   *  r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ JAMÁS sube: el modo es un pacto
+   *  AUDIT5 · SOMBR5 · el escalón de sombras YA NO se restaura con margen:
+   *  la bola nace FUERA del mapa y el mapa a 512² por decisión del dueño —
+   *  el blob de contacto (la referencia de bote) siempre está; el margen
+   *  sobrante lo recoge la tasa/fovea, no la sombra. */
   _stepUp() {
     if (this.maxFluidez) return;
     const p = PERF_TIERS[this.tier];
@@ -33069,15 +33108,6 @@ class PerfManager {
       this.scale = Math.min(p.scale, this.scale + 0.10); subido = true;  // próxima sesión
     } else if (this.rate < p.rate) {
       this.rate = Math.min(p.rate, this.rate + 12); subido = true;
-    } else if (this._sinSombraBola && this.g.shadowLever &&
-        this.g.shadowLever(true)) {
-      // r253 · FLUID1 · con escala y tasa de vuelta al perfil, la bola
-      // vuelve al mapa de sombras
-      this._sinSombraBola = false; subido = true;
-    } else if (this._sombras512 && this.g.sombraResLever &&
-        this.g.sombraResLever(false)) {
-      // r257 · FLUID4 · el mapa vuelve a 1024² con margen recuperado
-      this._sombras512 = false; subido = true;
     } else if (this.fovea > p.fovea + 0.005) {
       this.fovea = Math.max(p.fovea, this.fovea - 0.06); subido = true;
     }
@@ -33097,6 +33127,9 @@ class PerfManager {
       lastCal: this.lastCal, sessionRate: s && s.frameRate ? Math.round(s.frameRate) : 0,
       presenting: !!this.g.renderer.xr.isPresenting,
       maxFluidez: this.maxFluidez === true,   // r256 · FLUID3
+      // AUDIT5 · SOMBR5 · estado de la palanca de sombras (para QA/AJUSTES)
+      sombraBolaFluidez: this._sombraFluidezON === true,
+      sombraMapa512: this._sombras512 === true,
     };
   }
   /** r256 · FLUID3 · MODO MÁXIMA FLUIDEZ: el interruptor del dueño.
@@ -33120,12 +33153,11 @@ class PerfManager {
       this.rate = Math.max(PERF_PISO, t.rate);
       this.scale = t.scale;
       this.fovea = Math.min(t.fovea, this.foveaMax());
-      this._sinSombraBola = false;       // el perfil vuelve completo
-      if (this.g.shadowLever) this.g.shadowLever(true);
-      // r257 · FLUID4 · la resolución del mapa vuelve a 1024² al apagar
-      if (this._sombras512 && this.g.sombraResLever) {
-        this.g.sombraResLever(false); this._sombras512 = false;
-      }
+      // AUDIT5 · SOMBR5 · al apagar el modo, la bola NO vuelve al mapa y el
+      // mapa NO vuelve a 1024²: la sombra de la bola queda en MÁXIMA FLUIDEZ
+      // POR DEFECTO (512² + fuera del mapa — decisión del dueño; el blob de
+      // contacto sigue SIEMPRE). Sólo se restaura el PASS entero que el
+      // modo apagó (sombras del decorado).
       if (this.g._sombrasMapa) this.g._sombrasMapa(true);
     }
     this.applyLive(); this.save();

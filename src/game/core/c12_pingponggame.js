@@ -10698,6 +10698,22 @@ export class PingPongGame {
       this.survivalRallies = 0;                    // la run abortada NO premia
       this._survBestAlEntrar = this.survivalBest;  // el bonus de récord muere con ella
     }
+    // AUDIT7 · ABANDONO = FIN (petición del dueño: «abandonar un partido o
+    // prueba debe siempre eliminar los datos de la misma como si hubiera
+    // terminado, no podemos dejar basura suelta»). Los DATOS de modo mueren
+    // con la partida: la escalera (carreraMatch — el re-ancla de oppName en
+    // startMatch reponía su rival en el siguiente modo: bug de nombres
+    // AUDIT6), el matchmaking y el desafío diario, y el NOMBRE del rival
+    // del árbitro. Espejo de la limpieza de _carreraResultado() SIN
+    // registrar resultado (r252: la partida abortada no da premio ni
+    // castigo). La prueba de campeonato la recoge champs.leaveAll() más
+    // abajo y el árbitro renace con enterHall → startMatch.
+    if (abortada) {
+      this.carreraMatch = null;
+      this.mmMatch = null;
+      this.desafioMatch = null;
+      try { if (this.rules) this.rules.oppName = null; } catch (eON7) { /* */ }
+    }
     this.closeTrainingV3();
     if (this.calib) this.exitCalib();   // recoge panel/entrenamiento y restaura
     if (this.champs) this.champs.leaveAll();

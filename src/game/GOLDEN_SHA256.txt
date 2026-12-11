@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.59-AUDIT6, fase 268 · AUDIT6 · estanqueidad de nombres: escalera abandonada no filtra su rival al marcador del campeonato; sello actualizado
-# por bump_version.py desde 3.11.58-AUDIT5)
-95e7d6e0be1f0b28ecdb0c2f6dd91cc2765893e0f58b32ddddf7fba9015a55ec
+# SHA256 del game.html que produjo esta división (3.11.60-AUDIT7, fase 269 · AUDIT7 · abandono=fin (datos de modo mueren en goHomeHall) + reloj dedicado del marcador (canvas 256x96, panel 2048x512 deja de re-subirse 1 Hz); sello actualizado
+# por bump_version.py desde 3.11.59-AUDIT6)
+e50c65e69caff95134685bfb589b8e9b497cb669572517e24f52914694c90040

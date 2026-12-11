@@ -3052,6 +3052,28 @@ export function createScoreboard() {
   group.add(panel);
   group.position.set(0, 2.08, DIMS.roomFrontZ + 0.9);
 
+  // AUDIT7 · RELOJ DEDICADO (petición del dueño: «vamos con la optimización
+  // del reloj»): el cronómetro deja el panel grande y vive en un canvas
+  // propio 256×96 — su tick 1 Hz ya NO redibuja ni RE-SUBE el canvas entero
+  // 2048×512 (≈4 MB → ≈0,09 MB por segundo de partida; era la única subida
+  // de textura recurrente del rally). Mismo sitio del arte: el texto vivía
+  // centrado en (1080,235) con ancho ≤172 — región 260×110 px convertida a
+  // metros con la densidad del crop (1 px arte = 3,54114/1974 m; el centro
+  // vertical del arte es y 237 = mitad de la región 474) y 3 mm al frente.
+  const cvT = document.createElement('canvas');
+  cvT.width = 256; cvT.height = 96;
+  const ctxT = cvT.getContext('2d');
+  const texT = new THREE.CanvasTexture(cvT);
+  try { texT.colorSpace = THREE.SRGBColorSpace; } catch (eTT7) { /* */ }
+  const mT = 3.54114 / 1974;   // densidad px→m del panel (la del crop r172)
+  const planeT = new THREE.Mesh(
+    new THREE.PlaneGeometry(260 * mT, 110 * mT),
+    new THREE.MeshBasicMaterial({ map: texT, transparent: true, depthWrite: false }),
+  );
+  planeT.position.set((1080 - 20 - 1974 / 2) * mT, (237 - 235) * mT, 0.003);
+  group.add(planeT);
+  let lastT = '';
+
   let last = '';
   // el arte del dueño (una sola descarga; hasta que llegue, panel oscuro)
   let fondoOk = false;
@@ -3061,7 +3083,7 @@ export function createScoreboard() {
 
   const update = (d) => {
     const key = `v2|${d.mode}|${d.player}|${d.ai}|${d.server}|${d.message}|` +
-      `${d.gamesPlayer}|${d.gamesAi}|${d.gameNo}|${d.bestOf}|${d.timer}|` +
+      `${d.gamesPlayer}|${d.gamesAi}|${d.gameNo}|${d.bestOf}|` +
       `${d.rally}|${d.best}|${d.pName}|${d.pPais}|${d.pAvatar}|${d.pMarco}|` +
       `${d.rName}|${d.rPais}|${d.rAvatar}|${d.rMarco}|` +
       `${d.netPing ?? ''}|${d.netDeg ? 1 : 0}`;
@@ -3199,20 +3221,26 @@ export function createScoreboard() {
       // centro 1023 (antes 1009.5 con el arte viejo)
       ctx.fillText(T('sb_set1', { n: d.gameNo | 0 }), 1023, 146);
     }
-    // temporizador: el icono de cronómetro YA vive en el arte — AVT4c:
-    // cara del reloj en (941,237) y el icono COMPLETO (corona incluida)
-    // bbox y 195..275 → centro 235 (arte viejo: 231.5) — el texto centra
-    // SU altura con ella (baseline = cy + 0.35·fs, la mitad cap de la
-    // cifra).
+    // temporizador: AUDIT7 · RELOJ DEDICADO — ya no se pinta en el panel
+    // (su tick 1 Hz obligaba a redibujar y re-subir el canvas entero). El
+    // icono de cronómetro sigue en el ARTE (cara en 941,237); la cifra va
+    // al canvas propio 256×96, alineada como antes: baseline = cy + 0.35·fs.
     const seg = Math.max(0, d.timer | 0);
     const tTxt = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
-    ctx.fillStyle = '#eaf2f8';
-    let fT = 76;
-    ctx.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
-    while (fT > 40 && ctx.measureText(tTxt).width > 172) {
-      fT -= 2; ctx.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
+    if (tTxt !== lastT) {
+      lastT = tTxt;
+      ctxT.clearRect(0, 0, 256, 96);
+      ctxT.textAlign = 'center';
+      ctxT.textBaseline = 'alphabetic';
+      ctxT.fillStyle = '#eaf2f8';
+      let fT = 76;
+      ctxT.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
+      while (fT > 40 && ctxT.measureText(tTxt).width > 172) {
+        fT -= 2; ctxT.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
+      }
+      ctxT.fillText(tTxt, 128, 48 + Math.round(fT * 0.35));
+      texT.needsUpdate = true;
     }
-    ctx.fillText(tTxt, 1080, 235 + Math.round(fT * 0.35));
 
     // ---------- BANDA INFERIOR: los mensajes del juego ----------
     // AVT4c · arte nuevo: la banda de MALLA mide x 242..1777 · y 345..466

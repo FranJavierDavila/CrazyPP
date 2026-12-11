@@ -1,3 +1,3 @@
-# SHA256 del game.html que produjo esta división (3.11.61-AUDIT8, fase 270 · AUDIT8 · reloj NUNCA desaparece (renderOrder panel 10 / reloj-mensaje 11 + tick 1 Hz ANTES de la puerta del panel) + mensaje dedicado del marcador (canvas 1504x128 — el panel 2048x512 deja de repintar y re-subir ~4 MB con cada aviso); sello actualizado
-# por procedimiento bump sin hub (hub anclado al último release real, procedimiento AUDIT7) desde 3.11.60-AUDIT7)
-025c84b9ab72fb58cad0de5b79681f4b14c356dd9227cce35a9cd6c076caddcf
+# SHA256 del game.html que produjo esta división (3.11.62-P1B, fase 271 · P1b · informe rendimiento: overlay del medallón (canvas propio 128x128, el lienzo 3696x1400 deja de repintar cada 0,5 s) + throttle de hover 100 ms + flash 100 ms; sello actualizado
+# por bump_version.py desde 3.11.61-AUDIT8)
+a05b6ea4d02dda12d760254352cdce25d549d88d4125a3cf9d320b7a5bd302ae

@@ -1,9 +1,9 @@
 {
-  "version": "3.11.61-AUDIT8",
-  "fase": 270,
-  "faseNombre": "AUDIT8 · reloj NUNCA desaparece (renderOrder panel 10 / reloj-mensaje 11 + tick 1 Hz ANTES de la puerta del panel) + mensaje dedicado del marcador (canvas 1504x128 — el panel 2048x512 deja de repintar y re-subir ~4 MB con cada aviso)",
+  "version": "3.11.62-P1B",
+  "fase": 271,
+  "faseNombre": "P1b · informe rendimiento: overlay del medallón (canvas propio 128x128, el lienzo 3696x1400 deja de repintar cada 0,5 s) + throttle de hover 100 ms + flash 100 ms",
   "sdk": "1.6.0",
-  "fecha": "2026-12-12",
+  "fecha": "2026-12-11",
   "hub": "v31159-audit6",
   "manifests": {
     "oeste": 56,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "AUDIT8 sobre AUDIT7 · el juego cambia SOLO en el marcador: (1) el temporizador dedicado deja de desaparecer — dos causas raíz: three ordena transparentes por la profundidad del ORIGEN (el reloj, a +13,1 cm del centro del panel y solo 3 mm al frente, se quedaba DETRÁS del panel opaco desde el lado izquierdo del tablero → tapado) y el tick 1 Hz había quedado DETRÁS de la puerta del panel (entre punto y mensaje se congelaba); cura: renderOrder explícito (panel 10 · reloj/mensaje 11) + ticks antes de la puerta. (2) MENSAJE DEDICADO pedido por el dueño: la banda de malla deja el canvas 2048x512 y vive en canvas propio 1504x128 con la misma tipografía/ténca/color/baseline — cada aviso pasa de re-subir ~4,2 MB del panel entero a ~0,73 MB, y el panel grande solo repinta ya con punto/saque/set/nombre/ping de decena · restos: hub sigue anclado a los ZIPs del último release real (procedimiento AUDIT7)",
-  "tamano": 3122693,
-  "golden": "025c84b9ab72fb58cad0de5b79681f4b14c356dd9227cce35a9cd6c076caddcf"
+  "tamano": 3131956,
+  "golden": "a05b6ea4d02dda12d760254352cdce25d549d88d4125a3cf9d320b7a5bd302ae"
 }

@@ -2981,6 +2981,39 @@ export class PingPongGame {
       this._menuSweep = this._menuSweep || { t0: 0, last: 0, meshes: {} };
       this._menuSweep.meshes[pa.id] = mS;
     }
+    // fase 271 · P1b · OVERLAY DEL MEDALLÓN (patrón marcador AUDIT7/8):
+    // el badge del Pulso deja de hornearse en el lienzo 3696×1400 (cada
+    // tick de 0,5 s costaba un drawMenu completo: ~17,2 ms de CPU y
+    // ~19,7 MiB de subida — ~39,4 MiB/s sostenidos con la capa social
+    // encendida, informe de rendimiento cap. 5.1). Vive en canvas PROPIO
+    // 128×128 (~0,06 MB por subida) sobre una malla hija de la panela que
+    // hospede la tarjeta tab:multi (hereda cascada/salida del FX r83),
+    // con el rayo ANULADO (el hit-test sigue leyendo la panela, r70
+    // intacto) y renderOrder ENTRE panela (9998) y barrido (9999) —
+    // lección AUDIT8: los transparentes se ordenan por el origen, el
+    // orden explícito evita el parpadeo. Si la zona del badge no cabe
+    // entera en UNA panela (página futura), el pintado legado regresa
+    // solo: drawMenu() cada 0,5 s como siempre (fallback, cero riesgo).
+    this._medOvCv = document.createElement('canvas');
+    this._medOvCv.width = 128;
+    this._medOvCv.height = 128;
+    this._medOvTex = new THREE.CanvasTexture(this._medOvCv);
+    this._medOvTex.colorSpace = THREE.SRGBColorSpace;
+    this._medOvTex.generateMipmaps = false;   // r83: nítido, sin mips
+    this._medOvTex.minFilter = THREE.LinearFilter;
+    this._medOvTex.anisotropy = 1;
+    this._medOv = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.1, 0.1),
+      new THREE.MeshBasicMaterial({ map: this._medOvTex,
+        transparent: true, depthTest: false, depthWrite: false }));
+    this._medOv.renderOrder = 9998.5;   // panela 9998 < overlay < barrido 9999
+    this._medOv.raycast = () => {};     // como el barrido r83: no estorba
+    this._medOv.visible = false;
+    this._medZona = null;       // zona del badge en px de lienzo
+    this._medHost = null;       // panela que hospeda la zona
+    this._medZonaPend = false;  // zona nueva esperando sincro
+    this._medQATicks = 0;       // asa QA · subidas del overlay (sonda P1b)
+    this._medPaginaConBadge = false; // la página pintada tiene badge (r87)
     if (!this.menuTex) throw new Error('arco sin panela C');
     // r172 · LA ESCALERA EN UNA SOLA PIEZA (encargo del dueño: «no puedes
     // partirlo en 3 carteles — debe ser 1 sola pero más grande y bien
@@ -4682,6 +4715,10 @@ export class PingPongGame {
    *  se despliega la que se selecciona (menuSec). */
   drawMenu() {
     this._menuDrawPend = false;   // r105 · cualquier repintado real atiende el hover pendiente
+    // fase 271 · P1b · el estado «esta página pinta badge del Pulso» se
+    // re-decide en CADA repintado (lo fija _pintaMedallon): el tick r87 de
+    // updateMenu sólo anima páginas que DE VERDAD tienen medallón.
+    this._medPaginaConBadge = false;
     const c = this.menuCanvas.getContext('2d');
     if (!c) return;
     // r67 · FASE 161 · lienzo PANORÁMICO: el Vestíbulo ('main') pinta a
@@ -5419,15 +5456,11 @@ export class PingPongGame {
    *  número de OTROS jugadores online; con invitación pendiente pasa a
    *  ÁMBAR con «!» (aviso que no se puede perder). Se apoya en la esquina
    *  superior derecha de la tarjeta, medio fuera, como las badges reales. */
-  _pintaMedallon(r, rs) {
-    if (!r) return;
-    const c = this.menuCanvas.getContext('2d');
-    // r67 · pinta SIEMPRE en coordenadas de canvas: save/reset/restore —
-    // vive tanto en el legado (transform activo) como en el Vestíbulo y en
-    // el repintado del temporizador de updateMenu (transform heredado).
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    const cx = r.x + r.w - 30, cy = r.y + 2;
+  /** fase 271 · P1b · pincel ÚNICO del badge del Pulso: el fallback
+   *  (hornearlo en el lienzo grande) y el overlay (canvas propio) pintan
+   *  EXACTAMENTE lo mismo — mismo pulso, mismos colores, misma cifra —
+   *  la sonda P1b compara ambos píxel a píxel como guarda de calidad. */
+  _medallonBadgePinta(c, cx, cy, rs) {
     const conInvita = rs.hayInvitas();
     const t = performance.now() / 1000;
     const pulso = 1 + Math.sin(t * 4.4) * 0.09;             // respiración
@@ -5448,7 +5481,122 @@ export class PingPongGame {
     c.font = '900 ' + Math.round(R * 1.15) + 'px Outfit, system-ui, sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(conInvita ? '!' : String(rs.nOnline), cx, cy + 1);
+  }
+
+  _pintaMedallon(r, rs) {
+    if (!r) return;
+    // fase 271 · P1b · esta página SÍ pinta badge (hub multi o vestíbulo
+    // legado) — el tick r87 tiene trabajo aquí. Si la zona del badge cabe
+    // entera en UNA panela, el badge NO se hornea en el lienzo grande: lo
+    // pinta el overlay propio (sincro al final de _menuTexSube). Si no
+    // cabe, se devuelve el pintado legado intacto (drawMenu cada 0,5 s).
+    this._medPaginaConBadge = true;
+    if (this._medallonOverlayPrepara(r)) return;
+    const c = this.menuCanvas.getContext('2d');
+    // r67 · pinta SIEMPRE en coordenadas de canvas: save/reset/restore —
+    // vive tanto en el legado (transform activo) como en el Vestíbulo y en
+    // el repintado del temporizador de updateMenu (transform heredado).
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const cx = r.x + r.w - 30, cy = r.y + 2;
+    this._medallonBadgePinta(c, cx, cy, rs);
     c.restore();   // r67 · devuelve el transform del pintado en curso
+  }
+
+  /* ======================================================================
+   *  fase 271 · P1b · OVERLAY DEL MEDALLÓN — el badge del Pulso vive en
+   *  canvas propio (128×128 ≈ 0,06 MB por subida) colgado de la panela
+   *  que hospeda la tarjeta Multijugador. El lienzo grande deja de
+   *  repintar cada 0,5 s por el medallón (−17,2 ms de CPU y −19,7 MiB de
+   *  subida por tick — eran ~39,4 MiB/s sostenidos). Tres piezas:
+   *  · _medallonOverlayPrepara  — decide si la zona es viable (cabe entera
+   *    en UNA panela); devuelve true y el pintado grande sale sin badge.
+   *  · _medallonOverlaySincro   — al final de CADA _menuTexSube: coloca,
+   *    redibuja y enciende el overlay, o lo apaga (página/sin badge).
+   *  · _medallonOverlayTick     — el pulso de 0,5 s de updateMenu: repinta
+   *    SOLO el canvas pequeño (misma cadencia y mismo pincel que r87).
+   *  El rayo no cambia: intersectObjects(_menuPanelas, false) no ve hijos
+   *  y el overlay anula SU raycast además (como el barrido r83).
+   *  ====================================================================== */
+  _medallonOverlayPrepara(r) {
+    if (!this._medOv || !this.menuOpen) return false;
+    // zona del badge con margen para halo+borde+pulso: 128 px centrados
+    // en el centro del badge (la r87 lo pinta en la esquina del rect)
+    const cx = r.x + r.w - 30, cy = r.y + 2;
+    const Z = 128, zx = cx - Z / 2, zy = cy - Z / 2;
+    // huésped: UNA panela que contenga la zona entera (margen 2 px —
+    // fuera de las esquinas redondeadas r70 de la silueta)
+    let host = null;
+    for (const pa of CONFIG_MENUS.arco.panelas) {
+      if (zx >= pa.x + 2 && zx + Z <= pa.x + pa.w - 2 &&
+          zy >= 2 && zy + Z <= CONFIG_MENUS.lienzo.alto - 2) {
+        host = pa; break;
+      }
+    }
+    if (!host) return false;
+    this._medZona = { x: zx, y: zy, w: Z, h: Z, cx, cy };
+    this._medHost = host;
+    this._medZonaPend = true;
+    return true;
+  }
+
+  _medallonOverlaySincro() {
+    const ov = this._medOv;
+    if (!ov) return;
+    if (!this._medZonaPend || !this._medZona || !this._medHost ||
+        !this.menuOpen) {
+      if (ov.visible) ov.visible = false;
+      this._medZonaPend = false;
+      return;
+    }
+    this._medZonaPend = false;
+    const pa = this._medHost, z = this._medZona;
+    const hostMesh = this._menuPanelaDe && this._menuPanelaDe[pa.id];
+    if (!hostMesh) { ov.visible = false; return; }
+    // px de lienzo → metros de la panela (fórmula r69:
+    // anchoM = (w_rodaja / alto_lienzo) · altoM — la escala es común
+    // a ambos ejes por la derivación del aspecto r69/r70)
+    const esc = pa.altoM / CONFIG_MENUS.lienzo.alto;
+    const tamM = z.w * esc;
+    // geometría y asiento SOLO si cambian (sin realloc por sincro)
+    if (ov.geometry.parameters.width !== tamM) {
+      ov.geometry.dispose();
+      ov.geometry = new THREE.PlaneGeometry(tamM, tamM);
+    }
+    if (ov.parent !== hostMesh) hostMesh.add(ov);
+    ov.position.set(
+      (z.x + z.w / 2 - pa.x - pa.w / 2) * (pa.anchoM / pa.w),
+      -((z.y + z.h / 2) - CONFIG_MENUS.lienzo.alto / 2) * esc,
+      0.003);   // delante de la panela, DEBAJO del barrido r83 (0,004)
+    ov.visible = true;
+    this._medallonOverlayTick(true);   // estrena frame ya (sin esperar 0,5 s)
+    this._medQATicks++;                // asa QA (sonda P1b)
+  }
+
+  _medallonOverlayTick(fuerza) {
+    const ov = this._medOv;
+    if (!ov || !ov.visible || !this._medZona) return;
+    const c = this._medOvCv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, 128, 128);
+    const rs = this.social;
+    if (!rs) return;
+    // el centro del badge cae en el CENTRO de la zona (64,64) — el mismo
+    // pincel r87 con el MISMO reloj (performance.now) → mismo pulso
+    this._medallonBadgePinta(c, 64, 64, rs);
+    this._medOvTex.needsUpdate = true;
+    this._medQATicks++;                // asa QA (sonda P1b)
+  }
+
+  /** fase 271 · P1b · el overlay ES HIJO de su panela: hereda posición y
+   *  cascada del FX r83, pero la OPACIDAD y el COLOR del pulso viven en
+   *  el material de cada malla — se copian aquí en cada tick del FX para
+   *  que el badge entre, salga y pulse EXACTAMENTE con su panela. */
+  _medallonFxCopia() {
+    const ov = this._medOv;
+    if (!ov || !ov.visible || !ov.parent || !ov.parent.material) return;
+    ov.material.opacity = ov.parent.material.opacity;
+    ov.material.color.copy(ov.parent.material.color);
   }
 
   /** r87→r70 · TARJETA DE INVITACIÓN en VIRTUALES de la panela C —
@@ -10816,7 +10964,8 @@ export class PingPongGame {
     const li = CONFIG_MENUS.lienzo;
     // r81 · FASE 177 · FLASH de pulsación: velo blanco sobre la fila
     // pulsada, horneado en el troceo; decae con los repintados vivos
-    // (menuFxTick re-pinta a 60 ms mientras el flash esté vivo).
+    // (menuFxTick re-pinta a 100 ms mientras el flash esté vivo —
+    // fase 271 · P1b: antes 60 ms, un repintado menos por pulso).
     const fl = this._menuFlash;
     if (fl) {
       const dtF = performance.now() - fl.t0;
@@ -10843,6 +10992,7 @@ export class PingPongGame {
         0, 0, pa.w, li.alto);
       mesh.userData.tex.needsUpdate = true;
     }
+    this._medallonOverlaySincro();   // fase 271 · P1b · overlay al día tras cada subida
   }
 
   /** r68 · anchorMenu reescrito para EL ARCO: el grupo vive EN LA CABEZA
@@ -10930,6 +11080,7 @@ export class PingPongGame {
           m.material.color.setRGB(1, 1, 1);
         }
       }
+      this._medallonFxCopia();   // fase 271 · P1b · el badge sale CON su panela
       return;
     }
     // ENTRADA: cascada por panela (C, luego L/R) — CAEN desde arriba con
@@ -10953,10 +11104,11 @@ export class PingPongGame {
           if (m && m.userData.fxY0 != null) m.position.y = m.userData.fxY0;
         }
       }
+      this._medallonFxCopia();   // fase 271 · P1b · el badge cae CON su panela
       return;
     }
     // PULSO de pulsación (130 ms) por BRILLO (color > 1, sin escala)
-    // + repintado del flash a 60 ms
+    // + repintado del flash a 100 ms (fase 271 · P1b — antes 60 ms)
     if (this._menuFxPulso) {
       const p = (ahora - this._menuFxPulso) / 130;
       if (p >= 1) {
@@ -10970,7 +11122,8 @@ export class PingPongGame {
           if (m) m.material.color.setRGB(1 + k, 1 + k, 1 + k * 0.9);
         }
       }
-      if (this._menuFlash && ahora - (this._menuFlashRepinta || 0) >= 60) {
+      this._medallonFxCopia();   // fase 271 · P1b · el badge pulsa CON su panela
+      if (this._menuFlash && ahora - (this._menuFlashRepinta || 0) >= 100) {
         this._menuFlashRepinta = ahora;
         this.drawMenu();
       }
@@ -10980,7 +11133,7 @@ export class PingPongGame {
     if (this._menuFlash) {
       if (performance.now() - this._menuFlash.t0 >= 170) {
         this._menuFlash = null;
-      } else if (ahora - (this._menuFlashRepinta || 0) >= 60) {
+      } else if (ahora - (this._menuFlashRepinta || 0) >= 100) {
         this._menuFlashRepinta = ahora;
         this.drawMenu();
       }
@@ -10988,6 +11141,7 @@ export class PingPongGame {
     this.menuFxSweep(ahora);   // r83 · el barrido vive también con el menú quieto
     this.menuFxVivo(ahora);    // r138 · flotación + halo de apuntado (GPU pura)
     this._uiVivasTick(ahora);  // r164 · vaivén + crossfade en mallas (GPU pura)
+    this._medallonFxCopia();   // fase 271 · P1b · opacidad/color del badge al día
     this._shopTick(ahora);     // fase 218 · tienda flotante: promo + halo 10 s
   }
 
@@ -11398,22 +11552,25 @@ export class PingPongGame {
         if (this._arconoOn) this._arconoHover(h);
       }
     }
-    // r105 · RENDIMIENTO: el repintado por HOVER va THROTTLED (90 ms ≈ 11 Hz).
-    // Cada drawMenu repinta el lienzo entero 1024×1536 y sube 6 MB a la GPU;
-    // barriendo el panel con el rayo se encadenaban 15-20 repintados/segundo
-    // y eso se notaba en los FPS del casco. El highlight sigue fluido y los
-    // repintados por ACCIÓN (clicks, páginas, sliders, estado) siguen siendo
-    // inmediatos: no pasan por aquí.
+    // r105 · RENDIMIENTO: el repintado por HOVER va THROTTLED (100 ms ≈
+    // 10 Hz desde la fase 271 · P1b — antes 90 ms; los picos de hover del
+    // informe de rendimiento cap. 5.1 quedan limitados a 10 repintados/s
+    // de lienzo grande). Cada drawMenu repinta el lienzo entero
+    // 3696×1400 y sube ~19,7 MiB a la GPU; barriendo el panel con el rayo
+    // se encadenaban 15-20 repintados/segundo y eso se notaba en los FPS
+    // del casco. El highlight sigue fluido y los repintados por ACCIÓN
+    // (clicks, páginas, sliders, estado) siguen siendo inmediatos: no
+    // pasan por aquí.
     if (dirty) {
       const nowH = performance.now();
-      if ((nowH - (this._menuHoverDrawAt || 0)) >= 90) {
+      if ((nowH - (this._menuHoverDrawAt || 0)) >= 100) {
         this._menuHoverDrawAt = nowH;
         this.drawMenu();          // un solo repintado aunque ambas manos cambien
       } else {
         this._menuDrawPend = true;   // se atiende en el siguiente frame
       }
     } else if (this._menuDrawPend &&
-               (performance.now() - (this._menuHoverDrawAt || 0)) >= 90) {
+               (performance.now() - (this._menuHoverDrawAt || 0)) >= 100) {
       this._menuDrawPend = false;
       this._menuHoverDrawAt = performance.now();
       this.drawMenu();
@@ -11435,11 +11592,28 @@ export class PingPongGame {
     // r87 · MEDALLÓN VIVO: repintado suave (0,5 s) mientras pulsa — sólo en
     // las páginas donde vive (hub con el badge, multi con la tarjeta) y
     // sólo si la capa social está encendida. Coste: 2 redraws/s como máx.
+    // fase 271 · P1b · con el overlay vivo el badge repinta SU canvas
+    // (0,06 MB por subida, mismo pincel y misma cadencia); sin overlay
+    // (zona no viable), el legado r87 sigue intacto: drawMenu entero.
     const rs87 = this.social;
     if (rs87 && rs87.medallonVivo() &&
         (this.menuPage === 'main' || this.menuPage === 'multi')) {
       this._rsMenuAcc = (this._rsMenuAcc == null ? 0.5 : this._rsMenuAcc) - dt;
-      if (this._rsMenuAcc <= 0) { this._rsMenuAcc = 0.5; this.drawMenu(); }
+      if (this._rsMenuAcc <= 0) {
+        this._rsMenuAcc = 0.5;
+        if (this._medOv && this._medOv.visible && this._medZona) {
+          this._medallonOverlayTick();
+        } else if (this._medPaginaConBadge) {
+          // fallback legado (badge horneado en el lienzo): drawMenu entero
+          // como la r87 — idéntico al árbol AUDIT8.
+          this.drawMenu();
+        }
+        // fase 271 · P1b · HALLAZGO: la cartela Main del dueño NO pinta
+        // medallón (sólo lo pintan el hub multi y el vestíbulo legado),
+        // pero el tick r87 repintaba el lienzo entero cada 0,5 s IGUAL —
+        // sin badge en pantalla el tick no hace NADA: −39,4 MiB/s en la
+        // configuración más común (Main + capa social viva).
+      }
     }
   }
 

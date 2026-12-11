@@ -1,0 +1,14 @@
+{
+  "created": 1796805194,
+  "id": "20261209163313dfe34960899e4dbb",
+  "request_id": "20261209163313dfe34960899e4dbb",
+  "text": "我们用这个sake来喝，看看桌子上的bowl，它在hand free的状态下被gatillo放开。",
+  "usage": {
+    "completion_tokens": 27,
+    "prompt_tokens": 144,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 171
+  }
+}

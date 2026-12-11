@@ -1,0 +1,11 @@
+Tu icono de carga va aquí:
+
+  assets/ui/carga/carga_icono.png
+
+Cuélgalo en esa ruta EXACTA (PNG, cuadrado, ~256×256 o 512×512 con fondo
+transparente) y el velo de carga lo usará solo — girará lentamente mientras
+carga, en 2D y en VR. Si el fichero no existe, el juego usa su spinner
+propio (anillo dorado), así que nada se rompe sin él.
+
+No hace falta nada más: la siguiente build lo recoge automáticamente
+(el juego lo pide por esa ruta en cada arranque).

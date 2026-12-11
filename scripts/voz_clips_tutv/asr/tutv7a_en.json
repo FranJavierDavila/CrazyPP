@@ -1,0 +1,14 @@
+{
+  "created": 1796807531,
+  "id": "20261209171211fe5a414ad15b481c",
+  "request_id": "20261209171211fe5a414ad15b481c",
+  "text": "Mid game, press A to switch the paddle hand.",
+  "usage": {
+    "completion_tokens": 14,
+    "prompt_tokens": 97,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 111
+  }
+}

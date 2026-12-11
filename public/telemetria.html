@@ -362,7 +362,7 @@ const fraseDe = (ev) => {
     case 'champ_rank': return 'Nuevo récord de campeonato' + (ev.mejor !== undefined ? ' · ' + esc(ev.mejor) + ' puntos' : '');
     case 'ver_selfcheck': return 'El juego comprobó su versión (' + d('v') + ')';
     case 'ver_mismatch': return 'Aviso: versión distinta a la del anfitrión (' + d('v') + ')';
-    default: return ETIQUETA[k] || ('Evento: ' + k);
+    default: return ETIQUETA[k] || ('Evento: ' + esc(k));
   }
 };
 
@@ -484,8 +484,17 @@ function svgSpark(el, curva) {
 async function salud() {
   const led = $('led'), txt = $('saludtxt');
   try {
-    const r = await fetch(base() + '?salud=1');
-    const d = await r.json();
+    // r250 · REINTENTO: un 503/1101 aislado del receptor (cold start o
+    // cuota D1 del free tier) ya no apaga el LED — se vuelve a probar
+    let d = null;
+    for (let i = 0; i < 2 && !d; i++) {
+      try {
+        const r = await fetch(base() + '?salud=1');
+        if (r.ok) d = await r.json();
+      } catch (eS) { /* reintenta */ }
+      if (!d && i === 0) await new Promise((rs) => setTimeout(rs, 700));
+    }
+    if (!d) throw new Error('salud sin respuesta');
     led.className = 'led verde';
     txt.textContent = 'receptor vivo · ' + fnum(d.total) + ' eventos guardados';
     const ps = $('portadaSalud');
@@ -504,11 +513,28 @@ async function salud() {
 }
 
 /* — carga de datos — */
-async function pedir(q) {
-  const r = await fetch(base() + q + (q.includes('?') ? '&' : '?') +
-    'clave=' + encodeURIComponent(CLAVE));
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+async function pedir(q, reintentos = 2) {
+  // r250 · REINTENTO HONESTO (2 veces con espera creciente): el receptor
+  // puede degradar 503 unos segundos (cuota D1 del free tier, arranque
+  // frío) — un fallo aislado ya NO deja el panel sin datos; el 403 (clave
+  // rechazada) se distingue y NO se reintenta (no es transitorio).
+  const url = base() + q + (q.includes('?') ? '&' : '?') +
+    'clave=' + encodeURIComponent(CLAVE);
+  for (let i = 0; ; i++) {
+    let r;
+    try { r = await fetch(url); }
+    catch (eRed) {
+      if (i >= reintentos) throw new Error('receptor no responde (red)');
+      await new Promise((rs) => setTimeout(rs, 700 * (i + 1)));
+      continue;
+    }
+    if (r.ok) return r.json();
+    if (r.status === 403 || r.status === 401) {
+      throw new Error('HTTP 403 · clave rechazada');
+    }
+    if (i >= reintentos) throw new Error('HTTP ' + r.status);
+    await new Promise((rs) => setTimeout(rs, 700 * (i + 1)));
+  }
 }
 
 async function cargar() {
@@ -528,9 +554,14 @@ async function cargar() {
       { hour:'2-digit', minute:'2-digit' });
   } catch (e) {
     $('refresco').textContent = '';
-    $('alarma').innerHTML = '<div class="aviso rojo"><b>No se pudieron leer los datos.</b> ' +
-      'Revisa la clave de lectura y vuelve a intentarlo. <code>' + esc(String(e.message || e)) +
-      '</code></div>';
+    const msg = String(e.message || e);
+    const esClave = msg.indexOf('403') >= 0;
+    $('alarma').innerHTML = '<div class="aviso rojo"><b>' +
+      (esClave ? 'La clave de lectura no es válida.' : 'No se pudieron leer los datos.') +
+      '</b> ' + (esClave
+        ? 'Pégala arriba y pulsa VER — la clave es la del receptor (no ha cambiado: si este aviso aparece, cópiala de tu gestor).'
+        : 'El receptor está ocupado o sin salida — el panel reintentará en el próximo refresco.') +
+      ' <code>' + esc(msg) + '</code></div>';
   }
   $('btn').disabled = false;
 }

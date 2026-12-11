@@ -3052,6 +3052,26 @@ export function createScoreboard() {
   group.add(panel);
   group.position.set(0, 2.08, DIMS.roomFrontZ + 0.9);
 
+  // AUDIT8 · ORDEN DE PINTADO GARANTIZADO (informe del dueño: «el
+  // temporizador en ocasiones DESAPARECE, no sé si será por coincidir con
+  // el plano del diseño del marcador»): causa raíz hallada y es DOBLE —
+  //  (1) three.js ordena los TRANSPARENTES por la profundidad de vista del
+  //      ORIGEN de cada objeto: el plano del reloj está a sólo 3 mm del
+  //      panel pero su origen cae 13,1 cm a la derecha del centro del
+  //      panel (1080 vs 1007) — desde cualquier punto a la IZQUIERDA del
+  //      tablero (el lado natural del jugador) el origen del reloj mide
+  //      MÁS LEJOS que el del panel → el reloj se pinta PRIMERO y el arte
+  //      del panel (placa del reloj, opaca) lo TAPA: desaparece. Del lado
+  //      derecho vuelve a sortir delante: «en ocasiones desaparece».
+  //  (2) El tick 1 Hz del reloj quedó DETRÁS de la puerta del panel
+  //      (`if (key === last) return`) — AUDIT7 sacó d.timer de la clave,
+  //      así que un segundo sin cambios de datos abortaba antes de
+  //      redibujar el reloj: entre punto y mensaje se quedaba HELADO.
+  //  CURA: renderOrder explícito (panel 10 · reloj/mensaje 11 — el orden
+  //  deja de depender del ángulo) y los ticks de reloj/mensaje viven
+  //  ANTES de la puerta del panel.
+  panel.renderOrder = 10;
+
   // AUDIT7 · RELOJ DEDICADO (petición del dueño: «vamos con la optimización
   // del reloj»): el cronómetro deja el panel grande y vive en un canvas
   // propio 256×96 — su tick 1 Hz ya NO redibuja ni RE-SUBE el canvas entero
@@ -3071,8 +3091,40 @@ export function createScoreboard() {
     new THREE.MeshBasicMaterial({ map: texT, transparent: true, depthWrite: false }),
   );
   planeT.position.set((1080 - 20 - 1974 / 2) * mT, (237 - 235) * mT, 0.003);
+  planeT.renderOrder = 11;      // AUDIT8 · SIEMPRE tras el panel (causa 1)
   group.add(planeT);
   let lastT = '';
+
+  // AUDIT8 · MENSAJE DEDICADO (petición del dueño: «los mensajes que se
+  // despliegan sobre el marcador… se pueden separar como hicimos con el
+  // reloj… la imagen del marcador es grande y prefiero que no se esté
+  // redibujando con cada nuevo mensaje»): la banda de MALLA deja el canvas
+  // 2048×512 y vive en canvas propio 1504×128 — región del arte
+  // (257..1761, 341..469) con centro (1009,405), la MISMA alineación exacta
+  // del pintador (baseline 405 + 0,26·fs, autotenca 56→30 con límite 1450,
+  // color #f2f4f6, truncado 72 chars). Cada aviso pasa de re-subir ~4 MB
+  // del panel entero a ~0,73 MB de su canvas — y el panel grande deja de
+  // repintar por mensaje (solo cambia ya con punto/saque/set/nombre/ping
+  // de decena). 3 mm al frente, renderOrder 11 como el reloj.
+  const cvM = document.createElement('canvas');
+  cvM.width = 1504; cvM.height = 128;
+  const ctxM = cvM.getContext('2d');
+  const texM = new THREE.CanvasTexture(cvM);
+  try { texM.colorSpace = THREE.SRGBColorSpace; } catch (eTM8) { /* */ }
+  const planeM = new THREE.Mesh(
+    new THREE.PlaneGeometry(1504 * mT, 128 * mT),
+    new THREE.MeshBasicMaterial({ map: texM, transparent: true, depthWrite: false }),
+  );
+  planeM.position.set((1009 - 20 - 1974 / 2) * mT, (237 - 405) * mT, 0.003);
+  planeM.renderOrder = 11;
+  group.add(planeM);
+  let lastM = null;
+
+  // AUDIT8 · asa de QA (sonda del marcador): los canvas/planeos dedicados
+  // son internos del closure — se exponen por userData del grupo (patrón
+  // three estándar, cero impacto en juego) para que probe_marcador_audit8
+  // pueda verificar el tick del reloj, el mensaje dedicado y el orden.
+  group.userData.sbQA = { cv: canvas, cvT, cvM, panel, planeT, planeM };
 
   let last = '';
   // el arte del dueño (una sola descarga; hasta que llegue, panel oscuro)
@@ -3082,7 +3134,50 @@ export function createScoreboard() {
   fondo.src = 'assets/ui/marcador.png';
 
   const update = (d) => {
-    const key = `v2|${d.mode}|${d.player}|${d.ai}|${d.server}|${d.message}|` +
+    // AUDIT8 · TICKS DE LOS DEDICADOS — ANTES de la puerta del panel: el
+    // early-return del panel grande (que ya no mira reloj ni mensaje) no
+    // debe congelar el tick 1 Hz del reloj (causa 2 del «desaparece») ni
+    // los avisos. El panel 2048×512 SOLO se redibuja cuando cambia un dato
+    // real del panel (punto/saque/set/nombre/avatar/ping de decena).
+    const seg = Math.max(0, d.timer | 0);
+    const tTxt = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
+    if (tTxt !== lastT) {
+      lastT = tTxt;
+      ctxT.clearRect(0, 0, 256, 96);
+      ctxT.textAlign = 'center';
+      ctxT.textBaseline = 'alphabetic';
+      ctxT.fillStyle = '#eaf2f8';
+      let fT = 76;
+      ctxT.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
+      while (fT > 40 && ctxT.measureText(tTxt).width > 172) {
+        fT -= 2; ctxT.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
+      }
+      ctxT.fillText(tTxt, 128, 48 + Math.round(fT * 0.35));
+      texT.needsUpdate = true;
+    }
+    // mensaje dedicado: misma tipografía/tenca/color/baseline del pintador
+    // (fs 56 → límite 1450 px; baseline = 405 + 0,26·fs → en el canvas
+    // propio, cuyo top es el arte y 341: baseline = 64 + 0,26·fs)
+    let msg = d.message || '';
+    if (msg.length > 72) msg = msg.slice(0, 71) + '…';
+    if (msg !== lastM) {
+      lastM = msg;
+      ctxM.clearRect(0, 0, 1504, 128);
+      ctxM.textAlign = 'center';
+      ctxM.textBaseline = 'alphabetic';
+      let msgFs = 56;
+      ctxM.font = `500 ${msgFs}px Outfit, system-ui, sans-serif`;
+      while (msgFs > 30 && ctxM.measureText(msg).width > 1450) {
+        msgFs -= 2;
+        ctxM.font = `500 ${msgFs}px Outfit, system-ui, sans-serif`;
+      }
+      ctxM.fillStyle = '#f2f4f6';
+      ctxM.fillText(msg, 752, 64 + Math.round(msgFs * 0.26));
+      texM.needsUpdate = true;
+    }
+
+    // AUDIT8 · la clave del panel YA SIN timer (AUDIT7) NI mensaje (AUDIT8)
+    const key = `v2|${d.mode}|${d.player}|${d.ai}|${d.server}|` +
       `${d.gamesPlayer}|${d.gamesAi}|${d.gameNo}|${d.bestOf}|` +
       `${d.rally}|${d.best}|${d.pName}|${d.pPais}|${d.pAvatar}|${d.pMarco}|` +
       `${d.rName}|${d.rPais}|${d.rAvatar}|${d.rMarco}|` +
@@ -3221,41 +3316,9 @@ export function createScoreboard() {
       // centro 1023 (antes 1009.5 con el arte viejo)
       ctx.fillText(T('sb_set1', { n: d.gameNo | 0 }), 1023, 146);
     }
-    // temporizador: AUDIT7 · RELOJ DEDICADO — ya no se pinta en el panel
-    // (su tick 1 Hz obligaba a redibujar y re-subir el canvas entero). El
-    // icono de cronómetro sigue en el ARTE (cara en 941,237); la cifra va
-    // al canvas propio 256×96, alineada como antes: baseline = cy + 0.35·fs.
-    const seg = Math.max(0, d.timer | 0);
-    const tTxt = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
-    if (tTxt !== lastT) {
-      lastT = tTxt;
-      ctxT.clearRect(0, 0, 256, 96);
-      ctxT.textAlign = 'center';
-      ctxT.textBaseline = 'alphabetic';
-      ctxT.fillStyle = '#eaf2f8';
-      let fT = 76;
-      ctxT.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
-      while (fT > 40 && ctxT.measureText(tTxt).width > 172) {
-        fT -= 2; ctxT.font = '700 ' + fT + 'px Outfit, system-ui, sans-serif';
-      }
-      ctxT.fillText(tTxt, 128, 48 + Math.round(fT * 0.35));
-      texT.needsUpdate = true;
-    }
-
-    // ---------- BANDA INFERIOR: los mensajes del juego ----------
-    // AVT4c · arte nuevo: la banda de MALLA mide x 242..1777 · y 345..466
-    // (centro 405.5): baseline = 405 + 0.26·fs (mitad cap arriba, descensor
-    // abajo) — el texto sube y deja de pegarse a la línea inferior
-    let msg = d.message || '';
-    if (msg.length > 72) msg = msg.slice(0, 71) + '…';
-    let msgFs = 56;
-    ctx.font = `500 ${msgFs}px Outfit, system-ui, sans-serif`;
-    while (msgFs > 30 && ctx.measureText(msg).width > 1450) {
-      msgFs -= 2;
-      ctx.font = `500 ${msgFs}px Outfit, system-ui, sans-serif`;
-    }
-    ctx.fillStyle = '#f2f4f6';
-    ctx.fillText(msg, 1009, 405 + Math.round(msgFs * 0.26));
+    // temporizador + mensajes: AUDIT7/AUDIT8 · DEDICADOS — ya no se pintan
+    // en el panel grande (sus canvas propios, ticks ANTES de esta puerta;
+    // el icono de cronómetro y la banda de malla siguen viniendo del ARTE).
 
     // r79 · ICONO DE PING (calidad de conexión) — cabecera del panel central
     if (typeof d.netPing === 'number' && d.netPing >= 0) {

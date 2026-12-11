@@ -1,10 +1,10 @@
 {
-  "version": "3.11.60-AUDIT7",
-  "fase": 269,
-  "faseNombre": "AUDIT7 · abandono=fin (datos de modo mueren en goHomeHall) + reloj dedicado del marcador (canvas 256x96, panel 2048x512 deja de re-subirse 1 Hz)",
+  "version": "3.11.61-AUDIT8",
+  "fase": 270,
+  "faseNombre": "AUDIT8 · reloj NUNCA desaparece (renderOrder panel 10 / reloj-mensaje 11 + tick 1 Hz ANTES de la puerta del panel) + mensaje dedicado del marcador (canvas 1504x128 — el panel 2048x512 deja de repintar y re-subir ~4 MB con cada aviso)",
   "sdk": "1.6.0",
-  "fecha": "2026-12-11",
-  "hub": "v31160-audit7",
+  "fecha": "2026-12-12",
+  "hub": "v31159-audit6",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -12,7 +12,7 @@
     "estacion_orbital": 16,
     "halloween": 4
   },
-  "nota": "r127 · GA2 (despliegue de GA1 con las CLAVES DEL DUEÑO: el dueño creó el juego en gameanalytics.com y facilitó Game Key + Secret Key; quedan integradas en window.PP_GA de 04_boot) · código de juego IDÉNTICO a 3.11.51-GA1 (solo cambian las claves y los sellos) · telemetría analítica en producción: sesiones, progresión, errores, freezes (vigilante REC), VR, economía y champ_rank espejo → dashboard GA sin cuotas; el canal legado del worker se conserva SOLO para el ranking (lectura) · sonda EN VIVO: init + eventos 200 contra api.gameanalytics.com con las claves reales · el bisect del bloqueo en curso (R258 en vivo desde 08:24) no se ve forzado: en XR el aviso de versión nueva es banner de tocar",
-  "tamano": 3119037,
-  "golden": "e50c65e69caff95134685bfb589b8e9b497cb669572517e24f52914694c90040"
+  "nota": "AUDIT8 sobre AUDIT7 · el juego cambia SOLO en el marcador: (1) el temporizador dedicado deja de desaparecer — dos causas raíz: three ordena transparentes por la profundidad del ORIGEN (el reloj, a +13,1 cm del centro del panel y solo 3 mm al frente, se quedaba DETRÁS del panel opaco desde el lado izquierdo del tablero → tapado) y el tick 1 Hz había quedado DETRÁS de la puerta del panel (entre punto y mensaje se congelaba); cura: renderOrder explícito (panel 10 · reloj/mensaje 11) + ticks antes de la puerta. (2) MENSAJE DEDICADO pedido por el dueño: la banda de malla deja el canvas 2048x512 y vive en canvas propio 1504x128 con la misma tipografía/ténca/color/baseline — cada aviso pasa de re-subir ~4,2 MB del panel entero a ~0,73 MB, y el panel grande solo repinta ya con punto/saque/set/nombre/ping de decena · restos: hub sigue anclado a los ZIPs del último release real (procedimiento AUDIT7)",
+  "tamano": 3122693,
+  "golden": "025c84b9ab72fb58cad0de5b79681f4b14c356dd9227cce35a9cd6c076caddcf"
 }

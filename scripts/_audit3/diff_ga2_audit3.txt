@@ -1,0 +1,221 @@
+--- scripts/_audit3/ga2_game.html	2026-12-11 15:51:33.822297455 +0000
++++ scripts/_audit3/audit3_game.html	2026-12-11 15:51:33.825297470 +0000
+@@ -404,5 +404,5 @@
+       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
+       <span class="dot">·</span>
+-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.52-GA2</span>
++      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.56-AUDIT3</span>
+     </div>
+   </main>
+@@ -4787,5 +4787,5 @@
+   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
+   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
+-  const VERSION = '3.11.52-GA2';
++  const VERSION = '3.11.56-AUDIT3';
+   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
+   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
+@@ -5590,5 +5590,12 @@
+   model.traverse((o) => {
+     if (o.isMesh) {
+-      o.castShadow = true;
++      // AUDIT3 · SIN SOMBRA DE PALA (petición del dueño: «la raqueta está
++      // proyectando sombra… si suprimimos la sombra de la pala igual
++      // ganamos también fluidez. La pelota sí, dejarla»): un caster que se
++      // mueve CADA FRAME forzaba el volcado del mapa 1024² continuo
++      // (FLUID4 de dump-a-demanda, derrotado). La sombra visible de la
++      // bola vive en su blob de contacto (updateBlobShadow) y su caster
++      // se queda; la pala NO aporta al gameplay — fuera del depth pass.
++      o.castShadow = false;
+       const mats = Array.isArray(o.material) ? o.material : [o.material];
+       for (const m of mats) {
+@@ -6015,5 +6022,5 @@
+     blade.rotation.x = Math.PI / 2;
+     blade.position.y = mode === 'grip' ? 0.14 : 0;
+-    blade.castShadow = true;
++    blade.castShadow = false;   // AUDIT3 · sin sombra de pala (como el GLB)
+     g.add(blade);
+     const handle = new THREE.Mesh(
+@@ -6058,5 +6065,6 @@
+         model.traverse((o) => {
+           if (!o.isMesh) return;
+-          o.castShadow = true;
++          o.castShadow = false;   // AUDIT3 · la pistola acompaña a la mano
++                                  // CADA FRAME — mismo coste que la pala, fuera
+           const mats = Array.isArray(o.material) ? o.material : [o.material];
+           for (const m of mats) {
+@@ -17921,4 +17929,27 @@
+       return;
+     }
++    // AUDIT1 · PRECARGA REAL BAJO EL TELÓN (el dueño: «que todo esté
++    // montado antes de empezar las partidas» — auditado en vivo, la BSO
++    // del campeonato decodificaba a mitad de partido (+7,5 s del arranque)
++    // y las voces de poder caían en los primeros rallies con hitches de
++    // ~0,5 s). El módulo ya publicó __PP_ARCADE_DATA (init en preload):
++    // la BSO se descarga AQUÍ y el arsenal de superpoderes se precalienta
++    // mientras el telón tapa; una sola descarga por fichero (cachés
++    // federadas megáfono/selector).
++    try {
++      if (g.audio && typeof g.audio._loadArcMusic === 'function') g.audio._loadArcMusic();
++    } catch (ePA0) { /* */ }
++    try { if (typeof g._megaPrewarm === 'function') g._megaPrewarm(); } catch (ePA1) { /* */ }
++    try { if (typeof g._vozSelPrewarm === 'function') g._vozSelPrewarm(); } catch (ePA2) { /* */ }
++    try { if (typeof g._arconoPrecalentar === 'function') g._arconoPrecalentar(); } catch (ePA3) { /* */ }
++    // AUDIT3 · DRENAJE DEL ARSENAL BAJO EL TELÓN: la cola del precaliente
++    // consumía UNA pieza por frame DENTRO de la partida (35 construcciones
++    // THREE repartidas por los primeros segundos = tirones del arranque).
++    // Con el telón delante se hace TODO ahora (es lo que el dueño siempre
++    // entendió que hacía la pantalla de carga).
++    try {
++      const qPA = (typeof g._megaPrewarm === 'function') ? g._megaPrewarmQ : null;
++      if (qPA) { while (qPA.length) { const pPA = qPA.shift(); try { pPA(); } catch (ePA4) { /* */ } } }
++    } catch (ePA5) { /* */ }
+     this.leaveAll();
+     this.activeId = id;
+@@ -17967,4 +17998,12 @@
+       return;
+     }
++    // AUDIT3 · segundo drenaje: el reset de partida (que corre DENTRO de
++    // m.start()) re-llena la cola del precaliente (c12 «arranca al empezar
++    // la partida») — con el telón todavía delante se vuelve a vaciar AQUÍ:
++    // la cola queda a cero y el updateMega ya no construye nada en juego.
++    try {
++      const qPA2 = (typeof g._megaPrewarm === 'function') ? g._megaPrewarmQ : null;
++      if (qPA2) { while (qPA2.length) { const pPA2 = qPA2.shift(); try { pPA2(); } catch (ePA6) { /* */ } } }
++    } catch (ePA7) { /* */ }
+     // r72 · ¿CUÁNDO SE LEVANTA EL TELÓN? La sala del campeonato con sus
+     // claves de arte cargadas (champRoom.loadedKeys tras el update() que
+@@ -17981,4 +18020,5 @@
+         try { telon.cierra(); } catch (eT5) { /* */ }
+       } else {
++        let __compilo = false;
+         try {
+           telon.espera(() => {
+@@ -17989,7 +18029,19 @@
+             const KEYS = ['floor', 'ceil', 'left', 'right', 'back', 'front'];
+             const want = cfg ? KEYS.filter((k) => cfg[k]) : [];
+-            if (!want.length) return true;   // sin arte propio: la sala clásica ya está
+             const have = room.loadedKeys || [];
+-            return want.every((k) => have.includes(k));
++            const ok = want.length
++              ? want.every((k) => have.includes(k)) : true;
++            // AUDIT3 · PRECOMPILACIÓN DE SHADERS BAJO EL TELÓN (una sola
++            // vez, en cuanto el arte del campeonato está): sin esto, cada
++            // material nuevo compilaba SU programa en el primer render
++            // real — hitches de cientos de ms al empezar la partida (el
++            // dueño: «empieza muy lento y con el tiempo se recupera»).
++            // renderer.compile recorre TODA la escena (incluidas las
++            // piezas del arsenal aún invisibles) y cachea programas.
++            if (ok && !__compilo && g.renderer) {
++              __compilo = true;
++              try { g.renderer.compile(g.scene, g.camera); } catch (eC1) { /* */ }
++            }
++            return ok;
+           });
+         } catch (eT6) { try { telon.cierra(); } catch (eT7) { /* */ } }
+@@ -20483,4 +20535,22 @@
+       try {
+         this._switchModeCuerpo(mode);
++        // AUDIT1 · PRECARGA REAL BAJO EL VELO (lo que el dueño siempre
++        // entendió que hacía la pantalla de carga y NO hacía: el velo era
++        // solo cosmético — auditado en vivo, el arsenal caía a mitad de
++        // partido). El bucle sigue detrás del negro y el cierre estable
++        // RETIENE el velo mientras los decodes tiren (frames >120 ms
++        // reinician la cuenta de estabilidad, MAX_ESPERA 6 s de techo).
++        try { this._megaPrewarm(); } catch (ePW0) { /* */ }
++        try { this._vozSelPrewarm(); } catch (ePW1) { /* */ }
++        try { this._arconoPrecalentar(); } catch (ePW2) { /* */ }
++        // AUDIT3 · drenaje COMPLETO del arsenal bajo el velo (una pieza
++        // por frame EN PARTIDA = tirones del arranque) + precompilación de
++        // shaders de toda la escena: la partida arranca caliente, sin
++        // compilar programas en el primer intercambio.
++        try {
++          const qPW = this._megaPrewarmQ;
++          if (qPW) { while (qPW.length) { const pPW = qPW.shift(); try { pPW(); } catch (ePW3) { /* */ } } }
++        } catch (ePW4) { /* */ }
++        try { if (this.renderer && this.renderer.compile) this.renderer.compile(this.scene, this.camera); } catch (ePW5) { /* */ }
+       } finally {
+         try { CARGA.cierraAuto(500); } catch (eVeloC) { /* */ }
+@@ -40931,5 +41001,17 @@
+           .then((r2) => r2.arrayBuffer())
+           .then((ab) => A.ctx.decodeAudioData(ab))
+-          .then((buf) => { entry.buf = buf; entry.busy = false; })
++          .then((buf) => {
++            entry.buf = buf; entry.busy = false;
++            // AUDIT1 · FEDERACIÓN de cachés: el MISMO fichero lo comparten
++            // la voz del selector (sel_<id>) y la voz del megáfono (<id>) —
++            // antes cada mapa lo descargaba y decodificaba POR SU CUENTA
++            // (el auditivo en vivo vio poder_31..57.mp3 descargados DOS
++            // veces: hitches de ~0,5 s repartidos por la partida). Quien
++            // llega primero alimenta AL MAPA HERMANO si su hueco está libre.
++            try {
++              const ex = A._megaVozBuf[key];
++              if (!ex || (!ex.buf && !ex.busy)) A._megaVozBuf[key] = entry;
++            } catch (eF) { /* nunca rompe */ }
++          })
+           .catch(() => { entry.busy = false; entry.failed = true; });
+       }
+@@ -41365,5 +41447,14 @@
+         .then((r) => r.arrayBuffer())
+         .then((ab) => A.ctx.decodeAudioData(ab))
+-        .then((buf) => { entry.buf = buf; entry.busy = false; })
++        .then((buf) => {
++          entry.buf = buf; entry.busy = false;
++          // AUDIT1 · FEDERACIÓN (espejo de _vozSelPrewarm): el buffer del
++          // megáfono alimenta también la voz del selector — un solo fetch
++          // y un solo decode por fichero de voz, en ambos idiomas.
++          try {
++            const ex = A._megaVozBuf['sel_' + key];
++            if (!ex || (!ex.buf && !ex.busy)) A._megaVozBuf['sel_' + key] = entry;
++          } catch (eF2) { /* nunca rompe */ }
++        })
+         .catch(() => { entry.busy = false; entry.failed = true; });
+     } catch { /* el audio NUNCA rompe el bucle del juego */ }
+@@ -46882,5 +46973,5 @@
+           }
+         }
+-      } else if (!this.aiToss && _dbPrepara) {
++      } else if (!this.aiToss && (_dbPrepara || !this.doblesActivo)) {
+         // la CPU camina a su posición de saque, sostiene la bola y la lanza:
+         // nada de sacar desde donde la pilló el punto anterior
+@@ -51192,5 +51283,11 @@
+  * del swing ya no se infla (Δpos real ÷ cap de 1/30) y el golpe no depende
+  * del lag del casco. Frames < 33 ms (72-120 Hz): dt == dtFis, bit a bit. */
+-const PASO_TUNE = { uiMax: 1 / 30, fisMax: 1 / 45 };
++// AUDIT3 · fisMax 1/45 → 1/30 (informe del dueño: «las partidas van muy
++// lentas, van a cámara lenta… con el tiempo se recupera»): con el cap de
++// 22,2 ms todo frame de 22-33 ms (30-45 FPS) integraba MENOS tiempo del
++// real — la bola al 66-100 % y el vuelo se LEÍA a cámara lenta justo en
++// los baches del arranque. El cap sigue blindando el barrido (33 ms máx =
++// 16 subpasos a 480 Hz, dentro del tope 96) y a 72/90/120 Hz nunca toca.
++const PASO_TUNE = { uiMax: 1 / 30, fisMax: 1 / 30 };
+ /* MOD90 (v3.8.0) · fisMax 1/12 → 1/45 (espec del dueño): el cap del dt de
+  * física baja a 22,2 ms para el DESACOPLAO ESTRICTO física/render — a 72/90
+@@ -59540,5 +59637,17 @@
+   function start(gme) {
+     const gm = gme || g();
+-    if (!gm || active) return;
++    if (!gm) return;
++    // AUDIT3 · AUTOCURA (el dueño: «el botón de tutorial no funciona» —
++    // sin MENSAJE ni reacción: el guardia silencioso de `active` pegado).
++    // Si una sesión media-muerta dejó active=true pero la academia ya no
++    // está en escena (sin tutV1 vivo / sin panel visible), el resto se
++    // desmonta y el arranque PROSIGUE limpio. Los guardias que callan
++    // ahora AVISAN en el mensaje del árbitro.
++    if (active) {
++      const viva = !!(G && G.tutV1 && grp && grp.visible);
++      if (viva) return;              // de verdad en marcha: no duplicar
++      try { stop({}); } catch (eAu) { active = false; }   // restos fuera
++      active = false;
++    }
+     if (gm.net && gm.net.online) {
+       gm.rules.message = T('tut_bad_online');
+@@ -59994,5 +60103,8 @@
+     plano.renderOrder = 9999;
+     plano.frustumCulled = false;
+-    plano.position.z = -0.55;
++    // AUDIT1 · el dueño: «el icono está pegado a la cara, debería estar
++    // metro y medio o dos más alejado de la cabeza» — era 0,55 m (a un
++    // palmo del visor); 2,15 m = 0,55 + 1,60 de más, zona cómoda del HUD.
++    plano.position.z = -2.15;
+     plano.visible = false;
+     grupo = new THREE.Group();

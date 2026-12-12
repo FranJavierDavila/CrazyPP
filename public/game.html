@@ -403,7 +403,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.64-SET2</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.65-FX1</span>
     </div>
   </main>
 
@@ -4786,7 +4786,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.64-SET2';
+  const VERSION = '3.11.65-FX1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -7149,6 +7149,9 @@ const ICONOS_MENUS = {
     entrar: { src: 'assets/externos/icono_entrar.png', escala: 1.0 },
     // r194 · FASE 194 · el medallón del RETO DEL DÍA (rejilla JUGAR)
     desafio: { src: 'assets/externos/icono_desafio.png', escala: 1.0 },
+    // fase 275 · CONCHA DE ECONOMÍA (el dueño sube moneda.png: el icono de
+    // moneda oficial — también sprite del FX de compra de la tienda)
+    monedas: { src: 'assets/ui/moneda.png', escala: 1.0 },
   },
 };
 
@@ -7665,6 +7668,14 @@ const CONFIG_SECCIONES = {
     desafio: { tituloKey: 'des_lbl', icono: 'desafio', volver: 'page:jugar' },
     carreradiv: { tituloKey: '', icono: 'carrera', volver: 'carrera:abre',
       dinamico: 'carreradiv' },
+    // fase 275 · CONCHA PROPIA para Economía y Perfiles del Dispositivo
+    // (informe del dueño: «aparece debajo de nuestro botón volver un botón
+    // para ir atrás que debe desaparecer… sólo debe aparecer nuestro botón
+    // Volver, que siempre vuelve a la cartela previa, en este caso Mi
+    // Perfil»). Antes caían al fallback (sin título, volver page:main) y
+    // cada pintor añadía su propio botón ‹ — el duplicado que se jubila.
+    eco: { tituloKey: 'eco_t', icono: 'monedas', volver: 'page:perfil' },
+    perfiles: { tituloKey: 'perf_sel', icono: 'usuario', volver: 'page:perfil' },
   },
   rejillas: {
     ajustes: { columnas: ['C', 'R'], y: 300, h: 220, gap: 24,
@@ -15712,13 +15723,19 @@ function createScoreboard() {
       lado(false, d.rName, d.rPais, d.rAvatar, d.rMarco, d.ai);
     }
 
-    // saque: los circulitos del arte se rellenan de oro (AVT4c: medidos
-    // en el arte nuevo (725,231) y (1312,231), r del trazo ≈ 22)
+    // saque: los circulitos del arte se rellenan de oro · fase 275 ·
+    // REMEDIDA píxel a píxel sobre marcador.png (escaneo por filas/columnas
+    // de cada anillo): los centros REALES son (723.5, 234.5) y (1295.5,
+    // 234.5) con radio exterior ≈ 23.5 — la medida AVT4c (725,231)/
+    // (1312,231) con r 17 quedaba descentrada (hasta ~16 px en el lado
+    // derecho, informe del dueño: «debe estar centrado y tapando
+    // perfectamente el mismo»). Disco r 24 centrado: cubre el anillo
+    // entero con medio píxel de margen para el antialiasing.
     if (d.server === 'player' || d.server === 'ai') {
       const izqSaca = d.server === 'player';
       ctx.fillStyle = '#f2c14e';
       ctx.beginPath();
-      ctx.arc(izqSaca ? 725 : 1312, 231, 17, 0, Math.PI * 2);
+      ctx.arc(izqSaca ? 723.5 : 1295.5, 234.5, 24, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -19245,6 +19262,28 @@ class PingPongGame {
     this.menuHover = [-1, -1];   // hover INDEPENDIENTE por mando (v2.16)
     this._palaSalirAsk = false;  // r85 · autorización de salida del ajuste
     this._tiendaCompra = null;   // r85 · TIENDA CRAZY: compra pendiente {tipo, id}
+    // fase 275 · FX DE COMPRA (encargo del dueño): al pulsar Comprar salen
+    // 5 monedas del icono del saldo, describen una curva hasta el botón
+    // (doble de tamaño a mitad de vuelo, se apagan al llegar) durante ~2 s,
+    // con sonidito de moneda por salida y el contador descontando a saltos
+    // (un poco mayor, latiendo blanco→amarillo). Al terminar corre la
+    // compra REAL del cauce r85. _compraOv = overlay pequeño (patrón
+    // medallón P1b) colgado de la panela C — el vuelo se repinta a ~30 Hz
+    // sin tocar el lienzo grande (0,9 MB/frame, no los 9,61 de la rodaja).
+    this._compraFx = null;         // {tc,coste,t0,mon0,monAct,pasos,hechos,salidas,flash}
+    this._compraOv = null;         // malla overlay del vuelo (hija de la C)
+    this._compraOvCv = null;       // canvas pequeño del vuelo
+    this._compraOvTex = null;      // CanvasTexture del vuelo
+    this._compraZona = null;       // zona px lienzo que cubre el overlay
+    this._compraIcono = null;      // centro px del icono del saldo (lo fija el pintor)
+    this._compraBoton = null;      // centro px del botón Comprar (ídem)
+    this._compraFxRaf = 0;         // rAF del vuelo (se desarma al cerrar)
+    this._compraFxTmo = 0;         // relevo por timer (pestaña oculta)
+    this._monedaImg = null;        // sprite del dueño (assets/ui/moneda.png)
+    try {
+      this._monedaImg = new Image();
+      this._monedaImg.src = 'assets/ui/moneda.png';
+    } catch (eMonImg) { /* sin sprite: moneda pintada */ }
     // r98 · GESTOS CONTINUOS del menú: arrastre de deslizadores (gatillo
     // apretado moviendo el mando a izq/der) y AGARRE de la mesa (rayo de
     // selección + subir/bajar con la altura del mando 1:1).
@@ -23882,6 +23921,10 @@ class PingPongGame {
         this.menuRects = rects;
         this._menuState = this.rules.state;
         this._menuTipDraw(c, rects);
+        // fase 275 · FX DE COMPRA: los saltos del contador llegan con ZONA
+        // (la línea de saldo) — autorizada SÓLO con el fx vivo (contrato
+        // P4 intacto: cualquier otro repintado de la tienda sigue completo)
+        if (this._compraFx) this._menuZonaAutorizada = true;
         this._menuTexSube();
         return;
       }
@@ -27617,11 +27660,35 @@ class PingPongGame {
       c.font = `800 ${fA}px Outfit, system-ui, sans-serif`;
     }
     c.fillText(pregunta, xM + wM / 2, yM + 140);
-    c.fillStyle = mon >= coste ? '#8ce99a' : '#ffa94d';
-    c.font = '700 24px Outfit, system-ui, sans-serif';
-    c.fillText(T('mon_bal', { n: mon }) +
-      (mon < coste ? ' · ' + T('shop_falta', { n: coste - mon }) : ''),
-      xM + wM / 2, yM + 190);
+    // fase 275 · saldo del modal CON ICONO de moneda (el sprite del dueño
+    // moneda.png junto al número; sin sprite, disco dorado pintado) y,
+    // durante el FX de compra, la cifra DESCUENTA a saltos un poco mayor
+    // y latiendo blanco→amarillo (spec del dueño).
+    const fxM = this._compraFx;
+    const monV = fxM ? fxM.monAct : mon;
+    const tBal = T('mon_bal', { n: monV }) +
+      (!fxM && mon < coste ? ' · ' + T('shop_falta', { n: coste - mon }) : '');
+    c.font = fxM ? '900 30px Outfit, system-ui, sans-serif'
+      : '700 24px Outfit, system-ui, sans-serif';
+    const wBal = c.measureText(tBal).width;
+    const cxB = xM + wM / 2, yB = yM + 190;
+    const icX = cxB - wBal / 2 - 30, icY = yB - 2;
+    if (this._monedaImg && this._monedaImg.complete &&
+        this._monedaImg.naturalWidth) {
+      c.drawImage(this._monedaImg, icX - 19, icY - 19, 38, 38);
+    } else {
+      c.fillStyle = '#f2c14e'; c.beginPath();
+      c.arc(icX, icY, 19, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#c99a18'; c.lineWidth = 4;
+      c.beginPath(); c.arc(icX, icY, 13, 0, Math.PI * 2); c.stroke();
+    }
+    c.fillStyle = fxM
+      ? (performance.now() < fxM.flash ? '#ffd257' : '#ffffff')
+      : (mon >= coste ? '#8ce99a' : '#ffa94d');
+    c.fillText(tBal, cxB, yB);
+    // los dos extremos del vuelo del fx (px lienzo): icono → Comprar
+    this._compraIcono = { x: icX, y: icY };
+    this._compraBoton = { x: xM + 90 + 190, y: yM + hM - 150 + 55 };
     const bw = 380, bh = 110, gy = yM + hM - 150;
     const hovS = this.menuHover.includes(rects.length);
     this._vestRR(c, xM + 90, gy, bw, bh, 24);
@@ -27654,6 +27721,222 @@ class PingPongGame {
     rects.push({ x: xM + wM - 90 - bw, y: gy, w: bw, h: bh, id: 'shop:no' });
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
+  }
+
+  /* =====================================================================
+   *  fase 275 · FX DE COMPRA — el vuelo de las monedas (encargo del dueño)
+   *  ---------------------------------------------------------------------
+   *  «Pulso el botón de Comprar, sale una tanda de 5 monedas espaciadas
+   *  durante 2 segundos… en ese intervalo suena el ruido de monedas y el
+   *  contador se va descontando a intervalos hasta quedar en la cifra
+   *  final, en ese descuento el tamaño de los caracteres puede ser
+   *  ligeramente superior y puede ir variando de color entre el blanco
+   *  actual y el amarillo». Las monedas salen del icono del saldo, en
+   *  curva hasta el botón Comprar: mismo tamaño del icono al salir, doble
+   *  a mitad de vuelo, se apagan al llegar.
+   *  Piezas: _compraFxArma (estado + overlay) · _compraFxTick (rAF: salidas
+   *  + sonido, llegadas + salto del contador, fin → compra real del cauce
+   *  r85 vía _compraConcreta) · _compraFxPinta (curva Bézier). El overlay
+   *  es hijo de la panela C (patrón medallón P1b): ~0,9 MB por frame, el
+   *  lienzo grande SÓLO repinta la línea de saldo (5 saltos con zona P4).
+   *  ===================================================================== */
+  _compraFxArma(tc, coste) {
+    if (this._compraFx) return false;
+    const li = CONFIG_MENUS.lienzo;
+    const wM = 980, hM = 430;
+    const xM = (li.ancho - wM) / 2, yM = (li.alto - hM) / 2 + 40;
+    // zona del vuelo: del saldo al botón Comprar, con holgura para el icono
+    const zx = xM + 40, zy = yM + 100, zw = wM - 80, zh = hM - 150;
+    const pa = CONFIG_MENUS.arco.panelas[1];
+    if (zx < pa.x + 2 || zx + zw > pa.x + pa.w - 2 ||
+        zy < 2 || zy + zh > li.alto - 2) return false;
+    const mon0 = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    if (coste <= 0 || coste > mon0) return false;   // sin saldo: cauce clásico
+    const paso = Math.floor(coste / 5);
+    const pasos = [paso, paso, paso, paso, coste - 4 * paso];
+    this._compraZona = { x: zx, y: zy, w: zw, h: zh };
+    if (!this._compraOv) {
+      const cv = document.createElement('canvas');
+      cv.width = zw; cv.height = zh;
+      const tex = new THREE.CanvasTexture(cv);
+      try { tex.colorSpace = THREE.SRGBColorSpace; } catch (eCT) { /* */ }
+      this._compraOv = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true,
+          depthWrite: false }));
+      this._compraOv.renderOrder = 3;
+      this._compraOv.visible = false;
+      this._compraOvCv = cv;
+      this._compraOvTex = tex;
+    }
+    if (!this._compraOv) return false;
+    this._compraFx = { tc, coste, t0: performance.now(), mon0,
+      monAct: mon0, pasos, hechos: 0, salidas: 0, flash: 0, rep: -1000 };
+    const pasoRaf = () => {
+      if (!this._compraFx || this.disposed) return;
+      try { this._compraFxTick(); } catch (eCFT) { this._compraFxCierra(); }
+      if (this._compraFx) {
+        this._compraFxRaf = requestAnimationFrame(pasoRaf);
+      }
+    };
+    this._compraFxRaf = requestAnimationFrame(pasoRaf);
+    // relevo por TIMER: con la pestaña oculta el rAF se congela entero y la
+    // tanda (y la compra REAL al final) nunca llegaría — el relé de 250 ms
+    // garantiza que el descuento y la compra completan SIEMPRE; el vuelo
+    // se repinta cuando el rAF vuelve (los saltos son por tiempo real).
+    const pasoT = () => {
+      if (!this._compraFx || this.disposed) return;
+      try { this._compraFxTick(); } catch (eCFT2) { this._compraFxCierra(); }
+      if (this._compraFx) this._compraFxTmo = setTimeout(pasoT, 250);
+    };
+    this._compraFxTmo = setTimeout(pasoT, 250);
+    return true;
+  }
+
+  _compraFxCierra() {
+    if (this._compraFxRaf) {
+      try { cancelAnimationFrame(this._compraFxRaf); } catch (eCR) { /* */ }
+      this._compraFxRaf = 0;
+    }
+    if (this._compraFxTmo) {
+      try { clearTimeout(this._compraFxTmo); } catch (eCR2) { /* */ }
+      this._compraFxTmo = 0;
+    }
+    this._compraFx = null;
+    if (this._compraOv) this._compraOv.visible = false;
+  }
+
+  _compraOvSincro() {
+    const ov = this._compraOv;
+    if (!ov || !this._compraFx || !this.menuOpen || !this._compraZona) {
+      if (ov) ov.visible = false;
+      return;
+    }
+    const pa = CONFIG_MENUS.arco.panelas[1];
+    const hostMesh = this._menuPanelaDe && this._menuPanelaDe[pa.id];
+    if (!hostMesh) { ov.visible = false; return; }
+    const esc = pa.altoM / CONFIG_MENUS.lienzo.alto;
+    const z = this._compraZona;
+    if (ov.geometry.parameters.width !== z.w * esc) {
+      ov.geometry.dispose();
+      ov.geometry = new THREE.PlaneGeometry(z.w * esc, z.h * esc);
+    }
+    if (ov.parent !== hostMesh) hostMesh.add(ov);
+    ov.position.set(
+      (z.x + z.w / 2 - pa.x - pa.w / 2) * (pa.anchoM / pa.w),
+      -((z.y + z.h / 2) - CONFIG_MENUS.lienzo.alto / 2) * esc,
+      0.0035);   // delante de la panela, como el medallón P1b (0,003)
+    ov.visible = true;
+  }
+
+  _compraFxTick() {
+    const fx = this._compraFx;
+    if (!fx) return;
+    if (!this.menuOpen) { this._compraFxCierra(); return; }
+    const t = performance.now() - fx.t0;
+    // salidas cada 500 ms — sonidito de moneda al DESPEGAR cada una
+    while (fx.salidas < 5 && t >= fx.salidas * 500) {
+      try {
+        this.audio.playOsc(1046, 1568, 0.05, 'sine', 0.12, 0);
+        this.audio.playOsc(1568, 2093, 0.08, 'sine', 0.10, 0.05);
+      } catch (eCS) { /* */ }
+      fx.salidas++;
+    }
+    // llegadas: el contador baja a saltos (5 pasos; latido amarillo breve)
+    while (fx.hechos < 5 && t >= (fx.hechos + 1) * 500) {
+      fx.monAct -= fx.pasos[fx.hechos];
+      fx.flash = performance.now() + 380;
+      fx.hechos++;
+      // repintado dirigido: sólo la línea de saldo del modal (P4: sube la
+      // rodaja C, las otras dos panelas conservan su textura)
+      const yL = (CONFIG_MENUS.lienzo.alto - 430) / 2 + 40 + 190;
+      this.drawMenu({ x: CONFIG_MENUS.lienzo.ancho / 2 - 320,
+        y: yL - 46, w: 640, h: 92 });
+    }
+    if (t >= 2600) {   // tanda completa → la compra REAL del cauce r85
+      const tcFin = fx.tc;
+      this._compraFxCierra();
+      this._compraConcreta(tcFin);
+      return;
+    }
+    // el vuelo se repinta a ~30 Hz (throttle por tiempo desde el último)
+    if (t - fx.rep >= 33) { fx.rep = t; this._compraFxPinta(t); }
+  }
+
+  _compraFxPinta(t) {
+    this._compraOvSincro();
+    const ov = this._compraOv;
+    if (!ov || !ov.visible || !this._compraZona) return;
+    const fx = this._compraFx;
+    const cv = this._compraOvCv, c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    if (!fx) return;
+    const z = this._compraZona;
+    const ic = this._compraIcono ||
+      { x: (CONFIG_MENUS.lienzo.ancho - 980) / 2 + 400,
+        y: (CONFIG_MENUS.lienzo.alto - 430) / 2 + 40 + 190 };
+    const bt = this._compraBoton ||
+      { x: (CONFIG_MENUS.lienzo.ancho - 980) / 2 + 280,
+        y: (CONFIG_MENUS.lienzo.alto - 430) / 2 + 40 + 335 };
+    const p0x = ic.x - z.x, p0y = ic.y - z.y;
+    const p2x = bt.x - z.x, p2y = bt.y - z.y;
+    // control del arco: bombea hacia arriba (curva pronunciada, no recta)
+    const p1x = (p0x + p2x) / 2 + (p2y - p0y) * 0.30;
+    const p1y = (p0y + p2y) / 2 - Math.abs(p2x - p0x) * 0.25 - 70;
+    const im = this._monedaImg;
+    const R = 19;   // sale con el MISMO tamaño del icono (38 px de diámetro)
+    for (let i = 0; i < 5; i++) {
+      const ts = t - i * 500;   // ms desde la salida de ESTA moneda
+      if (ts < 0 || ts > 500) continue;
+      const u = ts / 500;
+      const e = u * u * (3 - 2 * u);   // smoothstep: despega y aterriza suave
+      const bx = (1 - e) * (1 - e) * p0x + 2 * (1 - e) * e * p1x + e * e * p2x;
+      const by = (1 - e) * (1 - e) * p0y + 2 * (1 - e) * e * p1y + e * e * p2y;
+      // tamaño: 1× al salir · 2× a mitad de vuelo · se apaga al llegar
+      const s = R * (u < 0.5 ? 1 + 2 * u : 4 - 4 * u);
+      c.save();
+      c.globalAlpha = u > 0.82 ? Math.max(0, (1 - u) / 0.18) : 1;
+      c.translate(bx, by);
+      c.rotate((u - 0.5) * 1.3);
+      if (im && im.complete && im.naturalWidth) {
+        c.drawImage(im, -s, -s, s * 2, s * 2);
+      } else {
+        c.fillStyle = '#f2c14e';
+        c.beginPath(); c.arc(0, 0, s, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#c99a18'; c.lineWidth = Math.max(2, s * 0.22);
+        c.beginPath(); c.arc(0, 0, s * 0.72, 0, Math.PI * 2); c.stroke();
+      }
+      c.restore();
+    }
+    this._compraOvTex.needsUpdate = true;
+  }
+
+  /** fase 275 · la compra REAL (antes inline en el case 'shop'): el cauce
+   *  r85 íntegro — comprado = seleccionado en mesa/bola, mensaje y blip.
+   *  El fx la difiere al final de la tanda; el fallback sin overlay la
+   *  corre al momento. */
+  _compraConcreta(tc) {
+    const def = this._tiendaDef(tc.tipo, tc.id);
+    const coste = def ? this._tiendaCoste(tc.tipo, def) : null;
+    if (def && coste != null) {
+      if (this._comprar(tc.tipo, tc.id, coste)) {
+        if (tc.tipo === 'mesa') {
+          try { localStorage.setItem('pp_mesaskin', def.id); } catch { /* */ }
+          this._mesaTinte(def);
+        } else if (tc.tipo === 'bola') {
+          try { localStorage.setItem('pp_bolaskin', def.id); } catch { /* */ }
+          this._bolaTinte(def);
+        }
+        this.rules.message = T('shop_ok',
+          { v: this._tiendaNombre(tc.tipo, def), n: coste });
+        this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
+      } else {
+        this.rules.message = T('shop_falta', { n: coste });
+        this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+      }
+    }
+    this.drawMenu();
   }
 
 
@@ -29245,10 +29528,11 @@ class PingPongGame {
                 (this.ppEstilo || 'clasico')) || OPPONENT_STYLES[0];
               return __ppLang === 'en' ? estAct.en : estAct.es;
             })(), act: this.ppEstilo !== 'clasico' },
-          // M7c (r119) · DOBLES 2v2 (PROTOTIPO) — naranja experimental
-          { id: 'dobles', icono: 'multijugador',
-            grad: ['#ff6026', '#d02c00'], et: T('dobles_btn'),
-            act: !!this.doblesActivo },
+          // M7c (r119) · DOBLES 2v2 (PROTOTIPO) — JUBILADO de Ajustes
+          // (fase 275, informe del dueño: «la opción de probar partida de
+          // dobles ya no tiene sentido tenerla ahí»). El cauce 'dobles' del
+          // despachador SOBREVIVE (la QA lo ejercita y el motor de dobles
+          // es el mismo que sirve al Multijugador de la fase 251).
           // r78 · SISTEMA DE ALERTAS (petición del dueño): abierto para
           // todos POR DEFECTO; aquí se silencia (AJUSTES › JUEGO)
           { id: 'alertas', icono: 'multijugador',
@@ -29810,6 +30094,7 @@ class PingPongGame {
   closeMenu() {
     this._resetArm = false;   // v2.66: cerrar el menú desarma el borrado
     this._tiendaCompra = null;   // r85 · la tienda no sobrevive al cierre
+    this._compraFxCierra();   // fase 275 · el vuelo de monedas tampoco
     if (this.menuOpen) this.toggleMenu();
   }
 
@@ -30326,7 +30611,13 @@ class PingPongGame {
           const px = paHit.x + hit.uv.x * paHit.w;
           const py = (1 - hit.uv.y) * CONFIG_MENUS.lienzo.alto;
           idx = this.menuRects.findIndex((r) =>
-            px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+            (this._tiendaCompra && r.id !== 'shop:si' && r.id !== 'shop:no')
+              ? false   // fase 275 · modal de compra ABIERTO: sólo sus dos
+                        // botones reciben el punto — el findIndex global
+                        // hacía ganar a la rejilla de debajo (informe del
+                        // dueño: «al darle a comprar me compró un avatar
+                        // que estaba debajo del botón» y Cancelar muerto)
+              : (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h));
           // cursor sobre el panel (uv -> plano del panel). El eje Y del plano
           // es uv.y=1 ARRIBA (v2.24: nunca se pinta espejado en vertical).
           // r68 · el cursor vive en la panela tocada: local→grupo (la
@@ -31256,6 +31547,7 @@ class PingPongGame {
         // (carrusel de posters en el fondo actual). Sin XR (portada 2D) o
         // sin catálogo cargado, cae a la página legada como hasta hoy.
         this._tiendaCompra = null;   // r85 · la tienda no sobrevive a la navegación
+        this._compraFxCierra();   // fase 275 · el vuelo de monedas tampoco
         this._pinAviso = null;   // r243 · el aviso del gestor de perfiles tampoco
         // AJUS2 · fase 214 · «Ajustes» ya NO abre una cartela 3D aparte:
         // vive en la panela del arco como el apartado JUGAR (cartela
@@ -32585,32 +32877,34 @@ class PingPongGame {
         // ns). Comprado = seleccionado (misma vía que el clic de skin).
         const tc = this._tiendaCompra;
         this._tiendaCompra = null;
+        if (tc && arg === 'no') {
+          // fase 275 · CANCELAR funciona siempre — y si la tanda de monedas
+          // está en vuelo la aborta SIN compra (nada se cobró todavía).
+          this._compraFxCierra();
+        }
         if (tc && arg === 'si') {
+          // fase 275 · FX DE COMPRA: la compra REAL se difiere al final de
+          // la tanda (5 monedas · ~2,5 s · sonido y contador a saltos). Un
+          // segundo toque de Comprar durante el vuelo NO la duplica. Si el
+          // fx no puede armarse (saldo insuficiente, sin panela C…) el
+          // cauce r85 clásico corre al momento, como siempre.
+          const defF = this._tiendaDef(tc.tipo, tc.id);
+          const costeF = defF ? this._tiendaCoste(tc.tipo, defF) : null;
+          if (!this._compraFx && costeF != null &&
+              this._compraFxArma(tc, costeF)) {
+            this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+            const liZ = CONFIG_MENUS.lienzo;
+            this.drawMenu({ x: (liZ.ancho - 980) / 2,
+              y: (liZ.alto - 430) / 2 + 40, w: 980, h: 430 });
+            break;
+          }
           // TIENDA1 · fase 238 · el cauce r85 se abre a las 5 familias de
           // la tienda (avatar · marco · bola · mesa · poder) vía
           // _tiendaDef/_tiendaCoste — precios REALES del catálogo (el
           // superpoder cuesta TIENDA_PODER_COSTE). Mesa/bola conservan su
           // regla r85 «comprado = seleccionado»; avatar/marco/poder se
           // ADQUIEREN sin equipar (se equipan en Mi perfil / el Arcano).
-          const def = this._tiendaDef(tc.tipo, tc.id);
-          const coste = def ? this._tiendaCoste(tc.tipo, def) : null;
-          if (def && coste != null) {
-            if (this._comprar(tc.tipo, tc.id, coste)) {
-              if (tc.tipo === 'mesa') {
-                try { localStorage.setItem('pp_mesaskin', def.id); } catch { /* */ }
-                this._mesaTinte(def);
-              } else if (tc.tipo === 'bola') {
-                try { localStorage.setItem('pp_bolaskin', def.id); } catch { /* */ }
-                this._bolaTinte(def);
-              }
-              this.rules.message = T('shop_ok',
-                { v: this._tiendaNombre(tc.tipo, def), n: coste });
-              this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
-            } else {
-              this.rules.message = T('shop_falta', { n: coste });
-              this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
-            }
-          }
+          this._compraConcreta(tc);
         }
         this.drawMenu();
         break;
@@ -33954,11 +34248,11 @@ class PingPongGame {
     let eco = null;
     try { eco = (this.stats && this.stats.ecoHoy) ? this.stats.ecoHoy() : null; } catch (eE) { /* */ }
     const eco0 = eco || { total: 0, tope: 0, globalTope: false, monedas: 0, filas: [] };
-    // cabecera: volver + título
-    btn('page:perfil', x0, 150, 120, 96, '‹', false, undefined, undefined, 34);
-    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.font = '900 56px Outfit, system-ui, sans-serif';
-    c.fillText(T('eco_t'), x0 + 150, 215);
+    // fase 275 · la CONCHA PROPIA de esta página (c02 shell 'eco') pinta el
+    // VOLVER del dueño (→ Mi Perfil) y el título «ECONOMÍA» — el botón ‹
+    // propio se jubila: era el duplicado del informe («sólo debe aparecer
+    // nuestro botón Volver»).
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     // panel superior · estado del día + monedero total
     panel(x0, 280, W, 150);
     c.fillStyle = eco0.globalTope ? '#ff9d5c' : '#35c8ff';
@@ -34274,11 +34568,11 @@ class PingPongGame {
     const API = (typeof window !== 'undefined') ? window.__PP_PERFILES : null;
     let lista = [];
     try { lista = API ? API.lista() : []; } catch (ePL) { /* */ }
-    btn('page:perfil', x0, 150, 120, 96, '‹', false, undefined, undefined, 34);
-    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.font = '900 56px Outfit, system-ui, sans-serif';
-    c.fillText(T('perf_sel'), x0 + 150, 215);
-    const y0 = 300, hF = 132, sep = 16, maxF = 6;   // 5 perfiles + INVITADO
+    // fase 275 · concha PROPIA (c02 shell 'perfiles'): el VOLVER del dueño
+    // (→ Mi Perfil) y el título los pinta la concha — el botón ‹ duplicado
+    // se jubila y las filas suben a su hueco (y0 300 → 200).
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    const y0 = 200, hF = 132, sep = 16, maxF = 6;   // 5 perfiles + INVITADO
     lista.slice(0, maxF).forEach((p, i) => {
       const y = y0 + i * (hF + sep);
       panel(x0, y, W, hF);

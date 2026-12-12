@@ -1,3 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.11.64-SET2, fase 274 · SET2: adiós al panel-imagen de Nuevo Set → texto corporativo Outfit 800 sobre el centro de la mesa (funde 0,5 s · sostiene 2 s · funde 0,5 s · renderOrder 12 sobre el marcador); sello actualizado
-# por bump_version.py desde 3.11.63-P4)
-4fc1744bf9a534a4b30bbc0a778010e76eb735a02d61f765fa5883738a3b672f
+# SHA256 del game.html que produjo esta división (3.11.65-FX1, fase 275 · FX1 · ajustes del dueño: punto de saque remedido píxel a píxel sobre marcador.png (centra y tapa el círculo), fuera el botón atrás duplicado en Economía y Perfiles del Dispositivo (concha propia → Mi Perfil), modal de la tienda aislado (Cancelar funciona y Comprar ya no compra lo de debajo) y el FX DE COMPRA: 5 monedas con el icono del dueño moneda.png en curva hacia Comprar (2x a mitad de vuelo, se apagan al llegar), sonidito por moneda y contador descendente a saltos latiendo blanco→amarillo; DOBLES 2v2 se retira de Ajustes (el cauce sobrevive para Multijugador); golden refrescado tras rebuild con build_game.py --escribir
+a1b8ec9e616577616813c6baf0ff19026de823db2a743a044ae450530f6d4f43

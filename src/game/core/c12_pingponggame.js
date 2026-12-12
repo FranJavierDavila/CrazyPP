@@ -419,6 +419,28 @@ export class PingPongGame {
     this.menuHover = [-1, -1];   // hover INDEPENDIENTE por mando (v2.16)
     this._palaSalirAsk = false;  // r85 · autorización de salida del ajuste
     this._tiendaCompra = null;   // r85 · TIENDA CRAZY: compra pendiente {tipo, id}
+    // fase 275 · FX DE COMPRA (encargo del dueño): al pulsar Comprar salen
+    // 5 monedas del icono del saldo, describen una curva hasta el botón
+    // (doble de tamaño a mitad de vuelo, se apagan al llegar) durante ~2 s,
+    // con sonidito de moneda por salida y el contador descontando a saltos
+    // (un poco mayor, latiendo blanco→amarillo). Al terminar corre la
+    // compra REAL del cauce r85. _compraOv = overlay pequeño (patrón
+    // medallón P1b) colgado de la panela C — el vuelo se repinta a ~30 Hz
+    // sin tocar el lienzo grande (0,9 MB/frame, no los 9,61 de la rodaja).
+    this._compraFx = null;         // {tc,coste,t0,mon0,monAct,pasos,hechos,salidas,flash}
+    this._compraOv = null;         // malla overlay del vuelo (hija de la C)
+    this._compraOvCv = null;       // canvas pequeño del vuelo
+    this._compraOvTex = null;      // CanvasTexture del vuelo
+    this._compraZona = null;       // zona px lienzo que cubre el overlay
+    this._compraIcono = null;      // centro px del icono del saldo (lo fija el pintor)
+    this._compraBoton = null;      // centro px del botón Comprar (ídem)
+    this._compraFxRaf = 0;         // rAF del vuelo (se desarma al cerrar)
+    this._compraFxTmo = 0;         // relevo por timer (pestaña oculta)
+    this._monedaImg = null;        // sprite del dueño (assets/ui/moneda.png)
+    try {
+      this._monedaImg = new Image();
+      this._monedaImg.src = 'assets/ui/moneda.png';
+    } catch (eMonImg) { /* sin sprite: moneda pintada */ }
     // r98 · GESTOS CONTINUOS del menú: arrastre de deslizadores (gatillo
     // apretado moviendo el mando a izq/der) y AGARRE de la mesa (rayo de
     // selección + subir/bajar con la altura del mando 1:1).
@@ -5056,6 +5078,10 @@ export class PingPongGame {
         this.menuRects = rects;
         this._menuState = this.rules.state;
         this._menuTipDraw(c, rects);
+        // fase 275 · FX DE COMPRA: los saltos del contador llegan con ZONA
+        // (la línea de saldo) — autorizada SÓLO con el fx vivo (contrato
+        // P4 intacto: cualquier otro repintado de la tienda sigue completo)
+        if (this._compraFx) this._menuZonaAutorizada = true;
         this._menuTexSube();
         return;
       }
@@ -8791,11 +8817,35 @@ export class PingPongGame {
       c.font = `800 ${fA}px Outfit, system-ui, sans-serif`;
     }
     c.fillText(pregunta, xM + wM / 2, yM + 140);
-    c.fillStyle = mon >= coste ? '#8ce99a' : '#ffa94d';
-    c.font = '700 24px Outfit, system-ui, sans-serif';
-    c.fillText(T('mon_bal', { n: mon }) +
-      (mon < coste ? ' · ' + T('shop_falta', { n: coste - mon }) : ''),
-      xM + wM / 2, yM + 190);
+    // fase 275 · saldo del modal CON ICONO de moneda (el sprite del dueño
+    // moneda.png junto al número; sin sprite, disco dorado pintado) y,
+    // durante el FX de compra, la cifra DESCUENTA a saltos un poco mayor
+    // y latiendo blanco→amarillo (spec del dueño).
+    const fxM = this._compraFx;
+    const monV = fxM ? fxM.monAct : mon;
+    const tBal = T('mon_bal', { n: monV }) +
+      (!fxM && mon < coste ? ' · ' + T('shop_falta', { n: coste - mon }) : '');
+    c.font = fxM ? '900 30px Outfit, system-ui, sans-serif'
+      : '700 24px Outfit, system-ui, sans-serif';
+    const wBal = c.measureText(tBal).width;
+    const cxB = xM + wM / 2, yB = yM + 190;
+    const icX = cxB - wBal / 2 - 30, icY = yB - 2;
+    if (this._monedaImg && this._monedaImg.complete &&
+        this._monedaImg.naturalWidth) {
+      c.drawImage(this._monedaImg, icX - 19, icY - 19, 38, 38);
+    } else {
+      c.fillStyle = '#f2c14e'; c.beginPath();
+      c.arc(icX, icY, 19, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#c99a18'; c.lineWidth = 4;
+      c.beginPath(); c.arc(icX, icY, 13, 0, Math.PI * 2); c.stroke();
+    }
+    c.fillStyle = fxM
+      ? (performance.now() < fxM.flash ? '#ffd257' : '#ffffff')
+      : (mon >= coste ? '#8ce99a' : '#ffa94d');
+    c.fillText(tBal, cxB, yB);
+    // los dos extremos del vuelo del fx (px lienzo): icono → Comprar
+    this._compraIcono = { x: icX, y: icY };
+    this._compraBoton = { x: xM + 90 + 190, y: yM + hM - 150 + 55 };
     const bw = 380, bh = 110, gy = yM + hM - 150;
     const hovS = this.menuHover.includes(rects.length);
     this._vestRR(c, xM + 90, gy, bw, bh, 24);
@@ -8828,6 +8878,222 @@ export class PingPongGame {
     rects.push({ x: xM + wM - 90 - bw, y: gy, w: bw, h: bh, id: 'shop:no' });
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
+  }
+
+  /* =====================================================================
+   *  fase 275 · FX DE COMPRA — el vuelo de las monedas (encargo del dueño)
+   *  ---------------------------------------------------------------------
+   *  «Pulso el botón de Comprar, sale una tanda de 5 monedas espaciadas
+   *  durante 2 segundos… en ese intervalo suena el ruido de monedas y el
+   *  contador se va descontando a intervalos hasta quedar en la cifra
+   *  final, en ese descuento el tamaño de los caracteres puede ser
+   *  ligeramente superior y puede ir variando de color entre el blanco
+   *  actual y el amarillo». Las monedas salen del icono del saldo, en
+   *  curva hasta el botón Comprar: mismo tamaño del icono al salir, doble
+   *  a mitad de vuelo, se apagan al llegar.
+   *  Piezas: _compraFxArma (estado + overlay) · _compraFxTick (rAF: salidas
+   *  + sonido, llegadas + salto del contador, fin → compra real del cauce
+   *  r85 vía _compraConcreta) · _compraFxPinta (curva Bézier). El overlay
+   *  es hijo de la panela C (patrón medallón P1b): ~0,9 MB por frame, el
+   *  lienzo grande SÓLO repinta la línea de saldo (5 saltos con zona P4).
+   *  ===================================================================== */
+  _compraFxArma(tc, coste) {
+    if (this._compraFx) return false;
+    const li = CONFIG_MENUS.lienzo;
+    const wM = 980, hM = 430;
+    const xM = (li.ancho - wM) / 2, yM = (li.alto - hM) / 2 + 40;
+    // zona del vuelo: del saldo al botón Comprar, con holgura para el icono
+    const zx = xM + 40, zy = yM + 100, zw = wM - 80, zh = hM - 150;
+    const pa = CONFIG_MENUS.arco.panelas[1];
+    if (zx < pa.x + 2 || zx + zw > pa.x + pa.w - 2 ||
+        zy < 2 || zy + zh > li.alto - 2) return false;
+    const mon0 = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    if (coste <= 0 || coste > mon0) return false;   // sin saldo: cauce clásico
+    const paso = Math.floor(coste / 5);
+    const pasos = [paso, paso, paso, paso, coste - 4 * paso];
+    this._compraZona = { x: zx, y: zy, w: zw, h: zh };
+    if (!this._compraOv) {
+      const cv = document.createElement('canvas');
+      cv.width = zw; cv.height = zh;
+      const tex = new THREE.CanvasTexture(cv);
+      try { tex.colorSpace = THREE.SRGBColorSpace; } catch (eCT) { /* */ }
+      this._compraOv = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true,
+          depthWrite: false }));
+      this._compraOv.renderOrder = 3;
+      this._compraOv.visible = false;
+      this._compraOvCv = cv;
+      this._compraOvTex = tex;
+    }
+    if (!this._compraOv) return false;
+    this._compraFx = { tc, coste, t0: performance.now(), mon0,
+      monAct: mon0, pasos, hechos: 0, salidas: 0, flash: 0, rep: -1000 };
+    const pasoRaf = () => {
+      if (!this._compraFx || this.disposed) return;
+      try { this._compraFxTick(); } catch (eCFT) { this._compraFxCierra(); }
+      if (this._compraFx) {
+        this._compraFxRaf = requestAnimationFrame(pasoRaf);
+      }
+    };
+    this._compraFxRaf = requestAnimationFrame(pasoRaf);
+    // relevo por TIMER: con la pestaña oculta el rAF se congela entero y la
+    // tanda (y la compra REAL al final) nunca llegaría — el relé de 250 ms
+    // garantiza que el descuento y la compra completan SIEMPRE; el vuelo
+    // se repinta cuando el rAF vuelve (los saltos son por tiempo real).
+    const pasoT = () => {
+      if (!this._compraFx || this.disposed) return;
+      try { this._compraFxTick(); } catch (eCFT2) { this._compraFxCierra(); }
+      if (this._compraFx) this._compraFxTmo = setTimeout(pasoT, 250);
+    };
+    this._compraFxTmo = setTimeout(pasoT, 250);
+    return true;
+  }
+
+  _compraFxCierra() {
+    if (this._compraFxRaf) {
+      try { cancelAnimationFrame(this._compraFxRaf); } catch (eCR) { /* */ }
+      this._compraFxRaf = 0;
+    }
+    if (this._compraFxTmo) {
+      try { clearTimeout(this._compraFxTmo); } catch (eCR2) { /* */ }
+      this._compraFxTmo = 0;
+    }
+    this._compraFx = null;
+    if (this._compraOv) this._compraOv.visible = false;
+  }
+
+  _compraOvSincro() {
+    const ov = this._compraOv;
+    if (!ov || !this._compraFx || !this.menuOpen || !this._compraZona) {
+      if (ov) ov.visible = false;
+      return;
+    }
+    const pa = CONFIG_MENUS.arco.panelas[1];
+    const hostMesh = this._menuPanelaDe && this._menuPanelaDe[pa.id];
+    if (!hostMesh) { ov.visible = false; return; }
+    const esc = pa.altoM / CONFIG_MENUS.lienzo.alto;
+    const z = this._compraZona;
+    if (ov.geometry.parameters.width !== z.w * esc) {
+      ov.geometry.dispose();
+      ov.geometry = new THREE.PlaneGeometry(z.w * esc, z.h * esc);
+    }
+    if (ov.parent !== hostMesh) hostMesh.add(ov);
+    ov.position.set(
+      (z.x + z.w / 2 - pa.x - pa.w / 2) * (pa.anchoM / pa.w),
+      -((z.y + z.h / 2) - CONFIG_MENUS.lienzo.alto / 2) * esc,
+      0.0035);   // delante de la panela, como el medallón P1b (0,003)
+    ov.visible = true;
+  }
+
+  _compraFxTick() {
+    const fx = this._compraFx;
+    if (!fx) return;
+    if (!this.menuOpen) { this._compraFxCierra(); return; }
+    const t = performance.now() - fx.t0;
+    // salidas cada 500 ms — sonidito de moneda al DESPEGAR cada una
+    while (fx.salidas < 5 && t >= fx.salidas * 500) {
+      try {
+        this.audio.playOsc(1046, 1568, 0.05, 'sine', 0.12, 0);
+        this.audio.playOsc(1568, 2093, 0.08, 'sine', 0.10, 0.05);
+      } catch (eCS) { /* */ }
+      fx.salidas++;
+    }
+    // llegadas: el contador baja a saltos (5 pasos; latido amarillo breve)
+    while (fx.hechos < 5 && t >= (fx.hechos + 1) * 500) {
+      fx.monAct -= fx.pasos[fx.hechos];
+      fx.flash = performance.now() + 380;
+      fx.hechos++;
+      // repintado dirigido: sólo la línea de saldo del modal (P4: sube la
+      // rodaja C, las otras dos panelas conservan su textura)
+      const yL = (CONFIG_MENUS.lienzo.alto - 430) / 2 + 40 + 190;
+      this.drawMenu({ x: CONFIG_MENUS.lienzo.ancho / 2 - 320,
+        y: yL - 46, w: 640, h: 92 });
+    }
+    if (t >= 2600) {   // tanda completa → la compra REAL del cauce r85
+      const tcFin = fx.tc;
+      this._compraFxCierra();
+      this._compraConcreta(tcFin);
+      return;
+    }
+    // el vuelo se repinta a ~30 Hz (throttle por tiempo desde el último)
+    if (t - fx.rep >= 33) { fx.rep = t; this._compraFxPinta(t); }
+  }
+
+  _compraFxPinta(t) {
+    this._compraOvSincro();
+    const ov = this._compraOv;
+    if (!ov || !ov.visible || !this._compraZona) return;
+    const fx = this._compraFx;
+    const cv = this._compraOvCv, c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    if (!fx) return;
+    const z = this._compraZona;
+    const ic = this._compraIcono ||
+      { x: (CONFIG_MENUS.lienzo.ancho - 980) / 2 + 400,
+        y: (CONFIG_MENUS.lienzo.alto - 430) / 2 + 40 + 190 };
+    const bt = this._compraBoton ||
+      { x: (CONFIG_MENUS.lienzo.ancho - 980) / 2 + 280,
+        y: (CONFIG_MENUS.lienzo.alto - 430) / 2 + 40 + 335 };
+    const p0x = ic.x - z.x, p0y = ic.y - z.y;
+    const p2x = bt.x - z.x, p2y = bt.y - z.y;
+    // control del arco: bombea hacia arriba (curva pronunciada, no recta)
+    const p1x = (p0x + p2x) / 2 + (p2y - p0y) * 0.30;
+    const p1y = (p0y + p2y) / 2 - Math.abs(p2x - p0x) * 0.25 - 70;
+    const im = this._monedaImg;
+    const R = 19;   // sale con el MISMO tamaño del icono (38 px de diámetro)
+    for (let i = 0; i < 5; i++) {
+      const ts = t - i * 500;   // ms desde la salida de ESTA moneda
+      if (ts < 0 || ts > 500) continue;
+      const u = ts / 500;
+      const e = u * u * (3 - 2 * u);   // smoothstep: despega y aterriza suave
+      const bx = (1 - e) * (1 - e) * p0x + 2 * (1 - e) * e * p1x + e * e * p2x;
+      const by = (1 - e) * (1 - e) * p0y + 2 * (1 - e) * e * p1y + e * e * p2y;
+      // tamaño: 1× al salir · 2× a mitad de vuelo · se apaga al llegar
+      const s = R * (u < 0.5 ? 1 + 2 * u : 4 - 4 * u);
+      c.save();
+      c.globalAlpha = u > 0.82 ? Math.max(0, (1 - u) / 0.18) : 1;
+      c.translate(bx, by);
+      c.rotate((u - 0.5) * 1.3);
+      if (im && im.complete && im.naturalWidth) {
+        c.drawImage(im, -s, -s, s * 2, s * 2);
+      } else {
+        c.fillStyle = '#f2c14e';
+        c.beginPath(); c.arc(0, 0, s, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#c99a18'; c.lineWidth = Math.max(2, s * 0.22);
+        c.beginPath(); c.arc(0, 0, s * 0.72, 0, Math.PI * 2); c.stroke();
+      }
+      c.restore();
+    }
+    this._compraOvTex.needsUpdate = true;
+  }
+
+  /** fase 275 · la compra REAL (antes inline en el case 'shop'): el cauce
+   *  r85 íntegro — comprado = seleccionado en mesa/bola, mensaje y blip.
+   *  El fx la difiere al final de la tanda; el fallback sin overlay la
+   *  corre al momento. */
+  _compraConcreta(tc) {
+    const def = this._tiendaDef(tc.tipo, tc.id);
+    const coste = def ? this._tiendaCoste(tc.tipo, def) : null;
+    if (def && coste != null) {
+      if (this._comprar(tc.tipo, tc.id, coste)) {
+        if (tc.tipo === 'mesa') {
+          try { localStorage.setItem('pp_mesaskin', def.id); } catch { /* */ }
+          this._mesaTinte(def);
+        } else if (tc.tipo === 'bola') {
+          try { localStorage.setItem('pp_bolaskin', def.id); } catch { /* */ }
+          this._bolaTinte(def);
+        }
+        this.rules.message = T('shop_ok',
+          { v: this._tiendaNombre(tc.tipo, def), n: coste });
+        this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
+      } else {
+        this.rules.message = T('shop_falta', { n: coste });
+        this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+      }
+    }
+    this.drawMenu();
   }
 
 
@@ -10419,10 +10685,11 @@ export class PingPongGame {
                 (this.ppEstilo || 'clasico')) || OPPONENT_STYLES[0];
               return __ppLang === 'en' ? estAct.en : estAct.es;
             })(), act: this.ppEstilo !== 'clasico' },
-          // M7c (r119) · DOBLES 2v2 (PROTOTIPO) — naranja experimental
-          { id: 'dobles', icono: 'multijugador',
-            grad: ['#ff6026', '#d02c00'], et: T('dobles_btn'),
-            act: !!this.doblesActivo },
+          // M7c (r119) · DOBLES 2v2 (PROTOTIPO) — JUBILADO de Ajustes
+          // (fase 275, informe del dueño: «la opción de probar partida de
+          // dobles ya no tiene sentido tenerla ahí»). El cauce 'dobles' del
+          // despachador SOBREVIVE (la QA lo ejercita y el motor de dobles
+          // es el mismo que sirve al Multijugador de la fase 251).
           // r78 · SISTEMA DE ALERTAS (petición del dueño): abierto para
           // todos POR DEFECTO; aquí se silencia (AJUSTES › JUEGO)
           { id: 'alertas', icono: 'multijugador',
@@ -10984,6 +11251,7 @@ export class PingPongGame {
   closeMenu() {
     this._resetArm = false;   // v2.66: cerrar el menú desarma el borrado
     this._tiendaCompra = null;   // r85 · la tienda no sobrevive al cierre
+    this._compraFxCierra();   // fase 275 · el vuelo de monedas tampoco
     if (this.menuOpen) this.toggleMenu();
   }
 
@@ -11500,7 +11768,13 @@ export class PingPongGame {
           const px = paHit.x + hit.uv.x * paHit.w;
           const py = (1 - hit.uv.y) * CONFIG_MENUS.lienzo.alto;
           idx = this.menuRects.findIndex((r) =>
-            px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+            (this._tiendaCompra && r.id !== 'shop:si' && r.id !== 'shop:no')
+              ? false   // fase 275 · modal de compra ABIERTO: sólo sus dos
+                        // botones reciben el punto — el findIndex global
+                        // hacía ganar a la rejilla de debajo (informe del
+                        // dueño: «al darle a comprar me compró un avatar
+                        // que estaba debajo del botón» y Cancelar muerto)
+              : (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h));
           // cursor sobre el panel (uv -> plano del panel). El eje Y del plano
           // es uv.y=1 ARRIBA (v2.24: nunca se pinta espejado en vertical).
           // r68 · el cursor vive en la panela tocada: local→grupo (la
@@ -12430,6 +12704,7 @@ export class PingPongGame {
         // (carrusel de posters en el fondo actual). Sin XR (portada 2D) o
         // sin catálogo cargado, cae a la página legada como hasta hoy.
         this._tiendaCompra = null;   // r85 · la tienda no sobrevive a la navegación
+        this._compraFxCierra();   // fase 275 · el vuelo de monedas tampoco
         this._pinAviso = null;   // r243 · el aviso del gestor de perfiles tampoco
         // AJUS2 · fase 214 · «Ajustes» ya NO abre una cartela 3D aparte:
         // vive en la panela del arco como el apartado JUGAR (cartela
@@ -13759,32 +14034,34 @@ export class PingPongGame {
         // ns). Comprado = seleccionado (misma vía que el clic de skin).
         const tc = this._tiendaCompra;
         this._tiendaCompra = null;
+        if (tc && arg === 'no') {
+          // fase 275 · CANCELAR funciona siempre — y si la tanda de monedas
+          // está en vuelo la aborta SIN compra (nada se cobró todavía).
+          this._compraFxCierra();
+        }
         if (tc && arg === 'si') {
+          // fase 275 · FX DE COMPRA: la compra REAL se difiere al final de
+          // la tanda (5 monedas · ~2,5 s · sonido y contador a saltos). Un
+          // segundo toque de Comprar durante el vuelo NO la duplica. Si el
+          // fx no puede armarse (saldo insuficiente, sin panela C…) el
+          // cauce r85 clásico corre al momento, como siempre.
+          const defF = this._tiendaDef(tc.tipo, tc.id);
+          const costeF = defF ? this._tiendaCoste(tc.tipo, defF) : null;
+          if (!this._compraFx && costeF != null &&
+              this._compraFxArma(tc, costeF)) {
+            this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+            const liZ = CONFIG_MENUS.lienzo;
+            this.drawMenu({ x: (liZ.ancho - 980) / 2,
+              y: (liZ.alto - 430) / 2 + 40, w: 980, h: 430 });
+            break;
+          }
           // TIENDA1 · fase 238 · el cauce r85 se abre a las 5 familias de
           // la tienda (avatar · marco · bola · mesa · poder) vía
           // _tiendaDef/_tiendaCoste — precios REALES del catálogo (el
           // superpoder cuesta TIENDA_PODER_COSTE). Mesa/bola conservan su
           // regla r85 «comprado = seleccionado»; avatar/marco/poder se
           // ADQUIEREN sin equipar (se equipan en Mi perfil / el Arcano).
-          const def = this._tiendaDef(tc.tipo, tc.id);
-          const coste = def ? this._tiendaCoste(tc.tipo, def) : null;
-          if (def && coste != null) {
-            if (this._comprar(tc.tipo, tc.id, coste)) {
-              if (tc.tipo === 'mesa') {
-                try { localStorage.setItem('pp_mesaskin', def.id); } catch { /* */ }
-                this._mesaTinte(def);
-              } else if (tc.tipo === 'bola') {
-                try { localStorage.setItem('pp_bolaskin', def.id); } catch { /* */ }
-                this._bolaTinte(def);
-              }
-              this.rules.message = T('shop_ok',
-                { v: this._tiendaNombre(tc.tipo, def), n: coste });
-              this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
-            } else {
-              this.rules.message = T('shop_falta', { n: coste });
-              this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
-            }
-          }
+          this._compraConcreta(tc);
         }
         this.drawMenu();
         break;
@@ -15128,11 +15405,11 @@ export class PingPongGame {
     let eco = null;
     try { eco = (this.stats && this.stats.ecoHoy) ? this.stats.ecoHoy() : null; } catch (eE) { /* */ }
     const eco0 = eco || { total: 0, tope: 0, globalTope: false, monedas: 0, filas: [] };
-    // cabecera: volver + título
-    btn('page:perfil', x0, 150, 120, 96, '‹', false, undefined, undefined, 34);
-    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.font = '900 56px Outfit, system-ui, sans-serif';
-    c.fillText(T('eco_t'), x0 + 150, 215);
+    // fase 275 · la CONCHA PROPIA de esta página (c02 shell 'eco') pinta el
+    // VOLVER del dueño (→ Mi Perfil) y el título «ECONOMÍA» — el botón ‹
+    // propio se jubila: era el duplicado del informe («sólo debe aparecer
+    // nuestro botón Volver»).
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     // panel superior · estado del día + monedero total
     panel(x0, 280, W, 150);
     c.fillStyle = eco0.globalTope ? '#ff9d5c' : '#35c8ff';
@@ -15448,11 +15725,11 @@ export class PingPongGame {
     const API = (typeof window !== 'undefined') ? window.__PP_PERFILES : null;
     let lista = [];
     try { lista = API ? API.lista() : []; } catch (ePL) { /* */ }
-    btn('page:perfil', x0, 150, 120, 96, '‹', false, undefined, undefined, 34);
-    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.font = '900 56px Outfit, system-ui, sans-serif';
-    c.fillText(T('perf_sel'), x0 + 150, 215);
-    const y0 = 300, hF = 132, sep = 16, maxF = 6;   // 5 perfiles + INVITADO
+    // fase 275 · concha PROPIA (c02 shell 'perfiles'): el VOLVER del dueño
+    // (→ Mi Perfil) y el título los pinta la concha — el botón ‹ duplicado
+    // se jubila y las filas suben a su hueco (y0 300 → 200).
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    const y0 = 200, hF = 132, sep = 16, maxF = 6;   // 5 perfiles + INVITADO
     lista.slice(0, maxF).forEach((p, i) => {
       const y = y0 + i * (hF + sep);
       panel(x0, y, W, hF);

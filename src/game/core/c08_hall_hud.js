@@ -3276,13 +3276,19 @@ export function createScoreboard() {
       lado(false, d.rName, d.rPais, d.rAvatar, d.rMarco, d.ai);
     }
 
-    // saque: los circulitos del arte se rellenan de oro (AVT4c: medidos
-    // en el arte nuevo (725,231) y (1312,231), r del trazo ≈ 22)
+    // saque: los circulitos del arte se rellenan de oro · fase 275 ·
+    // REMEDIDA píxel a píxel sobre marcador.png (escaneo por filas/columnas
+    // de cada anillo): los centros REALES son (723.5, 234.5) y (1295.5,
+    // 234.5) con radio exterior ≈ 23.5 — la medida AVT4c (725,231)/
+    // (1312,231) con r 17 quedaba descentrada (hasta ~16 px en el lado
+    // derecho, informe del dueño: «debe estar centrado y tapando
+    // perfectamente el mismo»). Disco r 24 centrado: cubre el anillo
+    // entero con medio píxel de margen para el antialiasing.
     if (d.server === 'player' || d.server === 'ai') {
       const izqSaca = d.server === 'player';
       ctx.fillStyle = '#f2c14e';
       ctx.beginPath();
-      ctx.arc(izqSaca ? 725 : 1312, 231, 17, 0, Math.PI * 2);
+      ctx.arc(izqSaca ? 723.5 : 1295.5, 234.5, 24, 0, Math.PI * 2);
       ctx.fill();
     }
 

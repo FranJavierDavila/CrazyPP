@@ -1017,6 +1017,9 @@ export const ICONOS_MENUS = {
     entrar: { src: 'assets/externos/icono_entrar.png', escala: 1.0 },
     // r194 · FASE 194 · el medallón del RETO DEL DÍA (rejilla JUGAR)
     desafio: { src: 'assets/externos/icono_desafio.png', escala: 1.0 },
+    // fase 275 · CONCHA DE ECONOMÍA (el dueño sube moneda.png: el icono de
+    // moneda oficial — también sprite del FX de compra de la tienda)
+    monedas: { src: 'assets/ui/moneda.png', escala: 1.0 },
   },
 };
 
@@ -1533,6 +1536,14 @@ export const CONFIG_SECCIONES = {
     desafio: { tituloKey: 'des_lbl', icono: 'desafio', volver: 'page:jugar' },
     carreradiv: { tituloKey: '', icono: 'carrera', volver: 'carrera:abre',
       dinamico: 'carreradiv' },
+    // fase 275 · CONCHA PROPIA para Economía y Perfiles del Dispositivo
+    // (informe del dueño: «aparece debajo de nuestro botón volver un botón
+    // para ir atrás que debe desaparecer… sólo debe aparecer nuestro botón
+    // Volver, que siempre vuelve a la cartela previa, en este caso Mi
+    // Perfil»). Antes caían al fallback (sin título, volver page:main) y
+    // cada pintor añadía su propio botón ‹ — el duplicado que se jubila.
+    eco: { tituloKey: 'eco_t', icono: 'monedas', volver: 'page:perfil' },
+    perfiles: { tituloKey: 'perf_sel', icono: 'usuario', volver: 'page:perfil' },
   },
   rejillas: {
     ajustes: { columnas: ['C', 'R'], y: 300, h: 220, gap: 24,

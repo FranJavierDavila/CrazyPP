@@ -8921,7 +8921,15 @@ export class PingPongGame {
         new THREE.PlaneGeometry(1, 1),
         new THREE.MeshBasicMaterial({ map: tex, transparent: true,
           depthWrite: false }));
-      this._compraOv.renderOrder = 3;
+      // FX2 · ORDEN DE TRANSPARENTES (lección AUDIT8, aplicada tarde aquí):
+      // las panelas del arco pintan a 9998 («EL MENÚ MANDA», r73) — el
+      // overlay nació a renderOrder 3 y la PROPIA panela que lo hospeda lo
+      // tapaba entero (las monedas volaban DETRÁS de su textura, con el
+      // modal pintado encima: invisible en el casco aunque el canvas 2D
+      // estuviera perfecto y la sonda del laboratorio midiera píxeles del
+      // 2D, no la composición WebGL). Mismo tramo que el medallón P1b:
+      // panela 9998 < overlay 9998.5 < barrido 9999.
+      this._compraOv.renderOrder = 9998.5;
       this._compraOv.visible = false;
       this._compraOvCv = cv;
       this._compraOvTex = tex;

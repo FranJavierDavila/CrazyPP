@@ -1,10 +1,10 @@
 {
-  "version": "3.11.65-FX1",
-  "fase": 275,
-  "faseNombre": "FX1 · ajustes del dueño: punto de saque remedido píxel a píxel sobre marcador.png (centra y tapa el círculo), fuera el botón atrás duplicado en Economía y Perfiles del Dispositivo (concha propia → Mi Perfil), modal de la tienda aislado (Cancelar funciona y Comprar ya no compra lo de debajo) y el FX DE COMPRA: 5 monedas con el icono del dueño moneda.png en curva hacia Comprar (2x a mitad de vuelo, se apagan al llegar), sonidito por moneda y contador descendente a saltos latiendo blanco→amarillo; DOBLES 2v2 se retira de Ajustes (el cauce sobrevive para Multijugador)",
+  "version": "3.11.66-FX2",
+  "fase": 276,
+  "faseNombre": "FX2 · el vuelo de monedas SE VE: overlay del FX de renderOrder 3 → 9998.5 (la panela 9998 lo tapaba entero — lección AUDIT8) + sonda compone el frame WebGL (A/B de oro en banda proyectada)",
   "sdk": "1.6.0",
   "fecha": "2026-12-12",
-  "hub": "v31165-fx1",
+  "hub": "v31166-fx2",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "SET2 (petición del dueño): el cartel-IMAGEN «Nuevo set» de la fase 220 (nuevo_set.webp/new_set.webp, deslizamiento derecha→izquierda, renderOrder 7) se ELIMINA; en su lugar un TEXTO con la tipografía corporativa (Outfit 800, blanco con sombra suave) clavado en el centro de la mesa a 1 m sobre la superficie (0, 1,76, tableCenterZ), SIN slide: funde a 1 en 0,5 s, sostiene 2 s y funde a 0 en 0,5 s. Profundidad (lección AUDIT8): renderOrder 12 — por ENCIMA del marcador del fondo y de sus textos (panel 10 · reloj/mensaje 11) y del confeti (6)/fanfarria (5). Canvas 1200×300 repintado SOLO al disparar (idioma vivo es/en, cero coste por frame, sin carga asíncrona — el gate de la fase 221 jamás espera arte); la serie se reanuda 1,2 s antes (3,0 s de cartel vs 4,2 s). probe_setf_r220.py actualizada a la nueva spec (canvas+renderOrder+trayectoria de opacidad).",
-  "tamano": 3150647,
-  "golden": "a1b8ec9e616577616813c6baf0ff19026de823db2a743a044ae450530f6d4f43"
+  "tamano": 3151237,
+  "golden": "43a7a0c6a964180391124688b14d20ec1b7202f4be16f94524759df4bf42b38a"
 }

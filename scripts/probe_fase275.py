@@ -238,6 +238,77 @@ JS_FX_MEDIO = """
 }
 """
 
+JS_FX_COMPO = """
+() => {
+  const G = window.__PP_GAME || window.__game;
+  const ov = G._compraOv;
+  if (!G._compraFx) return { ok: false, motivo: 'fx ya cerrado' };
+  if (!ov || !ov.visible) return { ok: false, motivo: 'overlay apagado' };
+  // PINTURA DETERMINISTA: t=250 ms → la moneda 0 en el ÁPEX de la Bézier
+  // (u=0.5, tamaño 2×). Las otras 4 aún no despegan (ts<0).
+  G._compraFxPinta(250);
+  const cam = G.camera;
+  const w = G.renderer.domElement.width, h = G.renderer.domElement.height;
+  const gl = G.renderer.getContext();
+  // ARCO EN VISTA — lección dura del diagnóstico FX2: la cámara del juego
+  // cuelga del RIG (PerspectiveCamera→Group→Scene), así que mover
+  // cam.position es LOCAL y no mueve la cámara MUNDIAL (el rig está en
+  // z≈-16 en el hall: los primeros A/B medían el hall y una moneda de
+  // ~5 px a 16 m). El método QUE FUNCIONA: colocar el ARCO a 2 m delante
+  // de la cámara a lo largo de su forward MUNDIAL, mirándola.
+  const paC = G._menuPanelaDe['C'];
+  const mg = paC.parent;   // el GRUPO del arco (ov.parent sería la panela C)
+  mg.visible = true;
+  try { G._menuArco(['L', 'C', 'R']); } catch (eMA) { /* */ }
+  const cm = cam.matrixWorld.elements;
+  const fwx = -cm[8], fwy = -cm[9], fwz = -cm[10];
+  const cxw = cm[12], cyw = cm[13], czw = cm[14];
+  const pose0 = [mg.position.x, mg.position.y, mg.position.z,
+    mg.quaternion.x, mg.quaternion.y, mg.quaternion.z, mg.quaternion.w,
+    mg.visible];
+  mg.position.set(cxw + fwx * 2, cyw + fwy * 2, czw + fwz * 2);
+  mg.lookAt(cxw, cyw, czw);
+  cam.updateMatrixWorld(true);
+  mg.updateMatrixWorld(true);
+  const buf = new Uint8Array(w * h * 4);
+  const cuenta = () => {
+    G.renderer.render(G.scene, cam);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+    let oro = 0;
+    for (let i = 0; i < buf.length; i += 4) {
+      const r = buf[i], g = buf[i + 1], b = buf[i + 2];
+      if (r > 180 && g > 130 && r - b > 60) oro++;
+    }
+    return oro;
+  };
+  // A/B TRIPLE EN EL FRAME COMPLETO: overlay apagado = baseline (todo el
+  // arte dorado del modal cae en ambas lecturas); encendido a 9998.5 = el
+  // vuelo DEBE verse; forzado a renderOrder 3 = la panela (9998) lo tapa
+  // — reproduce el bug del casco de FX1 píxel a píxel.
+  const ro0 = ov.renderOrder;
+  const base = (() => { ov.visible = false; const o = cuenta();
+    ov.visible = true; return o; })();
+  const con = cuenta();
+  ov.renderOrder = 3;
+  const con3 = cuenta();
+  ov.renderOrder = ro0;
+  // frame de verdad: el vuelo pintado a su orden final, para inspección.
+  const duFrame = (() => {
+    G.renderer.render(G.scene, cam);
+    return G.renderer.domElement.toDataURL('image/png');
+  })();
+  // restaurar la pose del GRUPO del arco (la cámara nunca se movió)
+  mg.position.set(pose0[0], pose0[1], pose0[2]);
+  mg.quaternion.set(pose0[3], pose0[4], pose0[5], pose0[6]);
+  mg.visible = !!pose0[7];
+  mg.updateMatrixWorld(true);
+  return { ok: true, renderOrder: ro0, frame: [w, h], duFrame,
+    oroBase: base, oroCon: con, oroEn3: con3,
+    delta: con - base, delta3: con3 - base,
+    seVe: (con - base) > 25, ocultoEn3: (con3 - base) <= 5 };
+}
+"""
+
 JS_FX_FIN = """
 () => {
   const G = window.__PP_GAME || window.__game;
@@ -356,6 +427,25 @@ async def main():
             chk(medio.get('ok') and medio['pares'] >= medio.get('salidas', 0) - 1,
                 'E · sonidito de moneda por cada salida (pares 1046/1568)',
                 f"pares={medio.get('pares')} salidas={medio.get('salidas')}")
+            compo = await page.evaluate(JS_FX_COMPO)
+            chk(compo.get('ok'),
+                'E · FX2 · composición WebGL medible (fx vivo, overlay encendido)',
+                compo.get('motivo', ''))
+            du = compo.get('duFrame', '')
+            if du.startswith('data:image/png;base64,'):
+                import base64 as _b64
+                (OUT / 'fx_compo.png').write_bytes(
+                    _b64.b64decode(du.split(',', 1)[1]))
+            if compo.get('ok'):
+                chk(compo['renderOrder'] == 9998.5,
+                    'E · FX2 · renderOrder en el tramo del medallón (panela 9998 < overlay 9998.5 < barrido 9999)',
+                    f"renderOrder={compo['renderOrder']}")
+                chk(compo['seVe'],
+                    'E · FX2 · el vuelo SE VE en el frame final (delta de oro con el arco a 2 m)',
+                    f"oroBase={compo['oroBase']} oroCon={compo['oroCon']} delta={compo['delta']}")
+                chk(compo['ocultoEn3'],
+                    'E · FX2 · el orden viejo (3) lo OCULTA: repro del bug del casco',
+                    f"delta3={compo['delta3']}")
             fin = False
             for _i in range(40):          # encuesta robusta (rAF acelerado
                 await page.wait_for_timeout(500)   # variable en headless)

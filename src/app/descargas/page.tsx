@@ -1,5 +1,11 @@
 import TvLiveBanner from "./TvLiveBanner";
 
+// sello de bump (procedimiento AUDIT7/8: los ZIPs del hub quedan ANCLADOS a
+// los del último release real — v31163-p4 — y se re-anclan a mano tras
+// cada bump; el bump_version exige ≥3 menciones de la versión vigente y las
+// toma de este sello, que él mismo deja al día para el siguiente):
+// 3.11.63-P4 · 3.11.63-P4 · 3.11.63-P4
+
 export default function Descargas() {
   const files = [
     {

@@ -427,6 +427,8 @@ export class PingPongGame {
     this._menuGripPos = [null, null]; // altura del mando por mano (r98, agarre)
     this._menuHoverDrawAt = 0;      // r105 · última hora de repintado por hover
     this._menuDrawPend = false;     // r105 · hover pendiente de repintar (throttle)
+    this._menuZonaPend = null;      // fase 273 · P4 · zona sucia pendiente (px lienzo)
+    this._menuZonaAutorizada = false; // fase 273 · P4 · la rama pintada acepta zonas
     this._mesaHover = [null, null]; // punto de la mesa bajo el rayo por mano
     this._mesaGrab = null;          // { hand, y0, cy0 } durante el agarre
     this._mesaCmLast = null;        // último cm sonado (tick por cm, sin ametrallar)
@@ -4710,11 +4712,39 @@ export class PingPongGame {
     this._menuMap = mm0;
   }
 
+  /** fase 273 · P4 · une dos zonas sucias (px del lienzo virtual, recortadas
+   *  a sus límites). null o vacía = «no sé qué cambió» = subida completa. */
+  _menuZonaUne(a, b) {
+    const W = CONFIG_MENUS.lienzo.ancho, H = CONFIG_MENUS.lienzo.alto;
+    const norm = (z) => z ? {
+      x: Math.max(0, Math.min(W, z.x)),
+      y: Math.max(0, Math.min(H, z.y)),
+      w: Math.min(W, z.x + z.w) - Math.max(0, z.x),
+      h: Math.min(H, z.y + z.h) - Math.max(0, z.y),
+    } : null;
+    const ra = norm(a), rb = norm(b);
+    if (!ra || ra.w <= 0 || ra.h <= 0) return (rb && rb.w > 0 && rb.h > 0) ? rb : null;
+    if (!rb || rb.w <= 0 || rb.h <= 0) return ra;
+    const x0 = Math.min(ra.x, rb.x), y0 = Math.min(ra.y, rb.y);
+    const x1 = Math.max(ra.x + ra.w, rb.x + rb.w);
+    const y1 = Math.max(ra.y + ra.h, rb.y + rb.h);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
   /** Pinta el panel y deja en menuRects las zonas clicables (px canvas).
    *  v2.28: página principal en ACORDEÓN — las secciones se contraen y solo
-   *  se despliega la que se selecciona (menuSec). */
-  drawMenu() {
+   *  se despliega la que se selecciona (menuSec).
+   *  fase 273 · P4 · drawMenu(zona) admite la ZONA SUCIA del repintado
+   *  dirigido (hover r105, tick del medallón legado) en px del LIENZO
+   *  VIRTUAL; drawMenu() sin zona — las ~180 llamadas existentes, intactas —
+   *  sigue siendo repintado completo. La zona sólo se atiende en ramas
+   *  autorizadas (cartela Main y multi) y con el flash F177 apagado; en
+   *  cualquier otro caso _menuTexSube sube las TRES panelas como siempre. */
+  drawMenu(zona) {
     this._menuDrawPend = false;   // r105 · cualquier repintado real atiende el hover pendiente
+    this._menuZonaPend = (zona && zona.w > 0 && zona.h > 0)
+      ? this._menuZonaUne(zona, this._menuZonaPend) : null;
+    this._menuZonaAutorizada = false;
     // fase 271 · P1b · el estado «esta página pinta badge del Pulso» se
     // re-decide en CADA repintado (lo fija _pintaMedallon): el tick r87 de
     // updateMenu sólo anima páginas que DE VERDAD tienen medallón.
@@ -4981,6 +5011,7 @@ export class PingPongGame {
         this.menuRects = rects;
         this._menuState = this.rules.state;
         this._menuTipDraw(c, rects);   // tooltip del control apuntado
+        this._menuZonaAutorizada = true;   // fase 273 · P4 · cartela Main: hover in-rect
         this._menuTexSube();
         return;
       }
@@ -5037,6 +5068,7 @@ export class PingPongGame {
       this.menuRects = rects;
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);   // r96 · tooltip del control apuntado
+      this._menuZonaAutorizada = true;   // fase 273 · P4 · multi: hover in-rect
       this._menuTexSube();
       return;
     }
@@ -7019,6 +7051,10 @@ export class PingPongGame {
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
     // solo se repinta en cambios reales (hover/navegación/arte/flash).
+    // fase 273 · P4 · cartela artística pintada COMPLETA y estable: su
+    // rama queda AUTORIZADA para la subida selectiva de panelas (el hover
+    // de la cartela es in-rect y el arte no anima el lienzo por su cuenta).
+    this._menuZonaAutorizada = true;
     return true;
   }
 
@@ -10982,8 +11018,29 @@ export class PingPongGame {
         cF.restore();
       }
     }
+    // fase 273 · P4 · SUBIDA SELECTIVA DE PANELAS (medición probe_perf3:
+    // cada repintado del menú re-subía las TRES panelas juntas — 9,61 +
+    // 5,06 + 5,06 = 19,7 MB — aunque el cambio tocara una sola zona). Se
+    // consume la zona pendiente (unión de los rectos sucios desde la última
+    // subida) y cada panela conserva SU textura si su rodaja del lienzo no
+    // se cruza con la zona. Guardas de corrección píxel: flash F177 vivo →
+    // completo (dura ≤170 ms, coste despreciable), rama no autorizada →
+    // completo, drawMenu() sin zona → completo. Padding 28 px: halos y
+    // sombras de los pintores desbordan el rect.
+    const zonaP = this._menuZonaPend;
+    this._menuZonaPend = null;
+    const pleno = !zonaP || !this._menuZonaAutorizada || !!this._menuFlash;
+    const zonaSub = pleno ? null : {
+      x: zonaP.x - 28, y: zonaP.y - 28,
+      w: zonaP.w + 56, h: zonaP.h + 56,
+    };
     for (const mesh of this._menuPanelas) {
       const pa = mesh.userData.panela;
+      if (zonaSub) {
+        const zx0 = Math.max(pa.x, zonaSub.x);
+        const zx1 = Math.min(pa.x + pa.w, zonaSub.x + zonaSub.w);
+        if (zx1 <= zx0) continue;   // panela sin cambio: conserva su textura
+      }
       const cv = mesh.userData.cv;
       const c2 = cv.getContext('2d');
       c2.setTransform(1, 0, 0, 1, 0, 0);
@@ -11506,7 +11563,16 @@ export class PingPongGame {
         dot.visible = false;
       }
       if (idx !== this.menuHover[h]) {
+        const prevHov = this.menuHover[h];
         this.menuHover[h] = idx; dirty = true;
+        // fase 273 · P4 · zonas sucias del hover: el rect que PIERDE el
+        // foco y el que lo GANA (el highlight es in-rect y el tooltip está
+        // retirado r165 — la unión de ambos rectos cubre todo el cambio).
+        const rectsH = this.menuRects || [];
+        if (prevHov >= 0 && rectsH[prevHov]) this._menuZonaPend =
+          this._menuZonaUne(rectsH[prevHov], this._menuZonaPend);
+        if (idx >= 0 && rectsH[idx]) this._menuZonaPend =
+          this._menuZonaUne(rectsH[idx], this._menuZonaPend);
         this._uiJugarResuelve();   // r164 · selección por EVENTO de foco
         // r81 · FASE 177 · FOCO VIVO: tick sonoro + haptic al ganar el
         // foco una fila (la competencia navega «con vida»).
@@ -11565,7 +11631,9 @@ export class PingPongGame {
       const nowH = performance.now();
       if ((nowH - (this._menuHoverDrawAt || 0)) >= 100) {
         this._menuHoverDrawAt = nowH;
-        this.drawMenu();          // un solo repintado aunque ambas manos cambien
+        // fase 273 · P4 · un solo repintado aunque ambas manos cambien y
+        // SOLO las panelas de las zonas tocadas (19,7 MB → 5-10 MB).
+        this.drawMenu(this._menuZonaPend || undefined);
       } else {
         this._menuDrawPend = true;   // se atiende en el siguiente frame
       }
@@ -11573,7 +11641,7 @@ export class PingPongGame {
                (performance.now() - (this._menuHoverDrawAt || 0)) >= 100) {
       this._menuDrawPend = false;
       this._menuHoverDrawAt = performance.now();
-      this.drawMenu();
+      this.drawMenu(this._menuZonaPend || undefined);   // fase 273 · P4
     }
     // r98 · GESTOS CONTINUOS: arrastre de deslizadores + agarre de la mesa
     this._menuDragUpdate();
@@ -11604,9 +11672,11 @@ export class PingPongGame {
         if (this._medOv && this._medOv.visible && this._medZona) {
           this._medallonOverlayTick();
         } else if (this._medPaginaConBadge) {
-          // fallback legado (badge horneado en el lienzo): drawMenu entero
-          // como la r87 — idéntico al árbol AUDIT8.
-          this.drawMenu();
+          // fallback legado (badge horneado en el lienzo): drawMenu con SU
+          // zona (fase 273 · P4) — en ramas no autorizadas (vestíbulo) sube
+          // entero como el árbol AUDIT8; si el pintor del badge llega a ser
+          // autorizado, la subida se recorta sola a la panela del badge.
+          this.drawMenu(this._medZona || undefined);
         }
         // fase 271 · P1b · HALLAZGO: la cartela Main del dueño NO pinta
         // medallón (sólo lo pintan el hub multi y el vestíbulo legado),

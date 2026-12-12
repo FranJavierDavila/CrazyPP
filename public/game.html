@@ -403,7 +403,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.62-P1B</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.11.63-P4</span>
     </div>
   </main>
 
@@ -4786,7 +4786,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.11.62-P1B';
+  const VERSION = '3.11.63-P4';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -19263,6 +19263,8 @@ class PingPongGame {
     this._menuGripPos = [null, null]; // altura del mando por mano (r98, agarre)
     this._menuHoverDrawAt = 0;      // r105 · última hora de repintado por hover
     this._menuDrawPend = false;     // r105 · hover pendiente de repintar (throttle)
+    this._menuZonaPend = null;      // fase 273 · P4 · zona sucia pendiente (px lienzo)
+    this._menuZonaAutorizada = false; // fase 273 · P4 · la rama pintada acepta zonas
     this._mesaHover = [null, null]; // punto de la mesa bajo el rayo por mano
     this._mesaGrab = null;          // { hand, y0, cy0 } durante el agarre
     this._mesaCmLast = null;        // último cm sonado (tick por cm, sin ametrallar)
@@ -23546,11 +23548,39 @@ class PingPongGame {
     this._menuMap = mm0;
   }
 
+  /** fase 273 · P4 · une dos zonas sucias (px del lienzo virtual, recortadas
+   *  a sus límites). null o vacía = «no sé qué cambió» = subida completa. */
+  _menuZonaUne(a, b) {
+    const W = CONFIG_MENUS.lienzo.ancho, H = CONFIG_MENUS.lienzo.alto;
+    const norm = (z) => z ? {
+      x: Math.max(0, Math.min(W, z.x)),
+      y: Math.max(0, Math.min(H, z.y)),
+      w: Math.min(W, z.x + z.w) - Math.max(0, z.x),
+      h: Math.min(H, z.y + z.h) - Math.max(0, z.y),
+    } : null;
+    const ra = norm(a), rb = norm(b);
+    if (!ra || ra.w <= 0 || ra.h <= 0) return (rb && rb.w > 0 && rb.h > 0) ? rb : null;
+    if (!rb || rb.w <= 0 || rb.h <= 0) return ra;
+    const x0 = Math.min(ra.x, rb.x), y0 = Math.min(ra.y, rb.y);
+    const x1 = Math.max(ra.x + ra.w, rb.x + rb.w);
+    const y1 = Math.max(ra.y + ra.h, rb.y + rb.h);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
   /** Pinta el panel y deja en menuRects las zonas clicables (px canvas).
    *  v2.28: página principal en ACORDEÓN — las secciones se contraen y solo
-   *  se despliega la que se selecciona (menuSec). */
-  drawMenu() {
+   *  se despliega la que se selecciona (menuSec).
+   *  fase 273 · P4 · drawMenu(zona) admite la ZONA SUCIA del repintado
+   *  dirigido (hover r105, tick del medallón legado) en px del LIENZO
+   *  VIRTUAL; drawMenu() sin zona — las ~180 llamadas existentes, intactas —
+   *  sigue siendo repintado completo. La zona sólo se atiende en ramas
+   *  autorizadas (cartela Main y multi) y con el flash F177 apagado; en
+   *  cualquier otro caso _menuTexSube sube las TRES panelas como siempre. */
+  drawMenu(zona) {
     this._menuDrawPend = false;   // r105 · cualquier repintado real atiende el hover pendiente
+    this._menuZonaPend = (zona && zona.w > 0 && zona.h > 0)
+      ? this._menuZonaUne(zona, this._menuZonaPend) : null;
+    this._menuZonaAutorizada = false;
     // fase 271 · P1b · el estado «esta página pinta badge del Pulso» se
     // re-decide en CADA repintado (lo fija _pintaMedallon): el tick r87 de
     // updateMenu sólo anima páginas que DE VERDAD tienen medallón.
@@ -23817,6 +23847,7 @@ class PingPongGame {
         this.menuRects = rects;
         this._menuState = this.rules.state;
         this._menuTipDraw(c, rects);   // tooltip del control apuntado
+        this._menuZonaAutorizada = true;   // fase 273 · P4 · cartela Main: hover in-rect
         this._menuTexSube();
         return;
       }
@@ -23873,6 +23904,7 @@ class PingPongGame {
       this.menuRects = rects;
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);   // r96 · tooltip del control apuntado
+      this._menuZonaAutorizada = true;   // fase 273 · P4 · multi: hover in-rect
       this._menuTexSube();
       return;
     }
@@ -25855,6 +25887,10 @@ class PingPongGame {
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
     // solo se repinta en cambios reales (hover/navegación/arte/flash).
+    // fase 273 · P4 · cartela artística pintada COMPLETA y estable: su
+    // rama queda AUTORIZADA para la subida selectiva de panelas (el hover
+    // de la cartela es in-rect y el arte no anima el lienzo por su cuenta).
+    this._menuZonaAutorizada = true;
     return true;
   }
 
@@ -29818,8 +29854,29 @@ class PingPongGame {
         cF.restore();
       }
     }
+    // fase 273 · P4 · SUBIDA SELECTIVA DE PANELAS (medición probe_perf3:
+    // cada repintado del menú re-subía las TRES panelas juntas — 9,61 +
+    // 5,06 + 5,06 = 19,7 MB — aunque el cambio tocara una sola zona). Se
+    // consume la zona pendiente (unión de los rectos sucios desde la última
+    // subida) y cada panela conserva SU textura si su rodaja del lienzo no
+    // se cruza con la zona. Guardas de corrección píxel: flash F177 vivo →
+    // completo (dura ≤170 ms, coste despreciable), rama no autorizada →
+    // completo, drawMenu() sin zona → completo. Padding 28 px: halos y
+    // sombras de los pintores desbordan el rect.
+    const zonaP = this._menuZonaPend;
+    this._menuZonaPend = null;
+    const pleno = !zonaP || !this._menuZonaAutorizada || !!this._menuFlash;
+    const zonaSub = pleno ? null : {
+      x: zonaP.x - 28, y: zonaP.y - 28,
+      w: zonaP.w + 56, h: zonaP.h + 56,
+    };
     for (const mesh of this._menuPanelas) {
       const pa = mesh.userData.panela;
+      if (zonaSub) {
+        const zx0 = Math.max(pa.x, zonaSub.x);
+        const zx1 = Math.min(pa.x + pa.w, zonaSub.x + zonaSub.w);
+        if (zx1 <= zx0) continue;   // panela sin cambio: conserva su textura
+      }
       const cv = mesh.userData.cv;
       const c2 = cv.getContext('2d');
       c2.setTransform(1, 0, 0, 1, 0, 0);
@@ -30342,7 +30399,16 @@ class PingPongGame {
         dot.visible = false;
       }
       if (idx !== this.menuHover[h]) {
+        const prevHov = this.menuHover[h];
         this.menuHover[h] = idx; dirty = true;
+        // fase 273 · P4 · zonas sucias del hover: el rect que PIERDE el
+        // foco y el que lo GANA (el highlight es in-rect y el tooltip está
+        // retirado r165 — la unión de ambos rectos cubre todo el cambio).
+        const rectsH = this.menuRects || [];
+        if (prevHov >= 0 && rectsH[prevHov]) this._menuZonaPend =
+          this._menuZonaUne(rectsH[prevHov], this._menuZonaPend);
+        if (idx >= 0 && rectsH[idx]) this._menuZonaPend =
+          this._menuZonaUne(rectsH[idx], this._menuZonaPend);
         this._uiJugarResuelve();   // r164 · selección por EVENTO de foco
         // r81 · FASE 177 · FOCO VIVO: tick sonoro + haptic al ganar el
         // foco una fila (la competencia navega «con vida»).
@@ -30401,7 +30467,9 @@ class PingPongGame {
       const nowH = performance.now();
       if ((nowH - (this._menuHoverDrawAt || 0)) >= 100) {
         this._menuHoverDrawAt = nowH;
-        this.drawMenu();          // un solo repintado aunque ambas manos cambien
+        // fase 273 · P4 · un solo repintado aunque ambas manos cambien y
+        // SOLO las panelas de las zonas tocadas (19,7 MB → 5-10 MB).
+        this.drawMenu(this._menuZonaPend || undefined);
       } else {
         this._menuDrawPend = true;   // se atiende en el siguiente frame
       }
@@ -30409,7 +30477,7 @@ class PingPongGame {
                (performance.now() - (this._menuHoverDrawAt || 0)) >= 100) {
       this._menuDrawPend = false;
       this._menuHoverDrawAt = performance.now();
-      this.drawMenu();
+      this.drawMenu(this._menuZonaPend || undefined);   // fase 273 · P4
     }
     // r98 · GESTOS CONTINUOS: arrastre de deslizadores + agarre de la mesa
     this._menuDragUpdate();
@@ -30440,9 +30508,11 @@ class PingPongGame {
         if (this._medOv && this._medOv.visible && this._medZona) {
           this._medallonOverlayTick();
         } else if (this._medPaginaConBadge) {
-          // fallback legado (badge horneado en el lienzo): drawMenu entero
-          // como la r87 — idéntico al árbol AUDIT8.
-          this.drawMenu();
+          // fallback legado (badge horneado en el lienzo): drawMenu con SU
+          // zona (fase 273 · P4) — en ramas no autorizadas (vestíbulo) sube
+          // entero como el árbol AUDIT8; si el pintor del badge llega a ser
+          // autorizado, la subida se recorta sola a la panela del badge.
+          this.drawMenu(this._medZona || undefined);
         }
         // fase 271 · P1b · HALLAZGO: la cartela Main del dueño NO pinta
         // medallón (sólo lo pintan el hub multi y el vestíbulo legado),

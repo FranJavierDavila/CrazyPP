@@ -1,0 +1,6 @@
+version=3.11.66-FX2
+fuente_commit=f28e9dc96ba72a7131e4bd298adcbc16c420ea6d
+game_sha256=ad5781e1eec71e788e4b94747dfaafd035d5ac13b9eeab65242c4f9188401009
+reescrituras=2
+fecha=2026-12-12T14:24:28
+url=https://franjavierdavila.github.io/CrazyPP/

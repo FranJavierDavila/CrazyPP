@@ -4088,112 +4088,102 @@ export function createFanfareBanner(g) {
 }
 
 /* =====================================================================
- *  FASE 220 · CARTELA «NUEVO SET» / «NEW SET» (petición del dueño):
- *  «cuando terminamos un SET, antes de empezar el siguiente aparezca
- *  una imagen en el centro de pantalla indicando NUEVO SET (new_set.png
- *  para la versión en inglés y nuevo_set.png para la versión en
- *  español) … el texto aparezca desde el lado derecho fuera de la
- *  imagen con 0% opacidad, se coloque en el centro de la pantalla a 1
- *  metro de la mesa, esté 2 segundos 100% opaco y parado y desaparezca
- *  por la izquierda pasando a medida que se aleja a 0% de opacidad
- *  hasta desaparecer, esta transición de opacidad es la contraria del
- *  efecto de aparición de derecha a centro».
- *  · ARTE del dueño convertido a WebP con alfa (assets/externos/
- *    nuevo_set.webp ES · new_set.webp EN — 2×~240 KB, el PNG era 1,8 MB).
+ *  fase 274 · SET2 · TEXTO «NUEVO SET» / «NEW SET» (petición del dueño):
+ *  «el panel de Nuevo set … lo vamos a eliminarlo completamente, en su
+ *  lugar pondremos un texto con la tipografía corporativa que aparezca a
+ *  1 metro sobre el centro de la mesa, simplemente con el texto "New SET"
+ *  o "Nuevo SET". Aparece en 0,5 segundos, se mantiene 2 segundos y
+ *  desaparece en 0,5 segundos. Ojo con la profundidad: este texto ha de
+ *  verse por encima del marcador del fondo y de sus textos».
+ *  · ADIÓS al cartel-IMAGEN de la fase 220 (nuevo_set.webp / new_set.webp)
+ *    y a su deslizamiento lateral — el texto NO se mueve: funde a 1 en
+ *    0,5 s, sostiene 2 s a opacidad plena y funde a 0 en 0,5 s.
+ *  · TIPOGRAFÍA corporativa: Outfit 800 (la misma del lienzo del menú)
+ *    en blanco con sombra suave oscura para leerse sobre el marcador.
  *  · POSICIÓN: centro de la MESA, 1 m SOBRE la superficie (tableTopY
- *    +1,0 = 1,76 m — a la altura de los ojos, como la fanfarria).
- *  · TRAYECTORIA: entra por la DERECHA fuera de pantalla (x +3,0) hasta
- *    el centro (x 0), PARADA 2 s opaca, sale por la IZQUIERDA (x −3,0).
- *  · OPACIDAD: 0→1 durante la entrada y 1→0 durante la salida — la
- *    salida es ESPEJO exacto de la entrada (lineal en ambas).
+ *    +1,0 = 1,76 m · z tableCenterZ — la misma de la fase 220).
+ *  · PROFUNDIDAD (lección AUDIT8): renderOrder 12 — POR ENCIMA del panel
+ *    del marcador (10) y del reloj/mensaje (11) que nacieron en AUDIT8,
+ *    y del confeti (6) y la fanfarria (5); bajo el arco del menú (9998).
+ *  · El canvas se repinta SOLO al disparar (idioma vivo) — cero coste por
+ *    frame y sin carga asíncrona: el gate de la fase 221 jamás espera arte
+ *    (el fallback sinArte de la 220 desaparece con la imagen).
  *  · El tic lo llama c12 (animate); el disparo lo da el vigilante de
  *    gameNo (_setBannerVigila — el juego N+1 de la serie acaba de abrir).
+ *    La serie se reanuda 1,2 s antes: 3,0 s de cartel frente a 4,2 s.
  * ===================================================================== */
 export function createNuevoSetBanner() {
-  const W = 1.9, H = 0.691;          // 1600×582 → aspecto 2,749
-  const ENTER_S = 1.1, HOLD_S = 2.0, EXIT_S = 1.1;
-  const X_OFF = 3.0;                 // fuera de pantalla a cada lado
-  const group = new THREE.Group();
-  const texs = {};
-  let listo = false;                 // algúna textura decodificada
-  let sinArte = false;               // AMBAS texturas FALLARON (404/red):
-                                     // la animación corre IGUAL sin cartel —
-                                     // el gate del SET jamás se queda atascado
-  const texLoader = new THREE.TextureLoader();
-  const carga = (lang, url) => {
-    texLoader.load(url, (t) => {
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 4;
-      texs[lang] = t;
-      listo = true;
-    }, undefined, () => {
-      // FASE 221 · sin arte decodificado ni a la segunda: corremos la
-      // trayectoria INVISIBLE (el juego no puede quedarse congelado
-      // esperando una imagen que nunca llega)
-      if (!listo) sinArte = true;
-    });
-  };
-  carga('es', 'assets/externos/nuevo_set.webp');
-  carga('en', 'assets/externos/new_set.webp');
+  const ENTER_S = 0.5, HOLD_S = 2.0, EXIT_S = 0.5;
+  const cv = document.createElement('canvas');
+  cv.width = 1200; cv.height = 300;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;      // r83 · F179: texto nítido, sin mips
+  tex.minFilter = THREE.LinearFilter;
+  tex.anisotropy = 1;
   const mat = new THREE.MeshBasicMaterial({
-    transparent: true, opacity: 0, depthWrite: false, side: THREE.FrontSide,
+    map: tex, transparent: true, opacity: 0, depthWrite: false,
+    side: THREE.FrontSide,
   });
+  const W = 1.9, H = W * cv.height / cv.width;   // 1,9 × 0,475 m
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat);
-  mesh.renderOrder = 7;              // sobre el confeti (6) y la fanfarria (5)
+  mesh.renderOrder = 12;             // fase 274 · SOBRE el marcador (10/11)
   mesh.visible = false;
+  const group = new THREE.Group();
   group.add(mesh);
-  group.position.set(X_OFF, DIMS.tableTopY + 1.0, DIMS.tableCenterZ);
+  group.position.set(0, DIMS.tableTopY + 1.0, DIMS.tableCenterZ);
 
   // estados: 'idle' → 'enter' → 'hold' → 'exit' → 'idle'
   let fase = 'idle';
   let t = 0;
-  let ultimoLang = '';
+
+  /** Repinta el texto con el idioma vivo (sólo al disparar — cero/frame). */
+  const pinta = (lang) => {
+    const c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = '800 150px Outfit, system-ui, sans-serif';
+    c.shadowColor = 'rgba(2,6,16,0.62)';  // legible sobre el marcador
+    c.shadowBlur = 26;
+    c.fillStyle = '#ffffff';
+    c.fillText(lang === 'en' ? 'New SET' : 'Nuevo SET', 600, 158);
+    tex.needsUpdate = true;
+  };
 
   const api = { group, mesh, update };
 
   /** Dispara la animación (idempotente: en marcha no la reinicia). */
   api.dispara = () => {
     if (fase !== 'idle') return;
+    pinta((typeof TLang === 'function') ? TLang() : 'es');
     fase = 'enter';
     t = 0;
   };
 
-  /** FASE 221 · GATE DEL SET (c12): true cuando el cartel YA SALIÓ de
-   *  pantalla (idle tras la salida — o sin haber entrado nunca). El juego
+  /** FASE 221 · GATE DEL SET (c12): true cuando el texto YA SALIÓ
+   *  (idle tras la salida — o sin haber entrado nunca). El juego
    *  no se reanuda hasta fuera + 2 s (ver _setGateTic). */
   api.fuera = () => fase === 'idle';
 
-  /** Tic por fotograma: trayectoria + opacidad espejada + idioma vivo. */
+  /** Tic por fotograma: opacidad pura (funde 0,5 · sostiene 2 · funde 0,5). */
   function update(dt) {
     if (fase === 'idle') {
       if (mesh.visible) { mesh.visible = false; mat.opacity = 0; }
       return;
     }
-    if (!listo && !sinArte) return;  // arte aún decodificando: espera
-    if (!sinArte) mesh.visible = true;
-    const lang = (typeof TLang === 'function') ? TLang() : 'es';
-    if (lang !== ultimoLang && (texs[lang] || texs.es)) {
-      mat.map = texs[lang] || texs.es;
-      mat.needsUpdate = true;
-      ultimoLang = lang;
-    }
+    if (!mesh.visible) mesh.visible = true;
     t += dt;
     if (fase === 'enter') {
-      // derecha → centro: x cae lineal a 0, opacidad sube 0→1 (entrada)
       const k = Math.min(1, t / ENTER_S);
-      group.position.x = X_OFF * (1 - k);
       mat.opacity = k;
       if (k >= 1) { fase = 'hold'; t = 0; }
     } else if (fase === 'hold') {
-      // PARADA del dueño: 2 s, 100% opaco y quieto en el centro
-      group.position.x = 0;
       mat.opacity = 1;
       if (t >= HOLD_S) { fase = 'exit'; t = 0; }
     } else if (fase === 'exit') {
-      // centro → izquierda: x cae a −X_OFF, opacidad 1→0 — ESPEJO de la
-      // entrada (misma recta, «la transición contraria», lineal en ambas)
       const k = Math.min(1, t / EXIT_S);
-      group.position.x = -X_OFF * k;
       mat.opacity = 1 - k;
       if (k >= 1) { fase = 'idle'; t = 0; mesh.visible = false; mat.opacity = 0; }
     }

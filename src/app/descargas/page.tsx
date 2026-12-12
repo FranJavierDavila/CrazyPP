@@ -4,7 +4,7 @@ import TvLiveBanner from "./TvLiveBanner";
 // los del último release real — v31163-p4 — y se re-anclan a mano tras
 // cada bump; el bump_version exige ≥3 menciones de la versión vigente y las
 // toma de este sello, que él mismo deja al día para el siguiente):
-// 3.11.63-P4 · 3.11.63-P4 · 3.11.63-P4
+// 3.11.64-SET2 · 3.11.64-SET2 · 3.11.64-SET2
 
 export default function Descargas() {
   const files = [

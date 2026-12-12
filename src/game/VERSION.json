@@ -1,7 +1,7 @@
 {
-  "version": "3.11.63-P4",
-  "fase": 273,
-  "faseNombre": "P4 del informe de rendimiento: subida selectiva de panelas (dirty-rect) en _menuTexSube",
+  "version": "3.11.64-SET2",
+  "fase": 274,
+  "faseNombre": "SET2: adiós al panel-imagen de Nuevo Set → texto corporativo Outfit 800 sobre el centro de la mesa (funde 0,5 s · sostiene 2 s · funde 0,5 s · renderOrder 12 sobre el marcador)",
   "sdk": "1.6.0",
   "fecha": "2026-12-12",
   "hub": "v31159-audit6",
@@ -12,7 +12,7 @@
     "estacion_orbital": 16,
     "halloween": 4
   },
-  "nota": "P4 del informe de rendimiento sobre P1B: SUBIDA SELECTIVA DE PANELAS — cada repintado dirigido del menú (hover r105, tick del medallón legado) sube SOLO las panelas cuya rodaja del lienzo virtual cruza la zona sucia (unión de rectos viejo+nuevo del hover, padding 28 px); guardas de corrección: flash F177 vivo → completo, rama no autorizada (pintores legacy/vestíbulo) → completo, drawMenu() sin zona → completo. Las cartelas artísticas (_uiCartela) quedan autorizadas al pintarse. Sonda probe_perf4_panelas.py: paridad píxel a píxel contra la subida completa en 9 escenarios.",
-  "tamano": 3136169,
-  "golden": "2b60bb9ab0f23ddb6daa5bb89236d6fa0ff2f356f08586dd85a266c822f66b5b"
+  "nota": "SET2 (petición del dueño): el cartel-IMAGEN «Nuevo set» de la fase 220 (nuevo_set.webp/new_set.webp, deslizamiento derecha→izquierda, renderOrder 7) se ELIMINA; en su lugar un TEXTO con la tipografía corporativa (Outfit 800, blanco con sombra suave) clavado en el centro de la mesa a 1 m sobre la superficie (0, 1,76, tableCenterZ), SIN slide: funde a 1 en 0,5 s, sostiene 2 s y funde a 0 en 0,5 s. Profundidad (lección AUDIT8): renderOrder 12 — por ENCIMA del marcador del fondo y de sus textos (panel 10 · reloj/mensaje 11) y del confeti (6)/fanfarria (5). Canvas 1200×300 repintado SOLO al disparar (idioma vivo es/en, cero coste por frame, sin carga asíncrona — el gate de la fase 221 jamás espera arte); la serie se reanuda 1,2 s antes (3,0 s de cartel vs 4,2 s). probe_setf_r220.py actualizada a la nueva spec (canvas+renderOrder+trayectoria de opacidad).",
+  "tamano": 3135672,
+  "golden": "4fc1744bf9a534a4b30bbc0a778010e76eb735a02d61f765fa5883738a3b672f"
 }

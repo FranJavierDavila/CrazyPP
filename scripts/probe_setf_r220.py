@@ -12,10 +12,15 @@
     desaparecen y queda solo el cartel con el texto DERROTA» → la copa
     (webp y 105..398) se rompe en piezas que vuelan y se funden; la banda
     ¡DERROTA! (webp y 400..663) queda intacta sobre el azul de la cartela.
-  · «cuando terminamos un SET … NUEVO SET» → cartela que entra por la
-    DERECHA con 0% opacidad, se coloca en el CENTRO a 1 m de la mesa
-    (1,76 m), PARADA 2 s al 100%, sale por la IZQUIERDA fundiéndose a 0 —
-    espejo exacto de la entrada.
+  · fase 274 · SET2 (petición del dueño): «el panel de Nuevo set se elimina
+    completamente; en su lugar un texto con la tipografía corporativa a 1
+    metro sobre el centro de la mesa, "New SET" o "Nuevo SET». Aparece en
+    0,5 s, se mantiene 2 s, desaparece en 0,5 s. Ojo con la profundidad:
+    ha de verse por encima del marcador del fondo y de sus textos» →
+    TEXTO Outfit 800 en canvas (1200×300, blanco con sombra suave) SIN
+    deslizamiento: funde 0,5 s · sostiene 2 s · funde 0,5 s, clavado en
+    (0, 1,76, −1,6) y renderOrder 12 — SOBRE el marcador (panel 10 ·
+    reloj/mensaje 11 de AUDIT8) y el confeti (6) / fanfarria (5).
 Camino REAL (como probe_btn1_r219): partido contra la CPU a bestOf 3.
 La trayectoria del SET se mide CONGELANDO el tic del bucle vivo
 (g.setBanner.update → no-op) y bombeando dt exactos — determinista.
@@ -107,8 +112,13 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(2500)
         res['version'] = await pg.evaluate('() => window.__PP_VERSION')
-        afirmar('version_setf1', res['version'] == '3.11.37-R258',
-                res['version'])
+        # fase 273 · sello DINÁMICO (el fijado a 3.11.37-R258 caducaba en
+        # cada bump — el árbol de VERSION.json es la única fuente)
+        import json as _json
+        ver_json = _json.loads(
+            (RAIZ / 'src' / 'game' / 'VERSION.json').read_text())['version']
+        afirmar('version_setf1', res['version'] == ver_json,
+                f'{res["version"]} (esperado {ver_json})')
 
         # ══ 1 · CARTELA «NUEVO SET» — victoria del juego 1 de la serie ══
         await pg.evaluate("""() => {
@@ -146,42 +156,54 @@ async def main():
         afirmar('game_no_2', prev == 2, f'gameNo={prev}')
         # el vigilante dispara la cartela (1 comparación — como en animate)
         await pg.evaluate("() => window.__PP_GAME._setBannerVigila()")
-        # micro-tic (0,1 ms): asigna la TEXTURA del idioma sin mover nada
-        # visible (x cae 0,0003 m — dentro de la tolerancia de 0,01)
+        # micro-tic (0,1 ms): el texto ya está pintado (canvas síncrono
+        # en dispara — sin carga asíncrona desde fase 274 · SET2)
         await pg.evaluate(
             "() => window.__PP_GAME.__setUpdReal(0.0001)")
         st0 = await pg.evaluate("""() => {
           const g = window.__PP_GAME, s = g.setBanner;
+          let px = -1;
+          try {
+            const im = s.mesh.material.map.image
+              .getContext('2d').getImageData(0, 0, 1200, 300).data;
+            px = 0;
+            for (let i = 3; i < im.length; i += 4) if (im[i] > 200) px++;
+          } catch (e) { /* */ }
           return { vis: !!s.mesh.visible, x: s.group.position.x,
             op: s.mesh.material.opacity, y: s.group.position.y,
-            z: s.group.position.z,
-            src: (s.mesh.material.map && s.mesh.material.map.image &&
-              s.mesh.material.map.image.src) || '' };
+            z: s.group.position.z, ro: s.mesh.renderOrder,
+            esCanvas: !!s.mesh.material.map &&
+              !!s.mesh.material.map.image &&
+              s.mesh.material.map.image.tagName === 'CANVAS', px };
         }""")
-        afirmar('set_nace_derecha_0op',
-                abs(st0['x'] - 3.0) < 0.01 and st0['op'] < 0.01,
-                str(st0))
+        afirmar('set_nace_fundido_0op',
+                abs(st0['x']) < 0.001 and st0['op'] < 0.01 and
+                st0['vis'], str(st0))
         afirmar('set_pos_mesa_1m',
                 abs(st0['y'] - 1.76) < 0.001 and
                 abs(st0['z'] - (-1.6)) < 0.001, str(st0))
-        afirmar('set_arte_es_webp', 'nuevo_set.webp' in st0['src'],
-                st0['src'])
+        afirmar('set_texto_es_en_canvas',
+                st0['esCanvas'] and st0['px'] > 5000,
+                f"px_alfa {st0['px']}")
+        afirmar('set_renderorder_12', st0['ro'] == 12,
+                f"renderOrder={st0['ro']} (marcador panel 10 · reloj/mensaje 11)")
         # trayectoria EXACTA con el tic congelado: dt manuales
+        # (fase 274 · SET2: funde 0,5 · sostiene 2 · funde 0,5 — SIN slide)
         await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           const upd = g.__setUpdReal;
-          upd(0.55);            // t 0,55 · mitad de la entrada
+          upd(0.25);            // t 0,25 · mitad del fundido de entrada
           g.__setMid = { x: g.setBanner.group.position.x,
             op: g.setBanner.mesh.material.opacity };
-          upd(0.55);            // t 1,1 → HOLD
-          upd(1.2);             // dentro del HOLD (2 s)
+          upd(0.25);            // t 0,5 → HOLD
+          upd(1.5);             // dentro del HOLD (2 s)
           g.__setHold = { x: g.setBanner.group.position.x,
             op: g.setBanner.mesh.material.opacity };
-          upd(0.8);             // HOLD restante
-          upd(0.55);            // salida · t 0,55
+          upd(0.5);             // HOLD restante → EXIT
+          upd(0.25);            // salida · t 0,25
           g.__setSal = { x: g.setBanner.group.position.x,
             op: g.setBanner.mesh.material.opacity };
-          upd(0.55);            // t 1,1 → fin, desaparece
+          upd(0.25);            // t 0,5 → fin, desaparece
           g.__setFin = { vis: !!g.setBanner.mesh.visible,
             x: g.setBanner.group.position.x,
             op: g.setBanner.mesh.material.opacity };
@@ -190,16 +212,16 @@ async def main():
         hold = await pg.evaluate("() => window.__PP_GAME.__setHold")
         sal = await pg.evaluate("() => window.__PP_GAME.__setSal")
         fin = await pg.evaluate("() => window.__PP_GAME.__setFin")
-        afirmar('set_entra_desliza',
-                abs(mid['x'] - 1.5) < 0.01 and
-                abs(mid['op'] - 0.5) < 0.01, str(mid))
+        afirmar('set_funde_entrada_05s',
+                abs(mid['x']) < 0.001 and
+                abs(mid['op'] - 0.5) < 0.02, str(mid))
         afirmar('set_hold_centro_opaco',
                 abs(hold['x']) < 0.001 and hold['op'] > 0.99, str(hold))
-        afirmar('set_sale_izquierda',
-                abs(sal['x'] + 1.5) < 0.01 and
-                abs(sal['op'] - 0.5) < 0.01, str(sal))
+        afirmar('set_funde_salida_05s',
+                abs(sal['x']) < 0.001 and
+                abs(sal['op'] - 0.5) < 0.02, str(sal))
         afirmar('set_desaparece_0op',
-                not fin['vis'] and abs(fin['x'] + 3.0) < 0.01 and
+                not fin['vis'] and abs(fin['x']) < 0.001 and
                 fin['op'] < 0.01, str(fin))
         # RESTAURA el tic del bucle vivo
         await pg.evaluate(

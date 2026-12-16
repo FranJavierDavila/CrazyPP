@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrazyPP · Novedades de la serie 3.7</title>
+<style>
+  html, body { margin: 0; }
+  body {
+    background: #0b0e14; color: #e8eaf0;
+    font-family: system-ui, sans-serif;
+    padding: clamp(16px, 5vw, 40px);
+    line-height: 1.5;
+  }
+  .caja { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: clamp(1.5rem, 6vw, 2.1rem); margin: 0 0 8px; }
+  .intro { color: #9aa3b2; font-size: clamp(0.95rem, 4vw, 1.05rem); margin: 0 0 24px; }
+  article {
+    border: 1px solid #2c3546; border-radius: 12px;
+    padding: clamp(14px, 4vw, 20px);
+    margin: 0 0 16px;
+  }
+  h2 { font-size: clamp(1.05rem, 4.5vw, 1.3rem); margin: 0 0 10px; }
+  .tag {
+    display: inline-block; color: #4caf50; font-weight: bold;
+    font-size: 0.85em; letter-spacing: 0.03em;
+    border: 1px solid #2c3546; border-radius: 999px;
+    padding: 2px 10px; margin-right: 8px; white-space: nowrap;
+  }
+  ul { margin: 0; padding-left: 1.2em; }
+  li { margin: 0 0 6px; color: #c7cdd8; font-size: clamp(0.9rem, 3.8vw, 1rem); }
+  li:last-child { margin-bottom: 0; }
+  b { color: #e8eaf0; }
+  .calidad {
+    color: #9aa3b2; font-size: clamp(0.85rem, 3.5vw, 0.95rem);
+    border-left: 3px solid #4caf50; padding-left: 12px; margin: 20px 0;
+  }
+  .acciones { font-size: clamp(0.95rem, 4vw, 1.05rem); }
+  a { color: #4caf50; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main class="caja">
+  <h1>Novedades · serie 3.10</h1>
+  <p class="intro">Seis hitos seguidos de mejora: física de verdad, game feel
+     de competición, multijugador fiable, un reto nuevo cada día, la gran
+     unificación con pantalla de fin de partida y el bloque de sensación
+     (cuello, spin, sombra y sonido). Todo verificado con la batería completa
+     antes de cada despliegue.</p>
+
+  <article>
+    <h2><span class="tag">3.10.20-MAPA1</span> Puerta del «NUEVO SET», puntitos que se calientan y mapa de calor real (fase 221)</h2>
+    <ul>
+      <li><b>La partida espera al cartel:</b> el juego ya NO se reanuda
+          mientras la cartela «NUEVO SET» cruza la pantalla — y cuando sale,
+          espera todavía 2 segundos más antes de permitir el saque. El
+          gatillo no lanza la bola, soltar el grip no sirve y la CPU (y la
+          demo espectadora) congelan su cuenta de saque; la física no se
+          toca: sólo se cierra SU PUERTA.</li>
+      <li><b>Puntitos más pequeños y que se calientan:</b> en el mapa de
+          impactos de la cartela de estadísticas los granos son ahora la
+          mitad de pequeños y, cuando varios caen juntos, suben la escala
+          térmica sin saltos: azul oscuro → azul/cian → verde → amarillo →
+          naranja → rojo. Un bote aislado se ve azul; media docena apilada
+          quema en rojo.</li>
+      <li><b>Botón «Detalle» junto a la mesa:</b> al lado de la mini-mesa de
+          la cartela hay un botón nuevo que construye el <b>mapa de calor
+          real sobre la mesa 3D</b>: cada pulsación cicla apagado → todos →
+          tú → rival (rótulo bajo el botón) y la superficie de la mesa se
+          tiñe con un mapa de densidad continuo alineado a sus dimensiones
+          exactas, con la red y las líneas respetadas.</li>
+      <li><b>Datos honestos y baratos:</b> el mapa registra el punto REAL de
+          contacto pelota-mesa (interpolado por la física en el cruce, sin
+          tocar el CCD), el lado, el tipo (bote/canto) y el instante — cada
+          bote cuenta UNA vez (las ráfagas del subpaso se deduplican), la
+          rejilla 128×64 se suaviza con gaussiano separable y la textura
+          sólo se rehornea con el mapa visible y sucio, a 10 Hz como máximo
+          (Quest 3 / WebXR). Datos nuevos en cada partido sin recargar.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.19-SETF1</span> Fanfarria completa y la cartela «NUEVO SET» (fase 220)</h2>
+    <ul>
+      <li><b>Recompensas con sus iconos:</b> la fila de resumen de la cartela
+          de fin recupera los iconos que faltaban en el mockup — la moneda
+          dorada junto a «+monedas» y la insignia XP junto a «+XP», medidos
+          del arte del dueño.</li>
+      <li><b>Victoria a lo grande:</b> al ganar suena la fanfarria y llueve
+          confeti sobre la mesa en TODOS los caminos (también en el
+          invitado del duelo online, que antes se quedaba sin celebración).</li>
+      <li><b>Derrota con despedida:</b> al perder suena el trombón triste y
+          la copa del cartel <b>se desintegra en trocitos</b> que salen
+          volando girando y se funden, dejando solo la banda con el texto
+          ¡DERROTA! sobre el azul de la cartela.</li>
+      <li><b>NUEVO SET:</b> al terminar un set y antes de empezar el
+          siguiente, la cartela «NUEVO SET» (o «NEW SET» en inglés) cruza la
+          pantalla: entra por la derecha con 0% de opacidad, se coloca en el
+          centro a 1 metro de la mesa, espera 2 segundos al 100% y sale por
+          la izquierda fundiéndose — la salida es el espejo exacto de la
+          entrada.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.18-BTN1</span> Botones que responden y estadísticas con aire (fase 219)</h2>
+    <ul>
+      <li><b>Botones con estado al apuntarlos:</b> en la cartela de victoria
+          y derrota los tres botones (Estadísticas · Volver Menú · Siguiente
+          Juego) y la pala volver cambiaban de nada al seleccionarlos —
+          ahora al apuntarlos con el láser se pintan en su estado naranja
+          (<i>_on</i>) y vuelven a su color al apartar, igual que el resto
+          de cartelas del juego.</li>
+      <li><b>Estadísticas más grandes:</b> la cartela de estadísticas se
+          muestra ampliada sobre la mesa (el cartel crece ×1,3 solo en esa
+          vista) para leerla sin esfuerzo.</li>
+      <li><b>Fin del amontonamiento:</b> el diseño ya no monta sobre el botón
+          volver — la primera franja baja por debajo de la pala, las cinco
+          franjas respiran entre sí (antes se pisaban), el título se alinea
+          con el renglón de la pala y la mesa de zonas de impacto vuelve a
+          su caja del mockup.</li>
+      <li><b>Texto a su medida:</b> las fuentes y márgenes de la tarjeta se
+          escalan con el tamaño de la cartela (banner y arco), sin letras
+          comiéndose las píldoras.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.17-FIN7</span> La cartela enmarcada del fin de partida (tu captura correcto.png)</h2>
+    <ul>
+      <li><b>Fondo de cartela con marco:</b> la pantalla de victoria y
+          derrota deja de flotar sobre la sala — ahora vive dentro de una
+          cartela azul profundo con borde fino azul claro que enmarca el
+          trofeo, la banda ¡VICTORIA!/¡DERROTA!, el marcador, el resumen y
+          los botones, exactamente como en tu captura.</li>
+      <li><b>El marcador dentro de la cartela:</b> barra de marcador con la
+          bandera y el nombre de cada jugador a los lados y el resultado
+          grande en el centro (banderas reales del perfil y del rival
+          online; la CPU no inventa bandera). El marcador grande de la mesa
+          se retira mientras el panel está abierto para no tapar nada.</li>
+      <li><b>Resumen limpio:</b> monedas y XP como texto claro bajo el
+          marcador (+monedas · +XP), fuera las píldoras antiguas.</li>
+      <li><b>Botones en su fila:</b> Estadísticas · Volver Menú · Siguiente
+          Juego alineados en la base de la cartela, con su icono y su azul/
+          naranja de siempre.</li>
+      <li><b>Estadísticas intactas:</b> la tarjeta de estadísticas sigue
+          abriéndose sobre la misma cartela con sus 5 franjas, zonas de
+          impacto y las fichas con anillo, nombre y bandera.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.14-AJUS2</span> Ajustes, ahora igual que Jugar (y con sonido al apuntar)</h2>
+    <ul>
+      <li><b>La misma cartela que el apartado Jugar:</b> Ajustes ya no abre
+          un panel aparte — vive sobre la misma base de cristal del arco del
+          menú, con el mismo botón de VOLVER y su tamaño exacto.</li>
+      <li><b>El arte de los botones encima:</b> las seis barras de ajustes.zip
+          (mando, sala, sonido, visuales, rendimiento y pala) montadas sobre
+          esa cartela, con su icono circular y rótulos vivos en español o
+          inglés. Cada barra abre su sección de siempre.</li>
+      <li><b>Icono dorado al seleccionar:</b> al apuntar una barra, su icono
+          izquierdo se viste con la máscara dorada del mockup «botón
+          pulsado»; al apartar el rayo vuelve al azul.</li>
+      <li><b>¡Sonido al pasar por encima!</b> cada botón de la cartela suena
+          y vibra al recibir el foco del mando — el mismo toque vivo que
+          espera desde el principio.</li>
+      <li><b>Fundida con el linaje AVT4:</b> los marcadores encajan el avatar
+          y su marco al círculo de neón del arte y los recursos de Jugar van
+          full-bleed al tamaño del Reto del Día — nada de la fusión se pierde.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.12-AJUS1</span> La cartela de Ajustes, según tus mockups</h2>
+    <ul>
+      <li><b>Nueva cartela 3D de Ajustes:</b> al abrir AJUSTES dentro del
+          visor de VR se despliega la cartela con los seis botones del arte
+          nuevo (mando, sala, sonido, visuales, rendimiento y pala), sobre
+          el mismo cristal azul oscuro con el perímetro de trazo azul claro
+          y la ligera transparencia de todas las cartelas.</li>
+      <li><b>Cada botón abre su sección:</b> Juego, Sala y escena, Sonido,
+          Visuales, Rendimiento y Pala llevan exactamente a la página de
+          siempre — nada cambia dentro de cada apartado.</li>
+      <li><b>Botón pulsado en dorado:</b> al apuntar con el mando, el icono
+          del botón se viste con la máscara dorada del mockup pulsado; el
+          haz del puntero se engruesa para que siempre sepas a qué apuntas.</li>
+      <li><b>Volver bien visible</b> en la esquina superior izquierda con el
+          arte de siempre, y rótulos vivos en cada barra (español e inglés
+          según el idioma del visor).</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.11-CHMP5</span> La cartela de campeonatos, según tu captura</h2>
+    <ul>
+      <li><b>Fondo con el estilo de la casa:</b> la cartela de campeonatos
+          usa ahora el mismo cristal azul oscuro con el perímetro de trazo
+          azul claro que el resto de cartelas, con la misma ligera
+          transparencia (nada del plano azul plano opaco anterior).</li>
+      <li><b>Todo encaja dentro de la cartela:</b> carteles, flechas de
+          navegar y Volver viven DENTRO del panel, con las proporciones de
+          la captura (carta central al 79 % del alto; vecinas al 80 % de la
+          central, besando sus bordes). El arco se comprime con suavidad
+          para que los niveles profundos nunca se salgan del panel.</li>
+      <li><b>Profundidad legible:</b> los carteles que no están en el
+          primer nivel se desaturan (como hasta ahora) y además bajan su
+          opacidad: segundo nivel al 60 %, tercero al 30 % y cuarto al 0 % —
+          se muestran sólo tres niveles de profundidad por más campeonatos
+          que haya.</li>
+      <li><b>Volver más grande y bien visible</b> en su esquina superior
+          izquierda (un 25 % más de ancho, hay espacio de sobra), y Jugar
+          ajustado a la medida de la captura.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.9-CHMP4</span> La cartela de fondo del mockup + «Mi amigo Zombi»</h2>
+    <ul>
+      <li><b>Vuelve UNA CARTELA DE FONDO, ahora como el mockup:</b> un panel
+          plano azul marino (#002180) de 2,354 × 1,452 m queda DETRÁS de los
+          carteles — prácticamente el ancho de la terna (central + ambos
+          lados, 1,944 m). Medido píxel a píxel del mockup del dueño: nada
+          que ver con la pantalla negra de 9,5 m que se retiró en la 3.10.5.</li>
+      <li><b>Composición ajustada al mockup:</b> cinta del trofeo más pequeña
+          y pegada a las cartas, título más compacto justo debajo, flechas de
+          navegación DENTRO del panel pegadas a los extremos de la terna y el
+          Volver de siempre en su esquina superior izquierda del panel.</li>
+      <li><b>«Mi amigo Zombi» tras Estación Orbital:</b> el campeonato de
+          halloween entra en el carrusel en 5.º lugar con SU cartel del
+          zombi y el título «MI AMIGO ZOMBI». Nace BLOQUEADO (candado, sin
+          Jugar/Info), como Estación Orbital.</li>
+      <li><b>Lo demás intacto:</b> arco, agarre reactivo, flip a 1 m y
+          desaturación de vecinos sin cambios; la física pasa con goldens
+          idénticos.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.7-FIN4</span> Un solo aviso de fin de partida, sin cartelas negras</h2>
+    <ul>
+      <li><b>Adiós a los dos avisos duplicados:</b> al terminar una partida
+          se veían a la vez el cartel 3D del trofeo y, detrás, las tres
+          cartelas negras del menú con marcador, monedas y botones. Ahora
+          hay UN solo panel: los recursos viven sobre el propio cartel del
+          trofeo, recortados con su transparencia.</li>
+      <li><b>Recompensas y botones sobre el recorte:</b> las píldoras de
+          monedas y XP y los tres botones (Estadísticas · Volver menú ·
+          Siguiente juego) flotan bajo el trofeo, sin caja alguna.</li>
+      <li><b>Menos información repetida:</b> los chips de marcador y
+          estadísticas del cartel desaparecen — todo eso (y más ampliado)
+          está en la cartela de estadísticas, que ahora se abre sobre el
+          mismo cartel con su pala Volver.</li>
+      <li><b>Botones apuntables y quietos:</b> el cartel deja de pulsar
+          cuando se convierte en panel, el haz láser alcanza sus botones y
+          un gatillo suelto ya no arranca la revancha mientras lees la
+          cartela.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.5-FIN3</span> El panel de fin de partida ya se ve en el visor</h2>
+    <ul>
+      <li><b>Corregido el panel fantasma:</b> la cartela de victoria y
+          derrota se abría pintada pero invisible tras el partido — sólo
+          veías el cartel 3D de la fanfarria con el trofeo. Ahora nace en
+          escena, delante de ti: copa, marcador con banderas, recompensas
+          y los tres botones (Estadísticas · Volver menú · Siguiente juego),
+          con la cartela de estadísticas completa a un clic.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.4-CHMP2</span> Cartela de Campeonatos · correcciones del mockup</h2>
+    <ul>
+      <li><b>La placa de fondo desaparece:</b> los posters flotan ahora
+          directamente sobre el fondo velado, como en el mockup — nada de
+          panel contenedor delante de la arena.</li>
+      <li><b>El Volver de siempre:</b> el botón con la pala roja que usa
+          toda la casa vive ahora en la esquina superior izquierda de la
+          cartela (con su versión resaltada al apuntarlo).</li>
+      <li><b>Carteles más juntos, arco más cerrado:</b> los posters van
+          casi tocándose en una curva más envolvente — el central pasa por
+          delante de los laterales, gris y encogidos.</li>
+      <li><b>JUGAR e INFO anclados al cartel:</b> JUGAR centrado en la
+          parte baja del cartel e INFO en la esquina superior derecha,
+          ambos con su versión resaltada, y se mueven con el cartel al
+          navegar (antes flotaban fijos y el arte _on nunca llegó a
+          cargarse — arreglado).</li>
+      <li><b>La carta girada se acerca a leer:</b> tras el giro de 180°,
+          la carta vuela hasta ~1 metro del jugador para que la reseña y
+          los premios se lean cómodos; al pulsarla retrocede a su hueco y
+          gira al frontal en la misma dirección.</li>
+      <li><b>Arrastre muy reactivo:</b> un pequeño gesto lateral del mando
+          ya arrastra los carteles (0,25 m por cartel en vez de 0,92) y el
+          snap magnético centró el más cercano al soltar.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.3-CHMP</span> Cartela de Campeonatos · carrusel 3D de posters</h2>
+    <ul>
+      <li><b>Una cartela nueva en 3D:</b> el botón «Campeonatos» despliega
+          un panel horizontal sobre la escena, con la cinta del trofeo,
+          el título del campeonato en mayúsculas sobre la placa metálica y
+          el fondo velado detrás — arte del dueño en cada pieza.</li>
+      <li><b>Carrusel en arco:</b> los 4 posters (CLOWN · WIZARD · FORAJIDO
+          · ASTRO) flotan en una curva cuyo centro estás tú: el central a
+          tamaño 100 % y color pleno; los laterales encogen 10 % por paso,
+          giran hacia el centro y se ven en grises.</li>
+      <li><b>Estados del cartel:</b> candado sobre lo bloqueado (sin
+          interacción), icono de victoria en lo ganado y botones flotantes
+          JUGAR / INFO solo en lo abierto.</li>
+      <li><b>Dos formas de navegar:</b> flechas espejadas que se esconden en
+          los extremos, o agarrar el carrusel con el gatillo y lanzarlo —
+          al soltar, el cartel más cercano se centra con un snap suave
+          (0,4 s, EaseInOutCubic).</li>
+      <li><b>El giro de la carta:</b> INFO gira el cartel 180° en 0,6 s y
+          muestra el dorso con la reseña del campeonato y sus premios
+          (trofeo y recompensas reales de cada manifest); los botones
+          desaparecen mientras está girado y el propio cartel devuelve el
+          giro en la misma dirección.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.2-FIN2</span> Fin de partida · todo de frente y a la vista</h2>
+    <ul>
+      <li><b>El diseño completo, de frente:</b> la pantalla de victoria y
+          derrota es ahora un cuadrado centrado — copa, bandas y botones
+          todos dentro de tu campo de visión; antes los botones vivían en
+          los laterales del arco y solo veías la copa.</li>
+      <li><b>Banderas en el marcador:</b> la banda grande muestra tu bandera
+          y nombre, el marcador grande en blanco y el de tu rival — los
+          avatares se quedan para la cartela de estadísticas.</li>
+      <li><b>Tres botones agrupados:</b> Estadísticas · Volver Menú ·
+          Siguiente Juego (ahora naranja, imposible perderlo) lado a lado
+          bajo las recompensas.</li>
+      <li><b>Cartela de estadísticas a página completa:</b> tarjeta vertical
+          con las 5 franjas del partido, «Zonas de impacto en la mesa» con
+          la mesa grande (tu mitad abajo) y las fichas RIVAL y TÚ con
+          anillo, nombre en mayúsculas y bandera de país.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.10.0-AVT2</span> El rival cobra vida: cuerpo GLB real · IK sobre huesos reales</h2>
+    <ul>
+      <li><b>Avatar skinned de verdad:</b> el rival deja de ser geometría
+          procedural y pasa a ser un personaje 3D completo (GLB con rig
+          Mixamo) cargado en escala 1:1 detrás de la mesa, con la base
+          desvanecida en el corte del muslo y un margen de 25 cm garantizado
+          tras el borde — jamás invade el tablero.</li>
+      <li><b>IK analítica sobre los huesos REALES:</b> el hombro, el codo y
+          la muñeca del personaje (mixamorig) se resuelven con la ley de los
+          cosenos, sin iteraciones y sin crear un solo objeto por fotograma.
+          El codo cambia de polo según el golpe (pegado y bajo en derecha,
+          abierto y alto en revés), la columna reparte el giro entre sus
+          tres vértebras y la cabeza sigue la bola con ~85 ms de retardo
+          natural.</li>
+      <li><b>Biomecánica orgánica:</b> la cadera anticipa el tiro y da medio
+          paso atrás si el objetivo se aleja mucho, guardia viva con
+          respiración entre puntos, brazo libre en equilibrio, pronación de
+          antebrazo según drive/smash/push/block y mirada amortiguada. En
+          online el cuerpo toma la altura real del casco del rival.</li>
+      <li><b>Identidades y zurdos:</b> los colores del campeonato tiñen el
+          jersey del personaje (CLOWN, WIZARD, FORAJIDO, ZOMBIE) y el
+          WIZARD juega con la mano IZQUIERDA — el personaje cambia de
+          cadena dominante.</li>
+      <li><b>Autocuración:</b> si el modelo GLB no llega, el rival
+          procedural de la 3.9.0 sigue en escena sin un solo error visible
+          (la física queda byte a byte intacta, como siempre).</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.9.0-AVT1</span> El rival tiene cuerpo · telemetría del golpe</h2>
+    <ul>
+      <li><b>Avatar deportivo 1:1:</b> un atleta de medio cuerpo (con la
+          base desvanecida y corte diagonal) sostiene la pala del rival en
+          partidas contra la IA y en online — hombros a 1,35 m reales junto
+          a la mesa, visera deportiva que refleja la sala y badge en el
+          pecho con los colores de su identidad (CLOWN, WIZARD, FORAJIDO,
+          ZOMBIE o el azul/rojo clásico del jugador).</li>
+      <li><b>Brazo de dos huesos, cero truismos:</b> el hombro, el codo y
+          la muñeca se resuelven con la ley de los cosenos — sin iteraciones
+          y sin crear un solo objeto por fotograma. En derecha el codo se
+          pega al cuerpo y baja; en el revés se abre y sube. El torso
+          prepara el giro antes del golpe y la cabeza sigue la bola con
+          ~85 ms de retardo natural.</li>
+      <li><b>Telemetría Pro Training:</b> cada golpe tuyo deja un arco de
+          luz y un panel junto a la red con velocidad en km/h, RPM con su
+          eje/efecto (topspin · backspin · lateral · liso) y el margen con
+          que pasaste sobre la red, en centímetros. En entrenamiento se
+          activa solo; en partidas queda oculto (AJUSTES › VISUALES ›
+          Telemetría: AUTO / SÍ / NO).</li>
+      <li><b>Nada cambia en la física:</b> el avatar y la telemetría son
+          puramente visuales — colisionadores, saque, arbitraje y goldens
+          byte a byte intactos.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.10-CANTO1</span> Canto 1:1 · lo que ves es lo que hay</h2>
+    <ul>
+      <li><b>Adiós al halo invisible en peloteo:</b> el colisionador de tu
+          pala coincide ahora exactamente con su perímetro visible — una
+          bola que pasa 1,5 cm fuera del borde pasa limpia; antes el juego
+          añadía hasta 5 cm de borde fantasma en cuanto acelerabas.</li>
+      <li><b>El canto real cuenta:</b> rozando el borde la bola impacta
+          exactamente en el canto visible (golpe sordo, menos restitución)
+          — el rim crible de la mesa real, sin superficie invisible.</li>
+      <li><b>Super Pala intacta:</b> el poder sigue ampliando tu superficie
+          de contacto mientras dura (y el GIGANTE de Duelos Locos también);
+          al apagarse, la pala vuelve a ser estrictamente lo que ves.</li>
+      <li><b>Saque asistido igual:</b> los márgenes del vuelo de saque y la
+          gracia del borde no cambian — y la IA conserva su juego de
+          siempre.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.9-BLOC1</span> Sensación de juego · cuello, spin, sombra y sonido</h2>
+    <ul>
+      <li><b>El cuello de la pala ya no da empujones:</b> si la bola llega
+          suave a la zona central del mango, se frena deslizando (sin
+          rebote, sin saltos hacia arriba, sin tiros guiados) — y con un
+          golpe vivo sigue respondiendo como siempre.</li>
+      <li><b>Lectura del efecto en vuelo:</b> con giros muy rápidos (más de
+          22 rad/s) la bola luce un aro fino alineado con su eje real de
+          giro — ves si lleva lift, corte o lateral aunque la textura
+          supere el muestreo del visor.</li>
+      <li><b>Sombra de contacto sobre la mesa:</b> la mancha bajo la bola se
+          cierra, gana presencia y afila su borde al acercarse al tablero —
+          referencia exacta del instante del bote para el timing.</li>
+      <li><b>Mesa que suena a mesa:</b> el bote en el centro suena más grave
+          y pleno y hacia bordes/esquinas gana brillo; la red distingue el
+          roce suave del golpe seco, y los swings rápidos llevan un soplido
+          de aire (swish) cuando no golpean la bola.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.8-UNIF1</span> La gran unificación · tres rondas en una</h2>
+    <ul>
+      <li><b>Saque arreglado en el visor:</b> la bola ya no se queda pegada a
+          la mano ni cae muerta al suelo — era un «golpe fantasma» en el
+          barrido calibrado de la pala (una línea) y el saque vuelve a
+          funcionar como antes de la pala nueva.</li>
+      <li><b>Pantalla de FIN de partida nueva:</b> copa brillante o rota según
+          ganes o pierdas, marcador grande con vuestros avatares, monedas y
+          XP del partido, tres botones a todo lo ancho y una cartela de
+          estadísticas con mapa de calor de impactos, fichas con bandera y
+          velocidad máxima.</li>
+      <li><b>Estadísticas sin prisa:</b> la revancha automática se congela
+          mientras miras el panel — y en online el invitado cobra sus
+          monedas y XP como el anfitrión.</li>
+      <li><b>Todo junto:</b> el Reto del Día, el hotfix del saque y la
+          pantalla de fin de partida conviven en esta versión única, con la
+          física de pala v3.7.6 intacta y la batería completa en verde.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.7-DESA1</span> El Reto del Día · modo nuevo</h2>
+    <ul>
+      <li><b>Un duelo nuevo cada día, igual para todo el mundo:</b> rival,
+          formato y situación rotan con la fecha — el mismo desafío para
+          todos los jugadores del planeta.</li>
+      <li><b>Seis formatos de partido:</b> del Clásico a 11 al Maratón a 21,
+          pasando por el Sprint a 5, el Deuce de 3, el Saque único y la
+          Muerte súbita a 7.</li>
+      <li><b>Rivales con carácter:</b> 12 rivales del día con su estilo
+          (atacante, chopero, veterano…) y su nivel — y alguna situación con
+          el marcador en contra que obliga a remontar.</li>
+      <li><b>Racha de días:</b> cada reto completado encadena la racha y sube
+          el premio (hasta 70 monedas + XP al día). Fallar no la rompe: se
+          puede reintentar hasta conseguirlo.</li>
+      <li><b>Su propia página:</b> en JUGAR, con el calendario de la semana y
+          tu racha siempre a la vista.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.2-NETAAA</span> Multijugador fiable y sin lag</h2>
+    <ul>
+      <li><b>El anfitrión manda:</b> los puntos se dictan desde su máquina y
+          el invitado se resincroniza al instante — adiós a las disputas de
+          puntos y a las bolas que desaparecían en pleno intercambio.</li>
+      <li><b>Menos lag aunque la red apriete:</b> poses limitadas a 30 Hz y
+          búfer de redes con extrapolación acotada (60 ms) — la respuesta del
+          rival se mantiene estable en túnel.</li>
+      <li><b>Paquetes viejos descartados:</b> cada paquete lleva número de
+          secuencia; nada se teletransporta hacia atrás ni resucita.</li>
+      <li><b>Saque siempre visible:</b> la bola del rival se ancla a su pala
+          hasta el golpeo.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.1-FEEL2</span> Game feel competitivo</h2>
+    <ul>
+      <li><b>Remates limpios:</b> la pala ya no atraviesa la bola — el
+          despegue tras el impacto es instantáneo, sin solapamiento.</li>
+      <li><b>Respuesta 1:1 en Quest 3:</b> la pala se adelanta 5 ms usando el
+          filtro Kalman (sin tocar la medida real) — lo que ves es lo que
+          golpea.</li>
+      <li><b>El golpeo se oye:</b> punto dulce suena abierto y limpio; el
+          canto, sordo y hueco; y los remates potentes añaden el «crack» de
+          la esponja llegando a la madera.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.0-FIS2</span> Física real (ITTF verificada)</h2>
+    <ul>
+      <li><b>Goma que comprime:</b> la esponja se hunde en los impactos
+          potentes (bottoming-out) y devuelve la bola con consecuencia.</li>
+      <li><b>Efecto de verdad:</b> el spin influye en el vuelo y en el bote —
+          el topspin muerde la mesa y el corte frena de golpe.</li>
+      <li><b>Lo sientes en la mano:</b> vibración según el punto de impacto —
+          el canto avisa más larga y suave que el centro.</li>
+      <li><b>Ayuda suave al apuntar</b> para que la nueva física no castigue
+          la muñeca humana.</li>
+    </ul>
+  </article>
+
+  <p class="calidad">Cada versión pasa la batería completa antes de salir:
+     ITTF 8/8 (caída libre y bote en mesa intactos), QA 31/31, rendimiento
+     16/16 y multijugador 206/0.</p>
+
+  <p class="acciones">
+    <a href="game.html">← Volver al juego</a> ·
+    <a href="actualizar.html">¿El juego se quedó en una versión vieja? Forzar actualización</a>
+  </p>
+</main>
+</body>
+</html>

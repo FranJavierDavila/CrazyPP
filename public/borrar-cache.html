@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrazyPP · Limpieza de caché del casco</title>
+<style>
+  html,body{margin:0;height:100%}
+  body{font-family:sans-serif;background:#0b1020;color:#eef2ff;
+       display:flex;align-items:center;justify-content:center;text-align:center}
+  .card{max-width:660px;padding:32px}
+  h1{font-size:26px;margin:0 0 14px}
+  p{font-size:17px;line-height:1.5;color:#9fb0d0}
+  #estado{font-size:21px;font-weight:bold;color:#7dd3fc;white-space:pre-line;margin-top:18px}
+  button{font-size:20px;padding:14px 28px;border-radius:12px;border:0;
+         background:#38bdf8;color:#04203c;font-weight:bold;cursor:pointer;margin-top:18px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>CrazyPP · Limpieza de caché del casco</h1>
+  <p>Esta página borra el juego antiguo guardado en las gafas (service worker y
+     cachés) y entra después a la versión publicada, totalmente fresca.
+     Mantén el WiFi encendido hasta que termine.</p>
+  <div id="estado">Preparando…</div>
+  <button id="btn" style="display:none">Entrar al juego</button>
+</div>
+<script>
+(async () => {
+  const estado = document.getElementById('estado');
+  const btn = document.getElementById('btn');
+  const entrar = () => location.replace('./game.html?purga=' + Date.now());
+  const di = (t) => { estado.textContent = t; };
+  try {
+    let nSW = 0, nCa = 0;
+    if (window.navigator.serviceWorker) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      nSW = regs.length;
+      for (const r of regs) { try { await r.unregister(); } catch (e) { /* */ } }
+    }
+    di('Service workers eliminados: ' + nSW + '\nBorrando cachés…');
+    try {
+      const claves = await caches.keys();
+      nCa = claves.length;
+      for (const k of claves) { try { await caches.delete(k); } catch (e) { /* */ } }
+    } catch (e) { /* contexto inseguro: no debería pasar en Pages (https) */ }
+    di('LIMPIEZA COMPLETA\n(' + nSW + ' service worker(s) y ' + nCa +
+       ' caché(s) borrados)\nEntrando al juego actualizado…');
+    setTimeout(entrar, 1500);
+  } catch (e) {
+    di('Aviso: ' + (e && e.message ? e.message : e) + '\nPulsa para entrar igualmente.');
+    btn.style.display = 'inline-block';
+    btn.addEventListener('click', entrar);
+  }
+})();
+</script>
+</body>
+</html>

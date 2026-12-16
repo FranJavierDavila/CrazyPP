@@ -1,0 +1,5 @@
+version=3.12.0-OPT1
+fuente_commit=OPT1
+game_sha256=915218c75dfb39b8c78c062d85249feeb50c71234c713dab84c291ce0995f072
+reescrituras=2
+fecha=2026-12-16

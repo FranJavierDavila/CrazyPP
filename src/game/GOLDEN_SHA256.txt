@@ -1,0 +1,3 @@
+# SHA256 del game.html que produjo esta división (3.11.92-SON15, fase 304 · SUENA LA PALA DEL JUGADOR (sfx independiente del árbitro — el ruleBlocked del roce previo ya no la muda) + SUENAN LOS DOS SAQUES (audio.paddle directo en el golpe de saque válido y en serveFromAI) + el lanzamiento sigue sin sonar (sfx:false en el despegue y SERVE_SFX_MIN 1.5 en vuelo de saque) + goma fundada en Russell 2018 (LP 2700 + peaking hoja 1150 + cola 80%); sello actualizado
+# por bump_version.py desde 3.11.91-SON14)
+a3838cdd51e65a8abd2cee606d51374521292e78820970be719f440f4f55075f

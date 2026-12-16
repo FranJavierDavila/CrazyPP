@@ -1,0 +1,15 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+TEXTO = """
+§192 · fase 302 · 3.11.90-SON13 · LA PALA ES EL BOTE DE LA GAMA ACTIVA (CON LA GOMA) + SAQUE MUDO AL LANZAR:
+· PETICIÓN del dueño: «para el saque usa una variación del mismo sonido del bote pero algo amortiguado por la goma de la pala, no uses otro sonido de ningún lado, cada gama de sonidos ya tenemos bote y el golpe de pala será una variante del mismo bote pero un poco amortiguada al impactar sobre la goma de la raqueta» + «cuando en el saque se lanza la pelota al aire no tiene ningún sentido que suene el golpe de la pala, este suena cuando realmente se golpea, no cuando se lanza la bola al aire».
+① PALA = BOTE DE LA GAMA ACTIVA, SIN MUESTRAS APARTE: _playReal('pala') toma EL BUFFER DEL BOTE del preset activo (_bufVariante('mesa', fuerza): m4a/cemento/cristal/torneo/real/son1/clasico — cada gama tiene SU pala) y lo procesa EN RUNTIME: low-pass 1800 Hz (la goma absorbe el brillo del clic) + gain con rampa lineal que corta la cola al 75 % (la goma también absorbe la resonancia). Las claves pala_a/b SALIERON del bloque (21→19 claves · 328.6→300.1 KB b64 · −28 KB); fuente íntegra scripts/sfx_son13/base64.json ESPEJO exacto del bloque; umbral de _loadSfxReales ahora exige el BOTE (ok.m4a_mesa_a) y el log dice /19.
+② SAQUE MUDO AL LANZAR: serve() queda MUDO (el toss no golpea nada) — el GOLPE real del saque suena por paddle() (la misma ruta física del rally: c12 29257-29402 + 34723 con e.speed) con la pala = bote con goma. Las 8 llamadas serve() de c12 (demo, VR, net, toss) quedan inofensivas; el tick del punto muerto se mantiene.
+③ LIMPIEZA: desconexión onended completa (gomaLP + gomaCola — regla FEEL2 sin nodos colgados) · rate de pala sigue estrecho (0.96-1.06 · jitter ±2 % — la «variación» ligera del mismo bote).
+④ ARNÉS: test_son13.mjs 11 OK · 0 FALLOS (19 claves sin pala · buffer=BOTE del preset · LP 1800 en la cadena · cola 75 % · serve mudo · paddle suena · gama cemento usa su bote) · test_son12 8/0 (receta runtime + WAVs de referencia 124 ms en assets) · test_son11 13/0 (reorientado: sin pala embebida · saque mudo) · test_3partidas 23/0 (aserción pala_b→bote) · REGRESIÓN: test_son10 10/0 · test_son7 38/0 · test_son8 19/0 · qa_version 29/0 · qa_peso 0 fallos 1 AVISO · bump 3.11.90-SON13 · commit b5f8647c · deploy pages + respaldo main→proyecto · release v3.11.90-SON13 (4 ZIPs CRC · assets 4/4 · Latest).
+· NOTA: los WAV derivados de SON12 (pala_nueva_a/b · 124 ms · centroide 1.15 kHz) quedan en assets/sfx_reales como REFERENCIA del timbre objetivo que el runtime replica con filtros (misma curva: LP 1800 + cola 0.75).
+· MANTENIMIENTO DE DISCO (petición «elimina copias antiguas»): public/descargas 6.0 GB→622 MB (solo quedan los 4 ZIPs de la versión vigente — las anteriores están en Releases) · /tmp limpiado (renders, copias de engine, logs) · git gc --prune=now (1.3→1.2 GB) · disco: 158 MB→5.6 GB libres.
+"""
+with open('/home/z/my-project/worklog.md', 'a', encoding='utf-8') as f:
+    f.write(TEXTO)
+print('§192 añadida a worklog.md')

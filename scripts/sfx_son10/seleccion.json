@@ -1,0 +1,35 @@
+{
+  "fuente": "upload/sonido_bola.m4a",
+  "modo": "FIEL",
+  "reglas": {
+    "hp_hz": 50,
+    "duracion_ms": 165,
+    "fade_out_lineal_ms": 30,
+    "objetivo_dbfs": -1.0,
+    "ataque": "pico-2ms (el ruido de sala con HP50 está a -32 dB, el cruce -45 dBFS no es alcanzable)"
+  },
+  "detectados": 7,
+  "seleccion": {
+    "m4a_mesa_a": {
+      "duracion_ms": 165,
+      "pico_dbfs": -1.0,
+      "rms_dbfs": -21.24,
+      "centroide_hz": 1351,
+      "origen_s": 9.92
+    },
+    "m4a_mesa_b": {
+      "duracion_ms": 165,
+      "pico_dbfs": -1.0,
+      "rms_dbfs": -21.23,
+      "centroide_hz": 1347,
+      "origen_s": 3.84
+    },
+    "m4a_mesa_c": {
+      "duracion_ms": 165,
+      "pico_dbfs": -1.0,
+      "rms_dbfs": -21.22,
+      "centroide_hz": 1345,
+      "origen_s": 15.99
+    }
+  }
+}

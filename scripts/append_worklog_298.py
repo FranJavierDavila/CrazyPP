@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""append_worklog_298.py — añade §188 (fase 298 · 3.11.86-SON9 · muestras
+reales del m4a del dueño + verificación integral de la misión) al worklog.md."""
+
+TEXTO = """
+§188 · fase 298 · 3.11.86-SON9 · MUESTRAS REALES DEL M4A DEL DUEÑO (misión original ejecutada de verdad: upload/sonido_bola.m4a → WAVs limpios → motor) + verificación integral:
+· DIAGNÓSTICO PREVIO (diag_sfx9.py): el archivo dura 53.03 s (AAC estéreo 44.1k) con un SET DE DEMO de impactos separados ~6 s (3.84/9.92/15.99/22.15/28.18 — centroide ~1240 Hz) + clic dominante 32.74 s (5532 Hz) + golpe suave 37.13 s (894 Hz) + SILENCIO DIGITAL 40-48 s + tonos de UI al final (49-53 s). La ventana del dueño 0-18.5 s contiene sólo 3 impactos → la ventana de CANDIDATOS se amplió a 0-40 s para poder clasificar suave/medio/fuerte y pala (decisión documentada; todas las demás reglas EXACTAS).
+· EXTRACTOR scripts/extract_real_sfx.py (reglas EXACTAS del dueño): ffmpeg → WAV mono 44100 Hz PCM16 · high-pass suave 110 Hz (butter ord 4; el rumble <100 Hz de la sala que absorbía el pico en el vídeo del dueño, eliminado de raíz — la razón por la que SON5 sustituyó las reales por síntesis) · detección por envolvente RMS con distancia mínima 180 ms · recorte EXACTO al ataque (retroceso hasta el cruce de -45 dBFS, ~1.5-2 ms antes del pico → el sonido EMPIEZA en el milisegundo 0; límite de retroceso 30 ms con fallback a pico-2 ms) · 110 ms por muestra · fade-in 0.5 ms · fade-out exponencial 20 ms (-60 dB) · normalización a -1.0 dBFS.
+· CLASIFICACIÓN con la física de la grabación (Russell JASA 141, ya citado en SON5: con el micro LEJOS el bote de mesa pierde el clic y queda el ANILLO del MDF): MESA = grupo anillo 700-1400 Hz, eligiendo los 3 de la ventana del dueño (3.84/9.92/15.99) y repartiendo suave/medio/fuerte por RMS (-21.5/-21.9/-22.0 dB) · PALA_B = el único clic dominante ≥3000 Hz (4772 Hz, remate) · PALA_A = el más suave del resto (853 Hz, -25.7 dB). Salidas: assets/sfx_reales/{real_mesa_a,real_mesa_b,real_mesa_c,pala_a,pala_b}.wav (110 ms, pico -1.0 dBFS) + all_candidates/impact_01..07.wav + metadatos scripts/sfx_son9/seleccion.json.
+· INYECCIÓN scripts/_son9_insertar.py (formato de la casa, idempotente): sustituye las 5 claves en PP_SFX_REALES_B64 del engine (las otras 10 intactas) · fuente íntegra scripts/sfx_son9/base64.json · bloque 176.6 KB b64 (+~100 B en game.html).
+· FASE 3 LITERAL DEL DUEÑO: curva de pegada 0.48+0.52·s^0.6 (antes 0.45+0.55 — SON7) y FÁBRICA pp_botevol 1.3 (antes 1.4 — SON6) en motor Y raíl de Ajustes; guard SON7 intacto (jamás silencia ≥0.35 m/s; atenuación suave sólo en micro-ráfagas >5/250 ms con v<0.35; cooldown 15 ms por superficie) · preset real por defecto intacto · igualdad de volumen SON8 intacta (pan por datos ±0.65, energía equal-power constante, cero audio 3D).
+· FASE 2 DEMOSTRADA (ya resuelta en SON7, ahora con la prueba que pidió el dueño): scripts/test_3partidas.mjs 23 OK · 0 FALLOS — 3 partidas seguidas: ctx running y fxBus→master→techo suave→destination conectado tras cada resetAudioState() · pool de voces a 0 en cada inicio · tableBounce y paddle EMITEN audio en las 3 (mesa 1.3125 · pala 0.6212, idéntico entre partidas) · voz zombi liberada al cortar la partida · timeout por voz (duración+400 ms) libera solo · tope 8/8 con liberación de la más antigua.
+· VERIFICACIÓN 1 (tabla formal): los 5 WAV finales — 110 ms · pico -1.0 dBFS exacto · RMS -21.5 a -25.7 dB · centroides 853-4772 Hz · candidatos numerados en all_candidates/.
+· REGRESIÓN: test_son7_rescate.mjs 38/0 (aserción de curva actualizada al literal SON9) · test_son8_igualdad.mjs 19/0 · qa_version 31/0 · qa_peso 4 OK 1 AVISO (scripts/archivo, pendiente del dueño) · smoke de Pages 240 peticiones 0 fallos 0 pageerrors · pages 9bfd23961 + respaldo main→proyecto · release v3.11.86-SON8→SON9 (4 ZIPs CRC + index único 3.267.601 B) · commit c2cffd00.
+"""
+
+with open('/home/z/my-project/worklog.md', 'a', encoding='utf-8') as f:
+    f.write(TEXTO)
+print('§188 añadida a worklog.md')

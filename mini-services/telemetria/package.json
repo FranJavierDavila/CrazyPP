@@ -1,0 +1,11 @@
+{
+  "name": "telemetria-crazypp",
+  "version": "1.0.0",
+  "private": false,
+  "license": "MIT",
+  "description": "CRAZY PING PONG · Telémetro — colector de métricas propio (SQLite + REST), sustituto open source de GameAnalytics",
+  "scripts": {
+    "dev": "bun --hot index.ts",
+    "start": "bun index.ts"
+  }
+}

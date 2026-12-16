@@ -1,0 +1,64 @@
+{
+  "fuente": "upload/sonido_bola.m4a",
+  "reglas": {
+    "ventana": [
+      0.0,
+      40.0
+    ],
+    "dist_min_ms": 180,
+    "umbral_ataque_dbfs": -45.0,
+    "duracion_ms": 110.0,
+    "hp_hz": 110.0,
+    "fade_in_ms": 0.5,
+    "fade_out_exp_ms": 20.0,
+    "objetivo_dbfs": -1.0
+  },
+  "detectados": 7,
+  "seleccion": {
+    "real_mesa_a": {
+      "duracion_ms": 110,
+      "pico_dbfs": -1.0,
+      "rms_dbfs": -21.99,
+      "centroide_hz": 1245,
+      "grupo": "anillo_mesa",
+      "inicio_ms": 15993.6,
+      "candidato": "impact_03.wav"
+    },
+    "real_mesa_b": {
+      "duracion_ms": 110,
+      "pico_dbfs": -1.0,
+      "rms_dbfs": -21.88,
+      "centroide_hz": 1238,
+      "grupo": "anillo_mesa",
+      "inicio_ms": 9920.2,
+      "candidato": "impact_02.wav"
+    },
+    "real_mesa_c": {
+      "duracion_ms": 110,
+      "pico_dbfs": -1.0,
+      "rms_dbfs": -21.47,
+      "centroide_hz": 1242,
+      "grupo": "anillo_mesa",
+      "inicio_ms": 3835.1,
+      "candidato": "impact_01.wav"
+    },
+    "pala_a": {
+      "duracion_ms": 110,
+      "pico_dbfs": -1.0,
+      "rms_dbfs": -25.67,
+      "centroide_hz": 853,
+      "grupo": "anillo_mesa",
+      "inicio_ms": 37134.4,
+      "candidato": "impact_07.wav"
+    },
+    "pala_b": {
+      "duracion_ms": 110,
+      "pico_dbfs": -1.0,
+      "rms_dbfs": -24.82,
+      "centroide_hz": 4772,
+      "grupo": "clic_dominante",
+      "inicio_ms": 32738.5,
+      "candidato": "impact_06.wav"
+    }
+  }
+}

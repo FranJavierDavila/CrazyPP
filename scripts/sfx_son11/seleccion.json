@@ -1,0 +1,42 @@
+{
+  "fuente_palas": "upload/golpeos.mp3",
+  "fuente_cemento": "m4a_mesa_a/b/c (SON10)",
+  "reglas": {
+    "hp_hz": 50,
+    "recorte": "cola hasta el fondo (-40 dB, cap 400 ms)",
+    "fade_lineal_ms": 30,
+    "objetivo_dbfs": -1.0,
+    "cemento": "resample_poly 31/50 (×0.62) + low-pass 900 Hz"
+  },
+  "palas": {
+    "pala_nueva_a": {
+      "duracion_ms": 120,
+      "rms_dbfs": -22.05,
+      "centroide_hz": 3450,
+      "origen_s": 6.14
+    },
+    "pala_nueva_b": {
+      "duracion_ms": 120,
+      "rms_dbfs": -19.0,
+      "centroide_hz": 3715,
+      "origen_s": 4.36
+    }
+  },
+  "cemento": {
+    "cemento_mesa_a": {
+      "duracion_ms": 266,
+      "rms_dbfs": -14.85,
+      "derivada_de": "a"
+    },
+    "cemento_mesa_b": {
+      "duracion_ms": 266,
+      "rms_dbfs": -14.59,
+      "derivada_de": "b"
+    },
+    "cemento_mesa_c": {
+      "duracion_ms": 266,
+      "rms_dbfs": -15.01,
+      "derivada_de": "c"
+    }
+  }
+}

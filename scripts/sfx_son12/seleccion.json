@@ -1,0 +1,17 @@
+{
+  "receta": "pala = bote del dueño amortiguado por la goma: low-pass Butterworth orden 2 a 1800 Hz + cola ×0.75 + fade 30 ms + pico -1 dBFS (SON12 · fase 301)",
+  "palas": {
+    "pala_nueva_a": {
+      "fuente": "m4a_mesa_a",
+      "duracion_ms": 124,
+      "rms_dbfs": -14.0,
+      "centroide_hz": 1151
+    },
+    "pala_nueva_b": {
+      "fuente": "m4a_mesa_c",
+      "duracion_ms": 124,
+      "rms_dbfs": -14.13,
+      "centroide_hz": 1156
+    }
+  }
+}

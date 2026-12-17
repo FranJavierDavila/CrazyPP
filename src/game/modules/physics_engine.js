@@ -283,6 +283,33 @@ export const RESP_TUNE = {
   netSoftFlexK: 0.5,       // peso del meneo visual del CUERPO frente a la cinta
 };
 
+/* r-FEEL2 (fase 314) · LA PALA CON MEMORIA Y LA CINTA CON DIENTES — las dos
+ * mejoras físicas PROPUESTAS del cierre FEEL1 (fase 312), decisión del dueño:
+ *  · A · GOMA «MATADORA» DE BACKSPIN (restitución por giro entrante): el
+ *    topsheet agarra la superficie del punto de contacto que llega girando
+ *    EN CONTRA de la llegada y lanza: e gana hasta matSpinGain, saturado en
+ *    matSpinRef rad/s. Topspin entrante NO castiga (sólo premia el backspin,
+ *    como el encargo) — el 99 % de los rallies normales no cambia.
+ *  · B · PATADA DE CINTA CON SPIN: el roce de cinta hoy ESCALA el giro
+ *    (netCintaSpin) sin devolver el Δv tangencial de la fricción del tape —
+ *    ahora el giro que SOBREVIVE empuja: topspin roza la cinta y sigue
+ *    adelante (cae corta pero pasa), backspin la frena (se queda del lado
+ *    del que golpea). Convención derivada del Magnus del módulo (topspin
+ *    ⇔ ω_x·vz > 0) y de la superficie del contacto (u_bottom = −ω_x·r):
+ *    Δv_z = +matKickZ·spin.x·r, acotado a matKickMax (m/s).
+ * KILL-SWITCHES VIVOS: window.__PP_FEEL2_TUNE es el MISMO objeto — poner
+ * matSpinGain = 0 o matKickZ = 0 en runtime mata A o B sin tocar nada más
+ * (y matSpinRef/matKickMax siguen siendo palancas). Con FIS off la ruta A
+ * no existe (invariante del interruptor, byte a byte); con matKickZ = 0 la
+ * red queda byte a byte. QA headless: por import (sin window). */
+export const FEEL2_TUNE = {
+  matSpinGain: 0.07,      // A · e adicional máx por backspin entrante
+  matSpinRef: 80,         // A · |ω| tangencial (rad/s) que satura el efecto
+  matKickZ: 0.6,          // B · s de la patada (Δv = k·ω_x·r_ball)
+  matKickMax: 0.30,       // B · techo de la patada (m/s) — sutil, nunca volleys
+};
+try { window.__PP_FEEL2_TUNE = FEEL2_TUNE; } catch (e) { /* headless: QA por import */ }
+
 /* SDF del disco con grosor (pala), en espacio LOCAL (origen = centro de la
  * hoja, eje Z = normal de cara). Devuelve distancia con signo al sólido.
  * Fórmula exacta para el cilindro: cara (qy), canto (qx) y esquina
@@ -1606,8 +1633,34 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   }
 
   // PAL1 · power (esponja) y edgeLossMul (pérdida en canto) del catálogo
-  const ePad = spongeRest * (PK ? PK.power : 1) *
+  let ePad = spongeRest * (PK ? PK.power : 1) *
                (1 - (FIS ? DIMS.edgeRestLoss * edgeM : 0) * offC * offC / ctl);
+
+  // r-FEEL2-A · GOMA «MATADORA» DE BACKSPIN: el giro entrante útil es la
+  // proyección de ball.spin sobre el eje kick N × T (T = tangente de
+  // llegada, unitaria; CERO asignaciones — aritmética escalar). Derivación
+  // firmada: la superficie del contacto es u = ω × (−r·N) y su componente
+  // a lo largo de T vale u·T = −r·ω_kick → u·T < 0 (superficie CONTRA la
+  // llegada = backspin) ⇔ ω_kick > 0. Sólo ese caso premia; el topspin
+  // entrante no castiga. El sidespin puro (eje N) da ω_kick = 0. Muerta con
+  // matSpinGain = 0 o FIS off (la ruta legado queda byte a byte).
+  if (FIS && FEEL2_TUNE.matSpinGain > 0) {
+    const vT2 = relVel.lengthSq() - vRelN * vRelN;   // |v_tang|² de llegada
+    if (vT2 > 1e-8) {
+      const inv = 1 / Math.sqrt(vT2);
+      const tx = (relVel.x - vRelN * tmpN.x) * inv;
+      const ty = (relVel.y - vRelN * tmpN.y) * inv;
+      const tz = (relVel.z - vRelN * tmpN.z) * inv;
+      const wx = tmpN.y * tz - tmpN.z * ty;   // eje kick = N × T
+      const wy = tmpN.z * tx - tmpN.x * tz;
+      const wz = tmpN.x * ty - tmpN.y * tx;
+      const wKick = ball.spin.x * wx + ball.spin.y * wy + ball.spin.z * wz;
+      if (wKick > 0) {
+        ePad += FEEL2_TUNE.matSpinGain *
+          Math.min(wKick / FEEL2_TUNE.matSpinRef, 1);
+      }
+    }
+  }
 
   // PAD2 · CAÍDA NATURAL POR EL BORDE / ROCES SUAVES EN MANGO: bajo 0.28 m/s
   // con pala quieta la restitución decae a 0 (rampa lineal hasta 0.73 m/s)
@@ -2351,6 +2404,17 @@ function collideNet(ball, prevZ, prev, events) {
     vel.x *= RESP_TUNE.netCintaVelX * (1 - 0.10 * soft);
     vel.y *= RESP_TUNE.netCintaVelY * (1 - 0.15 * soft);
     spin.multiplyScalar(RESP_TUNE.netCintaSpin * (1 - 0.15 * soft));
+    // r-FEEL2-B · PATADA DE CINTA: la fricción del tape devuelve el Δv
+    // tangencial del giro que SOBREVIVE al roce (spin ya escalado arriba):
+    // Δv_z = +k·ω_x·r. Signo derivado de la superficie del contacto
+    // (u_bottom,z = −ω_x·r → la fricción opone y devuelve +k·ω_x·r): con
+    // topspin (ω_x·vz > 0, convención del Magnus del módulo) la bola sigue
+    // adelante y pasa la red rozada; con backspin se frena y cae del lado
+    // del que golpeó. Acotada a matKickMax; con matKickZ = 0 byte a byte.
+    const kick = THREE.MathUtils.clamp(
+      FEEL2_TUNE.matKickZ * spin.x * DIMS.ballRadius,
+      -FEEL2_TUNE.matKickMax, FEEL2_TUNE.matKickMax);
+    vel.z += kick;
     // carga útil para la respuesta visual/sonora (el cliente decide):
     // point/normal en el instante del cruce (r144) + dirZ del meneo.
     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone(),

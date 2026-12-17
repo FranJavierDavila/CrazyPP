@@ -116,9 +116,16 @@ if (r.status === 0 && /sincronizado/.test(r.stdout)) {
   G.ok('public/ugc/index.html montado EXACTO desde scripts/editor_ugc_src/');
 } else G.bad('el editor servido NO coincide con las fuentes: ' + (r.stdout + r.stderr).slice(-200));
 const servido = fs.readFileSync(path.join(RAIZ, 'public', 'ugc', 'index.html'), 'utf8');
+/* r-PLANTILLA · las marcas de la plantilla guiada 3.0 se suman a las del 2.0 */
 for (const marca of ['dlgPresets', 'btnDescargarGuia', 'conectarCampos', 'btnCargarVivo', 'presetCard', 'guiaTexto', 'f_ventana_desde', 'catalogo_champs']) {
   if (servido.includes(marca)) G.ok('editor lleva ' + marca);
   else G.bad('editor SIN ' + marca);
+}
+for (const marca3 of ['railPaso', 'recursosCaja', 'paso-export', 'pp_ugc_draft3', 'pp_ugc_rec3',
+  'btnNext', 'cobBadge', 'f_assets', 'f_pr_maxvivas', 'f_tabla_json', 'playerPower',
+  'recursosDe', 'pintarRecursosTodas', 'btnReset', 'btnPrev']) {
+  if (servido.includes(marca3)) G.ok('editor 3.0 lleva ' + marca3);
+  else G.bad('editor 3.0 SIN ' + marca3);
 }
 for (const ph of ['__CSS__', '__CUERPO__', '__APP__']) {
   if (!servido.includes(ph)) G.ok('sin placeholder ' + ph);

@@ -1,6 +1,7 @@
 <header>
   <h1>⚡ CRAZY PING PONG · EL TALLER UGC</h1>
-  <div class="sub">Editor de ETAPAS y CAMPEONATOS · plantillas, edición completa y exportación guiada · r-HERR (2.0)</div>
+  <div class="badge">PLANTILLA GUIADA · 3.0</div>
+  <div class="sub">Una plantilla desde la que trabajar: recorre los <b>11 pasos</b>, te irá <b>pidiendo los recursos</b> (artes, sonidos, poses…) uno a uno y cubre <b>TODAS las variables</b> del manifest para montar o editar un campeonato completo. Todo local, todo offline.</div>
 </header>
 
 <div class="barra">
@@ -13,13 +14,17 @@
 </div>
 
 <main>
-  <div id="estado" class="aviso info">Empieza con una <b>plantilla</b> (presets), <b>carga un manifest.json</b> o <b>carga un campeonato del juego</b> para editarlo.</div>
+  <div id="rail"></div>
+  <div id="progreso"><div id="progresoFill"></div></div>
+  <div id="estado" class="aviso info">Cargando la plantilla…</div>
 
-  <section class="seccion abierta" id="sec-identidad">
-    <h2><span class="flecha">▶</span> IDENTIDAD DEL CAMPEONATO</h2>
+  <!-- ══ PASO 1 · IDENTIDAD ══ -->
+  <section class="paso" id="paso-identidad" data-nom="IDENTIDAD" data-ico="🪪">
+    <div class="pasoCab"><h2><span>🪪</span> PASO 1 · IDENTIDAD DEL CAMPEONATO</h2>
+      <p class="desc">El nombre que verán los jugadores en el menú y la tienda del HUB, la carpeta donde vivirá y su temporada de activación.</p></div>
     <div class="cuerpo">
       <div class="fila">
-        <div class="campo corto"><label>ID (carpeta) · se normaliza al exportar</label><input id="f_id" placeholder="bosque"></div>
+        <div class="campo corto"><label>id (carpeta) · se normaliza al exportar</label><input id="f_id" placeholder="bosque"></div>
         <div class="campo corto"><label>versión</label><input id="f_version" type="number" min="1" step="1"></div>
         <div class="campo corto"><label>estado</label>
           <select id="f_estado">
@@ -33,54 +38,138 @@
         <div class="campo"><label>título (EN)</label><input id="f_titulo_en" maxlength="40"></div>
       </div>
       <div class="fila">
-        <div class="campo largo"><label>descripción (ES) · máx 400</label><textarea id="f_desc_es" maxlength="400"></textarea></div>
+        <div class="campo largo"><label>descripción (ES) · máx 400 · se ve en la tienda</label><textarea id="f_desc_es" maxlength="400"></textarea></div>
         <div class="campo largo"><label>descripción (EN)</label><textarea id="f_desc_en" maxlength="400"></textarea></div>
       </div>
       <div class="fila">
-        <div class="campo corto"><label>storage</label><input id="f_storage" readonly></div>
+        <div class="campo corto"><label>storage (deriva del id)</label><input id="f_storage" readonly></div>
+        <div class="campo largo"><label>carpeta de assets (obligatoria)</label><input id="f_assets" placeholder="assets/"><p class="ayuda">Ruta de la carpeta de recursos del campeonato — el cargador la exige. Normalmente <span class="kbd">assets/</span> tal cual.</p></div>
         <div class="campo largo"><label>nota de versión (notes +)</label><input id="f_note" placeholder="v2 · qué cambia en esta versión"></div>
       </div>
       <div class="fila">
         <div class="campo corto"><label>ventana · desde (MM-DD o YYYY-MM-DD)</label><input id="f_ventana_desde" placeholder="10-01"></div>
         <div class="campo corto"><label>ventana · hasta</label><input id="f_ventana_hasta" placeholder="11-03"></div>
         <div class="campo"><label>temporada (opcional)</label>
-          <p class="ayuda">Activación por fechas (r-CH1): fuera de la ventana el campeonato NO sale en el menú (?champ=&lt;id&gt; lo abre para previsualizar). <b>MM-DD</b> se repite cada año (temporadas); <b>YYYY-MM-DD</b> es un evento puntual. Giro de año permitido (10-01→01-06 = octubre a enero). Vacío = siempre activo. Se ajusta a posteriori con <span class="kbd">scripts/catalogo_champs.py ventana &lt;id&gt;</span>.</p></div>
+          <p class="ayuda">Activación por fechas: fuera de la ventana el campeonato NO sale en el menú (?champ=&lt;id&gt; lo abre para previsualizar). <b>MM-DD</b> se repite cada año (temporadas); <b>YYYY-MM-DD</b> es un evento puntual. Giro de año permitido (10-01→01-06). Vacío = siempre activo. Ajustable después con <span class="kbd">scripts/catalogo_champs.py ventana &lt;id&gt;</span>.</p></div>
       </div>
+    </div>
+    <div class="recursosCaja" data-rec="identidad">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="identidad"></span></div>
+      <div class="recLista" data-lista="identidad"><p class="recVacia">Ninguno: este paso sólo lleva palabras. Los ficheros llegan a partir del paso 2.</p></div>
     </div>
   </section>
 
-  <section class="seccion" id="sec-rival">
-    <h2><span class="flecha">▶</span> RIVAL Y SUS POSES</h2>
+  <!-- ══ PASO 2 · RIVAL ══ -->
+  <section class="paso" id="paso-rival" data-nom="RIVAL" data-ico="👹">
+    <div class="pasoCab"><h2><span>👹</span> PASO 2 · EL RIVAL Y SUS POSES</h2>
+      <p class="desc">Quién te espera al otro lado de la mesa: nombre, carácter y el ELenco de poses (sprites) que hay que dibujar. Cada pose marcada es un fichero que el paso te pide abajo.</p></div>
     <div class="cuerpo">
       <div class="fila">
         <div class="campo"><label>nombre del rival</label><input id="f_rival_nombre" maxlength="14"></div>
         <div class="campo corto"><label>kind (motor)</label>
           <select id="f_rival_kind"><option>stock</option><option>clown</option><option>wizard</option><option>forajido</option></select></div>
+        <div class="campo corto"><label>etiqueta (oppLabel)</label><input id="f_opp" maxlength="14" placeholder="rival"></div>
         <div class="campo corto"><label>alto (m)</label><input id="f_rival_alto" type="number" step="0.05" min="1.2" max="3"></div>
         <div class="campo corto"><label>ext arte</label>
           <select id="f_rival_ext"><option>webp</option><option>png</option></select></div>
       </div>
       <div class="fila">
-        <div class="campo largo"><label>celebración (texto)</label><input id="f_rival_celebracion" maxlength="90"></div>
-        <div class="campo"><label>carácter</label><input id="f_rival_caracter" maxlength="16" placeholder="siniestro / frio / feliz…"></div>
-      </div>
-      <div class="fila">
         <div class="campo corto"><label>agresividad 1-5</label><input id="f_rival_agresividad" type="number" min="1" max="5" step="1"></div>
         <div class="campo corto"><label>precisión 1-5</label><input id="f_rival_precision" type="number" min="1" max="5" step="1"></div>
         <div class="campo corto"><label>constancia 1-5</label><input id="f_rival_constancia" type="number" min="1" max="5" step="1"></div>
-        <div class="campo"><label>cerebro</label>
+        <div class="campo corto"><label>cerebro</label>
           <select id="f_rival_cerebro"><option>equilibrado</option><option>agresivo</option><option>defensivo</option></select></div>
+        <div class="campo"><label>carácter</label><input id="f_rival_caracter" maxlength="16" placeholder="siniestro / frio / feliz…"></div>
       </div>
+      <div class="fila"><div class="campo largo"><label>celebración (texto)</label><input id="f_rival_celebracion" maxlength="90"></div></div>
+      <h4 class="mini">poses del rival (elenco de sprites)</h4>
       <div class="fila"><div class="campo largo">
-        <label>estados (poses en assets/&lt;estado&gt;.&lt;ext&gt;) · el conjunto rico usa 12</label>
+        <label>estados que TIENES dibujados en assets/&lt;estado&gt;.&lt;ext&gt; · el conjunto rico usa 12</label>
         <div class="chips" id="chipsEstados"></div>
-        <p class="ayuda">Marca las poses que TIENES en <span class="kbd">assets/</span>. «present» es la base del standee (<span class="kbd">rival.ext</span> o base personalizado).</p>
+        <p class="ayuda">«present» es la base del standee (<span class="kbd">rivalVisual.base</span>). Cada chip encendido pide un fichero en la caja de recursos de este paso.</p>
       </div></div>
+      <h4 class="mini">visual avanzado (rivalVisual)</h4>
+      <div class="fila">
+        <div class="campo corto"><label>modo</label><input id="f_rv_modo" placeholder="precarga"></div>
+        <div class="campo corto"><label>base del standee</label><input id="f_rv_base" placeholder="present.webp"></div>
+        <div class="campo corto"><label>anchoFijo (0=auto)</label><input id="f_rv_ancho" type="number" step="0.05" min="0" max="3"></div>
+        <div class="campo corto"><label>material</label><input id="f_rv_material" placeholder="basic"></div>
+        <div class="campo corto"><label>alphaTest</label><input id="f_rv_alpha" type="number" step="0.05" min="0" max="1"></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_rv_aspecto"><span>aspecto (mantiene proporción del sprite)</span></div></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_flot_activo"><span>flotación del standee</span></div></div>
+        <div class="campo corto"><label>flotación · amplitud</label><input id="f_flot_amp" type="number" step="0.002" min="0" max="0.1"></div>
+        <div class="campo corto"><label>flotación · periodo (s)</label><input id="f_flot_per" type="number" step="0.1" min="0.2" max="10"></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="rival">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="rival"></span></div>
+      <div class="recLista" data-lista="rival"></div>
     </div>
   </section>
 
-  <section class="seccion" id="sec-camino">
-    <h2><span class="flecha">▶</span> CAMINO DE ETAPAS ⚔ (el corazón del campeonato)</h2>
+  <!-- ══ PASO 3 · SALA ══ -->
+  <section class="paso" id="paso-sala" data-nom="SALA" data-ico="🏛">
+    <div class="pasoCab"><h2><span>🏛</span> PASO 3 · SALA Y DECORADO</h2>
+      <p class="desc">La estancia donde se juega: seis planos (suelo, techo y cuatro paredes) más los troqueles PNG que se apoyan en la pared trasera.</p></div>
+    <div class="cuerpo">
+      <div class="fila">
+        <div class="campo"><label>floor (suelo)</label><input id="f_room_floor" placeholder="assets/sala_floor.jpg"></div>
+        <div class="campo"><label>ceil (techo)</label><input id="f_room_ceil"></div>
+        <div class="campo"><label>back (pared trasera)</label><input id="f_room_back"></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><label>front (detrás del jugador)</label><input id="f_room_front"></div>
+        <div class="campo"><label>left</label><input id="f_room_left"></div>
+        <div class="campo"><label>right</label><input id="f_room_right"></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>tint final (decimal)</label><input id="f_tint_final" type="number" step="1" placeholder="0x2a4d2a → 2770474"><p class="ayuda">Tinte aplicado a la sala en la última ronda (hex convertido a decimal).</p></div>
+      </div>
+      <div class="fila">
+        <button class="min" id="btnAddDecor">+ TROQUEL (decor)</button>
+        <span class="ayuda">PNG con canal ALFA real — el recorte es el alfa, sin borde añadido. Se colocan junto a la pared trasera (x metros, z negros hacia el fondo).</span>
+      </div>
+      <div id="listaDecor"></div>
+    </div>
+    <div class="recursosCaja" data-rec="sala">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="sala"></span></div>
+      <div class="recLista" data-lista="sala"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 4 · AUDIO ══ -->
+  <section class="paso" id="paso-audio" data-nom="AUDIO" data-ico="🎵">
+    <div class="pasoCab"><h2><span>🎵</span> PASO 4 · BSO, RISAS Y SINCRONÍA</h2>
+      <p class="desc">La música del campeonato, la risa del rival y cómo se comporta el tema entre rondas (fade, renacer, compuerta de inicio).</p></div>
+    <div class="cuerpo">
+      <div class="fila">
+        <div class="campo"><label>música (bso)</label><input id="f_audio_music" placeholder="assets/bso.wav"></div>
+        <div class="campo corto"><label>vol música 0-1</label><input id="f_audio_vol" type="number" step="0.02" min="0" max="1"></div>
+        <div class="campo"><label>risa (sounds.laugh)</label><input id="f_audio_laugh" placeholder="assets/risas.mp3"></div>
+      </div>
+      <h4 class="mini">opciones de la música (musicOpts)</h4>
+      <div class="fila">
+        <div class="campo corto"><label>fadeIn (s)</label><input id="f_mo_fadein" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo corto"><label>syncMode</label><input id="f_mo_sync" placeholder="ramp"></div>
+        <div class="campo corto"><label>stopFade (s)</label><input id="f_mo_stopfade" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_mo_ancla"><span>ancla (sigue al reloj del juego)</span></div></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_mo_gatestart"><span>gateStart (compuerta de inicio)</span></div></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_mo_gateon"><span>gateOn (compuerta activa)</span></div></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_mo_renace"><span>renace (rearranca por ronda)</span></div></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="audio">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="audio"></span></div>
+      <div class="recLista" data-lista="audio"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 5 · CAMINO ══ -->
+  <section class="paso" id="paso-camino" data-nom="CAMINO" data-ico="⚔">
+    <div class="pasoCab"><h2><span>⚔</span> PASO 5 · EL CAMINO DE ETAPAS</h2>
+      <p class="desc">El corazón del campeonato: duelos ↔ pruebas alternos terminando en DUELO FINAL, la curva de dificultad y la ruta Leyenda NG+.</p></div>
     <div class="cuerpo">
       <div class="fila">
         <button class="min" id="btnAddDuelo">+ DUELO</button>
@@ -88,19 +177,50 @@
         <span class="ayuda" id="infoCamino"></span>
       </div>
       <div id="listaEtapas"></div>
+      <h4 class="mini">dificultad y métrica</h4>
       <div class="fila">
-        <div class="campo corto"><label>dificultad difMul</label>
+        <div class="campo corto"><label>patrón</label>
+          <select id="f_patron"><option value="duelo_prueba">duelo_prueba</option><option value="pruebas">pruebas</option><option value="libre">libre</option></select></div>
+        <div class="campo corto"><label>difMul</label>
           <select id="f_difMul"><option value="0.85">0.85 · fácil</option><option value="1" selected>1.0 · media</option><option value="1.18">1.18 · difícil</option></select></div>
         <div class="campo corto"><label>paso (curva)</label><input id="f_paso" type="number" step="0.01" min="0" max="0.4"></div>
         <div class="campo corto"><label>difFinal</label><input id="f_difFinal" type="number" step="0.01" min="1" max="2.2"></div>
+        <div class="campo corto"><label>duelo · puntos</label><input id="f_duelo_puntos" type="number" step="1" min="1" max="30"><p class="ayuda">Puntos por victoria de duelo.</p></div>
         <div class="campo corto"><label>métrica</label>
           <select id="f_worldMetric"><option>wins</option><option selected>duelwins</option><option>puntos</option></select></div>
       </div>
+      <div class="fila">
+        <div class="campo largo">
+          <label>tabla de dificultad manual (JSON opcional · sustituye a la fórmula)</label>
+          <textarea id="f_tabla_json" placeholder='[{"aiMul":1.0,"chance":0.3,"cooldown":13,"primer":8,"warn":2}, …]'></textarea>
+          <p class="ayuda">Una entrada por etapa (aiMul, chance, cooldown, primer, warn). Déjalo vacío para usar la fórmula (difMul/paso/difFinal). JSON inválido NO se exporta.</p>
+        </div>
+      </div>
+      <h4 class="mini">ruta leyenda NG+ (camino.leyenda)</h4>
+      <div class="fila">
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_leg_activa"><span>leyenda activa (NG+ sobre el camino)</span></div></div>
+        <div class="campo corto"><label>aiMulMul</label><input id="f_leg_aiMulMul" type="number" step="0.01" min="1" max="3"></div>
+        <div class="campo corto"><label>chanceSuma</label><input id="f_leg_chanceSuma" type="number" step="0.01" min="0" max="1"></div>
+        <div class="campo corto"><label>chanceMax</label><input id="f_leg_chanceMax" type="number" step="0.05" min="0" max="1"></div>
+        <div class="campo corto"><label>pruebaExtra</label><input id="f_leg_pruebaExtra" type="number" step="1" min="0" max="3"></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>cooldownResta</label><input id="f_leg_cdResta" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo corto"><label>cooldownMin</label><input id="f_leg_cdMin" type="number" step="0.5" min="1" max="30"></div>
+        <div class="campo corto"><label>primerResta</label><input id="f_leg_primerResta" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo corto"><label>primerMin</label><input id="f_leg_primerMin" type="number" step="0.5" min="1" max="30"></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="camino">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="camino"></span></div>
+      <div class="recLista" data-lista="camino"></div>
     </div>
   </section>
 
-  <section class="seccion" id="sec-mapa">
-    <h2><span class="flecha">▶</span> MAPA DEL CAMINO 🗺 (pica los nodos con un clic)</h2>
+  <!-- ══ PASO 6 · MAPA ══ -->
+  <section class="paso" id="paso-mapa" data-nom="MAPA" data-ico="🗺">
+    <div class="pasoCab"><h2><span>🗺</span> PASO 6 · EL MAPA DEL CAMINO</h2>
+      <p class="desc">El póster que ve el jugador entre etapas. En modo «arte» cargas el póster y PICAS cada medallón con un clic — un nodo por etapa, en orden.</p></div>
     <div class="cuerpo">
       <div class="fila">
         <div class="campo corto"><label>modo</label>
@@ -120,73 +240,96 @@
       <div class="fila"><span class="ayuda" id="infoNodos"></span></div>
       <div id="listaNodos"></div>
     </div>
+    <div class="recursosCaja" data-rec="mapa">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="mapa"></span></div>
+      <div class="recLista" data-lista="mapa"></div>
+    </div>
   </section>
 
-  <section class="seccion" id="sec-poderes">
-    <h2><span class="flecha">▶</span> SUPERPODERES DEL RIVAL ✨</h2>
+  <!-- ══ PASO 7 · PODERES ══ -->
+  <section class="paso" id="paso-poderes" data-nom="PODERES" data-ico="✨">
+    <div class="pasoCab"><h2><span>✨</span> PASO 7 · SUPERPODERES DEL RIVAL</h2>
+      <p class="desc">La bolsa de poderes del rival, el disparador global (powerTrigger) y el medallón PNG de cada poder.</p></div>
     <div class="cuerpo">
+      <h4 class="mini">disparador global (powerTrigger)</h4>
       <div class="fila">
-        <div class="campo corto"><label>chance disparo</label><input id="f_pt_chance" type="number" step="0.01" min="0" max="1"></div>
+        <div class="campo corto"><label>chance</label><input id="f_pt_chance" type="number" step="0.01" min="0" max="1"></div>
         <div class="campo corto"><label>cooldown (s)</label><input id="f_pt_cooldown" type="number" step="0.5" min="4"></div>
+        <div class="campo corto"><label>minRallyHits</label><input id="f_pt_minrally" type="number" step="1" min="0" max="20"></div>
+        <div class="campo corto"><label>warn (s)</label><input id="f_pt_warn" type="number" step="0.5" min="0" max="10"></div>
+        <div class="campo corto"><label>primerCd (s)</label><input id="f_pt_primer" type="number" step="0.5" min="0" max="30"></div>
+        <div class="campo corto"><label>garantiaS (s)</label><input id="f_pt_garantia" type="number" step="1" min="0" max="60"></div>
         <div class="campo corto"><label>bolsa</label>
           <select id="f_pt_bolsa"><option>rotatoria</option><option>antirepeticion</option></select></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>postCdMin (s)</label><input id="f_pt_postmin" type="number" step="0.5" min="0" max="60"></div>
+        <div class="campo corto"><label>postCdMax (s)</label><input id="f_pt_postmax" type="number" step="0.5" min="0" max="60"></div>
+        <span class="ayuda">Tras cada poder, el siguiente espera un cooldown aleatorio entre postCdMin y postCdMax. garantiaS dispara uno sí o sí si llevas ese tiempo sin ver ninguno.</span>
+      </div>
+      <div class="fila">
         <button class="min" id="btnAddPoder">+ PODER</button>
+        <span class="ayuda">En activacion «rally» manda el chance del poder; en «puntos» manda cadaCuantos.</span>
       </div>
       <div id="listaPoderes"></div>
     </div>
-  </section>
-
-  <section class="seccion" id="sec-sala">
-    <h2><span class="flecha">▶</span> SALA Y DECORADO 🏛</h2>
-    <div class="cuerpo">
-      <div class="fila">
-        <div class="campo"><label>floor</label><input id="f_room_floor" placeholder="assets/sala_floor.jpg"></div>
-        <div class="campo"><label>ceil</label><input id="f_room_ceil"></div>
-        <div class="campo"><label>back</label><input id="f_room_back"></div>
-      </div>
-      <div class="fila">
-        <div class="campo"><label>front</label><input id="f_room_front"></div>
-        <div class="campo"><label>left</label><input id="f_room_left"></div>
-        <div class="campo"><label>right</label><input id="f_room_right"></div>
-      </div>
-      <div class="fila">
-        <div class="campo corto"><label>tint final (decimal)</label><input id="f_tint_final" type="number" step="1" placeholder="0x2a4d2a → 2770474"></div>
-        <div class="campo corto"><label>música</label><input id="f_audio_music" placeholder="assets/bso.wav"></div>
-        <div class="campo corto"><label>vol música</label><input id="f_audio_vol" type="number" step="0.02" min="0" max="1"></div>
-        <div class="campo"><label>risa (sounds.laugh)</label><input id="f_audio_laugh" placeholder="assets/risas.mp3"></div>
-      </div>
-      <div class="fila">
-        <button class="min" id="btnAddDecor">+ TROQUEL (decor)</button>
-        <span class="ayuda">PNG con canal ALFA real — el recorte es el alfa, sin borde añadido. Los troqueles se colocan junto a la pared trasera (x metros, z negros hacia el fondo).</span>
-      </div>
-      <div id="listaDecor"></div>
+    <div class="recursosCaja" data-rec="poderes">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="poderes"></span></div>
+      <div class="recLista" data-lista="poderes"></div>
     </div>
   </section>
 
-  <section class="seccion" id="sec-final">
-    <h2><span class="flecha">▶</span> CORONACIÓN, TROFEO Y TEXTOS 🏆</h2>
+  <!-- ══ PASO 8 · PRUEBAS ══ -->
+  <section class="paso" id="paso-pruebas" data-nom="PRUEBAS" data-ico="🎯">
+    <div class="pasoCab"><h2><span>🎯</span> PASO 8 · MECÁNICA DE LAS PRUEBAS (dianas)</h2>
+      <p class="desc">El solucionador de dianas que usan todas las pruebas: dónde aparecen los objetivos, cuántos caben vivos, el anclaje de la diana en mano y los tiempos.</p></div>
+    <div class="cuerpo">
+      <h4 class="mini">aparición de objetivos (spawn)</h4>
+      <div class="fila">
+        <div class="campo corto"><label>spawnX</label><input id="f_pr_spawnX" type="number" step="0.01" min="0" max="2"></div>
+        <div class="campo corto"><label>spawnYMin</label><input id="f_pr_ymin" type="number" step="0.01" min="0" max="2"></div>
+        <div class="campo corto"><label>spawnYMax</label><input id="f_pr_ymax" type="number" step="0.01" min="0" max="2"></div>
+        <div class="campo corto"><label>spawnZMin</label><input id="f_pr_zmin" type="number" step="0.01" min="-4" max="0"></div>
+        <div class="campo corto"><label>spawnZMax</label><input id="f_pr_zmax" type="number" step="0.01" min="-4" max="0"></div>
+        <div class="campo corto"><label>radio</label><input id="f_pr_radio" type="number" step="0.005" min="0.05" max="0.4"></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>maxVivas (p. ej. 2,4)</label><input id="f_pr_maxvivas" placeholder="2,4"><p class="ayuda">Máximo de objetivos simultáneos por dificultad, separados por comas.</p></div>
+        <div class="campo corto"><label>recambioMs</label><input id="f_pr_recambio" type="number" step="50" min="100" max="5000"></div>
+        <div class="campo corto"><label>deadT (s)</label><input id="f_pr_deadT" type="number" step="0.1" min="0" max="3"></div>
+      </div>
+      <h4 class="mini">anclaje de la diana en mano (hold)</h4>
+      <div class="fila">
+        <div class="campo corto"><label>hold · x</label><input id="f_pr_hold_x" type="number" step="0.05" min="-1" max="1"></div>
+        <div class="campo corto"><label>hold · z</label><input id="f_pr_hold_z" type="number" step="0.05" min="-3" max="1"></div>
+        <div class="campo corto"><label>hold · T (s)</label><input id="f_pr_hold_T" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo corto"><label>hold · H</label><input id="f_pr_hold_H" type="number" step="0.02" min="0" max="1"></div>
+      </div>
+      <h4 class="mini">tiempos</h4>
+      <div class="fila">
+        <div class="campo corto"><label>tiempoBase (s)</label><input id="f_pr_tbase" type="number" step="1" min="5" max="120"></div>
+        <div class="campo corto"><label>tiempoPorObjetivo (s)</label><input id="f_pr_tpor" type="number" step="1" min="0" max="60"></div>
+        <div class="campo corto"><label>tiempoMax (s)</label><input id="f_pr_tmax" type="number" step="5" min="10" max="300"></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="pruebas">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="pruebas"></span></div>
+      <div class="recLista" data-lista="pruebas"><p class="recVacia">Ninguno: la mecánica de dianas no lleva ficheros propios.</p></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 9 · TEXTOS ══ -->
+  <section class="paso" id="paso-textos" data-nom="TEXTOS" data-ico="💬">
+    <div class="pasoCab"><h2><span>💬</span> PASO 9 · TEXTOS DEL JUEGO (i18n ES/EN)</h2>
+      <p class="desc">Todas las frases que el campeonato pinta en pantalla, en los dos idiomas. Los corchetes son plantillas que rellena el juego ({n}, {nombre}).</p></div>
     <div class="cuerpo">
       <div class="fila">
-        <div class="campo"><label>trofeo (ES)</label><input id="f_trophy_es"></div>
-        <div class="campo"><label>trofeo (EN)</label><input id="f_trophy_en"></div>
-        <div class="campo"><label>arte insignia</label><input id="f_insignia" placeholder="assets/insignia.png"></div>
+        <div class="campo largo"><label>bienvenida (ES)</label><input id="f_i18n_bienvenida_es"></div>
+        <div class="campo largo"><label>bienvenida (EN)</label><input id="f_i18n_bienvenida_en"></div>
       </div>
       <div class="fila">
-        <div class="campo"><label>coronación · título (ES)</label><input id="f_coro_titulo_es" maxlength="40"></div>
-        <div class="campo"><label>coronación · título (EN)</label><input id="f_coro_titulo_en" maxlength="40"></div>
-        <div class="campo corto"><label>dur (s)</label><input id="f_coro_dur" type="number" step="1" min="6" max="30"></div>
-      </div>
-      <div class="fila">
-        <div class="campo largo"><label>coronación · mensaje (ES)</label><textarea id="f_coro_msg_es" maxlength="160"></textarea></div>
-        <div class="campo largo"><label>coronación · mensaje (EN)</label><textarea id="f_coro_msg_en" maxlength="160"></textarea></div>
-      </div>
-      <div class="fila">
-        <div class="campo largo"><label>i18n · bienvenida (ES)</label><input id="f_i18n_bienvenida_es"></div>
-        <div class="campo largo"><label>i18n · bienvenida (EN)</label><input id="f_i18n_bienvenida_en"></div>
-      </div>
-      <div class="fila">
-        <div class="campo largo"><label>i18n · título de las normas</label><input id="f_i18n_instr_titulo_es"></div>
-        <div class="campo largo"><label>i18n · rules title (EN)</label><input id="f_i18n_instr_titulo_en"></div>
+        <div class="campo largo"><label>título de las normas (ES)</label><input id="f_i18n_instr_titulo_es"></div>
+        <div class="campo largo"><label>rules title (EN)</label><input id="f_i18n_instr_titulo_en"></div>
       </div>
       <div class="fila">
         <div class="campo largo">
@@ -200,14 +343,134 @@
           <button class="min" data-addtx="instrEn">+ línea EN</button>
         </div>
       </div>
+      <h4 class="mini">frases de ronda y leyenda</h4>
+      <div class="fila">
+        <div class="campo largo"><label>duelo_vs (ES) · {n} = ronda</label><input id="f_duelo_vs_es"></div>
+        <div class="campo largo"><label>duelo_vs (EN)</label><input id="f_duelo_vs_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>prueba_vs (ES) · {nombre} {n}</label><input id="f_prueba_vs_es"></div>
+        <div class="campo largo"><label>prueba_vs (EN)</label><input id="f_prueba_vs_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>sello_leyenda (ES) · {n}</label><input id="f_sello_es"></div>
+        <div class="campo largo"><label>sello_leyenda (EN)</label><input id="f_sello_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>leyenda_medalla (ES)</label><input id="f_medalla_es"></div>
+        <div class="campo largo"><label>leyenda_medalla (EN)</label><input id="f_medalla_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>coronacion_titulo (ES)</label><input id="f_coro_i18n_es"></div>
+        <div class="campo largo"><label>coronacion_titulo (EN)</label><input id="f_coro_i18n_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>coronacion_msg (ES)</label><input id="f_coro_msg_i18n_es"></div>
+        <div class="campo largo"><label>coronacion_msg (EN)</label><input id="f_coro_msg_i18n_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>reset_ok (ES)</label><input id="f_reset_es"></div>
+        <div class="campo largo"><label>reset_ok (EN)</label><input id="f_reset_en"></div>
+      </div>
       <div class="fila"><span class="ayuda">💡 Si el campeonato tiene CARTEL DEL ARTISTA (<span class="kbd">assets/normas_&lt;id&gt;.png</span> 1024×512 con hueco central), el juego pinta estas líneas SOBRE el arte. Pídele el hueco interior a quien hizo el cartel.</span></div>
+    </div>
+    <div class="recursosCaja" data-rec="textos">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="textos"></span></div>
+      <div class="recLista" data-lista="textos"><p class="recVacia">Ninguno… salvo el cartel del artista opcional: pídelo en el paso 10 si lo vas a usar.</p></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 10 · CORONACIÓN ══ -->
+  <section class="paso" id="paso-final" data-nom="CORONACIÓN" data-ico="🏆">
+    <div class="pasoCab"><h2><span>🏆</span> PASO 10 · TROFEO, CORONACIÓN Y RECOMPENSAS</h2>
+      <p class="desc">El final feliz: el trofeo que ganas, la ceremonia de coronación, las estadísticas que se enseñan y el poder especial del jugador.</p></div>
+    <div class="cuerpo">
+      <h4 class="mini">trofeo</h4>
+      <div class="fila">
+        <div class="campo"><label>trofeo (ES)</label><input id="f_trophy_es"></div>
+        <div class="campo"><label>trofeo (EN)</label><input id="f_trophy_en"></div>
+        <div class="campo"><label>arte del trofeo</label><input id="f_insignia" placeholder="assets/insignia.png"></div>
+        <div class="campo corto"><label>rotY del trofeo</label><input id="f_trophy_rotY" type="number" step="0.01" min="-3.2" max="3.2"></div>
+      </div>
+      <h4 class="mini">ceremonia de coronación</h4>
+      <div class="fila">
+        <div class="campo"><label>coronación · título (ES)</label><input id="f_coro_titulo_es" maxlength="40"></div>
+        <div class="campo"><label>coronación · título (EN)</label><input id="f_coro_titulo_en" maxlength="40"></div>
+        <div class="campo corto"><label>dur (s)</label><input id="f_coro_dur" type="number" step="1" min="6" max="30"></div>
+        <div class="campo"><label>insignia de la coronación</label><input id="f_coro_insignia" placeholder="assets/insignia.png"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>coronación · mensaje (ES)</label><textarea id="f_coro_msg_es" maxlength="160"></textarea></div>
+        <div class="campo largo"><label>coronación · mensaje (EN)</label><textarea id="f_coro_msg_en" maxlength="160"></textarea></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo">
+          <label>stats que se enseñan en la coronación</label>
+          <div class="chips" id="chipsStats"></div>
+        </div>
+      </div>
+      <h4 class="mini">recompensas y extras</h4>
+      <div class="fila">
+        <div class="campo largo"><label>recompensa por vencer (rewards.wins)</label><input id="f_rew_wins"></div>
+        <div class="campo largo"><label>recompensa por coronar (rewards.champion)</label><input id="f_rew_champ"></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_hud_chk"><span>HUD del campeonato activo (hud.activo)</span></div></div>
+        <div class="campo corto"><label>cartel · cvW</label><input id="f_cartel_cvw" type="number" step="16" min="256" max="4096"></div>
+        <div class="campo corto"><label>cartel · cvH</label><input id="f_cartel_cvh" type="number" step="16" min="128" max="4096"></div>
+        <div class="campo corto"><label>cartel · w (m)</label><input id="f_cartel_w" type="number" step="0.1" min="0.5" max="5"></div>
+        <div class="campo corto"><label>cartel · h (m)</label><input id="f_cartel_h" type="number" step="0.1" min="0.3" max="5"></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_proc_art"><span>procedural · arte generado por código</span></div></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_proc_audio"><span>procedural · audio generado por código</span></div></div>
+        <div class="campo corto"><label>procedural · binaryAssets</label><input id="f_proc_bin" type="number" step="1" min="0" max="999"></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="final">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="final"></span></div>
+      <div class="recLista" data-lista="final"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 11 · RECURSOS + EXPORT ══ -->
+  <section class="paso" id="paso-export" data-nom="EXPORT" data-ico="🧾">
+    <div class="pasoCab"><h2><span>🧾</span> PASO 11 · RECURSOS COMPLETOS, VALIDACIÓN Y EXPORT</h2>
+      <p class="desc">La lista completa de ficheros que el manifest cita, marcados con lo que ya tienes. Cuando esté verde: validar, descargar y colocar en la carpeta del juego.</p></div>
+    <div class="cuerpo">
+      <div class="recursosCaja" data-rec="export">
+        <div class="recCab">📦 RECURSOS COMPLETOS DEL CAMPEONATO <span class="recCont" data-cont="export"></span></div>
+        <div class="recLista" data-lista="export"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>estructura (resumen humano del camino)</label><input id="f_estructura" placeholder="5 etapas: duelo → dianas → duelo → dianas → duelo final"></div>
+      </div>
+      <div class="fila">
+        <span class="cobBadge" id="cobBadge">🧬 cobertura…</span>
+        <button id="btnValidar2" class="prim">✔ Validar</button>
+        <button id="btnExportar2" class="prim">⬇ Exportar manifest.json</button>
+        <button id="btnGuia2">📖 Guía</button>
+      </div>
+      <div class="fila"><span class="ayuda">
+        1 · ARTE: prepara <span class="kbd">public/championships/&lt;id&gt;/assets/</span> con los ficheros marcados arriba ·
+        2 · MANIFEST: descarga el exportado aquí en la carpeta del campeonato ·
+        3 · VALIDAR: <span class="kbd">python3 scripts/qa_plantilla.py public/championships/&lt;id&gt;</span> ·
+        4 · REGISTRAR: <span class="kbd">python3 scripts/gen_campeonato.py --id &lt;id&gt; --titulo-es "…" --registrar</span>. Estado «publicado» = el menú lo descubre solo. Previsualizar sin publicar: abre el juego con <span class="kbd">?champ=&lt;id&gt;</span>.
+      </span></div>
     </div>
   </section>
 </main>
 
+<div class="navPaso">
+  <button id="btnPrev">◀ Anterior</button>
+  <span id="pasoInfo">PASO <b>1/11</b> · IDENTIDAD</span>
+  <span class="cobBadge" id="cobBadge2">🧬…</span>
+  <button id="btnNext" class="prim">Siguiente ▶</button>
+</div>
+
 <footer>
-  <b>EL TALLER UGC 2.0</b> · Crazy Ping Pong · herramienta aparte del juego, sin dependencias, TODO LOCAL y OFFLINE (ábrelo como fichero: todo funciona salvo el listado de campeonatos del juego, que pide el fetch; usa «Cargar manifest.json»).<br>
-  Exporta el <span class="kbd">manifest.json</span> (y la guía con los assets citados) a <span class="kbd">public/championships/&lt;id&gt;/</span>.
+  <b>EL TALLER UGC 3.0 · PLANTILLA GUIADA</b> · Crazy Ping Pong · herramienta aparte del juego, sin dependencias, TODO LOCAL y OFFLINE (ábrelo como fichero: todo funciona salvo el listado de campeonatos del juego, que pide el fetch; usa «Cargar manifest.json»).<br>
+  El borrador se AUTOGUARDA en este navegador; exporta el <span class="kbd">manifest.json</span> (y la guía con los assets citados) a <span class="kbd">public/championships/&lt;id&gt;/</span>.
   Añadir/quitar del catálogo y fechas de temporada por comandos: <span class="kbd">scripts/catalogo_champs.py</span> · fabricación: <span class="kbd">scripts/gen_campeonato.py</span> + <span class="kbd">scripts/qa_plantilla.py</span>.
 </footer>
 
@@ -233,6 +496,10 @@
     <button id="btnCargarVivo" class="prim">⤓ Cargar y editar</button>
   </div>
   <p class="ayuda">Se carga el manifest REAL del juego (servido junto al editor). Al exportar, sube el campo «versión» del manifest editado.</p>
+  <div class="resetRow">
+    <button id="btnReset">🗑 Empezar de cero (borra el borrador autoguardado)</button>
+    <span class="ayuda">El borrador se autoguarda en este navegador mientras trabajas.</span>
+  </div>
   <div style="text-align:right"><button onclick="document.getElementById('dlgPresets').close()">Cerrar</button></div>
 </dialog>
 
@@ -244,8 +511,9 @@
       mapa.webp (o .png)                          póster del camino ~1380×752
       normas_&lt;id&gt;.png                             cartel de normas 1024×512 (opcional)
       bso.mp3/wav · risas.mp3 · power_N.png · insignia.png
-2 · MANIFEST — este editor genera el <span class="kbd">manifest.json</span>: cárgalo aquí, edita TODO lo visible
-      y exporta. Las ETAPAS (camino) son lo importante: duelos ↔ pruebas alternos y FINAL.
+2 · MANIFEST — esta PLANTILLA GUIADA genera el <span class="kbd">manifest.json</span>: recorre los 11 pasos
+      (te va pidiendo los recursos), edita TODO lo visible y exporta.
+      Las ETAPAS (camino) son lo importante: duelos ↔ pruebas alternos y FINAL.
 3 · VALIDAR — botón «Validar»: ids únicos, kinds conocidos, nodos del mapa == etapas,
       assets citados con la ruta correcta. Corrige los rojos.
 4 · INSTALAR — copia la carpeta del campeonato a <span class="kbd">public/championships/&lt;id&gt;/</span> y añade

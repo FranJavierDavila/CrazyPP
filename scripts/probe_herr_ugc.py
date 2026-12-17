@@ -168,10 +168,101 @@ async def main():
         afirma('H · ventana incompleta NO se exporta (siempre activo, sin trampas)',
                'ventana' not in man_json)
 
+        # ── r-PLANTILLA · PLANTILLA GUIADA 3.0 ─────────────────────────────
+        # I · el ASISTENTE: raíl de 11 pasos, navegación y barra de progreso
+        await pg.evaluate("() => document.getElementById('dlgJson').close()")
+        await pg.wait_for_timeout(150)
+        n_rail = await pg.evaluate("() => document.querySelectorAll('.railPaso').length")
+        afirma('I · raíl con 11 pasos del asistente', n_rail == 11, f'{n_rail} pasos')
+        await pg.click('#rail-paso-poderes')
+        await pg.wait_for_timeout(150)
+        activo = await pg.evaluate(
+            "() => document.querySelector('.paso.activo').id")
+        afirma('I · el raíl salta al paso PODERES', activo == 'paso-poderes', activo)
+        await pg.click('#btnNext')
+        await pg.wait_for_timeout(150)
+        activo = await pg.evaluate(
+            "() => document.querySelector('.paso.activo').id")
+        afirma('I · Siguiente avanza al paso PRUEBAS', activo == 'paso-pruebas', activo)
+        n_rec_cajas = await pg.evaluate(
+            "() => document.querySelectorAll('.recursosCaja').length")
+        afirma('I · cajas de RECURSOS en los pasos', n_rec_cajas >= 11, f'{n_rec_cajas}')
+        cob = await pg.inner_text('#cobBadge2')
+        import re as _re
+        afirma('I · badge de cobertura de variables vivo', bool(_re.search(r'\d+/\d+', cob)), cob)
+
+        # J · RECURSOS: el paso del rival pide las poses con checkbox persistente
+        await pg.click('#rail-paso-rival')
+        await pg.wait_for_timeout(200)
+        n_poses = await pg.evaluate(
+            "() => document.querySelectorAll('[data-lista=\"rival\"] .recRow').length")
+        esperadas = await pg.evaluate(
+            "() => recursosDe(MAN).filter(r => r.paso === 'rival').length")
+        estados_halloween = await pg.evaluate("() => MAN.rival.states.length")
+        afirma('J · el paso RIVAL pide las poses del manifest cargado',
+               n_poses == esperadas and esperadas >= estados_halloween,
+               f'{n_poses} filas / {esperadas} pedidas / {estados_halloween} poses')
+        await pg.evaluate("""() => {
+  const rows = [...document.querySelectorAll('[data-lista="rival"] .recRow')];
+  const r = rows.find(x => x.querySelector('.fich').textContent === 'assets/present.webp') || rows[0];
+  r.querySelector('input').click();
+}""")
+        await pg.wait_for_timeout(150)
+        cont = await pg.inner_text('[data-cont="rival"]')
+        afirma('J · marcar un recurso actualiza el contador del paso',
+               cont.startswith('1/'), cont)
+        ls = await pg.evaluate("() => localStorage.getItem('pp_ugc_rec3') || ''")
+        afirma('J · el recurso marcado persiste en localStorage',
+               'halloween|assets/' in ls and '":1' in ls, ls[:100])
+
+        # K · NUEVAS VARIABLES del contrato con BIND en vivo
+        await pg.click('#rail-paso-identidad')
+        await pg.wait_for_timeout(120)
+        await pg.fill('#f_assets', 'assets/')
+        await pg.click('#rail-paso-final')
+        await pg.wait_for_timeout(120)
+        await pg.fill('#f_rew_wins', 'Ficha de latón')
+        await pg.click('#rail-paso-camino')
+        await pg.wait_for_timeout(120)
+        await pg.fill('#f_tabla_json', '[{"aiMul":1.5,"chance":0.4,"cooldown":12,"primer":7,"warn":2}]')
+        await pg.click('#rail-paso-pruebas')
+        await pg.wait_for_timeout(120)
+        await pg.fill('#f_pr_maxvivas', '3,5')
+        await pg.click('#btnExportar')
+        await pg.wait_for_timeout(250)
+        man_json = await pg.evaluate(
+            "() => JSON.parse(document.getElementById('dlgJsonPre').textContent)")
+        afirma('K · csv maxVivas → array en el export',
+               man_json.get('pruebas', {}).get('dianas', {}).get('maxVivas') == [3, 5])
+        tabla = man_json.get('camino', {}).get('dificultad', {}).get('tabla')
+        afirma('K · la tabla de dificultad JSON llega al export',
+               isinstance(tabla, list) and tabla and tabla[0].get('aiMul') == 1.5)
+        afirma('K · rewards.wins editado llega al export (BIND de coronación)',
+               man_json.get('rewards', {}).get('wins') == 'Ficha de latón')
+        afirma('K · playerPower presente en el export',
+               man_json.get('playerPower', {}).get('kind') == 'mega_pala')
+        afirma('K · assets presente en el export (contrato obligatorio)',
+               isinstance(man_json.get('assets'), str) and bool(man_json.get('assets')))
+        await pg.evaluate("() => document.getElementById('dlgJson').close()")
+
+        # L · AUTOGUARDADO: recargar restaura el borrador
+        await pg.reload(wait_until='domcontentloaded')
+        await pg.wait_for_timeout(500)
+        f_id = await pg.input_value('#f_id')
+        afirma('L · el borrador se autoguarda y restaura al recargar',
+               f_id == 'halloween', f_id)
+
+        # M · la guía 3.0 lleva la lista de recursos con estado ✓/☐
+        guia3 = await pg.evaluate(
+            "() => guiaTexto(JSON.parse(JSON.stringify(MAN)))")
+        afirma('M · la guía lista los recursos con estado',
+               '☐ falta' in guia3 and 'assets/present.webp' in guia3
+               and 'qa_plantilla.py' in guia3)
+
         await b.close()
 
     print('-' * 70)
-    print(f'PROBE TALLER UGC 2.0: {ok_n} OK · {ko_n} fallos')
+    print(f'PROBE TALLER UGC 3.0 (plantilla guiada): {ok_n} OK · {ko_n} fallos')
     return 0 if ko_n == 0 else 1
 
 

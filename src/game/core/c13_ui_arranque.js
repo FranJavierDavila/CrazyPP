@@ -9,7 +9,7 @@ function renderPlayBtn() {
 import { PP_ICONS, T, TLang, WORLDRANK, __ppLang, applyLangDOM, ppPlayerName, setLang } from './c00_pre_three.js';
 import { calibratePaddleGeom, fixInvertedMeshes, loadGunModel, loadPaddleModel, makeGunVisual, makePaddleVisual } from './c01_modelos_3d.js';
 import { AI_PRESETS, CONFIG_LOGROS, CONFIG_MEDALLAS, CONFIG_MENUS, CONFIG_PIELES, CONFIG_RALLY, CONFIG_TORNEOS, DIMS, SERVE_ASSIST_TIERS, SERVE_TUNE, scalePreset } from './c02_cfg_escena.js';
-import { CCD_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev } from './c04_fisica_ccd.js';
+import { CCD_TUNE, RESP_TUNE, __ppServeTelemetry, applyServeProgressiveAssist, bladeNormalLocal, collidePaddleSweep, computeShotVelocityReal, createPaddleSim, findServeVelocity, sdfBlade, setPaddleBasis, simulateServePath, stepPhysics, sweepBallVsBlade, testPaddleContact, tmpPrev } from './c04_fisica_ccd.js';
 import { NetLink, PPNET } from './c09_red_netlink.js';
 import { BALL_HAND_LIFT } from './c10_menu_saque.js';
 import { PingPongGame, arBtn, overlay, playEn, playEs, statusEl, vrbtn } from './c12_pingponggame.js';
@@ -78,7 +78,17 @@ loadPaddleModel().then((paddleModel) => {
   // (requestSession es innegociable): el gran botón —compacto, abajo— la
   // pide exactamente igual que siempre.
   try { game.enterHall(); } catch (eHall2D) { /* nunca rompe el boot */ }
-  try { _bootCanvas.classList.add('listo'); } catch (eVis) { /* */ }
+  // r124 · PRECARGA ANTES DE REVELAR EL SALÓN: la pizarra de la academia
+  // se decodifica YA y los shaders se compilan UNA vez — todo lo pesado
+  // ocurre con la pantalla de arranque delante, no delante del dueño.
+  // El salón se revela ('listo') cuando eso termina y hay 2 frames vivos.
+  (async () => {
+    try { if (window.__PP_TUT && window.__PP_TUT.precarga) window.__PP_TUT.precarga(); } catch (ePre1) { /* */ }
+    try { game.renderer.compile(game.scene, game.camera); } catch (ePre2) { /* */ }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    try { _bootCanvas.classList.add('listo'); } catch (eVis) { /* */ }
+  })();
   // Primer gesto en 2D: el AudioContext solo puede nacer DENTRO de un gesto
   // (política de autoplay del navegador). enterHall pidió la música del
   // salón sin contexto y c03 la descarta en silencio (_loadHallMusic sale
@@ -102,18 +112,37 @@ loadPaddleModel().then((paddleModel) => {
   // sesión VR directo al salón, sin segunda diana. El aviso es
   // pointer-events:none (00_head) y el listener vive en window: acepta el
   // toque en CUALQUIER parte del lienzo.
+  // r245 · INV1 · VUELTA EN UN TOQUE TRAS CAMBIAR DE PERFIL: el cambio
+  // recarga la página y la sesión XR muere con el documento (el dueño:
+  // «al darle a jugar como invitado desde Mi perfil me saca del juego»).
+  // El motor deja pp_volver_vr en sessionStorage cuando el reload sale de
+  // una sesión viva ('1' VR · 'ar' passthrough): aquí se CONSUME y se
+  // re-arma el mismo aviso del ?vr=1 — un toque en cualquier parte y estás
+  // dentro de nuevo, ya en el perfil nuevo. Sin señal (cambio en 2D, boots
+  // normales) nada cambia: el salón 2D de siempre.
   try {
     const _q = new URLSearchParams(location.search);
-    const _autoAR = _q.get('ar') === '1';
-    if (_q.get('vr') === '1' || _autoAR) {
+    let _autoAR = _q.get('ar') === '1';
+    let _deCambio = false;
+    try {
+      const _vuelta = window.sessionStorage.getItem('pp_volver_vr');
+      if (_vuelta) {
+        window.sessionStorage.removeItem('pp_volver_vr');
+        _deCambio = true;
+        if (_vuelta === 'ar') _autoAR = true;
+      }
+    } catch (eVuelta) { /* sessionStorage ausente: sin cortesía */ }
+    if (_q.get('vr') === '1' || _autoAR || _deCambio) {
       const _es = TLang() !== 'en';
       const _hint = document.createElement('div');
       _hint.id = 'tapvr';
-      _hint.textContent = _es
-        ? (_autoAR ? 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN TU HABITACIÓN'
-                   : 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN VR')
-        : (_autoAR ? 'TAP ANYWHERE TO ENTER YOUR ROOM'
-                   : 'TAP ANYWHERE TO ENTER VR');
+      _hint.textContent = _deCambio
+        ? (_es ? 'PERFIL CAMBIADO — TOCA EN CUALQUIER PARTE PARA VOLVER A ENTRAR EN VR'
+               : 'PROFILE SWITCHED — TAP ANYWHERE TO RE-ENTER VR')
+        : (_es ? (_autoAR ? 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN TU HABITACIÓN'
+                          : 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN VR')
+               : (_autoAR ? 'TAP ANYWHERE TO ENTER YOUR ROOM'
+                          : 'TAP ANYWHERE TO ENTER VR'));
       document.body.appendChild(_hint);
       if (_autoAR) {
         // mismo camino que el arbtn de la portada antigua: pref persistente
@@ -130,17 +159,105 @@ loadPaddleModel().then((paddleModel) => {
         try { game.audio.ensure(); } catch (eAU) { /* */ }
         _hint.textContent = _es ? 'ARRANCANDO VR…' : 'STARTING VR…';
         game.enterVR(false, _autoAR)
-          .catch((err) => {
-            // sin WebXR (escritorio): mensaje honesto, el salón sigue en 2D
-            _hint.textContent = '⚠️ ' + ((err && err.message)
-              || (_es ? 'No se pudo entrar en VR' : 'Could not enter VR'));
+          .catch(() => {
+            // r246 · ENTRA1 · NADA DE MENSAJES CRUDOS del error de sesión
+            // (dueño: «muestra un error de sesión que queda muy mal» — el
+            // ⚠️+err.message crudo se retira): texto honesto que se va solo
+            // y el toque en cualquier parte reintenta (r152). El salón 2D
+            // sigue vivo detrás en cualquier caso.
+            _hint.textContent = _es
+              ? 'VR NO DISPONIBLE AQUÍ — EL SALÓN SIGUE EN 2D'
+              : 'VR NOT AVAILABLE HERE — THE HALL STAYS IN 2D';
             _hint.classList.add('mal');
+            try {
+              setTimeout(() => { try { _hint.remove(); } catch (eRM) { /* */ } },
+                4500);
+            } catch (eTM) { /* */ }
+            const _reM = () => {
+              try {
+                window.removeEventListener('pointerdown', _reM);
+                window.removeEventListener('keydown', _reM);
+              } catch (eOffM) { /* */ }
+              try { game.audio.ensure(); } catch (eAU2) { /* */ }
+              game.enterVR(false, _autoAR)
+                .catch(() => { /* 2.º fallo: el salón 2D de siempre, sin ruido */ });
+            };
+            window.addEventListener('pointerdown', _reM);
+            window.addEventListener('keydown', _reM);
           });
       };
       window.addEventListener('pointerdown', _goVR);
       window.addEventListener('keydown', _goVR);
     }
   } catch (eTap) { /* nunca rompe el boot */ }
+  // r246 · ENTRA1 · ENTRADA DE UNA SOLA PULSACIÓN DESDE LA PORTADA (dueño:
+  // «tenemos que buscar una forma de que desde la web principal iniciemos
+  // sesión VR con SOLO una pulsación de botón» — hoy: JUGAR EN VR en la
+  // portada → game.html?vr=1 → volver a pulsar/tocar, y si la sesión cae
+  // un mensaje crudo de error que «queda muy mal»). La portada precarga
+  // game.html en un IFRAME same-origin y al pulsar le pasa {pp:'jugar-vr'}:
+  // la activación del toque se propaga al iframe del MISMO ORIGEN
+  // (Chromium — el Quest Browser lo es) y aquí pedimos la sesión XR al
+  // momento, sin segunda pantalla. Si la sesión no llega (sin visor,
+  // activación caducada), aviso AMABLE y el camino r152: un toque en
+  // cualquier parte reintenta — nunca el texto crudo del error. La
+  // portada también sincroniza el idioma ({pp:'set-lang'}) que desde r241
+  // ya no cruza por localStorage (cada perfil tiene el suyo).
+  try {
+    window.addEventListener('message', (evM) => {
+      const dM = evM && evM.data;
+      if (!dM || (dM.pp !== 'jugar-vr' && dM.pp !== 'ping' &&
+                  dM.pp !== 'set-lang')) return;
+      // saludo para la portada: «estoy lista» (tras un ping o un encargo)
+      try {
+        if (evM.source) evM.source.postMessage({ pp: 'lista' }, '*');
+      } catch (ePL) { /* */ }
+      if (dM.pp === 'set-lang' && (dM.l === 'es' || dM.l === 'en')) {
+        try {
+          window.__setLang(dM.l);
+          window.__applyLangDOM();
+          renderPlayBtn();
+        } catch (eSL) { /* */ }
+        return;
+      }
+      if (dM.pp !== 'jugar-vr') return;
+      const esM = TLang() !== 'en';
+      try { game.audio.ensure(); } catch (eAU) { /* */ }
+      game.enterVR(false, dM.ar === true).catch(() => {
+        // 1.er fallo: aviso amable + reintento con un toque (r152)
+        const hM = document.createElement('div');
+        hM.id = 'tapvr';
+        hM.textContent = esM ? 'TOCA EN CUALQUIER PARTE PARA ENTRAR EN VR'
+          : 'TAP ANYWHERE TO ENTER VR';
+        document.body.appendChild(hM);
+        const _goM = () => {
+          try {
+            window.removeEventListener('pointerdown', _goM);
+            window.removeEventListener('keydown', _goM);
+          } catch (eOffM) { /* */ }
+          try { game.audio.ensure(); } catch (eAU2) { /* */ }
+          game.enterVR(false, dM.ar === true).catch(() => {
+            // 2.º fallo: VR no está aquí — mensaje honesto que SE VA solo
+            hM.textContent = esM
+              ? 'VR NO DISPONIBLE AQUÍ — EL SALÓN SIGUE EN 2D'
+              : 'VR NOT AVAILABLE HERE — THE HALL STAYS IN 2D';
+            hM.classList.add('mal');
+            try {
+              setTimeout(() => { try { hM.remove(); } catch (eRM) { /* */ } },
+                4500);
+            } catch (eTM) { /* */ }
+          });
+        };
+        window.addEventListener('pointerdown', _goM);
+        window.addEventListener('keydown', _goM);
+      });
+    });
+    if (window.parent && window.parent !== window) {
+      // anuncio proactivo: el juego del iframe ya está listo (la portada
+      // activa el JUGAR en cuanto nos oye)
+      try { window.parent.postMessage({ pp: 'lista' }, '*'); } catch (eHL) { /* */ }
+    }
+  } catch (eMsg) { /* nunca rompe el boot */ }
   window.__NetLink = NetLink;   // accesible para pruebas headless (módulo ES)
   try { window.__PPNET = PPNET; } catch (e0) { /* r79: núcleo de red para QA */ }
   // v2.38: cargar la pistola de rayos y montarla en ambos mandos
@@ -180,7 +297,8 @@ loadPaddleModel().then((paddleModel) => {
   serveTiers: SERVE_ASSIST_TIERS, serveTune: SERVE_TUNE, lastServe: null,
   applyServeProgressiveAssist,
   // v3.1.2-CCD1 · tune VIVO de la CCD + piezas para QA en casco/consola
-  ccdTune: CCD_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
+  // r228 · respTune: la respuesta de contacto (red/suelo/sala/goma/relojes)
+  ccdTune: CCD_TUNE, respTune: RESP_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };
   // v3.1.0-SRV2 · LABORATORIO DE SAQUE (QA headless de los 9 casos del
   // requisito): monta una pala sintética contra una bola sintética y pasa
   // por la MISMA collidePaddle + asistencia que el juego real. Devuelve
@@ -2249,6 +2367,10 @@ loadPaddleModel().then((paddleModel) => {
         addPts(bonus);
         // r97 · RETO SEMANAL «entrenamiento»: una meta completada cuenta
         try { if (G && G._retosEvento) G._retosEvento('entrenamiento', 1); } catch (eRE) { /* */ }
+        // r241 · ECON1 · la META de entrenamiento PAGA (cuota trainMetasDia
+        // vía premio()→cobra()); el ingreso viaja en el panel ECONOMÍA y en
+        // el tile del hub. El cobro jamás rompe el entrenamiento.
+        try { if (G && G.stats) G.stats.premio('train', { meta: true }); } catch (eEcoT) { /* */ }
         if (active === 't5a') recordBest(active, st.rally);
         // v3.0.7-PLAY1 · estrellas + precisión + celebración al completar
         let suffix = '';
@@ -2500,6 +2622,16 @@ loadPaddleModel().then((paddleModel) => {
      *  TICK · se llama cada frame desde el bucle del núcleo
      *  (siempre: actualiza cosmética global; entrena sólo si hay modo)
      *  ================================================================= */
+    /** AUDIT4 · el velo de precarga tapa la vista → la máquina de bolas NO
+     *  alimenta debajo (el dueño la vio lanzar con el negro puesto). El
+     *  temporizador se RETIENE y el feed arranca al levantarse el velo.
+     *  (A nivel de módulo: cero allocations por tick.) */
+    const veloCubreTrain = () => {
+      try {
+        return !!(typeof CARGA !== 'undefined' && CARGA.cubriendo &&
+          CARGA.cubriendo());
+      } catch (eVcT) { return false; }
+    };
     function modeFeed() {
       // alimentación específica por modo (máquina o soporte de saque)
       if (active === 't1a' || active === 't1b' || active === 't1c' || active === 't2a' || active === 't2b' || active === 't5a') {
@@ -2807,14 +2939,18 @@ loadPaddleModel().then((paddleModel) => {
           }
         } else if (!st.live) {
           // punto cerrado (el juez ya puntuó o falló) → nuevo soporte
-          st.wait -= dt;
-          if (st.wait <= 0) serveTee();
+          if (!veloCubreTrain()) {   // AUDIT4 · ídem: sin feeds bajo el velo
+            st.wait -= dt;
+            if (st.wait <= 0) serveTee();
+          }
         }
       }
       // 4) alimentación temporizada (t4a/t4b la lleva el soporte del paso 3)
       if (!st.live && !(active === 't4a' || active === 't4b')) {
-        st.wait -= dt;
-        if (st.wait <= 0) { modeFeed(); st.wait = isRallyM() ? BEAT_INT() : 2.2; }
+        if (!veloCubreTrain()) {
+          st.wait -= dt;
+          if (st.wait <= 0) { modeFeed(); st.wait = isRallyM() ? BEAT_INT() : 2.2; }
+        }
       } else if (isRallyM()) {
         // v3.0.2 · FIX «la bola desaparece»: el beat ya NO roba la bola en
         // vuelo. Sólo sustituye cuando la anterior está ASENTADA (muerta, ya
@@ -4301,6 +4437,8 @@ loadPaddleModel().then((paddleModel) => {
     game.enterVR(false, arPref)
       .catch((err) => {
         statusEl.textContent = '⚠️ ' + (err?.message || T('status_vr_fail'));
+        // r124 · XR falló: el velo de entrada se retira (seguimos en 2D)
+        try { window.__PP_CARGA && window.__PP_CARGA.cierra(); } catch (eVeloF) { /* */ }
       });
   });
 
@@ -4315,6 +4453,8 @@ loadPaddleModel().then((paddleModel) => {
       game.enterVR(false, true)
         .catch((err) => {
           statusEl.textContent = '⚠️ ' + (err?.message || T('status_ar_fail'));
+          // r124 · XR falló: el velo de entrada se retira (seguimos en 2D)
+          try { window.__PP_CARGA && window.__PP_CARGA.cierra(); } catch (eVeloG) { /* */ }
         });
     });
   }
@@ -4576,6 +4716,20 @@ window.__PP_CORE = {
   // ¡CONSEGUIDO!, fanfarria y confeti. opts: { title, sub, msg, dur }.
   showChampConseguido(id, opts) {
     const G = (typeof window !== 'undefined') ? window.__game : null;
+    // r241 · ECON1 · PREMIO DE CAMPEONATO vía stats.premio: coronación
+    // (campeon:true / coronacion:true) = cuota champTituloDia (300); los
+    // demás paneles de campeonato (etapas, leyenda, trofeos) = champEtapasDia
+    // (40). Valores y topes en c02 — los módulos de campeonatos NO tocan
+    // la economía: el ingreso se anuncia en el panel si no traía msg propio.
+    if (G && G.stats) {
+      try {
+        const oC = opts || {};
+        const pCH = G.stats.premio('champ', { titulo: !!(oC.campeon || oC.coronacion) });
+        if (pCH.mon > 0 && typeof oC.msg !== 'string') {
+          oC.msg = T('eco_champ_premio', { m: pCH.mon });
+        }
+      } catch (eEcoCH) { /* la economía jamás rompe la coronación */ }
+    }
     if (G && typeof G.showChampConseguido === 'function') {
       try { G.showChampConseguido(id, opts); } catch (e) { /* nunca rompe */ }
     }
@@ -4696,10 +4850,13 @@ window.__PP_CORE = {
   let mandoMats = [];           // materiales de AMBOS GLB (fade + pulso)
   let halos = null;             // r67 · { pieza: [Sprite izq, Sprite der] }
   let hlParte = null;           // pieza resaltada ahora mismo
+  let hlParteQA = null;         // r121 · anulador sólo-sondas (qaHl)
   let pizImg = null;            // r65 · imagen de la pizarra decodificada
 
   let step = 0;
   let subfase = 0;              // r65 · acción actual del paso 1 (0..4)
+  let pend1b = false;           // r114 · tutv1b (el gatillo) espera a los mandos visibles
+  let pend1bT = 0;              // r114 · guarda: narra aun si el GLB tarda o falla
   let sway = 0;                 // progreso del paso 2 (vaivén de la pala)
   let demoT = 0;                // r65 · segundos de demo de reglas ya vistos
   let saqCount = 0;             // saques válidos del paso 5
@@ -4735,6 +4892,7 @@ window.__PP_CORE = {
   let rfVueltas = 0;            // r66 · devoluciones ya hechas en el paso 4
   let rfHecho = false;          // r66 · el intercambio del paso 4 ya se ganó
   let rfVueltaVista = false;    // r66 · la devolución del rival ya se ejecutó
+  let rfT = 0;                  // r120 · vigilante de fase (ver RELOJ abajo)
   const btn5Prev = [true, true]; // B/Y por mando (true = no saltar al entrar)
   const btn1Prev = [true, true]; // r65 · grip por mando (borde)
   const btn3Prev = [true, true]; // r65 · stick-click por mando (repetir voz)
@@ -4813,15 +4971,42 @@ if (typeof window !== 'undefined') {
       im.src = TUT_PIZARRA;
     } catch (e) { /* sin pizarra: fondo oscuro de respaldo */ }
   }
+  /* r115 · DESPACHADOR DE GPU DE LA ACADEMIA — hasta hoy el desmontaje
+   * quitaba los objetos de la escena pero NUNCA llamaba dispose(): las
+   * geometrías, materiales y CanvasTextures del panel, los mandos GLB, el
+   * holo-marcador, los aros y la raqueta del rival seguían RESIDIRIENDO en
+   * la GPU durante el partido siguiente (el informe del dueño: imagen
+   * congelada a ráfagas tras la academia — presión GPU que antes no
+   * existía). El juego ya sufrió saturación GPU medida (r14, 38 fps);
+   * esta ronda deja la partida limpia: dispose() libera el buffer de la
+   * GPU y three.js lo re-sube transparentemente si algo se vuelve a
+   * pintar (idempotente y a prueba de todo).                              */
+  function _despachar(o) {
+    if (!o) return;
+    try {
+      o.traverse((h) => {
+        try { if (h.geometry) h.geometry.dispose(); } catch (eG) { /* */ }
+        const ms = Array.isArray(h.material) ? h.material
+          : (h.material ? [h.material] : []);
+        for (const m of ms) {
+          try { if (m.map) m.map.dispose(); } catch (eM) { /* */ }
+          try { if (m.envMap) m.envMap.dispose(); } catch (eE) { /* */ }
+          try { m.dispose(); } catch (eD) { /* */ }
+        }
+      });
+    } catch (eT) { /* nunca rompe la salida */ }
+  }
   function teardownPanel() {
     try { if (grp && G && G.rig) G.rig.remove(grp);
           else if (grp && grp.parent) grp.parent.remove(grp); } catch (e) { /* */ }
+    _despachar(grp);                    // r115 · la GPU del panel sale AHORA
     // r67 · los mandos ANCLADOS salen de los grips reales (cada mont es
     // hijo de G.grips[h] — desmontarlos NO toca la pala ni el mando XR)
     if (anclados && G && G.grips) {
       for (const a of anclados) {
         try { if (a && a.mont && a.mont.parent) a.mont.parent.remove(a.mont); }
         catch (e2) { /* */ }
+        _despachar(a && a.mont);        // r115 · GLB+halos fuera de la GPU
       }
     }
     limpiarRaqueta();                   // r68 · la pala del rival sale con el guion
@@ -4833,6 +5018,7 @@ if (typeof window !== 'undefined') {
     mandosVis = 0; mandosVisMeta = 0;
     etiqueta = null; etiquetaTxt = '';
     hlParte = null;
+    pend1b = false; pend1bT = 0;
     pizImg = null;
   }
 
@@ -4857,18 +5043,24 @@ if (typeof window !== 'undefined') {
    * ETIQUETA de la pieza pedida + RAQUETA FANTASMA que aparece sobre
    * ellos («para asociar que el mando va a ser nuestra raqueta»).        */
   const ANCLAS_MANDO = {
-    gatillo: [-0.0189, -0.021, 0.036],
-    stick:   [0.0076, 0.0192, 0.0342],
-    botones: [-0.004, 0.0162, 0.0219],
-    grip:    [-0.0157, -0.0079, -0.0102],
+    // r121 · MEDIDAS EN EL NAVEGADOR sobre los modelos REALES montados
+    // (mando_izq/der.glb vía GLTFLoader, transformaciones de nodos
+    // aplicadas): clústeres de vértices por pieza → centroide / (esc·1.12).
+    // IZQ: gatillo saliendo bajo la cara en −x; stick = círculo grande de
+    // la cara (+x); botones = círculo pequeño (−x); grip = banda del mango.
+    gatillo: [-0.0044, -0.0161, 0.0334],
+    stick:   [0.0169, 0.0156, 0.0365],
+    botones: [-0.0098, 0.0150, 0.0343],
+    grip:    [0.0018, -0.0186, -0.0080],
   };
-  /* El derecho es el ESPEJO geométrico del izquierdo (verificado por
-   * clustering de vértices r66: cabeza X negada, mango simétrico). */
+  /* El derecho ES el espejo geométrico del izquierdo (verificado r121:
+   * gatillo +x, stick en −x, botones en +x — y/z idénticos; el grip sale
+   * del CENTRO DE CAJA del mango puro, estable entre triangulaciones). */
   const ANCLAS_MANDO_DER = {
-    gatillo: [0.0189, -0.021, 0.036],
-    stick:   [-0.0076, 0.0192, 0.0342],
-    botones: [0.004, 0.0162, 0.0219],
-    grip:    [0.0157, -0.0079, -0.0102],
+    gatillo: [0.0044, -0.0161, 0.0334],
+    stick:   [-0.0169, 0.0156, 0.0365],
+    botones: [0.0098, 0.0150, 0.0343],
+    grip:    [-0.0021, -0.0185, -0.0072],
   };
   function _haloTex() {
     const cvh = document.createElement('canvas');
@@ -4991,7 +5183,14 @@ if (typeof window !== 'undefined') {
         { mano: 'right', bin: TUT_MANDO_DER_GLB, anclas: ANCLAS_MANDO_DER },
       ];
       for (let h = 0; h < 2; h++) {
-        const def = defs.find((d) => d.mano === G.handOf[h]) || defs[h];
+        // r121 · LATERALIDAD: el default del núcleo es ['right','right'] y
+        // el find por handOf montaba el modelo DERECHO en LAS DOS manos
+        // (la marca de un lado caía donde no hay pieza). Sólo se consulta
+        // handOf cuando de verdad declara dos lados distintos; si no, cae
+        // por índice (mano 0 = modelo izq, mano 1 = modelo der).
+        const sep = G.handOf && G.handOf[0] !== G.handOf[1];
+        const def = sep ? (G.handOf[h] === 'left' ? defs[0] : defs[1])
+                        : defs[h];
         const mont = new THREE.Group();
         mont.name = 'ppTutMando' + h;
         // el origen del grip queda dentro del mango: el centro del modelo
@@ -5065,7 +5264,33 @@ if (typeof window !== 'undefined') {
   }
   /* resalte por paso/subfase: ¿qué pieza menciona el guion ahora mismo? */
   function hlDePaso() {
+    // r121 · LA MARCA DESDE EL COMIENZO (petición del dueño: «la marca
+    // inicial sobre los grips... debe aparecer desde el comienzo»): en la
+    // BIENVENIDA (paso 0) los mandos ya se presentan con el GRIP marcado —
+    // se ven con su marca antes de que se pida la primera acción.
+    if (step === 0) return 'grip';
     if (step === 1 && subfase < 4) {
+      // r116 · EL RESALTE SIGUE A LA VISIBILIDAD, NO AL TEMPORIZADOR —
+      // el informe del dueño tras GL1: «se dice "pulsa el gatillo de la
+      // réplica que aparecerá resaltado"… y el resalte no aparece». Causa:
+      // r114 apagaba el halo sólo MIENTRAS pend1b (el guard de 7 s narra la
+      // voz AUNQUE el GLB no haya anclado todavía — y con el banco de voz de
+      // 58 MB decodificando en el mismo hilo al arrancar, 7 s se quedan
+      // cortos). Resultado: voz sin halo, y si el jugador pulsaba para
+      // probar, la subfase avanzaba y el resalte no llegaba NUNCA. La regla
+      // correcta es UNA: el gatillo se resalta exactamente cuando las
+      // réplicas están de verdad en las manos (fade ≥ 0.8) — la voz llega
+      // antes o después, pero el resalte NUNCA miente. Sin GLB no hay halo
+      // (nada que resaltar: el paso sigue jugable, igual que r114).
+      // r119b · SIN PUERTA ALGUNA (petición del dueño tras TUT1: «mejor que
+      // los mandos se presenten con el resalte ya aplicado al inicio de su
+      // carga»): el gatillo llega RESALTADO desde el arranque del paso — la
+      // opacidad del halo multiplica mandosVis, así que se enciende A LA VEZ
+      // que los mandos funden de entrada y crece con ellos (antes, con el
+      // banco de voz decodificando en el hilo, el fade se arrastraba y las
+      // puertas sucesivas 0.8/0.35 dejaban la primera acción a ciegas).
+      // El resalte NUNCA miente: nada se ve mientras no hay mandos, y sin
+      // GLB no hay halo (el paso sigue jugable, igual que r114).
       return ['gatillo', 'grip', 'stick', 'botones'][Math.min(subfase, 3)];
     }
     return null;
@@ -5075,7 +5300,10 @@ if (typeof window !== 'undefined') {
     if (parte === 'botones') {
       return T('tut_lab_btns_i') + '  ·  ' + T('tut_lab_btns_d');
     }
-    return T('tut_lab_' + parte) || '';
+    // r114 · el gatillo se etiqueta: la clave vive como tut_lab_trigger —
+    // antes se pedía tut_lab_gatillo (inexistente) y la píldora salía VACÍA
+    // justo en la primera acción que se le pide al jugador.
+    return T('tut_lab_' + (parte === 'gatillo' ? 'trigger' : parte)) || '';
   }
   /* r67 · tick de los mandos ANCLADOS: NADA de giro ni flotación (van
    * pegados a los mandos reales) — sólo fades, pulso de halos y etiqueta */
@@ -5118,7 +5346,9 @@ if (typeof window !== 'undefined') {
       }
     }
     // halos de la pieza pedida (en el mando REAL de cada mano)
-    hlParte = hlDePaso();
+    // r121 · anulador sólo-QA: la sonda fuerza la pieza (qaHl) para medir
+    // los halos contra el modelo real; el juego nunca la usa.
+    hlParte = hlParteQA !== null ? hlParteQA : hlDePaso();
     const pulso = (0.72 + 0.28 * Math.sin(mandoT * 5)) * mandosVis;
     for (const a of (anclados || [])) {
       if (!a.halos) continue;
@@ -5201,6 +5431,7 @@ if (typeof window !== 'undefined') {
   function limpiarRaqueta() {
     if (raqGrp) {
       try { if (raqGrp.parent) raqGrp.parent.remove(raqGrp); } catch (e) { /* */ }
+      _despachar(raqGrp);               // r115 · la GPU de la pala rival también
     }
     raqGrp = null; raqVis = null; raqDe = null; raqContacto = null;
     raqMeta = null; raqModo = 'oculta'; raqT = 0; feed5T = 0;
@@ -5840,6 +6071,7 @@ if (typeof window !== 'undefined') {
   function limpiarHolo() {
     if (!holo) return;
     try { if (holo.parent) holo.parent.remove(holo); } catch (e) { /* */ }
+    _despachar(holo);                   // r115 · pips/cartels fuera de la GPU
     holo = null; holoPips = null; holoGhost = null; holoTokens = null;
     holoCartel2 = null;
   }
@@ -5870,6 +6102,7 @@ if (typeof window !== 'undefined') {
   function limpiarAros() {
     if (!arosGrp) return;
     try { if (arosGrp.parent) arosGrp.parent.remove(arosGrp); } catch (e) { /* */ }
+    _despachar(arosGrp);                // r115 · toros/materiales fuera de la GPU
     arosGrp = null; aroIzq = null; aroDer = null;
   }
   function tickAros(dt) {
@@ -5954,7 +6187,10 @@ if (typeof window !== 'undefined') {
    * 8 final.                                                       */
   const VOCES_PASO = [
     ['tutv0a', 'tutv0b'],                    // 0 bienvenida
-    ['tutv1a', 'tutv1b'],                    // 1 mando+raqueta (c/d/e por acción)
+    ['tutv1a'],                              // 1 mando+raqueta (c/d/e por acción)
+                                             // r114: tutv1b (el gatillo) narra
+                                             // cuando los mandos ya están EN las
+                                             // manos — nunca antes (ver tick)
     ['tutv3a', 'tutv3b'],                    // 2 saque: demo del profesor (d en práctica)
     ['tutv4a'],                              // 3 intercambio (b al ganarlo)
     ['tutv5a', 'tutv5b'],                    // 4 marcador
@@ -5985,6 +6221,12 @@ if (typeof window !== 'undefined') {
         break;
       case 1:
         subfase = 0;
+        pend1b = true; pend1bT = 14;   // r116 · guarda 7→14 s: con el banco de
+                                       // voz (58 MB PCM) decodificando en el
+                                       // mismo hilo al arrancar la academia,
+                                       // 7 s narraba la voz ANTES de que el
+                                       // GLB anclara (el resalte, ahora que
+                                       // sigue a mandosVis, aún no existía)
         G.rules.state = 'point';
         G.resetToss();
         G.rules.message = '';
@@ -6122,13 +6364,21 @@ if (typeof window !== 'undefined') {
   function poseDestino() {
     if (step === 2 || step === 3 || step === 4 || step === 5) {
       // pala en mano 1 (derecha) → panel a la IZQUIERDA del jugador (x<0)
+      // r119 · (dueño: «más grande y que no estorbe sobre la mesa, como en
+      // el paso 3») la pose 'lado' estaba a y=1.24 al 0.72: BAJO, pequeño
+      // (letra fina ilegible) y aún cruzando la vista de la mesa al
+      // devolver. Sube a lo alto de marcador (y≈1.97: se lee mirando un
+      // pelín arriba, la mesa y el arco de la bola quedan libres), más
+      // lejos y un 32% más grande. El giro hacia el jugador se conserva.
       const sgn = (G && G.paddleHand === 1) ? -1 : 1;
       return {
-        x: sgn * 0.66, y: 1.24, z: -0.60,
-        rx: 0.02, ry: -sgn * 0.62, s: 0.72, nombre: 'lado',
+        x: sgn * 0.72, y: 1.97, z: -0.95,
+        rx: 0.16, ry: -sgn * 0.62, s: 0.95, nombre: 'lado',
       };
     }
-    return { x: 0, y: 1.52, z: -0.86, rx: 0.05, ry: 0, s: 1, nombre: 'frente' };
+    // r119 · pasos de TEXTO: un poco más grande (dueño: «la letra pequeña
+    // con comodidad») y algo más lejos/alta para no dominar la vista.
+    return { x: 0, y: 1.56, z: -0.94, rx: 0.07, ry: 0, s: 1.12, nombre: 'frente' };
   }
   function tickPose(dt) {
     if (!grp) return;
@@ -6178,6 +6428,22 @@ if (typeof window !== 'undefined') {
         // → stick → botones) y después el VAIVÉN con la ÚNICA raqueta (la
         // pala real en tu mano). El gatillo llega por onTrigger; grip/stick
         // /botones se sondean aquí.
+        // r114 · EL GATILLO SE PIDE CON LOS MANDOS DELANTE: tutv1b + halo en
+        // AMBOS gatillos + etiqueta «GATILLO» sólo cuando los dos GLB ya están
+        // cargados y fundidos en las manos (mandosVis > 0.8). Antes la voz
+        // pedía el gatillo al ENTRAR y el modelo podía seguir cargando: el
+        // jugador oía «aprieta el gatillo» sin nada a la vista que lo dijera.
+        // Guarda de 7 s: si el GLB no llega (o el mando no lo soporta) la voz
+        // narra igual y el paso sigue jugable sin modelo.
+        if (pend1b) {
+          const listos = (anclados || []).length === 2 &&
+            (anclados || []).every((a) => a.glb && a.halos) && mandosVis > 0.8;
+          pend1bT -= dt;
+          if (listos || pend1bT <= 0) {
+            pend1b = false;
+            narra(['tutv1b']);
+          }
+        }
         if (subfase === 1 || subfase === 3) {
           for (let h = 0; h < 2; h++) {
             const gp = G.sources && G.sources[h] && G.sources[h].gamepad;
@@ -6287,11 +6553,54 @@ if (typeof window !== 'undefined') {
       case 3: {
         // EL INTERCAMBIO REAL (r66→r67): sacas, el RIVAL devuelve y el
         // intercambio corre hasta que él falla; entonces rota el sacador.
+        // r120 · VIGILANTE DE FASE (informe del dueño tras TUT2: «se bloquea
+        // en el intercambio, el rival no devuelve y se queda parado, la bola
+        // se vuelve a congelar»): repro 2D con qaPaso — el saque asistido
+        // sólo da velocidad VERTICAL y si el golpe no cruza la bola rebota
+        // en el suelo junto al jugador MIENTRAS rfFase vive clavado en
+        // 'vuelo' (la bola muerta de r116 exige |vy|<0.6 a ras de suelo y
+        // los rebotes tardan ~30 s en caer ahí), y con un GOLPE PERFECTO el
+        // rival tampoco se movió: las puertas exigían z < centro−0.1, así
+        // que los botes de la MITAD CERCANA del rival (hasta 10 cm pasada
+        // la red) nunca contaban. Arreglo triple: puertas a centro+0.10
+        // (cualquier bote del lado rival cuenta), reloj por fase y vuelta
+        // honesta al saque si nada ocurre en 8 s (adiós al limbo para
+        // siempre: «otra vez» y bola en mano, como en los demás reintentos).
         const b = G.ball;
+        rfT += dt;
+        if (rfFase !== 'saque' && rfT > 8) {
+          rfT = 0;
+          if (!rfVueltaVista) {
+            rfFase = 'saque';
+            rfVueltas = 0; farBounced = false; rfVueltaVista = false;
+            G.rules.state = 'serve';
+            G.resetToss();
+            G.tutBolaViva = false;
+            flashAgain = 2.4;
+            paintStep();
+            narra(['tutotra']);
+            break;
+          }
+        }
         if (rfFase !== 'saque' && G.rules.state !== 'rally') G.rules.state = 'rally';
         switch (rfFase) {
           case 'saque':
+            rfT = 0;
             G.tutBolaViva = false;
+            // r120 · EL SAQUE LLEGA POR CUALQUIER MODALIDAD (informe del
+            // dueño: «se bloquea en el intercambio... la bola se vuelve a
+            // congelar»): el gatillo ponía rfFase='vuelo' en onTrigger, pero
+            // un saque por GRIP o por GESTO NATURAL lanzaba la bola SIN
+            // cambiar de fase — el tick seguía en 'saque' y congelaba
+            // (tutBolaViva=false) una bola que ya volaba: bola clavada en
+            // el aire, rival parado, paso bloqueado. La fase avanza sola
+            // en cuanto la bola está servida (tossed), venga como venga.
+            if (G.tossed) {
+              rfFase = 'vuelo';
+              farBounced = false; rfVueltaVista = false;
+              rfT = 0;
+              G.tutBolaViva = true;
+            }
             break;
           case 'vuelo': {
             // la bola va hacia el rival: espera el bote lejano para devolver
@@ -6319,14 +6628,18 @@ if (typeof window !== 'undefined') {
               narra(['tutotra']);
               break;
             }
-            if (!rfVueltaVista && b.pos.z < (DIMS.tableCenterZ - 0.1)) {
+            // r120 · puerta del lado rival: centro+0.10 (antes centro−0.1:
+            // los botes del tercio cercano del rival NO abrían la ventana y
+            // el profesor se quedaba en 'reposo' para siempre)
+            if (!rfVueltaVista && b.pos.z < (DIMS.tableCenterZ + 0.10)) {
               if (!farBounced && b.vel.y > 0.3 && b.pos.y < DIMS.tableTopY + 0.5) {
                 farBounced = true;
                 raquetaPreparar();        // r68 · el rival ARMA la devolución
               }
-              if (farBounced && b.vel.y < 1.1 && _cero) {
-                rfVueltaVista = true;
-                rfVueltas++;
+            if (farBounced && b.vel.y < 1.1 && _cero) {
+              rfVueltaVista = true;
+              rfVueltas++;
+              rfT = 0;              // r120 · ventana fresca para la devolución
                 if (rfVueltas >= 3) {
                   // el rival FALLA: la devolución se queda corta y muere en
                   // la red — punto limpio y visible (r69 · sale al paso de
@@ -6372,8 +6685,12 @@ if (typeof window !== 'undefined') {
               narra(['tutotra']);
               break;
             }
-            if (b.pos.z < (DIMS.tableCenterZ - 0.06) && b.vel.z < -0.9) {
+            // r120 · misma anchura de puerta que 'vuelo' (centro+0.10):
+            // el golpe del jugador cruza y re-arma la devolución del rival
+            // aunque el cruce sea pegado a la red
+            if (b.pos.z < (DIMS.tableCenterZ + 0.10) && b.vel.z < -0.9) {
               farBounced = false; rfVueltaVista = false;
+              rfT = 0;
               rfFase = 'vuelo';
               try { G.haptic(G.paddleHand, 0.4, 80); } catch (e) { /* */ }
             }
@@ -6528,6 +6845,7 @@ if (typeof window !== 'undefined') {
    * ellos (r66, petición del dueño) y la voz lo celebra. */
   function accionMandoOk() {
     subfase++;
+    pend1b = false;                  // r114 · si ya acertó el gatillo, tutv1b no narra
     chime(true);
     paintStep();
     try { G.haptic(G.paddleHand, 0.4, 70); } catch (e) { /* */ }
@@ -6817,7 +7135,19 @@ if (typeof window !== 'undefined') {
   /* ---------------- arranque de la academia -------------------------- */
   function start(gme) {
     const gm = gme || g();
-    if (!gm || active) return;
+    if (!gm) return;
+    // AUDIT3 · AUTOCURA (el dueño: «el botón de tutorial no funciona» —
+    // sin MENSAJE ni reacción: el guardia silencioso de `active` pegado).
+    // Si una sesión media-muerta dejó active=true pero la academia ya no
+    // está en escena (sin tutV1 vivo / sin panel visible), el resto se
+    // desmonta y el arranque PROSIGUE limpio. Los guardias que callan
+    // ahora AVISAN en el mensaje del árbitro.
+    if (active) {
+      const viva = !!(G && G.tutV1 && grp && grp.visible);
+      if (viva) return;              // de verdad en marcha: no duplicar
+      try { stop({}); } catch (eAu) { active = false; }   // restos fuera
+      active = false;
+    }
     if (gm.net && gm.net.online) {
       gm.rules.message = T('tut_bad_online');
       try { gm.closeMenu(); } catch (e) { /* */ }
@@ -6828,6 +7158,12 @@ if (typeof window !== 'undefined') {
       return;
     }
     G = gm;
+    // r124 · VELO DE ACADEMIA · PINTA PRIMERO, MONTA DESPUÉS: el DOM no
+    // pinta mientras esta tarea sujeta el hilo — el cuerpo entero corre en
+    // el frame siguiente (__trasVelo, cierre al final de la función), con
+    // el velo YA en pantalla: el dueño ve el icono, jamás el montaje.
+    try { CARGA.muestra('Preparando la academia…'); } catch (eVeloA) { /* */ }
+    const __trasVelo = () => {
     try { if (G._instr) G.hideInstrucciones(true); } catch (e) { /* */ }
     if (G.trainV3 || G.trainV3Hub) G.closeTrainingV3();   // estanqueidad
     if (G.champs) { try { G.champs.leaveAll(); } catch (e) { /* */ } }
@@ -6900,6 +7236,39 @@ if (typeof window !== 'undefined') {
     if (grp) grp.visible = true;
     chime(false);
     try { G.haptic(G.paddleHand, 0.5, 110); } catch (e) { /* */ }
+    };
+    // r124 · cuerpo ejecutado tras el velo YA PINTADO y el revelo espera
+    // frames estables (con tope de seguridad: el velo jamás atrapa al dueño).
+    // AUDIT4 · CAUSA RAÍZ del «tutorial no funciona en el visor»: el doble
+    // window.requestAnimationFrame NO DISPARA mientras la sesión WebXR está
+    // presentando — el bucle vivo en XR es el de la sesión (lo certifica el
+    // watchdog REC5) y el cuerpo jamás llegaba: la academia no se montaba,
+    // active seguía false (la autocura AUDIT3 no tenía nada que curar) y el
+    // velo colgaba los 15 s del failsafe revelando un salón vacío. En el
+    // navegador 2D funcionaba — por eso las pruebas headless pasaban.
+    // setTimeout SOBREVIVE en XR → camino XR con doble salto (~2 frames);
+    // en 2D se conserva el doble rAF de r124 (pinta → frame → monta).
+    const __monta = () => {
+      try {
+        __trasVelo();
+      } finally {
+        try { CARGA.cierraAuto(550); } catch (eVeloCF) { /* */ }
+      }
+    };
+    let __xrTut = false;
+    try {
+      __xrTut = !!(G && G.renderer && G.renderer.xr &&
+        G.renderer.xr.isPresenting);
+    } catch (eXrT) { __xrTut = false; }
+    try {
+      if (__xrTut) {
+        window.setTimeout(() => window.setTimeout(__monta, 16), 16);
+      } else {
+        requestAnimationFrame(() => requestAnimationFrame(__monta));
+      }
+    } catch (eRAc) {
+      try { window.setTimeout(__monta, 33); } catch (eRAc2) { __monta(); }
+    }
   }
 
   /* ---------------- cierre (jugar ya · saltar · fin) ----------------- */
@@ -6950,6 +7319,9 @@ if (typeof window !== 'undefined') {
     } catch (eTE) { /* la telemetría nunca rompe */ }
     if (opts.done) {
       try { localStorage.setItem('pp_tut_done', '1'); } catch (e) { /* */ }
+      // r241 · ECON1 · el tutorial COMPLETADO paga una vez (la cuota la da
+      // el propio flag pp_tut_done: una vez por perfil — multi-perfil r241).
+      try { if (gm.stats) gm.stats.premio('tut'); } catch (eEcoTU) { /* */ }
       try { gm.audio.announce(T('tut_done_msg'), true); } catch (e) { /* */ }
       try { gm.confettiBurst = Math.max(gm.confettiBurst || 0, 6); } catch (e) { /* */ }
     }
@@ -7000,6 +7372,25 @@ if (typeof window !== 'undefined') {
     version: 'r70-academia-perfecta-todo-al-rig',
     STEPS,
     start, stop, tick, onTrigger, drawAsk, menuAction,
+    // r124 · PRECARGA DE LA ACADEMIA desde el boot: la pizarra (webp) se
+    // decodifica con la pantalla de arranque delante, no al entrar
+    precarga() {
+      try { asegurarPizarra(); } catch (ePrePiz) { /* */ }
+    },
+    // r120 · SALTADOR DE PASO (sólo QA/forense 2D): entra directo a un paso
+    // del guion sin jugar los anteriores. No altera nada en XR (nadie lo
+    // llama fuera de las sondas); permite reproducir pasos concretos —
+    // p.ej. el intercambio — sin recorrer toda la academia cada vez.
+    qaPaso(n) {
+      if (!G || !active) return false;
+      step = Math.max(0, Math.min(STEPS - 1, n | 0));
+      subfase = 0;
+      enterStep();
+      paintStep();
+      return true;
+    },
+    // r121 · SÓLO SONDA: fuerza la pieza resaltada (null = vuelve al guion)
+    qaHl(parte) { hlParteQA = parte || null; return hlParteQA; },
     // introspección para QA (solo lectura, sin tocar estado)
     // r67 · mandos anclados a grips, escala 75%, aura de la pala real
     estado() {
@@ -7023,6 +7414,12 @@ if (typeof window !== 'undefined') {
         pose,
         demoT,
         voz: narrKeys ? narrKeys[0] : null,
+        // r119b · introspección de la VOZ (forense del casco: ¿se aceptó el
+        // plan? ¿cuántas lonchas viven? ¿cuánto dura la mezcla compuesta?)
+        vozDur: (G && G.audio && G.audio._voiceDur)
+          ? Math.round(G.audio._voiceDur * 10) / 10 : 0,
+        vozLonchas: (G && G.audio && G.audio._vozSlices)
+          ? G.audio._vozSlices.length : 0,
         holo: !!holo,
         // r67 · anclaje REAL: hijo de los grips XR, no del rig
         anclados: dosAnclados,
@@ -7049,6 +7446,8 @@ if (typeof window !== 'undefined') {
         demoTxt: demoTxt ? demoTxt.txt : null,
         rfFase,
         rfHecho,
+        rfT: Math.round(rfT * 10) / 10,
+        farBounced,
         demoPtos,
         demoDeuce,
         bolaViva: !!(G && G.tutBolaViva),

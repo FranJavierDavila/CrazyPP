@@ -21,11 +21,243 @@ export class PingPongGame {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    // r257 · FLUID4 · MAPA DE SOMBRAS A DEMANDA: el depth pass 1024² se
+    // volcaba CADA FRAME aunque ningún caster se moviera (la mesa y el
+    // arte del salón son estáticos; en sacques, puntos muertos y menús la
+    // bola y las palas apenas vibraban). autoUpdate=false CONGELA el mapa
+    // y _sombrasOnDemand() lo re-vuelca sólo cuando un caster cambia — la
+    // imagen es IDÉNTICA y el pass desaparece exactamente cuando no aporta.
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
+    // r115 · ESCUDO DE CONTEXTO GL — el informe del dueño («la imagen se ha
+    // congelado y aparece parpadeando bloqueada, a ráfagas intermitentes»,
+    // en partida tras terminar la academia) es el retrato EXACTO de una
+    // pérdida de contexto WebGL en ciclo: Quest pierde y restaura el contexto
+    // bajo presión GPU (sesión larga de academia VOZ2 + partido; ya hubo
+    // saturación medida en r14), three.js r170 hace preventDefault y re-subir
+    // el estado… pero NADIE lo anotaba: ni telemetría ni pista visible —
+    // cada pérdida era invisible para el diagnóstico. Ahora cada lost/restored
+    // queda contado, avisado y enviado a D1 (gl_lost/gl_restored): la próxima
+    // ráfaga del dueño trae su causa en el telemetría.
+    this.glLosts = 0;
+    canvas.addEventListener('webglcontextlost', (eGL) => {
+      this.glLosts++;
+      const tGLp = performance.now();
+      // r125 · REC3-A · ARMAR LA RESTAURACIÓN: la especifica WebGL exige
+      // preventDefault en el lost para que el contexto PUEDA volver — sin
+      // él, restauración jamás. three.js ya lo llama en su listener; aquí
+      // es idempotente y no depende del orden de registro.
+      try { eGL.preventDefault(); } catch (eGLpd) { /* */ }
+      // r118 · REC1 · VENTANA CIEGA: mientras el contexto está perdido el
+      // render es un no-op y la lógica seguiría corriendo a ciegas (física,
+      // árbitro, academia, red desincronizando el mundo). Se marca la ceguera
+      // (el animate la pausa) y se suspende el audio para que nada ruga.
+      this._glCiega = true;
+      this._glPerdidas = this._glPerdidas || [];
+      this._glPerdidas.push(tGLp);
+      try { if (this.audio && this.audio.ctx &&
+              this.audio.ctx.state === 'running') this.audio.ctx.suspend(); }
+      catch (eGLs) { /* */ }
+      try { console.warn('[GL] contexto perdido #' + this.glLosts +
+        ' — pausa ciega; three.js re-subirá el estado al restaurar'); } catch (eGLc) { /* */ }
+      try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_lost', { n: this.glLosts }); }
+      catch (eGLt) { /* la telemetría nunca rompe */ }
+      // r125 · REC3 · RECUPERACIÓN REAL EN EL CASCO (la causa raíz del
+      // «imagen estática anclada a la cabeza» del dueño, en plena partida):
+      // la recarga sola NO BASTA — Quest Browser ignora/cuelga la navegación
+      // con la sesión XR viva y el compositador sigue proyectando el último
+      // frame para siempre. Orden correcto: (1) VELO ESCUDO (el jugador ve
+      // «Recuperando…», no un cadáver de frame), (2) CERRAR la sesión XR YA
+      // (el visor suelta la página — el frame congelado desaparece del casco),
+      // (3) pedir la restauración a 1,5 s, (4) la recarga de REC2 a 6 s como
+      // última red — y ahora SÍ puede navegar (sesión cerrada).
+      try { CARGA.muestra('Recuperando…'); } catch (eRecV) { /* */ }
+      try {
+        const sesGL = (this.renderer.xr && this.renderer.xr.getSession)
+          ? this.renderer.xr.getSession() : null;
+        if (sesGL && typeof sesGL.end === 'function') sesGL.end();
+      } catch (eRecS) { /* la sesión ya murió sola */ }
+      try {
+        clearTimeout(this._glForceT);
+        this._glForceT = setTimeout(() => {
+          if (!this._glCiega) return;
+          try { this.renderer.forceContextRestore(); }
+          catch (eFR) { /* sin fuerza disponible */ }
+        }, 1500);
+      } catch (eRecF) { /* */ }
+      // r126 · REC4 · CARTEL DOM DE RECUPERACIÓN: el velo del mundo vive en
+      // WebGL — con el contexto muerto NO PUEDE pintarse en el casco. Este
+      // cartel es DOM puro: si el casco sale a 2D (session.end/recarga) el
+      // dueño ve «RECUPERANDO…» en vez de una página muerta.
+      try {
+        let recDom = document.getElementById('ppRecDom');
+        if (!recDom) {
+          recDom = document.createElement('div');
+          recDom.id = 'ppRecDom';
+          recDom.textContent = 'RECUPERANDO… RECARGANDO EL JUEGO';
+          recDom.setAttribute('style', 'position:fixed;left:0;right:0;top:0;'
+            + 'z-index:2147483647;background:#c62828;color:#fff;'
+            + 'font:bold 18px sans-serif;text-align:center;padding:16px 8px;');
+          (document.body || document.documentElement).appendChild(recDom);
+        }
+      } catch (eRecD) { /* */ }
+      // r121/r126 · REC2+REC4 · RECUPERACIÓN AUTOMÁTICA CON REINTENTOS (la
+      // saga del casco congelado): UNA recarga a los 6 s no bastaba — Quest
+      // Browser puede tragar la primera navegación con la sesión aún viva.
+      // Ahora: intento cada 2,5 s hasta 6 veces; CADA intento re-pide el
+      // fin de sesión (el visor suelta la página) y recarga. El primero que
+      // prospere saca al dueño del frame muerto.
+      try {
+        if (this.renderer.xr && this.renderer.xr.isPresenting) {
+          clearTimeout(this._glReloadT);
+          clearInterval(this._glReloadIv);
+          this._glReloadN = 0;
+          this._glReloadIv = setInterval(() => {
+            if (!this._glCiega) {                    // restauró a tiempo: nada
+              clearInterval(this._glReloadIv);
+              this._glReloadIv = null;
+              return;
+            }
+            this._glReloadN++;
+            if (this._glReloadN > 6) {               // agotado: desiste limpio
+              clearInterval(this._glReloadIv);
+              this._glReloadIv = null;
+              return;
+            }
+            try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_autorecarga',
+              { n: this.glLosts, i: this._glReloadN }); } catch (eARt) { /* */ }
+            try {
+              const sesR = (this.renderer.xr && this.renderer.xr.getSession)
+                ? this.renderer.xr.getSession() : null;
+              if (sesR && typeof sesR.end === 'function') sesR.end();
+            } catch (eARs) { /* */ }
+            try { console.warn('[GL] sin restaurar — recarga automática #' +
+              this._glReloadN); } catch (eARc) { /* */ }
+            try { location.reload(); } catch (eARr) { /* */ }
+          }, 2500);
+        }
+      } catch (eAR) { /* nunca rompe la pérdida */ }
+      // r118 · REC1 · RÁFAGA (el retrato del dueño: «congelado a ráfagas»):
+      // 3+ pérdidas en 60 s = ciclo de presión GPU. Alivio GPU inmediato
+      // (foveación del governor a 0.9 — menos píxeles periféricos, la palanca
+      // más barata) + mensaje HONESTO de recarga en el mundo (visible en las
+      // ventanas restauradas). En XR la pérdida EXPULSA la sesión y el canvas
+      // conserva el último frame — exactamente «la imagen bloqueada».
+      const en60 = this._glPerdidas.filter((tGLf) => tGLp - tGLf < 60000).length;
+      if (en60 >= 3) {
+        try { if (this.perf) this.perf.fovea = 0.9; } catch (eGLf1) { /* */ }
+        try { this.renderer.xr.setFoveation(0.9); } catch (eGLf2) { /* */ }
+        try { this.rules.message = T('gl_recarga'); } catch (eGLm) { /* */ }
+        try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_rafaga', { n: en60 }); }
+        catch (eGLr) { /* */ }
+      }
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      const msGL = (this._glPerdidas && this._glPerdidas.length)
+        ? Math.round(performance.now() - this._glPerdidas[this._glPerdidas.length - 1]) : 0;
+      this._glCiega = false;
+      try { clearTimeout(this._glReloadT); } catch (eARx) { /* */ }   // r121 · REC2
+      try { clearInterval(this._glReloadIv); this._glReloadIv = null; }
+      catch (eARz) { /* */ }                                          // r126 · REC4
+      try { clearTimeout(this._glForceT); } catch (eARy) { /* */ }    // r125 · REC3
+      try {
+        const rd = document.getElementById('ppRecDom');
+        if (rd) rd.remove();
+      } catch (eARd) { /* */ }                                        // r126 · cartel DOM fuera
+      try { CARGA.cierra(); } catch (eARv) { /* */ }                  // r125 · velo escudo fuera
+      try { if (this.audio && this.audio.ctx) this.audio.ctx.resume(); }
+      catch (eGLs2) { /* */ }
+      try { console.warn('[GL] contexto restaurado en ' + msGL +
+        ' ms — estado re-subido'); } catch (eGLc2) { /* */ }
+      try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_restored',
+        { n: this.glLosts, ms: msGL }); } catch (eGLt2) { /* */ }
+    });
+    // r118 · REC1 · EL FIN DE SESIÓN TRAS PÉRDIDA: si el contexto expulsa la
+    // sesión XR (el mecanismo probable del «imagen bloqueada»: el casco sale
+    // y el canvas conserva el último frame pintado), queda ANOTADO — el
+    // telemetría lo confirmará con los datos del dueño.
+    this.renderer.xr.addEventListener('sessionend', () => {
+      const tUE = performance.now();
+      const tras = !!(this._glPerdidas && this._glPerdidas.some(
+        (tGLx) => tUE - tGLx < 5000));
+      try { if (window.__PP_TELE) window.__PP_TELE.ev('xr_end_tras_gl_lost',
+        { n: this.glLosts, si: tras }); } catch (eGLt3) { /* */ }
+      // r125 · REC3-B · SI LA SESIÓN MURIÓ CON EL CONTEXTO PERDIDO: el visor
+      // ya soltó la página — la recarga CORTA (1,2 s) es posible AHORA y
+      // devuelve el juego al dueño sin tocar el botón. Es el final honesto
+      // del camino REC3: velo escudo en 2D → sesión cerrada → reiga limpia.
+      if (this._glCiega) {
+        try {
+          clearTimeout(this._glReloadT);
+          this._glReloadT = setTimeout(() => {
+            if (!this._glCiega) return;             // restauró mientras: nada
+            try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_autorecarga',
+              { n: this.glLosts, via: 'sessionend' }); } catch (eARt2) { /* */ }
+            try { location.reload(); } catch (eARr2) { /* */ }
+          }, 1200);
+        } catch (eRecR) { /* */ }
+      }
+    });
+    // r126 · REC5 · WATCHDOG DEL BUCLE (la pérdida JAMÁS avisa a veces):
+    // hay muertes donde ni webglcontextlost ni sessionend llegan (el bucle
+    // rAF queda muerto con la sesión XR viva proyectando el último frame —
+    // el «imagen estática anclada a la cabeza» del vídeo del dueño). Este
+    // guardián vive en setInterval (los TIMERS sobreviven a un rAF muerto):
+    // si en sesión y sin ceguera declarada el juego lleva >3 s sin pintar
+    // un frame, declara la ceguera y arma la MISMA cadena de recuperación
+    // (velo + fin de sesión + reintentos de recarga). El latido lo escribe
+    // el animate tras el render (this._lastPaintedAt).
+    try {
+      clearInterval(this._recWatchT);
+      this._recWatchT = setInterval(() => {
+        try {
+          if (this.disposed || !this.renderer || !this.renderer.xr) return;
+          if (!this.renderer.xr.isPresenting || this._glCiega) return;
+          const tW = performance.now();
+          if (!(this._lastPaintedAt > 0) || tW - this._lastPaintedAt < 3000) return;
+          // bucle muerto: cadena de recuperación completa
+          this._glCiega = true;
+          this.glLosts++;
+          this._glPerdidas = this._glPerdidas || [];
+          this._glPerdidas.push(tW);
+          try { CARGA.muestra('Recuperando…'); } catch (eWV) { /* */ }
+          try {
+            let recDom2 = document.getElementById('ppRecDom');
+            if (!recDom2) {
+              recDom2 = document.createElement('div');
+              recDom2.id = 'ppRecDom';
+              recDom2.textContent = 'RECUPERANDO… RECARGANDO EL JUEGO';
+              recDom2.setAttribute('style', 'position:fixed;left:0;right:0;top:0;'
+                + 'z-index:2147483647;background:#c62828;color:#fff;'
+                + 'font:bold 18px sans-serif;text-align:center;padding:16px 8px;');
+              (document.body || document.documentElement).appendChild(recDom2);
+            }
+          } catch (eWD) { /* */ }
+          try {
+            const sesW = (this.renderer.xr.getSession)
+              ? this.renderer.xr.getSession() : null;
+            if (sesW && typeof sesW.end === 'function') sesW.end();
+          } catch (eWS) { /* */ }
+          clearTimeout(this._glReloadT);
+          clearInterval(this._glReloadIv);
+          this._glReloadN = 0;
+          this._glReloadIv = setInterval(() => {
+            if (!this._glCiega) { clearInterval(this._glReloadIv); return; }
+            this._glReloadN = (this._glReloadN || 0) + 1;
+            if (this._glReloadN > 6) { clearInterval(this._glReloadIv); return; }
+            try { if (window.__PP_TELE) window.__PP_TELE.ev('gl_autorecarga',
+              { n: this.glLosts, i: this._glReloadN, via: 'watchdog' }); }
+            catch (eWT) { /* */ }
+            try { location.reload(); } catch (eWR) { /* */ }
+          }, 2500);
+        } catch (eRec5) { /* el guardián jamás rompe */ }
+      }, 1000);
+    } catch (eRecW) { /* */ }
     // v3.6.6 (ronda 10 · AUDITORÍA DE FPS): la telemetría vr_end midió 38
     // fps de media en sesión larga — GPU saturada por nitidez máxima
     // (1.7× = ~2.9× píxeles/ojo + foveation 0 + sombras PCFSoft 2048²).
@@ -60,6 +292,8 @@ export class PingPongGame {
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.05, 60);
     this.camera.position.set(2.2, 1.5, 1.4);
     this.rig.add(this.camera);
+    // r124 · el velo de carga se ancla a ESTA escena/cámara (capa 2D + plano VR)
+    try { CARGA._monta(this.renderer, this.scene, this.camera); } catch (eVeloM) { /* */ }
 
     this.audio = new GameAudio();
     this.rules = new Rules();
@@ -80,7 +314,14 @@ export class PingPongGame {
         // se re-ancla en CADA startMatch: un solo punto cubre menú, revancha
         // por gatillo, reinicio automático del 'over' y arranque de sesión.
         try {
-          this.rules.oppName = this.carreraMatch
+          // AUDIT6 · NOMBRES · con un CAMPEONATO activo el nombre del
+          // marcador es el SUYO (el oppLabel del manifest → «CLOWN»): el
+          // estado de la escalera NO se re-ancla — una escalera abandonada
+          // sin _carreraResultado filtraba su rival (CARLA CUCHILLA) al
+          // marcador del campeonato. Cubre además los startMatch internos
+          // de los módulos (locura ronda 2589) que no pasan por launch().
+          this.rules.oppName = (this.champs && this.champs.active) ? null
+            : this.carreraMatch
             ? ((__ppLang === 'en')
               ? (((CARRERA_DIVISIONES[this.carreraMatch.div] || {}).rivales || [])
                 .find((r) => r.id === this.carreraMatch.rId) || {}).en || this.carreraMatch.nombre
@@ -142,6 +383,18 @@ export class PingPongGame {
     this.sources = [null, null];
     this.handOf = ['right', 'right'];   // lateralidad de cada mando
 
+    // r251 · SAQUE NATURAL (3.er modo del saque, coexiste con gatillo y
+    // grip+soltar — ver _srvNatTick): rastreo del gesto ascendente con la
+    // bola en mano y el grip SIN pulsar. El pico del impulso (velocidad del
+    // mando en el punto más alto del empuje) es la velocidad de salida de
+    // la bola: gesto suave → sube poco · gesto amplio → sube más.
+    this._srvNatPico = new THREE.Vector3();  // vel del mando en el pico (copiada)
+    this._srvNatPicoVy = 0;                  // vy del pico registrado
+    this._srvNatY0 = 0;                      // altura de la mano al arrancar el gesto
+    this._srvNatT = 0;                       // performance.now() del último pico
+    this._srvNatActivo = false;              // gesto ascendente en curso
+    this._srvNatCoolT = performance.now();   // gracia tras la bola volver a la mano
+
     // Ajuste del agarre (offsets sobre la montura natural) y modo entrenamiento
     this.gripOffset = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 };
     this.gripOffsetQ = new THREE.Quaternion();
@@ -166,6 +419,28 @@ export class PingPongGame {
     this.menuHover = [-1, -1];   // hover INDEPENDIENTE por mando (v2.16)
     this._palaSalirAsk = false;  // r85 · autorización de salida del ajuste
     this._tiendaCompra = null;   // r85 · TIENDA CRAZY: compra pendiente {tipo, id}
+    // fase 275 · FX DE COMPRA (encargo del dueño): al pulsar Comprar salen
+    // 5 monedas del icono del saldo, describen una curva hasta el botón
+    // (doble de tamaño a mitad de vuelo, se apagan al llegar) durante ~2 s,
+    // con sonidito de moneda por salida y el contador descontando a saltos
+    // (un poco mayor, latiendo blanco→amarillo). Al terminar corre la
+    // compra REAL del cauce r85. _compraOv = overlay pequeño (patrón
+    // medallón P1b) colgado de la panela C — el vuelo se repinta a ~30 Hz
+    // sin tocar el lienzo grande (0,9 MB/frame, no los 9,61 de la rodaja).
+    this._compraFx = null;         // {tc,coste,t0,mon0,monAct,pasos,hechos,salidas,flash}
+    this._compraOv = null;         // malla overlay del vuelo (hija de la C)
+    this._compraOvCv = null;       // canvas pequeño del vuelo
+    this._compraOvTex = null;      // CanvasTexture del vuelo
+    this._compraZona = null;       // zona px lienzo que cubre el overlay
+    this._compraIcono = null;      // centro px del icono del saldo (lo fija el pintor)
+    this._compraBoton = null;      // centro px del botón Comprar (ídem)
+    this._compraFxRaf = 0;         // rAF del vuelo (se desarma al cerrar)
+    this._compraFxTmo = 0;         // relevo por timer (pestaña oculta)
+    this._monedaImg = null;        // sprite del dueño (assets/ui/moneda.png)
+    try {
+      this._monedaImg = new Image();
+      this._monedaImg.src = 'assets/ui/moneda.png';
+    } catch (eMonImg) { /* sin sprite: moneda pintada */ }
     // r98 · GESTOS CONTINUOS del menú: arrastre de deslizadores (gatillo
     // apretado moviendo el mando a izq/der) y AGARRE de la mesa (rayo de
     // selección + subir/bajar con la altura del mando 1:1).
@@ -174,6 +449,8 @@ export class PingPongGame {
     this._menuGripPos = [null, null]; // altura del mando por mano (r98, agarre)
     this._menuHoverDrawAt = 0;      // r105 · última hora de repintado por hover
     this._menuDrawPend = false;     // r105 · hover pendiente de repintar (throttle)
+    this._menuZonaPend = null;      // fase 273 · P4 · zona sucia pendiente (px lienzo)
+    this._menuZonaAutorizada = false; // fase 273 · P4 · la rama pintada acepta zonas
     this._mesaHover = [null, null]; // punto de la mesa bajo el rayo por mano
     this._mesaGrab = null;          // { hand, y0, cy0 } durante el agarre
     this._mesaCmLast = null;        // último cm sonado (tick por cm, sin ametrallar)
@@ -190,6 +467,18 @@ export class PingPongGame {
     this._lastSelect = [0, 0];
     // ESTELA de la bola (v2.18): conmutable desde el menú y persistente
     try { this.showTrail = localStorage.getItem('ppxr_trail_v1') !== '0'; } catch { this.showTrail = true; }
+    // v3.11.2-AVT4 · fase 226 · AVATAR 3D ON/OFF (dueño: «un conmutador
+    // para activarlo / desactivarlo de tal forma que si lo desactivamos
+    // sólo veamos la raqueta y no todo el resto del cuerpo», en Ajustes ›
+    // Visuales). Por defecto ACTIVO (el sistema sigue en pruebas): apagar
+    // oculta cuerpo GLB y procedural y deja la pala-rival intacta.
+    try { this.showAvatar3d = localStorage.getItem('ppxr_avatar3d_v1') !== '0'; } catch { this.showAvatar3d = true; }
+    // SHOP5 · fase 249 · TIENDA EN EL SALÓN SÍ/NO (dueño: «La visibilidad
+    // de la tienda se puede controlar desde Ajustes Visuales, con un
+    // conmutador on/off»). Por defecto ACTIVA: apagada, la página principal
+    // queda SIN mini-cartela NI promos (0 mallas — _uiShopCartela no se
+    // llama y _shopTick oculta las suyas).
+    try { this.shopSalonOn = localStorage.getItem('ppxr_shopsalon_v1') !== '0'; } catch { this.shopSalonOn = true; }
     // AVT1 · TELEMETRÍA PRO TRAINING (pp_train_telem): «auto» = sólo en
     // entrenamiento (spec del dueño: entrenamiento ON, partida oculta);
     // «on»/«off» fuerzan. Los datos (km/h · RPM/eje · margen red) se
@@ -226,6 +515,12 @@ export class PingPongGame {
     // v2.50 · FASE 1 · CONFORO: háptica desactivable + consejos de 1ª vez
     try { this.hapticsOn = localStorage.getItem('pp_hapt') !== '0'; } catch { this.hapticsOn = true; }
     try { this.showTips = localStorage.getItem('pp_tips_v1') !== '0'; } catch { this.showTips = true; }
+    // r120 · SAQUE POR MOVIMIENTO (petición del dueño): conmutador en
+    // AJUSTES › JUEGO para el gesto natural r251 en PARTIDOS NORMALES —
+    // «por si a algún jugador le resulta molesto», POR DEFECTO OFF. En la
+    // academia (paso del saque: se practican LAS TRES modalidades) y en
+    // los entrenamientos el gesto vive SIEMPRE, sin conmutador.
+    try { this.srvNat = localStorage.getItem('pp_srvnat_v1') === '1'; } catch { this.srvNat = false; }
     // r78 · FASE 174 · SISTEMA DE ALERTAS: abierto para todos POR
     // DEFECTO; AJUSTES › JUEGO lo silencia (pp_alertas_v1)
     try { this.alertasOn = localStorage.getItem('pp_alertas_v1') !== '0'; } catch { this.alertasOn = true; }
@@ -492,6 +787,13 @@ export class PingPongGame {
     this._megaIconModo = '';          // '' | 'inv' inventario | 'act' activo
     // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) + voz
     this.net = new NetLink(this);
+    // FASE 251 · DOBLES ONLINE · estado de los modos 2v2 (rama
+    // dobles-fase251): 'A' = 2 humanos + 2 IA · 'B' = 4 humanos (malla).
+    // null = 1v1 clásico; dobles LOCAL (M7c) sigue su camino propio.
+    this.doblesNet = null;
+    this._db90Activo = false;    // suelo de 90 Hz del gobernador activo
+    this._dbRoster = null;       // { ms, hostId } sala de 4
+    this.mesh = null;            // DoblesMesh (c09d) — sólo Modo B
     // r127 · P4.2 · AUTODIAGNÓSTICO DE VERSIÓN: mi build contra la web
     // (PAGES-VERSION.txt, red primero). Fire-and-forget: jamás bloquea el
     // arranque; sin red o sin fichero → silencio. Si los DOS cascos
@@ -644,6 +946,7 @@ export class PingPongGame {
     try {
       this.survivalBest = Math.max(0, parseInt(localStorage.getItem('ppxr_surv_best') || '0', 10) || 0);
     } catch { this.survivalBest = 0; }
+    this._survBestAlEntrar = this.survivalBest;   // r241 · ECON1 · récord de la run
     this.stats = new GameStats();  // victorias, rachas y logros persistentes
     this._perfil = this._perfilCarga();   // r156 · MI PERFIL: país/avatar/marco (pp_perfil_v1)
     this.confettiBurst = 0;        // ráfaga de confeti al desbloquear logros
@@ -752,6 +1055,14 @@ export class PingPongGame {
     // v2.38: la mesa se guarda — la prueba ARKANOID la sustituye por el muro
     this.tableGroup = createTable();
     this.rig.add(this.tableGroup);
+    // FASE 221 · MAPA1 · EL MAPA DE CALOR REAL sobre la superficie (botón
+    // «Detalle» de la cartela de estadísticas): vive DENTRO del grupo de la
+    // mesa (oculto en el hall con ella, reacomodado por relayoutMesa) —
+    // sistema exclusivamente de DATOS: la física CCD no se entera.
+    this.heatMesa = createHeatmapMesa();
+    this.tableGroup.add(this.heatMesa.group);
+    this._heatUltT = 0;                // dedupe de botes (ráfagas de subpaso)
+    this._heatModoIdx = 0;             // ciclo del botón Detalle: off·todos·tu·rival
     // r95 · MESA (AJUSTES › SALA Y ESCENA): altura y aspecto PERSISTENTES
     // del dueño. Se aplican AL ARRANCAR (física/IA/escena leen DIMS en
     // vivo) y en cada cambio desde el menú. rivStyleOn: rivales con
@@ -884,6 +1195,18 @@ export class PingPongGame {
     this.telemPanel = createTelemPanel();
     this.rig.add(this.telemPanel.group);
 
+    // v3.11.4-MUS1 · fase 228 · CONMUTADOR de música en partida (placa
+    // FIJA del salón en la esquina superior izquierda — corrección del
+    // dueño: NO va anclada al casco) — creación al arrancar, visible por
+    // tick. Heredera del HUD de cámara de la fase 227.
+    this._musPartidaCrea();
+
+    // v3.11.7-VOZ1 · fase 231 · PLACA GEMELA DE LA VOZ (dueño: «un icono
+    // para activar o mutear la voz que canta los puntos… con un compor-
+    // tamiento similar y a su lado») — misma pared trasera, al lado de la
+    // de la música; creación al arrancar, visible por tick.
+    this._vozPartidaCrea();
+
     this.demoPaddleMesh = makePaddleVisual(paddleModel, 'center');
     this.rig.add(this.demoPaddleMesh);
 
@@ -931,10 +1254,29 @@ export class PingPongGame {
     this.rig.add(this.calibPanel.group);
 
     // Banner de fin de partido (¡VICTORIA! / DERROTA) + confeti 3D
-    this.fanfareBanner = createFanfareBanner();
+    // FASE 208 · FIN4: el banner recibe la referencia del juego — es TAMBIÉN
+    // el PANEL del fin (píldoras monedas/XP + 3 botones + cartela de
+    // estadísticas pintada sobre su lienzo transparente)
+    this.fanfareBanner = createFanfareBanner(this);
+    this._finHover = [-1, -1];        // hover de los rects del banner POR MANDO
+    this._finHitDist = [0, 0];        // distancia del rayo al banner (haz láser)
     this.rig.add(this.fanfareBanner.group);
     this.confetti = createConfetti();
     this.rig.add(this.confetti.points);
+    // FASE 220 · CARTELA «NUEVO SET»: entre juego y juego de la serie
+    // (bestOf>1) cruza la pantalla — vive en el rig como el marcador
+    // (mismo convenio de la casa) y su tic corre en animate.
+    this.setBanner = createNuevoSetBanner();
+    this.rig.add(this.setBanner.group);
+    this._setVigNo = 1;               // vigilante de gameNo (cambio de set)
+    // FASE 221 · GATE DEL NUEVO SET (petición del dueño: «debemos asegurar
+    // que la partida no se reanude hasta que el cartel haya salido de
+    // pantalla y al menos 2 segundos más tarde podrá reanudarse el juego»):
+    // 0 = abierto · 1 = cartel EN PANTALLA (bloqueo) · 2 = fuera + 2 s de
+    // gracia (bloqueo). Toca SOLO la puerta del saque (toss/timers), jamás
+    // la física CCD.
+    this._setGateFase = 0;
+    this._setGateT = 0;
     // v2.69 · CAMPEONATOS = CARPETAS: La Locura vive en championships/
     // locura/ y ChampLoader la descubre, importa y arranca igual que
     // cualquier otro campeonato. El núcleo YA NO CONOCE campeonato alguno:
@@ -1478,9 +1820,89 @@ export class PingPongGame {
   switchMode(mode) {
     this.closeTrainingV3();   // v3.0.3 · estanqueidad
     if (this.calib || this.mode === mode) return;
+    // r124 · VELO DE PARTIDA · PINTA PRIMERO, MONTA DESPUÉS: el DOM no
+    // pinta hasta que la tarea suelta el hilo — el cuerpo pesado corre en
+    // el frame siguiente, con el velo YA en pantalla (el dueño ve el icono,
+    // jamás el bloqueo). El revelo espera frames estables (cierraAuto).
+    try { CARGA.muestra('Preparando la partida…'); } catch (eVeloP) { /* */ }
+    // DOS rAF anidados: el primero garantiza que el velo SE PINTA, el
+    // segundo corre el cuerpo ya con el negro en pantalla (un rAF solo
+    // ejecuta el cuerpo ANTES del pintado — inútil)
+    const __trasPintado = () => requestAnimationFrame(() => {
+      try {
+        this._switchModeCuerpo(mode);
+        try { if (CARGA.avanza) CARGA.avanza(0.15); } catch (eAV0) { /* */ }
+        // AUDIT1 · PRECARGA REAL BAJO EL VELO (lo que el dueño siempre
+        // entendió que hacía la pantalla de carga y NO hacía: el velo era
+        // solo cosmético — auditado en vivo, el arsenal caía a mitad de
+        // partido). El bucle sigue detrás del negro y el cierre estable
+        // RETIENE el velo mientras los decodes tiren (frames >120 ms
+        // reinician la cuenta de estabilidad, MAX_ESPERA 6 s de techo).
+        // AUDIT4 · avanza() entre pasos: la barra marca % REAL de las
+        // etapas de precarga (el dueño: «barra de progreso en %»).
+        try { this._megaPrewarm(); } catch (ePW0) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.4); } catch (eAV1) { /* */ }
+        try { this._vozSelPrewarm(); } catch (ePW1) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.55); } catch (eAV2) { /* */ }
+        try { this._arconoPrecalentar(); } catch (ePW2) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.7); } catch (eAV3) { /* */ }
+        // AUDIT3 · drenaje COMPLETO del arsenal bajo el velo (una pieza
+        // por frame EN PARTIDA = tirones del arranque) + precompilación de
+        // shaders de toda la escena: la partida arranca caliente, sin
+        // compilar programas en el primer intercambio.
+        try {
+          const qPW = this._megaPrewarmQ;
+          if (qPW) { while (qPW.length) { const pPW = qPW.shift(); try { pPW(); } catch (ePW3) { /* */ } } }
+        } catch (ePW4) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.85); } catch (eAV4) { /* */ }
+        try { if (this.renderer && this.renderer.compile) this.renderer.compile(this.scene, this.camera); } catch (ePW5) { /* */ }
+        try { if (CARGA.avanza) CARGA.avanza(0.97); } catch (eAV5) { /* */ }
+      } finally {
+        try { CARGA.cierraAuto(500); } catch (eVeloC) { /* */ }
+      }
+    });
+    // AUDIT4 · planificador XR-safe (mismo remedio que la academia): con la
+    // sesión WebXR presentando el window-rAF NO dispara — el velo colgaba
+    // los 15 s del failsafe y el modo nunca cambiaba (silencio total en el
+    // casco). setTimeout sobrevive en XR; en 2D se conserva el rAF de r124.
+    let __xrSM = false;
+    try {
+      __xrSM = !!(this.renderer && this.renderer.xr &&
+        this.renderer.xr.isPresenting);
+    } catch (eXrSM) { __xrSM = false; }
+    try {
+      if (__xrSM) {
+        window.setTimeout(() => window.setTimeout(__trasPintado, 16), 16);
+      } else {
+        requestAnimationFrame(__trasPintado);
+      }
+    }
+    catch (eRAp) { setTimeout(() => this._switchModeCuerpo(mode), 50); }
+  }
+
+  /** r124 · el cuerpo real del cambio de modo (extraído para correrlo
+   *  DETRÁS del velo: el frame anterior pintó el negro y el icono). */
+  _switchModeCuerpo(mode) {
     this.exitHall();          // v3.1.0-SRV2: arrancar un modo saca del hall
+    // r241 · ECON1 · FIN DE RUN DE SUPERVIVENCIA: el modo no tiene «fin de
+    // partida» propio (la run muere al SALIR) — cobrar aquí, ANTES de
+    // resetear el contador, con las oleadas sobrevividas de la sesión y el
+    // bonus de récord si esta sesión superó el mejor histórico de entrada.
+    if (this.mode === 'survival' && (this.survivalRallies | 0) > 0) {
+      try {
+        const rS = this.stats.premio('surv', {
+          oleadas: this.survivalRallies,
+          record: this.survivalBest > (this._survBestAlEntrar || 0),
+        });
+        if (rS.mon > 0) {
+          this.rules.message = T('eco_surv_premio', { m: rS.mon, o: this.survivalRallies });
+          try { this.audio.announce(this.rules.message, true); } catch (eSP1) { /* */ }
+        }
+      } catch (eEcoS) { /* la economía jamás rompe el cambio de modo */ }
+    }
     this.mode = mode;
     this.survivalRallies = 0;
+    this._survBestAlEntrar = this.survivalBest;   // r241 · ECON1 (récord de run)
     // v3.6.29 · MEJOR DE 3: el PARTIDO libre se disputa al mejor de 3 juegos
     // (2 victorias = campeón del enfrentamiento, petición del dueño).
     this.rules.bestOf = CONFIG_TORNEOS.partido.bestOfLibre;   // r61: dato (el PARTIDO libre va al mejor de N)
@@ -1509,6 +1931,167 @@ export class PingPongGame {
    * El anfitrión lleva las reglas y el marcador; el invitado recibe el
    * estado por red (reglas sombra). Cada lado simula la bola cuando es su
    * dueño (último golpeador / sacador) y la emite a 20 Hz. */
+  /* ---------- FASE 251 · DOBLES ONLINE — helpers del núcleo ---------- */
+
+  /** nombre propio para el roster/marcador (capa social, tolerante) */
+  netNombre() {
+    try { return (this.social && typeof this.social.nombre === 'function') ? this.social.nombre() : ''; } catch { return ''; }
+  }
+
+  /** nombres HOST-relativos [A1,A2,B1,B2] para el mstart de dobles:
+   *  A1 = yo (anfitrión) · A2 = invitado (roster 'hi') · B1/B2 = IA.
+   *  En Modo B (4 humanos) B1/B2 son los invitados 2.º/3.er del roster. */
+  _dbNombresMstart() {
+    const yo = String(this.netNombre() || '').slice(0, 12) || 'J1';
+    if (this.net.modoSala === 'dobles4') {
+      const ms = (this._dbRoster && this._dbRoster.ms) || [];
+      const otros = ms.map((x) => String((x && x.n) || '').slice(0, 12));
+      return [yo, otros[0] || 'J2', otros[1] || 'J3', otros[2] || 'J4'];
+    }
+    const nomInv = (() => {
+      try {
+        if (this.net.conn && this.net._guestNames) return this.net._guestNames.get(this.net.conn.peer) || '';
+      } catch { /* */ }
+      return '';
+    })();
+    return [yo, nomInv || 'J2', T('db_ai_name1'), T('db_ai_name2')];
+  }
+
+  /** gobernador · SUELO DE 90 Hz en dobles online (compromiso del estudio:
+   *  la modalidad exige la tasa mínima de la tienda Meta en todo momento;
+   *  la escalera 90→72→60 queda reservada al 1v1/entrenamiento). */
+  _db90Piso() {
+    this._db90Activo = true;
+    try {
+      if (this._xrSess && typeof this._xrSess.updateTargetFrameRate === 'function') {
+        this._xrSess.updateTargetFrameRate(90);
+        this.xrTargetHz = 90;
+      }
+    } catch { /* la sesión aplica su piso en el próximo frame */ }
+  }
+
+  /** mensaje de saque con SLOT ITTF (dobles): quién saca y con qué nombre */
+  _dbSrvMsg() {
+    if (!this.doblesActivo || !this.rules.dbSlots) return null;
+    const sl = this.rules.nextServerSlot;
+    if (!sl || sl === 'player') return T('serve_go');
+    if (sl === 'mate') return T('db_srv_mate', { n: this.rules.nombreSlot('mate') });
+    return T('db_srv_ia', { n: this.rules.nombreSlot(sl) });
+  }
+
+  /** FASE 251 · ¿la bola del SAQUE es MÍA (en mi mano)? En dobles la rueda
+   *  ITTF puede dar el saque al COMPAÑERO (slot 'mate') o a una IA del
+   *  equipo rival — el equipo ('player'/'ai') ya NO basta. */
+  _dbSacaYo(serverTeam) {
+    if (!this.doblesActivo || !this.rules.dbSlots) return serverTeam === 'player';
+    const sl = this.rules.nextServerSlot;
+    if (this.doblesNet === 'A') {
+      return this.net.role === 'host'
+        ? (sl === 'player' || sl === 'ai' || sl === 'ai2')   // humano local o IA
+        : sl === 'mate';                                     // sólo el compañero
+    }
+    return serverTeam === 'player';   // Modo B: decide la malla (fase 251.2)
+  }
+
+  /** FASE 251 · Modo A · pinta una pala de IA REMOTA (paquete AX): arrays
+   *  ya en marco compartido (el códec re-ancla la Y) → identidad + lerp. */
+  _dbAIPinta(mesh, idx, dt) {
+    const list = this.net.remoteAI;
+    if (!list || !list[idx]) return;
+    const s = list[idx];
+    if (!this._dbAITmpP) {
+      this._dbAITmpP = new THREE.Vector3();
+      this._dbAITmpQ = new THREE.Quaternion();
+    }
+    this._dbAITmpP.set(s.pp[0], s.pp[1], s.pp[2]);
+    this._dbAITmpQ.set(s.pq[0], s.pq[1], s.pq[2], s.pq[3]);
+    const f = 1 - Math.exp(-16 * dt);
+    mesh.position.lerp(this._dbAITmpP, f);
+    mesh.quaternion.slerp(this._dbAITmpQ, f);
+  }
+
+  /** FASE 251 · Modo B · pinta los 3 humanos remotos desde la malla:
+   *  A2 (compañero) → partnerPaddleMesh · B1 → aiPaddleMesh · B2 → riv2. */
+  _dbPintaMesh(dt) {
+    if (!this.mesh || !this.mesh.activo) return;
+    const poseDe = (sl) => {
+      const pid = this.mesh.pidDeSlot(sl);
+      const l = pid && this.mesh.links.get(pid);
+      return (l && l.remotePose && (performance.now() - l.remotePoseT < 600)) ? l.remotePose : null;
+    };
+    const pinta = (mesh, s) => {
+      if (!mesh || !s) return;
+      if (!this._dbAITmpP) {
+        this._dbAITmpP = new THREE.Vector3();
+        this._dbAITmpQ = new THREE.Quaternion();
+      }
+      this._dbAITmpP.set(s.pp[0], s.pp[1], s.pp[2]);
+      this._dbAITmpQ.set(s.pq[0], s.pq[1], s.pq[2], s.pq[3]);
+      const f = 1 - Math.exp(-18 * dt);
+      mesh.position.lerp(this._dbAITmpP, f);
+      mesh.quaternion.slerp(this._dbAITmpQ, f);
+    };
+    pinta(this.partnerPaddleMesh, poseDe('mate'));
+    pinta(this.aiPaddleMesh, poseDe('ai'));
+    pinta(this.riv2PaddleMesh, poseDe('ai2'));
+  }
+
+  /** FASE 251 · Modo A · muestra AX del ANFITRIÓN: pose de las dos palas
+   *  de IA en crudo compartido (rig-local, igual que la pose humana) —
+   *  reutiliza los dos slots del paquete, cero allocations. */
+  _dbAISample() {
+    if (!this.net.online || this.net.role !== 'host') return;
+    if (!this.partnerPaddleMesh || !this.riv2PaddleMesh) return;
+    if (!this.net.dbAISend) {
+      this.net.dbAISend = [
+        { pp: [0, 0, 0], pq: [0, 0, 0, 1] },
+        { pp: [0, 0, 0], pq: [0, 0, 0, 1] },
+      ];
+    }
+    const a = this.net.dbAISend;
+    const m1 = this.partnerPaddleMesh, m2 = this.riv2PaddleMesh;
+    a[0].pp[0] = m1.position.x; a[0].pp[1] = m1.position.y; a[0].pp[2] = m1.position.z;
+    a[0].pq[0] = m1.quaternion.x; a[0].pq[1] = m1.quaternion.y;
+    a[0].pq[2] = m1.quaternion.z; a[0].pq[3] = m1.quaternion.w;
+    a[1].pp[0] = m2.position.x; a[1].pp[1] = m2.position.y; a[1].pp[2] = m2.position.z;
+    a[1].pq[0] = m2.quaternion.x; a[1].pq[1] = m2.quaternion.y;
+    a[1].pq[2] = m2.quaternion.z; a[1].pq[3] = m2.quaternion.w;
+  }
+
+  /** FASE 251 · MI slot ITTF para el sello mv del cable (sendHit):
+   *  Modo A: anfitrión 'player' · invitado 'mate'. Modo B: lo fija la malla. */
+  _dbMiSlot() {
+    if (this.doblesNet === 'B' && this.mesh) return this.mesh.miSlotDe() || 'ai';
+    return this.net.role === 'guest' ? 'mate' : 'player';
+  }
+
+  /** FASE 251 · DOBLES 4 · roster de la sala (host difunde; c09d lo usa) */
+  onDoblesRoster(ms, hostId) {
+    this._dbRoster = { ms: Array.isArray(ms) ? ms : [], hostId: hostId || '' };
+    // la malla nace con el primer roster de una sala de 4 (antes del
+    // mstart: los dials de señalización se arman en la sala)
+    if (!this.mesh && this.net.modoSala === 'dobles4') {
+      this.mesh = new DoblesMesh(this);
+    }
+    try { if (this.mesh) this.mesh.roster(this._dbRoster); } catch { /* */ }
+  }
+
+  /** señalización de la malla reenviada por el anfitrión */
+  onDoblesSig(from, pay) {
+    try { if (this.mesh) this.mesh.sigEntrante(from, pay); } catch { /* */ }
+  }
+
+  /** miembro extra en la sala (salaSolo): mensaje honesto de espera */
+  onSalaSoloLista() {
+    this._dueloPend = false;
+    this.rules.message = T('db_salasolo_msg');
+  }
+
+  /** conn entrante de un FELLOW de la malla (guard r146 filtrado) */
+  onDoblesMeshIn(conn) {
+    try { if (this.mesh) this.mesh.connEntrante(conn); else conn.close(); } catch { /* */ }
+  }
+
   startOnlineSession() {
     this._salaEnEspera = false;   // r78 · la sala dejó de esperar: hay duelo
     // r74 · FASE 170 · EL DUELO NO IRRUMPE: si soy el ANFITRIÓN, la sesión
@@ -1602,7 +2185,10 @@ export class PingPongGame {
       return;
     }
     this._dueloForceStart = false;
-    if (this.net.v2 === 'ok') {
+    // FASE 251 · DOBLES 4 · la partida arranca con la malla lista (el
+    // transporte 1v1 no existe en dobles4: todos los invitados son de sala)
+    const meshLista = this.doblesNet === 'B' || ((this.net.modoSala === 'dobles4') && this.mesh && this.mesh.lista());
+    if (this.net.v2 === 'ok' || (meshLista && this.net.modoSala === 'dobles4')) {
       // r130 · GUARDA ANTI DOBLE MSTART: si hay una cuenta atrás viva (el
       // auto-arranque del enlace, o un pulsón segundos atrás), un segundo
       // mstart re-resetaría la partida EN EL INVITADO a mitad de arranque
@@ -1612,10 +2198,18 @@ export class PingPongGame {
       if (this.net.mstartReciente && this.net.mstartReciente()) return;
       // r79 · v2: nueva partida = nuevo MATCH_START sincronizado (spec §3.8)
       // r84 · + md: el modo elegido por el ANFITRIÓN viaja en el mstart
+      // FASE 251 · DOBLES · + db (variante) y nm (nombres de los 4 slots
+      // HOST-relativos [A1,A2,B1,B2]): 1 = «2 humanos + 2 IA», 2 = «4 humanos».
       const md = (this._mjMode === 'duelos') ? 'duelos' : 'match';
+      const dbM = (this.net.modoSala === 'doblesIA') ? 1
+        : (this.net.modoSala === 'dobles4') ? 2 : 0;
+      const nmM = dbM ? this._dbNombresMstart() : null;
       const startAt = this.net.hostNowMs() + PPNET.VP.COUNTDOWN_MS;
-      this.net.sendRel({ k: 'mstart', sa: startAt, fs: 'host', bo: 3, md });
-      this.onNetMatchStart({ startAt, fs: 'host', bo: 3, md });
+      // FASE 251 · DOBLES 4 · el mstart viaja por broadcast (sin this.conn)
+      const mst = { k: 'mstart', sa: startAt, fs: 'host', bo: 3, md, db: dbM, nm: nmM };
+      if (dbM === 2) this.net.sendRelSala(mst);
+      else this.net.sendRel(mst);
+      this.onNetMatchStart({ startAt, fs: 'host', bo: 3, md, db: dbM, nm: nmM });
       return;
     }
     if (this.net.v2 === 'pending') {
@@ -1657,7 +2251,58 @@ export class PingPongGame {
     // r23 · si alguien está visitando el museo, la cancha VUELVE antes de
     // la cuenta atrás (el hall escondía mesa/marcador: nacería invisible)
     if (this.inHall) this.exitHall();
-    this.doblesActivo = false;   // M7c (r119): online JAMÁS lleva dobles
+    // FASE 251 · DOBLES ONLINE · db en el mstart (autoridad del anfitrión):
+    // 1 = Modo A «2 humanos + 2 IA» · 2 = Modo B «4 humanos». Los nombres
+    // viajan en nm [A1,A2,B1,B2] HOST-relativos → remapeo de perspectiva
+    // (el slot 'player' del anfitrión es el 'mate' del invitado, y viceversa).
+    const dbM = (m && (m.db === 1 || m.db === 2)) ? m.db : 0;
+    this.doblesNet = dbM === 1 ? 'A' : dbM === 2 ? 'B' : null;
+    this.doblesActivo = !!this.doblesNet;
+    // FASE 251 · marco compartido: en Modo A TODOS son mates (identidad);
+    // en Modo B la vista depende del slot (mate → identidad, opp → espejo
+    // del stream v1 — el host no decodifica stream: dbRaw=false).
+    if (this.doblesNet === 'A') this.net.dbRaw = true;
+    else if (this.doblesNet === 'B') {
+      const sl = this.mesh ? this.mesh.miSlotDe() : null;
+      this.net.dbRaw = sl === 'mate';
+      // miembros sombra (reglas del anfitrión mandan por resync/sync):
+      if (this.net.role === 'guest') {
+        this.net._netGuard = true;
+        this.rules._netGuard = true;
+        this.rules._isGuest = true;
+      }
+    } else this.net.dbRaw = false;
+    // M7c (r119) derogado por la fase 251: el dobles online ya ES el modo
+    // que el mstart sella (db 1/2) — el dobles LOCAL (sin red) conserva su
+    // camino propio en case 'dobles'.
+    if (this.doblesActivo) {
+      const nmS = (m && Array.isArray(m.nm)) ? m.nm : null;
+      const myName = String(this.netNombre?.() || '').slice(0, 12);
+      const nm = (i) => String((nmS && nmS[i]) || '').slice(0, 12);
+      // nombres en PERSPECTIVA LOCAL: invitado = A2 (nm[1]), su mate = A1
+      this.rules.setDobles({
+        opener: NetLink.sideFromHost(m.fs, guest) === 'player' ? 'player' : 'ai',
+        names: {
+          player: guest ? (nm(1) || myName) : (nm(0) || myName),
+          mate: guest ? (nm(0) || '') : (nm(1) || ''),
+          ai: nm(2),
+          ai2: nm(3),
+        },
+      });
+      if (this.doblesNet === 'A') {
+        // Modo A: equipo rival = dos IA del anfitrión (invitado: remotas AX;
+        // anfitrión: locales). Ambos nacen en casa y NO golpean en el
+        // invitado (su lógica vive sólo en el anfitrión).
+        this.aiComp.reset();
+        this.aiRiv2.reset();
+        this.applyAISkill();
+      }
+      this.rules.message = T('db_start_msg');
+      this.audio.announce(T('db_start_msg'), true);
+      this._db90Piso();   // gobernador: suelo de 90 Hz en dobles online
+    } else {
+      this.rules.setDobles(null);   // higiene: 1v1 sin árbitro de dobles
+    }
     // r84 · DUELOS LOCOS: el modo lo sella el mstart del anfitrión (md) —
     // antes era 'match' hard-coded; sin eso el invitado jamás jugaba duelos.
     const md = (m && m.md === 'duelos') ? 'duelos' : 'match';
@@ -1697,7 +2342,7 @@ export class PingPongGame {
     // (revancha del rival) que llegue dentro de la ventana se ignora
     // (guarda en c09) y el anfitrión empuja SU estado como autoridad.
     this.net._mstartAt = performance.now();
-    this.net.setServeHeld(this.rules.server === 'player');
+    this.net.setServeHeld(this._dbSacaYo(this.rules.server));   // FASE 251: por slot
     // r75 · v3.6.166 · EL SAQUE DE LA SEGUNDA PARTIDA SE SELA: informe del
     // dueño (Quest 3 + Quest 2, misma WiFi) — «yo tenía que sacar y la bola
     // la tenía el rival». Cualquier resto del partido anterior (CLAIM
@@ -1746,9 +2391,9 @@ export class PingPongGame {
     // varios segundos («RIVAL EN PAUSA» con el rallye ya corriendo)
     else if (!on && (this.rules.state === 'serve' || this.rules.state === 'rally')) {
       this.rules.message = this.rules.state === 'serve' && this.rules.server !== 'player'
-        ? T('serve_opp', { opp: this.rules.opp() })
+        ? (this._dbSrvMsg() || T('serve_opp', { opp: this.rules.opp() }))
         : this.rules.server === 'player'
-          ? T('serve_go')
+          ? (this._dbSrvMsg() || T('serve_go'))
           : T('serve_opp', { opp: this.rules.opp() });
     }
     if (this.menuOpen) this.drawMenu();
@@ -1764,7 +2409,9 @@ export class PingPongGame {
     try {
       this.resetToss();
       const r = this.rules;
-      r.message = r.server === 'player' ? T('serve_go') : T('serve_opp', { opp: r.opp() });
+      r.message = r.server === 'player'
+        ? (this._dbSrvMsg() || T('serve_go'))
+        : (this._dbSrvMsg() || T('serve_opp', { opp: r.opp() }));
       if (this.ballMesh) this.ballMesh.visible = r.server === 'player';
     } catch { /* el cartel no puede romper el resync */ }
   }
@@ -2016,6 +2663,12 @@ export class PingPongGame {
   // ---------- API pública ----------
 
   async enterVR(startCalib = false, useAR = false, mode = 'match') {
+    // r124 · VELO DE ENTRADA DESDE EL CLIC: la petición XR tarda segundos
+    // (permiso del visor) y las primeras frames XR son las más duras —
+    // el dueño mira al icono de carga desde el primer instante. El revelo
+    // se arma cuando la sesión está viva (más abajo) y SI XR FALLA el velo
+    // se retira solo (el juego sigue en 2D).
+    try { CARGA.muestra('Entrando…'); } catch (eVeloE) { /* */ }
     // Preparación de audio DENTRO de este clic (gesto de usuario): repara un
     // contexto enfermo (suspendido/cerrado) recreándolo, pero NO destruye un
     // contexto sano. Si la sesión XR lo suspende, el kick() recreativo de los
@@ -2065,6 +2718,8 @@ export class PingPongGame {
       this.audio.rebind('entrada en VR: contexto dentro del gesto de solicitud');
     }
     this.audio.nudgeSink();
+    // r124 · la sesión vive: el velo se revela cuando renderice estable
+    try { CARGA.cierraAuto(650); } catch (eVeloVR2) { /* */ }
     // Primer gatillo de la sesión = segunda oportunidad dentro de gesto real:
     // los hooks XR (selectstart/squeezestart) llaman gestureKick(), que
     // re-crea el contexto si sigue sin estar confirmado (vrBound).
@@ -2261,7 +2916,11 @@ export class PingPongGame {
     // r163 · precarga TEMPRANA (antes 5 s): el menú abre al arrancar y el
     // arte debía estar camino YA (informe del dueño: «el menú no se abre
     // al principio, sigue estando antiguo»).
-    setTimeout(() => { try { this._uiPrecarga(); } catch (eUIPC) { /* */ } }, 900);
+    setTimeout(() => {
+      try { this._uiPrecarga(); } catch (eUIPC) { /* */ }
+      // fase 218 · SHOP1 · el arte de la tienda flotante camino YA
+      try { this._shopArte(); } catch (eSHPC) { /* */ }
+    }, 900);
     this.menuTex = null;   // r68 · la textura «central» se crea en el bucle
     /* r70 · ASPECTO EXACTO (causa raíz de los círculos elípticos): r69
      * estrechó los anchos físicos de las panelas sin tocar el lienzo — la
@@ -2346,6 +3005,39 @@ export class PingPongGame {
       this._menuSweep = this._menuSweep || { t0: 0, last: 0, meshes: {} };
       this._menuSweep.meshes[pa.id] = mS;
     }
+    // fase 271 · P1b · OVERLAY DEL MEDALLÓN (patrón marcador AUDIT7/8):
+    // el badge del Pulso deja de hornearse en el lienzo 3696×1400 (cada
+    // tick de 0,5 s costaba un drawMenu completo: ~17,2 ms de CPU y
+    // ~19,7 MiB de subida — ~39,4 MiB/s sostenidos con la capa social
+    // encendida, informe de rendimiento cap. 5.1). Vive en canvas PROPIO
+    // 128×128 (~0,06 MB por subida) sobre una malla hija de la panela que
+    // hospede la tarjeta tab:multi (hereda cascada/salida del FX r83),
+    // con el rayo ANULADO (el hit-test sigue leyendo la panela, r70
+    // intacto) y renderOrder ENTRE panela (9998) y barrido (9999) —
+    // lección AUDIT8: los transparentes se ordenan por el origen, el
+    // orden explícito evita el parpadeo. Si la zona del badge no cabe
+    // entera en UNA panela (página futura), el pintado legado regresa
+    // solo: drawMenu() cada 0,5 s como siempre (fallback, cero riesgo).
+    this._medOvCv = document.createElement('canvas');
+    this._medOvCv.width = 128;
+    this._medOvCv.height = 128;
+    this._medOvTex = new THREE.CanvasTexture(this._medOvCv);
+    this._medOvTex.colorSpace = THREE.SRGBColorSpace;
+    this._medOvTex.generateMipmaps = false;   // r83: nítido, sin mips
+    this._medOvTex.minFilter = THREE.LinearFilter;
+    this._medOvTex.anisotropy = 1;
+    this._medOv = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.1, 0.1),
+      new THREE.MeshBasicMaterial({ map: this._medOvTex,
+        transparent: true, depthTest: false, depthWrite: false }));
+    this._medOv.renderOrder = 9998.5;   // panela 9998 < overlay < barrido 9999
+    this._medOv.raycast = () => {};     // como el barrido r83: no estorba
+    this._medOv.visible = false;
+    this._medZona = null;       // zona del badge en px de lienzo
+    this._medHost = null;       // panela que hospeda la zona
+    this._medZonaPend = false;  // zona nueva esperando sincro
+    this._medQATicks = 0;       // asa QA · subidas del overlay (sonda P1b)
+    this._medPaginaConBadge = false; // la página pintada tiene badge (r87)
     if (!this.menuTex) throw new Error('arco sin panela C');
     // r172 · LA ESCALERA EN UNA SOLA PIEZA (encargo del dueño: «no puedes
     // partirlo en 3 carteles — debe ser 1 sola pero más grande y bien
@@ -2457,7 +3149,9 @@ export class PingPongGame {
         partidos: 'assets/ui/iconos/ico_partidos.png',
         victorias: 'assets/ui/iconos/ico_victorias.png',
         racha: 'assets/ui/iconos/ico_racha.png',
-        logros: 'assets/ui/iconos/ico_logros.png',
+        // AVT4d · fase 218 · T2 (dueño: «eliminar el ico_logros.png por
+        // ico_poderes.png»): el panel muestra los SUPERPODERES de pala
+        poderes: 'assets/ui/iconos/ico_poderes.png',
         volver: 'assets/ui/UI_Default/Jugar/btn_volver.png',
         volverOn: 'assets/ui/UI_Default/Jugar/btn_volver_on.png',
         // r185 · CARTELA MULTIJUGADOR — arte del dueño (arte_multijugador.zip):
@@ -2486,10 +3180,41 @@ export class PingPongGame {
         fMenuOn: 'assets/ui/FinPartida/btn_menu_on.png',
         fSig: 'assets/ui/FinPartida/btn_siguiente.png',
         fSigOn: 'assets/ui/FinPartida/btn_siguiente_on.png',
+        // SALIR1 · fase 236 · CARTELA DE SALIDA — arte del dueño
+        // (cartela_salir.zip): base salir_modal.png (insignia de puerta +
+        // dos bandas vacías, 1280×700) y los dos botones de respuesta
+        // 512×128 con icono horneado y DOS estados (azul reposo / oro _on):
+        // btn_salir (puerta) = el SÍ · btn_menu (casa) = el NO. El rótulo
+        // lo pinta _mjArtBtn (ventana libre medida, r187); la base la
+        // pinta _vestPrompt sobre las bandas (diseño común, sólo cambia
+        // el texto). Cada carga repinta el menú (onload de arriba); sin
+        // arte el PROMPT caramelo r68 sigue tal cual (fallback).
+        sModal: 'assets/ui/Salir/salir_modal.png',
+        sSalir: 'assets/ui/Salir/btn_salir.png',
+        sSalirOn: 'assets/ui/Salir/btn_salir_on.png',
+        sMenu: 'assets/ui/Salir/btn_menu.png',
+        sMenuOn: 'assets/ui/Salir/btn_menu_on.png',
+        // CREAR1 · fase 238 · CARTELA «CREAR PARTIDAS» — arte del dueño
+        // (crear.zip): base ES/EN 1672×941 con los RÓTULOS HORNEADOS (el
+        // pintor elige el arte por idioma — patrón nuevo_set r220) y la
+        // MÁSCARA oro 655×267 del estado al apuntar (marco + medallón de
+        // herramientas + banda semi). Sin arte la página r185 sigue tal
+        // cual (fallback progresivo).
+        cEs: 'assets/ui/Crear/crear_es.png',
+        cEn: 'assets/ui/Crear/crear_en.png',
+        cMasc: 'assets/ui/Crear/crear_mascara.png',
       };
       for (const [k177, f177] of Object.entries(arte177)) {
         const im177 = new Image();
-        im177.onload = () => { if (this.menuOpen) this.drawMenu(); };
+        im177.onload = () => {
+          if (this.menuOpen) this.drawMenu();
+          // FIN4 · con el panel del fin abierto sobre el banner, el arte de
+          // los botones/iconos que llegue tarde repinta EL BANNER
+          else if (this._finDatos && this.fanfareBanner &&
+            this.fanfareBanner.group.visible) {
+            try { this.fanfareBanner.repinta(); } catch (eFA) { /* */ }
+          }
+        };
         im177.src = f177;
         this._icoArt[k177] = im177;
       }
@@ -2910,6 +3635,9 @@ export class PingPongGame {
       c.fillText(soc ? T('mj_sin_pub') : T('mj_sin_soc'),
         xR + 30, rowsY0 + 60);
     }
+    // r258b · el dueño aclara el diseño: el VOLVER de las cartelas es el de
+    // SIEMPRE (el banner de la concha, arriba a la izquierda) — no se añade
+    // ninguno al pie. B/cancel sigue volviendo en todos los subestados.
     c.restore();
     this._menuMap = mm0;
   }
@@ -2919,8 +3647,11 @@ export class PingPongGame {
    *  en la ventana libre (no pisa el icono, no toca los bordes) y sombra
    *  navy cuando la barra está naranja (estilo VOLVER r183). Sin arte
    *  aún → respaldo procedural vestRR del mismo lenguaje. */
-  _mjArtBtn(rects, id, x, y, w, h, txt, art, plano) {
-    const c = this.menuCanvas.getContext('2d');
+  _mjArtBtn(rects, id, x, y, w, h, txt, art, plano, c2) {
+    // FIN4 · c2 opcional: cuando la cartela se pinta SOBRE el banner (fase
+    // 208), el pintor dibuja en ESE contexto — por defecto, el lienzo del
+    // menú de siempre (todas las llamadas existentes no cambian).
+    const c = c2 || this.menuCanvas.getContext('2d');
     const hovered = !plano && this.menuHover.includes(rects.length);
     const im = this._icoArt[hovered ? (art + 'On') : art] ||
       this._icoArt[art];
@@ -3009,7 +3740,7 @@ export class PingPongGame {
     c.stroke();
     c.restore();
     // MARCO + AVATAR grandes (identificación del dueño) + punto de conexión
-    const avId = f.av || 'pinguino';
+    const avId = f.av || 'robot';
     const mcId = (typeof f.mc === 'string' && f.mc) ? f.mc : 'bronce';
     const rAv = 54;                      // MJ1c · mockup: iconos GRANDES
     const cxAv = x + 76;
@@ -3134,38 +3865,102 @@ export class PingPongGame {
       : { x: x - 6, y: y0 - 3, w: 16 + 12, h: hR + 6, id: ns + ':track' });
   }
 
-  /** r185 · CREAR SALA — elección de MODALIDAD (Normal / Duelo Loco) con
-   *  las tarjetas r80 (ids mjnorm/mjduel intactos: cada una abre la
-   *  elección PÚBLICA/PRIVADA r74). Vuelta al landing con mjcrearsel. */
+  /** r185 · CREAR SALA — elección de MODALIDAD con el arte del dueño
+   *  (CREAR1 · fase 238: cartela 1672×941 ES/EN + máscara oro al apuntar;
+   *  ids mjnorm/mjduel intactos: cada tarjeta abre la elección
+   *  PÚBLICA/PRIVADA r74; las «por parejas» son decorativas). Vuelta al
+   *  landing con mjcrearsel; sin arte, las tarjetas r185 de reserva. */
   _multiCrear(rects) {
     const c = this.menuCanvas.getContext('2d');
-    const { x0, w0 } = this._multiEnC();
+    const { pC, x0, w0 } = this._multiEnC();
     const mm0 = this._menuMap;
     this._menuMap = null;
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     let y = 250;
-    // r187 · el paso atrás a la pantalla anterior también es el VOLVER del
-    // dueño (arte pala roja con el rótulo encajado; antes vestía el arte
-    // de AMIGOS con el rótulo troceado «◀ MULTIJUG»)
-    if (!this._btnVolverRect(rects, 'mjcrearsel', x0, y, 214, 74)) {
-      this._mjArtBtn(rects, 'mjcrearsel', x0, y, 214, 74,
-        '◀  ' + T('tab_multi').slice(0, 11), 'mAmigos');
+    // r258c · ENCARGO DEL DUEÑO («siguen apareciendo dos botones de
+    // volver»): esta cartela pintaba SU PROPIO volver pequeño (214×74,
+    // id mjcrearsel) debajo del banner de la concha — dos volvers en una
+    // pantalla. Fuera: el volver aquí es el de SIEMPRE (el banner de la
+    // concha, arriba a la izquierda), que en este subestado el
+    // despachador dirige al landing con id mjcrearsel (override en
+    // drawMenuConcha). B/cancel intacto.
+    // CREAR1 · fase 238 · CARTELA «CREAR PARTIDAS» CON EL ARTE DEL DUEÑO
+    // (crear.zip): base 1672×941 ES/EN con los rótulos HORNEADOS (el
+    // pintor elige el arte por idioma — patrón nuevo_set) y la MÁSCARA
+    // oro 655×267 (marco + medallón de herramientas + banda semi) que se
+    // dibuja SOBRE la tarjeta apuntada (hover — decisión del dueño: cada
+    // una de las 4 la viste al apuntarla, como el oro de salir/fin).
+    // Geometría medida con PIL sobre el arte: tarjetas TL x147..794 ·
+    // TR x891..1542 con filas y294..591 (individuales) e y605..877 (por
+    // parejas); la máscara (opaco x8..654) se alinea al borde INFERIOR
+    // de la tarjeta, como el mockup. Dibujo a ESCALA NATIVA (1672 cabe
+    // en la C útil 1680 — cero reescalado, la máscara cae exacta).
+    // PULSABLES: TL → mjnorm (DUELOS CLÁSICOS · individuales) y TR →
+    // mjduel (★ DUELOS LOCOS ★ · individuales) — ids del despachador
+    // INTACTOS. Las dos «JUEGOS POR PAREJAS» son DECORATIVAS por ahora
+    // (decisión del dueño: el 2v2 online no existe aún — case mjpair
+    // documentado en menuClick). Sin arte (o a medio cargar) la página
+    // r185 sigue TAL CUAL (fallback progresivo — mismo pacto que
+    // Salir/Ajustes/Fin).
+    const art = this._icoArt && (TLang() === 'en'
+      ? this._icoArt.cEn : this._icoArt.cEs);
+    const masc = this._icoArt && this._icoArt.cMasc;
+    if (art && art.complete && art.naturalWidth) {
+      const ax = pC.x + pC.w / 2 - art.naturalWidth / 2;
+      const ay = 345;
+      c.drawImage(art, ax, ay, art.naturalWidth, art.naturalHeight);
+      // hover ANTES de empujar los rects (los 4 índices son consecutivos
+      // tras el VOLVER — mismo truco que _mjArtBtn con rects.length)
+      const i0 = rects.length;
+      const TARJ = [
+        { x: 147, y: 294, w: 647, h: 297, id: 'mjnorm', mx: 139,
+          hv: this.menuHover.includes(i0) },
+        { x: 891, y: 294, w: 651, h: 297, id: 'mjduel', mx: 885,
+          hv: this.menuHover.includes(i0 + 1) },
+        { x: 147, y: 605, w: 647, h: 272, id: 'mjdbia', mx: 139,
+          hv: this.menuHover.includes(i0 + 2) },
+        { x: 891, y: 605, w: 651, h: 272, id: 'mjdb4', mx: 885,
+          hv: this.menuHover.includes(i0 + 3) },
+      ];
+      if (masc && masc.complete && masc.naturalWidth) {
+        for (const t of TARJ) {
+          if (!t.hv) continue;
+          // máscara al borde INFERIOR (mockup): origen y = borde − 265
+          c.drawImage(masc, ax + t.mx, ay + (t.y + t.h - 265),
+            masc.naturalWidth, masc.naturalHeight);
+        }
+      }
+      for (const t of TARJ) {
+        rects.push(this._mapRect({ x: ax + t.x, y: ay + t.y,
+          w: t.w, h: t.h, id: t.id }));
+      }
+    } else {
+      // FALLBACK r185 · título + dos tarjetas de modo (tal cual)
+      // r258c · sin el volver pequeño, el título sube a su hueco (250)
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.fillStyle = '#e8b45a';
+      c.font = '800 27px Outfit, system-ui, sans-serif';
+      c.fillText(T('mj_crear_t'), x0, y);
+      y += 30;
+      this._modeCard(rects, 'mjnorm', x0, y, w0, 150,
+        T('mj_norm_t'), T('mj_norm_s'), '#2f9e44', '#1e7c33',
+        PP_ICONS.match);
+      y += 174;
+      this._modeCard(rects, 'mjduel', x0, y, w0, 150,
+        T('mj_duel_t'), T('mj_duel_s'), '#ba58ff', '#7a1fd0',
+        PP_ICONS.match);
+      y += 174;
+      // FASE 251 · DOBLES · las parejas también en el fallback (sin arte)
+      this._modeCard(rects, 'mjdbia', x0, y, w0, 150,
+        T('db_mj_ia_t'), T('db_mj_ia_s'), '#ff6026', '#d02c00',
+        PP_ICONS.match);
+      y += 174;
+      this._modeCard(rects, 'mjdb4', x0, y, w0, 150,
+        T('db_mj_4_t'), T('db_mj_4_s'), '#1ed8cc', '#0a8892',
+        PP_ICONS.match);
     }
-    y += 108;
-    c.textAlign = 'left';
-    c.textBaseline = 'alphabetic';
-    c.fillStyle = '#e8b45a';
-    c.font = '800 27px Outfit, system-ui, sans-serif';
-    c.fillText(T('mj_crear_t'), x0, y);
-    y += 30;
-    this._modeCard(rects, 'mjnorm', x0, y, w0, 150,
-      T('mj_norm_t'), T('mj_norm_s'), '#2f9e44', '#1e7c33',
-      PP_ICONS.match);
-    y += 174;
-    this._modeCard(rects, 'mjduel', x0, y, w0, 150,
-      T('mj_duel_t'), T('mj_duel_s'), '#ba58ff', '#7a1fd0',
-      PP_ICONS.match);
     c.restore();
     this._menuMap = mm0;
   }
@@ -3939,11 +4734,43 @@ export class PingPongGame {
     this._menuMap = mm0;
   }
 
+  /** fase 273 · P4 · une dos zonas sucias (px del lienzo virtual, recortadas
+   *  a sus límites). null o vacía = «no sé qué cambió» = subida completa. */
+  _menuZonaUne(a, b) {
+    const W = CONFIG_MENUS.lienzo.ancho, H = CONFIG_MENUS.lienzo.alto;
+    const norm = (z) => z ? {
+      x: Math.max(0, Math.min(W, z.x)),
+      y: Math.max(0, Math.min(H, z.y)),
+      w: Math.min(W, z.x + z.w) - Math.max(0, z.x),
+      h: Math.min(H, z.y + z.h) - Math.max(0, z.y),
+    } : null;
+    const ra = norm(a), rb = norm(b);
+    if (!ra || ra.w <= 0 || ra.h <= 0) return (rb && rb.w > 0 && rb.h > 0) ? rb : null;
+    if (!rb || rb.w <= 0 || rb.h <= 0) return ra;
+    const x0 = Math.min(ra.x, rb.x), y0 = Math.min(ra.y, rb.y);
+    const x1 = Math.max(ra.x + ra.w, rb.x + rb.w);
+    const y1 = Math.max(ra.y + ra.h, rb.y + rb.h);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
   /** Pinta el panel y deja en menuRects las zonas clicables (px canvas).
    *  v2.28: página principal en ACORDEÓN — las secciones se contraen y solo
-   *  se despliega la que se selecciona (menuSec). */
-  drawMenu() {
+   *  se despliega la que se selecciona (menuSec).
+   *  fase 273 · P4 · drawMenu(zona) admite la ZONA SUCIA del repintado
+   *  dirigido (hover r105, tick del medallón legado) en px del LIENZO
+   *  VIRTUAL; drawMenu() sin zona — las ~180 llamadas existentes, intactas —
+   *  sigue siendo repintado completo. La zona sólo se atiende en ramas
+   *  autorizadas (cartela Main y multi) y con el flash F177 apagado; en
+   *  cualquier otro caso _menuTexSube sube las TRES panelas como siempre. */
+  drawMenu(zona) {
     this._menuDrawPend = false;   // r105 · cualquier repintado real atiende el hover pendiente
+    this._menuZonaPend = (zona && zona.w > 0 && zona.h > 0)
+      ? this._menuZonaUne(zona, this._menuZonaPend) : null;
+    this._menuZonaAutorizada = false;
+    // fase 271 · P1b · el estado «esta página pinta badge del Pulso» se
+    // re-decide en CADA repintado (lo fija _pintaMedallon): el tick r87 de
+    // updateMenu sólo anima páginas que DE VERDAD tienen medallón.
+    this._medPaginaConBadge = false;
     const c = this.menuCanvas.getContext('2d');
     if (!c) return;
     // r67 · FASE 161 · lienzo PANORÁMICO: el Vestíbulo ('main') pinta a
@@ -3953,6 +4780,9 @@ export class PingPongGame {
     const W = CONFIG_MENUS.lienzo.ancho, H = CONFIG_MENUS.lienzo.alto;
     const rects = [];
     const over = this.rules.state === 'over';
+    // r255 · PERFIL1 · la cartela secundaria de perfil SÓLO vive en 'main':
+    // cualquier repintado de otra página la oculta de inmediato
+    this._perfilBanner(false);
 
     const rr = (x, y, w, h, r) => {
       c.beginPath();
@@ -3988,7 +4818,9 @@ export class PingPongGame {
     const _uiNom = this.menuPage === 'main' ? 'Main'
       : this.menuPage === 'jugar' ? 'Jugar'
       : this.menuPage === 'escalera' ? 'Escalera'
-      : this.menuPage === 'entrena' ? 'Entrena' : null;
+      : this.menuPage === 'entrena' ? 'Entrena'
+      : this.menuPage === 'opts' ? 'Ajustes'   // AJUS2 · fase 214
+      : this.menuPage === 'tienda' ? 'Tienda' : null;   // fase 218 · SHOP1
     const uiCart = _uiNom ? this._uiCartelaDef(_uiNom) : null;
     // r172 · UNA SOLA PIEZA: la cartela Escalera retira el arco de tres
     // rodajas y monta su PANELA DEDICADA (lienzo completo, sin ranuras).
@@ -4004,8 +4836,17 @@ export class PingPongGame {
       this._menuLados = ['ESC'];
     } else {
       if (this._menuPanelaEscalera) this._menuPanelaEscalera.visible = false;
-      this._menuArco(uiCart && this._uiModo(_uiNom)
-        ? (uiCart.lados || ['C']) : ladosPag);
+      // fase 218 · SHOP1 · la cartela Main COMPARTE el arco con la
+      // cartela shop flotante (mockup del dueño: «al lado de la cartela
+      // principal»): la Main monta TAMBIÉN la L — tangente a la C por la
+      // fórmula r69 (la C sigue AL FRENTE, yaw 0, ancla intacta). La L
+      // queda vacía en las demás cartelas (cero impacto).
+      let ladosCart = (uiCart && this._uiModo(_uiNom))
+        ? (uiCart.lados || ['C']) : ladosPag;
+      if (_uiNom === 'Main' && ladosCart.indexOf('L') < 0) {
+        ladosCart = ['L'].concat(ladosCart);
+      }
+      this._menuArco(ladosCart);
     }
     if (LEG) {
       // r163c · CON CARTELA, SIN CONCHA: la cartela pinta SU panela
@@ -4033,12 +4874,23 @@ export class PingPongGame {
         'champs', 'train', 'carrera', 'carreradiv', 'champuno',
         'rankme', 'rank', 'champhist', 'hallpick', 'dueloask',
         'jugar', 'perfil', 'perfil_edit',   // r156 · MI PERFIL + JUGAR
+        'eco', 'perfiles',   // r241 · ECONOMÍA y PERFILES pintan nativo (sin placa legada)
+        'pin',   // r243 · PIN1 · el pad numérico también pinta nativo
         'optsJuego', 'optsSala', 'optsSalaRoom', 'optsSalaMesa',
-        'optsSalaBola', 'optsSalaHall', 'optsSonido', 'optsVisual',
+        // r250 · MESAS1 · 'optsSalaBola' fuera del listado con su página
+        'optsSalaHall', 'optsSonido', 'optsVisual',
         // r157 · 'optsPerfil' fuera: la categoría PERFIL Y DATOS se mudó a
         // MI PERFIL › EDITAR › DATOS
         'optsRendi', 'optsPala',
-        'join', 'name', 'gripname', 'trainext', 'trainarea']
+        'join', 'name', 'gripname', 'trainext', 'trainarea',
+        // r205 · FUERA LA PLACA NEGRA (informe del dueño: «un rectángulo
+        // negro grande sobre la cartela que no tiene ningún sentido» en
+        // Buscar Rival y Amigos): estas páginas pintan NATIVO a lienzo
+        // completo (_multiBusca/_multiAmigos) — la placa legado 1024×1536
+        // asomaba donde el contenido no la cubría. finpartido también
+        // pinta nativo (su gradiente opaco la tapaba, se deja fuera por
+        // higiene y ahorro de overdraw).
+        'mjbusca', 'mjamigos', 'finpartido']
         .includes(this.menuPage);
       // r80 · 'rank' se migra a banda (fuera la placa legada que se pintaba
       // DETRÁS de la tabla nueva). r84 · F180: trainext y trainarea quedan
@@ -4161,14 +5013,27 @@ export class PingPongGame {
     // r67 · FASE 161 · EL VESTÍBULO: la página principal se compone a
     // canvas completo desde CONFIG_MENUS (cabecera + 3 paneles + dock).
     if (this.menuPage === 'main') {
+      // r255 · PERFIL1 · CARTELA SECUNDARIA de perfil sobre la Main
+      // (malla hija de la panela C — redibujado por firma, no por frame)
+      this._perfilBanner(true);
       // r161 · CARTELA ARTÍSTICA del tema (Main): si el arte COMPLETO del
       // tema está en caché pinta la cartela única (fondo + logo + palas +
       // botones con estado _on al apuntar); si falta UNA pieza, el
       // vestíbulo legado sigue sin cambios (fallback progresivo).
       if (this._uiModo('Main') && this._uiCartela('Main', rects)) {
+        // fase 218 · SHOP1 · la CARTELA SHOP FLOTANTE al lado izquierdo de
+        // la Main (panela L del arco — mockup del dueño): arte shop.png
+        // RECORTADO a su alfa + hit que abre la cartela TIENDA. Las alertas
+        // promo_*.png viven en mallas vivas hijas de la L (_shopTick:
+        // flotación + halo que destella cada 10 s + rotación de la lista).
+        // r249 · SHOP5 · el CONMUTADOR manda (Ajustes › Visuales › Tienda
+        // en el salón): apagada, SIN mini-cartela y SIN hit — y _shopTick
+        // deja SUS mallas en cero (0 mallas de tienda en el salón).
+        if (this.shopSalonOn !== false) this._uiShopCartela(rects);
         this.menuRects = rects;
         this._menuState = this.rules.state;
         this._menuTipDraw(c, rects);   // tooltip del control apuntado
+        this._menuZonaAutorizada = true;   // fase 273 · P4 · cartela Main: hover in-rect
         this._menuTexSube();
         return;
       }
@@ -4179,11 +5044,57 @@ export class PingPongGame {
       this._menuTexSube();
       return;
     }
+    // fase 218 · SHOP1 · CARTELA TIENDA: se abre desde la shop flotante y
+    // al abrirse DESAPARECEN TODAS las cartelas presentes («al pulsar sobre
+    // shop.png se abrirá una nueva cartela desapareciendo todas las que
+    // estuviesen presentes antes de abrirla» — dueño) · TIENDA1 · fase 238 ·
+    // MONTADA con el arte del dueño (tienda_es/en.webp): monedero real, 3
+    // destacados, hit RECARGAR y los 8 botones del mockup (máscara +
+    // sonidito) + las 5 sub-cartelas de recurso (tienda_<tipo>). Sin arte
+    // cae al montaje vacío de siempre (fallback progresivo, pacto r218).
+    if (this.menuPage === 'tienda' ||
+        this.menuPage.indexOf('tienda_') === 0) {
+      if (this.menuPage === 'tienda') {
+        if (this.drawMenuTienda(rects)) {
+          this.menuRects = rects;
+          this._menuState = this.rules.state;
+          this._menuTipDraw(c, rects);
+          this._menuTexSube();
+          return;
+        }
+        if (this._uiModo('Tienda') && this._uiCartela('Tienda', rects)) {
+          this.menuRects = rects;
+          this._menuState = this.rules.state;
+          this._menuTipDraw(c, rects);
+          this._menuTexSube();
+          return;
+        }
+        this.menuPage = 'main';   // sin arte: fallback progresivo, nada roto
+        this.drawMenu();
+        return;
+      }
+      // sub-cartelas de recurso — pintor propio, sin arte externo que pierda
+      if (this.drawMenuTiendaSub(rects, this.menuPage.slice('tienda_'.length))) {
+        this.menuRects = rects;
+        this._menuState = this.rules.state;
+        this._menuTipDraw(c, rects);
+        // fase 275 · FX DE COMPRA: los saltos del contador llegan con ZONA
+        // (la línea de saldo) — autorizada SÓLO con el fx vivo (contrato
+        // P4 intacto: cualquier otro repintado de la tienda sigue completo)
+        if (this._compraFx) this._menuZonaAutorizada = true;
+        this._menuTexSube();
+        return;
+      }
+      this.menuPage = 'tienda';   // tipo desconocido: de vuelta a la tienda
+      this.drawMenu();
+      return;
+    }
     if (this.menuPage === 'multi') {
       this.drawMenuMulti(rects);
       this.menuRects = rects;
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);   // r96 · tooltip del control apuntado
+      this._menuZonaAutorizada = true;   // fase 273 · P4 · multi: hover in-rect
       this._menuTexSube();
       return;
     }
@@ -4265,6 +5176,34 @@ export class PingPongGame {
       this.menuRects = rects;
       this._menuState = this.rules.state;
       this._menuTipDraw(c, rects);   // r96 · tooltip del control apuntado
+      this._menuTexSube();
+      return;
+    }
+    // r241 · ECON1 · página ECONOMÍA — el panel resumen de todas las pruebas
+    if (this.menuPage === 'eco') {
+      this.drawMenuEconomia(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
+    // r241 · página PERFILES — varios jugadores en el mismo dispositivo
+    if (this.menuPage === 'perfiles') {
+      this.drawMenuPerfiles(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
+    // r243 · PIN1 · página PIN — pad numérico para desbloquear/autorizar/
+    // poner el PIN de un perfil (protección opt-in en gafas compartidas)
+    if (this.menuPage === 'pin') {
+      this.drawMenuPin(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
       this._menuTexSube();
       return;
     }
@@ -4358,7 +5297,19 @@ export class PingPongGame {
       this._menuTexSube();
       return;
     }
+    // AJUS2 · fase 214 · página AJUSTES: si el arte completo de la
+    // CARTELA AJUSTES llegó (misma base de cristal que Jugar + 6 barras
+    // del dueño), la cartela manda; si falta UNA pieza, la rejilla
+    // legada sigue sin cambios (fallback progresivo, mismo pacto que
+    // Jugar/Escalera/Entrena).
     if (this.menuPage === 'opts') {
+      if (this._uiModo('Ajustes') && this._uiCartela('Ajustes', rects)) {
+        this.menuRects = rects;
+        this._menuState = this.rules.state;
+        this._menuTipDraw(c, rects);   // tooltip del control apuntado
+        this._menuTexSube();
+        return;
+      }
       this.drawMenuOpts(rects);
       this.menuRects = rects;
       this._menuState = this.rules.state;
@@ -4563,15 +5514,11 @@ export class PingPongGame {
    *  número de OTROS jugadores online; con invitación pendiente pasa a
    *  ÁMBAR con «!» (aviso que no se puede perder). Se apoya en la esquina
    *  superior derecha de la tarjeta, medio fuera, como las badges reales. */
-  _pintaMedallon(r, rs) {
-    if (!r) return;
-    const c = this.menuCanvas.getContext('2d');
-    // r67 · pinta SIEMPRE en coordenadas de canvas: save/reset/restore —
-    // vive tanto en el legado (transform activo) como en el Vestíbulo y en
-    // el repintado del temporizador de updateMenu (transform heredado).
-    c.save();
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    const cx = r.x + r.w - 30, cy = r.y + 2;
+  /** fase 271 · P1b · pincel ÚNICO del badge del Pulso: el fallback
+   *  (hornearlo en el lienzo grande) y el overlay (canvas propio) pintan
+   *  EXACTAMENTE lo mismo — mismo pulso, mismos colores, misma cifra —
+   *  la sonda P1b compara ambos píxel a píxel como guarda de calidad. */
+  _medallonBadgePinta(c, cx, cy, rs) {
     const conInvita = rs.hayInvitas();
     const t = performance.now() / 1000;
     const pulso = 1 + Math.sin(t * 4.4) * 0.09;             // respiración
@@ -4592,7 +5539,122 @@ export class PingPongGame {
     c.font = '900 ' + Math.round(R * 1.15) + 'px Outfit, system-ui, sans-serif';
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillText(conInvita ? '!' : String(rs.nOnline), cx, cy + 1);
+  }
+
+  _pintaMedallon(r, rs) {
+    if (!r) return;
+    // fase 271 · P1b · esta página SÍ pinta badge (hub multi o vestíbulo
+    // legado) — el tick r87 tiene trabajo aquí. Si la zona del badge cabe
+    // entera en UNA panela, el badge NO se hornea en el lienzo grande: lo
+    // pinta el overlay propio (sincro al final de _menuTexSube). Si no
+    // cabe, se devuelve el pintado legado intacto (drawMenu cada 0,5 s).
+    this._medPaginaConBadge = true;
+    if (this._medallonOverlayPrepara(r)) return;
+    const c = this.menuCanvas.getContext('2d');
+    // r67 · pinta SIEMPRE en coordenadas de canvas: save/reset/restore —
+    // vive tanto en el legado (transform activo) como en el Vestíbulo y en
+    // el repintado del temporizador de updateMenu (transform heredado).
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const cx = r.x + r.w - 30, cy = r.y + 2;
+    this._medallonBadgePinta(c, cx, cy, rs);
     c.restore();   // r67 · devuelve el transform del pintado en curso
+  }
+
+  /* ======================================================================
+   *  fase 271 · P1b · OVERLAY DEL MEDALLÓN — el badge del Pulso vive en
+   *  canvas propio (128×128 ≈ 0,06 MB por subida) colgado de la panela
+   *  que hospeda la tarjeta Multijugador. El lienzo grande deja de
+   *  repintar cada 0,5 s por el medallón (−17,2 ms de CPU y −19,7 MiB de
+   *  subida por tick — eran ~39,4 MiB/s sostenidos). Tres piezas:
+   *  · _medallonOverlayPrepara  — decide si la zona es viable (cabe entera
+   *    en UNA panela); devuelve true y el pintado grande sale sin badge.
+   *  · _medallonOverlaySincro   — al final de CADA _menuTexSube: coloca,
+   *    redibuja y enciende el overlay, o lo apaga (página/sin badge).
+   *  · _medallonOverlayTick     — el pulso de 0,5 s de updateMenu: repinta
+   *    SOLO el canvas pequeño (misma cadencia y mismo pincel que r87).
+   *  El rayo no cambia: intersectObjects(_menuPanelas, false) no ve hijos
+   *  y el overlay anula SU raycast además (como el barrido r83).
+   *  ====================================================================== */
+  _medallonOverlayPrepara(r) {
+    if (!this._medOv || !this.menuOpen) return false;
+    // zona del badge con margen para halo+borde+pulso: 128 px centrados
+    // en el centro del badge (la r87 lo pinta en la esquina del rect)
+    const cx = r.x + r.w - 30, cy = r.y + 2;
+    const Z = 128, zx = cx - Z / 2, zy = cy - Z / 2;
+    // huésped: UNA panela que contenga la zona entera (margen 2 px —
+    // fuera de las esquinas redondeadas r70 de la silueta)
+    let host = null;
+    for (const pa of CONFIG_MENUS.arco.panelas) {
+      if (zx >= pa.x + 2 && zx + Z <= pa.x + pa.w - 2 &&
+          zy >= 2 && zy + Z <= CONFIG_MENUS.lienzo.alto - 2) {
+        host = pa; break;
+      }
+    }
+    if (!host) return false;
+    this._medZona = { x: zx, y: zy, w: Z, h: Z, cx, cy };
+    this._medHost = host;
+    this._medZonaPend = true;
+    return true;
+  }
+
+  _medallonOverlaySincro() {
+    const ov = this._medOv;
+    if (!ov) return;
+    if (!this._medZonaPend || !this._medZona || !this._medHost ||
+        !this.menuOpen) {
+      if (ov.visible) ov.visible = false;
+      this._medZonaPend = false;
+      return;
+    }
+    this._medZonaPend = false;
+    const pa = this._medHost, z = this._medZona;
+    const hostMesh = this._menuPanelaDe && this._menuPanelaDe[pa.id];
+    if (!hostMesh) { ov.visible = false; return; }
+    // px de lienzo → metros de la panela (fórmula r69:
+    // anchoM = (w_rodaja / alto_lienzo) · altoM — la escala es común
+    // a ambos ejes por la derivación del aspecto r69/r70)
+    const esc = pa.altoM / CONFIG_MENUS.lienzo.alto;
+    const tamM = z.w * esc;
+    // geometría y asiento SOLO si cambian (sin realloc por sincro)
+    if (ov.geometry.parameters.width !== tamM) {
+      ov.geometry.dispose();
+      ov.geometry = new THREE.PlaneGeometry(tamM, tamM);
+    }
+    if (ov.parent !== hostMesh) hostMesh.add(ov);
+    ov.position.set(
+      (z.x + z.w / 2 - pa.x - pa.w / 2) * (pa.anchoM / pa.w),
+      -((z.y + z.h / 2) - CONFIG_MENUS.lienzo.alto / 2) * esc,
+      0.003);   // delante de la panela, DEBAJO del barrido r83 (0,004)
+    ov.visible = true;
+    this._medallonOverlayTick(true);   // estrena frame ya (sin esperar 0,5 s)
+    this._medQATicks++;                // asa QA (sonda P1b)
+  }
+
+  _medallonOverlayTick(fuerza) {
+    const ov = this._medOv;
+    if (!ov || !ov.visible || !this._medZona) return;
+    const c = this._medOvCv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, 128, 128);
+    const rs = this.social;
+    if (!rs) return;
+    // el centro del badge cae en el CENTRO de la zona (64,64) — el mismo
+    // pincel r87 con el MISMO reloj (performance.now) → mismo pulso
+    this._medallonBadgePinta(c, 64, 64, rs);
+    this._medOvTex.needsUpdate = true;
+    this._medQATicks++;                // asa QA (sonda P1b)
+  }
+
+  /** fase 271 · P1b · el overlay ES HIJO de su panela: hereda posición y
+   *  cascada del FX r83, pero la OPACIDAD y el COLOR del pulso viven en
+   *  el material de cada malla — se copian aquí en cada tick del FX para
+   *  que el badge entre, salga y pulse EXACTAMENTE con su panela. */
+  _medallonFxCopia() {
+    const ov = this._medOv;
+    if (!ov || !ov.visible || !ov.parent || !ov.parent.material) return;
+    ov.material.opacity = ov.parent.material.opacity;
+    ov.material.color.copy(ov.parent.material.color);
   }
 
   /** r87→r70 · TARJETA DE INVITACIÓN en VIRTUALES de la panela C —
@@ -4758,8 +5820,12 @@ export class PingPongGame {
       im = new Image();
       im.onload = () => {
         try {
-          if (this.menuOpen && this.menuPage === 'perfil_edit' &&
-              (this._peTab || '') === 'halls') this.drawMenu();
+          // TIENDA2 · la tienda de HALLS también repinta cuando llega su
+          // frontal (mismo contrato que la cartela del perfil)
+          if (this.menuOpen &&
+              ((this.menuPage === 'perfil_edit' &&
+                (this._peTab || '') === 'halls') ||
+               this.menuPage === 'tienda_hall')) this.drawMenu();
         } catch (eHI) { /* el repintado jamás tumba el frame */ }
       };
       im.src = url;
@@ -5103,8 +6169,10 @@ export class PingPongGame {
    *  (0.50→0.89) y SANGRE. Para los volver que viven en filas (el par
    *  REINTENTAR/VOLVER del error de red, el paso atrás del crear-sala).
    *  Devuelve false si el arte no llegó (el llamador pinta el suyo). */
-  _btnVolverRect(rects, id, x, y, w, h) {
-    const c = this.menuCanvas.getContext('2d');
+  _btnVolverRect(rects, id, x, y, w, h, c2) {
+    // FIN4 · c2 opcional: contexto del banner cuando la cartela se pinta
+    // fuera del arco (fase 208) — por defecto, el lienzo del menú.
+    const c = c2 || this.menuCanvas.getContext('2d');
     const A2 = this._icoArt || {};
     const imN = A2.volver, imOn = A2.volverOn;
     const okN = imN && imN.complete && imN.naturalWidth;
@@ -5227,9 +6295,23 @@ export class PingPongGame {
       c.fillText(T('menu_hint'), pC.x + pC.w / 2, 1348);
     }
     // BANDA DE NAVEGACIÓN COMÚN sobre el bloque central: ATRÁS + título
-    const esPrompt = this.menuPage === 'salirask' || this.menuPage === 'hallask';
+    // SALIR1 · fase 236 · el DUELOASK entra en el grupo PROMPT: los tres
+    // prompts comparten la CARTELA COMÚN del dueño (su título ya vive en
+    // la banda grande del arte — no se duplica en la cabecera de la concha)
+    const esPrompt = this.menuPage === 'salirask' ||
+      this.menuPage === 'hallask' || this.menuPage === 'dueloask';
+    // r258b · el dueño aclara: el VOLVER de las cartelas es el de SIEMPRE —
+    // el banner de la concha, arriba a la izquierda, en TODAS las páginas
+    // (multi incluida). Se retira la omisión r258 y el VOLVER del pie: un
+    // solo volver por cartela, como siempre.
     {
-      const bx = pC.x + 36, by = 36, bw = 250, bh = 84;
+      const bx = pC.x + 36, by = 36, bw = 250, bh = 120;
+      // r205 · MÁS GRANDE Y LEGIBLE (informe del dueño: «el botón de
+      // volver en las esquinas superiores izquierdas está muy pequeño en
+      // comparación con el resto de botones y casi no se lee»): el banner
+      // 300×128 del dueño pasa de h 84 (197×84) a h 120 → 281×120, +53 %
+      // de alto y +43 % de ancho; el rótulo autoajusta a la ventana libre
+      // del arte y la banda de título desplaza sola (tx = bx + vw + 34).
       const hovered = this.menuHover.includes(rects.length);
       // r177 · VOLVER = el BANNER del dueño (pala + marco dorado) con el
       // texto DENTRO (petición: «el icono de la pala para volver que
@@ -5246,8 +6328,13 @@ export class PingPongGame {
         c.font = '800 32px Outfit, system-ui, sans-serif';
         c.fillText(T('btn_back'), bx + 94, by + bh / 2 + 1);
       }
+      // r258c · en la elección de MODALIDAD de multi (_mjCrear) el banner
+      // de concha ES el volver de la página (el pequeño propio se retiró):
+      // el despachador lo dirige al landing con mjcrearsel — un nivel
+      // arriba, como hacía el volver retirado. Resto de páginas intactas.
       rects.push({ x: bx - 6, y: by - 4, w: (vw || bw) + 12, h: bh + 8,
-        id: sh.volver });
+        id: (this.menuPage === 'multi' && this._mjCrear)
+          ? 'mjcrearsel' : sh.volver });
       // TÍTULO con medallón a la derecha del ATRÁS (los PROMPTS pintan el
       // suyo grande y centrado: la concha no lo duplica)
       if (!esPrompt) {
@@ -5449,6 +6536,12 @@ export class PingPongGame {
    *  expresiones que pintaba el HUB de r111-r115.
    *  ===================================================================== */
   _vestSubPorId(id, def) {
+    // r241 · ECON1 · el estado económico del día viaja EN el subtítulo de
+    // cada tile («hoy X/N mon») y avisa cuando el modo o el día llegaron a
+    // su tope. El texto bruto lo calcula _vestSubBruto (igual que siempre).
+    return this._ecoSubTile(id, this._vestSubBruto(id, def));
+  }
+  _vestSubBruto(id, def) {
     const yn = (v) => (v ? T('yes') : T('no'));
     switch (id) {
       case 'start':
@@ -5532,6 +6625,25 @@ export class PingPongGame {
   _uiCartelaDef(nombre) {
     const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
     return (tema && tema.cartelas && tema.cartelas[nombre]) || null;
+  }
+
+  /** r205 · OFFSET DE CENTRADO de una cartela del tema sobre su rodaja:
+   *  MJ1c llevó la C de 1472 a 1800 px y los defs del tema siguen medidos
+   *  sobre 1472 (botones Jugar 90+620+52+620+90 = 1472 exactos) — sin
+   *  offset, la composición entera cae 164 px a la izquierda del centro
+   *  de la panela (informe del dueño: «cartelas con los contenidos sin
+   *  centrar al hacerla más grande»). entera=false → mitad del delta
+   *  (centrar composición); entera=true → delta COMPLETO (muebles anclados
+   *  a la derecha, banderas de la Main). unaPieza (Escalera, geometría
+   *  propia sobre su panela dedicada) y panelas no-C: 0. */
+  _uiDesvia(def, entera) {
+    if (!def || def.unaPieza) return 0;
+    const idP = (def.lados && def.lados.length) ? def.lados[0]
+      : (def.panela || 'C');
+    if (idP !== 'C') return 0;
+    const pa = CONFIG_MENUS.arco.panelas.find((q) => q.id === 'C');
+    if (!pa || pa.w <= 1472) return 0;
+    return entera ? (pa.w - 1472) : Math.round((pa.w - 1472) / 2);
   }
 
   /** Clave de caché SIN extensión: el manifiesto puede traer
@@ -5628,7 +6740,9 @@ export class PingPongGame {
     const pag = this.menuPage === 'main' ? 'Main'
       : this.menuPage === 'jugar' ? 'Jugar'
       : this.menuPage === 'escalera' ? 'Escalera'
-      : this.menuPage === 'entrena' ? 'Entrena' : null;
+      : this.menuPage === 'entrena' ? 'Entrena'
+      : this.menuPage === 'opts' ? 'Ajustes'   // AJUS2 · fase 214
+      : this.menuPage === 'tienda' ? 'Tienda' : null;   // fase 218 · SHOP1
     if (!pag) return;
     if (this._uiCartelaLista(pag)) {
       if (this._uiModoVals[pag] === false &&
@@ -5709,6 +6823,13 @@ export class PingPongGame {
     const pa = pals[0];
     const spanFin = pals[pals.length - 1];
     const spanW = spanFin.x + spanFin.w - pa.x;
+    // r205 · CENTRADO EN LA C ENSANCHADA (MJ1c llevó la rodaja C de 1472
+    // a 1800 px sin re-maquetar los defs del tema, medidos sobre 1472):
+    // la composición completa (capas + botones + rótulos) se centra con
+    // margen (pa.w − 1472) / 2. Banderas = muebles de esquina DERECHA →
+    // conservan su margen original con el delta COMPLETO. atras = mueble
+    // de esquina IZQUIERDA → sin offset. unaPieza (Escalera) y panelas
+    // no-C: geometría propia, sin offset.
     // r173 · pieza DEDICADA: el span manda lo que mide SU lienzo propio
     // (2600 — cartela estrecha), no la suma de las rodajas de lados
     const span = (def.unaPieza && this._menuPanelaEscalera)
@@ -5720,6 +6841,7 @@ export class PingPongGame {
     if (!urls.every((u) => !!this._uiCv[base + u])) return false;
     const c = this.menuCanvas.getContext('2d');
     const ox = pa.x;
+    const oxC = ox + this._uiDesvia(def, false);
     const im = (k) => this._uiCv[base + k];
     // r172 · fondo del montaje: con pieza DEDICADA (unaPieza) se tiende
     // UNA VEZ a lo ancho del span — repetir el arte por rodaja era lo que
@@ -5803,7 +6925,7 @@ export class PingPongGame {
     // lienzo en bucle era el glitch del casco (informe del dueño).
     for (const L of def.capas || []) {
       if (L.vaiven) continue;
-      c.drawImage(im(this._uiK(L.img)), ox + L.x, L.y, L.w, L.h);
+      c.drawImage(im(this._uiK(L.img)), oxC + L.x, L.y, L.w, L.h);
     }
     // r163 · BANDERAS es/en (cartela Main, esquina superior derecha —
     // petición del dueño): pintadas a canvas (sin asset); los ids
@@ -5813,7 +6935,8 @@ export class PingPongGame {
       const activo = this._uiLang();
       for (let i2 = 0; i2 < 2; i2++) {
         const iso = i2 === 0 ? 'es' : 'en';
-        const bx = ox + B2.x + i2 * (B2.w + 14);
+        const bx = ox + B2.x + this._uiDesvia(def, true) +
+          i2 * (B2.w + 14);
         const hovB = this.menuHover.includes(rects.length);
         this._uiBandera(c, iso, bx, B2.y, B2.w, B2.h, hovB, iso === activo);
         rects.push(this._mapRect({ x: bx, y: B2.y, w: B2.w, h: B2.h,
@@ -5857,7 +6980,7 @@ export class PingPongGame {
       const hov = this.menuHover.includes(rects.length);
       const on = hov || selJ === b.id;
       const img = (on && im(bi + '_on')) || im(bi);
-      if (img) c.drawImage(img, ox + b.x, b.y, b.w, b.h);
+      if (img) c.drawImage(img, oxC + b.x, b.y, b.w, b.h);
       const lbl = b.etiquetaKey ? T(b.etiquetaKey) : (b.etiqueta || '');
       if (lbl) {
         // r166 · SIN CORTES (dueño: «los textos deben entrar sin cortes
@@ -5871,8 +6994,12 @@ export class PingPongGame {
         // NORMAL CASE (la captura muestra «Jugar», «Multijugador», «Mi
         // Perfil»… no todo mayúsculas) — _uiCase respeta los que ya
         // traen case propio.
+        // r214 · fase 214 · fFija: fuente FIJA en px de panela para
+        // botones de otra geometría (las barras largas de la cartela
+        // Ajustes) — el escalado kE/520 queda reservado al arte
+        // Main/Jugar que sí se midió sobre 520 px de ancho.
         const kE = b.w / 520;
-        let fUI = Math.min((b.f || 48) * kE, 32 * kE);
+        let fUI = b.fFija ? b.fFija : Math.min((b.f || 48) * kE, 32 * kE);
         const txI = Math.round((b.tx || 150) * kE);
         const txMax = b.w - txI - 30;
         // r179 · con rótulos ALINEADOS A LA IZQUIERDA el techo se mide
@@ -5900,17 +7027,17 @@ export class PingPongGame {
         // resto de cartelas, centrados en el hueco del icono
         if (izdaX != null) {
           c.textAlign = 'left';
-          c.fillText(show, ox + b.x + izdaX, b.y + b.h / 2 + 2);
+          c.fillText(show, oxC + b.x + izdaX, b.y + b.h / 2 + 2);
         } else {
           c.textAlign = 'center';
-          c.fillText(show, ox + b.x + (txI + b.w - 30) / 2,
+          c.fillText(show, oxC + b.x + (txI + b.w - 30) / 2,
             b.y + b.h / 2 + 2);
         }
         c.shadowBlur = 0;
         c.font = '800 34px Outfit, system-ui, sans-serif';   // restaura la del resto
         c.textAlign = 'left';
       }
-      rects.push(this._mapRect({ x: ox + b.x, y: b.y, w: b.w, h: b.h, id: b.id }));
+      rects.push(this._mapRect({ x: oxC + b.x, y: b.y, w: b.w, h: b.h, id: b.id }));
     }
     // r163c · ATRÁS de la cartela: id page:main del despachador.
     // r165 · ARTE DEL DUEÑO (btn_volver.png / _on — petición expresa):
@@ -5950,6 +7077,10 @@ export class PingPongGame {
     // r164 · el RECURSO de la cartela Jugar vive en mallas 3D con
     // crossfade por opacity (_uiVivasTick): el lienzo queda ESTÁTICO y
     // solo se repinta en cambios reales (hover/navegación/arte/flash).
+    // fase 273 · P4 · cartela artística pintada COMPLETA y estable: su
+    // rama queda AUTORIZADA para la subida selectiva de panelas (el hover
+    // de la cartela es in-rect y el arte no anima el lienzo por su cuenta).
+    this._menuZonaAutorizada = true;
     return true;
   }
 
@@ -6264,11 +7395,12 @@ export class PingPongGame {
     // VAIVÉN de la pala (capa con vaiven — cartela Main): seno lento
     // (~6 s) y corto (~1,4 cm) + cabeceo mínimo — vivo, jamás brusco.
     const capaV = (def.capas || []).find((l) => l.vaiven);
+    const dOffV = this._uiDesvia(def, false);   // r205 · centrado C 1800
     if (capaV) {
       const tex = this._uiVivaTex(base + this._uiK(capaV.img));
       if (tex) {
         if (!this._uiMallaPalas) {
-          this._uiMallaPalas = this._uiVivaMalla(mC, capaV.x, capaV.y,
+          this._uiMallaPalas = this._uiVivaMalla(mC, capaV.x + dOffV, capaV.y,
             capaV.w, capaV.h);
         }
         const mp = this._uiMallaPalas;
@@ -6295,7 +7427,7 @@ export class PingPongGame {
       const texIn = this._uiVivaTex(base + this._uiK(R.imgs[selR]));
       if (texIn) {
         if (!this._uiMallaRecIn) {
-          this._uiMallaRecIn = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
+          this._uiMallaRecIn = this._uiVivaMalla(mC, R.x + dOffV, R.y, R.w, R.h);
         }
         const mi = this._uiMallaRecIn;
         // r166 · «se vuelven a invocar al abrir la cartela en función del
@@ -6303,7 +7435,8 @@ export class PingPongGame {
         // re-arma con el crossfade de siempre (sólo 1 recurso a la vez).
         if (mi.material.map !== texIn || !mi.visible) {
           if (!this._uiMallaRecOut) {
-            this._uiMallaRecOut = this._uiVivaMalla(mC, R.x, R.y, R.w, R.h);
+            this._uiMallaRecOut = this._uiVivaMalla(mC, R.x + dOffV, R.y,
+              R.w, R.h);
           }
           const mo = this._uiMallaRecOut;
           if (mi.material.map) {
@@ -6332,6 +7465,1637 @@ export class PingPongGame {
       if (this._uiMallaRecOut) this._uiMallaRecOut.visible = false;
     }
   }
+
+  /* =====================================================================
+   *  fase 218 · SHOP1 · LA TIENDA FLOTANTE (shop.png) — encargo del dueño
+   *  ---------------------------------------------------------------------
+   *  «Vamos a colocar al lado de la cartela principal Main una nueva
+   *  cartela flotante que será shop.png… mostrará superpuesta en su zona
+   *  central azul diferentes alertas de promociones (serán imágenes que
+   *  siempre empezarán por el texto promo_, por ejemplo promo_default.png
+   *  o avisos de alertas en la tienda). Estas alertas serán iconos
+   *  recortados con transparencia que tendrán un ligero movimiento de
+   *  flotación un poco por encima de la cartela de shop y sobre su zona de
+   *  presentación (ventana central azul) y dispondrán de un halo de color
+   *  en su perímetro que fluctuará o destellará de forma periódica cada
+   *  10 segundos. Al pulsar sobre shop.png se abrirá una nueva cartela
+   *  desapareciendo todas las que estuviesen presentes antes de abrirla…
+   *  con el botón volver que borrará la cartela de tienda y volverá a
+   *  mostrar la cartela de main, con shop y el icono de promoción».
+   *  · shop.png vive en la PANELA L del arco (tangente a la C de la
+   *    cartela Main — fórmula r69), pintada a canvas RECORTADA a su alfa
+   *    (regla de oro del proyecto) con su hit (page:tienda).
+   *  · Las alertas promo_*.png viven en MALLAS VIVAS hijas de la panela L
+   *    (lección r83: GPU pura, cero repintados de lienzo): flotación
+   *    suave, HALO aditivo dorado que destella UNA vez por ciclo de 10 s
+   *    y ROTACIÓN de la lista (promos.json) con crossfade de 400 ms.
+   *  · La cartela TIENDA (def data-driven en c02, montaje común) abre
+   *    VACÍA: sólo el Volver de SIEMPRE (page:main) — los contenidos
+   *    llegan en una fase posterior. En 'tienda' la shop NO se pinta
+   *    (pintor exclusivo de la página main) y _shopTick apaga las mallas.
+   *  ===================================================================== */
+  static SHOP = {
+    // arte del dueño (r247 · shop.png 591×512 · promo_*.png recortados con alfa)
+    base: 'assets/ui/UI_Default/Shop/',
+    // r248 · SHOP4 · MINI-CARTELA PEGADA A LA GRANDE (dueño: «el icono de
+    // shop y la ilustración de promo vamos a colocarlas como un añadido de
+    // la cartela con una pequeña cartela propia pegada a la grande como
+    // muestro en el adjunto y el icono de promo encima del carrito sin
+    // solaparse»): el carrito SUELTO de r247 (430×372 a x 274, flotando con
+    // aire) se convierte en UNA PEQUEÑA CARTELA PROPIA de 350×360 vestida
+    // con la MISMA piel que la Main (fondo.png — cristal navy con su borde,
+    // como el adjunto del dueño) y con el borde DERECHO del tablero en
+    // x 948 = el canto izquierdo de la panela C: PEGADA a la gran cartela
+    // (la tangente del arco las une — la pancarta proyectada del adjunto).
+    // r249 · SHOP5 · el top ALINEADO ARRIBA con la cartela principal
+    // (dueño: «debería tener los bordes redondeados y estar alineada por
+    // arriba con la cartela principal y no flotando en un lado»): la Main
+    // cubre la panela desde y 0 — la mini-cartela iguala SU top con
+    // Δ 2 px (el borde redondeado no se come el canto de la panela).
+    x: 598, y: 2, w: 350, h: 360,
+    // EL CARRITO vive DENTRO de la mini-cartela (shop.png es SÓLO el
+    // carrito — alfa limpio, sin tablero horneado): ancho 220, centrado en
+    // X y apoyado 22 px sobre el pie del tablero → su top nace en y≈288
+    // (el carrito bajo del adjunto, con la promo respirando encima).
+    cartW: 220, cartPieM: 22,
+    // LA PROMO, ENCIMA DEL CARRITO SIN SOLAPARLO (dueño): su borde INFERIOR
+    // estático cae en cartTop − promoGap (22 px de aire) y el CENTRO se
+    // recalcula por frame con el alto REAL de la promo viva (cada arte
+    // manda su aspecto). Peor caso —flotación abajo (−10) + latido lleno
+    // (+12,5 %)— deja 5 px de aire sobre el top del carrito:
+    // jamás lo pisa. Movimiento (flotación + lub-dub), halo cada 10 s y
+    // crossfade: INTACTOS (dueño: «tal como lo tenemos ahora»). ventFx
+    // centra la promo en el eje del tablero.
+    ventFx: 0.5, promoGap: 22,
+    promoW: 180,      // ancho de la promo dentro de la mini-cartela (el
+                      // halo ×1.30 = 234 sigue dentro del tablero de 350)
+    flot: 10,         // px de flotación (vaivén suave ~4,5 s)
+    cicloMs: 10000,   // destello del halo + rotación de promos (dueño: 10 s)
+    latMs: 1700,      // SHOP2 · ciclo del LATIDO (lub-dub + pausa — dueño:
+                      // «movimiento de escalado secuencial… como un latido»)
+    latAmp: [0.125, 0.08],   // amplitud de cada golpe (el 2.º, más suave)
+    // TIENDA2 · fase 240 · el ding-dong de la fase 235 se RETIRA (dueño:
+    // «eliminar el pitido del icono de promo que palpita, que resulta
+    // molesto en la cartela principal») — el latido queda sólo visual.
+    halo: [255, 208, 92],   // dorado de la casa
+  };
+
+  /** TIENDA1 · fase 238 · GEOMETRÍA de la cartela TIENDA MONTADA (mockup
+   *  mockup_tienda.jpg del dueño; artes tienda_es/tienda_en 3200×2200).
+   *  Zonas MEDIDAS con barrido de píxeles (scripts/mide_tienda_r238.py):
+   *  ES y EN comparten layout EXACTO (verificado r238b). Coordenadas en
+   *  px DEL ARTE — el pintor las escala a la tarjeta centrada del lienzo
+   *  (margen 36 → 1932×1328, patrón velo FIN2). La MÁSCARA del dueño
+   *  (mascara.png 359×374) encaja 1:1 sobre cada botón del arte. */
+  static TIENDA = {
+    base: 'assets/ui/UI_Default/Shop/',
+    aw: 3200, ah: 2200,           // tamaño nativo del arte
+    margen: 36,                   // tarjeta en el lienzo 3696×1400
+    monX: 3110, monCy: 119,       // monedero: cifra alineada a la derecha
+    // los 3 huecos navy «más vendidos» del arte: [x0, y0, x1, y1]
+    tarjetas: [[65, 566, 861, 895], [906, 581, 1668, 894],
+               [1714, 581, 2480, 895]],
+    // destacados de la casa — productos REALES del catálogo con SUS
+    // precios (la tienda no inventa economía); el dueño los cambia aquí
+    destacados: [
+      { tipo: 'avatar', id: 'maestro' },   // El Maestro · 1200 monedas
+      { tipo: 'bola', id: 'holo' },        // Holo · 450 monedas
+      { tipo: 'marco', id: 'titanio' },    // Titanio · 400 monedas
+    ],
+    // botón RECARGAR MONEDAS (dorado horneado en el arte): hit del aviso
+    recargar: [2520, 552, 3199, 930],
+    // los 8 botones inferiores del mockup: [x0, y0, x1, y1, id]
+    botones: [
+      [93, 1754, 479, 2151, 'tienda:avat'],
+      [482, 1754, 855, 2151, 'tienda:marco'],
+      [861, 1754, 1233, 2151, 'tienda:bola'],
+      [1238, 1754, 1602, 2151, 'tienda:pala'],
+      [1607, 1754, 1975, 2151, 'tienda:hall'],
+      [1979, 1754, 2348, 2151, 'tienda:mesa'],
+      [2353, 1754, 2723, 2151, 'tienda:av3d'],
+      [2727, 1754, 3094, 2151, 'tienda:poder'],
+    ],
+    // cartelas de recurso YA MONTADAS en la fase 238 — el resto de
+    // botones existe (el arte los hornea) y avisa «próximamente» honesto
+    // r250 · MESAS1 · la MESA entra montada (dueño: «la apariencia de la
+    // Mesa debe desaparecer de Ajustes y colocarse en el apartado de Mesas
+    // de la tienda») — el botón tienda:mesa del arte deja de avisar.
+    montadas: { avat: 'avatar', marco: 'marco', bola: 'bola', mesa: 'mesa',
+                hall: 'hall', poder: 'poder' },
+  };
+
+  /** fase 218 · CARGA del arte de la tienda flotante (una vez por sesión;
+   *  cada llegada repinta el menú abierto — mismo contrato que _uiArteLlego).
+   *  shop.png + la LISTA de alertas (promos.json del dueño): el nombre ES
+   *  el contrato — imágenes promo_*.png recortadas; sin JSON o sin lista
+   *  cae a promo_default.png (nunca rompe). */
+  _shopArte() {
+    if (this._shopImgs) return this._shopImgs;
+    const SH = this.constructor.SHOP;
+    const im = new Image();
+    this._shopImgs = { shop: im, ok: false };
+    im.onload = () => {
+      this._shopImgs.ok = true;
+      this._uiCv[SH.base + 'shop'] = im;   // caché estándar (_uiVivaTex)
+      try { if (this.menuOpen) this.drawMenu(); } catch (eSH) { /* */ }
+    };
+    im.onerror = () => {
+      // fase 235 · «un arte para la versión en inglés de la tienda» (dueño):
+      // con idioma EN el PRIMER intento es shop_en.png (arte inglés que el
+      // dueño subirá a assets/ui/UI_Default/Shop/); si no existe, el arte
+      // NEUTRO de siempre sigue en pie — la tienda nunca se queda vacía.
+      // BUG v3.11.15 (reporte del dueño: «en la versión de inglés no
+      // tenemos tienda»): el fallback REINTENTABA shop_en.png — el MISMO
+      // archivo que ya falló — y el segundo error marcaba fallo=true sin
+      // probar jamás shop.png: la cartela flotante no se pintaba en EN y
+      // con ella desaparecía la ENTRADA a la tienda. Ahora el 2.º intento
+      // es el arte NEUTRO shop.png (mismo contrato que _tiendaArte:
+      // tienda_en.webp → tienda_es.webp, que SÍ caía bien).
+      if (this._uiLang() === 'en' && !this._shopImgs._enProbado) {
+        this._shopImgs._enProbado = true;
+        im.src = SH.base + 'shop.png';
+      } else {
+        this._shopImgs.fallo = true;
+      }
+    };
+    im.src = (this._uiLang() === 'en')
+      ? SH.base + 'shop_en.png' : SH.base + 'shop.png';
+    this._shopPromoLis = [];     // nombres promo_*.png cargados (en orden)
+    this._shopPromoIdx = 0;
+    this._shopCiclo = -1;
+    try {
+      fetch(SH.base + 'promos.json', { cache: 'no-cache' })
+        .then((r2) => (r2.ok ? r2.json() : Promise.reject(new Error('http'))))
+        .then((j) => {
+          const lis = Array.isArray(j) ? j
+            : (j && Array.isArray(j.promos)) ? j.promos : [];
+          this._shopCargaPromos(lis.length ? lis : ['promo_default.png']);
+        })
+        .catch(() => this._shopCargaPromos(['promo_default.png']));
+    } catch (eF) { this._shopCargaPromos(['promo_default.png']); }
+    return this._shopImgs;
+  }
+
+  /** fase 218 · Carga UNA A UNA las alertas promo_*.png de la lista (el
+   *  nombre ES el contrato: fuera nombres que no empiezan por promo_; una
+   *  promo ausente se ignora sin romper la lista). */
+  _shopCargaPromos(nombres) {
+    const SH = this.constructor.SHOP;
+    for (const n of nombres) {
+      const nom = String(n || '');
+      if (nom.indexOf('promo_') !== 0) continue;   // contrato del dueño
+      const im = new Image();
+      im.onload = () => {
+        this._uiCv[SH.base + nom.replace(/\.png$/i, '')] = im;
+        if (this._shopPromoLis.indexOf(nom) < 0) this._shopPromoLis.push(nom);
+        try { if (this.menuOpen) this.drawMenu(); } catch (eP) { /* */ }
+      };
+      im.onerror = () => { /* el dueño la retiró: fuera sin ruido */ };
+      im.src = SH.base + nom;
+    }
+  }
+
+  /** fase 218 · PINTOR de la cartela shop flotante en la panela L (al lado
+   *  IZQUIERDO de la Main — mockup del dueño): arte RECORTADO a su alfa +
+   *  hit que abre la cartela TIENDA. Devuelve false sin arte (la Main
+   *  sigue tal cual — fallback progresivo, cero riesgo).
+   *  r248 · SHOP4 · la shop ya NO es el carrito suelto: es UNA PEQUEÑA
+   *  CARTELA PROPIA (la piel EXACTA de la Main — fondo.png del tema, ya en
+   *  caché porque _uiCartela('Main') acaba de pintar con ella; sin ella en
+   *  caché, cristal navy del cauce común) PEGADA al canto izquierdo de la
+   *  gran cartela, con el carrito del dueño DENTRO y la promo flotando
+   *  ENCIMA sin solaparlo (_shopTick). El apuntado ENCIEDE la mini-cartela
+   *  entera (mismo lenguaje que los medallones). */
+  _uiShopCartela(rects) {
+    const SH = this.constructor.SHOP;
+    if (!this._shopImgs) this._shopArte();
+    const im = (this._shopImgs && this._shopImgs.ok)
+      ? this._shopImgs.shop : null;
+    if (!im) return false;
+    const c = this.menuCanvas.getContext('2d');
+    const hov = this.menuHover.includes(rects.length);
+    // r248 · LA MINI-CARTELA (fondo.png = la piel de la Main — resuelta por
+    // el TEMA activo con la clave sin extensión del manifiesto _uiK, la
+    // misma que acabó de pintar _uiCartela('Main'); la sombra
+    // dorada del apuntado acompaña a SU alfa, como en el arte suelto)
+    const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
+    const fondo = tema
+      ? this._uiCv[tema.base + this._uiK('Main/fondo.png')] : null;
+    // r249 · SHOP5 · BORDES REDONDEADOS (dueño): la piel de la Main se
+    // tiende DENTRO de un clip de radio 26 — el lenguaje de la placa del
+    // título y del clip FIN2 de la TIENDA (r248) — y remata con filete de
+    // oro: la piel estirada ya no enseña esquinas cuadradas. El halo del
+    // apuntado vive AHORA en el filete (con el clip, la sombra exterior
+    // se perdía).
+    if (fondo) {
+      c.save();
+      this._vestRR(c, SH.x, SH.y, SH.w, SH.h, 26);
+      c.clip();
+      c.drawImage(fondo, SH.x, SH.y, SH.w, SH.h);
+      c.restore();
+    } else {
+      this._vestRR(c, SH.x, SH.y, SH.w, SH.h, 26);
+      c.fillStyle = 'rgba(9,22,46,0.94)';
+      c.fill();
+    }
+    c.save();
+    if (hov) {   // el apuntado ENCIEDE (mismo lenguaje que los medallones)
+      c.shadowColor = 'rgba(255,208,92,0.85)';
+      c.shadowBlur = 26;
+    }
+    this._vestRR(c, SH.x, SH.y, SH.w, SH.h, 26);
+    c.strokeStyle = hov ? 'rgba(255,224,130,0.95)'
+      : 'rgba(255,210,87,0.62)';
+    c.lineWidth = 3;
+    c.stroke();
+    c.restore();
+    // EL CARRITO del dueño DENTRO del tablero (alfa limpio, centrado en X,
+    // apoyado en el pie — cartPieM): el mismo rect que _shopTick usa para
+    // anclar la promo ENCIMA sin solaparlo.
+    const cw = SH.cartW;
+    const ch = Math.round(cw * im.height / Math.max(1, im.width));
+    c.drawImage(im, SH.x + (SH.w - cw) / 2, SH.y + SH.h - SH.cartPieM - ch,
+      cw, ch);
+    rects.push({ x: SH.x - 8, y: SH.y - 8, w: SH.w + 16, h: SH.h + 16,
+      id: 'page:tienda' });
+    return true;
+  }
+
+  /** fase 218 · Textura del HALO (radial dorado de la casa, bordes muertos)
+   *  — generada UNA vez (el destello es OPACIDAD, no re-hornada). */
+  _shopHaloTex() {
+    if (this._shopHaloT) return this._shopHaloT;
+    const [r, g, b] = this.constructor.SHOP.halo;
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const c = cv.getContext('2d');
+    const g2 = c.createRadialGradient(128, 128, 8, 128, 128, 126);
+    g2.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',0.62)');
+    g2.addColorStop(0.42, 'rgba(' + r + ',' + g + ',' + b + ',0.30)');
+    g2.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+    c.fillStyle = g2;
+    c.fillRect(0, 0, 256, 256);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    this._shopHaloT = tex;
+    return tex;
+  }
+
+  /** fase 218 · Malla hija de la PANELA L (plano 1×1 escalado por frame —
+   *  el aspecto de cada promo manda; mismo pacto que _uiVivaMalla: sin
+   *  raycast y en frente del cristal). zPx en metros sobre el plano. */
+  _shopMalla(zPx) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false,
+        depthTest: false, opacity: 0 }));
+    mesh.position.z = zPx;
+    mesh.renderOrder = zPx >= 0.005 ? 10000 : 9999;   // halo bajo la promo
+    mesh.raycast = () => {};
+    this._menuPanelaDe.L.add(mesh);
+    return mesh;
+  }
+
+  /** fase 218 · LATIDO por fotograma de la tienda flotante (desde
+   *  menuFxTick — GPU pura, lección r83): flotación de la promo, HALO que
+   *  destella UNA vez por ciclo de 10 s y ROTACIÓN de la lista con
+   *  crossfade de 400 ms. SHOP2 · la promo late (escalado secuencial
+   *  lub-dub del dueño). TIENDA2 · fase 240 · SIN PITIDO: el sonidito
+   *  de atención (_shopAlarma) se retira — «resulta molesto en la
+   *  cartela principal» (dueño). Sólo vive en la
+   *  CARTELA MAIN (página 'main' con arte completo): al abrir la TIENDA
+   *  —o cualquier otra cartela— las mallas se apagan y el latido calla
+   *  («desapareciendo todas las que estuviesen presentes» — dueño). */
+  _shopTick(ahora) {
+    const SH = this.constructor.SHOP;
+    // r249 · SHOP5 · el conmutador TIENDA EN EL SALÓN corta TODO el vivo
+    // de las mallas promo (apagada = 0 mallas — informe del dueño).
+    const vivo = !!(this.menuOpen && this.menuPage === 'main' &&
+      this._uiModoVals.Main && this.shopSalonOn !== false &&
+      this._shopImgs && this._shopImgs.ok &&
+      this._menuPanelaDe && this._menuPanelaDe.L &&
+      this._menuPanelaDe.L.visible);
+    if (!vivo) {
+      for (const m of [this._shopMallaP, this._shopMallaP2,
+                       this._shopMallaH]) {
+        if (m && m.visible) { m.visible = false; m.material.opacity = 0; }
+      }
+      return;
+    }
+    const mL = this._menuPanelaDe.L;
+    const paL = mL.userData.panela;
+    const mX = paL.anchoM / paL.w;
+    const mY = paL.altoM / CONFIG_MENUS.lienzo.alto;
+    const promos = (this._shopPromoLis && this._shopPromoLis.length)
+      ? this._shopPromoLis : null;
+    if (!promos) return;   // sin alertas cargadas aún (llegan async)
+    const t = ahora / 1000;
+    // r248 · SHOP4 · centro X de la promo en el eje de la mini-cartela
+    // (ventFx); el Y se ancla DEBAJO — tras conocer el alto real de la
+    // promo viva — con el borde inferior estático en cartTop − promoGap:
+    // ENCIMA del carrito SIN solaparlo (dueño), con flotación y latido
+    // íntegros.
+    const cx = SH.x + SH.w * SH.ventFx;   // centro de la promo sobre la shop
+    const fy = Math.sin(t * 1.4) * SH.flot;       // flotación (~4,5 s)
+    const rz = Math.sin(t * 1.15 + 0.4) * 0.02;   // cabeceo mínimo
+    // SHOP2 · LATIDO («escalado secuencial… como un latido» — dueño):
+    // doble golpe lub-dub — sube 12,5 %, baja, vuelve a subir 8 % y baja de
+    // nuevo, reposa lo restante del ciclo. kLat multiplica promo Y halo
+    // (escalan desde el CENTRO de la malla: no deriva la posición).
+    const latP = (ahora % SH.latMs) / SH.latMs;
+    const th1 = latP < 0.14
+      ? Math.sin(Math.PI * latP / 0.14) : 0;
+    const th2 = (latP >= 0.20 && latP < 0.34)
+      ? Math.sin(Math.PI * (latP - 0.20) / 0.14) : 0;
+    const kLat = 1 + SH.latAmp[0] * th1 + SH.latAmp[1] * th2;
+    // TIENDA2 · fase 240 · «Eliminar el pitido del icono de promo que
+    // palpita, que resulta molesto en la cartela principal» (dueño): el
+    // ding-dong de la fase 235 se retira — el latido queda SOLO VISUAL
+    // (lub-dub intacto) y la Main vuelve a ser silenciosa por sí sola.
+    // ROTACIÓN de la lista cada ciclo (dueño: «diferentes alertas de
+    // promociones»); el crossfade lo arma el cambio de textura abajo
+    const ciclo = Math.floor(ahora / SH.cicloMs);
+    if (ciclo !== this._shopCiclo) {
+      if (this._shopCiclo >= 0 && promos.length > 1) {
+        this._shopPromoIdx = (this._shopPromoIdx + 1) % promos.length;
+      }
+      this._shopCiclo = ciclo;
+    }
+    const nomA = promos[this._shopPromoIdx % promos.length];
+    const imA = this._uiCv[SH.base + nomA.replace(/\.png$/i, '')];
+    if (!imA) return;
+    const texIn = this._uiVivaTex(SH.base +
+      nomA.replace(/\.png$/i, ''));
+    if (!texIn) return;
+    if (!this._shopMallaP) this._shopMallaP = this._shopMalla(0.005);
+    const mp = this._shopMallaP;
+    if (mp.material.map !== texIn) {
+      // el saliente se funde fuera (mismo crossfade que el recurso Jugar)
+      if (mp.material.map && mp.visible) {
+        if (!this._shopMallaP2) this._shopMallaP2 = this._shopMalla(0.005);
+        const mo = this._shopMallaP2;
+        mo.material.map = mp.material.map;
+        mo.material.opacity = mp.material.opacity || 1;
+        mo.scale.copy(mp.scale);
+        mo.position.copy(mp.position);
+        mo.rotation.z = mp.rotation.z;
+        mo.visible = true;
+      }
+      mp.material.map = texIn;
+      mp.material.opacity = 0;
+      this._shopFadeT0 = ahora;
+    }
+    // geometría viva: ancho FIJO, alto POR IMAGEN (recortes sin deformar)
+    // × el latido del dueño (SHOP2). r248 · el centro Y de la promo se
+    // calcula AQUÍ: cartTop deriva del arte del carrito CARGADO (shop_en
+    // podría traer otro aspecto) y el centro = cartTop − promoGap − hP/2
+    // (borde inferior estático anclado — sin solape pase lo que pase con
+    // el aspecto de la promo).
+    // r249 · SHOP5 · FIX DE UNIDADES de r248: hP está en METROS (wP ×
+    // aspecto) y esta fórmula trabaja en PX de lienzo — el hP/2 sin
+    // convertir dejaba el centro ~22 px más abajo y la promo PISABA el
+    // carrito (~26 px medidos por la sonda r249). halfH en px = (hP/mY)/2
+    // → el borde inferior queda EXACTO a promoGap (22 px) sobre el
+    // carrito y en el peor caso del latido conserva el aire del spec.
+    const wP = SH.promoW * mX;
+    const hP = wP * (imA.height / Math.max(1, imA.width));
+    const imShop = this._shopImgs.shop;
+    const cartTop = SH.y + SH.h - SH.cartPieM -
+      SH.cartW * imShop.naturalHeight / Math.max(1, imShop.naturalWidth);
+    const cy = cartTop - SH.promoGap - (hP / mY) / 2;
+    mp.scale.set(wP * kLat, hP * kLat, 1);
+    mp.position.x = (cx - paL.w / 2) * mX;
+    mp.position.y = (CONFIG_MENUS.lienzo.alto / 2 - (cy - fy)) * mY;
+    mp.rotation.z = rz;
+    // crossfade de la rotación (400 ms, receta r164)
+    const kf = Math.min(1, (ahora - (this._shopFadeT0 || ahora)) / 400);
+    mp.material.opacity = kf;
+    if (this._shopMallaP2 && this._shopMallaP2.visible) {
+      this._shopMallaP2.material.opacity = 1 - kf;
+      if (kf >= 1) this._shopMallaP2.visible = false;
+    }
+    // HALO dorado que destella UNA VEZ por ciclo de 10 s (dueño: «fluctuará
+    // o destellará de forma periódica cada 10 segundos»): seno^3 = un
+    // destello que sube y baja DENTRO del ciclo; reposo tenue el resto.
+    if (!this._shopMallaH) this._shopMallaH = this._shopMalla(0.0035);
+    const mh = this._shopMallaH;
+    if (!mh.material.map) mh.material.map = this._shopHaloTex();
+    mh.material.blending = THREE.AdditiveBlending;
+    const fase = (ahora % SH.cicloMs) / SH.cicloMs;
+    const destello = Math.pow(Math.max(0, Math.sin(Math.PI * fase)), 3);
+    mh.material.opacity = 0.14 + 0.72 * destello;
+    const kH = (1 + 0.10 * destello) * kLat;   // el halo late CON la promo
+    mh.scale.set(wP * 1.30 * kH, hP * 1.42 * kH, 1);
+    mh.position.x = mp.position.x;
+    mh.position.y = mp.position.y;
+    mh.rotation.z = rz;
+    mh.visible = true;
+    mp.visible = true;
+  }
+
+  /* =====================================================================
+   *  TIENDA1 · fase 238 · LA CARTELA TIENDA SE MONTA COMO EL MOCKUP
+   *  ---------------------------------------------------------------------
+   *  Encargo del dueño: «vamos a montar la cartela de la tienda a la que
+   *  accedemos desde el menú principal pinchando sobre shop.png… te paso
+   *  tienda_es.png / tienda_en.png y una mascara.png que se colocará sobre
+   *  cada uno de los 8 botones inferiores… al seleccionarlos abrirán la
+   *  cartela específica del recurso… y se emitirá un sonidito». Las
+   *  cartelas de AVATARES · MARCOS · BOLAS · HALLS · SUPERPODERES clonan
+   *  el montaje de Mi perfil (todos los recursos, candado si no se puede
+   *  comprar, SELLO «COMPRADO» bien visible en los adquiridos) y Mi
+   *  perfil pasa a mostrar SOLO los equipables (de serie · hito · compra).
+   *  ===================================================================== */
+
+  /** TIENDA1 · carga del ARTE de la tienda montada (tienda_es/en.webp
+   *  optimizados por scripts/optimiza_tienda_r238.py · err medio 1.3) +
+   *  la MÁSCARA del dueño. Patrón _shopArte/_en (r235): con idioma EN el
+   *  primer intento es la variante _en; si falta, cae al arte ES — la
+   *  tienda nunca se queda vacía. Cada llegada repinta el menú abierto. */
+  _tiendaArte() {
+    if (this._tiendaImgs) return this._tiendaImgs;
+    const TN = this.constructor.TIENDA;
+    const st = { ok: false, fallo: false, _enProbado: false, mascara: null };
+    this._tiendaImgs = st;
+    const im = new Image();
+    im.onload = () => {
+      st.ok = true;
+      try { if (this.menuOpen) this.drawMenu(); } catch (eT) { /* */ }
+    };
+    im.onerror = () => {
+      if (this._uiLang() === 'en' && !st._enProbado) {
+        st._enProbado = true;
+        im.src = TN.base + 'tienda_es.webp';
+      } else st.fallo = true;
+    };
+    st.im = im;
+    im.src = (this._uiLang() === 'en')
+      ? TN.base + 'tienda_en.webp' : TN.base + 'tienda_es.webp';
+    const m2 = new Image();
+    st.mascara = m2;
+    m2.src = TN.base + 'mascara.png';
+    // TIENDA2 · fase 240 · la MONEDA del dueño (moneda.png 89×89, fondo
+    // transparente): «el icono de la moneda no te lo inventes, ya tenemos
+    // uno asignado» — todos los precios de la tienda visten SU moneda
+    // (destacados, rejilla y píldora del monedero) vía _tiendaMoneda.
+    // Su llegada REPINTA el menú abierto (los precios ya pintados con el
+    // fallback deben vestir la moneda real en cuanto exista).
+    const m3 = new Image();
+    st.moneda = m3;
+    m3.onload = () => {
+      try { if (this.menuOpen) this.drawMenu(); } catch (eM3) { /* */ }
+    };
+    m3.src = TN.base + 'moneda.png';
+    return st;
+  }
+
+  /** TIENDA1 · tarjeta del ARTE en el lienzo: ocupa EXACTAMENTE la rodaja
+   *  C (948..2748 → 1800 de ancho), alto por ASPECTO nativo 3200×2200 →
+   *  1238, centrada verticalmente (81 px de banda arriba/abajo — velo). */
+  _tiendaCard() {
+    const TN = this.constructor.TIENDA;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const al = CONFIG_MENUS.lienzo.alto;
+    // TIENDA1b · la tarjeta CABE EN LA RODAJA C (948..2748): sobresalir
+    // 66 px por lado era cortar el RECARGAR y la cifra del monedero (el
+    // troceo r67 sólo sube la franja de la panela montada)
+    const w = pC.w;
+    const h = Math.round(w * TN.ah / TN.aw);
+    return { x: pC.x, y: Math.round((al - h) / 2), w, h, k: w / TN.aw };
+  }
+
+  /** TIENDA1 · definición / coste / nombre de un recurso por familia —
+   *  datos REALES del catálogo (la tienda no inventa economía). El
+   *  superpoder cuesta TIENDA_PODER_COSTE («por conseguirlos o
+   *  comprarlos» — dueño). */
+  _tiendaDef(tipo, id) {
+    if (tipo === 'avatar') return AVATARES.find((a) => a.id === id) || null;
+    if (tipo === 'marco') return MARCOS.find((m) => m.id === id) || null;
+    if (tipo === 'bola') return BOLA_ASPECTOS.find((s) => s.id === id) || null;
+    if (tipo === 'mesa') return MESA_ASPECTOS.find((s) => s.id === id) || null;
+    if (tipo === 'poder') return PODERES_PALA.find((p) => p.id === id) || null;
+    return null;
+  }
+  _tiendaCoste(tipo, def) {
+    if (tipo === 'poder') return TIENDA_PODER_COSTE;
+    return def.coste != null ? (def.coste | 0) : null;
+  }
+  _tiendaNombre(tipo, def) {
+    if (tipo === 'poder') return def.nombre ? String(def.nombre()) : String(def.id);
+    if (def.nameKey) return T(def.nameKey);
+    return __ppLang === 'en' ? String(def.en) : String(def.es);
+  }
+
+  /** TIENDA1 · miniatura 2D de una bola: textura REAL de c07 (la misma
+   *  que viste la bola 3D — bolaTex) recortada al cuadrado de la marca +
+   *  tinte multiplicativo del color del material + brillo de esfera. */
+  _bolaMiniDibuja(c, cx, cy, r, def) {
+    c.save();
+    try {
+      const tex = bolaTex(def.tex || 'blanca');
+      c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.clip();
+      // cuadrado de fuente DENTRO del mapa 512×256 (lección r238: un rect
+      // fuente fuera de rango LANZA y el clip quedaba envenenando toda la
+      // cartela — el restore en finally lo blinda)
+      c.drawImage(tex, 120, 8, 240, 240, cx - r, cy - r, r * 2, r * 2);
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = '#' +
+        Number(def.color || 0xffffff).toString(16).padStart(6, '0');
+      c.fillRect(cx - r, cy - r, r * 2, r * 2);
+      c.globalCompositeOperation = 'source-over';
+      const g = c.createRadialGradient(cx - r * 0.38, cy - r * 0.42,
+        r * 0.1, cx, cy, r * 1.05);
+      g.addColorStop(0, 'rgba(255,255,255,0.42)');
+      g.addColorStop(0.55, 'rgba(255,255,255,0.05)');
+      g.addColorStop(1, 'rgba(8,14,28,0.42)');
+      c.fillStyle = g;
+      c.fillRect(cx - r, cy - r, r * 2, r * 2);
+      if (def.ring) {   // Saturno: el aro hijo decorativo de la casa
+        c.strokeStyle = 'rgba(245,200,66,0.85)'; c.lineWidth = r * 0.14;
+        c.beginPath();
+        c.ellipse(cx, cy, r * 1.36, r * 0.42, -0.35, 0, Math.PI * 2);
+        c.stroke();
+      }
+    } catch {
+      c.globalCompositeOperation = 'source-over';
+      c.fillStyle = '#' +
+        Number(def.color || 0xffffff).toString(16).padStart(6, '0');
+      c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill();
+    } finally {
+      c.restore();
+    }
+  }
+
+  /** TIENDA1 · SELLO «COMPRADO» (dueño: «un sello superpuesto y bien
+   *  visible»): banda verde girada con borde blanco y sombra — mucho más
+   *  presente que la marca de agua de Mi perfil (r180). */
+  _tiendaSello(c, sx, sy, s) {
+    c.save();
+    c.translate(sx, sy + s * 0.34);
+    c.rotate(-0.14);
+    const bw = s * 1.34, bh = s * 0.36;
+    c.shadowColor = 'rgba(4,12,30,0.55)';
+    c.shadowBlur = 10;
+    this._vestRR(c, -bw / 2, -bh / 2, bw, bh, bh * 0.24);
+    c.fillStyle = 'rgba(46,160,84,0.94)';
+    c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = 'rgba(255,255,255,0.85)';
+    c.lineWidth = 3;
+    c.stroke();
+    c.fillStyle = '#ffffff';
+    c.font = `900 ${Math.round(bh * 0.52)}px Outfit, system-ui, sans-serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(T('own_comprado'), 0, 1);
+    c.restore();
+  }
+
+  /** TIENDA2 · fase 240 · LA MONEDA DEL DUEÑO en TODOS los precios de la
+   *  tienda: «el icono de la moneda no te lo inventes — ya tenemos uno
+   *  asignado, lo vuelvo a subir, así que colócalo en lugar del que has
+   *  inventado». moneda.png 89×89 (fondo transparente, oro con estrella)
+   *  pintada con sombra navy; sin arte cae a la monedita de la casa
+   *  (fallback progresivo — nunca rompe). */
+  _tiendaMoneda(c, cx, cy, r) {
+    const st = this._tiendaImgs;
+    const im = (st && st.moneda && st.moneda.complete &&
+      st.moneda.naturalWidth) ? st.moneda : null;
+    if (im) {
+      c.save();
+      c.shadowColor = 'rgba(4,12,30,0.5)';
+      c.shadowBlur = 5;
+      c.drawImage(im, cx - r, cy - r, r * 2, r * 2);
+      c.restore();
+    } else {
+      c.fillStyle = '#f5c842';
+      c.beginPath();
+      c.arc(cx, cy, r * 0.92, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#10131a';
+      c.font = `800 ${Math.round(r)}px Outfit, system-ui, sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText('m', cx, cy + 1);
+      c.textBaseline = 'alphabetic';
+      c.textAlign = 'left';
+    }
+  }
+
+  /** r250 · MESAS1 · chip «EN USO» (ES/EN): píldora oro con halo suave —
+   *  el MISMO lenguaje en Mi perfil (avatares/marcos), en los medallones de
+   *  la tienda y en las cartelas de halls (dueño: «resaltar de una forma
+   *  más evidente aquello que estamos usando en nuestro perfil, para
+   *  identificarlo claramente»). Estático (sin pulso: nada que maree). */
+  _chipEnUso(c, cx, cy) {
+    const eU = T('own_enuso');
+    c.save();
+    c.font = '900 20px Outfit, system-ui, sans-serif';
+    const wU = c.measureText(eU).width + 40;
+    c.shadowColor = 'rgba(245,200,66,0.45)';
+    c.shadowBlur = 12;
+    this._vestRR(c, cx - wU / 2, cy - 17, wU, 34, 17);
+    c.fillStyle = 'rgba(245,200,66,0.22)';
+    c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = '#ffd257';
+    c.lineWidth = 2.5;
+    this._vestRR(c, cx - wU / 2, cy - 17, wU, 34, 17);
+    c.stroke();
+    c.fillStyle = '#ffdf7e';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(eU, cx, cy + 1);
+    c.restore();
+  }
+
+  /** r250 · MESAS1 · miniatura PROCEDIMENTAL de un aspecto de MESA (la
+   *  nueva sección MESAS de la tienda): tablero en vista cenital con los
+   *  colores del catálogo (top/edge de MESA_ASPECTOS), líneas blancas
+   *  reglamentarias, red central y sombra de apoyo — cero bytes nuevos. */
+  _mesaMiniDibuja(c, cx, cy, r, def) {
+    const top = '#' + ((def.top || 0x17539e) >>> 0).toString(16).padStart(6, '0');
+    const edge = '#' + ((def.edge || 0x0e3a73) >>> 0).toString(16).padStart(6, '0');
+    const wT = r * 1.66, hT = r * 1.04, rr0 = r * 0.10;
+    c.save();
+    // sombra de apoyo (desplazada abajo-derecha, nunca tapa el tablero)
+    this._vestRR(c, cx - wT / 2 + 7, cy - hT / 2 + 9, wT, hT, rr0);
+    c.fillStyle = 'rgba(4,9,20,0.42)';
+    c.fill();
+    // tablero
+    this._vestRR(c, cx - wT / 2, cy - hT / 2, wT, hT, rr0);
+    c.fillStyle = top;
+    c.fill();
+    c.strokeStyle = edge;
+    c.lineWidth = Math.max(4, r * 0.07);
+    c.stroke();
+    // líneas reglamentarias (borde interior + eje largo)
+    c.strokeStyle = 'rgba(255,255,255,0.5)';
+    c.lineWidth = Math.max(1.5, r * 0.022);
+    this._vestRR(c, cx - wT / 2 + r * 0.10, cy - hT / 2 + r * 0.10,
+      wT - r * 0.20, hT - r * 0.20, rr0 * 0.7);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(cx - wT / 2 + r * 0.10, cy);
+    c.lineTo(cx + wT / 2 - r * 0.10, cy);
+    c.stroke();
+    // RED central (banda blanca + postes) — perpendicular al lado largo
+    const nW = Math.max(4, r * 0.05);
+    c.fillStyle = 'rgba(244,247,255,0.95)';
+    c.fillRect(cx - nW / 2, cy - hT / 2 + r * 0.09, nW, hT - r * 0.18);
+    c.fillStyle = 'rgba(12,18,30,0.55)';
+    c.fillRect(cx - nW * 0.9, cy - hT / 2 + r * 0.02, nW * 1.8, r * 0.09);
+    c.fillRect(cx - nW * 0.9, cy + hT / 2 - r * 0.11, nW * 1.8, r * 0.09);
+    c.restore();
+  }
+
+  /** TIENDA1 · items de una cartela de recurso (catálogo COMPLETO — el
+   *  montaje Mi perfil: se presentan TODOS los recursos del tipo y se
+   *  incide en su estado). estado: comprado (pp_compras) · libre (de
+   *  serie / hito superado) · precio (comprable con el monedero actual) ·
+   *  candado (sin monedas o hito pendiente) · actual (el hall vivo). */
+  _tiendaItems(tipo) {
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    const out = [];
+    if (tipo === 'avatar' || tipo === 'marco') {
+      const src = tipo === 'avatar' ? AVATARES : MARCOS;
+      const pfIt = this._perfil || {};
+      for (const it of src) {
+        const libre = this._perfilLibre(tipo, it);
+        const comprado = this._comprado(tipo, it.id);
+        // r250 · MESAS1 · el EQUIPADO se marca 'actual' (anillo oro + chip
+        // EN USO en el pintor — dueño: «resaltar de una forma más
+        // evidente aquello que estamos usando en nuestro perfil»)
+        const actual = (tipo === 'avatar' ? pfIt.avatar : pfIt.marco) === it.id;
+        out.push({ def: it, nombre: this._tiendaNombre(tipo, it),
+          estado: actual ? 'actual'
+            : libre ? (comprado ? 'comprado' : 'libre')
+            : (it.coste != null && (it.coste | 0) <= mon
+              ? 'precio' : 'candado'),
+          precio: it.coste != null ? (it.coste | 0) : null });
+      }
+    } else if (tipo === 'bola') {
+      for (const it of BOLA_ASPECTOS) {
+        const libre = this._aspectoLibre('bola', it);
+        const comprado = this._comprado('bola', it.id);
+        out.push({ def: it, nombre: this._tiendaNombre('bola', it),
+          estado: this.bolaSkin === it.id ? 'actual'
+            : libre ? (comprado ? 'comprado' : 'libre')
+            : (it.coste != null && (it.coste | 0) <= mon
+              ? 'precio' : 'candado'),
+          precio: it.coste != null ? (it.coste | 0) : null });
+      }
+    } else if (tipo === 'mesa') {
+      // r250 · MESAS1 · la sección MESAS de la tienda (dueño): catálogo
+      // COMPLETO con el MISMO lenguaje de estados — actual (mesaSkin),
+      // comprado, libre (hito), precio y candado. La compra/equipado cae
+      // al cauce r85 ya abierto para mesa desde la f238.
+      for (const it of MESA_ASPECTOS) {
+        const libre = this._aspectoLibre('mesa', it);
+        const comprado = this._comprado('mesa', it.id);
+        out.push({ def: it, nombre: this._tiendaNombre('mesa', it),
+          estado: this.mesaSkin === it.id ? 'actual'
+            : libre ? (comprado ? 'comprado' : 'libre')
+            : (it.coste != null && (it.coste | 0) <= mon
+              ? 'precio' : 'candado'),
+          precio: it.coste != null ? (it.coste | 0) : null });
+      }
+    } else if (tipo === 'poder') {
+      const libres = this.poderesDesbloqueados();
+      for (const it of PODERES_PALA) {
+        const libre = libres.indexOf(it.id) >= 0;
+        const comprado = this._comprado('poder', it.id);
+        out.push({ def: it, nombre: this._tiendaNombre('poder', it),
+          estado: libre ? (comprado ? 'comprado' : 'libre')
+            : (TIENDA_PODER_COSTE <= mon ? 'precio' : 'candado'),
+          precio: TIENDA_PODER_COSTE });
+      }
+    } else if (tipo === 'hall') {
+      const varAct = this._hallVarDef();
+      for (const it of HALL_VARIANTES) {
+        const libre = !it.lock || this._mesaLibre(it.lock);
+        const activo = varAct && varAct.id === it.id;
+        out.push({ def: it, nombre: T(it.nameKey),
+          estado: activo ? 'actual' : (libre ? 'libre' : 'candado'),
+          precio: null, hito: libre ? '' :
+            (this._mesaLockTxt(it.lock) || T('mesa_lock_hint')) });
+      }
+    }
+    return out;
+  }
+
+  /** TIENDA1 · PINTOR de la cartela TIENDA montada (mockup del dueño):
+   *  velo FIN2 + tarjeta con el arte del dueño + contenido vivo encima —
+   *  monedero real, las 3 tarjetas «más vendidos» con productos REALES
+   *  del catálogo, hit RECARGAR MONEDAS y los 8 botones inferiores con la
+   *  MÁSCARA del dueño al apuntar. Devuelve false sin arte (cae al
+   *  montaje vacío r218 — fallback progresivo, el pacto sigue en pie). */
+  drawMenuTienda(rects) {
+    const TN = this.constructor.TIENDA;
+    if (!this._tiendaImgs) this._tiendaArte();
+    const st = this._tiendaImgs;
+    const im = (st && st.ok && st.im &&
+      st.im.complete && st.im.naturalWidth) ? st.im : null;
+    if (!im) return false;
+    this._menuMap = null;   // r158 · identidad: pinta en el lienzo virtual
+    const c = this.menuCanvas.getContext('2d');
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const LN = CONFIG_MENUS.lienzo;
+    c.fillStyle = 'rgba(4,9,20,0.82)';
+    c.fillRect(0, 0, LN.ancho, LN.alto);
+    const T2 = this._tiendaCard();
+    const cX = (px) => T2.x + px * T2.k;
+    const cY = (py) => T2.y + py * T2.k;
+    // r248 · TIENDA4 · LA CARTELA REAL DEBAJO DE LOS ELEMENTOS (dueño:
+    // «se suprimen las áreas de fondo azules … y colocar todos los
+    // elementos directamente sobre el fondo de la cartela respetando la
+    // transparencia original de los diseños»): el arte REGENERADO del dueño
+    // (tienda_es/en.webp con su canal alfa — las bandas de fondo del mockup
+    // ahora son transparentes) se tiende ENCIMA de la MISMA piel que la
+    // Main (fondo.png del tema, clave sin extensión _uiK); sin ella en
+    // caché, cristal navy del cauce común (fallback progresivo). El filete
+    // oro y el radio FIN2 siguen.
+    const tema = CONFIG_UI_TEMAS.temas[this._uiTema()];
+    this._vestRR(c, T2.x, T2.y, T2.w, T2.h, 28);
+    c.save();
+    c.clip();
+    const fondoT = tema
+      ? this._uiCv[tema.base + this._uiK('Main/fondo.png')] : null;
+    if (fondoT) c.drawImage(fondoT, T2.x, T2.y, T2.w, T2.h);
+    else {
+      c.fillStyle = 'rgba(9,22,46,0.94)';
+      c.fillRect(T2.x, T2.y, T2.w, T2.h);
+    }
+    c.drawImage(im, T2.x, T2.y, T2.w, T2.h);   // elementos con SU alfa
+    c.restore();
+    c.strokeStyle = 'rgba(255,210,87,0.55)';
+    c.lineWidth = 3;
+    this._vestRR(c, T2.x, T2.y, T2.w, T2.h, 28);
+    c.stroke();
+    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    // ── MONEDERO real: la cifra vive en la píldora del arte (blanco 900
+    // con sombra navy — legible sobre el azul del dueño)
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    c.fillStyle = '#ffffff';
+    c.font = `900 ${Math.round(72 * T2.k)}px Outfit, system-ui, sans-serif`;
+    c.textAlign = 'right';
+    c.textBaseline = 'middle';
+    c.shadowColor = 'rgba(4,12,30,0.65)';
+    c.shadowBlur = 8;
+    c.fillText(String(mon), cX(TN.monX), cY(TN.monCy));
+    c.shadowBlur = 0;
+    c.textBaseline = 'alphabetic';
+    c.textAlign = 'left';
+    // ── VOLVER (pala del dueño — esquina superior izquierda del mockup)
+    const hovV = this.menuHover.includes(rects.length);
+    const wV = this._btnVolverDibuja(c, T2.x + 26, T2.y + 22, 128, hovV);
+    if (!wV) this._vestMedallion(c, T2.x + 90, T2.y + 86, 64, 'atras');
+    rects.push({ x: T2.x + 26, y: T2.y + 22, w: wV || 128, h: 128,
+      id: 'page:main' });
+    // ── LAS 3 TARJETAS «MÁS VENDIDOS»: productos REALES del catálogo;
+    // el clic abre la cartela de SU familia (pala → la tienda completa)
+    TN.tarjetas.forEach((z, i) => {
+      const dst = TN.destacados[i];
+      if (!dst) return;
+      const def = this._tiendaDef(dst.tipo, dst.id);
+      if (!def) return;
+      const rect0 = rects.length;
+      rects.push({ x: cX(z[0]) - 6, y: cY(z[1]) - 6,
+        w: (z[2] - z[0]) * T2.k + 12, h: (z[3] - z[1]) * T2.k + 12,
+        id: 'tienda:' + dst.tipo });
+      const hovC = this.menuHover.includes(rect0);
+      if (hovC) {   // el apuntado ENCIEDE (mismo lenguaje que los botones)
+        c.save();
+        c.strokeStyle = 'rgba(255,255,255,0.85)';
+        c.lineWidth = 5;
+        this._vestRR(c, cX(z[0]) + 4, cY(z[1]) + 4,
+          (z[2] - z[0]) * T2.k - 8, (z[3] - z[1]) * T2.k - 8, 14);
+        c.stroke();
+        c.restore();
+      }
+      const cyT = cY((z[1] + z[3]) / 2);
+      const ix = cX(z[0]) + 92 * (T2.k / 0.604) + 24;
+      // TIENDA2 · fase 240 · DESTACADOS ESPECTACULARES (dueño: «los iconos
+      // de la Tienda de avatares, marcos, bolas, ponerlos de una forma
+      // algo más vistosa y con sus textos no tan juntos… deben lucir
+      // espectaculares»): resplandor dorado tras el icono más GRANDE,
+      // placa de puesto (1·2·3), nombre con aire y el precio en PÍLDORA
+      // navy con filete oro y LA MONEDA DEL DUEÑO (_tiendaMoneda).
+      const ir = 84 * (T2.k / 0.604);
+      const gG = c.createRadialGradient(ix, cyT, 10, ix, cyT, ir + 40);
+      gG.addColorStop(0, 'rgba(255,210,87,0.36)');
+      gG.addColorStop(0.55, 'rgba(255,210,87,0.12)');
+      gG.addColorStop(1, 'rgba(255,210,87,0)');
+      c.fillStyle = gG;
+      c.beginPath();
+      c.arc(ix, cyT, ir + 40, 0, Math.PI * 2);
+      c.fill();
+      if (dst.tipo === 'avatar') this._avatarDibuja(c, ix, cyT, ir, def.id);
+      else if (dst.tipo === 'marco') {
+        this._avatarDibuja(c, ix, cyT,
+          sbRadioAvatarEnMarco(def.id, ir), this._perfil.avatar || 'robot');
+        this._marcoDibuja(c, ix, cyT, ir, def.id);
+      } else this._bolaMiniDibuja(c, ix, cyT, ir * 0.86, def);
+      // placa del PUESTO (1·2·3 — universal, sin idioma): oro con filete
+      // navy y sombra, anclada a la esquina del hueco del arte
+      const bxB = cX(z[0]) + 36, byB = cY(z[1]) + 36;
+      const gB = c.createLinearGradient(0, byB - 24, 0, byB + 24);
+      gB.addColorStop(0, '#ffeaa0');
+      gB.addColorStop(1, '#ffbd3d');
+      c.save();
+      c.shadowColor = 'rgba(4,12,30,0.6)';
+      c.shadowBlur = 8;
+      c.fillStyle = gB;
+      c.beginPath();
+      c.arc(bxB, byB, 24, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      c.strokeStyle = 'rgba(6,20,44,0.85)';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(bxB, byB, 24, 0, Math.PI * 2);
+      c.stroke();
+      c.fillStyle = '#10131a';
+      c.font = '900 24px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(String(i + 1), bxB, byB + 1);
+      c.textBaseline = 'alphabetic';
+      c.textAlign = 'left';
+      // nombre a la derecha del icono (más aire sobre el precio)
+      const nx = cX(z[0]) + 220 * (T2.k / 0.604);
+      const maxN = (z[2] - z[0]) * T2.k - (nx - cX(z[0])) - 26;
+      let fN = 40;
+      const nm = this._tiendaNombre(dst.tipo, def);
+      c.font = `900 ${fN}px Outfit, system-ui, sans-serif`;
+      while (fN > 22 && c.measureText(nm).width > maxN) {
+        fN -= 2;
+        c.font = `900 ${fN}px Outfit, system-ui, sans-serif`;
+      }
+      c.fillStyle = '#ffffff';
+      c.textAlign = 'left';
+      c.shadowColor = 'rgba(4,12,30,0.55)';
+      c.shadowBlur = 6;
+      c.fillText(nm, nx, cyT - 18);
+      c.shadowBlur = 0;
+      // precio en PÍLDORA con la moneda del dueño (no la inventada)
+      const costeD = this._tiendaCoste(dst.tipo, def);
+      if (costeD != null) {
+        const pyT = cyT + 58;
+        c.font = '900 34px Outfit, system-ui, sans-serif';
+        const wP = c.measureText(String(costeD)).width;
+        const pw = 62 + wP, ph = 52;
+        const px0 = nx - 12;
+        c.fillStyle = 'rgba(9,30,58,0.88)';
+        this._vestRR(c, px0, pyT - ph / 2, pw, ph, 26);
+        c.fill();
+        c.strokeStyle = 'rgba(255,210,87,0.8)';
+        c.lineWidth = 2.5;
+        c.stroke();
+        this._tiendaMoneda(c, px0 + 30, pyT, 17);
+        c.fillStyle = '#ffdf7e';
+        c.font = '900 34px Outfit, system-ui, sans-serif';
+        c.fillText(String(costeD), px0 + 56, pyT + 12);
+      }
+    });
+    // ── RECARGAR MONEDAS (dorado horneado en el arte): el aviso honesto
+    // del monedero (las monedas se ganan JUGANDO — r85)
+    {
+      const rz = TN.recargar;
+      const rect0 = rects.length;
+      rects.push({ x: cX(rz[0]) - 6, y: cY(rz[1]) - 6,
+        w: (rz[2] - rz[0]) * T2.k + 12, h: (rz[3] - rz[1]) * T2.k + 12,
+        id: 'tienda:recargar' });
+      if (this.menuHover.includes(rect0)) {
+        c.save();
+        c.strokeStyle = 'rgba(255,255,255,0.85)';
+        c.lineWidth = 5;
+        this._vestRR(c, cX(rz[0]) + 4, cY(rz[1]) + 4,
+          (rz[2] - rz[0]) * T2.k - 8, (rz[3] - rz[1]) * T2.k - 8, 16);
+        c.stroke();
+        c.restore();
+      }
+    }
+    // ── LOS 8 BOTONES INFERIORES (mockup): hit + MÁSCARA del dueño al
+    // apuntar (el estado del AVATARES del mockup) — el clic abre la
+    // cartela de la familia con su sonidito (despachador tienda:*).
+    const mas = st.mascara && st.mascara.complete && st.mascara.naturalWidth
+      ? st.mascara : null;
+    for (const b of TN.botones) {
+      const bx = cX(b[0]), by = cY(b[1]);
+      const bw = (b[2] - b[0]) * T2.k, bh = (b[3] - b[1]) * T2.k;
+      const rect0 = rects.length;
+      rects.push({ x: bx - 6, y: by - 6, w: bw + 12, h: bh + 12, id: b[4] });
+      if (this.menuHover.includes(rect0)) {
+        if (mas) c.drawImage(mas, bx, by, bw, bh);
+        c.save();
+        c.strokeStyle = 'rgba(255,255,255,0.9)';
+        c.lineWidth = 4;
+        this._vestRR(c, bx + 2, by + 2, bw - 4, bh - 4, 18);
+        c.stroke();
+        c.restore();
+      }
+    }
+    c.restore();
+    return true;
+  }
+
+  /** TIENDA1 · cartelas de RECURSO (avat · marco · bola · hall · poder):
+   *  clon del montaje Mi perfil — rejilla de MEDALLONES CIRCULARES con
+   *  candado si no se puede comprar y SELLO «COMPRADO» en lo adquirido;
+   *  los HALLS visten el FRONTAL de Mi perfil (placas anchas 2×3 con la
+   *  imagen del salón — TIENDA2, fase 240: «como la que tenemos en Mi
+   *  perfil, que es más vistosa»). Paginación ‹ › (3×3, como
+   *  el carrusel de poderes del perfil). El clic arma la compra (modal
+   *  SÍ/NO del cauce r85). */
+  drawMenuTiendaSub(rects, tipoP) {
+    const tipo = this.constructor.TIENDA.montadas[tipoP];
+    if (!tipo) return false;
+    if (!this._tiendaImgs) this._tiendaArte();   // TIENDA2: asegura la moneda
+    this._menuMap = null;   // r158 · identidad
+    this._tiendaPagT = tipoP;
+    if (!this._tiendaPag) this._tiendaPag = {};
+    const c = this.menuCanvas.getContext('2d');
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const LN = CONFIG_MENUS.lienzo;
+    c.fillStyle = 'rgba(4,9,20,0.82)';
+    c.fillRect(0, 0, LN.ancho, LN.alto);
+    const T2 = this._tiendaCard();
+    // tarjeta de cristal navy (misma silueta que la tienda — un lenguaje)
+    this._vestRR(c, T2.x, T2.y, T2.w, T2.h, 28);
+    c.fillStyle = 'rgba(9,22,46,0.94)';
+    c.fill();
+    c.strokeStyle = 'rgba(255,210,87,0.5)';
+    c.lineWidth = 3;
+    c.stroke();
+    // ── título (placa navy + rótulo oro — el diseño del r165)
+    const tit = T('tienda_t_' + tipoP);
+    const cx2 = T2.x + T2.w / 2;
+    c.font = '900 54px Outfit, system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const tw = c.measureText(tit).width;
+    const pw2 = Math.max(380, tw + 190), ph2 = 84, py2 = T2.y + 30;
+    c.shadowColor = 'rgba(4,12,30,0.55)';
+    c.shadowBlur = 16;
+    this._vestRR(c, cx2 - pw2 / 2, py2, pw2, ph2, 24);
+    c.fillStyle = 'rgba(9,30,58,0.85)';
+    c.fill();
+    c.shadowBlur = 0;
+    c.strokeStyle = 'rgba(255,210,87,0.9)';
+    c.lineWidth = 3;
+    this._vestRR(c, cx2 - pw2 / 2, py2, pw2, ph2, 24);
+    c.stroke();
+    const gT = c.createLinearGradient(0, py2 + 16, 0, py2 + ph2 - 16);
+    gT.addColorStop(0, '#ffeaa0');
+    gT.addColorStop(1, '#ffbd3d');
+    c.fillStyle = gT;
+    c.shadowColor = 'rgba(6,20,44,0.7)';
+    c.shadowBlur = 10;
+    c.fillText(tit, cx2, py2 + ph2 / 2 + 2);
+    c.shadowBlur = 0;
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    // ── VOLVER → la tienda
+    const hovV = this.menuHover.includes(rects.length);
+    const wV = this._btnVolverDibuja(c, T2.x + 26, T2.y + 22, 128, hovV);
+    if (!wV) this._vestMedallion(c, T2.x + 90, T2.y + 86, 64, 'atras');
+    rects.push({ x: T2.x + 26, y: T2.y + 22, w: wV || 128, h: 128,
+      id: 'page:tienda' });
+    // ── píldora del monedero arriba-derecha (el lenguaje de Mi Perfil)
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    {
+      const mx2 = T2.x + T2.w - 300, my2 = T2.y + 44;
+      this._vestRR(c, mx2, my2, 276, 56, 28);
+      c.fillStyle = 'rgba(10,30,58,0.85)';
+      c.fill();
+      c.strokeStyle = 'rgba(255,210,87,0.65)';
+      c.lineWidth = 2;
+      c.stroke();
+      // TIENDA2 · la moneda del DUEÑO en la píldora (no la inventada)
+      this._tiendaMoneda(c, mx2 + 34, my2 + 28, 21);
+      c.fillStyle = '#ffffff';
+      c.font = '800 30px Outfit, system-ui, sans-serif';
+      c.textAlign = 'right';
+      c.fillText(String(mon), mx2 + 262, my2 + 38);
+      c.textAlign = 'left';
+    }
+    // ── contenido: los items del catálogo COMPLETO con su estado
+    const items = this._tiendaItems(tipo);
+    const y0 = T2.y + 168;
+    if (tipo === 'hall') {
+      // TIENDA2 · fase 240 · «En la tienda la forma de presentar los Halls
+      // debe ser como la que tenemos en Mi perfil, que es más vistosa»
+      // (dueño): se abandona la placa estrecha con medallón del r238 y se
+      // clona el FRONTAL de Mi perfil — placa ancha 2×3 con la IMAGEN del
+      // salón (frente.jpg) a la izquierda, nombre + estado a la derecha y
+      // candado al 75% que deja intuir el salón. El clic EQUIPA en vivo
+      // por el cauce hallv: existente; los salones no se compran: se ganan.
+      const cW2 = 660, cH2 = 310, gxH = 40, gyH = 30;
+      const x02 = T2.x + (T2.w - (cW2 * 2 + gxH)) / 2;
+      const iwH = 356, ihH = Math.round(iwH * 864 / 1849);   // ratio intacto
+      items.forEach((it, i) => {
+        const hx = x02 + (i % 2) * (cW2 + gxH);
+        const hy = y0 + 14 + Math.floor(i / 2) * (cH2 + gyH);
+        const idxH = rects.length;
+        rects.push({ x: hx, y: hy, w: cW2, h: cH2, id: 'hallv:' + it.def.id });
+        const hovH = this.menuHover.includes(idxH);
+        const activoH = it.estado === 'actual';
+        const libreH = it.estado !== 'candado';
+        this._vestPlaca73(c, hx, hy, cW2, cH2, 22);
+        this._vestRR(c, hx, hy, cW2, cH2, 22);
+        c.fillStyle = activoH ? 'rgba(245,200,66,0.16)'
+          : 'rgba(10,16,28,0.8)';
+        c.fill();
+        c.strokeStyle = activoH ? 'rgba(255,210,87,0.9)'
+          : (libreH ? (hovH ? '#ffffff' : 'rgba(53,196,255,0.6)')
+                    : 'rgba(150,160,175,0.5)');
+        c.lineWidth = activoH ? 6 : (hovH && libreH ? 5 : 3);
+        c.stroke();
+        // el FRONTAL del salón (el arte del dueño — 1849×864)
+        const ixH = hx + 22, iyH = hy + (cH2 - ihH) / 2;
+        const imgH = this._hallImg(it.def.id,
+          (it.def.base || 'assets/hall/') + 'frente.jpg');
+        if (imgH) c.drawImage(imgH, ixH, iyH, iwH, ihH);
+        else {
+          c.fillStyle = 'rgba(53,196,255,0.12)';
+          c.fillRect(ixH, iyH, iwH, ihH);
+        }
+        if (!libreH) {   // TIENDA2 · candado al 75%: se intuye el salón
+          c.fillStyle = 'rgba(6,10,18,0.75)';
+          c.fillRect(ixH, iyH, iwH, ihH);
+          PP_ICONS.candado(c, ixH + iwH / 2, iyH + ihH / 2, 2.0);
+        }
+        // nombre + estado a la derecha (el montaje MI PERFIL)
+        c.textAlign = 'left';
+        c.textBaseline = 'alphabetic';
+        c.fillStyle = '#ffffff';
+        let fN2 = 32;
+        c.font = `800 ${fN2}px Outfit, system-ui, sans-serif`;
+        const maxN2 = cW2 - iwH - 64;
+        while (fN2 > 20 && c.measureText(it.nombre).width > maxN2) {
+          fN2 -= 2;
+          c.font = `800 ${fN2}px Outfit, system-ui, sans-serif`;
+        }
+        c.fillText(it.nombre, ixH + iwH + 24, hy + 118);
+        // el hito puede ser largo («10 victorias — o 6★ de retos»):
+        // envuelto a 2 líneas honestas dentro de la placa
+        const est = activoH ? T('hall_actual')
+          : (libreH ? T('hall_disponible') : String(it.hito || ''));
+        c.font = '700 23px Outfit, system-ui, sans-serif';
+        const lsH = [''];
+        for (const w2 of est.split(' ')) {
+          const cur = lsH[lsH.length - 1];
+          const cand = cur ? cur + ' ' + w2 : w2;
+          if (!cur || (c.measureText(cand).width <= maxN2 &&
+              lsH.length < 2)) {
+            lsH[lsH.length - 1] = cand;
+          } else {
+            lsH.push(w2);
+            if (lsH.length >= 2) break;
+          }
+        }
+        c.fillStyle = activoH ? '#ffd257'
+          : (libreH ? 'rgba(228,240,255,0.92)' : '#93a1b0');
+        lsH.forEach((ln, k) => {
+          c.fillText(ln, ixH + iwH + 24, hy + 158 + k * 30);
+        });
+        if (activoH) {   // chip EN USO (el oro del perfil r180)
+          const eU = T('own_enuso');
+          c.font = '900 20px Outfit, system-ui, sans-serif';
+          const wU = c.measureText(eU).width + 34;
+          this._vestRR(c, ixH + iwH + 24, hy + cH2 - 66, wU, 40, 20);
+          c.fillStyle = 'rgba(245,200,66,0.2)';
+          c.fill();
+          c.strokeStyle = 'rgba(255,210,87,0.9)';
+          c.lineWidth = 2;
+          c.stroke();
+          c.fillStyle = '#ffdf7e';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText(eU, ixH + iwH + 24 + wU / 2, hy + cH2 - 45);
+          c.textBaseline = 'alphabetic';
+          c.textAlign = 'left';
+        }
+      });
+      c.restore();
+      return true;
+    }
+    // rejilla de MEDALLONES (el montaje Mi perfil) — 3 por página
+    const porPag = 9;
+    const pags = Math.max(1, Math.ceil(items.length / porPag));
+    const pag = Math.min(this._tiendaPag[tipoP] || 0, pags - 1);
+    this._tiendaPag[tipoP] = pag;
+    const celdas = items.slice(pag * porPag, pag * porPag + porPag);
+    const pad = 44, gap = 22;
+    const cW = (T2.w - pad * 2 - gap * 2) / 3;
+    const cH = 330;
+    celdas.forEach((it, i) => {
+      const cx = T2.x + pad + (i % 3) * (cW + gap);
+      const cy = y0 + Math.floor(i / 3) * cH;
+      const rect0 = rects.length;
+      rects.push({ x: cx, y: cy, w: cW, h: cH - 10,
+        id: 'tiendac:' + tipo + ':' + it.def.id });
+      const hov = this.menuHover.includes(rect0);
+      const ccx = cx + cW / 2, ccy = cy + 128;
+      const rM = 106;
+      // pozo + anillo (lenguaje r179): ORO si ya es tuyo (comprado o
+      // actual), CIAN si libre, gris con velo y candado si cerrado
+      c.fillStyle = 'rgba(10,16,28,0.82)';
+      c.beginPath(); c.arc(ccx, ccy, rM, 0, Math.PI * 2); c.fill();
+      const esTuyo = it.estado === 'comprado' || it.estado === 'actual';
+      const cerrado = it.estado === 'candado';
+      c.lineWidth = esTuyo ? 9 : 6;
+      // r246 · ENTRA1 · estilo del anillo en CONSTANTE: el arte del
+      // superpoder (abajo) repinta el anillo encima y reutiliza ESTE valor
+      const stAnillo = esTuyo ? '#f5c842'
+        : it.estado === 'libre' ? '#35c8ff'
+          : cerrado ? 'rgba(150,160,175,0.5)'
+            : (hov ? '#ffffff' : 'rgba(53,196,255,0.55)');
+      c.strokeStyle = stAnillo;
+      if (esTuyo) {
+        c.shadowColor = 'rgba(245,200,66,0.55)';
+        c.shadowBlur = 18;
+      }
+      c.beginPath(); c.arc(ccx, ccy, rM, 0, Math.PI * 2); c.stroke();
+      c.shadowBlur = 0;
+      // icono por familia (el MISMO de Mi perfil) — TIENDA2 · fase 240 ·
+      // «el diseño un poco más grande (avatares y marcos) para poder verlo
+      // bien: pueden perimetrar exactamente el círculo inferior para que
+      // no se vea» (dueño): el busto pasa de 94 a 112 y CUBRE el pozo
+      // (r 106); las bolas suben 86 → 100 y los poderes 164 → 176.
+      const rBust = 112;
+      if (tipo === 'avatar') this._avatarDibuja(c, ccx, ccy, rBust, it.def.id);
+      else if (tipo === 'marco') {
+        this._avatarDibuja(c, ccx, ccy,
+          sbRadioAvatarEnMarco(it.def.id, rBust), this._perfil.avatar || 'robot');
+        this._marcoDibuja(c, ccx, ccy, rBust, it.def.id);
+      } else if (tipo === 'bola') {
+        this._bolaMiniDibuja(c, ccx, ccy, 100, it.def);
+      } else if (tipo === 'mesa') {
+        // r250 · MESAS1 · miniatura PROCEDIMENTAL de la mesa (vista cenital
+        // con los colores top/edge del aspecto) — cero arte nuevo.
+        this._mesaMiniDibuja(c, ccx, ccy, 104, it.def);
+      } else {
+        const imP = this._poderIconoImg(it.def.id);
+        if (imP && imP.complete && imP.naturalWidth) {
+          // r246 · ENTRA1 · el arte del superpoder OCUPA EXACTAMENTE el
+          // círculo del medallón (dueño: «que el superpoder ocupe
+          // exactamente el area del circulo inferior para que quede tapado
+          // por el arte del superpoder, así con todos los artes de
+          // superpoder»): recorte circular + 212×212 = el diámetro entero
+          // (r 106); el anillo del estado se vuelve a trazar ENCIMA.
+          c.save();
+          c.beginPath(); c.arc(ccx, ccy, rM, 0, Math.PI * 2); c.clip();
+          c.drawImage(imP, ccx - rM, ccy - rM, rM * 2, rM * 2);
+          c.restore();
+          c.lineWidth = esTuyo ? 9 : 6;
+          c.strokeStyle = stAnillo;
+          c.beginPath(); c.arc(ccx, ccy, rM, 0, Math.PI * 2); c.stroke();
+        } else {
+          c.fillStyle = '#7dd7ff';
+          c.font = '700 64px Outfit, system-ui, sans-serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('⚡', ccx, ccy + 4);
+          c.textBaseline = 'alphabetic';
+          c.textAlign = 'left';
+        }
+      }
+      if (cerrado) {   // velo + candado grande (r180 — el dueño manda)
+        // TIENDA2 · «los candados serán un 75% de opacos para dejar ver
+        // algo el diseño que tapa» (dueño): 0.55 → 0.75 en TODA la tienda.
+        // El velo cubre r 114: el busto grande (112) no asoma SIN velar
+        // por fuera del círculo — nada del diseño se descubre del todo.
+        c.fillStyle = 'rgba(6,10,18,0.75)';
+        c.beginPath(); c.arc(ccx, ccy, 114, 0, Math.PI * 2); c.fill();
+        PP_ICONS.candado(c, ccx, ccy - 6, 2.4);
+      }
+      if (it.estado === 'comprado') this._tiendaSello(c, ccx, ccy, rM);
+      // nombre con elipsis honesta (regla de la casa — nunca cortar a ciegas)
+      c.fillStyle = '#cfe0ff';
+      c.font = '600 26px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      let nmC = String(it.nombre);
+      const maxW = cW - 14;
+      if (c.measureText(nmC).width > maxW) {
+        while (nmC.length > 4 && c.measureText(nmC + '…').width > maxW) {
+          nmC = nmC.slice(0, -1);
+        }
+        nmC = nmC.replace(/[\s!.¡?¿]+$/, '') + '…';
+      }
+      c.fillText(nmC, ccx, cy + 264);
+      // pie: estado del recurso (precio · candado · tuyo)
+      const pyC = cy + 296;
+      if (it.estado === 'precio' || it.estado === 'candado') {
+        const pep = it.estado === 'precio' ? '#f5c842' : '#ffa94d';
+        // r238b · medir con la fuente FINAL y en LEFT (el heredado center
+        // ponía el texto centrado en su x y la monedita tapaba el primer
+        // dígito: «●00» en lugar de «● 500») · TIENDA2 · la moneda del
+        // DUEÑO (no la inventada) en todos los precios.
+        c.font = '700 26px Outfit, system-ui, sans-serif';
+        c.textAlign = 'left';
+        const wP2 = c.measureText(String(it.precio)).width;
+        this._tiendaMoneda(c, ccx - wP2 / 2 - 17, pyC - 9, 14);
+        c.fillStyle = pep;
+        c.fillText(String(it.precio), ccx - wP2 / 2, pyC);
+      } else if (it.estado === 'actual') {
+        // r250 · MESAS1 · el EQUIPADO se identifica CLARO en toda la
+        // tienda (dueño: «resaltar de una forma más evidente aquello que
+        // estamos usando en nuestro perfil, para identificarlo claramente»):
+        // chip EN USO — el mismo lenguaje de las cartelas de halls.
+        this._chipEnUso(c, ccx, pyC - 8);
+      } else {
+        c.fillStyle = '#8ce99a';
+        c.font = '700 24px Outfit, system-ui, sans-serif';
+        c.fillText(it.estado === 'comprado' ? T('own_comprado') : '✓', ccx, pyC);
+      }
+      c.textAlign = 'left';
+    });
+    // ── paginación ‹ › (el carrusel de Mi perfil) — sólo si hay páginas
+    if (pags > 1) {
+      const gy = T2.y + T2.h - 78;
+      this._menuBtn('tpag:iz', T2.x + T2.w / 2 - 210, gy, 120, 64, '‹',
+        false, undefined, undefined, 34);
+      this._menuBtn('tpag:de', T2.x + T2.w / 2 + 90, gy, 120, 64, '›',
+        false, undefined, undefined, 34);
+      c.fillStyle = '#7dd7ff';
+      c.font = '700 26px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.fillText((pag + 1) + ' / ' + pags, T2.x + T2.w / 2, gy + 42);
+      c.textAlign = 'left';
+    }
+    // ── modal de COMPRA (cauce r85) por encima de la rejilla
+    this._tiendaModal(c, rects, T2);
+    c.restore();
+    return true;
+  }
+
+  /** TIENDA1 · modal de COMPRA sobre las cartelas de tienda — el MISMO
+   *  cauce r85 (_tiendaCompra + ids shop:si / shop:no del despachador),
+   *  pintado aquí porque la tienda no vive en el sistema de items de
+   *  Ajustes. Con monedas naranjas + falta, sin ellas verdes. */
+  _tiendaModal(c, rects, T2) {
+    const tc = this._tiendaCompra;
+    if (!tc) return;
+    const def = this._tiendaDef(tc.tipo, tc.id);
+    if (!def) {
+      this._tiendaCompra = null;
+      return;
+    }
+    const coste = this._tiendaCoste(tc.tipo, def);
+    const mon = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    const wM = 980, hM = 430;
+    const xM = (CONFIG_MENUS.lienzo.ancho - wM) / 2;
+    const yM = (CONFIG_MENUS.lienzo.alto - hM) / 2 + 40;
+    c.fillStyle = 'rgba(3,8,18,0.55)';
+    c.fillRect(T2.x, T2.y, T2.w, T2.h);
+    this._vestRR(c, xM, yM, wM, hM, 30);
+    c.fillStyle = 'rgba(9,22,46,0.97)';
+    c.fill();
+    c.strokeStyle = 'rgba(255,210,87,0.85)';
+    c.lineWidth = 4;
+    c.stroke();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#ffd257';
+    c.font = '900 46px Outfit, system-ui, sans-serif';
+    c.fillText(T('shop_t'), xM + wM / 2, yM + 64);
+    c.fillStyle = '#eaf2ff';
+    let fA = 30;
+    const pregunta = T('shop_ask',
+      { v: this._tiendaNombre(tc.tipo, def), n: coste });
+    c.font = `800 ${fA}px Outfit, system-ui, sans-serif`;
+    while (fA > 20 && c.measureText(pregunta).width > wM - 120) {
+      fA -= 2;
+      c.font = `800 ${fA}px Outfit, system-ui, sans-serif`;
+    }
+    c.fillText(pregunta, xM + wM / 2, yM + 140);
+    // fase 275 · saldo del modal CON ICONO de moneda (el sprite del dueño
+    // moneda.png junto al número; sin sprite, disco dorado pintado) y,
+    // durante el FX de compra, la cifra DESCUENTA a saltos un poco mayor
+    // y latiendo blanco→amarillo (spec del dueño).
+    const fxM = this._compraFx;
+    const monV = fxM ? fxM.monAct : mon;
+    const tBal = T('mon_bal', { n: monV }) +
+      (!fxM && mon < coste ? ' · ' + T('shop_falta', { n: coste - mon }) : '');
+    c.font = fxM ? '900 30px Outfit, system-ui, sans-serif'
+      : '700 24px Outfit, system-ui, sans-serif';
+    const wBal = c.measureText(tBal).width;
+    const cxB = xM + wM / 2, yB = yM + 190;
+    const icX = cxB - wBal / 2 - 30, icY = yB - 2;
+    if (this._monedaImg && this._monedaImg.complete &&
+        this._monedaImg.naturalWidth) {
+      c.drawImage(this._monedaImg, icX - 19, icY - 19, 38, 38);
+    } else {
+      c.fillStyle = '#f2c14e'; c.beginPath();
+      c.arc(icX, icY, 19, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#c99a18'; c.lineWidth = 4;
+      c.beginPath(); c.arc(icX, icY, 13, 0, Math.PI * 2); c.stroke();
+    }
+    c.fillStyle = fxM
+      ? (performance.now() < fxM.flash ? '#ffd257' : '#ffffff')
+      : (mon >= coste ? '#8ce99a' : '#ffa94d');
+    c.fillText(tBal, cxB, yB);
+    // los dos extremos del vuelo del fx (px lienzo): icono → Comprar
+    this._compraIcono = { x: icX, y: icY };
+    this._compraBoton = { x: xM + 90 + 190, y: yM + hM - 150 + 55 };
+    const bw = 380, bh = 110, gy = yM + hM - 150;
+    const hovS = this.menuHover.includes(rects.length);
+    this._vestRR(c, xM + 90, gy, bw, bh, 24);
+    const gS = c.createLinearGradient(0, gy, 0, gy + bh);
+    gS.addColorStop(0, '#f0873f');
+    gS.addColorStop(1, '#d05c1f');
+    c.fillStyle = gS;
+    c.fill();
+    if (hovS) {
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 5;
+      c.stroke();
+    }
+    c.fillStyle = '#ffffff';
+    c.font = '900 32px Outfit, system-ui, sans-serif';
+    c.fillText(T('shop_buy', { n: coste }), xM + 90 + bw / 2, gy + bh / 2);
+    rects.push({ x: xM + 90, y: gy, w: bw, h: bh, id: 'shop:si' });
+    const hovN = this.menuHover.includes(rects.length);
+    this._vestRR(c, xM + wM - 90 - bw, gy, bw, bh, 24);
+    c.fillStyle = 'rgba(28,40,66,0.92)';
+    c.fill();
+    if (hovN) {
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 5;
+      c.stroke();
+    }
+    c.fillStyle = '#eaf2ff';
+    c.font = '800 30px Outfit, system-ui, sans-serif';
+    c.fillText(T('shop_cancel'), xM + wM - 90 - bw / 2, gy + bh / 2);
+    rects.push({ x: xM + wM - 90 - bw, y: gy, w: bw, h: bh, id: 'shop:no' });
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+  }
+
+  /* =====================================================================
+   *  fase 275 · FX DE COMPRA — el vuelo de las monedas (encargo del dueño)
+   *  ---------------------------------------------------------------------
+   *  «Pulso el botón de Comprar, sale una tanda de 5 monedas espaciadas
+   *  durante 2 segundos… en ese intervalo suena el ruido de monedas y el
+   *  contador se va descontando a intervalos hasta quedar en la cifra
+   *  final, en ese descuento el tamaño de los caracteres puede ser
+   *  ligeramente superior y puede ir variando de color entre el blanco
+   *  actual y el amarillo». Las monedas salen del icono del saldo, en
+   *  curva hasta el botón Comprar: mismo tamaño del icono al salir, doble
+   *  a mitad de vuelo, se apagan al llegar.
+   *  Piezas: _compraFxArma (estado + overlay) · _compraFxTick (rAF: salidas
+   *  + sonido, llegadas + salto del contador, fin → compra real del cauce
+   *  r85 vía _compraConcreta) · _compraFxPinta (curva Bézier). El overlay
+   *  es hijo de la panela C (patrón medallón P1b): ~0,9 MB por frame, el
+   *  lienzo grande SÓLO repinta la línea de saldo (5 saltos con zona P4).
+   *  ===================================================================== */
+  _compraFxArma(tc, coste) {
+    if (this._compraFx) return false;
+    const li = CONFIG_MENUS.lienzo;
+    const wM = 980, hM = 430;
+    const xM = (li.ancho - wM) / 2, yM = (li.alto - hM) / 2 + 40;
+    // zona del vuelo: del saldo al botón Comprar, con holgura para el icono
+    const zx = xM + 40, zy = yM + 100, zw = wM - 80, zh = hM - 150;
+    const pa = CONFIG_MENUS.arco.panelas[1];
+    if (zx < pa.x + 2 || zx + zw > pa.x + pa.w - 2 ||
+        zy < 2 || zy + zh > li.alto - 2) return false;
+    const mon0 = ((this.stats && this.stats.data.monedas) || 0) | 0;
+    if (coste <= 0 || coste > mon0) return false;   // sin saldo: cauce clásico
+    const paso = Math.floor(coste / 5);
+    const pasos = [paso, paso, paso, paso, coste - 4 * paso];
+    this._compraZona = { x: zx, y: zy, w: zw, h: zh };
+    if (!this._compraOv) {
+      const cv = document.createElement('canvas');
+      cv.width = zw; cv.height = zh;
+      const tex = new THREE.CanvasTexture(cv);
+      try { tex.colorSpace = THREE.SRGBColorSpace; } catch (eCT) { /* */ }
+      this._compraOv = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true,
+          depthWrite: false }));
+      this._compraOv.renderOrder = 3;
+      this._compraOv.visible = false;
+      this._compraOvCv = cv;
+      this._compraOvTex = tex;
+    }
+    if (!this._compraOv) return false;
+    this._compraFx = { tc, coste, t0: performance.now(), mon0,
+      monAct: mon0, pasos, hechos: 0, salidas: 0, flash: 0, rep: -1000 };
+    const pasoRaf = () => {
+      if (!this._compraFx || this.disposed) return;
+      try { this._compraFxTick(); } catch (eCFT) { this._compraFxCierra(); }
+      if (this._compraFx) {
+        this._compraFxRaf = requestAnimationFrame(pasoRaf);
+      }
+    };
+    this._compraFxRaf = requestAnimationFrame(pasoRaf);
+    // relevo por TIMER: con la pestaña oculta el rAF se congela entero y la
+    // tanda (y la compra REAL al final) nunca llegaría — el relé de 250 ms
+    // garantiza que el descuento y la compra completan SIEMPRE; el vuelo
+    // se repinta cuando el rAF vuelve (los saltos son por tiempo real).
+    const pasoT = () => {
+      if (!this._compraFx || this.disposed) return;
+      try { this._compraFxTick(); } catch (eCFT2) { this._compraFxCierra(); }
+      if (this._compraFx) this._compraFxTmo = setTimeout(pasoT, 250);
+    };
+    this._compraFxTmo = setTimeout(pasoT, 250);
+    return true;
+  }
+
+  _compraFxCierra() {
+    if (this._compraFxRaf) {
+      try { cancelAnimationFrame(this._compraFxRaf); } catch (eCR) { /* */ }
+      this._compraFxRaf = 0;
+    }
+    if (this._compraFxTmo) {
+      try { clearTimeout(this._compraFxTmo); } catch (eCR2) { /* */ }
+      this._compraFxTmo = 0;
+    }
+    this._compraFx = null;
+    if (this._compraOv) this._compraOv.visible = false;
+  }
+
+  _compraOvSincro() {
+    const ov = this._compraOv;
+    if (!ov || !this._compraFx || !this.menuOpen || !this._compraZona) {
+      if (ov) ov.visible = false;
+      return;
+    }
+    const pa = CONFIG_MENUS.arco.panelas[1];
+    const hostMesh = this._menuPanelaDe && this._menuPanelaDe[pa.id];
+    if (!hostMesh) { ov.visible = false; return; }
+    const esc = pa.altoM / CONFIG_MENUS.lienzo.alto;
+    const z = this._compraZona;
+    if (ov.geometry.parameters.width !== z.w * esc) {
+      ov.geometry.dispose();
+      ov.geometry = new THREE.PlaneGeometry(z.w * esc, z.h * esc);
+    }
+    if (ov.parent !== hostMesh) hostMesh.add(ov);
+    ov.position.set(
+      (z.x + z.w / 2 - pa.x - pa.w / 2) * (pa.anchoM / pa.w),
+      -((z.y + z.h / 2) - CONFIG_MENUS.lienzo.alto / 2) * esc,
+      0.0035);   // delante de la panela, como el medallón P1b (0,003)
+    ov.visible = true;
+  }
+
+  _compraFxTick() {
+    const fx = this._compraFx;
+    if (!fx) return;
+    if (!this.menuOpen) { this._compraFxCierra(); return; }
+    const t = performance.now() - fx.t0;
+    // salidas cada 500 ms — sonidito de moneda al DESPEGAR cada una
+    while (fx.salidas < 5 && t >= fx.salidas * 500) {
+      try {
+        this.audio.playOsc(1046, 1568, 0.05, 'sine', 0.12, 0);
+        this.audio.playOsc(1568, 2093, 0.08, 'sine', 0.10, 0.05);
+      } catch (eCS) { /* */ }
+      fx.salidas++;
+    }
+    // llegadas: el contador baja a saltos (5 pasos; latido amarillo breve)
+    while (fx.hechos < 5 && t >= (fx.hechos + 1) * 500) {
+      fx.monAct -= fx.pasos[fx.hechos];
+      fx.flash = performance.now() + 380;
+      fx.hechos++;
+      // repintado dirigido: sólo la línea de saldo del modal (P4: sube la
+      // rodaja C, las otras dos panelas conservan su textura)
+      const yL = (CONFIG_MENUS.lienzo.alto - 430) / 2 + 40 + 190;
+      this.drawMenu({ x: CONFIG_MENUS.lienzo.ancho / 2 - 320,
+        y: yL - 46, w: 640, h: 92 });
+    }
+    if (t >= 2600) {   // tanda completa → la compra REAL del cauce r85
+      const tcFin = fx.tc;
+      this._compraFxCierra();
+      this._compraConcreta(tcFin);
+      return;
+    }
+    // el vuelo se repinta a ~30 Hz (throttle por tiempo desde el último)
+    if (t - fx.rep >= 33) { fx.rep = t; this._compraFxPinta(t); }
+  }
+
+  _compraFxPinta(t) {
+    this._compraOvSincro();
+    const ov = this._compraOv;
+    if (!ov || !ov.visible || !this._compraZona) return;
+    const fx = this._compraFx;
+    const cv = this._compraOvCv, c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    if (!fx) return;
+    const z = this._compraZona;
+    const ic = this._compraIcono ||
+      { x: (CONFIG_MENUS.lienzo.ancho - 980) / 2 + 400,
+        y: (CONFIG_MENUS.lienzo.alto - 430) / 2 + 40 + 190 };
+    const bt = this._compraBoton ||
+      { x: (CONFIG_MENUS.lienzo.ancho - 980) / 2 + 280,
+        y: (CONFIG_MENUS.lienzo.alto - 430) / 2 + 40 + 335 };
+    const p0x = ic.x - z.x, p0y = ic.y - z.y;
+    const p2x = bt.x - z.x, p2y = bt.y - z.y;
+    // control del arco: bombea hacia arriba (curva pronunciada, no recta)
+    const p1x = (p0x + p2x) / 2 + (p2y - p0y) * 0.30;
+    const p1y = (p0y + p2y) / 2 - Math.abs(p2x - p0x) * 0.25 - 70;
+    const im = this._monedaImg;
+    const R = 19;   // sale con el MISMO tamaño del icono (38 px de diámetro)
+    for (let i = 0; i < 5; i++) {
+      const ts = t - i * 500;   // ms desde la salida de ESTA moneda
+      if (ts < 0 || ts > 500) continue;
+      const u = ts / 500;
+      const e = u * u * (3 - 2 * u);   // smoothstep: despega y aterriza suave
+      const bx = (1 - e) * (1 - e) * p0x + 2 * (1 - e) * e * p1x + e * e * p2x;
+      const by = (1 - e) * (1 - e) * p0y + 2 * (1 - e) * e * p1y + e * e * p2y;
+      // tamaño: 1× al salir · 2× a mitad de vuelo · se apaga al llegar
+      const s = R * (u < 0.5 ? 1 + 2 * u : 4 - 4 * u);
+      c.save();
+      c.globalAlpha = u > 0.82 ? Math.max(0, (1 - u) / 0.18) : 1;
+      c.translate(bx, by);
+      c.rotate((u - 0.5) * 1.3);
+      if (im && im.complete && im.naturalWidth) {
+        c.drawImage(im, -s, -s, s * 2, s * 2);
+      } else {
+        c.fillStyle = '#f2c14e';
+        c.beginPath(); c.arc(0, 0, s, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = '#c99a18'; c.lineWidth = Math.max(2, s * 0.22);
+        c.beginPath(); c.arc(0, 0, s * 0.72, 0, Math.PI * 2); c.stroke();
+      }
+      c.restore();
+    }
+    this._compraOvTex.needsUpdate = true;
+  }
+
+  /** fase 275 · la compra REAL (antes inline en el case 'shop'): el cauce
+   *  r85 íntegro — comprado = seleccionado en mesa/bola, mensaje y blip.
+   *  El fx la difiere al final de la tanda; el fallback sin overlay la
+   *  corre al momento. */
+  _compraConcreta(tc) {
+    const def = this._tiendaDef(tc.tipo, tc.id);
+    const coste = def ? this._tiendaCoste(tc.tipo, def) : null;
+    if (def && coste != null) {
+      if (this._comprar(tc.tipo, tc.id, coste)) {
+        if (tc.tipo === 'mesa') {
+          try { localStorage.setItem('pp_mesaskin', def.id); } catch { /* */ }
+          this._mesaTinte(def);
+        } else if (tc.tipo === 'bola') {
+          try { localStorage.setItem('pp_bolaskin', def.id); } catch { /* */ }
+          this._bolaTinte(def);
+        }
+        this.rules.message = T('shop_ok',
+          { v: this._tiendaNombre(tc.tipo, def), n: coste });
+        this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
+      } else {
+        this.rules.message = T('shop_falta', { n: coste });
+        this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+      }
+    }
+    this.drawMenu();
+  }
+
 
   /** r164 · la selección del recurso Jugar es EVENTO (no bucle): el hover
    *  cambió → el rect apuntado decide POR ID y el crossfade de las mallas
@@ -6667,6 +9431,76 @@ export class PingPongGame {
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     const cx = pC.x + pC.w / 2;
+    // SALIR1 · fase 236 · CARTELA DE SALIDA CON EL ARTE DEL DUEÑO
+    // (salir_modal.png): diseño COMÚN para los tres prompts (hallask ·
+    // salirask · dueloask) — la insignia de la puerta va HORNEADA en el
+    // arte y sólo cambia el TEXTO: título en la banda GRANDE (oro con
+    // contorno navy, como el mockup) y pregunta en la banda PEQUEÑA
+    // (blanca). Las dos respuestas visten los BOTONES del dueño con su
+    // estado _on al apuntar (rótulo en la ventana libre r187):
+    //   SÍ  → btn_salir (puerta)  · NO → btn_menu (casa)
+    // Geometría medida con PIL sobre el arte 1280×700: banda grande
+    // interior y 413..548 (centro 480) · x 70..1214; banda pequeña
+    // interior y 572..658 (centro 614) · x 196..1083; botones del mockup
+    // en y 755..895 (fondo 170 + escala 1,172 ≈ y 1134 centro).
+    // Sin arte (o a medio cargar) el PROMPT caramelo r68 sigue TAL CUAL
+    // (fallback progresivo — mismo pacto que Jugar/Ajustes/Fin).
+    const art = this._icoArt && this._icoArt.sModal;
+    if (art && art.complete && art.naturalWidth) {
+      const AW = 1500, AH = AW * art.naturalHeight / art.naturalWidth;
+      const ax = cx - AW / 2, ay = 170;
+      c.drawImage(art, ax, ay, AW, AH);
+      const k = AW / art.naturalWidth;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      // TÍTULO en la banda grande (oro, contorno navy del mockup)
+      const yT = ay + 480 * k;
+      const maxT = 1144 * k - 2 * Math.max(12, 1144 * k * 0.05);
+      let fT = 104;
+      c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
+      while (fT > 44 && c.measureText(T(cfg.tituloKey)).width > maxT) {
+        fT -= 2;
+        c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
+      }
+      c.lineWidth = 7;
+      c.lineJoin = 'round';
+      c.strokeStyle = 'rgba(6,16,40,0.9)';
+      c.strokeText(T(cfg.tituloKey), cx, yT);
+      c.fillStyle = '#ffd25e';
+      c.fillText(T(cfg.tituloKey), cx, yT);
+      // PREGUNTA en la banda pequeña (blanca, autoajuste con suelo 28)
+      const yS = ay + 614 * k;
+      const maxS = 887 * k - 80;
+      let fS = 54;
+      c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
+      while (fS > 28 && c.measureText(T(cfg.subKey)).width > maxS) {
+        fS -= 2;
+        c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
+      }
+      c.fillStyle = '#eaf2ff';
+      c.fillText(T(cfg.subKey), cx, yS);
+      // RESPUESTAS: los botones del dueño (SÍ a la izquierda, NO a la
+      // derecha — reparten el ancho con el hueco del mockup) con su arte
+      // _on al apuntar y el rótulo autoajustado en la ventana libre.
+      // r80 (patrón _invitaCardVirtual): _menuMap es el del LEGADO aquí
+      // (las páginas sin placa lo heredan puesto) y estos botones dibujan
+      // NATIVO a lienzo — se anula al empujar sus rects o el hit-test del
+      // rayo caería desplazado (mismo arreglo que las fichas r80).
+      const bw = 700, bh = 160, gy = 1054, gap = 24;
+      const mm0 = this._menuMap;
+      this._menuMap = null;
+      this._mjArtBtn(rects, cfg.si.id, cx - bw - gap / 2, gy, bw, bh,
+        T(cfg.si.key), 'sSalir');
+      this._mjArtBtn(rects, cfg.no.id, cx + gap / 2, gy, bw, bh,
+        T(cfg.no.key), 'sMenu');
+      this._menuMap = mm0;
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      c.restore();
+      this._menuTexSube();
+      return;
+    }
     this._vestMedallion(c, cx, 300, 110, cfg.icono);
     c.textAlign = 'center';
     c.textBaseline = 'middle';
@@ -7380,6 +10214,7 @@ export class PingPongGame {
       + ' · ' + T('btn_mic', { v: yn(this.audio.voice) })
       + ' · ' + T('btn_amb', { v: yn(this.audio.ambience) });
     const subVisual = T('btn_trail', { v: yn(this.showTrail) })
+      + ' · ' + T('btn_av3d', { v: yn(this.showAvatar3d !== false) })
       + ' · ' + T('btn_hapt', { v: yn(this.hapticsOn) })
       + ' · ' + T('btn_tips', { v: yn(this.showTips) });
     // r157 · subPerfil fuera: la categoría PERFIL Y DATOS se mudó a
@@ -7836,6 +10671,12 @@ export class PingPongGame {
           { id: 'rivstyle', icono: 'partido',
             et: T('btn_rivstyle', { v: yn(this.rivStyleOn !== false) }),
             check: this.rivStyleOn !== false, act: this.rivStyleOn !== false },
+          // r120 · SAQUE POR MOVIMIENTO (dueño): gesto natural r251 en
+          // partidos sí/no — por defecto OFF; academia y entrenamientos
+          // siempre lo permiten (allí se enseña y se practica)
+          { id: 'srvnat', icono: 'partido',
+            et: T('btn_srvnat', { v: yn(this.srvNat) }),
+            check: !!this.srvNat, act: !!this.srvNat },
           // M5a (r112) · ESTILO DEL RIVAL: ciclo ‹ › dentro de la fila
           { id: 'estilo:next', icono: 'partido',
             izq: { id: 'estilo:prev', et: '‹' }, et: T('estilo_lbl'),
@@ -7844,10 +10685,11 @@ export class PingPongGame {
                 (this.ppEstilo || 'clasico')) || OPPONENT_STYLES[0];
               return __ppLang === 'en' ? estAct.en : estAct.es;
             })(), act: this.ppEstilo !== 'clasico' },
-          // M7c (r119) · DOBLES 2v2 (PROTOTIPO) — naranja experimental
-          { id: 'dobles', icono: 'multijugador',
-            grad: ['#ff6026', '#d02c00'], et: T('dobles_btn'),
-            act: !!this.doblesActivo },
+          // M7c (r119) · DOBLES 2v2 (PROTOTIPO) — JUBILADO de Ajustes
+          // (fase 275, informe del dueño: «la opción de probar partida de
+          // dobles ya no tiene sentido tenerla ahí»). El cauce 'dobles' del
+          // despachador SOBREVIVE (la QA lo ejercita y el motor de dobles
+          // es el mismo que sirve al Multijugador de la fase 251).
           // r78 · SISTEMA DE ALERTAS (petición del dueño): abierto para
           // todos POR DEFECTO; aquí se silencia (AJUSTES › JUEGO)
           { id: 'alertas', icono: 'multijugador',
@@ -7869,9 +10711,10 @@ export class PingPongGame {
           { id: 'page:optsSalaMesa', icono: 'mesa',
             grad: ['#2f9e44', '#1e7c33'], et: T('cat_salamesa'),
             sk: T('sub_mesa_sub') },
-          { id: 'page:optsSalaBola', icono: 'mesa',
-            grad: ['#e8b45a', '#b3841f'], et: T('cat_salabola'),
-            sk: T('sub_bola_sub') },
+          // r250 · MESAS1 · la BOLA sale de Ajustes (dueño: «Lo mismo
+          // retirar de Ajustes el apartado de la Bola que ya lo tenemos en
+          // la tienda») — las skins viven en TIENDA › BOLAS desde la f238;
+          // la fila y su página optsSalaBola se jubilan aquí.
           { tipo: 'lectura',
             et: T('mesa_no_champ') + ' · ' + T('mesa_lock_hint'),
             col: '#93a1b0', f: 18 },
@@ -7901,31 +10744,12 @@ export class PingPongGame {
       }
       case 'salamesa': {
         // r96/r98 · MESA: altura con LECTURA viva (se agarra en 3D) y
-        // −/+ a banda completa; aspectos en grid 3 col; retos como filas.
-        // r85 · TIENDA CRAZY: modal de compra de aspecto con monedas
-        if (this._tiendaCompra && this._tiendaCompra.tipo === 'mesa') {
-          const skT = MESA_ASPECTOS.find((x) => x.id === this._tiendaCompra.id);
-          if (skT && skT.coste) {
-            const monT = ((this.stats && this.stats.data.monedas) || 0) | 0;
-            const faltaT = Math.max(0, skT.coste - monT);
-            items.push(
-              { tipo: 'titulo', et: T('shop_t'), col: '#ffd257' },
-              { tipo: 'lectura', et: T('shop_ask', { v: T(skT.nameKey), n: skT.coste }),
-                f: 24, col: '#e9edf2' },
-              { tipo: 'lectura', col: faltaT ? '#ffa94d' : '#8ce99a', f: 19,
-                et: T('mon_bal', { n: monT }) +
-                  (faltaT ? ' · ' + T('shop_falta', { n: faltaT }) : '') },
-              { tipo: 'lectura', et: T('mon_hint'), col: '#93a1b0', f: 17 },
-              { tipo: 'filaN', wFr: [0.5, 0.5], cells: [
-                { id: 'shop:si', et: T('shop_buy', { n: skT.coste }), act: true,
-                  grad: ['#f0873f', '#d05c1f'] },
-                { id: 'shop:no', et: T('shop_cancel') },
-              ] },
-            );
-            break;
-          }
-          this._tiendaCompra = null;
-        }
+        // −/+ a banda completa + retos como filas.
+        // r250 · MESAS1 · la APARIENCIA sale de Ajustes (dueño: «la
+        // apariencia de la Mesa debe desaparecer de ahí y colocarse en el
+        // apartado de Mesas de la tienda») — el grid y su modal r85 viven
+        // en TIENDA › MESAS; aquí queda lo FÍSICO (altura) y los retos que
+        // alimentan los candados.
         const ocup = this.mesaOcupada();
         const y0m = this.mesaAltoY;
         const cm = Math.round(y0m * 100);
@@ -7957,26 +10781,11 @@ export class PingPongGame {
             { id: 'mesa_altomen', et: '−' },
             { id: 'mesa_altomas', et: '+' },
           ] },
-          { tipo: 'titulo', et: T('mesa_aspecto_lbl'), col: '#98a6b4' },
-          { tipo: 'lectura', col: '#ffd257', f: 20,
-            et: T('mon_bal', { n: ((this.stats && this.stats.data.monedas) || 0) | 0 }) +
-              ' · ' + T('mon_hint') },
-          { tipo: 'grid', cols: 3, fs: 20,
-            celdas: MESA_ASPECTOS.map((s) => ({
-              id: 'mesa_skin:' + s.id, et: T(s.nameKey),
-              act: this.mesaSkin === s.id,
-              check: this.mesaSkin === s.id,
-              lock: !this._aspectoLibre('mesa', s),   // r85 · hito superado O comprado
-              precio: s.coste || 0,
-              // r180 · marca «COMPRADO» en el poseído que no está activo
-              comprado: s.coste > 0 && this._aspectoLibre('mesa', s) &&
-                this.mesaSkin !== s.id,
-            })) },
         );
-        if (MESA_ASPECTOS.some((s) => !this._aspectoLibre('mesa', s))) {
-          items.push({ tipo: 'lectura', et: T('shop_hint'),
-            col: '#93a1b0', f: 17 });
-        }
+        // r250 · MESAS1 · fuera el título del aspecto, el monedero, el grid
+        // de aspectos y su hint: TIENDA › MESAS es su casa (el grid y el
+        // modal de compra r85 ya existían ahí para bola/poder — la mesa se
+        // suma a la misma cartela).
         // r97 · RETOS DE LA SEMANA: lo que ALIMENTA los candados de arriba
         const act97 = this._retosActivos();
         const st97 = this._retosEstado();
@@ -7997,57 +10806,10 @@ export class PingPongGame {
           col: '#a9b8cc', f: 17 });
         break;
       }
-      case 'salabola': {
-        // r21 · BOLA: 16 skins (clásicas + locura + planetas), candados
-        // r85 · TIENDA CRAZY: modal de compra de aspecto con monedas
-        if (this._tiendaCompra && this._tiendaCompra.tipo === 'bola') {
-          const skT = BOLA_ASPECTOS.find((x) => x.id === this._tiendaCompra.id);
-          if (skT && skT.coste) {
-            const monT = ((this.stats && this.stats.data.monedas) || 0) | 0;
-            const faltaT = Math.max(0, skT.coste - monT);
-            items.push(
-              { tipo: 'titulo', et: T('shop_t'), col: '#ffd257' },
-              { tipo: 'lectura', et: T('shop_ask', { v: T(skT.nameKey), n: skT.coste }),
-                f: 24, col: '#e9edf2' },
-              { tipo: 'lectura', col: faltaT ? '#ffa94d' : '#8ce99a', f: 19,
-                et: T('mon_bal', { n: monT }) +
-                  (faltaT ? ' · ' + T('shop_falta', { n: faltaT }) : '') },
-              { tipo: 'lectura', et: T('mon_hint'), col: '#93a1b0', f: 17 },
-              { tipo: 'filaN', wFr: [0.5, 0.5], cells: [
-                { id: 'shop:si', et: T('shop_buy', { n: skT.coste }), act: true,
-                  grad: ['#f0873f', '#d05c1f'] },
-                { id: 'shop:no', et: T('shop_cancel') },
-              ] },
-            );
-            break;
-          }
-          this._tiendaCompra = null;
-        }
-        items.push(
-          { tipo: 'titulo', et: T('bola_aspecto_lbl'), col: '#98a6b4' },
-          { tipo: 'lectura', col: '#ffd257', f: 20,
-            et: T('mon_bal', { n: ((this.stats && this.stats.data.monedas) || 0) | 0 }) +
-              ' · ' + T('mon_hint') },
-          { tipo: 'grid', cols: 3, fs: 20,
-            celdas: BOLA_ASPECTOS.map((s) => ({
-              id: 'bola_skin:' + s.id, et: T(s.nameKey),
-              act: this.bolaSkin === s.id,
-              check: this.bolaSkin === s.id,
-              lock: !this._aspectoLibre('bola', s),
-              precio: s.coste || 0,
-              // r180 · marca «COMPRADO» en el poseído que no está activo
-              comprado: s.coste > 0 && this._aspectoLibre('bola', s) &&
-                this.bolaSkin !== s.id,
-            })) },
-        );
-        if (BOLA_ASPECTOS.some((s) => !this._aspectoLibre('bola', s))) {
-          items.push({ tipo: 'lectura', et: T('shop_hint'),
-            col: '#93a1b0', f: 17 });
-        }
-        items.push({ tipo: 'lectura', et: T('bola_cosmetica'),
-          col: '#8ce99a', f: 18 });
-        break;
-      }
+      // r250 · MESAS1 · LA PÁGINA 'salabola' SE JUBILA ENTERA (dueño: «Lo
+      // mismo retirar de Ajustes el apartado de la Bola que ya lo tenemos
+      // en la tienda»): las 16 skins con sus candados, precios, el modal
+      // r85 y la nota cosmética viven en TIENDA › BOLAS desde la f238.
       case 'salahall': {
         /* r23 · HALL: entrar a la estancia de las insignias. Local: la
          * TUYA. Online como invitado: EL DEL ANFITRIÓN. En pleno rally no
@@ -8129,6 +10891,19 @@ export class PingPongGame {
           { id: 'telem', icono: 'partido',
             et: T('btn_telem', { v: this._telemEtiqueta() }),
             check: this.telemMode !== 'off', act: this.telemMode !== 'off' },
+          // v3.11.2-AVT4 · fase 226 · AVATAR 3D del rival: el conmutador
+          // del dueño — apagado, sólo la raqueta (sin cuerpo).
+          { id: 'av3d', icono: 'partido',
+            et: T('btn_av3d', { v: yn(this.showAvatar3d !== false) }),
+            check: this.showAvatar3d !== false,
+            act: this.showAvatar3d !== false },
+          // r249 · SHOP5 · TIENDA EN EL SALÓN sí/no (dueño: «La visibilidad
+          // de la tienda se puede controlar desde Ajustes Visuales, con un
+          // conmutador on/off»): apagada, el salón queda SIN tienda.
+          { id: 'shopSalon', icono: 'partido',
+            et: T('btn_shopsalon', { v: yn(this.shopSalonOn !== false) }),
+            check: this.shopSalonOn !== false,
+            act: this.shopSalonOn !== false },
         );
         break;
       }
@@ -8158,6 +10933,12 @@ export class PingPongGame {
             { id: 'perfAuto', icono: 'gauge',
               et: T('perf_auto', { v: yn(pf.auto) }),
               check: !!pf.auto, act: !!pf.auto },
+            // r256 · FLUID3 · MODO MÁXIMA FLUIDEZ: el interruptor de
+            // EMERGENCIA del dueño (45 fps en gafas): 72 Hz + nativo +
+            // sombras fuera + gobernador congelado — el máximo margen.
+            { id: 'perfMax', icono: 'gauge',
+              et: T('perf_max', { v: yn(pf.maxFluidez) }),
+              check: !!pf.maxFluidez, act: !!pf.maxFluidez },
             { tipo: 'titulo', et: T('perf_calidad') },
             { tipo: 'filaN', cells: [
               { id: 'perfTier:auto', et: T('perf_tier_auto'),
@@ -8175,22 +10956,13 @@ export class PingPongGame {
               et: pf.presenting ? T('perf_recal') : T('perf_recal_next'),
               grad: pf.presenting ? ['#ffd257', '#b3841f'] : null,
               col: pf.presenting ? '#ffe9a8' : null },
-            // r96 · NITIDEZ DEL VISOR (FFR): cuatro niveles EN VIVO
+            // r252 · BLINDAJE1 · FOVEACIÓN JUBILADA (dueño: «no sé si es
+            // foveated pero es muy molesto»): imagen COMPLETA siempre — la
+            // fila es informativa, SIN controles (los cuatro niveles r96 y
+            // su caso del despachador se retiran con esta fase).
             { tipo: 'titulo', et: T('perf_ffr') },
-            { tipo: 'filaN', fs: 20, cells: [
-              { id: 'perfFfr:max', et: T('perf_ffr_max'),
-                act: this.perf.ffr === 'max' },
-              { id: 'perfFfr:alta', et: T('perf_ffr_alta'),
-                act: this.perf.ffr === 'alta' },
-              { id: 'perfFfr:normal', et: T('perf_ffr_normal'),
-                act: this.perf.ffr === 'normal' },
-              { id: 'perfFfr:rinde', et: T('perf_ffr_rinde'),
-                act: this.perf.ffr === 'rinde' },
-            ] },
-            { id: 'perfFfr:def', icono: 'gauge', fino: true,
-              et: (this.perf.ffr === 'def' ? '✓ ' : '') + T('perf_tier_auto')
-                + ' · ' + T('perf_ffr_v', { v: pf.fovea.toFixed(2) }),
-              act: this.perf.ffr === 'def' },
+            { tipo: 'lectura', et: T('perf_ffr_off', { v: pf.fovea.toFixed(1) }),
+              col: '#98a6b4', f: 18 },
             // MOD90 (v3.8.0) · TASA XR (Quest 3): auto/120/72 — negociación
             // nativa al entrar en VR + gobernador anti-tirones (XR_HZ en c02)
             { tipo: 'titulo', et: T('perf_xrhz') },
@@ -8267,6 +11039,9 @@ export class PingPongGame {
   }
 
   toggleMenu() {
+    // CHMP · fase 205 · con la cartela de campeonatos abierta, B/Volver la
+    // cierra y la Cartela Principal vuelve (jamás se cierra el menú de verdad)
+    if (this.champCartela) { this.hideChampCartela(true); return; }
     // r85 · FIX «ya no es posible cerrar el menú»: el guard antiguo
     // (`if (this.calib) return`) también comía el AJUSTE DE PALA, cuya
     // interfaz ES el menú común (B abre, «CERRAR MENÚ» y «NO» cierran) —
@@ -8351,6 +11126,17 @@ export class PingPongGame {
    * el SI del prompt B ('hallask_si'). Online/passthrough: no aplica. */
   goHomeHall() {
     if (this.net.online) return false;
+    // r252 · BLINDAJE1 · SALIR AL HALL = PARTIDA ABORTADA (petición del
+    // dueño: «siempre que se sale al hall cualquier partida en curso se da
+    // por finalizada, es decir una partida abortada no da premio alguno,
+    // ni monedas ni experiencia»). La recogida de abajo ya resetea el
+    // árbitro (enterHall → startMatch): aquí se GARANTIZA el cero de
+    // premios — las oleadas de supervivencia pendientes MUEREN sin cobro
+    // (el pago diferido a la siguiente partida desaparece) — y el árbitro
+    // y el megáfono cantan el aborto. Fin de partida real ('over') no es
+    // aborto: su premio ya se cobró al cerrarse el punto definitivo.
+    const abortada = !this.inHall && !this.calib &&
+      !!(this.rules && this.rules.state && this.rules.state !== 'over');
     // r83 · el ajuste de pala se recoge ANTES de mirar el passthrough: al
     // salir del ajuste el fondo vuelve al estado del jugador y el Hall entra
     // limpio (exitCalib ya deja la estancia recuperada y el menú delante).
@@ -8358,19 +11144,114 @@ export class PingPongGame {
     if (eraPala) this.exitCalib();
     if (this.inAR && this.pstOn) return false;
     if (eraPala) return true;   // exitCalib ya dejó Hall + menú en su sitio
+    if (abortada && this.mode === 'survival' &&
+        (this.survivalRallies | 0) > 0) {
+      this.survivalRallies = 0;                    // la run abortada NO premia
+      this._survBestAlEntrar = this.survivalBest;  // el bonus de récord muere con ella
+    }
+    // AUDIT7 · ABANDONO = FIN (petición del dueño: «abandonar un partido o
+    // prueba debe siempre eliminar los datos de la misma como si hubiera
+    // terminado, no podemos dejar basura suelta»). Los DATOS de modo mueren
+    // con la partida: la escalera (carreraMatch — el re-ancla de oppName en
+    // startMatch reponía su rival en el siguiente modo: bug de nombres
+    // AUDIT6), el matchmaking y el desafío diario, y el NOMBRE del rival
+    // del árbitro. Espejo de la limpieza de _carreraResultado() SIN
+    // registrar resultado (r252: la partida abortada no da premio ni
+    // castigo). La prueba de campeonato la recoge champs.leaveAll() más
+    // abajo y el árbitro renace con enterHall → startMatch.
+    if (abortada) {
+      this.carreraMatch = null;
+      this.mmMatch = null;
+      this.desafioMatch = null;
+      try { if (this.rules) this.rules.oppName = null; } catch (eON7) { /* */ }
+    }
     this.closeTrainingV3();
     if (this.calib) this.exitCalib();   // recoge panel/entrenamiento y restaura
     if (this.champs) this.champs.leaveAll();
+    // r258 · HIGIENE TOTAL DE SALIDA (encargo del dueño: «elementos del
+    // escenario no se matan y persisten en el Hall; nada debe persistir
+    // de una partida de la que hemos salido»): apagar TODOS los poderes
+    // vivos y barrer los restos visuales de la partida antes de entrar
+    // al Hall. Cada pieza con try propio: la higiene jamás tumba la salida
+    // ni el mensaje de aborto de r252, que se canta DESPUÉS de enterHall.
+    try { this._poderesCortina(); } catch (eCort) { /* */ }
+    try { this._higieneRestos(); } catch (eHig) { /* */ }
     this.resetToss();
     this.aiToss = null;
     this.demoToss = null;
     this.enterHall();
+    // r258c · segundo barrido de orfos DESPUÉS de enterHall: la re-apertura
+    // del menú puede re-encender el panel huérfano del prompt tras el
+    // primer pase (verificado por censo — los ffd257 volvían a verse).
+    try { this._higieneOrafos(); } catch (eOrf2) { /* */ }
+    if (abortada) {
+      this.rules.message = T('msg_abortada');
+      try { this.audio.announce(T('msg_abortada'), true); } catch (eABr) { /* */ }
+    }
     return true;
+  }
+
+  /** r258 · HIGIENE DE SALIDA (encargo del dueño: «elementos del escenario
+   *  no se matan y persisten en el Hall; nada debe persistir de una partida
+   *  de la que hemos salido»). Barrido de los restos visuales que
+   *  sobrevivían al goHomeHall: marcas de rebote, confeti del fin de
+   *  partido, fanfarria de victoria, pala fantasma del SALVA y chispas
+   *  sueltas. enterHall ya cubre mesa/bola/pala/marcador/árbitro y
+   *  _poderesCortina apaga los poderes — esto es la última pasada. */
+  _higieneRestos() {
+    try {   // marcas de rebote (pool fijo): fuera y muertas
+      for (const m of this.markers || []) {
+        m.visible = false;
+        m.userData.t = 1;
+      }
+    } catch (eMk) { /* */ }
+    try {   // confeti: todas las partículas fuera, el cañón desarmado
+      const cf = this.confetti;
+      if (cf && cf.N && cf.kill) for (let i = 0; i < cf.N; i++) cf.kill(i);
+      if (cf && cf.points) cf.points.visible = false;
+      this.confettiBurst = 0;
+    } catch (eCf) { /* */ }
+    try {   // fanfarria de fin de partido: retirada y con escala sana
+      if (this.fanfareBanner && this.fanfareBanner.group) {
+        this.fanfareBanner.group.visible = false;
+        this.fanfareBanner.group.scale.setScalar(1);
+      }
+      this.fanfareT = 0;
+      this.fanfareWin = false;
+    } catch (eFa) { /* */ }
+    try { this._salvaFin(); } catch (eSa) { /* */ }   // pala fantasma del SALVA
+    try { if (this.chispas && this.chispas.clear) this.chispas.clear(); } catch (eCh) { /* */ }
+    try { this._higieneOrafos(); } catch (eOrf) { /* */ }
+  }
+
+  /** r258c · ORFOS DE UI: Groups SIN nombre y SIN referencia en el juego
+   *  que la partida encendió y la salida deja visibles (el panel del
+   *  PROMPT v2.28 «el gran panel DELANTE de la cabeza» — censo r258c6:
+   *  mallas ffd257 vivas en el Hall tras salir). Firma estrecha: hijo
+   *  DIRECTO de la escena, Group sin nombre, ≤4 hijos y todos Mesh con
+   *  material dorado ffd257; el mapa de identidad verificó que NINGUNA
+   *  propiedad del juego lo porta, así que apagarlo devuelve el Hall a su
+   *  estado pre-partida y su dueño lo re-enciende cuando lo necesite.
+   *  Se llama dos veces: dentro de _higieneRestos (antes de enterHall) y
+   *  desde goHomeHall DESPUÉS de enterHall — la re-apertura del menú puede
+   *  re-encenderlo después del primer barrido. Idempotente: un grupo ya
+   *  barrido se marca y no se re-toca. */
+  _higieneOrafos() {
+    for (const h of this.scene.children) {
+      if (h.type !== 'Group' || h.name) continue;
+      const hs = h.children;
+      if (!hs.length || hs.length > 4) continue;
+      const oro = hs.every((x) => x.isMesh && x.material &&
+        x.material.color && x.material.color.getHexString() === 'ffd257');
+      if (oro) h.visible = false;   // la marca queda a título de diagnóstico
+      h.userData.ppHigieneOrafo = true;
+    }
   }
 
   closeMenu() {
     this._resetArm = false;   // v2.66: cerrar el menú desarma el borrado
     this._tiendaCompra = null;   // r85 · la tienda no sobrevive al cierre
+    this._compraFxCierra();   // fase 275 · el vuelo de monedas tampoco
     if (this.menuOpen) this.toggleMenu();
   }
 
@@ -8387,7 +11268,8 @@ export class PingPongGame {
     const li = CONFIG_MENUS.lienzo;
     // r81 · FASE 177 · FLASH de pulsación: velo blanco sobre la fila
     // pulsada, horneado en el troceo; decae con los repintados vivos
-    // (menuFxTick re-pinta a 60 ms mientras el flash esté vivo).
+    // (menuFxTick re-pinta a 100 ms mientras el flash esté vivo —
+    // fase 271 · P1b: antes 60 ms, un repintado menos por pulso).
     const fl = this._menuFlash;
     if (fl) {
       const dtF = performance.now() - fl.t0;
@@ -8404,8 +11286,29 @@ export class PingPongGame {
         cF.restore();
       }
     }
+    // fase 273 · P4 · SUBIDA SELECTIVA DE PANELAS (medición probe_perf3:
+    // cada repintado del menú re-subía las TRES panelas juntas — 9,61 +
+    // 5,06 + 5,06 = 19,7 MB — aunque el cambio tocara una sola zona). Se
+    // consume la zona pendiente (unión de los rectos sucios desde la última
+    // subida) y cada panela conserva SU textura si su rodaja del lienzo no
+    // se cruza con la zona. Guardas de corrección píxel: flash F177 vivo →
+    // completo (dura ≤170 ms, coste despreciable), rama no autorizada →
+    // completo, drawMenu() sin zona → completo. Padding 28 px: halos y
+    // sombras de los pintores desbordan el rect.
+    const zonaP = this._menuZonaPend;
+    this._menuZonaPend = null;
+    const pleno = !zonaP || !this._menuZonaAutorizada || !!this._menuFlash;
+    const zonaSub = pleno ? null : {
+      x: zonaP.x - 28, y: zonaP.y - 28,
+      w: zonaP.w + 56, h: zonaP.h + 56,
+    };
     for (const mesh of this._menuPanelas) {
       const pa = mesh.userData.panela;
+      if (zonaSub) {
+        const zx0 = Math.max(pa.x, zonaSub.x);
+        const zx1 = Math.min(pa.x + pa.w, zonaSub.x + zonaSub.w);
+        if (zx1 <= zx0) continue;   // panela sin cambio: conserva su textura
+      }
       const cv = mesh.userData.cv;
       const c2 = cv.getContext('2d');
       c2.setTransform(1, 0, 0, 1, 0, 0);
@@ -8414,6 +11317,7 @@ export class PingPongGame {
         0, 0, pa.w, li.alto);
       mesh.userData.tex.needsUpdate = true;
     }
+    this._medallonOverlaySincro();   // fase 271 · P1b · overlay al día tras cada subida
   }
 
   /** r68 · anchorMenu reescrito para EL ARCO: el grupo vive EN LA CABEZA
@@ -8501,6 +11405,7 @@ export class PingPongGame {
           m.material.color.setRGB(1, 1, 1);
         }
       }
+      this._medallonFxCopia();   // fase 271 · P1b · el badge sale CON su panela
       return;
     }
     // ENTRADA: cascada por panela (C, luego L/R) — CAEN desde arriba con
@@ -8524,10 +11429,11 @@ export class PingPongGame {
           if (m && m.userData.fxY0 != null) m.position.y = m.userData.fxY0;
         }
       }
+      this._medallonFxCopia();   // fase 271 · P1b · el badge cae CON su panela
       return;
     }
     // PULSO de pulsación (130 ms) por BRILLO (color > 1, sin escala)
-    // + repintado del flash a 60 ms
+    // + repintado del flash a 100 ms (fase 271 · P1b — antes 60 ms)
     if (this._menuFxPulso) {
       const p = (ahora - this._menuFxPulso) / 130;
       if (p >= 1) {
@@ -8541,7 +11447,8 @@ export class PingPongGame {
           if (m) m.material.color.setRGB(1 + k, 1 + k, 1 + k * 0.9);
         }
       }
-      if (this._menuFlash && ahora - (this._menuFlashRepinta || 0) >= 60) {
+      this._medallonFxCopia();   // fase 271 · P1b · el badge pulsa CON su panela
+      if (this._menuFlash && ahora - (this._menuFlashRepinta || 0) >= 100) {
         this._menuFlashRepinta = ahora;
         this.drawMenu();
       }
@@ -8551,7 +11458,7 @@ export class PingPongGame {
     if (this._menuFlash) {
       if (performance.now() - this._menuFlash.t0 >= 170) {
         this._menuFlash = null;
-      } else if (ahora - (this._menuFlashRepinta || 0) >= 60) {
+      } else if (ahora - (this._menuFlashRepinta || 0) >= 100) {
         this._menuFlashRepinta = ahora;
         this.drawMenu();
       }
@@ -8559,6 +11466,8 @@ export class PingPongGame {
     this.menuFxSweep(ahora);   // r83 · el barrido vive también con el menú quieto
     this.menuFxVivo(ahora);    // r138 · flotación + halo de apuntado (GPU pura)
     this._uiVivasTick(ahora);  // r164 · vaivén + crossfade en mallas (GPU pura)
+    this._medallonFxCopia();   // fase 271 · P1b · opacidad/color del badge al día
+    this._shopTick(ahora);     // fase 218 · tienda flotante: promo + halo 10 s
   }
 
   /** r138 · 13ª PASADA · EL MENÚ VIVO — movimiento continuo del arco.
@@ -8798,6 +11707,20 @@ export class PingPongGame {
       const line = this.menuLines[h];
       const dot = this.menuDots[h];
       let idx = -1;
+      // FASE 209 · FIX VR CIEGA (informe del dueño sobre 3.10.7-FIN4: «al
+      // entrar en modo VR no veo nada, solo la imagen de la cámara») —
+      // finIdx/finAct vivían DENTRO del if (ray && connected[h]) pero el
+      // hover del banner FIN4 los consulta AL NIVEL DEL for (h) (también
+      // con mando ausente, para limpiar el hover): en XR cada fotograma
+      // lanzaba «ReferenceError: finIdx is not defined», el escudo del
+      // bucle lo tragaba (0 pageerrors — por eso ninguna sonda 2D lo veía:
+      // updateMenu sólo corre con presenting) y renderer.render() NUNCA
+      // llegaba → passthrough sin juego. Izados aquí, al nivel del for.
+      // Cazado y verificado con probe_xr_fake (sesión WebXR falsa r170).
+      const finAct = !!(this._finDatos && !this.menuOpen &&
+        this.fanfareBanner && this.fanfareBanner.group.visible &&
+        this.fanfareBanner.rects && this.fanfareBanner.rects.length);
+      let finIdx = -1;
       if (ray && this.connected[h]) {
         ray.getWorldPosition(muGrip);
         ray.getWorldQuaternion(muQ);
@@ -8810,7 +11733,9 @@ export class PingPongGame {
         // (oculto en el salón y en el Arcano: un rayo que lo cruza a
         // ciegas no pinta botón fantasma ni cursor en el aire).
         // r68 · el rayo prueba las TRES panelas del arco
-        const hit = (this.menuOpen && !this._arconoOn)
+        // CHMP · con la cartela de campeonatos abierta el arco DUERME
+        // (escondido y sin rayos fantasma: la cartela es la que manda)
+        const hit = (this.menuOpen && !this._arconoOn && !this.champCartela)
           ? (muRaycaster.intersectObjects(this._menuPanelas, false)[0] || null)
           : null;
         // r98 · MESA AGARRABLE: mano agarrando (el rayo sigue a la mesa
@@ -8843,7 +11768,13 @@ export class PingPongGame {
           const px = paHit.x + hit.uv.x * paHit.w;
           const py = (1 - hit.uv.y) * CONFIG_MENUS.lienzo.alto;
           idx = this.menuRects.findIndex((r) =>
-            px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+            (this._tiendaCompra && r.id !== 'shop:si' && r.id !== 'shop:no')
+              ? false   // fase 275 · modal de compra ABIERTO: sólo sus dos
+                        // botones reciben el punto — el findIndex global
+                        // hacía ganar a la rejilla de debajo (informe del
+                        // dueño: «al darle a comprar me compró un avatar
+                        // que estaba debajo del botón» y Cancelar muerto)
+              : (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h));
           // cursor sobre el panel (uv -> plano del panel). El eje Y del plano
           // es uv.y=1 ARRIBA (v2.24: nunca se pinta espejado en vertical).
           // r68 · el cursor vive en la panela tocada: local→grupo (la
@@ -8862,6 +11793,23 @@ export class PingPongGame {
         } else {
           dot.visible = false;
         }
+        // FASE 208 · FIN4 · BOTONES SOBRE EL RECORTE: con el panel del fin
+        // abierto (banner visible · SIN menú — ya no hay cartelas) el rayo
+        // prueba la MALLA del banner: uv → lienzo 1024² → rects activos
+        // (fin:est · fin:menu · fin:sig · fin:volver). El hover es
+        // independiente por mando y repinta el banner (arte _on).
+        // FASE 209 · finIdx/finAct izados al nivel del for (h) — aquí sólo
+        // el hit-test (la asignación de finIdx).
+        if (finAct) {
+          const fh = muRaycaster.intersectObject(this.fanfareBanner.mesh,
+            false)[0] || null;
+          if (fh && fh.uv && fh.distance > 0.02) {
+            const fpx = fh.uv.x * 1024, fpy = (1 - fh.uv.y) * 1024;
+            finIdx = this.fanfareBanner.rects.findIndex((r) =>
+              fpx >= r.x && fpx <= r.x + r.w && fpy >= r.y && fpy <= r.y + r.h);
+            this._finHitDist[h] = fh.distance;
+          }
+        }
         // r40 · el HAZ vive en el salón y en el Arcano AUNQUE el menú
         // duerma (petición del dueño: «si existen botones repartidos por
         // el hall estos se deben poder pulsar sin necesidad de sacar el
@@ -8869,14 +11817,19 @@ export class PingPongGame {
         // la placa de la música. Largo honesto: hasta el objetivo del
         // menú si lo hay; 3 m de puntero limpio si no lo hay.
         const enEstancia = !!this.inHall || !!this._arconoOn;
-        line.visible = enEstancia || !!hit;
+        // FASE 210 · FIN6 · puntero SIEMPRE visible con el panel del fin
+        // abierto (informe del dueño: sin láser no hay forma de APUNTAR a
+        // los botones — antes sólo aparecía si ya cruzaba un rect).
+        line.visible = enEstancia || !!hit || finIdx >= 0 || finAct;
         line.position.copy(muGrip);
         line.quaternion.copy(muQ);
         // r98 · el haz alcanza la MESA cuando es ella la que se apunta
+        // FIN4 · o el BANNER (el panel del fin flotando sobre la red)
         line.scale.z = sobreMesa ? sobreMesa.dist :
-          (hit ? hit.distance : (enEstancia ? 3 : 0.5));
+          finIdx >= 0 ? (this._finHitDist[h] || 1.5) :
+          (hit ? hit.distance : ((enEstancia || finAct) ? 3 : 0.5));
         // el haz engorda al pasar sobre un botón (o sobre la mesa — r98)
-        const thick = (idx >= 0 || sobreMesa) ? 1.7 : 1;
+        const thick = (idx >= 0 || sobreMesa || finIdx >= 0) ? 1.7 : 1;
         line.scale.x = thick;
         line.scale.y = thick;
       } else {
@@ -8884,7 +11837,16 @@ export class PingPongGame {
         dot.visible = false;
       }
       if (idx !== this.menuHover[h]) {
+        const prevHov = this.menuHover[h];
         this.menuHover[h] = idx; dirty = true;
+        // fase 273 · P4 · zonas sucias del hover: el rect que PIERDE el
+        // foco y el que lo GANA (el highlight es in-rect y el tooltip está
+        // retirado r165 — la unión de ambos rectos cubre todo el cambio).
+        const rectsH = this.menuRects || [];
+        if (prevHov >= 0 && rectsH[prevHov]) this._menuZonaPend =
+          this._menuZonaUne(rectsH[prevHov], this._menuZonaPend);
+        if (idx >= 0 && rectsH[idx]) this._menuZonaPend =
+          this._menuZonaUne(rectsH[idx], this._menuZonaPend);
         this._uiJugarResuelve();   // r164 · selección por EVENTO de foco
         // r81 · FASE 177 · FOCO VIVO: tick sonoro + haptic al ganar el
         // foco una fila (la competencia navega «con vida»).
@@ -8894,6 +11856,21 @@ export class PingPongGame {
           try { this.audio.playOsc(1180, 1420, 0.045, 'sine', 0.075, 0); } catch (eFoco) { /* */ }
           if (this.renderer.xr && this.renderer.xr.isPresenting) {
             this.haptic(h, 0.15, 18);
+          }
+        }
+      }
+      // FASE 208 · FIN4 · hover del BANNER: al cambiar el rect apuntado se
+      // repinta el panel (arte _on del botón) — mismo lenguaje del arco.
+      if (finIdx !== this._finHover[h]) {
+        this._finHover[h] = finIdx;
+        if (finAct) {
+          try { this.fanfareBanner.repinta(); } catch (eFH) { /* */ }
+          if (finIdx >= 0) {
+            try { this.audio.playOsc(1180, 1420, 0.045, 'sine', 0.075, 0); }
+            catch (eFocB) { /* */ }
+            if (this.renderer.xr && this.renderer.xr.isPresenting) {
+              this.haptic(h, 0.15, 18);
+            }
           }
         }
       }
@@ -8915,25 +11892,30 @@ export class PingPongGame {
         if (this._arconoOn) this._arconoHover(h);
       }
     }
-    // r105 · RENDIMIENTO: el repintado por HOVER va THROTTLED (90 ms ≈ 11 Hz).
-    // Cada drawMenu repinta el lienzo entero 1024×1536 y sube 6 MB a la GPU;
-    // barriendo el panel con el rayo se encadenaban 15-20 repintados/segundo
-    // y eso se notaba en los FPS del casco. El highlight sigue fluido y los
-    // repintados por ACCIÓN (clicks, páginas, sliders, estado) siguen siendo
-    // inmediatos: no pasan por aquí.
+    // r105 · RENDIMIENTO: el repintado por HOVER va THROTTLED (100 ms ≈
+    // 10 Hz desde la fase 271 · P1b — antes 90 ms; los picos de hover del
+    // informe de rendimiento cap. 5.1 quedan limitados a 10 repintados/s
+    // de lienzo grande). Cada drawMenu repinta el lienzo entero
+    // 3696×1400 y sube ~19,7 MiB a la GPU; barriendo el panel con el rayo
+    // se encadenaban 15-20 repintados/segundo y eso se notaba en los FPS
+    // del casco. El highlight sigue fluido y los repintados por ACCIÓN
+    // (clicks, páginas, sliders, estado) siguen siendo inmediatos: no
+    // pasan por aquí.
     if (dirty) {
       const nowH = performance.now();
-      if ((nowH - (this._menuHoverDrawAt || 0)) >= 90) {
+      if ((nowH - (this._menuHoverDrawAt || 0)) >= 100) {
         this._menuHoverDrawAt = nowH;
-        this.drawMenu();          // un solo repintado aunque ambas manos cambien
+        // fase 273 · P4 · un solo repintado aunque ambas manos cambien y
+        // SOLO las panelas de las zonas tocadas (19,7 MB → 5-10 MB).
+        this.drawMenu(this._menuZonaPend || undefined);
       } else {
         this._menuDrawPend = true;   // se atiende en el siguiente frame
       }
     } else if (this._menuDrawPend &&
-               (performance.now() - (this._menuHoverDrawAt || 0)) >= 90) {
+               (performance.now() - (this._menuHoverDrawAt || 0)) >= 100) {
       this._menuDrawPend = false;
       this._menuHoverDrawAt = performance.now();
-      this.drawMenu();
+      this.drawMenu(this._menuZonaPend || undefined);   // fase 273 · P4
     }
     // r98 · GESTOS CONTINUOS: arrastre de deslizadores + agarre de la mesa
     this._menuDragUpdate();
@@ -8952,11 +11934,30 @@ export class PingPongGame {
     // r87 · MEDALLÓN VIVO: repintado suave (0,5 s) mientras pulsa — sólo en
     // las páginas donde vive (hub con el badge, multi con la tarjeta) y
     // sólo si la capa social está encendida. Coste: 2 redraws/s como máx.
+    // fase 271 · P1b · con el overlay vivo el badge repinta SU canvas
+    // (0,06 MB por subida, mismo pincel y misma cadencia); sin overlay
+    // (zona no viable), el legado r87 sigue intacto: drawMenu entero.
     const rs87 = this.social;
     if (rs87 && rs87.medallonVivo() &&
         (this.menuPage === 'main' || this.menuPage === 'multi')) {
       this._rsMenuAcc = (this._rsMenuAcc == null ? 0.5 : this._rsMenuAcc) - dt;
-      if (this._rsMenuAcc <= 0) { this._rsMenuAcc = 0.5; this.drawMenu(); }
+      if (this._rsMenuAcc <= 0) {
+        this._rsMenuAcc = 0.5;
+        if (this._medOv && this._medOv.visible && this._medZona) {
+          this._medallonOverlayTick();
+        } else if (this._medPaginaConBadge) {
+          // fallback legado (badge horneado en el lienzo): drawMenu con SU
+          // zona (fase 273 · P4) — en ramas no autorizadas (vestíbulo) sube
+          // entero como el árbol AUDIT8; si el pintor del badge llega a ser
+          // autorizado, la subida se recorta sola a la panela del badge.
+          this.drawMenu(this._medZona || undefined);
+        }
+        // fase 271 · P1b · HALLAZGO: la cartela Main del dueño NO pinta
+        // medallón (sólo lo pintan el hub multi y el vestíbulo legado),
+        // pero el tick r87 repintaba el lienzo entero cada 0,5 s IGUAL —
+        // sin badge en pantalla el tick no hace NADA: −39,4 MiB/s en la
+        // configuración más común (Main + capa social viva).
+      }
     }
   }
 
@@ -9086,6 +12087,8 @@ export class PingPongGame {
    *  de la mesa (el rótulo se despide solo, 1 s de fundido). */
   onSelectEnd(i) {
     if (this.disposed) return;
+    // CHMP · fase 205 · soltar el gatillo cierra el AGARRE del carrusel
+    if (this.champCartela) { this._chmpSuelta(i); return; }
     if (this._menuDrag && this._menuDrag.hand === i) this._menuDrag = null;
     if (this._mesaGrab && this._mesaGrab.hand === i) {
       this._mesaGrab = null;
@@ -9207,7 +12210,6 @@ export class PingPongGame {
     if (id.indexOf('diff:') === 0) return 'hint_diff';
     if (id.indexOf('mesa_skin:') === 0) return 'hint_mesa_skin';
     if (id.indexOf('perfTier:') === 0) return 'hint_perfTier';
-    if (id.indexOf('perfFfr:') === 0) return 'hint_perfFfr';
     if (id.indexOf('xrHz:') === 0) return 'hint_xrHz';   // MOD90
     if (id.indexOf('gripLoad:') === 0 || id.indexOf('gripDel:') === 0) return 'hint_cat_pala';
     const EXACT = {
@@ -9219,7 +12221,7 @@ export class PingPongGame {
       'page:optsRendi': 'hint_cat_rendi',
       'page:optsPala': 'hint_cat_pala',
       'page:optsSalaRoom': 'hint_sala_sala', 'page:optsSalaMesa': 'hint_sala_mesa',
-      'page:optsSalaBola': 'hint_sala_bola',
+      // r250 · MESAS1 · la hint de la Bola se jubila con su fila
       'page:optsSalaHall': 'hint_sala_hall', 'hall_entrar': 'hint_hall_entrar',
       'hall_var:anfitrion': 'hint_hall_var_a', 'hall_var:cabana': 'hint_hall_var_c',
       'hall_var:neon': 'hint_hall_var_neon',   // r26b · 3 halls nuevos
@@ -9239,6 +12241,7 @@ export class PingPongGame {
       'fvol-': 'hint_fvol', 'fvol+': 'hint_fvol',
       'mvolset': 'hint_mvolset', 'fvolset': 'hint_fvolset',
       'trail': 'hint_trail', 'tips': 'hint_tips', 'hapt': 'hint_hapt',
+      'av3d': 'hint_av3d', 'shopSalon': 'hint_shopsalon',
       'telem': 'hint_telem',
       'pname': 'hint_pname', 'tele': 'hint_tele', 'reset': 'hint_reset',
       'perfAuto': 'hint_perfAuto', 'perfRecal': 'hint_perfRecal',
@@ -9392,6 +12395,62 @@ export class PingPongGame {
     try { this.anchorMenu(); } catch { /* */ }
   }
 
+  /** FASE 208 · FIN4 · Despachador de los botones SOBRE el banner (el
+   *  panel del fin de partida sin cartelas): mismas acciones del caso
+   *  'fin' de menuClick pero SIN el arco — el banner es el panel. id es un
+   *  rect del banner ('fin:est' · 'fin:menu' · 'fin:sig' · 'fin:volver'). */
+  finBannerClick(id, hand) {
+    try { this.audio.playOsc(640, 880, 0.05, 'sine', 0.11, 0); }
+    catch (eBlipB) { /* */ }
+    try { this.haptic(hand || 0, 0.5, 55); } catch (eHapB) { /* */ }
+    const arg = id.indexOf(':') < 0 ? '' : id.slice(id.indexOf(':') + 1);
+    const cierraBanner = () => {
+      this.fanfareBanner.mode = 'fanf';
+      this.fanfareBanner.rects = [];
+      this.fanfareBanner.datos = null;
+      this.fanfareBanner.group.visible = false;
+      this._sbRestauraFin();   // FIN7: el marcador de mesa vuelve
+    };
+    if (arg === 'est') {
+      // la CARTELA de estadísticas se pinta SOBRE el mismo banner
+      if (this._finDatos) this.fanfareBanner.drawStats(this._finDatos);
+    } else if (arg === 'volver') {
+      // la pala roja devuelve el panel de victoria/derrota
+      if (this._finDatos) this.fanfareBanner.drawPanel(this._finDatos);
+    } else if (arg === 'detalle') {
+      // FASE 221 · MAPA1 · el mapa de calor REAL sobre la mesa (ciclo
+      // apagado → todos → tú → rival) — la cartela sigue abierta
+      if (this._finDatos) this._finDetallePulsa(hand);
+    } else if (arg === 'menu') {
+      // «Volver Menú sale al menú principal TERMINANDO la partida» — el
+      // menú vuelve a nacer en escena (cascada 'in', lección FIN3)
+      this._finCierra(true);
+      this._finDatos = null;
+      cierraBanner();
+      this.menuPage = 'main';
+      this.menuOpen = true;
+      this.anchorMenu(true);
+      this.menuFxInicia('in');
+      this.drawMenu();
+    } else if (arg === 'sig' && this._finDatos && !this._finDatos.guest) {
+      // «Siguiente Juego comienza un nuevo enfrentamiento» — online la
+      // revancha la dicta el ANFITRIÓN (mstart; NETAAA T1)
+      this._finCierra(true);
+      this._finDatos = null;
+      cierraBanner();
+      // fase 227 · el mute de la música muere CON la partida: la revancha
+      // nace con el aire previo (el tick-libera cubre las salidas
+      // asíncronas; aquí se evita la fuga misma-línea banner→partida).
+      // r232/SYNC1: la voz ya NO lleva mute transitorio — la placa es el
+      // AJUSTE global (audio.voice) y no se libera al salir; sólo el
+      // silencio inmediato del aire (musMutePartida) muere con ella.
+      this.audio.setMusMutePartida(false);
+      if (this.net.online) this.startOnlineMatch();
+      else this.rules.startMatch(this.mode);
+      this.resetToss();
+    }
+  }
+
   menuClick(idx, hand) {
     const r = this.menuRects[idx];
     if (!r) return;
@@ -9434,6 +12493,10 @@ export class PingPongGame {
         } else if (arg === 'volver') {
           this._finStatsAb = false;   // la pala roja devuelve el diseño
           this.drawMenu();
+        } else if (arg === 'detalle') {
+          // FASE 221 · MAPA1 · el mapa de calor REAL sobre la mesa (ciclo
+          // apagado → todos → tú → rival) — la cartela sigue abierta
+          if (this._finDatos) this._finDetallePulsa(hand);
         } else if (arg === 'menu') {
           // «Volver Menú sale al menú principal TERMINANDO la partida»
           this._finCierra(true);
@@ -9473,18 +12536,197 @@ export class PingPongGame {
         }
         this.drawMenu();
         break;
+      case 'tienda': {
+        // TIENDA1 · fase 238 · LOS 8 BOTONES del mockup: 5 cartelas de
+        // recurso MONTADAS (avat · marco · bola · hall · poder) + las 3
+        // futuras (pala · mesa · av3d — aviso honesto «próximamente») +
+        // RECARGAR MONEDAS. El sonidito propio suena ENCIMA del blip común
+        // (r163) — acorde corto de tienda, como el de la sección crazy.
+        if (arg === 'recargar') {
+          this.rules.message = T('mon_hint');
+          this.audio.playOsc(880, 1180, 0.09, 'triangle', 0.13, 0);
+          this.drawMenu();
+          break;
+        }
+        this.audio.playOsc(660, 990, 0.07, 'triangle', 0.14, 0);
+        const montada = this.constructor.TIENDA.montadas[arg];
+        if (montada) {
+          if (!this._tiendaPag) this._tiendaPag = {};
+          this._tiendaPag[arg] = 0;
+          this._tiendaPagT = arg;
+          this.menuPage = 'tienda_' + arg;
+        } else {
+          this.rules.message = T('tienda_proximo');
+        }
+        this.drawMenu();
+        break;
+      }
+      case 'tiendac': {
+        // TIENDA1 · fase 238 · clic sobre un RECURSO de la cartela:
+        // poseído → aviso honesto; comprable → modal SÍ/NO del cauce r85
+        // (shop:si); sin monedas → mensaje del que falta + blip bajo.
+        const pi0 = arg.indexOf(':');
+        const tipoC = pi0 < 0 ? arg : arg.slice(0, pi0);
+        const idC = pi0 < 0 ? '' : arg.slice(pi0 + 1);
+        const defC = this._tiendaDef(tipoC, idC);
+        if (defC) {
+          const esPoder = tipoC === 'poder';
+          const yaTiene = esPoder
+            ? this.poderesDesbloqueados().indexOf(idC) >= 0
+            : ((tipoC === 'bola' || tipoC === 'mesa')
+              ? this._aspectoLibre(tipoC, defC)   // r250 · mesa entra aquí
+              : this._perfilLibre(tipoC, defC));
+          const costeC = this._tiendaCoste(tipoC, defC);
+          const monC = ((this.stats && this.stats.data.monedas) || 0) | 0;
+          if (yaTiene) {
+            // r250 · MESAS1 · MESA/BOLA se EQUIPAN desde la tienda: desde
+            // que sus grids salieron de Ajustes, el medallón de la tienda es
+            // SU superficie de equipado (avatar/marco siguen equipándose en
+            // Mi perfil — ahí viven sus fichas). El ya-activo avisa honesto.
+            const activoMB = tipoC === 'mesa' ? this.mesaSkin === idC
+              : tipoC === 'bola' ? this.bolaSkin === idC : null;
+            if (activoMB === false) {
+              if (tipoC === 'mesa' && this.mesaOcupada()) {
+                // la regla r95 sobrevive: en campeonato no se viste la mesa
+                this.rules.message = T('mesa_no_champ');
+                this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
+              } else {
+                if (tipoC === 'mesa') {
+                  try { localStorage.setItem('pp_mesaskin', idC); } catch { /* */ }
+                  this._mesaTinte(defC);   // r96: la altura NO se toca
+                  this.rules.message = T('msg_mesa_skin', { v: T(defC.nameKey) });
+                } else {
+                  try { localStorage.setItem('pp_bolaskin', idC); } catch { /* */ }
+                  this._bolaTinte(defC);   // aplica en vivo (champ → oficial)
+                  this.rules.message = T('msg_bola_skin', { v: T(defC.nameKey) });
+                }
+                this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+              }
+            } else {
+              this.rules.message = esPoder ? T('tienda_ya_poder') : T('tienda_ya');
+              this.audio.playOsc(720, 720, 0.06, 'sine', 0.10, 0);
+            }
+          } else if (costeC != null && costeC <= monC) {
+            this._tiendaCompra = { tipo: tipoC, id: idC };
+            this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+          } else {
+            this.rules.message = costeC != null
+              ? T('shop_falta', { n: Math.max(1, costeC - monC) })
+              : (this._mesaLockTxt(defC.lock) || T('mesa_lock_hint'));
+            this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
+          }
+        }
+        this.drawMenu();
+        break;
+      }
+      case 'tpag': {
+        // TIENDA1 · fase 238 · paginación ‹ › de las sub-cartelas (el
+        // carrusel de Mi perfil): ±1 página acotada por el pintor.
+        if (!this._tiendaPag) this._tiendaPag = {};
+        const tK = this._tiendaPagT || 'avat';
+        this._tiendaPag[tK] = Math.max(0,
+          (this._tiendaPag[tK] || 0) + (arg === 'iz' ? -1 : 1));
+        this.drawMenu();
+        break;
+      }
+      case 'pfgo':
+        // r241 · PERFILES · cambiar de perfil = marcar activo + RECARGAR.
+        // Todo el estado (monedas, logros, stats, compras, skins, ajustes,
+        // nombre, PID online) vive bajo el prefijo del perfil: al recargar
+        // arranca el otro jugador exacto donde lo dejó.
+        // r243 · PIN1 · un perfil con PIN pide su código ANTES de cambiar
+        // (3 intentos; al tercero vuelve a la lista sin cambiar nada).
+        try {
+          const PFA = window.__PP_PERFILES;
+          if (PFA && PFA.pinTiene && PFA.pinTiene(arg) && !PFA.desbloqueado(arg)) {
+            this._pinAbre('go', arg);
+            break;
+          }
+          if (PFA) PFA.cambiar(arg);
+        } catch (ePF) { /* */ }
+        break;
+      case 'pfnew':
+        try { if (window.__PP_PERFILES) window.__PP_PERFILES.crear(); } catch (ePFN) { /* */ }
+        this.drawMenu();
+        break;
+      case 'pfren':
+        // r241 · el teclado abre con destino al REGISTRO de perfiles (no a
+        // pp_player_name): _namePerfilId lo declara y el case 'nkey'/'ok'
+        // lo desvía.
+        this._nameVuelta = 'perfiles';
+        this._namePerfilId = arg;
+        this._nameBuf = ((typeof window !== 'undefined') && window.__PP_PERFILES)
+          ? (window.__PP_PERFILES.nombre(arg) || '') : '';
+        this.menuPage = 'name';
+        this.drawMenu();
+        break;
+      case 'pfdel':
+        // r243 · PIN1 · borrar un perfil PROTEGIDO pide su PIN primero
+        // (nadie elimina el perfil ajeno por vicio; el dueño demostrando
+        // la clave en la sesión ya no se la piden dos veces).
+        try {
+          const PFD = window.__PP_PERFILES;
+          if (PFD && PFD.pinTiene && PFD.pinTiene(arg) && !PFD.desbloqueado(arg)) {
+            this._pinAbre('del', arg);
+            break;
+          }
+          if (PFD && PFD.borrar(arg)) this._pinAviso = T('pin_borro');
+        } catch (ePFD) { /* */ }
+        this.drawMenu();
+        break;
+      case 'pfpin':
+        // r243 · PIN1 · gestión del PIN: ponerlo si no lo tiene; cambiarlo
+        // o quitarlo si lo tiene (pidiendo el actual, salvo que la sesión
+        // ya lo haya demostrado al desbloquear para jugar). El INVITADO no
+        // tiene PIN (no guarda nada que proteger).
+        try {
+          const PFP = window.__PP_PERFILES;
+          const esInv = PFP && PFP.lista().some((p) => p.id === arg && p.invitado);
+          if (PFP && !esInv) {
+            if (PFP.pinTiene(arg)) {
+              if (PFP.desbloqueado(arg)) this._pinAbre('nuevo', arg, true);
+              else this._pinAbre('cambiar', arg);
+            } else this._pinAbre('nuevo', arg, false);
+          }
+        } catch (ePFP) { /* */ }
+        this.drawMenu();
+        break;
+      case 'pinkey':
+        // r243 · PIN1 · teclas del pad numérico de la página PIN
+        this._pinTecla(arg);
+        break;
       case 'page':
         // v2.110 · HUB: navegación entre páginas del menú
         // r71 · + subpáginas de AJUSTES (optsJuego/optsSala/optsSonido/
         // optsVisual/optsPerfil) — las categorías del nuevo AJUSTES.
         // r81 · + optsRendi (RENDIMIENTO: autocalibrador de FPS).
+        // CHMP · fase 205 · «Campeonatos» despliega la CARTELA 3D del dueño
+        // (carrusel de posters en el fondo actual). Sin XR (portada 2D) o
+        // sin catálogo cargado, cae a la página legada como hasta hoy.
         this._tiendaCompra = null;   // r85 · la tienda no sobrevive a la navegación
+        this._compraFxCierra();   // fase 275 · el vuelo de monedas tampoco
+        this._pinAviso = null;   // r243 · el aviso del gestor de perfiles tampoco
+        // AJUS2 · fase 214 · «Ajustes» ya NO abre una cartela 3D aparte:
+        // vive en la panela del arco como el apartado JUGAR (cartela
+        // data-driven del tema) — el arco recibe el rayo, el hover SUENA
+        // (r81 · foco vivo) y las categorías navegan por el despachador
+        // normal. La cartela 3D de la fase 213 se retiró (petición del
+        // dueño: «coge la misma que la del apartado jugar»).
+        if (arg === 'champs' && this.renderer && this.renderer.xr &&
+            this.renderer.xr.isPresenting && this.showChampCartela()) {
+          break;
+        }
         if (arg === 'main' || arg === 'champs' || arg === 'champhist' || arg === 'opts' ||
             arg === 'rankini' || arg === 'rankme' || arg === 'multi' ||
             arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' ||
             arg === 'jugar' || arg === 'perfil' || arg === 'perfil_edit' ||   // r156 · MI PERFIL + JUGAR
+            // r241 fase 242 · ECONOMÍA y PERFILES en la lista blanca: sin
+            // ellas el toque llega, suena… y el bloque se salta (id muerto —
+            // la lección r79 de «hallpick no hacía nada», otra vez)
+            arg === 'eco' || arg === 'perfiles' ||
             arg === 'escalera' || arg === 'entrena' ||   // r166 · cartelas del modo ESCALERA y ENTRENAMIENTO
             arg === 'desafio' ||   // r194 · FASE 194 · RETO DEL DÍA (página propia)
+            arg === 'tienda' ||    // fase 230 · SHOP1 PORTE · cartela de la tienda (vía shop.png)
             arg === 'optsJuego' || arg === 'optsSala' || arg === 'optsSonido' ||
             arg === 'optsVisual' || arg === 'optsRendi' ||
             arg === 'optsPala' ||
@@ -9492,6 +12734,13 @@ export class PingPongGame {
             arg === 'optsSalaBola' || arg === 'optsSalaHall' ||
             arg === 'hallpick') {   // r96 · submenús SALA/MESA · r21 · BOLA · r23 · HALL
           this.menuPage = arg;
+          // fase 230 · SHOP1 PORTE · el FLASH de pulsación (r81) NO
+          // sobrevive a la navegación: su rect vive en coordenadas de la
+          // página ANTERIOR y los repintados vivos del flash (menuFxTick a
+          // 60 ms) horneaban el velo blanco sobre la página NUEVA — la
+          // cartela TIENDA (zonas transparentes) lo destapaba como un
+          // fantasma de la shop. El toque muere con la página que lo tuvo.
+          this._menuFlash = null;
           // r163 · entrar en JUGAR: la selección vuelve al defecto
           // (start — jugar.png en pantalla al abrir la cartela)
           // r164 · el fade vive en las mallas: aquí solo se resetea la
@@ -9690,15 +12939,16 @@ export class PingPongGame {
         else { this.rules.startMatch('survival'); this.resetToss(); }
         this.closeMenu();
         break;
-      case 'achup':
-      case 'achdown': {
-        // r178 · SCROLL del panel de LOGROS (sólo insignias conseguidas):
-        // una FILA por paso; la barra dibuja el hueco visible del total.
-        const filas178 = Math.ceil((this._achConseguidas || 0) / 3);
-        const maxR178 = Math.max(0, filas178 - 2);
-        this._achScroll = Math.min(Math.max(0,
-          (this._achScroll || 0) + (r.id === 'achdown' ? 1 : -1)), maxR178);
+      case 'podiz':
+      case 'podder': {
+        // AVT4d · fase 218 · CARRUSEL de superpoderes de la ficha MI
+        // PERFIL (el panel de logros que lo llevaba se retiró — sus cases
+        // achup/achdown también): página adelante/atrás con el mando.
+        const maxP = this._podPagMax || 0;
+        this._podPag = Math.min(Math.max(0,
+          (this._podPag || 0) + (r.id === 'podder' ? 1 : -1)), maxP);
         this.drawMenu();
+        try { this.audio.playOsc(660, 880, 0.05, 'sine', 0.1, 0); } catch (eP2) { /* */ }
         break;
       }
       case 'pescup':
@@ -9752,6 +13002,17 @@ export class PingPongGame {
           setLang(arg, this);
           this.rules.message = '';
           this.syncDom();
+          // fase 235 · el ARTE DE LA TIENDA viste el idioma vivo: el cambio
+          // de bandera la desmonta (shop_en.png ↔ shop.png) y el siguiente
+          // drawMenu la recarga con _shopArte() — mismo contrato que las
+          // variantes _en del tema (r161).
+          try { this._shopImgs = null; this._shopArte(); } catch (eSHL) { /* */ }
+          // TIENDA1 · fase 238 · la cartela MONTADA también viste idioma:
+          // tienda_en.webp ↔ tienda_es.webp con el mismo contrato _en.
+          try {
+            this._tiendaImgs = null;
+            this._tiendaArte();
+          } catch (eTIL) { /* */ }
           // r163 · el blip común de menuClick cubre la selección
         }
         this.drawMenu();
@@ -9852,7 +13113,11 @@ export class PingPongGame {
           // (una PRIVADA pasaba a PÚBLICA con su código en el listado —
           // reabre la fuga que r140 cerró). Recreación explícita.
           if (this.net && this.net.status === 'waiting') this.net.cancel();
-          this.net.modoSala = (this._mjMode === 'duelos') ? 'duelos' : 'normal';
+          // FASE 251 · DOBLES · modalidad por defecto (el mstart sella la
+          // real — aquí sólo anuncia la sala en presencia/listado)
+          this.net.modoSala = (this._mjMode === 'duelos') ? 'duelos'
+            : (this._mjMode === 'doblesIA') ? 'doblesIA'
+            : (this._mjMode === 'dobles4') ? 'dobles4' : 'normal';
           this.net.visSala = arg;
           this._salaEnEspera = false;   // r78 · sala recién creada: al frente
           this.menuPage = 'multi';
@@ -9873,9 +13138,13 @@ export class PingPongGame {
           const fila = filas.find((f) => f && f.code === arg);
           if (fila && fila.code && this.net &&
               (this.net.status === 'off' || this.net.status === 'error')) {
-            this._mjMode = (fila.mj === 'duelos') ? 'duelos' : 'normal';
+            this._mjMode = (fila.mj === 'duelos') ? 'duelos'
+              : (fila.mj === 'doblesIA') ? 'doblesIA'
+              : (fila.mj === 'dobles4') ? 'dobles4' : 'normal';
+            // FASE 251 · DOBLES 4 · el invitado de una sala de 4 entra SOLO
+            // a la sala (su partida corre por la malla de DoblesMesh).
             this.menuPage = 'multi';
-            this.net.joinRoom(fila.code);
+            this.net.joinRoom(fila.code, { salaSolo: fila.mj === 'dobles4' });
           } else if (arg) {
             // la sala del clic ya no está en el listado (se llenó/cerró o
             // el re-poll la quitó entre render y clic — antes el clic era
@@ -10044,6 +13313,27 @@ export class PingPongGame {
         this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
         this.drawMenu();
         break;
+      case 'mjdbia':
+        // CREAR1 · fase 251 · «DOBLES · 2 HUMANOS + 2 IA» — la tarjeta TL
+        // de «JUEGOS POR PAREJAS» (fase 238, decorativa a la espera) toma
+        // el flujo de sala de dos pasos r80/r169 INTACTO. El mstart sella
+        // db=1 y la partida corre por el 1v1 con marco compartido + IA del
+        // anfitrión (espejo también en el fallback sin arte).
+        this._mjMode = 'doblesIA';
+        this.net.modoSala = 'doblesIA';
+        this.rules.message = '';
+        this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
+        this.drawMenu();
+        break;
+      case 'mjdb4':
+        // CREAR1 · fase 251 · «DOBLES · 4 HUMANOS» — sala de 4 (host + 3
+        // invitados) con malla de señalización; el mstart sella db=2.
+        this._mjMode = 'dobles4';
+        this.net.modoSala = 'dobles4';
+        this.rules.message = '';
+        this.audio.playOsc(620, 980, 0.06, 'square', 0.1, 0);
+        this.drawMenu();
+        break;
       case 'net':
         if (arg === 'host') {
           this.menuPage = 'multi';
@@ -10118,6 +13408,19 @@ export class PingPongGame {
           if ((this._nameBuf || '').length < 12 && this._nameBuf.slice(-1) !== ' ') this._nameBuf += ' ';
         } else if (arg === 'ok') {
           const _nm = (this._nameBuf || '').replace(/\s+/g, ' ').trim().slice(0, 12);
+          // r241 · PERFILES · si el teclado se abrió para RENOMBRAR un
+          // perfil (no el nombre de jugador del perfil activo), el nombre
+          // va al REGISTRO de perfiles y no a pp_player_name.
+          if (this._namePerfilId && (typeof window !== 'undefined') &&
+              window.__PP_PERFILES) {
+            try { window.__PP_PERFILES.renombrar(this._namePerfilId, _nm || 'Jugador'); } catch { /* */ }
+            this._namePerfilId = null;
+            this._nameBuf = '';
+            this.menuPage = this._nameVuelta || 'perfiles';
+            this._nameVuelta = null;
+            this.drawMenu();
+            break;
+          }
           try {
             if (_nm) localStorage.setItem('pp_player_name', _nm);
             else localStorage.removeItem('pp_player_name');
@@ -10131,6 +13434,7 @@ export class PingPongGame {
           this.audio.playOsc(660, 990, 0.09, 'triangle', 0.14, 0);
         } else if (arg === 'cancel') {
           this._nameBuf = '';
+          this._namePerfilId = null;   // r241 · PERFILES · renombrado abortado
           this.menuPage = this._nameVuelta || 'main';   // r156 · vuelta viva
           this._nameVuelta = null;
         } else if ((this._nameBuf || '').length < 12) {
@@ -10499,6 +13803,35 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'av3d': {
+        // v3.11.2-AVT4 · fase 226 · AVATAR 3D del rival sí/no (persistente):
+        // apagado = sólo la raqueta; el cuerpo GLB y el procedural se ocultan
+        // en _avatarTick (activoCuerpo) sin tocar la telemetría ni la pala.
+        this.showAvatar3d = this.showAvatar3d === false;
+        try {
+          localStorage.setItem('ppxr_avatar3d_v1', this.showAvatar3d ? '1' : '0');
+        } catch { /* */ }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.rules.message = T('msg_av3d',
+          { v: this.showAvatar3d ? T('yes') : T('no') });
+        this.drawMenu();
+        break;
+      }
+      case 'shopSalon': {
+        // r249 · SHOP5 · TIENDA EN EL SALÓN sí/no (persistente):
+        // ppxr_shopsalon_v1 — la mini-cartela de la Main y las mallas de
+        // promo obedecen al conmutador (apagada = 0 mallas).
+        this.shopSalonOn = this.shopSalonOn === false;
+        try {
+          localStorage.setItem('ppxr_shopsalon_v1',
+            this.shopSalonOn ? '1' : '0');
+        } catch { /* */ }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.rules.message = T('msg_shopsalon',
+          { v: this.shopSalonOn ? T('yes') : T('no') });
+        this.drawMenu();
+        break;
+      }
       case 'telem': {
         // AVT1 · conmutador de 3 estados de la telemetría Pro Training:
         // AUTO (entrenamiento ON · partida oculta) → ON → OFF → AUTO.
@@ -10689,81 +14022,11 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
-      case 'mesa_skin': {
-        // r95 · ASPECTO DE LA MESA: 3 por defecto + 2 liberables con
-        // recompensas (10 victorias / racha de 5 — datos del Hall).
-        if (this.mesaOcupada()) {
-          this.rules.message = T('mesa_no_champ');
-          this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-          this.drawMenu();
-          break;
-        }
-        const skin = MESA_ASPECTOS.find((s) => s.id === arg);
-        if (skin) {
-          if (!this._aspectoLibre('mesa', skin)) {
-            // r85 · ECONOMÍA: bloqueado — con precio abre la TIENDA (compra
-            // con monedas); sin precio repite el texto del hito.
-            // r180 · SIN MONEDAS SUFICIENTES NO ABRE LA TIENDA (dueño: «no
-            // debe dejarnos seleccionarlo») — sólo el mensaje de cuántas
-            // faltan; el candado grande sobre la celda lo anticipa.
-            if (skin.coste) {
-              const mon180 = ((this.stats && this.stats.data.monedas) || 0) | 0;
-              if ((skin.coste | 0) > mon180) {
-                this.rules.message = T('shop_falta', {
-                  n: Math.max(1, (skin.coste | 0) - mon180) });
-                this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-              } else {
-                this._tiendaCompra = { tipo: 'mesa', id: skin.id };
-                this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
-              }
-            } else {
-              this.rules.message = this._mesaLockTxt(skin.lock) || T('mesa_lock_hint');
-              this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-            }
-          } else {
-            try { localStorage.setItem('pp_mesaskin', skin.id); } catch { /* */ }
-            this._mesaTinte(skin);   // r96: la altura NO se toca, sólo el tinte
-            this.rules.message = T('msg_mesa_skin', { v: T(skin.nameKey) });
-            this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
-          }
-        }
-        this.drawMenu();
-        break;
-      }
-      case 'bola_skin': {
-        // r21 · SKIN DE LA BOLA: 16 aspectos, candados como las mesas
-        // (10 victorias o 6★ / racha de 5 o 3★) y regla del dueño: en
-        // campeonato la bola cae a la oficial aunque el ajuste se guarde.
-        const skB = BOLA_ASPECTOS.find((s) => s.id === arg);
-        if (skB) {
-          if (!this._aspectoLibre('bola', skB)) {
-            // r85 · ECONOMÍA: bloqueado — con precio abre la TIENDA (compra
-            // con monedas); sin precio repite el texto del hito.
-            // r180 · SIN MONEDAS SUFICIENTES NO ABRE LA TIENDA (dueño).
-            if (skB.coste) {
-              const mon180 = ((this.stats && this.stats.data.monedas) || 0) | 0;
-              if ((skB.coste | 0) > mon180) {
-                this.rules.message = T('shop_falta', {
-                  n: Math.max(1, (skB.coste | 0) - mon180) });
-                this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-              } else {
-                this._tiendaCompra = { tipo: 'bola', id: skB.id };
-                this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
-              }
-            } else {
-              this.rules.message = this._mesaLockTxt(skB.lock) || T('mesa_lock_hint');
-              this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
-            }
-          } else {
-            try { localStorage.setItem('pp_bolaskin', skB.id); } catch { /* */ }
-            this._bolaTinte(skB);   // aplica en vivo (champ → oficial)
-            this.rules.message = T('msg_bola_skin', { v: T(skB.nameKey) });
-            this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
-          }
-        }
-        this.drawMenu();
-        break;
-      }
+      // r250 · MESAS1 · LOS CASOS 'mesa_skin'/'bola_skin' SE JUBILAN: sus
+      // grids vivían en las páginas salamesa/salabola de Ajustes, retiradas
+      // por el dueño («la apariencia de la Mesa … en la tienda · lo mismo
+      // con la Bola»). El equipado/compra ahora corre por el cauce 'tiendac'
+      // (arriba) y 'shop' (abajo) — MISMO resultado, una sola superficie.
       case 'shop': {
         // r85 · TIENDA CRAZY — compra del aspecto pendiente (_tiendaCompra).
         // El despacho vive en el PREFIJO ('shop' + arg si/no): la lección
@@ -10771,24 +14034,34 @@ export class PingPongGame {
         // ns). Comprado = seleccionado (misma vía que el clic de skin).
         const tc = this._tiendaCompra;
         this._tiendaCompra = null;
+        if (tc && arg === 'no') {
+          // fase 275 · CANCELAR funciona siempre — y si la tanda de monedas
+          // está en vuelo la aborta SIN compra (nada se cobró todavía).
+          this._compraFxCierra();
+        }
         if (tc && arg === 'si') {
-          const def = tc.tipo === 'mesa'
-            ? MESA_ASPECTOS.find((x) => x.id === tc.id)
-            : BOLA_ASPECTOS.find((x) => x.id === tc.id);
-          if (def && def.coste) {
-            if (this._comprar(tc.tipo, tc.id, def.coste)) {
-              try { localStorage.setItem(
-                tc.tipo === 'mesa' ? 'pp_mesaskin' : 'pp_bolaskin', def.id);
-              } catch { /* */ }
-              if (tc.tipo === 'mesa') this._mesaTinte(def);
-              else this._bolaTinte(def);
-              this.rules.message = T('shop_ok', { v: T(def.nameKey), n: def.coste });
-              this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
-            } else {
-              this.rules.message = T('shop_falta', { n: def.coste });
-              this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
-            }
+          // fase 275 · FX DE COMPRA: la compra REAL se difiere al final de
+          // la tanda (5 monedas · ~2,5 s · sonido y contador a saltos). Un
+          // segundo toque de Comprar durante el vuelo NO la duplica. Si el
+          // fx no puede armarse (saldo insuficiente, sin panela C…) el
+          // cauce r85 clásico corre al momento, como siempre.
+          const defF = this._tiendaDef(tc.tipo, tc.id);
+          const costeF = defF ? this._tiendaCoste(tc.tipo, defF) : null;
+          if (!this._compraFx && costeF != null &&
+              this._compraFxArma(tc, costeF)) {
+            this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+            const liZ = CONFIG_MENUS.lienzo;
+            this.drawMenu({ x: (liZ.ancho - 980) / 2,
+              y: (liZ.alto - 430) / 2 + 40, w: 980, h: 430 });
+            break;
           }
+          // TIENDA1 · fase 238 · el cauce r85 se abre a las 5 familias de
+          // la tienda (avatar · marco · bola · mesa · poder) vía
+          // _tiendaDef/_tiendaCoste — precios REALES del catálogo (el
+          // superpoder cuesta TIENDA_PODER_COSTE). Mesa/bola conservan su
+          // regla r85 «comprado = seleccionado»; avatar/marco/poder se
+          // ADQUIEREN sin equipar (se equipan en Mi perfil / el Arcano).
+          this._compraConcreta(tc);
         }
         this.drawMenu();
         break;
@@ -10872,6 +14145,16 @@ export class PingPongGame {
         this.hapticsOn = !this.hapticsOn;
         try { localStorage.setItem('pp_hapt', this.hapticsOn ? '1' : '0'); } catch { /* */ }
         this.rules.message = T('msg_hapt', { v: this.hapticsOn ? T('yes') : T('no') });
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
+      case 'srvnat': {
+        // r120 · SAQUE POR MOVIMIENTO en partidos sí/no (persistente,
+        // por defecto OFF). La academia y el entrenamiento no lo consultan.
+        this.srvNat = !this.srvNat;
+        try { localStorage.setItem('pp_srvnat_v1', this.srvNat ? '1' : '0'); } catch { /* */ }
+        this.rules.message = T('msg_srvnat', { v: this.srvNat ? T('yes') : T('no') });
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.drawMenu();
         break;
@@ -10965,6 +14248,17 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'perfMax': {
+        // r256 · FLUID3 · MODO MÁXIMA FLUIDEZ (el interruptor del dueño):
+        // 72 Hz · nativo · fovea ≤0,30 · mapa de sombras FUERA · congelado
+        if (this.perf) {
+          this.perf.setMaxFluidez(!this.perf.maxFluidez);
+          this.rules.message = T('msg_perf_max', { v: yn(this.perf.maxFluidez) });
+        }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
       case 'perfTier': {
         // r81 · perfil manual del casco (auto = detección por GPU)
         if (this.perf) {
@@ -10997,18 +14291,10 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
-      case 'perfFfr': {
-        // r96 · NITIDEZ DEL VISOR (foveado fijo): el dueño notaba una
-        // «deformación» en plena pantalla — el FFR agresivo del gobernador
-        // es el sospechoso. Tope manual: el gobernador nunca supera aquí.
-        if (this.perf) {
-          this.perf.setFfr(arg);
-          this.rules.message = T('msg_perf_ffr', { v: this.perf.ffrLabel() });
-        }
-        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
-        this.drawMenu();
-        break;
-      }
+      // r252 · BLINDAJE1 · caso 'perfFfr' RETIRADO: la foveación es cero
+      // por diseño (foveaMax()=0) y el Ajuste ya no ofrece niveles — la
+      // imagen es completa siempre; setFfr queda inerte para el registro
+      // viejo.
       case 'xrHz': {
         // MOD90 (v3.8.0) · TASA XR: preferencia del jugador (auto/120/72),
         // persistida en pp_xrhz y aplicada EN VIVO si hay sesión XR
@@ -11253,6 +14539,11 @@ export class PingPongGame {
   /** ¿El aspecto (MESA_ASPECTOS/BOLA_ASPECTOS) es seleccionable? Hito
    *  superado O comprado (r85). */
   _aspectoLibre(tipo, def) {
+    // r238 · los de SERIE (sin candado y sin precio) son LIBRES — la
+    // economía r85 los trataba como comprados-no: blanca/naranja/menta
+    // (bola) y azul/verde/neón (mesa) quedaban con candado fantasma y el
+    // clic respondía el texto del hito. Regla idéntica a _perfilLibre.
+    if (def.coste == null && !def.lock) return true;
     if (def.lock && this._mesaLibre(def.lock)) return true;
     return this._comprado(tipo, def.id);
   }
@@ -11533,7 +14824,7 @@ export class PingPongGame {
       const o = (typeof raw === 'object' && raw) ? raw : {};
       return {
         pais: (typeof o.pais === 'string' && PAISES.find((p) => p.id === o.pais)) ? o.pais : '',
-        avatar: (typeof o.avatar === 'string' && AVATARES.find((a) => a.id === o.avatar)) ? o.avatar : 'pinguino',
+        avatar: (typeof o.avatar === 'string' && AVATARES.find((a) => a.id === o.avatar)) ? o.avatar : 'robot',
         marco: (typeof o.marco === 'string' && MARCOS.find((m) => m.id === o.marco)) ? o.marco : 'bronce',
       };
     } catch { return { pais: '', avatar: 'robot', marco: 'bronce' }; }
@@ -11543,7 +14834,7 @@ export class PingPongGame {
     try {
       localStorage.setItem('pp_perfil_v1', JSON.stringify({
         pais: (PAISES.find((x) => x.id === p.pais) ? p.pais : ''),
-        avatar: (AVATARES.find((x) => x.id === p.avatar) ? p.avatar : 'pinguino'),
+        avatar: (AVATARES.find((x) => x.id === p.avatar) ? p.avatar : 'robot'),
         marco: (MARCOS.find((x) => x.id === p.marco) ? p.marco : 'bronce'),
       }));
     } catch { /* */ }
@@ -11554,7 +14845,9 @@ export class PingPongGame {
     const st = this._carreraEstado ? this._carreraEstado() : { div: 0, done: {}, crowned: false };
     const divD = CARRERA_DIVISIONES[st.div] || CARRERA_DIVISIONES[0];
     const nV = (divD.rivales || []).filter((r) => st.done && st.done[r.id]).length;
-    return {
+    // r241 · ECON1 · cada subtítulo sale por _ecoSubAplica: lleva «hoy X/N»
+    // y el aviso de tope (del modo o global) sin tocar los textos de arriba.
+    return this._ecoSubAplica({
       'start': T('hub_vs', { v: T('diff_' + (this.difficulty || 'medium') + '_btn') }),
       'carrera:abre': st.crowned ? '✦ ' + T('carrera_d_leyenda')
         : T('carrera_hub_sub', { v: T(divD.nameKey), n: nV }),
@@ -11566,7 +14859,38 @@ export class PingPongGame {
         : ((this._desafioEstado().racha | 0) > 0
           ? T('des_racha') + ': ' + (this._desafioEstado().racha | 0)
           : T('des_sub')),
-    };
+    });
+  }
+
+  /** r241 · ECON1 · EL ESTADO DIARIO EN LOS TILES. _ecoSubTile(id, base)
+   *  busca la fila de ECONOMIA_MODOS cuyo `tile` sea el id y añade al
+   *  subtítulo «hoy X/N mon» (el máximo global del día, el número que el
+   *  dueño quiere visible) y, cuando toca, el aviso de tope del modo o el
+   *  de tope global — ese último REEMPLAZA el subtítulo (el aviso no se
+   *  recorta: manda sobre el texto de base). Sin stats (arranque) = base. */
+  _ecoSubTile(id, base) {
+    const fila = ECONOMIA_MODOS.find((f) => f.tile === id);
+    if (!fila || !this.stats || !this.stats.ecoHoy) return base;
+    try {
+      const eco = this.stats.ecoHoy();
+      const yo = eco.filas.find((f) => f.id === fila.id);
+      if (eco.globalTope) return T('eco_tile_global');
+      let sub = String(base || '');
+      if (yo) {
+        sub += (sub ? '  ·  ' : '') + T('eco_tile_hoy', { m: eco.total, t: eco.tope });
+        if (yo.tope) sub += '  ·  ' + T('eco_tile_modo');
+      }
+      return sub;
+    } catch (eEco) { return base; }
+  }
+  /** r241 · ECON1 · aplica _ecoSubTile a cada clave de un mapa de
+   *  subtítulos de rejilla (la clave = el id del tile). */
+  _ecoSubAplica(mapa) {
+    const out = {};
+    Object.keys(mapa || {}).forEach((k) => {
+      out[k] = this._ecoSubTile(k, mapa[k]);
+    });
+    return out;
   }
 
   /** BANDERA simplificada (franjas + un extra) — cero descargas: los emoji
@@ -11612,6 +14936,201 @@ export class PingPongGame {
 
   /** MI PERFIL — la ficha (mock del dueño). Patrón drawMenuRank: espacio
    *  real de la panela C (kill-transform) + rects crudos en _menuBtn. */
+  /* =====================================================================
+   *  r255 · PERFIL1 · CARTELA SECUNDARIA DE PERFIL (petición del dueño:
+   *  «añadir en la cartela Principal, colocado a lo largo de toda ella,
+   *  una cartela secundaria con nuestro perfil público… datos que se
+   *  sacan de Mi Perfil pero que se mostrarán directamente en la pantalla
+   *  principal en la zona superior… y en la parte derecha una zona para
+   *  el clan desaturada y con un candado — diseño temporal del dueño»).
+   *  MALLA HIJA de la panela C (hereda yaw y posición del arco — el
+   *  patrón de las mallas vivas r164): SU canvas 1760×330 se redibuja
+   *  SÓLO cuando cambia la firma del perfil (nombre, país, avatar,
+   *  marco, monedas, XP, ELO, idioma o arte) — cero coste por frame y
+   *  sin tocar el arte de la cartela ni las banderas es/en.
+   *  IZQUIERDA: avatar+marco · píldora de rango («Rango actual» + rango
+   *  + ELO, mismo trato que la ficha r177) · panel de datos con
+   *  bandera+nombre+monedero y Nivel+barra XP+cifra (matemática
+   *  idéntica a la ficha). DERECHA: el arte temporal del dueño
+   *  clan_temporal.png (SIN CLAN · candado — cuando llegue el clan se
+   *  sustituye). Visibilidad: sólo en la página 'main'.
+   *  ===================================================================== */
+  _perfilBanner(ver) {
+    if (!this.menuGroup || !this.menuMesh) return;
+    let m = this._perfilBannerMalla;
+    if (!m) {
+      const cv = document.createElement('canvas');
+      cv.width = 1760; cv.height = 330;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = false;    // r83 · F179: texto nítido, sin mips
+      tex.minFilter = THREE.LinearFilter;
+      tex.anisotropy = 1;
+      m = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: tex, transparent: true, depthTest: false }),
+      );
+      m.renderOrder = 9998.5;         // sobre la panela (9998), bajo la chapa
+      m.visible = false;
+      m.userData.cv = cv; m.userData.tex = tex;
+      this._perfilBannerMalla = m;
+      this._perfilBannerSig = '';
+      this._perfilBannerImg = new Image();
+      this._perfilBannerImg.src = 'assets/ui/UI_Default/Main/clan_temporal.png';
+    }
+    if (!ver) {
+      if (m.visible) m.visible = false;
+      return;
+    }
+    // enganche ÚNICO a la panela C: ancho = el ancho FÍSICO de la panela
+    // (bounding box de su geometría redondeada), alto por aspecto 1760:330
+    if (m.parent !== this.menuMesh) {
+      const geo = this.menuMesh.geometry;
+      geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      const anchoM = Math.max(0.01, bb.max.x - bb.min.x);
+      const altoM = anchoM * 330 / 1760;
+      m.geometry.dispose();
+      m.geometry = new THREE.PlaneGeometry(anchoM, altoM);
+      m.position.set(0, bb.max.y + altoM / 2 + 0.012, 0.004);
+      this.menuMesh.add(m);
+    }
+    // redibujado por FIRMA — jamás por frame
+    const d = (this.stats && this.stats.data) || {};
+    const pf = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
+    const ia = this._icoArt || {};
+    const sig = [__ppLang, ppPlayerName() || '', pf.pais || '', pf.avatar || '',
+      pf.marco || '', (d.monedas | 0), (d.xp | 0), Math.round(d.elo || 1000),
+      this._perfilBannerImg.complete,
+      !!(ia.monedas && ia.monedas.complete), !!(ia.xp && ia.xp.complete),
+    ].join('|');
+    if (sig === this._perfilBannerSig && m.visible) return;
+    this._perfilBannerSig = sig;
+    this._perfilBannerDibuja(m.userData.cv.getContext('2d'), d, pf);
+    m.userData.tex.needsUpdate = true;
+    m.visible = true;
+  }
+
+  /** r255 · el pintor del banner: 1760×330, dos zonas (perfil · clan). */
+  _perfilBannerDibuja(c, d, pf) {
+    const nm = ppPlayerName() || T('no_name');
+    const xp = d.xp | 0;
+    const nv = nivelDe(xp);
+    const a2 = xpPara(nv), a1 = xpAcum(nv);
+    const fr = Math.max(0, Math.min(1, (xp - a1) / Math.max(1, a2)));
+    const rg = rangoDeElo(d.elo || 1000);
+    const mon = (d.monedas | 0);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, 1760, 330);
+    const rr = (x, y, w, h, r) => {
+      c.beginPath();
+      c.moveTo(x + r, y);
+      c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r);
+      c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r);
+      c.closePath();
+    };
+    // contenedor general
+    rr(6, 6, 1748, 318, 24);
+    c.fillStyle = 'rgba(8,14,34,0.92)'; c.fill();
+    c.strokeStyle = 'rgba(80,140,255,0.9)'; c.lineWidth = 3; c.stroke();
+    // ── ZONA IZQUIERDA · PERFIL ──
+    rr(26, 20, 990, 290, 18);
+    c.fillStyle = 'rgba(10,20,44,0.5)'; c.fill();
+    c.strokeStyle = 'rgba(80,140,255,0.5)'; c.lineWidth = 2; c.stroke();
+    // avatar+marco: el anillo envuelve al busto (mismo trato que Mi Perfil)
+    this._avatarDibuja(c, 168, 126,
+      sbRadioAvatarEnMarco(pf.marco, 90), pf.avatar || 'robot');
+    this._marcoDibuja(c, 168, 126, 90, pf.marco || 'bronce');
+    // píldora de rango: estrella + «Rango actual» + rango + ELO
+    rr(52, 230, 268, 70, 14);
+    c.fillStyle = 'rgba(6,12,26,0.8)'; c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.22)'; c.lineWidth = 2; c.stroke();
+    c.fillStyle = rg.col; c.beginPath();
+    c.arc(88, 265, 23, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath();
+    c.arc(88, 265, 16, 0, Math.PI * 2); c.fill();
+    c.fillStyle = rg.col; c.font = '800 20px Outfit, system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    c.fillText('★', 88, 272);
+    c.textAlign = 'left';
+    c.fillStyle = '#9aa7b4'; c.font = '600 14px Outfit, system-ui, sans-serif';
+    c.fillText(T('perfil_rango'), 120, 252);
+    c.fillStyle = '#ffd257'; c.font = '800 20px Outfit, system-ui, sans-serif';
+    c.fillText(__ppLang === 'en' ? rg.en : rg.es, 120, 274);
+    c.fillStyle = '#6b7a8a'; c.font = '600 12px Outfit, system-ui, sans-serif';
+    c.fillText('ELO ' + Math.round(d.elo || 1000), 120, 292);
+    // panel de datos: bandera + nombre + monedero · Nivel + barra XP + cifra
+    rr(352, 38, 644, 254, 16);
+    c.fillStyle = 'rgba(9,17,38,0.65)'; c.fill();
+    c.strokeStyle = 'rgba(80,140,255,0.75)'; c.lineWidth = 2; c.stroke();
+    if (pf.pais) this._banderaDibuja(c, 376, 60, 64, 40, pf.pais);
+    c.fillStyle = '#ffffff'; c.font = '800 42px Outfit, system-ui, sans-serif';
+    let tN = nm;
+    while (tN.length > 1 && c.measureText(tN).width > 380) {
+      tN = tN.slice(0, -2) + '…';
+    }
+    c.fillText(tN, 462, 100);
+    // monedero (el arte del dueño ico_monedas.png; sin arte, moneda pintada)
+    c.fillStyle = '#f5c842'; c.font = '900 32px Outfit, system-ui, sans-serif';
+    c.textAlign = 'right';
+    c.fillText(String(mon), 916, 96);
+    c.textAlign = 'left';
+    if (!this._bannerArte('monedas', 954, 82, 52)) {
+      c.fillStyle = '#f5c842'; c.beginPath();
+      c.arc(954, 82, 24, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#c99a18'; c.lineWidth = 3; c.beginPath();
+      c.arc(954, 82, 17, 0, Math.PI * 2); c.stroke();
+    }
+    // Nivel + barra XP (matemática idéntica a la ficha r176 — no miente)
+    c.fillStyle = '#ffd257'; c.font = '800 30px Outfit, system-ui, sans-serif';
+    c.fillText(T('perfil_nivel') + ' ' + nv, 376, 172);
+    const bx = 376, bw = 560;
+    this._vestRR(c, bx, 190, bw, 28, 14);
+    c.fillStyle = 'rgba(255,255,255,0.14)'; c.fill();
+    if (fr > 0) {
+      c.save();
+      c.shadowColor = 'rgba(53,196,255,0.65)'; c.shadowBlur = 16;
+      this._vestRR(c, bx, 190, Math.max(18, bw * fr), 28, 14);
+      c.fillStyle = '#35c8ff'; c.fill();
+      c.restore();
+    }
+    c.fillStyle = '#7dd7ff'; c.font = '700 20px Outfit, system-ui, sans-serif';
+    c.textAlign = 'right';
+    c.fillText(T('perfil_xp_txt', { a: Math.max(0, xp - a1) | 0, b: a2 }),
+      916, 256);
+    c.textAlign = 'left';
+    if (!this._bannerArte('xp', 950, 248, 44)) {
+      c.fillStyle = '#f5c842'; c.beginPath();
+      c.arc(950, 248, 20, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#7a4a00'; c.font = '800 13px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText('XP', 950, 253);
+      c.textAlign = 'left';
+    }
+    // ── ZONA DERECHA · CLAN (arte temporal del dueño: SIN CLAN + candado) ──
+    const imC = this._perfilBannerImg;
+    if (imC && imC.complete && imC.naturalWidth) {
+      const zw = 700, zh = 288, zx = 1048, zy = 25;
+      const k = Math.min(zw / imC.naturalWidth, zh / imC.naturalHeight);
+      const w2 = imC.naturalWidth * k, h2 = imC.naturalHeight * k;
+      c.drawImage(imC, zx + (zw - w2) / 2, zy + (zh - h2) / 2, w2, h2);
+    }
+  }
+
+  /** r255 · arte de icono del banner (ico_*.png del dueño) sobre SU canvas. */
+  _bannerArte(k, cx, cy, tam) {
+    const im = this._icoArt && this._icoArt[k];
+    if (im && im.complete && im.naturalWidth) {
+      const c = this._perfilBannerMalla.userData.cv.getContext('2d');
+      c.drawImage(im, cx - tam / 2, cy - tam / 2, tam, tam);
+      return true;
+    }
+    return false;
+  }
+
   drawMenuPerfil(rects) {
     const c = this.menuCanvas.getContext('2d');
     const btn = this._menuBtn;
@@ -11661,30 +15180,58 @@ export class PingPongGame {
     };
     const RX = x0 + 600, RW = W - 600;   // columna derecha (712 px)
     // ── izquierda · avatar+marco GRANDE (el anillo envuelve al busto)
-    this._avatarDibuja(c, x0 + 280, 560,
+    // r246 · ENTRA1 · TODO EL BLOQUE IZQUIERDO SUBE (dueño: «todo el bloque
+    // de Avatar y marco, rango Y los tres botones de editar perfil,
+    // Economia y Perfiles subirlos para que no se corten y todo el conjunto
+    // esté bien colocado — subiendo todos los elementos un poco ya quedaría
+    // bien»): el botón PERFILES acababa en y 1426 sobre el lienzo virtual
+    // de 1400 (c02 · CONFIG_MENUS.lienzo.alto) — se cortaba por abajo.
+    // avatar 560→510 · rango 850→670 · editar 1060→862 · economía
+    // 1196→998 · perfiles 1318→1120: el conjunto entero cabe (pie 1228).
+    // r247 · TIENDA3 · EL MARCO YA NO LO PISA EL RANGO (dueño: «en Mi
+    // perfil, tanto el avatar como el marco deben estar un poco más arriba
+    // para evitar que se pise por el botón»): el arco inferior del marco
+    // (r 260 · pie 770) quedaba 100 px DENTRO del panel del rango (top
+    // 670). El bloque sube 80 (centro 510→430: top 170, despejada la banda
+    // de título que acaba en y 156) y el rango CEDE 40 (670→710) para que
+    // el pie del marco (690) quede 20 px por encima; los tres botones
+    // acompañan al rango con su ritmo INTACTO (32/18/14) y el pie de
+    // PERFILES queda en 1268 sobre el lienzo de 1400 (aire 132 px).
+    this._avatarDibuja(c, x0 + 280, 430,
       sbRadioAvatarEnMarco(pf.marco, 260), pf.avatar);
-    this._marcoDibuja(c, x0 + 280, 560, 260, pf.marco);
+    this._marcoDibuja(c, x0 + 280, 430, 260, pf.marco);
     // ── rango (el panel entero abre el ranking mundial)
-    btn('wrl:open', x0, 850, 560, 160, '', false, undefined, undefined, 20);
+    btn('wrl:open', x0, 710, 560, 160, '', false, undefined, undefined, 20);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     c.fillStyle = rg.col; c.beginPath();
-    c.arc(x0 + 110, 930, 70, 0, Math.PI * 2); c.fill();
+    c.arc(x0 + 110, 790, 70, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#ffffff'; c.beginPath();
-    c.arc(x0 + 110, 930, 50, 0, Math.PI * 2); c.fill();
+    c.arc(x0 + 110, 790, 50, 0, Math.PI * 2); c.fill();
     c.fillStyle = rg.col; c.font = '800 58px Outfit, system-ui, sans-serif';
-    c.textAlign = 'center'; c.fillText('★', x0 + 110, 950);
+    c.textAlign = 'center'; c.fillText('★', x0 + 110, 810);
     c.textAlign = 'left';
     c.fillStyle = '#9aa7b4'; c.font = '600 26px Outfit, system-ui, sans-serif';
-    c.fillText(T('perfil_rango'), x0 + 205, 902);
+    c.fillText(T('perfil_rango'), x0 + 205, 762);
     c.fillStyle = '#ffd257'; c.font = '800 46px Outfit, system-ui, sans-serif';
-    c.fillText(__ppLang === 'en' ? rg.en : rg.es, x0 + 205, 952);
+    c.fillText(__ppLang === 'en' ? rg.en : rg.es, x0 + 205, 812);
     c.fillStyle = '#6b7a8a'; c.font = '600 20px Outfit, system-ui, sans-serif';
-    c.fillText('ELO ' + Math.round(d.elo || 1000), x0 + 205, 988);
+    c.fillText('ELO ' + Math.round(d.elo || 1000), x0 + 205, 848);
     // ── editar perfil (lápiz + texto) abajo-izquierda
-    btn('page:perfil_edit', x0 + 30, 1060, 500, 118,
+    btn('page:perfil_edit', x0 + 30, 902, 500, 118,
       T('perfil_editar'), false, undefined, undefined, 32);
     c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
-    c.fillText('✎', x0 + 68, 1119);
+    c.fillText('✎', x0 + 68, 961);
+    // ── r241 · ECON1 · ECONOMÍA y PERFILES: páginas propias (el dueño
+    // pidió «un sitio donde ver la economía» y perfiles múltiples en el
+    // mismo dispositivo). Bajo EDITAR, mismo estilo de botón.
+    btn('page:eco', x0 + 30, 1038, 500, 108,
+      T('eco_t'), false, undefined, undefined, 30);
+    c.fillStyle = '#f5c842'; c.font = '700 30px Outfit, system-ui, sans-serif';
+    c.fillText('◎', x0 + 68, 1098);
+    btn('page:perfiles', x0 + 30, 1160, 500, 108,
+      T('perfiles_t'), false, undefined, undefined, 30);
+    c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
+    c.fillText('⇄', x0 + 68, 1220);
     // ── panel 1 · bandera + nombre + monedas (ARTE pila de monedas)
     panel(RX, 280, RW, 140);
     this._banderaDibuja(c, RX + 30, 325, 76, 50, pf.pais);
@@ -11742,66 +15289,92 @@ export class PingPongGame {
     const cw = (RW - 40) / 3;
     st.forEach((s, i) => {
       const sx = RX + i * (cw + 20);
-      panel(sx, 660, cw, 140);
-      if (!arte(s[0], sx + 52, 730, 64)) s[1](c, sx + 52, 730);
-      c.fillStyle = '#ffffff'; c.font = '900 42px Outfit, system-ui, sans-serif';
+      panel(sx, 660, cw, 150);
+      // AVT4d · fase 218 · T2 (dueño: «ampliar el tamaño de los iconos de
+      // ico_partidos, ico_victorias e ico_racha que casi no se distinguen y
+      // en consecuencia dejar bien maquetados los textos»): icono 64 → 96
+      // y el bloque texto centrado verticalmente: cifra (900 46) arriba,
+      // etiqueta (600 22) debajo, ambas a la misma x.
+      if (!arte(s[0], sx + 66, 735, 96)) s[1](c, sx + 66, 735);
       c.textAlign = 'left';
-      c.fillText(s[3], sx + 95, 742);
-      c.fillStyle = '#9aa7b4'; c.font = '600 21px Outfit, system-ui, sans-serif';
-      c.fillText(s[2], sx + 95, 780);
+      c.fillStyle = '#ffffff'; c.font = '900 46px Outfit, system-ui, sans-serif';
+      c.fillText(s[3], sx + 128, 728);
+      c.fillStyle = '#9aa7b4'; c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.fillText(s[2], sx + 128, 768);
     });
-    // ── panel LOGROS (DINÁMICO r178, dueño: «zona dinámica: sólo muestra
-    // las insignias conseguidas y si superan el número que permite mostrar
-    // su área aparece una barra de scroll»): rejilla 2×3 de medallones
-    // MÁS GRANDES (r 58); si las conseguidas llenan más de 2 filas,
-    // flechas + barra de scroll a la derecha (una fila por paso).
-    const conq = ACHIEVEMENTS.filter((a) => d.ach && d.ach[a.key]);
-    this._achConseguidas = conq.length;
-    const filasT = Math.ceil(conq.length / 3) || 1;
-    const sc = Math.min(this._achScroll || 0, Math.max(0, filasT - 2));
+    // ── panel SUPERPODERES DE PALA (fase 223 T2 CARRUSEL → fase 235,
+    // orden nuevo del dueño: «Solo se deben mostrar los superpoderes que
+    // el jugador tiene disponibles (por conseguirlos o comprarlos)») —
+    // el carrusel ya NO enseña el registro entero con candados: FILTRA a
+    // los DISPONIBLES del jugador (poderesDesbloqueados() — la lista
+    // persistente pp_poderes_v1 que visten coronaciones de campeonatos y
+    // las compras de la tienda cuando lleguen; la BOLA LOCA de serie
+    // garantiza al menos uno). Todos en medallón CIAN de libre — fuera
+    // velo y candado de la fase 223 — con ‹ › a los lados (3 por página).
+    // Icono de cabecera 80 (r223).
+    const libres = this.poderesDesbloqueados();
+    const pods = PODERES_PALA.filter((p) => libres.indexOf(p.id) >= 0);
+    const porPag = 3;
+    const pagsT = Math.max(1, Math.ceil(pods.length / porPag));
+    this._podPagMax = pagsT - 1;
+    const pag = Math.min(this._podPag || 0, pagsT - 1);
     panel(RX, 820, RW, 480);
-    if (!arte('logros', RX + 58, 868, 56)) {
-      c.fillStyle = '#f5c842'; c.font = '700 40px Outfit, system-ui, sans-serif';
-      c.textAlign = 'center'; c.fillText('🏆', RX + 58, 882);
+    if (!arte('poderes', RX + 64, 872, 80)) {
+      c.fillStyle = '#f5c842'; c.font = '700 52px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center'; c.fillText('⚡', RX + 64, 890);
       c.textAlign = 'left';
     }
     c.fillStyle = '#ffffff'; c.font = '800 34px Outfit, system-ui, sans-serif';
     c.textAlign = 'left';
-    c.fillText(T('wrl_col_logros'), RX + 100, 880);
+    c.fillText(T('perfil_poderes'), RX + 120, 880);
     c.strokeStyle = 'rgba(53,196,255,0.75)'; c.lineWidth = 2;
     c.beginPath(); c.moveTo(RX + 20, 912);
     c.lineTo(RX + RW - 20, 912); c.stroke();
-    if (filasT > 2) {
-      btn('achup', RX + RW - 64, 932, 48, 48, '▲', false,
-        undefined, undefined, 22);
-      btn('achdown', RX + RW - 64, 1252, 48, 48, '▼', false,
-        undefined, undefined, 22);
-      const ty0 = 994, ty1 = 1238;
-      // r180 · BARRA ARRASTRABLE (dueño: «las barras de scroll que sea
-      // arrastrables con el propio mando, al apuntar y arrastrar pulsando
-      // el gatillo como en el caso de los controles deslizadores»): el
-      // raíl es un rect slider — el case achtrack fija la fila AL PUNTO.
-      this._achScrollMax = Math.max(0, filasT - 2);
-      rects.push(this._mapRect({ x: RX + RW - 64, y: ty0, w: 48,
-        h: ty1 - ty0, id: 'achtrack', slider: true }));
-      this._vestRR(c, RX + RW - 56, ty0, 32, ty1 - ty0, 16);
-      c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
-      const th = Math.max(44, (ty1 - ty0) * 2 / filasT);
-      const ty = ty0 + (ty1 - ty0 - th) * (sc / Math.max(1, filasT - 2));
-      this._vestRR(c, RX + RW - 56, ty, 32, th, 16);
-      c.fillStyle = '#35c8ff'; c.fill();
+    if (pagsT > 1) {
+      btn('podiz', RX + 12, 1036, 52, 108, '‹', false, undefined, undefined, 30);
+      btn('podder', RX + RW - 64, 1036, 52, 108, '›', false, undefined, undefined, 30);
     }
-    conq.slice(sc * 3, sc * 3 + 6).forEach((a, i) => {
-      const bx = RX + 128 + (i % 3) * 196;
-      const by = 1014 + Math.floor(i / 3) * 158;
-      c.lineWidth = 8;
-      c.strokeStyle = '#f5c842';
+    const pw = (RW - 150) / porPag;
+    pods.slice(pag * porPag, pag * porPag + porPag).forEach((p, i) => {
+      const cx = RX + 75 + pw * i + pw / 2;
+      const cy = 1090;
+      c.lineWidth = 6;
+      // todos los mostrados son DISPONIBLES del jugador: medallón CIAN
+      c.strokeStyle = '#35c8ff';
       c.fillStyle = 'rgba(16,19,26,0.85)';
-      c.beginPath(); c.arc(bx, by, 58, 0, Math.PI * 2); c.fill();
-      c.beginPath(); c.arc(bx, by, 58, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = '#f5c842';
-      c.font = '700 46px Outfit, system-ui, sans-serif'; c.textAlign = 'center';
-      c.fillText(a.emoji, bx, by + 16);
+      c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.fill();
+      const imP = this._poderIconoImg(p.id);
+      if (imP && imP.complete && imP.naturalWidth) {
+        // r246 · ENTRA1 · el arte del superpoder OCUPA EXACTAMENTE el
+        // círculo del medallón (dueño: «que el superpoder ocupe exactamente
+        // el area del circulo inferior para que quede tapado por el arte
+        // del superpoder, así con todos los artes de superpoder»): recorte
+        // circular + 184×184 = el diámetro entero (r 92); el anillo CIAN se
+        // vuelve a trazar ENCIMA para no perder el marco.
+        c.save();
+        c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.clip();
+        c.drawImage(imP, cx - 92, cy - 92, 184, 184);
+        c.restore();
+        c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.stroke();
+      } else {
+        c.beginPath(); c.arc(cx, cy, 92, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = '#7dd7ff'; c.font = '700 56px Outfit, system-ui, sans-serif';
+        c.textAlign = 'center'; c.fillText('⚡', cx, cy + 20);
+      }
+      c.fillStyle = '#cfe0ff';
+      c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      // el nombre cabe en SU slot (regla de la casa: nunca cortar a ciegas —
+      // medida real y elipsis honesta), así tres seguidos no se pegan
+      let nmP = String(p.nombre ? p.nombre() : p.id);
+      const maxW = pw - 12;
+      if (c.measureText(nmP).width > maxW) {
+        while (nmP.length > 4 && c.measureText(nmP + '…').width > maxW) {
+          nmP = nmP.slice(0, -1);
+        }
+        nmP = nmP.replace(/[\s!.¡?¿]+$/, '') + '…';
+      }
+      c.fillText(nmP, cx, 1222);
     });
     c.textAlign = 'left';
     c.restore();
@@ -11809,6 +15382,507 @@ export class PingPongGame {
 
   /** MI PERFIL › EDITAR — pestañas Nombre · País · Avatar · Marco (+tienda
    *  con arm de dos toques y autosave; 65 banderas en rejilla). */
+  /** r241 · ECON1 · PÁGINA ECONOMÍA — el panel resumen pedido por el dueño:
+   *  todas las pruebas con su cuota diaria y lo cobrado hoy, el estado del
+   *  tope global y el monedero total. Data-driven de ECONOMIA_MODOS (c02,
+   *  deduplicada por acción): un modo nuevo allí aparece aquí sin tocar
+   *  pintores. Política VISIBLE: al llegar al tope se sigue jugando SIN
+   *  monedas — el tile del modo y esta página lo dicen en naranja. */
+  drawMenuEconomia(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this.drawMenuHeader(rects);
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80, W = pC.w - 160;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const panel = (px, py, pw, ph) => {
+      this._vestRR(c, px, py, pw, ph, 18);
+      c.fillStyle = 'rgba(10,18,38,0.55)'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2; c.stroke();
+    };
+    let eco = null;
+    try { eco = (this.stats && this.stats.ecoHoy) ? this.stats.ecoHoy() : null; } catch (eE) { /* */ }
+    const eco0 = eco || { total: 0, tope: 0, globalTope: false, monedas: 0, filas: [] };
+    // fase 275 · la CONCHA PROPIA de esta página (c02 shell 'eco') pinta el
+    // VOLVER del dueño (→ Mi Perfil) y el título «ECONOMÍA» — el botón ‹
+    // propio se jubila: era el duplicado del informe («sólo debe aparecer
+    // nuestro botón Volver»).
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    // panel superior · estado del día + monedero total
+    panel(x0, 280, W, 150);
+    c.fillStyle = eco0.globalTope ? '#ff9d5c' : '#35c8ff';
+    c.font = '800 40px Outfit, system-ui, sans-serif';
+    c.fillText(T('eco_global_hoy', { m: eco0.total, t: eco0.tope }), x0 + 36, 345);
+    c.fillStyle = '#9aa7b4'; c.font = '600 24px Outfit, system-ui, sans-serif';
+    c.fillText(T('eco_saldo', { n: eco0.monedas | 0 }), x0 + 36, 398);
+    if (eco0.globalTope) {
+      c.fillStyle = '#ffd257'; c.font = '700 24px Outfit, system-ui, sans-serif';
+      c.textAlign = 'right';
+      c.fillText(T('eco_tile_global'), x0 + W - 36, 345);
+      c.textAlign = 'left';
+    }
+    // filas por modo (dedup por acción: los dos tiles de P2P = una fila),
+    // a DOS COLUMNAS para caber en el arco
+    const vistos = {};
+    const filas = eco0.filas.filter((f) =>
+      (vistos[f.acc] ? false : (vistos[f.acc] = true)));
+    const colW = (W - 24) / 2, hF = 118, sep = 16, y0 = 480;
+    filas.forEach((f, i) => {
+      const col = i % 2, filaY = Math.floor(i / 2);
+      const px = x0 + col * (colW + 24), py = y0 + filaY * (hF + sep);
+      panel(px, py, colW, hF);
+      c.textAlign = 'left';
+      c.fillStyle = f.tope ? '#ff9d5c' : '#ffffff';
+      c.font = '700 28px Outfit, system-ui, sans-serif';
+      c.fillText(T(f.ek), px + 28, py + 46);
+      c.fillStyle = f.tope ? '#ff9d5c' : '#9aa7b4';
+      c.font = '600 24px Outfit, system-ui, sans-serif';
+      c.fillText(f.cap != null ? ('' + f.cnt + ' / ' + f.cap) : T('eco_sin_tope'),
+        px + 28, py + 84);
+      c.textAlign = 'right';
+      c.fillStyle = '#f5c842'; c.font = '800 36px Outfit, system-ui, sans-serif';
+      c.fillText('+' + (f.mon | 0), px + colW - 28, py + 62);
+      c.textAlign = 'left';
+    });
+    // nota de política al pie
+    c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
+    c.fillText(T('eco_politica', { t: eco0.tope }), x0 + 10,
+      y0 + Math.ceil(filas.length / 2) * (hF + sep) + 46);
+    c.textAlign = 'left';
+    c.restore();
+  }
+
+  /** r241 · PERFILES · PÁGINA DE PERFILES DEL DISPOSITIVO: varios jugadores
+   *  en las mismas gafas, cada uno con TODA su información (monedas, logros,
+   *  estadísticas, compras, skins, ajustes, nombre, PID online). El motor
+   *  vive en c00 (prefijo de localStorage + registro + migración); aquí
+   *  sólo se pinta la lista y se despachan pfgo/pfren/pfdel/pfnew. Cambiar
+   *  de perfil REINICIA el juego (una sola fuente de estado vivo). */
+  // ── r243 · PIN1 · helpers del PIN de perfil ──────────────────────────
+  // La página PIN (menuPage 'pin') se abre con _pinAbre y sus teclas
+  // llegan por el despachador ('pinkey'). Estados: _pinMode go|del|
+  // cambiar|nuevo|confirm · _pinId · _pinBuf · _pinPend (primera entrada
+  // del alta) · _pinIntentos (0-3) · _pinAviso · _pinReset (armado del
+  // reset de dispositivo) · _pinQuita (QUITAR PIN visible en 'nuevo').
+  _pinAbre(modo, id, quita) {
+    this._pinMode = modo;
+    this._pinId = id;
+    this._pinBuf = '';
+    this._pinPend = null;
+    this._pinIntentos = 0;
+    this._pinAviso = null;
+    this._pinReset = 0;
+    this._pinQuita = !!quita;
+    this.audio.playOsc(720, 900, 0.05, 'sine', 0.1, 0);
+    this.menuPage = 'pin';
+    this.drawMenu();
+  }
+  _pinLimpia() {
+    this._pinMode = null;
+    this._pinId = null;
+    this._pinBuf = '';
+    this._pinPend = null;
+    this._pinIntentos = 0;
+    this._pinAviso = null;
+    this._pinReset = 0;
+    this._pinQuita = false;
+  }
+  _pinTecla(arg) {
+    const API = (typeof window !== 'undefined') ? window.__PP_PERFILES : null;
+    // ¿OLVIDASTE EL PIN? → armado y segundo toque = reset del dispositivo
+    if (arg === 'reset') {
+      if (!this._pinReset) {
+        this._pinReset = 1;
+        this.audio.playOsc(300, 220, 0.12, 'square', 0.12, 0);
+        this.drawMenu();
+        return;
+      }
+      try { if (API) API.resetDispositivo(); } catch (eRS) { /* */ }
+      return;
+    }
+    this._pinReset = 0;   // cualquier otra tecla desarma el reset
+    if (arg === 'back') {
+      this._pinLimpia();
+      this.menuPage = 'perfiles';
+      this.drawMenu();
+      return;
+    }
+    if (arg === 'quit') {
+      // QUITAR PIN: sólo si la clave se demostró en esta sesión
+      let okQ = false;
+      try { okQ = API && API.pinQuitaSesion(this._pinId); } catch (eQ) { /* */ }
+      this._pinLimpia();
+      this.menuPage = 'perfiles';
+      this._pinAviso = okQ ? T('pin_quito') : T('pin_bloqueo');
+      this.drawMenu();
+      return;
+    }
+    if (arg === 'del') {
+      this._pinBuf = (this._pinBuf || '').slice(0, -1);
+      this.drawMenu();
+      return;
+    }
+    if (arg === 'ok') {
+      const buf = this._pinBuf || '';
+      const modo = this._pinMode;
+      if (modo === 'nuevo') {
+        // alta: pedirlo dos veces (_pinPend guarda la primera)
+        if (buf.length < 4) {
+          this._pinAviso = T('pin_aviso_corta');
+          this.drawMenu();
+          return;
+        }
+        this._pinPend = buf;
+        this._pinBuf = '';
+        this._pinMode = 'confirm';
+        this._pinAviso = null;
+        this.drawMenu();
+        return;
+      }
+      if (modo === 'confirm') {
+        if (buf === this._pinPend) {
+          let okP = false;
+          try { okP = API && API.pinPon(this._pinId, buf); } catch (eP) { /* */ }
+          this._pinLimpia();
+          this.menuPage = 'perfiles';
+          this._pinAviso = okP ? T('pin_puesto') : T('pin_aviso_distinto');
+          this.drawMenu();
+        } else {
+          this._pinMode = 'nuevo';
+          this._pinPend = null;
+          this._pinBuf = '';
+          this._pinAviso = T('pin_aviso_distinto');
+          this.drawMenu();
+        }
+        return;
+      }
+      // verificación (go · del · cambiar)
+      let okV = false;
+      try { okV = API && API.pinVerifica(this._pinId, buf); } catch (eV) { /* */ }
+      if (!okV) {
+        this._pinIntentos = (this._pinIntentos | 0) + 1;
+        if (this._pinIntentos >= 3) {
+          this._pinLimpia();
+          this._pinAviso = T('pin_bloqueo');
+          this.menuPage = 'perfiles';
+          this.drawMenu();
+        } else {
+          this._pinBuf = '';
+          this._pinAviso = T('pin_aviso_mal', { n: 3 - this._pinIntentos });
+          this.drawMenu();
+        }
+        return;
+      }
+      if (modo === 'go') {
+        const pid = this._pinId;
+        this._pinLimpia();
+        try { if (API) API.cambiar(pid); } catch (eG) { /* */ }   // recarga
+        return;
+      }
+      if (modo === 'del') {
+        const pid = this._pinId;
+        let okD = false;
+        try { okD = API && API.borrar(pid); } catch (eD) { /* */ }
+        this._pinLimpia();
+        this.menuPage = 'perfiles';
+        this._pinAviso = okD ? T('pin_borro') : T('pin_bloqueo');
+        this.drawMenu();
+        return;
+      }
+      if (modo === 'cambiar') {
+        // el actual es correcto → pedir el NUEVO (con QUITAR disponible)
+        this._pinMode = 'nuevo';
+        this._pinPend = null;
+        this._pinBuf = '';
+        this._pinAviso = null;
+        this._pinQuita = true;
+        this.audio.playOsc(660, 990, 0.09, 'triangle', 0.12, 0);
+        this.drawMenu();
+      }
+      return;
+    }
+    if (/^\d$/.test(arg) && (this._pinBuf || '').length < 4) {
+      this._pinBuf = (this._pinBuf || '') + arg;
+      this._pinAviso = null;
+      this.audio.playOsc(520, 700, 0.04, 'sine', 0.08, 0);
+      this.drawMenu();
+    }
+  }
+  _candadoDibuja(c, x, y, s) {
+    // r243 · candado de perfil: asa (arco) + cuerpo redondeado, a juego
+    // con los iconos del arco sin cargar imagen
+    c.save();
+    c.strokeStyle = '#ffd25e';
+    c.fillStyle = '#ffd25e';
+    c.lineWidth = Math.max(2, s * 0.16);
+    c.beginPath();
+    c.arc(x + s / 2, y + s * 0.38, s * 0.26, Math.PI, 0);
+    c.stroke();
+    this._vestRR(c, x, y + s * 0.38, s, s * 0.6, s * 0.12);
+    c.fill();
+    c.restore();
+  }
+
+  /** r253 · FLUID1 · la PALANCA DE SOMBRAS de la bola: saca/entra la bola
+   *  del mapa de sombras (1024², re-renderizado cada frame). Su sombra de
+   *  contacto (blob, updateBlobShadow) sigue dibujándose SIEMPRE — el
+   *  caster del mapa era redundante para el gameplay y el pass pierde un
+   *  caster. Devuelve true si cambió algo. */
+  shadowLever(on) {
+    try {
+      if (!this.ballMesh) return false;
+      if (this.ballMesh.castShadow === !!on) return false;
+      this.ballMesh.castShadow = !!on;
+      // r257 · FLUID4 · la bola entra/sale del mapa: un volcado inmediato
+      this.renderer.shadowMap.needsUpdate = true;
+      return true;
+    } catch (eSL) { return false; }
+  }
+
+  /** r256 · FLUID3 · la PALANCA DEL MAPA DE SOMBRAS ENTERO: apaga/enciende
+   *  el shadow pass completo (el blob de contacto de la bola sigue
+   *  dibujándose SIEMPRE — el gameplay no lo nota). Al apagar se marca
+   *  needsUpdate en TODOS los materiales para que three recompile una vez
+   *  sin sombras — y de ahí en adelante CADA frame ahorra el mapa 1024². */
+  _sombrasMapa(on) {
+    try {
+      const r = this.renderer;
+      if (r.shadowMap.enabled === !!on) return false;
+      r.shadowMap.enabled = !!on;
+      r.shadowMap.needsUpdate = true;
+      this.scene.traverse((o) => {
+        if (o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          for (const mt of mats) mt.needsUpdate = true;
+        }
+      });
+      return true;
+    } catch (eSM) { return false; }
+  }
+
+  /** r257 · FLUID4 · el VOLCADO A DEMANDA del mapa de sombras. La lista de
+   *  casters se descubre UNA vez (bola, palas, mesa, arte del salón); cada
+   *  frame se compara transform contra el último volcado (umbral 1,5 cm —
+   *  con PCF el lag es invisible) y si NADIE se movió el mapa queda
+   *  congelado: cero pass, imagen idéntica. */
+  _sombrasOnDemand() {
+    try {
+      const SM = this.renderer.shadowMap;
+      if (!SM.enabled || SM.needsUpdate) return;
+      if (!this._sombrasMob) {
+        this._sombrasMob = [];
+        this.scene.traverse((o) => {
+          if (o.isMesh && o.castShadow) this._sombrasMob.push(o);
+        });
+      }
+      for (const m of this._sombrasMob) {
+        const ud = m.userData;
+        if (!ud.__smP) { ud.__smP = m.position.clone(); ud.__smQ = m.quaternion.clone(); continue; }
+        if (m.visible && (ud.__smP.distanceToSquared(m.position) > 2.25e-4 ||
+            !ud.__smQ.equals(m.quaternion))) {
+          ud.__smP.copy(m.position);
+          ud.__smQ.copy(m.quaternion);
+          SM.needsUpdate = true;        // un volcado este frame
+          return;
+        }
+      }
+    } catch (eSD) { /* el mapa congelado no tumba el frame */ }
+  }
+
+  /** r257 · FLUID4 · palanca del GOBERNADOR: medio mapa de sombras (512²).
+   *  El depth pass cuesta la CUARTA parte y la sombra proyectada sigue
+   *  siendo un disco PCF suave bajo la bola — la imagen del JUEGO (muestreo
+   *  nativo, fovea, colores) NO cambia. Devuelve true si cambió algo. */
+  sombraResLever(mitad) {
+    try {
+      const luz = this.dirLight;
+      if (!luz || !luz.shadow) return false;
+      const target = mitad ? 512 : 1024;
+      if (luz.shadow.mapSize.x === target) return false;
+      luz.shadow.mapSize.set(target, target);
+      if (luz.shadow.map) { luz.shadow.map.dispose(); luz.shadow.map = null; }
+      this.renderer.shadowMap.needsUpdate = true;
+      return true;
+    } catch (eSR) { return false; }
+  }
+
+  drawMenuPerfiles(rects) {
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this.drawMenuHeader(rects);
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80, W = pC.w - 160;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const panel = (px, py, pw, ph) => {
+      this._vestRR(c, px, py, pw, ph, 18);
+      c.fillStyle = 'rgba(10,18,38,0.55)'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.16)'; c.lineWidth = 2; c.stroke();
+    };
+    const API = (typeof window !== 'undefined') ? window.__PP_PERFILES : null;
+    let lista = [];
+    try { lista = API ? API.lista() : []; } catch (ePL) { /* */ }
+    // fase 275 · concha PROPIA (c02 shell 'perfiles'): el VOLVER del dueño
+    // (→ Mi Perfil) y el título los pinta la concha — el botón ‹ duplicado
+    // se jubila y las filas suben a su hueco (y0 300 → 200).
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    const y0 = 200, hF = 132, sep = 16, maxF = 6;   // 5 perfiles + INVITADO
+    lista.slice(0, maxF).forEach((p, i) => {
+      const y = y0 + i * (hF + sep);
+      panel(x0, y, W, hF);
+      const nom = p.invitado ? T('perf_invitado') : (p.nombre || ('#' + p.id));
+      c.textAlign = 'left';
+      c.fillStyle = p.activo ? '#35c8ff' : '#ffffff';
+      c.font = '800 40px Outfit, system-ui, sans-serif';
+      c.fillText(nom, x0 + 36, y + 55);
+      if (p.pin) this._candadoDibuja(c, x0 + 46 + c.measureText(nom).width, y + 18, 32);
+      c.fillStyle = p.activo ? '#7dd7ff' : '#6b7a8a';
+      c.font = '600 24px Outfit, system-ui, sans-serif';
+      c.fillText(p.activo
+        ? T('perf_activo') + '  ·  ' + T('eco_saldo', { n: p.monedas | 0 })
+        : (p.invitado ? T('perf_inv_sub')
+          : T('eco_saldo', { n: p.monedas | 0 })), x0 + 36, y + 98);
+      if (p.invitado) {
+        // r243 · el INVITADO: sólo JUGAR — sin registro, sin datos que
+        // proteger ni borrar
+        if (!p.activo) btn('pfgo:' + p.id, x0 + W - 146, y + 24, 110, 86,
+          T('perf_cambiar'), false, undefined, undefined, 24);
+      } else if (p.activo) {
+        // r243 · el perfil ACTIVO gestiona su propio PIN desde su fila
+        btn('pfpin:' + p.id, x0 + W - 126, y + 24, 90, 86, T('perf_pin'),
+          false, undefined, undefined, 22);
+      } else {
+        const bx = x0 + W - 536;
+        btn('pfgo:' + p.id, bx, y + 24, 110, 86, T('perf_cambiar'),
+          false, undefined, undefined, 24);
+        btn('pfpin:' + p.id, bx + 120, y + 24, 90, 86, T('perf_pin'),
+          false, undefined, undefined, 22);
+        btn('pfren:' + p.id, bx + 220, y + 24, 196, 86, T('perf_renombrar'),
+          false, undefined, undefined, 20);
+        btn('pfdel:' + p.id, bx + 426, y + 24, 104, 86, T('perf_borrar'),
+          false, undefined, undefined, 22);
+      }
+      // r246 · ENTRA1 · CAMBIO DE PERFIL EN UN TOQUE (dueño: «la forma de
+      // cambiar el perfil es muy engorrosa»): la FILA ENTERA cambia de
+      // perfil. Los rects de los botones se registraron ANTES, y el
+      // hit-test gana el PRIMER rect que contiene el punto (findIndex,
+      // c12 ~10444): los botones siguen mandando donde viven y el resto
+      // de la fila abre el MISMO camino pfgo (con su PIN si el perfil lo
+      // lleva — el despachador lo decide). La fila ACTIVA no se registra:
+      // ya estás en ella.
+      if (!p.activo) {
+        const iFila = rects.length;
+        rects.push({ x: x0, y, w: W, h: hF, id: 'pfgo:' + p.id });
+        if (this.menuHover.includes(iFila)) {
+          c.strokeStyle = 'rgba(53,196,255,0.65)'; c.lineWidth = 3;
+          this._vestRR(c, x0, y, W, hF, 18); c.stroke();
+        }
+      }
+    });
+    // nuevo perfil (hasta 5: un casco compartido no necesita más) + nota
+    const reales = lista.filter((p) => !p.invitado).length;
+    if (reales < 5) {
+      btn('pfnew', x0, y0 + Math.min(lista.length, maxF) * (hF + sep) + 24,
+        W, 110, T('perf_nuevo'), false, undefined, undefined, 30);
+    }
+    c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
+    // r246 · ENTRA1 · la nota heredaba textAlign='center' de los botones y
+    // salía del panel por la izquierda: alineación IZQUIERDA explícita
+    c.textAlign = 'left';
+    c.fillText(T('perf_recarga'), x0 + 10,
+      y0 + Math.min(lista.length + 1, maxF + 1) * (hF + sep) + 92);
+    // r243 · aviso del gestor (PIN puesto/quitado, borrado, bloqueo de
+    // intentos): bajo el título, siempre visible sin empujar el layout
+    if (this._pinAviso) {
+      c.fillStyle = '#ffd25e'; c.font = '800 24px Outfit, system-ui, sans-serif';
+      c.textAlign = 'left';
+      c.fillText(this._pinAviso, x0 + 150, 268);
+    }
+    c.restore();
+  }
+
+  drawMenuPin(rects) {
+    // r243 · PIN1 · pad numérico del PIN de perfil. Modos (_pinMode):
+    // go (desbloquear para jugar) · del (autorizar el borrado) ·
+    // cambiar (PIN actual) · nuevo (alta de 4 cifras) · confirm (repite).
+    // En verificación: 3 intentos y a la lista; «¿olvidaste el PIN?»
+    // armado a dos toques → resetDispositivo (borra TODOS los perfiles).
+    const c = this.menuCanvas.getContext('2d');
+    const btn = this._menuBtn;
+    this.drawMenuHeader(rects);
+    this._menuMap = null;
+    const pC = CONFIG_MENUS.arco.panelas[1];
+    const x0 = pC.x + 80, W = pC.w - 160;
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const API = (typeof window !== 'undefined') ? window.__PP_PERFILES : null;
+    const modo = this._pinMode || 'go';
+    const verif = (modo === 'go' || modo === 'del' || modo === 'cambiar');
+    let nombre = '';
+    try { nombre = API ? (API.nombre(this._pinId) || ('#' + this._pinId)) : ''; } catch (eN) { /* */ }
+    btn('pinkey:back', x0, 150, 120, 96, '‹', false, undefined, undefined, 34);
+    c.fillStyle = '#ffffff'; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.font = '900 56px Outfit, system-ui, sans-serif';
+    c.fillText(modo === 'go' ? T('pin_titulo_go', { v: nombre })
+      : modo === 'del' ? T('pin_titulo_del', { v: nombre })
+      : modo === 'confirm' ? T('pin_titulo_confirm')
+      : modo === 'cambiar' ? T('pin_titulo_cambiar')
+      : T('pin_titulo_nuevo'), x0 + 150, 215);
+    // los 4 círculos del código (rellenos según lo tecleado)
+    const buf = this._pinBuf || '';
+    for (let i = 0; i < 4; i++) {
+      const cx = x0 + W / 2 + (i - 1.5) * 96;
+      c.beginPath();
+      c.arc(cx, 330, 26, 0, Math.PI * 2);
+      if (i < buf.length) {
+        c.fillStyle = '#ffd25e';
+        c.fill();
+      } else {
+        c.strokeStyle = 'rgba(255,255,255,0.4)';
+        c.lineWidth = 3;
+        c.stroke();
+      }
+    }
+    c.textAlign = 'center';
+    if (this._pinAviso) {
+      c.fillStyle = '#ffd25e'; c.font = '800 26px Outfit, system-ui, sans-serif';
+      c.fillText(this._pinAviso, x0 + W / 2, 406);
+    } else if (verif) {
+      c.fillStyle = '#6b7a8a'; c.font = '600 24px Outfit, system-ui, sans-serif';
+      c.fillText(T('pin_intentos', { n: 3 - (this._pinIntentos | 0) }), x0 + W / 2, 406);
+    }
+    // el pad (calculadora: 789 arriba) — 3 columnas × 4 filas
+    const bw = 300, bh = 118, gp = 18;
+    const px0 = x0 + (W - (bw * 3 + gp * 2)) / 2;
+    const py0 = 460;
+    [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['del', '0', 'ok']]
+      .forEach((fila, f) => fila.forEach((t, col) => {
+        btn('pinkey:' + t, px0 + col * (bw + gp), py0 + f * (bh + gp), bw, bh,
+          t === 'del' ? 'DEL' : t === 'ok' ? 'OK' : t,
+          false, undefined, undefined, t === 'del' || t === 'ok' ? 30 : 44);
+      }));
+    const abajo = py0 + 4 * (bh + gp) + 6;
+    if (modo === 'nuevo' && this._pinQuita) {
+      // cambiar/poner con PIN ya demostrado: QUITAR disponible
+      btn('pinkey:quit', px0, abajo, bw * 3 + gp * 2, 96, T('pin_quita'),
+        false, undefined, undefined, 26);
+      c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.fillText(T('perf_pin_sub'), px0 + (bw * 3 + gp * 2) / 2, abajo + 130);
+    } else if (verif) {
+      // ¿OLVIDASTE EL PIN? → doble toque = reset del dispositivo entero
+      btn('pinkey:reset', px0, abajo, bw * 3 + gp * 2, 96,
+        this._pinReset ? T('pin_reset_arm') : T('pin_reset'),
+        !!this._pinReset, undefined, undefined, 24);
+    } else {
+      c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.fillText(T('perf_pin_sub'), px0 + (bw * 3 + gp * 2) / 2, abajo + 40);
+    }
+    c.restore();
+  }
+
   drawMenuPerfilEdit(rects) {
     const c = this.menuCanvas.getContext('2d');
     const btn = this._menuBtn;
@@ -11862,13 +15936,23 @@ export class PingPongGame {
       // de avatares o marcos»): 3 por fila de 336×240 con el busto a r 92
       // (el doble del 46 viejo) y, si la lista no cabe (24 avatares · 20
       // marcos = 8 y 7 filas), flechas + barra de scroll a la derecha.
-      const lista = tab === 'avatar' ? AVATARES : MARCOS;
+      // TIENDA1 · fase 238 · «dentro de Mi perfil SOLO se muestren las
+      // opciones compradas… los Avatares libres o comprados, lo mismo para
+      // Marcos» (dueño): la galería FILTRA a los EQUIPABLES (_perfilLibre:
+      // de serie + hito superado + comprado en la tienda) — el resto vive
+      // en la TIENDA, que es el centro de compra (fase 238).
+      const lista = (tab === 'avatar' ? AVATARES : MARCOS)
+        .filter((it) => this._perfilLibre(tab, it));
       const filasT = Math.ceil(lista.length / 3);
       const sP = this._peScroll || {};
       const sc = Math.min(sP[tab] || 0, Math.max(0, filasT - 3));
       lista.slice(sc * 3, sc * 3 + 9).forEach((it, i) => {
         const cx = x0 + (i % 3) * 360;
-        const cy = y + Math.floor(i / 3) * 272;
+        // r249 · SHOP5 · paso de fila 272 → 288 (el tile crece 248 → 268 y
+        // los DOS textos respiran: dueño, «los textos del nombre,
+        // disponibilidad y coste no tan pegados que casi se pisan, deben
+        // respirar»).
+        const cy = y + Math.floor(i / 3) * 288;
         const libre = this._perfilLibre(tab, it);
         const act = (tab === 'avatar' ? pf.avatar : pf.marco) === it.id;
         // r180 · ECONOMÍA EN LA FICHA (dueño: «con las compras en general
@@ -11891,7 +15975,7 @@ export class PingPongGame {
         // no) y el busto a r 94 DENTRO de un anillo de r 104 (antes
         // r 92 sin contenedor). El hit queda cuadrado alrededor.
         const idxT = rects.length;
-        rects.push(this._mapRect({ x: cx, y: cy, w: 336, h: 248,
+        rects.push(this._mapRect({ x: cx, y: cy, w: 336, h: 268,
           id: (tab === 'avatar' ? 'pavatar:' : 'pmarco:') + it.id }));
         const hovT = this.menuHover.includes(idxT);
         const ccx = cx + 168, ccy = cy + 106;
@@ -11929,26 +16013,39 @@ export class PingPongGame {
           c.fillText(T('own_comprado'), 0, 0);
           c.restore();
         }
-        c.fillStyle = act ? '#10131a' : '#cfe6ff';
+        // r249 · SHOP5 · el nombre del tile EQUIPADO antes era #10131a
+        // (casi negro sobre el navy — invisible en la captura r249): el
+        // oro del proyecto lo hace legible y el AIRE de los textos se
+        // aprecia (dueño: «deben respirar»).
+        c.fillStyle = act ? '#ffd257' : '#cfe6ff';
         c.font = '700 22px Outfit, system-ui, sans-serif'; c.textAlign = 'center';
-        c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 228);
-        c.fillStyle = libre ? '#8ce99a' : (sinMon ? '#ffa94d' : '#f5c842');
-        c.font = '600 19px Outfit, system-ui, sans-serif';
-        c.fillText(libre ? (act ? T('perfil_equipado') : '✓')
-          : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 246);
+        // r249 · SHOP5 · AIRE entre los tres textos (nombre +232 · estado
+        // +262 — Δ 30 px medidos; antes +228/+246 se ROZABAN):
+        c.fillText(__ppLang === 'en' ? it.en : it.es, ccx, cy + 232);
+        if (libre && act) {
+          // r250 · MESAS1 · chip EN USO — la identificación clara del
+          // equipado que pide el dueño (misma píldora que en la tienda).
+          this._chipEnUso(c, ccx, cy + 256);
+        } else {
+          c.fillStyle = libre ? '#8ce99a' : (sinMon ? '#ffa94d' : '#f5c842');
+          c.font = '600 19px Outfit, system-ui, sans-serif';
+          c.fillText(libre ? '✓'
+            : (it.coste != null ? '◉ ' + it.coste : '🔒'), ccx, cy + 262);
+        }
       });
       // r178 · el GUARDAR ya no flota sobre las fichas: el y baja a la
       // primera fila LIBRE bajo las 3 visibles (barra de acción fija)
-      y = 390 + 3 * 272;
+      // r249 · SHOP5 · filas a 288 → el y del GUARDAR sube en bloque.
+      y = 390 + 3 * 288;
       if (filasT > 3) {
         const bx2 = x0 + 1080;
         // r180 · BARRA ARRASTRABLE (mismo patrón de achtrack): el raíl es
         // slider y el drag vertical fija la primera fila visible.
         this._peScrollMax = Math.max(0, filasT - 3);
         btn('pescup', bx2, 400, 56, 56, '▲', false, undefined, undefined, 26);
-        btn('pescdown', bx2, 1160, 56, 56, '▼', false,
+        btn('pescdown', bx2, 1176, 56, 56, '▼', false,
           undefined, undefined, 26);
-        const ty0 = 470, ty1 = 1150;
+        const ty0 = 470, ty1 = 1200;
         rects.push(this._mapRect({ x: bx2, y: ty0, w: 56,
           h: ty1 - ty0, id: 'pesctrack', slider: true }));
         this._vestRR(c, bx2 + 12, ty0, 32, ty1 - ty0, 16);
@@ -11966,10 +16063,15 @@ export class PingPongGame {
       // el frontal de cada salón — el click cae al cauce hallv/hall_var
       // (aplica EN VIVO, se niega con candado por hito) y el activo dice
       // EN USO. Celdas 600×244 en 2 columnas.
+      // TIENDA2 · fase 240 · «En MI perfil, los Halls solo se muestran los
+      // que tenemos» (dueño): la cartela FILTRA a los NUESTROS (de serie +
+      // hito superado) — el catálogo COMPLETO con su frontal vive en la
+      // TIENDA, que ahora lo presenta con ESTE mismo montaje (fase 240).
       let hallAct = 'anfitrion';
       try { hallAct = localStorage.getItem('pp_hallvar') || 'anfitrion'; }
       catch (eHA) { /* LS bloqueado: queda el anfitrión */ }
-      HALL_VARIANTES.forEach((hv, i) => {
+      HALL_VARIANTES.filter((hv) => !hv.lock || this._mesaLibre(hv.lock))
+        .forEach((hv, i) => {
         const hx = x0 + (i % 2) * 620, hy = y + Math.floor(i / 2) * 260;
         const libreH = !hv.lock || this._mesaLibre(hv.lock);
         const actH = hallAct === hv.id;
@@ -12107,7 +16209,7 @@ export class PingPongGame {
       // r156 · MI PERFIL: país/avatar/marco/nivel del dueño (saneados en
       // onPeerHall contra catálogo — patrón sk/hp)
       pv: (this._perfil && PAISES.find((p) => p.id === this._perfil.pais)) ? this._perfil.pais : '',
-      av: (this._perfil && AVATARES.find((a0) => a0.id === this._perfil.avatar)) ? this._perfil.avatar : 'pinguino',
+      av: (this._perfil && AVATARES.find((a0) => a0.id === this._perfil.avatar)) ? this._perfil.avatar : 'robot',
       mc: (this._perfil && MARCOS.find((m0) => m0.id === this._perfil.marco)) ? this._perfil.marco : 'bronce',
       nv: nivelDe((this.stats && this.stats.data.xp) || 0),
       // r168 · MARCADOR: el nombre viaja con la ficha (parámetro
@@ -12139,7 +16241,7 @@ export class PingPongGame {
         // r156 · ficha del rival: país/avatar/marco/nivel (ids contra
         // catálogo, default SIEMPRE válido — el peor caso es otro look)
         pv: (typeof hp.pv === 'string' && P_OK.indexOf(hp.pv) >= 0) ? hp.pv : '',
-        av: (typeof hp.av === 'string' && A2_OK.indexOf(hp.av) >= 0) ? hp.av : 'pinguino',
+        av: (typeof hp.av === 'string' && A2_OK.indexOf(hp.av) >= 0) ? hp.av : 'robot',
         mc: (typeof hp.mc === 'string' && M2_OK.indexOf(hp.mc) >= 0) ? hp.mc : 'bronce',
         nv: Math.max(1, Math.min(99, num(hp.nv) || 1)),
         // r168 · nombre del rival para el marcador (limpio y acotado)
@@ -12238,6 +16340,557 @@ export class PingPongGame {
     return true;
   }
 
+  /* ====================================================================
+   *  v3.11.3-AVT4 · fase 227 · CONMUTADOR DE MÚSICA EN PARTIDA (dueño)
+   *  ------------------------------------------------------------------
+   *  «pequeño conmutador de sonido para activar/desactivar la música
+   *  durante una partida… colócalo en una esquina superior… el ámbito
+   *  de influencia sólo afecta a la partida: una vez se sale de ella
+   *  vuelve a su estado previo» — un mute del aire de la estancia.
+   *  · PLACA FIJA DEL SALÓN (r228 · corrección del dueño: «por error está
+   *    vinculado al movimiento del casco... debe estar en una esquina
+   *    superior izquierda del escenario del hall fijo siempre»): la placa
+   *    YA NO es hija de la cámara — cuelga del MUNDO, fija SIEMPRE: no
+   *    gira ni se desplaza con la cabeza; depthTest normal, sin renderOrder.
+   *  · r230/MUS2 · A LA PARED DE ATRÁS (petición del dueño: «el icono de
+   *    silenciar la sala que esté en la pared que tiene el jugador a sus
+   *    espaldas»): deja la pared izquierda y cuelga de la PARED TRASERA
+   *    (DIMS.roomBackZ 2,35) — x −1,20 (mitad izquierda del salón,
+   *    continuidad de la «izquierda» de la 228), y 2,38 (bajo el techo
+   *    2,85), z 2,28 (7 cm dentro de la pared), rotY π (normal −Z, cara
+   *    al salón) y 0,44 m de lado. Pared limpia: el marcador vive en la
+   *    frontal. Desde el spawn queda a ~2,7 m — el jugador se gira y la
+   *    tiene arriba, a la vista y apuntable.
+   *  · r230/MUS2 · RAYO SELECTOR DESDE LA PALA (petición del dueño: «que
+   *    aparezca el rayo selector desde la pala cuando enfoque en su
+   *    dirección»): en partida el láser del menú DUERME (updateMenu no
+   *    corre sin menú/hall/arco/fin — el gate del tick) y hasta hoy no
+   *    había manera de APUNTAR a la placa. Estrena haz propio por mando
+   *    (mismo lenguaje que el láser del menú: cilindro fino, color de la
+   *    mano, renderOrder 9997) que nace en el mando y llega hasta la
+   *    placa cuando el rayo la busca (≤0,55 m del centro en el plano de
+   *    la pared) y ENGORDA 1,7× + cursor + tick + háptico al pisarla.
+   *    El gatillo consume igual que siempre (r227, sin cambios).
+   *  · ARTE HORNEADO en 2 estados (sounding / mute) al nacer: conmutar
+   *    sólo intercambia la textura (cero allocations por clic).
+   *  · SÓLO EN PARTIDA VIVA: mismas guardias que el avatar del rival
+   *    (XR/online/2D, jamás hall, menú abierto, entrenamiento, calibración,
+   *    dobles ni prueba del champ). Al dejar de ser partida viva el tick
+   *    LIBERA el mute — «vuelve a su estado previo»; el fin:sig además lo
+   *    suelta ANTES de la revancha (evita la fuga misma-línea).
+   *  · CLIC: VR = rayo del mando (raycaster propio, como el icono de la
+   *    pared) · escritorio = pointerdown en el lienzo con proyección.
+   *  · r231/VOZ1 · GEMELA DE LA VOZ (dueño: «un icono para activar o
+   *    mutear la voz que canta los puntos… con un comportamiento similar
+   *    y a su lado»): segunda placa HERMANA en la misma pared trasera
+   *    (x −1,84 · mismo y/z/rotY/tamaño, 0,64 m al lado de la de la
+   *    música — 20 cm de aire entre bordes), medallón VERDE con megáfono
+   *    y mute del MEGÁFONO del marcador (chime + locución), transitorio
+   *    como el de la música. El HAZ del apuntado es ÚNICO y COMPARTIDO:
+   *    el rayo elige la placa más cercana de las dos; gatillo y pointer-
+   *    down conmutan la placa pisada (raycaster/elección por placa).
+   *  · r232/SYNC1 (corrección del dueño: «No están funcionando los
+   *    botones… deben estar sincronizados [con ajustes]… aquí se podrá
+   *    cambiar también de manera global»): LAS DOS PLACAS SON AJUSTES
+   *    GLOBALES, no mutes de partida — la de la VOZ es el MISMO conmutador
+   *    que Ajustes→Sonido→«Megáfono del marcador» (audio.voice,
+   *    ppxr_voz_v1) y la de la MÚSICA el MISMO que el icono de la pared
+   *    del salón (audio.hallMute, pp_hallmus). El estado lo TOMAN de
+   *    ajustes (arte inicial y tick), cambiar aquí CAMBIA el ajuste
+   *    (persistente, visible en ajustes y en el salón) y se sincronizan
+   *    en ambos sentidos. La música conserva el paro INMEDIATO del aire
+   *    en partida (setMusMutePartida) para que el clic se OIGA — se
+   *    libera al salir, como siempre; la preferencia global NO.
+   *  ==================================================================== */
+  _musPartidaCrea() {
+    this._musPartida = { mesh: null, texOn: null, texOff: null, listo: false,
+      haz: [], punto: [], foco: [false, false] };
+    if (typeof THREE === 'undefined') return;
+    try {
+      const cv0 = this.renderer && this.renderer.domElement;
+      if (!cv0) return;
+      // ARTE v3.11.10-ICO1 (fase 233, petición del dueño: «Sustituir los
+      // iconos actuales de música y voz por los que adjunto, con su versión
+      // muteada»): la FOTO del dueño (assets/externos/ico_musica.png ·
+      // ico_musica_mute.png — medallón azul con altavoz de plata y ondas;
+      // mute con barra roja) caída ENCIMA del respaldo horneado. El dibujo
+      // viejo (mismo trazo, a escala ×2 en el lienzo 256) queda como
+      // RESPALDO mientras llega la foto o si la red la pierde — la placa
+      // nunca nace vacía y la CanvasTexture es SIEMPRE la misma (texOn/
+      // texOff inmutables: tick, sync con ajustes y sondas intactos).
+      const hornea = (mute) => {
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 256;
+        const c = cv.getContext('2d');
+        c.scale(2, 2);
+        c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2);
+        c.fillStyle = mute ? 'rgba(20,26,36,0.82)' : 'rgba(23,78,130,0.82)';
+        c.fill();
+        c.lineWidth = 7;
+        c.strokeStyle = mute ? 'rgba(150,160,175,0.95)' : 'rgba(73,144,232,0.95)';
+        c.stroke();
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.moveTo(38, 54); c.lineTo(52, 54); c.lineTo(66, 40);
+        c.lineTo(66, 88); c.lineTo(52, 74); c.lineTo(38, 74);
+        c.closePath(); c.fill();
+        if (!mute) {
+          c.strokeStyle = '#ffffff'; c.lineWidth = 6;
+          c.beginPath(); c.arc(70, 64, 14, -0.9, 0.9); c.stroke();
+          c.beginPath(); c.arc(70, 64, 24, -0.8, 0.8); c.stroke();
+        } else {
+          c.strokeStyle = '#ff5a4a'; c.lineWidth = 9;
+          c.beginPath(); c.moveTo(30, 30); c.lineTo(98, 98); c.stroke();
+        }
+        const tex = new THREE.CanvasTexture(cv);
+        if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+        try {                        // r233/ICO1 · la foto del dueño
+          const im = new Image();
+          im.onload = () => {
+            try {
+              const c2 = cv.getContext('2d');
+              c2.setTransform(1, 0, 0, 1, 0, 0);   // suelta la escala ×2
+              c2.clearRect(0, 0, cv.width, cv.height);
+              c2.drawImage(im, 0, 0, cv.width, cv.height);
+              tex.needsUpdate = true;   // re-subida a la GPU, misma textura
+            } catch { /* el respaldo horneado sigue en pie */ }
+          };
+          im.src = mute ? 'assets/externos/ico_musica_mute.png'
+                        : 'assets/externos/ico_musica.png';
+        } catch { /* el respaldo horneado sigue en pie */ }
+        return tex;
+      };
+      // r232/SYNC1 · el estado por defecto LO TOMA DE AJUSTES: el arte
+      // inicial es el de la preferencia real (audio.hallMute).
+      const texMusOn = hornea(false);
+      const texMusOff = hornea(true);
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: (this.audio && this.audio.hallMute) ? texMusOff : texMusOn,
+          transparent: true,
+        }));
+      // r230/MUS2 · FIJA EN LA PARED DE ATRÁS: coordenadas de MUNDO
+      // (DIMS.roomBackZ 2,35 · roomHalfX 3,05 · roomHeight 2,85):
+      // x −1,20 (mitad izquierda del salón), y 2,38, z 2,28 (7 cm dentro
+      // de la pared) · rotY π (normal −Z, cara al salón) · 0,44 m de lado.
+      mesh.scale.set(0.44, 0.44, 1);
+      mesh.position.set(-1.20, 2.38, 2.28);
+      mesh.rotation.y = Math.PI;
+      mesh.visible = false;
+      this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
+      this._musPartida.mesh = mesh;
+      this._musPartida.texOn = texMusOn;
+      this._musPartida.texOff = texMusOff;
+      this._musPartida.listo = true;
+      // r230/MUS2 · EL HAZ DEL APUNTADO (petición del dueño): un cilindro
+      // fino por mando — el MISMO lenguaje que el láser del menú (geometry
+      // gemela: 0,0022 de radio, eje −Z, color por mano, renderOrder 9997,
+      // depthTest OFF) — más un cursor de 0,011 como el de las panelas.
+      // Nacen apagados: el tick de la placa los enciende sólo en partida
+      // viva y con el rayo buscando la pared de atrás.
+      const hazGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 8, 1, true);
+      hazGeo.rotateX(Math.PI / 2);      // eje del cilindro -> Z
+      hazGeo.translate(0, 0, -0.5);     // nace en el origen y crece hacia -Z
+      for (let h = 0; h < 2; h++) {
+        const haz = new THREE.Mesh(hazGeo, new THREE.MeshBasicMaterial({
+          color: h === 0 ? 0xe8b45a : 0x7fd4e8,
+          transparent: true, opacity: 0.85, depthTest: false,
+        }));
+        haz.renderOrder = 9997;
+        haz.visible = false;
+        haz.frustumCulled = false;
+        this.scene.add(haz);
+        this._musPartida.haz.push(haz);
+        const cur = new THREE.Mesh(new THREE.CircleGeometry(0.011, 24),
+          new THREE.MeshBasicMaterial({
+            color: h === 0 ? 0xe8b45a : 0x7fd4e8,
+            depthTest: false, transparent: true, opacity: 0.95,
+          }));
+        cur.renderOrder = 9999;
+        cur.visible = false;
+        cur.frustumCulled = false;
+        cur.rotation.y = Math.PI;   // cara al salón, como la placa
+        this.scene.add(cur);
+        this._musPartida.punto.push(cur);
+      }
+      // ESCRITORIO: pointerdown sobre el lienzo → proyección del centro
+      // al píxel + radio angular del medallón (SÓLO con el botón visible)
+      // · r231: con la GEMELA de la voz el clic elige la placa más
+      // cercana de las dos que estén visibles (ninguna doble conmutación).
+      this._musPartida.down = (ev) => {
+        try {
+          const placas = [this._musPartida, this._vozPartida].filter(
+            (p) => p && p.listo && p.mesh && p.mesh.visible);
+          if (!placas.length) return;
+          const r = cv0.getBoundingClientRect();
+          const px = (ev.clientX - r.left) / r.width;
+          const py = (ev.clientY - r.top) / r.height;
+          if (px <= 0 || px >= 1 || py <= 0 || py >= 1) return;
+          const cam = this.camera.getWorldPosition(new THREE.Vector3());
+          let mejor = null;
+          for (let pi = 0; pi < placas.length; pi++) {
+            const p = placas[pi];
+            const v = new THREE.Vector3()
+              .setFromMatrixPosition(p.mesh.matrixWorld);
+            const d = v.distanceTo(cam);
+            v.project(this.camera);
+            if (v.z >= 1) continue;
+            const cx = (v.x * 0.5 + 0.5) * r.width + r.left;
+            const cy = (-v.y * 0.5 + 0.5) * r.height + r.top;
+            const rPx = Math.max(22, ((p.mesh.scale.x * 0.5) /
+              Math.max(0.2, d)) *
+              (r.height / (2 * Math.tan(((this.camera.fov || 60) * Math.PI / 180) / 2))));
+            const dx = ev.clientX - cx;
+            const dy = ev.clientY - cy;
+            const d2 = dx * dx + dy * dy;
+            if (d2 <= rPx * rPx && (!mejor || d2 < mejor.d2)) {
+              mejor = { p, d2 };
+            }
+          }
+          if (mejor) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (mejor.p === this._vozPartida) this._vozPartidaConmuta();
+            else this._musPartidaConmuta();
+          }
+        } catch { /* el HUD nunca rompe el juego */ }
+      };
+      cv0.addEventListener('pointerdown', this._musPartida.down);
+    } catch { /* el HUD nunca rompe el juego */ }
+  }
+
+  /** r231/VOZ1 · PLACA GEMELA DE LA VOZ — «la voz que canta los puntos»
+   *  (el megáfono del marcador: chime + locución de las cifras). HERMANA
+   *  de la placa de la música en la misma pared trasera: x −1,84 (0,64 m
+   *  al lado de la de la música, −1,20 — 20 cm de aire entre bordes),
+   *  mismo y 2,38 · z 2,28 · rotY π · 0,44 m. SIN haz propio: el haz del
+   *  apuntado es el de la música, COMPARTIDO (el rayo elige la placa más
+   *  cercana).
+   *  r232/SYNC1 · ES EL AJUSTE GLOBAL (corrección del dueño): «debe actuar
+   *  sobre el sonido “Megáfono para la voz”… cambiarlo aquí tiene el
+   *  mismo efecto que cambiarlo en ajustes, de hecho deben estar
+   *  sincronizados… el icono mejor un dibujo que represente la voz de
+   *  una persona… dos estados, el normal y el muteado; el estado por
+   *  defecto lo toma de ajustes, pero aquí se podrá cambiar también de
+   *  manera global, ya que este sonido sólo afecta a las partidas»:
+   *  · ARTE: busto de persona (cabeza + hombros) con las ONDAS de su voz
+   *    saliendo de la boca — dos estados: normal (medallón VERDE + ondas
+   *    blancas) y MUTEADO (aire apagado + barra roja, como su hermana).
+   *  · ESTADO: audio.voice (ppxr_voz_v1) — el MISMO interruptor de
+   *    Ajustes→Sonido→«Megáfono del marcador»: arte inicial y tick lo
+   *    LEEN de ajustes y el clic ESCRIBE en él (setVoice — persistente y
+   *    global; el megáfono obedece al momento porque announce() consulta
+   *    audio.voice en su early-return). */
+  _vozPartidaCrea() {
+    this._vozPartida = { mesh: null, texOn: null, texOff: null,
+      listo: false, _pto: null };
+    if (typeof THREE === 'undefined') return;
+    try {
+      // ARTE r233/ICO1 (foto del dueño sobre el respaldo, como su hermana):
+      // respaldo r232 — busto de PERSONA hablando (cabeza + hombros) y las
+      // ondas de su VOZ; el mute con aire apagado y barra roja. ENCIMA cae
+      // assets/externos/ico_voz.png · ico_voz_mute.png (micrófono de plata
+      // con las ondas azules de su voz; mute con barra roja).
+      const hornea = (mute) => {
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 256;
+        const c = cv.getContext('2d');
+        c.scale(2, 2);
+        c.beginPath(); c.arc(64, 64, 58, 0, Math.PI * 2);
+        c.fillStyle = mute ? 'rgba(20,26,36,0.82)' : 'rgba(20,110,74,0.82)';
+        c.fill();
+        c.lineWidth = 7;
+        c.strokeStyle = mute ? 'rgba(150,160,175,0.95)' : 'rgba(88,205,148,0.95)';
+        c.stroke();
+        c.fillStyle = '#ffffff';
+        c.beginPath();                 // cabeza de la persona
+        c.arc(50, 42, 14, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();                 // busto: hombros redondeados
+        c.moveTo(26, 92);
+        c.bezierCurveTo(28, 68, 38, 60, 50, 60);
+        c.bezierCurveTo(62, 60, 72, 68, 74, 92);
+        c.closePath(); c.fill();
+        if (!mute) {
+          c.strokeStyle = '#ffffff'; c.lineWidth = 5;   // VOZ: ondas
+          c.beginPath(); c.arc(71, 44, 9, -0.85, 0.85); c.stroke();
+          c.beginPath(); c.arc(71, 44, 17, -0.8, 0.8); c.stroke();
+        } else {
+          c.strokeStyle = '#ff5a4a'; c.lineWidth = 9;
+          c.beginPath(); c.moveTo(30, 30); c.lineTo(98, 98); c.stroke();
+        }
+        const tex = new THREE.CanvasTexture(cv);
+        if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+        try {                        // r233/ICO1 · la foto del dueño
+          const im = new Image();
+          im.onload = () => {
+            try {
+              const c2 = cv.getContext('2d');
+              c2.setTransform(1, 0, 0, 1, 0, 0);   // suelta la escala ×2
+              c2.clearRect(0, 0, cv.width, cv.height);
+              c2.drawImage(im, 0, 0, cv.width, cv.height);
+              tex.needsUpdate = true;   // re-subida a la GPU, misma textura
+            } catch { /* el respaldo horneado sigue en pie */ }
+          };
+          im.src = mute ? 'assets/externos/ico_voz_mute.png'
+                        : 'assets/externos/ico_voz.png';
+        } catch { /* el respaldo horneado sigue en pie */ }
+        return tex;
+      };
+      // r232/SYNC1 · el estado por defecto LO TOMA DE AJUSTES: el arte
+      // inicial es el de la preferencia real (audio.voice).
+      const texVozOn = hornea(false);
+      const texVozOff = hornea(true);
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({
+          map: (this.audio && this.audio.voice) ? texVozOn : texVozOff,
+          transparent: true,
+        }));
+      mesh.scale.set(0.44, 0.44, 1);
+      mesh.position.set(-1.84, 2.38, 2.28);   // al lado de la de la música
+      mesh.rotation.y = Math.PI;
+      mesh.visible = false;
+      this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
+      this._vozPartida.mesh = mesh;
+      this._vozPartida.texOn = texVozOn;
+      this._vozPartida.texOff = texVozOff;
+      this._vozPartida.listo = true;
+    } catch { /* el HUD nunca rompe el juego */ }
+  }
+
+  /** TICK del conmutador (por frame, junto al avatar): visible SÓLO en
+   *  partida viva; al dejar de serlo LIBERA el silencio inmediato del
+   *  aire (musMutePartida, r227 — «vuelve a su estado previo»); las
+   *  preferencias GLOBALES (audio.voice · audio.hallMute, r232) NO se
+   *  tocan — son ajustes, no mutes de partida.
+   *  r232/SYNC1 · LOS ICONOS SE SINCRONIZAN CON AJUSTES cada frame (swap
+   *  sólo en el cambio — cero coste): cambies la voz o la música donde
+   *  las cambies (placa, menú de ajustes, icono del salón), la placa
+   *  muestra SIEMPRE el estado real.
+   *  Y r230: el HAZ DEL APUNTADO por mando (el rayo selector que nace en
+   *  la pala y llega a la placa cuando el jugador la busca — r231: a
+   *  CUALQUIERA de las dos placas, la más cercana). */
+  _musPartidaTick() {
+    const mp = this._musPartida;
+    const vp = this._vozPartida;
+    const mpOk = !!(mp && mp.listo);
+    const vpOk = !!(vp && vp.listo);
+    if (!mpOk && !vpOk) return;
+    const viva = (this.renderer.xr.isPresenting || this.net.online ||
+      window.__pp2DPlay === true) && !this.inHall && !this.menuOpen &&
+      !this.trainV3 && !this.calibPala && !this.doblesActivo &&
+      !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
+    if (mpOk) mp.mesh.visible = viva;
+    if (vpOk) vp.mesh.visible = viva;   // r231: la gemela, misma guardia
+    // r232/SYNC1 · ARTE = AJUSTE: la música pinta el estado del salón
+    // (audio.hallMute — el MISMO del icono de la pared) y la voz el del
+    // megáfono (audio.voice — el MISMO de Ajustes→Sonido).
+    if (mpOk && mp.texOn && mp.mesh) {
+      const quieroMus = (this.audio && this.audio.hallMute)
+        ? mp.texOff : mp.texOn;
+      if (mp.mesh.material.map !== quieroMus) {
+        mp.mesh.material.map = quieroMus;
+        mp.mesh.material.needsUpdate = true;
+      }
+    }
+    if (vpOk && vp.texOn && vp.mesh) {
+      const quieroVoz = (this.audio && this.audio.voice)
+        ? vp.texOn : vp.texOff;
+      if (vp.mesh.material.map !== quieroVoz) {
+        vp.mesh.material.map = quieroVoz;
+        vp.mesh.material.needsUpdate = true;
+      }
+    }
+    if (!viva && this.audio && this.audio.musMutePartida) {
+      this.audio.setMusMutePartida(false);   // r227: «vuelve a su estado previo»
+    }
+    // r230/MUS2 · RAYO SELECTOR: sólo en partida viva y SIN menú ni panel
+    // del fin (esos traen el láser de la casa — nada de dobles haces).
+    if (mp.haz && mp.haz.length === 2) {
+      const finVivo = !!(this._finDatos && this.fanfareBanner &&
+        this.fanfareBanner.group.visible);
+      const conHaz = viva && !this.menuOpen && !finVivo;
+      for (let h = 0; h < 2; h++) {
+        const haz = mp.haz[h];
+        const cur = mp.punto[h];
+        const ap = conHaz ? this._musPartidaApunta(h) : null;
+        if (ap) {
+          const ray = this.rays[h];
+          ray.getWorldPosition(muGrip);
+          ray.getWorldQuaternion(muQ);
+          haz.visible = true;
+          haz.position.copy(muGrip);
+          haz.quaternion.copy(muQ);
+          const g2 = ap.exacto ? 1.7 : 1;
+          haz.scale.set(g2, g2, ap.d);
+          if (cur) {
+            cur.visible = ap.exacto;
+            if (ap.exacto) {
+              cur.position.copy(ap.placa._pto);   // r231: la placa pisada
+              cur.position.z -= 0.006;   // 6 mm delante de la placa
+            }
+          }
+        } else {
+          haz.visible = false;
+          if (cur) cur.visible = false;
+        }
+        // foco por EVENTO (mismo lenguaje del menú): tick + háptico al
+        // ganar el medallón, ni un sonido mientras se barre la pared.
+        const foco = !!(ap && ap.exacto);
+        if (foco !== mp.foco[h]) {
+          mp.foco[h] = foco;
+          if (foco) {
+            try { this.audio.playOsc(1180, 1420, 0.045, 'sine', 0.075, 0); }
+            catch (eMF) { /* */ }
+            if (this.renderer.xr && this.renderer.xr.isPresenting) {
+              this.haptic(h, 0.15, 18);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** ¿el mando i apunta al conmutador en partida? Raycaster propio (no
+   *  pisa el far del menú); la placa cuelga FIJA del salón (pared trasera,
+   *  ~2,7 m del spawn — el far llega de sobra). */
+  _musPartidaRay(i) {
+    const mp = this._musPartida;
+    if (!mp || !mp.listo || !mp.mesh.visible) return false;
+    const ray = this.rays && this.rays[i];
+    if (!ray) return false;
+    if (!this._musPRay) this._musPRay = new THREE.Raycaster();
+    ray.getWorldPosition(muGrip);
+    ray.getWorldQuaternion(muQ);
+    muDir.set(0, 0, -1).applyQuaternion(muQ);
+    this._musPRay.far = 12;   // r228: placa fija a ~5,3 m (antes HUD a 0,85 m)
+    this._musPRay.set(muGrip, muDir);
+    return !!this._musPRay.intersectObject(mp.mesh, false)[0];
+  }
+
+  /** GATILLO sobre el conmutador en partida: conmuta el mute del aire
+   *  (transitorio). Devuelve true si el rayo lo impactó (el llamador
+   *  consume el clic — el saque y el resto no se disparan). */
+  _musPartidaPulsa(i) {
+    if (!this._musPartidaRay(i)) return false;
+    this._musPartidaConmuta();
+    return true;
+  }
+
+  /** r230/MUS2 · ¿va el rayo del mando i EN DIRECCIÓN de las placas?
+   *  (el láser del menú duerme en partida — el gate del tick — y el dueño
+   *  pide ver el rayo selector «cuando enfoque en su dirección»).
+   *  r231/VOZ1: con la GEMELA de la voz, interseca el PLANO de la pared
+   *  trasera (z de las placas, ambas al mismo plano) y mide EN PLANO
+   *  contra CADA placa para elegir la más cercana: exacto si cae dentro
+   *  de su medallón (½·0,44 en x/y), cercano si a ≤0,55 m de su centro —
+   *  el haz nace ya acompañando aunque aún no pise ninguna. Devuelve
+   *  { d, exacto, placa } con el punto en placa._pto (temporal propio,
+   *  cero allocations por frame) o null si el rayo no camina hacia la
+   *  pared de atrás. No toca el raycaster del menú. */
+  _musPartidaApunta(i) {
+    const placas = [];
+    const mp = this._musPartida;
+    if (mp && mp.listo && mp.mesh.visible) placas.push(mp);
+    const vp = this._vozPartida;
+    if (vp && vp.listo && vp.mesh.visible) placas.push(vp);
+    if (!placas.length) return null;
+    const ray = this.rays && this.rays[i];
+    if (!ray) return null;
+    ray.getWorldPosition(muGrip);
+    ray.getWorldQuaternion(muQ);
+    muDir.set(0, 0, -1).applyQuaternion(muQ);
+    const dz = muDir.z;
+    if (dz < 0.001) return null;   // no camina hacia la pared de atrás
+    const zPlaca = placas[0].mesh.position.z;   // las dos al mismo plano
+    const t = (zPlaca - muGrip.z) / dz;
+    if (!(t > 0.25) || t > 12) return null;   // degenerado o fuera del far
+    const qx = muGrip.x + muDir.x * t;
+    const qy = muGrip.y + muDir.y * t;
+    let mejor = null;
+    let dMin = Infinity;
+    for (let pi = 0; pi < placas.length; pi++) {
+      const p = placas[pi];
+      const dx = qx - p.mesh.position.x;
+      const dy = qy - p.mesh.position.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < dMin) { dMin = d2; mejor = { p, dx, dy }; }
+    }
+    const exacto = Math.abs(mejor.dx) <= 0.22 && Math.abs(mejor.dy) <= 0.22;
+    if (!exacto && dMin > 0.3025) return null;   // 0,55 m fuera de ambas
+    if (!mejor.p._pto) mejor.p._pto = new THREE.Vector3();
+    mejor.p._pto.set(qx, qy, zPlaca);
+    return { d: t, exacto, placa: mejor.p };
+  }
+
+  /** CONMUTA la MÚSICA: r232/SYNC1 — es el AJUSTE GLOBAL del salón (el
+   *  MISMO del icono de la pared frontal, audio.hallMute/pp_hallmus:
+   *  persistente y visible en el salón) MÁS el paro inmediato del aire
+   *  en partida (setMusMutePartida, r227 — se OYE al instante y se libera
+   *  al salir; la preferencia global NO se libera). Arte + mensaje
+   *  msg_hallmus (el mismo del icono de la pared: mismo conmutador). */
+  _musPartidaConmuta() {
+    if (!this.audio) return;
+    const nuevo = !this.audio.hallMute;
+    this.audio.setHallMute(nuevo);          // r232: el ajuste global
+    this.audio.setMusMutePartida(nuevo);    // r227: se oye YA en la partida
+    const mp = this._musPartida;
+    if (mp && mp.mesh && mp.texOff) {
+      mp.mesh.material.map = nuevo ? mp.texOff : mp.texOn;
+      mp.mesh.material.needsUpdate = true;
+    }
+    this.rules.message = T('msg_hallmus',
+      { v: nuevo ? T('no') : T('yes') });
+    this.audio.playOsc(nuevo ? 520 : 720, nuevo ? 380 : 940, 0.09, 'sine', 0.14, 0);
+  }
+
+  /** r231/VOZ1 · ¿el mando i acierta a la placa de la VOZ? Gemelo del
+   *  raycaster de la música (mismo far 12, mismo raycaster _musPRay —
+   *  las placas comparten plano, el far las cubre igual de bien). */
+  _vozPartidaRay(i) {
+    const vp = this._vozPartida;
+    if (!vp || !vp.listo || !vp.mesh.visible) return false;
+    const ray = this.rays && this.rays[i];
+    if (!ray) return false;
+    if (!this._musPRay) this._musPRay = new THREE.Raycaster();
+    ray.getWorldPosition(muGrip);
+    ray.getWorldQuaternion(muQ);
+    muDir.set(0, 0, -1).applyQuaternion(muQ);
+    this._musPRay.far = 12;
+    this._musPRay.set(muGrip, muDir);
+    return !!this._musPRay.intersectObject(vp.mesh, false)[0];
+  }
+
+  /** r231/VOZ1 · GATILLO sobre la placa de la voz: conmuta el mute del
+   *  megáfono (transitorio). Devuelve true si lo impactó (el llamador
+   *  consume el clic — el saque y el resto no se disparan). */
+  _vozPartidaPulsa(i) {
+    if (!this._vozPartidaRay(i)) return false;
+    this._vozPartidaConmuta();
+    return true;
+  }
+
+  /** r232/SYNC1 · CONMUTA la VOZ del megáfono del marcador: es el AJUSTE
+   *  GLOBAL (setVoice — el MISMO interruptor de Ajustes→Sonido→«Megáfono
+   *  del marcador», ppxr_voz_v1: persistente, global, sincronizado en
+   *  ambos sentidos; announce() obedece al momento). Arte + mensaje
+   *  msg_mic (el mismo del ajuste: mismo conmutador). */
+  _vozPartidaConmuta() {
+    if (!this.audio) return;
+    this.audio.setVoice(!this.audio.voice);   // r232: el ajuste global
+    const nuevo = !this.audio.voice;          // tras el set: ¿quedó muteada?
+    const vp = this._vozPartida;
+    if (vp && vp.mesh && vp.texOff) {
+      vp.mesh.material.map = nuevo ? vp.texOff : vp.texOn;
+      vp.mesh.material.needsUpdate = true;
+    }
+    this.rules.message = T('msg_mic',
+      { v: nuevo ? T('no') : T('yes') });
+    this.audio.playOsc(nuevo ? 520 : 720, nuevo ? 380 : 940, 0.09, 'sine', 0.14, 0);
+  }
+
   /* ======================================================================
    *  r39 (v3.6.135) · EL APARTADO ARCANO — petición del dueño: el hall
    *  estrena un icono con forma de búho (Arcano.png) que emite un ligero
@@ -12299,8 +16952,43 @@ export class PingPongGame {
           localStorage.setItem('pp_poderes_v1', JSON.stringify(lista));
         } catch { /* la sesión la lleva en memoria */ }
       }
+      // TIENDA1 · fase 238 · los superpoderes COMPRADOS en la tienda
+      // (pp_compras 'poder:<id>') desbloquean igual que las coronaciones
+      // («por conseguirlos o comprarlos» — dueño). DESPUÉS del recorte del
+      // cripto sembrado (r109): una compra es un desbloqueo honesto y se
+      // respeta — la semilla retirada no vuelve, la compra sí.
+      try {
+        const compras238 = JSON.parse(
+          localStorage.getItem('pp_compras') || '[]');
+        if (Array.isArray(compras238)) {
+          for (const s of compras238) {
+            if (typeof s === 'string' && s.indexOf('poder:') === 0) {
+              const idP = s.slice(6);
+              if (ok.indexOf(idP) >= 0 && lista.indexOf(idP) < 0) {
+                lista.push(idP);
+              }
+            }
+          }
+        }
+      } catch { /* sin compras: vía normal */ }
       return lista;
     } catch { return ['bolaloca']; }
+  }
+
+  /** AVT4d · fase 218 · Image en caché del icono de un superpoder (su
+   *  PODERES_PALA.png) para el carrusel de MI PERFIL — el menú repinta por
+   *  frame: al llegar el PNG el medallón se materializa solo. */
+  _poderIconoImg(id) {
+    if (!this._podIconos) this._podIconos = {};
+    if (this._podIconos[id]) return this._podIconos[id];
+    const p = PODERES_PALA.find((x) => x.id === id);
+    if (!p || !p.png) return null;
+    try {
+      const img = new Image();
+      img.src = p.png;
+      this._podIconos[id] = img;
+      return img;
+    } catch { return null; }
   }
 
   /** CORONACIÓN de un campeonato (duelo final ganado): libera UN superpoder
@@ -12855,6 +17543,8 @@ export class PingPongGame {
     if (won) rec.w++; else rec.l++;
     st.rec[cm.rId] = rec;
     let promo = null;
+    // r241 · ECON1 · la etapa era NUEVA si no estaba hecha ANTES de marcarla
+    const etapaNueva = won && !st.done[cm.rId];
     if (won && !st.done[cm.rId]) {
       st.done[cm.rId] = true;
       const quedan = div.rivales.some((r) => !st.done[r.id]);
@@ -12869,10 +17559,18 @@ export class PingPongGame {
       }
     }
     this._carreraGuarda(st);
+    // r241 · ECON1 · la ETAPA de carrera se paga AL GANAR (nueva 60 / rep
+    // 10 — cuota carreraEtapasDia vía premio()→cobra()); el mensaje del
+    // panel lleva el ingreso para que el jugador lo vea al momento.
+    let premCar = null;
+    if (won && this.stats) {
+      try { premCar = this.stats.premio('carrera', { nueva: etapaNueva }); } catch (eEcoC) { /* */ }
+    }
     const nombre = (__ppLang === 'en')
       ? ((CARRERA_DIVISIONES[cm.div].rivales.find((r) => r.id === cm.rId) || {}).en || cm.nombre)
       : cm.nombre;
     const msg = won ? T('carrera_win_msg', { v: nombre }) : T('carrera_lose_msg', { v: nombre });
+    if (premCar && premCar.mon > 0) msg += ' ' + T('eco_plus', { m: premCar.mon });
     const msgPromo = promo === 'corona' ? T('carrera_crown_msg')
       : (promo ? T('carrera_promo_msg', { v: __ppLang === 'en' ? promo.en : T(promo.nameKey) }) : null);
     window.setTimeout(() => {
@@ -13005,9 +17703,9 @@ export class PingPongGame {
       while (claves.length > 40) delete st.hist[claves.shift()];   // recorte
       if (this.stats) {
         try {
-          this.stats.data.monedas = ((this.stats.data.monedas | 0) + prem.mon) | 0;
-          this.stats.registrarXP(prem.xp);
-          this.stats.save();
+          // r241 · ECON1 · vía cobra(): cuenta para el tope global del día
+          // (su cuota propia retoTopeDia ya la aplicaba el hist[dia]).
+          this.stats.cobra('reto', prem.mon, prem.xp, 1);
         } catch (ePR) { /* la economía jamás rompe el fin de partido */ }
       }
       msg = T('des_win_msg', { m: prem.mon });
@@ -13205,8 +17903,22 @@ export class PingPongGame {
     this.pstOn = this.inAR && this.pendingAR;
     this._pstAplicar(this.pstOn);
     // ---- modo de juego (normal / supervivencia)
+    // r241 · ECON1 · la sesión anterior pudo morir EN supervivencia (corte
+    // de VR, salida directa): cobrar la run ANTES de resetear el contador.
+    if (this.mode === 'survival' && (this.survivalRallies | 0) > 0) {
+      try {
+        const rS2 = this.stats.premio('surv', {
+          oleadas: this.survivalRallies,
+          record: this.survivalBest > (this._survBestAlEntrar || 0),
+        });
+        if (rS2.mon > 0) {
+          try { this.audio.announce(T('eco_surv_premio', { m: rS2.mon, o: this.survivalRallies }), true); } catch (eSP2) { /* */ }
+        }
+      } catch (eEcoS2) { /* la economía jamás rompe el arranque */ }
+    }
     this.mode = this.pendingMode;
     this.survivalRallies = 0;
+    this._survBestAlEntrar = this.survivalBest;   // r241 · ECON1 (récord de run)
     this.closeTrainingV3();   // v3.0.3 · estanqueidad al entrar en VR
     // v3.6.51 (r59) · LA ACADEMIA: si la sesión anterior murió en pleno
     // tutorial, nace RECOGIDO — el guion nunca sobrevive a una sesión VR.
@@ -13420,7 +18132,10 @@ export class PingPongGame {
       const modoPsthru = this._xrSwitchTo;
       this._xrSwitchTo = null;
       this.enterVR(false, modoPsthru, this.pendingMode || 'match')
-        .catch(() => { /* la portada queda delante con el ajuste fijado */ });
+        .catch(() => {
+          // r124 · XR falló al re-entrar: el velo de entrada se retira solo
+          try { CARGA.cierra(); } catch (eVeloX) { /* */ }
+        });
     }
   };
 
@@ -13434,6 +18149,9 @@ export class PingPongGame {
     if (this.ball) this.ball.__ppRestIdx = -1;
     this._srvReanclaAviso = false;   // r86 · P0-1: el aviso de reanclaje vive por INTENTO
     this.apexSignaled = false;
+    // r251 · SAQUE NATURAL: la bola VUELVE a la mano — gracia anti-saque
+    // accidental mientras el jugador la recoge y se coloca (DIMS.srvNatGracia)
+    this._srvNatCoolT = performance.now();
     this.gripDown[0] = false;
     this.gripDown[1] = false;
     // r122 · v2: un lanzamiento CAÍDO (a mesa/suelo o timeout 8 s) no puede
@@ -13443,7 +18161,7 @@ export class PingPongGame {
     if (this._netTossLive) {
       this._netTossLive = false;
       if (this.net && this.net.online && this.net.v2 === 'ok') {
-        this.net.setServeHeld(this.rules.server === 'player');
+        this.net.setServeHeld(this._dbSacaYo(this.rules.server));   // FASE 251: por slot
         if (this.ballMesh) this.ballMesh.visible = this.rules.server === 'player';
       }
     }
@@ -13477,6 +18195,22 @@ export class PingPongGame {
       return;
     }
 
+    // FASE 208 · FIN4 · EL PANEL DEL FIN MANDA: con el panel abierto sobre
+    // el banner (SIN menú — ya no hay cartelas), el gatillo vive SÓLO en
+    // sus botones; un gatillo que no cae en ninguno SE CONSUME — el estado
+    // es 'over' y un pulso suelto NO debe arrancar la revancha mientras el
+    // dueño lee la cartela de estadísticas (el gatillo-revancha r115 sigue
+    // vivo durante la FANFARRIA, antes de que abra el panel).
+    if (this._finDatos && !this.menuOpen && this.fanfareBanner &&
+        this.fanfareBanner.group.visible &&
+        this.fanfareBanner.rects && this.fanfareBanner.rects.length) {
+      const fhi = (this._finHover || [])[i];
+      if (fhi >= 0 && fhi < this.fanfareBanner.rects.length) {
+        this.finBannerClick(this.fanfareBanner.rects[fhi].id, i);
+      }
+      return;   // consumido: botón despachado o pulso suelto ignorado
+    }
+
     // r74 · MENÚ PRIORITARIO AHORA SÍ SOBRE TODO: la comprobación del menú
     // sube POR ENCIMA del cartel explicativo (antes el bloque `_instr` iba
     // primero y se comía el gatillo: sobre el cartel de las etapas del
@@ -13487,6 +18221,9 @@ export class PingPongGame {
     // manda; al cerrarlo, la pantalla sigue intacta y EMPEZAR vuelve a ser
     // el botón que manda. Cubre menú completo Y prompt del Hall (hallask).
     if (this.menuOpen) {
+      // CHMP · fase 205 · la cartela de campeonatos manda sobre el arco
+      // (el menú está escondido detrás: sus botones no pueden recibir)
+      if (this.champCartela) { this._chmpPulsa(i); return; }
       const hov = this.menuHover[i];
       if (hov >= 0) this.menuClick(hov, i);   // r96: mano que pulsa (deslizadores)
       // r32 · ICONO DE LA MÚSICA del salón: con el menú abierto manda el
@@ -13560,6 +18297,14 @@ export class PingPongGame {
       this._hallMusicaPulsa(i);
       return;
     }
+    // v3.11.3-AVT4 · fase 227 · CONMUTADOR DE MÚSICA EN PARTIDA: en
+    // partida viva (aquí sólo se llega sin hall ni menú) el gatillo sobre
+    // la placita de la esquina SÓLO conmuta el mute del aire; en cualquier
+    // otro apuntado el saque y el resto de la cadena siguen su curso.
+    // r231/VOZ1: la gemela de la VOZ se consulta ANTES — mismo contrato,
+    // una placa pisada = un conmutador (jamás los dos con un rayo).
+    if (this._vozPartidaPulsa(i)) return;
+    if (this._musPartidaPulsa(i)) return;
     // r65 · EL SAQUE ES EL DUEÑO DEL GATILLO (petición del dueño, máxima
     // prioridad: «no se puede sacar… no responde a los controles
     // correctamente»). Hasta hoy el lanzamiento vivía AL FINAL de la cadena
@@ -13739,6 +18484,135 @@ export class PingPongGame {
     this.tossFromHand(i, false);
   }
 
+  /** r251 · DESARMA el rastreo del gesto natural (el pico y la fase mueren;
+   *  la gracia _srvNatCoolT NO se toca aquí — la pone resetToss al devolver
+   *  la bola a la mano). Cero asignaciones por frame. */
+  _srvNatReset() {
+    this._srvNatActivo = false;
+    this._srvNatPicoVy = 0;
+  }
+
+  /** r251 · SAQUE NATURAL SIN GATILLO NI GRIP (petición del dueño): «en una
+   *  partida real la bola se deja sobre la palma de la mano y no se suele
+   *  agarrar, por lo que el movimiento natural del saque es con el simple
+   *  gesto de lanzar la bola hacia el aire con el impulso que le demos por
+   *  el propio movimiento ascendente de la mano… soltando la bola justo
+   *  cuando detenemos el movimiento ascendente, es decir en el punto más
+   *  alto del movimiento la bola sigue su trayectoria empujada por dicho
+   *  movimiento de forma realista».
+   *
+   *  TERCER MODO DEL SAQUE — LOS TRES COEXISTEN SIN CONMUTADOR (el GRIP es
+   *  el árbitro, y el árbitro es determinista):
+   *   1) GATILLO (selectstart) → tossFromHand asistido — r65, intacto.
+   *   2) GRIP agarrado + soltar → releaseBallHand → velocidad instantánea
+   *      de la mano — v3.1.0-SRV2, intacto. MIENTRAS el grip está pulsado
+   *      el natural está DESARMADO: agarrar la bola protege el modo agarre
+   *      (la bola no puede «escaparse» por el gesto) y el squeezeend manda.
+   *   3) GESTO ASCENDENTE sin agarrar → aquí: la bola se desprende en el
+   *      frenado del impulso (vy < pico·srvNatFrenado) o al agotarse la
+   *      ventana del pico, y sale con la velocidad del PICO guardada — no
+   *      la instantánea del frenado (~0): «la bola sigue su trayectoria
+   *      empujada por dicho movimiento». Lento y suave sube poco; largo y
+   *      amplio sube más. FÍSICA REAL, cero reposicionado.
+   *
+   *  Barreras anti-saque accidental (recoger la bola, pasearla, colocarla):
+   *   · arranque sólo con vy ≥ srvNatArranque (0,9 m/s) — colocación no llega
+   *   · desprendimiento sólo con pico ≥ srvNatPicoMin (1,35 m/s) y ascenso
+   *     neto ≥ srvNatDyMin (0,12 m) — un empuje real supera ambos
+   *   · gracia srvNatGracia (600 ms) tras la bola volver a la mano
+   *   · cuarentena de glitch de tracking (§7.5-LITE): vel contaminada ⇒ el
+   *     gesto se desarma y no se decide nada (la bola no escapa al re-centrar)
+   *
+   *  Llamada desde el hold del saque LOCAL (bola-en-mano, cada frame con
+   *  pose válida) y desde el hold ONLINE (_bolaGuard) — el lanzamiento pasa
+   *  por tossFromHand, que ya canta el netLocalToss al rival. En la academia
+   *  y el entrenamiento NO corre (sus lecciones enseñan gatillo/grip con su
+   *  propio serveRelease: el natural no secuestra un paso didáctico). */
+  _srvNatTick(bh) {
+    if (!bh) return;
+    // r120 · EL GESTO NATURAL TAMBIÉN EN LA ACADEMIA Y EL ENTRENAMIENTO
+    // (petición del dueño: «el lanzamiento con la suelta de la bola solo
+    // con el movimiento debería permitirse en el tutorial y en los
+    // entrenamientos también»): el paso del saque practica LAS TRES
+    // modalidades (gatillo, grip y gesto) y el entrenamiento lanza como
+    // un partido. En PARTIDOS NORMALES manda el conmutador srvNat
+    // (AJUSTES › JUEGO, por defecto OFF, «por si resulta molesto»).
+    const enAcademia = !!this.tutV1;
+    const enEntreno = !!(this.calib && this.trainV3);
+    if (!enAcademia && !enEntreno && !this.srvNat) {
+      this._srvNatReset();
+      return;
+    }
+    // r252 · BLINDAJE1: bajo el MENÚ la partida está detenida — el detector
+    // del gesto natural SE DESARMA (leer el menú con la bola en la mano NO
+    // es un saque: la bola no puede escaparse «por debajo» del menú).
+    if (this.menuOpen) { this._srvNatReset(); return; }
+    // r120 · EN LA ACADEMIA el gesto sólo corre con la bola POR SERVIR
+    // (el mismo contrato que releaseBallHand tutV1): fuera de la ventana
+    // de saque no hay gesto que valga.
+    if (enAcademia && (this.rules.state !== 'serve' ||
+        this.rules.server !== 'player' || this.tossed)) {
+      this._srvNatReset();
+      return;
+    }
+    const now = performance.now();
+    // ÁRBITRO: grip pulsado = el jugador AGARRA la bola (modo 2). El natural
+    // se desarma sin más (cero conflicto; el squeezeend lanzará al soltar).
+    if (this.gripDown[this.ballHand]) { this._srvNatReset(); return; }
+    // gracia tras la bola volver a la mano (nuevo punto / retry / arranque)
+    if (now - this._srvNatCoolT < DIMS.srvNatGracia) return;
+    // cuarentena de glitch: la velocidad está contaminada, nada se decide
+    if (bh.glitchT > 0) { this._srvNatReset(); return; }
+    const vy = bh.vel.y;
+    if (!this._srvNatActivo) {
+      // el gesto ARRANCA: la mano ya empuja hacia arriba de verdad
+      if (vy >= DIMS.srvNatArranque) {
+        this._srvNatActivo = true;
+        this._srvNatY0 = bh.pos.y;
+        this._srvNatPicoVy = vy;
+        this._srvNatPico.copy(bh.vel);
+        this._srvNatT = now;
+      }
+      return;
+    }
+    // gesto activo: el PICO del impulso manda (velocidad y su instante)
+    if (vy > this._srvNatPicoVy) {
+      this._srvNatPicoVy = vy;
+      this._srvNatPico.copy(bh.vel);
+      this._srvNatT = now;
+    }
+    const dy = bh.pos.y - this._srvNatY0;
+    const impulsoOk = this._srvNatPicoVy >= DIMS.srvNatPicoMin &&
+                      dy >= DIMS.srvNatDyMin;
+    if (!impulsoOk) {
+      // gesto insuficiente (colocación/paseo que arrancó por encima del
+      // umbral pero no es un saque): desarma al morir la subida
+      if (vy < DIMS.srvNatArranque * 0.5 && now - this._srvNatT > 120) {
+        this._srvNatReset();
+      }
+      return;
+    }
+    // el impulso ya es de saque: soltar EN EL FRENADO («justo cuando
+    // detenemos el movimiento ascendente») o al agotarse la ventana del
+    // pico (empuje continuo sin frenado claro — la bola no puede quedarse)
+    const frenado = vy < this._srvNatPicoVy * DIMS.srvNatFrenado;
+    const ventana = (now - this._srvNatT) > DIMS.srvNatVentPico;
+    if (frenado || ventana) {
+      const mano = this.ballHand;
+      const pico = this._srvNatPico;   // Vector3 vivo del objeto (copy interno en tossFromHand)
+      this._srvNatReset();
+      // r120 · ENTRENAMIENTO: el módulo valida su fase del tee (mismo
+      // camino que la suelta del grip); academia y partidos: lanzamiento
+      // natural directo (velocidad del pico, física real, r251 intacto)
+      if (this.calib && this.trainV3 && window.__PP_TRAIN &&
+          window.__PP_TRAIN.serveRelease) {
+        try { window.__PP_TRAIN.serveRelease(mano); } catch (eN) { /* */ }
+        return;
+      }
+      this.tossFromHand(mano, false, pico);
+    }
+  }
+
   /** r65 · validez de la pose del mando libre para el SAQUE: activo, pose
    *  sellada hace <400 ms (los mocks de QA sin seenT cuentan como frescos)
    *  y PLAUSIBLE (a menos de 2,2 m de la cabeza — un mando nunca queda más
@@ -13775,9 +18649,25 @@ export class PingPongGame {
     return null;
   }
 
-  tossFromHand(i, assisted) {
+  /** Lanza la bola del saque con la velocidad REAL de la mano.
+   *  r251 · 3.er parámetro opcional `velPico`: el SAQUE NATURAL (_srvNatTick)
+   *  entrega la velocidad del PICO del impulso (la mano ya frena al soltar —
+   *  su velocidad instantánea es ~0 y la bola se caería); con él la bola
+   *  «sigue su trayectoria empujada por el movimiento» exactamente como pide
+   *  el dueño: gesto suave → sube poco · gesto amplio → sube más. Sin el
+   *  parámetro, todo idéntico a siempre (gatillo asistido y grip+soltar).
+   *  FASE 221 · GATE DEL NUEVO SET: mientras el cartel cruza la pantalla
+   *  (y los 2 s de gracia) la partida está SIN reanudar — el gatillo y el
+   *  gesto natural no lanzan el saque (única puerta: aquí; física intacta)
+   */
+  tossFromHand(i, assisted, velPico) {
+    if (this._setGateActivo()) return;
+    // AUDIT4 · bajo el velo de precarga el gatillo NO lanza (la bola sigue
+    // armada en la mano; el saque se repite al levantarse el velo — igual
+    // que el gate del cartel NUEVO SET).
+    if (this._veloCubre()) return;
     const hand = this.controllerPaddles[i];
-    const v = new THREE.Vector3().copy(hand.vel);
+    const v = new THREE.Vector3().copy(velPico || hand.vel);
     // v3.0.9-HALL1 · subida mínima del saque asistido según dificultad
     const vyMin = this.serveTier().vy;
     if (assisted && v.y < vyMin) {
@@ -13834,7 +18724,10 @@ export class PingPongGame {
     if (this.ballMesh) this.ballMesh.visible = true;
     if (this.net.online && this.net.v2 === 'ok') this.net.netLocalToss();
     this.rules.message = T('hint_hit');
-    this.audio.serve();
+    // r117 · el sonido del saque JAMÁS rompe el final del toss (estaba sin
+    // guard: una excepción del audio (banco/ctx en tormenta) dejaba el
+    // haptic sin disparar y el dispatch del caller con el frame roto)
+    try { this.audio.serve(); } catch (eSrv) { /* el sonido nunca rompe */ }
     this.haptic(i, 0.45);
   }
 
@@ -16352,6 +21245,9 @@ export class PingPongGame {
                   Math.abs(this.ball.pos.z - DIMS.tableCenterZ) < DIMS.tableHalfLength) {
                 this.ball.pos.y = DIMS.tableTopY + DIMS.ballRadius;
               }
+              // r251 · SAQUE NATURAL también ONLINE: mismo detector en el
+              // hold del guardián; el toss canta netLocalToss por tossFromHand.
+              this._srvNatTick(bh);
             } else if (this.renderer.xr.isPresenting) {
               const fBg = tmpV.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
               fBg.y = 0;
@@ -16436,7 +21332,8 @@ export class PingPongGame {
           // FSM 'idle' en saque (nadie tiene la bola) → re-armar HELD
           try {
             if (this.net.ballState && this.net.ballState() === 'idle') {
-              this.net.setServeHeld(false);   // saca el rival (perspectiva local)
+              // FASE 251 · DOBLES · re-armado por SLOT (la rueda manda)
+              this.net.setServeHeld(this._dbSacaYo(this.rules.server));
             }
           } catch (eFsm) { /* */ }
         }
@@ -17940,7 +22837,19 @@ export class PingPongGame {
         fetch(fuente)
           .then((r2) => r2.arrayBuffer())
           .then((ab) => A.ctx.decodeAudioData(ab))
-          .then((buf) => { entry.buf = buf; entry.busy = false; })
+          .then((buf) => {
+            entry.buf = buf; entry.busy = false;
+            // AUDIT1 · FEDERACIÓN de cachés: el MISMO fichero lo comparten
+            // la voz del selector (sel_<id>) y la voz del megáfono (<id>) —
+            // antes cada mapa lo descargaba y decodificaba POR SU CUENTA
+            // (el auditivo en vivo vio poder_31..57.mp3 descargados DOS
+            // veces: hitches de ~0,5 s repartidos por la partida). Quien
+            // llega primero alimenta AL MAPA HERMANO si su hueco está libre.
+            try {
+              const ex = A._megaVozBuf[key];
+              if (!ex || (!ex.buf && !ex.busy)) A._megaVozBuf[key] = entry;
+            } catch (eF) { /* nunca rompe */ }
+          })
           .catch(() => { entry.busy = false; entry.failed = true; });
       }
     } catch { /* */ }
@@ -18374,7 +23283,16 @@ export class PingPongGame {
       fetch(fuente)
         .then((r) => r.arrayBuffer())
         .then((ab) => A.ctx.decodeAudioData(ab))
-        .then((buf) => { entry.buf = buf; entry.busy = false; })
+        .then((buf) => {
+          entry.buf = buf; entry.busy = false;
+          // AUDIT1 · FEDERACIÓN (espejo de _vozSelPrewarm): el buffer del
+          // megáfono alimenta también la voz del selector — un solo fetch
+          // y un solo decode por fichero de voz, en ambos idiomas.
+          try {
+            const ex = A._megaVozBuf['sel_' + key];
+            if (!ex || (!ex.buf && !ex.busy)) A._megaVozBuf['sel_' + key] = entry;
+          } catch (eF2) { /* nunca rompe */ }
+        })
         .catch(() => { entry.busy = false; entry.failed = true; });
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
@@ -21104,6 +26022,1321 @@ export class PingPongGame {
     }
   }
 
+  /* ======================================================================
+   *  CHMP · fase 205 · CARTELA DE CAMPEONATOS EN 3D (espec del dueño)
+   *  El botón «Campeonatos» del HUB despliega una cartela horizontal en 3D
+   *  sobre el fondo actual (grupo en el RIG y las capas del dueño encima;
+   *  SIN velo: la arena se ve nítida detrás de los carteles).
+   *  CORRECCIÓN del dueño (fase 207, v3.10.5-CHMP3): la PANTALLA NEGRA
+   *    grande detrás de los diseños FUERA («un gran rectángulo que oscurece
+   *    la imagen») — fuera el velo RO 69 de 9.5×5.2 al 72 %: los carteles
+   *    flotan sobre la escena real, que queda a la vista.
+   *  CORRECCIONES del dueño (fase 206, mockup pegado en el chat):
+   *    · el panel contenedor DESAPARECE — los carteles flotan sobre el velo
+   *    · el Volver de SIEMPRE (btn_volver del dueño) en la esquina sup. izq.
+   *    · carteles MÁS JUNTOS en un arco MÁS CERRADO (R 2.45 · paso 0.27)
+   *    · JUGAR centrado en la parte BAJA del cartel · INFO en la esquina
+   *      superior derecha, ambos con sus DOS estados (btn_* / btn_*_on)
+   *    · girada la carta, se ACERCA a ~1 m del jugador para leer; al
+   *      pulsarla retrocede a su hueco y gira al frontal (misma dirección)
+   *    · el AGARRE es MUY reactivo: 0,25 m de gesto bastan por cartel
+   *  Capas (frente→fondo):
+   *    1 · carteles del carrusel (lo más cercano)   → RO 80..86 (volando 96)
+   *    2 · Jugar/Info anclados al cartel enfocado   → RO 90
+   *    3 · Volver + flechas                         → RO 92..93
+   *    4 · cinta + título (nombre.png)              → RO 71..72
+   *    5 · CARTELA DE FONDO azul marino             → RO 69 (fase 210)
+   *  CORRECCIÓN del dueño (fase 210, v3.10.9-CHMP4, mockup 1645×1015 px):
+   *    «queda mejor con UNA CARTELA POR DEBAJO, prácticamente el ancho de
+   *    los carteles cuando tiene a ambos lados del centro carteles» —
+   *    vuelve un panel PLANO #002180 de 2.354×1.452 m DETRÁS de los
+   *    carteles (la terna de cartas del juego mide 1.944 m; el mockup
+   *    1.916, Δ 1,4 % — la geometría del arco NO cambia). Toda la
+   *    composición se ajusta al mockup con k = 0,001431 m/px (carta
+   *    central 734 px ↔ 1.05 m): cinta 1.153×0.196 a y +0.612 · título
+   *    1.259 de ancho a y −0.617 · flechas 0.142×0.217 a x ±1.081
+   *    (DENTRO del panel, pegadas a los extremos de la terna) · Volver
+   *    0.272 de ancho a (−1.00, +0.646). El velo negro de la fase 205 NO
+   *    vuelve: este panel es la cartela compacta del mockup, no la
+   *    pantalla negra de 9.5 m que el dueño mandó retirar en la 207.
+   *  ZOMBI (fase 210): «Mi amigo Zombi» entra en el carrusel tras
+   *    Estación Orbital (orden del índice championships.json) y nace
+   *    BLOQUEADO (CONFIG_TORNEOS.candados + halloween).
+   *  AJUSTES del dueño (fase 212, v3.10.11-CHMP5, captura de la selección
+   *    1665×1027 px pegada en el chat — «el fondo será el mismo que usamos
+   *    en el resto de cartelas, el azul oscuro con el perímetro con un
+   *    trazo azul más claro… todos los carteles deben encajar visualmente
+   *    dentro de la cartela… respeta las proporciones de la captura»):
+   *    · CARTELA DE FONDO = ESTILO DE LA CASA (drawArcanoPanel): cristal
+   *      azul oscuro degradado rgba(10,24,48,0.94)→rgba(3,8,20,0.97) con
+   *      PERÍMETRO de trazo azul claro rgba(80,180,255,0.9) y la MISMA
+   *      ligera transparencia del resto de cartelas (alpha horneado en el
+   *      canvas). Medida del trazo-centro 1649×1009 px con la carta central
+   *      796 px de alto ↔ 1.05 m → panel 2.22×1.36 m (aspecto 1.632).
+   *    · TODO DENTRO de la cartela: COMPRESIÓN TANGENCIAL del arco
+   *      (th = ThMax·tanh(d·paso/ThMax), ThMax 0.38) — el nivel 1 cae a
+   *      x ±0.561 (la separación de la captura: vecinos besando la carta
+   *      central, escala 0.8) y los niveles profundos SATURAN en x ±0.907
+   *      sin salir JAMÁS del panel (a opacidad 0 desde el nivel 4).
+   *    · OPACIDAD POR PROFUNDIDAD (spec literal del dueño): «el segundo
+   *      nivel estará a un 60 % de opacidad, el 3 nivel a 30 % y el 4
+   *      nivel a 0 %» — sólo se muestran TRES niveles de profundidad por
+   *      más campeonatos que haya (lineal entre 1/0.6/0.3/0 para el
+   *      arrastre continuo); la DESATURACIÓN por shader se mantiene.
+   *    · ESCALÓN DE ESCALA 0.2: 1.0/0.8/0.6/0.5 (la captura mide las
+   *      laterales al 0.799 de la central).
+   *    · flechas 0.132×0.204 a x ±1.002 (DENTRO, con margen al borde como
+   *      la captura) · Volver MÁS GRANDE y bien visible: 0.34 de ancho a
+   *      (−0.90, +0.56) · cinta 0.93×0.159 a y +0.585 · título 1.05 a
+   *      y −0.592 (besa el borde inferior de la carta, como la captura) ·
+   *      Jugar a −0.345 (medido de la captura).
+   *  CARRUSEL EN ARCO: centro detrás del usuario (radio R, paso θ) —
+   *  todos los carteles quedan a la MISMA distancia del visor; rotación
+   *  Y = θ (envoltura) con COMPRESIÓN TANGENCIAL, escala 1.0/0.8/0.6/0.5
+   *  y orden de capas por distancia al foco. REGLA DE COLOR: sólo el
+   *  índice N lleva color y luz plena; el resto desatura por shader
+   *  (luminancia) y baja iluminación — esté bloqueado, abierto o ganado.
+   *  REGLA DE OPACIDAD (fase 212): nivel 1 al 60 %, nivel 2 al 30 %,
+   *  nivel 3 al 0 %. Estados del cartel: BLOQUEADO (candado + sin
+   *  interacción), ABIERTO (Jugar/Info),
+   *  GANADO (icono_victoria que viaja con el cartel). Navegación por
+   *  botones espejados (ocultos en los extremos) y por AGARRE del mando
+   *  (el carrusel se pega al eje X del mando; al soltar, snap magnético
+   *  EaseInOutCubic 0,4 s al cartel más cercano al centroide). Acciones
+   *  del cartel enfocado: JUGAR lanza el campeonato y INFO gira la carta
+   *  180° en 0,6 s sobre su eje Y mostrando el dorso r_general con la
+   *  reseña y la lista de premios; girado, los botones desaparecen, la
+   *  carta se acerca a ~1 m del visor y el propio cartel devuelve el giro
+   *  en la MISMA dirección retrocediendo a su hueco. El Volver de siempre
+   *  (esquina superior izquierda) esconde la cartela y muestra la Cartela
+   *  Principal.
+   *  Sin asignaciones en el bucle: temporales _chmpV/_chmpQ preasignados.
+   *  ===================================================================== */
+  static CHMP = {
+    R: 2.45,            // radio del arco (entrada de la compresión tanh)
+    paso: 0.27,         // rad nominales entre vecinos (entrada de la compresión)
+    ThMax: 0.38,        // techo angular de la COMPRESIÓN TANH (CHP5): los
+                        // niveles profundos saturan DENTRO de la cartela
+    arrastre: 0.25,     // m de gesto del mando por cartel — MUY reactivo:
+                        // un movimiento pequeño ya arrastra los carteles
+    // v3.10.22-AVT4 · fase 223 · T1 («ojo cuando se acerque el reverso del
+    // cartel seleccionado ahora que se pone más cerca»): el punto de
+    // lectura es LOCAL del grupo — con la cartela a −2.00 el z 1.75 había
+    // dejado la carta volada a 0.25 m del rostro (¡demasiado cerca!). El
+    // 1.00 conserva la distancia de lectura EXACTA de siempre (la carta a
+    // 1 m del visor) aunque la cartela se acerque.
+    acercar: { x: 0, y: -0.02, z: 1.0 },   // al girar, la carta se acerca a
+                        // ~1 m del jugador (el grupo vive a z −2.75 del RIG)
+    durSnap: 0.4,       // segundos del snap (espec: 0.3–0.5)
+    durFlip: 0.6,       // segundos del giro de la carta (espec)
+    durAcercar: 0.45,   // segundos de la aproximación/retirada de la girada
+    escalaMin: 0.5,     // N±3 y más lejanos (escalón 0.2: 1.0/0.8/0.6/0.5
+                        // — la captura del dueño mide las laterales a 0.799)
+    // OPACIDAD POR PROFUNDIDAD (spec literal del dueño, fase 212): el
+    // segundo nivel al 60 %, el tercero al 30 % y el cuarto al 0 % — más
+    // allá sólo se muestran TRES niveles de profundidad (lineal entre
+    // puntos para el arrastre continuo)
+    opacidad: [1, 0.6, 0.3, 0],
+    // JUGAR/INFO ANCLADOS a la carta enfocada — AVT4d · fase 218 · T3
+    // (mockup_botones del dueño, MEDIDO: Jugar = placa 2:1 centrada abajo,
+    // centro y 0.900 y ancho 0.64 del cartel → 0.47×0.235 m; Info = badge
+    // cuadrado en la esquina superior derecha, centro (0.859, 0.099) y
+    // 0.16 del cartel → 0.12 m). Fracciones del cartel 0.735×1.05.
+    btnPlay: { x: 0.0, y: -0.42, w: 0.47, h: 0.235 },
+    btnInfo: { x: 0.264, y: 0.421, d: 0.12 },
+    // el COFRE del reverso (mockup_reverso del dueño, medido por los
+    // remaches naranjas): flotante en la parte superior del dorso, centro
+    // y 0.289 del cartel y ancho 0.47 → 0.345 m de ancho; el halo azul
+    // (cofre_halo.png) pulsa DETRÁS; ABIERTO para siempre tras ganar
+    cofre: { y: 0.2215, w: 0.345 },
+    // el VOLVER de SIEMPRE, esquina superior izquierda DENTRO del panel —
+    // MÁS GRANDE y bien visible (captura del dueño: «tenemos espacio»;
+    // 206×80 px ↔ 0.34 m de ancho)
+    volver: { x: -0.90, y: 0.56, w: 0.34 },
+    // CARTELA DE FONDO con el ESTILO DE LA CASA (fase 212 — captura del
+    // dueño): cristal azul oscuro degradado + PERÍMETRO de trazo azul claro
+    // (drawArcanoPanel) con la misma ligera transparencia del resto de
+    // cartelas. Medida del trazo-centro: 1649×1009 px con la carta central
+    // 796 px ↔ 1.05 m → 2.22×1.36 m (aspecto 1.632)
+    panel: { w: 2.22, h: 1.36, z: -0.4 },
+    // cinta (trofeo + lauros) y título (nombre.png) — medidas de la captura
+    cinta: { y: 0.585, w: 0.93, h: 0.159 },
+    titulo: { y: -0.592, w: 1.05 },
+    // flechas DENTRO del panel con margen al borde, como la captura
+    flecha: { x: 1.002, y: 0.0, w: 0.132, h: 0.204 },
+    arte: 'assets/ui/Campeonatos/',
+    // cartel del artista por id de campeonato (rival del manifest);
+    // si falta, cae al dorso genérico r_general
+    carteles: {
+      locura: 'c_clown.png',
+      magia: 'c_wizard.png',
+      oeste: 'c_forajido.png',
+      estacion_orbital: 'c_astro.png',
+      halloween: 'c_zombi.png',
+    },
+  };
+
+  /** El catálogo vigente (id/estado) para la cartela — la MISMA fuente
+   *  que la página legada: ChampLoader.list() con orden del índice. */
+  _chmpLista() {
+    try { return (this.champs && this.champs.list()) || []; }
+    catch (e) { return []; }
+  }
+
+  /** ¿el gatillo del mando i impacta ALGUNA malla de la cartela? */
+  _chmpRay(i, objetos) {
+    const cc = this.champCartela;
+    if (!cc || !objetos.length) return null;
+    try {
+      const ray = this.rays && this.rays[i | 0];
+      if (!ray || !this.connected || !this.connected[i | 0]) return null;
+      if (!cc.rc) {
+        cc.rc = new THREE.Raycaster();
+        cc.rcO = new THREE.Vector3();
+        cc.rcQ = new THREE.Quaternion();
+        cc.rcD = new THREE.Vector3();
+      }
+      ray.getWorldPosition(cc.rcO);
+      ray.getWorldQuaternion(cc.rcQ);
+      cc.rcD.set(0, 0, -1).applyQuaternion(cc.rcQ);
+      cc.rc.set(cc.rcO, cc.rcD);
+      const hit = cc.rc.intersectObjects(objetos, true)[0] || null;
+      return (hit && hit.distance > 0.02) ? hit : null;
+    } catch (e) { return null; }
+  }
+
+  /** Textura sRGB desde un Image del arte del dueño (null → procedural). */
+  _chmpTex(im) {
+    if (!im || !im.width) return null;
+    const t = new THREE.Texture(im);
+    t.colorSpace = THREE.SRGBColorSpace;
+    // v3.10.22-AVT4 · fase 223 · T1 («se ve con poca definición»): la
+    // anisotropía 4 emborronaba los carteles del arco en ángulo — al máximo
+    // que ofrezca el GPU (tope 16) los mipmaps dejan de lavar el arte
+    try {
+      const maxAniso = (this.renderer && this.renderer.capabilities)
+        ? this.renderer.capabilities.getMaxAnisotropy() : 8;
+      t.anisotropy = Math.max(4, Math.min(16, maxAniso || 8));
+    } catch (eAn) { t.anisotropy = 8; }
+    t.needsUpdate = true;
+    return t;
+  }
+
+  /** Material de cartel con shader de DESATURACIÓN inyectado
+   *  (uGris 0..1 luminancia + uLuz iluminación) manteniendo el pipeline
+   *  de color estándar de three (map_fragment → colorspace). Los valores
+   *  quedan en userData ANTES del primer render (cabeza sin GPU) y
+   *  .gris(g,l) actualiza el uniforme vivo sin recopilar el programa. */
+  _chmpMatCartel(tex, espejo) {
+    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+    if (espejo && m.map) {   // botón derecho: flecha espejada a nivel textura
+      m.map.wrapS = THREE.RepeatWrapping;
+      m.map.repeat.set(-1, 1);
+      m.map.offset.set(1, 0);
+    }
+    m.userData._g = 0;
+    m.userData._l = 1;
+    m.userData.gris = (g, l) => {
+      m.userData._g = g;
+      m.userData._l = l;
+      const sh = m.userData._sh;
+      if (sh) { sh.uniforms.uGris.value = g; sh.uniforms.uLuz.value = l; }
+    };
+    try {
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uGris = { value: m.userData._g || 0 };
+        sh.uniforms.uLuz = { value: (m.userData._l == null) ? 1 : m.userData._l };
+        sh.fragmentShader = sh.fragmentShader
+          .replace('#include <common>',
+            '#include <common>\nuniform float uGris;\nuniform float uLuz;')
+          .replace('#include <map_fragment>',
+            '#include <map_fragment>\n' +
+            'float _chmL = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));\n' +
+            'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(_chmL), uGris) * uLuz;');
+        m.userData._sh = sh;
+      };
+    } catch (e) { /* sin shader: el cartel queda a color (nunca rompe) */ }
+    return m;
+  }
+
+  /** Carga perezosa del arte del dueño (una vez por sesión; cada llegada
+   *  repinta la cartela abierta — mismo contrato que _icoArt del menú). */
+  _chmpArte() {
+    if (this._chmpImgs) return this._chmpImgs;
+    const nombres = ['btn_deslizar', 'btn_deslizar_on', 'btn_info', 'btn_info_on',
+      'btn_play', 'btn_play_on',
+      // AVT4d · fase 218 · T3: gemela inglesa del play (zip del dueño) +
+      // el cofre del reverso (cerrado/abierto) y su halo perimetral
+      'btn_play_ingles', 'btn_play_ingles_on',
+      'cofre', 'cofre_open', 'cofre_halo',
+      'candado', 'cinta', 'icono_victoria', 'nombre', 'r_general',
+      'c_astro', 'c_clown', 'c_forajido', 'c_wizard', 'c_zombi'];
+    const imgs = {};
+    for (const n of nombres) {
+      const im = new Image();
+      im.onload = () => { try { if (this.champCartela) this._chmpRepintaArte(); } catch (e) { /* */ } };
+      im.onerror = () => { imgs[n + '_ok'] = false; };
+      im.src = this.constructor.CHMP.arte + n + '.png';
+      imgs[n] = im;
+      imgs[n + '_ok'] = false;
+    }
+    this._chmpImgs = imgs;
+    return imgs;
+  }
+
+  /** APERTURA — construye la cartela y esconde el menú principal
+   *  (patrón toggleMenu: el estado menuOpen SIGUE abierto, la música
+   *  duckeada y al cerrar la cartela el arco vuelve a su sitio).
+   *  Devuelve true si la cartela nació (con catálogo); false si no hay
+   *  datos (el despachador cae entonces a la página legada). */
+  showChampCartela() {
+    try {
+      if (!this.rig) return false;
+      const lista = this._chmpLista();
+      if (!lista.length) return false;
+      if (this.champCartela) this.hideChampCartela(false);
+      const C = this.constructor.CHMP;
+      const cc = this.champCartela = {
+        lista, N: 0, F: 0, anim: null, drag: null,
+        flipIdx: -1, flipAng: 0, flipAnim: null, pintadoN: -1,
+        acercIdx: -1, acercK: 0, acerc: null, acercPendiente: false,
+        hovers: [null, null], cards: [], posters: [], dorsos: [],
+        candados: [], victorias: [], btns: {},
+        cofres: [], halos: [],   // AVT4d · el cofre del reverso + su halo
+      };
+      cc.im = this._chmpArte();   // registro del arte del dueño (llega async)
+      // el arco del menú se aparta mientras la cartela vive
+      this.menuGroup.visible = false;
+      for (const l of this.menuLines || []) l.visible = false;
+      for (const d of this.menuDots || []) d.visible = false;
+      this.menuHover = [-1, -1];
+
+      const group = cc.group = new THREE.Group();
+      // v3.10.22-AVT4 · fase 223 · T1 (dueño: «se ve con poca definición y
+      // es mejor acercarla más al jugador como el resto de cartelas»): el
+      // grupo pasa de z −2.75 a −2.00 — la MISMA distancia 2,00 m de las
+      // panelas del arco (c02, dist 2.00). La geometría interna (arco de
+      // cartas, panel, botones) vive en local del grupo: no se toca. El
+      // telón de la INTRO (showChampIntro) conserva SU distancia propia.
+      group.position.set(0, 1.72, -2.0);
+      this.rig.add(group);
+
+      // ── CARTELA DE FONDO con el ESTILO DE LA CASA (fase 212 — captura
+      //    del dueño): el MISMO comportamiento que el resto de cartelas
+      //    (drawArcanoPanel): cristal azul oscuro degradado rgba(10,24,48,
+      //    0.94)→rgba(3,8,20,0.97) con PERÍMETRO de trazo azul claro
+      //    rgba(80,180,255,0.9) y la ligera transparencia horneada en el
+      //    canvas. Fuera el plano #002180 opaco de la 210 (y el velo negro
+      //    de la 205 sigue fuera) ──
+      const pcv = document.createElement('canvas');
+      pcv.width = 1024; pcv.height = 628;   // aspecto 1.631 = el del panel
+      const pcx = pcv.getContext('2d');
+      const pbg = pcx.createLinearGradient(0, 0, 0, pcv.height);
+      pbg.addColorStop(0, 'rgba(10,24,48,0.94)');
+      pbg.addColorStop(0.6, 'rgba(6,14,32,0.96)');
+      pbg.addColorStop(1, 'rgba(3,8,20,0.97)');
+      pcx.fillStyle = pbg;
+      if (pcx.roundRect) {
+        pcx.beginPath(); pcx.roundRect(0, 0, pcv.width, pcv.height, 18);
+        pcx.fill();
+      } else pcx.fillRect(0, 0, pcv.width, pcv.height);
+      pcx.strokeStyle = 'rgba(80,180,255,0.9)';
+      pcx.lineWidth = 4;
+      if (pcx.roundRect) {
+        pcx.beginPath();
+        pcx.roundRect(5, 5, pcv.width - 10, pcv.height - 10, 16);
+        pcx.stroke();
+      }
+      const panelTex = new THREE.CanvasTexture(pcv);
+      panelTex.colorSpace = THREE.SRGBColorSpace;
+      panelTex.anisotropy = 4;
+      const panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(C.panel.w, C.panel.h),
+        new THREE.MeshBasicMaterial({ map: panelTex,
+          transparent: true, depthTest: false,
+          depthWrite: false, fog: false }));
+      panel.position.set(0, 0, C.panel.z);
+      panel.renderOrder = 69;
+      group.add(panel);
+      cc.panel = panel;
+
+      // título del campeonato enfocado (nombre.png + texto Outfit SemiBold)
+      cc.nombreCv = document.createElement('canvas');
+      cc.nombreCv.width = 1790; cc.nombreCv.height = 246;
+      cc.nombreTex = new THREE.CanvasTexture(cc.nombreCv);
+      cc.nombreTex.colorSpace = THREE.SRGBColorSpace;
+      const nombreMat = new THREE.MeshBasicMaterial({ map: cc.nombreTex,
+        transparent: true, depthTest: false, depthWrite: false, fog: false });
+      const nombre = new THREE.Mesh(new THREE.PlaneGeometry(
+          C.titulo.w, C.titulo.w * 246 / 1790), nombreMat);
+      nombre.position.set(0, C.titulo.y, 0.015);
+      nombre.renderOrder = 71;
+      group.add(nombre);
+      cc.nombre = nombre;
+
+      // cinta decorativa del artista, zona central superior
+      const texCinta = this._chmpTex(cc.im.cinta);
+      const cintaMat = new THREE.MeshBasicMaterial({ map: texCinta,
+        transparent: true, depthTest: false, depthWrite: false, fog: false });
+      const cinta = new THREE.Mesh(new THREE.PlaneGeometry(C.cinta.w, C.cinta.h),
+        cintaMat);
+      if (!texCinta) cinta.visible = false;   // sin arte aún: repinta al llegar
+      cinta.position.set(0, C.cinta.y, 0.01);
+      cinta.renderOrder = 72;
+      group.add(cinta);
+      cc.cinta = cinta;
+
+      // ── capas 1 · los carteles del carrusel (frente + dorso + overlays) ──
+      const anchoCartel = 0.735, altoCartel = 1.05;   // 690:986 del arte
+      for (let i = 0; i < lista.length; i++) {
+        const ch = lista[i];
+        const card = new THREE.Group();
+        card.userData.chmpIdx = i;
+        const texFrente = this._chmpCartelTex(ch.id);
+        const matFrente = this._chmpMatCartel(texFrente, false);
+        const frente = new THREE.Mesh(
+          new THREE.PlaneGeometry(anchoCartel, altoCartel), matFrente);
+        frente.userData.chmpIdx = i;
+        frente.renderOrder = 86;
+        card.add(frente);
+        cc.posters.push(frente);
+        // dorso (r_general + reseña + premios) — cara opuesta del flip
+        const dorso = new THREE.Mesh(
+          new THREE.PlaneGeometry(anchoCartel, altoCartel),
+          this._chmpMatDorso(i, ch));
+        dorso.rotation.y = Math.PI;
+        dorso.userData.chmpIdx = i;
+        dorso.renderOrder = 86;
+        card.add(dorso);   // visibilidad por culling: manda la cara que mira
+        cc.dorsos.push(dorso);
+        // overlays del estado (viajan con el cartel: hijos de la carta)
+        const candado = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.26, 0.335),
+          new THREE.MeshBasicMaterial({ map: this._chmpTex(cc.im.candado),
+            transparent: true, depthTest: false, depthWrite: false, fog: false }));
+        candado.position.set(0, 0.10, 0.006);
+        candado.renderOrder = 88;
+        candado.userData.chmpIdx = i;
+        card.add(candado);
+        cc.candados.push(candado);
+        const victoria = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.26, 0.26),
+          new THREE.MeshBasicMaterial({ map: this._chmpTex(cc.im.icono_victoria),
+            transparent: true, depthTest: false, depthWrite: false, fog: false }));
+        victoria.position.set(0, 0.375, 0.006);
+        victoria.renderOrder = 88;
+        victoria.userData.chmpIdx = i;
+        card.add(victoria);
+        cc.victorias.push(victoria);
+        // ── AVT4d · fase 218 · T3 · el COFRE del reverso (mockup_reverso
+        //    del dueño): flotante en la parte superior del dorso, mira hacia
+        //    ATRÁS como el dorso (culling: se ve sólo con la carta girada).
+        //    DETRÁS su HALO: trazo perimetral del propio recorte del cofre
+        //    (cofre_halo.png horneado del contorno alfa) con luz azulada
+        //    difuminada que PULSA en intensidad y transparencia (update).
+        //    ABIERTO para siempre cuando el campeonato ya se ganó (su
+        //    textura la fija _chmpColoca con el predicado de la victoria).
+        const texHalo = this._chmpTex(cc.im.cofre_halo);
+        const halo = new THREE.Mesh(
+          new THREE.PlaneGeometry(C.cofre.w * 1.62, C.cofre.w * 1.62 * 860 / 800),
+          new THREE.MeshBasicMaterial({ map: texHalo || null, transparent: true,
+            depthTest: false, depthWrite: false, fog: false,
+            blending: THREE.AdditiveBlending }));
+        halo.position.set(0, C.cofre.y, 0.005);
+        halo.rotation.y = Math.PI;
+        halo.renderOrder = 87;
+        halo.userData.chmpIdx = i;
+        card.add(halo);
+        cc.halos.push(halo);
+        const texCofre = this._chmpTex(cc.im.cofre);
+        const cofre = new THREE.Mesh(
+          new THREE.PlaneGeometry(C.cofre.w, C.cofre.w * 565 / 530),
+          new THREE.MeshBasicMaterial({ map: texCofre || null, transparent: true,
+            depthTest: false, depthWrite: false, fog: false }));
+        cofre.position.set(0, C.cofre.y, 0.008);
+        cofre.rotation.y = Math.PI;
+        cofre.renderOrder = 88;
+        cofre.userData.chmpIdx = i;
+        cofre.userData.yBase = C.cofre.y;
+        cofre.userData.ganado = null;   // la textura se fija en _chmpColoca
+        card.add(cofre);
+        cc.cofres.push(cofre);
+        group.add(card);
+        cc.cards.push(card);
+      }
+
+      // ── capas 2 · JUGAR / INFO ANCLADOS a la carta enfocada (mockup del
+      //    dueño): Jugar CENTRADO en la parte baja · Info en la esquina
+      //    superior derecha — la posición exacta la da _chmpColoca en cada
+      //    colocación; cada uno con sus DOS estados (btn_* / btn_*_on).
+      //    AVT4d · el play tiene GEMELA INGLESA (btn_play_ingles) y es 2:1;
+      //    el info es 1:1 — geometría por botón (medido del mockup).
+      for (const [clave, cfg] of [['play', C.btnPlay], ['info', C.btnInfo]]) {
+        const par = this._chmpParBoton(this._chmpNombreBoton(clave));
+        const geo = (clave === 'play')
+          ? new THREE.PlaneGeometry(cfg.w, cfg.h)
+          : new THREE.PlaneGeometry(cfg.d, cfg.d);
+        const mesh = new THREE.Mesh(geo, par.mat);
+        mesh.renderOrder = 90;   // SOBRE la carta central (su frente es RO 86)
+        mesh.userData.chmpBtn = clave;
+        group.add(mesh);
+        cc.btns[clave] = { mesh, ...par };
+      }
+
+      // ── navegación: flechas espejadas DENTRO del panel, pegadas a los
+      //    extremos de la terna (mockup fase 210: x ±1.081 · 0.142×0.217) ──
+      for (const [clave, x, espejo] of [['L', -C.flecha.x, false],
+                                        ['R', C.flecha.x, true]]) {
+        const par = this._chmpParBoton('btn_deslizar', espejo);
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(C.flecha.w, C.flecha.h), par.mat);
+        mesh.position.set(x, C.flecha.y, 0.30);
+        mesh.renderOrder = 92;
+        mesh.userData.chmpBtn = clave;
+        group.add(mesh);
+        cc.btns[clave] = { mesh, ...par };
+      }
+      // Volver de SIEMPRE (arte btn_volver del dueño) en la esquina superior
+      // izquierda de la cartela — esconde la cartela y reabre la Principal
+      const parVolver = this._chmpParVolver();
+      const volver = new THREE.Mesh(
+        new THREE.PlaneGeometry(C.volver.w, C.volver.w * 128 / 300), parVolver.mat);
+      volver.position.set(C.volver.x, C.volver.y, 0.05);
+      volver.renderOrder = 93;
+      volver.userData.chmpBtn = 'volver';
+      group.add(volver);
+      cc.btns.volver = { mesh: volver, ...parVolver };
+
+      // haz láser + cursor POR MANDO de la cartela (los del menú duermen)
+      const beamGeo = new THREE.CylinderGeometry(0.0022, 0.0022, 1, 8, 1, true);
+      beamGeo.rotateX(Math.PI / 2);
+      beamGeo.translate(0, 0, -0.5);
+      const dotGeo = new THREE.CircleGeometry(0.011, 24);
+      cc.lines = [];
+      cc.dots = [];
+      for (let h = 0; h < 2; h++) {
+        const beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({
+          color: h === 0 ? 0xe8b45a : 0x7fd4e8, transparent: true,
+          opacity: 0.85, depthTest: false, fog: false }));
+        beam.renderOrder = 9997;
+        beam.visible = false;
+        beam.frustumCulled = false;
+        this.scene.add(beam);
+        cc.lines.push(beam);
+        const dot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({
+          color: h === 0 ? 0xe8b45a : 0x7fd4e8, depthTest: false,
+          transparent: true, opacity: 0.95, fog: false }));
+        dot.renderOrder = 9999;
+        dot.visible = false;
+        this.scene.add(dot);
+        cc.dots.push(dot);
+      }
+
+      // entrada con rebote (patrón champIntro) + fanfarria del módulo
+      group.scale.setScalar(0.12);
+      cc.t = 0;
+      try { this.audio.setArcDuck(true); } catch (eA) { /* */ }
+      this.rules.message = T('msg_arcade_menu');
+      this.audio.playOsc(880, 1320, 0.09, 'triangle', 0.14, 0);
+      window.setTimeout(() => {
+        try { if (!this.disposed) this.audio.playOsc(1100, 1660, 0.12, 'triangle', 0.12, 0); } catch (e) { /* */ }
+      }, 110);
+      this._chmpColoca();
+      this._chmpPintaNombre();
+      // la pila Outfit puede llegar tarde: repinta el título cuando esté
+      try {
+        document.fonts.load('600 96px Outfit').then(() => {
+          if (this.champCartela === cc) this._chmpPintaNombre();
+        }).catch(() => { /* cae a system-ui */ });
+      } catch (eF) { /* */ }
+      return true;
+    } catch (e) {
+      console.warn('[champCartela] show', e);
+      return false;
+    }
+  }
+
+  /** Textura del cartel del artista para un id (cae al dorso genérico). */
+  _chmpCartelTex(id) {
+    const cc = this.champCartela;
+    const C = this.constructor.CHMP;
+    const ficha = C.carteles[id] || null;      // «c_clown.png»
+    const clave = ficha && ficha.replace(/\.png$/, '');   // la caché es «c_clown»
+    const im = clave && cc.im[clave] && cc.im[clave].width ? cc.im[clave]
+      : (cc.im.r_general && cc.im.r_general.width ? cc.im.r_general : null);
+    return this._chmpTex(im) || this._chmpTexProcedural(String(
+      ((this.champs.entries || []).find((x) => x.id === id) || {}).title || id));
+  }
+
+  /** Póster procedural (falta el arte): campo estrellado + título. */
+  _chmpTexProcedural(titulo) {
+    const cv = document.createElement('canvas');
+    cv.width = 690; cv.height = 986;
+    const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, 986);
+    g.addColorStop(0, '#101828'); g.addColorStop(1, '#060a14');
+    c.fillStyle = g; c.fillRect(0, 0, 690, 986);
+    c.fillStyle = '#ffd257';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    let ts = 54;
+    c.font = '600 ' + ts + 'px Outfit, system-ui, sans-serif';
+    const txt = String(titulo).toUpperCase();
+    while (c.measureText(txt).width > 570 && ts > 26) {
+      ts -= 3; c.font = '600 ' + ts + 'px Outfit, system-ui, sans-serif';
+    }
+    c.fillText(txt, 345, 493);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  /** Material del DORSO: r_general del artista + reseña y premios cocidos
+   *  (manifest.description + rewards + trophy.name del campeonato). */
+  _chmpMatDorso(i, ch) {
+    const cc = this.champCartela;
+    const cv = document.createElement('canvas');
+    cv.width = 690; cv.height = 986;
+    const c = cv.getContext('2d');
+    try {
+      if (cc.im.r_general && cc.im.r_general.width) {
+        c.drawImage(cc.im.r_general, 0, 0, 690, 986);
+      } else {
+        c.fillStyle = '#f7eed8'; c.fillRect(0, 0, 690, 986);
+      }
+    } catch (eD0) { c.fillStyle = '#f7eed8'; c.fillRect(0, 0, 690, 986); }
+    try {
+      const ent = (this.champs.entries || []).find((x) => x.id === ch.id) || {};
+      const man = ent.manifest || {};
+      const es = (typeof __ppLang !== 'undefined' && __ppLang === 'en');
+      const titulo = String((man.title && (es ? (man.title.en || man.title.es)
+        : (man.title.es || man.title.en))) || ch.label || ch.id);
+      const resena = String((man.description && (es ? (man.description.en || man.description.es)
+        : (man.description.es || man.description.en))) || '');
+      const premios = [];
+      try {
+        if (man.trophy && man.trophy.name) {
+          premios.push((es ? 'Trophy' : 'Trofeo') + ': ' +
+            String((es ? (man.trophy.name.en || man.trophy.name.es)
+              : (man.trophy.name.es || man.trophy.name.en))));
+        }
+      } catch (eT) { /* */ }
+      try {
+        const rw = man.rewards || {};
+        if (rw.champion) premios.push(rw.champion);
+        if (rw.level) premios.push(rw.level);
+      } catch (eR) { /* */ }
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      // título del dorso (bajo el emblema de la copa, zona y≈600) — tinta oscura
+      let ts = 40;
+      c.fillStyle = '#402a10';
+      c.font = '600 ' + ts + 'px Outfit, system-ui, sans-serif';
+      const tU = titulo.toUpperCase();
+      while (ts > 24 && c.measureText(tU).width > 560) {
+        ts -= 3; c.font = '600 ' + ts + 'px Outfit, system-ui, sans-serif';
+      }
+      c.fillText(tU, 345, 636);
+      // reseña breve (envuelta, jamás cortada)
+      c.fillStyle = '#4a3618';
+      c.font = '500 23px Outfit, system-ui, sans-serif';
+      let y = 682;
+      if (resena) {
+        for (const linea of this._chmpEnvuelve(c, resena, 560)) {
+          if (y > 790) break;
+          c.fillText(linea, 345, y);
+          y += 30;
+        }
+      }
+      // lista de premios (acento ámbar oscuro, legible sobre el papel)
+      c.fillStyle = '#8a5c14';
+      c.font = '600 21px Outfit, system-ui, sans-serif';
+      y += 12;
+      c.fillText(es ? '— PREMIOS —' : '— RECOMPENSAS —', 345, Math.min(y, 830));
+      y = Math.min(y, 830) + 30;
+      c.fillStyle = '#4a3618';
+      c.font = '500 20px Outfit, system-ui, sans-serif';
+      for (const p of premios.slice(0, 3)) {
+        for (const linea of this._chmpEnvuelve(c, '· ' + p, 560)) {
+          if (y > 948) break;
+          c.fillText(linea, 345, y);
+          y += 26;
+        }
+      }
+    } catch (eD) { /* el dorso procedural nunca rompe la cartela */ }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshBasicMaterial({ map: tex, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+  }
+
+  /** Envoltura por measureText (la casa nunca corta palabras a ciegas). */
+  _chmpEnvuelve(c, texto, ancho) {
+    const palabras = String(texto).split(/\s+/);
+    const lineas = [];
+    let actual = '';
+    for (const p of palabras) {
+      const prueba = actual ? actual + ' ' + p : p;
+      if (c.measureText(prueba).width > ancho && actual) {
+        lineas.push(actual);
+        actual = p;
+      } else actual = prueba;
+    }
+    if (actual) lineas.push(actual);
+    return lineas;
+  }
+
+  /** AVT4d · fase 218 · nombre del arte de un botón: el PLAY tiene gemela
+   *  inglesa (botones_campeonato.zip: btn_play_ingles[_on]) y el resto es
+   *  idioma-neutral — misma elección al crear y al re-pintar el arte. */
+  _chmpNombreBoton(clave) {
+    const es = (typeof __ppLang !== 'undefined' && __ppLang === 'en');
+    return clave === 'play' ? (es ? 'btn_play_ingles' : 'btn_play')
+      : clave === 'info' ? 'btn_info' : 'btn_deslizar';
+  }
+
+  /** Par de texturas base/_on de un botón (cae a la base sin gemela). */
+  _chmpParBoton(nombre, espejo) {
+    const cc = this.champCartela;
+    const imBase = cc.im[nombre];
+    const texBase = this._chmpTex(imBase && imBase.width ? imBase : null)
+      || this._chmpTexProcedural(nombre);
+    if (espejo) {
+      texBase.wrapS = THREE.RepeatWrapping;
+      texBase.repeat.set(-1, 1);
+      texBase.offset.set(1, 0);
+    }
+    const imOn = cc.im[nombre + '_on'];
+    let texOn = null;
+    if (imOn && imOn.width) {
+      texOn = this._chmpTex(imOn);
+      if (espejo && texOn) {
+        texOn.wrapS = THREE.RepeatWrapping;
+        texOn.repeat.set(-1, 1);
+        texOn.offset.set(1, 0);
+      }
+    }
+    const mat = new THREE.MeshBasicMaterial({ map: texBase, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+    return { mat, texBase, texOn };
+  }
+
+  /** El VOLVER de SIEMPRE: arte btn_volver.png/_on del dueño (300×128) con
+   *  el rótulo «Volver» cocido en la ventana libre medida (r165/r183) sobre
+   *  un canvas — texturas vivas: si el arte llega tarde, se re-hornea. */
+  _chmpParVolver() {
+    const A2 = this._icoArt || {};
+    const cvN = document.createElement('canvas');
+    cvN.width = 600; cvN.height = 256;
+    const cvO = document.createElement('canvas');
+    cvO.width = 600; cvO.height = 256;
+    const texN = new THREE.CanvasTexture(cvN);
+    texN.colorSpace = THREE.SRGBColorSpace;
+    texN.anisotropy = 4;
+    const texO = new THREE.CanvasTexture(cvO);
+    texO.colorSpace = THREE.SRGBColorSpace;
+    texO.anisotropy = 4;
+    const hornea = () => {
+      try {
+        if (!this.champCartela) return;   // la cartela ya se desmontó
+        this._chmpHorneaVolver(cvN, A2.volver, false);
+        this._chmpHorneaVolver(cvO, A2.volverOn, true);
+        texN.needsUpdate = true;
+        texO.needsUpdate = true;
+      } catch (eV) { /* el volver jamás rompe la cartela */ }
+    };
+    if (A2.volver && A2.volver.complete && A2.volver.naturalWidth) hornea();
+    else if (A2.volver) {
+      A2.volver.addEventListener('load', hornea, { once: true });
+      if (A2.volverOn) A2.volverOn.addEventListener('load', hornea, { once: true });
+    }
+    const mat = new THREE.MeshBasicMaterial({ map: texN, transparent: true,
+      depthTest: false, depthWrite: false, fog: false });
+    return { mat, texBase: texN, texOn: texO };
+  }
+
+  /** Horneado del Volver sobre canvas (MISMAS fracciones que
+   *  _btnVolverDibuja: ventana libre 0.50→0.89 del ancho, centro y 0.45,
+   *  rótulo blanco 800 autoajustado con sombra navy). */
+  _chmpHorneaVolver(cv, im, on) {
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    if (im && im.complete && im.naturalWidth) {
+      c.drawImage(im, 0, 0, cv.width, cv.height);
+    } else {
+      c.fillStyle = on ? '#1a4b8f' : '#0e2a52';
+      if (c.roundRect) {
+        c.beginPath(); c.roundRect(8, 8, cv.width - 16, cv.height - 16, 46);
+        c.fill();
+      } else c.fillRect(0, 0, cv.width, cv.height);
+    }
+    const zI = 0.50, zF = 0.89;
+    const maxW = cv.width * (zF - zI) - cv.height * 0.12;
+    const txt = this._uiCase(T('btn_back'));
+    let fV = Math.round(cv.height * 0.30);
+    c.font = '800 ' + fV + 'px Outfit, system-ui, sans-serif';
+    while (fV > 10 && c.measureText(txt).width > maxW) {
+      fV -= 1;
+      c.font = '800 ' + fV + 'px Outfit, system-ui, sans-serif';
+    }
+    c.fillStyle = '#ffffff';
+    c.shadowColor = 'rgba(6,20,44,0.55)';
+    c.shadowBlur = 12;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(txt, cv.width * (zI + zF) / 2, cv.height * 0.45 + 2);
+    c.shadowBlur = 0;
+  }
+
+  /** Título sobre nombre.png: CENTRADO, MAYÚSCULAS, Outfit SemiBold. */
+  _chmpPintaNombre() {
+    const cc = this.champCartela;
+    if (!cc || !cc.nombreCv) return;
+    const c = cc.nombreCv.getContext('2d');
+    const W = cc.nombreCv.width, H = cc.nombreCv.height;
+    c.clearRect(0, 0, W, H);
+    try {
+      if (cc.im.nombre && cc.im.nombre.width) {
+        c.drawImage(cc.im.nombre, 0, 0, W, H);
+      } else {
+        c.fillStyle = 'rgba(10,18,36,0.9)';
+        if (c.roundRect) { c.beginPath(); c.roundRect(0, 0, W, H, 30); c.fill(); }
+        else c.fillRect(0, 0, W, H);
+      }
+    } catch (eN0) { /* sin arte: placa procedural */ }
+    const ch = cc.lista[Math.max(0, Math.min(cc.lista.length - 1, cc.N))];
+    const txt = String((ch && ch.label) || '').replace(/^▶\s*/, '').toUpperCase();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    let fs = 92;
+    c.font = '600 ' + fs + 'px Outfit, system-ui, sans-serif';
+    while (fs > 44 && c.measureText(txt).width > W - 210) {
+      fs -= 4;
+      c.font = '600 ' + fs + 'px Outfit, system-ui, sans-serif';
+    }
+    c.fillStyle = '#eaf2ff';
+    c.shadowColor = 'rgba(0,0,0,0.55)';
+    c.shadowBlur = 10;
+    c.fillText(txt, W / 2, H / 2 + 4);
+    c.shadowBlur = 0;
+    cc.nombreTex.needsUpdate = true;
+    cc.pintadoN = cc.N;
+  }
+
+  /** Repintado al llegar el arte del dueño (texturas vivas, sin rebuild). */
+  _chmpRepintaArte() {
+    const cc = this.champCartela;
+    if (!cc) return;
+    try {
+      const lista = cc.lista;
+      for (let i = 0; i < cc.cards.length; i++) {
+        const frente = cc.posters[i];
+        const nuevo = this._chmpCartelTex(lista[i].id);
+        if (nuevo && frente.material.map !== nuevo) {
+          const viejo = frente.material.map;
+          frente.material.map = nuevo;
+          if (viejo) { try { viejo.dispose(); } catch (e1) { /* */ } }
+        }
+        const cand = cc.candados[i];
+        const texC = this._chmpTex(cc.im.candado);
+        if (texC) { if (cand.material.map) { try { cand.material.map.dispose(); } catch (e2) { /* */ } } cand.material.map = texC; cand.material.needsUpdate = true; }   // needsUpdate: el material pudo compilarse SIN mapa (null→mapa exige recompilar)
+        const vic = cc.victorias[i];
+        const texV = this._chmpTex(cc.im.icono_victoria);
+        if (texV) { if (vic.material.map) { try { vic.material.map.dispose(); } catch (e3) { /* */ } } vic.material.map = texV; vic.material.needsUpdate = true; }
+      }
+      // botones: re-arma sus pares base/_on (el Volver hornea su propio
+      // arte desde _icoArt — no vive en la carga Campeonatos)
+      for (const clave of Object.keys(cc.btns)) {
+        if (clave === 'volver') continue;
+        const b = cc.btns[clave];
+        const espejo = clave === 'R';
+        const nomFicha = this._chmpNombreBoton(clave);
+        const imBase = cc.im[nomFicha];
+        const texBase = this._chmpTex(imBase && imBase.width ? imBase : null);
+        if (texBase) {
+          if (espejo) { texBase.wrapS = THREE.RepeatWrapping; texBase.repeat.set(-1, 1); texBase.offset.set(1, 0); }
+          b.texBase = texBase;
+          if (!b.hot || !b.texOn) b.mat.map = texBase;
+        }
+        const imOn = cc.im[nomFicha + '_on'];
+        if (imOn && imOn.width) {
+          const texOn = this._chmpTex(imOn);
+          if (texOn && espejo) { texOn.wrapS = THREE.RepeatWrapping; texOn.repeat.set(-1, 1); texOn.offset.set(1, 0); }
+          b.texOn = texOn;
+        }
+      }
+      const texCinta = this._chmpTex(cc.im.cinta);
+      if (texCinta) {
+        if (cc.cinta.material.map) {
+          try { cc.cinta.material.map.dispose(); } catch (e4) { /* */ }
+        }
+        cc.cinta.material.map = texCinta;
+        cc.cinta.material.needsUpdate = true;   // null→mapa exige recompilar
+        cc.cinta.visible = true;
+      }
+      // dorsos re-cocidos (el texto ya estaba; el arte nuevo de fondo no)
+      for (let i = 0; i < cc.cards.length; i++) {
+        const dorso = cc.cards[i].children[1];
+        const mat = this._chmpMatDorso(i, lista[i]);
+        const viejaM = dorso.material;
+        dorso.material = mat;
+        try { if (viejaM.map) viejaM.map.dispose(); viejaM.dispose(); } catch (e5) { /* */ }
+      }
+      // AVT4d · fase 218 · el COFRE y su HALO nacen sin mapa (la carga del
+      // arte es async) — al llegar cada PNG, textura en su material
+      for (let i = 0; i < cc.cofres.length; i++) {
+        const cof = cc.cofres[i];
+        const texCof = this._chmpTex(cc.im[cof.userData.ganado ? 'cofre_open' : 'cofre']);
+        if (texCof) {
+          if (cof.material.map) { try { cof.material.map.dispose(); } catch (e7) { /* */ } }
+          cof.material.map = texCof;
+          cof.material.needsUpdate = true;   // null→mapa exige recompilar
+        }
+        const hl = cc.halos[i];
+        const texH = this._chmpTex(cc.im.cofre_halo);
+        if (hl && texH) {
+          if (hl.material.map) { try { hl.material.map.dispose(); } catch (e8) { /* */ } }
+          hl.material.map = texH;
+          hl.material.needsUpdate = true;
+        }
+      }
+      this._chmpPintaNombre();
+    } catch (eRA) { /* el repintado jamás rompe la cartela */ }
+  }
+
+  /** Navegación discreta (botones): snap animado ±1. */
+  _chmpNavega(delta, hand) {
+    const cc = this.champCartela;
+    if (!cc || cc.flipAnim) return;
+    const n = cc.lista.length;
+    const destino = Math.max(0, Math.min(n - 1, cc.N + delta));
+    if (destino === cc.N) return;
+    cc.anim = { f0: cc.F, f1: destino, t: 0, dur: this.constructor.CHMP.durSnap };
+    try { this.audio.playOsc(720, 900, 0.05, 'sine', 0.1, 0); } catch (eS) { /* */ }
+    try { if (hand != null) this.haptic(hand, 0.4, 50); } catch (eH) { /* */ }
+  }
+
+  /** Giro de la carta central: 180° en 0,6 s (y otros 180° al volver,
+   *  SIEMPRE en la misma dirección — π→2π, sin salto al re-basar a 0).
+   *  Corrección del dueño: al COMPLETARSE el giro la carta se acerca a
+   *  ~1 m del visor para leer el dorso; una pulsación sobre ella la
+   *  devuelve — retrocede a su hueco del arco Y gira al frontal a la vez. */
+  _chmpFlip() {
+    const cc = this.champCartela;
+    if (!cc || cc.flipAnim) return;
+    const ch = cc.lista[cc.N];
+    if (!ch || ch.locked) return;   // bloqueado: sin Jugar/Info (sin giro)
+    const C = this.constructor.CHMP;
+    const girada = cc.flipIdx === cc.N && cc.flipAng > 0.01;
+    cc.flipIdx = cc.N;              // el giro acompaña a la carta central
+    cc.flipAnim = { t: 0, dur: C.durFlip,
+      desde: cc.flipAng, hasta: cc.flipAng + Math.PI };
+    if (girada) {
+      // segunda pulsación: retirada al hueco + giro al frontal SIMULTÁNEOS
+      cc.acerc = { t: 0, dur: C.durAcercar, desde: cc.acercK, hasta: 0 };
+    } else {
+      // giro de ida: la aproximación arranca al completarse (en el update)
+      cc.acercPendiente = true;
+      cc.acercIdx = cc.N;
+      cc.acercK = 0;
+      cc.acerc = null;
+    }
+    this._chmpColoca();   // los botones desaparecen AL INSTANTE (espec §5.2)
+    try { this.audio.playOsc(520, 780, 0.08, 'triangle', 0.12, 0); } catch (eS) { /* */ }
+  }
+
+  /** GATILLO sobre la cartela (onSelectStart, rama del menú abierto). */
+  _chmpPulsa(i) {
+    const cc = this.champCartela;
+    if (!cc) return;
+    // 1 · botones interactivos (los ocultos no están en la lista)
+    const visibles = [];
+    if (cc.btns.volver.mesh.visible) visibles.push(cc.btns.volver.mesh);
+    for (const clave of ['L', 'R', 'play', 'info']) {
+      const b = cc.btns[clave];
+      if (b && b.mesh.visible) visibles.push(b.mesh);
+    }
+    const hitB = this._chmpRay(i, visibles);
+    if (hitB) {
+      const clave = hitB.object.userData.chmpBtn;
+      if (clave === 'volver') { this.hideChampCartela(true); return; }
+      if (clave === 'L') { this._chmpNavega(-1, i); return; }
+      if (clave === 'R') { this._chmpNavega(1, i); return; }
+      if (clave === 'play') {
+        const ch = cc.lista[cc.N];
+        if (ch && !ch.locked) {
+          try { this.haptic(i, 0.5, 55); } catch (eH) { /* */ }
+          this.hideChampCartela(false);
+          if (this.champs) this.champs.launch(ch.id);
+          return;
+        }
+      }
+      if (clave === 'info') { this._chmpFlip(); return; }
+      return;
+    }
+    // 2 · carta girada/volando: pulsar SOBRE ELLA la devuelve — retrocede
+    // a su hueco y gira al frontal; las otras cartas no intermedian
+    if (cc.flipAnim || cc.flipAng > 0.01) {
+      const hitC = this._chmpRay(i, cc.cards);
+      if (hitC && hitC.object.userData.chmpIdx === cc.flipIdx) {
+        this._chmpFlip();   // 180° adicionales, misma dirección + retirada
+      }
+      return;
+    }
+    // 3 · AGARRE del carrusel (Método B): cualquier cartel del arco
+    const hitC = this._chmpRay(i, cc.cards);
+    if (hitC) {
+      try {
+        if (!this._chmpV) this._chmpV = new THREE.Vector3();
+        this.rays[i].getWorldPosition(this._chmpV);
+        cc.group.worldToLocal(this._chmpV);
+        cc.anim = null;                    // el agarre cancela el snap
+        cc.drag = { hand: i, x0: this._chmpV.x,
+          f0: cc.F, per: this.constructor.CHMP.arrastre };
+        try { this.haptic(i, 0.35, 40); } catch (eH2) { /* */ }
+      } catch (eD) { cc.drag = null; }
+    }
+  }
+
+  /** SOLTAR el gatillo: fin del arrastre + snap magnético al más cercano. */
+  _chmpSuelta(i) {
+    const cc = this.champCartela;
+    if (!cc || !cc.drag || cc.drag.hand !== i) return;
+    const destino = Math.max(0, Math.min(cc.lista.length - 1, Math.round(cc.F)));
+    cc.drag = null;
+    if (Math.abs(destino - cc.F) > 0.001) {
+      cc.anim = { f0: cc.F, f1: destino, t: 0, dur: this.constructor.CHMP.durSnap };
+      try { this.audio.playOsc(660, 880, 0.06, 'sine', 0.09, 0); } catch (eS) { /* */ }
+    } else { cc.F = destino; cc.N = destino; }
+    this._chmpColoca();
+  }
+
+  /** COLOCACIÓN del carrusel: arco COMPRIMIDO (tanh), escala
+   *  1.0/0.8/0.6/0.5, OPACIDAD 1/0.6/0.3/0, rotación de envoltura, orden
+   *  de capas, desaturación por posición y visibilidad de overlays/botones.
+   *  Determinista: la llama el snap, el drag y el flip cada cambio — sin
+   *  repintar texturas. */
+  _chmpColoca() {
+    const cc = this.champCartela;
+    if (!cc) return;
+    const C = this.constructor.CHMP;
+    const n = cc.lista.length;
+    for (let i = 0; i < cc.cards.length; i++) {
+      const d = Math.max(-3, Math.min(3, i - cc.F));
+      // COMPRESIÓN TANGENCIAL del arco (CHP5): th = ThMax·tanh(d·paso/ThMax)
+      // — el nivel 1 cae a x ±0.561 (la separación de la captura del dueño)
+      // y los niveles profundos SATURAN en x ±0.907 SIN salir jamás del
+      // panel (a opacidad 0 desde el nivel 4); en drag continuo es suave
+      const th = C.ThMax * Math.tanh(d * C.paso / C.ThMax);
+      const R = C.R;
+      const card = cc.cards[i];
+      card.position.set(R * Math.sin(th), -0.02, R * Math.cos(th) - R);
+      card.rotation.y = th + (i === cc.flipIdx ? cc.flipAng : 0);
+      const s = Math.max(C.escalaMin, 1 - 0.2 * Math.abs(d));
+      card.scale.setScalar(s);
+      // CARTA GIRADA VOLANDO (corrección del dueño): interpolación del
+      // hueco del arco al punto de lectura (~1 m del visor), el dorso de
+      // cara al jugador durante TODA la vuelta
+      const volando = i === cc.acercIdx && cc.acercK > 0.0001;
+      if (volando) {
+        const k = cc.acercK;
+        const ax = R * Math.sin(th), ay = -0.02, az = R * Math.cos(th) - R;
+        card.position.set(ax + (C.acercar.x - ax) * k,
+          ay + (C.acercar.y - ay) * k, az + (C.acercar.z - az) * k);
+        card.rotation.y = th * (1 - k) + (i === cc.flipIdx ? cc.flipAng : 0);
+      }
+      // orden de capas: el central por encima · la carta volando SOBRE todo
+      const ro = volando ? 96
+        : 80 + Math.max(0, 6 - Math.round(Math.abs(d) * 2));
+      card.children[0].renderOrder = ro;   // frente
+      card.children[1].renderOrder = ro;   // dorso
+      card.children[2].renderOrder = ro + 2;   // candado
+      card.children[3].renderOrder = ro + 2;   // victoria
+      if (card.children[4]) card.children[4].renderOrder = ro + 1;   // halo
+      if (card.children[5]) card.children[5].renderOrder = ro + 2;   // cofre
+      // REGLA DE COLOR: sólo el índice N (|d| < 0.25) conserva color pleno;
+      // el resto desatura y baja luz — esté bloqueado, abierto o ganado
+      const gris = Math.max(0, Math.min(1, (Math.abs(d) - 0.25) / 0.5));
+      card.children[0].material.userData.gris(gris, 1 - 0.22 * gris);
+      // REGLA DE OPACIDAD (spec literal del dueño, fase 212): nivel 1 al
+      // 60 %, nivel 2 al 30 % y nivel 3 al 0 % — por más campeonatos que
+      // haya sólo se muestran TRES niveles de profundidad; lineal entre
+      // puntos para el arrastre continuo. La desaturación de arriba se
+      // mantiene («a parte de ir desaturándose van modificando su opacidad»)
+      const ad = Math.abs(d);
+      const op = ad <= 1 ? 1 - 0.4 * ad
+        : ad <= 2 ? 0.6 - 0.3 * (ad - 1)
+        : Math.max(0, 0.3 - 0.3 * (ad - 2));
+      card.visible = op > 0.015;
+      for (const hijo of card.children) {
+        if (hijo.material) hijo.material.opacity = op;
+      }
+      // estados del cartel (las caras las elige el culling: FrontSide)
+      const ch = cc.lista[i];
+      cc.candados[i].visible = !!(ch && ch.locked);
+      const ganado = !!(ch && !ch.locked && (this.champs.championFlag(ch.id) ||
+        (this.champs.leyendaFlag && this.champs.leyendaFlag(ch.id))));
+      cc.victorias[i].visible = ganado;
+      // AVT4d · el COFRE del reverso: ABIERTO para siempre en los
+      // campeonatos ya ganados («indicando que ya se recogió su
+      // recompensa») — el cambio de textura sólo cuando el estado muta
+      // (esta colocación corre por frame durante el arrastre)
+      const cof = cc.cofres[i];
+      if (cof && cof.userData.ganado !== ganado) {
+        cof.userData.ganado = ganado;
+        const texCof = this._chmpTex(ganado ? cc.im.cofre_open : cc.im.cofre);
+        if (texCof) {
+          if (cof.material.map) { try { cof.material.map.dispose(); } catch (e6) { /* */ } }
+          cof.material.map = texCof;
+          cof.material.needsUpdate = true;   // null→mapa exige recompilar
+        }
+      }
+      // hover honesto: el bloqueado no reacciona al puntero
+      card.children[0].userData.sinHover = !!(ch && ch.locked);
+    }
+    // botones de navegación: ocultos en los extremos (espec §4)
+    const btns = cc.btns;
+    const hayFlip = cc.flipIdx >= 0;
+    btns.L.mesh.visible = !hayFlip && cc.N > 0;
+    btns.R.mesh.visible = !hayFlip && cc.N < n - 1;
+    const centro = cc.lista[cc.N];
+    // Jugar/Info: carta enfocada abierta y cartela QUIETA (sin snap/arrastre/
+    // flip/vuelo) — durante el movimiento se retiran y vuelven al asentar
+    const accionable = !!(centro && !centro.locked) && !hayFlip &&
+      !cc.anim && !cc.drag && cc.acercK < 0.0001;
+    btns.play.mesh.visible = accionable;
+    btns.info.mesh.visible = accionable;
+    btns.volver.mesh.visible = true;
+    // JUGAR/INFO ANCLADOS a la carta enfocada (mockup): Jugar centrado en
+    // la parte baja · Info en la esquina superior derecha — siguen la
+    // posición y el giro del cartel N en cada colocación
+    if (accionable) {
+      const cN = cc.cards[Math.max(0, Math.min(n - 1, cc.N))];
+      const sN = cN.scale.x;
+      const bp = C.btnPlay, bi = C.btnInfo;
+      btns.play.mesh.position.set(cN.position.x + bp.x * sN,
+        cN.position.y + bp.y * sN, cN.position.z + 0.014);
+      btns.play.mesh.rotation.y = cN.rotation.y;
+      btns.info.mesh.position.set(cN.position.x + bi.x * sN,
+        cN.position.y + bi.y * sN, cN.position.z + 0.014);
+      btns.info.mesh.rotation.y = cN.rotation.y;
+    }
+    if (cc.N !== cc.pintadoN) this._chmpPintaNombre();
+  }
+
+  /** POR FRAME: animaciones (pop, snap, flip), arrastre, hover y haz. */
+  _updateChampCartela(dt) {
+    const cc = this.champCartela;
+    if (!cc) return;
+    try {
+      // pop elástico de entrada (patrón champIntro)
+      cc.t = (cc.t || 0) + dt;
+      if (cc.t < 0.4) {
+        const k = 1 - Math.pow(1 - cc.t / 0.4, 3);
+        cc.group.scale.setScalar(0.12 + 0.88 * k);
+      } else cc.group.scale.setScalar(1);
+      // AVT4d · fase 218 · T3: el cofre FLOTA (vaivén suave) y su halo
+      // azul PULSA en intensidad y transparencia — el trazo perimetral del
+      // recorte del cofre vivo; sólo en cartas visibles (opacidad de la
+      // profundidad manda: el halo la multiplica, nunca la supera)
+      for (let i = 0; i < cc.cofres.length; i++) {
+        const cf = cc.cofres[i], hl = cc.halos[i];
+        if (!cf || !cf.parent || !cf.parent.visible) continue;
+        cf.position.y = cf.userData.yBase +
+          Math.sin(cc.t * 1.7 + i * 1.1) * 0.012;
+        if (hl && hl.material.map) {
+          const pulso = 0.55 + 0.38 * Math.sin(cc.t * 2.3 + i * 1.7);
+          hl.material.opacity = cf.material.opacity * pulso;
+          hl.scale.setScalar(1 + 0.045 * Math.sin(cc.t * 2.3 + i * 1.7));
+        }
+      }
+      // snap EaseInOutCubic (espec §Animación de Transición)
+      if (cc.anim && !cc.drag) {
+        cc.anim.t += dt;
+        const k = this._chmpEase(cc.anim.t / cc.anim.dur);
+        cc.F = cc.anim.f0 + (cc.anim.f1 - cc.anim.f0) * k;
+        if (cc.anim.t >= cc.anim.dur) {
+          cc.F = cc.anim.f1;
+          cc.N = cc.anim.f1;   // el foco queda sellado al asentar (título/botones)
+          cc.anim = null;
+        }
+        this._chmpColoca();
+      }
+      // giro de la carta (misma dirección al deshacer: π→2π)
+      if (cc.flipAnim) {
+        cc.flipAnim.t += dt;
+        const k = this._chmpEase(cc.flipAnim.t / cc.flipAnim.dur);
+        cc.flipAng = cc.flipAnim.desde +
+          (cc.flipAnim.hasta - cc.flipAnim.desde) * k;
+        if (cc.flipAnim.t >= cc.flipAnim.dur) {
+          cc.flipAng = cc.flipAnim.hasta % (Math.PI * 2);
+          if (cc.flipAng < 0.01) cc.flipIdx = -1;   // volvió al frente
+          else cc.flipIdx = cc.N;
+          cc.flipAnim = null;
+          // giro de ida completado: AHORA la carta se acerca a ~1 m
+          if (cc.acercPendiente && cc.flipIdx === cc.N) {
+            cc.acercPendiente = false;
+            cc.acerc = { t: 0, dur: this.constructor.CHMP.durAcercar,
+              desde: 0, hasta: 1 };
+          }
+        }
+        this._chmpColoca();
+      }
+      // aproximación/retirada de la carta girada (EaseInOutCubic, 0,45 s)
+      if (cc.acerc) {
+        cc.acerc.t += dt;
+        const kA = this._chmpEase(Math.min(1, cc.acerc.t / cc.acerc.dur));
+        cc.acercK = cc.acerc.desde + (cc.acerc.hasta - cc.acerc.desde) * kA;
+        if (cc.acerc.t >= cc.acerc.dur) {
+          cc.acercK = cc.acerc.hasta;
+          cc.acerc = null;
+        }
+        this._chmpColoca();
+      }
+      // AGARRE activo: el carrusel se pega al eje X del mando
+      if (cc.drag) {
+        if (!this.connected || !this.connected[cc.drag.hand] ||
+            !this.rays || !this.rays[cc.drag.hand]) {
+          this._chmpSuelta(cc.drag.hand);
+        } else {
+          if (!this._chmpV) this._chmpV = new THREE.Vector3();
+          this.rays[cc.drag.hand].getWorldPosition(this._chmpV);
+          cc.group.worldToLocal(this._chmpV);
+          cc.F = Math.max(0, Math.min(cc.lista.length - 1,
+            cc.drag.f0 + (cc.drag.x0 - this._chmpV.x) / cc.drag.per));
+          this._chmpColoca();
+        }
+      }
+      // hover de botones + haz y cursor por mando
+      const visibles = [];
+      for (const clave of ['volver', 'L', 'R', 'play', 'info']) {
+        const b = cc.btns[clave];
+        if (b.mesh.visible) visibles.push(b.mesh);
+      }
+      const objetivos = visibles.concat(cc.cards);
+      if (!cc._v1) {
+        cc._v1 = new THREE.Vector3();   // temporales una sola vez
+        cc._v2 = new THREE.Vector3();
+        cc._q1 = new THREE.Quaternion();
+      }
+      for (let h = 0; h < 2; h++) {
+        const beam = cc.lines[h], dot = cc.dots[h];
+        let hot = null, hit = null;
+        if (this.connected[h]) {
+          hit = this._chmpRay(h, objetivos);
+          if (hit) {
+            if (hit.object.userData.chmpBtn) hot = cc.btns[hit.object.userData.chmpBtn];
+            else if (!(hit.object.userData.sinHover)) {
+              const idx = hit.object.userData.chmpIdx;
+              const ch = cc.lista[idx];
+              const volando = idx === cc.acercIdx && cc.acercK > 0.5;
+              if (ch && !ch.locked && (volando ||
+                  (Math.abs(idx - cc.F) < 0.5 && cc.flipIdx < 0))) {
+                hot = { cartel: true, idx };
+              }
+            }
+          }
+        }
+        cc.hovers[h] = hot;
+        for (const clave of ['volver', 'L', 'R', 'play', 'info']) {
+          const b = cc.btns[clave];
+          const sobre = hot === b;
+          if (sobre !== !!b.hot) {
+            b.hot = sobre;
+            b.mat.map = (sobre && b.texOn) ? b.texOn : b.texBase;
+          }
+        }
+        // haz + cursor (patrón updateMenu; corre DESPUÉS de updateMenu)
+        const ray = this.rays && this.rays[h];
+        if (ray && this.connected[h]) {
+          ray.getWorldPosition(cc._v1);
+          ray.getWorldQuaternion(cc._q1);
+          beam.visible = true;
+          beam.position.copy(cc._v1);
+          beam.quaternion.copy(cc._q1);
+          beam.scale.z = hit ? hit.distance : 3;
+          const grueso = hot ? 1.7 : 1;
+          beam.scale.x = grueso;
+          beam.scale.y = grueso;
+          if (hit) {
+            dot.visible = true;
+            cc._v2.copy(hit.point);
+            cc.group.worldToLocal(cc._v2);
+            dot.position.copy(cc._v2);
+            dot.quaternion.identity();
+          } else dot.visible = false;
+        } else {
+          beam.visible = false;
+          dot.visible = false;
+        }
+      }
+      // los láser del menú duermen mientras la cartela manda
+      for (const l of this.menuLines || []) l.visible = false;
+    } catch (eU) { /* la cartela jamás tumba el frame */ }
+  }
+
+  /** EaseInOutCubic de la casa (misma forma que la fanfarria). */
+  _chmpEase(t) {
+    t = Math.max(0, Math.min(1, t));
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  /** CIERRE — retira y desmonta TODO (patrón hideChampIntro).
+   *  reabrir=true → la Cartela Principal vuelve a escena (botón Volver);
+   *  reabrir=false → el camino sigue (JUGAR lanza el campeonato). */
+  hideChampCartela(reabrir) {
+    const cc = this.champCartela;
+    if (!cc) return;
+    this.champCartela = null;
+    try {
+      for (const l of cc.lines || []) {
+        this.scene.remove(l);
+        try { l.material.dispose(); } catch (e0) { /* */ }
+      }
+      for (const d of cc.dots || []) {
+        this.scene.remove(d);
+        try { d.material.dispose(); } catch (e1) { /* */ }
+      }
+      try {
+        if (cc.lines && cc.lines.length) {
+          cc.lines[0].geometry.dispose();     // geometrías compartidas
+          cc.dots[0].geometry.dispose();
+        }
+      } catch (eG) { /* */ }
+      const desmonta = (m) => {
+        try { if (m.geometry) m.geometry.dispose(); } catch (e2) { /* */ }
+        try {
+          if (m.material) {
+            if (m.material.map) m.material.map.dispose();
+            m.material.dispose();
+          }
+        } catch (e3) { /* */ }
+      };
+      for (const card of cc.cards) {
+        for (const hijo of card.children) desmonta(hijo);
+      }
+      for (const clave of Object.keys(cc.btns)) {
+        const b = cc.btns[clave];
+        desmonta(b.mesh);
+        try { if (b.texBase) b.texBase.dispose(); } catch (e4) { /* */ }
+        try { if (b.texOn) b.texOn.dispose(); } catch (e5) { /* */ }
+      }
+      desmonta(cc.cinta);
+      desmonta(cc.nombre);
+      desmonta(cc.panel);
+      try { cc.nombreTex.dispose(); } catch (e6) { /* */ }
+      try { if (cc.group.parent) cc.group.parent.remove(cc.group); cc.group.clear(); } catch (e7) { /* */ }
+    } catch (e) { /* el cierre NUNCA rompe */ }
+    // el arte se queda en memoria para la próxima apertura (barato: PNG)
+    if (reabrir) {
+      try {
+        this.menuGroup.visible = true;
+        this.menuFxInicia('in');
+        this.anchorMenu(true);
+        this.drawMenu();
+        this.audio.playOsc(990, 660, 0.06, 'sine', 0.1, 0);
+      } catch (eR) { /* */ }
+    }
+  }
+
   /** Animación de la intro: pop elástico + botón apuntado + pulso. */
   _updateChampIntro(dt) {
     const S = this.champIntro;
@@ -21722,6 +27955,18 @@ export class PingPongGame {
     // registra UNA vez por firma y el frame continúa: el casco no se
     // queda en negro por una excepción puntual de un efecto/UI.
     try {
+      // r118 · REC1 · VENTANA CIEGA: el contexto GL está perdido — el render
+      // sería un no-op y la lógica (física, árbitro, academia, red) correría
+      // a ciegas desincronizando el mundo. PAUSA LIMPIA: nada se simula y el
+      // reloj del frame avanza (al restaurar, el dt nace pequeño: sin
+      // teletransportes ni botes fantasma tras el apagón).
+      if (this._glCiega) {
+        this.lastTime = time * 0.001;
+        return;
+      }
+      // r124 · VELO DE CARGA: un tick por frame (estabilidad, icono que
+      // gira y revelo sólo cuando el mundo renderiza estable)
+      try { CARGA.tick(time); } catch (eCargaTick) { /* jamás rompe el bucle */ }
     const now = time * 0.001;
     // v3.1.2-CCD1 · dtFrame limitado a 1/30 s (spec A): con un bajón de FPS
     // la física prefiere ir lenta antes que barrer un intervalo enorme con
@@ -21959,7 +28204,19 @@ export class PingPongGame {
     //      el haz y el hover del búho y de la placa de la música viven
     //      SIEMPRE en las estancias — los botones del hall son pulsables
     //      desde el primer segundo, sin abrir nada.
-    if (presenting && (this.menuOpen || this.inHall || this._arconoOn)) {
+    // FASE 210 · FIN6 · el PANEL DEL FIN también da vida al bucle de
+    // rayos (informe del dueño: «tenemos 3 botones en pantalla y ninguno
+    // es seleccionable… nos quedamos ahí sin posibilidad de seguir»):
+    // tras un partido el arco DUERME (menuOpen=false, FIN4 retiró las
+    // cartelas) y este gate ANTIGUO dejaba updateMenu sin correr — el
+    // hover de los rects del banner jamás se calculaba, _finHover moría
+    // en -1 y el gatillo se consumía sin despachar NADA
+    // (c12:onSelectStart FIN4). El banner del fin manda como el arco.
+    const finPanelVivo = !!(this._finDatos && this.fanfareBanner &&
+      this.fanfareBanner.group.visible &&
+      this.fanfareBanner.rects && this.fanfareBanner.rects.length);
+    if (presenting && (this.menuOpen || this.inHall || this._arconoOn ||
+        finPanelVivo)) {
       this.updateMenu(dt);   // r87: dt para el pulso del medallón
     }
     this.menuFxTick();   // r81 · vida del arco (cascada/pulso/salida), con o sin menú
@@ -22009,6 +28266,29 @@ export class PingPongGame {
         ? T('net_paused_long')
         : T('net_paused');
     }
+    // r252 · BLINDAJE1 · CONGELADOR DE MENÚ (petición del dueño: «siempre
+    // que se abre un Menú la partida se detiene, no puede seguir por
+    // abajo»): con el menú abierto en LOCAL nada corre — bola, IA(s),
+    // árbitro, saque (natural incluido), poderes y emociones quedan en el
+    // frame exacto en que se abrió; al cerrarlo TODO se reanuda donde
+    // estaba. Online fuera (su pausa ya vive en netFrozen; congelar aquí
+    // desincronizaría el duelo). El hall no juega (inHall) y el ajuste de
+    // pala/entrenamiento no es una partida (calib).
+    const menuFrozen = !this.net.online && this.menuOpen &&
+      !this.inHall && !this.calib;
+
+    // r254 · FLUID2 · SILENCIO EN EL RALLY — el flanco del estado del
+    // árbitro manda, TEMPRANO en el animate y siempre alcanzable: el audio
+    // no esencial (ambiente, música de cancha, parloteo) sale del camino
+    // en el intercambio y vuelve al caer el punto. UNA rampa por
+    // transición: cero coste por frame.
+    try {
+      const _rq = this.rules && this.rules.state === 'rally';
+      if (_rq !== this._rallyQEstado) {
+        this._rallyQEstado = _rq;
+        this.audio.rallyQuiet(_rq);
+      }
+    } catch (eRQ) { /* */ }
 
     // 1) Palas de los mandos (solo en VR)
     if (presenting && this.grips) {
@@ -22109,7 +28389,8 @@ export class PingPongGame {
     //    v3.6.30 · en el HALL la IA duerme (su pala ya está oculta por
     //    _hallHidden): nada de pasear al rival invisible por el museo.
     const aiHit = (!active || this.inHall || this.calib || this.net.online ||
-      frozen)                                 // r29: fuera el congelador
+      this.doblesNet === 'B' ||               // FASE 251: Modo B sin IA
+      frozen || menuFrozen)                   // r29: fuera el congelador · r252: menú que congela
       ? null
       : this.ai.update(dt, this.ball, {
       canHit,
@@ -22198,7 +28479,8 @@ export class PingPongGame {
     // registerPaddleHit('player'|'ai') comparte marcador por EQUIPO y la
     // falta de doble golpe (mismo who dos veces) ya vive en Rules.
     if (this.doblesActivo && !this.net.online && !this.inHall && !this.calib &&
-        !frozen && active && !(this.champs && (this.champs.active || this.champs.testActive))) {
+        !frozen && !menuFrozen && active &&
+        !(this.champs && (this.champs.active || this.champs.testActive))) {
       const _dbSeg = this._prevBallForAI || this.ball.pos;   // barrido anti-túnel
       // — COMPAÑERO (sign +1): respeta tu alcance —
       const _dbCercaJug = playerPad.active
@@ -22285,6 +28567,75 @@ export class PingPongGame {
     // v2.30: el "jugador demo" del escritorio se retiró — nadie golpea por
     // el lado del jugador en la portada.
 
+    // FASE 251 · DOBLES ONLINE · MODO A («2 humanos + 2 IA»): las DOS IA
+    // del equipo rival golpean SOLO en el ANFITRIÓN (su máquina las dueña y
+    // la bola autoritativa es suya) — el invitado las VE por el paquete AX
+    // y nunca las simula. Misma física honesta del 1v1 (OpponentAI
+    // simétrica por sign, barrido anti-túnel y árbitro de alcance: la IA 2
+    // sólo toma la bola que la IA 1 no alcanza, radio 0,50 m como M7c).
+    // Slots ITTF: IA 1 → 'ai' · IA 2 → 'ai2' (la alternancia entre
+    // compañeros y la rueda de saque viven en Rules.setDobles).
+    if (this.doblesActivo && this.doblesNet === 'A' && this.net.online &&
+        this.net.role === 'host' && !this.inHall && !this.calib &&
+        !frozen && active && !(this.champs && (this.champs.active || this.champs.testActive))) {
+      const _dbSegA = this._prevBallForAI || this.ball.pos;   // barrido anti-túnel
+      // — IA 1 (partnerPaddleMesh en el anfitrión; respeta el alcance del
+      //   jugador humano para no robarle la bola) —
+      const _dbCercaJugA = playerPad.active
+        ? _dbDistSeg(playerPad.pos, _dbSegA, this.ball.pos) < 0.50
+        : false;
+      if (!_dbCercaJugA) {
+        const hitA1 = this.ai.update(dt, this.ball, {
+          canHit,
+          validBounce: this.rules.validBounce,
+          oppPadX: playerPad.active && presenting ? playerPad.pos.x : (this._dbMatePad ? this._dbMatePad.x : 0),
+          oppPadZ: playerPad.active && presenting ? playerPad.pos.z : (this._dbMatePad ? this._dbMatePad.z : 0),
+          rallyHits: this.rules.rallyHits,
+          // FASE 251 · el saque IA camina a su stance (slots 'ai'/'ai2')
+          holdTarget: (this.rules.state === 'serve' &&
+            (this.rules.nextServerSlot === 'ai' || this.rules.nextServerSlot === 'ai2'))
+            ? this.aiServeStance : null,
+          prevBall: this._prevBallForAI || null,
+        });
+        if (hitA1) {
+          this.ball.vel.copy(hitA1);
+          try { if (this.ondaEsfera && this.ondaEsfera.viva()) this._ondaEsferaMuere(); } catch (eOEA) { /* */ }
+          this.processIntents(this.rules.registerPaddleHit('ai', false, 'ai'));
+          // FASE 251 · el golpe de la IA es UN HIT para el invitado (el
+          // anfitrión es dueño de sus IA: mismo cable que un golpe propio)
+          if (this.net.v2 === 'ok') this.net.netLocalHit(false);
+          this.audio.paddle(
+            THREE.MathUtils.clamp(this.ball.pos.x / 2.5, -1, 1),
+            Math.min(1, hitA1.length() / 9),
+          );
+        }
+      }
+      // — IA 2 (riv2PaddleMesh; sólo la bola que la IA 1 no alcanza) —
+      const _dbCercaRivA = _dbDistSeg(this.ai.pos, _dbSegA, this.ball.pos) < 0.50;
+      if (!_dbCercaRivA) {
+        const hitA2 = this.aiRiv2.update(dt, this.ball, {
+          canHit,
+          validBounce: this.rules.validBounce,
+          oppPadX: presenting && playerPad.active ? playerPad.pos.x : 0,
+          oppPadZ: presenting && playerPad.active ? playerPad.pos.z : 0,
+          rallyHits: this.rules.rallyHits,
+          holdTarget: null,
+          prevBall: this._prevBallForAI || null,
+        });
+        if (hitA2) {
+          this.ball.vel.copy(hitA2);
+          try { if (this.ondaEsfera && this.ondaEsfera.viva()) this._ondaEsferaMuere(); } catch (eOEA2) { /* */ }
+          this.processIntents(this.rules.registerPaddleHit('ai', false, 'ai2'));
+          // FASE 251 · idem IA 2 (HIT para el invitado)
+          if (this.net.v2 === 'ok') this.net.netLocalHit(false);
+          this.audio.paddle(
+            THREE.MathUtils.clamp(this.ball.pos.x / 2.5, -1, 1),
+            Math.min(1, hitA2.length() / 9),
+          );
+        }
+      }
+    }
+
     // 3) Preparación del saque
     let holdLock = false;
     // v3.6.74 · r82 · durante la CUENTA ATRÁS del MATCH_START la bola del
@@ -22303,7 +28654,10 @@ export class PingPongGame {
     // el árbitro duerma en calib — se enseña con la misma mecánica de verdad.
     if (active && !frozen && !netFrozen && !this.inHall && !this._netStart &&
         this.rules.state === 'serve' && (!this.calib || this.tutV1)) {
-      if (this.rules.server === 'player') {
+      // FASE 251 · DOBLES · la rueda ITTF decide QUIÉN prepara el saque:
+      // si el slot no es mío (compañero/humano remoto), mi rama no corre.
+      const _dbPrepara = this._dbSacaYo(this.rules.server);
+      if (this.rules.server === 'player' && _dbPrepara) {
         if (presenting) {
           if (!this.tossed) {
             // bola apoyada en la mano libre (cinemática pura)
@@ -22334,6 +28688,10 @@ export class PingPongGame {
                   Math.abs(this.ball.pos.z - DIMS.tableCenterZ) < DIMS.tableHalfLength) {
                 this.ball.pos.y = DIMS.tableTopY + DIMS.ballRadius;
               }
+              // r251 · SAQUE NATURAL: la bola está SENTADA en la mano con la
+              // pose del mando fresca — aquí vive el detector del gesto
+              // ascendente (grip sin pulsar; coexiste con gatillo y grip).
+              this._srvNatTick(bh);
             } else {
               // r65 · RESPALDO EN LA MANO VIRTUAL DEL JUGADOR: el punto fijo
               // antiguo (0,3 · 1,05 · fondo+0,4) podía quedar DETRÁS del
@@ -22357,8 +28715,10 @@ export class PingPongGame {
             // reanclaje vive ahora SOLO en el INSTANTE DE SOLTAR (ver el
             // arranque del toss, este mismo round): ahí la legalidad del
             // saque manda — huella dentro ⇒ línea de fondo +0,10 + aviso.
-          } else {
-            // bola lanzada: física real
+          } else if (!menuFrozen) {
+            // bola lanzada: física real (r252 · BLINDAJE1: bajo el menú ni
+            // siquiera el reloj del lanzamiento avanza — nada «sigue por
+            // abajo»; el rescate de 8 s no puede teleportar leyendo el menú)
             this.tossTimer += dt;
             const vy = this.ball.vel.y;
             if (this.preVy > 0 && vy <= 0 && !this.apexSignaled) {
@@ -22406,7 +28766,11 @@ export class PingPongGame {
             this.ball.pos.copy(this.demoServeSpot);
             this.demoServeWait += dt;
             const near = this.demoAI.pos.distanceTo(this.demoServeStance) < 0.09;
-            if (near || this.demoServeWait > 3) this.demoServeTimer -= dt;
+            // FASE 221 · GATE DEL SET: la demo espectadora también espera
+            if (!this._setGateActivo() && !this._veloCubre() &&
+                (near || this.demoServeWait > 3)) {
+              this.demoServeTimer -= dt;
+            }
             if (this.demoServeTimer <= 0) {
               this.demoToss = { timer: AI_TOSS_T };
               this.ball.vel.set(0, DIMS.serveAssistVy, -0.05);
@@ -22446,7 +28810,7 @@ export class PingPongGame {
             }
           }
         }
-      } else if (!this.aiToss) {
+      } else if (!this.aiToss && (_dbPrepara || !this.doblesActivo)) {
         // la CPU camina a su posición de saque, sostiene la bola y la lanza:
         // nada de sacar desde donde la pilló el punto anterior
         holdLock = true;
@@ -22457,13 +28821,20 @@ export class PingPongGame {
         const near = this.ai.pos.distanceTo(this.aiServeStance) < 0.09;
         // v2.28: con el menú principal abierto la CPU NO saca — el partido
         // espera al primer EMPEZAR/cierre del menú
-        if (!this.menuOpen && (near || this.aiServeWait > 3)) this.aiServeTimer -= dt;
+        // FASE 221 · GATE DEL SET: el timer de saque de la CPU tampoco
+        // decrece mientras el cartel NUEVO SET está en pantalla + 2 s
+        // AUDIT4 · ídem bajo el velo de precarga (la CPU no saca a ciegas)
+        if (!this.menuOpen && !this._setGateActivo() && !this._veloCubre() &&
+            (near || this.aiServeWait > 3)) this.aiServeTimer -= dt;
         if (this.aiServeTimer <= 0) {
           this.aiToss = { timer: AI_TOSS_T };
           this.ball.vel.set(0, DIMS.serveAssistVy, 0.05);
           this.audio.serve();
         }
-      } else {
+      } else if (!menuFrozen) {
+        // r252 · el vuelo del lanzamiento de la CPU TAMBIÉN se congela con
+        // el menú abierto (antes el timer seguía y la CPU sacaba «por
+        // debajo» del panel)
         this.preVy = this.ball.vel.y;
         this.aiToss.timer -= dt;
         if (this.aiToss.timer <= 0) {
@@ -22485,7 +28856,23 @@ export class PingPongGame {
     // sin física, sin eventos, sin sonido) y c13 la coloca donde convenga
     // (sobre la mesa, en la palma del mando demo…). c13 pone
     // G.tutBolaViva = true SOLO con bola en juego (saque, rally, demos).
-    if (this.tutV1 && !this.tutBolaViva && !holdLock) {
+    // r117 · LA DORMIDA JAMÁS CAZA UNA BOLA CON VELOCIDAD — el informe del
+    // dueño tras VOZ2: «en el tutorial, al sacar, la bola se queda congelada
+    // en el aire». El bloque dormía CUALQUIER bola con tutBolaViva=false —
+    // y si el flag se apaga mientras la bola VUELA (transición de fase del
+    // guion, un instante XR que se tambalea en el mismo frame de un saque,
+    // la tormenta de re-decodificación del banco de 58 MB que _wire repite
+    // en CADA entrada a VR y en cada restauración de contexto GL), la bola
+    // quedaba CLAVADA donde estuviera: suspendida en el aire, para siempre.
+    // La regla honesta: la dormida sólo toma bolas PRÁCTICAMENTE QUIETAS
+    // (|v| < 0,2 m/s — las poses cinemáticas, siempre a vel 0) — una bola
+    // lanzada TERMINA su vuelo (cae, bota, la recoge el guardián de siempre)
+    // y jamás cuelga. Las rutas diseñadas re-colocan la bola el MISMO frame
+    // en que apagan el flag (posaBolaDemo/posaBolaMesa/resetToss), así que
+    // nada cambia para ellas; y el goteo r66 (micro-botes de la bola quieta
+    // en la mesa) sigue muerto: esa bola está a vel ~0.
+    if (this.tutV1 && !this.tutBolaViva && !holdLock &&
+        this.ball.vel.lengthSq() < 0.04) {
       holdLock = true;
       this.ball.vel.set(0, 0, 0);
       this.ball.spin.set(0, 0, 0);
@@ -22573,7 +28960,8 @@ export class PingPongGame {
     // saque en partido: sin física, sin captura, sin peleas de amos.
     const _teeHeld = this.calib && this.trainV3 && window.__PP_TRAIN &&
       window.__PP_TRAIN.ballHeld && window.__PP_TRAIN.ballHeld() === true;
-    if (active && !holdLock && !frozen && !netFrozen && !this.inHall &&
+    if (active && !holdLock && !frozen && !netFrozen && !menuFrozen &&
+        !this.inHall &&
         !(this.champs && this.champs.testActive) && !_teeHeld) {   // prueba con la bola tomada
       const pads = [];
       if (presenting) {
@@ -22663,9 +29051,13 @@ export class PingPongGame {
           // el árbitro ya decidió el punto — la bola vuela de adorno
           // r79 · v2: observador de SUBPASO del cruce de la red — el
           // traspaso (BALL_HANDOFF) sale con el estado EXACTO del subpaso
+          // r254 · FLUID2 · la closure del cruce nace UNA vez (antes: una
+          // por frame en duelo v2 — churn de GC en pleno rally)
+          if (v2on && this.net.ballState() === 'own' && !this._xNetObs) {
+            this._xNetObs = (bX) => { this.net.watchOwnCross(bX); };
+          }
           const _xNet = (v2on && this.net.ballState() === 'own')
-            ? (bX) => { this.net.watchOwnCross(bX); }
-            : null;
+            ? this._xNetObs : null;
           // r43: física en tiempo REAL (dtFis) — la bola nunca va lenta
           stepPhysics(dtFis * this._dilF, this.ball, pads, this.events, _xNet);
           // v3.6.74 · r82 · EL GOLPE PROPIO EN v2 SE ANUNCIA (era EL defecto
@@ -22968,7 +29360,17 @@ export class PingPongGame {
     //    mitad (con fantasma idéntico) y los puntos se confrontan CLAIM/ACK.
     //    v2.30: en portada 2D inactiva el árbitro tampoco corre — ni puntos
     //    ni megafonía de fondo.
-    if (active && !this.calib && !frozen && !netFrozen &&
+    //    v3.10.23-AVT4 · fase 224 · T3-bis (informe del dueño CON CAPTURA:
+    //    «en el hall sigue mirándose la bola de ping pong… la que usamos
+    //    para las partidas»): `active` es presenting || net.online ||
+    //    pp2DPlay — en el VISOR valía true SIEMPRE y el árbitro corría
+    //    dentro del hall: la bola de saque caía por gravedad sin mesa bajo
+    //    ella y quedaba posada en el suelo del salón (en escritorio active
+    //    era falso y por eso nunca se reprodujo aquí). En el hall LOCAL no
+    //    hay partido que arbitrar — la física se congela (la visita ONLINE
+    //    conserva su árbitro: el fantasma y el CLAIM/ACK siguen vivos).
+    if (active && !this.calib && !frozen && !netFrozen && !menuFrozen &&
+        !(this.inHall && !this.net.online) &&
         !(this.net.online && this.net.v2 !== 'ok' && this.net.role === 'guest')) {
       // r130 · FIX AUTO-REINICIO EN ONLINE (bug #5 de la auditoría): el
       // reinicio automático del 'over' (rules.update → startMatch a los 8 s)
@@ -22991,6 +29393,17 @@ export class PingPongGame {
         try { this.net._sendResync(false); } catch { /* */ }
       }
     }
+    // v3.10.23-AVT4 · fase 224 · T3-bis · LA RED POR FRAME del contrato
+    // «hall sin pala ni bola»: algo (el pegado del saque en VR, un módulo
+    // tardío, lo que venga) resucitaba la bola tras el reset de enterHall —
+    // la captura del dueño la muestra POSADA en el tatami. Mientras la
+    // estancia viva, bola/estela/sombra vuelven a ocultarse CADA frame
+    // (tres booleanos: coste nulo) y el último que escriba pierde.
+    if (this.inHall) {
+      if (this.ballMesh && this.ballMesh.visible) this.ballMesh.visible = false;
+      if (this.blob && this.blob.visible) this.blob.visible = false;
+      if (this.trailObj && this.trailObj.visible) this.trailObj.visible = false;
+    }
     this.processEvents(this.events);
     if (this.net.online) this.net.collectEvents(this.events);
     if (this.calib) this.updateCalibration(dt);
@@ -23004,10 +29417,10 @@ export class PingPongGame {
     }
     // v3.6.34 · MEGA PALA NORMATIVA: carga por rally 11+, efecto activo,
     // icono y restauraciones — barato y perezoso (nada vivo si no toca).
-    this.updateMega(dt);
+    if (!menuFrozen) this.updateMega(dt);   // r252: los poderes también duermen bajo el menú
     this._dlUpdate(dt);       // r84 · DUELOS LOCOS: tick de poderes online
     this._bolaGuard(dt);      // r25 (v3.6.120) · CONTROL TOTAL de la bola online
-    this._rivalEmoUpdate(dt);   // v3.6.49 (r57): NORMA DE EMOCIONES DEL RIVAL
+    if (!menuFrozen) this._rivalEmoUpdate(dt);   // v3.6.49 (r57) · r252: emociones quietas bajo el menú
     if (window.__PP_TRAIN) window.__PP_TRAIN.tick(dt);   // v3.0: cosmética global + entrenamiento
     if (window.__PP_TUT) window.__PP_TUT.tick(dt);       // v3.6.51 (r59): LA ACADEMIA (guion/prácticas)
     // r171 · MARCADOR DE ENTRENAMIENTO: en los modos del PRO TRAINING no
@@ -23114,6 +29527,7 @@ export class PingPongGame {
     // del panel SOLO cuando hay evento nuevo. Coste: escalares.
     this._telemTick(dt);
     this.updateBlobShadow();
+    this._sombrasOnDemand();
     // r21 · chispas de bote: paso de física visual (barato, pool fijo)
     if (this.chispas) {
       try { this.chispas.update(dt); } catch { /* */ }
@@ -23185,7 +29599,10 @@ export class PingPongGame {
           // r81 · ESPEJO DE POSE (solo X/Z): la Y llega YA anclada a mi
           // tapete por el códec (yAnchor). posFromNet sumaba T OTRA vez y
           // el rival flotaba ~76 cm por encima de su altura real.
-          NetLink.posFromNetPose(hpa, netTmpP);
+          // FASE 251 · DOBLES · dbRaw: el remoto es mi COMPAÑERO (mismo
+          // lado físico) → identidad pura, sin involución.
+          if (this.doblesNet) NetLink.posFromNetPoseRaw(hpa, netTmpP);
+          else NetLink.posFromNetPose(hpa, netTmpP);
           // v3.6.94 · r102 · el cuaternión de la mano-con-pala YA ES la
           // visual completa del emisor (grip ⊗ montura viva — c09
           // _samplePose): quatFromNet lo conjuga por el espejo de 180° y
@@ -23193,7 +29610,9 @@ export class PingPongGame {
           // mountQuatFor(sin conjugar) tras conjugar el grip rodaba la pala
           // del rival ~166° y mandaba su hoja ~26 cm fuera («la partida
           // multijugador es imposible»).
-          NetLink.quatFromNet(hqa, netTmpQ);
+          // FASE 251 · DOBLES · dbRaw: cuaternión sin conjugación (identidad).
+          if (this.doblesNet) NetLink.quatFromNetRaw(hqa, netTmpQ);
+          else NetLink.quatFromNet(hqa, netTmpQ);
           // r84 · DUELOS LOCOS · GIGANTE del rival (bit 16 de pose.fl):
           // escala visual de la pala del avatar — el efecto REAL (radio de
           // golpeo) vive en SU extremo; aquí sólo se VE
@@ -23233,7 +29652,9 @@ export class PingPongGame {
         const show = code >= 0 && stale < 500 && !this.inHall;   // r23: tampoco el visor
         this._netVisor.visible = show;
         if (show) {
-          NetLink.posFromNetPose(smp.hp, netTmpP);   // r81: pose, no bola
+          // FASE 251 · DOBLES · dbRaw: cabeza del compañero sin involución
+          if (this.doblesNet) NetLink.posFromNetPoseRaw(smp.hp, netTmpP);   // r81: pose, no bola
+          else NetLink.posFromNetPose(smp.hp, netTmpP);   // r81: pose, no bola
           this._netVisor.position.lerp(netTmpP, 1 - Math.exp(-20 * dt));
           // AVT1 · la cabeza del peer ANCLA el torso del avatar (el tick
           // la amortigua) — la conversión ya estaba hecha, la copia es un
@@ -23269,8 +29690,9 @@ export class PingPongGame {
         this.aiPaddleMesh.visible = !this.inHall;   // r23: silencio visual en la visita
       }
     } else {
-      // v2.40: congelado — la pala IA conserva su última pose
-      if (!frozen) this.updateAIPaddlePose(this.aiPaddleMesh, this.ai, 'ai', dt);
+      // v2.40: congelado — la pala IA conserva su última pose (r252: TAMBIÉN
+      // bajo el menú — el rival queda quieto del todo, nada de paseos)
+      if (!frozen && !menuFrozen) this.updateAIPaddlePose(this.aiPaddleMesh, this.ai, 'ai', dt);
       // r99 · RETIRO DE LOS BRAZOS (decisión del dueño: «prefiero eliminar
       // los brazos y dejar solo un movimiento de pala correcto, que ahora
       // tampoco está correcto, no golpea la bola»): NI el GLB ni las cápsu-
@@ -23289,11 +29711,53 @@ export class PingPongGame {
       !(this.champs && (this.champs.active || this.champs.testActive));
     if (this.partnerPaddleMesh) {
       this.partnerPaddleMesh.visible = _dbOn;
-      if (_dbOn && !frozen) this.updateAIPaddlePose(this.partnerPaddleMesh, this.aiComp, 'partner', dt);
+      if (_dbOn && !frozen && !menuFrozen) {
+        // FASE 251 · DOBLES ONLINE · Modo A: el COMPAÑERO humano vive en
+        // aiPaddleMesh (puente AVT2 intacto en ambos extremos) y esta pala
+        // es la IA 1 — LOCAL en el anfitrión (this.ai), REMOTA (AX) en el
+        // invitado. Local M7c: aiComp como siempre (camino intacto).
+        // r258 · el congelador de menú (r252) también congela estas palas.
+        if (this.doblesNet === 'A') {
+          if (this.net.role === 'host') {
+            this.updateAIPaddlePose(this.partnerPaddleMesh, this.ai, 'partner', dt);
+          } else {
+            this._dbAIPinta(this.partnerPaddleMesh, 0, dt);
+          }
+        } else {
+          this.updateAIPaddlePose(this.partnerPaddleMesh, this.aiComp, 'partner', dt);
+        }
+      }
     }
     if (this.riv2PaddleMesh) {
       this.riv2PaddleMesh.visible = _dbOn;
-      if (_dbOn && !frozen) this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
+      if (_dbOn && !frozen && !menuFrozen) {
+        if (this.doblesNet === 'A') {
+          if (this.net.role === 'host') {
+            this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
+          } else {
+            this._dbAIPinta(this.riv2PaddleMesh, 1, dt);
+          }
+        } else {
+          this.updateAIPaddlePose(this.riv2PaddleMesh, this.aiRiv2, 'ai2', dt);
+        }
+      }
+    }
+    // FASE 251 · Modo A: muestra AX de las dos IA (anfitrión) y recuerdo
+    // de la pala del compañero para el árbitro de alcance de la IA 1.
+    if (this.doblesNet === 'A') {
+      this._dbAISample();
+      if (this.aiPaddleMesh) {
+        if (!this._dbMatePad) this._dbMatePad = new THREE.Vector3();
+        this._dbMatePad.copy(this.aiPaddleMesh.position);
+      }
+    }
+    // FASE 251 · Modo B: tick de la malla (pose 60/30 Hz) + SNAP de la
+    // bola autoritativa del anfitrión + render de los 3 humanos remotos.
+    // r258 · congelador de menú respetado también en la malla del Modo B.
+    if (this.mesh && this.doblesNet === 'B') {
+      this.mesh.tick(dt);
+      if (this.net.role === 'host' && this.ball) this.mesh.emiteSnap(this.ball);
+      this._dbPintaMesh(dt);
     }
     // v2.38/2.69: durante la PRUEBA del campeonato activo (ARKANOID de
     // La Locura o la de cualquier carpeta) la pala flotante NO se ve
@@ -23304,6 +29768,10 @@ export class PingPongGame {
     // AVT1 · avatar del rival (IA + online): IK de dos huesos desde la
     // pose FINAL de la pala lejana — cero allocations, sólo transforms.
     if (this._avat && !frozen) this._avatarTick(dt);
+
+    // AVT4-f227 · conmutador de música en partida: visibilidad por guardias
+    // de partida viva + liberación del mute al salir (esquina superior).
+    this._musPartidaTick();
 
     for (const m of this.markers) {
       if (!m.visible) continue;
@@ -23317,11 +29785,22 @@ export class PingPongGame {
     }
 
     // fanfarria de fin de partido: entra con rebote, pulsa y se retira al
-    // empezar la revancha (state deja de ser 'over')
+    // empezar la revancha (state deja de ser 'over'). FASE 208 · FIN4:
+    // cuando el banner ES el PANEL (modo panel/stats) el pulso SE CONGELA —
+    // los botones deben quedarse quietos para poder apuntarlos.
     if (this.fanfareBanner.group.visible) {
       this.fanfareT += dt;
       if (this.rules.state !== 'over') {
         this.fanfareBanner.group.visible = false;
+        this._sbRestauraFin();   // FIN7: el marcador de mesa vuelve
+      } else if (this.fanfareBanner.mode &&
+                 this.fanfareBanner.mode !== 'fanf') {
+        // FASE 210 · FIN6 · el yaw LO FIRMA EL ANCLA (_finAncla al abrir
+        // el panel: el banner nace DE FRENTE al jugador, sea cual sea su
+        // orientación física); zerarlo aquí POR FOTOGRAMA lo desanclaba
+        // (el jugador miraba el panel de canto). La quietud de los
+        // botones se conserva: escala 1 y SIN vaivén de fanfarria.
+        this.fanfareBanner.group.scale.setScalar(1);
       } else {
         const s = Math.min(1, this.fanfareT / 0.45);
         const ease = 1 - Math.pow(1 - s, 3);
@@ -23338,6 +29817,16 @@ export class PingPongGame {
     // transiciones del árbitro —que el resync le espeja— son la única
     // fuente común. Barato: 3 comparaciones por frame.
     this._finVigila(dt);
+    // FASE 220 · la CARTELA NUEVO SET respira (entre juego y juego) y la
+    // DESINTEGRACIÓN de la copa avanza SOLO mientras su animación corre
+    // (derrota: repinta el panel por fotograma — determinista por t).
+    this.setBanner.update(dt);
+    this.fanfareBanner.updatePanelFx(dt);
+    this._setBannerVigila();
+    // FASE 221 · GATE DEL SET (fuera de pantalla + 2 s) y rehorneado del
+    // MAPA DE CALOR (throttle interno ≤10 Hz — barato cuando duerme)
+    this._setGateTic(dt);
+    this.heatMesa.update();
     if (this.confettiBurst > 0) this.confettiBurst = Math.max(0, this.confettiBurst - dt);
     this.confetti.update(
       dt,
@@ -23350,6 +29839,8 @@ export class PingPongGame {
     // v2.106: cartel explicativo de pruebas (fade + callback al terminar)
     this._updateInstrucciones(dt);
     this._updateChampIntro(dt);
+    // CHMP · fase 205 · la cartela de campeonatos respira (snap/flip/drag)
+    this._updateChampCartela(dt);
     // r72 · TELÓN DE CARGA de campeonatos (pinta puntos, funde y desmonta)
     this._updateChampCurtain();
     // r74 · FASE 170 · LA ALERTA DE DUELO respira (parpadeo + fundido)
@@ -23429,45 +29920,52 @@ export class PingPongGame {
         }
       }
     } catch { /* */ }
-    this.scoreboardUpdate({
-      player: this.rules.scorePlayer,
-      ai: this.rules.scoreAi,
-      server: this.rules.server,
-      message: this.calib ? T('calib_msg') : this.rules.message,
-      oppLabel: this.rules.oppLabel,
-      mode: this.mode,
-      rally: this.rules.rallyHits,
-      rallyes: this.survivalRallies,
-      best: this.survivalBest,
-      // v3.6.29 · MEJOR DE 3: la serie vive en el marcador
-      gameNo: this.rules.gameNo,
-      gamesPlayer: this.rules.gamesPlayer,
-      gamesAi: this.rules.gamesAi,
-      bestOf: this.rules.bestOf,
-      // r168 · MARCADOR NUEVO: identidad de los dos lados (marco+avatar,
-      // nombre, bandera) y TEMPORIZADOR de partida (mm:ss desde el
-      // startMatch). Contra la máquina, marco básico+avatar ROBOT; en
-      // online, la ficha del humano (_hallPeer: pv/av/mc/nm por hello2).
-      timer: this.rules.matchT0
-        ? Math.max(0, Math.floor((Date.now() - this.rules.matchT0) / 1000))
-        : 0,
-      pName: ppPlayerName() || T('no_name'),
-      pPais: (this._perfil && this._perfil.pais) || '',
-      pAvatar: (this._perfil && this._perfil.avatar) || 'pinguino',
-      pMarco: (this._perfil && this._perfil.marco) || 'bronce',
-      rName: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
-        : this.rules.opp(),
-      rPais: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.pv) || '') : '',
-      rAvatar: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.av) || 'pinguino') : 'robot',
-      rMarco: (this.rules.oppLabel === 'rival' && this.net && this.net.online)
-        ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce',
-      // r79 · v2: calidad de conexión visible (ping + degradación)
-      netPing: (this.net.online && this.net.v2 === 'ok') ? this.net.pingMs() : -1,
-      netDeg: this.net.online ? !!this.net.degraded() : false,
-    });
+    // r254 · FLUID2 · el argumento del marcador ya no nace por frame
+    // (72-90 objetos/s con ~30 campos = churn de GC en pleno rally):
+    // un objeto REUTILIZADO que scoreboardUpdate sobrescribe campo a campo.
+    const _sb = this._sbArg || (this._sbArg = {});
+    _sb.player = this.rules.scorePlayer;
+    _sb.ai = this.rules.scoreAi;
+    _sb.server = this.rules.server;
+    _sb.message = this.calib ? T('calib_msg') : this.rules.message;
+    _sb.oppLabel = this.rules.oppLabel;
+    _sb.mode = this.mode;
+    _sb.rally = this.rules.rallyHits;
+    _sb.rallyes = this.survivalRallies;
+    _sb.best = this.survivalBest;
+    // v3.6.29 · MEJOR DE 3: la serie vive en el marcador
+    _sb.gameNo = this.rules.gameNo;
+    _sb.gamesPlayer = this.rules.gamesPlayer;
+    _sb.gamesAi = this.rules.gamesAi;
+    _sb.bestOf = this.rules.bestOf;
+    // r168 · MARCADOR NUEVO: identidad de los dos lados (marco+avatar,
+    // nombre, bandera) y TEMPORIZADOR de partida (mm:ss desde el
+    // startMatch). Contra la máquina, marco básico+avatar ROBOT; en
+    // online, la ficha del humano (_hallPeer: pv/av/mc/nm por hello2).
+    _sb.timer = this.rules.matchT0
+      ? Math.max(0, Math.floor((Date.now() - this.rules.matchT0) / 1000))
+      : 0;
+    _sb.pName = ppPlayerName() || T('no_name');
+    _sb.pPais = (this._perfil && this._perfil.pais) || '';
+    _sb.pAvatar = (this._perfil && this._perfil.avatar) || 'robot';
+    _sb.pMarco = (this._perfil && this._perfil.marco) || 'bronce';
+    _sb.rName = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
+      : this.rules.opp();
+    _sb.rPais = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.pv) || '') : '';
+    _sb.rAvatar = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot';
+    _sb.rMarco = (this.rules.oppLabel === 'rival' && this.net && this.net.online)
+      ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce';
+    // r79 · v2: calidad de conexión visible (ping + degradación)
+    // AUDIT4 · ping redondeado a DECENAS: el jitter (27→33→29 ms) repintaba
+    // el canvas 2048×512 y subía ~4 MB a la GPU por fluctuación; con el
+    // redondeo el dedupe solo cede al cambiar el ping de decena.
+    _sb.netPing = (this.net.online && this.net.v2 === 'ok')
+      ? Math.round(this.net.pingMs() / 10) * 10 : -1;
+    _sb.netDeg = this.net.online ? !!this.net.degraded() : false;
+    this.scoreboardUpdate(_sb);
     this.syncDom();
 
     // 8) Cámara de escritorio (órbita suave)
@@ -23493,6 +29991,9 @@ export class PingPongGame {
 
     // 9) Render
     this.renderer.render(this.scene, this.camera);
+    // r126 · REC5 · LATIDO DEL WATCHDOG: frame pintado — si esto deja de
+    // escribirse 3 s en sesión, el guardián declara bucle muerto.
+    this._lastPaintedAt = performance.now();
     // MOD90 · cierre del bloque de trabajo del frame: el gobernador del
     // SIGUIENTE frame lo consume (dos números, cero asignaciones).
     if (_xrWorkT0) this._xrLastWorkMs = performance.now() - _xrWorkT0;
@@ -24028,6 +30529,16 @@ export class PingPongGame {
    * fondo (0,3 m) a una altura natural y pala a su lado derecho (postura
    * lateral real). Cada saque varía la posición lateral.
    */
+  /** AUDIT4 · el velo de precarga tapa la vista → la partida NO arranca
+   *  debajo (el dueño: «no tiene sentido que bajo la pantalla ya arranquen
+   *  las partidas»). Los saques IA/demo RETIENEN su timer y el gatillo del
+   *  jugador espera; todo fluye al levantarse el velo (CARGA.cubriendo). */
+  _veloCubre() {
+    try {
+      return !!(typeof CARGA !== 'undefined' && CARGA.cubriendo &&
+        CARGA.cubriendo());
+    } catch (eVc) { return false; }
+  }
   setupAIServe() {
     const s = this.ai.sign;                    // -1 (fondo -Z)
     const x = (Math.random() * 2 - 1) * 0.2;
@@ -24061,7 +30572,16 @@ export class PingPongGame {
     const { v, spin } = findServeVelocity(this.ball.pos, ownSign);
     this.ball.vel.copy(v);
     this.ball.spin.copy(spin);
-    this.rules.beginServeRally(side);
+    // FASE 251 · DOBLES Modo A: el saque de la IA del ANFITRIÓN emite el
+    // HIT de saque (kind 1) hacia el invitado y anota el SLOT ITTF en el
+    // árbitro ('ai' o 'ai2' según la rueda). Local: camino de siempre.
+    if (this.doblesActivo && this.doblesNet === 'A' && this.net.online) {
+      const slA = this.rules.nextServerSlot === 'ai2' ? 'ai2' : 'ai';
+      this.rules.beginServeRally('ai', slA);
+      if (this.net.v2 === 'ok') this.net.netLocalHit(true);
+    } else {
+      this.rules.beginServeRally(side);
+    }
     this.audio.serve();
   }
 
@@ -24182,9 +30702,13 @@ export class PingPongGame {
       !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
     // AVT2 · el SKINNED (GLB) sustituye al procedural SOLO cuando ya
     // cargó entero; hasta entonces el rival AVT1 manda byte a byte.
+    // v3.11.2-AVT4 · fase 226 · CONMUTADOR del dueño (Ajustes › Visuales
+    // › Avatar 3D): apagado deja la pala-rival y la telemetría intactas
+    // y oculta SOLO el cuerpo (GLB cargado y procedural de respaldo).
+    const activoCuerpo = activo && this.showAvatar3d !== false;
     const avGlb = this._avatGlb;
-    if (avGlb && avGlb.listo && avGlb.root) avGlb.root.visible = activo;
-    av.group.visible = activo && !(avGlb && avGlb.listo);
+    if (avGlb && avGlb.listo && avGlb.root) avGlb.root.visible = activoCuerpo;
+    av.group.visible = activoCuerpo && !(avGlb && avGlb.listo);
     this.telemPanel.group.visible = activo && this._telemVisible();
     if (!activo) { this._avRootIni = false; return; }
 
@@ -24833,12 +31357,22 @@ export class PingPongGame {
   //                     normal de cara +Y local, incluye offset de calibración)
   //   fromGrip=false -> ancla en el centro de la hoja (IA/demo: eje +Y, normal +Z)
   clampPaddlePose(pos, q, fromGrip) {
-    const R = DIMS.bladeRadius, halfT = 0.004, hR = 0.014;
-    const D = 0.1303;                                  // mango -> centro de hoja
+    const R = DIMS.bladeRadius,
+      // r228 · FASE 228 · geometría del clamp como DATOS con origen:
+      // halfT = CCD_TUNE.bladeHalfT (0.004, el mismo semigrosor del CCD).
+      halfT = CCD_TUNE.bladeHalfT, hR = 0.014;
+    // D = |PALA_GRIP_Y − PALA_BLADE_Y|·PALA_SCALE de c01 (−0.130299,
+    // copiada redondeada a 0.1303 desde siempre — NO bit-derivable:
+    // 0.7 µm de diferencia; se queda literal nombrado, valor IDÉNTICO).
+    const PALA_D_MANGO_HOJA = 0.1303;                  // mango -> centro de hoja
+    const D = PALA_D_MANGO_HOJA;
     // v3.6.46 · media LONGITUD del mango por debajo del ancla/agarre (la
     // estimación antigua solo sumaba el RADIO del mango: el palo se metía
-    // visualmente en la mesa — informe del dueño, ronda 54)
-    const hHalf = 0.05;
+    // visualmente en la mesa — informe del dueño, ronda 54). Aproximación
+    // de PADDLE_GEOM.hanA→hanB sin GLB (0.0495 → 0.05); literal nombrado,
+    // valor IDÉNTICO (r228).
+    const PALA_HHALF_MANGO = 0.05;
+    const hHalf = PALA_HHALF_MANGO;
     pcA.set(0, fromGrip ? 0 : 1, fromGrip ? -1 : 0).applyQuaternion(q);  // eje hoja
     pcN.set(0, fromGrip ? 1 : 0, fromGrip ? 0 : 1).applyQuaternion(q);   // normal cara
     pcC.copy(pos);
@@ -25141,8 +31675,9 @@ export class PingPongGame {
             // r79 · v2: HELD determinista desde el marcador (spec §9)
             if (this.net.v2 === 'ok') {
               this._netTossLive = false;
-              this.net.setServeHeld(it.server === 'player');
-              if (this.ballMesh) this.ballMesh.visible = it.server === 'player';
+              // FASE 251 · DOBLES · la rueda ITTF decide la MANO del saque
+              this.net.setServeHeld(this._dbSacaYo(it.server));
+              if (this.ballMesh) this.ballMesh.visible = this._dbSacaYo(it.server) || (this.doblesNet === 'A' && this.net.role === 'host' && (this.rules.nextServerSlot === 'ai' || this.rules.nextServerSlot === 'ai2'));
             } else {
               this.net.owner = it.server === 'player' ? this.net.mySide() : this.net.oppSide();
             }
@@ -25252,11 +31787,24 @@ export class PingPongGame {
                     : (ELO_CPU[this.difficulty] || 1050))));
             return { modo, oppElo };
           })()));
-          // v3.7.3-FIN1 · el panel abre APLAZADO (la fanfarria 3D respira
-          // primero ~2,6 s); _finVigila lo consume y abre la página.
+          // FASE 210 · FIN6 · el panel abre INMEDIATO (informe del dueño:
+          // «tarda un poco en aparecer los botones y el resultado pero esto
+          // debería ser inmediato y salir al mismo tiempo»): t 2.6 → 0 — la
+          // fanfarria SUENA con la copa+botones ya delante, no después.
+          // _finVigila lo consume al siguiente fotograma.
           this._finPend = { win: it.winner === 'player',
             recomp: { mon: (this.stats.data.monedas | 0) - _finM0,
-              xp: (this.stats.data.xp | 0) - _finX0 }, t: 2.6 };
+              xp: (this.stats.data.xp | 0) - _finX0 }, t: 0 };
+          // r241 · ECON1 · AVISO DEL TOPE GLOBAL: si el día llegó al máximo
+          // de monedas se sigue jugando SIN ingresos — se dice por megafono
+          // UNA vez por fin de partido (no machacar en cada punto).
+          try {
+            const ecoF = this.stats.ecoHoy();
+            if (ecoF.globalTope) {
+              this.rules.message = T('eco_tope_msg', { t: ecoF.tope });
+              try { this.audio.announce(this.rules.message, true); } catch (eEcoG2) { /* */ }
+            }
+          } catch (eEcoG) { /* */ }
           this.emitStats();
           // M5b (r115) · resultado del desafío de la escalera (progreso,
           // ascenso y corona); sin desafío activo no toca nada.
@@ -25299,6 +31847,9 @@ export class PingPongGame {
     };
     this.fanfareBanner.draw(win, this.rules.scorePlayer, this.rules.scoreAi, fanfStats);
     this.fanfareBanner.group.visible = true;
+    // FASE 210 · FIN6 · también la fanfarria nace delante del jugador
+    // (el panel abre inmediato: mismo lugar, sin salto de posición)
+    this._finAncla();
     this.fanfareBanner.group.scale.setScalar(0.2);
     if (this.renderer.xr.isPresenting) {
       if (win) {
@@ -25332,13 +31883,36 @@ export class PingPongGame {
     this._finDatos = null;
   }
 
-  /** Reset de acumuladores: partido NUEVO (matchT0 cambió). */
+  /** Reset de acumuladores: partido NUEVO (matchT0 cambió). FASE 208: el
+   *  banner vuelve a modo FANFARRIA y los datos del fin se sueltan.
+   *  FASE 220: la desintegración de la copa también se limpia — un
+   *  partido nuevo nace con su copa ENTERA. */
   _finResetAcum() {
     this._finA = { heat: [], golpes: 0, aces: 0, best: 0, rl: -1 };
     this._finDado = false;
     this._finPend = null;
     this._finStatsAb = false;
+    this._finDatos = null;
+    if (this.fanfareBanner) {
+      this.fanfareBanner.mode = 'fanf';
+      this.fanfareBanner.rects = [];
+      this.fanfareBanner.datos = null;
+      this._finHover = [-1, -1];
+      try { this.fanfareBanner.desintLimpia(); } catch (eD22) { /* */ }
+    }
     if (this.rules._finHold) this.rules._finHold = false;
+    // FASE 221 · MAPA1 · partido NUEVO = recopilación nueva SIN recargar
+    // (spec del dueño) + ciclo del Detalle a cero + dedupe a cero
+    try {
+      this.heatMesa.reset();
+      this.heatMesa.ver(false);
+    } catch (eHr21b) { /* */ }
+    this._heatModoIdx = 0;
+    this._heatUltT = 0;
+    // FASE 221 · GATE: un enfrentamiento nuevo abre la puerta (por si el
+    // anterior se cerró a mitad de un NUEVO SET)
+    this._setGateFase = 0;
+    this._setGateT = 0;
   }
 
   /** Vigilante (un tick, 3 comparaciones): reset por matchT0, consumo del
@@ -25376,7 +31950,12 @@ export class PingPongGame {
       // existe en el invitado) — FIN1 completa lo que NETAAA dejó a medio:
       // sus recompensas P2P se cobran en _finAbre con delta medido.
       const win = r.scorePlayer > r.scoreAi;
-      this._finPend = { win, recomp: null, t: 1.0 };
+      // FASE 210 · FIN6 · INMEDIATO (informe del dueño: «tarda un poco en
+      // aparecer los botones y el resultado pero esto debería ser
+      // inmediato y salir al mismo tiempo»): el panel abre el FOTOGRAMA
+      // siguiente al 'over', sin el aplazamiento de 1 s que dejaba la
+      // copa sola en pantalla con el jugador esperando.
+      this._finPend = { win, recomp: null, t: 0 };
     }
   }
 
@@ -25407,7 +31986,7 @@ export class PingPongGame {
       ? ((this._hallPeer && this._hallPeer.nm) || T('sb_rival'))
       : r.opp();
     const rAvatar = (r.oppLabel === 'rival' && online)
-      ? ((this._hallPeer && this._hallPeer.av) || 'pinguino') : 'robot';
+      ? ((this._hallPeer && this._hallPeer.av) || 'robot') : 'robot';
     const rMarco = (r.oppLabel === 'rival' && online)
       ? ((this._hallPeer && this._hallPeer.mc) || 'bronce') : 'bronce';
     const seg = r.matchT0
@@ -25418,7 +31997,7 @@ export class PingPongGame {
       gp: r.gamesPlayer | 0, ga: r.gamesAi | 0,
       esSerie: r.bestOf > 1 && r.mode === 'match',
       pNombre: ppPlayerName() || T('no_name'),
-      pAvatar: (this._perfil && this._perfil.avatar) || 'pinguino',
+      pAvatar: (this._perfil && this._perfil.avatar) || 'robot',
       pMarco: (this._perfil && this._perfil.marco) || 'bronce',
       rNombre, rAvatar, rMarco,
       mon: recomp.mon | 0, xp: recomp.xp | 0,
@@ -25436,22 +32015,222 @@ export class PingPongGame {
     };
     r._finHold = true;                 // congela la auto-revancha (c06)
     this._finStatsAb = false;
-    this.menuPage = 'finpartido';
-    if (!this.menuOpen) {
-      this.menuOpen = true;
-      this.anchorMenu(true);
+    // FASE 208 · FIN4 · UN SOLO SISTEMA (mockup del dueño sobre la captura
+    // de la partida real): el panel ES el banner — los RECURSOS (monedas/XP
+    // + los 3 botones) se pintan SOBRE el recorte transparente, en la banda
+    // libre del cartel; el ARCO DEL MENÚ NO SE ABRE (desaparecen las 3
+    // cartelas negras: la central duplicaba marcador/monedas/botones y el
+    // banner duplicaba los chips). La información (tiempo, intercambio,
+    // velocidad, golpes…) vive en la CARTELA DE ESTADÍSTICAS, que ahora
+    // abre el botón ESTADÍSTICAS pintándose sobre el MISMO banner. Las
+    // fichas del invitado cobran aquí arriba (delta medido) y el invitado
+    // v2 recibe TAMBIÉN su banner (antes sólo abría página del arco).
+    this.fanfareBanner.drawPanel(this._finDatos);
+    this.fanfareBanner.group.visible = true;
+    this._sbOcultaFin();   // FIN7: el marcador vive DENTRO de la cartela
+    // FASE 210 · FIN6 · el panel nace DELANTE DEL JUGADOR (como el arco
+    // del menú): anclado a la cabeza, de frente a la cara — entero, sin
+    // recortes y con los 3 botones alcanzables.
+    this._finAncla();
+    if (!this.fanfareWin) {
+      // invitado v2 (no pasó por startFanfare): entrada con rebote propia
+      this.fanfareT = 0;
+      this.fanfareBanner.group.scale.setScalar(0.2);
     }
-    this.drawMenu();
     // MJ1b · fanfarria de victoria / trombón de derrota al abrir el panel
     // (petición del dueño: «que salga fanfarria … acorde a cada estado»)
     if (this.audio) this.audio.finSfx(win);
+    // FASE 220 · FANFARRIA DE IMAGEN (petición del dueño: «estas cartelas
+    // traían consigo fanfarria tanto sonora como de imagen. En la victoria
+    // se disparará el confetí y suena un sonido de victoria. Con la derrota
+    // suena un sonido de derrota y la imagen de la copa se desintegra en
+    // trocitos que desaparecen y queda solo el cartel con el texto
+    // DERROTA»):
+    // · VICTORIA → CONFETI garantizado en TODOS los caminos (el camino
+    //   del invitado v2 no pasa por startFanfare: se lo daba el flag
+    //   fanfareWin que jamás se ponía — ahora se firma aquí y abajo).
+    // · DERROTA → la COPA SE DESINTEGRA (piezas del propio cartel que
+    //   vuelan y se funden; queda la banda ¡DERROTA!).
+    this.fanfareWin = !!win;
+    if (win) {
+      this.confettiBurst = 3.2;
+    } else {
+      try { this.fanfareBanner.desintegra(); } catch (eD22) { /* */ }
+    }
   }
 
   /** Cierra el estado FIN1. soltar=true suelta la auto-revancha (c06). */
   _finCierra(soltar) {
     this._finStatsAb = false;
     this._finPend = null;
+    this._sbRestauraFin();   // FASE 218 · FIN7: el marcador de mesa vuelve
+    // FASE 221 · MAPA1 · el mapa REAL se apaga con el panel (los DATOS
+    // persisten hasta el partido nuevo — _finResetAcum los renueva)
+    try { this.heatMesa.ver(false); } catch (eHc21) { /* */ }
     if (soltar && this.rules._finHold) this.rules._finHold = false;
+  }
+
+  /** FASE 220 · VIGILANTE DE CAMBIO DE SET (petición del dueño: «cuando
+   *  terminamos un SET, antes de empezar el siguiente aparezca una imagen
+   *  en el centro de pantalla indicando NUEVO SET»): el árbitro (c06)
+   *  cuenta la serie con gameNo — SOLO sube cuando un juego de la serie
+   *  (bestOf>1 en match/duelos) termina y el siguiente abre — y el
+   *  resync de NETAAA lo espeja al invitado (r.gameNo = m.gn), así que
+   *  ESTE comparador por frame cubre local, anfitrión E invitado.
+   *  startMatch reinicia gameNo a 1: la caída NO dispara nada (un
+   *  enfrentamiento nuevo no es un «nuevo set»). Barato: 1 comparación. */
+  _setBannerVigila() {
+    const no = this.rules.gameNo | 0;
+    if (no > (this._setVigNo || 1) && this.setBanner) {
+      try { this.setBanner.dispara(); } catch (eS22) { /* */ }
+      // FASE 221 · GATE: el cartel entra → la partida NO se reanuda hasta
+      // que salga de pantalla y pasen 2 s más (fase 1 = cartel en pantalla)
+      this._setGateFase = 1;
+      this._setGateT = 0;
+    }
+    this._setVigNo = no;
+  }
+
+  /** FASE 221 · GATE DEL NUEVO SET — la petición del dueño: «debemos
+   *  asegurar que la partida no se reanude hasta que el cartel haya salido
+   *  de pantalla y al menos 2 segundos más tarde podrá reanudarse el
+   *  juego». Máquina de dos fases:
+   *    1 · cartel EN PANTALLA — se abre cuando el vigilante dispara y se
+   *        cierra cuando el banner informa fuera() (idle tras la salida;
+   *        si el arte tarda o falla, el cartel avisa igual — sin cuelgues).
+   *    2 · gracia de 2 s contando DESDE que desapareció.
+   *  Mientras dure (ver _setGateActivo) el SAQUE queda cerrado: el gatillo
+   *  no lanza el toss, soltar el grip no sirve y el timer de la CPU (y de
+   *  la demo espectadora) no decrece — la bola queda en la mano sin
+   *  física nueva. La física CCD no se toca: nada más que SU PUERTA. */
+  _setGateTic(dt) {
+    if (this._setGateFase === 1) {
+      let fuera = true;
+      try { fuera = !this.setBanner || this.setBanner.fuera(); }
+      catch (eG21) { fuera = true; }
+      if (fuera) { this._setGateFase = 2; this._setGateT = 2.0; }
+    } else if (this._setGateFase === 2) {
+      this._setGateT -= dt;
+      if (this._setGateT <= 0) { this._setGateFase = 0; this._setGateT = 0; }
+    }
+  }
+
+  /** true mientras el NUEVO SET tiene cerrada la reanudación. */
+  _setGateActivo() { return this._setGateFase !== 0; }
+
+  /** FASE 221 · MAPA1 · RECOGIDA DE IMPACTOS del mapa de calor (evento
+   *  'table' de la física — el único canal, sin tocar CCD). Registra el
+   *  PUNTO REAL DE CONTACTO (e.contacto interpolado por la física en el
+   *  cruce; respaldo e.pos), el lado (e.side), el tipo (canto/bote), el
+   *  estado del árbitro y el timestamp. NO registra: red, suelo, pala ni
+   *  botes fuera de la superficie (sólo llegan eventos 'table' y la
+   *  huella se valida contra la losa); y CADA BOTE CUENTA UNA VEZ — la
+   *  ráfaga de subpasos (esquina+canto) se deduplica con una guardia de
+   *  80 ms (un segundo bote real necesita ≥0,25 s de vuelo). */
+  _heatRegistra(e) {
+    try {
+      const now = performance.now();
+      if (this._heatUltT && now - this._heatUltT < 80) return;
+      const p = (e.contacto && typeof e.contacto.x === 'number')
+        ? e.contacto : e.pos;
+      if (!p || typeof p.x !== 'number') return;
+      const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
+        CZ = DIMS.tableCenterZ;
+      if (Math.abs(p.x) > HW || Math.abs(p.z - CZ) > HL) return;   // fuera
+      const lado = e.side === 'ai' ? 'rival' : 'tu';
+      const tipo = e.edge ? 'canto' : 'bote';
+      this._heatUltT = now;
+      if (this.heatMesa) {
+        this.heatMesa.registra(p.x, p.z, lado, tipo, now);
+      }
+    } catch (eHm21) { /* el mapa jamás rompe el juego */ }
+  }
+
+  /** FASE 221 · botón DETALLE de la cartela de estadísticas: cada pulsación
+   *  cicla apagado → todos → tú → rival sobre el mapa REAL de la mesa (la
+   *  cartela queda abierta: el mapa vive en la mesa que hay detrás). */
+  _finDetallePulsa() {
+    const orden = ['off', 'todos', 'tu', 'rival'];
+    const i = (((this._heatModoIdx || 0) + 1) & 3);
+    this._heatModoIdx = i;
+    const m = orden[i];
+    try {
+      if (m === 'off') this.heatMesa.ver(false);
+      else {
+        this.heatMesa.setModo(m);
+        this.heatMesa.ver(true);
+      }
+    } catch (eHd21) { /* */ }
+    // repinta la cartela abierta (el rótulo del modo cambia)
+    try {
+      if (this.fanfareBanner && this.fanfareBanner.mode === 'stats' &&
+          this.fanfareBanner.group.visible) {
+        this.fanfareBanner.drawStats(this._finDatos);
+      } else if (this.menuOpen && this._finStatsAb) {
+        this.drawMenu();
+      }
+    } catch (eHr21) { /* */ }
+  }
+
+  /** FASE 218 · FIN7 · EL MARCADOR DE MESA SE OCULTA mientras el panel
+   *  FIN (cartela enmarcada del mockup correcto.png) está abierto — el
+   *  marcador vive DENTRO de la cartela (barra con banderas y nombres de
+   *  los dos jugadores); detrás quedaba un disco gigante solapando la
+   *  copa y la banda ¡DERROTA!. Restaurado en los TRES cierres
+   *  (cierraBanner · auto-retiro al dejar de ser 'over' · _finCierra). */
+  _sbOcultaFin() {
+    if (this.scoreboardGroup && this.scoreboardGroup.visible) {
+      this.scoreboardGroup.visible = false;
+      this._sbOcultoFin = true;
+    }
+  }
+  _sbRestauraFin() {
+    if (this._sbOcultoFin) {
+      this._sbOcultoFin = false;
+      if (this.scoreboardGroup) this.scoreboardGroup.visible = true;
+    }
+  }
+
+  /** FASE 210 · FIN6 · ANCLA DEL BANNER DELANTE DEL JUGADOR (informe del
+   *  dueño: los botones «aparecen recortados delante de nosotros»): el
+   *  banner nacía clavado a la MESA (0, 1.86, tableCenterZ) y según dónde
+   *  estuviera el cuerpo (de pie, sentado, caminando por la sala) quedaba
+   *  fuera de encuadre. Mismo lenguaje que el arco del menú (convenio
+   *  r67 + distancia r159): 2 m de frente al yaw del RIG, a la altura de
+   *  los OJOS (suelo 0.9 · techo 2.2), de frente a la cara — el botón
+   *  queda ~0.4 m bajo la mirada: entero y alcanzable. En 2D no toca la
+   *  posición (las sondas ven la escena de mesa). */
+  _finAncla() {
+    if (!(this.renderer && this.renderer.xr &&
+          this.renderer.xr.isPresenting)) return;
+    const gb = this.fanfareBanner && this.fanfareBanner.group;
+    if (!gb || !gb.parent) return;
+    const cabeza = new THREE.Vector3();
+    this.camera.getWorldPosition(cabeza);
+    let fwdX = 0, fwdZ = -1;
+    if (this.rig) {
+      const rq = new THREE.Quaternion();
+      this.rig.getWorldQuaternion(rq);
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(rq);
+      fwd.y = 0;
+      if (fwd.lengthSq() > 1e-6) { fwd.normalize(); fwdX = fwd.x; fwdZ = fwd.z; }
+    }
+    // FASE 210 · el punto DESEADO es EN MUNDO, pero el banner vive DENTRO
+    // del RIG (c12:940 rig.add) — su position es LOCAL: convertir con
+    // worldToLocal (sin esto, un rig viajado/girado doblaba el offset y
+    // el panel aparecía desplazado y DE CANTO).
+    const padre = gb.parent;
+    padre.updateWorldMatrix(true, false);
+    // v3.10.18-BTN1 · la cartela de ESTADÍSTICAS se muestra ×1,3 (plano
+    // 1,53 m): clamp de altura a 1,95 para que el borde superior (y+0,77)
+    // no se coma el techo de 2,85 m del salón.
+    const maxY = (this.fanfareBanner && this.fanfareBanner.mode === 'stats')
+      ? 1.95 : 2.2;
+    gb.position.set(cabeza.x + fwdX * 2,
+      Math.min(maxY, Math.max(0.9, cabeza.y)),
+      cabeza.z + fwdZ * 2);
+    padre.worldToLocal(gb.position);
+    gb.lookAt(cabeza);
   }
 
   /** Fondo FIN1 (copa ES/EN · victoria/derrota) con caché perezosa: los
@@ -25481,6 +32260,12 @@ export class PingPongGame {
       const im = new Image();
       im.onload = () => {
         if (this.menuOpen && this.menuPage === 'finpartido') this.drawMenu();
+        // FASE 208 · FIN4 · con la cartela pintada SOBRE el banner (modo
+        // stats), el arte de las franjas que llegue tarde repinta el banner
+        else if (this._finDatos && this.fanfareBanner &&
+          this.fanfareBanner.group.visible) {
+          try { this.fanfareBanner.repinta(); } catch (eFl) { /* */ }
+        }
       };
       im.src = FIN1_TUNE.fondoDir + 'filas_est.png';
       this._filasImg = im;
@@ -25650,13 +32435,17 @@ export class PingPongGame {
    *  suelta del arte y, abajo, la MESA GRANDE (mitad RIVAL arriba, TÚ
    *  abajo) con las fichas — anverso cuadrado + anillo · nombre
    *  MAYÚSCULA · BANDERA — a su izquierda. La pala roja cierra y devuelve
-   *  el diseño victoria/derrota intacto. Fracciones en FIN1_TUNE. */
-  _finCartela(c, rects, pC) {
+   *  el diseño victoria/derrota intacto. Fracciones en FIN1_TUNE.
+   *  FASE 208 · FIN4 · H es el ALTO DEL LIENZO destino (1400 del arco por
+   *  defecto; 1024 cuando la cartela se pinta SOBRE el banner) y TODA la
+   *  maqueta de la pala/título escala con kC = wC/972 para que la tarjeta
+   *  sea PROPORCIONAL en ambos lienzos (mismo aspecto aprobado). */
+  _finCartela(c, rects, pC, H = CONFIG_MENUS.lienzo.alto) {
     const d = this._finDatos || {};
     const FT = FIN1_TUNE;
-    const H = CONFIG_MENUS.lienzo.alto;
     const hC = H - 16, yC = 8;
     const wC = Math.round(hC * FT.cartAF), xC = pC.x + (pC.w - wC) / 2;
+    const kC = wC / 972;              // 1.0 en el arco · 0.73 sobre el banner
     c.save();
     c.shadowColor = 'rgba(0,0,0,0.65)';
     c.shadowBlur = 34;
@@ -25668,16 +32457,28 @@ export class PingPongGame {
     c.lineWidth = 3;
     this._vestRR(c, xC, yC, wC, hC, FT.cartR);
     c.stroke();
-    // pala roja VOLVER — esquina superior IZQUIERDA (mockup del dueño)
-    if (!this._btnVolverRect(rects, 'fin:volver', xC + 24, yC + 18, 200, 64)) {
-      this._mjArtBtn(rects, 'fin:volver', xC + 24, yC + 18, 200, 64,
-        '◀ ' + T('btn_back'), 'mAmigos');
+    // pala roja VOLVER — esquina superior IZQUIERDA (mockup del dueño).
+    // r205 · MÁS GRANDE (informe del dueño: los volver de las esquinas
+    // «muy pequeños… casi no se lee»): 200×64 → 250×106 — el arte 300×128
+    // dibuja a su aspecto (h 106 → w 248) con el rótulo ×1,65.
+    // v3.10.18-BTN1 fase 219 · 250×106 → 232×99 en (20,14): el informe de
+    // fase 219 («el diseño está montando sobre el botón volver») viene de
+    // que la 1.ª fila nacía EN la pala; pala algo más compacta + filaY0
+    // 0,0945 (bajo el volver, hueco 18 px de diseño) = SIN solape y sin
+    // perder lectura. El hover (arte _on) ya vive via repinta(g._finHover).
+    if (!this._btnVolverRect(rects, 'fin:volver', xC + 20 * kC,
+      yC + 14 * kC, 232 * kC, 99 * kC, c)) {
+      this._mjArtBtn(rects, 'fin:volver', xC + 20 * kC, yC + 14 * kC,
+        232 * kC, 99 * kC, '◀ ' + T('btn_back'), 'mAmigos', false, c);
     }
     // título (centrado en la tarjeta, autoajustado dejando sitio a la pala)
     const tit = this._uiCase(T('fin_est_t'));
     let fT = Math.round(wC * FT.fTit);
     c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
-    const maxTit = wC - 260;
+    // v3.10.18-BTN1 · maxTit de 620 a 544 (pala 232+k deja el paso 260) y
+    // el título CENTRADO EN LA FILA DEL VOLVER (titYF 0,0459 — medido del
+    // mockup: mismo renglón que la pala, no flotando encima)
+    const maxTit = wC - 544 * kC;   // respira junto a la pala 232×99
     while (fT > 22 && c.measureText(tit).width > maxTit) {
       fT -= 1;
       c.font = `800 ${fT}px Outfit, system-ui, sans-serif`;
@@ -25685,7 +32486,7 @@ export class PingPongGame {
     c.fillStyle = FT.cartTinta;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(tit, xC + wC / 2, yC + hC * 0.0398);
+    c.fillText(tit, xC + wC / 2, yC + hC * (FT.titYF || 0.0459));
     // ---- 5 FRANJAS HORNEADAS (icono circular + píldora): sub-rects del
     // arte medidos con alpha (icono 34..242² · píldora y+41..y+167, borde
     // izq RECTO en x+246 → el cuerpo se estira sin deformar los remates)
@@ -25704,7 +32505,12 @@ export class PingPongGame {
     const xR = xC + Math.round(wC * FT.filaXF);
     const paso = Math.round(wC * FT.filaPasoF);
     let fy = yC + Math.round(hC * FT.filaY0F);
-    const fLab = FT.fLab, fVal = FT.fVal;
+    // v3.10.18-BTN1 · fuentes y márgenes fijos ESCALADOS por kC: en el
+    // banner (kC 0,73) el texto no puede seguir comiéndose la píldora
+    // («muy apelotonada»)
+    const fLab = Math.round(FT.fLab * kC), fVal = Math.round(FT.fVal * kC);
+    const mVal = Math.round(40 * kC), mIco = Math.round(14 * kC),
+      mVal2 = Math.round(18 * kC);
     const SY = [48, 276, 504, 732, 961];
     for (let i = 0; i < filas.length; i++) {
       const [lab, val] = filas[i];
@@ -25732,13 +32538,13 @@ export class PingPongGame {
       c.textAlign = 'right';
       c.fillStyle = FT.cartTinta;
       c.font = `800 ${fVal}px Outfit, system-ui, sans-serif`;
-      c.fillText(val, xR + wR - 40, fy + hR / 2 + 1);
+      c.fillText(val, xR + wR - mVal, fy + hR / 2 + 1);
       const wVal = c.measureText(val).width;
       c.textAlign = 'left';
       c.fillStyle = FT.cartApag;
       c.font = `700 ${this._finAjusta(c, lab,
-        (xR + wR - 40 - wVal - 18) - (xR + hR + 14), fLab)}px Outfit, system-ui, sans-serif`;
-      c.fillText(lab, xR + hR + 14, fy + hR / 2 + 1);
+        (xR + wR - mVal - wVal - mVal2) - (xR + hR + mIco), fLab)}px Outfit, system-ui, sans-serif`;
+      c.fillText(lab, xR + hR + mIco, fy + hR / 2 + 1);
       fy += paso;
     }
     // ---- cabecera «Zonas de impacto en la mesa»: la píldora SUELTA del
@@ -25770,7 +32576,51 @@ export class PingPongGame {
     const mW = Math.round(wC * FT.mesaWF);
     const mH = Math.round(mW / FT.mesaAF);
     const mX = xC + Math.round(wC * FT.mesaXF), mY = zY + zH + 8;
-    this._finHeatDibuja(c, mX, mY, mW, mH, d.heat);
+    this._finHeatDibuja(c, mX, mY, mW, mH, d.heat, kC);
+    // ---- FASE 221 · MAPA1 · BOTÓN «DETALLE» AL LADO DE LA MESA (petición
+    // del dueño): construye el mapa de calor REAL sobre la mesa 3D — cada
+    // pulsación cicla apagado → TODOS → TÚ → RIVAL (rótulo bajo el botón).
+    // Estados normal/apuntado como los otros botones de la casa (píldora
+    // azul → naranja con halo — misma voz del fallback de _mjArtBtn).
+    const dH2 = Math.round(62 * kC);
+    const dW2 = Math.max(Math.round(110 * kC),
+      (xC + wC - 16 * kC) - (mX + mW + 14 * kC));
+    const dX2 = (xC + wC - 16 * kC) - dW2;
+    const dY2 = mY + Math.max(0, Math.round(mH * 0.5 - dH2 / 2));
+    const dHover = (this.menuHover || []).includes(rects.length);
+    c.save();
+    if (dHover) {
+      c.shadowColor = 'rgba(255,170,60,0.5)';
+      c.shadowBlur = 22;
+    }
+    c.fillStyle = dHover ? 'rgba(255,150,40,0.92)' : 'rgba(23,78,130,0.88)';
+    this._vestRR(c, dX2, dY2, dW2, dH2, Math.max(10, 16 * kC));
+    c.fill();
+    c.restore();
+    c.strokeStyle = dHover ? 'rgba(255,200,120,0.95)' : 'rgba(73,144,232,0.9)';
+    c.lineWidth = Math.max(2, 3 * kC);
+    this._vestRR(c, dX2, dY2, dW2, dH2, Math.max(10, 16 * kC));
+    c.stroke();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff';
+    const dTxt = this._uiCase(T('fin_detalle'));
+    c.font = `800 ${this._finAjusta(c, dTxt, dW2 - 24 * kC,
+      Math.round(25 * kC))}px Outfit, system-ui, sans-serif`;
+    c.fillText(dTxt, dX2 + dW2 / 2, dY2 + dH2 / 2 + 1);
+    // rótulo del MODO actual bajo el botón (apagado/todos/tú/rival)
+    const modosTxt = [T('fin_heat_apagado'), T('fin_heat_todos'),
+      T('fin_tu'), T('fin_heat_rival')];
+    const mTxt = this._uiCase(modosTxt[(this._heatModoIdx || 0) & 3]);
+    c.fillStyle = FT.cartApag;
+    c.font = `700 ${Math.max(11, Math.round(17 * kC))}px Outfit, system-ui, sans-serif`;
+    c.fillText(mTxt, dX2 + dW2 / 2, dY2 + dH2 + Math.round(20 * kC));
+    c.textAlign = 'left';
+    const mm1 = this._menuMap;
+    rects.push(mm1
+      ? { x: (dX2 - 5) * mm1.s + mm1.dx, y: (dY2 - 3) * mm1.s + mm1.dy,
+          w: (dW2 + 10) * mm1.s, h: (dH2 + 6) * mm1.s, id: 'fin:detalle' }
+      : { x: dX2 - 5, y: dY2 - 3, w: dW2 + 10, h: dH2 + 6, id: 'fin:detalle' });
     const aR = Math.round(wC * FT.fichaRF);
     const cxA = xC + Math.round(wC * FT.fichaXF);
     const chips = [
@@ -25782,21 +32632,22 @@ export class PingPongGame {
       // anverso cuadrado del mockup tras el anillo (misma voz del hall)
       c.save();
       c.fillStyle = 'rgba(5,12,30,0.72)';
-      this._vestRR(c, cxA - aR * 1.22, cy - aR * 1.22, aR * 2.44, aR * 2.44, 18);
+      this._vestRR(c, cxA - aR * 1.22, cy - aR * 1.22, aR * 2.44, aR * 2.44,
+        Math.max(6, 18 * kC));
       c.fill();
       c.restore();
       this._avatarDibuja(c, cxA, cy, sbRadioAvatarEnMarco(mc, aR), av);
       this._marcoDibuja(c, cxA, cy, aR, mc);
       const nTxt = String(nm || '').toLocaleUpperCase();
       const nx = xC + Math.round(wC * FT.fichaNombreXF);
-      const fN = this._finAjusta(c, nTxt, mX - nx - 96,
+      const fN = this._finAjusta(c, nTxt, mX - nx - Math.round(96 * kC),
         Math.round(wC * FT.fichaNombreF));
       c.font = `800 ${fN}px Outfit, system-ui, sans-serif`;
       c.fillStyle = FT.cartTinta;
       c.fillText(nTxt, nx, cy + 1);
       if (pais) {
-        this._banderaDibuja(c, nx + c.measureText(nTxt).width + 16,
-          cy - 15, 44, 30, pais);
+        this._banderaDibuja(c, nx + c.measureText(nTxt).width + 16 * kC,
+          cy - 15 * kC, 44 * kC, 30 * kC, pais);
       }
     }
     c.textAlign = 'left';
@@ -25809,46 +32660,108 @@ export class PingPongGame {
   }
 
   /** Mini-mesa (vista superior) con los impactos del partido como zonas
-   *  calientes: grano radial aditivo — más rojo, más botes. */
-  _finHeatDibuja(c, x, y, w, h, puntos) {
+   *  calientes. FASE 221 · MAPA1 (petición del dueño: «los puntitos
+   *  deberían ser más pequeños y cuando unos coinciden encima de otros
+   *  deberían ir "calentándose", es decir pasado de un tono azulado a un
+   *  tono cálido llegando al rojo»): los granos usan el radio PEQUEÑO
+   *  (heatRadP) y su color SUBE la escala térmica según la densidad LOCAL
+   *  (rejilla heatCeldasX×heatCeldasZ con reparto vecinal y saturación
+   *  1-exp(-n/k)): 1 bote azul-cian · apilados verde/amarillo · 5+ rojo —
+   *  gradiente CONTINUO _termicoColor, sin escalones.
+   *  v3.10.18-BTN1 · k = factor de escala (kC): fuentes/trazos/radio de los
+   *  granos escalan con la tarjeta (banner ×0,73 · arco ×1,0). */
+  _finHeatDibuja(c, x, y, w, h, puntos, k = 1) {
     c.save();
     c.fillStyle = '#14459c';
-    this._vestRR(c, x, y, w, h, 12);
+    this._vestRR(c, x, y, w, h, Math.max(6, 12 * k));
     c.fill();
     c.strokeStyle = 'rgba(255,255,255,0.85)';
-    c.lineWidth = 3;
-    this._vestRR(c, x, y, w, h, 12);
+    c.lineWidth = Math.max(1.5, 3 * k);
+    this._vestRR(c, x, y, w, h, Math.max(6, 12 * k));
     c.stroke();
     // red (línea central) y etiquetas de mitad
     c.strokeStyle = 'rgba(255,255,255,0.9)';
-    c.lineWidth = 4;
+    c.lineWidth = Math.max(2, 4 * k);
     c.beginPath();
     c.moveTo(x, y + h / 2);
     c.lineTo(x + w, y + h / 2);
     c.stroke();
-    c.font = '700 20px Outfit, system-ui, sans-serif';
+    c.font = `700 ${Math.round(20 * k)}px Outfit, system-ui, sans-serif`;
     c.fillStyle = 'rgba(255,255,255,0.55)';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(T('sb_rival'), x + w / 2, y + 28);
-    c.fillText(T('fin_tu'), x + w / 2, y + h - 26);
-    // granos de calor: x∈±halfWidth · z∈tableCenterZ±halfLength
+    c.fillText(T('sb_rival'), x + w / 2, y + 28 * k);
+    c.fillText(T('fin_tu'), x + w / 2, y + h - 26 * k);
+    // granos de calor PEQUEÑOS que se CALIENTAN por densidad local:
+    // x∈±halfWidth · z∈tableCenterZ±halfLength
     const HW = DIMS.tableHalfWidth, HL = DIMS.tableHalfLength,
-      CZ = DIMS.tableCenterZ, R = FIN1_TUNE.heatRad;
+      CZ = DIMS.tableCenterZ, K = FIN1_TUNE.heatVecinos,
+      CNX = FIN1_TUNE.heatCeldasX, CNZ = FIN1_TUNE.heatCeldasZ;
+    // rejilla de densidad REUTILIZADA (cero asignaciones por repinta)
+    if (!this._heatScratch || this._heatScratch.length !== CNX * CNZ) {
+      this._heatScratch = new Float32Array(CNX * CNZ);
+    }
+    const gr = this._heatScratch;
+    gr.fill(0);
+    const celdaDe = (px, pz) => {
+      let ci = ((px + HW) / (HW * 2) * CNX) | 0;
+      let cj = ((pz - CZ + HL) / (HL * 2) * CNZ) | 0;
+      if (ci < 0) ci = 0; else if (ci >= CNX) ci = CNX - 1;
+      if (cj < 0) cj = 0; else if (cj >= CNZ) cj = CNZ - 1;
+      return cj * CNX + ci;
+    };
+    for (const p of puntos || []) {
+      if (Math.abs(p.x) > HW || Math.abs(p.z - CZ) > HL) continue;
+      const idx = celdaDe(p.x, p.z);
+      const ci = idx % CNX, cj = (idx / CNX) | 0;
+      gr[idx] += 1;
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          if (!di && !dj) continue;
+          const i2 = ci + di, j2 = cj + dj;
+          if (i2 < 0 || i2 >= CNX || j2 < 0 || j2 >= CNZ) continue;
+          gr[j2 * CNX + i2] += (di && dj) ? 0.25 : 0.5;
+        }
+      }
+    }
+    const R = Math.max(4, FIN1_TUNE.heatRadP * k);
     c.globalCompositeOperation = 'lighter';
     for (const p of puntos || []) {
       const px = x + w / 2 + (p.x / HW) * (w / 2 - 10);
       const py = y + h / 2 + ((p.z - CZ) / HL) * (h / 2 - 10);
       if (px < x || px > x + w || py < y || py > y + h) continue;
-      const g = c.createRadialGradient(px, py, 2, px, py, R);
-      g.addColorStop(0, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0.62)`);
-      g.addColorStop(0.55, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0.3)`);
-      g.addColorStop(1, `rgba(${FIN1_TUNE.heatCalor[0]},${FIN1_TUNE.heatCalor[1]},${FIN1_TUNE.heatCalor[2]},0)`);
+      // CALENTAMIENTO: densidad local apilada → escala térmica completa
+      const n = 1 - Math.exp(-Math.max(0, gr[celdaDe(p.x, p.z)]) / K);
+      const rgb = this._termicoColor(n);
+      const a0 = 0.42 + n * 0.45;
+      const g = c.createRadialGradient(px, py, 1, px, py, R);
+      g.addColorStop(0, `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},${a0.toFixed(3)})`);
+      g.addColorStop(0.55, `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},${(a0 * 0.48).toFixed(3)})`);
+      g.addColorStop(1, `rgba(${rgb[0] | 0},${rgb[1] | 0},${rgb[2] | 0},0)`);
       c.fillStyle = g;
       c.fillRect(px - R, py - R, R * 2, R * 2);
     }
     c.globalCompositeOperation = 'source-over';
     c.restore();
+  }
+
+  /** FASE 221 · MAPA1 · color térmico CONTINUO por t — el gradiente del
+   *  dueño (FIN1_TUNE.heatTermico): azul oscuro → azul/cian → verde →
+   *  amarillo → naranja → rojo, LINEAL entre paradas (sin escalones).
+   *  Compartido con el mapa REAL (createHeatmapMesa, c08). */
+  _termicoColor(t) {
+    const TR = FIN1_TUNE.heatTermico;
+    const v = t <= 0 ? 0 : t >= 1 ? 1 : t;
+    for (let s = 1; s < TR.length; s++) {
+      if (v <= TR[s][0]) {
+        const a = TR[s - 1], b = TR[s];
+        const f = (v - a[0]) / Math.max(1e-6, b[0] - a[0]);
+        return [a[1][0] + (b[1][0] - a[1][0]) * f,
+          a[1][1] + (b[1][1] - a[1][1]) * f,
+          a[1][2] + (b[1][2] - a[1][2]) * f];
+      }
+    }
+    return TR[TR.length - 1][1];
   }
 
   /** r45 · TELEMETRÍA DE PERFIL: foto COMPACTA del progreso (pid y nombre
@@ -25939,6 +32852,10 @@ export class PingPongGame {
           if (this._finA && this._finA.heat.length < FIN1_TUNE.heatMax) {
             this._finA.heat.push({ x: e.pos.x, z: e.pos.z });
           }
+          // FASE 221 · MAPA1 · el mapa de calor REAL (botón Detalle) recoge
+          // el mismo evento: punto real de contacto + lado + tipo + timestamp
+          // (dedupe de ráfagas dentro — cada bote cuenta UNA vez)
+          this._heatRegistra(e);
           // r29 · FÉNIX: la bola encendida SUELTA ASCUAS al botar en la mesa
           if (this._fenixT > 0) {
             try { this._fenixEstallido(e.pos); } catch (eFxT) { /* */ }
@@ -26080,13 +32997,14 @@ export class PingPongGame {
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
 import { PP_ICONS, T, TLang, WORLDRANK, __PP_TELE, __ppLang, ppPlayerName, setLang, wrlBadgeImg } from './c00_pre_three.js';
 import { PALA_BLADE_Y, PALA_GRIP_Y, PALA_SCALE, makePaddleVisual } from './c01_modelos_3d.js';
-import { AI_PRESETS, ARCANO_CFG, AVATARES, BOLA_ASPECTOS, CARRERA_DIVISIONES, CONFIG_DESAFIO, CONFIG_DIFICULTAD, CONFIG_MENU, CONFIG_MENUS, CONFIG_SECCIONES, CONFIG_TORNEOS, CONFIG_UI_TEMAS, DIMS, ELO_CPU, FIN1_TUNE, HALL_VARIANTES, ICONOS_MENUS, MARCOS, MESA_ALTOS, MESA_ALTO_MAX, MESA_ALTO_MIN, MESA_ASPECTOS, MESA_NET_H, MOUNT_QUAT_RIGHT, OPPONENT_STYLES, PAISES, ROOM_THEMES, SERVE_ASSIST_TIERS, SERVE_TUNE, XR_HZ, avatarDe, bolaAspectoPorId, estiloAplicar, estiloDePersonalidad, hallVariantePorId, marcoDe, mountQuatFor, nivelDe, rangoDeElo, rivalPorElo, scalePreset, xpAcum, xpPara } from './c02_cfg_escena.js';
+import { AI_PRESETS, ARCANO_CFG, AVATARES, BOLA_ASPECTOS, CARRERA_DIVISIONES, CONFIG_DESAFIO, CONFIG_DIFICULTAD, CONFIG_MENU, CONFIG_MENUS, CONFIG_SECCIONES, CONFIG_TORNEOS, CONFIG_UI_TEMAS, DIMS, ECONOMIA_MODOS, ELO_CPU, FIN1_TUNE, HALL_VARIANTES, ICONOS_MENUS, MARCOS, MESA_ALTOS, MESA_ALTO_MAX, MESA_ALTO_MIN, MESA_ASPECTOS, MESA_NET_H, MOUNT_QUAT_RIGHT, OPPONENT_STYLES, PAISES, ROOM_THEMES, SERVE_ASSIST_TIERS, SERVE_TUNE, XR_HZ, avatarDe, bolaAspectoPorId, estiloAplicar, estiloDePersonalidad, hallVariantePorId, marcoDe, mountQuatFor, nivelDe, rangoDeElo, rivalPorElo, scalePreset, xpAcum, xpPara } from './c02_cfg_escena.js';
 import { GameAudio } from './c03_audio_voz.js';
 import { CCD_TUNE, __ppServeTelemetry, applyAerodynamics, applyServeProgressiveAssist, collidePaddle, collidePaddleSweep, computeShotVelocity, computeShotVelocityReal, createPaddleSim, findServeVelocity, predictStrike, simulateServePath, stepPhysics, sweepBallVsBlade, sweepBallVsCapsuleY, testPaddleContact, tmpMountQ, tmpTarget, tmpV, updatePaddleSim } from './c04_fisica_ccd.js';
 import { ACHIEVEMENTS, GameStats, OpponentAI, Rules } from './c06_logros_stats_ia_rival.js';
-import { AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa } from './c07_escena_sala.js';
-import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
+import { AVATAR_IDENTIDADES, AVAT_ANTEBRAZO, AVAT_BRAZO, applyBallSkin, bolaTex, createAvatarRival, createBall, createBlobShadow, createChampDecor, createChispas, createCristalesCripto, createEstelaPoder, createNubePrismas, createOndaEsfera, createRoom, createTable, ikDosHuesos, relayoutMesa } from './c07_escena_sala.js';
+import { HALL, applyHallVariant, createBounceMarkers, createCalibPanel, createChampRoom, createConfetti, createFanfareBanner, createHall, createHeatmapMesa, createNuevoSetBanner, createScoreboard, createTelemPanel, drawArcanoPanel, drawArcanoSalir, drawHallGloria, drawHallSign, montarArcano, sbDibujaAvatar, sbDibujaBandera, sbDibujaMarco, sbRadioAvatarEnMarco, updateArcanoFx, updateHallFx } from './c08_hall_hud.js';
 import { NetLink, PPNET } from './c09_red_netlink.js';
+import { DoblesMesh } from '../modules/net_dobles.js';   // FASE 251 · malla de 4
 import { RedSocial } from './c09c_red_social.js';
 import { AIM_BLADE, AIM_BX, AIM_BY, AIM_BZ, AIM_FACE, AIM_FWD, AIM_RIGHT, AIM_XA, AIM_Z, AI_TOSS_T, BALL_HAND_LIFT, CHAMPS_STATE, MENU_LOGO_SRC, SWING_POSE, aimM, aimPitchQ, aimRollQ, closAx, closQ, closX, poseQ, swingV } from './c10_menu_saque.js';
 import { ChampLoader, NORMAS_SKIN, muDir, muGrip, muHead, muQ, muRaycaster, netTmpP, netTmpQ, netTmpV, pcA, pcC, pcN, pcT } from './c11_champloader.js';
@@ -26098,33 +33016,43 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 /* r96 · VIGILANTE DE BLOQUEO + BARÓMETRO DE ERRORES (el informe del dueño:
  * «otra vez el bloqueo del juego tan pronto le damos a jugar» — el sandbox
  * no puede crear una sesión XR, así que el diagnóstico viaja en el JUEGO).
- *  1 · CUALQUIER excepción/rechazo no capturado se suelta YA por sendBeacon
- *      (IPC aparte del hilo JS: llega aunque el juego esté congelado) y
- *      queda en localStorage (ppxr_js_error) para leerla en el visor.
+ *  1 · CUALQUIER excepción/rechazo no capturado se suelta YA por la CASA
+ *      (__PP_TELE.ev → GameAnalytics, error con todos los campos) y queda
+ *      en localStorage (ppxr_js_error) para leerla en el visor.
  *  2 · Un tick de requestAnimationFrame guarda el latido; un setInterval
  *      (planificador DISTINTO: sigue vivo durante un bloqueo del bucle)
  *      detecta silencios ≥1,6 s en juego y suelta freeze_report con el
  *      contexto (estado, XR, hall, menú, GLB) + los últimos 12 huecos de
  *      frame (distingue tormenta de shaders de bloqueo total). Máximo 5
  *      informes por episodio; el contador se rearma al volver a latir.
- *  3 · Latido cada 30 s SOLO en XR presentando: garantiza que el pipeline
- *      de telemetría se vea vivo sin esperar un error.
- * El endpoint es el MISMO del TELE de la casa; si el worker cae, localStorage
- * conserva el informe (ppxr_freeze_report) para recuperarlo en el visor. */
+ *  3 · Latido cada 30 s SOLO en XR presentando: garantiza que la telemetría
+ *      se vea viva sin esperar un error.
+ * r127 · GA1 · el transporte ya NO es sendBeacon al worker de Cloudflare
+ * (cuota gratuita agotada): el vigilante suelta POR EL TELE DE LA CASA y
+ * GameAnalytics recibe js_error/js_rejection/freeze_report/vr_latido/
+ * anim_shield como errores/design con todos los campos. Si el propio TELE
+ * muriera, localStorage conserva el informe (ppxr_*) para el visor. */
 (function () {
   if (typeof window === 'undefined') return;
-  const EP = 'https://crazypp-tele.escala3dcorreoia.workers.dev/api/tele';
   const suelta = (ev) => {
     try {
-      ev.v = window.__PP_VERSION || '?';
-      let sid = 'ns';
-      try { sid = sessionStorage.getItem('ppxr_sid') || sid; } catch (e1) { /* */ }
-      ev.sid = sid;
       ev.ts = Date.now();
-      const cuerpo = JSON.stringify([ev]);
-      try { if (navigator.sendBeacon) navigator.sendBeacon(EP,
-        new Blob([cuerpo], { type: 'text/plain;charset=UTF-8' })); } catch (e2) { /* */ }
-      try { localStorage.setItem('ppxr_' + ev.e, cuerpo); } catch (e3) { /* */ }
+      const nombre = String(ev.e || 'vigia');
+      const datos = Object.assign({}, ev); delete datos.e;
+      // r127 · por la casa: __PP_TELE añade v/sid y lo manda a GA
+      if (window.__PP_TELE && window.__PP_TELE.ev) {
+        window.__PP_TELE.ev(nombre, datos);
+      }
+      try {
+        localStorage.setItem('ppxr_' + nombre,
+          JSON.stringify([Object.assign({
+            v: window.__PP_VERSION || '?',
+            sid: (function () {
+              try { return sessionStorage.getItem('ppxr_sid') || 'ns'; }
+              catch (eS) { return 'ns'; }
+            })(),
+          }, ev)]));
+      } catch (e3) { /* */ }
     } catch (e0) { /* jamás rompe el juego */ }
   };
   window.addEventListener('error', (eE) => suelta({ e: 'js_error',
@@ -26226,7 +33154,13 @@ const BOLA_SPIN_GANANCIA = BOLA_TUNE.spinGanancia;
  * misma base temporal que la bola — con frames de 33-83 ms la velocidad
  * del swing ya no se infla (Δpos real ÷ cap de 1/30) y el golpe no depende
  * del lag del casco. Frames < 33 ms (72-120 Hz): dt == dtFis, bit a bit. */
-const PASO_TUNE = { uiMax: 1 / 30, fisMax: 1 / 45 };
+// AUDIT3 · fisMax 1/45 → 1/30 (informe del dueño: «las partidas van muy
+// lentas, van a cámara lenta… con el tiempo se recupera»): con el cap de
+// 22,2 ms todo frame de 22-33 ms (30-45 FPS) integraba MENOS tiempo del
+// real — la bola al 66-100 % y el vuelo se LEÍA a cámara lenta justo en
+// los baches del arranque. El cap sigue blindando el barrido (33 ms máx =
+// 16 subpasos a 480 Hz, dentro del tope 96) y a 72/90/120 Hz nunca toca.
+const PASO_TUNE = { uiMax: 1 / 30, fisMax: 1 / 30 };
 /* MOD90 (v3.8.0) · fisMax 1/12 → 1/45 (espec del dueño): el cap del dt de
  * física baja a 22,2 ms para el DESACOPLAO ESTRICTO física/render — a 72/90
  * o 120 Hz el dt real de frame nunca lo toca (13,9/11,1/8,3 ms); solo
@@ -26288,10 +33222,23 @@ const PERF_FFR_MODOS = {
  * gobernador SUBE cuando sobra (_stepUp vuelve al techo del tier con 20 s
  * seguidos de margen): la nitidez se gana jugando; la fluidez se hereda
  * de fábrica. */
+/* r252 · BLINDAJE1 · FOVEACIÓN CERO (petición del dueño: «no sé si es
+ * foveated pero es muy molesto y no permite jugar bien… sin tirones ni
+ * efectos raros de render»): la foveación fija — los anillos de compresión
+ * que se mueven al girar la cabeza o al moverse rápido — se RETIRA por
+ * completo: fovea 0 en los tres perfiles y techo foveaMax() = 0. La
+ * fluidez la garantiza la escalera de TASA 90→72→60 y el piso de escala
+ * 1.0 (r250); la imagen queda COMPLETA, sin anillos ni deformaciones. */
+/* r254 · FLUID2 · TIERS HONESTOS (auditoría con agentes): la configuración
+ * r250×r252 (escala alta + foveación 0) dejó a la Quest 2 sin margen y al
+ * gobernador sin más remedio que la tasa. Los perfiles prometen lo que el
+ * casco SOSTIENE en sesión larga: Quest 2 vuelve al muestreo nativo 1,00 y
+ * el perfil genérico baja a 1,10; la Quest 3 mantiene 1,25/90. La fovea
+ * nace a 0: la palanca sutil es del GOBERNADOR, no de fábrica. */
 const PERF_TIERS = {
-  quest3: { label: 'Quest 3', scale: 1.25, fovea: 0.45, rate: 90 },
-  quest2: { label: 'Quest 2', scale: 1.05, fovea: 0.65, rate: 72 },
-  gen: { label: 'VR', scale: 1.20, fovea: 0.55, rate: 72 },
+  quest3: { label: 'Quest 3', scale: 1.25, fovea: 0, rate: 90 },
+  quest2: { label: 'Quest 2', scale: 1.00, fovea: 0, rate: 72 },
+  gen: { label: 'VR', scale: 1.10, fovea: 0, rate: 72 },
 };
 /* =====================================================================
  *  r76 · FASE 172 · CADENCIA ASEGURADA — el dueño fija la barra: «al
@@ -26303,6 +33250,12 @@ const PERF_TIERS = {
  *  media y peor segundo ≥55 (72 sostenidos con margen).
  *  ===================================================================== */
 const PERF_PISO = 72;
+/* r253 · FLUID1 · PISO DE ESCALA de la resolución dinámica honesta: la
+ * última palanca de imagen antes de admitir derrota. La EMERGENCIA A 60 Hz
+ * de r76 se RETIRA — era la «cámara lenta»: el compositor repinta con la
+ * pose vieja y el mundo se arrastra. Con el casco al límite la imagen se
+ * suaviza (0,90 → 0,80) y la TASA JAMÁS baja de 72. */
+const PERF_ESCALA_MIN = 0.80;
 class PerfManager {
   constructor(game) {
     this.g = game;
@@ -26324,6 +33277,14 @@ class PerfManager {
     this._upCool = 0;
     this._sessScale = null;       // escala con la que NACIÓ esta sesión
     this._recal = false;          // petición manual pendiente
+    // r256 · FLUID3 · MODO MÁXIMA FLUIDEZ (el interruptor del dueño):
+    // 72 Hz + muestreo nativo 1,00 + fovea techo 0,30 + MAPA DE SOMBRAS
+    // FUERA + gobernador congelado (sin sonda, sin subidas). El máximo
+    // margen posible de la GPU — y si aun así el visor marca 45, la
+    // evidencia apunta a TÉRMICA, no a configuración.
+    this.maxFluidez = false;
+    this._sombras512 = false;    // r257 · FLUID4 · palanca 512² del gobernador
+    this._sombraFluidezON = false;  // AUDIT5 · sombra bola en máxima fluidez YA aplicada
     this._detectTier();
     this._load();
     try { window.__PP_PERF = this; } catch (e) { /* */ }
@@ -26350,7 +33311,13 @@ class PerfManager {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(PERF_LS) || 'null'); } catch (e) { d = null; }
     if (d && d.tier === this.tier && typeof d.scale === 'number') {
-      this.scale = d.scale;
+      // r250 · MESAS1 · la nitidez tiene PISO: un perfil guardado por la
+      // auto-calibración vieja (escala 0,8) no puede volver a nacer borroso.
+      // r253 · FLUID1 · honesto en AMBOS lados: lo guardado nace dentro de
+      // [0,80..perfil] — la resolución dinámica nueva (0,80) es legítima y
+      // lo que exceda al perfil del casco se clamp al nacer.
+      this.scale = Math.min(PERF_TIERS[this.tier].scale,
+        Math.max(PERF_ESCALA_MIN, d.scale));
       this.fovea = typeof d.fovea === 'number' ? d.fovea : PERF_TIERS[this.tier].fovea;
       // r76 · perfil guardado bajo el piso 72 → se recupera al piso (la
       // barra del dueño manda; el gobernador regala imagen, no tasa)
@@ -26358,22 +33325,33 @@ class PerfManager {
       this.auto = d.auto !== false;
       this.ffr = PERF_FFR_MODOS[d.ffr] != null ? d.ffr : 'def';
       this.lastCal = d.cal || null;
+      this.maxFluidez = d.maxFluidez === true;   // r256 · FLUID3
     } else {
       const t = PERF_TIERS[this.tier];
-      this.scale = t.scale; this.fovea = t.fovea; this.rate = t.rate;
+      this.scale = t.scale; this.rate = t.rate;
       if (d && PERF_FFR_MODOS[d.ffr] != null) this.ffr = d.ffr;
     }
-    // r96 · el tope del dueño se respeta SIEMPRE al nacer
+    // r254 · FLUID2 · la fovea es palanca del GOBERNADOR, no de fábrica:
+    // nace SIEMPRE a 0 (imagen completa). r256 · FLUID3 · el save YA NO la
+    // arrastra al nacer — un perfil viejo guardado con 0,55 nacía a 0,30
+    // por el clamp; el gobernador la sube en vivo si el casco lo necesita.
+    this.fovea = 0;
     this.fovea = Math.min(this.fovea, this.foveaMax());
   }
-  /** r96 · techo de fovea: el tope del dueño (FFR) o el techo honesto 0,65
-   *  (antes el gobernador llegaba a 0,8 — anillos de compresión visibles
-   *  en plena vista, la «deformación» que reportó el dueño). */
+  /** r96 · techo de fovea: el tope del dueño (FFR) o el techo honesto
+   *  0,55 (r250 · MESAS1: era 0,65 — dueño: «evitar glitches... siempre
+   *  una configuración nítida»; la foveación alta leía como anillos que
+   *  se movían al girar la cabeza. La fluidez la garantiza la escalera de
+   *  TASA 90→72→60, no la compresión periférica). */
   foveaMax() {
-    if (this.ffr !== 'def' && PERF_FFR_MODOS[this.ffr] != null) {
-      return PERF_FFR_MODOS[this.ffr];
-    }
-    return 0.65;
+    // r254 · FLUID2 · la foveación vuelve como PALANCA SUTIL del gobernador
+    // con techo 0,30 (la de 0,55/0,65 que se leía como anillos al girar la
+    // cabeza se jubiló en r252 por decisión del dueño). De fábrica y con
+    // el menú abierto: 0 — imagen COMPLETA. Sólo el gobernador la sube a
+    // pasos de 0,08 cuando el casco no sostiene, y jamás por encima de
+    // 0,30: imperceptible. Las preferencias FFR manuales siguen jubiladas
+    // (el dueño nunca elige anillos).
+    return 0.30;
   }
   /** r96 · ajusta el tope de nitidez EN VIVO ('max'|'alta'|'normal'|'rinde'|'def'). */
   setFfr(mode) {
@@ -26393,7 +33371,7 @@ class PerfManager {
       localStorage.setItem(PERF_LS, JSON.stringify({
         tier: this.tier, auto: this.auto, scale: +this.scale.toFixed(3),
         fovea: +this.fovea.toFixed(3), rate: this.rate, cal: this.lastCal,
-        ffr: this.ffr,
+        ffr: this.ffr, maxFluidez: this.maxFluidez === true,
       }));
     } catch (e) { /* almacenamiento ausente */ }
   }
@@ -26407,11 +33385,13 @@ class PerfManager {
 
   /** foveation + tasa objetivo al vuelo (dentro de la sesión XR) */
   applyLive() {
-    try { this.g.renderer.xr.setFoveation(this.fovea); } catch (e) { /* */ }
+    try { this.g.renderer.xr.setFoveation(Math.min(this.fovea, 0.30)); } catch (e) { /* */ }
     const s = this.g.renderer.xr.getSession && this.g.renderer.xr.getSession();
     if (s && s.supportedFrameRates && s.updateTargetFrameRate) {
       try {
-        const rates = s.supportedFrameRates.filter((f) => f >= 55 && f <= this.rate + 0.5);
+        // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ la tasa objetivo = 72 SIEMPRE
+        const tasaObj = this.maxFluidez ? PERF_PISO : this.rate;
+        const rates = s.supportedFrameRates.filter((f) => f >= 55 && f <= tasaObj + 0.5);
         if (rates.length) {
           const best = Math.max(...rates);
           if (best > 0 && Math.abs((s.frameRate || 0) - best) > 0.5) s.updateTargetFrameRate(best);
@@ -26426,15 +33406,21 @@ class PerfManager {
     this._ema = 0; this._emaN = 0; this._hist.length = 0;
     this._coolDown = 0; this._upStreak = 0; this._upCool = 0;
     // tasa del perfil (el casco nunca pasa de lo que el perfil pide)
+    // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ la tasa se clava a 72 y la
+    // sonda de arranque NO corre (el gobernador está congelado)
     try {
+      const tasaXR = this.maxFluidez ? Math.min(this.rate, PERF_PISO) : this.rate;
       if (session && session.supportedFrameRates && session.updateTargetFrameRate) {
-        const cand = session.supportedFrameRates.filter((f) => f <= this.rate + 0.5);
+        const cand = session.supportedFrameRates.filter((f) => f <= tasaXR + 0.5);
         const best = cand.length ? Math.max(...cand) : 0;
         if (best > 0 && best > (session.frameRate || 0)) session.updateTargetFrameRate(best);
       }
     } catch (e) { /* tasa por defecto del runtime */ }
+    // AUDIT5 · SOMBR5 · la sombra de la bola nace en máxima fluidez
+    // (512² + fuera del mapa) — decisión del dueño tras la auditoría
+    this.sombraFluidez();
     // sonda: sin calibración de este casco o RECALIBRAR pedido a mano
-    if (this.auto && (this._recal || !this.lastCal)) {
+    if (this.auto && !this.maxFluidez && (this._recal || !this.lastCal)) {
       this._recal = false;
       this.probeStart('boot');
     }
@@ -26476,21 +33462,23 @@ class PerfManager {
     if (p.round === 0) this.fovea = Math.min(this.foveaMax(), this.fovea + 0.10);
     else if (p.round === 1) {
       // 90 → 72: más presupuesto de GPU por frame SIN bajar del piso; en
-      // cascos que ya van a 72 regala ESCALA
+      // cascos que ya van a 72 regala ESCALA (r250 · piso 1,0: nunca
+      // POR DEBAJO del muestreo nativo — dueño: «siempre nítida»)
       if (this.rate > PERF_PISO + 0.5) this.rate = PERF_PISO;
-      else this.scale = Math.max(0.8, this.scale - 0.15);
+      else this.scale = Math.max(1.0, this.scale - 0.15);
     }
     else {
-      this.scale = Math.max(0.8, this.scale - 0.15);   // próxima sesión
+      this.scale = Math.max(1.0, this.scale - 0.15);   // próxima sesión
       this.fovea = Math.min(this.foveaMax(), this.fovea + 0.05);
     }
     this.applyLive();
     this.save();
     p.round++;
     if (p.round >= 3) {
-      // r76 · sin margen ni al mínimo de imagen: 72 Hz como suelo digno;
-      // 60 SOLO si la media ni siquiera llega a 60 (emergencia honesta)
-      this.rate = fpsAvg >= 60 ? Math.min(this.rate, PERF_PISO) : 60;
+      // r253 · FLUID1 · sin margen ni al mínimo de imagen: 72 Hz como suelo
+      // DIGNO Y JAMÁS MENOS — la emergencia a 60 (la cámara lenta) se
+      // jubila; la imagen se ajusta en el gobernador, el reloj no se toca
+      this.rate = Math.min(this.rate, PERF_PISO);
       this.lastCal = { fps: Math.round(fpsAvg), when: Date.now(), round: 3 };
       this.applyLive();
       this.save();
@@ -26501,7 +33489,38 @@ class PerfManager {
   }
 
   /** latido por frame (animate): EMA de FPS, sonda y gobernador */
+  /** AUDIT5 · SOMBR5 · LA SOMBRA DE LA BOLA NACE EN MÁXIMA FLUIDEZ
+   *  (decisión del dueño tras la auditoría por frame de AUDIT4): desde que
+   *  la pala/pistola salieron del mapa (AUDIT3), la bola es el ÚNICO caster
+   *  móvil y su movimiento fuerza el volcado del depth pass CASI CADA FRAME
+   *  de rally. Palanca aplicada UNA VEZ por sesión (idempotente, reintenta
+   *  hasta que existen ballMesh/dirLight): ① la bola SALE del mapa de
+   *  sombras (shadowLever(false) — su sombra de CONTACTO, el blob que el
+   *  gameplay usa como referencia de bote, sigue dibujándose SIEMPRE) y
+   *  ② el mapa queda a 512² (¼ del coste del pass que queda, la sombra
+   *  proyectada del decorado no cambia a la vista). El gobernador ya NO la
+   *  restaura: baja el escalón de sombras y se queda ahí (el dueño manda). */
+  sombraFluidez() {
+    if (this._sombraFluidezON) return false;
+    try {
+      const listo = () => this.g.ballMesh && this.g.ballMesh.castShadow === false &&
+        this.g.dirLight && this.g.dirLight.shadow &&
+        this.g.dirLight.shadow.mapSize.x === 512;
+      if (!listo()) {
+        if (this.g.shadowLever) this.g.shadowLever(false);
+        if (this.g.sombraResLever) this.g.sombraResLever(true);
+        if (!listo()) return false;    // piezas aún no creadas: reintento
+      }
+      this._sombraFluidezON = true;
+      this._sinSombraBola = true;      // el gobernador no la toca
+      this._sombras512 = true;
+      return true;
+    } catch (eSF) { return false; }
+  }
+
   feed(dt, presenting) {
+    // AUDIT5 · aplicación diferida de la palanca de sombras (una vez)
+    if (!this._sombraFluidezON) this.sombraFluidez();
     if (!dt || dt <= 0 || dt > 1) { /* frame raro: no contamina */ } else {
       const inst = 1 / dt;
       this._ema = this._emaN === 0 ? inst : this._ema + (inst - this._ema) * 0.06;
@@ -26540,7 +33559,9 @@ class PerfManager {
     const pTier = PERF_TIERS[this.tier];
     const menuViendo = this.g.menuOpen && this.g.menuGroup &&
       this.g.menuGroup.visible;
-    if (menuViendo && (this.fovea > pTier.fovea + 0.005 ||
+    // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ el menú NO restaura la escala
+    // por encima del nativo (el modo manda también al leer)
+    if (menuViendo && !this.maxFluidez && (this.fovea > pTier.fovea + 0.005 ||
         this.scale < pTier.scale - 0.005)) {
       this.fovea = pTier.fovea;
       this.scale = pTier.scale;
@@ -26577,27 +33598,37 @@ class PerfManager {
   }
 
   /** bajo un escalón — r76 · el piso 72 manda: tasa 90→72 primero, luego
-   *  fovea, luego escala (tope 0,8) y SOLO con la imagen al mínimo la
-   *  emergencia 60 */
+   *  fovea, luego escala (r250 · MESAS1 · tope 1,0 — la imagen nunca baja
+   *  del muestreo nativo) y SOLO con la imagen al mínimo la emergencia 60 */
   _stepDown(bajaTasa) {
     // r96 · techo del FFR también en el gobernador continuo
     // r84 · F180 · con el MENÚ ABIERTO la imagen NO se degrada (el dueño
     // está LEYENDO): fovea/escala intactas — sólo baja la tasa, que no
     // afecta a la nitidez del texto del arco.
+    // r253 · FLUID1 · «adiós a la cámara lenta» (dueño: «debe ir muy
+    // fluido y sin tirones»): con r250 (piso de escala 1,0) y r252
+    // (foveaMax=0) la escalera se quedó SIN palancas y el casco al límite
+    // aterrizaba en la emergencia a 60 Hz — el compositor repinta con la
+    // pose vieja y el juego se LEÍA A CÁMARA LENTA. Nuevo orden honesto:
+    // tasa 90→72 → fovea sutil (r254, techo 0,30) → palanca de sombra de
+    // la bola (el blob de contacto ya la dibuja) → resolución dinámica
+    // 0,90→0,80. LA TASA JAMÁS BAJA DE 72.
     const menuViendo = this.g.menuOpen && this.g.menuGroup &&
       this.g.menuGroup.visible;
     if (bajaTasa && this.rate > PERF_PISO + 0.5) {
       this.rate = PERF_PISO;
     } else if (!menuViendo && this.fovea < this.foveaMax() - 0.005) {
       this.fovea = Math.min(this.foveaMax(), this.fovea + 0.08);
-    } else if (!menuViendo && this.scale > 0.805) {
-      this.scale = Math.max(0.8, this.scale - 0.10);   // ya para la próxima
-    } else if (this.rate > PERF_PISO + 0.5) {
-      this.rate = PERF_PISO;         // entró con 90 y la imagen ya al mínimo
-    } else if (this.rate > 62) {
-      this.rate = 60;                // EMERGENCIA honesta (imagen al mínimo)
-    } else if (!menuViendo) {
-      this.scale = Math.max(0.75, this.scale - 0.05);  // colchón final
+    } else if (!menuViendo && !this._sinSombraBola && this.g.shadowLever &&
+        this.g.shadowLever(false)) {
+      this._sinSombraBola = true;   // la bola sale del mapa: una vez por sesión
+    } else if (!menuViendo && !this._sombras512 && this.g.sombraResLever &&
+        this.g.sombraResLever(true)) {
+      // r257 · FLUID4 · el mapa a 512² (¼ del coste del depth pass) ANTES
+      // de tocar la escala: la imagen del juego no cambia
+      this._sombras512 = true;
+    } else if (!menuViendo && this.scale > PERF_ESCALA_MIN + 0.005) {
+      this.scale = Math.max(PERF_ESCALA_MIN, this.scale - 0.10);   // próxima sesión
     }
     this._coolDown = 15; this._upStreak = 0;
     this.applyLive(); this.save();
@@ -26607,8 +33638,14 @@ class PerfManager {
       }
     } catch (e) { /* */ }
   }
-  /** sube un escalón si sobra margen (nunca por encima del perfil base) */
+  /** sube un escalón si sobra margen (nunca por encima del perfil base)
+   *  r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ JAMÁS sube: el modo es un pacto
+   *  AUDIT5 · SOMBR5 · el escalón de sombras YA NO se restaura con margen:
+   *  la bola nace FUERA del mapa y el mapa a 512² por decisión del dueño —
+   *  el blob de contacto (la referencia de bote) siempre está; el margen
+   *  sobrante lo recoge la tasa/fovea, no la sombra. */
   _stepUp() {
+    if (this.maxFluidez) return;
     const p = PERF_TIERS[this.tier];
     let subido = false;
     if (this.scale < p.scale - 0.005) {
@@ -26633,7 +33670,41 @@ class PerfManager {
       probeRound: this.probe ? this.probe.round : -1,
       lastCal: this.lastCal, sessionRate: s && s.frameRate ? Math.round(s.frameRate) : 0,
       presenting: !!this.g.renderer.xr.isPresenting,
+      maxFluidez: this.maxFluidez === true,   // r256 · FLUID3
+      // AUDIT5 · SOMBR5 · estado de la palanca de sombras (para QA/AJUSTES)
+      sombraBolaFluidez: this._sombraFluidezON === true,
+      sombraMapa512: this._sombras512 === true,
     };
+  }
+  /** r256 · FLUID3 · MODO MÁXIMA FLUIDEZ: el interruptor del dueño.
+   *  ON  → 72 Hz · muestreo nativo 1,00 · fovea ≤0,30 · MAPA DE SOMBRAS
+   *         FUERA (el blob de contacto sigue dibujándose) · gobernador
+   *         congelado (sin sonda, sin _stepUp). El máximo margen posible.
+   *  OFF → vuelta al perfil del tier (el mapa de sombras vuelve; la escala
+   *         nativa aplicada en caliente se conserva hasta la próxima sesión). */
+  setMaxFluidez(on) {
+    this.maxFluidez = !!on;
+    if (this.maxFluidez) {
+      this.rate = Math.min(this.rate, PERF_PISO);
+      this.scale = Math.min(this.scale, 1.0);
+      this.fovea = Math.min(this.fovea, 0.30);
+      this.probe = null;                 // sin sonda en marcha
+      this._upStreak = 0;
+      if (this.g.shadowLever) this.g.shadowLever(false);
+      if (this.g._sombrasMapa) this.g._sombrasMapa(false);
+    } else {
+      const t = PERF_TIERS[this.tier];
+      this.rate = Math.max(PERF_PISO, t.rate);
+      this.scale = t.scale;
+      this.fovea = Math.min(t.fovea, this.foveaMax());
+      // AUDIT5 · SOMBR5 · al apagar el modo, la bola NO vuelve al mapa y el
+      // mapa NO vuelve a 1024²: la sombra de la bola queda en MÁXIMA FLUIDEZ
+      // POR DEFECTO (512² + fuera del mapa — decisión del dueño; el blob de
+      // contacto sigue SIEMPRE). Sólo se restaura el PASS entero que el
+      // modo apagó (sombras del decorado).
+      if (this.g._sombrasMapa) this.g._sombrasMapa(true);
+    }
+    this.applyLive(); this.save();
   }
   setTier(t) {
     if (!PERF_TIERS[t]) return;
@@ -26642,6 +33713,13 @@ class PerfManager {
     this.scale = d.scale; this.rate = d.rate;
     this.fovea = Math.min(d.fovea, this.foveaMax());   // r96: el tope FFR manda
     this.lastCal = null;
+    // r256 · FLUID3 · si el MODO MÁXIMA FLUIDEZ está ON, el perfil elegido
+    // no rompe el pacto (el modo re-fuerza tasa/escala al aplicar)
+    if (this.maxFluidez) {
+      this.rate = Math.min(this.rate, PERF_PISO);
+      this.scale = Math.min(this.scale, 1.0);
+      this.fovea = 0;
+    }
     this.applyToRenderer(); this.save();
   }
   _detectTierSilent() {
@@ -26946,6 +34024,12 @@ const PODERES_PALA = [
   { id: 'cripto', dur: ARCANO_CFG.ventanas.cripto, nombre: () => T('poder_cripto'),
     voz: VOZ_PODER_CRIPTO, vozEn: VOZ_PODER_CRIPTO_EN, png: PNG_PODER_CRIPTO },
 ];
+// TIENDA1 · fase 238 · el precio ÚNICO de un superpoder en la tienda
+// («por conseguirlos o comprarlos» — dueño): las coronaciones siguen
+// liberando al azar GRATIS y la BOLA LOCA nace de serie; esta cifra sólo
+// manda en la cartela de SUPERPODERES de la tienda. Un solo dato — el
+// dueño lo afina aquí sin tocar la rejilla.
+const TIENDA_PODER_COSTE = 500;
 // r39 (v3.6.135) · LA GALERÍA DEL ARCANO — el TIPO de cada poder para la
 // ficha (ataque/defensa/distracción) y su color. Junto al registro a
 // propósito: un poder nuevo declara aquí SU tipo (si no, nace DEFENSA).

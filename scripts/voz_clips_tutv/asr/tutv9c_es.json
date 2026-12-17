@@ -1,0 +1,14 @@
+{
+  "created": 1796806249,
+  "id": "20261209165049260fc24b2d6f4549",
+  "request_id": "20261209165049260fc24b2d6f4549",
+  "text": "Para su poder se ve con un icono identificativo sobre el mango de tu pala, se lanza apretando el gatillo y dura diez segundos. Lucha con el rival y vencelo.",
+  "usage": {
+    "completion_tokens": 50,
+    "prompt_tokens": 196,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 246
+  }
+}

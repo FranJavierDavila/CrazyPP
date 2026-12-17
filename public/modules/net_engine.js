@@ -39,6 +39,11 @@ export function initNetEngine({ T: t, DIMS: d, mountQuatFor: mq,
 }
 
 /* ═══════════ c09_red_netlink.js (verbatim, salvo VP.BUILD) ═══════════ */
+/* FASE 251 · DOBLES · rascadores reutilizados de la involución dbRaw
+ * (cero allocations por paquete — el estándar del bundle desde r43). */
+const _dbTmpP = new THREE.Vector3();
+const _dbTmpV = new THREE.Vector3();
+const _dbTmpS = new THREE.Vector3();
 
 export class NetLink {
   constructor(game) {
@@ -52,8 +57,15 @@ export class NetLink {
     // r74 · FASE 169 · modalidad y visibilidad de MI sala (viajan en el
     // latido de presencia): el listado público sólo anuncia vis='pub'.
     // PRIVADA por defecto: una sala jamás se anuncia salvo elección.
-    this.modoSala = 'normal';  // 'normal' | 'duelos'
+    this.modoSala = 'normal';  // 'normal' | 'duelos' | 'doblesIA' | 'dobles4'
     this.visSala = 'pri';      // 'pub' | 'pri'
+    // FASE 251 · DOBLES · sala ampliada: el 1v1 sigue siendo host + 1
+    // invitado (this.conn); DOBLES 4 admite hasta 2 invitados MESH extra
+    // (sólo señalización/voz/roster — la partida corre por los enlaces v2
+    // de la malla que c09d abre entre cada par). _salaMax lo fija hostRoom.
+    this._salaMax = 2;
+    this.guests = new Map();       // peerId → DataConnection (invitados extra)
+    this._guestNames = new Map();  // peerId → nombre declarado ('hi')
     this.status = 'off';       // off|creating|waiting|joining|online|error
     this.code = '';            // código de sala (propio o introducido)
     this.online = false;
@@ -286,6 +298,39 @@ export class NetLink {
     out.set(-a[0], a[1], -3.2 - a[2]);
     return out;
   }
+  /* FASE 251 · DOBLES ONLINE · pose del COMPAÑERO (mismo lado físico):
+   * la pose viaja cruda (marco local del emisor) y el compañero RECENTRA
+   * la mesa igual que yo — su marco local ES mi marco compartido. La
+   * involución R(z) = −3.2−z lo mandaría al lado contrario: identidad
+   * pura. Hermana de posFromNetPose para el modo dobles. */
+  static posFromNetPoseRaw(a, out) {
+    out.set(a[0], a[1], a[2]);
+    return out;
+  }
+  static quatFromNetRaw(a, out) {
+    out.set(a[0], a[1], a[2], a[3]);
+    return out;
+  }
+  /* FASE 251 · DOBLES · INVOLUCIÓN R del wire pre-espejado → marco
+   * compartido: en Modo A el emisor pre-espeja (posToNet/_stateNet) para
+   * el receptor OPUESTO; el COMPAÑERO del mismo lado deshace ese espejo
+   * con la misma involución (−x, −3.2−z) y recupera las coordenadas del
+   * marco compartido. out reutilizable — cero allocations por paquete. */
+  static posInvolucra(a, out) {
+    const o = out || _dbTmpP;
+    o.set(-a[0], a[1] + DIMS.tableTopY, -3.2 - a[2]);
+    return o;
+  }
+  static vecInvolucra(a, out) {
+    const o = out || _dbTmpV;
+    o.set(-a[0], a[1], -a[2]);
+    return o;
+  }
+  static spinInvolucra(a, out) {
+    const o = out || _dbTmpS;
+    o.set(-a[0], a[1], -a[2]);
+    return o;
+  }
   /** pose cruda (marco del emisor, Y ya anclada a MI tapete) → marco NET
    *  canónico de eventos ([-x, y−T, −3.2−z]) — el MISMO marco de ev.p
    *  para que el validador compare peras con peras (spec §12). */
@@ -335,6 +380,9 @@ export class NetLink {
     this.teardown();
     this.role = 'host';
     this.code = this.genCode();
+    // FASE 251 · DOBLES · capacidad de la sala por modalidad: 1v1 y
+    // «2 humanos + 2 IA» = 2; «dobles4» = 4 (host + 3 invitados).
+    this._salaMax = (this.modoSala === 'dobles4') ? 4 : 2;
     this.setStatus('creating', T('status_creating'));
     // v2.25: micrófono TEMPRANO, en este gesto 2D del menú (fuera de VR).
     // Pedirlo en plena sesión XR provoca el cambio de ruta de audio de
@@ -347,12 +395,16 @@ export class NetLink {
   }
 
   /* ---------------- unirse con código (invitado) ---------------- */
-  joinRoom(code) {
+  joinRoom(code, opts) {
     if (!this.available()) { this.setStatus('error', T('net_unavailable')); return; }
     if (this.status === 'joining' || this.status === 'online') return;   // v2.24
     this.teardown();
     this.role = 'guest';
     this.code = (code || '').toUpperCase().trim();
+    // FASE 251 · DOBLES 4 · salaSolo: el invitado 2.º/3.er se une SOLO a
+    // la sala (señalización/voz/roster) — su partida corre por los enlaces
+    // de la malla que DoblesMesh abre hacia cada miembro, no por this.conn.
+    this._salaSolo = !!(opts && opts.salaSolo);
     if (!/^[A-Z0-9]{5}$/.test(this.code)) {
       this.setStatus('error', T('invalid_code'));
       return;
@@ -398,12 +450,35 @@ export class NetLink {
       // del invitado: «Rival conectado» y partida contra el atacante,
       // con mstart/startV2 del secuestrador). El invitado SOLO inicia
       // salidas (wireConn/joinRoom): toda conexión ENTRANTE se rechaza.
-      if (this.role !== 'host') { try { conn.close(); } catch { /* */ } return; }
+      if (this.role !== 'host') {
+        // FASE 251 · DOBLES 4 · la malla de 4 NECESITA que los invitados
+        // acepten conexiones entrantes de FELLOWS (el dialer es el peerId
+        // menor de cada par — nunca los dos). El guard r146 sigue cerrando
+        // todo lo demás: sólo pasa un peerId presente en el allow-list que
+        // DoblesMesh alimenta con el roster, y la conn va al módulo.
+        if (this._meshAllow && this._meshAllow.has(conn.peer)) {
+          this.game?.onDoblesMeshIn?.(conn);
+          return;
+        }
+        try { conn.close(); } catch { /* */ } return;
+      }
       // r122 · una sala = un rival: con conexión VIVA se rechaza el nuevo;
       // si sólo queda un RESTO cerrado de una sesión anterior se aparta y
       // se acepta el entrante (antes un conn a medio abrir era reemplazado
       // en silencio → startV2 dos veces y dos peers alimentando onData).
-      if (this.conn && this.conn.open) { conn.close(); return; }
+      // FASE 251 · DOBLES 4 · TODOS los invitados entran como extra de
+      // SALA (señalización/voz/roster): la partida corre íntegramente por
+      // la malla de 6 enlaces que c09d arma — uniforme y sin fantasmas.
+      if (this.conn && this.conn.open) {
+        if ((this._salaMax || 2) > 2 && this.guests.size < (this._salaMax - 2) &&
+            !this.guests.has(conn.peer)) {
+          this._wireExtra(conn);
+          return;
+        }
+        conn.close(); return;
+      }
+      // FASE 251 · en dobles4 ni el PRIMER invitado abre camino 1v1
+      if (this.modoSala === 'dobles4') { this._wireExtra(conn); return; }
       if (this.conn && this.conn !== conn) { try { this.conn.close(); } catch { /* */ } }
       this.wireConn(conn);
     });
@@ -466,10 +541,24 @@ export class NetLink {
       this.setStatus('online', T('opp_connected'));
       // v3.6.71 · r79: subir el transporte binario v2 (fast + reliable) —
       // la partida arrancará con el MATCH_START sincronizado (spec §3.8)
-      this.startV2();
-      this.game?.startOnlineSession();
+      // FASE 251 · DOBLES 4 · salaSolo: nada de transporte de partida —
+      // el miembro extra vive en la sala (voz/roster) y su juego corre
+      // por la malla de DoblesMesh.
+      if (!this._salaSolo) {
+        this.startV2();
+        this.game?.startOnlineSession();
+      } else {
+        this.setStatus('online', T('opp_connected'));
+        this.game?.onSalaSoloLista?.();
+      }
       this.game?.audio?.kick();  // v2.25: rescate de audio al abrir la sesión
       this.initVoice().catch(() => { /* sin voz, sin problema */ });
+      // FASE 251 · DOBLES 4 · el anfitrión anuncia el roster (1 humano
+      // conectado) para que la malla de 4 se arme desde el primer segundo.
+      if (this.role === 'host' && ((this._salaMax || 2) > 2 || this.modoSala === 'dobles4')) {
+        this.broadcastSala({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' });
+        this.game?.onDoblesRoster?.(this._rosterMS(), this.peer ? this.peer.id : '');
+      }
       if (this.role === 'guest' && this.peer) {
         // v2.25: la llamada de voz la INICIA EL INVITADO hacia el ID de la
         // sala (el anfitrión responde en peer.on('call')). Antes la iniciaba
@@ -482,11 +571,90 @@ export class NetLink {
             if (c) this.wireCall(c);
           }
         });
+        // FASE 251 · DOBLES · saludo de sala: el nombre propio alimenta el
+        // roster que el anfitrión difunde (nombres de los 4 en el marcador).
+        try { this.send({ t: 'hi', n: String(this.game?.netNombre?.() || '').slice(0, 16) }); } catch { /* */ }
       }
     });
-    conn.on('data', (d) => this.onData(d));
+    conn.on('data', (d) => this.onData(d, conn));
     conn.on('close', () => this.onPeerGone(T('peer_gone')));
     conn.on('error', () => this.onPeerGone(T('conn_lost')));
+  }
+
+  /* ------------- FASE 251 · DOBLES · sala de 4 (sala MESH) -------------
+   * El anfitrión acepta hasta _salaMax−1 invitados: el PRIMERO por el
+   * camino 1v1 completo (wireConn) y los EXTRA como invitados de SALA
+   * (señalización/voz/roster). La malla de datos de la partida la abre
+   * c09d (DoblesMesh) entre cada par con su propio transporte v2; el
+   * anfitrión aquí SOLO reenvía señalización ({t:'sig'}) y difunde el
+   * roster ({t:'roster'}) con los peerId del broker de cada miembro. */
+  _wireExtra(conn) {
+    this.guests.set(conn.peer, conn);
+    conn.on('data', (d) => this._onSalaJSON(conn, d));
+    conn.on('close', () => this._extraGone(conn));
+    conn.on('error', () => this._extraGone(conn));
+    conn.on('open', () => {
+      // el recién llegado recibe el roster completo y el resto también
+      try {
+        conn.send({ t: 'modo', md: this.modoSala, salaSolo: 1 });
+        conn.send({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' });
+      } catch { /* */ }
+      this.broadcastSala({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' }, conn.peer);
+      this.game?.onDoblesRoster?.(this._rosterMS(), this.peer ? this.peer.id : '');
+    });
+  }
+
+  /** roster actual (sin el anfitrión: su id viaja aparte en hostId) */
+  _rosterMS() {
+    const ms = [];
+    if (this.conn && this.conn.open) ms.push({ id: this.conn.peer, n: this._guestNames.get(this.conn.peer) || '' });
+    for (const [pid] of this.guests) ms.push({ id: pid, n: this._guestNames.get(pid) || '' });
+    return ms;
+  }
+
+  /** FASE 251 · DOBLES 4 · mstart por todo el roster (el anfitrión de
+   *  dobles4 no tiene this.conn: el JSON de control viaja por broadcast) */
+  sendRelSala(obj) {
+    try { if (this.conn && this.conn.open) this.conn.send(obj); } catch { /* */ }
+    this.broadcastSala(obj);
+  }
+
+  /** JSON de sala de los invitados extra: saludo, señalización de la
+   *  malla y nada más (la partida no corre por esta conn). */
+  _onSalaJSON(conn, d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'hi') {
+      if (d.n) {
+        this._guestNames.set(conn.peer, String(d.n).slice(0, 16));
+        this.broadcastSala({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' });
+        this.game?.onDoblesRoster?.(this._rosterMS(), this.peer ? this.peer.id : '');
+      }
+      return;
+    }
+    if (d.t === 'sig' && d.to) {
+      // relay de señalización de la malla: al invitado destino si está
+      const dst = this.guests.get(d.to);
+      try { if (dst && dst.open) dst.send({ t: 'sig', from: conn.peer, pay: d.pay }); } catch { /* */ }
+      return;
+    }
+  }
+
+  _extraGone(conn) {
+    if (this.guests.get(conn.peer) === conn) this.guests.delete(conn.peer);
+    this._guestNames.delete(conn.peer);
+    // abandono digno: el roster actualizado avisa a todos (c09d decide UX)
+    this.broadcastSala({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' });
+    this.game?.onDoblesRoster?.(this._rosterMS(), this.peer ? this.peer.id : '');
+  }
+
+  /** difunde un JSON de sala a TODOS los miembros (anfitrión → invitados) */
+  broadcastSala(obj, exceptId) {
+    try {
+      if (this.conn && this.conn.open && this.conn.peer !== exceptId) this.conn.send(obj);
+      for (const [pid, c] of this.guests) {
+        if (pid !== exceptId && c.open) c.send(obj);
+      }
+    } catch { /* */ }
   }
 
   wireCall(call) {
@@ -665,6 +833,9 @@ export class NetLink {
       pkt.y = {
         st: r.state, sv: r.server, sp: r.scorePlayer, sa: r.scoreAi,
         ms: r.message, md: r.mode, ow: this.owner, rh: r.rallyHits,
+        // FASE 251 · DOBLES · slot sacador (perspectiva del ANFITRIÓN; el
+        // invitado lo remapea: host 'player' = invitado 'mate', y viceversa)
+        ss: r.nextServerSlot || '',
         // v3.6.29 · MEJOR DE 3: la serie viaja con el estado (bo=objetivo,
         // gp/ga juegos ganados; el invitado los espeja con perspectiva)
         bo: r.bestOf, gp: r.gamesPlayer, ga: r.gamesAi,
@@ -677,6 +848,11 @@ export class NetLink {
       if (r.state === 'over') pkt.y.wn = r.scorePlayer > r.scoreAi ? 'player' : 'ai';
     }
     this.send(pkt);
+    // FASE 251 · DOBLES 4 · el sync del estado también llega a los
+    // miembros de sala (el anfitrión de dobles4 no tiene this.conn).
+    if ((this._salaMax || 2) > 2 && this.role === 'host') {
+      this.broadcastSala(pkt);
+    }
   }
 
   /** Recoge los eventos de física del ÚLTIMO frame (el dueño los emite).
@@ -721,6 +897,10 @@ export class NetLink {
       p: NetLink.posToNet(g.ball.pos),
       v: NetLink.rawPos(g.ball.vel),
       s: [+g.ball.spin.x.toFixed(2), +g.ball.spin.y.toFixed(2), +g.ball.spin.z.toFixed(2)],
+      // FASE 251 · DOBLES · mv=1 «soy tu COMPAÑERO»: el receptor aplica la
+      // involución R al wire pre-espejado (marco compartido). El 1v1 y los
+      // rivales del lado contrario van con mv=0 (identidad+Y, como siempre).
+      mv: (this.game && this.game.doblesNet && this.game._dbMiSlot() === 'mate') ? 1 : 0,
     });
   }
 
@@ -731,7 +911,7 @@ export class NetLink {
   sendDueloPower(id) { this.sendRel({ k: 'pow', p: id }); }
 
   /* --------------- recepción --------------- */
-  onData(d) {
+  onData(d, cIn) {
     if (!d || typeof d !== 'object') return;
     // r140 · GUARDIA DE SESIÓN (5ª pasada multi-agente): las entregas
     // tardías tras el teardown (WebRTC drena los encolados al cerrar) no
@@ -742,6 +922,41 @@ export class NetLink {
     // DataConnection PeerJS o por el canal reliable propio, mismo formato)
     if (d.k === 'sdp') { this._v2RemoteDesc(d.d); return; }
     if (d.k === 'ice') { this._onIce(d.c); return; }
+    // FASE 251 · DOBLES · sala de 4: roster difundido por el anfitrión y
+    // señalización de la malla reenviada (from = peerId del emisor real).
+    if (d.t === 'roster') { this.game?.onDoblesRoster?.(Array.isArray(d.ms) ? d.ms : [], d.hostId || ''); return; }
+    if (d.t === 'sig') { this.game?.onDoblesSig?.(String(d.from || ''), d.pay); return; }
+    if (d.t === 'hi') {
+      // FASE 251 · el saludo llega por CUALQUIER conn de sala (en dobles4
+      // el anfitrión no tiene this.conn: mapea por la conn entrante)
+      const pidHi = (cIn && cIn.peer) || (this.conn && this.conn.peer);
+      if (this.role === 'host' && pidHi && d.n) {
+        this._guestNames.set(pidHi, String(d.n).slice(0, 16));
+        if ((this._salaMax || 2) > 2) {
+          this.broadcastSala({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' });
+          this.game?.onDoblesRoster?.(this._rosterMS(), this.peer ? this.peer.id : '');
+        }
+      }
+      return;
+    }
+    if (d.k === 'resync-bc' && d.m) {
+      // FASE 251 · DOBLES 4 · resync del anfitrión por broadcast de sala
+      if (this.role === 'guest') this._applyResync(d.m);
+      return;
+    }
+    if (d.t === 'modo' && this.role === 'guest' && d.salaSolo) {
+      // el anfitrión me aceptó como invitado EXTRA de una sala dobles4:
+      // aborto el transporte de partida que el open pudo haber armado y
+      // paso a miembro de sala (la malla tomará el mando del juego).
+      this._salaSolo = true;
+      try { if (this._pc) { this._pc.close(); } } catch { /* */ }
+      this._pc = null; this._fast = null; this._rel = null;
+      this._fastOpen = false; this._relOpen = false;
+      this.v2 = 'fail';
+      this.setStatus('online', T('opp_connected'));
+      this.game?.onSalaSoloLista?.();
+      return;
+    }
     // v3.6.74 · r82 · paquete fast encapsulado por el TÚNEL PeerJS: mismo
     // camino que un paquete del DataChannel propio (binario intacto)
     if (d.k === 'f2' && d.b) {
@@ -818,7 +1033,12 @@ export class NetLink {
       if (this.role === 'host') {
         // r132 · F: sólo se encola golpeo con geometría sana (el legítimo
         // SIEMPRE la lleva — sendHit manda p/v incondicionalmente)
-        if (NetLink.arrOk(d.p, 3) && NetLink.arrOk(d.v, 3)) this._pendingHits.push(d);
+        // FASE 251 · DOBLES · sello del EMISOR: el pid alimenta el slot
+        // ITTF ('mate'/'ai'/'ai2') que drainNetwork anota en el árbitro.
+        if (NetLink.arrOk(d.p, 3) && NetLink.arrOk(d.v, 3)) {
+          d._dbPid = (cIn && cIn.peer) || '';
+          this._pendingHits.push(d);
+        }
       }
       else {
         if (this.owner !== 'host') this.owner = 'host';
@@ -920,6 +1140,7 @@ export class NetLink {
     y = {
       st: y.st, sp, sa,
       sv: et(y.sv, ['player', 'ai'], 'player'),
+      ss: et(y.ss, ['player', 'mate', 'ai', 'ai2'], ''),
       ow: et(y.ow, ['host', 'guest'], 'host'),
       md: et(y.md, ['match', 'survival', 'duelos'], 'match'),
       rh: num(y.rh, 999) || 0, bo: num(y.bo, 5) || 1,
@@ -953,6 +1174,14 @@ export class NetLink {
     const my = guest ? y.sa : y.sp;        // MI marcador
     const op = guest ? y.sp : y.sa;        // el del rival
     const srv = (guest ? y.sv === 'ai' : y.sv === 'player') ? 'player' : 'ai';
+    // FASE 251 · DOBLES · slot sacador con PERSPECTIVA: el 'player' del
+    // anfitrión es SU humano (para el invitado = 'mate') y su 'mate' es el
+    // invitado (= 'player'). Los slots de IA son posición compartida.
+    if (y.ss) {
+      r.nextServerSlot = guest
+        ? (y.ss === 'player' ? 'mate' : y.ss === 'mate' ? 'player' : y.ss)
+        : y.ss;
+    }
     const prevMy = r.scorePlayer, prevOp = r.scoreAi;
     const prevState = r.state, prevMode = r.mode;
     r.state = y.st; r.server = srv;
@@ -1067,8 +1296,16 @@ export class NetLink {
     const tmp = this._tv || (this._tv = new THREE.Vector3());
     const tvv = this._tv2 || (this._tv2 = new THREE.Vector3());
     const age = Math.min(0.22, Math.max(0, (performance.now() - this.remoteBallT) / 1000));
-    NetLink.posFromNet(s.p, tmp);
-    NetLink.vecFromNet(s.v, tvv);
+    // FASE 251 · DOBLES · dbRaw: la pos v1 llega pre-espejada (posToNet) —
+    // el compañero del mismo lado aplica la involución R para recuperar el
+    // marco compartido; la velocidad/spin v1 viajan CRUDOS → sin espejo.
+    if (this.dbRaw) {
+      tmp.set(-s.p[0], s.p[1] + DIMS.tableTopY, -3.2 - s.p[2]);
+      tvv.set(s.v[0], s.v[1], s.v[2]);
+    } else {
+      NetLink.posFromNet(s.p, tmp);
+      NetLink.vecFromNet(s.v, tvv);
+    }
     // cinemática EXACTA: p += v·age + ½g·age² con la velocidad SIN tocar;
     // después v += g·age (v2.91: el orden equivocado aplicaba 1,5 g)
     tmp.addScaledVector(tvv, age);
@@ -1090,7 +1327,12 @@ export class NetLink {
       const evs = this._inEvs; this._inEvs = [];
       for (const [t, x, y, z] of evs) {
         // v2.91: espejo + reanclar la Y al TAPALETTE propio (y + T)
-        const lx = -x, ly = y + T, lz = -3.2 - z;
+        // FASE 251 · DOBLES · dbRaw: el wire v1 de eventos viaja CRUDO y
+        // el compañero del mismo lado comparte el marco del emisor —
+        // identidad en x/z (solo re-anclar la Y al tapete propio).
+        const lx = this.dbRaw ? x : -x;
+        const ly = y + T;
+        const lz = this.dbRaw ? z : -3.2 - z;
         const pos = new THREE.Vector3(lx, ly, lz);
         // v2.51: remote:true — marca los eventos REENVIADOS para que
         // collectEvents NO los mande otra vez por la red (eco infinito)
@@ -1124,17 +1366,34 @@ export class NetLink {
         // r132 · F: geometría validada también aquí (redundante con la
         // frontera del onData: defensa en profundidad)
         if (!NetLink.arrOk(h.p, 3) || !NetLink.arrOk(h.v, 3)) continue;
-        NetLink.posFromNet(h.p, g.ball.pos);
-        NetLink.vecFromNet(h.v, g.ball.vel);
-        if (h.s) NetLink.spinFromNet(h.s, g.ball.spin);   // v2.25: espejado
+        // FASE 251 · DOBLES · la vista la declara el EMISOR (mv): su
+        // compañero de lado aplica la involución R al wire pre-espejado;
+        // el rival del lado contrario y el 1v1 leen identidad+Y. La MISMA
+        // regla unifica el Modo A (siempre mv=1) y el Modo B (por slot).
+        const invol = h.mv === 1 || (h.mv === undefined && this.dbRaw);
+        if (invol) {
+          g.ball.pos.set(-h.p[0], h.p[1] + DIMS.tableTopY, -3.2 - h.p[2]);
+          g.ball.vel.set(h.v[0], h.v[1], h.v[2]);
+          if (h.s) g.ball.spin.set(h.s[0], h.s[1], h.s[2]);
+        } else {
+          NetLink.posFromNet(h.p, g.ball.pos);
+          NetLink.vecFromNet(h.v, g.ball.vel);
+          if (h.s) NetLink.spinFromNet(h.s, g.ball.spin);   // v2.25: espejado
+        }
         this.owner = 'guest';
         g.audio.paddle(
           THREE.MathUtils.clamp(g.ball.pos.x / 2.5, -1, 1),
           Math.min(1, g.ball.vel.length() / 9),
         );
         g.haptic(g.paddleHand, 0.3, 40);
-        if (h.sv) g.rules.beginServeRally('ai');
-        else g.processIntents(g.rules.registerPaddleHit('ai', true));   // r81: golpe remoto
+        // FASE 251 · DOBLES · slot ITTF por EMISOR: pid → slot de la malla
+        // ('mate'/'ai'/'ai2'); Modo A (sin malla): el remoto es el mate; 1v1: 'ai'.
+        const slH = (this.game && this.game.mesh && h._dbPid)
+          ? (this.game.mesh.slotDePid(h._dbPid) || 'mate')
+          : (this.dbRaw ? 'mate' : 'ai');
+        if (h.sv) g.rules.beginServeRally(slH === 'mate' ? 'player' : 'ai', slH);
+        else g.processIntents(g.rules.registerPaddleHit(
+          slH === 'mate' ? 'player' : 'ai', true, slH));
       }
     }
   }
@@ -1293,6 +1552,19 @@ export class NetLink {
     //    abajo, en el bloque de FSM de esta misma función.)
     this._lastIceTry = 0; this._mstartAt = 0;
     this._lastRemoteHitT = 0;
+    // FASE 251 · DOBLES ONLINE (Modo A «2 humanos + 2 IA»): los dos
+    // humanos son COMPAÑEROS (mismo lado físico, marco compartido) y el
+    // anfitrión dueña las dos IA del lado contrario. dbRaw activa:
+    //  · POSE del remoto → identidad (posFromNetPoseRaw) en c12;
+    //  · BOLA v2/eventos → el receptor aplica la involución R (el emisor
+    //    ya pre-espeja: R∘preespejo = marco compartido);
+    //  · emisión AX de poses de IA (solo el anfitrión).
+    // El 1v1 clásico no toca ninguno de estos flags: camino intacto.
+    this.dbRaw = false;
+    this.dbAISend = null;          // [{pp,pq}, …] poses de IA a emitir
+    this.remoteAI = null;          // últimas poses de IA recibidas (guest)
+    this.remoteAIT = 0;            // frescura de remoteAI (performance.now)
+    this._aiAcc = 0;               // acumulador de la cadencia AX (30 Hz)
     // r140 · el dedupe de 'over' también por sesión: un rival NUEVO con el
     // mismo ganador|marcador en la partida 2 volvía a celebrar... al revés:
     // sin reset, el 'over' de la sesión 2 con la MISMA firma que la sesión
@@ -1717,7 +1989,14 @@ export class NetLink {
         const boMs = (Number.isInteger(m.bo) && m.bo >= 1 && m.bo <= 5)
           ? m.bo : 3;
         const fsMs = (m.fs === 'host' || m.fs === 'ai') ? m.fs : 'host';
-        this._mstart = { startAt: m.sa, fs: fsMs, bo: boMs, md: (m.md === 'duelos') ? 'duelos' : 'match' };
+        // FASE 251 · DOBLES · variante en el mstart (autoridad del anfitrión):
+        // db 0 = 1v1 clásico · db 1 = Modo A «2 humanos + 2 IA» · db 2 = Modo
+        // B «4 humanos» · nm = nombres de los 4 slots [A1,A2,B1,B2].
+        const dbM = (m.db === 1 || m.db === 2) ? m.db : 0;
+        const nmM = Array.isArray(m.nm)
+          ? m.nm.slice(0, 4).map((xN) => String(xN || '').slice(0, 12))
+          : null;
+        this._mstart = { startAt: m.sa, fs: fsMs, bo: boMs, md: (m.md === 'duelos') ? 'duelos' : 'match', db: dbM, nm: nmM };
         this.game?.onNetMatchStart?.(this._mstart);
         break;
       }
@@ -2133,6 +2412,27 @@ export class NetLink {
         }
       }
     }
+    // FASE 251 · DOBLES · paquete AX: poses de la IA (solo anfitrión, Modo
+    // A) a 30 Hz fijos — 21 HDR + 1 contador + 2×10 B ≈ 52 B. La pala de la
+    // IA es LENTA frente a un humano: sin jitter buffer, c12 interpola con
+    // su suavizado exponencial. Sin pose/eventos: el ACK/eco sigue vivo
+    // (la cabecera viaja siempre) para que el reloj NTP no muera.
+    if (this.dbAISend && this.dbAISend.length) {
+      this._aiAcc += dt;
+      if (this._aiAcc >= 1 / PPNET.VP.AI_HZ && bp <= 32768) {
+        this._aiAcc = 0;
+        const pkAI = {
+          seq: (this._seq + 1) & 0xffff, ack: this._ackP, ackBits: this._myAckBits(),
+          sendTime: now, echoTime: this._echoTime,
+          echoDelay: this._echoAt ? Math.min(65535, now - this._echoAt) : 0,
+          pose: null, evs: null, ai: this.dbAISend, yAnchor: DIMS.tableTopY,
+        };
+        this._seq = pkAI.seq;
+        this._clock.markSent(now);
+        const nA = PPNET.encodePacket(this._txBuf, pkAI);
+        if (nA) this._fastSend(this._txOut(nA), now);
+      }
+    }
     if (this._poseAcc < iv) {
       // los eventos de golpe/traspaso NO esperan al tick de pose (spec §5)
       if (this._pend.length) this._flushEvents(now);
@@ -2465,6 +2765,12 @@ export class NetLink {
         rp: pkt.pose.rp, rq: pkt.pose.rq, fl: pkt.pose.fl,
       });
       this._jb.autoDelay(this._poseHz, this._clock.jitter);
+    }
+    // FASE 251 · DOBLES · poses de IA entrantes (Modo A, lado del guest):
+    // se guardan con marca de frescura — c12 las interpola y pinta.
+    if (pkt.ai && pkt.ai.length) {
+      this.remoteAI = pkt.ai;
+      this.remoteAIT = now;
     }
     for (const ev of pkt.evs) {
       if (this._seenEv.has(ev.id)) continue;             // dedupe (spec §10)
@@ -2863,6 +3169,19 @@ export class NetLink {
       gw: this.lastGame || null,
       rt: this.lastRetry || null,
     });
+    // FASE 251 · DOBLES 4 · el anfitrión de dobles4 no tiene this.conn:
+    // el resync y TODO control de partida viajan por broadcast de sala.
+    if ((this._salaMax || 2) > 2) this.broadcastSala({ k: 'resync-bc', m: {
+      seq, sp: r.scorePlayer, sa: r.scoreAi, sv: r.server,
+      st: r.state, tp: r.totalPoints, gp: r.gamesPlayer, ga: r.gamesAi,
+      gn: r.gameNo, fs: r.firstServer, go: r.gameOpener,
+      lh: r.lastHitter || null, vb: !!r.validBounce,
+      rs: r.rallySeq | 0, sh: this._ball ? (this._ball.shot | 0) : 0,
+      aw: this._sync ? this._sync.appliedW : null,
+      bo: r.bestOf | 0, ar: r._appliedRally | 0, md: r.mode,
+      pt: this.lastPoint || null, gw: this.lastGame || null,
+      rt: this.lastRetry || null,
+    } });
     // v3.7.2-NETAAA · T2: los anuncios son SEND-ONCE — se limpian al
     // salir (el siguiente resync lleva los nuevos, nunca repetidos).
     this.lastPoint = null; this.lastGame = null; this.lastRetry = null;
@@ -3168,8 +3487,10 @@ export class NetLink {
       }
       // corrección suave del fantasma (sin ack, spec §5/§8)
       if (this._ball.state === 'ghost') {
-        const p = NetLink.posFromNetArr(ev.p);
-        const v = NetLink.vecFromNetArr(ev.v);
+        // FASE 251 · DOBLES · dbRaw: involución R al wire pre-espejado
+        // (marco compartido); el 1v1 lee el wire tal cual (convención r81).
+        const p = this.dbRaw ? NetLink.posInvolucra(ev.p) : NetLink.posFromNetArr(ev.p);
+        const v = this.dbRaw ? NetLink.vecInvolucra(ev.v) : NetLink.vecFromNetArr(ev.v);
         // r43 · CONVERGENCIA EN EL MOMENTO DE LA VERDAD (informe del dueño:
         // «puntos que yo veo como fallos el anfitrión los vio como buenos,
         // como si el cálculo de la mesa estuviese desplazado durante
@@ -3233,9 +3554,12 @@ export class NetLink {
       if (g.ballMesh) g.ballMesh.visible = true;
       // r81 · posFromNetArr devuelve THREE.Vector3: el glue r79 lo INDEXABA
       // (p[0] = undefined → bola NaN → «no llega nada del rival»). copy().
-      const p = NetLink.posFromNetArr(ev.p);
-      const vl = NetLink.vecFromNetArr(ev.v);
-      const sl = NetLink.spinFromNetArr(ev.s);
+      // FASE 251 · DOBLES · dbRaw: involución R al wire pre-espejado (la
+      // velocidad/spin v2 viajan espejados → también involución) y el golpe
+      // remoto es del COMPAÑERO (slot 'mate', equipo 'player').
+      const p = this.dbRaw ? NetLink.posInvolucra(ev.p) : NetLink.posFromNetArr(ev.p);
+      const vl = this.dbRaw ? NetLink.vecInvolucra(ev.v) : NetLink.vecFromNetArr(ev.v);
+      const sl = this.dbRaw ? NetLink.spinInvolucra(ev.s) : NetLink.spinFromNetArr(ev.s);
       g.ball.pos.copy(p);
       g.ball.vel.copy(vl);
       g.ball.spin.copy(sl);
@@ -3262,8 +3586,26 @@ export class NetLink {
       // catch-up visual: la bola se dibuja retrasada interpDelay→0 en 200 ms
       this._visOffMs = PPNET.VP.CATCHUP_MS;
       // regla: saque (kind 1) o golpe de rallye (kind 0)
+      // FASE 251 · DOBLES · dbRaw: el golpeador se DEDUCE de la mitad del
+      // golpe en el marco compartido (z = −3.2 − ev.p[2] > TABLE_CZ ⇒ lado
+      // humano ⇒ COMPAÑERO; z < TABLE_CZ ⇒ lado IA ⇒ la IA del anfitrión).
+      // Sólo un humano alcanza bolas en su lado y sólo las IA golpean en el
+      // suyo: determinista, sin bytes nuevos en el cable.
       if (ev.kind === 1) {
-        g.rules.beginServeRally('ai');
+        if (this.dbRaw) {
+          const zCom = -3.2 - ev.p[2];
+          if (zCom > NetLink.TABLE_CZ) g.rules.beginServeRally('player', 'mate');
+          else g.rules.beginServeRally('ai');
+        } else {
+          g.rules.beginServeRally('ai');
+        }
+      } else if (this.dbRaw) {
+        const zCom2 = -3.2 - ev.p[2];
+        if (zCom2 > NetLink.TABLE_CZ) {
+          g.processIntents(g.rules.registerPaddleHit('player', true, 'mate'));
+        } else {
+          g.processIntents(g.rules.registerPaddleHit('ai', true));
+        }
       } else {
         g.processIntents(g.rules.registerPaddleHit('ai', true));   // r81: golpe remoto
       }
@@ -3288,9 +3630,9 @@ export class NetLink {
       const mineNet = this._stateNet(g.ball.pos);
       const corr = this._ball.onHandoff(ev, mineNet, nowH);
       if (corr.kind === 'smooth' && corr.vec) {
-        const p = NetLink.posFromNetArr(ev.p);
-        const vl = NetLink.vecFromNetArr(ev.v);
-        const sl = NetLink.spinFromNetArr(ev.s);
+        const p = this.dbRaw ? NetLink.posInvolucra(ev.p) : NetLink.posFromNetArr(ev.p);
+        const vl = this.dbRaw ? NetLink.vecInvolucra(ev.v) : NetLink.vecFromNetArr(ev.v);
+        const sl = this.dbRaw ? NetLink.spinInvolucra(ev.s) : NetLink.spinFromNetArr(ev.s);
         g.ball.pos.copy(p);     // r81: Vector3 — copy, no indexado
         g.ball.vel.copy(vl);
         g.ball.spin.copy(sl);
@@ -3298,9 +3640,9 @@ export class NetLink {
         this._visOff = { x: -corr.vec[0], y: -corr.vec[1], z: -corr.vec[2],
           ms: corr.ms, t: corr.ms };
       } else if (corr.kind === 'snap') {
-        const p = NetLink.posFromNetArr(ev.p);
-        const vl = NetLink.vecFromNetArr(ev.v);
-        const sl = NetLink.spinFromNetArr(ev.s);
+        const p = this.dbRaw ? NetLink.posInvolucra(ev.p) : NetLink.posFromNetArr(ev.p);
+        const vl = this.dbRaw ? NetLink.vecInvolucra(ev.v) : NetLink.vecFromNetArr(ev.v);
+        const sl = this.dbRaw ? NetLink.spinInvolucra(ev.s) : NetLink.spinFromNetArr(ev.s);
         g.ball.pos.copy(p);     // r81: Vector3 — copy, no indexado
         g.ball.vel.copy(vl);
         g.ball.spin.copy(sl);
@@ -3558,6 +3900,16 @@ export class NetLink {
       this._silentCtx = null;
     }
     this.online = false;
+    // FASE 251 · DOBLES · la sala ampliada muere con la sesión: invitados
+    // extra, nombres y flags de marco compartido/AX vueltos a fábrica.
+    try { for (const [, cg] of this.guests) { try { cg.close(); } catch { /* */ } } } catch { /* */ }
+    this.guests = new Map();
+    this._guestNames = new Map();
+    this._salaMax = 2;
+    this._salaSolo = false;
+    this.dbRaw = false;
+    this.dbAISend = null;
+    this.remoteAI = null; this.remoteAIT = 0;
     // r143 · sello de la capa de VOZ: los getUserMedia/silentStream en
     // vuelo que resuelvan DESPUÉS de aquí se auto-destruyen (hermanos del
     // sello _v2T0 de las ofertas v2) · y el timer de diagnóstico ICE no
@@ -3717,6 +4069,11 @@ export const PPNET = (() => {
     POSE: 31,             // bloque de pose: 31 bytes exactos (spec §5)
     MAX_EVENTS: 8,        // eventos reenviables por paquete (spec §5)
     MAX_PKT: 1200,        // tamaño absoluto máximo de paquete fast
+    // FASE 251 · DOBLES · poses de la IA en el cable (Modo A): el host
+    // emite las palas de sus dos IA como bloques de 10 bytes
+    // (pos i16×3 anclada al tapete + quat u32) tras la pose humana.
+    AI_MAX: 3,
+    AI_HZ: 30,            // cadencia del paquete AX (la IA es lenta: 30 basta)
 
     EV: { HIT: 1, HANDOFF: 2, SNAP: 3 },
 
@@ -3790,7 +4147,7 @@ export const PPNET = (() => {
    *   HANDOFF(0x02) shot u16 · tCross u32 · pos/vel/spin 3×f32
    *   SNAP(0x03)    shot u16 · tSnap u32 · pos 3×f32 · vel 3×f32
    * F flags: bit0 lleva pose · bit1 lleva eventos.                            */
-  const F_POSE = 1, F_EV = 2;
+  const F_POSE = 1, F_EV = 2, F_AI = 4;   // FASE 251: bloque de poses de IA
 
   class Writer {
     constructor(buf) { this.dv = new DataView(buf); this.n = 0; }
@@ -3870,6 +4227,7 @@ export const PPNET = (() => {
     let flags = 0;
     if (p.pose) flags |= F_POSE;
     if (p.evs && p.evs.length) flags |= F_EV;
+    if (p.ai && p.ai.length) flags |= F_AI;   // FASE 251: DOBLES
     w.w8((VP.PROTO << 4) | (flags & 15));
     w.w16(p.seq & 0xffff).w16(p.ack & 0xffff).w32(p.ackBits >>> 0);
     w.w32(u32(p.sendTime)).w32(u32(p.echoTime)).w16(p.echoDelay & 0xffff);
@@ -3882,6 +4240,19 @@ export const PPNET = (() => {
       wPos(w, p.pose.lp, yA); w.w32(quatPack(p.pose.lq));
       wPos(w, p.pose.rp, yA); w.w32(quatPack(p.pose.rq));
       w.w8(p.pose.fl & 255);
+    }
+    // FASE 251 · DOBLES · bloques de IA (x/z CRUDOS compartidos — igual
+    // que la pose humana, que también viaja sin espejo; ancla Y idéntica:
+    // sale y−T al emitir y rPos devuelve y+T absoluto al decodificar). El
+    // compañero del mismo lado lee estos arrays con posFromNetPoseRaw.
+    if (flags & F_AI) {
+      const nas = Math.min(p.ai.length, VP.AI_MAX);
+      w.w8(nas);
+      const yAI = p.yAnchor || 0;
+      for (let i = 0; i < nas; i++) {
+        wPos(w, p.ai[i].pp, yAI);
+        w.w32(quatPack(p.ai[i].pq));
+      }
     }
     for (let i = 0; i < nEvs; i++) {
       const e = p.evs[i];
@@ -3930,6 +4301,21 @@ export const PPNET = (() => {
       rPos(r, pv.rp, yA); quatUnpack(r.r32(), pv.rq);
       pv.fl = r.r8();
       o.pose = pv;
+    }
+    // FASE 251 · DOBLES · bloques de IA entrantes (arrays reutilizados)
+    if (flags & F_AI) {
+      const nAI = Math.min(r.r8(), VP.AI_MAX);
+      const avs = o._ai || (o._ai = []);
+      avs.length = nAI;
+      const yAI2 = o.yAnchor || 0;
+      for (let i = 0; i < nAI; i++) {
+        const sAI = avs[i] || (avs[i] = { pp: [0, 0, 0], pq: [0, 0, 0, 1] });
+        rPos(r, sAI.pp, yAI2);
+        quatUnpack(r.r32(), sAI.pq);
+      }
+      o.ai = avs;
+    } else if (o.ai) {
+      o.ai.length = 0;
     }
     // r123 · CAP AL MÁXIMO DEL PROTOCOLO (spec §5, hardening): el emisor
     // YA sella a MAX_EVENTS (8) al codificar — aceptar más (hasta 16) sólo
@@ -4603,7 +4989,7 @@ export const PPNET = (() => {
   return {
     VP, clamp, lerp, wrapDiff, u32, median, qNorm, qSlerp, pLerp,
     Writer, Reader, quatPack, quatUnpack, encodePacket, decodePacket,
-    F_POSE, F_EV,
+    F_POSE, F_EV, F_AI,
     NetClock, JitterBuf, BallAuth, Validator, NetSim, NetStats, MatchSync,
     verCompara, verSelf, selfcheckVersion, claimPlausible,
   };

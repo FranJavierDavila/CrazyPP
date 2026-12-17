@@ -1,0 +1,14 @@
+{
+  "created": 1796807606,
+  "id": "202612091713254ea0be8544124b99",
+  "request_id": "202612091713254ea0be8544124b99",
+  "text": "Each superpower shows its own icon on your paddle handle. Fire it with a trigger, and it lasts ten seconds. Fight the rival and beat them.",
+  "usage": {
+    "completion_tokens": 35,
+    "prompt_tokens": 190,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 225
+  }
+}

@@ -8,6 +8,421 @@
  *    castellano (compatibilidad total con partidas y tests previos).
  *  Uso: T('clave', {param: valor}) sustituye {param} en la plantilla.
  * ===================================================================== */
+/* =====================================================================
+ *  r241 · PERFILES · MULTI-PERFIL EN EL DISPOSITIVO
+ *  ---------------------------------------------------------------------
+ *  Varios jugadores comparten las mismas gafas y CADA UNO conserva TODO:
+ *  monedas, logros, estadísticas, XP/ELO, compras de la tienda, skins,
+ *  ajustes, idioma, tutorial, nombre y su PID/token online. Cómo: el juego
+ *  persiste en claves localStorage pp* y ppxr* (54 de 54 inventariadas en
+ *  r241) — aquí ARRIBA DEL TODO, antes de que el bloque I18N lea pp_lang,
+ *  se INSTALA un localStorage POR PERFIL: las claves reales viven bajo el
+ *  prefijo del perfil activo («pp1:», «pp2:»…) y el juego entero (monolito
+ *  + módulos ES + campeonatos) las ve sin saber nada. El registro y el
+ *  perfil activo viven FUERA del prefijo (claves reservadas), y las claves
+ *  pp_tele_* del dashboard de telemetría quedan a NIVEL DISPOSITIVO.
+ *  Primer arranque: MIGRACIÓN — las claves legadas se mueven al perfil
+ *  «Jugador 1» (cero pérdida). Cambiar de perfil = escribir la clave
+ *  activa + location.reload() (una sola fuente de estado vivo).
+ *  API para la página PERFILES de c12: window.__PP_PERFILES
+ *  {lista, actual, crear, renombrar, borrar, cambiar, nombre}.
+ *  QA headless (Node): no hay window → nada de esto corre.
+ *  ===================================================================== */
+(function () {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  let NATIVO = null;
+  try { NATIVO = window.localStorage; } catch (e0) { return; }
+  if (!NATIVO || window.__PP_PERFILES) return;   // ya instalado: no envolver dos veces
+  const R_CLAVE = 'pp_perfiles_v1';      // registro (fuera del prefijo)
+  const A_CLAVE = 'pp_perfil_activo';    // activo (fuera del prefijo)
+  const MAX_PERFILES = 5;
+
+  const leeNat = (k) => { try { return NATIVO.getItem(k); } catch (e) { return null; } };
+  const escNat = (k, v) => { try { NATIVO.setItem(k, v); } catch (e) { /* */ } };
+  const borNat = (k) => { try { NATIVO.removeItem(k); } catch (e) { /* */ } };
+  const json = (s, d) => { try { const v = JSON.parse(s); return v || d; } catch (e) { return d; } };
+  // claves de NIVEL DISPOSITIVO: la config del dashboard de telemetría la
+  // escribe/lee SU página sin proxy — no se prefijan ni se migran.
+  const esDispositivo = (k) => (k === R_CLAVE || k === A_CLAVE ||
+    k.indexOf('pp_tele_') === 0);
+
+  function registro() { return json(leeNat(R_CLAVE), null); }
+  function guardaRegistro(r) { escNat(R_CLAVE, JSON.stringify(r)); }
+  function activoId() { return leeNat(A_CLAVE) || ''; }
+  function prefijo(id) { return id + ':'; }
+  function nombreLegado() { return leeNat('pp_player_name') || ''; }
+
+  function creaRegistro() {
+    // MIGRACIÓN · primer arranque con datos legados: perfil pp1 = TODO lo
+    // que había en el dispositivo (copia + borrado bajo el prefijo).
+    const r = { v: 1, seq: 1, perfiles: [{
+      id: 'pp1', nombre: nombreLegado() || 'Jugador 1', nacido: Date.now(),
+    }] };
+    try {
+      const quitan = [];
+      for (let i = 0; i < NATIVO.length; i++) {
+        const k = NATIVO.key(i);
+        if (k && !esDispositivo(k) &&
+            (k === 'pp_player_name' || k.indexOf('pp_') === 0 ||
+             k.indexOf('ppxr_') === 0)) quitan.push(k);
+      }
+      quitan.forEach((k) => {
+        const v = leeNat(k);
+        if (v != null) escNat(prefijo('pp1') + k, v);
+        borNat(k);
+      });
+    } catch (eM) { /* migración tolerante: sigue con registro limpio */ }
+    guardaRegistro(r);
+    escNat(A_CLAVE, 'pp1');
+    return r;
+  }
+  function asegurar() {
+    let r = registro();
+    if (!r || !Array.isArray(r.perfiles) || !r.perfiles.length) r = creaRegistro();
+    return r;
+  }
+  function monedasDe(id) {
+    const s = json(leeNat(prefijo(id) + 'ppxr_stats_v1'), null);
+    return s ? (s.monedas | 0) : 0;
+  }
+
+  // ── r245 · INV1 · SEÑAL DE VUELTA EN UN TOQUE ── el cambio de perfil (o
+  // el reset del dispositivo) RECARGA la página y la sesión WebXR muere con
+  // el documento (informe del dueño: «al darle a jugar como invitado desde
+  // Mi perfil me saca del juego»). Si el reload sale de una sesión VIVA
+  // deja pp_volver_vr en sessionStorage — nivel dispositivo, muere con la
+  // pestaña — con el modo ('1' = VR · 'ar' = passthrough): el arranque
+  // (c13) la consume y re-arma el aviso de ENTRADA EN UN TOQUE del ?vr=1
+  // (r152). Un toque en cualquier parte y estás dentro, ya en el perfil
+  // nuevo. Cambio en 2D: sin señal, el salón 2D de siempre.
+  function senalVueltaVR() {
+    try {
+      const g = window.__PP_GAME || window.__game;
+      const xr = g && g.renderer && g.renderer.xr;
+      if (!xr || !xr.isPresenting) return;
+      const ses = xr.getSession ? xr.getSession() : null;
+      const enAR = !!(ses && ses.environmentBlendMode &&
+        ses.environmentBlendMode !== 'opaque');
+      window.sessionStorage.setItem('pp_volver_vr', enAR ? 'ar' : '1');
+    } catch (eSV) { /* la señal es cortesía, nunca un requisito */ }
+  }
+
+  // ── r243 · PIN DE PERFIL ── protección opt-in de un perfil en las gafas
+  // compartidas. El PIN (4 dígitos) NUNCA se guarda en claro: SHA-256
+  // síncrono con sal aleatoria por perfil (Web Crypto es asíncrono y el
+  // menú no puede esperar). El desbloqueo vive en SESIÓN (Set en memoria):
+  // muere con la página — cambiar de perfil recarga y limpia solo.
+  const DESBLOQ = new Set();
+  function sha256hex(mjs) {
+    const bytes = (typeof TextEncoder !== 'undefined')
+      ? new TextEncoder().encode(String(mjs))
+      : (function () {
+        const s = unescape(encodeURIComponent(String(mjs))); const a = [];
+        for (let i = 0; i < s.length; i++) a.push(s.charCodeAt(i) & 255);
+        return a;
+      })();
+    const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
+      0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
+      0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+      0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
+      0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+      0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+      0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+      0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
+      0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+    let H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f,
+      0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const L = bytes.length;
+    const total = (((L + 8) >> 6) + 1) << 6;   // longitud con relleno + cola
+    const M = new Array(total).fill(0);
+    for (let i = 0; i < L; i++) M[i] = bytes[i];
+    M[L] = 0x80;
+    const bits = L * 8;
+    M[total - 4] = (bits >>> 24) & 255;
+    M[total - 3] = (bits >>> 16) & 255;
+    M[total - 2] = (bits >>> 8) & 255;
+    M[total - 1] = bits & 255;
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    const w = new Array(64);
+    for (let b0 = 0; b0 < total; b0 += 64) {
+      for (let t = 0; t < 16; t++) {
+        w[t] = (M[b0 + t * 4] << 24) | (M[b0 + t * 4 + 1] << 16) |
+          (M[b0 + t * 4 + 2] << 8) | M[b0 + t * 4 + 3];
+      }
+      for (let t = 16; t < 64; t++) {
+        const s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+        const s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+      }
+      let a = H[0], b = H[1], c2 = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (let t = 0; t < 64; t++) {
+        const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[t] + w[t]) | 0;
+        const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+        const mj = (a & b) ^ (a & c2) ^ (b & c2);
+        const t2 = (S0 + mj) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0;
+        d = c2; c2 = b; b = a; a = (t1 + t2) | 0;
+      }
+      H = [(H[0] + a) | 0, (H[1] + b) | 0, (H[2] + c2) | 0, (H[3] + d) | 0,
+        (H[4] + e) | 0, (H[5] + f) | 0, (H[6] + g) | 0, (H[7] + h) | 0];
+    }
+    return H.map((x) => ('00000000' + (x >>> 0).toString(16)).slice(-8)).join('');
+  }
+  function salNueva() {
+    try {
+      const a = new Uint8Array(16);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      return Array.from(a).map((x) => ('0' + x.toString(16)).slice(-2)).join('');
+    } catch (eS) {
+      let s = '';
+      for (let i = 0; i < 32; i++) s += Math.floor(Math.random() * 16).toString(16);
+      return s;
+    }
+  }
+  function pinOk(pin) { return /^\d{4}$/.test(String(pin || '')); }
+  const ID_INVITADO = 'invitado';   // r243 · perfil virtual de INVITADO
+
+  window.__PP_PERFILES = {
+    lista() {
+      const r = asegurar();
+      const act = activoId();
+      const filas = r.perfiles.map((p) => ({
+        id: p.id, nombre: p.nombre, activo: p.id === act,
+        monedas: monedasDe(p.id),
+        pin: !!(p.pinHash && p.pinSalt),   // r243 · candado en la lista
+      }));
+      // r243 · el INVITADO = entrada fija SIEMPRE disponible, sin registro
+      // ni persistencia: su prefijo ppinv: se vacía al arrancar cada sesión
+      filas.push({
+        id: ID_INVITADO, nombre: 'Invitado', activo: act === ID_INVITADO,
+        monedas: monedasDe(ID_INVITADO), pin: false, invitado: true,
+      });
+      return filas;
+    },
+    actual() {
+      const r = asegurar();
+      const act = activoId();
+      if (act === ID_INVITADO) return { id: ID_INVITADO, nombre: 'Invitado', invitado: true };
+      return r.perfiles.find((p) => p.id === act) ||
+        r.perfiles[0] || { id: 'pp1', nombre: 'Jugador 1' };
+    },
+    crear() {
+      const r = asegurar();
+      if (r.perfiles.length >= MAX_PERFILES) return null;
+      r.seq = (r.seq | 0) + 1;
+      const id = 'pp' + r.seq;
+      r.perfiles.push({ id, nombre: 'Jugador ' + r.seq, nacido: Date.now() });
+      guardaRegistro(r);
+      return id;
+    },
+    renombrar(id, nombre) {
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p) return false;
+      p.nombre = String(nombre || '').replace(/\s+/g, ' ').trim().slice(0, 12) || p.nombre;
+      guardaRegistro(r);
+      return true;
+    },
+    nombre(id) {
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      return p ? p.nombre : '';
+    },
+    borrar(id) {
+      const r = asegurar();
+      if (id === ID_INVITADO) return false;   // r243 · el invitado no se borra
+      if (id === activoId() || r.perfiles.length <= 1) return false;
+      const i = r.perfiles.findIndex((x) => x.id === id);
+      if (i < 0) return false;
+      try {
+        const quitan = [];
+        for (let j = 0; j < NATIVO.length; j++) {
+          const k = NATIVO.key(j);
+          if (k && k.indexOf(prefijo(id)) === 0) quitan.push(k);
+        }
+        quitan.forEach(borNat);
+      } catch (eB) { /* */ }
+      r.perfiles.splice(i, 1);
+      guardaRegistro(r);
+      return true;
+    },
+    cambiar(id) {
+      const r = asegurar();
+      // r243 · el INVITADO es clicable sin estar en el registro
+      if (id !== ID_INVITADO && !r.perfiles.some((p) => p.id === id)) return false;
+      if (id === activoId()) return false;
+      senalVueltaVR();   // r245 · INV1 · sale de VR → deja la vuelta en un toque
+      escNat(A_CLAVE, id);
+      try { window.location.reload(); } catch (eR) { /* */ }
+      return true;
+    },
+    // ── r243 · PIN DE PERFIL ── el UI (c12) pide/verifica; el motor guarda
+    // el hash y recuerda el desbloqueo de SESIÓN. Campos del registro:
+    // pinSalt (32 hex) + pinHash (64 hex) — ausentes = perfil sin PIN.
+    pinTiene(id) {
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      return !!(p && p.pinHash && p.pinSalt);
+    },
+    pinPon(id, pin) {
+      if (!pinOk(pin)) return false;
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p) return false;
+      p.pinSalt = salNueva();
+      p.pinHash = sha256hex(p.pinSalt + ':' + pin);
+      guardaRegistro(r);
+      return true;
+    },
+    pinVerifica(id, pin) {
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p || !p.pinHash || !pinOk(pin)) return false;
+      if (sha256hex(p.pinSalt + ':' + pin) !== p.pinHash) return false;
+      DESBLOQ.add(id);   // válido para la sesión (muere con la página)
+      return true;
+    },
+    desbloqueado(id) { return DESBLOQ.has(id); },
+    pinCambia(id, actual, nuevo) {
+      if (!this.pinVerifica(id, actual)) return false;
+      return this.pinPon(id, nuevo);
+    },
+    pinQuita(id, pin) {
+      if (!this.pinVerifica(id, pin)) return false;
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p) return false;
+      delete p.pinHash; delete p.pinSalt;
+      guardaRegistro(r);
+      return true;
+    },
+    // quitar el PIN tras haberlo demostrado en la SESIÓN (desbloquear para
+    // jugar): pide lo mismo una vez por página, no en cada operación
+    pinQuitaSesion(id) {
+      if (!DESBLOQ.has(id)) return false;
+      const r = asegurar();
+      const p = r.perfiles.find((x) => x.id === id);
+      if (!p) return false;
+      delete p.pinHash; delete p.pinSalt;
+      guardaRegistro(r);
+      return true;
+    },
+    // r243 · «he olvidado el PIN»: la única salida honesta es borrar TODO
+    // el dispositivo (todos los perfiles, sus datos y el registro). El
+    // dueño real nunca queda bloqueado sin escape; nadie se apropia del
+    // perfil de otro. La telemetría (pp_tele_*) es de nivel dispositivo
+    // y sobrevive: no es de ningún perfil.
+    resetDispositivo() {
+      try {
+        const quitan = [];
+        for (let i = 0; i < NATIVO.length; i++) {
+          const k = NATIVO.key(i);
+          if (k && (k === R_CLAVE || k === A_CLAVE ||
+              (k.indexOf('pp') === 0 && k.indexOf('pp_tele_') !== 0))) quitan.push(k);
+        }
+        quitan.forEach(borNat);
+      } catch (eR) { /* */ }
+      DESBLOQ.clear();
+      senalVueltaVR();   // r245 · INV1 · sale de VR → deja la vuelta en un toque
+      try { window.location.reload(); } catch (eRL) { /* */ }
+      return true;
+    },
+    // diagnóstico/QA: prefijo CONGELADO de esta página e id activo (qa_r241)
+    _qa: { prefijo: () => PRE_VIVO || prefijo(activoId() || 'pp1'), id: activoId },
+  };
+
+  // ── EL LOCALSTORAGE POR PERFIL ── el juego entero pasa por aquí sin
+  // saberlo: misma superficie (getItem/setItem/removeItem/key/length/clear)
+  // sobre las claves reales prefijadas. clear() = sólo las de este perfil.
+  // r241 · FIX de la QA r241: el prefijo se CONGELA al instalar. Si se
+  // leyera vivo (A_CLAVE) el save de descarga de la página moribunda
+  // escribiría — con los datos del perfil VIEJO — dentro del namespace del
+  // perfil NUEVO (la clave activa ya cambió antes de la recarga). El
+  // perfil de una página = fijo: cambiar = escribir la clave + reload.
+  let PRE_VIVO = null;
+  function instala() {
+    const PRE = prefijo(activoId() || 'pp1');
+    PRE_VIVO = PRE;
+    const mias = () => {
+      const out = [];
+      try {
+        for (let i = 0; i < NATIVO.length; i++) {
+          const k = NATIVO.key(i);
+          if (k && k.indexOf(PRE) === 0) out.push(k.slice(PRE.length));
+        }
+      } catch (e) { /* */ }
+      return out;
+    };
+    const PP_LS = {
+      getItem(k) { return leeNat(PRE + String(k)); },
+      setItem(k, v) { escNat(PRE + String(k), String(v)); },
+      removeItem(k) { borNat(PRE + String(k)); },
+      key(i) { const ks = mias(); return (i >= 0 && i < ks.length) ? ks[i] : null; },
+      clear() { mias().forEach((k) => borNat(PRE + k)); },
+    };
+    Object.defineProperty(PP_LS, 'length', { get() { return mias().length; } });
+    try {
+      // ensombrecer el accessor nativo en la INSTANCIA de window: todos los
+      // `localStorage` desnudos del monolito y de los módulos caen aquí.
+      Object.defineProperty(window, 'localStorage', {
+        value: PP_LS, writable: false, configurable: true,
+      });
+    } catch (eD) {
+      // navegador que no deja ensombrecerlo: sin multi-perfil, el juego
+      // sigue con el comportamiento de siempre (mismo storage único)
+      PRE_VIVO = null;
+      return;
+    }
+    try { window.__PP_LS_NATIVO = NATIVO; } catch (eW) { /* */ }
+  }
+  asegurar();   // registro + migración ANTES de que nada del juego lea LS
+  // r243 · la sesión INVITADO no persiste: al ARRANCAR con el invitado
+  // activo se vacía su prefijo — el invitado juega con nada y deja nada.
+  if (activoId() === ID_INVITADO) {
+    try {
+      const quitan = [];
+      for (let i = 0; i < NATIVO.length; i++) {
+        const k = NATIVO.key(i);
+        if (k && k.indexOf(prefijo(ID_INVITADO)) === 0) quitan.push(k);
+      }
+      quitan.forEach(borNat);
+    } catch (eG) { /* */ }
+    // r246 · ENTRA1 · IDENTIDAD COMPLETA DEL INVITADO (dueño: «al invitado
+    // no lo dejes sin nombre ponle (invitado/guest), y le asignas un avatar
+    // y un marco. Monedas a cero, y ELO el más bajo que permita el juego»):
+    // el prefijo ppinv: se vacía arriba — aquí se SIEMBRA su ficha de
+    // sesión: nombre (invitado)/(guest) según el idioma (el del dispositivo
+    // y el que deja la portada en pp_lang de nivel dispositivo), avatar y
+    // marco de SERIE (robot + bronce, lo más bajo del catálogo de c02) y
+    // stats con el ELO en el PISO del juego (CONFIG_DIFICULTAD.elo.piso =
+    // 100, c02) y monedas 0. Nada persiste: se vuelve a sembrar en cada
+    // arranque de invitado; el GameStats de c06 fusiona la semilla parcial
+    // con sus defaults (Object.assign) y el resto de claves nacen vacías.
+    try {
+      const PREI = prefijo(ID_INVITADO);
+      let esInv = null;
+      try {
+        const lI = leeNat(PREI + 'pp_lang') || leeNat('pp_lang');
+        if (lI === 'es' || lI === 'en') esInv = (lI === 'es');
+      } catch (eLI) { /* */ }
+      if (esInv === null) {
+        const navI = String(navigator.language || 'es').toLowerCase();
+        esInv = navI.slice(0, 2) === 'es';
+      }
+      escNat(PREI + 'pp_player_name', esInv ? '(invitado)' : '(guest)');
+      escNat(PREI + 'pp_perfil_v1',
+        JSON.stringify({ pais: '', avatar: 'robot', marco: 'bronce' }));
+      escNat(PREI + 'ppxr_stats_v1',
+        JSON.stringify({ elo: 100, monedas: 0 }));   // elo.piso de c02
+    } catch (eSeed) { /* sin semilla: invitado anónimo como siempre */ }
+  }
+  instala();
+})();
+
 export let __ppLang = 'es';
 try {
   const saved = localStorage.getItem('pp_lang');
@@ -40,7 +455,7 @@ const I18N_STRINGS = {
     opp_forajido: 'el FORAJIDO', // v2.86: rival del Campeonato del Salvaje Oeste
     who_you: 'ti',
     // ---- mensajes del árbitro (Rules)
-    serve_wait: 'Tu saque · la bola espera en tu mano libre',
+    serve_wait: 'Tu saque · impulsa la mano hacia arriba y la bola vuela al frenar · GATILLO asiste · GRIP: agarrar y abrir',
     // r128 · E2 (auditoría r120): aviso de almacenamiento lleno o bloqueado
     storage_lleno: 'AVISO: el almacenamiento está lleno o bloqueado y el progreso puede no guardarse. Libera espacio en el navegador del casco.',
     // M4 (r111) · ONBOARDING < 60 s: tres claves nuevas (ES)
@@ -140,6 +555,12 @@ const I18N_STRINGS = {
     fin_btn_menu: 'VOLVER MENÚ',
     fin_btn_sig: 'SIGUIENTE JUEGO',
     fin_tu: 'TÚ',
+    // FASE 221 · MAPA1 · botón DETALLE junto a la mesa + rótulos del modo
+    // del mapa de calor REAL (createHeatmapMesa)
+    fin_detalle: 'DETALLE',
+    fin_heat_todos: 'TODOS',
+    fin_heat_apagado: 'APAGADO',
+    fin_heat_rival: 'RIVAL',
     // ---- causas (viajan por red como CLAVES; se traducen al pintar)
     cause_dblhit: 'doble golpe',
     cause_volley: 'golpe antes del bote',
@@ -261,6 +682,17 @@ const I18N_STRINGS = {
     lang_label: 'IDIOMA',
     btn_amb: 'Ambiente: {v}',
     btn_trail: 'Estela: {v}',
+    // v3.11.2-AVT4 · fase 226 · el conmutador del avatar 3D del rival
+    btn_av3d: 'Avatar 3D: {v}',
+    msg_av3d: 'Avatar 3D del rival: {v}',
+    hint_av3d: 'Cuerpo 3D del rival que sujeta su raqueta sí/no — apagado, sólo la raqueta',
+    btn_shopsalon: 'Tienda en el salón: {v}',
+    msg_shopsalon: 'Tienda en el salón: {v}',
+    hint_shopsalon: 'Cartela de tienda pegada a la principal sí/no — apagada, el salón queda sin tienda (0 mallas)',
+    // v3.11.3-AVT4 · fase 227 · el conmutador de música en partida
+    msg_muspartida: 'Música de la partida: {v}',
+    // v3.11.7-VOZ1 · fase 231 · el conmutador de la voz del megáfono
+    msg_vozpartida: 'Voz del marcador: {v}',
     // r61 · IA adaptativa visible + repetición del mejor intercambio
     btn_adapt: 'Rival adaptativo: {v}',
     // r115: rep_t/rep_slow/rep_chip retirados con la repetición del mejor
@@ -271,6 +703,10 @@ const I18N_STRINGS = {
     // v2.50 · FASE 1 · confort + telemetría + apoyo Ko-fi
     btn_hapt: 'Vibración en los golpes: {v}',
     msg_hapt: 'Vibración {v}',
+    // r120 · saque por movimiento (partidos; academia y entreno siempre)
+    btn_srvnat: 'Saque por movimiento de la mano: {v}',
+    msg_srvnat: 'Saque por movimiento {v}',
+    hint_srvnat: 'Lanzar la bola solo con el gesto natural, sin botones',
     btn_tips: 'Consejos para empezar: {v}',
     msg_tips: 'Consejos {v}',
     btn_tele: 'Telemetría anónima: {v}',
@@ -446,6 +882,8 @@ const I18N_STRINGS = {
     jug_maquina: 'JUGAR CONTRA LA MÁQUINA',
     jug_entrena: 'ENTRENAMIENTO',
     jug_escalera: 'ESCALERA DE CAMPEONATO',
+    jug_escalera_btn: 'ESCALERA',
+    jug_btn: 'Jugar',
     escalera_soon: 'ESCALERA DE CAMPEONATO · cartela propia en camino',
     perfil_editar: 'EDITAR PERFIL',
     perfil_edit_t: 'EDITAR PERFIL',
@@ -455,6 +893,7 @@ const I18N_STRINGS = {
     perfil_victorias: 'Victorias',
     perfil_racha: 'Racha',
     perfil_monedas: 'Monedas',
+    perfil_poderes: 'SUPERPODERES DE PALA',
     perfil_insignias: 'Insignias',
     perfil_pais: 'País',
     perfil_avatar: 'Avatar',
@@ -543,6 +982,9 @@ const I18N_STRINGS = {
     perf_fps: 'FPS ahora: {v} · casco a {r} Hz',
     perf_fps_short: '{v} FPS',
     perf_auto: 'Calibración automática: {v}',
+    // r256 · FLUID3 · el interruptor de emergencia del dueño (45 fps)
+    perf_max: 'MODO MÁXIMA FLUIDEZ: {v}',
+    msg_perf_max: 'Máxima fluidez {v}: 72 Hz, resolución nativa y sombras fuera — el máximo margen de tu visor',
     perf_calidad: 'PERFIL DEL CASCO',
     perf_tier_auto: 'AUTO',
     perf_t_quest3: 'Quest 3 · máxima',
@@ -903,6 +1345,58 @@ const I18N_STRINGS = {
     // r85 · ECONOMÍA CRAZY — monedas y tienda de bolas/mesas
     mon_bal: 'Monedas: {n}',
     mon_hint: 'gana partidos · +25 victoria · +8 derrota',
+    // r241 · ECON1 + PERFILES · economía visible y multi-perfil
+    eco_tile_hoy: 'hoy {m}/{t} mon',
+    eco_tile_modo: 'modo agotado hoy',
+    eco_tile_global: 'TOPE DIARIO · sin monedas hoy',
+    eco_plus: '+{m} mon',
+    eco_surv_premio: 'Supervivencia cerrada: +{m} monedas por {o} oleadas',
+    eco_champ_premio: '¡CONSEGUIDO! +{m} monedas de campeonato',
+    eco_tope_msg: 'Tope diario alcanzado ({t} monedas). ¡Sigue jugando: mañana más!',
+    eco_t: 'ECONOMÍA',
+    eco_global_hoy: 'Hoy: {m}/{t} monedas',
+    eco_saldo: 'Monedero: {n} monedas',
+    eco_sin_tope: 'sin tope diario',
+    eco_politica: 'Política: tope diario global de {t} monedas repartido por modo. Al llegar al tope se sigue jugando sin monedas.',
+    eco_m_ia: 'Partidos (IA y carrera)',
+    eco_m_p2p: 'Duelos online',
+    eco_m_carrera: 'Etapas de carrera',
+    eco_m_champ: 'Premios de campeonato',
+    eco_m_champT: 'Coronaciones (título)',
+    eco_m_surv: 'Supervivencia (oleadas)',
+    eco_m_train: 'Metas de entrenamiento',
+    eco_m_reto: 'Reto del día',
+    eco_m_tut: 'Tutorial',
+    eco_m_logro: 'Logros',
+    perfiles_t: 'PERFILES',
+    perf_sel: 'PERFILES DEL DISPOSITIVO',
+    perf_activo: 'ACTIVO',
+    perf_nuevo: '+ NUEVO PERFIL',
+    perf_cambiar: 'JUGAR',
+    perf_renombrar: 'RENOMBRAR',
+    perf_borrar: 'BORRAR',
+    perf_recarga: 'Cambiar de perfil reinicia el juego · cada perfil guarda sus monedas, logros, compras, skins, ajustes y nombre',
+    // r243 · PIN por perfil + invitado
+    perf_invitado: '(invitado)',   // r246 · ENTRA1 · con paréntesis: no es un perfil real (dueño)
+    perf_inv_sub: 'sín guardar · nada se conserva al salir',
+    perf_pin: 'PIN',
+    pin_titulo_go: 'DESBLOQUEA «{v}»',
+    pin_titulo_del: 'PARA BORRAR «{v}»',
+    pin_titulo_nuevo: 'PIN NUEVO DE 4 CIFRAS',
+    pin_titulo_confirm: 'REPITE EL PIN',
+    pin_titulo_cambiar: 'ESCRIBE EL PIN ACTUAL',
+    pin_aviso_mal: 'PIN INCORRECTO · QUEDAN {n}',
+    pin_aviso_corta: 'FALTAN CIFRAS',
+    pin_aviso_distinto: 'NO COINCIDE · EMPIEZA DE NUEVO',
+    pin_puesto: 'PIN GUARDADO',
+    pin_quito: 'PIN QUITADO',
+    pin_quita: 'QUITAR PIN',
+    pin_reset: '¿OLVIDASTE EL PIN? RESTABLECER DISPOSITIVO',
+    pin_reset_arm: 'SE BORRARÁN TODOS LOS PERFILES · TOCA OTRA VEZ',
+    pin_bloqueo: '3 INTENTOS FALLIDOS · VUELVE A LA LISTA',
+    pin_intentos: 'INTENTOS RESTANTES: {n}',
+    pin_borro: 'PERFIL BORRADO',
+    perf_pin_sub: 'El PIN protege este perfil en estas gafas · optativo',
     shop_t: 'TIENDA CRAZY',
     shop_ask: '¿Comprar «{v}» por {n} monedas?',
     shop_buy: 'COMPRAR · {n}',
@@ -910,6 +1404,15 @@ const I18N_STRINGS = {
     shop_ok: '¡«{v}» es tuyo! −{n} monedas',
     shop_falta: 'te faltan {n} monedas',
     shop_hint: 'Los candados se abren con hitos o comprándolos con monedas',
+    // r238 · TIENDA1 — la cartela tienda se monta (mockup del dueño)
+    tienda_proximo: 'próximamente en la tienda',
+    tienda_ya: 'ya es tuyo · equípalo en Mi Perfil',
+    tienda_ya_poder: 'ya lo tienes · vístelo en el Arcano o los duelos',
+    tienda_t_avat: 'AVATARES',
+    tienda_t_marco: 'MARCOS',
+    tienda_t_bola: 'BOLAS',
+    tienda_t_hall: 'HALLS',
+    tienda_t_poder: 'SUPERPODERES',
     sala_lock_stars: 'consigue {n}★ en los retos semanales',
     // r23 (v3.6.118) · HALL DEL ANFITRIÓN (ES) — pared de insignias + visita
     cat_salahall: 'HALL',
@@ -952,7 +1455,10 @@ const I18N_STRINGS = {
     cat_salaroom: 'SALA',
     cat_salamesa: 'MESA',
     sub_sala_sub: 'Temas de la estancia y passthrough · se ven EN VIVO',
-    sub_mesa_sub: 'Altura y aspecto de la mesa · se ve EN VIVO',
+    // r250 · MESAS1 · el ASPECTO vive en TIENDA › MESAS (dueño): aquí
+    // queda la altura física y los retos que alimentan los candados
+    sub_mesa_sub: 'Altura de juego y retos de la semana · se ve EN VIVO',
+    tienda_t_mesa: 'MESAS',
     sala_preview: 'Sala de partidos · los cambios se aplican en vivo',
     mesa_alto_lbl: 'Altura de la mesa',
     mesa_alto_cm: '{v} cm',
@@ -968,6 +1474,9 @@ const I18N_STRINGS = {
     perf_ffr_rinde: 'Rinde',
     perf_ffr_v: 'Nitidez aplicada ahora: fovea {v}',
     msg_perf_ffr: 'Nitidez del visor: {v} · el gobernador nunca pasará de ahí',
+    // r254 · FLUID2 · foveación sutil auto (techo 0,30 del gobernador)
+    perf_ffr_off: 'Foveación {v} · sutil auto ≤0,3 · imagen completa',
+    msg_abortada: 'PARTIDA ABORTADA · SIN PREMIO',
     // MOD90 (v3.8.0) · TASA XR (Quest 3): negociación 72/90/120 + gobernador
     perf_xrhz: 'TASA XR (QUEST 3)',
     perf_xrhz_auto: 'Auto (90 Hz)',
@@ -1157,6 +1666,7 @@ const I18N_STRINGS = {
     hint_behind: 'Saca desde detrás de la línea de fondo',
     srv_reancla: 'Bola recolocada · saca tras la línea de fondo',
     hint_dropped: 'Bola caída · repite el lanzamiento',
+    gl_recarga: 'EL CASCO ENTRÓ EN CICLO DE GPU · SAL Y RECARGA LA PÁGINA EN EL NAVEGADOR',
     online_first: '¡Conectado! Esperando al anfitrión…',
     online_serve: 'Partido online · tu saque (GATILLO para lanzar)',
     net_ended: '{msg} · partido local reiniciado',
@@ -1311,10 +1821,10 @@ const I18N_STRINGS = {
     tut_m1_lado: 'MUÉVELA HACIA LOS LADOS · vaivén firme con la pala',
     // r66 · pasos rediseñados: saque e intercambio REALES sobre la mesa
     tut_d3_t: 'EL SAQUE · MIRA LA MESA',
-    tut_d3_l1: 'La bola descansa en la mano libre; el GATILLO la suelta.',
+    tut_d3_l1: 'Saca como quieras: GATILLO, soltar el GRIP o solo el gesto.',
     tut_d3_l2: 'Debe botar en TU campo y después en el del rival.',
     tut_d3_l3: 'Si el rival no la devuelve: PUNTO para ti.',
-    tut_d3_go: 'GATILLO · TU TURNO: 3 SAQUES VÁLIDOS',
+    tut_d3_go: 'TU TURNO: 3 SAQUES VÁLIDOS (gatillo, grip o gesto)',
     tut_d3_p1: '1º TU CAMPO',
     tut_p1r: '1º SU CAMPO (rival)',
     tut_d3_p2: '2º EL RIVAL',
@@ -1372,7 +1882,7 @@ const I18N_STRINGS = {
     opp_clown: 'the CLOWN',
     opp_forajido: 'the OUTLAW',
     who_you: 'you',
-    serve_wait: 'Your serve · the ball waits in your free hand',
+    serve_wait: 'Your serve · push your hand up and the ball flies as you stop · TRIGGER assists · GRIP: hold and open',
     // r128 · E2 (auditoría r120): full-storage warning
     storage_lleno: 'NOTICE: storage is full or blocked and progress may not be saved. Free up space in the headset browser.',
     // M4 (r111) · ONBOARDING < 60 s: tres claves nuevas (EN)
@@ -1458,6 +1968,12 @@ const I18N_STRINGS = {
     fin_btn_menu: 'MAIN MENU',
     fin_btn_sig: 'NEXT MATCH',
     fin_tu: 'YOU',
+    // FASE 221 · MAPA1 · DETALLE button next to the table + REAL heatmap
+    // mode captions (createHeatmapMesa)
+    fin_detalle: 'DETAIL',
+    fin_heat_todos: 'ALL',
+    fin_heat_apagado: 'OFF',
+    fin_heat_rival: 'RIVAL',
     cause_dblhit: 'double hit',
     cause_volley: 'hit before the bounce',
     cause_burla: 'mock wildcard',
@@ -1575,6 +2091,17 @@ const I18N_STRINGS = {
     lang_label: 'LANGUAGE',
     btn_amb: 'Crowd: {v}',
     btn_trail: 'Trail: {v}',
+    // v3.11.2-AVT4 · fase 226 · the rival 3D avatar switch
+    btn_av3d: '3D Avatar: {v}',
+    msg_av3d: 'Rival 3D avatar: {v}',
+    hint_av3d: 'Rival 3D body holding its paddle on/off — off shows the paddle only',
+    btn_shopsalon: 'Lobby shop: {v}',
+    msg_shopsalon: 'Lobby shop: {v}',
+    hint_shopsalon: 'Shop banner attached to the main cartela on/off — off, the lobby shows no shop (zero meshes)',
+    // v3.11.3-AVT4 · fase 227 · the in-match music switch
+    msg_muspartida: 'Match music: {v}',
+    // v3.11.7-VOZ1 · fase 231 · the megaphone voice switch
+    msg_vozpartida: 'Scoreboard voice: {v}',
     // r61 · adaptive rival toggle + best-rally replay
     btn_adapt: 'Adaptive rival: {v}',
     // r115: rep_t/rep_slow/rep_chip removed with the best-rally replay
@@ -1585,6 +2112,10 @@ const I18N_STRINGS = {
     // v2.50 · PHASE 1 · comfort + telemetry + Ko-fi support
     btn_hapt: 'Haptics on hits: {v}',
     msg_hapt: 'Haptics {v}',
+    // r120 · motion serve (matches; academy and training always allow it)
+    btn_srvnat: 'Motion-hand serve: {v}',
+    msg_srvnat: 'Motion serve {v}',
+    hint_srvnat: 'Throw the ball with the natural gesture, no buttons',
     btn_tips: 'Beginner tips: {v}',
     msg_tips: 'Tips {v}',
     btn_tele: 'Anonymous telemetry: {v}',
@@ -1756,6 +2287,8 @@ const I18N_STRINGS = {
     jug_maquina: 'PLAY AGAINST THE MACHINE',
     jug_entrena: 'TRAINING',
     jug_escalera: 'CHAMPIONSHIP LADDER',
+    jug_escalera_btn: 'LADDER',
+    jug_btn: 'Play',
     escalera_soon: 'CHAMPIONSHIP LADDER · its own board is on the way',
     // r170 · ESCALERA cartela (es/en, gemelas de las de arriba)
     esc_sub: 'CAMPAIGN MODE · 5 MINI-LEAGUES',
@@ -1776,6 +2309,7 @@ const I18N_STRINGS = {
     perfil_victorias: 'Wins',
     perfil_racha: 'Streak',
     perfil_monedas: 'Coins',
+    perfil_poderes: 'PALA SUPERPOWERS',
     perfil_insignias: 'Badges',
     perfil_pais: 'Country',
     perfil_avatar: 'Avatar',
@@ -1862,6 +2396,9 @@ const I18N_STRINGS = {
     perf_fps: 'FPS now: {v} · headset at {r} Hz',
     perf_fps_short: '{v} FPS',
     perf_auto: 'Auto calibration: {v}',
+    // r256 · FLUID3 · the owner's emergency switch (45 fps)
+    perf_max: 'MAX FLUIDITY MODE: {v}',
+    msg_perf_max: 'Max fluidity {v}: 72 Hz, native resolution, shadows off — your headset’s maximum headroom',
     perf_calidad: 'HEADSET PROFILE',
     perf_tier_auto: 'AUTO',
     perf_t_quest3: 'Quest 3 · max quality',
@@ -2210,6 +2747,58 @@ const I18N_STRINGS = {
     // r85 · CRAZY ECONOMY — coins and ball/table shop
     mon_bal: 'Coins: {n}',
     mon_hint: 'win matches · +25 win · +8 loss',
+    // r241 · ECON1 + PERFILES · visible economy and multi-profile
+    eco_tile_hoy: 'today {m}/{t} coins',
+    eco_tile_modo: 'mode capped today',
+    eco_tile_global: 'DAILY CAP · no coins today',
+    eco_plus: '+{m} coins',
+    eco_surv_premio: 'Survival run closed: +{m} coins for {o} waves',
+    eco_champ_premio: 'GOT IT! +{m} championship coins',
+    eco_tope_msg: 'Daily cap reached ({t} coins). Keep playing: more tomorrow!',
+    eco_t: 'ECONOMY',
+    eco_global_hoy: 'Today: {m}/{t} coins',
+    eco_saldo: 'Wallet: {n} coins',
+    eco_sin_tope: 'no daily cap',
+    eco_politica: 'Policy: global daily cap of {t} coins split by mode. Past the cap you keep playing with no coins.',
+    eco_m_ia: 'Matches (AI & career)',
+    eco_m_p2p: 'Online duels',
+    eco_m_carrera: 'Career stages',
+    eco_m_champ: 'Championship prizes',
+    eco_m_champT: 'Coronations (title)',
+    eco_m_surv: 'Survival (waves)',
+    eco_m_train: 'Training goals',
+    eco_m_reto: 'Daily challenge',
+    eco_m_tut: 'Tutorial',
+    eco_m_logro: 'Achievements',
+    perfiles_t: 'PROFILES',
+    perf_sel: 'DEVICE PROFILES',
+    perf_activo: 'ACTIVE',
+    perf_nuevo: '+ NEW PROFILE',
+    perf_cambiar: 'PLAY',
+    perf_renombrar: 'RENAME',
+    perf_borrar: 'DELETE',
+    perf_recarga: 'Switching profiles restarts the game · each profile keeps its own coins, achievements, purchases, skins, settings and name',
+    // r243 · PIN per profile + guest
+    perf_invitado: '(guest)',   // r246 · ENTRA1 · parenthesised: not a real profile (owner)
+    perf_inv_sub: 'not saved · nothing is kept',
+    perf_pin: 'PIN',
+    pin_titulo_go: 'UNLOCK «{v}»',
+    pin_titulo_del: 'TO DELETE «{v}»',
+    pin_titulo_nuevo: 'NEW 4-DIGIT PIN',
+    pin_titulo_confirm: 'REPEAT THE PIN',
+    pin_titulo_cambiar: 'TYPE THE CURRENT PIN',
+    pin_aviso_mal: 'WRONG PIN · {n} LEFT',
+    pin_aviso_corta: 'MORE DIGITS NEEDED',
+    pin_aviso_distinto: 'THEY DO NOT MATCH · START AGAIN',
+    pin_puesto: 'PIN SAVED',
+    pin_quito: 'PIN REMOVED',
+    pin_quita: 'REMOVE PIN',
+    pin_reset: 'FORGOT THE PIN? RESET DEVICE',
+    pin_reset_arm: 'ALL PROFILES WILL BE ERASED · TAP AGAIN',
+    pin_bloqueo: '3 FAILED ATTEMPTS · BACK TO THE LIST',
+    pin_intentos: 'ATTEMPTS LEFT: {n}',
+    pin_borro: 'PROFILE DELETED',
+    perf_pin_sub: 'The PIN protects this profile on these goggles · optional',
     shop_t: 'CRAZY SHOP',
     shop_ask: 'Buy "{v}" for {n} coins?',
     shop_buy: 'BUY · {n}',
@@ -2217,6 +2806,15 @@ const I18N_STRINGS = {
     shop_ok: '"{v}" is yours! −{n} coins',
     shop_falta: 'you need {n} more coins',
     shop_hint: 'Locks open with milestones or by buying them with coins',
+    // r238 · TIENDA1 — the mounted shop cartela (owner mockup)
+    tienda_proximo: 'coming soon to the shop',
+    tienda_ya: 'already yours · equip it in My Profile',
+    tienda_ya_poder: 'already yours · wear it in the Arcanum or duels',
+    tienda_t_avat: 'AVATARS',
+    tienda_t_marco: 'FRAMES',
+    tienda_t_bola: 'BALLS',
+    tienda_t_hall: 'HALLS',
+    tienda_t_poder: 'SUPERPOWERS',
     sala_lock_stars: 'earn {n}★ in the weekly challenges',
     // r23 (v3.6.118) · HALL DEL ANFITRIÓN (EN) — badge wall + visit
     cat_salahall: 'HALL',
@@ -2259,7 +2857,8 @@ const I18N_STRINGS = {
     cat_salaroom: 'ROOM',
     cat_salamesa: 'TABLE',
     sub_sala_sub: 'Room themes and passthrough · LIVE preview',
-    sub_mesa_sub: 'Table height and look · LIVE preview',
+    sub_mesa_sub: 'Play height and weekly challenges · LIVE preview',
+    tienda_t_mesa: 'TABLES',
     sala_preview: 'Game room · changes apply live',
     mesa_alto_lbl: 'Table height',
     mesa_alto_cm: '{v} cm',
@@ -2275,6 +2874,9 @@ const I18N_STRINGS = {
     perf_ffr_rinde: 'Fast',
     perf_ffr_v: 'Sharpness applied now: fovea {v}',
     msg_perf_ffr: 'Headset sharpness: {v} · the governor will never go past it',
+    // r254 · FLUID2 · subtle auto foveation (governor cap 0.30)
+    perf_ffr_off: 'Foveation {v} · subtle auto ≤0.3 · full image',
+    msg_abortada: 'MATCH ABORTED · NO REWARD',
     // MOD90 (v3.8.0) · XR FRAME RATE (Quest 3): 72/90/120 negotiation + governor
     perf_xrhz: 'XR FRAME RATE (QUEST 3)',
     perf_xrhz_auto: 'Auto (90 Hz)',
@@ -2463,6 +3065,7 @@ const I18N_STRINGS = {
     hint_behind: 'Serve from behind the end line',
     srv_reancla: 'Ball repositioned · serve behind the end line',
     hint_dropped: 'Ball dropped · toss again',
+    gl_recarga: 'HEADSET GPU LOSS CYCLE · EXIT AND RELOAD THE PAGE IN THE BROWSER',
     online_first: 'Connected! Waiting for the host…',
     online_serve: 'Online match · your serve (TRIGGER to toss)',
     net_ended: '{msg} · local match restarted',
@@ -2612,10 +3215,10 @@ const I18N_STRINGS = {
     tut_m1_lado: 'MOVE IT SIDE TO SIDE · firm swing with the paddle',
     // r66 · redesigned steps: REAL serve and rally on the table
     tut_d3_t: 'THE SERVE · WATCH THE TABLE',
-    tut_d3_l1: 'The ball rests in the free hand; the TRIGGER releases it.',
+    tut_d3_l1: 'Serve any way you like: TRIGGER, release GRIP, or just motion.',
     tut_d3_l2: 'It must bounce on YOUR side first, then on theirs.',
     tut_d3_l3: 'No return from the rival: POINT for you.',
-    tut_d3_go: 'TRIGGER · YOUR TURN: 3 VALID SERVES',
+    tut_d3_go: 'YOUR TURN: 3 VALID SERVES (trigger, grip or motion)',
     tut_d3_p1: '1st YOUR SIDE',
     tut_p1r: '1st HIS SIDE (rival)',
     tut_d3_p2: '2nd OPPONENT',
@@ -3241,8 +3844,16 @@ export const PP_ICONS = {
      * posición pedida (un candado flotando junto al pie del menú).
      * Ahora se TRASLADA al ancla y se escala DESPUÉS: el cuerpo se dibuja
      * alrededor del ORIGEN y (x, y) es el centro real del candado. */
+    /* r246 · ENTRA1 · CANDADOS AL 75% EN TODO EL JUEGO (petición del
+     * dueño: «muchos candados de bloqueo … que tuviesen un 75% de
+     * opacidad para dejar ver el arte que tienen debajo» — ya estaba en
+     * la tienda TIENDA2/r240; aquí es UN PUNTO para los 10 sitios que
+     * pintan con este pintor: rejilla ARCANOS, escalera, variantes de
+     * hall, rivales, skins, catálogos de MI PERFIL y tienda). El PIN de
+     * perfil usa su propio pintor (_candadoDibuja, c12) y sigue opaco:
+     * no tapa arte ninguno. */
     const k = s || 1;
-    c.save(); c.translate(x, y); c.scale(k, k);
+    c.save(); c.globalAlpha = 0.75; c.translate(x, y); c.scale(k, k);
     c.strokeStyle = '#c9d4de'; c.lineWidth = 5;
     c.beginPath(); c.arc(0, -8, 9, Math.PI, 0); c.stroke();
     c.fillStyle = '#c9d4de';
@@ -3622,7 +4233,9 @@ export const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.10.2-FIN2';
+  const VERSION = '3.14.1-FLU1';
+  // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
+  // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -3653,6 +4266,39 @@ export const __PP_TELE = (() => {
             var m = /version=([^\s]+)/.exec(String(t || ''));
             var nueva = m && m[1];
             if (!nueva || nueva === VERSION) return;
+            // r126 · AUTO-ACTUALIZACIÓN EN 2D (la saga del dueño: «cada ronda
+            // lo pruebo y vuelve a bloquearse» — el casco seguía corriendo
+            // builds viejos): en 2D ya NO se pide tocar un banner — la página
+            // pide SKIP_WAITING al SW y SE RECARGA sola, una sola vez por
+            // versión (sessionStorage evita el bucle si la red sigue vieja).
+            // En sesión XR no se yankuea: el banner rojo de siempre (a la
+            // salida, la recarga ya está armada).
+            var enXR = false;
+            try {
+              enXR = !!(window.__PP_GAME && __PP_GAME.renderer &&
+                __PP_GAME.renderer.xr && __PP_GAME.renderer.xr.isPresenting);
+            } catch (eXRs) { /* 2D */ }
+            var yaFue = false;
+            try { yaFue = sessionStorage.getItem('ppAutoVer') === nueva; }
+            catch (eSSs) { /* */ }
+            if (!enXR && !yaFue) {
+              try { sessionStorage.setItem('ppAutoVer', nueva); } catch (eSSw) { /* */ }
+              if (document.getElementById('ppAutoVerAviso')) return;
+              var av = document.createElement('div');
+              av.id = 'ppAutoVerAviso';
+              av.textContent = 'ACTUALIZANDO EL JUEGO A LA VERSIÓN ' + nueva + '…';
+              av.setAttribute('style', 'position:fixed;left:0;right:0;top:0;'
+                + 'z-index:2147483647;background:#000;color:#fff;'
+                + 'font:bold 18px sans-serif;text-align:center;padding:16px 8px;');
+              (document.body || document.documentElement).appendChild(av);
+              try {
+                if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+                  navigator.serviceWorker.controller.postMessage('SKIP_WAITING');
+                }
+              } catch (eSWs) { /* sin SW: la recarga trae red-primero igual */ }
+              setTimeout(function () { location.reload(); }, 900);
+              return;
+            }
             if (document.getElementById('ppAvisoVer')) return;
             var b = document.createElement('div');
             b.id = 'ppAvisoVer';
@@ -3679,6 +4325,9 @@ export const __PP_TELE = (() => {
   const MAXQ = 60;
   // v2.50: endpoint leído EN CADA envío (perezoso): así la configuración del
   // shell es la única fuente de verdad y puede cambiarse sin recargar.
+  // r127 · GA1 · CANAL LEGADO: el worker sólo recibe champ_rank (los
+  // rankings mundiales necesitan backend de LECTURA y de él derivan la capa
+  // social y ICE/TURN). La telemetría ANALÍTICA viaja a GameAnalytics.
   function endpoint() {
     try { return String((typeof window !== 'undefined' && window.PP_TELEMETRY_ENDPOINT) || ''); }
     catch { return ''; }
@@ -3686,7 +4335,8 @@ export const __PP_TELE = (() => {
 
   const st = {
     on: true,          // opt-out persistente ('pp_tele')
-    q: [],             // cola de eventos pendientes
+    q: [],             // CANAL LEGADO: cola del worker (sólo champ_rank)
+    ring: [],          // r127 · anillo de diagnóstico local (últimos 40)
     sid: null,         // id de sesión aleatorio (sin valor identificativo)
     t0: Date.now(),
     frames: 0, fpsAcc: 0, fpsSamples: [], fpsLo: null, fpsHi: null,
@@ -3694,15 +4344,19 @@ export const __PP_TELE = (() => {
     sent: 0,           // lotes aceptados por sendBeacon/fetch
     lastOk: 0,         // Date.now() del último envío aceptado
     lastErr: '',       // último fallo (texto corto)
-    // r46 · GOBERNADOR DE RENDIMIENTO — la telemetría jamás cuesta FPS en
+    // r46 · GOBERNADOR DE RENDIMIENTO — el canal LEGADO jamás cuesta FPS en
     // una partida en red: mientras dura el duelo online, si la media cae
-    // bajo 58 en DOS ventanas seguidas de 5 s, la telemetría se CONGELA
-    // (la cola espera en memoria, nada toca la red ni el GC) hasta que la
-    // partida recupera 60+. Fuera de partida el congelado se levanta solo.
+    // bajo 68 en DOS ventanas seguidas de 5 s, la cola se CONGELA (nada
+    // toca la red ni el GC) hasta que la partida recupera 70+. GA gestiona
+    // su propia red (lote pequeño cada 10 s) y no se congela.
     partida: false,    // ¿hay un duelo online en curso? (c12 lo declara)
     hold: false,       // telemetría congelada por rendimiento
-    bajas: 0,          // ventanas consecutivas de 5 s con fps < 58
+    bajas: 0,          // ventanas consecutivas de 5 s con fps < 68
     congelada: 0,      // nº de veces que se ha congelado en la sesión
+    // r127 · estado del puente GameAnalytics
+    plat: '2d',        // dimensión 01: 2d | xr (se alterna con la sesión VR)
+    ga: 'off',         // off | sin-sdk | sin-claves | on | error
+    gaErr: '',         // último fallo del puente (texto corto)
   };
 
   /** r46 · el juego declara el ESTADO DE PARTIDA ONLINE: dentro, el
@@ -3736,16 +4390,326 @@ export const __PP_TELE = (() => {
     try { localStorage.setItem('pp_tele_q', JSON.stringify(st.q.slice(-MAXQ))); } catch { /* */ }
   }
 
+  /* =====================================================================
+   *  r127 · GA1 · PUENTE GAMEANALYTICS — telemetría profesional ilimitada
+   *  El SDK UMD oficial (vendor/gameanalytics/GameAnalytics.min.js v5.1.0,
+   *  MIT) ya cargó en 01_vendor.html: window.GameAnalytics + los enums en
+   *  window.gameanalytics. El SDK gestiona SOLO: sesión start/end,
+   *  batching cada 10 s, caché offline en localStorage (tope interno
+   *  2000 eventos / 6 MB, se envía sola en la sesión siguiente) y su
+   *  identity anónima — por eso aquí NO hay temporizadores ni beacons
+   *  propios: adiós al lote de 30 s que agotaba la cuota de Cloudflare.
+   *  Taxonomía (dashboard de GA ordenado por jerarquía crazypp:<cat>:<ev>):
+   *    ciclo  boot[:plataforma] boot_xr page_close[:dur] salir_web
+   *    vr     vr_start[:mode] vr_end(dur) vr_ping(fps+perf) gl_lost
+   *           gl_rafaga(n) gl_autorecarga[:via] gl_restored(ms)
+   *           xr_end_tras_gl_lost(si) vr_latido[:estado] anim_shield
+   *    match  resultado[:m](w) perfil(el) ai_style[:est] desafio[:acc]
+   *           carrera[:acc] dobles[:acc] logro[:k] bola_guard[:k]
+   *           primer_rally(lat) tut_end[:res]
+   *    pwa    pwa_standalone pwa_installed pwa_prompt[:o] pwa_manual_hint
+   *    net    net_match net_ice net_qos ver_mismatch ver_selfcheck
+   *    champ  stage[:id:n] champion[:id] champ_rank[:champ]
+   *  + ERRORES GA (severity Error/Warning): error js_error js_rejection
+   *    freeze_report boot_timeout gl_lost storage_lleno — con todos los
+   *    campos del evento como custom fields (aquí vive el diagnóstico de
+   *    bloqueos: gapo, estado, huecos, stack…).
+   *  + PROGRESIÓN GA: stage→Start · champion→Complete · desafio/carrera
+   *    Start/Complete/Fail · academia completa (tut_end done)→Complete.
+   *  + ECONOMÍA GA: gaEco() desde cobra() (c06) — monedas/XP por acción.
+   *  Privacidad: a GA sólo salen v/sid/plat + campos del evento; el pid
+   *  anónimo y el nombre NUNCA (identidad sólo para el ranking del worker,
+   *  donde ya viven). Sin claves (PP_GA vacío): todo queda EN LOCAL.
+   *  =================================================================== */
+  const GA_ERR = { error: 'Error', js_error: 'Error', js_rejection: 'Error',
+                   freeze_report: 'Error', boot_timeout: 'Warning',
+                   gl_lost: 'Warning', storage_lleno: 'Warning' };
+  const GA_CAT = {
+    boot: 'ciclo', boot_xr: 'ciclo', page_close: 'ciclo', salir_web: 'ciclo',
+    vr_start: 'vr', vr_end: 'vr', vr_ping: 'vr', gl_rafaga: 'vr',
+    gl_autorecarga: 'vr', gl_restored: 'vr', xr_end_tras_gl_lost: 'vr',
+    vr_latido: 'vr', anim_shield: 'vr',
+    ai_style: 'match', desafio: 'match', carrera: 'match', dobles: 'match',
+    logro: 'match', resultado: 'match', perfil: 'match', primer_rally: 'match',
+    bola_guard: 'match', tut_end: 'match',
+    pwa_standalone: 'pwa', pwa_installed: 'pwa', pwa_prompt: 'pwa',
+    pwa_manual_hint: 'pwa',
+    net_match: 'net', net_ice: 'net', net_qos: 'net',
+    ver_mismatch: 'net', ver_selfcheck: 'net',
+    stage: 'champ', champion: 'champ', champ_rank: 'champ',
+  };
+
+  function gaLib() {
+    try {
+      // r127 · el UMD expone el namespace en window.gameanalytics (la clase
+      // con estáticos es .GameAnalytics DENTRO del namespace; el alias
+      // window.GameAnalytics del wrapper NO siempre es la clase)
+      const ns = (typeof window !== 'undefined' && window.gameanalytics) ||
+        null;
+      let GA = (ns && typeof ns.GameAnalytics === 'function' &&
+                typeof ns.GameAnalytics.initialize === 'function')
+        ? ns.GameAnalytics
+        : ((typeof window !== 'undefined' &&
+            typeof window.GameAnalytics === 'function' &&
+            typeof window.GameAnalytics.initialize === 'function')
+          ? window.GameAnalytics : null);
+      return (GA && ns) ? { GA, ns } : null;
+    } catch { return null; }
+  }
+
+  /** claves válidas: window.PP_GA (04_boot) + override QA pp_ga_key/secret. */
+  function gaClaves() {
+    let key = '', secret = '';
+    try {
+      const cfg = (typeof window !== 'undefined' && window.PP_GA) || {};
+      key = String(cfg.key || ''); secret = String(cfg.secret || '');
+    } catch { /* */ }
+    try {   // override de QA sin rebuild
+      key = localStorage.getItem('pp_ga_key') || key;
+      secret = localStorage.getItem('pp_ga_secret') || secret;
+    } catch { /* */ }
+    key = String(key || '').trim(); secret = String(secret || '').trim();
+    return (/^[0-9a-f]{32}$/i.test(key) && /^[0-9a-f]{40}$/i.test(secret))
+      ? { key, secret } : null;
+  }
+
+  /** parte de ID segura para GA (chars [a-z0-9_], ≤40). */
+  function gaIdParte(s) {
+    try {
+      return String(s === undefined || s === null ? '' : s).toLowerCase()
+        .replace(/[^a-z0-9_]/g, '').slice(0, 40);
+    } catch { return ''; }
+  }
+
+  function gaNum(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (typeof v === 'string' && v.trim() !== '') {
+      const n = Number(v);
+      return isFinite(n) ? n : null;
+    }
+    return null;
+  }
+
+  /** payload del juego → campos GA (escalar, string ≤256, ≤40 campos;
+   *  excluye las claves del sobre v2.50 — identidad y sesión no viajan). */
+  function gaCampos(d) {
+    const out = {};
+    if (!d || typeof d !== 'object') return out;
+    let n = 0;
+    for (const k in d) {
+      if (n >= 40) break;
+      if (k === 'e' || k === 't' || k === 'v' || k === 'sid' || k === 'pid' ||
+          k === 'n' || k === 'ts') continue;
+      let v;
+      try { v = d[k]; } catch { continue; }
+      if (v === undefined || v === null) continue;
+      try {
+        if (typeof v === 'number') { if (!isFinite(v)) continue; }
+        else if (typeof v === 'boolean') v = v ? 1 : 0;
+        else if (typeof v === 'object') v = JSON.stringify(v);
+        else v = String(v);
+        out[String(k).slice(0, 40)] =
+          (typeof v === 'string') ? v.slice(0, 256) : v;
+        n++;
+      } catch { /* */ }
+    }
+    return out;
+  }
+
+  /** nivel extra del ID por evento (crazypp:<cat>:<name>:<parte>) — el
+   *  resultado en el ID hace que GA CUENTE cada caso como evento propio. */
+  function gaParte(name, d) {
+    switch (name) {
+      case 'boot': return gaIdParte((d && d.platform) || '2d');
+      case 'vr_start': return gaIdParte(d && d.mode);
+      case 'vr_latido': return gaIdParte(d && d.estado);
+      case 'ai_style': return gaIdParte(d && d.est);
+      case 'desafio': case 'carrera': case 'dobles':
+        return gaIdParte(d && d.acc);
+      case 'resultado': return gaIdParte(d && d.m);
+      case 'pwa_prompt': return gaIdParte(d && d.o);
+      case 'logro': case 'bola_guard': return gaIdParte(d && d.k);
+      case 'tut_end': return gaIdParte(d && d.res);
+      case 'gl_autorecarga': return gaIdParte((d && d.via) || 'ctx');
+      case 'champion': return gaIdParte(d && d.id);
+      case 'stage':
+        return gaIdParte(d && d.id) + ':' + String((d && (d.n | 0)) || 0);
+      case 'champ_rank': return gaIdParte(d && d.champ);
+      default: return '';
+    }
+  }
+
+  /** valor numérico del evento (GA muestra media/min/max por evento). */
+  function gaValor(name, d) {
+    if (!d) return null;
+    switch (name) {
+      case 'page_close': case 'vr_end': return gaNum(d.dur);
+      case 'vr_ping': return gaNum(d.fps);
+      case 'gl_rafaga': return gaNum(d.n);
+      case 'gl_restored': return gaNum(d.ms);
+      case 'xr_end_tras_gl_lost': return gaNum(d.si);
+      case 'resultado': return gaNum(d.w);
+      case 'perfil': return gaNum(d.el);
+      case 'primer_rally': return gaNum(d.lat);
+      case 'vr_latido': return gaNum(d.huecoMedio);
+      case 'freeze_report': return gaNum(d.gapo);
+      default: return null;
+    }
+  }
+
+  /** mensaje del ERROR GA (≤256, el resto del contexto va en campos). */
+  function gaMensaje(name, d) {
+    try {
+      switch (name) {
+        case 'error': return String((d && d.m) || 'error');
+        case 'js_error': return String((d && d.msg) || 'js_error');
+        case 'js_rejection': return String((d && d.msg) || 'js_rejection');
+        case 'boot_timeout': return String((d && d.m) || 'boot_timeout');
+        case 'storage_lleno': return 'storage lleno: ' + ((d && d.k) || '');
+        case 'gl_lost': return 'gl_lost x' + ((d && (d.n | 0)) || 0);
+        case 'freeze_report': return 'freeze ' + ((d && d.estado) || '-') +
+          ' gapo=' + ((d && (d.gapo | 0)) || 0) + 'ms';
+        default: return String(name);
+      }
+    } catch { return String(name); }
+  }
+
+  /** progresión GA (dashboards de completado por campeonato/etapa/reto). */
+  function gaProgresion(GA, ns, name, d) {
+    try {
+      const P = ns.EGAProgressionStatus;
+      if (!P) return;
+      if (name === 'stage' && d && d.id) {
+        GA.addProgressionEvent(P.Start, gaIdParte(d.id),
+          'etapa_' + ((d.n | 0) || 0));
+      } else if (name === 'champion' && d && d.id) {
+        GA.addProgressionEvent(P.Complete, gaIdParte(d.id));
+      } else if (name === 'desafio' && d && d.acc) {
+        if (d.acc === 'go') {
+          GA.addProgressionEvent(P.Start, 'desafio',
+            gaIdParte(d.f) + ':' + gaIdParte(d.s));
+        } else if (d.acc === 'win' || d.acc === 'win2') {
+          GA.addProgressionEvent(P.Complete, 'desafio');
+        } else if (d.acc === 'lose') {
+          GA.addProgressionEvent(P.Fail, 'desafio');
+        }
+      } else if (name === 'carrera' && d && d.acc) {
+        if (d.acc === 'reto') {
+          GA.addProgressionEvent(P.Start, 'carrera', gaIdParte(d.div));
+        } else if (d.acc === 'win') {
+          GA.addProgressionEvent(P.Complete, 'carrera', gaIdParte(d.div));
+        } else if (d.acc === 'loss') {
+          GA.addProgressionEvent(P.Fail, 'carrera', gaIdParte(d.div));
+        }
+      } else if (name === 'tut_end' && d && d.res === 'done') {
+        GA.addProgressionEvent(P.Complete, 'academia');
+      }
+    } catch { /* */ }
+  }
+
+  /** r127 · la dimensión 01 de GA es la PLATAFORMA VIVA (2d | xr): los
+   *  dashboards de GA separan escritorio de casco con un clic. */
+  function gaPlat() {
+    try {
+      if (st.ga !== 'on') return;
+      const lib = gaLib(); if (!lib) return;
+      lib.GA.setCustomDimension01(st.plat);
+      lib.GA.setGlobalCustomEventFields(
+        { v: VERSION, sid: st.sid, plat: st.plat });
+    } catch { /* */ }
+  }
+
+  function gaSend(name, d) {
+    try {
+      if (st.ga !== 'on') return;
+      const lib = gaLib(); if (!lib) return;
+      const GA = lib.GA, ns = lib.ns;
+      // vr_ping lleva el sub-objeto perf del visor → perf_* plano
+      let dd = d;
+      if (name === 'vr_ping' && d && typeof d.perf === 'object' && d.perf) {
+        dd = Object.assign({}, d); delete dd.perf;
+        for (const k in d.perf) dd['perf_' + k] = d.perf[k];
+      }
+      const campos = gaCampos(dd);
+      const sev = GA_ERR[name];
+      if (sev && ns.EGAErrorSeverity &&
+          ns.EGAErrorSeverity[sev] !== undefined) {
+        GA.addErrorEvent(ns.EGAErrorSeverity[sev],
+          gaMensaje(name, dd).slice(0, 256), campos, false);
+      } else {
+        const cat = GA_CAT[name] || 'game';
+        const parte = gaParte(name, dd);
+        const id = 'crazypp:' + cat + ':' + name + (parte ? ':' + parte : '');
+        const val = gaValor(name, dd);
+        if (val !== null) GA.addDesignEvent(id, val, campos, false);
+        else GA.addDesignEvent(id, undefined, campos, false);
+      }
+      gaProgresion(GA, ns, name, dd);
+      if (name === 'vr_start' && st.plat !== 'xr') { st.plat = 'xr'; gaPlat(); }
+      else if (name === 'vr_end' && st.plat !== '2d') { st.plat = '2d'; gaPlat(); }
+    } catch (eGS) { try { st.gaErr = String((eGS && eGS.message) || eGS).slice(0, 120); } catch { /* */ } }
+  }
+
+  /** r127 · economía GA (una CONCESIÓN = evento resource Source):
+   *  cobra() (c06) lo llama con lo REALMENTE pagado — el Sink de compras
+   *  de la tienda llega en una ronda posterior. */
+  function gaEco(moneda, cantidad, accion) {
+    try {
+      if (st.ga !== 'on' || !(cantidad > 0)) return;
+      const lib = gaLib(); if (!lib) return;
+      const F = lib.ns.EGAResourceFlowType;
+      lib.GA.addResourceEvent(F.Source, String(moneda).slice(0, 40),
+        Number(cantidad) || 0, 'accion', gaIdParte(accion) || 'sin_id');
+    } catch { /* */ }
+  }
+
+  /** inicialización del SDK (una sola vez, en el arranque del módulo). */
+  function gaInit() {
+    try {
+      if (!gaLib()) { st.ga = 'sin-sdk'; return; }
+      const cl = gaClaves();
+      if (!cl) {
+        st.ga = 'sin-claves';
+        try {
+          console.info('[TELE] GameAnalytics sin claves (PP_GA vacío): '
+            + 'telemetría sólo local (diagnóstico en __PP_TELE.st.ring)');
+        } catch { /* */ }
+        return;
+      }
+      const lib = gaLib();
+      lib.GA.configureBuild(VERSION);
+      lib.GA.configureAvailableCustomDimensions01(['2d', 'xr']);
+      lib.GA.configureAvailableResourceCurrencies(['monedas', 'xp']);
+      lib.GA.configureAvailableResourceItemTypes(['accion']);
+      lib.GA.enableHealthEvent(true);
+      lib.GA.setCustomDimension01(st.plat);
+      lib.GA.setEventProcessInterval(10);
+      // eventos añadidos DESPUÉS de initialize() se retienen hasta que el
+      // init responde y salen en orden (SDK v5.1.0) — no hay carrera
+      lib.GA.initialize(cl.key, cl.secret);
+      lib.GA.setGlobalCustomEventFields(
+        { v: VERSION, sid: st.sid, plat: st.plat });
+      st.ga = 'on';
+    } catch (eGI) {
+      st.ga = 'error';
+      try { st.gaErr = String((eGI && eGI.message) || eGI).slice(0, 120); }
+      catch { /* */ }
+    }
+  }
+
   function ev(name, data) {
     // v2.108: MODO DEPURACIÓN — el jugador especial no genera telemetría:
-    // los eventos de revisión no llegan a la cola ni al endpoint.
+    // los eventos no llegan a GA ni al endpoint del worker.
     try { if (typeof window !== 'undefined' && window.__PP_DEBUG) return; } catch { /* */ }
     if (!st.on) return;
-    // r45 · RANKINGS MUNDIALES — identidad MÍNIMA en cada evento: el pid
-    // anónimo PERSISTENTE del social (pp_pid, 16 hex aleatorios sin valor
-    // identificativo) y el nombre elegido por el jugador (pp_player_name,
-    // ≤12 caracteres, ya público en la presencia del multijugador). Sin
-    // ellos no hay ranking posible; con ellos el panel agrega por jugador.
+    // r127 · GA1 · canal analítico: TODO menos champ_rank va a GameAnalytics
+    // (ver gaSend/gaCampos: sin pid/n — identidad sólo para el ranking).
+    gaSend(name, data);
+    // r45 · RANKINGS MUNDIALES — identidad MÍNIMA SÓLO en el canal legado:
+    // el pid anónimo PERSISTENTE del social (pp_pid, 16 hex aleatorios sin
+    // valor identificativo) y el nombre elegido por el jugador (≤12
+    // caracteres, ya público en la presencia del multijugador). Sin ellos
+    // no hay ranking posible; GA no los recibe.
     let pid = st.pid;
     if (!pid) {
       try { pid = st.pid = localStorage.getItem('pp_pid') || ''; } catch { pid = ''; }
@@ -3757,13 +4721,19 @@ export const __PP_TELE = (() => {
       (pid || nom) ? { pid: pid || undefined, n: nom || undefined } : {},
       data || {}
     );
-    st.q.push(e);
-    if (st.q.length > MAXQ) st.q.splice(0, st.q.length - MAXQ);
-    persist();
-    if (st.q.length >= 10) flush();
+    if (name === 'champ_rank') {
+      st.q.push(e);
+      if (st.q.length > MAXQ) st.q.splice(0, st.q.length - MAXQ);
+      persist();
+      if (st.q.length >= 3) flush();
+    }
+    st.ring.push(e);
+    if (st.ring.length > 40) st.ring.shift();
   }
 
   function flush(sync) {
+    // r127 · GA1 · CANAL LEGADO (sólo champ_rank): la telemetría analítica
+    // NO pasa por aquí — la lleva el SDK de GameAnalytics por su cuenta.
     const ep = endpoint();
     if (!st.on || !ep || !st.q.length) return;
     // r46 · GOBERNADOR: partida online congelada → NADA sale a la red. Los
@@ -3891,9 +4861,8 @@ export const __PP_TELE = (() => {
   // era indistinguible del escritorio en el análisis). La detección XR es
   // asíncrona (navigator.xr.isSessionSupported): el boot sale YA con la
   // estimación '2d' y, si la promesa confirma XR inmersivo antes de 1.5 s,
-  // se corrige IN SITU en la cola (mismo evento: no duplica el recuento de
-  // boots ni reordena la cola). Privacidad intacta: es una capability del
-  // dispositivo, nunca el user-agent.
+  // se emite el evento PROPIO boot_xr (r127 · antes se mutaba la cola).
+  gaInit();               // r127 · GA1: el SDK queda listo ANTES del boot
   ev('boot', { platform: '2d' });
   try {
     if (typeof navigator !== 'undefined' && navigator.xr &&
@@ -3902,15 +4871,7 @@ export const __PP_TELE = (() => {
         navigator.xr.isSessionSupported('immersive-vr'),
         new Promise(function (r) { setTimeout(function () { r(false); }, 1500); }),
       ]).then(function (si) {
-        if (!si) return;
-        for (var i = st.q.length - 1; i >= 0; i--) {
-          if (st.q[i] && st.q[i].e === 'boot' && st.q[i].sid === st.sid &&
-              st.q[i].platform === '2d') {
-            st.q[i].platform = 'xr';
-            persist();
-            break;
-          }
-        }
+        if (si) ev('boot_xr', {});
       }).catch(function () { /* sin WebXR: escritorio */ });
     }
   } catch (e) { /* entornos sin navigator.xr */ }
@@ -3932,7 +4893,15 @@ export const __PP_TELE = (() => {
   // cola está vacía (flush no hace nada) o si el receptor aún no está.
   try { window.setTimeout(() => flush(), 5000); } catch { /* */ }
 
-  return { ev, flush, noteFrame, fpsAvg, resetFps, fpsLo, fpsHi, vrPing, partida, get on() { return st.on; }, set on(v) { st.on = !!v; persist(); }, get hold() { return st.hold; }, st };
+  // r127 · superficie pública INTACTA (c12/c13/net_engine/champ SDK no se
+  // tocan) + gaEco (economía GA desde cobra) + _ga (sondas de QA).
+  return { ev, flush, noteFrame, fpsAvg, resetFps, fpsLo, fpsHi, vrPing,
+           partida, gaEco,
+           get on() { return st.on; }, set on(v) { st.on = !!v; persist(); },
+           get hold() { return st.hold; }, get ga() { return st.ga; }, st,
+           _ga: { idParte: gaIdParte, num: gaNum, campos: gaCampos,
+                  parte: gaParte, valor: gaValor, mensaje: gaMensaje,
+                  claves: gaClaves, send: gaSend, init: gaInit } };
 })();
 // v2.50: exposición para diagnóstico y pruebas (el módulo la usa por cierre)
 try { window.__PP_TELE = __PP_TELE; } catch { /* */ }
@@ -3956,21 +4925,16 @@ try { window.__PP_TELE = __PP_TELE; } catch { /* */ }
  * recarga en caliente (reloadVoice). Regenerar: gen_voice.py + build_voice.py */
 export let VOICE_B64 = null;
 export let VOICE_B64_EN = null;
-(() => {
-  // C1 (r129) · GUARDIA DE CONTEXTO: el banco solo se descarga en la web
-  // (http/https). En Node (los arneses importan esta fuente directamente)
-  // un fetch relativo deja un socket colgado; en file:// fallaría igual.
-  if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return;
-  const aplicar = (lang, json) => {
-    if (lang === 'es') VOICE_B64 = json; else VOICE_B64_EN = json;
-    try { window.dispatchEvent(new Event('pp-voz-lista')); } catch (e) { /* */ }
-  };
-  const cargar = (url, lang) => fetch(url)
-    .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
-    .then((j) => aplicar(lang, j))
-    .catch(() => { /* sin banco: megafonía en silencio, el juego sigue */ });
-  cargar('assets/audio/voz_es.json', 'es');
-  cargar('assets/audio/voz_en.json', 'en');
-})();
+/* r122 · EL BANCO YA NO SE DESCARGA AQUÍ — LA CURA DEL «BLOQUEO DE LAS
+ * PARTIDAS» (el dueño: «empezó cuando metimos los audios nuevos»). Este
+ * módulo hacía fetch + r.json() de ~58 MB EN EL HILO PRINCIPAL (una tarea
+ * de parseo de cientos de ms, y con la caché del SW fría podía aterrizar
+ * EN MEDIO de una partida) y encima el parseo duplicaba el banco en memoria
+ * antes de que GameAudio lo convirtiera. Ahora TODO el camino del banco es
+ * del worker modules/voz_worker.js (fetch + parse + atob FUERA del hilo,
+ * clips transferibles): GameAudio._loadVoice lo arranca y llena this.vb
+ * pieza a pieza. VOICE_B64/VOICE_B64_EN quedan en null (los arneses Node ya
+ * convivían con null: la guardia r129 no descargaba en Node) y ningún otro
+ * consumidor lee estas exportaciones. */
 
 

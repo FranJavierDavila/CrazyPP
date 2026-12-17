@@ -132,8 +132,10 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     if (net.online || net.status === 'online') return { st: 'juego' };
     if (net.status === 'waiting' && net.code) {
       // r74 · FASE 169 · la sala anuncia SU modalidad y visibilidad
+      // FASE 251 · DOBLES · las modalidades 2v2 viajan en el mismo campo
       return { st: 'sala', code: net.code,
-        mj: net.modoSala === 'duelos' ? 'duelos' : 'normal',
+        mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
+          net.modoSala === 'dobles4') ? net.modoSala : 'normal',
         vis: net.visSala === 'pub' ? 'pub' : 'pri' };
     }
     return { st: 'libre' };
@@ -172,7 +174,7 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
       // r185 · ficha pública del conectado (cartela multijugador):
       // país + avatar del MI PERFIL y ELO/XP de ppxr_stats_v1. El worker
       // los trata como opcionales (builds viejas siguen funcionando).
-      pais: this._pais(), av: this._avatar(),
+      pais: this._pais(), av: this._avatar(), mc: this._marco(),
       elo: this._elo(), xp: this._xp(),
     });
     this._pendBeat = true;
@@ -292,7 +294,8 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
         body: JSON.stringify({
           de: this.pid, deN: this.nombre(), para: pidRival, code: net.code,
           k: 'inv',                                        // r74 · FASE 169
-          mj: net.modoSala === 'duelos' ? 'duelos' : 'normal',
+          mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
+            net.modoSala === 'dobles4') ? net.modoSala : 'normal',
         }),
       }, '_pendPostCtl', 8000);
       return !!(r && r.ok);
@@ -325,8 +328,10 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     this._borrarBuzon();
     try {
       // r74 · FASE 169 · la invitación viaja con SU modalidad
-      g._mjMode = (inv.mj === 'duelos') ? 'duelos' : 'normal';
-      g.net.joinRoom(inv.code);
+      // FASE 251 · DOBLES 4 · el invitado de una sala de 4 entra salaSolo
+      g._mjMode = (inv.mj === 'duelos' || inv.mj === 'doblesIA' ||
+        inv.mj === 'dobles4') ? inv.mj : 'normal';
+      g.net.joinRoom(inv.code, { salaSolo: inv.mj === 'dobles4' });
       return true;
     } catch { return false; }
   }
@@ -384,6 +389,16 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
       return (p && typeof p.avatar === 'string') ? p.avatar.slice(0, 16) : '';
     } catch { return ''; }
   }
+  _marco() {
+    // v3.11.1-AVT4 · fase 225 · T2 (dueño: «en multijugador no está
+    // representando la configuración correcta del jugador… ni su avatar,
+    // ni su marco») — el MARCO ya viaja en el duelo (hp.mc) pero NO en la
+    // presencia: el listado pintaba a todos en bronce. Mismo patrón r185.
+    try {
+      const p = this.game && this.game._perfil;
+      return (p && typeof p.marco === 'string') ? p.marco.slice(0, 16) : '';
+    } catch { return ''; }
+  }
   _elo() {
     try {
       const s = this.game && this.game.stats && this.game.stats.data;
@@ -403,7 +418,7 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     return {
       pid: this.pid, n: this.nombre(), st: e.st,
       code: e.code || '', mj: e.mj || 'normal', vis: e.vis || 'pri',
-      pais: this._pais(), av: this._avatar(),
+      pais: this._pais(), av: this._avatar(), mc: this._marco(),
       elo: this._elo(), xp: this._xp(), hace: 0,
     };
   }

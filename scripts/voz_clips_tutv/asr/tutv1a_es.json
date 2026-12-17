@@ -1,0 +1,14 @@
+{
+  "created": 1796805095,
+  "id": "20261209163135ab42c0f0f1644945",
+  "request_id": "20261209163135ab42c0f0f1644945",
+  "text": "这些都是你的手表，左边的是iPhone X，右边的是iPad Air。",
+  "usage": {
+    "completion_tokens": 19,
+    "prompt_tokens": 154,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 173
+  }
+}

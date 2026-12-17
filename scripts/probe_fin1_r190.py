@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""FIN1 · probe visual del panel de fin de partida (v3.7.3-FIN1).
+"""FIN1 · probe visual del panel de fin de partida — FASE 208 · FIN4.
 Arranca el juego en vivo (SwiftShader), fuerza el fin de partido y abre
-el panel FIN1 por su camino REAL (_finAbre), luego:
-  1 · captura victoria ES · 2 · cartela de estadísticas (click REAL en
-  menuRects → menuClick) · 3 · pala roja volver → panel de nuevo ·
-  4 · derrota ES · 5 · victoria EN (si setLang es alcanzable).
+el panel por su camino REAL (_finAbre), que ahora vive SOBRE EL BANNER
+(sin arco, sin cartelas negras), luego:
+  1 · banner en modo PANEL con rects fin:est/fin:menu/fin:sig (y SIN menú)
+      · victoria ES · 2 · cartela de estadísticas SOBRE el banner (click
+      REAL finBannerClick) · 3 · pala roja volver → panel de nuevo ·
+      4 · derrota ES · 5 · victoria EN (recarga pp_lang=en).
 Salidas: scripts/probe_out/fin1_*.png + resumen PASS/FAIL."""
 import asyncio
 import base64
@@ -50,8 +52,8 @@ async def main():
         pg = await b.new_page(viewport={'width': 1280, 'height': 800})
         pg.on('pageerror', lambda e: res['errores'].append(str(e)[:200]))
         # el default del headless es EN — fuerzo ES en la 1.ª carga
-        # (+ perfil con país ES y NOMBRE: la banda grande y la ficha del
-        # dueño pintan su bandera y su nombre — mockups fase 199)
+        # (+ perfil con país ES y NOMBRE: las fichas de la cartela pintan
+        # su bandera y su nombre — mockups fase 199)
         await pg.add_init_script("localStorage.setItem('pp_lang','es');"
             "localStorage.setItem('pp_perfil_v1','{\"pais\":\"ES\"}');"
             "localStorage.setItem('pp_player_name','Xavier');")
@@ -61,10 +63,8 @@ async def main():
             '() => window.__PP_GAME && window.__PP_VERSION', timeout=60000)
         await pg.wait_for_timeout(2000)
 
-        # ── 1 · fin de partido forzado + panel REAL (camino _finAbre)
-        # (el boot entra en HALL/espectador y el arco queda oculto por
-        # inHall — salimos para que la arena muestre el arco, como pasa
-        # tras una partida real)
+        # ── 1 · fin de partido forzado + panel REAL (camino _finAbre):
+        #      el BANNER es el panel — modo 'panel', 3 rects, ARCO CERRADO
         r1 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           if (!g || !g.rules || !g.stats) return { ok: false, why: 'sin juego' };
@@ -77,30 +77,34 @@ async def main():
           // dueño — bandera GB del rival simulando un peer P2P con país
           if (g._finDatos) { g._finDatos.rNombre = 'Rival';
             g._finDatos.rPais = 'GB'; }
-          if (typeof g.anchorMenu === 'function') g.anchorMenu(true);
-          return { ok: true, page: g.menuPage, abierta: g.menuOpen,
-                   enHall: !!g.inHall, hold: !!g.rules._finHold,
-                   dato: g._finDatos ? { win: g._finDatos.win,
-                     mon: g._finDatos.mon, xp: g._finDatos.xp,
-                     vmax: g._finDatos.vmax, seg: g._finDatos.seg }
-                     : null };
+          const fb = g.fanfareBanner;
+          return { ok: true,
+            modo: fb.mode, vis: !!fb.group.visible,
+            abierta: !!g.menuOpen, grupoMenu: !!(g.menuGroup &&
+              g.menuGroup.visible),
+            ids: fb.rects.map(r => r.id),
+            hold: !!g.rules._finHold,
+            dato: g._finDatos ? { win: g._finDatos.win,
+              mon: g._finDatos.mon, xp: g._finDatos.xp,
+              vmax: g._finDatos.vmax, seg: g._finDatos.seg }
+              : null };
         }""")
         res['abre'] = r1
-        await pg.wait_for_timeout(1600)   # llega el PNG de fondo
+        await pg.wait_for_timeout(1600)   # llega el PNG/WebP del arte
         await pg.screenshot(path=str(SAL / 'fin1_panel_es.png'))
 
-        # volcado del LIENZO VIRTUAL (el diseño pintado a 3696×1400)
+        # volcado del LIENZO DEL BANNER (1024², transparente)
         async def volca(nombre):
             b64 = await pg.evaluate(
-                "() => window.__PP_GAME.menuCanvas.toDataURL('image/png')")
+                "() => window.__PP_GAME.fanfareBanner.canvas.toDataURL('image/png')")
             (SAL / nombre).write_bytes(base64.b64decode(b64.split(',', 1)[1]))
             im = Image.open(SAL / nombre)
-            im.thumbnail((1400, 1400))
             im.save(SAL / ('mini_' + nombre))
         await volca('fin1_canvas_es.png')
 
-        # ── 2 · click REAL en ESTADÍSTICAS → cartela (con impactos de
-        # ejemplo para ver el mapa de calor: el escenario forzado no jugó)
+        # ── 2 · click REAL en ESTADÍSTICAS (finBannerClick) → la cartela
+        #      se pinta SOBRE el banner (modo 'stats' + rect fin:volver);
+        #      impactos de ejemplo para ver el mapa de calor
         r2 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           g._finA.heat.length = 0;
@@ -110,37 +114,38 @@ async def main():
             g._finA.heat.push({ x, z });
           }
           g._finDatos.heat = g._finA.heat.slice();
-          const idx = g.menuRects.findIndex(r => r.id === 'fin:est');
-          if (idx < 0) return { ok: false, why: 'sin rect fin:est',
-            ids: g.menuRects.map(r => r.id).filter(Boolean).slice(0, 10) };
-          g.menuClick(idx);
-          return { ok: true, cartela: g._finStatsAb };
+          g.finBannerClick('fin:est', 0);
+          const fb = g.fanfareBanner;
+          return { ok: true, modo: fb.mode,
+            volver: fb.rects.some(r => r.id === 'fin:volver'),
+            abierta: !!g.menuOpen };
         }""")
         res['stats'] = r2
         await pg.wait_for_timeout(500)
         await pg.screenshot(path=str(SAL / 'fin1_stats_es.png'))
         await volca('fin1_canvas_stats.png')
 
-        # ── 3 · pala roja VOLVER → vuelve el diseño victoria/derrota
+        # ── 3 · pala roja VOLVER → vuelve el panel de victoria/derrota
         r3 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
-          const idx = g.menuRects.findIndex(r => r.id === 'fin:volver');
-          if (idx < 0) return { ok: false, why: 'sin rect fin:volver' };
-          g.menuClick(idx);
-          return { ok: true, cartela: g._finStatsAb };
+          g.finBannerClick('fin:volver', 0);
+          const fb = g.fanfareBanner;
+          return { ok: true, modo: fb.mode,
+            ids: fb.rects.map(r => r.id) };
         }""")
         res['volver'] = r3
         await pg.wait_for_timeout(400)
         await pg.screenshot(path=str(SAL / 'fin1_panel_de_vuelta.png'))
 
-        # ── 4 · derrota ES (mismo flujo de datos, otro fondo)
+        # ── 4 · derrota ES (mismo flujo de datos, otro arte)
         r4 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
           g._finCierra(true); g._finDado = false;
           g._finAbre(false, { mon: 12, xp: 18 });
           if (g._finDatos) { g._finDatos.rNombre = 'Rival';
             g._finDatos.rPais = 'GB'; }
-          return { ok: true, win: g._finDatos && g._finDatos.win };
+          return { ok: true, win: g._finDatos && g._finDatos.win,
+            modo: g.fanfareBanner.mode };
         }""")
         res['derrota'] = r4
         await pg.wait_for_timeout(1600)
@@ -161,7 +166,8 @@ async def main():
           g._finAbre(true, { mon: 250, xp: 75 });
           if (g._finDatos) { g._finDatos.rNombre = 'Rival';
             g._finDatos.rPais = 'GB'; }
-          return { ok: true, page: g.menuPage };
+          return { ok: true, modo: g.fanfareBanner.mode,
+            sig: g.fanfareBanner.rects.some(r => r.id === 'fin:sig') };
         }""")
         res['ingles'] = r5
         await pg.wait_for_timeout(1800)
@@ -169,12 +175,13 @@ async def main():
         await pg.add_init_script("localStorage.setItem('pp_lang','es');")
         await volca('fin1_canvas_en.png')
 
-        # ── 6 · los tres rects de botones existen y el hold está armado
+        # ── 6 · los tres rects viven en el BANNER y el hold está armado
         r6 = await pg.evaluate("""() => {
           const g = window.__PP_GAME;
-          const ids = g.menuRects.map(r => r.id);
+          const ids = g.fanfareBanner.rects.map(r => r.id);
           return { est: ids.includes('fin:est'), menu: ids.includes('fin:menu'),
             sig: ids.includes('fin:sig'), hold: !!g.rules._finHold,
+            modo: g.fanfareBanner.mode,
             lang: (typeof TLang === 'function') ? TLang() : null };
         }""")
         res['rects'] = r6
@@ -191,9 +198,24 @@ async def main():
             print(f'  ✗ {k}: {v}')
         else:
             print(f'  · {k}: {v}')
-    if not (res['abre'].get('page') == 'finpartido' and res['abre'].get('abierta')):
+    ab = res['abre']
+    if not (ab.get('modo') == 'panel' and ab.get('vis')):
         ok = False
-        print('  ✗ el panel no abrió como página finpartido')
+        print('  ✗ el banner no abrió en modo panel visible')
+    if ab.get('abierta') or ab.get('grupoMenu'):
+        ok = False
+        print('  ✗ el ARCO del menú se abrió (cartelas negras) — FIN4 lo prohíbe')
+    ids = ab.get('ids') or []
+    if not all(x in ids for x in ('fin:est', 'fin:menu', 'fin:sig')):
+        ok = False
+        print('  ✗ faltan rects de botones sobre el banner', ids)
+    st = res['stats']
+    if not (st.get('modo') == 'stats' and st.get('volver')):
+        ok = False
+        print('  ✗ ESTADÍSTICAS no pintó la cartela sobre el banner')
+    if res['volver'].get('modo') != 'panel':
+        ok = False
+        print('  ✗ VOLVER no devolvió el panel')
     print('PROBE FIN1:', 'PASS' if ok else 'FAIL')
     return 0 if ok else 1
 

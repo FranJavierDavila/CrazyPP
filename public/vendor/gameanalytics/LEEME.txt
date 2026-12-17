@@ -1,0 +1,14 @@
+GameAnalytics SDK · navegador (UMD)
+===================================
+
+Fichero: GameAnalytics.min.js
+Paquete: gameanalytics@5.1.0 (npm, MIT) · https://github.com/GameAnalytics/GA-SDK-JAVASCRIPT
+Vendado: 2026-12-11 (r127 · GA1) — el juego no carga NINGÚN CDN (convención
+del repo: vendor/ al mismo origen, como three/ y socket.io).
+
+Uso: el script lo carga src/game/01_vendor.html; las claves del juego viven
+en window.PP_GA (src/game/04_boot.html). El puente de eventos está en el
+módulo de telemetría (__PP_TELE) de src/game/core/c00_pre_three.js.
+
+Actualización: bajar el paquete nuevo (npm pack gameanalytics) y sustituir
+este fichero; el global expuesto es window.GameAnalytics + window.gameanalytics.

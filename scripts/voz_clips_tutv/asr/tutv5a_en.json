@@ -1,0 +1,14 @@
+{
+  "created": 1796807482,
+  "id": "202612091711226315242b37044f08",
+  "request_id": "202612091711226315242b37044f08",
+  "text": "A game goes to eleven points, and you must win by two.",
+  "usage": {
+    "completion_tokens": 16,
+    "prompt_tokens": 108,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 124
+  }
+}

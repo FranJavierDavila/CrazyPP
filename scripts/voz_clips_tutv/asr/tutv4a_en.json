@@ -1,0 +1,14 @@
+{
+  "created": 1796807445,
+  "id": "202612091710451b33dc0d1444415e",
+  "request_id": "202612091710451b33dc0d1444415e",
+  "text": "One more serve, now the opponent returns it and the rally begins.",
+  "usage": {
+    "completion_tokens": 15,
+    "prompt_tokens": 122,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 137
+  }
+}

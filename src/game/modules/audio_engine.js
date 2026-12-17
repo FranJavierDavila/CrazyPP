@@ -54,6 +54,8 @@ const VOICE_FULL = {
     'dificultad facil': ['dificultad_facil'],
     'dificultad media': ['dificultad_media'],
     'dificultad dificil': ['dificultad_dificil'],
+    // r114 · fin de la academia con la voz del dueño (átomo tutfin)
+    'ya sabes jugar bienvenido a crazy ping pong': ['tutfin'],
   },
   en: {
     'survival mode keep the rally going': ['modo_supervivencia'],
@@ -81,6 +83,11 @@ const VOICE_FULL = {
     'easy difficulty': ['dificultad_facil'],
     'medium difficulty': ['dificultad_media'],
     'hard difficulty': ['dificultad_dificil'],
+    // r119 · la frase del fin de academia EN se RETIRA: su átomo tutfin es
+    // la toma EN CASTELLANO del dueño (no existe toma inglesa) y sonaba
+    // español en el modo inglés — el bug que el dueño reportó. En ES se
+    // conserva (voz del dueño en su idioma). Si el dueño graba la toma EN,
+    // se re-añade aquí: 'you know how to play welcome to crazy ping pong'.
   },
 };
 
@@ -234,6 +241,19 @@ export class GameAudio {
     this.hallMute = false;     // icono de la pared (persistente)
     try { this.hallMute = localStorage.getItem('pp_hallmus') === '1'; } catch { /* */ }
     this._hallSinMute = false; // r160: la sala ARCANO suena aunque el salón esté mudo
+    // v3.11.3-AVT4 · fase 227 · MUTE DE LA MÚSICA EN PARTIDA (dueño):
+    // conmutador pequeño en una esquina superior del HUD de partida.
+    // TRANSITORIO por diseño: silencia lo que suena en la partida y al
+    // salir de ella el juego lo libera — NO toca preferencias (musicOn,
+    // hallMute) ni persistencia; cada partida nace con él apagado.
+    // r232/SYNC1: la placa de la pared lo usa como PARO INMEDIATO del
+    // aire (el clic se OYE) — la preferencia global vive en hallMute.
+    this.musMutePartida = false;
+    // r232/SYNC1 · el mute TRANSITORIO de la voz (fase 231) se RETIRA:
+    // el dueño manda que la placa de la voz SEA el ajuste global («el
+    // mismo efecto que cambiarlo en ajustes… deben estar sincronizados»)
+    // — el megáfono obedece a audio.voice (ppxr_voz_v1) y su corte en
+    // vuelo vive en setVoice (speechSynthesis.cancel).
     this._hallUrl = null;      // pista ACTIVA (cambia al cambiar de salón)
     this._hallBufs = {};       // caché de buffers por URL (máx. 3 salones)
     // v3.6.142 · FASE 144 · orden LRU de la caché (la expulsión era una
@@ -478,7 +498,8 @@ export class GameAudio {
   startMusic() {
     try {
       this.kick();
-      if (!this.ctx || !this.master || !this.musicOn || !this.musicWanted) return;
+      if (!this.ctx || !this.master || !this.musicOn || !this.musicWanted ||
+          this.musMutePartida) return;   // fase 227: mute en partida
       // r32 · INVARIANTE UNA MELODÍA (sentido SALÓN→menú): con la música
       // del salón activada NO NACE la del menú — «la música del hall
       // activada es prioritaria sobre las otras que puedan sonar». Si el
@@ -549,13 +570,25 @@ export class GameAudio {
   }
 
   _loadArcMusic() {
-    if (this._arcBuf || this._arcLoading) return;
+    if (this._arcLoading) return;
     let url = null;
     try {
       url = (typeof window !== 'undefined' && window.__PP_ARCADE_DATA &&
         window.__PP_ARCADE_DATA.musicUrl) || null;
     } catch { /* */ }
     if (!url || typeof fetch !== 'function') return;
+    // AUDIT3 · la BSO es POR CAMPEONATO (locura bso.ogg · halloween
+    // melodia.mp3 · oeste/magia bso.mp3 · valle/orbital bso.wav) y el
+    // buffer era ETERNO: el 2.º campeonato de la sesión heredaba la pista
+    // del 1.º (o no tenía ninguna). Si el musicUrl publicado cambió, el
+    // buffer viejo NO vale: fuera (el tema vivo muere con su rampa de
+    // salida — la recarga llega bajo el telón/telón de carga) y fetch del
+    // nuevo. Mismo tema → el buffer sigue sirviendo (cero descargas).
+    if (this._arcBuf && this._arcUrl !== url) {
+      this._arcBuf = null;
+      if (this.arcPlaying) this.stopArcadeMusic();
+    }
+    if (this._arcBuf) return;
     const ctx = this.ctx;
     if (!ctx) return;
     this._arcLoading = true;
@@ -565,6 +598,7 @@ export class GameAudio {
       }),
     ).then((buf) => {
       this._arcBuf = buf;
+      this._arcUrl = url;
       console.info('[Audio] BSO del campeonato lista (' +
         (buf.duration || 0).toFixed(1) + ' s)');
       if (this.ctx && this.arcWanted && !this.arcMute) this.startArcadeMusic();
@@ -575,7 +609,8 @@ export class GameAudio {
   startArcadeMusic() {
     try {
       this.kick();
-      if (!this.ctx || !this.master || !this.arcWanted || this.arcMute) return;
+      if (!this.ctx || !this.master || !this.arcWanted || this.arcMute ||
+          this.musMutePartida) return;   // fase 227: mute en partida
       if (this.arcPlaying) return;
       // v2.124 · INVARIANTE UNA MELODÍA (sentido BSO→menú): si la BSO va a
       // sonar DE VERDAD, la música del menú se retira ella (v2.122 cubría
@@ -636,7 +671,7 @@ export class GameAudio {
     try {
       const t = this.ctx.currentTime;
       const to = (this.arcMute || this._arcDucked)
-        ? 0.0001 : Math.max(0.0001, this.arcVol * this.musicVol);   // r95: canal música
+        ? 0.0001 : Math.max(0.0001, this.arcVol * this.musicVol);   // r95: canal música · AUDIT3: la BSO ya no se ducha en el rally (rallyQuiet)
       this._arcGain.gain.cancelScheduledValues(t);
       this._arcGain.gain.setValueAtTime(
         Math.max(0.0001, this._arcGain.gain.value || 0.0001), t);
@@ -716,6 +751,119 @@ export class GameAudio {
     this.startHallMusic();
   }
 
+  setVozMutePartida(on) {
+    /* r232/SYNC1 · RETIRADO el mute transitorio de la voz (fase 231): la
+     * placa ES el ajuste global (setVoice — ppxr_voz_v1) y el megáfono
+     * obedece a audio.voice. El método queda como NO-OP defensivo para
+     * que ningún camino antiguo rompa; jamás silencia ya nada. */
+    void on;
+  }
+
+  setMusMutePartida(on) {
+    /* v3.11.3-AVT4 · fase 227 · CONMUTADOR DE MÚSICA EN PARTIDA (dueño):
+     * «pequeño conmutador de sonido para activar/desactivar la música
+     * durante una partida… el ámbito de influencia sólo afecta a la
+     * partida, una vez se sale de ella vuelve a su estado previo».
+     * Silencia AHORA los tres canales que pueden sonar en partida (pista
+     * del salón, música del menú y BSO del campeonato) y al soltarlo los
+     * devuelve si su wanted sigue vivo — las guardias de los start* ya
+     * bloquean cualquier renacimiento mientras el mute dure. SIN
+     * persistencia: no toca musicOn ni hallMute; cada partida arranca
+     * con él apagado (c12 lo libera al cerrar la cartela del fin). */
+    const v = !!on;
+    if (v === this.musMutePartida) return;
+    this.musMutePartida = v;
+    try {
+      if (v) {
+        this.stopHallMusic();
+        this.stopMusic();
+        this.stopArcadeMusic();
+      } else {
+        if (this.hallWanted) this.startHallMusic();
+        if (this.musicWanted && this.musicOn) this.startMusic();
+        if (this.arcWanted && !this.arcMute) this.startArcadeMusic();
+      }
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+
+  /** r254 · FLUID2 · SILENCIO EN EL RALLY (petición del dueño): durante el
+   *  intercambio el render va al límite y el audio NO esencial sale del
+   *  camino. Transitorio y sin persistencia (espejo del bloque probado de
+   *  setMusMutePartida — el invariante «una melodía» queda intacto):
+   *  (1) el bus de AMBIENTE (murmullo, aplausos, ohh) baja a 0 con rampa
+   *  de 0,3 s y vuelve a su dato al caer el punto;
+   *  (2) la música de cancha/menú/BSO se pausa vía wanteds;
+   *  (3) el parloteo del rival se calla salvo el aviso de poder (v2.35);
+   *  (4) el megáfono encola la locución (tope 2) y la suelta al caer el
+   *  punto — los `force` de red hablan siempre.
+   *  LOS PINGS DE JUGABILIDAD NUNCA: pala, bote, canto, red, suelo, swish,
+   *  tick, serve, point y fanfarria viven por fxBus — intactos. */
+  rallyQuiet(on) {
+    const v = !!on;
+    if (v === this._rallyQ) return;
+    this._rallyQ = v;
+    try {
+      if (this.ambBus && this.ctx) {
+        const t = this.ctx.currentTime;
+        const gg = this.ambBus.gain;
+        gg.cancelScheduledValues(t);
+        gg.setValueAtTime(Math.min(1, gg.value || 1), t);
+        gg.linearRampToValueAtTime(v ? 0.0001 : CONFIG_AUDIO.buses.ambiente,
+          t + 0.3);
+      }
+      // AUDIT1 · DUCHA EN VEZ DE MUERTE (informe del dueño: «se está
+      // reiniciando continuamente la música del campeonato, cada poco»):
+      // Web Audio NO sabe pausar un BufferSource — el stop+start anterior
+      // destruía la fuente y al caer el punto el tema renacía EN CERO por
+      // cada punto del partido. Ahora las melodías VIVAS se duchan
+      // (ganancia → 0,0001 con rampa) y al soltar vuelven a SU volumen
+      // EXACTO: la fuente jamás muere, la posición del tema se conserva.
+      // Los mutes/ducks vigentes mandan en el volumen de vuelta (una
+      // melodía duchada por el menú NO resucita bajo el rally).
+      const ducha = (g, destino) => {
+        if (!g || !this.ctx) return;
+        try {
+          const t = this.ctx.currentTime;
+          g.gain.cancelScheduledValues(t);
+          g.gain.setValueAtTime(Math.max(0.0001, g.gain.value || 0.0001), t);
+          g.gain.linearRampToValueAtTime(Math.max(0.0001, destino), t + 0.3);
+        } catch { /* canal dormido: nada */ }
+      };
+      const volHall = (this.hallMute && !this._hallSinMute)
+        ? 0.0001 : CONFIG_AUDIO.salon.base * this.musicVol;
+      const volMenu = (!this.musicOn)
+        ? 0.0001 : CONFIG_AUDIO.musica.base * this.musicVol;
+      // AUDIT3 · la BSO del campeonato queda FUERA de la ducha del rally:
+      // informe del dueño sobre AUDIT2 — «el sonido no se inicia, se
+      // congela y pasado un momento vuelve a sonar»: el silencio por punto
+      // (r254/AUDIT2) se leía como avería. El tema en bucle tras un gain
+      // no cuesta CPU alguna (el coste real del rally lo pagaba el
+      // DECODE, que ya corre bajo el telón); los mutes/ducks vigentes
+      // siguen mandando por sus propios caminos. El AMBIENTE sí se ducha
+      // (murmullo/aplausos fuera del intercambio, r254 intacto).
+      ducha(this._hallGain, v ? 0.0001 : volHall);
+      ducha(this._musicGain, v ? 0.0001 : volMenu);
+      if (!v) {
+        // melodías que DEBÍAN sonar y aún no nacieron (buffer en vuelo
+        // durante el rally): los start* levantan ahora, igual que antes
+        if (this.hallWanted && !this.hallPlaying) this.startHallMusic();
+        if (this.musicWanted && this.musicOn && !this.musicPlaying) this.startMusic();
+        if (this.arcWanted && !this.arcMute && !this.arcPlaying) this.startArcadeMusic();
+        this._vaciarColaRally();
+      }
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+  /** r254 · suelta la cola de locuciones guardadas durante el rally; el
+   *  throttle de 6 s de announce manda — nunca ametralla el punto muerto. */
+  _vaciarColaRally() {
+    const cola = this._colaRally;
+    this._colaRally = null;
+    if (!cola || !cola.length) return;
+    for (const t of cola) {
+      try { this.announce(t, false); } catch { /* */ }
+    }
+  }
+
   /** Descarga y decodifica la pista del salón (UNA vez por URL: la caché
    *  evita re-descargas al alternar salones — patrón _loadMusic v2.31).
    *  v3.6.142 · FASE 144 · LRU REAL con tope 3: cada AudioBuffer son PCM
@@ -772,7 +920,8 @@ export class GameAudio {
     try {
       this.kick();
       if (!this.ctx || !this.master || !this.hallWanted ||
-          (this.hallMute && !this._hallSinMute)) return;
+          (this.hallMute && !this._hallSinMute) ||
+          this.musMutePartida) return;   // fase 227: mute en partida
       if (this.hallPlaying) return;
       // INVARIANTE UNA MELODÍA (sentido SALÓN→menú): la pista del salón
       // manda — la del menú se retira ELLA (mismo patrón BSO v2.124).
@@ -1468,6 +1617,10 @@ export class GameAudio {
       this.kick();
       if (!this.ctx || !this.master) return;
       if (!kind) return;
+      // r254 · FLUID2 · silencio en el rally: el parloteo espera al punto;
+      // el aviso de superpoder es JUGABLE y pasa (v2.35 ya lo protegía).
+      // Antes del throttle: no consume los gaps por tipo.
+      if (this._rallyQ && kind !== 'powerup') return;
       // throttle: gap global + gap por tipo (las risas no se ametrallan)
       const nowMs = Date.now();
       const GAPS = { laugh: 3200, crazy: 3600, angry: 3600, surprised: 2200,
@@ -1819,10 +1972,20 @@ export class GameAudio {
   }
 
   /** v2.22 · Conmutador del megáfono del marcador (chime + voz del narrador),
-   *  persistente e independiente del ambiente de torneo. */
+   *  persistente e independiente del ambiente de torneo.
+   *  r232/SYNC1 · al CALLAR corta la locución EN VUELO (speechSynthesis,
+   *  respaldo 2D) — el interruptor lo comparten Ajustes y la PLACA de la
+   *  pared de atrás (gemela de la de la música), así que el corte vale
+   *  para los dos caminos y el megáfono obedece al momento. */
   setVoice(on) {
     this.voice = !!on;
     try { localStorage.setItem('ppxr_voz_v1', this.voice ? '1' : '0'); } catch { /* */ }
+    try {
+      if (!this.voice && typeof window !== 'undefined' &&
+          window.speechSynthesis && window.speechSynthesis.speaking) {
+        window.speechSynthesis.cancel();
+      }
+    } catch { /* el audio NUNCA rompe el juego */ }
   }
 
   /** Murmullo de público de fondo: bucle de ruido filtrado con vaivén lento.
@@ -1979,14 +2142,26 @@ export class GameAudio {
   }
 
   /** Decodifica el banco de voz del idioma activo para el contexto dado.
-   *  v2.120: los AudioBuffer son válidos en CUALQUIER contexto (igual que la
-   *  música de _loadMusic) — se decodifican UNA vez por idioma y se reusan
-   *  en cada _wire(): entrar/salir de VR ya no re-decodifica el banco entero.
-   *  Normalización 0.60. */
+   *  v2.120: los AudioBuffer son válidos en CUALQUIER contexto — se
+   *  decodifican UNA vez por idioma y se reusan en cada _wire().
+   *  Normalización 0.60.
+   *  r122 · BANCO POR WORKER — LA CURA DEL «BLOQUEO DE LAS PARTIDAS»
+   *  (informe del dueño: «empezó cuando metimos los audios nuevos, antes
+   *  jamás se había bloqueado una partida»). Hasta hoy este hilo hacía el
+   *  fetch+JSON.parse de ~58 MB (c00), el atob+charCodeAt de ~77 MB de
+   *  base64 EN UNA SOLA TAREA y disparaba TODAS las decodificaciones a la
+   *  vez; el ctx de audio nace con el PRIMER GESTO («JUGAR») y la partida
+   *  arrancaba dentro de la tormenta: imagen congelada. Ahora voz_worker.js
+   *  hace fetch+parse+atob FUERA DEL HILO y entrega clips transferibles;
+   *  aquí sólo queda decodeAudioData (fuera de hilo) y el escaneo de pico/
+   *  recorte por pieza (~1-3 ms). El banco queda usable pieza a pieza (los
+   *  planes con una pieza aún ausente cantan el chime sólo, unos segundos,
+   *  y SOLO la primera sesión: la caché de idioma hace el resto instantáneo).
+   *  Fallback SIN worker (file://, CSP estricta): la carga escalonada en el
+   *  propio hilo — una pieza por tarea, jamás una ráfaga. */
   _loadVoice(ctx) {
     this.vb = null; this.vbGain = null; this.vbTrim = null; this.vbCtx = ctx;
     const BANK = this._voiceBank();
-    if (!BANK || !ctx || !ctx.decodeAudioData) return;
     const lang = TLang();
     const C = (this._voiceCache && this._voiceCache.lang === lang)
       ? this._voiceCache : null;
@@ -1996,65 +2171,141 @@ export class GameAudio {
         C.bufs.size, 'fragmentos');
       return;
     }
-    const keys = Object.keys(BANK);
-    if (!keys.length) return;
     const bank = new Map();
     const gains = new Map();
     const trims = new Map();
-    let pend = keys.length;
-    const done = () => {
-      if (pend > 0) return;
-      if (this.vbCtx === ctx && bank.size) {
-        this.vb = bank;
-        this.vbGain = gains;
-        this.vbTrim = trims;
+    // disponible DESDE YA: los planes van encontrando sus piezas según se
+    // decodifican (una pieza ausente invalida el plan → chime sólo, sin
+    // medias frases)
+    this.vb = bank; this.vbGain = gains; this.vbTrim = trims;
+    this._voiceJob = (this._voiceJob || 0) + 1;
+    const job = this._voiceJob;
+    const procesa = (k, buf, alTerminar) => {
+      let ok = false;
+      try {
+        // r122 · TOMAS LARGAS (>8 s: las lonchas del paso de modos, 10-45 s)
+        // SIN getChannelData: la realización a JS de ~17 MB de PCM costaba
+        // 300-500 ms de hilo por pieza SOLO para alimentar los escaneos de
+        // pico/recorte — en una toma larga el recorte (0,2-0,3 s de silencio
+        // en cola) es irrelevante y las tomas salen normalizadas de fábrica
+        // (VOZ2). El buffer queda opaco: coste CERO en el hilo principal.
+        if (buf.duration > 8) {
+          bank.set(k, buf);
+          gains.set(k, 1);
+          return true;
+        }
+        let peak = 0;
+        const ch = buf.getChannelData(0);
+        for (let i = 0; i < ch.length; i += 16) {
+          const v = Math.abs(ch[i]);
+          if (v > peak) peak = v;
+        }
+        bank.set(k, buf);
+        gains.set(k, peak > 1e-4 ? Math.min(2.4, Math.max(0.35, 0.6 / peak)) : 1);
+        // v2.22 · RECORTE DE SILENCIOS: Piper deja ~0,1-0,3 s de silencio
+        // a cada lado de cada fragmento; al encadenarlos se acumulaba una
+        // pausa artificial (el "corte" antes de la segunda cifra).
+        try {
+          const sr = buf.sampleRate || 44100;
+          const thr = Math.max(0.012, peak * 0.07);   // umbral relativo al pico
+          const n = ch.length;
+          let i0 = 0, i1 = n - 1;
+          while (i0 < n && Math.abs(ch[i0]) < thr) i0++;
+          while (i1 > i0 && Math.abs(ch[i1]) < thr) i1--;
+          if (i1 > i0) {
+            const t0 = Math.max(0, i0 / sr - 0.010);   // pre-roll corto
+            const t1 = Math.min(buf.duration, i1 / sr + 0.030); // cola natural
+            if (t1 - t0 > 0.04) trims.set(k, [t0, t1]);
+          }
+        } catch { /* sin recorte: se reproduce el buffer entero */ }
+        ok = true;
+      } catch { /* pieza mal herida: se omite */ }
+      if (alTerminar) alTerminar();
+      return ok;
+    };
+    const termina = () => {
+      if (job !== this._voiceJob || this.vbCtx !== ctx) return;
+      if (bank.size) {
         this._voiceCache = { lang, bufs: bank, gains, trims };
-        console.info('[Audio] banco de voz listo (' + TLang() + ') ·', bank.size, 'fragmentos · silencios recortados');
+        // r122 · SIN evento pp-voz-lista aquí: el propio motor escucha ese
+        // evento con reloadVoice() (línea de arriba) — dispararlo desde la
+        // carga sería un bucle infinito de recargas. El evento era el aviso
+        // de c00; ahora el motor ES el cargador.
+        console.info('[Audio] banco de voz listo (' + lang + ') ·',
+          bank.size, 'fragmentos · por worker · escalonado');
       }
     };
-    for (const k of keys) {
-      try {
-        const bin = atob(BANK[k]);
-        const ab = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) ab[i] = bin.charCodeAt(i);
-        const onOk = (buf) => {
-          try {
-            let peak = 0;
-            const ch = buf.getChannelData(0);
-            for (let i = 0; i < ch.length; i += 16) {
-              const v = Math.abs(ch[i]);
-              if (v > peak) peak = v;
-            }
-            bank.set(k, buf);
-            gains.set(k, peak > 1e-4 ? Math.min(2.4, Math.max(0.35, 0.6 / peak)) : 1);
-            // v2.22 · RECORTE DE SILENCIOS: Piper deja ~0,1-0,3 s de silencio
-            // a cada lado de cada fragmento; al encadenarlos se acumulaba una
-            // pausa artificial (el "corte" antes de la segunda cifra).
-            // Detectamos el primer/último muestra con voz y guardamos [t0,t1];
-            // speakPlan reproducirá solo ese tramo.
+    // ——— CAMINO WORKER (el normal en la web) ———
+    let w = null;
+    try {
+      if (typeof Worker !== 'undefined' && typeof location !== 'undefined' &&
+          /^https?:$/.test(location.protocol)) {
+        // r122 · el worker de una carga ANTERIOR (cambio de idioma en
+        // caliente) muere aquí: dos workers no deben difundir a la vez
+        try { if (this._vozWorker) this._vozWorker.terminate(); } catch { /* */ }
+        this._vozWorker = null;
+        const urlW = new URL('modules/voz_worker.js', location).href;
+        const urlBanco = new URL('assets/audio/voz_' + lang + '.json', location).href;
+        w = new Worker(urlW);
+        this._vozWorker = w;
+        w.onmessage = (eW) => {
+          const d = eW.data || {};
+          if (d.lang !== lang || job !== this._voiceJob) return;   // obsoleto
+          if (d.claves) { this._voiceClaves = d.claves; return; }
+          if (d.error) { console.warn('[Audio] worker de voz:', d.error); return; }
+          if (d.fin) { termina(); try { w.terminate(); } catch { /* */ }
+            if (this._vozWorker === w) this._vozWorker = null; return; }
+          if (d.k && d.buf) {
             try {
-              const sr = buf.sampleRate || 44100;
-              const thr = Math.max(0.012, peak * 0.07);   // umbral relativo al pico
-              const n = ch.length;
-              let i0 = 0, i1 = n - 1;
-              while (i0 < n && Math.abs(ch[i0]) < thr) i0++;
-              while (i1 > i0 && Math.abs(ch[i1]) < thr) i1--;
-              if (i1 > i0) {
-                const t0 = Math.max(0, i0 / sr - 0.010);   // pre-roll corto
-                const t1 = Math.min(buf.duration, i1 / sr + 0.030); // cola natural
-                if (t1 - t0 > 0.04) trims.set(k, [t0, t1]);
-              }
-            } catch { /* sin recorte: se reproduce el buffer entero */ }
-          } catch { /* */ }
-          pend--; done();
+              ctx.decodeAudioData(d.buf).then((buf) => {
+                if (job !== this._voiceJob) return;
+                procesa(d.k, buf);
+              }, () => { /* pieza indecodificable: se omite */ });
+            } catch { /* pieza perdida: se omite */ }
+          }
         };
-        const onErr = () => { pend--; done(); };
-        try { ctx.decodeAudioData(ab.buffer.slice(0)).then(onOk, onErr); }
-        catch { onErr(); }
-      } catch { pend--; done(); }
-    }
+        w.onerror = () => {          // sin worker: fallback escalonado
+          try { w.terminate(); } catch { /* */ }
+          if (this._vozWorker === w) this._vozWorker = null;
+          if (job === this._voiceJob) this._cargaEscalonada(ctx, lang, BANK,
+            bank, gains, trims, job, procesa, termina);
+        };
+        w.postMessage({ url: urlBanco, lang });
+        return;
+      }
+    } catch { /* cae al fallback */ }
+    // ——— FALLBACK ESCALONADO (una pieza por tarea, sin ráfaga) ———
+    this._cargaEscalonada(ctx, lang, BANK, bank, gains, trims, job,
+      procesa, termina);
   }
 
+  /** r122 · carga del banco en el PROPIO hilo cuando no hay worker: UNA
+   *  pieza por tarea (setTimeout entre piezas) — ninguna tarea pasa de
+   *  ~15 ms y el hilo nunca se para. Es el respaldo del camino worker. */
+  _cargaEscalonada(ctx, lang, BANK, bank, gains, trims, job, procesa, termina) {
+    if (!BANK || !ctx || !ctx.decodeAudioData) return;
+    const keys = Object.keys(BANK);
+    if (!keys.length) return;
+    let i = 0;
+    const paso = () => {
+      if (job !== this._voiceJob || this.vbCtx !== ctx) return;  // obsoleta
+      if (i >= keys.length) { termina(); return; }
+      const k = keys[i++];
+      try {
+        const bin = atob(BANK[k]);                 // UNA pieza por tarea
+        const ab = new Uint8Array(bin.length);
+        for (let j = 0; j < bin.length; j++) ab[j] = bin.charCodeAt(j);
+        try {
+          ctx.decodeAudioData(ab.buffer.slice(0)).then((buf) => {
+            if (job !== this._voiceJob) return;
+            procesa(k, buf);
+            setTimeout(paso, 0);                   // siguiente: OTRA tarea
+          }, () => { if (job === this._voiceJob) setTimeout(paso, 0); });
+        } catch { setTimeout(paso, 0); }
+      } catch { setTimeout(paso, 0); }
+    };
+    setTimeout(paso, 0);
+  }
   /** Normaliza texto para comparar: minúsculas, sin acentos ni signos. */
   _normVoice(s) {
     return String(s).toLowerCase()
@@ -2174,11 +2425,7 @@ export class GameAudio {
       // anterior — antes las fuentes se apilaban (tutok + voz del paso
       // siguiente sonaban a la vez, y el STICK duplicaba). La última
       // locución SIEMPRE gana, en la academia y en el marcador.
-      if (this._vozSrc) {
-        try { this._vozSrc.stop(0); } catch (e) { /* ya parada */ }
-        try { this._vozSrc.disconnect(); } catch (e) { /* */ }
-        this._vozSrc = null;
-      }
+      this._paraVoz();
       const sr = this.ctx.sampleRate;
       const HEAD = 0.34;                      // deja sonar el chime primero
       const items = [];
@@ -2193,6 +2440,15 @@ export class GameAudio {
         items.push({ buf, off, dur, g, gap: a.gap || 0.042 });
         total += dur + (a.gap || 0.042);
       }
+      // r115 · CINTA DE SEGURIDAD: la mezcla es SÍNCRONA, muestra a muestra,
+      // en el hilo principal (por eso un plan desbocado congelaría el frame:
+      // el síntoma «congelado a ráfagas» del dueño hace sospechar de él).
+      // r119 · TOPE 30→90 s: el plan de MODOS con las tomas del dueño suma
+      // ~44,7 s recortados (65 s brutos; las viejas cabían en 30) — el guard
+      // rechazaba el plan ENTERO y el paso de modos quedaba MUDO en ambos
+      // idiomas (informe del dueño tras VOZ3). Sigue cortando planes
+      // desbocados; coste medido de la mezcla: 57,5 ms (sonda r119).
+      if (total > 90) return false;
       const n = Math.ceil((total + 0.12) * sr);
       const out = this.ctx.createBuffer(1, n, sr);
       const dst = out.getChannelData(0);
@@ -2216,19 +2472,57 @@ export class GameAudio {
         w += Math.round(len / r) + Math.floor(it.gap * sr);
       }
       this._voiceDur = Math.max(0.4, w / sr - HEAD);
-      const src = this.ctx.createBufferSource();
-      src.buffer = out;
       const g = this.ctx.createGain();
       g.gain.value = 1.12;                    // megáfono: por encima de la sala
-      src.connect(g);
       g.connect(this.master);
-      this._vozSrc = src;                     // r67 · la voz viva ahora mismo
-      src.onended = () => {
-        if (this._vozSrc === src) this._vozSrc = null;
+      // r119b · LA LOCUCIÓN LARGA SE SIRVE EN LONCHAS: en el casco del dueño
+      // la locución de MODOS (~46 s en UNA sola BufferSource) se oía MUDA
+      // mientras TODOS los planes cortos (<20 s) sonaban perfectos — el
+      // pipeline de audio del visor no traga fuentes largas aunque el buffer
+      // compuesto esté perfecto (coste de mezcla medido: 57,5 ms, aceptado).
+      // La MISMA mezcla se programa en lonchas de ≤12 s con start(when,
+      // offset, duration): costuras muestra-exactas POR CONSTRUCCIÓN (todo
+      // sale del mismo buffer, cero regeneración) y cada fuente es tan corta
+      // como las que el casco ya reproduce sin fallar. La cancelación r67
+      // (última voz gana) para todas las lonchas vivas.
+      const gen = this._vozGen = (this._vozGen || 0) + 1;
+      const T0 = this.ctx.currentTime + 0.02;
+      const LONCHA = 12;
+      const slices = [];
+      for (let off = 0; off < out.duration; off += LONCHA) {
+        const s2 = this.ctx.createBufferSource();
+        s2.buffer = out;
+        s2.connect(g);
+        s2.start(T0 + off, off, Math.min(LONCHA, out.duration - off));
+        slices.push(s2);
+      }
+      this._vozSlices = slices;
+      this._vozGain = g;
+      this._vozSrc = null;                    // la verdad vive en _vozSlices
+      const ultima = slices[slices.length - 1];
+      ultima.onended = () => {
+        if (this._vozGen === gen) this._vozSlices = null;
       };
-      src.start(this.ctx.currentTime + 0.02);
       return true;
     } catch { return false; }
+  }
+
+  /** r119b · PARA LA VOZ VIVA: corta TODAS las lonchas del plan compuesto
+   *  (antes una sola fuente _vozSrc), su ganancia compartida y el estado.
+   *  Idempotente; la usan el arranque de un plan nuevo y callaVoz(). */
+  _paraVoz() {
+    this._vozGen = (this._vozGen || 0) + 1;
+    try {
+      for (const s of (this._vozSlices || [])) {
+        try { s.onended = null; } catch (e0) { /* */ }
+        try { s.stop(0); } catch (e1) { /* ya parada */ }
+        try { s.disconnect(); } catch (e2) { /* */ }
+      }
+    } catch (e) { /* nunca rompe */ }
+    try { if (this._vozGain) this._vozGain.disconnect(); } catch (e3) { /* */ }
+    this._vozSlices = null;
+    this._vozGain = null;
+    this._vozSrc = null;
   }
 
   /** r70 · CALLA LA VOZ AHORA MISMO: corta el buffer compuesto vivo
@@ -2237,14 +2531,7 @@ export class GameAudio {
    *  sonando y esta terminaba allí («la voz sigue sonando y debe
    *  terminar»). Idempotente y a prueba de todo. */
   callaVoz() {
-    try {
-      if (this._vozSrc) {
-        try { this._vozSrc.onended = null; } catch (e0) { /* */ }
-        try { this._vozSrc.stop(0); } catch (e1) { /* ya parada */ }
-        try { this._vozSrc.disconnect(); } catch (e2) { /* */ }
-        this._vozSrc = null;
-      }
-    } catch (e) { /* nunca rompe */ }
+    this._paraVoz();
     try {
       const ss = window.speechSynthesis;
       if (ss && ss.speaking) ss.cancel();
@@ -2261,11 +2548,23 @@ export class GameAudio {
    *  Throttle de 6 s salvo force. */
   announce(text, force) {
     try {
+      // r254 · FLUID2 · en rally el megáfono NO suena (silencio): la
+      // locución se encola (tope 2, se pierde la vieja) y se suelta al
+      // caer el punto; los `force` de red hablan siempre. ANTES del
+      // throttle: la cola no consume el stamp de 6 s — la locución guarda
+      // su turno para cuando suena de verdad.
+      if (this._rallyQ && !force && this.voice) {
+        this._colaRally = this._colaRally || [];
+        if (this._colaRally.length < 2) this._colaRally.push(text);
+        return;
+      }
       const now = performance.now();
       if (!force && now - this._lastAnnounce < 6000) return;
       this._lastAnnounce = now;
       // v2.29: el megáfono SOLO depende de su propio interruptor — antes,
       // apagar el AMBIENTE silenciaba también la voz del marcador.
+      // r232/SYNC1: la placa de la voz ES ese interruptor (audio.voice,
+      // ppxr_voz_v1) — chime y locución, todo dentro de este early-return.
       if (!this.voice) return;
       const duckOn = () => {
         const b = this.ambBus;
@@ -2279,7 +2578,10 @@ export class GameAudio {
       const duckOff = (delay) => {
         const b = this.ambBus;
         if (!b || !this.ctx) return;
-        b.gain.setTargetAtTime(1, this.ctx.currentTime + delay, 0.45);
+        // r254 · FLUID2 · si el rally sigue en silencio, el ducking NO
+        // reactiva el ambiente al soltarse: vuelve a 0,0001 hasta el punto
+        b.gain.setTargetAtTime(this._rallyQ ? 0.0001 : 1,
+          this.ctx.currentTime + delay, 0.45);
       };
       this.playOsc(660, 660, 0.12, 'sine', 0.2, 0);
       window.setTimeout(() => this.playOsc(990, 990, 0.16, 'sine', 0.2, 0), 140);

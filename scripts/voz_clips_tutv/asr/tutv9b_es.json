@@ -1,0 +1,14 @@
+{
+  "created": 1796807673,
+  "id": "20261209171433acd7790865e24a1d",
+  "request_id": "20261209171433acd7790865e24a1d",
+  "text": "En los campeonatos te esperan rivales con su historia, el ranking mundial te mide con todo el planeta y entrenar Pule tu técnica en cinco áreas. Tómate tu tiempo para probarlos todos.",
+  "usage": {
+    "completion_tokens": 50,
+    "prompt_tokens": 217,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 267
+  }
+}

@@ -2,7 +2,7 @@ export const ACHIEVEMENTS = CONFIG_LOGROS.core.map((a) => ({   // r61 · FASE 15
   key: a.key, emoji: a.emoji, nameKey: a.nameKey, descKey: a.descKey,
 }));
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
-import { CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS, MONEDAS_ACCION, XP_ACCION } from './c02_cfg_escena.js';
+import { CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS, ECONOMIA, ECONOMIA_MODOS, MONEDAS_ACCION, XP_ACCION } from './c02_cfg_escena.js';
 import { computeShotVelocityReal, predictStrike, tmpD, tmpT, tmpTarget } from './c04_fisica_ccd.js';
 import * as THREE from 'three';
 /* DEPS-FASE2-FIN */
@@ -42,6 +42,12 @@ export class GameStats {
       eloHist: [],
       mejorDia: { dia: '', v: 0 },
       hoyDia: { dia: '', v: 0 },
+      // r241 · ECON1 · el DÍA ECONÓMICO: cuánto se ha cobrado hoy y en qué
+      // modo (dia local YYYY-MM-DD, total de monedas del día, cnt = acciones
+      // por modo, por = monedas por modo). La política vive en c02 (ECONOMIA
+      // + topes *TopeDia de MONEDAS_ACCION); aquí sólo se registra y se
+      // aplica. Rueda solo al cambiar la fecha (cobra() la re-crea).
+      diaEco: { dia: '', total: 0, cnt: {}, por: {} },
     };
     try {
       const raw = localStorage.getItem(this.KEY);
@@ -68,10 +74,95 @@ export class GameStats {
         Object.keys(this.data.ach || {}).length * MONEDAS_ACCION.logro);
     }
     if (!this.data.p2pDia || typeof this.data.p2pDia !== 'object') this.data.p2pDia = { dia: '', n: 0 };
+    // r241 · ECON1 · migración tolerante del día económico (datos viejos)
+    if (!this.data.diaEco || typeof this.data.diaEco !== 'object' ||
+        typeof this.data.diaEco.total !== 'number') {
+      this.data.diaEco = { dia: '', total: 0, cnt: {}, por: {} };
+    }
   }
 
   save() {
     try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch { /* */ }
+  }
+
+  /** r241 · ECON1 · ÚNICO PUNTO DE COBRO de monedas del juego (política
+   *  completa en c02: ECONOMIA.topeDia global + topes por modo en las claves
+   *  *TopeDia de MONEDAS_ACCION, resueltas por ECONOMIA_MODOS). accion =
+   *  'ia'|'p2p'|'carrera'|'champ'|'champT'|'surv'|'train'|'tut'|'reto'|'logro'.
+   *  Los partidos IA y de carrera comparten cuota de «partidos» (iaTopeDia);
+   *  la ETAPA de carrera va aparte por premio(). cnt = cuánto suma al
+   *  contador diario del modo (1 por defecto; surv pasa OLEADAS; logro pasa
+   *  0 — no consume cuota de modo pero SÍ suma al global). Recorta (y avisa
+   *  con tope=true) cuando el modo o el día llegaron a su tope: se sigue
+   *  jugando SIN monedas. El XP no se recorta (progresión, no moneda).
+   *  Guarda él mismo: un cobro = un evento atómico. Devuelve {mon, xp, tope}
+   *  con lo REALMENTE pagado — el panel FIN y los tiles leen el estado vía
+   *  ecoHoy(). */
+  cobra(accion, mon, xp, cnt) {
+    const Mo = MONEDAS_ACCION;
+    const n = (typeof cnt === 'number' && cnt >= 0) ? cnt : 1;
+    const d = new Date(); const p2 = (v) => (v < 10 ? '0' : '') + v;
+    const hoy = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+    if (!this.data.diaEco || typeof this.data.diaEco !== 'object' ||
+        this.data.diaEco.dia !== hoy) {
+      this.data.diaEco = { dia: hoy, total: 0, cnt: {}, por: {} };   // rueda del día
+    }
+    const E = this.data.diaEco;
+    let pagado = Math.max(0, mon | 0);
+    let recortado = false;
+    const fila = ECONOMIA_MODOS.find((f) => f.acc === accion);
+    if (fila && fila.cap && typeof Mo[fila.cap] === 'number' &&
+        (E.cnt[accion] | 0) >= Mo[fila.cap]) {
+      pagado = 0; recortado = true;   // tope del MODO: hoy ya no paga
+    }
+    const libre = Math.max(0, (ECONOMIA.topeDia | 0) - (E.total | 0));
+    if (pagado > libre) { pagado = libre; recortado = true; }   // tope GLOBAL
+    E.cnt[accion] = (E.cnt[accion] | 0) + n;
+    E.por[accion] = (E.por[accion] | 0) + pagado;
+    E.total = (E.total | 0) + pagado;
+    if (pagado > 0) this.data.monedas = (this.data.monedas | 0) + pagado;
+    if ((xp | 0) > 0) this.registrarXP(xp);
+    // r127 · GA1 · economía en GameAnalytics: una concesión = un evento
+    // resource Source con lo REALMENTE pagado por acción ('ia','reto',
+    // 'logro'…). El Sink de las compras de la tienda llega en una ronda
+    // posterior. Guard typeof: los arneses Node siguen funcionando igual.
+    try {
+      if (typeof window !== 'undefined' && window.__PP_TELE &&
+          window.__PP_TELE.gaEco) {
+        if (pagado > 0) window.__PP_TELE.gaEco('monedas', pagado, accion);
+        if ((xp | 0) > 0) window.__PP_TELE.gaEco('xp', xp | 0, accion);
+      }
+    } catch (eEco) { /* la telemetría jamás rompe la economía */ }
+    this.save();
+    return { mon: pagado, xp: xp | 0, tope: recortado };
+  }
+
+  /** r241 · ECON1 · el estado del DÍA para el panel MI PERFIL › ECONOMÍA y
+   *  para los subtítulos «hoy X/N» de los tiles del hub. Data-driven de
+   *  ECONOMIA_MODOS (c02): añadir un modo allí lo añade aquí sin tocar
+   *  pintores. cnt se recorta al tope para pintar X/N saneado. */
+  ecoHoy() {
+    const Mo = MONEDAS_ACCION;
+    const E = (this.data.diaEco && typeof this.data.diaEco === 'object')
+      ? this.data.diaEco : { dia: '', total: 0, cnt: {}, por: {} };
+    const filas = ECONOMIA_MODOS.map((f) => {
+      const cap = (f.cap && typeof Mo[f.cap] === 'number') ? Mo[f.cap] : null;
+      const usado = (E.cnt[f.acc] | 0);
+      return {
+        id: f.id, ek: f.ek, tile: f.tile, acc: f.acc, cap,
+        cnt: cap != null ? Math.min(usado, cap) : usado,
+        mon: (E.por[f.acc] | 0),
+        tope: cap != null && usado >= cap,
+      };
+    });
+    return {
+      dia: E.dia || '',
+      total: (E.total | 0),
+      tope: ECONOMIA.topeDia,
+      globalTope: (E.total | 0) >= ECONOMIA.topeDia,
+      monedas: (this.data.monedas | 0),
+      filas,
+    };
   }
 
   unlock(key) {
@@ -79,7 +170,9 @@ export class GameStats {
     this.data.ach[key] = Date.now();
     // r156 · insignia NUEVA = monedas (PLAN-MI-PERFIL §7: MONEDAS_ACCION.
     // logro) — el desbloqueo también alimenta la tienda de avatares.
-    this.data.monedas = (this.data.monedas | 0) + MONEDAS_ACCION.logro;
+    // r241 · ECON1 · vía cobra(): sin cuota de modo (la lista de logros es
+    // finita = auto-tope) pero contando para el tope GLOBAL del día.
+    this.cobra('logro', MONEDAS_ACCION.logro, 0, 0);
     this.save();
     // r46 · el evento de DESBLOQUEO lo firma c12·celebrate (única vía por la
     // que pasan TODOS los logros: recordPoint/survival/match → celebrate) —
@@ -158,10 +251,12 @@ export class GameStats {
         : (e.oro ? Mo.oro : (e.plata ? Mo.plata : (e.bronce ? Mo.bronce : Mo.champEtapa)));
       xp += e.titulo ? X2.champTitulo : X2.champEtapa;
     }
-    this.data.monedas = (this.data.monedas | 0) + mon;
-    this.registrarXP(xp);
-    this.save();
-    return { mon, xp };
+    // r241 · ECON1 · el cobro va por cobra(): topes del modo y global de
+    // c02 aplicados en un solo sitio. El título de campeonato = cuota
+    // propia (champTituloDia) y surv cuenta OLEADAS (survOleadasDia).
+    const acc = (que === 'champ') ? (e.titulo ? 'champT' : 'champ') : que;
+    const cob = this.cobra(acc, mon, xp, que === 'surv' ? (e.oleadas | 0) : 1);
+    return { mon: cob.mon, xp: cob.xp, tope: cob.tope };
   }
 
   /** Fin de PARTIDO. Devuelve logros nuevos.
@@ -209,23 +304,22 @@ export class GameStats {
     // por recordMatch (c12:1681 ia · c12:21336 carrera · c09:973 p2p),
     // así que una sola tabla cubre el núcleo. Alimenta la TIENDA de
     // avatares/marcos sin tocar ELO, logros ni física.
+    // r85 → r156 · ECONOMÍA CRAZY v2 (PLAN-MI-PERFIL §7, tablas en c02):
+    // IA 25/8 (+5 hard) · P2P 40/12 con TOPE DIARIO (anti-farm) · XP.
+    // r241 · ECON1 · el cobro pasa por cobra(): el tope p2pTopeDia deja de
+    // ser un caso especial (data.p2pDia queda por compatibilidad de datos
+    // viejos; la cuota viva ahora es diaEco.cnt) y TODOS los partidos suman
+    // al tope global ECONOMIA.topeDia. IA y CARRERA comparten la cuota de
+    // partidos (iaTopeDia); la etapa de carrera la cobra _carreraResultado
+    // vía premio() con su cuota propia.
     const difB = (difficulty === 'hard') ? 1 : 0;
-    const hoyE = new Date();
-    const diaE = hoyE.getFullYear() + '-' + ('0' + (hoyE.getMonth() + 1)).slice(-2) + '-' + ('0' + hoyE.getDate()).slice(-2);
-    let mon = 0;
-    if (modo === 'p2p') {
-      const pd = (this.data.p2pDia && this.data.p2pDia.dia === diaE) ? this.data.p2pDia : { dia: diaE, n: 0 };
-      pd.n = (pd.n | 0) + 1;
-      this.data.p2pDia = pd;
-      mon = (pd.n <= MONEDAS_ACCION.p2pTopeDia) ? (win ? MONEDAS_ACCION.p2pV : MONEDAS_ACCION.p2pD) : 0;
-    } else {
-      mon = win ? (MONEDAS_ACCION.iaV + difB * MONEDAS_ACCION.hardBonus) : MONEDAS_ACCION.iaD;
-    }
-    this.data.monedas = (this.data.monedas | 0) + mon;
-    this.registrarXP(modo === 'p2p'
+    const xp = modo === 'p2p'
       ? (win ? XP_ACCION.p2pV : XP_ACCION.p2pD)
-      : (win ? XP_ACCION.partidoV + difB * XP_ACCION.hardBonus : XP_ACCION.partidoD));
-    this.save();
+      : (win ? XP_ACCION.partidoV + difB * XP_ACCION.hardBonus : XP_ACCION.partidoD);
+    const mon = modo === 'p2p'
+      ? (win ? MONEDAS_ACCION.p2pV : MONEDAS_ACCION.p2pD)
+      : (win ? MONEDAS_ACCION.iaV + difB * MONEDAS_ACCION.hardBonus : MONEDAS_ACCION.iaD);
+    this.cobra(modo === 'p2p' ? 'p2p' : 'ia', mon, xp, 1);
     return out;
   }
 }
@@ -310,6 +404,54 @@ export class Rules {
     // marcador nuevo lo pinta mm:ss en el centro). Los caminos de
     // arranque pasan por aquí: un solo punto, todos los modos.
     this.matchT0 = 0;
+    // FASE 251 · DOBLES ITTF (fase 251, rama dobles-fase251): árbitro de
+    // dobles con SLOTS. null = desactivado (1v1 y dobles local M7c intactos).
+    //  · srvOrder: rueda de saque [A1,B1,A2,B2] desde el abridor
+    //  · names: {player, mate, ai, ai2} para mensajes/marcador
+    //  · diagonal: el saque sale del campo DERECHO del sacador y cae en el
+    //    campo DERECHO del receptor (ITTF 2.6.2) — x>0 el derecho del lado
+    //    jugador (mira −z), x<0 el derecho del lado IA (mira +z).
+    this.dbSlots = null;
+    this.lastSlot = null;          // último SLOT que golpeó (alternancia ITTF)
+    this.nextServerSlot = null;    // slot que sirve el próximo punto (rueda)
+    this.dbNames = null;           // nombres por slot
+    this._dbUltimo = null;         // {player, ai} último slot de CADA equipo
+    this.firstServeBounce = false; // ¿ya botó el 1.er bote del saque (para diagonal)?
+  }
+
+  /** FASE 251 · DOBLES · activa el árbitro de dobles (slots + rueda +
+   *  diagonal). cfg: { opener: 'player'|'ai', names: {…} } — srvOrder se
+   *  deriva del abridor (A1→B1→A2→B2). setDobles(null) apaga y deja el
+   *  árbitro EXACTO de siempre (regresión cero en 1v1/local). */
+  setDobles(cfg) {
+    if (!cfg) {
+      this.dbSlots = null; this.lastSlot = null;
+      this.nextServerSlot = null; this.dbNames = null;
+      return;
+    }
+    this.dbSlots = {
+      srvOrder: cfg.opener === 'ai'
+        ? ['ai', 'player', 'ai2', 'mate']
+        : ['player', 'ai', 'mate', 'ai2'],
+    };
+    this.dbNames = cfg.names || null;
+    this.lastSlot = null;
+    this._dbUltimo = { player: null, ai: null };
+    this.nextServerSlot = this.dbSlots.srvOrder[0];
+  }
+
+  /** equipo de un slot ('player'/'mate' → player · 'ai'/'ai2' → ai) */
+  _dbEquipo(slot) {
+    return (slot === 'player' || slot === 'mate') ? 'player' : 'ai';
+  }
+
+  /** nombre a mostrar de un slot (dbNames o genérico) */
+  nombreSlot(slot) {
+    if (this.dbNames && this.dbNames[slot]) return this.dbNames[slot];
+    return slot === 'player' ? T('word_you')
+      : slot === 'mate' ? T('db_word_mate')
+      : slot === 'ai' ? this.opp()
+      : T('db_word_ai2');
   }
 
   /** Nombre del oponente para los mensajes (CPU o humano remoto).
@@ -388,10 +530,17 @@ export class Rules {
   /** Comienza el rally tras un golpe de saque válido (al caer, tras la línea).
    *  v3.6.71 · r79: cada rallye recibe identidad única (rallySeq) — viaja
    *  en los POINT_CLAIM/ACK del multijugador binario. */
-  beginServeRally(server) {
+  beginServeRally(server, slot) {
     this.state = 'rally';
     this.rallySeq++;
     this.lastHitter = server;
+    // FASE 251 · DOBLES: el slot sacador arranca la alternancia ITTF
+    this.lastSlot = this.dbSlots ? (slot || this.nextServerSlot || server) : null;
+    // la memoria de alternancia por equipo renace con cada saque
+    this._dbUltimo = this.dbSlots ? { player: null, ai: null } : null;
+    if (this.dbSlots && this.lastSlot) {
+      this._dbUltimo[this._dbEquipo(this.lastSlot)] = this.lastSlot;
+    }
     this.isServeBall = true;
     this.serveOwnPending = true;
     this.mustBounceOpp = false;
@@ -400,11 +549,24 @@ export class Rules {
     this.rallyHits = 0;
   }
 
-  registerPaddleHit(who, remote) {
+  registerPaddleHit(who, remote, slot) {
     if (this.state !== 'rally') return [];
+    // FASE 251 · DOBLES · slot explícito (árbitro ITTF). Sin slot (1v1 y
+    // dobles local) el slot ES el who de siempre: cero cambios de conducta.
+    const sl = (this.dbSlots && slot) ? slot : who;
+    const equipo = this.dbSlots ? this._dbEquipo(sl) : who;
+    const whoEf = this.dbSlots ? equipo : who;
+    // FASE 251 · ITTF 2.8.1 · ALTERNANCIA ENTRE COMPAÑEROS: los dos
+    // compañeros DEBEN alternar sus golpes durante TODO el rallye — el
+    // mismo slot jamás golpea dos veces para su equipo (A1 → B1 → A1 es
+    // falta: debía volver A2). Memoria por equipo, no golpe consecutivo.
+    if (this.dbSlots && this._dbUltimo && this.rallyHits >= 1 &&
+        this._dbUltimo[equipo] === sl) {
+      return this.applyPoint(this.other(equipo), 'dblhit');
+    }
     // Nadie puede golpear dos veces seguidas (doble golpe = falta)
-    if (who === this.lastHitter) {
-      return this.applyPoint(this.other(who), 'dblhit');
+    if (whoEf === this.lastHitter) {
+      return this.applyPoint(this.other(whoEf), 'dblhit');
     }
     // Volea: golpear antes de que la bote en su campo el receptor.
     // r81 · la VOLEA la juzga el ÁRBITRO DE ESA MITAD (spec §7): un golpe
@@ -416,7 +578,9 @@ export class Rules {
     if (!remote && (this.serveOwnPending || (this.mustBounceOpp && !this.validBounce))) {
       return this.applyPoint(this.lastHitter, 'volley');
     }
-    this.lastHitter = who;
+    this.lastHitter = whoEf;
+    this.lastSlot = sl;
+    if (this.dbSlots && this._dbUltimo) this._dbUltimo[equipo] = sl;
     this.mustBounceOpp = true;
     this.validBounce = false;
     this.isServeBall = false;
@@ -493,6 +657,22 @@ export class Rules {
   }
 
   computeNextServer() {
+    const n = this.totalPoints;
+    const base = this.gameOpener || this.firstServer;
+    // FASE 251 · DOBLES ITTF · RUEDA DE SAQUE: A1→B1→A2→B2 (cada uno 2
+    // puntos; en iguala 1). El orden de equipos lo fija el abridor del
+    // juego (gameOpener — misma lección de perspectiva r82).
+    if (this.dbSlots) {
+      const FD = this.formato || CONFIG_TORNEOS.partido;
+      const deuceD = this.scorePlayer >= FD.igualaEn && this.scoreAi >= FD.igualaEn;
+      const cadaD = Math.max(1, deuceD ? FD.saqueIguala : FD.saqueCada);
+      const ordD = base === 'player'
+        ? ['player', 'ai', 'mate', 'ai2']
+        : ['ai', 'player', 'ai2', 'mate'];
+      const slotD = ordD[Math.floor(n / cadaD) % 4];
+      this.nextServerSlot = slotD;
+      return (slotD === 'player' || slotD === 'mate') ? 'player' : 'ai';
+    }
     // v3.6.74 · r82 · LA ROTACIÓN ES RELATIVA AL PRIMER SACADOR DEL JUEGO
     // (gameOpener), no a 'player': en el INVITADO el abridor es 'ai' en SU
     // perspectiva (el anfitrión abre) y la fórmula antigua (hardcode
@@ -501,8 +681,6 @@ export class Rules {
     // ningún saque llega, el partido se atasca tras el punto 1 en
     // dispositivos reales (cazado EN VIVO por la batería multi). El espejo
     // de perspectiva sale gratis derivándolo del abridor del juego.
-    const n = this.totalPoints;
-    const base = this.gameOpener || this.firstServer;
     const otro = base === 'player' ? 'ai' : 'player';
     const F = this.formato || CONFIG_TORNEOS.partido;   // r61: dato · r194: formato del día si existe
     if (this.scorePlayer >= F.igualaEn && this.scoreAi >= F.igualaEn) {
@@ -529,8 +707,10 @@ export class Rules {
       if (this._netGuard && e.pos &&
           (e.type === 'table' || e.type === 'floor' || e.type === 'wall') &&
           !this.serveOwnPending && !this.isServeBall) {
-        const czNaa = (typeof DIMS !== 'undefined' && DIMS &&
-          DIMS.tableCenterZ !== undefined) ? DIMS.tableCenterZ : -1.6;
+        // r228 · FASE 228 · fuera el fallback -1.6 (duplicado detectado en la
+      // auditoría): DIMS se importa estático y c02:9 define tableCenterZ
+      // SIEMPRE — el literal muerto podía desincronizarse de la config.
+      const czNaa = DIMS.tableCenterZ;
         if (e.pos.z < czNaa) continue;   // mitad del rival: árbitro ajeno
       }
 
@@ -549,7 +729,18 @@ export class Rules {
           const opp = this.other(own);
 
           if (this.serveOwnPending) {
+            // FASE 251 · DOBLES ITTF · SAQUE DIAGONAL (2.6.2): el 1.er bote
+            // debe caer en el campo DERECHO del sacador — x>0 en el lado
+            // jugador (mira −z: su derecha es +x), x<0 en el lado IA (su
+            // derecha es −x). Sin dbSlots: juicio clásico intacto.
             if (e.side === own) {
+              if (this.dbSlots) {
+                const bien = own === 'player' ? e.pos.x > 0 : e.pos.x < 0;
+                if (!bien) {
+                  intents.push(...this.applyPoint(opp, 'srvdiag'));
+                  break;
+                }
+              }
               // 1er bote del saque en el campo del sacador: correcto
               this.serveOwnPending = false;
               this.mustBounceOpp = true;
@@ -559,6 +750,16 @@ export class Rules {
             }
           } else if (this.mustBounceOpp) {
             if (e.side === opp) {
+              // FASE 251 · DOBLES ITTF · el 2.º bote del saque cae en el
+              // campo DERECHO del RECEPTOR (diagonal del derecho del
+              // sacador): jugador saca → x<0 en lado IA; IA saca → x>0.
+              if (this.dbSlots && this.isServeBall) {
+                const bienR = own === 'player' ? e.pos.x < 0 : e.pos.x > 0;
+                if (!bienR) {
+                  intents.push(...this.applyPoint(opp, 'srvdiag'));
+                  break;
+                }
+              }
               this.validBounce = true;
               if (this.isServeBall && this.netTouched) {
                 // LET: rozó la red en saque pero pasó y botó bien

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CrazyPP · Novedades de la serie 3.7</title>
+<style>
+  html, body { margin: 0; }
+  body {
+    background: #0b0e14; color: #e8eaf0;
+    font-family: system-ui, sans-serif;
+    padding: clamp(16px, 5vw, 40px);
+    line-height: 1.5;
+  }
+  .caja { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: clamp(1.5rem, 6vw, 2.1rem); margin: 0 0 8px; }
+  .intro { color: #9aa3b2; font-size: clamp(0.95rem, 4vw, 1.05rem); margin: 0 0 24px; }
+  article {
+    border: 1px solid #2c3546; border-radius: 12px;
+    padding: clamp(14px, 4vw, 20px);
+    margin: 0 0 16px;
+  }
+  h2 { font-size: clamp(1.05rem, 4.5vw, 1.3rem); margin: 0 0 10px; }
+  .tag {
+    display: inline-block; color: #4caf50; font-weight: bold;
+    font-size: 0.85em; letter-spacing: 0.03em;
+    border: 1px solid #2c3546; border-radius: 999px;
+    padding: 2px 10px; margin-right: 8px; white-space: nowrap;
+  }
+  ul { margin: 0; padding-left: 1.2em; }
+  li { margin: 0 0 6px; color: #c7cdd8; font-size: clamp(0.9rem, 3.8vw, 1rem); }
+  li:last-child { margin-bottom: 0; }
+  b { color: #e8eaf0; }
+  .calidad {
+    color: #9aa3b2; font-size: clamp(0.85rem, 3.5vw, 0.95rem);
+    border-left: 3px solid #4caf50; padding-left: 12px; margin: 20px 0;
+  }
+  .acciones { font-size: clamp(0.95rem, 4vw, 1.05rem); }
+  a { color: #4caf50; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main class="caja">
+  <h1>Novedades · serie 3.7</h1>
+  <p class="intro">Tres rondas seguidas de mejora: física de verdad, game feel
+     de competición y multijugador fiable. Todo verificado con la batería
+     completa antes de cada despliegue.</p>
+
+  <article>
+    <h2><span class="tag">3.7.2-NETAAA</span> Multijugador fiable y sin lag</h2>
+    <ul>
+      <li><b>El anfitrión manda:</b> los puntos se dictan desde su máquina y
+          el invitado se resincroniza al instante — adiós a las disputas de
+          puntos y a las bolas que desaparecían en pleno intercambio.</li>
+      <li><b>Menos lag aunque la red apriete:</b> poses limitadas a 30 Hz y
+          búfer de redes con extrapolación acotada (60 ms) — la respuesta del
+          rival se mantiene estable en túnel.</li>
+      <li><b>Paquetes viejos descartados:</b> cada paquete lleva número de
+          secuencia; nada se teletransporta hacia atrás ni resucita.</li>
+      <li><b>Saque siempre visible:</b> la bola del rival se ancla a su pala
+          hasta el golpeo.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.1-FEEL2</span> Game feel competitivo</h2>
+    <ul>
+      <li><b>Remates limpios:</b> la pala ya no atraviesa la bola — el
+          despegue tras el impacto es instantáneo, sin solapamiento.</li>
+      <li><b>Respuesta 1:1 en Quest 3:</b> la pala se adelanta 5 ms usando el
+          filtro Kalman (sin tocar la medida real) — lo que ves es lo que
+          golpea.</li>
+      <li><b>El golpeo se oye:</b> punto dulce suena abierto y limpio; el
+          canto, sordo y hueco; y los remates potentes añaden el «crack» de
+          la esponja llegando a la madera.</li>
+    </ul>
+  </article>
+
+  <article>
+    <h2><span class="tag">3.7.0-FIS2</span> Física real (ITTF verificada)</h2>
+    <ul>
+      <li><b>Goma que comprime:</b> la esponja se hunde en los impactos
+          potentes (bottoming-out) y devuelve la bola con consecuencia.</li>
+      <li><b>Efecto de verdad:</b> el spin influye en el vuelo y en el bote —
+          el topspin muerde la mesa y el corte frena de golpe.</li>
+      <li><b>Lo sientes en la mano:</b> vibración según el punto de impacto —
+          el canto avisa más larga y suave que el centro.</li>
+      <li><b>Ayuda suave al apuntar</b> para que la nueva física no castigue
+          la muñeca humana.</li>
+    </ul>
+  </article>
+
+  <p class="calidad">Cada versión pasa la batería completa antes de salir:
+     ITTF 8/8 (caída libre y bote en mesa intactos), QA 31/31, rendimiento
+     16/16 y multijugador 206/0.</p>
+
+  <p class="acciones">
+    <a href="game.html">← Volver al juego</a> ·
+    <a href="actualizar.html">¿El juego se quedó en una versión vieja? Forzar actualización</a>
+  </p>
+</main>
+</body>
+</html>

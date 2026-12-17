@@ -223,6 +223,10 @@ export function relayoutMesa(group) {
       m.position.y = topY + netH;
     } else if (m.name === 'ppTablePost') {
       m.position.y = topY + netH / 2;
+    } else if (m.name === 'ppHeatMesa') {
+      // FASE 221 · MAPA1 · el plano del MAPA DE CALOR sigue a la mesa
+      // cuando el dueño cambia la altura (su elevación vive en userData)
+      m.position.y = topY + (m.userData && m.userData.elev ? m.userData.elev : 0.0045);
     }
   }
 }
@@ -242,7 +246,7 @@ function _bolRng(seed) {
   };
 }
 const BOLA_TEX_CANVAS = {};
-function bolaTex(tipo) {
+export function bolaTex(tipo) {
   if (BOLA_TEX_CANVAS[tipo]) return BOLA_TEX_CANVAS[tipo];
   const cv = document.createElement('canvas');
   cv.width = 512; cv.height = 256;

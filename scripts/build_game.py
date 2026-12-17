@@ -86,6 +86,7 @@ ORDER = [
     ('core/c11_champloader.js',         b'class ChampLoader'),
     ('core/c12_pingponggame.js',        b'class PingPongGame'),
     ('core/c13_ui_arranque.js',         b'function renderPlayBtn'),
+    ('core/c14_carga.js',               b'c14 (VELO DE CARGA'),
     ('06_module_close.html', b'</script>'),
     ('07_tail.html',        b'<script>'),
 ]
@@ -101,7 +102,8 @@ SOLO_NODE = {
 MODS_SRC = SRC / 'modules'
 MODS_PUB = RAIZ / 'public' / 'modules'
 MODS_FICHEROS = ('physics_engine.js', 'audio_engine.js', 'net_engine.js',
-                 'avatar_ik.js')   # AVT2 · módulo OPCIONAL del avatar skinned
+                 'avatar_ik.js',   # AVT2 · módulo OPCIONAL del avatar skinned
+                 'voz_worker.js')  # r122 · banco de voz fuera del hilo principal
 
 def main() -> None:
     escribir = '--escribir' in sys.argv
@@ -145,6 +147,14 @@ def main() -> None:
                              f'no es V{vver}. Camino legítimo: python3 scripts/bump_version.py')
         except json.JSONDecodeError as e:
             sys.exit(f'FALLO: VERSION.json no es JSON válido: {e}')
+
+    # 1c. r126 · PAGES-VERSION.txt: el aviso r98 de versión nueva compara su
+    #     sello contra este fichero — SIN él la red de actualización entera
+    #     era código muerto (el fetch fallaba y el banner jamás apareció:
+    #     el dueño llevaba rondas probando builds viejos del casco).
+    if vjson.exists() and vdat.get('version'):
+        (RAIZ / 'public' / 'PAGES-VERSION.txt').write_text(
+            f"version={vdat['version']}\n", encoding='utf-8')
 
     # 2. tokens de identidad
     fallos_tok = []

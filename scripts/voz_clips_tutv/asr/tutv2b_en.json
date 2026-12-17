@@ -1,0 +1,14 @@
+{
+  "created": 1796806979,
+  "id": "20261209170258d94a523b3ca84091",
+  "request_id": "20261209170258d94a523b3ca84091",
+  "text": "Swing it side to side firmly.",
+  "usage": {
+    "completion_tokens": 9,
+    "prompt_tokens": 91,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 100
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "created": 1796805181,
+  "id": "2026120916330113c439be08cc4bbd",
+  "request_id": "2026120916330113c439be08cc4bbd",
+  "text": "Moveela del lado a lado, con firmeza.",
+  "usage": {
+    "completion_tokens": 13,
+    "prompt_tokens": 89,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "total_tokens": 102
+  }
+}

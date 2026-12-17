@@ -16,7 +16,7 @@ import os
 import zipfile
 from pathlib import Path
 
-RAIZ = Path('/home/z/my-project')
+RAIZ = Path(os.environ.get('CPP_RAIZ') or '/home/z/my-project')   # r109-b (mismo patrón que deploy_pages.py): CPP_RAIZ para clones
 PUB = RAIZ / 'public'
 DEST = PUB / 'descargas'
 ver_json = (RAIZ / 'src/game/VERSION.json').read_text(encoding='utf-8')

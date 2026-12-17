@@ -61,9 +61,12 @@ SITE_PATHS = ['public/game.html', 'public/championships', 'public/assets',
               'public/logo-192.png', 'public/logo-512.png', 'public/logo-maskable-512.png']
 
 # (original, sustituto, ocurrencias esperadas) — cualquier desvío ABORTA el despliegue
+# FIS3 · el game.html del linaje de producción ya lleva la ruta RELATIVA del
+# socket.io (corrigió el 404 absoluto que FIS2-RE documentó): -1 = condicional
+# — o la original (×N, se reescribe) o la sustituta ya presente (×1 exacta).
 REWRITES = [
-    ('src="/vendor/socket.io.min.js"', 'src="vendor/socket.io.min.js"', 1),
-    ('href="/tv.html"', 'href="tv.html"', 1),
+    ('src="/vendor/socket.io.min.js"', 'src="vendor/socket.io.min.js"', -1),
+    ('href="/tv.html"', 'href="tv.html"', -1),   # FIS3: también relativa ya en el build
 ]
 SMOKE_ALLOW_404 = ('/favicon.ico',      # petición automática del navegador
                    # PERF1 · fase 236: el arte INGLÉS de la tienda aún no
@@ -139,6 +142,15 @@ def apply_rewrites():
     html = open(path, encoding='utf-8').read()
     for orig, repl, expected in REWRITES:
         n = html.count(orig)
+        if expected == -1:
+            # FIS3 · condicional: o la original (×N, se reescribe) o la
+            # sustituta ya exactamente una vez — abortar en cualquier otro caso.
+            if n == 0:
+                if html.count(repl) != 1:
+                    sys.exit(f'✗ Reescritura condicional {orig!r}: ni la original '
+                             f'ni {repl!r} (×1). Revisa game.html antes de desplegar.')
+                continue
+            expected = n
         if n != expected:
             sys.exit(f'✗ Reescritura {orig!r}: esperaba {expected}, hay {n}. '
                      f'Revisa game.html antes de desplegar.')

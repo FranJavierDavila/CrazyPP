@@ -106,7 +106,10 @@ async def main():
         chk(per['onOk'], '4 · el save persiste maxFluidez:true')
         chk(per['off'] and per['persiste'], '4 · OFF se desactiva y persiste')
         chk(per['sombraMapa'] is True, '4 · OFF: el mapa de sombras VUELVE')
-        chk(per['bola'] is True, '4 · OFF: la bola vuelve al mapa')
+        # AUDIT5 (fase 267, decisión del dueño): setMaxFluidez(false) restaura
+        # SOLO el pass entero que el modo apagó — la bola SIGUE fuera del mapa
+        # y el 512² se queda.
+        chk(per['bola'] is False, '4 · OFF: la bola SIGUE fuera del mapa (AUDIT5: sólo vuelve el pass entero)')
         chk(per['rate'] >= 72, '4 · OFF: la tasa del perfil del tier (%s)' % per['rate'])
 
         chk(len(errs) == 0, '5 · la sonda completa sin pageerrors (%d)' % len(errs))

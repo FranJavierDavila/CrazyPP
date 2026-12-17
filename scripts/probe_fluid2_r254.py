@@ -173,6 +173,23 @@ PARA_PILOTO = """() => {
 
 
 async def main():
+    # ★★★ JUBILADA EN AUDIT4-8/FLU1 (fases 266-309) — NO EJECUTAR ★★★
+    # Los sellos TX fijan la foto r254 (época e254, PERF_EPOCA/HZ_MS_VR,
+    # tiers 1.10/1.0/1.05, texto de fovea r254) que las fases posteriores
+    # LEGÍTIMAMENTE cambiaron: r256 FLUID3 (interruptor perf_max), r257
+    # FLUID4 (volcado a demanda + palanca 512²), AUDIT4-8 (fases 266-270:
+    # épocas renombradas, tiers re-afinados, sombra de la bola FUERA del
+    # mapa por decisión del dueño), P1B (fase 271) y FLU1 (fase 309:
+    # interpolación visual acc/h del bucle). La cobertura VIVA vive en
+    # probe_fluid3_r256.py (interruptor), probe_fluid4_r257.py (volcado a
+    # demanda + gobernador), probe_audit_r257.py (draw calls + política
+    # AUDIT5) y probe_flu1.mjs (bucle de render). El main() corta con
+    # aviso para que ninguna batería la arrastre.
+    print('JUBILADA · probe_fluid2_r254 fue sustituida por probe_fluid3_r256 '
+          '+ probe_fluid4_r257 + probe_audit_r257 + probe_flu1')
+    print('(fases 256-309) — los sellos TX de la época e254 que esta sonda '
+          'fija cambiaron de forma legítima en r256/r257/AUDIT4-8/P1B/FLU1.')
+    raise SystemExit(0)
     import socket as _s
     import time as _t
     threading.Thread(target=sirve, daemon=True).start()

@@ -1014,6 +1014,9 @@ const I18N_STRINGS = {
     who_you: 'ti',
     // ---- mensajes del árbitro (Rules)
     serve_wait: 'Tu saque · impulsa la mano hacia arriba y la bola vuela al frenar · GATILLO asiste · GRIP: agarrar y abrir',
+    // PAL1 (v3.13.0) · aviso de restricción: skin FICTICIA equipada en un modo
+    // normal (el motor ya resolvió el fallback; el árbitro lo INDICA)
+    pala_aviso_fic: 'Palas ficticias: sólo valen en duelos locos y campeonatos arcade. En esta partida juega su equivalente realista ({v}).',
     // r128 · E2 (auditoría r120): aviso de almacenamiento lleno o bloqueado
     storage_lleno: 'AVISO: el almacenamiento está lleno o bloqueado y el progreso puede no guardarse. Libera espacio en el navegador del casco.',
     // M4 (r111) · ONBOARDING < 60 s: tres claves nuevas (ES)
@@ -2465,6 +2468,8 @@ const I18N_STRINGS = {
     opp_forajido: 'the OUTLAW',
     who_you: 'you',
     serve_wait: 'Your serve · push your hand up and the ball flies as you stop · TRIGGER assists · GRIP: hold and open',
+    // PAL1 (v3.13.0) · fictional-paddle restriction notice in a normal match
+    pala_aviso_fic: 'Fictional paddles: crazy duels and arcade championships only. This match plays its realistic counterpart ({v}).',
     // r128 · E2 (auditoría r120): full-storage warning
     storage_lleno: 'NOTICE: storage is full or blocked and progress may not be saved. Free up space in the headset browser.',
     // M4 (r111) · ONBOARDING < 60 s: tres claves nuevas (EN)
@@ -9342,11 +9347,19 @@ class Rules {
     this.message = this.mode === 'survival'
       ? T('surv_start')
       : T('serve_wait');
+    // v3.6.39 · PARTIDA NUEVA = PALA LIMPIA: UN SOLO punto de aviso cubre
+    // TODOS los caminos (menú, revancha por gatillo, revancha de menú,
+    // cambio de modo, online, vuelta de calibración, hall y el reinicio
+    // automático del estado 'over' — imposible olvidar uno). Idempotente:
+    // el hall ya recogía antes de llamar startMatch y repetir no rompe.
+    try { if (this.onMatchStart) this.onMatchStart(); } catch (e) { /* nunca rompe el árbitro */ }
     // PAL1 · AVISO DE RESTRICCIÓN (spec del dueño): skin FICTICIA equipada
     // en un modo normal → el motor ya la resolvió por FALLBACK a su
     // equivalente realista; aquí se INDICA claramente que en este modo
     // sólo rigen las palas realistas (la ficticia espera a los duelos
-    // locos y campeonatos arcade).
+    // locos y campeonatos arcade). ÚLTIMA escritura del startMatch: el
+    // aviso sobrevive a los mensajes de especial de arena/salón del hook
+    // (la arena eléctrica pintaba «la tormenta se disipa» ENCIMA).
     try {
       const stP = (typeof window !== 'undefined') && window.__PP_PADDLE_MODE_STATE;
       if (stP && stP.restringida) {
@@ -9358,12 +9371,6 @@ class Rules {
         this.message = T('pala_aviso_fic', { v: nomV });
       }
     } catch (ePAV) { /* el aviso jamás rompe el árbitro */ }
-    // v3.6.39 · PARTIDA NUEVA = PALA LIMPIA: UN SOLO punto de aviso cubre
-    // TODOS los caminos (menú, revancha por gatillo, revancha de menú,
-    // cambio de modo, online, vuelta de calibración, hall y el reinicio
-    // automático del estado 'over' — imposible olvidar uno). Idempotente:
-    // el hall ya recogía antes de llamar startMatch y repetir no rompe.
-    try { if (this.onMatchStart) this.onMatchStart(); } catch (e) { /* nunca rompe el árbitro */ }
   }
 
   /** Comienza el rally tras un golpe de saque válido (al caer, tras la línea).

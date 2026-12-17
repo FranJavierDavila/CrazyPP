@@ -112,8 +112,11 @@ async def main():
         chk(sombra and sombra['mete'] is True and sombra['igual'] is False,
             '2 · shadowLever idempotente (sólo cambia si toca)')
         chk(sombra and sombra['cast'] is False, '2 · la bola sale del mapa (castShadow false)')
-        chk(sombra and sombra['castUp'] is True and sombra['sinSombra'] is False,
-            '2 · _stepUp restaura la sombra al recuperar el perfil (escala %s)' % (sombra and sombra['escala']))
+        # AUDIT5 (fase 267, decisión del dueño): _stepUp YA NO restaura el
+        # escalón de sombras — la bola no vuelve al mapa ni el mapa a 1024²;
+        # el margen lo recogen tasa/fovea/escala.
+        chk(sombra and sombra['castUp'] is False and sombra['sinSombra'] is True,
+            '2 · _stepUp NO restaura la sombra (AUDIT5: la bola no vuelve al mapa; escala %s)' % (sombra and sombra['escala']))
 
         # ── 3 · _load honesto en ambos lados (tres recargas) ─────────────
         for (escala, esperada, etiqueta) in [(1.5, 'perfil', 'exceso → clamp al perfil'),

@@ -122,8 +122,11 @@ async def main():
                 print('      tex viva: %dx%d "%s" (%s)' % (
                     tv['w'] or 0, tv['h'] or 0, tv['mesh'], tv['nombre']))
             chk(con['calls'] > 0, '1 · el rally renderiza (%s calls)' % con['calls'])
-            chk(con['sombras'] is True and con['bola'] is True,
-                '1 · pass de sombras activo como el dueño')
+            # AUDIT5 (fase 267, decisión del dueño): el pass de sombras del
+            # DECORADO sigue activo; la bola proyecta FUERA del mapa (su
+            # referencia de bote es el blob de contacto, siempre dibujado).
+            chk(con['sombras'] is True and con['bola'] is False,
+                '1 · pass de sombras del decorado activo · la bola FUERA del mapa (AUDIT5)')
 
         # 2 · rally con el mapa FUERA (el coste del pass = calls con − sin)
         sin_ = await espera_y_ejecuta("""() => new Promise((res) => {

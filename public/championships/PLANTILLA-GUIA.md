@@ -1,5 +1,5 @@
 # PLANTILLA DE CAMPEONATOS · Guía de fabricación
-### CRAZY PING PONG · Ronda 25 · Modelo unificado de los 5 campeonatos
+### CRAZY PING PONG · Ronda 25 · Modelo unificado de los 5 campeonatos · r-HERR
 
 > **Objetivo:** crear un campeonato nuevo = **subir arte + rellenar config + elegir
 > comportamientos existentes (o añadir nuevos)**. Esta plantilla destila TODO lo que
@@ -10,6 +10,12 @@
 > valle_neon fue la prueba de concepto (100% data-driven); esta plantilla lo
 > generaliza y le añade lo que le faltaba a todos: coronación épica, RUTA LEYENDA,
 > bolsa rotatoria de poderes, pistola opcional, mapa arte|canvas e i18n en manifest.
+>
+> **r-HERR (2.0):** la fábrica vive otra vez en `scripts/` (generador + validador),
+> el paso 4 (`--registrar`) funciona sobre la carpeta ya creada (SOLO registra),
+> el esquema conoce `dianas` y los 4 superpoderes de Halloween, y el **TALLER UGC
+> 2.0** (`public/ugc/`) ofrece la vía visual: presets de plantilla, carga y edición
+> de los campeonatos del juego y exportación de manifest + guía.
 
 ---
 
@@ -29,13 +35,22 @@ python3 scripts/qa_plantilla.py public/championships/bosque
 
 # 4) Regístralo SOLO cuando esté validado en el headset
 python3 scripts/gen_campeonato.py --id bosque --titulo-es "Bosque Encantado" --registrar
-#    (estado 'borrador' = invisible en el menú; pásalo a 'listo'/'publicado' al final)
+#    (sobre la carpeta ya creada SOLO registra en el índice: no toca el manifest;
+#     estado 'borrador' = invisible en el menú; pásalo a 'listo'/'publicado' al final)
 ```
 
 El generador: copia el módulo, sustituye el `MOD_ID`, adapta manifest
 (id/storage/título/rival/dificultad/coronación), copia el arte por nombre
 convencional, **desactiva la pistola sola si falta `pistol.glb`** y ejecuta el
-validador al terminar. Sin sorpresas.
+validador al terminar. Sin sorpresas. Sin arte subido, el QA corre en `--compat`
+(los assets ausentes son AVISO; el ROJO duro llega al publicar).
+
+**Vía visual (sin comandos):** el **TALLER UGC** (`public/ugc/index.html` en el
+juego, botón «Nueva plantilla…»): presets clásico/rápido/pruebas, carga y edición
+de los campeonatos publicados, validación en vivo y exportación del `manifest.json`
+con una **guía del campeonato** (los assets citados y los 4 pasos con el id ya
+rellenado). El `index.js` se copia de `_plantilla/` cambiando el `MOD_ID` — la
+guía exportada lo explica paso a paso.
 
 ---
 

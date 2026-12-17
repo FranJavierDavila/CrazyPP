@@ -146,17 +146,21 @@
               "arena",
               "bola",
               "burla",
+              "calabaza",
               "confeti",
               "custom",
               "dinamita",
               "disparo",
               "estampida",
+              "gelatina",
               "globos",
+              "mano",
               "mareo",
+              "moscas",
               "orbe",
               "split"
             ],
-            "description": "Componente común reutilizado. 'custom' exige module en el index.js."
+            "description": "Componente común reutilizado. 'custom' exige module en el index.js. calabaza/gelatina/mano/moscas son los 4 superpoderes reales de Halloween (r86)."
           },
           "name": {
             "type": "string"
@@ -211,13 +215,14 @@
             "enum": [
               "arkanoid",
               "custom",
+              "dianas",
               "duelo",
               "escudo",
               "impulso",
               "objetos",
               "tren"
             ],
-            "description": "Prueba estándar del sistema común. 'custom' exige module."
+            "description": "Prueba estándar del sistema común. 'custom' exige module. 'dianas' es la prueba de la plantilla unificada (3 modos: objetivos/movimiento/contrarreloj)."
           },
           "module": {
             "type": "string"

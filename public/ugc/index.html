@@ -105,32 +105,41 @@ dialog pre {
   padding: 12px; font-size: 12.5px; overflow: auto; max-height: 46vh; white-space: pre-wrap;
 }
 .kbd { background: #0d1729; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; font: 700 12px monospace; }
+/* r-HERR · tarjetas de preset del diálogo de nueva plantilla */
+.presetGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.presetCard {
+  display: flex; flex-direction: column; gap: 6px; text-align: left; align-items: flex-start;
+  background: #0f1a31; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+}
+.presetCard b { color: var(--oro); font-size: 13px; letter-spacing: .4px; }
+.presetCard span { color: var(--tx2); font-size: 12px; line-height: 1.4; }
+.presetCard:hover { border-color: var(--oro); }
 
 </style>
 </head>
 <body>
 <header>
   <h1>⚡ CRAZY PING PONG · EL TALLER UGC</h1>
-  <div class="sub">Editor de ETAPAS y CAMPEONATOS · genera tu <span class="kbd">manifest.json</span> sin tocar código · r85</div>
+  <div class="sub">Editor de ETAPAS y CAMPEONATOS · plantillas, edición completa y exportación guiada · r-HERR (2.0)</div>
 </header>
 
 <div class="barra">
   <label style="display:contents"><input type="file" id="cargaMan" accept=".json,application/json" hidden>
     <button id="btnCargar">📂 Cargar manifest.json</button></label>
-  <button id="btnPlantilla">🌱 Empezar de cero (plantilla)</button>
+  <button id="btnPlantilla">🌱 Nueva plantilla…</button>
   <button id="btnValidar" class="prim">✔ Validar</button>
   <button id="btnExportar" class="prim">⬇ Exportar manifest.json</button>
   <button id="btnGuia">📖 Guía</button>
 </div>
 
 <main>
-  <div id="estado" class="aviso info">Carga un <b>manifest.json</b> existente (p. ej. <span class="kbd">public/championships/halloween/manifest.json</span>) o empieza de cero.</div>
+  <div id="estado" class="aviso info">Empieza con una <b>plantilla</b> (presets), <b>carga un manifest.json</b> o <b>carga un campeonato del juego</b> para editarlo.</div>
 
   <section class="seccion abierta" id="sec-identidad">
     <h2><span class="flecha">▶</span> IDENTIDAD DEL CAMPEONATO</h2>
     <div class="cuerpo">
       <div class="fila">
-        <div class="campo corto"><label>ID (carpeta)</label><input id="f_id" readonly></div>
+        <div class="campo corto"><label>ID (carpeta) · se normaliza al exportar</label><input id="f_id" placeholder="bosque"></div>
         <div class="campo corto"><label>versión</label><input id="f_version" type="number" min="1" step="1"></div>
         <div class="campo corto"><label>estado</label>
           <select id="f_estado">
@@ -311,9 +320,35 @@ dialog pre {
 </main>
 
 <footer>
-  <b>EL TALLER UGC</b> · Crazy Ping Pong · herramienta aparte del juego, sin dependencias, todo local.<br>
-  Exporta el <span class="kbd">manifest.json</span> y cópialo en <span class="kbd">public/championships/&lt;id&gt;/</span> (con su carpeta <span class="kbd">assets/</span>).
+  <b>EL TALLER UGC 2.0</b> · Crazy Ping Pong · herramienta aparte del juego, sin dependencias, todo local.<br>
+  Exporta el <span class="kbd">manifest.json</span> (y la guía con los assets citados) a <span class="kbd">public/championships/&lt;id&gt;/</span>.
+  Fabricación por comandos: <span class="kbd">scripts/gen_campeonato.py</span> + <span class="kbd">scripts/qa_plantilla.py</span>.
 </footer>
+
+<dialog id="dlgPresets">
+  <h3>🌱 Nueva plantilla · elige un punto de partida</h3>
+  <div class="presetGrid">
+    <button class="presetCard" data-preset="clasico">
+      <b>⚔ CLÁSICO · 5 etapas</b>
+      <span>duelo → prueba → duelo → prueba → DUELO FINAL. El patrón de los campeonatos del juego, con ruta Leyenda NG+ activada.</span>
+    </button>
+    <button class="presetCard" data-preset="rapido">
+      <b>⚡ RÁPIDO · 3 etapas</b>
+      <span>duelo → prueba → DUELO FINAL. Para montar algo jugable en minutos: el mínimo con coronación.</span>
+    </button>
+    <button class="presetCard" data-preset="pruebas">
+      <b>🎯 PRUEBAS PURAS · 3 etapas</b>
+      <span>Tres pruebas de habilidad (objetivos / movimiento / contrarreloj) sin duelos. Ranking por puntos.</span>
+    </button>
+  </div>
+  <h3 style="margin-top:14px">🎮 …o edita un campeonato del juego</h3>
+  <div class="fila" style="margin-top:4px">
+    <div class="campo corto"><label>campeonato</label><select id="selVivos"></select></div>
+    <button id="btnCargarVivo" class="prim">⤓ Cargar y editar</button>
+  </div>
+  <p class="ayuda">Se carga el manifest REAL del juego (servido junto al editor). Al exportar, sube el campo «versión» del manifest editado.</p>
+  <div style="text-align:right"><button onclick="document.getElementById('dlgPresets').close()">Cerrar</button></div>
+</dialog>
 
 <dialog id="dlgGuia">
   <h3>📖 Los 4 pasos de un campeonato UGC</h3>
@@ -339,8 +374,9 @@ sprites del rival PLANOS 512×1024, pies al borde inferior · no renames: el nom
 <dialog id="dlgJson">
   <h3>⬇ manifest.json generado</h3>
   <pre id="dlgJsonPre"></pre>
-  <div style="text-align:right; display:flex; gap:8px; justify-content:flex-end">
+  <div style="text-align:right; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap">
     <button id="btnCopiar">📋 Copiar</button>
+    <button id="btnDescargarGuia">📖 Descargar guía del campeonato</button>
     <button class="prim" id="btnDescargar">⬇ Descargar</button>
     <button onclick="document.getElementById('dlgJson').close()">Cerrar</button>
   </div>
@@ -469,6 +505,100 @@ function plantilla() {
   };
 }
 
+/* -------------------------------------- r-HERR · presets de plantilla 2.0 */
+function presets(clave) {
+  const p = plantilla();
+  if (clave === 'rapido') {
+    // Campeonato RÁPIDO: duelo → prueba → DUELO FINAL (3 etapas)
+    p.stages = [
+      { id: 'duelo1', name: 'Duelo 1', kind: 'duelo' },
+      { id: 'prueba1', name: 'Dianas del taller', kind: 'dianas',
+        rules: { modo: 'objetivos', objetivo: 6, puntos: 2, premio: 'Insignia' } },
+      { id: 'final', name: 'DUELO FINAL', kind: 'duelo', rules: { jefe: true } },
+    ];
+    p.notes = ['v1 · campeonato generado con EL TALLER UGC (preset rápido · 3 etapas)'];
+  } else if (clave === 'pruebas') {
+    // PRUEBAS PURAS: 3 pruebas de habilidad sin duelos (métrica por puntos)
+    p.stages = [
+      { id: 'prueba1', name: 'Dianas fijas', kind: 'dianas',
+        rules: { modo: 'objetivos', objetivo: 6, puntos: 2, premio: 'Insignia' } },
+      { id: 'prueba2', name: 'Dianas veloces', kind: 'dianas',
+        rules: { modo: 'movimiento', objetivo: 4, puntos: 3, premio: 'Trofeo' } },
+      { id: 'prueba3', name: 'Contrarreloj', kind: 'dianas',
+        rules: { modo: 'contrarreloj', objetivo: 8, puntos: 1, premio: 'Corona' } },
+    ];
+    p.camino.worldMetric = 'puntos';
+    p.notes = ['v1 · campeonato generado con EL TALLER UGC (preset pruebas puras · 3 etapas)'];
+  } else {
+    p.notes = ['v1 · campeonato generado con EL TALLER UGC (preset clásico · 5 etapas)'];
+  }
+  return p;
+}
+
+/* ------------------------------------- r-HERR · cargar del juego (vivos) */
+const VIVOS_FALLBACK = ['_plantilla', 'locura', 'magia', 'oeste', 'estacion_orbital', 'halloween', 'valle_neon'];
+async function listaVivos() {
+  try {
+    const r = await fetch('../championships/championships.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const idx = await r.json();
+    const ids = (idx.championships || []).map((e) => (typeof e === 'string' ? e : e.id)).filter(Boolean);
+    return ['_plantilla'].concat(ids);
+  } catch (e) {
+    return VIVOS_FALLBACK;  // servido fuera del juego (file://): lista estática
+  }
+}
+async function cargarVivo(id) {
+  try {
+    const r = await fetch('../championships/' + encodeURIComponent(id) + '/manifest.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    cargarManifest(await r.text());
+    if (MAN && MAN.id === id) {
+      aviso('✔ Campeonato del juego cargado: <b>' + (MAN.title ? MAN.title.es : id) + '</b>. Edita lo que quieras y exporta (se recomienda subir el id de versión).', 'ok');
+    }
+  } catch (e) {
+    aviso('✗ No se pudo cargar <b>' + id + '</b> desde el juego (' + e.message + '). Si abres este editor como fichero local, usa «Cargar manifest.json» con el fichero del campeonato.', 'err');
+  }
+}
+
+/* ------------------------------------------- r-HERR · guía adaptada (export) */
+function guiaTexto(m) {
+  const rutas = [];
+  const scan = (o) => {
+    if (typeof o === 'string') { if (RUTAS_ASSET.test(o)) rutas.push(o); return; }
+    if (Array.isArray(o)) { o.forEach(scan); return; }
+    if (o && typeof o === 'object') { Object.values(o).forEach(scan); }
+  };
+  scan({ a: m.room, b: m.audio, c: m.powers, d: m.decor, e: m.trophy, f: m.coronacion, g: m.mapa, h: m.rivalVisual });
+  const estados = (m.rival && m.rival.states || []).map((s) => s + '.' + ((m.rivalVisual && m.rivalVisual.ext) || 'webp'));
+  const unicos = Array.from(new Set(rutas)).sort();
+  const mapa = (m.mapa && m.mapa.modo === 'arte') ? ['  mapa (póster): ' + (m.mapa.arte || 'assets/mapa.webp') + ' — con ' + (m.stages || []).length + ' nodos medidos'] : [];
+  return [
+    'GUIA DE INSTALACIÓN · campeonato «' + ((m.title && m.title.es) || m.id) + '» (id: ' + m.id + ')',
+    'Generada por EL TALLER UGC · CRAZY PING PONG',
+    '',
+    '1 · CARPETA: public/championships/' + m.id + '/',
+    "   index.js  → copia el de public/championships/_plantilla/index.js y cambia",
+    "                la línea  const MOD_ID = '_plantilla';  por  const MOD_ID = '" + m.id + "';",
+    '',
+    '2 · ASSETS: sube en ' + m.id + '/assets/ los ficheros que cita el manifest:',
+    ].concat(unicos.map((r) => '   ' + r)).concat([
+    '   Poses del rival (512×1024, alfa real, pies al borde inferior):',
+    ]).concat(estados.map((s) => '   ' + s)).concat(mapa).concat([
+    '   Convención completa: public/championships/_plantilla/assets/LEEME-ARTE.txt',
+    '',
+    '3 · VALIDAR: python3 scripts/qa_plantilla.py public/championships/' + m.id,
+    '   (también desde EL TALLER: botón Validar)',
+    '',
+    '4 · REGISTRAR (cuando esté probado en el headset):',
+    '   python3 scripts/gen_campeonato.py --id ' + m.id + ' --titulo-es "' + ((m.title && m.title.es) || m.id) + '" --registrar',
+    '   (sobre la carpeta ya creada SOLO registra; no toca el manifest)',
+    '   El estado del manifest manda: sólo «publicado» aparece en el menú.',
+    '   Previsualizar sin publicar: abre el juego con ?champ=' + m.id,
+    '',
+  ]).join('\n');
+}
+
 /* ------------------------------------------------------------ bindings */
 const BIND = [
   ['f_id', 'id', 'txt'], ['f_version', 'version', 'num'], ['f_estado', 'estado', 'txt'],
@@ -514,6 +644,30 @@ function setRuta(o, ruta, v) {
     cur = cur[ks[i]];
   }
   cur[ks[ks.length - 1]] = v;
+}
+/* r-HERR · los campos del BIND escriben EN VIVO en el manifest (el r85 sólo
+ * los pintaba: la edición de identidad/rival/sala/audio/coronación/i18n no
+ * llegaba al export). Una conexión por elemento, marcada en dataset. */
+function conectarCampos() {
+  for (const [id, ruta, tipo] of BIND) {
+    const e = $(id);
+    if (!e || e.dataset.bindOk) continue;
+    const escribir = () => {
+      if (!MAN) return;
+      const v = (tipo === 'num') ? (+e.value || 0) : e.value;
+      setRuta(MAN, ruta, v);
+      if (ruta === 'id') {
+        // el id manda: storage y rival.id derivan (manifestFinal los re-fuerza)
+        MAN.storage = 'pp_champ_' + MAN.id + '_*';
+        if (MAN.rival) MAN.rival.id = MAN.id + '_rival';
+        const st = $('f_storage');
+        if (st) st.value = MAN.storage;
+      }
+    };
+    e.addEventListener('input', escribir);
+    e.addEventListener('change', escribir);
+    e.dataset.bindOk = '1';
+  }
 }
 function pintarCampos() {
   for (const [id, ruta, tipo] of BIND) {
@@ -856,7 +1010,28 @@ $('cargaMan').onchange = (ev) => {
   r.onload = () => cargarManifest(String(r.result));
   r.readAsText(f);
 };
-$('btnPlantilla').onclick = () => { MAN = plantilla(); pintarCampos(); aviso('🌱 Plantilla nueva: <b>' + MAN.id + '</b>. Cambia el id, el título y las etapas.', 'ok'); };
+/* r-HERR · nueva plantilla = diálogo de PRESETS (estructura + copiar del juego) */
+$('btnPlantilla').onclick = () => $('dlgPresets').showModal();
+document.querySelectorAll('[data-preset]').forEach((b) => {
+  b.onclick = () => {
+    MAN = presets(b.dataset.preset);
+    pintarCampos();
+    $('dlgPresets').close();
+    aviso('🌱 Plantilla <b>' + b.dataset.preset + '</b> cargada: cambia el id, el título, el rival y las etapas. La guía del arte está en el botón 📖.', 'ok');
+  };
+});
+(async () => {
+  const sel = $('selVivos');
+  if (!sel) return;
+  const ids = await listaVivos();
+  sel.innerHTML = ids.map((i) => '<option value="' + i + '">' + i + '</option>').join('');
+})();
+$('btnCargarVivo').onclick = () => {
+  const sel = $('selVivos');
+  if (!sel || !sel.value) return;
+  $('dlgPresets').close();
+  cargarVivo(sel.value);
+};
 $('btnValidar').onclick = () => { if (MAN) validarSilencioso(); };
 $('btnExportar').onclick = () => {
   if (!MAN) { aviso('Carga o crea un campeonato primero.', 'err'); return; }
@@ -865,6 +1040,7 @@ $('btnExportar').onclick = () => {
   $('dlgJsonPre').textContent = txt;
   $('dlgJson').showModal();
   $('btnDescargar').onclick = () => download('manifest.json', txt);
+  $('btnDescargarGuia').onclick = () => download('GUIA-' + m.id + '.txt', guiaTexto(m));
   $('btnCopiar').onclick = async () => {
     try { await navigator.clipboard.writeText(txt); $('btnCopiar').textContent = '✔ Copiado'; setTimeout(() => { $('btnCopiar').textContent = '📋 Copiar'; }, 1500); } catch (e) { /* */ }
   };
@@ -913,7 +1089,8 @@ document.querySelectorAll('.seccion > h2').forEach((h) => {
   h.onclick = () => h.parentElement.classList.toggle('abierta');
 });
 window.addEventListener('resize', () => marcaNodos());
-aviso('Carga un <b>manifest.json</b> o empieza de cero con la plantilla. La guía tiene la convención de arte.', 'info');
+conectarCampos();
+aviso('Empieza con una <b>plantilla</b> (presets clásico/rápido/pruebas), <b>carga un manifest.json</b> o <b>carga un campeonato del juego</b> para editarlo. Todo se exporta como manifest + guía.', 'info');
 
 </script>
 </body>

@@ -1057,3 +1057,282 @@ montarRail();
     ? '♻ <b>Borrador restaurado</b>: sigues donde lo dejaste (se autoguarda en este navegador). Recorre los pasos del asistente y marca en cada caja 📦 los recursos que ya tienes.'
     : '🌱 <b>PLANTILLA LISTA</b>: estás trabajando sobre una plantilla clásica de ' + MAN.stages.length + ' etapas con TODAS las variables del contrato (' + cobertura().total + '). Recorre los 11 pasos del asistente — cada uno te pide SUS recursos en la caja 📦. Cambia el id, el título, el rival… y exporta cuando esté verde.', 'ok');
 })();
+
+/* ═══════════════ r-SIMULADOR · maqueta 3D de la estancia (fase 316) ══════════
+ * Ventana flotante con un diorama CSS puro — SIN librerías (funciona por
+ * file:// y sin red). La maqueta se decora EN TIEMPO REAL con el manifest
+ * vivo (MAN) y con los recursos marcados «✓ lo tengo»: cada pieza sale
+ * MONTADA (verde, arte real si el taller está servido junto al juego) o
+ * FANTASMA (borde discontinuo, pendiente de arte). Sincronía por sondeo de
+ * 400 ms sobre [MAN + recursos marcados]: cero acoplamientos con el resto
+ * del taller. Vista/posición/tamaño persisten en pp_ugc_sim3.            */
+const LS_SIM = 'pp_ugc_sim3';
+let simWin = null, simVista = null, simMundo = null, simCont = null;
+let simYaw = 0.62, simPitch = 0.44, simZoom = 1, simFirma = null;
+const SIM_RESET = { yaw: 0.62, pitch: 0.44, zoom: 1 };
+const simEsc = (s) => String(s == null ? '' : s).replace(/[&<>\u0022\u0027]/g,
+  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const simNombre = (ruta) => {
+  const b = String(ruta || '').split('/').pop().replace(/\.[a-z0-9]+$/i, '');
+  return b.length > 13 ? b.slice(0, 12) + '…' : b;
+};
+function simStore() {
+  try { return JSON.parse(localStorage.getItem(LS_SIM) || '{}') || {}; }
+  catch (e) { return {}; }
+}
+function simGuardaVista() {
+  if (!simWin) return;
+  try { localStorage.setItem(LS_SIM, JSON.stringify({
+    ...simStore(), abierto: !simWin.hidden,
+    x: simWin.offsetLeft, y: simWin.offsetTop, w: simWin.offsetWidth, h: simWin.offsetHeight,
+    yaw: +simYaw.toFixed(3), pitch: +simPitch.toFixed(3), zoom: +simZoom.toFixed(3),
+  })); } catch (e) { /* sin storage */ }
+}
+function simMarcado(ruta) {
+  if (!MAN || !ruta) return false;
+  if (recMarcado(MAN.id, ruta)) return true;
+  /* rivalVisual.base puede venir sin el prefijo assets/ — acepta ambas formas */
+  const alt = String(ruta).indexOf('assets/') === 0 ? ruta.slice(7) : 'assets/' + ruta;
+  return recMarcado(MAN.id, alt);
+}
+function simRutaViva(ruta) {
+  return '../championships/' + encodeURIComponent((MAN && MAN.id) || '') + '/' + String(ruta || '');
+}
+function simAplicaVista() {
+  if (!simVista || !simMundo) return;
+  const r = simVista.getBoundingClientRect();
+  const base = Math.max(0.4, Math.min(1, r.width / 620, r.height / 470)) * simZoom;
+  simMundo.style.transform = 'scale(' + base.toFixed(3) + ') rotateX(' + simPitch.toFixed(3) + 'rad) rotateY(' + simYaw.toFixed(3) + 'rad)';
+}
+/* prop vertical: pie en el suelo (y=-125), arte real si existe, símbolo si no */
+function simPropHtml(o) {
+  const mont = o.montado ? ' montado' : ' fantasma';
+  const img = o.ruta ? '<img src="' + simEsc(simRutaViva(o.ruta)) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
+  const tip = (o.ruta ? o.ruta + ' · ' : '') + (o.montado ? '✓ montado' : '☐ pendiente («✓ lo tengo» en su caja 📦)');
+  return '<div class="simProp' + mont + '" style="width:' + Math.round(o.w) + 'px;height:' + Math.round(o.h) + 'px;transform:translate(-50%,-50%) translate3d(' + o.x + 'px,' + o.y + 'px,' + o.z + 'px)' + (o.rot ? ' rotateY(' + o.rot + 'rad)' : '') + '" title="' + simEsc(tip) + '">' +
+    (o.ico ? '<span class="simIco">' + o.ico + '</span>' : '') + img +
+    (o.tag ? '<span class="simTag">' + simEsc(o.tag) + '</span>' : '') + '</div>';
+}
+function simRepinta() {
+  if (!simMundo) return;
+  const titulo = simWin && simWin.querySelector('.simTitulo');
+  if (!MAN) {
+    if (simMundo) simMundo.innerHTML = '';
+    if (titulo) titulo.textContent = '🧊 SIMULADOR · sin campeonato';
+    if (simCont) simCont.textContent = '—';
+    return;
+  }
+  if (titulo) titulo.textContent = '🧊 SIMULADOR · ' + (MAN.id || 'campeonato') + ' · ' + ((MAN.title && MAN.title.es) || '');
+  const recs = recursosDe(MAN);
+  const total = recs.length;
+  const hecha = recs.filter((r) => recMarcado(MAN.id, r.path)).length;
+  const P = [];
+  const cara = (w, h, tr, cls, tip) =>
+    P.push('<div class="simCara ' + cls + '" style="width:' + w + 'px;height:' + h + 'px;transform:translate(-50%,-50%) ' + tr + '" title="' + simEsc(tip) + '"></div>');
+  /* sala 440×300×250 — 2 paredes sólidas + 2 fantasma para ver el interior */
+  const piso = simMarcado(MAN.room && MAN.room.floor);
+  P.push('<div class="simCara ' + (piso ? 'montado simPisoMontado' : 'fantasma simPisoFantasma') + '" style="width:440px;height:300px;transform:translate(-50%,-50%) rotateX(90deg) translateZ(-125px)" title="' + simEsc((MAN.room && MAN.room.floor || 'sala.floor') + ' · ' + (piso ? '✓ montado' : '☐ pendiente')) + '"></div>');
+  const ceil = simMarcado(MAN.room && MAN.room.ceil);
+  cara(440, 300, 'rotateX(90deg) translateZ(125px)', 'fantasma' + (ceil ? ' montado' : ''), (MAN.room && MAN.room.ceil || 'sala.ceil') + ' · ' + (ceil ? '✓ montado' : '☐ pendiente'));
+  const back = simMarcado(MAN.room && MAN.room.back);
+  cara(440, 250, 'translateZ(-150px)', (back ? 'montado' : 'fantasma'), (MAN.room && MAN.room.back || 'sala.back') + ' · ' + (back ? '✓ montado' : '☐ pendiente'));
+  const front = simMarcado(MAN.room && MAN.room.front);
+  cara(440, 250, 'translateZ(150px)', 'fantasma' + (front ? ' montado' : ''), (MAN.room && MAN.room.front || 'sala.front') + ' · ' + (front ? '✓ montado' : '☐ pendiente') + ' (pared fantasma)');
+  const left = simMarcado(MAN.room && MAN.room.left);
+  cara(300, 250, 'translateX(-220px) rotateY(90deg)', (left ? 'montado' : 'fantasma'), (MAN.room && MAN.room.left || 'sala.left') + ' · ' + (left ? '✓ montado' : '☐ pendiente'));
+  const right = simMarcado(MAN.room && MAN.room.right);
+  cara(300, 250, 'translateX(220px) rotateY(90deg)', (right ? 'montado' : 'fantasma'), (MAN.room && MAN.room.right || 'sala.right') + ' · ' + (right ? '✓ montado' : '☐ pendiente'));
+  /* mesa ITTF (2.74×1.525 m a 55 px/m · canto · red · 4 patas) */
+  P.push('<div class="simMesaTop" style="width:151px;height:84px;transform:translate(-50%,-50%) translate3d(0,-83px,0) rotateX(90deg)" title="mesa ITTF 2.74 × 1.525 m"><span class="simLinea"></span></div>');
+  P.push('<div class="simMesaBorde" style="width:151px;height:84px;transform:translate(-50%,-50%) translate3d(0,-83px,0) rotateX(90deg) translateZ(-5px)"></div>');
+  P.push('<div class="simRed" style="width:151px;height:14px;transform:translate(-50%,-50%) translate3d(0,-75px,0)" title="red"></div>');
+  [[-60, -28], [60, -28], [-60, 28], [60, 28]].forEach((p) =>
+    P.push('<div class="simPata" style="width:7px;height:40px;transform:translate(-50%,-50%) translate3d(' + p[0] + 'px,-105px,' + p[1] + 'px)"></div>'));
+  /* jugador (tú) y rival standee */
+  P.push(simPropHtml({ x: -26, y: -79, z: 108, w: 46, h: 92, ico: '🏓', tag: 'TÚ', montado: true }));
+  const rAlto = Math.max(1.6, Math.min(2.6, (MAN.rivalVisual && MAN.rivalVisual.alto) || 2.15)) * 55;
+  P.push(simPropHtml({
+    x: 0, y: -125 + rAlto / 2, z: -100, w: rAlto * 0.55, h: rAlto,
+    ruta: (MAN.rivalVisual && MAN.rivalVisual.base) || '',
+    montado: simMarcado(MAN.rivalVisual && MAN.rivalVisual.base),
+    ico: '👹', tag: simNombre((MAN.rival && MAN.rival.name) || 'RIVAL'),
+  }));
+  /* troqueles del decorado (paso SALA) en sus coordenadas reales */
+  ((MAN.decor && MAN.decor.pieces) || []).forEach((p, i) => {
+    const h = Math.max(0.5, Math.min(2.4, p.h || 1.1)) * 55;
+    P.push(simPropHtml({
+      x: (+p.x || 0) * 55, y: -125 + h / 2, z: (+p.z || -2.4) * 55, w: h * 0.8, h,
+      rot: ((i % 3) - 1) * 0.05, ruta: p.file, montado: simMarcado(p.file),
+      ico: '🖼', tag: simNombre(p.file),
+    }));
+  });
+  /* BSO + risa (paso AUDIO): altavoz en la pared izquierda */
+  const bso = simMarcado(MAN.audio && MAN.audio.music);
+  P.push(simPropHtml({
+    x: -216, y: -80, z: 42, w: 38, h: 38, rot: Math.PI / 2,
+    ruta: (MAN.audio && MAN.audio.music) || '', montado: bso,
+    ico: bso ? '🔊' : '🔇', tag: simNombre((MAN.audio && MAN.audio.music) || 'BSO'),
+  }));
+  if (bso) P.push('<div class="simNota" style="transform:translate3d(-196px,-96px,42px)">♪</div><div class="simNota" style="transform:translate3d(-186px,-88px,42px);animation-delay:1.3s">♫</div>');
+  const risa = simMarcado(MAN.audio && MAN.audio.sounds && MAN.audio.sounds.laugh);
+  P.push(simPropHtml({
+    x: -216, y: -58, z: 84, w: 26, h: 26, rot: Math.PI / 2,
+    ruta: (MAN.audio && MAN.audio.sounds && MAN.audio.sounds.laugh) || '', montado: risa,
+    ico: risa ? '😄' : '🙂', tag: 'risa',
+  }));
+  /* medallones de los superpoderes (paso PODERES) en la pared derecha */
+  (MAN.powers || []).forEach((p, i) => {
+    P.push(simPropHtml({
+      x: 216, y: -84, z: -84 + i * 34, w: 26, h: 26, rot: Math.PI / 2,
+      ruta: p.icon || '', montado: simMarcado(p.icon),
+      ico: '✨', tag: p.kind || 'poder',
+    }));
+  });
+  /* póster del mapa (paso MAPA) + trofeo/insignia (paso CORONACIÓN) + normas */
+  const arteMapa = (MAN.mapa && MAN.mapa.modo === 'arte') ? (MAN.mapa.arte || 'assets/mapa.webp') : '';
+  P.push(simPropHtml({
+    x: -216, y: -58, z: -55, w: 96, h: 56, rot: Math.PI / 2,
+    ruta: arteMapa, montado: simMarcado(arteMapa), ico: '🗺', tag: 'mapa',
+  }));
+  P.push(simPropHtml({
+    x: 150, y: -74, z: -146, w: 44, h: 44,
+    ruta: (MAN.trophy && MAN.trophy.arte) || '', montado: simMarcado(MAN.trophy && MAN.trophy.arte),
+    ico: '🏆', tag: simNombre((MAN.trophy && MAN.trophy.arte) || 'trofeo'),
+  }));
+  P.push(simPropHtml({
+    x: 150, y: -44, z: -146, w: 30, h: 30,
+    ruta: (MAN.coronacion && MAN.coronacion.insignia) || '', montado: simMarcado(MAN.coronacion && MAN.coronacion.insignia),
+    ico: '👑', tag: 'insignia',
+  }));
+  const normas = 'assets/normas_' + (MAN.id || '') + '.png';
+  P.push(simPropHtml({
+    x: -140, y: -62, z: -146, w: 76, h: 38, ruta: normas, montado: simMarcado(normas),
+    ico: '📜', tag: 'normas',
+  }));
+  const nEt = (MAN.stages || []).length;
+  P.push('<div class="simCartelEtapas" style="width:172px;height:36px;transform:translate(-50%,-50%) translate3d(0,-102px,-146px)" title="camino: ' + simEsc(MAN.estructura || '') + '">' + nEt + ' ETAPAS' + (MAN.camino && MAN.camino.duelo ? ' · A ' + (MAN.camino.duelo.puntos || 11) : '') + '</div>');
+  /* dianas de las pruebas (paso PRUEBAS) flotando en el campo del rival */
+  const hayDianas = (MAN.stages || []).some((s) => s.kind && s.kind !== 'duelo');
+  if (hayDianas) {
+    const d = (MAN.pruebas && MAN.pruebas.dianas) || {};
+    const dx = Math.max(-90, Math.min(90, (+d.spawnX || 0.85) * 55));
+    [(-45), (-68), (-91)].forEach((dz, i) =>
+      P.push('<div class="simProp fantasma" style="width:22px;height:22px;transform:translate(-50%,-50%) translate3d(' + dx + 'px,' + (-58 - i * 4) + 'px,' + dz + 'px)" title="diana de prueba (pruebas.dianas)"><span class="simIco">🎯</span></div>'));
+  }
+  simMundo.innerHTML = P.join('');
+  if (simCont) simCont.textContent = hecha + '/' + total + ' montados · ' + nEt + ' etapas';
+  simAplicaVista();
+}
+function simTick() {
+  if (!simWin || simWin.hidden) return;
+  let f = '';
+  try { f = JSON.stringify([MAN, recStore()]); } catch (e) { f = 't' + Date.now(); }
+  if (f === simFirma) return;
+  simFirma = f;
+  simRepinta();
+}
+setInterval(simTick, 400);
+function simCrear() {
+  if (simWin) return;
+  simWin = document.createElement('div');
+  simWin.id = 'simWin';
+  simWin.hidden = true;
+  simWin.innerHTML = '<div class="simBar" id="simBar">' +
+    '<span class="simTitulo">🧊 SIMULADOR · maqueta de la estancia</span>' +
+    '<button id="simResetV" type="button" title="re-centrar la vista">⟲ vista</button>' +
+    '<button id="simCerrar" type="button" title="cerrar (el botón 🧊 Simulador lo reabre)">✕</button>' +
+    '</div>' +
+    '<div class="simCuerpo"><div class="simVista" id="simVista"><div class="simMundo" id="simMundo"></div></div>' +
+    '<div class="simResize" id="simResize" title="arrastra para redimensionar"></div></div>' +
+    '<div class="simPie"><span class="simCont" id="simCont">0/0 montados</span>' +
+    '<span class="simAyu">arrastra = orbitar · rueda = zoom · doble clic = re-centrar</span></div>';
+  document.body.appendChild(simWin);
+  simVista = $('simVista'); simMundo = $('simMundo'); simCont = $('simCont');
+  const bar = $('simBar');
+  let arr = null;
+  bar.addEventListener('pointerdown', (ev) => {
+    if (ev.target.tagName === 'BUTTON' || window.matchMedia('(max-width: 640px)').matches) return;
+    arr = { x: ev.clientX - simWin.offsetLeft, y: ev.clientY - simWin.offsetTop };
+    bar.setPointerCapture(ev.pointerId);
+  });
+  bar.addEventListener('pointermove', (ev) => {
+    if (!arr) return;
+    simWin.style.left = Math.max(4, Math.min(window.innerWidth - 80, ev.clientX - arr.x)) + 'px';
+    simWin.style.top = Math.max(4, Math.min(window.innerHeight - 50, ev.clientY - arr.y)) + 'px';
+  });
+  bar.addEventListener('pointerup', () => { arr = null; simGuardaVista(); });
+  const rz = $('simResize');
+  let red = null;
+  rz.addEventListener('pointerdown', (ev) => {
+    red = { x: ev.clientX, y: ev.clientY, w: simWin.offsetWidth, h: simWin.offsetHeight };
+    rz.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  });
+  rz.addEventListener('pointermove', (ev) => {
+    if (!red) return;
+    simWin.style.width = Math.max(300, red.w + ev.clientX - red.x) + 'px';
+    simWin.style.height = Math.max(240, red.h + ev.clientY - red.y) + 'px';
+    simAplicaVista();
+  });
+  rz.addEventListener('pointerup', () => { red = null; simGuardaVista(); });
+  let orb = null;
+  simVista.addEventListener('pointerdown', (ev) => {
+    orb = { x: ev.clientX, y: ev.clientY };
+    simVista.classList.add('arrastre');
+    simVista.setPointerCapture(ev.pointerId);
+  });
+  simVista.addEventListener('pointermove', (ev) => {
+    if (!orb) return;
+    simYaw += (ev.clientX - orb.x) * 0.0056;
+    simPitch = Math.max(-0.35, Math.min(1.25, simPitch + (ev.clientY - orb.y) * 0.0042));
+    orb = { x: ev.clientX, y: ev.clientY };
+    simAplicaVista();
+  });
+  simVista.addEventListener('pointerup', () => { orb = null; simVista.classList.remove('arrastre'); simGuardaVista(); });
+  simVista.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    simZoom = Math.max(0.5, Math.min(2.4, simZoom * (ev.deltaY < 0 ? 1.08 : 0.93)));
+    simAplicaVista(); simGuardaVista();
+  }, { passive: false });
+  simVista.addEventListener('dblclick', () => {
+    simYaw = SIM_RESET.yaw; simPitch = SIM_RESET.pitch; simZoom = SIM_RESET.zoom;
+    simAplicaVista(); simGuardaVista();
+  });
+  $('simResetV').onclick = () => {
+    simYaw = SIM_RESET.yaw; simPitch = SIM_RESET.pitch; simZoom = SIM_RESET.zoom;
+    simAplicaVista(); simGuardaVista();
+  };
+  $('simCerrar').onclick = () => {
+    simWin.hidden = true;
+    const b = $('btnSim'); if (b) b.classList.remove('sel');
+    simGuardaVista();
+  };
+  window.addEventListener('resize', simAplicaVista);
+}
+(function simArranca() {
+  const b = $('btnSim');
+  if (!b) return;
+  b.onclick = () => {
+    simCrear();
+    if (simWin.hidden) {
+      const s = simStore();
+      if (s.w && s.x != null) {
+        simWin.style.left = s.x + 'px'; simWin.style.top = s.y + 'px';
+        simWin.style.width = s.w + 'px'; simWin.style.height = s.h + 'px';
+      } else {
+        simWin.style.left = Math.max(8, window.innerWidth - 520) + 'px';
+        simWin.style.top = '64px';
+        simWin.style.width = '500px'; simWin.style.height = '400px';
+      }
+      if (typeof s.yaw === 'number') { simYaw = s.yaw; simPitch = s.pitch; simZoom = s.zoom; }
+      simWin.hidden = false;
+      b.classList.add('sel');
+      simFirma = null;
+      simTick();
+    } else {
+      simWin.hidden = true;
+      b.classList.remove('sel');
+      simGuardaVista();
+    }
+  };
+})();

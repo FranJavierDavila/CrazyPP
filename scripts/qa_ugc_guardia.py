@@ -24,11 +24,12 @@ visible, así que la migración puede ser gradual sin romper nada.
 Salida estilo casa: '  ✓ …' / '  ✗ FALLO: …' + RESULTADO: N OK · M FALLOS.
 """
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
-RAIZ = Path('/home/z/my-project')
+RAIZ = Path(os.environ.get('CPP_RAIZ') or '/home/z/my-project')  # r109-b · convención CPP_RAIZ para clones (fase 316)
 CHAMPS = RAIZ / 'public/championships'
 
 REQ = ['id', 'version', 'contract', 'title', 'description', 'rival', 'storage', 'assets']

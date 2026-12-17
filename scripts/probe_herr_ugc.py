@@ -259,6 +259,62 @@ async def main():
                '☐ falta' in guia3 and 'assets/present.webp' in guia3
                and 'qa_plantilla.py' in guia3)
 
+        # N · SIMULADOR (fase 316): botón → ventana flotante → maqueta en vivo
+        await pg.click('#btnSim')
+        await pg.wait_for_timeout(250)
+        afirma('N · el botón 🧊 Simulador abre la ventana flotante',
+               await pg.is_visible('#simWin'))
+        piezas = await pg.evaluate(
+            "() => document.querySelectorAll('#simMundo > div').length")
+        afirma('N · la maqueta 3D renderiza la estancia (sala+mesa+props)',
+               piezas >= 18, f'{piezas} piezas')
+        afirma('N · la mesa ITTF está en la maqueta',
+               await pg.evaluate("() => !!document.querySelector('#simMundo .simMesaTop')"))
+        espera3 = await pg.evaluate("""() => {
+  const r = recursosDe(MAN);
+  return r.filter((x) => recMarcado(MAN.id, x.path)).length + '/' + r.length + ' montados';
+}""")
+        cont3 = await pg.inner_text('#simCont')
+        afirma('N · el contador refleja los recursos del manifest vivo',
+               cont3.startswith(espera3), f'{cont3} · esperaba {espera3}')
+        antes3 = await pg.evaluate(
+            "() => document.querySelectorAll('#simMundo .montado').length")
+        await pg.evaluate("""() => {
+  const row = document.querySelector('[data-lista="sala"] .recRow input[type=checkbox]');
+  if (row) row.click();
+}""")
+        await pg.wait_for_timeout(650)   # > sondeo de 400 ms del simulador
+        despues3 = await pg.evaluate(
+            "() => document.querySelectorAll('#simMundo .montado').length")
+        afirma('N · marcar «✓ lo tengo» decora la maqueta EN VIVO',
+               despues3 == antes3 + 1, f'{antes3} → {despues3}')
+        tr0 = await pg.evaluate(
+            "() => document.getElementById('simMundo').style.transform")
+        caja3 = await pg.query_selector('.simVista')
+        bb3 = await caja3.bounding_box()
+        await pg.mouse.move(bb3['x'] + bb3['width'] / 2, bb3['y'] + bb3['height'] / 2)
+        await pg.mouse.down()
+        await pg.mouse.move(bb3['x'] + bb3['width'] / 2 + 120,
+                            bb3['y'] + bb3['height'] / 2 - 40, steps=6)
+        await pg.mouse.up()
+        await pg.wait_for_timeout(150)
+        tr1 = await pg.evaluate(
+            "() => document.getElementById('simMundo').style.transform")
+        afirma('N · orbitar con drag cambia la cámara',
+               tr0 != tr1 and 'rotateY' in tr1, tr1[:56])
+        await pg.click('#simCerrar')
+        await pg.wait_for_timeout(180)
+        oculta3 = await pg.evaluate(
+            "() => document.getElementById('simWin').hidden")
+        ls3 = await pg.evaluate("() => localStorage.getItem('pp_ugc_sim3') || ''")
+        afirma('N · cerrar la ventana persiste la vista (pp_ugc_sim3)',
+               oculta3 and 'abierto' in ls3, ls3[:72])
+        await pg.click('#btnSim')
+        await pg.wait_for_timeout(220)
+        afirma('N · el botón Simulador reabre la ventana',
+               await pg.is_visible('#simWin'))
+        await pg.click('#simCerrar')
+
         await b.close()
 
     print('-' * 70)

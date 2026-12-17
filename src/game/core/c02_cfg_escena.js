@@ -379,6 +379,15 @@ export const SERVE_TUNE = {
   assistAngle: 0.30,      // margen angular a plena asistencia en MEDIUM (rad ≈ 17°) × tier.angleMul
   assistMax: 0.35,        // mezcla máxima hacia la referencia legal con error → 0 (medium) × tier.assistMul
   assistMinSpeed: 1.2,    // por debajo de esta salida (m/s) no hay asistencia: un roce es un roce
+  // --- SAQ1 · v3.14.2-SA1 · el spin del jugador es sagrado ---------------
+  // Umbral de CONSERVACIÓN del efecto intencionado en la asistencia del
+  // saque: con |spin| ≥ spinPreserveMin (rad/s) applyServeProgressiveAssist
+  // NO diluye el giro hacia el topspin enlatado de la referencia — la curva
+  // la hace el Magnus del brush real (la mezcla de VELOCIDAD conserva su
+  // papel de legalidad). Roces por debajo del umbral: auxilio histórico
+  // (spin × w·0,5) byte a byte. Espejo EXACTO del SERVE_TUNE del monolito
+  // (game.html) — los arneses Node y el juego comparten el mismo umbral.
+  spinPreserveMin: 12,    // rad/s (EFECTO_SPIN_MIN 25 · referencia enlatada 9,5)
   // --- A · filtrado de velocidad de la mano (updatePaddleSim) ---
   // r113 · FÍSICA DEL GOLPE FUERTE: ventana y lerp más rápidos — el pico
   // REAL del swing llega al contacto en lugar de promediarse (la ventana

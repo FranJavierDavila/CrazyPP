@@ -3302,7 +3302,23 @@ export function applyServeProgressiveAssist(ball, pad, tier) {
   const w = tune.assistMax * ((tier && tier.assistMul) || 1) * (1 - err / margin);
   out.w = w;
   ball.vel.lerp(ref.v, w);
-  ball.spin.lerp(ref.spin, w * 0.5);
+  // SAQ1 · v3.14.2-SA1 · EL SPIN DEL JUGADOR ES SAGRADO (spec del dueño,
+  // «game feel del saque»: el asistente NO anula el efecto intencionado).
+  // ref.spin es un topspin ENLATADO de findServeVelocity (−ownSign·9 ± 2
+  // rad/s): el lerp anterior diluía hasta w·0,5 (≤ 17,5 %) el brush REAL
+  // del jugador hacia ese enlatado — un backspin/sidespin intencionado
+  // salía «enderezado» y el Magnus del gesto se perdía. Si el giro impreso
+  // es significativo (|spin| ≥ SERVE_TUNE.spinPreserveMin, 12 rad/s: por
+  // debajo de EFECTO_SPIN_MIN 25 — el anillo de bote notorio — y muy por
+  // encima de la referencia enlatada 9,5) el giro queda 100 % del jugador
+  // y la curva la hace el Magnus del spin real sobre la velocidad mezclada;
+  // roces SIN intención de efecto (|spin| < umbral) conservan el auxilio de
+  // siempre (spin × w·0,5) — comportamiento histórico intacto. Determinista
+  // (misma ecuación compartida), sin asignaciones y con la palanca VIVA en
+  // SERVE_TUNE (window.__ppDebug.serveTune.spinPreserveMin en consola).
+  if (ball.spin.length() < (SERVE_TUNE.spinPreserveMin || 12)) {
+    ball.spin.lerp(ref.spin, w * 0.5);
+  }
   return out;
 }
 export function __ppServeTelemetry(res, extra) {

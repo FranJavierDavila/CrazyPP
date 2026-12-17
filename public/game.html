@@ -6710,6 +6710,16 @@ const SERVE_TUNE = {
   assistAngle: 0.30,      // margen angular a plena asistencia en MEDIUM (rad ≈ 17°) × tier.angleMul
   assistMax: 0.35,        // mezcla máxima hacia la referencia legal con error → 0 (medium) × tier.assistMul
   assistMinSpeed: 1.2,    // por debajo de esta salida (m/s) no hay asistencia: un roce es un roce
+  // --- SAQ1 · v3.14.2-SA1 · el spin del jugador es sagrado ---------------
+  // Umbral de CONSERVACIÓN del efecto intencionado en la asistencia del
+  // saque: con |spin| ≥ spinPreserveMin (rad/s) applyServeProgressiveAssist
+  // NO diluye el giro hacia el topspin enlatado de la referencia — la curva
+  // la hace el Magnus del brush real (la mezcla de VELOCIDAD conserva su
+  // papel de legalidad). Roces por debajo del umbral: auxilio histórico
+  // (spin × w·0,5) byte a byte. Espejo EXACTO de c02_cfg_escena (arneses
+  // Node) — el juego y la QA comparten el mismo umbral. Palanca VIVA:
+  // window.__ppDebug.serveTune.spinPreserveMin en consola.
+  spinPreserveMin: 12,    // rad/s (EFECTO_SPIN_MIN 25 · referencia enlatada 9,5)
   // --- A · filtrado de velocidad de la mano (updatePaddleSim) ---
   // r113 · FÍSICA DEL GOLPE FUERTE: ventana y lerp más rápidos — el pico
   // REAL del swing llega al contacto en lugar de promediarse (la ventana
@@ -6738,6 +6748,55 @@ const SERVE_TUNE = {
   restEventMin: 0.35,     // bajo este |vRelN| el contacto NO emite evento (ni audio ni árbitro)
   debug: 1,               // 1 = registra el último saque en window.__ppDebug.lastServe
 };
+
+/* =====================================================================
+ *  HAP1 · v3.14.2-SA1 · HÁPTICA MODULADA DEL GOLPEO (spec del dueño:
+ *  «sensación de saque, háptica y game feel en el golpeo») — TODO lo
+ *  palancable vive aquí y window.__ppDebug.hapticTune lo expone VIVO
+ *  (consola del casco, sin recargar). Filosofía:
+ *    · UN SOLO pulso por impacto: la háptica de mesa entra en el MISMO
+ *      cooldown de 15 ms que ya ordenaba el audio (doble disparo del mismo
+ *      frame de física — esquina+canto — nunca vibra dos veces); la de pala
+ *      sigue dentro del guard vivo de SON17 (35 ms) y los locks del motor
+ *      (physLockT/backFaceLockT/cooldown emiten UN evento por contacto).
+ *    · INTENSIDAD = pegada REAL: max(vRel, salida)/9 — la misma doctrina
+ *      del oído (SON18: «el volumen sigue al tiro real»); un golpe
+ *      acompañado (vRel ≈ 0) ya no vibra como un toque.
+ *    · PUNTO DULCE (offC de c05, 0=centro…1=canto, mango→0.8): centro
+ *      corto y seco (14 ms), medio (20 ms), canto/mango más largo y sordo
+ *      (28 ms) con la intensidad al 75 % — el canto avisa sin engañar.
+ *    · CARÁCTER: golpe con alto roce (|spin| de la bola ≥ brushSpinMin,
+ *      el umbral del anillo de bote notorio) añade unos ms de grano y
+ *      baja la amplitud (cepillado ≠ tock limpio); roces de red tangencial
+ *      duran algo más que el golpe seco de malla. SIEMPRE ≤ 40 ms, nunca
+ *      dobles pulsos, cero asignaciones (sólo números).
+ *    · KILL-SWITCH: on: 0 devuelve CADA bloque a su fórmula de siempre
+ *      (M1 r106 / FIS2 / r62) sin tocar el resto del juego.
+ * ===================================================================== */
+const HAPTIC_TUNE = {
+  on: 1,                  // maestro: 0 = háptica de golpeo legada (M1/FIS2/r62)
+  paddleScale: 12,        // divisor de pegada real → intensidad (salida 12 m/s = pleno)
+  paddleMin: 0.05,        // piso del pulso de pala (haptic() ya clava a 0.2)
+  edgeOffC: 0.65,         // umbral de canto (offC de c05; mango llega a 0.8)
+  edgeIntMul: 0.75,       // el canto vibra más SORDO (intensidad ×0.75)
+  edgeDurMs: 28,          // duración canto/mango (ms)
+  midDurMs: 20,           // duración zona intermedia (ms)
+  faceDurMs: 14,          // duración centro — punto dulce seco (ms)
+  brushSpinMin: 25,       // |spin| bola (rad/s) ≥ → carácter cepillado (= EFECTO_SPIN_MIN)
+  brushAddMs: 8,          // grano del cepillado: +8 ms (tope resultante ≤ 36 ms)
+  brushIntMul: 0.85,      // …y amplitud ×0.85 (roce, no martillazo)
+  tableCoolMs: 15,        // UN pulso por bote: mismo guard 15 ms del audio (SON7)
+  netBase: 0.10,          // roce de red: intensidad base
+  netScale: 0.12,         // + por velocidad (tope 0.22 — sutil, eventos raros)
+  netDurMin: 24,          // golpe seco de malla: tick corto
+  netDurAdd: 16,          // roce tangencial: hasta +16 ms (grano, no zumbido)
+  serveMin: 0.45,         // háptica del saque (r62): piso
+  serveScale: 0.5,        // + por pegada real (max vRel, salida)/9
+  serveDurMin: 55,        // duración base del saque (ms)
+  serveDurAdd: 45,        // …hasta 100 ms en saque seco
+  visualFlash: 1,         // chispas de impacto (golpe fuerte/canto) — pool chispas,
+  flashSalida: 6.0,       // umbral de pegada real (m/s) para las chispas; FUERA en
+};                        // máxima fluidez (perf.maxFluidez) y con visualFlash: 0
 
 /** Escala un preset de IA por un factor de habilidad k (0,7…2,2):
  *  k > 1 → más rápida, precisa y agresiva; k < 1 → más lenta y falona.
@@ -49398,12 +49457,24 @@ class PingPongGame {
           e.consumed = true;
           this.resetToss();
           this.rules.message = T('hint_toss_high');
+          // SAQ1 · v3.14.2-SA1 · el fallo de saque SE SIENTE en la mano de
+          // la bola: tick corto y sordo (0.2/30 ms) — «ese lanzamiento no
+          // vale», sin esperar a leer el mensaje del árbitro.
+          if (this.renderer.xr.isPresenting) {
+            try { this.haptic(this.ballHand, 0.2, 30); } catch (eHFT) { /* */ }
+          }
           break;
         }
         if (this.ball.pos.z < DIMS.tableCenterZ + DIMS.tableHalfLength - DIMS.serveEndLineTol) {
           e.consumed = true;
           this.resetToss();
           this.rules.message = T('hint_behind');
+          // SAQ1 · v3.14.2-SA1 · mismo feedback háptico del fallo (mano de
+          // la bola): lanzar por detrás de la línea también se siente al
+          // instante — control real del ritual del saque.
+          if (this.renderer.xr.isPresenting) {
+            try { this.haptic(this.ballHand, 0.2, 30); } catch (eHFB) { /* */ }
+          }
           break;
         }
         // golpe de saque válido
@@ -49446,9 +49517,17 @@ class PingPongGame {
         // r62 · háptica del SAQUE escalada por la velocidad del golpe
         // (antes fija 0,8/90: una dejada y un saque seco vibraban igual)
         {
-          const sS = Math.min(1, (e.speed || 4) / 9);
+          // HAP1 · v3.14.2-SA1 · la pegada del saque es la REAL (max vRel del
+          // contacto, salida tras la asistencia — la misma doctrina del oído
+          // SON18 que suena en el bloque de arriba): un saque ACOMPAÑADO ya
+          // no vibra como una dejada — la mano siente el tiro que salió.
+          // r62 legada byte a byte con HAPTIC_TUNE.on: 0.
+          const sS = Math.min(1, (HAPTIC_TUNE.on
+            ? Math.max(e.speed || 0, this.ball.vel.length())
+            : (e.speed || 4)) / 9);
           this.haptic(e.paddleIndex ?? this.paddleHand,
-            Math.min(1, 0.45 + sS * 0.5), Math.round(55 + 45 * sS));
+            Math.min(1, HAPTIC_TUNE.serveMin + sS * HAPTIC_TUNE.serveScale),
+            Math.round(HAPTIC_TUNE.serveDurMin + HAPTIC_TUNE.serveDurAdd * sS));
         }
         break;
       }
@@ -54084,7 +54163,16 @@ class PingPongGame {
               nxM, nzM, rateMul);
           }
           const s6 = Math.min(1, e.speed / 6);
-          if (this.renderer.xr.isPresenting) {
+          // HAP1 · v3.14.2-SA1 · la háptica del bote entra en el MISMO
+          // cooldown de 15 ms del audio (SON7): un mismo instante de física
+          // que dispara esquina+canto (o ráfaga del mismo subpaso) ahora es
+          // UN pulso — antes la ráfaga vibraba dos veces seguidas y el casco
+          // lo sentía como zumbido largo. Todos los botes REALES siguen
+          // vibrando (SON5: nada mudo). Intensidades M1 r106 intactas. Con
+          // HAPTIC_TUNE.on: 0 el gate muere y queda el comportamiento de
+          // siempre (pulso en TODOS los eventos de mesa).
+          if (this.renderer.xr.isPresenting &&
+              (!HAPTIC_TUNE.on || dtMesa >= HAPTIC_TUNE.tableCoolMs)) {
             if (e.edge) {
               this.haptic(this.paddleHand, 0.14 + 0.16 * s6, 28);
             } else {
@@ -54155,7 +54243,20 @@ class PingPongGame {
           if (e.flexImpulse) this._redSoftPulse(e);
           // M1 · r106: el roce de la malla SE SIENTE — vibración breve y
           // sutil (los eventos de red son raros: sin riesgo de ametralladora).
-          if (this.renderer.xr.isPresenting) this.haptic(this.paddleHand, 0.15, 45);
+          // HAP1 · v3.14.2-SA1 · la red SE SIENTE según su carácter (M1 r106
+          // la sentía igual a 0.15/45 siempre): golpe seco de malla = tick
+          // corto y vivo (24 ms); roce tangencial = grano más largo y sordo
+          // (hasta 40 ms) — el deslizamiento se distingue del mazazo sin
+          // zumbidos (los eventos de red son raros: sin ametralladora).
+          // Kill-switch (HAPTIC_TUNE.on: 0) → fórmula M1 byte a byte.
+          if (this.renderer.xr.isPresenting) {
+            const sNk = Math.min(1, spN / 5);
+            this.haptic(this.paddleHand,
+              HAPTIC_TUNE.on
+                ? HAPTIC_TUNE.netBase + HAPTIC_TUNE.netScale * sNk : 0.15,
+              HAPTIC_TUNE.on
+                ? Math.round(HAPTIC_TUNE.netDurMin + HAPTIC_TUNE.netDurAdd * tangR) : 45);
+          }
           this.audio.ohh();   // el público reacciona a la red
           break;
         }
@@ -54275,12 +54376,50 @@ class PingPongGame {
               // (petición expresa del dueño) sobre esta base.
               const arkOn = this.rules.state === 'arkanoid';
               const offH = THREE.MathUtils.clamp(e.offC || 0, 0, 1);
-              const hDur = offH > 0.65 ? 28 : (offH <= 0.35 ? 14 : 20);
-              const hInt = THREE.MathUtils.clamp(
-                (e.speed / 12) * (offH > 0.65 ? 0.75 : 1.0), 0.05, 1.0);
+              // HAP1 · v3.14.2-SA1 · pegada REAL (max vRel, salida — la misma
+              // doctrina SON18 que ya seguía el oído: un golpe acompañado con
+              // vRel ≈ 0 ya no vibra como un toque) + CARÁCTER de cepillado:
+              // si la bola sale girando fuerte (|spin| ≥ brushSpinMin, el
+              // umbral del anillo de bote notorio) el pulso gana +8 ms de
+              // grano y pierde ×0.85 de amplitud — cepillar SE DISTINGUE del
+              // tock limpio. Zonas de punto dulce intactas (centro 14 ms
+              // seco · medio 20 · canto/mango 28 y sordo ×0.75 — el canto
+              // avisa sin engañar). UN SOLO pulso: este bloque ya vive
+              // DENTRO del guard vivo de SON17 (sello sfx + antirrebote 35
+              // ms) y los locks del motor (physLockT/backFaceLockT/cooldown)
+              // emiten UN evento por contacto — sin re-disparos. ARKANOID
+              // conserva su refuerzo v2.44. Kill-switch (on: 0) → fórmula
+              // FIS2 byte a byte (vRel puro, sin grano).
+              const vHap = HAPTIC_TUNE.on
+                ? Math.max(e.speed || 0, e.salida || 0) : (e.speed || 0);
+              let hDur = offH > HAPTIC_TUNE.edgeOffC ? HAPTIC_TUNE.edgeDurMs
+                : (offH <= 0.35 ? HAPTIC_TUNE.faceDurMs : HAPTIC_TUNE.midDurMs);
+              let hInt = THREE.MathUtils.clamp(
+                (vHap / HAPTIC_TUNE.paddleScale) *
+                (offH > HAPTIC_TUNE.edgeOffC ? HAPTIC_TUNE.edgeIntMul : 1.0),
+                HAPTIC_TUNE.paddleMin, 1.0);
+              if (HAPTIC_TUNE.on && !e.soft && this.ball && this.ball.spin &&
+                  this.ball.spin.length() >= HAPTIC_TUNE.brushSpinMin) {
+                hDur += HAPTIC_TUNE.brushAddMs;
+                hInt *= HAPTIC_TUNE.brushIntMul;
+              }
               this.haptic(e.paddleIndex,
                 arkOn ? Math.min(1, 0.68 + hInt * 0.5) : hInt,
                 arkOn ? 85 : hDur);
+              // HAP1 · game feel CONTENIDO y reversible: chispas de la skin
+              // en el punto de contacto cuando el golpe es FUERTE (pegada
+              // real ≥ flashSalida) o va al CANTO (offH > edgeOffC) — pool
+              // FIJO de chispas (5×8 puntos pre-alocados, cero asignaciones,
+              // «puntos básicos que el Quest 3 no nota») y se APAGA en
+              // máxima fluidez (perf.maxFluidez) y con visualFlash: 0.
+              if (HAPTIC_TUNE.on && HAPTIC_TUNE.visualFlash &&
+                  this.chispas && this.showTrail !== false &&
+                  !(this.perf && this.perf.maxFluidez) &&
+                  (vHap >= HAPTIC_TUNE.flashSalida ||
+                   offH > HAPTIC_TUNE.edgeOffC)) {
+                try { this.chispas.burst(e.pos, this._chispaRGB());
+                } catch (eHFC) { /* cosmético, jamás rompe */ }
+              }
             }
           }
           // v3.6.49 (r57) · SÚPER IMÁN — el golpe fue GUIADO (c05 marca el
@@ -56068,6 +56207,9 @@ loadPaddleModel().then((paddleModel) => {
   window.__ppDebug = { findServeVelocity, simulateServePath, DIMS,
   serveTiers: SERVE_ASSIST_TIERS, serveTune: SERVE_TUNE, lastServe: null,
   applyServeProgressiveAssist,
+  // HAP1 · v3.14.2-SA1 · háptica modulada del golpeo, VIVA en consola
+  // (window.__ppDebug.hapticTune.on = 0 → legado M1/FIS2/r62 al instante)
+  hapticTune: HAPTIC_TUNE,
   // v3.1.2-CCD1 · tune VIVO de la CCD + piezas para QA en casco/consola
   // r228 · respTune: la respuesta de contacto (red/suelo/sala/goma/relojes)
   ccdTune: CCD_TUNE, respTune: RESP_TUNE, sweepBallVsBlade, sdfBlade, bladeNormalLocal };

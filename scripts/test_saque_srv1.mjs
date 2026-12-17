@@ -134,10 +134,15 @@ function buildModel(g, nodeIdx, parent) {
 }
 
 /* =====================================================================
- * A · CALIBRACIÓN DESDE EL GLB REAL (assets/pala/pala.glb)
+ * A · CALIBRACIÓN DESDE EL GLB REAL
+ * SA1 · v3.14.2-SA1 · re-anclado al GEMELO FLOAT scripts/_glb_float/pala.glb
+ * (misma malla, mismo patrón que test_rest_fisica §174): el pala.glb
+ * CUANTIZADO de la CDN (OPT3) no lo parsea el arnés Node (readAccessor sin
+ * accessor en mallas cuantizadas) — el gemelo FLOAT calibra IDÉNTICO y la
+ * CDN sigue sirviendo el cuantizado byte a byte.
  * ===================================================================== */
-console.log('A · PADDLE_GEOM calibrado desde assets/pala/pala.glb');
-const glb = parseGLB(new URL('../public/assets/pala/pala.glb', import.meta.url).pathname);
+console.log('A · PADDLE_GEOM calibrado desde el gemelo FLOAT _glb_float/pala.glb');
+const glb = parseGLB(fileURLToPath(new URL('./_glb_float/pala.glb', import.meta.url)));
 const raiz = new THREE.Object3D();
 const escenaIdx = glb.json.scenes[glb.json.scene || 0].nodes;
 for (const ni of escenaIdx) buildModel(glb, ni, raiz);

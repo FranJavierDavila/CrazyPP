@@ -1,3 +1,5 @@
-# SHA256 del game.html que produjo esta división (3.14.1-FLU1, fase 309-b · FLU1-b · verificación
-# integral render+palas: dict principal pala_aviso_fic ES/EN + aviso tras onMatchStart)
-b7e7431defd3d2106481f4571ca017158806608a96f0498c2821b8926fe6eecd
+# SHA256 del game.html que produjo esta división (sello 3.14.1-FLU1 · paquete SA1,
+# fase 311 · háptica modulada del golpeo + spin del jugador sagrado en el saque +
+# chispas de impacto; golden re-estampado a mano — bump_version.py destructivo en
+# este linaje, desviación declarada §174)
+b5dc2c367cc91522d9750e7fcd36de6b70ddb62dedc481548a6ba997f165d096

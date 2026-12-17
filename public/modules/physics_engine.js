@@ -274,6 +274,13 @@ export const RESP_TUNE = {
   lockCaraViva: 0.22,      // cara viva ≥ lockCaraVel (220 ms)
   lockCaraRapida: 0.05,    // cara con impacto flojo (50 ms)
   lockCaraVel: 1.5,        // impacto (m/s) que activa el lock largo
+  // --- FIS3 · red: anti doble-evento + RED BLANDA (sólo se activa con
+  // DIMS.softNet ≥ 0.5; los multiplicadores soft con soft = 0 son 1).
+  netLockT: 0.02,          // enfriamiento de la red (s): dos cruces en 20 ms
+                           //   son el MISMO roce de cinta, no dos toques
+  netSoftDip: 0.010,       // cesión de la cinta que cede (m): la bola se hunde
+                           //   ≤10 mm en el plano — el centro JAMÁS lo cruza
+  netSoftFlexK: 0.5,       // peso del meneo visual del CUERPO frente a la cinta
 };
 
 /* SDF del disco con grosor (pala), en espacio LOCAL (origen = centro de la
@@ -616,6 +623,13 @@ export function setPaddleBasis(p, q) {
 
 /** Aerodinámica (arrastre + Magnus + decaimiento del giro) compartida
  *  por la física real y TODOS los simuladores: una sola ecuación. */
+/* FIS2 · Magnus EFECTIVO: DIMS.magnus (0.0052) es el coeficiente FIS —
+ * sólo vuela con física viva (physicsRealism ≥ 0.5); en el rollback
+ * legacy v2.x (physicsRealism < 0.5) se conserva el 0.0035 histórico
+ * para que el interruptor de rollback siga siendo EXACTO. */
+function _magnusEff() {
+  return (DIMS.physicsRealism >= 0.5) ? DIMS.magnus : 0.0035;
+}
 export function applyAerodynamics(vel, spin, h, dragMul, magnusMul) {
   // v2.102: dragMul — la bola-bomba PESA (0.30 en el asedio): corta el aire
   // y los tiros altos llegan a la diana (el drag 0.142 del ping-pong se
@@ -629,7 +643,7 @@ export function applyAerodynamics(vel, spin, h, dragMul, magnusMul) {
     vel.multiplyScalar(Math.max(0, 1 - DIMS.airDragK * dm * sp * h));
   }
   if (spin.lengthSq() > 1e-4) {
-    tmpM.crossVectors(spin, vel).multiplyScalar(DIMS.magnus * mm * h);
+    tmpM.crossVectors(spin, vel).multiplyScalar(_magnusEff() * mm * h);
     vel.add(tmpM);
     spin.multiplyScalar(Math.max(0, 1 - DIMS.spinDecayAir * h));
   }
@@ -654,15 +668,18 @@ function _aeroAccel(v, spin, dm, mm, out) {
     ? (DIMS.ballRadius * wLen) / sp : 0;
   if (sp > 1e-6) {
     // Arrastre inducido por rotación: el topspin intenso cae al final de
-    // la mesa (la gota característica del looper)
-    const dragSpinMul = 1 + Math.min(0.45, 0.38 * S);
+    // la mesa (la gota característica del looper). FIS2: la curva sube de
+    // min(0.45, 0.38·S) a min(0.55, 0.46·S) — un topspin alto aumenta
+    // LIGERAMENTE la caída hacia el final de la mesa. Con spin = 0
+    // (tests ITTF) S = 0 → dragSpinMul = 1 (invariante byte a byte).
+    const dragSpinMul = 1 + Math.min(0.55, 0.46 * S);
     out.addScaledVector(v, -DIMS.airDragK * dm * dragSpinMul * sp);
   }
   if (wLen > 1e-2 && sp > 1e-6) {
     // Saturación natural del coeficiente Magnus en giros altos (evita la
     // flotación irreal de ω gigantes)
     const magSat = 1 / (1 + 0.42 * S);
-    _rkMag.crossVectors(spin, v).multiplyScalar(DIMS.magnus * mm * magSat);
+    _rkMag.crossVectors(spin, v).multiplyScalar(_magnusEff() * mm * magSat);
     out.add(_rkMag);
   }
 }
@@ -884,8 +901,21 @@ export function bounceOnTable(vel, spin, impact, coupleMul) {
   vel.y = impact * DIMS.tableRestitution;
   const ux = vel.x + r * spin.z * cm;
   const uz = vel.z - r * spin.x * cm;
-  const g = DIMS.bounceGripMin + (DIMS.bounceGripMax - DIMS.bounceGripMin) *
-            Math.min(1, impact / BOTE_TUNE.gripImpactRef);
+  let g = DIMS.bounceGripMin + (DIMS.bounceGripMax - DIMS.bounceGripMin) *
+          Math.min(1, impact / BOTE_TUNE.gripImpactRef);
+  // FIS3 · RESBALÓN DE LA MESA (skid) según el deslizamiento REAL del
+  // cascarón: una bola cargada que llega rodando (slip ≈ 0) MORDIJA la
+  // mesa con el grip pleno (la patada del topspin de FIS2 queda intacta);
+  // un tiro RÁPIDO con gran desajuste giro/avance micro-desliza antes de
+  // agarrar y sale BAJO y esquivo (el «skid» real de la mesa). Auto-
+  // limitado (×0.31 mínimo en slip extremo) y el tope de Coulomb manda.
+  // Gate: sólo con giro entrañado (spin ≠ 0) — con spin = 0 el
+  // multiplicador NO se aplica y el bote queda BYTE A BYTE (invariante
+  // ITTF §12.1). ux/uz ya llevan el acople cm: el perfil arcade resbala más.
+  if (spin.lengthSq() > 1e-6) {
+    const slipU = Math.hypot(ux, uz);
+    g /= 1 + 0.18 * Math.max(0, slipU - 2.5);
+  }
   // Δv (por unidad de masa) que anularía el deslizamiento: −u·m_eff/m = −u·cascaronInercia
   // con tope de Coulomb: |Δv| ≤ grip·(1+e)·impacto
   let dvx = -ux * BOTE_TUNE.cascaronInercia * g;
@@ -895,6 +925,36 @@ export function bounceOnTable(vel, spin, impact, coupleMul) {
   if (dvm > cap) { const s = cap / dvm; dvx *= s; dvz *= s; }
   vel.x += dvx;
   vel.z += dvz;
+  // FIS2 · ACOPLAMIENTO VERTICAL del bote con el giro entrañado (spin.x):
+  // la mesa REDIRIGE el bote como la real. Apagado con FIS off (rollback
+  // byte a byte) y con |ωx| ≤ 15 rad/s (giros de cortesía no alteran el
+  // bote). Convenio del motor: spin.x < 0 = TOPSPIN (la parte superior
+  // gira hacia delante — la caída del vuelo hacia −z), spin.x > 0 =
+  // BACKSPIN. Intensidad rampa 15→140 rad/s (w ∈ [0,1]).
+  //   · TOPSPIN: aplana el ángulo de salida (vel.y ×0.93 en giros muy
+  //     altos) y la energía vertical retirada empuja el avance (vel.z
+  //     acelera en su propio sentido — el bote «patea» hacia delante).
+  //   · BACKSPIN: frena el avance horizontal y redondea el bote
+  //     (vel.y ×1.05 capado) — la bola se queda «corta» con mucho corte.
+  // Con spin = 0 (invariante ITTF) el bloque NO se ejecuta.
+  if (DIMS.physicsRealism >= 0.5 && Math.abs(spin.x) > 15) {
+    const w = Math.min(1, (Math.abs(spin.x) - 15) / 125);
+    if (spin.x < 0) {
+      const dy = vel.y * 0.07 * w;              // hasta ×0.93 en ωx ≈ −140
+      vel.y -= dy;
+      // FIS3 · la patada del topspin sólo empuja el avance que YA existe
+      // (la fricción de la mesa no inventa velocidad horizontal en una
+      // bola casi muerta al entrar en apoyo): escala con |vel.z| hasta
+      // 0,8 m/s — por encima, patada plena (idéntico a FIS2).
+      vel.z += (vel.z >= 0 ? dy : -dy) *
+               Math.min(1, Math.abs(vel.z) / 0.8);
+    } else {
+      vel.y += vel.y * 0.05 * w;                // hasta ×1.05 (capado)
+      const f = 1 - 0.12 * w;                   // el corte frena el avance
+      vel.x *= f;
+      vel.z *= f;
+    }
+  }
   // acoplo giro-velocidad del cascarón: Δωx = −(cascaronAcoplo/r)·Δvz · Δωz = +(cascaronAcoplo/r)·Δvx
   const kf = BOTE_TUNE.cascaronAcoplo / r;
   spin.x += -kf * dvz;
@@ -902,54 +962,222 @@ export function bounceOnTable(vel, spin, impact, coupleMul) {
 }
 
 /* =====================================================================
- *  v3.0.5-FIS1 · PALAS CON CARÁCTER
- *  Las skins del PRO TRAINING (conseguidas con puntos) ya son JUEGO:
- *  cada goma modula el golpe del JUGADOR (la IA siempre juega neutra).
- *    spin    → multiplicador de efecto (brush + agarre tangencial de la goma)
- *    power   → multiplicador de potencia (restitución + empuje del cuerpo)
- *    control → >1 el canto PERDONA (menos penalización de punto dulce),
- *              <1 el canto castiga más
- *    dual    → DOBLE GOMA: cada CARA de la hoja tiene su propia goma
- *              (cara de la normal = «A», cara trasera = «B»), como las
- *              palas reales de goma roja/negra
- *  Interruptor DIMS.paddlePerks (0 = todas las palas neutras, como siempre).
+ *  v3.13.0-PAL1 · SISTEMA DATA-DRIVEN DE PALAS (materiales · tier · modo)
+ *  =====================================================================
+ *  Evolución de «PALAS CON CARÁCTER» (v3.0.5-FIS1): la tabla deja de ser
+ *  una lista de multiplicadores sueltos y pasa a ser un CATÁLOGO
+ *  declarativo donde cada modelo define su MATERIAL y su TIER.
+ *
+ *  Campos de cada fila del PADDLE_CATALOG:
+ *  ────────────────────────────────────────────────────────────────────
+ *  · id (clave) · tag/col   etiqueta i18n y color de la tarjeta/tienda.
+ *  · tier       'realistic' (permitida en TODOS los modos) |
+ *               'fictional' (sólo arcade: DUELOS LOCOS y campeonatos con
+ *               arcadeRules). En modo normal una fictional NO rompe la
+ *               partida: se resuelve por FALLBACK a su equivalente
+ *               realista (`fallback`) y la UI avisa.
+ *  · MATERIAL (parámetros de goma/esponja/hoja):
+ *    · grip        agarre tangencial de la goma — multiplica DIMS.rubberGrip
+ *                  (transferencia de spin al «cepillar» la bola).
+ *    · mu          coeficiente de fricción tangencial efectivo — multiplica
+ *                  DIMS.rubberMu (tope de Coulomb del contacto de goma).
+ *    · spin        multiplicador de efecto (brush + agarre, como FIS1).
+ *    · power       multiplicador de potencia (restitución de esponja).
+ *    · control     >1 el canto PERDONA (menos penalización de punto dulce),
+ *                  <1 el canto castiga más (como FIS1).
+ *    · spinRead    sensibilidad al giro ENTRANTE: multiplica la retención
+ *                  del giro que ya trae la bola (0.35 base FIS2) — leer el
+ *                  efecto obliga a cerrar/abrir el ángulo de la pala.
+ *    · edgeLossMul modificador opcional de pérdida en canto/borde: escala
+ *                  edgeRestLoss/edgeSpinLoss/edgeJitter.
+ *  · dual        DOBLE GOMA { '1': {...}, '-1': {...} } — cada CARA de la
+ *                hoja puede sobreescribir cualquier material (carbon).
+ *  · fallback    (fictional) skin realistic equivalente para modos normales.
+ *  · arcade      PERFIL DE EXAGERACIÓN (sólo fictional en modo arcade con
+ *                arcadeRules): spinMul × brush, powerMul × restitución,
+ *                magnusBoost × Magnus del vuelo de SU bola (ball.ppMagnusBoost)
+ *                y bounceKick × acople del BOTE slip-coupled (ball.ppArcadeKick,
+ *                consumido por bounceOnTable con el tope de Coulomb intacto).
+ *
+ *  Política por MODO (resolvePaddleForMode · PADDLE_MODES es DATO):
+ *    match / survival / training / online / dobles → realistic only.
+ *    arcade (DUELOS LOCOS, campeonatos) → fictional activa; sus valores
+ *    ampliados SIEMPRE, y el perfil arcade (multipliers) sólo cuando el
+ *    campeonato se configura con arcadeRules: true (los DUELOS LOCOS lo
+ *    traen de serie: son los poderes locos de siempre).
+ *  Interruptores intactos (no romper modos ni tests):
+ *    DIMS.paddlePerks < 0.5 → todas las palas neutras (FIS1).
+ *    DIMS.physicsRealism < 0.5 → sin perks en el golpe (rollback legacy).
  *  La skin equipada vive en el perfil del entrenamiento (ppxr_train_v1) y
  *  el módulo la sincroniza con __PP_SET_PADDLE_SKIN; aquí además se lee al
- *  arrancar por si el módulo aún no ha despertado.
+ *  arrancar por si el módulo aún no ha despertado. El MODO lo empuja el
+ *  núcleo con __PP_SET_PADDLE_MODE(modoId, { arcadeRules }) — por defecto
+ *  'match' (arneses Node deterministas: nunca dependen del DOM).
  * ===================================================================== */
-const PADDLE_PERKS = {
-  clasica:  { tag: 'perk_eq', col: '#8fa0b8', spin: 1.00, power: 1.00, control: 1.00 },
-  fuego:    { tag: 'perk_of', col: '#ff7a4a', spin: 1.08, power: 1.12, control: 0.85 },
-  hielo:    { tag: 'perk_de', col: '#63c8f0', spin: 1.00, power: 0.90, control: 1.30 },
-  oro:      { tag: 'perk_po', col: '#f2c14e', spin: 0.94, power: 1.16, control: 1.00 },
-  arcoiris: { tag: 'perk_ef', col: '#c07aff', spin: 1.22, power: 0.96, control: 1.00 },
-  carbon:   { tag: 'perk_dg', col: '#ff2d2d', spin: 1.06, power: 1.06, control: 1.06,
-              dual: { '1': { spin: 1.20, power: 1.00 },     // cara A: goma de GIRO
-                     '-1': { spin: 0.92, power: 1.18 } } }, // cara B: goma DURA
+const PADDLE_CATALOG = {
+  /* ─────── TIER realistic — permitidas en TODOS los modos ─────── */
+  clasica:  { tier: 'realistic', tag: 'perk_eq', col: '#8fa0b8',
+              grip: 1.00, mu: 1.00, spin: 1.00, power: 1.00, control: 1.00,
+              spinRead: 1.00, edgeLossMul: 1.00 },
+  fuego:    { tier: 'realistic', tag: 'perk_of', col: '#ff7a4a',
+              grip: 1.06, mu: 1.08, spin: 1.08, power: 1.12, control: 0.85,
+              spinRead: 0.94, edgeLossMul: 1.12 },
+  hielo:    { tier: 'realistic', tag: 'perk_de', col: '#63c8f0',
+              grip: 0.94, mu: 0.92, spin: 1.00, power: 0.90, control: 1.30,
+              spinRead: 1.15, edgeLossMul: 0.80 },
+  oro:      { tier: 'realistic', tag: 'perk_po', col: '#f2c14e',
+              grip: 0.96, mu: 0.98, spin: 0.94, power: 1.16, control: 1.00,
+              spinRead: 1.00, edgeLossMul: 1.00 },
+  arcoiris: { tier: 'realistic', tag: 'perk_ef', col: '#c07aff',
+              grip: 1.12, mu: 1.15, spin: 1.22, power: 0.96, control: 1.00,
+              spinRead: 1.08, edgeLossMul: 1.05 },
+  carbon:   { tier: 'realistic', tag: 'perk_dg', col: '#ff2d2d',
+              grip: 1.00, mu: 1.00, spin: 1.06, power: 1.06, control: 1.06,
+              spinRead: 1.00, edgeLossMul: 1.00,
+              dual: {                      // DOBLE GOMA real: cada cara, su material
+                '1':  { grip: 1.10, mu: 1.08, spin: 1.20, power: 1.00,   // cara A: goma de GIRO
+                        spinRead: 1.10, edgeLossMul: 1.05 },
+                '-1': { grip: 0.92, mu: 0.95, spin: 0.92, power: 1.18,   // cara B: goma DURA
+                        spinRead: 0.88, edgeLossMul: 0.94 } } },
+  neon:     { tier: 'realistic', tag: 'perk_ne', col: '#39ff88',
+              grip: 1.04, mu: 1.06, spin: 1.10, power: 0.98, control: 0.95,
+              spinRead: 1.05, edgeLossMul: 1.08 },
+  fantasma: { tier: 'realistic', tag: 'perk_fa', col: '#bfe9ff',
+              grip: 0.92, mu: 0.90, spin: 0.96, power: 0.92, control: 1.20,
+              spinRead: 1.18, edgeLossMul: 0.85 },
+  campeon:  { tier: 'realistic', tag: 'perk_ch', col: '#ffd700',
+              grip: 1.02, mu: 1.02, spin: 1.04, power: 1.04, control: 1.08,
+              spinRead: 1.04, edgeLossMul: 0.95 },
+  /* ─────── TIER fictional — SOLO arcade (duelos locos · arcadeRules) ── */
+  plasma:   { tier: 'fictional', tag: 'perk_px', col: '#00d4ff',
+              fallback: 'fuego',
+              grip: 1.30, mu: 1.25, spin: 1.45, power: 1.30, control: 0.78,
+              spinRead: 1.35, edgeLossMul: 1.35,
+              arcade: { spinMul: 1.55, powerMul: 1.25, magnusBoost: 1.40,
+                        bounceKick: 1.35 } },
+  caos:     { tier: 'fictional', tag: 'perk_ca', col: '#ff2dd0',
+              fallback: 'arcoiris',
+              grip: 1.20, mu: 1.30, spin: 1.30, power: 1.25, control: 0.90,
+              spinRead: 1.20, edgeLossMul: 0.60,   // el caos PERDONA el canto (ficción)
+              arcade: { spinMul: 1.45, powerMul: 1.30, magnusBoost: 1.55,
+                        bounceKick: 1.60 } },
 };
+/* PAL1 · Política por modo (DATO): true = el modo ADMITE palas fictional.
+ * Modo desconocido → NO arcade (fallback seguro, jamás rompe la partida). */
+const PADDLE_MODES = {
+  match: false, survival: false, training: false,
+  online: false, dobles: false,
+  arcade: true,                    // campeonatos (arcadeRules del manifest)
+  duelos: true,                    // DUELOS LOCOS: arcade con perfil de serie
+};
+/* Claves de material que la cara (dual) puede sobreescribir. */
+const PADDLE_MAT_KEYS = ['grip', 'mu', 'spin', 'power', 'control',
+  'spinRead', 'edgeLossMul'];
+
 let __ppEquippedSkin = 'clasica';
+let __ppGameMode = 'match';        // modo vivo del juego (push del núcleo)
+let __ppArcadeRules = false;       // perfil arcade del modo vivo (duelos/campeonato)
 try {
-  window.__PP_PADDLE_PERKS = PADDLE_PERKS;
+  window.__PP_PADDLE_PERKS = PADDLE_CATALOG;   // compat r83 (tag/col/dual intactos)
   window.__PP_SET_PADDLE_SKIN = __ppSetPaddleSkin;
+  window.__PP_SET_PADDLE_MODE = __ppSetPaddleMode;
+  window.__PP_RESOLVE_PADDLE = resolvePaddleForMode;
 } catch (e) { /* */ }
 function __ppSetPaddleSkin(id) {
-  __ppEquippedSkin = (PADDLE_PERKS[id] ? id : 'clasica');
+  __ppEquippedSkin = (PADDLE_CATALOG[id] ? id : 'clasica');
   try { window.__PP_PADDLE_SKIN = __ppEquippedSkin; } catch (e) { /* */ }
+  __ppPublicaEstado();
+}
+/** PAL1 · el núcleo empuja el modo (Rules.startMatch, entrenamiento,
+ *  campeonatos). Modo desconocido → 'match' (seguro). Idempotente. */
+function __ppSetPaddleMode(modoId, opts) {
+  const arcade = PADDLE_MODES[modoId] === true;
+  __ppGameMode = arcade || PADDLE_MODES[modoId] !== undefined
+    ? modoId : 'match';
+  __ppArcadeRules = arcade &&
+    !!((opts && opts.arcadeRules) || modoId === 'duelos');
+  __ppPublicaEstado();
+}
+/** Estado EFECTIVO para la UI (tienda, avisos): qué pala rige y por qué. */
+function __ppPublicaEstado() {
+  try {
+    const r = resolvePaddleForMode(__ppEquippedSkin, __ppGameMode, __ppArcadeRules);
+    window.__PP_PADDLE_MODE_STATE = {
+      skin: __ppEquippedSkin, mode: __ppGameMode,
+      arcadeRules: __ppArcadeRules,
+      efectiva: r.skin, tier: r.tier,
+      restringida: r.restricted, fallbackDe: r.fallbackFrom || '',
+    };
+  } catch (e) { /* */ }
 }
 try {
   const rawSk = localStorage.getItem('ppxr_train_v1');
   if (rawSk) __ppSetPaddleSkin((JSON.parse(rawSk).skin) || 'clasica');
 } catch (e) { /* sin localStorage: clásica */ }
-/** Perks del golpe actual. `faceSide` = cara de la hoja que golpea
- *  (+1 = la que mira la normal de la pala, −1 = la trasera). */
-export function paddlePerkFor(who, faceSide) {
-  if (who !== 'player' || DIMS.paddlePerks < 0.5) return null;
-  const p = PADDLE_PERKS[__ppEquippedSkin] || PADDLE_PERKS.clasica;
-  if (p.dual) {
-    const f = p.dual[faceSide] || {};
-    return { spin: f.spin || 1, power: f.power || 1, control: p.control || 1 };
+
+/** PAL1 · merge de MATERIAL de la CARA golpeada sobre el material base:
+ *  cada clave de PADDLE_MAT_KEYS toma el valor de la cara si existe y el
+ *  de la base si no (1 = neutro). faceSide +1 = cara de la normal, −1 = trasera. */
+function __ppMaterialCara(p, faceSide) {
+  const f = (p.dual && p.dual[String(faceSide)]) || null;
+  const e = {};
+  for (const k of PADDLE_MAT_KEYS) {
+    e[k] = (f && f[k] !== undefined) ? f[k]
+      : (p[k] !== undefined ? p[k] : 1);
   }
-  return { spin: p.spin, power: p.power, control: p.control };
+  return e;
+}
+/** PAL1 · RESOLVEDOR por modo (spec data-driven del dueño).
+ *  `faceSide` = cara golpeada (+1 = normal, −1 = trasera; merge dual).
+ *  Devuelve { skin, tier, params, restricted, fallbackFrom, arcadeOn } donde
+ *  `params` son los parámetros EFECTIVOS del golpe (cara aplicada y perfil
+ *  arcade compuesto cuando toca). Nunca lanza y nunca devuelve una pala
+ *  fictional en un modo normal: fallback a su equivalente realistic. */
+export function resolvePaddleForMode(skinId, gameMode, arcadeRules, faceSide) {
+  const p = PADDLE_CATALOG[skinId] || PADDLE_CATALOG.clasica;
+  const cara = faceSide === undefined ? 1 : faceSide;
+  const modo = gameMode !== undefined ? gameMode : __ppGameMode;
+  const arcade = PADDLE_MODES[modo] === true;
+  const rules = arcade && (arcadeRules !== undefined
+    ? !!arcadeRules : __ppArcadeRules);
+  // Modo normal con pala fictional → FALLBACK a su equivalente realista
+  // (la partida NO se rompe: los rangos realistic mandan y la UI avisa).
+  if (p.tier === 'fictional' && !arcade) {
+    const fbId = PADDLE_CATALOG[p.fallback] ? p.fallback : 'clasica';
+    const fb = PADDLE_CATALOG[fbId];
+    const fp = __ppMaterialCara(fb, 1);
+    fp.magnusBoost = 1; fp.bounceKick = 1;
+    return { skin: fbId, tier: 'realistic', params: fp,
+      restricted: true, fallbackFrom: skinId, arcadeOn: false };
+  }
+  const params = __ppMaterialCara(p, cara);
+  const esFictional = p.tier === 'fictional';
+  if (esFictional && rules && p.arcade) {
+    // PERFIL ARCADE (arcadeRules): los multiplicadores de exageración se
+    // COMPOHEN con el material (magnusBoost/bounceKick viajan en el perk y
+    // se estampan en la bola al golpear — el tope de Coulomb sigue mandando).
+    const A = p.arcade;
+    params.spin = params.spin * (A.spinMul || 1);
+    params.power = params.power * (A.powerMul || 1);
+    params.magnusBoost = A.magnusBoost || 1;
+    params.bounceKick = A.bounceKick || 1;
+  } else {
+    params.magnusBoost = 1;
+    params.bounceKick = 1;
+  }
+  return { skin: skinId, tier: p.tier, params, restricted: false,
+    fallbackFrom: '', arcadeOn: esFictional };
+}
+/** Perks del golpe actual (data-driven). `faceSide` = cara de la hoja que
+ *  golpea (+1 = la que mira la normal de la pala, −1 = la trasera).
+ *  `context` = opcional { mode, arcadeRules } — por defecto el modo vivo
+ *  que el núcleo empuja con __PP_SET_PADDLE_MODE. Los goldens de Node ven
+ *  'match' (normal): la skin por defecto 'clasica' es TODO 1.0 (invariante). */
+export function paddlePerkFor(who, faceSide, context) {
+  if (who !== 'player' || DIMS.paddlePerks < 0.5) return null;
+  const r = resolvePaddleForMode(__ppEquippedSkin,
+    context && context.mode, context && context.arcadeRules, faceSide);
+  return r.params;
 }
 
 /** v3.1.2-CCD1 · envoltorio compatible con la firma antigua: pose única en k
@@ -1354,8 +1582,11 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
       faceSide !== pad.lastFaceSide && !onHandle) {
     return false;
   }
+  // PAL1 · el perk ES data-driven: PADDLE_CATALOG + resolvePaddleForMode
+  // (tier/mode) — el módulo mantiene el modo vivo (__ppSetPaddleMode).
   const PK = (DIMS.physicsRealism >= 0.5) ? paddlePerkFor(pad.who, faceSide) : null;
   const ctl = PK ? PK.control : 1;
+  const edgeM = PK ? PK.edgeLossMul : 1;   // PAL1 · pérdida en canto/borde
   const FIS = DIMS.physicsRealism >= 0.5;
 
   // FIS2 · ESPONJA NO LINEAL (goma tensor real):
@@ -1374,8 +1605,9 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
       RESP_TUNE.esponjaEGanancia * (tSponge * tSponge * (3 - 2 * tSponge));
   }
 
+  // PAL1 · power (esponja) y edgeLossMul (pérdida en canto) del catálogo
   const ePad = spongeRest * (PK ? PK.power : 1) *
-               (1 - (FIS ? DIMS.edgeRestLoss : 0) * offC * offC / ctl);
+               (1 - (FIS ? DIMS.edgeRestLoss * edgeM : 0) * offC * offC / ctl);
 
   // PAD2 · CAÍDA NATURAL POR EL BORDE / ROCES SUAVES EN MANGO: bajo 0.28 m/s
   // con pala quieta la restitución decae a 0 (rampa lineal hasta 0.73 m/s)
@@ -1437,7 +1669,8 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // bamboleo (fin del zumbido y de las dispersiones inventadas).
   if (FIS && offC > 0.7 && impactSpeed > 1.5) {
     const jEnergy = THREE.MathUtils.clamp((impactSpeed - 1.5) / 4.0, 0, 1);
-    const j = DIMS.edgeJitter * jEnergy * (offC - 0.7) / 0.3 / ctl;
+    // PAL1 · el canto dispersa según edgeLossMul de la goma (dato)
+    const j = DIMS.edgeJitter * edgeM * jEnergy * (offC - 0.7) / 0.3 / ctl;
     ball.vel.x += (Math.random() * 2 - 1) * j;
     ball.vel.z += (Math.random() * 2 - 1) * j;
   }
@@ -1529,12 +1762,29 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
     // efecto que llega — lo invierte parcialmente (−35 %) y el brush nuevo se
     // suma. Bloquear un topspin devuelve la bola «cargada» (lucha contra el
     // efecto en lugar de borrarlo). El punto dulce atenúa el brush nuevo.
+    // PAL1 · spinMul con pérdida en canto escalada por edgeLossMul (dato).
     const spinMul = (PK ? PK.spin : 1) *
-                    (1 - DIMS.edgeSpinLoss * offC * offC / ctl);
-    // FIS2 · ATENUACIÓN RESIDUAL LEVE (0.15: conserva un 15 % del giro
-    // entrante en su signo) — la INVERSIÓN física la hace ahora el impulso
-    // de Coulomb sobre la superficie real; el brush nuevo se suma.
-    ball.spin.multiplyScalar(0.15).addScaledVector(tmpS, spinMul);
+                    (1 - DIMS.edgeSpinLoss * edgeM * offC * offC / ctl);
+    // FIS2 · RETENCIÓN DINÁMICA del giro entrante: la goma conserva el
+    // 35 % del efecto que llega (antes 15 %) — el deslizamiento tangencial
+    // tmpM del bloque P1b (que ya incluye ball.spin × (−r·N)) empuja la
+    // bola arriba/abajo al tocar la goma, OBLIGANDO a leer el efecto
+    // entrante y a cerrar o abrir el ángulo de la pala como en el tenis
+    // de mesa real. El brush nuevo se suma encima y la INVERSIÓN física
+    // la hace el impulso de Coulomb (Δω = −(1.5/r)·N×Δv).
+    // PAL1 · spinRead del material multiplica la retención: gomas «lectoras»
+    // (hielo/fantasma) devuelven MÁS giro entrante; las duras (cara B del
+    // carbon) lo absorben — leer el efecto importa según la goma.
+    // FIS3 · RETENCIÓN DINÁMICA por impacto: un toque SUAVE LEE el giro
+    // entrante (la goma cede bajo la bola y lo devuelve cargado: hasta
+    // 0,455·spinRead a impacto 0) y un smash lo TRITURA (0,35·spinRead:
+    // la esponja comprimida no da tiempo al agarre). Responder a topspin/
+    // backspin/sidespin sigue exigiendo cerrar/abrir el ángulo — y con
+    // impacto ≥ 2,5 m/s la ecuación queda EXACTA como FIS2.
+    ball.spin.multiplyScalar(0.35 * (1 + 0.30 *
+        THREE.MathUtils.clamp((2.5 - impactSpeed) / 2.5, 0, 1)) *
+      (PK ? PK.spinRead : 1))
+      .addScaledVector(tmpS, spinMul);
     // v3.6.36 · tope de seguridad sobre el RESULTADO con el súper efecto
     // activo (reversión −35 % del giro entrante + brush duplicado) y
     // MARCA de la bola: Magnus y bote amplificados hasta que la IA la
@@ -1543,6 +1793,17 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
       if (ball.spin.length() > eTope) ball.spin.setLength(eTope);
       ball.ppEfecto = true;
     }
+    // PAL1 · PERFIL ARCADE: la pala fictional EN MODO ARCADE estampa en la
+    // bola sus multiplicadores de exageración — magnusBoost curva SU vuelo
+    // (integraVuelo, mul de Magnus) y bounceKick amplifica el acople del
+    // BOTE slip-coupled (bounceOnTable, tope de Coulomb intacto). Sin
+    // perfil (arcadeOn false) las claves se LIMPIAN: cualquier golpe que no
+    // renueva la marca arcade la mata — jamás sobrevive al cambio de pala
+    // ni al fin del modo (la marca muere también con la IA al devolver).
+    if (PK && PK.magnusBoost > 1) ball.ppMagnusBoost = PK.magnusBoost;
+    if (PK && PK.bounceKick > 1) ball.ppArcadeKick = PK.bounceKick;
+    if (!PK || PK.magnusBoost <= 1) ball.ppMagnusBoost = 0;
+    if (!PK || PK.bounceKick <= 1) ball.ppArcadeKick = 0;
 
     // v3.0.5 P1b · FRICCIÓN TANGENCIAL de la goma (impulso de contacto con
     // I de cascarón, m_eff = 2/5·m): rozar ARRASTRA la bola, no sólo le da
@@ -1561,13 +1822,17 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
       // original — byte a byte con el golden de siempre.
       const lowBrushBoost = 1 + 0.65 *
         THREE.MathUtils.clamp(1 - impactSpeed / 2.5, 0, 1);
-      const muEff = DIMS.rubberMu * (impactSpeed < 2.5 ? 1.7 : 1.0);
+      const muEff = DIMS.rubberMu * (PK ? PK.mu : 1) *
+                    (impactSpeed < 2.5 ? 1.7 : 1.0);   // PAL1 · mu del material
       // FIS2 · el agarre de la goma crece con la COMPRESIÓN de la esponja
       // (golpe fuerte = más goma mordida) y el techo usa la restitución
       // REAL del golpe (ePad) sobre la velocidad de impacto
       const compGrip = 0.75 + 0.45 *
         THREE.MathUtils.clamp(impactSpeed / 5.0, 0, 1);
-      const gripR = DIMS.rubberGrip * compGrip * (PK ? PK.spin : 1) / ctl;
+      // PAL1 · grip del material multiplica DIMS.rubberGrip: gomas pegajosas
+      // (arcoiris/plasma) muerden el cepillado; las duras (cara B, oro) resbalan.
+      const gripR = DIMS.rubberGrip * (PK ? PK.grip : 1) * compGrip *
+                    (PK ? PK.spin : 1) / ctl;
       let dv = slip * 0.42 * gripR * lowBrushBoost;
       const cap = muEff * (1 + eEff) * impactSpeed;   // PAD2 · techo con la restitución EFECTIVA
       if (dv > cap) dv = cap;
@@ -1579,6 +1844,10 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   } else {
     ball.spin.copy(tmpS);
     if (eMul > 1) ball.ppEfecto = true;   // v3.6.36: bola marcada
+    // PAL1 · camino legacy (physicsRealism < 0.5): sin perks → la marca
+    // arcade no puede existir (PK null en legacy); limpieza defensiva.
+    ball.ppMagnusBoost = 0;
+    ball.ppArcadeKick = 0;
   }
 
   // v3.6.46 · CLASIFICACIÓN del SPIN (ronda 54, spec del dueño): con el
@@ -1615,6 +1884,10 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // muere con el reloj (c12/_efectoFin), con la devolución de la IA (c06)
   // y con CUALQUIER golpe honesto — jamás sobrevive a los 10 s.
   if (eMul <= 1 && ball.ppEfecto) ball.ppEfecto = false;
+  // PAL1 · idem para la marca arcade: el golpe honesto (sin perfil arcade
+  // activo) mata el magnusBoost/bounceKick que la bola pudiera arrastrar.
+  if ((!PK || PK.magnusBoost <= 1) && ball.ppMagnusBoost) ball.ppMagnusBoost = 0;
+  if ((!PK || PK.bounceKick <= 1) && ball.ppArcadeKick) ball.ppArcadeKick = 0;
 
   // REST2 · Colocar bola ESTRICTAMENTE FUERA del volumen SDF (elimina la
   // re-penetración en el siguiente subpaso): mango → fuera de la cápsula REAL
@@ -1773,8 +2046,50 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // PAD1 · ruleBlocked marca SOFT: el impulso físico SÍ se aplicó (r144 H3:
   // el evento emite siempre que hubo impulso — lastHitter/HIT por red) pero
   // el árbitro no lo cuenta y c12 lo deja mudo (micro-roces sin sonido).
+  // SON15 · fase 304 · EL SONIDO DEL GOLPE REAL DEL JUGADOR JAMÁS CAE POR
+  // ruleBlocked: el roce previo del MISMO swing (canto/halo del barrido CCD)
+  // dejaba el cooldown vivo y el golpe real llegaba soft → la pala del
+  // dueño NO SONABA NUNCA (la IA no sufre esto: suena por llamada directa).
+  // El campo sfx marca el SONIDO independiente del árbitro: impacto VIVO
+  // (≥ restEventMin — cara o canto, ambos suenan como siempre) o vuelo de
+  // saque suena SIEMPRE; los micro-contactos (< restEventMin) quedan mudos
+  // y el CONTACTO DEL DESPEGUE (la bola APOYADA en la pala que se levanta
+  // — el lanzamiento del toss, cabalgando la cara) TAMBIÉN: al lanzar la
+  // bola al aire NO suena NADA (el dueño). soft queda INTACTO: el árbitro
+  // y la red no cambian ni una regla.
+  // VUELO DE SAQUE: el umbral del sonido sube a 1.5 m/s — el
+  // acompañamiento del despegue (la pala persigue la bola subiendo,
+  // impactos 0.35-0.6) queda MUDO y solo el toque real del saque (3-8
+  // m/s) suena por evento (el golpe de saque válido de c12 además suena
+  // DIRECTO — el sonido del saque del dueño está garantizado).
+  const SERVE_SFX_MIN = 1.5;
+  // SON17 · EL SONIDO SIGUE AL GOLPE REAL, NO A LA ETIQUETA DEL CONTACTO
+  // (informe del dueño sobre SON16 en VR: «solo suena el primer toque,
+  // después ya no suena más»). Diagnóstico con la física REAL headless
+  // (harness.mjs, módulo de producción byte a byte): el golpe natural del
+  // jugador de VR ACOMPAÑA la bola — la pala va CON ella al contacto y la
+  // velocidad RELATIVA del impacto es casi nula (0.05-0.30 m/s < restEventMin)
+  // mientras la física aplica un golpe PLENO (la bola sale 2.3-4.5 m/s por
+  // el suelo de salida minExitSpeed/exitFloor) — el árbitro y la red ven el
+  // golpe, pero el emisor lo sellaba sfx:false por vRel y c12 lo dejaba
+  // MUDO: el oído perdía TODO el peloteo salvo el primer toque contra pala
+  // quieta (vRel alta). El criterio de sonido pasa a ser el RESULTADO: un
+  // contacto sin sello de silencio que deja la bola volando a ≥ 1.0 m/s es
+  // un golpe vivo y SUENA; la bola que queda casi quieta (micro-roce, apoyo,
+  // posa) sigue muda (regla del dueño, REST2) y el vuelo del saque conserva
+  // su umbral 1.5 intacto (el acompañamiento del toss jamás suena). La regla
+  // del árbitro NO cambia: soft, cooldowns y contadores intactos.
+  // SON18 · el evento lleva «salida» (velocidad REAL de la bola tras el
+  // impulso, no la vRel del contacto): el oído escala el tock con la
+  // pegada verdadera del tiro y c12 gana un segundo criterio de golpe vivo.
+  const salidaReal = ball.vel.length();
+  const sfxSonido = !(ball.__ppRestIdx === pad.index) &&
+    (pad.serveFlight ? impactSpeed >= SERVE_SFX_MIN
+      : (impactSpeed >= SERVE_TUNE.restEventMin || salidaReal >= 1.0));
   events.push({ type: 'paddle', who: pad.who, speed: impactSpeed, offC,
     soft: ruleBlocked || !(pad.serveFlight || impactSpeed >= SERVE_TUNE.restEventMin),
+    sfx: sfxSonido,
+    salida: salidaReal,   // SON18 · velocidad REAL de la bola tras el impulso
     pos: ball.pos.clone(), paddleIndex: pad.index, imanAim: imanAimUsado });
   return true;
 }
@@ -1880,7 +2195,10 @@ function collideTable(ball, prevY, prev, events) {
       vel.y = 0;
     } else if (DIMS.physicsRealism >= 0.5) {
       // v3.0.5-FIS1 · P2: bote físico con deslizamiento (slip-coupled)
-      bounceOnTable(vel, spin, impact);
+      // PAL1 · ppArcadeKick = bounceKick del perfil arcade: amplifica el
+      // acople giro-mesa SÓLO en la bola estampada por la pala fictional;
+      // sin marca (0/undefined) → mul 1 (byte a byte con el golden).
+      bounceOnTable(vel, spin, impact, ball.ppArcadeKick || 1);
     } else {
       vel.y = impact * DIMS.tableRestitution;
       vel.x *= DIMS.tableFriction;
@@ -1986,6 +2304,12 @@ function collideTable(ball, prevY, prev, events) {
 function collideNet(ball, prevZ, prev, events) {
   const { pos, vel, spin } = ball;
   const nz = DIMS.tableCenterZ;
+  // FIS3 · enfriamiento de la red: un roce de cinta que invierte vel.z
+  // (netCintaVelZ = −0.18) puede RECRUZAR el plano en el subpaso siguiente
+  // → toc-toc doble, doble evento al árbitro/sonido. 20 ms de lock tras
+  // cada toque: la MISMA colisión, jamás dos. Con y sin red blanda (los
+  // cruces limpios por encima e impactos separados >20 ms, intactos).
+  if ((ball.__netCdT || 0) > 0) return;
   const from = prevZ - nz;
   const to = pos.z - nz;
   if (from > 0 === to > 0) return;
@@ -2011,18 +2335,36 @@ function collideNet(ball, prevZ, prev, events) {
   // tangencial medida en el MISMO instante que impactZ (antes de tocar
   // vel) — c03 modula la resonancia corta de la tela (roce vs seco).
   const tangNet = Math.hypot(vel.x, vel.y);
+  ball.__netCdT = RESP_TUNE.netLockT;
+  // FIS3 · RED BLANDA (DIMS.softNet): la tela CEDE — absorción local
+  // controlada proporcional al golpe (soft 0..1) y cesión de posición en
+  // la cinta. Con softNet = 0, soft es 0 y CADA multiplicador y la
+  // posición quedan IDÉNTICOS a la red de siempre (byte a byte). El cruce
+  // limpio por encima no pasa por aquí (sin colisión) — intacto.
+  const soft = (DIMS.softNet >= 0.5) ? Math.min(1, impactZ * 0.35) : 0;
   if (yC < DIMS.netTopY) {
-    pos.z = nz + Math.sign(from) * (DIMS.ballRadius + RESP_TUNE.netCintaPad);
-    vel.z *= RESP_TUNE.netCintaVelZ;
-    vel.x *= RESP_TUNE.netCintaVelX;
-    vel.y *= RESP_TUNE.netCintaVelY;
-    spin.multiplyScalar(RESP_TUNE.netCintaSpin);
-    events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
+    // cinta: la bola se HUNDE unos mm en la tela antes de salir (standoff
+    // ≥ r − 6 mm: el centro JAMÁS cruza el plano) — el visual la acompaña.
+    pos.z = nz + Math.sign(from) * (DIMS.ballRadius + RESP_TUNE.netCintaPad -
+      RESP_TUNE.netSoftDip * soft);
+    vel.z *= RESP_TUNE.netCintaVelZ * (1 - 0.45 * soft);
+    vel.x *= RESP_TUNE.netCintaVelX * (1 - 0.10 * soft);
+    vel.y *= RESP_TUNE.netCintaVelY * (1 - 0.15 * soft);
+    spin.multiplyScalar(RESP_TUNE.netCintaSpin * (1 - 0.15 * soft));
+    // carga útil para la respuesta visual/sonora (el cliente decide):
+    // point/normal en el instante del cruce (r144) + dirZ del meneo.
+    events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone(),
+      isTape: true, point: { x: xC, y: yC }, normal: Math.sign(from) || 1,
+      dirZ: -(Math.sign(from) || 1), flexImpulse: soft });
   } else {
-    vel.z *= RESP_TUNE.netCuerpoVelZ;
-    vel.y *= RESP_TUNE.netCuerpoVelY;
-    spin.multiplyScalar(RESP_TUNE.netCuerpoSpin);
-    events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
+    // cuerpo: la tela viva absorbe algo más de empuje y giro residual.
+    vel.z *= RESP_TUNE.netCuerpoVelZ * (1 - 0.25 * soft);
+    vel.y *= RESP_TUNE.netCuerpoVelY * (1 - 0.15 * soft);
+    spin.multiplyScalar(RESP_TUNE.netCuerpoSpin * (1 - 0.10 * soft));
+    events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone(),
+      isTape: false, point: { x: xC, y: yC }, normal: Math.sign(from) || 1,
+      dirZ: -(Math.sign(from) || 1),
+      flexImpulse: soft * RESP_TUNE.netSoftFlexK });
   }
 }
 
@@ -2239,6 +2581,20 @@ export function stepPhysics(dt, ball, paddles, events, extra) {
           events.push({
             type: 'paddle', who: rp.who, speed: launchN, offC,
             soft: launchN < 1.0, pos: ball.pos.clone(),
+            // SON15 · fase 304 · EL LANZAMIENTO (toss) NO SUENA NUNCA — el
+            // dueño: «cuando la bola se lanza al aire NO puede sonar un
+            // golpe, no tiene sentido» (el despegue del apoyo ES el
+            // lanzamiento: sfx false deja el sonido fuera aunque el flag
+            // soft lo dejara pasar con un toss vigoroso). El árbitro y la
+            // red siguen viendo el evento (soft sin cambio).
+            // SON17 · el despegue SUENA en RALLY VIVO: soltar la bola de la
+            // pala con un golpe de verdad (launchN > 0.65) es un contacto
+            // real que el oído debe oír (el mismo informe del dueño: «solo
+            // suena el primer toque»). El LANZAMIENTO DEL SAQUE sigue MUDO
+            // (regla del dueño, intacta): c12 marca pad.intercambio por pala
+            // cada frame (rules.state === 'rally'), así que el toss (fase
+            // 'serve') y los puntos muertos salen con sfx:false igual que hoy.
+            sfx: !!(rp && rp.intercambio),
             paddleIndex: rp.index, imanAim: false,
           });
         }
@@ -2427,8 +2783,11 @@ export function stepPhysics(dt, ball, paddles, events, extra) {
     // r102 · §7.5 · VUELO RK4 (el estudio): gravedad + arrastre + Magnus con
     // orden 4 — MISMA ecuación que consumen el predictor de la IA y el solver
     // de saque (simulateBounceUntilTable): doctrina v3.0.5-FIS1 intacta.
+    // PAL1 · ppMagnusBoost (perfil arcade de la pala fictional) compone el
+    // mul de Magnus SOLO en la bola estampada: sin marca ×1 = byte a byte.
     integraVuelo(ball.pos, ball.vel, ball.spin, h, ball.dragMul,
-      ball.ppEfecto ? (DIMS.efectoMagnusMul || 1.5) : 1);   // v3.6.36: bola marcada
+      (ball.ppEfecto ? (DIMS.efectoMagnusMul || 1.5) : 1) *   // v3.6.36: bola marcada
+      (ball.ppMagnusBoost || 1));                             // PAL1: arcade
     // r102 · §6 · APOYO PERSISTENTE EN MESA: impactos flojos y rodadura con
     // el micro-solver compliant (muelle + Coulomb del cascarón). Cero coste
     // en vuelo libre (el flag __ppMesa solo vive en apoyos).
@@ -2467,6 +2826,9 @@ export function stepPhysics(dt, ball, paddles, events, extra) {
     if (padHit) continue;
     // v3.1.1-FEEL1 · la gracia del saque caduca con el tiempo físico
     if (ball.__serveGrace > 0) ball.__serveGrace -= h;
+    // FIS3 · el enfriamiento de la red drena con el tiempo FÍSICO (el mismo
+    // h de 1/480 que integra la bola: ventana idéntica en todo framerate)
+    if (ball.__netCdT > 0) ball.__netCdT -= h;
 
     collideTable(ball, prevY, tmpPrev, events);
     // v2.42: la variante ARKANOID juega SIN red (ball.ignoreNet) y añade sus
@@ -2968,7 +3330,7 @@ export function __ppServeTelemetry(res, extra) {
 
 /* MOD90 · REGISTRO: exports ES (arriba) + namespace globalThis + globales
  * individuales (los que el shim del monolito y la QA esperan). */
-const PP_PHYS_API = { MAX_SUBSTEP_DT, tmpPrev, padPos, crossPoint, relVel, tmpN, tmpM, tmpS, tmpT, tmpD, tmpV, tmpSurf, tmpR, tmpMountQ, ipNormal, ipRight, ipUp, tmpTarget, CCD_TUNE, RESP_TUNE, PADDLE_GEOM, BOTE_TUNE, SOLVER_TUNE, KF_TUNE, sdfBlade, sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, capsuleNormalLocal, sdfBladeElliptic, bladeNormalEllipticLocal, sdfCapsuleAt, capsuleNormalAt, sweepBallVsBladeElliptic, sweepBallVsHandleGrip, sdfCapsuleAB, capsuleABNormalLocal, _solidHit, _solidN2, sweepBallVsPaddleSolid, ccdPosA, ccdNrmA, ccdRgtA, ccdUpA, ccdC0, ccdP, ccdNL, createPaddleSim, setPaddleBasis, applyAerodynamics, integraVuelo, updatePaddleSim, applyBounceSpin, bounceOnTable, paddlePerkFor, collidePaddle, collidePaddleSweep, stepPhysics, testPaddleContact, predictStrike, computeShotVelocity, computeShotVelocityReal, simulateServePath, findServeVelocity, applyServeProgressiveAssist, __ppServeTelemetry };
+const PP_PHYS_API = { MAX_SUBSTEP_DT, tmpPrev, padPos, crossPoint, relVel, tmpN, tmpM, tmpS, tmpT, tmpD, tmpV, tmpSurf, tmpR, tmpMountQ, ipNormal, ipRight, ipUp, tmpTarget, CCD_TUNE, RESP_TUNE, PADDLE_GEOM, BOTE_TUNE, SOLVER_TUNE, KF_TUNE, sdfBlade, sweepBallVsBlade, sweepBallVsCapsuleY, bladeNormalLocal, capsuleNormalLocal, sdfBladeElliptic, bladeNormalEllipticLocal, sdfCapsuleAt, capsuleNormalAt, sweepBallVsBladeElliptic, sweepBallVsHandleGrip, sdfCapsuleAB, capsuleABNormalLocal, _solidHit, _solidN2, sweepBallVsPaddleSolid, ccdPosA, ccdNrmA, ccdRgtA, ccdUpA, ccdC0, ccdP, ccdNL, createPaddleSim, setPaddleBasis, applyAerodynamics, integraVuelo, updatePaddleSim, applyBounceSpin, bounceOnTable, paddlePerkFor, resolvePaddleForMode, collidePaddle, collidePaddleSweep, stepPhysics, testPaddleContact, predictStrike, computeShotVelocity, computeShotVelocityReal, simulateServePath, findServeVelocity, applyServeProgressiveAssist, __ppServeTelemetry };
 if (typeof globalThis !== 'undefined') {
   globalThis.PP_PHYS = { init: initPhysicsEngine, api: PP_PHYS_API };
   try {
@@ -2979,7 +3341,8 @@ if (typeof globalThis !== 'undefined') {
       'stepPhysics', 'collidePaddle', 'collidePaddleSweep', 'testPaddleContact',
       'predictStrike', 'computeShotVelocity', 'computeShotVelocityReal',
       'simulateServePath', 'findServeVelocity', 'applyServeProgressiveAssist',
-      '__ppServeTelemetry', 'sdfBlade', 'sweepBallVsBlade']) {
+      '__ppServeTelemetry', 'sdfBlade', 'sweepBallVsBlade',
+      'paddlePerkFor', 'resolvePaddleForMode']) {
       if (PP_PHYS_API[k] !== undefined) g[k] = PP_PHYS_API[k];
     }
   } catch (e) { /* entorno sin globalThis mutable */ }

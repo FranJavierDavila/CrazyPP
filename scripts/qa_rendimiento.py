@@ -16,13 +16,14 @@ Uso:
                                                # (tras un cambio intencional)
 """
 import asyncio
+import os
 import json
 import subprocess
 import sys
 from datetime import date
 from pathlib import Path
 
-RAIZ = Path('/home/z/my-project/upload')   # r33: el repo real es upload/ (el raíz es el fósil de octubre)
+RAIZ = Path(os.environ.get('CPP_RAIZ') or '/home/z/my-project/CrazyPP')   # rOPT1: el repo vivo (era upload/, fósil de la era r33)
 SCR = RAIZ / 'scripts'
 PRESUPUESTO = SCR / 'presupuesto.json'
 MODOS = ('oeste', 'magia', 'locura', 'estacion_orbital', 'halloween')  # r85: halloween sustituye a valle_neon (retirado)

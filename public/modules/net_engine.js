@@ -977,7 +977,7 @@ export class NetLink {
       // bug: en producción el rival jamás veía el poder del otro (r84).
       // r141 · 'ice-restart': el aviso de reparación ICE extiende el
       // régimen de silencio del RECEPTOR (25 s) mientras dura el apretón.
-      case 'pow': case 'ice-restart':
+      case 'pow': case 'ice-restart': case 'av3':
         this._onRel(d);
         return;
     }
@@ -1836,7 +1836,8 @@ export class NetLink {
     this.sendRel({ k: 'hello2', v: PPNET.VP.PROTO, ph: PPNET.VP.PHYS, b: PPNET.VP.BUILD,
       sk: (this.game && typeof this.game.bolaSkin === 'string' && this.game.bolaSkin) || 'blanca',   // r21 · skin de bola del dueño (la viste el invitado)
       sp: (this.game && typeof this.game.palaSkinPropia === 'function') ? this.game.palaSkinPropia() : 'clasica',   // r45 · skin de pala propia (la viste el PEER — la pala es de cada uno)
-      hp: (this.game && typeof this.game.hallProfile === 'function') ? this.game.hallProfile() : undefined });   // r23 · hall profile del anfitrión
+      hp: (this.game && typeof this.game.hallProfile === 'function') ? this.game.hallProfile() : undefined,   // r23 · hall profile del anfitrión
+      av3: (this.game && typeof this.game.miAvatar3DId === 'function') ? this.game.miAvatar3DId() : 'basico' });   // Fase B · avatar 3D del peer
     if (this._helloTO) { window.clearTimeout(this._helloTO); this._helloTO = null; }
     // r81 · 15 s para el HELLO de respuesta (el ICE ya está abierto aquí:
     // esto sólo cubre un peer colgado a medias)
@@ -1921,6 +1922,10 @@ export class NetLink {
         try {
           if (m.hp && typeof m.hp === 'object') this.game?.onPeerHall?.(m.hp);
         } catch { /* cosmético: jamás rompe el enlace */ }
+        // Fase B · AVATAR 3D equipado por el peer (opcional · JSON tolerante)
+        try {
+          if (typeof m.av3 === 'string' && m.av3) this.game?.onPeerAvatar3D?.(m.av3);
+        } catch { /* cosmético: jamás rompe el enlace */ }
         // ráfaga de reloj: 8 intercambios a ~50 ms (spec §3.6)
         for (let i = 0; i < 8; i++) {
           window.setTimeout(() => {
@@ -1929,6 +1934,13 @@ export class NetLink {
             }
           }, i * 50);
         }
+        break;
+      }
+      case 'av3': {
+        // Fase B · cambio de avatar 3D en caliente del peer
+        try {
+          if (typeof m.id === 'string' && m.id) this.game?.onPeerAvatar3D?.(m.id);
+        } catch { /* cosmético */ }
         break;
       }
       case 'tick2': {

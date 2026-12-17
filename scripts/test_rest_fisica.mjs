@@ -594,7 +594,12 @@ console.log('\n— 10 · alineación: PADDLE_GEOM calibrado del GLB real (< 1 mm
   const c01 = await import(fileURLToPath(new URL('../src/game/core/c01_modelos_3d.js', import.meta.url)));
   const NCOMP = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
   const COMP = { 5126: ['getFloat32', 4], 5125: ['getUint32', 4], 5123: ['getUint16', 2], 5121: ['getUint8', 1] };
-  const buf = readFileSync(fileURLToPath(new URL('../public/assets/pala/pala.glb', import.meta.url)));
+  // FLU1 · el pala.glb de PRODUCCIÓN está cuantizado (OPT3/FIS3, 1,41 MB →
+  // 221 KB: el GLTFLoader de three lo decodifica en el juego; este parser
+  // naïve del arnés no — componentType 5122 SHORT sin entrada en COMP). La
+  // malla es idéntica: el arnés calibra contra el gemelo FLOAT del linaje
+  // (scripts/_glb_float/pala.glb) y la CDN sigue sirviendo el cuantizado.
+  const buf = readFileSync(fileURLToPath(new URL('./_glb_float/pala.glb', import.meta.url)));
   const jl = buf.readUInt32LE(12);
   const json = JSON.parse(buf.slice(20, 20 + jl).toString('utf8'));
   const bin = buf.slice(28 + jl, 28 + jl + buf.readUInt32LE(20 + jl));

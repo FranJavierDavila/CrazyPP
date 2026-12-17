@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A0F1E">
+<title>CrazyPP · Métricas — consola del dueño</title>
+<style>
+@font-face {
+  font-family: 'Outfit';
+  src: url('fonts/Outfit-SemiBold.ttf') format('truetype');
+  font-weight: 600; font-style: normal; font-display: swap;
+}
+:root {
+  --bg0:#0A0F1E; --bg1:#0E1730;
+  --card:rgba(17,24,44,.72); --card2:rgba(30,41,70,.55);
+  --line:rgba(148,163,184,.14); --line2:rgba(148,163,184,.28);
+  --txt:#E8EDF7; --sub:#9AA7BD; --mut:#5B6B85;
+  --acc:#6366F1; --acc2:#22D3EE; --ok:#34D399; --warn:#FBBF24; --err:#F87171;
+  --grad:linear-gradient(90deg,#6366F1,#22D3EE);
+  --r:16px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { scrollbar-color:rgba(99,102,241,.45) transparent; }
+body {
+  background:
+    radial-gradient(1100px 500px at 85% -10%, rgba(99,102,241,.16), transparent 60%),
+    radial-gradient(900px 480px at -10% 20%, rgba(34,211,238,.10), transparent 55%),
+    linear-gradient(165deg, var(--bg0), var(--bg1) 85%);
+  background-attachment:fixed;
+  color:var(--txt); line-height:1.55;
+  font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  padding:clamp(12px,3vw,28px); min-height:100vh;
+}
+.wrap { max-width:1240px; margin:0 auto; }
+.display { font-family:'Outfit',system-ui,sans-serif; font-weight:600; }
+
+/* ── héroe ─────────────────────────────────────────────── */
+.hero { display:flex; flex-wrap:wrap; gap:14px; align-items:center;
+        justify-content:space-between; margin-bottom:18px; }
+.hero h1 { font-size:clamp(1.3rem,4vw,1.9rem); letter-spacing:.3px; }
+.hero h1 span { background:var(--grad); -webkit-background-clip:text;
+               background-clip:text; color:transparent; }
+.hero p { color:var(--sub); font-size:.82rem; margin-top:2px; }
+.heroAcc { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.pill { display:inline-flex; align-items:center; gap:8px; background:var(--card);
+        border:1px solid var(--line); border-radius:999px; padding:7px 14px;
+        font-size:.8rem; color:var(--sub); }
+.pill b { color:var(--txt); font-variant-numeric:tabular-nums; }
+.dot { width:9px; height:9px; border-radius:50%; background:var(--mut); flex:none; }
+.dot.vivo { background:var(--ok); box-shadow:0 0 0 0 rgba(52,211,153,.5);
+            animation:pulso 1.8s infinite; }
+.dot.fallo { background:var(--err); }
+.dot.espera { background:var(--warn); }
+@keyframes pulso {
+  0% { box-shadow:0 0 0 0 rgba(52,211,153,.45); }
+  70% { box-shadow:0 0 0 9px rgba(52,211,153,0); }
+  100% { box-shadow:0 0 0 0 rgba(52,211,153,0); }
+}
+button {
+  background:var(--grad); color:#fff; border:0; border-radius:10px;
+  padding:9px 18px; font:inherit; font-size:.86rem; font-weight:600;
+  cursor:pointer; transition:filter .15s, transform .15s;
+}
+button:hover { filter:brightness(1.12); }
+button:active { transform:scale(.97); }
+button.ghost { background:var(--card2); color:var(--sub);
+               border:1px solid var(--line); font-weight:500; }
+button.mini { padding:5px 12px; font-size:.76rem; border-radius:8px; }
+
+/* ── tarjetas ──────────────────────────────────────────── */
+.card {
+  background:var(--card); border:1px solid var(--line); border-radius:var(--r);
+  padding:16px 18px; margin-bottom:16px; min-width:0;
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  transition:border-color .2s;
+}
+.card:hover { border-color:var(--line2); }
+.card h2 { font-size:.95rem; margin-bottom:10px; display:flex;
+           align-items:center; gap:8px; flex-wrap:wrap; }
+.card h2 .nota { color:var(--mut); font-size:.72rem; font-weight:400;
+                 text-transform:none; letter-spacing:0; }
+.grid { display:grid; gap:16px;
+        grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr)); }
+.grid3 { display:grid; gap:16px;
+         grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr)); }
+
+/* ── conexión ──────────────────────────────────────────── */
+#barraCon { display:none; align-items:center; gap:10px; flex-wrap:wrap;
+            font-size:.82rem; color:var(--sub); margin-bottom:16px; }
+#barraCon code { background:var(--card2); border:1px solid var(--line);
+                 border-radius:6px; padding:2px 8px; color:var(--acc2); }
+label { display:block; color:var(--sub); font-size:.74rem; margin:10px 0 4px;
+        text-transform:uppercase; letter-spacing:.7px; }
+input, textarea {
+  width:100%; background:rgba(10,15,30,.6); color:var(--txt);
+  border:1px solid var(--line); border-radius:10px; padding:10px 12px;
+  font:inherit; font-size:.9rem; transition:border-color .15s;
+}
+input:focus, textarea:focus { outline:none; border-color:var(--acc); }
+textarea { min-height:76px; font-family:ui-monospace,Menlo,Consolas,monospace;
+           font-size:.84rem; resize:vertical; }
+.estado { font-size:.84rem; margin-top:9px; }
+.estado.ok { color:var(--ok); } .estado.err { color:var(--err); }
+
+/* ── KPIs ──────────────────────────────────────────────── */
+.kpis { display:grid; gap:12px; margin-bottom:16px;
+        grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.kpi { background:var(--card); border:1px solid var(--line); border-radius:var(--r);
+       padding:14px 16px; min-width:0; backdrop-filter:blur(8px);
+       transition:border-color .2s, transform .2s; }
+.kpi:hover { border-color:var(--line2); transform:translateY(-2px); }
+.kpi .lab { color:var(--sub); font-size:.68rem; text-transform:uppercase;
+            letter-spacing:.8px; display:flex; gap:6px; align-items:center; }
+.kpi .lab svg { width:13px; height:13px; opacity:.7; }
+.kpi .val { font-size:clamp(1.4rem,3.5vw,1.9rem); margin-top:4px;
+            font-variant-numeric:tabular-nums; }
+.kpi .val.grad { background:var(--grad); -webkit-background-clip:text;
+                 background-clip:text; color:transparent; }
+.kpi .pie { color:var(--mut); font-size:.7rem; margin-top:2px; }
+
+/* ── gráficas ──────────────────────────────────────────── */
+.graf { width:100%; height:280px; min-width:0; }
+.sinEc { color:var(--mut); font-size:.8rem; padding:24px 0; text-align:center; }
+
+/* ── tablas ─────────────────────────────────────────────── */
+.scrollX { overflow-x:auto; border-radius:10px; }
+table { width:100%; border-collapse:collapse; font-size:.82rem;
+        font-variant-numeric:tabular-nums; min-width:420px; }
+th { text-align:left; color:var(--sub); font-weight:600; font-size:.68rem;
+     text-transform:uppercase; letter-spacing:.7px; padding:8px 10px;
+     border-bottom:1px solid var(--line2); white-space:nowrap; }
+td { padding:8px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+tr:last-child td { border-bottom:0; }
+tr.clic { cursor:pointer; transition:background .12s; }
+tr.clic:hover { background:var(--card2); }
+.num { text-align:right; }
+.vacio { color:var(--mut); text-align:center; padding:18px 0 !important; }
+.tags span { display:inline-block; background:var(--card2);
+             border:1px solid var(--line); border-radius:8px; padding:3px 10px;
+             margin:3px 6px 3px 0; font-size:.76rem; color:var(--sub);
+             font-variant-numeric:tabular-nums; }
+
+/* ── retención ─────────────────────────────────────────── */
+.reten { display:flex; gap:10px; justify-content:space-around; flex-wrap:wrap;
+         padding:8px 0; }
+.reten div { text-align:center; min-width:80px; }
+.reten b { font-size:1.5rem; display:block; font-variant-numeric:tabular-nums; }
+.reten small { color:var(--sub); font-size:.7rem; text-transform:uppercase;
+               letter-spacing:.6px; }
+
+/* ── modal ─────────────────────────────────────────────── */
+#velo { position:fixed; inset:0; background:rgba(4,8,18,.62);
+        backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+        display:none; align-items:flex-start; justify-content:center;
+        padding:clamp(10px,3vw,40px); z-index:50; overflow-y:auto; }
+#velo.abierto { display:flex; }
+#modal { background:#111A30; border:1px solid var(--line2); border-radius:20px;
+         max-width:900px; width:100%; padding:22px 24px; margin-bottom:40px;
+         animation:sube .22s ease-out; }
+@keyframes sube { from { opacity:0; transform:translateY(14px); }
+                  to { opacity:1; transform:none; } }
+.mHead { display:flex; gap:14px; align-items:center; margin-bottom:12px; }
+.avatar { width:52px; height:52px; border-radius:50%; background:var(--grad);
+          display:flex; align-items:center; justify-content:center;
+          font-size:1.4rem; color:#fff; flex:none; font-family:'Outfit',sans-serif; }
+.mHead h3 { font-size:1.2rem; }
+.mHead .pid2 { color:var(--mut); font-size:.78rem;
+               font-family:ui-monospace,monospace; cursor:pointer; }
+.mHead .pid2:hover { color:var(--acc2); }
+.cerrar { margin-left:auto; }
+#modal h4 { color:var(--sub); font-size:.72rem; text-transform:uppercase;
+            letter-spacing:.8px; margin:14px 0 6px; }
+
+/* ── toast ─────────────────────────────────────────────── */
+#toast { position:fixed; left:50%; bottom:26px; transform:translateX(-50%);
+         background:#1B2745; border:1px solid var(--line2); color:var(--txt);
+         border-radius:10px; padding:9px 18px; font-size:.84rem;
+         opacity:0; pointer-events:none; transition:opacity .25s; z-index:60; }
+#toast.ver { opacity:1; }
+
+footer { color:var(--mut); font-size:.72rem; margin-top:20px;
+         border-top:1px solid var(--line); padding-top:12px; line-height:1.7; }
+
+@media (max-width:700px) {
+  .graf { height:230px; }
+  .hero { flex-direction:column; align-items:flex-start; }
+  #modal { padding:16px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div>
+      <h1 class="display">CRAZYPP <span>· Métricas</span></h1>
+      <p>consola del dueño — Telémetro propio, datos en vivo</p>
+    </div>
+    <div class="heroAcc">
+      <span class="pill" id="pVivo"><span class="dot" id="dotVivo"></span>
+        en línea <b id="nVivo">—</b></span>
+      <span class="pill" id="pAct">actualizado <b id="tAct">—</b></span>
+      <button class="mini ghost" id="btnRef">Refrescar</button>
+    </div>
+  </div>
+
+  <div class="card" id="wizard">
+    <h2 class="display">Conexión al Telémetro</h2>
+    <label for="ep">Endpoint (p. ej. https://tu-host/telemetria o http://localhost:3007)</label>
+    <input id="ep" placeholder="https://…" autocomplete="off">
+    <label for="kl">Clave de lectura (solo vive en tu localStorage)</label>
+    <input id="kl" type="password" placeholder="TEL_CLAVE_LECTURA" autocomplete="off">
+    <div style="margin-top:12px"><button id="btnCon">Conectar</button></div>
+    <div class="estado" id="est"></div>
+  </div>
+  <div id="barraCon">
+    conectado a <code id="epVer">—</code>
+    <button class="mini ghost" id="btnCambiar">cambiar</button>
+  </div>
+
+  <div id="paneles" style="display:none">
+
+    <div class="kpis">
+      <div class="kpi"><div class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg>Eventos hoy</div>
+        <div class="val grad display" id="kEv">—</div><div class="pie" id="kEvPie">de un total de —</div></div>
+      <div class="kpi"><div class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg>Sesiones hoy</div>
+        <div class="val grad display" id="kSes">—</div><div class="pie">arrancadas hoy</div></div>
+      <div class="kpi"><div class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Jugadores</div>
+        <div class="val display" id="kJug">—</div><div class="pie">perfiles registrados</div></div>
+      <div class="kpi"><div class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12a7 7 0 0 1 14 0"/><path d="M2 12a10 10 0 0 1 20 0"/><circle cx="12" cy="16" r="2"/></svg>En línea</div>
+        <div class="val display" id="kVivo">—</div><div class="pie">últimos 120 s</div></div>
+      <div class="kpi"><div class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>Duración media</div>
+        <div class="val display" id="kDur">—</div><div class="pie">últimas 100 sesiones</div></div>
+      <div class="kpi"><div class="lab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>FPS medio</div>
+        <div class="val display" id="kFps">—</div><div class="pie">latidos recientes</div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card"><h2 class="display">Sesiones y jugadores nuevos
+        <span class="nota">30 días</span></h2>
+        <div class="graf" id="gDau"></div></div>
+      <div class="card"><h2 class="display">Plataformas
+        <span class="nota">sesiones 30 días</span></h2>
+        <div class="graf" id="gPlat"></div></div>
+    </div>
+
+    <div class="grid">
+      <div class="card"><h2 class="display">Economía por día
+        <span class="nota">suma de movimientos eco</span></h2>
+        <div class="graf" id="gEco"></div></div>
+      <div class="card"><h2 class="display">Top eventos
+        <span class="nota">30 días</span></h2>
+        <div class="graf" id="gTop"></div></div>
+    </div>
+
+    <div class="grid3">
+      <div class="card"><h2 class="display">Errores por tipo
+        <span class="nota">30 días</span></h2>
+        <div class="graf" id="gErr" style="height:230px"></div></div>
+      <div class="card"><h2 class="display">Retención
+        <span class="nota">cohortes 30 días</span></h2>
+        <div class="reten" id="reten">
+          <div><b class="display" style="color:var(--acc2)">—</b><small>D+1</small></div>
+          <div><b class="display" style="color:var(--acc)">—</b><small>D+7</small></div>
+          <div><b class="display" style="color:var(--ok)">—</b><small>D+30</small></div>
+        </div>
+        <div class="sinEc" id="retenPie" style="padding:8px 0"></div></div>
+      <div class="card"><h2 class="display">En línea ahora
+        <span class="nota">refresco 30 s</span></h2>
+        <div class="scrollX"><table id="tVivo"></table></div></div>
+    </div>
+
+    <div class="card"><h2 class="display">Jugadores
+      <span class="nota">clic en una fila → perfil completo</span></h2>
+      <div class="scrollX"><table id="tJug"></table></div></div>
+
+    <div class="card"><h2 class="display">Sesiones recientes</h2>
+      <div class="scrollX"><table id="tSes"></table></div></div>
+
+    <div class="card"><h2 class="display">Consola SQL
+      <span class="nota">solo SELECT · el colector rechaza el resto</span></h2>
+      <div style="margin-bottom:8px">
+        <button class="mini ghost" data-sql="SELECT cat, ev, COUNT(*) n FROM eventos GROUP BY cat, ev ORDER BY n DESC LIMIT 20">top eventos</button>
+        <button class="mini ghost" data-sql="SELECT nombre, pais, sesiones, eventos, plat FROM jugadores ORDER BY ultima_vista DESC LIMIT 20">jugadores</button>
+        <button class="mini ghost" data-sql="SELECT ev, COUNT(*) n FROM eventos WHERE cat='error' GROUP BY ev ORDER BY n DESC LIMIT 12">errores</button>
+        <button class="mini ghost" data-sql="SELECT parte AS moneda_accion, SUM(val) total, COUNT(*) n FROM eventos WHERE cat='eco' GROUP BY parte ORDER BY total DESC LIMIT 15">economía</button>
+      </div>
+      <textarea id="sql" placeholder="SELECT …"></textarea>
+      <div style="margin-top:10px"><button class="mini" id="btnSql">Ejecutar</button></div>
+      <div class="estado err" id="sqlErr"></div>
+      <div class="scrollX" style="margin-top:8px"><table id="tSql"></table></div>
+    </div>
+
+  </div>
+
+  <footer>
+    Telémetro propio (MIT) · la clave de lectura nunca sale de tu navegador ·
+    identidad = pid anónimo persistente + nombre elegido por el jugador +
+    país del locale del SO · IP solo como red truncada (/24).
+  </footer>
+</div>
+
+<div id="velo"><div id="modal">
+  <div class="mHead">
+    <div class="avatar" id="mAv">?</div>
+    <div><h3 class="display" id="mNom">Perfil</h3>
+      <div class="pid2" id="mPid" title="clic para copiar">—</div></div>
+    <button class="mini ghost cerrar" id="mCerrar">cerrar</button>
+  </div>
+  <div class="tags" id="mTags"></div>
+  <div class="grid" style="margin-top:6px">
+    <div><h4>Monedas · eco agregado</h4>
+      <div class="scrollX"><table id="mEco"></table></div>
+      <h4>Campeonatos · champ_rank</h4>
+      <div class="scrollX"><table id="mChamp"></table></div></div>
+    <div><h4>Sesiones</h4>
+      <div class="scrollX"><table id="mSes"></table></div>
+      <h4>Últimos eventos</h4>
+      <div class="scrollX"><table id="mEv"></table></div></div>
+  </div>
+</div></div>
+
+<div id="toast">copiado</div>
+<script src="vendor/echarts.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s)
+  .replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HAS_EC = typeof echarts !== 'undefined';
+let EP = '', KL = '', pidSel = null, ultAct = 0;
+const graficas = {};
+
+const dt = ts => ts ? new Date(ts).toLocaleString('es-ES',
+  { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const durTxt = s => s >= 86400 ? (s/86400).toFixed(1) + ' d'
+  : s >= 3600 ? Math.floor(s/3600) + 'h' + Math.round(s%3600/60) + 'm'
+  : s >= 60 ? Math.round(s/60) + ' min' : (s || 0) + ' s';
+const nLoc = n => Number(n || 0).toLocaleString('es-ES');
+const hoy0 = () => { const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+
+async function api(ruta) {
+  const resp = await fetch(EP + ruta, { headers: { 'X-TEL-Clave': KL } });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  return resp.json();
+}
+
+/* ── gráficas (ECharts con degradación) ─────────────────── */
+function graf(id, opt) {
+  const el = $(id);
+  if (!HAS_EC) { el.innerHTML =
+    '<div class="sinEc">gráficas no disponibles — falta vendor/echarts.min.js</div>';
+    return; }
+  opt.backgroundColor = 'transparent';
+  opt.textStyle = { color: '#9AA7BD', fontFamily: 'system-ui, sans-serif' };
+  if (!opt.tooltip) opt.tooltip = { trigger: 'axis' };
+  opt.tooltip.backgroundColor = '#131C36';
+  opt.tooltip.borderColor = 'rgba(148,163,184,.3)';
+  opt.tooltip.textStyle = { color: '#E8EDF7', fontSize: 12 };
+  if (graficas[id]) { graficas[id].setOption(opt, true); return; }
+  graficas[id] = echarts.init(el, null, { renderer: 'canvas' });
+  graficas[id].setOption(opt);
+}
+window.addEventListener('resize', () =>
+  Object.values(graficas).forEach(g => g.resize()));
+
+const ejeX = fechas => ({ type: 'category', data: fechas,
+  axisLine: { lineStyle: { color: 'rgba(148,163,184,.25)' } },
+  axisTick: { show: false }, axisLabel: { color: '#5B6B85', fontSize: 10 } });
+const ejeY = () => ({ type: 'value',
+  splitLine: { lineStyle: { color: 'rgba(148,163,184,.10)' } },
+  axisLabel: { color: '#5B6B85', fontSize: 10 } });
+const areaGrad = c1 => ({ color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+  colorStops: [{ offset: 0, color: c1 + '55' }, { offset: 1, color: c1 + '05' }] } });
+const barGrad = (c1, c2, horizontal) => ({ type: 'linear',
+  x: 0, y: horizontal ? 0 : 1, x2: 1, y2: horizontal ? 1 : 0,
+  colorStops: [{ offset: 0, color: c2 }, { offset: 1, color: c1 }] });
+
+function gDau(serie) {
+  const f = serie.map(x => x.dia.slice(5));
+  graf('gDau', { grid: { left: 40, right: 14, top: 30, bottom: 24 },
+    legend: { data: ['sesiones', 'nuevos'], top: 0, right: 0,
+      textStyle: { color: '#9AA7BD', fontSize: 11 } },
+    xAxis: ejeX(f), yAxis: ejeY(), series: [
+      { name: 'sesiones', type: 'line', smooth: true, symbol: 'none',
+        data: serie.map(x => x.valor), lineStyle: { color: '#6366F1', width: 2.5 },
+        itemStyle: { color: '#6366F1' }, areaStyle: areaGrad('#6366F1') },
+      { name: 'nuevos', type: 'line', smooth: true, symbol: 'none',
+        data: (serieNuevos || []).map(x => x.valor),
+        lineStyle: { color: '#22D3EE', width: 2 }, itemStyle: { color: '#22D3EE' },
+        areaStyle: areaGrad('#22D3EE') }] });
+}
+function gPlat(filas) {
+  graf('gPlat', { tooltip: { trigger: 'item' },
+    legend: { bottom: 0, textStyle: { color: '#9AA7BD', fontSize: 11 } },
+    series: [{ type: 'pie', radius: ['52%', '76%'], center: ['50%', '44%'],
+      itemStyle: { borderRadius: 8, borderColor: '#111A30', borderWidth: 2 },
+      label: { color: '#E8EDF7', formatter: '{b}\n{c}' },
+      data: filas.map((f, i) => ({ name: f.plat || '2d', value: f.v,
+        itemStyle: { color: ['#6366F1', '#22D3EE', '#34D399'][i % 3] } })) }] });
+}
+function gEco(filas) {
+  const f = filas.slice(-45);
+  graf('gEco', { grid: { left: 48, right: 14, top: 20, bottom: 24 },
+    xAxis: ejeX(f.map(x => String(x.d).slice(-4))), yAxis: ejeY(),
+    series: [{ type: 'bar', data: f.map(x => Math.round(x.v)),
+      barMaxWidth: 26, barCategoryGap: '40%',
+      itemStyle: { borderRadius: [4, 4, 0, 0],
+        color: barGrad('#0EA5E9', '#22D3EE', false) } }] });
+}
+function gTopH(id, filas, c1, c2) {
+  const f = filas.slice(0, 10);
+  const cat = { type: 'category', data: f.map(x => x.ev || x.e || '—'),
+    axisLine: { lineStyle: { color: 'rgba(148,163,184,.25)' } },
+    axisTick: { show: false }, axisLabel: { color: '#9AA7BD', fontSize: 10 } };
+  const val = { type: 'value',
+    splitLine: { lineStyle: { color: 'rgba(148,163,184,.10)' } },
+    axisLabel: { color: '#5B6B85', fontSize: 10 } };
+  graf(id, { grid: { left: 130, right: 26, top: 12, bottom: 24 },
+    xAxis: val, yAxis: cat,
+    series: [{ type: 'bar', data: f.map(x => x.v),
+      barMaxWidth: 16,
+      itemStyle: { borderRadius: [0, 4, 4, 0],
+        color: barGrad(c1, c2, true) } }] });
+}
+
+/* ── tablas ─────────────────────────────────────────────── */
+function tabla(el, columnas, filas, clic) {
+  if (!filas || !filas.length) { el.innerHTML =
+    '<tr><td class="vacio">— sin datos —</td></tr>'; return; }
+  el.innerHTML = '<tr>' + columnas.map(c => '<th' + (c.num ? ' class="num"' : '') + '>' +
+    esc(c.t) + '</th>').join('') + '</tr>' +
+    filas.map(f => '<tr' + (clic ? ' class="clic" data-pid="' + esc(f.pid) + '"' : '') + '>' +
+      columnas.map(c => '<td' + (c.num ? ' class="num"' : '') + '>' +
+        esc(c.v(f)) + '</td>').join('') + '</tr>').join('');
+  if (clic) el.querySelectorAll('tr.clic').forEach(tr =>
+    tr.onclick = () => perfil(tr.dataset.pid));
+}
+
+/* ── panel principal ────────────────────────────────────── */
+let serieNuevos = [];
+async function refresca() {
+  try {
+    const sal = await api('/api/health');
+    const vivo = await api('/api/en_linea');
+    const jug = await api('/api/jugadores?orden=ultima_vista');
+    const ses = await api('/api/sesiones?dias=365');
+    const dau = await api('/api/consulta?tipo=dau&dias=30');
+    serieNuevos = (await api('/api/consulta?tipo=nuevos&dias=30')).resultado || [];
+    const plat = await api('/api/consulta?tipo=plataformas&dias=30');
+    const top = await api('/api/consulta?tipo=top_eventos&dias=30');
+    const errs = await api('/api/consulta?tipo=errores&dias=30');
+    const ret = await api('/api/consulta?tipo=retencion&dias=30');
+    const hoy = hoy0();
+    const kEvHoy = await api('/api/sql?q=' +
+      encodeURIComponent('SELECT COUNT(*) n FROM eventos WHERE ts > ' + hoy));
+    const kSesHoy = await api('/api/sql?q=' +
+      encodeURIComponent('SELECT COUNT(*) n FROM sesiones WHERE t_ini > ' + hoy));
+    const kFps = await api('/api/sql?q=' + encodeURIComponent(
+      "SELECT props FROM eventos WHERE ev='latido' AND ts > " +
+      (hoy - 21600000) + ' ORDER BY ts DESC LIMIT 50'));
+    const kEco = await api('/api/sql?q=' + encodeURIComponent(
+      "SELECT (ts/86400000) d, SUM(val) v FROM eventos WHERE cat='eco'" +
+      ' GROUP BY d ORDER BY d LIMIT 60'));
+
+    $('kEv').textContent = nLoc(kEvHoy.filas[0].n);
+    $('kEvPie').textContent = 'de un total de ' + nLoc(sal.eventos);
+    $('kSes').textContent = nLoc(kSesHoy.filas[0].n);
+    $('kJug').textContent = nLoc(jug.total);
+    $('kVivo').textContent = nLoc(vivo.total);
+    // duración media: sólo sesiones plausibles (< 24 h) — un sid reutilizado
+    // entre días infla la fila y no es una sesión real
+    const durs = (ses.resultado || []).slice(0, 100)
+      .map(f => f.dur_s || 0).filter(s => s > 0 && s < 86400);
+    $('kDur').textContent = durs.length ?
+      durTxt(durs.reduce((a, b) => a + b, 0) / durs.length) : '—';
+    const fps = kFps.filas.map(f => { try {
+      return JSON.parse(f.props || '{}').fps; } catch { return null; } })
+      .filter(x => x > 0);
+    $('kFps').textContent = fps.length ?
+      Math.round(fps.reduce((a, b) => a + b, 0) / fps.length) : '—';
+
+    $('nVivo').textContent = nLoc(vivo.total);
+    $('tAct').textContent = new Date().toLocaleTimeString('es-ES',
+      { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    ultAct = Date.now();
+    setDot('vivo');
+
+    gDau(dau.resultado || []);
+    gPlat(plat.resultado || []);
+    gEco(kEco.filas || []);
+    gTopH('gTop', (top.resultado || []).map(f =>
+      ({ ev: f.ev, v: f.v })), '#6366F1', '#22D3EE');
+    const porErr = {};
+    (errs.resultado || []).forEach(f => porErr[f.ev] = (porErr[f.ev] || 0) + f.v);
+    gTopH('gErr', Object.entries(porErr).map(([ev, v]) => ({ ev, v }))
+      .sort((a, b) => b.v - a.v), '#F59E0B', '#F87171');
+    const rt = ret.resultado || {};
+    const chips = $('reten').children;
+    chips[0].firstChild.textContent = rt.D1 != null ? rt.D1 + '%' : '—';
+    chips[1].firstChild.textContent = rt.D7 != null ? rt.D7 + '%' : '—';
+    chips[2].firstChild.textContent = rt.D30 != null ? rt.D30 + '%' : '—';
+    $('retenPie').textContent = rt.D1 != null ?
+      'vuelve a los 1 / 7 / 30 días tras su primera sesión' :
+      'sin cohortes suficientes todavía';
+
+    tabla($('tVivo'), [
+      { t: 'nombre', v: f => f.nombre || '(sin nombre)' },
+      { t: 'pid', v: f => (f.pid || '').slice(0, 10) },
+      { t: 'plat', v: f => f.plat || '2d' },
+      { t: 'país', v: f => f.pais || '—' },
+      { t: 'inicio', v: f => dt(f.t_ini) },
+      { t: 'actividad', v: f => dt(f.t_fin) }], vivo.resultado);
+    tabla($('tJug'), [
+      { t: 'nombre', v: f => f.nombre || '(sin nombre)' },
+      { t: 'pid', v: f => (f.pid || '').slice(0, 10) },
+      { t: 'país', v: f => f.pais || '—' },
+      { t: 'plat', v: f => f.plat || '2d' },
+      { t: 'sesiones', v: f => f.sesiones, num: 1 },
+      { t: 'eventos', v: f => f.eventos, num: 1 },
+      { t: 'primera', v: f => dt(f.primera_vista) },
+      { t: 'última', v: f => dt(f.ultima_vista) }],
+      (jug.resultado || []).slice(0, 60), true);
+    tabla($('tSes'), [
+      { t: 'nombre', v: f => f.nombre || '(sin nombre)' },
+      { t: 'plat', v: f => f.plat || '2d' },
+      { t: 'red', v: f => f.ip_red || '—' },
+      { t: 'inicio', v: f => dt(f.t_ini) },
+      { t: 'duración', v: f => durTxt(f.dur_s) },
+      { t: 'ev', v: f => f.n_ev, num: 1 }],
+      (ses.resultado || []).slice(0, 14));
+    $('sqlErr').textContent = '';
+    if (pidSel && $('velo').classList.contains('abierto')) perfil(pidSel, true);
+  } catch (e) {
+    setDot('fallo');
+    $('tAct').textContent = 'sin conexión (' + e.message + ')';
+  }
+}
+function setDot(modo) {
+  $('dotVivo').className = 'dot ' +
+    (modo === 'vivo' ? 'vivo' : modo === 'fallo' ? 'fallo' : 'espera');
+}
+
+/* ── perfil (modal) ─────────────────────────────────────── */
+async function perfil(pid, silencio) {
+  pidSel = pid;
+  try {
+    const r = await api('/api/jugador?pid=' + encodeURIComponent(pid));
+    const d = r.resultado || {};
+    const j = d.jugador || {};
+    $('mAv').textContent = (j.nombre || '?').charAt(0).toUpperCase();
+    $('mNom').textContent = j.nombre || '(sin nombre)';
+    $('mPid').textContent = 'pid ' + (j.pid || pid);
+    $('mTags').innerHTML =
+      '<span>país ' + esc(j.pais || '—') + '</span>' +
+      '<span>plat ' + esc(j.plat || '—') + '</span>' +
+      '<span>sesiones ' + esc(j.sesiones || 0) + '</span>' +
+      '<span>eventos ' + esc(j.eventos || 0) + '</span>' +
+      '<span>primera ' + dt(j.primera_vista) + '</span>' +
+      '<span>última ' + dt(j.ultima_vista) + '</span>';
+    tabla($('mEco'), [{ t: 'moneda', v: f => f.moneda },
+      { t: 'acción', v: f => f.accion },
+      { t: 'total', v: f => Math.round(f.total), num: 1 },
+      { t: 'movs', v: f => f.n, num: 1 }], d.eco || []);
+    tabla($('mChamp'), [{ t: 'fecha', v: f => dt(f.ts) },
+      { t: 'campeonato', v: f => f.parte || '—' }, { t: 'evento', v: f => f.ev }],
+      d.champ || []);
+    tabla($('mSes'), [{ t: 'inicio', v: f => dt(f.t_ini) },
+      { t: 'plat', v: f => f.plat || '2d' }, { t: 'ev', v: f => f.n_ev, num: 1 }],
+      d.sesiones || []);
+    tabla($('mEv'), [{ t: 'fecha', v: f => dt(f.ts) }, { t: 'cat', v: f => f.cat },
+      { t: 'evento', v: f => f.ev },
+      { t: 'valor', v: f => f.val == null ? '—' : f.val, num: 1 }],
+      d.ultimos || []);
+    $('velo').classList.add('abierto');
+  } catch (e) { if (!silencio) toast('perfil: ' + e.message); }
+}
+$('mCerrar').onclick = () => { $('velo').classList.remove('abierto'); pidSel = null; };
+$('velo').onclick = e => {
+  if (e.target === $('velo')) { $('velo').classList.remove('abierto'); pidSel = null; } };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { $('velo').classList.remove('abierto'); pidSel = null; } });
+$('mPid').onclick = () => {
+  try { navigator.clipboard.writeText($('mPid').textContent); toast('pid copiado'); }
+  catch { /* */ } };
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('ver');
+  clearTimeout(window.__tt); window.__tt = setTimeout(() =>
+    t.classList.remove('ver'), 1600);
+}
+
+/* ── SQL ────────────────────────────────────────────────── */
+async function sql(q) {
+  $('sqlErr').textContent = '';
+  try {
+    const r = await api('/api/sql?q=' + encodeURIComponent(q));
+    const filas = r.filas || [];
+    tabla($('tSql'), (filas[0] ? Object.keys(filas[0]) : ['(vacío)'])
+      .map(k => ({ t: k, v: f => f[k], num: typeof f[k] === 'number' })), filas);
+  } catch (e) { $('sqlErr').textContent = 'SQL: ' + e.message; }
+}
+$('btnSql').onclick = () => sql($('sql').value.trim());
+document.querySelectorAll('button[data-sql]').forEach(b =>
+  b.onclick = () => { $('sql').value = b.dataset.sql; sql(b.dataset.sql); });
+
+/* ── conexión + ciclo de vida ───────────────────────────── */
+function conectar() {
+  EP = $('ep').value.trim().replace(/\/+$/, '');
+  KL = $('kl').value.trim();
+  if (!EP) { $('est').className = 'estado err';
+    $('est').textContent = 'endpoint requerido'; return; }
+  try { localStorage.setItem('pp_metricas_ep', EP);
+        localStorage.setItem('pp_metricas_k', KL); } catch { /* */ }
+  $('est').className = 'estado ok';
+  $('est').textContent = 'conectando a ' + EP + ' …';
+  setDot('espera');
+  $('paneles').style.display = 'block';
+  $('wizard').style.display = 'none';
+  $('barraCon').style.display = 'flex';
+  $('epVer').textContent = EP;
+  refresca();
+  clearInterval(window.__vivo);
+  window.__vivo = setInterval(refresca, 30000);
+}
+$('btnCon').onclick = conectar;
+$('btnRef').onclick = refresca;
+$('btnCambiar').onclick = () => {
+  $('wizard').style.display = 'block';
+  $('barraCon').style.display = 'none';
+};
+setInterval(() => {
+  if (!ultAct) return;
+  const s = Math.round((Date.now() - ultAct) / 1000);
+  if (s > 5 && !$('tAct').textContent.startsWith('sin conexión'))
+    $('tAct').textContent = 'hace ' + s + ' s';
+}, 1000);
+try {
+  const cfg = window.PP_METRICAS || {};
+  $('ep').value = localStorage.getItem('pp_metricas_ep') || cfg.endpoint || '';
+  $('kl').value = localStorage.getItem('pp_metricas_k') || '';
+  if ($('ep').value) conectar();
+} catch { /* localStorage bloqueado */ }
+</script>
+</body>
+</html>

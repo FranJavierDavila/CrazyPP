@@ -54,7 +54,18 @@
     localStorage.setItem('ppxr_actualizado', String(Date.now()));
     sessionStorage.clear();
   } catch (e) { /* no es crítico */ }
-  document.getElementById('t').textContent = 'LISTO — abriendo el juego…';
+  // SON18 · PRUEBA VISUAL para el dueño: la página pregunta a la RED qué
+  // versión servirá y lo muestra antes de abrir el juego — si esta línea y
+  // el badge del juego no coinciden, el casco sigue sirviendo caché vieja.
+  let verTxt = '';
+  try {
+    const r = await fetch('PAGES-VERSION.txt?r=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) {
+      const mv = (await r.text()).match(/version=(\S+)/);
+      if (mv) verTxt = 'NUEVA VERSIÓN: ' + mv[1].toUpperCase() + ' — ';
+    }
+  } catch (e) { /* sin versión visible: seguimos igual */ }
+  document.getElementById('t').textContent = verTxt + 'LISTO — abriendo el juego…';
   setTimeout(() => { location.replace('game.html?r=' + Date.now()); }, 1200);
 })();
 </script>

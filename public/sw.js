@@ -19,8 +19,9 @@
  *  · Sólo GET same-origin: el worker de telemetría (workers.dev) y PeerJS
  *    pasan de largo.
  *  · Sin precarga pesada: en install sólo la CÁSCARA (game.html + manifest
- *    + iconos); lo demás se cachea al volar. game.html pesa ~10 MB: la
- *    instalación no duplica el peso.
+ *    + iconos); lo demás se cachea al volar. game.html pesa ~3,2 MB en
+ *    disco (~1,0 MB gzip en tránsito — FX9: el comentario decía ~10 MB,
+ *    era del monolito pre-modularización y ya nadie se lo creía).
  * ===================================================================== */
 
 const CACHE = 'crazypp-v3.14.1-FLU1';   // ← SELLO: bump_version.py lo parchea
@@ -42,8 +43,13 @@ const SHELL = [
   './modules/avatar_ik.js',
 ];
 
-/* Rutas (relativas al scope /CrazyPP/) que son DATOS VIVOS: red primero. */
-const VIVAS = [/\/championships\//, /\/ugc\//, /\/PAGES-VERSION\.txt$/, /\/robots\.txt$/, /\/telemetria\.html$/];
+/* Rutas (relativas al scope /CrazyPP/) que son DATOS VIVOS: red primero.
+ * OPT1c · los .glb entran aquí (lección r98 aplicada a los modelos): el
+ * cache-first eterno colaba el GLB VIEJO de la caché aunque el CDN ya
+ * sirviera el corregido (el dueño seguía viendo los avatares rotos de la
+ * OPT1 tras el fix OPT1b) — ahora red primero con la caché como red de
+ * seguridad offline; mismo patrón que ya usan los campeonatos. */
+const VIVAS = [/\/championships\//, /\/ugc\//, /\/PAGES-VERSION\.txt$/, /\/robots\.txt$/, /\/telemetria\.html$/, /\/catalogo_avatares\.json$/, /\.glb$/];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -136,7 +142,7 @@ self.addEventListener('fetch', (event) => {
   let url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;   // worker telemetría · PeerJS · Ko-fi
-  if (url.pathname.endsWith('/game.html')) {
+  if (url.pathname.endsWith('/game.html') || url.pathname.endsWith('/constructor_avatares.html')) {
     event.respondWith(redPrimero(req, 8000));
     return;
   }

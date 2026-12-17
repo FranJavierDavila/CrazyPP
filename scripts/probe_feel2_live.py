@@ -38,8 +38,9 @@ async def main():
 
         tune = await pg.evaluate(
             "() => (window.__PP_FEEL2_TUNE && Object.keys(window.__PP_FEEL2_TUNE)) || null")
-        afirma('__PP_FEEL2_TUNE expuesto en el juego vivo',
-               tune is not None and len(tune) == 4, tune)
+        # fase 317: la 5.ª palanca cintaGrazeMu (B2) entra en el MISMO registro
+        afirma('__PP_FEEL2_TUNE expuesto en el juego vivo (5 palancas desde fase 317)',
+               tune is not None and len(tune) == 5, tune)
         vals = await pg.evaluate(
             "() => ({g: window.__PP_FEEL2_TUNE.matSpinGain, r: window.__PP_FEEL2_TUNE.matSpinRef,"
             " k: window.__PP_FEEL2_TUNE.matKickZ, m: window.__PP_FEEL2_TUNE.matKickMax})")

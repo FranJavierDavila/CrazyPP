@@ -297,17 +297,34 @@ export const RESP_TUNE = {
  *    del que golpea). Convención derivada del Magnus del módulo (topspin
  *    ⇔ ω_x·vz > 0) y de la superficie del contacto (u_bottom = −ω_x·r):
  *    Δv_z = +matKickZ·spin.x·r, acotado a matKickMax (m/s).
+ *  · B2 (fase 317 · FIS7) · PATADA EN EL ROCE POR ENCIMA — completa la
+ *    propuesta 3·2 en la rama que B no cubría: la bola que BESA la BANDA
+ *    (yC ≥ netTopY, cruce limpio con roce) apoya su BASE sobre el tape
+ *    (misma geometría que el bote en mesa — contacto abajo) y esa rama
+ *    seguía ESCALANDO el giro sin Δv tangencial. La ecuación es LA MISMA
+ *    de la casa (doctrina FIS1 · bounceOnTable): slip ux = vx + r·ωz ·
+ *    uz = vz − r·ωx con el giro ENTRANTE al contacto (el frotado escalado
+ *    es pérdida lumped, NO el slip), impulso de cascarón (m_eff = 2/5·m)
+ *    con TOPE DE COULOMB cintaGrazeMu·Jn — Jn es el impulso normal que la
+ *    rama YA aplica (vyPre − |vel.y| post, exacto con y sin red blanda):
+ *    un roce casi horizontal
+ *    apenas patan; un loop cargado SALE PROPULSADO, una cortada se AHOGA.
+ *    Acoplo Δωx = −(3/2r)·Δvz · Δωz = +(3/2r)·Δvx y tope
+ *    slip/(1+cascaronAcoplo) — el freno jamás invierte el deslizamiento.
  * KILL-SWITCHES VIVOS: window.__PP_FEEL2_TUNE es el MISMO objeto — poner
- * matSpinGain = 0 o matKickZ = 0 en runtime mata A o B sin tocar nada más
- * (y matSpinRef/matKickMax siguen siendo palancas). Con FIS off la ruta A
- * no existe (invariante del interruptor, byte a byte); con matKickZ = 0 la
- * red queda byte a byte. QA headless: por import (sin window). */
+ * matSpinGain = 0 o matKickZ = 0 o cintaGrazeMu = 0 en runtime mata A, B
+ * o B2 sin tocar nada más (y matSpinRef/matKickMax siguen siendo
+ * palancas). Con FIS off la ruta A no existe (invariante del interruptor,
+ * byte a byte); con matKickZ = 0 y cintaGrazeMu = 0 la red queda byte a
+ * byte. QA headless: por import (sin window). */
 export const FEEL2_TUNE = {
   matSpinGain: 0.07,      // A · e adicional máx por backspin entrante
   matSpinRef: 80,         // A · |ω| tangencial (rad/s) que satura el efecto
   matKickZ: 0.6,          // B · s de la patada (Δv = k·ω_x·r_ball)
   matKickMax: 0.30,       // B · techo de la patada (m/s) — sutil, nunca volleys
-};
+  cintaGrazeMu: 0.25,     // B2 · fricción bola↔cinta en el roce por encima
+};                       //      (cinta lisa real: bajo la mesa 0.22→0.60 ·
+                         //       0 = legado byte a byte — kill-switch)
 try { window.__PP_FEEL2_TUNE = FEEL2_TUNE; } catch (e) { /* headless: QA por import */ }
 
 /* SDF del disco con grosor (pala), en espacio LOCAL (origen = centro de la
@@ -2422,9 +2439,47 @@ function collideNet(ball, prevZ, prev, events) {
       dirZ: -(Math.sign(from) || 1), flexImpulse: soft });
   } else {
     // cuerpo: la tela viva absorbe algo más de empuje y giro residual.
-    vel.z *= RESP_TUNE.netCuerpoVelZ * (1 - 0.25 * soft);
-    vel.y *= RESP_TUNE.netCuerpoVelY * (1 - 0.15 * soft);
-    spin.multiplyScalar(RESP_TUNE.netCuerpoSpin * (1 - 0.10 * soft));
+    const vyPre = Math.abs(vel.y);            // impulso normal que esta rama va a aplicar
+    const wxPre = spin.x, wzPre = spin.z;     // giro ENTRANTE al roce (el slip REAL del
+    vel.z *= RESP_TUNE.netCuerpoVelZ * (1 - 0.25 * soft);   //  punto de contacto: la fricción
+    vel.y *= RESP_TUNE.netCuerpoVelY * (1 - 0.15 * soft);   //  ve el giro completo — el
+    spin.multiplyScalar(RESP_TUNE.netCuerpoSpin * (1 - 0.10 * soft));  //  escalado es pérdida
+    // FIS7 (fase 317) · PATADA DE CINTA EN EL ROCE POR ENCIMA — completa la
+    // propuesta 3·2 que r-FEEL2-B cubrió en la TELA (yC < netTopY). La bola
+    // que BESA la BANDA apoya su BASE sobre el tape (misma geometría que el
+    // bote en mesa — contacto abajo): LA MISMA ecuación de la casa (FIS1 ·
+    // bounceOnTable) — slip ux = vx + r·ωz · uz = vz − r·ωx, impulso de
+    // cascarón (m_eff = 2/5·m) con TOPE DE COULOMB cintaGrazeMu·Jn (Jn = el
+    // impulso normal que esta rama YA aplicó) y acoplo Δωx = −(3/2r)·Δvz ·
+    // Δωz = +(3/2r)·Δvx. Tope slip/(1+cascaronAcoplo): el freno JAMÁS
+    // invierte el deslizamiento (doctrina BLOC1). Un loop cargado que besa
+    // la banda SALE PROPULSADO (pasa rozada), una cortada se AHOGA (muere
+    // en la red) y un roce casi horizontal apenas patan (el presupuesto es
+    // el impulso normal real). Kill-switch: cintaGrazeMu = 0 → byte a byte.
+    if (FEEL2_TUNE.cintaGrazeMu > 0) {
+      const r = DIMS.ballRadius;
+      const slipX = vel.x + r * wzPre;
+      const slipZ = vel.z - r * wxPre;
+      const slip = Math.hypot(slipX, slipZ);
+      // Jn = el impulso normal REAL que esta rama aplicó (vyPre − |vy| post):
+      // con soft=0 es (1−netCuerpoVelY)·|vy| de siempre; con red blanda la
+      // cesión soft entra en el presupuesto (física exacta, no aproximada).
+      const jN = vyPre - Math.abs(vel.y);
+      if (slip > 1e-4 && jN > 1e-4) {
+        let dvx = -slipX * BOTE_TUNE.cascaronInercia * FEEL2_TUNE.cintaGrazeMu;
+        let dvz = -slipZ * BOTE_TUNE.cascaronInercia * FEEL2_TUNE.cintaGrazeMu;
+        const dvm = Math.hypot(dvx, dvz);
+        const cap = Math.min(FEEL2_TUNE.cintaGrazeMu * jN,
+                             slip / (1 + BOTE_TUNE.cascaronAcoplo));
+        if (dvm > cap) { const s = cap / dvm; dvx *= s; dvz *= s; }
+        vel.x += dvx;
+        vel.z += dvz;
+        // acoplo giro-velocidad del cascarón (idéntico a bounceOnTable)
+        const kf = BOTE_TUNE.cascaronAcoplo / r;
+        spin.x += -kf * dvz;
+        spin.z += +kf * dvx;
+      }
+    }
     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone(),
       isTape: false, point: { x: xC, y: yC }, normal: Math.sign(from) || 1,
       dirZ: -(Math.sign(from) || 1),

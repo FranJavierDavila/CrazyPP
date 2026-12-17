@@ -211,7 +211,13 @@ function guiaTexto(m) {
     '   El estado del manifest manda: sólo «publicado» aparece en el menú.',
     '   Previsualizar sin publicar: abre el juego con ?champ=' + m.id,
     '',
-  ]).join('\n');
+  ]).concat(m.ventana ? [
+    'VENTANA DE ACTIVACIÓN: ' + m.ventana.desde + ' → ' + m.ventana.hasta,
+    '   Fuera de esas fechas el campeonato NO sale en el menú (?champ=' + m.id + ' sí).',
+    '   MM-DD se repite cada año (temporada); YYYY-MM-DD es un evento puntual.',
+    '   Se ajusta después con: python3 scripts/catalogo_champs.py ventana ' + m.id + ' --desde MM-DD --hasta MM-DD',
+    '',
+  ] : []).join('\n');
 }
 
 /* ------------------------------------------------------------ bindings */
@@ -220,6 +226,7 @@ const BIND = [
   ['f_tema', 'tema', 'txt'], ['f_titulo_es', 'title.es', 'txt'], ['f_titulo_en', 'title.en', 'txt'],
   ['f_desc_es', 'description.es', 'txt'], ['f_desc_en', 'description.en', 'txt'],
   ['f_storage', 'storage', 'txt'],
+  ['f_ventana_desde', 'ventana.desde', 'txt'], ['f_ventana_hasta', 'ventana.hasta', 'txt'],
   ['f_rival_nombre', 'rival.name', 'txt'], ['f_rival_kind', 'rival.kind', 'txt'],
   ['f_rival_alto', 'rivalVisual.alto', 'num'], ['f_rival_ext', 'rivalVisual.ext', 'txt'],
   ['f_rival_celebracion', 'rival.personalidad.celebracion', 'txt'],
@@ -535,6 +542,18 @@ function manifestFinal() {
   m.storage = 'pp_champ_' + m.id + '_*';
   m.rival.id = m.id + '_rival';
   m.contract = 1;
+  // r-CH1 · ventana de activación: incompleta o malformada NO se exporta
+  // (un campeonato sin ventana es SIEMPRE activo — nunca mudo por accidente)
+  if (m.ventana) {
+    m.ventana.desde = String(m.ventana.desde || '').trim();
+    m.ventana.hasta = String(m.ventana.hasta || '').trim();
+    const rxV = /^(\d{4}-)?\d{2}-\d{2}$/;
+    if (!m.ventana.desde || !m.ventana.hasta ||
+        !rxV.test(m.ventana.desde) || !rxV.test(m.ventana.hasta)) {
+      aviso('⚠ Ventana incompleta o malformada (se espera MM-DD o YYYY-MM-DD) — NO se exporta: el campeonato queda SIEMPRE activo.', 'err');
+      delete m.ventana;
+    }
+  }
   if (m.mapa && m.mapa.modo === 'arte') {
     if (!m.mapa.arte) { delete m.mapa.nodos; }
     if (m.mapa.nodos && m.mapa.nodos.length !== m.stages.length) {
@@ -556,6 +575,15 @@ function validar(man) {
   if (!/^[a-z0-9_-]{2,24}$/.test(m.id || '')) errs.push('id inválido (^[a-z0-9_-]{2,24}$)');
   if (!m.title || !m.title.es) errs.push('title.es obligatorio');
   if ((m.title && m.title.es || '').length > 40) errs.push('title.es supera 40 caracteres');
+  if (m.ventana) {
+    const rxV = /^(\d{4}-)?\d{2}-\d{2}$/;
+    if (!rxV.test(String(m.ventana.desde || '').trim()) ||
+        !rxV.test(String(m.ventana.hasta || '').trim())) {
+      errs.push('ventana requiere desde/hasta MM-DD (recurrente anual) o YYYY-MM-DD (absoluta)');
+    } else {
+      oks.push('ventana ' + String(m.ventana.desde).trim() + ' → ' + String(m.ventana.hasta).trim() + ': fuera de fechas NO sale en el menú (?champ=<id> sí)');
+    }
+  }
   const etapas = m.stages || [];
   if (etapas.length < 2) errs.push('al menos 2 etapas');
   const ids = new Set();

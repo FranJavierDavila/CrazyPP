@@ -1,5 +1,3 @@
-# SHA256 del game.html que produjo esta división (sello 3.14.1-FLU1 · paquete SA1,
-# fase 311 · háptica modulada del golpeo + spin del jugador sagrado en el saque +
-# chispas de impacto; golden re-estampado a mano — bump_version.py destructivo en
-# este linaje, desviación declarada §174)
-b5dc2c367cc91522d9750e7fcd36de6b70ddb62dedc481548a6ba997f165d096
+# SHA256 del game.html que produjo esta división (3.15.0-CH1, fase 313 · CH1 · VENTANA DE ACTIVACIÓN DE CAMPEONATOS (temporadas) + GESTOR DE CATÁLOGO OFFLINE; sello actualizado
+# por _r313_parche_ch1.py: parche CH1 sobre el artefacto con la capa PAL1+FLU1 intacta (camino PAL1/FLU1 — el rebuild desde fuentes destruiría la capa de parche)
+5501ea0ab0bf80846783b8eefb50eede9207331520f692fb4f900a4f3f77023d

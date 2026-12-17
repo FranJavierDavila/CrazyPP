@@ -160,6 +160,12 @@ dialog pre {
         <div class="campo corto"><label>storage</label><input id="f_storage" readonly></div>
         <div class="campo largo"><label>nota de versión (notes +)</label><input id="f_note" placeholder="v2 · qué cambia en esta versión"></div>
       </div>
+      <div class="fila">
+        <div class="campo corto"><label>ventana · desde (MM-DD o YYYY-MM-DD)</label><input id="f_ventana_desde" placeholder="10-01"></div>
+        <div class="campo corto"><label>ventana · hasta</label><input id="f_ventana_hasta" placeholder="11-03"></div>
+        <div class="campo"><label>temporada (opcional)</label>
+          <p class="ayuda">Activación por fechas (r-CH1): fuera de la ventana el campeonato NO sale en el menú (?champ=&lt;id&gt; lo abre para previsualizar). <b>MM-DD</b> se repite cada año (temporadas); <b>YYYY-MM-DD</b> es un evento puntual. Giro de año permitido (10-01→01-06 = octubre a enero). Vacío = siempre activo. Se ajusta a posteriori con <span class="kbd">scripts/catalogo_champs.py ventana &lt;id&gt;</span>.</p></div>
+      </div>
     </div>
   </section>
 
@@ -320,9 +326,9 @@ dialog pre {
 </main>
 
 <footer>
-  <b>EL TALLER UGC 2.0</b> · Crazy Ping Pong · herramienta aparte del juego, sin dependencias, todo local.<br>
+  <b>EL TALLER UGC 2.0</b> · Crazy Ping Pong · herramienta aparte del juego, sin dependencias, TODO LOCAL y OFFLINE (ábrelo como fichero: todo funciona salvo el listado de campeonatos del juego, que pide el fetch; usa «Cargar manifest.json»).<br>
   Exporta el <span class="kbd">manifest.json</span> (y la guía con los assets citados) a <span class="kbd">public/championships/&lt;id&gt;/</span>.
-  Fabricación por comandos: <span class="kbd">scripts/gen_campeonato.py</span> + <span class="kbd">scripts/qa_plantilla.py</span>.
+  Añadir/quitar del catálogo y fechas de temporada por comandos: <span class="kbd">scripts/catalogo_champs.py</span> · fabricación: <span class="kbd">scripts/gen_campeonato.py</span> + <span class="kbd">scripts/qa_plantilla.py</span>.
 </footer>
 
 <dialog id="dlgPresets">
@@ -596,7 +602,13 @@ function guiaTexto(m) {
     '   El estado del manifest manda: sólo «publicado» aparece en el menú.',
     '   Previsualizar sin publicar: abre el juego con ?champ=' + m.id,
     '',
-  ]).join('\n');
+  ]).concat(m.ventana ? [
+    'VENTANA DE ACTIVACIÓN: ' + m.ventana.desde + ' → ' + m.ventana.hasta,
+    '   Fuera de esas fechas el campeonato NO sale en el menú (?champ=' + m.id + ' sí).',
+    '   MM-DD se repite cada año (temporada); YYYY-MM-DD es un evento puntual.',
+    '   Se ajusta después con: python3 scripts/catalogo_champs.py ventana ' + m.id + ' --desde MM-DD --hasta MM-DD',
+    '',
+  ] : []).join('\n');
 }
 
 /* ------------------------------------------------------------ bindings */
@@ -605,6 +617,7 @@ const BIND = [
   ['f_tema', 'tema', 'txt'], ['f_titulo_es', 'title.es', 'txt'], ['f_titulo_en', 'title.en', 'txt'],
   ['f_desc_es', 'description.es', 'txt'], ['f_desc_en', 'description.en', 'txt'],
   ['f_storage', 'storage', 'txt'],
+  ['f_ventana_desde', 'ventana.desde', 'txt'], ['f_ventana_hasta', 'ventana.hasta', 'txt'],
   ['f_rival_nombre', 'rival.name', 'txt'], ['f_rival_kind', 'rival.kind', 'txt'],
   ['f_rival_alto', 'rivalVisual.alto', 'num'], ['f_rival_ext', 'rivalVisual.ext', 'txt'],
   ['f_rival_celebracion', 'rival.personalidad.celebracion', 'txt'],
@@ -920,6 +933,18 @@ function manifestFinal() {
   m.storage = 'pp_champ_' + m.id + '_*';
   m.rival.id = m.id + '_rival';
   m.contract = 1;
+  // r-CH1 · ventana de activación: incompleta o malformada NO se exporta
+  // (un campeonato sin ventana es SIEMPRE activo — nunca mudo por accidente)
+  if (m.ventana) {
+    m.ventana.desde = String(m.ventana.desde || '').trim();
+    m.ventana.hasta = String(m.ventana.hasta || '').trim();
+    const rxV = /^(\d{4}-)?\d{2}-\d{2}$/;
+    if (!m.ventana.desde || !m.ventana.hasta ||
+        !rxV.test(m.ventana.desde) || !rxV.test(m.ventana.hasta)) {
+      aviso('⚠ Ventana incompleta o malformada (se espera MM-DD o YYYY-MM-DD) — NO se exporta: el campeonato queda SIEMPRE activo.', 'err');
+      delete m.ventana;
+    }
+  }
   if (m.mapa && m.mapa.modo === 'arte') {
     if (!m.mapa.arte) { delete m.mapa.nodos; }
     if (m.mapa.nodos && m.mapa.nodos.length !== m.stages.length) {
@@ -941,6 +966,15 @@ function validar(man) {
   if (!/^[a-z0-9_-]{2,24}$/.test(m.id || '')) errs.push('id inválido (^[a-z0-9_-]{2,24}$)');
   if (!m.title || !m.title.es) errs.push('title.es obligatorio');
   if ((m.title && m.title.es || '').length > 40) errs.push('title.es supera 40 caracteres');
+  if (m.ventana) {
+    const rxV = /^(\d{4}-)?\d{2}-\d{2}$/;
+    if (!rxV.test(String(m.ventana.desde || '').trim()) ||
+        !rxV.test(String(m.ventana.hasta || '').trim())) {
+      errs.push('ventana requiere desde/hasta MM-DD (recurrente anual) o YYYY-MM-DD (absoluta)');
+    } else {
+      oks.push('ventana ' + String(m.ventana.desde).trim() + ' → ' + String(m.ventana.hasta).trim() + ': fuera de fechas NO sale en el menú (?champ=<id> sí)');
+    }
+  }
   const etapas = m.stages || [];
   if (etapas.length < 2) errs.push('al menos 2 etapas');
   const ids = new Set();

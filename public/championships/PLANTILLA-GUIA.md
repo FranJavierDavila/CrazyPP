@@ -50,7 +50,36 @@ juego, botón «Nueva plantilla…»): presets clásico/rápido/pruebas, carga y
 de los campeonatos publicados, validación en vivo y exportación del `manifest.json`
 con una **guía del campeonato** (los assets citados y los 4 pasos con el id ya
 rellenado). El `index.js` se copia de `_plantilla/` cambiando el `MOD_ID` — la
-guía exportada lo explica paso a paso.
+guía exportada lo explica paso a paso. **TODO funciona OFFLINE**: abre el fichero
+ directamente en el navegador (file://) y edita; lo único que pide red es el
+listado de campeonatos del juego (usa entonces «Cargar manifest.json»).
+
+### 1b · Gestionar el catálogo offline (r-CH1 · fase 313)
+
+```bash
+# Tabla del catálogo: id · estado · ventana · título (todo desde el disco)
+python3 scripts/catalogo_champs.py lista
+
+# Añadir / quitar del catálogo (quita NO borra la carpeta: solo sale del índice)
+python3 scripts/catalogo_champs.py añade bosque
+python3 scripts/catalogo_champs.py quita bosque
+
+# Ciclo de vida (solo 'publicado' sale en el menú)
+python3 scripts/catalogo_champs.py estado bosque publicado
+
+# VENTANA DE ACTIVACIÓN por fechas — campeonatos de temporada:
+python3 scripts/catalogo_champs.py ventana halloween --desde 10-01 --hasta 11-03
+python3 scripts/catalogo_champs.py ventana navidad   --desde 12-01 --hasta 01-06  # giro de año ✓
+python3 scripts/catalogo_champs.py ventana evento    --desde 2027-02-14 --hasta 2027-02-21
+python3 scripts/catalogo_champs.py ventana bosque --quita   # volver a SIEMPRE ACTIVO
+```
+
+`MM-DD` = ventana **recurrente cada año** (temporadas); `YYYY-MM-DD` = **absoluta**
+(evento puntual). Extremos inclusivos; giro de año permitido. **Fuera de ventana el
+campeonato NO aparece en el menú** — y `?champ=<id>` lo sigue abriendo para
+previsualizar, igual que los borradores. Sin ventana (o malformada) = siempre
+activo. Cada cambio sube la versión del manifest y deja nota; el gestor es puro
+stdlib y funciona **sin servidor ni despliegue** (también en local offline).
 
 ---
 

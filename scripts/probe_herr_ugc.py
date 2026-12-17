@@ -143,6 +143,31 @@ async def main():
         afirma('G · la guía cita el id y la fábrica',
                'halloween' in guia and 'gen_campeonato.py' in guia and 'qa_plantilla.py' in guia)
 
+        # H · r-CH1 · ventana de activación en el editor (BIND en vivo)
+        await pg.evaluate("() => document.getElementById('dlgJson').close()")
+        await pg.fill('#f_ventana_desde', '10-01')
+        await pg.fill('#f_ventana_hasta', '11-03')
+        await pg.click('#btnExportar')
+        await pg.wait_for_timeout(200)
+        man_json = await pg.evaluate(
+            "() => JSON.parse(document.getElementById('dlgJsonPre').textContent)")
+        afirma('H · la ventana editada llega al manifest exportado (BIND en vivo)',
+               man_json.get('ventana', {}).get('desde') == '10-01'
+               and man_json.get('ventana', {}).get('hasta') == '11-03')
+        guia2 = await pg.evaluate(
+            "() => guiaTexto(JSON.parse(document.getElementById('dlgJsonPre').textContent))")
+        afirma('H · la guía exportada lleva la sección VENTANA',
+               'VENTANA DE ACTIVACIÓN: 10-01 → 11-03' in guia2
+               and 'catalogo_champs.py' in guia2)
+        await pg.evaluate("() => document.getElementById('dlgJson').close()")
+        await pg.fill('#f_ventana_desde', '')
+        await pg.click('#btnExportar')
+        await pg.wait_for_timeout(200)
+        man_json = await pg.evaluate(
+            "() => JSON.parse(document.getElementById('dlgJsonPre').textContent)")
+        afirma('H · ventana incompleta NO se exporta (siempre activo, sin trampas)',
+               'ventana' not in man_json)
+
         await b.close()
 
     print('-' * 70)

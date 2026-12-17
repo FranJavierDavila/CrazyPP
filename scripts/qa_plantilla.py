@@ -97,6 +97,31 @@ def valida(carpeta, compat):
     if man.get("contract") != 1:
         AVISO("contract != 1 (el núcleo actual habla contract 1)")
 
+    # ---- r-CH1 · ventana de activación (temporadas) ----
+    vent = man.get("ventana")
+    if vent:
+        patron = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$|^(\d{2})-(\d{2})$")
+        mal = []
+        for k in ("desde", "hasta"):
+            s = str(vent.get(k, "") or "").strip()
+            m = patron.match(s)
+            if not m:
+                mal.append("%s '%s' (esperado MM-DD o YYYY-MM-DD)" % (k, s))
+                continue
+            mes = int(m.group(2) or m.group(4)); dia = int(m.group(3) or m.group(5))
+            if not (1 <= mes <= 12 and 1 <= dia <= 31):
+                mal.append("%s '%s' (mes/día fuera de rango)" % (k, s))
+        if mal:
+            (AVISO if compat else FALLO)("ventana malformada (el núcleo la ignora y el campeonato queda siempre activo): " + " · ".join(mal))
+        else:
+            v_a = vent.get("desde").strip().startswith("20") or len(vent.get("desde").strip()) == 10
+            v_b = vent.get("hasta").strip().startswith("20") or len(vent.get("hasta").strip()) == 10
+            tipo = "absoluta" if (v_a and v_b) else "recurrente anual"
+            OK("ventana de activación %s: %s → %s (extremos inclusivos; fuera de ventana NO sale en el menú, ?champ=<id> sí)" % (
+                tipo, vent.get("desde"), vent.get("hasta")))
+    elif "ventana" in man:
+        (AVISO if compat else FALLO)("ventana vacía: quítala o rellénala (desde/hasta)")
+
     t = man.get("title", {})
     if not isinstance(t, dict) or not t.get("es"):
         FALLO("title.es obligatorio")

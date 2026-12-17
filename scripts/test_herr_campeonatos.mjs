@@ -116,7 +116,7 @@ if (r.status === 0 && /sincronizado/.test(r.stdout)) {
   G.ok('public/ugc/index.html montado EXACTO desde scripts/editor_ugc_src/');
 } else G.bad('el editor servido NO coincide con las fuentes: ' + (r.stdout + r.stderr).slice(-200));
 const servido = fs.readFileSync(path.join(RAIZ, 'public', 'ugc', 'index.html'), 'utf8');
-for (const marca of ['dlgPresets', 'btnDescargarGuia', 'conectarCampos', 'btnCargarVivo', 'presetCard', 'guiaTexto']) {
+for (const marca of ['dlgPresets', 'btnDescargarGuia', 'conectarCampos', 'btnCargarVivo', 'presetCard', 'guiaTexto', 'f_ventana_desde', 'catalogo_champs']) {
   if (servido.includes(marca)) G.ok('editor lleva ' + marca);
   else G.bad('editor SIN ' + marca);
 }
@@ -127,6 +127,101 @@ for (const ph of ['__CSS__', '__CUERPO__', '__APP__']) {
 r = RUN('node', ['--check', path.join(RAIZ, 'scripts', 'editor_ugc_src', 'app.js')]);
 if (r.status === 0) G.ok('sintaxis del app.js fuente verificada por node');
 else G.bad('app.js con error de sintaxis: ' + r.stderr.slice(-200));
+
+console.log('— E · VENTANA DE ACTIVACIÓN (unidades de c11 + filtro en list()) —');
+const c11src = fs.readFileSync(path.join(RAIZ, 'src', 'game', 'core', 'c11_champloader.js'), 'utf8');
+const extraeFn = (nombre) => {
+  const m = c11src.match(new RegExp('export function ' + nombre + '\\([\\s\\S]*?\\n\\}'));
+  if (!m) return null;
+  return m[0].replace(/^export /, '');
+};
+const codigo = extraeFn('ventanaActiva') + '\n' + extraeFn('fechaHoyStr');
+if (codigo.includes('function ventanaActiva') && codigo.includes('function fechaHoyStr')) {
+  G.ok('ventanaActiva + fechaHoyStr extraídas de c11 (exportadas, fin de la pieza)');
+} else {
+  G.bad('no se pudieron extraer las funciones de ventana de c11');
+}
+const { ventanaActiva } = new Function(codigo + '\nreturn { ventanaActiva };')();
+const CASOS = [
+  ['ausente → siempre activo', [undefined, '2026-12-17'], true],
+  ['null → siempre activo', [null, '2026-12-17'], true],
+  ['incompleta → siempre activo', [{ desde: '10-01' }, '2026-12-17'], true],
+  ['malformada → fail-open (visible, no mudo)', [{ desde: 'navidad', hasta: 'xx' }, '2026-12-17'], true],
+  ['anual DENTRO', [{ desde: '10-01', hasta: '11-03' }, '2026-10-15'], true],
+  ['anual extremo DESDE inclusivo', [{ desde: '10-01', hasta: '11-03' }, '2026-10-01'], true],
+  ['anual extremo HASTA inclusivo', [{ desde: '10-01', hasta: '11-03' }, '2026-11-03'], true],
+  ['anual FUERA antes', [{ desde: '10-01', hasta: '11-03' }, '2026-09-30'], false],
+  ['anual FUERA después', [{ desde: '10-01', hasta: '11-03' }, '2026-11-04'], false],
+  ['giro de año DENTRO (diciembre)', [{ desde: '12-01', hasta: '01-06' }, '2026-12-25'], true],
+  ['giro de año DENTRO (enero)', [{ desde: '12-01', hasta: '01-06' }, '2027-01-03'], true],
+  ['giro de año FUERA (verano)', [{ desde: '12-01', hasta: '01-06' }, '2026-06-10'], false],
+  ['giro de año FUERA (febrero)', [{ desde: '12-01', hasta: '01-06' }, '2027-02-01'], false],
+  ['absoluta DENTRO', [{ desde: '2027-02-14', hasta: '2027-02-21' }, '2027-02-20'], true],
+  ['absoluta extremo inclusivo', [{ desde: '2027-02-14', hasta: '2027-02-21' }, '2027-02-21'], true],
+  ['absoluta FUERA (año anterior)', [{ desde: '2027-02-14', hasta: '2027-02-21' }, '2026-02-20'], false],
+  ['absoluta con giro de año', [{ desde: '2026-12-24', hasta: '2027-01-06' }, '2026-12-31'], true],
+];
+for (const [nombre, args, esperado] of CASOS) {
+  const got = ventanaActiva(args[0], args[1]);
+  if (got === esperado) G.ok('ventanaActiva: ' + nombre);
+  else G.bad('ventanaActiva «' + nombre + '» → ' + got + ' (esperado ' + esperado + ')');
+}
+if (c11src.includes('ventanaActiva(e.manifest && e.manifest.ventana, fechaHoyStr())')) {
+  G.ok('list() del champloader filtra por la ventana');
+} else G.bad('list() NO filtra por la ventana');
+
+console.log('— F · GESTOR DE CATÁLOGO OFFLINE (catalogo_champs.py) —');
+// el gestor opera sobre public/championships/<id> (lo que el juego carga):
+// el campeonato de prueba se crea ahí y se limpia al terminar
+const destF = path.join(RAIZ, 'public', 'championships', 'temporada_prueba');
+r = RUN('python3', ['-I', 'scripts/gen_campeonato.py', '--id', 'temporada_prueba',
+  '--titulo-es', 'Temporada de Prueba', '--dest', destF]);
+if (r.status === 0) G.ok('campeonato de prueba para el gestor creado');
+else G.bad('gen del campeonato de prueba falló');
+const idxBackupF = fs.readFileSync(IDX);
+r = RUN('python3', ['-I', 'scripts/catalogo_champs.py', 'lista']);
+if (r.status === 0 && /CATÁLOGO DE CAMPEONATOS/.test(r.stdout) && /halloween/.test(r.stdout)) {
+  G.ok('lista: tabla del catálogo con los campeonatos del juego');
+} else G.bad('lista falló: ' + (r.stdout + r.stderr).slice(-200));
+r = RUN('python3', ['-I', 'scripts/catalogo_champs.py', 'añade', 'temporada_prueba']);
+const idxF = JSON.parse(fs.readFileSync(IDX, 'utf8'));
+if (r.status === 0 && [idxF.championships.map((e) => (typeof e === 'string' ? e : e.id))].flat().includes('temporada_prueba')) {
+  G.ok('añade: entrada en el índice (v' + idxF.version + ')');
+} else G.bad('añade falló: ' + (r.stdout + r.stderr).slice(-200));
+r = RUN('python3', ['-I', 'scripts/catalogo_champs.py', 'estado', 'temporada_prueba', 'listo']);
+let manF = JSON.parse(fs.readFileSync(path.join(destF, 'manifest.json'), 'utf8'));
+if (r.status === 0 && manF.estado === 'listo' && /estado borrador → listo/.test(r.stdout)) {
+  G.ok('estado: ciclo de vida escrito en el manifest con nota (v' + manF.version + ')');
+} else G.bad('estado falló: ' + (r.stdout + r.stderr).slice(-200));
+r = RUN('python3', ['-I', 'scripts/catalogo_champs.py', 'ventana', 'temporada_prueba', '--desde', '10-01', '--hasta', '11-03']);
+manF = JSON.parse(fs.readFileSync(path.join(destF, 'manifest.json'), 'utf8'));
+if (r.status === 0 && manF.ventana && manF.ventana.desde === '10-01' && manF.ventana.hasta === '11-03') {
+  G.ok('ventana: recurrente anual escrita en el manifest (10-01 → 11-03)');
+} else G.bad('ventana falló: ' + (r.stdout + r.stderr).slice(-200));
+r = RUN('python3', ['-I', 'scripts/qa_plantilla.py', '--compat', destF]);
+if (r.status === 0 && /ventana de activación recurrente anual/.test(r.stdout)) {
+  G.ok('qa_plantilla valida la ventana (línea OK en --compat sin arte)');
+} else G.bad('qa_plantilla no valida la ventana: ' + r.stdout.slice(-200));
+manF.ventana = { desde: 'navidad', hasta: 'no-se' };
+fs.writeFileSync(path.join(destF, 'manifest.json'), JSON.stringify(manF, null, 1));
+r = RUN('python3', ['-I', 'scripts/qa_plantilla.py', destF]);
+if (r.status !== 0 && /ventana malformada/.test(r.stdout)) {
+  G.ok('qa_plantilla FALLA con ventana malformada (el núcleo la ignora y queda siempre activo)');
+} else G.bad('qa_plantilla NO marca la ventana malformada');
+r = RUN('python3', ['-I', 'scripts/catalogo_champs.py', 'ventana', 'temporada_prueba', '--quita']);
+manF = JSON.parse(fs.readFileSync(path.join(destF, 'manifest.json'), 'utf8'));
+if (r.status === 0 && !manF.ventana) G.ok('ventana --quita: siempre activo de nuevo');
+else G.bad('ventana --quita falló: ' + (r.stdout + r.stderr).slice(-200));
+r = RUN('python3', ['-I', 'scripts/catalogo_champs.py', 'quita', 'temporada_prueba']);
+const idxF2 = JSON.parse(fs.readFileSync(IDX, 'utf8'));
+if (r.status === 0 && ![idxF2.championships.map((e) => (typeof e === 'string' ? e : e.id))].flat().includes('temporada_prueba')) {
+  G.ok('quita: salida del índice (la carpeta queda en el disco hasta limpiarla)');
+} else G.bad('quita falló: ' + (r.stdout + r.stderr).slice(-200));
+fs.writeFileSync(IDX, idxBackupF);
+const idxRest = JSON.parse(fs.readFileSync(IDX, 'utf8'));
+if (idxRest.version === 31) G.ok('índice restaurado byte a byte tras el gestor (v31)');
+else G.bad('índice NO restaurado (v' + idxRest.version + ')');
+fs.rmSync(destF, { recursive: true, force: true });
 
 console.log('—');
 console.log('ARNÉS HERRAMIENTA DE CAMPEONATOS: ' + G.res());

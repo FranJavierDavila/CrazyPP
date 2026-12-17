@@ -40,6 +40,12 @@
         <div class="campo corto"><label>storage</label><input id="f_storage" readonly></div>
         <div class="campo largo"><label>nota de versión (notes +)</label><input id="f_note" placeholder="v2 · qué cambia en esta versión"></div>
       </div>
+      <div class="fila">
+        <div class="campo corto"><label>ventana · desde (MM-DD o YYYY-MM-DD)</label><input id="f_ventana_desde" placeholder="10-01"></div>
+        <div class="campo corto"><label>ventana · hasta</label><input id="f_ventana_hasta" placeholder="11-03"></div>
+        <div class="campo"><label>temporada (opcional)</label>
+          <p class="ayuda">Activación por fechas (r-CH1): fuera de la ventana el campeonato NO sale en el menú (?champ=&lt;id&gt; lo abre para previsualizar). <b>MM-DD</b> se repite cada año (temporadas); <b>YYYY-MM-DD</b> es un evento puntual. Giro de año permitido (10-01→01-06 = octubre a enero). Vacío = siempre activo. Se ajusta a posteriori con <span class="kbd">scripts/catalogo_champs.py ventana &lt;id&gt;</span>.</p></div>
+      </div>
     </div>
   </section>
 
@@ -200,9 +206,9 @@
 </main>
 
 <footer>
-  <b>EL TALLER UGC 2.0</b> · Crazy Ping Pong · herramienta aparte del juego, sin dependencias, todo local.<br>
+  <b>EL TALLER UGC 2.0</b> · Crazy Ping Pong · herramienta aparte del juego, sin dependencias, TODO LOCAL y OFFLINE (ábrelo como fichero: todo funciona salvo el listado de campeonatos del juego, que pide el fetch; usa «Cargar manifest.json»).<br>
   Exporta el <span class="kbd">manifest.json</span> (y la guía con los assets citados) a <span class="kbd">public/championships/&lt;id&gt;/</span>.
-  Fabricación por comandos: <span class="kbd">scripts/gen_campeonato.py</span> + <span class="kbd">scripts/qa_plantilla.py</span>.
+  Añadir/quitar del catálogo y fechas de temporada por comandos: <span class="kbd">scripts/catalogo_champs.py</span> · fabricación: <span class="kbd">scripts/gen_campeonato.py</span> + <span class="kbd">scripts/qa_plantilla.py</span>.
 </footer>
 
 <dialog id="dlgPresets">

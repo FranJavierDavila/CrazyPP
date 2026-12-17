@@ -1,10 +1,10 @@
 {
-  "version": "3.14.1-FLU1",
-  "fase": 309,
-  "faseNombre": "FLU1 · continuidad visual de la bola (interpolación del subpaso)",
+  "version": "3.15.0-CH1",
+  "fase": 313,
+  "faseNombre": "CH1 · VENTANA DE ACTIVACIÓN DE CAMPEONATOS (temporadas) + GESTOR DE CATÁLOGO OFFLINE",
   "sdk": "1.6.0",
   "fecha": "2026-12-17",
-  "hub": "v3141-flu1",
+  "hub": "v3150-ch1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -12,7 +12,7 @@
     "estacion_orbital": 16,
     "halloween": 4
   },
-  "nota": "FLU1 (espec del dueño: eliminar «microarrastres» y «teletransportes» de la bola en VR): la malla mostraba ball.pos CUANTIZADO a la rejilla de subpasos de 1/480 s del motor — a 72/90 Hz el dt del frame no es múltiplo exacto de h y el nº de subpasos integrados oscila ±1 por frame (6,7,7… a 72 Hz), así que la bola ondulaba ±5 % de velocidad con saltos de hasta 1 subpaso (9-17 mm en rally). CURA en public/game.html SIN tocar el motor: alpha = ball.__ppAcc/MAX_SUBSTEP_DT ∈ [0,1) (el residuo EXACTO del acumulador por bola del módulo, leído de la propia bola) y render = pos − vel·h·(1−alpha) (equivalente de primer orden a la interpolación de Fiedler): retardo CONSTANTE de 1 subpaso (2,08 ms) sin ondulación, jamás extrapola al futuro. Guardia anti-teletransporte por recorrido (vel·dt + 2 cm: saque/rescate/handoff renderizan exacto). Estela (ancla a mesh.position) y sombra de contacto (pasa de ball.pos a ballMesh.position) alineadas con lo renderizado. Interruptor PASO_TUNE.visInterp (false = copy legado byte a byte). La física (ball.pos/vel/spin, colisionadores, árbitro, eventos) queda byte a byte — módulo intacto. Base: contenido FIS3 desplegado (CDN 2f440c7a…) recuperado en el árbol desde origin/pages 95a33aca (fuente_commit 91dc347cd, no empujada) + sellos alineados a 3.14.1-FLU1 sin bump_version.py (su paso de build_game regeneraría desde fuentes PAL1/older y destruiría el contenido FIS3 recuperado).",
-  "tamano": 3150647,
-  "golden": "b5dc2c367cc91522d9750e7fcd36de6b70ddb62dedc481548a6ba997f165d096"
+  "nota": "CH1 (encargo del dueño: herramienta offline + añadir/quitar campeonatos + activación por fechas): man.ventana = { desde, hasta } — 'MM-DD' recurrente cada año (temporadas: halloween 10-01→11-03) o 'YYYY-MM-DD' absoluta (evento puntual), extremos inclusivos y giro de año permitido (10-01→01-06 = octubre a enero). c11 · list() filtra la ventana: fuera de fechas el campeonato NO sale en el menú y ?champ=<id> lo sigue abriendo para previsualizar (igual que los borradores); ventanaActiva/fechaHoyStr puras al final de la pieza (exportadas para el arnés headless — el ensamblador exige class ChampLoader en la 1.ª línea). Sin ventana o malformada = SIEMPRE activo (compatibilidad total: los 7 manifests no la declaran y no cambian un byte de menú; filosofía visible-no-mudo). Schema: ventana con patrón ^([0-9]{4}-)?[0-9]{2}-[0-9]{2}$ · qa_plantilla la valida (malformada = AVISO en compat / FALLO en plantilla). GESTOR OFFLINE scripts/catalogo_champs.py (stdlib pura, sin servidor): lista · añade · quita (saca del índice, la carpeta queda) · estado (ciclo de vida en el manifest con nota + versión) · ventana (--desde/--hasta/--quita). TALLER UGC 2.0: campos ventana.desde/hasta en IDENTIDAD (BIND en vivo, export limpia la ventana vacía o malformada sin trampas) + guía exportada con la sección VENTANA + nota de uso OFFLINE (file://). APLICADO EN DOBLE PISTA (camino PAL1/FLU1): el artefacto public/game.html lleva el parche CH1 (helpers + filtro de list() + sellos internos 3.15.0-CH1) con las capas PAL1 (__PP_CHAMP_ARC) y FLU1 (visInterp) INTACTAS — el rebuild desde fuentes las destruiría (lección FLU1) · la fuente src/game/core/c11_champloader.js queda como espejo para el futuro rebuild integral (allí las helpers van exportadas).",
+  "tamano": 3306663,
+  "golden": "5501ea0ab0bf80846783b8eefb50eede9207331520f692fb4f900a4f3f77023d"
 }

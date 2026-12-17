@@ -313,8 +313,12 @@ export class ChampLoader {
     const lang = (typeof __ppLang !== 'undefined' && __ppLang === 'en') ? 'en' : 'es';
     // v2.125: el catálogo público son SOLO los publicados (los borradores se
     // prueban con ?champ=<id>; los incompatibles se avisan en consola).
+    // r-CH1: los campeonatos de temporada salen del menú FUERA de su
+    // ventana (man.ventana) — ?champ=<id> sigue abriéndolos para
+    // previsualizar, igual que los borradores.
     return this.entries
       .filter((e) => (e.estado || 'publicado') === 'publicado')
+      .filter((e) => ventanaActiva(e.manifest && e.manifest.ventana, fechaHoyStr()))
       .sort((a, b) => ((a.orden == null ? 99 : a.orden) -
                        (b.orden == null ? 99 : b.orden)) ||
              String(a.id).localeCompare(String(b.id)))
@@ -1191,4 +1195,47 @@ window.__PP_NORMAS = NORMAS_SKIN;   // v2.135 · gancho QA (el módulo no expone
  * (public/game.html) y bump_version lo regeneró desde aquí — la ronda 21
  * lo rehace en la fuente. */
 const CHAMP_STAGE_TOTAL = CONFIG_TORNEOS.caminos;   // r61: alias del dato
+
+/* r-CH1 (fase 313) · VENTANA DE ACTIVACIÓN — campeonatos de temporada.
+ * man.ventana = { desde, hasta } con 'MM-DD' (recurrente cada año, para
+ * temporadas: halloween 10-01→11-03) o 'YYYY-MM-DD' (absoluta, evento
+ * puntual). Extremos INCLUSIVOS; se permite el giro de año (10-01→01-06
+ * = de octubre a enero). Sin ventana o vacía → SIEMPRE activo
+ * (compatibilidad: los 7 manifests actuales no la declaran y su
+ * comportamiento no cambia un byte). Una ventana MALFORMADA también deja
+ * pasar el campeonato — filosofía del módulo: visible, no mudo (lo roto
+ * lo avisa qa_plantilla, el menú no esconde campeonatos por accidente).
+ * Puras: sin reloj ni DOM (hoy llega como 'YYYY-MM-DD'); exportadas para
+ * el arnés headless — el ensamblador exige el token de identidad en la
+ * 1.ª línea de la pieza, así que viven al final, como CHAMP_STAGE_TOTAL. */
+export function ventanaActiva(v, hoy) {
+  if (!v || !v.desde || !v.hasta) return true;
+  const extrae = (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$|^(\d{2})-(\d{2})$/.exec(String(s).trim());
+    if (!m) return null;
+    if (m[1]) return { ano: +m[1], mes: +m[2], dia: +m[3], anual: false };
+    return { ano: null, mes: +m[4], dia: +m[5], anual: true };
+  };
+  const d = extrae(v.desde), h = extrae(v.hasta), t = extrae(hoy);
+  if (!d || !h || !t) return true;
+  if (d.anual || h.anual) {                    // recurrente: comparar mes-día
+    const a = d.mes * 100 + d.dia, b = h.mes * 100 + h.dia, c = t.mes * 100 + t.dia;
+    if (a <= b) return c >= a && c <= b;
+    return c >= a || c <= b;                   // giro de año
+  }
+  if (!t.ano) return true;                     // absoluta + hoy sin año: fail-open
+  const A = d.ano * 10000 + d.mes * 100 + d.dia,
+        B = h.ano * 10000 + h.mes * 100 + h.dia,
+        T = t.ano * 10000 + t.mes * 100 + t.dia;
+  if (A <= B) return T >= A && T <= B;
+  return T >= A || T <= B;                     // giro de año también en absolutas
+}
+
+export function fechaHoyStr() {
+  try {
+    const f = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return f.getFullYear() + '-' + p(f.getMonth() + 1) + '-' + p(f.getDate());
+  } catch (e) { return ''; }
+}
 

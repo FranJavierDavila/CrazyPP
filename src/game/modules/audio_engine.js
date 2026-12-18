@@ -1181,7 +1181,7 @@ export class GameAudio {
    *  sordo/hueco (~1,9 kHz, Q 1,8) — y desconecta TODOS sus nodos en
    *  onended (nada queda colgado hasta el GC del contexto). Con offC = 0 el
    *  camino es byte a byte el de siempre (sin nodo extra). */
-  _playReal(nombre, pan, gain, rate, offC = 0) {
+  _playReal(nombre, pan, gain, rate, offC = 0, offInt = 1) {
     try {
       this.kick();
       const buf = this._sfxBufs && this._sfxBufs[nombre];
@@ -1205,7 +1205,7 @@ export class GameAudio {
         const off = Math.max(0, Math.min(1, offC));
         filt = this.ctx.createBiquadFilter();
         filt.type = 'lowpass';
-        filt.frequency.value = 11000 - 9100 * (off * off);
+        filt.frequency.value = 11000 - 9100 * (off * off) * Math.max(0, Math.min(1, offInt));
         filt.Q.value = off > 0.65 ? 1.8 : 0.7;
         src.connect(filt); filt.connect(g);
       } else {
@@ -1232,7 +1232,7 @@ export class GameAudio {
     return (lo + (hi - lo) * s) * jit;
   }
 
-  paddle(pan, strength, offC = 0, speed = 0) {
+  paddle(pan, strength, offC = 0, speed = 0, pm = null) {
     const P = CONFIG_AUDIO.sfx.pala;   // r59: la fila MANDA
     const s = Math.max(P.piso, Math.min(1, strength));
     // r62: muestra real «tock» de goma+hoja — el tono sube con la velocidad
@@ -1246,9 +1246,32 @@ export class GameAudio {
       rate *= 1 + Math.min(0.12, (speed - 6.5) * 0.025);
       this._woodCrack(pan, speed);
     }
-    if (this._playReal('pala', pan, P.nivel * s, rate, offC)) return;
-    this.playNoise(0.05, 1400, 1.2, 0.55 * s, pan);
-    this.playOsc(190 - 40 * s, 110, 0.09, 'triangle', 0.5 * s, pan);
+    // SON18 · MODULACIÓN FÍSICA del golpe (sin muestras, sin red):
+    // pm = payload vivo del consumidor (game.html processEvents, objeto
+    // REUTILIZADO — cero asignaciones por impacto) con { on, spin,
+    // vOut, perfMax, am }. AM null / enabled = 0 ⇒ camino LEGADO byte a
+    // byte (kill-switch instantáneo sin rebuild).
+    const AM = (pm && pm.on === 1 && pm.am) ? pm.am : null;
+    const offInt = AM ? Math.max(0, Math.min(1, AM.offCFilter)) : 1;
+    if (this._playReal('pala', pan, P.nivel * s, rate, offC, offInt)) {
+      if (AM) this._brushLayer(pan, pm, off, s);
+      return;
+    }
+    if (!AM) {
+      this.playNoise(0.05, 1400, 1.2, 0.55 * s, pan);
+      this.playOsc(190 - 40 * s, 110, 0.09, 'triangle', 0.5 * s, pan);
+      return;
+    }
+    // SON18 · síntesis sin muestra: filtro/decay por punto dulce
+    // (offCFilter: centro limpio — canto/mango seco y apagado) y tono
+    // con jitter determinista anti-ametralladora.
+    const jS = this._amJitter(AM);
+    const dOff = off * offInt;
+    this.playNoise(0.05 - 0.015 * dOff, 1400 * (1 - 0.30 * dOff) * jS, 1.2,
+      0.55 * s, pan);
+    this.playOsc((190 - 40 * s) * jS, 110, 0.09 - 0.02 * dOff, 'triangle',
+      0.5 * s, pan);
+    this._brushLayer(pan, pm, off, s);
   }
 
   /** v3.7.1-FEEL2 · transitorio de MADERA del bottoming-out (18 ms): en los
@@ -1277,6 +1300,39 @@ export class GameAudio {
       };
       osc.start(t); osc.stop(t + 0.022);
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+  /* SON18 · MICRO-CAPA DE CEPILLADO (spin) del golpe de pala: ruido
+   * band-pass 2.5–6 kHz de 15–35 ms cuando |spin| ≥ spinThresh,
+   * proporcional al giro aplicado y atenuado por el punto dulce
+   * (offCFilter: el canto roza más seco). REUTILIZA this.noiseBuffer
+   * (cero asignaciones por disparo: sólo los nodos one-shot de siempre)
+   * y se salta en Máxima Fluidez (impactos secos y directos). */
+  _brushLayer(pan, pm, off, s) {
+    try {
+      const AM = pm.am;
+      if (pm.perfMax) return;
+      const spin = Number.isFinite(pm.spin) ? pm.spin : 0;
+      const th = Number.isFinite(AM.spinThresh) ? Math.max(0, AM.spinThresh) : 20;
+      if (spin < th) return;
+      const w = Math.min(1, (spin - th) / 30);   // saturación a +30 rad/s
+      const mix = Math.max(0, Math.min(1, AM.brushMix));
+      const offF = Math.max(0, Math.min(1, AM.offCFilter));
+      const g = 0.20 * mix * w * (1 - 0.35 * off * offF);
+      if (g < 0.008) return;
+      const jit = this._amJitter(AM);
+      const f0 = (2500 + 3500 * w) * jit;        // 2.5–6 kHz ± jitter
+      const dur = 0.035 - 0.020 * w;             // 35 → 15 ms (más giro = menos)
+      this.playNoise(dur, f0, 3.5, g, pan, 'bandpass');
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+  /* SON18 · jitter DETERMINISTA y ACOTADO ±pitchJitter (LCG con semilla
+   * fija por sesión — el mismo tren de disparos produce la misma
+   * variación; nada de Math.random en el camino de impacto). */
+  _amJitter(AM) {
+    this._amSeed = ((this._amSeed || 0x9E3779B9) * 1664525 + 1013904223) >>> 0;
+    const j = ((this._amSeed >>> 8) & 0xffff) / 65535;   // [0, 1]
+    const p = Math.max(0, Math.min(0.12, (AM && AM.pitchJitter) || 0));
+    return 1 - p + 2 * p * j;                            // [1−p, 1+p]
   }
   tableBounce(pan, strength, normX = 0, normZ = 0) {
     const P = CONFIG_AUDIO.sfx.mesa;   // r59: la fila MANDA
@@ -1311,17 +1367,28 @@ export class GameAudio {
    *  propia — modos inarmónicos con beating). Sin muestra: el pock seco.
    *  BLOC1 · PARTE 3.1 · la posición (x, z) modula el rate igual que el
    *  bote llano (el canto de una esquina responde más brillante). */
-  tableEdge(pan, strength, normX = 0, normZ = 0) {
+  tableEdge(pan, strength, normX = 0, normZ = 0, pm = null) {
     const P = CONFIG_AUDIO.sfx.canto;   // r59: la fila MANDA
     const s = Math.max(P.piso, Math.min(1, strength));
     const nx = Number.isFinite(normX) ? Math.min(1, Math.max(0, normX)) : 0;
     const nz = Number.isFinite(normZ) ? Math.min(1, Math.max(0, normZ)) : 0;
     const cuerpo = 0.88 + 0.2 * Math.max(nx, nz);
+    // SON18 · edgeWood: el canto SE RECONOCE SIN MIRAR — más hueco y
+    // agudo (rate × jitter determinista propio) y más SECO (tick de
+    // ataque 18 ms band-pass alto). pm absent / enabled = 0 ⇒ jit = 1
+    // y ew = 0: el camino es el legado byte a byte (×1 IEEE identidad).
+    const AM = (pm && pm.on === 1 && pm.am) ? pm.am : null;
+    const ew = (AM && !pm.perfMax) ? Math.max(0, Math.min(1, AM.edgeWood)) : 0;
+    const jit = AM ? this._amJitter(AM) : 1;
     if (this._playReal('canto', pan, P.nivel * s,
-        this._sfxRate(strength, P.tonoMin, P.tonoMax) * cuerpo)) return;
+        this._sfxRate(strength, P.tonoMin, P.tonoMax) * cuerpo * jit)) {
+      if (ew > 0) this.playNoise(0.018, 5200 * jit, 4, 0.14 * s * ew, pan, 'bandpass');
+      return;
+    }
     this.tableBounce(pan, s, normX, normZ);
+    if (ew > 0) this.playNoise(0.014, 4800 * jit, 4, 0.10 * s * ew, pan, 'bandpass');
   }
-  net(pan, strength, tang = 0) {
+  net(pan, strength, tang = 0, pm = null) {
     const P = CONFIG_AUDIO.sfx.red;   // r59: la fila MANDA
     const s = Math.max(P.piso, Math.min(1, Number.isFinite(strength) ? strength : 0.5));
     // BLOC1 · PARTE 3.2 · roce tangencial vs golpe seco: el ROCE (tang alta)
@@ -1330,15 +1397,40 @@ export class GameAudio {
     // c12 con la medida de c05 (tangNet/(tangNet+impactZ), roce suave ≥ 0.65).
     const tz = Number.isFinite(tang) ? Math.min(1, Math.max(0, tang)) : 0;
     const roce = tz > 0.5;
+    // SON18 · netSplit: separación TÍMBRICA cinta vs malla —
+    // · CINTA (roce superior/tangencial — cintaGrazeMu): chasquido CORTO
+    //   y TENSO (8–18 ms, band-pass ~3.6 kHz ± jitter + click cuadrado).
+    // · TELA (impacto en la malla): golpe SORDO amortiguado escalado por
+    //   la ENERGÍA del impacto (s² ∝ v²) — cuerpo grave corto.
+    // pm absent / enabled = 0 ⇒ AM null, jitR = 1 y split = 0: el cuerpo
+    // de arriba y estas llamadas son el legado byte a byte. En Máxima
+    // Fluidez las capas extra se saltan.
+    const AM = (pm && pm.on === 1 && pm.am) ? pm.am : null;
+    const split = (AM && !pm.perfMax) ? Math.max(0, Math.min(1, AM.netSplit)) : 0;
+    const jitR = AM ? this._amJitter(AM) : 1;
     if (this._playReal('red', pan, P.nivel * s * (roce ? 0.85 : 1),
-        this._sfxRate(s, P.tonoMin, P.tonoMax) * (1 - 0.2 * tz))) {
+        this._sfxRate(s, P.tonoMin, P.tonoMax) * (1 - 0.2 * tz) * jitR)) {
       if (roce) this.playNoise(0.09, 620, 0.9, 0.06 + 0.06 * tz, pan, 'bandpass');
+      if (split > 0 && roce) {
+        this.playNoise(0.008 + 0.010 * (1 - split), 3600 * jitR, 6,
+          0.15 * s * split, pan, 'bandpass');
+        this.playOsc(1900 * jitR, 1250, 0.010, 'square', 0.06 * s * split, pan);
+      }
+      if (split > 0 && !roce) {
+        this.playOsc(150 * jitR, 95, 0.075, 'sine', 0.30 * s * s * split, pan);
+      }
       return;
     }
-    this.playOsc(210 * (1 - 0.18 * tz), 150 * (1 - 0.18 * tz), 0.1 + 0.05 * tz,
+    this.playOsc(210 * (1 - 0.18 * tz) * jitR, 150 * (1 - 0.18 * tz), 0.1 + 0.05 * tz,
       'sine', 0.35 * (1 - 0.25 * tz), pan);
     this.playNoise(0.06 + 0.04 * tz, 420 + 300 * tz, 1, 0.25 * (1 - 0.3 * tz), pan, 'lowpass');
     if (roce) this.playNoise(0.09, 620, 0.9, 0.05 + 0.06 * tz, pan, 'bandpass');
+    if (split > 0 && roce) {
+      this.playNoise(0.008 + 0.010 * (1 - split), 3600 * jitR, 6,
+        0.13 * s * split, pan, 'bandpass');
+    } else if (split > 0) {
+      this.playOsc(150 * jitR, 95, 0.07, 'sine', 0.26 * s * s * split, pan);
+    }
   }
   thud(pan, strength) {
     const P = CONFIG_AUDIO.sfx.suelo;   // r59: la fila MANDA

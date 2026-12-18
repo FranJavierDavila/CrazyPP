@@ -1,5 +1,95 @@
 # WORKLOG · CrazyPP
 
+## §183 · SON18 · MODULACIÓN FÍSICA DE LA SÍNTESIS DE AUDIO (SIN MUESTRAS, SIN RED) (2026-12-18)
+
+Encargo del dueño: elevar el realismo acústico de los impactos usando
+EXCLUSIVAMENTE la síntesis procedural Web Audio existente — pala (ataque
+limpio vs. cepillado por `|spin|` y punto dulce `offC`), canto vs. bote de
+mesa, y cinta (roce superior) vs. tela (malla) en la red — con palancas
+VIVAS, cero descargas y cero asignaciones pesadas en el camino caliente.
+**El motor NO se toca**: `cmp ×3` byte a byte verificado tras el parche y el
+sha256 sigue siendo `caa4b85b49ee5049…2407750d` — **0 re-anclajes de
+goldens**. Fragmentos 00_head…07_tail intactos. Sello SIN bump (capa de
+presentación): `3.15.1-CH2` se mantiene y `qa_version` **13/0**.
+
+### 1 · Palancas vivas (`window.__PP_AUDIO_MOD`, game.html junto a CONFIG_AUDIO)
+`enabled` 1 · `brushMix` 0.55 · `spinThresh` 20 rad/s · `offCFilter` 1 ·
+`edgeWood` 0.75 · `netSplit` 0.8 · `pitchJitter` 0.04. **Kill-switch EN
+CALIENTE**: `window.__PP_AUDIO_MOD.enabled = 0` (sin rebuild) restaura el
+sonido procedural legado AL INSTANTE — verificado en consola viva: los
+caminos nuevos guardan con el flag y el legado queda byte a byte (×1 IEEE
+identidad en los rate, ticks y capas que no se disparan).
+
+### 2 · Modulación por familia (audio_engine.js, fuentes src ≡ public)
+- **PALA** (`paddle(pan, s, offC, speed, pm)`): el consumidor (game.html)
+  manda ahora la pegada real **max(vRel, vOut)** — `e.speed` del evento más
+  la velocidad de salida de la bola viva. Capa de cepillado `_brushLayer`:
+  ruido band-pass **2.5–6 kHz de 15–35 ms** (más giro = filtro más alto y
+  golpe más corto) cuando `|spin| ≥ spinThresh`, proporcional a
+  `brushMix · (spin−umbral)/30` y atenuada por `offCFilter` en el canto
+  (el roza del borde es más seco). Síntesis sin muestra: filtro y decay por
+  `offC` (centro limpio 1400 Hz/50 ms — canto apagado hasta 980 Hz/35 ms a
+  offC 0.95). El evento del motor NO lleva spin: el payload lo lee de la
+  bola viva — **el motor permanece intacto**.
+- **CANTO vs. MESA** (`tableEdge(…, pm)`): `edgeWood` da al canto su firma
+  sin mirar — rate × jitter determinista propio y **tick de ataque seco de
+  18 ms band-pass ~5.2 kHz** sobre la muestra «ping» (y sobre el pock de
+  reserva). El bote llano (`tableBounce`) NO cambia: legado intacto.
+- **RED** (`net(pan, s, tang, pm)`): `netSplit` separa los dos timbres —
+  · **CINTA** (roce tangencial, `tang > 0.5`): chasquido CORTO y TENSO
+    (**10 ms band-pass ~3.6 kHz ± jitter + click cuadrado 1900>1250 Hz**)
+    encima del roce de tela de siempre.
+  · **TELA** (impacto en la malla): golpe SORDO amortiguado
+    (**sine 150>95 Hz, 75 ms**) escalado por la ENERGÍA del impacto
+    (`s² ∝ v²`).
+- **Anti-repetición**: `_amJitter` — LCG determinista (semilla fija por
+  sesión, **sin Math.random en el impacto**) que acota la variación de
+  tono/corte a **±pitchJitter** por disparo; se suma al jitter ±1.5 %
+  legacy de `_sfxRate`.
+
+### 3 · Rendimiento (Quest · FLUID)
+- Payload del consumidor **REUTILIZADO** (`_amPayload` pre-creado y mutado,
+  verificado `G._amMods() === G._amPayload` tras llamadas repetidas — cero
+  asignaciones por impacto). La capa de cepillado **reutiliza el
+  `noiseBuffer` existente** (0.25 s, mono) — nada nuevo se genera por
+  disparo; sólo los nodos one-shot del patrón de siempre
+  (BufferSource/Biquad/Gain, desconexión en `onended`).
+- Guards SON17 existentes REUTILIZADOS (pala 35 ms `_padSfxAt` · mesa 60 ms
+  `_lastBounceSfx` · eventos de red raros por diseño) — ningún guard nuevo.
+- **Máxima Fluidez** (`perf.ffr === 'max'`): las capas extra (cepillado,
+  chasquido/tela, tick de canto) SE SALTAN — impactos secos y directos,
+  sin reverberaciones ni nodos largos en ningún caso (todo ≤ 35 ms).
+- `qa_rendimiento` **18/0** tras el parche.
+
+### 4 · Verificación (todo en verde)
+- `cmp ×3` `physics_engine.js` **IDENTICO** (`caa4b85b…`, sin tocar) ·
+  `cmp ×2` `audio_engine.js` src ≡ public (espejo CrazyPP por symlink) ·
+  sintaxis: `node --check` del módulo ESM OK y **8/8 bloques JS inline** de
+  game.html OK (el bloque restante es el importmap JSON pre-existente).
+- **Humo de navegador REAL** (agent-browser, juego servido en local):
+  arranca limpio, `__PP_AUDIO_MOD` vivo con las 7 palancas,
+  **0 pageerrors · 0 errores de consola**.
+- **Batería de disparos EN CONSOLA** (espía contando nodos
+  playNoise/playOsc por familia): plano `[]` (muestra real, sin cepillado
+  con spin 4 < 20) · spin 45 → `N 0.018 s / 5554 Hz band-pass` (cepillado
+  dentro de la ventana 15–35 ms / 2.5–6 kHz) · offC 0.95 → cepillado
+  atenuado · **FLUID spin 45 → `[]`** (capa saltada) · edge →
+  `N 0.018 s / 5241 Hz` (tick seco) · mesa → patrón legado exacto
+  (`O 210>150`) · net cinta → roce legado + `N 0.010 s / 3650 Hz` +
+  `O 1926>1250 square` (chasquido) · net tela → `O 151>95 sine` (sordo por
+  energía) · **`enabled = 0` → los tres disparos vuelven al patrón legado
+  EXACTO** (spin 45 sin cepillado · net cinta sin chasquido · edge sin
+  tick) y `enabled = 1` restaura la producción.
+- `_amMods()`: `on` sigue a `window.__PP_AUDIO_MOD.enabled` en vivo
+  (0/1 verificado) y el payload no se re-asigna.
+
+### 5 · Artefactos nuevos de esta fase
+`scripts/son18_parche_audio_mod.py` (anclas ×1 verificadas, ABORTA si el
+ancla no es única) · `scripts/son18_verifica_sintaxis.mjs` (chequeo JS de
+los bloques inline del monolito). Pendiente el deploy cuando el dueño lo
+pida (`deploy_pages.py --push --backup`; sin bump de sello — la PWA no
+necesita invalidar caché hasta que haya contenido jugable nuevo).
+
 ## §182 · CH2-PROMO (v3.15.1-CH2) · PROMOCIÓN DE CH2_TUNE A PRODUCCIÓN + BACKLOG ACOTADO B1/B2/B4 (2026-12-18)
 
 Encargo del dueño: giro de producción de la palanca auditada en §181

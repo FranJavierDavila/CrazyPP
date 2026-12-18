@@ -45,7 +45,12 @@ export async function loadLegacy(opts?: { root?: string }): Promise<LegacyBundle
       g.__ppLang = 'es';
     }
 
-    const threePath = path.join(root, 'shared', 'three.mjs');
+    const threeCandidates = [
+      path.join(root, 'shared', 'three.mjs'),
+      path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'three.mjs'),
+    ];
+    const threeFound = threeCandidates.find((p) => existsSync(p));
+    const threeSpec = threeFound ? pathToFileURL(threeFound).href : 'three';
     const physPath = path.join(root, 'src', 'game', 'modules', 'physics_engine.js');
     const netPath = path.join(root, 'src', 'game', 'modules', 'net_engine.js');
     const c02Path = path.join(root, 'src', 'game', 'core', 'c02_cfg_escena.js');
@@ -53,10 +58,10 @@ export async function loadLegacy(opts?: { root?: string }): Promise<LegacyBundle
 
     let THREE: any;
     try {
-      THREE = await import(pathToFileURL(threePath).href);
+      THREE = await import(threeSpec);
     } catch (err) {
       throw new Error(
-        `No se pudo cargar three desde ${threePath}. Verifica que 'three' está instalado en node_modules: ${(err as Error).message}`,
+        `No se pudo cargar three desde ${threeSpec}. Verifica que 'three' está instalado en node_modules: ${(err as Error).message}`,
       );
     }
 

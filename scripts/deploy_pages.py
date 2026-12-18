@@ -119,7 +119,7 @@ def assemble():
     # árbol actual ese pathspec no existe y git archive abortaría. Se
     # filtran las rutas AUSENTES EN HEAD (con nota) — el resto del sitio
     # queda idéntico al flujo vigente.
-    presentes = set(sh(['git', 'ls-tree', '-r', '--name-only', 'HEAD']).splitlines())
+    presentes = set(out(['git', 'ls-tree', '-r', '--name-only', 'HEAD']).splitlines())
     paths = []
     for p in SITE_PATHS:
         if p in presentes:
@@ -636,12 +636,18 @@ def main():
     # tada, ABORTA antes de publicar nada.
     sw_sitio = os.path.join(SITE, 'sw.js')
     juego_sitio = os.path.join(SITE, 'game.html')
-    sello_sw = f'crazypp-v{version}'
+    # CH2 (v3.15.1-CH2) · el linaje actual de sellos (FASE 204 en adelante)
+    # es 'crazypp-<versión>' SIN la 'v' de la era r176 — el mismo formato
+    # que valida qa_version.mjs (regex CACHE = 'crazypp-x.y.z-FASE').
+    # Se acepta AMBOS formatos por compatibilidad, exigiendo el actual si
+    # el sw.js del árbol lo usa (qa_version manda sobre este guard).
+    sello_sw = f'crazypp-{version}'
+    sello_sw_legado = f'crazypp-v{version}'
     with open(sw_sitio, encoding='utf-8') as f2:
         sw_txt = f2.read()
     with open(juego_sitio, encoding='utf-8') as f2:
         juego_txt = f2.read()
-    if sello_sw not in sw_txt:
+    if sello_sw not in sw_txt and sello_sw_legado not in sw_txt:
         sys.exit(f'✗ SELLO DEL SW DESALINEADO: el sw.js ensamblado (de git HEAD) '
                  f'no lleva {sello_sw!r} — ¿se olvidó `git add public/sw.js`? '
                  f'ABORTA: no publico un sitio que no puede actualizarse.')

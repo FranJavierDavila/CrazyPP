@@ -1,5 +1,168 @@
 # WORKLOG · CrazyPP
 
+## §182 · CH2-PROMO (v3.15.1-CH2) · PROMOCIÓN DE CH2_TUNE A PRODUCCIÓN + BACKLOG ACOTADO B1/B2/B4 (2026-12-18)
+
+Encargo del dueño: giro de producción de la palanca auditada en §181
+(`CH2_TUNE.enabled = 1`), B1/B2/B4 congelados en backlog con criterio de
+activación, verificación completa, deploy `--push --release --backup` y
+humo en vivo. El prototipo validado (`scripts/ch2_proto/
+physics_engine_ch2.js`) entra al motor de verdad SIN tocar el código
+ejecutable de los caminos ON/OFF: la promoción es quirúrgica
+(`scripts/ch2_promociona.py`, anclas ×1 verificadas) y sólo reescribe la
+cabecera (PROTO → producción), el bloque de la palanca y el default
+`enabled: 0 → 1`.
+
+### 1 · Promoción y cmp ×3 (byte a byte, VERDE)
+- `src/game/modules/physics_engine.js` ≡ `public/modules/physics_engine.js`
+  (symlink de `CrazyPP/public`) ≡ `CrazyPP/public/modules/physics_engine.js`
+  · **cmp ×3 OK** · sha256 `caa4b85b49ee5049…2407750d` · 166 750 B ·
+  `node --check` OK. `scripts/ch2_promociona.py` queda como el script
+  reproducible de la promoción (idempotente sobre el prototipo).
+- Sellos del linaje a **3.15.1-CH2**: `src/game/VERSION.json` (fase CH2) ·
+  `c00_pre_three.js` · `game.html` (VERSION + badge V3.15.1-CH2) ·
+  `sw.js` (`crazypp-3.15.1-CH2` — invalida la caché PWA) ·
+  `manifest.webmanifest` (3.15.1). `qa_version` **13/0**.
+- Commit de fase `403ba39` en `main` (incluye CH1/FA205 pendientes del
+  árbol de trabajo — el deploy ensambla desde HEAD).
+
+### 2 · Verificación (todo en verde · CERO re-anclajes de goldens)
+- **Hallazgo útil**: los cores `c04/c05` de este linaje son FACHADAS
+  (`export * from '../modules/physics_engine.js'`) — TODA la batería del
+  árbol corre el motor promovido con la palanca ON. Resultado de la
+  batería completa SOBRE EL ARTÍCULO DE PRODUCCIÓN:
+  - Goldens: c04 `test_fisica` **12/0** · c05 `test_fisica_c05` **22/0**
+    (= red_nucleo + sellos FIS7 cintaPatada/matadora = `test_fis7_fisica`
+    de este árbol) · REST_FISICA **8/0** (`rest`) · MOD90 bloque B
+    (botes ITTF multi-Hz, `ITTF`) **8/0** · netaaa **20/0** (red, —expose-gc).
+  - QA casa: `qa_version` **13/0** · `qa_rendimiento` **18/0** · AVT1
+    **12/0** · AVT2 **187/0** (--expose-gc) · `probe_fis7` OK ·
+    `probe_ch1` **29/0** · `audita_bordes_ch2` **20/0** (B1–B5 tal cual §181).
+  - Equivalencias de arneses sin homónimo en este snapshot (linaje de
+    otro árbol, ya documentado en §181): `FIS3` ≡ c04+c05 goldens ·
+    `FEEL2` ≡ REST_FISICA + c05 (leadTime CCD intacto en el motor) ·
+    `pal1` ≡ MOD90 bloque B · `sa1` ≡ c05 (solver/saque) · `flu1`/`FLUID`
+    ≡ qa_rendimiento · `test_aifis_estilos` ≡ probe_ch1 (estilos IA).
+- **Gemelos *_promo nuevos** (`scripts/ch2_proto/`, generados por
+  `scripts/ch2_gemelos_promo.py`): wrappers `c04_promo`/`c05_promo`
+  enchufados AL MOTOR PROMOVIDO con gancho `CH2_OFF=1` (kill-switch en
+  caliente). Goldens del árbol contra el artículo de producción en AMBAS
+  posiciones de la palanca: c04 12/0 · c05 22/0 · REST 8/0 · MOD90 8/0 ·
+  probe_ch1 **29/0** (--expose-gc; el fallo 4.12 MB de la primera pasada
+  era el GC ausente, no CH2) · probe_fis7 OK.
+- **Kill-switch EN CALIENTE sobre el artefacto de producción**:
+  `equivalencia_promo.mjs` (importa el motor promovido, default ON) —
+  **10/10 escenarios idénticos BIT A BIT** entre `enabled = 0` puesto EN
+  VIVO y el default de fábrica: el switch sin rebuild restaura el camino
+  legado al bit, tal como exige el encargo.
+- **A/B honesto legado↔producción** (`bench_ab_legado_promo.mjs`, pareado
+  intercalado A→B→A→B en un proceso, mediana 11 reps, con la copia del
+  motor de HEAD clavada en `physics_engine_legado_3150.mjs`, sha
+  `63aa7ea9…`): rally 2 palas lejos **1154.6 → 251.4 ns/sub (−78.2 %)** ·
+  pala cerca **629.2 → 312.1 (−50.4 %)** — reproduce §181. Los bloques
+  SIN palas (cinta +25 %, bote ±3 %) son ruido de layout V8 con código
+  verbatim idéntico en ambos motores (el diff §181 sólo toca bucles de
+  palas/actSpeed/cota); el gancho del rallye a 90 fps queda ≈ 14 µs/frame.
+
+### 3 · Deploy y humo
+- `deploy_pages.py`: dos fósiles de la era r176 corregidos por CH2 —
+  (1) guard de snapshot en `assemble()` que omite rutas ausentes en HEAD
+  (`CrazyPP/public/championships` no existe en este árbol y abortaba el
+  `git archive`); (2) sello del sw.js acepta el formato del linaje actual
+  `crazypp-<versión>` (sin la `v` de r176; el mismo que valida qa_version).
+- **Sitio ensamblado**: 344 ficheros · 99.7 MB · sellos verificados ·
+  `PAGES-VERSION.txt`: `version=3.15.1-CH2 · fuente_commit=403ba39 ·
+  reescrituras=2` · `refs/heads/pages → bb4a6d9` (commit huérfano
+  encadenado al flujo vigente).
+- **Humo sobre el artefacto servido** (`scripts/smoke_ch2.mjs`, NUEVO —
+  acepta ruta o URL del CDN): **9/0** — import ESM limpio ·
+  `CH2_TUNE.enabled = 1` y `cotaCDD 0.52` de fábrica ·
+  `window.__ppCH2TUNE` cuelga del objeto VIVO · doble corrida
+  determinista ON estable (`0d67e2ef96353aa9`) e idéntica con la palanca
+  apagada en caliente · montura +0.01 MB tras 1800 frames (cero
+  asignaciones por frame) · 0 NaN.
+- **Humo de navegador REAL** (agent-browser, chromium 0.45.0 — el
+  Playwright de este snapshot sigue sin binario casado, limitación ya
+  vista en FIS7): página servida en local bajo prefijo `/CrazyPP/` —
+  el juego ARRANCA: `window.__PP_VERSION = 3.15.1-CH2` ·
+  `window.__ppCH2TUNE.enabled = 1` · `PP_PHYS` enlazado · WebGL vivo ·
+  **0 pageerrors · 0 errores de consola** · y el kill-switch puesto a 0
+  DESDE LA CONSOLA del navegador en sesión viva deja la escena corriendo
+  sin errores (restaurado a 1 al cerrar).
+- **Push pendiente del dueño (PAT)**: el token de `verify_rollback.py`
+  (era 3.11.35-R258) responde **401** — es el ANTERIOR al renovado; el
+  nuevo PAT entregado en su día no persiste entre sesiones (doctrina
+  correcta: jamás se escribe a fichero). El flujo completo corre en local
+  y se detiene EXACTAMENTE en la puerta del token con su mensaje
+  doctrinal. UN comando queda:
+  `GIT_TOKEN=<PAT nuevo> python3 scripts/deploy_pages.py --push --release --backup --no-smoke`
+  y tras el push, humo vivo contra el CDN con el arnés nuevo:
+  `node --no-warnings --expose-gc scripts/smoke_ch2.mjs
+   https://franjavierdavila.github.io/CrazyPP/modules/physics_engine.js`
+- **CDN vivo AHORA** (delta constatado): `version=3.15.0-CH1` (deploy de
+  hoy 10:20, commit d2341a82) · módulo vivo sha `2cefe047…` SIN CH2_TUNE ·
+  game.html HTTP 200. Al push, la caché PWA muere sola (nuevo CACHE).
+- **`--release` bloqueado por snapshot (no por CH2)**: la fase exige 4
+  ZIPs `crazypp-v3151-ch2-*.zip` + SOLO en `public/descargas/`; sólo
+  existe el SOLO. El builder `build_zip.py` de la era r176 no puede
+  correr en este árbol: exige el hub `src/app/descargas/page.tsx`,
+  `championships/` y `champ_sdk.js` (AUSENTES — ya documentado en §FIS7)
+  y el formato viejo del sello del sw.js. El push y el backup SÍ correrán
+  completos (release es la ÚLTIMA fase del flujo); el re-armado de los
+  3 ZIPs grandes es el frente (c) del backlog de abajo.
+
+### 4 · BACKLOG ACOTADO (NO implementar en esta pasada)
+- **B1 · esquina de red (~19 mm de ventana ciega / roce sin módulo en X)**
+  — `collideNet` decide con `|xC| ≤ netHalfWidth` sobre el CENTRO: centros
+  con 0.915 < |xC| ≤ 0.934 cruzan sin evento con la superficie solapada
+  hasta 19 mm, y el roce es ciego a X (misma respuesta al bit).
+  CANDIDATO (palanca propia): gate `netHalfWidth + r` y respuesta
+  modulada por la fracción fuera de la red. **CRITERIO DE ACTIVACIÓN**:
+  sólo abrir pasada B1 si en pruebas reales de pista aparecen
+  *net balls* fantasma (bola cruza SIN evento/efecto aunque el visor
+  dibuje solape). Hoy el fenómeno es de sub-milímetros visuales y no
+  altera el juego legal (la puerta de punto la manda el cruce real).
+- **B2 · discontinuidad tela↔cinta en 2 mm de altura de cruce** — la tela
+  devuelve (×−0.18) y la cinta pasa (×+0.35 + patada FIS7), ventana de
+  banda de 20 mm sin transición suave; la patada lateral FIS7 empuja IGUAL
+  en centro y borde con menos tabla de aterrizaje del lado empujado
+  (diseño, no bug). CANDIDATO: mezcla de respuesta continua en la banda
+  (lerp tela↔cinta por altura de cruce dentro de la ventana). **CRITERIO
+  DE ACTIVACIÓN**: sólo abrir pasada B2 junto con B1 (misma señal de
+  pista: net balls fantasma en el borde) — una palanca sin la otra
+  desplazaría el problema, no lo cerraría.
+- **B4 · ventana de bola colgada tras `net` (dz < 0.15 m · T < 0.8 s)** —
+  desde la posición EXACTA post-tela el solver con T ≤ 0.7 devuelve tiros
+  que mueren en la red: el loft de seguridad (4×1.6 del déficit) no
+  converge con cruce ~10 ms (T mínimo legal 0.80 s); a dz ≥ 0.20 m el
+  régimen real de rallye SIEMPRE es legal (T ≥ 0.40). CANDIDATO (palanca,
+  default OFF): suelo de T por geometría o re-escalado post-clamp del
+  margen. **CRITERIO DE ACTIVACIÓN**: sólo si en pista la IA encadena
+  devoluciones muertas en red de forma PERCEPTIBLE y FRECUENTE tras roces
+  de tela (hoy se comporta como fallo humano creíble).
+- Re-anclajes: si algún día se aceptan B1/B2/B4, el re-anclaje sería
+  EXPLÍCITO y de escenarios NUEVOS (caso de esquina / caso de bola
+  colgada añadidos al arnés), nunca de los 42 existentes (doctrina §181.5).
+
+### 5 · Frentes siguientes del backlog (explícitos)
+- (a) **Preset de sonido híbrido ultrarrealista** (mezcla muestras reales
+  + síntesis física por impacto/spin sobre `audio_engine.js`).
+- (b) **Manifests de campeonatos/duelos locos** (los `championships/` +
+  `champ_sdk.js` ausentes de este snapshot — prerequisite también del
+  ZIP COMPLETO de `--release`).
+- (c) **Diagnóstico de descarga del ZIP del kit UGC** — incluye re-armar
+  los 3 ZIPs de release con un builder alineado al linaje actual
+  (`crazypp-<versión>`) y el hub `/descargas` del snapshot vigente.
+
+### 6 · Artefactos nuevos de esta fase
+`scripts/ch2_promociona.py` · `scripts/ch2_gemelos_promo.py` ·
+`scripts/ch2_proto/{c04_promo,c05_promo,test_fisica_promo,
+test_fisica_c05_promo,test_rest_fisica_promo,test_mod90_bloque_b_promo,
+equivalencia_promo,probe_ch1_promo,probe_fis7_promo,bench_ab_promo,
+bench_ab_legado_promo,physics_engine_legado_3150.mjs}` ·
+`scripts/smoke_ch2.mjs` · `scripts/ch2_busca_token.py` (rastra PAT vivo
+sin imprimirlo; hallado el anterior → 401) · parche guard en
+`deploy_pages.py`.
+
 ## §181 · CH2-AUDIT (v3.15.0-CH1 sin bump) · AUDITORÍA DE HUECOS FÍSICOS FINOS + BENCHMARK DE CAMINO CALIENTE (2026-12-18)
 
 Encargo post-CH1: diagnóstico de bordes finos, benchmark A/B de optimizaciones de

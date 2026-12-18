@@ -17,6 +17,37 @@
  * · Registro doble: exports ES + globalThis.PP_PHYS {init, api} +
  *   globales individuales para QA. Cero asignaciones nuevas en el camino
  *   caliente (todo el código es VERBATIM de c04+c05 salvo lo anotado).
+ * · FIS7 (v3.12.1-AVT2) · las dos mejoras físicas PROPUESTAS del agente de
+ *   física, aprobadas por el dueño con re-anclaje de goldens:
+ *   ① PATADA DE CINTA CON SPIN (collideNet, rama banda): fricción de
+ *      cascarón con tope μ·Jn que devuelve Δv tangencial + acoplo Δω —
+ *      topspin propulsa, backspin ahoga (CINTA_TUNE).
+ *   ② GOMA «MATADORA» · restitución por giro entrante (ePad): topspin
+ *      entrante catapulta, backspin entrante ahoga, bola plana EXACTA
+ *      (MAT_TUNE, piso de impacto 0.35 m/s, invariante del interruptor).
+ *   Goldens: c04 12/0 byte-exacto · c05 re-anclado 22/0 (17 intactos +
+ *   5 escenarios nuevos que sellan las dos mejoras) · REST 8/0.
+ * · CH1 (v3.15.0-CH1) · estilos tácticos IA sobre la física compartida:
+ *   computeShotVelocityReal acepta `margenExtra` (m) opcional — holgura
+ *   sobre la cinta que pide el perfil (AI_STYLE_PROFILES, c02), acotada
+ *   [-0.04, +0.08]. Sin argumento (o 0): margen +0.085 EXACTO de siempre
+ *   (byte-exacto; la clave LRU solo crece cuando el margen ≠ 0). La ecua-
+ *   ción única (RK4 1/480, bounceOnTable, ITTF spin = 0) intacta.
+ * · CH2 (v3.15.1-CH2) · PROMOCIÓN A PRODUCCIÓN de las optimizaciones
+ *   de camino caliente auditadas post-CH1 · palanca CH2_TUNE
+ *   (default de fábrica 1; 0 en vivo = camino legado BYTE A BYTE):
+ *   ① OPT-A · COTA conservadora de proximidad ANTES del CCD: si la
+ *      distancia segmento-bola↔segmento-pala supera la cota exterior del
+ *      sólido (+ asistencia máxima + radio de bola + holgura), el barrido
+ *      es IMPOSIBLE y se salta entero (colisión cero, gracia FEEL1 cero —
+ *      las cotas cubren también el armado de __serveGrace). Cero asigna-
+ *      ciones (distancia segmento-segmento en escalares, Ericson §5.1.9).
+ *   ② OPT-B · micro byte-exacto: bucles indexados (sin iterador de
+ *      array) y actSpeed por lengthSq (sqrt es monótona: mismo bit).
+ *   Auditado en scripts/ch2_proto/ (gemelos c04_ch2/c05_ch2 contra LOS
+ *   MISMOS goldens del árbol); equivalencia adversarial 10/10 y bench
+ *   A/B pareado en WORKLOG §181. Kill-switch EN VIVO (sin rebuild):
+ *   window.__ppCH2TUNE.enabled = 0 restaura el camino legado al bit.
  * ===================================================================== */
 import * as THREE from 'three';
 
@@ -107,6 +138,44 @@ export const CCD_TUNE = {
 };
 
 /* =====================================================================
+ *  CH2 (v3.15.1-CH2) · PALANCA DEL CAMINO CALIENTE · PRODUCCIÓN: 1
+ *  ---------------------------------------------------------------------
+ *  Giro a producción del encargo de auditoría (WORKLOG §181/§182):
+ *  enabled = 1 (default SHIPPED) activa las optimizaciones y
+ *  enabled = 0 EN CALIENTE — window.__ppCH2TUNE.enabled = 0, sin
+ *  rebuild — restaura el camino legado BYTE A BYTE (equivalencia
+ *  adversarial 10/10 al bit contra los goldens del árbol):
+ *    ① OPT-A · cota conservadora de proximidad ANTES del CCD de pala en
+ *       stepPhysics: distancia segmento-bola ↔ segmento-pala (escalares,
+ *       Ericson §5.1.9, cero asignaciones) contra la cota exterior del
+ *       sólido de la pala. Cota derivada del PEOR caso sumado (cota por
+ *       exceso, jamás deja pasar un contacto):
+ *         · vertical de pad.pos al sólido: hoja arriba byG + Rreal =
+ *           0.14 + 0.0795 = 0.2195 · mango abajo hanY0 − hanR relativo
+ *           a pad.pos = 0.14 − 0.22 − 0.015 → 0.095 → tomo 0.2195.
+ *         · radial (plano hoja): Rreal 0.0795 + asistencia máxima
+ *           (hitAssistRadius 0.05 · assistK ≤ 1) + extraReach saque ≤
+ *           0.06 (tier easy) + lateInPlane 0.02 = 0.2095.
+ *         · radio de bola 0.02 · holgura de giro de la base de la pala
+ *           entre poses del frame (C(k) vs interpolación lineal): 0.03.
+ *         · margen de seguridad adicional cotaSeg: 0.04.
+ *       COTA = 0.2195 + 0.2095 + 0.02 + 0.03 + 0.04 = 0.519 → 0.52 m.
+ *       La cota cubre TAMBIÉN el armado de la gracia FEEL1 (reach0 +
+ *       rB + lateInPlane ≤ 0.23 en el plano de hoja, hasta 0.36 desde
+ *       pad.pos con el skin) — sin contacto ni gracia perdidos.
+ *    ② OPT-B · micro byte-exacto: bucles de palas indexados (sin
+ *       iterador de array) y actSpeed vía lengthSq (sqrt es monótona en
+ *       IEEE: sqrt(max(a²,b²)) ≡ max(sqrt(a²), sqrt(b²)) al bit) y
+ *       clamp inline (semántica NaN idéntica a THREE.MathUtils.clamp).
+ *  vivo en window.__ppCH2TUNE (try/catch, headless seguro).
+ * ===================================================================== */
+export const CH2_TUNE = {
+  enabled: 1,             // PRODUCCIÓN · 0 en vivo = camino legado byte a byte
+  cotaCDD: 0.52,          // cota conservadora (m) de proximidad pre-CCD
+};
+try { window.__ppCH2TUNE = CH2_TUNE; } catch (e) { /* headless */ }
+
+/* =====================================================================
  *  v3.7.5-PAD1 · PADDLE_GEOM — ÚNICA FUENTE DE VERDAD de la geometría
  *  física de la pala del JUGADOR, DERIVADA DEL GLB REAL al cargar
  *  (calibratePaddleGeom en c01 mide assets/pala/pala.glb — y el GLB de
@@ -168,6 +237,32 @@ export const BOTE_TUNE = {
   omegaLerp: 0.5,         // updatePaddleSim: suavizado del giro de muñeca (media con el anterior)
   omegaDecay: 8,          // updatePaddleSim: decaimiento del giro sin movimiento (por segundo)
 };
+
+/* =====================================================================
+ *  FIS7 · CINTA_TUNE + MAT_TUNE — LAS DOS MEJORAS FÍSICAS APROBADAS
+ *  ---------------------------------------------------------------------
+ *  Propuestas 3·1 y 3·2 del agente de física (informe §3 «Mejoras
+ *  PROPUESTAS», aprobadas por el dueño con re-anclaje de goldens):
+ *  · CINTA_TUNE · patada de cinta con spin (collideNet): el roce de la
+ *    banda ya no sólo escala el giro — devuelve Δv tangencial por fricción
+ *    de cascarón (misma ecuación de bounceOnTable, doctrina FIS1) con
+ *    presupuesto de Coulomb μ·Jn. mu 0.25: cinta lisa real (menos agarre
+ *    que la mesa 0.22→0.60); el Jn sale del impulso normal que la cinta YA
+ *    aplica, así que un roce casi horizontal apenas patan.
+ *  · MAT_TUNE · restitución por giro entrante, la goma «matadora»
+ *    (collidePaddleSweep → ePad): topspin entrante catapulta (+), backspin
+ *    entrante ahoga (−). kMat 0.15 → ±15 % de ePad saturado; vRef 2 m/s de
+ *    superficie de giro (r·ω) satura la curva — un loop real (r·ω ≈ 2 m/s)
+ *    llega al tope, una bola plana queda EXACTA (ωx = 0 → multiplicador 1).
+ *  ===================================================================== */
+export const CINTA_TUNE = {
+  mu: 0.25,               // fricción bola↔cinta (cinta lisa: bajo la mesa)
+};
+export const MAT_TUNE = {
+  kMat: 0.15,             // ±15 % de ePad con el giro entrante saturado
+  vRef: 2.0,              // r·ω (m/s de superficie) que satura la modulación
+  pisoImpacto: 0.35,      // el giro entrante NO modula contactos de reposo
+};                        // (apoyo/rodadura: sin inventar movimiento — REST)
 
 /* =====================================================================
  *  r102 · §6 DEL ESTUDIO — SOLVER_TUNE · MICRO-SOLVER COMPLIANT
@@ -944,8 +1039,17 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
   // assistK = 0 → la zona de detección coincide al milímetro con la pala
   // visual (cero plataforma en el aire: adiós al halo invisible en reposo
   // y al peloteo lento que golpeaba donde no hay pala).
-  const actSpeed = Math.max(pad.vel.length(), ball.vel.length());
-  const assistK = pad.serveFlight ? 1 : THREE.MathUtils.clamp((actSpeed - 1.2) / 1.8, 0, 1);
+  // CH2 · OPT-B (byte-exacto, tras palanca): sqrt(max(a²,b²)) ≡ max(√a²,√b²)
+  // al bit (sqrt IEEE monótona) y clamp inline con semántica NaN idéntica.
+  let actSpeed, assistK;
+  if (CH2_TUNE.enabled) {
+    actSpeed = Math.sqrt(Math.max(pad.vel.lengthSq(), ball.vel.lengthSq()));
+    const _ak = (actSpeed - 1.2) / 1.8;
+    assistK = pad.serveFlight ? 1 : (_ak < 0 ? 0 : _ak > 1 ? 1 : _ak);
+  } else {
+    actSpeed = Math.max(pad.vel.length(), ball.vel.length());
+    assistK = pad.serveFlight ? 1 : THREE.MathUtils.clamp((actSpeed - 1.2) / 1.8, 0, 1);
+  }
   // CANTO1 · CANTO 1:1 REALISTA SIN HALO INVISIBLE EN RALLY (espec del dueño):
   // la pala CALIBRADA del jugador (mismo gate que G más abajo: who==='player'
   // && PADDLE_GEOM.calibrated) coincide en peloteo con su perímetro visual
@@ -1307,8 +1411,30 @@ export function collidePaddleSweep(ball, pad, kA, kB, events, h = 0) {
     spongeRest = 0.68 + 0.22 * (tSponge * tSponge * (3 - 2 * tSponge));
   }
 
+  // FIS7 · RESTITUCIÓN POR GIRO ENTRANTE — la goma «matadora» (propuesta
+  // 3·1 del agente de física, aprobada por el dueño; goldens re-anclados):
+  // la esponja no lineal (FIS2) mira SOLO la velocidad de impacto, pero en
+  // una goma REAL el GIRO que llega participa en el choque: un TOPSPIN
+  // entrante empuja la goma durante la permanencia (la base de la bola
+  // desliza contra ella) y la bola sale AMPLIFICADA — la «catapulta» del
+  // bloque contra un loop; un BACKSPIN entrante frena la goma y la bola
+  // sale MUERTA (se ahoga: hay que levantarla). Con el convenio de la casa
+  // (bote abajo: uz = vz − r·ωx · topspin ⇔ ωx = vz/r) el giro PARALELO al
+  // avance es ωx·sign(vz): positivo topspin, negativo backspin — idéntico
+  // en las dos mesas (a la IA la bola llega con vz<0 y su topspin trae
+  // ωx<0). Propiedad de la GOMA (no del jugador): vale para IA y online.
+  // Modulación acotada: ePad *= 1 + kMat·saturación(r·ωx_par/vRef) — ±15 %
+  // saturado, bola PLANA exacta (ωx=0 → ×1.000000) y contactos de reposo
+  // excluidos (piso de impacto: sin inventar movimiento, doctrina REST).
+  // Interruptor: físicas < 0.5 → multiplicador EXACTO 1 (invariante v2.x).
+  let matMul = 1;
+  if (FIS && impactSpeed >= MAT_TUNE.pisoImpacto) {
+    const sgnMat = ball.vel.z < 0 ? -1 : 1;
+    const wPar = ball.spin.x * sgnMat * DIMS.ballRadius;   // m/s de superficie por el giro
+    matMul = 1 + MAT_TUNE.kMat * THREE.MathUtils.clamp(wPar / MAT_TUNE.vRef, -1, 1);
+  }
   const ePad = spongeRest * (PK ? PK.power : 1) *
-               (1 - (FIS ? DIMS.edgeRestLoss : 0) * offC * offC / ctl);
+               (1 - (FIS ? DIMS.edgeRestLoss : 0) * offC * offC / ctl) * matMul;
 
   // PAD2 · CAÍDA NATURAL POR EL BORDE / ROCES SUAVES EN MANGO: bajo 0.28 m/s
   // con pala quieta la restitución decae a 0 (rampa lineal hasta 0.73 m/s)
@@ -1941,9 +2067,48 @@ function collideNet(ball, prevZ, prev, events) {
     spin.multiplyScalar(0.4);
     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
   } else {
-    vel.z *= 0.35;
-    vel.y *= 0.4;
-    spin.multiplyScalar(0.5);
+    // FIS7 · PATADA DE CINTA CON SPIN (propuesta 3·2 del agente de física,
+    // aprobada por el dueño — goldens re-anclados con escenarios nuevos):
+    // hasta hoy el roce de cinta ESCALABA el giro (×0,5) sin devolver NINGÚN
+    // Δv tangencial. La cinta es un contacto REAL: en el roce la bola apoya
+    // su BASE sobre la banda (misma geometría que el bote en mesa — contacto
+    // abajo), así que la ecuación es LA MISMA de la casa (doctrina FIS1,
+    // bounceOnTable): slip ux = vx + r·ωz · uz = vz − r·ωx, impulso
+    // tangencial de cascarón (m_eff = 2/5·m) con TOPE DE COULOMB
+    // μ_cinta·Jn y acoplo Δωx = −(3/2r)·Δvz · Δωz = +(3/2r)·Δvx.
+    // El presupuesto Jn es el impulso normal que la cinta YA aplica (la
+    // caída de |vel.y| del escalado 0,4 de siempre): un roce casi
+    // horizontal apenas patan; un loop cargado que BESA la banda desliza
+    // hacia atrás por su base → la fricción lo PROPULSA (sale sobre la
+    // cinta) y una bola cortada desliza hacia delante → la fricción la
+    // AHOGA (muere en la red). Tope slip/(1+cascaronAcoplo): el freno
+    // JAMÁS invierte el deslizamiento (misma doctrina que el cuello BLOC1).
+    // Interruptor: físicas < 0.5 → cinta legada byte a byte.
+    const vyPre = Math.abs(vel.y);            // impulso normal que la cinta va a aplicar
+    const wxPre = spin.x, wzPre = spin.z;     // giro ENTRANTE al contacto (el slip REAL
+    vel.z *= 0.35;                            //   del punto de roce: la fricción ve el
+    vel.y *= 0.4;                             //   giro completo, el frotado ×0,5 es la
+    spin.multiplyScalar(0.5);                 //   pérdida LUMPED del roce, NO el slip)
+    if (DIMS.physicsRealism >= 0.5) {
+      const r = DIMS.ballRadius;
+      const slipX = vel.x + r * wzPre;
+      const slipZ = vel.z - r * wxPre;
+      const slip = Math.hypot(slipX, slipZ);
+      const jN = (1 - 0.4) * vyPre;           // |Δvel.y| que el escalado de siempre aplicó
+      if (slip > 1e-4 && jN > 1e-4) {
+        let dvx = -slipX * BOTE_TUNE.cascaronInercia * CINTA_TUNE.mu;
+        let dvz = -slipZ * BOTE_TUNE.cascaronInercia * CINTA_TUNE.mu;
+        const dvm = Math.hypot(dvx, dvz);
+        const cap = Math.min(CINTA_TUNE.mu * jN, slip / (1 + BOTE_TUNE.cascaronAcoplo));
+        if (dvm > cap) { const s = cap / dvm; dvx *= s; dvz *= s; }
+        vel.x += dvx;
+        vel.z += dvz;
+        // acoplo giro-velocidad del cascarón (idéntico a bounceOnTable)
+        const kf = BOTE_TUNE.cascaronAcoplo / r;
+        spin.x += -kf * dvz;
+        spin.z += +kf * dvx;
+      }
+    }
     events.push({ type: 'net', speed: impactZ, tang: tangNet, pos: pos.clone() });
   }
 }
@@ -2066,6 +2231,57 @@ const _rsOm = new THREE.Vector3();
 const _rsSurf = new THREE.Vector3();
 const _rsU = new THREE.Vector3();
 const _rsOff = new THREE.Vector3();
+
+/* CH2 · OPT-A · distancia² segmento-segmento en escalares puros (Ericson,
+ * Real-Time Collision Detection §5.1.9) — CERO asignaciones, CERO sqrt
+ * (se compara contra cota²). Determinista al bit. */
+function _dSegSeg2(p0x, p0y, p0z, p1x, p1y, p1z, q0x, q0y, q0z, q1x, q1y, q1z) {
+  const d1x = p1x - p0x, d1y = p1y - p0y, d1z = p1z - p0z;
+  const d2x = q1x - q0x, d2y = q1y - q0y, d2z = q1z - q0z;
+  const rx = p0x - q0x, ry = p0y - q0y, rz = p0z - q0z;
+  const a = d1x * d1x + d1y * d1y + d1z * d1z;
+  const e = d2x * d2x + d2y * d2y + d2z * d2z;
+  const f = d2x * rx + d2y * ry + d2z * rz;
+  let s, t;
+  if (a <= 1e-14 && e <= 1e-14) {
+    s = 0; t = 0;
+  } else if (a <= 1e-14) {
+    s = 0; t = f / e; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  } else {
+    const c = d1x * rx + d1y * ry + d1z * rz;
+    if (e <= 1e-14) {
+      t = 0; s = -c / a; s = s < 0 ? 0 : s > 1 ? 1 : s;
+    } else {
+      const b = d1x * d2x + d1y * d2y + d1z * d2z;
+      const den = a * e - b * b;
+      s = den > 1e-14 ? ((b * f - c * e) / den) : 0;
+      s = s < 0 ? 0 : s > 1 ? 1 : s;
+      t = (b * s + f) / e;
+      if (t < 0) { t = 0; s = -c / a; s = s < 0 ? 0 : s > 1 ? 1 : s; }
+      else if (t > 1) { t = 1; s = (b - c) / a; s = s < 0 ? 0 : s > 1 ? 1 : s; }
+    }
+  }
+  const cx = p0x + d1x * s - (q0x + d2x * t);
+  const cy = p0y + d1y * s - (q0y + d2y * t);
+  const cz = p0z + d1z * s - (q0z + d2z * t);
+  return cx * cx + cy * cy + cz * cz;
+}
+
+/* CH2 · OPT-A · ¿es IMPOSIBLE que la bola toque la pala en este subpaso?
+ * Comparación conservadora: el sólido completo de la pala vive dentro de
+ * CH2_TUNE.cotaCDD (m) del segmento pad.prev→pad.pos (derivación del peor
+ * caso sumado en la definición de CH2_TUNE), y el segmento bola
+ * tmpPrev→ball.pos cubre todo el vuelo del subpaso. Si la distancia²
+ * supera cota² el barrido no puede dar t ≥ 0 ni armar la gracia FEEL1:
+ * saltarlo es byte-exacto para el comportamiento. */
+function _cotaCDDSalta(ballPrev, ballPos, pad) {
+  const d2 = _dSegSeg2(
+    ballPrev.x, ballPrev.y, ballPrev.z,
+    ballPos.x, ballPos.y, ballPos.z,
+    pad.prev.x, pad.prev.y, pad.prev.z,
+    pad.pos.x, pad.pos.y, pad.pos.z);
+  return d2 > CH2_TUNE.cotaCDD * CH2_TUNE.cotaCDD;
+}
 
 export function stepPhysics(dt, ball, paddles, events, extra) {
   /* ================================================================
@@ -2336,10 +2552,21 @@ export function stepPhysics(dt, ball, paddles, events, extra) {
 
   for (let i = 0; i < n; i++) {
     // PAD1 · drenaje de los TRES relojes por subpaso (física h real)
-    for (const p of paddles) {
-      if (p.cooldown > 0) p.cooldown -= h;
-      if (p.physLockT > 0) p.physLockT = Math.max(0, p.physLockT - h);
-      if (p.backFaceLockT > 0) p.backFaceLockT = Math.max(0, p.backFaceLockT - h);
+    // CH2 · OPT-B (tras palanca): bucle indexado byte-exacto (mismo orden,
+    // mismas ops — sin protocolo de iterador).
+    if (CH2_TUNE.enabled) {
+      for (let pi = 0; pi < paddles.length; pi++) {
+        const p = paddles[pi];
+        if (p.cooldown > 0) p.cooldown -= h;
+        if (p.physLockT > 0) p.physLockT = Math.max(0, p.physLockT - h);
+        if (p.backFaceLockT > 0) p.backFaceLockT = Math.max(0, p.backFaceLockT - h);
+      }
+    } else {
+      for (const p of paddles) {
+        if (p.cooldown > 0) p.cooldown -= h;
+        if (p.physLockT > 0) p.physLockT = Math.max(0, p.physLockT - h);
+        if (p.backFaceLockT > 0) p.backFaceLockT = Math.max(0, p.backFaceLockT - h);
+      }
     }
 
     tmpPrev.copy(ball.pos);
@@ -2363,27 +2590,51 @@ export function stepPhysics(dt, ball, paddles, events, extra) {
     // cara de la pala: evaluar mesa/red/suelo EN ESTE MISMO subpaso producía
     // eventos dobles (pala+canto) y rebotes fantasma. Se aplazan al siguiente.
     let padHit = false;
-    for (const pad of paddles) {
-      if (!pad.active) continue;
-      // PAD1 · MICROBOTES SIN ATRAVESAR (spec defecto 3): en peloteo lento
-      // (bola < 2.5 m/s, pala jugador fuera de saque) la solidez física
-      // espera SOLO physLockT (10 ms en cara): levantar la pala sobre un
-      // microbote NUNCA atraviesa la hoja. En rally rápido (bola ≥ 2.5 m/s)
-      // el cooldown completo manda (intacto). El cooldown sigue vivo como
-      // enfriamiento de EVENTO/ÁRBITRO (ruleBlocked → evento soft).
-      const lowSpeedJuggle = pad.who === 'player' && !pad.serveFlight &&
-        ball.vel.lengthSq() < 2.5 * 2.5;
-      if (lowSpeedJuggle) {
-        if (pad.physLockT > 0) continue;
-      } else {
-        if (pad.cooldown > 0) continue;
+    if (CH2_TUNE.enabled) {
+      // CH2 · OPT-B · bucle indexado + OPT-A · cota conservadora pre-CCD
+      for (let pi = 0; pi < paddles.length; pi++) {
+        const pad = paddles[pi];
+        if (!pad.active) continue;
+        const lowSpeedJuggle = pad.who === 'player' && !pad.serveFlight &&
+          ball.vel.lengthSq() < 2.5 * 2.5;
+        if (lowSpeedJuggle) {
+          if (pad.physLockT > 0) continue;
+        } else {
+          if (pad.cooldown > 0) continue;
+        }
+        // CH2 · OPT-A · barrido imposible por distancia: el sólido de la pala
+        // vive dentro de la cota exterior (ver CH2_TUNE) del segmento de pala;
+        // si el segmento de bola queda fuera, saltar el barrido es byte-exacto
+        // (sin contacto, sin gracia FEEL1 — la cota también cubre el armado).
+        if (_cotaCDDSalta(tmpPrev, ball.pos, pad)) continue;
+        if (collidePaddleSweep(ball, pad, i / n, (i + 1) / n, events, h)) {
+          padHit = true;
+          ball.__ppMesa = 0;   // r102 §6: la pala la lanza — el apoyo se suelta
+        }
       }
-      // v3.1.2-CCD1 · barrido SDF del subpaso: las poses de la pala se
-      // interpolan EXACTAMENTE entre los extremos del subpaso (spec D:
-      // subpasos alineados con P0→P1 del frame XR).
-      if (collidePaddleSweep(ball, pad, i / n, (i + 1) / n, events, h)) {
-        padHit = true;
-        ball.__ppMesa = 0;   // r102 §6: la pala la lanza — el apoyo se suelta
+    } else {
+      for (const pad of paddles) {
+        if (!pad.active) continue;
+        // PAD1 · MICROBOTES SIN ATRAVESAR (spec defecto 3): en peloteo lento
+        // (bola < 2.5 m/s, pala jugador fuera de saque) la solidez física
+        // espera SOLO physLockT (10 ms en cara): levantar la pala sobre un
+        // microbote NUNCA atraviesa la hoja. En rally rápido (bola ≥ 2.5 m/s)
+        // el cooldown completo manda (intacto). El cooldown sigue vivo como
+        // enfriamiento de EVENTO/ÁRBITRO (ruleBlocked → evento soft).
+        const lowSpeedJuggle = pad.who === 'player' && !pad.serveFlight &&
+          ball.vel.lengthSq() < 2.5 * 2.5;
+        if (lowSpeedJuggle) {
+          if (pad.physLockT > 0) continue;
+        } else {
+          if (pad.cooldown > 0) continue;
+        }
+        // v3.1.2-CCD1 · barrido SDF del subpaso: las poses de la pala se
+        // interpolan EXACTAMENTE entre los extremos del subpaso (spec D:
+        // subpasos alineados con P0→P1 del frame XR).
+        if (collidePaddleSweep(ball, pad, i / n, (i + 1) / n, events, h)) {
+          padHit = true;
+          ball.__ppMesa = 0;   // r102 §6: la pala la lanza — el apoyo se suelta
+        }
       }
     }
     if (padHit) continue;
@@ -2605,19 +2856,30 @@ function simulateBounceUntilTable(from, vel, spin, maxT, out) {
 const _solCache = new Map();
 const _SOL_CACHE_MAX = 96;
 
-function _solClave(from, target, tIn, maxSpeed, spin) {
+function _solClave(from, target, tIn, maxSpeed, spin, margenExtra) {
+  // CH1 · el margen de red pedido SOLO entra en la clave cuando es ≠ 0:
+  // las claves del legado quedan BYTE-IDÉNTICAS (caché transparente).
+  const mg = margenExtra
+    ? ',' + Math.round(THREE.MathUtils.clamp(margenExtra, -0.04, 0.08) * 1000)
+    : '';
   return Math.round(from.x * 100) + ',' + Math.round(from.y * 100) + ',' +
     Math.round(from.z * 100) + ',' + Math.round(target.x * 100) + ',' +
     Math.round(target.y * 100) + ',' + Math.round(target.z * 100) + ',' +
     Math.round(tIn * 100) + ',' + Math.round(maxSpeed * 10) + ',' +
     Math.round((spin ? spin.x : 0) * 10) + ',' +
     Math.round((spin ? spin.y : 0) * 10) + ',' +
-    Math.round((spin ? spin.z : 0) * 10);
+    Math.round((spin ? spin.z : 0) * 10) + mg;
 }
 
-export function computeShotVelocityReal(from, target, tIn, maxSpeed, spin) {
+/** CH1 (v3.15.0-CH1) · `margenExtra` (opcional, m): holgura ADICIONAL sobre
+ *  la cinta que pide el perfil táctico de la IA (AI_STYLE_PROFILES, c02) —
+ *  el chopper pasa alto y lejos (+), el looper barre cerca (-). Acotado a
+ *  [-0.04, +0.08] m. SIN argumento (o 0) el margen es EXACTO al de siempre
+ *  (+0.085): byte-exacto, goldens intactos. La ecuación compartida (RK4,
+ *  bounceOnTable, ITTF spin = 0) NO se toca — solo el OBJETIVO del solver. */
+export function computeShotVelocityReal(from, target, tIn, maxSpeed, spin, margenExtra) {
   // C1 (r129): consulta a la caché LRU antes de simular (16+4 sims RK4).
-  const claveSol = _solClave(from, target, tIn, maxSpeed, spin);
+  const claveSol = _solClave(from, target, tIn, maxSpeed, spin, margenExtra);
   const enCache = _solCache.get(claveSol);
   if (enCache) {
     _solCache.delete(claveSol);
@@ -2634,7 +2896,8 @@ export function computeShotVelocityReal(from, target, tIn, maxSpeed, spin) {
   const d0 = Math.hypot(target.x - from.x, target.z - from.z) || 1e-6;
   const ux = (target.x - from.x) / d0;
   const uz = (target.z - from.z) / d0;
-  const NET_OK = DIMS.netTopY + 0.085;   // margen anti-cinta holgado
+  const NET_OK = DIMS.netTopY + 0.085 +
+    THREE.MathUtils.clamp(margenExtra || 0, -0.04, 0.08);   // margen anti-cinta holgado
   // v2.17b: se guarda el MEJOR iterado (mínimo error de bote con red
   // superada) — las correcciones pueden oscilar con el clamp de velocidad y
   // devolver el último no era fiable (tiros que morían en la red).

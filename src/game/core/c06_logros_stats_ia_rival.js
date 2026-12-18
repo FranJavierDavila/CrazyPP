@@ -2,7 +2,7 @@ export const ACHIEVEMENTS = CONFIG_LOGROS.core.map((a) => ({   // r61 · FASE 15
   key: a.key, emoji: a.emoji, nameKey: a.nameKey, descKey: a.descKey,
 }));
 /* DEPS-FASE2-INICIO (generado por scripts/mod_fase2_generar.mjs — no editar a mano) */
-import { CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS, MONEDAS_ACCION, XP_ACCION } from './c02_cfg_escena.js';
+import { AI_STYLE_TUNE, CONFIG_DIFICULTAD, CONFIG_LOGROS, CONFIG_TORNEOS, DIMS, MONEDAS_ACCION, XP_ACCION } from './c02_cfg_escena.js';
 import { computeShotVelocityReal, predictStrike, tmpD, tmpT, tmpTarget } from './c04_fisica_ccd.js';
 import * as THREE from 'three';
 /* DEPS-FASE2-FIN */
@@ -728,6 +728,17 @@ function gauss() {
   return (Math.random() * 2 - 1) * 0.7 + (Math.random() * 2 - 1) * 0.3;
 }
 
+/* CH1 · ruido determinista por semilla de punto (hash entero → [-1,1]):
+ * el MISMO punto produce SIEMPRE el mismo sesgo — reproducible para QA y
+ * arneses, sin Math.random en el camino del misread. Cero asignaciones. */
+function _chRuido(semilla, sal) {
+  let h = (semilla ^ sal) | 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  h ^= h >>> 15;
+  return ((h >>> 0) * (2 / 4294967296)) - 1;
+}
+
 /* =====================================================================
  *  r91 · CADENA CINEMÁTICA DEL RIVAL (informe del dueño: el movimiento de
  *  la pala «no es creíble… muy robótico, se posiciona de manera previsible
@@ -940,6 +951,18 @@ export class OpponentAI {
     // r101 · ÚLTIMO PUNTO VISIBLE de la pala (referencia del vigía honesto
     // cuando la cadena murió): nace en el cuerpo y updateCadena lo mantiene
     this._palaVis = this.pos.clone();
+    // CH1 (v3.15.0) · ESTILO TÁCTICO ACTIVO (AI_STYLE_PROFILES, c02): null =
+    // decisión legada byte a byte. El kill-switch AI_STYLE_TUNE.enabled
+    // guarda TAMBIÉN en runtime (c06 no confía solo en la inyección).
+    // Cero asignaciones por frame: todo son escalares preasignados aquí.
+    this.estiloCH1 = null;
+    this._semPunto = 0;        // semilla del punto: misread determinista
+    this._tempoT = 0;          // tempo lag pendiente (s)
+    this._tempoMargen = 0;     // margen extra de colocación del shock (m)
+    this._velHPrev = 0;        // |v horizontal| del frame anterior
+    this._netVisto = false;    // flanco del roce de cinta del rally
+    this._spinLeido = 0;       // ωx entrante PERCIBIDO (sesga el brush)
+    this._spinWLeido = 0;      // ωy (sidespin) percibido
   }
 
   setConfig(cfg) { this.cfg = cfg; }
@@ -1366,6 +1389,12 @@ export class OpponentAI {
     this._disparo = null;       // r99: sin salida pendiente entre puntos
     this._retPend = null;
     this.predictT = 0;
+    this._tempoT = 0;           // CH1: ritmo y misread a cero entre puntos
+    this._tempoMargen = 0;
+    this._velHPrev = 0;
+    this._netVisto = false;
+    this._spinLeido = 0;
+    this._spinWLeido = 0;
   }
 
   update(dt, ball, ctx) {
@@ -1387,6 +1416,27 @@ export class OpponentAI {
     const C = DIMS.tableCenterZ;
     const sign = this.sign;
     const toward = ball.vel.z * sign > 0;
+    // CH1 · perfil activo ESTE frame (kill-switch vivo: enabled 0 → null →
+    // todos los caminos nuevos quedan cortados y el flujo es el de siempre).
+    const perfil = AI_STYLE_TUNE.enabled ? this.estiloCH1 : null;
+    // CH1 · REACCIÓN AL RITMO (cero asignaciones): una caída brusca de
+    // velocidad horizontal en un frame (roce de cinta — el evento 'net' del
+    // motor corta vz — o cambio de ritmo del rival) o el flanco de
+    // ctx.netTouched arma el tempo lag del perfil y un margen de colocación
+    // extra. El bote de mesa NO dispara (roza < umbral: solo cambia vy).
+    if (perfil && toward && !ctx.holdTarget) {
+      const vH = Math.sqrt(ball.vel.x * ball.vel.x + ball.vel.z * ball.vel.z);
+      if (this._velHPrev > 0 &&
+          (this._velHPrev - vH > AI_STYLE_TUNE.tempoUmbral ||
+           (ctx.netTouched && !this._netVisto))) {
+        this._tempoT = perfil.tempoLag;
+        this._tempoMargen = AI_STYLE_TUNE.tempoMargen;
+      }
+      this._netVisto = ctx.netTouched === true;
+      this._velHPrev = vH;
+    } else if (!toward) {
+      this._velHPrev = 0;
+    }
 
     // v3.6.42 · CORRECCIÓN CRÍTICA (el dueño: «he sacado y no las
     // devuelve… una cosa es que se le penalice en un % y otra que se anule
@@ -1407,7 +1457,11 @@ export class OpponentAI {
     if (!ball.ppPortal && this._ppPortalVisto) this._ppPortalVisto = false;
 
     if (ctx.canHit && toward) {
-      this.predictTimer -= dt;
+      // CH1 · tempo lag: tras un shock de ritmo la reacción llega TARDE —
+      // el reloj de predicción se congela mientras el lag vive (lag 0 del
+      // legado → cuenta atrás idéntica byte a byte).
+      if (perfil && this._tempoT > 0) this._tempoT -= dt;
+      else this.predictTimer -= dt;
       if (this.predictTimer <= 0) {
         this.predictTimer = this.cfg.predictInterval;
         const strike = predictStrike(ball, sign, ctx.validBounce);
@@ -1431,6 +1485,41 @@ export class OpponentAI {
               (ball.ppPortal ? (DIMS.portalRivalErrMul || 1) : 1);
             this.errX = gauss() * this.cfg.errStd * eMulIA;
             this.errY = gauss() * this.cfg.errStd * 0.6 * eMulIA;
+            // CH1 · ERROR DE LECTURA DEL GIRO ENTRANTE (determinista por
+            // semilla de punto, ACOTADO por AI_STYLE_TUNE): el rival estima
+            // el efecto según su spinRead y la intensidad REAL del giro. La
+            // predicción RK4 sigue usando la bola REAL (ecuación compartida
+            // intacta) — el fallo se paga en COLOCACIÓN y en el brush.
+            if (perfil) {
+              this._semPunto = (this._semPunto + 1) | 0;
+              const h1 = _chRuido(this._semPunto, 0x9e37);
+              const h2 = _chRuido(this._semPunto, 0x85eb);
+              if (this._tempoMargen > 0) {
+                this.errX += this._tempoMargen * h1;
+                this._tempoMargen = 0;
+              }
+              if (perfil.spinRead < 1 && ball.spin) {
+                const wTot = Math.sqrt(ball.spin.x * ball.spin.x +
+                  ball.spin.y * ball.spin.y + ball.spin.z * ball.spin.z);
+                const inten = Math.min(1, wTot / AI_STYLE_TUNE.spinIntenRef);
+                const fallo = (1 - perfil.spinRead) * inten;
+                if (fallo > 0.002) {
+                  this.errX += h1 * fallo * AI_STYLE_TUNE.spinErrLado;
+                  this.errY += h2 * fallo * AI_STYLE_TUNE.spinErrProf;
+                  // lo que CREE leer (sesgo acotado del ω real): la salida
+                  // se barre como si ese efecto fuera el verdadero — la
+                  // física real (MAT_TUNE, Magnus, esponja) decide el final
+                  this._spinLeido = ball.spin.x * (1 + h2 * fallo * 1.6);
+                  this._spinWLeido = ball.spin.y * (1 + h1 * fallo * 1.6);
+                } else {
+                  this._spinLeido = 0;
+                  this._spinWLeido = 0;
+                }
+              } else {
+                this._spinLeido = 0;
+                this._spinWLeido = 0;
+              }
+            }
             this.predict.copy(strike.point);
             // v2.23: ¿golpe de DERECHA o de REVÉS? Según el lado en que queda
             // la bola respecto al cuerpo al empezar a reaccionar (con sign:
@@ -1692,13 +1781,16 @@ export class OpponentAI {
     const low = _aiInt.y < DIMS.tableTopY + 0.16;
     let kind = 'drive';
     const rShot = Math.random();
-    if (high && rShot < this.cfg.smash) {
+    // CH1 · umbrales de selección por perfil (kw null → legado idéntico)
+    const kw = perfil ? perfil.kinds : null;
+    if (high && rShot < this.cfg.smash * (kw ? kw.smash : 1)) {
       kind = 'smash';
-    } else if (oppDeep && !low && (ctx.rallyHits || 0) >= 2 && rShot < this.cfg.smash + 0.32) {
+    } else if (oppDeep && !low && (ctx.rallyHits || 0) >= 2 &&
+        rShot < this.cfg.smash + 0.32 * (kw ? kw.dejada : 1)) {
       kind = 'dejada';
-    } else if (low && rShot < 0.5) {
+    } else if (low && rShot < 0.5 * (kw ? kw.push : 1)) {
       kind = 'push';
-    } else if (ballSpeed > 6.5 && rShot < 0.3) {
+    } else if (ballSpeed > 6.5 && rShot < 0.3 * (kw ? kw.bloqueo : 1)) {
       kind = 'bloqueo';
     }
 
@@ -1735,6 +1827,18 @@ export class OpponentAI {
         spinX = -sign * (9 + Math.random() * 9);
     }
 
+    // CH1 · FIRMA DEL PERFIL EN EL TIRO: profundidad, tiempo y brush. El
+    // giro ENTRANTE mal leído sesga el brush (el rival barre como si el
+    // efecto percibido fuera el real) — la física REAL del contacto y del
+    // vuelo decide qué sale de verdad. Acotado por los clamps de siempre.
+    if (perfil) {
+      depthRel = Math.min(0.94, depthRel * (perfil.depth || 1));
+      T *= (perfil.t || 1);
+      spinX = spinX * (perfil.spin || 1) +
+        THREE.MathUtils.clamp(this._spinLeido * 0.35,
+          -AI_STYLE_TUNE.spinBrushMax, AI_STYLE_TUNE.spinBrushMax);
+    }
+
     const away = ctx.oppPadX !== undefined
       ? -Math.sign(ctx.oppPadX || (Math.random() - 0.5))
       : (Math.random() < 0.5 ? -1 : 1);
@@ -1743,7 +1847,7 @@ export class OpponentAI {
     if (kind !== 'dejada' && Math.random() < 0.14) {
       tx = -away * (0.05 + Math.random() * 0.12);
     }
-    tx = THREE.MathUtils.clamp(tx, -0.55, 0.55);
+    tx = THREE.MathUtils.clamp(tx * (perfil ? perfil.tx : 1), -0.55, 0.55);
     if (kind === 'dejada') tx *= 0.6;   // las dejadas buscan precisión, no ángulo
 
     // profundidad SIEMPRE dentro de la mesa (antes algunos tiros apuntaban
@@ -1761,13 +1865,17 @@ export class OpponentAI {
     // FÍSICA REAL (v2.17): tiro corregido por simulación (arrastre + Magnus):
     // bota donde apunta en vez de 15-27 cm corto. r99: el origen del disparo
     // es el INTERCEPTO (donde pala y bola se encontrarán), no la bola viva.
-    const v = computeShotVelocityReal(_aiInt, tmpTarget, T, maxV, shotSpin);
+    // CH1 · margen de red del perfil (chopper holgado, looper rozando la
+    // cinta): el solver legal garantiza el despeje pedido — 0 = legado.
+    const v = computeShotVelocityReal(_aiInt, tmpTarget, T, maxV, shotSpin,
+      perfil ? perfil.netMargenAdd : 0);
 
     // r91/r99 · CADENA: el plan se re-ancla al punto de barrido con el
     // strike durando EXACTAMENTE lo que la bola tarda en llegar a él —
     // y la salida se aplica cuando la pala LLEGA (contacto real, sonido
     // y árbitro en el instante visual del golpe).
-    this._preparaDisparo(ball, v, cx, cy, cz, shotSpin, tmpTarget, T, maxV);
+    this._preparaDisparo(ball, v, cx, cy, cz, shotSpin, tmpTarget, T, maxV,
+      perfil ? perfil.netMargenAdd : 0);
     this.cadenaContacto(cx, cy, cz, v, this._tBolaDe(ball, cx, cy, cz));
 
     // swing visual: follow-through del golpe en la dirección del tiro.
@@ -1827,7 +1935,7 @@ export class OpponentAI {
   /** r99 · GUARDA DEL DISPARO: la salida calculada espera a que la cadena
    *  de la pala llegue al punto de barrido (payload completo: bola, vel,
    *  spin, intercepto, blanco del solver, T y tope para el recálculo). */
-  _preparaDisparo(ball, v, cx, cy, cz, spin, target, T, maxV) {
+  _preparaDisparo(ball, v, cx, cy, cz, spin, target, T, maxV, margen) {
     const dx = cx - ball.pos.x, dy = cy - ball.pos.y, dz = cz - ball.pos.z;
     this._disparo = {
       ball,
@@ -1837,6 +1945,7 @@ export class OpponentAI {
       target: target ? target.clone() : null,
       T: T || 0.7,
       maxV: maxV || 10,
+      margen: margen || 0,          // CH1: margen de red del perfil
       t: 0,
       tMax: 0.75,
       // r99ter · TIEMPO DE CRUCE: cuándo la bola llega al punto de barrido —
@@ -1868,7 +1977,8 @@ export class OpponentAI {
     // contacto. Se recalcula SOLO si la bola se desvió (bote/Magnus):
     // el tiro nace de donde está, hacia el mismo blanco (r99ter intacto).
     const vReal = (d.target && b.pos.distanceTo(d.pos) > 0.05)
-      ? computeShotVelocityReal(b.pos, d.target, d.T, d.maxV, d.spin)
+      ? computeShotVelocityReal(b.pos, d.target, d.T, d.maxV, d.spin,
+          d.margen || 0)
       : d.v;
     // r101 · EL EMPUJE DEL SWING, ACOTADO: la tangente del gesto solo sesga
     // la salida si ACOMPAÑA al tiro (afinidad > 0.45) y con fuerza mínima

@@ -1,0 +1,2 @@
+# re-golden r126 (REC4 reintentos + REC5 watchdog + auto-actualizacion real)
+3e0c0d438526fd8fc86bd1e12d7da8a96fd872df1ce4bda69679aa07b5bcdd69

@@ -1,0 +1,9 @@
+Fuente: /home/z/my-project/int7-audit/game_int7.html (3051513 bytes)
+script_00.js -> offset HTML 21132, 1431 bytes, attrs: 
+script_01.js -> offset HTML 22582, 2789 bytes, attrs: 
+script_02.js -> offset HTML 25851, 2914348 bytes, attrs: type="module"
+script_03.js -> offset HTML 2796550, 143649 bytes, attrs: type="module"
+script_04.js -> offset HTML 2940302, 92865 bytes, attrs: 
+script_05.js -> offset HTML 3033333, 2041 bytes, attrs: 
+script_06.js -> offset HTML 3036937, 2746 bytes, attrs: 
+script_07.js -> offset HTML 3039701, 11778 bytes, attrs: 

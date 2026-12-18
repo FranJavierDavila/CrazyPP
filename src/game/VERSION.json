@@ -1,0 +1,6 @@
+{
+  "version": "3.15.1-CH2",
+  "fase": "CH2",
+  "nota": "Promoción a producción de CH2_TUNE (auditada en §181): OPT-A cota conservadora pre-CCD (cotaCDD 0.52 m, peor caso sumado, cubre también la gracia FEEL1) y OPT-B micro byte-exacto (bucles de palas indexados, actSpeed por lengthSq, clamp inline). Rallye típico a 90 fps: ≈65.9 µs → ≈14.0 µs de física/frame. Kill-switch EN VIVO window.__ppCH2TUNE.enabled = 0 sin rebuild: camino legado byte a byte (equivalencia adversarial 10/10, goldens del árbol intactos en ambas posiciones — 0 re-anclajes). Ecuación única RK4/bounceOnTable/ITTF intacta.",
+  "fecha": "2026-12-18"
+}

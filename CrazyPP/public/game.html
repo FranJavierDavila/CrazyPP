@@ -386,7 +386,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="/tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.12.0-AVT2</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.15.1-CH2</span>
     </div>
   </main>
 
@@ -4202,7 +4202,7 @@ const __PP_TELE = (() => {
   // PALAS/MESAS/AVATARES 3D «Próximamente» · Mi Perfil muestra SÓLO
   // lo libre o comprado y la galería del Arcano ídem · física c04/c05
   // y assets intocables SIN CAMBIOS.
-  const VERSION = '3.12.0-AVT2';
+  const VERSION = '3.15.1-CH2';
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
   // v3.0.1 · sello de versión visible: la portada 2D (#verBadge) y el menú VR
   // (drawMenuHeader) leen de aquí — UNA sola fuente de verdad para verificar
@@ -5653,6 +5653,95 @@ const CONFIG_DIFICULTAD = {
 // (c12/c13/tests/__PP_ELO) importan el nombre histórico — el DATO vive
 // en la tabla de arriba.
 const AI_PRESETS = CONFIG_DIFICULTAD.presets;
+
+/* =====================================================================
+ *  CH1 (v3.15.0-CH1) · AI_STYLE_PROFILES — ESTILOS TÁCTICOS DE LA IA
+ *  SOBRE LA FÍSICA COMPARTIDA (capa de DECISIÓN, c06). La ecuación única
+ *  (RK4 a 1/480 s, bounceOnTable, ITTF spin = 0) NO se toca: el perfil
+ *  solo elige TIROS (colocación, brush, profundidad, margen de red, ritmo
+ *  de reacción) y la física REAL resuelve las consecuencias — sin trampas
+ *  de motor. Doctrina data-driven: cambiar un estilo = editar esta tabla.
+ *  ---------------------------------------------------------------------
+ *  · AI_STYLE_TUNE — kill-switch VIVO + topes globales:
+ *      enabled: 0 → capa CH1 DORMIDA, el juego queda byte a byte como
+ *      siempre (c06/c12 guardan todos los caminos nuevos con este flag).
+ *      spinIntenRef  |ω| (rad/s) que satura el fallo de lectura de spin
+ *      spinErrLado/Prof    tope de error de colocación por misread (m)
+ *      spinBrushMax  tope del sesgo de brush por ωx mal leído (rad/s)
+ *      tempoUmbral   caída de |v_horizontal| en un frame que cuenta como
+ *                    cambio de ritmo / roce de cinta (m/s)
+ *      tempoMargen   margen extra de colocación durante el tempo lag (m)
+ *      arcadesPermitidos   ids de campeonato con reglas especiales donde
+ *                    el perfil arcade es NATIVO; fuera de ellos se degrada
+ *                    a allround (modos competitivos/estándar nunca ven arcade)
+ *  · AI_STYLE_PROFILES — los cinco perfiles:
+ *      looper   ofensivo con topspin y cruzadas profundas (brush bajo la
+ *               cinta: netMargenAdd negativo, spin/depth altos)
+ *      chopper  defensivo con cortadas: lee el spin mejor (0.92), margen
+ *               de red holgado (+0.06 m), devolución larga y lenta (t 1.18)
+ *      allround variación táctica de sidespin, ritmo y colocación (equilibrio)
+ *      counter  golpe temprano (t 0.88) y ritmo tenso; el peor lector de
+ *               spin de los cuatro competitivos (0.72) → vulnerable al
+ *               sidespin pesado (el misread escala con |ω| total, y el
+ *               sidespin entra en la estimación)
+ *      arcade   caos de duelos locos / campeonatos con reglas especiales
+ *               (flag arcade: el resolver de c12 lo degrada fuera de su casa)
+ *  · AI_STYLE_CH1_MAPA — traducción determinista de los 12 estilos M5a
+ *    (carrera/campeonatos/reto) a perfil CH1. null = legado.
+ *  ===================================================================== */
+const AI_STYLE_TUNE = {
+  version: 1,
+  enabled: 1,                       // ← KILL-SWITCH VIVO: 0 = capa dormida (legado byte a byte)
+  spinIntenRef: 32,
+  spinErrLado: 0.14,
+  spinErrProf: 0.09,
+  spinBrushMax: 18,
+  tempoUmbral: 1.0,
+  tempoMargen: 0.10,
+  arcadesPermitidos: ['locura'],
+};
+
+const AI_STYLE_PROFILES = {
+  looper: { id: 'looper', es: 'LOOPER', en: 'LOOPER',
+    spinRead: 0.78, tempoLag: 0.04, netMargenAdd: -0.02,
+    depth: 1.12, spin: 1.35, t: 1.02, tx: 1.15,
+    kinds: { smash: 1.15, dejada: 0.5, push: 0.6, bloqueo: 0.9 } },
+  chopper: { id: 'chopper', es: 'CHOPPER', en: 'CHOPPER',
+    spinRead: 0.92, tempoLag: 0.015, netMargenAdd: 0.06,
+    depth: 1.05, spin: 1.25, t: 1.18, tx: 0.8,
+    kinds: { smash: 0.35, dejada: 1.6, push: 1.8, bloqueo: 1.35 } },
+  allround: { id: 'allround', es: 'ALL-ROUND', en: 'ALL-ROUND',
+    spinRead: 0.90, tempoLag: 0.025, netMargenAdd: 0.01,
+    depth: 1.0, spin: 1.0, t: 1.0, tx: 1.0,
+    kinds: { smash: 1.0, dejada: 1.0, push: 1.0, bloqueo: 1.0 } },
+  counter: { id: 'counter', es: 'CONTRA', en: 'COUNTER',
+    spinRead: 0.72, tempoLag: 0.02, netMargenAdd: 0.0,
+    depth: 0.92, spin: 0.9, t: 0.88, tx: 1.1,
+    kinds: { smash: 0.9, dejada: 0.4, push: 0.8, bloqueo: 1.5 } },
+  arcade: { id: 'arcade', es: 'ARCADE', en: 'ARCADE', arcade: true,
+    spinRead: 0.60, tempoLag: 0.06, netMargenAdd: -0.01,
+    depth: 1.2, spin: 1.5, t: 1.05, tx: 1.4,
+    kinds: { smash: 1.5, dejada: 1.2, push: 0.9, bloqueo: 1.1 } },
+};
+
+const AI_STYLE_CH1_MAPA = {
+  looper: 'looper', atacante: 'looper',
+  chopero: 'chopper', defensivo: 'chopper', gigante: 'chopper',
+  bloqueador: 'counter', dejadas: 'counter', veterano: 'counter',
+  relampago: 'counter', nervioso: 'allround', allround: 'allround',
+  clasico: null,
+};
+
+/** CH1 · ¿es el campeonato `id` una casa NATIVA del perfil arcade?
+ *  (data-driven: la lista vive en AI_STYLE_TUNE.arcadesPermitidos). */
+function estiloCH1PermiteArcade(id) {
+  return AI_STYLE_TUNE.enabled === 1 &&
+    !!id && AI_STYLE_TUNE.arcadesPermitidos.indexOf(id) >= 0;
+}
+
+// CH1 · gancho de QA (patrón __PP_ELO): los arneses leen la tabla viva.
+try { if (typeof window !== 'undefined') window.__PP_ESTILOS_CH1 =
+  { AI_STYLE_TUNE, AI_STYLE_PROFILES, AI_STYLE_CH1_MAPA, estiloCH1PermiteArcade }; } catch { }
 
 /* v3.0.9-HALL1 · ASISTENCIA DEL SAQUE POR DIFICULTAD — el pilar «sentirse
  * dueño del juego» escala con la CPU elegida: en FÁCIL el saque perdona
@@ -8268,6 +8357,17 @@ function gauss() {
   return (Math.random() * 2 - 1) * 0.7 + (Math.random() * 2 - 1) * 0.3;
 }
 
+/* CH1 · ruido determinista por semilla de punto (hash entero → [-1,1]):
+ * el MISMO punto produce SIEMPRE el mismo sesgo — reproducible para QA y
+ * arneses, sin Math.random en el camino del misread. Cero asignaciones. */
+function _chRuido(semilla, sal) {
+  let h = (semilla ^ sal) | 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  h ^= h >>> 15;
+  return ((h >>> 0) * (2 / 4294967296)) - 1;
+}
+
 /* =====================================================================
  *  r91 · CADENA CINEMÁTICA DEL RIVAL (informe del dueño: el movimiento de
  *  la pala «no es creíble… muy robótico, se posiciona de manera previsible
@@ -8480,6 +8580,18 @@ class OpponentAI {
     // r101 · ÚLTIMO PUNTO VISIBLE de la pala (referencia del vigía honesto
     // cuando la cadena murió): nace en el cuerpo y updateCadena lo mantiene
     this._palaVis = this.pos.clone();
+    // CH1 (v3.15.0) · ESTILO TÁCTICO ACTIVO (AI_STYLE_PROFILES, c02): null =
+    // decisión legada byte a byte. El kill-switch AI_STYLE_TUNE.enabled
+    // guarda TAMBIÉN en runtime (c06 no confía solo en la inyección).
+    // Cero asignaciones por frame: todo son escalares preasignados aquí.
+    this.estiloCH1 = null;
+    this._semPunto = 0;        // semilla del punto: misread determinista
+    this._tempoT = 0;          // tempo lag pendiente (s)
+    this._tempoMargen = 0;     // margen extra de colocación del shock (m)
+    this._velHPrev = 0;        // |v horizontal| del frame anterior
+    this._netVisto = false;    // flanco del roce de cinta del rally
+    this._spinLeido = 0;       // ωx entrante PERCIBIDO (sesga el brush)
+    this._spinWLeido = 0;      // ωy (sidespin) percibido
   }
 
   setConfig(cfg) { this.cfg = cfg; }
@@ -8906,6 +9018,12 @@ class OpponentAI {
     this._disparo = null;       // r99: sin salida pendiente entre puntos
     this._retPend = null;
     this.predictT = 0;
+    this._tempoT = 0;           // CH1: ritmo y misread a cero entre puntos
+    this._tempoMargen = 0;
+    this._velHPrev = 0;
+    this._netVisto = false;
+    this._spinLeido = 0;
+    this._spinWLeido = 0;
   }
 
   update(dt, ball, ctx) {
@@ -8927,6 +9045,27 @@ class OpponentAI {
     const C = DIMS.tableCenterZ;
     const sign = this.sign;
     const toward = ball.vel.z * sign > 0;
+    // CH1 · perfil activo ESTE frame (kill-switch vivo: enabled 0 → null →
+    // todos los caminos nuevos quedan cortados y el flujo es el de siempre).
+    const perfil = AI_STYLE_TUNE.enabled ? this.estiloCH1 : null;
+    // CH1 · REACCIÓN AL RITMO (cero asignaciones): una caída brusca de
+    // velocidad horizontal en un frame (roce de cinta — el evento 'net' del
+    // motor corta vz — o cambio de ritmo del rival) o el flanco de
+    // ctx.netTouched arma el tempo lag del perfil y un margen de colocación
+    // extra. El bote de mesa NO dispara (roza < umbral: solo cambia vy).
+    if (perfil && toward && !ctx.holdTarget) {
+      const vH = Math.sqrt(ball.vel.x * ball.vel.x + ball.vel.z * ball.vel.z);
+      if (this._velHPrev > 0 &&
+          (this._velHPrev - vH > AI_STYLE_TUNE.tempoUmbral ||
+           (ctx.netTouched && !this._netVisto))) {
+        this._tempoT = perfil.tempoLag;
+        this._tempoMargen = AI_STYLE_TUNE.tempoMargen;
+      }
+      this._netVisto = ctx.netTouched === true;
+      this._velHPrev = vH;
+    } else if (!toward) {
+      this._velHPrev = 0;
+    }
 
     // v3.6.42 · CORRECCIÓN CRÍTICA (el dueño: «he sacado y no las
     // devuelve… una cosa es que se le penalice en un % y otra que se anule
@@ -8947,7 +9086,11 @@ class OpponentAI {
     if (!ball.ppPortal && this._ppPortalVisto) this._ppPortalVisto = false;
 
     if (ctx.canHit && toward) {
-      this.predictTimer -= dt;
+      // CH1 · tempo lag: tras un shock de ritmo la reacción llega TARDE —
+      // el reloj de predicción se congela mientras el lag vive (lag 0 del
+      // legado → cuenta atrás idéntica byte a byte).
+      if (perfil && this._tempoT > 0) this._tempoT -= dt;
+      else this.predictTimer -= dt;
       if (this.predictTimer <= 0) {
         this.predictTimer = this.cfg.predictInterval;
         const strike = predictStrike(ball, sign, ctx.validBounce);
@@ -8971,6 +9114,41 @@ class OpponentAI {
               (ball.ppPortal ? (DIMS.portalRivalErrMul || 1) : 1);
             this.errX = gauss() * this.cfg.errStd * eMulIA;
             this.errY = gauss() * this.cfg.errStd * 0.6 * eMulIA;
+            // CH1 · ERROR DE LECTURA DEL GIRO ENTRANTE (determinista por
+            // semilla de punto, ACOTADO por AI_STYLE_TUNE): el rival estima
+            // el efecto según su spinRead y la intensidad REAL del giro. La
+            // predicción RK4 sigue usando la bola REAL (ecuación compartida
+            // intacta) — el fallo se paga en COLOCACIÓN y en el brush.
+            if (perfil) {
+              this._semPunto = (this._semPunto + 1) | 0;
+              const h1 = _chRuido(this._semPunto, 0x9e37);
+              const h2 = _chRuido(this._semPunto, 0x85eb);
+              if (this._tempoMargen > 0) {
+                this.errX += this._tempoMargen * h1;
+                this._tempoMargen = 0;
+              }
+              if (perfil.spinRead < 1 && ball.spin) {
+                const wTot = Math.sqrt(ball.spin.x * ball.spin.x +
+                  ball.spin.y * ball.spin.y + ball.spin.z * ball.spin.z);
+                const inten = Math.min(1, wTot / AI_STYLE_TUNE.spinIntenRef);
+                const fallo = (1 - perfil.spinRead) * inten;
+                if (fallo > 0.002) {
+                  this.errX += h1 * fallo * AI_STYLE_TUNE.spinErrLado;
+                  this.errY += h2 * fallo * AI_STYLE_TUNE.spinErrProf;
+                  // lo que CREE leer (sesgo acotado del ω real): la salida
+                  // se barre como si ese efecto fuera el verdadero — la
+                  // física real (MAT_TUNE, Magnus, esponja) decide el final
+                  this._spinLeido = ball.spin.x * (1 + h2 * fallo * 1.6);
+                  this._spinWLeido = ball.spin.y * (1 + h1 * fallo * 1.6);
+                } else {
+                  this._spinLeido = 0;
+                  this._spinWLeido = 0;
+                }
+              } else {
+                this._spinLeido = 0;
+                this._spinWLeido = 0;
+              }
+            }
             this.predict.copy(strike.point);
             // v2.23: ¿golpe de DERECHA o de REVÉS? Según el lado en que queda
             // la bola respecto al cuerpo al empezar a reaccionar (con sign:
@@ -9232,13 +9410,16 @@ class OpponentAI {
     const low = _aiInt.y < DIMS.tableTopY + 0.16;
     let kind = 'drive';
     const rShot = Math.random();
-    if (high && rShot < this.cfg.smash) {
+    // CH1 · umbrales de selección por perfil (kw null → legado idéntico)
+    const kw = perfil ? perfil.kinds : null;
+    if (high && rShot < this.cfg.smash * (kw ? kw.smash : 1)) {
       kind = 'smash';
-    } else if (oppDeep && !low && (ctx.rallyHits || 0) >= 2 && rShot < this.cfg.smash + 0.32) {
+    } else if (oppDeep && !low && (ctx.rallyHits || 0) >= 2 &&
+        rShot < this.cfg.smash + 0.32 * (kw ? kw.dejada : 1)) {
       kind = 'dejada';
-    } else if (low && rShot < 0.5) {
+    } else if (low && rShot < 0.5 * (kw ? kw.push : 1)) {
       kind = 'push';
-    } else if (ballSpeed > 6.5 && rShot < 0.3) {
+    } else if (ballSpeed > 6.5 && rShot < 0.3 * (kw ? kw.bloqueo : 1)) {
       kind = 'bloqueo';
     }
 
@@ -9275,6 +9456,18 @@ class OpponentAI {
         spinX = -sign * (9 + Math.random() * 9);
     }
 
+    // CH1 · FIRMA DEL PERFIL EN EL TIRO: profundidad, tiempo y brush. El
+    // giro ENTRANTE mal leído sesga el brush (el rival barre como si el
+    // efecto percibido fuera el real) — la física REAL del contacto y del
+    // vuelo decide qué sale de verdad. Acotado por los clamps de siempre.
+    if (perfil) {
+      depthRel = Math.min(0.94, depthRel * (perfil.depth || 1));
+      T *= (perfil.t || 1);
+      spinX = spinX * (perfil.spin || 1) +
+        THREE.MathUtils.clamp(this._spinLeido * 0.35,
+          -AI_STYLE_TUNE.spinBrushMax, AI_STYLE_TUNE.spinBrushMax);
+    }
+
     const away = ctx.oppPadX !== undefined
       ? -Math.sign(ctx.oppPadX || (Math.random() - 0.5))
       : (Math.random() < 0.5 ? -1 : 1);
@@ -9283,7 +9476,7 @@ class OpponentAI {
     if (kind !== 'dejada' && Math.random() < 0.14) {
       tx = -away * (0.05 + Math.random() * 0.12);
     }
-    tx = THREE.MathUtils.clamp(tx, -0.55, 0.55);
+    tx = THREE.MathUtils.clamp(tx * (perfil ? perfil.tx : 1), -0.55, 0.55);
     if (kind === 'dejada') tx *= 0.6;   // las dejadas buscan precisión, no ángulo
 
     // profundidad SIEMPRE dentro de la mesa (antes algunos tiros apuntaban
@@ -9301,13 +9494,17 @@ class OpponentAI {
     // FÍSICA REAL (v2.17): tiro corregido por simulación (arrastre + Magnus):
     // bota donde apunta en vez de 15-27 cm corto. r99: el origen del disparo
     // es el INTERCEPTO (donde pala y bola se encontrarán), no la bola viva.
-    const v = computeShotVelocityReal(_aiInt, tmpTarget, T, maxV, shotSpin);
+    // CH1 · margen de red del perfil (chopper holgado, looper rozando la
+    // cinta): el solver legal garantiza el despeje pedido — 0 = legado.
+    const v = computeShotVelocityReal(_aiInt, tmpTarget, T, maxV, shotSpin,
+      perfil ? perfil.netMargenAdd : 0);
 
     // r91/r99 · CADENA: el plan se re-ancla al punto de barrido con el
     // strike durando EXACTAMENTE lo que la bola tarda en llegar a él —
     // y la salida se aplica cuando la pala LLEGA (contacto real, sonido
     // y árbitro en el instante visual del golpe).
-    this._preparaDisparo(ball, v, cx, cy, cz, shotSpin, tmpTarget, T, maxV);
+    this._preparaDisparo(ball, v, cx, cy, cz, shotSpin, tmpTarget, T, maxV,
+      perfil ? perfil.netMargenAdd : 0);
     this.cadenaContacto(cx, cy, cz, v, this._tBolaDe(ball, cx, cy, cz));
 
     // swing visual: follow-through del golpe en la dirección del tiro.
@@ -9367,7 +9564,7 @@ class OpponentAI {
   /** r99 · GUARDA DEL DISPARO: la salida calculada espera a que la cadena
    *  de la pala llegue al punto de barrido (payload completo: bola, vel,
    *  spin, intercepto, blanco del solver, T y tope para el recálculo). */
-  _preparaDisparo(ball, v, cx, cy, cz, spin, target, T, maxV) {
+  _preparaDisparo(ball, v, cx, cy, cz, spin, target, T, maxV, margen) {
     const dx = cx - ball.pos.x, dy = cy - ball.pos.y, dz = cz - ball.pos.z;
     this._disparo = {
       ball,
@@ -9377,6 +9574,7 @@ class OpponentAI {
       target: target ? target.clone() : null,
       T: T || 0.7,
       maxV: maxV || 10,
+      margen: margen || 0,          // CH1: margen de red del perfil
       t: 0,
       tMax: 0.75,
       // r99ter · TIEMPO DE CRUCE: cuándo la bola llega al punto de barrido —
@@ -9408,7 +9606,8 @@ class OpponentAI {
     // contacto. Se recalcula SOLO si la bola se desvió (bote/Magnus):
     // el tiro nace de donde está, hacia el mismo blanco (r99ter intacto).
     const vReal = (d.target && b.pos.distanceTo(d.pos) > 0.05)
-      ? computeShotVelocityReal(b.pos, d.target, d.T, d.maxV, d.spin)
+      ? computeShotVelocityReal(b.pos, d.target, d.T, d.maxV, d.spin,
+          d.margen || 0)
       : d.v;
     // r101 · EL EMPUJE DEL SWING, ACOTADO: la tangente del gesto solo sesga
     // la salida si ACOMPAÑA al tiro (afinidad > 0.45) y con fuerza mínima
@@ -16739,6 +16938,26 @@ class PingPongGame {
             !(this.net && this.net.online)) {
           try { __PP_TELE.ev('ai_style', { est: this.ppEstilo, dif: this.difficulty }); } catch (eAS) { /* */ }
         }
+        // CH1 (v3.15.0) · ESTILO TÁCTICO EN HUD/ESTADO: cartel del árbitro
+        // al empezar + estado consultable (rules.estiloIAActivo) + telemetría.
+        // Ocultamiento en MÁXIMA FLUIDEZ (perf.ffr 'max'): la capa sigue
+        // activa en cancha, el HUD calla.
+        try {
+          const perCH1 = this._estiloCH1Aplicar();
+          const hudOculto = this.perf && this.perf.ffr === 'max';
+          this.rules.estiloIAActivo = (perCH1 && !hudOculto &&
+            !(this.net && this.net.online))
+            ? (__ppLang === 'en' ? perCH1.en : perCH1.es) : null;
+          if (this.rules.estiloIAActivo) {
+            this.rules.message = __ppLang === 'en'
+              ? 'Rival style: ' + perCH1.en
+              : 'Estilo del rival: ' + perCH1.es;
+          }
+          if (perCH1 && !(this.net && this.net.online)) {
+            try { __PP_TELE.ev('ai_style_ch1',
+              { est: perCH1.id, dif: this.difficulty }); } catch (eAS2) { /* */ }
+          }
+        } catch (eCH1) { this.rules.estiloIAActivo = null; }
         // M4 (r111) · la línea de la GUÍA DEL SAQUE sobrevive al startMatch
         // (el árbitro repone su mensaje; si la guía está en cancha, vuelve)
         if (this.rules.server === 'player') {
@@ -17207,6 +17426,15 @@ class PingPongGame {
     // 'clasico' = comportamiento EXACTO de siempre (arneses intactos).
     this.ppEstilo = (() => {
       try { return localStorage.getItem('pp_estilo_v1') || 'clasico'; }
+      catch (e) { return 'clasico'; }
+    })();
+    // CH1 (v3.15.0) · ESTILO TÁCTICO IA (AI_STYLE_PROFILES): 'auto' sigue a
+    // los rivales (carrera/campeonato/reto vía el mapa M5a→CH1), 'clasico' =
+    // capa dormida (legado byte a byte). Arcade NO se ofrece aquí: vive SOLO
+    // en duelos locos / campeonatos con reglas especiales (el resolver lo
+    // degrada a allround en modos competitivos/estándar).
+    this.ppEstiloCH1 = (() => {
+      try { return localStorage.getItem('pp_estilo_ch1') || 'clasico'; }
       catch (e) { return 'clasico'; }
     })();
     // M5b (r115) · ESCALERA DE CARRERA: el desafío ACTIVO (sólo vive durante
@@ -24489,6 +24717,13 @@ class PingPongGame {
                 (this.ppEstilo || 'clasico')) || OPPONENT_STYLES[0];
               return __ppLang === 'en' ? estAct.en : estAct.es;
             })(), act: this.ppEstilo !== 'clasico' },
+          // CH1 (v3.15.0) · ESTILO TÁCTICO IA: clasico/auto + 4 perfiles.
+          // Arcade NO está en el ciclo: vive SOLO en campeonatos con reglas
+          // especiales (AI_STYLE_TUNE.arcadesPermitidos).
+          { id: 'estiloch1:next', icono: 'partido',
+            izq: { id: 'estiloch1:prev', et: '‹' },
+            et: __ppLang === 'en' ? 'IA tactical style' : 'Estilo táctico IA',
+            sk: this._estiloCH1Etiqueta(), act: this.ppEstiloCH1 !== 'clasico' },
           // M7c (r119) · DOBLES 2v2 (PROTOTIPO) — naranja experimental
           { id: 'dobles', icono: 'multijugador',
             grad: ['#ff6026', '#d02c00'], et: T('dobles_btn'),
@@ -27252,6 +27487,32 @@ class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'estiloch1': {
+        // CH1 (v3.15.0) · cicla clasico → auto → looper → chopper → allround
+        // → counter. Persiste en pp_estilo_ch1 y recalcula EN VIVO.
+        const CH1_CICLO = ['clasico', 'auto', 'looper', 'chopper',
+          'allround', 'counter'];
+        const CH1_NOMBRES = {
+          clasico: ['Clásico', 'Classic'],
+          auto: ['Automático', 'Auto'],
+          looper: ['Looper', 'Looper'],
+          chopper: ['Chopper', 'Chopper'],
+          allround: ['All-round', 'All-round'],
+          counter: ['Contraataque', 'Counter'],
+        };
+        const iCH1 = CH1_CICLO.indexOf(this.ppEstiloCH1 || 'clasico');
+        const nCH1 = (iCH1 + (arg === 'prev' ? -1 : 1) + CH1_CICLO.length) % CH1_CICLO.length;
+        this.ppEstiloCH1 = CH1_CICLO[nCH1];
+        try { localStorage.setItem('pp_estilo_ch1', this.ppEstiloCH1); } catch { /* */ }
+        this.applyAISkill();
+        const nomCH1 = CH1_NOMBRES[this.ppEstiloCH1] || ['Clásico', 'Classic'];
+        this.rules.message = __ppLang === 'en'
+          ? 'IA style: ' + nomCH1[1]
+          : 'Estilo IA: ' + nomCH1[0];
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
       case 'carrera': {
         // M5b (r115) · LA ESCALERA DE CARRERA: abrir la página, seleccionar
         // división vista (sel:<i>) o desafiar/revancha (des:<i>:<rivalId>).
@@ -27864,6 +28125,7 @@ class PingPongGame {
     this._aiKTarget = THREE.MathUtils.clamp(k, ES.kMin, ES.kMax);
     this._aiKAplica();
     this._rivStyleAplicar();   // r95: estilo del rival vigente en cada recalculo
+    this._estiloCH1Aplicar();  // CH1: perfil táctico vigente en cada recalculo
   }
 
   /* ======================================================================
@@ -30368,6 +30630,56 @@ class PingPongGame {
     }
     if (!this.ppEstilo || this.ppEstilo === 'clasico') return null;
     return OPPONENT_STYLES.find((s) => s.id === this.ppEstilo) || null;
+  }
+
+  /** CH1 (v3.15.0) · resuelve el PERFIL TÁCTICO activo de la IA:
+   *  kill-switch → selección explícita (partida/entrenamiento) → 'auto'
+   *  (mapa M5a→CH1 de carrera/campeonato/reto) → null (legado). El arcade
+   *  SOLO es nativo en duelos locos / campeonatos con reglas especiales
+   *  (AI_STYLE_TUNE.arcadesPermitidos): en modos competitivos/estándar se
+   *  DEGRADA a allround. Online (palas humanas) siempre null. */
+  _estiloCH1Perfil() {
+    if (!AI_STYLE_TUNE.enabled) return null;
+    if (this.net && this.net.online) return null;
+    const sel = this.ppEstiloCH1 || 'clasico';
+    if (sel === 'clasico') return null;
+    let id = null;
+    if (sel !== 'auto') id = sel;
+    else {
+      const est = this._estiloActivo();
+      id = est ? (AI_STYLE_CH1_MAPA[est.id] || null) : null;
+    }
+    if (!id) return null;
+    const p = AI_STYLE_PROFILES[id];
+    if (p && p.arcade) {
+      let champId = null;
+      try {
+        champId = (this.champs && this.champs.active &&
+          this.champs.active.man && this.champs.active.man.id) || null;
+      } catch { /* */ }
+      return estiloCH1PermiteArcade(champId) ? p : AI_STYLE_PROFILES.allround;
+    }
+    return p || null;
+  }
+
+  /** CH1 · aplica el perfil resuelto a las palas IA del núcleo (rival,
+   *  rival 2 de dobles y demo). null = decisión legada byte a byte. */
+  _estiloCH1Aplicar() {
+    const p = this._estiloCH1Perfil();
+    this.ai.estiloCH1 = p;
+    if (this.aiRiv2) this.aiRiv2.estiloCH1 = p;   // el rival 2 juega con el 1
+    if (this.demoAI) this.demoAI.estiloCH1 = p;   // el demo espeja (como r95)
+    return p;
+  }
+
+  /** CH1 · etiqueta del selector (bilingüe, sin claves T nuevas). */
+  _estiloCH1Etiqueta() {
+    const sel = this.ppEstiloCH1 || 'clasico';
+    const en = __ppLang === 'en';
+    if (sel === 'clasico') return en ? 'Classic (off)' : 'Clásico (apagado)';
+    if (sel === 'auto') return en ? 'Auto (follows rival)' : 'Auto (sigue al rival)';
+    const p = AI_STYLE_PROFILES[sel];
+    return p ? (en ? p.en : p.es) : sel;
   }
 
   /* =====================================================================
@@ -39723,6 +40035,7 @@ class PingPongGame {
       oppPadX,
       oppPadZ,
       rallyHits: this.rules.rallyHits,
+      netTouched: this.rules.netTouched === true,   // CH1: flanco de roce de cinta
       holdTarget: aiServing ? this.aiServeStance : null,
       prevBall: this._prevBallForAI || null,   // v2.84: barrido anti-túnel
     });
@@ -39817,6 +40130,7 @@ class PingPongGame {
           oppPadX: this.ai.pos.x,      // coloca AWAY del rival 1
           oppPadZ: this.ai.pos.z,
           rallyHits: this.rules.rallyHits,
+      netTouched: this.rules.netTouched === true,   // CH1: flanco de roce de cinta
           holdTarget: null,            // el compañero JAMÁS sirve
           prevBall: this._prevBallForAI || null,
         });
@@ -39842,6 +40156,7 @@ class PingPongGame {
           oppPadX: presenting && playerPad.active ? playerPad.pos.x : this.aiComp.pos.x,
           oppPadZ: presenting && playerPad.active ? playerPad.pos.z : this.aiComp.pos.z,
           rallyHits: this.rules.rallyHits,
+      netTouched: this.rules.netTouched === true,   // CH1: flanco de roce de cinta
           holdTarget: null,            // el rival 2 JAMÁS sirve
           prevBall: this._prevBallForAI || null,
         });

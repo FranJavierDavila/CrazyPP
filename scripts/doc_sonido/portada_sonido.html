@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Noto+Serif+SC:wght@400;700;900&family=Inter:wght@300;400;500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    @page { size: 794px 1123px; margin: 0; }
+    :root {
+      --c-bg: #0a1628;
+      --c-accent: #4da8da;
+      --c-text: #e8f0f8;
+      --c-muted: #7a9bb8;
+      --c-glow: #2d7ab3;
+    }
+    html, body { margin: 0; padding: 0; width: 794px; height: 1123px;
+      background: var(--c-bg); color: var(--c-text);
+      font-family: 'Inter', 'Noto Sans SC', sans-serif; }
+    @media screen {
+      html { height: auto; display: flex; justify-content: center; min-height: 100vh; background: var(--c-bg); }
+      body { transform-origin: top center; scale: min(1, calc(100vw / 794), calc(100vh / 1123)); margin: 0 auto; box-shadow: 0 0 60px rgba(0,0,0,0.3); }
+    }
+    .cover { width: 794px; height: 1123px; position: relative; box-sizing: border-box;
+      border: none; outline: none; box-shadow: none; }
+    /* Layer 1: fondo (glow sutil, con clip) */
+    .bg-layer { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
+    .glow-a { position: absolute; left: 0; top: 0; width: 420px; height: 420px;
+      background: radial-gradient(circle at 30% 30%, rgba(45,122,179,0.16), rgba(45,122,179,0) 65%); }
+    .glow-b { position: absolute; right: 0; bottom: 0; width: 460px; height: 460px;
+      background: radial-gradient(circle at 70% 70%, rgba(45,122,179,0.13), rgba(45,122,179,0) 65%); }
+    /* Layer 2: marco luminoso */
+    .frame { position: absolute; top: 80px; bottom: 80px; left: 60px; right: 60px;
+      border: 2px solid var(--c-accent); z-index: 2; }
+    /* Layer 3: contenido */
+    .content { position: absolute; inset: 0; z-index: 3; }
+    .kicker { position: absolute; left: 104px; top: 135px; font-size: 11pt;
+      color: var(--c-accent); letter-spacing: 5px; text-transform: uppercase;
+      font-weight: 300; font-family: 'Inter', 'Noto Sans SC', sans-serif; }
+    .title { position: absolute; left: 104px; top: 236px; font-size: 46pt;
+      font-weight: 900; line-height: 1.15; font-family: 'Playfair Display', 'Noto Serif SC', serif;
+      color: var(--c-text); max-width: 560px;
+      text-shadow: 0 0 24px rgba(77,168,218,0.25); }
+    .summary { position: absolute; left: 104px; top: 505px; font-size: 15pt;
+      line-height: 1.7; color: var(--c-muted); max-width: 520px;
+      font-weight: 300; }
+    .org { position: absolute; left: 104px; top: 719px; font-size: 18pt;
+      color: var(--c-text); font-weight: 400; }
+    .org-sub { position: absolute; left: 104px; top: 762px; font-size: 11pt;
+      color: var(--c-muted); font-weight: 300; letter-spacing: 1px; }
+    .date { position: absolute; left: 104px; bottom: 124px; font-size: 10pt;
+      color: var(--c-muted); letter-spacing: 3px; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <div class="cover">
+    <div class="bg-layer">
+      <div class="glow-a"></div>
+      <div class="glow-b"></div>
+    </div>
+    <div class="frame"></div>
+    <div class="content">
+      <div class="kicker">Especificaciones técnicas · Sistema de audio</div>
+      <div class="title">CrazyPP<br>Sistema de<br>Sonido</div>
+      <div class="summary">Especificación completa del motor de audio en la versión
+        v3.11.82-SON5: arquitectura de buses y techo suave, cadena del bote de mesa,
+        los cuatro presets calibrados con literatura científica, inventario de
+        muestras, ajustes del jugador y diagnóstico de la sonoridad percibida en el visor.</div>
+      <div class="org">CrazyPP · fase 294d</div>
+      <div class="org-sub">Despliegue en rama pages · fuente d17d3bfa4 · pipeline de la casa</div>
+      <div class="date">15 de diciembre de 2026 · v3.11.82-SON5</div>
+    </div>
+  </div>
+</body>
+</html>

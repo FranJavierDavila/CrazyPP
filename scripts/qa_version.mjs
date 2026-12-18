@@ -26,9 +26,12 @@ const mGame = game.match(/const VERSION = '([^']+)'/);
 const mSw = sw.match(/const CACHE = '([^']+)'/);
 
 console.log('— sellos de versión del juego');
-chk(!!mGame && /^3\.\d+\.\d+-AVT2$/.test(mGame[1]),
-  `game.html VERSION = ${mGame && mGame[1]} (formato x.y.z-AVT2)`);
-chk(!!mSw && mSw[1].includes('crazypp-') && mSw[1].includes('AVT2'),
+// CH1 (v3.15.0) · el linaje acepta el sufijo de fase del sello vivo:
+// AVT2 (fases de avatar/física) y CH1 (estilos tácticos IA) comparten formato.
+chk(!!mGame && /^3\.\d+\.\d+-(AVT2|CH\d+)$/.test(mGame[1]),
+  `game.html VERSION = ${mGame && mGame[1]} (formato x.y.z-fase · AVT2/CH1)`);
+chk(!!mSw && mSw[1].includes('crazypp-') &&
+    !!mGame && mSw[1].includes(mGame[1].split('-')[1]),
   `sw.js CACHE = ${mSw && mSw[1]} (bump por fase — invalida la caché PWA)`);
 chk(mGame && mSw && mSw[1].includes(mGame[1]),
   'game.html y sw.js cuentan la MISMA versión (caché coherente)');

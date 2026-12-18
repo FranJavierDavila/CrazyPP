@@ -1,0 +1,980 @@
+{
+  "fase": 2,
+  "generado": "2026-12-05T18:51:22.032Z",
+  "golden": "# SHA256 del game.html que produjo esta división (3.11.4-AVT4, fase 228 · T1 · RESP_TUNE: la respuesta de contacto del motor como datos (red cinta y cuerpo, suelo en dos regímenes, canto de mesa, sala, esponja no lineal, rampa de asistencia, captura de reposo y relojes anti doble-golpe suben a un bloque nombrado con origen, vivo en window.__ppDebug.respTune) — extensión de la directiva «todo data-driven» de BOTE_TUNE r56; valores IDÉNTICOS (golden de física 12/12 y c05 17/17 sin una desviación). T2 · duplicados muertos fuera: el fallback -1.6 del centro de mesa en c06 (DIMS.tableCenterZ estático siempre existe) y las medidas sueltas del clamp del avatar (D=0.1303 y hHalf=0.05 a constantes nombradas con origen documentado c01/PADDLE_GEOM; halfT pasa a CCD_TUNE.bladeHalfT). Tras la auditoría data-driven del 5-12-2026: física inline 40-45% → ~25%; IA (~110 literales) y presentación 2D quedan para fases siguientes.; sello actualizado",
+  "ficheros": {
+    "c00_pre_three.js": {
+      "lineas": 4009,
+      "declara": 15,
+      "exporta": [
+        "PP_ICONS",
+        "T",
+        "TLang",
+        "VOICE_B64",
+        "VOICE_B64_EN",
+        "WORLDRANK",
+        "__PP_TELE",
+        "__ppLang",
+        "applyLangDOM",
+        "ppDebugMode",
+        "ppPlayerName",
+        "setLang",
+        "wrlBadgeImg"
+      ],
+      "importa": {},
+      "muta": {},
+      "biblioteca": [],
+      "globalesTop": [
+        "c×467",
+        "y×168",
+        "x×168",
+        "st×83",
+        "Math×61",
+        "window×47",
+        "i×28",
+        "e×20"
+      ]
+    },
+    "c01_modelos_3d.js": {
+      "lineas": 635,
+      "declara": 16,
+      "exporta": [
+        "PALA_BLADE_Y",
+        "PALA_GRIP_Y",
+        "PALA_SCALE",
+        "calibratePaddleGeom",
+        "fixInvertedMeshes",
+        "loadGunModel",
+        "loadPaddleModel",
+        "makeGunVisual",
+        "makePaddleVisual"
+      ],
+      "importa": {
+        "c02_cfg_escena.js": [
+          "DIMS"
+        ],
+        "c04_fisica_ccd.js": [
+          "PADDLE_GEOM"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [],
+      "globalesTop": [
+        "s×63",
+        "i×55",
+        "THREE×36",
+        "G×36",
+        "Math×33",
+        "y×32",
+        "NS×28",
+        "m×27"
+      ]
+    },
+    "c02_cfg_escena.js": {
+      "lineas": 2228,
+      "declara": 59,
+      "exporta": [
+        "AI_PRESETS",
+        "ARCANO_CFG",
+        "AVATARES",
+        "BOLA_ASPECTOS",
+        "CARRERA_DIVISIONES",
+        "COLORS",
+        "CONFIG_AUDIO",
+        "CONFIG_DESAFIO",
+        "CONFIG_DIFICULTAD",
+        "CONFIG_LOGROS",
+        "CONFIG_MEDALLAS",
+        "CONFIG_MENU",
+        "CONFIG_MENUS",
+        "CONFIG_PIELES",
+        "CONFIG_RALLY",
+        "CONFIG_SECCIONES",
+        "CONFIG_TORNEOS",
+        "CONFIG_UI_TEMAS",
+        "DIMS",
+        "ELO_CPU",
+        "FIN1_TUNE",
+        "HALL_VARIANTES",
+        "ICONOS_MENUS",
+        "MARCOS",
+        "MESA_ALTOS",
+        "MESA_ALTO_MAX",
+        "MESA_ALTO_MIN",
+        "MESA_ASPECTOS",
+        "MESA_NET_H",
+        "MONEDAS_ACCION",
+        "MOUNT_QUAT_RIGHT",
+        "OPPONENT_STYLES",
+        "PAISES",
+        "ROOM_THEMES",
+        "SERVE_ASSIST_TIERS",
+        "SERVE_TUNE",
+        "XP_ACCION",
+        "XR_HZ",
+        "avatarDe",
+        "bolaAspectoPorId",
+        "estiloAplicar",
+        "estiloDePersonalidad",
+        "hallVariantePorId",
+        "marcoDe",
+        "mountQuatFor",
+        "nivelDe",
+        "paisDe",
+        "rangoDeElo",
+        "rivalPorElo",
+        "scalePreset",
+        "xpAcum",
+        "xpPara"
+      ],
+      "importa": {},
+      "muta": {},
+      "biblioteca": [
+        "* as THREE ← three"
+      ],
+      "globalesTop": [
+        "E×27",
+        "Math×24",
+        "cfg×21",
+        "THREE×16",
+        "M×10",
+        "m×10",
+        "kk×9",
+        "n×8"
+      ]
+    },
+    "c03_audio_voz.js": {
+      "lineas": 14,
+      "declara": 2,
+      "exporta": [
+        "GameAudio"
+      ],
+      "importa": {
+        "c00_pre_three.js": [
+          "TLang",
+          "VOICE_B64",
+          "VOICE_B64_EN"
+        ],
+        "c02_cfg_escena.js": [
+          "CONFIG_AUDIO"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [],
+      "globalesTop": []
+    },
+    "c04_fisica_ccd.js": {
+      "lineas": 11,
+      "declara": 67,
+      "exporta": [
+        "CCD_TUNE",
+        "PADDLE_GEOM",
+        "RESP_TUNE",
+        "__ppServeTelemetry",
+        "applyAerodynamics",
+        "applyServeProgressiveAssist",
+        "bladeNormalLocal",
+        "collidePaddle",
+        "collidePaddleSweep",
+        "computeShotVelocity",
+        "computeShotVelocityReal",
+        "createPaddleSim",
+        "findServeVelocity",
+        "initPhysicsEngine",
+        "predictStrike",
+        "sdfBlade",
+        "setPaddleBasis",
+        "simulateServePath",
+        "stepPhysics",
+        "sweepBallVsBlade",
+        "sweepBallVsCapsuleY",
+        "testPaddleContact",
+        "tmpD",
+        "tmpMountQ",
+        "tmpPrev",
+        "tmpT",
+        "tmpTarget",
+        "tmpV",
+        "updatePaddleSim"
+      ],
+      "importa": {
+        "c02_cfg_escena.js": [
+          "DIMS",
+          "SERVE_TUNE"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [],
+      "globalesTop": []
+    },
+    "c05_colisiones_ia_golpeo.js": {
+      "lineas": 16,
+      "declara": 67,
+      "exporta": [
+        "CCD_TUNE",
+        "PADDLE_GEOM",
+        "RESP_TUNE",
+        "__ppServeTelemetry",
+        "applyAerodynamics",
+        "applyServeProgressiveAssist",
+        "bladeNormalLocal",
+        "collidePaddle",
+        "collidePaddleSweep",
+        "computeShotVelocity",
+        "computeShotVelocityReal",
+        "createPaddleSim",
+        "findServeVelocity",
+        "initPhysicsEngine",
+        "predictStrike",
+        "sdfBlade",
+        "setPaddleBasis",
+        "simulateServePath",
+        "stepPhysics",
+        "sweepBallVsBlade",
+        "sweepBallVsCapsuleY",
+        "testPaddleContact",
+        "tmpD",
+        "tmpMountQ",
+        "tmpPrev",
+        "tmpT",
+        "tmpTarget",
+        "tmpV",
+        "updatePaddleSim"
+      ],
+      "importa": {
+        "c02_cfg_escena.js": [
+          "DIMS",
+          "SERVE_TUNE"
+        ],
+        "c00_pre_three.js": [
+          "T"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [],
+      "globalesTop": []
+    },
+    "c06_logros_stats_ia_rival.js": {
+      "lineas": 1974,
+      "declara": 37,
+      "exporta": [
+        "ACHIEVEMENTS",
+        "GameStats",
+        "OpponentAI",
+        "Rules"
+      ],
+      "importa": {
+        "c02_cfg_escena.js": [
+          "CONFIG_DIFICULTAD",
+          "CONFIG_LOGROS",
+          "CONFIG_TORNEOS",
+          "DIMS",
+          "MONEDAS_ACCION",
+          "XP_ACCION"
+        ],
+        "c04_fisica_ccd.js": [
+          "computeShotVelocityReal",
+          "predictStrike",
+          "tmpD",
+          "tmpT",
+          "tmpTarget"
+        ]
+      },
+      "muta": {
+        "T": "c00_pre_three.js"
+      },
+      "biblioteca": [
+        "* as THREE ← three"
+      ],
+      "globalesTop": [
+        "ch×153",
+        "Math×122",
+        "THREE×57",
+        "ball×52",
+        "vivo×38",
+        "e×26",
+        "v×22",
+        "intents×22"
+      ]
+    },
+    "c07_escena_sala.js": {
+      "lineas": 1776,
+      "declara": 22,
+      "exporta": [
+        "AVATAR_IDENTIDADES",
+        "AVAT_ANTEBRAZO",
+        "AVAT_BRAZO",
+        "applyBallSkin",
+        "createAvatarRival",
+        "createBall",
+        "createBlobShadow",
+        "createChampDecor",
+        "createChispas",
+        "createCristalesCripto",
+        "createEstelaPoder",
+        "createNubePrismas",
+        "createOndaEsfera",
+        "createRoom",
+        "createTable",
+        "ikDosHuesos",
+        "relayoutMesa"
+      ],
+      "importa": {
+        "c02_cfg_escena.js": [
+          "COLORS",
+          "DIMS",
+          "bolaAspectoPorId"
+        ],
+        "c04_fisica_ccd.js": [
+          "tmpV"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [
+        "* as THREE ← three"
+      ],
+      "globalesTop": [
+        "THREE×194",
+        "Math×155",
+        "c×153",
+        "i×129",
+        "s×97",
+        "g×59",
+        "L×59",
+        "p×58"
+      ]
+    },
+    "c08_hall_hud.js": {
+      "lineas": 4389,
+      "declara": 57,
+      "exporta": [
+        "HALL",
+        "applyHallVariant",
+        "createBounceMarkers",
+        "createCalibPanel",
+        "createChampRoom",
+        "createConfetti",
+        "createFanfareBanner",
+        "createHall",
+        "createHeatmapMesa",
+        "createNuevoSetBanner",
+        "createScoreboard",
+        "createTelemPanel",
+        "drawArcanoPanel",
+        "drawArcanoSalir",
+        "drawHallGloria",
+        "drawHallSign",
+        "montarArcano",
+        "sbDibujaAvatar",
+        "sbDibujaBandera",
+        "sbDibujaMarco",
+        "sbRadioAvatarEnMarco",
+        "updateArcanoFx",
+        "updateHallFx"
+      ],
+      "importa": {
+        "c00_pre_three.js": [
+          "T",
+          "TLang"
+        ],
+        "c02_cfg_escena.js": [
+          "ARCANO_CFG",
+          "DIMS",
+          "FIN1_TUNE",
+          "avatarDe",
+          "marcoDe",
+          "paisDe"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [
+        "* as THREE ← three"
+      ],
+      "globalesTop": [
+        "x×530",
+        "THREE×226",
+        "Math×217",
+        "ctx×216",
+        "d×187",
+        "c×180",
+        "W×144",
+        "i×135"
+      ]
+    },
+    "c09_red_netlink.js": {
+      "lineas": 15,
+      "declara": 3,
+      "exporta": [
+        "NetLink",
+        "PPNET"
+      ],
+      "importa": {
+        "c04_fisica_ccd.js": [
+          "initPhysicsEngine"
+        ],
+        "c02_cfg_escena.js": [
+          "DIMS",
+          "mountQuatFor"
+        ],
+        "c00_pre_three.js": [
+          "T"
+        ],
+        "c01_modelos_3d.js": [
+          "PALA_BLADE_Y",
+          "PALA_GRIP_Y",
+          "PALA_SCALE"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [],
+      "globalesTop": [
+        "undefined×1"
+      ]
+    },
+    "c09b_red_nucleo.js": {
+      "lineas": 6,
+      "declara": 3,
+      "exporta": [
+        "NetLink",
+        "PPNET"
+      ],
+      "importa": {},
+      "muta": {},
+      "biblioteca": [],
+      "globalesTop": []
+    },
+    "c09c_red_social.js": {
+      "lineas": 537,
+      "declara": 1,
+      "exporta": [
+        "RedSocial"
+      ],
+      "importa": {
+        "c00_pre_three.js": [
+          "T",
+          "ppPlayerName"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [],
+      "globalesTop": [
+        "r×25",
+        "e×14",
+        "g×14",
+        "p×13",
+        "net×13",
+        "j×13",
+        "ficha×10",
+        "base×8"
+      ]
+    },
+    "c10_menu_saque.js": {
+      "lineas": 111,
+      "declara": 42,
+      "exporta": [
+        "AIM_BLADE",
+        "AIM_BX",
+        "AIM_BY",
+        "AIM_BZ",
+        "AIM_FACE",
+        "AIM_FWD",
+        "AIM_RIGHT",
+        "AIM_XA",
+        "AIM_Z",
+        "AI_TOSS_T",
+        "BALL_HAND_LIFT",
+        "CHAMPS_STATE",
+        "MENU_LOGO_SRC",
+        "SWING_POSE",
+        "_dbQ1",
+        "_dbQ2",
+        "_dbV1",
+        "_rbQ",
+        "_rbV1",
+        "_rbV2",
+        "_rbV3",
+        "_rbV4",
+        "_rpSize",
+        "_rpV1",
+        "aimM",
+        "aimPitchQ",
+        "aimRollQ",
+        "closAx",
+        "closQ",
+        "closX",
+        "poseQ",
+        "rpDir",
+        "rpOrigin",
+        "rpQuat",
+        "rpRaycaster",
+        "swingV"
+      ],
+      "importa": {},
+      "muta": {},
+      "biblioteca": [
+        "* as THREE ← three"
+      ],
+      "globalesTop": [
+        "THREE×37"
+      ]
+    },
+    "c11_champloader.js": {
+      "lineas": 1134,
+      "declara": 18,
+      "exporta": [
+        "ChampLoader",
+        "NORMAS_SKIN",
+        "muDir",
+        "muGrip",
+        "muHead",
+        "muQ",
+        "muRaycaster",
+        "netTmpP",
+        "netTmpQ",
+        "netTmpV",
+        "pcA",
+        "pcC",
+        "pcN",
+        "pcT"
+      ],
+      "importa": {
+        "c02_cfg_escena.js": [
+          "CONFIG_TORNEOS"
+        ],
+        "c00_pre_three.js": [
+          "T",
+          "__ppLang",
+          "ppDebugMode"
+        ],
+        "c10_menu_saque.js": [
+          "CHAMPS_STATE",
+          "_dbQ1",
+          "_dbQ2",
+          "_dbV1",
+          "_rbQ",
+          "_rbV1",
+          "_rbV2",
+          "_rbV3",
+          "_rbV4",
+          "_rpSize",
+          "_rpV1",
+          "rpDir",
+          "rpOrigin",
+          "rpQuat",
+          "rpRaycaster"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [
+        "* as THREE ← three"
+      ],
+      "globalesTop": [
+        "m×99",
+        "e×72",
+        "id×61",
+        "g×38",
+        "man×37",
+        "THREE×31",
+        "console×23",
+        "raw×18"
+      ]
+    },
+    "c12_pingponggame.js": {
+      "lineas": 29597,
+      "declara": 219,
+      "exporta": [
+        "PingPongGame",
+        "arBtn",
+        "overlay",
+        "playEn",
+        "playEs",
+        "statusEl",
+        "vrbtn"
+      ],
+      "importa": {
+        "c03_audio_voz.js": [
+          "GameAudio"
+        ],
+        "c06_logros_stats_ia_rival.js": [
+          "ACHIEVEMENTS",
+          "GameStats",
+          "OpponentAI",
+          "Rules"
+        ],
+        "c00_pre_three.js": [
+          "PP_ICONS",
+          "T",
+          "TLang",
+          "WORLDRANK",
+          "__PP_TELE",
+          "__ppLang",
+          "ppPlayerName",
+          "setLang",
+          "wrlBadgeImg"
+        ],
+        "c02_cfg_escena.js": [
+          "AI_PRESETS",
+          "ARCANO_CFG",
+          "AVATARES",
+          "BOLA_ASPECTOS",
+          "CARRERA_DIVISIONES",
+          "CONFIG_DESAFIO",
+          "CONFIG_DIFICULTAD",
+          "CONFIG_MENU",
+          "CONFIG_MENUS",
+          "CONFIG_SECCIONES",
+          "CONFIG_TORNEOS",
+          "CONFIG_UI_TEMAS",
+          "DIMS",
+          "ELO_CPU",
+          "FIN1_TUNE",
+          "HALL_VARIANTES",
+          "ICONOS_MENUS",
+          "MARCOS",
+          "MESA_ALTOS",
+          "MESA_ALTO_MAX",
+          "MESA_ALTO_MIN",
+          "MESA_ASPECTOS",
+          "MESA_NET_H",
+          "MOUNT_QUAT_RIGHT",
+          "OPPONENT_STYLES",
+          "PAISES",
+          "ROOM_THEMES",
+          "SERVE_ASSIST_TIERS",
+          "SERVE_TUNE",
+          "XR_HZ",
+          "avatarDe",
+          "bolaAspectoPorId",
+          "estiloAplicar",
+          "estiloDePersonalidad",
+          "hallVariantePorId",
+          "marcoDe",
+          "mountQuatFor",
+          "nivelDe",
+          "rangoDeElo",
+          "rivalPorElo",
+          "scalePreset",
+          "xpAcum",
+          "xpPara"
+        ],
+        "c04_fisica_ccd.js": [
+          "CCD_TUNE",
+          "__ppServeTelemetry",
+          "applyAerodynamics",
+          "applyServeProgressiveAssist",
+          "collidePaddle",
+          "collidePaddleSweep",
+          "computeShotVelocity",
+          "computeShotVelocityReal",
+          "createPaddleSim",
+          "findServeVelocity",
+          "predictStrike",
+          "simulateServePath",
+          "stepPhysics",
+          "sweepBallVsBlade",
+          "sweepBallVsCapsuleY",
+          "testPaddleContact",
+          "tmpMountQ",
+          "tmpTarget",
+          "tmpV",
+          "updatePaddleSim"
+        ],
+        "c09_red_netlink.js": [
+          "NetLink",
+          "PPNET"
+        ],
+        "c07_escena_sala.js": [
+          "AVATAR_IDENTIDADES",
+          "AVAT_ANTEBRAZO",
+          "AVAT_BRAZO",
+          "applyBallSkin",
+          "createAvatarRival",
+          "createBall",
+          "createBlobShadow",
+          "createChampDecor",
+          "createChispas",
+          "createCristalesCripto",
+          "createEstelaPoder",
+          "createNubePrismas",
+          "createOndaEsfera",
+          "createRoom",
+          "createTable",
+          "ikDosHuesos",
+          "relayoutMesa"
+        ],
+        "c08_hall_hud.js": [
+          "HALL",
+          "applyHallVariant",
+          "createBounceMarkers",
+          "createCalibPanel",
+          "createChampRoom",
+          "createConfetti",
+          "createFanfareBanner",
+          "createHall",
+          "createHeatmapMesa",
+          "createNuevoSetBanner",
+          "createScoreboard",
+          "createTelemPanel",
+          "drawArcanoPanel",
+          "drawArcanoSalir",
+          "drawHallGloria",
+          "drawHallSign",
+          "montarArcano",
+          "sbDibujaAvatar",
+          "sbDibujaBandera",
+          "sbDibujaMarco",
+          "sbRadioAvatarEnMarco",
+          "updateArcanoFx",
+          "updateHallFx"
+        ],
+        "c01_modelos_3d.js": [
+          "PALA_BLADE_Y",
+          "PALA_GRIP_Y",
+          "PALA_SCALE",
+          "makePaddleVisual"
+        ],
+        "c11_champloader.js": [
+          "ChampLoader",
+          "NORMAS_SKIN",
+          "muDir",
+          "muGrip",
+          "muHead",
+          "muQ",
+          "muRaycaster",
+          "netTmpP",
+          "netTmpQ",
+          "netTmpV",
+          "pcA",
+          "pcC",
+          "pcN",
+          "pcT"
+        ],
+        "c09c_red_social.js": [
+          "RedSocial"
+        ],
+        "c10_menu_saque.js": [
+          "AIM_BLADE",
+          "AIM_BX",
+          "AIM_BY",
+          "AIM_BZ",
+          "AIM_FACE",
+          "AIM_FWD",
+          "AIM_RIGHT",
+          "AIM_XA",
+          "AIM_Z",
+          "AI_TOSS_T",
+          "BALL_HAND_LIFT",
+          "CHAMPS_STATE",
+          "MENU_LOGO_SRC",
+          "SWING_POSE",
+          "aimM",
+          "aimPitchQ",
+          "aimRollQ",
+          "closAx",
+          "closQ",
+          "closX",
+          "poseQ",
+          "swingV"
+        ],
+        "c13_ui_arranque.js": [
+          "wrapText"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [
+        "* as THREE ← three",
+        "GLTFLoader ← three/addons/loaders/GLTFLoader.js",
+        "RoomEnvironment ← three/addons/environments/RoomEnvironment.js"
+      ],
+      "globalesTop": [
+        "c×2387",
+        "Math×984",
+        "THREE×531",
+        "i×369",
+        "e×335",
+        "y×323",
+        "cc×298",
+        "m×296"
+      ]
+    },
+    "c13_ui_arranque.js": {
+      "lineas": 7081,
+      "declara": 4,
+      "exporta": [
+        "wrapText"
+      ],
+      "importa": {
+        "c00_pre_three.js": [
+          "PP_ICONS",
+          "T",
+          "TLang",
+          "WORLDRANK",
+          "__ppLang",
+          "applyLangDOM",
+          "ppPlayerName",
+          "setLang"
+        ],
+        "c12_pingponggame.js": [
+          "PingPongGame",
+          "arBtn",
+          "overlay",
+          "playEn",
+          "playEs",
+          "statusEl",
+          "vrbtn"
+        ],
+        "c01_modelos_3d.js": [
+          "calibratePaddleGeom",
+          "fixInvertedMeshes",
+          "loadGunModel",
+          "loadPaddleModel",
+          "makeGunVisual",
+          "makePaddleVisual"
+        ],
+        "c09_red_netlink.js": [
+          "NetLink",
+          "PPNET"
+        ],
+        "c04_fisica_ccd.js": [
+          "CCD_TUNE",
+          "RESP_TUNE",
+          "__ppServeTelemetry",
+          "applyServeProgressiveAssist",
+          "bladeNormalLocal",
+          "collidePaddleSweep",
+          "computeShotVelocityReal",
+          "createPaddleSim",
+          "findServeVelocity",
+          "sdfBlade",
+          "setPaddleBasis",
+          "simulateServePath",
+          "stepPhysics",
+          "sweepBallVsBlade",
+          "testPaddleContact",
+          "tmpPrev"
+        ],
+        "c02_cfg_escena.js": [
+          "AI_PRESETS",
+          "CONFIG_LOGROS",
+          "CONFIG_MEDALLAS",
+          "CONFIG_MENUS",
+          "CONFIG_PIELES",
+          "CONFIG_RALLY",
+          "CONFIG_TORNEOS",
+          "DIMS",
+          "SERVE_ASSIST_TIERS",
+          "SERVE_TUNE",
+          "scalePreset"
+        ],
+        "c10_menu_saque.js": [
+          "BALL_HAND_LIFT"
+        ]
+      },
+      "muta": {},
+      "biblioteca": [
+        "* as THREE ← three",
+        "GLTFLoader ← three/addons/loaders/GLTFLoader.js"
+      ],
+      "globalesTop": [
+        "c×652",
+        "G×379",
+        "st×274",
+        "g×273",
+        "Math×239",
+        "S×191",
+        "THREE×181",
+        "b×173"
+      ]
+    }
+  },
+  "duplicados": [],
+  "ciclos": [
+    [
+      "c12_pingponggame.js",
+      "c13_ui_arranque.js",
+      "c12_pingponggame.js"
+    ]
+  ],
+  "sdk_candidatos_fase3": [
+    {
+      "simbolo": "DIMS",
+      "ficherosQueImportan": 9
+    },
+    {
+      "simbolo": "T",
+      "ficherosQueImportan": 7
+    },
+    {
+      "simbolo": "TLang",
+      "ficherosQueImportan": 4
+    },
+    {
+      "simbolo": "SERVE_TUNE",
+      "ficherosQueImportan": 4
+    },
+    {
+      "simbolo": "CONFIG_TORNEOS",
+      "ficherosQueImportan": 4
+    },
+    {
+      "simbolo": "computeShotVelocityReal",
+      "ficherosQueImportan": 3
+    },
+    {
+      "simbolo": "ppPlayerName",
+      "ficherosQueImportan": 3
+    },
+    {
+      "simbolo": "__ppLang",
+      "ficherosQueImportan": 3
+    },
+    {
+      "simbolo": "CONFIG_LOGROS",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "CONFIG_DIFICULTAD",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "predictStrike",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "tmpTarget",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "bolaAspectoPorId",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "tmpV",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "ARCANO_CFG",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "avatarDe",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "marcoDe",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "FIN1_TUNE",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "mountQuatFor",
+      "ficherosQueImportan": 2
+    },
+    {
+      "simbolo": "PALA_BLADE_Y",
+      "ficherosQueImportan": 2
+    }
+  ]
+}

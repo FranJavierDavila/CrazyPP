@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.15.0-CH1, fase 313 · CH1 · VENTANA DE ACTIVACIÓN DE CAMPEONATOS (temporadas) + GESTOR DE CATÁLOGO OFFLINE; golden re-estampado en el parche CH2 doble pista (patrón _r313_regolden)
-b093f40dba53d993b3aa552ee630c1f131fa0900a87b0fb9f8c166d7b7896ab9
+# SHA256 del game.html que produjo esta división (3.16.0-AUD18, fase 319 · AUD18 · AUDIO REAL SON18 PORTADO AL LINAJE r-CH2; golden re-estampado en el parche AUD18 doble pista (patrón _r313_regolden)
+610fbbe2fa1f87a4806fed7f86a9c9b3134fdbee5823b2843d844290de9b18bf

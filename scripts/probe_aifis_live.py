@@ -65,17 +65,37 @@ async def espera_game(pg, ms=15000):
     """Espera activa a window.__PP_GAME con IA construida (boot pesado)."""
     fin = asyncio.get_event_loop().time() + ms / 1000
     while asyncio.get_event_loop().time() < fin:
-        listo = await pg.evaluate(
-            "() => !!(window.__PP_GAME && window.__PP_GAME.ai)")
+        try:
+            listo = await ev(pg, 
+                "() => !!(window.__PP_GAME && window.__PP_GAME.ai)")
+        except Exception:
+            await pg.wait_for_timeout(400)   # AUD18: el boot navega (SW nuevo)
+            continue
         if listo:
             return True
         await pg.wait_for_timeout(400)
     return False
 
 
+async def ev(pg, js, arg=None, reintentos=4):
+    """evaluate con re-enganche (AUD18): el boot puede navegar y destruir
+    el contexto — se re-espera el juego y se reintenta."""
+    for _i in range(reintentos):
+        try:
+            return await pg.evaluate(js, arg) if arg is not None \
+                else await pg.evaluate(js)
+        except Exception as e:
+            if 'Execution context was destroyed' not in str(e) and \
+               'Target closed' not in str(e):
+                raise
+            await pg.wait_for_timeout(1500)
+            await espera_game(pg, 20000)
+    raise SystemExit('FALLO: contexto del juego no estabiliza')
+
+
 async def recarga(pg, semilla):
     """Recarga con pp_aifis_v1 sembrado (None = limpiar la clave)."""
-    await pg.evaluate(
+    await ev(pg, 
         """(s) => { try { if (s === null) localStorage.removeItem('pp_aifis_v1');
              else localStorage.setItem('pp_aifis_v1', s); } catch (e) {} }""",
         semilla)
@@ -97,7 +117,7 @@ async def main():
         afirma('el juego vivo arranca (__PP_GAME con IA)', listo)
 
         # ---------- A · exposición + clásico + kill-switch ----------
-        expo = await pg.evaluate("""() => ({
+        expo = await ev(pg, """() => ({
           t: window.__PP_AI_STYLE || null,
           p: window.__PP_AI_STYLE_PROFILES ?
              Object.keys(window.__PP_AI_STYLE_PROFILES) : null })""")
@@ -106,14 +126,14 @@ async def main():
                expo['t'].get('enabled') == 1, str(expo['t']))
         afirma('window.__PP_AI_STYLE_PROFILES expuesto (5 perfiles)',
                expo['p'] is not None and len(expo['p']) == 5, str(expo['p']))
-        clasico = await pg.evaluate("""() => {
+        clasico = await ev(pg, """() => {
           const g = window.__PP_GAME;
           return g ? { res: g.aiEstiloFisico, stl: !!(g.ai && g.ai.stl) }
                    : null; }""")
         afirma('sin selección → LEGADO (resuelto null · ai.stl null)',
                clasico is not None and clasico.get('res') is None and
                clasico.get('stl') is False, str(clasico))
-        ks = await pg.evaluate("""() => {
+        ks = await ev(pg, """() => {
           const g = window.__PP_GAME;
           if (!g || !g.ai) return false;
           g.ai.setEstiloFisico('looper');
@@ -131,7 +151,7 @@ async def main():
         # ---------- B · looper aplica en arranque + menú real ----------
         await recarga(pg, 'looper')
         await espera_game(pg)
-        apli = await pg.evaluate("""() => {
+        apli = await ev(pg, """() => {
           const g = window.__PP_GAME;
           if (!g || !g.ai) return null;
           g.applyAISkill();   // el mismo camino que recorre el inicio de partido
@@ -140,7 +160,7 @@ async def main():
         afirma('pp_aifis_v1=looper → la IA arranca CON el perfil looper',
                apli is not None and apli.get('res') == 'looper' and
                apli.get('esLooper') is True, str(apli))
-        ciclo = await pg.evaluate("""() => {
+        ciclo = await ev(pg, """() => {
           const g = window.__PP_GAME;
           if (!g) return null;
           // la fila vive en AJUSTES › JUEGO: construye la categoría REAL
@@ -172,7 +192,7 @@ async def main():
         # ---------- C · arcade degradado fuera de duelos locos ----------
         await recarga(pg, 'arcade')
         await espera_game(pg)
-        arc = await pg.evaluate("""() => {
+        arc = await ev(pg, """() => {
           const g = window.__PP_GAME;
           if (!g || !g.ai) return null;
           g.applyAISkill();   // camino de inicio de partido
@@ -185,7 +205,7 @@ async def main():
         # ---------- D · Máxima Fluidez oculta el aviso, estado expone ----------
         await recarga(pg, 'looper')
         await espera_game(pg)
-        flu = await pg.evaluate("""() => {
+        flu = await ev(pg, """() => {
           const g = window.__PP_GAME;
           if (!g) return null;
           if (!g.perf) return 'sinPerf';
@@ -204,7 +224,7 @@ async def main():
                '= counter)', isinstance(flu, dict) and
                flu.get('res') == 'counter', str(flu.get('res')))
 
-        await pg.evaluate("() => { try { localStorage.removeItem"
+        await ev(pg, "() => { try { localStorage.removeItem"
                           "('pp_aifis_v1'); } catch (e) {} }")
         await b.close()
 

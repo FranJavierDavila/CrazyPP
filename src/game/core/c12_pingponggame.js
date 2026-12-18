@@ -32911,6 +32911,28 @@ export class PingPongGame {
    *  y cámara lenta del replay. El fin de partido es fanfarria → revancha
    *  (el gatillo revancha desde el primer pulso). */
 
+  /* AUD18 · payload REUTILIZADO para la capa de modulación de audio
+   * (port SON18 · cero asignaciones por impacto: UN objeto pre-creado y
+   * mutado en cada evento). Los datos físicos del golpe se leen del
+   * ESTADO VIVO de la bola (el evento del motor no lleva spin/Jn y el
+   * motor NO se toca: cmp byte a byte intacto). Máxima Fluidez:
+   * perf.maxFluidez (linaje r-CH2) — las capas extra se saltan. */
+  _amMods() {
+    if (!this._amPayload) {
+      this._amPayload = { on: 0, spin: 0, vOut: 0, perfMax: 0, am: null };
+    }
+    const p = this._amPayload;
+    const AM = (typeof window !== 'undefined') ? window.__PP_AUDIO_MOD : null;
+    if (!AM || AM.enabled !== 1) { p.on = 0; p.am = null; return p; }
+    p.on = 1;
+    p.am = AM;
+    p.spin = (this.ball && this.ball.spin) ?
+      Math.hypot(this.ball.spin.x, this.ball.spin.y, this.ball.spin.z) : 0;
+    p.vOut = (this.ball && this.ball.vel) ? this.ball.vel.length() : 0;
+    p.perfMax = !!(this.perf && this.perf.maxFluidez);
+    return p;
+  }
+
   processEvents(events) {
     for (const e of events) {
       const pan = THREE.MathUtils.clamp(e.pos.x / 2.5, -1, 1);
@@ -32936,7 +32958,8 @@ export class PingPongGame {
             const nzM = THREE.MathUtils.clamp(
               Math.abs(e.pos.z - DIMS.tableCenterZ) / DIMS.tableHalfLength, 0, 1);
             if (e.edge) {
-              this.audio.tableEdge(pan, Math.min(1, 0.45 + e.speed / 8), nxM, nzM);
+              this.audio.tableEdge(pan, Math.min(1, 0.45 + e.speed / 8), nxM, nzM,
+                this._amMods());
             } else {
               this.audio.tableBounce(pan, Math.min(1, e.speed / 6), nxM, nzM);
             }
@@ -33007,7 +33030,7 @@ export class PingPongGame {
           const tgN = Number.isFinite(e.tang) ? Math.max(0, e.tang) : 0;
           const tangR = (spN + tgN) > 1e-4 ? tgN / (spN + tgN) : 0;
           this.audio.net(pan, Math.min(1, spN / 5),
-            spN < 1.2 ? Math.max(tangR, 0.65) : tangR);
+            spN < 1.2 ? Math.max(tangR, 0.65) : tangR, this._amMods());
           // M1 · r106: el roce de la malla SE SIENTE — vibración breve y
           // sutil (los eventos de red son raros: sin riesgo de ametralladora).
           if (this.renderer.xr.isPresenting) this.haptic(this.paddleHand, 0.15, 45);
@@ -33055,7 +33078,8 @@ export class PingPongGame {
             this._padSfxAt = performance.now();
             // v3.7.1-FEEL2 · el evento lleva offC (punto dulce) y speed (m/s
             // reales): el oído confirma el timbre del contacto (FIS2)
-            this.audio.paddle(pan, Math.min(1, e.speed / 9), e.offC || 0, e.speed || 0);
+            this.audio.paddle(pan, Math.min(1, e.speed / 9), e.offC || 0, e.speed || 0,
+              this._amMods());
             // v3.7.3-FIN1 · GOLPES TOTALES del partido (cartela FIN1)
             if (this._finA) this._finA.golpes++;
             // r29 · FÉNIX: estallido de ascuas también al golpear la PALA

@@ -1,10 +1,10 @@
 {
-  "version": "3.15.0-CH1",
-  "fase": 313,
-  "faseNombre": "CH1 · VENTANA DE ACTIVACIÓN DE CAMPEONATOS (temporadas) + GESTOR DE CATÁLOGO OFFLINE",
+  "version": "3.16.0-AUD18",
+  "fase": 319,
+  "faseNombre": "AUD18 · AUDIO REAL SON18 PORTADO AL LINAJE r-CH2 (modulación física de la síntesis)",
   "sdk": "1.6.0",
-  "fecha": "2026-12-17",
-  "hub": "v3150-ch1",
+  "fecha": "2026-12-18",
+  "hub": "v3160-aud18",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
-  "tamano": 3324948,
-  "golden": "b093f40dba53d993b3aa552ee630c1f131fa0900a87b0fb9f8c166d7b7896ab9"
+  "tamano": 3327551,
+  "golden": "610fbbe2fa1f87a4806fed7f86a9c9b3134fdbee5823b2843d844290de9b18bf"
 }

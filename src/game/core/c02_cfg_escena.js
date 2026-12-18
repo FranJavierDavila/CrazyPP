@@ -1693,6 +1693,34 @@ export const CONFIG_AUDIO = {
   },
 };
 
+/* AUD18 · AUDIO_MOD — MODULACIÓN FÍSICA DE LA SÍNTESIS DE AUDIO
+ * (port del SON18 de la línea Pages al linaje r-CH2, encargo del dueño:
+ * más realismo acústico SIN muestras ni descargas de red, sobre la
+ * síntesis y las muestras existentes). Palancas VIVAS en
+ * window.__PP_AUDIO_MOD (misma referencia al objeto): enabled = 0 EN
+ * CALIENTE restaura el sonido legado AL INSTANTE (sin rebuild — los
+ * caminos nuevos guardan con el flag y el legado queda byte a byte:
+ * SON7 cooldown 15 ms · SON20 reloj · gates c12 35/60 ms intactos).
+ * En Máxima Fluidez (perf.maxFluidez) las capas extra se saltan:
+ * impactos secos y directos. Los guards existentes se REUTILIZAN —
+ * nada nuevo en el camino caliente.
+ * · brushMix    0..1   peso de la capa de cepillado (|spin|) en pala
+ * · spinThresh  rad/s  umbral de |spin| para el cepillado (20)
+ * · offCFilter  0..1   intensidad del filtrado/decay por punto dulce
+ * · edgeWood    0..1   carácter seco/hueco del canto de mesa
+ * · netSplit    0..1   separación tímbrica cinta (chasquido) vs tela
+ * · pitchJitter 0..    micro-variación determinista ±0.04 por disparo */
+const AUDIO_MOD = {
+  enabled: 1,
+  brushMix: 0.55,
+  spinThresh: 20,
+  offCFilter: 1,
+  edgeWood: 0.75,
+  netSplit: 0.8,
+  pitchJitter: 0.04,
+};
+try { window.__PP_AUDIO_MOD = AUDIO_MOD; } catch (eAM18) { /* */ }
+
 /* =====================================================================
  *  r61 · FASE 155 · CONFIG_TORNEOS — ÚNICA FUENTE DE VERDAD DE LOS
  *  TORNEOS (directiva del dueño: «seguir extendiendo el patrón

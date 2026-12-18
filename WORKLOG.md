@@ -90,6 +90,29 @@ los bloques inline del monolito). Pendiente el deploy cuando el dueño lo
 pida (`deploy_pages.py --push --backup`; sin bump de sello — la PWA no
 necesita invalidar caché hasta que haya contenido jugable nuevo).
 
+### 6 · Re-verificación independiente tras corte de sesión (2026-12-18)
+La sesión anterior se truncó a mitad de camino; el árbol ya traía el commit
+SON18 (`2665466a`) pusheado a `proyecto`. Se RE-VERIFICÓ todo de cero sobre
+el árbol tal cual: `cmp ×3` motor IDENTICO (`caa4b85b…`) · `qa_version`
+13/0 · `qa_rendimiento` 18/0 · sintaxis 8/8 bloques JS (el único «fallo» es
+el importmap JSON pre-existente, falso positivo documentado) · humo
+navegador REAL (chromium local, `/CrazyPP/public/game.html`): 0 pageerrors
+· 0 errores/warnings de consola · `__PP_AUDIO_MOD` vivo con las 7 palancas
+de fábrica · `__game` accesible y bola viva. **Batería de disparos
+REPRODUCIDA AL DÍGITO** (espía en `playNoise`/`playOsc`,
+`scripts/am18_spy_consola.js` + `scripts/am18_bateria_consola.js`): pala
+plano `[]` · spin 45 → `N 0.018s/5554 Hz g0.085` · offC 0.95 → atenuado
+`g0.061` · FLUID → `[]` · edge → `N 0.018s/5241 Hz` · mesa → legado exacto
+`O 210>150 sine` · net cinta → `N 0.010s/3650 Hz` + `O 1926>1250 square` ·
+net tela → `O 151>95 sine` · **enabled=0 → patrones legados exactos**
+(pala `[]` · edge `[]` · cinta sin chasquido · mesa idéntica) · enabled=1
+restaura. Los Hz del cepillado/tick/chasquido COINCIDEN con §183.4
+(5554/5241/3650/1926 — misma semilla LCG y mismo tren de llamadas:
+jitter determinista confirmado por segunda vía; todos los valores dentro
+de ±pitchJitter 4 %). Payload reutilizado verificado de nuevo
+(`_amMods() === _amMods()`). El deploy sigue PENDIENTE de petición
+expresa del dueño (proyecto = `2665466a` · pages = `42c6b8700`, v3.15.1-CH2).
+
 ## §182 · CH2-PROMO (v3.15.1-CH2) · PROMOCIÓN DE CH2_TUNE A PRODUCCIÓN + BACKLOG ACOTADO B1/B2/B4 (2026-12-18)
 
 Encargo del dueño: giro de producción de la palanca auditada en §181

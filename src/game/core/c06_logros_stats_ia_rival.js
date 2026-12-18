@@ -1102,6 +1102,92 @@ function _crTangente(curva, s, out) {
   return out.copy(_crB).sub(_crA);
 }
 
+/* =====================================================================
+ *  CH2 · ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA (v3.15.0-CH1)
+ *  --------------------------------------------------------------------
+ *  Catálogo DECLARATIVO de perfiles físicos de la IA. La ecuación
+ *  compartida (RK4 1/480 · bounceOnTable · ITTF spin) NO se toca: todo
+ *  el estilo vive en la CAPA DE DECISIÓN — qué lee la IA (error de
+ *  lectura del giro entrante, sesgo/ruido DETERMINISTA acotado por la
+ *  semilla del punto según spinRead y la intensidad del efecto), cuándo
+ *  reacciona (lag ante cambios bruscos de ritmo y tras ROCE de red/
+ *  cinta — softNet/cintaGrazeMu ya cambian el vuelo de verdad, la IA
+ *  los sufre mirando SOLO la bola pública) y qué blanco/profundidad/
+ *  arco/giro elige antes de llamar a computeShotVelocityReal, que
+ *  sigue resolviendo la física REAL: bounceOnTable y el vuelo deciden
+ *  el resultado. Sin trampas de motor, sin asignaciones por frame
+ *  (estado preasignado en OpponentAI — rendimiento VR Quest) y con
+ *  KILL-SWITCHES VIVOS (patrón FEEL2_TUNE/FIS7): window.__PP_AI_STYLE
+ *  es el MISMO objeto AI_STYLE_TUNE — enabled = 0 → LEGADO byte a byte.
+ *  ===================================================================== */
+export const AI_STYLE_PROFILES = {
+  looper: {
+    es: 'Looper', en: 'Looper',
+    esSub: 'Topspin pesado · cruzadas profundas',
+    enSub: 'Heavy topspin · deep crosses',
+    spinRead: 0.78, sesgoLectura: -0.10, compSpin: 0.55, fragilSide: 0.002,
+    lagTempo: 0.06, lagRed: 0.10, margenRed: 0.22,
+    pesoSmash: 1.25, pesoDejada: 0.50, pesoPush: 0.70, pesoBloqueo: 0.80,
+    depthMin: 0.74, depthMax: 0.94, tMul: 0.94,
+    spinTopMul: 1.35, spinBackMul: 0.80, spinSide: 0.55, earlyMul: 1.0,
+    arcade: false,
+  },
+  chopper: {
+    es: 'Chopper', en: 'Chopper',
+    esSub: 'Cortada defensiva · margen de red · devolución larga',
+    enSub: 'Defensive chop · net margin · deep returns',
+    spinRead: 0.92, sesgoLectura: 0.05, compSpin: 0.75, fragilSide: 0.002,
+    lagTempo: 0.10, lagRed: 0.12, margenRed: 0.45,
+    pesoSmash: 0.45, pesoDejada: 0.70, pesoPush: 1.60, pesoBloqueo: 0.60,
+    depthMin: 0.55, depthMax: 0.85, tMul: 1.12,
+    spinTopMul: 0.85, spinBackMul: 1.55, spinSide: 0.30, earlyMul: 1.08,
+    arcade: false,
+  },
+  allround: {
+    es: 'All-round', en: 'All-round',
+    esSub: 'Variación de giro, ritmo y colocación',
+    enSub: 'Varied spin, pace and placement',
+    spinRead: 0.84, sesgoLectura: 0.0, compSpin: 0.55, fragilSide: 0.002,
+    lagTempo: 0.08, lagRed: 0.10, margenRed: 0.30,
+    pesoSmash: 1.0, pesoDejada: 1.0, pesoPush: 1.0, pesoBloqueo: 1.0,
+    depthMin: 0.60, depthMax: 0.94, tMul: 1.02,
+    spinTopMul: 1.05, spinBackMul: 1.05, spinSide: 1.0, earlyMul: 1.0,
+    arcade: false,
+  },
+  counter: {
+    es: 'Contraatacador', en: 'Counter-hitter',
+    esSub: 'Golpe temprano · ritmo tenso · frágil al sidespin pesado',
+    enSub: 'Early hit · tight pace · fragile vs heavy sidespin',
+    spinRead: 0.70, sesgoLectura: -0.15, compSpin: 0.35, fragilSide: 0.006,
+    lagTempo: 0.04, lagRed: 0.14, margenRed: 0.18,
+    pesoSmash: 1.20, pesoDejada: 0.40, pesoPush: 0.60, pesoBloqueo: 1.40,
+    depthMin: 0.66, depthMax: 0.92, tMul: 0.88,
+    spinTopMul: 1.10, spinBackMul: 0.90, spinSide: 0.25, earlyMul: 0.78,
+    arcade: false,
+  },
+  arcade: {
+    es: 'Arcade', en: 'Arcade',
+    esSub: 'Sólo duelos locos y campeonatos con reglas especiales',
+    enSub: 'Crazy duels and championships with special rules only',
+    spinRead: 0.55, sesgoLectura: -0.25, compSpin: 0.20, fragilSide: 0.008,
+    lagTempo: 0.12, lagRed: 0.12, margenRed: 0.35,
+    pesoSmash: 1.60, pesoDejada: 0.90, pesoPush: 0.90, pesoBloqueo: 0.70,
+    depthMin: 0.35, depthMax: 0.94, tMul: 0.95,
+    spinTopMul: 1.45, spinBackMul: 1.30, spinSide: 1.6, earlyMul: 0.85,
+    arcade: true,
+  },
+};
+export const AI_STYLE_TUNE = {
+  enabled: 1,   // maestro: 0 = LEGADO byte a byte (ninguna ruta nueva corre)
+  misread: 1,   // error de lectura del giro entrante (sesgo/ruido por semilla)
+  tempo: 1,     // lag ante cambios de ritmo y roces de red/cinta
+  brush: 1,     // selección de blanco, profundidad, arco y giro por estilo
+};
+try {
+  window.__PP_AI_STYLE = AI_STYLE_TUNE;                  // kill-switches VIVOS
+  window.__PP_AI_STYLE_PROFILES = AI_STYLE_PROFILES;     // catálogo para QA
+} catch (e) { /* headless: la QA importa los símbolos */ }
+
 export class OpponentAI {
   constructor(cfg, sign, home) {
     this.cfg = cfg;
@@ -1141,6 +1227,76 @@ export class OpponentAI {
     // r101 · ÚLTIMO PUNTO VISIBLE de la pala (referencia del vigía honesto
     // cuando la cadena murió): nace en el cuerpo y updateCadena lo mantiene
     this._palaVis = this.pos.clone();
+    // CH2 · ESTILOS TÁCTICOS: estado PREASIGNADO (cero asignaciones por
+    // frame en el bucle de decisión/golpeo — rendimiento VR Quest).
+    // null = comportamiento LEGADO byte a byte (sin estilo físico).
+    this.stl = null;                 // perfil activo (AI_STYLE_PROFILES)
+    this.stlRead = { x: 0, y: 0 };   // giro entrante LEÍDO (misread acotado)
+    this.stlSeed = 0x5EEDC111;       // semilla base del punto (determinista)
+    this.stlEstado = 0;              // estado del PRNG mulberry32 (en campo)
+    this.stlPuntos = 0;              // semilla de punto: avanza por bola
+    this.stlVPrevSq = 0;             // velocidad² observada en el tick anterior
+    this.stlVMaxBola = 0;            // pico de velocidad² visto en ESTA bola
+    this.stlLagHecho = 0;            // lag de roce de red de esta bola ya pagado
+    this.stlTempoHecho = 0;          // lag de acelerón de esta bola ya pagado
+    this.stlShockHecho = 0;          // shock de tempo de esta bola ya pagado
+    this.stlSalta = 0;               // 1: esta lectura se salta (llega tarde)
+  }
+
+  /* ===== CH2 · API DE ESTILOS TÁCTICOS (v3.15.0-CH1) ================= */
+  /** Activa un perfil del catálogo AI_STYLE_PROFILES (null/undefined =
+   *  legado byte a byte). El estilo NO toca la física ni las palas
+   *  (PAL1 intacto): sólo la lectura, la reacción y la intención que
+   *  el solver REAL (computeShotVelocityReal) resuelve después. */
+  setEstiloFisico(id) {
+    if (!id || !AI_STYLE_TUNE.enabled) { this.stl = null; return; }
+    this.stl = AI_STYLE_PROFILES[id] || null;
+    if (this.stl) {
+      this.stlPuntos = 0;
+      this.stlVMaxBola = 0;
+      this.stlVPrevSq = 0;
+      this.stlLagHecho = 0;
+      this.stlTempoHecho = 0;
+      this.stlShockHecho = 0;
+      this.stlRead.x = 0;
+      this.stlRead.y = 0;
+    }
+  }
+
+  /** PRNG mulberry32 determinista — estado en CAMPO (cero asignaciones):
+   *  la MISMA semilla de punto produce la MISMA secuencia de lectura. */
+  _stlRnd() {
+    let t = (this.stlEstado = (this.stlEstado + 0x6D2B79F5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  /** CH2 · LECTURA DEL GIRO ENTRANTE (una vez por bola): sesgo + ruido
+   *  DETERMINISTA acotado por la semilla del punto. El error escala con
+   *  la INTENSIDAD del efecto (bola sin giro = lectura perfecta) según
+   *  spinRead del estilo. La IA percibe, no modifica: la física manda. */
+  _stlLeeGiro(ball) {
+    const P = this.stl;
+    if (!P || !AI_STYLE_TUNE.enabled || !AI_STYLE_TUNE.misread) return;
+    // semilla de punto: cada bola nueva avanza la secuencia determinista
+    this.stlPuntos = (this.stlPuntos + 1) >>> 0;
+    this.stlEstado = (this.stlSeed ^
+      Math.imul(this.stlPuntos, 0x9E3779B9)) >>> 0;
+    // intensidad del efecto: |spin| real acotado a efectos humanos (/80)
+    const intens = Math.min(1, Math.sqrt(
+      ball.spin.x * ball.spin.x + ball.spin.y * ball.spin.y) / 80);
+    const ruido = (1 - P.spinRead) * intens;
+    const f = 1 + P.sesgoLectura * ruido +
+      (this._stlRnd() * 2 - 1) * ruido;
+    this.stlRead.x = ball.spin.x * f;
+    this.stlRead.y = ball.spin.y * f;
+    // fragilidad al sidespin pesado: margen de colocación de ESTA bola
+    // (multiplica el error ya sorteado — el draw legacy queda intacto)
+    this.errX *= 1 + Math.min(0.8,
+      Math.abs(this.stlRead.y) * P.fragilSide * 4);
+    this.errY *= 1 + Math.min(0.4,
+      Math.abs(this.stlRead.x) * P.fragilSide * 2);
   }
 
   setConfig(cfg) { this.cfg = cfg; }
@@ -1610,8 +1766,43 @@ export class OpponentAI {
     if (ctx.canHit && toward) {
       this.predictTimer -= dt;
       if (this.predictTimer <= 0) {
-        this.predictTimer = this.cfg.predictInterval;
-        const strike = predictStrike(ball, sign, ctx.validBounce);
+        this.predictTimer = this.cfg.predictInterval *
+          (this.stl && AI_STYLE_TUNE.enabled ? this.stl.earlyMul : 1);
+        // CH2 · TEMPO Y ROCES (una vez por bola cada palanca): el roce de
+        // red/cinta MATA la velocidad de la bola (softNet/cintaGrazeMu
+        // cambian el vuelo de VERDAD) y un golpe mucho más rápido de lo
+        // visto cuesta reacción. Honestidad: sólo mira la bola pública;
+        // la física, el árbitro y la ecuación compartida no se tocan.
+        this.stlSalta = 0;
+        const vSqNow = ball.vel.lengthSq();
+        if (this.stl && AI_STYLE_TUNE.enabled && AI_STYLE_TUNE.tempo) {
+          if (this.stlVPrevSq > 0 && this.predictValid) {
+            const ratio = vSqNow / this.stlVPrevSq;
+            if (ratio < 0.30 && !this.stlLagHecho) {
+              // ROCE DE RED/CINTA: la bola sale muy cambiada → reacción
+              // tardía + margen extra de colocación para ESTA bola
+              this.stlLagHecho = 1;
+              this.predictTimer += this.stl.lagRed;
+              this.errX *= 1 + this.stl.lagRed * 1.5;
+              this.errY *= 1 + this.stl.lagRed * 0.8;
+            } else if (ratio > 2.6 && !this.stlTempoHecho) {
+              // ACELERÓN BRUSCO en pleno rallye (portal/recarga): lag
+              this.stlTempoHecho = 1;
+              this.predictTimer += this.stl.lagTempo;
+            }
+          }
+          // bola NUEVA mucho más rápida que el pico visto: SHOCK DE TEMPO
+          // — esta lectura se SALTA (llega tarde de verdad al próximo tick)
+          if (!this.predictValid && !this.stlShockHecho &&
+              this.stlVMaxBola > 0 && vSqNow > this.stlVMaxBola * 2.9) {
+            this.stlShockHecho = 1;
+            this.predictTimer += this.stl.lagTempo;
+            this.stlSalta = 1;
+          }
+        }
+        this.stlVPrevSq = vSqNow;
+        const strike = this.stlSalta
+          ? null : predictStrike(ball, sign, ctx.validBounce);
         if (window.__aiDbg) {
           if (strike) window.__aiDbg.ok++;
           else window.__aiDbg.null++;
@@ -1632,6 +1823,14 @@ export class OpponentAI {
               (ball.ppPortal ? (DIMS.portalRivalErrMul || 1) : 1);
             this.errX = gauss() * this.cfg.errStd * eMulIA;
             this.errY = gauss() * this.cfg.errStd * 0.6 * eMulIA;
+            // CH2 · lectura del giro entrante de la bola nueva (UNA vez
+            // por bola) + arranque del seguimiento del ritmo de ESTA bola
+            this._stlLeeGiro(ball);
+            this.stlVMaxBola = ball.vel.lengthSq();
+            this.stlVPrevSq = 0;
+            this.stlLagHecho = 0;
+            this.stlTempoHecho = 0;
+            this.stlShockHecho = 0;
             this.predict.copy(strike.point);
             // v2.23: ¿golpe de DERECHA o de REVÉS? Según el lado en que queda
             // la bola respecto al cuerpo al empezar a reaccionar (con sign:
@@ -1891,15 +2090,23 @@ export class OpponentAI {
       : (Math.random() < 0.35);
     const high = _aiInt.y > 1.15;
     const low = _aiInt.y < DIMS.tableTopY + 0.16;
+    // CH2 · SELECCIÓN PONDERADA POR ESTILO (los ternarios devuelven 1
+    // sin estilo → comparaciones LEGADO idénticas, un solo sorteo como
+    // siempre: mismo Math.random, mismo golpe).
+    const stlAct = (this.stl && AI_STYLE_TUNE.enabled && AI_STYLE_TUNE.brush)
+      ? this.stl : null;
     let kind = 'drive';
     const rShot = Math.random();
-    if (high && rShot < this.cfg.smash) {
+    if (high && rShot < this.cfg.smash * (stlAct ? stlAct.pesoSmash : 1)) {
       kind = 'smash';
-    } else if (oppDeep && !low && (ctx.rallyHits || 0) >= 2 && rShot < this.cfg.smash + 0.32) {
+    } else if (oppDeep && !low && (ctx.rallyHits || 0) >= 2 &&
+        rShot < this.cfg.smash * (stlAct ? stlAct.pesoSmash : 1) +
+        0.32 * (stlAct ? stlAct.pesoDejada : 1)) {
       kind = 'dejada';
-    } else if (low && rShot < 0.5) {
+    } else if (low && rShot < 0.5 * (stlAct ? stlAct.pesoPush : 1)) {
       kind = 'push';
-    } else if (ballSpeed > 6.5 && rShot < 0.3) {
+    } else if (ballSpeed > 6.5 &&
+        rShot < 0.3 * (stlAct ? stlAct.pesoBloqueo : 1)) {
       kind = 'bloqueo';
     }
 
@@ -1935,6 +2142,28 @@ export class OpponentAI {
         T = this.cfg.minT + Math.random() * (this.cfg.maxT - this.cfg.minT);
         spinX = -sign * (9 + Math.random() * 9);
     }
+    // CH2 · FIRMA DEL ESTILO: profundidad, arco (margen de red) y giro
+    // de salida — la INTENCIÓN es del estilo; el RESULTADO lo resuelven
+    // el vuelo real, bounceOnTable y la red (la ecuación compartida
+    // manda). El giro compensa el giro LEÍDO: lift contra cortada,
+    // plana contra liftado (corrección acotada ±12 unidades de spin).
+    if (stlAct) {
+      depthRel = stlAct.depthMin +
+        (stlAct.depthMax - stlAct.depthMin) * this._stlRnd();
+      T *= stlAct.tMul;
+      // MARGEN DE RED: bolas bajas suben el arco según el estilo (el
+      // chopper las levanta con margen; el counter pasa rasante)
+      if (_aiInt.y < DIMS.tableTopY + 0.20) T *= (1 + stlAct.margenRed);
+      T = Math.max(T, this.cfg.minT * 0.6);
+      // firma de giro: topspin del looper, cortada del chopper…
+      spinX *= (-spinX * sign) > 0 ? stlAct.spinTopMul
+        : stlAct.spinBackMul;
+      // compensación del giro ENTRANTE LEÍDO (misread): lift contra
+      // backspin leído, bloqueo/plana contra topspin leído
+      spinX += Math.max(-12, Math.min(12,
+        -sign * stlAct.compSpin * this.stlRead.x * 0.15));
+      spinX = Math.max(-30, Math.min(30, spinX));
+    }
 
     const away = ctx.oppPadX !== undefined
       ? -Math.sign(ctx.oppPadX || (Math.random() - 0.5))
@@ -1957,7 +2186,9 @@ export class OpponentAI {
 
     tmpTarget.set(tx, DIMS.tableTopY + DIMS.ballRadius, tz);
     // el giro se decide ANTES: el solver necesita el spin para el Magnus
-    const spinY = (Math.random() - 0.5) * 6;
+    const spinY = stlAct
+      ? (this._stlRnd() * 2 - 1) * 6 * stlAct.spinSide
+      : (Math.random() - 0.5) * 6;
     const shotSpin = _aiSpin.set(spinX, spinY, 0);
     // FÍSICA REAL (v2.17): tiro corregido por simulación (arrastre + Magnus):
     // bota donde apunta en vez de 15-27 cm corto. r99: el origen del disparo

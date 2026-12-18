@@ -865,6 +865,16 @@ export class PingPongGame {
       try { return localStorage.getItem('pp_estilo_v1') || 'clasico'; }
       catch (e) { return 'clasico'; }
     })();
+    // CH2 · ESTILOS TÁCTICOS DE LA IA (v3.15.0-CH1): perfil FÍSICO del
+    // rival (lectura de giro, reacciones de tempo/red, blanco y brush) —
+    // canal SEPARADO del estilo visible M5a. Persiste en pp_aifis_v1;
+    // 'clasico' = LEGADO byte a byte. Catálogo y kill-switches en c06
+    // (window.__PP_AI_STYLE / window.__PP_AI_STYLE_PROFILES).
+    this.aiEstiloFis = (() => {
+      try { return localStorage.getItem('pp_aifis_v1') || 'clasico'; }
+      catch (e) { return 'clasico'; }
+    })();
+    this._aifisAnunciado = undefined;   // último estilo RESUELTO anunciado
     // M5b (r115) · ESCALERA DE CARRERA: el desafío ACTIVO (sólo vive durante
     // el partido retado); el progreso persiste en pp_carrera_v1. null = el
     // rival se configura como siempre (partido normal / campeonato / online).
@@ -10685,6 +10695,17 @@ export class PingPongGame {
                 (this.ppEstilo || 'clasico')) || OPPONENT_STYLES[0];
               return __ppLang === 'en' ? estAct.en : estAct.es;
             })(), act: this.ppEstilo !== 'clasico' },
+          // CH2 · ESTILOS TÁCTICOS: ciclo ‹ › del perfil físico del rival
+          // (sk muestra el RESUELTO del modo actual — degradación honesta)
+          { id: 'aifis:next', icono: 'partido',
+            izq: { id: 'aifis:prev', et: '‹' }, et: T('aifis_lbl'),
+            sk: (() => {
+              const stA = this._estiloFisicoActivo();
+              const defA = stA && window.__PP_AI_STYLE_PROFILES
+                ? window.__PP_AI_STYLE_PROFILES[stA] : null;
+              return defA ? (__ppLang === 'en' ? defA.en : defA.es)
+                : 'Clásico';
+            })(), act: this.aiEstiloFis !== 'clasico' },
           // M7c (r119) · DOBLES 2v2 (PROTOTIPO) — JUBILADO de Ajustes
           // (fase 275, informe del dueño: «la opción de probar partida de
           // dobles ya no tiene sentido tenerla ahí»). El cauce 'dobles' del
@@ -13936,6 +13957,27 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'aifis': {
+        // CH2 · ESTILOS TÁCTICOS: ‹ › cicla clasico → looper → chopper →
+        // allround → counter → arcade (arg 'prev' | 'next' — mismo canal
+        // de fila ‹ › que la fila estilo M5a: menuClick reparte ns/arg
+        // por el PRIMER ':'). Persiste en pp_aifis_v1 y aplica el perfil
+        // EN VIVO (applyAISkill → _estiloFisicoAplicar anuncia el
+        // RESUELTO, con la degradación honesta del arcade fuera de duelos
+        // locos/campeonatos con reglas especiales).
+        const CICLO = ['clasico', 'looper', 'chopper', 'allround',
+          'counter', 'arcade'];
+        const idxA = CICLO.indexOf(this.aiEstiloFis || 'clasico');
+        const niA = (idxA + (arg === 'prev' ? -1 : 1) + CICLO.length) %
+          CICLO.length;
+        this.aiEstiloFis = CICLO[niA];
+        try { localStorage.setItem('pp_aifis_v1', this.aiEstiloFis); }
+        catch { /* */ }
+        this.applyAISkill();          // coloca el perfil EN VIVO
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
       case 'carrera': {
         // M5b (r115) · LA ESCALERA DE CARRERA: abrir la página, seleccionar
         // división vista (sel:<i>) o desafiar/revancha (des:<i>:<rivalId>).
@@ -14455,6 +14497,77 @@ export class PingPongGame {
     const st = this._rivStyleCalc();
     if (this.ai) this.ai.style = st;
     if (this.demoAI) this.demoAI.style = st;   // el demo espeja el estilo
+  }
+
+  /* ======================================================================
+   *  CH2 · ESTILOS TÁCTICOS DE LA IA (v3.15.0-CH1) — resolución por modo.
+   *  Prioridad: campeonato (rival.estiloFisico del manifest) → partido/
+   *  entrenamiento local (elegido en AJUSTES › JUEGO). Reglas de modo:
+   *   · NUNCA online (la mesa la acuerda el anfitrión) ni calibración/
+   *     tutorial (legado); el ENTRENAMIENTO SÍ admite estilos (practicar
+   *     contra un chopper, un looper… es el propósito del catálogo).
+   *   · arcade SOLO duelos locos / campeonatos con reglas especiales
+   *     (powers del manifest) — fuera se DEGRADA a 'allround' (perfil
+   *     estándar del catálogo).
+   *   · No toca las palas (PAL1) ni la ecuación compartida: c06 aplica
+   *     el perfil SOLO en la capa de decisión del rival.
+   *  ====================================================================== */
+  _champReglasLocas() {
+    try {
+      const man = this.champs && this.champs.active && this.champs.active.man;
+      return !!(man && man.powers && man.powers.length);
+    } catch { return false; }
+  }
+  _estiloFisicoActivo() {
+    if (this.net && this.net.online) return null;
+    if (this.calib || this.tutV1) return null;
+    const PROFS = (typeof window !== 'undefined' &&
+      window.__PP_AI_STYLE_PROFILES) || null;
+    if (!PROFS) return null;
+    // campeonato: el manifest puede DECLARAR el estilo físico del rival
+    if (this.champs && this.champs.active) {
+      let ef = null;
+      try { ef = this.champs.active.man && this.champs.active.man.rival &&
+        this.champs.active.man.rival.estiloFisico; } catch { /* */ }
+      if (ef && PROFS[ef]) {
+        return (PROFS[ef].arcade && !this._champReglasLocas())
+          ? 'allround' : ef;
+      }
+    }
+    const loc = PROFS[this.aiEstiloFis] ? this.aiEstiloFis : null;
+    if (loc === 'arcade') {
+      // arcade fuera de duelos locos → se degrada al perfil estándar
+      return (this.champs && this.champs.active && this._champReglasLocas())
+        ? 'arcade' : 'allround';
+    }
+    return loc;
+  }
+  _estiloFisicoAplicar() {
+    const id = this._estiloFisicoActivo();
+    if (this.ai) this.ai.setEstiloFisico(id);
+    // DOBLES: el rival 2 corre el MISMO perfil (misma cfg que el rival 1)
+    if (this.doblesActivo && this.aiRiv2) this.aiRiv2.setEstiloFisico(id);
+    this.aiEstiloFisico = id;   // estado para HUD/sonda (SIEMPRE expone)
+    // anuncio en el HUD sólo al CAMBIAR el estilo resuelto (la primera
+    // resolución del arranque no suena); Máxima Fluidez lo oculta — el
+    // estado sigue expuesto para QA/sonda.
+    if (this._aifisAnunciado === undefined && id === null) {
+      this._aifisAnunciado = null;   // arranque clásico: sin anuncio
+    } else if (id !== this._aifisAnunciado) {
+      // CAMBIO del estilo resuelto → anuncio en el HUD (incluido ENTRAR
+      // en partido con estilo guardado — la exposición HUD del encargo);
+      // Máxima Fluidez lo oculta, el ESTADO sigue expuesto para QA.
+      this._aifisAnunciado = id;
+      if (!this.perf || !this.perf.maxFluidez) {
+        const PROFS = (typeof window !== 'undefined' &&
+          window.__PP_AI_STYLE_PROFILES) || null;
+        const def = id && PROFS ? PROFS[id] : null;
+        try {
+          this.rules.message = T('msg_aifis', { v: def ?
+            (__ppLang === 'en' ? def.en : def.es) : 'Clásico' });
+        } catch { /* sin rules aún (arranque) */ }
+      }
+    }
   }
 
   /* ======================================================================
@@ -17417,6 +17530,9 @@ export class PingPongGame {
       this.aiRiv2.setConfig(cfg);
       this.aiComp.setConfig(scalePreset(AI_PRESETS.easy, 1));
     }
+    // CH2 · ESTILO TÁCTICO: perfil físico del rival (lectura/tempo/brush)
+    // — canal propio, sin tocar las palas (PAL1) ni la física compartida
+    this._estiloFisicoAplicar();
   }
 
   /** M5a (r112) · el estilo activo del rival (entrada de OPPONENT_STYLES o

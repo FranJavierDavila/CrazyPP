@@ -1,3 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.15.0-CH1, fase 313 · CH1 · VENTANA DE ACTIVACIÓN DE CAMPEONATOS (temporadas) + GESTOR DE CATÁLOGO OFFLINE; sello actualizado
-# por _r313_parche_ch1.py: parche CH1 sobre el artefacto con la capa PAL1+FLU1 intacta (camino PAL1/FLU1 — el rebuild desde fuentes destruiría la capa de parche)
-5501ea0ab0bf80846783b8eefb50eede9207331520f692fb4f900a4f3f77023d
+# SHA256 del game.html que produjo esta división (3.15.0-CH1, fase 313 · CH1 · VENTANA DE ACTIVACIÓN DE CAMPEONATOS (temporadas) + GESTOR DE CATÁLOGO OFFLINE; golden re-estampado en el parche CH2 doble pista (patrón _r313_regolden)
+b093f40dba53d993b3aa552ee630c1f131fa0900a87b0fb9f8c166d7b7896ab9

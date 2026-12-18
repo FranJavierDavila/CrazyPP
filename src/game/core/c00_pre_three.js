@@ -483,6 +483,9 @@ const I18N_STRINGS = {
     // M5a (r112) · IA CON ESTILOS: selector y anuncio
     estilo_lbl: 'Estilo del rival',
     msg_estilo: 'Rival: {v} · misma física, otro carácter',
+    // CH2 · ESTILOS TÁCTICOS: selector y anuncio del perfil físico
+    aifis_lbl: 'Estilo físico del rival',
+    msg_aifis: 'Rival (físico): {v}',
     // M5b (r115) · ESCALERA DE CARRERA: divisiones, rivales y progreso
     carrera_lbl: 'Escalera de carrera',
     carrera_sub: 'Bronce → Leyenda · tres rivales por división',
@@ -1910,6 +1913,9 @@ const I18N_STRINGS = {
     // M5a (r112) · IA STYLES: selector and announcement
     estilo_lbl: 'Rival style',
     msg_estilo: 'Rival: {v} · same physics, new character',
+    // CH2 · TACTICAL AI STYLES: physical-style selector and announcement
+    aifis_lbl: 'Rival physical style',
+    msg_aifis: 'Rival (physical): {v}',
     // M5b (r115) · CAREER LADDER: divisions, rivals and progress
     carrera_lbl: 'Career ladder',
     carrera_sub: 'Bronze → Legend · three rivals per division',

@@ -1,0 +1,22 @@
+[Unit]
+Description=CrazyPP Redis (estado de salas y torneos)
+After=local-fs.target
+
+[Container]
+Image=docker.io/library/redis:7-alpine
+ContainerName=crazypp-redis
+Network=crazypp.network
+PublishPort=127.0.0.1:6379:6379
+Volume=%h/crazypp/data/redis:/data:Z
+Exec=redis-server --appendonly yes
+HealthCmd=redis-cli ping
+HealthInterval=10s
+HealthRetries=5
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+TimeoutStartSec=60
+
+[Install]
+WantedBy=default.target

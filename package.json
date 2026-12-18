@@ -10,7 +10,12 @@
     "db:push": "prisma db push --accept-data-loss",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:reset": "prisma migrate reset"
+    "db:reset": "prisma migrate reset",
+    "test:load": "npm --prefix server run test:load",
+    "server:build": "npm --prefix server run build",
+    "server:start": "npm --prefix server start",
+    "server:test": "npm --prefix server test",
+    "client:build": "npm --prefix server run build:client"
   },
   "dependencies": {
     "@prisma/client": "^6.11.1",

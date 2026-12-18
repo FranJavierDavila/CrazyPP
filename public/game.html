@@ -480,6 +480,13 @@ window.PP_GA = {
  * Override sin rebuild: localStorage pp_tel_endpoint / pp_tel_clave. */
 window.PP_TEL = { endpoint: '', clave: '' };
 
+/* v2 · Servidor autoritativo dedicado (WebRTC DataChannels + WSS):
+ * vacío = modo P2P clásico intacto. En producción apuntar a 'wss://game.tudominio.com/ws'.
+ * Override sin rebuild: ?srv=ws://localhost:2567/ws o localStorage pp_game_server.
+ * PP_NET_MODE: 'auto' (fallback a P2P si no hay servidor) | 'server' | 'p2p'. */
+window.PP_GAME_SERVER = '';
+window.PP_NET_MODE = 'auto';
+
 /* MJ1c · FUENTE BASE (petición del dueño): arranca la carga de Outfit
  * SemiBold — el preload del head ya la baja; esto la confirma ante el
  * FontFaceSet para que el LIENZO la use desde el primer frame en vez de
@@ -552,6 +559,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <script type="module" src="modules/physics_engine.js"></script>
 <script type="module" src="modules/audio_engine.js"></script>
 <script type="module" src="modules/net_engine.js"></script>
+<script type="module" src="modules/net_server.js"></script>
 <!-- AVT2 · módulo del dueño: avatar skinned IK sobre GLB Tripo/Mixamo
      (opcional — si falta, el rival procedural AVT1 sigue mandando) -->
 <script type="module" src="modules/avatar_ik.js"></script>
@@ -8883,6 +8891,7 @@ try { globalThis.PP_NET && globalThis.PP_NET.init({
   // que el `typeof VERSION` del monolito legado).
   VERSION: (typeof window !== 'undefined' && window.__PP_VERSION) || '',
 }); } catch (e) { console.error('[MOD90] init red:', e); }
+try { globalThis.PP_SRV && globalThis.PP_SRV.init({ T, DIMS }); } catch (e) { console.error('[MOD90] init servidor:', e); }
 const ACHIEVEMENTS = CONFIG_LOGROS.core.map((a) => ({   // r61 · FASE 155: deriva de CONFIG_LOGROS.core (c02)
   key: a.key, emoji: a.emoji, nameKey: a.nameKey, descKey: a.descKey,
 }));
@@ -9279,6 +9288,8 @@ class Rules {
     // (NetLink.startV2 la enciende). En local y en los bancos QA el
     // comportamiento es EXACTAMENTE el de siempre (regresión cero).
     this._netGuard = false;
+    this._srvAuth = false;
+    this._srvForce = false;
     // v3.7.2-NETAAA · T1: perspectiva del árbitro bajo red — el INVITADO
     // jamás ejecuta transiciones por temporizador local (point→serve,
     // gameNo++/resetGame, over→startMatch): las dicta el ANFITRIÓN por
@@ -9528,6 +9539,7 @@ class Rules {
   }
 
   applyPoint(winner, cause) {
+    if (this._srvAuth) return [];
     // v3.6.71 · r79: guardia anti-duplicado — un rallye SOLO puede
     // resolverse una vez (la detección local y el CLAIM remoto del mismo
     // rallyId no pueden sumar dos). SOLO con red v2 activa: en local el
@@ -9569,6 +9581,7 @@ class Rules {
   }
 
   retryServe(cause) {
+    if (this._srvAuth && !this._srvForce) return [];
     this.state = 'serve';
     // v3.7.2-NETAAA · T1: el saque REPETIDO (LET) tiene IDENTIDAD PROPIA —
     // sin el incremento, el rallye re-lanzado colisionaba con _appliedRally
@@ -20506,8 +20519,10 @@ class PingPongGame {
     this._megaActivaDur = 1;          // ventana contra la que se dibuja el anillo
     this._megaActivaFrac = -1;        // último trazo del anillo (ahorro de redibujos)
     this._megaIconModo = '';          // '' | 'inv' inventario | 'act' activo
-    // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) + voz
-    this.net = new NetLink(this);
+    // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) o servidor autoritativo v2
+    this.net = (globalThis.PP_SRV && globalThis.PP_SRV.enabled && globalThis.PP_SRV.enabled())
+      ? new globalThis.PP_SRV.ServerLink(this)
+      : new NetLink(this);
     // FASE 251 · DOBLES ONLINE · estado de los modos 2v2 (rama
     // dobles-fase251): 'A' = 2 humanos + 2 IA · 'B' = 4 humanos (malla).
     // null = 1v1 clásico; dobles LOCAL (M7c) sigue su camino propio.

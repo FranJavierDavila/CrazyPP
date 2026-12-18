@@ -1,0 +1,33 @@
+{
+  "name": "crazypp-server",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor autoritativo dedicado de baja latencia para CrazyPP (WebRTC DataChannels + WSS)",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node --enable-source-maps dist/server/src/index.js",
+    "dev": "tsx watch src/index.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p ../client/tsconfig.json --noEmit",
+    "build:client": "node scripts/build-client.mjs",
+    "test": "node --import tsx --test test/unit/*.test.ts",
+    "test:contract": "node --import tsx --test test/contract/*.test.ts",
+    "test:load": "node --import tsx test/load/load.ts"
+  },
+  "dependencies": {
+    "ioredis": "^5.4.2",
+    "node-datachannel": "^0.33.7",
+    "three": "0.186.1",
+    "ws": "^8.18.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/ws": "^8.18.0",
+    "esbuild": "^0.25.1",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

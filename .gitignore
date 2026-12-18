@@ -84,3 +84,11 @@ tmp_marcador/
 CrazyPP
 scripts/_r114_ogg/
 .clave-pat
+
+# CrazyPP v2 servidor dedicado y despliegue Podman
+server/node_modules
+server/dist
+server/test/reports/
+deploy/podman/data/
+deploy/podman/.env
+!server/test/

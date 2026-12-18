@@ -383,6 +383,8 @@ export class Rules {
     // (NetLink.startV2 la enciende). En local y en los bancos QA el
     // comportamiento es EXACTAMENTE el de siempre (regresión cero).
     this._netGuard = false;
+    this._srvAuth = false;
+    this._srvForce = false;
     // v3.7.2-NETAAA · T1: perspectiva del árbitro bajo red — el INVITADO
     // jamás ejecuta transiciones por temporizador local (point→serve,
     // gameNo++/resetGame, over→startMatch): las dicta el ANFITRIÓN por
@@ -589,6 +591,7 @@ export class Rules {
   }
 
   applyPoint(winner, cause) {
+    if (this._srvAuth) return [];
     // v3.6.71 · r79: guardia anti-duplicado — un rallye SOLO puede
     // resolverse una vez (la detección local y el CLAIM remoto del mismo
     // rallyId no pueden sumar dos). SOLO con red v2 activa: en local el
@@ -630,6 +633,7 @@ export class Rules {
   }
 
   retryServe(cause) {
+    if (this._srvAuth && !this._srvForce) return [];
     this.state = 'serve';
     // v3.7.2-NETAAA · T1: el saque REPETIDO (LET) tiene IDENTIDAD PROPIA —
     // sin el incremento, el rallye re-lanzado colisionaba con _appliedRally

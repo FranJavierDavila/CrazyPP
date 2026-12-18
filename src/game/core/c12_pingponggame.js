@@ -785,8 +785,10 @@ export class PingPongGame {
     this._megaActivaDur = 1;          // ventana contra la que se dibuja el anillo
     this._megaActivaFrac = -1;        // último trazo del anillo (ahorro de redibujos)
     this._megaIconModo = '';          // '' | 'inv' inventario | 'act' activo
-    // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) + voz
-    this.net = new NetLink(this);
+    // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) o servidor autoritativo v2
+    this.net = (globalThis.PP_SRV && globalThis.PP_SRV.enabled && globalThis.PP_SRV.enabled())
+      ? new globalThis.PP_SRV.ServerLink(this)
+      : new NetLink(this);
     // FASE 251 · DOBLES ONLINE · estado de los modos 2v2 (rama
     // dobles-fase251): 'A' = 2 humanos + 2 IA · 'B' = 4 humanos (malla).
     // null = 1v1 clásico; dobles LOCAL (M7c) sigue su camino propio.

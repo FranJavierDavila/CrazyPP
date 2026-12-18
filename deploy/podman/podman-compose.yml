@@ -1,0 +1,47 @@
+services:
+  crazypp-redis:
+    image: docker.io/library/redis:7-alpine
+    container_name: crazypp-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ./data/redis:/data:Z
+    networks:
+      - crazypp
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  crazypp-server:
+    image: localhost/crazypp-server:latest
+    container_name: crazypp-server
+    build:
+      context: ../..
+      dockerfile: deploy/podman/Containerfile
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://crazypp-redis:6379
+    ports:
+      - "2567:2567/tcp"
+      - "40000-40100:40000-40100/udp"
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    depends_on:
+      crazypp-redis:
+        condition: service_healthy
+    networks:
+      - crazypp
+    restart: unless-stopped
+
+networks:
+  crazypp:
+    driver: bridge

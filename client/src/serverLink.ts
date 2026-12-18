@@ -1,0 +1,431 @@
+import { WS_BIN_CHANNEL } from '../../shared/src/constants.js';
+import { decodeBallStateExt, decodeRosterPoses, isExtPacket } from '../../shared/src/extPacket.js';
+import type { IceServerConfig, ServerControlMsg } from '../../shared/src/lobby.js';
+import { NetLink, PPNET } from './net_engine.js';
+import { RemoteRoster } from './remoteRoster.js';
+import { VoiceMesh } from './voice.js';
+import { WsTransport } from './wsTransport.js';
+
+export function resolveServerUrl(): string {
+  try {
+    if (typeof location !== 'undefined' && location.search) {
+      const q = new URLSearchParams(location.search).get('srv');
+      if (q) return q.trim();
+    }
+  } catch { /* */ }
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const ls = localStorage.getItem('pp_game_server');
+      if (ls) return ls.trim();
+    }
+  } catch { /* */ }
+  if (typeof globalThis !== 'undefined' && typeof (globalThis as any).PP_GAME_SERVER === 'string') {
+    return (globalThis as any).PP_GAME_SERVER.trim();
+  }
+  return '';
+}
+
+export function isServerModeEnabled(): boolean {
+  const mode = (typeof globalThis !== 'undefined' && (globalThis as any).PP_NET_MODE) || 'auto';
+  if (mode === 'p2p') return false;
+  const url = resolveServerUrl();
+  if (mode === 'server') return Boolean(url);
+  return Boolean(url);
+}
+
+export class ServerLink extends NetLink {
+  _p2p = false;
+  private ws: WsTransport | null = null;
+  private iceServers: IceServerConfig[] = [];
+  private rtcWatchdog: ReturnType<typeof setTimeout> | null = null;
+  private voice: VoiceMesh | null = null;
+  private roster = new RemoteRoster();
+  private rivalSid = '';
+  private mdVariant: 'match' | 'duelos' = 'match';
+
+  constructor(game: any) {
+    super(game);
+  }
+
+  available(): boolean {
+    if (this._p2p) return super.available();
+    return typeof WebSocket !== 'undefined' || super.available();
+  }
+
+  private getClientName(): string {
+    try {
+      return String(this.game?.netNombre?.() || 'Player').slice(0, 12);
+    } catch {
+      return 'Player';
+    }
+  }
+
+  private connectWs(): Promise<void> {
+    const url = resolveServerUrl();
+    if (!url) return Promise.reject(new Error('no_server_url'));
+    const build = (PPNET?.VP?.BUILD as string) || '';
+    this.ws = new WsTransport(url, this.getClientName(), build, {
+      onWelcome: (w) => {
+        this.iceServers = w.ice || [];
+        // Siembra la caché estática de NetLink para que ICE_ASYNC use los ICE del servidor
+        if (this.iceServers.length > 0) {
+          NetLink._iceRem = { iceServers: this.iceServers, iceCandidatePoolSize: 4 };
+          NetLink._iceRemT0 = Date.now();
+        }
+      },
+      onControl: (msg) => this.handleServerControl(msg),
+      onPpnetBinary: (ab) => this._onFast(ab),
+      onExtBinary: (u8) => this.handleExtBinary(u8),
+      onReconnecting: () => {
+        this.setStatus('joining', 'Reconectando con el servidor...');
+      },
+      onDisconnected: () => {
+        if (!this._p2p && this.online) {
+          this.onPeerGone('Conexión perdida con el servidor');
+        }
+      },
+    });
+    return this.ws.connect(4000).then(() => {
+      this.voice = new VoiceMesh(
+        (toSid, pay) => this.ws?.sendJson({ t: 'sig', to: toSid, pay }),
+        () => this.iceServers as RTCIceServer[],
+      );
+    });
+  }
+
+  private handleExtBinary(u8: Uint8Array): void {
+    if (!isExtPacket(u8)) return;
+    const rosterPkt = decodeRosterPoses(u8);
+    if (rosterPkt) {
+      for (const e of rosterPkt.entries) {
+        this.roster.push(e.memberIdx, rosterPkt.serverTime, e.pose);
+      }
+      return;
+    }
+    decodeBallStateExt(u8);
+  }
+
+  private handleServerControl(msg: ServerControlMsg): void {
+    switch (msg.t) {
+      case 'room.created': {
+        this.code = msg.code;
+        this.role = 'host';
+        this.setStatus('waiting', `Sala ${msg.code}`);
+        break;
+      }
+      case 'room.state': {
+        if (this.ws) {
+          const other = msg.members.find((m) => m.sid !== this.ws!.sid && m.role === 'active_player');
+          if (other) this.rivalSid = other.sid;
+        }
+        break;
+      }
+      case 'room.ready': {
+        // Todos los visores actúan como clientes ligeros ('guest')
+        this.role = 'guest';
+        this.owner = 'host';
+        this.online = true;
+        this.mdVariant = msg.md === 'duelos' ? 'duelos' : 'match';
+        this.setStatus('online', 'Conectado al servidor');
+        if (this.game?.rules) {
+          this.game.rules._srvAuth = this.mdVariant === 'match';
+        }
+        this.startV2();
+        this.game?.startOnlineSession?.();
+        this.game?.audio?.kick?.();
+        if (this.rivalSid && msg.side === 'B') {
+          this.voice?.callPeer(this.rivalSid).catch(() => {});
+        }
+        break;
+      }
+      case 'room.error': {
+        this.setStatus('error', msg.message || msg.code);
+        break;
+      }
+      case 'sig': {
+        if (msg.from === 'server') {
+          this.onData(msg.pay);
+        } else if (msg.pay && typeof msg.pay === 'object') {
+          this.voice?.handleSignal(msg.from, msg.pay as Record<string, unknown>).catch(() => {});
+        }
+        break;
+      }
+      case 'rel': {
+        this._onRel(msg.m);
+        break;
+      }
+      case 'legacy': {
+        this.onData(msg.d);
+        break;
+      }
+    }
+  }
+
+  hostRoom(): void {
+    if (this._p2p || this.modoSala === 'doblesIA' || this.modoSala === 'dobles4') {
+      this._p2p = true;
+      super.hostRoom();
+      return;
+    }
+
+    this.setStatus('creating', 'Conectando al servidor...');
+    this.connectWs()
+      .then(() => {
+        const md = this.game?._mjMode === 'duelos' ? 'duelos' : 'match';
+        this.mdVariant = md;
+        this.ws?.sendJson({
+          t: 'room.create',
+          mode: '1v1',
+          md,
+          vis: this.visSala === 'pub' ? 'pub' : 'pri',
+          sk: (typeof this.game?.bolaSkin === 'string' && this.game.bolaSkin) || 'blanca',
+          sp: typeof this.game?.palaSkinPropia === 'function' ? this.game.palaSkinPropia() : 'clasica',
+          hp: typeof this.game?.hallProfile === 'function' ? this.game.hallProfile() : undefined,
+          av3: typeof this.game?.miAvatar3DId === 'function' ? this.game.miAvatar3DId() : 'basico',
+        });
+      })
+      .catch(() => {
+        const mode = (typeof globalThis !== 'undefined' && (globalThis as any).PP_NET_MODE) || 'auto';
+        if (mode === 'auto' && super.available()) {
+          this._p2p = true;
+          this.ws?.close();
+          this.ws = null;
+          super.hostRoom();
+        } else {
+          this.setStatus('error', 'No se pudo conectar al servidor');
+        }
+      });
+  }
+
+  joinRoom(code: string, opts?: any): void {
+    if (this._p2p || opts?.salaSolo) {
+      this._p2p = true;
+      super.joinRoom(code, opts);
+      return;
+    }
+
+    const cleanCode = String(code || '').trim().toUpperCase();
+    this.code = cleanCode;
+    this.setStatus('joining', 'Buscando sala...');
+
+    this.connectWs()
+      .then(() => {
+        const ws = this.ws!;
+        const onLookup = (msg: ServerControlMsg) => {
+          if (msg.t !== 'room.lookup.res' || msg.code !== cleanCode) return;
+          if (!msg.found) {
+            const mode = (typeof globalThis !== 'undefined' && (globalThis as any).PP_NET_MODE) || 'auto';
+            if (mode === 'auto' && super.available()) {
+              this._p2p = true;
+              ws.close();
+              this.ws = null;
+              super.joinRoom(cleanCode, opts);
+            } else {
+              this.setStatus('error', 'Sala no encontrada');
+            }
+            return;
+          }
+          ws.sendJson({
+            t: 'room.join',
+            code: cleanCode,
+            sp: typeof this.game?.palaSkinPropia === 'function' ? this.game.palaSkinPropia() : 'clasica',
+            av3: typeof this.game?.miAvatar3DId === 'function' ? this.game.miAvatar3DId() : 'basico',
+          });
+        };
+        const prevControl = (this.ws as any).events.onControl;
+        (this.ws as any).events.onControl = (msg: ServerControlMsg) => {
+          if (msg.t === 'room.lookup.res') {
+            onLookup(msg);
+          } else {
+            prevControl?.(msg);
+          }
+        };
+        ws.sendJson({ t: 'room.lookup', code: cleanCode });
+      })
+      .catch(() => {
+        const mode = (typeof globalThis !== 'undefined' && (globalThis as any).PP_NET_MODE) || 'auto';
+        if (mode === 'auto' && super.available()) {
+          this._p2p = true;
+          this.ws?.close();
+          this.ws = null;
+          super.joinRoom(cleanCode, opts);
+        } else {
+          this.setStatus('error', 'No se pudo conectar al servidor');
+        }
+      });
+  }
+
+  private activateWsTunnel(): void {
+    if (this._tunnel) return;
+    this._tunnel = true;
+    this._fastOpen = true;
+    this._relOpen = true;
+    const self = this;
+    this._fast = {
+      readyState: 'open',
+      bufferedAmount: 0,
+      label: 'fast',
+      send(data: ArrayBuffer | Uint8Array) {
+        self.ws?.sendBinary(WS_BIN_CHANNEL.PPNET, data);
+      },
+      close() {},
+    };
+    this._rel = {
+      readyState: 'open',
+      label: 'rel',
+      send(txt: string) {
+        try {
+          self.ws?.sendJson({ t: 'rel', m: JSON.parse(txt) });
+        } catch { /* */ }
+      },
+      close() {},
+    };
+    this._v2ChannelsUp();
+  }
+
+  startV2(): void {
+    if (this._p2p) {
+      super.startV2();
+      return;
+    }
+
+    let forceWs = false;
+    try {
+      if (typeof location !== 'undefined' && location.search) {
+        forceWs = new URLSearchParams(location.search).get('srvws') === '1';
+      }
+    } catch { /* */ }
+
+    if (forceWs || typeof RTCPeerConnection === 'undefined') {
+      const origOffer = this._v2Offer;
+      this._v2Offer = () => {};
+      const g = globalThis as any;
+      const hadRtc = 'RTCPeerConnection' in g;
+      if (!hadRtc) g.RTCPeerConnection = function () {};
+      super.startV2();
+      this._v2Offer = origOffer;
+      if (!hadRtc) delete g.RTCPeerConnection;
+      this.activateWsTunnel();
+      return;
+    }
+
+    super.startV2();
+    if (this.rtcWatchdog) clearTimeout(this.rtcWatchdog);
+    this.rtcWatchdog = setTimeout(() => {
+      if (this.v2 === 'pending' && !this._fastOpen) {
+        this.activateWsTunnel();
+      }
+    }, 8000);
+  }
+
+  send(msg: any): void {
+    if (this._p2p) {
+      super.send(msg);
+      return;
+    }
+    if (!this.ws || !msg || typeof msg !== 'object') return;
+    if (msg.k === 'sdp' || msg.k === 'ice') {
+      this.ws.sendJson({ t: 'sig', to: 'server', pay: msg });
+    } else if (msg.k === 'f2' && msg.b) {
+      this.ws.sendBinary(WS_BIN_CHANNEL.PPNET, msg.b);
+    } else {
+      this.ws.sendJson({ t: 'legacy', d: msg });
+    }
+  }
+
+  _onRel(m: any): void {
+    if (this._p2p) {
+      super._onRel(m);
+      return;
+    }
+    if (!this.online || !m || typeof m !== 'object') return;
+
+    // En modo autoritativo ('match'), aplicamos de inmediato los claims del servidor sin hold de 600 ms
+    if (m.k === 'claim' && this.game?.rules?._srvAuth) {
+      if (typeof m.r === 'number' && (m.w === 'player' || m.w === 'ai' || m.w === 'let')) {
+        const wMapped = m.w === 'let' ? 'let' : m.w === 'player' ? 'ai' : 'player';
+        if (m.w === 'let') {
+          this.game.rules._srvForce = true;
+          try {
+            this._applyRemoteClaim(m, wMapped);
+          } finally {
+            this.game.rules._srvForce = false;
+          }
+        } else {
+          this._applyRemoteClaim(m, wMapped);
+        }
+      }
+      return;
+    }
+
+    super._onRel(m);
+  }
+
+  onLocalPointIntent(it: any): boolean {
+    if (this._p2p) return super.onLocalPointIntent(it);
+    if (this.game?.rules?._srvAuth) return true;
+    return super.onLocalPointIntent(it);
+  }
+
+  onLocalRetryIntent(it: any): { apply: boolean; send: any } {
+    if (this._p2p) return super.onLocalRetryIntent(it);
+    if (this.game?.rules?._srvAuth) return { apply: true, send: null };
+    return super.onLocalRetryIntent(it);
+  }
+
+  _sendResync(esDisputa?: boolean): void {
+    if (this._p2p) {
+      super._sendResync(esDisputa);
+    }
+  }
+
+  pingMs(): number {
+    if (this._p2p) return super.pingMs();
+    return this.ws ? this.ws.pingMs : super.pingMs();
+  }
+
+  async initVoice(): Promise<void> {
+    if (this._p2p) return super.initVoice();
+    await this.voice?.initMic();
+    if (this.voice) {
+      this.voiceState = this.voice.voiceState;
+      this.micOn = this.voice.micOn;
+    }
+  }
+
+  toggleMic(): boolean {
+    if (this._p2p) return super.toggleMic();
+    if (!this.voice) return this.micOn;
+    this.micOn = this.voice.toggleMic();
+    return this.micOn;
+  }
+
+  private cleanupServer(): void {
+    if (this.rtcWatchdog) {
+      clearTimeout(this.rtcWatchdog);
+      this.rtcWatchdog = null;
+    }
+    this.ws?.sendJson({ t: 'room.leave' });
+    this.ws?.close();
+    this.ws = null;
+    this.voice?.close();
+    this.voice = null;
+    this.roster.clear();
+    if (this.game?.rules) {
+      this.game.rules._srvAuth = false;
+      this.game.rules._srvForce = false;
+    }
+  }
+
+  cancel(): void {
+    if (!this._p2p) this.cleanupServer();
+    super.cancel();
+    this._p2p = false;
+  }
+
+  hangup(): void {
+    if (!this._p2p) this.cleanupServer();
+    super.hangup();
+    this._p2p = false;
+  }
+}

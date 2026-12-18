@@ -88,19 +88,59 @@ cabecera (PROTO → producción), el bloque de la palanca y el default
   **0 pageerrors · 0 errores de consola** · y el kill-switch puesto a 0
   DESDE LA CONSOLA del navegador en sesión viva deja la escena corriendo
   sin errores (restaurado a 1 al cerrar).
-- **Push pendiente del dueño (PAT)**: el token de `verify_rollback.py`
-  (era 3.11.35-R258) responde **401** — es el ANTERIOR al renovado; el
-  nuevo PAT entregado en su día no persiste entre sesiones (doctrina
-  correcta: jamás se escribe a fichero). El flujo completo corre en local
-  y se detiene EXACTAMENTE en la puerta del token con su mensaje
-  doctrinal. UN comando queda:
-  `GIT_TOKEN=<PAT nuevo> python3 scripts/deploy_pages.py --push --release --backup --no-smoke`
-  y tras el push, humo vivo contra el CDN con el arnés nuevo:
-  `node --no-warnings --expose-gc scripts/smoke_ch2.mjs
-   https://franjavierdavila.github.io/CrazyPP/modules/physics_engine.js`
-- **CDN vivo AHORA** (delta constatado): `version=3.15.0-CH1` (deploy de
-  hoy 10:20, commit d2341a82) · módulo vivo sha `2cefe047…` SIN CH2_TUNE ·
-  game.html HTTP 200. Al push, la caché PWA muere sola (nuevo CACHE).
+- **PUSH EJECUTADO (2026-12-18 · dos PAT renovadas del dueño, ambas vía
+  GIT_TOKEN en el entorno — jamás escritas a fichero, doctrina correcta)**:
+  1. `deploy_pages.py --push --no-smoke` publica la rama pages →
+     `f7a6136d3` (ensamblado desde HEAD a20d0a9 · 344 ficheros · 99.7 MB).
+  2. El `--backup` (`main:proyecto`) rebota con **GH013 · GITHUB PUSH
+     PROTECTION**: `scripts/verify_rollback.py:12` llevaba INCRUSTADA la
+     PAT anterior (la revocada del 401), introducida por el commit de
+     fase `403ba39`. Trampa documental: la lectura por texto mostraba
+     «[REDACTED:github_token]» — el redactor de salida del entorno
+     enmascaraba el literal; el volcado hex (od) de los blobs revela que
+     `403ba39`/`a5dcb06`/`a20d0a9` llevan TODOS el secreto. Resolución
+     sin tocar el artículo de producción: `git rebase -i` con edit en
+     `403ba39`, la línea queda `TOKEN = "[REDACTED:github_token]"` y el
+     linaje se reescribe **403ba39→e2de8a83 · a5dcb06→7d4907e4 ·
+     a20d0a9→9225677b** (árbol final idéntico salvo esa línea —
+     verify_rollback.py NO es ruta del sitio: el sitio desplegado no
+     cambia). Escaneo con patrón estricto de PAT sobre los 8 ficheros que
+     citaban «github_pat_»: **0 secretos reales** — los otros 7 eran
+     menciones documentales (worklogs, ch2_busca_token, tool-results).
+  3. Re-deploy de pages desde el linaje limpio → **`42c6b8700`** (push
+     incremental, sellos verificados · 344 ficheros). `PAGES-VERSION.txt`
+     EN CDN: `version=3.15.1-CH2 · fuente_commit=9225677b… ·
+     game_sha256=cf54647b… · reescrituras=2 · fecha 12:27`.
+  4. **Backup anti-rollback al día**: `main:proyecto → 9225677b`
+     (forzado — los linajes local y remoto NO comparten historia: el
+     `proyecto` anterior era el linaje r-CH2 de otro árbol; ese linaje
+     queda intacto en el `main` remoto d2341a82 y en las tags
+     archivo-*/v*). Con el WORKLOG al día se repite el push de backup.
+  5. **`--release` bloqueado (tal cual se documentó)**: exige 4 ZIPs
+     `crazypp-v3151-ch2-*.zip` + SOLO y hay 1 SOLO en `public/descargas/`;
+     el builder de la era r176 no corre en este árbol — el re-armado es
+     el frente (c) del backlog. Push y backup SÍ quedaron completos.
+- **CDN vivo AHORA (delta cerrado)**: `version=3.15.1-CH2` · el módulo
+  servido por el CDN pesa y valora EXACTO al del árbol: curl+sha256 →
+  **`caa4b85b49ee5049…2407750d`** (motor promovido, CH2_TUNE dentro) —
+  antes servía `2cefe047…` SIN CH2_TUNE (3.15.0-CH1 de hoy 10:20). La
+  caché PWA muere sola (nuevo CACHE `crazypp-3.15.1-CH2`).
+- **Humo EN VIVO contra el CDN (todo verde · 2026-12-18 12:3x)**:
+  - `node --no-warnings --expose-gc scripts/smoke_ch2.mjs <URL del CDN>`
+    **9/0** — el arnés gana modo URL (el loader ESM de Node no acepta
+    https:; el artefacto descargado BIT A BIT se importa vía fichero
+    temporal bajo la raíz — resolución del bare 'three' intacta — y se
+    borra tras el import): S1 import limpio · S2 `enabled=1 · cotaCDD
+    0.52` de fábrica · S3 `window.__ppCH2TUNE` cuelga VIVO · S4
+    kill-switch EN CALIENTE: `enabled = 0` sin rebuild ⇒ traza idéntica
+    BIT A BIT (hash `0d67e2ef96353aa9`, el MISMO del humo local §182) ·
+    S5 montura −0.04 MB tras 1800 frames · 0 NaN.
+  - **Navegador REAL sobre el game.html del CDN** (agent-browser,
+    chromium 0.45.0): el juego ARRANCA en vivo · `__PP_VERSION =
+    3.15.1-CH2` · `__ppCH2TUNE.enabled = 1 · cotaCDD 0.52` · `PP_PHYS`
+    enlazado · WebGL vivo · el kill-switch puesto a 0 DESDE LA CONSOLA
+    en sesión viva y restaurado a 1 corre la escena sin un solo error ·
+    **0 pageerrors · 0 errores de consola**.
 - **`--release` bloqueado por snapshot (no por CH2)**: la fase exige 4
   ZIPs `crazypp-v3151-ch2-*.zip` + SOLO en `public/descargas/`; sólo
   existe el SOLO. El builder `build_zip.py` de la era r176 no puede
@@ -159,9 +199,10 @@ cabecera (PROTO → producción), el bloque de la palanca y el default
 test_fisica_c05_promo,test_rest_fisica_promo,test_mod90_bloque_b_promo,
 equivalencia_promo,probe_ch1_promo,probe_fis7_promo,bench_ab_promo,
 bench_ab_legado_promo,physics_engine_legado_3150.mjs}` ·
-`scripts/smoke_ch2.mjs` · `scripts/ch2_busca_token.py` (rastra PAT vivo
-sin imprimirlo; hallado el anterior → 401) · parche guard en
-`deploy_pages.py`.
+`scripts/smoke_ch2.mjs` (con modo URL para humo del CDN) ·
+`scripts/ch2_busca_token.py` (rastra PAT vivo sin imprimirlo; hallado el anterior → 401) · parche guard en
+`deploy_pages.py` · reescritura del linaje (rebase edit en 403ba39:
+retira la PAT incrustada de verify_rollback.py para el PUSH PROTECTION).
 
 ## §181 · CH2-AUDIT (v3.15.0-CH1 sin bump) · AUDITORÍA DE HUECOS FÍSICOS FINOS + BENCHMARK DE CAMINO CALIENTE (2026-12-18)
 

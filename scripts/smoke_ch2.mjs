@@ -21,7 +21,7 @@
  *   node --no-warnings --expose-gc scripts/smoke_ch2.mjs <ruta-o-URL>
  * ===================================================================== */
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const destino = process.argv[2] ||
@@ -38,6 +38,18 @@ const sha = createHash('sha256').update(bytes).digest('hex');
 console.log(`· artefacto: ${href}`);
 console.log(`· sha256    : ${sha}`);
 
+/* CH2-fix (humo CDN) · el loader ESM por defecto de Node no acepta https:
+ * (ERR_UNSUPPORTED_ESM_URL_SCHEME), así que el artefacto descargado se
+ * importa desde un fichero temporal bajo la raíz del árbol (la resolución
+ * del bare 'three' queda intacta) y se borra tras el import (el módulo
+ * queda cacheado en memoria). El ARTEFACTO verificado no cambia: son los
+ * bytes descargados, bit a bit. */
+let importPath = href;
+if (/^https?:\/\//.test(destino)) {
+  importPath = new URL('../.smoke_ch2_url_artifact.mjs', import.meta.url).pathname;
+  writeFileSync(importPath, bytes);
+}
+
 /* el navegador define window antes de ejecutar el módulo: igual aquí, para
  * verificar el gancho del kill-switch (S3) en las mismas condiciones */
 globalThis.window = globalThis;
@@ -45,7 +57,8 @@ globalThis.window = globalThis;
 let ok = 0, fails = 0;
 const chk = (c, l) => { console.log((c ? '  ✓ ' : '  ✗ FALLO: ') + l); c ? ok++ : fails++; };
 
-const mPE = await import(href);                      // S1
+const mPE = await import(importPath);                // S1
+if (importPath !== href) unlinkSync(importPath);     // limpieza en modo URL
 chk(!!mPE.stepPhysics && !!mPE.CH2_TUNE, 'S1 · import ESM del artefacto servido: stepPhysics + CH2_TUNE enlazan');
 
 const TUNE = mPE.CH2_TUNE;                           // S2

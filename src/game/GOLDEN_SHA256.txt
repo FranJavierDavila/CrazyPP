@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.17.0-XR1, fase 321 · XR1 · KILL-SWITCH __PP_XR_TUNE (FLUIDEZ: HZ/FÓVEA/ESCALA · NITIDEZ: FILTRO DE PALA) WEBXR EN QUEST 90/120 HZ; golden refrescado por avt5_aplica_av3.py (AVT5 fase 323 · avatares 3D tienda/perfil/campeonatos sobre el sistema AV3 vivo) — monolito vivo parcheado in situ (src/ congelada, ver worklog)
-582a9b131dda975959b9431e4e6d0dc9cff80051bd562bd553edad6eb87fcffc
+# SHA256 del game.html que produjo esta división (3.18.0-AVT5, fase 323 · AVT5 · avatares 3D tienda/perfil/campeonatos; golden refrescado por _avt5_sello.py (emisión del integrador al desplegar) — monolito vivo parcheado in situ (src/ congelada, ver worklog)
+b6f6bcce941ff9dd9382ddedcbce70122b4534ae2e6f26e074fcf3e1d39f7a8f

@@ -1,10 +1,10 @@
 {
-  "version": "3.17.0-XR1",
-  "fase": 321,
-  "faseNombre": "XR1 · KILL-SWITCH __PP_XR_TUNE (FLUIDEZ: HZ/FÓVEA/ESCALA · NITIDEZ: FILTRO DE PALA) WEBXR EN QUEST 90/120 HZ",
+  "version": "3.18.0-AVT5",
+  "fase": 323,
+  "faseNombre": "AVT5 · AVATARES 3D EN TIENDA + PERFIL + CAMPEONATOS (10 GLB DEL DUEÑO · MÁQUINA DE SERIE + IA POR DEFECTO · CANDADOS CHAMP JUGADO/GANADO · CORONACIÓN · 7ª PESTAÑA MI PERFIL · CANAL NET AV3)",
   "sdk": "1.6.0",
   "fecha": "2026-12-19",
-  "hub": "v3170-xr1",
+  "hub": "v3180-avt5",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
-  "tamano": 3346451,
-  "golden": "582a9b131dda975959b9431e4e6d0dc9cff80051bd562bd553edad6eb87fcffc"
+  "tamano": 3346453,
+  "golden": "b6f6bcce941ff9dd9382ddedcbce70122b4534ae2e6f26e074fcf3e1d39f7a8f"
 }

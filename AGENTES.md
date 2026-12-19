@@ -11,6 +11,7 @@ Todo agente DEBE:
 | Tema | Rama | Agente | Estado | Actualizado |
 |---|---|---|---|---|
 | Integración AUD18 (audio + sello 3.16.0) | main | integrador | merged | 2026-12-18 |
+| WebXR Quest fluidez+nitidez: kill-switch __PP_XR_TUNE (fase 321 · XR1) | w/webxr-tune | zcode-xr | trabajando | 2026-12-19 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 

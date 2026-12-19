@@ -2,6 +2,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { buildIceServers, type ServerConfig } from './config.js';
 import type { Metrics } from './metrics.js';
 import type { RoomManager } from './rooms/roomManager.js';
+import type { SocialService } from './social/socialService.js';
 import type { ServerStore } from './store/store.js';
 import type { TournamentService } from './tournament/service.js';
 
@@ -45,6 +46,7 @@ export function createHttpServer(
   isReady: () => boolean,
   store?: ServerStore,
   tournaments?: TournamentService,
+  social?: SocialService,
 ): http.Server {
   const sendJson = (res: ServerResponse, status: number, body: unknown) => {
     const json = JSON.stringify(body);
@@ -61,8 +63,8 @@ export function createHttpServer(
       if (cfg.allowedOrigins.length === 0 || cfg.allowedOrigins.includes('*') || cfg.allowedOrigins.includes(origin)) {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Vary', 'Origin');
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token');
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+        res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Admin-Token, X-Tok');
       }
     }
     if (req.method === 'OPTIONS') {
@@ -103,6 +105,46 @@ export function createHttpServer(
     if (req.method === 'GET' && url.pathname === '/api/rooms') {
       sendJson(res, 200, { rooms: roomManager.listPublicRooms() });
       return;
+    }
+
+    // Endpoints sociales (presencia + buzón de invitaciones)
+    if (social) {
+      if (url.pathname === '/api/presencia') {
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req, 4096);
+          const out = social.heartbeat(body);
+          sendJson(res, out.status, out.body);
+          return;
+        }
+        if (req.method === 'GET') {
+          const out = social.getPresence(url.searchParams.get('lista') !== null);
+          sendJson(res, out.status, out.body);
+          return;
+        }
+        sendJson(res, 405, { ok: false, error: 'método no soportado en /api/presencia' });
+        return;
+      }
+      if (url.pathname === '/api/invita') {
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req, 4096);
+          const out = social.createInvite(body);
+          sendJson(res, out.status, out.body);
+          return;
+        }
+        if (req.method === 'GET') {
+          const out = social.getInvites(url.searchParams.get('pid') || '');
+          sendJson(res, out.status, out.body);
+          return;
+        }
+        if (req.method === 'DELETE') {
+          const id = parseInt(url.searchParams.get('id') || '0', 10) || 0;
+          const out = social.deleteInvites(url.searchParams.get('pid') || '', id);
+          sendJson(res, out.status, out.body);
+          return;
+        }
+        sendJson(res, 405, { ok: false, error: 'método no soportado en /api/invita' });
+        return;
+      }
     }
 
     // Endpoints de torneos

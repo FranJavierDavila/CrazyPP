@@ -1530,6 +1530,8 @@ export const CONFIG_SECCIONES = {
     // r74 · FASE 170 · la confirmación del DUELO PENDIENTE
     dueloask: { tituloKey: 'dueloask_t', icono: 'multijugador',
       volver: 'page:main' },
+    invitaask: { tituloKey: 'invitaask_t', icono: 'multijugador',
+      volver: 'invitaask_no' },
     hallask: { tituloKey: 'hallask_title', icono: 'vestibulo', volver: 'page:main' },
     tutask: { tituloKey: 'tut_hub', icono: 'academia', volver: 'page:main' },
     train: { tituloKey: 'sec_train', icono: 'entrenar', volver: 'page:main' },

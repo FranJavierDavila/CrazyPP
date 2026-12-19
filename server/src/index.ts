@@ -6,6 +6,7 @@ import { createHttpServer } from './http.js';
 import { Logger } from './log.js';
 import { Metrics } from './metrics.js';
 import { RoomManager } from './rooms/roomManager.js';
+import { SocialService } from './social/socialService.js';
 import { createStore, type ServerStore } from './store/store.js';
 import { TournamentService } from './tournament/service.js';
 import { WsGateway } from './ws/gateway.js';
@@ -18,6 +19,7 @@ export interface StartedServer {
   gateway: WsGateway;
   store: ServerStore;
   tournaments: TournamentService;
+  social: SocialService;
   close: () => Promise<void>;
 }
 
@@ -31,8 +33,9 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
   const store = await createStore(cfg.redisUrl);
   const tournaments = new TournamentService(store);
   const roomManager = new RoomManager(cfg, legacy, log, metrics, store, tournaments);
+  const social = new SocialService(roomManager);
   const gateway = new WsGateway(cfg, log, metrics, roomManager);
-  const httpServer = createHttpServer(cfg, metrics, roomManager, () => ready, store, tournaments);
+  const httpServer = createHttpServer(cfg, metrics, roomManager, () => ready, store, tournaments, social);
 
   httpServer.on('upgrade', (req, socket, head) => {
     gateway.handleUpgrade(req, socket, head);
@@ -105,7 +108,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));
   };
 
-  return { cfg, port: actualPort, metrics, roomManager, gateway, store, tournaments, close };
+  return { cfg, port: actualPort, metrics, roomManager, gateway, store, tournaments, social, close };
 }
 
 const isEntrypoint = (() => {

@@ -8,6 +8,7 @@ export interface WsTransportEvents {
   onExtBinary?: (u8: Uint8Array) => void;
   onReconnecting?: (attempt: number) => void;
   onDisconnected?: () => void;
+  onPong?: () => void;
 }
 
 export class WsTransport {
@@ -92,6 +93,7 @@ export class WsTransport {
         }
         if (msg.t === 'pong') {
           this.pingMs = Math.max(0, Math.round(performance.now() - msg.t0));
+          this.events.onPong?.();
           return;
         }
         this.events.onControl?.(msg);

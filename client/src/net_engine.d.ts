@@ -17,6 +17,8 @@ export class NetLink {
   _relOpen: boolean;
   _fast: any;
   _rel: any;
+  conn: any;
+  _guestNames: Map<string, string>;
   [key: string]: any;
   constructor(game: any);
   available(): boolean;
@@ -25,6 +27,8 @@ export class NetLink {
   joinRoom(code: string, opts?: any): void;
   startV2(): void;
   send(msg: any): void;
+  sendRel(m: any): void;
+  _fastSend(buf: any, now: number): void;
   onData(d: any, cIn?: any): void;
   onPeerGone(msg: string): void;
   _onFast(buf: ArrayBuffer): void;

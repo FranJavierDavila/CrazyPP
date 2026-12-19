@@ -46,6 +46,7 @@ export class V2HostPeerState {
   txBuf: ArrayBuffer;
   lastPose: Record<string, any> | null = null;
   lastPoseAt = 0;
+  lastSentAt = 0;
   poseDirty = false;
 
   helloDone = false;
@@ -319,13 +320,14 @@ export class V2HostAdapter {
   flushPeer(peer: V2HostPeerState, poseToSend: Record<string, any> | null, forceImmediate: boolean): void {
     const { PPNET, DIMS } = this.legacy;
     const { VP } = PPNET;
-    if (!forceImmediate && !poseToSend && peer.pend.length === 0) {
+    const now = performance.now();
+    const needKeepalive = peer.readyClient && (now - peer.lastSentAt >= 1500);
+    if (!forceImmediate && !poseToSend && peer.pend.length === 0 && !needKeepalive) {
       return;
     }
     const evs = peer.pend.length === 0 ? EMPTY_EVS : peer.pend.slice(0, VP.MAX_EVENTS).map((e) => e.ev);
-    if (evs.length === 0 && !poseToSend) return;
+    if (evs.length === 0 && !poseToSend && !needKeepalive) return;
 
-    const now = performance.now();
     peer.seq = (peer.seq + 1) & 0xffff;
     const echoDelay = peer.echoAt
       ? Math.max(0, Math.min(65535, Math.round(now - peer.echoAt)))
@@ -345,6 +347,7 @@ export class V2HostAdapter {
 
     const n = PPNET.encodePacket(peer.txBuf, pk);
     if (n > 0) {
+      peer.lastSentAt = now;
       peer.session.sendFast(new Uint8Array(peer.txBuf, 0, n));
     }
 

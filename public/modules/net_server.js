@@ -476,6 +476,7 @@ var WsTransport = class {
         }
         if (msg.t === "pong") {
           this.pingMs = Math.max(0, Math.round(performance.now() - msg.t0));
+          this.events.onPong?.();
           return;
         }
         this.events.onControl?.(msg);
@@ -647,6 +648,13 @@ var ServerLink = class extends NetLink {
         if (!this._p2p && this.online) {
           this.onPeerGone("Conexi\xF3n perdida con el servidor");
         }
+      },
+      onPong: () => {
+        if (!this._p2p && this.online) {
+          const now = performance.now();
+          this._lastRelAt = now;
+          if (this._tunnel) this._lastFastAt = now;
+        }
       }
     });
     return this.ws.connect(4e3).then(() => {
@@ -678,7 +686,10 @@ var ServerLink = class extends NetLink {
       case "room.state": {
         if (this.ws) {
           const other = msg.members.find((m) => m.sid !== this.ws.sid && m.role === "active_player");
-          if (other) this.rivalSid = other.sid;
+          if (other) {
+            this.rivalSid = other.sid;
+            this._guestNames?.set?.(other.sid, other.name);
+          }
         }
         break;
       }
@@ -688,6 +699,13 @@ var ServerLink = class extends NetLink {
         this.online = true;
         this.mdVariant = msg.md === "duelos" ? "duelos" : "match";
         this.setStatus("online", "Conectado al servidor");
+        this.conn = {
+          open: true,
+          peer: this.rivalSid || "server",
+          send: (m) => this.send(m),
+          close: () => {
+          }
+        };
         if (this.game?.rules) {
           this.game.rules._srvAuth = this.mdVariant === "match";
         }
@@ -810,33 +828,26 @@ var ServerLink = class extends NetLink {
   }
   activateWsTunnel() {
     if (this._tunnel) return;
+    const now = performance.now();
     this._tunnel = true;
-    this._fastOpen = true;
-    this._relOpen = true;
-    const self = this;
-    this._fast = {
-      readyState: "open",
-      bufferedAmount: 0,
-      label: "fast",
-      send(data) {
-        self.ws?.sendBinary(WS_BIN_CHANNEL.PPNET, data);
-      },
-      close() {
-      }
-    };
-    this._rel = {
-      readyState: "open",
-      label: "rel",
-      send(txt) {
-        try {
-          self.ws?.sendJson({ t: "rel", m: JSON.parse(txt) });
-        } catch {
-        }
-      },
-      close() {
-      }
-    };
+    this._poseHz = PPNET.VP.POSE_HZ;
+    this._lastRelAt = now;
+    this._lastFastAt = now;
     this._v2ChannelsUp();
+  }
+  _fastSend(buf, now) {
+    if (!this._p2p && this._tunnel) {
+      this.ws?.sendBinary(WS_BIN_CHANNEL.PPNET, buf);
+      return;
+    }
+    super._fastSend(buf, now);
+  }
+  sendRel(m) {
+    if (!this._p2p && (this._tunnel || !this._rel || !this._relOpen)) {
+      this.ws?.sendJson({ t: "rel", m });
+      return;
+    }
+    super.sendRel(m);
   }
   startV2() {
     if (this._p2p) {
@@ -870,7 +881,7 @@ var ServerLink = class extends NetLink {
       if (this.v2 === "pending" && !this._fastOpen) {
         this.activateWsTunnel();
       }
-    }, 8e3);
+    }, 4e3);
   }
   send(msg) {
     if (this._p2p) {
@@ -953,6 +964,7 @@ var ServerLink = class extends NetLink {
     this.ws = null;
     this.voice?.close();
     this.voice = null;
+    this.conn = null;
     this.roster.clear();
     if (this.game?.rules) {
       this.game.rules._srvAuth = false;

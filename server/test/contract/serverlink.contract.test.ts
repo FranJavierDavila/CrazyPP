@@ -128,7 +128,12 @@ async function runServerLinkE2E(mode: 'ws' | 'rtc') {
     assert.equal(netB.v2, 'ok', `ServerLink B v2=ok (${mode})`);
     assert.equal(netA.role, 'guest', 'ServerLink A actúa como guest');
     assert.equal(netB.role, 'guest', 'ServerLink B actúa como guest');
+    assert.equal(netA.conn?.open, true, 'ServerLink A expone shim net.conn.open para c12._dueloArrancar');
     assert.equal(fakeA.rules._srvAuth, true, 'modo match activa _srvAuth en cliente');
+    if (mode === 'ws') {
+      netA.frame(1 / 60);
+      assert.equal(netA._tunnel, true, 'en modo túnel WSS _tunnel permanece activo tras frame()');
+    }
 
     // A saca legal y puntúa
     fakeA.game.ball.pos.set(0, 0.96, -0.55);

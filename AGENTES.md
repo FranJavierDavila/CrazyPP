@@ -19,7 +19,7 @@ Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
 RAY1 (w/rayos-cartela): MERGED (PR #3 fusionado, commit 2e9e993e) · fix
 7d09384f + integración del sello 3.17.0-XR1 (c1510c1c) · regolden 20746964 ·
-física intacta 2cefe047 · pendiente: deploy staging a pages (integrador, §3).
+física intacta 2cefe047 · EN PRODUCCIÓN: pages cda48525a (CDN al dígito, game_sha 20746964) · Release v3.17.0-XR1 con 4 ZIPs.
 
 Si tu tema ya aparece como `trabajando` de otro agente: NO lo dupliques;
 elige otro tema o espera. Si vas a tocar `game.html` o `src/` (motor),

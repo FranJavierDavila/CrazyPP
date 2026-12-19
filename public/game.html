@@ -1996,6 +1996,13 @@ const I18N_STRINGS = {
     tienda_av3_compra_ok: '¡Avatar 3D desbloqueado!',
     tienda_av3_ya_yo: 'ya llevas este Avatar 3D',
     tienda_av3_ya_ia: 'la IA ya usa este Avatar 3D',
+    // AVT5 · fase 323 · candados de campeonato + pestaña del perfil
+    av3d_champ_lock: 'se desbloquea jugando el Campeonato {c}',
+    av3d_falta_jugar: 'gana tu sitio jugando su campeonato',
+    av3d_ganado: '¡CONSEGUIDO! Avatar {v} — tuyo para siempre',
+    av3d_ganado_tag: 'GANADO',
+    perfil_av3d: 'Avatar 3D',
+    perfil_av3d_hint: 'lo que ves de ti es siempre tu pala · tu avatar 3D lo ven los DEMÁS jugadores',
     sala_lock_stars: 'consigue {n}★ en los retos semanales',
     // r23 (v3.6.118) · HALL DEL ANFITRIÓN (ES) — pared de insignias + visita
     cat_salahall: 'HALL',
@@ -3427,6 +3434,13 @@ const I18N_STRINGS = {
     tienda_av3_compra_ok: '3D Avatar unlocked!',
     tienda_av3_ya_yo: 'already wearing this 3D Avatar',
     tienda_av3_ya_ia: 'AI already uses this 3D Avatar',
+    // AVT5 · fase 323 · champ locks + profile tab (ES mirror)
+    av3d_champ_lock: 'unlocked by playing the {c} Championship',
+    av3d_falta_jugar: 'earn your spot by playing its Championship',
+    av3d_ganado: 'EARNED! {v} avatar — yours forever',
+    av3d_ganado_tag: 'EARNED',
+    perfil_av3d: '3D Avatar',
+    perfil_av3d_hint: 'you only ever see your paddle · your 3D avatar is what OTHER players see',
     sala_lock_stars: 'earn {n}★ in the weekly challenges',
     // r23 (v3.6.118) · HALL DEL ANFITRIÓN (EN) — badge wall + visit
     cat_salahall: 'HALL',
@@ -32852,6 +32866,16 @@ class PingPongGame {
         const idC = pi0 < 0 ? '' : arg.slice(pi0 + 1);
         const defC = this._tiendaDef(tipoC, idC);
         if (defC) {
+          // AVT5 · fase 323 · AVATAR 3D con candado de campeonato: el
+          // precio SE MUESTRA pero la compra NO se abre (dueño) — se abre
+          // JUGANDO el campeonato; GANARLO lo otorga gratis al perfil.
+          if (tipoC === 'av3d' && defC.campeonato &&
+              !this._av3Comprable(defC)) {
+            this.rules.message = this._av3dLockTxt(defC.campeonato);
+            this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
+            this.drawMenu();
+            break;
+          }
           const esPoder = tipoC === 'poder';
           const yaTiene = tipoC === 'av3d'
             ? this._av3Libre(defC)
@@ -33275,7 +33299,10 @@ class PingPongGame {
         // r178 · SCROLL de los submenús AVATARES/MARCOS de EDITAR PERFIL
         // (fichas grandes 3×fila: 24 avatares y 20 marcos no caben de una).
         const tab178 = this._peTab || 'avatar';
-        const n178 = tab178 === 'avatar' ? AVATARES.length : MARCOS.length;
+        const n178 = tab178 === 'avatar' ? AVATARES.length
+          : tab178 === 'av3d'
+            ? this._av3Lista().filter((it) => this._av3Libre(it)).length
+            : MARCOS.length;
         const maxR2 = Math.max(0, Math.ceil(n178 / 3) - 3);
         const s178 = this._peScroll || {};
         s178[tab178] = Math.min(Math.max(0,
@@ -33888,6 +33915,33 @@ class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'pav3d':
+        // AVT5 · fase 323 · EQUIPAR MI avatar 3D (mismo cauce que la
+        // tienda modo «yo»: pp_avatar3d_mio + relé 'av3' al peer). Tú
+        // nunca te ves: tu avatar es lo que ven los DEMÁS jugadores.
+        if (this._av3Lista().some((s) => s.id === arg && this._av3Libre(s))) {
+          try { localStorage.setItem('pp_avatar3d_mio', arg); } catch { /* */ }
+          if (this._avVrMirror && !this.net.online) {
+            this.setAvatarSkin(arg);
+          }
+          if (this.net && this.net.online &&
+              typeof this.net.sendRel === 'function') {
+            try { this.net.sendRel({ k: 'av3', id: arg }); } catch { /* */ }
+          }
+          if (this.net && this.net.online &&
+              typeof this.net.enviaAvatar3d === 'function') {
+            try { this.net.enviaAvatar3d(arg); } catch { /* */ }
+          }
+          const skE = this._av3Def(arg);
+          this.rules.message = T('tienda_av3_equip_yo',
+            { v: skE ? String(skE.nombre || arg) : arg });
+          this.audio.playOsc(660, 990, 0.09, 'triangle', 0.14, 0);
+        } else {
+          this.rules.message = T('av3d_falta_jugar');
+          this.audio.playOsc(330, 260, 0.12, 'sine', 0.14, 0);
+        }
+        this.drawMenu();
+        break;
       case 'pguardar':
         // r156 · guardar ficha y volver a MI PERFIL
         this._perfilGuarda();
@@ -36415,16 +36469,16 @@ class PingPongGame {
     c.setTransform(1, 0, 0, 1, 0, 0);
     const pf = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
     const tab = this._peTab || 'nombre';
-    // r157 · 5ª pestaña DATOS + r180 · 6ª pestaña HALLS (dueño: «no
-    // encuentro donde está la configuración y compra de los Halls, igual
-    // se puede añadir dentro de Mi Perfil como una cartela más») — fila
-    // de 6 compacta (194 px, paso 210 — la sexta ya cabía con 244 no).
+    // r157/r180 · AVT5 · fase 323 · 7ª pestaña AVATAR 3D (los avatares
+    // 3D conseguidos). Paso 210→178 y ancho 194→170 para que las SIETE
+    // quepan en la panela C (1800 px): la séptima termina en x0+1238.
     [['nombre', T('perfil_nombre')], ['pais', T('perfil_pais')],
-     ['avatar', T('perfil_avatar')], ['marco', T('perfil_marco')],
+     ['avatar', T('perfil_avatar')], ['av3d', T('perfil_av3d')],
+     ['marco', T('perfil_marco')],
      ['halls', T('perfil_halls')], ['datos', T('perfil_datos')],
     ].forEach((t, i) => {
-      btn('petab:' + t[0], x0 + i * 210, 300, 194, 58, t[1], tab === t[0],
-        undefined, undefined, 22);
+      btn('petab:' + t[0], x0 + i * 178, 300, 170, 58, t[1], tab === t[0],
+        undefined, undefined, 20);
     });
     let y = 390;
     c.textBaseline = 'alphabetic';
@@ -36573,6 +36627,83 @@ class PingPongGame {
         const ty = ty0 + (ty1 - ty0 - th) * (sc / Math.max(1, filasT - 3));
         this._vestRR(c, bx2 + 12, ty, 32, th, 16);
         c.fillStyle = '#35c8ff'; c.fill();
+      }
+    } else if (tab === 'av3d') {
+      // AVT5 · fase 323 · MI AVATAR 3D: los CONSEGUIDOS (Máquina de serie
+      // + ganados en campeonato + comprados en la tienda). El equipado es
+      // lo que ven los DEMÁS jugadores online — tú te ves siempre tu pala
+      // (hint en cabecera). El resto vive en la TIENDA › AVATARES 3D.
+      c.fillStyle = '#9aa7b4';
+      c.font = '600 21px Outfit, system-ui, sans-serif';
+      c.textAlign = 'left';
+      c.fillText(T('perfil_av3d_hint'), x0, y - 6);
+      const lista3 = this._av3Lista().filter((it) => this._av3Libre(it));
+      const filasT3 = Math.ceil(lista3.length / 3);
+      const sP3 = this._peScroll || {};
+      const sc3 = Math.min(sP3.av3d || 0, Math.max(0, filasT3 - 3));
+      const imgs3 = this._av3MiniCache || (this._av3MiniCache = {});
+      const mio3 = this.miAvatar3DId();
+      lista3.slice(sc3 * 3, sc3 * 3 + 9).forEach((it, i) => {
+        const cx3 = x0 + (i % 3) * 360;
+        const cy3 = y + Math.floor(i / 3) * 288;
+        const act3 = mio3 === it.id;
+        const idx3 = rects.length;
+        rects.push(this._mapRect({ x: cx3, y: cy3, w: 336, h: 268,
+          id: 'pav3d:' + it.id }));
+        const hov3 = this.menuHover.includes(idx3);
+        const ccx3 = cx3 + 168, ccy3 = cy3 + 106;
+        c.fillStyle = act3 ? 'rgba(18,24,36,0.92)' : 'rgba(10,16,28,0.82)';
+        c.beginPath(); c.arc(ccx3, ccy3, 104, 0, Math.PI * 2); c.fill();
+        c.lineWidth = act3 ? 9 : 6;
+        c.strokeStyle = act3 ? '#f5c842'
+          : (hov3 ? '#ffffff' : 'rgba(53,196,255,0.55)');
+        if (act3) {
+          c.shadowColor = 'rgba(245,200,66,0.55)'; c.shadowBlur = 18;
+        }
+        c.beginPath(); c.arc(ccx3, ccy3, 104, 0, Math.PI * 2); c.stroke();
+        c.shadowBlur = 0;
+        // la miniatura del catálogo (mismo contrato que la tienda av3d)
+        c.save();
+        c.beginPath(); c.arc(ccx3, ccy3, 98, 0, Math.PI * 2); c.clip();
+        let im3 = it.miniatura ? imgs3[it.id] : null;
+        if (it.miniatura && (!im3 || im3._srcUrl !== it.miniatura)) {
+          im3 = new Image();
+          im3._srcUrl = it.miniatura;
+          im3.onload = () => { try { if (this.menuOpen) this.drawMenu(); }
+            catch { /* */ } };
+          im3.src = it.miniatura;
+          imgs3[it.id] = im3;
+        }
+        if (im3 && im3.complete && im3.naturalWidth > 0) {
+          c.drawImage(im3, ccx3 - 98, ccy3 - 98, 196, 196);
+        } else {
+          c.fillStyle = 'rgba(255,255,255,0.88)';
+          c.beginPath(); c.arc(ccx3, ccy3 - 20, 26, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(ccx3, ccy3 + 58, 50, Math.PI, 0); c.fill();
+        }
+        c.restore();
+        c.fillStyle = act3 ? '#ffd257' : '#cfe6ff';
+        c.font = '700 22px Outfit, system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(String(it.nombre || it.id), ccx3, cy3 + 234);
+        if (act3) {
+          this._chipEnUso(c, ccx3, cy3 + 260);
+        } else {
+          const gana3 = this._av3dGanados().indexOf(it.id) >= 0;
+          c.fillStyle = '#8ce99a';
+          c.font = '600 19px Outfit, system-ui, sans-serif';
+          c.fillText(gana3 ? '★ ' + T('av3d_ganado_tag') : '✓',
+            ccx3, cy3 + 262);
+        }
+        c.textAlign = 'left';
+      });
+      y = 390 + 3 * 288;
+      if (filasT3 > 3) {
+        const bx3 = x0 + 1080;
+        this._peScrollMax = Math.max(0, filasT3 - 3);
+        btn('pescup', bx3, 400, 56, 56, '▲', false, undefined, undefined, 26);
+        btn('pescdown', bx3, 1176, 56, 56, '▼', false,
+          undefined, undefined, 26);
       }
     } else if (tab === 'halls') {
       // r180 · LA CARTUELA DE HALLS DENTRO DE MI PERFIL (dueño: «no
@@ -46041,6 +46172,22 @@ class PingPongGame {
             arconoRevelado = T('arcono_ninguno');
           }
         } catch (eAR1) { /* el desbloqueo nunca rompe la coronación */ }
+        // AVT5 · fase 323 · la coronación OTORGA el avatar 3D del
+        // campeonato (gratis para siempre — pp_av3d_ganados): «ganar el
+        // campeonato para conseguirlo y que esté disponible en el perfil»
+        // (dueño). El aviso viaja en la megafonía junto al del Arcano.
+        try {
+          const CHAMPAV = { locura: 'clown', magia: 'wizard', oeste: 'forajido',
+            halloween: 'zombi', estacion_orbital: 'astro' };
+          const avGanado = CHAMPAV[id];
+          if (avGanado && this._av3dGana(avGanado)) {
+            const skAv = this._av3Def(avGanado);
+            const nomAv = skAv ? String(skAv.nombre || avGanado) : avGanado;
+            try {
+              this.audio.announce(T('av3d_ganado', { v: nomAv }), true);
+            } catch (eAV2) { /* */ }
+          }
+        } catch (eAV1) { /* el otorgamiento nunca rompe la coronación */ }
       }
       this.champDone = {
         id, group, cv, c, tex, t: 0, dur: opts.dur || 9.5,
@@ -51733,8 +51880,11 @@ class PingPongGame {
       const AVATAR_SKINS = {
         basico: { id: 'basico', nombre: 'Básico (Hombre)', url: 'assets/avatares/basico.glb', preset: 'basico', alturaM: 1.78, mano: 'right', precio: 0, rareza: 'comun', retargetFrom: null },
         female: { id: 'female', nombre: 'Básica (Mujer)',  url: 'assets/avatares/b_female.glb', preset: 'basico', alturaM: 1.68, mano: 'right', precio: 250, rareza: 'raro', retargetFrom: 'basico' },
+        // AVT5 · fase 323 · MÁQUINA de serie: el avatar liberado desde el
+        // inicio y el que usa la IA por defecto (regla del dueño).
+        maquina: { id: 'maquina', nombre: 'Máquina', url: 'assets/avatares/maquina.glb', preset: 'basico', alturaM: 1.78, mano: 'right', precio: 0, rareza: 'comun', retargetFrom: 'basico' },
       };
-      let initSkin = 'basico';
+      let initSkin = 'maquina';
       let reqSkin = '';
       try {
         if (typeof location !== 'undefined' && location.search) {
@@ -51743,7 +51893,7 @@ class PingPongGame {
           if (qSk) reqSkin = qSk;
           if (qSk && AVATAR_SKINS[qSk]) initSkin = qSk;
         }
-        if (initSkin === 'basico' && typeof localStorage !== 'undefined') {
+        if (initSkin === 'maquina' && typeof localStorage !== 'undefined') {
           const lsSk = localStorage.getItem('pp_avatar_skin');
           if (lsSk && !reqSkin) reqSkin = lsSk;
           if (lsSk && AVATAR_SKINS[lsSk]) initSkin = lsSk;
@@ -51760,7 +51910,7 @@ class PingPongGame {
             if (this._avatGlb) {
               const tgtId = this._avVrMirror
                 ? this.miAvatar3DId()
-                : ((typeof localStorage !== 'undefined' && localStorage.getItem('pp_avatar_skin')) || 'basico');
+                : ((typeof localStorage !== 'undefined' && localStorage.getItem('pp_avatar_skin')) || 'maquina');
               if (this._avatGlb.skins && this._avatGlb.skins[tgtId] && this._avatGlb.skinId !== tgtId) {
                 this._avCargarSkin(this._avatGlb, tgtId);
               }
@@ -51772,7 +51922,7 @@ class PingPongGame {
       const ctrl = {
         sys, root: null, atado: null, listo: false, presetId: '',
         skinId: initSkin, reqSkinId: reqSkin, skins: AVATAR_SKINS,
-        _skinOrder: ['basico', 'female'], catalogo: null, _catProm: null,
+        _skinOrder: ['maquina', 'basico', 'female'], catalogo: null, _catProm: null,
         _clipsCatalogo: null, _accBufs: {},
         _mcCache: {}, _skinBufs: {}, _skinSeq: 0,
         // ctx PREASIGNADO (nace UNA vez en el arranque — cero allocations por frame)
@@ -51827,6 +51977,8 @@ class PingPongGame {
     const skins = (ctrl && ctrl.skins) || {
       basico: { id: 'basico', nombre: 'Básico (Hombre)', url: 'assets/avatares/basico.glb', preset: 'basico', alturaM: 1.78, mano: 'right', precio: 0, rareza: 'comun', retargetFrom: null },
       female: { id: 'female', nombre: 'Básica (Mujer)', url: 'assets/avatares/b_female.glb', preset: 'basico', alturaM: 1.68, mano: 'right', precio: 250, rareza: 'raro', retargetFrom: 'basico' },
+      // AVT5 · fase 323 · MÁQUINA de serie (respaldo sin catálogo)
+      maquina: { id: 'maquina', nombre: 'Máquina', url: 'assets/avatares/maquina.glb', preset: 'basico', alturaM: 1.78, mano: 'right', precio: 0, rareza: 'comun', retargetFrom: 'basico' },
     };
     const orden = (ctrl && Array.isArray(ctrl._skinOrder) && ctrl._skinOrder.length)
       ? ctrl._skinOrder : Object.keys(skins);
@@ -51849,13 +52001,18 @@ class PingPongGame {
 
   _av3Libre(spec) {
     if (!spec) return false;
+    // AVT5 · fase 323 · candado de campeonato: GANARLO otorga el avatar
+    // gratis (pp_av3d_ganados); JUGARLO sólo abre la compra (spec.campeonato
+    // llega del catálogo v2). Sin campeonato → regla de precio de siempre.
+    if (spec.campeonato && this._av3dGanados().indexOf(spec.id) < 0 &&
+        !this._champJugado(spec.campeonato)) return false;
     const precio = Math.max(0, spec.precio | 0);
     return precio <= 0 || this._comprado('av3', spec.id);
   }
 
   miAvatar3DId() {
     const lista = this._av3Lista();
-    let cand = 'basico';
+    let cand = 'maquina';   // AVT5 · fase 323 · MÁQUINA de serie
     try {
       if (typeof localStorage !== 'undefined') {
         const ls = localStorage.getItem('pp_avatar3d_mio');
@@ -51865,9 +52022,14 @@ class PingPongGame {
     const sk = lista.find((x) => x.id === cand);
     if (sk && this._av3Libre(sk)) return sk.id;
     const gratis = lista.find((x) => this._av3Libre(x));
-    return gratis ? gratis.id : 'basico';
+    return gratis ? gratis.id : 'maquina';
   }
 
+  /* ============ AVT5 · fase 323 · AVATARES 3D — cierre de la espec ====
+   * GANADO (coronación → pp_av3d_ganados, gratis para siempre) · COMPRADO
+   * (pp_compras 'av3:id', el cauce existente) · JUGADO (algún registro del
+   * campeonato avanzado → abre la compra) · EQUIPADO (pp_avatar3d_mio, el
+   * cauce 'yo' existente — lo ven los DEMÁS jugadores). */
   onPeerAvatar3D(id) {
     const limpio = (typeof id === 'string') ? id.slice(0, 40) : '';
     if (!limpio) return;
@@ -51879,7 +52041,7 @@ class PingPongGame {
     } else if (ctrl._catProm && typeof ctrl._catProm.then === 'function') {
       ctrl._catProm.then(() => {
         if (this._peerAvatar3DId !== limpio) return;
-        const tgt = ctrl.skins[limpio] ? limpio : 'basico';
+        const tgt = ctrl.skins[limpio] ? limpio : 'maquina';
         this._avCargarSkin(ctrl, tgt);
       }).catch(() => { /* fallback silencioso */ });
     }
@@ -52302,9 +52464,9 @@ class PingPongGame {
     if (avGlb && !this.net.online && !this._avVrMirror && this._peerAvatar3DId) {
       this._peerAvatar3DId = null;
       this._avPeerHandedApplied = '';
-      let lsBack = 'basico';
+      let lsBack = 'maquina';
       try {
-        if (typeof localStorage !== 'undefined') lsBack = localStorage.getItem('pp_avatar_skin') || 'basico';
+        if (typeof localStorage !== 'undefined') lsBack = localStorage.getItem('pp_avatar_skin') || 'maquina';
       } catch (eBack) { /* */ }
       if (avGlb.skins && avGlb.skins[lsBack] && avGlb.skinId !== lsBack) {
         this._avCargarSkin(avGlb, lsBack);
@@ -52438,23 +52600,24 @@ class PingPongGame {
       av.setIdentidad(idT);
     }
 
-    /* — 9 · AVT2 · IDENTIDAD del SKINNED: preset del módulo por rival */
+    /* — 9 · AVT2/AVT5 · SKIN del rival: online manda el PEER (su avatar
+     * equipado llegó por 'av3'/'hi' → onPeerAvatar3D); en CAMPEONATO el
+     * avatar propio del rival (CHAMP_AV3D vía _avRivalId — los
+     * campeonatos lo colocan AUTOMÁTICamente); fuera de campeonato, el
+     * skin elegido por el usuario (pp_avatar_skin vía RIVAL IA de la
+     * tienda) o MÁQUINA por defecto (regla del dueño). */
     if (avGlb && !vrOn && !this._peerAvatar3DId) {
-      const pid = idT === 'clown' || idT === 'wizard' ||
-        idT === 'outlaw' || idT === 'zombie' ? idT : 'basico';
-      if (pid !== avGlb.presetId) {
-        avGlb.presetId = pid;
-        if (avGlb.listo) {
-          const AVIKP = globalThis.PP_AVIK && globalThis.PP_AVIK.api &&
-            globalThis.PP_AVIK.api.AVATAR_PRESETS;
-          const p = AVIKP && AVIKP[pid];
-          const specCur = avGlb.skins && avGlb.skins[avGlb.skinId];
-          if (p && avGlb.atado) {
-            if (!specCur || !specCur.tinte) avGlb.atado.setJerseyTint(p.jerseyTint);
-            const manoEff = (specCur && specCur.mano === 'left') ? 'left' : (p.handedness || (specCur && specCur.mano));
-            if (manoEff) avGlb.atado.setHandedness(manoEff);
-          }
+      const rid = this._avRivalId(idT);
+      const champTgt = this._av3ChampSkin(rid);
+      let lsSkin = '';
+      try {
+        if (typeof localStorage !== 'undefined') {
+          lsSkin = localStorage.getItem('pp_avatar_skin') || '';
         }
+      } catch (eLS9) { /* */ }
+      const tgt = champTgt || lsSkin || 'maquina';
+      if (avGlb.skinId !== tgt && avGlb.skins && avGlb.skins[tgt]) {
+        this._avCargarSkin(avGlb, tgt);
       }
     }
 

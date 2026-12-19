@@ -15770,3 +15770,60 @@ PIEZAS: r114_voz.py (validación 64 MP3 + conversión + fusión + censo) · voz_
 (6) INTEGRACIÓN DE MAIN (merge 272b0f74 → w/rayos-cartela, resuelto en clon limpio /tmp/cz — el árbol local del sandbox quedó contaminado por el reciclado y no se usó; el repo es la memoria, norma §2.3): trae el sello 3.17.0-XR1 del PR #2 (VERSION.json · 03_body · c00 · monolito ×2 · sw.js CACHE · PAGES-VERSION) — game.html y c12 AUTO-FUSIONAN limpio (hunks RAY1 ×4 y XR1 ×11 disjuntos; monolito fusionado verificado: __PP_XR_TUNE ×10 · sello 3.17.0-XR1 ×2 · RAY1 ×4). Conflictos resueltos a mano: VERSION.json (lado main + regolden), worklog (COLISIÓN DE §189 — la emisión del sello y este trabajo la usaron en paralelo sin pizarra compartida; RAY1 renumerado §190 en esta resolución), AGENTES.md (pizarra combinada con estados reales: webxr-tune merged · xr1-sello merged [PR #2 fusionado 12:40Z] · RAY1 PR abierto = PR #3 abierto por el dueño). REGOLDEN DEL FUSIONADO: golden 207469640a692b10… (3,337,848 B = −4 B exactos del sello AUD18→XR1 sobre el artefacto RAY1 de 3,337,852 B) en GOLDEN_SHA256.txt + VERSION.json golden/tamano. BATERÍA DEL ÁRBOL FUSIONADO (verde): node --check c12+c00 ✓ · cmp módulos TRACKED 5/5 byte-idéntico (física 2cefe047 INTACTA, 0 re-anclajes) · PROBE RAY1 PASS sobre el fusionado (RAY1-A rayos [false,false] tras entrar al partido · RAY1-B barrido defensivo · RAY1-C camino legacy closeMenu · FIN6 intacto con láser+hover+click · 0 errores) · qa_version 28 OK · 1 FALLO (la §174 declarada — guard byte-exacto de doble pista; los DOS golden guards VERDES: sha256(game.html)==VERSION.json.golden y ==GOLDEN_SHA256.txt) · probe_aud18_locura TODO PASS · probe_aud18_unif TODO PASS · probe_aud18_oeste TODO PASS (0 pageerrors en las tres — el audio AUD18 convive con XR1+RAY1). qa_rendimiento/test_fisica no re-ejecutados en el clon: física byte-idéntica por cmp TRACKED 5/5 (los mismos bytes 2cefe047 que pasaron test_fisica 12/0 · ITTF 8/8 · perf ✓ en §190(3) y §188(6)) y qa_rendimiento requiere el árbol CrazyPP/ del sandbox (gitignored, ausente en clon — misma clase de artefacto de entorno declarada §188(6)). SIN BUMP DE SELLO (norma §3): RAY1 viaja bajo el sello 3.17.0-XR1 ya emitido — tras el merge del dueño, deploy staging a pages = recurso del integrador (§3) y la PWA del casco se invalida sola con el CACHE crazypp-v3.17.0-XR1 (en pages hoy sigue 3.16.0-AUD18: el sello XR1 aún no está desplegado).
 
 (7) DESPLIEGUE STAGING A PAGES (petición explícita del dueño «despliega» · 2026-12-19 13:13): deploy_pages.py --push --release --backup sobre main b60e2137 en clon limpio (CPP_RAIZ=/tmp/cz — el árbol local del sandbox sigue contaminado por el reciclado y no se usa) · sellos verificados ANTES de publicar (guard r98: sw.js crazypp-v3.17.0-XR1 · game.html 3.17.0-XR1 · actualizar.html presente) · sitio ensamblado 932 ficheros · 281,1 MB · SMOKE VERDE 240 peticiones / 0 fallos de red / 0 pageerrors (prefijo /CrazyPP/, puerto 3006) · refs/heads/pages → cda48525a (commit huérfano, push forzado de serie r42) · respaldo anti-rollback main → proyecto FAST-FORWARD · RELEASE v3.17.0-XR1 (RAY1 viaja bajo el sello, sin bump — norma §3): 4 ZIPs regenerados con build_zip.py (COMPLETO 490.957.481 B · ligera 143.527.359 · CLOUDFLARE 273.159.099 · SOLO 6.193) — la 1.ª pasada del deploy abortó SOLO en el paso release («esperaba 4 ZIPs… hay 0»: los ZIPs son gitignored y murieron con el reciclado del sandbox, precedente §187 RELEASE); reconstruidos y subidos invocando do_release DIRECTO por módulo (evita re-ensamblar y re-empujar 281 MB — sin segundo commit en pages; mismo resultado que el flujo completo) · CDN AL DÍGITO (1.er sondeo, 6 puntos): PAGES-VERSION.txt version=3.17.0-XR1 · fuente_commit=b60e2137e · game_sha256=207469640a692b10… · reescrituras=2 ✓ · sw CACHE crazypp-v3.17.0-XR1 ✓ · game.html del CDN BYTE-EXACTO al artefacto fusionado (sha 20746964… · 3,337,848 B) ✓ · __PP_XR_TUNE ×10 ✓ · sello 3.17.0-XR1 ×2 ✓ · RAY1 ×4 ✓ · __PP_AUDIO_MOD ×3 (AUD18 intacto en el artefacto) ✓ · NOTA PWA/LISTA: el CACHE v3.17.0-XR1 invalida la caché del casco SOLA — el badge del visor pasa de V3.16.0-AUD18 a V3.17.0-XR1 en la primera carga; para la ronda AUD18 pendiente de reporte, el badge esperado en P2 pasa a ser V3.17.0-XR1 (el audio AUD18 va en el MISMO artefacto, sonda verde post-merge) y el fix RAY1 de los rayos ya es el que se prueba en el casco.
+
+
+## §191 · AVT5 · fase 323 · AVATARES 3D EN TIENDA + PERFIL + CAMPEONATOS (espec del dueño completa)
+
+- CONTEXTO: el dueño fija la espec definitiva de los avatares 3D: tienda compra
+  avatares 3D con miniaturas (avatares.zip) · los campeonatos colocan
+  AUTOMÁTICAMENTE el avatar del rival (clown/wizard/forajido/astro/zombi) ·
+  ganar el campeonato lo otorga al perfil · MÁQUINA de serie y avatar por
+  defecto de la IA · Chico/Chica a 1000 y el resto a 3000 · Elon/Trump
+  premium comprables · ZETA-7 (valle_neon) para más adelante · tu avatar es
+  lo que ven los DEMÁS jugadores (tú sólo ves tu pala) · el rival IA fuera de
+  campeonato es Máquina.
+- DESCUBRIMIENTO CLAVE (auditoría de este ciclo): el monolito vivo YA trae un
+  sistema AV3 (fases post-228 que src/ congelada no tiene): tienda av3d
+  MONTADA con modo «MI AVATAR 3D / RIVAL IA», _av3Lista/_av3Def/_av3Libre,
+  catálogo assets/avatares/catalogo_avatares.json cargado en vivo
+  (_avCargarCatalogo), skins GLB por avatar con caché de buffers + mocap
+  retarget (_avCargarSkin/_avMocapCargar), compra tipo 'av3' (pp_compras),
+  equip 'yo' (pp_avatar3d_mio + relé {k:'av3'}), onPeerAvatar3D DEFINIDA PERO
+  SIN NADIE QUE LA LLAME. AVT5 CIERRA esa espec SOBRE el sistema vivo (el
+  rebuild desde src/ habría REGRESADO fases 283-294: SON5/FLU1/FX9/telemetro/
+  espejoVR — src/game está ~40 fases atrás del monolito; deuda técnica
+  documentada, la re-división queda pendiente para el integrador).
+- RECURSOS (dueño): 6 GLB nuevos (clown 1,4 · wizard 2,5 · astro 5,9 ·
+  forajido 8,8 · maquina 13,3 · zombi 14,4 MB, nombres normalizados a
+  minúsculas) + 10 manifest de tienda preservados en
+  assets/avatares/manifests/ + miniaturas ×8 del turno anterior · catálogo
+  v2: 10 avatares con precio/nombre (Chico/Chica)/miniatura/reglasIA
+  (agresividad de los manifest) y campo NUEVO «campeonato» (locura/magia/
+  oeste/halloween/estacion_orbital). Pendientes del dueño: GLB elonmusk/trump
+  y miniaturas forajido/zombi (autocuración al Máquina mientras tanto).
+- MONOLITO (21 parches in situ, scripts/avt5_aplica_av3.py con aserciones):
+  (1) MÁQUINA en el seed de skins + initSkin por defecto + _skinOrder
+  [maquina,basico,female] + LS pp_avatar_skin sobrevive · (2) _av3Libre con
+  candado champ: jugado→comprable, ganado→gratis (pp_av3d_ganados) ·
+  (3) tiendac guard: el precio se ve pero la compra NO abre sin jugar el champ
+  (av3d_champ_lock) · (4) paso 9 de _avatarTick REESCRITO: online manda el
+  peer (onPeerAvatar3D ya cableada), campeonato→skin propia del rival
+  (_avRivalId normaliza halloween_rival→zombi y estacion_orbital_rival→astro),
+  fuera→LS del usuario o MÁQUINA · (5) coronación otorga el avatar del champ
+  (CHAMP_AV3D + megafonía av3d_ganado) · (6) 7ª pestaña AVATAR 3D en Mi Perfil
+  (medallones con la miniatura del catálogo + chip EN USO + ★ GANADO, equip =
+  pp_avatar3d_mio + relé 'av3' + t:'av3') · (7) case 'pav3d' + scroll av3d ·
+  (8) i18n ES/EN ×7 claves · fallbacks 'basico'→'maquina' en peer-off y
+  puente VR-MIRROR y onPeerAvatar3D.
+- MÓDULOS ×2 byte-idénticos: net_engine gana el canal del avatar equipado
+  (t:'av3' + 'hi' con av, accessors peerAvatar3d/enviaAvatar3d, ganchos
+  game.onPeerAvatar3D — la D mayúscula del sistema vivo) · avatar_ik:
+  AVATAR_PRESETS ×10 (ids del catálogo, agresividad del manifest, outlaw/
+  zombie retirados — sus paletas quedan en AVATAR_IDENTIDADES).
+- VERIFICACIÓN: sintaxis del monolito node --check OK (3.172.032 B de módulo)
+  · qa_version CPP_RAIZ 28 OK · 1 FALLO (el BYTE-EXACTO del ensamblador: la
+  deuda src/-congelada, preexistente y declarada) · golden guards ×2 VERDES:
+  golden nuevo 582a9b13 (3,346,451 B = +8,603 sobre main) en GOLDEN_SHA256.txt
+  + VERSION.json · marcadores intactos: XR1 ×10 · RAY1 ×4 · AUDIO_MOD ×6 ·
+  física SIN tocar (c04/c05/modules/physics intáctos) · sin bump de sello
+  (norma §3 — el integrador emitirá 3.18.0-AVT5 al desplegar).

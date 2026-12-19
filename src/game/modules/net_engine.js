@@ -66,6 +66,12 @@ export class NetLink {
     this._salaMax = 2;
     this.guests = new Map();       // peerId → DataConnection (invitados extra)
     this._guestNames = new Map();  // peerId → nombre declarado ('hi')
+    // AVT5 · fase 323 · avatar 3D equipado del peer (tú nunca te ves:
+    // tu avatar es lo que el OTRO jugador ve). 1v1: _av3Peer · extras de
+    // sala: _av3Extras. Viaja en el saludo 'hi' y en {t:'av3'} (idempotente,
+    // reenviable al equipar — los peers viejos ignoran el campo extra).
+    this._av3Peer = '';
+    this._av3Extras = new Map();
     this.status = 'off';       // off|creating|waiting|joining|online|error
     this.code = '';            // código de sala (propio o introducido)
     this.online = false;
@@ -552,6 +558,10 @@ export class NetLink {
         this.game?.onSalaSoloLista?.();
       }
       this.game?.audio?.kick();  // v2.25: rescate de audio al abrir la sesión
+      // AVT5 · fase 323 · el avatar 3D propio cruza al peer en cuanto la
+      // conn abre (AMBOS roles — el saludo 'hi' con nombre solo lo manda
+      // el invitado; el anfitrión cruza el suyo por aquí).
+      try { this.send({ t: 'av3', av: String(this.game?.netAvatar3d?.() || '').slice(0, 16) }); } catch { /* */ }
       this.initVoice().catch(() => { /* sin voz, sin problema */ });
       // FASE 251 · DOBLES 4 · el anfitrión anuncia el roster (1 humano
       // conectado) para que la malla de 4 se arme desde el primer segundo.
@@ -573,7 +583,9 @@ export class NetLink {
         });
         // FASE 251 · DOBLES · saludo de sala: el nombre propio alimenta el
         // roster que el anfitrión difunde (nombres de los 4 en el marcador).
-        try { this.send({ t: 'hi', n: String(this.game?.netNombre?.() || '').slice(0, 16) }); } catch { /* */ }
+        // AVT5 · el 'hi' también lleva el avatar 3D equipado (av).
+        try { this.send({ t: 'hi', n: String(this.game?.netNombre?.() || '').slice(0, 16),
+          av: String(this.game?.netAvatar3d?.() || '').slice(0, 16) }); } catch { /* */ }
       }
     });
     conn.on('data', (d) => this.onData(d, conn));
@@ -598,6 +610,8 @@ export class NetLink {
       try {
         conn.send({ t: 'modo', md: this.modoSala, salaSolo: 1 });
         conn.send({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' });
+        // AVT5 · fase 323 · el avatar 3D del anfitrión al extra que entra
+        conn.send({ t: 'av3', av: String(this.game?.netAvatar3d?.() || '').slice(0, 16) });
       } catch { /* */ }
       this.broadcastSala({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' }, conn.peer);
       this.game?.onDoblesRoster?.(this._rosterMS(), this.peer ? this.peer.id : '');
@@ -610,6 +624,20 @@ export class NetLink {
     if (this.conn && this.conn.open) ms.push({ id: this.conn.peer, n: this._guestNames.get(this.conn.peer) || '' });
     for (const [pid] of this.guests) ms.push({ id: pid, n: this._guestNames.get(pid) || '' });
     return ms;
+  }
+
+  /** AVT5 · fase 323 · avatar 3D equipado del PEER (1v1) — c12 lo pinta
+   *  como el cuerpo skinned del rival humano. '' = sin dato aún (el rival
+   *  usa el Máquina por defecto, regla del dueño). */
+  peerAvatar3d() { return this._av3Peer || ''; }
+  /** avatar 3D equipado de un invitado extra de sala (dobles4). */
+  extraAvatar3d(pid) { return this._av3Extras.get(pid) || ''; }
+  /** reenvía el avatar 3D propio (al equipar en Mi Perfil — c12). */
+  enviaAvatar3d(av) {
+    try { this.send({ t: 'av3', av: String(av || '').slice(0, 16) }); } catch { /* */ }
+    if ((this._salaMax || 2) > 2) {
+      try { this.broadcastSala({ t: 'av3', av: String(av || '').slice(0, 16) }); } catch { /* */ }
+    }
   }
 
   /** FASE 251 · DOBLES 4 · mstart por todo el roster (el anfitrión de
@@ -629,6 +657,8 @@ export class NetLink {
         this.broadcastSala({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' });
         this.game?.onDoblesRoster?.(this._rosterMS(), this.peer ? this.peer.id : '');
       }
+      // AVT5 · fase 323 · el avatar 3D del extra que saluda
+      if (d.av) this._av3Extras.set(conn.peer, String(d.av).slice(0, 16));
       return;
     }
     if (d.t === 'sig' && d.to) {
@@ -936,6 +966,20 @@ export class NetLink {
           this.broadcastSala({ t: 'roster', ms: this._rosterMS(), hostId: this.peer ? this.peer.id : '' });
           this.game?.onDoblesRoster?.(this._rosterMS(), this.peer ? this.peer.id : '');
         }
+      }
+      // AVT5 · fase 323 · el avatar 3D equipado del peer (lo verá SU rival)
+      if (d.av) {
+        this._av3Peer = String(d.av).slice(0, 16);
+        try { this.game?.onPeerAvatar3D?.(this._av3Peer); } catch { /* */ }
+      }
+      return;
+    }
+    if (d.t === 'av3') {
+      // AVT5 · fase 323 · reenvío del avatar 3D equipado (al equipar)
+      const av3N = String(d.av || '').slice(0, 16);
+      if (av3N) {
+        this._av3Peer = av3N;
+        try { this.game?.onPeerAvatar3D?.(av3N); } catch { /* */ }
       }
       return;
     }
@@ -3917,6 +3961,8 @@ export class NetLink {
     try { for (const [, cg] of this.guests) { try { cg.close(); } catch { /* */ } } } catch { /* */ }
     this.guests = new Map();
     this._guestNames = new Map();
+    this._av3Peer = '';            // AVT5 · fase 323 · el avatar del peer muere con la sesión
+    this._av3Extras = new Map();
     this._salaMax = 2;
     this._salaSolo = false;
     this.dbRaw = false;

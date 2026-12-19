@@ -344,56 +344,114 @@
  * biomecánica orgánica por fases de golpeo y cero allocations por frame.
  */
 
+/* AVT5 · fase 323 · presets = CATÁLOGO COMPLETO de avatares 3D (los 10
+ * de AVATARES_3D en c02, data fiel de los manifest del dueño). glbUrl
+ * apunta al GLB REAL de cada avatar (maquina/clown/wizard/forajido/
+ * zombi/astro; basico=b1 y female=b_female ya existían; elonmusk/trump
+ * 404 hasta que el dueño envíe sus GLBs → autocuración al Máquina).
+ * aggression = reglasIA.agresividad del manifest · outlaw/zombie RETIRADOS
+ * (los ids del catálogo manda: forajido/zombi — los textos i18n del Oeste
+ * no dependen de estas claves). */
 export const AVATAR_PRESETS = {
+  maquina: {
+    id: 'maquina',
+    glbUrl: 'assets/avatares/maquina.glb',
+    defaultHeightM: 1.78,
+    handedness: 'right',
+    jerseyTint: 0xdfe8f2,
+    accentHex: 0x38bdf8,
+    stanceBackOffsetM: 0.28,
+    aggression: 0.5,
+  },
   basico: {
     id: 'basico',
     glbUrl: 'assets/avatares/basico.glb',
-    defaultHeightM: 1.80,
+    defaultHeightM: 1.78,
     handedness: 'right',
     jerseyTint: 0xffffff,
     accentHex: 0x38bdf8,
     stanceBackOffsetM: 0.28,
-    aggression: 0.55,
+    aggression: 0.5,
+  },
+  female: {
+    id: 'female',
+    glbUrl: 'assets/avatares/b_female.glb',
+    defaultHeightM: 1.68,
+    handedness: 'right',
+    jerseyTint: 0xffe4e6,
+    accentHex: 0xf472b6,
+    stanceBackOffsetM: 0.26,
+    aggression: 0.5,
   },
   clown: {
     id: 'clown',
-    glbUrl: 'assets/avatares/basico.glb',
-    defaultHeightM: 1.78,
+    glbUrl: 'assets/avatares/clown.glb',
+    defaultHeightM: 1.74,
     handedness: 'right',
     jerseyTint: 0xffe4e6,
     accentHex: 0xf43f5e,
     stanceBackOffsetM: 0.26,
-    aggression: 0.72,
+    aggression: 0.12,
   },
   wizard: {
     id: 'wizard',
-    glbUrl: 'assets/avatares/basico.glb',
-    defaultHeightM: 1.83,
-    handedness: 'left',
+    glbUrl: 'assets/avatares/wizard.glb',
+    defaultHeightM: 1.74,
+    handedness: 'right',
     jerseyTint: 0xe0e7ff,
     accentHex: 0x8b5cf6,
     stanceBackOffsetM: 0.32,
-    aggression: 0.48,
+    aggression: 0.92,
   },
-  outlaw: {
-    id: 'outlaw',
-    glbUrl: 'assets/avatares/basico.glb',
-    defaultHeightM: 1.82,
+  forajido: {
+    id: 'forajido',
+    glbUrl: 'assets/avatares/forajido.glb',
+    defaultHeightM: 1.75,
     handedness: 'right',
     jerseyTint: 0xfef3c7,
     accentHex: 0xf59e0b,
     stanceBackOffsetM: 0.25,
-    aggression: 0.85,
+    aggression: 0.92,
   },
-  zombie: {
-    id: 'zombie',
-    glbUrl: 'assets/avatares/basico.glb',
-    defaultHeightM: 1.79,
+  zombi: {
+    id: 'zombi',
+    glbUrl: 'assets/avatares/zombi.glb',
+    defaultHeightM: 1.78,
     handedness: 'right',
     jerseyTint: 0xdcfce7,
     accentHex: 0x10b981,
     stanceBackOffsetM: 0.30,
-    aggression: 0.62,
+    aggression: 0.92,
+  },
+  astro: {
+    id: 'astro',
+    glbUrl: 'assets/avatares/astro.glb',
+    defaultHeightM: 1.78,
+    handedness: 'right',
+    jerseyTint: 0xe0f2fe,
+    accentHex: 0x0ea5e9,
+    stanceBackOffsetM: 0.28,
+    aggression: 0.5,
+  },
+  elonmusk: {
+    id: 'elonmusk',
+    glbUrl: 'assets/avatares/elonmusk.glb',
+    defaultHeightM: 1.78,
+    handedness: 'right',
+    jerseyTint: 0xe2e8f0,
+    accentHex: 0x334155,
+    stanceBackOffsetM: 0.28,
+    aggression: 0.5,
+  },
+  trump: {
+    id: 'trump',
+    glbUrl: 'assets/avatares/trump.glb',
+    defaultHeightM: 1.78,
+    handedness: 'right',
+    jerseyTint: 0xe2e8f0,
+    accentHex: 0xb91c1c,
+    stanceBackOffsetM: 0.28,
+    aggression: 0.28,
   },
 };
 

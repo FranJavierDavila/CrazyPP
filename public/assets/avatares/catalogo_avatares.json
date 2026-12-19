@@ -1,13 +1,59 @@
 {
-  "version": 1,
+  "version": 2,
+  "generado": "2026-12-19 · AVT5 fase 323 · fusiona los manifest del dueño (manifest.zip) con el v1 · avatares x10 · forajido/zombi sin miniatura todavía · elonmusk/trump sin GLB todavía (fallback autocuración al preset maquina)",
   "tiendaCategoria": "tiendaav3",
   "palaPorDefecto": "assets/pala/pala.glb",
   "avatares": [
     {
-      "id": "basico",
-      "nombre": "Básico (Hombre)",
+      "id": "maquina",
+      "nombre": "Máquina",
       "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
       "precio": 0,
+      "moneda": "monedas",
+      "rareza": "comun",
+      "url": "assets/avatares/maquina.glb",
+      "preset": "basico",
+      "alturaM": 1.78,
+      "mano": "right",
+      "retargetFrom": "basico",
+      "tinte": "",
+      "miniatura": "assets/avatares/mini/avt_maquina.png",
+      "campeonato": null,
+      "reglasIA": {
+        "preset": "equilibrado",
+        "agresividad": 0.5,
+        "umbralUrgenteS": 0.36,
+        "umbralAltoY": 0.38,
+        "ordenSaques": "secuencial",
+        "preferenciaTags": {
+          "ataque": 0,
+          "bloqueo": 0,
+          "defensivo": 0,
+          "dejada": 0,
+          "estirada": 0
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
+      "estetica": {
+        "materiales": [],
+        "complementos": []
+      }
+    },
+    {
+      "id": "basico",
+      "nombre": "Chico",
+      "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
+      "precio": 1000,
       "moneda": "monedas",
       "rareza": "comun",
       "url": "assets/avatares/basico.glb",
@@ -16,7 +62,33 @@
       "mano": "right",
       "retargetFrom": null,
       "tinte": "",
-      "miniatura": "",
+      "miniatura": "assets/avatares/mini/avt_chico.png",
+      "campeonato": null,
+      "reglasIA": {
+        "preset": "equilibrado",
+        "agresividad": 0.5,
+        "umbralUrgenteS": 0.36,
+        "umbralAltoY": 0.38,
+        "ordenSaques": "secuencial",
+        "preferenciaTags": {
+          "ataque": 0,
+          "bloqueo": 0,
+          "defensivo": 0,
+          "dejada": 0,
+          "estirada": 0
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
       "estetica": {
         "materiales": [],
         "complementos": []
@@ -24,9 +96,9 @@
     },
     {
       "id": "female",
-      "nombre": "Básica (Mujer)",
+      "nombre": "Chica",
       "descripcion": "Jugadora femenina con retargeting automático desde rig básico y agarre shakehand sagrado.",
-      "precio": 250,
+      "precio": 1000,
       "moneda": "monedas",
       "rareza": "raro",
       "url": "assets/avatares/b_female.glb",
@@ -35,7 +107,348 @@
       "mano": "right",
       "retargetFrom": "basico",
       "tinte": "",
+      "miniatura": "assets/avatares/mini/avt_chica.png",
+      "campeonato": null,
+      "reglasIA": {
+        "preset": "equilibrado",
+        "agresividad": 0.5,
+        "umbralUrgenteS": 0.36,
+        "umbralAltoY": 0.38,
+        "ordenSaques": "secuencial",
+        "preferenciaTags": {
+          "ataque": 0,
+          "bloqueo": 0,
+          "defensivo": 0,
+          "dejada": 0,
+          "estirada": 0
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
+      "estetica": {
+        "materiales": [],
+        "complementos": []
+      }
+    },
+    {
+      "id": "clown",
+      "nombre": "Clown",
+      "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
+      "precio": 3000,
+      "moneda": "monedas",
+      "rareza": "raro",
+      "url": "assets/avatares/clown.glb",
+      "preset": "basico",
+      "alturaM": 1.74,
+      "mano": "right",
+      "retargetFrom": "basico",
+      "tinte": "",
+      "miniatura": "assets/avatares/mini/avt_clown.png",
+      "campeonato": "locura",
+      "reglasIA": {
+        "preset": "defensivo",
+        "agresividad": 0.12,
+        "umbralUrgenteS": 0.48,
+        "umbralAltoY": 0.45,
+        "ordenSaques": "aleatorio",
+        "preferenciaTags": {
+          "ataque": -0.6,
+          "bloqueo": 0.7,
+          "defensivo": 0.9,
+          "dejada": 0.3,
+          "estirada": 0.4
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
+      "estetica": {
+        "materiales": [],
+        "complementos": []
+      }
+    },
+    {
+      "id": "wizard",
+      "nombre": "Wizard",
+      "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
+      "precio": 3000,
+      "moneda": "monedas",
+      "rareza": "raro",
+      "url": "assets/avatares/wizard.glb",
+      "preset": "basico",
+      "alturaM": 1.74,
+      "mano": "right",
+      "retargetFrom": "basico",
+      "tinte": "",
+      "miniatura": "assets/avatares/mini/avt_wizard.png",
+      "campeonato": "magia",
+      "reglasIA": {
+        "preset": "ofensivo",
+        "agresividad": 0.92,
+        "umbralUrgenteS": 0.26,
+        "umbralAltoY": 0.34,
+        "ordenSaques": "secuencial",
+        "preferenciaTags": {
+          "ataque": 0.8,
+          "bloqueo": -0.4,
+          "defensivo": -0.6,
+          "dejada": 0.2,
+          "estirada": 0.1
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
+      "estetica": {
+        "materiales": [],
+        "complementos": []
+      }
+    },
+    {
+      "id": "forajido",
+      "nombre": "Forajido",
+      "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
+      "precio": 3000,
+      "moneda": "monedas",
+      "rareza": "raro",
+      "url": "assets/avatares/forajido.glb",
+      "preset": "basico",
+      "alturaM": 1.75,
+      "mano": "right",
+      "retargetFrom": "basico",
+      "tinte": "",
       "miniatura": "",
+      "campeonato": "oeste",
+      "reglasIA": {
+        "preset": "ofensivo",
+        "agresividad": 0.92,
+        "umbralUrgenteS": 0.26,
+        "umbralAltoY": 0.34,
+        "ordenSaques": "secuencial",
+        "preferenciaTags": {
+          "ataque": 0.8,
+          "bloqueo": -0.4,
+          "defensivo": -0.6,
+          "dejada": 0.2,
+          "estirada": 0.1
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
+      "estetica": {
+        "materiales": [],
+        "complementos": []
+      }
+    },
+    {
+      "id": "zombi",
+      "nombre": "Zombi",
+      "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
+      "precio": 3000,
+      "moneda": "monedas",
+      "rareza": "raro",
+      "url": "assets/avatares/zombi.glb",
+      "preset": "basico",
+      "alturaM": 1.78,
+      "mano": "right",
+      "retargetFrom": "basico",
+      "tinte": "",
+      "miniatura": "",
+      "campeonato": "halloween",
+      "reglasIA": {
+        "preset": "ofensivo",
+        "agresividad": 0.92,
+        "umbralUrgenteS": 0.26,
+        "umbralAltoY": 0.34,
+        "ordenSaques": "secuencial",
+        "preferenciaTags": {
+          "ataque": 0.8,
+          "bloqueo": -0.4,
+          "defensivo": -0.6,
+          "dejada": 0.2,
+          "estirada": 0.1
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
+      "estetica": {
+        "materiales": [],
+        "complementos": []
+      }
+    },
+    {
+      "id": "astro",
+      "nombre": "Astro",
+      "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
+      "precio": 3000,
+      "moneda": "monedas",
+      "rareza": "raro",
+      "url": "assets/avatares/astro.glb",
+      "preset": "basico",
+      "alturaM": 1.78,
+      "mano": "right",
+      "retargetFrom": "basico",
+      "tinte": "",
+      "miniatura": "assets/avatares/mini/avt_astro.png",
+      "campeonato": "estacion_orbital",
+      "reglasIA": {
+        "preset": "equilibrado",
+        "agresividad": 0.5,
+        "umbralUrgenteS": 0.36,
+        "umbralAltoY": 0.38,
+        "ordenSaques": "secuencial",
+        "preferenciaTags": {
+          "ataque": 0,
+          "bloqueo": 0,
+          "defensivo": 0,
+          "dejada": 0,
+          "estirada": 0
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
+      "estetica": {
+        "materiales": [],
+        "complementos": []
+      }
+    },
+    {
+      "id": "elonmusk",
+      "nombre": "Elon",
+      "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
+      "precio": 3000,
+      "moneda": "monedas",
+      "rareza": "raro",
+      "url": "assets/avatares/elonmusk.glb",
+      "preset": "basico",
+      "alturaM": 1.78,
+      "mano": "right",
+      "retargetFrom": "basico",
+      "tinte": "",
+      "miniatura": "assets/avatares/mini/avt_elon.png",
+      "campeonato": null,
+      "reglasIA": {
+        "preset": "bloqueador",
+        "agresividad": 0.5,
+        "umbralUrgenteS": 0.44,
+        "umbralAltoY": 0.42,
+        "ordenSaques": "secuencial",
+        "preferenciaTags": {
+          "ataque": -0.3,
+          "bloqueo": 0.9,
+          "defensivo": 0.6,
+          "dejada": 0.1,
+          "estirada": 0.2
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
+      "estetica": {
+        "materiales": [],
+        "complementos": []
+      }
+    },
+    {
+      "id": "trump",
+      "nombre": "Trump",
+      "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
+      "precio": 3000,
+      "moneda": "monedas",
+      "rareza": "raro",
+      "url": "assets/avatares/trump.glb",
+      "preset": "basico",
+      "alturaM": 1.78,
+      "mano": "right",
+      "retargetFrom": "basico",
+      "tinte": "",
+      "miniatura": "assets/avatares/mini/avt_trump.png",
+      "campeonato": null,
+      "reglasIA": {
+        "preset": "bloqueador",
+        "agresividad": 0.28,
+        "umbralUrgenteS": 0.44,
+        "umbralAltoY": 0.42,
+        "ordenSaques": "secuencial",
+        "preferenciaTags": {
+          "ataque": -0.3,
+          "bloqueo": 0.9,
+          "defensivo": 0.6,
+          "dejada": 0.1,
+          "estirada": -0.6
+        },
+        "preferenciaClips": {},
+        "deshabilitados": []
+      },
+      "calidadOrganica": {
+        "activo": true,
+        "preset": "natural",
+        "suavizadoClip": 0.45,
+        "inerciaCorporal": 0.45,
+        "suavidadTransicion": 0.5,
+        "microVida": 0.55,
+        "seguimientoVivo": 1.05
+      },
       "estetica": {
         "materiales": [],
         "complementos": []
@@ -48,105 +461,234 @@
       "nombre": "Guardia (Idle)",
       "url": "assets/avatares/mocap/basico_idle.glb",
       "categoria": "base",
-      "opt": { "role": "idle", "tags": ["idle", "guardia"] }
+      "opt": {
+        "role": "idle",
+        "tags": [
+          "idle",
+          "guardia"
+        ]
+      }
     },
     {
       "id": "saque",
       "nombre": "Saque derecha bajo",
       "url": "assets/avatares/mocap/basico_saque_derecha_bajo.glb",
       "categoria": "saque",
-      "opt": { "role": "serve", "side": "forehand", "tRelease": 0.666667, "tImpact": 1.233333, "tags": ["saque", "derecha", "bajo"] }
+      "opt": {
+        "role": "serve",
+        "side": "forehand",
+        "tRelease": 0.666667,
+        "tImpact": 1.233333,
+        "tags": [
+          "saque",
+          "derecha",
+          "bajo"
+        ]
+      }
     },
     {
       "id": "saque_reves",
       "nombre": "Saque revés bajo",
       "url": "assets/avatares/mocap/basico_saque_reves_bajo.glb",
       "categoria": "saque",
-      "opt": { "role": "serve", "side": "backhand", "tRelease": 0.766667, "tImpact": 0.866667, "tags": ["saque", "reves", "bajo"] }
+      "opt": {
+        "role": "serve",
+        "side": "backhand",
+        "tRelease": 0.766667,
+        "tImpact": 0.866667,
+        "tags": [
+          "saque",
+          "reves",
+          "bajo"
+        ]
+      }
     },
     {
       "id": "golpe_bajo",
       "nombre": "Derecha ataque bajo",
       "url": "assets/avatares/mocap/basico_golpe_derecha_bajo.glb",
       "categoria": "derecha",
-      "opt": { "role": "stroke", "side": "forehand", "tImpact": 0.5, "tags": ["derecha", "ataque", "bajo"] }
+      "opt": {
+        "role": "stroke",
+        "side": "forehand",
+        "tImpact": 0.5,
+        "tags": [
+          "derecha",
+          "ataque",
+          "bajo"
+        ]
+      }
     },
     {
       "id": "golpe",
       "nombre": "Derecha ataque medio",
       "url": "assets/avatares/mocap/basico_golpe_derechas.glb",
       "categoria": "derecha",
-      "opt": { "role": "stroke", "side": "forehand", "tags": ["derecha", "ataque", "medio"] }
+      "opt": {
+        "role": "stroke",
+        "side": "forehand",
+        "tags": [
+          "derecha",
+          "ataque",
+          "medio"
+        ]
+      }
     },
     {
       "id": "golpe_alto",
       "nombre": "Derecha ataque alto",
       "url": "assets/avatares/mocap/basico_golpe_derechas_alto.glb",
       "categoria": "derecha",
-      "opt": { "role": "stroke", "side": "forehand", "tags": ["derecha", "ataque", "alto"] }
+      "opt": {
+        "role": "stroke",
+        "side": "forehand",
+        "tags": [
+          "derecha",
+          "ataque",
+          "alto"
+        ]
+      }
     },
     {
       "id": "defensivo",
       "nombre": "Bloqueo derecha defensivo",
       "url": "assets/avatares/mocap/basico_bloqueo_derecha_defensivo.glb",
       "categoria": "derecha",
-      "opt": { "role": "stroke", "side": "forehand", "tags": ["derecha", "bloqueo", "defensivo"] }
+      "opt": {
+        "role": "stroke",
+        "side": "forehand",
+        "tags": [
+          "derecha",
+          "bloqueo",
+          "defensivo"
+        ]
+      }
     },
     {
       "id": "reves",
       "nombre": "Bloqueo revés",
       "url": "assets/avatares/mocap/basico_bloqueo_reves.glb",
       "categoria": "reves",
-      "opt": { "role": "stroke", "side": "backhand", "tags": ["reves", "bloqueo"] }
+      "opt": {
+        "role": "stroke",
+        "side": "backhand",
+        "tags": [
+          "reves",
+          "bloqueo"
+        ]
+      }
     },
     {
       "id": "reves_bajo",
       "nombre": "Revés ataque bajo",
       "url": "assets/avatares/mocap/basico_golpe_reves_ataque_bajo.glb",
       "categoria": "reves",
-      "opt": { "role": "stroke", "side": "backhand", "tImpact": 1.066667, "tags": ["reves", "ataque", "bajo"] }
+      "opt": {
+        "role": "stroke",
+        "side": "backhand",
+        "tImpact": 1.066667,
+        "tags": [
+          "reves",
+          "ataque",
+          "bajo"
+        ]
+      }
     },
     {
       "id": "reves_medio",
       "nombre": "Revés ataque medio",
       "url": "assets/avatares/mocap/basico_golpe_reves_ataque_medio.glb",
       "categoria": "reves",
-      "opt": { "role": "stroke", "side": "backhand", "tImpact": 1.066667, "tags": ["reves", "ataque", "medio"] }
+      "opt": {
+        "role": "stroke",
+        "side": "backhand",
+        "tImpact": 1.066667,
+        "tags": [
+          "reves",
+          "ataque",
+          "medio"
+        ]
+      }
     },
     {
       "id": "reves_alto",
       "nombre": "Revés ataque alto",
       "url": "assets/avatares/mocap/basico_golpe_reves_ataque_alto.glb",
       "categoria": "reves",
-      "opt": { "role": "stroke", "side": "backhand", "tImpact": 1.066667, "tags": ["reves", "ataque", "alto"] }
+      "opt": {
+        "role": "stroke",
+        "side": "backhand",
+        "tImpact": 1.066667,
+        "tags": [
+          "reves",
+          "ataque",
+          "alto"
+        ]
+      }
     },
     {
       "id": "dejada_derecha",
       "nombre": "Dejada derecha",
       "url": "assets/avatares/mocap/basico_dejada_derecha.glb",
       "categoria": "corta",
-      "opt": { "role": "stroke", "side": "forehand", "tImpact": 0.933333, "tags": ["corta", "dejada", "lunge"] }
+      "opt": {
+        "role": "stroke",
+        "side": "forehand",
+        "tImpact": 0.933333,
+        "tags": [
+          "corta",
+          "dejada",
+          "lunge"
+        ]
+      }
     },
     {
       "id": "dejada_reves",
       "nombre": "Dejada revés",
       "url": "assets/avatares/mocap/basico_dejada_reves.glb",
       "categoria": "corta",
-      "opt": { "role": "stroke", "side": "backhand", "tImpact": 0.833333, "tags": ["corta", "dejada", "lunge"] }
+      "opt": {
+        "role": "stroke",
+        "side": "backhand",
+        "tImpact": 0.833333,
+        "tags": [
+          "corta",
+          "dejada",
+          "lunge"
+        ]
+      }
     },
     {
       "id": "estirada_derecha",
       "nombre": "Estirada lateral derecha",
       "url": "assets/avatares/mocap/basico_estirada_derecha.glb",
       "categoria": "corta",
-      "opt": { "role": "stroke", "side": "forehand", "tImpact": 1.033333, "tags": ["estirada", "larga", "lunge"] }
+      "opt": {
+        "role": "stroke",
+        "side": "forehand",
+        "tImpact": 1.033333,
+        "tags": [
+          "estirada",
+          "larga",
+          "lunge"
+        ]
+      }
     },
     {
       "id": "estirada_reves",
       "nombre": "Estirada lateral revés",
       "url": "assets/avatares/mocap/basico_estirada_reves.glb",
       "categoria": "corta",
-      "opt": { "role": "stroke", "side": "backhand", "tImpact": 0.833333, "tags": ["estirada", "larga", "lunge"] }
+      "opt": {
+        "role": "stroke",
+        "side": "backhand",
+        "tImpact": 0.833333,
+        "tags": [
+          "estirada",
+          "larga",
+          "lunge"
+        ]
+      }
     }
   ]
 }

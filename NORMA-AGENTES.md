@@ -1,0 +1,94 @@
+# NORMA-AGENTES.md — Reglas de trabajo multi-agente para CrazyPP
+
+Versión 1.0 · 2026-12-19 · Establecida por el dueño del repositorio.
+
+Cualquier agente (IA o humano) que trabaje en este repositorio ACATA esta norma
+sin excepciones. La norma es permanente: no se discute en cada ronda, se cumple.
+
+## 0. El proyecto en una línea
+
+CrazyPP es un juego de ping-pong VR/WebGL servido como sitio estático
+(`game.html` + `modules/`), con motor físico GENERADO por código y doctrina de
+"una sola ecuación compartida" (determinismo 1/480 s).
+
+## 1. Ramas y roles
+
+| Rama | Rol | Quién escribe |
+|---|---|---|
+| `main` | Verdad compartida. Solo avanza por merges de PR aprobados | Integrador / dueño |
+| `w/<tema>` | Rama de trabajo de cada agente | Su agente, exclusivamente |
+| `pages` | STAGING (sitio de pruebas del dueño). Commits huérfanos con forced push | SOLO el integrador |
+| `proyecto` | Línea de trabajo del dueño | Solo dueño / integrador |
+| `prod` | Marcador de versión aprobada para producción (FTP) | Solo integrador, con visto bueno del dueño |
+
+**REGLA DE ORO #1:** un agente de trabajo SOLO empuja a su rama `w/<tema>`.
+Jamás a `main`, `pages`, `proyecto` ni `prod`.
+
+## 2. Ciclo de trabajo obligatorio
+
+1. **ARRANQUE:** clona `main` (shallow vale) y lee: `worklog.md` (última
+   sección), `AGENTES.md` (pizarra de coordinación) y el sello de la última
+   release.
+2. **COORDINACIÓN:** comprueba en la pizarra que tu tema no está en curso.
+   Registra tu entrada (tema / rama / agente / estado) ANTES de empezar.
+3. **TRABAJO:** desde `main`, crea tu rama `w/<tema>`. Commits pequeños y
+   descriptivos. Si el sandbox se recicla, se reconstruye desde GitHub: el
+   repo es la memoria, no tu disco.
+4. **VERIFICACIÓN (antes de abrir PR):**
+   - Si tocaste `src/` modules: regenera el motor con
+     `python3 scripts/gen_mod90.py` y valida byte a byte (`cmp`) entre
+     `src/.../modules/` y `public/modules/`.
+     **PROHIBIDO editar `public/modules/physics_engine.js` a mano.**
+   - Humo local: `scripts/qa_r46_humo_gobernador.py` o arnés equivalente con
+     navegador real: cero `pageerror`, cero `console.error`, peticiones OK,
+     sin 4xx nuevos.
+5. **ENTREGA:** push a `w/<tema>` + **Pull Request a `main`** con:
+   qué cambió, qué ficheros tocaste y cómo lo verificaste (evidencia real,
+   no afirmaciones). Actualiza la pizarra (estado: "PR abierto").
+6. **CIERRE:** tras el merge, el integrador actualiza la pizarra. El agente
+   no toca más su rama salvo que se le pida.
+
+## 3. Reglas duras (inviolables)
+
+- **Motor:** una sola ecuación compartida. Los cambios al motor físico son
+  SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
+  `src/`, espera.
+- **`game.html` es un monolito:** solo un agente lo modifica a la vez.
+  Coordínate en la pizarra o trabaja con zonas asignadas explícitas.
+- **`pages` es recurso exclusivo del integrador:** NINGÚN agente de trabajo
+  deploya staging (los commits huérfanos con forced push se pisarían).
+- **Sellos y numeración:** los emite el integrador. No inventes versiones,
+  SHA ni fechas.
+- **Worklog:** una entrada por ronda (fichero propio o sección al final);
+  nunca renumerar secciones existentes.
+- Nada de "pendiente", "TODO", "se completará más adelante" en lo entregado.
+  Lo no verificable se marca explícitamente como suposición.
+- Hechos y números solo con verificación real (código, arnés, API).
+  Prohibido inventar datos, referencias o resultados.
+
+## 4. Definición de HECHO (definition of done)
+
+Un trabajo está terminado cuando: el código está empujado a la rama, la
+verificación pasó con evidencia real, el PR está abierto con su resumen y la
+pizarra está actualizada. **Nada cuenta como terminado "en el chat".**
+
+## 5. Seguridad de credenciales
+
+- Tokens/credenciales: SOLO en línea de comando (variables de entorno,
+  helpers de git inline). JAMÁS en ficheros, logs, commits o mensajes.
+- Al terminar la ronda, el dueño revoca los tokens.
+- Nunca imprimir credenciales ni pegarlas en el chat.
+
+## 6. Integración (solo integrador)
+
+- Merges a `main` SERIALIZADOS, uno a uno, en el orden que decida el dueño.
+- Tras cada merge: regenerar motor si tocó `src/`, humo contra `main`,
+  deploy de staging a `pages` (`scripts/deploy_pages.py`), humo contra el
+  vivo, sello nuevo, worklog.
+- Fijar `prod` (FTP a producción) solo con visto bueno explícito del dueño
+  ("promociona").
+
+## 7. Candados técnicos
+
+- `main` está protegida: push directo rechazado; todo entra por PR.
+- El historial de `main` no se reescribe (no force push).

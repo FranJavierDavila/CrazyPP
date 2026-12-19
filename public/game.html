@@ -31460,6 +31460,14 @@ class PingPongGame {
         this.fanfareBanner.group.visible = false;
         this.fanfareBanner.group.scale.setScalar(1);
       }
+      // RAY1 (fase 322) · la higiene de restos también recoge los
+      // haces: cualquier ruta de retirada del fin deja el estado sano.
+      for (let hR1 = 0; hR1 < (this.menuLines || []).length; hR1++) {
+        this.menuLines[hR1].visible = false;
+      }
+      for (let hR1 = 0; hR1 < (this.menuDots || []).length; hR1++) {
+        this.menuDots[hR1].visible = false;
+      }
       this.fanfareT = 0;
       this.fanfareWin = false;
     } catch (eFa) { /* */ }
@@ -32670,6 +32678,17 @@ class PingPongGame {
       this.fanfareBanner.rects = [];
       this.fanfareBanner.datos = null;
       this.fanfareBanner.group.visible = false;
+      // RAY1 (fase 322) · los haces de los mandos mueren CON el
+      // banner: al cerrar deja de correr updateMenu (gate del update)
+      // y el último finAct los dejaba encendidos y CONGELADOS en el
+      // partido siguiente (informe del dueño desde el Campeonato de
+      // la Locura). Escrituras planas, cero asignaciones.
+      for (let hR1 = 0; hR1 < this.menuLines.length; hR1++) {
+        this.menuLines[hR1].visible = false;
+      }
+      for (let hR1 = 0; hR1 < this.menuDots.length; hR1++) {
+        this.menuDots[hR1].visible = false;
+      }
       this._sbRestauraFin();   // FIN7: el marcador de mesa vuelve
     };
     if (arg === 'est') {
@@ -48956,6 +48975,33 @@ class PingPongGame {
     if (presenting && (this.menuOpen || this.inHall || this._arconoOn ||
         finPanelVivo)) {
       this.updateMenu(dt);   // r87: dt para el pulso del medallón
+    } else if (presenting) {
+      // RAY1 (fase 322) · BARRIDO DEFENSIVO (garantía anti-hielo):
+      // sin UI viva ningún haz puede quedar encendido — el gate de
+      // arriba deja de correr updateMenu durante el partido y CUALQUIER
+      // ruta que cierre la cartela sin apagar los haces los congelaba
+      // encendidos hasta el fin de los tiempos (informe del dueño: los
+      // rayos de la cartela de victoria/derrota persistían en el
+      // partido siguiente de campeonato). Coste nulo en el camino
+      // caliente: bucles indexados, sólo escrituras de .visible, CERO
+      // asignaciones (norma Quest).
+      for (let hR1 = 0; hR1 < this.menuLines.length; hR1++) {
+        if (this.menuLines[hR1].visible) {
+          this.menuLines[hR1].visible = false;
+        }
+      }
+      for (let hR1 = 0; hR1 < this.menuDots.length; hR1++) {
+        if (this.menuDots[hR1].visible) {
+          this.menuDots[hR1].visible = false;
+        }
+      }
+      const anillosR1 = this._mesaRings;
+      if (anillosR1) {
+        for (let hR1 = 0; hR1 < anillosR1.length; hR1++) {
+          const anilloR1 = anillosR1[hR1];
+          if (anilloR1 && anilloR1.visible) anilloR1.visible = false;
+        }
+      }
     }
     this.menuFxTick();   // r81 · vida del arco (cascada/pulso/salida), con o sin menú
 
@@ -50684,6 +50730,16 @@ class PingPongGame {
       this.fanfareT += dt;
       if (this.rules.state !== 'over') {
         this.fanfareBanner.group.visible = false;
+        // RAY1 (fase 322) · el autocierra por fotograma (partido
+        // reanudado con el banner abierto — p.ej. el mstart del
+        // anfitrión online) también deja de correr updateMenu: los
+        // haces se apagan AQUÍ, nunca quedan congelados.
+        for (let hR1 = 0; hR1 < this.menuLines.length; hR1++) {
+          this.menuLines[hR1].visible = false;
+        }
+        for (let hR1 = 0; hR1 < this.menuDots.length; hR1++) {
+          this.menuDots[hR1].visible = false;
+        }
         this._sbRestauraFin();   // FIN7: el marcador de mesa vuelve
       } else if (this.fanfareBanner.mode &&
                  this.fanfareBanner.mode !== 'fanf') {

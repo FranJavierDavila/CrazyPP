@@ -1,0 +1,94 @@
+# ============================================================================
+# deploy_prod_ftp.yml — CrazyPP: promoción de versiones aprobadas a tu hosting
+#
+# Colócalo en el repo como: .github/workflows/deploy_prod_ftp.yml
+#
+# DOCTRINA DE RAMAS (importante)
+#   - pages   : STAGING. Aquí deployamos cada iteración para probarla en
+#               franjavierdavila.github.io/CrazyPP. Avanza libremente, sin
+#               compromiso con tu servidor.
+#   - prod    : MARCADOR DE VERSIÓN APROBADA. Solo se mueve cuando tú,
+#               dueño, decides "esta versión va a producción". Cada push a
+#               esta rama fija un commit exacto y dispara la subida FTP.
+#
+# FLUJO
+#   1. Iteraciones acumuladas en pages (staging) hasta que te guste el estado.
+#   2. Dices "promociona" -> se fija el commit aprobado en la rama prod.
+#   3. Este workflow se dispara: sube por FTP SOLO los ficheros cambiados
+#      respecto a lo que ya hay en tu hosting.
+#   4. Entre promociones, staging y producción pueden divergir sin problema:
+#      la rama prod sigue apuntando a la última versión que aprobaste.
+#   5. Vía manual de respaldo para cualquier versión histórica (por SHA):
+#      https://github.com/FranJavierDavila/CrazyPP/archive/<SHA>.zip
+#      (comprobado: funciona incluso con commits huérfanos de pages)
+#   6. Botón manual (pestaña Actions -> Run workflow): si la rama prod existe,
+#      re-despliega prod; si aún no existe, promociona el tip actual de
+#      pages. Así puedes estrenar el sistema sin crear prod antes.
+#
+# ANTES DEL PRIMER USO — crea 3 secrets en el repo
+#   GitHub -> Repo -> Settings -> Secrets and variables -> Actions -> New
+#   repository secret:
+#     FTP_SERVER    host de tu hosting (ej: ftp.tudominio.com)
+#     FTP_USERNAME  usuario FTP
+#     FTP_PASSWORD  contraseña FTP
+#   (quedan encriptados en GitHub; nunca pasan por el chat)
+#
+# NOTAS
+#   - La primera subida es completa (~100 MB, puede tardar); las siguientes
+#     son incrementales gracias al fichero de estado .ftp-deploy-sync-state
+#     .json que la action guarda en tu servidor.
+#   - exclude: la carpeta .github y los metadatos de git NUNCA se suben al
+#     hosting, aunque estén en el árbol desplegado.
+#   - dangerous-cleanse DESACTIVADO por seguridad: si tu carpeta pública
+#     contiene otras cosas (otras webs, .htaccess propios), NO lo actives.
+#     Solo actívalo si la carpeta es EXCLUSIVA del juego.
+#   - El log de cada ejecución queda en la pestaña Actions con el sello de
+#     PAGES-VERSION.txt: sirve de registro de qué versión hay en producción
+#     y cuándo se subió.
+# ============================================================================
+name: Promocion a produccion (FTP)
+
+on:
+  push:
+    branches: [prod]       # se dispara SOLO al fijar una version aprobada
+  workflow_dispatch:       # boton manual para re-ejecutar una subida
+
+concurrency:
+  group: ftp-prod          # nunca dos subidas FTP a la vez
+  cancel-in-progress: false
+
+jobs:
+  ftp-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resuelve qué desplegar (prod si existe, si no pages)
+        run: |
+          if git ls-remote https://github.com/FranJavierDavila/CrazyPP.git refs/heads/prod | grep -q refs/heads/prod; then
+            echo "REF=prod" >> "$GITHUB_ENV"
+          else
+            echo "REF=pages" >> "$GITHUB_ENV"
+            echo "Sin rama prod todavia: promocion directa del staging actual"
+          fi
+
+      - name: Descarga la version a promocionar
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.REF }}
+          fetch-depth: 1
+
+      - name: Sello de la version que se va a subir
+        run: cat PAGES-VERSION.txt || echo "(sin PAGES-VERSION.txt)"
+
+      - name: Sube los cambios por FTP (incremental)
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          # protocol: ftps            # descomenta si tu hosting ofrece FTPS
+          # port: 21                  # 21 para FTP/FTPS, 22 para SFTP
+          server-dir: /public_html/   # carpeta publica confirmada por el dueño
+          exclude: |
+            **/.git*
+            **/.github/**
+          # dangerous-cleanse: false  # descomentalo SOLO si la carpeta es exclusiva del juego

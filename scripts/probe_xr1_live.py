@@ -16,12 +16,15 @@ con navegador real verifica:
       presupuesto y se detienen con enabled=0; emaMs/hz espejados
   G · filtro de pose (mock de grip/mesh): converge con poseFilterEnabled=1
       y NO toca nada con 0
-  H · el árbol servido lleva el sello vigente 3.16.0-AUD18 (sin bump: el
-      integrador lo emite en el merge)
+  H · el árbol servido lleva el sello vigente (leído de VERSION.json — el
+      pin rueda solo con cada sello) y PAGES-VERSION.txt casado (el feed
+      del aviso de versión r98/r126: si difiere, la página se auto-recarga
+      una vez y los evaluate caen en la ventana de navegación)
 
 Uso: python3 scripts/probe_xr1_live.py  (arranca el servidor él mismo)
 """
 import http.server
+import json
 import socketserver
 import subprocess
 import sys
@@ -69,7 +72,11 @@ def main():
 
         async def cuerpo():
             async with async_playwright() as p:
-                b = await p.chromium.launch(args=['--enable-unsafe-swiftshader'])
+                # --disable-dev-shm-usage: /dev/shm del sandbox = 64 MB y el
+                # renderizador SwiftShader muere OOM en la primera
+                # renderización (contexto destruido §182) — lección XR1
+                b = await p.chromium.launch(args=['--enable-unsafe-swiftshader',
+                                                  '--disable-dev-shm-usage'])
                 pg = await b.new_page(viewport={'width': 1280, 'height': 800})
                 errores, consola = [], []
                 pg.on('pageerror', lambda e: errores.append(str(e)))
@@ -96,11 +103,13 @@ def main():
                 afirma('A · la instancia del juego está viva (boot lazy)',
                        boot_ok)
 
-                # H · sello del árbol servido (sin bump)
+                # H · sello del árbol servido (dinámico: VERSION.json manda)
+                SELLO = json.loads(
+                    (RAIZ / 'src' / 'game' / 'VERSION.json').read_text(
+                        encoding='utf-8')).get('version') or ''
                 sello = await pg.evaluate(
                     "() => window.__PP_VERSION || window.VERSION || ''")
-                afirma('H · sello servido = 3.16.0-AUD18 (sin bump)',
-                       sello == '3.16.0-AUD18', sello)
+                afirma('H · sello servido = ' + SELLO, sello == SELLO, sello)
 
                 # B · API del dueño viva
                 api = await pg.evaluate("""() => {

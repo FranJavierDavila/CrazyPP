@@ -1,0 +1,6 @@
+version=3.18.0-AVT5
+fuente_commit=a0a76b0cc4ebe012f5edce39c58702d5f8edbb84
+game_sha256=b6f6bcce941ff9dd9382ddedcbce70122b4534ae2e6f26e074fcf3e1d39f7a8f
+reescrituras=2
+fecha=2026-12-19T17:41:45
+url=https://franjavierdavila.github.io/CrazyPP/

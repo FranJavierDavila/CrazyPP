@@ -1,0 +1,2146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRAZY PING PONG · EL TALLER UGC · Editor de etapas y campeonatos</title>
+<style>
+:root {
+  --bg: #0b1222; --bg2: #101a30; --card: #14203a; --line: #24365c;
+  --tx: #e8eef8; --tx2: #93a5c4; --oro: #fbbf24; --oro2: #f59e0b;
+  --verde: #68d391; --rojo: #fc8181; --cian: #7ec8ff; --violeta: #b794f4;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: radial-gradient(1200px 700px at 50% -140px, #16243f 0%, var(--bg) 55%);
+  color: var(--tx); font: 15px/1.45 "Trebuchet MS", Verdana, sans-serif; min-height: 100vh;
+}
+header { text-align: center; padding: 22px 16px 8px; }
+header h1 {
+  margin: 0; font-size: clamp(22px, 4vw, 32px); letter-spacing: 2px;
+  background: linear-gradient(180deg, #ffe08a, var(--oro)); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+header .sub { color: var(--tx2); margin-top: 6px; font-size: 13px; max-width: 860px; margin-left: auto; margin-right: auto; }
+header .badge {
+  display: inline-block; margin-top: 8px; padding: 3px 14px; border-radius: 20px;
+  border: 1px solid var(--oro); color: var(--oro); font-size: 12px; letter-spacing: 1.5px;
+  background: rgba(251, 191, 36, .08);
+}
+.barra { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; padding: 12px; position: sticky; top: 0; background: rgba(11,18,34,.92); backdrop-filter: blur(6px); z-index: 30; border-bottom: 1px solid var(--line); }
+button {
+  background: linear-gradient(180deg, #1d2c4e, #16233f); color: var(--tx);
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px;
+  font: 700 13px "Trebuchet MS", Verdana, sans-serif; letter-spacing: .4px; cursor: pointer;
+}
+button:hover { border-color: var(--oro); color: var(--oro); }
+button.prim { background: linear-gradient(180deg, #b45309, #92400e); border-color: #d97706; color: #fff7e6; }
+button.prim:hover { filter: brightness(1.12); color: #fff; }
+button.min { padding: 3px 9px; font-size: 12px; border-radius: 7px; }
+button.sel { border-color: var(--oro); color: var(--oro); }
+main { max-width: 1080px; margin: 0 auto; padding: 10px 16px 30px; }
+
+/* ── r-PLANTILLA · raíl de pasos del asistente ─────────────────────────── */
+#rail {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 7px; margin: 14px 0 8px;
+}
+.railPaso {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: #0f1a31; border: 1px solid var(--line); border-radius: 12px;
+  padding: 9px 6px 7px; cursor: pointer; position: relative;
+}
+.railPaso .railNum {
+  position: absolute; top: 4px; left: 6px; font: 800 10px "Trebuchet MS", sans-serif;
+  color: var(--tx2);
+}
+.railPaso .railIco { font-size: 21px; line-height: 1; margin-top: 6px; }
+.railPaso .railNom { font-size: 10px; letter-spacing: .8px; color: var(--tx2); text-align: center; }
+.railPaso.activo { border-color: var(--oro); background: rgba(251, 191, 36, .10); box-shadow: 0 0 14px rgba(251,191,36,.22); }
+.railPaso.activo .railNom, .railPaso.activo .railNum { color: var(--oro); }
+.railPaso.hecho .railNum::after { content: ' ✓'; color: var(--verde); }
+#progreso { height: 7px; border-radius: 6px; background: #0d1729; border: 1px solid var(--line); overflow: hidden; }
+#progresoFill { height: 100%; width: 0; background: linear-gradient(90deg, var(--oro2), var(--oro)); transition: width .25s; }
+
+/* ── pasos (uno visible cada vez) ──────────────────────────────────────── */
+.paso { display: none; }
+.paso.activo { display: block; }
+.paso {
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  margin: 14px 0; overflow: hidden;
+}
+.pasoCab { padding: 16px 20px 6px; }
+.pasoCab h2 { margin: 0; font-size: 19px; letter-spacing: 1.2px; color: var(--oro); display: flex; align-items: center; gap: 10px; }
+.pasoCab .desc { color: var(--tx2); font-size: 13px; margin: 6px 0 0; }
+.paso .cuerpo { padding: 6px 20px 18px; }
+.fila { display: flex; gap: 12px; flex-wrap: wrap; margin: 10px 0; align-items: flex-end; }
+.campo { display: flex; flex-direction: column; gap: 4px; min-width: 150px; flex: 1; }
+.campo label { font-size: 11px; letter-spacing: .8px; color: var(--tx2); text-transform: uppercase; }
+.campo input, .campo select, .campo textarea {
+  background: #0d1729; border: 1px solid var(--line); border-radius: 8px;
+  color: var(--tx); padding: 8px 10px; font: 14px "Trebuchet MS", Verdana, sans-serif; width: 100%;
+}
+.campo input:focus, .campo select:focus, .campo textarea:focus { outline: none; border-color: var(--oro); }
+.campo input[readonly] { color: var(--tx2); }
+.campo.corto { min-width: 90px; flex: 0 0 110px; }
+.campo.largo { flex: 2 1 340px; }
+.campo textarea { min-height: 62px; resize: vertical; }
+.ayuda { color: var(--tx2); font-size: 12px; margin: 4px 0 0; }
+.aviso { border-radius: 10px; padding: 10px 14px; margin: 10px 0; font-size: 13px; border: 1px solid; }
+.aviso.ok { color: var(--verde); border-color: #2d6a4f; background: rgba(104, 211, 145, .07); }
+.aviso.err { color: var(--rojo); border-color: #7c3a3a; background: rgba(252, 129, 129, .07); }
+.aviso.info { color: var(--cian); border-color: #2b5b7e; background: rgba(126, 200, 255, .06); }
+h4.mini { margin: 16px 0 2px; font-size: 12.5px; letter-spacing: 1.2px; color: var(--cian); text-transform: uppercase; }
+
+/* ── caja de RECURSOS que pide el paso ─────────────────────────────────── */
+.recursosCaja {
+  margin: 16px 20px 18px; border: 1px dashed #3b5387; border-radius: 12px;
+  background: rgba(126, 200, 255, .05); overflow: hidden;
+}
+.recCab {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 9px 14px; font-size: 12.5px; letter-spacing: 1.2px; color: var(--cian);
+  border-bottom: 1px dashed #3b5387; background: rgba(126, 200, 255, .07);
+}
+.recCab .recCont { margin-left: auto; color: var(--tx2); letter-spacing: 0; }
+.recLista { padding: 8px 14px 10px; }
+.recRow { display: flex; align-items: center; gap: 9px; padding: 5px 0; font-size: 13.5px; flex-wrap: wrap; }
+.recRow .fich { font: 700 12.5px monospace; color: var(--oro); background: #0d1729; border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
+.recRow .porque { color: var(--tx2); font-size: 12.5px; flex: 1; min-width: 160px; }
+.recRow.listo .fich { color: var(--verde); border-color: #2d6a4f; }
+.recRow.listo .porque { text-decoration: line-through; opacity: .6; }
+.recRow label.recTengo { display: flex; gap: 6px; align-items: center; cursor: pointer; font-size: 12px; color: var(--tx2); white-space: nowrap; }
+.recRow input { accent-color: var(--verde); width: auto; }
+.recVacia { color: var(--tx2); font-size: 12.5px; padding: 2px 0; }
+
+/* ── etapas del camino ─────────────────────────────────────────────────── */
+.etapa {
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 10px 0; background: #0f1a31;
+}
+.etapa .cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.etapa .num {
+  background: linear-gradient(180deg, var(--oro), var(--oro2)); color: #1a1206;
+  font-weight: 900; border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.etapa .titulo { font-weight: 800; letter-spacing: .5px; flex: 1; min-width: 140px; }
+.etapa .kind { font-size: 11px; border: 1px solid var(--line); border-radius: 20px; padding: 3px 10px; color: var(--cian); letter-spacing: 1px; }
+.etapa.duelo .kind { color: var(--violeta); }
+.etapa .reglas { border-top: 1px dashed var(--line); margin-top: 10px; padding-top: 6px; }
+#mapaCaja { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-top: 8px; max-width: 720px; background: #0d1729; }
+#mapaCaja img { display: block; width: 100%; cursor: crosshair; user-select: none; -webkit-user-drag: none; }
+.marcaNodo {
+  position: absolute; transform: translate(-50%, -50%); pointer-events: none;
+  border: 2px solid var(--cian); border-radius: 50%; box-shadow: 0 0 0 2px rgba(0,0,0,.45), inset 0 0 12px rgba(126,200,255,.35);
+  color: var(--cian); font: 800 12px "Trebuchet MS", sans-serif; display: flex; align-items: center; justify-content: center;
+}
+#mapaWrap { position: relative; }
+.chk { display: flex; gap: 7px; align-items: center; font-size: 13px; color: var(--tx); margin: 3px 0; }
+.chk input { accent-color: var(--oro); width: auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line); border-radius: 16px; padding: 3px 10px; font-size: 12px; cursor: pointer; user-select: none;
+}
+.chip.on { border-color: var(--oro); color: var(--oro); background: rgba(251, 191, 36, .08); }
+.listaTx .liTx { display: flex; gap: 8px; margin: 5px 0; }
+.listaTx .liTx input { flex: 1; }
+
+/* ── nav inferior del asistente ────────────────────────────────────────── */
+.navPaso {
+  position: sticky; bottom: 0; z-index: 25; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  padding: 10px 16px; background: rgba(11,18,34,.94); backdrop-filter: blur(6px);
+  border-top: 1px solid var(--line); max-width: 1080px; margin: 0 auto;
+}
+.navPaso #pasoInfo { flex: 1; text-align: center; color: var(--tx2); font-size: 13px; letter-spacing: .6px; }
+.navPaso #pasoInfo b { color: var(--oro); }
+.cobBadge {
+  border: 1px solid var(--line); border-radius: 20px; padding: 4px 12px; font-size: 12px; color: var(--violeta);
+  background: rgba(183, 148, 244, .07); white-space: nowrap;
+}
+
+footer { text-align: center; color: var(--tx2); font-size: 12px; padding: 26px 10px 34px; }
+footer b { color: var(--oro); }
+dialog {
+  background: var(--card); color: var(--tx); border: 1px solid var(--line);
+  border-radius: 14px; max-width: 640px; width: 92vw; padding: 18px 22px;
+}
+dialog::backdrop { background: rgba(4, 8, 16, .72); }
+dialog h3 { margin: 0 0 10px; color: var(--oro); letter-spacing: 1px; }
+dialog pre {
+  background: #0d1729; border: 1px solid var(--line); border-radius: 10px;
+  padding: 12px; font-size: 12.5px; overflow: auto; max-height: 46vh; white-space: pre-wrap;
+}
+.kbd { background: #0d1729; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; font: 700 12px monospace; }
+/* tarjetas de preset del diálogo de nueva plantilla */
+.presetGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.presetCard {
+  display: flex; flex-direction: column; gap: 6px; text-align: left; align-items: flex-start;
+  background: #0f1a31; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+}
+.presetCard b { color: var(--oro); font-size: 13px; letter-spacing: .4px; }
+.presetCard span { color: var(--tx2); font-size: 12px; line-height: 1.4; }
+.presetCard:hover { border-color: var(--oro); }
+.resetRow { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+
+@media (max-width: 640px) {
+  #rail { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+  .railPaso .railNom { display: none; }
+  .campo.corto { flex: 1 1 40%; }
+  .pasoCab h2 { font-size: 16px; }
+  .paso .cuerpo { padding: 6px 12px 14px; }
+  .recursosCaja { margin: 12px 12px 14px; }
+}
+
+/* ── r-SIMULADOR · maqueta 3D de la estancia en ventana flotante ─────────
+   Diorama CSS puro (sin librerías: funciona por file:// y sin red).       */
+#simWin {
+  position: fixed; z-index: 90; min-width: 300px; min-height: 240px;
+  background: rgba(11, 18, 34, .96); border: 1px solid var(--oro);
+  border-radius: 14px; box-shadow: 0 18px 60px rgba(0, 0, 0, .6);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#simWin[hidden] { display: none; }
+.simBar {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px;
+  background: linear-gradient(180deg, #1d2c4e, #16233f);
+  border-bottom: 1px solid var(--line); cursor: move; user-select: none;
+}
+.simBar .simTitulo { font: 800 13px "Trebuchet MS", Verdana, sans-serif; letter-spacing: 1.2px; color: var(--oro); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.simBar button { padding: 3px 9px; font-size: 12px; border-radius: 7px; cursor: pointer; }
+.simCuerpo { flex: 1; position: relative; overflow: hidden; }
+.simVista {
+  position: absolute; inset: 0; cursor: grab; touch-action: none;
+  perspective: 1100px; perspective-origin: 50% 42%; overflow: hidden;
+}
+.simVista.arrastre { cursor: grabbing; }
+.simMundo {
+  position: absolute; left: 50%; top: 54%; width: 0; height: 0;
+  transform-style: preserve-3d;
+}
+.simMundo > div { position: absolute; transform-origin: 50% 50%; transform-style: preserve-3d; }
+.simCara { border: 1px solid rgba(126, 200, 255, .25); }
+.simCara.montado { border-color: rgba(104, 211, 145, .55); }
+.simCara.fantasma { opacity: .10; border-style: dashed; }
+.simProp {
+  display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px;
+  border-radius: 6px; text-align: center; overflow: hidden;
+}
+.simProp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: rgba(13, 23, 41, .82); }
+.simProp.montado { background: rgba(104, 211, 145, .14); border: 1px solid rgba(104, 211, 145, .65); box-shadow: 0 0 12px rgba(104, 211, 145, .25); }
+.simProp.fantasma { background: rgba(147, 165, 196, .06); border: 1.5px dashed #55719f; opacity: .75; }
+.simProp .simIco { font-size: 20px; line-height: 1; }
+.simProp .simTag {
+  font: 700 8.5px "Trebuchet MS", sans-serif; letter-spacing: .3px; color: var(--tx2);
+  max-width: 96%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: rgba(11, 18, 34, .55); border-radius: 4px; padding: 1px 4px; position: relative; z-index: 2;
+}
+.simProp.montado .simTag { color: var(--verde); }
+.simMesaTop { background: linear-gradient(135deg, #17457f, #1d5aa8); border: 1px solid #2b6fc4; }
+.simMesaTop .simLinea { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, .8); transform: translateX(-50%); }
+.simMesaBorde { position: absolute; background: #0c2c52; border-radius: 2px; }
+.simRed { background: rgba(233, 240, 250, .88); border: 1px solid #fff; background-image: repeating-linear-gradient(90deg, rgba(255,255,255,.16) 0 1px, transparent 1px 5px), repeating-linear-gradient(0deg, rgba(255,255,255,.16) 0 1px, transparent 1px 5px); }
+.simPata { background: #0a1e3a; border: 1px solid #1b3a66; }
+.simPisoMontado { background: repeating-linear-gradient(45deg, #14263f 0 14px, #0f1e33 14px 28px); }
+.simPisoFantasma { background: repeating-linear-gradient(45deg, rgba(20,38,63,.35) 0 14px, rgba(15,30,51,.35) 14px 28px); }
+.simNota { position: absolute; font-size: 14px; color: var(--cian); animation: simNota 2.6s linear infinite; }
+@keyframes simNota { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: .95; } 100% { transform: translateY(-46px); opacity: 0; } }
+.simCartelEtapas { background: rgba(251, 191, 36, .10); border: 1px solid var(--oro); color: var(--oro); display: flex; align-items: center; justify-content: center; font: 800 10px "Trebuchet MS", sans-serif; letter-spacing: 1px; text-align: center; border-radius: 6px; }
+.simPie {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  padding: 7px 12px; border-top: 1px solid var(--line); background: rgba(13, 23, 41, .8);
+  font-size: 11.5px; color: var(--tx2); letter-spacing: .4px;
+}
+.simPie .simCont { color: var(--oro); font-weight: 800; }
+.simPie .simAyu { flex: 1; text-align: right; opacity: .8; }
+.simResize { position: absolute; right: 1px; bottom: 1px; width: 16px; height: 16px; cursor: nwse-resize; z-index: 3; }
+.simResize::before { content: '◢'; color: var(--tx2); font-size: 11px; position: absolute; right: 1px; bottom: 1px; }
+#btnSim { white-space: nowrap; }
+#btnSim.sel { border-color: var(--oro); color: var(--oro); }
+@media (max-width: 640px) {
+  #simWin { left: 2vw !important; top: 3vh !important; width: 96vw !important; height: 62vh !important; }
+  .simBar { cursor: default; }
+}
+
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ CRAZY PING PONG · EL TALLER UGC</h1>
+  <div class="badge">PLANTILLA GUIADA · 3.0</div>
+  <div class="sub">Una plantilla desde la que trabajar: recorre los <b>11 pasos</b>, te irá <b>pidiendo los recursos</b> (artes, sonidos, poses…) uno a uno y cubre <b>TODAS las variables</b> del manifest para montar o editar un campeonato completo. Todo local, todo offline.</div>
+</header>
+
+<div class="barra">
+  <label style="display:contents"><input type="file" id="cargaMan" accept=".json,application/json" hidden>
+    <button id="btnCargar">📂 Cargar manifest.json</button></label>
+  <button id="btnPlantilla">🌱 Nueva plantilla…</button>
+  <button id="btnValidar" class="prim">✔ Validar</button>
+  <button id="btnExportar" class="prim">⬇ Exportar manifest.json</button>
+  <button id="btnGuia">📖 Guía</button>
+  <button id="btnSim">🧊 Simulador</button>
+</div>
+
+<main>
+  <div id="rail"></div>
+  <div id="progreso"><div id="progresoFill"></div></div>
+  <div id="estado" class="aviso info">Cargando la plantilla…</div>
+
+  <!-- ══ PASO 1 · IDENTIDAD ══ -->
+  <section class="paso" id="paso-identidad" data-nom="IDENTIDAD" data-ico="🪪">
+    <div class="pasoCab"><h2><span>🪪</span> PASO 1 · IDENTIDAD DEL CAMPEONATO</h2>
+      <p class="desc">El nombre que verán los jugadores en el menú y la tienda del HUB, la carpeta donde vivirá y su temporada de activación.</p></div>
+    <div class="cuerpo">
+      <div class="fila">
+        <div class="campo corto"><label>id (carpeta) · se normaliza al exportar</label><input id="f_id" placeholder="bosque"></div>
+        <div class="campo corto"><label>versión</label><input id="f_version" type="number" min="1" step="1"></div>
+        <div class="campo corto"><label>estado</label>
+          <select id="f_estado">
+            <option>borrador</option><option>validacion</option><option>listo</option>
+            <option>publicado</option><option>desactivado</option>
+          </select></div>
+        <div class="campo"><label>tema (libre)</label><input id="f_tema" placeholder="halloween / circo / espacio…"></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><label>título (ES) · máx 40</label><input id="f_titulo_es" maxlength="40"></div>
+        <div class="campo"><label>título (EN)</label><input id="f_titulo_en" maxlength="40"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>descripción (ES) · máx 400 · se ve en la tienda</label><textarea id="f_desc_es" maxlength="400"></textarea></div>
+        <div class="campo largo"><label>descripción (EN)</label><textarea id="f_desc_en" maxlength="400"></textarea></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>storage (deriva del id)</label><input id="f_storage" readonly></div>
+        <div class="campo largo"><label>carpeta de assets (obligatoria)</label><input id="f_assets" placeholder="assets/"><p class="ayuda">Ruta de la carpeta de recursos del campeonato — el cargador la exige. Normalmente <span class="kbd">assets/</span> tal cual.</p></div>
+        <div class="campo largo"><label>nota de versión (notes +)</label><input id="f_note" placeholder="v2 · qué cambia en esta versión"></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>ventana · desde (MM-DD o YYYY-MM-DD)</label><input id="f_ventana_desde" placeholder="10-01"></div>
+        <div class="campo corto"><label>ventana · hasta</label><input id="f_ventana_hasta" placeholder="11-03"></div>
+        <div class="campo"><label>temporada (opcional)</label>
+          <p class="ayuda">Activación por fechas: fuera de la ventana el campeonato NO sale en el menú (?champ=&lt;id&gt; lo abre para previsualizar). <b>MM-DD</b> se repite cada año (temporadas); <b>YYYY-MM-DD</b> es un evento puntual. Giro de año permitido (10-01→01-06). Vacío = siempre activo. Ajustable después con <span class="kbd">scripts/catalogo_champs.py ventana &lt;id&gt;</span>.</p></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="identidad">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="identidad"></span></div>
+      <div class="recLista" data-lista="identidad"><p class="recVacia">Ninguno: este paso sólo lleva palabras. Los ficheros llegan a partir del paso 2.</p></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 2 · RIVAL ══ -->
+  <section class="paso" id="paso-rival" data-nom="RIVAL" data-ico="👹">
+    <div class="pasoCab"><h2><span>👹</span> PASO 2 · EL RIVAL Y SUS POSES</h2>
+      <p class="desc">Quién te espera al otro lado de la mesa: nombre, carácter y el ELenco de poses (sprites) que hay que dibujar. Cada pose marcada es un fichero que el paso te pide abajo.</p></div>
+    <div class="cuerpo">
+      <div class="fila">
+        <div class="campo"><label>nombre del rival</label><input id="f_rival_nombre" maxlength="14"></div>
+        <div class="campo corto"><label>kind (motor)</label>
+          <select id="f_rival_kind"><option>stock</option><option>clown</option><option>wizard</option><option>forajido</option></select></div>
+        <div class="campo corto"><label>etiqueta (oppLabel)</label><input id="f_opp" maxlength="14" placeholder="rival"></div>
+        <div class="campo corto"><label>alto (m)</label><input id="f_rival_alto" type="number" step="0.05" min="1.2" max="3"></div>
+        <div class="campo corto"><label>ext arte</label>
+          <select id="f_rival_ext"><option>webp</option><option>png</option></select></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>agresividad 1-5</label><input id="f_rival_agresividad" type="number" min="1" max="5" step="1"></div>
+        <div class="campo corto"><label>precisión 1-5</label><input id="f_rival_precision" type="number" min="1" max="5" step="1"></div>
+        <div class="campo corto"><label>constancia 1-5</label><input id="f_rival_constancia" type="number" min="1" max="5" step="1"></div>
+        <div class="campo corto"><label>cerebro</label>
+          <select id="f_rival_cerebro"><option>equilibrado</option><option>agresivo</option><option>defensivo</option></select></div>
+        <div class="campo"><label>carácter</label><input id="f_rival_caracter" maxlength="16" placeholder="siniestro / frio / feliz…"></div>
+      </div>
+      <div class="fila"><div class="campo largo"><label>celebración (texto)</label><input id="f_rival_celebracion" maxlength="90"></div></div>
+      <h4 class="mini">poses del rival (elenco de sprites)</h4>
+      <div class="fila"><div class="campo largo">
+        <label>estados que TIENES dibujados en assets/&lt;estado&gt;.&lt;ext&gt; · el conjunto rico usa 12</label>
+        <div class="chips" id="chipsEstados"></div>
+        <p class="ayuda">«present» es la base del standee (<span class="kbd">rivalVisual.base</span>). Cada chip encendido pide un fichero en la caja de recursos de este paso.</p>
+      </div></div>
+      <h4 class="mini">visual avanzado (rivalVisual)</h4>
+      <div class="fila">
+        <div class="campo corto"><label>modo</label><input id="f_rv_modo" placeholder="precarga"></div>
+        <div class="campo corto"><label>base del standee</label><input id="f_rv_base" placeholder="present.webp"></div>
+        <div class="campo corto"><label>anchoFijo (0=auto)</label><input id="f_rv_ancho" type="number" step="0.05" min="0" max="3"></div>
+        <div class="campo corto"><label>material</label><input id="f_rv_material" placeholder="basic"></div>
+        <div class="campo corto"><label>alphaTest</label><input id="f_rv_alpha" type="number" step="0.05" min="0" max="1"></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_rv_aspecto"><span>aspecto (mantiene proporción del sprite)</span></div></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_flot_activo"><span>flotación del standee</span></div></div>
+        <div class="campo corto"><label>flotación · amplitud</label><input id="f_flot_amp" type="number" step="0.002" min="0" max="0.1"></div>
+        <div class="campo corto"><label>flotación · periodo (s)</label><input id="f_flot_per" type="number" step="0.1" min="0.2" max="10"></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="rival">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="rival"></span></div>
+      <div class="recLista" data-lista="rival"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 3 · SALA ══ -->
+  <section class="paso" id="paso-sala" data-nom="SALA" data-ico="🏛">
+    <div class="pasoCab"><h2><span>🏛</span> PASO 3 · SALA Y DECORADO</h2>
+      <p class="desc">La estancia donde se juega: seis planos (suelo, techo y cuatro paredes) más los troqueles PNG que se apoyan en la pared trasera.</p></div>
+    <div class="cuerpo">
+      <div class="fila">
+        <div class="campo"><label>floor (suelo)</label><input id="f_room_floor" placeholder="assets/sala_floor.jpg"></div>
+        <div class="campo"><label>ceil (techo)</label><input id="f_room_ceil"></div>
+        <div class="campo"><label>back (pared trasera)</label><input id="f_room_back"></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><label>front (detrás del jugador)</label><input id="f_room_front"></div>
+        <div class="campo"><label>left</label><input id="f_room_left"></div>
+        <div class="campo"><label>right</label><input id="f_room_right"></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>tint final (decimal)</label><input id="f_tint_final" type="number" step="1" placeholder="0x2a4d2a → 2770474"><p class="ayuda">Tinte aplicado a la sala en la última ronda (hex convertido a decimal).</p></div>
+      </div>
+      <div class="fila">
+        <button class="min" id="btnAddDecor">+ TROQUEL (decor)</button>
+        <span class="ayuda">PNG con canal ALFA real — el recorte es el alfa, sin borde añadido. Se colocan junto a la pared trasera (x metros, z negros hacia el fondo).</span>
+      </div>
+      <div id="listaDecor"></div>
+    </div>
+    <div class="recursosCaja" data-rec="sala">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="sala"></span></div>
+      <div class="recLista" data-lista="sala"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 4 · AUDIO ══ -->
+  <section class="paso" id="paso-audio" data-nom="AUDIO" data-ico="🎵">
+    <div class="pasoCab"><h2><span>🎵</span> PASO 4 · BSO, RISAS Y SINCRONÍA</h2>
+      <p class="desc">La música del campeonato, la risa del rival y cómo se comporta el tema entre rondas (fade, renacer, compuerta de inicio).</p></div>
+    <div class="cuerpo">
+      <div class="fila">
+        <div class="campo"><label>música (bso)</label><input id="f_audio_music" placeholder="assets/bso.wav"></div>
+        <div class="campo corto"><label>vol música 0-1</label><input id="f_audio_vol" type="number" step="0.02" min="0" max="1"></div>
+        <div class="campo"><label>risa (sounds.laugh)</label><input id="f_audio_laugh" placeholder="assets/risas.mp3"></div>
+      </div>
+      <h4 class="mini">opciones de la música (musicOpts)</h4>
+      <div class="fila">
+        <div class="campo corto"><label>fadeIn (s)</label><input id="f_mo_fadein" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo corto"><label>syncMode</label><input id="f_mo_sync" placeholder="ramp"></div>
+        <div class="campo corto"><label>stopFade (s)</label><input id="f_mo_stopfade" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_mo_ancla"><span>ancla (sigue al reloj del juego)</span></div></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_mo_gatestart"><span>gateStart (compuerta de inicio)</span></div></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_mo_gateon"><span>gateOn (compuerta activa)</span></div></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_mo_renace"><span>renace (rearranca por ronda)</span></div></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="audio">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="audio"></span></div>
+      <div class="recLista" data-lista="audio"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 5 · CAMINO ══ -->
+  <section class="paso" id="paso-camino" data-nom="CAMINO" data-ico="⚔">
+    <div class="pasoCab"><h2><span>⚔</span> PASO 5 · EL CAMINO DE ETAPAS</h2>
+      <p class="desc">El corazón del campeonato: duelos ↔ pruebas alternos terminando en DUELO FINAL, la curva de dificultad y la ruta Leyenda NG+.</p></div>
+    <div class="cuerpo">
+      <div class="fila">
+        <button class="min" id="btnAddDuelo">+ DUELO</button>
+        <button class="min" id="btnAddPrueba">+ PRUEBA (dianas)</button>
+        <span class="ayuda" id="infoCamino"></span>
+      </div>
+      <div id="listaEtapas"></div>
+      <h4 class="mini">dificultad y métrica</h4>
+      <div class="fila">
+        <div class="campo corto"><label>patrón</label>
+          <select id="f_patron"><option value="duelo_prueba">duelo_prueba</option><option value="pruebas">pruebas</option><option value="libre">libre</option></select></div>
+        <div class="campo corto"><label>difMul</label>
+          <select id="f_difMul"><option value="0.85">0.85 · fácil</option><option value="1" selected>1.0 · media</option><option value="1.18">1.18 · difícil</option></select></div>
+        <div class="campo corto"><label>paso (curva)</label><input id="f_paso" type="number" step="0.01" min="0" max="0.4"></div>
+        <div class="campo corto"><label>difFinal</label><input id="f_difFinal" type="number" step="0.01" min="1" max="2.2"></div>
+        <div class="campo corto"><label>duelo · puntos</label><input id="f_duelo_puntos" type="number" step="1" min="1" max="30"><p class="ayuda">Puntos por victoria de duelo.</p></div>
+        <div class="campo corto"><label>métrica</label>
+          <select id="f_worldMetric"><option>wins</option><option selected>duelwins</option><option>puntos</option></select></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo">
+          <label>tabla de dificultad manual (JSON opcional · sustituye a la fórmula)</label>
+          <textarea id="f_tabla_json" placeholder='[{"aiMul":1.0,"chance":0.3,"cooldown":13,"primer":8,"warn":2}, …]'></textarea>
+          <p class="ayuda">Una entrada por etapa (aiMul, chance, cooldown, primer, warn). Déjalo vacío para usar la fórmula (difMul/paso/difFinal). JSON inválido NO se exporta.</p>
+        </div>
+      </div>
+      <h4 class="mini">ruta leyenda NG+ (camino.leyenda)</h4>
+      <div class="fila">
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_leg_activa"><span>leyenda activa (NG+ sobre el camino)</span></div></div>
+        <div class="campo corto"><label>aiMulMul</label><input id="f_leg_aiMulMul" type="number" step="0.01" min="1" max="3"></div>
+        <div class="campo corto"><label>chanceSuma</label><input id="f_leg_chanceSuma" type="number" step="0.01" min="0" max="1"></div>
+        <div class="campo corto"><label>chanceMax</label><input id="f_leg_chanceMax" type="number" step="0.05" min="0" max="1"></div>
+        <div class="campo corto"><label>pruebaExtra</label><input id="f_leg_pruebaExtra" type="number" step="1" min="0" max="3"></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>cooldownResta</label><input id="f_leg_cdResta" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo corto"><label>cooldownMin</label><input id="f_leg_cdMin" type="number" step="0.5" min="1" max="30"></div>
+        <div class="campo corto"><label>primerResta</label><input id="f_leg_primerResta" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo corto"><label>primerMin</label><input id="f_leg_primerMin" type="number" step="0.5" min="1" max="30"></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="camino">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="camino"></span></div>
+      <div class="recLista" data-lista="camino"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 6 · MAPA ══ -->
+  <section class="paso" id="paso-mapa" data-nom="MAPA" data-ico="🗺">
+    <div class="pasoCab"><h2><span>🗺</span> PASO 6 · EL MAPA DEL CAMINO</h2>
+      <p class="desc">El póster que ve el jugador entre etapas. En modo «arte» cargas el póster y PICAS cada medallón con un clic — un nodo por etapa, en orden.</p></div>
+    <div class="cuerpo">
+      <div class="fila">
+        <div class="campo corto"><label>modo</label>
+          <select id="f_mapa_modo"><option value="canvas">canvas (dibujado)</option><option value="arte">arte (póster del dueño)</option></select></div>
+        <div class="campo"><label>ruta del póster (assets/…)</label><input id="f_mapa_arte" placeholder="assets/mapa.webp"></div>
+        <div class="campo corto"><label>ancho plano (m)</label><input id="f_mapa_planoW" type="number" step="0.02" min="0.8" max="3"></div>
+        <div class="campo corto"><label>rotY</label><input id="f_mapa_rotY" type="number" step="0.02"></div>
+      </div>
+      <div class="fila" id="filaMapaArte">
+        <div class="campo largo">
+          <label>cargar imagen del póster para PICAR nodos (no se sube: sólo mide)</label>
+          <input type="file" id="cargaMapa" accept="image/*">
+        </div>
+        <button class="min" id="btnNodoClear">Vaciar nodos</button>
+      </div>
+      <div id="mapaCaja" hidden><div id="mapaWrap"></div></div>
+      <div class="fila"><span class="ayuda" id="infoNodos"></span></div>
+      <div id="listaNodos"></div>
+    </div>
+    <div class="recursosCaja" data-rec="mapa">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="mapa"></span></div>
+      <div class="recLista" data-lista="mapa"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 7 · PODERES ══ -->
+  <section class="paso" id="paso-poderes" data-nom="PODERES" data-ico="✨">
+    <div class="pasoCab"><h2><span>✨</span> PASO 7 · SUPERPODERES DEL RIVAL</h2>
+      <p class="desc">La bolsa de poderes del rival, el disparador global (powerTrigger) y el medallón PNG de cada poder.</p></div>
+    <div class="cuerpo">
+      <h4 class="mini">disparador global (powerTrigger)</h4>
+      <div class="fila">
+        <div class="campo corto"><label>chance</label><input id="f_pt_chance" type="number" step="0.01" min="0" max="1"></div>
+        <div class="campo corto"><label>cooldown (s)</label><input id="f_pt_cooldown" type="number" step="0.5" min="4"></div>
+        <div class="campo corto"><label>minRallyHits</label><input id="f_pt_minrally" type="number" step="1" min="0" max="20"></div>
+        <div class="campo corto"><label>warn (s)</label><input id="f_pt_warn" type="number" step="0.5" min="0" max="10"></div>
+        <div class="campo corto"><label>primerCd (s)</label><input id="f_pt_primer" type="number" step="0.5" min="0" max="30"></div>
+        <div class="campo corto"><label>garantiaS (s)</label><input id="f_pt_garantia" type="number" step="1" min="0" max="60"></div>
+        <div class="campo corto"><label>bolsa</label>
+          <select id="f_pt_bolsa"><option>rotatoria</option><option>antirepeticion</option></select></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>postCdMin (s)</label><input id="f_pt_postmin" type="number" step="0.5" min="0" max="60"></div>
+        <div class="campo corto"><label>postCdMax (s)</label><input id="f_pt_postmax" type="number" step="0.5" min="0" max="60"></div>
+        <span class="ayuda">Tras cada poder, el siguiente espera un cooldown aleatorio entre postCdMin y postCdMax. garantiaS dispara uno sí o sí si llevas ese tiempo sin ver ninguno.</span>
+      </div>
+      <div class="fila">
+        <button class="min" id="btnAddPoder">+ PODER</button>
+        <span class="ayuda">En activacion «rally» manda el chance del poder; en «puntos» manda cadaCuantos.</span>
+      </div>
+      <div id="listaPoderes"></div>
+    </div>
+    <div class="recursosCaja" data-rec="poderes">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="poderes"></span></div>
+      <div class="recLista" data-lista="poderes"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 8 · PRUEBAS ══ -->
+  <section class="paso" id="paso-pruebas" data-nom="PRUEBAS" data-ico="🎯">
+    <div class="pasoCab"><h2><span>🎯</span> PASO 8 · MECÁNICA DE LAS PRUEBAS (dianas)</h2>
+      <p class="desc">El solucionador de dianas que usan todas las pruebas: dónde aparecen los objetivos, cuántos caben vivos, el anclaje de la diana en mano y los tiempos.</p></div>
+    <div class="cuerpo">
+      <h4 class="mini">aparición de objetivos (spawn)</h4>
+      <div class="fila">
+        <div class="campo corto"><label>spawnX</label><input id="f_pr_spawnX" type="number" step="0.01" min="0" max="2"></div>
+        <div class="campo corto"><label>spawnYMin</label><input id="f_pr_ymin" type="number" step="0.01" min="0" max="2"></div>
+        <div class="campo corto"><label>spawnYMax</label><input id="f_pr_ymax" type="number" step="0.01" min="0" max="2"></div>
+        <div class="campo corto"><label>spawnZMin</label><input id="f_pr_zmin" type="number" step="0.01" min="-4" max="0"></div>
+        <div class="campo corto"><label>spawnZMax</label><input id="f_pr_zmax" type="number" step="0.01" min="-4" max="0"></div>
+        <div class="campo corto"><label>radio</label><input id="f_pr_radio" type="number" step="0.005" min="0.05" max="0.4"></div>
+      </div>
+      <div class="fila">
+        <div class="campo corto"><label>maxVivas (p. ej. 2,4)</label><input id="f_pr_maxvivas" placeholder="2,4"><p class="ayuda">Máximo de objetivos simultáneos por dificultad, separados por comas.</p></div>
+        <div class="campo corto"><label>recambioMs</label><input id="f_pr_recambio" type="number" step="50" min="100" max="5000"></div>
+        <div class="campo corto"><label>deadT (s)</label><input id="f_pr_deadT" type="number" step="0.1" min="0" max="3"></div>
+      </div>
+      <h4 class="mini">anclaje de la diana en mano (hold)</h4>
+      <div class="fila">
+        <div class="campo corto"><label>hold · x</label><input id="f_pr_hold_x" type="number" step="0.05" min="-1" max="1"></div>
+        <div class="campo corto"><label>hold · z</label><input id="f_pr_hold_z" type="number" step="0.05" min="-3" max="1"></div>
+        <div class="campo corto"><label>hold · T (s)</label><input id="f_pr_hold_T" type="number" step="0.1" min="0" max="10"></div>
+        <div class="campo corto"><label>hold · H</label><input id="f_pr_hold_H" type="number" step="0.02" min="0" max="1"></div>
+      </div>
+      <h4 class="mini">tiempos</h4>
+      <div class="fila">
+        <div class="campo corto"><label>tiempoBase (s)</label><input id="f_pr_tbase" type="number" step="1" min="5" max="120"></div>
+        <div class="campo corto"><label>tiempoPorObjetivo (s)</label><input id="f_pr_tpor" type="number" step="1" min="0" max="60"></div>
+        <div class="campo corto"><label>tiempoMax (s)</label><input id="f_pr_tmax" type="number" step="5" min="10" max="300"></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="pruebas">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="pruebas"></span></div>
+      <div class="recLista" data-lista="pruebas"><p class="recVacia">Ninguno: la mecánica de dianas no lleva ficheros propios.</p></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 9 · TEXTOS ══ -->
+  <section class="paso" id="paso-textos" data-nom="TEXTOS" data-ico="💬">
+    <div class="pasoCab"><h2><span>💬</span> PASO 9 · TEXTOS DEL JUEGO (i18n ES/EN)</h2>
+      <p class="desc">Todas las frases que el campeonato pinta en pantalla, en los dos idiomas. Los corchetes son plantillas que rellena el juego ({n}, {nombre}).</p></div>
+    <div class="cuerpo">
+      <div class="fila">
+        <div class="campo largo"><label>bienvenida (ES)</label><input id="f_i18n_bienvenida_es"></div>
+        <div class="campo largo"><label>bienvenida (EN)</label><input id="f_i18n_bienvenida_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>título de las normas (ES)</label><input id="f_i18n_instr_titulo_es"></div>
+        <div class="campo largo"><label>rules title (EN)</label><input id="f_i18n_instr_titulo_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo">
+          <label>normas / instrucciones de las PRUEBAS (una línea por norma — ES)</label>
+          <div class="listaTx" id="listaInstrEs"></div>
+          <button class="min" data-addtx="instrEs">+ línea ES</button>
+        </div>
+        <div class="campo largo">
+          <label>normas / instructions (EN)</label>
+          <div class="listaTx" id="listaInstrEn"></div>
+          <button class="min" data-addtx="instrEn">+ línea EN</button>
+        </div>
+      </div>
+      <h4 class="mini">frases de ronda y leyenda</h4>
+      <div class="fila">
+        <div class="campo largo"><label>duelo_vs (ES) · {n} = ronda</label><input id="f_duelo_vs_es"></div>
+        <div class="campo largo"><label>duelo_vs (EN)</label><input id="f_duelo_vs_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>prueba_vs (ES) · {nombre} {n}</label><input id="f_prueba_vs_es"></div>
+        <div class="campo largo"><label>prueba_vs (EN)</label><input id="f_prueba_vs_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>sello_leyenda (ES) · {n}</label><input id="f_sello_es"></div>
+        <div class="campo largo"><label>sello_leyenda (EN)</label><input id="f_sello_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>leyenda_medalla (ES)</label><input id="f_medalla_es"></div>
+        <div class="campo largo"><label>leyenda_medalla (EN)</label><input id="f_medalla_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>coronacion_titulo (ES)</label><input id="f_coro_i18n_es"></div>
+        <div class="campo largo"><label>coronacion_titulo (EN)</label><input id="f_coro_i18n_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>coronacion_msg (ES)</label><input id="f_coro_msg_i18n_es"></div>
+        <div class="campo largo"><label>coronacion_msg (EN)</label><input id="f_coro_msg_i18n_en"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>reset_ok (ES)</label><input id="f_reset_es"></div>
+        <div class="campo largo"><label>reset_ok (EN)</label><input id="f_reset_en"></div>
+      </div>
+      <div class="fila"><span class="ayuda">💡 Si el campeonato tiene CARTEL DEL ARTISTA (<span class="kbd">assets/normas_&lt;id&gt;.png</span> 1024×512 con hueco central), el juego pinta estas líneas SOBRE el arte. Pídele el hueco interior a quien hizo el cartel.</span></div>
+    </div>
+    <div class="recursosCaja" data-rec="textos">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="textos"></span></div>
+      <div class="recLista" data-lista="textos"><p class="recVacia">Ninguno… salvo el cartel del artista opcional: pídelo en el paso 10 si lo vas a usar.</p></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 10 · CORONACIÓN ══ -->
+  <section class="paso" id="paso-final" data-nom="CORONACIÓN" data-ico="🏆">
+    <div class="pasoCab"><h2><span>🏆</span> PASO 10 · TROFEO, CORONACIÓN Y RECOMPENSAS</h2>
+      <p class="desc">El final feliz: el trofeo que ganas, la ceremonia de coronación, las estadísticas que se enseñan y el poder especial del jugador.</p></div>
+    <div class="cuerpo">
+      <h4 class="mini">trofeo</h4>
+      <div class="fila">
+        <div class="campo"><label>trofeo (ES)</label><input id="f_trophy_es"></div>
+        <div class="campo"><label>trofeo (EN)</label><input id="f_trophy_en"></div>
+        <div class="campo"><label>arte del trofeo</label><input id="f_insignia" placeholder="assets/insignia.png"></div>
+        <div class="campo corto"><label>rotY del trofeo</label><input id="f_trophy_rotY" type="number" step="0.01" min="-3.2" max="3.2"></div>
+      </div>
+      <h4 class="mini">ceremonia de coronación</h4>
+      <div class="fila">
+        <div class="campo"><label>coronación · título (ES)</label><input id="f_coro_titulo_es" maxlength="40"></div>
+        <div class="campo"><label>coronación · título (EN)</label><input id="f_coro_titulo_en" maxlength="40"></div>
+        <div class="campo corto"><label>dur (s)</label><input id="f_coro_dur" type="number" step="1" min="6" max="30"></div>
+        <div class="campo"><label>insignia de la coronación</label><input id="f_coro_insignia" placeholder="assets/insignia.png"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>coronación · mensaje (ES)</label><textarea id="f_coro_msg_es" maxlength="160"></textarea></div>
+        <div class="campo largo"><label>coronación · mensaje (EN)</label><textarea id="f_coro_msg_en" maxlength="160"></textarea></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo">
+          <label>stats que se enseñan en la coronación</label>
+          <div class="chips" id="chipsStats"></div>
+        </div>
+      </div>
+      <h4 class="mini">recompensas y extras</h4>
+      <div class="fila">
+        <div class="campo largo"><label>recompensa por vencer (rewards.wins)</label><input id="f_rew_wins"></div>
+        <div class="campo largo"><label>recompensa por coronar (rewards.champion)</label><input id="f_rew_champ"></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_hud_chk"><span>HUD del campeonato activo (hud.activo)</span></div></div>
+        <div class="campo corto"><label>cartel · cvW</label><input id="f_cartel_cvw" type="number" step="16" min="256" max="4096"></div>
+        <div class="campo corto"><label>cartel · cvH</label><input id="f_cartel_cvh" type="number" step="16" min="128" max="4096"></div>
+        <div class="campo corto"><label>cartel · w (m)</label><input id="f_cartel_w" type="number" step="0.1" min="0.5" max="5"></div>
+        <div class="campo corto"><label>cartel · h (m)</label><input id="f_cartel_h" type="number" step="0.1" min="0.3" max="5"></div>
+      </div>
+      <div class="fila">
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_proc_art"><span>procedural · arte generado por código</span></div></div>
+        <div class="campo"><div class="chk"><input type="checkbox" id="f_proc_audio"><span>procedural · audio generado por código</span></div></div>
+        <div class="campo corto"><label>procedural · binaryAssets</label><input id="f_proc_bin" type="number" step="1" min="0" max="999"></div>
+      </div>
+    </div>
+    <div class="recursosCaja" data-rec="final">
+      <div class="recCab">📦 RECURSOS QUE PIDE ESTE PASO <span class="recCont" data-cont="final"></span></div>
+      <div class="recLista" data-lista="final"></div>
+    </div>
+  </section>
+
+  <!-- ══ PASO 11 · RECURSOS + EXPORT ══ -->
+  <section class="paso" id="paso-export" data-nom="EXPORT" data-ico="🧾">
+    <div class="pasoCab"><h2><span>🧾</span> PASO 11 · RECURSOS COMPLETOS, VALIDACIÓN Y EXPORT</h2>
+      <p class="desc">La lista completa de ficheros que el manifest cita, marcados con lo que ya tienes. Cuando esté verde: validar, descargar y colocar en la carpeta del juego.</p></div>
+    <div class="cuerpo">
+      <div class="recursosCaja" data-rec="export">
+        <div class="recCab">📦 RECURSOS COMPLETOS DEL CAMPEONATO <span class="recCont" data-cont="export"></span></div>
+        <div class="recLista" data-lista="export"></div>
+      </div>
+      <div class="fila">
+        <div class="campo largo"><label>estructura (resumen humano del camino)</label><input id="f_estructura" placeholder="5 etapas: duelo → dianas → duelo → dianas → duelo final"></div>
+      </div>
+      <div class="fila">
+        <span class="cobBadge" id="cobBadge">🧬 cobertura…</span>
+        <button id="btnValidar2" class="prim">✔ Validar</button>
+        <button id="btnExportar2" class="prim">⬇ Exportar manifest.json</button>
+        <button id="btnGuia2">📖 Guía</button>
+      </div>
+      <div class="fila"><span class="ayuda">
+        1 · ARTE: prepara <span class="kbd">public/championships/&lt;id&gt;/assets/</span> con los ficheros marcados arriba ·
+        2 · MANIFEST: descarga el exportado aquí en la carpeta del campeonato ·
+        3 · VALIDAR: <span class="kbd">python3 scripts/qa_plantilla.py public/championships/&lt;id&gt;</span> ·
+        4 · REGISTRAR: <span class="kbd">python3 scripts/gen_campeonato.py --id &lt;id&gt; --titulo-es "…" --registrar</span>. Estado «publicado» = el menú lo descubre solo. Previsualizar sin publicar: abre el juego con <span class="kbd">?champ=&lt;id&gt;</span>.
+      </span></div>
+    </div>
+  </section>
+</main>
+
+<div class="navPaso">
+  <button id="btnPrev">◀ Anterior</button>
+  <span id="pasoInfo">PASO <b>1/11</b> · IDENTIDAD</span>
+  <span class="cobBadge" id="cobBadge2">🧬…</span>
+  <button id="btnNext" class="prim">Siguiente ▶</button>
+</div>
+
+<footer>
+  <b>EL TALLER UGC 3.0 · PLANTILLA GUIADA</b> · Crazy Ping Pong · herramienta aparte del juego, sin dependencias, TODO LOCAL y OFFLINE (ábrelo como fichero: todo funciona salvo el listado de campeonatos del juego, que pide el fetch; usa «Cargar manifest.json»).<br>
+  El borrador se AUTOGUARDA en este navegador; exporta el <span class="kbd">manifest.json</span> (y la guía con los assets citados) a <span class="kbd">public/championships/&lt;id&gt;/</span>.
+  Añadir/quitar del catálogo y fechas de temporada por comandos: <span class="kbd">scripts/catalogo_champs.py</span> · fabricación: <span class="kbd">scripts/gen_campeonato.py</span> + <span class="kbd">scripts/qa_plantilla.py</span>.
+</footer>
+
+<dialog id="dlgPresets">
+  <h3>🌱 Nueva plantilla · elige un punto de partida</h3>
+  <div class="presetGrid">
+    <button class="presetCard" data-preset="clasico">
+      <b>⚔ CLÁSICO · 5 etapas</b>
+      <span>duelo → prueba → duelo → prueba → DUELO FINAL. El patrón de los campeonatos del juego, con ruta Leyenda NG+ activada.</span>
+    </button>
+    <button class="presetCard" data-preset="rapido">
+      <b>⚡ RÁPIDO · 3 etapas</b>
+      <span>duelo → prueba → DUELO FINAL. Para montar algo jugable en minutos: el mínimo con coronación.</span>
+    </button>
+    <button class="presetCard" data-preset="pruebas">
+      <b>🎯 PRUEBAS PURAS · 3 etapas</b>
+      <span>Tres pruebas de habilidad (objetivos / movimiento / contrarreloj) sin duelos. Ranking por puntos.</span>
+    </button>
+  </div>
+  <h3 style="margin-top:14px">🎮 …o edita un campeonato del juego</h3>
+  <div class="fila" style="margin-top:4px">
+    <div class="campo corto"><label>campeonato</label><select id="selVivos"></select></div>
+    <button id="btnCargarVivo" class="prim">⤓ Cargar y editar</button>
+  </div>
+  <p class="ayuda">Se carga el manifest REAL del juego (servido junto al editor). Al exportar, sube el campo «versión» del manifest editado.</p>
+  <div class="resetRow">
+    <button id="btnReset">🗑 Empezar de cero (borra el borrador autoguardado)</button>
+    <span class="ayuda">El borrador se autoguarda en este navegador mientras trabajas.</span>
+  </div>
+  <div style="text-align:right"><button onclick="document.getElementById('dlgPresets').close()">Cerrar</button></div>
+</dialog>
+
+<dialog id="dlgGuia">
+  <h3>📖 Los 4 pasos de un campeonato UGC</h3>
+  <pre>1 · ARTE — prepara la carpeta <span class="kbd">championships/&lt;id&gt;/assets/</span> con la convención de nombres:
+      sala_floor/ceil/back/front/left/right.jpg   6 planos de la estancia
+      present.webp + &lt;estado&gt;.webp                poses del rival 512×1024 con ALFA real
+      mapa.webp (o .png)                          póster del camino ~1380×752
+      normas_&lt;id&gt;.png                             cartel de normas 1024×512 (opcional)
+      bso.mp3/wav · risas.mp3 · power_N.png · insignia.png
+2 · MANIFEST — esta PLANTILLA GUIADA genera el <span class="kbd">manifest.json</span>: recorre los 11 pasos
+      (te va pidiendo los recursos), edita TODO lo visible y exporta.
+      Las ETAPAS (camino) son lo importante: duelos ↔ pruebas alternos y FINAL.
+3 · VALIDAR — botón «Validar»: ids únicos, kinds conocidos, nodos del mapa == etapas,
+      assets citados con la ruta correcta. Corrige los rojos.
+4 · INSTALAR — copia la carpeta del campeonato a <span class="kbd">public/championships/&lt;id&gt;/</span> y añade
+      el <span class="kbd">id</span> a <span class="kbd">public/championships/championships.json</span>. Con estado <span class="kbd">publicado</span> el menú
+      CAMPEONATOS lo descubre SOLO (botón nuevo, ranking y registros incluidos).
+      Previsualizar sin publicar: abre el juego con <span class="kbd">?champ=&lt;id&gt;</span>.
+REGLAS DE ORO: PNG/WebP con transparencia = recorte exacto al alfa (esquinas alfa&lt;30) ·
+sprites del rival PLANOS 512×1024, pies al borde inferior · no renames: el nombre ES el contrato.</pre>
+  <div style="text-align:right"><button class="prim" onclick="document.getElementById('dlgGuia').close()">Entendido</button></div>
+</dialog>
+
+<dialog id="dlgJson">
+  <h3>⬇ manifest.json generado</h3>
+  <pre id="dlgJsonPre"></pre>
+  <div style="text-align:right; display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap">
+    <button id="btnCopiar">📋 Copiar</button>
+    <button id="btnDescargarGuia">📖 Descargar guía del campeonato</button>
+    <button class="prim" id="btnDescargar">⬇ Descargar</button>
+    <button onclick="document.getElementById('dlgJson').close()">Cerrar</button>
+  </div>
+</dialog>
+
+<script>
+'use strict';
+/* EL TALLER UGC 3.0 · PLANTILLA GUIADA · r-PLANTILLA (r85 → r-HERR 2.0 → 3.0).
+ * Editor standalone de campeonatos de CRAZY PING PONG: se presenta COMO UNA
+ * PLANTILLA desde la que trabajar y, en 11 pasos muy visuales, va PIDIENDO LOS
+ * RECURSOS (artes, sonidos, poses, medallones…) con checklists persistentes
+ * mientras cubre TODAS las variables del manifest contract 1.
+ * Sin dependencias. Todo local: carga manifest.json → edita → exporta manifest.json.
+ * Los recursos marcados y el borrador se autoguardan en localStorage. */
+
+const $ = (id) => document.getElementById(id);
+const ESTADOS_RIVAL = ['present', 'idle', 'focused', 'surprised', 'hungry', 'panic',
+  'laughing', 'crazy', 'angry', 'picando', 'loosing', 'defeated', 'victory',
+  'duelo', 'derrotado', 'triunfante'];
+const KINDS_PRUEBA = ['dianas', 'arkanoid', 'objetos', 'escudo', 'impulso', 'tren', 'custom'];
+const KINDS_PODER = ['confeti', 'globos', 'mareo', 'orbe', 'arena', 'burla', 'dinamita',
+  'disparo', 'estampida', 'split', 'portals', 'fuego', 'sombras', 'crazyball', 'bola',
+  'mano', 'moscas', 'calabaza', 'gelatina'];
+const KINDS_STATS = ['puntos', 'duelos', 'fecha'];
+const RUTAS_ASSET = /^assets\/[A-Za-z0-9_\-]+\.(png|jpg|jpeg|webp|mp3|wav|ogg|glb|mp4)$/;
+const LS_DRAFT = 'pp_ugc_draft3';
+const LS_REC = 'pp_ugc_rec3';
+
+let MAN = null;          // manifest vivo
+let imgMapaW = 0, imgMapaH = 0;
+let pasoAct = 0;
+
+/* ------------------------------------------------------------- utilidades */
+function el(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html != null) e.innerHTML = html;
+  return e;
+}
+function aviso(msg, tipo) {
+  const d = $('estado');
+  d.className = 'aviso ' + (tipo || 'info');
+  d.innerHTML = msg;
+}
+function download(nombre, texto) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([texto], { type: 'application/json' }));
+  a.download = nombre;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+/* ------------------------------------------------- plantilla de partida */
+function plantilla() {
+  return {
+    id: 'mi_campeonato',
+    version: 1,
+    contract: 1,
+    estado: 'borrador',
+    title: { es: 'Mi Campeonato', en: 'My Championship' },
+    description: { es: 'Descripción corta de la tienda del HUB.', en: 'Short HUB shop description.' },
+    tema: 'neutro',
+    rival: {
+      id: 'mi_campeonato_rival', name: 'RIVAL', kind: 'stock',
+      states: ['present', 'idle', 'focused', 'surprised', 'panic', 'laughing',
+        'crazy', 'angry', 'picando', 'loosing', 'defeated', 'victory'],
+      oppLabel: 'rival',
+      personalidad: { agresividad: 3, precision: 3, constancia: 3, caracter: 'frio',
+        celebracion: 'Texto del artista', cerebro: 'equilibrado' },
+    },
+    rivalVisual: { modo: 'precarga', base: 'present.webp', ext: 'webp', alto: 2.15,
+      anchoFijo: 0, material: 'basic', alphaTest: 0.25, aspecto: true,
+      flotacion: { activo: true, amplitud: 0.012, periodo: 1.4 } },
+    storage: 'pp_champ_mi_campeonato_*',
+    assets: 'assets/',
+    camino: { patron: 'duelo_prueba',
+      duelo: { puntos: 11 },
+      dificultad: { modo: 'formula', difMul: 1.0, paso: 0.15, difFinal: 1.35 },
+      worldMetric: 'duelwins',
+      leyenda: { activa: true, aiMulMul: 1.15, chanceSuma: 0.06, chanceMax: 0.6,
+        cooldownResta: 1.5, cooldownMin: 6.0, primerResta: 1.0, primerMin: 3.0, pruebaExtra: 1 } },
+    stages: [
+      { id: 'duelo1', name: 'Duelo 1', kind: 'duelo' },
+      { id: 'prueba1', name: 'Dianas del taller', kind: 'dianas',
+        rules: { modo: 'objetivos', objetivo: 6, puntos: 2, premio: 'Trofeo' } },
+      { id: 'duelo2', name: 'Duelo 2', kind: 'duelo' },
+      { id: 'prueba2', name: 'Moscas veloces', kind: 'dianas',
+        rules: { modo: 'movimiento', objetivo: 4, puntos: 3, premio: 'Insignia' } },
+      { id: 'final', name: 'DUELO FINAL', kind: 'duelo', rules: { jefe: true } },
+    ],
+    pruebas: { dianas: { spawnX: 0.85, spawnYMin: 0.45, spawnYMax: 1.3, spawnZMin: -0.55,
+      spawnZMax: -1.7, radio: 0.155, maxVivas: [2, 4], hold: { x: 0.0, z: -0.5, T: 1.5, H: 0.42 },
+      recambioMs: 900, deadT: 0.7, tiempoBase: 20, tiempoPorObjetivo: 10, tiempoMax: 90 } },
+    powers: [
+      { kind: 'confeti', name: 'Confeti', icon: 'assets/power_0.png', cooldown: 18,
+        duration: 6, warn: 2, activacion: 'rally', chance: 0.35 },
+      { kind: 'globos', name: 'Globos', icon: 'assets/power_1.png', cooldown: 20,
+        duration: 8, warn: 2, activacion: 'puntos', cadaCuantos: 3 },
+    ],
+    playerPower: { kind: 'mega_pala', reachMul: 1.38, duration: 8.0, trigger: 'crazy_combo_rally6' },
+    powerTrigger: { chance: 0.32, cooldown: 13.0, minRallyHits: 1, warn: 2.0,
+      bolsa: 'rotatoria', primerCd: 6, garantiaS: 22, postCdMin: 10, postCdMax: 15 },
+    audio: { music: 'assets/bso.mp3', musicVolume: 0.18,
+      musicOpts: { fadeIn: 0.8, ancla: true, syncMode: 'ramp', gateStart: true,
+        gateOn: false, renace: true, stopFade: 0 },
+      sounds: { laugh: 'assets/risas.mp3' } },
+    room: { floor: 'assets/sala_floor.jpg', ceil: 'assets/sala_ceil.jpg',
+      back: 'assets/sala_back.jpg', front: 'assets/sala_front.jpg',
+      left: 'assets/sala_left.jpg', right: 'assets/sala_right.jpg' },
+    decor: { pieces: [] },
+    mapa: { modo: 'canvas', planoW: 1.66, rotY: 0.42 },
+    cartel: { cvW: 1024, cvH: 512, w: 2.3, h: 1.15 },
+    hud: { activo: true },
+    procedural: { art: false, audio: false, binaryAssets: 0 },
+    estructura: 'duelo → prueba → duelo → prueba → duelo final',
+    trophy: { name: { es: 'Trofeo', en: 'Trophy' }, arte: 'assets/insignia.png', rotY: 0.62 },
+    coronacion: { titulo: { es: '¡CAMPEÓN!', en: 'CHAMPION!' },
+      mensaje: { es: 'Has conquistado el campeonato.', en: 'You conquered the championship.' },
+      dur: 14, insignia: 'assets/insignia.png', stats: ['puntos', 'duelos', 'fecha'] },
+    i18n: {
+      es: { bienvenida: 'Bienvenido', instr_titulo: 'Cómo se juega',
+        instr_lineas: ['Norma provisional de la prueba'],
+        duelo_vs: '¡DUELO! VS RIVAL · Ronda {n}', prueba_vs: '¡PRUEBA! {nombre} · Intento {n}',
+        sello_leyenda: 'Sello de leyenda {n} conseguido',
+        leyenda_medalla: 'LEYENDA COMPLETA: los 5 sellos son tuyos.',
+        coronacion_titulo: '¡CAMPEÓN!', coronacion_msg: 'El trono es tuyo.',
+        reset_ok: 'Registros eliminados.' },
+      en: { bienvenida: 'Welcome', instr_titulo: 'How to play',
+        instr_lineas: ['Provisional trial rule'],
+        duelo_vs: 'DUEL! VS RIVAL · Round {n}', prueba_vs: 'TRIAL! {nombre} · Attempt {n}',
+        sello_leyenda: 'Legend seal {n} earned',
+        leyenda_medalla: 'FULL LEGEND: all 5 seals are yours.',
+        coronacion_titulo: 'CHAMPION!', coronacion_msg: 'The throne is yours.',
+        reset_ok: 'Records wiped.' },
+    },
+    rewards: { wins: 'Recompensa por vencer', champion: 'Recompensa por coronar' },
+    notes: ['v1 · campeonato generado con EL TALLER UGC 3.0 (plantilla guiada)'],
+  };
+}
+
+/* -------------------------------------- presets de plantilla (r-HERR 2.0) */
+function presets(clave) {
+  const p = plantilla();
+  if (clave === 'rapido') {
+    p.stages = [
+      { id: 'duelo1', name: 'Duelo 1', kind: 'duelo' },
+      { id: 'prueba1', name: 'Dianas del taller', kind: 'dianas',
+        rules: { modo: 'objetivos', objetivo: 6, puntos: 2, premio: 'Insignia' } },
+      { id: 'final', name: 'DUELO FINAL', kind: 'duelo', rules: { jefe: true } },
+    ];
+    p.estructura = 'duelo → prueba → duelo final';
+    p.notes = ['v1 · campeonato generado con EL TALLER UGC 3.0 (preset rápido · 3 etapas)'];
+  } else if (clave === 'pruebas') {
+    p.stages = [
+      { id: 'prueba1', name: 'Dianas fijas', kind: 'dianas',
+        rules: { modo: 'objetivos', objetivo: 6, puntos: 2, premio: 'Insignia' } },
+      { id: 'prueba2', name: 'Dianas veloces', kind: 'dianas',
+        rules: { modo: 'movimiento', objetivo: 4, puntos: 3, premio: 'Trofeo' } },
+      { id: 'prueba3', name: 'Contrarreloj', kind: 'dianas',
+        rules: { modo: 'contrarreloj', objetivo: 8, puntos: 1, premio: 'Corona' } },
+    ];
+    p.camino.worldMetric = 'puntos';
+    p.estructura = '3 pruebas de habilidad sin duelos (ranking por puntos)';
+    p.notes = ['v1 · campeonato generado con EL TALLER UGC 3.0 (preset pruebas puras · 3 etapas)'];
+  } else {
+    p.notes = ['v1 · campeonato generado con EL TALLER UGC 3.0 (preset clásico · 5 etapas)'];
+  }
+  return p;
+}
+
+/* ------------------------------------- cargar del juego (vivos) */
+const VIVOS_FALLBACK = ['_plantilla', 'locura', 'magia', 'oeste', 'estacion_orbital', 'halloween', 'valle_neon'];
+async function listaVivos() {
+  try {
+    const r = await fetch('../championships/championships.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const idx = await r.json();
+    const ids = (idx.championships || []).map((e) => (typeof e === 'string' ? e : e.id)).filter(Boolean);
+    return ['_plantilla'].concat(ids);
+  } catch (e) {
+    return VIVOS_FALLBACK;  // servido fuera del juego (file://): lista estática
+  }
+}
+async function cargarVivo(id) {
+  try {
+    const r = await fetch('../championships/' + encodeURIComponent(id) + '/manifest.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    cargarManifest(await r.text());
+  } catch (e) {
+    aviso('✗ No se pudo cargar <b>' + id + '</b> desde el juego (' + e.message + '). Si abres este editor como fichero local, usa «Cargar manifest.json» con el fichero del campeonato.', 'err');
+  }
+}
+
+/* ------------------------------------------- guía adaptada (export) */
+function guiaTexto(m) {
+  const rutas = [];
+  const scan = (o) => {
+    if (typeof o === 'string') { if (RUTAS_ASSET.test(o)) rutas.push(o); return; }
+    if (Array.isArray(o)) { o.forEach(scan); return; }
+    if (o && typeof o === 'object') { Object.values(o).forEach(scan); }
+  };
+  scan({ a: m.room, b: m.audio, c: m.powers, d: m.decor, e: m.trophy, f: m.coronacion, g: m.mapa, h: m.rivalVisual });
+  const estados = (m.rival && m.rival.states || []).map((s) => s + '.' + ((m.rivalVisual && m.rivalVisual.ext) || 'webp'));
+  const unicos = Array.from(new Set(rutas)).sort();
+  const mapa = (m.mapa && m.mapa.modo === 'arte') ? ['  mapa (póster): ' + (m.mapa.arte || 'assets/mapa.webp') + ' — con ' + (m.stages || []).length + ' nodos medidos'] : [];
+  const recs = recursosDe(m);
+  const recLineas = recs.length ? [''].concat(recs.map((r) =>
+    '   ' + (recMarcado(m.id, r.path) ? '✓ LISTO ' : '☐ falta ') + r.path + '  (' + r.why + ')')) : [];
+  return [
+    'GUIA DE INSTALACIÓN · campeonato «' + ((m.title && m.title.es) || m.id) + '» (id: ' + m.id + ')',
+    'Generada por EL TALLER UGC 3.0 · PLANTILLA GUIADA · CRAZY PING PONG',
+    '',
+    '1 · CARPETA: public/championships/' + m.id + '/',
+    "   index.js  → copia el de public/championships/_plantilla/index.js y cambia",
+    "                la línea  const MOD_ID = '_plantilla';  por  const MOD_ID = '" + m.id + "';",
+    '',
+    '2 · ASSETS: sube en ' + m.id + '/assets/ los ficheros que cita el manifest:',
+    ].concat(unicos.map((r) => '   ' + r)).concat([
+    '   Poses del rival (512×1024, alfa real, pies al borde inferior):',
+    ]).concat(estados.map((s) => '   ' + s)).concat(mapa).concat(recLineas).concat([
+    '   Convención completa: public/championships/_plantilla/assets/LEEME-ARTE.txt',
+    '',
+    '3 · VALIDAR: python3 scripts/qa_plantilla.py public/championships/' + m.id,
+    '   (también desde EL TALLER: botón Validar)',
+    '',
+    '4 · REGISTRAR (cuando esté probado en el headset):',
+    '   python3 scripts/gen_campeonato.py --id ' + m.id + ' --titulo-es "' + ((m.title && m.title.es) || m.id) + '" --registrar',
+    '   (sobre la carpeta ya creada SOLO registra; no toca el manifest)',
+    '   El estado del manifest manda: sólo «publicado» aparece en el menú.',
+    '   Previsualizar sin publicar: abre el juego con ?champ=' + m.id,
+    '',
+  ]).concat(m.ventana ? [
+    'VENTANA DE ACTIVACIÓN: ' + m.ventana.desde + ' → ' + m.ventana.hasta,
+    '   Fuera de esas fechas el campeonato NO sale en el menú (?champ=' + m.id + ' sí).',
+    '   MM-DD se repite cada año (temporada); YYYY-MM-DD es un evento puntual.',
+    '   Se ajusta después con: python3 scripts/catalogo_champs.py ventana ' + m.id + ' --desde MM-DD --hasta MM-DD',
+    '',
+  ] : []).join('\n');
+}
+
+/* ------------------------------------------------ RECURSOS del taller */
+/* La caja «RECURSOS QUE PIDE ESTE PASO»: lista viva de ficheros que el
+ * manifest cita, con checkbox persistente por campeonato en localStorage. */
+function recStore() {
+  try { return JSON.parse(localStorage.getItem(LS_REC) || '{}'); } catch (e) { return {}; }
+}
+function recKey(id, path) { return String(id || '') + '|' + path; }
+function recMarcado(id, path) { return !!recStore()[recKey(id, path)]; }
+function recToggle(id, path, on) {
+  const s = recStore();
+  if (on) s[recKey(id, path)] = 1; else delete s[recKey(id, path)];
+  try { localStorage.setItem(LS_REC, JSON.stringify(s)); } catch (e) { /* sin storage */ }
+  pintarRecursosTodas();
+}
+function recursosDe(m) {
+  const out = [];
+  const add = (path, paso, why) => {
+    if (path && RUTAS_ASSET.test(path)) out.push({ path: path, paso: paso, why: why });
+  };
+  ['floor', 'ceil', 'back', 'front', 'left', 'right'].forEach((k) =>
+    add(m.room && m.room[k], 'sala', 'plano de la sala (' + k + ')'));
+  (m.decor && m.decor.pieces || []).forEach((p, i) =>
+    add(p.file, 'sala', 'troquel ' + (i + 1) + ' del decorado (PNG con alfa)'));
+  add(m.audio && m.audio.music, 'audio', 'BSO del campeonato');
+  add(m.audio && m.audio.sounds && m.audio.sounds.laugh, 'audio', 'risa del rival');
+  (m.rival && m.rival.states || []).forEach((s) =>
+    add('assets/' + s + '.' + ((m.rivalVisual && m.rivalVisual.ext) || 'webp'), 'rival',
+      'pose «' + s + '» del rival (512×1024, alfa real)'));
+  const base = m.rivalVisual && m.rivalVisual.base;
+  if (base) add((String(base).indexOf('assets/') === 0 ? '' : 'assets/') + base, 'rival', 'base del standee');
+  (m.powers || []).forEach((p) =>
+    add(p.icon, 'poderes', 'medallón del poder «' + p.kind + '»'));
+  if (m.mapa && m.mapa.modo === 'arte')
+    add(m.mapa.arte || 'assets/mapa.webp', 'mapa', 'póster del camino (' + (m.stages || []).length + ' nodos)');
+  add(m.trophy && m.trophy.arte, 'final', 'arte del trofeo/insignia');
+  add(m.coronacion && m.coronacion.insignia, 'final', 'insignia de la coronación');
+  add('assets/normas_' + (m.id || '') + '.png', 'final', 'cartel de normas del artista 1024×512 (opcional)');
+  const vistos = new Set(); const res = [];
+  out.forEach((r) => {
+    const k = r.paso + '|' + r.path;
+    if (!vistos.has(k)) { vistos.add(k); res.push(r); }
+  });
+  return res;
+}
+function pintarRecursos(cual) {
+  const lista = document.querySelector('[data-lista="' + cual + '"]');
+  const cont = document.querySelector('[data-cont="' + cual + '"]');
+  if (!lista || !MAN) return;
+  const todos = recursosDe(MAN);
+  const filtra = cual === 'export' ? todos : todos.filter((r) => r.paso === cual);
+  lista.innerHTML = '';
+  if (!filtra.length) {
+    lista.innerHTML = '<p class="recVacia">Este paso no cita ficheros todavía.</p>';
+  } else {
+    filtra.forEach((r) => {
+      const row = el('div', 'recRow' + (recMarcado(MAN.id, r.path) ? ' listo' : ''));
+      row.appendChild(el('span', 'fich', r.path));
+      row.appendChild(el('span', 'porque', r.why));
+      const lab = el('label', 'recTengo');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = recMarcado(MAN.id, r.path);
+      chk.onchange = () => recToggle(MAN.id, r.path, chk.checked);
+      lab.appendChild(chk);
+      lab.appendChild(document.createTextNode('✓ lo tengo'));
+      row.appendChild(lab);
+      lista.appendChild(row);
+    });
+  }
+  if (cont) cont.textContent = filtra.filter((r) => recMarcado(MAN.id, r.path)).length + '/' + filtra.length + ' listos';
+}
+const PASOS_LISTA = ['identidad', 'rival', 'sala', 'audio', 'camino', 'mapa',
+  'poderes', 'pruebas', 'textos', 'final', 'export'];
+function pintarRecursosTodas() { PASOS_LISTA.forEach(pintarRecursos); }
+
+/* ------------------------------------------------------------ bindings */
+const BIND = [
+  ['f_id', 'id', 'txt'], ['f_version', 'version', 'num'], ['f_estado', 'estado', 'txt'],
+  ['f_tema', 'tema', 'txt'], ['f_titulo_es', 'title.es', 'txt'], ['f_titulo_en', 'title.en', 'txt'],
+  ['f_desc_es', 'description.es', 'txt'], ['f_desc_en', 'description.en', 'txt'],
+  ['f_storage', 'storage', 'txt'], ['f_assets', 'assets', 'txt'],
+  ['f_ventana_desde', 'ventana.desde', 'txt'], ['f_ventana_hasta', 'ventana.hasta', 'txt'],
+  ['f_rival_nombre', 'rival.name', 'txt'], ['f_rival_kind', 'rival.kind', 'txt'],
+  ['f_opp', 'rival.oppLabel', 'txt'],
+  ['f_rival_alto', 'rivalVisual.alto', 'num'], ['f_rival_ext', 'rivalVisual.ext', 'txt'],
+  ['f_rival_celebracion', 'rival.personalidad.celebracion', 'txt'],
+  ['f_rival_caracter', 'rival.personalidad.caracter', 'txt'],
+  ['f_rival_agresividad', 'rival.personalidad.agresividad', 'num'],
+  ['f_rival_precision', 'rival.personalidad.precision', 'num'],
+  ['f_rival_constancia', 'rival.personalidad.constancia', 'num'],
+  ['f_rival_cerebro', 'rival.personalidad.cerebro', 'txt'],
+  ['f_rv_modo', 'rivalVisual.modo', 'txt'], ['f_rv_base', 'rivalVisual.base', 'txt'],
+  ['f_rv_ancho', 'rivalVisual.anchoFijo', 'num'], ['f_rv_material', 'rivalVisual.material', 'txt'],
+  ['f_rv_alpha', 'rivalVisual.alphaTest', 'num'], ['f_rv_aspecto', 'rivalVisual.aspecto', 'chk'],
+  ['f_flot_activo', 'rivalVisual.flotacion.activo', 'chk'],
+  ['f_flot_amp', 'rivalVisual.flotacion.amplitud', 'num'],
+  ['f_flot_per', 'rivalVisual.flotacion.periodo', 'num'],
+  ['f_room_floor', 'room.floor', 'txt'], ['f_room_ceil', 'room.ceil', 'txt'],
+  ['f_room_back', 'room.back', 'txt'], ['f_room_front', 'room.front', 'txt'],
+  ['f_room_left', 'room.left', 'txt'], ['f_room_right', 'room.right', 'txt'],
+  ['f_tint_final', 'room.variants.final.tint', 'num'],
+  ['f_audio_music', 'audio.music', 'txt'], ['f_audio_vol', 'audio.musicVolume', 'num'],
+  ['f_audio_laugh', 'audio.sounds.laugh', 'txt'],
+  ['f_mo_fadein', 'audio.musicOpts.fadeIn', 'num'], ['f_mo_sync', 'audio.musicOpts.syncMode', 'txt'],
+  ['f_mo_stopfade', 'audio.musicOpts.stopFade', 'num'], ['f_mo_ancla', 'audio.musicOpts.ancla', 'chk'],
+  ['f_mo_gatestart', 'audio.musicOpts.gateStart', 'chk'], ['f_mo_gateon', 'audio.musicOpts.gateOn', 'chk'],
+  ['f_mo_renace', 'audio.musicOpts.renace', 'chk'],
+  ['f_patron', 'camino.patron', 'txt'], ['f_duelo_puntos', 'camino.duelo.puntos', 'num'],
+  ['f_difMul', 'camino.dificultad.difMul', 'num'], ['f_paso', 'camino.dificultad.paso', 'num'],
+  ['f_difFinal', 'camino.dificultad.difFinal', 'num'], ['f_worldMetric', 'camino.worldMetric', 'txt'],
+  ['f_tabla_json', 'camino.dificultad.tabla', 'json'],
+  ['f_leg_activa', 'camino.leyenda.activa', 'chk'],
+  ['f_leg_aiMulMul', 'camino.leyenda.aiMulMul', 'num'],
+  ['f_leg_chanceSuma', 'camino.leyenda.chanceSuma', 'num'],
+  ['f_leg_chanceMax', 'camino.leyenda.chanceMax', 'num'],
+  ['f_leg_pruebaExtra', 'camino.leyenda.pruebaExtra', 'num'],
+  ['f_leg_cdResta', 'camino.leyenda.cooldownResta', 'num'],
+  ['f_leg_cdMin', 'camino.leyenda.cooldownMin', 'num'],
+  ['f_leg_primerResta', 'camino.leyenda.primerResta', 'num'],
+  ['f_leg_primerMin', 'camino.leyenda.primerMin', 'num'],
+  ['f_mapa_modo', 'mapa.modo', 'txt'], ['f_mapa_arte', 'mapa.arte', 'txt'],
+  ['f_mapa_planoW', 'mapa.planoW', 'num'], ['f_mapa_rotY', 'mapa.rotY', 'num'],
+  ['f_pt_chance', 'powerTrigger.chance', 'num'], ['f_pt_cooldown', 'powerTrigger.cooldown', 'num'],
+  ['f_pt_minrally', 'powerTrigger.minRallyHits', 'num'], ['f_pt_warn', 'powerTrigger.warn', 'num'],
+  ['f_pt_primer', 'powerTrigger.primerCd', 'num'], ['f_pt_garantia', 'powerTrigger.garantiaS', 'num'],
+  ['f_pt_bolsa', 'powerTrigger.bolsa', 'txt'],
+  ['f_pt_postmin', 'powerTrigger.postCdMin', 'num'], ['f_pt_postmax', 'powerTrigger.postCdMax', 'num'],
+  ['f_pr_spawnX', 'pruebas.dianas.spawnX', 'num'],
+  ['f_pr_ymin', 'pruebas.dianas.spawnYMin', 'num'], ['f_pr_ymax', 'pruebas.dianas.spawnYMax', 'num'],
+  ['f_pr_zmin', 'pruebas.dianas.spawnZMin', 'num'], ['f_pr_zmax', 'pruebas.dianas.spawnZMax', 'num'],
+  ['f_pr_radio', 'pruebas.dianas.radio', 'num'],
+  ['f_pr_maxvivas', 'pruebas.dianas.maxVivas', 'csv'],
+  ['f_pr_recambio', 'pruebas.dianas.recambioMs', 'num'], ['f_pr_deadT', 'pruebas.dianas.deadT', 'num'],
+  ['f_pr_hold_x', 'pruebas.dianas.hold.x', 'num'], ['f_pr_hold_z', 'pruebas.dianas.hold.z', 'num'],
+  ['f_pr_hold_T', 'pruebas.dianas.hold.T', 'num'], ['f_pr_hold_H', 'pruebas.dianas.hold.H', 'num'],
+  ['f_pr_tbase', 'pruebas.dianas.tiempoBase', 'num'],
+  ['f_pr_tpor', 'pruebas.dianas.tiempoPorObjetivo', 'num'],
+  ['f_pr_tmax', 'pruebas.dianas.tiempoMax', 'num'],
+  ['f_trophy_es', 'trophy.name.es', 'txt'], ['f_trophy_en', 'trophy.name.en', 'txt'],
+  ['f_insignia', 'trophy.arte', 'txt'], ['f_trophy_rotY', 'trophy.rotY', 'num'],
+  ['f_coro_titulo_es', 'coronacion.titulo.es', 'txt'], ['f_coro_titulo_en', 'coronacion.titulo.en', 'txt'],
+  ['f_coro_dur', 'coronacion.dur', 'num'], ['f_coro_insignia', 'coronacion.insignia', 'txt'],
+  ['f_coro_msg_es', 'coronacion.mensaje.es', 'txt'], ['f_coro_msg_en', 'coronacion.mensaje.en', 'txt'],
+  ['f_i18n_bienvenida_es', 'i18n.es.bienvenida', 'txt'], ['f_i18n_bienvenida_en', 'i18n.en.bienvenida', 'txt'],
+  ['f_i18n_instr_titulo_es', 'i18n.es.instr_titulo', 'txt'], ['f_i18n_instr_titulo_en', 'i18n.en.instr_titulo', 'txt'],
+  ['f_duelo_vs_es', 'i18n.es.duelo_vs', 'txt'], ['f_duelo_vs_en', 'i18n.en.duelo_vs', 'txt'],
+  ['f_prueba_vs_es', 'i18n.es.prueba_vs', 'txt'], ['f_prueba_vs_en', 'i18n.en.prueba_vs', 'txt'],
+  ['f_sello_es', 'i18n.es.sello_leyenda', 'txt'], ['f_sello_en', 'i18n.en.sello_leyenda', 'txt'],
+  ['f_medalla_es', 'i18n.es.leyenda_medalla', 'txt'], ['f_medalla_en', 'i18n.en.leyenda_medalla', 'txt'],
+  ['f_coro_i18n_es', 'i18n.es.coronacion_titulo', 'txt'], ['f_coro_i18n_en', 'i18n.en.coronacion_titulo', 'txt'],
+  ['f_coro_msg_i18n_es', 'i18n.es.coronacion_msg', 'txt'], ['f_coro_msg_i18n_en', 'i18n.en.coronacion_msg', 'txt'],
+  ['f_reset_es', 'i18n.es.reset_ok', 'txt'], ['f_reset_en', 'i18n.en.reset_ok', 'txt'],
+  ['f_rew_wins', 'rewards.wins', 'txt'], ['f_rew_champ', 'rewards.champion', 'txt'],
+  ['f_hud_chk', 'hud.activo', 'chk'],
+  ['f_cartel_cvw', 'cartel.cvW', 'num'], ['f_cartel_cvh', 'cartel.cvH', 'num'],
+  ['f_cartel_w', 'cartel.w', 'num'], ['f_cartel_h', 'cartel.h', 'num'],
+  ['f_proc_art', 'procedural.art', 'chk'], ['f_proc_audio', 'procedural.audio', 'chk'],
+  ['f_proc_bin', 'procedural.binaryAssets', 'num'],
+  ['f_estructura', 'estructura', 'txt'],
+];
+function getRuta(o, ruta) {
+  return ruta.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+}
+function setRuta(o, ruta, v) {
+  const ks = ruta.split('.');
+  let cur = o;
+  for (let i = 0; i < ks.length - 1; i++) {
+    if (cur[ks[i]] == null || typeof cur[ks[i]] !== 'object') cur[ks[i]] = {};
+    cur = cur[ks[i]];
+  }
+  cur[ks[ks.length - 1]] = v;
+}
+function delRuta(o, ruta) {
+  const ks = ruta.split('.');
+  let cur = o;
+  for (let i = 0; i < ks.length - 1; i++) {
+    if (cur == null || typeof cur[ks[i]] !== 'object') return;
+    cur = cur[ks[i]];
+  }
+  delete cur[ks[ks.length - 1]];
+}
+/* Los campos del BIND escriben EN VIVO en el manifest (fix r-HERR) y
+ * autoguardan el borrador (r-PLANTILLA). El tipo json sólo escucha «change»
+ * (evita avisar de JSON roto en cada tecla); el csv parsea «2,4». */
+function conectarCampos() {
+  for (const [id, ruta, tipo] of BIND) {
+    const e = $(id);
+    if (!e || e.dataset.bindOk) continue;
+    const escribir = () => {
+      if (!MAN) return;
+      if (tipo === 'chk') {
+        setRuta(MAN, ruta, !!e.checked);
+      } else if (tipo === 'num') {
+        setRuta(MAN, ruta, +e.value || 0);
+      } else if (tipo === 'json') {
+        const crudo = String(e.value).trim();
+        if (!crudo) { delRuta(MAN, ruta); }
+        else {
+          try { setRuta(MAN, ruta, JSON.parse(crudo)); } catch (err) {
+            aviso('⚠ JSON inválido (no se exporta tal cual): corrige o vacía el campo.', 'err');
+            return;
+          }
+        }
+      } else if (tipo === 'csv') {
+        const crudo = String(e.value).trim();
+        if (!crudo) { delRuta(MAN, ruta); }
+        else {
+          const nums = crudo.split(',').map((s) => +s.trim()).filter((n) => !isNaN(n));
+          if (nums.length) setRuta(MAN, ruta, nums); else delRuta(MAN, ruta);
+        }
+      } else {
+        setRuta(MAN, ruta, e.value);
+      }
+      if (ruta === 'id') {
+        MAN.storage = 'pp_champ_' + MAN.id + '_*';
+        if (MAN.rival) MAN.rival.id = MAN.id + '_rival';
+        const st = $('f_storage');
+        if (st) st.value = MAN.storage;
+      }
+      guardar();
+    };
+    if (tipo === 'json') e.addEventListener('change', escribir);
+    else { e.addEventListener('input', escribir); e.addEventListener('change', escribir); }
+    e.dataset.bindOk = '1';
+  }
+}
+function pintarCampos() {
+  for (const [id, ruta, tipo] of BIND) {
+    const e = $(id);
+    if (!e) continue;
+    const v = getRuta(MAN, ruta);
+    if (tipo === 'chk') e.checked = (v === true);
+    else if (tipo === 'json') e.value = (v == null) ? '' : JSON.stringify(v);
+    else if (tipo === 'csv') e.value = Array.isArray(v) ? v.join(',') : (v == null ? '' : String(v));
+    else e.value = (v == null) ? '' : v;
+  }
+  const chips = $('chipsEstados');
+  chips.innerHTML = '';
+  const actuales = (MAN.rival && MAN.rival.states) || [];
+  for (const st of ESTADOS_RIVAL) {
+    const c = el('span', 'chip' + (actuales.indexOf(st) >= 0 ? ' on' : ''), st);
+    c.onclick = () => {
+      const i = MAN.rival.states.indexOf(st);
+      if (i >= 0) MAN.rival.states.splice(i, 1); else MAN.rival.states.push(st);
+      c.classList.toggle('on');
+      pintarRecursosTodas(); guardar(); validarSilencioso();
+    };
+    chips.appendChild(c);
+  }
+  const chipsSt = $('chipsStats');
+  chipsSt.innerHTML = '';
+  const stats = (MAN.coronacion && MAN.coronacion.stats) || [];
+  for (const st of KINDS_STATS) {
+    const c = el('span', 'chip' + (stats.indexOf(st) >= 0 ? ' on' : ''), st);
+    c.onclick = () => {
+      if (!MAN.coronacion.stats) MAN.coronacion.stats = [];
+      const i = MAN.coronacion.stats.indexOf(st);
+      if (i >= 0) MAN.coronacion.stats.splice(i, 1); else MAN.coronacion.stats.push(st);
+      c.classList.toggle('on');
+      guardar();
+    };
+    chipsSt.appendChild(c);
+  }
+  pintarListaTx('listaInstrEs', MAN.i18n.es.instr_lineas || []);
+  pintarListaTx('listaInstrEn', (MAN.i18n.en && MAN.i18n.en.instr_lineas) || []);
+  pintarEtapas();
+  pintarPoderes();
+  pintarDecor();
+  pintarNodos();
+  pintarRecursosTodas();
+  pintarCobertura();
+  $('filaMapaArte').style.display = MAN.mapa && MAN.mapa.modo === 'arte' ? 'flex' : 'none';
+}
+function pintarListaTx(idLista, arr) {
+  const caja = $(idLista);
+  caja.innerHTML = '';
+  arr.forEach((tx, i) => {
+    const fila = el('div', 'liTx');
+    const inp = document.createElement('input');
+    inp.value = tx;
+    inp.oninput = () => { arr[i] = inp.value; guardar(); };
+    const del = el('button', 'min', '✕');
+    del.onclick = () => { arr.splice(i, 1); pintarListaTx(idLista, arr); guardar(); };
+    fila.appendChild(inp); fila.appendChild(del);
+    caja.appendChild(fila);
+  });
+}
+
+/* --------------------------------------------------------------- etapas */
+function pintarEtapas() {
+  const caja = $('listaEtapas');
+  caja.innerHTML = '';
+  const etapas = MAN.stages || [];
+  etapas.forEach((st, i) => {
+    const d = el('div', 'etapa' + (st.kind === 'duelo' ? ' duelo' : ''));
+    const cab = el('div', 'cab');
+    cab.appendChild(el('span', 'num', String(i + 1)));
+    const inpN = document.createElement('input');
+    inpN.value = st.name || '';
+    inpN.style.cssText = 'flex:1;min-width:120px;background:#0d1729;border:1px solid #24365c;border-radius:8px;color:#e8eef8;padding:6px 9px;font-weight:700';
+    inpN.oninput = () => { st.name = inpN.value; guardar(); };
+    cab.appendChild(inpN);
+    const selK = document.createElement('select');
+    selK.style.cssText = 'background:#0d1729;border:1px solid #24365c;border-radius:8px;color:#7ec8ff;padding:6px 9px;font-weight:700';
+    selK.innerHTML = '<option value="duelo">⚔ duelo</option>' +
+      KINDS_PRUEBA.map((k) => '<option value="' + k + '">🎯 ' + k + '</option>').join('');
+    selK.value = st.kind;
+    selK.onchange = () => { st.kind = selK.value; pintarEtapas(); pintarNodos(); guardar(); };
+    cab.appendChild(selK);
+    const btns = [['↑', () => { if (i > 0) { etapas.splice(i - 1, 0, etapas.splice(i, 1)[0]); pintarEtapas(); guardar(); } }],
+      ['↓', () => { if (i < etapas.length - 1) { etapas.splice(i + 1, 0, etapas.splice(i, 1)[0]); pintarEtapas(); guardar(); } }],
+      ['🗑', () => { etapas.splice(i, 1); pintarEtapas(); pintarNodos(); guardar(); }]];
+    for (const [txt, fn] of btns) {
+      const b = el('button', 'min', txt);
+      b.onclick = fn;
+      cab.appendChild(b);
+    }
+    d.appendChild(cab);
+    if (st.kind !== 'duelo') {
+      const reg = el('div', 'reglas');
+      const rules = st.rules || (st.rules = {});
+      const f = (label, clave, tipo, extra) => {
+        const c = el('div', 'campo corto');
+        c.innerHTML = '<label>' + label + '</label>';
+        const inp = document.createElement('input');
+        if (tipo === 'num') inp.type = 'number';
+        Object.assign(inp, extra || {});
+        inp.value = rules[clave] == null ? '' : rules[clave];
+        inp.oninput = () => { rules[clave] = (tipo === 'num') ? (+inp.value || 0) : inp.value; guardar(); };
+        c.appendChild(inp);
+        return c;
+      };
+      const fila1 = el('div', 'fila');
+      const selM = el('div', 'campo corto');
+      selM.innerHTML = '<label>modo</label>';
+      const s = document.createElement('select');
+      s.innerHTML = '<option>objetivos</option><option>movimiento</option><option>contrarreloj</option>';
+      s.value = rules.modo || 'objetivos';
+      s.onchange = () => { rules.modo = s.value; guardar(); };
+      selM.appendChild(s);
+      fila1.appendChild(selM);
+      fila1.appendChild(f('objetivo', 'objetivo', 'num', { min: 1, max: 30, step: 1 }));
+      fila1.appendChild(f('puntos', 'puntos', 'num', { min: 1, max: 10, step: 1 }));
+      const pre = el('div', 'campo');
+      pre.innerHTML = '<label>premio</label>';
+      const inpP = document.createElement('input');
+      inpP.value = rules.premio || '';
+      inpP.oninput = () => { rules.premio = inpP.value; guardar(); };
+      pre.appendChild(inpP);
+      fila1.appendChild(pre);
+      reg.appendChild(fila1);
+      d.appendChild(reg);
+    } else {
+      const reg = el('div', 'reglas');
+      const rules = st.rules || (st.rules = {});
+      const div = el('div', 'chk');
+      const cj = document.createElement('input');
+      cj.type = 'checkbox';
+      cj.checked = rules.jefe === true;
+      cj.onchange = () => {
+        if (cj.checked) rules.jefe = true; else delete rules.jefe;
+        guardar();
+      };
+      const sp = document.createElement('span');
+      sp.textContent = 'DUELO FINAL / jefe (tratamiento de jefe y coronación al ganar)';
+      div.appendChild(cj); div.appendChild(sp);
+      reg.appendChild(div);
+      d.appendChild(reg);
+    }
+    caja.appendChild(d);
+  });
+  $('infoCamino').textContent = etapas.length + ' etapas · patrón recomendado: duelo → prueba → duelo → prueba → DUELO FINAL';
+  pintarCobertura();
+}
+
+/* --------------------------------------------------------------- poderes */
+function pintarPoderes() {
+  const caja = $('listaPoderes');
+  caja.innerHTML = '';
+  (MAN.powers || []).forEach((p, i) => {
+    const fila = el('div', 'fila');
+    const mk = (label, clave, tipo, min, max, step) => {
+      const c = el('div', 'campo ' + (tipo === 'txt' ? '' : 'corto'));
+      c.innerHTML = '<label>' + label + '</label>';
+      const inp = document.createElement('input');
+      if (tipo === 'num') { inp.type = 'number'; inp.min = min; inp.max = max; inp.step = step; }
+      inp.value = p[clave] == null ? '' : p[clave];
+      inp.oninput = () => { p[clave] = (tipo === 'num') ? (+inp.value || 0) : inp.value; guardar(); };
+      c.appendChild(inp);
+      return c;
+    };
+    const selK = el('div', 'campo corto');
+    selK.innerHTML = '<label>kind</label>';
+    const s = document.createElement('select');
+    s.innerHTML = KINDS_PODER.map((k) => '<option>' + k + '</option>').join('');
+    s.value = p.kind;
+    s.onchange = () => { p.kind = s.value; pintarRecursosTodas(); guardar(); };
+    selK.appendChild(s);
+    fila.appendChild(selK);
+    fila.appendChild(mk('nombre', 'name', 'txt'));
+    fila.appendChild(mk('icono', 'icon', 'txt'));
+    const selAct = el('div', 'campo corto');
+    selAct.innerHTML = '<label>activacion</label>';
+    const sA = document.createElement('select');
+    sA.innerHTML = '<option value="rally">rally (por golpeo)</option><option value="puntos">puntos (cadaCuantos)</option>';
+    sA.value = p.activacion || 'rally';
+    sA.onchange = () => { p.activacion = sA.value; guardar(); };
+    selAct.appendChild(sA);
+    fila.appendChild(selAct);
+    fila.appendChild(mk('chance', 'chance', 'num', 0, 1, 0.01));
+    fila.appendChild(mk('cadaCuantos', 'cadaCuantos', 'num', 1, 20, 1));
+    fila.appendChild(mk('cooldown', 'cooldown', 'num', 4, 60, 1));
+    fila.appendChild(mk('duración', 'duration', 'num', 2, 30, 1));
+    fila.appendChild(mk('warn', 'warn', 'num', 0, 10, 0.5));
+    const b = el('button', 'min', '🗑');
+    b.onclick = () => { MAN.powers.splice(i, 1); pintarPoderes(); pintarRecursosTodas(); guardar(); };
+    fila.appendChild(b);
+    caja.appendChild(fila);
+  });
+  pintarCobertura();
+}
+
+/* ---------------------------------------------------------------- decor */
+function pintarDecor() {
+  const caja = $('listaDecor');
+  caja.innerHTML = '';
+  const piezas = (MAN.decor && MAN.decor.pieces) || [];
+  piezas.forEach((p, i) => {
+    const fila = el('div', 'fila');
+    const mk = (label, clave, min, max, step) => {
+      const c = el('div', 'campo corto');
+      c.innerHTML = '<label>' + label + '</label>';
+      const inp = document.createElement('input');
+      inp.type = 'number'; inp.min = min; inp.max = max; inp.step = step;
+      inp.value = p[clave] == null ? '' : p[clave];
+      inp.oninput = () => { p[clave] = +inp.value || 0; guardar(); };
+      c.appendChild(inp);
+      return c;
+    };
+    const cF = el('div', 'campo');
+    cF.innerHTML = '<label>fichero (assets/…)</label>';
+    const inpF = document.createElement('input');
+    inpF.value = p.file || '';
+    inpF.oninput = () => { p.file = inpF.value; pintarRecursosTodas(); guardar(); };
+    cF.appendChild(inpF);
+    fila.appendChild(cF);
+    fila.appendChild(mk('alto m', 'h', 0.1, 3, 0.05));
+    fila.appendChild(mk('x', 'x', -3, 3, 0.05));
+    fila.appendChild(mk('z', 'z', -3.4, 0, 0.05));
+    fila.appendChild(mk('sway', 'sway', 0, 1.2, 0.05));
+    const b = el('button', 'min', '🗑');
+    b.onclick = () => { piezas.splice(i, 1); pintarDecor(); pintarRecursosTodas(); guardar(); };
+    fila.appendChild(b);
+    caja.appendChild(fila);
+  });
+}
+
+/* ----------------------------------------------------------------- mapa */
+function pintarNodos() {
+  const caja = $('listaNodos');
+  caja.innerHTML = '';
+  const nodos = (MAN.mapa && MAN.mapa.nodos) || [];
+  $('infoNodos').textContent = nodos.length + ' nodos · deben ser EXACTAMENTE ' +
+    (MAN.stages || []).length + ' (uno por etapa, en orden)';
+  nodos.forEach((n, i) => {
+    const fila = el('div', 'liTx');
+    fila.style.margin = '4px 0';
+    const inp = document.createElement('input');
+    inp.value = 'nodo ' + (i + 1) + ' · x ' + n.x + ' · y ' + n.y + ' · r ' + (n.r || 110);
+    inp.readOnly = true;
+    const bDel = el('button', 'min', '🗑');
+    bDel.onclick = () => { nodos.splice(i, 1); pintarNodos(); marcaNodos(); guardar(); };
+    fila.appendChild(inp); fila.appendChild(bDel);
+    caja.appendChild(fila);
+  });
+  marcaNodos();
+  pintarCobertura();
+}
+function marcaNodos() {
+  const wrap = $('mapaWrap');
+  wrap.querySelectorAll('.marcaNodo').forEach((m) => m.remove());
+  const img = wrap.querySelector('img');
+  if (!img || !img.naturalWidth) return;
+  const esc = img.clientWidth / imgMapaW;
+  (MAN.mapa && MAN.mapa.nodos || []).forEach((n, i) => {
+    const m = el('div', 'marcaNodo', String(i + 1));
+    const r = (n.r || 110) * esc;
+    m.style.cssText += 'left:' + n.x * esc + 'px;top:' + n.y * esc + 'px;width:' + r * 2 + 'px;height:' + r * 2 + 'px;';
+    wrap.appendChild(m);
+  });
+}
+function cargarImagenMapa(file) {
+  const img = new Image();
+  img.onload = () => {
+    imgMapaW = img.naturalWidth; imgMapaH = img.naturalHeight;
+    $('mapaCaja').hidden = false;
+    const wrap = $('mapaWrap');
+    wrap.innerHTML = '';
+    wrap.appendChild(img);
+    img.onclick = (ev) => {
+      if (!MAN.mapa) MAN.mapa = {};
+      if (!Array.isArray(MAN.mapa.nodos)) MAN.mapa.nodos = [];
+      const r = img.getBoundingClientRect();
+      const x = Math.round((ev.clientX - r.left) * imgMapaW / r.width);
+      const y = Math.round((ev.clientY - r.top) * imgMapaH / r.height);
+      MAN.mapa.nodos.push({ x, y, r: 110, ts: 1 });
+      pintarNodos();
+      guardar();
+    };
+    marcaNodos();
+    aviso('Póster cargado (' + imgMapaW + '×' + imgMapaH + '). CLIC sobre cada medallón, EN ORDEN de etapas.', 'ok');
+  };
+  img.src = URL.createObjectURL(file);
+}
+
+/* --------------------------------------------------------------- export */
+function manifestFinal() {
+  const m = JSON.parse(JSON.stringify(MAN));
+  m.id = String(m.id || 'mi_campeonato').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+  m.storage = 'pp_champ_' + m.id + '_*';
+  m.rival.id = m.id + '_rival';
+  m.contract = 1;
+  if (!m.assets || !String(m.assets).trim()) m.assets = 'assets/';
+  if (m.ventana) {
+    m.ventana.desde = String(m.ventana.desde || '').trim();
+    m.ventana.hasta = String(m.ventana.hasta || '').trim();
+    const rxV = /^(\d{4}-)?\d{2}-\d{2}$/;
+    if (!m.ventana.desde || !m.ventana.hasta ||
+        !rxV.test(m.ventana.desde) || !rxV.test(m.ventana.hasta)) {
+      aviso('⚠ Ventana incompleta o malformada (se espera MM-DD o YYYY-MM-DD) — NO se exporta: el campeonato queda SIEMPRE activo.', 'err');
+      delete m.ventana;
+    }
+  }
+  if (m.mapa && m.mapa.modo === 'arte') {
+    if (!m.mapa.arte) { delete m.mapa.nodos; }
+    if (m.mapa.nodos && m.mapa.nodos.length !== m.stages.length) {
+      aviso('⚠ Nodos del mapa (' + m.mapa.nodos.length + ') ≠ etapas (' + m.stages.length + ') — el juego caería a rejilla. Igálalos.', 'err');
+    }
+  } else if (m.mapa) {
+    delete m.mapa.nodos;
+  }
+  if (m.note && String(m.note).trim()) {
+    m.notes = (m.notes || []).concat([String(m.note).trim()]);
+  }
+  delete m.note;
+  if (m.estructura != null && !String(m.estructura).trim()) delete m.estructura;
+  return m;
+}
+function validar(man) {
+  const errs = [], oks = [];
+  const m = man || MAN;
+  if (!m) return ['sin manifest cargado'];
+  if (!/^[a-z0-9_-]{2,24}$/.test(m.id || '')) errs.push('id inválido (^[a-z0-9_-]{2,24}$)');
+  if (!m.title || !m.title.es) errs.push('title.es obligatorio');
+  if ((m.title && m.title.es || '').length > 40) errs.push('title.es supera 40 caracteres');
+  if (!m.assets || !String(m.assets).trim()) errs.push('assets obligatorio (carpeta de recursos)');
+  if (m.ventana) {
+    const rxV = /^(\d{4}-)?\d{2}-\d{2}$/;
+    if (!rxV.test(String(m.ventana.desde || '').trim()) ||
+        !rxV.test(String(m.ventana.hasta || '').trim())) {
+      errs.push('ventana requiere desde/hasta MM-DD (recurrente anual) o YYYY-MM-DD (absoluta)');
+    } else {
+      oks.push('ventana ' + String(m.ventana.desde).trim() + ' → ' + String(m.ventana.hasta).trim() + ': fuera de fechas NO sale en el menú (?champ=<id> sí)');
+    }
+  }
+  const etapas = m.stages || [];
+  if (etapas.length < 2) errs.push('al menos 2 etapas');
+  const ids = new Set();
+  for (let i = 0; i < etapas.length; i++) {
+    const s = etapas[i];
+    if (!s.id) errs.push('etapa ' + (i + 1) + ' sin id');
+    else if (ids.has(s.id)) errs.push('id de etapa duplicado: ' + s.id);
+    if (s.id) ids.add(s.id);
+    if (!['duelo'].concat(KINDS_PRUEBA).includes(s.kind)) errs.push('etapa ' + (i + 1) + ' kind desconocido: ' + s.kind);
+    if (s.kind !== 'duelo' && !s.rules) errs.push('prueba ' + (i + 1) + ' sin rules (modo/objetivo)');
+  }
+  if (etapas.length && etapas[etapas.length - 1].kind !== 'duelo') {
+    oks.push('la última etapa NO es duelo: la coronación funcionará igual (el FINAL del arte puede ser prueba)');
+  }
+  const rutas = [];
+  const scan = (o) => {
+    if (typeof o === 'string') { if (RUTAS_ASSET.test(o)) rutas.push(o); return; }
+    if (Array.isArray(o)) { o.forEach(scan); return; }
+    if (o && typeof o === 'object') { Object.values(o).forEach(scan); }
+  };
+  scan({ a: m.room, b: m.audio, c: m.powers, d: m.decor, e: m.trophy, f: m.coronacion, g: m.mapa, h: m.rivalVisual });
+  if (m.rival.states && m.rival.states.length < 2) errs.push('el rival necesita al menos 2 estados');
+  if (m.mapa && m.mapa.modo === 'arte' && (!m.mapa.nodos || m.mapa.nodos.length !== etapas.length)) {
+    errs.push('mapa modo arte con ' + ((m.mapa.nodos || []).length) + ' nodos ≠ ' + etapas.length + ' etapas (o usa modo canvas)');
+  }
+  for (const p of (m.powers || [])) {
+    if (!KINDS_PODER.includes(p.kind)) errs.push('poder kind desconocido: ' + p.kind);
+    if (p.activacion === 'puntos') {
+      if (!(p.cadaCuantos >= 1)) errs.push('poder ' + p.kind + ': activacion puntos necesita cadaCuantos >= 1');
+    } else if (!(p.chance >= 0 && p.chance <= 1)) {
+      errs.push('poder ' + p.kind + ': chance fuera de 0..1');
+    }
+  }
+  if (!errs.length) oks.push('assets citados con ruta correcta · contract 1 · la lista de recursos del paso 11 marca lo que ya tienes');
+  return errs;
+}
+function validarSilencioso() {
+  const errs = validar();
+  aviso(errs.length ? ('⚠ ' + errs.join(' · ')) : '✔ Sin errores de validación (' + (MAN.stages || []).length + ' etapas · ' + recursosDe(MAN).length + ' recursos citados).', errs.length ? 'err' : 'ok');
+}
+
+/* ------------------------------------------------------- cobertura (badge) */
+function cobertura() {
+  let vivas = 0, total = 0;
+  for (const [, ruta, tipo] of BIND) {
+    const v = getRuta(MAN, ruta);
+    total++;
+    if (tipo === 'chk') { if (v === true) vivas++; }
+    else if (v != null && v !== '' && !(Array.isArray(v) && !v.length)) vivas++;
+  }
+  const extras = (MAN.stages || []).length + (MAN.powers || []).length +
+    ((MAN.decor && MAN.decor.pieces) || []).length + ((MAN.mapa && MAN.mapa.nodos) || []).length +
+    ((MAN.rival && MAN.rival.states) || []).length +
+    ((MAN.i18n.es && MAN.i18n.es.instr_lineas) || []).length +
+    ((MAN.i18n.en && MAN.i18n.en.instr_lineas) || []).length;
+  total += extras; vivas += extras;
+  return { vivas: vivas, total: total };
+}
+function pintarCobertura() {
+  if (!MAN) return;
+  const c = cobertura();
+  const tx = '🧬 ' + c.vivas + '/' + c.total + ' variables vivas';
+  const b1 = $('cobBadge'), b2 = $('cobBadge2');
+  if (b1) b1.textContent = tx;
+  if (b2) b2.textContent = tx;
+}
+
+/* ----------------------------------------------- autoguardado del borrador */
+let tGuarda = null;
+function guardar() {
+  if (!MAN) return;
+  if (tGuarda) clearTimeout(tGuarda);
+  tGuarda = setTimeout(() => {
+    try { localStorage.setItem(LS_DRAFT, JSON.stringify(MAN)); } catch (e) { /* sin storage */ }
+  }, 700);
+}
+setInterval(() => {
+  if (!MAN) return;
+  try { localStorage.setItem(LS_DRAFT, JSON.stringify(MAN)); } catch (e) { /* sin storage */ }
+}, 3000);
+
+/* ------------------------------------------------------------ el asistente */
+function montarRail() {
+  const rail = $('rail');
+  rail.innerHTML = '';
+  document.querySelectorAll('.paso').forEach((s, i) => {
+    const b = el('button', 'railPaso');
+    b.type = 'button';
+    b.id = 'rail-' + s.id;
+    b.innerHTML = '<span class="railNum">' + (i + 1) + '</span>' +
+      '<span class="railIco">' + (s.dataset.ico || '•') + '</span>' +
+      '<span class="railNom">' + (s.dataset.nom || '') + '</span>';
+    b.onclick = () => irAPaso(i);
+    rail.appendChild(b);
+  });
+}
+function irAPaso(i) {
+  const pasos = document.querySelectorAll('.paso');
+  if (i < 0) i = 0;
+  if (i >= pasos.length) i = pasos.length - 1;
+  pasoAct = i;
+  pasos.forEach((s, j) => s.classList.toggle('activo', j === i));
+  document.querySelectorAll('.railPaso').forEach((b, j) => {
+    b.classList.toggle('activo', j === i);
+    b.classList.toggle('hecho', j < i);
+  });
+  $('progresoFill').style.width = Math.round((i + 1) / pasos.length * 100) + '%';
+  $('pasoInfo').innerHTML = 'PASO <b>' + (i + 1) + '/' + pasos.length + '</b> · ' + (pasos[i].dataset.nom || '');
+  $('btnPrev').disabled = (i === 0);
+  $('btnNext').textContent = (i === pasos.length - 1) ? '⬇ Exportar manifest' : 'Siguiente ▶';
+  window.scrollTo(0, 0);
+  pintarRecursosTodas();
+}
+
+/* ---------------------------------------------------------------- carga */
+function cargarManifest(texto) {
+  let m = null;
+  try { m = JSON.parse(texto); } catch (e) {
+    aviso('✗ JSON inválido: ' + e.message, 'err');
+    return;
+  }
+  if (!m.stages || !m.rival) {
+    aviso('✗ No parece un manifest de campeonato (faltan stages/rival).', 'err');
+    return;
+  }
+  MAN = m;
+  pintarCampos();
+  irAPaso(0);
+  guardar();
+  aviso('✔ Manifest cargado: <b>' + (MAN.title ? MAN.title.es : MAN.id) + '</b> · ' + MAN.stages.length + ' etapas. Puedes saltar a cualquier paso del asistente: todos los campos están al día.', 'ok');
+}
+
+/* --------------------------------------------------------------- export */
+function exportar() {
+  if (!MAN) { aviso('Carga o crea un campeonato primero.', 'err'); return; }
+  const m = manifestFinal();
+  const txt = JSON.stringify(m, null, 2);
+  $('dlgJsonPre').textContent = txt;
+  $('dlgJson').showModal();
+  $('btnDescargar').onclick = () => download('manifest.json', txt);
+  $('btnDescargarGuia').onclick = () => download('GUIA-' + m.id + '.txt', guiaTexto(m));
+  $('btnCopiar').onclick = async () => {
+    try { await navigator.clipboard.writeText(txt); $('btnCopiar').textContent = '✔ Copiado'; setTimeout(() => { $('btnCopiar').textContent = '📋 Copiar'; }, 1500); } catch (e) { /* */ }
+  };
+}
+
+/* -------------------------------------------------------------- eventos */
+$('btnCargar').onclick = () => $('cargaMan').click();
+$('cargaMan').onchange = (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => cargarManifest(String(r.result));
+  r.readAsText(f);
+};
+$('btnPlantilla').onclick = () => $('dlgPresets').showModal();
+document.querySelectorAll('[data-preset]').forEach((b) => {
+  b.onclick = () => {
+    MAN = presets(b.dataset.preset);
+    pintarCampos();
+    irAPaso(0);
+    $('dlgPresets').close();
+    guardar();
+    aviso('🌱 Plantilla <b>' + b.dataset.preset + '</b> cargada: recorre los 11 pasos (cada uno te pide sus recursos), cambia el id, el título, el rival y las etapas. La guía del arte está en el botón 📖.', 'ok');
+  };
+});
+$('btnReset').onclick = () => {
+  try { localStorage.removeItem(LS_DRAFT); } catch (e) { /* */ }
+  MAN = presets('clasico');
+  pintarCampos();
+  irAPaso(0);
+  $('dlgPresets').close();
+  aviso('🗑 Borrador borrado y plantilla clásica limpia cargada. Empezamos de cero.', 'ok');
+};
+(async () => {
+  const sel = $('selVivos');
+  if (!sel) return;
+  const ids = await listaVivos();
+  sel.innerHTML = ids.map((i) => '<option value="' + i + '">' + i + '</option>').join('');
+})();
+$('btnCargarVivo').onclick = () => {
+  const sel = $('selVivos');
+  if (!sel || !sel.value) return;
+  $('dlgPresets').close();
+  cargarVivo(sel.value);
+};
+$('btnValidar').onclick = () => { if (MAN) validarSilencioso(); };
+$('btnValidar2').onclick = () => { if (MAN) validarSilencioso(); };
+$('btnExportar').onclick = exportar;
+$('btnExportar2').onclick = exportar;
+$('btnGuia').onclick = () => $('dlgGuia').showModal();
+$('btnGuia2').onclick = () => $('dlgGuia').showModal();
+$('btnAddDuelo').onclick = () => {
+  if (!MAN) return;
+  const n = (MAN.stages || []).filter((s) => String(s.id).startsWith('duelo')).length + 1;
+  MAN.stages.push({ id: 'duelo' + n, name: 'Duelo ' + n, kind: 'duelo' });
+  pintarEtapas(); pintarNodos(); guardar();
+};
+$('btnAddPrueba').onclick = () => {
+  if (!MAN) return;
+  const n = (MAN.stages || []).filter((s) => String(s.id).startsWith('prueba')).length + 1;
+  MAN.stages.push({ id: 'prueba' + n, name: 'Prueba ' + n, kind: 'dianas',
+    rules: { modo: 'objetivos', objetivo: 6, puntos: 2, premio: 'Premio' } });
+  pintarEtapas(); pintarNodos(); guardar();
+};
+$('btnAddPoder').onclick = () => {
+  if (!MAN) return;
+  MAN.powers.push({ kind: 'confeti', name: 'Nuevo poder', icon: 'assets/power_' + MAN.powers.length + '.png',
+    cooldown: 18, duration: 6, warn: 2, activacion: 'rally', chance: 0.32 });
+  pintarPoderes(); pintarRecursosTodas(); guardar();
+};
+$('btnAddDecor').onclick = () => {
+  if (!MAN) return;
+  if (!MAN.decor) MAN.decor = {};
+  if (!Array.isArray(MAN.decor.pieces)) MAN.decor.pieces = [];
+  MAN.decor.pieces.push({ file: 'assets/decor' + (MAN.decor.pieces.length + 1) + '.png', h: 1.1, x: -2.3, z: -2.45, sway: 0.4 });
+  pintarDecor(); pintarRecursosTodas(); guardar();
+};
+document.querySelectorAll('[data-addtx]').forEach((b) => {
+  b.onclick = () => {
+    const cual = b.dataset.addtx;
+    const arr = (cual === 'instrEs') ? MAN.i18n.es.instr_lineas : MAN.i18n.en.instr_lineas;
+    arr.push('');
+    pintarListaTx(cual === 'instrEs' ? 'listaInstrEs' : 'listaInstrEn', arr);
+    guardar();
+  };
+});
+$('cargaMapa').onchange = (ev) => { if (ev.target.files[0]) cargarImagenMapa(ev.target.files[0]); };
+$('btnNodoClear').onclick = () => { if (MAN && MAN.mapa) { MAN.mapa.nodos = []; pintarNodos(); guardar(); } };
+$('f_mapa_modo').addEventListener('change', () => {
+  $('filaMapaArte').style.display = $('f_mapa_modo').value === 'arte' ? 'flex' : 'none';
+  pintarRecursosTodas();
+});
+$('btnPrev').onclick = () => irAPaso(pasoAct - 1);
+$('btnNext').onclick = () => {
+  if (pasoAct >= document.querySelectorAll('.paso').length - 1) { exportar(); return; }
+  if (MAN) validarSilencioso();
+  irAPaso(pasoAct + 1);
+};
+window.addEventListener('resize', () => marcaNodos());
+
+/* ------------------------------------------------------------- arranque */
+conectarCampos();
+montarRail();
+(function iniciar() {
+  let restaurado = false;
+  try {
+    const crudo = localStorage.getItem(LS_DRAFT);
+    if (crudo) {
+      const m = JSON.parse(crudo);
+      if (m && m.stages && m.rival) { MAN = m; restaurado = true; }
+    }
+  } catch (e) { /* borrador corrupto: plantilla limpia */ }
+  if (!MAN) MAN = presets('clasico');
+  pintarCampos();
+  irAPaso(0);
+  aviso(restaurado
+    ? '♻ <b>Borrador restaurado</b>: sigues donde lo dejaste (se autoguarda en este navegador). Recorre los pasos del asistente y marca en cada caja 📦 los recursos que ya tienes.'
+    : '🌱 <b>PLANTILLA LISTA</b>: estás trabajando sobre una plantilla clásica de ' + MAN.stages.length + ' etapas con TODAS las variables del contrato (' + cobertura().total + '). Recorre los 11 pasos del asistente — cada uno te pide SUS recursos en la caja 📦. Cambia el id, el título, el rival… y exporta cuando esté verde.', 'ok');
+})();
+
+/* ═══════════════ r-SIMULADOR · maqueta 3D de la estancia (fase 316) ══════════
+ * Ventana flotante con un diorama CSS puro — SIN librerías (funciona por
+ * file:// y sin red). La maqueta se decora EN TIEMPO REAL con el manifest
+ * vivo (MAN) y con los recursos marcados «✓ lo tengo»: cada pieza sale
+ * MONTADA (verde, arte real si el taller está servido junto al juego) o
+ * FANTASMA (borde discontinuo, pendiente de arte). Sincronía por sondeo de
+ * 400 ms sobre [MAN + recursos marcados]: cero acoplamientos con el resto
+ * del taller. Vista/posición/tamaño persisten en pp_ugc_sim3.            */
+const LS_SIM = 'pp_ugc_sim3';
+let simWin = null, simVista = null, simMundo = null, simCont = null;
+let simYaw = 0.62, simPitch = 0.44, simZoom = 1, simFirma = null;
+const SIM_RESET = { yaw: 0.62, pitch: 0.44, zoom: 1 };
+const simEsc = (s) => String(s == null ? '' : s).replace(/[&<>\u0022\u0027]/g,
+  (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const simNombre = (ruta) => {
+  const b = String(ruta || '').split('/').pop().replace(/\.[a-z0-9]+$/i, '');
+  return b.length > 13 ? b.slice(0, 12) + '…' : b;
+};
+function simStore() {
+  try { return JSON.parse(localStorage.getItem(LS_SIM) || '{}') || {}; }
+  catch (e) { return {}; }
+}
+function simGuardaVista() {
+  if (!simWin) return;
+  try { localStorage.setItem(LS_SIM, JSON.stringify({
+    ...simStore(), abierto: !simWin.hidden,
+    x: simWin.offsetLeft, y: simWin.offsetTop, w: simWin.offsetWidth, h: simWin.offsetHeight,
+    yaw: +simYaw.toFixed(3), pitch: +simPitch.toFixed(3), zoom: +simZoom.toFixed(3),
+  })); } catch (e) { /* sin storage */ }
+}
+function simMarcado(ruta) {
+  if (!MAN || !ruta) return false;
+  if (recMarcado(MAN.id, ruta)) return true;
+  /* rivalVisual.base puede venir sin el prefijo assets/ — acepta ambas formas */
+  const alt = String(ruta).indexOf('assets/') === 0 ? ruta.slice(7) : 'assets/' + ruta;
+  return recMarcado(MAN.id, alt);
+}
+function simRutaViva(ruta) {
+  return '../championships/' + encodeURIComponent((MAN && MAN.id) || '') + '/' + String(ruta || '');
+}
+function simAplicaVista() {
+  if (!simVista || !simMundo) return;
+  const r = simVista.getBoundingClientRect();
+  const base = Math.max(0.4, Math.min(1, r.width / 620, r.height / 470)) * simZoom;
+  simMundo.style.transform = 'scale(' + base.toFixed(3) + ') rotateX(' + simPitch.toFixed(3) + 'rad) rotateY(' + simYaw.toFixed(3) + 'rad)';
+}
+/* prop vertical: pie en el suelo (y=-125), arte real si existe, símbolo si no */
+function simPropHtml(o) {
+  const mont = o.montado ? ' montado' : ' fantasma';
+  const img = o.ruta ? '<img src="' + simEsc(simRutaViva(o.ruta)) + '" alt="" loading="lazy" onerror="this.remove()">' : '';
+  const tip = (o.ruta ? o.ruta + ' · ' : '') + (o.montado ? '✓ montado' : '☐ pendiente («✓ lo tengo» en su caja 📦)');
+  return '<div class="simProp' + mont + '" style="width:' + Math.round(o.w) + 'px;height:' + Math.round(o.h) + 'px;transform:translate(-50%,-50%) translate3d(' + o.x + 'px,' + o.y + 'px,' + o.z + 'px)' + (o.rot ? ' rotateY(' + o.rot + 'rad)' : '') + '" title="' + simEsc(tip) + '">' +
+    (o.ico ? '<span class="simIco">' + o.ico + '</span>' : '') + img +
+    (o.tag ? '<span class="simTag">' + simEsc(o.tag) + '</span>' : '') + '</div>';
+}
+function simRepinta() {
+  if (!simMundo) return;
+  const titulo = simWin && simWin.querySelector('.simTitulo');
+  if (!MAN) {
+    if (simMundo) simMundo.innerHTML = '';
+    if (titulo) titulo.textContent = '🧊 SIMULADOR · sin campeonato';
+    if (simCont) simCont.textContent = '—';
+    return;
+  }
+  if (titulo) titulo.textContent = '🧊 SIMULADOR · ' + (MAN.id || 'campeonato') + ' · ' + ((MAN.title && MAN.title.es) || '');
+  const recs = recursosDe(MAN);
+  const total = recs.length;
+  const hecha = recs.filter((r) => recMarcado(MAN.id, r.path)).length;
+  const P = [];
+  const cara = (w, h, tr, cls, tip) =>
+    P.push('<div class="simCara ' + cls + '" style="width:' + w + 'px;height:' + h + 'px;transform:translate(-50%,-50%) ' + tr + '" title="' + simEsc(tip) + '"></div>');
+  /* sala 440×300×250 — 2 paredes sólidas + 2 fantasma para ver el interior */
+  const piso = simMarcado(MAN.room && MAN.room.floor);
+  P.push('<div class="simCara ' + (piso ? 'montado simPisoMontado' : 'fantasma simPisoFantasma') + '" style="width:440px;height:300px;transform:translate(-50%,-50%) rotateX(90deg) translateZ(-125px)" title="' + simEsc((MAN.room && MAN.room.floor || 'sala.floor') + ' · ' + (piso ? '✓ montado' : '☐ pendiente')) + '"></div>');
+  const ceil = simMarcado(MAN.room && MAN.room.ceil);
+  cara(440, 300, 'rotateX(90deg) translateZ(125px)', 'fantasma' + (ceil ? ' montado' : ''), (MAN.room && MAN.room.ceil || 'sala.ceil') + ' · ' + (ceil ? '✓ montado' : '☐ pendiente'));
+  const back = simMarcado(MAN.room && MAN.room.back);
+  cara(440, 250, 'translateZ(-150px)', (back ? 'montado' : 'fantasma'), (MAN.room && MAN.room.back || 'sala.back') + ' · ' + (back ? '✓ montado' : '☐ pendiente'));
+  const front = simMarcado(MAN.room && MAN.room.front);
+  cara(440, 250, 'translateZ(150px)', 'fantasma' + (front ? ' montado' : ''), (MAN.room && MAN.room.front || 'sala.front') + ' · ' + (front ? '✓ montado' : '☐ pendiente') + ' (pared fantasma)');
+  const left = simMarcado(MAN.room && MAN.room.left);
+  cara(300, 250, 'translateX(-220px) rotateY(90deg)', (left ? 'montado' : 'fantasma'), (MAN.room && MAN.room.left || 'sala.left') + ' · ' + (left ? '✓ montado' : '☐ pendiente'));
+  const right = simMarcado(MAN.room && MAN.room.right);
+  cara(300, 250, 'translateX(220px) rotateY(90deg)', (right ? 'montado' : 'fantasma'), (MAN.room && MAN.room.right || 'sala.right') + ' · ' + (right ? '✓ montado' : '☐ pendiente'));
+  /* mesa ITTF (2.74×1.525 m a 55 px/m · canto · red · 4 patas) */
+  P.push('<div class="simMesaTop" style="width:151px;height:84px;transform:translate(-50%,-50%) translate3d(0,-83px,0) rotateX(90deg)" title="mesa ITTF 2.74 × 1.525 m"><span class="simLinea"></span></div>');
+  P.push('<div class="simMesaBorde" style="width:151px;height:84px;transform:translate(-50%,-50%) translate3d(0,-83px,0) rotateX(90deg) translateZ(-5px)"></div>');
+  P.push('<div class="simRed" style="width:151px;height:14px;transform:translate(-50%,-50%) translate3d(0,-75px,0)" title="red"></div>');
+  [[-60, -28], [60, -28], [-60, 28], [60, 28]].forEach((p) =>
+    P.push('<div class="simPata" style="width:7px;height:40px;transform:translate(-50%,-50%) translate3d(' + p[0] + 'px,-105px,' + p[1] + 'px)"></div>'));
+  /* jugador (tú) y rival standee */
+  P.push(simPropHtml({ x: -26, y: -79, z: 108, w: 46, h: 92, ico: '🏓', tag: 'TÚ', montado: true }));
+  const rAlto = Math.max(1.6, Math.min(2.6, (MAN.rivalVisual && MAN.rivalVisual.alto) || 2.15)) * 55;
+  P.push(simPropHtml({
+    x: 0, y: -125 + rAlto / 2, z: -100, w: rAlto * 0.55, h: rAlto,
+    ruta: (MAN.rivalVisual && MAN.rivalVisual.base) || '',
+    montado: simMarcado(MAN.rivalVisual && MAN.rivalVisual.base),
+    ico: '👹', tag: simNombre((MAN.rival && MAN.rival.name) || 'RIVAL'),
+  }));
+  /* troqueles del decorado (paso SALA) en sus coordenadas reales */
+  ((MAN.decor && MAN.decor.pieces) || []).forEach((p, i) => {
+    const h = Math.max(0.5, Math.min(2.4, p.h || 1.1)) * 55;
+    P.push(simPropHtml({
+      x: (+p.x || 0) * 55, y: -125 + h / 2, z: (+p.z || -2.4) * 55, w: h * 0.8, h,
+      rot: ((i % 3) - 1) * 0.05, ruta: p.file, montado: simMarcado(p.file),
+      ico: '🖼', tag: simNombre(p.file),
+    }));
+  });
+  /* BSO + risa (paso AUDIO): altavoz en la pared izquierda */
+  const bso = simMarcado(MAN.audio && MAN.audio.music);
+  P.push(simPropHtml({
+    x: -216, y: -80, z: 42, w: 38, h: 38, rot: Math.PI / 2,
+    ruta: (MAN.audio && MAN.audio.music) || '', montado: bso,
+    ico: bso ? '🔊' : '🔇', tag: simNombre((MAN.audio && MAN.audio.music) || 'BSO'),
+  }));
+  if (bso) P.push('<div class="simNota" style="transform:translate3d(-196px,-96px,42px)">♪</div><div class="simNota" style="transform:translate3d(-186px,-88px,42px);animation-delay:1.3s">♫</div>');
+  const risa = simMarcado(MAN.audio && MAN.audio.sounds && MAN.audio.sounds.laugh);
+  P.push(simPropHtml({
+    x: -216, y: -58, z: 84, w: 26, h: 26, rot: Math.PI / 2,
+    ruta: (MAN.audio && MAN.audio.sounds && MAN.audio.sounds.laugh) || '', montado: risa,
+    ico: risa ? '😄' : '🙂', tag: 'risa',
+  }));
+  /* medallones de los superpoderes (paso PODERES) en la pared derecha */
+  (MAN.powers || []).forEach((p, i) => {
+    P.push(simPropHtml({
+      x: 216, y: -84, z: -84 + i * 34, w: 26, h: 26, rot: Math.PI / 2,
+      ruta: p.icon || '', montado: simMarcado(p.icon),
+      ico: '✨', tag: p.kind || 'poder',
+    }));
+  });
+  /* póster del mapa (paso MAPA) + trofeo/insignia (paso CORONACIÓN) + normas */
+  const arteMapa = (MAN.mapa && MAN.mapa.modo === 'arte') ? (MAN.mapa.arte || 'assets/mapa.webp') : '';
+  P.push(simPropHtml({
+    x: -216, y: -58, z: -55, w: 96, h: 56, rot: Math.PI / 2,
+    ruta: arteMapa, montado: simMarcado(arteMapa), ico: '🗺', tag: 'mapa',
+  }));
+  P.push(simPropHtml({
+    x: 150, y: -74, z: -146, w: 44, h: 44,
+    ruta: (MAN.trophy && MAN.trophy.arte) || '', montado: simMarcado(MAN.trophy && MAN.trophy.arte),
+    ico: '🏆', tag: simNombre((MAN.trophy && MAN.trophy.arte) || 'trofeo'),
+  }));
+  P.push(simPropHtml({
+    x: 150, y: -44, z: -146, w: 30, h: 30,
+    ruta: (MAN.coronacion && MAN.coronacion.insignia) || '', montado: simMarcado(MAN.coronacion && MAN.coronacion.insignia),
+    ico: '👑', tag: 'insignia',
+  }));
+  const normas = 'assets/normas_' + (MAN.id || '') + '.png';
+  P.push(simPropHtml({
+    x: -140, y: -62, z: -146, w: 76, h: 38, ruta: normas, montado: simMarcado(normas),
+    ico: '📜', tag: 'normas',
+  }));
+  const nEt = (MAN.stages || []).length;
+  P.push('<div class="simCartelEtapas" style="width:172px;height:36px;transform:translate(-50%,-50%) translate3d(0,-102px,-146px)" title="camino: ' + simEsc(MAN.estructura || '') + '">' + nEt + ' ETAPAS' + (MAN.camino && MAN.camino.duelo ? ' · A ' + (MAN.camino.duelo.puntos || 11) : '') + '</div>');
+  /* dianas de las pruebas (paso PRUEBAS) flotando en el campo del rival */
+  const hayDianas = (MAN.stages || []).some((s) => s.kind && s.kind !== 'duelo');
+  if (hayDianas) {
+    const d = (MAN.pruebas && MAN.pruebas.dianas) || {};
+    const dx = Math.max(-90, Math.min(90, (+d.spawnX || 0.85) * 55));
+    [(-45), (-68), (-91)].forEach((dz, i) =>
+      P.push('<div class="simProp fantasma" style="width:22px;height:22px;transform:translate(-50%,-50%) translate3d(' + dx + 'px,' + (-58 - i * 4) + 'px,' + dz + 'px)" title="diana de prueba (pruebas.dianas)"><span class="simIco">🎯</span></div>'));
+  }
+  simMundo.innerHTML = P.join('');
+  if (simCont) simCont.textContent = hecha + '/' + total + ' montados · ' + nEt + ' etapas';
+  simAplicaVista();
+}
+function simTick() {
+  if (!simWin || simWin.hidden) return;
+  let f = '';
+  try { f = JSON.stringify([MAN, recStore()]); } catch (e) { f = 't' + Date.now(); }
+  if (f === simFirma) return;
+  simFirma = f;
+  simRepinta();
+}
+setInterval(simTick, 400);
+function simCrear() {
+  if (simWin) return;
+  simWin = document.createElement('div');
+  simWin.id = 'simWin';
+  simWin.hidden = true;
+  simWin.innerHTML = '<div class="simBar" id="simBar">' +
+    '<span class="simTitulo">🧊 SIMULADOR · maqueta de la estancia</span>' +
+    '<button id="simResetV" type="button" title="re-centrar la vista">⟲ vista</button>' +
+    '<button id="simCerrar" type="button" title="cerrar (el botón 🧊 Simulador lo reabre)">✕</button>' +
+    '</div>' +
+    '<div class="simCuerpo"><div class="simVista" id="simVista"><div class="simMundo" id="simMundo"></div></div>' +
+    '<div class="simResize" id="simResize" title="arrastra para redimensionar"></div></div>' +
+    '<div class="simPie"><span class="simCont" id="simCont">0/0 montados</span>' +
+    '<span class="simAyu">arrastra = orbitar · rueda = zoom · doble clic = re-centrar</span></div>';
+  document.body.appendChild(simWin);
+  simVista = $('simVista'); simMundo = $('simMundo'); simCont = $('simCont');
+  const bar = $('simBar');
+  let arr = null;
+  bar.addEventListener('pointerdown', (ev) => {
+    if (ev.target.tagName === 'BUTTON' || window.matchMedia('(max-width: 640px)').matches) return;
+    arr = { x: ev.clientX - simWin.offsetLeft, y: ev.clientY - simWin.offsetTop };
+    bar.setPointerCapture(ev.pointerId);
+  });
+  bar.addEventListener('pointermove', (ev) => {
+    if (!arr) return;
+    simWin.style.left = Math.max(4, Math.min(window.innerWidth - 80, ev.clientX - arr.x)) + 'px';
+    simWin.style.top = Math.max(4, Math.min(window.innerHeight - 50, ev.clientY - arr.y)) + 'px';
+  });
+  bar.addEventListener('pointerup', () => { arr = null; simGuardaVista(); });
+  const rz = $('simResize');
+  let red = null;
+  rz.addEventListener('pointerdown', (ev) => {
+    red = { x: ev.clientX, y: ev.clientY, w: simWin.offsetWidth, h: simWin.offsetHeight };
+    rz.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  });
+  rz.addEventListener('pointermove', (ev) => {
+    if (!red) return;
+    simWin.style.width = Math.max(300, red.w + ev.clientX - red.x) + 'px';
+    simWin.style.height = Math.max(240, red.h + ev.clientY - red.y) + 'px';
+    simAplicaVista();
+  });
+  rz.addEventListener('pointerup', () => { red = null; simGuardaVista(); });
+  let orb = null;
+  simVista.addEventListener('pointerdown', (ev) => {
+    orb = { x: ev.clientX, y: ev.clientY };
+    simVista.classList.add('arrastre');
+    simVista.setPointerCapture(ev.pointerId);
+  });
+  simVista.addEventListener('pointermove', (ev) => {
+    if (!orb) return;
+    simYaw += (ev.clientX - orb.x) * 0.0056;
+    simPitch = Math.max(-0.35, Math.min(1.25, simPitch + (ev.clientY - orb.y) * 0.0042));
+    orb = { x: ev.clientX, y: ev.clientY };
+    simAplicaVista();
+  });
+  simVista.addEventListener('pointerup', () => { orb = null; simVista.classList.remove('arrastre'); simGuardaVista(); });
+  simVista.addEventListener('wheel', (ev) => {
+    ev.preventDefault();
+    simZoom = Math.max(0.5, Math.min(2.4, simZoom * (ev.deltaY < 0 ? 1.08 : 0.93)));
+    simAplicaVista(); simGuardaVista();
+  }, { passive: false });
+  simVista.addEventListener('dblclick', () => {
+    simYaw = SIM_RESET.yaw; simPitch = SIM_RESET.pitch; simZoom = SIM_RESET.zoom;
+    simAplicaVista(); simGuardaVista();
+  });
+  $('simResetV').onclick = () => {
+    simYaw = SIM_RESET.yaw; simPitch = SIM_RESET.pitch; simZoom = SIM_RESET.zoom;
+    simAplicaVista(); simGuardaVista();
+  };
+  $('simCerrar').onclick = () => {
+    simWin.hidden = true;
+    const b = $('btnSim'); if (b) b.classList.remove('sel');
+    simGuardaVista();
+  };
+  window.addEventListener('resize', simAplicaVista);
+}
+(function simArranca() {
+  const b = $('btnSim');
+  if (!b) return;
+  b.onclick = () => {
+    simCrear();
+    if (simWin.hidden) {
+      const s = simStore();
+      if (s.w && s.x != null) {
+        simWin.style.left = s.x + 'px'; simWin.style.top = s.y + 'px';
+        simWin.style.width = s.w + 'px'; simWin.style.height = s.h + 'px';
+      } else {
+        simWin.style.left = Math.max(8, window.innerWidth - 520) + 'px';
+        simWin.style.top = '64px';
+        simWin.style.width = '500px'; simWin.style.height = '400px';
+      }
+      if (typeof s.yaw === 'number') { simYaw = s.yaw; simPitch = s.pitch; simZoom = s.zoom; }
+      simWin.hidden = false;
+      b.classList.add('sel');
+      simFirma = null;
+      simTick();
+    } else {
+      simWin.hidden = true;
+      b.classList.remove('sel');
+      simGuardaVista();
+    }
+  };
+})();
+
+</script>
+</body>
+</html>

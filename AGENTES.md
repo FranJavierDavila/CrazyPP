@@ -16,6 +16,12 @@ Todo agente DEBE:
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
+RAY1 (w/rayos-cartela): código terminado, verificado y pusheado (7d09384f).
+El PR a `main` queda pendiente de apertura por el dueño — el PAT del agente
+no tiene permiso de Pull requests (403). Abrir en:
+<https://github.com/FranJavierDavila/CrazyPP/compare/main...w/rayos-cartela>
+(pasar la pizarra a «PR abierto» al abrirlo).
+
 Si tu tema ya aparece como `trabajando` de otro agente: NO lo dupliques;
 elige otro tema o espera. Si vas a tocar `game.html` o `src/` (motor),
 comprueba que nadie más los esté tocando: son zonas de exclusión mutua.

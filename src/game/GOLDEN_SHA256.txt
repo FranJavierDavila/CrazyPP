@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.16.0-AUD18, fase 319 · AUD18 · AUDIO REAL SON18 PORTADO AL LINAJE r-CH2; golden re-estampado en el parche AUD18 doble pista (patrón _r313_regolden)
-610fbbe2fa1f87a4806fed7f86a9c9b3134fdbee5823b2843d844290de9b18bf
+# SHA256 del game.html que produjo esta división (3.16.0-AUD18, fase 319 · AUD18 · AUDIO REAL SON18 PORTADO AL LINAJE r-CH2 (modulación física de la síntesis); golden refrescado tras rebuild con build_game.py --escribir
+902fa39c9951240222fad5fb60d0f1dd3146d567ad745b2207f5287e918c36b9

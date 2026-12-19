@@ -2751,7 +2751,6 @@ class ArcadeController {
     // estado del rival
     this.state = 'idle';
     this._transient = 0;        // segundos restantes del estado transitorio
-    this._picandoDone = false;  // el aviso de picando ya salió en este rallye
     this._panicWarned = false;  // el aviso sonoro de match-point ya sonó
     this._lastTotal = -1;       // para detectar PARTIDA NUEVA (auto-revancha)
     this.streakP = 0;
@@ -3066,7 +3065,6 @@ class ArcadeController {
     this.streakP = 0;
     this.streakAi = 0;
     this._megaT = 0;
-    this._picandoDone = false;
     this._panicWarned = false;
     this._lastTotal = 0;
     // v2.35: superpoderes a cero al entrar (y bola restaurada)
@@ -3168,17 +3166,42 @@ class ArcadeController {
     if (this.inited) this.rival.setState(state);
   }
 
-  /** Un punto acaba de puntuarse (hook de processIntents). */
+  /** v3.16.0-AUD18 · UNIFICACIÓN r57 — NORMA DE EMOCIONES DEL RIVAL
+   *  (pendiente desde el repaso 1/N, encargo del dueño «quiero unificación
+   *  pendiente»): el NÚCLEO es la única fuente de verdad (hitos del rallye
+   *  5/10/15/20 toques · punto del rival → laughing→victory · punto propio
+   *  → angry · espera del saque → idle · fin → victory/defeated) y el
+   *  Clown la viste con SU arte (angry→hungry: su abanico no tiene
+   *  «angry») y SU voz por la ruta de siempre (setState → rivalSfx —
+   *  risas.mp3 por archivo, síntesis con formantes como respaldo; el gate
+   *  AUD18-B de panic/taunt/powerup intacto). Las reacciones locales del
+   *  onPoint y el picando del vigilante (umbral 7 del manifest) quedan
+   *  SUSTITUIDAS por la norma — sin doble disparo (lección §179). */
+  rivalEmocion(st, info) {
+    void info;
+    if (!this.active) return;
+    const MAP = { angry: 'hungry' };
+    const DUR = {
+      idle: 0, crazy: 3.2, angry: 2.2, laughing: 2.2, focused: 2.2,
+      picando: 2.2, surprised: 2.0, panic: 2.2, loosing: 2.2,
+      victory: 5, defeated: 5,   // el fin del partido PERSISTE (así era)
+    };
+    this.setState(MAP[st] || st, DUR[st] != null ? DUR[st] : 2.0);
+  }
+
+  /** Un punto acaba de puntuarse (hook de processIntents). v3.16.0-AUD18
+   *  · UNIFICACIÓN r57: el ARTE y la VOZ del punto los manda la NORMA del
+   *  núcleo vía rivalEmocion — aquí queda SOLO el gameplay: contadores de
+   *  racha y el MEGA PALA del combo (con su mensaje). Sin doble disparo. */
   onPoint(it) {
     if (!this.active || it.survival) return;
     const th = this.th;
     if (it.winner === 'player') {
       this.streakP++;
       this.streakAi = 0;
-      const hits = it.rallyHits || 0;
-      if (hits >= th.comboRally) {
-        // CRAZY COMBO: el Clown se ENFADA; si tienes el poder, MEGA PALA
-        this.setState('hungry', 2.6);
+      if ((it.rallyHits || 0) >= th.comboRally) {
+        // CRAZY COMBO del jugador: el PODER (mega pala) se otorga aquí —
+        // la EMOCIÓN (angry→hungry) la viste la norma (rivalEmocion)
         if (this.powers.includes('mega_pala')) {
           this._megaT = (this.data && this.data.playerPower &&
             this.data.playerPower.duration) || 8;
@@ -3186,21 +3209,12 @@ class ArcadeController {
         } else {
           this.game.rules.message = T('arc_combo_locked');
         }
-      } else if (hits >= th.surprisedRally || this.streakP >= 2) {
-        this.setState('surprised', 1.7);
-      } else {
-        this.setState('surprised', 1.2);
       }
     } else {
       this.streakAi++;
       this.streakP = 0;
-      if (this.streakAi >= 2) {
-        // el Clown ENLOQUECE (arte + voz): el PODER ya no se lanza aquí —
-        // v2.35 lo dispara en pleno rallye para estorbar de verdad
-        this.setState('crazy', 3.4);
-      } else {
-        this.setState('laughing', 2.4);
-      }
+      // el PODER del Clown ya no se lanza aquí — v2.35 lo dispara en pleno
+      // rallye para estorbar de verdad (maybeTriggerPower)
     }
   }
 
@@ -3402,13 +3416,14 @@ class ArcadeController {
       }
     } else if (this.state !== 'victory' && this.state !== 'defeated' &&
                this.state !== 'crazy' && this.state !== 'hungry') {
-      // vigilancia del rallye: SOLO cambia el arte (sin sonido)
+      // vigilancia del rallye: SOLO cambia el arte (sin sonido).
+      // v3.16.0-AUD18 · UNIFICACIÓN r57: los HITOS por toques (focused/
+      // picando/surprised/panic) los reparte la NORMA del núcleo vía
+      // rivalEmocion — el vigilante conserva SOLO la personalidad por
+      // MARCADOR (loosing por diferencia y panic por match-point en
+      // contra), que la norma no cubre.
       if (r.state === 'rally') {
-        if (r.rallyHits >= th.picandoRallyHits && !this._picandoDone) {
-          // rallye largo del jugador: el Clown se pone PICANTO (con voz)
-          this._picandoDone = true;
-          this.setState('picando', 2.2);
-        } else if (r.scorePlayer - r.scoreAi >= th.loosingDiff) {
+        if (r.scorePlayer - r.scoreAi >= th.loosingDiff) {
           this.rival.setState('loosing');
         } else if (r.scorePlayer >= 10) {
           this.rival.setState('panic');
@@ -3423,7 +3438,6 @@ class ArcadeController {
         this.rival.setState('idle');
       }
     }
-    if (r.state !== 'rally') this._picandoDone = false;
   }
 
   /* ============ v2.35 · SUPERPODERES DEL RIVAL (en pleno rallye) ============ */
@@ -4903,6 +4917,9 @@ export default {
   update(dt) { if (CTRL) CTRL.update(dt); },
   onPoint(it) { if (CTRL) CTRL.onPoint(it); },
   onMatchOver(w) { if (CTRL) CTRL.onMatchOver(w); },
+  // v3.16.0-AUD18 · NORMA DE EMOCIONES del núcleo (contrato opcional r57 —
+  // hasta hoy moría en el champloader en silencio para este campeonato)
+  rivalEmocion(st, info) { if (CTRL) CTRL.rivalEmocion(st, info); },
 
   /** v2.44 (antes en el núcleo): nivel del CLOWN — Nv.2 ×1,22 · Nv.3 ×1,5.
    *  Sólo multiplica en PARTIDAS contra él (no en las pruebas). */

@@ -2403,8 +2403,15 @@ export class GameAudio {
       if (!kind) return;
       // r254 · FLUID2 · silencio en el rally: el parloteo espera al punto;
       // el aviso de superpoder es JUGABLE y pasa (v2.35 ya lo protegía).
+      // AUD18 · también pasan los otros DOS avisos de un solo disparo que
+      // la documentación del arcade declara audibles: panic (match-point
+      // en contra — guard _panicWarned, UN aviso) y taunt («ña ña ña» del
+      // rallye largo — guard _picandoDone, UNO por rallye); sus gaps
+      // propios siguen mandando. El RESTO del parloteo espera al punto
+      // (el flank + el release AUD18 de processIntents lo levantan).
       // Antes del throttle: no consume los gaps por tipo.
-      if (this._rallyQ && kind !== 'powerup') return;
+      if (this._rallyQ && kind !== 'powerup' && kind !== 'panic' &&
+          kind !== 'taunt') return;
       // throttle: gap global + gap por tipo (las risas no se ametrallan)
       const nowMs = Date.now();
       const GAPS = { laugh: 3200, crazy: 3600, angry: 3600, surprised: 2200,

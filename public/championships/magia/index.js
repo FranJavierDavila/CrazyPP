@@ -3716,20 +3716,25 @@ class WizardController {
     try { this.__sfxSDK().precarga('risas.mp3'); } catch (e) { /* */ }
   }
 
+  /** v3.16.0-AUD18 · REPASO 2/N — la risa del mago por el SDK con el
+   *  mecanismo PEND (v1.5.2) BIEN usado: los guards que había aquí
+   *  (ctx.state !== 'running' → return y sin buffer → return) ANULABAN el
+   *  pend del SDK — una risa pedida con el contexto dormido o en frío
+   *  (decode en vuelo) se PERDÍA para siempre; el SDK ya sabía guardarla
+   *  (pend + statechange + pend-consumido-por-decode). Ahora se llama
+   *  eng.play SIEMPRE: él encola si toca y dispara solo al respirar el
+   *  contexto. Anti-spam 3,2 s intacto (sólo avanza con disparo REAL). */
   _playLaugh() {
     try {
       const g = this.game;
-      if (!g.audio || !g.audio.ctx || g.audio.ctx.state !== 'running') return false;
+      if (!g.audio || !g.audio.ctx) return false;
       const now = Date.now();
       if (now - (this._lastLaugh || 0) < 3200) return true;
       const eng = this.__sfxSDK();
-      if (!eng.tiene('risas.mp3')) {
-        eng.precarga('risas.mp3');        // aún decodificando: sin gasto
-        return false;
-      }
-      this._lastLaugh = now;
-      eng.play('risas.mp3', 1.0);
-      return true;
+      eng.precarga('risas.mp3');                 // pide si falta (play también pide)
+      const ok = eng.play('risas.mp3', 1.0);     // ctx dormido → pend (v1.5.2)
+      if (ok) this._lastLaugh = now;
+      return ok;
     } catch (e) { return false; }
   }
 
@@ -4199,6 +4204,28 @@ class WizardController {
     if (this.inited && this._rivalOn) this.rival.setState(state);
   }
 
+  /** v3.16.0-AUD18 · UNIFICACIÓN r57 — NORMA DE EMOCIONES DEL RIVAL
+   *  (repaso 2/N): hasta hoy el reparto del núcleo moría en el champloader
+   *  en silencio (el módulo no implementaba el hook) y el mago respondía
+   *  con SU criterio local en onPoint. Ahora el NÚCLEO es la única fuente
+   *  de verdad (hitos del rallye 5/10/15/20 toques · punto del rival →
+   *  laughing→victory · punto propio → angry · espera del saque → idle ·
+   *  fin → victory/defeated) y el Wizard la viste con SU arte
+   *  (angry→hungry: su abanico no tiene «angry») y SU voz por la ruta de
+   *  siempre (setState → voice — risas.mp3 por el SDK, síntesis con
+   *  osciladores como respaldo). Sin doble disparo con onPoint. */
+  rivalEmocion(st, info) {
+    void info;
+    if (!this.active || !this._rivalOn) return;   // sólo con el mago en persona
+    const MAP = { angry: 'hungry' };
+    const DUR = {
+      idle: 0, crazy: 3.2, angry: 2.2, laughing: 2.2, focused: 2.2,
+      picando: 2.2, surprised: 2.0, panic: 2.2, loosing: 2.2,
+      victory: 5, defeated: 5,   // el fin del partido PERSISTE (así era)
+    };
+    this.setState(MAP[st] || st, DUR[st] != null ? DUR[st] : 2.0);
+  }
+
   /* ========== v2.71 · SUPERPODERES DEL WIZARD (motor del CLOWN) =========== */
 
   /** ¿Toca lanzar superpoder? SOLO con la bola en juego y viniendo hacia el
@@ -4579,27 +4606,17 @@ class WizardController {
   }
 
   /* --- ganchos de partidas del núcleo (v2.70: DUELOS contra el mago) ----- */
-  /** Un punto acaba de puntuarse — personalidad del WIZARD, igual que el
-   *  CLOWN en La Locura (SÓLO en duelos; en la prueba el árbitro duerme). */
+  /** Un punto acaba de puntuarse. v3.16.0-AUD18 · UNIFICACIÓN r57: el ARTE
+   *  y la VOZ del punto los manda la NORMA del núcleo vía rivalEmocion —
+   *  aquí queda SOLO el gameplay (contadores de racha). Sin doble disparo. */
   onPoint(it) {
     if (!this.active || !this._rivalOn || !it || it.survival) return;
     if (it.winner === 'player') {
       this.streakP++;
       this.streakAi = 0;
-      const hits = it.rallyHits || 0;
-      if (hits >= 6) {
-        // combo del jugador: el mago pierde los papeles
-        this.setState('hungry', 2.6);
-      } else if (hits >= 3 || this.streakP >= 2) {
-        this.setState('surprised', 1.7);
-      } else {
-        this.setState('surprised', 1.2);
-      }
     } else {
       this.streakAi++;
       this.streakP = 0;
-      if (this.streakAi >= 2) this.setState('crazy', 3.4);
-      else this.setState('laughing', 2.4);
     }
   }
 
@@ -5057,6 +5074,9 @@ export default {
    *  dormía todo el campeonato). */
   onPoint(it) { if (CTRL) CTRL.onPoint(it); },
   onMatchOver(w) { if (CTRL) CTRL.onMatchOver(w); },
+  // v3.16.0-AUD18 · NORMA DE EMOCIONES del núcleo (contrato opcional r57 —
+  // repaso 2/N: hasta hoy el hook no existía y la norma moría en silencio)
+  rivalEmocion(st, info) { if (CTRL) CTRL.rivalEmocion(st, info); },
   aiMul() {
     const g = GAME;
     if (!CTRL || !CTRL.active || !CTRL._rivalOn || !g ||

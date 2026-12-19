@@ -31740,6 +31740,20 @@ export class PingPongGame {
             } catch (eR98) { /* */ }
             this.emitStats();
           }
+          // AUD18 · FIX RISA DEL RIVAL (Campeonato de la Locura): el flank
+          // FLUID2 del animate corre AL INICIO del frame — cuando el punto
+          // muere DENTRO del update, rallyQuiet(false) llegaba UNA FRAME
+          // TARDE y la voz del punto (risa/crazy/sorpresa/enfado) se
+          // procesaba AÚN con _rallyQ=true: rivalSfx la descartaba y
+          // NUNCA sonaba «al caer el punto» (sonda probe_aud18_locura:
+          // rallyQAlPunto=true · risa 0 intentos). rallyQuiet(false) es
+          // idempotente — el flank del frame siguiente cae en su
+          // early-return — y restaura amb/BSO en el momento documentado
+          // de r254 («vuelve a su dato al caer el punto»). El caso online
+          // v2 con intent RECHAZADO sale por break ANTES de aquí. Gemelo EXACTO
+          // del bloque AUD18 de public/game.html (porte fase 320 del
+          // linaje r-FLU1, ver worklog AUD18).
+          try { if (this.audio && this.audio._rallyQ) this.audio.rallyQuiet(false); } catch { /* */ }
           // v2.34/2.69: el rival del campeonato ACTIVO reacciona a cada
           // punto (arte + voz por estado). Con guard: una excepción aquí
           // nunca tumba el frame.

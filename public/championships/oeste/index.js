@@ -13483,20 +13483,25 @@ class ForajidoStand {
   loadLaugh() {
     try { this.__sfxSDK().precarga('risas.mp3'); } catch (e) { /* */ }
   }
+  /** v3.16.0-AUD18 · REPASO 3/N — la risa del forajido por el SDK con el
+   *  mecanismo PEND (v1.5.2) BIEN usado: el guard ctx.state !== 'running'
+   *  que había aquí ANULABA el pend del SDK — una risa pedida con el
+   *  contexto dormido (Quest en segundo plano, arranque en frío) se
+   *  PERDÍA para siempre; el SDK ya sabe guardarla (pend + statechange +
+   *  pend-consumido-por-decode). Se llama eng.play SIEMPRE: él encola si
+   *  toca y dispara solo al respirar el contexto. El anti-spam de 3,2 s
+   *  y el paneo 0,4 (opts.pan del SDK) se conservan — misma conducta
+   *  exacta; el anti-spam sólo avanza con disparo REAL. */
   _playLaugh(vol) {
     try {
       const g = this.game;
-      const actx = g.audio && g.audio.ctx;
-      if (!actx || actx.state !== 'running') return;
+      if (!g.audio || !g.audio.ctx) return;
       const now = performance.now() / 1000;
       if (now - (this._laughLast || 0) < 3.2) return;
       const eng = this.__sfxSDK();
-      if (!eng.tiene('risas.mp3')) {
-        eng.precarga('risas.mp3');            // aún decodificando: sin gasto
-        return;
-      }
-      this._laughLast = now;
-      eng.play('risas.mp3', vol || 0.8, { pan: 0.4 });
+      eng.precarga('risas.mp3');                // pide si falta (play también pide)
+      const ok = eng.play('risas.mp3', vol || 0.8, { pan: 0.4 });
+      if (ok) this._laughLast = now;
     } catch (e) { /* */ }
   }
 
@@ -13508,15 +13513,16 @@ class ForajidoStand {
   }
 
   /* ============ v2.106 · RISA del PUEBLO (derrota del asedio) ============
-   *  v3.6.2-SDK2 (FASE 4): motor en el SDK (precarga perezosa + play). */
+   *  v3.6.2-SDK2 (FASE 4): motor en el SDK (precarga perezosa + play).
+   *  v3.16.0-AUD18 · REPASO 3/N: fuera el guard ctx.state !== 'running'
+   *  — el pend del SDK (v1.5.2) guarda el disparo si el contexto duerme. */
   loadRisaPueblo() {
     try { this.__sfxSDK().precarga('risas_pueblo.mp3'); } catch (e) { /* */ }
   }
   _playRisaPueblo(vol) {
     try {
       const g = this.game;
-      const actx = g.audio && g.audio.ctx;
-      if (!actx || actx.state !== 'running') return;
+      if (!g.audio || !g.audio.ctx) return;
       const eng = this.__sfxSDK();
       eng.precarga('risas_pueblo.mp3');   // perezosa: si aún no está, pedirla ya
       eng.play('risas_pueblo.mp3', vol || 0.85);
@@ -13524,15 +13530,16 @@ class ForajidoStand {
   }
 
   /* ============ v2.99 · MÚSICA del CARTEL de oleada (oleada.mp3) ==========
-   *  v3.6.2-SDK2 (FASE 4): motor en el SDK (precarga perezosa + play). */
+   *  v3.6.2-SDK2 (FASE 4): motor en el SDK (precarga perezosa + play).
+   *  v3.16.0-AUD18 · REPASO 3/N: fuera el guard ctx.state !== 'running'
+   *  — el pend del SDK (v1.5.2) guarda el disparo si el contexto duerme. */
   loadWaveJingle() {
     try { this.__sfxSDK().precarga('decor/asedio/oleada.mp3'); } catch (e) { /* */ }
   }
   _playWaveJingle(vol) {
     try {
       const g = this.game;
-      const actx = g.audio && g.audio.ctx;
-      if (!actx || actx.state !== 'running') return;
+      if (!g.audio || !g.audio.ctx) return;
       const eng = this.__sfxSDK();
       eng.precarga('decor/asedio/oleada.mp3');   // perezosa: pedirla si falta
       eng.play('decor/asedio/oleada.mp3', vol || 0.85);

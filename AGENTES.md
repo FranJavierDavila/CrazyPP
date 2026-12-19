@@ -14,7 +14,7 @@ Todo agente DEBE:
 | WebXR Quest fluidez+nitidez: kill-switch __PP_XR_TUNE (fase 321 · XR1) | w/webxr-tune | zcode-xr | merged | 2026-12-19 |
 | Sello 3.17.0-XR1 (emisión integrador post-merge XR1) | w/xr1-sello | zcode-xr | merged | 2026-12-19 |
 | Rayos VR persistentes tras la cartela de fin (fase 322 · RAY1) | w/rayos-cartela | zcode | merged | 2026-12-19 |
-| Avatares 3D: tienda + perfil + campeonatos (fase 323 · AVT5) | w/avatares-3d | zcode | PR abierto | 2026-12-20 |
+| Avatares 3D: tienda + perfil + campeonatos (fase 323 · AVT5) | w/avatares-3d | zcode | merged | 2026-12-20 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -22,7 +22,8 @@ RAY1 (w/rayos-cartela): MERGED (PR #3 fusionado, commit 2e9e993e) · fix
 7d09384f + integración del sello 3.17.0-XR1 (c1510c1c) · regolden 20746964 ·
 física intacta 2cefe047 · EN PRODUCCIÓN: pages cda48525a (CDN al dígito, game_sha 20746964) · Release v3.17.0-XR1 con 4 ZIPs.
 
-AVT5 (w/avatares-3d · fase 323): COMPLETO EN LA RAMA (código + recursos 10/10).
+AVT5 (w/avatares-3d · fase 323): MERGED (PR #4, 48132891) + EN PRODUCCIÓN
+(3.18.0-AVT5 emitido y desplegado 2026-12-20, worklog §193).
 Código §191: 21 parches sobre el sistema AV3 vivo (Máquina de serie · champs
 auto-placement · candados jugado/ganado · coronación · 7ª pestaña Mi Perfil ·
 i18n ES/EN) + net_engine t:'av3'→onPeerAvatar3D + catálogo v2 con los 10
@@ -34,9 +35,15 @@ miniaturas en assets/avatares/. Precios: maquina 0 de serie · chico/chica
 1000 · resto 3000 (candado de champ: clown/locura · wizard/magia ·
 forajido/oeste · zombi/halloween · astro/estacion_orbital; elonmusk/trump
 premium solo tienda) · el rival usa el propio del champ y Máquina fuera de
-él · tu avatar sólo lo ven los demás. Pendiente: PR del dueño (PAT 403) +
-merge; el integrador emitirá 3.18.0-AVT5 al desplegar. Deuda menor:
-scripts/avt5_aplica_av3.py sin comitar (diff del monolito = fuente).
+él · tu avatar sólo lo ven los demás. Sello §193: _avt5_sello.py → golden
+b6f6bcce (3,346,453 B) · deploy pages dbf64bff0 (960 ficheros · 344,0 MB) ·
+smoke 240 peticiones/0 red/0 pageerrors · CDN 6/6 al dígito (game.html
+byte-exacto b6f6bcce · sw crazypp-v3.18.0-AVT5 · catálogo v2 · 10 GLB
+byte-exactos · portada V3.18.0-AVT5) · Release v3.18.0-AVT5 + 4 ZIPs (COMPLETO
+552,0 · ligera 204,6 · CLOUDFLARE 334,2 · SOLO 6 KB) · respaldo main→proyecto
+FF · física intocada (2cefe047). Deuda menor: scripts/avt5_aplica_av3.py sin
+comitar (diff del monolito = fuente). ZETA-7 (valle_neon) para más adelante
+(decisión del dueño).
 
 Si tu tema ya aparece como `trabajando` de otro agente: NO lo dupliques;
 elige otro tema o espera. Si vas a tocar `game.html` o `src/` (motor),

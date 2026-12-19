@@ -15858,3 +15858,43 @@ PIEZAS: r114_voz.py (validación 64 MP3 + conversión + fusión + censo) · voz_
   aplicados al monolito y su diff es la fuente de verdad) no fue comitado en
   §191 — no regenerable post-hoc; queda el diff del monolito como trazabilidad.
 
+## §193 · AVT5 · fase 323 · DEPLOY 3.18.0-AVT5 A PRODUCCIÓN (pages) — emisión del integrador
+
+- PR #4 (w/avatares-3d → main) fusionado por el dueño en 48132891; 0 PRs abiertos.
+- SELLO (scripts/_avt5_sello.py, patrón _xr1_sello §180 — bump_version retirado,
+  lección §174: src/ congelada ~40 fases, el rebuild regrediría 283-294): 6 sellos
+  físicos parcheados (c00 const VERSION · badge 03_body · hub descargas 3×sello +
+  3×tag · sw.js CACHE crazypp-v3.18.0-AVT5 · PAGES-VERSION repo · monolito in
+  situ ×2) + regolden VERSION.json/GOLDEN_SHA256.txt → golden nuevo b6f6bcce
+  (3,346,453 B = +2 exactos: 2 menciones XR1→AVT5). Commit a0a76b0c en main.
+- VERIFICACIÓN PRE-DEPLOY: node --check módulo monolito OK (3,207,346 B) ·
+  unicidad post-parche (0 menciones del sello viejo) · qa_version CPP_RAIZ 28
+  OK·1 FALLO (ensamblador BYTE-EXACTO, deuda declarada preexistente).
+- LECCIÓN DE ESTE DEPLOY (r109-b aplica a TODO el pipeline, no solo a
+  build_zip): deploy_pages.py también usa CPP_RAIZ — la 1ª pasada sin la
+  variable ensambló desde el árbol vivo (HEAD 2fb8be7a8, 3.16.0-AUD18) y el
+  push pages falló con 128 (PAT viejo revocado en el origin del árbol vivo),
+  lo que EVITÓ regredir el CDN; ref local pages AUD18 purgada de /home/z/
+  my-project (update-ref -d) y re-deploy limpio con CPP_RAIZ=/tmp/cz desde
+  a0a76b0c.
+- DEPLOY: pages dbf64bff0 (960 ficheros · 344,0 MB — +63 MB exactos de los
+  recursos AVT5: 10 GLB + 10 miniaturas + manifests) · smoke Playwright bajo
+  prefijo /CrazyPP/ 240 peticiones / 0 fallos de red / 0 pageerrors · respaldo
+  main→proyecto FF.
+- RELEASE v3.18.0-AVT5 (tag forzado + GitHub Release): COMPLETO 552,0 MB ·
+  ligera 204,6 MB · CLOUDFLARE 334,2 MB · SOLO 6 KB (build_zip con
+  CPP_RAIZ=/tmp/cz; la 1ª pasada sin CPP_RAIZ había construido 4 ZIPs AUD18
+  estancos en el árbol vivo — purgados).
+- CDN 6/6 AL DÍGITO (scripts/avt5_verifica_cdn.py): PAGES-VERSION
+  (version=3.18.0-AVT5 · fuente_commit=a0a76b0c · game_sha256=b6f6bcce) ·
+  game.html byte-exacto b6f6bcce (3,346,453 B) · sw.js crazypp-v3.18.0-AVT5 sin
+  sello viejo · catálogo v2 (10 avatares, 10 miniaturas, precios
+  0/1000/1000/3000×7) · 10 GLB byte-exactos + miniaturas forajido/zombi ·
+  portada V3.18.0-AVT5. Nota de depuración: el 404 que vio el verificador era
+  un error de RUTA del propio script (faltaba el prefijo assets/avatares/) —
+  la CDN sirvió bien desde el primer minuto; sin incidencia real.
+- ESTADO: AVT5 EN PRODUCCIÓN. ZETA-7 (valle_neon_rival) para más adelante
+  (decisión del dueño). Física intocada (2cefe047). PWA del casco se invalida
+  sola (CACHE nuevo) — badge esperado V3.18.0-AVT5.
+
+

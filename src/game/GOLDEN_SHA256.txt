@@ -1,2 +1,2 @@
 # SHA256 del game.html que produjo esta división (3.16.0-AUD18, fase 319 · AUD18 · AUDIO REAL SON18 PORTADO AL LINAJE r-CH2 (modulación física de la síntesis); golden refrescado tras rebuild con build_game.py --escribir
-902fa39c9951240222fad5fb60d0f1dd3146d567ad745b2207f5287e918c36b9
+570bb33cfff84c5489bde241d13e94ba7c9d9a1acd838aad6375ce3d98179dd1

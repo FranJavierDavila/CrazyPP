@@ -20669,6 +20669,35 @@ class PingPongGame {
       const _p = localStorage.getItem(XR_HZ.prefLS);
       if (_p === 'auto' || _p === '120' || _p === '72') this.xrPref = _p;
     } catch (e) { /* almacenamiento ausente: 'auto' */ }
+    // XR1 (fase 321) · KILL-SWITCH WebXR del dueño — window.__PP_XR_TUNE:
+    // fluidez + nitidez nativa en Quest (90/120 Hz) sobre las capas vivas
+    // (MOD90 + PERF), sin tocar el legado. enabled=0 → legado byte a byte
+    // EN CALIENTE. Defaults conservadores: targetHz 'auto' (manda el
+    // xrPref del jugador), ffrMode 'off' (manda la capa PERF — BLINDAJE1
+    // fovea 0), minScale 1.0 (guarda de nitidez: sin submuestreo fuera de
+    // Máxima Fluidez o forzado manual) y poseFilterEnabled 0 (cero cambios
+    // visuales hasta que el dueño lo active en Quest). Contadores de
+    // telemetría sin asignaciones por frame (escrituras planas).
+    this._xr1Vis = [];              // visuales de pala por mando (setupControllers)
+    this._xr1S = new THREE.Vector3();   // pose suavizada (mundo)
+    this._xr1SG = new THREE.Vector3();  // pose del grip del frame anterior
+    this._xr1V1 = new THREE.Vector3();  // rascar sin asignar (scratch)
+    this._xr1V2 = new THREE.Vector3();
+    this._xr1Init = 0;              // 0 = primera lectura del filtro pendiente
+    try {
+      window.__PP_XR_TUNE = {
+        enabled: 1,             // 0 → legado byte a byte (kill-switch)
+        targetHz: 'auto',       // 'auto' | 90 | 120 (fuerza explícita)
+        ffrMode: 'off',         // 'off' legado | low 0.25 | mid 0.5 | high 0.75 | max 0.9 (tope de fovea)
+        dynScaleEnabled: 1,     // 0 → piso de escala legado (0.80)
+        minScale: 1.0,          // guarda de nitidez del modo estándar
+        maxScale: 1.4,          // techo de escala si el dueño lo baja
+        poseFilterEnabled: 0,   // 1 → suavizado de PRESENTACIÓN de la pala
+        drops: 0,               // frames sobre presupuesto (telemetría viva)
+        workMs: 0, emaMs: 0, hz: 0,   // espejo de telemetría ligera
+        ver: 'XR1',
+      };
+    } catch (eXR1A) { /* entorno sin window */ }
     try {
       window.__PP_XR_HZ = () => ({
         pref: this.xrPref,
@@ -21127,7 +21156,9 @@ class PingPongGame {
       const mount = new THREE.Group();
       mount.quaternion.copy(MOUNT_QUAT_RIGHT);
       mount.position.set(0, 0, 0);
-      mount.add(makePaddleVisual(this.paddleModelRef, 'grip'));
+      const visX1 = makePaddleVisual(this.paddleModelRef, 'grip');
+      mount.add(visX1);
+      this._xr1Vis.push(visX1);
       mount.visible = i === this.paddleHand;
       grip.add(mount);
       this.paddleMounts.push(mount);
@@ -38266,7 +38297,59 @@ class PingPongGame {
    *   XR_HZ.budget90Ms, baja a 72. Solo DEGRADA: la recuperación de tasa
    *   sigue siendo del PERF GOVERNOR (sonda de calibración), que ya gestiona
    *   su propio escalado de imagen/tasa con la barra de 72 del dueño.    */
+  /** XR1 · filtro adaptativo de la PRESENTACIÓN de la pala (spec del
+   *  dueño: «suavizado ligero en reposo, cero retardo de fase en
+   *  aceleraciones altas, sin alterar la cinemática»). SÓLO el mesh
+   *  visual dentro del mount: el colisionador sigue leyendo la pose del
+   *  mando (física c04/c05 byte a byte). Estado preasignado;
+   *  poseFilterEnabled=0 → no se ejecuta (legado).                    */
+  _xr1FiltroPala() {
+    const XT = (typeof window !== 'undefined') ? window.__PP_XR_TUNE : null;
+    if (!XT || !XT.enabled || !XT.poseFilterEnabled) return;
+    const vis = this._xr1Vis && this._xr1Vis[this.paddleHand];
+    const grip = this.grips && this.grips[this.paddleHand];
+    if (!vis || !grip || !vis.visible) return;
+    try {
+      grip.getWorldPosition(this._xr1V1);      // pose REAL del mando (mundo)
+      if (!this._xr1Init) {
+        this._xr1S.copy(this._xr1V1);          // primera lectura: sin filtro
+        this._xr1SG.copy(this._xr1V1);
+        this._xr1Init = 1;
+        return;
+      }
+      const dxSG = this._xr1V1.x - this._xr1SG.x;
+      const dySG = this._xr1V1.y - this._xr1SG.y;
+      const dzSG = this._xr1V1.z - this._xr1SG.z;
+      const v2 = dxSG * dxSG + dySG * dySG + dzSG * dzSG;
+      // alpha adaptativo: rápido (>0.8 m/s) → 1 (cero retardo de fase);
+      // reposo / movimiento lento → 0.25 (jitter amortiguado)
+      const aX1 = v2 > 0.64 ? 1 : 0.25;
+      this._xr1S.x += (this._xr1V1.x - this._xr1S.x) * aX1;
+      this._xr1S.y += (this._xr1V1.y - this._xr1S.y) * aX1;
+      this._xr1S.z += (this._xr1V1.z - this._xr1S.z) * aX1;
+      this._xr1SG.copy(this._xr1V1);
+      // suavizada (mundo) → espacio LOCAL del mount (rotante): un único
+      // worldToLocal con vector preasignado, cero asignaciones por frame
+      this._xr1V2.copy(this._xr1S);
+      vis.parent.worldToLocal(this._xr1V2);
+      vis.position.copy(this._xr1V2);
+    } catch (eXR1F) { /* sin XR o jerarquía cambiada: nunca rompe */ }
+  }
+  /** XR1 · fuerza de Hz explícita del dueño (targetHz): 'auto' → camino
+   *  legado (xrPref del jugador); 90/120 → máximo soportado ≤ pedido.  */
+  _xr1HzForzada() {
+    const XT = (typeof window !== 'undefined') ? window.__PP_XR_TUNE : null;
+    if (!XT || !XT.enabled || XT.targetHz === 'auto') return 0;
+    return Number(XT.targetHz) || 0;
+  }
   _xrhzObjetivo(supported) {
+    const pedX1 = this._xr1HzForzada();
+    if (pedX1) {
+      const ratesX1 = Array.from(supported || []).filter((f) => f >= 55);
+      if (!ratesX1.length) return 0;
+      const candX1 = ratesX1.filter((f) => f <= pedX1 + 0.5);
+      return candX1.length ? Math.max(...candX1) : Math.min(...ratesX1);
+    }
     const rates = Array.from(supported || []).filter((f) => f >= 55);
     if (!rates.length) return 0;
     const techoPerfil = (this.perf && this.perf.rate) || XR_HZ.preferred;
@@ -38328,6 +38411,15 @@ class PingPongGame {
       ? frameMs
       : this._xrEmaMs + (frameMs - this._xrEmaMs) * a;
     const hz = this.xrActualHz;
+    // XR1 · telemetría ligera del dueño (escrituras planas, sin asignar):
+    // drops = frames por encima del presupuesto de la tasa efectiva
+    const XT1 = (typeof window !== 'undefined') ? window.__PP_XR_TUNE : null;
+    if (XT1 && XT1.enabled) {
+      if (frameMs > 1000 / hz) XT1.drops++;
+      XT1.workMs = this._xrLastWorkMs;
+      XT1.emaMs = Math.round(this._xrEmaMs * 100) / 100;
+      XT1.hz = hz;
+    }
     let objetivoDegradar = 0;
     if (hz >= 115 && this._xrEmaMs > XR_HZ.budget120Ms) {
       objetivoDegradar = 90;                   // 120 → 90
@@ -48628,6 +48720,7 @@ class PingPongGame {
     // ~8-9 ms de CPU aunque el frame llegue cada 11,1 ms). EMA sin
     // asignaciones; solo actúa en sesión XR viva (72/90/120 Hz, Quest 3).
     try { this._updateXrFrameRateGovernor(this._xrLastWorkMs); } catch (eXG) { /* nunca rompe */ }
+    try { this._xr1FiltroPala(); } catch (eX1F) { /* XR1: nunca rompe */ }
     const _xrWorkT0 = (typeof performance !== 'undefined') ? performance.now() : 0;
     // r87 · RED SOCIAL: latidos/polls espaciados (fetch cada 10-30 s) —
     // corren SIEMPRE (también congelados y en 2D: el medallón es del menú)
@@ -55195,6 +55288,13 @@ const PERF_PISO = 72;
  * pose vieja y el mundo se arrastra. Con el casco al límite la imagen se
  * suaviza (0,90 → 0,80) y la TASA JAMÁS baja de 72. */
 const PERF_ESCALA_MIN = 0.80;
+/* XR1 (fase 321) · CAPS de fóvea de la palanca ffrMode del dueño
+ * (window.__PP_XR_TUNE.ffrMode). 'off' = sin control XR1 (la capa PERF
+ * manda — legado byte a byte); los demás son TOPE: la fovea real queda
+ * limitada a este valor (más bajo = más nítido). La válvula GL1 (0.9
+ * tras una ráfaga de pérdidas de contexto) queda FUERA del tope a
+ * propósito: es un seguro anti-tormenta, no una palanca de calidad. */
+const XR1_FFR_CAP = { off: null, low: 0.25, mid: 0.5, high: 0.75, max: 0.9 };
 class PerfManager {
   constructor(game) {
     this.g = game;
@@ -55256,7 +55356,7 @@ class PerfManager {
       // [0,80..perfil] — la resolución dinámica nueva (0,80) es legítima y
       // lo que exceda al perfil del casco se clamp al nacer.
       this.scale = Math.min(PERF_TIERS[this.tier].scale,
-        Math.max(PERF_ESCALA_MIN, d.scale));
+        Math.max(this._escalaMinXR1(), d.scale));
       this.fovea = typeof d.fovea === 'number' ? d.fovea : PERF_TIERS[this.tier].fovea;
       // r76 · perfil guardado bajo el piso 72 → se recupera al piso (la
       // barra del dueño manda; el gobernador regala imagen, no tasa)
@@ -55318,13 +55418,36 @@ class PerfManager {
   /** aplica fovea VIVO + escala para la próxima sesión (llamada en la
    *  construcción del juego — tres.js lee la escala al crear la capa XR) */
   applyToRenderer() {
-    try { this.g.renderer.xr.setFramebufferScaleFactor(this.scale); } catch (e) { /* */ }
-    try { this.g.renderer.xr.setFoveation(this.fovea); } catch (e) { /* */ }
+    try { this.g.renderer.xr.setFramebufferScaleFactor(this._escalaXR1(this.scale)); } catch (e) { /* */ }
+    try { this.g.renderer.xr.setFoveation(this._foveaXR1(this.fovea)); } catch (e) { /* */ }
+  }
+
+  /** XR1 · palancas del dueño (window.__PP_XR_TUNE) — tope de fóvea por
+   *  ffrMode ('off' = legado manda), techo de escala maxScale y piso de
+   *  escala minScale=1.0 en modo estándar (guarda de nitidez: sin
+   *  submuestreo fuera de Máxima Fluidez o de un minScale forzado a
+   *  mano). enabled=0 → devuelven el valor tal cual (legado).          */
+  _foveaXR1(v) {
+    const XT = (typeof window !== 'undefined') ? window.__PP_XR_TUNE : null;
+    if (XT && XT.enabled && XR1_FFR_CAP[XT.ffrMode] != null) return Math.min(v, XR1_FFR_CAP[XT.ffrMode]);
+    return v;
+  }
+  _escalaXR1(s) {
+    const XT = (typeof window !== 'undefined') ? window.__PP_XR_TUNE : null;
+    if (XT && XT.enabled && XT.dynScaleEnabled) return Math.min(s, XT.maxScale);
+    return s;
+  }
+  _escalaMinXR1() {
+    const XT = (typeof window !== 'undefined') ? window.__PP_XR_TUNE : null;
+    if (XT && XT.enabled && XT.dynScaleEnabled && !this.maxFluidez) {
+      return Math.max(PERF_ESCALA_MIN, XT.minScale);
+    }
+    return PERF_ESCALA_MIN;
   }
 
   /** foveation + tasa objetivo al vuelo (dentro de la sesión XR) */
   applyLive() {
-    try { this.g.renderer.xr.setFoveation(Math.min(this.fovea, 0.30)); } catch (e) { /* */ }
+    try { this.g.renderer.xr.setFoveation(this._foveaXR1(Math.min(this.fovea, 0.30))); } catch (e) { /* */ }
     const s = this.g.renderer.xr.getSession && this.g.renderer.xr.getSession();
     if (s && s.supportedFrameRates && s.updateTargetFrameRate) {
       try {
@@ -55573,8 +55696,8 @@ class PerfManager {
       // r257 · FLUID4 · el mapa a 512² (¼ del coste del depth pass) ANTES
       // de tocar la escala: la imagen del juego no cambia
       this._sombras512 = true;
-    } else if (!menuViendo && this.scale > PERF_ESCALA_MIN + 0.005) {
-      this.scale = Math.max(PERF_ESCALA_MIN, this.scale - 0.10);   // próxima sesión
+    } else if (!menuViendo && this.scale > this._escalaMinXR1() + 0.005) {
+      this.scale = Math.max(this._escalaMinXR1(), this.scale - 0.10);   // próxima sesión
     }
     this._coolDown = 15; this._upStreak = 0;
     this.applyLive(); this.save();

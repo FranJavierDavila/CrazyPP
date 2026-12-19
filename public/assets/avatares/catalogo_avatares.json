@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generado": "2026-12-19 · AVT5 fase 323 · fusiona los manifest del dueño (manifest.zip) con el v1 · avatares x10 · forajido/zombi sin miniatura todavía · elonmusk/trump sin GLB todavía (fallback autocuración al preset maquina)",
+  "generado": "2026-12-20 · AVT5 fase 323 · fusiona los manifest del dueño (manifest.zip) con el v1 · avatares x10 con RECURSOS COMPLETOS: 10 GLB + 10 miniaturas (lote final del dueño: elonmusk.glb, trump.glb, avt_forajido.png, avt_zombi.png)",
   "tiendaCategoria": "tiendaav3",
   "palaPorDefecto": "assets/pala/pala.glb",
   "avatares": [
@@ -242,7 +242,7 @@
       "mano": "right",
       "retargetFrom": "basico",
       "tinte": "",
-      "miniatura": "",
+      "miniatura": "assets/avatares/mini/avt_forajido.png",
       "campeonato": "oeste",
       "reglasIA": {
         "preset": "ofensivo",
@@ -287,7 +287,7 @@
       "mano": "right",
       "retargetFrom": "basico",
       "tinte": "",
-      "miniatura": "",
+      "miniatura": "assets/avatares/mini/avt_zombi.png",
       "campeonato": "halloween",
       "reglasIA": {
         "preset": "ofensivo",

@@ -346,12 +346,12 @@
 
 /* AVT5 · fase 323 · presets = CATÁLOGO COMPLETO de avatares 3D (los 10
  * de AVATARES_3D en c02, data fiel de los manifest del dueño). glbUrl
- * apunta al GLB REAL de cada avatar (maquina/clown/wizard/forajido/
- * zombi/astro; basico=b1 y female=b_female ya existían; elonmusk/trump
- * 404 hasta que el dueño envíe sus GLBs → autocuración al Máquina).
- * aggression = reglasIA.agresividad del manifest · outlaw/zombie RETIRADOS
- * (los ids del catálogo manda: forajido/zombi — los textos i18n del Oeste
- * no dependen de estas claves). */
+ * apunta al GLB REAL de cada avatar — los 10 GLB están en repo desde el
+ * lote final del dueño (2026-12-20: elonmusk.glb + trump.glb + miniaturas
+ * forajido/zombi). La autocuración al Máquina queda como red de seguridad
+ * ante 404/red lenta. aggression = reglasIA.agresividad del manifest ·
+ * outlaw/zombie RETIRADOS (los ids del catálogo manda: forajido/zombi —
+ * los textos i18n del Oeste no dependen de estas claves). */
 export const AVATAR_PRESETS = {
   maquina: {
     id: 'maquina',

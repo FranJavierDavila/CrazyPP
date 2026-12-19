@@ -15827,3 +15827,34 @@ PIEZAS: r114_voz.py (validación 64 MP3 + conversión + fusión + censo) · voz_
   + VERSION.json · marcadores intactos: XR1 ×10 · RAY1 ×4 · AUDIO_MOD ×6 ·
   física SIN tocar (c04/c05/modules/physics intáctos) · sin bump de sello
   (norma §3 — el integrador emitirá 3.18.0-AVT5 al desplegar).
+
+## §192 · AVT5 · fase 323 · LOTE FINAL DEL DUEÑO: RECURSOS 10/10 (elonmusk/trump GLB + miniaturas forajido/zombi)
+
+- RECURSOS (dueño, 2026-12-20): ElonMusk.glb (9,482,368 B · glTF 2.0 · 1 mesh ·
+  1 skin · 65 huesos mixamorig · 2 texturas embebidas) y trump.glb (5,050,540 B ·
+  65 huesos mixamorig · 1 textura) — misma estructura que los 6 GLB previos,
+  compatibles con el IK de avatar_ik SIN cambios — y las dos miniaturas que
+  faltaban: avt_forajido.png y avt_zombi.png (ambas 512×512 RGB, idénticas a las
+  ×8 previas).
+- COPIA con los nombres EXACTOS que el catálogo v2 ya declaraba: elonmusk.glb,
+  trump.glb, mini/avt_forajido.png, mini/avt_zombi.png (script
+  scripts/avt5_integra_lote_final.py, verificación completa TODO OK).
+- CATÁLOGO v2: los campos miniatura vacíos de forajido/zombi ahora apuntan a su
+  PNG; nota «generado» actualizada (recursos 10/10). CERO cambios de código en el
+  monolito ni en precios — el juego consume el catálogo desde el JSON en vivo
+  (sw.js VIVAS: catalogo_avatares.json + .glb$), así que el golden NO cambia.
+- avatar_ik.js (copias src≡public byte-idénticas): el comentario «elonmusk/trump
+  404 hasta que el dueño envíe sus GLBs» queda actualizado — los 10 GLB están en
+  repo; la autocuración al Máquina permanece como red de seguridad ante 404/red
+  lenta.
+- VERIFICACIÓN: catálogo JSON válido tras parche · node --check de los 2 módulos
+  OK · net_engine.js SIN tocar (cmp byte-idéntico) · golden guard VERDE (game.html
+  582a9b13…, 3,346,451 B, sin tocar) · física SIN tocar · recursos 10/10 en disco
+  (GLB + miniatura por avatar, con precio y champ verificados).
+- ESTADO: AVT5 COMPLETO EN LA RAMA (código §191 + recursos §192). Pendiente el PR
+  del dueño (PAT 403 crea PRs) y su merge; el integrador emitirá sello
+  3.18.0-AVT5 al desplegar (norma §3).
+- DEUDA menor documentada: scripts/avt5_aplica_av3.py (los 21 parches ya están
+  aplicados al monolito y su diff es la fuente de verdad) no fue comitado en
+  §191 — no regenerable post-hoc; queda el diff del monolito como trazabilidad.
+

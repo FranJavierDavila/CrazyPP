@@ -66,6 +66,21 @@ golden 0f788a96 (3,351,505 B) · badge del visor pasa a V3.18.1-AVT5 en la
 primera carga (= build arreglada; si no cambia, actualizar.html la
 fuerza). Física intocada (2cefe047).
 
+FIX §196 (fase 324 · «los campeonatos muestran al rival MÁQUINA como
+avatar 3D» sobre 3.18.1-AVT5): causa doble — (1) champs.active es el
+GETTER BOOLEANO (¡.man nunca existió!): 5 lecturas muertas (11 menciones)
+reescritas al patrón r97 entries.find por activeId vía helper NUEVO
+_champManActivo() · (2) CARRERA del paso 9: _avCargarSkin cada frame
+invalidaba el bind anterior (guard seq) → el skin NUNCA se montaba (ni
+champ ni LS) → guard de carga única _skinReq + limpieza en
+bindOK/fetchErr/parseErr. Alias exactos en AVATAR_IDENTIDADES
+(forajido≡outlaw · zombi≡zombie · halloween_rival≡ZOMBI). Sello de parche
+3.18.2-AVT5 (_avt5_fix_sello_3182.py, lección §195): CACHE nuevo borra la
+caché vieja y precachea el game.html arreglado — llega al casco incluso
+sin red · golden 80cec278 (3,352,962 B) · probe_rival_champ.py NUEVO:
+Locura→clown · Magia→wizard · Oeste→forajido MONTADOS en partido real ·
+física intocada (2cefe047).
+
 Si tu tema ya aparece como `trabajando` de otro agente: NO lo dupliques;
 elige otro tema o espera. Si vas a tocar `game.html` o `src/` (motor),
 comprueba que nadie más los esté tocando: son zonas de exclusión mutua.

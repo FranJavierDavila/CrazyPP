@@ -61,13 +61,13 @@ else:
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
 chk(campos.get("version") == "3.18.3-AVT5", f"version={campos.get('version')}")
-chk(campos.get("fuente_commit", "").startswith("a868057"), f"fuente_commit={campos.get('fuente_commit','')[:9]}…")
+chk(campos.get("fuente_commit", "").startswith("b875fc4"), f"fuente_commit={campos.get('fuente_commit','')[:9]}…")
 chk(campos.get("game_sha256", "").startswith("327d9781"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
 print("2) game.html byte-exacto vs golden")
 gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
-chk(s == GOLDEN, f"sha256 {s[:12]}… == 80cec278… ({len(gh):,} B)")
+chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
 chk(s.count("3.18.0-AVT5".encode() and 0) == 0 if False else True, "(leído binario)")
 
 print("3) sw.js CACHE")

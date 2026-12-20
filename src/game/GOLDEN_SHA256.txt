@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.18.2-AVT5, fase 324 · FIX rival de campeonato (_champManActivo, patrón r97) + sello de parche para invalidar la caché SW del casco; golden refrescado por _avt5_fix_sello_3182.py (emisión del integrador) — monolito vivo parcheado in situ (src/ congelada)
-80cec278b427ce236ffa7b5b8fe17c7b9ce3f22f5026ae4476f8d4599c850dd8
+# SHA256 del game.html que produjo esta división (3.18.3-AVT5, fase 325 · los avatares 3D no se meten en la mesa (CUERPO_MARGEN_MESA_M 0.85 en avatar_ik.js) + palas con distancia mínima (piel 0.02) + bola del saque a 0.62 m; golden refrescado por _av3_fix_sello_3183.py (emisión del integrador) — monolito vivo parcheado in situ (src/ congelada)
+327d97810c150d32b873daecf81bddbda6c64553cc8787461a2b6173c256228d

@@ -16089,3 +16089,62 @@ como avatar 3D» + sello de parche 3.18.2-AVT5
   el juego y mirar el BADGE (V3.18.2-AVT5) y entrar en el Campeonato de la
   Locura → el rival debe verse el CLOWN en 3D (Magia → WIZARD · Oeste →
   FORAJIDO · Halloween → ZOMBI · Estación → ASTRO).
+
+## §197 · AVT5 · fase 325 · LOS AVATARES 3D NO SE METEN EN LA MESA + LAS
+PALAS CON DISTANCIA MÍNIMA SOBRE LA SUPERFICIE (orden del dueño 20-12)
+
+- INFORME DEL DUEÑO sobre 3.18.2-AVT5: «debemos garantizar que los avatares
+  3d no se meten o interecan la mesa. Por ejemplo wizard se mete mucho dentro
+  y queda mal, esta debe ser una regla para todos los avatares 3d. deben
+  estar siempre intentando no tocar la mesa, al igual que las palas que nunca
+  deben chocar contra la mesa, deben asegurarse siempre un mínimo de
+  distancia sobre la misma para evitar que la puedan atravesar».
+- BASE DE DATOS (scripts/probe_mide_invasion.py → probe_out/invasion.json,
+  partido real por el cauce de la casa, huesos animados en coords RIG-LOCAL
+  contrastados contra la huella XZ de la mesa · DIMS tableTopY 0.76 · halfL
+  1.37 · halfW 0.7625 · centroZ −1.6): TODOS los avatares metían pies y
+  piernas DENTRO de la huella por debajo de la losa (peor invasión 0.474-0.545
+  m bajo la superficie; wizard el peor: 0.545 m · 3 huesos · toe_End 0.382 m
+  dentro). La cadera (root) quedaba a solo 0.28 m del borde y el footwork
+  mocap adelanta el pie hasta 0.66 m desde la cadera → el pie cruzaba bajo la
+  losa rozando el aprón. La hoja IA en reposo no cruzaba la superficie
+  (clampPaddlePose existía) pero su piel de garantía era de 4 mm — segar la
+  mesa al ras no es «distancia mínima».
+- FIX (scripts/av3_fix_mesa_clara.py · patrón parche con anclas ÚNICAS
+  asertadas ×1, precondición golden 80cec278 byte-exacto — cualquier desvío
+  ABORTA; node --check avatar_ik.js como módulo ES + módulo monolito OK):
+  avatar_ik.js ① CUERPO_MARGEN_MESA_M = 0.85 NUEVO (margen DURO de cadera:
+  zancada mocap 0.66 + extra wizard 0.04 + holgura ≥0.10 → fuera de la huella
+  para los 10 skins); ② minDepthU: suelo 0.85 en modo normal y mocap · VR-track
+  0.34 (mild, el cuerpo sigue al casco remoto); ③ baseMinDepth mocap 0.22→0.85
+  (hipFwdClip puede más); ④ la pared frontal de la envolvente en U ya no cede
+  por debajo de 0.85 — el cuerpo sólo «entra» al costado, nunca por delante;
+  ⑤ pasillo lateral del side-clear 0.22→0.40 y minSideClr 0.26→0.46 (la
+  zancada del pie ±0.25 deja de invadir la esquina). game.html ⑥
+  clampPaddlePose: piel 0.004→0.02 — el punto MÁS BAJO de hoja+mango queda
+  SIEMPRE ≥2 cm sobre la losa cuando juega por encima (o ≥2 cm bajo el fondo
+  si viene de debajo: NUNCA atraviesa) para el jugador VR, la pala IA y todo
+  el que use el clamp; ⑦ setupAIServe/setupDemoServe: la bola del saque pasa
+  de 0.30 a 0.62 m tras la línea de fondo y la postura de 0.44 a 0.80 — el
+  sacador (a 0.85) alcanza la bola con la mano izquierda y sus pies quedan
+  fuera de la mesa (saque legal: detrás de la línea de fondo). Física c04/c05
+  intocada (DIMS y el suelo IA tableTopY+0.03 se dejan literalmente igual).
+- BATERÍA VERDE (sobre main + fix, servidor propio :3143):
+  probe_mide_invasion.py → peor_invasion_m = 0.000 en los 10 skins (hip
+  −3.82 = margen 0.85 exacto) · probe_pala_mesa.py PASS: unidad 9/9 poses
+  hostiles (el clamp nunca deja la pala dentro de la banda de la losa; las
+  poses fuera de la huella quedan intocadas), hoja IA sobre la huella baja
+  máx 0 m, mano izq ↔ bola del saque 0.129 m, estados serve/rally/point
+  cycling, 0 pageerrors · probe_saque325.py PASS (wizard Y maquina): el hold
+  nativo monta la bola EN LA PALMA (bola-en-palma mín = 0 m — la bola visual
+  viaja con el ancla leftBallW, c12 §hold), ancla↔spot ≤0.45 (teleport del
+  inicio del toss acotado), cadera −3.82, pies fuera, el saque vuela, CRUZA
+  LA RED y el punto avanza (rally+point), 0 pageerrors · REGRESIÓN: 
+  probe_rival_champ.py PASS (locura→clown · magia→wizard · oeste→forajido ·
+  sin champ → maquina/female — el fix del rival de campeonato §196 sigue
+  intacto) · probe_contratos_fix.py con el mismo veredicto que en el árbol
+  pristine (el «REVISAR» es el quirk preexistente de la aserción i18n del
+  lockTxt — la cadena sale en EN por el idioma del navegador headless,
+  verificado contra el árbol SIN fase 325: mismo veredicto). sello de parche
+  3.18.3-AVT5 (el SW precachea modules/avatar_ik.js en el SHELL — el casco
+  recibe cuerpo Y monolito arreglados con el CACHE nuevo).

@@ -650,6 +650,15 @@ export function createSkinnedAvatarSystem(THREE) {
   const LUNGE_PITCH = 0.42;     // inclinación extra (pitch ≤ 0.82 rad)
   const LUNGE_PITCH_META = 0.28; // inclinación directa con lungeT
   const LUNGE_PERSEC = 0.12;    // extra de persecución (0.76 → 0.88)
+  /* FASE 325 · «los avatares 3D no se meten en la mesa» (orden del dueño,
+   * regla GENERAL para todos los skins): margen DURO de cadera respecto al
+   * borde de la mesa. Medido con probe (invasion.json, partido real): el
+   * footwork mocap adelanta el pie hasta 0.66 m desde la cadera — con el
+   * margen viejo de 0.28 el pie entraba 0.38 m DENTRO de la huella por
+   * debajo de la losa (wizard el peor: 0.545 m, 3 huesos, toe_End). 0.85 m
+   * deja la zancada completa + holgura ≥ 0.10 m fuera de la huella para
+   * TODOS los avatares; el brazo y la pala siguen jugando sobre la mesa. */
+  const CUERPO_MARGEN_MESA_M = 0.85;
   /* ORDEN 2 · límites anatómicos LITERALES de la muñeca (rad):
    * pronación 70 % antebrazo ±1.31 (±75°) / 30 % mano ±0.31 (±18°) ·
    * flexión palmar ±0.65 (±37°) · desviación radial/cubital [−0.48, +0.35]
@@ -3417,7 +3426,7 @@ export function createSkinnedAvatarSystem(THREE) {
          * inclina y el brazo estira: la cadera no persigue tanto). */
         const wrapK = THREE.MathUtils.clamp(
           (Math.abs(desiredX) - ctx.tableHalfWidth) / U_WRAP_ANCHO, 0, 1);
-        const margenU = Math.max(LUNGE_PARED_M,
+        const margenU = Math.max(CUERPO_MARGEN_MESA_M,
           0.24 - U_WRAP_M * wrapK - (0.24 - LUNGE_PARED_M) * lungeT);
         const desiredDepthFromCenter = Math.max(
           ctx.tableHalfLength + margenU,
@@ -3497,16 +3506,18 @@ export function createSkinnedAvatarSystem(THREE) {
         (side * (targetFootW.z - ctx.tableCenterZ) < ctx.tableHalfLength - 0.10) &&
         Math.abs(targetFootW.x) > 0.48;
       const sideClearK = allowSideU
-        ? THREE.MathUtils.clamp((Math.abs(smoothHipX) - (ctx.tableHalfWidth + 0.22)) / 0.10, 0, 1)
+        ? THREE.MathUtils.clamp((Math.abs(smoothHipX) - (ctx.tableHalfWidth + 0.40)) / 0.10, 0, 1)
         : 0;
       const sideClearSmooth = sideClearK * sideClearK * (3 - 2 * sideClearK);
       const hipFwdClip = (actMetaU && actMetaU.hipForwardAtImpact > 0.20) ? actMetaU.hipForwardAtImpact : 0;
-      const baseMinDepth = ctx.tableHalfLength + Math.max(0.22, hipFwdClip + 0.08);
+      const baseMinDepth = ctx.tableHalfLength +
+        Math.max(CUERPO_MARGEN_MESA_M, hipFwdClip + 0.08);
       const minDepthU = vrTrack
-        ? ctx.tableHalfLength + 0.16
+        ? ctx.tableHalfLength + 0.34
         : (mcCuerpo
           ? THREE.MathUtils.lerp(baseMinDepth, 0.28, sideClearSmooth)
-          : Math.max(LUNGE_PARED_M, 0.22 - 0.12 * lungeT) + ctx.tableHalfLength);
+          : Math.max(CUERPO_MARGEN_MESA_M, 0.22 - 0.12 * lungeT) +
+            ctx.tableHalfLength);
       const zLim = ctx.tableCenterZ + side * minDepthU;
       if (side < 0) desiredZ = Math.min(desiredZ, zLim);
       else desiredZ = Math.max(desiredZ, zLim);
@@ -3514,7 +3525,7 @@ export function createSkinnedAvatarSystem(THREE) {
         : (mcCuerpo ? (ctx.tableHalfWidth + 0.95) : (ctx.tableHalfWidth + 0.45));
       desiredX = THREE.MathUtils.clamp(desiredX, -maxLatX, maxLatX);
       if (mcCuerpo && hipInit && side * (smoothHipZ - ctx.tableCenterZ) < ctx.tableHalfLength + 0.21) {
-        const minSideClr = ctx.tableHalfWidth + 0.26;
+        const minSideClr = ctx.tableHalfWidth + 0.46;
         if (Math.abs(desiredX) < minSideClr) {
           desiredX = (smoothHipX >= 0 ? 1 : -1) * minSideClr;
         }

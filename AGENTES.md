@@ -66,6 +66,19 @@ golden 0f788a96 (3,351,505 B) · badge del visor pasa a V3.18.1-AVT5 en la
 primera carga (= build arreglada; si no cambia, actualizar.html la
 fuerza). Física intocada (2cefe047).
 
+FIX §197 (fase 325 · «los avatares 3D no se meten en la mesa + palas con
+distancia mínima», orden del dueño sobre 3.18.2-AVT5): medido con
+probe_mide_invasion.py (huesos en rig-local vs huella de la mesa) — TODOS los
+skins metían pies bajo la losa (peor wizard 0.545 m; cadera a 0.28 m del borde
+con zancadas mocap de 0.66 m). Fix av3_fix_mesa_clara.py: avatar_ik.js
+CUERPO_MARGEN_MESA_M=0.85 (suelos de profundidad + envolvente U + pasillo
+lateral) · game.html piel del clamp de palas 0.004→0.02 (nunca atraviesa la
+mesa) · bola del saque a 0.62 m y postura a 0.80 (el sacador la alcanza).
+Batería verde: invasión 0.000 en los 10 skins · palas unidad 9/9 · saque
+vuela y cruza la red con la bola montada en la palma · rivales de campeonato
+intactos (§196). Sello de parche 3.18.3-AVT5 (avatar_ik.js está en el SHELL
+del SW).
+
 FIX §196 (fase 324 · «los campeonatos muestran al rival MÁQUINA como
 avatar 3D» sobre 3.18.1-AVT5): causa doble — (1) champs.active es el
 GETTER BOOLEANO (¡.man nunca existió!): 5 lecturas muertas (11 menciones)

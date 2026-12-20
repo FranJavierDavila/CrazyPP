@@ -1,10 +1,10 @@
 {
-  "version": "3.18.0-AVT5",
-  "fase": 323,
-  "faseNombre": "AVT5 · AVATARES 3D EN TIENDA + PERFIL + CAMPEONATOS (10 GLB DEL DUEÑO · MÁQUINA DE SERIE + IA POR DEFECTO · CANDADOS CHAMP JUGADO/GANADO · CORONACIÓN · 7ª PESTAÑA MI PERFIL · CANAL NET AV3)",
+  "version": "3.18.1-AVT5",
+  "fase": 324,
+  "faseNombre": "AVT5 · FIX «al entrar en jugar se bloquea y sale a la web principal» (los 7 helpers del espec que faltaban · _av3Libre GANADO=gratis) — sello de parche: invalida la caché SW del casco y precachea el game.html arreglado",
   "sdk": "1.6.0",
-  "fecha": "2026-12-19",
-  "hub": "v3180-avt5",
+  "fecha": "2026-12-20",
+  "hub": "v3181-avt5",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -14,5 +14,5 @@
   },
   "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
   "tamano": 3351505,
-  "golden": "380ed12b631f8e1935b65809ddf5a87a1d1d7addc74fcfb033a7f8f692b582bb"
+  "golden": "0f788a960d037e69f5e39f6650a1f2dab94149602e6c44dbf4a14f2959fbc345"
 }

@@ -54,6 +54,17 @@ sin bump de sello (game.html redPrimero en el SW) · batería verde
 (confirma_rotura 0 pageerrors · instrumenta err=None · contratos A-H PASS) ·
 física intocada (2cefe047). PUSH main + DEPLOY pages PENDIENTES DEL
 GIT_TOKEN del dueño (sandbox reciclado).
+SEGUIMIENTO §195 (20-12 · «seguimos con el problema»): la build arreglada
+pasó LIMPIA en toda la batería emulada (2D · VR fake · cartela real ·
+CPU ×6) → el casco seguía sirviendo el game.html VIEJO de su caché SW
+(red-primero 8 s no-store: con WiFi lenta cae SIEMPRE a la copia vieja y
+el CACHE no cambió, así que nunca se renovaba; badge idéntico en ambas
+builds). Sello de parche 3.18.1-AVT5 (_avt5_fix_sello_3181.py): CACHE
+nuevo crazypp-v3.18.1-AVT5 borra la caché vieja en activate y PRECACHEA
+el game.html arreglado (SHELL) — el fix llega al casco incluso sin red ·
+golden 0f788a96 (3,351,505 B) · badge del visor pasa a V3.18.1-AVT5 en la
+primera carga (= build arreglada; si no cambia, actualizar.html la
+fuerza). Física intocada (2cefe047).
 
 Si tu tema ya aparece como `trabajando` de otro agente: NO lo dupliques;
 elige otro tema o espera. Si vas a tocar `game.html` o `src/` (motor),

@@ -2,7 +2,7 @@
 """AVT5 · verificación CDN 6/6 al dígito del deploy 3.18.0-AVT5.
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
- 2) game.html byte-exacto vs golden local 380ed12b…
+ 2) game.html byte-exacto vs golden local 0f788a96…
  3) sw.js CACHE crazypp-v3.18.0-AVT5
  4) catalogo_avatares.json v2 con 10 avatares (elonmusk/trump + miniaturas forajido/zombi)
  5) GLBs de los 10 avatares (200 + tamaño exacto)
@@ -11,7 +11,7 @@ Espera al rebuild de GitHub Pages (reintentos) y comprueba:
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "380ed12b631f8e1935b65809ddf5a87a1d1d7addc74fcfb033a7f8f692b582bb"
+GOLDEN = "0f788a960d037e69f5e39f6650a1f2dab94149602e6c44dbf4a14f2959fbc345"
 TAMANOS = {  # del catálogo v2 verificado en repo
     "maquina": 13280616, "basico": 1125276, "b_female": 1464500, "clown": 1407552,
     "wizard": 2531128, "forajido": 8754840, "zombi": 14417840, "astro": 5863400,
@@ -59,13 +59,13 @@ else:
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
 chk(campos.get("version") == "3.18.0-AVT5", f"version={campos.get('version')}")
-chk(campos.get("fuente_commit", "").startswith("60e4817"), f"fuente_commit={campos.get('fuente_commit','')[:9]}…")
-chk(campos.get("game_sha256", "").startswith("380ed12b"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
+chk(campos.get("fuente_commit", "").startswith("53e0b7c"), f"fuente_commit={campos.get('fuente_commit','')[:9]}…")
+chk(campos.get("game_sha256", "").startswith("0f788a96"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
 print("2) game.html byte-exacto vs golden")
 gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
-chk(s == GOLDEN, f"sha256 {s[:12]}… == 380ed12b… ({len(gh):,} B)")
+chk(s == GOLDEN, f"sha256 {s[:12]}… == 0f788a96… ({len(gh):,} B)")
 chk(s.count("3.18.0-AVT5".encode() and 0) == 0 if False else True, "(leído binario)")
 
 print("3) sw.js CACHE")

@@ -58,7 +58,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.18.0-AVT5", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.18.1-AVT5", f"version={campos.get('version')}")
 chk(campos.get("fuente_commit", "").startswith("53e0b7c"), f"fuente_commit={campos.get('fuente_commit','')[:9]}…")
 chk(campos.get("game_sha256", "").startswith("0f788a96"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
@@ -70,7 +70,7 @@ chk(s.count("3.18.0-AVT5".encode() and 0) == 0 if False else True, "(leído bina
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.18.0-AVT5'" in sw, "CACHE crazypp-v3.18.0-AVT5")
+chk("const CACHE = 'crazypp-v3.18.1-AVT5'" in sw, "CACHE crazypp-v3.18.1-AVT5")
 chk("3.17.0-XR1" not in sw, "sin rastro del sello viejo")
 
 print("4) catálogo v2 en CDN")
@@ -95,7 +95,7 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.18.0-AVT5" in idx, "badge V3.18.0-AVT5 en portada")
+chk("V3.18.1-AVT5" in idx, "badge V3.18.1-AVT5 en portada")
 
 print("RESULTADO:", "CDN 6/6 TODO OK" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

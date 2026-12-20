@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.18.1-AVT5, fase 324 · FIX jugar (7 helpers AVT5) + sello de parche para invalidar la caché SW del casco; golden refrescado por _avt5_fix_sello_3181.py (emisión del integrador) — monolito vivo parcheado in situ (src/ congelada)
-0f788a960d037e69f5e39f6650a1f2dab94149602e6c44dbf4a14f2959fbc345
+# SHA256 del game.html que produjo esta división (3.18.2-AVT5, fase 324 · FIX rival de campeonato (_champManActivo, patrón r97) + sello de parche para invalidar la caché SW del casco; golden refrescado por _avt5_fix_sello_3182.py (emisión del integrador) — monolito vivo parcheado in situ (src/ congelada)
+80cec278b427ce236ffa7b5b8fe17c7b9ce3f22f5026ae4476f8d4599c850dd8

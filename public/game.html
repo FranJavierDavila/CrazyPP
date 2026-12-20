@@ -52004,8 +52004,13 @@ class PingPongGame {
     // AVT5 · fase 323 · candado de campeonato: GANARLO otorga el avatar
     // gratis (pp_av3d_ganados); JUGARLO sólo abre la compra (spec.campeonato
     // llega del catálogo v2). Sin campeonato → regla de precio de siempre.
-    if (spec.campeonato && this._av3dGanados().indexOf(spec.id) < 0 &&
-        !this._champJugado(spec.campeonato)) return false;
+    if (spec.campeonato) {
+      // AVT5 · fase 324 · GANADO en coronación = gratis PARA SIEMPRE
+      // (el espec 323 lo declara; el gate de precio lo anulaba).
+      if (this._av3dGanados().indexOf(spec.id) >= 0) return true;
+      // JUGADO sólo abre la compra (no regala — para eso está ganarlo).
+      if (!this._champJugado(spec.campeonato)) return false;
+    }
     const precio = Math.max(0, spec.precio | 0);
     return precio <= 0 || this._comprado('av3', spec.id);
   }
@@ -52023,6 +52028,111 @@ class PingPongGame {
     if (sk && this._av3Libre(sk)) return sk.id;
     const gratis = lista.find((x) => this._av3Libre(x));
     return gratis ? gratis.id : 'maquina';
+  }
+
+  /* ============ AVT5 · fase 324 · HELPERS DEL ESPEC QUE FALTABAN ======
+   *  Rotura del dueño (3.18.0-AVT5 en producción): «al entrar en jugar se
+   *  bloquea y sale a la web principal». Causa probada: el paso 9 del tick
+   *  del avatar lanzaba TypeError EN CADA FRAME de partida
+   *  (this._avRivalId is not a function — el parche de fase 323 llamó a
+   *  estos métodos y nunca llegaron al monolito) → animate moría ANTES del
+   *  render → imagen congelada en el casco → el vigilante REC5 cerraba la
+   *  sesión y recargaba el iframe = regreso a la portada. Contratos del
+   *  espec AVT5 (fase 323) tal y como los citan sus puntos de llamada. */
+
+  /** ids de avatar otorgados por coronación (pp_av3d_ganados). */
+  _av3dGanados() {
+    try {
+      const g = JSON.parse(localStorage.getItem('pp_av3d_ganados') || '[]');
+      return Array.isArray(g) ? g.filter((x) => typeof x === 'string') : [];
+    } catch (eG) { return []; }
+  }
+
+  /** coronación OTORGA el avatar (true sólo la PRIMERA vez — el aviso de
+   *  megafonía del otorgamiento sólo suena cuando de verdad se otorga). */
+  _av3dGana(avId) {
+    const limpio = String(avId || '').slice(0, 24);
+    if (!limpio) return false;
+    const ganados = this._av3dGanados();
+    if (ganados.indexOf(limpio) >= 0) return false;
+    ganados.push(limpio);
+    try { localStorage.setItem('pp_av3d_ganados', JSON.stringify(ganados)); }
+    catch (eS) { return false; }
+    return true;
+  }
+
+  /** ¿el campeonato fue JUGADO (algún registro de progreso)? — abre la
+   *  compra del avatar; GANARLO lo otorga gratis vía _av3dGana. Sufijos
+   *  de progreso conocidos (championFlag/historialTorneos); el canal de
+   *  música (vol) NO cuenta como progreso. */
+  _champJugado(champId) {
+    const idC = String(champId || '').slice(0, 32);
+    if (!idC) return false;
+    try {
+      const ent = (this.champs && Array.isArray(this.champs.entries))
+        ? this.champs.entries.find((x) => x.id === idC) : null;
+      let base = String((ent && ent.storage) || '').replace(/\*$/, '');
+      if (!base && idC === 'locura') base = 'pp_arcade_';   // plantilla stock
+      if (!base) return false;
+      const SUFIJOS = ['stage', 'wins', 'trophy', 'champ', 'leyenda',
+        'rank', 'streak', 'powers'];
+      for (const s of SUFIJOS) {
+        if (localStorage.getItem(base + s) !== null) return true;
+      }
+    } catch (eJ) { /* sin almacenamiento: no jugado */ }
+    return false;
+  }
+
+  /** compra ABIERTA: sin campeonato → libre de siempre; con campeonato →
+   *  basta JUGARLO (el precio se muestra, la compra no se abre antes). */
+  _av3Comprable(spec) {
+    if (!spec) return false;
+    return !spec.campeonato || this._champJugado(spec.campeonato);
+  }
+
+  /** texto del candado de tienda (av3d_champ_lock {c} = título vivo). */
+  _av3dLockTxt(champId) {
+    let nombre = String(champId || '');
+    try {
+      const ent = (this.champs && Array.isArray(this.champs.entries))
+        ? this.champs.entries.find((x) => x.id === champId) : null;
+      if (ent && ent.title) nombre = String(ent.title.es || ent.title.en || ent.title);
+    } catch (eT) { /* título por defecto */ }
+    return T('av3d_champ_lock', { c: nombre });
+  }
+
+  /** identidad del rival → id de AVATAR del catálogo (CHAMP_AV3D): los
+   *  ids legados outlaw/zombie quedan RETIRADOS (manda el catálogo:
+   *  forajido/zombi — avatar_ik AVATAR_PRESETS). Con identidad 'player'
+   *  o desconocida, si hay campeonato activo con rival propio ese es su
+   *  avatar (los campeonatos lo colocan AUTOMÁTICamente). '' = sin
+   *  avatar de campeonato → el paso 9 sigue con LS usuario → MÁQUINA. */
+  _avRivalId(idT) {
+    const MAPA = { clown: 'clown', wizard: 'wizard', outlaw: 'forajido',
+      zombie: 'zombi', forajido: 'forajido', zombi: 'zombi', astro: 'astro',
+      halloween_rival: 'zombi', estacion_orbital_rival: 'astro',
+      valle_neon_rival: '' };
+    const limpio = String(idT || '');
+    if (MAPA[limpio] !== undefined) return MAPA[limpio];
+    try {
+      const rv = this.champs && this.champs.active && this.champs.active.man &&
+        this.champs.active.man.rival;
+      const rid = rv && rv.id ? String(rv.id) : '';
+      if (rid && MAPA[rid] !== undefined) return MAPA[rid];
+      if (rid) return rid;   // el manifest manda (id coherente con catálogo)
+    } catch (eR) { /* sin campeonato activo */ }
+    return '';
+  }
+
+  /** el id SOLO si el catálogo lo tiene (el champ viste SU avatar aunque
+   *  el jugador no lo tenga — es SU identidad); cae a '' si no existe. */
+  _av3ChampSkin(rid) {
+    const idR = String(rid || '').slice(0, 24);
+    if (!idR) return '';
+    try {
+      const lista = this._av3Lista();
+      return lista.some((s) => s.id === idR) ? idR : '';
+    } catch (eC) { return ''; }
   }
 
   /* ============ AVT5 · fase 323 · AVATARES 3D — cierre de la espec ====

@@ -44,6 +44,16 @@ byte-exactos · portada V3.18.0-AVT5) · Release v3.18.0-AVT5 + 4 ZIPs (COMPLETO
 FF · física intocada (2cefe047). Deuda menor: scripts/avt5_aplica_av3.py sin
 comitar (diff del monolito = fuente). ZETA-7 (valle_neon) para más adelante
 (decisión del dueño).
+FIX §194 (fase 324 · «al entrar en jugar se bloquea y sale a la web
+principal» sobre 3.18.0-AVT5): causa = los 7 helpers del espec ausentes del
+monolito (deuda avt5_aplica_av3.py sin comitar, §193) → TypeError por frame
+en _avatarTick paso 9 → animate muere antes del render → el vigilante REC5
+cerraba la sesión y devolvía la portada. Fix avt5_fix_helpers.py: 7 helpers
++ _av3Libre GANADO=gratis para siempre · golden 380ed12b (3,351,505 B) ·
+sin bump de sello (game.html redPrimero en el SW) · batería verde
+(confirma_rotura 0 pageerrors · instrumenta err=None · contratos A-H PASS) ·
+física intocada (2cefe047). PUSH main + DEPLOY pages PENDIENTES DEL
+GIT_TOKEN del dueño (sandbox reciclado).
 
 Si tu tema ya aparece como `trabajando` de otro agente: NO lo dupliques;
 elige otro tema o espera. Si vas a tocar `game.html` o `src/` (motor),

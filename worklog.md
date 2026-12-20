@@ -15897,4 +15897,71 @@ PIEZAS: r114_voz.py (validación 64 MP3 + conversión + fusión + censo) · voz_
   (decisión del dueño). Física intocada (2cefe047). PWA del casco se invalida
   sola (CACHE nuevo) — badge esperado V3.18.0-AVT5.
 
+## §194 · AVT5 · fase 324 · FIX «AL ENTRAR EN JUGAR SE BLOQUEA Y SALE A LA
+WEB PRINCIPAL» (3.18.0-AVT5 en producción) — los 7 helpers del espec que
+faltaban
 
+- INFORME DEL DUEÑO sobre 3.18.0-AVT5 (fase 323): «al entrar en jugar se
+  bloquea y sale a la web principal».
+- DIAGNÓSTICO (probe_jugar_rotura.py → probe_jugar_game_directo.py →
+  probe_confirma_rotura.py · ROTURA CONFIRMADA el 19-12): el paso 9 del tick
+  del avatar (_avatarTick del espec AVATARES 3D) llama a 7 métodos que el
+  parche del monolito de fase 323 NUNCA insertó en el fichero (deuda
+  declarada §193: «scripts/avt5_aplica_av3.py sin comitar — diff del
+  monolito = fuente»): _avRivalId · _av3ChampSkin · _av3dGanados ·
+  _champJugado · _av3dGana · _av3Comprable · _av3dLockTxt. En cada frame de
+  partida en marcha (activo XR/online/2D-play y fuera del hall) saltaba
+  `TypeError: this._avRivalId is not a function` → animate moría ANTES del
+  render → imagen congelada en el casco → el vigilante REC5 (3 s sin pintar
+  en sesión) cerraba la sesión XR y recargaba el iframe → el dueño volvía a
+  la PORTADA. Daños colaterales: la coronación no otorgaba el avatar
+  (_av3dGana ausente, silenciado por su try) y el candado de tienda caía al
+  llamar a _av3Comprable/_av3dLockTxt. probe_instrumenta.py capturó el
+  TypeError con stack en el paso 9 y probe_av3_faltan.py enumeró los 7
+  contratos ausentes.
+- FIX (scripts/avt5_fix_helpers.py, fase 324 · patrón parche con anclas
+  ÚNICAS asertadas ×1, precondición golden b6f6bcce byte-exacto — cualquier
+  desvío ABORTA): ① bloque de los 7 helpers del espec insertado junto a los
+  demás del cierre del espec — _av3dGanados (pp_av3d_ganados filtrado),
+  _av3dGana (otorga ×1 idempotente + persistencia), _champJugado (sufijos
+  stage/wins/trophy/champ/leyenda/rank/streak/powers; el canal de música NO
+  cuenta como progreso), _av3Comprable (sin champ → libre; con champ →
+  basta JUGARLO), _av3dLockTxt (av3d_champ_lock con el título vivo del
+  champ), _avRivalId (mapa clown/wizard/outlaw→forajido/zombie→zombi/astro +
+  halloween_rival→zombi + estacion_orbital_rival→astro; el champ activo
+  manda; '' = sin avatar de champ), _av3ChampSkin (id SOLO si el catálogo lo
+  tiene); ② _av3Libre: GANADO en coronación = gratis PARA SIEMPRE (el espec
+  323 lo declaraba y el gate de precio lo anulaba — libreClownGanado=false
+  antes del fix); JUGADO sólo abre la compra. node --check del módulo
+  monolito OK. Regolden VERSION.json + GOLDEN_SHA256.txt → golden 380ed12b
+  (3,351,505 B = +5,052 exactos). SIN BUMP DE SELLO (norma §3 · se mantiene
+  3.18.0-AVT5): game.html es RED-PRIMERO en el SW (sw.js:145 redPrimero 8 s,
+  precedente v3.6.242) así que el fix llega a los cascos SIN invalidar la
+  caché crazypp-v3.18.0-AVT5; assets/GLB intocados.
+- BATERÍA VERDE (sobre main + fix, servidor propio :3141):
+  probe_confirma_rotura.py FIX-324 → partido en marcha por el cauce real
+  (__pp2DPlay + rules.startMatch) · state serve · skinId «maquina» resuelto
+  por los helpers · PAGEERRORS 0 (la MISMA sonda confirmó la ROTURA en la
+  build rota el 19-12) · probe_instrumenta.py → tick 10 frames err=None sin
+  stack · probe_contratos_fix.py A-H PASS: los 7 métodos responden ·
+  _av3Libre clown candado false → tras jugar true → ganado true ·
+  _champJugado limpio false / pp_arcade_stage true · _av3Comprable maquina
+  true · _av3dGana otorga ×1 idempotente y persiste pp_av3d_ganados
+  ["clown"] · _avRivalId mapa íntegro (outlaw→forajido, zombie→zombi,
+  player→''…) · _av3ChampSkin gate de catálogo (clown→clown, fantasma→'') ·
+  _av3dLockTxt i18n vivo · PAGEERRORS 0 (1.ª pasada REVISAR por catálogo de
+  champs aún en vuelo — flake de timing de la sonda, 2.ª pasada PASS con el
+  título vivo «Campeonato de la Locura»). Cambio mínimo: game.html +114
+  líneas · física c04/c05 intocada (2cefe047) · módulos ES intocados.
+- ESTADO: commit fase 324 en main del clon limpio (CPP_RAIZ=/tmp/cpp_fix —
+  el árbol del sandbox quedó contaminado por el reciclado y NO se usa,
+  lección §193; reconstruible en 3 pasos: clone --depth 1 →
+  avt5_fix_helpers.py → este parche de worklog). PUSH A origin/main +
+  DEPLOY A PAGES PENDIENTES DEL GIT_TOKEN DEL DUEÑO (el sandbox se recicló:
+  el PAT de la sesión anterior murió con /tmp/cz y el anterior quedó
+  revocado — lección r109-b; sin fichero alguno con el token, norma de la
+  casa). Protocolo de cierre: GIT_TOKEN=… git push origin main +
+  GIT_TOKEN=… CPP_RAIZ=/tmp/cpp_fix deploy_pages.py --push --backup
+  (sin --release: sin sello nuevo, los 4 ZIPs de v3.18.0-AVT5 quedan
+  vigentes y el game.html del ZIP COMPLETO ya no coincide — nota para la
+  próxima emisión de sello del integrador).

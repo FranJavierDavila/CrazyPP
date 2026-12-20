@@ -1,0 +1,1 @@
+AVT5 · fase 325 · registro de cierre: verificador CDN 7/7 a la fase (golden 327d9781 · fuente_commit a868057 · CACHE 3.18.3 · modules/avatar_ik.js byte-exacto con el fix de mesa clara servido) · limpieza de temporales _mcheck del fix.

@@ -59,7 +59,7 @@ else:
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
 chk(campos.get("version") == "3.18.0-AVT5", f"version={campos.get('version')}")
-chk(campos.get("fuente_commit", "").startswith("a0a76b0c"), f"fuente_commit={campos.get('fuente_commit','')[:9]}…")
+chk(campos.get("fuente_commit", "").startswith("60e4817"), f"fuente_commit={campos.get('fuente_commit','')[:9]}…")
 chk(campos.get("game_sha256", "").startswith("380ed12b"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
 print("2) game.html byte-exacto vs golden")

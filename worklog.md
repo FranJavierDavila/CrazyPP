@@ -15953,15 +15953,26 @@ faltaban
   champs aún en vuelo — flake de timing de la sonda, 2.ª pasada PASS con el
   título vivo «Campeonato de la Locura»). Cambio mínimo: game.html +114
   líneas · física c04/c05 intocada (2cefe047) · módulos ES intocados.
-- ESTADO: commit fase 324 en main del clon limpio (CPP_RAIZ=/tmp/cpp_fix —
-  el árbol del sandbox quedó contaminado por el reciclado y NO se usa,
-  lección §193; reconstruible en 3 pasos: clone --depth 1 →
-  avt5_fix_helpers.py → este parche de worklog). PUSH A origin/main +
-  DEPLOY A PAGES PENDIENTES DEL GIT_TOKEN DEL DUEÑO (el sandbox se recicló:
-  el PAT de la sesión anterior murió con /tmp/cz y el anterior quedó
-  revocado — lección r109-b; sin fichero alguno con el token, norma de la
-  casa). Protocolo de cierre: GIT_TOKEN=… git push origin main +
-  GIT_TOKEN=… CPP_RAIZ=/tmp/cpp_fix deploy_pages.py --push --backup
-  (sin --release: sin sello nuevo, los 4 ZIPs de v3.18.0-AVT5 quedan
-  vigentes y el game.html del ZIP COMPLETO ya no coincide — nota para la
-  próxima emisión de sello del integrador).
+- CIERRE (petición del dueño «remotar el arreglo» · GIT_TOKEN provisto en
+  el chat y NUNCA escrito en fichero alguno): el sandbox se recicló y el
+  estado se reconstruyó de cero en clon limpio (CPP_RAIZ=/tmp/cpp_fix,
+  lección §193) con el pipeline persistido — clone --depth 1 →
+  avt5_fix_helpers.py → _avt5_fix_worklog_f324.py → commit — RESULTADO
+  DETERMINISTA: mismo golden 380ed12b que la 1.ª pasada, sanity
+  probe_confirma_rotura FIX-324-PUSH verde (partido en marcha, 0
+  pageerrors) antes de empujar. PUSH main 893f2ec..60e4817 · DEPLOY pages
+  06322964c (960 ficheros · 344,0 MB · smoke 240 peticiones/0 red/0
+  pageerrors · rebuild Pages 09:22) · respaldo main→proyecto FORZADO CON
+  LEASE (a0a76b0c…→60e4817 — el FF era imposible: 893f2ec es commit
+  RAÍZ-huérfano como los de pages, precedente r42; el lease garantizó que
+  nadie movió proyecto entre lectura y escritura) · verificador CDN
+  actualizado a la fase (golden 380ed12b + fuente_commit 60e4817, patrón
+  por-deploy §193) · CDN AL DÍGITO: PAGES-VERSION version=3.18.0-AVT5 ·
+  fuente_commit=60e4817 · game_sha256=380ed12b byte-exacto (3,351,505 B) ·
+  _avRivalId ×2 en el game.html SERVIDO (definición + llamada) ·
+  sw crazypp-v3.18.0-AVT5 · catálogo v2 · 10 GLB byte-exactos · portada
+  V3.18.0-AVT5. SIN --release: sin sello nuevo (norma §3), los 4 ZIPs de
+  v3.18.0-AVT5 quedan vigentes — el game.html del ZIP COMPLETO ya NO
+  coincide (nota para la próxima emisión de sello del integrador). Física
+  intocada (2cefe047). FIN DE LA INCIDENCIA: «jugar» REPARADO EN
+  PRODUCCIÓN.

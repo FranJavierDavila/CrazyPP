@@ -45,7 +45,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.18.0-AVT5" in pv:
+        if "3.18.1-AVT5" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")

@@ -298,3 +298,10 @@ pp_peso_bola_v1, online siempre r113 exacto. Batería VERDE (peso 4
 presets · contratos · rivales · guardia wizard 0/0 · saque cruza · palas ·
 invasión · 0 pageerrors) · golden a82c0e2e (3,381,232 B) · física
 intocada (2cefe047).
+
+
+F331 · CIERRE (2026-12-22, fase 331-bis): DEPLOY 3.19.4-FIS4 COMPLETADO A
+PAGES — push main 947810f · pages e845b80a (smoke 241/0/0) · proyecto
+947810f · CDN 6/6 al dígito (game.html a82c0e2e byte-exacto · sw
+crazypp-v3.19.4-FIS4 · portada V3.19.4-FIS4) · sin colisiones de ronda ·
+física intocada (2cefe047).

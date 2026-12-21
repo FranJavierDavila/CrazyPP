@@ -16621,3 +16621,23 @@ PESO DE LA BOLA en AJUSTES › JUEGO (petición del dueño al cierre FIS4:
   · 0 pageerrors en todas.
 - worklog §205 · AGENTES.md pizarra F331 · física c04/c05 y árbitro
   intocados (2cefe047) · trío FIS4 y SUPCAD1 intactos.
+
+## §206 · F331 · fase 331-bis · CIERRE DEL DEPLOY 3.19.4-FIS4 A PAGES
+(CDN 6/6 al dígito) — sin colisiones de ronda esta vez
+
+- DEPLOY COMPLETADO (PAT del dueño por env GIT_TOKEN, jamás en ficheros):
+  push main a44b3a2b..947810f · pages e845b80a (commit huérfano, 961
+  ficheros; smoke interno del deploy VERDE: 241 peticiones al sitio bajo
+  prefijo /CrazyPP/, 0 fallos de red, 0 pageerrors) · respaldo
+  anti-rollback main→proyecto 947810f.
+- CDN AL DÍGITO (avt5_verifica_cdn.py, patrón §193): PAGES-VERSION.txt
+  version=3.19.4-FIS4 · fuente_commit=947810f · game_sha256=a82c0e2e ·
+  game.html servido BYTE-EXACTO vs golden (3,381,232 B) con el sello
+  dentro · sw crazypp-v3.19.4-FIS4 sin rastro del CACHE viejo ·
+  modules/avatar_ik.js byte-exacto 0d9c9e9b con la guardia de signo
+  (fase 328) servida · catálogo v2 · 10 GLB + miniaturas byte-exactos ·
+  portada con badge V3.19.4-FIS4 — RESULTADO: CDN 6/6 TODO OK.
+- La batería del árbol (6/6) y el arnés (12/12) ya quedaron documentados
+  en §205; el remoto NO movió durante esta ronda (cero colisiones).
+- física c04/c05 y árbitro INTOCADOS (2cefe047) · trío FIS4 (§203) y
+  SUPCAD1 (§202) intactos · ZIPs de Release sin cambios (sin --release).

@@ -1,10 +1,10 @@
 {
-  "version": "3.19.0-FLU1",
-  "fase": 327,
-  "faseNombre": "FLU1 · fase 327 · SONDA DE CADENCIA POR PRUEBA (P1 de docs/PLAN-FLU1.md): c12 _flu1Sonda mide frames/gap máx en la ventana testActive y suelta UN evento stage_fps {id,n,fpsAvg,fpsMin,ms,frames} al cerrarse (D1 + GA) — kill-switch __PP_FLU1_TUNE · sello de parche: invalida la caché SW del casco para la sesión de medición del dueño",
+  "version": "3.19.1-AVT5",
+  "fase": 328,
+  "faseNombre": "AVT5 · fase 328 · CONTACTO REAL DEL RIVAL (bug grave del dueño 21-12: rivales lejos de la mesa + pala sin contacto visual): avatar_ik revierte el margen duro 0.85 de fase 325 y la persecución de alcance vuelve a ACERCAR la cadera a la pala en todos los caminos (VR-track mild 0.34); la regla del dueño «ningún pie bajo la losa» se sostiene ahora con CLAMP DE PIES hueso a hueso en la guardia universal (corrección stateless post-mocap, profundidad medida desde el borde PROPIO — el empuje de raíz de fase 326 jamás disparó: medía contra el borde lejano); hombros/clavículas eximidos de la familia torso (son del brazo). Física c04/c05 y árbitro intactos (2cefe047) · sello de parche para llevar el módulo arreglado al casco (avatar_ik en el SHELL del SW)",
   "sdk": "1.6.0",
   "fecha": "2026-12-21",
-  "hub": "v3190-flu1",
+  "hub": "v3191-avt5",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -14,5 +14,5 @@
   },
   "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
   "tamano": 3362436,
-  "golden": "3370472a9304ff1e60e2902b1baef405303c3bc1171e631597f22812be0c8a80"
+  "golden": "122ac1d269d7272185621673e512ccb626c480d9054e81dc8ca7526711280e88"
 }

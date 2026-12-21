@@ -16527,3 +16527,52 @@ la forma más realista estaría bien»)
   caché vieja y precachea el monolito ARREGLADO) · espejos src c00/
   03_body · VERSION.json/GOLDEN_SHA256 (golden dadc7b06, 3,380,253 B) ·
   PAGES-VERSION.txt local.
+
+## §204 · FIS4 · fase 330-bis · CIERRE DEL DEPLOY 3.19.3-FIS4 A PAGES
+(CDN al dígito) — reconstrucción del sandbox desde el bundle, batería
+re-ejecutada en la sesión de cierre y colisión con PR #13 resuelta hacia
+adelante (nunca renumerar)
+
+- RECONSTRUCCIÓN DETERMINISTA DEL SANDBOX: /tmp murió entre rondas; el
+  árbol FIS4 se recupera BYTE-EXACTO del bundle local cpp_f330.bundle
+  (refs/heads/fis4rebase → cc89c208, commit 18:19 del 21-12 con el parche
+  + sello + regolden ya dentro): golden dadc7b06 (3,380,253 B) verificado
+  al re-clonar · physics_engine.js intocado (2cefe047) · worklog §203 y
+  pizarra FIS4 en el commit.
+- BATERÍA RE-EJECUTADA COMPLETA en la sesión de cierre (servidor :3143
+  sobre el árbol reconstruido, secuencial §198) — VERDE 6/6:
+  · PESO-FIS4 PASS (sello · presets exactos ligera 1.00/16/18 · normal
+    0.78/13/15 DEFAULT · pesada 0.62/10/12.5 · persistencia y recarga ·
+    online escala 1.0 · trío en AJUSTES › JUEGO · 0 pageerrors, 14/14).
+  · RIVAL-FIS4 PASS · SAQUE-FIS4 PASS · PALA-FIS4 PASS ·
+    CONTRATOS-FIS4-ES PASS.
+  · GUARDIA-F330R PASS (re-ejecutada suelta tras un FALLO causado por el
+    límite de 480 s del wrapper de la batería — NO del árbol): 10 skins +
+    espejo penetra=0.000 y torso_encima=0 en TODOS (wizard 0/0, caso
+    testigo del dueño), mirror vis=64/64, fase C flujo real rivalId=
+    wizard, pageerrors=0.
+- COLISIÓN DE RONDA RESUELTA HACIA ADELANTE: durante el cierre, main remota
+  avanzó de 490589db a e5466e30 (PR #13 · ftp-dir-play del dueño: server-dir
+  → /public_html/play/, SÓLO 1 línea en .github/workflows/deploy_prod_ftp.yml).
+  MERGE a520102a documentado: CERO solape (el PESO no toca workflows y el
+  PR #13 no toca game.html) — golden dadc7b06 y sello 3.19.3-FIS4 NO se
+  re-emiten; el workflow FTP sólo se dispara con la rama prod (promoción
+  manual del dueño), este deploy no la toca.
+- DEPLOY COMPLETADO (PAT del dueño rotado, siempre por env GIT_TOKEN,
+  jamás en ficheros): push main e5466e30..a520102a · pages 842a2f61
+  (commit huérfano encadenado, smoke interno del deploy en verde) ·
+  respaldo main→proyecto 4a48c40a..a520102a (el clon del bundle nace sin
+  rama local main — creada en HEAD para el refspec main:proyecto).
+- CDN AL DÍGITO (avt5_verifica_cdn.py, patrón §193): PAGES-VERSION.txt
+  version=3.19.3-FIS4 · fuente_commit=a520102a · game_sha256=dadc7b06 ·
+  game.html servido BYTE-EXACTO vs golden (3,380,253 B) con el sello
+  dentro · sw crazypp-v3.19.3-FIS4 sin rastro del CACHE viejo ·
+  modules/avatar_ik.js byte-exacto 0d9c9e9b (409,597 B) · 10 GLB +
+  miniaturas byte-exactos · portada con badge V3.19.3-FIS4 — RESULTADO:
+  CDN 6/6 TODO OK (re-verificado en vivo: curl sha256 del game.html
+  servido = dadc7b06).
+- CONGELACIÓN/EXPULSIÓN DE FASE 324: producción siguió sirviendo
+  3.19.2-SUPCAD1 con juego normal desde entonces (resuelta de facto);
+  el bump de CACHE a crazypp-v3.19.3-FIS4 borra restos de cachés viejas.
+- física c04/c05 y árbitro INTOCADOS (2cefe047) · SUPCAD1 (§202) intacto ·
+  ZIPs de Release sin cambios (sin --release).

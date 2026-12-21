@@ -275,3 +275,13 @@ contratos (quirk i18n §197 documentado) · rivales clown/wizard/forajido ·
 guardia 10 skins+espejo penetra=0/torso=0 (wizard 0/0) · saque vuela y cruza
 con preset normal · palas 9/9 · invasión 0 (salvo yema 4 mm clase manos) ·
 golden dadc7b06 (3,380,253 B) · física intocada (2cefe047).
+
+
+FIS4 · CIERRE (2026-12-22, fase 330-bis): DEPLOY 3.19.3-FIS4 COMPLETADO A
+PAGES — sandbox reconstruido del bundle (golden dadc7b06 byte-exacto),
+batería 6/6 re-ejecutada (PESO 14/14 · guardia 10 skins+espejo 0/0 wizard
+incluido · rivales clown/wizard/forajido · saque cruza · palas 9/9 ·
+contratos), colisión PR #13 (FTP, 1 línea workflows) resuelta hacia
+adelante con merge a520102a sin solape, push main a520102a · pages 842a2f61
+· proyecto a520102a · CDN 6/6 al dígito (game.html dadc7b06 · sw
+crazypp-v3.19.3-FIS4 · portada V3.19.3-FIS4) · física intocada (2cefe047).

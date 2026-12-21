@@ -16343,3 +16343,68 @@ El dueño MERGEÓ PR #8 (11:15Z, dc66209b) por su mano. Antes había entrado PR 
 CERTIFICACIÓN sobre main MERGADO (probe_contacto_329.py MERGED): PASS — contacto wizard avg 0.384 / p95 0.557 (n=20) · rally clown p95 0.479 (n=22) · raíz siguiendo la pala (−3.25..−3.69) · pies=0 · penetra=0 · torso=0 · hoja ≥0.02 · 0 pageerror. Comparativa con lo roto (BASELINE sobre 3.19.0): contacto 0.520/0.697 · raíz clavada −3.82 · espejo 0.851.
 GUARDIA 10 SKINS (probe_guardia_mesa.py GUARDIA-MERGED): PASS — 10/10 skins verdes (penetra=0.000 · torso=0 · raíz siguiendo −3.25..−3.98 · vis 80/80) · espejo vis=64/64 penetra=0 torso=0 · FASE C flujo real magia: skin wizard montado con identidad/rival/registro correctos · 0 pageerror · build 3.19.1-AVT5.
 DESPLIEGUE: producción (pages) sigue en 3.19.0-FLU1 ROTA — esta ronda despliega 3.19.1-AVT5 con deploy_pages.py --push (humo incluido) tras el commit del regolden; la caché SW nueva (crazypp-v3.19.1-AVT5) llevará el avatar_ik arreglado al casco aunque el fetch falle (lección §195).
+
+## §201 · AVT5 · fase 328-bis · CERTIFICACIÓN CRUZADA INDEPENDIENTE DEL
+MERGE (prueba algebraica de la inercia de la guardia f326) + DEPLOY
+3.19.1-AVT5 COMPLETADO A PAGES (CDN 6/6)
+
+- CONTEXTO (colisión de rondas resuelta hacia adelante, nunca renumerar):
+  esta sesión re-derivó INDEPENDIENTEMENTE el diagnóstico que la ronda
+  w/contacto-rival (PR #8, §200) materializó: la guardia universal de la
+  fase 326 era MATEMÁTICAMENTE INERTE. El caso testigo del dueño se
+  reprodujo en la re-certificación del artefacto 3.19.0-FLU1 en producción
+  (probe_guardia_mesa GUARDIA-PROD-RE: wizard racha_max=19 — HeadTop_End
+  DENTRO de la huella XZ ~2.4 s sostenidos en rally, raíz clavada en el
+  clamp −3.839, corrección 0).
+- PRUEBA ALGEBRAICA EN VIVO (probe_diag_guardia_algebra.py, 720 muestras de
+  juego natural sobre los huesos REALES): la fórmula servida
+  `bordeS = cZS − side·hLS` elige el borde DEL OTRO lado y con el barrido
+  limitado a huesos interiores profS ≤ 0 SIEMPRE (fórmula_actual>0 en
+  0/720) — la guardia jamás pudo disparar; los empujes observados eran el
+  clamp de cadera. La fórmula del merge
+  `profS = hLS − side·(bone.z − cZS)` es idéntica a la corrección
+  independiente (`bordeS = cZS + side·hLS`) — misma álgebra, borde PROPIO.
+- ADOPTADO el árbol MERGADO (dc66209 = PR #7 Hub + PR #8 contacto): su
+  diseño resuelve las DOS quejas del dueño (guardia: penetra=0 · torso=0 ·
+  pies clampados · contacto real: persecución de alcance restaurada, raíces
+  −3.25/−3.29 durante el rally; shoulder/clav fuera de la familia torso) —
+  el fix de una línea de esta sesión quedó SUBSUMIDO y se retiró.
+- BATERÍA CRUZADA VERDE sobre el árbol mergado (servidor :3143, sello
+  3.19.1-AVT5, game 094a212a · ik 0d9c9e9b, secuencial):
+  · probe_guardia_mesa GUARDIA-F328C PASS — 10 skins + espejo: penetra=0.000
+    y TORSO=0 en TODOS (wizard, el caso testigo del dueño: 0/0), mirror
+    0/0 vis=64/64, hoja ≥0.084 sobre la losa · fase C flujo real: skin
+    wizard + identidad wizard + rivalId wizard + registro del busto ·
+    0 pageerrors.
+  · probe_saque325 SAQUE-F328C5 PASS — RECALIBRADO al diseño de contacto
+    (S1 ancla↔spot ≤0.75: el toss arranca del ANCLA de la palma
+    [game.html p0 = leftBallW] y la bola renderizada viaja con la palma
+    [bola-en-palma=0.000], así que el hueco es sólo geometría lateral de la
+    nueva postura, sin artefacto; S3 cadera ≤−3.42: siempre ≥0.50 m tras el
+    borde, nunca en la huella — el margen 0.85 fue revertido por diseño en
+    §200) · S2 toes=0 · S4 vuelo + cruce de red · S5 0 pageerrors.
+  · probe_mide_invasion INVASION-F328C — 10/10 skins peor_invasion_m=0 ·
+    hoja bajo superficie=0 · 0 pageerrors.
+  · probe_pala_mesa PALA-F328C PASS — baja máx 0.000 m sobre la huella ·
+    unidad completa.
+  · probe_rival_champ RIVAL-F328C PASS — Locura→clown · Magia→wizard ·
+    Oeste→forajido · sin champ→maquina · LS female→female · 0 pageerrors.
+  · probe_contratos_fix CONTRATOS-F328C PASS (rc=0 — el quirk i18n de la
+    §198 no apareció en esta pasada) · node --check módulo OK.
+  · Física c04/c05 y árbitro intocados (2cefe047).
+- LECCIÓN DE SONDAS (calibraciones que codifican un diseño revocado): las
+  reglas S1/S3 del probe de saque codificaban el margen 0.85 de la f325 que
+  la fase 328 revocó — la batería «fallaba» sin bug real. Al recalibrar hay
+  que distinguir la REGLA del dueño (no entrar en la huella — inviolable) de
+  la CALIBRACIÓN numérica de la era (0.85 · 0.45) — y el veredicto GLOBAL
+  `ok` de la sonda tiene SU PROPIA copia hardcodeada del umbral: actualizar
+  ambos o el PASS impreso miente.
+- DEPLOY COMPLETADO (esta sesión): pages c9c8581e1 (961 ficheros, commit
+  huérfano sobre main dc66209) · respaldo anti-rollback main→proyecto
+  (dc66209) · avt5_verifica_cdn.py al dígito del patrón §193 (golden
+  094a212a · IK 0d9c9e9b con el sha REAL completo — el primer pase falló
+  por un golden IK truncado a 16 chars: cortar hashes a mano introduce
+  FALLOS fantasma) · CDN 6/6 TODO OK (28 checks): PAGES-VERSION
+  3.19.1-AVT5 · game.html byte-exacto 094a212a (3,372,763 B) · sw CACHE
+  crazypp-v3.19.1-AVT5 · avatar_ik.js byte-exacto 0d9c9e9b (409,597 B) ·
+  catálogo v2 + GLBs ×10 al byte · portada V3.19.1-AVT5.

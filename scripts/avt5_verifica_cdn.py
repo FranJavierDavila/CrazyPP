@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""AVT5 · verificación CDN 7/7 al dígito del deploy 3.18.4-AVT5 (fase 326).
+"""AVT5 · verificación CDN 7/7 al dígito del deploy 3.19.1-AVT5 (fase 328).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
  2) game.html byte-exacto vs golden local 11a2ce7c…
- 3) sw.js CACHE crazypp-v3.18.4-AVT5
+ 3) sw.js CACHE crazypp-v3.19.1-AVT5
  3b) modules/avatar_ik.js byte-exacto (el cuerpo del rival, SHELL del SW)
  4) catalogo_avatares.json v2 con 10 avatares (elonmusk/trump + miniaturas forajido/zombi)
  5) GLBs de los 10 avatares (200 + tamaño exacto)
- 6) index.html portada con sello V3.18.4-AVT5
+ 6) index.html portada con sello V3.19.1-AVT5
 """
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "11a2ce7ce1e79def04a3f60f85f783cc27dd2fa84cff16830b82cdde531104a0"
-GOLDEN_IK = "a43e4fe4b5a5a837385a1ac92da60a48060ad11e65dbfb548131717c411995c0"
+GOLDEN = "094a212a00a94e76615c1afb7258a0d282c0fcb8f5c0740d39c51480faae5caf"
+GOLDEN_IK = "0d9c9e9b40c00cb1de8dffc8b8c2f74a812b07671d0a5c425443aa5cafc1f342"
 TAMANOS = {  # del catálogo v2 verificado en repo
     "maquina": 13280616, "basico": 1125276, "b_female": 1464500, "clown": 1407552,
     "wizard": 2531128, "forajido": 8754840, "zombi": 14417840, "astro": 5863400,
@@ -47,7 +47,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.18.4-AVT5" in pv:
+        if "3.19.1-AVT5" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")
@@ -60,7 +60,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.18.4-AVT5", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.19.1-AVT5", f"version={campos.get('version')}")
 import os
 CPP_RAIZ = os.environ.get("CPP_RAIZ", "/tmp/cpp_fix")
 try:
@@ -71,17 +71,17 @@ except Exception:
     cabeza = ""
 chk(bool(cabeza) and campos.get("fuente_commit", "").startswith(cabeza),
     f"fuente_commit={campos.get('fuente_commit','')[:9]}… == HEAD local {cabeza}")
-chk(campos.get("game_sha256", "").startswith("11a2ce7c"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
+chk(campos.get("game_sha256", "").startswith("094a212a"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
 print("2) game.html byte-exacto vs golden")
 gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
 chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
-chk(b"3.18.4-AVT5" in gh, "sello 3.18.4-AVT5 dentro del game.html servido")
+chk(b"3.19.1-AVT5" in gh, "sello 3.19.1-AVT5 dentro del game.html servido")
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.18.4-AVT5'" in sw, "CACHE crazypp-v3.18.4-AVT5")
+chk("const CACHE = 'crazypp-v3.19.1-AVT5'" in sw, "CACHE crazypp-v3.19.1-AVT5")
 chk("crazypp-v3.18.2-AVT5" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")
@@ -89,7 +89,7 @@ ik = get("modules/avatar_ik.js", binario=True)
 s_ik = hashlib.sha256(ik).hexdigest()
 chk(s_ik == GOLDEN_IK, f"sha256 {s_ik[:12]}… == {GOLDEN_IK[:12]}… ({len(ik):,} B)")
 chk(b"CUERPO_MARGEN_MESA_M" in ik, "el fix de mesa clara está servido")
-chk(b"_RE_TORSO_MESA" in ik, "la guardia universal de mesa (fase 326) está servida")
+chk(b"_RE_TORSO_MESA" in ik, "la guardia universal con el SIGNO corregido (fase 328) está servida")
 chk("3.17.0-XR1" not in sw, "sin rastro del sello viejo")
 
 print("4) catálogo v2 en CDN")
@@ -114,7 +114,7 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.18.4-AVT5" in idx, "badge V3.18.4-AVT5 en portada")
+chk("V3.19.1-AVT5" in idx, "badge V3.19.1-AVT5 en portada")
 
 print("RESULTADO:", "CDN 6/6 TODO OK" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

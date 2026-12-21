@@ -183,3 +183,14 @@ mergado lleva el Hub de PR #7 → golden re-regoldenado 122ac1d2 → 094a212a
 (tamano 3372763) en rama w/regolden-3191 (PR de contabilidad del sello).
 PRODUCCIÓN (pages) sigue en 3.19.0-FLU1 (ROTA) hasta el deploy de
 3.19.1-AVT5 — en marcha esta misma ronda (deploy_pages.py --push).
+
+pizarra: AVT5 fase 328-bis → certificación cruzada del merge (PR #7+#8) con
+prueba algebraica independiente de la inercia de la guardia f326 (720
+muestras, fórmula_actual>0 en 0/720) · batería cruzada VERDE (guardia 10
+skins+espejo penetra=0/torso=0 con contacto restaurado · saque recalibrado
+PASS · invasión 10/10 · palas · rivales clown/wizard/forajido · contratos) ·
+DEPLOY 3.19.1-AVT5 EN VIVO: pages c9c8581e1 · CDN 6/6 al dígito (golden
+094a212a · ik 0d9c9e9b) · respaldo main→proyecto dc66209 · física intocada
+(2cefe047) · siguiente: sesión P1 del dueño en el casco → palancas P2-P5
+(PLAN-FLU1) · verificar en vivo el caso testigo del dueño (wizard) en el
+salón real.

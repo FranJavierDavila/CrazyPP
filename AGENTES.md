@@ -16,8 +16,24 @@ Todo agente DEBE:
 | Rayos VR persistentes tras la cartela de fin (fase 322 · RAY1) | w/rayos-cartela | zcode | merged | 2026-12-19 |
 | Avatares 3D: tienda + perfil + campeonatos (fase 323 · AVT5) | w/avatares-3d | zcode | merged | 2026-12-20 |
 | Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | merged | 2026-12-21 |
+| BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | trabajando | 2026-12-21 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
+
+CONTACTO-RIVAL (w/contacto-rival · zcode-fix · 2026-12-21): registro previo al
+trabajo (NORMA §2). Informe del dueño sobre 3.19.0-FLU1: «los rivales aparecen
+más alejados de la mesa, parece que golpean la bola desde lejos y no existe un
+contacto real entre pala y bola; el árbitro da puntos por buenos que no son
+correctos». Diagnóstico (sólo lectura, evidencia en la rama): el margen DURO
+0.85 de fase 325 + la guardia universal de fase 326 clavan la raíz del avatar
+a ≥0.85 m del borde en TODOS los caminos (la persecución de alcance no puede
+acercar la cadera), mientras la pala física (cadena r101 desde `this.pos`,
+sin clamp) sigue jugando en la mesa → el cuerpo rendered queda 0.5-0.75 m
+detrás de su pala y el golpe se ve «desde lejos». Física c04/c05 y árbitro
+INTACTOS (los diffs 325/326/FLU1 no los tocan). Plan: revertir los suelos del
+envelope a pre-325, clampar los PIES del mocap post-clip (sin IK de pierna),
+eximir shoulder/clav de la guardia (son del brazo) y VR-track 0.85→0.34;
+probe nueva de contacto (gap mano↔pala) + batería de invasión/guardia al día.
 
 RAY1 (w/rayos-cartela): MERGED (PR #3 fusionado, commit 2e9e993e) · fix
 7d09384f + integración del sello 3.17.0-XR1 (c1510c1c) · regolden 20746964 ·

@@ -2,6 +2,11 @@
 # -*- coding: utf-8 -*-
 """CRAZY PING PONG · SELLO DE PARCHE 3.19.0-FLU1 (patrón _avt5_fix_sello_3182.py
 §195/§196 — bump_version retirado, lección §174: src/ congelada).
+RE-EMISIÓN sobre 3.18.4-AVT5: durante la ronda FLU1 fase 2, la ronda AVT5
+«guardia universal de mesa» (orden del dueño 20-12) entró DIRECTA en main
+(085757a7) y tomó la fase 326 y el sello 3.18.4-AVT5 — colisión resuelta
+hacia adelante: merge de main en w/fluidez-plan, su §198 intacto, esta
+ronda pasa a §199 y fase 327, y este sello re-emite sobre SU sello.
 
 POR QUÉ ESTE SELLO (FLU1 fase 2 · P1 de docs/PLAN-FLU1.md): el monolito lleva
 la SONDA DE CADENCIA POR PRUEBA (_flu1Sonda → evento 'stage_fps' al cerrarse
@@ -28,12 +33,12 @@ from datetime import date
 from pathlib import Path
 
 RAIZ = Path(sys.argv[1]) if len(sys.argv) > 1 else Path('/tmp/cpp_flu1')
-ACTUAL = '3.18.3-AVT5'
+ACTUAL = '3.18.4-AVT5'
 NUEVA = '3.19.0-FLU1'
-TAG_VIEJO = 'v3183-avt5'
+TAG_VIEJO = 'v3184-avt5'
 TAG_NUEVO = 'v3190-flu1'
-FASE = 326
-FASE_NOMBRE = ('FLU1 · fase 326 · SONDA DE CADENCIA POR PRUEBA (P1 de '
+FASE = 327
+FASE_NOMBRE = ('FLU1 · fase 327 · SONDA DE CADENCIA POR PRUEBA (P1 de '
                'docs/PLAN-FLU1.md): c12 _flu1Sonda mide frames/gap máx en la '
                'ventana testActive y suelta UN evento stage_fps '
                '{id,n,fpsAvg,fpsMin,ms,frames} al cerrarse (D1 + GA) — '
@@ -141,9 +146,11 @@ def main():
         f'# SHA256 del game.html que produjo esta división ({NUEVA}, fase {FASE} · '
         f'FLU1 fase 2: sonda de cadencia por prueba (_flu1Sonda → stage_fps al '
         f'cerrarse la ventana testActive, P1 de docs/PLAN-FLU1.md) + sello de '
-        f'parche para invalidar la caché SW del casco; golden refrescado por '
-        f'_flu1_sello_3190.py (emisión del integrador) — monolito vivo parcheado '
-        f'in situ (src/ congelada)\n{sha}\n',
+        f'parche para invalidar la caché SW del casco; re-emitido sobre '
+        f'3.18.4-AVT5 (colisión de numeración con la ronda AVT5 de la guardia '
+        f'universal, resuelta hacia adelante) por _flu1_sello_3190.py '
+        f'(emisión del integrador) — monolito vivo parcheado in situ '
+        f'(src/ congelada)\n{sha}\n',
         encoding='utf-8')
     print(f'· regolden: {sha} ({tam:,} B) · VERSION.json {ACTUAL} → {NUEVA} '
           f'(fase {FASE}, {TAG_NUEVO}) · GOLDEN_SHA256.txt refrescado')

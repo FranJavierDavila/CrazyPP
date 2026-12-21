@@ -107,7 +107,8 @@ Kill-switch único del dueño: `window.__PP_FLU1_TUNE = { enabled: 1|0 }`
   `stage` ya lleva `{n, id}` (r11) — añadir `fpsAvg/fpsMin` medidos durante
   la etapa. Sin esta medición en el casco REAL, todo lo demás son
   conjeturas: primero medir, después optimizar (doctrina r10-r13).
-  **IMPLEMENTADA (fase 326)**: evento NUEVO `stage_fps` desde el NÚCLEO
+  **IMPLEMENTADA (fase 327, re-anclada tras la colisión con la fase 326 de
+  AVT5 — ver §7)**: evento NUEVO `stage_fps` desde el NÚCLEO
   (c12 `_flu1Sonda`, gancho único en animate tras `_xr1FiltroPala`):
   ventana `this.champs.testActive` (las pruebas de los 6 champs — todos
   exponen el gancho) con frames + gap máximo; AL CERRARSE emite UN
@@ -152,8 +153,12 @@ Kill-switch único del dueño: `window.__PP_FLU1_TUNE = { enabled: 1|0 }`
 
 ## 7. Orden de ejecución (estado fase 2, 2026-12-21)
 
-1. ✅ **P1 telemetría por prueba** — IMPLEMENTADA y QA verde (fase 326,
-   sello 3.19.0-FLU1, `scripts/flu1_p1_sonda.py` + `scripts/qa_flu1_p1.py`;
+1. ✅ **P1 telemetría por prueba** — IMPLEMENTADA y QA verde (fase 327,
+   sello 3.19.0-FLU1 re-emitido sobre 3.18.4-AVT5 tras la colisión de
+   numeración con la ronda AVT5 «guardia universal» que entró directa en
+   main durante esta ronda (085757a7): merge resuelto hacia adelante —
+   su §198 intacto, esta ronda pasa a §199 y fase 327;
+   `scripts/flu1_p1_sonda.py` + `scripts/qa_flu1_p1.py`;
    física intocada) → deploy staging → **sesión de juego del dueño en el
    casco**.
 2. ✅ **Lectura de oeste/halloween/orbital** — §3.3 completado con

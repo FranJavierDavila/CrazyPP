@@ -393,6 +393,12 @@ let DUEL_X = 1.2625;
  * de chispas lo acompañan: la composición aprobada no cambia, solo se
  * recoloca entera. El hueco del ORBE (fuera de duelos) queda como siempre. */
 const WIZ_DUEL_OFF = { x: 0.25, y: 0.25 };
+/* AVT5 · fase 326 · el mago del duelo se RETIRA del borde: z −3.82 →
+ * −4.50 (1.53 m tras el borde lejano) — a 0.85 m el sprite flotante leía
+ * «de pie sobre la mesa» desde varias cámaras del salón (orden del dueño:
+ * «Wizard se sigue metiendo todo el cuerpo encima de la mesa»). La esfera
+ * queda en su sitio (z −3.5, delante) y la composición sigue intacta. */
+const WIZ_DUEL_Z = -4.50;
 
 /* v2.72 · SUPERPODERES PROPIOS del WIZARD en duelos (LOS ORIGINALES de
  * antes de las etapas de habilidad — NO los del CLOWN). Mismo motor de dos
@@ -756,7 +762,7 @@ class WizardRival {
     this._duel = !!on;
     if (!this.inited || !this.sprite) return;
     const cx = this._duel ? (DUEL_X + WIZ_DUEL_OFF.x) : (MAGIA.portal.x + SC.wizard.x);   // v2.75: +25 cm derecha
-    const cz = this._duel ? -3.82 : SC.wizard.z;
+    const cz = this._duel ? WIZ_DUEL_Z : SC.wizard.z;
     const dy = this._duel ? (WIZ_GIFT.duelDy + WIZ_DUEL_OFF.y) : 0;   // v2.73: +15 cm · v2.75: +25 cm más
     this.sprite.position.set(cx, this.spriteBaseY + dy, cz);
     this.stars.position.set(cx, this._starBaseY + dy, cz);
@@ -788,7 +794,7 @@ class WizardRival {
     // v2.71: posición según modo (duelo REGLA FIJA vs hueco del orbe)
     // v2.75: en duelo, +25 cm a la derecha y +25 cm arriba (WIZ_DUEL_OFF)
     const cx = this._duel ? (DUEL_X + WIZ_DUEL_OFF.x) : (MAGIA.portal.x + SC.wizard.x);
-    const cz = this._duel ? -3.82 : SC.wizard.z;
+    const cz = this._duel ? WIZ_DUEL_Z : SC.wizard.z;
     const dy = this._duel ? (WIZ_GIFT.duelDy + WIZ_DUEL_OFF.y) : 0;
     this.sprite.position.set(cx, this.spriteBaseY + dy, cz);
     this.stars.position.set(cx, this._starBaseY + dy, cz);

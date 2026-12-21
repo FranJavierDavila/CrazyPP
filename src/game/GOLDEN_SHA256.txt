@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.19.0-FLU1, fase 326 · FLU1 fase 2: sonda de cadencia por prueba (_flu1Sonda → stage_fps al cerrarse la ventana testActive, P1 de docs/PLAN-FLU1.md) + sello de parche para invalidar la caché SW del casco; golden refrescado por _flu1_sello_3190.py (emisión del integrador) — monolito vivo parcheado in situ (src/ congelada)
-8b40a6fcef8ed2d062b8e135b0e84462e92b277922f8132185300f5243f437de
+# SHA256 del game.html que produjo esta división (3.18.4-AVT5, fase 326 · guardia universal de mesa (barrido de huesos + margen 0.85 en VR-track) + identidad del rival de campeonatos siempre (insignia + skin del GLB oculto) + cara del rival en el marcador (__PP_RIVAL_AVATARES) + mago del duelo a z −4.50; golden refrescado por _avt5_regolden_f326.py — monolito vivo parcheado in situ (src/ congelada)
+11a2ce7ce1e79def04a3f60f85f783cc27dd2fa84cff16830b82cdde531104a0

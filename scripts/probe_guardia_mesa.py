@@ -42,7 +42,7 @@ MUESTRA = r'''() => {
     });
     const [x0, x1] = M.fx, [z0, z1] = M.fz;
     const dentroXZ = (x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
-    const torso = /hip|spine|chest|pelvis|torso|abdomen|neck|head|shoulder|clav/i;
+    const torso = /hip|spine|chest|pelvis|torso|abdomen|neck|head/i;
     /* AVT5 · fase 326 · la regla del dueño vale para lo RENDERIZADO: con el
      * cuerpo oculto (escritorio, activo=false) el tick retorna antes del
      * update y los huesos quedan congelados en la última pose — un estado

@@ -499,11 +499,17 @@ export function createSkinnedAvatarSystem(THREE) {
   const _qIdW = new THREE.Quaternion(0, 0, 0, 1);
   const _qScaleW = new THREE.Quaternion();
   const _eulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
-  /* AVT5 · fase 326 · GUARDIA UNIVERSAL DE MESA — temporales (cero allocs
-   * por frame) y la FAMILIA TORSO que jamás entra en la huella a ninguna
-   * altura (los brazos/manos POR ENCIMA de la superficie siguen jugando). */
+  /* AVT5 · fase 326→329 · GUARDIA UNIVERSAL DE MESA — temporales (cero
+   * allocs por frame) y la FAMILIA TORSO que jamás entra en la huella a
+   * ninguna altura. FASE 329: shoulder/clav salen de la familia — son del
+   * sistema del BRAZO (el alcance sobre la mesa es juego legítimo; el
+   * informe del dueño «golpean desde lejos» vino de clavar el cuerpo con
+   * el torso entero, hombros incluidos, fuera de la huella). */
   const _vSweepW = new THREE.Vector3();
-  const _RE_TORSO_MESA = /hip|spine|chest|pelvis|torso|abdomen|neck|head|shoulder|clav/i;
+  const _mInvPie = new THREE.Matrix4();
+  const _vLocPie = new THREE.Vector3();
+  const _RE_TORSO_MESA = /hip|spine|chest|pelvis|torso|abdomen|neck|head/i;
+  const _RE_PIE_MESA = /foot|toe/i;
   /* MEJORAS 1–5 · temporales de la base de mano / pala / twist (el estado
    * vivo por-avatar nace dentro de bindGlbAvatar; aquí SOLO temporales) */
   const _EJE_X = new THREE.Vector3(1, 0, 0);
@@ -655,15 +661,17 @@ export function createSkinnedAvatarSystem(THREE) {
   const LUNGE_PITCH = 0.42;     // inclinación extra (pitch ≤ 0.82 rad)
   const LUNGE_PITCH_META = 0.28; // inclinación directa con lungeT
   const LUNGE_PERSEC = 0.12;    // extra de persecución (0.76 → 0.88)
-  /* FASE 325 · «los avatares 3D no se meten en la mesa» (orden del dueño,
-   * regla GENERAL para todos los skins): margen DURO de cadera respecto al
-   * borde de la mesa. Medido con probe (invasion.json, partido real): el
-   * footwork mocap adelanta el pie hasta 0.66 m desde la cadera — con el
-   * margen viejo de 0.28 el pie entraba 0.38 m DENTRO de la huella por
-   * debajo de la losa (wizard el peor: 0.545 m, 3 huesos, toe_End). 0.85 m
-   * deja la zancada completa + holgura ≥ 0.10 m fuera de la huella para
-   * TODOS los avatares; el brazo y la pala siguen jugando sobre la mesa. */
-  const CUERPO_MARGEN_MESA_M = 0.85;
+  /* FASE 325 → 329 · «los avatares 3D no se meten en la mesa» (orden del
+   * dueño): la fase 325 lo resolvió con un margen DURO de cadera de 0.85 m
+   * (constante CUERPO_MARGEN_MESA_M, retirada) — y rompió el juego: la
+   * cadera dejó de seguir a la pala (la persecución de alcance vencida por
+   * el clamp en TODOS los caminos), el brazo no llega y el golpe se ve
+   * «desde lejos» (probe_contacto_329 baseline: gap mano↔hoja 0.35-0.70 m;
+   * espejo VR 0.86 m). La fase 329 revierte el margen duro y cumple la
+   * MISMA regla por OTRO camino: los PIES del mocap (la zancada que
+   * invadía bajo la losa, wizard 0.545 m) se clampan hueso a hueso en la
+   * guardia universal — el cuerpo vuelve a seguir a la pala y NINGÚN pie
+   * entra en la huella. */
   /* ORDEN 2 · límites anatómicos LITERALES de la muñeca (rad):
    * pronación 70 % antebrazo ±1.31 (±75°) / 30 % mano ±0.31 (±18°) ·
    * flexión palmar ±0.65 (±37°) · desviación radial/cubital [−0.48, +0.35]
@@ -3431,7 +3439,10 @@ export function createSkinnedAvatarSystem(THREE) {
          * inclina y el brazo estira: la cadera no persigue tanto). */
         const wrapK = THREE.MathUtils.clamp(
           (Math.abs(desiredX) - ctx.tableHalfWidth) / U_WRAP_ANCHO, 0, 1);
-        const margenU = Math.max(CUERPO_MARGEN_MESA_M,
+        /* fase 329 · el suelo vuelve a ser la pared de zancada (pre-325):
+         * la cadera vuelve a PERSEGUIR la pala — la regla del dueño la
+         * sostiene el clamp de pies de la guardia, no el margen. */
+        const margenU = Math.max(LUNGE_PARED_M,
           0.24 - U_WRAP_M * wrapK - (0.24 - LUNGE_PARED_M) * lungeT);
         const desiredDepthFromCenter = Math.max(
           ctx.tableHalfLength + margenU,
@@ -3515,17 +3526,18 @@ export function createSkinnedAvatarSystem(THREE) {
         : 0;
       const sideClearSmooth = sideClearK * sideClearK * (3 - 2 * sideClearK);
       const hipFwdClip = (actMetaU && actMetaU.hipForwardAtImpact > 0.20) ? actMetaU.hipForwardAtImpact : 0;
+      /* fase 329 · suelos pre-325 restaurados (la cadera sigue a la pala):
+       * mocap base 0.22 (la invasión de pies la frena el clamp de la
+       * guardia, no el margen) · VR-track mild 0.34 (la guardia es el
+       * cinturón, como decía la propia nota de fase 326) · resto pared de
+       * zancada LUNGE_PARED_M. */
       const baseMinDepth = ctx.tableHalfLength +
-        Math.max(CUERPO_MARGEN_MESA_M, hipFwdClip + 0.08);
+        Math.max(0.22, hipFwdClip + 0.08);
       const minDepthU = vrTrack
-        /* AVT5 · fase 326 · regla del dueño PARA TODOS los avatares 3D:
-         * margen DURO 0.85 también en VR-track/mirror — el 0.34 mild
-         * dejaba el cuerpo del espejo sobre la mesa cuando el rival se
-         * inclinaba (la guardia universal de abajo es el cinturón). */
-        ? ctx.tableHalfLength + CUERPO_MARGEN_MESA_M
+        ? ctx.tableHalfLength + 0.34
         : (mcCuerpo
           ? THREE.MathUtils.lerp(baseMinDepth, 0.28, sideClearSmooth)
-          : Math.max(CUERPO_MARGEN_MESA_M, 0.22 - 0.12 * lungeT) +
+          : Math.max(LUNGE_PARED_M, 0.22 - 0.12 * lungeT) +
             ctx.tableHalfLength);
       const zLim = ctx.tableCenterZ + side * minDepthU;
       if (side < 0) desiredZ = Math.min(desiredZ, zLim);
@@ -5534,35 +5546,74 @@ export function createSkinnedAvatarSystem(THREE) {
         ultimaPose.palaYAxisY = 1;
       }
 
-      /* AVT5 · fase 326 · GUARDIA UNIVERSAL DE MESA (regla del dueño, vale
-       * para TODOS los avatares 3D y TODOS los modos — IA, mocap, saque,
-       * VR-track): barrido de TODOS los huesos contra la huella XZ de la
-       * mesa en el MISMO marco que la física c04 (el update mantiene el
-       * root DESPEGADO del rig — los matrixWorld de los huesos ya viven en
-       * rig-local: barrido directo, sin inversión). VIOLACIÓN = hueso
-       * dentro de la huella por debajo del borde superior − 2 cm de piel
-       * (atravesar/golpear la losa) o hueso de TORSO (cadera/columna/
-       * pecho/cuello/cabeza/hombro) dentro de la huella a cualquier altura
-       * (el cuerpo jamás queda «encima de la mesa»). La corrección empuja
-       * la raíz hacia fuera por z EN el propio frame (convergencia 1 frame,
-       * sin damp: la base 0.85 común a todos los caminos hace el barrido
-       * residual; los brazos/manos por encima de la superficie siguen
-       * siendo juego legítimo). */
+      /* AVT5 · fase 326 → 329 · GUARDIA UNIVERSAL DE MESA (regla del dueño,
+       * vale para TODOS los avatares 3D y TODOS los modos — IA, mocap,
+       * saque, VR-track): barrido de TODOS los huesos contra la huella XZ
+       * de la mesa en el MISMO marco que la física c04. VIOLACIÓN = hueso
+       * dentro de la huella por debajo del borde superior − 2 cm de piel,
+       * o hueso de TORSO (cadera/columna/pecho/cuello/cabeza) dentro de la
+       * huella a cualquier altura.
+       * FASE 329 (bug del dueño: «golpean la bola desde lejos») · dos
+       * correcciones estructurales:
+       *  1) la profundidad se medía contra el borde LEJANO (desplazada
+       *     2·halfLength) y el empuje de raíz NUNCA disparó — el margen
+       *     duro 0.85 de fase 325 hacía todo el trabajo. Ahora se mide
+       *     desde el borde PROPIO: depthIn = halfLength − side·(z − cZS)
+       *     (>0 = dentro), y la raíz se empuja hacia fuera en el frame.
+       *  2) los PIES del mocap se clampan HUESO A HUESO (el tramo de
+       *     zancada que invade la huella DESLIZA al borde — sin IK de
+       *     pierna es el compromiso honesto entre «cuerpo cerca de su
+       *     pala» y «ningún pie bajo la losa»). La corrección es
+       *     STATELESS: se deshace al inicio del frame (el mixer re-muestra
+       *     el clip) y se re-aplica medida en mano. Los pies corregidos
+       *     no votan al push de raíz. Los HOMBROS quedaron fuera de la
+       *     familia torso (son del brazo — ver _RE_TORSO_MESA). */
       if (ctx && ctx.tableHalfLength > 0) {
         const cZS = ctx.tableCenterZ, hLS = ctx.tableHalfLength,
               hWS = ctx.tableHalfWidth;
-        const bordeS = cZS - side * hLS;
-        let pushS = 0;
+        let piesB = root.userData.__piesBones;
+        if (!piesB) {
+          piesB = [];
+          root.traverse((o) => {
+            if (o.isBone && _RE_PIE_MESA.test(o.name || '')) piesB.push(o);
+          });
+          root.userData.__piesBones = piesB;
+        }
+        for (const bP of piesB) {
+          const dP = bP.userData.__pieUlt;
+          if (dP && (dP.x || dP.y || dP.z)) {
+            bP.position.sub(dP);
+            dP.set(0, 0, 0);
+          }
+        }
         root.updateMatrixWorld(true);
+        let pushS = 0;
         root.traverse((oS) => {
           if (!oS.isBone) return;
           _vSweepW.setFromMatrixPosition(oS.matrixWorld);
-          if (Math.abs(_vSweepW.x) > hWS ||
-              Math.abs(_vSweepW.z - cZS) > hLS) return;
+          if (Math.abs(_vSweepW.x) > hWS) return;
+          const profS = hLS - side * (_vSweepW.z - cZS);   // >0 = dentro
+          if (profS <= -0.02) return;
+          if (_RE_PIE_MESA.test(oS.name || '')) {
+            if (profS > -0.03) {
+              const salir = profS + 0.03;
+              oS.parent.updateMatrixWorld(true);
+              _mInvPie.copy(oS.parent.matrixWorld).invert();
+              _vLocPie.set(0, 0, side * salir)
+                .transformDirection(_mInvPie).multiplyScalar(salir);
+              oS.position.add(_vLocPie);
+              let dP = oS.userData.__pieUlt;
+              if (!dP) {
+                dP = new THREE.Vector3();      // UNA vez por hueso (bind)
+                oS.userData.__pieUlt = dP;
+              }
+              dP.copy(_vLocPie);
+              oS.updateMatrixWorld(true);
+            }
+            return;                            // los pies no votan al push
+          }
           if ((_vSweepW.y < tableTopY - 0.02) ||
               _RE_TORSO_MESA.test(oS.name || '')) {
-            const profS = (side < 0) ? (_vSweepW.z - bordeS)
-                                     : (bordeS - _vSweepW.z);
             if (profS > pushS) pushS = profS;
           }
         });

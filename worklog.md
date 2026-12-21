@@ -16576,3 +16576,48 @@ adelante (nunca renumerar)
   el bump de CACHE a crazypp-v3.19.3-FIS4 borra restos de cachés viejas.
 - física c04/c05 y árbitro INTOCADOS (2cefe047) · SUPCAD1 (§202) intacto ·
   ZIPs de Release sin cambios (sin --release).
+
+## §205 · F331 · fase 331 · REALISTA ITTF — cuarto preset del
+PESO DE LA BOLA en AJUSTES › JUEGO (petición del dueño al cierre FIS4:
+«añadir un preset "realista ITTF" fino»)
+
+- DISEÑO (cada knob con justificación de mundo real, nada heurístico):
+  · esc 0.85 — contacto REAL vs la transferencia elástica perfecta contra
+    superficie cinemática: ~15 % de pérdidas (punto de impacto
+    descentrado, deformación de la goma, energía que se va en spin). Se
+    queda ENTRE normal (0.78, jugabilidad) y ligera (1.00, fórmula cruda).
+  · paddleVelClamp 16 — r113 EXACTO: la velocidad real de una pala en un
+    smash fuerte (58 km/h de mano).
+  · maxBallSpeed 20 — 72 km/h: la zona honesta del smash ITTF; el arrastre
+    ITTF y la gravedad del motor (byte-exacto 2cefe047) hacen el resto.
+    r113 (18) era conservador; aquí el techo pro se abre de verdad.
+  Orden de freno resultante: pesada 0.62 < normal 0.78 < ittf 0.85 <
+  ligera 1.00. El default sigue NORMAL; ONLINE sigue escribiendo r113
+  exacto (escala 1.0) para los dos peers sea cual sea la preferencia.
+- ARNÉS (motor real byte-exacto, PRNG sembrado) TODO OK 12/12:
+  · toque casual (pala 5 · bola 4): 11.2 → 9.8 → 9.3 → 7.9 m/s
+    (ligera > ittf 35 km/h > normal > pesada) — el toque real.
+  · drive (pala 9 · bola 5): 18.0 → 16.3 → 14.9 → 12.5 (ittf 59 km/h).
+  · smash máximo (pala 20→clamp 16 · bola 6): techo honesto
+    18.0 (ligera) < 19.9 m/s = 72 km/h (ittf) — el smash real, con el
+    arrastre ITTF y la gravedad del motor bajando la bola de verdad.
+  · escaleras monótonas intactas · caps 4/4 · cruce 12/12 (la escala
+    jamás invierte el sentido).
+- FIX (todo en public/game.html — physics_engine.js BYTE-EXACTO 2cefe047):
+  PESO_BOLA_PRESETS + ittf · case 'peso' whitelist + ittf · filaN trío →
+  CUARTETO (el renderer filaN soporta N celdas — banda 1312 px, ~319 px
+  por placa) · i18n es/en (peso_ittf 'Realista ITTF'/'ITTF Real' +
+  hint_peso a cuatro opciones) · sello de parche 3.19.4-FIS4 (const
+  VERSION + verBadge + sw CACHE + espejos c00/03_body + PAGES-VERSION
+  local; VERSION.json/GOLDEN via regolden fase 331 — golden a82c0e2e,
+  3,381,232 B).
+- BATERÍA VERDE (servidor :3143, golden a82c0e2e, física 2cefe047
+  INTACTA): probe_peso_f331 PESO-F331 PASS (sello · 4 presets exactos ·
+  topes ittf 16/20 · default normal · setPesoBola persiste y aplica al
+  instante · recarga restaura ittf · online→escala 1.0 con preferencia
+  ittf intacta · cuarteto dibujado en AJUSTES › JUEGO · 0 pageerrors) ·
+  contratos A-H · rivales clown/wizard/forajido · guardia 10 skins+espejo
+  penetra=0/torso=0 (wizard 0/0) · saque vuela y cruza · palas · invasión
+  · 0 pageerrors en todas.
+- worklog §205 · AGENTES.md pizarra F331 · física c04/c05 y árbitro
+  intocados (2cefe047) · trío FIS4 y SUPCAD1 intactos.

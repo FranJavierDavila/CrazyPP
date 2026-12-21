@@ -285,3 +285,16 @@ contratos), colisión PR #13 (FTP, 1 línea workflows) resuelta hacia
 adelante con merge a520102a sin solape, push main a520102a · pages 842a2f61
 · proyecto a520102a · CDN 6/6 al dígito (game.html dadc7b06 · sw
 crazypp-v3.19.3-FIS4 · portada V3.19.3-FIS4) · física intocada (2cefe047).
+
+
+F331 · FASE 331 (2026-12-22): REALISTA ITTF — cuarto preset del PESO DE LA
+BOLA (petición del dueño: «añadir un preset "realista ITTF" fino»).
+Contacto con las pérdidas reales (~15 % → esc 0.85) + topes honestos ITTF
+(pala 16 · bola 20 = 72 km/h — arrastre y gravedad del motor hacen el
+resto). Escalera: pesada 0.62 < normal 0.78 (DEFAULT) < ittf 0.85 <
+ligera 1.00. Arnés motor real TODO OK 12/12: toque 35 km/h · drive 59 ·
+techo smash 72. Cuarteto en AJUSTES › JUEGO (i18n es/en), persistente
+pp_peso_bola_v1, online siempre r113 exacto. Batería VERDE (peso 4
+presets · contratos · rivales · guardia wizard 0/0 · saque cruza · palas ·
+invasión · 0 pageerrors) · golden a82c0e2e (3,381,232 B) · física
+intocada (2cefe047).

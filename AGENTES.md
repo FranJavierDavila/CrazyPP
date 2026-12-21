@@ -15,7 +15,7 @@ Todo agente DEBE:
 | Sello 3.17.0-XR1 (emisión integrador post-merge XR1) | w/xr1-sello | zcode-xr | merged | 2026-12-19 |
 | Rayos VR persistentes tras la cartela de fin (fase 322 · RAY1) | w/rayos-cartela | zcode | merged | 2026-12-19 |
 | Avatares 3D: tienda + perfil + campeonatos (fase 323 · AVT5) | w/avatares-3d | zcode | merged | 2026-12-20 |
-| Fluidez VR ≥72 FPS: análisis de pruebas de campeonato + plan (FLU1 · retoma del trabajo perdido de w/fluidez-pruebas) | w/fluidez-plan | zcode-flu | PR abierto (#5) | 2026-12-21 |
+| Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | PR abierto (#6) | 2026-12-21 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -94,6 +94,23 @@ caché vieja y precachea el game.html arreglado — llega al casco incluso
 sin red · golden 80cec278 (3,352,962 B) · probe_rival_champ.py NUEVO:
 Locura→clown · Magia→wizard · Oeste→forajido MONTADOS en partido real ·
 física intocada (2cefe047).
+
+FLU1 (w/fluidez-plan · zcode-flu): fase 1 MERGED (PR #5, merge dff5d06d) —
+docs/PLAN-FLU1.md (inventario de lo existente + diagnóstico magia/locura
+con evidencia de código, H2 refutada, H3/H4 candidatas + palancas P1-P5
+con kill-switch __PP_FLU1_TUNE + protocolo de medición en dos niveles).
+La retoma quedó registrada: el trabajo perdido de w/fluidez-pruebas no
+era recuperable (el tag v3.14.1-FLU1 es snapshot de la fase 309/311, no
+FLU1). Física intocada (2cefe047).
+FASE 2 (esta ronda, sobre main dff5d06d): P1 — sonda de cadencia por
+prueba: c12 mide frames/gap máximo mientras this.champs.testActive y al
+cerrarse la ventana suelta UN evento 'stage_fps' {id, n, fpsAvg, fpsMin,
+ms, frames} por la casa (__PP_TELE → D1 eventos + GA) — kill-switch del
+dueño window.__PP_FLU1_TUNE.enabled=0 (patrón XR1) · §3.3 del plan
+(oeste/halloween/orbital) · sello de parche 3.19.0-FLU1 (fase 326): el
+casco recibe la sonda con el CACHE nuevo (lección §195). El arnés
+headless (flu1_arnes.py) queda para la ronda siguiente según el §7 del
+plan, cuando el dueño juegue la sesión P1 en el casco.
 
 Si tu tema ya aparece como `trabajando` de otro agente: NO lo dupliques;
 elige otro tema o espera. Si vas a tocar `game.html` o `src/` (motor),

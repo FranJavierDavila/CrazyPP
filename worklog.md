@@ -16234,3 +16234,78 @@ DEL RIVAL DE CAMPEONATO SIEMPRE (orden del dueño 20-12 tras la fase 325)
   huesos NO renderizados infla falsos positivos — separar siempre
   visible/oculto (vis por muestra) y exigir evidencia del caso visible
   (espejo) antes de certificar.
+
+## §199 · FLU1 · fase 327 · SONDA DE CADENCIA POR PRUEBA (P1 de PLAN-FLU1)
++ §3.3 COMPLETADO + SELLO DE PARCHE 3.19.0-FLU1 (re-emitido sobre 3.18.4-AVT5)
+
+- CONTEXTO DE RONDA: la fase 1 de FLU1 (análisis + plan, docs/PLAN-FLU1.md)
+  ya está MERGED (PR #5, merge dff5d06d) — la pizarra quedó desfasada
+  («PR abierto #5») y se sanea aquí (merged + registro de fase 2). El
+  trabajo perdido de w/fluidez-pruebas sigue siendo irrecuperable (el tag
+  v3.14.1-FLU1 es snapshot de la fase 309/311, no FLU1).
+- POR QUÉ PRIMERO MEDIR: el duelo ya mide 78 fps de media en el casco
+  (r13); el dueño reporta caídas SOLO en las pruebas de habilidad
+  (etapas 2/4). Sin fps POR PRUEBA del casco real, las palancas P2-P5
+  son conjeturas (doctrina r10-r13). P1 = «una línea de datos, cero
+  riesgo» (plan §7): primero medir, después optimizar.
+- DISEÑO (scripts/flu1_p1_sonda.py · 5 parches con anclas ÚNICAS
+  asertadas ×1 · node --check módulo OK · física intocada): evento NUEVO
+  'stage_fps' desde el NÚCLEO, no extensión de 'stage' — los módulos
+  emiten 'stage' al GANAR (orbital 7405, con this.stage ya incrementado)
+  o al _setStage (locura 4480): el instante del cierre real de la prueba
+  NO coincide con la emisión de 'stage' y el n significaría cosas
+  distintas por champ. stage_fps nace en c12 (_flu1Sonda, gancho ÚNICO
+  en animate tras _xr1FiltroPala — línea que corre SIEMPRE, 2D y XR):
+  ventana this.champs.testActive (los 6 módulos exponen el gancho, r25)
+  con frames + gap máximo; AL CERRARSE (fin/derrota/rejugada/salida)
+  emite UN {id (champs.activeId), n (stage del módulo activo, semántica
+  del propio módulo), fpsAvg, fpsMin (=1000/gapMax), ms, frames} por
+  __PP_TELE → D1 eventos.json + GA (gaParte id:n + gaValor fpsAvg, 2
+  case nuevos en c00). Captura TAMBIÉN los intentos FALLIDOS que
+  'stage' jamás ve. Kill-switch del dueño window.__PP_FLU1_TUNE
+  .enabled=0 (patrón XR1, definido junto al bloque XR1 del constructor;
+  inerte al frame siguiente). CERO asignaciones por frame (campos
+  numéricos; el payload nace UNA vez por intento). Los saltos ≥1 s
+  (pestaña oculta, GL perdido) no contaminan el gap máximo.
+- QA (scripts/qa_flu1_p1.py · autocontenido: servidor propio + RED
+  EXTERNA BLOQUEADA — el worker D1 y GA no se contaminan) · lección
+  probe_flu1 aplicada («headless el rAF no corre»: la sonda CONDUCE el
+  pipeline real g.animate(t) — 14 ticks sintónicos en UNA llamada
+  síncrona, sin interferencia del rAF real): evento EXACTO frames=12 ·
+  ms=182 · fpsAvg=65.9 · fpsMin=20 (gap deliberado de 50 ms) ·
+  kill-switch → 0 eventos nuevos · getter real restaurado sin sombra ·
+  REGRESIÓN por el cauce REAL: champs.launch('locura') + partido
+  (__pp2DPlay + startMatch) → state serve, champ activo, NINGUNA ventana
+  abierta (el duelo no mide) · 0 pageerror · 0 console.error de código
+  (el ruido de red del bloqueo deliberado se filtra y queda documentado
+  en el probe) · 0 4xx nuevos · REPETIDO verde sobre el ARTEFACTO
+  SELLADO.
+- §3.3 DEL PLAN COMPLETADO (evidencia con línea citada): oeste CERO
+  PointLight y CERO castShadow (la lección v2.92 del cartucho está
+  RESPECTADA; coste interno de los motores asedio/tren → arnés, H5) ·
+  halloween CERO PointLight y 1 castShadow condicional del standee
+  (material standard) → si cae en dianas, sospechosa pasa a H5/H6 ·
+  estacion_orbital 4 PointLight con DOS coreLight de reactor y
+  intensidad CAMBIADA EN VIVO durante la prueba (2909/3091/3125:
+  0.9→2.0/2.4/2.6 · 3168-3169: pulso 1.6+haloPulse×1.6 · 3175: color de
+  alarma · 4040) + castShadow de MÓVILES (timeMesh 1315 — el reloj de la
+  prueba — y cloneMesh 1133/1148 + grupo 1427) → H3 y H4 CONFIRMADAS
+  como candidatas ahí (mismo patrón que magia). PLAN-FLU1.md
+  §3.3/§4/§5/§6.2/§7/§8 al día.
+- LÍMITE HONESTO: el fps por intento ya viaja en D1/GA; el agregado
+  «fps por prueba» del PANEL necesita extender el resumen del worker
+  (infra del dueño, fuera del juego). fpsMin = peor frame instantáneo
+  (sin buckets: cero coste por frame).
+- SELLO DE PARCHE 3.19.0-FLU1 (re-emitido sobre 3.18.4-AVT5) (scripts/_flu1_sello_3190.py, patrón
+  §195): 6 sellos físicos (c00 const VERSION · badge verBadge del
+  monolito · sw.js CACHE crazypp-v3.19.0-FLU1 — borra la caché vieja en
+  activate y PRECACHEA el game.html con la sonda: la medición llega al
+  casco INCLUSO SIN RED · hub descargas 3×sello+3×tag v3190-flu1 ·
+  PAGES-VERSION · espejos de sello src c00/03_body; src/ congelada) +
+  regolden golden 8b40a6fc (3,357,152 B) · node --check módulo OK ·
+  contra-verificación de unicidad OK · badge V3.19.0-FLU1 identifica la
+  build de cada sesión de medición.
+- SIGUIENTE (plan §7): sesión P1 del dueño en el casco (las 4 pruebas) →
+  palancas P2-P5 según los datos, UNA por ronda con su batería QA ·
+  arnés headless flu1_arnes.py la próxima ronda (patrón probe_flu1).
+  Física intocada (2cefe047).

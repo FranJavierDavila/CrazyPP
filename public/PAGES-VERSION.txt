@@ -1,4 +1,4 @@
-version=3.18.4-AVT5
+version=3.19.0-FLU1
 fuente_commit=local
 game_sha256=11a2ce7ce1e79def04a3f60f85f783cc27dd2fa84cff16830b82cdde531104a0
 reescrituras=2

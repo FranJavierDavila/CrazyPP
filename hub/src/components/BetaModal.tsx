@@ -109,8 +109,14 @@ export function BetaModal({ open, lang, onClose }: BetaModalProps) {
               </h3>
               <p className="text-xs text-slate-300">
                 {lang === "es"
-                  ? "Solo pedimos los datos mínimos necesarios para invitarte a las pruebas de VR, clubes y torneos."
-                  : "We only collect the minimum details needed to invite you to VR, clubs and tournament tests."}
+                  ? "Solo pedimos los datos mínimos necesarios para invitarte a las pruebas de VR, clubes y torneos. Atención directa: "
+                  : "We only collect the minimum details needed to invite you to VR, clubs and tournament tests. Direct contact: "}
+                <a
+                  href="mailto:crazypp2026@gmail.com"
+                  className="font-bold text-amber-300 underline underline-offset-2"
+                >
+                  crazypp2026@gmail.com
+                </a>
               </p>
             </div>
 

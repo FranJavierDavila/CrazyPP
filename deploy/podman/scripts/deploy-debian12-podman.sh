@@ -59,6 +59,14 @@ GAME_SERVER_SECRET=${GAME_SEC}
 NEXT_PUBLIC_HUB_URL=https://crazypp.kendra.es
 NEXT_PUBLIC_VR_GAME_URL=https://crazypp.kendra.es/play
 NEXT_PUBLIC_GAME_API_URL=https://crazypp.kendra.es/api
+HUB_CONTACT_EMAIL=crazypp2026@gmail.com
+HUB_NOTIFY_EMAIL=crazypp2026@gmail.com
+# Opcional: activar reenvío automático de correos (Beta, Contacto, Moderación) vía Gmail App Password:
+# SMTP_HOST=smtp.gmail.com
+# SMTP_PORT=465
+# SMTP_USER=crazypp2026@gmail.com
+# SMTP_PASS=xxxx-xxxx-xxxx-xxxx
+# SMTP_FROM=CrazyPP Hub <crazypp2026@gmail.com>
 EOF
   chmod 600 "$HUB_ENV"
   echo "[NUEVO] Generado $HUB_ENV con secretos aleatorios seguros."

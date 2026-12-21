@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ClubError, defaultClubStore } from "@/lib/club-store";
+import { notifyModerationReport } from "@/lib/mailer";
 import { resolveRequestActor } from "@/lib/request-actor";
 
 export async function POST(
@@ -22,6 +23,12 @@ export async function POST(
       body.messageId,
       body.reason ?? "Contenido inapropiado"
     );
+    void notifyModerationReport({
+      clubName: report.clubName,
+      reporterHandle: report.reporterHandle,
+      reason: report.reason,
+      excerpt: report.messageExcerpt,
+    });
     return NextResponse.json({ ok: true, report }, { status: 201 });
   } catch (err) {
     if (err instanceof ClubError) {

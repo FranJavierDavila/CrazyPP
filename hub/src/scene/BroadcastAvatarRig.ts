@@ -119,10 +119,11 @@ export class BroadcastAvatarRig {
   public readonly slot: BroadcastPlayerSlot;
 
   private readonly modelHolder = new THREE.Group();
-  private readonly droidHoloRing: THREE.Mesh;
   private readonly nameplateSprite: THREE.Sprite;
   private readonly nameplateCanvas: HTMLCanvasElement;
   private readonly nameplateTex: THREE.CanvasTexture;
+  private isFullBodyAvatar = true;
+  private modelTopY = 1.78;
 
   private bones: Record<string, THREE.Bone> = {};
   private restQuats: Record<string, THREE.Quaternion> = {};
@@ -195,22 +196,6 @@ export class BroadcastAvatarRig {
     this.slot = slot;
     this.root.name = `broadcast_avatar_${slot}`;
     this.root.add(this.modelHolder);
-
-    // Anillo holográfico base (solo visible cuando se equipa el busto droide `maquina`)
-    this.droidHoloRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.24, 0.42, 36),
-      new THREE.MeshBasicMaterial({
-        color: 0x35e0ff,
-        transparent: true,
-        opacity: 0.48,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
-    this.droidHoloRing.rotation.x = -Math.PI / 2;
-    this.droidHoloRing.position.y = 0.52;
-    this.droidHoloRing.visible = false;
-    this.root.add(this.droidHoloRing);
 
     // Posición reglamentaria detrás de cada fondo de mesa (+Z para A mirando a -Z; -Z para B mirando a +Z)
     this.root.position.set(0, 0, slot === "A" ? 1.82 : -1.82);
@@ -314,13 +299,11 @@ export class BroadcastAvatarRig {
     this.clearModel();
     const cloned = SkeletonUtils.clone(gltf.scene);
 
-    let paddleSocket: THREE.Object3D | null = null;
     cloned.traverse((obj) => {
       const raw =
         (obj.userData && typeof obj.userData.name === "string" && obj.userData.name) ||
         obj.name ||
         "";
-      if (raw === "PaddleSocket") paddleSocket = obj;
       if (!raw) return;
       if (raw.startsWith("mixamorig:")) {
         obj.name = raw;
@@ -344,40 +327,87 @@ export class BroadcastAvatarRig {
     this.modelHolder.position.set(0, 0, 0);
     this.root.updateMatrixWorld(true);
 
-    const catalogEntry =
-      AVATAR_CATALOG_HUB[manifest.avatarId as AvatarCatalogId] ?? null;
-    const isDroidBust =
-      manifest.bodyVariant === "droid" ||
-      (catalogEntry ? catalogEntry.baseY > 0.05 : false);
-    const targetSpanY = catalogEntry ? catalogEntry.targetSpanY : isDroidBust ? 1.22 : manifest.heightM;
-    const desiredBaseY = catalogEntry ? catalogEntry.baseY : isDroidBust ? 0.54 : 0.0;
-    this.droidHoloRing.visible = desiredBaseY > 0.05;
-    this.droidHoloRing.position.y = Math.max(0.05, desiredBaseY - 0.02);
-
-    const box = new THREE.Box3().setFromObject(cloned);
-    const size = new THREE.Vector3();
-    box.getSize(size);
-    const scale = targetSpanY / Math.max(0.2, size.y);
-    this.modelHolder.scale.setScalar(scale);
-    this.root.updateMatrixWorld(true);
-
-    const scaledBox = new THREE.Box3().setFromObject(cloned);
-    const center = new THREE.Vector3();
-    scaledBox.getCenter(center);
-    this.modelHolder.position.set(-center.x, desiredBaseY - scaledBox.min.y, -center.z);
-    this.root.updateMatrixWorld(true);
-
+    // Recolectar huesos ANTES de escalar para medir distancia anatómica exacta Head <-> Hips
     cloned.traverse((obj) => {
       if ((obj as THREE.Bone).isBone || obj.name.startsWith("mixamorig:")) {
         const b = obj as THREE.Bone;
         this.bones[b.name] = b;
         this.restQuats[b.name] = b.quaternion.clone();
       }
+    });
+
+    const headBone = this.bones["mixamorig:Head"];
+    const hipsBone = this.bones["mixamorig:Hips"];
+    const targetHeadToHips = manifest.bodyVariant === "female" ? 0.58 : 0.62;
+    const standingHipY = manifest.bodyVariant === "female" ? 0.89 : 0.94;
+
+    let scale = 1;
+    if (headBone && hipsBone) {
+      const pHead = new THREE.Vector3();
+      const pHips = new THREE.Vector3();
+      headBone.getWorldPosition(pHead);
+      hipsBone.getWorldPosition(pHips);
+      const rawBoneSpan = pHead.y - pHips.y;
+      if (rawBoneSpan > 1e-4) {
+        scale = targetHeadToHips / rawBoneSpan;
+      } else {
+        const box = new THREE.Box3().setFromObject(cloned);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        scale = manifest.heightM / Math.max(0.2, size.y);
+      }
+    } else {
+      const catalogEntry =
+        AVATAR_CATALOG_HUB[manifest.avatarId as AvatarCatalogId] ?? null;
+      const targetSpanY = catalogEntry ? catalogEntry.targetSpanY : manifest.heightM;
+      const box = new THREE.Box3().setFromObject(cloned);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      scale = targetSpanY / Math.max(0.2, size.y);
+    }
+
+    this.modelHolder.scale.setScalar(scale);
+    this.root.updateMatrixWorld(true);
+
+    const scaledBox = new THREE.Box3().setFromObject(cloned);
+    const center = new THREE.Vector3();
+    scaledBox.getCenter(center);
+
+    let yOffset = -scaledBox.min.y;
+    this.isFullBodyAvatar = true;
+    if (hipsBone) {
+      const hipsAfter = new THREE.Vector3();
+      hipsBone.getWorldPosition(hipsAfter);
+      const legsBelowHips = hipsAfter.y - scaledBox.min.y;
+      if (legsBelowHips > 0.78) {
+        // Avatar de cuerpo completo con pies: apoyar suela en y = 0
+        this.isFullBodyAvatar = true;
+        yOffset = -scaledBox.min.y;
+      } else {
+        // Avatar busto/torso superior: anclar cadera exactamente a la altura ergonómica sobre la mesa (0.76 m)
+        this.isFullBodyAvatar = false;
+        yOffset = standingHipY - hipsAfter.y;
+      }
+    }
+
+    this.modelHolder.position.set(-center.x, yOffset, -center.z);
+    this.root.updateMatrixWorld(true);
+
+    const finalBox = new THREE.Box3().setFromObject(cloned);
+    this.modelTopY = Math.max(1.55, finalBox.max.y);
+    const needsLowerFade = finalBox.min.y > 0.12;
+    const fadeLo = finalBox.min.y + 0.01;
+    const fadeHi = finalBox.min.y + 0.22;
+
+    cloned.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         mesh.frustumCulled = false;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        if (needsLowerFade) {
+          this.applyLowerFadeShader(mesh, fadeLo, fadeHi);
+        }
       }
     });
 
@@ -385,7 +415,7 @@ export class BroadcastAvatarRig {
     this.rightArm = this.buildArmChain("Right", -1);
     this.leftArm = this.buildArmChain("Left", 1);
 
-    await this.mountPaddle(manifest, paddleSocket);
+    await this.mountPaddle(manifest);
     this.applyVisualStyling(manifest);
 
     // Restaurar ubicación real del jugador detrás de la mesa
@@ -395,33 +425,57 @@ export class BroadcastAvatarRig {
     this.loadedModelUrl = url;
   }
 
-  private async mountPaddle(
-    manifest: AvatarManifest,
-    paddleSocket: THREE.Object3D | null
-  ): Promise<void> {
+  private applyLowerFadeShader(mesh: THREE.Mesh, fadeLo: number, fadeHi: number): void {
+    const patchMat = (orig: THREE.Material): THREE.Material => {
+      const mat = orig.clone();
+      mat.transparent = true;
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uBroadcastFadeLo = { value: fadeLo };
+        shader.uniforms.uBroadcastFadeHi = { value: fadeHi };
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nvarying float vBroadcastWorldY;"
+          )
+          .replace(
+            "#include <worldpos_vertex>",
+            `#include <worldpos_vertex>
+            vec4 bWorldPos = vec4(transformed, 1.0);
+            #ifdef USE_INSTANCING
+              bWorldPos = instanceMatrix * bWorldPos;
+            #endif
+            bWorldPos = modelMatrix * bWorldPos;
+            vBroadcastWorldY = bWorldPos.y;`
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nuniform float uBroadcastFadeLo;\nuniform float uBroadcastFadeHi;\nvarying float vBroadcastWorldY;"
+          )
+          .replace(
+            "#include <dithering_fragment>",
+            `#include <dithering_fragment>
+            float bFade = smoothstep(uBroadcastFadeLo, uBroadcastFadeHi, vBroadcastWorldY);
+            if (bFade < 0.02) discard;
+            gl_FragColor.a *= bFade;`
+          );
+      };
+      mat.needsUpdate = true;
+      return mat;
+    };
+
+    if (Array.isArray(mesh.material)) {
+      mesh.material = mesh.material.map(patchMat);
+    } else if (mesh.material) {
+      mesh.material = patchMat(mesh.material);
+    }
+  }
+
+  private async mountPaddle(manifest: AvatarManifest): Promise<void> {
     const domHandName =
       manifest.handedness === "left" ? "mixamorig:LeftHand" : "mixamorig:RightHand";
     const handBone = this.bones[domHandName];
-    if (!handBone && !paddleSocket) return;
-
-    let parentNode: THREE.Object3D;
-    if (manifest.handedness === "right" && paddleSocket) {
-      parentNode = paddleSocket;
-    } else if (handBone) {
-      // Socket calibrado para modelos sin PaddleSocket nativo (ej. b_female.glb o zurdo)
-      const synthSocket = new THREE.Group();
-      synthSocket.name = "broadcast_synth_paddle_socket";
-      synthSocket.position.set(0, 0.08, 0.01);
-      if (manifest.handedness === "left") {
-        synthSocket.quaternion.set(-0.6027, 0.2823, 0.3289, 0.67);
-      } else {
-        synthSocket.quaternion.set(-0.6027, -0.2823, -0.3289, 0.67);
-      }
-      handBone.add(synthSocket);
-      parentNode = synthSocket;
-    } else {
-      return;
-    }
+    if (!handBone) return;
 
     try {
       const paddleGltf = await loadCachedGltf(
@@ -443,26 +497,37 @@ export class BroadcastAvatarRig {
           const mesh = obj as THREE.Mesh;
           const orig = mesh.material as THREE.MeshStandardMaterial;
           const mat = orig && orig.clone ? orig.clone() : new THREE.MeshStandardMaterial();
+          mat.side = THREE.DoubleSide;
           if (/rubber|goma/i.test(mesh.name)) {
             this.paddleRubberMat = mat;
           } else {
             this.paddleCarbonMat = mat;
           }
           mesh.material = mat;
+          mesh.castShadow = true;
+          mesh.frustumCulled = false;
         }
       });
 
+      this.root.updateMatrixWorld(true);
+      const col0 = new THREE.Vector3().setFromMatrixColumn(handBone.matrixWorld, 0);
+      const sW = Math.max(1e-6, col0.length());
+
       const mount = new THREE.Group();
       mount.name = "broadcast_paddle_mount";
-      parentNode.add(mount);
-      this.root.updateMatrixWorld(true);
-
-      const col0 = new THREE.Vector3().setFromMatrixColumn(parentNode.matrixWorld, 0);
-      const sW = Math.max(1e-6, col0.length());
+      // Emparentar directamente al hueso de la mano compensando sW (evita PaddleSocket con escala Y negativa y Armature 100x)
+      mount.position.set(0, 0.06 / sW, 0.015 / sW);
+      if (manifest.handedness === "left") {
+        mount.quaternion.set(-0.6027, 0.2823, 0.3289, 0.67).normalize();
+      } else {
+        mount.quaternion.set(-0.6027, -0.2823, -0.3289, 0.67).normalize();
+      }
       mount.scale.setScalar(0.268 / maxDim / sW);
+
       // Asentar el mango dentro de la palma
       paddleScene.position.set(-pCenter.x, -pBox.min.y - pSize.y * 0.24, -pCenter.z);
       mount.add(paddleScene);
+      handBone.add(mount);
       this.paddleMount = mount;
     } catch {
       // Sin pala si el GLB no carga
@@ -473,13 +538,15 @@ export class BroadcastAvatarRig {
     if (this.paddleRubberMat) {
       this.paddleRubberMat.color.set(manifest.paddle.rubberHex);
       this.paddleRubberMat.roughness = 0.4;
+      this.paddleRubberMat.side = THREE.DoubleSide;
     }
     if (this.paddleCarbonMat) {
       this.paddleCarbonMat.color.set(manifest.paddle.gripHex);
       this.paddleCarbonMat.roughness = 0.35;
       this.paddleCarbonMat.metalness = 0.25;
+      this.paddleCarbonMat.side = THREE.DoubleSide;
     }
-    this.nameplateSprite.position.y = manifest.heightM + 0.16;
+    this.nameplateSprite.position.y = this.modelTopY + 0.16;
   }
 
   private buildArmChain(side: "Left" | "Right", sideSign: number): ArmChain | null {
@@ -677,12 +744,8 @@ export class BroadcastAvatarRig {
     this.applyRootEulerToBone("mixamorig:Neck", relHeadPitch * 0.25, relHeadYaw * 0.25);
     this.applyRootEulerToBone("mixamorig:Head", relHeadPitch * 0.75, relHeadYaw * 0.75);
 
-    // 4. Locomoción procedimental de piernas (solo en avatares de cuerpo completo con baseY = 0)
-    const cat = this.manifest
-      ? AVATAR_CATALOG_HUB[this.manifest.avatarId as AvatarCatalogId]
-      : null;
-    const isFullBody = cat ? cat.baseY < 0.05 : this.manifest?.bodyVariant !== "droid";
-    if (isFullBody) {
+    // 4. Locomoción procedimental de piernas (solo en avatares de cuerpo completo con pies)
+    if (this.isFullBodyAvatar) {
       const strideAmp = Math.min(0.38, this.smoothSpeed * 0.2);
       const crouchKnee = this.currentCrouch * 1.1;
       const swingL = Math.sin(this.stridePhase) * strideAmp;
@@ -876,8 +939,6 @@ export class BroadcastAvatarRig {
   public dispose(): void {
     this.disposed = true;
     this.clearModel();
-    this.droidHoloRing.geometry.dispose();
-    (this.droidHoloRing.material as THREE.Material).dispose();
     this.nameplateTex.dispose();
     (this.nameplateSprite.material as THREE.Material).dispose();
   }

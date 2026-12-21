@@ -51,3 +51,4 @@ try { globalThis.PP_NET && globalThis.PP_NET.init({
   // que el `typeof VERSION` del monolito legado).
   VERSION: (typeof window !== 'undefined' && window.__PP_VERSION) || '',
 }); } catch (e) { console.error('[MOD90] init red:', e); }
+try { globalThis.PP_SRV && globalThis.PP_SRV.init({ T, DIMS }); } catch (e) { console.error('[MOD90] init servidor:', e); }

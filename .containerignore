@@ -1,0 +1,25 @@
+# Lista blanca para contexto de build de Podman desde la raíz del repositorio
+*
+!server/
+!server/package.json
+!server/package-lock.json
+!server/tsconfig.json
+!server/src/
+!server/src/**
+server/node_modules/
+server/dist/
+server/test/
+!shared/
+!shared/package.json
+!shared/three.mjs
+!shared/src/
+!shared/src/**
+!src/
+!src/game/
+!src/game/modules/
+!src/game/modules/physics_engine.js
+!src/game/modules/net_engine.js
+!src/game/core/
+!src/game/core/c02_cfg_escena.js
+!src/game/core/c04_fisica_ccd.js
+!src/game/core/c06_logros_stats_ia_rival.js

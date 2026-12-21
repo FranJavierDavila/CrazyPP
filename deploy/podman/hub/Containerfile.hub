@@ -1,0 +1,34 @@
+# Multi-stage Containerfile para CrazyPP Hub (despliegue independiente del motor VR y servidor v2)
+# Construir desde CrazyPP/hub:
+#   podman build -f ../deploy/podman/hub/Containerfile.hub -t crazypp-hub:latest .
+
+FROM docker.io/library/node:22-alpine AS builder
+WORKDIR /app
+
+COPY package.json package-lock.json* ./
+RUN npm ci
+
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build && node scripts/prepare-standalone.mjs
+
+FROM docker.io/library/node:22-alpine AS runner
+WORKDIR /app
+
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3001
+
+RUN addgroup -S hub && adduser -S hub -G hub
+
+COPY --from=builder --chown=hub:hub /app/.next/standalone ./
+RUN mkdir -p /app/data/replays && chown -R hub:hub /app/data
+
+USER hub
+EXPOSE 3001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3001/api/competitions/overview >/dev/null 2>&1 || exit 1
+
+CMD ["node", "server.js"]

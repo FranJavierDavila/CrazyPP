@@ -480,6 +480,14 @@ window.PP_GA = {
  * Override sin rebuild: localStorage pp_tel_endpoint / pp_tel_clave. */
 window.PP_TEL = { endpoint: '', clave: '' };
 
+/* v2 · Servidor autoritativo dedicado (WebRTC DataChannels + WSS):
+ * vacío = modo P2P clásico intacto. En producción apuntar a 'wss://game.tudominio.com/ws'.
+ * Override sin rebuild: ?srv=ws://localhost:2567/ws o localStorage pp_game_server.
+ * PP_NET_MODE: 'auto' (fallback a P2P si no hay servidor) | 'server' | 'p2p'. */
+window.PP_GAME_SERVER = 'wss://crazypp.kendra.es/ws';
+window.PP_SOCIAL_ENDPOINT = 'https://crazypp.kendra.es/api';
+window.PP_NET_MODE = 'auto';
+
 /* MJ1c · FUENTE BASE (petición del dueño): arranca la carga de Outfit
  * SemiBold — el preload del head ya la baja; esto la confirma ante el
  * FontFaceSet para que el LIENZO la use desde el primer frame en vez de
@@ -552,6 +560,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <script type="module" src="modules/physics_engine.js"></script>
 <script type="module" src="modules/audio_engine.js"></script>
 <script type="module" src="modules/net_engine.js"></script>
+<script type="module" src="modules/net_server.js"></script>
 <!-- AVT2 · módulo del dueño: avatar skinned IK sobre GLB Tripo/Mixamo
      (opcional — si falta, el rival procedural AVT1 sigue mandando) -->
 <script type="module" src="modules/avatar_ik.js"></script>
@@ -1353,6 +1362,16 @@ const I18N_STRINGS = {
     dueloask_hint: 'si aceptas, se cierra lo que estás haciendo y saltas a la partida — perderás cualquier registro generado',
     dueloask_si: 'SÍ, ACEPTAR Y JUGAR',
     dueloask_no: 'NO, SEGUIR AQUÍ (colgar)',
+    invitaask_t: 'INVITACIÓN DE PARTIDA',
+    invitaask_sub: '{n} te invita a {m} (Sala {c})',
+    invitaask_hint: 'Si aceptas, entrarás directamente en su partida.',
+    invitaask_si: 'SÍ, ACEPTAR Y ENTRAR',
+    invitaask_no: 'NO, RECHAZAR',
+    invita_modo_normal: 'Duelo 1v1 Normal',
+    invita_modo_duelos: 'Duelo Loco',
+    invita_modo_doblesIA: 'Dobles con IA',
+    invita_modo_dobles4: 'Dobles 2v2',
+    rs_invita_donde: '{m} · Sala {c}',
     // r84 · DUELOS LOCOS desbloqueado: poderes de la partida online
     mode_duelos: '¡DUELOS LOCOS! · mejor de 3 con poderes',
     dl_listo: '¡Poder listo! · gatillo para lanzarlo',
@@ -1401,6 +1420,8 @@ const I18N_STRINGS = {
     mj_sala_pri: 'sala privada',
     mj_invita_nosala: 'Crea una sala (Normal o Loco) y vuelve para invitar',
     mj_invita_ok: 'Invitación enviada a {n}',
+    mj_invita_creando: 'Creando sala y enviando invitación a {n}…',
+    mj_invita_err: 'No se pudo enviar la invitación a {n}',
     mj_buscando: 'Buscando rivales…',
     daily_btn_t: 'Reto Diario!',
     daily_btn_new: 'Duelo de hoy: {m} · racha: {n}',
@@ -2798,6 +2819,16 @@ const I18N_STRINGS = {
     dueloask_hint: 'if you accept, what you are doing closes and you jump into the match — any progress will be lost',
     dueloask_si: 'YES, ACCEPT AND PLAY',
     dueloask_no: 'NO, STAY HERE (hang up)',
+    invitaask_t: 'MATCH INVITATION',
+    invitaask_sub: '{n} invites you to {m} (Room {c})',
+    invitaask_hint: 'Accept to join their match directly.',
+    invitaask_si: 'YES, ACCEPT & JOIN',
+    invitaask_no: 'NO, REJECT',
+    invita_modo_normal: 'Normal 1v1 Duel',
+    invita_modo_duelos: 'Crazy Duel',
+    invita_modo_doblesIA: 'Doubles with AI',
+    invita_modo_dobles4: '2v2 Doubles',
+    rs_invita_donde: '{m} · Room {c}',
     // r84 · CRAZY DUELS unlocked: online match powers
     mode_duelos: 'CRAZY DUELS! · best of 3 with powers',
     dl_listo: 'Power ready! · trigger to fire it',
@@ -2845,6 +2876,8 @@ const I18N_STRINGS = {
     mj_sala_pri: 'private room',
     mj_invita_nosala: 'Create a room (Normal or Crazy) and come back to invite',
     mj_invita_ok: 'Invitation sent to {n}',
+    mj_invita_creando: 'Creating room and inviting {n}…',
+    mj_invita_err: 'Could not send invitation to {n}',
     mj_buscando: 'Searching for rivals…',
     daily_btn_t: 'Daily Challenge!',
     daily_btn_new: 'Today’s duel: {m} · streak: {n}',
@@ -7972,6 +8005,8 @@ const CONFIG_SECCIONES = {
     // r74 · FASE 170 · la confirmación del DUELO PENDIENTE
     dueloask: { tituloKey: 'dueloask_t', icono: 'multijugador',
       volver: 'page:main' },
+    invitaask: { tituloKey: 'invitaask_t', icono: 'multijugador',
+      volver: 'invitaask_no' },
     hallask: { tituloKey: 'hallask_title', icono: 'vestibulo', volver: 'page:main' },
     tutask: { tituloKey: 'tut_hub', icono: 'academia', volver: 'page:main' },
     train: { tituloKey: 'sec_train', icono: 'entrenar', volver: 'page:main' },
@@ -8900,6 +8935,7 @@ try { globalThis.PP_NET && globalThis.PP_NET.init({
   // que el `typeof VERSION` del monolito legado).
   VERSION: (typeof window !== 'undefined' && window.__PP_VERSION) || '',
 }); } catch (e) { console.error('[MOD90] init red:', e); }
+try { globalThis.PP_SRV && globalThis.PP_SRV.init({ T, DIMS }); } catch (e) { console.error('[MOD90] init servidor:', e); }
 const ACHIEVEMENTS = CONFIG_LOGROS.core.map((a) => ({   // r61 · FASE 155: deriva de CONFIG_LOGROS.core (c02)
   key: a.key, emoji: a.emoji, nameKey: a.nameKey, descKey: a.descKey,
 }));
@@ -9296,6 +9332,8 @@ class Rules {
     // (NetLink.startV2 la enciende). En local y en los bancos QA el
     // comportamiento es EXACTAMENTE el de siempre (regresión cero).
     this._netGuard = false;
+    this._srvAuth = false;
+    this._srvForce = false;
     // v3.7.2-NETAAA · T1: perspectiva del árbitro bajo red — el INVITADO
     // jamás ejecuta transiciones por temporizador local (point→serve,
     // gameNo++/resetGame, over→startMatch): las dicta el ANFITRIÓN por
@@ -9545,6 +9583,7 @@ class Rules {
   }
 
   applyPoint(winner, cause) {
+    if (this._srvAuth) return [];
     // v3.6.71 · r79: guardia anti-duplicado — un rallye SOLO puede
     // resolverse una vez (la detección local y el CLAIM remoto del mismo
     // rallyId no pueden sumar dos). SOLO con red v2 activa: en local el
@@ -9586,6 +9625,7 @@ class Rules {
   }
 
   retryServe(cause) {
+    if (this._srvAuth && !this._srvForce) return [];
     this.state = 'serve';
     // v3.7.2-NETAAA · T1: el saque REPETIDO (LET) tiene IDENTIDAD PROPIA —
     // sin el incremento, el rallye re-lanzado colisionaba con _appliedRally
@@ -17871,11 +17911,13 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     this.lastErr = '';
     this._beatAcc = 1.5;        // primer latido casi inmediato
     this._pollNAcc = 4;         // primer poll del número a los 4 s
-    this._pollIAcc = 6;         // primer poll del buzón a los 6 s
+    this._pollIAcc = 2;         // primer poll del buzón a los ~1.5 s
     this._pendBeat = null;      // en vuelo (anti-solape)
     this._pendN = null;
     this._pendI = null;
     this._pendPost = null;
+    this._pendingInvite = null; // invitación diferida tras auto-crear sala
+    this._lastBeatCode = '';    // último código de sala confirmado por latido
     this._byeHecho = false;
     // r141/r142 · token de latido (anti-suplantación de pid) PERSISTENTE:
     // en memoria moría con la recarga y DOS PESTAÑAS del mismo Quest (pid
@@ -17918,6 +17960,14 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
       if (typeof window !== 'undefined' && window.PP_SOCIAL_ENDPOINT) {
         this._baseCache = String(window.PP_SOCIAL_ENDPOINT).replace(/\/+$/, '');
         return this._baseCache;
+      }
+      const srv = (typeof window !== 'undefined' && window.PP_GAME_SERVER) || '';
+      if (srv) {
+        const ms = String(srv).match(/^ws(s?):\/\/([^/?#]+)/i);
+        if (ms) {
+          this._baseCache = 'http' + ms[1] + '://' + ms[2] + '/api';
+          return this._baseCache;
+        }
       }
       const ep = (typeof window !== 'undefined' && window.PP_TELEMETRY_ENDPOINT) || '';
       if (!ep) { this._baseCache = ''; return ''; }
@@ -18001,6 +18051,7 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
         this._tok = r.tok;
         try { localStorage.setItem('pp_tok', this._tok); } catch { /* */ }
       }
+      if (r && r.ok) this._lastBeatCode = e.st === 'sala' ? (e.code || '') : '';
       this.on = this.lastErr === '';
     } finally {
       this._pendBeat = false;
@@ -18100,12 +18151,17 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     const net = this.game && this.game.net;
     if (!net || net.status !== 'waiting' || !net.code) return false;
     if (this._pendPost) return false;
+    // Asegura que el servidor conozca la sala antes de enviar la invitación
+    if (this._lastBeatCode !== net.code) {
+      try { await this.latido(); } catch { /* */ }
+    }
     this._pendPost = true;
     try {
       const r = await this._fetch('/invita', {
         method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify({
           de: this.pid, deN: this.nombre(), para: pidRival, code: net.code,
+          tok: this._tok || '',
           k: 'inv',                                        // r74 · FASE 169
           mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
             net.modoSala === 'dobles4') ? net.modoSala : 'normal',
@@ -18117,52 +18173,98 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     }
   }
 
+  /** INVITAR DIRECTO: si ya hay sala en espera envía la invitación al instante;
+   *  si no hay sala abierta, crea una sala privada y la envía automáticamente
+   *  en cuanto el servidor asigne el código. */
+  invitarDirecto(pidRival, nombreRival) {
+    const g = this.game;
+    const net = g && g.net;
+    if (!g || !net || !pidRival) return false;
+    const nom = String(nombreRival || (typeof T === 'function' ? T('rs_jugador') : 'Jugador')).slice(0, 14);
+    const toast = (txt, ok) => {
+      if (typeof g._setMjToast === 'function') g._setMjToast(txt, ok);
+      else if (g.rules) { g.rules.message = txt; if (g.menuOpen && g.drawMenu) g.drawMenu(); }
+    };
+    if (net.status === 'waiting' && net.code) {
+      this.invitar(pidRival).then((ok) => {
+        toast(ok ? T('mj_invita_ok', { n: nom }) : T('mj_invita_err', { n: nom }), ok);
+      }).catch(() => {
+        toast(T('mj_invita_err', { n: nom }), false);
+      });
+      return true;
+    }
+    if (net.online || net.status === 'online' || net.status === 'joining') {
+      return false;
+    }
+    // Crea sala privada automáticamente y programa el envío en cuanto llegue el código
+    const modo = (g._mjMode === 'duelos' || g._mjMode === 'doblesIA' || g._mjMode === 'dobles4')
+      ? g._mjMode : 'normal';
+    net.modoSala = modo;
+    net.visSala = 'pri';
+    g._salaEnEspera = false;
+    g.menuPage = 'multi';
+    this._pendingInvite = { pid: pidRival, n: nom, t0: Date.now() };
+    toast(T('mj_invita_creando', { n: nom }), true);
+    if (net.status !== 'creating') {
+      try { net.hostRoom(); } catch { /* */ }
+    }
+    return true;
+  }
+
   /** UNIRSE desde la invitación: consume el buzón y entra en la sala. */
-  async aceptar() {
-    const inv = this.invitas[0];
+  async aceptar(invId) {
+    const inv = (invId != null)
+      ? this.invitas.find((x) => x && x.id === invId) || this.invitas[0]
+      : this.invitas[0];
     if (!inv || !inv.code) return false;
     const g = this.game;
     if (!g || !g.net) return false;
-    // r140 · el buzón se consume SÓLO si el join es viable: antes se
-    // borraba ANTES de intentar y el guard de joinRoom (joining/online)
-    // hacía return silencioso — invitación perdida sin feedback (pulsar
-    // UNIRSE estando ya en partida la destrucción para siempre).
-    if (g.net.online || ['joining', 'online', 'waiting', 'creating']
+    // Si el jugador tenía su propia sala vacía esperando, la cierra antes de unirse
+    if (!g.net.online && g.net.status === 'waiting') {
+      try { g.net.cancel(); } catch { /* */ }
+    }
+    if (g.net.online || ['joining', 'online', 'creating']
         .includes(g.net.status)) return false;
-    // r141 · completan el guard (auditoría lobby): peer disponible y código
-    // con formato válido ANTES de destruir el buzón (un join inviable por
-    // otra causa tampoco debe perder la invitación)
     if (typeof g.net.available === 'function' && !g.net.available()) return false;
-    if (!/^[A-Z0-9]{5}$/.test(String(inv.code).toUpperCase())) return false;
-    // r142 · la tarjeta local muere AUNQUE el DELETE falle (red caída en
-    // pleno aceptar): sin esto, la invitación consumida se re-pintaba al
-    // salir de la partida y permitía re-entrar a una sala ya ocupada
-    this.invitas = [];
-    this._borrarBuzon();
+    const cleanCode = String(inv.code).trim().toUpperCase();
+    if (!/^[A-Z0-9]{5}$/.test(cleanCode)) return false;
+    this.invitas = this.invitas.filter((x) => x && x.id !== inv.id);
+    this._borrarBuzon(inv.id);
     try {
-      // r74 · FASE 169 · la invitación viaja con SU modalidad
-      // FASE 251 · DOBLES 4 · el invitado de una sala de 4 entra salaSolo
+      if (g.closeTrainingV3) g.closeTrainingV3();
+      if (g.champs) g.champs.leaveAll();
+      if (g.calibPala) g.exitCalib();
+    } catch { /* */ }
+    try {
       g._mjMode = (inv.mj === 'duelos' || inv.mj === 'doblesIA' ||
         inv.mj === 'dobles4') ? inv.mj : 'normal';
-      g.net.joinRoom(inv.code, { salaSolo: inv.mj === 'dobles4' });
+      g._salaEnEspera = false;
+      g.menuPage = 'multi';
+      g.net.joinRoom(cleanCode, { salaSolo: inv.mj === 'dobles4' });
+      if (!g.menuOpen && g.toggleMenu) g.toggleMenu();
+      else if (g.drawMenu) g.drawMenu();
       return true;
     } catch { return false; }
   }
 
-  /** DESCARTAR: vacía el buzón (el worker borra TODAS las del pid). */
-  async descartar() {
-    this.invitas = [];
-    this._borrarBuzon();
+  /** DESCARTAR: borra una invitación concreta (si se pasa invId) o vacía el buzón. */
+  async descartar(invId) {
+    if (invId != null) {
+      this.invitas = this.invitas.filter((x) => x && x.id !== invId);
+      this._borrarBuzon(invId);
+    } else {
+      this.invitas = [];
+      this._borrarBuzon();
+    }
   }
 
-  _borrarBuzon() {
+  _borrarBuzon(invId) {
     try {
       const base = this.base();
       if (!base) return;
-      // r141 · el DELETE exige el token del latido (como el GET) · r142 ·
-      // también por cabecera X-Tok (los logs de acceso no lo ven)
+      const idQ = (invId != null && Number(invId) > 0) ? '&id=' + encodeURIComponent(String(invId)) : '';
       fetch(base + '/invita?pid=' + encodeURIComponent(this.pid) +
-        '&tok=' + encodeURIComponent(this._tok || ''),
+        idQ + '&tok=' + encodeURIComponent(this._tok || ''),
         { method: 'DELETE', mode: 'cors', headers: { 'X-Tok': this._tok || '' } })
         .catch(() => { /* */ });
     } catch { /* */ }
@@ -18297,11 +18399,18 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     const g = this.game;
     if (!g) return;
     try {
-      if (g.menuOpen) { if (g.drawMenu) g.drawMenu(); }
-      else if (this.invitas.length && this.invitas[0].id !== this._avisadaId) {
-        this._avisadaId = this.invitas[0].id;
+      const nueva = this.invitas.length > 0 && this.invitas[0].id !== this._avisadaId;
+      if (nueva) {
+        const inv = this.invitas[0];
+        this._avisadaId = inv.id;
+        const enPartidaOnline = g.net && (g.net.online || g.net.status === 'online' || g.net.status === 'joining');
+        if (!enPartidaOnline && typeof g._mostrarInvitacion === 'function') {
+          g._mostrarInvitacion(inv);
+          return;
+        }
         if (g.rules) g.rules.message = (typeof T === 'function') ? T('rs_aviso') : '¡Invitación recibida! Menú ▸ Multijugador';
       }
+      if (g.menuOpen && g.drawMenu) g.drawMenu();
     } catch (e) { /* nunca rompe */ }
   }
 
@@ -18347,10 +18456,30 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
         this.game.net.status === 'waiting');
       (quieroLista ? this.pollLista() : this.pollNumero()).catch(() => { /* */ });
     }
-    if (this._pollIAcc >= 20) {
+    // Envío automático de invitación pendiente tras crear la sala
+    if (this._pendingInvite) {
+      const g = this.game;
+      const net = g && g.net;
+      const p = this._pendingInvite;
+      if (net && net.status === 'waiting' && net.code) {
+        this._pendingInvite = null;
+        this.invitar(p.pid).then((ok) => {
+          const msg = ok ? T('mj_invita_ok', { n: p.n }) : T('mj_invita_err', { n: p.n });
+          if (typeof g._setMjToast === 'function') g._setMjToast(msg, ok);
+          else if (g && g.rules) { g.rules.message = msg; if (g.menuOpen && g.drawMenu) g.drawMenu(); }
+        }).catch(() => {
+          const msg = T('mj_invita_err', { n: p.n });
+          if (typeof g._setMjToast === 'function') g._setMjToast(msg, false);
+        });
+      } else if (!net || net.status === 'error' || (Date.now() - p.t0) > 10000) {
+        this._pendingInvite = null;
+        const msg = T('mj_invita_err', { n: p.n });
+        if (g && typeof g._setMjToast === 'function') g._setMjToast(msg, false);
+      }
+    }
+    if (this._pollIAcc >= 3.5) {
       this._pollIAcc = 0;
-      // el buzón se consulta SIEMPRE (el aviso vive en el HUB, no sólo con
-      // el menú abierto) — consulta ligera, respuesta pequeña.
+      // el buzón se consulta SIEMPRE cada 3.5 s para entrega casi instantánea.
       this.pollInvitas().catch(() => { /* */ });
     }
   }
@@ -20581,8 +20710,10 @@ class PingPongGame {
     this._megaActivaDur = 1;          // ventana contra la que se dibuja el anillo
     this._megaActivaFrac = -1;        // último trazo del anillo (ahorro de redibujos)
     this._megaIconModo = '';          // '' | 'inv' inventario | 'act' activo
-    // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) + voz
-    this.net = new NetLink(this);
+    // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) o servidor autoritativo v2
+    this.net = (globalThis.PP_SRV && globalThis.PP_SRV.enabled && globalThis.PP_SRV.enabled())
+      ? new globalThis.PP_SRV.ServerLink(this)
+      : new NetLink(this);
     // FASE 251 · DOBLES ONLINE · estado de los modos 2v2 (rama
     // dobles-fase251): 'A' = 2 humanos + 2 IA · 'B' = 4 humanos (malla).
     // null = 1v1 clásico; dobles LOCAL (M7c) sigue su camino propio.
@@ -23496,6 +23627,7 @@ class PingPongGame {
       c.textAlign = 'left';
     }
     y = 170;
+    this._drawMjToast(c, x0, 96, w0 - 280);
     if (this._dueloPend) {
       // r74 · FASE 170 · duelo EN ESPERA: aceptar también desde aquí
       const btn0 = this._menuBtn;
@@ -23952,6 +24084,7 @@ class PingPongGame {
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     // placa serena de la C
+    this._drawMjToast(c, x0, 176, w0);
     this._vestRR(c, x0 - 24, 240, w0 + 48, 1060, 26);
     c.fillStyle = 'rgba(8,12,24,0.72)';
     c.fill();
@@ -24840,7 +24973,7 @@ class PingPongGame {
       // fuera la placa en TODAS las páginas migradas.
       const sinPlaca = ['opts', 'salirask', 'hallask', 'multi', 'rankini',
         'champs', 'train', 'carrera', 'carreradiv', 'champuno',
-        'rankme', 'rank', 'champhist', 'hallpick', 'dueloask',
+        'rankme', 'rank', 'champhist', 'hallpick', 'dueloask', 'invitaask',
         'jugar', 'perfil', 'perfil_edit',   // r156 · MI PERFIL + JUGAR
         'eco', 'perfiles',   // r241 · ECONOMÍA y PERFILES pintan nativo (sin placa legada)
         'pin',   // r243 · PIN1 · el pad numérico también pinta nativo
@@ -25332,6 +25465,33 @@ class PingPongGame {
       this._menuTexSube();
       return;
     }
+    if (this.menuPage === 'invitaask') {
+      const inv = this.social && this.social.invitas && this.social.invitas[0];
+      if (!inv) {
+        const prev = this._invitaPrev;
+        this._invitaPrev = null;
+        this.menuPage = (prev && prev.page && prev.page !== 'invitaask') ? prev.page : 'main';
+      } else {
+        const nom = String(inv.deN || T('rs_jugador')).slice(0, 16);
+        this._vestPrompt(rects, {
+          icono: 'multijugador',
+          tituloKey: 'invitaask_t',
+          subTxt: T('invitaask_sub', {
+            n: nom,
+            m: this._modoInvitaLabel(inv.mj),
+            c: inv.code,
+          }),
+          hintKey: 'invitaask_hint',
+          si: { id: 'invitaask_si', key: 'invitaask_si' },
+          no: { id: 'invitaask_no', key: 'invitaask_no' },
+        });
+        this.menuRects = rects;
+        this._menuState = this.rules.state;
+        this._menuTipDraw(c, rects);
+        this._menuTexSube();
+        return;
+      }
+    }
     if (this.menuPage === 'hallask') {
       this.drawMenuHallAsk(rects);
       this.menuRects = rects;
@@ -25666,7 +25826,7 @@ class PingPongGame {
       x0, y + 38);
     c.fillStyle = '#e8dfc8';
     c.font = '600 26px Outfit, system-ui, sans-serif';
-    c.fillText(T('rs_invita_code', { c: inv.code }), x0, y + 86);
+    c.fillText(T('rs_invita_donde', { m: this._modoInvitaLabel(inv.mj), c: inv.code }), x0, y + 86);
     btn('mjsoc:aceptar', x0 + w0 - 640, y + 26, 300, 76, T('rs_unirse'),
       false, 'green', undefined, 26);
     btn('mjsoc:desc', x0 + w0 - 320, y + 26, 300, 76, T('rs_descartar'),
@@ -26278,7 +26438,8 @@ class PingPongGame {
     // prompts comparten la CARTELA COMÚN del dueño (su título ya vive en
     // la banda grande del arte — no se duplica en la cabecera de la concha)
     const esPrompt = this.menuPage === 'salirask' ||
-      this.menuPage === 'hallask' || this.menuPage === 'dueloask';
+      this.menuPage === 'hallask' || this.menuPage === 'dueloask' ||
+      this.menuPage === 'invitaask';
     // r258b · el dueño aclara: el VOLVER de las cartelas es el de SIEMPRE —
     // el banner de la concha, arriba a la izquierda, en TODAS las páginas
     // (multi incluida). Se retira la omisión r258 y el VOLVER del pie: un
@@ -29726,6 +29887,9 @@ class PingPongGame {
     // en y 755..895 (fondo 170 + escala 1,172 ≈ y 1134 centro).
     // Sin arte (o a medio cargar) el PROMPT caramelo r68 sigue TAL CUAL
     // (fallback progresivo — mismo pacto que Jugar/Ajustes/Fin).
+    const tituloTxt = cfg.tituloTxt != null ? String(cfg.tituloTxt) : T(cfg.tituloKey);
+    const subTxt = cfg.subTxt != null ? String(cfg.subTxt) : T(cfg.subKey);
+    const hintTxt = cfg.hintTxt != null ? String(cfg.hintTxt) : (cfg.hintKey ? T(cfg.hintKey) : '');
     const art = this._icoArt && this._icoArt.sModal;
     if (art && art.complete && art.naturalWidth) {
       const AW = 1500, AH = AW * art.naturalHeight / art.naturalWidth;
@@ -29739,27 +29903,27 @@ class PingPongGame {
       const maxT = 1144 * k - 2 * Math.max(12, 1144 * k * 0.05);
       let fT = 104;
       c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
-      while (fT > 44 && c.measureText(T(cfg.tituloKey)).width > maxT) {
+      while (fT > 44 && c.measureText(tituloTxt).width > maxT) {
         fT -= 2;
         c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
       }
       c.lineWidth = 7;
       c.lineJoin = 'round';
       c.strokeStyle = 'rgba(6,16,40,0.9)';
-      c.strokeText(T(cfg.tituloKey), cx, yT);
+      c.strokeText(tituloTxt, cx, yT);
       c.fillStyle = '#ffd25e';
-      c.fillText(T(cfg.tituloKey), cx, yT);
-      // PREGUNTA en la banda pequeña (blanca, autoajuste con suelo 28)
+      c.fillText(tituloTxt, cx, yT);
+      // PREGUNTA en la banda pequeña (blanca, autoajuste con suelo 22)
       const yS = ay + 614 * k;
       const maxS = 887 * k - 80;
       let fS = 54;
       c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
-      while (fS > 28 && c.measureText(T(cfg.subKey)).width > maxS) {
+      while (fS > 22 && c.measureText(subTxt).width > maxS) {
         fS -= 2;
         c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
       }
       c.fillStyle = '#eaf2ff';
-      c.fillText(T(cfg.subKey), cx, yS);
+      c.fillText(subTxt, cx, yS);
       // RESPUESTAS: los botones del dueño (SÍ a la izquierda, NO a la
       // derecha — reparten el ancho con el hueco del mockup) con su arte
       // _on al apuntar y el rótulo autoajustado en la ventana libre.
@@ -29787,10 +29951,10 @@ class PingPongGame {
     c.textBaseline = 'middle';
     c.fillStyle = '#e8b45a';
     c.font = '900 56px Outfit, system-ui, sans-serif';
-    c.fillText(T(cfg.tituloKey), cx, 470);
+    c.fillText(tituloTxt, cx, 470);
     c.fillStyle = '#9aa7b4';
     c.font = '600 30px Outfit, system-ui, sans-serif';
-    let sub = T(cfg.subKey);
+    let sub = subTxt;
     const sub0 = sub;
     while (c.measureText(sub).width > pC.w - 160 && sub.length > 2) {
       sub = sub.slice(0, -1);
@@ -29824,7 +29988,7 @@ class PingPongGame {
       ['#5f7183', '#3a4754'], rects.length);
     c.fillStyle = '#9aa7b4';
     c.font = '600 24px Outfit, system-ui, sans-serif';
-    c.fillText(T(cfg.hintKey), cx, 900);
+    c.fillText(hintTxt, cx, 900);
     this.menuRects = rects;
     this._menuState = this.rules.state;
     this._menuTipDraw(c, rects);
@@ -32841,7 +33005,13 @@ class PingPongGame {
     if (typeof r.id === 'string' && r.id.indexOf('mjsoc:inv:') === 0) {
       const pid = r.id.slice('mjsoc:inv:'.length);
       this.audio.playOsc(880, 1240, 0.08, 'triangle', 0.12, 0);
-      try { if (this.social) this.social.invitar(pid); } catch (eIN) { /* */ }
+      try {
+        if (this.social) {
+          const vivo = (this.social.lista || []).find((j) => j && j.pid === pid) ||
+            (this.social.amigos ? this.social.amigos().find((a) => a && a.pid === pid) : null);
+          this.social.invitarDirecto(pid, vivo && vivo.n);
+        }
+      } catch (eIN) { /* */ }
       return;
     }
     // v2.69: se conserva TODO tras el primer ':' (antes se perdía el
@@ -33129,7 +33299,7 @@ class PingPongGame {
         }
         if (arg === 'main' || arg === 'champs' || arg === 'champhist' || arg === 'opts' ||
             arg === 'rankini' || arg === 'rankme' || arg === 'multi' ||
-            arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' ||
+            arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' || arg === 'invitaask' ||
             arg === 'jugar' || arg === 'perfil' || arg === 'perfil_edit' ||   // r156 · MI PERFIL + JUGAR
             // r241 fase 242 · ECONOMÍA y PERFILES en la lista blanca: sin
             // ellas el toque llega, suena… y el bloque se salta (id muerto —
@@ -33250,6 +33420,30 @@ class PingPongGame {
         this.audio.playOsc(420, 300, 0.06, 'sine', 0.08, 0);
         this.menuPage = 'main';
         this.drawMenu();
+        break;
+      }
+      case 'invitaask_si': {
+        const inv = this.social && this.social.invitas && this.social.invitas[0];
+        this._invitaPrev = null;
+        this.audio.playOsc(760, 1180, 0.08, 'triangle', 0.12, 0);
+        try { if (this.social) this.social.aceptar(inv && inv.id); } catch (eIA) { /* */ }
+        this.menuPage = 'multi';
+        this.drawMenu();
+        break;
+      }
+      case 'invitaask_no': {
+        const inv = this.social && this.social.invitas && this.social.invitas[0];
+        const prev = this._invitaPrev;
+        this._invitaPrev = null;
+        this.audio.playOsc(420, 300, 0.06, 'sine', 0.08, 0);
+        try { if (this.social) this.social.descartar(inv && inv.id); } catch (eIR) { /* */ }
+        if (prev && !prev.open) {
+          this.menuPage = 'main';
+          this.closeMenu();
+        } else {
+          this.menuPage = (prev && prev.page && prev.page !== 'invitaask') ? prev.page : 'main';
+          this.drawMenu();
+        }
         break;
       }
       case 'hallask_si': {
@@ -33659,20 +33853,14 @@ class PingPongGame {
         this.drawMenu();
         break;
       case 'mjinv':
-        // r185 · INVITAR a un pid del listado: exige MI sala en espera
-        // (la invitación viaja con el código y la modalidad, como r74)
+        // INVITAR a un pid del listado o amigos: si ya hay sala en espera envía
+        // al instante; si no hay sala abierta, la crea e invita automáticamente.
         {
           const socV = this.social;
-          const vivo = socV && (socV.lista || []).find((j) => j.pid === arg);
-          if (!this.net || this.net.status !== 'waiting' || !this.net.code) {
-            this.rules.message = T('mj_invita_nosala');
-          } else if (socV && vivo) {
-            const nomV = String(vivo.n || 'Jugador').slice(0, 12);
-            socV.invitar(arg).then((ok) => {
-              this.rules.message = ok ? T('mj_invita_ok', { n: nomV })
-                : T('mj_invita_nosala');
-              if (this.menuOpen) this.drawMenu();
-            }).catch(() => { /* jamás rompe el menú */ });
+          const vivo = socV && ((socV.lista || []).find((j) => j && j.pid === arg) ||
+            (socV.amigos ? socV.amigos().find((a) => a && a.pid === arg) : null));
+          if (socV) {
+            socV.invitarDirecto(arg, vivo && vivo.n);
           }
           this.audio.playOsc(760, 1180, 0.08, 'triangle', 0.12, 0);
           this.drawMenu();
@@ -46637,6 +46825,68 @@ class PingPongGame {
     try { this.rules.message = ''; } catch (eM) { /* */ }
     if (!this.menuOpen) this.toggleMenu();
     else this.drawMenu();
+  }
+
+  _modoInvitaLabel(mj) {
+    const k = (mj === 'duelos' || mj === 'doblesIA' || mj === 'dobles4') ? mj : 'normal';
+    return T('invita_modo_' + k);
+  }
+
+  _setMjToast(txt, ok) {
+    const msg = String(txt || '').slice(0, 80);
+    this._mjToast = msg ? { txt: msg, ok: ok !== false, until: Date.now() + 6500 } : null;
+    try { if (this.rules && msg) this.rules.message = msg; } catch { /* */ }
+    if (this.menuOpen && this.drawMenu) this.drawMenu();
+  }
+
+  _drawMjToast(c, x, y, maxW) {
+    const t = this._mjToast;
+    if (!t || !t.txt || Date.now() >= t.until) return;
+    c.save();
+    c.font = '700 24px Outfit, system-ui, sans-serif';
+    const pref = t.ok ? '✓ ' : '⚠ ';
+    let txt = pref + t.txt;
+    while (c.measureText(txt).width > maxW - 36 && txt.length > 6) {
+      txt = txt.slice(0, -1);
+    }
+    const tw = Math.min(maxW, c.measureText(txt).width + 36);
+    this._vestRR(c, x, y, tw, 46, 14);
+    c.fillStyle = t.ok ? 'rgba(20,76,42,0.92)' : 'rgba(110,28,24,0.92)';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = t.ok ? '#51cf66' : '#ff6b57';
+    c.stroke();
+    c.fillStyle = '#ffffff';
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(txt, x + 18, y + 23);
+    c.restore();
+  }
+
+  _mostrarInvitacion(inv) {
+    if (!inv) return;
+    try {
+      if (this.menuPage !== 'invitaask') {
+        this._invitaPrev = { open: !!this.menuOpen, page: this.menuPage || 'main' };
+      }
+      // Aviso sonoro claro de 3 notas para visor VR y 2D
+      try {
+        this.audio.playOsc(660, 880, 0.11, 'triangle', 0.14, 0);
+        setTimeout(() => { try { this.audio.playOsc(880, 1175, 0.11, 'triangle', 0.14, 0); } catch {} }, 130);
+        setTimeout(() => { try { this.audio.playOsc(1046, 1318, 0.16, 'triangle', 0.15, 0); } catch {} }, 260);
+      } catch { /* */ }
+      this.menuPage = 'invitaask';
+      const nom = String(inv.deN || T('rs_jugador')).slice(0, 16);
+      try {
+        if (this.rules) {
+          this.rules.message = T('invitaask_sub', {
+            n: nom, m: this._modoInvitaLabel(inv.mj), c: inv.code,
+          });
+        }
+      } catch { /* */ }
+      if (!this.menuOpen) this.toggleMenu();
+      else this.drawMenu();
+    } catch (e) { /* nunca rompe */ }
   }
 
   showChampCurtain(id) {

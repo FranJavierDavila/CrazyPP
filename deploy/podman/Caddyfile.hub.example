@@ -1,0 +1,51 @@
+# Plantilla Caddy lista para producción — CrazyPP Hub + CrazyPP VR + Servidor Autoritativo v2
+# Dominio principal: https://crazypp.kendra.es
+#   - /               -> CrazyPP Hub (Next.js standalone en 127.0.0.1:3001)
+#   - /play           -> CrazyPP VR (estáticos en html_public/play/)
+#   - /ws, /api/rooms -> Servidor Autoritativo v2 (127.0.0.1:2567)
+
+crazypp.kendra.es {
+	encode zstd gzip
+
+	# 1. Servidor Autoritativo VR v2 (NO capturar /api/* genérico: el Hub tiene sus propias rutas /api/*)
+	@game_server {
+		path /ws /healthz /readyz /metrics /api/ice /api/rooms /api/presencia /api/invita /api/tournaments /api/tournaments/*
+	}
+	handle @game_server {
+		reverse_proxy 127.0.0.1:2567 {
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+
+	# 2. (Opcional) CRAZY TV Socket.IO legado en :3004 — NO usar /live/* porque /live/broadcast es del Hub
+	# handle /live/socket.io/* {
+	# 	reverse_proxy 127.0.0.1:3004
+	# }
+	# handle /api/channels {
+	# 	reverse_proxy 127.0.0.1:3004
+	# }
+
+	# 3. CrazyPP VR en /play (estáticos subidos por el dueño a html_public/play)
+	#    Ajustar /ruta/a/html_public/play a la ruta real en el servidor
+	redir /play /play/ 308
+	handle_path /play/* {
+		root * /ruta/a/html_public/play
+		@play_root path /
+		rewrite @play_root /game.html
+		file_server
+	}
+
+	# 4. CrazyPP Hub en la raíz (/) — incluye /live/broadcast, /clubs/*, /replays/*, /admin/* y /api/* del Hub
+	handle {
+		reverse_proxy 127.0.0.1:3001 {
+			flush_interval -1
+			header_up Host {host}
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Forwarded-Proto {scheme}
+		}
+	}
+}

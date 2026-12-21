@@ -1,0 +1,64 @@
+# syntax=docker/dockerfile:1
+# =====================================================================
+# CrazyPP v2 · Servidor Autoritativo Dedicado (Podman Rootless)
+# Build multi-stage desde la raíz del repositorio:
+#   podman build -t crazypp-server:latest -f deploy/podman/Containerfile .
+# =====================================================================
+
+FROM docker.io/library/node:22-bookworm-slim AS build
+WORKDIR /src
+
+# Dependencias de compilación nativa si hicieran falta y certificados
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY server/package.json server/package-lock.json ./server/
+RUN npm --prefix server ci
+
+COPY server/tsconfig.json ./server/
+COPY server/src ./server/src
+COPY shared ./shared
+
+RUN npm --prefix server run build && npm --prefix server prune --omit=dev
+
+# ---------------------------------------------------------------------
+# Etapa final mínima (sin compiladores, usuario no-root `node` uid 1000)
+# ---------------------------------------------------------------------
+FROM docker.io/library/node:22-bookworm-slim AS runtime
+
+LABEL org.opencontainers.image.title="CrazyPP Authoritative Server" \
+      org.opencontainers.image.description="Servidor autoritativo WebXR de baja latencia (WebRTC DataChannels + WSS)" \
+      org.opencontainers.image.source="https://github.com/FranJavierDavila/CrazyPP" \
+      org.opencontainers.image.version="2.0.0"
+
+WORKDIR /app
+
+COPY --from=build /src/server/package.json ./package.json
+COPY --from=build /src/server/node_modules ./node_modules
+COPY --from=build /src/server/dist ./dist
+COPY --from=build /src/shared/package.json ./shared/package.json
+COPY --from=build /src/shared/three.mjs ./shared/three.mjs
+COPY --from=build /src/shared/three.mjs ./legacy/shared/three.mjs
+
+# Módulos canónicos compartidos (física, reglas y códec PPNET)
+COPY src/game/modules/physics_engine.js ./legacy/src/game/modules/physics_engine.js
+COPY src/game/modules/net_engine.js ./legacy/src/game/modules/net_engine.js
+COPY src/game/core/c02_cfg_escena.js ./legacy/src/game/core/c02_cfg_escena.js
+COPY src/game/core/c04_fisica_ccd.js ./legacy/src/game/core/c04_fisica_ccd.js
+COPY src/game/core/c06_logros_stats_ia_rival.js ./legacy/src/game/core/c06_logros_stats_ia_rival.js
+
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=2567 \
+    LEGACY_ROOT=/app/legacy
+
+RUN chown -R node:node /app
+USER node
+
+EXPOSE 2567/tcp
+EXPOSE 40000-40100/udp
+
+HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:' + (process.env.PORT || 2567) + '/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+
+CMD ["node", "--enable-source-maps", "dist/server/src/index.js"]

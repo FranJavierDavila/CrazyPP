@@ -72,11 +72,13 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     this.lastErr = '';
     this._beatAcc = 1.5;        // primer latido casi inmediato
     this._pollNAcc = 4;         // primer poll del número a los 4 s
-    this._pollIAcc = 6;         // primer poll del buzón a los 6 s
+    this._pollIAcc = 2;         // primer poll del buzón a los ~1.5 s
     this._pendBeat = null;      // en vuelo (anti-solape)
     this._pendN = null;
     this._pendI = null;
     this._pendPost = null;
+    this._pendingInvite = null; // invitación diferida tras auto-crear sala
+    this._lastBeatCode = '';    // último código de sala confirmado por latido
     this._byeHecho = false;
     // r141/r142 · token de latido (anti-suplantación de pid) PERSISTENTE:
     // en memoria moría con la recarga y DOS PESTAÑAS del mismo Quest (pid
@@ -113,6 +115,11 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     try {
       if (typeof window !== 'undefined' && window.PP_SOCIAL_ENDPOINT) {
         return String(window.PP_SOCIAL_ENDPOINT).replace(/\/+$/, '');
+      }
+      const srv = (typeof window !== 'undefined' && window.PP_GAME_SERVER) || '';
+      if (srv) {
+        const ms = String(srv).match(/^ws(s?):\/\/([^/?#]+)/i);
+        if (ms) return 'http' + ms[1] + '://' + ms[2] + '/api';
       }
       const ep = (typeof window !== 'undefined' && window.PP_TELEMETRY_ENDPOINT) || '';
       if (!ep) return '';
@@ -188,6 +195,7 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
         this._tok = r.tok;
         try { localStorage.setItem('pp_tok', this._tok); } catch { /* */ }
       }
+      if (r && r.ok) this._lastBeatCode = e.st === 'sala' ? (e.code || '') : '';
       this.on = this.lastErr === '';
     } finally {
       this._pendBeat = false;
@@ -287,12 +295,17 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     const net = this.game && this.game.net;
     if (!net || net.status !== 'waiting' || !net.code) return false;
     if (this._pendPost) return false;
+    // Asegura que el servidor conozca la sala antes de enviar la invitación
+    if (this._lastBeatCode !== net.code) {
+      try { await this.latido(); } catch { /* */ }
+    }
     this._pendPost = true;
     try {
       const r = await this._fetch('/invita', {
         method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         body: JSON.stringify({
           de: this.pid, deN: this.nombre(), para: pidRival, code: net.code,
+          tok: this._tok || '',
           k: 'inv',                                        // r74 · FASE 169
           mj: (net.modoSala === 'duelos' || net.modoSala === 'doblesIA' ||
             net.modoSala === 'dobles4') ? net.modoSala : 'normal',
@@ -304,52 +317,98 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     }
   }
 
+  /** INVITAR DIRECTO: si ya hay sala en espera envía la invitación al instante;
+   *  si no hay sala abierta, crea una sala privada y la envía automáticamente
+   *  en cuanto el servidor asigne el código. */
+  invitarDirecto(pidRival, nombreRival) {
+    const g = this.game;
+    const net = g && g.net;
+    if (!g || !net || !pidRival) return false;
+    const nom = String(nombreRival || (typeof T === 'function' ? T('rs_jugador') : 'Jugador')).slice(0, 14);
+    const toast = (txt, ok) => {
+      if (typeof g._setMjToast === 'function') g._setMjToast(txt, ok);
+      else if (g.rules) { g.rules.message = txt; if (g.menuOpen && g.drawMenu) g.drawMenu(); }
+    };
+    if (net.status === 'waiting' && net.code) {
+      this.invitar(pidRival).then((ok) => {
+        toast(ok ? T('mj_invita_ok', { n: nom }) : T('mj_invita_err', { n: nom }), ok);
+      }).catch(() => {
+        toast(T('mj_invita_err', { n: nom }), false);
+      });
+      return true;
+    }
+    if (net.online || net.status === 'online' || net.status === 'joining') {
+      return false;
+    }
+    // Crea sala privada automáticamente y programa el envío en cuanto llegue el código
+    const modo = (g._mjMode === 'duelos' || g._mjMode === 'doblesIA' || g._mjMode === 'dobles4')
+      ? g._mjMode : 'normal';
+    net.modoSala = modo;
+    net.visSala = 'pri';
+    g._salaEnEspera = false;
+    g.menuPage = 'multi';
+    this._pendingInvite = { pid: pidRival, n: nom, t0: Date.now() };
+    toast(T('mj_invita_creando', { n: nom }), true);
+    if (net.status !== 'creating') {
+      try { net.hostRoom(); } catch { /* */ }
+    }
+    return true;
+  }
+
   /** UNIRSE desde la invitación: consume el buzón y entra en la sala. */
-  async aceptar() {
-    const inv = this.invitas[0];
+  async aceptar(invId) {
+    const inv = (invId != null)
+      ? this.invitas.find((x) => x && x.id === invId) || this.invitas[0]
+      : this.invitas[0];
     if (!inv || !inv.code) return false;
     const g = this.game;
     if (!g || !g.net) return false;
-    // r140 · el buzón se consume SÓLO si el join es viable: antes se
-    // borraba ANTES de intentar y el guard de joinRoom (joining/online)
-    // hacía return silencioso — invitación perdida sin feedback (pulsar
-    // UNIRSE estando ya en partida la destrucción para siempre).
-    if (g.net.online || ['joining', 'online', 'waiting', 'creating']
+    // Si el jugador tenía su propia sala vacía esperando, la cierra antes de unirse
+    if (!g.net.online && g.net.status === 'waiting') {
+      try { g.net.cancel(); } catch { /* */ }
+    }
+    if (g.net.online || ['joining', 'online', 'creating']
         .includes(g.net.status)) return false;
-    // r141 · completan el guard (auditoría lobby): peer disponible y código
-    // con formato válido ANTES de destruir el buzón (un join inviable por
-    // otra causa tampoco debe perder la invitación)
     if (typeof g.net.available === 'function' && !g.net.available()) return false;
-    if (!/^[A-Z0-9]{5}$/.test(String(inv.code).toUpperCase())) return false;
-    // r142 · la tarjeta local muere AUNQUE el DELETE falle (red caída en
-    // pleno aceptar): sin esto, la invitación consumida se re-pintaba al
-    // salir de la partida y permitía re-entrar a una sala ya ocupada
-    this.invitas = [];
-    this._borrarBuzon();
+    const cleanCode = String(inv.code).trim().toUpperCase();
+    if (!/^[A-Z0-9]{5}$/.test(cleanCode)) return false;
+    this.invitas = this.invitas.filter((x) => x && x.id !== inv.id);
+    this._borrarBuzon(inv.id);
     try {
-      // r74 · FASE 169 · la invitación viaja con SU modalidad
-      // FASE 251 · DOBLES 4 · el invitado de una sala de 4 entra salaSolo
+      if (g.closeTrainingV3) g.closeTrainingV3();
+      if (g.champs) g.champs.leaveAll();
+      if (g.calibPala) g.exitCalib();
+    } catch { /* */ }
+    try {
       g._mjMode = (inv.mj === 'duelos' || inv.mj === 'doblesIA' ||
         inv.mj === 'dobles4') ? inv.mj : 'normal';
-      g.net.joinRoom(inv.code, { salaSolo: inv.mj === 'dobles4' });
+      g._salaEnEspera = false;
+      g.menuPage = 'multi';
+      g.net.joinRoom(cleanCode, { salaSolo: inv.mj === 'dobles4' });
+      if (!g.menuOpen && g.toggleMenu) g.toggleMenu();
+      else if (g.drawMenu) g.drawMenu();
       return true;
     } catch { return false; }
   }
 
-  /** DESCARTAR: vacía el buzón (el worker borra TODAS las del pid). */
-  async descartar() {
-    this.invitas = [];
-    this._borrarBuzon();
+  /** DESCARTAR: borra una invitación concreta (si se pasa invId) o vacía el buzón. */
+  async descartar(invId) {
+    if (invId != null) {
+      this.invitas = this.invitas.filter((x) => x && x.id !== invId);
+      this._borrarBuzon(invId);
+    } else {
+      this.invitas = [];
+      this._borrarBuzon();
+    }
   }
 
-  _borrarBuzon() {
+  _borrarBuzon(invId) {
     try {
       const base = this.base();
       if (!base) return;
-      // r141 · el DELETE exige el token del latido (como el GET) · r142 ·
-      // también por cabecera X-Tok (los logs de acceso no lo ven)
+      const idQ = (invId != null && Number(invId) > 0) ? '&id=' + encodeURIComponent(String(invId)) : '';
       fetch(base + '/invita?pid=' + encodeURIComponent(this.pid) +
-        '&tok=' + encodeURIComponent(this._tok || ''),
+        idQ + '&tok=' + encodeURIComponent(this._tok || ''),
         { method: 'DELETE', mode: 'cors', headers: { 'X-Tok': this._tok || '' } })
         .catch(() => { /* */ });
     } catch { /* */ }
@@ -484,11 +543,18 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
     const g = this.game;
     if (!g) return;
     try {
-      if (g.menuOpen) { if (g.drawMenu) g.drawMenu(); }
-      else if (this.invitas.length && this.invitas[0].id !== this._avisadaId) {
-        this._avisadaId = this.invitas[0].id;
+      const nueva = this.invitas.length > 0 && this.invitas[0].id !== this._avisadaId;
+      if (nueva) {
+        const inv = this.invitas[0];
+        this._avisadaId = inv.id;
+        const enPartidaOnline = g.net && (g.net.online || g.net.status === 'online' || g.net.status === 'joining');
+        if (!enPartidaOnline && typeof g._mostrarInvitacion === 'function') {
+          g._mostrarInvitacion(inv);
+          return;
+        }
         if (g.rules) g.rules.message = (typeof T === 'function') ? T('rs_aviso') : '¡Invitación recibida! Menú ▸ Multijugador';
       }
+      if (g.menuOpen && g.drawMenu) g.drawMenu();
     } catch (e) { /* nunca rompe */ }
   }
 
@@ -530,10 +596,30 @@ export class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón
         this.game.net.status === 'waiting');
       (quieroLista ? this.pollLista() : this.pollNumero()).catch(() => { /* */ });
     }
-    if (this._pollIAcc >= 20) {
+    // Envío automático de invitación pendiente tras crear la sala
+    if (this._pendingInvite) {
+      const g = this.game;
+      const net = g && g.net;
+      const p = this._pendingInvite;
+      if (net && net.status === 'waiting' && net.code) {
+        this._pendingInvite = null;
+        this.invitar(p.pid).then((ok) => {
+          const msg = ok ? T('mj_invita_ok', { n: p.n }) : T('mj_invita_err', { n: p.n });
+          if (typeof g._setMjToast === 'function') g._setMjToast(msg, ok);
+          else if (g && g.rules) { g.rules.message = msg; if (g.menuOpen && g.drawMenu) g.drawMenu(); }
+        }).catch(() => {
+          const msg = T('mj_invita_err', { n: p.n });
+          if (typeof g._setMjToast === 'function') g._setMjToast(msg, false);
+        });
+      } else if (!net || net.status === 'error' || (Date.now() - p.t0) > 10000) {
+        this._pendingInvite = null;
+        const msg = T('mj_invita_err', { n: p.n });
+        if (g && typeof g._setMjToast === 'function') g._setMjToast(msg, false);
+      }
+    }
+    if (this._pollIAcc >= 3.5) {
       this._pollIAcc = 0;
-      // el buzón se consulta SIEMPRE (el aviso vive en el HUB, no sólo con
-      // el menú abierto) — consulta ligera, respuesta pequeña.
+      // el buzón se consulta SIEMPRE cada 3.5 s para entrega casi instantánea.
       this.pollInvitas().catch(() => { /* */ });
     }
   }

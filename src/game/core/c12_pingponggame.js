@@ -785,8 +785,10 @@ export class PingPongGame {
     this._megaActivaDur = 1;          // ventana contra la que se dibuja el anillo
     this._megaActivaFrac = -1;        // último trazo del anillo (ahorro de redibujos)
     this._megaIconModo = '';          // '' | 'inv' inventario | 'act' activo
-    // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) + voz
-    this.net = new NetLink(this);
+    // MULTIJUGADOR ONLINE (v2.19): P2P por WebRTC (PeerJS) o servidor autoritativo v2
+    this.net = (globalThis.PP_SRV && globalThis.PP_SRV.enabled && globalThis.PP_SRV.enabled())
+      ? new globalThis.PP_SRV.ServerLink(this)
+      : new NetLink(this);
     // FASE 251 · DOBLES ONLINE · estado de los modos 2v2 (rama
     // dobles-fase251): 'A' = 2 humanos + 2 IA · 'B' = 4 humanos (malla).
     // null = 1v1 clásico; dobles LOCAL (M7c) sigue su camino propio.
@@ -3576,6 +3578,7 @@ export class PingPongGame {
       c.textAlign = 'left';
     }
     y = 170;
+    this._drawMjToast(c, x0, 96, w0 - 280);
     if (this._dueloPend) {
       // r74 · FASE 170 · duelo EN ESPERA: aceptar también desde aquí
       const btn0 = this._menuBtn;
@@ -4032,6 +4035,7 @@ export class PingPongGame {
     c.save();
     c.setTransform(1, 0, 0, 1, 0, 0);
     // placa serena de la C
+    this._drawMjToast(c, x0, 176, w0);
     this._vestRR(c, x0 - 24, 240, w0 + 48, 1060, 26);
     c.fillStyle = 'rgba(8,12,24,0.72)';
     c.fill();
@@ -4913,7 +4917,7 @@ export class PingPongGame {
       // fuera la placa en TODAS las páginas migradas.
       const sinPlaca = ['opts', 'salirask', 'hallask', 'multi', 'rankini',
         'champs', 'train', 'carrera', 'carreradiv', 'champuno',
-        'rankme', 'rank', 'champhist', 'hallpick', 'dueloask',
+        'rankme', 'rank', 'champhist', 'hallpick', 'dueloask', 'invitaask',
         'jugar', 'perfil', 'perfil_edit',   // r156 · MI PERFIL + JUGAR
         'eco', 'perfiles',   // r241 · ECONOMÍA y PERFILES pintan nativo (sin placa legada)
         'pin',   // r243 · PIN1 · el pad numérico también pinta nativo
@@ -5395,6 +5399,33 @@ export class PingPongGame {
       this._menuTexSube();
       return;
     }
+    if (this.menuPage === 'invitaask') {
+      const inv = this.social && this.social.invitas && this.social.invitas[0];
+      if (!inv) {
+        const prev = this._invitaPrev;
+        this._invitaPrev = null;
+        this.menuPage = (prev && prev.page && prev.page !== 'invitaask') ? prev.page : 'main';
+      } else {
+        const nom = String(inv.deN || T('rs_jugador')).slice(0, 16);
+        this._vestPrompt(rects, {
+          icono: 'multijugador',
+          tituloKey: 'invitaask_t',
+          subTxt: T('invitaask_sub', {
+            n: nom,
+            m: this._modoInvitaLabel(inv.mj),
+            c: inv.code,
+          }),
+          hintKey: 'invitaask_hint',
+          si: { id: 'invitaask_si', key: 'invitaask_si' },
+          no: { id: 'invitaask_no', key: 'invitaask_no' },
+        });
+        this.menuRects = rects;
+        this._menuState = this.rules.state;
+        this._menuTipDraw(c, rects);
+        this._menuTexSube();
+        return;
+      }
+    }
     if (this.menuPage === 'hallask') {
       this.drawMenuHallAsk(rects);
       this.menuRects = rects;
@@ -5728,7 +5759,7 @@ export class PingPongGame {
       x0, y + 38);
     c.fillStyle = '#e8dfc8';
     c.font = '600 26px Outfit, system-ui, sans-serif';
-    c.fillText(T('rs_invita_code', { c: inv.code }), x0, y + 86);
+    c.fillText(T('rs_invita_donde', { m: this._modoInvitaLabel(inv.mj), c: inv.code }), x0, y + 86);
     btn('mjsoc:aceptar', x0 + w0 - 640, y + 26, 300, 76, T('rs_unirse'),
       false, 'green', undefined, 26);
     btn('mjsoc:desc', x0 + w0 - 320, y + 26, 300, 76, T('rs_descartar'),
@@ -6340,7 +6371,8 @@ export class PingPongGame {
     // prompts comparten la CARTELA COMÚN del dueño (su título ya vive en
     // la banda grande del arte — no se duplica en la cabecera de la concha)
     const esPrompt = this.menuPage === 'salirask' ||
-      this.menuPage === 'hallask' || this.menuPage === 'dueloask';
+      this.menuPage === 'hallask' || this.menuPage === 'dueloask' ||
+      this.menuPage === 'invitaask';
     // r258b · el dueño aclara: el VOLVER de las cartelas es el de SIEMPRE —
     // el banner de la concha, arriba a la izquierda, en TODAS las páginas
     // (multi incluida). Se retira la omisión r258 y el VOLVER del pie: un
@@ -9486,6 +9518,9 @@ export class PingPongGame {
     // en y 755..895 (fondo 170 + escala 1,172 ≈ y 1134 centro).
     // Sin arte (o a medio cargar) el PROMPT caramelo r68 sigue TAL CUAL
     // (fallback progresivo — mismo pacto que Jugar/Ajustes/Fin).
+    const tituloTxt = cfg.tituloTxt != null ? String(cfg.tituloTxt) : T(cfg.tituloKey);
+    const subTxt = cfg.subTxt != null ? String(cfg.subTxt) : T(cfg.subKey);
+    const hintTxt = cfg.hintTxt != null ? String(cfg.hintTxt) : (cfg.hintKey ? T(cfg.hintKey) : '');
     const art = this._icoArt && this._icoArt.sModal;
     if (art && art.complete && art.naturalWidth) {
       const AW = 1500, AH = AW * art.naturalHeight / art.naturalWidth;
@@ -9499,27 +9534,27 @@ export class PingPongGame {
       const maxT = 1144 * k - 2 * Math.max(12, 1144 * k * 0.05);
       let fT = 104;
       c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
-      while (fT > 44 && c.measureText(T(cfg.tituloKey)).width > maxT) {
+      while (fT > 44 && c.measureText(tituloTxt).width > maxT) {
         fT -= 2;
         c.font = `900 ${fT}px Outfit, system-ui, sans-serif`;
       }
       c.lineWidth = 7;
       c.lineJoin = 'round';
       c.strokeStyle = 'rgba(6,16,40,0.9)';
-      c.strokeText(T(cfg.tituloKey), cx, yT);
+      c.strokeText(tituloTxt, cx, yT);
       c.fillStyle = '#ffd25e';
-      c.fillText(T(cfg.tituloKey), cx, yT);
-      // PREGUNTA en la banda pequeña (blanca, autoajuste con suelo 28)
+      c.fillText(tituloTxt, cx, yT);
+      // PREGUNTA en la banda pequeña (blanca, autoajuste con suelo 22)
       const yS = ay + 614 * k;
       const maxS = 887 * k - 80;
       let fS = 54;
       c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
-      while (fS > 28 && c.measureText(T(cfg.subKey)).width > maxS) {
+      while (fS > 22 && c.measureText(subTxt).width > maxS) {
         fS -= 2;
         c.font = `700 ${fS}px Outfit, system-ui, sans-serif`;
       }
       c.fillStyle = '#eaf2ff';
-      c.fillText(T(cfg.subKey), cx, yS);
+      c.fillText(subTxt, cx, yS);
       // RESPUESTAS: los botones del dueño (SÍ a la izquierda, NO a la
       // derecha — reparten el ancho con el hueco del mockup) con su arte
       // _on al apuntar y el rótulo autoajustado en la ventana libre.
@@ -9547,10 +9582,10 @@ export class PingPongGame {
     c.textBaseline = 'middle';
     c.fillStyle = '#e8b45a';
     c.font = '900 56px Outfit, system-ui, sans-serif';
-    c.fillText(T(cfg.tituloKey), cx, 470);
+    c.fillText(tituloTxt, cx, 470);
     c.fillStyle = '#9aa7b4';
     c.font = '600 30px Outfit, system-ui, sans-serif';
-    let sub = T(cfg.subKey);
+    let sub = subTxt;
     const sub0 = sub;
     while (c.measureText(sub).width > pC.w - 160 && sub.length > 2) {
       sub = sub.slice(0, -1);
@@ -9584,7 +9619,7 @@ export class PingPongGame {
       ['#5f7183', '#3a4754'], rects.length);
     c.fillStyle = '#9aa7b4';
     c.font = '600 24px Outfit, system-ui, sans-serif';
-    c.fillText(T(cfg.hintKey), cx, 900);
+    c.fillText(hintTxt, cx, 900);
     this.menuRects = rects;
     this._menuState = this.rules.state;
     this._menuTipDraw(c, rects);
@@ -12547,7 +12582,13 @@ export class PingPongGame {
     if (typeof r.id === 'string' && r.id.indexOf('mjsoc:inv:') === 0) {
       const pid = r.id.slice('mjsoc:inv:'.length);
       this.audio.playOsc(880, 1240, 0.08, 'triangle', 0.12, 0);
-      try { if (this.social) this.social.invitar(pid); } catch (eIN) { /* */ }
+      try {
+        if (this.social) {
+          const vivo = (this.social.lista || []).find((j) => j && j.pid === pid) ||
+            (this.social.amigos ? this.social.amigos().find((a) => a && a.pid === pid) : null);
+          this.social.invitarDirecto(pid, vivo && vivo.n);
+        }
+      } catch (eIN) { /* */ }
       return;
     }
     // v2.69: se conserva TODO tras el primer ':' (antes se perdía el
@@ -12789,7 +12830,7 @@ export class PingPongGame {
         }
         if (arg === 'main' || arg === 'champs' || arg === 'champhist' || arg === 'opts' ||
             arg === 'rankini' || arg === 'rankme' || arg === 'multi' ||
-            arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' ||
+            arg === 'trainext' || arg === 'carreradiv' || arg === 'dueloask' || arg === 'invitaask' ||
             arg === 'jugar' || arg === 'perfil' || arg === 'perfil_edit' ||   // r156 · MI PERFIL + JUGAR
             // r241 fase 242 · ECONOMÍA y PERFILES en la lista blanca: sin
             // ellas el toque llega, suena… y el bloque se salta (id muerto —
@@ -12910,6 +12951,30 @@ export class PingPongGame {
         this.audio.playOsc(420, 300, 0.06, 'sine', 0.08, 0);
         this.menuPage = 'main';
         this.drawMenu();
+        break;
+      }
+      case 'invitaask_si': {
+        const inv = this.social && this.social.invitas && this.social.invitas[0];
+        this._invitaPrev = null;
+        this.audio.playOsc(760, 1180, 0.08, 'triangle', 0.12, 0);
+        try { if (this.social) this.social.aceptar(inv && inv.id); } catch (eIA) { /* */ }
+        this.menuPage = 'multi';
+        this.drawMenu();
+        break;
+      }
+      case 'invitaask_no': {
+        const inv = this.social && this.social.invitas && this.social.invitas[0];
+        const prev = this._invitaPrev;
+        this._invitaPrev = null;
+        this.audio.playOsc(420, 300, 0.06, 'sine', 0.08, 0);
+        try { if (this.social) this.social.descartar(inv && inv.id); } catch (eIR) { /* */ }
+        if (prev && !prev.open) {
+          this.menuPage = 'main';
+          this.closeMenu();
+        } else {
+          this.menuPage = (prev && prev.page && prev.page !== 'invitaask') ? prev.page : 'main';
+          this.drawMenu();
+        }
         break;
       }
       case 'hallask_si': {
@@ -13311,20 +13376,14 @@ export class PingPongGame {
         this.drawMenu();
         break;
       case 'mjinv':
-        // r185 · INVITAR a un pid del listado: exige MI sala en espera
-        // (la invitación viaja con el código y la modalidad, como r74)
+        // INVITAR a un pid del listado o amigos: si ya hay sala en espera envía
+        // al instante; si no hay sala abierta, la crea e invita automáticamente.
         {
           const socV = this.social;
-          const vivo = socV && (socV.lista || []).find((j) => j.pid === arg);
-          if (!this.net || this.net.status !== 'waiting' || !this.net.code) {
-            this.rules.message = T('mj_invita_nosala');
-          } else if (socV && vivo) {
-            const nomV = String(vivo.n || 'Jugador').slice(0, 12);
-            socV.invitar(arg).then((ok) => {
-              this.rules.message = ok ? T('mj_invita_ok', { n: nomV })
-                : T('mj_invita_nosala');
-              if (this.menuOpen) this.drawMenu();
-            }).catch(() => { /* jamás rompe el menú */ });
+          const vivo = socV && ((socV.lista || []).find((j) => j && j.pid === arg) ||
+            (socV.amigos ? socV.amigos().find((a) => a && a.pid === arg) : null));
+          if (socV) {
+            socV.invitarDirecto(arg, vivo && vivo.n);
           }
           this.audio.playOsc(760, 1180, 0.08, 'triangle', 0.12, 0);
           this.drawMenu();
@@ -25861,6 +25920,68 @@ export class PingPongGame {
     try { this.rules.message = ''; } catch (eM) { /* */ }
     if (!this.menuOpen) this.toggleMenu();
     else this.drawMenu();
+  }
+
+  _modoInvitaLabel(mj) {
+    const k = (mj === 'duelos' || mj === 'doblesIA' || mj === 'dobles4') ? mj : 'normal';
+    return T('invita_modo_' + k);
+  }
+
+  _setMjToast(txt, ok) {
+    const msg = String(txt || '').slice(0, 80);
+    this._mjToast = msg ? { txt: msg, ok: ok !== false, until: Date.now() + 6500 } : null;
+    try { if (this.rules && msg) this.rules.message = msg; } catch { /* */ }
+    if (this.menuOpen && this.drawMenu) this.drawMenu();
+  }
+
+  _drawMjToast(c, x, y, maxW) {
+    const t = this._mjToast;
+    if (!t || !t.txt || Date.now() >= t.until) return;
+    c.save();
+    c.font = '700 24px Outfit, system-ui, sans-serif';
+    const pref = t.ok ? '✓ ' : '⚠ ';
+    let txt = pref + t.txt;
+    while (c.measureText(txt).width > maxW - 36 && txt.length > 6) {
+      txt = txt.slice(0, -1);
+    }
+    const tw = Math.min(maxW, c.measureText(txt).width + 36);
+    this._vestRR(c, x, y, tw, 46, 14);
+    c.fillStyle = t.ok ? 'rgba(20,76,42,0.92)' : 'rgba(110,28,24,0.92)';
+    c.fill();
+    c.lineWidth = 2;
+    c.strokeStyle = t.ok ? '#51cf66' : '#ff6b57';
+    c.stroke();
+    c.fillStyle = '#ffffff';
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillText(txt, x + 18, y + 23);
+    c.restore();
+  }
+
+  _mostrarInvitacion(inv) {
+    if (!inv) return;
+    try {
+      if (this.menuPage !== 'invitaask') {
+        this._invitaPrev = { open: !!this.menuOpen, page: this.menuPage || 'main' };
+      }
+      // Aviso sonoro claro de 3 notas para visor VR y 2D
+      try {
+        this.audio.playOsc(660, 880, 0.11, 'triangle', 0.14, 0);
+        setTimeout(() => { try { this.audio.playOsc(880, 1175, 0.11, 'triangle', 0.14, 0); } catch {} }, 130);
+        setTimeout(() => { try { this.audio.playOsc(1046, 1318, 0.16, 'triangle', 0.15, 0); } catch {} }, 260);
+      } catch { /* */ }
+      this.menuPage = 'invitaask';
+      const nom = String(inv.deN || T('rs_jugador')).slice(0, 16);
+      try {
+        if (this.rules) {
+          this.rules.message = T('invitaask_sub', {
+            n: nom, m: this._modoInvitaLabel(inv.mj), c: inv.code,
+          });
+        }
+      } catch { /* */ }
+      if (!this.menuOpen) this.toggleMenu();
+      else this.drawMenu();
+    } catch (e) { /* nunca rompe */ }
   }
 
   showChampCurtain(id) {

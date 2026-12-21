@@ -1,0 +1,30 @@
+[Unit]
+Description=CrazyPP v2 Authoritative Game Server
+After=crazypp-redis.service network-online.target
+Requires=crazypp-redis.service
+Wants=network-online.target
+
+[Container]
+Image=localhost/crazypp-server:latest
+ContainerName=crazypp-server
+# Network=host evita NAT en el rango UDP WebRTC (40000-40100) y logra la mínima latencia.
+# Alternativa bridge: sustituir por Network=crazypp.network + PublishPort=127.0.0.1:2567:2567/tcp y PublishPort=40000-40100:40000-40100/udp
+Network=host
+EnvironmentFile=%h/crazypp/.env
+Environment=HOST=127.0.0.1
+Environment=REDIS_URL=redis://127.0.0.1:6379
+NoNewPrivileges=true
+ReadOnly=true
+Tmpfs=/tmp:rw,noexec,nosuid
+DropCapability=ALL
+PodmanArgs=--init
+HealthCmd=node -e "fetch('http://127.0.0.1:2567/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+HealthInterval=15s
+HealthRetries=3
+
+[Service]
+Restart=always
+TimeoutStartSec=90
+
+[Install]
+WantedBy=default.target

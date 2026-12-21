@@ -36,6 +36,7 @@ const SHELL = [
   './modules/physics_engine.js',
   './modules/audio_engine.js',
   './modules/net_engine.js',
+  './modules/net_server.js',
   // r122 · el cargador del banco de voz en worker (sin él, offline no hay
   // megafonía: fetch+parse+atob del banco viven en este fichero)
   './modules/voz_worker.js',

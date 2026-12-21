@@ -1,0 +1,6 @@
+[Unit]
+Description=Red aislada CrazyPP para Redis y servicios auxiliares
+
+[Network]
+NetworkName=crazypp
+Driver=bridge

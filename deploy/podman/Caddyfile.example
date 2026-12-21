@@ -1,0 +1,25 @@
+game.example.com {
+	encode zstd gzip
+
+	@ws {
+		path /ws
+	}
+	reverse_proxy @ws 127.0.0.1:2567 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:2567
+	}
+
+	handle /healthz {
+		reverse_proxy 127.0.0.1:2567
+	}
+
+	handle /readyz {
+		reverse_proxy 127.0.0.1:2567
+	}
+}

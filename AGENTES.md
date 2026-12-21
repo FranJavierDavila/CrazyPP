@@ -17,6 +17,7 @@ Todo agente DEBE:
 | Avatares 3D: tienda + perfil + campeonatos (fase 323 · AVT5) | w/avatares-3d | zcode | merged | 2026-12-20 |
 | Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | merged | 2026-12-21 |
 | BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | merged | 2026-12-21 |
+| Caducidad de superpoderes: la norma del dueño en TODO el registro de poderes (SUPCAD1 · fase 329) | w/superpoderes-caducidad | zcode-sup | PR abierto | 2026-12-22 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -213,3 +214,27 @@ vivo) restaura. Acción del dueño: recargar el casco (el SW crazypp-v3.19.1-
 AVT5 borra la caché vieja) y re-probar. Si el punto injusto persistiera
 con rivales cerca, se necesita el campeonato/golpe exacto para reproducir
 con sonda (Rules no se toca sin repro).
+
+SUPCAD1 (w/superpoderes-caducidad · zcode-sup · 2026-12-21): revisión de la
+norma del dueño «los superpoderes se mueren cuando termina una partida y no
+se pueden conservar para la siguiente». VEREDICTO: la FASE 41
+(rules.onMatchStart → _megaNormReset) cumple para el ARSENAL y los 7
+poderes de su era, pero los 9 posteriores (fenix/crono/oscuridad/prisma/
+onda/salva/ancla/bolaloca/cripto) NO viven en _megaNormReset — una ventana
+armada en el rally final CRUZABA viva a la partida siguiente (el contexto
+«on» no muere con la partida: oscuridad son 20 s y el «Siguiente juego» del
+FIN1 rearranca en el mismo tick; auto-revancha del 'over' a los 8 s).
+CURA: UNA línea en el hook — _poderesCortina() (r258) tras _megaNormReset()
+— apaga los 15+1 con sus _xxxFin; punto único (todos los startMatch: menú,
+revanchas, cambio de modo, online anfitrión e invitado, calibración,
+auto-revancha), idempotente. Batería Playwright (_supcad1_prueba.py) 25 OK ·
+0 FALLO sobre el monolito sellado: PARTE A reproduce el bug (oscuridad 15 s
+vivo tras _megaNormReset), PARTE B certifica la cura (los 15 relojes +
+matriz + _megaActivaId a cero tras startMatch · 0.4 ms) · 0 pageerror ·
+0 4xx del repo. Sello de parche 3.19.2-SUPCAD1 (fase 329, _sello_3192.py,
+patrón §195: c00 + badge monolito + sw CACHE + hub + PAGES-VERSION + espejos)
+· golden c80ce438 (3,373,624 B) · node --check OK. PUSH + PR PENDIENTES DEL
+GIT_TOKEN del dueño (sandbox reciclado). Física c04/c05 y árbitro intocados
+(2cefe047). Nota: la cura se aplicó por parche idéntico en ambos gemelos
+(doctrina AUD18-A) — build_game ya no regenera el monolito al byte desde el
+Hub de PR #7 (desync conocido §200-bis).

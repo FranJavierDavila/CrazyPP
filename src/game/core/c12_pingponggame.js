@@ -310,6 +310,18 @@ export class PingPongGame {
     try {
       this.rules.onMatchStart = () => {
         try { this._megaNormReset(); } catch (e) { /* nunca rompe el árbitro */ }
+        // SUPCAD1 · fase 329 · LA NORMA DEL DUEÑO EN TODO EL REGISTRO:
+        // los poderes NUEVOS del Arcano (fenix/crono/oscuridad/prisma/
+        // onda/salva/ancla/bolaloca/cripto) NO viven en _megaNormReset
+        // (la FASE 41 la escribió con el registro de 7). Una ventana
+        // viva al morir la partida CRUZABA a la partida siguiente —
+        // «Siguiente juego» del FIN1, auto-revancha del 'over' o avance
+        // de escalera: el reloj propio sigue tics bajo el panel FIN1
+        // (el contexto «on» no muere con la partida; oscuridad son 20 s).
+        // La cortina de r258 los apaga TODOS con sus _xxxFin — la misma
+        // recogida que la salida al Hall. Idempotente, con try propio:
+        // jamás rompe el arranque.
+        try { this._poderesCortina(); } catch (eCort) { /* nunca rompe el árbitro */ }
         // M5b (r115) · el nombre del rival de la escalera (o su retirada)
         // se re-ancla en CADA startMatch: un solo punto cubre menú, revancha
         // por gatillo, reinicio automático del 'over' y arranque de sesión.

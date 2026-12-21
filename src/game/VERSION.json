@@ -1,10 +1,10 @@
 {
-  "version": "3.18.3-AVT5",
-  "fase": 325,
-  "faseNombre": "AVT5 · fase 325 · LOS AVATARES 3D NO SE METEN EN LA MESA (CUERPO_MARGEN_MESA_M 0.85: suelos de profundidad + envolvente U + pasillo lateral en avatar_ik.js) y LAS PALAS CON DISTANCIA MÍNIMA (piel del clamp 0.004→0.02; bola del saque a 0.62 m tras la línea de fondo) — sello de parche: invalida la caché SW del casco (game.html + avatar_ik.js precacheados en el SHELL)",
+  "version": "3.19.0-FLU1",
+  "fase": 326,
+  "faseNombre": "FLU1 · fase 326 · SONDA DE CADENCIA POR PRUEBA (P1 de docs/PLAN-FLU1.md): c12 _flu1Sonda mide frames/gap máx en la ventana testActive y suelta UN evento stage_fps {id,n,fpsAvg,fpsMin,ms,frames} al cerrarse (D1 + GA) — kill-switch __PP_FLU1_TUNE · sello de parche: invalida la caché SW del casco para la sesión de medición del dueño",
   "sdk": "1.6.0",
-  "fecha": "2026-12-20",
-  "hub": "v3183-avt5",
+  "fecha": "2026-12-21",
+  "hub": "v3190-flu1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
-  "tamano": 3353700,
-  "golden": "327d97810c150d32b873daecf81bddbda6c64553cc8787461a2b6173c256228d"
+  "tamano": 3357152,
+  "golden": "8b40a6fcef8ed2d062b8e135b0e84462e92b277922f8132185300f5243f437de"
 }

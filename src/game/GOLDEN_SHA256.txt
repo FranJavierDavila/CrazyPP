@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.18.3-AVT5, fase 325 · los avatares 3D no se meten en la mesa (CUERPO_MARGEN_MESA_M 0.85 en avatar_ik.js) + palas con distancia mínima (piel 0.02) + bola del saque a 0.62 m; golden refrescado por _av3_fix_sello_3183.py (emisión del integrador) — monolito vivo parcheado in situ (src/ congelada)
-327d97810c150d32b873daecf81bddbda6c64553cc8787461a2b6173c256228d
+# SHA256 del game.html que produjo esta división (3.19.0-FLU1, fase 326 · FLU1 fase 2: sonda de cadencia por prueba (_flu1Sonda → stage_fps al cerrarse la ventana testActive, P1 de docs/PLAN-FLU1.md) + sello de parche para invalidar la caché SW del casco; golden refrescado por _flu1_sello_3190.py (emisión del integrador) — monolito vivo parcheado in situ (src/ congelada)
+8b40a6fcef8ed2d062b8e135b0e84462e92b277922f8132185300f5243f437de

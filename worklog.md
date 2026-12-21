@@ -16148,3 +16148,89 @@ PALAS CON DISTANCIA MÍNIMA SOBRE LA SUPERFICIE (orden del dueño 20-12)
   verificado contra el árbol SIN fase 325: mismo veredicto). sello de parche
   3.18.3-AVT5 (el SW precachea modules/avatar_ik.js en el SHELL — el casco
   recibe cuerpo Y monolito arreglados con el CACHE nuevo).
+
+## §198 · AVT5 · fase 326 · GUARDIA UNIVERSAL DE MESA + LA IDENTIDAD
+DEL RIVAL DE CAMPEONATO SIEMPRE (orden del dueño 20-12 tras la fase 325)
+
+- INFORME DEL DUEÑO sobre 3.18.3-AVT5: «No has arreglado correctamente por
+  ejemplo Wizard se sigue metiendo todo el cuerpo encima de la mesa. Debes
+  ser más riguroso y hacerlo correctamente sin romper nada de lo que ya
+  tenemos funcionando».
+- DIAGNÓSTICO (sondas nuevas de esta fase, todas sobre el árbol 327d9781):
+  · probe_cuerpo_mesa.py / probe_flujo_duelo.py / probe_duelo_estado.py —
+    la fase 325 sólo medía huella XZ con y<TY en rig-local: el cuerpo por
+    ENCIMA de la superficie (y≥0.76 dentro de la huella) NUNCA se midió, y
+    VR-track seguía con margen MILD 0.34 (el espejo del rival inclinado
+    quedaba con el torso sobre la mesa). Además el tick del avatar retornaba
+    ANTES del bloque 8/9 cuando !activo (escritorio) → la identidad y el
+    skin del champ jamás se aplicaban en el flujo real (la insignia del
+    marcador leía «Máquina» en los duelos: _sb.rAvatar hardcode 'robot' y
+    el registro AVATAR_IDENTIDADES sin llegar a ejecutarse).
+  · El sprite del WIZARD en duelo flotaba a z −3.82 con los pies a ~1.0 m:
+    desde varias cámaras del salón leía «de pie sobre la mesa».
+- FIX (física c04/c05 INTACTA — sólo capas de presentación/comportamiento):
+  · modules/avatar_ik.js — GUARDIA UNIVERSAL DE MESA al final del update():
+    barrido de TODOS los huesos en el marco del ctx (el root está DESPEGADO
+    del rig durante el tick — los matrixWorld de los huesos ya viven en
+    rig-local) contra la huella XZ; VIOLACIÓN = hueso dentro de la huella
+    por debajo del borde superior − 2 cm de piel (atravesar la losa) o
+    hueso de TORSO (cadera/columna/pecho/cuello/cabeza/hombro) dentro de la
+    huella a CUALQUIER altura (el cuerpo jamás queda encima de la mesa) →
+    empuje de la raíz hacia fuera por z EN el propio frame (tope 0.6 m/
+    frame); los brazos/manos POR ENCIMA de la superficie siguen jugando.
+    Y margen DURO 0.85 también en VR-track (0.34 mild → CUERPO_MARGEN_MESA_M).
+  · public/game.html — (1) bloque IDENTIDAD+SKIN del rival SIEMPRE antes del
+    early-return !activo (el GLB viste al champ aunque el cuerpo esté
+    oculto; la insignia repinta clown/wizard/forajido); (2) _sb.rAvatar
+    wired al rival del champ activo (cara ROBOT de serie sólo sin champ);
+    (3) arteImagen resuelve el registro __PP_RIVAL_AVATARES; (4) el launch
+    registra el BUSTO del rival (arte stateUrls.idle o
+    championships/<id>/assets/idle.webp reencuadrado a 512×512) — la llegada
+    invalida ARTE_CACHE y repinta el marcador; (5) sello 3.18.4-AVT5.
+  · championships/magia/index.js — WIZ_DUEL_Z −3.82→−4.50 (el mago del
+    duelo se retira 1.53 m tras el borde; la esfera queda delante y la
+    composición intacta).
+  · public/sw.js — CACHE crazypp-v3.18.4-AVT5 (borra la caché vieja en
+    activate y precachea game.html + avatar_ik.js arreglados en el SHELL).
+- LECCIÓN DE ESTA FASE (para el registro): el bump de versión SIN
+  PAGES-VERSION.txt alineado dispara el AUTO-ACTUALIZADOR r126 (fetch de
+  PAGES-VERSION.txt a los 2.5 s → mismatch → location.reload() a los 900 ms)
+  — las sondas corrían contra una página que se recargaba sola: rig congelado
+  en −16.2 (el ancla del hall), avatar en bind, serve muerto. Todo el ruido
+  «atascado» de la fase desapareció al alinear PAGES-VERSION.txt (y
+  VERSION.json) con el sello 3.18.4-AVT5. Bisect por parches
+  (scripts/bisect_f326.py): los 6 parches SON innocuos sobre pristine.
+- BATERÍA VERDE (servidor propio :3143, sello 3.18.4-AVT5, secuencial):
+  · probe_guardia_mesa.py — CERTIFICACIÓN EN DOS PASADAS. 1.ª (GUARDIA-F326):
+    10 skins + espejo con penetra=0.000 salvo 4 muestras/880 en «basico»
+    (punta RightHandPinky4 a 1 mm bajo el umbral + HeadTop_End ×3, sin
+    empuje registrado en esas frames — transitorio del ciclo de
+    corrección, auto-corregido, no reproducible en la 2.ª pasada). La
+    sonda medía huesos sin distingir si el cuerpo estaba RENDERIZADO: se
+    endurece (fase 326B) — conteo de violaciones SÓLO con el cuerpo
+    visible (root.visible + cadena de padres, campo vis en cada muestra
+    y en el JSON) + exigencia de evidencia visible en el espejo (≥40/64).
+    2.ª pasada GUARDIA-F326B: PASS — 10 skins + espejo CON CUERPO VISIBLE
+    (vis=80/80 · espejo 64/64), penetra=0.000 y TORSO encima=0 en TODOS,
+    wizard 0/0 (fase A y espejo — el caso testigo del dueño), raíz
+    empujada a −3.978/−3.908 cuando el cuerpo se inclina, hoja IA ≥0.08
+    sobre la losa · fase C flujo real: skin wizard + identidad wizard +
+    registro del busto · 0 pageerrors.
+  · probe_saque325.py PASS (wizard) — hold bola-en-palma 0 m · ancla↔spot
+    0.354 (≤0.45) · cadera −3.82 · el saque vuela y CRUZA LA RED · 0
+    pageerrors.
+  · probe_mide_invasion.py PASS — invasión 0.000 en los 10 skins (hip
+    −3.82).
+  · probe_pala_mesa.py PASS — unidad 9/9 · la hoja IA nunca bajo la losa ·
+    bola montada en la palma · estados serve/rally/point.
+  · probe_rival_champ.py PASS — Locura→clown · Magia→wizard · Oeste→
+    forajido · sin champ → maquina/female (§196 intacto).
+  · probe_contratos_fix.py REVISAR == pristine (quirk i18n de la sonda,
+    verificado en AMBOS árboles).
+- REGOLDEN: golden 11a2ce7ce1e79def04a3f60f85f783cc27dd2fa84cff16830b82cdd
+  e531104a0 (3,358,984 B) · Física c04/c05 intocada (2cefe047).
+- LECCIÓN DE SONDAS (fase 326B): un muestreo externo al rAF ve estados
+  intermedios del ciclo pose→guardia→render; contar violaciones sobre
+  huesos NO renderizados infla falsos positivos — separar siempre
+  visible/oculto (vis por muestra) y exigir evidencia del caso visible
+  (espejo) antes de certificar.

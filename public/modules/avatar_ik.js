@@ -499,6 +499,11 @@ export function createSkinnedAvatarSystem(THREE) {
   const _qIdW = new THREE.Quaternion(0, 0, 0, 1);
   const _qScaleW = new THREE.Quaternion();
   const _eulerTmp = new THREE.Euler(0, 0, 0, 'YXZ');
+  /* AVT5 · fase 326 · GUARDIA UNIVERSAL DE MESA — temporales (cero allocs
+   * por frame) y la FAMILIA TORSO que jamás entra en la huella a ninguna
+   * altura (los brazos/manos POR ENCIMA de la superficie siguen jugando). */
+  const _vSweepW = new THREE.Vector3();
+  const _RE_TORSO_MESA = /hip|spine|chest|pelvis|torso|abdomen|neck|head|shoulder|clav/i;
   /* MEJORAS 1–5 · temporales de la base de mano / pala / twist (el estado
    * vivo por-avatar nace dentro de bindGlbAvatar; aquí SOLO temporales) */
   const _EJE_X = new THREE.Vector3(1, 0, 0);
@@ -3513,7 +3518,11 @@ export function createSkinnedAvatarSystem(THREE) {
       const baseMinDepth = ctx.tableHalfLength +
         Math.max(CUERPO_MARGEN_MESA_M, hipFwdClip + 0.08);
       const minDepthU = vrTrack
-        ? ctx.tableHalfLength + 0.34
+        /* AVT5 · fase 326 · regla del dueño PARA TODOS los avatares 3D:
+         * margen DURO 0.85 también en VR-track/mirror — el 0.34 mild
+         * dejaba el cuerpo del espejo sobre la mesa cuando el rival se
+         * inclinaba (la guardia universal de abajo es el cinturón). */
+        ? ctx.tableHalfLength + CUERPO_MARGEN_MESA_M
         : (mcCuerpo
           ? THREE.MathUtils.lerp(baseMinDepth, 0.28, sideClearSmooth)
           : Math.max(CUERPO_MARGEN_MESA_M, 0.22 - 0.12 * lungeT) +
@@ -5523,6 +5532,46 @@ export function createSkinnedAvatarSystem(THREE) {
       } else {
         ultimaPose.clonListo = false;
         ultimaPose.palaYAxisY = 1;
+      }
+
+      /* AVT5 · fase 326 · GUARDIA UNIVERSAL DE MESA (regla del dueño, vale
+       * para TODOS los avatares 3D y TODOS los modos — IA, mocap, saque,
+       * VR-track): barrido de TODOS los huesos contra la huella XZ de la
+       * mesa en el MISMO marco que la física c04 (el update mantiene el
+       * root DESPEGADO del rig — los matrixWorld de los huesos ya viven en
+       * rig-local: barrido directo, sin inversión). VIOLACIÓN = hueso
+       * dentro de la huella por debajo del borde superior − 2 cm de piel
+       * (atravesar/golpear la losa) o hueso de TORSO (cadera/columna/
+       * pecho/cuello/cabeza/hombro) dentro de la huella a cualquier altura
+       * (el cuerpo jamás queda «encima de la mesa»). La corrección empuja
+       * la raíz hacia fuera por z EN el propio frame (convergencia 1 frame,
+       * sin damp: la base 0.85 común a todos los caminos hace el barrido
+       * residual; los brazos/manos por encima de la superficie siguen
+       * siendo juego legítimo). */
+      if (ctx && ctx.tableHalfLength > 0) {
+        const cZS = ctx.tableCenterZ, hLS = ctx.tableHalfLength,
+              hWS = ctx.tableHalfWidth;
+        const bordeS = cZS - side * hLS;
+        let pushS = 0;
+        root.updateMatrixWorld(true);
+        root.traverse((oS) => {
+          if (!oS.isBone) return;
+          _vSweepW.setFromMatrixPosition(oS.matrixWorld);
+          if (Math.abs(_vSweepW.x) > hWS ||
+              Math.abs(_vSweepW.z - cZS) > hLS) return;
+          if ((_vSweepW.y < tableTopY - 0.02) ||
+              _RE_TORSO_MESA.test(oS.name || '')) {
+            const profS = (side < 0) ? (_vSweepW.z - bordeS)
+                                     : (bordeS - _vSweepW.z);
+            if (profS > pushS) pushS = profS;
+          }
+        });
+        if (pushS > 0) {
+          const kS = Math.min(pushS + 0.02, 0.6);
+          if (side < 0) root.position.z -= kS;
+          else root.position.z += kS;
+          root.updateMatrixWorld(true);
+        }
       }
       } finally {
         if (_savedParent) {

@@ -98,3 +98,25 @@ física intocada (2cefe047).
 Si tu tema ya aparece como `trabajando` de otro agente: NO lo dupliques;
 elige otro tema o espera. Si vas a tocar `game.html` o `src/` (motor),
 comprueba que nadie más los esté tocando: son zonas de exclusión mutua.
+
+FIX §198 (fase 326 · «Wizard se sigue metiendo todo el cuerpo encima de la
+mesa — sé más riguroso», orden del dueño sobre 3.18.3-AVT5): la fase 325
+medía la huella XZ con y<TY — el cuerpo POR ENCIMA de la superficie nunca se
+midió y VR-track seguía con margen mild 0.34; además el tick retornaba antes
+del bloque 8/9 cuando el cuerpo está oculto (escritorio) → identidad y skin
+del champ muertos en el flujo real (insignia «Máquina»). Fix:
+avatar_ik.js GUARDIA UNIVERSAL (barrido de todos los huesos al final del
+tick — penetración bajo el borde −2 cm o TORSO dentro de la huella a
+cualquier altura → empuje de la raíz en el frame; brazos/manos por encima
+siguen jugando) + margen DURO 0.85 también en VR-track · game.html: bloque
+identidad+skin SIEMPRE (GLB vestido e insignia correctas con el cuerpo
+oculto) + cara del rival en el marcador wired al champ (__PP_RIVAL_AVATARES,
+busto 512×512 del arte del rival registrado en launch) + sello
+3.18.4-AVT5 · magia: el mago del duelo a z −4.50. LECCIÓN: bump de versión
+SIN PAGES-VERSION.txt alineado dispara el auto-actualizador r126
+(location.reload a los 2.5 s) — alinea SIEMPRE el sello en los tres sitios
+(VERSION.json · game.html · PAGES-VERSION.txt). Batería verde: guardia
+CERTIFICADA con cuerpo visible (326B: 10 skins + espejo vis=80/80·64/64 —
+penetra=0 · torso=0 · wizard 0/0) · saque vuela y cruza la red · invasión
+0.000 · palas 9/9 · rivales por campeonato intactos (§196) · física
+intocada (2cefe047).

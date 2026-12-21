@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.18.3-AVT5, fase 325 · los avatares 3D no se meten en la mesa (CUERPO_MARGEN_MESA_M 0.85 en avatar_ik.js) + palas con distancia mínima (piel 0.02) + bola del saque a 0.62 m; golden refrescado por _av3_fix_sello_3183.py (emisión del integrador) — monolito vivo parcheado in situ (src/ congelada)
-327d97810c150d32b873daecf81bddbda6c64553cc8787461a2b6173c256228d
+# SHA256 del game.html que produjo esta división (3.18.4-AVT5, fase 326 · guardia universal de mesa (barrido de huesos + margen 0.85 en VR-track) + identidad del rival de campeonatos siempre (insignia + skin del GLB oculto) + cara del rival en el marcador (__PP_RIVAL_AVATARES) + mago del duelo a z −4.50; golden refrescado por _avt5_regolden_f326.py — monolito vivo parcheado in situ (src/ congelada)
+11a2ce7ce1e79def04a3f60f85f783cc27dd2fa84cff16830b82cdde531104a0

@@ -5184,6 +5184,8 @@ const __PP_TELE = (() => {
       case 'champion': return gaIdParte(d && d.id);
       case 'stage':
         return gaIdParte(d && d.id) + ':' + String((d && (d.n | 0)) || 0);
+      case 'stage_fps':
+        return gaIdParte(d && d.id) + ':' + String((d && (d.n | 0)) || 0);
       case 'champ_rank': return gaIdParte(d && d.champ);
       default: return '';
     }
@@ -5202,6 +5204,7 @@ const __PP_TELE = (() => {
       case 'perfil': return gaNum(d.el);
       case 'primer_rally': return gaNum(d.lat);
       case 'vr_latido': return gaNum(d.huecoMedio);
+      case 'stage_fps': return gaNum(d.fpsAvg);
       case 'freeze_report': return gaNum(d.gapo);
       default: return null;
     }
@@ -20720,6 +20723,15 @@ class PingPongGame {
         ver: 'XR1',
       };
     } catch (eXR1A) { /* entorno sin window */ }
+    // FLU1 (fase 326) · KILL-SWITCH del dueño — window.__PP_FLU1_TUNE:
+    // sonda de cadencia por prueba (P1 de docs/PLAN-FLU1.md). enabled=0 →
+    // sonda INERTE al frame siguiente (sin ventanas ni eventos — patrón
+    // XR1/SON18). Los demás knobs se reservan a las palancas P2-P5.
+    try {
+      if (!window.__PP_FLU1_TUNE) {
+        window.__PP_FLU1_TUNE = { enabled: 1, ver: 'FLU1' };
+      }
+    } catch (eF1K) { /* entorno sin window */ }
     try {
       window.__PP_XR_HZ = () => ({
         pref: this.xrPref,
@@ -39497,6 +39509,60 @@ class PingPongGame {
     } catch (ePP) { return false; }
   }
 
+  /** FLU1 · fase 326 · SONDA DE CADENCIA POR PRUEBA (P1 de docs/PLAN-FLU1.md).
+   *  Gancho ÚNICO por frame (animate, tras el filtro XR1). Mide SOLO mientras
+   *  hay una prueba de campeonato activa (this.champs.testActive — etapas
+   *  2/4: asedio, arkanoid, orbes, dianas, tren, reactor, escudo) y AL
+   *  CERRARSE la ventana suelta UN evento «stage_fps» por la casa
+   *  (__PP_TELE → D1 eventos.json + GA). fpsAvg sobre la ventana entera;
+   *  fpsMin = el peor frame instantáneo (1000/gapMax, sin buckets: cero
+   *  asignaciones por frame — doctrina de la casa). Los saltos ≥1 s (pestaña
+   *  oculta, GL perdido) no contaminan el gap máximo. n = stage del módulo
+   *  activo (semántica del propio módulo); el embudo «stage» sigue siendo
+   *  la línea canónica. Kill-switch: window.__PP_FLU1_TUNE.enabled = 0. */
+  _flu1Sonda(time) {
+    if (!(time >= 0)) return;                         // frame sin marca: fuera
+    const tune = (typeof window !== 'undefined') ? window.__PP_FLU1_TUNE : null;
+    if (tune && tune.enabled === 0) return;           // kill-switch: inerte
+    const mgr = this.champs;
+    const ta = !!(mgr && mgr.testActive);
+    if (ta !== this._flu1Ta) {
+      if (ta) {                                       // abre ventana (intento)
+        this._flu1T0 = time;
+        this._flu1Last = time;
+        this._flu1Frames = 0;
+        this._flu1MaxGap = 0;
+      } else if (this._flu1T0 >= 0) {                 // cierra: emite UNA vez
+        const msT = Math.max(1, time - this._flu1T0);
+        const m = mgr ? mgr.mod : null;
+        const fpsAvg = Math.round((this._flu1Frames * 1000 / msT) * 10) / 10;
+        const fpsMin = this._flu1MaxGap > 0
+          ? Math.round((1000 / this._flu1MaxGap) * 10) / 10
+          : null;
+        const idF = (mgr && mgr.activeId) ? mgr.activeId
+          : (m && m.man && m.man.id) ? m.man.id : '?';
+        const nF = (m && typeof m.stage === 'number') ? m.stage : null;
+        try {
+          if (window.__PP_TELE && window.__PP_TELE.ev) {
+            window.__PP_TELE.ev('stage_fps', {
+              id: idF, n: nF, fpsAvg: fpsAvg, fpsMin: fpsMin,
+              ms: Math.round(msT), frames: this._flu1Frames,
+            });
+          }
+        } catch (eF1T) { /* la telemetría jamás rompe la prueba */ }
+        this._flu1T0 = -1;                            // guard: sin doble emisión
+      }
+      this._flu1Ta = ta;
+    } else if (ta) {                                  // frame dentro de la prueba
+      const gapF = time - this._flu1Last;
+      if (gapF > 0 && gapF < 1000) {                  // salto de pestaña: fuera
+        if (gapF > this._flu1MaxGap) this._flu1MaxGap = gapF;
+        this._flu1Frames++;
+      }
+      this._flu1Last = time;
+    }
+  }
+
   megaEnabled() {
     if (this.palaMejorada === false) return false;
     // r25 (v3.6.120) · etapas 2/4: ni gatillo, ni carga, ni icono.
@@ -48895,6 +48961,7 @@ class PingPongGame {
     // asignaciones; solo actúa en sesión XR viva (72/90/120 Hz, Quest 3).
     try { this._updateXrFrameRateGovernor(this._xrLastWorkMs); } catch (eXG) { /* nunca rompe */ }
     try { this._xr1FiltroPala(); } catch (eX1F) { /* XR1: nunca rompe */ }
+    try { this._flu1Sonda(time); } catch (eF1S) { /* FLU1: nunca rompe */ }
     const _xrWorkT0 = (typeof performance !== 'undefined') ? performance.now() : 0;
     // r87 · RED SOCIAL: latidos/polls espaciados (fetch cada 10-30 s) —
     // corren SIEMPRE (también congelados y en 2D: el medallón es del menú)

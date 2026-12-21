@@ -16408,3 +16408,14 @@ MERGE (prueba algebraica de la inercia de la guardia f326) + DEPLOY
   3.19.1-AVT5 · game.html byte-exacto 094a212a (3,372,763 B) · sw CACHE
   crazypp-v3.19.1-AVT5 · avatar_ik.js byte-exacto 0d9c9e9b (409,597 B) ·
   catálogo v2 + GLBs ×10 al byte · portada V3.19.1-AVT5.
+
+## §200-ter · AVT5 · ANEXO ARBITRAJE — auditoría del reporte «bolas altas + punto siempre al rival» (w/arbitraje-audit, sin cambios de código)
+
+Reporte del dueño post-deploy 3.19.1-AVT5. Auditoría de lectura del monolito (sin tocar física ni árbitro, 2cefe047 intacto):
+
+· La IA dispara desde el INTERCEPTO (r99, línea 11202) y la hoja física del rival acopla al IK visual (paddleBladeCenterW → aiPaddleMesh) — la posición del IK ES la posición del golpe.
+· Margen 0.85 (f325) → hoja lejos → disparo lejano hacia blanco profundo (depth ≤0.94 de media mesa) → arcos altos («las bolas que lanzan son más altas»).
+· Bola alta → bote en el campo del dueño con salto alto/largo → 2º bote (dbl_opp) o muerte en floor (noret) antes de la devolución → Rules.handleEvents concede el punto al rival en el mismo frame y `if (this.state !== 'rally') break` descarta el paddle tardío del dueño («aunque yo lo devuelva de forma correcta»).
+· La lógica de Rules (9688-9806) es ITTF-correcta (bote propio → bote rival → doble bote / no return); NO se toca.
+· Cadena cerrada por el fix fase 328 YA PUBLICADO: pages sirve version=3.19.1-AVT5 (verificado en vivo); con la hoja cerca los arcos y los contactos vuelven al estado «como antes que no había problemas de arbitraje» que pide el dueño.
+· Salvaguarda: si con 3.19.1-AVT5 en el casco persistiera el punto injusto, reproducir con sonda antes de tocar Rules (se necesita el campeonato/golpe exacto del dueño).

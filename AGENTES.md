@@ -194,3 +194,22 @@ DEPLOY 3.19.1-AVT5 EN VIVO: pages c9c8581e1 · CDN 6/6 al dígito (golden
 (2cefe047) · siguiente: sesión P1 del dueño en el casco → palancas P2-P5
 (PLAN-FLU1) · verificar en vivo el caso testigo del dueño (wizard) en el
 salón real.
+
+ARBITRAJE-BOLAS-ALTAS (zcode-fix · 2026-12-21): reporte del dueño tras el
+deploy de 3.19.1-AVT5 — «bolas más altas + golpe frontal de devolución del
+rival sin contacto visual + el árbitro concede SIEMPRE ese punto aunque
+devuelva bien; si no hay solución, volver a acercar al rival como antes».
+AUDITORÍA (sin tocar código): (1) el disparo del rival sale del INTERCEPTO
+y la hoja física acopla al IK (paddleBladeCenterW) → con el margen 0.85
+(f325, la build que el dueño jugaba) el disparo partía lejano hacia blanco
+profundo 0.94 = arcos altos; (2) el salto alto/largo provocaba 2º bote o
+floor antes de la devolución del dueño → Rules (ITTF-correcto: dbl_opp /
+noret + corte de estado rally) concede el punto al rival y descarta el
+golpe tardío; (3) «no llega visualmente» = el mismo bug de posición (ya
+medido: hoja 0.18-0.20 · raíz siguiendo · contacto 0.384/0.557 en 3.19.1).
+VEREDICTO: el árbitro está BIEN — la causa era la entrada (posición), que
+el fix fase 328 (YA PUBLICADO en pages, verificado version=3.19.1-AVT5 en
+vivo) restaura. Acción del dueño: recargar el casco (el SW crazypp-v3.19.1-
+AVT5 borra la caché vieja) y re-probar. Si el punto injusto persistiera
+con rivales cerca, se necesita el campeonato/golpe exacto para reproducir
+con sonda (Rules no se toca sin repro).

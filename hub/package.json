@@ -1,0 +1,39 @@
+{
+  "name": "crazypp-hub",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3001",
+    "dev:smb": "node scripts/dev-smb.mjs",
+    "build": "next build",
+    "prepare-standalone": "node scripts/prepare-standalone.mjs",
+    "start": "node scripts/start-hub.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "sync-assets": "node scripts/sync-assets.mjs",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "lucide-react": "^0.525.0",
+    "next": "^16.1.1",
+    "qrcode": "^1.5.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.186.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^22",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "^0.186.0",
+    "eslint": "^9",
+    "eslint-config-next": "^16.1.1",
+    "sharp": "^0.34.1",
+    "tailwindcss": "^4",
+    "tsx": "^4.19.3",
+    "typescript": "^5"
+  }
+}

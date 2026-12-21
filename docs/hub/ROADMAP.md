@@ -1,0 +1,44 @@
+# CrazyPP Hub — Hoja de Ruta y Pizarra de Trabajo
+
+## Estado General
+- [x] **Fase 0 — Auditoría y Arquitectura** (Completada · 2026-12-20)
+  - Auditoría completa de repositorio (`3.16.0-AUD18` + Servidor Autoritativo v2), perfiles locales (`window.__PP_PERFILES`), activos 3D de Máquina (`maquina.glb` + `avatar_ik.js` + mocaps), `tv.html` y `rally3d.js`.
+  - Decisión confirmada: `crazypp.kendra.es` para el Hub (`/`) y `/play` para CrazyPP VR.
+- [x] **Fase 1 — MVP del CrazyPP Hub** (Completada · 2026-12-20)
+  - [x] 1.1 Documentación base y configuración Caddy de referencia (`docs/hub/*`, `deploy/podman/Caddyfile.hub.example`)
+  - [x] 1.2 Scaffolding aislado en `CrazyPP/hub/` (Next.js 16 + TS strict + Tailwind v4 + Three.js 0.186)
+  - [x] 1.3 Optimización reproducible de `maquina.glb` (`12.67 MB -> 0.76 MB`) y staging de activos reales
+  - [x] 1.4 Prototipo visual 3D de Máquina (Híbrido Idle + IK 2 huesos + dedos + LookAt + pedestal holográfico + arco de 6 paneles + responsive + fallback 2D)
+  - [x] 1.5 Secciones iniciales (`Conoce CrazyPP`, `Entrar en VR`, `Mi Club`, `En Directo` con Demo IA 3D, `Juega sin Visor` con *Desafío de Máquina*, `Competiciones`)
+  - [x] 1.6 Captación Beta (`/api/beta`) + Panel Admin protegido (`/admin/beta`)
+  - [x] 1.7 Pruebas automatizadas (IK + Beta API), build y verificación de cero regresiones en VR
+- [x] **Fase 2 — Identidad, Cuentas y Vinculación QR** (Completada · 2026-12-20)
+  - [x] 2.1 Registro, inicio/cierre de sesión, recuperación single-use, sesiones revocables y RGPD (`export`/`delete`)
+  - [x] 2.2 Perfil global, avatares reales opcionales, controles de privacidad y vista pública `/u/[handle]`
+  - [x] 2.3 Flujo QR completo (`/link`, `/api/link/qr/*`, multi-perfil por casco, confirmación explícita y desvinculación)
+  - [x] 2.4 Motor de reconciliación por tipo de dato (`LOCAL_ONLY`, `CurrencyLedger`, `SET_UNION`, `MAX_MERGE`, `DELTA_QUEUE`, `LWW_PER_FIELD`) + cliente opt-in VR (`hub-vr-sync.js`)
+  - [x] 2.5 Panel administrativo de usuarios y auditoría (`/admin/users`) + pruebas automatizadas de seguridad y sync
+- [x] **Fase 3 — Clubes 3D y Chat Compartido VR/Web** (Completada · 2026-12-21)
+  - [x] 3.1 Clubes (`public|private|closed`), roles en servidor (`owner|captain|recruiter|member`), invitaciones con caducidad/límites/revocación y solicitudes
+  - [x] 3.2 Sala 3D personalizable parametrizada (`ClubRoomScene.ts`: mesa ITTF, `pala_pro.glb`, muro escudo, pantallas 3D de noticias y presencia)
+  - [x] 3.3 Chat compartido VR ↔ Web en tiempo real (SSE `/stream` + REST cookie/token VR), moderación (silenciar, eliminar, reportar, bloquear) y notificaciones
+  - [x] 3.4 Página compartible `/clubs/[slug]`, panel `/admin/clubs`, extensión del SDK VR (`hub-vr-sync.js`) y pruebas automatizadas
+- [x] **Fase 4 — Espectador, Repeticiones 3D y Highlights Compartibles** (Completada · 2026-12-21)
+  - [x] 4.1 Formato compacto de frames/eventos, interpolación fiel `O(log N)` y almacenamiento comprimido `gzip`
+  - [x] 4.2 Reproductor 3D (`ReplayViewer3D.ts`: play/pause, scrub, velocidades `0.25×`–`1.5×`, 3 cámaras, anillo de bote y marcador sincronizado)
+  - [x] 4.3 Integración en `EN DIRECTO` (Demo IA / Repeticiones 3D / Highlights) + páginas compartibles `/replays/[id]` y `/highlights/[slug]` con metadatos sociales
+  - [x] 4.4 Grabador read-only 30 Hz en `hub-vr-sync.js` (0 cambios en `PAL1`) + pruebas automatizadas y `SPECTATOR.md`
+- [~] **Fase 5 — Minijuegos Web Ampliados, Retos y Rankings Web** (Pausada por decisión de producto; se conserva el minijuego MVP *Desafío de Máquina* sin cambios)
+- [x] **Fase 6 — Competición Persistente (Glicko-2), Ligas, Torneos, Analítica y Despliegue Independiente** (Completada · 2026-12-21)
+  - [x] 6.1 Motor matemático Glicko-2 oficial (`glicko2.ts`) con decaimiento RD por inactividad, tiers y detector de anomalías de integridad VR (`PAL1`)
+  - [x] 6.2 Repositorio competitivo (`competition-store.ts`): temporadas, historial de rating, clasificación de clubes, torneos (`single_elim` con BYEs y `round_robin`) y programa de embajadores
+  - [x] 6.3 Endpoints públicos, autenticados e ingesta protegida (`POST /api/competitions/matches` exige `GAME_SERVER_SECRET` o `HUB_ADMIN_TOKEN`; rechaza clientes web con `403`)
+  - [x] 6.4 Sección `Competiciones` de 4 pestañas + panel administrativo `/admin/competitions` con cola de revisión de integridad y analítica agregada RGPD-safe
+  - [x] 6.5 Empaquetado Podman rootless independiente (`Containerfile.hub` + `crazypp-hub.container`) + documentación `DEPLOYMENT.md` y `SECURITY.md` + pruebas automatizadas
+- [x] **Ampliación — Anuncios Holográficos de Máquina** (Completada · 2026-12-21)
+  - [x] Coreografía 3D de señalamiento frontal + shader GLSL de desintegración/rematerialización en `MaquinaRig.ts` y sobrecarga del cono en `PortalScene.ts`
+  - [x] Contenedor futurista multiformato (texto/imagen/vídeo/audio/CTA) + consola `/admin/announcements` con subida directa de archivos y streaming `Range 206`
+- [x] **Ampliación — CrazyPP Live 3D Broadcast (Fases A, B Hub y C)** (Completada · 2026-12-21)
+  - [x] Auditoría real de avatares/rigs/tracking + contratos `AvatarManifest` v1 y `PoseStream` v1 (`docs/hub/LIVE_3D_BROADCAST.md`)
+  - [x] Adaptador read-only Meta Quest (`live-pose-adapter.js`) + benchmark A/B/C (`off | pose_only | pose_and_sport`) + broker SSE con `late-join`
+  - [x] Escena independiente `/live/broadcast` con 7 avatares reales optimizados (`basico`, `female`, `maquina`, `clown`, `wizard`, `astro`, `forajido`), agarre shakehand, cámaras adaptativas, puente binario v2 (`0xA1`/`0xA2`) y exportación directa a Repeticiones 3D (`/replays/[id]`)

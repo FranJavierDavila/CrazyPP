@@ -1,0 +1,28 @@
+# Podman Quadlet rootless para CrazyPP Hub (https://crazypp.kendra.es/)
+# Instalación en servidor Linux:
+#   cp crazypp-hub.container ~/.config/containers/systemd/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now crazypp-hub.service
+
+[Unit]
+Description=CrazyPP Hub (Next.js Standalone · Portal 3D, Cuentas, Clubes y Competición)
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=localhost/crazypp-hub:latest
+ContainerName=crazypp-hub
+PublishPort=127.0.0.1:3001:3001
+Volume=%h/crazypp-hub-data:/app/data:Z
+EnvironmentFile=%h/.config/crazypp-hub/hub.env
+ReadOnly=false
+NoNewPrivileges=true
+DropCapability=ALL
+
+[Service]
+Restart=always
+RestartSec=5
+TimeoutStartSec=90
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,102 @@
+{
+  "hero": {
+    "es": {
+      "eyebrow": "ECOSISTEMA CRAZY PING PONG VR · v3.16",
+      "title": "Física real de tenis de mesa. Personalidad arcade en Meta Quest.",
+      "summary": "CrazyPP combina un motor físico propio con efecto Magnus, colisiones continuas CCD y red blanda con rivales IA tácticos, palas personalizables y modo multijugador autoritativo."
+    },
+    "en": {
+      "eyebrow": "CRAZY PING PONG VR ECOSYSTEM · v3.16",
+      "title": "Real table tennis physics. Arcade personality on Meta Quest.",
+      "summary": "CrazyPP combines a custom physics engine with Magnus spin, continuous CCD collisions and soft net physics with tactical AI rivals, customizable paddles and authoritative multiplayer."
+    }
+  },
+  "pillars": [
+    {
+      "id": "physics",
+      "accent": "#35e0ff",
+      "es": {
+        "title": "Motor físico propio (FIS1–FIS7)",
+        "body": "Integración en rejilla fija de 480 Hz invariante a 72/90/120 Hz, efecto Magnus real, roce de cinta de red y respuesta táctil háptica modulada."
+      },
+      "en": {
+        "title": "Custom Physics Engine (FIS1–FIS7)",
+        "body": "480 Hz fixed-grid integration invariant across 72/90/120 Hz, real Magnus curve, net tape spin kick and modulated haptic feedback."
+      }
+    },
+    {
+      "id": "paddles",
+      "accent": "#ffd257",
+      "es": {
+        "title": "Palas PAL1 y Entrenamiento Pro",
+        "body": "Catálogo de palas realistas y arcade con características diferenciadas por cara, ejercicios de precisión y progreso local sin registro obligatorio."
+      },
+      "en": {
+        "title": "PAL1 Paddles & Pro Training",
+        "body": "Catalog of realistic and arcade paddles with distinct rubber properties, precision drills and local progress with zero mandatory signup."
+      }
+    },
+    {
+      "id": "ai",
+      "accent": "#fb7185",
+      "es": {
+        "title": "5 estilos tácticos de IA (AI_STYLE)",
+        "body": "Looper, Chopper, Allround, Counter y Arcade: cada rival lee tu efecto, adapta su ritmo y reacciona con personalidad propia."
+      },
+      "en": {
+        "title": "5 Tactical AI Styles (AI_STYLE)",
+        "body": "Looper, Chopper, Allround, Counter and Arcade: every rival reads your spin, adapts tempo and reacts with distinct personality."
+      }
+    },
+    {
+      "id": "vr",
+      "accent": "#34d399",
+      "es": {
+        "title": "WebXR directo en Meta Quest",
+        "body": "Sin tiendas pesadas ni descargas eternas: entra desde Meta Quest Browser en /play, instálalo como PWA y juega incluso sin conexión."
+      },
+      "en": {
+        "title": "Instant WebXR on Meta Quest",
+        "body": "No massive downloads: launch straight from Meta Quest Browser at /play, install as a PWA and play even offline."
+      }
+    }
+  ],
+  "rivals": [
+    {
+      "id": "maquina",
+      "image": "/assets/rivals/avt_maquina.png",
+      "es": { "name": "Máquina", "role": "Anfitrión y Primer Rival", "style": "Precisión robótica adaptable" },
+      "en": { "name": "Máquina", "role": "Host & First Rival", "style": "Adaptive robotic precision" }
+    },
+    {
+      "id": "clown",
+      "image": "/assets/rivals/avt_clown.png",
+      "es": { "name": "Clown", "role": "Campeonato Locura", "style": "Efectos impredecibles y caos" },
+      "en": { "name": "Clown", "role": "Madness Championship", "style": "Unpredictable spins & chaos" }
+    },
+    {
+      "id": "wizard",
+      "image": "/assets/rivals/avt_wizard.png",
+      "es": { "name": "Wizard", "role": "Campeonato Magia", "style": "Curvas imposibles y control arcano" },
+      "en": { "name": "Wizard", "role": "Magic Championship", "style": "Arcane curves & control" }
+    },
+    {
+      "id": "forajido",
+      "image": "/assets/rivals/avt_forajido.png",
+      "es": { "name": "Forajido", "role": "Campeonato Oeste", "style": "Remates secos y duelos rápidos" },
+      "en": { "name": "Outlaw", "role": "West Championship", "style": "Sharp smashes & fast duels" }
+    },
+    {
+      "id": "astro",
+      "image": "/assets/rivals/avt_astro.png",
+      "es": { "name": "Astro", "role": "Estación Orbital", "style": "Trayectorias largas y defensa alta" },
+      "en": { "name": "Astro", "role": "Orbital Station", "style": "Long arcs & high defense" }
+    },
+    {
+      "id": "zombi",
+      "image": "/assets/rivals/avt_zombi.png",
+      "es": { "name": "Zombi", "role": "Campeonato Halloween", "style": "Resistencia incansable" },
+      "en": { "name": "Zombie", "role": "Halloween Championship", "style": "Relentless stamina" }
+    }
+  ]
+}

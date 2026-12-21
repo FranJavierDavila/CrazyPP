@@ -16330,3 +16330,16 @@ SELLO DE PARCHE 3.19.1-AVT5 (fase 328, scripts/_sello_3191.py, patrón §195): 6
 QA: qa_flu1_p1.py TODO OK sobre el árbol sellado (0 pageerror · 0 console.error · sonda end-to-end · kill-switch · regreso por cauce real locura). probe_contacto_329 PASS. Física intocada (2cefe047).
 
 PENDIENTES PARA EL DUEÑO: (1) magia WIZ_DUEL_Z −4.50 (fase 326): el mago del DUELO quedó a 1.53 m tras el borde cuando el cuerpo GLB estaba clavado a −3.82 — con el cuerpo volviendo a jugar cerca, el dueño decide si vuelve a −3.82 (composición aprobada v2.71/v2.75). (2) La sesión P1 FLU1 en el casco (stage_fps) sigue en pie. (3) Re-ejecutar la barrida completa de guardia (10 skins) antes del merge.
+
+## §200-bis · AVT5 · fase 328 · ANEXO POST-MERGE — auditoría del doble merge + regolden + certificación sobre main mergado (w/regolden-3191)
+
+El dueño MERGEÓ PR #8 (11:15Z, dc66209b) por su mano. Antes había entrado PR #7 (feat/v2-authoritative-server-podman, 09:44Z, a14a4552 — Hub completo + anuncios holográficos + live 3D broadcast + despliegue Podman 1-comando) que REESCRIBIÓ el monolito (+1174/−955) y tocó avatar_ik (−168) y VERSION.json/sw.js/hub. Auditoría del árbol mergado:
+
+· avatar_ik.js en main = BYTE A BYTE el fix fase 328 (0d9c9e9b40c00cb1 en ambos) — el merge de 3 vías restauró los presets de fase 323 que PR #7 había recortado.
+· El monolito mergado conserva el acople del rival (paddleBladeCenterW feed + aiPaddleMesh.visible = palaBase && !activoCuerpo) y PR #7 NO tocó la zona AV/árbitro (0 líneas de esas zonas en su diff).
+· node --check del monolito mergado (3,372,763 B) y de avatar_ik: OK.
+· El golden del sello quedó DESFASADO (artefacto real 094a212a vs 122ac1d2 registrado, que era el árbol SIN Hub) → RE-GOLDEN de contabilidad en w/regolden-3191: VERSION.json golden/tamano + GOLDEN_SHA256.txt con la explicación. Ni el artefacto ni el CACHE cambian.
+
+CERTIFICACIÓN sobre main MERGADO (probe_contacto_329.py MERGED): PASS — contacto wizard avg 0.384 / p95 0.557 (n=20) · rally clown p95 0.479 (n=22) · raíz siguiendo la pala (−3.25..−3.69) · pies=0 · penetra=0 · torso=0 · hoja ≥0.02 · 0 pageerror. Comparativa con lo roto (BASELINE sobre 3.19.0): contacto 0.520/0.697 · raíz clavada −3.82 · espejo 0.851.
+GUARDIA 10 SKINS (probe_guardia_mesa.py GUARDIA-MERGED): PASS — 10/10 skins verdes (penetra=0.000 · torso=0 · raíz siguiendo −3.25..−3.98 · vis 80/80) · espejo vis=64/64 penetra=0 torso=0 · FASE C flujo real magia: skin wizard montado con identidad/rival/registro correctos · 0 pageerror · build 3.19.1-AVT5.
+DESPLIEGUE: producción (pages) sigue en 3.19.0-FLU1 ROTA — esta ronda despliega 3.19.1-AVT5 con deploy_pages.py --push (humo incluido) tras el commit del regolden; la caché SW nueva (crazypp-v3.19.1-AVT5) llevará el avatar_ik arreglado al casco aunque el fetch falle (lección §195).

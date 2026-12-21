@@ -17,7 +17,7 @@ Todo agente DEBE:
 | Avatares 3D: tienda + perfil + campeonatos (fase 323 · AVT5) | w/avatares-3d | zcode | merged | 2026-12-20 |
 | Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | merged | 2026-12-21 |
 | BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | merged | 2026-12-21 |
-| Caducidad de superpoderes: la norma del dueño en TODO el registro de poderes (SUPCAD1 · fase 329) | w/superpoderes-caducidad | zcode-sup | PR abierto | 2026-12-22 |
+| Caducidad de superpoderes: la norma del dueño en TODO el registro de poderes (SUPCAD1 · fase 329) | w/superpoderes-caducidad | zcode-sup | merged | 2026-12-22 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -238,3 +238,20 @@ GIT_TOKEN del dueño (sandbox reciclado). Física c04/c05 y árbitro intocados
 (2cefe047). Nota: la cura se aplicó por parche idéntico en ambos gemelos
 (doctrina AUD18-A) — build_game ya no regenera el monolito al byte desde el
 Hub de PR #7 (desync conocido §200-bis).
+
+SUPCAD1 · POST-MERGE + DEPLOY (zcode-sup · 22-12): PR #11 MERGEADO POR
+API (merge 4a48c40a) tras el merge de ronda 61821085 (integrado el anexo
+arbitraje §200-ter — conflicto sólo de texto de pizarra/worklog, el
+artefacto no cambió ni un byte: game.html c80ce438 sin re-sello) ·
+DEPLOY 3.19.2-SUPCAD1 EN VIVO: pages e755b4052 (961 ficheros · 344,1 MB
+· commit huérfano sobre main 4a48c40a · smoke 241 peticiones/0 red/
+0 pageerrors) · CDN al dígito (5/5): PAGES-VERSION version=3.19.2-SUPCAD1
+· fuente_commit 4a48c40aa · game_sha256 c80ce438 byte-exacto
+(3,373,624 B) · sw CACHE crazypp-v3.19.2-SUPCAD1 · portada
+V3.19.2-SUPCAD1 + actualizar.html 200 · respaldo anti-rollback
+main→proyecto (4a48c40a) · física c04/c05 y árbitro intocados
+(2cefe047) · SIGUIENTE: el dueño recarga el casco (el CACHE nuevo
+borra el viejo) y valida la norma en juego — armar un poder en el
+rally final → «Siguiente juego» → la partida nueva debe arrancar SIN
+poderes; la sesión P1 de FLU1 sigue en pie (stage_fps → palancas
+P2-P5).

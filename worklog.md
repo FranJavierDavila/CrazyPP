@@ -16409,6 +16409,17 @@ MERGE (prueba algebraica de la inercia de la guardia f326) + DEPLOY
   crazypp-v3.19.1-AVT5 · avatar_ik.js byte-exacto 0d9c9e9b (409,597 B) ·
   catálogo v2 + GLBs ×10 al byte · portada V3.19.1-AVT5.
 
+## §200-ter · AVT5 · ANEXO ARBITRAJE — auditoría del reporte «bolas altas + punto siempre al rival» (w/arbitraje-audit, sin cambios de código)
+
+Reporte del dueño post-deploy 3.19.1-AVT5. Auditoría de lectura del monolito (sin tocar física ni árbitro, 2cefe047 intacto):
+
+· La IA dispara desde el INTERCEPTO (r99, línea 11202) y la hoja física del rival acopla al IK visual (paddleBladeCenterW → aiPaddleMesh) — la posición del IK ES la posición del golpe.
+· Margen 0.85 (f325) → hoja lejos → disparo lejano hacia blanco profundo (depth ≤0.94 de media mesa) → arcos altos («las bolas que lanzan son más altas»).
+· Bola alta → bote en el campo del dueño con salto alto/largo → 2º bote (dbl_opp) o muerte en floor (noret) antes de la devolución → Rules.handleEvents concede el punto al rival en el mismo frame y `if (this.state !== 'rally') break` descarta el paddle tardío del dueño («aunque yo lo devuelva de forma correcta»).
+· La lógica de Rules (9688-9806) es ITTF-correcta (bote propio → bote rival → doble bote / no return); NO se toca.
+· Cadena cerrada por el fix fase 328 YA PUBLICADO: pages sirve version=3.19.1-AVT5 (verificado en vivo); con la hoja cerca los arcos y los contactos vuelven al estado «como antes que no había problemas de arbitraje» que pide el dueño.
+· Salvaguarda: si con 3.19.1-AVT5 en el casco persistiera el punto injusto, reproducir con sonda antes de tocar Rules (se necesita el campeonato/golpe exacto del dueño).
+
 ## §202 · SUPCAD1 · fase 329 · LA NORMA DEL DUEÑO EN TODO EL REGISTRO DE PODERES — caducidad al terminar la partida, sin traspaso a la siguiente (w/superpoderes-caducidad)
 
 NORMA DEL DUEÑO (21-12): «es preciso recordar que los superpoderes se mueren cuando termina una partida y no se pueden conservar para la siguiente». REVISIÓN pedida y ejecutada sobre main 8e2f369 (fase 328-bis · sello 3.19.1-AVT5 · golden 094a212a).
@@ -16425,4 +16436,4 @@ SELLO DE PARCHE 3.19.2-SUPCAD1 (scripts/_sello_3192.py, patrón §195 + lección
 
 NOTA DE DOCTRINA (para el integrador): build_game.py NO regenera el monolito al byte desde el merge del Hub (PR #7) — el ensamblado (43354ba3) difiere del artefacto vivo (094a212a/c80ce438) en el Hub y las 2 reescrituras de rutas relativas; la cura se aplicó por parche idéntico en ambos gemelos (doctrina AUD18-A / «diff del monolito = fuente» §193). El regolden de contabilidad deja GOLDEN_SHA256.txt apuntando al artefacto vivo, patrón w/regolden-3191.
 
-PENDIENTES DEL DUEÑO/INTEGRADOR: (1) GIT_TOKEN para push de w/superpoderes-caducidad + PR y merge; (2) deploy de staging 3.19.2-SUPCAD1 (deploy_pages.py --push — el CACHE nuevo lleva el fix al casco); (3) la sesión P1 de FLU1 en el casco sigue en pie (stage_fps).
+PENDIENTES DEL DUEÑO/INTEGRADOR: (1) GIT_TOKEN recibido — PUSH + PR #11 hechos esta ronda (22-12); (2) deploy de staging 3.19.2-SUPCAD1 (deploy_pages.py --push — el CACHE nuevo lleva el fix al casco); (3) la sesión P1 de FLU1 en el casco sigue en pie (stage_fps).

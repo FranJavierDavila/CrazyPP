@@ -1,10 +1,10 @@
 {
-  "version": "3.19.1-AVT5",
-  "fase": 328,
-  "faseNombre": "AVT5 · fase 328 · CONTACTO REAL DEL RIVAL (bug grave del dueño 21-12: rivales lejos de la mesa + pala sin contacto visual): avatar_ik revierte el margen duro 0.85 de fase 325 y la persecución de alcance vuelve a ACERCAR la cadera a la pala en todos los caminos (VR-track mild 0.34); la regla del dueño «ningún pie bajo la losa» se sostiene ahora con CLAMP DE PIES hueso a hueso en la guardia universal (corrección stateless post-mocap, profundidad medida desde el borde PROPIO — el empuje de raíz de fase 326 jamás disparó: medía contra el borde lejano); hombros/clavículas eximidos de la familia torso (son del brazo). Física c04/c05 y árbitro intactos (2cefe047) · sello de parche para llevar el módulo arreglado al casco (avatar_ik en el SHELL del SW)",
+  "version": "3.19.2-SUPCAD1",
+  "fase": 329,
+  "faseNombre": "SUPCAD1 · fase 329 · LA NORMA DEL DUEÑO EN TODO EL REGISTRO DE PODERES: el hook onMatchStart (FASE 41) añadía _poderesCortina() tras _megaNormReset() — los 9 poderes posteriores a r25 (fenix/crono/oscuridad/prisma/onda/salva/ancla/bolaloca/cripto) cruzaban vivos a la partida siguiente si el rally final terminó con ventana armada (oscuridad 20 s; el «Siguiente juego» del FIN1 rearranca en el mismo tick). Punto único, idempotente; física y árbitro intocados (2cefe047)",
   "sdk": "1.6.0",
   "fecha": "2026-12-21",
-  "hub": "v3191-avt5",
+  "hub": "v3192-supcad1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
-  "tamano": 3372763,
-  "golden": "094a212a00a94e76615c1afb7258a0d282c0fcb8f5c0740d39c51480faae5caf"
+  "tamano": 3373624,
+  "golden": "c80ce438a40b3eb760cbf65dea7369106d666d7006668cb48e0a7ffc2ea73b52"
 }

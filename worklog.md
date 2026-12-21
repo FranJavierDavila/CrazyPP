@@ -16437,3 +16437,93 @@ SELLO DE PARCHE 3.19.2-SUPCAD1 (scripts/_sello_3192.py, patrón §195 + lección
 NOTA DE DOCTRINA (para el integrador): build_game.py NO regenera el monolito al byte desde el merge del Hub (PR #7) — el ensamblado (43354ba3) difiere del artefacto vivo (094a212a/c80ce438) en el Hub y las 2 reescrituras de rutas relativas; la cura se aplicó por parche idéntico en ambos gemelos (doctrina AUD18-A / «diff del monolito = fuente» §193). El regolden de contabilidad deja GOLDEN_SHA256.txt apuntando al artefacto vivo, patrón w/regolden-3191.
 
 PENDIENTES DEL DUEÑO/INTEGRADOR: (1) GIT_TOKEN recibido — PUSH + PR #11 hechos esta ronda (22-12); (2) deploy de staging 3.19.2-SUPCAD1 (deploy_pages.py --push — el CACHE nuevo lleva el fix al casco); (1)-(2) HECHOS esta ronda (22-12): GIT_TOKEN recibido — PUSH de w/superpoderes-caducidad (858c664) + merge de ronda origin/main→rama (61821085: §200-ter antes de §202, artefacto intocado) + PR #11 abierto y MERGEADO por API (4a48c40a) + DEPLOY staging 3.19.2-SUPCAD1: pages e755b4052 (961 ficheros · 344,1 MB) con smoke 241/0/0 y CDN al dígito (game.html byte-exacto c80ce438 · sw crazypp-v3.19.2-SUPCAD1 · portada V3.19.2-SUPCAD1 · actualizar.html 200) · respaldo main→proyecto al día (4a48c40a). (3) PENDIENTE: prueba del dueño en el casco (recarga forzada por CACHE nuevo) + sesión P1 de FLU1 (stage_fps).
+
+## §203 · FIS4 · fase 330 · PESO DE LA BOLA — calibración de la
+sensación del golpeo en AJUSTES › JUEGO (informe del dueño 21-12:
+«varios jugadores me han dado feedback... se siente muy ligera la bola,
+que a poco que le des la mandas fuera del campo... si dentro de ajustes
+tenemos algún parámetro que pueda ajustar esa sensación para adaptarla a
+la forma más realista estaría bien»)
+
+- COLISIÓN DE RONDA RESUELTA HACIA ADELANTE (regla §201, nunca renumerar):
+  mientras esta ronda trabajaba sobre 3.19.1-AVT5, la ronda paralela
+  SUPCAD1 (fase 329 · §202 · caducidad de poderes) mergeó y deployó
+  3.19.2-SUPCAD1 (golden c80ce438). Esta fase pasa a 330/§203/sello
+  3.19.3-FIS4 (> 3.19.2-SUPCAD1) y el parche se RE-APLICÓ sobre el árbol
+  mergado (las 11 anclas ×1 en c80ce438 — el hook de poderes y el PESO no
+  se solapan una coma).
+- DIAGNÓSTICO MEDIDO (public/game.html + physics_engine.js, sin tocarlos):
+  la transferencia pala→bola es elástica contra una superficie CINEMÁTICA
+  (salida ≈ vs·(1+e) − e·vb — collidePaddle phys.js:1717): la masa de la
+  bola NO entra en el modelo (la pala la impone la mano). La «masa
+  percibida» depende de los topes r113 (paddleVelClamp 16 · maxBallSpeed
+  18, petición del dueño «la velocidad de los golpes fuertes no es real»):
+  un gesto de muñeca CASUAL (5-8 m/s, el tracking lo pilla entero) salía a
+  10-13 m/s (36-47 km/h) — un drive amateur real — y un swing medio tocaba
+  el techo de 18 (65 km/h). Trayectoria plana + esa velocidad = bola LARGA:
+  la queja exacta. La física ES realista (gravedad, arrastre ITTF,
+  restituciones); le faltaba MASA PERCIBIDA en la transferencia.
+- FIX (todo en public/game.html — physics_engine.js BYTE-EXACTO 2cefe047,
+  el motor lee DIMS EN RUNTIME):
+  · PESO_BOLA_PRESETS tras el cierre de DIMS: ligera 1.00/16/18 (r113
+    exacto) · normal 0.78/13/15 (DEFAULT) · pesada 0.62/10/12.5.
+  · Escala de transferencia en el bucle de palas del jugador (tras
+    updatePaddleSim): _ppPesoBolaAplica re-afirma el preset POR FRAME y
+    ps.vel se multiplica por la escala — SOLO la velocidad de CONTACTO
+    (velInst/Kalman y el detector de glitches quedan crudos; re-cálculo
+    por frame = no acumulativa; la IA —computeShotVelocity— y la pala del
+    rival humano no pasan por el bucle).
+  · ONLINE escribe SIEMPRE r113 exacto (16/18, escala 1.0) aunque la
+    preferencia personal quede guardada: física compartida determinista
+    para ambos peers, cero divergencia (mismo criterio que la dificultad:
+    la fila no cambia nada con net.online).
+  · Constructor: pp_peso_bola_v1 (default normal) + aplica; setPesoBola()
+    junto a setDifficulty(); case 'peso' en el despachador (bloqueado en
+    online); trío de placas LIGERA/NORMAL/PESADA en AJUSTES › JUEGO (como
+    la DIFICULTAD) + hint_peso; i18n es/en (peso_lbl, peso_ligera/normal/
+    pesada, msg_peso, msg_peso_net, hint_peso).
+  · window.__PP_PESO_BOLA expone {presets, aplica, id(), escala()} para
+    QA/sondas.
+- ARNÉS (scripts/arnes_fis4_peso_bola.mjs — motor REAL byte-exacto, PRNG
+  sembrado, TODO OK 9/9):
+  · toque casual (pala 5, bola 4): 11.27 → 9.46 → 8.07 m/s
+    (41 → 34 → 29 km/h) — el gesto que se iba larga ya es un golpe de
+    rally que entra.
+  · drive (pala 9, bola 5): 18.0 → 14.9 → 12.5 m/s (65 → 54 → 45 km/h).
+  · smash máximo (pala 20): techo honesto 18 → 15 → 12.5 m/s
+    (65 → 54 → 45 km/h) — los golpes fuertes SIGUEN sintiéndose fuertes
+    (jerarquía r113 intacta), pero el techo acompaña al preset.
+  · freno monótono pesada<normal<ligera en 3/3 escenarios · caps
+    respetados 3/3 · salida hacia el rival 9/9 (la escala jamás invierte
+    el cruce).
+- BATERÍA DE REGRESIÓN VERDE (servidor :3143, sello 3.19.3-FIS4, golden
+  dadc7b06, física 2cefe047 INTACTA — re-ejecutada COMPLETA sobre el árbol
+  mergado SUPCAD1+FIS4):
+  · probe_peso_fis4 PESO-FIS4 PASS — sello · presets exactos · default
+    normal · setPesoBola persiste y aplica al instante · recarga restaura
+    · online→escala 1.0 con preferencia intacta · trío dibujado en
+    AJUSTES › JUEGO · 0 pageerrors (14/14).
+  · probe_contratos_fix CONTRATOS-FIS4-ES PASS (con pp_lang=es forzado —
+    el «REVISAR» del primer pase es el quirk i18n preexistente de la
+    sonda, §197/§201: veredicto final exige 'Locura' en el lockTxt y en
+    EN sale «unlocked by playing the locura Championship»).
+  · probe_rival_champ RIVAL-FIS4 PASS — sin champ→maquina · locura→clown
+    · magia→wizard · oeste→forajido · LS female→female · 0 pageerrors.
+  · probe_guardia_mesa GUARDIA-FIS4 PASS — 10 skins + espejo:
+    penetra=0.000 y torso_encima=0 en TODOS (wizard 0/0, el caso testigo
+    del dueño) · mirror vis=64/64 · fase C flujo real wizard · 0
+    pageerrors.
+  · probe_saque325 SAQUE-FIS4 PASS — el saque natural con el preset
+    NORMAL vuela y CRUZA LA RED (S4) · bola-en-palma 0 · ancla↔spot 0.369
+    ≤0.75 · cadera −3.549 ≤−3.47 · toes=0 · 0 pageerrors.
+  · probe_pala_mesa PALA-FIS4 PASS — unidad 9/9 poses hostiles · pala IA
+    baja máx 0 m · mano↔bola saque 0.394 · estados cycling · 0 pageerrors.
+  · probe_mide_invasion INVASION-FIS4 — 10 skins peor_invasion_m=0 salvo
+    female 0.004 m (yema LeftHandIndex4: la clase «MANOS jugando sobre la
+    mesa POR ENCIMA», §197 — transitorio de juego, no cuerpo) ·
+    hoja_bajo_superficie=0 en todos · 0 pageerrors.
+- SELLO DE PARCHE 3.19.3-FIS4 (6 sellos físicos + regolden): game.html
+  const VERSION + verBadge · sw.js CACHE crazypp-v3.19.3-FIS4 (borra la
+  caché vieja y precachea el monolito ARREGLADO) · espejos src c00/
+  03_body · VERSION.json/GOLDEN_SHA256 (golden dadc7b06, 3,380,253 B) ·
+  PAGES-VERSION.txt local.

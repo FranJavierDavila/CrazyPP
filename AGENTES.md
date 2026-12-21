@@ -255,3 +255,23 @@ borra el viejo) y valida la norma en juego — armar un poder en el
 rally final → «Siguiente juego» → la partida nueva debe arrancar SIN
 poderes; la sesión P1 de FLU1 sigue en pie (stage_fps → palancas
 P2-P5).
+
+
+FIS4 · FASE 330 (2026-12-22, sobre el árbol mergado SUPCAD1 — colisión de
+ronda resuelta hacia adelante): PESO DE LA BOLA — calibración de la sensación
+del golpeo (feedback de jugadores, informe del dueño: «se siente muy ligera,
+a poco que le des la mandas fuera del campo»). DIAGNÓSTICO: transferencia
+elástica contra superficie cinemática + topes r113 (pala 16 · bola 18) → un
+gesto casual de 5-8 m/s salía a 36-47 km/h y se iba LARGA. FIX (todo en
+game.html; physics_engine.js BYTE-EXACTO 2cefe047, el motor lee DIMS en
+runtime): AJUSTES › JUEGO › PESO DE LA BOLA — trío Ligera (r113 exacto) /
+Normal (DEFAULT, escala 0.78 · pala 13 · bola 15) / Pesada (0.62 · 10 ·
+12.5), persistente pp_peso_bola_v1; escala de transferencia sobre ps.vel
+SOLO en el bucle de palas del jugador (velInst/glitches crudos, no
+acumulativa, IA y rival humano intactos); ONLINE SIEMPRE r113 exacto
+(determinismo compartido). Arnés motor real: toque casual 41→34→29 km/h ·
+techo de smash 65→54→45 km/h · monótono 9/9. Batería VERDE: peso 14/14 ·
+contratos (quirk i18n §197 documentado) · rivales clown/wizard/forajido ·
+guardia 10 skins+espejo penetra=0/torso=0 (wizard 0/0) · saque vuela y cruza
+con preset normal · palas 9/9 · invasión 0 (salvo yema 4 mm clase manos) ·
+golden dadc7b06 (3,380,253 B) · física intocada (2cefe047).

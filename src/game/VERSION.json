@@ -1,10 +1,10 @@
 {
-  "version": "3.19.2-SUPCAD1",
-  "fase": 329,
-  "faseNombre": "SUPCAD1 · fase 329 · LA NORMA DEL DUEÑO EN TODO EL REGISTRO DE PODERES: el hook onMatchStart (FASE 41) añadía _poderesCortina() tras _megaNormReset() — los 9 poderes posteriores a r25 (fenix/crono/oscuridad/prisma/onda/salva/ancla/bolaloca/cripto) cruzaban vivos a la partida siguiente si el rally final terminó con ventana armada (oscuridad 20 s; el «Siguiente juego» del FIN1 rearranca en el mismo tick). Punto único, idempotente; física y árbitro intocados (2cefe047)",
+  "version": "3.19.3-FIS4",
+  "fase": 330,
+  "faseNombre": "FIS4 · fase 330 · PESO DE LA BOLA (feedback de jugadores, informe del dueño: «se siente muy ligera la bola, a poco que le des la mandas fuera del campo»): calibración de la sensación del golpeo en AJUSTES › JUEGO — trío Ligera/Normal/Pesada (persistente pp_peso_bola_v1, default NORMAL). La transferencia pala→bola es elástica contra superficie cinemática (salida ≈ vs·(1+e) − e·vb) y los topes r113 (pala 16 · bola 18) convertían un gesto casual de 5-8 m/s en un golpe de 36-47 km/h que se va larga. El preset escribe LOS MISMOS knobs del motor EN RUNTIME (DIMS.paddleVelClamp/maxBallSpeed — physics_engine.js sin tocar, sha 2cefe047 intacto) más una ESCALA de transferencia sobre ps.vel (ligera 1.00/16/18 · normal 0.78/13/15 · pesada 0.62/10/12.5); velInst/Kalman y el detector de glitches quedan crudos, la IA y el rival humano no pasan por el bucle. Online escribe SIEMPRE r113 exacto (física compartida determinista). Arnés: toque casual 41→34→29 km/h, techo de smash 65→54→45 km/h, freno monótono 9/9, caps OK",
   "sdk": "1.6.0",
-  "fecha": "2026-12-21",
-  "hub": "v3192-supcad1",
+  "fecha": "2026-12-22",
+  "hub": "v3193-fis4",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
-  "tamano": 3373624,
-  "golden": "c80ce438a40b3eb760cbf65dea7369106d666d7006668cb48e0a7ffc2ea73b52"
+  "tamano": 3380253,
+  "golden": "dadc7b06537531c3b157dd79a73c247b70c12db7c8ef99e3b7e2b6e0e555bc2f"
 }

@@ -15,7 +15,7 @@ Todo agente DEBE:
 | Sello 3.17.0-XR1 (emisión integrador post-merge XR1) | w/xr1-sello | zcode-xr | merged | 2026-12-19 |
 | Rayos VR persistentes tras la cartela de fin (fase 322 · RAY1) | w/rayos-cartela | zcode | merged | 2026-12-19 |
 | Avatares 3D: tienda + perfil + campeonatos (fase 323 · AVT5) | w/avatares-3d | zcode | merged | 2026-12-20 |
-| Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | PR abierto (#6) | 2026-12-21 |
+| Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | merged | 2026-12-21 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -107,10 +107,28 @@ prueba: c12 mide frames/gap máximo mientras this.champs.testActive y al
 cerrarse la ventana suelta UN evento 'stage_fps' {id, n, fpsAvg, fpsMin,
 ms, frames} por la casa (__PP_TELE → D1 eventos + GA) — kill-switch del
 dueño window.__PP_FLU1_TUNE.enabled=0 (patrón XR1) · §3.3 del plan
-(oeste/halloween/orbital) · sello de parche 3.19.0-FLU1 (fase 326): el
+(oeste/halloween/orbital) · sello de parche 3.19.0-FLU1 (fase 327): el
 casco recibe la sonda con el CACHE nuevo (lección §195). El arnés
 headless (flu1_arnes.py) queda para la ronda siguiente según el §7 del
 plan, cuando el dueño juegue la sesión P1 en el casco.
+FASE 2 MERGED (PR #6, merge b7ac4475 · 2026-12-21): P1 stage_fps en el
+monolito + §3.3 completado + sello de parche 3.19.0-FLU1 (fase 327,
+golden 3370472a, 3,362,436 B). COLISIÓN DE RONDA resuelta hacia
+adelante: la ronda AVT5 «guardia universal» entró directa en main
+(085757a7) con la fase 326 y el sello 3.18.4-AVT5 — merge de main en la
+rama, su §198 intacto (esta ronda pasa a §199/fase 327), espejos de
+sello c00/03_body/hub re-alineados primero a 3.18.4 (su ronda no los
+sincronizó — cadena §193 restaurada) y sello re-emitido encima. QA
+doble verde: qa_flu1_p1.py TODO OK ×3 (pre-sello · sellado · mergado
+sellado) y probe_guardia_mesa.py PASS (10/10 skins penetra 0.000 ·
+MIRROR wizard · fase C magia wizard montado · 0 pageerrors) sobre el
+artefacto mergado y sellado. EN STAGING: pages b76561d5d (960 ficheros
+· 344,1 MB · smoke 240 peticiones/0 red/0 pageerrors) · EN VIVO
+verificado: version 3.19.0-FLU1 · fuente_commit b7ac4475 ·
+game_sha256 3370472a · CACHE crazypp-v3.19.0-FLU1 · respaldo
+main→proyecto al día. SIGUIENTE: sesión P1 del dueño en el casco (las
+4 pruebas; stage_fps llega por intento a D1/GA) → palancas P2-P5 según
+los datos · arnés flu1_arnes.py la próxima ronda.
 
 Si tu tema ya aparece como `trabajando` de otro agente: NO lo dupliques;
 elige otro tema o espera. Si vas a tocar `game.html` o `src/` (motor),

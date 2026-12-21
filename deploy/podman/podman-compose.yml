@@ -4,7 +4,7 @@ services:
     container_name: crazypp-redis
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
-      - ./data/redis:/data:Z
+      - ./data/redis:/data
     networks:
       - crazypp
     healthcheck:
@@ -25,7 +25,7 @@ services:
     environment:
       REDIS_URL: redis://crazypp-redis:6379
     ports:
-      - "2567:2567/tcp"
+      - "127.0.0.1:2567:2567/tcp"
       - "40000-40100:40000-40100/udp"
     init: true
     read_only: true
@@ -38,6 +38,26 @@ services:
     depends_on:
       crazypp-redis:
         condition: service_healthy
+    networks:
+      - crazypp
+    restart: unless-stopped
+
+  crazypp-hub:
+    image: localhost/crazypp-hub:latest
+    container_name: crazypp-hub
+    build:
+      context: ../../hub
+      dockerfile: ../deploy/podman/hub/Containerfile.hub
+    env_file:
+      - ./hub.env
+    ports:
+      - "127.0.0.1:3001:3001/tcp"
+    volumes:
+      - ./data/hub:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     networks:
       - crazypp
     restart: unless-stopped

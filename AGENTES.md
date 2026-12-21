@@ -16,7 +16,7 @@ Todo agente DEBE:
 | Rayos VR persistentes tras la cartela de fin (fase 322 · RAY1) | w/rayos-cartela | zcode | merged | 2026-12-19 |
 | Avatares 3D: tienda + perfil + campeonatos (fase 323 · AVT5) | w/avatares-3d | zcode | merged | 2026-12-20 |
 | Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | merged | 2026-12-21 |
-| BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | PR abierto | 2026-12-21 |
+| BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | merged | 2026-12-21 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -171,3 +171,15 @@ CERTIFICADA con cuerpo visible (326B: 10 skins + espejo vis=80/80·64/64 —
 penetra=0 · torso=0 · wizard 0/0) · saque vuela y cruza la red · invasión
 0.000 · palas 9/9 · rivales por campeonato intactos (§196) · física
 intocada (2cefe047).
+
+CONTACTO-RIVAL · POST-MERGE (zcode-fix · 2026-12-21): PR #8 MERGEADO POR EL
+DUEÑO (11:15Z, merge dc66209b) — el fix fase 328 está en main. Auditoría del
+DOBLE merge del día (PR #7 podman/hub 09:44 + PR #8 11:15): avatar_ik.js en
+main BYTE A BYTE el del fix (0d9c9e9b) · acople del rival intacto · node
+--check monolito+avatar_ik OK · probe_contacto_329 sobre main MERGADO: PASS
+(contacto wizard 0.384/0.557 vs 0.520/0.697 del build roto · raíz siguiendo
+−3.25..−3.69 · pies=0 · penetra=0 · torso=0 · 0 pageerror). El monolito
+mergado lleva el Hub de PR #7 → golden re-regoldenado 122ac1d2 → 094a212a
+(tamano 3372763) en rama w/regolden-3191 (PR de contabilidad del sello).
+PRODUCCIÓN (pages) sigue en 3.19.0-FLU1 (ROTA) hasta el deploy de
+3.19.1-AVT5 — en marcha esta misma ronda (deploy_pages.py --push).

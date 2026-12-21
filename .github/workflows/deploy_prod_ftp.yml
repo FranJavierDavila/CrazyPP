@@ -87,7 +87,7 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           # protocol: ftps            # descomenta si tu hosting ofrece FTPS
           # port: 21                  # 21 para FTP/FTPS, 22 para SFTP
-          server-dir: /public_html/   # carpeta publica confirmada por el dueño
+          server-dir: /public_html/play/   # carpeta del juego confirmada por el dueño (22-12: el juego vive en /play)
           exclude: |
             **/.git*
             **/.github/**

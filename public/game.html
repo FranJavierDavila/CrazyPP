@@ -5664,10 +5664,16 @@ const __PP_TELE = (() => {
           var perf = null;
           try {
             var pf = (typeof window !== 'undefined' && window.__PP_PERF) || null;
+            var gW = (typeof window !== 'undefined' && window.__PP_GAME) || null;
             if (pf && typeof pf.status === 'function') {
               var s2 = pf.status();
+              var rInf = (gW && gW.renderer && gW.renderer.info && gW.renderer.info.render) || null;
               perf = { tgt: s2.rate, srate: s2.sessionRate, tier: s2.tier,
-                       sc: s2.scale, fv: s2.fovea, onl: st.partida ? 1 : 0 };
+                       sc: s2.scale, fv: s2.fovea, onl: st.partida ? 1 : 0,
+                       hz: Math.round((gW && gW.xrActualHz) || 0),
+                       cpu: gW && gW._xrEmaMs ? Math.round(gW._xrEmaMs * 10) / 10 : 0,
+                       calls: rInf ? rInf.calls : 0,
+                       tris: rInf ? rInf.triangles : 0 };
             }
           } catch (ePP) { perf = null; }
           var d2 = { dur: Math.round((Date.now() - tvr) / 1000), fps: fpsAvg() };
@@ -56409,9 +56415,9 @@ const PERF_FFR_MODOS = {
  * el perfil genérico baja a 1,10; la Quest 3 mantiene 1,25/90. La fovea
  * nace a 0: la palanca sutil es del GOBERNADOR, no de fábrica. */
 const PERF_TIERS = {
-  quest3: { label: 'Quest 3', scale: 1.25, fovea: 0, rate: 90 },
-  quest2: { label: 'Quest 2', scale: 1.00, fovea: 0, rate: 72 },
-  gen: { label: 'VR', scale: 1.10, fovea: 0, rate: 72 },
+  quest3: { label: 'Quest 3', scale: 1.00, fovea: 0.25, rate: 90 },
+  quest2: { label: 'Quest 2', scale: 1.00, fovea: 0.25, rate: 72 },
+  gen:    { label: 'VR',      scale: 1.00, fovea: 0.25, rate: 90 },
 };
 /* =====================================================================
  *  r76 · FASE 172 · CADENCIA ASEGURADA — el dueño fija la barra: «al
@@ -56480,10 +56486,11 @@ class PerfManager {
       r = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
     } catch (e) { r = ''; }
     this.gpu = r;
-    if (/adreno\s*\(tm\)\s*74\d/i.test(r)) this.tier = 'quest3';
-    else if (/adreno\s*\(tm\)\s*65\d/i.test(r)) this.tier = 'quest2';
-    else if (/adreno|oculus|quest/i.test(r)) this.tier = 'gen';
-    else this.tier = navigator.hardwareConcurrency >= 8 ? 'gen' : 'gen';
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    if (/adreno\s*\(tm\)\s*74\d/i.test(r) || /quest\s*3/i.test(ua)) this.tier = 'quest3';
+    else if (/adreno\s*\(tm\)\s*65\d/i.test(r) || /quest\s*2/i.test(ua)) this.tier = 'quest2';
+    else if (/adreno|oculus|quest/i.test(r) || /oculus|quest/i.test(ua)) this.tier = 'gen';
+    else this.tier = 'gen';
   }
 
   /* ---- perfil guardado por casco (localStorage) ---- */
@@ -56511,11 +56518,8 @@ class PerfManager {
       this.scale = t.scale; this.rate = t.rate;
       if (d && PERF_FFR_MODOS[d.ffr] != null) this.ffr = d.ffr;
     }
-    // r254 · FLUID2 · la fovea es palanca del GOBERNADOR, no de fábrica:
-    // nace SIEMPRE a 0 (imagen completa). r256 · FLUID3 · el save YA NO la
-    // arrastra al nacer — un perfil viejo guardado con 0,55 nacía a 0,30
-    // por el clamp; el gobernador la sube en vivo si el casco lo necesita.
-    this.fovea = 0;
+    // Ola 1 Paso 1: foveación hardware sutil (0.25, imperceptible en el centro, −15–20 % fillrate)
+    this.fovea = PERF_TIERS[this.tier].fovea;
     this.fovea = Math.min(this.fovea, this.foveaMax());
   }
   /** r96 · techo de fovea: el tope del dueño (FFR) o el techo honesto

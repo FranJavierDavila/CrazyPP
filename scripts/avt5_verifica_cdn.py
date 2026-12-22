@@ -87,7 +87,7 @@ chk("avGlb.sys.ajustaFadeMundial" in g_html, "la calibración del fundido AVFADE
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.19.6-F333'" in sw, "CACHE crazypp-v3.19.6-F333")
+chk("const CACHE = 'crazypp-v3.19.6-F333-hub2'" in sw, "CACHE crazypp-v3.19.6-F333-hub2")
 chk("crazypp-v3.19.5-F332" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")

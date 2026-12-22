@@ -16641,3 +16641,95 @@ PESO DE LA BOLA en AJUSTES › JUEGO (petición del dueño al cierre FIS4:
   en §205; el remoto NO movió durante esta ronda (cero colisiones).
 - física c04/c05 y árbitro INTOCADOS (2cefe047) · trío FIS4 (§203) y
   SUPCAD1 (§202) intactos · ZIPs de Release sin cambios (sin --release).
+
+
+## §207 · F332 · fase 332 · SANIDAD DEL ÁRBITRO — el punto NUNCA se
+canta fuera de regla (el estiramiento del Clown/Wizard con bola corta a la
+red ya NO regala el punto al rival) + ESTELA DE LA BOLA OPT-IN (default OFF)
+
+- REPORTE DEL DUEÑO (22-12 sobre 3.19.4-FIS4): «el rival Clown realiza un
+  movimiento de estiramiento para alcanzar una bola corta a la red siempre
+  le da el punto por ganado independientemente de como transcurra el juego,
+  en wizard también me ha parecido que ocurre algo similar... no pueden
+  fallar las reglas del juego. Aprovechamos para eliminar por defecto la
+  estela de la pelota que aparece marcada por defecto y no debe ser así.
+  TENEMOS QUE GARANTIZAR QUE LOS PUNTOS SON CORRECTOS Y REVISAR EL ALCANCE
+  DE LOS GOLPEOS DEL RIVAL para que el partido transcurra conforme a las
+  reglas. Esta iteración debe dejar solucionado y blindado el juego sano al
+  100%.»
+- SANDBOX: reconstruido desde GitHub DOS veces (reciclaje de /tmp en medio
+  de la ronda): clon shallow de main — primera pasada 4614d94 y tras el
+  merge paralelo ENTRA1 (a9530f0: hub AUDIT7/8 + PP_TEL; NO toca game.html:
+  el monolito sigue byte-exacto a82c0e2e del §206, los 6 sellos intactos y
+  el §207 libre). Parche F332 re-aplicado en ambas pasadas con HASH
+  IDÉNTICO 80b49eea (determinismo byte-exacto del script de anclas).
+- AUDITORÍA DE LECTURA (todo el camino del punto): el árbitro Rules (c06)
+  es ITTF-correcto por eventos (bote propio → bote rival → doble bote /
+  muerte / volea / doble golpe) y NO SE TOCA (sus 8 causas revisadas una a
+  una; applyPoint es el ÚNICO camino de punto, fuera del rayo 'elec'). El
+  defecto NO estaba en el árbitro: estaba en el GOLPE DEL RIVAL.
+- CAUSA RAÍZ REPRODUCIDA EN VIVO (scripts/probe_arbitro_estira.py,
+  campeonato real con avatar GLB clown/wizard · DIAGNÓSTICO 10 de 12
+  intentos): el golpe del rival nace del CUERPO LÓGICO de la IA (reach
+  0.21, c05 intocable) y la guardia de CONTACTO REAL del bucle
+  (dHorizRoot > 1.24 && dLastBlade > 0.42 — el avatar del campeonato lejos
+  de la bola corta) cancela el toque DESPUÉS de que _aplicaDisparo YA MUTÓ
+  la bola (b.vel.copy(vReal) en c06). Resultado: bola desviada SIN registro
+  registerPaddleHit → el árbitro conserva lastHitter='player' y cuando la
+  bola desviada muere en el campo del jugador canta 'back_you'/'noret_you'
+  → PUNTO PARA EL RIVAL sin toque real. EXACTO el síntoma del dueño (en
+  clown Y en wizard — la guardia es común a los tres rivales).
+- FIX-ARB1 · REVOCACIÓN HONESTA (contrato r101 ya escrito en el vigía del
+  disparo diferido: «fallo A LA VISTA, el punto lo resuelve la física, NUNCA
+  un golpe fantasma»): (a) SNAPSHOT DE REVOCACIÓN en _aplicaDisparo — vel/
+  spin/marcas de la bola ANTES del toque (c06 + monolito, ancla única);
+  (b) la guardia del bucle, al cancelar (aiHitOk=false), RESTAURA el vuelo
+  del dueño EXACTO y consume el snapshot (monolito — el guard vive en el
+  animate; el snapshot vive en la IA: this.ai._retSnap — el this del guard
+  es el JUEGO, lección de la primera pasada de la cura); (c) limpieza del
+  snapshot cuando el toque SÍ se registra (rama aiHitOk). El estiramiento
+  fallido queda A LA VISTA: la bola sigue su vuelo natural y muere en el
+  campo del rival (doble bote) o en el suelo → PUNTO PARA EL DUEÑO,
+  desenlace reglamentario. El ALCANCE del rival queda gobernado por el AND
+  cuerpo-lógico ∧ avatar-visible: cero golpes desde otro sitio, cero puntos
+  sin toque. Física c04/c05 y árbitro c06 (Rules) INTACTOS (2cefe047).
+- VEREDICTO DE LA CURA EN VIVO (ARB-CURA5 y ARB-CURA-R tras reconstruir):
+  PASS 12/12 en las DOS pasadas — restauración exacta (la 1ª muestra
+  post-guard lleva el vuelo del dueño: vx/vz intactos y vy CAYENDO; el toque
+  cancelado subía con vy≈+3: signo imposible de confundir) · TODOS los
+  puntos cantados de la sesión son 'dbl_opp' PARA EL JUGADOR (el rival se
+  estira, no llega, la bola muere en su campo) · 0 puntos al rival · 0
+  sospechosos C2-global · 0 pageerrors. Los toques legítimos (el avatar
+  alcanza) siguen registrando y el rally continúa.
+- ESTELA F332 (la petición literal): ppxr_trail_v1 pasa a OPT-IN — default
+  OFF (showTrail=false), '1' conserva el opt-in de quien la activó, '0'
+  explícito respetado, toggle del menú íntegro; 7 visibilidades + 2
+  chispas/háptica alineados a === true (monolito + c12; residuo del patrón
+  viejo = 0). probe_estela_f332 PASS 4/4 en ambas pasadas (A limpio OFF ·
+  toggle ON persistente · B opt-in sobrevive la recarga por el cauce REAL
+  exitHall · C opt-out) + física 2cefe047 verificada en el propio probe.
+- BATERÍA DE REGRESIÓN VERDE (servidor :3143, secuencial §198, sobre el
+  árbol parcheado): PESO-F331 PASS (los 4 presets ITTF intactos) ·
+  RIVAL-F332 PASS (locura→clown · magia→wizard · oeste→forajido · LS female
+  · 0 pageerrors) · SAQUE-F332 PASS (S3/S4/S2b/S5) · PALA-F332 PASS ·
+  INVASIÓN-F332 PASS (peor_invasion=0 · hoja bajo superficie=0) ·
+  CONTRATOS-F332-ES PASS (pp_lang=es forzado — quirk i18n preexistente de
+  la sonda, §201/§205) · GUARDIA-F332: 10 skins penetra=0.000 y torso=0 en TODOS (wizard 0/0, caso testigo) · espejo vis=64/64 · fase C flujo real rivalId=wizard · 0 pageerrors — PASS
+- SELLO DE PARCHE 3.19.5-F332 (5 sellos físicos + regolden — el hub queda
+  INTACTO: el merge ENTRA1 reescribió src/app/descargas/page.tsx con el
+  procedimiento AUDIT7/8 y la zona de sellos del hub ya no existe; no es
+  zona del fix): c00 const VERSION · badge monolito (badge+const) · sw.js
+  CACHE crazypp-v3.19.5-F332 (game.html en el SHELL — el fix llega al casco
+  incluso sin red) · PAGES-VERSION · espejos c00/03_body · VERSION.json
+  fase 332 · GOLDEN_SHA256 → golden 23a3739bb6011dc3738084b2e111025983f371cc0a2c62d2a6d5035340c1bbd9 (3,383,739 B).
+- POST-SELLO: node --check módulo OK (3,208,445 B) · PESO re-ejecutado
+  sobre el árbol sellado: los 4 presets/escalas/topes/default/persistencia/
+  online/UI/0-pageerrors TODO OK — el único «FALLO» es la expectativa del
+  SELLO de la sonda de la ronda ANTERIOR (espera 3.19.4-FIS4; el bump a
+  3.19.5-F332 la deja vieja POR DISEÑO — patrón por-deploy §193: la
+  expectativa del sello vivo la lleva el verificador CDN de esta ronda) ·
+  ESTELA re-ejecutada post-sello PASS 4/4.
+- física c04/c05 y árbitro intocados (2cefe047) · FIS4/F331 (§203/§205),
+  SUPCAD1 (§202) y ENTRA1 intactos.
+
+

@@ -478,7 +478,11 @@ export class PingPongGame {
     // listener único, guardia temporal por mando.
     this._lastSelect = [0, 0];
     // ESTELA de la bola (v2.18): conmutable desde el menú y persistente
-    try { this.showTrail = localStorage.getItem('ppxr_trail_v1') !== '0'; } catch { this.showTrail = true; }
+    // F332 · ESTELA OPT-IN (petición del dueño: «eliminar por defecto
+    // la estela de la pelota que aparece marcada por defecto»): OFF de
+    // serie; '1' la conserva para quien la activó; el ajuste del menú
+    // sigue íntegro (el toggle escribe '1'/'0' como siempre).
+    try { this.showTrail = localStorage.getItem('ppxr_trail_v1') === '1'; } catch { this.showTrail = false; }
     // v3.11.2-AVT4 · fase 226 · AVATAR 3D ON/OFF (dueño: «un conmutador
     // para activarlo / desactivarlo de tal forma que si lo desactivamos
     // sólo veamos la raqueta y no todo el resto del cuerpo», en Ajustes ›
@@ -1158,7 +1162,7 @@ export class PingPongGame {
     this._spinAro = spinAro || null;   // BLOC1 · PARTE 1: aro de spin (hijo único precreado)
     this.trailUpdate = trailUpdate;
     this.trailObj = trail;
-    trail.visible = this.showTrail !== false;   // v2.18: interruptor de estela
+    trail.visible = this.showTrail === true;   // v2.18: interruptor · F332 default OFF
     this.ballMesh.position.copy(this.ball.pos);
     this.rig.add(mesh);
     this.rig.add(trail);
@@ -13939,7 +13943,7 @@ export class PingPongGame {
         this.showTrail = !this.showTrail;
         try { localStorage.setItem('ppxr_trail_v1', this.showTrail ? '1' : '0'); } catch { /* */ }
         // v3.6.30 · el hall no muestra estela (su bola está oculta)
-        if (this.trailObj) this.trailObj.visible = this.showTrail && !this.inHall;
+        if (this.trailObj) this.trailObj.visible = this.showTrail === true && !this.inHall;
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.rules.message = T('msg_trail', { v: this.showTrail ? T('yes') : T('no') });
         this.drawMenu();
@@ -20274,7 +20278,7 @@ export class PingPongGame {
           !(this.ball && this.ball.ppTransito)) {
         this.ballMesh.visible = true;
         if (this.trailObj) {
-          this.trailObj.visible = (this.showTrail !== false) && !this.inHall;
+          this.trailObj.visible = this.showTrail === true && !this.inHall;
         }
       }
     }
@@ -20644,7 +20648,7 @@ export class PingPongGame {
         this.ballMesh.visible = true;
       }
       if (this.trailObj) {
-        this.trailObj.visible = (this.showTrail !== false) && !this.inHall;
+        this.trailObj.visible = this.showTrail === true && !this.inHall;
       }
     } else if (this.rules.state === 'rally' && this.ballMesh) {
       this.ballMesh.visible = true;   // red de seguridad r25 (intacta)
@@ -30651,7 +30655,7 @@ export class PingPongGame {
         }
       }
     }
-    if (this.trailObj) this.trailObj.visible = !hide && this.showTrail !== false;
+    if (this.trailObj) this.trailObj.visible = !hide && this.showTrail === true;
     if (this.blob) this.blob.visible = !hide;
   }
 
@@ -30693,7 +30697,7 @@ export class PingPongGame {
       // r23 · la bola vuelve TAL CUAL (la física de red siguió viva detrás
       // del decorado: ni posición, ni velocidad, ni spin se tocan)
       if (this.ballMesh) this.ballMesh.visible = true;
-      if (this.trailObj) this.trailObj.visible = this.showTrail !== false;
+      if (this.trailObj) this.trailObj.visible = this.showTrail === true;
       if (this.blob) this.blob.visible = true;
     } else {
       // v3.5.0-ESC1 · bola limpia al volver a la cancha (nada del hall arrastrado)
@@ -31886,7 +31890,7 @@ export class PingPongGame {
     m.material.opacity = 0.55;
     // r21 · chispas del color de la skin al botar (cosmético, pool fijo)
     try {
-      if (this.chispas && this.showTrail !== false) {
+      if (this.chispas && this.showTrail === true) {
         this.chispas.burst({ x: pos.x, y: pos.y - DIMS.ballRadius + 0.01, z: pos.z }, this._chispaRGB());
       }
     } catch { /* nunca rompe el juego */ }

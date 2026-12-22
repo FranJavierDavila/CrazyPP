@@ -2296,6 +2296,22 @@ export class OpponentAI {
     if (!d) return;
     this._disparo = null;
     const b = d.ball;
+    // F332 · FIX-ARB1 · SNAPSHOT DE REVOCACIÓN: el toque que aquí nace
+    // puede ser CANCELADO a continuación por la guardia de contacto
+    // real del bucle (avatar GLB lejos de la bola — estiramiento para
+    // bola corta a la red). Sin snapshot, esa cancelación dejaba la
+    // bola DESVIADA sin registro en el árbitro → el rally se resolvía
+    // con lastHitter viejo ('back_you'/'noret_you') y el punto caía
+    // SIEMPRE en el rival — la queja del dueño. El snapshot guarda el
+    // vuelo del dueño EXACTO (vel/spin/marcas) para restaurarlo si el
+    // toque no fue real (contrato r101: fallo A LA VISTA, el punto lo
+    // resuelve la física; cero golpes fantasma sin registro).
+    this._retSnap = {
+      ball: b, vel: b.vel.clone(), spin: b.spin.clone(),
+      ef: b.ppEfecto, efT: b.ppEfectoTipo, efL: b.ppEfectoLado,
+      mb: b.ppMagnusBoost, ak: b.ppArcadeKick, po: b.ppPortal,
+      it: b.ppImanTocada, dv: b.ppIman ? b.ppIman.dv : 0,
+    };
     // C1 (r129 · ola 3) · REUTILIZA LA VELOCIDAD DECIDIDA: el solver ya
     // corrió al decidir desde el intercepto (d.pos). Si la bola VIVA llegó
     // a ese punto (|desvío| ≤ 5 cm — la tolerancia del propio solver es

@@ -490,11 +490,26 @@ export function createBall(skin) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  // F332 · estela con PUNTOS REDONDOS suaves (canvas radial — antes era
+  // un cuadrado literal: petición del dueño al renovar el cometa r106)
+  const cvT = document.createElement('canvas');
+  cvT.width = cvT.height = 64;
+  const c2T = cvT.getContext('2d');
+  if (c2T) {
+    const gT = c2T.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gT.addColorStop(0, 'rgba(255,255,255,1)');
+    gT.addColorStop(0.4, 'rgba(255,255,255,0.5)');
+    gT.addColorStop(1, 'rgba(255,255,255,0)');
+    c2T.fillStyle = gT;
+    c2T.fillRect(0, 0, 64, 64);
+  }
+  const texTrail = new THREE.CanvasTexture(cvT);
+  texTrail.colorSpace = THREE.SRGBColorSpace;
   const trail = new THREE.Points(
     geo,
     new THREE.PointsMaterial({
-      color: 0xffffff, size: 0.02, transparent: true, opacity: 0.55,
-      vertexColors: true, depthWrite: false,
+      color: 0xffffff, size: 0.028, transparent: true, opacity: 0.55,
+      vertexColors: true, depthWrite: false, map: texTrail,
     }),
   );
   let idx = 0;
@@ -648,6 +663,23 @@ export function createChispas() {
  *  vel, dt, rgb) con deuda interna — el núcleo solo decide SI.
  *  ===================================================================== */
 export function createEstelaPoder() {
+  // F332 · ADIÓS CUADRADOS: textura radial suave para TODOS los pools de
+  // points (canvas 64, patrón fénix r29 — el punto sin map es un cuadrado
+  // literal y el dueño lo rechazó al renovar el cometa: «nada de
+  // partículas con cuadraditos»).
+  const cvS = document.createElement('canvas');
+  cvS.width = cvS.height = 64;
+  const c2S = cvS.getContext('2d');
+  if (c2S) {
+    const gS = c2S.createRadialGradient(32, 32, 2, 32, 32, 30);
+    gS.addColorStop(0, 'rgba(255,255,255,1)');
+    gS.addColorStop(0.4, 'rgba(255,255,255,0.55)');
+    gS.addColorStop(1, 'rgba(255,255,255,0)');
+    c2S.fillStyle = gS;
+    c2S.fillRect(0, 0, 64, 64);
+  }
+  const texSuave = new THREE.CanvasTexture(cvS);
+  texSuave.colorSpace = THREE.SRGBColorSpace;
   const mk = (N, size, opacity) => {
     const pos = new Float32Array(N * 3);
     const vel = new Float32Array(N * 3);
@@ -660,7 +692,7 @@ export function createEstelaPoder() {
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const mat = new THREE.PointsMaterial({
       size, vertexColors: true, transparent: true, opacity,
-      blending: THREE.AdditiveBlending, depthWrite: false,
+      blending: THREE.AdditiveBlending, depthWrite: false, map: texSuave,
     });
     const pts = new THREE.Points(geo, mat);
     pts.visible = false;

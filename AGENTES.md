@@ -305,3 +305,22 @@ PAGES — push main 947810f · pages e845b80a (smoke 241/0/0) · proyecto
 947810f · CDN 6/6 al dígito (game.html a82c0e2e byte-exacto · sw
 crazypp-v3.19.4-FIS4 · portada V3.19.4-FIS4) · sin colisiones de ronda ·
 física intocada (2cefe047).
+
+F332 · FASE 332 (2026-12-22, en curso): COMETA DEL PODER — reemplazo del
+cometa r106/r107 (petición del dueño: «estela realista e impactante, como
+una cola de cometa pero bien definida, nada de partículas con cuadraditos
+ni la estela actual») + EXPLOSIÓN DE IMPACTO al nivel de la dinamita del
+forajido. Diseño: ribbon continuo (26 muestras del camino REAL de la bola,
+2 vértices/muestra, ancho decreciente 0.062→0.012 m, ShaderMaterial
+aditivo con canvas radial — patrón fénix r29 validado por el dueño) +
+cabeza glow latente; gate: SOLO lanzador (megaActivaMia) SOLO en trayecto
+hacia el rival (vel.z<-0.05) SOLO con ventana de superpoder viva, TODOS
+los poderes (la firma TRAIL_PODER viste el ribbon, incl. el arcoíris vivo
+del prisma); marca _cometaVuelo → la caída en el campo del rival (case
+table) o el golpe de su pala (case paddle) cierra el trayecto con
+explosión (16 brasas radiales + 12 ascuas con gravedad + anillo de onda
+expansiva + flash blanco, pools fijos, this.rig, una sola por envío);
+floor/wall/saque nuevo → disipación silenciosa. KILL DE CUADRADOS: canvas
+radial en los PointsMaterial de la estela base (createBall) y de
+createEstelaPoder (chispa/rastro/humo). Física y árbitro intocados
+(2cefe047).

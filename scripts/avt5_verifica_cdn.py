@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""AVT5 · verificación CDN 7/7 al dígito del deploy 3.19.5-F332 (fase 331, REALISTA ITTF).
+"""AVT5 · verificación CDN al dígito del deploy 3.19.6-F333 (fase 333, ITTF por
+defecto + fundido inferior de los avatares AVFADE-v3).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
- 2) game.html byte-exacto vs golden local a82c0e2e…
- 3) sw.js CACHE crazypp-v3.19.5-F332
+ 2) game.html byte-exacto vs golden local 935c58cc…
+ 3) sw.js CACHE crazypp-v3.19.6-F333
  3b) modules/avatar_ik.js byte-exacto (el cuerpo del rival, SHELL del SW)
  4) catalogo_avatares.json v2 con 10 avatares (elonmusk/trump + miniaturas forajido/zombi)
  5) GLBs de los 10 avatares (200 + tamaño exacto)
- 6) index.html portada con sello V3.19.5-F332
+ 6) index.html portada con sello V3.19.6-F333
 """
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "23a3739bb6011dc3738084b2e111025983f371cc0a2c62d2a6d5035340c1bbd9"
-GOLDEN_IK = "0d9c9e9b40c00cb1de8dffc8b8c2f74a812b07671d0a5c425443aa5cafc1f342"
+GOLDEN = "935c58ccf9dbc4ab64f496e91714b54f32b86a3701923765200d13ca97880c8d"
+GOLDEN_IK = "e3f05ce6e2a17c33ca190b61adc443a850f823997d243fc5d3f349df5d8c93a9"
 TAMANOS = {  # del catálogo v2 verificado en repo
     "maquina": 13280616, "basico": 1125276, "b_female": 1464500, "clown": 1407552,
     "wizard": 2531128, "forajido": 8754840, "zombi": 14417840, "astro": 5863400,
@@ -47,7 +48,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.19.5-F332" in pv:
+        if "3.19.6-F333" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")
@@ -60,7 +61,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.19.5-F332", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.19.6-F333", f"version={campos.get('version')}")
 import os
 CPP_RAIZ = os.environ.get("CPP_RAIZ", "/tmp/cpp_fix")
 try:
@@ -71,21 +72,23 @@ except Exception:
     cabeza = ""
 chk(bool(cabeza) and campos.get("fuente_commit", "").startswith(cabeza),
     f"fuente_commit={campos.get('fuente_commit','')[:9]}… == HEAD local {cabeza}")
-chk(campos.get("game_sha256", "").startswith("23a3739b"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
+chk(campos.get("game_sha256", "").startswith("935c58cc"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
 print("2) game.html byte-exacto vs golden")
 gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
 chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
-chk(b"3.19.5-F332" in gh, "sello 3.19.5-F332 dentro del game.html servido")
+chk(b"3.19.6-F333" in gh, "sello 3.19.6-F333 dentro del game.html servido")
 g_html = gh.decode("utf-8", "replace")
 chk("F332 · FIX-ARB1" in g_html, "el FIX-ARB1 (revocación del toque cancelado) está servido")
 chk("ppxr_trail_v1') === '1'" in g_html, "la estela OPT-IN (default OFF) está servida")
+chk("let _ppPesoBolaId = 'ittf'" in g_html, "el peso de la bola NACE en REALISTA ITTF (F333)")
+chk("avGlb.sys.ajustaFadeMundial" in g_html, "la calibración del fundido AVFADE-v3 está servida")
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.19.5-F332'" in sw, "CACHE crazypp-v3.19.5-F332")
-chk("crazypp-v3.19.4-FIS4" not in sw, "sin rastro del CACHE viejo")
+chk("const CACHE = 'crazypp-v3.19.6-F333'" in sw, "CACHE crazypp-v3.19.6-F333")
+chk("crazypp-v3.19.5-F332" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")
 ik = get("modules/avatar_ik.js", binario=True)
@@ -93,7 +96,9 @@ s_ik = hashlib.sha256(ik).hexdigest()
 chk(s_ik == GOLDEN_IK, f"sha256 {s_ik[:12]}… == {GOLDEN_IK[:12]}… ({len(ik):,} B)")
 chk(b"CUERPO_MARGEN_MESA_M" in ik, "el fix de mesa clara está servido")
 chk(b"_RE_TORSO_MESA" in ik, "la guardia universal con el SIGNO corregido (fase 328) está servida")
-chk("3.17.0-XR1" not in sw, "sin rastro del sello viejo")
+chk(b"vPpWorldY" in ik, "el fundido AVFADE-v3 en ALTURA MUNDIAL está servido")
+chk(b"smoothstep(ppFadeY0, ppFadeY1, vPpWorldY)" in ik, "el degradado alfa malla→vacío está servido")
+chk("3.19.5-F332" not in sw, "sin rastro del sello viejo")
 
 print("4) catálogo v2 en CDN")
 cat = json.loads(get("assets/avatares/catalogo_avatares.json"))
@@ -117,7 +122,7 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.19.5-F332" in idx, "badge V3.19.5-F332 en portada")
+chk("V3.19.6-F333" in idx, "badge V3.19.6-F333 en portada")
 
-print("RESULTADO:", "CDN 6/6 TODO OK" if ok else "CON FALLOS")
+print("RESULTADO:", "CDN TODO OK (3.19.6-F333)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

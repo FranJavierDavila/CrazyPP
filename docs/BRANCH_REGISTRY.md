@@ -1,58 +1,46 @@
 # CRAZYPP · Registro y Control de Ramas Git
 
-> **Última auditoría:** 2026-12-22  
+> **Última auditoría unificada:** 2026-12-22  
 > **Responsable de control:** Arquitecto Jefe (Antigravity)  
-> **Regla de oro:** Toda tarea nueva (propia o de agentes externos como z.ai) nace desde **`feat/v2-authoritative-server-podman`**.
+> **Arquitectura oficial:** **`main`** (integración única) → **`production`** (despliegue automático GHCR `:prod`) + **`pages`** (CDN estático VR).
 
 ---
 
-## 1. Estado actual de todas las ramas (Local y `origin`)
+## 1. Ramas principales activas
 
-| Rama | Commit | Fecha | Estado | Contenido real y regla de uso |
+| Rama | Estado | Propósito |
+| --- | --- | --- |
+| **`main`** | **ACTIVA · RAMA BASE ÚNICA** | Integra el juego VR (`3.19.4-FIS4` + workflow FTP `/public_html/play/`), el Servidor Autoritativo v2, el CrazyPP Hub completo (correo, contacto, Live 3D, `/admin/telemetry`), despliegue Debian 12 y CI GHCR. Toda rama nueva (`w/*`, `fix/*`, `feat/*`) parte de aquí. |
+| **`production`** | **ACTIVA · PROTEGIDA (CI/CD GHCR)** | Dispara `.github/workflows/publish-prod.yml` → publica `ghcr.io/franjavierdavila/crazypp-server:prod` y `ghcr.io/franjavierdavila/crazypp-hub:prod` para `podman auto-update`. Solo se actualiza desde `main` tras validación. |
+| **`pages`** | **AUTOMÁTICA (CDN VR)** | Despliegue estático automático del juego VR (`origin/pages` en `3.19.5-COM1`). No editar manualmente. |
+| **`proyecto`** | **ESPEJO AUTOMÁTICO** | Respaldo espejo de `main` usado por los scripts de `Z User`. |
+| **`backup/avt2-faseB-ready`** | **BACKUP LOCAL** | Snapshot de seguridad local (no subir ni modificar). |
+
+---
+
+## 2. Ramas de trabajo de agentes colaboradores (`z.ai` / `Z User`)
+
+### Pendientes de revisión / merge hacia `main`
+| Rama | Commit | Autor | Contenido | Estado |
 | --- | --- | --- | --- | --- |
-| **`production`** | *(alineada con `feat/v2`)* | 2026-12-22 | **PRODUCCIÓN CI/CD (GHCR `:prod`)** | Rama protegida que dispara `.github/workflows/publish-prod.yml` → publica `ghcr.io/franjavierdavila/crazypp-server:prod` y `ghcr.io/franjavierdavila/crazypp-hub:prod` (modelo Pull `podman auto-update`). Solo promociona el propietario / Arquitecto Jefe. |
-| **`feat/v2-authoritative-server-podman`** | `4681e14f` *(+ workflow CI)* | 2026-12-22 | **ACTIVA · INTEGRACIÓN (pendiente `push`)** | Rama base de desarrollo e integración: juego `v3.16.0-AUD18` (`PAL1`+`FLU1`+`AI_STYLE`+`SON18`) + Servidor Autoritativo v2 + CrazyPP Hub completo + Telemetría unificada + GitHub Actions GHCR. |
-| **`main`** *(local)* | `a50929c8` | 2026-12-14 | **LEGADA · NO FUSIONAR A CIEGAS** | 1 commit delante de `origin/main`. Linaje antiguo `v3.11.76-AV3` (Avatares `AV3` + Telémetro `TEL1/TEL2`). Diverge `29/201` respecto a `feat/v2` porque `game.html` siguió el linaje `AUD18`. |
-| **`origin/main`** | `4f2755df` | 2026-12-14 | **DESACTUALIZADA EN GITHUB** | Congelada en `v3.11.75-TEL2`. |
-| **`fase-c-av3-main`** | `a50929c8` | 2026-12-14 | **REDUNDANTE** | Apunta al mismo commit que `main` local (`v3.11.76-AV3`). Candidata a borrar tras archivar `main`. |
-| **`pages`** / **`origin/pages`** | `06af2302` / `7a970386` | 2026-12-14 | **LEGADA (GitHub Pages)** | Despliegue estático antiguo (divergida 1/1). Ya sustituido por `crazypp.kendra.es`. |
-| **`avt2-fase201`** / **`origin/avt2-fase201`** | `e65f05bc` / `7ec9667d` | 2026-12-09 / 15 | **HISTÓRICA** | Pruebas mocap/SON16 (local 2 commits atrás de `origin`). No usar como base. |
-| **`backup/avt2-faseB-ready`** | `600f477d` | 2026-12-14 | **BACKUP LOCAL** | Snapshot de seguridad Fase A+B. Conservar solo como respaldo. |
+| `origin/w/estela-cometa` | `4c69d005` | `Z User` | `3.19.5-COM1` (estela cometa, ya verificada en `origin/pages`) | **PR abierto hacia `main`** |
+
+### Ramas `w/*` YA fusionadas en `main` (candidatas a borrado en GitHub)
+Las siguientes 11 ramas ya están 100 % integradas en `origin/main` y pueden eliminarse en remoto sin perder historial:
+- `w/arbitraje-audit`, `w/avatares-3d`, `w/contacto-rival`, `w/fluidez-plan`, `w/ftp-dir-play`, `w/pizarra-supcad-cierre`, `w/rayos-cartela`, `w/regolden-3191`, `w/superpoderes-caducidad`, `w/webxr-tune`, `w/xr1-sello`
+- *(También puede retirarse `feat/v2-authoritative-server-podman` una vez subido `main` y `production`.)*
 
 ---
 
-## 2. Acciones recomendadas para el propietario (GitHub)
+## 3. Comandos rápidos para el propietario (PowerShell en `Y:\TRABAJOS\IA\CRAZYPP\CrazyPP`)
 
-Ejecutar desde PowerShell en `Y:\TRABAJOS\IA\CRAZYPP\CrazyPP` con tu usuario autenticado en GitHub:
-
-### A. Publicar integración + primera compilación GHCR (`production`)
+### A. Publicar `main` unificada y promocionar a `production` (dispara GHCR `:prod`)
 ```powershell
-git push -u origin feat/v2-authoritative-server-podman
-git push -u origin production
+git push origin main
+git push origin production
 ```
 
-> Al hacer `push` a `production`, GitHub Actions compila y publica automáticamente:
-> - `ghcr.io/franjavierdavila/crazypp-server:prod`
-> - `ghcr.io/franjavierdavila/crazypp-hub:prod`
-
-### B. (Opcional, cuando quieras que `main` sea la rama única oficial)
-Archiva la `main` antigua como etiqueta inmutable antes de mover `main` al linaje actual:
+### B. (Opcional) Limpiar en GitHub las 11 ramas `w/*` ya fusionadas
 ```powershell
-git tag -a archive/v3.11.76-av3-tel2 a50929c8 -m "Archivo histórico del linaje v3.11.76-AV3 antes de promocionar v2+Hub"
-git push origin archive/v3.11.76-av3-tel2
+git push origin --delete w/arbitraje-audit w/avatares-3d w/contacto-rival w/fluidez-plan w/ftp-dir-play w/pizarra-supcad-cierre w/rayos-cartela w/regolden-3191 w/superpoderes-caducidad w/webxr-tune w/xr1-sello
 ```
-
----
-
-## 3. Registro de ramas de agentes colaboradores (z.ai / tareas paralelas)
-
-Cada vez que un agente de z.ai abra una rama para un arreglo o mejora, se registra aquí hasta que el Arquitecto Jefe la revisa e integra:
-
-| Rama | Agente | Base | Objetivo | Tests / `tsc` | Estado |
-| --- | --- | --- | --- | --- | --- |
-| *(sin ramas activas aún)* | — | `feat/v2-authoritative-server-podman` | — | — | — |
-
----
-
-## 4. Nota sobre archivos locales pendientes de limpieza
-- Existen 21 ficheros PNG antiguos (`public/captura-v234-*.png` .. `public/captura-v249-*.png`) eliminados en el working tree desde antes de la integración del Hub. Ningún agente debe incluirlos en commits no relacionados hasta que el propietario decida restaurarlos o confirmar su borrado en un commit dedicado (`chore: limpiar capturas antiguas`).

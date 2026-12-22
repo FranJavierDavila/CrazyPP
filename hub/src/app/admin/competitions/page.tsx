@@ -179,6 +179,9 @@ export default function AdminCompetitionsPage() {
             <Link href="/admin/announcements" className="text-cyan-300 hover:text-cyan-200">
               Admin Anuncios →
             </Link>
+            <Link href="/admin/telemetry" className="font-semibold text-emerald-300 hover:text-emerald-200">
+              Admin Telemetría →
+            </Link>
           </div>
           <h1 className="text-2xl font-extrabold text-white">
             Administración · Competición, Integridad y Analítica

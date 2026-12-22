@@ -6,6 +6,7 @@ import {
   defaultBetaStore,
   DuplicateEmailError,
 } from "@/lib/beta-store";
+import { notifyBetaApplication } from "@/lib/mailer";
 
 export async function POST(request: Request) {
   const forwarded = request.headers.get("x-forwarded-for") ?? "";
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const validated = BetaCreateSchema.parse(body);
     const created = defaultBetaStore.create(validated);
+    void notifyBetaApplication(created);
     return NextResponse.json(
       {
         ok: true,

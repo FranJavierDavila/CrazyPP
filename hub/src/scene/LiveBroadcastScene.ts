@@ -2,7 +2,10 @@ import * as THREE from "three";
 import { BroadcastAvatarRig } from "./BroadcastAvatarRig";
 import type { ReplayFrame } from "@/lib/replay-types";
 import {
+  AVATAR_CATALOG_HUB,
+  PADDLE_SKIN_STYLES,
   createDefaultManifest,
+  type AvatarCatalogId,
   type AvatarManifest,
   type BroadcastAnimState,
   type BroadcastBallState,
@@ -56,6 +59,7 @@ export class LiveBroadcastScene {
   private cameraMode: BroadcastCameraMode = "lateral";
   private profile: BroadcastDisplayProfile = "desktop";
   private simulationActive = true;
+  private paused = false;
 
   // Estado deportivo visual
   private ballTargetPos = new THREE.Vector3(0, 1.05, 0);
@@ -321,6 +325,70 @@ export class LiveBroadcastScene {
       this.avatarA.resetSequence();
       this.avatarB.resetSequence();
     }
+  }
+
+  public setPaused(paused: boolean): void {
+    this.paused = paused;
+  }
+
+  public restart(): void {
+    this.score = [0, 0];
+    this.games = [0, 0];
+    this.rally = 0;
+    this.lastSpeedKmh = 0;
+    this.simPhase = "serve";
+    this.simServer = "A";
+    this.simFromSide = "A";
+    this.simPhaseT = 0;
+    this.simIsServeFlight = false;
+    this.simBouncedOwn = false;
+    this.simBouncedOpp = false;
+    this.replayRing.length = 0;
+    this.avatarA.resetSequence();
+    this.avatarB.resetSequence();
+    this.lastEventText = "Saque inicial · Exhibición 3D";
+    this.callbacks.onHudUpdate?.({
+      score: [...this.score] as [number, number],
+      games: [...this.games] as [number, number],
+      rally: this.rally,
+      lastSpeedKmh: this.lastSpeedKmh,
+      lastEventText: this.lastEventText,
+    });
+  }
+
+  public randomizeExhibitionMatch(): {
+    manifestA: AvatarManifest;
+    manifestB: AvatarManifest;
+  } {
+    const avatarKeys = Object.keys(AVATAR_CATALOG_HUB) as AvatarCatalogId[];
+    const paddleKeys = Object.keys(PADDLE_SKIN_STYLES);
+
+    const pickIdxA = Math.floor(Math.random() * avatarKeys.length);
+    let pickIdxB = Math.floor(Math.random() * (avatarKeys.length - 1));
+    if (pickIdxB >= pickIdxA) pickIdxB += 1;
+
+    const padIdxA = Math.floor(Math.random() * paddleKeys.length);
+    let padIdxB = Math.floor(Math.random() * (paddleKeys.length - 1));
+    if (padIdxB >= padIdxA) padIdxB += 1;
+
+    const avA = avatarKeys[pickIdxA];
+    const avB = avatarKeys[pickIdxB];
+    const padA = paddleKeys[padIdxA];
+    const padB = paddleKeys[padIdxB];
+
+    const manifestA = createDefaultManifest("A", avA, padA);
+    manifestA.displayName = `${AVATAR_CATALOG_HUB[avA].label.split(" ")[0]} (IA)`;
+    manifestA.clubTag = "DEMO";
+
+    const manifestB = createDefaultManifest("B", avB, padB);
+    manifestB.displayName = `${AVATAR_CATALOG_HUB[avB].label.split(" ")[0]} (IA)`;
+    manifestB.clubTag = "DEMO";
+
+    void this.avatarA.applyManifest(manifestA);
+    void this.avatarB.applyManifest(manifestB);
+    this.restart();
+
+    return { manifestA, manifestB };
   }
 
   /**
@@ -745,54 +813,57 @@ export class LiveBroadcastScene {
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
     this.lastTime = now;
 
-    if (this.cameraMode === "replay" && this.replayRing.length > 10) {
-      this.replayCursorSec = (this.replayCursorSec + dt * 30 * 0.5) % this.replayRing.length;
-      const snap = this.replayRing[Math.floor(this.replayCursorSec)];
-      this.ballTargetPos.set(snap.ballP[0], snap.ballP[1], snap.ballP[2]);
-    } else {
-      if (this.simulationActive) {
-        this.stepDemoSimulator(dt);
+    if (!this.paused) {
+      if (this.cameraMode === "replay" && this.replayRing.length > 10) {
+        this.replayCursorSec = (this.replayCursorSec + dt * 30 * 0.5) % this.replayRing.length;
+        const snap = this.replayRing[Math.floor(this.replayCursorSec)];
+        this.ballTargetPos.set(snap.ballP[0], snap.ballP[1], snap.ballP[2]);
+      } else {
+        if (this.simulationActive) {
+          this.stepDemoSimulator(dt);
+        }
+        if (
+          this.replayRing.length === 0 ||
+          now - this.replayRing[this.replayRing.length - 1].tMs >= 33
+        ) {
+          this.replayRing.push({
+            tMs: now,
+            ballP: [this.ballTargetPos.x, this.ballTargetPos.y, this.ballTargetPos.z],
+            poseA: this.latestPoseA,
+            poseB: this.latestPoseB,
+          });
+          if (this.replayRing.length > 360) this.replayRing.shift();
+        }
       }
-      if (
-        this.replayRing.length === 0 ||
-        now - this.replayRing[this.replayRing.length - 1].tMs >= 33
-      ) {
-        this.replayRing.push({
-          tMs: now,
-          ballP: [this.ballTargetPos.x, this.ballTargetPos.y, this.ballTargetPos.z],
-          poseA: this.latestPoseA,
-          poseB: this.latestPoseB,
-        });
-        if (this.replayRing.length > 360) this.replayRing.shift();
+
+      // Suavizar pelota y estela
+      this.ballMesh.position.lerp(this.ballTargetPos, 1 - Math.exp(-dt * 30));
+      for (let i = this.trailCount - 1; i > 0; i -= 1) {
+        this.trailPositions[i * 3] = this.trailPositions[(i - 1) * 3];
+        this.trailPositions[i * 3 + 1] = this.trailPositions[(i - 1) * 3 + 1];
+        this.trailPositions[i * 3 + 2] = this.trailPositions[(i - 1) * 3 + 2];
       }
+      this.trailPositions[0] = this.ballMesh.position.x;
+      this.trailPositions[1] = this.ballMesh.position.y;
+      this.trailPositions[2] = this.ballMesh.position.z;
+      this.trailLine.geometry.attributes.position.needsUpdate = true;
+
+      // Anillo de bote
+      if (this.bounceRingLife > 0.01) {
+        this.bounceRingLife = Math.max(0, this.bounceRingLife - dt * 3.4);
+        const s = 0.6 + (1 - this.bounceRingLife) * 2.2;
+        this.bounceRing.scale.setScalar(s);
+        (this.bounceRing.material as THREE.MeshBasicMaterial).opacity =
+          this.bounceRingLife * 0.78;
+        this.bounceRing.visible = true;
+      } else {
+        this.bounceRing.visible = false;
+      }
+
+      this.avatarA.update(dt);
+      this.avatarB.update(dt);
     }
 
-    // Suavizar pelota y estela
-    this.ballMesh.position.lerp(this.ballTargetPos, 1 - Math.exp(-dt * 30));
-    for (let i = this.trailCount - 1; i > 0; i -= 1) {
-      this.trailPositions[i * 3] = this.trailPositions[(i - 1) * 3];
-      this.trailPositions[i * 3 + 1] = this.trailPositions[(i - 1) * 3 + 1];
-      this.trailPositions[i * 3 + 2] = this.trailPositions[(i - 1) * 3 + 2];
-    }
-    this.trailPositions[0] = this.ballMesh.position.x;
-    this.trailPositions[1] = this.ballMesh.position.y;
-    this.trailPositions[2] = this.ballMesh.position.z;
-    this.trailLine.geometry.attributes.position.needsUpdate = true;
-
-    // Anillo de bote
-    if (this.bounceRingLife > 0.01) {
-      this.bounceRingLife = Math.max(0, this.bounceRingLife - dt * 3.4);
-      const s = 0.6 + (1 - this.bounceRingLife) * 2.2;
-      this.bounceRing.scale.setScalar(s);
-      (this.bounceRing.material as THREE.MeshBasicMaterial).opacity =
-        this.bounceRingLife * 0.78;
-      this.bounceRing.visible = true;
-    } else {
-      this.bounceRing.visible = false;
-    }
-
-    this.avatarA.update(dt);
-    this.avatarB.update(dt);
     this.updateCamera(dt);
     this.renderer.render(this.scene, this.camera);
   };

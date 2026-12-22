@@ -3,9 +3,11 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { BetaApplication, BetaStatus } from "@/lib/beta-store";
-import { Lock, Download, RefreshCw, ArrowLeft } from "lucide-react";
+import type { ContactMessageRecord, ContactStatus } from "@/lib/contact-store";
+import { Lock, Download, RefreshCw, ArrowLeft, Mail } from "lucide-react";
 
 const STATUS_OPTIONS: BetaStatus[] = ["pending", "invited", "active", "rejected"];
+const CONTACT_STATUS_OPTIONS: ContactStatus[] = ["new", "replied", "archived"];
 
 export default function AdminBetaPage() {
   const [token, setToken] = useState("");
@@ -15,15 +17,24 @@ export default function AdminBetaPage() {
   const [items, setItems] = useState<BetaApplication[]>([]);
   const [summary, setSummary] = useState<Record<string, number>>({});
   const [filter, setFilter] = useState<string>("");
+  const [contactItems, setContactItems] = useState<ContactMessageRecord[]>([]);
+  const [contactSummary, setContactSummary] = useState<Record<string, number>>({});
+  const [notifyEmail, setNotifyEmail] = useState("crazypp2026@gmail.com");
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
 
   async function fetchList(activeToken: string, statusFilter = filter) {
     setLoading(true);
     setError(null);
     try {
       const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
-      const res = await fetch(`/api/admin/beta${qs}`, {
-        headers: { Authorization: `Bearer ${activeToken}` },
-      });
+      const [res, contactRes] = await Promise.all([
+        fetch(`/api/admin/beta${qs}`, {
+          headers: { Authorization: `Bearer ${activeToken}` },
+        }),
+        fetch("/api/admin/contact", {
+          headers: { Authorization: `Bearer ${activeToken}` },
+        }),
+      ]);
       if (res.status === 401) {
         setAuthenticated(false);
         setError("Token de administración inválido o no autorizado.");
@@ -35,6 +46,20 @@ export default function AdminBetaPage() {
       };
       setItems(data.items ?? []);
       setSummary(data.summary ?? {});
+
+      if (contactRes.ok) {
+        const cData = (await contactRes.json()) as {
+          items?: ContactMessageRecord[];
+          summary?: Record<string, number>;
+          notifyEmail?: string;
+          smtpConfigured?: boolean;
+        };
+        setContactItems(cData.items ?? []);
+        setContactSummary(cData.summary ?? {});
+        if (cData.notifyEmail) setNotifyEmail(cData.notifyEmail);
+        setSmtpConfigured(Boolean(cData.smtpConfigured));
+      }
+
       setAuthenticated(true);
     } catch {
       setError("Error de red consultando solicitudes beta.");
@@ -50,6 +75,20 @@ export default function AdminBetaPage() {
 
   async function handleStatusChange(id: string, status: BetaStatus) {
     const res = await fetch("/api/admin/beta", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ id, status }),
+    });
+    if (res.ok) {
+      fetchList(token, filter);
+    }
+  }
+
+  async function handleContactStatusChange(id: string, status: ContactStatus) {
+    const res = await fetch("/api/admin/contact", {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
@@ -106,9 +145,15 @@ export default function AdminBetaPage() {
             >
               Admin Anuncios →
             </Link>
+            <Link
+              href="/admin/telemetry"
+              className="font-semibold text-emerald-300 hover:text-emerald-200"
+            >
+              Admin Telemetría →
+            </Link>
           </div>
           <h1 className="text-2xl font-extrabold text-white">
-            Administración · Solicitudes Beta
+            Administración · Solicitudes Beta y Buzón de Contacto
           </h1>
         </div>
 
@@ -165,7 +210,28 @@ export default function AdminBetaPage() {
           </button>
         </form>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 px-4 py-3 text-xs">
+            <div className="flex items-center gap-2 text-cyan-100">
+              <Mail className="h-4 w-4 text-cyan-300" />
+              <span>
+                Correo oficial de notificaciones:{" "}
+                <strong className="font-mono text-white">{notifyEmail}</strong>
+              </span>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-0.5 font-bold ${
+                smtpConfigured
+                  ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/35"
+                  : "bg-amber-500/20 text-amber-200 border border-amber-400/35"
+              }`}
+            >
+              {smtpConfigured
+                ? "SMTP activo (envío automático a Gmail)"
+                : "Solo buzón local (configura SMTP_* en hub.env para reenvío por email)"}
+            </span>
+          </div>
+
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             {(["total", ...STATUS_OPTIONS] as const).map((k) => (
               <div
@@ -252,6 +318,89 @@ export default function AdminBetaPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Buzón de Contacto */}
+          <section className="space-y-3 pt-4 border-t border-white/10">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-extrabold text-white flex items-center gap-2">
+                <Mail className="h-4 w-4 text-cyan-300" />
+                Buzón de Contacto ({contactSummary.total ?? contactItems.length})
+              </h2>
+              <div className="flex items-center gap-2 text-xs text-slate-300">
+                <span className="rounded-lg bg-amber-400/15 border border-amber-400/30 px-2.5 py-1 text-amber-200 font-semibold">
+                  Nuevos: {contactSummary.new ?? 0}
+                </span>
+                <span className="rounded-lg bg-emerald-400/15 border border-emerald-400/30 px-2.5 py-1 text-emerald-200 font-semibold">
+                  Respondidos: {contactSummary.replied ?? 0}
+                </span>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-slate-950/75">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="border-b border-white/10 bg-slate-900/80 text-slate-300">
+                  <tr>
+                    <th className="px-4 py-3">Remitente</th>
+                    <th className="px-4 py-3">Categoría / Asunto</th>
+                    <th className="px-4 py-3">Mensaje</th>
+                    <th className="px-4 py-3">Fecha</th>
+                    <th className="px-4 py-3">Estado</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10 text-slate-200">
+                  {contactItems.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                        No hay mensajes de contacto registrados todavía.
+                      </td>
+                    </tr>
+                  ) : (
+                    contactItems.map((msg) => (
+                      <tr key={msg.id} className="hover:bg-white/5 align-top">
+                        <td className="px-4 py-3">
+                          <p className="font-semibold text-white">{msg.name}</p>
+                          <a
+                            href={`mailto:${msg.email}?subject=${encodeURIComponent(`Re: ${msg.subject}`)}`}
+                            className="text-xs text-cyan-300 hover:underline"
+                          >
+                            {msg.email}
+                          </a>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="inline-block rounded bg-slate-800 px-1.5 py-0.5 text-[10px] uppercase text-cyan-200 mr-1.5">
+                            {msg.category}
+                          </span>
+                          <p className="font-semibold text-white mt-1">{msg.subject}</p>
+                        </td>
+                        <td className="px-4 py-3 max-w-md whitespace-pre-wrap text-xs text-slate-300">
+                          {msg.message}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap">
+                          {new Date(msg.createdAt).toLocaleString("es-ES")}
+                        </td>
+                        <td className="px-4 py-3">
+                          <select
+                            aria-label={`Estado mensaje de ${msg.email}`}
+                            value={msg.status}
+                            onChange={(e) =>
+                              handleContactStatusChange(msg.id, e.target.value as ContactStatus)
+                            }
+                            className="rounded-lg border border-white/15 bg-slate-900 px-2 py-1 text-xs text-white"
+                          >
+                            {CONTACT_STATUS_OPTIONS.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       )}
     </main>

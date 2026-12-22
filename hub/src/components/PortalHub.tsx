@@ -21,6 +21,7 @@ import { LiveSection } from "./sections/LiveSection";
 import { PlayWebSection } from "./sections/PlayWebSection";
 import { CompetitionsSection } from "./sections/CompetitionsSection";
 import { BetaModal } from "./BetaModal";
+import { ContactModal } from "./ContactModal";
 import { AuthModal } from "./AuthModal";
 import { ProfileDrawer, type MePayload } from "./ProfileDrawer";
 import { HologramAnnouncementPanel } from "./HologramAnnouncementPanel";
@@ -36,6 +37,7 @@ import {
   Gamepad2,
   Glasses,
   Globe,
+  Mail,
   Radio,
   Sparkles,
   Trophy,
@@ -72,6 +74,7 @@ export function PortalHub() {
   const [hoveredPanel, setHoveredPanel] = useState<HubSectionId | null>(null);
   const [activeSection, setActiveSection] = useState<HubSectionId | null>(null);
   const [betaOpen, setBetaOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -518,6 +521,17 @@ export function PortalHub() {
                   : "Back to Máquina"}
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => setContactOpen(true)}
+            className="cpp-focus-ring inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-slate-900/75 px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-cyan-400/50 cursor-pointer"
+          >
+            <Mail className="h-3.5 w-3.5 text-cyan-300" />
+            <span className="hidden sm:inline">
+              {lang === "es" ? "Contacto" : "Contact"}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -988,6 +1002,7 @@ export function PortalHub() {
       )}
 
       <BetaModal open={betaOpen} lang={lang} onClose={() => setBetaOpen(false)} />
+      <ContactModal open={contactOpen} lang={lang} onClose={() => setContactOpen(false)} />
       <AuthModal
         open={authOpen}
         lang={lang}

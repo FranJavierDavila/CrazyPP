@@ -1229,19 +1229,25 @@ export default function AdminTelemetryPage() {
             </summary>
             <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-5">
               <div className="space-y-2">
-                <p className="font-bold text-white">Endpoint único de ingesta (sin duplicidades)</p>
+                <p className="font-bold text-white">Conexión automática desde el Hub y juego VR</p>
                 <p>
-                  Endpoint público CORS listo para <code className="text-cyan-300">__PP_TELE</code>{" "}
-                  y <code className="text-cyan-300">PP_TEL</code>:
+                  El Hub activa automáticamente <code className="text-cyan-300">pp_tel_endpoint</code>{" "}
+                  en <code className="text-slate-200">localStorage</code> para todos los jugadores que
+                  entran desde <code className="text-cyan-300">crazypp.kendra.es</code> (sin tocar{" "}
+                  <code className="text-slate-200">game.html</code>).
+                </p>
+                <p className="text-slate-400">
+                  Endpoint base <code className="text-cyan-300">PP_TEL</code> (recibe lotes en{" "}
+                  <code>/eventos</code>):
                 </p>
                 <code className="block rounded-lg bg-slate-950 border border-white/10 px-3 py-2 text-cyan-300">
-                  https://crazypp.kendra.es/api/telemetry/ingest
+                  https://crazypp.kendra.es/api/telemetry
                 </code>
                 <p className="text-slate-400">
-                  Prueba instantánea sin editar <code className="text-slate-200">game.html</code>{" "}
-                  desde consola del navegador:{" "}
+                  Para instalaciones PWA que abran <code>/play/</code> sin pasar por el Hub, basta
+                  incluir en la próxima build del juego:{" "}
                   <code className="text-amber-200">
-                    localStorage.setItem(&apos;pp_tel_endpoint&apos;,&apos;https://crazypp.kendra.es/api/telemetry/ingest&apos;)
+                    window.PP_TEL = &#123; endpoint: &apos;https://crazypp.kendra.es/api/telemetry&apos;, clave: &apos;&apos; &#125;;
                   </code>
                 </p>
               </div>

@@ -34,18 +34,46 @@ test("TelemetryStore accepts __PP_TELE wrapper, direct array, and PP_TEL formats
     );
     assert.equal(r2.accepted, 1);
 
-    // 3. PP_TEL format + invalid event rejected
+    // 3. Native game.html PP_TEL envelope ({ clave, pid, nombre, pais, lote }) + invalid event rejected
     const r3 = store.ingestPayload(
       {
-        eventos: [
-          { ev: "latido", ts: now - 5_000, pid: "p3", nombre: "Marta", plat: "vr", props: JSON.stringify({ fps: 74 }) },
+        clave: "",
+        pid: "p3",
+        nombre: "Marta",
+        pais: "ES",
+        lote: [
+          {
+            ts: now - 5_000,
+            sid: "s3",
+            plat: "vr",
+            ver: "3.19.4-FIS4",
+            cat: "ciclo",
+            ev: "latido",
+            parte: null,
+            val: null,
+            props: { fps: 74 },
+          },
+          {
+            ts: now - 3_000,
+            sid: "s3",
+            plat: "vr",
+            ver: "3.19.4-FIS4",
+            cat: "vr",
+            ev: "vr_ping",
+            props: { perf_fps: 90 },
+          },
           { notAnEvent: true },
         ],
       },
       now
     );
-    assert.equal(r3.accepted, 1);
+    assert.equal(r3.accepted, 2);
     assert.equal(r3.dropped, 1);
+
+    const detailMarta = store.getPlayerDetail("p3");
+    assert.ok(detailMarta);
+    assert.equal(detailMarta.player.name, "Marta");
+    assert.equal(detailMarta.player.avgFps, 82); // average of 74 and 90
 
     // Verify zero PII (ip field stripped)
     const rawFile = fs.readFileSync(filePath, "utf8");

@@ -326,7 +326,7 @@ export function sanitizeTelemetryEvent(raw: unknown, nowMs = Date.now()): Teleme
   const pid = safeStr(o.pid, 64);
   const n = safeStr(o.n ?? o.nombre, 40);
   const v = safeStr(o.v ?? o.ver, 32);
-  const fps = safeNum(o.fps ?? props.fps);
+  const fps = safeNum(o.fps ?? props.fps ?? props.perf_fps);
   const dur = safeNum(o.dur ?? o.dur_s ?? props.dur);
   const div = safeStr(o.div ?? o.champ ?? o.parte, 48);
   const r = safeStr(o.r ?? o.rival, 40);
@@ -431,17 +431,25 @@ export class TelemetryStore {
   /**
    * Acepta cualquier formato de lote del ecosistema CrazyPP:
    * - `{ app, events: [...] }` (__PP_TELE)
+   * - `{ clave, pid, nombre, pais, lote: [...] }` (PP_TEL nativo de game.html -> /api/telemetry/eventos)
    * - `[{ e, ... }, ...]` (array directo)
-   * - `{ eventos: [...] }` (PP_TEL)
+   * - `{ eventos: [...] }` (PP_TEL legado)
    * - `{ e, ... }` (evento único)
    */
   public ingestPayload(raw: unknown, nowMs = Date.now()): { accepted: number; dropped: number } {
     let list: unknown[] = [];
+    let envelopePid: string | undefined;
+    let envelopeName: string | undefined;
+
     if (Array.isArray(raw)) {
       list = raw;
     } else if (raw && typeof raw === "object") {
       const obj = raw as Record<string, unknown>;
-      if (Array.isArray(obj.events)) {
+      envelopePid = safeStr(obj.pid, 64);
+      envelopeName = safeStr(obj.nombre ?? obj.n, 40);
+      if (Array.isArray(obj.lote)) {
+        list = obj.lote;
+      } else if (Array.isArray(obj.events)) {
         list = obj.events;
       } else if (Array.isArray(obj.eventos)) {
         list = obj.eventos;
@@ -457,7 +465,15 @@ export class TelemetryStore {
     let dropped = Math.max(0, list.length - slice.length);
 
     for (const item of slice) {
-      const clean = sanitizeTelemetryEvent(item, nowMs);
+      const mergedItem =
+        item && typeof item === "object" && !Array.isArray(item) && (envelopePid || envelopeName)
+          ? {
+              ...(envelopePid ? { pid: envelopePid } : {}),
+              ...(envelopeName ? { n: envelopeName } : {}),
+              ...(item as Record<string, unknown>),
+            }
+          : item;
+      const clean = sanitizeTelemetryEvent(mergedItem, nowMs);
       if (clean) {
         lines.push(JSON.stringify(clean));
       } else {

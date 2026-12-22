@@ -128,6 +128,160 @@ export function PortalHub() {
   const [maquinaState, setMaquinaState] = useState<MaquinaState>("juggle");
   const [isMobile, setIsMobile] = useState(false);
 
+  // Entrada directa en 1 clic a sesión VR (ENTRA1 same-origin iframe, solo en visores WebXR)
+  const [xrSupported, setXrSupported] = useState(false);
+  const [vrOverlayOpen, setVrOverlayOpen] = useState(false);
+  const vrFrameRef = useRef<HTMLIFrameElement | null>(null);
+  const vrFrameReadyRef = useRef(false);
+  const vrPendingLaunchRef = useRef<"vr" | "ar" | null>(null);
+  const vrPingTimerRef = useRef<number | null>(null);
+  const langRef = useRef<HubLang>(lang);
+
+  useEffect(() => {
+    langRef.current = lang;
+    try {
+      if (vrFrameReadyRef.current && vrFrameRef.current?.contentWindow) {
+        vrFrameRef.current.contentWindow.postMessage(
+          { pp: "set-lang", l: lang },
+          window.location.origin
+        );
+      }
+    } catch {
+      /* noop */
+    }
+  }, [lang]);
+
+  // Auto-activar puente nativo PP_TEL en localStorage (mismo origen que /play/game.html)
+  // y detectar WebXR para precargar el juego VR en segundo plano solo en visores compatibles
+  useEffect(() => {
+    try {
+      if (!window.localStorage.getItem("pp_tel_endpoint")) {
+        window.localStorage.setItem(
+          "pp_tel_endpoint",
+          `${window.location.origin}/api/telemetry`
+        );
+      }
+    } catch {
+      /* localStorage bloqueado */
+    }
+
+    let alive = true;
+    const nav = navigator as Navigator & {
+      xr?: { isSessionSupported?: (mode: string) => Promise<boolean> };
+    };
+    if (nav.xr && typeof nav.xr.isSessionSupported === "function") {
+      nav.xr
+        .isSessionSupported("immersive-vr")
+        .then((ok) => {
+          if (alive && ok) setXrSupported(true);
+        })
+        .catch(() => {});
+    }
+
+    const onFrameMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      const d = ev.data as { pp?: string } | null;
+      if (!d || d.pp !== "lista") return;
+      vrFrameReadyRef.current = true;
+      if (vrPingTimerRef.current !== null) {
+        window.clearInterval(vrPingTimerRef.current);
+        vrPingTimerRef.current = null;
+      }
+      if (vrPendingLaunchRef.current && vrFrameRef.current?.contentWindow) {
+        const mode = vrPendingLaunchRef.current;
+        vrPendingLaunchRef.current = null;
+        try {
+          vrFrameRef.current.contentWindow.postMessage(
+            { pp: "set-lang", l: langRef.current },
+            window.location.origin
+          );
+          vrFrameRef.current.contentWindow.postMessage(
+            { pp: "jugar-vr", ar: mode === "ar" },
+            window.location.origin
+          );
+        } catch {
+          /* noop */
+        }
+      }
+    };
+    window.addEventListener("message", onFrameMessage);
+    return () => {
+      alive = false;
+      window.removeEventListener("message", onFrameMessage);
+      if (vrPingTimerRef.current !== null) {
+        window.clearInterval(vrPingTimerRef.current);
+        vrPingTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const closeVrOverlay = useCallback(() => {
+    if (vrPingTimerRef.current !== null) {
+      window.clearInterval(vrPingTimerRef.current);
+      vrPingTimerRef.current = null;
+    }
+    vrPendingLaunchRef.current = null;
+    setVrOverlayOpen(false);
+    sceneRef.current?.setPaused(false);
+  }, []);
+
+  // Disparo síncrono dentro del gesto de clic para que Meta Quest Browser propague la activación WebXR
+  const launchDirectVr = useCallback(
+    (ar = false) => {
+      try {
+        window.localStorage.setItem("pp_lang", langRef.current);
+      } catch {
+        /* noop */
+      }
+      setActiveSection(null);
+      sceneRef.current?.setPaused(true);
+      setVrOverlayOpen(true);
+
+      const win = vrFrameRef.current?.contentWindow;
+      if (vrFrameReadyRef.current && win) {
+        try {
+          win.postMessage({ pp: "set-lang", l: langRef.current }, window.location.origin);
+          win.postMessage({ pp: "jugar-vr", ar }, window.location.origin);
+          return;
+        } catch {
+          /* fallback a polling */
+        }
+      }
+
+      vrPendingLaunchRef.current = ar ? "ar" : "vr";
+      const t0 = Date.now();
+      if (vrPingTimerRef.current !== null) {
+        window.clearInterval(vrPingTimerRef.current);
+      }
+      vrPingTimerRef.current = window.setInterval(() => {
+        if (vrFrameReadyRef.current) {
+          if (vrPingTimerRef.current !== null) {
+            window.clearInterval(vrPingTimerRef.current);
+            vrPingTimerRef.current = null;
+          }
+          return;
+        }
+        if (Date.now() - t0 > 15000) {
+          if (vrPingTimerRef.current !== null) {
+            window.clearInterval(vrPingTimerRef.current);
+            vrPingTimerRef.current = null;
+          }
+          window.location.href = `/play/game.html?${ar ? "ar=1" : "vr=1"}`;
+          return;
+        }
+        try {
+          vrFrameRef.current?.contentWindow?.postMessage(
+            { pp: "ping" },
+            window.location.origin
+          );
+        } catch {
+          /* noop */
+        }
+      }, 350);
+    },
+    []
+  );
+
   // Sistema de Anuncios Holográficos de Máquina
   type AnnounceStage =
     | "idle"
@@ -405,14 +559,15 @@ export function PortalHub() {
     };
   }, [syncDomPanelAnchors]);
 
-  // Pausar la escena del portal cuando se abre una sub-escena 3D (ahorro GPU/móvil)
+  // Pausar la escena del portal cuando se abre una sub-escena 3D o el juego VR (ahorro GPU/móvil)
   useEffect(() => {
     const heavy3dOpen =
+      vrOverlayOpen ||
       activeSection === "live" ||
       activeSection === "play-web" ||
       activeSection === "club";
     sceneRef.current?.setPaused(heavy3dOpen);
-  }, [activeSection]);
+  }, [activeSection, vrOverlayOpen]);
 
   // Atajo Escape para cerrar sección activa, anuncio holográfico o modal
   useEffect(() => {
@@ -452,13 +607,18 @@ export function PortalHub() {
       if (announceStage !== "idle") {
         dismissAnnouncement(true);
       }
+      // En visores compatibles con WebXR (Meta Quest): 1 clic directo a sesión VR sin pantallas intermedias
+      if (id === "enter-vr" && xrSupported) {
+        launchDirectVr(false);
+        return;
+      }
       sceneRef.current?.confirmPanel(id);
       setHoveredPanel(id);
       window.setTimeout(() => {
         setActiveSection(id);
       }, 170);
     },
-    [announceStage, dismissAnnouncement]
+    [announceStage, dismissAnnouncement, xrSupported, launchDirectVr]
   );
 
   const handleMobilePanelTap = useCallback(
@@ -977,12 +1137,16 @@ export function PortalHub() {
               {activeSection === "discover" && (
                 <DiscoverSection
                   lang={lang}
-                  onNavigate={(s) => setActiveSection(s)}
+                  onNavigate={handleOpenSection}
                   onOpenBeta={() => setBetaOpen(true)}
                 />
               )}
               {activeSection === "enter-vr" && (
-                <EnterVrSection lang={lang} onOpenBeta={() => setBetaOpen(true)} />
+                <EnterVrSection
+                  lang={lang}
+                  onOpenBeta={() => setBetaOpen(true)}
+                  onLaunchDirectVr={xrSupported ? () => launchDirectVr(false) : undefined}
+                />
               )}
               {activeSection === "club" && (
                 <ClubSection
@@ -1016,6 +1180,35 @@ export function PortalHub() {
         onClose={() => setProfileOpen(false)}
         onRefresh={refreshMe}
       />
+
+      {/* Iframe same-origin precargado (ENTRA1) solo en dispositivos WebXR para entrar en VR en 1 clic */}
+      {xrSupported && (
+        <div
+          className={`fixed inset-0 transition-opacity duration-300 ${
+            vrOverlayOpen
+              ? "z-50 opacity-100 pointer-events-auto bg-slate-950"
+              : "-z-10 opacity-0 pointer-events-none"
+          }`}
+        >
+          <iframe
+            ref={vrFrameRef}
+            src="/play/game.html"
+            title="CrazyPP VR"
+            allow="xr-spatial-tracking; autoplay; microphone"
+            className="h-full w-full border-0"
+          />
+          {vrOverlayOpen && (
+            <button
+              type="button"
+              onClick={closeVrOverlay}
+              className="cpp-focus-ring fixed left-3 top-3 z-[60] inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-slate-950/85 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-md hover:border-amber-400 cursor-pointer"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {lang === "es" ? "Volver al Hub" : "Back to Hub"}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

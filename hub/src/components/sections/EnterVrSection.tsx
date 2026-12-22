@@ -8,14 +8,15 @@ import { CheckCircle2, ExternalLink, Glasses, Smartphone, ShieldCheck } from "lu
 interface EnterVrSectionProps {
   lang: HubLang;
   onOpenBeta: () => void;
+  onLaunchDirectVr?: () => void;
 }
 
 type XrCheckStatus = "checking" | "supported" | "unsupported";
 
-export function EnterVrSection({ lang, onOpenBeta }: EnterVrSectionProps) {
-  const vrUrl = process.env.NEXT_PUBLIC_VR_URL || "/play";
+export function EnterVrSection({ lang, onOpenBeta, onLaunchDirectVr }: EnterVrSectionProps) {
+  const vrUrl = process.env.NEXT_PUBLIC_VR_URL || "/play/game.html?vr=1";
   const publicVrAbsolute =
-    process.env.NEXT_PUBLIC_VR_ABSOLUTE_URL || "https://crazypp.kendra.es/play";
+    process.env.NEXT_PUBLIC_VR_ABSOLUTE_URL || "https://crazypp.kendra.es/play/game.html?vr=1";
 
   const [xrStatus, setXrStatus] = useState<XrCheckStatus>("checking");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
@@ -92,14 +93,25 @@ export function EnterVrSection({ lang, onOpenBeta }: EnterVrSectionProps) {
           </p>
 
           <div className="flex flex-wrap gap-3 pt-1">
-            <a
-              href={vrUrl}
-              className="cpp-focus-ring inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 transition hover:bg-amber-300"
-            >
-              <Glasses className="h-4 w-4" />
-              {lang === "es" ? "Abrir CrazyPP VR (/play)" : "Open CrazyPP VR (/play)"}
-              <ExternalLink className="h-4 w-4" />
-            </a>
+            {onLaunchDirectVr ? (
+              <button
+                type="button"
+                onClick={onLaunchDirectVr}
+                className="cpp-focus-ring inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 transition hover:bg-amber-300 cursor-pointer"
+              >
+                <Glasses className="h-4 w-4" />
+                {lang === "es" ? "Entrar directo en VR (1 clic)" : "Enter VR Directly (1 click)"}
+              </button>
+            ) : (
+              <a
+                href={vrUrl}
+                className="cpp-focus-ring inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 transition hover:bg-amber-300"
+              >
+                <Glasses className="h-4 w-4" />
+                {lang === "es" ? "Abrir CrazyPP VR directo" : "Open CrazyPP VR Direct"}
+                <ExternalLink className="h-4 w-4" />
+              </a>
+            )}
             <button
               type="button"
               onClick={onOpenBeta}
@@ -119,8 +131,8 @@ export function EnterVrSection({ lang, onOpenBeta }: EnterVrSectionProps) {
               </p>
               <p className="mt-0.5 text-xs sm:text-sm text-emerald-100/80">
                 {lang === "es"
-                  ? "Hasta 5 perfiles locales por visor con PIN opcional. En Fase 2 podrás vincular voluntariamente tu perfil local a una cuenta CrazyPP mediante QR sin perder progreso."
-                  : "Up to 5 local profiles per headset with optional PIN. In Phase 2 you will be able to optionally link your local profile via QR without losing progress."}
+                  ? "Hasta 5 perfiles locales por visor con PIN opcional. Puedes vincular voluntariamente tu perfil local a una cuenta CrazyPP mediante QR desde tu perfil sin perder progreso."
+                  : "Up to 5 local profiles per headset with optional PIN. You can voluntarily link your local profile to a CrazyPP account via QR from your profile without losing progress."}
               </p>
             </div>
           </div>

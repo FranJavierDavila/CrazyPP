@@ -397,7 +397,10 @@ export const SERVE_TUNE = {
   velWindow: 0.032,       // r113: antes 0,045 — menos lag del filtro
   velLerp: 0.90,          // r113: antes 0,85 — respuesta más ágil
   // --- E · límites post-impacto del saque ---
-  serveMaxSpeed: 8.8,     // techo del saque (antes fijo)
+  serveMaxSpeed: 12.5,    // techo realista para saques fuertes (~45 km/h; antes 8.8)
+  assistMaxSpeed: 6.5,    // sobre esta salida (m/s) el saque fuerte NO se frena hacia la referencia
+  omegaClamp: 14,         // tope de velocidad angular de muñeca (rad/s) anti-picos giroscopio Quest
+  deadBallRescueMax: 0.9, // rescate de bola muerta solo bajo 0.9 m/s (antes 2.2 catapultaba dejadas)
   serveMinSpeed: 0,       // suelo del saque: 0 = DESACTIVADO (antes 3.2 forzados: disfrazaba roces)
   // --- v3.1.1-FEEL1 · game-feel (requisito del dueño) ------------------
   // Ajuste 1 · GRACE del saque: un cruce «muy justo» que se va por el borde

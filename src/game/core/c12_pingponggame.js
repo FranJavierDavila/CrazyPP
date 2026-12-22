@@ -28743,6 +28743,8 @@ export class PingPongGame {
           // sin mount (paddleMounts aún no creado): pose legada del grip
           updatePaddleSim(ps, grip.position, tmpMountQ, now, dtFis);
         }
+        const _maxOm = (SERVE_TUNE && SERVE_TUNE.omegaClamp > 0) ? SERVE_TUNE.omegaClamp : 14;
+        if (ps.omega.lengthSq() > _maxOm * _maxOm) ps.omega.setLength(_maxOm);
         ps.active = this.connected[i];
         ps.seenT = performance.now();   // r65: frescura de la pose (saque)
         // margen de detección extra SOLO mientras la bola del saque vuela:
@@ -29620,7 +29622,11 @@ export class PingPongGame {
         if (this.ball.vel.length() > SERVE_TUNE.serveMaxSpeed) {
           this.ball.vel.setLength(SERVE_TUNE.serveMaxSpeed);
         }
-        const _res = applyServeProgressiveAssist(this.ball, hitPad, this.serveTier());
+        const _servePreSpd = this.ball.vel.length();
+        const _assistCap = (SERVE_TUNE.assistMaxSpeed > 0) ? SERVE_TUNE.assistMaxSpeed : Infinity;
+        const _res = _servePreSpd <= _assistCap
+          ? applyServeProgressiveAssist(this.ball, hitPad, this.serveTier())
+          : { err: -1, w: 0, sim: null };
         __ppServeTelemetry(_res, { src: 'core', tier: this.difficulty });
         this.rules.beginServeRally('player');
         // r84 · DUELOS LOCOS: el saque TAMBIÉN carga (5 golpes → poder);
@@ -29658,7 +29664,8 @@ export class PingPongGame {
       for (const e of this.events) {
         if (e.type !== 'paddle' || e.who !== 'player' || e.consumed) continue;
         const v = this.ball.vel;
-        if (v.z > 0.5 || v.length() < 2.2) {
+        const _deadMax = (SERVE_TUNE && SERVE_TUNE.deadBallRescueMax >= 0) ? SERVE_TUNE.deadBallRescueMax : 0.9;
+        if (v.z > 0.5 || v.length() < _deadMax) {
           const tz = DIMS.tableCenterZ - DIMS.tableHalfLength * (0.4 + Math.random() * 0.35);
           const tx = THREE.MathUtils.clamp(v.x * 0.4 + (Math.random() - 0.5) * 0.35, -0.52, 0.52);
           tmpTarget.set(tx, DIMS.tableTopY + DIMS.ballRadius, tz);
@@ -33279,8 +33286,9 @@ export class PingPongGame {
             } else {
               this.audio.tableBounce(pan, Math.min(1, e.speed / 6), nxM, nzM);
             }
-            const s6 = Math.min(1, e.speed / 6);
-            if (this.renderer.xr.isPresenting) {
+            // Háptica de bote en mesa desactivada (solo vibra el contacto real con pala)
+            if (false && this.renderer.xr.isPresenting) {
+              const s6 = Math.min(1, e.speed / 6);
               if (e.edge) {
                 this.haptic(this.paddleHand, 0.14 + 0.16 * s6, 28);
               } else {
@@ -33347,9 +33355,8 @@ export class PingPongGame {
           const tangR = (spN + tgN) > 1e-4 ? tgN / (spN + tgN) : 0;
           this.audio.net(pan, Math.min(1, spN / 5),
             spN < 1.2 ? Math.max(tangR, 0.65) : tangR, this._amMods());
-          // M1 · r106: el roce de la malla SE SIENTE — vibración breve y
-          // sutil (los eventos de red son raros: sin riesgo de ametralladora).
-          if (this.renderer.xr.isPresenting) this.haptic(this.paddleHand, 0.15, 45);
+          // Háptica de roce en red desactivada (solo vibra el contacto real con pala)
+          if (false && this.renderer.xr.isPresenting) this.haptic(this.paddleHand, 0.15, 45);
           this.audio.ohh();   // el público reacciona a la red
           break;
         }
@@ -33416,9 +33423,9 @@ export class PingPongGame {
               // (petición expresa del dueño) sobre esta base.
               const arkOn = this.rules.state === 'arkanoid';
               const offH = THREE.MathUtils.clamp(e.offC || 0, 0, 1);
-              const hDur = offH > 0.65 ? 28 : (offH <= 0.35 ? 14 : 20);
+              const hDur = offH > 0.65 ? 54 : (offH <= 0.35 ? 36 : 44);
               const hInt = THREE.MathUtils.clamp(
-                (e.speed / 12) * (offH > 0.65 ? 0.75 : 1.0), 0.05, 1.0);
+                (e.speed / 7.5) * (offH > 0.65 ? 0.78 : 1.0), 0.28, 1.0);
               this.haptic(e.paddleIndex,
                 arkOn ? Math.min(1, 0.68 + hInt * 0.5) : hInt,
                 arkOn ? 85 : hDur);

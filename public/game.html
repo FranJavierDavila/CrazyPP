@@ -6876,7 +6876,10 @@ const SERVE_TUNE = {
   velWindow: 0.032,       // r113: antes 0,045 — menos lag del filtro
   velLerp: 0.90,          // r113: antes 0,85 — respuesta más ágil
   // --- E · límites post-impacto del saque ---
-  serveMaxSpeed: 8.8,     // techo del saque (antes fijo)
+  serveMaxSpeed: 12.5,    // techo realista para saques fuertes (~45 km/h; antes 8.8)
+  assistMaxSpeed: 6.5,    // sobre esta salida (m/s) el saque fuerte NO se frena hacia la referencia
+  omegaClamp: 14,         // tope de velocidad angular de muñeca (rad/s) anti-picos giroscopio Quest
+  deadBallRescueMax: 0.9, // rescate de bola muerta solo bajo 0.9 m/s (antes 2.2 catapultaba dejadas)
   serveMinSpeed: 0,       // suelo del saque: 0 = DESACTIVADO (antes 3.2 forzados: disfrazaba roces)
   // --- v3.1.1-FEEL1 · game-feel (requisito del dueño) ------------------
   // Ajuste 1 · GRACE del saque: un cruce «muy justo» que se va por el borde
@@ -6922,16 +6925,18 @@ const SERVE_TUNE = {
  * ===================================================================== */
 const HAPTIC_TUNE = {
   on: 1,                  // maestro: 0 = háptica de golpeo legada (M1/FIS2/r62)
-  paddleScale: 12,        // divisor de pegada real → intensidad (salida 12 m/s = pleno)
-  paddleMin: 0.05,        // piso del pulso de pala (haptic() ya clava a 0.2)
+  paddleScale: 7.5,       // divisor de pegada real → intensidad (salida 7.5 m/s = pleno en Quest LRA)
+  paddleMin: 0.28,        // piso nítido del pulso de pala en Meta Quest Touch
   edgeOffC: 0.65,         // umbral de canto (offC de c05; mango llega a 0.8)
-  edgeIntMul: 0.75,       // el canto vibra más SORDO (intensidad ×0.75)
-  edgeDurMs: 28,          // duración canto/mango (ms)
-  midDurMs: 20,           // duración zona intermedia (ms)
-  faceDurMs: 14,          // duración centro — punto dulce seco (ms)
+  edgeIntMul: 0.78,       // el canto vibra más SORDO (intensidad ×0.78)
+  edgeDurMs: 54,          // duración canto/mango (ms)
+  midDurMs: 44,           // duración zona intermedia (ms)
+  faceDurMs: 36,          // duración centro — punto dulce nítido en Quest LRA (ms)
   brushSpinMin: 25,       // |spin| bola (rad/s) ≥ → carácter cepillado (= EFECTO_SPIN_MIN)
-  brushAddMs: 8,          // grano del cepillado: +8 ms (tope resultante ≤ 36 ms)
+  brushAddMs: 10,         // grano del cepillado: +10 ms
   brushIntMul: 0.85,      // …y amplitud ×0.85 (roce, no martillazo)
+  tableHaptic: 0,         // 0 = el bote en mesa NO vibra el mando (solo vibra el contacto con pala)
+  netHaptic: 0,           // 0 = el roce en red NO vibra el mando
   tableCoolMs: 15,        // UN pulso por bote: mismo guard 15 ms del audio (SON7)
   netBase: 0.10,          // roce de red: intensidad base
   netScale: 0.12,         // + por velocidad (tope 0.22 — sutil, eventos raros)
@@ -49829,7 +49834,12 @@ class PingPongGame {
         // re-cálculo por frame lo hace no-acumulativa; la IA y la pala
         // del rival humano no pasan por este bucle.
         _ppPesoBolaAplica(_ppPesoBolaId);
-        if (_ppPesoEsc !== 1) ps.vel.multiplyScalar(_ppPesoEsc);
+        const _maxOm = (SERVE_TUNE && SERVE_TUNE.omegaClamp > 0) ? SERVE_TUNE.omegaClamp : 14;
+        if (ps.omega.lengthSq() > _maxOm * _maxOm) ps.omega.setLength(_maxOm);
+        if (_ppPesoEsc !== 1) {
+          ps.vel.multiplyScalar(_ppPesoEsc);
+          ps.omega.multiplyScalar(_ppPesoEsc);
+        }
         ps.active = this.connected[i];
         ps.seenT = performance.now();   // r65: frescura de la pose (saque)
         // margen de detección extra SOLO mientras la bola del saque vuela:
@@ -50767,7 +50777,11 @@ class PingPongGame {
         if (this.ball.vel.length() > SERVE_TUNE.serveMaxSpeed) {
           this.ball.vel.setLength(SERVE_TUNE.serveMaxSpeed);
         }
-        const _res = applyServeProgressiveAssist(this.ball, hitPad, this.serveTier());
+        const _servePreSpd = this.ball.vel.length();
+        const _assistCap = (SERVE_TUNE.assistMaxSpeed > 0) ? SERVE_TUNE.assistMaxSpeed : Infinity;
+        const _res = _servePreSpd <= _assistCap
+          ? applyServeProgressiveAssist(this.ball, hitPad, this.serveTier())
+          : { err: -1, w: 0, sim: null };
         __ppServeTelemetry(_res, { src: 'core', tier: this.difficulty });
         this.rules.beginServeRally('player');
         // SON15 · fase 304 · EL GOLPE REAL del saque SUENA AQUÍ, en el
@@ -50825,7 +50839,8 @@ class PingPongGame {
         const e = evs[iE];   // FX7 · sin iterador por frame
         if (e.type !== 'paddle' || e.who !== 'player' || e.consumed) continue;
         const v = this.ball.vel;
-        if (v.z > 0.5 || v.length() < 2.2) {
+        const _deadMax = (SERVE_TUNE && SERVE_TUNE.deadBallRescueMax >= 0) ? SERVE_TUNE.deadBallRescueMax : 0.9;
+        if (v.z > 0.5 || v.length() < _deadMax) {
           const tz = DIMS.tableCenterZ - DIMS.tableHalfLength * (0.4 + Math.random() * 0.35);
           const tx = THREE.MathUtils.clamp(v.x * 0.4 + (Math.random() - 0.5) * 0.35, -0.52, 0.52);
           tmpTarget.set(tx, DIMS.tableTopY + DIMS.ballRadius, tz);
@@ -55704,7 +55719,7 @@ class PingPongGame {
           // HAPTIC_TUNE.on: 0 el gate muere y queda el comportamiento de
           // siempre (pulso en TODOS los eventos de mesa).
           if (this.renderer.xr.isPresenting &&
-              (!HAPTIC_TUNE.on || dtMesa >= HAPTIC_TUNE.tableCoolMs)) {
+              (!HAPTIC_TUNE.on || (HAPTIC_TUNE.tableHaptic && dtMesa >= HAPTIC_TUNE.tableCoolMs))) {
             if (e.edge) {
               this.haptic(this.paddleHand, 0.14 + 0.16 * s6, 28);
             } else {
@@ -55781,7 +55796,7 @@ class PingPongGame {
           // (hasta 40 ms) — el deslizamiento se distingue del mazazo sin
           // zumbidos (los eventos de red son raros: sin ametralladora).
           // Kill-switch (HAPTIC_TUNE.on: 0) → fórmula M1 byte a byte.
-          if (this.renderer.xr.isPresenting) {
+          if (this.renderer.xr.isPresenting && (!HAPTIC_TUNE.on || HAPTIC_TUNE.netHaptic)) {
             const sNk = Math.min(1, spN / 5);
             this.haptic(this.paddleHand,
               HAPTIC_TUNE.on

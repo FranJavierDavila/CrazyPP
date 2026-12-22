@@ -273,6 +273,9 @@ export default function AdminAnnouncementsPage() {
             <Link href="/admin/competitions" className="text-amber-300 hover:text-amber-200">
               Admin Competiciones →
             </Link>
+            <Link href="/admin/telemetry" className="font-semibold text-emerald-300 hover:text-emerald-200">
+              Admin Telemetría →
+            </Link>
           </div>
           <h1 className="text-2xl font-extrabold text-white">
             Administración · Anuncios Holográficos de Máquina

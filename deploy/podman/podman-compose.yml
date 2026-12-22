@@ -50,6 +50,8 @@ services:
       dockerfile: ../deploy/podman/hub/Containerfile.hub
     env_file:
       - ./hub.env
+    environment:
+      GAME_SERVER_METRICS_URL: http://crazypp-server:2567/metrics
     ports:
       - "127.0.0.1:3001:3001/tcp"
     volumes:

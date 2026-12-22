@@ -32,10 +32,11 @@ mkdir -p \
   "$ENV_DIR" \
   "$BASE_DIR/redis" \
   "$BASE_DIR/hub/replays" \
-  "$BASE_DIR/hub/announcement-media"
+  "$BASE_DIR/hub/announcement-media" \
+  "$BASE_DIR/hub/telemetry"
 
 # Permisos compatibles con el usuario no-root (uid 100/hub) dentro del contenedor Hub
-chmod 777 "$BASE_DIR/hub" "$BASE_DIR/hub/replays" "$BASE_DIR/hub/announcement-media"
+chmod 777 "$BASE_DIR/hub" "$BASE_DIR/hub/replays" "$BASE_DIR/hub/announcement-media" "$BASE_DIR/hub/telemetry"
 
 if [ ! -f "$SRV_ENV" ]; then
   cp "$PODMAN_DIR/.env.example" "$SRV_ENV"
@@ -59,6 +60,7 @@ GAME_SERVER_SECRET=${GAME_SEC}
 NEXT_PUBLIC_HUB_URL=https://crazypp.kendra.es
 NEXT_PUBLIC_VR_GAME_URL=https://crazypp.kendra.es/play
 NEXT_PUBLIC_GAME_API_URL=https://crazypp.kendra.es/api
+GAME_SERVER_METRICS_URL=http://crazypp-server:2567/metrics
 HUB_CONTACT_EMAIL=crazypp2026@gmail.com
 HUB_NOTIFY_EMAIL=crazypp2026@gmail.com
 # Opcional: activar reenvío automático de correos (Beta, Contacto, Moderación) vía Gmail App Password:
@@ -109,6 +111,7 @@ podman run -d --replace \
 podman run -d --replace \
   --name crazypp-hub \
   --network crazypp \
+  -e GAME_SERVER_METRICS_URL=http://crazypp-server:2567/metrics \
   --env-file "$HUB_ENV" \
   -p 127.0.0.1:3001:3001/tcp \
   -v "$BASE_DIR/hub:/app/data" \

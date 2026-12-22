@@ -324,4 +324,9 @@ probe 4/4). Batería: peso F331 · rivales · saque · palas · invasión ·
 contratos-ES · guardia 10 skins 10 skins penetra=0.000 y torso=0 en TODOS (wizard 0/0, caso testigo) · espejo vis=64/64 · fase C flujo real rivalId=wizard · 0 pageerrors — PASS · golden 23a3739bb6011dc3738084b2e111025983f371cc0a2c62d2a6d5035340c1bbd9
 (3,383,739 B) · física y árbitro intocados (2cefe047).
 
-
+F332 · CIERRE (2026-12-22, fase 332-bis): DEPLOY 3.19.5-F332 COMPLETADO A
+PAGES — push main a9530f0..ea97891 · pages 8f7bedf02 (smoke 241/0/0) ·
+proyecto ea97891 · CDN 6/6 al dígito (game.html 23a3739b byte-exacto con el
+FIX-ARB1 y la estela OPT-IN verificados EN EL HTML SERVIDO · sw
+crazypp-v3.19.5-F332 · portada V3.19.5-F332) · colisión de ronda ENTRA1
+resuelta hacia adelante (hub INTACTO) · física intocada (2cefe047).

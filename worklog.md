@@ -16732,4 +16732,30 @@ red ya NO regala el punto al rival) + ESTELA DE LA BOLA OPT-IN (default OFF)
 - física c04/c05 y árbitro intocados (2cefe047) · FIS4/F331 (§203/§205),
   SUPCAD1 (§202) y ENTRA1 intactos.
 
+## §207-bis · F332 · fase 332-bis · CIERRE DEL DEPLOY 3.19.5-F332 A PAGES
+(CDN 6/6 al dígito)
 
+- DEPLOY COMPLETADO (PAT del dueño por env GIT_TOKEN, jamás en ficheros):
+  push main a9530f0..ea97891 · pages 8f7bedf02 (commit huérfano, 961
+  ficheros; smoke interno VERDE: 241 peticiones al sitio bajo prefijo
+  /CrazyPP/, 0 fallos de red, 0 pageerrors) · respaldo anti-rollback
+  main→proyecto 4614d94..ea97891 (el push del backup exigió fetch --deepen
+  del clon shallow: la cadena 4614d94..a9530f0 de ENTRA1 no estaba en el
+  clon — lección para las rondas de clon shallow).
+- CDN AL DÍGITO (avt5_verifica_cdn.py actualizado al deploy — patrón §193):
+  PAGES-VERSION.txt version=3.19.5-F332 · fuente_commit=ea9789116 ·
+  game_sha256=23a3739b · game.html servido BYTE-EXACTO vs golden (3,383,739
+  B) con el sello DENTRO · **el FIX-ARB1 (revocación del toque cancelado)
+  y la estela OPT-IN verificados EN EL HTML SERVIDO POR EL CDN** · sw
+  crazypp-v3.19.5-F332 sin rastro del CACHE viejo · modules/avatar_ik.js
+  byte-exacto 0d9c9e9b (409,597 B) · catálogo v2 · 10 GLB + miniaturas
+  byte-exactos · portada con badge V3.19.5-F332 — RESULTADO: CDN 6/6 TODO
+  OK.
+- COLISIÓN DE RONDA RESUELTA HACIA ADELANTE: durante la ronda main avanzó
+  de 4614d94 a a9530f0 (ENTRA1: hub AUDIT7/8 + PP_TEL — CERO solape con el
+  parche F332: game.html byte-exacto a82c0e2e en el árbol nuevo, los 6
+  sellos intactos, §207 libre). El sello F332 deja el hub INTACTO (su zona
+  de sellos ya no existe tras AUDIT7/8). El parche F332 re-aplicado sobre
+  el árbol mergado con HASH IDÉNTICO (80b49eea) — determinismo verificado.
+- física c04/c05 y árbitro INTOCADOS (2cefe047) · FIS4/F331 (§203/§205) y
+  SUPCAD1 (§202) intactos · ZIPs de Release sin cambios (sin --release).

@@ -16814,12 +16814,36 @@ AVATARES 3D — degradado malla→vacío (adiós al corte brusco a cintura)
   pageerrors.
 - REGRESIÓN F333: contratos-ES PASS · rival-champ PASS (female montado) ·
   estela OPT-IN F332 PASS · pala-mesa PASS (mano↔bola 0.126 m) · guardia 10
-  skins {GUARDIA} · física c04/c05 y árbitro c06 INTACTOS (2cefe047) ·
+  skins penetra=0.000/torso=0 · física c04/c05 y árbitro c06 INTACTOS (2cefe047) ·
   node --check monolito+avatar_ik×2 limpio.
 - SELLO 3.19.6-F333: 6 sellos físicos (c00 · badge src · monolito
   badge+const · sw.js CACHE crazypp-v3.19.6-F333-hub2 · PAGES-VERSION.txt)
-  + regolden golden {GOLDEN} ({TAM} B) + VERSION.json fase 333 ·
+  + regolden golden 935c58ccf9dbc4ab64f496e91714b54f32b86a3701923765200d13ca97880c8d (3,391,774 B) + VERSION.json fase 333 ·
   verifica post-sello en vivo: build 3.19.6-F333 · ITTF default · fade A/B
   ~5% — PASS.
 
 
+- DEPLOY F333 (23-12): deploy_pages.py --push — smoke Playwright verde
+  (249 peticiones, 0 fallos de red, 0 pageerrors) · rama pages a8ca8ce84
+  (962 ficheros · 344.1 MB, límite Pages 1000 MB) · verificación CDN al
+  dígito TODO OK (35 aserciones): PAGES-VERSION.txt version=3.19.6-F333 ·
+  fuente_commit 6536d5f5 == HEAD · game_sha256 935c58cc · game.html
+  byte-exacto con el ITTF default y la calibración AVFADE-v3 servidos ·
+  sw.js CACHE crazypp-v3.19.6-F333-hub2 sin rastro del viejo ·
+  modules/avatar_ik.js e3f05ce6 byte-exacto con el fundido en ALTURA
+  MUNDIAL (vPpWorldY + smoothstep) · catálogo v2 con 10 avatares y
+  precios del dueño · 10 GLBs al byte · miniaturas forajido/zombi ·
+  portada index.html con badge V3.19.6-F333.
+- RESPALDO main→proyecto 7b9dd26d: la rama proyecto conservaba la historia
+  granular del REPO VIVO (cierre F332 516a2195 · FIX-ARB1 ea978911 · hub
+  ENTRA1 a9530f0f), DISJUNTA de la main aplastada local (raíz única
+  173d335) — el push directo era non-fast-forward. Cura sin pérdida: fusión
+  ours por plumbing (commit-tree, árbol BYTE-EXACTO de main, segundo padre
+  = historia del REPO VIVO) → fast-forward limpio sin --force. El respaldo
+  anti-rollback queda al día en contenido Y conserva toda la historia.
+- Verificador CDN actualizado a F333 (scripts/avt5_verifica_cdn.py · 2
+  commits): goldens nuevos (game.html 935c58cc / avatar_ik e3f05ce6),
+  aserciones de las novedades servidas (peso de bola nace en 'ittf' ·
+  avGlb.sys.ajustaFadeMundial · ppFadeY0/Y1 smoothstep vPpWorldY) y el
+  sufijo hub2 del CACHE del SW (único rojo de la 1ª pasada era la
+  aserción, no el sitio).

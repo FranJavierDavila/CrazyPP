@@ -350,7 +350,16 @@ zona al vacío (test A/B: 0.2-1.5% → ~5% de píxeles disueltos) — zona
 progresivamente (transición suave malla→vacío). VF333N + SELLO-FADE PASS
 (3/3 skins maquina/clown/wizard por el cauce natural, 0 pageerrors).
 Regresión PASS (contratos · rival · estela F332 · pala-mesa · guardia 10
-skins {GUARDIA}). Golden {GOLDEN} ({TAM} B) · física y árbitro
+skins penetra=0.000/torso=0). Golden 935c58ccf9dbc4ab64f496e91714b54f32b86a3701923765200d13ca97880c8d (3,391,774 B) · física y árbitro
 intocados (2cefe047).
 
 
+
+F333 · CIERRE-DEPLOY (23-12): pages a8ca8ce84 (smoke verde, 0 pageerrors)
+· CDN TODO OK al dígito, 35 aserciones (game.html 935c58cc byte-exacto ·
+ITTF default y AVFADE-v3 servidos · sw crazypp-v3.19.6-F333-hub2 ·
+avatar_ik e3f05ce6 byte-exacto · 10 GLBs al byte · portada V3.19.6-F333)
+· respaldo main→proyecto 7b9dd26d por fusión ours plumbing (árbol de main
+byte-exacto, historia granular del REPO VIVO preservada: 516a2195 ·
+ea978911 — fast-forward sin --force) · verificador CDN a F333 (goldens
+nuevos + sufijo hub2). Física y árbitro intocados (2cefe047).

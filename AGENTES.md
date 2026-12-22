@@ -305,3 +305,28 @@ PAGES — push main 947810f · pages e845b80a (smoke 241/0/0) · proyecto
 947810f · CDN 6/6 al dígito (game.html a82c0e2e byte-exacto · sw
 crazypp-v3.19.4-FIS4 · portada V3.19.4-FIS4) · sin colisiones de ronda ·
 física intocada (2cefe047).
+
+F332 · FASE 332 (2026-12-22): SANIDAD DEL ÁRBITRO + ESTELA OPT-IN (informe
+del dueño: «el rival Clown hace un estiramiento para una bola corta a la red
+y siempre le da el punto... no pueden fallar las reglas del juego»).
+CAUSA reproducida en vivo (probe_arbitro_estira, 10/12): la guardia de
+contacto real del monolito cancela el toque de la IA DESPUÉS de que
+_aplicaDisparo mutó la bola → bola desviada SIN registro registerPaddleHit
+→ el rally se resolvía con lastHitter viejo y el punto caía SIEMPRE en el
+rival ('back_you'/'noret_you'). FIX-ARB1 (monolito + c06/c12 donde la zona
+existe): snapshot de revocación en _aplicaDisparo + restauración EXACTA del
+vuelo del dueño en la guardia + limpieza si el toque se registra — el
+estiramiento fallido queda A LA VISTA y el punto lo resuelve la física
+(doble bote → punto del dueño). CURA EN VIVO 12/12 (dos pasadas): 0 puntos
+al rival, todos los puntos 'dbl_opp' para el jugador, restauración exacta.
+ESTELA de la bola OPT-IN (default OFF; '1' conserva; toggle íntegro;
+probe 4/4). Batería: peso F331 · rivales · saque · palas · invasión ·
+contratos-ES · guardia 10 skins 10 skins penetra=0.000 y torso=0 en TODOS (wizard 0/0, caso testigo) · espejo vis=64/64 · fase C flujo real rivalId=wizard · 0 pageerrors — PASS · golden 23a3739bb6011dc3738084b2e111025983f371cc0a2c62d2a6d5035340c1bbd9
+(3,383,739 B) · física y árbitro intocados (2cefe047).
+
+F332 · CIERRE (2026-12-22, fase 332-bis): DEPLOY 3.19.5-F332 COMPLETADO A
+PAGES — push main a9530f0..ea97891 · pages 8f7bedf02 (smoke 241/0/0) ·
+proyecto ea97891 · CDN 6/6 al dígito (game.html 23a3739b byte-exacto con el
+FIX-ARB1 y la estela OPT-IN verificados EN EL HTML SERVIDO · sw
+crazypp-v3.19.5-F332 · portada V3.19.5-F332) · colisión de ronda ENTRA1
+resuelta hacia adelante (hub INTACTO) · física intocada (2cefe047).

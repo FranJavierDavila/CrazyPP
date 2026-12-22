@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""AVT5 · verificación CDN 7/7 al dígito del deploy 3.19.4-FIS4 (fase 331, REALISTA ITTF).
+"""AVT5 · verificación CDN 7/7 al dígito del deploy 3.19.5-F332 (fase 331, REALISTA ITTF).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
  2) game.html byte-exacto vs golden local a82c0e2e…
- 3) sw.js CACHE crazypp-v3.19.4-FIS4
+ 3) sw.js CACHE crazypp-v3.19.5-F332
  3b) modules/avatar_ik.js byte-exacto (el cuerpo del rival, SHELL del SW)
  4) catalogo_avatares.json v2 con 10 avatares (elonmusk/trump + miniaturas forajido/zombi)
  5) GLBs de los 10 avatares (200 + tamaño exacto)
- 6) index.html portada con sello V3.19.4-FIS4
+ 6) index.html portada con sello V3.19.5-F332
 """
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "a82c0e2eba06e9f99f4a3af37a611b656ce37c85a0f70431b20ccc922168aa4c"
+GOLDEN = "23a3739bb6011dc3738084b2e111025983f371cc0a2c62d2a6d5035340c1bbd9"
 GOLDEN_IK = "0d9c9e9b40c00cb1de8dffc8b8c2f74a812b07671d0a5c425443aa5cafc1f342"
 TAMANOS = {  # del catálogo v2 verificado en repo
     "maquina": 13280616, "basico": 1125276, "b_female": 1464500, "clown": 1407552,
@@ -47,7 +47,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.19.4-FIS4" in pv:
+        if "3.19.5-F332" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")
@@ -60,7 +60,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.19.4-FIS4", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.19.5-F332", f"version={campos.get('version')}")
 import os
 CPP_RAIZ = os.environ.get("CPP_RAIZ", "/tmp/cpp_fix")
 try:
@@ -71,18 +71,21 @@ except Exception:
     cabeza = ""
 chk(bool(cabeza) and campos.get("fuente_commit", "").startswith(cabeza),
     f"fuente_commit={campos.get('fuente_commit','')[:9]}… == HEAD local {cabeza}")
-chk(campos.get("game_sha256", "").startswith("a82c0e2e"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
+chk(campos.get("game_sha256", "").startswith("23a3739b"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
 print("2) game.html byte-exacto vs golden")
 gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
 chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
-chk(b"3.19.4-FIS4" in gh, "sello 3.19.4-FIS4 dentro del game.html servido")
+chk(b"3.19.5-F332" in gh, "sello 3.19.5-F332 dentro del game.html servido")
+g_html = gh.decode("utf-8", "replace")
+chk("F332 · FIX-ARB1" in g_html, "el FIX-ARB1 (revocación del toque cancelado) está servido")
+chk("ppxr_trail_v1') === '1'" in g_html, "la estela OPT-IN (default OFF) está servida")
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.19.4-FIS4'" in sw, "CACHE crazypp-v3.19.4-FIS4")
-chk("crazypp-v3.18.2-AVT5" not in sw, "sin rastro del CACHE viejo")
+chk("const CACHE = 'crazypp-v3.19.5-F332'" in sw, "CACHE crazypp-v3.19.5-F332")
+chk("crazypp-v3.19.4-FIS4" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")
 ik = get("modules/avatar_ik.js", binario=True)
@@ -114,7 +117,7 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.19.4-FIS4" in idx, "badge V3.19.4-FIS4 en portada")
+chk("V3.19.5-F332" in idx, "badge V3.19.5-F332 en portada")
 
 print("RESULTADO:", "CDN 6/6 TODO OK" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

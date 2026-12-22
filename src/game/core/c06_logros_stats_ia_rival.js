@@ -1482,7 +1482,7 @@ export class OpponentAI {
         // la referencia es el punto visible de la pala: cur de la cadena
         // viva o el ÚLTIMO punto visible (_palaVis) si ya murió
         const pv = this.chain ? this.chain.cur : this._palaVis;
-        if (pv && pv.distanceTo(this._disparo.ball.pos) < 0.13) {
+        if (pv && pv.distanceTo(this._disparo.ball.pos) < 0.095) {
           this._aplicaDisparo();
         } else {
           // la pala no llegó: fallo A LA VISTA — se suelta todo y el punto
@@ -1613,11 +1613,11 @@ export class OpponentAI {
       // la ventana incluye DÓNDE ESTARÁ dentro de 2 frames (una bola a 5 m/s
       // recorre 8 cm/frame: sin anticipación la esfera de contacto se
       // atraviesa entre dos frames y el golpe nunca dispara) ──
-      const anticipa = ch.persec ? 3 / 60 : 2 / 60;
+      const anticipa = Math.min(dt, 1 / 72);
       const cerca = this._disparo && vivo &&
-        (ch.cur.distanceTo(vivo.pos) < 0.085 ||
+        (ch.cur.distanceTo(vivo.pos) < 0.078 ||
          ch.cur.distanceTo(_cadT.copy(vivo.pos)
-           .addScaledVector(vivo.vel, anticipa)) < 0.085);
+           .addScaledVector(vivo.vel, anticipa)) < 0.072);
       if (cerca && (ch.persec ||
           ch.vel.dot(_cadP.copy(vivo.pos).sub(ch.cur)) > 0)) {
         ch.sContacto = ch.s;                          // donde la curva tocó la bola

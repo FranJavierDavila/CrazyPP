@@ -984,20 +984,23 @@ export function bounceOnTable(vel, spin, impact, coupleMul) {
   if (DIMS.physicsRealism >= 0.5 && Math.abs(spin.x) > 15) {
     const w = Math.min(1, (Math.abs(spin.x) - 15) / 125);
     if (spin.x < 0) {
-      const dy = vel.y * 0.07 * w;              // hasta ×0.93 en ωx ≈ −140
+      const dy = vel.y * 0.14 * w;              // topspin aplana el bote y patea hacia delante
       vel.y -= dy;
-      // FIS3 · la patada del topspin sólo empuja el avance que YA existe
-      // (la fricción de la mesa no inventa velocidad horizontal en una
-      // bola casi muerta al entrar en apoyo): escala con |vel.z| hasta
-      // 0,8 m/s — por encima, patada plena (idéntico a FIS2).
-      vel.z += (vel.z >= 0 ? dy : -dy) *
+      vel.z += (vel.z >= 0 ? dy : -dy) * 1.45 *
                Math.min(1, Math.abs(vel.z) / 0.8);
     } else {
-      vel.y += vel.y * 0.05 * w;                // hasta ×1.05 (capado)
-      const f = 1 - 0.12 * w;                   // el corte frena el avance
+      vel.y += vel.y * 0.09 * w;                // backspin redondea el bote y frena el avance
+      const f = 1 - 0.24 * w;
       vel.x *= f;
       vel.z *= f;
     }
+  }
+  // SIDESPIN real en el bote (coherente con Magnus ω × v; spin = 0 intacto)
+  if (DIMS.physicsRealism >= 0.5 && Math.abs(spin.y) > 15) {
+    const wy = Math.min(1, (Math.abs(spin.y) - 15) / 125);
+    const sideKick = Math.min(1.15, (0.35 + 0.80 * wy) * Math.min(1.2, impact / 3.5));
+    const dirZ = vel.z < 0 ? -1 : 1;
+    vel.x += Math.sign(spin.y) * dirZ * sideKick;
   }
   // acoplo giro-velocidad del cascarón: Δωx = −(cascaronAcoplo/r)·Δvz · Δωz = +(cascaronAcoplo/r)·Δvx
   const kf = BOTE_TUNE.cascaronAcoplo / r;

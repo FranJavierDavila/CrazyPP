@@ -38,7 +38,7 @@ export const DIMS = {
   // smash de brazo supera 12 m/s con facilidad) y la bola salía débil.
   // 16 mantiene la guarda anti-picos de tracking (picos de 30+ m/s de un
   // frame siguen recortándose) pero deja pasar el swing real.
-  paddleVelClamp: 16,       // r113: antes 12 — el smash real ya no se recorta
+  paddleVelClamp: 17,       // r113+: remate real sin recorte artificial
   // --- r87 · §7.5-LITE · CUARENTENA POR GLITCH DE TRACKING (estudio técnico
   // §7.5: «salto de posición entre muestras = glitch → reiniciar el filtro y
   // desactivar los contactos ~100 ms, sin impulsos por teletransporte») —
@@ -86,13 +86,13 @@ export const DIMS = {
   // se siente fuerte (hasta 18 m/s ≈ 65 km/h, rango de un smash amateur
   // real). El validador del duelo online (c09b) no impone techo de
   // velocidad (sólo de giro MAX_SPIN) — cambio seguro para online.
-  maxBallSpeed: 18,
+  maxBallSpeed: 22,
   // --- efecto (spin) ---
-  magnus: 0.0035,           // a = Cm·(ω × v)
-  bounceSpinKick: 0.012,
-  spinImpulse: 10,
-  spinMax: 110,             // ≈ 1.050 rpm
-  spinDecayAir: 0.3,
+  magnus: 0.0088,           // a = Cm·(ω × v)
+  bounceSpinKick: 0.022,
+  spinImpulse: 18.5,
+  spinMax: 215,             // ≈ 2.050 rpm
+  spinDecayAir: 0.16,
   paddleWristSpin: 0.16,    // contribución de la rotación de la muñeca
   // --- v3.0.5-FIS1 · FÍSICA VIVA ---------------------------------------
   // Interruptores maestros: 0 = comportamiento EXACTO de v2.x (legacy),
@@ -108,7 +108,7 @@ export const DIMS = {
   // 0 = modo puro profesional (solo puntos y récords, como siempre).
   trainGamify: 1,
   // P1 · goma (contacto pala-bola) — impulso tangencial con I de cascarón:
-  rubberGrip: 0.45,         // agarre de la goma (1 = frenaría el deslizamiento entero)
+  rubberGrip: 0.74,         // agarre de la goma (mordida real al cepillar)
   // v3.6.36 · SÚPER EFECTO (poder de pala): amplificación del Magnus en
   // vuelo, del acople giro-mesa al botar y del tope de rotación — SOLO
   // para la bola MARCADA (ball.ppEfecto: sale del golpe del jugador con
@@ -401,6 +401,8 @@ export const SERVE_TUNE = {
   assistMaxSpeed: 6.5,    // sobre esta salida (m/s) el saque fuerte NO se frena hacia la referencia
   omegaClamp: 14,         // tope de velocidad angular de muñeca (rad/s) anti-picos giroscopio Quest
   deadBallRescueMax: 0.9, // rescate de bola muerta solo bajo 0.9 m/s (antes 2.2 catapultaba dejadas)
+  smashBoostFrom: 3.8,    // m/s de pala donde empieza a liberarse el recorte _ppPesoEsc
+  smashBoostTo: 8.5,      // m/s de pala donde el remate transfiere 100 % de potencia real
   serveMinSpeed: 0,       // suelo del saque: 0 = DESACTIVADO (antes 3.2 forzados: disfrazaba roces)
   // --- v3.1.1-FEEL1 · game-feel (requisito del dueño) ------------------
   // Ajuste 1 · GRACE del saque: un cruce «muy justo» que se va por el borde

@@ -308,7 +308,7 @@ export function sanitizeTelemetryEvent(raw: unknown, nowMs = Date.now()): Teleme
 
   const rawPlat = (safeStr(o.platform ?? o.plat ?? props.platform, 16) || "").toLowerCase();
   const platform =
-    rawPlat === "vr" || rawPlat === "quest" || rawPlat === "webxr"
+    rawPlat === "vr" || rawPlat === "xr" || rawPlat === "quest" || rawPlat === "webxr"
       ? "vr"
       : rawPlat === "hub"
         ? "hub"
@@ -662,7 +662,12 @@ export class TelemetryStore {
       if (ev.e === "vr_end" && typeof ev.dur === "number" && ev.dur > 0) {
         vrDurations.push(ev.dur);
       }
-      if (typeof ev.fps === "number" && ev.fps > 0) {
+      const isVrFpsSample =
+        ev.e === "vr_ping" ||
+        ev.e === "vr_end" ||
+        ev.e === "stage_fps" ||
+        (ev.e === "latido" && plat === "vr");
+      if (typeof ev.fps === "number" && ev.fps > 0 && isVrFpsSample) {
         fpsValues.push(ev.fps);
         fpsSeries.push({
           ts: ev.t,
@@ -708,7 +713,7 @@ export class TelemetryStore {
       p.sids.add(sid);
       p.events += 1;
       if (ev.e === "vr_end" && typeof ev.dur === "number") p.vrDurationSec += ev.dur;
-      if (typeof ev.fps === "number" && ev.fps > 0) {
+      if (typeof ev.fps === "number" && ev.fps > 0 && isVrFpsSample) {
         p.fpsSum += ev.fps;
         p.fpsCount += 1;
       }
@@ -933,7 +938,12 @@ export class TelemetryStore {
       if (ev.v) version = ev.v;
       sids.add(ev.sid || `${playerKey}:${toDayKey(ev.t)}`);
       if (ev.e === "vr_end" && typeof ev.dur === "number") vrDurationSec += ev.dur;
-      if (typeof ev.fps === "number" && ev.fps > 0) {
+      const isVrFpsSample =
+        ev.e === "vr_ping" ||
+        ev.e === "vr_end" ||
+        ev.e === "stage_fps" ||
+        (ev.e === "latido" && ev.platform === "vr");
+      if (typeof ev.fps === "number" && ev.fps > 0 && isVrFpsSample) {
         fpsSum += ev.fps;
         fpsCount += 1;
         fpsHistory.push({

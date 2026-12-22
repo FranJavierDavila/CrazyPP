@@ -170,3 +170,33 @@ test("parsePrometheusMetrics parses real CrazyPP v2 server Prometheus output", (
   assert.equal(parsed.tickP99Ms, 1.15);
   assert.equal(parsed.eventLoopLagP99Ms, 0.88);
 });
+
+test("TelemetryStore maps plat 'xr' to 'vr' and excludes 2D latido FPS from Quest VR series", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "crazypp-tel-xr-"));
+  const filePath = path.join(tmpDir, "events.jsonl");
+  try {
+    const store = new TelemetryStore(filePath);
+    const now = Date.now();
+    store.ingestPayload(
+      {
+        clave: "",
+        pid: "pQuest",
+        nombre: "XAVI",
+        lote: [
+          { ts: now - 40_000, sid: "sQ", plat: "2d", ver: "3.19.5-F332", ev: "latido", props: { fps: 55 } },
+          { ts: now - 20_000, sid: "sQ", plat: "xr", ver: "3.19.5-F332", ev: "latido", props: { fps: 88 } },
+          { ts: now - 10_000, sid: "sQ", plat: "xr", ver: "3.19.5-F332", ev: "vr_ping", props: { perf_fps: 90 } },
+        ],
+      },
+      now
+    );
+
+    const dash = store.getDashboard(30, now);
+    const vrPlat = dash.platforms.find((p) => p.id === "vr");
+    assert.ok(vrPlat && vrPlat.count === 2);
+    assert.equal(dash.fpsSeries.length, 2);
+    assert.equal(dash.kpis.avgQuestFps, 89); // ignores 55 FPS 2D latido
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

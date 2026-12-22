@@ -6934,7 +6934,7 @@ export function createSkinnedAvatarSystem(THREE) {
       if (impactPosW) {
         _mcLastTargetW.copy(impactPosW);
         _mcHitHoldT = 0.24;
-        _mcStrikeSnapFrames = 1;
+        _mcStrikeSnapFrames = 3;
       }
       _mcGolpeado = true;
     }

@@ -5405,7 +5405,7 @@ const __PP_TELE = (() => {
       try { fps = Math.round(fpsAvg() || 0); } catch { /* */ }
       st.tel.cola.push({ ts: Date.now(), sid: st.sid, plat: st.plat,
         ver: VERSION, cat: 'ciclo', ev: 'latido', parte: null,
-        val: null, props: { fps } });
+        val: null, props: st.plat === 'xr' ? { fps } : {} });
     }
     const lote = st.tel.cola.splice(0, 100);
     // identidad MÍNIMA en el encabezado del lote (fase 285): el pid
@@ -5640,7 +5640,7 @@ const __PP_TELE = (() => {
   }
 
   /** ronda 10: mínimo/máximo DE LA SESIÓN VR (reset al entrar en VR). */
-  function resetFps() { st.fpsLo = null; st.fpsHi = null; }
+  function resetFps() { st.fpsLo = null; st.fpsHi = null; st.fpsSamples.length = 0; st.frames = 0; st.fpsAcc = 0; }
   function fpsLo() { return st.fpsLo; }
   function fpsHi() { return st.fpsHi; }
 
@@ -5673,7 +5673,7 @@ const __PP_TELE = (() => {
           var d2 = { dur: Math.round((Date.now() - tvr) / 1000), fps: fpsAvg() };
           if (perf) d2.perf = perf;
           ev('vr_ping', d2);
-        }, 300000);
+        }, 60000);
       }
     } catch (e) { /* entornos sin timers */ }
   }
@@ -5694,7 +5694,7 @@ const __PP_TELE = (() => {
         navigator.xr.isSessionSupported('immersive-vr'),
         new Promise(function (r) { setTimeout(function () { r(false); }, 1500); }),
       ]).then(function (si) {
-        if (si) ev('boot_xr', {});
+        if (si) { if (st.plat !== 'xr') st.plat = 'xr'; ev('boot_xr', { platform: 'vr' }); }
       }).catch(function () { /* sin WebXR: escritorio */ });
     }
   } catch (e) { /* entornos sin navigator.xr */ }
@@ -6491,19 +6491,14 @@ const DIMS = {
   // se siente fuerte (hasta 18 m/s ≈ 65 km/h, rango de un smash amateur
   // real). El validador del duelo online (c09b) no impone techo de
   // velocidad (sólo de giro MAX_SPIN) — cambio seguro para online.
-  maxBallSpeed: 18,
+  maxBallSpeed: 22,
   // --- efecto (spin) ---
-  magnus: 0.0052,           // FIS2 · a = Cm·(ω × v) — el coeficiente FIS sube de 0.0035:
-                            //   un efecto honesto traza arco visible. Sólo vuela con
-                            //   physicsRealism >= 0.5 (el rollback legacy conserva el
-                            //   0.0035 histórico vía _magnusEff · invariante ITTF intacto)
-  bounceSpinKick: 0.012,
-  spinImpulse: 13.5,        // FIS2: el barrido («cepillar») de muñeca/antebrazo genera
-                            //   giros reales de 1.200–1.850 rpm sin activar poderes
-  spinMax: 195,             // ≈ 1.850 rpm (FIS2, antes 110 ≈ 1.050) — bajo el techo
-                            //   de cable VP.MAX_SPIN 220 del validador §12
-  spinDecayAir: 0.22,       // FIS2 (antes 0.3): el giro conserva energía durante
-                            //   TODO el cruce de mesa
+  magnus: 0.0088,           // FIS2+ · a = Cm·(ω × v) — curvatura real visible en topspin/backspin/sidespin
+                            //   (rollback legacy conserva 0.0035 vía _magnusEff · invariante ITTF intacto)
+  bounceSpinKick: 0.022,
+  spinImpulse: 18.5,        // FIS2+: el barrido («cepillar») de muñeca/antebrazo imprime efecto real
+  spinMax: 215,             // ≈ 2.050 rpm — bajo el techo de cable VP.MAX_SPIN 220 del validador §12
+  spinDecayAir: 0.16,       // FIS2+: el giro llega vivo al bote en la mesa rival
   paddleWristSpin: 0.16,    // contribución de la rotación de la muñeca
   // --- v3.0.5-FIS1 · FÍSICA VIVA ---------------------------------------
   // Interruptores maestros: 0 = comportamiento EXACTO de v2.x (legacy),
@@ -6525,8 +6520,7 @@ const DIMS = {
   // 0 = modo puro profesional (solo puntos y récords, como siempre).
   trainGamify: 1,
   // P1 · goma (contacto pala-bola) — impulso tangencial con I de cascarón:
-  rubberGrip: 0.58,         // FIS2 (antes 0.45) · agarre de la goma (1 = frenaría el
-                            //   deslizamiento entero): rozar transfiere con mordida
+  rubberGrip: 0.74,         // FIS2+ (antes 0.58) · mordida real de goma al cepillar la bola
   // v3.6.36 · SÚPER EFECTO (poder de pala): amplificación del Magnus en
   // vuelo, del acople giro-mesa al botar y del tope de rotación — SOLO
   // para la bola MARCADA (ball.ppEfecto: sale del golpe del jugador con
@@ -6673,13 +6667,13 @@ const DIMS = {
 let _ppPesoEsc = 1;        // escala de transferencia ACTIVA (la aplica el bucle de palas)
 let _ppPesoBolaId = 'normal';
 const PESO_BOLA_PRESETS = {
-  ligera: { esc: 1.00, paddleVelClamp: 16, maxBallSpeed: 18 },
-  normal: { esc: 0.78, paddleVelClamp: 13, maxBallSpeed: 15 },
-  pesada: { esc: 0.62, paddleVelClamp: 10, maxBallSpeed: 12.5 },
+  ligera: { esc: 1.00, paddleVelClamp: 18, maxBallSpeed: 23 },
+  normal: { esc: 0.78, paddleVelClamp: 17, maxBallSpeed: 22 },
+  pesada: { esc: 0.65, paddleVelClamp: 13, maxBallSpeed: 17 },
   // F331 · REALISTA ITTF (petición del dueño): pérdidas de contacto
-  // reales (~15 %) + topes honestos ITTF (smash pro ~72 km/h — el
+  // reales (~15 %) + topes honestos ITTF (smash pro ~80 km/h — el
   // arrastre ITTF y la gravedad del motor bajan la bola de verdad).
-  ittf: { esc: 0.85, paddleVelClamp: 16, maxBallSpeed: 20 },
+  ittf: { esc: 0.85, paddleVelClamp: 18, maxBallSpeed: 23 },
 };
 function _ppPesoBolaOnline() {
   try {
@@ -6885,6 +6879,8 @@ const SERVE_TUNE = {
   assistMaxSpeed: 6.5,    // sobre esta salida (m/s) el saque fuerte NO se frena hacia la referencia
   omegaClamp: 14,         // tope de velocidad angular de muñeca (rad/s) anti-picos giroscopio Quest
   deadBallRescueMax: 0.9, // rescate de bola muerta solo bajo 0.9 m/s (antes 2.2 catapultaba dejadas)
+  smashBoostFrom: 3.8,    // m/s de pala donde empieza a liberarse el recorte _ppPesoEsc
+  smashBoostTo: 8.5,      // m/s de pala donde el remate transfiere 100 % de potencia real
   serveMinSpeed: 0,       // suelo del saque: 0 = DESACTIVADO (antes 3.2 forzados: disfrazaba roces)
   // --- v3.1.1-FEEL1 · game-feel (requisito del dueño) ------------------
   // Ajuste 1 · GRACE del saque: un cruce «muy justo» que se va por el borde
@@ -10587,7 +10583,7 @@ export class OpponentAI {
         // la referencia es el punto visible de la pala: cur de la cadena
         // viva o el ÚLTIMO punto visible (_palaVis) si ya murió
         const pv = this.chain ? this.chain.cur : this._palaVis;
-        if (pv && pv.distanceTo(this._disparo.ball.pos) < 0.13) {
+        if (pv && pv.distanceTo(this._disparo.ball.pos) < 0.095) {
           this._aplicaDisparo();
         } else {
           // la pala no llegó: fallo A LA VISTA — se suelta todo y el punto
@@ -10718,11 +10714,11 @@ export class OpponentAI {
       // la ventana incluye DÓNDE ESTARÁ dentro de 2 frames (una bola a 5 m/s
       // recorre 8 cm/frame: sin anticipación la esfera de contacto se
       // atraviesa entre dos frames y el golpe nunca dispara) ──
-      const anticipa = ch.persec ? 3 / 60 : 2 / 60;
+      const anticipa = Math.min(dt, 1 / 72);
       const cerca = this._disparo && vivo &&
-        (ch.cur.distanceTo(vivo.pos) < 0.085 ||
+        (ch.cur.distanceTo(vivo.pos) < 0.078 ||
          ch.cur.distanceTo(_cadT.copy(vivo.pos)
-           .addScaledVector(vivo.vel, anticipa)) < 0.085);
+           .addScaledVector(vivo.vel, anticipa)) < 0.072);
       if (cerca && (ch.persec ||
           ch.vel.dot(_cadP.copy(vivo.pos).sub(ch.cur)) > 0)) {
         ch.sContacto = ch.s;                          // donde la curva tocó la bola
@@ -49513,8 +49509,8 @@ class PingPongGame {
     this.audio.watchdog(dt);
 
     // v2.50 · FASE 1: FPS para telemetría + ciclo de CONSEJOS de 1ª sesión
-    // (los consejos ceden el cartel al árbitro y solo se marcan la 1ª vez)
-    try { __PP_TELE.noteFrame(dt); } catch { /* */ }
+    // (solo mide FPS dentro de sesión XR para no contaminar la curva Quest con 2D)
+    try { if (presenting) __PP_TELE.noteFrame(dt); } catch { /* */ }
     // r46 · GOBERNADOR DE TELEMETRÍA EN PARTIDA EN RED: declara si hay un
     // duelo online vivo (estado de reglas, no un flag propio — cero estado
     // nuevo). Dentro, si los fps caen de 58 dos ventanas seguidas, la
@@ -49862,7 +49858,12 @@ class PingPongGame {
         const _maxOm = (SERVE_TUNE && SERVE_TUNE.omegaClamp > 0) ? SERVE_TUNE.omegaClamp : 14;
         if (ps.omega.lengthSq() > _maxOm * _maxOm) ps.omega.setLength(_maxOm);
         if (_ppPesoEsc !== 1) {
-          ps.vel.multiplyScalar(_ppPesoEsc);
+          const _vRaw = ps.vel.length();
+          const _sFrom = (SERVE_TUNE && SERVE_TUNE.smashBoostFrom > 0) ? SERVE_TUNE.smashBoostFrom : 3.8;
+          const _sTo = (SERVE_TUNE && SERVE_TUNE.smashBoostTo > _sFrom) ? SERVE_TUNE.smashBoostTo : 8.5;
+          const _tSm = THREE.MathUtils.clamp((_vRaw - _sFrom) / (_sTo - _sFrom), 0, 1);
+          const _escVel = _ppPesoEsc + (1 - _ppPesoEsc) * (_tSm * _tSm * (3 - 2 * _tSm));
+          ps.vel.multiplyScalar(_escVel);
           ps.omega.multiplyScalar(_ppPesoEsc);
         }
         ps.active = this.connected[i];
@@ -49937,7 +49938,7 @@ class PingPongGame {
       const upPre = avAt.getUltimaPose ? avAt.getUltimaPose() : null;
       const dLastBlade = (upPre && upPre.clonListo && upPre.clonGomaW)
         ? upPre.clonGomaW.distanceTo(this.ball.pos) : 0;
-      if (dHorizRoot > 1.24 && dLastBlade > 0.42) {
+      if (dHorizRoot > 1.18 && dLastBlade > 0.28) {
         aiHitOk = false;
         this._mcDisparo = false;
         // F332 · FIX-ARB1 · REVOCACIÓN HONESTA del toque cancelado: la
@@ -56146,6 +56147,7 @@ class PingPongGame {
         }
         return;
       }
+      if (xr) { ultLatido = Date.now(); informes = 0; return; }
       if (gapo < 1600 || informes >= 5) return;
       if (document.visibilityState !== 'visible') return;   // pestaña oculta:
         // el navegador congela rAF por diseño — NO es un bloqueo del juego

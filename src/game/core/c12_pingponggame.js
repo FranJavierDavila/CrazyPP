@@ -669,6 +669,8 @@ export class PingPongGame {
     this._salvaTickN = 0;
     this._salvaUsado = false;       // EL warp único por activación
     this._salvaFx = null;           // { ghost, trail[] } — pala fantasma
+    this._cometaVuelo = null;       // F332: firma del envío cometa en vuelo (explota al caer)
+    this._cometaMuereT = 0;         // F332: gracia de disipación fuera de trayecto
     this._anclaT = 0;               // s restantes de cadenas del ancla
     this._anclaWarn = false;
     this._anclaTickN = 0;
@@ -1186,6 +1188,13 @@ export class PingPongGame {
     // la pala al golpeo, crece empujando la bola al doble de velocidad)
     this.ondaEsfera = createOndaEsfera();
     this.rig.add(this.ondaEsfera.group);
+    // F332 · COLA DE COMETA DEL PODER + EXPLOSIÓN DE IMPACTO (encargo del
+    // dueño: «cola de cometa bien definida, nada de cuadrados» + «pequeña
+    // explosión realista, tan buena o mejor que la dinamita del forajido»).
+    // Ambos en el espacio del rig/mesa, pools fijos — cero asignaciones
+    // por frame (patrón r29/_buildFenixFx).
+    this._buildCometaFx();
+    this._buildBoomPoder();
 
     this.blob = createBlobShadow();
     this.rig.add(this.blob);
@@ -11328,6 +11337,11 @@ export class PingPongGame {
     } catch (eFa) { /* */ }
     try { this._salvaFin(); } catch (eSa) { /* */ }   // pala fantasma del SALVA
     try { if (this.chispas && this.chispas.clear) this.chispas.clear(); } catch (eCh) { /* */ }
+    // F332 · el cometa y su explosión NUNCA cruzan la salida al Hall
+    try { if (this.cometaRibbon && this.cometaRibbon.reset) this.cometaRibbon.reset(); } catch (eCmR) { /* */ }
+    try { if (this.boomPoder && this.boomPoder.reset) this.boomPoder.reset(); } catch (eBmR) { /* */ }
+    this._cometaVuelo = null;
+    this._cometaMuereT = 0;
     try { this._higieneOrafos(); } catch (eOrf) { /* */ }
   }
 
@@ -20773,6 +20787,287 @@ export class PingPongGame {
     this._fenixFx = { grp, bocanadas, ascuas, tex };
   }
 
+  /** F332 · COLA DE COMETA DEL PODER — cinta continua (ribbon) que sigue
+   *  el camino REAL de la bola (historial ring-buffer de 26 muestras) con
+   *  núcleo brillante y cola que muere. NADA de puntos cuadrados: la masa
+   *  la da la geometría (2 vértices por muestra, ancho decreciente
+   *  0.062→0.012 m) y el brillo un canvas radial (patrón fénix r29, el
+   *  que el dueño valida). El color viste la firma del poder
+   *  (TRAIL_PODER — incl. el arcoíris vivo del prisma, se repinta cada
+   *  frame). API: update (bola en trayecto), frame (fade), muere
+   *  (contracción rápida al impactar), reset (saque/salida). */
+  _buildCometaFx() {
+    if (this.cometaRibbon) return;
+    const N = 26;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const c2 = cv.getContext('2d');
+    if (c2) {
+      const g = c2.createRadialGradient(32, 32, 2, 32, 32, 30);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.35, 'rgba(255,255,255,0.6)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c2.fillStyle = g;
+      c2.fillRect(0, 0, 64, 64);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const pos = new Float32Array(N * 2 * 3);
+    const aT = new Float32Array(N * 2);
+    for (let i = 0; i < N; i++) { aT[i * 2] = i / (N - 1); aT[i * 2 + 1] = i / (N - 1); }
+    const idxA = [];
+    for (let i = 0; i < N - 1; i++) {
+      const a = i * 2;
+      idxA.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aT', new THREE.BufferAttribute(aT, 1));
+    geo.setIndex(idxA);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(0.93, 0.72, 0.32) },
+        uTex: { value: tex },
+        uFade: { value: 0 },
+      },
+      vertexShader: 'attribute float aT; varying float vT;' +
+        'void main(){ vT=aT; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: 'uniform vec3 uColor; uniform sampler2D uTex; uniform float uFade; varying float vT;' +
+        'void main(){' +
+        ' float cuerpo=pow(1.0-vT,1.55);' +
+        ' float nucleo=texture2D(uTex,vec2(vT,0.5)).a;' +
+        ' float a=cuerpo*(0.28+0.72*nucleo)*0.9*uFade;' +
+        ' gl_FragColor=vec4(uColor*(1.0+0.8*(1.0-vT)),a); }',
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 45;
+    // la CABEZA del cometa: glow latente sobre la bola (sprite radial)
+    const cabeza = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, opacity: 0, depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    }));
+    cabeza.renderOrder = 46;
+    cabeza.visible = false;
+    const grp = new THREE.Group();
+    grp.add(mesh);
+    grp.add(cabeza);
+    grp.visible = false;
+    this.rig.add(grp);            // ¡espacio de la mesa, NO this.scene!
+    const hist = [];
+    for (let i = 0; i < N; i++) hist.push(new THREE.Vector3(0, -10, 0));
+    const lateral = new THREE.Vector3();
+    const dir = new THREE.Vector3();
+    const UP = new THREE.Vector3(0, 1, 0);
+    let fade = 0;
+    const update = (ballPos, vel, dt, rgb) => {
+      fade = Math.min(1, fade + dt * 9);
+      for (let i = N - 1; i > 0; i--) hist[i].copy(hist[i - 1]);
+      hist[0].copy(ballPos);
+      const P = geo.attributes.position.array;
+      for (let i = 0; i < N; i++) {
+        const prev = hist[Math.max(0, i - 1)];
+        const next = hist[Math.min(N - 1, i + 1)];
+        dir.subVectors(prev, next);
+        if (dir.lengthSq() < 1e-8) dir.set(0, 0, -1);
+        dir.normalize();
+        lateral.crossVectors(dir, UP);
+        if (lateral.lengthSq() < 1e-6) lateral.set(1, 0, 0);
+        lateral.normalize();
+        const t = i / (N - 1);
+        const w = 0.012 + 0.05 * Math.pow(1 - t, 1.35);
+        const p = hist[i];
+        const j = i * 6;
+        P[j] = p.x - lateral.x * w; P[j + 1] = p.y - lateral.y * w; P[j + 2] = p.z - lateral.z * w;
+        P[j + 3] = p.x + lateral.x * w; P[j + 4] = p.y + lateral.y * w; P[j + 5] = p.z + lateral.z * w;
+      }
+      geo.attributes.position.needsUpdate = true;
+      mat.uniforms.uColor.value.setRGB(rgb[0], rgb[1], rgb[2]);
+      mat.uniforms.uFade.value = fade;
+      cabeza.material.color.setRGB(rgb[0], rgb[1], rgb[2]);
+      cabeza.position.copy(ballPos);
+      const es = 0.1 + 0.016 * Math.sin(performance.now() * 0.02);
+      cabeza.scale.set(es, es, 1);
+      cabeza.material.opacity = 0.85 * fade;
+      mesh.visible = cabeza.visible = grp.visible = fade > 0.01;
+    };
+    // muere: contracción RÁPIDA de la cola (el impacto la corta)
+    const muere = () => { fade = Math.min(fade, 0.3); };
+    const frame = (dt) => {
+      if (fade <= 0) { grp.visible = false; return; }
+      fade = Math.max(0, fade - dt * 3.4);
+      mat.uniforms.uFade.value = fade;
+      cabeza.material.opacity = 0.85 * fade;
+      const es = 0.1 * fade;
+      cabeza.scale.set(es, es, 1);
+      mesh.visible = cabeza.visible = grp.visible = fade > 0.01;
+    };
+    const reset = () => {
+      for (let i = 0; i < N; i++) hist[i].set(0, -10, 0);
+      fade = 0;
+      grp.visible = mesh.visible = cabeza.visible = false;
+    };
+    this.cometaRibbon = { grp, obj: mesh, cabeza, update, muere, frame, reset };
+  }
+
+  /** F332 · EXPLOSIÓN DE IMPACTO DEL COMETA — pequeña, realista y al
+   *  nivel del fuego del fénix (canvas radial + pools + this.rig, el
+   *  patrón que el dueño valida contra la dinamita del forajido):
+   *  burst radial de 16 brasas con la firma del poder + 12 ascuas con
+   *  gravedad + anillo de ONDA EXPANSIVA plano sobre la mesa + flash
+   *  blanco breve. UNA por envío cometa (la marca _cometaVuelo se apaga
+   *  al disparar). Cero asignaciones en frame. */
+  _buildBoomPoder() {
+    if (this.boomPoder) return;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const c2 = cv.getContext('2d');
+    if (c2) {
+      const g = c2.createRadialGradient(32, 32, 2, 32, 32, 30);
+      g.addColorStop(0, 'rgba(255,255,255,1)');
+      g.addColorStop(0.4, 'rgba(255,255,255,0.65)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c2.fillStyle = g;
+      c2.fillRect(0, 0, 64, 64);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const BLANCO = new THREE.Color(1, 1, 1);
+    const grp = new THREE.Group();
+    const mk = () => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: tex, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, opacity: 0,
+      }));
+      s.renderOrder = 47;
+      s.visible = false;
+      grp.add(s);
+      return s;
+    };
+    const brasas = [];
+    for (let i = 0; i < 16; i++) brasas.push({ s: mk(), vida: 0, t0: 1, vx: 0, vy: 0, vz: 0, r0: 0.07 });
+    const ascuas = [];
+    for (let i = 0; i < 12; i++) ascuas.push({ s: mk(), vida: 0, t0: 1, vx: 0, vy: 0, vz: 0, r0: 0.026 });
+    const flash = mk();
+    flash.renderOrder = 48;
+    const anillo = new THREE.Mesh(
+      new THREE.RingGeometry(0.72, 1.0, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0, depthWrite: false,
+        blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      }));
+    anillo.rotation.x = -Math.PI / 2;
+    anillo.renderOrder = 47;
+    anillo.visible = false;
+    grp.add(anillo);
+    const tmpC = new THREE.Color();
+    let anilloT = 0;
+    let flashT = 0;
+    const explotar = (p, rgb) => {
+      if (!p || !rgb) return;
+      tmpC.setRGB(rgb[0], rgb[1], rgb[2]);
+      for (const b of brasas) {
+        const ang = Math.random() * Math.PI * 2;
+        const sp = 0.9 + Math.random() * 1.6;
+        b.s.material.color.copy(tmpC);
+        b.s.material.opacity = 0.95;
+        b.s.position.set(p.x, p.y, p.z);
+        b.s.scale.setScalar(b.r0);
+        b.s.visible = true;
+        b.vida = 0.42 + Math.random() * 0.16;
+        b.t0 = b.vida;
+        b.vx = Math.cos(ang) * sp * 0.7;
+        b.vz = Math.sin(ang) * sp * 0.7;
+        b.vy = (0.5 + Math.random() * 1.3) * sp * 0.85;
+      }
+      for (const a of ascuas) {
+        const ang = Math.random() * Math.PI * 2;
+        const sp = 1.4 + Math.random() * 1.9;
+        a.s.material.color.copy(tmpC).lerp(BLANCO, 0.4);
+        a.s.material.opacity = 1;
+        a.s.position.set(p.x, p.y, p.z);
+        a.s.scale.setScalar(a.r0);
+        a.s.visible = true;
+        a.vida = 0.6 + Math.random() * 0.25;
+        a.t0 = a.vida;
+        a.vx = Math.cos(ang) * sp;
+        a.vz = Math.sin(ang) * sp;
+        a.vy = 0.8 + Math.random() * 1.5;
+      }
+      flash.material.color.setRGB(1, 0.97, 0.88);
+      flash.position.set(p.x, p.y, p.z);
+      flash.scale.set(0.5, 0.5, 1);
+      flash.material.opacity = 0.95;
+      flash.visible = true;
+      flashT = 0.13;
+      anillo.position.set(p.x, p.y - (DIMS.ballRadius || 0.02) + 0.006, p.z);
+      anillo.material.color.copy(tmpC);
+      anillo.material.opacity = 0.8;
+      anillo.scale.setScalar(0.05);
+      anillo.visible = true;
+      anilloT = 0.42;
+      grp.visible = true;
+    };
+    const frame = (dt) => {
+      let vivo = false;
+      for (const b of brasas) {
+        if (b.vida <= 0) continue;
+        vivo = true;
+        b.vida -= dt;
+        const f = Math.max(0, b.vida / b.t0);
+        b.s.position.x += b.vx * dt;
+        b.s.position.y += b.vy * dt;
+        b.s.position.z += b.vz * dt;
+        b.vy -= 3.4 * dt;
+        b.s.scale.setScalar(b.r0 * (0.45 + 0.55 * f));
+        b.s.material.opacity = 0.95 * f;
+        if (b.vida <= 0) b.s.visible = false;
+      }
+      for (const a of ascuas) {
+        if (a.vida <= 0) continue;
+        vivo = true;
+        a.vida -= dt;
+        const f = Math.max(0, a.vida / a.t0);
+        a.s.position.x += a.vx * dt;
+        a.s.position.y += a.vy * dt;
+        a.s.position.z += a.vz * dt;
+        a.vy -= 4.2 * dt;
+        a.s.scale.setScalar(a.r0 * (0.35 + 0.65 * f));
+        a.s.material.opacity = f;
+        if (a.vida <= 0) a.s.visible = false;
+      }
+      if (flashT > 0) {
+        flashT -= dt;
+        const f = Math.max(0, flashT / 0.13);
+        flash.material.opacity = 0.95 * f;
+        const es = 0.5 * (0.6 + 0.4 * f);
+        flash.scale.set(es, es, 1);
+        if (flashT <= 0) flash.visible = false;
+        vivo = true;
+      }
+      if (anilloT > 0) {
+        anilloT -= dt;
+        const f = Math.max(0, anilloT / 0.42);
+        const es = 0.06 + 0.44 * (1 - f) * (1 - f);
+        anillo.scale.setScalar(es);
+        anillo.material.opacity = 0.8 * f;
+        if (anilloT <= 0) anillo.visible = false;
+        vivo = true;
+      }
+      if (!vivo) grp.visible = false;
+    };
+    const reset = () => {
+      for (const b of brasas) { b.vida = 0; b.s.visible = false; }
+      for (const a of ascuas) { a.vida = 0; a.s.visible = false; }
+      flash.visible = false;
+      anillo.visible = false;
+      anilloT = flashT = 0;
+      grp.visible = false;
+    };
+    this.boomPoder = { grp, explotar, frame, reset };
+  }
+
   /** r29 · TINTA BRASA de la bola encendida (patrón magia _startFuego:
    *  guarda y restaura el color/emisivo original — la intensidad la
    *  anima el núcleo cada frame y no se toca). */
@@ -29936,14 +30231,41 @@ export class PingPongGame {
     if (this.estelaPoder) {
       try { this.estelaPoder.update(dt); } catch (eEPu) { /* */ }
       try { this.nubePrisma.update(dt); } catch (eNPu) { /* */ }
+      if (this.cometaRibbon) { try { this.cometaRibbon.frame(dt); } catch (eCRf) { /* */ } }
+      if (this.boomPoder) { try { this.boomPoder.frame(dt); } catch (eBmF) { /* */ } }
       const bE = this.ball;
-      if (bE && !this.inHall && !frozen && !(bE.ppTransito) &&
-          bE.vel && bE.vel.lengthSq() > 1.4 && bE.vel.z < -0.05 &&
-          this._megaActivaMia && this._megaActivaRest() > 0 &&
-          !R107_SIN_COMETA[this._megaActivaId]) {
+      const cometaVivo = bE && !this.inHall && !frozen && !(bE.ppTransito) &&
+        bE.vel && bE.vel.lengthSq() > 1.4 && bE.vel.z < -0.05 &&
+        this._megaActivaMia && this._megaActivaRest() > 0;
+      if (cometaVivo) {
         const firmaE = this._trailFirmaPoder();
         if (firmaE) {
-          this.estelaPoder.emitir(bE.pos, bE.vel, dt, firmaE);
+          // r107 · chispas del cometa original (solo poderes SIN vestido
+          // propio — los que arden/tintan ya tienen estela temática)
+          if (!R107_SIN_COMETA[this._megaActivaId]) {
+            this.estelaPoder.emitir(bE.pos, bE.vel, dt, firmaE);
+          }
+          // F332 · LA COLA DE COMETA: ribbon continuo con el camino REAL
+          // de la bola, vestido con la firma del poder — TODOS los
+          // lanzamientos (encargo del dueño: «cuando lanzamos un
+          // superpoder», cola bien definida, cero cuadrados)
+          if (this.cometaRibbon) {
+            try { this.cometaRibbon.update(bE.pos, bE.vel, dt, firmaE); } catch (eCRu) { /* */ }
+          }
+          this._cometaVuelo = firmaE;
+          this._cometaMuereT = 0;
+        }
+      } else {
+        // F332 · fuera de trayecto: el ribbon se disipa y la marca cae —
+        // la EXPLOSIÓN solo la disparan los ganchos de impacto (mesa del
+        // rival / pala rival), que corren antes en el mismo frame.
+        if (this.cometaRibbon) { try { this.cometaRibbon.muere(); } catch (eCRd) { /* */ } }
+        if (this._cometaVuelo) {
+          this._cometaMuereT += dt;
+          if (this._cometaMuereT > 0.15) {
+            this._cometaVuelo = null;
+            this._cometaMuereT = 0;
+          }
         }
       }
     }
@@ -33242,6 +33564,14 @@ export class PingPongGame {
           // era una ametralladora). Ahora DENTRO del guard, proporcional a la
           // velocidad (bote suave 0,10/50 ms · bote fuerte 0,24/80 ms) y con
           // el CANTO distinguible (pico más alto, muy corto y seco).
+          // F332 · COMETA DEL PODER: la caída en el campo del RIVAL cierra
+          // el trayecto con la explosión (una sola por envío — la marca se
+          // apaga al disparar; el bote en campo propio NO la dispara).
+          if (this._cometaVuelo && e.pos && e.pos.z < DIMS.tableCenterZ) {
+            try { this.boomPoder.explotar(e.pos, this._cometaVuelo); } catch (eBEx) { /* */ }
+            try { this.cometaRibbon.muere(); } catch (eBMx) { /* */ }
+            this._cometaVuelo = null;
+          }
           if (!this._lastBounceSfx || performance.now() - this._lastBounceSfx > 60) {
             this._lastBounceSfx = performance.now();
             // r62: el CANTO suena a CANTO («ping» metálico con cola — e.edge
@@ -33382,6 +33712,14 @@ export class PingPongGame {
             // (mía o del rival — la bola ARDE y todo contacto despide fuego)
             if (this._fenixT > 0) {
               try { this._fenixEstallido(e.pos); } catch (eFxP) { /* */ }
+            }
+            // F332 · COMETA DEL PODER: la PALA DEL RIVAL corta el trayecto
+            // → explosión en el punto de contacto (mi propio golpe NO: la
+            // marca se refresca cada frame del trayecto con su firma).
+            if (this._cometaVuelo && e.who !== 'player') {
+              try { this.boomPoder.explotar(e.pos, this._cometaVuelo); } catch (eBPx) { /* */ }
+              try { this.cometaRibbon.muere(); } catch (eBRx) { /* */ }
+              this._cometaVuelo = null;
             }
             // vibración clara del mando al golpear la bola (el canto, los
             // bloqueos y los golpeos suaves también se sienten)

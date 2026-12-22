@@ -324,3 +324,18 @@ floor/wall/saque nuevo → disipación silenciosa. KILL DE CUADRADOS: canvas
 radial en los PointsMaterial de la estela base (createBall) y de
 createEstelaPoder (chispa/rastro/humo). Física y árbitro intocados
 (2cefe047).
+
+F332 · CIERRE (2026-12-22, fase 332): DEPLOY 3.19.5-COM1 COMPLETADO A PAGES
+77e481ae4 (961 ficheros · 344.1 MB · smoke Playwright VERDE: 0 fallos de
+red, 0 pageerrors) · CDN verificado al dígito en vivo: version=3.19.5-COM1
+· fuente_commit 17aceacf · game.html 3,397,295 B byte-exacto al golden
+(549a02e9) · 11 referencias del cometa en el live · game_sha256 cuadra ·
+PR #14 abierto (w/estela-cometa → main) pendiente del merge del dueño ·
+probe_cometa_f332 VERDE (ribbon 52 vértices · firma TRAIL_PODER · cabeza
+glow · muere/reset · boom 30 vivos con auto-apagado · 0 pageerrors en
+partida real) · NOTA HONESTA: el flujo de saque completo no se automatiza
+en headless (el velo del casco bloquea el lanzamiento — CPU y demo); el
+gate se verificó por código (anclas aplicadas, 13 menciones) y sus 8
+condiciones true en vivo (diag6) — la prueba final de la cola y la
+explosión en vuelo real es en el casco del dueño · física y árbitro
+intocados (2cefe047).

@@ -16641,3 +16641,18 @@ PESO DE LA BOLA en AJUSTES › JUEGO (petición del dueño al cierre FIS4:
   en §205; el remoto NO movió durante esta ronda (cero colisiones).
 - física c04/c05 y árbitro INTOCADOS (2cefe047) · trío FIS4 (§203) y
   SUPCAD1 (§202) intactos · ZIPs de Release sin cambios (sin --release).
+
+## §207 · F332 · fase 332 · COMETA DEL PODER — estela realista + explosión de impacto (w/estela-cometa, PR #14, deploy 77e481ae4)
+
+**Encargo del dueño**: «mejorar mucho la apariencia de la estela… cola de cometa bien definida, nada de partículas con cuadraditos ni la estela actual… SOLO cuando lanzamos un superpoder y SOLO cuando nosotros golpeamos la bola o la bola se dirige al campo del rival… solo en el trayecto hasta que impacta en la mesa del rival o en su pala, y en ambos casos una pequeña explosión realista tan buena o mejor que la dinamita del forajido».
+
+· DIAGNÓSTICO de lo que había: la estela base (createBall, c07) y los 3 pools del cometa r107 (createEstelaPoder) eran `THREE.Points` SIN map — cuadrados literales (la queja exacta del dueño). El gate r107 ya cumplía «solo lanzador + solo vel.z<0»; faltaba el render definido y la explosión.
+· CÓDIGO (monolito vivo parcheado in situ, patrón _avt5_regolden_f331 — el golden F331 advertía que src/ es espejo parcial; los mismos edits quedaron aplicados en src/game/core/ como espejo):
+  · `_buildCometaFx()` (c12): ribbon continuo de 26 muestras del camino REAL (ring-buffer), 52 vértices, ancho decreciente 0.062→0.012 m, ShaderMaterial aditivo con canvas radial (patrón fénix r29) + cabeza glow latente; color = firma TRAIL_PODER (incl. arcoíris vivo del prisma); API update/muere/frame/reset.
+  · `_buildBoomPoder()` (c12): explosión de impacto — 16 brasas radiales + 12 ascuas con gravedad + anillo de onda expansiva plano sobre la mesa + flash blanco; pools fijos en this.rig; una sola por envío.
+  · Ganchos REALES: `case 'table'` (bote en campo rival, ancla SON7 del monolito) y `case 'paddle'` (golpe del rival, junto al fénix) → explosión + contracción del ribbon; floor/saque nuevo = disipación silenciosa; reset en la salida al Hall (junto a chispas.clear).
+  · KILL DE CUADRADOS: canvas radial en el PointsMaterial de la estela base y de los 3 pools de createEstelaPoder.
+· LECCIÓN del diag: headless no lanza saques (velo del casco bloquea CPU y demo) y el hold del motor+FSM del rival mantiene la bola held — la sonda valida la API FX completa y las 8 condiciones del gate true en vivo (diag6); el vuelo real se prueba en casco.
+· VERIFICACIÓN: probe_cometa_f332 VERDE (S1 estructuras · S2 ribbon 52 vértices + firma + cabeza + fade + muere/reset · S3 boom 30 vivos + auto-apagado · S5 0 pageerrors en partida real) · smoke del deploy VERDE (241 peticiones, 0 fallos, 0 pageerrors).
+· SELLO: 3.19.5-COM1 (f332_sello_com1 + f332_monolito, hub desacoplado desde SUPCAD1) · golden 549a02e9 · sw crazypp-v3.19.5-COM1 · deploy pages 77e481ae4 CDN verificado al dígito en vivo.
+· Física c04/c05 y árbitro INTACTOS (2cefe047).

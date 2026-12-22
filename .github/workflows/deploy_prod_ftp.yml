@@ -61,13 +61,14 @@ jobs:
   ftp-deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Resuelve qué desplegar (prod si existe, si no pages)
+      - name: Resuelve rama a desplegar (rama elegida en Run workflow, o prod/main)
         run: |
-          if git ls-remote https://github.com/FranJavierDavila/CrazyPP.git refs/heads/prod | grep -q refs/heads/prod; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "REF=${{ github.ref_name }}" >> "$GITHUB_ENV"
+          elif git ls-remote https://github.com/FranJavierDavila/CrazyPP.git refs/heads/prod | grep -q refs/heads/prod; then
             echo "REF=prod" >> "$GITHUB_ENV"
           else
-            echo "REF=pages" >> "$GITHUB_ENV"
-            echo "Sin rama prod todavia: promocion directa del staging actual"
+            echo "REF=main" >> "$GITHUB_ENV"
           fi
 
       - name: Descarga la version a promocionar
@@ -76,8 +77,21 @@ jobs:
           ref: ${{ env.REF }}
           fetch-depth: 1
 
+      - name: Detecta local-dir (public/ en main/production, raiz en prod/pages)
+        run: |
+          if [ -f "public/game.html" ]; then
+            echo "LOCAL_DIR=./public/" >> "$GITHUB_ENV"
+            echo "VERSION_FILE=public/PAGES-VERSION.txt" >> "$GITHUB_ENV"
+          else
+            echo "LOCAL_DIR=./" >> "$GITHUB_ENV"
+            echo "VERSION_FILE=PAGES-VERSION.txt" >> "$GITHUB_ENV"
+          fi
+
       - name: Sello de la version que se va a subir
-        run: cat PAGES-VERSION.txt || echo "(sin PAGES-VERSION.txt)"
+        run: |
+          echo "Rama: ${{ env.REF }} · Origen: ${{ env.LOCAL_DIR }}"
+          cat "${{ env.VERSION_FILE }}" || echo "(sin PAGES-VERSION.txt)"
+          grep -E "serveMaxSpeed|tableHaptic|PP_TEL|crazypp\.kendra\.es/api/telemetry" "${{ env.LOCAL_DIR }}game.html" | head -n 8 || true
 
       - name: Sube los cambios por FTP (incremental)
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
@@ -87,8 +101,10 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           # protocol: ftps            # descomenta si tu hosting ofrece FTPS
           # port: 21                  # 21 para FTP/FTPS, 22 para SFTP
+          local-dir: ${{ env.LOCAL_DIR }}
           server-dir: /public_html/play/   # carpeta del juego confirmada por el dueño (22-12: el juego vive en /play)
           exclude: |
             **/.git*
             **/.github/**
+            **/captura-v*.png
           # dangerous-cleanse: false  # descomentalo SOLO si la carpeta es exclusiva del juego

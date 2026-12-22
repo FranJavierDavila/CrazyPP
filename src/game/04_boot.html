@@ -31,6 +31,16 @@ window.PP_GA = {
   secret: '650f5282d5e18935a2fdadf3cdc3b78c65b2fc27'
 };
 
+/* fase 284 · Telémetro propio (CrazyPP Hub /api/telemetry/eventos):
+ * apunta directamente al Hub en producción y a /api/telemetry en local.
+ * Override sin rebuild: localStorage pp_tel_endpoint / pp_tel_clave. */
+window.PP_TEL = {
+  endpoint: /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+    ? '/api/telemetry'
+    : 'https://crazypp.kendra.es/api/telemetry',
+  clave: ''
+};
+
 /* v2 · Servidor autoritativo dedicado (WebRTC DataChannels + WSS):
  * vacío = modo P2P clásico intacto. En producción apuntar a 'wss://game.tudominio.com/ws'.
  * Override sin rebuild: ?srv=ws://localhost:2567/ws o localStorage pp_game_server.

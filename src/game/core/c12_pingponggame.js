@@ -33427,9 +33427,9 @@ export class PingPongGame {
               // (petición expresa del dueño) sobre esta base.
               const arkOn = this.rules.state === 'arkanoid';
               const offH = THREE.MathUtils.clamp(e.offC || 0, 0, 1);
-              const hDur = offH > 0.65 ? 54 : (offH <= 0.35 ? 36 : 44);
+              const hDur = offH > 0.65 ? 60 : (offH <= 0.35 ? 42 : 50);
               const hInt = THREE.MathUtils.clamp(
-                (e.speed / 7.5) * (offH > 0.65 ? 0.78 : 1.0), 0.28, 1.0);
+                (e.speed / 6.5) * (offH > 0.65 ? 0.78 : 1.0), 0.35, 1.0);
               this.haptic(e.paddleIndex,
                 arkOn ? Math.min(1, 0.68 + hInt * 0.5) : hInt,
                 arkOn ? 85 : hDur);

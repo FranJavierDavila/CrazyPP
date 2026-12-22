@@ -475,10 +475,15 @@ window.PP_GA = {
   secret: '650f5282d5e18935a2fdadf3cdc3b78c65b2fc27'
 };
 
-/* fase 284 · Telémetro propio (mini-services/telemetria · MIT · self-host):
- * vacío = puente DORMIDO (cero peticiones), igual que PP_GA sin claves.
+/* fase 284 · Telémetro propio (CrazyPP Hub /api/telemetry/eventos):
+ * apunta directamente al Hub en producción y a /api/telemetry en local.
  * Override sin rebuild: localStorage pp_tel_endpoint / pp_tel_clave. */
-window.PP_TEL = { endpoint: '', clave: '' };
+window.PP_TEL = {
+  endpoint: /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+    ? '/api/telemetry'
+    : 'https://crazypp.kendra.es/api/telemetry',
+  clave: ''
+};
 
 /* v2 · Servidor autoritativo dedicado (WebRTC DataChannels + WSS):
  * vacío = modo P2P clásico intacto. En producción apuntar a 'wss://game.tudominio.com/ws'.
@@ -6925,13 +6930,13 @@ const SERVE_TUNE = {
  * ===================================================================== */
 const HAPTIC_TUNE = {
   on: 1,                  // maestro: 0 = háptica de golpeo legada (M1/FIS2/r62)
-  paddleScale: 7.5,       // divisor de pegada real → intensidad (salida 7.5 m/s = pleno en Quest LRA)
-  paddleMin: 0.28,        // piso nítido del pulso de pala en Meta Quest Touch
+  paddleScale: 6.5,       // divisor de pegada real → intensidad (salida 6.5 m/s = pleno en Quest LRA)
+  paddleMin: 0.35,        // piso nítido del pulso de pala en Meta Quest Touch
   edgeOffC: 0.65,         // umbral de canto (offC de c05; mango llega a 0.8)
   edgeIntMul: 0.78,       // el canto vibra más SORDO (intensidad ×0.78)
-  edgeDurMs: 54,          // duración canto/mango (ms)
-  midDurMs: 44,           // duración zona intermedia (ms)
-  faceDurMs: 36,          // duración centro — punto dulce nítido en Quest LRA (ms)
+  edgeDurMs: 60,          // duración canto/mango (ms)
+  midDurMs: 50,           // duración zona intermedia (ms)
+  faceDurMs: 42,          // duración centro — punto dulce nítido en Quest LRA (ms)
   brushSpinMin: 25,       // |spin| bola (rad/s) ≥ → carácter cepillado (= EFECTO_SPIN_MIN)
   brushAddMs: 10,         // grano del cepillado: +10 ms
   brushIntMul: 0.85,      // …y amplitud ×0.85 (roce, no martillazo)

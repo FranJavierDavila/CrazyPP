@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { checkRateLimit, defaultAuthStore } from "@/lib/auth-store";
+import { buildQrMatrix } from "@/lib/qr-matrix";
 
 export async function POST(request: Request) {
   const ip = (request.headers.get("x-forwarded-for") ?? "local").split(",")[0].trim();
@@ -18,7 +19,8 @@ export async function POST(request: Request) {
       new URL(request.url).origin ||
       "https://crazypp.kendra.es";
     const result = defaultAuthStore.createQrChallenge(body, origin);
-    return NextResponse.json({ ok: true, ...result }, { status: 201 });
+    const qrMatrix = buildQrMatrix(result.qrUrl);
+    return NextResponse.json({ ok: true, ...result, qrMatrix }, { status: 201 });
   } catch (err) {
     if (err instanceof ZodError) {
       return NextResponse.json(

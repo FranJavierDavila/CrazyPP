@@ -42,6 +42,8 @@ const SHELL = [
   './modules/voz_worker.js',
   // AVT2 · avatar skinned (opcional; precacheado para boot completo offline)
   './modules/avatar_ik.js',
+  // CrazyPP Hub · vinculación QR y sincronización segura por perfil
+  './modules/hub_link_sync.js',
 ];
 
 /* Rutas (relativas al scope /CrazyPP/) que son DATOS VIVOS: red primero.

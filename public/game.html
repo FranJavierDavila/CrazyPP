@@ -564,6 +564,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <!-- AVT2 · módulo del dueño: avatar skinned IK sobre GLB Tripo/Mixamo
      (opcional — si falta, el rival procedural AVT1 sigue mandando) -->
 <script type="module" src="modules/avatar_ik.js"></script>
+<script type="module" src="modules/hub_link_sync.js"></script>
 <script type="module">
 /* =====================================================================
  *  v2.27 · I18N · SELECTOR DE IDIOMA (castellano / inglés)
@@ -1966,6 +1967,9 @@ const I18N_STRINGS = {
     eco_m_logro: 'Logros',
     perfiles_t: 'PERFILES',
     perf_sel: 'PERFILES DEL DISPOSITIVO',
+    hublink_t: 'CUENTA CRAZYPP HUB',
+    hublink_btn: 'VINCULAR HUB (QR)',
+    hublink_btn_ok: 'HUB · SINCRONIZAR',
     perf_activo: 'ACTIVO',
     perf_nuevo: '+ NUEVO PERFIL',
     perf_cambiar: 'JUGAR',
@@ -3424,6 +3428,9 @@ const I18N_STRINGS = {
     eco_m_logro: 'Achievements',
     perfiles_t: 'PROFILES',
     perf_sel: 'DEVICE PROFILES',
+    hublink_t: 'CRAZYPP HUB ACCOUNT',
+    hublink_btn: 'LINK HUB (QR)',
+    hublink_btn_ok: 'HUB · SYNC',
     perf_activo: 'ACTIVE',
     perf_nuevo: '+ NEW PROFILE',
     perf_cambiar: 'PLAY',
@@ -8114,6 +8121,7 @@ const CONFIG_SECCIONES = {
     // cada pintor añadía su propio botón ‹ — el duplicado que se jubila.
     eco: { tituloKey: 'eco_t', icono: 'monedas', volver: 'page:perfil' },
     perfiles: { tituloKey: 'perf_sel', icono: 'usuario', volver: 'page:perfil' },
+    hublink: { tituloKey: 'hublink_t', icono: 'usuario', volver: 'page:perfil' },
   },
   rejillas: {
     ajustes: { columnas: ['C', 'R'], y: 300, h: 220, gap: 24,
@@ -9353,6 +9361,7 @@ class GameStats {
       ? (win ? MONEDAS_ACCION.p2pV : MONEDAS_ACCION.p2pD)
       : (win ? MONEDAS_ACCION.iaV + difB * MONEDAS_ACCION.hardBonus : MONEDAS_ACCION.iaD);
     this.cobra(modo === 'p2p' ? 'p2p' : 'ia', mon, xp, 1);
+    try { if (window.__PP_HUB_LINK) window.__PP_HUB_LINK.onMatchRecorded(win, difficulty, modo, mon, xp); } catch { /* */ }
     return out;
   }
 }
@@ -25421,6 +25430,16 @@ class PingPongGame {
       this._menuTexSube();
       return;
     }
+    // CrazyPP Hub · vinculación QR y sincronización segura por perfil
+    if (this.menuPage === 'hublink') {
+      if (window.__PP_HUB_LINK) window.__PP_HUB_LINK.drawMenuHubLink(this, rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuZonaAutorizada = true;
+      this._menuTexSube();
+      return;
+    }
     // r243 · PIN1 · página PIN — pad numérico para desbloquear/autorizar/
     // poner el PIN de un perfil (protección opt-in en gafas compartidas)
     if (this.menuPage === 'pin') {
@@ -35072,6 +35091,10 @@ class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'hublink': {
+        try { if (window.__PP_HUB_LINK) window.__PP_HUB_LINK.handleAction(this, arg); } catch { /* */ }
+        break;
+      }
       case 'tele': {
         // v2.50 · FASE 1: telemetría anónima (opt-out inmediato y persistente)
         __PP_TELE.on = !__PP_TELE.on;
@@ -36179,6 +36202,12 @@ class PingPongGame {
       T('perfiles_t'), false, undefined, undefined, 30);
     c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
     c.fillText('⇄', x0 + 68, 1220);
+    // CrazyPP Hub · acceso directo a vinculación QR + sincronización
+    const _hubOk = !!(typeof window !== 'undefined' && window.__PP_HUB_LINK && window.__PP_HUB_LINK.isLinked());
+    btn('page:hublink', x0 + 30, 1282, 500, 102,
+      _hubOk ? T('hublink_btn_ok') : T('hublink_btn'), _hubOk, _hubOk ? 'green' : undefined, undefined, 26);
+    c.fillStyle = _hubOk ? '#8ce99a' : '#35e0ff'; c.font = '800 28px Outfit, system-ui, sans-serif';
+    c.fillText(_hubOk ? '✓' : '⛓', x0 + 64, 1340);
     // ── panel 1 · bandera + nombre + monedas (ARTE pila de monedas)
     panel(RX, 280, RW, 140);
     this._banderaDibuja(c, RX + 30, 325, 76, 50, pf.pais);
@@ -57511,6 +57540,7 @@ loadPaddleModel().then((paddleModel) => {
     },
   });
   window.__game = game;
+  try { if (window.__PP_HUB_LINK) window.__PP_HUB_LINK.onGameBoot(game); } catch { /* */ }
   // r151 · ARRANQUE DIRECTO AL SALÓN (petición del dueño): la portada se
   // retira y el Hall del usuario ES la pantalla de entrada — sin pantalla
   // intermedia. La sesión VR sigue necesitando un gesto del navegador

@@ -5254,6 +5254,16 @@ export class PingPongGame {
       this._menuTexSube();
       return;
     }
+    // CrazyPP Hub · vinculación QR y sincronización segura por perfil
+    if (this.menuPage === 'hublink') {
+      if (window.__PP_HUB_LINK) window.__PP_HUB_LINK.drawMenuHubLink(this, rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuZonaAutorizada = true;
+      this._menuTexSube();
+      return;
+    }
     // r243 · PIN1 · página PIN — pad numérico para desbloquear/autorizar/
     // poner el PIN de un perfil (protección opt-in en gafas compartidas)
     if (this.menuPage === 'pin') {
@@ -14376,6 +14386,10 @@ export class PingPongGame {
         this.drawMenu();
         break;
       }
+      case 'hublink': {
+        try { if (window.__PP_HUB_LINK) window.__PP_HUB_LINK.handleAction(this, arg); } catch { /* */ }
+        break;
+      }
       case 'tele': {
         // v2.50 · FASE 1: telemetría anónima (opt-out inmediato y persistente)
         __PP_TELE.on = !__PP_TELE.on;
@@ -15466,6 +15480,12 @@ export class PingPongGame {
       T('perfiles_t'), false, undefined, undefined, 30);
     c.fillStyle = '#cfe6ff'; c.font = '700 30px Outfit, system-ui, sans-serif';
     c.fillText('⇄', x0 + 68, 1220);
+    // CrazyPP Hub · acceso directo a vinculación QR + sincronización
+    const _hubOk = !!(typeof window !== 'undefined' && window.__PP_HUB_LINK && window.__PP_HUB_LINK.isLinked());
+    btn('page:hublink', x0 + 30, 1282, 500, 102,
+      _hubOk ? T('hublink_btn_ok') : T('hublink_btn'), _hubOk, _hubOk ? 'green' : undefined, undefined, 26);
+    c.fillStyle = _hubOk ? '#8ce99a' : '#35e0ff'; c.font = '800 28px Outfit, system-ui, sans-serif';
+    c.fillText(_hubOk ? '✓' : '⛓', x0 + 64, 1340);
     // ── panel 1 · bandera + nombre + monedas (ARTE pila de monedas)
     panel(RX, 280, RW, 140);
     this._banderaDibuja(c, RX + 30, 325, 76, 50, pf.pais);

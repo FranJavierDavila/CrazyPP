@@ -1,10 +1,10 @@
 {
-  "version": "3.19.5-F332",
-  "fase": 332,
-  "faseNombre": "F332 · fase 332 · SANIDAD DEL ÁRBITRO (punto nunca cantado fuera de regla) + ESTELA OPT-IN: la guardia de contacto real (avatar GLB lejos) cancelaba el toque de la IA DESPUÉS de que _aplicaDisparo mutaba la bola — bola desviada sin registro registerPaddleHit → el rally se resolvía con lastHitter viejo ('back_you'/'noret_you') y el punto caía SIEMPRE en el rival (la queja del dueño: el estiramiento del Clown/Wizard para la bola corta a la red). FIX-ARB1: snapshot de revocación en _aplicaDisparo + restauración EXACTA del vuelo del dueño en la guardia + limpieza si el toque se registra — el estiramiento fallido queda A LA VISTA y el punto lo resuelve la física (doble bote → punto del dueño, ARB-CURA5 12/12 · 0 puntos al rival). Estela de la bola OPT-IN (default OFF, '1' conserva, toggle íntegro). Física y árbitro intocados (2cefe047)",
+  "version": "3.19.6-F333",
+  "fase": 333,
+  "faseNombre": "F333 · fase 333 · ITTF POR DEFECTO + FUNDIDO INFERIOR DE LOS AVATARES 3D (degradado malla→vacío): el preset de peso de la bola nace en REALISTA ITTF (escala 0.85; la preferencia guardada manda) y el corte a cintura de los GLB se sustituye por un fundido alfa en ALTURA MUNDIAL (AVFADE-v3 tras el skinning) calibrado por skin al primer tick visible vía avGlb.sys.ajustaFadeMundial (F333b) con ancla en el PERCENTIL 5 del y puesto — el plano de corte real del torso, inmune a las manos que cuelgan bajo el corte (F333c; test A/B VF333L→VF333N: 0.2-1.5% → ~5% de píxeles disueltos) — zona −6/+30 cm: borde a alpha ≈ 0.08 y transición suave malla→vacío. Física y árbitro intocados (2cefe047)",
   "sdk": "1.6.0",
   "fecha": "2026-12-22",
-  "hub": "v3195-f332",
+  "hub": "v3196-f333",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
-  "tamano": 3383739,
-  "golden": "23a3739bb6011dc3738084b2e111025983f371cc0a2c62d2a6d5035340c1bbd9"
+  "tamano": 3391774,
+  "golden": "935c58ccf9dbc4ab64f496e91714b54f32b86a3701923765200d13ca97880c8d"
 }

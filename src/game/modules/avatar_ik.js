@@ -879,51 +879,96 @@ export function createSkinnedAvatarSystem(THREE) {
 
   /**
    * Aplica degradado alpha suave en la base inferior del medio cuerpo.
-   * fase 202 · los umbrales son UNIFORMES en unidades LOCALES CRUDAS de
-   * la malla (el GLB nuevo del dueño trae el armature a ×100: los
-   * vértices locales viven en 0..0.010 y el smoothstep fijo 0.01..0.14
-   * delineaba el avatar ENTERO — invisible en escena). El bind mide los
-   * bounds crudos reales (getVertexPosition sin localToWorld) y los pasa
-   * como uniforms — funciona con cualquier escala de exportación.
+   * fase 202 · el fundido original vivía en la y LOCAL del BIND del GLB.
+   * F333 · AVFADE-v3 · fundido en ALTURA MUNDIAL (informe del dueño
+   * 22-12: «la parte inferior del modelo no se corta de forma brusca,
+   * tiene que haber un degradado de transparencia desde malla a vacío»).
+   * Los GLB Tripo nuevos (maquina/clown/wizard) traen un bind que NO
+   * coincide con la malla animada: el smoothstep local delineaba el
+   * avatar entero o caía fuera del borde real y el corte a cintura se
+   * veía BRUSCO (probe_f333_fade_diag: fade aplicado PERO corte duro).
+   * El v3 lee la y MUNDIAL del vértice DESPUÉS del skinning — la
+   * inyección tras `skinning_vertex` coge `transformed` ya deformado
+   * (huesos+morphs; para meshes no-skinned transformed es position y el
+   * modelMatrix manda igual) — y funde entre ppFadeY0 (alpha 0) y
+   * ppFadeY1 (alpha 1). El monolito calibra ambos uniforms por skin en
+   * _avatarTick con el borde real medido en vivo (ajustaFadeMundial);
+   * sin calibración los defaults defensivos funden bajo el suelo.
    */
-  function applyLowerBodyFadeShader(material, fadeLo, fadeHi) {
+  function applyLowerBodyFadeShader(material, fadeY0, fadeY1) {
     if (!material || material.userData.__ppFadeApplied) return;
     material.transparent = true;
     material.depthWrite = true;
     material.userData.__ppFadeApplied = true;
-    const lo = Number.isFinite(fadeLo) ? fadeLo : 0.01;
-    const hi = Number.isFinite(fadeHi) ? fadeHi : 0.14;
+    const y0 = Number.isFinite(fadeY0) ? fadeY0 : -0.30;
+    const y1 = Number.isFinite(fadeY1) ? fadeY1 : 0.02;
     material.onBeforeCompile = (shader) => {
-      shader.uniforms.ppFadeLo = { value: lo };
-      shader.uniforms.ppFadeHi = { value: hi };
+      shader.uniforms.ppFadeY0 = { value: y0 };
+      shader.uniforms.ppFadeY1 = { value: y1 };
+      material.userData.__ppFadeShader = shader;
+      const pend = material.userData.__ppFadePendiente;
+      if (pend) {
+        shader.uniforms.ppFadeY0.value = pend[0];
+        shader.uniforms.ppFadeY1.value = pend[1];
+      }
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
           `#include <common>
-           varying float vPpLocalY;`
+           varying float vPpWorldY;`
         )
         .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-           vPpLocalY = position.y;`
+          '#include <skinning_vertex>',
+          `#include <skinning_vertex>
+           vec4 ppWp = modelMatrix * vec4(transformed, 1.0);
+           vPpWorldY = ppWp.y;`
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
           `#include <common>
-           varying float vPpLocalY;
-           uniform float ppFadeLo;
-           uniform float ppFadeHi;`
+           varying float vPpWorldY;
+           uniform float ppFadeY0;
+           uniform float ppFadeY1;`
         )
         .replace(
           '#include <dithering_fragment>',
-          `float ppFade = smoothstep(ppFadeLo, ppFadeHi, vPpLocalY);
+          `float ppFade = smoothstep(ppFadeY0, ppFadeY1, vPpWorldY);
            gl_FragColor.a *= ppFade;
            if (gl_FragColor.a < 0.02) discard;
            #include <dithering_fragment>`
         );
     };
-    material.customProgramCacheKey = () => 'pp_avatar_lower_fade_v2';
+    material.customProgramCacheKey = () => 'pp_avatar_lower_fade_v3';
+  }
+
+  /**
+   * F333 · AVFADE · calibración en caliente del fundido mundial: recorre
+   * los materiales con el fade aplicado bajo `raiz` y fija ppFadeY0
+   * (alpha 0, bajo el borde) y ppFadeY1 (alpha 1, sobre el borde). Si el
+   * material aún no compiló (shader sin crear), el valor queda pendiente
+   * y onBeforeCompile lo aplica al compilar. El monolito lo llama una vez
+   * por skin con el borde inferior REAL medido en _avatarTick.
+   */
+  function ajustaFadeMundial(raiz, y0, y1) {
+    const v0 = Number(y0), v1 = Number(y1);
+    if (!Number.isFinite(v0) || !Number.isFinite(v1) || !raiz) return false;
+    let n = 0;
+    raiz.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m || !(m.userData && m.userData.__ppFadeApplied)) continue;
+        if (m.userData.__ppFadeShader && m.userData.__ppFadeShader.uniforms) {
+          m.userData.__ppFadeShader.uniforms.ppFadeY0.value = v0;
+          m.userData.__ppFadeShader.uniforms.ppFadeY1.value = v1;
+        } else {
+          m.userData.__ppFadePendiente = [v0, v1];
+        }
+        n++;
+      }
+    });
+    return n > 0;
   }
 
   /* ===================================================================
@@ -8129,6 +8174,7 @@ export function createSkinnedAvatarSystem(THREE) {
       mocapReproducirEvento,
       mocapConfigurarOrganico,
       mocapOrganico,
+      ajustaFadeMundial,   // F333 · calibración del fundido inferior mundial
     };
   }
 
@@ -8136,6 +8182,7 @@ export function createSkinnedAvatarSystem(THREE) {
     bindGlbAvatar,
     solveTwoBoneWorld,
     applyWorldDeltaFromRest,
+    ajustaFadeMundial,     // F333 · calibración del fundido inferior mundial
     AVATAR_PRESETS,
   };
 }

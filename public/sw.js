@@ -24,7 +24,7 @@
  *    era del monolito pre-modularización y ya nadie se lo creía).
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.19.5-F332-hub2';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.19.6-F333-hub2';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',

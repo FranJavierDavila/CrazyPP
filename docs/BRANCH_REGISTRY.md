@@ -10,7 +10,8 @@
 
 | Rama | Commit | Fecha | Estado | Contenido real y regla de uso |
 | --- | --- | --- | --- | --- |
-| **`feat/v2-authoritative-server-podman`** | `df84d1c7` *(+ trabajo en curso)* | 2026-12-21 / 22 | **ACTIVA · PRODUCCIÓN (pendiente `push` a GitHub)** | Línea oficial actual: juego `v3.16.0-AUD18` (`PAL1`+`FLU1`+`AI_STYLE`+`SON18`) + Servidor Autoritativo v2 + CrazyPP Hub completo + Despliegue Debian 12 / MyVestaCP + Telemetría unificada. |
+| **`production`** | *(alineada con `feat/v2`)* | 2026-12-22 | **PRODUCCIÓN CI/CD (GHCR `:prod`)** | Rama protegida que dispara `.github/workflows/publish-prod.yml` → publica `ghcr.io/franjavierdavila/crazypp-server:prod` y `ghcr.io/franjavierdavila/crazypp-hub:prod` (modelo Pull `podman auto-update`). Solo promociona el propietario / Arquitecto Jefe. |
+| **`feat/v2-authoritative-server-podman`** | `4681e14f` *(+ workflow CI)* | 2026-12-22 | **ACTIVA · INTEGRACIÓN (pendiente `push`)** | Rama base de desarrollo e integración: juego `v3.16.0-AUD18` (`PAL1`+`FLU1`+`AI_STYLE`+`SON18`) + Servidor Autoritativo v2 + CrazyPP Hub completo + Telemetría unificada + GitHub Actions GHCR. |
 | **`main`** *(local)* | `a50929c8` | 2026-12-14 | **LEGADA · NO FUSIONAR A CIEGAS** | 1 commit delante de `origin/main`. Linaje antiguo `v3.11.76-AV3` (Avatares `AV3` + Telémetro `TEL1/TEL2`). Diverge `29/201` respecto a `feat/v2` porque `game.html` siguió el linaje `AUD18`. |
 | **`origin/main`** | `4f2755df` | 2026-12-14 | **DESACTUALIZADA EN GITHUB** | Congelada en `v3.11.75-TEL2`. |
 | **`fase-c-av3-main`** | `a50929c8` | 2026-12-14 | **REDUNDANTE** | Apunta al mismo commit que `main` local (`v3.11.76-AV3`). Candidata a borrar tras archivar `main`. |
@@ -24,10 +25,15 @@
 
 Ejecutar desde PowerShell en `Y:\TRABAJOS\IA\CRAZYPP\CrazyPP` con tu usuario autenticado en GitHub:
 
-### A. Respaldo inmediato de la rama de producción en GitHub
+### A. Publicar integración + primera compilación GHCR (`production`)
 ```powershell
 git push -u origin feat/v2-authoritative-server-podman
+git push -u origin production
 ```
+
+> Al hacer `push` a `production`, GitHub Actions compila y publica automáticamente:
+> - `ghcr.io/franjavierdavila/crazypp-server:prod`
+> - `ghcr.io/franjavierdavila/crazypp-hub:prod`
 
 ### B. (Opcional, cuando quieras que `main` sea la rama única oficial)
 Archiva la `main` antigua como etiqueta inmutable antes de mover `main` al linaje actual:

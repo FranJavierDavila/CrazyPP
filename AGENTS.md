@@ -7,13 +7,14 @@
 
 ## 1. Rama base obligatoria y política Git
 
-1. **Rama oficial de desarrollo y producción:** `feat/v2-authoritative-server-podman` (consultar siempre [docs/BRANCH_REGISTRY.md](docs/BRANCH_REGISTRY.md)).
-2. **PROHIBIDO partir de la rama legada `main` (`a50929c8`) ni de `avt2-fase201`:** pertenecen a un linaje antiguo de `game.html` (`v3.11.76-AV3`) incompatible con `v3.16.0-AUD18 + Servidor v2 + Hub`.
-3. **Cada agente externo DEBE trabajar en su propia rama corta:**
+1. **Rama oficial de desarrollo integrado:** `feat/v2-authoritative-server-podman` (consultar siempre [docs/BRANCH_REGISTRY.md](docs/BRANCH_REGISTRY.md)).
+2. **Rama de despliegue automático a producción (`production`):** protegida en GitHub. Cada `push`/merge en `production` dispara `.github/workflows/publish-prod.yml`, que compila y publica `ghcr.io/franjavierdavila/crazypp-server:prod` y `ghcr.io/franjavierdavila/crazypp-hub:prod` para que el servidor Debian 12 los descargue con `podman auto-update`. **PROHIBIDO para agentes externos commitear o hacer push a `production`.**
+3. **PROHIBIDO partir de la rama legada `main` (`a50929c8`) ni de `avt2-fase201`:** pertenecen a un linaje antiguo de `game.html` (`v3.11.76-AV3`) incompatible con `v3.16.0-AUD18 + Servidor v2 + Hub`.
+4. **Cada agente externo DEBE trabajar en su propia rama corta:**
    - Correcciones: `fix/<zona>-<descripcion-corta>` (ej. `fix/hub-mobile-nav`, `fix/vr-audio-gain`)
    - Mejoras: `feat/<zona>-<descripcion-corta>` (ej. `feat/hub-club-badges`)
-4. **PROHIBIDO para agentes externos:**
-   - Commitear directamente sobre `feat/v2-authoritative-server-podman`, `main` o `pages`.
+5. **PROHIBIDO para agentes externos:**
+   - Commitear directamente sobre `production`, `feat/v2-authoritative-server-podman`, `main` o `pages`.
    - Hacer `git push --force`, `git reset --hard` sobre ramas compartidas, o fusionar ramas sin revisión del Arquitecto Jefe.
    - Commitear `hub/data/*`, ficheros `.env`, secretos, ni los 21 PNG históricos borrados `public/captura-v234..v249-*.png`.
 
@@ -61,7 +62,7 @@ Antes de avisar al propietario o al Arquitecto Jefe:
 Trabajas como agente colaborador en el repositorio CRAZYPP. El Arquitecto Jefe (Antigravity) revisa e integra todos los cambios.
 REGLAS ESTRICTAS:
 1. Antes de tocar nada, lee AGENTS.md y docs/BRANCH_REGISTRY.md.
-2. Crea siempre una rama nueva desde `feat/v2-authoritative-server-podman` con nombre `fix/<zona>-<tarea>` o `feat/<zona>-<tarea>`. NUNCA trabajes sobre `main` antigua ni commitees directo en `feat/v2-authoritative-server-podman`.
+2. Crea siempre una rama nueva desde `feat/v2-authoritative-server-podman` con nombre `fix/<zona>-<tarea>` o `feat/<zona>-<tarea>`. NUNCA trabajes sobre `main` antigua ni commitees directo en `production` ni en `feat/v2-authoritative-server-podman`.
 3. NO modifiques `public/modules/physics_engine.js` (PAL1), ni `deploy/podman/myvestacp/*`, ni `hub/data/*`, ni archivos `.env`, ni hagas `push --force`.
 4. En `hub/` (Next.js 16 + Turbopack), los componentes `"use client"` solo pueden usar `import type` al importar módulos que usen `node:fs`.
 5. No dupliques sistemas existentes (telemetría unificada en `/api/telemetry/ingest` y `/admin/telemetry`, admin bajo `HUB_ADMIN_TOKEN`, correo en `hub/src/lib/mailer.ts`).

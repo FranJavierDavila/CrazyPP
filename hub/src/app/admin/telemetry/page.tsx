@@ -232,7 +232,7 @@ function ActivitySvgChart({ daily }: { daily: TelemetryDailyPoint[] }) {
 function FpsSvgChart({
   series,
 }: {
-  series: Array<{ ts: number; fps: number; player: string; durMin: number }>;
+  series: TelemetryDashboard["fpsSeries"];
 }) {
   if (!series.length) {
     return (
@@ -248,18 +248,20 @@ function FpsSvgChart({
   const mT = 16;
   const mB = 24;
   const lo = Math.min(45, Math.floor(Math.min(...series.map((s) => s.fps)) - 5));
-  const hi = Math.max(100, Math.ceil(Math.max(...series.map((s) => s.fps)) + 5));
+  const hi = Math.max(120, Math.ceil(Math.max(...series.map((s) => s.fps)) + 5));
   const xAt = (i: number) =>
     mL + (series.length > 1 ? (i / (series.length - 1)) * (W - mL - mR) : (W - mL - mR) / 2);
   const yAt = (fps: number) => mT + (1 - (fps - lo) / Math.max(1, hi - lo)) * (H - mT - mB);
   const pts = series.map((s, i) => `${xAt(i).toFixed(1)},${yAt(s.fps).toFixed(1)}`).join(" ");
   const y72 = yAt(72);
+  const y90 = yAt(90);
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block" role="img" aria-label="FPS en Meta Quest">
-      {[lo, 72, hi].map((v) => {
+      {[lo, 72, 90, hi].map((v) => {
         const y = yAt(v);
-        const isTarget = v === 72;
+        const is90 = v === 90;
+        const is72 = v === 72;
         return (
           <g key={v}>
             <line
@@ -267,24 +269,33 @@ function FpsSvgChart({
               x2={W - mR}
               y1={y}
               y2={y}
-              stroke={isTarget ? "rgba(52,211,153,0.65)" : "rgba(148,163,184,0.14)"}
-              strokeDasharray={isTarget ? "5 4" : "3 4"}
-              strokeWidth={isTarget ? 1.5 : 1}
+              stroke={
+                is90
+                  ? "rgba(34,211,238,0.65)"
+                  : is72
+                    ? "rgba(52,211,153,0.55)"
+                    : "rgba(148,163,184,0.14)"
+              }
+              strokeDasharray={is90 || is72 ? "5 4" : "3 4"}
+              strokeWidth={is90 || is72 ? 1.4 : 1}
             />
             <text
               x={mL - 6}
               y={y + 3}
               textAnchor="end"
               fontSize="10"
-              fill={isTarget ? "#34d399" : "#64748b"}
+              fill={is90 ? "#22d3ee" : is72 ? "#34d399" : "#64748b"}
             >
               {v}
             </text>
           </g>
         );
       })}
-      <text x={W - mR - 4} y={y72 - 4} textAnchor="end" fontSize="9.5" fill="#34d399">
-        Objetivo fluido Quest (72 FPS)
+      <text x={W - mR - 4} y={y90 - 4} textAnchor="end" fontSize="9.5" fill="#22d3ee">
+        Objetivo Quest 3 (90 FPS)
+      </text>
+      <text x={W - mR - 4} y={y72 + 11} textAnchor="end" fontSize="9" fill="#34d399">
+        Piso fluido (72 FPS)
       </text>
 
       <polyline
@@ -295,19 +306,31 @@ function FpsSvgChart({
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      {series.map((s, i) => (
-        <circle
-          key={`${s.ts}-${i}`}
-          cx={xAt(i)}
-          cy={yAt(s.fps)}
-          r={3.2}
-          fill={s.fps >= 72 ? "#34d399" : s.fps >= 60 ? "#fbbf24" : "#f87171"}
-          stroke="#020617"
-          strokeWidth={1.2}
-        >
-          <title>{`${s.player} · ${s.fps} FPS · ${fmtDateTime(s.ts)}`}</title>
-        </circle>
-      ))}
+      {series.map((s, i) => {
+        const extra: string[] = [];
+        if (s.xrActualHz || s.xrTargetHz) extra.push(`${s.xrActualHz ?? "—"}/${s.xrTargetHz ?? "—"} Hz`);
+        if (typeof s.cpuMs === "number" && s.cpuMs > 0) extra.push(`${s.cpuMs} ms`);
+        if (typeof s.calls === "number" && s.calls > 0) extra.push(`${s.calls} calls`);
+        if (typeof s.tris === "number" && s.tris > 0) extra.push(`${Math.round(s.tris / 1000)}k tris`);
+        if (s.tier) extra.push(s.tier);
+        if (typeof s.scale === "number") extra.push(`${s.scale.toFixed(2)}×`);
+        if (typeof s.fovea === "number") extra.push(`ffr ${s.fovea.toFixed(2)}`);
+        return (
+          <circle
+            key={`${s.ts}-${i}`}
+            cx={xAt(i)}
+            cy={yAt(s.fps)}
+            r={3.2}
+            fill={s.fps >= 88 ? "#22d3ee" : s.fps >= 72 ? "#34d399" : s.fps >= 60 ? "#fbbf24" : "#f87171"}
+            stroke="#020617"
+            strokeWidth={1.2}
+          >
+            <title>
+              {`${s.player} · ${s.fps} FPS${extra.length ? ` · ${extra.join(" · ")}` : ""} · ${fmtDateTime(s.ts)}`}
+            </title>
+          </circle>
+        );
+      })}
     </svg>
   );
 }
@@ -927,6 +950,42 @@ export default function AdminTelemetryPage() {
                 </p>
               </div>
               <FpsSvgChart series={tel.fpsSeries} />
+              {tel.vrPerfSummary && tel.vrPerfSummary.samples > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 border-t border-white/10 text-xs">
+                  <div className="rounded-xl border border-white/10 bg-slate-900/75 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">Hz real / obj</p>
+                    <p className="font-mono font-bold text-cyan-200 mt-0.5">
+                      {tel.vrPerfSummary.avgActualHz ?? "—"} / {tel.vrPerfSummary.avgTargetHz ?? "—"} Hz
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-slate-900/75 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">CPU frame</p>
+                    <p className="font-mono font-bold text-emerald-200 mt-0.5">
+                      {tel.vrPerfSummary.avgCpuMs !== null ? `${tel.vrPerfSummary.avgCpuMs} ms` : "—"}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-slate-900/75 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">Draw calls</p>
+                    <p className="font-mono font-bold text-white mt-0.5">
+                      {fmtNum(tel.vrPerfSummary.avgCalls)}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-slate-900/75 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">Triángulos</p>
+                    <p className="font-mono font-bold text-white mt-0.5">
+                      {fmtNum(tel.vrPerfSummary.avgTris)}
+                    </p>
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 rounded-xl border border-white/10 bg-slate-900/75 px-3 py-2">
+                    <p className="text-[10px] uppercase tracking-wider text-slate-400">Último visor</p>
+                    <p className="font-mono font-bold text-amber-200 mt-0.5 truncate">
+                      {tel.vrPerfSummary.latest
+                        ? `${tel.vrPerfSummary.latest.tier ?? "vr"} · ${tel.vrPerfSummary.latest.scale !== null ? `${tel.vrPerfSummary.latest.scale.toFixed(2)}×` : "—"} · ffr ${tel.vrPerfSummary.latest.fovea !== null ? tel.vrPerfSummary.latest.fovea.toFixed(2) : "—"}`
+                        : "—"}
+                    </p>
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="rounded-2xl border border-white/10 bg-slate-950/75 p-5 space-y-4">

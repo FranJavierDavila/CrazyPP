@@ -5668,12 +5668,17 @@ const __PP_TELE = (() => {
             if (pf && typeof pf.status === 'function') {
               var s2 = pf.status();
               var rInf = (gW && gW.renderer && gW.renderer.info && gW.renderer.info.render) || null;
-              perf = { tgt: s2.rate, srate: s2.sessionRate, tier: s2.tier,
-                       sc: s2.scale, fv: s2.fovea, onl: st.partida ? 1 : 0,
-                       hz: Math.round((gW && gW.xrActualHz) || 0),
-                       cpu: gW && gW._xrEmaMs ? Math.round(gW._xrEmaMs * 10) / 10 : 0,
-                       calls: rInf ? rInf.calls : 0,
-                       tris: rInf ? rInf.triangles : 0 };
+              perf = {
+                       xrActualHz: Math.round((gW && gW.xrActualHz) || s2.sessionRate || 0),
+                       xrTargetHz: Math.round((gW && gW.xrTargetHz) || s2.rate || 0),
+                       cpuMs: gW && gW._xrEmaMs ? Math.round(gW._xrEmaMs * 10) / 10
+                            : (gW && gW._xrLastWorkMs ? Math.round(gW._xrLastWorkMs * 10) / 10 : 0),
+                       calls: rInf ? (rInf.calls | 0) : 0,
+                       tris: rInf ? (rInf.triangles | 0) : 0,
+                       scale: s2.scale,
+                       fovea: s2.fovea,
+                       tier: s2.tier,
+                       onl: st.partida ? 1 : 0 };
             }
           } catch (ePP) { perf = null; }
           var d2 = { dur: Math.round((Date.now() - tvr) / 1000), fps: fpsAvg() };
@@ -11543,7 +11548,7 @@ function createRoom() {
   const zC = (DIMS.roomBackZ + DIMS.roomFrontZ) / 2;
   const depth = DIMS.roomBackZ - DIMS.roomFrontZ;
 
-  const floorMat = new THREE.MeshStandardMaterial({ color: COLORS.floor, roughness: 0.9, metalness: 0.05 });
+  const floorMat = new THREE.MeshLambertMaterial({ color: COLORS.floor });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(DIMS.roomHalfX * 2, depth), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0, zC);
@@ -11562,7 +11567,7 @@ function createRoom() {
   // campeonato activo pueda vestirlas con arte distinto por plano (room).
   // Visualmente idéntico al núcleo clásico: mismos color/roughness y el
   // applyTheme recolorea las cuatro. Orden FIJO: [izq, der, trasera, frontal].
-  const wallMats = [0, 1, 2, 3].map(() => new THREE.MeshStandardMaterial({ color: COLORS.wall, roughness: 1 }));
+  const wallMats = [0, 1, 2, 3].map(() => new THREE.MeshLambertMaterial({ color: COLORS.wall }));
   g.userData.wallMats = wallMats;
   g.userData.wallMat = wallMats[0];   // compat con referencias antiguas
   const mkWall = (i, w, h, pos, rotY) => {
@@ -11579,7 +11584,7 @@ function createRoom() {
 
   const ceil = new THREE.Mesh(
     new THREE.PlaneGeometry(DIMS.roomHalfX * 2, depth),
-    new THREE.MeshStandardMaterial({ color: 0x14171b, roughness: 1 }),
+    new THREE.MeshLambertMaterial({ color: 0x14171b }),
   );
   ceil.rotation.x = Math.PI / 2;
   ceil.position.set(0, DIMS.roomHeight, zC);
@@ -11653,7 +11658,7 @@ function createTable() {
   mkLine(0.02, L, DIMS.tableHalfWidth - 0.01, 0);
   mkLine(0.003, L, 0, 0);
 
-  const frameMat = new THREE.MeshStandardMaterial({ color: COLORS.frame, roughness: 0.7 });
+  const frameMat = new THREE.MeshLambertMaterial({ color: COLORS.frame });
   const apron = new THREE.Mesh(new THREE.BoxGeometry(W * 0.96, 0.1, 0.03), frameMat);
   apron.position.set(0, topY - DIMS.tableThickness - 0.06, DIMS.tableCenterZ - DIMS.tableHalfLength + 0.05);
   // v2.87: nombres ppTableApron / ppTableLeg para que los campeonatos tiñan
@@ -12006,7 +12011,7 @@ function createBall(skin) {
       color: COLORS.ball, roughness: 0.35, emissive: 0x555044, emissiveIntensity: 0.35,
     }),
   );
-  mesh.castShadow = true;
+  mesh.castShadow = false; // Ola 1: sombras estáticas horneadas (la bola usa updateBlobShadow)
   try { applyBallSkin(mesh, def); } catch { /* skin es cosmética: nunca rompe */ }
 
   // BLOC1 · PARTE 1 · ARO DE SPIN — indicador de giro de alta velocidad
@@ -13188,22 +13193,18 @@ function createChampDecor(game) {
 
           // panel con el pivote EN LA BASE: el tambaleo parte del suelo
           const pg = new THREE.Group();
-          const mat = new THREE.MeshStandardMaterial({
+          const mat = new THREE.MeshLambertMaterial({
             map: tex, transparent: true, alphaTest: 0.5,
-            side: THREE.DoubleSide, roughness: 0.95, metalness: 0,
+            side: THREE.DoubleSide,
           });
           const plane = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h), mat);
           plane.position.y = p.h / 2;          // base del arte en y=0 (toca suelo)
-          plane.castShadow = true;
-          // sombra con la FORMA del recorte (no del quad entero)
-          plane.customDepthMaterial = new THREE.MeshDepthMaterial({
-            depthPacking: THREE.RGBADepthPacking, map: tex, alphaTest: 0.5,
-          });
+          plane.castShadow = false; // Ola 1: el troquel usa su propio blob de contacto
           pg.add(plane);
           // pie de apoyo (caballete de cartón, como los troqueles reales)
           const leg = new THREE.Mesh(
             new THREE.BoxGeometry(p.w * 0.42, 0.022, 0.26),
-            new THREE.MeshStandardMaterial({ color: 0x9a7448, roughness: 1 }),
+            new THREE.MeshLambertMaterial({ color: 0x9a7448 }),
           );
           leg.position.set(0, 0.012, -0.11);
           leg.rotation.x = 0.55;
@@ -13226,7 +13227,7 @@ function createChampDecor(game) {
           blob.renderOrder = 2;
           group.add(blob);
 
-          mine.disposables.push(plane.geometry, mat, plane.customDepthMaterial,
+          mine.disposables.push(plane.geometry, mat,
             leg.geometry, leg.material, blob.geometry, blob.material);
           p.holder = holder;
           p.panel = pg;
@@ -13878,10 +13879,10 @@ function createHall(base) {
   /* ---- paleta del mobiliario 3D (luces, bolas) ----
    *  v3.6.50 (r58): goldMat/silverMat/marbleMat/brassMat RETIRADOS con el
    *  trofeo — nada queda que los use. */
-  const woodDark = new THREE.MeshStandardMaterial({ color: 0x3a2716, roughness: 0.9 });
+  const woodDark = new THREE.MeshLambertMaterial({ color: 0x3a2716 });
 
   /* ---- SUELO: el arte trae el emblema elíptico de la casa al centro ---- */
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0x2e3238, roughness: 0.9 });
+  const floorMat = new THREE.MeshLambertMaterial({ color: 0x2e3238 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, HALL.depth), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(0, 0.001, HALL.cz);
@@ -13890,7 +13891,7 @@ function createHall(base) {
   applyTex('floor', floorMat);
 
   /* ---- TECHO: el arte trae el círculo luminoso sobre el trofeo ---- */
-  const ceilMat = new THREE.MeshStandardMaterial({ color: 0x1d2026, roughness: 1 });
+  const ceilMat = new THREE.MeshLambertMaterial({ color: 0x1d2026 });
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, HALL.depth), ceilMat);
   ceil.rotation.x = Math.PI / 2;
   ceil.position.set(0, HALL.h, HALL.cz);
@@ -13900,10 +13901,10 @@ function createHall(base) {
 
   /* ---- PAREDES: rotaciones EXACTAS de createRoom (las cuatro leen sin
    * espejo, igual que en los 5 campeonatos). Cada cara, SU material. ---- */
-  const wallFrontMat = new THREE.MeshStandardMaterial({ color: 0x272b33, roughness: 0.96 });
-  const wallBackMat  = new THREE.MeshStandardMaterial({ color: 0x272b33, roughness: 0.96 });
-  const wallLeftMat  = new THREE.MeshStandardMaterial({ color: 0x272b33, roughness: 0.96 });
-  const wallRightMat = new THREE.MeshStandardMaterial({ color: 0x272b33, roughness: 0.96 });
+  const wallFrontMat = new THREE.MeshLambertMaterial({ color: 0x272b33 });
+  const wallBackMat  = new THREE.MeshLambertMaterial({ color: 0x272b33 });
+  const wallLeftMat  = new THREE.MeshLambertMaterial({ color: 0x272b33 });
+  const wallRightMat = new THREE.MeshLambertMaterial({ color: 0x272b33 });
   const mkWall = (mat, w, h, x, z, ry) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     m.position.set(x, HALL.h / 2, z);
@@ -13927,19 +13928,14 @@ function createHall(base) {
   /* (v3.6.28: zócalos, cornisa, artesonado y paneles RETIRADOS — el arte
    * del artista los pinta ya en las texturas de techo y paredes) */
 
-  /* ---- LUCES: dos lavados cálidos (v3.6.50: el foco del trofeo se
-   *  retira con él — 2 en total) ---- */
+  /* ---- LUCES: emisivas puras sin PointLights dinámicos (Ola 1) ---- */
   const lampMat = new THREE.MeshStandardMaterial({
-    color: 0xfff2cf, emissive: 0xffd9a0, emissiveIntensity: 1.7, roughness: 0.4 });
+    color: 0xfff2cf, emissive: 0xffd9a0, emissiveIntensity: 1.9, roughness: 0.4 });
   const lights = [];
   for (const lx of [-1.7, 1.7]) {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), lampMat);
     lamp.position.set(lx, HALL.h - 0.34, HALL.cz + 2.2);
     g.add(lamp);
-    const pl = new THREE.PointLight(0xffd9a0, 1.0, 11, 1.4);
-    pl.position.set(lx, HALL.h - 0.5, HALL.cz + 2.0);
-    g.add(pl);
-    lights.push(pl);
   }
   /* (v3.6.50 · r58 — TROFEO RETIRADO, petición del dueño: «eliminar del
    *  escenario Hall la copa central y el haz de luz que cae sobre ella
@@ -21172,9 +21168,9 @@ class PingPongGame {
   // ---------- Construcción ----------
 
   buildScene(paddleModel) {
-    // Luz cálida de pabellón (v2.11): hemisférica ámbar + direccional suave
-    // (refs guardadas: los TEMAS DE SALA v2.14 las recolorean en vivo)
-    const hemi = new THREE.HemisphereLight(0xffe6c4, 0x35271b, 0.95);
+    // Luz cálida de pabellón (v2.11 + Ola 1): hemisférica compensada + direccional suave
+    // (0 PointLights dinámicos en escena; refs guardadas para applyTheme)
+    const hemi = new THREE.HemisphereLight(0xffe6c4, 0x35271b, 1.18);
     this.rig.add(hemi);
     this.hemi = hemi;
 
@@ -21194,17 +21190,20 @@ class PingPongGame {
     dir.target.position.set(0, 0.7, DIMS.tableCenterZ);
     this.rig.add(dir.target);
 
-    // focos cálidos sobre la mesa (ambiente de torneo)
+    // Ola 1: 2 PointLights dinámicos sustituidos por discos emisivos + ajuste de HemisphereLight
     this.spots = [];
-    for (const px of [-1.15, 1.15]) {
-      const spot = new THREE.PointLight(0xffe2b8, 0.5, 6.5, 1.6);
-      spot.position.set(px, 2.65, DIMS.tableCenterZ + 0.7);
-      this.rig.add(spot);
-      this.spots.push(spot);
-    }
+    this.spotLamps = [];
 
     // La sala guarda referencia: en passthrough (immersive-ar) se oculta
     this.roomGroup = createRoom();
+    for (const px of [-1.15, 1.15]) {
+      const lampMat = new THREE.MeshBasicMaterial({ color: 0xffe2b8 });
+      const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.18, 16), lampMat);
+      lamp.rotation.x = Math.PI / 2;
+      lamp.position.set(px, DIMS.roomHeight - 0.015, DIMS.tableCenterZ + 0.7);
+      this.roomGroup.add(lamp);
+      this.spotLamps.push(lampMat);
+    }
     this.rig.add(this.roomGroup);
     // v2.38: la mesa se guarda — la prueba ARKANOID la sustituye por el muro
     this.tableGroup = createTable();
@@ -21506,6 +21505,8 @@ class PingPongGame {
     this._arconoNegro.renderOrder = 99999;
     this._arconoNegro.visible = false;
     this.rig.add(this._arconoNegro);
+    // Ola 1: hornear mapa de sombras estático 1 sola vez al cargar la sala
+    this._hornearSombras();
     // v2.30: FUERA el mini-indicador "♪ audio" bajo el marcador — era un
     // estímulo de depuración que desconcentraba al jugador (el diagnóstico
     // del audio sigue disponible vía consola/tereados, no en el campo visual).
@@ -23082,7 +23083,7 @@ class PingPongGame {
     if (this.hemi) {
       this.hemi.color.set(t.hemiSky);
       this.hemi.groundColor.set(t.hemiGround);
-      this.hemi.intensity = t.hemiInt;
+      this.hemi.intensity = t.hemiInt + (t.spotInt || 0) * 0.45;
     }
     if (this.dirLight) {
       this.dirLight.color.set(t.dirCol);
@@ -23091,6 +23092,9 @@ class PingPongGame {
     for (const s of this.spots || []) {
       s.color.set(t.spotCol);
       s.intensity = t.spotInt;
+    }
+    for (const lm of this.spotLamps || []) {
+      lm.color.set(t.spotCol);
     }
     this.scene.environmentIntensity = t.envInt;
     if (!(this.inAR && this.pstOn)) {   // v3.6.43: el passthrough canjea fondo/niebla
@@ -33087,6 +33091,7 @@ class PingPongGame {
       this._salaPreview = true;
       if (this.hallGroup) this.hallGroup.visible = false;
       if (this.roomGroup && !(this.inAR && this.pstOn)) this.roomGroup.visible = true;
+    this._hornearSombras();
       for (const o of this._hallHidden || []) {
         if (o === this.tableGroup || o === this.scoreboardGroup) o.visible = true;
       }
@@ -35569,6 +35574,7 @@ class PingPongGame {
     DIMS.tableTopY = y;
     DIMS.netTopY = y + MESA_NET_H;
     relayoutMesa(this.tableGroup);
+    this._hornearSombras();
     this.mesaAltoY = y;
     // preset más cercano (compat r95: mesaAlto sigue siendo un id válido)
     let mejor = MESA_ALTOS[1], dist = Infinity;
@@ -36646,10 +36652,11 @@ class PingPongGame {
   shadowLever(on) {
     try {
       if (!this.ballMesh) return false;
-      if (this.ballMesh.castShadow === !!on) return false;
-      this.ballMesh.castShadow = !!on;
-      // r257 · FLUID4 · la bola entra/sale del mapa: un volcado inmediato
-      this.renderer.shadowMap.needsUpdate = true;
+      // Ola 1: la bola jamás vuelve al shadowMap (usa updateBlobShadow)
+      if (on) return false;
+      if (this.ballMesh.castShadow === false) return false;
+      this.ballMesh.castShadow = false;
+      this._hornearSombras();
       return true;
     } catch (eSL) { return false; }
   }
@@ -36675,33 +36682,17 @@ class PingPongGame {
     } catch (eSM) { return false; }
   }
 
-  /** r257 · FLUID4 · el VOLCADO A DEMANDA del mapa de sombras. La lista de
-   *  casters se descubre UNA vez (bola, palas, mesa, arte del salón); cada
-   *  frame se compara transform contra el último volcado (umbral 1,5 cm —
-   *  con PCF el lag es invisible) y si NADIE se movió el mapa queda
-   *  congelado: cero pass, imagen idéntica. */
-  _sombrasOnDemand() {
+  /** Ola 1: horneado estático del mapa de sombras (1 sola vez al cargar o cambiar geometría estática). */
+  _hornearSombras() {
     try {
-      const SM = this.renderer.shadowMap;
-      if (!SM.enabled || SM.needsUpdate) return;
-      if (!this._sombrasMob) {
-        this._sombrasMob = [];
-        this.scene.traverse((o) => {
-          if (o.isMesh && o.castShadow) this._sombrasMob.push(o);
-        });
-      }
-      for (const m of this._sombrasMob) {
-        const ud = m.userData;
-        if (!ud.__smP) { ud.__smP = m.position.clone(); ud.__smQ = m.quaternion.clone(); continue; }
-        if (m.visible && (ud.__smP.distanceToSquared(m.position) > 2.25e-4 ||
-            !ud.__smQ.equals(m.quaternion))) {
-          ud.__smP.copy(m.position);
-          ud.__smQ.copy(m.quaternion);
-          SM.needsUpdate = true;        // un volcado este frame
-          return;
-        }
-      }
-    } catch (eSD) { /* el mapa congelado no tumba el frame */ }
+      const SM = this.renderer && this.renderer.shadowMap;
+      if (SM && SM.enabled) SM.needsUpdate = true;
+    } catch (eHS) { /* */ }
+  }
+
+  /** Ola 1: no-op durante el rally — 0 shadow passes por frame (sombras estáticas horneadas). */
+  _sombrasOnDemand() {
+    return;
   }
 
   /** r257 · FLUID4 · palanca del GOBERNADOR: medio mapa de sombras (512²).
@@ -38978,7 +38969,9 @@ class PingPongGame {
     }
     const rates = Array.from(supported || []).filter((f) => f >= 55);
     if (!rates.length) return 0;
-    const techoPerfil = (this.perf && this.perf.rate) || XR_HZ.preferred;
+    const techoPerfil = (this.perf && this.perf.tier === 'quest2')
+      ? 72
+      : ((this.perf && this.perf.rate) || XR_HZ.preferred);
     let objetivo = 0;
     if (this.xrPref === '120' && XR_HZ.allow120) {
       const c120 = rates.filter((f) => f <= 120.5);
@@ -52039,6 +52032,7 @@ class PingPongGame {
     this._hallHidden = null;
     if (this.hallGroup) this.hallGroup.visible = false;
     if (this.roomGroup && !(this.inAR && this.pstOn)) this.roomGroup.visible = true;
+    this._hornearSombras();
     if (visita) {
       // r23 · la bola vuelve TAL CUAL (la física de red siguió viva detrás
       // del decorado: ni posición, ni velocidad, ni spin se tocan)
@@ -53159,7 +53153,7 @@ class PingPongGame {
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25, metalness: 0.02 });
     const m = new THREE.Mesh(geo, mat);
     m.visible = false;
-    m.castShadow = true;
+    m.castShadow = false; // Ola 1: bola espejo sin shadow pass
     this.rig.add(m);
     this._avMirrorBall = m;
     return m;
@@ -56476,8 +56470,8 @@ class PerfManager {
     try { window.__PP_PERF = this; } catch (e) { /* */ }
   }
 
-  /* ---- detección del casco por GPU real (Adreno) ---- */
-  _detectTier() {
+  /* ---- detección del casco por GPU real (Adreno), userAgent y supportedFrameRates ---- */
+  _detectTier(session) {
     if (!this.tierAuto) return;
     let r = '';
     try {
@@ -56486,40 +56480,35 @@ class PerfManager {
       r = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '') : '';
     } catch (e) { r = ''; }
     this.gpu = r;
-    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
-    if (/adreno\s*\(tm\)\s*74\d/i.test(r) || /quest\s*3/i.test(ua)) this.tier = 'quest3';
-    else if (/adreno\s*\(tm\)\s*65\d/i.test(r) || /quest\s*2/i.test(ua)) this.tier = 'quest2';
-    else if (/adreno|oculus|quest/i.test(r) || /oculus|quest/i.test(ua)) this.tier = 'gen';
-    else this.tier = 'gen';
+    this.tier = this._detectTierSilent(session);
   }
 
   /* ---- perfil guardado por casco (localStorage) ---- */
   _load() {
     let d = null;
     try { d = JSON.parse(localStorage.getItem(PERF_LS) || 'null'); } catch (e) { d = null; }
+    const tDef = PERF_TIERS[this.tier];
     if (d && d.tier === this.tier && typeof d.scale === 'number') {
-      // r250 · MESAS1 · la nitidez tiene PISO: un perfil guardado por la
-      // auto-calibración vieja (escala 0,8) no puede volver a nacer borroso.
-      // r253 · FLUID1 · honesto en AMBOS lados: lo guardado nace dentro de
-      // [0,80..perfil] — la resolución dinámica nueva (0,80) es legítima y
-      // lo que exceda al perfil del casco se clamp al nacer.
-      this.scale = Math.min(PERF_TIERS[this.tier].scale,
-        Math.max(this._escalaMinXR1(), d.scale));
-      this.fovea = typeof d.fovea === 'number' ? d.fovea : PERF_TIERS[this.tier].fovea;
-      // r76 · perfil guardado bajo el piso 72 → se recupera al piso (la
-      // barra del dueño manda; el gobernador regala imagen, no tasa)
-      this.rate = Math.max(PERF_PISO, typeof d.rate === 'number' ? d.rate : PERF_TIERS[this.tier].rate);
       this.auto = d.auto !== false;
       this.ffr = PERF_FFR_MODOS[d.ffr] != null ? d.ffr : 'def';
       this.lastCal = d.cal || null;
       this.maxFluidez = d.maxFluidez === true;   // r256 · FLUID3
+      if (d.ola1 === 1) {
+        this.scale = Math.min(tDef.scale, Math.max(this._escalaMinXR1(), d.scale));
+        this.fovea = typeof d.fovea === 'number' ? d.fovea : tDef.fovea;
+        this.rate = Math.max(PERF_PISO, typeof d.rate === 'number' ? d.rate : tDef.rate);
+      } else {
+        // Ola 1: migración limpia desde perfiles antiguos (p.ej. gen a 72 Hz / scale 1.25)
+        this.scale = tDef.scale;
+        this.fovea = tDef.fovea;
+        this.rate = this.maxFluidez ? PERF_PISO : tDef.rate;
+      }
     } else {
-      const t = PERF_TIERS[this.tier];
-      this.scale = t.scale; this.rate = t.rate;
+      this.scale = tDef.scale; this.rate = tDef.rate;
       if (d && PERF_FFR_MODOS[d.ffr] != null) this.ffr = d.ffr;
     }
-    // Ola 1 Paso 1: foveación hardware sutil (0.25, imperceptible en el centro, −15–20 % fillrate)
-    this.fovea = PERF_TIERS[this.tier].fovea;
+    // Ola 1: foveación hardware sutil (0.25, imperceptible en el centro, −15–20 % fillrate)
+    this.fovea = tDef.fovea;
     this.fovea = Math.min(this.fovea, this.foveaMax());
   }
   /** r96 · techo de fovea: el tope del dueño (FFR) o el techo honesto
@@ -56555,7 +56544,7 @@ class PerfManager {
       localStorage.setItem(PERF_LS, JSON.stringify({
         tier: this.tier, auto: this.auto, scale: +this.scale.toFixed(3),
         fovea: +this.fovea.toFixed(3), rate: this.rate, cal: this.lastCal,
-        ffr: this.ffr, maxFluidez: this.maxFluidez === true,
+        ffr: this.ffr, maxFluidez: this.maxFluidez === true, ola1: 1,
       }));
     } catch (e) { /* almacenamiento ausente */ }
   }
@@ -56597,8 +56586,12 @@ class PerfManager {
     if (s && s.supportedFrameRates && s.updateTargetFrameRate) {
       try {
         // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ la tasa objetivo = 72 SIEMPRE
-        const tasaObj = this.maxFluidez ? PERF_PISO : this.rate;
-        const rates = s.supportedFrameRates.filter((f) => f >= 55 && f <= tasaObj + 0.5);
+        // Ola 1: respetar preferencia 120/72 Hz del jugador sin que gen/rate la cape
+        const prefHz = (!this.maxFluidez && this.g && this.g.xrPref === '120' && XR_HZ.allow120)
+          ? 120
+          : (this.g && this.g.xrPref === '72' ? 72 : 0);
+        const tasaObj = this.maxFluidez ? PERF_PISO : (prefHz || this.rate);
+        const rates = Array.from(s.supportedFrameRates).filter((f) => f >= 55 && f <= tasaObj + 0.5);
         if (rates.length) {
           const best = Math.max(...rates);
           if (best > 0 && Math.abs((s.frameRate || 0) - best) > 0.5) s.updateTargetFrameRate(best);
@@ -56607,20 +56600,32 @@ class PerfManager {
     }
   }
 
-  /** entrada de sesión XR: tasa objetivo del perfil + sonda si toca */
+  /** entrada de sesión XR: detección con supportedFrameRates + tasa objetivo + sonda si toca */
   onSessionStart(session) {
+    if (this.tierAuto) {
+      const prevTier = this.tier;
+      this._detectTier(session);
+      if (this.tier !== prevTier && !this.maxFluidez) {
+        const t = PERF_TIERS[this.tier];
+        this.rate = Math.max(this.rate, t.rate);
+        this.scale = Math.min(this.scale, t.scale);
+        this.fovea = Math.min(this.foveaMax(), t.fovea);
+        this.save();
+      }
+    }
     this._sessScale = this.scale;
     this._ema = 0; this._emaN = 0; this._hist.length = 0;
     this._coolDown = 0; this._upStreak = 0; this._upCool = 0;
-    // tasa del perfil (el casco nunca pasa de lo que el perfil pide)
-    // r256 · FLUID3 · en MODO MÁXIMA FLUIDEZ la tasa se clava a 72 y la
-    // sonda de arranque NO corre (el gobernador está congelado)
+    // tasa del perfil (respetando preferencia 120/72 Hz de Ajustes)
     try {
-      const tasaXR = this.maxFluidez ? Math.min(this.rate, PERF_PISO) : this.rate;
+      const prefHz = (!this.maxFluidez && this.g && this.g.xrPref === '120' && XR_HZ.allow120)
+        ? 120
+        : (this.g && this.g.xrPref === '72' ? 72 : 0);
+      const tasaXR = this.maxFluidez ? Math.min(this.rate, PERF_PISO) : (prefHz || this.rate);
       if (session && session.supportedFrameRates && session.updateTargetFrameRate) {
-        const cand = session.supportedFrameRates.filter((f) => f <= tasaXR + 0.5);
+        const cand = Array.from(session.supportedFrameRates).filter((f) => f >= 55 && f <= tasaXR + 0.5);
         const best = cand.length ? Math.max(...cand) : 0;
-        if (best > 0 && best > (session.frameRate || 0)) session.updateTargetFrameRate(best);
+        if (best > 0 && Math.abs((session.frameRate || 0) - best) > 0.5) session.updateTargetFrameRate(best);
       }
     } catch (e) { /* tasa por defecto del runtime */ }
     // AUDIT5 · SOMBR5 · la sombra de la bola nace en máxima fluidez
@@ -56932,14 +56937,22 @@ class PerfManager {
     if (this.maxFluidez) {
       this.rate = Math.min(this.rate, PERF_PISO);
       this.scale = Math.min(this.scale, 1.0);
-      this.fovea = 0;
+      this.fovea = Math.min(this.fovea, 0.30);
     }
     this.applyToRenderer(); this.save();
   }
-  _detectTierSilent() {
-    let r = this.gpu || '';
-    if (/adreno\s*\(tm\)\s*74\d/i.test(r)) return 'quest3';
-    if (/adreno\s*\(tm\)\s*65\d/i.test(r)) return 'quest2';
+  _detectTierSilent(session) {
+    const r = this.gpu || '';
+    const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+    if (/adreno\s*\(tm\)\s*74\d/i.test(r) || /quest\s*3s?/i.test(ua)) return 'quest3';
+    if (/adreno\s*\(tm\)\s*65\d/i.test(r) || /quest\s*2/i.test(ua)) return 'quest2';
+    const s = session || (this.g && this.g.renderer && this.g.renderer.xr && this.g.renderer.xr.getSession && this.g.renderer.xr.getSession()) || null;
+    if (s && s.supportedFrameRates) {
+      try {
+        const rates = Array.from(s.supportedFrameRates);
+        if (rates.some((f) => f >= 89.5)) return 'quest3';
+      } catch (eSR) { /* */ }
+    }
     return 'gen';
   }
   requestRecal() {
@@ -61077,7 +61090,7 @@ loadPaddleModel().then((paddleModel) => {
               fixInvertedMeshes(m);
               m.traverse((o) => {
                 if (o.isMesh) {
-                  o.castShadow = true;
+                  o.castShadow = false; // Ola 1: palas alternativas sin shadow pass
                   const mats = Array.isArray(o.material) ? o.material : [o.material];
                   for (const mt of mats) {
                     if (!mt) continue;

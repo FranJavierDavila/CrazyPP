@@ -200,3 +200,77 @@ test("TelemetryStore maps plat 'xr' to 'vr' and excludes 2D latido FPS from Ques
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("TelemetryStore ingests and aggregates vr_ping performance micro-telemetry (Ola 1)", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "crazypp-tel-ola1-"));
+  const filePath = path.join(tmpDir, "events.jsonl");
+  try {
+    const store = new TelemetryStore(filePath);
+    const now = Date.now();
+    const res = store.ingestPayload(
+      {
+        clave: "",
+        pid: "pQ3",
+        nombre: "FRAN",
+        lote: [
+          {
+            ts: now - 20_000,
+            sid: "sQ3",
+            plat: "xr",
+            ver: "3.19.6-F333",
+            ev: "vr_ping",
+            props: {
+              fps: 90,
+              perf_xrActualHz: 90,
+              perf_xrTargetHz: 90,
+              perf_cpuMs: 5.4,
+              perf_calls: 42,
+              perf_tris: 38500,
+              perf_scale: 1.0,
+              perf_fovea: 0.25,
+              perf_tier: "quest3",
+            },
+          },
+          {
+            ts: now - 10_000,
+            sid: "sQ3",
+            plat: "xr",
+            ver: "3.19.6-F333",
+            ev: "vr_ping",
+            props: {
+              fps: 118,
+              perf_hz: 120,
+              perf_tgt: 120,
+              perf_cpu: 4.6,
+              perf_calls: 46,
+              perf_tris: 41500,
+              perf_sc: 1.0,
+              perf_fv: 0.25,
+              perf_tier: "quest3",
+            },
+          },
+        ],
+      },
+      now
+    );
+    assert.equal(res.accepted, 2);
+
+    const dash = store.getDashboard(30, now);
+    assert.equal(dash.vrPerfSummary.samples, 2);
+    assert.equal(dash.vrPerfSummary.avgActualHz, 105);
+    assert.equal(dash.vrPerfSummary.avgTargetHz, 105);
+    assert.equal(dash.vrPerfSummary.avgCpuMs, 5);
+    assert.equal(dash.vrPerfSummary.avgCalls, 44);
+    assert.equal(dash.vrPerfSummary.avgTris, 40000);
+    assert.equal(dash.vrPerfSummary.latest?.tier, "quest3");
+    assert.equal(dash.vrPerfSummary.latest?.scale, 1);
+    assert.equal(dash.vrPerfSummary.latest?.fovea, 0.25);
+    assert.equal(dash.fpsSeries.length, 2);
+    assert.equal(dash.fpsSeries[0].xrActualHz, 90);
+    assert.equal(dash.fpsSeries[1].xrTargetHz, 120);
+    assert.ok(dash.timeline[0].phrase.includes("120/120 Hz"));
+    assert.ok(dash.timeline[0].phrase.includes("quest3"));
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

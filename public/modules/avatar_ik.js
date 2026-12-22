@@ -935,7 +935,6 @@ export function createSkinnedAvatarSystem(THREE) {
           '#include <dithering_fragment>',
           `float ppFade = smoothstep(ppFadeY0, ppFadeY1, vPpWorldY);
            gl_FragColor.a *= ppFade;
-           if (gl_FragColor.a < 0.02) discard;
            #include <dithering_fragment>`
         );
     };
@@ -1069,6 +1068,49 @@ export function createSkinnedAvatarSystem(THREE) {
   };
 
   /**
+   * Ola 1: redimensiona 1 sola vez al cargar cualquier textura de avatar > 1024 px
+   * a 1024×1024 (preservando aspecto) mediante OffscreenCanvas/canvas.
+   */
+  const _AV_TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'];
+  function downscaleAvatarTexture(tex, maxSize = 1024) {
+    if (!tex || !tex.image || (tex.userData && tex.userData.__ppResized)) return;
+    const img = tex.image;
+    const w = img.width || img.naturalWidth || 0;
+    const h = img.height || img.naturalHeight || 0;
+    if (w <= maxSize && h <= maxSize) {
+      if (!tex.userData) tex.userData = {};
+      tex.userData.__ppResized = true;
+      return;
+    }
+    const scale = maxSize / Math.max(w, h);
+    const nw = Math.max(1, Math.round(w * scale));
+    const nh = Math.max(1, Math.round(h * scale));
+    let canvas = null;
+    try {
+      if (typeof OffscreenCanvas !== 'undefined') {
+        canvas = new OffscreenCanvas(nw, nh);
+      } else if (typeof document !== 'undefined' && document.createElement) {
+        canvas = document.createElement('canvas');
+        canvas.width = nw;
+        canvas.height = nh;
+      }
+      if (!canvas) return;
+      const ctx2d = canvas.getContext('2d');
+      if (!ctx2d) return;
+      ctx2d.imageSmoothingEnabled = true;
+      ctx2d.imageSmoothingQuality = 'high';
+      ctx2d.drawImage(img, 0, 0, nw, nh);
+      if (typeof img.close === 'function') {
+        try { img.close(); } catch (_) { /* ImageBitmap cerrado */ }
+      }
+      tex.image = canvas;
+      tex.needsUpdate = true;
+      if (!tex.userData) tex.userData = {};
+      tex.userData.__ppResized = true;
+    } catch (_) { /* entorno headless sin canvas 2D: conserva textura original */ }
+  }
+
+  /**
    * Envuelve una escena GLTF ya cargada (con rig Mixamo) en un controlador biomecánico completo.
    */
   function bindGlbAvatar(gltfScene, options = {}) {
@@ -1140,16 +1182,25 @@ export function createSkinnedAvatarSystem(THREE) {
         bones[obj.name] = obj;
       }
       if (obj.isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
+        obj.castShadow = false;
+        obj.receiveShadow = false;
         obj.frustumCulled = false; // Evita culling erróneo cuando el hueso se estira
         if (obj.isSkinnedMesh) skinnedMesh = obj;
         if (obj.material) {
-          applyLowerBodyFadeShader(obj.material, fadeLo, fadeHi);
-          if (preset.jerseyTint !== undefined) {
-            obj.material.color.setHex(preset.jerseyTint);
+          const matList = Array.isArray(obj.material) ? obj.material : [obj.material];
+          for (let mi = 0; mi < matList.length; mi++) {
+            const m = matList[mi];
+            if (!m) continue;
+            for (let si = 0; si < _AV_TEX_SLOTS.length; si++) {
+              const tx = m[_AV_TEX_SLOTS[si]];
+              if (tx) downscaleAvatarTexture(tx, 1024);
+            }
+            applyLowerBodyFadeShader(m, fadeLo, fadeHi);
+            if (preset.jerseyTint !== undefined && m.color) {
+              m.color.setHex(preset.jerseyTint);
+            }
+            materials.push(m);
           }
-          materials.push(obj.material);
         }
       }
     });
@@ -2774,6 +2825,7 @@ export function createSkinnedAvatarSystem(THREE) {
         !(montaje.idxDotFH > 0.015 && montaje.thumbDotFH < -0.015);
       palaClonVisual = clon;
       palaClonEscala = modelHolder.scale.x;
+      if (typeof _rebuildPerfChains === 'function') _rebuildPerfChains();
       if (typeof _mcRecalibrarTodos === 'function' && _mcMixer) _mcRecalibrarTodos();
       return true;
       });
@@ -2834,6 +2886,7 @@ export function createSkinnedAvatarSystem(THREE) {
       montaje.ok = Math.abs(montaje.altoClonM - 0.26365) < 0.005;
       palaClonVisual = clon;
       palaClonEscala = modelHolder.scale.x;
+      if (typeof _rebuildPerfChains === 'function') _rebuildPerfChains();
       if (typeof _mcRecalibrarTodos === 'function' && _mcMixer) _mcRecalibrarTodos();
       return true;
       });
@@ -3209,6 +3262,101 @@ export function createSkinnedAvatarSystem(THREE) {
       _mPaddleWorld.setPosition(_vNatGripW.x, _vNatGripW.y, _vNatGripW.z);
       return true;
     }
+
+    /* Ola 1 · CPU: actualización selectiva por cadena de huesos (cero allocations
+     * por frame, evita recorrer los ~65 huesos y ~30 falanges en cada iteración IK). */
+    function updateNodeWorld(node) {
+      if (!node) return;
+      node.updateMatrix();
+      if (node.parent) node.matrixWorld.multiplyMatrices(node.parent.matrixWorld, node.matrix);
+      else node.matrixWorld.copy(node.matrix);
+    }
+    function updateBoneChain(chain) {
+      for (let i = 0; i < chain.length; i++) updateNodeWorld(chain[i]);
+    }
+    function _collectAncestors(leaf, stopNode) {
+      const path = [];
+      let cur = leaf;
+      while (cur) {
+        path.push(cur);
+        if (cur === stopNode) break;
+        cur = cur.parent;
+      }
+      path.reverse();
+      return path;
+    }
+    function _mergeChains(leaves, stopNode) {
+      const seen = new Set();
+      const out = [];
+      for (let i = 0; i < leaves.length; i++) {
+        const lf = leaves[i];
+        if (!lf) continue;
+        const p = _collectAncestors(lf, stopNode);
+        for (let j = 0; j < p.length; j++) {
+          const n = p[j];
+          if (!seen.has(n)) {
+            seen.add(n);
+            out.push(n);
+          }
+        }
+      }
+      return out;
+    }
+    let _chainDomArm = [];
+    let _chainDomHand = [];
+    let _chainOffArm = [];
+    let _chainOffHand = [];
+    let _chainHead = [];
+    let _chainTorsoToArms = [];
+    let _chainLegs = [];
+    const _allBones = [];
+    root.traverse((o) => { if (o.isBone) _allBones.push(o); });
+    function _rebuildPerfChains() {
+      const domC = getArmChain(true);
+      const offC = getArmChain(false);
+      const sockG = (socketDomActual && socketDomActual.grupo) || null;
+      _chainDomArm = _mergeChains(
+        [domC.arm, domC.foreArm, domC.hand, sockG, palaClonVisual],
+        domC.arm || root
+      );
+      _chainDomHand = _mergeChains(
+        [domC.hand, sockG, palaClonVisual],
+        domC.hand || root
+      );
+      _chainOffArm = _mergeChains(
+        [offC.arm, offC.foreArm, offC.hand, leftBallSocket, leftPalmMocapSocket],
+        offC.arm || root
+      );
+      _chainOffHand = _mergeChains(
+        [offC.hand, leftBallSocket, leftPalmMocapSocket],
+        offC.hand || root
+      );
+      _chainHead = _mergeChains(
+        [bones['mixamorig:Neck'], bones['mixamorig:Head']],
+        bones['mixamorig:Neck'] || bones['mixamorig:Head'] || root
+      );
+      _chainTorsoToArms = _mergeChains(
+        [
+          bones['mixamorig:Hips'],
+          bones['mixamorig:Spine'],
+          bones['mixamorig:Spine1'],
+          bones['mixamorig:Spine2'],
+          bones['mixamorig:Neck'],
+          bones['mixamorig:Head'],
+          domC.shoulder, domC.arm, domC.foreArm, domC.hand, sockG, palaClonVisual,
+          offC.shoulder, offC.arm, offC.foreArm, offC.hand, leftBallSocket, leftPalmMocapSocket,
+        ],
+        bones['mixamorig:Hips'] || root
+      );
+      _chainLegs = _mergeChains(
+        [
+          bones['mixamorig:LeftToe_End'] || bones['mixamorig:LeftToeBase'] || bones['mixamorig:LeftFoot'],
+          bones['mixamorig:RightToe_End'] || bones['mixamorig:RightToeBase'] || bones['mixamorig:RightFoot'],
+        ],
+        bones['mixamorig:Hips'] || root
+      );
+    }
+    _rebuildPerfChains();
 
     /**
      * Actualiza la biomecánica completa del avatar en cada frame.
@@ -4059,7 +4207,7 @@ export function createSkinnedAvatarSystem(THREE) {
       if (spine1) aplicarColumna(spine1, 0.35 * _mcTorsoK, 0);
       if (spine2) aplicarColumna(spine2, 0.35 * _mcTorsoK, 1);
 
-      root.updateMatrixWorld(true);
+      updateBoneChain(_chainTorsoToArms);
 
       /* =================================================================
        * 3 · ORDEN 3 · CADENA IK del brazo dominante (Hombro → Codo →
@@ -4727,7 +4875,7 @@ export function createSkinnedAvatarSystem(THREE) {
           // re-escala por bisección del factor sMano (la muñeca jamás se
           // rompe; el déficit lo absorbe el cuerpo)
           dom.hand.quaternion.copy(_qDeltaFinal);
-          dom.hand.updateMatrixWorld(true);
+          updateBoneChain(_chainDomHand);
           dom.foreArm.getWorldQuaternion(_qFAW);
           _vElbowDirW.subVectors(_vClampedWristW, _vElbowW);
           const lenFa = _vElbowDirW.length();
@@ -4821,7 +4969,7 @@ export function createSkinnedAvatarSystem(THREE) {
             _empujarFueraTorsoVR(_vVrPushW, dom.sideX, 0.205);
           }
           if (envK === 0) for (let itF = 0; itF < 6; itF++) {
-            dom.hand.updateMatrixWorld(true);
+            updateBoneChain(_chainDomHand);
             socketDomActual.grupo.getWorldPosition(_vPalmContactW);
             _vDirFidTmp.subVectors(vrTrack ? _vVrPushW : ctx.targetHandWorld, _vPalmContactW);
             if (_vDirFidTmp.lengthSq() < 6.25e-6) break;   // < 2.5 mm
@@ -4867,7 +5015,7 @@ export function createSkinnedAvatarSystem(THREE) {
            * INVARIANTE: slerp del local alcanzable hacia el exacto hasta
            * donde dot(antebrazo, Middle1) > 0.707 (bisección, 6 it) — la
            * muñeca llega al MÁXIMO anatómico sin dislocarse */
-          dom.hand.updateMatrixWorld(true);
+          updateBoneChain(_chainDomHand);
           dom.foreArm.getWorldQuaternion(_qFAW);
           _qHandWorldNow.copy(_qFAW).multiply(dom.hand.quaternion);
           if (dom.handM1) {
@@ -4924,7 +5072,7 @@ export function createSkinnedAvatarSystem(THREE) {
             _qDeltaFinal.slerp(qRel, 1 - MANO_DELTA_MAX / angPost);
           }
           dom.hand.quaternion.copy(_qDeltaFinal);
-          dom.hand.updateMatrixWorld(true);
+          updateBoneChain(_chainDomHand);
         } else if (tienePala && _vHandPalmW.lengthSq() > 0.5 &&
             restQuats[dom.hand.name]) {
           // CAMINO CLÁSICO (sin socket): base objetivo construida —
@@ -5225,7 +5373,7 @@ export function createSkinnedAvatarSystem(THREE) {
               off.hand.quaternion.copy(_qScaleW);
             }
           }
-          off.hand.updateMatrixWorld(true);
+          updateBoneChain(_chainOffHand);
 
           let moodOffVr = 'rally_relaxed';
           if (servHoldVr) moodOffVr = 'serve_cup';
@@ -5506,7 +5654,7 @@ export function createSkinnedAvatarSystem(THREE) {
 
       if (mcCuerpo) {
         if (stServFoot === 'hold' || stServFoot === 'toss') {
-          root.updateMatrixWorld(true);
+          updateBoneChain(_chainOffArm);
           const activeMcBallSock = getActiveBallSocket(true);
           if (activeMcBallSock) {
             activeMcBallSock.updateWorldMatrix(true, false);
@@ -5562,8 +5710,7 @@ export function createSkinnedAvatarSystem(THREE) {
        * exigen goma↔disco < 15 mm · dot normal > 0.94 · dot eje > 0.92.
        * ================================================================= */
       if (palaClonVisual && socketDomActual) {
-        root.updateMatrixWorld(true);
-        palaClonVisual.updateMatrixWorld(true);
+        updateBoneChain(_chainDomHand);
         _vClonGoma.set(0, 0, 0);
         // centro de goma del asset en LOCAL del clon = bladeOff del marco
         // calibrado (frame agarre del GLB, metros — el MISMO punto que el
@@ -5624,21 +5771,23 @@ export function createSkinnedAvatarSystem(THREE) {
           });
           root.userData.__piesBones = piesB;
         }
+        let pieRestored = false;
         for (const bP of piesB) {
           const dP = bP.userData.__pieUlt;
           if (dP && (dP.x || dP.y || dP.z)) {
             bP.position.sub(dP);
             dP.set(0, 0, 0);
+            pieRestored = true;
           }
         }
-        root.updateMatrixWorld(true);
+        if (pieRestored) updateBoneChain(_chainLegs);
         let pushS = 0;
-        root.traverse((oS) => {
-          if (!oS.isBone) return;
+        for (let biS = 0; biS < _allBones.length; biS++) {
+          const oS = _allBones[biS];
           _vSweepW.setFromMatrixPosition(oS.matrixWorld);
-          if (Math.abs(_vSweepW.x) > hWS) return;
+          if (Math.abs(_vSweepW.x) > hWS) continue;
           const profS = hLS - side * (_vSweepW.z - cZS);   // >0 = dentro
-          if (profS <= -0.02) return;
+          if (profS <= -0.02) continue;
           if (_RE_PIE_MESA.test(oS.name || '')) {
             if (profS > -0.03) {
               const salir = profS + 0.03;
@@ -5655,13 +5804,13 @@ export function createSkinnedAvatarSystem(THREE) {
               dP.copy(_vLocPie);
               oS.updateMatrixWorld(true);
             }
-            return;                            // los pies no votan al push
+            continue;                          // los pies no votan al push
           }
           if ((_vSweepW.y < tableTopY - 0.02) ||
               _RE_TORSO_MESA.test(oS.name || '')) {
             if (profS > pushS) pushS = profS;
           }
-        });
+        }
         if (pushS > 0) {
           const kS = Math.min(pushS + 0.02, 0.6);
           if (side < 0) root.position.z -= kS;
@@ -5674,6 +5823,11 @@ export function createSkinnedAvatarSystem(THREE) {
           root.parent = _savedParent;
           if (_savedParent.updateWorldMatrix) _savedParent.updateWorldMatrix(true, false);
           root.updateMatrixWorld(true);
+        } else {
+          const domFin = getArmChain(true);
+          const offFin = getArmChain(false);
+          if (domFin.hand) domFin.hand.updateMatrixWorld(true);
+          if (offFin.hand) offFin.hand.updateMatrixWorld(true);
         }
       }
     }
@@ -5695,6 +5849,7 @@ export function createSkinnedAvatarSystem(THREE) {
         lensOff = medirCadena(getArmChain(false), lensOff);
         medirSignosHombros();
         refrescaNombresCadenas();
+        _rebuildPerfChains();
         if (changed && _mcMixer) _mcReconstruirParaLateralidad();
         return;
       }
@@ -5709,6 +5864,7 @@ export function createSkinnedAvatarSystem(THREE) {
       socketDomActual = (handedness === 'left') ? sockets.Left : sockets.Right;
       if (palaClonVisual) montarPalaVisual(palaClonVisual);
       refrescaNombresCadenas();
+      _rebuildPerfChains();
       /* MEJORA 3 + ORDEN 4 · el agarre shakehand (dominante) y la mano
        * libre relajada se RE-APLICAN al cambiar la lateralidad: los
        * huesos de dedos de cada mano reciben su pose según su nuevo rol
@@ -7196,7 +7352,7 @@ export function createSkinnedAvatarSystem(THREE) {
             : bordeMc + Math.min(margenPre, 0.219);
         }
       }
-      root.updateMatrixWorld(true);                   // el IK lee matrices vivas
+      if (len > 1e-6) root.updateMatrixWorld(true);   // sólo si root se desplazó
     }
 
     /* FASE 205 · avance aditivo suave + empuje ascendente de la palma izquierda
@@ -7243,7 +7399,7 @@ export function createSkinnedAvatarSystem(THREE) {
       const off = getArmChain(false);
       if (!off.arm || !off.foreArm || !off.hand || !off.arm.parent || !off.foreArm.parent) return;
 
-      root.updateMatrixWorld(true);
+      updateBoneChain(_chainOffArm);
       off.arm.getWorldPosition(_vMcReachS);
       off.foreArm.getWorldPosition(_vMcReachE);
       off.hand.getWorldPosition(_vMcReachW);
@@ -7278,7 +7434,7 @@ export function createSkinnedAvatarSystem(THREE) {
         off.arm.parent.getWorldQuaternion(_qParentW);
         _qParentInvW.copy(_qParentW).invert();
         off.arm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-        off.arm.updateMatrixWorld(true);
+        updateBoneChain(_chainOffArm);
       }
 
       off.foreArm.getWorldPosition(_vMcReachE);
@@ -7294,7 +7450,7 @@ export function createSkinnedAvatarSystem(THREE) {
         off.foreArm.parent.getWorldQuaternion(_qParentW);
         _qParentInvW.copy(_qParentW).invert();
         off.foreArm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-        off.foreArm.updateMatrixWorld(true);
+        updateBoneChain(_chainOffArm);
       }
     }
 
@@ -7322,12 +7478,11 @@ export function createSkinnedAvatarSystem(THREE) {
 
       root.getWorldQuaternion(_qRootW);
       for (let pass = 0; pass < 2; pass++) {
-        root.updateMatrixWorld(true);
+        updateBoneChain(_chainDomArm);
         sp1.getWorldPosition(_vLocalTmp);
         sp2.getWorldPosition(_vTmp1);
         _vLocalTmp.add(_vTmp1).multiplyScalar(0.5);
 
-        palaClonVisual.updateMatrixWorld(true);
         _vMcReachB.set(bOffX, bOffY, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
         _vDirW.set(0, 0, 1).applyQuaternion(_qRootW).normalize();
         _vMcAxisTmp.set(1, 0, 0).applyQuaternion(_qRootW).normalize();
@@ -7375,7 +7530,7 @@ export function createSkinnedAvatarSystem(THREE) {
           dom.arm.parent.getWorldQuaternion(_qParentW);
           _qParentInvW.copy(_qParentW).invert();
           dom.arm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-          dom.arm.updateMatrixWorld(true);
+          updateBoneChain(_chainDomArm);
         }
 
         dom.foreArm.getWorldPosition(_vMcReachE);
@@ -7391,7 +7546,7 @@ export function createSkinnedAvatarSystem(THREE) {
           dom.foreArm.parent.getWorldQuaternion(_qParentW);
           _qParentInvW.copy(_qParentW).invert();
           dom.foreArm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-          dom.foreArm.updateMatrixWorld(true);
+          updateBoneChain(_chainDomArm);
         }
       }
     }
@@ -7403,7 +7558,7 @@ export function createSkinnedAvatarSystem(THREE) {
       if (ang > maxStep && ang > 1e-4) {
         _qMcDiff.copy(bone.quaternion);
         bone.quaternion.copy(qPrev).slerp(_qMcDiff, maxStep / ang).normalize();
-        bone.updateMatrixWorld(true);
+        updateNodeWorld(bone);
       }
       qPrev.copy(bone.quaternion);
     }
@@ -7428,6 +7583,7 @@ export function createSkinnedAvatarSystem(THREE) {
       _mcCapBoneQuat(dom.arm, _qMcPrevArm, (enAprox ? 44.0 : recCap) * cDt);
       _mcCapBoneQuat(dom.foreArm, _qMcPrevFore, (enAprox ? 44.0 : recCap) * cDt);
       _mcCapBoneQuat(dom.hand, _qMcPrevHand, (enAprox ? 48.0 : handCap) * cDt);
+      updateBoneChain(_chainDomArm);
     }
 
     /* Brazo contrario dinámico sobre clips mocap (natural en idle, contrabalanceo vivo en peloteo/zancada, nunca en saque) */
@@ -7451,7 +7607,6 @@ export function createSkinnedAvatarSystem(THREE) {
 
       let domFwd = 0, domAcross = 0;
       if (dom.hand) {
-        root.updateMatrixWorld(true);
         dom.hand.getWorldPosition(_vMcOffHandPos);
         root.worldToLocal(_vMcOffHandPos);
         domFwd = THREE.MathUtils.clamp((_vMcOffHandPos.z - 0.32) * 1.45, -0.45, 0.90);
@@ -7495,7 +7650,7 @@ export function createSkinnedAvatarSystem(THREE) {
       off.arm.getWorldQuaternion(_qDesiredWorldW);
       _qDesiredWorldW.premultiply(_qDeltaW);
       off.arm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-      off.arm.updateMatrixWorld(true);
+      updateBoneChain(_chainOffArm);
 
       _eulerTmp.set(forePitch, 0, 0, 'YXZ');
       _qDeltaRootW.setFromEuler(_eulerTmp);
@@ -7505,7 +7660,7 @@ export function createSkinnedAvatarSystem(THREE) {
       off.foreArm.getWorldQuaternion(_qDesiredWorldW);
       _qDesiredWorldW.premultiply(_qDeltaW);
       off.foreArm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-      off.foreArm.updateMatrixWorld(true);
+      updateBoneChain(_chainOffArm);
     }
 
     /* Mirada viva aditiva (Neck 32% + Head 68%): sigue la bola en peloteo y al HMD en idle/saque */
@@ -7531,7 +7686,7 @@ export function createSkinnedAvatarSystem(THREE) {
         _vLookTargetW.copy(ctx.ballPosWorld);
       }
 
-      root.updateMatrixWorld(true);
+      updateBoneChain(_chainHead);
       head.getWorldPosition(_vMcGazeHeadW);
       _vLocalTmp.copy(_vLookTargetW);
       root.worldToLocal(_vLocalTmp);
@@ -7576,7 +7731,7 @@ export function createSkinnedAvatarSystem(THREE) {
       _qParentInvW.copy(_qParentW).invert();
       _qMcIkTmp.copy(_qParentInvW).multiply(_qDesiredWorldW);
       sb.quaternion.copy(_qMcSpineClip).slerp(_qMcIkTmp, wSp).normalize();
-      sb.updateMatrixWorld(true);
+      updateNodeWorld(sb);
     }
 
     function _mcAddHeadRootDelta(bone, pitch, yaw, roll = 0) {
@@ -7589,7 +7744,7 @@ export function createSkinnedAvatarSystem(THREE) {
       bone.getWorldQuaternion(_qDesiredWorldW);
       _qDesiredWorldW.premultiply(_qDeltaW);
       bone.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-      bone.updateMatrixWorld(true);
+      updateNodeWorld(bone);
     }
 
     /* Pase de Calidad Orgánica (runtime, cero allocations):
@@ -7645,7 +7800,8 @@ export function createSkinnedAvatarSystem(THREE) {
           _mcOrgPrevQ[i].slerp(b.quaternion, a).normalize();
           b.quaternion.copy(_mcOrgPrevQ[i]);
         }
-        root.updateMatrixWorld(true);
+        updateBoneChain(_chainTorsoToArms);
+        updateBoneChain(_chainLegs);
       }
     }
 
@@ -7694,7 +7850,8 @@ export function createSkinnedAvatarSystem(THREE) {
       } else if (off.foreArm) {
         _mcOrgPrevOffForeQ.copy(off.foreArm.quaternion);
       }
-      root.updateMatrixWorld(true);
+      updateBoneChain(_chainHead);
+      updateBoneChain(_chainOffArm);
     }
 
     /* FASE 205 · deformación aditiva + fusión C1 continua hacia contacto físico:
@@ -7787,11 +7944,10 @@ export function createSkinnedAvatarSystem(THREE) {
       const cZ = ctx.tableCenterZ ?? -1.6;
       const tTopY = ctx.tableTopY ?? 0.76;
 
-      root.updateMatrixWorld(true);
+      updateBoneChain(_chainDomArm);
       root.getWorldQuaternion(_qRootW);
       dom.arm.getWorldPosition(_vMcReachS);
       dom.hand.getWorldPosition(_vMcReachW);
-      palaClonVisual.updateMatrixWorld(true);
       _vMcClipBladeW.set(bOffX, bOffY, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
 
       let wBell = 0, wPin = 0, d = 0;
@@ -7923,10 +8079,10 @@ export function createSkinnedAvatarSystem(THREE) {
             _vTmp1.y -= pushM * 0.22;
             _mcHips.parent.worldToLocal(_vTmp1);
             _mcHips.position.copy(_vTmp1);
-            root.updateMatrixWorld(true);
+            updateBoneChain(_chainTorsoToArms);
+            updateBoneChain(_chainLegs);
             dom.arm.getWorldPosition(_vMcReachS);
             dom.hand.getWorldPosition(_vMcReachW);
-            palaClonVisual.updateMatrixWorld(true);
             _vMcClipBladeW.set(bOffX, bOffY, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
             _vMcReachDelta.subVectors(_vMcSpineTmp, _vMcClipBladeW);
             _vMcReachWd.copy(_vMcReachW).add(_vMcReachDelta);
@@ -7951,17 +8107,17 @@ export function createSkinnedAvatarSystem(THREE) {
           _mcLeanSpineBone(mcSpine0, 0.25);
           _mcLeanSpineBone(mcSpine1, 0.35);
           _mcLeanSpineBone(mcSpine2, 0.40);
+          updateBoneChain(_chainTorsoToArms);
         }
       }
 
       const wFaceSq = wFace * wFace;
       for (let pass = 0; pass < 5; pass++) {
-        root.updateMatrixWorld(true);
+        if (pass > 0) updateBoneChain(_chainDomArm);
         dom.arm.getWorldPosition(_vMcReachS);
         dom.foreArm.getWorldPosition(_vMcReachE);
         dom.hand.getWorldPosition(_vMcReachW);
         _vMcReachB.set(bOffX, bOffY, bOffZ);
-        palaClonVisual.updateMatrixWorld(true);
         _vMcReachB.applyMatrix4(palaClonVisual.matrixWorld);
 
         const distSq = _vMcReachDelta.subVectors(_vMcSpineTmp, _vMcReachB).lengthSq();
@@ -8040,7 +8196,7 @@ export function createSkinnedAvatarSystem(THREE) {
           dom.arm.parent.getWorldQuaternion(_qParentW);
           _qParentInvW.copy(_qParentW).invert();
           dom.arm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-          dom.arm.updateMatrixWorld(true);
+          updateBoneChain(_chainDomArm);
         }
 
         dom.foreArm.getWorldPosition(_vMcReachE);
@@ -8056,7 +8212,7 @@ export function createSkinnedAvatarSystem(THREE) {
           dom.foreArm.parent.getWorldQuaternion(_qParentW);
           _qParentInvW.copy(_qParentW).invert();
           dom.foreArm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-          dom.foreArm.updateMatrixWorld(true);
+          updateBoneChain(_chainDomArm);
         }
 
         // Orientación suave continua de la cara de la pala sobre RightHand (jamás toca dedos):
@@ -8066,7 +8222,7 @@ export function createSkinnedAvatarSystem(THREE) {
         //    evitando plegar la pala en bolas extremas al límite del alcance (side_net).
         if (pass === 1 && wFace > 0.02 && ctx.paddleForehandNormalW &&
             ctx.paddleForehandNormalW.lengthSq() > 0.5 && dom.hand.parent) {
-          palaClonVisual.updateMatrixWorld(true);
+          updateBoneChain(_chainDomHand);
           palaClonVisual.getWorldQuaternion(_qClonW);
           _vDirW.set(0, 0, 1).applyQuaternion(_qClonW).normalize();
           _vMcFwdTmp.set(1, 0, 0).applyQuaternion(_qClonW).normalize();
@@ -8092,8 +8248,7 @@ export function createSkinnedAvatarSystem(THREE) {
               dom.hand.parent.getWorldQuaternion(_qParentW);
               _qParentInvW.copy(_qParentW).invert();
               dom.hand.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-              dom.hand.updateMatrixWorld(true);
-              palaClonVisual.updateMatrixWorld(true);
+              updateBoneChain(_chainDomHand);
               palaClonVisual.getWorldQuaternion(_qClonW);
               _vDirW.set(0, 0, 1).applyQuaternion(_qClonW).normalize();
               _vTmp1.copy(ctx.paddleForehandNormalW).normalize();
@@ -8117,13 +8272,13 @@ export function createSkinnedAvatarSystem(THREE) {
             dom.hand.parent.getWorldQuaternion(_qParentW);
             _qParentInvW.copy(_qParentW).invert();
             dom.hand.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
-            dom.hand.updateMatrixWorld(true);
+            updateBoneChain(_chainDomHand);
           }
         }
       }
 
       if (hasLiveTarget) {
-        palaClonVisual.updateMatrixWorld(true);
+        updateBoneChain(_chainDomHand);
         _vMcReachB.set(bOffX, bOffY, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
         _vMcPostOffW.subVectors(_vMcReachB, _vMcClipBladeW);
         _mcPostOffValid = true;

@@ -21,6 +21,14 @@ export interface TelemetryEvent {
   msg?: string;
   cat?: string;
   val?: number;
+  xrActualHz?: number;
+  xrTargetHz?: number;
+  cpuMs?: number;
+  calls?: number;
+  tris?: number;
+  scale?: number;
+  fovea?: number;
+  tier?: string;
 }
 
 export interface TelemetryDailyPoint {
@@ -85,7 +93,41 @@ export interface TelemetryDashboard {
   versions: Array<{ version: string; count: number; pct: number; isLatest: boolean }>;
   families: Array<{ name: string; color: string; count: number; pct: number }>;
   topEvents: Array<{ event: string; label: string; count: number; color: string }>;
-  fpsSeries: Array<{ ts: number; fps: number; player: string; durMin: number }>;
+  fpsSeries: Array<{
+    ts: number;
+    fps: number;
+    player: string;
+    durMin: number;
+    xrActualHz?: number;
+    xrTargetHz?: number;
+    cpuMs?: number;
+    calls?: number;
+    tris?: number;
+    scale?: number;
+    fovea?: number;
+    tier?: string;
+  }>;
+  vrPerfSummary: {
+    samples: number;
+    avgActualHz: number | null;
+    avgTargetHz: number | null;
+    avgCpuMs: number | null;
+    avgCalls: number | null;
+    avgTris: number | null;
+    latest: {
+      ts: number;
+      player: string;
+      fps: number | null;
+      xrActualHz: number | null;
+      xrTargetHz: number | null;
+      cpuMs: number | null;
+      calls: number | null;
+      tris: number | null;
+      scale: number | null;
+      fovea: number | null;
+      tier: string | null;
+    } | null;
+  };
   championships: Array<{ name: string; plays: number; bestScore: number | null }>;
   players: TelemetryPlayerRow[];
   timeline: Array<{ ts: number; e: string; phrase: string; color: string; player: string }>;
@@ -186,8 +228,25 @@ function describeEventEs(ev: TelemetryEvent): string {
     case "vr_end":
       return `${who} salió de VR${ev.dur ? ` tras ${formatDurShort(ev.dur)}` : ""}`;
     case "vr_ping":
-    case "latido":
-      return `Pulso VR de ${who}${ev.fps ? ` · ${Math.round(ev.fps)} FPS` : ""}`;
+    case "latido": {
+      const parts: string[] = [];
+      if (ev.fps) parts.push(`${Math.round(ev.fps)} FPS`);
+      if (ev.xrActualHz || ev.xrTargetHz) {
+        parts.push(`${ev.xrActualHz ?? "—"}/${ev.xrTargetHz ?? "—"} Hz`);
+      }
+      if (typeof ev.cpuMs === "number" && ev.cpuMs > 0) parts.push(`${ev.cpuMs.toFixed(1)} ms`);
+      if (typeof ev.calls === "number" && ev.calls > 0) parts.push(`${ev.calls} calls`);
+      if (typeof ev.tris === "number" && ev.tris > 0) {
+        parts.push(`${Math.round(ev.tris / 1000)}k tris`);
+      }
+      const meta: string[] = [];
+      if (ev.tier) meta.push(ev.tier);
+      if (typeof ev.scale === "number") meta.push(`${ev.scale.toFixed(2)}×`);
+      if (typeof ev.fovea === "number") meta.push(`ffr ${ev.fovea.toFixed(2)}`);
+      const suffix = parts.length ? ` · ${parts.join(" · ")}` : "";
+      const metaStr = meta.length ? ` (${meta.join(" · ")})` : "";
+      return `Pulso VR de ${who}${suffix}${metaStr}`;
+    }
     case "ai_style":
       return `${who} cambió rival IA${ev.est ? ` (${ev.est}${ev.dif ? ` · ${ev.dif}` : ""})` : ""}`;
     case "perfil":
@@ -337,6 +396,18 @@ export function sanitizeTelemetryEvent(raw: unknown, nowMs = Date.now()): Teleme
   const msg = safeStr(o.msg ?? o.m ?? o.err ?? props.msg, 180);
   const cat = safeStr(o.cat, 24);
   const val = safeNum(o.val);
+  const xrActualHz = safeNum(
+    o.xrActualHz ?? props.xrActualHz ?? props.perf_xrActualHz ?? props.perf_hz ?? props.perf_srate
+  );
+  const xrTargetHz = safeNum(
+    o.xrTargetHz ?? props.xrTargetHz ?? props.perf_xrTargetHz ?? props.perf_tgt
+  );
+  const cpuMs = safeNum(o.cpuMs ?? props.cpuMs ?? props.perf_cpuMs ?? props.perf_cpu);
+  const calls = safeNum(o.calls ?? props.calls ?? props.perf_calls);
+  const tris = safeNum(o.tris ?? props.tris ?? props.perf_tris);
+  const scale = safeNum(o.scale ?? props.scale ?? props.perf_scale ?? props.perf_sc);
+  const fovea = safeNum(o.fovea ?? props.fovea ?? props.perf_fovea ?? props.perf_fv);
+  const tier = safeStr(o.tier ?? props.tier ?? props.perf_tier, 24);
 
   if (sid) out.sid = sid;
   if (pid) out.pid = pid;
@@ -354,6 +425,28 @@ export function sanitizeTelemetryEvent(raw: unknown, nowMs = Date.now()): Teleme
   if (msg) out.msg = msg;
   if (cat) out.cat = cat;
   if (val !== undefined) out.val = val;
+  if (xrActualHz !== undefined && xrActualHz > 0 && xrActualHz <= 240) {
+    out.xrActualHz = Math.round(xrActualHz);
+  }
+  if (xrTargetHz !== undefined && xrTargetHz > 0 && xrTargetHz <= 240) {
+    out.xrTargetHz = Math.round(xrTargetHz);
+  }
+  if (cpuMs !== undefined && cpuMs >= 0 && cpuMs <= 250) {
+    out.cpuMs = Math.round(cpuMs * 10) / 10;
+  }
+  if (calls !== undefined && calls >= 0 && calls <= 50_000) {
+    out.calls = Math.round(calls);
+  }
+  if (tris !== undefined && tris >= 0 && tris <= 50_000_000) {
+    out.tris = Math.round(tris);
+  }
+  if (scale !== undefined && scale >= 0.25 && scale <= 3) {
+    out.scale = Math.round(scale * 1000) / 1000;
+  }
+  if (fovea !== undefined && fovea >= 0 && fovea <= 1) {
+    out.fovea = Math.round(fovea * 1000) / 1000;
+  }
+  if (tier) out.tier = tier;
 
   return out;
 }
@@ -599,7 +692,14 @@ export class TelemetryStore {
     const champMap = new Map<string, { plays: number; bestScore: number | null }>();
     const vrDurations: number[] = [];
     const fpsValues: number[] = [];
-    const fpsSeries: Array<{ ts: number; fps: number; player: string; durMin: number }> = [];
+    const fpsSeries: TelemetryDashboard["fpsSeries"] = [];
+    let perfSamples = 0;
+    let sumActualHz = 0, cntActualHz = 0;
+    let sumTargetHz = 0, cntTargetHz = 0;
+    let sumCpuMs = 0, cntCpuMs = 0;
+    let sumCalls = 0, cntCalls = 0;
+    let sumTris = 0, cntTris = 0;
+    let latestPerf: TelemetryDashboard["vrPerfSummary"]["latest"] = null;
     let errors24h = 0;
 
     // Mapa por jugador
@@ -674,7 +774,48 @@ export class TelemetryStore {
           fps: ev.fps,
           player: ev.n || pk.slice(0, 8),
           durMin: ev.dur ? Math.round(ev.dur / 60) : 0,
+          ...(ev.xrActualHz !== undefined ? { xrActualHz: ev.xrActualHz } : {}),
+          ...(ev.xrTargetHz !== undefined ? { xrTargetHz: ev.xrTargetHz } : {}),
+          ...(ev.cpuMs !== undefined ? { cpuMs: ev.cpuMs } : {}),
+          ...(ev.calls !== undefined ? { calls: ev.calls } : {}),
+          ...(ev.tris !== undefined ? { tris: ev.tris } : {}),
+          ...(ev.scale !== undefined ? { scale: ev.scale } : {}),
+          ...(ev.fovea !== undefined ? { fovea: ev.fovea } : {}),
+          ...(ev.tier ? { tier: ev.tier } : {}),
         });
+      }
+      const hasVrPerf =
+        ev.e === "vr_ping" &&
+        (ev.xrActualHz !== undefined ||
+          ev.xrTargetHz !== undefined ||
+          ev.cpuMs !== undefined ||
+          ev.calls !== undefined ||
+          ev.tris !== undefined ||
+          ev.scale !== undefined ||
+          ev.fovea !== undefined ||
+          ev.tier !== undefined);
+      if (hasVrPerf) {
+        perfSamples += 1;
+        if (ev.xrActualHz !== undefined) { sumActualHz += ev.xrActualHz; cntActualHz += 1; }
+        if (ev.xrTargetHz !== undefined) { sumTargetHz += ev.xrTargetHz; cntTargetHz += 1; }
+        if (ev.cpuMs !== undefined && ev.cpuMs > 0) { sumCpuMs += ev.cpuMs; cntCpuMs += 1; }
+        if (ev.calls !== undefined && ev.calls > 0) { sumCalls += ev.calls; cntCalls += 1; }
+        if (ev.tris !== undefined && ev.tris > 0) { sumTris += ev.tris; cntTris += 1; }
+        if (!latestPerf || ev.t >= latestPerf.ts) {
+          latestPerf = {
+            ts: ev.t,
+            player: ev.n || pk.slice(0, 8),
+            fps: typeof ev.fps === "number" ? ev.fps : null,
+            xrActualHz: ev.xrActualHz ?? null,
+            xrTargetHz: ev.xrTargetHz ?? null,
+            cpuMs: ev.cpuMs ?? null,
+            calls: ev.calls ?? null,
+            tris: ev.tris ?? null,
+            scale: ev.scale ?? null,
+            fovea: ev.fovea ?? null,
+            tier: ev.tier ?? null,
+          };
+        }
       }
 
       if (ev.div && (ev.e === "carrera" || ev.e === "resultado" || ev.e === "champ_rank")) {
@@ -908,6 +1049,15 @@ export class TelemetryStore {
       families,
       topEvents,
       fpsSeries: fpsSeries.slice(-40),
+      vrPerfSummary: {
+        samples: perfSamples,
+        avgActualHz: cntActualHz > 0 ? Math.round(sumActualHz / cntActualHz) : null,
+        avgTargetHz: cntTargetHz > 0 ? Math.round(sumTargetHz / cntTargetHz) : null,
+        avgCpuMs: cntCpuMs > 0 ? Math.round((sumCpuMs / cntCpuMs) * 10) / 10 : null,
+        avgCalls: cntCalls > 0 ? Math.round(sumCalls / cntCalls) : null,
+        avgTris: cntTris > 0 ? Math.round(sumTris / cntTris) : null,
+        latest: latestPerf,
+      },
       championships,
       players,
       timeline,

@@ -330,3 +330,36 @@ proyecto ea97891 · CDN 6/6 al dígito (game.html 23a3739b byte-exacto con el
 FIX-ARB1 y la estela OPT-IN verificados EN EL HTML SERVIDO · sw
 crazypp-v3.19.5-F332 · portada V3.19.5-F332) · colisión de ronda ENTRA1
 resuelta hacia adelante (hub INTACTO) · física intocada (2cefe047).
+
+F333 · FASE 333 (2026-12-23): ITTF POR DEFECTO + FUNDIDO INFERIOR DE LOS
+AVATARES 3D (informe del dueño: «en ajustes por defecto debemos tener
+activado el modo ITTF para la física» + «la parte inferior del modelo no se
+corta de forma brusca... degradado de transparencia... en Máquina ya se
+puede ver ese corte brusco»). TRES CURAS VERIFICADAS EN VIVO: (1) el preset
+de peso de la bola nace en REALISTA ITTF (escala 0.85; la preferencia
+guardada manda — patrón estela F332; probe 16/16). (2) AVFADE-v3: fundido
+alfa en ALTURA MUNDIAL tras el skinning (avatar_ik.js public+src gemelos;
+uniforms calibrables + ajustaFadeMundial exportado) — el fade de la fase
+202 vivía en el BIND del GLB y en los Tripo delineaba donde no tocaba.
+(3) F333b: la calibración del monolito consultaba av.ajustaFadeMundial
+(rival PROCEDURAL, sin el método) — ahora avGlb.sys y AL PRIMER tick
+visible. (4) F333c: el ancla pasa del MÍNIMO absoluto al PERCENTIL 5 del y
+puesto — las manos animadas cuelgan 8-21 cm bajo el corte y arrastraban la
+zona al vacío (test A/B: 0.2-1.5% → ~5% de píxeles disueltos) — zona
+−6/+30 cm: borde a alpha ≈ 0.08, el tercio inferior del torso se disuelve
+progresivamente (transición suave malla→vacío). VF333N + SELLO-FADE PASS
+(3/3 skins maquina/clown/wizard por el cauce natural, 0 pageerrors).
+Regresión PASS (contratos · rival · estela F332 · pala-mesa · guardia 10
+skins penetra=0.000/torso=0). Golden 935c58ccf9dbc4ab64f496e91714b54f32b86a3701923765200d13ca97880c8d (3,391,774 B) · física y árbitro
+intocados (2cefe047).
+
+
+
+F333 · CIERRE-DEPLOY (23-12): pages a8ca8ce84 (smoke verde, 0 pageerrors)
+· CDN TODO OK al dígito, 35 aserciones (game.html 935c58cc byte-exacto ·
+ITTF default y AVFADE-v3 servidos · sw crazypp-v3.19.6-F333-hub2 ·
+avatar_ik e3f05ce6 byte-exacto · 10 GLBs al byte · portada V3.19.6-F333)
+· respaldo main→proyecto 7b9dd26d por fusión ours plumbing (árbol de main
+byte-exacto, historia granular del REPO VIVO preservada: 516a2195 ·
+ea978911 — fast-forward sin --force) · verificador CDN a F333 (goldens
+nuevos + sufijo hub2). Física y árbitro intocados (2cefe047).

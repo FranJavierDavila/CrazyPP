@@ -16759,3 +16759,91 @@ red ya NO regala el punto al rival) + ESTELA DE LA BOLA OPT-IN (default OFF)
   el árbol mergado con HASH IDÉNTICO (80b49eea) — determinismo verificado.
 - física c04/c05 y árbitro INTOCADOS (2cefe047) · FIS4/F331 (§203/§205) y
   SUPCAD1 (§202) intactos · ZIPs de Release sin cambios (sin --release).
+
+
+## §208 · F333 · fase 333 · ITTF POR DEFECTO + FUNDIDO INFERIOR DE LOS
+AVATARES 3D — degradado malla→vacío (adiós al corte brusco a cintura)
+
+- REPORTE DEL DUEÑO (22-12 sobre 3.19.5-F332): «en ajustes por defecto
+  debemos tener activado el modo ITTF para la física» + «los avatares 3D en
+  su shader: la parte inferior del modelo no se corta de forma brusca sino
+  que tiene un degradado de transparencia para que no se vea que no tienen
+  piernas y sea un corte progresivo. Por ejemplo en Maquina ya se puede ver
+  ese corte brusco cuando debería tener el shader que haga una transición
+  suave desde malla a vacío».
+- ITTF POR DEFECTO (peso de la bola FIS4/F331): _ppPesoBolaId y el boot del
+  monolito nacen en 'ittf' (escala 0.85, topes r113 pala 16 / pro 20 km/h);
+  quien guardó su preferencia la conserva — la lectura de localStorage manda
+  sobre el default (mismo patrón que la estela F332). probe_peso_f331
+  ampliado (default en primera visita + persistencia + online r113 exacto):
+  PASS 16/16.
+- AVFADE-v3 (avatar_ik.js, public + src gemelos byte-idénticos): el fundido
+  alfa de la fase 202 vivía en la y LOCAL del BIND del GLB — en los Tripo
+  nuevos (maquina/clown/wizard) el bind no coincide con la malla animada y
+  el degradado caía donde no tocaba (corte a cintura SIN fundido). El v3 lee
+  la y MUNDIAL del vértice DESPUÉS del skinning (inyección tras
+  skinning_vertex: transformed ya deformado → modelMatrix → vPpWorldY) y
+  funde entre ppFadeY0 (alpha 0) y ppFadeY1 (alpha 1); uniforms calibrables
+  en caliente + ajustaFadeMundial exportado por sys y por el namespace
+  PP_AVIK.
+- F333b (la calibración del monolito NUNCA ejecutaba — probe_f333_fade_verif
+  sobre el juego vivo): la guardia consultaba av.ajustaFadeMundial con av =
+  this._avat (el rival PROCEDURAL de AVT1, que jamás tuvo el método); el
+  sistema skinned vive en avGlb.sys. Además el disparo acumulaba dt (0,75 s
+  de ticks: en vivo 0,2 tras 3 s). Cura: guard por avGlb.sys y calibración
+  AL PRIMER tick visible (el borde apenas varía entre poses; sin ventana de
+  corte duro tras montar el skin) con reintento tope 90 ticks.
+- F333c (el ancla del borde — test A/B de píxeles en la propia probe): con
+  la calibración al MÍNIMO absoluto del y puesto la imagen apenas cambia
+  (0.2-1.5% de píxeles): las manos/guantes animadas cuelgan 8-21 cm POR
+  DEBAJO del corte del torso (clown: guante a 0.558, corte a 0.771) y
+  arrastraban la zona de fundido al vacío bajo el torso — el borde real
+  quedaba opaco (corte duro intacto). Cura: _avFadeBordeMundial devuelve el
+  PERCENTIL 5 de la muestra (160 vértices puestos) — el plano de corte real
+  del torso, inmune a vértices sueltos — y la zona pasa a −6/+30 cm: el
+  borde queda a alpha ≈ 0.08 (invisible) y el tercio inferior del torso se
+  disuelve progresivamente (malla→vacío).
+- VEREDICTO EN VIVO (probe_f333_fade_verif.py, VF333N + SELLO-FADE, 3 skins
+  por el CAUCE NATURAL maquina/clown/wizard — partida simple, locura y
+  magia): calibración ejecutada (__avFadeHecho === skinId) · fade v3 en
+  todos los mats de CUERPO (la pala no funde, correcto) · zona anclada al
+  plano de corte con span ≈ 36 cm · TEST A/B ~5% de píxeles disueltos en
+  los tres skins (antes 0.2-1.5%) · capturas planta/borde/sinfade en
+  /tmp/vf333_*.png (el sofá se ve A TRAVÉS del metal de la Máquina y de la
+  túnica del wizard — la transición suave que pidió el dueño) · 0
+  pageerrors.
+- REGRESIÓN F333: contratos-ES PASS · rival-champ PASS (female montado) ·
+  estela OPT-IN F332 PASS · pala-mesa PASS (mano↔bola 0.126 m) · guardia 10
+  skins penetra=0.000/torso=0 · física c04/c05 y árbitro c06 INTACTOS (2cefe047) ·
+  node --check monolito+avatar_ik×2 limpio.
+- SELLO 3.19.6-F333: 6 sellos físicos (c00 · badge src · monolito
+  badge+const · sw.js CACHE crazypp-v3.19.6-F333-hub2 · PAGES-VERSION.txt)
+  + regolden golden 935c58ccf9dbc4ab64f496e91714b54f32b86a3701923765200d13ca97880c8d (3,391,774 B) + VERSION.json fase 333 ·
+  verifica post-sello en vivo: build 3.19.6-F333 · ITTF default · fade A/B
+  ~5% — PASS.
+
+
+- DEPLOY F333 (23-12): deploy_pages.py --push — smoke Playwright verde
+  (249 peticiones, 0 fallos de red, 0 pageerrors) · rama pages a8ca8ce84
+  (962 ficheros · 344.1 MB, límite Pages 1000 MB) · verificación CDN al
+  dígito TODO OK (35 aserciones): PAGES-VERSION.txt version=3.19.6-F333 ·
+  fuente_commit 6536d5f5 == HEAD · game_sha256 935c58cc · game.html
+  byte-exacto con el ITTF default y la calibración AVFADE-v3 servidos ·
+  sw.js CACHE crazypp-v3.19.6-F333-hub2 sin rastro del viejo ·
+  modules/avatar_ik.js e3f05ce6 byte-exacto con el fundido en ALTURA
+  MUNDIAL (vPpWorldY + smoothstep) · catálogo v2 con 10 avatares y
+  precios del dueño · 10 GLBs al byte · miniaturas forajido/zombi ·
+  portada index.html con badge V3.19.6-F333.
+- RESPALDO main→proyecto 7b9dd26d: la rama proyecto conservaba la historia
+  granular del REPO VIVO (cierre F332 516a2195 · FIX-ARB1 ea978911 · hub
+  ENTRA1 a9530f0f), DISJUNTA de la main aplastada local (raíz única
+  173d335) — el push directo era non-fast-forward. Cura sin pérdida: fusión
+  ours por plumbing (commit-tree, árbol BYTE-EXACTO de main, segundo padre
+  = historia del REPO VIVO) → fast-forward limpio sin --force. El respaldo
+  anti-rollback queda al día en contenido Y conserva toda la historia.
+- Verificador CDN actualizado a F333 (scripts/avt5_verifica_cdn.py · 2
+  commits): goldens nuevos (game.html 935c58cc / avatar_ik e3f05ce6),
+  aserciones de las novedades servidas (peso de bola nace en 'ittf' ·
+  avGlb.sys.ajustaFadeMundial · ppFadeY0/Y1 smoothstep vPpWorldY) y el
+  sufijo hub2 del CACHE del SW (único rojo de la 1ª pasada era la
+  aserción, no el sitio).

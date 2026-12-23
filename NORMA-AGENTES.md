@@ -39,6 +39,11 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
      `python3 scripts/gen_mod90.py` y valida byte a byte (`cmp`) entre
      `src/.../modules/` y `public/modules/`.
      **PROHIBIDO editar `public/modules/physics_engine.js` a mano.**
+   - **Invariantes de rendimiento VR (90–120 FPS):** ejecutar siempre
+     `node scripts/check_perf_invariants.mjs` (debe terminar con código 0 y
+     todas las comprobaciones en verde). Si añades/editas `.glb` o texturas
+     de sala/UI, pasar antes `scripts/opt_avatar_glbs.mjs` o
+     `scripts/opt_scene_assets.mjs`.
    - Humo local: `scripts/qa_r46_humo_gobernador.py` o arnés equivalente con
      navegador real: cero `pageerror`, cero `console.error`, peticiones OK,
      sin 4xx nuevos.
@@ -50,6 +55,14 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
 
 ## 3. Reglas duras (inviolables)
 
+- **Rendimiento VR 90–120 FPS (Olas 1–3, `AGENTS.md §2.5`):** PROHIBIDO
+  introducir regresiones de GPU/CPU/assets (nada de `THREE.PointLight`, nada
+  de `castShadow=true` en bola/palas/avatares/troqueles, nada de `discard`
+  en shaders de avatar, mantener `stencil:false`, `shadowMap.autoUpdate=false`,
+  techos `MeshBasicMaterial`, paredes/suelo `MeshLambertMaterial`,
+  `updateBoneChain`, dirty-check `champRoom` con `texGen++` y límites de peso
+  de `.glb`/PNG/JPG). Todo PR/commit que toque `public/` o `src/game/` DEBE
+  pasar `node scripts/check_perf_invariants.mjs`.
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
   `src/`, espera.

@@ -1,0 +1,212 @@
+/**
+ * Verificador automático de invariantes de rendimiento VR (Olas 1–3 · 90–120 FPS en Quest).
+ * Uso obligatorio para todos los agentes (z.ai / colaboradores) antes de abrir PR o hacer push:
+ *   node scripts/check_perf_invariants.mjs
+ *
+ * Cero dependencias externas. Sale con código 0 si todo está intacto, o 1 con diagnóstico exacto.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+
+const errors = [];
+const ok = [];
+
+function check(cond, name, fixHint) {
+  if (cond) ok.push(name);
+  else errors.push(`FAIL [${name}]: ${fixHint}`);
+}
+
+function walkFiles(dir, exts) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, e.name);
+    if (e.isDirectory()) out.push(...walkFiles(full, exts));
+    else if (exts.test(e.name)) out.push(full);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// 1. public/game.html
+// ---------------------------------------------------------------------------
+const gamePath = path.resolve('public/game.html');
+const game = fs.readFileSync(gamePath, 'utf8');
+
+const pointLights = (game.match(/new\s+THREE\.PointLight\s*\(/g) || []).length;
+check(
+  pointLights === 0,
+  'game.html: 0 PointLights dinámicos',
+  `Se detectaron ${pointLights} new THREE.PointLight(...). Usa HemisphereLight + AmbientLight + mallas emisivas (Ola 1/2).`
+);
+
+const ambLights = (game.match(/new\s+THREE\.AmbientLight\s*\(/g) || []).length;
+check(
+  ambLights >= 1,
+  'game.html: AmbientLight omnidireccional activo',
+  'Falta new THREE.AmbientLight(...) en buildScene() para iluminar paredes mate sin PointLights (Ola 2).'
+);
+
+check(
+  /stencil:\s*false/.test(game),
+  'game.html: WebGLRenderer con stencil: false',
+  'Mantén stencil: false en new THREE.WebGLRenderer(...) para ahorrar GMEM on-chip en Adreno (Ola 3).'
+);
+
+check(
+  /shadowMap\.autoUpdate\s*=\s*false/.test(game),
+  'game.html: shadowMap.autoUpdate = false',
+  'Las sombras deben hornearse estáticamente 1 sola vez (autoUpdate = false + _hornearSombras()).'
+);
+
+const onDemandMatch = game.match(/_sombrasOnDemand\(\)\s*\{([\s\S]*?)\}/);
+check(
+  Boolean(onDemandMatch && /^\s*return;\s*$/.test(onDemandMatch[1])),
+  'game.html: _sombrasOnDemand() en no-op (0 shadow passes en rally)',
+  'No re-hornees shadowMap cada frame durante el rally; usa _hornearSombras() solo en cambios estáticos.'
+);
+
+const castTrueLines = game
+  .split(/\r?\n/)
+  .map((l, idx) => ({ line: idx + 1, text: l.trim() }))
+  .filter((x) => /\bcastShadow\s*=\s*true\b/.test(x.text));
+const unexpectedCasters = castTrueLines.filter(
+  (x) => !/^(top|leg|legsMesh|dir)\.castShadow\s*=\s*true\b/.test(x.text)
+);
+check(
+  unexpectedCasters.length === 0,
+  'game.html: castShadow=true solo en mesa estática y dirLight',
+  `Objetos dinámicos con castShadow=true detectados: ${unexpectedCasters.map((x) => `L${x.line}: ${x.text}`).join(' | ')}. Solo top, legsMesh y dir pueden proyectar sombra.`
+);
+
+check(
+  /quest3:\s*\{[^}]*scale:\s*1\.00?[^}]*fovea:\s*0\.25[^}]*rate:\s*90/.test(game) &&
+    /gen:\s*\{[^}]*scale:\s*1\.00?[^}]*fovea:\s*0\.25[^}]*rate:\s*90/.test(game),
+  'game.html: PERF_TIERS quest3/gen en 1.00 / FFR 0.25 / 90 Hz',
+  'No subas scale por defecto ni capes gen a 72 Hz en PERF_TIERS (Ola 1).'
+);
+
+for (const field of ['xrActualHz', 'xrTargetHz', 'cpuMs', 'calls', 'tris', 'scale', 'fovea', 'tier']) {
+  check(
+    new RegExp(`\\b${field}\\s*:`).test(game),
+    `game.html: vr_ping reporta ${field}`,
+    `Falta el campo ${field} en la micro-telemetría de vr_ping (Ola 1).`
+  );
+}
+
+check(
+  /const ceil = new THREE\.Mesh\(\s*new THREE\.PlaneGeometry\([^)]*\),\s*new THREE\.MeshBasicMaterial/.test(game) &&
+    /const ceilMat = new THREE\.MeshBasicMaterial/.test(game),
+  'game.html: techos de sala y Hall en MeshBasicMaterial',
+  'Los techos deben usar MeshBasicMaterial para conservar el 100 % de techo.jpg sin PointLights (Ola 2).'
+);
+
+check(
+  /const floorMat = new THREE\.MeshLambertMaterial/.test(game) &&
+    /wallMats\s*=\s*\[0,\s*1,\s*2,\s*3\]\.map\(\(\)\s*=>\s*new THREE\.MeshLambertMaterial/.test(game),
+  'game.html: suelo y paredes mate en MeshLambertMaterial',
+  'Paredes y suelo mate de sala deben usar MeshLambertMaterial (Ola 1).'
+);
+
+check(
+  /function mergeStaticGeos\s*\(/.test(game) &&
+    /function freezeStatic\s*\(/.test(game) &&
+    (game.match(/mergeStaticGeos\(/g) || []).length >= 7,
+  'game.html: fusión de geometría estática y freezeStatic activos',
+  'Conserva mergeStaticGeos() y freezeStatic() en sala/mesa/Hall (Ola 3).'
+);
+
+check(
+  /let texGen = 0;/.test(game) && /if \(sig === lastSig\) return;/.test(game),
+  'game.html: dirty-check en champRoom.update()',
+  'Mantén el dirty-check (texGen + lastSig) en createChampRoom y recuerda incrementar texGen++ al cargar texturas nuevas.'
+);
+
+check(
+  /new THREE\.SphereGeometry\(DIMS\.ballRadius,\s*24,\s*16\)/.test(game),
+  'game.html: geometría de bola optimizada (24×16)',
+  'No vuelvas a subir SphereGeometry(DIMS.ballRadius, ...) a 48×32 (Ola 2).'
+);
+
+check(
+  (game.match(/Math\.min\(4,\s*game\.renderer\.capabilities\.getMaxAnisotropy\(\)/g) || []).length >= 2,
+  'game.html: anisotropía de sala/decorado acotada a 4×',
+  'Mantén maxAniso = Math.min(4, ...) en createChampDecor y createChampRoom (Ola 2).'
+);
+
+// ---------------------------------------------------------------------------
+// 2. public/modules/avatar_ik.js y src/game/modules/avatar_ik.js
+// ---------------------------------------------------------------------------
+for (const rel of ['public/modules/avatar_ik.js', 'src/game/modules/avatar_ik.js']) {
+  const src = fs.readFileSync(path.resolve(rel), 'utf8');
+  const fadeBlock = src.match(/function applyLowerBodyFadeShader[\s\S]*?customProgramCacheKey/);
+  check(
+    Boolean(fadeBlock && !/\bdiscard\b/.test(fadeBlock[0])),
+    `${rel}: sin discard en applyLowerBodyFadeShader`,
+    `No uses discard en el shader del avatar en ${rel} (rompe Early-Z en Adreno, Ola 1).`
+  );
+  check(
+    !/obj\.castShadow\s*=\s*true/.test(src) && !/obj\.receiveShadow\s*=\s*true/.test(src),
+    `${rel}: avatar 3D sin castShadow/receiveShadow`,
+    `Mantén obj.castShadow = false y obj.receiveShadow = false en ${rel} (Ola 1).`
+  );
+  check(
+    /function downscaleAvatarTexture\s*\(/.test(src) && /function updateBoneChain\s*\(/.test(src),
+    `${rel}: downscaleAvatarTexture y updateBoneChain activos`,
+    `Conserva downscaleAvatarTexture y updateBoneChain en ${rel} (Ola 1).`
+  );
+  check(
+    /const maxPasses\s*=/.test(src),
+    `${rel}: pasadas IK adaptativas en _mcImpactReach`,
+    `Conserva maxPasses adaptativo (2 fuera de impacto, 5 en impacto) en ${rel} (Ola 2).`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Presupuesto de tamaño de assets en disco
+// ---------------------------------------------------------------------------
+const MAX_GLB_BYTES = Math.round(2.5 * 1024 * 1024);
+for (const f of walkFiles(path.resolve('public/assets/avatares'), /\.glb$/i)) {
+  const sz = fs.statSync(f).size;
+  const rel = path.relative(process.cwd(), f).replace(/\\/g, '/');
+  check(
+    sz <= MAX_GLB_BYTES,
+    `asset ${rel} <= 2.5 MB`,
+    `${rel} pesa ${(sz / 1048576).toFixed(2)} MB (> 2.5 MB). Ejecuta: node scripts/opt_avatar_glbs.mjs`
+  );
+}
+
+const MAX_UI_PNG_BYTES = Math.round(1.5 * 1024 * 1024);
+for (const f of walkFiles(path.resolve('public/assets/ui/Campeonatos'), /\.png$/i)) {
+  const sz = fs.statSync(f).size;
+  const rel = path.relative(process.cwd(), f).replace(/\\/g, '/');
+  check(
+    sz <= MAX_UI_PNG_BYTES,
+    `asset ${rel} <= 1.5 MB`,
+    `${rel} pesa ${(sz / 1048576).toFixed(2)} MB (> 1.5 MB). Ejecuta: node scripts/opt_scene_assets.mjs`
+  );
+}
+
+const MAX_ROOM_JPG_BYTES = 650 * 1024;
+for (const dir of ['public/assets/hall', 'public/assets/partido']) {
+  for (const f of walkFiles(path.resolve(dir), /\.jpe?g$/i)) {
+    const sz = fs.statSync(f).size;
+    const rel = path.relative(process.cwd(), f).replace(/\\/g, '/');
+    check(
+      sz <= MAX_ROOM_JPG_BYTES,
+      `asset ${rel} <= 650 KB`,
+      `${rel} pesa ${(sz / 1024).toFixed(0)} KB (> 650 KB). Ejecuta: node scripts/opt_scene_assets.mjs`
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Resumen
+// ---------------------------------------------------------------------------
+if (errors.length > 0) {
+  console.error(`\n❌ PERF INVARIANTS FAILED (${errors.length} fallo(s), ${ok.length} OK):\n`);
+  for (const e of errors) console.error('  - ' + e);
+  process.exit(1);
+} else {
+  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 intactas).`);
+}

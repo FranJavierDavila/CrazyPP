@@ -1,10 +1,10 @@
 {
-  "version": "3.19.8-F335",
-  "fase": 335,
-  "faseNombre": "F335 · fase 335 · SALAS DE CAMPEONATO (regla del dueño: se juega con los diseños propios de cada campeonato) + VOZ COMPLETA DEL RIVAL (risa y enfado por archivo en los 6) + ARRANQUE SIN CRASH (fin del kick del watchdog al hall)",
+  "version": "3.19.9-GANA1",
+  "fase": 336,
+  "faseNombre": "GANA1 · fase 336 · SECCIÓN GANANCIAS EN LA TIENDA (desbloqueadores de ganancias: permanente + potenciador temporal; tope diario ACTIVO derivado — topeActivo() = base 400 + Σ permanentes + Σ potenciadores vigentes)",
   "sdk": "1.6.0",
   "fecha": "2026-12-23",
-  "hub": "v3198-f335",
+  "hub": "v3199-gana1",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -12,7 +12,7 @@
     "estacion_orbital": 16,
     "halloween": 4
   },
-  "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
-  "tamano": 3398562,
-  "golden": "bed5dfcbc174206673d22dfe9e85ab0a9dc7957ab71b37c598fe1026f2fce27d"
+  "nota": "GANA1 (fase 336 · encargo del dueño: sección GANANCIAS de la tienda con las DOS variantes del desbloqueador): (1) TABLA c02 DESBLOQUEADORES_GANANCIAS data-driven (una fila = un producto): gan_perma permanente +200/día (1200), gan_pot7 potenciador +300/día por 7 días (600), gan_techo a VISTA (futuro:true, próximamente). (2) GameStats: estado desbloqueos {perm, boosts{fin YYYY-MM-DD}}, purga de caducados al iniciar sesión y en la rueda diaria de cobra() (las monedas ya ganadas jamás se tocan), y topeActivo() DERIVADO — cobra() recorta contra él (sigue siendo el ÚNICO punto de cobro), ecoHoy() expone tope/base/extra y TODOS los contadores lo ven al instante (ECONOMÍA, tiles hoy X/N, aviso FIN, megáfono). (3) TIENDA: montadas.gana → sub-cartela GANANCIAS (cabecera con el estado del día + chip TOPE DIARIO pintado; tarjetas anchas con efecto real, tipo y caducidad honesta); entradas: el hit RECARGAR MONEDAS abre la sección y la CTA nueva de MI PERFIL › ECONOMÍA (con desglose del tope). (4) Compra por el cauce r85 íntegro (modal, FX de vuelo, _compraConcreta) + _gananciaAplica (perm o boost; re-compra = EXTENSIÓN desde hoy, no apila). ARNÉS gana1_arnes.mjs 23/0 (piezas reales del monolito) + SONDA probe_gana1.py 18/18 en vivo (compra real con FX, tope 400→600→900, fin=HOY+7, CTA, RECARGAR, 0 pageerrors). Golden re-estampado (patrón _r313).",
+  "tamano": 3418139,
+  "golden": "6ffffea8cdba49bfc15354b7816db31cf2da2ccab4eda4f84becb3167c9630ae"
 }

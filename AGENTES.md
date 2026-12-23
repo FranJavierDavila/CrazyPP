@@ -406,3 +406,30 @@ loudness de la casa. VEREDICTO probe_f335_regresion 17/17 (salas
 propias en los 5 con room, risa+enfado por archivo en los 6, 0
 pageerrors). Golden 4469f817 (3,394,732 B) · sw
 crazypp-v3.19.8-F335-voz2 · física y árbitro intocados (2cefe047).
+
+GANA1 · FASE 336 (2026-12-24): SECCIÓN GANANCIAS EN LA TIENDA + TOPE
+DIARIO ACTIVO (encargo del dueño, dos variantes cerradas: desbloqueador
+PERMANENTE y POTENCIADOR TEMPORAL por fechas; el de techo a futuro —
+«todo convergiendo en ese único número», data-driven «una fila = un
+producto»). NÚCLEO: tabla c02 DESBLOQUEADORES_GANANCIAS (gan_perma
++200/día · 1200 · gan_pot7 +300/día × 7 días · 600 · gan_techo a
+VISTA) + GameStats.topeActivo() DERIVADO (base 400 + Σ permanentes +
+Σ vigentes — nunca se guarda) con estado desbloqueos {perm, boosts
+{fin}} y purga de caducados al iniciar sesión y en la rueda diaria de
+cobra() — que recorta contra el tope ACTIVO y sigue siendo el ÚNICO
+punto de cobro; ecoHoy() expone tope/base/extra y TODOS los contadores
+(ECONOMÍA, tiles, aviso FIN, megáfono) lo ven al instante. Las monedas
+ya ganadas JAMÁS se tocan al caducar. TIENDA: sub-cartela GANANCIAS
+(cabecera del día + desglose + chip TOPE DIARIO pintado; tarjetas con
+efecto real, tipo y caducidad honesta), entradas por RECARGAR MONEDAS
+y por CTA nueva en MI PERFIL › ECONOMÍA; compra por el cauce r85
+íntegro (modal + FX de vuelo) y _gananciaAplica (perm o boost;
+re-compra = EXTENSIÓN desde hoy). VEREDICTO: arnés 23/0 (piezas reales
+del monolito) · sonda en vivo 18/18 (compra real con FX, 400→600→900,
+fin=HOY+7, 0 pageerrors) · ITTF 8/8 · economía perfiles 43/0 · física
+byte a byte · node --check OK. Golden 6ffffea8cdba… (3,418,139 B) · sw
+crazypp-v3.19.9-GANA1 · física y árbitro intocados (2cefe047).
+REEJECUCIÓN + DESPLIEGUE 24-12: el sandbox del 23-dic se perdió antes
+del push; fase re-corrida desde la rama publicada «proyecto» (d5cadbb)
+con los scripts de fase y PAT nuevo del dueño → push main:proyecto +
+deploy_pages + verificación CDN al cierre del acta.

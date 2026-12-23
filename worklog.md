@@ -16969,8 +16969,22 @@ RIVAL + ARRANQUE SIN CRASH (23-12)
   2.86/1.18 · orbital 2.54/1.18 · halloween 2.86/1.80 · valle 2.16/1.45).
   Orbital se prueba en SU cauce real (_exprOnPoint en duelo, guard de
   estado respetado).
+- INTEGRACIÓN CON LA OLA 3 DEL REPO (llegó en vuelo, commits 2494bc1b +
+  631d7af6): rebase del F335 sobre ella (un conflicto: sw.js — caché
+  voz2 ganó a ola3) y REGOLDEN POST-FUSIÓN — el golden quedó
+  bed5dfcb (3,398,562 B). LA OLA 3 TRAÍA SU PROPIA REGRESIÓN DE SALA
+  (FIX-HALL3, ver arriba) y su dirty-check se valida con la sonda de
+  salas sobre el artefacto FINAL, no sobre el pre-rebase.
 - SELLO 3.19.8-F335 (_sello_f335.py, patrón _avt5_sello §180): c00 ·
   badge src · monolito badge+const · sw.js CACHE
   crazypp-v3.19.8-F335-voz2 · PAGES-VERSION.txt + regolden golden
-  4469f817 (3,394,732 B) + VERSION.json fase 335. Verificador CDN
-  ampliado (aserciones FIX-BOOT1/FIX-HALL2 + voz 6/6 al byte).
+  bed5dfcb (3,398,562 B) + VERSION.json fase 335. Verificador CDN
+  ampliado (aserciones FIX-BOOT1/FIX-HALL2/FIX-HALL3 + voz 6/6 al byte,
+  con los nombres propios del astro: enfado_astro/risa_astro).
+- DEPLOY (deploy_pages --push --backup con CPP_RAIZ=/tmp/cpp_fix):
+  main d5cadbbf → pages 812fcdce2 (968 ficheros · 263.7 MB · smoke
+  243 peticiones, 0 fallos, 0 pageerrors) · respaldo main→proyecto al
+  día. VERIFICACIÓN CDN: TODO OK al dígito (rebuild Pages activo al
+  3.er intento; game.html byte-exacto bed5dfcb…; avatar_ik c514fae0
+  byte-exacto; 10 GLBs al byte; voz 6/6 cableada con assets al byte;
+  FIX-BOOT1/FIX-HALL2/FIX-HALL3 servidos).

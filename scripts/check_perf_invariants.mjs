@@ -86,6 +86,18 @@ check(
   'No subas scale por defecto ni capes gen a 72 Hz en PERF_TIERS (Ola 1).'
 );
 
+check(
+  /quest2:\s*\{[^}]*scale:\s*0\.95[^}]*fovea:\s*0\.35[^}]*rate:\s*72/.test(game),
+  'game.html: PERF_TIERS quest2 en 0.95 / FFR 0.35 / 72 Hz',
+  'Conserva el perfil dedicado Quest 2 (0.95 / FFR 0.35 / 72 Hz) en PERF_TIERS.'
+);
+
+check(
+  /foveaMax\(\)\s*\{[\s\S]*?this\.tier\s*===\s*'quest2'\s*\?\s*0\.45\s*:\s*0\.30/.test(game),
+  'game.html: foveaMax() diferenciado Quest 2 (0.45) vs Quest 3/gen (0.30)',
+  'Mantén foveaMax() en 0.45 solo para Quest 2 (Fresnel) y 0.30 para Quest 3/gen.'
+);
+
 for (const field of ['xrActualHz', 'xrTargetHz', 'cpuMs', 'calls', 'tris', 'scale', 'fovea', 'tier']) {
   check(
     new RegExp(`\\b${field}\\s*:`).test(game),
@@ -159,6 +171,11 @@ for (const rel of ['public/modules/avatar_ik.js', 'src/game/modules/avatar_ik.js
     /const maxPasses\s*=/.test(src),
     `${rel}: pasadas IK adaptativas en _mcImpactReach`,
     `Conserva maxPasses adaptativo (2 fuera de impacto, 5 en impacto) en ${rel} (Ola 2).`
+  );
+  check(
+    /secondaryTexMaxSize/.test(src) && /\bisLowCpu\b/.test(src),
+    `${rel}: perfil Quest 2 (secondaryTexMaxSize + isLowCpu) activo`,
+    `Conserva secondaryTexMaxSize (512 px mapas PBR secundarios) e isLowCpu en ${rel}.`
   );
 }
 

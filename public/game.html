@@ -12184,7 +12184,7 @@ function createBall(skin) {
  *  asignaciones por bote (todo pre-alocado), vida 0,32 s y se ocultan.
  *  Nada de sombras ni luces: puntos básicos que el Quest 3 no nota.
  *  ===================================================================== */
-function createChispas() {
+function createChispas(isQ2Fn) {
   const N_BURST = 5, N_PART = 8;
   const VIDA = 0.32;
   const bursts = [];
@@ -12199,7 +12199,7 @@ function createChispas() {
     const pts = new THREE.Points(geo, mat);
     pts.visible = false;
     pts.frustumCulled = false;
-    bursts.push({ pts, pos, vel, t: -1 });
+    bursts.push({ pts, pos, vel, t: -1, n: N_PART });
   }
   let prox = 0;   // siguiente burst del pool (round-robin, sin buscar libre)
   const group = new THREE.Group();
@@ -12214,7 +12214,9 @@ function createChispas() {
       const r = (rgb && rgb.length === 3) ? rgb[0] : 0.75;
       const g = (rgb && rgb.length === 3) ? rgb[1] : 0.75;
       const bl = (rgb && rgb.length === 3) ? rgb[2] : 0.75;
-      for (let i = 0; i < N_PART; i++) {
+      const n = (isQ2Fn && isQ2Fn()) ? 5 : N_PART;
+      b.n = n;
+      for (let i = 0; i < n; i++) {
         b.pos[i * 3] = p.x; b.pos[i * 3 + 1] = p.y; b.pos[i * 3 + 2] = p.z;
         // cono hacia arriba: dispersión horizontal + empuje vertical
         const a = Math.random() * Math.PI * 2;
@@ -12223,6 +12225,7 @@ function createChispas() {
         b.vel[i * 3 + 1] = 0.5 + Math.random() * 0.6;
         b.vel[i * 3 + 2] = Math.sin(a) * sp * 0.6;
       }
+      b.pts.geometry.setDrawRange(0, n);
       b.pts.material.color.setRGB(r, g, bl);
       b.t = 0;
       b.pts.visible = true;
@@ -12236,7 +12239,8 @@ function createChispas() {
         b.t += dt;
         if (b.t >= VIDA) { b.t = -1; b.pts.visible = false; continue; }
         const k = 1 - b.t / VIDA;
-        for (let i = 0; i < N_PART; i++) {
+        const lim = b.n || N_PART;
+        for (let i = 0; i < lim; i++) {
           b.vel[i * 3 + 1] -= dt * 1.8;                 // gravedad
           b.pos[i * 3] += b.vel[i * 3] * dt;
           b.pos[i * 3 + 1] += b.vel[i * 3 + 1] * dt;
@@ -12273,7 +12277,7 @@ function createChispas() {
  *  azulado (el dueño lo pidió literal). La emisión la manda emitir(pos,
  *  vel, dt, rgb) con deuda interna — el núcleo solo decide SI.
  *  ===================================================================== */
-function createEstelaPoder() {
+function createEstelaPoder(isQ2Fn) {
   const mk = (N, size, opacity) => {
     const pos = new Float32Array(N * 3);
     const vel = new Float32Array(N * 3);
@@ -12363,8 +12367,10 @@ function createEstelaPoder() {
     /** Emisión de cometa: chispas DETRÁS de la bola (contra el vuelo) +
      *  rastro fino + humo azulado. rgb: firma [r,g,b] — o 'arcoiris'. */
     emitir(pos, vel, dt, rgb) {
-      accC += dt * 170;                       // DENSAS: ~170 chispas/s
-      let n = Math.min(6, Math.floor(accC));
+      const q2 = !!(isQ2Fn && isQ2Fn());
+      const k = q2 ? 0.6 : 1.0;
+      accC += dt * 170 * k;                   // DENSAS: ~170 chispas/s (60 % en Quest 2)
+      let n = Math.min(q2 ? 4 : 6, Math.floor(accC));
       accC -= n;
       while (n-- > 0) {
         naceEn(chispa,
@@ -12376,8 +12382,8 @@ function createEstelaPoder() {
           -vel.z * 0.30 + (Math.random() - 0.5) * 0.14,
           rgb, false);
       }
-      accR += dt * 70;
-      let m = Math.min(3, Math.floor(accR));
+      accR += dt * 70 * k;
+      let m = Math.min(q2 ? 2 : 3, Math.floor(accR));
       accR -= m;
       while (m-- > 0) {
         naceEn(rastro,
@@ -12389,8 +12395,8 @@ function createEstelaPoder() {
           -vel.z * 0.08 + (Math.random() - 0.5) * 0.05,
           rgb, false);
       }
-      accH += dt * 30;
-      let h = Math.min(2, Math.floor(accH));
+      accH += dt * 30 * k;
+      let h = Math.min(q2 ? 1 : 2, Math.floor(accH));
       accH -= h;
       while (h-- > 0) {
         naceEn(humo,
@@ -13219,6 +13225,7 @@ function createChampDecor(game) {
   const loader = new THREE.TextureLoader();
   let maxAniso = 4;
   try { maxAniso = Math.min(4, game.renderer.capabilities.getMaxAnisotropy() || 4); } catch { /* */ }
+  if (game && game.perf && game.perf.tier === 'quest2') maxAniso = Math.min(2, maxAniso);
 
   function disposeSet() {
     group.clear();
@@ -13875,7 +13882,7 @@ function drawHallQuote(cv, text) {
  *  petición del dueño: la copa y su haz salen del Hall y el espacio
  *  central queda libre. La placa no tiene ya dónde colgarse.) */
 
-function createHall(base) {
+function createHall(base, isQ2) {
   /* r24 (v3.6.119) · VARIANTE DE ARTE: 'assets/hall/' (museo, siempre) o
    * 'assets/hall/cabana/' (LA CABAÑA — HALL_VARIANTES en c02). Los seis
    * JPG comparten nombres y proporciones exactas de los planos, así que
@@ -13906,12 +13913,13 @@ function createHall(base) {
     floor: vbase + 'suelo.jpg',      // 1296×1678 → plano 6,10×7,90 (emblema)
     ceil: vbase + 'techo.jpg',       // 1296×1678 → plano 6,10×7,90 (círculo)
   };
+  const hallAniso = isQ2 ? 2 : 4;
   const texMats = {};   // r24 · material por clave — vestir() re-viste en vivo
   const applyTex = (key, mat) => {
     loader.load(texPaths[key], (tex) => {
       try {
         tex.colorSpace = THREE.SRGBColorSpace;
-        tex.anisotropy = 4;
+        tex.anisotropy = hallAniso;
         // r24 · re-vestido: el arte anterior se libera (cambio de variante)
         if (texs[key] && texs[key] !== tex && texs[key].dispose) {
           try { texs[key].dispose(); } catch (eDis) { /* */ }
@@ -15563,6 +15571,7 @@ function createChampRoom(game) {
   const loader = new THREE.TextureLoader();
   let maxAniso = 4;
   try { maxAniso = Math.min(4, game.renderer.capabilities.getMaxAnisotropy() || 4); } catch { /* */ }
+  if (game && game.perf && game.perf.tier === 'quest2') maxAniso = Math.min(2, maxAniso);
   const WALL_MAP = ['left', 'right', 'back', 'front'];   // = orden de wallMats
   const KEYS = ['floor', 'ceil', 'left', 'right', 'back', 'front'];
 
@@ -17933,7 +17942,7 @@ function createHeatmapMesa() {
  *  intercambio (r61) se suprimió con todo el sistema de replay — el
  *  constructor propio del cartel ya no existe. */
 
-function createConfetti() {
+function createConfetti(isQ2Fn) {
   // v2.35: lluvia MUCHO más densa (120 -> 430) y repartida también sobre
   // tu campo, para que el confeti del Clown estorbe la visión y el golpeo.
   const N = 430;
@@ -17987,7 +17996,9 @@ function createConfetti() {
     }
     points.visible = true;
     t += dt;
-    for (let i = 0; i < N; i++) {
+    const activeN = (isQ2Fn && isQ2Fn()) ? 260 : N;
+    geo.setDrawRange(0, activeN);
+    for (let i = 0; i < activeN; i++) {
       if (dead[i]) continue;   // cazado por un clon: fuera hasta la próxima ráfaga
       pos[i * 3 + 1] -= fall[i] * dt;
       pos[i * 3] += Math.sin(t * 2.4 + phase[i]) * sway[i] * dt;
@@ -21362,12 +21373,13 @@ class PingPongGame {
     this._peerPalaId = null;   // r45 · skin de pala del peer (via HELLO sp)
     try { this._bolaTinte(this._bolaSkinDef(this.bolaSkin)); } catch { /* */ }
     /* r21 · chispas de bote: pool fijo (5×8 puntos), color de la skin. */
-    this.chispas = createChispas();
+    const _isQ2 = () => !!(this.perf && this.perf.tier === 'quest2');
+    this.chispas = createChispas(_isQ2);
     this.rig.add(this.chispas.group);
     // r106 · FX DE PODERES: estela de partículas del poder activo y
     // nube de prismas del arcoíris (ambas en el espacio del rig/mesa,
     // pools fijos de c07 — cero asignaciones por frame).
-    this.estelaPoder = createEstelaPoder();
+    this.estelaPoder = createEstelaPoder(_isQ2);
     this.rig.add(this.estelaPoder.group);
     this.nubePrisma = createNubePrismas();
     this.rig.add(this.nubePrisma.group);
@@ -21514,7 +21526,7 @@ class PingPongGame {
     this._finHover = [-1, -1];        // hover de los rects del banner POR MANDO
     this._finHitDist = [0, 0];        // distancia del rayo al banner (haz láser)
     this.rig.add(this.fanfareBanner.group);
-    this.confetti = createConfetti();
+    this.confetti = createConfetti(() => !!(this.perf && this.perf.tier === 'quest2'));
     this.rig.add(this.confetti.points);
     // FASE 220 · CARTELA «NUEVO SET»: entre juego y juego de la serie
     // (bestOf>1) cruza la pantalla — vive en el rig como el marcador
@@ -21560,7 +21572,7 @@ class PingPongGame {
     // v3.0.9-HALL1 · HALL DEL ANFITRIÓN: estancia de bienvenida decorada
     // con logros. Nace OCULTA: enterHall() la enciende al entrar en VR y
     // exitHall() la apaga al salir a la cancha (nunca ambas a la vez).
-    this.hallGroup = createHall(this._hallVarDef().base);   // r24 · viste la variante guardada (museo o CABAÑA)
+    this.hallGroup = createHall(this._hallVarDef().base, !!(this.perf && this.perf.tier === 'quest2'));   // r24 · viste la variante guardada (museo o CABAÑA)
     this.hallGroup.visible = false;
     this.scene.add(this.hallGroup);
     this.inHall = false;
@@ -53125,7 +53137,12 @@ class PingPongGame {
           });
           const pBase = (AVIK.AVATAR_PRESETS &&
             (AVIK.AVATAR_PRESETS[ctrl.presetId] || AVIK.AVATAR_PRESETS[spec.preset] || AVIK.AVATAR_PRESETS.basico)) || {};
-          const bindOpts = spec.retargetFrom ? { ...pBase, retargetFrom: spec.retargetFrom } : pBase;
+          const isQ2 = !!(this.perf && this.perf.tier === 'quest2');
+          const bindOpts = {
+            ...pBase,
+            ...(spec.retargetFrom ? { retargetFrom: spec.retargetFrom } : {}),
+            ...(isQ2 ? { secondaryTexMaxSize: 512, lowCpu: true } : {}),
+          };
           const atado = ctrl.sys.bindGlbAvatar(gltf.scene, bindOpts);
           if (spec.alturaM && typeof atado.setSubjectHeightMeters === 'function') {
             atado.setSubjectHeightMeters(spec.alturaM);
@@ -56518,7 +56535,7 @@ const PERF_FFR_MODOS = {
  * nace a 0: la palanca sutil es del GOBERNADOR, no de fábrica. */
 const PERF_TIERS = {
   quest3: { label: 'Quest 3', scale: 1.00, fovea: 0.25, rate: 90 },
-  quest2: { label: 'Quest 2', scale: 1.00, fovea: 0.25, rate: 72 },
+  quest2: { label: 'Quest 2', scale: 0.95, fovea: 0.35, rate: 72 },
   gen:    { label: 'VR',      scale: 1.00, fovea: 0.25, rate: 90 },
 };
 /* =====================================================================
@@ -56601,12 +56618,12 @@ class PerfManager {
       this.ffr = PERF_FFR_MODOS[d.ffr] != null ? d.ffr : 'def';
       this.lastCal = d.cal || null;
       this.maxFluidez = d.maxFluidez === true;   // r256 · FLUID3
-      if (d.ola1 === 1) {
+      if (d.ola1 === 1 && (this.tier !== 'quest2' || d.q2v1 === 1)) {
         this.scale = Math.min(tDef.scale, Math.max(this._escalaMinXR1(), d.scale));
         this.fovea = typeof d.fovea === 'number' ? d.fovea : tDef.fovea;
         this.rate = Math.max(PERF_PISO, typeof d.rate === 'number' ? d.rate : tDef.rate);
       } else {
-        // Ola 1: migración limpia desde perfiles antiguos (p.ej. gen a 72 Hz / scale 1.25)
+        // Ola 1 / Perfil Quest 2: migración limpia desde perfiles antiguos
         this.scale = tDef.scale;
         this.fovea = tDef.fovea;
         this.rate = this.maxFluidez ? PERF_PISO : tDef.rate;
@@ -56626,13 +56643,9 @@ class PerfManager {
    *  TASA 90→72→60, no la compresión periférica). */
   foveaMax() {
     // r254 · FLUID2 · la foveación vuelve como PALANCA SUTIL del gobernador
-    // con techo 0,30 (la de 0,55/0,65 que se leía como anillos al girar la
-    // cabeza se jubiló en r252 por decisión del dueño). De fábrica y con
-    // el menú abierto: 0 — imagen COMPLETA. Sólo el gobernador la sube a
-    // pasos de 0,08 cuando el casco no sostiene, y jamás por encima de
-    // 0,30: imperceptible. Las preferencias FFR manuales siguen jubiladas
-    // (el dueño nunca elige anillos).
-    return 0.30;
+    // con techo 0,30 en Quest 3/gen y 0,45 en Quest 2 (lentes Fresnel:
+    // periferia ya difusa ópticamente, ahorro extra de fillrate sin notar anillos).
+    return this.tier === 'quest2' ? 0.45 : 0.30;
   }
   /** r96 · ajusta el tope de nitidez EN VIVO ('max'|'alta'|'normal'|'rinde'|'def'). */
   setFfr(mode) {
@@ -56652,7 +56665,7 @@ class PerfManager {
       localStorage.setItem(PERF_LS, JSON.stringify({
         tier: this.tier, auto: this.auto, scale: +this.scale.toFixed(3),
         fovea: +this.fovea.toFixed(3), rate: this.rate, cal: this.lastCal,
-        ffr: this.ffr, maxFluidez: this.maxFluidez === true, ola1: 1,
+        ffr: this.ffr, maxFluidez: this.maxFluidez === true, ola1: 1, q2v1: 1,
       }));
     } catch (e) { /* almacenamiento ausente */ }
   }
@@ -56689,7 +56702,7 @@ class PerfManager {
 
   /** foveation + tasa objetivo al vuelo (dentro de la sesión XR) */
   applyLive() {
-    try { this.g.renderer.xr.setFoveation(this._foveaXR1(Math.min(this.fovea, 0.30))); } catch (e) { /* */ }
+    try { this.g.renderer.xr.setFoveation(this._foveaXR1(Math.min(this.fovea, this.foveaMax()))); } catch (e) { /* */ }
     const s = this.g.renderer.xr.getSession && this.g.renderer.xr.getSession();
     if (s && s.supportedFrameRates && s.updateTargetFrameRate) {
       try {
@@ -56715,12 +56728,18 @@ class PerfManager {
       this._detectTier(session);
       if (this.tier !== prevTier && !this.maxFluidez) {
         const t = PERF_TIERS[this.tier];
-        this.rate = Math.max(this.rate, t.rate);
+        this.rate = t.rate;
         this.scale = Math.min(this.scale, t.scale);
         this.fovea = Math.min(this.foveaMax(), t.fovea);
         this.save();
+        try { this.g.renderer.xr.setFoveation(this._foveaXR1(Math.min(this.fovea, this.foveaMax()))); } catch (e) { /* */ }
       }
     }
+    try {
+      if (this.g && this.g._avatGlb && this.g._avatGlb.atado && this.g._avatGlb.atado.setLowCpu) {
+        this.g._avatGlb.atado.setLowCpu(this.tier === 'quest2');
+      }
+    } catch (eLC) { /* */ }
     this._sessScale = this.scale;
     this._ema = 0; this._emaN = 0; this._hist.length = 0;
     this._coolDown = 0; this._upStreak = 0; this._upCool = 0;
@@ -56779,16 +56798,16 @@ class PerfManager {
     // r96 · el techo del FFR (tope del dueño o 0,65 honesto) manda aquí:
     // nunca más anillos de compresión en plena vista.
     // r76 · el piso 72 respeta el orden: imagen primero, tasa 60 al final
+    const scaleFloor = this.tier === 'quest2' ? PERF_ESCALA_MIN : 1.0;
     if (p.round === 0) this.fovea = Math.min(this.foveaMax(), this.fovea + 0.10);
     else if (p.round === 1) {
       // 90 → 72: más presupuesto de GPU por frame SIN bajar del piso; en
-      // cascos que ya van a 72 regala ESCALA (r250 · piso 1,0: nunca
-      // POR DEBAJO del muestreo nativo — dueño: «siempre nítida»)
+      // cascos que ya van a 72 regala ESCALA (en Quest 2 puede bajar hasta PERF_ESCALA_MIN)
       if (this.rate > PERF_PISO + 0.5) this.rate = PERF_PISO;
-      else this.scale = Math.max(1.0, this.scale - 0.15);
+      else this.scale = Math.max(scaleFloor, this.scale - 0.15);
     }
     else {
-      this.scale = Math.max(1.0, this.scale - 0.15);   // próxima sesión
+      this.scale = Math.max(scaleFloor, this.scale - 0.15);   // próxima sesión
       this.fovea = Math.min(this.foveaMax(), this.fovea + 0.05);
     }
     this.applyLive();
@@ -57014,7 +57033,7 @@ class PerfManager {
     if (this.maxFluidez) {
       this.rate = Math.min(this.rate, PERF_PISO);
       this.scale = Math.min(this.scale, 1.0);
-      this.fovea = Math.min(this.fovea, 0.30);
+      this.fovea = Math.min(this.fovea, this.foveaMax());
       this.probe = null;                 // sin sonda en marcha
       this._upStreak = 0;
       if (this.g.shadowLever) this.g.shadowLever(false);
@@ -57045,20 +57064,30 @@ class PerfManager {
     if (this.maxFluidez) {
       this.rate = Math.min(this.rate, PERF_PISO);
       this.scale = Math.min(this.scale, 1.0);
-      this.fovea = Math.min(this.fovea, 0.30);
+      this.fovea = Math.min(this.fovea, this.foveaMax());
     }
+    try {
+      if (this.g && this.g._avatGlb && this.g._avatGlb.atado && this.g._avatGlb.atado.setLowCpu) {
+        this.g._avatGlb.atado.setLowCpu(this.tier === 'quest2');
+      }
+    } catch (eLC) { /* */ }
     this.applyToRenderer(); this.save();
   }
   _detectTierSilent(session) {
     const r = this.gpu || '';
     const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
-    if (/adreno\s*\(tm\)\s*74\d/i.test(r) || /quest\s*3s?/i.test(ua)) return 'quest3';
-    if (/adreno\s*\(tm\)\s*65\d/i.test(r) || /quest\s*2/i.test(ua)) return 'quest2';
+    if (/adreno\s*\(tm\)\s*7[45]\d/i.test(r) || /quest\s*3s?/i.test(ua)) return 'quest3';
+    if (/adreno\s*\(tm\)\s*6\d\d/i.test(r) || /quest\s*2/i.test(ua)) return 'quest2';
+    const isQuestUA = /\b(oculusbrowser|quest)\b/i.test(ua);
+    const devMem = (typeof navigator !== 'undefined' && typeof navigator.deviceMemory === 'number') ? navigator.deviceMemory : 0;
+    if (isQuestUA && devMem > 0 && devMem <= 6) return 'quest2';
     const s = session || (this.g && this.g.renderer && this.g.renderer.xr && this.g.renderer.xr.getSession && this.g.renderer.xr.getSession()) || null;
     if (s && s.supportedFrameRates) {
       try {
         const rates = Array.from(s.supportedFrameRates);
-        if (rates.some((f) => f >= 89.5)) return 'quest3';
+        if (!isQuestUA && rates.some((f) => f >= 89.5)) return 'quest3';
+        if (isQuestUA && devMem >= 8 && rates.some((f) => f >= 89.5)) return 'quest3';
+        if (isQuestUA && !devMem && rates.some((f) => f >= 119.5)) return 'quest3';
       } catch (eSR) { /* */ }
     }
     return 'gen';

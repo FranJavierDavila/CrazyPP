@@ -1073,13 +1073,14 @@ export function createSkinnedAvatarSystem(THREE) {
    */
   const _AV_TEX_SLOTS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'];
   function downscaleAvatarTexture(tex, maxSize = 1024) {
-    if (!tex || !tex.image || (tex.userData && tex.userData.__ppResized)) return;
+    if (!tex || !tex.image) return;
+    if (tex.userData && typeof tex.userData.__ppResized === 'number' && tex.userData.__ppResized <= maxSize) return;
     const img = tex.image;
     const w = img.width || img.naturalWidth || 0;
     const h = img.height || img.naturalHeight || 0;
     if (w <= maxSize && h <= maxSize) {
       if (!tex.userData) tex.userData = {};
-      tex.userData.__ppResized = true;
+      tex.userData.__ppResized = maxSize;
       return;
     }
     const scale = maxSize / Math.max(w, h);
@@ -1106,7 +1107,7 @@ export function createSkinnedAvatarSystem(THREE) {
       tex.image = canvas;
       tex.needsUpdate = true;
       if (!tex.userData) tex.userData = {};
-      tex.userData.__ppResized = true;
+      tex.userData.__ppResized = maxSize;
     } catch (_) { /* entorno headless sin canvas 2D: conserva textura original */ }
   }
 
@@ -1115,6 +1116,9 @@ export function createSkinnedAvatarSystem(THREE) {
    */
   function bindGlbAvatar(gltfScene, options = {}) {
     const preset = { ...AVATAR_PRESETS.basico, ...options };
+    const albedoMaxSize = (Number.isFinite(preset.albedoTexMaxSize) && preset.albedoTexMaxSize > 0) ? preset.albedoTexMaxSize : 1024;
+    const secondaryMaxSize = (Number.isFinite(preset.secondaryTexMaxSize) && preset.secondaryTexMaxSize > 0) ? preset.secondaryTexMaxSize : 1024;
+    let _lowCpuMode = Boolean(preset.lowCpu);
     const root = new THREE.Group();
     root.name = 'pp_skinned_avatar_root';
 
@@ -1192,8 +1196,9 @@ export function createSkinnedAvatarSystem(THREE) {
             const m = matList[mi];
             if (!m) continue;
             for (let si = 0; si < _AV_TEX_SLOTS.length; si++) {
-              const tx = m[_AV_TEX_SLOTS[si]];
-              if (tx) downscaleAvatarTexture(tx, 1024);
+              const slot = _AV_TEX_SLOTS[si];
+              const tx = m[slot];
+              if (tx) downscaleAvatarTexture(tx, slot === 'map' ? albedoMaxSize : secondaryMaxSize);
             }
             applyLowerBodyFadeShader(m, fadeLo, fadeHi);
             if (preset.jerseyTint !== undefined && m.color) {
@@ -8112,7 +8117,10 @@ export function createSkinnedAvatarSystem(THREE) {
       }
 
       const wFaceSq = wFace * wFace;
-      const maxPasses = (wFace > 0.15 || strikeContactFrame || wPhys > 0.25) ? 5 : 2;
+      const isLowCpu = _lowCpuMode || Boolean(ctx && ctx.lowCpu);
+      const maxPasses = (wFace > 0.15 || strikeContactFrame || wPhys > 0.25)
+        ? (isLowCpu ? 3 : 5)
+        : (isLowCpu ? 1 : 2);
       for (let pass = 0; pass < maxPasses; pass++) {
         if (pass > 0) updateBoneChain(_chainDomArm);
         dom.arm.getWorldPosition(_vMcReachS);
@@ -8331,6 +8339,7 @@ export function createSkinnedAvatarSystem(THREE) {
       mocapConfigurarOrganico,
       mocapOrganico,
       ajustaFadeMundial,   // F333 · calibración del fundido inferior mundial
+      setLowCpu: (on) => { _lowCpuMode = Boolean(on); },
     };
   }
 

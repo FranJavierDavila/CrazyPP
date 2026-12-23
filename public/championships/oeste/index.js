@@ -13500,9 +13500,27 @@ class ForajidoStand {
       if (now - (this._laughLast || 0) < 3.2) return;
       const eng = this.__sfxSDK();
       eng.precarga('risas.mp3');                // pide si falta (play también pide)
-      const ok = eng.play('risas.mp3', vol || 0.8, { pan: 0.4 });
+      const ok = eng.play('risas.mp3', vol || 0.8, { pan: 0.4, ignoraMute: true });   // AUD334: la voz del rival SIEMPRE suena
       if (ok) this._laughLast = now;
     } catch (e) { /* */ }
+  }
+
+  /** AUD334 · ENFADO del forajido por ARCHIVO (enfado.mp3 — la voz de
+   *  queja grabada que el Oeste NO tenía: «gruñido seco» de la fase 334).
+   *  SDK one-shot con ignoraMute y anti-spam propio de 3,6 s; el gruñido
+   *  sintético de rivalEmocion queda de respaldo si el disparo falla. */
+  _playEnfado() {
+    try {
+      const g = this.game;
+      if (!g.audio || !g.audio.ctx) return false;
+      const now = performance.now() / 1000;
+      if (now - (this._enfadoLast || 0) < 3.6) return true;
+      const eng = this.__sfxSDK();
+      eng.precarga('enfado.mp3');               // pide si falta
+      const ok = eng.play('enfado.mp3', 0.9, { ignoraMute: true });
+      if (ok) this._enfadoLast = now;
+      return ok;
+    } catch (e) { return false; }
   }
 
   /* v3.6.2-SDK2 · motor SFX del SDK de campeonatos (una instancia por
@@ -13577,13 +13595,16 @@ class ForajidoStand {
       victory: 2.4, defeated: 0,
     };
     this._setStateSilent(st, DUR[st] != null ? DUR[st] : 2.0);
-    if (st === 'laughing') this._playLaugh(0.55);
+    if (st === 'laughing') this._playLaugh(0.75);   // AUD334: burla del punto a la PAR de la casa (antes 0.55)
     else if (st === 'angry') {
-      // QUEJA: gruñido grave descendente (sawtooth 220→85 Hz) — firme pero
-      // corto, no tapa la BSO del salón.
+      // AUD334 · QUEJA por ARCHIVO (enfado.mp3 — fase 334): la voz de
+      // enfado grabada que el Oeste NO tenía. El gruñido sintético grave
+      // (sawtooth 220→85 Hz) queda de respaldo si el disparo falla.
       try {
-        const g = this.game;
-        g.audio.playOsc(220, 85, 0.34, 'sawtooth', 0.1, 0.1);
+        if (!this._playEnfado()) {
+          const g = this.game;
+          g.audio.playOsc(220, 85, 0.34, 'sawtooth', 0.1, 0.1);
+        }
       } catch (eQ) { /* */ }
     }
   }

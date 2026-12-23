@@ -3689,6 +3689,7 @@ class WizardController {
     if (!g.audio || !g.audio.ctx) return;
     const kind = WIZARD_SFX_KIND[state] || state;
     if ((kind === 'laugh' || kind === 'crazy') && this._playLaugh()) return;
+    if (kind === 'angry' && this._playEnfado()) return;   // AUD334: enfado por ARCHIVO
     if (!g.audio.playOsc) return;
     const O = (f1, f2, d, vol, dl, type) => {
       try { g.audio.playOsc(f1, f2, d, type || 'sine', vol, dl); } catch (e) { /* */ }
@@ -3738,8 +3739,26 @@ class WizardController {
       if (now - (this._lastLaugh || 0) < 3200) return true;
       const eng = this.__sfxSDK();
       eng.precarga('risas.mp3');                 // pide si falta (play también pide)
-      const ok = eng.play('risas.mp3', 1.0);     // ctx dormido → pend (v1.5.2)
+      const ok = eng.play('risas.mp3', 1.0, { ignoraMute: true });     // ctx dormido → pend (v1.5.2) · AUD334: la voz del rival SIEMPRE suena
       if (ok) this._lastLaugh = now;
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  /** AUD334 · ENFADO del mago por ARCHIVO (enfado.mp3 — voz sintetizada
+   *  temática de la fase 334; antes el 'angry' era sólo playOsc). Mismo
+   *  cauce SDK, ignoraMute (la voz del rival suena SIEMPRE) y anti-spam
+   *  propio de 3,6 s; la síntesis de voice('angry') queda de respaldo. */
+  _playEnfado() {
+    try {
+      const g = this.game;
+      if (!g.audio || !g.audio.ctx) return false;
+      const now = Date.now();
+      if (now - (this._lastEnfado || 0) < 3600) return true;
+      const eng = this.__sfxSDK();
+      eng.precarga('enfado.mp3');                // pide si falta
+      const ok = eng.play('enfado.mp3', 0.95, { ignoraMute: true });
+      if (ok) this._lastEnfado = now;
       return ok;
     } catch (e) { return false; }
   }
@@ -4222,14 +4241,19 @@ class WizardController {
    *  osciladores como respaldo). Sin doble disparo con onPoint. */
   rivalEmocion(st, info) {
     void info;
-    if (!this.active || !this._rivalOn) return;   // sólo con el mago en persona
+    if (!this.active) return;   // AUD334: la VOZ del mago vive en TODO el campeonato
     const MAP = { angry: 'hungry' };
     const DUR = {
       idle: 0, crazy: 3.2, angry: 2.2, laughing: 2.2, focused: 2.2,
       picando: 2.2, surprised: 2.0, panic: 2.2, loosing: 2.2,
       victory: 5, defeated: 5,   // el fin del partido PERSISTE (así era)
     };
-    this.setState(MAP[st] || st, DUR[st] != null ? DUR[st] : 2.0);
+    // AUD334 · fuera del DUELO el mago no está en escena (startOrb lo
+    // esconde: «el mago no participa en la prueba») — pero el dueño quiere
+    // oír AL RIVAL: la reacción sigue siendo AUDIBLE (risa al fallar el
+    // punto, queja al ganarlo) SIN pose — no hay arte que cambiar.
+    if (this._rivalOn) this.setState(MAP[st] || st, DUR[st] != null ? DUR[st] : 2.0);
+    else this.voice(st);
   }
 
   /* ========== v2.71 · SUPERPODERES DEL WIZARD (motor del CLOWN) =========== */

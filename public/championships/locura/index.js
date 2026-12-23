@@ -4870,7 +4870,8 @@ export default {
       // (antes: data-URLs incrustadas en index.html — ahora ARCHIVOS propios)
       const data = Object.assign({}, LOCURA_CFG, cfg || {}, {
         urls,
-        sounds: { laugh: A('risas.mp3'), crazy: A('risas.mp3') },
+        sounds: { laugh: A('risas.mp3'), crazy: A('risas.mp3'),
+          angry: A('enfado.mp3') },   // AUD334: enfado del clown por ARCHIVO (el núcleo lo toca a gain 1.0)
         powerBannerUrl: new URL('../../assets/championships/superpoder.webp', import.meta.url).href,
         musicUrl: A('bso.ogg'),
       });

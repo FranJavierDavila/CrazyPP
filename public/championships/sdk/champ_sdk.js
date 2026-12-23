@@ -271,8 +271,12 @@ export function createSfx(moduleURL, getGame, opts) {
       src.buffer = buf;
       const gn = actx.createGain();
       const A = g.audio;
-      /* v1.5.1: el mute del arcade es de MÚSICA — ignoraMute lo pasa. */
-      const silencio = !O.ignoraMute && A && (A.arcMute || A._arcDucked);
+      /* v1.5.1: el mute del arcade es de MÚSICA — ignoraMute lo pasa.
+       * AUD334 (fase 334): ignoraMute por LLAMADA (opts de play) también —
+       * la VOZ del rival suena SIEMPRE (doctrina de createRivalVoz), el
+       * resto de SFX del módulo sigue respetando el mute del arcade. */
+      const silencio = !((O && O.ignoraMute) || (opts && opts.ignoraMute)) &&
+        A && (A.arcMute || A._arcDucked);
       gn.gain.value = silencio ? 0.0001 : (vol == null ? 0.65 : vol);
       let nodo = gn;
       const pan = opts && opts.pan;      // v1.1.0: paneo estéreo opcional

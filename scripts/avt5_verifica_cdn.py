@@ -24,6 +24,7 @@ TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
 }
 TAM_ENFADO = {  # fase 334 + 335 · enfados por campeonato (al byte)
     "locura": 48526, "magia": 54377, "oeste": 40167,
+    "estacion_orbital": 37616,  # vozFiles con sufijo _astro (F335)
     "halloween": 59393, "valle_neon": 50198,
 }
 TAM_RISA_NUEVA = {  # fase 335 · risa nueva de ZETA-7 (al byte)
@@ -81,18 +82,18 @@ except Exception:
     cabeza = ""
 chk(bool(cabeza) and campos.get("fuente_commit", "").startswith(cabeza),
     f"fuente_commit={campos.get('fuente_commit','')[:9]}… == HEAD local {cabeza}")
-chk(campos.get("game_sha256", "").startswith("4469f817"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
+chk(campos.get("game_sha256", "").startswith(GOLDEN), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
 print("2) game.html byte-exacto vs golden")
 gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
+g_html = gh.decode("utf-8", "replace")
 chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
 chk(b"3.19.9-GANA1" in gh, "sello 3.19.9-GANA1 dentro del game.html servido")
 chk("avGlb && avGlb.atado && avGlb.root && avGlb.root.visible" in g_html,
     "FIX-BOOT1 (null-guard del arranque, fin del kick al hall) está servido")
 chk("F335 · FIX-HALL2" in g_html,
     "FIX-HALL2 (start roto → enterHall honesto) está servido")
-g_html = gh.decode("utf-8", "replace")
 chk("F332 · FIX-ARB1" in g_html, "el FIX-ARB1 (revocación del toque cancelado) está servido")
 chk("ppxr_trail_v1') === '1'" in g_html, "la estela OPT-IN (default OFF) está servida")
 chk("let _ppPesoBolaId = 'ittf'" in g_html, "el peso de la bola NACE en REALISTA ITTF (F333)")
@@ -142,7 +143,7 @@ CABLE = {
     "locura": ["angry: A('enfado.mp3')"],
     "magia": ["_playEnfado", "ignoraMute"],
     "oeste": ["_playEnfado", "_playLaugh(0.75)"],
-    "estacion_orbital": ["F335 · AUD335: la VOZ del ASTRO suena SIEMPRE"],
+    "estacion_orbital": ["F335 · AUD335: la VOZ del ASTRO (risa/enfado)", "suena SIEMPRE"],
     "halloween": ["F335: el zombi ESTRENA enfado", "angry: 'angry'"],
     "valle_neon": ["F335 · AUD335 · LA VOZ DE ZETA-7"],
 }
@@ -150,15 +151,20 @@ for champ, claves in CABLE.items():
     mod = get(f"championships/{champ}/index.js")
     for cv in claves:
         chk(cv in mod, f"{champ}/index.js sirve «{cv}»")
-    enf = get(f"championships/{champ}/assets/enfado.mp3", binario=True)
+    # estacion_orbital nombró sus vozFiles con sufijo _astro (F335) — el
+    # resto usa enfado.mp3/risas.mp3 genéricos
+    suf = "_astro" if champ == "estacion_orbital" else ""
+    n_enf = f"enfado{suf}.mp3"
+    n_ris = f"risa{suf}.mp3" if suf else "risas.mp3"
+    enf = get(f"championships/{champ}/assets/{n_enf}", binario=True)
     chk(len(enf) == TAM_ENFADO[champ],
-        f"{champ}/enfado.mp3 {len(enf):,} B == {TAM_ENFADO[champ]:,} B")
-    ris = get(f"championships/{champ}/assets/risas.mp3", binario=True)
+        f"{champ}/{n_enf} {len(enf):,} B == {TAM_ENFADO[champ]:,} B")
+    ris = get(f"championships/{champ}/assets/{n_ris}", binario=True)
     if champ in TAM_RISA_NUEVA:
         chk(len(ris) == TAM_RISA_NUEVA[champ],
-            f"{champ}/risas.mp3 {len(ris):,} B == {TAM_RISA_NUEVA[champ]:,} B")
+            f"{champ}/{n_ris} {len(ris):,} B == {TAM_RISA_NUEVA[champ]:,} B")
     else:
-        chk(len(ris) > 0, f"{champ}/risas.mp3 {len(ris):,} B")
+        chk(len(ris) > 0, f"{champ}/{n_ris} {len(ris):,} B")
 
 print("8) GANA1 · economía de ganancias")
 chk("const DESBLOQUEADORES_GANANCIAS = [" in g_html,

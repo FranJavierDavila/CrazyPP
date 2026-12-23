@@ -433,3 +433,7 @@ REEJECUCIÓN + DESPLIEGUE 24-12: el sandbox del 23-dic se perdió antes
 del push; fase re-corrida desde la rama publicada «proyecto» (d5cadbb)
 con los scripts de fase y PAT nuevo del dueño → push main:proyecto +
 deploy_pages + verificación CDN al cierre del acta.
+DESPLEGADO 24-12: main:proyecto + Pages 3.19.9-GANA1 EN VIVO
+(fuente_commit 070a2cdb · game byte-exacto 6ffffea8…) · verificador CDN
+TODO OK (bloques 1-8, voz 6/6 + GANA1 10/10) · Release v3.19.9-GANA1
+con los 4 ZIPs.

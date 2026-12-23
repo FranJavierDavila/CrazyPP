@@ -17083,3 +17083,15 @@ DIARIO ACTIVO (desbloqueadores permanente y temporal) (24-12)
   3,419,948 B). El commit GANA1 sale a main y al deploy
   (deploy_pages.py --push --release --backup) con el PAT nuevo pegado
   por el dueño en la sesión del 24-12.
+- DESPLIEGUE CONFIRMADO (24-12): push main:proyecto ✓ · deploy_pages
+  --push --release ✓ (rama pages 968 ficheros · humo 243 peticiones con
+  0 pageerrors · Release v3.19.9-GANA1 con los 4 ZIPs: COMPLETO 472.1
+  MB · ligera 124.2 MB · CLOUDFLARE 254.1 MB · SOLO 6.2 KB) ·
+  PAGES-VERSION en vivo: version=3.19.9-GANA1 · fuente_commit=070a2cdb ·
+  game_sha256 6ffffea8… == golden (BYTE-EXACTO) · avt5_verifica_cdn
+  TODO OK (bloques 1-8, GANA1 10/10 y voz 6/6 al byte — dos parches del
+  verificador al correrlo por fin contra CDN vivo: game_sha contra el
+  GOLDEN constante y no el prefijo 4469f817 congelado, y los vozFiles
+  REALES de estacion_orbital enfado_astro/risa_astro 37,616/81,408 B
+  que la fase perdida escribió sin ejecutar jamás). FASE 336 CERRADA Y
+  PUBLICADA.

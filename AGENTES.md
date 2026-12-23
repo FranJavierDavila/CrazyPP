@@ -363,3 +363,22 @@ avatar_ik e3f05ce6 byte-exacto · 10 GLBs al byte · portada V3.19.6-F333)
 byte-exacto, historia granular del REPO VIVO preservada: 516a2195 ·
 ea978911 — fast-forward sin --force) · verificador CDN a F333 (goldens
 nuevos + sufijo hub2). Física y árbitro intocados (2cefe047).
+
+F334 · FASE 334 (2026-12-23): VOZ DEL RIVAL — RISAS Y ENFADOS EN LOS 3
+CAMPEONATOS ACTIVOS (informe del dueño: «todos los rivales deben tener
+sonidos de risas... añadir sonidos de enfados... sólo lo escucho en
+Locura»). AUDITORÍA EN VIVO (AUD334): la risa por ARCHIVO existía en los
+3 pero el SDK la silenciaba con el mute del arcade (gain 0.0001) mientras
+Locura sonaba por el núcleo (gain 1.0 fijo); en Magia, además, el mago no
+está en escena fuera de duelos y rivalEmocion salía sin sonar. CURAS:
+(1) createSfx honra ignoraMute POR LLAMADA — la voz del rival suena
+SIEMPRE (doctrina createRivalVoz), el resto de SFX sigue respetando el
+mute; (2) magia: risa+enfado por archivo y rivalEmocion audible fuera del
+duelo (voz sin pose); (3) oeste: burla del punto a 0.75 y queja del duelo
+por ARCHIVO (respaldo sintético); (4) locura: sounds.angry → enfado.mp3
+por el cauce del núcleo. ENFADOS NUEVOS sintetizados temáticos
+(locura «grr-hmf-hmf» · magia «grrruu-mmmb» con chispa · oeste «grr-kh»
+seco; loudness de la casa, media −15 a −17 dB). VEREDICTO AUD334-b 15/15
+(risa+enfado por archivo, ganancia viva bajo arcMute=1) · regresión AUD18
+locura 7/7 + oeste 9/9 · 0 pageerrors · golden 8daae918 (3,392,880 B) ·
+física y árbitro intocados (2cefe047).

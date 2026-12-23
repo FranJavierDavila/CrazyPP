@@ -16847,3 +16847,54 @@ AVATARES 3D — degradado malla→vacío (adiós al corte brusco a cintura)
   avGlb.sys.ajustaFadeMundial · ppFadeY0/Y1 smoothstep vPpWorldY) y el
   sufijo hub2 del CACHE del SW (único rojo de la 1ª pasada era la
   aserción, no el sitio).
+## §209 · F334 · fase 334 · VOZ DEL RIVAL — RISAS Y ENFADOS EN LOS 3
+CAMPEONATOS ACTIVOS (23-12)
+
+- INFORME DEL DUEÑO: «todos los rivales deben tener sonidos de risas
+  asociados y vamos a añadir sonidos de enfados. Verifica si están o
+  faltan para crearlos... creo que al menos el sonido de Risas cuando
+  nosotros fallábamos un punto estaba creado, pero sólo lo escucho en
+  Locura».
+- AUDITORÍA AUD334 (probe en vivo, la carrera REAL del punto — la del FIX
+  AUD18): los buffers de risa ARRANCAN en los 3 campeonatos (locura por el
+  cauce del núcleo con __PP_ARCADE_DATA.sounds publicado a mano; magia y
+  oeste por el SDK createSfx) — el archivo ESTABA y el wiring EXISTÍA,
+  pero: (a) el SDK silencia sus one-shots con arcMute/_arcDucked (gain
+  0.0001) mientras la ruta del NÚCLEO nunca se silencia (gain 1.0 fijo) —
+  la voz del rival era víctima del mute del arcade; (b) en MAGIA el
+  rivalEmocion salía con !_rivalOn y el mago SÓLO está en escena en los
+  duelos (startOrb lo esconde: «el mago no participa en la prueba») —
+  fuera de ellos ni risa ni enfado; (c) el ENFADO no tenía archivo en
+  NINGUNO de los 3 (sólo síntesis; el Oeste lo documentaba: «el Oeste no
+  tiene voz de enfado grabada»). Loudness descartado como causa (el clip
+  de magia era el más alto de la casa, −18.4 dB de media).
+- CURA 1 · SDK (champ_sdk.js): createSfx.play honra ignoraMute POR
+  LLAMADA (doctrina de createRivalVoz: «voz del rival: suena SIEMPRE») —
+  el resto de SFX de los módulos sigue respetando el mute del arcade.
+- CURA 2 · MAGIA: risa con ignoraMute · _playEnfado() nuevo (enfado.mp3,
+  anti-spam propio de 3,6 s) · voice('angry') por ARCHIVO con la síntesis
+  de respaldo · rivalEmocion AUDIBLE fuera del duelo (la voz suena sin
+  pose: el mago está escondido pero SE BURLA igual — el arte no cambia).
+- CURA 3 · OESTE: risa con ignoraMute · burla del punto 0.55 → 0.75 (par
+  de la casa) · _playEnfado() nuevo · queja del duelo por ARCHIVO con el
+  gruñido sintético grave de respaldo (el cauce de rivalEmocion intacto).
+- CURA 4 · LOCURA: publica sounds.angry → enfado.mp3 — el núcleo lo toca
+  a gain 1.0 por su cauce rivalSfx (el estado hungry → kind 'angry').
+- ASSETS NUEVOS (síntesis numpy+ffmpeg propia, loudness de la casa: media
+  −15 a −17 dB · pico −1.5 dB): locura/enfado.mp3 «grr-hmf-hmf» caprichoso
+  (1.49 s) · magia/enfado.mp3 «grrruu-mmmb» oscuro con vibrato y chispa
+  (1.67 s) · oeste/enfado.mp3 «grr-kh» seco con presencia 350-900 Hz
+  (1.23 s). Convención del dueño respetada: enfado_astro.mp3 (1.18 s) era
+  el único enfado por archivo de la casa.
+- VEREDICTO EN VIVO (probe_aud334_voz2.py, 15/15 PASS, 0 pageerrors):
+  RISA por archivo en los 3 (2.16 / 1.94 / 2.86 s decodificados) · ENFADO
+  por archivo en los 3 (1.45 / 1.62 / 1.18 s) · ganancia VIVA leída en el
+  src.start() bajo arcMute=1 (locura 1.0 · magia 1.0/0.95 · oeste 0.75/
+  0.9 — el mute del arcade YA NO calla a la voz del rival).
+- REGRESIÓN: probe_aud18_locura 7/7 · probe_aud18_oeste 9/9 (risa, panic,
+  taunt, pend del SDK con contexto suspendido) · node --check de SDK +
+  3 módulos + c00 limpio · física c04/c05 y árbitro c06 INTACTOS
+  (2cefe047).
+- SELLO 3.19.7-F334: 6 sellos físicos (c00 · badge src · monolito
+  badge+const · sw.js CACHE crazypp-v3.19.7-F334-voz1 · PAGES-VERSION.txt)
+  + regolden golden 8daae918 (3,392,880 B) + VERSION.json fase 334.

@@ -403,7 +403,7 @@
       <span class="dot">·</span>
       <a id="tvlink" class="footlink" href="tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.19.8-F335</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.19.9-GANA1</span>
     </div>
   </main>
 
@@ -2018,6 +2018,19 @@ const I18N_STRINGS = {
     tienda_t_bola: 'BOLAS',
     tienda_t_hall: 'HALLS',
     tienda_t_poder: 'SUPERPODERES',
+    /* fase 336 · GANA1 · desbloqueadores de ganancias (tienda): el tope
+     * diario se compra en la sección GANANCIAS y TODO converge en el
+     * topeActivo() de GameStats (base + permanentes + potenciadores). */
+    tienda_t_gana: 'GANANCIAS',
+    gan_subir: 'GANANCIAS · Subir el tope diario',
+    gan_desglose: 'Tope base {b} + desbloqueadores +{e} = {t} al día',
+    gan_compra_ok: '¡Tope diario subido: {t} monedas al día!',
+    gan_activo_hasta: 'ACTIVO hasta {f}',
+    gan_proximo: 'Próximamente',
+    gan_ya_perm: 'Ya tienes este desbloqueador (permanente)',
+    gan_ya_temp: 'Este potenciador ya está activo',
+    gan_perm_lbl: 'PERMANENTE',
+    gan_temp_lbl: '{d} DÍAS · +{m}/día',
     tienda_t_av3d: 'AVATARES 3D',
     tienda_av3_yo: 'MI AVATAR 3D',
     tienda_av3_ia: 'RIVAL IA',
@@ -3479,6 +3492,19 @@ const I18N_STRINGS = {
     tienda_t_bola: 'BALLS',
     tienda_t_hall: 'HALLS',
     tienda_t_poder: 'SUPERPOWERS',
+    /* fase 336 · GANA1 · earnings unlockers (shop): the daily cap is
+     * bought in the EARNINGS section and everything converges on
+     * GameStats' topeActivo() (base + permanent + boosters). */
+    tienda_t_gana: 'EARNINGS',
+    gan_subir: 'EARNINGS · Raise the daily cap',
+    gan_desglose: 'Base cap {b} + unlocks +{e} = {t} a day',
+    gan_compra_ok: 'Daily cap raised: {t} coins a day!',
+    gan_activo_hasta: 'ACTIVE until {f}',
+    gan_proximo: 'Coming soon',
+    gan_ya_perm: 'You already own this unlock (permanent)',
+    gan_ya_temp: 'This booster is already active',
+    gan_perm_lbl: 'PERMANENT',
+    gan_temp_lbl: '{d} DAYS · +{m}/day',
     tienda_t_av3d: '3D AVATARS',
     tienda_av3_yo: 'MY 3D AVATAR',
     tienda_av3_ia: 'AI RIVAL',
@@ -4937,7 +4963,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1.
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
-  const VERSION = '3.19.8-F335';
+  const VERSION = '3.19.9-GANA1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -8850,6 +8876,37 @@ const ECONOMIA_MODOS = [
   { id: 'logro',   tile: null,           ek: 'eco_m_logro',   cap: null,               acc: 'logro' },
 ];
 
+/* fase 336 · GANA1 · DESBLOQUEADORES DE GANANCIAS — la sección GANANCIAS
+ * de la TIENDA vende subidas del tope diario (ECONOMIA.topeDia). UNA fila
+ * aquí = un producto en la tienda + su efecto en topeActivo() (spec del
+ * dueño: «categoría nueva, tabla de configuración: añadir productos será
+ * sólo añadir filas, sin tocar lógica»). Dos variantes cerradas:
+ *   · tipo 'permanente' — compra única, no caduca (estado: desbloqueos.perm).
+ *   · tipo 'temporal'   — potenciador con FECHA: fin = día de compra +
+ *     dias (formato local YYYY-MM-DD, el MISMO del día económico); los
+ *     caducados se purgan al iniciar sesión y en la rueda diaria de cobra().
+ * mas   = monedas extra por día que concede (se SUMA al tope activo).
+ * coste = precio en el monedero (compra por el cauce r85 con FX de vuelo).
+ * futuro= fila a VISTA («próximamente») — se muestra SIN precio vivo y su
+ *         clic avisa honesto; cuando aterrice, convergerá en el mismo
+ *         número: topeActivo() = base + Σ permanentes + Σ potenciadores. */
+const DESBLOQUEADORES_GANANCIAS = [
+  { id: 'gan_perma', tipo: 'permanente', mas: 200, coste: 1200,
+    es: 'Desbloqueador de ganancias', en: 'Earnings Unlock',
+    des: 'Tope diario +200 para siempre: 400 → 600 monedas',
+    den: 'Daily cap +200 forever: 400 → 600 coins' },
+  { id: 'gan_pot7', tipo: 'temporal', dias: 7, mas: 300, coste: 600,
+    es: 'Potenciador de ganancias · 7 días',
+    en: 'Earnings Booster · 7 days',
+    des: 'Tope diario +300 durante 7 días: 400 → 700 monedas',
+    den: 'Daily cap +300 for 7 days: 400 → 700 coins' },
+  { id: 'gan_techo', tipo: 'permanente', mas: 400, coste: 3000, futuro: true,
+    es: 'Desbloqueador de techo de monedas',
+    en: 'Coin Ceiling Unlock',
+    des: 'Próximamente: el siguiente nivel del tope diario',
+    den: 'Coming soon: the next daily-cap level' },
+];
+
 /* PAÍSES — 64 prioritarios + nombres es/en. La BANDERA se dibuja
  * proceduralmente (f: franjas 'h'/'v' + un extra x) — cero descargas y
  * estilo coherente con el juego (los emoji de bandera NO renderizan en
@@ -9091,6 +9148,12 @@ class GameStats {
       // + topes *TopeDia de MONEDAS_ACCION); aquí sólo se registra y se
       // aplica. Rueda solo al cambiar la fecha (cobra() la re-crea).
       diaEco: { dia: '', total: 0, cnt: {}, por: {} },
+      // fase 336 · GANA1 · desbloqueadores de GANANCIAS comprados: perm =
+      // ids permanentes; boosts = potenciadores {id, fin} con fecha fin
+      // (YYYY-MM-DD local — el MISMO formato del día económico). El TOPE
+      // ACTIVO es derivado (topeActivo()); aquí sólo vive el estado
+      // comprado, nunca el número resultante.
+      desbloqueos: { perm: [], boosts: [] },
     };
     try {
       const raw = localStorage.getItem(this.KEY);
@@ -9122,6 +9185,17 @@ class GameStats {
         typeof this.data.diaEco.total !== 'number') {
       this.data.diaEco = { dia: '', total: 0, cnt: {}, por: {} };
     }
+    // fase 336 · GANA1 · migración tolerante de desbloqueadores (datos
+    // viejos) + purga de potenciadores CADUCADOS AL INICIAR SESIÓN — las
+    // monedas ya ganadas jamás se tocan: el tope sólo limita lo que ENTRA.
+    if (!this.data.desbloqueos || typeof this.data.desbloqueos !== 'object' ||
+        !Array.isArray(this.data.desbloqueos.perm)) {
+      this.data.desbloqueos = { perm: [], boosts: [] };
+    }
+    if (!Array.isArray(this.data.desbloqueos.boosts)) {
+      this.data.desbloqueos.boosts = [];
+    }
+    this._ganPurgaBoosts();
   }
 
   save() {
@@ -9150,6 +9224,7 @@ class GameStats {
         this.data.diaEco.dia !== hoy) {
       this.data.diaEco = { dia: hoy, total: 0, cnt: {}, por: {}, sub: {} };   // rueda del día
     }
+    this._ganPurgaBoosts(hoy);   // fase 336 · GANA1 · el nuevo día purga caducados
     const E = this.data.diaEco;
     if (!E.sub || typeof E.sub !== 'object') E.sub = {};   // fase 279 · días viejos
     let pagado = Math.max(0, mon | 0);
@@ -9169,7 +9244,10 @@ class GameStats {
         (E.cnt[accion] | 0) >= Mo[fila.cap]) {
       pagado = 0; recortado = true;   // tope del MODO: hoy ya no paga
     }
-    const libre = Math.max(0, (ECONOMIA.topeDia | 0) - (E.total | 0));
+    // fase 336 · GANA1 · el recorte global va contra el tope ACTIVO
+    // (base + desbloqueadores comprados — cobra() sigue siendo el
+    // ÚNICO punto de cobro y el tope NO se esquiva por olvido).
+    const libre = Math.max(0, this.topeActivo() - (E.total | 0));
     if (pagado > libre) { pagado = libre; recortado = true; }   // tope GLOBAL
     // fase 279 · la cuota del modo cuenta SOLO metas PAGADAS: un intento
     // no pagado por el sub-tope de la prueba no quema la cuota del modo —
@@ -9216,11 +9294,65 @@ class GameStats {
     return {
       dia: E.dia || '',
       total: (E.total | 0),
-      tope: ECONOMIA.topeDia,
-      globalTope: (E.total | 0) >= ECONOMIA.topeDia,
+      // fase 336 · GANA1 · el tope visible ES el ACTIVO (base + permanentes
+      // + potenciadores vigentes); base/extra para el desglose de ECONOMÍA.
+      tope: this.topeActivo(),
+      base: ECONOMIA.topeDia | 0,
+      extra: Math.max(0, this.topeActivo() - (ECONOMIA.topeDia | 0)),
+      globalTope: (E.total | 0) >= this.topeActivo(),
       monedas: (this.data.monedas | 0),
       filas,
     };
+  }
+
+  /* fase 336 · GANA1 · fecha local YYYY-MM-DD — el MISMO formato que
+   * cobra() usa para el día económico (una sola verdad por día). */
+  _ganFecha(d) {
+    const dd = d || new Date();
+    const p2 = (v) => (v < 10 ? '0' : '') + v;
+    return dd.getFullYear() + '-' + p2(dd.getMonth() + 1) + '-' +
+      p2(dd.getDate());
+  }
+
+  /* fase 336 · GANA1 · purga los potenciadores CADUCADOS (fin < hoy).
+   * Las monedas ya ganadas jamás se tocan: el tope sólo limita lo que
+   * ENTRA (spec del dueño). Corre al iniciar sesión, en la rueda diaria
+   * de cobra() y como guard barato dentro de topeActivo(). */
+  _ganPurgaBoosts(hoy) {
+    const D = this.data.desbloqueos;
+    if (!D || !Array.isArray(D.boosts)) return;
+    const h = hoy || this._ganFecha();
+    const antes = D.boosts.length;
+    D.boosts = D.boosts.filter((b) => b && b.id &&
+      typeof b.fin === 'string' && b.fin >= h);
+    if (D.boosts.length !== antes) this.save();
+  }
+
+  /* fase 336 · GANA1 · EL ÚNICO NÚMERO (spec del dueño: «convergiendo en
+   * ese único número»): tope diario ACTIVO del jugador = base
+   * (ECONOMIA.topeDia) + Σ desbloqueadores permanentes comprados +
+   * Σ potenciadores temporales vigentes. Es DERIVADO — nunca se guarda:
+   * comprar en la tienda lo recalcula al instante en cobra(), ecoHoy(),
+   * el panel ECONOMÍA, los tiles «hoy X/N» y el aviso FIN. */
+  topeActivo() {
+    const base = (typeof ECONOMIA === 'object' && ECONOMIA)
+      ? (ECONOMIA.topeDia | 0) : 0;
+    let extra = 0;
+    const D = this.data.desbloqueos;
+    if (D) {
+      const TAB = (typeof DESBLOQUEADORES_GANANCIAS !== 'undefined')
+        ? DESBLOQUEADORES_GANANCIAS : [];
+      for (const id of (D.perm || [])) {
+        const def = TAB.find((d) => d.id === id);
+        if (def && def.mas) extra += def.mas | 0;
+      }
+      this._ganPurgaBoosts();
+      for (const b of (D.boosts || [])) {
+        const def = TAB.find((d) => d.id === b.id);
+        if (def && def.mas) extra += def.mas | 0;
+      }
+    }
+    return base + extra;
   }
 
   unlock(key) {
@@ -28006,7 +28138,8 @@ class PingPongGame {
     // Mesa debe desaparecer de Ajustes y colocarse en el apartado de Mesas
     // de la tienda») — el botón tienda:mesa del arte deja de avisar.
     montadas: { avat: 'avatar', marco: 'marco', bola: 'bola', mesa: 'mesa',
-                hall: 'hall', poder: 'poder', av3d: 'av3d' },
+                hall: 'hall', poder: 'poder', av3d: 'av3d',
+                gana: 'ganancia' },   // fase 336 · GANA1 · la sección GANANCIAS
   };
 
   /** fase 218 · CARGA del arte de la tienda flotante (una vez por sesión;
@@ -28401,6 +28534,11 @@ class PingPongGame {
     if (tipo === 'mesa') return MESA_ASPECTOS.find((s) => s.id === id) || null;
     if (tipo === 'poder') return PODERES_PALA.find((p) => p.id === id) || null;
     if (tipo === 'av3d') return this._av3Def(id);
+    // fase 336 · GANA1 · los desbloqueadores de ganancias viven en su
+    // tabla c02 (data-driven: una fila = un producto).
+    if (tipo === 'ganancia') {
+      return DESBLOQUEADORES_GANANCIAS.find((g) => g.id === id) || null;
+    }
     return null;
   }
   _tiendaCoste(tipo, def) {
@@ -28662,6 +28800,26 @@ class PingPongGame {
             : libre ? (comprado ? 'comprado' : 'libre')
             : (pr <= mon ? 'precio' : 'candado'),
           precio: pr });
+      }
+    } else if (tipo === 'ganancia') {
+      // fase 336 · GANA1 · desbloqueadores de GANANCIAS (spec del dueño):
+      // permanente (compra única) · temporal (potenciador con fecha) ·
+      // techo a futuro (VISTA, sin precio vivo). Data-driven de c02.
+      const Dg = (this.stats && this.stats.data.desbloqueos) ||
+        { perm: [], boosts: [] };
+      for (const it of DESBLOQUEADORES_GANANCIAS) {
+        if (it.futuro) {
+          out.push({ def: it, nombre: this._tiendaNombre('ganancia', it),
+            estado: 'proximo', precio: null });
+          continue;
+        }
+        const yaG = it.tipo === 'permanente'
+          ? (Dg.perm || []).indexOf(it.id) >= 0
+          : (Dg.boosts || []).some((b) => b && b.id === it.id);
+        out.push({ def: it, nombre: this._tiendaNombre('ganancia', it),
+          estado: yaG ? 'comprado'
+            : ((it.coste | 0) <= mon ? 'precio' : 'candado'),
+          precio: it.coste | 0 });
       }
     }
     return out;
@@ -29101,6 +29259,150 @@ class PingPongGame {
           c.textAlign = 'left';
         }
       });
+      c.restore();
+      return true;
+    }
+    if (tipo === 'ganancia') {
+      // fase 336 · GANA1 · SECCIÓN GANANCIAS (dueño: «categoría nueva
+      // Desbloqueadores de ganancias»): tarjetas anchas (lenguaje de las
+      // salas) — icono de moneda + nombre + EFECTO real + tipo + estado
+      // honesto. El tope HOY (el número único) arriba. Productos de la
+      // tabla c02 DESBLOQUEADORES_GANANCIAS (una fila = un producto).
+      const ecoG = (this.stats && this.stats.ecoHoy)
+        ? this.stats.ecoHoy()
+        : { total: 0, tope: ECONOMIA.topeDia | 0, globalTope: false,
+            extra: 0, base: ECONOMIA.topeDia | 0 };
+      const Dg = (this.stats && this.stats.data.desbloqueos) ||
+        { perm: [], boosts: [] };
+      // ── cabecera: estado del día + tope ACTIVO (el único número)
+      const yH = y0 - 6;
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.font = '800 30px Outfit, system-ui, sans-serif';
+      c.fillStyle = ecoG.globalTope ? '#ff9d5c' : '#ffffff';
+      c.fillText(T('eco_tile_hoy', { m: ecoG.total, t: ecoG.tope }),
+        T2.x + 44, yH + 30);
+      if (ecoG.extra > 0) {
+        c.font = '700 24px Outfit, system-ui, sans-serif';
+        c.fillStyle = '#8ce99a';
+        c.fillText(T('gan_desglose', { b: ecoG.base, e: ecoG.extra,
+          t: ecoG.tope }), T2.x + 44, yH + 66);
+      }
+      if (ecoG.globalTope) {
+        // chip TOPE DIARIO (fallback pintado — el arte TopeMonedas.png del
+        // dueño se enchufará en su fase; hoy el estado se dice AQUÍ, con
+        // el MISMO texto naranja que la Economía y el FIN)
+        const chT = T('eco_tile_global');
+        c.font = '900 20px Outfit, system-ui, sans-serif';
+        const wCh = c.measureText(chT).width + 34;
+        this._vestRR(c, T2.x + T2.w - wCh - 44, yH + 2, wCh, 44, 22);
+        c.fillStyle = 'rgba(255,120,60,0.18)'; c.fill();
+        c.strokeStyle = 'rgba(255,157,92,0.9)'; c.lineWidth = 2; c.stroke();
+        c.fillStyle = '#ff9d5c';
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(chT, T2.x + T2.w - wCh / 2 - 44, yH + 25);
+        c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+      }
+      // ── tarjetas anchas (2 columnas — 3 productos caben sobrados)
+      const cW3 = 800, cH3 = 250, gx3 = 30, gy3 = 28;
+      const x03 = T2.x + (T2.w - (cW3 * 2 + gx3)) / 2;
+      const y03 = y0 + 88;
+      items.forEach((it, i) => {
+        const gx = x03 + (i % 2) * (cW3 + gx3);
+        const gy = y03 + Math.floor(i / 2) * (cH3 + gy3);
+        const defG = it.def;
+        const proximo = it.estado === 'proximo';
+        const tuyo = it.estado === 'comprado';
+        const esPerm = defG.tipo === 'permanente';
+        const boostVig = (!esPerm && tuyo)
+          ? (Dg.boosts || []).find((b) => b && b.id === defG.id) : null;
+        const idxG = rects.length;
+        if (!proximo) {
+          rects.push({ x: gx, y: gy, w: cW3, h: cH3,
+            id: 'tiendac:ganancia:' + defG.id });
+        }
+        const hovG = this.menuHover.includes(idxG);
+        this._vestPlaca73(c, gx, gy, cW3, cH3, 22);
+        this._vestRR(c, gx, gy, cW3, cH3, 22);
+        c.fillStyle = tuyo ? 'rgba(245,200,66,0.14)' : 'rgba(10,16,28,0.8)';
+        c.fill();
+        c.strokeStyle = tuyo ? 'rgba(255,210,87,0.9)'
+          : (proximo ? 'rgba(150,160,175,0.5)'
+            : (hovG ? '#ffffff' : 'rgba(53,196,255,0.6)'));
+        c.lineWidth = tuyo ? 6 : (hovG && !proximo ? 5 : 3);
+        c.stroke();
+        // pozo del icono: la MONEDA del dueño (la misma de los precios)
+        const icX = gx + 96, icY = gy + cH3 / 2;
+        c.fillStyle = 'rgba(8,14,28,0.82)';
+        c.beginPath(); c.arc(icX, icY, 62, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = tuyo ? '#f5c842'
+          : (proximo ? 'rgba(150,160,175,0.5)' : '#35c8ff');
+        c.lineWidth = tuyo ? 7 : 5;
+        c.beginPath(); c.arc(icX, icY, 62, 0, Math.PI * 2); c.stroke();
+        this._tiendaMoneda(c, icX, icY, 34);
+        if (proximo) {
+          c.fillStyle = 'rgba(6,10,18,0.75)';
+          c.beginPath(); c.arc(icX, icY, 62, 0, Math.PI * 2); c.fill();
+          PP_ICONS.candado(c, icX, icY, 1.6);
+        }
+        if (tuyo) this._tiendaSello(c, icX, icY, 56);
+        // nombre (elipsis honesta de la casa — nunca cortar a ciegas)
+        c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+        const txG = gx + 190, maxW3 = gx + cW3 - txG - 28;
+        c.fillStyle = '#ffffff';
+        let f3 = 30;
+        c.font = `800 ${f3}px Outfit, system-ui, sans-serif`;
+        let nm3 = String(it.nombre);
+        while (f3 > 20 && c.measureText(nm3).width > maxW3) {
+          f3 -= 2;
+          c.font = `800 ${f3}px Outfit, system-ui, sans-serif`;
+        }
+        c.fillText(nm3, txG, gy + 64);
+        // efecto REAL (des/den del producto — data-driven)
+        let ef3 = __ppLang === 'en' ? String(defG.den || defG.des || '')
+          : String(defG.des || defG.den || '');
+        const ef0 = ef3;
+        c.fillStyle = '#9fc3e8';
+        c.font = '600 22px Outfit, system-ui, sans-serif';
+        while (c.measureText(ef3).width > maxW3 && ef3.length > 4) {
+          ef3 = ef3.slice(0, -1);
+        }
+        if (ef3 !== ef0) ef3 = ef3.replace(/[\s!.]+$/, '') + '…';
+        c.fillText(ef3, txG, gy + 104);
+        // tipo: PERMANENTE o N DÍAS (+M/DÍA)
+        c.fillStyle = '#7dd7ff';
+        c.font = '700 20px Outfit, system-ui, sans-serif';
+        c.fillText(esPerm ? T('gan_perm_lbl')
+          : T('gan_temp_lbl', { d: defG.dias | 0, m: defG.mas | 0 }),
+          txG, gy + 138);
+        // pie de estado (precio · activo · candado · próximamente)
+        const pieG = gy + cH3 - 34;
+        if (proximo) {
+          c.fillStyle = '#93a1b0';
+          c.font = '700 24px Outfit, system-ui, sans-serif';
+          c.fillText(T('gan_proximo'), txG, pieG);
+        } else if (tuyo) {
+          const estTxt = boostVig
+            ? T('gan_activo_hasta', { f: boostVig.fin || '' })
+            : T('own_comprado');
+          c.fillStyle = '#ffdf7e';
+          c.font = '800 24px Outfit, system-ui, sans-serif';
+          c.fillText(estTxt, txG, pieG);
+        } else if (it.estado === 'precio') {
+          c.font = '700 26px Outfit, system-ui, sans-serif';
+          const wP3 = c.measureText(String(it.precio)).width;
+          this._tiendaMoneda(c, txG + wP3 / 2 - 17, pieG - 9, 14);
+          c.fillStyle = '#f5c842';
+          c.fillText(String(it.precio), txG + wP3 / 2, pieG);
+        } else {
+          c.fillStyle = '#ffa94d';
+          c.font = '700 24px Outfit, system-ui, sans-serif';
+          const monG2 = ((this.stats && this.stats.data.monedas) || 0) | 0;
+          c.fillText(T('shop_falta',
+            { n: Math.max(1, (defG.coste | 0) - monG2) }), txG, pieG);
+        }
+      });
+      // el modal del cauce r85 por encima de las tarjetas (mismo contrato)
+      this._tiendaModal(c, rects, T2);
       c.restore();
       return true;
     }
@@ -29810,10 +30112,18 @@ class PingPongGame {
               try { this.net.sendRel({ k: 'av3', id: def.id }); } catch { /* */ }
             }
           }
+        } else if (tc.tipo === 'ganancia') {
+          // fase 336 · GANA1 · el desbloqueador se APLICA al estado (perm
+          // o boost con fecha) — el tope ACTIVO sube al instante en
+          // cobra(), ecoHoy(), ECONOMÍA, tiles y aviso FIN.
+          this._gananciaAplica(def);
         }
         this.rules.message = tc.tipo === 'av3d'
           ? T('tienda_av3_compra_ok')
-          : T('shop_ok', { v: this._tiendaNombre(tc.tipo, def), n: coste });
+          : tc.tipo === 'ganancia'
+            ? T('gan_compra_ok', { t: (this.stats && this.stats.topeActivo)
+              ? this.stats.topeActivo() : 0 })
+            : T('shop_ok', { v: this._tiendaNombre(tc.tipo, def), n: coste });
         this.audio.playOsc(720, 1180, 0.12, 'triangle', 0.16, 0);
       } else {
         this.rules.message = T('shop_falta', { n: coste });
@@ -29821,6 +30131,34 @@ class PingPongGame {
       }
     }
     this.drawMenu();
+  }
+
+  /* fase 336 · GANA1 · aplica el desbloqueador COMPRADO (el cauce r85 ya
+   * descontó el monedero y registró la compra): permanente →
+   * desbloqueos.perm; temporal → boost {id, fin} con fin = HOY + dias
+   * (el día de compra cuenta). Re-comprar un potenciador vigente lo
+   * EXTIENDE desde hoy (nueva fecha fin, no se apilan). topeActivo() es
+   * derivado: TODOS los contadores lo ven al instante. */
+  _gananciaAplica(def) {
+    if (!this.stats || !this.stats.data || !this.stats.save) return;
+    if (!this.stats.data.desbloqueos ||
+        typeof this.stats.data.desbloqueos !== 'object') {
+      this.stats.data.desbloqueos = { perm: [], boosts: [] };
+    }
+    const D = this.stats.data.desbloqueos;
+    if (def.tipo === 'permanente') {
+      if (!Array.isArray(D.perm)) D.perm = [];
+      if (D.perm.indexOf(def.id) < 0) D.perm.push(def.id);
+    } else {
+      if (!Array.isArray(D.boosts)) D.boosts = [];
+      const fin = new Date();
+      fin.setDate(fin.getDate() + Math.max(1, def.dias | 0));
+      const finS = this.stats._ganFecha(fin);
+      const ya = D.boosts.find((b) => b && b.id === def.id);
+      if (ya) ya.fin = finS;   // re-compra = EXTENSIÓN desde hoy
+      else D.boosts.push({ id: def.id, fin: finS });
+    }
+    this.stats.save();
   }
 
 
@@ -33381,8 +33719,12 @@ class PingPongGame {
         // RECARGAR MONEDAS. El sonidito propio suena ENCIMA del blip común
         // (r163) — acorde corto de tienda, como el de la sección crazy.
         if (arg === 'recargar') {
-          this.rules.message = T('mon_hint');
-          this.audio.playOsc(880, 1180, 0.09, 'triangle', 0.13, 0);
+          // fase 336 · GANA1 · «RECARGAR MONEDAS» abre la SECCIÓN GANANCIAS
+          // (dueño: «categoría nueva de desbloqueadores que suben el tope»)
+          // — el aviso mon_hint se jubila: la superficie real sustituye al
+          // texto. Mismo blip de entrada que las secciones montadas.
+          this.audio.playOsc(660, 990, 0.07, 'triangle', 0.14, 0);
+          this.menuPage = 'tienda_gana';
           this.drawMenu();
           break;
         }
@@ -33408,6 +33750,37 @@ class PingPongGame {
         const idC = pi0 < 0 ? '' : arg.slice(pi0 + 1);
         const defC = this._tiendaDef(tipoC, idC);
         if (defC) {
+          // fase 336 · GANA1 · DESBLOQUEADORES: los futuros avisan
+          // «próximamente» (sin precio vivo); ya activos avisan; los
+          // comprables abren el modal del cauce r85 (shop:si) como toda
+          // la tienda. El APLICA vive en _compraConcreta → _gananciaAplica.
+          if (tipoC === 'ganancia') {
+            if (defC.futuro) {
+              this.rules.message = T('gan_proximo');
+              this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
+            } else {
+              const Dg = (this.stats && this.stats.data.desbloqueos) ||
+                { perm: [], boosts: [] };
+              const yaG = defC.tipo === 'permanente'
+                ? (Dg.perm || []).indexOf(idC) >= 0
+                : (Dg.boosts || []).some((b) => b && b.id === idC);
+              const monG = ((this.stats && this.stats.data.monedas) || 0) | 0;
+              if (yaG) {
+                this.rules.message = defC.tipo === 'permanente'
+                  ? T('gan_ya_perm') : T('gan_ya_temp');
+                this.audio.playOsc(720, 720, 0.06, 'sine', 0.10, 0);
+              } else if ((defC.coste | 0) <= monG) {
+                this._tiendaCompra = { tipo: 'ganancia', id: idC };
+                this.audio.playOsc(520, 780, 0.08, 'sine', 0.12, 0);
+              } else {
+                this.rules.message = T('shop_falta',
+                  { n: Math.max(1, (defC.coste | 0) - monG) });
+                this.audio.playOsc(330, 260, 0.12, 'sine', 0.16, 0);
+              }
+            }
+            this.drawMenu();
+            break;
+          }
           // AVT5 · fase 323 · AVATAR 3D con candado de campeonato: el
           // precio SE MUESTRA pero la compra NO se abre (dueño) — se abre
           // JUGANDO el campeonato; GANARLO lo otorga gratis al perfil.
@@ -33495,6 +33868,17 @@ class PingPongGame {
           }
         }
         this.drawMenu();
+        break;
+      }
+      case 'gana': {
+        // fase 336 · GANA1 · CTA de MI PERFIL › ECONOMÍA: abre la sección
+        // GANANCIAS de la tienda (desbloqueadores que suben el tope
+        // diario). La sub-cartela es la página 'tienda_gana' estándar.
+        if (arg === 'tienda') {
+          this.audio.playOsc(660, 990, 0.07, 'triangle', 0.14, 0);
+          this.menuPage = 'tienda_gana';
+          this.drawMenu();
+        }
         break;
       }
       case 'tpag': {
@@ -36572,10 +36956,20 @@ class PingPongGame {
       c.textAlign = 'left';
     });
     // nota de política al pie
+    const yFoot = y0 + Math.ceil(filas.length / 2) * (hF + sep) + 46;
     c.fillStyle = '#6b7a8a'; c.font = '600 22px Outfit, system-ui, sans-serif';
-    c.fillText(T('eco_politica', { t: eco0.tope }), x0 + 10,
-      y0 + Math.ceil(filas.length / 2) * (hF + sep) + 46);
+    c.fillText(T('eco_politica', { t: eco0.tope }), x0 + 10, yFoot);
     c.textAlign = 'left';
+    // fase 336 · GANA1 · DESGLOSE del tope ACTIVO + CTA a la sección
+    // GANANCIAS de la tienda (comprar desbloqueadores que suben el tope).
+    if (eco0.extra > 0) {
+      c.fillStyle = '#8ce99a';
+      c.font = '700 24px Outfit, system-ui, sans-serif';
+      c.fillText(T('gan_desglose', { b: eco0.base, e: eco0.extra,
+        t: eco0.tope }), x0 + 10, yFoot + 40);
+    }
+    btn('gana:tienda', x0 + 10, yFoot + 62, 560, 58,
+      T('gan_subir'), false, 'gold', undefined, 26);
     c.restore();
   }
 

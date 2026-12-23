@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.19.8-F335, fase 335 · F335 · salas de campeonato + voz completa del rival + arranque sin crash; golden refrescado por _sello_f335.py (emisión del integrador al desplegar) — monolito vivo parcheado in situ (src/ congelada, ver worklog)
-bed5dfcbc174206673d22dfe9e85ab0a9dc7957ab71b37c598fe1026f2fce27d
+# SHA256 del game.html que produjo esta división (3.19.9-GANA1, fase 336 · GANA1 · sección GANANCIAS en la tienda (desbloqueadores permanente + temporal) + tope diario ACTIVO derivado; golden refrescado por _sello_gana1.py (emisión del integrador al desplegar) — monolito vivo parcheado in situ (src/ congelada, ver worklog)
+6ffffea8cdba49bfc15354b7816db31cf2da2ccab4eda4f84becb3167c9630ae

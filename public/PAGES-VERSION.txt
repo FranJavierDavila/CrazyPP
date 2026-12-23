@@ -1,4 +1,4 @@
-version=3.19.8-F335
+version=3.19.9-GANA1
 fuente_commit=local
 game_sha256=a82c0e2eba06e9f99f4a3af37a611b656ce37c85a0f70431b20ccc922168aa4c
 reescrituras=2

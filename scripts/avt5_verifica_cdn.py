@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AVT5 · verificación CDN al dígito del deploy 3.19.8-F335 (fase 335, salas
+"""AVT5 · verificación CDN al dígito del deploy 3.19.9-GANA1 (fase 335, salas
 de campeonato + voz completa del rival + arranque sin crash).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
@@ -10,11 +10,12 @@ Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  5) GLBs de los 10 avatares (200 + tamaño exacto)
  6) index.html portada con sello V3.19.7-F334
  7) VOZ del rival: cableado risa/enfado en los 3 champs + assets al byte
+ 8) GANA1: sección GANANCIAS + topeActivo() servidos al dígito
 """
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "bed5dfcbc174206673d22dfe9e85ab0a9dc7957ab71b37c598fe1026f2fce27d"
+GOLDEN = "6ffffea8cdba49bfc15354b7816db31cf2da2ccab4eda4f84becb3167c9630ae"
 GOLDEN_IK = "c514fae0ddeebde20b67bc08c84b96e9a81af2b9dee49bb4284f28f71092d977"
 TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
     "maquina": 1082280, "basico": 562212, "b_female": 652452, "clown": 584692,
@@ -23,6 +24,7 @@ TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
 }
 TAM_ENFADO = {  # fase 334 + 335 · enfados por campeonato (al byte)
     "locura": 48526, "magia": 54377, "oeste": 40167,
+    "estacion_orbital": 37616,  # vozFiles con sufijo _astro (F335)
     "halloween": 59393, "valle_neon": 50198,
 }
 TAM_RISA_NUEVA = {  # fase 335 · risa nueva de ZETA-7 (al byte)
@@ -56,7 +58,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.19.8-F335" in pv:
+        if "3.19.9-GANA1" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")
@@ -69,7 +71,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.19.8-F335", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.19.9-GANA1", f"version={campos.get('version')}")
 import os
 CPP_RAIZ = os.environ.get("CPP_RAIZ", "/tmp/cpp_fix")
 try:
@@ -80,20 +82,20 @@ except Exception:
     cabeza = ""
 chk(bool(cabeza) and campos.get("fuente_commit", "").startswith(cabeza),
     f"fuente_commit={campos.get('fuente_commit','')[:9]}… == HEAD local {cabeza}")
-chk(campos.get("game_sha256", "").startswith("bed5dfcb"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
+chk(campos.get("game_sha256", "").startswith(GOLDEN), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
 print("2) game.html byte-exacto vs golden")
 gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
-chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
-chk(b"3.19.8-F335" in gh, "sello 3.19.8-F335 dentro del game.html servido")
-chk("avGlb && avGlb.atado && avGlb.root && avGlb.root.visible" in gh.decode("utf-8", "replace"),
-    "FIX-BOOT1 (null-guard del arranque, fin del kick al hall) está servido")
-chk("F335 · FIX-HALL2" in gh.decode("utf-8", "replace"),
-    "FIX-HALL2 (start roto → enterHall honesto) está servido")
-chk("texGen++;   /* F335 · FIX-HALL3" in gh.decode("utf-8", "replace"),
-    "FIX-HALL3 (texGen del dirty-check en el room del campeonato) está servido")
 g_html = gh.decode("utf-8", "replace")
+chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
+chk(b"3.19.9-GANA1" in gh, "sello 3.19.9-GANA1 dentro del game.html servido")
+chk("avGlb && avGlb.atado && avGlb.root && avGlb.root.visible" in g_html,
+    "FIX-BOOT1 (null-guard del arranque, fin del kick al hall) está servido")
+chk("F335 · FIX-HALL2" in g_html,
+    "FIX-HALL2 (start roto → enterHall honesto) está servido")
+chk("texGen++;   /* F335 · FIX-HALL3" in g_html,
+    "FIX-HALL3 (texGen del dirty-check en el room del campeonato) está servido")
 chk("F332 · FIX-ARB1" in g_html, "el FIX-ARB1 (revocación del toque cancelado) está servido")
 chk("ppxr_trail_v1') === '1'" in g_html, "la estela OPT-IN (default OFF) está servida")
 chk("let _ppPesoBolaId = 'ittf'" in g_html, "el peso de la bola NACE en REALISTA ITTF (F333)")
@@ -101,7 +103,7 @@ chk("avGlb.sys.ajustaFadeMundial" in g_html, "la calibración del fundido AVFADE
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.19.8-F335-voz2'" in sw, "CACHE crazypp-v3.19.8-F335-voz2")
+chk("const CACHE = 'crazypp-v3.19.9-GANA1'" in sw, "CACHE crazypp-v3.19.9-GANA1")
 chk("crazypp-v3.19.6-F333" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")
@@ -136,14 +138,14 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.19.8-F335" in idx, "badge V3.19.8-F335 en portada")
+chk("V3.19.9-GANA1" in idx, "badge V3.19.9-GANA1 en portada")
 
 print("7) VOZ del rival (fase 334+335): cableado + assets al byte")
 CABLE = {
     "locura": ["angry: A('enfado.mp3')"],
     "magia": ["_playEnfado", "ignoraMute"],
     "oeste": ["_playEnfado", "_playLaugh(0.75)"],
-    "estacion_orbital": ["F335 · AUD335: la VOZ del ASTRO"],
+    "estacion_orbital": ["F335 · AUD335: la VOZ del ASTRO (risa/enfado)", "suena SIEMPRE"],
     "halloween": ["F335: el zombi ESTRENA enfado", "angry: 'angry'"],
     "valle_neon": ["F335 · AUD335 · LA VOZ DE ZETA-7"],
 }
@@ -172,5 +174,23 @@ for champ, claves in CABLE.items():
     else:
         chk(len(ris) > 0, f"{champ}/{ris_nom} {len(ris):,} B")
 
-print("RESULTADO:", "CDN TODO OK (3.19.8-F335)" if ok else "CON FALLOS")
+print("8) GANA1 · economía de ganancias")
+chk("const DESBLOQUEADORES_GANANCIAS = [" in g_html,
+    "tabla DESBLOQUEADORES_GANANCIAS en c02 (data-driven)")
+chk("topeActivo()" in g_html, "topeActivo() en GameStats (el único número)")
+chk("this.topeActivo() - (E.total | 0)" in g_html,
+    "cobra() recorta contra el tope ACTIVO")
+chk("this._ganPurgaBoosts(hoy)" in g_html,
+    "la rueda diaria de cobra() purga potenciadores caducados")
+chk("gana: 'ganancia'" in g_html,
+    "la sección GANANCIAS está montada en la tienda")
+chk("tienda_t_gana:" in g_html, "i18n ES del título GANANCIAS")
+chk("gan_compra_ok:" in g_html, "i18n del mensaje de compra")
+chk("desbloqueos: { perm: [], boosts: [] }" in g_html,
+    "estado de desbloqueos en GameStats")
+chk("_gananciaAplica(def)" in g_html,
+    "_gananciaAplica aplica el desbloqueador comprado")
+chk("tienda_gana" in g_html, "la página tienda_gana está cableada")
+
+print("RESULTADO:", "CDN TODO OK (3.19.9-GANA1)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

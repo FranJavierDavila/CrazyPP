@@ -8112,7 +8112,8 @@ export function createSkinnedAvatarSystem(THREE) {
       }
 
       const wFaceSq = wFace * wFace;
-      for (let pass = 0; pass < 5; pass++) {
+      const maxPasses = (wFace > 0.15 || strikeContactFrame || wPhys > 0.25) ? 5 : 2;
+      for (let pass = 0; pass < maxPasses; pass++) {
         if (pass > 0) updateBoneChain(_chainDomArm);
         dom.arm.getWorldPosition(_vMcReachS);
         dom.foreArm.getWorldPosition(_vMcReachE);

@@ -11584,7 +11584,7 @@ function createRoom() {
 
   const ceil = new THREE.Mesh(
     new THREE.PlaneGeometry(DIMS.roomHalfX * 2, depth),
-    new THREE.MeshLambertMaterial({ color: 0x14171b }),
+    new THREE.MeshBasicMaterial({ color: 0x14171b }),
   );
   ceil.rotation.x = Math.PI / 2;
   ceil.position.set(0, DIMS.roomHeight, zC);
@@ -11986,7 +11986,7 @@ function applyBallSkin(mesh, skin) {
   let aro = mesh.getObjectByName('ppBolaAro');
   if (skin.ring && !aro) {
     aro = new THREE.Mesh(
-      new THREE.TorusGeometry(DIMS.ballRadius * 2.1, DIMS.ballRadius * 0.18, 10, 40),
+      new THREE.TorusGeometry(DIMS.ballRadius * 2.1, DIMS.ballRadius * 0.18, 8, 24),
       new THREE.MeshStandardMaterial({
         color: 0xd9bd7a, roughness: 0.5, metalness: 0.2,
         emissive: 0x554a30, emissiveIntensity: 0.3,
@@ -12006,7 +12006,7 @@ function applyBallSkin(mesh, skin) {
 function createBall(skin) {
   const def = bolaAspectoPorId(skin && skin.id);
   const mesh = new THREE.Mesh(
-    new THREE.SphereGeometry(DIMS.ballRadius, 48, 32),
+    new THREE.SphereGeometry(DIMS.ballRadius, 24, 16),
     new THREE.MeshStandardMaterial({
       color: COLORS.ball, roughness: 0.35, emissive: 0x555044, emissiveIntensity: 0.35,
     }),
@@ -12022,7 +12022,7 @@ function createBall(skin) {
   // Toro en el plano XY (eje local Z): alineado con normalize(spin) por
   // el tick de c12, con opacidad/ancho ∝ clamp((wMag − 22)/55, 0, 0.75).
   const spinAro = new THREE.Mesh(
-    new THREE.TorusGeometry(DIMS.ballRadius * 1.03, DIMS.ballRadius * 0.1, 6, 40),
+    new THREE.TorusGeometry(DIMS.ballRadius * 1.03, DIMS.ballRadius * 0.1, 6, 24),
     new THREE.MeshBasicMaterial({
       color: 0x7fd4ff, transparent: true, opacity: 0, depthWrite: false,
     }),
@@ -13155,7 +13155,7 @@ function createChampDecor(game) {
   let set = null;                      // { pieces, disposables } del campeonato activo
   const loader = new THREE.TextureLoader();
   let maxAniso = 4;
-  try { maxAniso = game.renderer.capabilities.getMaxAnisotropy(); } catch { /* */ }
+  try { maxAniso = Math.min(4, game.renderer.capabilities.getMaxAnisotropy() || 4); } catch { /* */ }
 
   function disposeSet() {
     group.clear();
@@ -13891,7 +13891,7 @@ function createHall(base) {
   applyTex('floor', floorMat);
 
   /* ---- TECHO: el arte trae el círculo luminoso sobre el trofeo ---- */
-  const ceilMat = new THREE.MeshLambertMaterial({ color: 0x1d2026 });
+  const ceilMat = new THREE.MeshBasicMaterial({ color: 0x1d2026 });
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, HALL.depth), ceilMat);
   ceil.rotation.x = Math.PI / 2;
   ceil.position.set(0, HALL.h, HALL.cz);
@@ -15497,7 +15497,7 @@ function createChampRoom(game) {
   let variantTint = 0xffffff; // teñido multiplicativo de la variante activa
   const loader = new THREE.TextureLoader();
   let maxAniso = 4;
-  try { maxAniso = game.renderer.capabilities.getMaxAnisotropy(); } catch { /* */ }
+  try { maxAniso = Math.min(4, game.renderer.capabilities.getMaxAnisotropy() || 4); } catch { /* */ }
   const WALL_MAP = ['left', 'right', 'back', 'front'];   // = orden de wallMats
   const KEYS = ['floor', 'ceil', 'left', 'right', 'back', 'front'];
 
@@ -21168,11 +21168,15 @@ class PingPongGame {
   // ---------- Construcción ----------
 
   buildScene(paddleModel) {
-    // Luz cálida de pabellón (v2.11 + Ola 1): hemisférica compensada + direccional suave
+    // Luz cálida de pabellón (v2.11 + Ola 1/2): hemisférica + ambiental omnidireccional + direccional suave
     // (0 PointLights dinámicos en escena; refs guardadas para applyTheme)
-    const hemi = new THREE.HemisphereLight(0xffe6c4, 0x35271b, 1.18);
+    const hemi = new THREE.HemisphereLight(0xffe6c4, 0x35271b, 1.05);
     this.rig.add(hemi);
     this.hemi = hemi;
+
+    const amb = new THREE.AmbientLight(0xfff4e4, 0.55);
+    this.rig.add(amb);
+    this.ambLight = amb;
 
     const dir = new THREE.DirectionalLight(0xfff1dc, 2.4);
     this.dirLight = dir;
@@ -23083,7 +23087,11 @@ class PingPongGame {
     if (this.hemi) {
       this.hemi.color.set(t.hemiSky);
       this.hemi.groundColor.set(t.hemiGround);
-      this.hemi.intensity = t.hemiInt + (t.spotInt || 0) * 0.45;
+      this.hemi.intensity = t.hemiInt + (t.spotInt || 0) * 0.30;
+    }
+    if (this.ambLight) {
+      this.ambLight.color.set(t.hemiSky);
+      this.ambLight.intensity = 0.35 + (t.envInt != null ? t.envInt : 0.7) * 0.35;
     }
     if (this.dirLight) {
       this.dirLight.color.set(t.dirCol);
@@ -41080,10 +41088,13 @@ class PingPongGame {
   /** Captura las luces y el fondo VIVOS (tema o decorado del campeo-
    *  nato) para devolverlos EXACTOS al disiparse la tormenta. */
   _elecLucesCapturar() {
+    const cm = this.roomGroup && this.roomGroup.userData && this.roomGroup.userData.ceilMat;
     const b = {
-      hemi: this.hemi ? this.hemi.intensity : 0.95,
+      hemi: this.hemi ? this.hemi.intensity : 1.05,
+      amb: this.ambLight ? this.ambLight.intensity : 0.55,
       dir: this.dirLight ? this.dirLight.intensity : 2.4,
       spot: (this.spots && this.spots[0]) ? this.spots[0].intensity : 0.5,
+      ceilHex: (cm && cm.color) ? cm.color.getHex() : null,
       env: (this.scene && this.scene.environmentIntensity != null)
         ? this.scene.environmentIntensity : 0.75,
       bg: null,
@@ -41108,9 +41119,14 @@ class PingPongGame {
     const flash = 1 + Math.max(0, f) * 2.4;
     const mez = (v) => v * (noche + (1 - noche) * (1 - k)) * flash;
     if (this.hemi) this.hemi.intensity = mez(b.hemi);
+    if (this.ambLight) this.ambLight.intensity = mez(b.amb);
     if (this.dirLight) this.dirLight.intensity = mez(b.dir);
     for (const s of this.spots || []) s.intensity = mez(b.spot);
     try {
+      const cm = this.roomGroup && this.roomGroup.userData && this.roomGroup.userData.ceilMat;
+      if (cm && cm.color && b.ceilHex != null) {
+        cm.color.setHex(b.ceilHex).lerp(ELEC_NEGRO, k * 0.85);
+      }
       if (this.scene && this.scene.environmentIntensity != null) {
         this.scene.environmentIntensity = b.env * (0.22 + 0.78 * (1 - k));
       }
@@ -41686,9 +41702,12 @@ class PingPongGame {
     const b = this._elecBase;
     if (b) {
       if (this.hemi) this.hemi.intensity = b.hemi;
+      if (this.ambLight) this.ambLight.intensity = b.amb;
       if (this.dirLight) this.dirLight.intensity = b.dir;
       for (const s of this.spots || []) s.intensity = b.spot;
       try {
+        const cm = this.roomGroup && this.roomGroup.userData && this.roomGroup.userData.ceilMat;
+        if (cm && cm.color && b.ceilHex != null) cm.color.setHex(b.ceilHex);
         if (this.scene && this.scene.environmentIntensity != null) {
           this.scene.environmentIntensity = b.env;
         }

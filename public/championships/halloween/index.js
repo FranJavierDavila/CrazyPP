@@ -208,7 +208,7 @@ class RivalVivo {
     this._set(MAPA[st] || st, DUR[st] != null ? DUR[st] : 2.0);
     /* r91 · SONIDO según la norma (los otros campeonatos acompañan la
      * emoción con SU arte sonoro — el zombi no podía quedarse mudo). */
-    const SONIDO = { laughing: 'laugh', crazy: 'crazy', victory: 'victory', defeated: 'defeated' };
+    const SONIDO = { laughing: 'laugh', crazy: 'crazy', victory: 'victory', defeated: 'defeated', angry: 'angry' };   /* F335: el zombi ESTRENA enfado */
     if (SONIDO[st] && SFX) SFX.play(SONIDO[st], 0.62);
   }
   enDuelo(en) { this.timer = 0; this.estadoBase(en ? this.baseDuelo : 'idle'); }   // r91: una etapa nueva SIEMPRE recompone la cara
@@ -2460,7 +2460,7 @@ async function init(ctx) {
      * a 9 s si el buffer no llega). Duraciones reales del arte sonoro
      * (44100 Hz · 256 kbps CBR — el perfil que el casco decodifica):
      * laugh 2,90 · crazy 2,25 · victory 1,85 · defeated 8,10 s. */
-    const DUR_Z = { laugh: 2.90, crazy: 2.25, victory: 1.85, defeated: 8.10 };
+    const DUR_Z = { laugh: 2.90, crazy: 2.25, victory: 1.85, defeated: 8.10, angry: 1.80 };   /* F335: duración real del enfado */
     ZONB = {};
     Object.keys(sonidos).forEach((k) => {
       const nb = createBucle(() => GAME, {

@@ -16898,3 +16898,79 @@ CAMPEONATOS ACTIVOS (23-12)
 - SELLO 3.19.7-F334: 6 sellos físicos (c00 · badge src · monolito
   badge+const · sw.js CACHE crazypp-v3.19.7-F334-voz1 · PAGES-VERSION.txt)
   + regolden golden 8daae918 (3,392,880 B) + VERSION.json fase 334.
+
+## §210 · F335 · fase 335 · SALAS DE CAMPEONATO + VOZ COMPLETA DEL
+RIVAL + ARRANQUE SIN CRASH (23-12)
+
+- INFORME DEL DUEÑO: «no escucho las risas ni el enfado de algunos
+  personajes y OJO en los campeonatos no me puedes colocar el Hall del
+  jugador, los campeonatos tienen su propio hall con el arte creada para
+  cada uno y en estos momentos ha desaparecido por el hall del jugador.
+  Regla, en los campeonatos se juega con los diseños propios de cada
+  campeonato».
+- AUDITORÍA F335 (sondas Playwright en vivo): (A) SALAS — la cadena
+  createChampRoom (campeonato→salón→por defecto, r38) viste bien los 3
+  activos DESDE F333; los 5 campeonatos con «room» (locura/magia/oeste/
+  orbital/halloween) aplican SUS 6 fichas y el hall del jugador queda
+  excluido en campeonato (mesaOcupada). (B) EL «HALL» QUE VEÍA EL DUEÑO:
+  CAUSA RAÍZ MEDIDA — el bloque AVFADE de _avatarTick (línea 53335,
+  F333b) lanzaba TypeError CADA FRAME mientras el GLB del skin no había
+  bindeado (avGlb.root null + !atado): el escudo del bucle lo engullía
+  PERO el frame moría ANTES del render, _lastPaintedAt no se escribía y,
+  en sesión XR (>3 s sin pintar), el watchdog REC5 declaraba bucle
+  muerto, CERRABA la sesión y recargaba — el jugador caía del campeonato
+  AL HALL. Medido en carga limpia: 1 error de escudo POR SESIÓN (el
+  arranque entero sin pintar hasta el bind). (C) VOZ — huecos reales:
+  orbital tocaba risa_astro/enfado_astro con un SDK SIN ignoraMute (el
+  duck del arcade la silenciaba a 0.0001 — el mismo bug que F334 curó en
+  magia/oeste, aquí sin curar); halloween no tenía ENFADO (SONIDO map y
+  manifest sin 'angry', el arte angry.webp sí existía); VALLE NEÓN era
+  MUDO (sin rivalEmocion en la norma r57 y sin sounds en el manifest —
+  ZETA-7 ni reía ni se quejaba).
+- CURA 1 · FIX-BOOT1 (game.html): null-guards en las dos ramas del bloque
+  AVFADE (avGlb && avGlb.atado && avGlb.root … y el else-if !atado con
+  avGlb.root). ARRANQUE SIN CRASH: 0 errores de escudo en 6 s (antes 1 por
+  sesión) y la calibración del fundido F333 queda INTACTA (fade
+  __avFadeHecho=skinId verificado en partida 2D).
+- CURA 2 · FIX-HALL2 (game.html, regla del dueño escrita en código): si un
+  módulo de campeonato falla al ARRANCAR, el catch (r96) hacía leaveAll y
+  dejaba al jugador en la cancha con exitHall consumido — la sala se
+  vestía con el ARTE DE SU HALL (mesaOcupada=false) y el campeonato
+  «desaparecía» por el hall. Ahora el retorno es honesto a la ESTANCIA
+  (enterHall, idempotente, refugio del menú).
+- CURA 2b · FIX-HALL3 (game.html — capturada por la regresión en el
+  ARTEFACTO FUSIONADO tras rebasar sobre la Ola 3 del repo): el
+  dirty-check de la Ola 3 (firma activeId|hb|tint|texGen, «0 ms/frame»)
+  NO re-aplicaba el ARTE PROPIO del campeonato — el contador texGen se
+  añadió a defaultTexs/buildHallFor/clearRoom/useVariant pero NO al
+  callback de carga de buildFor del campeonato: las 6 fichas room/*.jpg
+  llegaban, set.texs se rellenaba… y la firma NO CAMBIABA (if sig ===
+  lastSig return) → la sala quedaba con el arte por defecto/EL HALL DEL
+  JUGADOR durante TODO el campeonato — la queja EXACTA del dueño
+  («ha desaparecido por el hall del jugador», la Ola 3 estaba desplegada
+  desde las 11:04). Cura: texGen++ en el callback de éxito de buildFor
+  (patrón idéntico al de buildHallFor). Lección: la regresión saló en
+  la FUSIÓN — la sonda de salas corre SIEMPRE sobre el artefacto final.
+- CURA 3 · VOZ COMPLETA (6/6): orbital — la instancia SDK del astro nace
+  { ignoraMute: true } (patrón __sfxSDK del Oeste: la voz SUENA SIEMPRE) ·
+  halloween — manifest sounds.angry → enfado.mp3 nuevo + SONIDO map angry
+  + DUR_Z 1.80 s · valle_neon — manifest sounds {laugh, angry} (r97
+  publica __PP_ARCADE_DATA y rivalSfx los toca POR ARCHIVO a gain 1.0) +
+  rivalEmocion del módulo que dispara la voz (la emoción de ZETA-7 es
+  VOZ: su standee sólo tiene 4 poses).
+- ASSETS NUEVOS (gen_voz_f335.py, numpy+ffmpeg, loudness de la casa —
+  media −15.5 a −16 dB · pico ≤ −3.9 dB): halloween/enfado.mp3 «grr-hnnn»
+  de muerto (1.83 s) · valle_neon/risas.mp3 «kri-kri-kri» burla sintética
+  de ZETA-7 (2.14 s) · valle_neon/enfado.mp3 «vrr-kzt» servo (1.54 s).
+- VEREDICTO EN VIVO (probe_f335_regresion.py, 17/17 PASS, 0 pageerrors):
+  ARRANQUE 0 escudos · SALAS propias al dígito en los 5 (room/sala_* —
+  ni hall ni partido) y partido en valle (sin room, por diseño) · RISA y
+  ENFADO por ARCHIVO en los 6 (locura 2.16/1.45 · magia 1.94/1.62 · oeste
+  2.86/1.18 · orbital 2.54/1.18 · halloween 2.86/1.80 · valle 2.16/1.45).
+  Orbital se prueba en SU cauce real (_exprOnPoint en duelo, guard de
+  estado respetado).
+- SELLO 3.19.8-F335 (_sello_f335.py, patrón _avt5_sello §180): c00 ·
+  badge src · monolito badge+const · sw.js CACHE
+  crazypp-v3.19.8-F335-voz2 · PAGES-VERSION.txt + regolden golden
+  4469f817 (3,394,732 B) + VERSION.json fase 335. Verificador CDN
+  ampliado (aserciones FIX-BOOT1/FIX-HALL2 + voz 6/6 al byte).

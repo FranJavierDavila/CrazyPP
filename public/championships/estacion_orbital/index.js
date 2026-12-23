@@ -6686,7 +6686,11 @@ class StockController {
    *  rompe el frame. */
   _sfx(name) {
     try {
-      if (!this.__sdkSfx) this.__sdkSfx = createSfx(import.meta.url, () => this.game);
+      /* F335 · AUD335: la VOZ del ASTRO (risa/enfado) suena SIEMPRE —
+       * { ignoraMute: true } en la instancia (el patrón __sfxSDK del
+       * Oeste): el duck del arcade ya no la silencia a 0.0001. */
+      if (!this.__sdkSfx) this.__sdkSfx = createSfx(import.meta.url, () => this.game,
+        { ignoraMute: true });
       this.__sdkSfx.play(name);
     } catch (e) { /* sin SFX: nunca rompe */ }
   }

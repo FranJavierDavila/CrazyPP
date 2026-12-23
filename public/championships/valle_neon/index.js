@@ -1285,6 +1285,20 @@ const API = {
   resetRecords() { if (CTRL) CTRL.resetRecords(); },
   update(dt) { if (CTRL && CTRL.state) CTRL.update(dt); },
   onPoint(it) { if (CTRL) CTRL.onPoint(it); },
+  /* F335 · AUD335 · LA VOZ DE ZETA-7 (norma r57): risa al fallar el
+   * jugador un punto y enfado al perderlo el rival — por ARCHIVO (r97:
+   * el manifest publica audio.sounds → rivalSfx los toca a gain 1.0;
+   * sin archivo, síntesis de la casa como respaldo). El standee del
+   * Taller sólo tiene 4 poses: la emoción aquí es VOZ, el arte no
+   * cambia. El módulo no tenía rivalEmocion → la norma lo ignoraba en
+   * silencio y ZETA-7 era MUDO. */
+  rivalEmocion(st) {
+    const K = { laughing: 'laugh', angry: 'angry' };
+    const kind = K[st];
+    if (kind && GAME.g && GAME.g.audio && GAME.g.audio.rivalSfx) {
+      try { GAME.g.audio.rivalSfx(kind); } catch (eV335) { /* la voz jamás rompe */ }
+    }
+  },
   onMatchOver(w) { if (CTRL) CTRL.onMatchOver(w); },
   aiMul() { return CTRL ? CTRL.aiMul() : 1; },
   serveTrigger(i) { if (CTRL) CTRL.serveTrigger(i); },

@@ -1,10 +1,10 @@
 {
-  "version": "3.19.7-F334",
-  "fase": 334,
-  "faseNombre": "F334 · fase 334 · VOZ DEL RIVAL EN LOS 3 CAMPEONATOS ACTIVOS (risas y enfados): auditoría AUD334 con sonda en vivo — la risa por ARCHIVO ya arrancaba en los 3 pero el SDK la silenciaba con arcMute/_arcDucked (gain 0.0001) mientras el cauce del núcleo (Locura) nunca se silencia, y en Magia el mago fuera de duelo no sonaba (startOrb lo esconde). Curas: createSfx honra ignoraMute POR LLAMADA (doctrina createRivalVoz «voz del rival: suena SIEMPRE»); risa con ignoraMute en magia/oeste + burla del punto del forajido a 0.75; rivalEmocion del mago AUDIBLE fuera del duelo (voz sin pose); ENFADO nuevo por ARCHIVO en los 3 (enfado.mp3 sintetizado temático, loudness de la casa): clown por el cauce del núcleo (sounds.angry), mago y forajido por SDK con respaldo sintético. probe_aud334_voz2 15/15 PASS (risa+enfado por archivo y ganancia viva bajo arcMute=1) · regresión AUD18 locura 7/7 + oeste 9/9 · 0 pageerrors · física y árbitro intocados (2cefe047)",
+  "version": "3.19.8-F335",
+  "fase": 335,
+  "faseNombre": "F335 · fase 335 · SALAS DE CAMPEONATO (regla del dueño: se juega con los diseños propios de cada campeonato) + VOZ COMPLETA DEL RIVAL (risa y enfado por archivo en los 6) + ARRANQUE SIN CRASH (fin del kick del watchdog al hall)",
   "sdk": "1.6.0",
   "fecha": "2026-12-23",
-  "hub": "v3197-f334",
+  "hub": "v3198-f335",
   "manifests": {
     "oeste": 56,
     "magia": 32,
@@ -13,6 +13,6 @@
     "halloween": 4
   },
   "nota": "CH2 (fase 318 · encargo del dueño: ESTILOS TÁCTICOS Y REACCIONES REALISTAS DE IA sobre la física compartida): catálogo declarativo AI_STYLE_PROFILES (looper/chopper/allround/counter/arcade) + AI_STYLE_TUNE con kill-switches VIVOS (window.__PP_AI_STYLE · enabled=0 → legado byte a byte) en c06. La ecuación compartida NO se toca (módulo externo sin bump — patrón §180): todo vive en la capa de decisión — error de lectura del giro entrante (sesgo/ruido DETERMINISTA acotado por semilla de punto según spinRead y la intensidad del efecto), lag de reacción ante cambios bruscos de ritmo y tras ROCE de red/cinta (softNet/cintaGrazeMu ya cambian el vuelo de verdad), y firma de golpe por estilo (pesos de selección, profundidad, arco/margen de red, giro de salida con compensación del giro leído) — el blanco lo resuelve computeShotVelocityReal y el resultado bounceOnTable/vuelo. c12: selección ‹ › en AJUSTES › JUEGO (pp_aifis_v1), resolución por modo (online/calibración/tutorial = legado; entrenamiento admite; arcade SÓLO duelos locos/campeonatos con powers → si no DEGRADA a allround), DOBLES hereda, anuncio en HUD al cambiar el estilo resuelto respetando Máxima Fluidez (perf.maxFluidez) y estado aiEstiloFisico siempre expuesto. APPLICADO EN DOBLE PISTA (patrón fase 313): parche directo sobre el monolito (capas PAL1/FLU1/CH1 intactas) + espejo en fuentes c06/c12/c00. CERO asignaciones por frame (estado preasignado). ARNÉS test_aifis_estilos.mjs 31/0 + SONDA probe_aifis_live.py 13/0. Golden re-estampado (patrón _r313_regolden).",
-  "tamano": 3393911,
-  "golden": "dc3924bc5794f708f19211030bd96d9439d59bef14283a622a131753c19e5f6e"
+  "tamano": 3398562,
+  "golden": "bed5dfcbc174206673d22dfe9e85ab0a9dc7957ab71b37c598fe1026f2fce27d"
 }

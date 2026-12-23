@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""AVT5 · verificación CDN al dígito del deploy 3.19.7-F334 (fase 334, voz del
-rival: risas y ENFADOS en los 3 campeonatos activos).
+"""AVT5 · verificación CDN al dígito del deploy 3.19.8-F335 (fase 335, salas
+de campeonato + voz completa del rival + arranque sin crash).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
  2) game.html byte-exacto vs golden local dc3924bc…
@@ -14,15 +14,19 @@ Espera al rebuild de GitHub Pages (reintentos) y comprueba:
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "dc3924bc5794f708f19211030bd96d9439d59bef14283a622a131753c19e5f6e"
+GOLDEN = "bed5dfcbc174206673d22dfe9e85ab0a9dc7957ab71b37c598fe1026f2fce27d"
 GOLDEN_IK = "c514fae0ddeebde20b67bc08c84b96e9a81af2b9dee49bb4284f28f71092d977"
 TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
     "maquina": 1082280, "basico": 562212, "b_female": 652452, "clown": 584692,
     "wizard": 1113776, "forajido": 847184, "zombi": 1346816, "astro": 668284,
     "elonmusk": 1142660, "trump": 524340,
 }
-TAM_ENFADO = {  # fase 334 · los 3 enfados nuevos (al byte)
+TAM_ENFADO = {  # fase 334 + 335 · enfados por campeonato (al byte)
     "locura": 48526, "magia": 54377, "oeste": 40167,
+    "halloween": 59393, "valle_neon": 50198,
+}
+TAM_RISA_NUEVA = {  # fase 335 · risa nueva de ZETA-7 (al byte)
+    "valle_neon": 69424,
 }
 ok = True
 
@@ -52,7 +56,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.19.7-F334" in pv:
+        if "3.19.8-F335" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")
@@ -65,7 +69,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.19.7-F334", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.19.8-F335", f"version={campos.get('version')}")
 import os
 CPP_RAIZ = os.environ.get("CPP_RAIZ", "/tmp/cpp_fix")
 try:
@@ -76,13 +80,17 @@ except Exception:
     cabeza = ""
 chk(bool(cabeza) and campos.get("fuente_commit", "").startswith(cabeza),
     f"fuente_commit={campos.get('fuente_commit','')[:9]}… == HEAD local {cabeza}")
-chk(campos.get("game_sha256", "").startswith("dc3924bc"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
+chk(campos.get("game_sha256", "").startswith("4469f817"), f"game_sha256={campos.get('game_sha256','')[:12]}…")
 
 print("2) game.html byte-exacto vs golden")
 gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
 chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
-chk(b"3.19.7-F334" in gh, "sello 3.19.7-F334 dentro del game.html servido")
+chk(b"3.19.8-F335" in gh, "sello 3.19.8-F335 dentro del game.html servido")
+chk("avGlb && avGlb.atado && avGlb.root && avGlb.root.visible" in g_html,
+    "FIX-BOOT1 (null-guard del arranque, fin del kick al hall) está servido")
+chk("F335 · FIX-HALL2" in g_html,
+    "FIX-HALL2 (start roto → enterHall honesto) está servido")
 g_html = gh.decode("utf-8", "replace")
 chk("F332 · FIX-ARB1" in g_html, "el FIX-ARB1 (revocación del toque cancelado) está servido")
 chk("ppxr_trail_v1') === '1'" in g_html, "la estela OPT-IN (default OFF) está servida")
@@ -91,7 +99,7 @@ chk("avGlb.sys.ajustaFadeMundial" in g_html, "la calibración del fundido AVFADE
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.19.7-F334-voz1'" in sw, "CACHE crazypp-v3.19.7-F334-voz1")
+chk("const CACHE = 'crazypp-v3.19.8-F335-voz2'" in sw, "CACHE crazypp-v3.19.8-F335-voz2")
 chk("crazypp-v3.19.6-F333" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")
@@ -126,13 +134,16 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.19.7-F334" in idx, "badge V3.19.7-F334 en portada")
+chk("V3.19.8-F335" in idx, "badge V3.19.8-F335 en portada")
 
-print("7) VOZ del rival (fase 334): cableado + assets al byte")
+print("7) VOZ del rival (fase 334+335): cableado + assets al byte")
 CABLE = {
     "locura": ["angry: A('enfado.mp3')"],
     "magia": ["_playEnfado", "ignoraMute"],
     "oeste": ["_playEnfado", "_playLaugh(0.75)"],
+    "estacion_orbital": ["F335 · AUD335: la VOZ del ASTRO suena SIEMPRE"],
+    "halloween": ["F335: el zombi ESTRENA enfado", "angry: 'angry'"],
+    "valle_neon": ["F335 · AUD335 · LA VOZ DE ZETA-7"],
 }
 for champ, claves in CABLE.items():
     mod = get(f"championships/{champ}/index.js")
@@ -142,7 +153,11 @@ for champ, claves in CABLE.items():
     chk(len(enf) == TAM_ENFADO[champ],
         f"{champ}/enfado.mp3 {len(enf):,} B == {TAM_ENFADO[champ]:,} B")
     ris = get(f"championships/{champ}/assets/risas.mp3", binario=True)
-    chk(len(ris) > 0, f"{champ}/risas.mp3 {len(ris):,} B")
+    if champ in TAM_RISA_NUEVA:
+        chk(len(ris) == TAM_RISA_NUEVA[champ],
+            f"{champ}/risas.mp3 {len(ris):,} B == {TAM_RISA_NUEVA[champ]:,} B")
+    else:
+        chk(len(ris) > 0, f"{champ}/risas.mp3 {len(ris):,} B")
 
-print("RESULTADO:", "CDN TODO OK (3.19.7-F334)" if ok else "CON FALLOS")
+print("RESULTADO:", "CDN TODO OK (3.19.8-F335)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

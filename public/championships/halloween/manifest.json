@@ -245,7 +245,8 @@
       "laugh": "assets/risas.mp3",
       "crazy": "assets/zombi_crazy.mp3",
       "victory": "assets/zombi_victory.mp3",
-      "defeated": "assets/zombi_defeated.mp3"
+      "defeated": "assets/zombi_defeated.mp3",
+      "angry": "assets/enfado.mp3"
     }
   },
   "room": {

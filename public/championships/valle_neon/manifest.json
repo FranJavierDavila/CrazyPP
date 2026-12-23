@@ -33,7 +33,11 @@
   "assets": "Taller V3.0.3: rival + estados (idle/duelo/derrotado/triunfante), sala_*.jpg (6 planos), decor1/2.png, power_*.png, insignia.png, bso",
   "audio": {
     "music": "assets/bso.wav",
-    "musicVolume": 0.18
+    "musicVolume": 0.18,
+    "sounds": {
+      "laugh": "assets/risas.mp3",
+      "angry": "assets/enfado.mp3"
+    }
   },
   "powers": [
     {

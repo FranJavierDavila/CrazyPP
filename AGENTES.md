@@ -382,3 +382,27 @@ seco; loudness de la casa, media −15 a −17 dB). VEREDICTO AUD334-b 15/15
 (risa+enfado por archivo, ganancia viva bajo arcMute=1) · regresión AUD18
 locura 7/7 + oeste 9/9 · 0 pageerrors · golden 8daae918 (3,392,880 B) ·
 física y árbitro intocados (2cefe047).
+
+F335 · FASE 335 (2026-12-23): SALAS DE CAMPEONATO + VOZ COMPLETA DEL
+RIVAL + ARRANQUE SIN CRASH (informe del dueño: «no escucho las risas ni
+el enfado de algunos personajes... en los campeonatos no me puedes
+colocar el Hall del jugador... se juega con los diseños propios de cada
+campeonato»). CAUSA RAÍZ DEL HALL: el bloque AVFADE de _avatarTick
+(F333b) reventaba CADA FRAME hasta el bind del GLB (avGlb.root null +
+!atado) → frame sin render → watchdog REC5 en XR cerraba la sesión y
+recargaba → el jugador caía del campeonato AL HALL. CURAS: FIX-BOOT1
+(null-guards en las 2 ramas — 0 escudos en arranque, calibración F333
+intacta) · FIX-HALL2 (start roto → enterHall honesto: la cancha ya no se
+disfraza de campeonato con el arte del hall) · FIX-HALL3 (la Ola 3 del
+repo olvidó texGen++ en el callback del room del campeonato: su
+dirty-check NO re-aplicaba el ARTE PROPIO jamás — la queja exacta del
+dueño, capturada por la sonda sobre el artefacto fusionado) · VOZ 6/6 por ARCHIVO:
+orbital {ignoraMute} en la instancia SDK (el astro ya no calla bajo el
+duck), halloween ESTRENA enfado (manifest+SONIDO+DUR_Z), valle_neon
+ESTRENA voz (manifest sounds + rivalEmocion — ZETA-7 reía y se quejaba
+por síntesis→archivo). ASSETS: halloween/enfado.mp3 (1.83 s),
+valle_neon/risas.mp3 (2.14 s), valle_neon/enfado.mp3 (1.54 s) —
+loudness de la casa. VEREDICTO probe_f335_regresion 17/17 (salas
+propias en los 5 con room, risa+enfado por archivo en los 6, 0
+pageerrors). Golden 4469f817 (3,394,732 B) · sw
+crazypp-v3.19.8-F335-voz2 · física y árbitro intocados (2cefe047).

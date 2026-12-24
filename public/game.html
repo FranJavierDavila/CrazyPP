@@ -5889,11 +5889,42 @@ function fixInvertedMeshes(root) {
 
 /** v3.0.3 · Endurece el modelo tras la carga (opaco, doble cara, sin brillos
  *  metálicos falsos). Compartido por el GLB externo y el incrustado. */
+/* AAA-1 · Micro-textura procedural singleton de goma invertida de pala (128×128, 0 KB en disco) */
+let _paddleRubberTex = null;
+function getPaddleRubberTex() {
+  if (_paddleRubberTex) return _paddleRubberTex;
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#7c7c7c';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = '#9e9e9e';
+    for (let y = 0; y < 128; y += 8) {
+      const ox = (y & 8) ? 4 : 0;
+      for (let x = 0; x < 128; x += 8) {
+        ctx.beginPath();
+        ctx.arc((x + ox) % 128, y + 2, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(10, 10);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 2;
+  _paddleRubberTex = tex;
+  return tex;
+}
+
 function hardenPaddle(model) {
   const fixedMeshes = fixInvertedMeshes(model);
   if (fixedMeshes) {
     console.info(`Pala: ${fixedMeshes} malla(s) con winding/normales invertidos corregida(s)`);
   }
+  const rubTex = getPaddleRubberTex();
   model.traverse((o) => {
     if (o.isMesh) {
       // AUDIT3 · SIN SOMBRA DE PALA (petición del dueño: «la raqueta está
@@ -5928,7 +5959,11 @@ function hardenPaddle(model) {
         if (m.isMeshStandardMaterial) {
           m.metalness = Math.min(m.metalness ?? 0, 0.35);
           m.roughness = Math.max(m.roughness ?? 0.75, 0.45);
-          m.envMapIntensity = 0.9;
+          m.envMapIntensity = 1.15;
+          if (!m.normalMap && !m.bumpMap) {
+            m.bumpMap = rubTex;
+            m.bumpScale = 0.0010;
+          }
         }
       }
     }
@@ -6316,14 +6351,15 @@ function makePaddleVisual(model, mode) {
       : -PALA_BLADE_Y * PALA_SCALE;
     g.add(inst);
   } else {
-    // fallback: pala procedural si el GLB no cargara
+    // fallback: pala procedural si el GLB no cargara (AAA-1: goma micro-texturizada)
     const R = 0.0795;
+    const rubTex = getPaddleRubberTex();
     const blade = new THREE.Mesh(
       new THREE.CylinderGeometry(R, R, 0.014, 32),
       [
         new THREE.MeshStandardMaterial({ color: 0xb98a5a, roughness: 0.7, side: THREE.DoubleSide }),
-        new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.95, side: THREE.DoubleSide }),
-        new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.95, side: THREE.DoubleSide }),
+        new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.88, side: THREE.DoubleSide, bumpMap: rubTex, bumpScale: 0.0010, envMapIntensity: 1.15 }),
+        new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: 0.88, side: THREE.DoubleSide, bumpMap: rubTex, bumpScale: 0.0010, envMapIntensity: 1.15 }),
       ],
     );
     blade.rotation.x = Math.PI / 2;
@@ -6974,6 +7010,12 @@ const HAPTIC_TUNE = {
   brushSpinMin: 25,       // |spin| bola (rad/s) ≥ → carácter cepillado (= EFECTO_SPIN_MIN)
   brushAddMs: 10,         // grano del cepillado: +10 ms
   brushIntMul: 0.85,      // …y amplitud ×0.85 (roce, no martillazo)
+  brushTailDelayMs: 16,   // AAA-1 · cola tangencial tras golpe con spin fuerte (ms)
+  brushTailDurMs: 22,     // AAA-1 · duración de la cola de cepillado (ms)
+  brushTailIntMul: 0.42,  // AAA-1 · intensidad relativa de la cola de cepillado
+  edgeTailDelayMs: 20,    // AAA-1 · toque secundario hueco del canto/mango (ms)
+  edgeTailDurMs: 18,      // AAA-1 · duración del eco del canto (ms)
+  edgeTailIntMul: 0.34,   // AAA-1 · intensidad relativa del eco del canto
   tableHaptic: 0,         // 0 = el bote en mesa NO vibra el mando (solo vibra el contacto con pala)
   netHaptic: 0,           // 0 = el roce en red NO vibra el mando
   tableCoolMs: 15,        // UN pulso por bote: mismo guard 15 ms del audio (SON7)
@@ -7411,6 +7453,72 @@ function bolaAspectoPorId(id) {
  *  de stick ya es dificultad, B modo, A/X mano de la pala — v2.78: la tecla
  *  Y queda ANULADA, ya no lanza el entrenamiento).
  * ===================================================================== */
+/* =====================================================================
+ *  AAA-1 · IBL / PMREM DINÁMICO POR SALA, HALL Y CAMPEONATO
+ *  Reemplaza el RoomEnvironment() genérico por un entorno de reflejos
+ *  coherente con cada pabellón, hall y campeonato (coste 0 ms/frame:
+ *  se hornea 1 sola vez por clave con caché LRU ≤ 4 y se libera).
+ * ===================================================================== */
+const ARENA_IBL_PRESETS = {
+  pabellon:         { bg: 0x16191f, ceil: 0x232832, wall: 0x20252d, floor: 0x3c3229, lampA: 0xfff2dc, lampB: 0xffe4b8, stripA: 0xe8b45a, stripB: 0xd8a24a, intensity: 0.85 },
+  anfitrion:        { bg: 0x1b1714, ceil: 0x2b241f, wall: 0x26201c, floor: 0x423326, lampA: 0xfff0d6, lampB: 0xffd7a3, stripA: 0xf0be6c, stripB: 0x9fc4ff, intensity: 0.85 },
+  cabana:           { bg: 0x1c120b, ceil: 0x2d1d12, wall: 0x332116, floor: 0x4d311f, lampA: 0xffcf8c, lampB: 0xff9a44, stripA: 0xff7e2e, stripB: 0x99b8d9, intensity: 0.88 },
+  neon:             { bg: 0x060814, ceil: 0x0c1026, wall: 0x0d1022, floor: 0x12152a, lampA: 0x48f0ff, lampB: 0xff3fa4, stripA: 0x35f0ff, stripB: 0xff3fa4, intensity: 0.90 },
+  observatorio:     { bg: 0x070d1c, ceil: 0x101d38, wall: 0x0e1829, floor: 0x142033, lampA: 0xcce4ff, lampB: 0x6ea8ff, stripA: 0x5ec8ff, stripB: 0x9a7cff, intensity: 0.82 },
+  dojo:             { bg: 0x1d1610, ceil: 0x2d2219, wall: 0x31261b, floor: 0x4b3826, lampA: 0xffe4b5, lampB: 0xffc878, stripA: 0xe86c4a, stripB: 0xf2c97d, intensity: 0.86 },
+  rascacielos:      { bg: 0x121b28, ceil: 0x1e2c40, wall: 0x1b2636, floor: 0x273240, lampA: 0xeef5ff, lampB: 0xffc288, stripA: 0x78b8ff, stripB: 0xff9955, intensity: 0.92 },
+  atardecer:        { bg: 0x1f1116, ceil: 0x321c22, wall: 0x3b2430, floor: 0x4e3528, lampA: 0xffcfa0, lampB: 0xff8a5c, stripA: 0xff9666, stripB: 0xffc278, intensity: 0.86 },
+  artico:           { bg: 0x121d24, ceil: 0x243844, wall: 0x20313b, floor: 0x344652, lampA: 0xffffff, lampB: 0xcceeff, stripA: 0x8fd3e8, stripB: 0xdff4ff, intensity: 0.92 },
+  nocturna:         { bg: 0x060a12, ceil: 0x0e1828, wall: 0x0e1522, floor: 0x151e2c, lampA: 0xc4dcff, lampB: 0x7aa4e8, stripA: 0x6f9fe8, stripB: 0x9fc4ff, intensity: 0.78 },
+  oeste:            { bg: 0x22150c, ceil: 0x362214, wall: 0x3e2a1a, floor: 0x5c3e26, lampA: 0xffe0a8, lampB: 0xffaa52, stripA: 0xe88a3c, stripB: 0xffd07a, intensity: 0.90 },
+  locura:           { bg: 0x1a0c1c, ceil: 0x2e1530, wall: 0x281426, floor: 0x3c1e2e, lampA: 0xffe89e, lampB: 0xff5288, stripA: 0xffcc33, stripB: 0x35e0ff, intensity: 0.88 },
+  magia:            { bg: 0x100820, ceil: 0x1d0f3a, wall: 0x180e2b, floor: 0x221438, lampA: 0xd8a8ff, lampB: 0x5ef0ff, stripA: 0xb65cff, stripB: 0x40e8ff, intensity: 0.88 },
+  halloween:        { bg: 0x0c1414, ceil: 0x172422, wall: 0x151d1c, floor: 0x1f2822, lampA: 0x8ef2d8, lampB: 0xff8028, stripA: 0xff7020, stripB: 0x6ee8c0, intensity: 0.84 },
+  valle_neon:       { bg: 0x050716, ceil: 0x0c102a, wall: 0x0a0d20, floor: 0x10132a, lampA: 0x3cf5ff, lampB: 0xff2fa8, stripA: 0x2ee8ff, stripB: 0xff2fa8, intensity: 0.92 },
+  estacion_orbital: { bg: 0x09111c, ceil: 0x142438, wall: 0x111c29, floor: 0x1c2836, lampA: 0xeaf6ff, lampB: 0x62d6ff, stripA: 0x56d4ff, stripB: 0xffffff, intensity: 0.94 },
+};
+function buildArenaEnvScene(p) {
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(p.bg);
+  const disposables = [];
+  const track = (geo, mat) => { disposables.push(geo, mat); return new THREE.Mesh(geo, mat); };
+  const hdrMat = (hex, mul) => {
+    const c = new THREE.Color(hex).multiplyScalar(mul);
+    return new THREE.MeshBasicMaterial({ color: c });
+  };
+  // Caja envolvente (suelo, techo y paredes)
+  const roomGeo = new THREE.BoxGeometry(10, 6, 12);
+  const wallMat = new THREE.MeshBasicMaterial({ color: p.wall, side: THREE.BackSide });
+  const ceilMat = new THREE.MeshBasicMaterial({ color: p.ceil, side: THREE.BackSide });
+  const floorMat = new THREE.MeshBasicMaterial({ color: p.floor, side: THREE.BackSide });
+  disposables.push(roomGeo, wallMat, ceilMat, floorMat);
+  const box = new THREE.Mesh(roomGeo, [wallMat, wallMat, ceilMat, floorMat, wallMat, wallMat]);
+  box.position.set(0, 1.5, 0);
+  s.add(box);
+  // 2 paneles cenitales HDR para reflejos especulares nítidos sobre mesa y postes
+  const lampGeo = new THREE.PlaneGeometry(3.2, 1.2);
+  const lA = track(lampGeo, hdrMat(p.lampA, 2.6));
+  lA.rotation.x = Math.PI / 2; lA.position.set(0, 4.4, -1.6); s.add(lA);
+  const lB = track(lampGeo, hdrMat(p.lampB, 2.3));
+  lB.rotation.x = Math.PI / 2; lB.position.set(0, 4.4, 1.6); s.add(lB);
+  // 2 tiras laterales de acento
+  const stripGeo = new THREE.PlaneGeometry(7.2, 0.45);
+  const sL = track(stripGeo, hdrMat(p.stripA, 1.9));
+  sL.rotation.y = Math.PI / 2; sL.position.set(-4.9, 2.1, 0); s.add(sL);
+  const sR = track(stripGeo, hdrMat(p.stripB, 1.9));
+  sR.rotation.y = -Math.PI / 2; sR.position.set(4.9, 2.1, 0); s.add(sR);
+  // 1 panel frontal suave de relleno
+  const frontGeo = new THREE.PlaneGeometry(4.8, 1.8);
+  const fP = track(frontGeo, hdrMat(p.lampA, 1.15));
+  fP.position.set(0, 2.3, -5.9); s.add(fP);
+  return {
+    scene: s,
+    dispose() {
+      for (const d of disposables) { try { d.dispose(); } catch { /* */ } }
+    },
+  };
+}
+
 const ROOM_THEMES = [
   {
     key: 'pabellon', name: 'Pabellón', nameKey: 'theme_pabellon', emoji: '🏓',
@@ -11813,13 +11921,47 @@ function createRoom() {
   return g;
 }
 
+/* AAA-1 · Micro-textura procedural ITTF singleton para la mesa (256×256, 0 KB en disco) */
+let _tableMicroTex = null;
+function getTableMicroGrainTex() {
+  if (_tableMicroTex) return _tableMicroTex;
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    const img = ctx.createImageData(256, 256);
+    const d = img.data;
+    let seed = 0x51A7C3E9;
+    for (let i = 0; i < 256 * 256; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const n = (seed >>> 24) & 31; // 0..31 -> 118..149 (grano mate-satinado sutil)
+      const v = 118 + n;
+      const o = i * 4;
+      d[o] = v; d[o + 1] = v; d[o + 2] = v; d[o + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 10);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.anisotropy = 2;
+  _tableMicroTex = tex;
+  return tex;
+}
+
 function createTable() {
   const g = new THREE.Group();
   const topY = DIMS.tableTopY;
   const L = DIMS.tableHalfLength * 2;
   const W = DIMS.tableHalfWidth * 2;
+  const microTex = getTableMicroGrainTex();
 
-  const topMat = new THREE.MeshStandardMaterial({ color: COLORS.tableBlue, roughness: 0.55, metalness: 0.05 });
+  const topMat = new THREE.MeshStandardMaterial({
+    color: COLORS.tableBlue, roughness: 0.50, metalness: 0.07, envMapIntensity: 1.15,
+    roughnessMap: microTex, bumpMap: microTex, bumpScale: 0.0006,
+  });
   const top = new THREE.Mesh(new THREE.BoxGeometry(W, DIMS.tableThickness, L), topMat);
   top.name = 'ppTableTop';   // v2.56: los campeonatos pueden teñir la superficie (y restaurarla)
   top.position.set(0, topY - DIMS.tableThickness / 2, DIMS.tableCenterZ);
@@ -11828,7 +11970,7 @@ function createTable() {
   g.add(freezeStatic(top));
 
   // Ola 3: las 5 líneas blancas fusionadas en 1 sola malla (−4 draw calls)
-  const lineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.02, envMapIntensity: 0.85 });
   const lineH = 0.002;
   const lineGeos = [
     [W, 0.02, 0, -DIMS.tableHalfLength + 0.01],
@@ -11915,7 +12057,8 @@ function createTable() {
   g.add(freezeStatic(band));
 
   // Ola 3: los 2 postes de red fusionados en 1 sola malla (−1 draw call)
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x30343a, roughness: 0.4, metalness: 0.6 });
+  // AAA-1: acero cepillado realista con reflejos IBL de la sala
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x383e46, roughness: 0.28, metalness: 0.85, envMapIntensity: 1.35 });
   const postGeos = [-DIMS.netHalfWidth, DIMS.netHalfWidth].map((px) =>
     new THREE.CylinderGeometry(0.012, 0.012, DIMS.netTopY - topY + 0.02, 12).translate(px, 0, 0)
   );
@@ -12022,20 +12165,24 @@ function bolaTex(tipo) {
    * en el bundle. La ganancia sube aparte en c12 (0.14 → 0.45). */
   if (tipo === 'blanca' || tipo === 'naranja' || tipo === 'menta' || tipo === 'neon') {
     c.fillStyle = '#ffffff'; c.fillRect(0, 0, 512, 256);
-    // costura ecuatorial (el reborde de la bola de poliplástico)
-    c.strokeStyle = 'rgba(58,50,42,0.32)'; c.lineWidth = 3;
-    c.beginPath(); c.moveTo(0, 128); c.lineTo(512, 128); c.stroke();
-    // marca de fábrica en dos caras opuestas (U=0.25 y U=0.75)
-    c.fillStyle = 'rgba(58,50,42,0.5)';
+    // AAA-1 · costura ecuatorial doble trazo (luz + sombra) de poliplástico
+    c.strokeStyle = 'rgba(42,36,30,0.34)'; c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(0, 127); c.lineTo(512, 127); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.45)'; c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(0, 129.5); c.lineTo(512, 129.5); c.stroke();
+    // emblema de competición ★★★ + CRAZY 40+ en dos caras opuestas (U=0.25 y U=0.75)
+    c.fillStyle = 'rgba(34,30,26,0.72)';
     for (const mx of [128, 384]) {
       c.save();
-      c.translate(mx, 116); c.rotate(-0.5);
+      c.translate(mx, 108); c.rotate(-0.45);
       c.beginPath(); c.ellipse(0, -8, 11, 14, 0, 0, Math.PI * 2); c.fill();
       c.fillRect(-2.5, 2, 5, 17);
       c.restore();
-      c.font = '700 17px Outfit, system-ui, sans-serif';
+      c.font = '700 13px Outfit, system-ui, sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText('CRAZY', mx, 158);
+      c.fillText('★★★', mx, 138);
+      c.font = '800 17px Outfit, system-ui, sans-serif';
+      c.fillText('CRAZY 40+', mx, 156);
     }
   }
   if (tipo === 'estrellas') {
@@ -12174,7 +12321,7 @@ function applyBallSkin(mesh, skin) {
   }
   if (mat.map) { mat.map.needsUpdate = true; }
   try { mat.color.setHex(skin.color); } catch { /* */ }
-  try { mat.roughness = skin.rough; mat.metalness = skin.metal; } catch { /* */ }
+  try { mat.roughness = skin.rough; mat.metalness = skin.metal; mat.envMapIntensity = 1.10; } catch { /* */ }
   try { mat.emissive.setHex(skin.emis); mat.emissiveIntensity = skin.emisInt; } catch { /* */ }
   try { mat.needsUpdate = true; } catch { /* */ }
   // aro de Saturno (hijo decorativo — la física vive en ball.pos, intacta)
@@ -15869,6 +16016,11 @@ function createChampRoom(game) {
     const sig = activeId + '|' + hb + '|' + variantTint + '|' + texGen;
     if (sig === lastSig) return;
     lastSig = sig;
+    // AAA-1 · sincronizar reflejos IBL/PMREM y acústica de sala solo al cambiar la firma (0 ms/frame en rally)
+    try {
+      const envKey = activeId || (hb ? (hb.replace(/^assets\/hall\/|\/$/g, '') || 'anfitrion') : '') || game.theme || 'pabellon';
+      if (typeof game.setArenaEnvironment === 'function') game.setArenaEnvironment(envKey);
+    } catch { /* cosmético */ }
     const champTex = (k) => (set && set.texs[k]) || null;
     const hallTex = (k) => (hallSet && hallSet.texs[k]) || null;
     const eff = (k) => champTex(k) || hallTex(k) || defaultTexs[k] || null;
@@ -20547,11 +20699,14 @@ class PingPongGame {
     this.rig = new THREE.Group();
     this.scene.add(this.rig);
 
-    // Entorno PBR para que la pala (materiales metálicos/texturizados) luzca real
+    // Entorno PBR dinámico AAA-1 (IBL/PMREM propio por sala, hall y campeonato con caché LRU ≤ 4)
+    this._pmrem = null;
+    this._iblCache = new Map();
+    this._iblKey = '';
     try {
-      const pmrem = new THREE.PMREMGenerator(this.renderer);
-      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this._pmrem = new THREE.PMREMGenerator(this.renderer);
       this.scene.environmentIntensity = 0.75;
+      this.setArenaEnvironment('pabellon');
     } catch { /* si falla, iluminación clásica */ }
 
     this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.05, 60);
@@ -21351,6 +21506,12 @@ class PingPongGame {
     this.events = [];
     this.lastTime = -1;
     this.orbitAngle = 0.7;
+    // AAA-1 · pose horizontal 6DOF de cabeza para paneo estéreo (sin allocations)
+    this._headPosX = 0;
+    this._headPosZ = DIMS.tableCenterZ + DIMS.tableHalfLength + 0.55;
+    this._headRightX = 1;
+    this._headRightZ = 0;
+    this._hapTailTimer = 0;
     this.recenterFrames = 0;
     this.aiServeTimer = 1.3;
     this.demoServeTimer = 1.2;
@@ -23312,6 +23473,51 @@ class PingPongGame {
     }
   }
 
+  /** AAA-1 · IBL/PMREM dinámico por sala, hall y campeonato (LRU ≤ 4) + acústica de sala */
+  setArenaEnvironment(key) {
+    const raw = (typeof key === 'string' && key.trim()) ? key.trim().toLowerCase() : 'pabellon';
+    const k = Object.prototype.hasOwnProperty.call(ARENA_IBL_PRESETS, raw) ? raw : 'pabellon';
+    const acOpts = {
+      passthrough: !!(this.inAR && this.pstOn),
+      perfMax: !!(this.perf && this.perf.maxFluidez),
+    };
+    if (this._iblKey === k) {
+      try { this.audio?.setArenaAcoustics?.(k, acOpts); } catch { /* */ }
+      return;
+    }
+    if (!this._pmrem) return;
+    if (!this._iblCache) this._iblCache = new Map();
+    const cache = this._iblCache;
+    let rt = cache.get(k);
+    if (rt) {
+      cache.delete(k);
+      cache.set(k, rt);
+    } else {
+      const preset = ARENA_IBL_PRESETS[k];
+      let env = null;
+      try {
+        env = buildArenaEnvScene(preset);
+        rt = this._pmrem.fromScene(env.scene, 0.04);
+      } catch {
+        rt = null;
+      } finally {
+        if (env) env.dispose();
+      }
+      if (!rt) return;
+      cache.set(k, rt);
+      while (cache.size > 4) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey === k) break;
+        const oldRt = cache.get(oldestKey);
+        cache.delete(oldestKey);
+        try { oldRt?.dispose?.(); } catch { /* */ }
+      }
+    }
+    this.scene.environment = rt.texture;
+    this._iblKey = k;
+    try { this.audio?.setArenaAcoustics?.(k, acOpts); } catch { /* */ }
+  }
+
   /** Recolorea sala + luces + fondo/niebla con el tema dado. En passthrough
    *  (inAR) la sala está oculta y el fondo es null: solo toca las luces. */
   applyTheme(key) {
@@ -23351,6 +23557,11 @@ class PingPongGame {
     }
     this.scene.environmentIntensity = t.envInt;
     if (this.champRoom && this.champRoom.invalidate) this.champRoom.invalidate();
+    try {
+      const hasChamp = !!(this.champs && this.champs.activeId);
+      const hasHall = !!(typeof this.hallBasePartido === 'function' && this.hallBasePartido());
+      if (!hasChamp && !hasHall) this.setArenaEnvironment(t.key);
+    } catch { /* */ }
     if (!(this.inAR && this.pstOn)) {   // v3.6.43: el passthrough canjea fondo/niebla
       if (this.scene.background?.isColor) this.scene.background.set(t.bg);
       if (this.scene.fog) {
@@ -47101,7 +47312,7 @@ class PingPongGame {
   // desde la sesión XR y se prueban las distintas APIs de actuador.
   haptic(index, strength, ms = 45) {
     if (this.hapticsOn === false) return false;   // v2.50: ajuste de confort
-    const s = Math.min(1, Math.max(0.2, strength));
+    const s = Math.min(1, Math.max(0.12, strength));
     const hand = this.handOf?.[index] || (index === 0 ? 'right' : 'left');
     const gps = [];
     // 1) fuente en vivo de la sesión (fuente de verdad)
@@ -51581,6 +51792,27 @@ class PingPongGame {
       if (this.blob && this.blob.visible) this.blob.visible = false;
       if (this.trailObj && this.trailObj.visible) this.trailObj.visible = false;
     }
+    // AAA-1 · actualizar pose horizontal 6DOF de la cabeza (1 vez/frame, 0 allocations)
+    if (presenting && this.renderer && this.renderer.xr) {
+      try {
+        const xrCam = this.renderer.xr.getCamera();
+        xrCam.getWorldPosition(_headPosTmp);
+        xrCam.getWorldQuaternion(_headQuatTmp);
+        _headRightTmp.set(1, 0, 0).applyQuaternion(_headQuatTmp);
+        const hLen = Math.hypot(_headRightTmp.x, _headRightTmp.z);
+        if (hLen > 1e-4) {
+          this._headRightX = _headRightTmp.x / hLen;
+          this._headRightZ = _headRightTmp.z / hLen;
+          this._headPosX = _headPosTmp.x;
+          this._headPosZ = _headPosTmp.z;
+        }
+      } catch { /* mantener última pose válida */ }
+    } else {
+      this._headRightX = 1;
+      this._headRightZ = 0;
+      this._headPosX = 0;
+      this._headPosZ = DIMS.tableCenterZ + DIMS.tableHalfLength + 0.55;
+    }
     this.processEvents(this.events);
     if (this.net.online) this.net.collectEvents(this.events);
     // FIS3 · RED BLANDA: meneo amortiguado de la malla/cinta (coste ~0
@@ -52366,6 +52598,18 @@ class PingPongGame {
       if (aroS) {
         const kAro = wMag > 22 ? Math.min((wMag - 22) / 55, 1) * 0.75 : 0;
         if (kAro > 0.004) {
+          // AAA-1 · tinte cromático por efecto real (topspin/backspin/sidespin, 0 allocations)
+          let aroHex = 0x7fd4ff;
+          if (this.ball && this.ball.vel) {
+            _spinCrossTmp.crossVectors(spin, this.ball.vel);
+            const lift = _spinCrossTmp.y;
+            if (lift < -0.6) aroHex = 0xff8a3d;
+            else if (lift > 0.6) aroHex = 0x4fd8ff;
+            else if (Math.abs(spin.y) > 14) aroHex = 0xb47dff;
+          } else if (Math.abs(spin.y) > 14) {
+            aroHex = 0xb47dff;
+          }
+          aroS.material.color.setHex(aroHex);
           _spinAroAlign.setFromUnitVectors(_ringZ, _ballSpinAxis);
           _spinAroQ.copy(m.quaternion).invert().multiply(_spinAroAlign);
           aroS.quaternion.copy(_spinAroQ);
@@ -52418,6 +52662,7 @@ class PingPongGame {
       ? hallVariantePorId(this._hallPeer.hv)
       : this._hallVarDef();
     try { applyHallVariant(this.hallGroup, hvTgt.base); } catch (eHV) { /* */ }
+    try { this.setArenaEnvironment(hvTgt.id); } catch (eIBL) { /* */ }
     // r32 · MÚSICA AMBIENTAL DEL SALÓN: la variante ACTIVA (local = la
     // tuya; visita online = LA DEL ANFITRIÓN, mismo criterio del arte)
     // suena mientras la estancia esté abierta. El canal hall (c03) es el
@@ -56277,9 +56522,15 @@ class PingPongGame {
    *  Sólo posición X: el eje Z (profundidad hacia el rival) NO toca jamás
    *  ganancia ni pan — equal-power mantiene la energía constante entre
    *  lados. Nada de PannerNode 3D ni rolloff en ningún sitio. */
-  _panDe(x) {
+  _panDe(x, z) {
     const PA = CONFIG_AUDIO.sfx.pan;
-    return THREE.MathUtils.clamp(x / PA.divisor, -PA.techo, PA.techo);
+    if (z === undefined || !Number.isFinite(z) ||
+        !(this.renderer && this.renderer.xr && this.renderer.xr.isPresenting)) {
+      return THREE.MathUtils.clamp(x / PA.divisor, -PA.techo, PA.techo);
+    }
+    const lat = (x - this._headPosX) * this._headRightX +
+                (z - this._headPosZ) * this._headRightZ;
+    return THREE.MathUtils.clamp(lat / PA.divisor, -PA.techo, PA.techo);
   }
 
   /* AUD18 · payload REUTILIZADO para la capa de modulación de audio
@@ -56318,7 +56569,7 @@ class PingPongGame {
       // (CONFIG_AUDIO.sfx.pan vía _panDe) y la Z del rival NO toca jamás
       // ganancia ni pan — equal-power mantiene la energía constante entre
       // lados (0 dB). El arnés test_son8_igualdad.mjs lo demuestra.
-      const pan = this._panDe(e.pos.x);
+      const pan = this._panDe(e.pos.x, e.pos.z);
       switch (e.type) {
         case 'table':
           // v2.34: anti-spam de bote — la física puede emitir ráfagas de
@@ -56631,14 +56882,37 @@ class PingPongGame {
                 (vHap / HAPTIC_TUNE.paddleScale) *
                 (offH > HAPTIC_TUNE.edgeOffC ? HAPTIC_TUNE.edgeIntMul : 1.0),
                 HAPTIC_TUNE.paddleMin, 1.0);
-              if (HAPTIC_TUNE.on && !e.soft && this.ball && this.ball.spin &&
-                  this.ball.spin.length() >= HAPTIC_TUNE.brushSpinMin) {
+              const spinMag = (this.ball && this.ball.spin) ? this.ball.spin.length() : 0;
+              if (HAPTIC_TUNE.on && !e.soft && spinMag >= HAPTIC_TUNE.brushSpinMin) {
                 hDur += HAPTIC_TUNE.brushAddMs;
                 hInt *= HAPTIC_TUNE.brushIntMul;
               }
               this.haptic(e.paddleIndex,
                 arkOn ? Math.min(1, 0.68 + hInt * 0.5) : hInt,
                 arkOn ? 85 : hDur);
+              // AAA-1 · envolvente háptica diferencial multi-fase (1 cola máx., sin solapamientos)
+              if (HAPTIC_TUNE.on && !arkOn && !e.soft) {
+                if (this._hapTailTimer) {
+                  clearTimeout(this._hapTailTimer);
+                  this._hapTailTimer = 0;
+                }
+                const handIdx = e.paddleIndex;
+                if (spinMag >= HAPTIC_TUNE.brushSpinMin && offH <= HAPTIC_TUNE.edgeOffC) {
+                  const tailInt = hInt * HAPTIC_TUNE.brushTailIntMul;
+                  const tailDur = HAPTIC_TUNE.brushTailDurMs;
+                  this._hapTailTimer = window.setTimeout(() => {
+                    this._hapTailTimer = 0;
+                    try { this.haptic(handIdx, tailInt, tailDur); } catch { /* */ }
+                  }, HAPTIC_TUNE.brushTailDelayMs);
+                } else if (offH > HAPTIC_TUNE.edgeOffC) {
+                  const tailInt = hInt * HAPTIC_TUNE.edgeTailIntMul;
+                  const tailDur = HAPTIC_TUNE.edgeTailDurMs;
+                  this._hapTailTimer = window.setTimeout(() => {
+                    this._hapTailTimer = 0;
+                    try { this.haptic(handIdx, tailInt, tailDur); } catch { /* */ }
+                  }, HAPTIC_TUNE.edgeTailDelayMs);
+                }
+              }
               // HAP1 · game feel CONTENIDO y reversible: chispas de la skin
               // en el punto de contacto cuando el golpe es FUERTE (pegada
               // real ≥ flashSalida) o va al CANTO (offH > edgeOffC) — pool
@@ -56804,6 +57078,10 @@ const BOLA_SPIN_AX = new THREE.Vector3();
  * visual (cuaternión exacto 1:1 físico, cero asignaciones por frame). */
 const _ballSpinAxis = new THREE.Vector3();
 const _ballSpinQ = new THREE.Quaternion();
+const _spinCrossTmp = new THREE.Vector3();
+const _headPosTmp = new THREE.Vector3();
+const _headQuatTmp = new THREE.Quaternion();
+const _headRightTmp = new THREE.Vector3();
 // BLOC1 · PARTE 1/3 · temporales preasignados del tick (CERO allocations
 // por frame: el contrato del bucle caliente se mantiene)
 const _ringZ = new THREE.Vector3(0, 0, 1);        // eje local del toro del aro de spin

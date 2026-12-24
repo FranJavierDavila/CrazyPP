@@ -39,11 +39,12 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
      `python3 scripts/gen_mod90.py` y valida byte a byte (`cmp`) entre
      `src/.../modules/` y `public/modules/`.
      **PROHIBIDO editar `public/modules/physics_engine.js` a mano.**
-   - **Invariantes de rendimiento VR (90–120 FPS):** ejecutar siempre
-     `node scripts/check_perf_invariants.mjs` (debe terminar con código 0 y
-     todas las comprobaciones en verde). Si añades/editas `.glb` o texturas
-     de sala/UI, pasar antes `scripts/opt_avatar_glbs.mjs` o
-     `scripts/opt_scene_assets.mjs`.
+   - **Invariantes de rendimiento VR (90–120 FPS) y estándares AAA-1:** ejecutar
+     siempre `node scripts/check_perf_invariants.mjs` (debe terminar con código
+     0 y todas las comprobaciones en verde, incluida la **paridad byte a byte**
+     entre `src/game/modules/` y `public/modules/` para `avatar_ik.js` y
+     `audio_engine.js`). Si añades/editas `.glb` o texturas de sala/UI, pasar
+     antes `scripts/opt_avatar_glbs.mjs` o `scripts/opt_scene_assets.mjs`.
    - Humo local: `scripts/qa_r46_humo_gobernador.py` o arnés equivalente con
      navegador real: cero `pageerror`, cero `console.error`, peticiones OK,
      sin 4xx nuevos.
@@ -63,6 +64,19 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   `updateBoneChain`, dirty-check `champRoom` con `texGen++` y límites de peso
   de `.glb`/PNG/JPG). Todo PR/commit que toque `public/` o `src/game/` DEBE
   pasar `node scripts/check_perf_invariants.mjs`.
+- **Estándares AAA-1 y paridad de módulos espejo (`AGENTS.md §2.6`):**
+  PROHIBIDO reintroducir `new RoomEnvironment()` estático (usar siempre
+  `ARENA_IBL_PRESETS` + `setArenaEnvironment` con caché LRU ≤ 4 y registrar
+  preset en todo hall/tema/campeonato nuevo); Hero PBR solo en mesa/pala/bola
+  (`getTableMicroGrainTex`, `getPaddleRubberTex`, costura + `★★★` / `CRAZY 40+`,
+  `ppSpinAro` cromático sin allocations); Audio 3D respetando SON7/SON8
+  (`StereoPannerNode` seco sin rolloff Z + `ConvolverNode` paralelo
+  `ARENA_ACOUSTICS` con bypass en passthrough/`maxFluidez` y limpieza en
+  `_resetPools()` + paneo 6DOF `_panDe(x, z)`); háptica diferencial con
+  `_hapTailTimer` anti-solapamiento (`tableHaptic: 0`, `netHaptic: 0`); y
+  **paridad byte a byte** obligatoria entre `src/game/modules/` y
+  `public/modules/` (`avatar_ik.js`, `audio_engine.js`, `net_engine.js`,
+  `net_server.js`).
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
   `src/`, espera.

@@ -60,6 +60,30 @@ Cualquier agente (incluidos agentes de `z.ai`) que toque el juego VR (`public/ga
 
 ---
 
+## 2.6 Estándares AAA-1 de Calidad Visual, Acústica y Háptica VR (obligatorios)
+
+Todo agente (incluidos agentes de `z.ai`) que cree o modifique salas, halls, campeonatos, materiales de juego, audio o háptica **DEBE cumplir siempre estos 5 estándares** sin degradar los 90–120 FPS de §2.5:
+
+1. **IBL/PMREM dinámico por sala (`ARENA_IBL_PRESETS` + `setArenaEnvironment`):**
+   - **PROHIBIDO** volver a usar `new RoomEnvironment()` estático en `PingPongGame`.
+   - Mantener caché LRU **≤ 4** entornos horneados (con `dispose()` al expulsar y al destruir la escena temporal).
+   - **Todo hall, tema o campeonato nuevo** DEBE registrar su entrada en `ARENA_IBL_PRESETS` (con colores coherentes de cielo/pared/suelo/focos/tiras HDR).
+2. **Hero PBR solo en los 3 objetos protagonistas (mesa, pala, bola):**
+   - **Mesa (`createTable`):** mantener `getTableMicroGrainTex()` (`roughnessMap` + `bumpMap` sutil) en `topMat` y acero cepillado PBR en `postMat` (`metalness: 0.85, roughness: 0.28, envMapIntensity: 1.35`). El resto de la sala sigue en `MeshLambertMaterial` / `MeshBasicMaterial`.
+   - **Pala (`hardenPaddle` / `makePaddleVisual`):** mantener `getPaddleRubberTex()` como `bumpMap` por defecto (si no hay `normalMap`/`bumpMap` propio) y `envMapIntensity: 1.15`, con `castShadow = false`.
+   - **Bola (`bolaTex` / `applyBallSkin` / `_bolaSpinTick`):** mantener costura ecuatorial doble + emblema `★★★` / `CRAZY 40+` en las bolas planas, `envMapIntensity: 1.10`, geometría `24×16` y tinte cromático de `ppSpinAro` por eje real de efecto con `_spinCrossTmp` (**0 allocations** en `animate()`).
+3. **Audio 3D AAA compatible con SON7/SON8 (`audio_engine.js` + `game.html`):**
+   - La **vía seca** (`StereoPannerNode`) **NO** puede sustituirse por `PannerNode` con rolloff Z (igual volumen en lado propio y rival).
+   - Mantener el envío paralelo `ConvolverNode` procedural (`ARENA_ACOUSTICS` + `setArenaAcoustics`), con bypass automático en `passthrough` y `perf.maxFluidez`, y limpieza de `_revIRCache` / `_revActiveKey` en `_resetPools()`. **Todo hall, tema o campeonato nuevo** DEBE registrar su preset en `ARENA_ACOUSTICS`.
+   - Mantener el paneo horizontal 6DOF ligado a la pose real de la cabeza (`_headRightX`, `_headRightZ`, `_panDe(x, z)`) actualizado una sola vez por frame sin asignaciones.
+4. **Háptica diferencial multi-fase (`HAPTIC_TUNE` + `_hapTailTimer`):**
+   - Mantener `tableHaptic: 0`, `netHaptic: 0` y el kill-switch `HAPTIC_TUNE.on`.
+   - Mantener la guarda única `_hapTailTimer` (`clearTimeout` antes de programar) para que la cola tangencial de cepillado (`brushTailDelayMs`) y el eco del canto (`edgeTailDelayMs`) nunca se solapen ni generen zumbidos.
+5. **Paridad obligatoria byte a byte de módulos espejo:**
+   - Cualquier cambio en `public/modules/<mod>` o `src/game/modules/<mod>` (`avatar_ik.js`, `audio_engine.js`, `net_engine.js`, `net_server.js`) **DEBE** dejar ambos archivos **idénticos byte a byte**. `scripts/check_perf_invariants.mjs` falla si divergen.
+
+---
+
 ## 3. Regla de cero duplicidades
 
 - **Telemetría:** Existe **UN ÚNICO** receptor (`POST /api/telemetry/ingest`) y **UN ÚNICO** panel (`/admin/telemetry`). No crear nuevos dashboards HTML sueltos (`telemetria.html`, `metrics.html`) ni microservicios extra en puertos nuevos.
@@ -90,5 +114,6 @@ REGLAS ESTRICTAS:
 4. En `hub/` (Next.js 16 + Turbopack), los componentes `"use client"` solo pueden usar `import type` al importar módulos que usen `node:fs`.
 5. No dupliques sistemas existentes (telemetría unificada en `/api/telemetry/ingest` y `/admin/telemetry`, admin bajo `HUB_ADMIN_TOKEN`, correo en `hub/src/lib/mailer.ts`).
 6. RESPETA SIEMPRE las reglas de rendimiento VR 90–120 FPS (AGENTS.md §2.5): 0 PointLights, stencil:false, sombras estáticas horneadas (castShadow=false en bola/palas/avatares/troqueles), techos MeshBasicMaterial + paredes/suelo MeshLambertMaterial + AmbientLight, sin discard ni castShadow en avatar_ik.js, updateBoneChain en IK, texGen++ en champRoom si cargas texturas, y assets optimizados (opt_avatar_glbs.mjs / opt_scene_assets.mjs).
-7. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
+7. RESPETA SIEMPRE los estándares AAA-1 (AGENTS.md §2.6): IBL/PMREM dinámico por sala (`ARENA_IBL_PRESETS` + `setArenaEnvironment`, LRU ≤ 4, sin `new RoomEnvironment()` estático), Hero PBR solo en mesa/pala/bola (`getTableMicroGrainTex`, `getPaddleRubberTex`, `★★★`/`CRAZY 40+`, `ppSpinAro` con `_spinCrossTmp`), Audio 3D compatible SON7/SON8 (`StereoPannerNode` seco sin rolloff Z + `ConvolverNode` paralelo `ARENA_ACOUSTICS` + paneo 6DOF `_panDe(x, z)`), háptica diferencial (`HAPTIC_TUNE` + `_hapTailTimer`, manteniendo `tableHaptic: 0` y `netHaptic: 0`), y paridad byte a byte entre `src/game/modules/` y `public/modules/` (`avatar_ik.js`, `audio_engine.js`, `net_engine.js`, `net_server.js`).
+8. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
 ```

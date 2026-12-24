@@ -26,6 +26,31 @@ export function initAudioEngine({ TLang: tl, CONFIG_AUDIO: ca, vozES, vozEN } = 
   if (typeof vozEN === 'function') __vozEN = vozEN;
 }
 
+/* =====================================================================
+ * AAA-1 · ACÚSTICA ESPACIAL POR SALA (ConvolverNode procedural ligero)
+ * En paralelo al bus seco StereoPannerNode (regla SON7/SON8 intacta:
+ * 0 rolloff Z, volumen igual en toda la mesa). Cero archivos en disco.
+ * ===================================================================== */
+const ARENA_ACOUSTICS = {
+  pabellon:         { dur: 0.30, decay: 3.4, lp: 4200, wet: 0.11 },
+  anfitrion:        { dur: 0.30, decay: 3.4, lp: 4200, wet: 0.11 },
+  dojo:             { dur: 0.18, decay: 4.5, lp: 3200, wet: 0.085 },
+  cabana:           { dur: 0.18, decay: 4.5, lp: 3200, wet: 0.085 },
+  oeste:            { dur: 0.18, decay: 4.5, lp: 3200, wet: 0.085 },
+  neon:             { dur: 0.36, decay: 2.9, lp: 5200, wet: 0.13 },
+  valle_neon:       { dur: 0.36, decay: 2.9, lp: 5200, wet: 0.13 },
+  observatorio:     { dur: 0.36, decay: 2.9, lp: 5200, wet: 0.13 },
+  estacion_orbital: { dur: 0.36, decay: 2.9, lp: 5200, wet: 0.13 },
+  magia:            { dur: 0.36, decay: 2.9, lp: 5200, wet: 0.13 },
+  atardecer:        { dur: 0.26, decay: 3.6, lp: 4600, wet: 0.10 },
+  artico:           { dur: 0.26, decay: 3.6, lp: 4600, wet: 0.10 },
+  nocturna:         { dur: 0.26, decay: 3.6, lp: 4600, wet: 0.10 },
+  rascacielos:      { dur: 0.26, decay: 3.6, lp: 4600, wet: 0.10 },
+  locura:           { dur: 0.26, decay: 3.6, lp: 4600, wet: 0.10 },
+  halloween:        { dur: 0.26, decay: 3.6, lp: 4600, wet: 0.10 },
+  passthrough:      { dur: 0,    decay: 1.0, lp: 4000, wet: 0 },
+};
+
 const VOICE_FULL = {
   es: {
     'modo supervivencia aguanta el rallye': ['modo_supervivencia'],
@@ -444,6 +469,36 @@ export class GameAudio {
     } catch (eP) {
       // rescate: sin filtro el bus SIEMPRE llega al master
       try { this.fxBus.connect(this.master); } catch (eQ) { /* */ }
+    }
+    // AAA-1 · envío paralelo de reflexiones tempranas por sala (SON7/SON8 intacto:
+    // la vía seca StereoPannerNode jamás se atenúa por Z)
+    this._revFilter = null;
+    this._revConvolver = null;
+    this._revGain = null;
+    this._revActiveKey = '';
+    try {
+      if (typeof ctx.createConvolver === 'function' && typeof ctx.createBiquadFilter === 'function') {
+        const revF = ctx.createBiquadFilter();
+        revF.type = 'lowpass';
+        revF.frequency.value = 4200;
+        revF.Q.value = 0.6;
+        const revC = ctx.createConvolver();
+        revC.normalize = true;
+        const revG = ctx.createGain();
+        revG.gain.value = 0.0001;
+        this.fxBus.connect(revF);
+        revF.connect(revC);
+        revC.connect(revG);
+        revG.connect(this.master);
+        this._revFilter = revF;
+        this._revConvolver = revC;
+        this._revGain = revG;
+        this._applyArenaAcoustics();
+      }
+    } catch (eRev) {
+      this._revFilter = null;
+      this._revConvolver = null;
+      this._revGain = null;
     }
     const len = Math.floor(ctx.sampleRate * 0.25);
     this.noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -1433,6 +1488,93 @@ export class GameAudio {
     this._vocesReal = [];
     this._panPool = [];
     this._panIdx = 0;
+    this._revIRCache = null;
+    this._revActiveKey = '';
+  }
+
+  /** AAA-1 · genera respuesta al impulso estéreo decorrelacionada (LCG determinista, 0 KB en disco) */
+  _genRoomIR(ctx, cfg) {
+    const sr = ctx.sampleRate || 44100;
+    const len = Math.max(1, Math.floor(sr * cfg.dur));
+    const buf = ctx.createBuffer(2, len, sr);
+    const L = buf.getChannelData(0);
+    const R = buf.getChannelData(1);
+    let seed = 0x2F6E2B1;
+    const nextRand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return (seed / 4294967296) * 2 - 1;
+    };
+    // Reflexiones tempranas discretas (8..35 ms) para ancho espacial realista
+    const taps = [0.008, 0.013, 0.019, 0.024, 0.029, 0.035];
+    for (let i = 0; i < taps.length; i++) {
+      const idx = Math.floor(taps[i] * sr);
+      if (idx >= len) break;
+      const amp = 0.55 * Math.pow(0.76, i);
+      if (i % 2 === 0) {
+        L[idx] += amp;
+        if (idx + 7 < len) R[idx + 7] += amp * 0.72;
+      } else {
+        R[idx] += amp;
+        if (idx + 5 < len) L[idx + 5] += amp * 0.72;
+      }
+    }
+    // Cola difusa exponencial suave
+    for (let i = 0; i < len; i++) {
+      const env = Math.exp(-cfg.decay * (i / len));
+      L[i] += nextRand() * env * 0.35;
+      R[i] += nextRand() * env * 0.35;
+    }
+    return buf;
+  }
+
+  /** AAA-1 · aplica la acústica de la sala activa al bus paralelo ConvolverNode */
+  _applyArenaAcoustics() {
+    if (!this.ctx || !this._revConvolver || !this._revGain || !this._revFilter) return;
+    const rawKey = (typeof this._arenaKey === 'string' && this._arenaKey.trim())
+      ? this._arenaKey.trim().toLowerCase() : 'pabellon';
+    const key = Object.prototype.hasOwnProperty.call(ARENA_ACOUSTICS, rawKey) ? rawKey : 'pabellon';
+    const opts = this._arenaOpts || {};
+    const cfg = ARENA_ACOUSTICS[key];
+    const bypass = !!(opts.passthrough || opts.perfMax || cfg.wet <= 0 || cfg.dur <= 0);
+    const targetWet = bypass ? 0.0001 : cfg.wet;
+    try {
+      this._revFilter.frequency.value = cfg.lp;
+      if (!bypass && this._revActiveKey !== key) {
+        if (!this._revIRCache || this._revIRCacheCtx !== this.ctx) {
+          this._revIRCache = new Map();
+          this._revIRCacheCtx = this.ctx;
+        }
+        const cache = this._revIRCache;
+        let ir = cache.get(key);
+        if (ir) {
+          cache.delete(key);
+          cache.set(key, ir);
+        } else {
+          ir = this._genRoomIR(this.ctx, cfg);
+          cache.set(key, ir);
+          while (cache.size > 4) {
+            const oldest = cache.keys().next().value;
+            if (oldest === key) break;
+            cache.delete(oldest);
+          }
+        }
+        this._revConvolver.buffer = ir;
+        this._revActiveKey = key;
+      }
+      const t = this.ctx.currentTime;
+      const g = this._revGain.gain;
+      if (typeof g.cancelScheduledValues === 'function') g.cancelScheduledValues(t);
+      if (typeof g.setValueAtTime === 'function') g.setValueAtTime(Math.max(0.0001, g.value || 0.0001), t);
+      if (typeof g.linearRampToValueAtTime === 'function') g.linearRampToValueAtTime(targetWet, t + 0.12);
+      else g.value = targetWet;
+    } catch (eAc) { /* el audio jamás rompe el juego */ }
+  }
+
+  /** AAA-1 · API pública de acústica espacial por sala/hall/campeonato */
+  setArenaAcoustics(arenaKey, opts = {}) {
+    this._arenaKey = arenaKey;
+    this._arenaOpts = opts || {};
+    this._applyArenaAcoustics();
   }
 
   /** SON7 · vía pública (orden del dueño: «resetAudioState() en cada inicio

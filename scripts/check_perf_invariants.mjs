@@ -180,6 +180,55 @@ for (const rel of ['public/modules/avatar_ik.js', 'src/game/modules/avatar_ik.js
 }
 
 // ---------------------------------------------------------------------------
+// 2.5 Estándares AAA-1 (IBL dinámico, Hero PBR, Audio 3D + SON7/SON8, Háptica)
+// ---------------------------------------------------------------------------
+check(
+  /const ARENA_IBL_PRESETS\s*=/.test(game) &&
+    /\bsetArenaEnvironment\s*\(/.test(game) &&
+    !/new\s+RoomEnvironment\s*\(/.test(game),
+  'game.html: IBL/PMREM dinámico por sala (sin RoomEnvironment estático)',
+  'Usa ARENA_IBL_PRESETS + setArenaEnvironment() (LRU ≤ 4) en lugar de new RoomEnvironment() (AAA-1).'
+);
+
+check(
+  /function getTableMicroGrainTex\s*\(/.test(game) &&
+    /function getPaddleRubberTex\s*\(/.test(game) &&
+    /\b_spinCrossTmp\b/.test(game) &&
+    /\b_headRightX\b/.test(game) &&
+    /\b_hapTailTimer\b/.test(game) &&
+    /\bbrushTailDelayMs\b/.test(game),
+  'game.html: Hero PBR mesa/pala/bola, spin cromático, paneo 6DOF y háptica diferencial',
+  'Conserva getTableMicroGrainTex, getPaddleRubberTex, _spinCrossTmp, _headRightX, _hapTailTimer y brushTailDelayMs (AAA-1).'
+);
+
+for (const rel of ['public/modules/audio_engine.js', 'src/game/modules/audio_engine.js']) {
+  const src = fs.readFileSync(path.resolve(rel), 'utf8');
+  check(
+    /const ARENA_ACOUSTICS\s*=/.test(src) &&
+      /\bsetArenaAcoustics\s*\(/.test(src) &&
+      /\b_revConvolver\b/.test(src),
+    `${rel}: acústica espacial por sala (ARENA_ACOUSTICS + ConvolverNode)`,
+    `Conserva ARENA_ACOUSTICS, setArenaAcoustics y _revConvolver paralelo en ${rel} (AAA-1).`
+  );
+  const resetBlock = src.match(/_resetPools\(\)\s*\{([\s\S]*?)resetAudioState\(\)/);
+  check(
+    Boolean(resetBlock && /_revIRCache\s*=\s*null/.test(resetBlock[1]) && /_revActiveKey\s*=\s*''/.test(resetBlock[1])),
+    `${rel}: limpieza de caché reverb en _resetPools()`,
+    `Limpia this._revIRCache = null y this._revActiveKey = '' dentro de _resetPools() en ${rel} (AAA-1 / SON7).`
+  );
+}
+
+for (const mod of ['avatar_ik.js', 'audio_engine.js']) {
+  const pubBuf = fs.readFileSync(path.resolve('public/modules', mod));
+  const srcBuf = fs.readFileSync(path.resolve('src/game/modules', mod));
+  check(
+    pubBuf.equals(srcBuf),
+    `paridad byte a byte: src/game/modules/${mod} === public/modules/${mod}`,
+    `src/game/modules/${mod} y public/modules/${mod} han divergido. Sincronízalos byte a byte.`
+  );
+}
+
+// ---------------------------------------------------------------------------
 // 3. Presupuesto de tamaño de assets en disco
 // ---------------------------------------------------------------------------
 const MAX_GLB_BYTES = Math.round(2.5 * 1024 * 1024);
@@ -225,5 +274,5 @@ if (errors.length > 0) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 } else {
-  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 intactas).`);
+  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1 intactas).`);
 }

@@ -12605,7 +12605,7 @@ function createBall(skin) {
   spinAro.renderOrder = 3;
   mesh.add(spinAro);
 
-  // AAA-4 · ESTELA CONTINUA RIBBON 3D (1 draw call, Zero-GC, guardia anti-teletransporte)
+  // AAA-5 · ESTELA CROSS-RIBBON 3D estereoscópica (+: horizontal + binormal, 1 draw call, Zero-GC)
   const TRAIL_N = 22;
   const hx = new Float32Array(TRAIL_N);
   const hy = new Float32Array(TRAIL_N);
@@ -12614,19 +12614,24 @@ function createBall(skin) {
   const hg = new Float32Array(TRAIL_N);
   const hb = new Float32Array(TRAIL_N);
   const ages = new Float32Array(TRAIL_N);
-  const posBuf = new Float32Array(TRAIL_N * 2 * 3);
-  const colBuf = new Float32Array(TRAIL_N * 2 * 3);
-  const uvBuf = new Float32Array(TRAIL_N * 2 * 2);
-  const indices = new Uint16Array((TRAIL_N - 1) * 6);
+  const posBuf = new Float32Array(TRAIL_N * 4 * 3);
+  const colBuf = new Float32Array(TRAIL_N * 4 * 3);
+  const uvBuf = new Float32Array(TRAIL_N * 4 * 2);
+  const indices = new Uint16Array((TRAIL_N - 1) * 12);
   for (let i = 0; i < TRAIL_N; i++) {
     const u = i / (TRAIL_N - 1);
-    uvBuf[i * 4] = u; uvBuf[i * 4 + 1] = 0;
-    uvBuf[i * 4 + 2] = u; uvBuf[i * 4 + 3] = 1;
+    const uvO = i * 8;
+    uvBuf[uvO] = u; uvBuf[uvO + 1] = 0;
+    uvBuf[uvO + 2] = u; uvBuf[uvO + 3] = 1;
+    uvBuf[uvO + 4] = u; uvBuf[uvO + 5] = 0;
+    uvBuf[uvO + 6] = u; uvBuf[uvO + 7] = 1;
     if (i < TRAIL_N - 1) {
-      const o = i * 6;
-      const v = i * 2;
-      indices[o] = v; indices[o + 1] = v + 1; indices[o + 2] = v + 2;
-      indices[o + 3] = v + 1; indices[o + 4] = v + 3; indices[o + 5] = v + 2;
+      const o = i * 12;
+      const v = i * 4;
+      indices[o] = v; indices[o + 1] = v + 1; indices[o + 2] = v + 4;
+      indices[o + 3] = v + 1; indices[o + 4] = v + 5; indices[o + 5] = v + 4;
+      indices[o + 6] = v + 2; indices[o + 7] = v + 3; indices[o + 8] = v + 6;
+      indices[o + 9] = v + 3; indices[o + 10] = v + 7; indices[o + 11] = v + 6;
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -12701,18 +12706,28 @@ function createBall(skin) {
       let slen = Math.hypot(sx, sz);
       if (slen < 1e-5) { sx = 1; sz = 0; slen = 1; }
       sx /= slen; sz /= slen;
+      // Binormal ortogonal u = t × s (0 allocations) para perfil en cruz 3D
+      let ux = -ty * sz, uy = tz * sz + tx * sx, uz = ty * sx;
+      let ulen = Math.hypot(ux, uy, uz);
+      if (ulen < 1e-5) { ux = 0; uy = 1; uz = 0; }
+      else { ux /= ulen; uy /= ulen; uz /= ulen; }
       const k = i / denom;
       const fade = Math.max(0, 1 - ages[i] / TRAIL_VIDA);
       const halfW = DIMS.ballRadius * 0.78 * (1 - k * 0.85) * (0.35 + 0.65 * fade);
       const px = hx[i], py = hy[i], pz = hz[i];
-      const o = i * 6;
+      const o = i * 12;
       posBuf[o] = px - sx * halfW; posBuf[o + 1] = py; posBuf[o + 2] = pz - sz * halfW;
       posBuf[o + 3] = px + sx * halfW; posBuf[o + 4] = py; posBuf[o + 5] = pz + sz * halfW;
+      posBuf[o + 6] = px - ux * halfW; posBuf[o + 7] = py - uy * halfW; posBuf[o + 8] = pz - uz * halfW;
+      posBuf[o + 9] = px + ux * halfW; posBuf[o + 10] = py + uy * halfW; posBuf[o + 11] = pz + uz * halfW;
       const cr = hr[i] * fade, cg = hg[i] * fade, cb = hb[i] * fade;
       colBuf[o] = cr; colBuf[o + 1] = cg; colBuf[o + 2] = cb;
       colBuf[o + 3] = cr; colBuf[o + 4] = cg; colBuf[o + 5] = cb;
+      const cr2 = cr * 0.85, cg2 = cg * 0.85, cb2 = cb * 0.85;
+      colBuf[o + 6] = cr2; colBuf[o + 7] = cg2; colBuf[o + 8] = cb2;
+      colBuf[o + 9] = cr2; colBuf[o + 10] = cg2; colBuf[o + 11] = cb2;
     }
-    geo.setDrawRange(0, (count - 1) * 6);
+    geo.setDrawRange(0, (count - 1) * 12);
     posAttr.needsUpdate = true;
     colAttr.needsUpdate = true;
   };
@@ -12728,76 +12743,106 @@ function createBall(skin) {
  *  Nada de sombras ni luces: puntos básicos que el Quest 3 no nota.
  *  ===================================================================== */
 function createChispas(isQ2Fn) {
-  const N_BURST = 5, N_PART = 8;
+  // AAA-5 · pool consolidado en 1 único THREE.Points (5 → 1 draw call, Zero-GC)
+  const N_BURST = 5, N_PART = 8, TOTAL = N_BURST * N_PART;
   const VIDA = 0.32;
-  const bursts = [];
-  for (let b = 0; b < N_BURST; b++) {
-    const pos = new Float32Array(N_PART * 3);
-    const vel = new Float32Array(N_PART * 3);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({
-      map: getSoftGlowSpriteTex(), size: 0.026, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false,
-    });
-    const pts = new THREE.Points(geo, mat);
-    pts.visible = false;
-    pts.frustumCulled = false;
-    bursts.push({ pts, pos, vel, t: -1, n: N_PART });
-  }
-  let prox = 0;   // siguiente burst del pool (round-robin, sin buscar libre)
+  const pos = new Float32Array(TOTAL * 3);
+  const vel = new Float32Array(TOTAL * 3);
+  const col = new Float32Array(TOTAL * 3);
+  const baseCol = new Float32Array(TOTAL * 3);
+  const age = new Float32Array(TOTAL).fill(-1);
+  for (let i = 0; i < TOTAL; i++) pos[i * 3 + 1] = -10;
+  const geo = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(pos, 3);
+  const colAttr = new THREE.BufferAttribute(col, 3);
+  geo.setAttribute('position', posAttr);
+  geo.setAttribute('color', colAttr);
+  const mat = new THREE.PointsMaterial({
+    map: getSoftGlowSpriteTex(), size: 0.026, vertexColors: true,
+    transparent: true, opacity: 0.9,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.visible = false;
+  pts.frustumCulled = false;
+  let prox = 0;
   const group = new THREE.Group();
-  for (const b of bursts) group.add(b.pts);
+  group.add(pts);
 
   return {
     group,
     /** Dispara un estallido en `p` con el RGB de la skin (r,g,b 0..1). */
     burst(p, rgb) {
-      const b = bursts[prox];
+      const slot = prox * N_PART;
       prox = (prox + 1) % N_BURST;
       const r = (rgb && rgb.length === 3) ? rgb[0] : 0.75;
       const g = (rgb && rgb.length === 3) ? rgb[1] : 0.75;
       const bl = (rgb && rgb.length === 3) ? rgb[2] : 0.75;
       const n = (isQ2Fn && isQ2Fn()) ? 5 : N_PART;
-      b.n = n;
-      for (let i = 0; i < n; i++) {
-        b.pos[i * 3] = p.x; b.pos[i * 3 + 1] = p.y; b.pos[i * 3 + 2] = p.z;
-        // cono hacia arriba: dispersión horizontal + empuje vertical
-        const a = Math.random() * Math.PI * 2;
-        const sp = 0.25 + Math.random() * 0.5;
-        b.vel[i * 3] = Math.cos(a) * sp * 0.6;
-        b.vel[i * 3 + 1] = 0.5 + Math.random() * 0.6;
-        b.vel[i * 3 + 2] = Math.sin(a) * sp * 0.6;
-      }
-      b.pts.geometry.setDrawRange(0, n);
-      b.pts.material.color.setRGB(r, g, bl);
-      b.t = 0;
-      b.pts.visible = true;
-      b.pts.material.opacity = 0.9;
-      b.pts.geometry.attributes.position.needsUpdate = true;
-    },
-    /** Paso por frame: gravedad suave + fade. Barato (sólo bursts vivos). */
-    update(dt) {
-      for (const b of bursts) {
-        if (b.t < 0) continue;
-        b.t += dt;
-        if (b.t >= VIDA) { b.t = -1; b.pts.visible = false; continue; }
-        const k = 1 - b.t / VIDA;
-        const lim = b.n || N_PART;
-        for (let i = 0; i < lim; i++) {
-          b.vel[i * 3 + 1] -= dt * 1.8;                 // gravedad
-          b.pos[i * 3] += b.vel[i * 3] * dt;
-          b.pos[i * 3 + 1] += b.vel[i * 3 + 1] * dt;
-          b.pos[i * 3 + 2] += b.vel[i * 3 + 2] * dt;
+      for (let k = 0; k < N_PART; k++) {
+        const i = slot + k;
+        const o = i * 3;
+        if (k < n) {
+          pos[o] = p.x; pos[o + 1] = p.y; pos[o + 2] = p.z;
+          const a = Math.random() * Math.PI * 2;
+          const sp = 0.25 + Math.random() * 0.5;
+          vel[o] = Math.cos(a) * sp * 0.6;
+          vel[o + 1] = 0.5 + Math.random() * 0.6;
+          vel[o + 2] = Math.sin(a) * sp * 0.6;
+          baseCol[o] = r; baseCol[o + 1] = g; baseCol[o + 2] = bl;
+          col[o] = r; col[o + 1] = g; col[o + 2] = bl;
+          age[i] = 0;
+        } else {
+          age[i] = -1;
+          pos[o + 1] = -10;
+          col[o] = 0; col[o + 1] = 0; col[o + 2] = 0;
         }
-        b.pts.material.opacity = 0.9 * k;
-        b.pts.geometry.attributes.position.needsUpdate = true;
       }
+      pts.visible = true;
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+    },
+    /** Paso por frame: gravedad suave + fade (0 coste en reposo). */
+    update(dt) {
+      if (!pts.visible) return;
+      let vivas = 0;
+      for (let i = 0; i < TOTAL; i++) {
+        const t = age[i];
+        if (t < 0) continue;
+        const nt = t + dt;
+        const o = i * 3;
+        if (nt >= VIDA) {
+          age[i] = -1;
+          pos[o + 1] = -10;
+          col[o] = 0; col[o + 1] = 0; col[o + 2] = 0;
+          continue;
+        }
+        age[i] = nt;
+        const k = 1 - nt / VIDA;
+        vel[o + 1] -= dt * 1.8;
+        pos[o] += vel[o] * dt;
+        pos[o + 1] += vel[o + 1] * dt;
+        pos[o + 2] += vel[o + 2] * dt;
+        col[o] = baseCol[o] * k;
+        col[o + 1] = baseCol[o + 1] * k;
+        col[o + 2] = baseCol[o + 2] * k;
+        vivas++;
+      }
+      if (vivas === 0) {
+        pts.visible = false;
+      }
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+    },
+    clear() {
+      age.fill(-1);
+      col.fill(0);
+      pts.visible = false;
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
     },
     dispose() {
-      for (const b of bursts) {
-        try { b.pts.geometry.dispose(); b.pts.material.dispose(); } catch { /* */ }
-      }
+      try { geo.dispose(); mat.dispose(); } catch { /* */ }
     },
   };
 }
@@ -13565,7 +13610,7 @@ function createAvatarRival() {
    * hueco no escriba depth ni perfore al sprite que hay detrás. */
   const torsoMat = new THREE.MeshStandardMaterial({
     color: AVATAR_IDENTIDADES.player.jersey, roughness: 0.72, metalness: 0.08,
-    transparent: true,
+    transparent: true, depthWrite: false,
   });
   torsoMat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader
@@ -13575,8 +13620,9 @@ function createAvatarRival() {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vAvF;')
       .replace('#include <alphatest_fragment>',
-        '#include <alphatest_fragment>\nif (vAvF < 0.015) discard;\ndiffuseColor.a *= vAvF;');
+        '#include <alphatest_fragment>\ndiffuseColor.a *= vAvF;');
   };
+  torsoMat.customProgramCacheKey = () => 'pp_rival_torso_fade_v1';
 
   const torsoG = new THREE.Group();
   torsoG.position.set(0, 0.88, 0);      // pelvis (hombros quedan a 1,35 m)
@@ -13794,7 +13840,7 @@ function createChampDecor(game) {
         phase: Math.random() * Math.PI * 2, ready: false,
       };
       mine.pieces.push(p);
-      loader.load(base + (pc.file || ''), (tex) => {
+      loadTextureAsync(loader, base + (pc.file || ''), { anisotropy: maxAniso }, (tex) => {
         if (set !== mine) { try { tex.dispose(); } catch { /* */ } return; }  // set ya sustituido
         try {
           tex.colorSpace = THREE.SRGBColorSpace;
@@ -14426,6 +14472,35 @@ function drawHallQuote(cv, text) {
  *  petición del dueño: la copa y su haz salen del Hall y el espacio
  *  central queda libre. La placa no tiene ya dónde colgarse.) */
 
+/* AAA-5 · Compilación asíncrona de shaders (KHR_parallel_shader_compile)
+ * Evita micro-tirones síncronos en boot, cambio de modo y entrada a campeonatos.
+ * Nunca rechaza ni cuelga velos de carga gracias al timeout de seguridad. */
+function compileSceneAsync(renderer, scene, camera, timeoutMs = 2500) {
+  if (!renderer || !scene || !camera) return Promise.resolve();
+  if (typeof renderer.compileAsync === 'function') {
+    let timer = 0;
+    return Promise.race([
+      Promise.resolve()
+        .then(() => renderer.compileAsync(scene, camera))
+        .catch(() => {}),
+      new Promise((res) => {
+        timer = setTimeout(res, timeoutMs);
+      }),
+    ]).then(() => {
+      if (timer) clearTimeout(timer);
+    }).catch(() => {});
+  }
+  if (typeof renderer.compile === 'function') {
+    try { renderer.compile(scene, camera); } catch { /* */ }
+  }
+  return Promise.resolve();
+}
+
+let _texLoaderShared = null;
+function _getSharedTexLoader() {
+  return _texLoaderShared || (_texLoaderShared = new THREE.TextureLoader());
+}
+
 /* AAA-4 · Decodificación de texturas fuera del hilo principal (createImageBitmap)
  * Evita micro-tirones de 20–80 ms al cambiar de hall o campeonato en VR.
  * Fallback automático a TextureLoader en file:// o navegadores sin soporte. */
@@ -14756,7 +14831,7 @@ function createHall(base, isQ2) {
   g.add(arcMesh);
   try {   // el arte REAL del dueño sustituye al fallback en cuanto llega
     const urlArcano = 'assets/hall/arcano.png';   // fijo del hall (no arte de variante)
-    new THREE.TextureLoader().load(urlArcano, (t) => {
+    loadTextureAsync(_getSharedTexLoader(), urlArcano, { anisotropy: 4 }, (t) => {
       try {
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;
@@ -15649,7 +15724,7 @@ function montarArcano(base) {
   buhoMesh.position.set(0, 2.28, -2.55);
   g.add(buhoMesh);
   try {
-    new THREE.TextureLoader().load(vbase + 'arcano.png', (t) => {
+    loadTextureAsync(_getSharedTexLoader(), vbase + 'arcano.png', { anisotropy: 4 }, (t) => {
       try {
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;
@@ -15750,7 +15825,7 @@ function montarArcano(base) {
   const candMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16),
     new THREE.MeshBasicMaterial({ map: candTex, transparent: true, depthWrite: false, fog: false }));
   try {
-    new THREE.TextureLoader().load(vbase + 'candado.png', (t) => {
+    loadTextureAsync(_getSharedTexLoader(), vbase + 'candado.png', { anisotropy: 4 }, (t) => {
       try {
         t.colorSpace = THREE.SRGBColorSpace;
         t.anisotropy = 4;
@@ -16409,6 +16484,30 @@ function createBounceMarkers() {
       }),
     );
     m.rotation.x = -Math.PI / 2;
+    m.userData.t = 1;
+    m.visible = false;
+    m.renderOrder = 3;
+    pool.push(m);
+  }
+  return pool;
+}
+
+const _hitRingDirTmp = new THREE.Vector3();
+const _hitRingZAxis = new THREE.Vector3(0, 0, 1);
+
+/* AAA-5 · Pool fijo de 3 ondas de impacto en pala (1 geometría compartida, 0 allocations). */
+function createPaddleHitRings() {
+  const pool = [];
+  const rippleTex = getBounceRippleTex();
+  const geo = new THREE.PlaneGeometry(0.15, 0.15);
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({
+        map: rippleTex, color: 0xfff2cc, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    );
     m.userData.t = 1;
     m.visible = false;
     m.renderOrder = 3;
@@ -19971,7 +20070,7 @@ class ChampLoader {
       if (verIntroTemprana) {
         try { telon.cierra(); } catch (eT5) { /* */ }
       } else {
-        let __compilo = false;
+        let __compilo = false, __compiloListo = false;
         try {
           telon.espera(() => {
             const room = g.champRoom;
@@ -19983,18 +20082,13 @@ class ChampLoader {
             const have = room.loadedKeys || [];
             const ok = want.length
               ? want.every((k) => have.includes(k)) : true;
-            // AUDIT3 · PRECOMPILACIÓN DE SHADERS BAJO EL TELÓN (una sola
-            // vez, en cuanto el arte del campeonato está): sin esto, cada
-            // material nuevo compilaba SU programa en el primer render
-            // real — hitches de cientos de ms al empezar la partida (el
-            // dueño: «empieza muy lento y con el tiempo se recupera»).
-            // renderer.compile recorre TODA la escena (incluidas las
-            // piezas del arsenal aún invisibles) y cachea programas.
+            // AUDIT3 / AAA-5 · PRECOMPILACIÓN PARALELA DE SHADERS BAJO EL TELÓN
             if (ok && !__compilo && g.renderer) {
               __compilo = true;
-              try { g.renderer.compile(g.scene, g.camera); } catch (eC1) { /* */ }
+              compileSceneAsync(g.renderer, g.scene, g.camera, 2500).then(() => { __compiloListo = true; });
             }
-            return ok;
+            if (!g.renderer) return ok;
+            return ok && __compiloListo;
           });
         } catch (eT6) { try { telon.cierra(); } catch (eT7) { /* */ } }
       }
@@ -20343,7 +20437,7 @@ class ChampLoader {
             if (geo && geo.parameters && geo.parameters.width) {
               pw = geo.parameters.width; ph = geo.parameters.height;
             } else {
-              const bb = new THREE.Box3().setFromObject(rm.plane);
+              const bb = (this._replayBoxTmp || (this._replayBoxTmp = new THREE.Box3())).setFromObject(rm.plane);
               const sz = bb.getSize(_rpSize);
               pw = sz.x || 1; ph = sz.y || 1;
             }
@@ -22034,6 +22128,9 @@ class PingPongGame {
     this.markers = createBounceMarkers();
     this.markerIdx = 0;
     for (const m of this.markers) this.rig.add(m);
+    this.hitRings = createPaddleHitRings();
+    this.hitRingIdx = 0;
+    for (const hr of this.hitRings) this.rig.add(hr);
 
     // Pala de la IA y del jugador demo: modelo GLB con la hoja en el origen.
     // r91 · CADENA CINEMÁTICA: el rival ya NO es solo una pala flotante —
@@ -22741,7 +22838,7 @@ class PingPongGame {
     // DOS rAF anidados: el primero garantiza que el velo SE PINTA, el
     // segundo corre el cuerpo ya con el negro en pantalla (un rAF solo
     // ejecuta el cuerpo ANTES del pintado — inútil)
-    const __trasPintado = () => requestAnimationFrame(() => {
+    const __trasPintado = () => requestAnimationFrame(async () => {
       try {
         this._switchModeCuerpo(mode);
         try { if (CARGA.avanza) CARGA.avanza(0.15); } catch (eAV0) { /* */ }
@@ -22773,10 +22870,10 @@ class PingPongGame {
         // de modo — los programas quedan cacheados en la GPU desde la
         // 1.ª vez y era la mayor espera variable del velo en switches
         // repetidos (reporte del dueño: «tardó bastante en desaparecer»).
-        if (this.renderer && this.renderer.compile) {
+        if (this.renderer) {
           const glN8 = this.renderer.getContext();
           if (!this._prewarmFullHecho || glN8 !== this._prewarmGL) {
-            try { this.renderer.compile(this.scene, this.camera); } catch (ePW5) { /* */ }
+            await compileSceneAsync(this.renderer, this.scene, this.camera, 2500);
             this._prewarmGL = glN8;
             this._prewarmFullHecho = true;
           }
@@ -32898,6 +32995,10 @@ class PingPongGame {
         m.visible = false;
         m.userData.t = 1;
       }
+      for (const hr of this.hitRings || []) {
+        hr.visible = false;
+        hr.userData.t = 1;
+      }
     } catch (eMk) { /* */ }
     try {   // confeti: todas las partículas fuera, el cañón desarmado
       const cf = this.confetti;
@@ -41361,18 +41462,22 @@ class PingPongGame {
         }
         // compile gateado — el MISMO contrato del cambio de modo (FX8):
         // sólo la 1.ª vez y tras pérdida de contexto GL.
+        const finishPrewarm = () => {
+          try { if (CARGA.avanza) CARGA.avanza(0.97); } catch (ePAc) { /* */ }
+          cierra();
+        };
         try {
-          if (this.renderer && this.renderer.compile) {
+          if (this.renderer) {
             const glPA = this.renderer.getContext();
             if (!this._prewarmFullHecho || glPA !== this._prewarmGL) {
-              try { this.renderer.compile(this.scene, this.camera); } catch (ePAa) { /* */ }
               this._prewarmGL = glPA;
               this._prewarmFullHecho = true;
+              compileSceneAsync(this.renderer, this.scene, this.camera, 2500).finally(finishPrewarm);
+              return;
             }
           }
         } catch (ePAb) { /* */ }
-        try { if (CARGA.avanza) CARGA.avanza(0.97); } catch (ePAc) { /* */ }
-        cierra();
+        finishPrewarm();
       };
       drena();
     } catch (ePAd) {
@@ -44268,7 +44373,7 @@ class PingPongGame {
     try { iCol = this.cristalesCripto.colisiona(b.pos, DIMS.ballRadius); }
     catch (eCrC) { iCol = -1; }
     if (iCol < 0) return;
-    const pR = b.pos.clone();
+    const pR = (this._criptoPosTmp || (this._criptoPosTmp = new THREE.Vector3())).copy(b.pos);
     try { this.cristalesCripto.rompe(iCol); } catch (eCrR) { /* */ }
     try { this.chispas.burst(pR, TRAIL_PODER.cripto); } catch (eCrB) { /* */ }
     try { this.chispas.burst(pR, TRAIL_PODER.cripto); } catch (eCrB2) { /* */ }
@@ -48817,6 +48922,7 @@ class PingPongGame {
       if (sh) { sh.uniforms.uGris.value = g; sh.uniforms.uLuz.value = l; }
     };
     try {
+      m.customProgramCacheKey = () => 'pp_champ_poster_gris_v1';
       m.onBeforeCompile = (sh) => {
         sh.uniforms.uGris = { value: m.userData._g || 0 };
         sh.uniforms.uLuz = { value: (m.userData._l == null) ? 1 : m.userData._l };
@@ -52069,7 +52175,7 @@ class PingPongGame {
       // (el campeonato la gancha a los golpeos de la IA — aquí, a los míos).
       if (this.rules.mode === 'duelos' && this._oscuridadT > 0 &&
           this._oscuridadFx && this.ball) {
-        try { this._oscuridadNiebla(this.ball.pos.clone()); } catch (eOSd) { /* */ }
+        try { this._oscuridadNiebla(this.ball.pos); } catch (eOSd) { /* */ }
       }
       // r39 · DUELOS LOCOS · ONDA (forma de RECEPTOR): la devolución que
       // yo mando con la marca viva sale FLOJA (×0,75) — el anillo rival me
@@ -52618,6 +52724,19 @@ class PingPongGame {
       const easeM = 1 - (1 - tM) * (1 - tM);
       m.scale.setScalar(0.55 + easeM * 1.45);
       m.material.opacity = 0.75 * (1 - tM);
+    }
+
+    for (const hr of this.hitRings || []) {
+      if (!hr.visible) continue;
+      hr.userData.t += dt * 5.5;
+      if (hr.userData.t >= 1) {
+        hr.visible = false;
+        continue;
+      }
+      const tH = hr.userData.t;
+      const easeH = 1 - (1 - tH) * (1 - tH);
+      hr.scale.setScalar(0.35 + easeH * 1.15);
+      hr.material.opacity = 0.78 * (1 - tH);
     }
 
     // fanfarria de fin de partido: entra con rebote, pulsa y se retira al
@@ -53312,7 +53431,7 @@ class PingPongGame {
     ud.insigniaCache[id] = null;
     try {
       const url = 'championships/' + id + '/assets/insignia.png';
-      new THREE.TextureLoader().load(url, (t) => {
+      loadTextureAsync(_getSharedTexLoader(), url, { anisotropy: 4 }, (t) => {
         t.anisotropy = 4;
         ud.insigniaCache[id] = t;
         try {
@@ -55571,6 +55690,40 @@ class PingPongGame {
     } catch { /* nunca rompe el juego */ }
   }
 
+  /* AAA-5 · onda de choque 3D al golpear con la pala (orientada por velocidad, Zero-GC). */
+  _flashPaddleHit(pos, vel, spin, isEdge) {
+    if (!this.hitRings || !pos || this.showTrail !== true) return;
+    if (this.perf && this.perf.maxFluidez) return;
+    const r = this.hitRings[this.hitRingIdx % this.hitRings.length];
+    this.hitRingIdx++;
+    r.position.set(pos.x, pos.y, pos.z);
+    if (vel && vel.lengthSq() > 0.04) {
+      _hitRingDirTmp.copy(vel).normalize();
+    } else {
+      _hitRingDirTmp.set(0, 0, 1);
+    }
+    r.quaternion.setFromUnitVectors(_hitRingZAxis, _hitRingDirTmp);
+    let colHex = 0xfff2cc;
+    if (isEdge) {
+      colHex = 0xffcf40;
+    } else if (spin) {
+      if (vel) {
+        _spinCrossTmp.crossVectors(spin, vel);
+        const lift = _spinCrossTmp.y;
+        if (lift < -0.6) colHex = 0xff9444;
+        else if (lift > 0.6) colHex = 0x55dcff;
+        else if (Math.abs(spin.y) > 14) colHex = 0xba84ff;
+      } else if (Math.abs(spin.y) > 14) {
+        colHex = 0xba84ff;
+      }
+    }
+    r.material.color.setHex(colHex);
+    r.userData.t = 0;
+    r.visible = true;
+    r.scale.setScalar(0.35);
+    r.material.opacity = 0.78;
+  }
+
   /** r97 · MAPA DE CALOR — clasifica un bote del lado del JUGADOR en la
    *  rejilla 3×3 (filas: corta/media/fondo desde la red · columnas:
    *  izq/centro/der VISTAS DEL JUGADOR, derecha = +x). Devuelve 0..8 o −1
@@ -57296,6 +57449,14 @@ class PingPongGame {
                 try { this.chispas.burst(e.pos, this._chispaRGB());
                 } catch (eHFC) { /* cosmético, jamás rompe */ }
               }
+              if (HAPTIC_TUNE.on && HAPTIC_TUNE.visualFlash &&
+                  this.hitRings && this.showTrail === true &&
+                  !(this.perf && this.perf.maxFluidez) &&
+                  (vHap >= 4.2 || offH > HAPTIC_TUNE.edgeOffC)) {
+                try {
+                  this._flashPaddleHit(e.pos, this.ball && this.ball.vel, this.ball && this.ball.spin, offH > HAPTIC_TUNE.edgeOffC);
+                } catch (eHFR) { /* cosmético, jamás rompe */ }
+              }
             }
           }
           // v3.6.49 (r57) · SÚPER IMÁN — el golpe fue GUIADO (c05 marca el
@@ -58933,7 +59094,7 @@ loadPaddleModel().then((paddleModel) => {
   // El salón se revela ('listo') cuando eso termina y hay 2 frames vivos.
   (async () => {
     try { if (window.__PP_TUT && window.__PP_TUT.precarga) window.__PP_TUT.precarga(); } catch (ePre1) { /* */ }
-    try { game.renderer.compile(game.scene, game.camera); } catch (ePre2) { /* */ }
+    await compileSceneAsync(game.renderer, game.scene, game.camera, 2500);
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     try { _bootCanvas.classList.add('listo'); } catch (eVis) { /* */ }

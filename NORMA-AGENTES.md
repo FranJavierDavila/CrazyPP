@@ -97,6 +97,15 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   `MeshLambertMaterial` (`MeshStandardMaterial` ≤ 32 en `game.html`), y haces
   cenitales `ppLightShafts` fusionados y apagados en `quest2`/`maxFluidez`/
   `passthrough`.
+- **Estándares AAA-5 (Compilación paralela, Cross-Ribbon 3D, Chispas 1-DC + Ondas de golpeo, Off-thread 100 % y Early-Z · `AGENTS.md §2.10`):**
+  PROHIBIDO llamar directamente a `renderer.compile(...)` fuera de
+  `compileSceneAsync()`; mantener Cross-Ribbon 3D (`TRAIL_N * 4 * 3`,
+  `(TRAIL_N - 1) * 12`), `createChispas` consolidado en 1 `THREE.Points`
+  (`vertexColors: true` + `clear()`), ondas de impacto en pala
+  (`createPaddleHitRings` / `_flashPaddleHit`), 0 usos directos de
+  `new THREE.TextureLoader().load(` (100 % `loadTextureAsync()`), sin
+  `discard` en `createAvatarRival` (`depthWrite: false`), y
+  `customProgramCacheKey` en todo `onBeforeCompile`.
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
   `src/`, espera.

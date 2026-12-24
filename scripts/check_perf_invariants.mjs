@@ -276,6 +276,65 @@ check(
 );
 
 // ---------------------------------------------------------------------------
+// 2.9 Estándares AAA-5 (compileAsync, Cross-Ribbon, Chispas 1-DC, Impact Rings, 100% off-thread, Early-Z)
+// ---------------------------------------------------------------------------
+const compileDirectCalls = (game.match(/renderer\.compile\s*\(/g) || []).length;
+check(
+  /function compileSceneAsync\s*\(/.test(game) &&
+    /\brenderer\.compileAsync\b/.test(game) &&
+    compileDirectCalls === 1,
+  `game.html: compileSceneAsync paralelo (renderer.compile directo = ${compileDirectCalls})`,
+  `Usa compileSceneAsync() en lugar de renderer.compile(...) directo (actualmente ${compileDirectCalls}, esperado 1 solo fallback dentro de compileSceneAsync) (AAA-5).`
+);
+
+check(
+  /posBuf\s*=\s*new\s+Float32Array\(TRAIL_N\s*\*\s*4\s*\*\s*3\)/.test(game) &&
+    /indices\s*=\s*new\s+Uint16Array\(\(TRAIL_N\s*-\s*1\)\s*\*\s*12\)/.test(game),
+  'game.html: estela Cross-Ribbon 3D estereoscópica (1 draw call)',
+  'Conserva el perfil en cruz (TRAIL_N * 4 * 3 y (TRAIL_N - 1) * 12) en createBall() (AAA-5).'
+);
+
+const chispasBlock = game.match(/function createChispas\s*\([\s\S]*?^}/m);
+check(
+  Boolean(
+    chispasBlock &&
+      (chispasBlock[0].match(/new\s+THREE\.Points\s*\(/g) || []).length === 1 &&
+      /vertexColors:\s*true/.test(chispasBlock[0]) &&
+      /\bclear\s*\(\s*\)/.test(chispasBlock[0])
+  ),
+  'game.html: createChispas consolidado en 1 draw call con clear()',
+  'Mantén createChispas() con 1 único THREE.Points, vertexColors: true y método clear() (AAA-5).'
+);
+
+check(
+  /function createPaddleHitRings\s*\(/.test(game) &&
+    /\b_flashPaddleHit\s*\(/.test(game),
+  'game.html: ondas de impacto en pala (createPaddleHitRings + _flashPaddleHit)',
+  'Conserva createPaddleHitRings() y _flashPaddleHit() orientados por velocidad y spin (AAA-5).'
+);
+
+const directTexLoaders = (game.match(/new\s+THREE\.TextureLoader\s*\(\s*\)\.load\s*\(/g) || []).length;
+check(
+  directTexLoaders === 0,
+  'game.html: cobertura 100 % loadTextureAsync (0 TextureLoader().load directos)',
+  `Se detectaron ${directTexLoaders} llamadas directas a new THREE.TextureLoader().load(...). Usa loadTextureAsync() (AAA-5).`
+);
+
+const rivalBlock = game.match(/function createAvatarRival\s*\([\s\S]*?const torsoG\s*=/);
+const obcCount = (game.match(/\.onBeforeCompile\s*=/g) || []).length;
+const cacheKeyCount = (game.match(/\.customProgramCacheKey\s*=/g) || []).length;
+check(
+  Boolean(
+    rivalBlock &&
+      !/\bdiscard\b/.test(rivalBlock[0]) &&
+      obcCount > 0 &&
+      cacheKeyCount >= obcCount
+  ),
+  `game.html: Early-Z sin discard en createAvatarRival + customProgramCacheKey (${cacheKeyCount}/${obcCount})`,
+  'Elimina discard en torsoMat de createAvatarRival() y define customProgramCacheKey en cada onBeforeCompile (AAA-5).'
+);
+
+// ---------------------------------------------------------------------------
 // 3. Presupuesto de tamaño de assets en disco
 // ---------------------------------------------------------------------------
 const MAX_GLB_BYTES = Math.round(2.5 * 1024 * 1024);
@@ -327,5 +386,5 @@ if (errors.length > 0) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 } else {
-  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1..4 intactas).`);
+  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1..5 intactas).`);
 }

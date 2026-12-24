@@ -123,6 +123,18 @@ Todo agente (incluidos agentes de `z.ai`) que toque estelas, carga de texturas, 
 
 ---
 
+## 2.10 Estándares AAA-5 (Compilación paralela de shaders, Cross-Ribbon 3D, Chispas 1-DC + Ondas de golpeo, Off-thread 100 % y Early-Z)
+
+Todo agente (incluidos agentes de `z.ai`) que toque shaders, estelas, chispas, impactos, carga de texturas o `onBeforeCompile` **DEBE respetar estos 5 estándares**:
+
+1. **Compilación paralela (`compileSceneAsync` + `KHR_parallel_shader_compile`):** **PROHIBIDO** llamar directamente a `renderer.compile(...)` fuera de `compileSceneAsync(renderer, scene, camera, timeoutMs)` (siempre con timeout de seguridad para no colgar velos de carga).
+2. **Estela Cross-Ribbon 3D estereoscópica (`createBall`):** conservar el perfil en cruz `+` (4 vértices/muestra: horizontal + binormal ortogonal al 0.85× de intensidad, `TRAIL_N * 4 * 3`, `(TRAIL_N - 1) * 12`) en 1 único draw call con `getRibbonSoftTex()` y guardia `0.45 m`.
+3. **Chispas 1-DC y Ondas de impacto en pala (`createChispas`, `createPaddleHitRings`, `_flashPaddleHit`):** mantener `createChispas` consolidado en 1 solo `THREE.Points` con `vertexColors: true` y `clear()`; conservar el pool fijo de 3 ondas de choque en pala (1 `PlaneGeometry` compartida, orientadas por velocidad de salida y teñidas por spin/canto, off en `maxFluidez`).
+4. **Cobertura 100 % `loadTextureAsync`:** **PROHIBIDO** usar `new THREE.TextureLoader().load(...)` directo en `public/game.html`; usar siempre `loadTextureAsync(...)` (con `_getSharedTexLoader()` como fallback `file://`).
+5. **Early-Z y caché de shaders (`onBeforeCompile`):** **PROHIBIDO** `discard` en `createAvatarRival()` (`torsoMat` con `depthWrite: false`), y todo `onBeforeCompile` DEBE definir `customProgramCacheKey`. Mantener Zero-GC en `_updateReplayPick`, `_criptoFrame` y `_oscuridadNiebla`.
+
+---
+
 ## 3. Regla de cero duplicidades
 
 - **Telemetría:** Existe **UN ÚNICO** receptor (`POST /api/telemetry/ingest`) y **UN ÚNICO** panel (`/admin/telemetry`). No crear nuevos dashboards HTML sueltos (`telemetria.html`, `metrics.html`) ni microservicios extra en puertos nuevos.
@@ -157,5 +169,6 @@ REGLAS ESTRICTAS:
 8. RESPETA SIEMPRE los estándares AAA-2 (AGENTS.md §2.7): `bakeSurfaceAO` + `vertexColors: true` en sala/hall (`PlaneGeometry(..., 6, 6)`), `ppTableFloorAO` bajo mesa, herrajes/pies fusionados en `mergeStaticGeos` sin draw calls extra, y presupuesto global de assets (`node scripts/opt_champ_assets.mjs`: UI/Champ PNG ≤ 1,5 MB, Champ/Hall/Partido JPG ≤ 650 KB, Avatares/Champ GLB ≤ 2,5 MB).
 9. RESPETA SIEMPRE los estándares AAA-3 (AGENTS.md §2.8): prohibido `PointsMaterial` sin `map` (usar `getSoftGlowSpriteTex()` / `getSoftSmokeSpriteTex()`), ondas de bote suaves (`getBounceRippleTex()` + `_fmPosTmp` Zero-GC + `AdditiveBlending`), y `tex.anisotropy` en marcadores/placas 3D.
 10. RESPETA SIEMPRE los estándares AAA-4 (AGENTS.md §2.9): estela continua Ribbon 3D (`getRibbonSoftTex()` + guardia `0.45 m`), carga de texturas de sala/hall/campeonato con `loadTextureAsync()` (`createImageBitmap` off-thread + `texGen++`), disciplina PBR estricta (`MeshStandardMaterial` ≤ 32; decorados en `MeshLambertMaterial`), y haces cenitales fusionados (`ppLightShafts`, off en `quest2`/`maxFluidez`/`passthrough`).
-11. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
+11. RESPETA SIEMPRE los estándares AAA-5 (AGENTS.md §2.10): compilación paralela con `compileSceneAsync()` (0 llamadas directas a `renderer.compile()` fuera de ella), Cross-Ribbon 3D estereoscópico (`TRAIL_N * 4 * 3`, `(TRAIL_N - 1) * 12`), `createChispas` en 1 único `THREE.Points` (`vertexColors: true` + `clear()`), ondas de impacto en pala (`createPaddleHitRings` / `_flashPaddleHit`), 0 `new THREE.TextureLoader().load(` directos (100 % `loadTextureAsync`), sin `discard` en `createAvatarRival` y `customProgramCacheKey` obligatorio en todo `onBeforeCompile`.
+12. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
 ```

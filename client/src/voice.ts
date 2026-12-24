@@ -1,5 +1,6 @@
 export class VoiceMesh {
   private peers = new Map<string, RTCPeerConnection>();
+  private iceQueues = new Map<string, RTCIceCandidateInit[]>();
   private micStream: MediaStream | null = null;
   private remoteAudio: HTMLAudioElement | null = null;
   micOn = true;
@@ -7,7 +8,7 @@ export class VoiceMesh {
 
   constructor(
     private readonly sendSignal: (toSid: string, pay: unknown) => void,
-    private readonly getIceServers: () => RTCIceServer[],
+    private readonly getIceServers: () => RTCIceServer[] | Promise<RTCIceServer[]>,
   ) {}
 
   async initMic(): Promise<MediaStream | null> {
@@ -44,7 +45,7 @@ export class VoiceMesh {
 
   async callPeer(targetSid: string): Promise<void> {
     if (typeof RTCPeerConnection === 'undefined') return;
-    const pc = this.ensurePeer(targetSid);
+    const pc = await this.ensurePeer(targetSid);
     const stream = await this.initMic();
     if (stream) {
       for (const track of stream.getAudioTracks()) {
@@ -58,10 +59,19 @@ export class VoiceMesh {
 
   async handleSignal(fromSid: string, pay: Record<string, unknown>): Promise<void> {
     if (typeof RTCPeerConnection === 'undefined') return;
-    const pc = this.ensurePeer(fromSid);
+    const pc = await this.ensurePeer(fromSid);
     if (pay.k === 'voice-sdp' && pay.d) {
       const desc = pay.d as RTCSessionDescriptionInit;
       await pc.setRemoteDescription(desc);
+      const q = this.iceQueues.get(fromSid);
+      if (q && q.length > 0) {
+        this.iceQueues.delete(fromSid);
+        for (const c of q) {
+          try {
+            await pc.addIceCandidate(c);
+          } catch { /* */ }
+        }
+      }
       if (desc.type === 'offer') {
         const stream = await this.initMic();
         if (stream) {
@@ -74,16 +84,33 @@ export class VoiceMesh {
         this.sendSignal(fromSid, { k: 'voice-sdp', d: ans });
       }
     } else if (pay.k === 'voice-ice' && pay.c) {
-      try {
-        await pc.addIceCandidate(pay.c as RTCIceCandidateInit);
-      } catch { /* */ }
+      const cand = pay.c as RTCIceCandidateInit;
+      if (!pc.remoteDescription || !pc.remoteDescription.type) {
+        let q = this.iceQueues.get(fromSid);
+        if (!q) {
+          q = [];
+          this.iceQueues.set(fromSid, q);
+        }
+        if (q.length < 64) q.push(cand);
+      } else {
+        try {
+          await pc.addIceCandidate(cand);
+        } catch { /* */ }
+      }
     }
   }
 
-  private ensurePeer(sid: string): RTCPeerConnection {
+  private async ensurePeer(sid: string): Promise<RTCPeerConnection> {
     const existing = this.peers.get(sid);
     if (existing) return existing;
-    const pc = new RTCPeerConnection({ iceServers: this.getIceServers() });
+    let iceServers: RTCIceServer[] = [];
+    try {
+      const res = await this.getIceServers();
+      if (Array.isArray(res)) iceServers = res;
+    } catch { /* */ }
+    const again = this.peers.get(sid);
+    if (again) return again;
+    const pc = new RTCPeerConnection({ iceServers });
     this.peers.set(sid, pc);
     pc.onicecandidate = (ev) => {
       if (ev.candidate) {
@@ -107,6 +134,7 @@ export class VoiceMesh {
       try { pc.close(); } catch { /* */ }
     }
     this.peers.clear();
+    this.iceQueues.clear();
     if (this.micStream) {
       for (const t of this.micStream.getTracks()) {
         try { t.stop(); } catch { /* */ }

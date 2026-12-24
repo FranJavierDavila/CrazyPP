@@ -13,6 +13,7 @@ export interface PeerRoomMeta {
 export interface PendingOutEvent {
   ev: Record<string, any>;
   addedAt: number;
+  seqs: number[];
 }
 
 const EMPTY_EVS: any[] = [];
@@ -109,9 +110,16 @@ export class V2HostPeerState {
 
   ackOutgoing(ack: number, ackBits: number): void {
     for (let i = this.pend.length - 1; i >= 0; i--) {
-      const id = this.pend[i].ev.id as number;
-      const d = seqDiff(ack, id);
-      if (d === 0 || (d >= 1 && d <= 32 && (ackBits & (1 << (d - 1))) !== 0)) {
+      const seqs = this.pend[i].seqs;
+      let acked = false;
+      for (let j = 0; j < seqs.length; j++) {
+        const d = seqDiff(ack, seqs[j]);
+        if (d === 0 || (d >= 1 && d <= 32 && (ackBits & (1 << (d - 1))) !== 0)) {
+          acked = true;
+          break;
+        }
+      }
+      if (acked) {
         this.pend.splice(i, 1);
       }
     }
@@ -134,7 +142,7 @@ export class V2HostPeerState {
       if (idx >= 0) this.pend.splice(idx, 1);
     }
     const id = this.nextEvId(isSnap);
-    this.pend.push({ ev: { ...ev, id }, addedAt: performance.now() });
+    this.pend.push({ ev: { ...ev, id }, addedAt: performance.now(), seqs: [] });
     if (this.pend.length > 32) {
       this.pend.shift();
     }
@@ -244,6 +252,15 @@ export class V2HostAdapter {
           av3: rival.av3 || 'basico',
         });
 
+        // Garantiza avatar 3D del rival aunque el otro peer enviara hello2 primero
+        if (peer.session.avatar3d) {
+          for (const other of this.peers.values()) {
+            if (other.side !== peer.side && other.helloDone) {
+              other.session.sendRel({ k: 'av3', id: peer.session.avatar3d });
+            }
+          }
+        }
+
         // Ráfaga de sincronización de reloj del anfitrión
         for (let i = 0; i < 8; i++) {
           const t = setTimeout(() => {
@@ -325,7 +342,8 @@ export class V2HostAdapter {
     if (!forceImmediate && !poseToSend && peer.pend.length === 0 && !needKeepalive) {
       return;
     }
-    const evs = peer.pend.length === 0 ? EMPTY_EVS : peer.pend.slice(0, VP.MAX_EVENTS).map((e) => e.ev);
+    const outPend = peer.pend.length === 0 ? EMPTY_EVS : peer.pend.slice(0, VP.MAX_EVENTS);
+    const evs = outPend.length === 0 ? EMPTY_EVS : outPend.map((e) => e.ev);
     if (evs.length === 0 && !poseToSend && !needKeepalive) return;
 
     peer.seq = (peer.seq + 1) & 0xffff;
@@ -347,6 +365,9 @@ export class V2HostAdapter {
 
     const n = PPNET.encodePacket(peer.txBuf, pk);
     if (n > 0) {
+      for (const p of outPend) {
+        if (p.ev.t !== VP.EV.SNAP) p.seqs.push(peer.seq);
+      }
       peer.lastSentAt = now;
       peer.session.sendFast(new Uint8Array(peer.txBuf, 0, n));
     }

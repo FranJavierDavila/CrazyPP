@@ -33,10 +33,19 @@ export function isServerModeEnabled(): boolean {
   return Boolean(url);
 }
 
+function hasTurnServer(list: IceServerConfig[]): boolean {
+  for (const s of list) {
+    const urls = Array.isArray(s?.urls) ? s.urls : (typeof s?.urls === 'string' ? [s.urls] : []);
+    if (urls.some((u) => typeof u === 'string' && /^turns?:/i.test(u))) return true;
+  }
+  return false;
+}
+
 export class ServerLink extends NetLink {
   _p2p = false;
   private ws: WsTransport | null = null;
   private iceServers: IceServerConfig[] = [];
+  private icePromise: Promise<RTCIceServer[]> | null = null;
   private rtcWatchdog: ReturnType<typeof setTimeout> | null = null;
   private voice: VoiceMesh | null = null;
   private roster = new RemoteRoster();
@@ -66,11 +75,29 @@ export class ServerLink extends NetLink {
     const build = (PPNET?.VP?.BUILD as string) || '';
     this.ws = new WsTransport(url, this.getClientName(), build, {
       onWelcome: (w) => {
-        this.iceServers = w.ice || [];
-        // Siembra la caché estática de NetLink para que ICE_ASYNC use los ICE del servidor
-        if (this.iceServers.length > 0) {
-          NetLink._iceRem = { iceServers: this.iceServers, iceCandidatePoolSize: 4 };
+        if (!this._p2p && this.online) {
+          const nowW = performance.now();
+          this._lastRelAt = nowW;
+          if (this._tunnel) this._lastFastAt = nowW;
+        }
+        const srvIce = Array.isArray(w.ice) ? w.ice : [];
+        if (hasTurnServer(srvIce)) {
+          this.iceServers = srvIce;
+          this.icePromise = Promise.resolve(srvIce as RTCIceServer[]);
+          NetLink._iceRem = { iceServers: srvIce, iceCandidatePoolSize: 4 };
           NetLink._iceRemT0 = Date.now();
+        } else {
+          // El servidor solo trae STUN: NO pisar NetLink._iceRem con STUN-only;
+          // mezclar Cloudflare TURN del worker para garantizar voz y datos entre redes.
+          this.iceServers = srvIce;
+          this.icePromise = (NetLink as any).ICE_ASYNC()
+            .then((cfg: any) => {
+              const cf: IceServerConfig[] = (cfg && Array.isArray(cfg.iceServers)) ? cfg.iceServers : [];
+              const merged = cf.length ? [...cf, ...srvIce] : srvIce;
+              this.iceServers = merged;
+              return merged as RTCIceServer[];
+            })
+            .catch(() => srvIce as RTCIceServer[]);
         }
       },
       onControl: (msg) => this.handleServerControl(msg),
@@ -92,10 +119,10 @@ export class ServerLink extends NetLink {
         }
       },
     });
-    return this.ws.connect(4000).then(() => {
+    return this.ws.connect(7000).then(() => {
       this.voice = new VoiceMesh(
         (toSid, pay) => this.ws?.sendJson({ t: 'sig', to: toSid, pay }),
-        () => this.iceServers as RTCIceServer[],
+        () => (this.icePromise ? this.icePromise : (this.iceServers as RTCIceServer[])),
       );
     });
   }
@@ -126,6 +153,9 @@ export class ServerLink extends NetLink {
           if (other) {
             this.rivalSid = other.sid;
             this._guestNames?.set?.(other.sid, other.name);
+            if (other.avatar3d) {
+              try { this.game?.onPeerAvatar3D?.(other.avatar3d); } catch { /* */ }
+            }
           }
         }
         break;
@@ -135,6 +165,7 @@ export class ServerLink extends NetLink {
         this.role = 'guest';
         this.owner = 'host';
         this.online = true;
+        this._lastRelAt = performance.now();
         this.mdVariant = msg.md === 'duelos' ? 'duelos' : 'match';
         this.setStatus('online', 'Conectado al servidor');
         // Shim de conn requerido por c12._dueloArrancar() y por NetLink._enterTunnel()
@@ -276,7 +307,7 @@ export class ServerLink extends NetLink {
     if (this._tunnel) return;
     const now = performance.now();
     this._tunnel = true;
-    this._poseHz = PPNET.VP.POSE_HZ;
+    this._poseHz = PPNET.VP.POSE_HZ_LOW;
     this._lastRelAt = now;
     this._lastFastAt = now;
     this._v2ChannelsUp();
@@ -330,7 +361,7 @@ export class ServerLink extends NetLink {
       if (this.v2 === 'pending' && !this._fastOpen) {
         this.activateWsTunnel();
       }
-    }, 4000);
+    }, 2500);
   }
 
   send(msg: any): void {
@@ -415,22 +446,41 @@ export class ServerLink extends NetLink {
     return this.micOn;
   }
 
+  _v2Fail(msg: string): void {
+    // Entre redes distintas (CGNAT/UDP bloqueado), si el WS sigue vivo hacemos
+    // failover transparente al túnel WSS:443 en vez de caer al v1 muerto.
+    if (!this._p2p && this.online && this.ws?.connected && !this._tunnel) {
+      this.activateWsTunnel();
+      return;
+    }
+    super._v2Fail(msg);
+  }
+
   private cleanupServer(): void {
     if (this.rtcWatchdog) {
       clearTimeout(this.rtcWatchdog);
       this.rtcWatchdog = null;
     }
-    this.ws?.sendJson({ t: 'room.leave' });
-    this.ws?.close();
-    this.ws = null;
+    if (this.ws) {
+      const ws = this.ws;
+      this.ws = null;
+      try { ws.sendJson({ t: 'room.leave' }); } catch { /* */ }
+      try { ws.close(); } catch { /* */ }
+    }
     this.voice?.close();
     this.voice = null;
+    this.icePromise = null;
     this.conn = null;
     this.roster.clear();
     if (this.game?.rules) {
       this.game.rules._srvAuth = false;
       this.game.rules._srvForce = false;
     }
+  }
+
+  teardown(): void {
+    if (!this._p2p) this.cleanupServer();
+    super.teardown();
   }
 
   cancel(): void {

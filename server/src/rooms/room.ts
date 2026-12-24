@@ -302,7 +302,8 @@ export class Room {
       }
     }
     if (m.v2Peer) {
-      m.v2Peer.resetForNewMatch();
+      if (!this.matchStarted) m.v2Peer.resetForNewMatch();
+      else m.v2Peer.pend.length = 0;
       const sim = this.tables[m.tableId] ?? this.tables[0];
       sim?.sendResyncToPeer(m.v2Peer);
     }

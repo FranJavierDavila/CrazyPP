@@ -18247,8 +18247,8 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     this.invitas = [];          // buzón [{id, de, deN, code, hace}]
     this.invitaLeida = -1;      // mayor id ya visto (badge «nuevo»)
     this.lastErr = '';
-    this._beatAcc = 1.5;        // primer latido casi inmediato
-    this._pollNAcc = 4;         // primer poll del número a los 4 s
+    this._beatAcc = 19.0;       // primer latido al ~1 s
+    this._pollNAcc = 8.0;       // primer poll del número/lista a los ~2 s
     this._pollIAcc = 2;         // primer poll del buzón a los ~1.5 s
     this._pendBeat = null;      // en vuelo (anti-solape)
     this._pendN = null;
@@ -18389,7 +18389,18 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
         this._tok = r.tok;
         try { localStorage.setItem('pp_tok', this._tok); } catch { /* */ }
       }
-      if (r && r.ok) this._lastBeatCode = e.st === 'sala' ? (e.code || '') : '';
+      if (r && r.ok) {
+        this._lastBeatCode = e.st === 'sala' ? (e.code || '') : '';
+        if (typeof r.n === 'number') {
+          const nuevoB = Math.max(0, (r.n | 0) - 1);
+          if (nuevoB !== this.nOnline) {
+            this.nOnline = nuevoB;
+            this._avisaUi();
+          } else {
+            this.nOnline = nuevoB;
+          }
+        }
+      }
       this.on = this.lastErr === '';
     } finally {
       this._pendBeat = false;
@@ -18444,6 +18455,8 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     try {
       const r = await this._fetch('/presencia?lista=1', null, '_pendNCtl', 7000);
       if (r && r.ok && Array.isArray(r.jugadores)) {
+        const wasOk = this.onlineOk;
+        const prevSig = (this.lista || []).map((j) => `${j.pid}:${j.st}:${j.code || ''}`).join('|');
         // r140 · PRIVACIDAD: el código de una sala PRIVADA no viaja en el
         // listado público — el diseño r74 dice «PRIVADA vive sólo para
         // quien tenga el código» y el latido lo publicaba a cualquiera con
@@ -18452,10 +18465,12 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
           .filter((j) => j && j.pid && j.pid !== this.pid)
           .map((j) => (j.st === 'sala' && j.vis !== 'pub')
             ? { ...j, code: '' } : j);
+        const newSig = this.lista.map((j) => `${j.pid}:${j.st}:${j.code || ''}`).join('|');
         const nuevo = Math.max(0, (r.n | 0) - 1);
-        if (nuevo !== this.nOnline) { this.nOnline = nuevo; this._avisaUi(); }
-        else this.nOnline = nuevo;
+        const cambio = nuevo !== this.nOnline || newSig !== prevSig || !wasOk;
+        this.nOnline = nuevo;
         this.onlineOk = true;
+        if (cambio) this._avisaUi();
       }
     } finally {
       this._pendN = false;
@@ -18621,7 +18636,8 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
   /** r74 · FASE 169 · el landing MULTIJUGADOR quiere la lista fresca:
    *  fuerza pollLista (el tick también la sondea con la página abierta). */
   pideLista() {
-    if (!this.on) return;
+    if (!this.base()) return;
+    if (!this.on) this.latido().catch(() => { /* */ });
     this.pollLista().catch(() => { /* */ });
   }
 
@@ -34020,6 +34036,9 @@ class PingPongGame {
           // alerta de duelo avisa al anfitrión de cada entrada.
           if (arg === 'main' && this.net && !this.net.online &&
               this.net.status === 'waiting') this._salaEnEspera = true;
+          if (arg === 'multi') {
+            try { if (this.social) this.social.pideLista(); } catch (ePL) { /* */ }
+          }
           this._resetArm = false;
           if (arg === 'rankini') this._rankiniFresh = false;   // r72 · reloj único de aterrizaje
           if (arg === 'champs') {
@@ -34388,6 +34407,7 @@ class PingPongGame {
           // tarjeta (mjnorm/mjduel abren el panel de sala en la C)
           this._mjMode = null;
           this._mjCrear = false;   // r185 · el landing arranca limpio
+          try { if (this.social) this.social.pideLista(); } catch (ePL) { /* */ }
         }
         this.audio.playOsc(720, 900, 0.05, 'sine', 0.1, 0);
         this.drawMenu();

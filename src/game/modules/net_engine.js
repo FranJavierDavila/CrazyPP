@@ -436,11 +436,35 @@ export class NetLink {
   }
 
   openPeer(id, onReady) {
+    const gen = (this._peerGen = (this._peerGen || 0) + 1);
+    const cached = NetLink._iceRem && (Date.now() - NetLink._iceRemT0 < NetLink.ICE_REM_TTL)
+      ? NetLink._iceRem.iceServers : null;
+    if (cached && cached.length) {
+      this._openPeerWithIce(id, onReady, cached);
+      return;
+    }
+    NetLink.ICE_ASYNC()
+      .then((cfg) => {
+        if (this._peerGen !== gen) return;
+        const servs = (cfg && Array.isArray(cfg.iceServers) && cfg.iceServers.length)
+          ? cfg.iceServers : NetLink.ICE_CFG().iceServers;
+        this._openPeerWithIce(id, onReady, servs);
+      })
+      .catch(() => {
+        if (this._peerGen !== gen) return;
+        this._openPeerWithIce(id, onReady, NetLink.ICE_CFG().iceServers);
+      });
+  }
+
+  _openPeerWithIce(id, onReady, iceServers) {
     try {
       // A2 (r129): el broker lo elige PP_SIGNAL_ENDPOINT (PeerServer propio
       // del dueño) o el cloud de PeerJS si no hay configuración — ver
-      // _signalOpts(). new Peer(id, undefined) ≡ new Peer(id).
-      const opts = NetLink._signalOpts();
+      // _signalOpts(). Inyecta siempre iceServers (Cloudflare TURN + STUN).
+      const sigOpts = NetLink._signalOpts() || {};
+      const opts = Object.assign({}, sigOpts,
+        Array.isArray(iceServers) && iceServers.length
+          ? { config: { iceServers } } : {});
       this.peer = id ? new Peer(id, opts) : new Peer(undefined, opts);
     } catch (e) {
       this.setStatus('error', T('net_fail', { m: e.message }));
@@ -1530,7 +1554,8 @@ export class NetLink {
     if (!base) return NetLink.ICE_CFG();
     try {
       const ctl = (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(4000) : undefined;
-      const r = await fetch(base + '/api/ice', { signal: ctl });
+      const iceUrl = /\/api$/i.test(base) ? (base + '/ice') : (base + '/api/ice');
+      const r = await fetch(iceUrl, { signal: ctl });
       if (!r.ok) throw new Error('http ' + r.status);
       const j = await r.json();
       const servs = NetLink._sanearICE(j && j.iceServers);
@@ -2000,11 +2025,13 @@ export class NetLink {
         // descartan — 6 tock2 basura ya no pueden envenenar el reloj
         // compartido (offset NaN/1e15 era IRREVERSIBLE: validador sin
         // frenos temporales, avatar NaN, cuenta atrás muerta).
-        if (!Number.isFinite(m.e) || !Number.isFinite(m.t) ||
-            Math.abs(m.e - m.t) > 60000) break;
+        const nowT = performance.now();
+        const rttT = nowT - m.e;
+        if (!Number.isFinite(m.e) || !Number.isFinite(m.t) || m.t < 0 ||
+            rttT < -50 || rttT > 15000) break;
         // ancla gruesa: mi t de envío, su t completo, mi t de recepción
-        this._clock.anchor(m.e, m.t, performance.now());
-        this._clock.apply(performance.now(), false);
+        this._clock.anchor(m.e, m.t, nowT);
+        this._clock.apply(nowT, false);
         this._anchors++;
         if (this._anchors >= 6 && !this._readyMe) {
           this._readyMe = true;
@@ -4000,6 +4027,7 @@ export class NetLink {
     // (_v2Offer/_v2RemoteDesc) que despierten DESPUÉS de este teardown
     // detectan el cambio de _v2T0 y abortan cerrando su pc (sin fuga).
     this._v2T0 = 0;
+    this._peerGen = (this._peerGen || 0) + 1;
   }
 }
 
@@ -4473,9 +4501,14 @@ export const PPNET = (() => {
       // (>10 s entre relojes) se descartan sin tocar el reloj — 6 tock2
       // basura ya no pueden fijar un offset NaN/1e15 irreversible.
       if (![mySentFull, peerFull, myRecvFull].every(Number.isFinite)) return 0;
-      const rtt = Math.max(0, myRecvFull - mySentFull);
+      const rawRtt = myRecvFull - mySentFull;
+      if (rawRtt < -50 || rawRtt > 15000) return 0;
+      const rtt = Math.max(0, rawRtt);
       const off = peerFull - (mySentFull + rtt / 2);
-      if (!Number.isFinite(off) || Math.abs(off) > 10000) return rtt;
+      if (!Number.isFinite(off)) return rtt;
+      if (this.samples.length > 0 && this._target !== undefined && Math.abs(off - this._target) > 10000) {
+        return rtt;
+      }
       this.coarse = true;
       this._sample(rtt, off);
       return rtt;

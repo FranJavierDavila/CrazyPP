@@ -280,6 +280,7 @@ var VoiceMesh = class {
     this.sendSignal = sendSignal;
     this.getIceServers = getIceServers;
     this.peers = /* @__PURE__ */ new Map();
+    this.iceQueues = /* @__PURE__ */ new Map();
     this.micStream = null;
     this.remoteAudio = null;
     this.micOn = true;
@@ -317,7 +318,7 @@ var VoiceMesh = class {
   }
   async callPeer(targetSid) {
     if (typeof RTCPeerConnection === "undefined") return;
-    const pc = this.ensurePeer(targetSid);
+    const pc = await this.ensurePeer(targetSid);
     const stream = await this.initMic();
     if (stream) {
       for (const track of stream.getAudioTracks()) {
@@ -330,10 +331,20 @@ var VoiceMesh = class {
   }
   async handleSignal(fromSid, pay) {
     if (typeof RTCPeerConnection === "undefined") return;
-    const pc = this.ensurePeer(fromSid);
+    const pc = await this.ensurePeer(fromSid);
     if (pay.k === "voice-sdp" && pay.d) {
       const desc = pay.d;
       await pc.setRemoteDescription(desc);
+      const q = this.iceQueues.get(fromSid);
+      if (q && q.length > 0) {
+        this.iceQueues.delete(fromSid);
+        for (const c of q) {
+          try {
+            await pc.addIceCandidate(c);
+          } catch {
+          }
+        }
+      }
       if (desc.type === "offer") {
         const stream = await this.initMic();
         if (stream) {
@@ -346,16 +357,34 @@ var VoiceMesh = class {
         this.sendSignal(fromSid, { k: "voice-sdp", d: ans });
       }
     } else if (pay.k === "voice-ice" && pay.c) {
-      try {
-        await pc.addIceCandidate(pay.c);
-      } catch {
+      const cand = pay.c;
+      if (!pc.remoteDescription || !pc.remoteDescription.type) {
+        let q = this.iceQueues.get(fromSid);
+        if (!q) {
+          q = [];
+          this.iceQueues.set(fromSid, q);
+        }
+        if (q.length < 64) q.push(cand);
+      } else {
+        try {
+          await pc.addIceCandidate(cand);
+        } catch {
+        }
       }
     }
   }
-  ensurePeer(sid) {
+  async ensurePeer(sid) {
     const existing = this.peers.get(sid);
     if (existing) return existing;
-    const pc = new RTCPeerConnection({ iceServers: this.getIceServers() });
+    let iceServers = [];
+    try {
+      const res = await this.getIceServers();
+      if (Array.isArray(res)) iceServers = res;
+    } catch {
+    }
+    const again = this.peers.get(sid);
+    if (again) return again;
+    const pc = new RTCPeerConnection({ iceServers });
     this.peers.set(sid, pc);
     pc.onicecandidate = (ev) => {
       if (ev.candidate) {
@@ -382,6 +411,7 @@ var VoiceMesh = class {
       }
     }
     this.peers.clear();
+    this.iceQueues.clear();
     if (this.micStream) {
       for (const t of this.micStream.getTracks()) {
         try {
@@ -603,12 +633,20 @@ function isServerModeEnabled() {
   if (mode === "server") return Boolean(url);
   return Boolean(url);
 }
+function hasTurnServer(list) {
+  for (const s of list) {
+    const urls = Array.isArray(s?.urls) ? s.urls : typeof s?.urls === "string" ? [s.urls] : [];
+    if (urls.some((u) => typeof u === "string" && /^turns?:/i.test(u))) return true;
+  }
+  return false;
+}
 var ServerLink = class extends NetLink {
   constructor(game) {
     super(game);
     this._p2p = false;
     this.ws = null;
     this.iceServers = [];
+    this.icePromise = null;
     this.rtcWatchdog = null;
     this.voice = null;
     this.roster = new RemoteRoster();
@@ -632,10 +670,25 @@ var ServerLink = class extends NetLink {
     const build = PPNET?.VP?.BUILD || "";
     this.ws = new WsTransport(url, this.getClientName(), build, {
       onWelcome: (w) => {
-        this.iceServers = w.ice || [];
-        if (this.iceServers.length > 0) {
-          NetLink._iceRem = { iceServers: this.iceServers, iceCandidatePoolSize: 4 };
+        if (!this._p2p && this.online) {
+          const nowW = performance.now();
+          this._lastRelAt = nowW;
+          if (this._tunnel) this._lastFastAt = nowW;
+        }
+        const srvIce = Array.isArray(w.ice) ? w.ice : [];
+        if (hasTurnServer(srvIce)) {
+          this.iceServers = srvIce;
+          this.icePromise = Promise.resolve(srvIce);
+          NetLink._iceRem = { iceServers: srvIce, iceCandidatePoolSize: 4 };
           NetLink._iceRemT0 = Date.now();
+        } else {
+          this.iceServers = srvIce;
+          this.icePromise = NetLink.ICE_ASYNC().then((cfg) => {
+            const cf = cfg && Array.isArray(cfg.iceServers) ? cfg.iceServers : [];
+            const merged = cf.length ? [...cf, ...srvIce] : srvIce;
+            this.iceServers = merged;
+            return merged;
+          }).catch(() => srvIce);
         }
       },
       onControl: (msg) => this.handleServerControl(msg),
@@ -657,10 +710,10 @@ var ServerLink = class extends NetLink {
         }
       }
     });
-    return this.ws.connect(4e3).then(() => {
+    return this.ws.connect(7e3).then(() => {
       this.voice = new VoiceMesh(
         (toSid, pay) => this.ws?.sendJson({ t: "sig", to: toSid, pay }),
-        () => this.iceServers
+        () => this.icePromise ? this.icePromise : this.iceServers
       );
     });
   }
@@ -689,6 +742,12 @@ var ServerLink = class extends NetLink {
           if (other) {
             this.rivalSid = other.sid;
             this._guestNames?.set?.(other.sid, other.name);
+            if (other.avatar3d) {
+              try {
+                this.game?.onPeerAvatar3D?.(other.avatar3d);
+              } catch {
+              }
+            }
           }
         }
         break;
@@ -697,6 +756,7 @@ var ServerLink = class extends NetLink {
         this.role = "guest";
         this.owner = "host";
         this.online = true;
+        this._lastRelAt = performance.now();
         this.mdVariant = msg.md === "duelos" ? "duelos" : "match";
         this.setStatus("online", "Conectado al servidor");
         this.conn = {
@@ -830,7 +890,7 @@ var ServerLink = class extends NetLink {
     if (this._tunnel) return;
     const now = performance.now();
     this._tunnel = true;
-    this._poseHz = PPNET.VP.POSE_HZ;
+    this._poseHz = PPNET.VP.POSE_HZ_LOW;
     this._lastRelAt = now;
     this._lastFastAt = now;
     this._v2ChannelsUp();
@@ -881,7 +941,7 @@ var ServerLink = class extends NetLink {
       if (this.v2 === "pending" && !this._fastOpen) {
         this.activateWsTunnel();
       }
-    }, 4e3);
+    }, 2500);
   }
   send(msg) {
     if (this._p2p) {
@@ -954,22 +1014,43 @@ var ServerLink = class extends NetLink {
     this.micOn = this.voice.toggleMic();
     return this.micOn;
   }
+  _v2Fail(msg) {
+    if (!this._p2p && this.online && this.ws?.connected && !this._tunnel) {
+      this.activateWsTunnel();
+      return;
+    }
+    super._v2Fail(msg);
+  }
   cleanupServer() {
     if (this.rtcWatchdog) {
       clearTimeout(this.rtcWatchdog);
       this.rtcWatchdog = null;
     }
-    this.ws?.sendJson({ t: "room.leave" });
-    this.ws?.close();
-    this.ws = null;
+    if (this.ws) {
+      const ws = this.ws;
+      this.ws = null;
+      try {
+        ws.sendJson({ t: "room.leave" });
+      } catch {
+      }
+      try {
+        ws.close();
+      } catch {
+      }
+    }
     this.voice?.close();
     this.voice = null;
+    this.icePromise = null;
     this.conn = null;
     this.roster.clear();
     if (this.game?.rules) {
       this.game.rules._srvAuth = false;
       this.game.rules._srvForce = false;
     }
+  }
+  teardown() {
+    if (!this._p2p) this.cleanupServer();
+    super.teardown();
   }
   cancel() {
     if (!this._p2p) this.cleanupServer();

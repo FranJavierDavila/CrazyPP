@@ -84,6 +84,24 @@ Todo agente (incluidos agentes de `z.ai`) que cree o modifique salas, halls, cam
 
 ---
 
+## 2.7 Estándares AAA-2 (Profundidad Arquitectónica, Apoyo de Mesa y Presupuesto Global de Assets)
+
+Todo agente (incluidos agentes de `z.ai`) que edite salas, halls, mesa, UI o campeonatos **DEBE respetar estos 3 estándares** (0 ms/frame extra en GPU):
+
+1. **Baked Vertex-Color AO (`bakeSurfaceAO` + `vertexColors: true`):**
+   - Mantener `bakeSurfaceAO(geo, kind)` (`'wall'`, `'floor'`, `'ceil'`) y `vertexColors: true` sobre `PlaneGeometry(..., 6, 6)` en `createRoom()` y `createHall()`. Oscurece esquinas, rodapiés y cornisas en 1 pasada al cargar (0 draw calls extra, 0 KB en disco).
+2. **Sombra de contacto bajo mesa (`getTableFloorAOTex` / `ppTableFloorAO`) y herrajes fusionados:**
+   - Mantener `ppTableFloorAO` (`PlaneGeometry` estático con `depthWrite: false`) para asentar la mesa tanto en salas virtuales como en Passthrough MR.
+   - Mantener los pies niveladores fusionados en `legGeos` y la abrazadera/casquillo de torneo fusionados en `postGeos` (`mergeStaticGeos`): cualquier detalle estático nuevo de mesa/postes debe fusionarse sin añadir draw calls.
+   - Mantener `Zero-GC` en `_finAncla()` y `_hAutoMuestra()` (reutilizar `_finCabTmp`, `_finRqTmp`, `_finFwdTmp`).
+3. **Presupuesto global de assets en disco (UI + Campeonatos + Avatares + Salas):**
+   - Todo `.png` en `public/assets/ui/` (dimensiones exactas preservadas) y `public/championships/` ≤ **1,5 MB**.
+   - Todo `.jpg` en `public/championships/`, `public/assets/hall/` y `public/assets/partido/` ≤ **650 KB**.
+   - Todo `.glb` en `public/assets/avatares/` y `public/championships/` ≤ **2,5 MB**.
+   - Tras añadir o editar assets en `public/assets/ui/` o `public/championships/`, ejecutar **`node scripts/opt_champ_assets.mjs`**.
+
+---
+
 ## 3. Regla de cero duplicidades
 
 - **Telemetría:** Existe **UN ÚNICO** receptor (`POST /api/telemetry/ingest`) y **UN ÚNICO** panel (`/admin/telemetry`). No crear nuevos dashboards HTML sueltos (`telemetria.html`, `metrics.html`) ni microservicios extra en puertos nuevos.
@@ -115,5 +133,6 @@ REGLAS ESTRICTAS:
 5. No dupliques sistemas existentes (telemetría unificada en `/api/telemetry/ingest` y `/admin/telemetry`, admin bajo `HUB_ADMIN_TOKEN`, correo en `hub/src/lib/mailer.ts`).
 6. RESPETA SIEMPRE las reglas de rendimiento VR 90–120 FPS (AGENTS.md §2.5): 0 PointLights, stencil:false, sombras estáticas horneadas (castShadow=false en bola/palas/avatares/troqueles), techos MeshBasicMaterial + paredes/suelo MeshLambertMaterial + AmbientLight, sin discard ni castShadow en avatar_ik.js, updateBoneChain en IK, texGen++ en champRoom si cargas texturas, y assets optimizados (opt_avatar_glbs.mjs / opt_scene_assets.mjs).
 7. RESPETA SIEMPRE los estándares AAA-1 (AGENTS.md §2.6): IBL/PMREM dinámico por sala (`ARENA_IBL_PRESETS` + `setArenaEnvironment`, LRU ≤ 4, sin `new RoomEnvironment()` estático), Hero PBR solo en mesa/pala/bola (`getTableMicroGrainTex`, `getPaddleRubberTex`, `★★★`/`CRAZY 40+`, `ppSpinAro` con `_spinCrossTmp`), Audio 3D compatible SON7/SON8 (`StereoPannerNode` seco sin rolloff Z + `ConvolverNode` paralelo `ARENA_ACOUSTICS` + paneo 6DOF `_panDe(x, z)`), háptica diferencial (`HAPTIC_TUNE` + `_hapTailTimer`, manteniendo `tableHaptic: 0` y `netHaptic: 0`), y paridad byte a byte entre `src/game/modules/` y `public/modules/` (`avatar_ik.js`, `audio_engine.js`, `net_engine.js`, `net_server.js`).
-8. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
+8. RESPETA SIEMPRE los estándares AAA-2 (AGENTS.md §2.7): `bakeSurfaceAO` + `vertexColors: true` en sala/hall (`PlaneGeometry(..., 6, 6)`), `ppTableFloorAO` bajo mesa, herrajes/pies fusionados en `mergeStaticGeos` sin draw calls extra, y presupuesto global de assets (`node scripts/opt_champ_assets.mjs`: UI/Champ PNG ≤ 1,5 MB, Champ/Hall/Partido JPG ≤ 650 KB, Avatares/Champ GLB ≤ 2,5 MB).
+9. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
 ```

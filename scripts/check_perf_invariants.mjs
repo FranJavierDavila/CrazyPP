@@ -229,39 +229,59 @@ for (const mod of ['avatar_ik.js', 'audio_engine.js']) {
 }
 
 // ---------------------------------------------------------------------------
+// 2.6 Estándares AAA-2 (Baked Vertex AO, Apoyo de Mesa, Zero-GC, Assets Globales)
+// ---------------------------------------------------------------------------
+check(
+  /function bakeSurfaceAO\s*\(/.test(game) &&
+    /const floorMat = new THREE\.MeshLambertMaterial\(\{[^}]*vertexColors:\s*true/.test(game) &&
+    /const ceilMat = new THREE\.MeshBasicMaterial\(\{[^}]*vertexColors:\s*true/.test(game) &&
+    /function getTableFloorAOTex\s*\(/.test(game) &&
+    /ppTableFloorAO/.test(game) &&
+    /\b_finCabTmp\b/.test(game),
+  'game.html: baked vertex AO, sombra de contacto mesa y Zero-GC _finAncla',
+  'Conserva bakeSurfaceAO, vertexColors: true en sala/hall, getTableFloorAOTex/ppTableFloorAO y _finCabTmp (AAA-2).'
+);
+
+// ---------------------------------------------------------------------------
 // 3. Presupuesto de tamaño de assets en disco
 // ---------------------------------------------------------------------------
 const MAX_GLB_BYTES = Math.round(2.5 * 1024 * 1024);
-for (const f of walkFiles(path.resolve('public/assets/avatares'), /\.glb$/i)) {
-  const sz = fs.statSync(f).size;
-  const rel = path.relative(process.cwd(), f).replace(/\\/g, '/');
-  check(
-    sz <= MAX_GLB_BYTES,
-    `asset ${rel} <= 2.5 MB`,
-    `${rel} pesa ${(sz / 1048576).toFixed(2)} MB (> 2.5 MB). Ejecuta: node scripts/opt_avatar_glbs.mjs`
-  );
+for (const dir of ['public/assets/avatares', 'public/championships']) {
+  for (const f of walkFiles(path.resolve(dir), /\.glb$/i)) {
+    const sz = fs.statSync(f).size;
+    const rel = path.relative(process.cwd(), f).replace(/\\/g, '/');
+    const hint = dir.includes('championships') ? 'node scripts/opt_champ_assets.mjs' : 'node scripts/opt_avatar_glbs.mjs';
+    check(
+      sz <= MAX_GLB_BYTES,
+      `asset ${rel} <= 2.5 MB`,
+      `${rel} pesa ${(sz / 1048576).toFixed(2)} MB (> 2.5 MB). Ejecuta: ${hint}`
+    );
+  }
 }
 
 const MAX_UI_PNG_BYTES = Math.round(1.5 * 1024 * 1024);
-for (const f of walkFiles(path.resolve('public/assets/ui/Campeonatos'), /\.png$/i)) {
-  const sz = fs.statSync(f).size;
-  const rel = path.relative(process.cwd(), f).replace(/\\/g, '/');
-  check(
-    sz <= MAX_UI_PNG_BYTES,
-    `asset ${rel} <= 1.5 MB`,
-    `${rel} pesa ${(sz / 1048576).toFixed(2)} MB (> 1.5 MB). Ejecuta: node scripts/opt_scene_assets.mjs`
-  );
-}
-
-const MAX_ROOM_JPG_BYTES = 650 * 1024;
-for (const dir of ['public/assets/hall', 'public/assets/partido']) {
-  for (const f of walkFiles(path.resolve(dir), /\.jpe?g$/i)) {
+for (const dir of ['public/assets/ui', 'public/championships']) {
+  for (const f of walkFiles(path.resolve(dir), /\.png$/i)) {
     const sz = fs.statSync(f).size;
     const rel = path.relative(process.cwd(), f).replace(/\\/g, '/');
     check(
+      sz <= MAX_UI_PNG_BYTES,
+      `asset ${rel} <= 1.5 MB`,
+      `${rel} pesa ${(sz / 1048576).toFixed(2)} MB (> 1.5 MB). Ejecuta: node scripts/opt_champ_assets.mjs`
+    );
+  }
+}
+
+const MAX_ROOM_JPG_BYTES = 650 * 1024;
+for (const dir of ['public/assets/hall', 'public/assets/partido', 'public/championships']) {
+  for (const f of walkFiles(path.resolve(dir), /\.jpe?g$/i)) {
+    const sz = fs.statSync(f).size;
+    const rel = path.relative(process.cwd(), f).replace(/\\/g, '/');
+    const hint = dir.includes('championships') ? 'node scripts/opt_champ_assets.mjs' : 'node scripts/opt_scene_assets.mjs';
+    check(
       sz <= MAX_ROOM_JPG_BYTES,
       `asset ${rel} <= 650 KB`,
-      `${rel} pesa ${(sz / 1024).toFixed(0)} KB (> 650 KB). Ejecuta: node scripts/opt_scene_assets.mjs`
+      `${rel} pesa ${(sz / 1024).toFixed(0)} KB (> 650 KB). Ejecuta: ${hint}`
     );
   }
 }
@@ -274,5 +294,5 @@ if (errors.length > 0) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 } else {
-  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1 intactas).`);
+  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1 + AAA-2 intactas).`);
 }

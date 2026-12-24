@@ -43,8 +43,9 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
      siempre `node scripts/check_perf_invariants.mjs` (debe terminar con código
      0 y todas las comprobaciones en verde, incluida la **paridad byte a byte**
      entre `src/game/modules/` y `public/modules/` para `avatar_ik.js` y
-     `audio_engine.js`). Si añades/editas `.glb` o texturas de sala/UI, pasar
-     antes `scripts/opt_avatar_glbs.mjs` o `scripts/opt_scene_assets.mjs`.
+     `audio_engine.js`). Si añades/editas `.glb` o texturas de sala/UI/
+     campeonatos, pasar antes `scripts/opt_avatar_glbs.mjs`,
+     `scripts/opt_scene_assets.mjs` o `scripts/opt_champ_assets.mjs`.
    - Humo local: `scripts/qa_r46_humo_gobernador.py` o arnés equivalente con
      navegador real: cero `pageerror`, cero `console.error`, peticiones OK,
      sin 4xx nuevos.
@@ -77,6 +78,13 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   **paridad byte a byte** obligatoria entre `src/game/modules/` y
   `public/modules/` (`avatar_ik.js`, `audio_engine.js`, `net_engine.js`,
   `net_server.js`).
+- **Estándares AAA-2 y presupuesto global de assets (`AGENTS.md §2.7`):**
+  mantener `bakeSurfaceAO` + `vertexColors: true` en sala/hall
+  (`PlaneGeometry(..., 6, 6)`), `ppTableFloorAO` (`getTableFloorAOTex`) bajo
+  mesa, pies niveladores y herrajes fusionados en `mergeStaticGeos` sin sumar
+  draw calls, `Zero-GC` en `_finAncla`/`_hAutoMuestra`, y límites de peso
+  globales (UI/Champ PNG ≤ 1,5 MB, Champ/Hall/Partido JPG ≤ 650 KB,
+  Avatares/Champ GLB ≤ 2,5 MB — ejecutar `node scripts/opt_champ_assets.mjs`).
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
   `src/`, espera.

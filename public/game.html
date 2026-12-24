@@ -11835,6 +11835,35 @@ function mergeStaticGeos(geos) {
   return out;
 }
 
+/* AAA-4 · Gradiente vertical suave para haces cenitales volumétricos falsos (64×128, 0 KB) */
+let _lightShaftTex = null;
+function getLightShaftTex() {
+  if (_lightShaftTex) return _lightShaftTex;
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    const img = ctx.createImageData(64, 128);
+    const d = img.data;
+    for (let y = 0; y < 128; y++) {
+      const vy = y / 127; // 0 arriba -> 1 abajo
+      const vFade = vy < 0.12 ? (vy / 0.12) * 0.85 : Math.pow(1 - (vy - 0.12) / 0.88, 1.45) * 0.85;
+      for (let x = 0; x < 64; x++) {
+        const vx = Math.abs((x / 63) * 2 - 1);
+        const hFade = Math.max(0, 1 - vx * vx * vx * vx);
+        const a = Math.max(0, Math.min(255, Math.round(vFade * hFade * 255)));
+        const o = (y * 64 + x) * 4;
+        d[o] = 255; d[o + 1] = 255; d[o + 2] = 255; d[o + 3] = a;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _lightShaftTex = tex;
+  return tex;
+}
+
 /* =====================================================================
  *  AAA-2 · BAKED VERTEX-COLOR AO + PISCINA DE LUZ CENITAL (0 ms/frame)
  *  Oscurece suavemente esquinas, rodapiés y cornisas en 1 sola pasada
@@ -11934,6 +11963,21 @@ function createRoom() {
   const panelsMesh = freezeStatic(new THREE.Mesh(mergeStaticGeos(panelGeos), panelMat));
   g.add(panelsMesh);
   g.userData.panels = [panelsMesh];   // v2.85: refs para ocultarlos bajo el arte del techo
+
+  // AAA-4: 2 haces cenitales volumétricos sutiles fusionados en 1 sola malla (0 PointLights)
+  const shaftMat = new THREE.MeshBasicMaterial({
+    map: getLightShaftTex(), color: 0xffe2b8, transparent: true, opacity: 0.055,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+  });
+  const shaftGeos = [-1.4, 1.4].map((px) =>
+    new THREE.CylinderGeometry(0.45, 1.35, 2.35, 12, 1, true).translate(px, DIMS.roomHeight - 1.18, -1.2)
+  );
+  const shaftsMesh = freezeStatic(new THREE.Mesh(mergeStaticGeos(shaftGeos), shaftMat));
+  shaftsMesh.name = 'ppLightShafts';
+  shaftsMesh.renderOrder = 1;
+  g.add(shaftsMesh);
+  g.userData.shaftMat = shaftMat;
+  g.userData.shafts = shaftsMesh;
 
   const stripMat = new THREE.MeshBasicMaterial({ color: COLORS.accentAmber });
   g.userData.stripMat = stripMat;
@@ -12509,6 +12553,29 @@ function getSoftSmokeSpriteTex() {
   return tex;
 }
 
+/* AAA-4 · Gradiente suave transversal para la estela continua Ribbon 3D (32×32, 0 KB) */
+let _ribbonSoftTex = null;
+function getRibbonSoftTex() {
+  if (_ribbonSoftTex) return _ribbonSoftTex;
+  const cv = document.createElement('canvas');
+  cv.width = 32; cv.height = 32;
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    const g = ctx.createLinearGradient(0, 0, 0, 32);
+    g.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+    g.addColorStop(0.32, 'rgba(255,255,255,0.72)');
+    g.addColorStop(0.5, 'rgba(255,255,255,1.0)');
+    g.addColorStop(0.68, 'rgba(255,255,255,0.72)');
+    g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 32, 32);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _ribbonSoftTex = tex;
+  return tex;
+}
+
 function createBall(skin) {
   const def = bolaAspectoPorId(skin && skin.id);
   const mesh = new THREE.Mesh(
@@ -12538,83 +12605,116 @@ function createBall(skin) {
   spinAro.renderOrder = 3;
   mesh.add(spinAro);
 
+  // AAA-4 · ESTELA CONTINUA RIBBON 3D (1 draw call, Zero-GC, guardia anti-teletransporte)
   const TRAIL_N = 22;
-  const positions = new Float32Array(TRAIL_N * 3);
-  const colors = new Float32Array(TRAIL_N * 3);
+  const hx = new Float32Array(TRAIL_N);
+  const hy = new Float32Array(TRAIL_N);
+  const hz = new Float32Array(TRAIL_N);
+  const hr = new Float32Array(TRAIL_N);
+  const hg = new Float32Array(TRAIL_N);
+  const hb = new Float32Array(TRAIL_N);
   const ages = new Float32Array(TRAIL_N);
+  const posBuf = new Float32Array(TRAIL_N * 2 * 3);
+  const colBuf = new Float32Array(TRAIL_N * 2 * 3);
+  const uvBuf = new Float32Array(TRAIL_N * 2 * 2);
+  const indices = new Uint16Array((TRAIL_N - 1) * 6);
+  for (let i = 0; i < TRAIL_N; i++) {
+    const u = i / (TRAIL_N - 1);
+    uvBuf[i * 4] = u; uvBuf[i * 4 + 1] = 0;
+    uvBuf[i * 4 + 2] = u; uvBuf[i * 4 + 3] = 1;
+    if (i < TRAIL_N - 1) {
+      const o = i * 6;
+      const v = i * 2;
+      indices[o] = v; indices[o + 1] = v + 1; indices[o + 2] = v + 2;
+      indices[o + 3] = v + 1; indices[o + 4] = v + 3; indices[o + 5] = v + 2;
+    }
+  }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  const trail = new THREE.Points(
+  const posAttr = new THREE.BufferAttribute(posBuf, 3);
+  const colAttr = new THREE.BufferAttribute(colBuf, 3);
+  geo.setAttribute('position', posAttr);
+  geo.setAttribute('color', colAttr);
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvBuf, 2));
+  geo.setIndex(new THREE.BufferAttribute(indices, 1));
+  geo.setDrawRange(0, 0);
+  const trail = new THREE.Mesh(
     geo,
-    new THREE.PointsMaterial({
-      color: 0xffffff, map: getSoftGlowSpriteTex(), size: 0.032, transparent: true, opacity: 0.72,
-      vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false,
+    new THREE.MeshBasicMaterial({
+      map: getRibbonSoftTex(), vertexColors: true, transparent: true, opacity: 0.72,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
     }),
   );
-  let idx = 0;
+  trail.frustumCulled = false;
+  trail.renderOrder = 2;
+  let count = 0;
   const tmpSpinCross = new THREE.Vector3();
-  /** Estela "de retransmisión": color según el EFECTO de la bola.
-   *  naranja = lift/topspin (la Magnus la hunde), azul = slice/backspin
-   *  (flota), violeta = lateral. Se desvanece con la edad del punto.
-   *  r61 · ESTELA DE PODER: si el juego pasa un tinte (poder de pala
-   *  ACTIVO), la estela viste SU firma y el color por spin pasa a ser el
-   *  respaldo — un vistazo a la bola y sabes qué poder está corriendo. */
-  /* r21 · base = RGB de REPOSO de la estela (lo que la skin pinta cuando
-   *  no hay poder ni efecto). Por defecto, el gris de siempre. */
-  const TRAIL_VIDA = 0.42;             // misma vida que el fade de abajo
-  let _tLastX = 1e9, _tLastY = 1e9, _tLastZ = 1e9;   // centinela: 1.er frame escribe
+  const TRAIL_VIDA = 0.42;
+  let _tLastX = 1e9, _tLastY = 1e9, _tLastZ = 1e9;
   const trailUpdate = (ball, dt, tint, base) => {
-    // FX7 · bola quieta + estela ya apagada → 0 escrituras y 0 subidas GPU
-    // (antes: position+color needsUpdate SIEMPRE, durmiera la bola o no).
-    // Al moverse de nuevo el delta despierta el gate; las ranuras viejas
-    // quedaron a color residual (≤1%) y se sobreescriben al rotar el anillo.
-    let _viva = false;
-    for (let i = 0; i < TRAIL_N; i++) {
-      if (ages[i] < TRAIL_VIDA) { _viva = true; break; }
-    }
     const _mx = mesh.position.x, _my = mesh.position.y, _mz = mesh.position.z;
     const _dx = _mx - _tLastX, _dy = _my - _tLastY, _dz = _mz - _tLastZ;
-    if (!_viva && (_dx * _dx + _dy * _dy + _dz * _dz) < 1e-6) return;
+    const dist2 = _dx * _dx + _dy * _dy + _dz * _dz;
+    // Guardia anti-teletransporte (0.45 m): saque/snap/cambio de sala limpia la cinta
+    if (count > 0 && dist2 > 0.2025) {
+      count = 0;
+      geo.setDrawRange(0, 0);
+    }
+    // FX7 · bola quieta + cinta vacía → 0 escrituras y 0 subidas GPU
+    if (count === 0 && dist2 < 1e-6) return;
     _tLastX = _mx; _tLastY = _my; _tLastZ = _mz;
-    positions[idx * 3] = _mx;
-    positions[idx * 3 + 1] = _my;
-    positions[idx * 3 + 2] = _mz;
-    ages[idx] = 0;
     let r = 0.75, g = 0.75, b = 0.75;
     if (base && base.length === 3) { r = base[0]; g = base[1]; b = base[2]; }
     if (tint && tint.length === 3) {
-      // firma del poder ACTIVO (el núcleo la prepara ya lerp-eada)
       r = tint[0]; g = tint[1]; b = tint[2];
     } else if (ball && ball.spin && ball.vel) {
-      tmpSpinCross.crossVectors(ball.spin, ball.vel);   // dirección de la Magnus
-      const lift = tmpSpinCross.y;                      // + flota · - se hunde
+      tmpSpinCross.crossVectors(ball.spin, ball.vel);
+      const lift = tmpSpinCross.y;
       const force = Math.min(1, Math.abs(lift) / 9);
       if (force > 0.06) {
-        if (lift < 0) {        // topspin → naranja
-          r = 0.55 + 0.45 * force; g = 0.32 * force; b = 0.12 * force;
-        } else {               // backspin → azul
-          r = 0.16 * force; g = 0.55 * force; b = 0.55 + 0.45 * force;
-        }
+        if (lift < 0) { r = 0.55 + 0.45 * force; g = 0.32 * force; b = 0.12 * force; }
+        else { r = 0.16 * force; g = 0.55 * force; b = 0.55 + 0.45 * force; }
       }
       const side = Math.abs(ball.spin.y) / 18;
-      if (side > 0.35 && force <= 0.06) {   // lateral → violeta
-        r = 0.55; g = 0.3; b = 0.75;
-      }
+      if (side > 0.35 && force <= 0.06) { r = 0.55; g = 0.3; b = 0.75; }
     }
-    colors[idx * 3] = r;
-    colors[idx * 3 + 1] = g;
-    colors[idx * 3 + 2] = b;
-    idx = (idx + 1) % TRAIL_N;
-    for (let i = 0; i < TRAIL_N; i++) {
-      ages[i] += dt;
-      const fade = Math.max(0, 1 - ages[i] / 0.42);
-      colors[i * 3] *= 0.86 + 0.14 * fade;
-      colors[i * 3 + 1] *= 0.86 + 0.14 * fade;
-      colors[i * 3 + 2] *= 0.86 + 0.14 * fade;
+    const top = Math.min(count, TRAIL_N - 1);
+    for (let i = top; i > 0; i--) {
+      hx[i] = hx[i - 1]; hy[i] = hy[i - 1]; hz[i] = hz[i - 1];
+      hr[i] = hr[i - 1]; hg[i] = hg[i - 1]; hb[i] = hb[i - 1];
+      ages[i] = ages[i - 1] + dt;
     }
-    geo.attributes.position.needsUpdate = true;
-    geo.attributes.color.needsUpdate = true;
+    hx[0] = _mx; hy[0] = _my; hz[0] = _mz;
+    hr[0] = r; hg[0] = g; hb[0] = b;
+    ages[0] = 0;
+    if (count < TRAIL_N) count++;
+    while (count > 0 && ages[count - 1] >= TRAIL_VIDA) count--;
+    if (count < 2) {
+      geo.setDrawRange(0, 0);
+      return;
+    }
+    const denom = Math.max(1, count - 1);
+    for (let i = 0; i < count; i++) {
+      let tx, ty, tz;
+      if (i === 0) { tx = hx[0] - hx[1]; ty = hy[0] - hy[1]; tz = hz[0] - hz[1]; }
+      else { tx = hx[i - 1] - hx[i]; ty = hy[i - 1] - hy[i]; tz = hz[i - 1] - hz[i]; }
+      let sx = -tz, sy = 0, sz = tx;
+      let slen = Math.hypot(sx, sz);
+      if (slen < 1e-5) { sx = 1; sz = 0; slen = 1; }
+      sx /= slen; sz /= slen;
+      const k = i / denom;
+      const fade = Math.max(0, 1 - ages[i] / TRAIL_VIDA);
+      const halfW = DIMS.ballRadius * 0.78 * (1 - k * 0.85) * (0.35 + 0.65 * fade);
+      const px = hx[i], py = hy[i], pz = hz[i];
+      const o = i * 6;
+      posBuf[o] = px - sx * halfW; posBuf[o + 1] = py; posBuf[o + 2] = pz - sz * halfW;
+      posBuf[o + 3] = px + sx * halfW; posBuf[o + 4] = py; posBuf[o + 5] = pz + sz * halfW;
+      const cr = hr[i] * fade, cg = hg[i] * fade, cb = hb[i] * fade;
+      colBuf[o] = cr; colBuf[o + 1] = cg; colBuf[o + 2] = cb;
+      colBuf[o + 3] = cr; colBuf[o + 4] = cg; colBuf[o + 5] = cb;
+    }
+    geo.setDrawRange(0, (count - 1) * 6);
+    posAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
   };
 
   return { mesh, trail, trailUpdate, spinAro };
@@ -14326,6 +14426,39 @@ function drawHallQuote(cv, text) {
  *  petición del dueño: la copa y su haz salen del Hall y el espacio
  *  central queda libre. La placa no tiene ya dónde colgarse.) */
 
+/* AAA-4 · Decodificación de texturas fuera del hilo principal (createImageBitmap)
+ * Evita micro-tirones de 20–80 ms al cambiar de hall o campeonato en VR.
+ * Fallback automático a TextureLoader en file:// o navegadores sin soporte. */
+function loadTextureAsync(loader, url, opts, onLoad, onError) {
+  const canBitmap = typeof fetch === 'function' &&
+    typeof createImageBitmap === 'function' &&
+    typeof location !== 'undefined' &&
+    location.protocol !== 'file:';
+  if (!canBitmap) {
+    loader.load(url, onLoad, undefined, onError);
+    return;
+  }
+  fetch(url)
+    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status))))
+    .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }))
+    .then((bmp) => {
+      const tex = new THREE.Texture(bmp);
+      tex.flipY = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      if (opts && opts.anisotropy) tex.anisotropy = opts.anisotropy;
+      tex.needsUpdate = true;
+      const origDispose = tex.dispose.bind(tex);
+      tex.dispose = () => {
+        try { if (bmp && typeof bmp.close === 'function') bmp.close(); } catch { /* */ }
+        origDispose();
+      };
+      if (typeof onLoad === 'function') onLoad(tex);
+    })
+    .catch(() => {
+      if (typeof onError === 'function') onError();
+    });
+}
+
 function createHall(base, isQ2) {
   /* r24 (v3.6.119) · VARIANTE DE ARTE: 'assets/hall/' (museo, siempre) o
    * 'assets/hall/cabana/' (LA CABAÑA — HALL_VARIANTES en c02). Los seis
@@ -14360,7 +14493,7 @@ function createHall(base, isQ2) {
   const hallAniso = isQ2 ? 2 : 4;
   const texMats = {};   // r24 · material por clave — vestir() re-viste en vivo
   const applyTex = (key, mat) => {
-    loader.load(texPaths[key], (tex) => {
+    loadTextureAsync(loader, texPaths[key], { anisotropy: hallAniso }, (tex) => {
       try {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = hallAniso;
@@ -14373,7 +14506,7 @@ function createHall(base, isQ2) {
         mat.color.set(0xffffff);
         mat.needsUpdate = true;
       } catch { /* el arte NUNCA rompe el juego */ }
-    }, undefined, () => { /* sin arte (file://): plano con su color */ });
+    }, () => { /* sin arte (file://): plano con su color */ });
   };
   /* r24 · vestir(base): la MISMA estancia con OTRO arte (cambia la
    * carpeta y recarga las 6 claves sobre los materiales registrados).
@@ -14443,9 +14576,9 @@ function createHall(base, isQ2) {
   /* (v3.6.28: zócalos, cornisa, artesonado y paneles RETIRADOS — el arte
    * del artista los pinta ya en las texturas de techo y paredes) */
 
-  /* ---- LUCES: emisivas puras sin PointLights dinámicos (Ola 1) ---- */
-  const lampMat = new THREE.MeshStandardMaterial({
-    color: 0xfff2cf, emissive: 0xffd9a0, emissiveIntensity: 1.9, roughness: 0.4 });
+  /* ---- LUCES: emisivas puras sin PointLights dinámicos (Ola 1 / AAA-4 Lambert) ---- */
+  const lampMat = new THREE.MeshLambertMaterial({
+    color: 0xfff2cf, emissive: 0xffd9a0, emissiveIntensity: 1.9 });
   const lights = [];
   for (const lx of [-1.7, 1.7]) {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), lampMat);
@@ -14700,17 +14833,17 @@ function createHall(base, isQ2) {
     const zf = z0 + 0.62;    // pegados a la pared FRONTAL, flancos libres
     if (b === 'assets/hall/neon/') {
       for (const [px, colPant] of [[-2.42, 0x66e2ff], [2.42, 0xff5cb0]]) {
-        const cuerpo = new THREE.MeshStandardMaterial({ color: 0x241f3c, roughness: 0.7 });
+        const cuerpo = new THREE.MeshLambertMaterial({ color: 0x241f3c });
         _malla(new THREE.BoxGeometry(0.66, 1.58, 0.58), cuerpo, px, 0.79, zf);
-        const marq = new THREE.MeshStandardMaterial({
-          color: colPant, emissive: colPant, emissiveIntensity: 1.35, roughness: 0.5 });
+        const marq = new THREE.MeshLambertMaterial({
+          color: colPant, emissive: colPant, emissiveIntensity: 1.35 });
         _malla(new THREE.BoxGeometry(0.70, 0.16, 0.62), marq, px, 1.67, zf - 0.02);
-        const pantMat = new THREE.MeshStandardMaterial({
-          color: 0x0a1428, emissive: colPant, emissiveIntensity: 0.85, roughness: 0.25 });
+        const pantMat = new THREE.MeshLambertMaterial({
+          color: 0x0a1428, emissive: colPant, emissiveIntensity: 0.85 });
         const pantalla = _malla(new THREE.PlaneGeometry(0.46, 0.36), pantMat, px, 1.18, zf + 0.30);
         pantalla.userData.flicker = pantMat;       // CRT vivo (updateHallFx)
         _propAnim.push(pantalla);
-        const mando = new THREE.MeshStandardMaterial({ color: 0x1a1730, roughness: 0.6 });
+        const mando = new THREE.MeshLambertMaterial({ color: 0x1a1730 });
         _malla(new THREE.BoxGeometry(0.60, 0.10, 0.30), mando, px, 0.92, zf + 0.36);
       }
     } else if (b === 'assets/hall/observatorio/') {
@@ -14728,8 +14861,8 @@ function createHall(base, isQ2) {
       }
       const texG = new THREE.CanvasTexture(cvG);
       try { texG.colorSpace = THREE.SRGBColorSpace; } catch (eTG2) { /* */ }
-      const globoMat = new THREE.MeshStandardMaterial({
-        map: texG, emissive: 0x11335f, emissiveIntensity: 0.4, roughness: 0.55 });
+      const globoMat = new THREE.MeshLambertMaterial({
+        map: texG, emissive: 0x11335f, emissiveIntensity: 0.4 });
       const globo = _malla(new THREE.SphereGeometry(0.30, 24, 18), globoMat,
         -2.35, 1.52, zf + 0.25);
       globo.userData.giro = 0.35;
@@ -14737,8 +14870,8 @@ function createHall(base, isQ2) {
       globo.userData.y0 = 1.52;
       globo.userData.fase = 1.3;
       _propAnim.push(globo);
-      const anilloMat = new THREE.MeshStandardMaterial({
-        color: 0x50c8ff, emissive: 0x50c8ff, emissiveIntensity: 1.1, roughness: 0.4 });
+      const anilloMat = new THREE.MeshLambertMaterial({
+        color: 0x50c8ff, emissive: 0x50c8ff, emissiveIntensity: 1.1 });
       const anillo = _malla(new THREE.TorusGeometry(0.46, 0.012, 8, 48), anilloMat,
         -2.35, 1.52, zf + 0.25);
       anillo.rotation.x = 1.25;
@@ -14746,16 +14879,16 @@ function createHall(base, isQ2) {
       _propAnim.push(anillo);
     } else if (b === 'assets/hall/dojo/') {
       // TŌRŌ (farolillo de piedra) con luz cálida + trío de bambúes
-      const piedra = new THREE.MeshStandardMaterial({ color: 0x8d8d86, roughness: 0.95 });
-      const luzMat = new THREE.MeshStandardMaterial({
-        color: 0xffd9a0, emissive: 0xffc06a, emissiveIntensity: 1.5, roughness: 0.4 });
+      const piedra = new THREE.MeshLambertMaterial({ color: 0x8d8d86 });
+      const luzMat = new THREE.MeshLambertMaterial({
+        color: 0xffd9a0, emissive: 0xffc06a, emissiveIntensity: 1.5 });
       const lx = -2.45, lz = zf + 0.1;
       _malla(new THREE.CylinderGeometry(0.16, 0.20, 0.10, 10), piedra, lx, 0.05, lz);
       _malla(new THREE.CylinderGeometry(0.055, 0.055, 0.62, 8), piedra, lx, 0.40, lz);
       _malla(new THREE.BoxGeometry(0.30, 0.26, 0.30), luzMat, lx, 0.82, lz);
       _malla(new THREE.CylinderGeometry(0.24, 0.06, 0.18, 10), piedra, lx, 1.03, lz);
       // bambúes (varillas con nudos)
-      const bambu = new THREE.MeshStandardMaterial({ color: 0x5e8c46, roughness: 0.7 });
+      const bambu = new THREE.MeshLambertMaterial({ color: 0x5e8c46 });
       for (const [bx3, alt, tilt] of [[2.42, 1.55, 0.05], [2.58, 1.30, -0.07], [2.30, 1.15, 0.10]]) {
         const bmb = _malla(new THREE.CylinderGeometry(0.030, 0.038, alt, 7), bambu,
           bx3, alt / 2, zf + 0.15);
@@ -14776,9 +14909,9 @@ function createHall(base, isQ2) {
       }
       const texTo = new THREE.CanvasTexture(cvTo);
       try { texTo.colorSpace = THREE.SRGBColorSpace; } catch (eTT) { /* */ }
-      const torreMat = new THREE.MeshStandardMaterial({
+      const torreMat = new THREE.MeshLambertMaterial({
         map: texTo, emissive: 0xffd98a, emissiveMap: texTo,
-        emissiveIntensity: 0.55, roughness: 0.6 });
+        emissiveIntensity: 0.55 });
       // torre ALTA (izquierda) + torre BAJA (derecha), pegadas a la pared
       const tAlta = _malla(new THREE.BoxGeometry(0.44, 1.72, 0.40), torreMat,
         -2.40, 0.86, zf + 0.18);
@@ -14787,12 +14920,12 @@ function createHall(base, isQ2) {
         -2.02, 0.55, zf + 0.34);
       tBaja.rotation.y = -0.15;
       // corona de la torre alta + antena + baliza (flicker)
-      const coronaMat = new THREE.MeshStandardMaterial({ color: 0x39424e, roughness: 0.5 });
+      const coronaMat = new THREE.MeshLambertMaterial({ color: 0x39424e });
       _malla(new THREE.BoxGeometry(0.48, 0.07, 0.44), coronaMat, -2.40, 1.76, zf + 0.18);
       _malla(new THREE.CylinderGeometry(0.010, 0.014, 0.34, 6), coronaMat,
         -2.40, 1.96, zf + 0.18);
-      const balizaMat = new THREE.MeshStandardMaterial({
-        color: 0xff3b30, emissive: 0xff2418, emissiveIntensity: 1.8, roughness: 0.3 });
+      const balizaMat = new THREE.MeshLambertMaterial({
+        color: 0xff3b30, emissive: 0xff2418, emissiveIntensity: 1.8 });
       const baliza = _malla(new THREE.SphereGeometry(0.035, 10, 8), balizaMat,
         -2.40, 2.14, zf + 0.18);
       baliza.userData.flicker = balizaMat;   // parpadeo vivo (updateHallFx)
@@ -16037,19 +16170,19 @@ function createChampRoom(game) {
   };
   for (const k2 of ['floor', 'ceil', 'back', 'front']) {
     const f = { floor: 'suelo', ceil: 'techo', back: 'fondo', front: 'frente' }[k2];
-    loader.load('assets/partido/' + f + '.jpg', (tex) => {
+    loadTextureAsync(loader, 'assets/partido/' + f + '.jpg', { anisotropy: maxAniso }, (tex) => {
       try { defaultTexs[k2] = applyDefaultTex(tex); texGen++; } catch { /* */ }
-    }, undefined, () => { /* file:// o arte ausente: color del tema */ });
+    }, () => { /* file:// o arte ausente: color del tema */ });
   }
   // izquierda.jpg UNA SOLA carga para las DOS paredes laterales
-  loader.load('assets/partido/izquierda.jpg', (tex) => {
+  loadTextureAsync(loader, 'assets/partido/izquierda.jpg', { anisotropy: maxAniso }, (tex) => {
     try {
       applyDefaultTex(tex);
       defaultTexs.left = tex;
       defaultTexs.right = tex;   // MISMA imagen en ambas laterales
       texGen++;
     } catch { /* */ }
-  }, undefined, () => { /* */ });
+  }, () => { /* */ });
 
   /* r38 (v3.6.134) · EL ARTE DEL SALÓN DE LA PARTIDA — tercera fuente de
    * la cadena: campeonato → SALÓN DEL ANFITRIÓN → arte por defecto.
@@ -16079,7 +16212,7 @@ function createChampRoom(game) {
     const mine = { base, texs: {}, disposables: [] };
     hallSet = mine;
     for (const key of KEYS) {
-      loader.load(base + HALL_FICHAS[key], (tex) => {
+      loadTextureAsync(loader, base + HALL_FICHAS[key], { anisotropy: maxAniso }, (tex) => {
         if (hallSet !== mine) { try { tex.dispose(); } catch { /* */ } return; }
         try {
           tex.colorSpace = THREE.SRGBColorSpace;
@@ -16088,7 +16221,7 @@ function createChampRoom(game) {
           mine.disposables.push(tex);
           texGen++;
         } catch { /* el arte NUNCA rompe el juego */ }
-      }, undefined, () => { /* file:// o arte ausente: fuente siguiente */ });
+      }, () => { /* file:// o arte ausente: fuente siguiente */ });
     }
   }
 
@@ -16130,7 +16263,7 @@ function createChampRoom(game) {
     for (const key of KEYS) {
       const file = cfg[key];
       if (!file) continue;
-      loader.load(base + file, (tex) => {
+      loadTextureAsync(loader, base + file, { anisotropy: maxAniso }, (tex) => {
         if (set !== mine) { try { tex.dispose(); } catch { /* */ } return; }  // set ya sustituido
         try {
           tex.colorSpace = THREE.SRGBColorSpace;
@@ -16142,7 +16275,7 @@ function createChampRoom(game) {
                          campeonato no se aplica jamás y la sala queda con el
                          arte por defecto (la queja del dueño). */
         } catch { /* el decorado NUNCA rompe el juego */ }
-      }, undefined, () => { /* file:// o arte ausente: ese plano queda con su color */ });
+      }, () => { /* file:// o arte ausente: ese plano queda con su color */ });
     }
   }
 
@@ -23732,6 +23865,11 @@ class PingPongGame {
       ud.panelMat?.color.set(t.panel);
       ud.stripMat?.color.set(t.strip);
       ud.ringMat?.color.set(t.ring);
+      ud.shaftMat?.color.set(t.spotCol);
+      if (ud.shafts) {
+        ud.shafts.visible = !(this.inAR && this.pstOn) &&
+          !(this.perf && (this.perf.tier === 'quest2' || this.perf.maxFluidez));
+      }
       if (ud.grid) this.rebuildGrid(t);
     }
     if (this.hemi) {

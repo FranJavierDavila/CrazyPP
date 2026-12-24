@@ -112,6 +112,17 @@ Todo agente (incluidos agentes de `z.ai`) que toque partículas, estelas, botes 
 
 ---
 
+## 2.9 Estándares AAA-4 (Estela Ribbon 3D, Decodificación Off-Thread, Disciplina PBR y Haces Cenitales)
+
+Todo agente (incluidos agentes de `z.ai`) que toque estelas, carga de texturas, mobiliario de salas/halls o atmósfera **DEBE respetar estos 4 estándares**:
+
+1. **Estela Ribbon 3D Zero-GC (`getRibbonSoftTex`):** conservar la cinta continua de 1 draw call y la guardia anti-teletransporte (`0.45 m`) en `createBall()`.
+2. **Decodificación off-thread (`loadTextureAsync` + `createImageBitmap`):** toda carga de texturas de salas, halls y campeonatos DEBE pasar por `loadTextureAsync` (con fallback a `TextureLoader` en `file://` y `texGen++` en `createChampRoom`).
+3. **Disciplina PBR estricta (`MeshStandardMaterial` ≤ 32):** mobiliario y decorado de halls/salas DEBEN usar `MeshLambertMaterial` o `MeshBasicMaterial` (nunca `MeshStandardMaterial`). Solo mesa, pala, bola, postes y avatares conservan PBR.
+4. **Haces cenitales (`ppLightShafts`):** 1 sola malla fusionada con `getLightShaftTex()` y `AdditiveBlending`, 0 PointLights, y apagado automático en `quest2`, `maxFluidez` y `passthrough`.
+
+---
+
 ## 3. Regla de cero duplicidades
 
 - **Telemetría:** Existe **UN ÚNICO** receptor (`POST /api/telemetry/ingest`) y **UN ÚNICO** panel (`/admin/telemetry`). No crear nuevos dashboards HTML sueltos (`telemetria.html`, `metrics.html`) ni microservicios extra en puertos nuevos.
@@ -145,5 +156,6 @@ REGLAS ESTRICTAS:
 7. RESPETA SIEMPRE los estándares AAA-1 (AGENTS.md §2.6): IBL/PMREM dinámico por sala (`ARENA_IBL_PRESETS` + `setArenaEnvironment`, LRU ≤ 4, sin `new RoomEnvironment()` estático), Hero PBR solo en mesa/pala/bola (`getTableMicroGrainTex`, `getPaddleRubberTex`, `★★★`/`CRAZY 40+`, `ppSpinAro` con `_spinCrossTmp`), Audio 3D compatible SON7/SON8 (`StereoPannerNode` seco sin rolloff Z + `ConvolverNode` paralelo `ARENA_ACOUSTICS` + paneo 6DOF `_panDe(x, z)`), háptica diferencial (`HAPTIC_TUNE` + `_hapTailTimer`, manteniendo `tableHaptic: 0` y `netHaptic: 0`), y paridad byte a byte entre `src/game/modules/` y `public/modules/` (`avatar_ik.js`, `audio_engine.js`, `net_engine.js`, `net_server.js`).
 8. RESPETA SIEMPRE los estándares AAA-2 (AGENTS.md §2.7): `bakeSurfaceAO` + `vertexColors: true` en sala/hall (`PlaneGeometry(..., 6, 6)`), `ppTableFloorAO` bajo mesa, herrajes/pies fusionados en `mergeStaticGeos` sin draw calls extra, y presupuesto global de assets (`node scripts/opt_champ_assets.mjs`: UI/Champ PNG ≤ 1,5 MB, Champ/Hall/Partido JPG ≤ 650 KB, Avatares/Champ GLB ≤ 2,5 MB).
 9. RESPETA SIEMPRE los estándares AAA-3 (AGENTS.md §2.8): prohibido `PointsMaterial` sin `map` (usar `getSoftGlowSpriteTex()` / `getSoftSmokeSpriteTex()`), ondas de bote suaves (`getBounceRippleTex()` + `_fmPosTmp` Zero-GC + `AdditiveBlending`), y `tex.anisotropy` en marcadores/placas 3D.
-10. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
+10. RESPETA SIEMPRE los estándares AAA-4 (AGENTS.md §2.9): estela continua Ribbon 3D (`getRibbonSoftTex()` + guardia `0.45 m`), carga de texturas de sala/hall/campeonato con `loadTextureAsync()` (`createImageBitmap` off-thread + `texGen++`), disciplina PBR estricta (`MeshStandardMaterial` ≤ 32; decorados en `MeshLambertMaterial`), y haces cenitales fusionados (`ppLightShafts`, off en `quest2`/`maxFluidez`/`passthrough`).
+11. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
 ```

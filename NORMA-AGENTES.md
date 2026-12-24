@@ -90,6 +90,13 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   `getSoftSmokeSpriteTex()`), conservar `getBounceRippleTex()` en
   `createBounceMarkers()` con `_fmPosTmp` Zero-GC en `flashMarker()` y
   `tex.anisotropy` en marcadores/placas 3D sin mipmaps.
+- **Estándares AAA-4 (Ribbon 3D, carga off-thread, disciplina PBR y haces · `AGENTS.md §2.9`):**
+  mantener estela continua `getRibbonSoftTex()` (1 draw call, guardia `0.45 m`),
+  carga de texturas de salas/halls/campeonatos vía `loadTextureAsync()`
+  (`createImageBitmap` off-thread + `texGen++`), decorados en
+  `MeshLambertMaterial` (`MeshStandardMaterial` ≤ 32 en `game.html`), y haces
+  cenitales `ppLightShafts` fusionados y apagados en `quest2`/`maxFluidez`/
+  `passthrough`.
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
   `src/`, espera.

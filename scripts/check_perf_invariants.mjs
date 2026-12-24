@@ -257,6 +257,25 @@ check(
 );
 
 // ---------------------------------------------------------------------------
+// 2.8 Estándares AAA-4 (Ribbon 3D, createImageBitmap, PBR <= 32, Haces)
+// ---------------------------------------------------------------------------
+const stdMatCount = (game.match(/new\s+THREE\.MeshStandardMaterial/g) || []).length;
+check(
+  /function getRibbonSoftTex\s*\(/.test(game) &&
+    /function loadTextureAsync\s*\(/.test(game) &&
+    /\bcreateImageBitmap\b/.test(game) &&
+    /function getLightShaftTex\s*\(/.test(game) &&
+    /ppLightShafts/.test(game),
+  'game.html: Ribbon 3D, createImageBitmap off-thread y haces cenitales',
+  'Conserva getRibbonSoftTex, loadTextureAsync (createImageBitmap), getLightShaftTex y ppLightShafts (AAA-4).'
+);
+check(
+  stdMatCount <= 32,
+  `game.html: disciplina PBR (MeshStandardMaterial ${stdMatCount} <= 32)`,
+  `Se detectaron ${stdMatCount} new THREE.MeshStandardMaterial (> 32). Usa MeshLambertMaterial en decorados de halls/salas (AAA-4).`
+);
+
+// ---------------------------------------------------------------------------
 // 3. Presupuesto de tamaño de assets en disco
 // ---------------------------------------------------------------------------
 const MAX_GLB_BYTES = Math.round(2.5 * 1024 * 1024);
@@ -308,5 +327,5 @@ if (errors.length > 0) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 } else {
-  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1 + AAA-2 + AAA-3 intactas).`);
+  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1..4 intactas).`);
 }

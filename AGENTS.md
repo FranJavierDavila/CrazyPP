@@ -102,6 +102,16 @@ Todo agente (incluidos agentes de `z.ai`) que edite salas, halls, mesa, UI o cam
 
 ---
 
+## 2.8 Estándares AAA-3 (Partículas/VFX Suaves, Ondas de Bote y Nitidez UI 3D)
+
+Todo agente (incluidos agentes de `z.ai`) que toque partículas, estelas, botes o marcadores 3D **DEBE respetar estos 3 estándares**:
+
+1. **PROHIBIDO `PointsMaterial` sin `map`:** toda estela, chispa o humo en `createBall`, `createChispas` y `createEstelaPoder` DEBE usar los sprites procedurales `getSoftGlowSpriteTex()` o `getSoftSmokeSpriteTex()` (0 KB en disco, sin cuadrados pixelados).
+2. **Ondas de bote suaves (`getBounceRippleTex` + `flashMarker` Zero-GC):** conservar el plano de 2 triángulos con `AdditiveBlending`, tinte cromático por spin y `_fmPosTmp` preasignado (0 allocations por bote).
+3. **Nitidez UI 3D:** mantener `tex.anisotropy >= 2` (`4` en marcadores y `2` en placas traseras) en los `CanvasTexture` fijos sin mipmaps.
+
+---
+
 ## 3. Regla de cero duplicidades
 
 - **Telemetría:** Existe **UN ÚNICO** receptor (`POST /api/telemetry/ingest`) y **UN ÚNICO** panel (`/admin/telemetry`). No crear nuevos dashboards HTML sueltos (`telemetria.html`, `metrics.html`) ni microservicios extra en puertos nuevos.
@@ -134,5 +144,6 @@ REGLAS ESTRICTAS:
 6. RESPETA SIEMPRE las reglas de rendimiento VR 90–120 FPS (AGENTS.md §2.5): 0 PointLights, stencil:false, sombras estáticas horneadas (castShadow=false en bola/palas/avatares/troqueles), techos MeshBasicMaterial + paredes/suelo MeshLambertMaterial + AmbientLight, sin discard ni castShadow en avatar_ik.js, updateBoneChain en IK, texGen++ en champRoom si cargas texturas, y assets optimizados (opt_avatar_glbs.mjs / opt_scene_assets.mjs).
 7. RESPETA SIEMPRE los estándares AAA-1 (AGENTS.md §2.6): IBL/PMREM dinámico por sala (`ARENA_IBL_PRESETS` + `setArenaEnvironment`, LRU ≤ 4, sin `new RoomEnvironment()` estático), Hero PBR solo en mesa/pala/bola (`getTableMicroGrainTex`, `getPaddleRubberTex`, `★★★`/`CRAZY 40+`, `ppSpinAro` con `_spinCrossTmp`), Audio 3D compatible SON7/SON8 (`StereoPannerNode` seco sin rolloff Z + `ConvolverNode` paralelo `ARENA_ACOUSTICS` + paneo 6DOF `_panDe(x, z)`), háptica diferencial (`HAPTIC_TUNE` + `_hapTailTimer`, manteniendo `tableHaptic: 0` y `netHaptic: 0`), y paridad byte a byte entre `src/game/modules/` y `public/modules/` (`avatar_ik.js`, `audio_engine.js`, `net_engine.js`, `net_server.js`).
 8. RESPETA SIEMPRE los estándares AAA-2 (AGENTS.md §2.7): `bakeSurfaceAO` + `vertexColors: true` en sala/hall (`PlaneGeometry(..., 6, 6)`), `ppTableFloorAO` bajo mesa, herrajes/pies fusionados en `mergeStaticGeos` sin draw calls extra, y presupuesto global de assets (`node scripts/opt_champ_assets.mjs`: UI/Champ PNG ≤ 1,5 MB, Champ/Hall/Partido JPG ≤ 650 KB, Avatares/Champ GLB ≤ 2,5 MB).
-9. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
+9. RESPETA SIEMPRE los estándares AAA-3 (AGENTS.md §2.8): prohibido `PointsMaterial` sin `map` (usar `getSoftGlowSpriteTex()` / `getSoftSmokeSpriteTex()`), ondas de bote suaves (`getBounceRippleTex()` + `_fmPosTmp` Zero-GC + `AdditiveBlending`), y `tex.anisotropy` en marcadores/placas 3D.
+10. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
 ```

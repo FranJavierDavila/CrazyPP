@@ -243,6 +243,20 @@ check(
 );
 
 // ---------------------------------------------------------------------------
+// 2.7 Estándares AAA-3 (Sprites radiales VFX, Ondas de bote, Nitidez UI 3D)
+// ---------------------------------------------------------------------------
+check(
+  /function getSoftGlowSpriteTex\s*\(/.test(game) &&
+    /function getSoftSmokeSpriteTex\s*\(/.test(game) &&
+    /function getBounceRippleTex\s*\(/.test(game) &&
+    /map:\s*getSoftGlowSpriteTex\(\)/.test(game) &&
+    /getSoftSmokeSpriteTex\(\)/.test(game) &&
+    /\b_fmPosTmp\b/.test(game),
+  'game.html: sprites radiales VFX, ondas de bote suaves y _fmPosTmp Zero-GC',
+  'Conserva getSoftGlowSpriteTex, getSoftSmokeSpriteTex, getBounceRippleTex y _fmPosTmp en flashMarker (AAA-3).'
+);
+
+// ---------------------------------------------------------------------------
 // 3. Presupuesto de tamaño de assets en disco
 // ---------------------------------------------------------------------------
 const MAX_GLB_BYTES = Math.round(2.5 * 1024 * 1024);
@@ -294,5 +308,5 @@ if (errors.length > 0) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 } else {
-  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1 + AAA-2 intactas).`);
+  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1 + AAA-2 + AAA-3 intactas).`);
 }

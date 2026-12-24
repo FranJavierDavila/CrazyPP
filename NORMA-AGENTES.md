@@ -85,6 +85,11 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   draw calls, `Zero-GC` en `_finAncla`/`_hAutoMuestra`, y límites de peso
   globales (UI/Champ PNG ≤ 1,5 MB, Champ/Hall/Partido JPG ≤ 650 KB,
   Avatares/Champ GLB ≤ 2,5 MB — ejecutar `node scripts/opt_champ_assets.mjs`).
+- **Estándares AAA-3 (VFX/partículas suaves, ondas de bote y nitidez UI 3D · `AGENTS.md §2.8`):**
+  PROHIBIDO `PointsMaterial` sin `map` (usar `getSoftGlowSpriteTex()` /
+  `getSoftSmokeSpriteTex()`), conservar `getBounceRippleTex()` en
+  `createBounceMarkers()` con `_fmPosTmp` Zero-GC en `flashMarker()` y
+  `tex.anisotropy` en marcadores/placas 3D sin mipmaps.
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
   `src/`, espera.

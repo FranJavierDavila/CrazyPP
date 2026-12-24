@@ -12154,7 +12154,7 @@ function createTable() {
 
   const band = new THREE.Mesh(
     new THREE.BoxGeometry(DIMS.netHalfWidth * 2, 0.014, 0.006),
-    new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 }),
+    new THREE.MeshStandardMaterial({ color: 0xf4f4f2, roughness: 0.56, metalness: 0.02, envMapIntensity: 0.95 }),
   );
   band.position.set(0, DIMS.netTopY, DIMS.tableCenterZ);
   band.name = 'ppTableBand';   // r95: relayoutMesa()
@@ -12453,6 +12453,62 @@ function applyBallSkin(mesh, skin) {
   return [t[0], t[1], t[2]];
 }
 
+/* =====================================================================
+ *  AAA-3 · SPRITES PROCEDURALES RADIALES PARA PARTÍCULAS Y HUMO (0 KB)
+ *  Sustituyen los cuadrados duros por defecto de THREE.PointsMaterial
+ *  por halos luminosos suaves y humo orgánico con borde difuso.
+ * ===================================================================== */
+let _softGlowSpriteTex = null;
+function getSoftGlowSpriteTex() {
+  if (_softGlowSpriteTex) return _softGlowSpriteTex;
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+    g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+    g.addColorStop(0.38, 'rgba(255,255,255,0.42)');
+    g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _softGlowSpriteTex = tex;
+  return tex;
+}
+
+let _softSmokeSpriteTex = null;
+function getSoftSmokeSpriteTex() {
+  if (_softSmokeSpriteTex) return _softSmokeSpriteTex;
+  const cv = document.createElement('canvas');
+  cv.width = 64; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    ctx.clearRect(0, 0, 64, 64);
+    const lobes = [
+      [32, 32, 26, 0.55],
+      [22, 28, 18, 0.36],
+      [42, 30, 17, 0.36],
+      [31, 41, 18, 0.30],
+    ];
+    for (const [cx, cy, r, a] of lobes) {
+      const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+      g.addColorStop(0.0, `rgba(255,255,255,${a})`);
+      g.addColorStop(0.55, `rgba(255,255,255,${(a * 0.45).toFixed(3)})`);
+      g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _softSmokeSpriteTex = tex;
+  return tex;
+}
+
 function createBall(skin) {
   const def = bolaAspectoPorId(skin && skin.id);
   const mesh = new THREE.Mesh(
@@ -12492,8 +12548,8 @@ function createBall(skin) {
   const trail = new THREE.Points(
     geo,
     new THREE.PointsMaterial({
-      color: 0xffffff, size: 0.02, transparent: true, opacity: 0.55,
-      vertexColors: true, depthWrite: false,
+      color: 0xffffff, map: getSoftGlowSpriteTex(), size: 0.032, transparent: true, opacity: 0.72,
+      vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false,
     }),
   );
   let idx = 0;
@@ -12581,7 +12637,8 @@ function createChispas(isQ2Fn) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.016, transparent: true, opacity: 0, depthWrite: false,
+      map: getSoftGlowSpriteTex(), size: 0.026, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
     });
     const pts = new THREE.Points(geo, mat);
     pts.visible = false;
@@ -12665,7 +12722,7 @@ function createChispas(isQ2Fn) {
  *  vel, dt, rgb) con deuda interna — el núcleo solo decide SI.
  *  ===================================================================== */
 function createEstelaPoder(isQ2Fn) {
-  const mk = (N, size, opacity) => {
+  const mk = (N, size, opacity, tex) => {
     const pos = new Float32Array(N * 3);
     const vel = new Float32Array(N * 3);
     const col = new Float32Array(N * 3);
@@ -12676,7 +12733,7 @@ function createEstelaPoder(isQ2Fn) {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const mat = new THREE.PointsMaterial({
-      size, vertexColors: true, transparent: true, opacity,
+      map: tex || getSoftGlowSpriteTex(), size, vertexColors: true, transparent: true, opacity,
       blending: THREE.AdditiveBlending, depthWrite: false,
     });
     const pts = new THREE.Points(geo, mat);
@@ -12685,11 +12742,11 @@ function createEstelaPoder(isQ2Fn) {
     pts.renderOrder = 67;
     return { pos, vel, col, base, ages, geo, mat, pts, N, prox: 0, VIDA: 0 };
   };
-  const chispa = mk(220, 0.0095, 0.95);
+  const chispa = mk(220, 0.018, 0.95, getSoftGlowSpriteTex());
   chispa.VIDA = 0.5;                                // chispa viva y breve
-  const rastro = mk(140, 0.0065, 0.45);
+  const rastro = mk(140, 0.013, 0.45, getSoftGlowSpriteTex());
   rastro.VIDA = 1.1;                                // polvo fino que linger
-  const humo = mk(110, 0.055, 0.12);
+  const humo = mk(110, 0.075, 0.16, getSoftSmokeSpriteTex());
   humo.VIDA = 1.45;                                 // burbuja azulada lenta
   const HUMO_AZUL = [0.5, 0.68, 0.95];              // el «humo azulado» literal
   const grp = new THREE.Group();
@@ -16182,13 +16239,40 @@ function createChampRoom(game) {
   };
 }
 
+/* AAA-3 · Onda radial suave anti-aliased para los botes sobre la mesa (128×128, 0 KB) */
+let _bounceRippleTex = null;
+function getBounceRippleTex() {
+  if (_bounceRippleTex) return _bounceRippleTex;
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 128;
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    const g = ctx.createRadialGradient(64, 64, 1, 64, 64, 62);
+    g.addColorStop(0.0, 'rgba(255,255,255,0.0)');
+    g.addColorStop(0.32, 'rgba(255,255,255,0.0)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.38)');
+    g.addColorStop(0.56, 'rgba(255,255,255,0.05)');
+    g.addColorStop(0.68, 'rgba(255,255,255,0.92)');
+    g.addColorStop(0.80, 'rgba(255,255,255,0.85)');
+    g.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _bounceRippleTex = tex;
+  return tex;
+}
+
 function createBounceMarkers() {
   const pool = [];
+  const rippleTex = getBounceRippleTex();
   for (let i = 0; i < 4; i++) {
     const m = new THREE.Mesh(
-      new THREE.RingGeometry(0.02, 0.036, 20),
+      new THREE.PlaneGeometry(0.11, 0.11),
       new THREE.MeshBasicMaterial({
-        color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+        map: rippleTex, color: 0xfff4d8, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
       }),
     );
     m.rotation.x = -Math.PI / 2;
@@ -16581,6 +16665,7 @@ function createScoreboardTraining() {
   // pirámide de mips en cada subida era el mayor sangrado del juego
   tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
 
   // r173 · SIN PANEL NEGRO (r172) · la MITAD (4,60 → 2,30 m de ancho).
   // r174 · RECORTE AL PERÍMETRO LIMPIO (encargo del dueño: «sigue con
@@ -16878,6 +16963,7 @@ function createScoreboard() {
   // FX7 · mips OFF: repinta POR GOLPE (marcador de partido 2048×512)
   tex.generateMipmaps = false;
   tex.minFilter = THREE.LinearFilter;
+  tex.anisotropy = 4;
 
   // r172 · SIN PANEL NEGRO y arte recortado al contenido real vía
   // offset/repeat de textura, sin re-muestrear el arte ni tocar el pintador.
@@ -16940,6 +17026,7 @@ function createScoreboard() {
   try {
     texT.generateMipmaps = false;
     texT.minFilter = THREE.LinearFilter;
+    texT.anisotropy = 4;
   } catch (eTT7b) { /* */ }
   const mT = 3.54114 / 1974;   // densidad px→m del panel (la del crop r172)
   const planeT = new THREE.Mesh(
@@ -16971,6 +17058,7 @@ function createScoreboard() {
   try {
     texM.generateMipmaps = false;
     texM.minFilter = THREE.LinearFilter;
+    texM.anisotropy = 4;
   } catch (eTM8b) { /* */ }
   const planeM = new THREE.Mesh(
     new THREE.PlaneGeometry(1504 * mT, 128 * mT),
@@ -38403,6 +38491,7 @@ class PingPongGame {
         }
         const tex = new THREE.CanvasTexture(cv);
         if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 2;
         try {                        // r233/ICO1 · la foto del dueño
           const im = new Image();
           im.onload = () => {
@@ -38581,6 +38670,7 @@ class PingPongGame {
         }
         const tex = new THREE.CanvasTexture(cv);
         if (THREE.SRGBColorSpace !== undefined) tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 2;
         try {                        // r233/ICO1 · la foto del dueño
           const im = new Image();
           im.onload = () => {
@@ -52386,8 +52476,10 @@ class PingPongGame {
         m.visible = false;
         continue;
       }
-      m.scale.setScalar(1 + m.userData.t * 1.6);
-      m.material.opacity = 0.55 * (1 - m.userData.t);
+      const tM = m.userData.t;
+      const easeM = 1 - (1 - tM) * (1 - tM);
+      m.scale.setScalar(0.55 + easeM * 1.45);
+      m.material.opacity = 0.75 * (1 - tM);
     }
 
     // fanfarria de fin de partido: entra con rebote, pulsa y se retira al
@@ -55311,14 +55403,32 @@ class PingPongGame {
     const m = this.markers[this.markerIdx % this.markers.length];
     this.markerIdx++;
     m.position.set(pos.x, pos.y - DIMS.ballRadius + 0.004, pos.z);
+    // AAA-3 · onda de bote teñida por el efecto real (0 allocations)
+    let ripHex = 0xfff4d8;
+    const sp = this.ball && this.ball.spin;
+    if (sp) {
+      if (this.ball.vel) {
+        _spinCrossTmp.crossVectors(sp, this.ball.vel);
+        const lift = _spinCrossTmp.y;
+        if (lift < -0.6) ripHex = 0xff9444;
+        else if (lift > 0.6) ripHex = 0x55dcff;
+        else if (Math.abs(sp.y) > 14) ripHex = 0xba84ff;
+      } else if (Math.abs(sp.y) > 14) {
+        ripHex = 0xba84ff;
+      }
+    }
+    m.material.color.setHex(ripHex);
     m.userData.t = 0;
     m.visible = true;
-    m.scale.setScalar(1);
-    m.material.opacity = 0.55;
-    // r21 · chispas del color de la skin al botar (cosmético, pool fijo)
+    m.scale.setScalar(0.55);
+    m.material.opacity = 0.75;
+    // r21 · chispas del color de la skin al botar (cosmético, pool fijo + Zero-GC)
     try {
       if (this.chispas && this.showTrail === true) {
-        this.chispas.burst({ x: pos.x, y: pos.y - DIMS.ballRadius + 0.01, z: pos.z }, this._chispaRGB());
+        _fmPosTmp.x = pos.x;
+        _fmPosTmp.y = pos.y - DIMS.ballRadius + 0.01;
+        _fmPosTmp.z = pos.z;
+        this.chispas.burst(_fmPosTmp, this._chispaRGB());
       }
     } catch { /* nunca rompe el juego */ }
   }
@@ -57206,6 +57316,7 @@ const _headRightTmp = new THREE.Vector3();
 const _finCabTmp = new THREE.Vector3();
 const _finRqTmp = new THREE.Quaternion();
 const _finFwdTmp = new THREE.Vector3();
+const _fmPosTmp = { x: 0, y: 0, z: 0 };
 // BLOC1 · PARTE 1/3 · temporales preasignados del tick (CERO allocations
 // por frame: el contrato del bucle caliente se mantiene)
 const _ringZ = new THREE.Vector3(0, 0, 1);        // eje local del toro del aro de spin

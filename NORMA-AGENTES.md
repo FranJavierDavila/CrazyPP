@@ -106,6 +106,14 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   `new THREE.TextureLoader().load(` (100 % `loadTextureAsync()`), sin
   `discard` en `createAvatarRival` (`depthWrite: false`), y
   `customProgramCacheKey` en todo `onBeforeCompile`.
+- **Estándares AAA-6 (Early-Z en bola/red, Chasis 0-DC, Sombra 2×, Troqueles AO y Motas · `AGENTS.md §2.11`):**
+  firma exacta de 5 args en `loadTextureAsync()` (sin `, undefined, () =>`),
+  `createBlobShadow()` en `PlaneGeometry` sin `discard`, `netTex.anisotropy` ≥ 2
+  y `netMesh` sin `alphaTest` (`depthWrite: false`), 4 faldones y chasis en H
+  fusionados 0-DC en `createTable()`, frustum `dir.shadow.camera` ajustado
+  (`±2.1`, `normalBias: 0.015`), troqueles AO con `getTableFloorAOTex()`, y
+  `createArenaMotes()`/`ppArenaMotes` apagado en `quest2`/`maxFluidez`/
+  `passthrough`.
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
   `src/`, espera.

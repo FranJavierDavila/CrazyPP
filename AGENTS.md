@@ -135,6 +135,18 @@ Todo agente (incluidos agentes de `z.ai`) que toque shaders, estelas, chispas, i
 
 ---
 
+## 2.11 Estándares AAA-6 (Early-Z en bola y red, Chasis olímpico 0-DC, Sombra horneada 2×, Troqueles AO y Motas volumétricas)
+
+Todo agente (incluidos agentes de `z.ai`) que toque mesa, red, sombra de contacto, troqueles, atmósfera o cargas de texturas **DEBE respetar estos 5 estándares**:
+
+1. **Firma exacta de `loadTextureAsync` (5 argumentos):** `loadTextureAsync(loader, url, opts, onLoad, onError)` NO recibe `onProgress`. **PROHIBIDO** pasar `, undefined, () =>` como 5.º argumento.
+2. **Early-Z en sombra de bola y red (`createBlobShadow`, `createTable`):** mantener `PlaneGeometry(0.10, 0.10)` sin `discard` en `createBlobShadow()`; mantener `netTex.anisotropy >= 2` y `netMesh` con `depthWrite: false` sin `alphaTest`.
+3. **Chasis olímpico 0-DC (`createTable`):** conservar los 4 faldones (frontales y laterales) fusionados en `apronGeos` y los travesaños en H fusionados en `legGeos` (`mergeStaticGeos`, 0 draw calls extra).
+4. **Sombra horneada 2× y troqueles AO (`buildScene`, `createChampDecor`):** mantener el frustum ajustado de `dir.shadow.camera` (`±2.1`, `near: 0.8`, `far: 7.5`, `normalBias: 0.015`) y reutilizar `getTableFloorAOTex()` en `PlaneGeometry` para los troqueles de campeonato.
+5. **Motas volumétricas (`createArenaMotes` / `ppArenaMotes`):** 1 único `THREE.Points` (36 motas Zero-GC) con `getSoftGlowSpriteTex()` teñido por `t.spotCol`, y apagado automático en `quest2`, `maxFluidez` y `passthrough`.
+
+---
+
 ## 3. Regla de cero duplicidades
 
 - **Telemetría:** Existe **UN ÚNICO** receptor (`POST /api/telemetry/ingest`) y **UN ÚNICO** panel (`/admin/telemetry`). No crear nuevos dashboards HTML sueltos (`telemetria.html`, `metrics.html`) ni microservicios extra en puertos nuevos.
@@ -170,5 +182,6 @@ REGLAS ESTRICTAS:
 9. RESPETA SIEMPRE los estándares AAA-3 (AGENTS.md §2.8): prohibido `PointsMaterial` sin `map` (usar `getSoftGlowSpriteTex()` / `getSoftSmokeSpriteTex()`), ondas de bote suaves (`getBounceRippleTex()` + `_fmPosTmp` Zero-GC + `AdditiveBlending`), y `tex.anisotropy` en marcadores/placas 3D.
 10. RESPETA SIEMPRE los estándares AAA-4 (AGENTS.md §2.9): estela continua Ribbon 3D (`getRibbonSoftTex()` + guardia `0.45 m`), carga de texturas de sala/hall/campeonato con `loadTextureAsync()` (`createImageBitmap` off-thread + `texGen++`), disciplina PBR estricta (`MeshStandardMaterial` ≤ 32; decorados en `MeshLambertMaterial`), y haces cenitales fusionados (`ppLightShafts`, off en `quest2`/`maxFluidez`/`passthrough`).
 11. RESPETA SIEMPRE los estándares AAA-5 (AGENTS.md §2.10): compilación paralela con `compileSceneAsync()` (0 llamadas directas a `renderer.compile()` fuera de ella), Cross-Ribbon 3D estereoscópico (`TRAIL_N * 4 * 3`, `(TRAIL_N - 1) * 12`), `createChispas` en 1 único `THREE.Points` (`vertexColors: true` + `clear()`), ondas de impacto en pala (`createPaddleHitRings` / `_flashPaddleHit`), 0 `new THREE.TextureLoader().load(` directos (100 % `loadTextureAsync`), sin `discard` en `createAvatarRival` y `customProgramCacheKey` obligatorio en todo `onBeforeCompile`.
-12. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
+12. RESPETA SIEMPRE los estándares AAA-6 (AGENTS.md §2.11): firma de 5 args en `loadTextureAsync` (sin `, undefined, () =>`), `createBlobShadow()` en `PlaneGeometry` sin `discard`, `netTex.anisotropy` ≥ 2 y `netMesh` sin `alphaTest`, faldones laterales y chasis en H fusionados 0-DC en `createTable()`, frustum `dir.shadow.camera` ajustado (`±2.1`, `normalBias: 0.015`), troqueles AO reutilizando `getTableFloorAOTex()`, y `createArenaMotes()`/`ppArenaMotes` apagado en `quest2`/`maxFluidez`/`passthrough`.
+13. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
 ```

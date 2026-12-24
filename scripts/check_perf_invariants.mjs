@@ -335,6 +335,62 @@ check(
 );
 
 // ---------------------------------------------------------------------------
+// 2.10 Estándares AAA-6 (Early-Z bola/red, Chasis 0-DC, Sombra 2x, Motas, firma loadTextureAsync)
+// ---------------------------------------------------------------------------
+const blobBlock = game.match(/function createBlobShadow\s*\([\s\S]*?^}/m);
+check(
+  Boolean(
+    blobBlock &&
+      /new\s+THREE\.PlaneGeometry\s*\(/.test(blobBlock[0]) &&
+      !/\bdiscard\b/.test(blobBlock[0])
+  ),
+  'game.html: createBlobShadow en PlaneGeometry sin discard (Early-Z)',
+  'Usa PlaneGeometry(0.10, 0.10) y elimina discard en createBlobShadow() (AAA-6).'
+);
+
+const netBlock = game.match(/netTex\.repeat\.set[\s\S]*?ppTableNet/);
+check(
+  Boolean(
+    netBlock &&
+      /netTex\.anisotropy\s*=\s*[2-9]/.test(netBlock[0]) &&
+      !/\balphaTest\b/.test(netBlock[0]) &&
+      /depthWrite:\s*false/.test(netBlock[0])
+  ),
+  'game.html: red con anisotropía >= 2 y sin alphaTest (Early-Z)',
+  'Mantén netTex.anisotropy = 4 y depthWrite: false sin alphaTest en netMesh (AAA-6).'
+);
+
+check(
+  /dir\.shadow\.camera\.left\s*=\s*-2\.1/.test(game) &&
+    /dir\.shadow\.normalBias\s*=/.test(game),
+  'game.html: frustum de sombra horneada ajustado (±2.1 + normalBias)',
+  'Conserva dir.shadow.camera.left/right/top/bottom = ±2.1 y dir.shadow.normalBias en buildScene() (AAA-6).'
+);
+
+check(
+  /function createArenaMotes\s*\(/.test(game) &&
+    /ppArenaMotes/.test(game) &&
+    /ud\.motes\.visible\s*=/.test(game),
+  'game.html: motas volumétricas ppArenaMotes con apagado Quest 2/maxFluidez/MR',
+  'Conserva createArenaMotes() y el control de visibilidad ud.motes.visible en applyTheme() (AAA-6).'
+);
+
+let badLoadTex = 0;
+let _ltPos = 0;
+while ((_ltPos = game.indexOf('loadTextureAsync(', _ltPos)) !== -1) {
+  const _ltSnip = game.slice(_ltPos, _ltPos + 1400);
+  const _ltEnd = _ltSnip.indexOf(');');
+  const _ltCall = _ltEnd >= 0 ? _ltSnip.slice(0, _ltEnd + 2) : _ltSnip;
+  if (/\},\s*undefined\s*,\s*\(\)\s*=>/.test(_ltCall)) badLoadTex++;
+  _ltPos += 17;
+}
+check(
+  badLoadTex === 0,
+  'game.html: firma exacta de 5 args en loadTextureAsync (0 ", undefined, () =>")',
+  `Se detectaron ${badLoadTex} llamadas a loadTextureAsync con onProgress undefined sobrante (AAA-6).`
+);
+
+// ---------------------------------------------------------------------------
 // 3. Presupuesto de tamaño de assets en disco
 // ---------------------------------------------------------------------------
 const MAX_GLB_BYTES = Math.round(2.5 * 1024 * 1024);
@@ -386,5 +442,5 @@ if (errors.length > 0) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 } else {
-  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1..5 intactas).`);
+  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1..6 intactas).`);
 }

@@ -613,6 +613,22 @@ export class GameAudio {
           t + CONFIG_AUDIO.bso.reajusteMs / 1000);   // r59: dato (150 ms)
       }
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
+    try {
+      // Música del salón (Hall / Arcade / Dojo / Cabaña / Observatorio / Rascacielos):
+      // re-escala en vivo respetando hallMute, _hallSinMute y el duck musical del rally.
+      if (this.ctx && this._hallGain && this.hallPlaying) {
+        const t = this.ctx.currentTime;
+        const factorRally = this._rallyQ
+          ? Math.pow(10, ((CONFIG_AUDIO.bso && CONFIG_AUDIO.bso.rallyDuckDb) || -3.5) / 20) : 1;
+        const vol = (this.hallMute && !this._hallSinMute)
+          ? 0.0001 : Math.max(0.0001, CONFIG_AUDIO.salon.base * v * factorRally);
+        this._hallGain.gain.cancelScheduledValues(t);
+        this._hallGain.gain.setValueAtTime(
+          Math.max(0.0001, this._hallGain.gain.value || 0.0001), t);
+        this._hallGain.gain.linearRampToValueAtTime(vol,
+          t + CONFIG_AUDIO.musica.reajusteS);
+      }
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
 
   /** Volumen de los EFECTOS (bus de SFX completo). 0..1, persistente. */
@@ -1059,9 +1075,11 @@ export class GameAudio {
       // acompaña al punto y deja respirar al rally, y al caer la bola
       // vuelve EXACTA. El dueño pidió: «bajar la música −3.5 dB
       // automáticamente mientras la bola está viva en juego».
+      const factorRally = v
+        ? Math.pow(10, ((CONFIG_AUDIO.bso && CONFIG_AUDIO.bso.rallyDuckDb) || -3.5) / 20) : 1;
       this.setArcRallyDuck(v);
-      ducha(this._hallGain, v ? 0.0001 : volHall);
-      ducha(this._musicGain, v ? 0.0001 : volMenu);
+      ducha(this._hallGain, (this.hallMute && !this._hallSinMute) ? 0.0001 : volHall * factorRally);
+      ducha(this._musicGain, (!this.musicOn) ? 0.0001 : volMenu * factorRally);
       if (!v) {
         // melodías que DEBÍAN sonar y aún no nacieron (buffer en vuelo
         // durante el rally): los start* levantan ahora, igual que antes
@@ -1154,9 +1172,11 @@ export class GameAudio {
       src.loop = true;
       const g = this.ctx.createGain();
       const t = this.ctx.currentTime;
+      const factorRally = this._rallyQ
+        ? Math.pow(10, ((CONFIG_AUDIO.bso && CONFIG_AUDIO.bso.rallyDuckDb) || -3.5) / 20) : 1;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(
-        Math.max(0.0001, CONFIG_AUDIO.salon.base * this.musicVol),
+        Math.max(0.0001, CONFIG_AUDIO.salon.base * this.musicVol * factorRally),
         t + CONFIG_AUDIO.salon.entradaS);   // r95: canal música · r59: dato
       src.connect(g); g.connect(this.master);
       src.start(t);

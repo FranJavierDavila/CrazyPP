@@ -20278,6 +20278,9 @@ const muDir = new THREE.Vector3();
 const muPos = new THREE.Vector3();
 const muQ = new THREE.Quaternion();
 const muRaycaster = new THREE.Raycaster();
+const _musInvRigM = new THREE.Matrix4();
+const _musLocO = new THREE.Vector3();
+const _musLocD = new THREE.Vector3();
 const netTmpP = new THREE.Vector3();   // v2.19: poses del rival por red
 const netTmpQ = new THREE.Quaternion();
 const netTmpQ2 = new THREE.Quaternion(); // r79: deriva del centro de hoja
@@ -38326,7 +38329,7 @@ class PingPongGame {
       mesh.position.set(-1.20, 2.38, 2.28);
       mesh.rotation.y = Math.PI;
       mesh.visible = false;
-      this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
+      (this.rig || this.scene).add(mesh);   // solidaria con roomGroup tras recentrado VR
       this._musPartida.mesh = mesh;
       this._musPartida.texOn = texMusOn;
       this._musPartida.texOff = texMusOff;
@@ -38359,7 +38362,7 @@ class PingPongGame {
         cur.visible = false;
         cur.frustumCulled = false;
         cur.rotation.y = Math.PI;   // cara al salón, como la placa
-        this.scene.add(cur);
+        (this.rig || this.scene).add(cur);
         this._musPartida.punto.push(cur);
       }
       // ESCRITORIO: pointerdown sobre el lienzo → proyección del centro
@@ -38500,7 +38503,7 @@ class PingPongGame {
       mesh.position.set(-1.84, 2.38, 2.28);   // al lado de la de la música
       mesh.rotation.y = Math.PI;
       mesh.visible = false;
-      this.scene.add(mesh);   // mundo FIJO — nunca hija de la cámara
+      (this.rig || this.scene).add(mesh);   // solidaria con roomGroup tras recentrado VR
       this._vozPartida.mesh = mesh;
       this._vozPartida.texOn = texVozOn;
       this._vozPartida.texOff = texVozOff;
@@ -38526,10 +38529,12 @@ class PingPongGame {
     const mpOk = !!(mp && mp.listo);
     const vpOk = !!(vp && vp.listo);
     if (!mpOk && !vpOk) return;
+    const rivalVis = !!(this.aiPaddleMesh.visible ||
+      (this._avatGlb && this._avatGlb.root && this._avatGlb.root.visible));
     const viva = (this.renderer.xr.isPresenting || this.net.online ||
       window.__pp2DPlay === true) && !this.inHall && !this.menuOpen &&
       !this.trainV3 && !this.calibPala && !this.doblesActivo &&
-      !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
+      !(this.champs && this.champs.testActive) && rivalVis;
     if (mpOk) mp.mesh.visible = viva;
     if (vpOk) vp.mesh.visible = viva;   // r231: la gemela, misma guardia
     // r232/SYNC1 · ARTE = AJUSTE: la música pinta el estado del salón
@@ -38650,13 +38655,23 @@ class PingPongGame {
     ray.getWorldPosition(muGrip);
     ray.getWorldQuaternion(muQ);
     muDir.set(0, 0, -1).applyQuaternion(muQ);
-    const dz = muDir.z;
+    let rayO = muGrip;
+    let rayD = muDir;
+    if (this.rig) {
+      this.rig.updateMatrixWorld();
+      _musInvRigM.copy(this.rig.matrixWorld).invert();
+      _musLocO.copy(muGrip).applyMatrix4(_musInvRigM);
+      _musLocD.copy(muDir).transformDirection(_musInvRigM);
+      rayO = _musLocO;
+      rayD = _musLocD;
+    }
+    const dz = rayD.z;
     if (dz < 0.001) return null;   // no camina hacia la pared de atrás
-    const zPlaca = placas[0].mesh.position.z;   // las dos al mismo plano
-    const t = (zPlaca - muGrip.z) / dz;
+    const zPlaca = placas[0].mesh.position.z;   // las dos al mismo plano (local de rig)
+    const t = (zPlaca - rayO.z) / dz;
     if (!(t > 0.25) || t > 12) return null;   // degenerado o fuera del far
-    const qx = muGrip.x + muDir.x * t;
-    const qy = muGrip.y + muDir.y * t;
+    const qx = rayO.x + rayD.x * t;
+    const qy = rayO.y + rayD.y * t;
     let mejor = null;
     let dMin = Infinity;
     for (let pi = 0; pi < placas.length; pi++) {

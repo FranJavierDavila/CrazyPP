@@ -131,17 +131,18 @@ game.xrNative.updateQuadPose(handle, pos, quat, w, h);
 
 ## 6. Mixed Reality avanzada en Quest 3 (`depth-sensing`, `plane-detection`, `mesh-detection`)
 
-`XRNativeRuntime.requestSessionWithFallbacks(xr, arOK)` negocia en cascada sin romper nunca la entrada a VR:
-1. `immersive-ar` + `layers` + `plane-detection` + `mesh-detection` + `depth-sensing` *(Quest 3 full MR)*.
-2. `immersive-ar` + `layers`.
+`XRNativeRuntime.requestSessionWithFallbacks(xr, arOK, wantDepth)` negocia en cascada sin romper nunca la entrada a VR:
+1. *(Solo si `wantDepth === true`, es decir Passthrough ON + Oclusión MR ON)* `immersive-ar` + `layers` + `plane-detection` + `mesh-detection` + `depth-sensing`.
+2. `immersive-ar` + `layers` *(sin `depth-sensing`: evita que Three.js r170 recorte `cameraXR.far = depthFar` ~4 m en modo 100 % VR)*.
 3. `immersive-ar` base.
 4. `immersive-vr` + `layers`.
 5. `immersive-vr` base.
 
 En cada frame de sesión XR, `animate()` invoca `this.xrNative.updateMRFrame(frame, refSpace, !!(this.inAR && this.pstOn), scene)` (Zero-GC):
 - Actualiza contadores `mrPlaneCount` y `mrMeshCount` en `window.__PP_XR_CAPS` cuando Passthrough está activo.
-- **Compuerta obligatoria de profundidad (`_installDepthGate()`):** en Three.js r170, al concederse `depth-sensing`, `WebXRManager` apaga `scene.background` e inyecta un pre-pass binario dentado a `-Infinity` automáticamente. `xr_native.js` intercepta `hasDepthSensing()` y anula `getDepthSensingMesh()` para garantizar que **con Passthrough desactivado en Ajustes la sala virtual sea 100 % opaca**.
-- **Oclusión suavizada post-escena (`ppSoftMrOcclusion`):** solo con **Passthrough ON** y **Oclusión MR ON** (botón `mrocc` en Ajustes › Sala o `window.__PP_XR_NATIVE.mrOcclusion`), aplica un filtro radial de **13 muestras** sobre `depthColor` con `CustomBlending` premultiplicado (`Zero`, `OneMinusSrcAlpha`) y `smoothstep` para suavizar siluetas de manos/mandos reales sin dientes de sierra ni halos oscuros.
+- **Compuerta obligatoria de profundidad (`_installDepthGate()`):** en Three.js r170, al concederse `depth-sensing`, `WebXRManager` apaga `scene.background`, sobrescribe `cameraXR.far = depthFar` e inyecta un pre-pass binario dentado a `-Infinity`. `xr_native.js` intercepta `hasDepthSensing()`, anula `getDepthSensingMesh()` y `enterVR()` no pide `depth-sensing` salvo cuando `wantDepth === true` para garantizar **100 % entorno VR opaco** fuera de Passthrough.
+- **Oclusión suavizada post-escena (`ppSoftMrOcclusion`):** solo con **Passthrough ON** y **Oclusión MR ON** (botón `mrocc` en Ajustes › Sala o `window.__PP_XR_NATIVE.mrOcclusion`), aplica un filtro radial de **17 muestras en 3 anillos** (`uFeatherPx = 2.2`, ajustable en vivo vía `window.__PP_XR_NATIVE.featherPx`) sobre `depthColor` con `CustomBlending` premultiplicado (`Zero`, `OneMinusSrcAlpha`) y `smoothstep(0.08, 0.92, cov)` para suavizar siluetas de manos/mandos reales sin dientes de sierra ni halos oscuros.
+- **Service Worker (AAA-7D):** `public/sw.js` **DEBE** servir `/modules/*.js` y `/assets/ktx2_manifest.json` en `redPrimero` (Network-First) con purga inmediata de cachés viejas en `activate` para evitar desfase entre `game.html` y `xr_native.js`.
 
 ---
 

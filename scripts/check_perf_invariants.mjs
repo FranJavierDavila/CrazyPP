@@ -449,9 +449,12 @@ check(
 check(
   xrNativeSrc.includes('_installDepthGate') &&
     xrNativeSrc.includes('setPassthroughState') &&
-    xrNativeSrc.includes('ppSoftMrOcclusion'),
-  'xr_native.js: compuerta depth-sensing r170 y oclusión suavizada 13-tap',
-  'Conserva _installDepthGate, setPassthroughState y ppSoftMrOcclusion en xr_native.js (AAA-7C).'
+    xrNativeSrc.includes('ppSoftMrOcclusion') &&
+    xrNativeSrc.includes('wantDepth = false') &&
+    xrNativeSrc.includes("this.ver = 'AAA7D'") &&
+    xrNativeSrc.includes('float d[17]'),
+  'xr_native.js: AAA-7D depth-sensing bajo demanda, compuerta r170 y oclusión 17-tap',
+  'Conserva wantDepth=false, this.ver=AAA7D, _installDepthGate, setPassthroughState y float d[17] en xr_native.js.'
 );
 
 for (const field of ['xrLayers', 'astc', 'ktx2', 'meshopt', 'mrDepth']) {
@@ -471,9 +474,11 @@ check(
 
 const swSrc = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
 check(
-  swSrc.includes("'./modules/xr_native.js'") && swSrc.includes("'./assets/ktx2_manifest.json'"),
-  'sw.js: precachea ./modules/xr_native.js y ./assets/ktx2_manifest.json en SHELL',
-  'Añade ./modules/xr_native.js y ./assets/ktx2_manifest.json al array SHELL de public/sw.js (AAA-7/7B).'
+  swSrc.includes("'./modules/xr_native.js'") &&
+    swSrc.includes("'./assets/ktx2_manifest.json'") &&
+    /\/\\\/modules\\\/.*redPrimero/.test(swSrc.replace(/\r?\n/g, ' ')),
+  'sw.js: precachea xr_native.js/ktx2_manifest.json y sirve /modules/ en redPrimero',
+  'Mantén ./modules/xr_native.js y ./assets/ktx2_manifest.json en SHELL y /modules/*.js por redPrimero (AAA-7D).'
 );
 
 const ktxManifestPath = path.resolve('public/assets/ktx2_manifest.json');

@@ -24,7 +24,7 @@
  *    era del monolito pre-modularización y ya nadie se lo creía).
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.19.9-GANA1-aaa7c';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.19.9-GANA1-aaa7d';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
@@ -73,19 +73,13 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    // r96 · claim INMEDIATO, purga DIFERIDA: la página ANTERIOR sigue viva
-    // en memoria tras el claim y puede seguir pidiendo sus assets (audio
-    // del saque, voces, skins…) — borrar su caché EN EL MISMO INSTANTE fue
-    // el presunto bloqueo del arranque en el casco (cache-first → misses
-    // en cadena justo cuando se pulsa JUGAR tras una actualización). La
-    // caché vieja se borra 5 min después: nadie la necesita ya.
+    // AAA-7D · purga INMEDIATA de cachés viejas (antes esperaba 5 min y retenía
+    // módulos antiguos como xr_native.js en las gafas).
     await self.clients.claim();
-    setTimeout(async () => {
-      try {
-        const claves = await caches.keys();
-        await Promise.all(claves.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
-      } catch (e) { /* la próxima activate lo reintenta */ }
-    }, 5 * 60 * 1000);
+    try {
+      const claves = await caches.keys();
+      await Promise.all(claves.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+    } catch (e) { /* la próxima activate lo reintenta */ }
   })());
 });
 
@@ -150,6 +144,11 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;   // worker telemetría · PeerJS · Ko-fi
   if (url.pathname.endsWith('/game.html') || url.pathname.endsWith('/constructor_avatares.html')) {
     event.respondWith(redPrimero(req, 8000));
+    return;
+  }
+  // AAA-7D · módulos JS y manifiesto KTX2 SIEMPRE red-primero (evita desfase entre game.html y xr_native.js)
+  if (/\/modules\/[^/]+\.js$/.test(url.pathname) || url.pathname.endsWith('/assets/ktx2_manifest.json')) {
+    event.respondWith(redPrimero(req, 5000));
     return;
   }
   // v3.6.242 · la PORTADA también red-primero: cache-first la servía vieja

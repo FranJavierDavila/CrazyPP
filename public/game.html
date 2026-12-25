@@ -21041,6 +21041,16 @@ class PingPongGame {
     // AAA-7 · soporte KTX2/ASTC + Meshopt + WebXR Layers + MR Quest 3
     try { initKTX2Support(this.renderer); } catch (eKTX) { /* */ }
     this.xrNative = new XRNativeRuntime(this.renderer);
+    // AAA-7D · escudo defensivo si un Service Worker antiguo sirvió xr_native.js previo
+    if (!this.xrNative || this.xrNative.ver !== 'AAA7D') {
+      try {
+        this.renderer.xr.getDepthSensingMesh = () => null;
+        this.renderer.xr.hasDepthSensing = () => false;
+      } catch { /* */ }
+      try {
+        navigator.serviceWorker?.getRegistration?.().then((reg) => { if (reg) reg.update(); });
+      } catch { /* */ }
+    }
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
     // r115 · ESCUDO DE CONTEXTO GL — el informe del dueño («la imagen se ha
@@ -23942,15 +23952,25 @@ class PingPongGame {
     // reacio), el MISMO gesto reintenta con VR inmersivo — la entrada
     // directa de la portada nunca se queda a medias (el dueño no vuelve a
     // pulsar VR dentro del juego porque el primer pulso ya no puede morir).
-    const xrRes = this.xrNative
-      ? await this.xrNative.requestSessionWithFallbacks(xr, arOK)
-      : {
-          session: await xr.requestSession(
-            arOK ? 'immersive-ar' : 'immersive-vr',
-            { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'dom-overlay'] },
-          ),
+    const wantDepth = !!(this.pendingAR && this.mrOcclusion);
+    let xrRes;
+    if (this.xrNative && this.xrNative.ver === 'AAA7D') {
+      xrRes = await this.xrNative.requestSessionWithFallbacks(xr, arOK, wantDepth);
+    } else {
+      // Fallback seguro anti-SW viejo: jamás pedir depth-sensing sin AAA-7D
+      const optSafe = ['local-floor', 'bounded-floor', 'hand-tracking', 'dom-overlay', 'layers'];
+      try {
+        xrRes = {
+          session: await xr.requestSession(arOK ? 'immersive-ar' : 'immersive-vr', { optionalFeatures: optSafe }),
           fellBackToVR: !arOK,
         };
+      } catch {
+        xrRes = {
+          session: await xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'dom-overlay'] }),
+          fellBackToVR: true,
+        };
+      }
+    }
     const session = xrRes.session;
     if (xrRes.fellBackToVR) this.pendingAR = false;
     await this.renderer.xr.setSession(session);
@@ -36454,9 +36474,22 @@ class PingPongGame {
         this.pendingAR = pstNuevo;
         try { localStorage.setItem('ppxr_pending_ar', pstNuevo ? '1' : '0'); } catch { /* */ }
         if (this.renderer.xr.isPresenting && this.inAR) {
-          this.pstOn = pstNuevo;
-          this._pstAplicar(pstNuevo);   // ⬅ AL VUELO: ni un frame de web
-          this.rules.message = T(pstNuevo ? 'msg_psthru_on' : 'msg_psthru_off');
+          // AAA-7D · si cambia la necesidad de depth-sensing, re-entrar la sesión limpia
+          // (sin depth-sensing = 100 % VR con cameraXR.far intacto; con depth-sensing = MR + oclusión 17-tap)
+          const tieneDepth = !!(this.xrNative && this.xrNative.hasRawDepthSensing && this.xrNative.hasRawDepthSensing());
+          const necesitaReentrada = (pstNuevo && this.mrOcclusion && !tieneDepth) || (!pstNuevo && tieneDepth);
+          const ses = necesitaReentrada ? this.renderer.xr.getSession() : null;
+          if (ses) {
+            this.pstOn = pstNuevo;
+            this._pstAplicar(pstNuevo);
+            this._xrSwitchTo = pstNuevo;
+            this.rules.message = T(pstNuevo ? 'msg_psthru_on' : 'msg_psthru_off');
+            try { ses.end(); } catch (eSes) { this._xrSwitchTo = null; }
+          } else {
+            this.pstOn = pstNuevo;
+            this._pstAplicar(pstNuevo);   // ⬅ AL VUELO: ni un frame de web
+            this.rules.message = T(pstNuevo ? 'msg_psthru_on' : 'msg_psthru_off');
+          }
         } else if (this.renderer.xr.isPresenting) {
           // sesión immersive-vr (dispositivo sin AR): fallback de r49
           const ses = this.renderer.xr.getSession();
@@ -36479,6 +36512,17 @@ class PingPongGame {
           window.__PP_XR_NATIVE.mrOcclusion = this.mrOcclusion ? 1 : 0;
         }
         try { this.xrNative?.setPassthroughState(this.inAR && this.pstOn, this.mrOcclusion); } catch { /* */ }
+        // AAA-7D · si activa Oclusión MR dentro de Passthrough sin depth-sensing, re-entrar sesión con él
+        if (this.renderer.xr.isPresenting && this.inAR && this.pstOn && this.mrOcclusion) {
+          const tieneDepth = !!(this.xrNative && this.xrNative.hasRawDepthSensing && this.xrNative.hasRawDepthSensing());
+          if (!tieneDepth) {
+            const ses = this.renderer.xr.getSession();
+            if (ses) {
+              this._xrSwitchTo = true;
+              try { ses.end(); } catch { this._xrSwitchTo = null; }
+            }
+          }
+        }
         this.rules.message = T(this.mrOcclusion ? 'msg_mrocc_on' : 'msg_mrocc_off');
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.drawMenu();

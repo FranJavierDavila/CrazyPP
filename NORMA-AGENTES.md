@@ -121,12 +121,13 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   `public/assets/ktx2_manifest.json` (regenerar con
   `node scripts/build_ktx2_assets.mjs --apply` al añadir/editar texturas 3D) y
   preparar arenas Blender (`cfg.arenaGlb`) con `prepareBakedArenaScene()`;
-  negociar sesiones XR exclusivamente con `requestSessionWithFallbacks()`
-  manteniendo `_installDepthGate()` y la oclusión suavizada
-  `ppSoftMrOcclusion` (13-tap) controlada desde Ajustes (`psthru`/`mrocc`);
+  negociar sesiones XR exclusivamente con `requestSessionWithFallbacks(xr, arOK, wantDepth)`
+  (`depth-sensing` SOLO cuando `pendingAR && mrOcclusion`), manteniendo
+  `_installDepthGate()`, el escudo `ver === 'AAA7D'` y la oclusión suavizada
+  `ppSoftMrOcclusion` (17-tap en 3 anillos) controlada desde Ajustes (`psthru`/`mrocc`);
   conservar telemetría `xrLayers`/`astc`/`ktx2`/`meshopt`/`mrDepth` en
   `vr_ping`; incluir `./modules/xr_native.js` y `./assets/ktx2_manifest.json`
-  en `public/sw.js`; y mantener **paridad byte a byte** de `xr_native.js`
+  en `public/sw.js` (servidos siempre con `redPrimero` y purga inmediata de cachés viejas); y mantener **paridad byte a byte** de `xr_native.js`
   entre `src/game/modules/` y `public/modules/`.
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando

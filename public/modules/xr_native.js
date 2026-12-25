@@ -39,19 +39,24 @@ let _ktx2ManifestPromise = null;
 
 function _ensureNativeTune() {
   if (typeof window === 'undefined') {
-    return { layers: 1, mrDepth: 1, mrPlanes: 1, mrOcclusion: 0, ktx2Auto: 1, ver: 'AAA7' };
+    return { layers: 1, mrDepth: 1, mrPlanes: 1, mrOcclusion: 1, ktx2Auto: 1, featherPx: 2.2, depthBias: 0.0015, ver: 'AAA7D' };
   }
   if (!window.__PP_XR_NATIVE) {
     window.__PP_XR_NATIVE = {
       layers: 1,      // XRQuadLayer / XRProjectionLayer compositor
-      mrDepth: 1,     // depth-sensing en immersive-ar
-      mrPlanes: 1,    // plane-detection / mesh-detection en immersive-ar
+      mrDepth: 1,     // depth-sensing en immersive-ar (solo si wantDepth === true)
+      mrPlanes: 1,    // plane-detection / mesh-detection en immersive-ar (solo si wantDepth === true)
       mrOcclusion: 1, // oclusion suavizada post-escena (SOLO cuando Passthrough esta ON)
       ktx2Auto: 1,    // enrutamiento automatico a .ktx2 via ktx2_manifest.json
-      ver: 'AAA7',
+      featherPx: 2.2, // radio de suavizado de mascara en texels de profundidad
+      depthBias: 0.0015,
+      ver: 'AAA7D',
     };
-  } else if (window.__PP_XR_NATIVE.ktx2Auto === undefined) {
-    window.__PP_XR_NATIVE.ktx2Auto = 1;
+  } else {
+    if (window.__PP_XR_NATIVE.ktx2Auto === undefined) window.__PP_XR_NATIVE.ktx2Auto = 1;
+    if (window.__PP_XR_NATIVE.featherPx === undefined) window.__PP_XR_NATIVE.featherPx = 2.2;
+    if (window.__PP_XR_NATIVE.depthBias === undefined) window.__PP_XR_NATIVE.depthBias = 0.0015;
+    window.__PP_XR_NATIVE.ver = 'AAA7D';
   }
   return window.__PP_XR_NATIVE;
 }
@@ -281,28 +286,33 @@ void main() {
   vec2 uv = vec2( coord.x >= 1.0 ? coord.x - 1.0 : coord.x, coord.y );
   vec2 texel = ( 1.0 / max( vec2( textureSize( depthColor, 0 ).xy ), vec2( 256.0 ) ) ) * uFeatherPx;
 
-  float d[13];
-  float w[13];
+  float d[17];
+  float w[17];
 
-  d[0]  = sampleDepth( uv, eye );                                    w[0]  = 2.0;
-  d[1]  = sampleDepth( uv + vec2(  1.25 * texel.x,  0.0 ), eye );    w[1]  = 1.5;
-  d[2]  = sampleDepth( uv + vec2( -1.25 * texel.x,  0.0 ), eye );    w[2]  = 1.5;
-  d[3]  = sampleDepth( uv + vec2(  0.0,  1.25 * texel.y ), eye );    w[3]  = 1.5;
-  d[4]  = sampleDepth( uv + vec2(  0.0, -1.25 * texel.y ), eye );    w[4]  = 1.5;
-  d[5]  = sampleDepth( uv + vec2(  1.85 * texel.x,  1.85 * texel.y ), eye ); w[5]  = 1.0;
-  d[6]  = sampleDepth( uv + vec2( -1.85 * texel.x,  1.85 * texel.y ), eye ); w[6]  = 1.0;
-  d[7]  = sampleDepth( uv + vec2(  1.85 * texel.x, -1.85 * texel.y ), eye ); w[7]  = 1.0;
-  d[8]  = sampleDepth( uv + vec2( -1.85 * texel.x, -1.85 * texel.y ), eye ); w[8]  = 1.0;
-  d[9]  = sampleDepth( uv + vec2(  2.75 * texel.x,  0.0 ), eye );    w[9]  = 0.65;
-  d[10] = sampleDepth( uv + vec2( -2.75 * texel.x,  0.0 ), eye );    w[10] = 0.65;
-  d[11] = sampleDepth( uv + vec2(  0.0,  2.75 * texel.y ), eye );    w[11] = 0.65;
-  d[12] = sampleDepth( uv + vec2(  0.0, -2.75 * texel.y ), eye );    w[12] = 0.65;
+  // Centro + 3 anillos radiales (radio efectivo ~5 texels de profundidad)
+  d[0]  = sampleDepth( uv, eye );                                          w[0]  = 2.5;
+  d[1]  = sampleDepth( uv + vec2(  1.00 * texel.x,  0.0 ), eye );          w[1]  = 1.8;
+  d[2]  = sampleDepth( uv + vec2( -1.00 * texel.x,  0.0 ), eye );          w[2]  = 1.8;
+  d[3]  = sampleDepth( uv + vec2(  0.0,  1.00 * texel.y ), eye );          w[3]  = 1.8;
+  d[4]  = sampleDepth( uv + vec2(  0.0, -1.00 * texel.y ), eye );          w[4]  = 1.8;
+  d[5]  = sampleDepth( uv + vec2(  1.45 * texel.x,  1.45 * texel.y ), eye ); w[5]  = 1.3;
+  d[6]  = sampleDepth( uv + vec2( -1.45 * texel.x,  1.45 * texel.y ), eye ); w[6]  = 1.3;
+  d[7]  = sampleDepth( uv + vec2(  1.45 * texel.x, -1.45 * texel.y ), eye ); w[7]  = 1.3;
+  d[8]  = sampleDepth( uv + vec2( -1.45 * texel.x, -1.45 * texel.y ), eye ); w[8]  = 1.3;
+  d[9]  = sampleDepth( uv + vec2(  2.15 * texel.x,  0.0 ), eye );          w[9]  = 0.85;
+  d[10] = sampleDepth( uv + vec2( -2.15 * texel.x,  0.0 ), eye );          w[10] = 0.85;
+  d[11] = sampleDepth( uv + vec2(  0.0,  2.15 * texel.y ), eye );          w[11] = 0.85;
+  d[12] = sampleDepth( uv + vec2(  0.0, -2.15 * texel.y ), eye );          w[12] = 0.85;
+  d[13] = sampleDepth( uv + vec2(  2.35 * texel.x,  2.35 * texel.y ), eye ); w[13] = 0.6;
+  d[14] = sampleDepth( uv + vec2( -2.35 * texel.x,  2.35 * texel.y ), eye ); w[14] = 0.6;
+  d[15] = sampleDepth( uv + vec2(  2.35 * texel.x, -2.35 * texel.y ), eye ); w[15] = 0.6;
+  d[16] = sampleDepth( uv + vec2( -2.35 * texel.x, -2.35 * texel.y ), eye ); w[16] = 0.6;
 
   float dMin = d[0];
   float dMax = d[0];
   float sumD = 0.0;
   float sumW = 0.0;
-  for ( int i = 0; i < 13; i++ ) {
+  for ( int i = 0; i < 17; i++ ) {
     dMin = min( dMin, d[i] );
     dMax = max( dMax, d[i] );
     sumD += d[i] * w[i];
@@ -311,24 +321,24 @@ void main() {
   float dAvg = sumD / sumW;
   float spread = dMax - dMin;
 
-  if ( spread < 0.008 ) {
+  if ( spread < 0.006 ) {
     gl_FragDepth = dAvg + uDepthBias;
     gl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 );
     return;
   }
 
-  float threshHi = max( 0.008, spread * 0.45 );
+  float threshHi = max( 0.006, spread * 0.48 );
   float sumFgW = 0.0;
   float sumFgD = 0.0;
-  for ( int i = 0; i < 13; i++ ) {
-    float wFg = 1.0 - smoothstep( 0.002, threshHi, d[i] - dMin );
+  for ( int i = 0; i < 17; i++ ) {
+    float wFg = 1.0 - smoothstep( 0.0015, threshHi, d[i] - dMin );
     float ww = w[i] * wFg;
     sumFgW += ww;
     sumFgD += ww * d[i];
   }
   float cov = sumFgW / sumW;
   float dFg = sumFgD / max( 1e-5, sumFgW );
-  float softA = smoothstep( 0.10, 0.90, cov );
+  float softA = smoothstep( 0.08, 0.92, cov );
 
   gl_FragDepth = dFg + uDepthBias;
   gl_FragColor = vec4( 0.0, 0.0, 0.0, softA );
@@ -336,6 +346,7 @@ void main() {
 
 export class XRNativeRuntime {
   constructor(renderer) {
+    this.ver = 'AAA7D';
     this.renderer = renderer || null;
     this.session = null;
     this.quadLayers = [];
@@ -412,8 +423,8 @@ export class XRNativeRuntime {
         depthColor: { value: null },
         depthWidth: { value: 1 },
         depthHeight: { value: 1 },
-        uDepthBias: { value: 0.0012 },
-        uFeatherPx: { value: 1.0 },
+        uDepthBias: { value: 0.0015 },
+        uFeatherPx: { value: 2.2 },
       },
       transparent: true,
       depthTest: true,
@@ -434,15 +445,20 @@ export class XRNativeRuntime {
     return mesh;
   }
 
-  /** Negocia sesion WebXR con fallbacks progresivos para Quest 3, Quest 2 y escritorio. */
-  async requestSessionWithFallbacks(xr, arOK) {
+  /**
+   * Negocia sesion WebXR con fallbacks progresivos.
+   * REGLA AAA-7D: 'depth-sensing' SOLO se solicita cuando wantDepth === true
+   * (Passthrough ON + Oclusion MR ON) para evitar que Three.js r170 recorte
+   * cameraXR.far = depthSensing.depthFar (~4 m) en modo 100 % VR.
+   */
+  async requestSessionWithFallbacks(xr, arOK, wantDepth = false) {
     const cfg = _ensureNativeTune();
     const base = ['local-floor', 'bounded-floor', 'hand-tracking', 'dom-overlay'];
     const layersOpt = cfg.layers ? [...base, 'layers'] : base;
     const attempts = [];
 
     if (arOK) {
-      if (cfg.mrDepth || cfg.mrPlanes) {
+      if (wantDepth && (cfg.mrDepth || cfg.mrPlanes)) {
         const fullOpt = [...layersOpt];
         if (cfg.mrPlanes) {
           fullOpt.push('plane-detection', 'mesh-detection');
@@ -689,6 +705,8 @@ export class XRNativeRuntime {
         u.depthColor.value = depthTex;
         u.depthWidth.value = vp.z;
         u.depthHeight.value = vp.w;
+        if (Number.isFinite(cfg.featherPx)) u.uFeatherPx.value = cfg.featherPx;
+        if (Number.isFinite(cfg.depthBias)) u.uDepthBias.value = cfg.depthBias;
         mesh.visible = true;
       } else if (this._depthMesh && this._depthMesh.visible) {
         this._depthMesh.visible = false;

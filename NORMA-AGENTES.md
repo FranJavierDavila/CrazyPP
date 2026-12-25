@@ -123,8 +123,9 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   preparar arenas Blender (`cfg.arenaGlb`) con `prepareBakedArenaScene()`;
   negociar sesiones XR exclusivamente con `requestSessionWithFallbacks(xr, arOK, wantDepth)`
   (`depth-sensing` SOLO cuando `pendingAR && mrOcclusion`), manteniendo
-  `_installDepthGate()`, el escudo `ver === 'AAA7D'` y la oclusión suavizada
-  `ppSoftMrOcclusion` (17-tap en 3 anillos) controlada desde Ajustes (`psthru`/`mrocc`);
+  `_installDepthGate()`, el escudo `ver === 'AAA7E'` y la oclusión suavizada
+  `ppSoftMrOcclusion` (17-tap en 3 anillos, **`MR_OCCLUSION_RENDER_ORDER = 68.5`**) controlada desde Ajustes (`psthru`/`mrocc`);
+  mantener **toda UI/menú/HUD/botón interactivo con `renderOrder >= 69` y `groupOrder = 0`** (la oclusión MR nunca debe tapar la interfaz);
   conservar telemetría `xrLayers`/`astc`/`ktx2`/`meshopt`/`mrDepth` en
   `vr_ping`; incluir `./modules/xr_native.js` y `./assets/ktx2_manifest.json`
   en `public/sw.js` (servidos siempre con `redPrimero` y purga inmediata de cachés viejas); y mantener **paridad byte a byte** de `xr_native.js`

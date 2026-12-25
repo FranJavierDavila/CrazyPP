@@ -14,6 +14,13 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const KTX2_TRANSCODER_PATH = './vendor/three/addons/libs/basis/';
 const MAX_KTX2_WORKERS = 2;
+/**
+ * AAA-7E · Orden de render del quad post-escena de oclusion MR.
+ * Corre tras la escena 3D y VFX de juego (0..68) y ANTES de toda la UI
+ * interactiva (renderOrder >= 69, groupOrder = 0) para que lamparas u
+ * objetos reales nunca oculten menus, botones o paneles de control.
+ */
+export const MR_OCCLUSION_RENDER_ORDER = 68.5;
 
 const _caps = {
   initialized: false,
@@ -39,7 +46,7 @@ let _ktx2ManifestPromise = null;
 
 function _ensureNativeTune() {
   if (typeof window === 'undefined') {
-    return { layers: 1, mrDepth: 1, mrPlanes: 1, mrOcclusion: 1, ktx2Auto: 1, featherPx: 2.2, depthBias: 0.0015, ver: 'AAA7D' };
+    return { layers: 1, mrDepth: 1, mrPlanes: 1, mrOcclusion: 1, ktx2Auto: 1, featherPx: 2.2, depthBias: 0.0015, ver: 'AAA7E' };
   }
   if (!window.__PP_XR_NATIVE) {
     window.__PP_XR_NATIVE = {
@@ -50,13 +57,13 @@ function _ensureNativeTune() {
       ktx2Auto: 1,    // enrutamiento automatico a .ktx2 via ktx2_manifest.json
       featherPx: 2.2, // radio de suavizado de mascara en texels de profundidad
       depthBias: 0.0015,
-      ver: 'AAA7D',
+      ver: 'AAA7E',
     };
   } else {
     if (window.__PP_XR_NATIVE.ktx2Auto === undefined) window.__PP_XR_NATIVE.ktx2Auto = 1;
     if (window.__PP_XR_NATIVE.featherPx === undefined) window.__PP_XR_NATIVE.featherPx = 2.2;
     if (window.__PP_XR_NATIVE.depthBias === undefined) window.__PP_XR_NATIVE.depthBias = 0.0015;
-    window.__PP_XR_NATIVE.ver = 'AAA7D';
+    window.__PP_XR_NATIVE.ver = 'AAA7E';
   }
   return window.__PP_XR_NATIVE;
 }
@@ -346,7 +353,7 @@ void main() {
 
 export class XRNativeRuntime {
   constructor(renderer) {
-    this.ver = 'AAA7D';
+    this.ver = 'AAA7E';
     this.renderer = renderer || null;
     this.session = null;
     this.quadLayers = [];
@@ -413,7 +420,7 @@ export class XRNativeRuntime {
     }
   }
 
-  /** Crea (1 sola vez) el quad post-escena de oclusion suavizada de 13 muestras. */
+  /** Crea (1 sola vez) el quad post-escena de oclusion suavizada de 17 muestras en 3 anillos; corre tras la escena/VFX 0..68 y ANTES de toda la UI >= 69. */
   _ensureSoftOcclusionMesh() {
     if (this._depthMesh) return this._depthMesh;
     const mat = new THREE.ShaderMaterial({
@@ -439,7 +446,7 @@ export class XRNativeRuntime {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
     mesh.name = 'ppSoftMrOcclusion';
     mesh.frustumCulled = false;
-    mesh.renderOrder = 9999;
+    mesh.renderOrder = MR_OCCLUSION_RENDER_ORDER;
     mesh.visible = false;
     this._depthMesh = mesh;
     return mesh;

@@ -450,11 +450,24 @@ check(
   xrNativeSrc.includes('_installDepthGate') &&
     xrNativeSrc.includes('setPassthroughState') &&
     xrNativeSrc.includes('ppSoftMrOcclusion') &&
+    xrNativeSrc.includes('export const MR_OCCLUSION_RENDER_ORDER = 68.5;') &&
+    xrNativeSrc.includes('mesh.renderOrder = MR_OCCLUSION_RENDER_ORDER;') &&
+    !/ppSoftMrOcclusion[\s\S]{0,160}renderOrder\s*=\s*9999/.test(xrNativeSrc) &&
     xrNativeSrc.includes('wantDepth = false') &&
-    xrNativeSrc.includes("this.ver = 'AAA7D'") &&
+    xrNativeSrc.includes("this.ver = 'AAA7E'") &&
     xrNativeSrc.includes('float d[17]'),
-  'xr_native.js: AAA-7D depth-sensing bajo demanda, compuerta r170 y oclusión 17-tap',
-  'Conserva wantDepth=false, this.ver=AAA7D, _installDepthGate, setPassthroughState y float d[17] en xr_native.js.'
+  'xr_native.js: AAA-7E depth-sensing bajo demanda, oclusión 17-tap en 68.5 (UI nunca ocluida)',
+  'Conserva MR_OCCLUSION_RENDER_ORDER=68.5, wantDepth=false, this.ver=AAA7E, _installDepthGate, setPassthroughState y float d[17] en xr_native.js.'
+);
+
+check(
+  game.includes("this.xrNative.ver !== 'AAA7E'") &&
+    game.includes("this.xrNative.ver === 'AAA7E'") &&
+    /mesh\.renderOrder = 9992;[\s\S]{0,320}group\.renderOrder = 0;/.test(game) &&
+    /plane\.renderOrder = 9990;/.test(game) &&
+    (game.match(/mesh\.renderOrder = 9991;/g) || []).length >= 2,
+  'game.html: AAA-7E escudo y UI interactiva en renderOrder >= 69 (groupOrder = 0)',
+  'Mantén el escudo AAA7E y los paneles interactivos (fanfareBanner 9992, calibPanel 9990, música/voz 9991) por encima de 68.5 con groupOrder=0.'
 );
 
 for (const field of ['xrLayers', 'astc', 'ktx2', 'meshopt', 'mrDepth']) {

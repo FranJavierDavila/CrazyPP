@@ -17729,11 +17729,11 @@ function createCalibPanel() {
   tex.minFilter = THREE.LinearFilter;
   tex.anisotropy = 1;
   const mat = new THREE.MeshBasicMaterial({
-    map: tex, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false,
+    map: tex, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthTest: false, depthWrite: false,
   });
   const group = new THREE.Group();
   const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.4133), mat);
-  plane.renderOrder = 30;
+  plane.renderOrder = 9990;
   group.add(plane);
 
   // barras centradas en cero (negativo a la izquierda, positivo a la derecha)
@@ -17925,13 +17925,15 @@ function createFanfareBanner(g) {
     // FrontSide: de detrás se ve transparente (en la órbita de la demo) en
     // lugar del arte en espejo; en VR el jugador siempre está de frente.
     new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, side: THREE.FrontSide, depthWrite: false,
+      map: tex, transparent: true, side: THREE.FrontSide, depthTest: false, depthWrite: false,
     }),
   );
+  mesh.renderOrder = 9992;
   group.add(mesh);
   group.position.set(0, 1.86, DIMS.tableCenterZ);
   group.visible = false;
-  group.renderOrder = 5;
+  // AAA-7E · groupOrder debe quedar en 0 (en Three.js r170 groupOrder ordena ANTES que renderOrder).
+  group.renderOrder = 0;
 
   // v2.27: carteles por IDIOMA (carga diferida; cadena vacía = sin arte:
   // se usa el panel de respaldo dibujado en el canvas).
@@ -21041,8 +21043,8 @@ class PingPongGame {
     // AAA-7 · soporte KTX2/ASTC + Meshopt + WebXR Layers + MR Quest 3
     try { initKTX2Support(this.renderer); } catch (eKTX) { /* */ }
     this.xrNative = new XRNativeRuntime(this.renderer);
-    // AAA-7D · escudo defensivo si un Service Worker antiguo sirvió xr_native.js previo
-    if (!this.xrNative || this.xrNative.ver !== 'AAA7D') {
+    // AAA-7E · escudo defensivo si un Service Worker antiguo sirvió xr_native.js previo
+    if (!this.xrNative || this.xrNative.ver !== 'AAA7E') {
       try {
         this.renderer.xr.getDepthSensingMesh = () => null;
         this.renderer.xr.hasDepthSensing = () => false;
@@ -23954,10 +23956,10 @@ class PingPongGame {
     // pulsar VR dentro del juego porque el primer pulso ya no puede morir).
     const wantDepth = !!(this.pendingAR && this.mrOcclusion);
     let xrRes;
-    if (this.xrNative && this.xrNative.ver === 'AAA7D') {
+    if (this.xrNative && this.xrNative.ver === 'AAA7E') {
       xrRes = await this.xrNative.requestSessionWithFallbacks(xr, arOK, wantDepth);
     } else {
-      // Fallback seguro anti-SW viejo: jamás pedir depth-sensing sin AAA-7D
+      // Fallback seguro anti-SW viejo: jamás pedir depth-sensing sin AAA-7E
       const optSafe = ['local-floor', 'bounded-floor', 'hand-tracking', 'dom-overlay', 'layers'];
       try {
         xrRes = {
@@ -24307,7 +24309,7 @@ class PingPongGame {
       const mesh = new THREE.Mesh(
         this._menuShapePanela(pa),
         new THREE.MeshBasicMaterial({
-          map: tex, transparent: true, depthTest: false }),
+          map: tex, transparent: true, depthTest: false, depthWrite: false }),
       );
       // r68 · posición en el arco: cada panela perpendicular a su radio,
       // girada hacia el jugador (pantalla curva real). El YAW se calcula
@@ -24419,7 +24421,7 @@ class PingPongGame {
     const meshEsc = new THREE.Mesh(
       this._menuShapePanela(paEsc),
       new THREE.MeshBasicMaterial({
-        map: texEsc, transparent: true, depthTest: false }),
+        map: texEsc, transparent: true, depthTest: false, depthWrite: false }),
     );
     meshEsc.renderOrder = 9998;
     // mismo asiento que la panela C (yaw 0, dist 2,00 m sobre el ancla)
@@ -39000,6 +39002,7 @@ class PingPongGame {
       mesh.scale.set(0.44, 0.44, 1);
       mesh.position.set(-1.20, 2.38, 2.28);
       mesh.rotation.y = Math.PI;
+      mesh.renderOrder = 9991;
       mesh.visible = false;
       (this.rig || this.scene).add(mesh);   // solidaria con roomGroup tras recentrado VR
       this._musPartida.mesh = mesh;
@@ -39175,6 +39178,7 @@ class PingPongGame {
       mesh.scale.set(0.44, 0.44, 1);
       mesh.position.set(-1.84, 2.38, 2.28);   // al lado de la de la música
       mesh.rotation.y = Math.PI;
+      mesh.renderOrder = 9991;
       mesh.visible = false;
       (this.rig || this.scene).add(mesh);   // solidaria con roomGroup tras recentrado VR
       this._vozPartida.mesh = mesh;
@@ -48103,7 +48107,7 @@ class PingPongGame {
           side: THREE.DoubleSide,
         }),
       );
-      mesh.renderOrder = 60;
+      mesh.renderOrder = 74;
       group.add(mesh);
       group.position.set(0, 1.74, DIMS.tableCenterZ + 0.5);
       group.visible = false;
@@ -48568,14 +48572,14 @@ class PingPongGame {
         depthTest: false, depthWrite: false, fog: false, transparent: true,
       });
       const esfera = new THREE.Mesh(new THREE.SphereGeometry(12, 28, 18), matEs);
-      esfera.renderOrder = 65;          // tapa TODO lo de abajo (paredes, mesa, sala)
+      esfera.renderOrder = 73;          // AAA-7E: sobre oclusión MR (68.5), bajo cartel (74)
       esfera.frustumCulled = false;
       this.rig.add(esfera);
       // 2) EL CARTEL a 2,00 m: tarjeta de intermedio de teatro
       const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true,
         depthTest: false, depthWrite: false, fog: false });
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.92, 1.2), mat);
-      mesh.renderOrder = 70;            // el texto SIEMPRE sobre la esfera
+      mesh.renderOrder = 74;            // el texto SIEMPRE sobre la esfera y bajo champIntro (75)
       const group = new THREE.Group();
       group.add(mesh);
       group.position.set(0, 1.6, -2.0);   // 2 m delante (el tick lo afina a la cabeza)
@@ -59142,7 +59146,7 @@ function _dbDistSeg(p, a, b) {
 function createPalaAxes() {
   const group = new THREE.Group();
   group.position.set(0, 0.15, 0);      // centro de la hoja (GLB real de la casa)
-  group.renderOrder = 40;
+  group.renderOrder = 0;
   const eje = (col, dir) => {
     const mat = new THREE.MeshBasicMaterial({
       color: col, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false,
@@ -59210,6 +59214,7 @@ function createPalaAxes() {
     y: cursorDe(0x51cf66, 'y'),
     z: cursorDe(0x74c0fc, 'z'),
   };
+  group.traverse((o) => { if (o.isMesh) o.renderOrder = 9990; });
   let t = 0;
   let act = null;
   let vals = { px: 0, py: 0, pz: 0, rx: 0, ry: 0, rz: 0 };

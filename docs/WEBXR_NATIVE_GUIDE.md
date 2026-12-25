@@ -33,23 +33,28 @@
 Las texturas JPG/PNG se descomprimen a **RGBA8** en la VRAM del chip Adreno (~21 MB por textura 2048² con mipmaps). Con **KTX2 + ASTC**, la textura permanece comprimida en GPU (**6×–8× menos VRAM y ancho de banda**).
 
 ### Reglas de compresión
-- **Color difuso sRGB** (paredes, suelos, techos, UI opaca): **ETC1S / Basis-LZ** (`--qlevel 180 --genmipmap`). Tamaño mínimo en red y carga ultrarrápida.
-- **Mapas de datos / luz** (`lightmap`, `normal`, `roughness`, `ao`, `orm`): **UASTC + Zstd** (`--uastc-quality 2 --zstd 18 --genmipmap`). Sin artefactos de bloque en gradientes suaves ni normales.
+- **JPG opacos** (paredes, suelos, techos de salas/halls/campeonatos): **ETC1S / Basis-LZ** (`isUASTC: false`, `qualityLevel: 180`, `generateMipmap: true`, sRGB). Tamaño mínimo en red y carga ultrarrápida.
+- **PNG con alfa y mapas de datos** (`arcano.png`, `candado.png`, `decor/*.png`, `insignia.png`, `lightmap`, `normal`, `roughness`, `ao`): **UASTC + Zstd** (`isUASTC: true`, `needSupercompression: true`, `uastcLDRQualityLevel: 2`, `generateMipmap: true`). Sin artefactos de bloque en bordes alfa ni gradientes de luz.
+- **Orientación vertical (`flipY`):** `build_ktx2_assets.mjs` hornea el volteo OpenGL (`isYFlip: true` en `ktx2-encoder`, `.flip()` en `sharp` para CLI), así que `loadKTX2Texture()` fija siempre `tex.flipY = false`.
 
-### Cómo generar `.ktx2`
+### Cómo generar `.ktx2` y `ktx2_manifest.json` (sin instalar `KTX-Software`)
+`scripts/build_ktx2_assets.mjs` usa **motor dual**: `ktx2-encoder` + `sharp` (Node.js WASM, no requiere `KTX-Software`) y soporte opcional para CLI nativo `ktx` / `toktx` o ruta `KTX2_ENCODER_PATH`:
 ```bash
-# 1. Instalar KTX-Software v4.3+ (solo una vez en el equipo)
-winget install KhronosGroup.KTX-Software
-
-# 2. Revisar candidatos (dry-run, no modifica nada)
+# 1. Revisar candidatos 3D (dry-run, no modifica nada)
 node scripts/build_ktx2_assets.mjs --check
 
-# 3. Convertir todas las texturas actualizadas
+# 2. Convertir todas las texturas 3D nuevas/modificadas y regenerar el manifiesto
 node scripts/build_ktx2_assets.mjs --apply
 ```
+*(Si `ktx2-encoder` no está en `node_modules` de la raíz, puedes apuntar `KTX2_ENCODER_PATH` a su `dist/node/index.js` o instalar `KTX-Software`.)*
 
-### Cómo cargar `.ktx2` en código
-Usa **siempre** `loadTextureAsync(loader, url, opts, onLoad, onError)` en `public/game.html`: detecta automáticamente la extensión `.ktx2` y delega en `loadKTX2Texture()`. **PROHIBIDO** usar `new THREE.TextureLoader().load(...)` directo.
+### Enrutamiento automático Zero-404 (`ktx2_manifest.json` + `resolveKTX2Url`)
+- Al iniciar en un dispositivo con soporte WebGL de texturas comprimidas (`astc`, `bc7` o `etc2`), `initKTX2Support()` carga `./assets/ktx2_manifest.json` (precacheado en `sw.js`).
+- `loadTextureAsync()` consulta `resolveKTX2Url(url)`:
+  - Solo pide el `.ktx2` si está listado en el manifiesto (0 peticiones 404).
+  - Si falla la red o la transcodificación, cae de forma 100 % transparente al `.jpg`/`.png` original (`loadFallback()`).
+- **Kill-switch en caliente:** `window.__PP_XR_NATIVE.ktx2Auto = 0` vuelve al instante a JPG/PNG.
+- **PROHIBIDO** usar `new THREE.TextureLoader().load(...)` directo.
 
 ---
 

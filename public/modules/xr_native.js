@@ -18,6 +18,7 @@ const MAX_KTX2_WORKERS = 2;
 const _caps = {
   initialized: false,
   ktx2: false,
+  ktx2ManifestCount: 0,
   meshopt: true,
   astc: false,
   etc2: false,
@@ -33,10 +34,12 @@ const _caps = {
 
 let _ktx2Loader = null;
 let _ktx2Renderer = null;
+let _ktx2Manifest = null;
+let _ktx2ManifestPromise = null;
 
 function _ensureNativeTune() {
   if (typeof window === 'undefined') {
-    return { layers: 1, mrDepth: 1, mrPlanes: 1, mrOcclusion: 0, ver: 'AAA7' };
+    return { layers: 1, mrDepth: 1, mrPlanes: 1, mrOcclusion: 0, ktx2Auto: 1, ver: 'AAA7' };
   }
   if (!window.__PP_XR_NATIVE) {
     window.__PP_XR_NATIVE = {
@@ -44,8 +47,11 @@ function _ensureNativeTune() {
       mrDepth: 1,     // depth-sensing en immersive-ar
       mrPlanes: 1,    // plane-detection / mesh-detection en immersive-ar
       mrOcclusion: 0, // oclusion real por depth mesh (activar tras prueba Quest 3)
+      ktx2Auto: 1,    // enrutamiento automatico a .ktx2 via ktx2_manifest.json
       ver: 'AAA7',
     };
+  } else if (window.__PP_XR_NATIVE.ktx2Auto === undefined) {
+    window.__PP_XR_NATIVE.ktx2Auto = 1;
   }
   return window.__PP_XR_NATIVE;
 }
@@ -90,7 +96,52 @@ export function initKTX2Support(renderer) {
 
   _caps.initialized = true;
   _publishCaps();
+  if (
+    _caps.ktx2 &&
+    (_caps.astc || _caps.bc7 || _caps.etc2) &&
+    typeof location !== 'undefined' &&
+    location.protocol !== 'file:'
+  ) {
+    loadKTX2Manifest();
+  }
   return _ktx2Loader;
+}
+
+/** Carga public/assets/ktx2_manifest.json para enrutamiento Zero-404 a .ktx2. */
+export function loadKTX2Manifest(manifestUrl = './assets/ktx2_manifest.json') {
+  if (_ktx2ManifestPromise) return _ktx2ManifestPromise;
+  if (typeof fetch !== 'function' || (typeof location !== 'undefined' && location.protocol === 'file:')) {
+    return Promise.resolve(null);
+  }
+  _ktx2ManifestPromise = fetch(manifestUrl)
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      if (data && Array.isArray(data.files)) {
+        const set = new Set();
+        for (const f of data.files) {
+          if (typeof f === 'string' && f) set.add(f.replace(/^\.\//, ''));
+        }
+        _ktx2Manifest = set;
+        _caps.ktx2ManifestCount = set.size;
+        _publishCaps();
+        return set;
+      }
+      return null;
+    })
+    .catch(() => null);
+  return _ktx2ManifestPromise;
+}
+
+/** Resuelve una URL .jpg/.png a su equivalente .ktx2 si existe en manifiesto y la GPU lo soporta. */
+export function resolveKTX2Url(url) {
+  if (typeof url !== 'string' || !url) return null;
+  if (!_caps.ktx2 || !(_caps.astc || _caps.bc7 || _caps.etc2)) return null;
+  const cfg = _ensureNativeTune();
+  if (cfg.ktx2Auto === 0) return null;
+  if (!_ktx2Manifest || _ktx2Manifest.size === 0) return null;
+  const clean = url.split('?')[0].replace(/^\.\//, '');
+  if (!_ktx2Manifest.has(clean)) return null;
+  return url.replace(/\.(jpe?g|png)(\?.*)?$/i, '.ktx2$2');
 }
 
 /** Devuelve el singleton KTX2Loader (o lo inicializa si se pasa renderer). */
@@ -135,6 +186,7 @@ export function loadKTX2Texture(url, opts, onLoad, onError) {
       try {
         if (opts && opts.anisotropy) tex.anisotropy = opts.anisotropy;
         if (opts && opts.colorSpace) tex.colorSpace = opts.colorSpace;
+        tex.flipY = false;
         tex.needsUpdate = true;
       } catch { /* */ }
       if (typeof onLoad === 'function') onLoad(tex);

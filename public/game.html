@@ -5814,6 +5814,7 @@ import {
   initKTX2Support,
   loadKTX2Texture,
   prepareBakedArenaScene,
+  resolveKTX2Url,
 } from './modules/xr_native.js';
 
 /* =====================================================================
@@ -14602,33 +14603,41 @@ function loadTextureAsync(loader, url, opts, onLoad, onError) {
     loadKTX2Texture(url, opts, onLoad, onError);
     return;
   }
-  const canBitmap = typeof fetch === 'function' &&
-    typeof createImageBitmap === 'function' &&
-    typeof location !== 'undefined' &&
-    location.protocol !== 'file:';
-  if (!canBitmap) {
-    loader.load(url, onLoad, undefined, onError);
+  const loadFallback = () => {
+    const canBitmap = typeof fetch === 'function' &&
+      typeof createImageBitmap === 'function' &&
+      typeof location !== 'undefined' &&
+      location.protocol !== 'file:';
+    if (!canBitmap) {
+      loader.load(url, onLoad, undefined, onError);
+      return;
+    }
+    fetch(url)
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status))))
+      .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }))
+      .then((bmp) => {
+        const tex = new THREE.Texture(bmp);
+        tex.flipY = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        if (opts && opts.anisotropy) tex.anisotropy = opts.anisotropy;
+        tex.needsUpdate = true;
+        const origDispose = tex.dispose.bind(tex);
+        tex.dispose = () => {
+          try { if (bmp && typeof bmp.close === 'function') bmp.close(); } catch { /* */ }
+          origDispose();
+        };
+        if (typeof onLoad === 'function') onLoad(tex);
+      })
+      .catch(() => {
+        if (typeof onError === 'function') onError();
+      });
+  };
+  const ktxUrl = resolveKTX2Url(url);
+  if (ktxUrl) {
+    loadKTX2Texture(ktxUrl, opts, onLoad, () => loadFallback());
     return;
   }
-  fetch(url)
-    .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('HTTP ' + r.status))))
-    .then((blob) => createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none' }))
-    .then((bmp) => {
-      const tex = new THREE.Texture(bmp);
-      tex.flipY = false;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      if (opts && opts.anisotropy) tex.anisotropy = opts.anisotropy;
-      tex.needsUpdate = true;
-      const origDispose = tex.dispose.bind(tex);
-      tex.dispose = () => {
-        try { if (bmp && typeof bmp.close === 'function') bmp.close(); } catch { /* */ }
-        origDispose();
-      };
-      if (typeof onLoad === 'function') onLoad(tex);
-    })
-    .catch(() => {
-      if (typeof onError === 'function') onError();
-    });
+  loadFallback();
 }
 
 function createHall(base, isQ2) {

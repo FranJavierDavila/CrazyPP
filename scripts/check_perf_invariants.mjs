@@ -418,7 +418,7 @@ check(
 );
 
 const xrNativeSrc = fs.readFileSync(path.resolve('public/modules/xr_native.js'), 'utf8');
-for (const sym of ['export class XRNativeRuntime', 'export function createOptimizedGLTFLoader', 'export function initKTX2Support', 'export function loadKTX2Texture', 'export function prepareBakedArenaScene']) {
+for (const sym of ['export class XRNativeRuntime', 'export function createOptimizedGLTFLoader', 'export function initKTX2Support', 'export function loadKTX2Texture', 'export function loadKTX2Manifest', 'export function resolveKTX2Url', 'export function prepareBakedArenaScene']) {
   check(
     xrNativeSrc.includes(sym),
     `xr_native.js: exporta ${sym.replace('export ', '')}`,
@@ -436,10 +436,11 @@ check(
 check(
   /from\s+['"]\.\/modules\/xr_native\.js['"]/.test(game) &&
     /\.ktx2/.test(game) &&
+    /\bresolveKTX2Url\s*\(/.test(game) &&
     /\barenaGlb\b/.test(game) &&
     /\bprepareBakedArenaScene\s*\(/.test(game) &&
     /\brequestSessionWithFallbacks\s*\(/.test(game),
-  'game.html: integración AAA-7 (xr_native, .ktx2, arenaGlb, requestSessionWithFallbacks)',
+  'game.html: integración AAA-7 (xr_native, .ktx2, resolveKTX2Url, arenaGlb, requestSessionWithFallbacks)',
   'Conserva la integración de xr_native.js en public/game.html (AAA-7).'
 );
 
@@ -460,9 +461,38 @@ check(
 
 const swSrc = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
 check(
-  swSrc.includes("'./modules/xr_native.js'"),
-  'sw.js: precachea ./modules/xr_native.js en SHELL',
-  'Añade ./modules/xr_native.js al array SHELL de public/sw.js para soporte offline AAA-7.'
+  swSrc.includes("'./modules/xr_native.js'") && swSrc.includes("'./assets/ktx2_manifest.json'"),
+  'sw.js: precachea ./modules/xr_native.js y ./assets/ktx2_manifest.json en SHELL',
+  'Añade ./modules/xr_native.js y ./assets/ktx2_manifest.json al array SHELL de public/sw.js (AAA-7/7B).'
+);
+
+const ktxManifestPath = path.resolve('public/assets/ktx2_manifest.json');
+let ktxManifestOk = false;
+let ktxManifestMsg = 'Falta public/assets/ktx2_manifest.json. Ejecuta: node scripts/build_ktx2_assets.mjs --apply';
+if (fs.existsSync(ktxManifestPath)) {
+  try {
+    const mf = JSON.parse(fs.readFileSync(ktxManifestPath, 'utf8'));
+    if (mf && Array.isArray(mf.files) && mf.count > 0 && mf.count === mf.files.length) {
+      const missingKtx = mf.files.filter((rel) => {
+        const ktxRel = rel.replace(/\.(jpe?g|png)$/i, '.ktx2');
+        return !fs.existsSync(path.resolve('public', ktxRel));
+      });
+      if (missingKtx.length === 0) {
+        ktxManifestOk = true;
+      } else {
+        ktxManifestMsg = `Faltan ${missingKtx.length} ficheros .ktx2 referenciados en ktx2_manifest.json (ej. ${missingKtx[0]}).`;
+      }
+    } else {
+      ktxManifestMsg = 'public/assets/ktx2_manifest.json tiene formato inválido o count === 0.';
+    }
+  } catch (e) {
+    ktxManifestMsg = `public/assets/ktx2_manifest.json no es JSON válido: ${e.message}`;
+  }
+}
+check(
+  ktxManifestOk,
+  'assets KTX2: public/assets/ktx2_manifest.json válido y 100 % de .ktx2 presentes',
+  ktxManifestMsg
 );
 
 // ---------------------------------------------------------------------------

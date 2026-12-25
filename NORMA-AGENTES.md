@@ -117,10 +117,13 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
 - **Estándares AAA-7 (Plataforma WebXR Nativa · `AGENTS.md §2.12` y `docs/WEBXR_NATIVE_GUIDE.md`):**
   PROHIBIDO `new GLTFLoader()` directo en `public/game.html` (usar siempre
   `createOptimizedGLTFLoader()` con Meshopt + KTX2/Basis r170); enrutar
-  `.ktx2` vía `loadTextureAsync()` y preparar arenas Blender (`cfg.arenaGlb`)
-  con `prepareBakedArenaScene()`; negociar sesiones XR exclusivamente con
-  `requestSessionWithFallbacks()`; conservar telemetría `xrLayers`/`astc`/
-  `ktx2`/`meshopt`/`mrDepth` en `vr_ping`; incluir `./modules/xr_native.js`
+  `.ktx2` vía `loadTextureAsync()` + `resolveKTX2Url()` +
+  `public/assets/ktx2_manifest.json` (regenerar con
+  `node scripts/build_ktx2_assets.mjs --apply` al añadir/editar texturas 3D) y
+  preparar arenas Blender (`cfg.arenaGlb`) con `prepareBakedArenaScene()`;
+  negociar sesiones XR exclusivamente con `requestSessionWithFallbacks()`;
+  conservar telemetría `xrLayers`/`astc`/`ktx2`/`meshopt`/`mrDepth` en
+  `vr_ping`; incluir `./modules/xr_native.js` y `./assets/ktx2_manifest.json`
   en `public/sw.js`; y mantener **paridad byte a byte** de `xr_native.js`
   entre `src/game/modules/` y `public/modules/`.
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son

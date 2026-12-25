@@ -24,7 +24,7 @@
  *    era del monolito pre-modularización y ya nadie se lo creía).
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.19.9-GANA1-aaa6';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.19.9-GANA1-aaa7';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
@@ -42,6 +42,8 @@ const SHELL = [
   './modules/voz_worker.js',
   // AVT2 · avatar skinned (opcional; precacheado para boot completo offline)
   './modules/avatar_ik.js',
+  // AAA-7 · plataforma WebXR nativa (KTX2/ASTC, Meshopt, XR Layers, MR Quest 3)
+  './modules/xr_native.js',
   // CrazyPP Hub · vinculación QR y sincronización segura por perfil
   './modules/hub_link_sync.js',
 ];

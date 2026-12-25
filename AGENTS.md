@@ -147,6 +147,18 @@ Todo agente (incluidos agentes de `z.ai`) que toque mesa, red, sombra de contact
 
 ---
 
+## 2.12 Estándares AAA-7 (Plataforma WebXR Nativa: KTX2/ASTC, Meshopt, XR Layers, Arenas 3D Lightmapped y MR Quest 3)
+
+Guía operativa completa y obligatoria para **todos los agentes**: **[docs/WEBXR_NATIVE_GUIDE.md](docs/WEBXR_NATIVE_GUIDE.md)**.
+
+1. **Un único cargador GLTF optimizado (`createOptimizedGLTFLoader`):** **PROHIBIDO** usar `new GLTFLoader()` directamente en `public/game.html`. Usar siempre `createOptimizedGLTFLoader(renderer)` de `./modules/xr_native.js` (adjunta `MeshoptDecoder` + singleton `KTX2Loader` con Basis WASM compatible con Three.js r170).
+2. **Texturas comprimidas en GPU (`.ktx2` / ASTC / ETC2):** `loadTextureAsync()` delega automáticamente URLs `.ktx2` a `loadKTX2Texture()`. Usar `node scripts/build_ktx2_assets.mjs` (ETC1S para difusión sRGB, UASTC+Zstd para `lightmap`/`normal`/`roughness`).
+3. **Arenas 3D Lightmapped (`room.arenaGlb` + `prepareBakedArenaScene`):** toda arena horneada en Blender debe pasar por `prepareBakedArenaScene()` (0 `PointLight`/`SpotLight`, `castShadow = false`, matrices congeladas y anisotropía ≤ 4).
+4. **WebXR Layers y MR Quest 3 (`XRNativeRuntime`):** negociar sesiones exclusivamente vía `this.xrNative.requestSessionWithFallbacks(xr, arOK)` con fallbacks progresivos, mantener `mrOcclusion: 0` por defecto en `window.__PP_XR_NATIVE`, y exponer `xrLayers`, `astc`, `ktx2`, `meshopt` y `mrDepth` en `vr_ping`.
+5. **Paridad y caché offline:** mantener `src/game/modules/xr_native.js` **idéntico byte a byte** a `public/modules/xr_native.js` y conservar `./modules/xr_native.js` en `SHELL` de `public/sw.js`.
+
+---
+
 ## 3. Regla de cero duplicidades
 
 - **Telemetría:** Existe **UN ÚNICO** receptor (`POST /api/telemetry/ingest`) y **UN ÚNICO** panel (`/admin/telemetry`). No crear nuevos dashboards HTML sueltos (`telemetria.html`, `metrics.html`) ni microservicios extra en puertos nuevos.
@@ -171,7 +183,7 @@ Todo agente (incluidos agentes de `z.ai`) que toque mesa, red, sombra de contact
 ```text
 Trabajas como agente colaborador en el repositorio CRAZYPP. El Arquitecto Jefe (Antigravity) coordina la arquitectura e integración final.
 REGLAS ESTRICTAS:
-1. Antes de empezar, lee AGENTS.md y docs/BRANCH_REGISTRY.md.
+1. Antes de empezar, lee AGENTS.md, docs/WEBXR_NATIVE_GUIDE.md y docs/BRANCH_REGISTRY.md.
 2. Parte siempre de `main` actualizada y crea una rama propia (`w/<tarea>`, `fix/<zona>-<tarea>` o `feat/<zona>-<tarea>`) con Pull Request hacia `main`. NUNCA toques la rama `production` ni hagas `push --force`.
 3. NO modifiques `public/modules/physics_engine.js` (PAL1), ni `deploy/podman/*`, ni `.github/workflows/publish-prod.yml`, ni `hub/data/*`, ni archivos `.env`.
 4. En `hub/` (Next.js 16 + Turbopack), los componentes `"use client"` solo pueden usar `import type` al importar módulos que usen `node:fs`.
@@ -183,5 +195,6 @@ REGLAS ESTRICTAS:
 10. RESPETA SIEMPRE los estándares AAA-4 (AGENTS.md §2.9): estela continua Ribbon 3D (`getRibbonSoftTex()` + guardia `0.45 m`), carga de texturas de sala/hall/campeonato con `loadTextureAsync()` (`createImageBitmap` off-thread + `texGen++`), disciplina PBR estricta (`MeshStandardMaterial` ≤ 32; decorados en `MeshLambertMaterial`), y haces cenitales fusionados (`ppLightShafts`, off en `quest2`/`maxFluidez`/`passthrough`).
 11. RESPETA SIEMPRE los estándares AAA-5 (AGENTS.md §2.10): compilación paralela con `compileSceneAsync()` (0 llamadas directas a `renderer.compile()` fuera de ella), Cross-Ribbon 3D estereoscópico (`TRAIL_N * 4 * 3`, `(TRAIL_N - 1) * 12`), `createChispas` en 1 único `THREE.Points` (`vertexColors: true` + `clear()`), ondas de impacto en pala (`createPaddleHitRings` / `_flashPaddleHit`), 0 `new THREE.TextureLoader().load(` directos (100 % `loadTextureAsync`), sin `discard` en `createAvatarRival` y `customProgramCacheKey` obligatorio en todo `onBeforeCompile`.
 12. RESPETA SIEMPRE los estándares AAA-6 (AGENTS.md §2.11): firma de 5 args en `loadTextureAsync` (sin `, undefined, () =>`), `createBlobShadow()` en `PlaneGeometry` sin `discard`, `netTex.anisotropy` ≥ 2 y `netMesh` sin `alphaTest`, faldones laterales y chasis en H fusionados 0-DC en `createTable()`, frustum `dir.shadow.camera` ajustado (`±2.1`, `normalBias: 0.015`), troqueles AO reutilizando `getTableFloorAOTex()`, y `createArenaMotes()`/`ppArenaMotes` apagado en `quest2`/`maxFluidez`/`passthrough`.
-13. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
+13. RESPETA SIEMPRE los estándares AAA-7 (AGENTS.md §2.12 y docs/WEBXR_NATIVE_GUIDE.md): **PROHIBIDO** `new GLTFLoader()` directo en `public/game.html` (usar siempre `createOptimizedGLTFLoader()` de `./modules/xr_native.js` con Meshopt + KTX2/ASTC), soporte `.ktx2` en `loadTextureAsync()`, arenas 3D horneadas vía `cfg.arenaGlb` + `prepareBakedArenaScene()`, negociación XR vía `requestSessionWithFallbacks()`, telemetría `xrLayers`/`astc`/`ktx2`/`meshopt`/`mrDepth` en `vr_ping`, y paridad byte a byte de `xr_native.js`.
+14. Al terminar: ejecuta `node scripts/check_perf_invariants.mjs` (si tocas juego VR/assets), las pruebas y `tsc --noEmit` (si tocas `hub/` o `server/`), verifica `git status` y entrega: rama, commit, archivos tocados y resultado de tests en el PR hacia `main`.
 ```

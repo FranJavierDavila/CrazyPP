@@ -5694,6 +5694,8 @@ const __PP_TELE = (() => {
             if (pf && typeof pf.status === 'function') {
               var s2 = pf.status();
               var rInf = (gW && gW.renderer && gW.renderer.info && gW.renderer.info.render) || null;
+              var xn = (gW && gW.xrNative && typeof gW.xrNative.getTelemetryFlags === 'function')
+                ? gW.xrNative.getTelemetryFlags() : null;
               perf = {
                        xrActualHz: Math.round((gW && gW.xrActualHz) || s2.sessionRate || 0),
                        xrTargetHz: Math.round((gW && gW.xrTargetHz) || s2.rate || 0),
@@ -5704,6 +5706,11 @@ const __PP_TELE = (() => {
                        scale: s2.scale,
                        fovea: s2.fovea,
                        tier: s2.tier,
+                       xrLayers: xn ? xn.xrLayers : 0,
+                       astc: xn ? xn.astc : 0,
+                       ktx2: xn ? xn.ktx2 : 0,
+                       meshopt: xn ? xn.meshopt : 0,
+                       mrDepth: xn ? xn.mrDepth : 0,
                        onl: st.partida ? 1 : 0 };
             }
           } catch (ePP) { perf = null; }
@@ -5801,6 +5808,13 @@ let VOICE_B64_EN = null;
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  XRNativeRuntime,
+  createOptimizedGLTFLoader,
+  initKTX2Support,
+  loadKTX2Texture,
+  prepareBakedArenaScene,
+} from './modules/xr_native.js';
 
 /* =====================================================================
  *  MODELO DE PALA (GLB del usuario, incrustado en base64)
@@ -5978,7 +5992,7 @@ function hardenPaddle(model) {
  *  resuelve null y makePaddleVisual dibuja la pala procedural. */
 function loadPaddleModel() {
   return new Promise((resolve) => {
-    const loader = new GLTFLoader();
+    const loader = createOptimizedGLTFLoader();
     fetch('assets/pala/pala.glb')
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
       .then((buf) => new Promise((res, rej) => loader.parse(buf, '', (g) => res(g), rej)))
@@ -6398,7 +6412,7 @@ function loadGunModel() {
   return new Promise((resolve) => {
     // C2 (r129): el GLB vive en assets/externos/gun.glb (antes base64).
     // Sin GLB o si falla: null → pistola procedural de makeGunVisual.
-    const loader = new GLTFLoader();
+    const loader = createOptimizedGLTFLoader();
     fetch('assets/externos/gun.glb')
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
       .then((buf) => {
@@ -11989,6 +12003,7 @@ function createRoom() {
   // Visualmente idéntico al núcleo clásico: mismos color/roughness y el
   // applyTheme recolorea las cuatro. Orden FIJO: [izq, der, trasera, frontal].
   const wallMats = [0, 1, 2, 3].map(() => new THREE.MeshLambertMaterial({ color: COLORS.wall, vertexColors: true }));
+  const shellMeshes = [floor];
   g.userData.wallMats = wallMats;
   g.userData.wallMat = wallMats[0];   // compat con referencias antiguas
   const mkWall = (i, w, h, pos, rotY) => {
@@ -11996,6 +12011,7 @@ function createRoom() {
     m.position.copy(pos);
     m.rotation.y = rotY;
     g.add(freezeStatic(m));
+    shellMeshes.push(m);
   };
   const cx = DIMS.roomHalfX;
   mkWall(0, depth, DIMS.roomHeight, new THREE.Vector3(-cx, DIMS.roomHeight / 2, zC), Math.PI / 2);
@@ -12011,7 +12027,9 @@ function createRoom() {
   ceil.rotation.x = Math.PI / 2;
   ceil.position.set(0, DIMS.roomHeight, zC);
   g.add(freezeStatic(ceil));
+  shellMeshes.push(ceil);
   g.userData.ceilMat = ceil.material;
+  g.userData.shellMeshes = shellMeshes;
 
   const panelMat = new THREE.MeshBasicMaterial({ color: 0xf5efe2 });
   g.userData.panelMat = panelMat;
@@ -14580,6 +14598,10 @@ function _getSharedTexLoader() {
  * Evita micro-tirones de 20–80 ms al cambiar de hall o campeonato en VR.
  * Fallback automático a TextureLoader en file:// o navegadores sin soporte. */
 function loadTextureAsync(loader, url, opts, onLoad, onError) {
+  if (typeof url === 'string' && /\.ktx2(\?|$)/i.test(url)) {
+    loadKTX2Texture(url, opts, onLoad, onError);
+    return;
+  }
   const canBitmap = typeof fetch === 'function' &&
     typeof createImageBitmap === 'function' &&
     typeof location !== 'undefined' &&
@@ -16292,6 +16314,7 @@ function updateArcanoFx(g, dt, now) {
 function createChampRoom(game) {
   let builtFor = null;        // activeId del set construido ('' = sala limpia)
   let set = null;             // { cfg, texs, disposables }
+  let arenaRoot = null;       // AAA-7: arena 3D lightmapped (cfg.arenaGlb)
   let variantTint = 0xffffff; // teñido multiplicativo de la variante activa
   let texGen = 0;             // Ola 3: contador de cambios para dirty-check 0 ms/frame
   let lastSig = '';
@@ -16395,6 +16418,12 @@ function createChampRoom(game) {
   }
 
   function disposeSet() {
+    if (arenaRoot) {
+      try { if (arenaRoot.parent) arenaRoot.parent.remove(arenaRoot); } catch { /* */ }
+      arenaRoot = null;
+      const U = ud();
+      if (U && U.shellMeshes) for (const sm of U.shellMeshes) sm.visible = true;
+    }
     clearRoom();
     if (set) for (const d of set.disposables) { try { d.dispose(); } catch { /* */ } }
     set = null;
@@ -16410,6 +16439,38 @@ function createChampRoom(game) {
     const base = 'championships/' + id + '/';
     const mine = { cfg, texs: {}, disposables: [] };
     set = mine;
+    // AAA-7 · soporte de arena 3D horneada en Blender (EXT_meshopt_compression + KTX2/lightMap)
+    if (cfg.arenaGlb && game && game.rig) {
+      try {
+        const gltfLoader = createOptimizedGLTFLoader(game.renderer);
+        gltfLoader.load(
+          base + cfg.arenaGlb,
+          (gltf) => {
+            if (set !== mine) {
+              try {
+                const prepOld = prepareBakedArenaScene(gltf.scene, { maxAniso });
+                for (const d of prepOld.disposables) { try { d.dispose(); } catch { /* */ } }
+              } catch { /* */ }
+              return;
+            }
+            try {
+              const prep = prepareBakedArenaScene(gltf.scene, {
+                maxAniso,
+                lightMapIntensity: cfg.lightMapIntensity,
+              });
+              if (prep.root) {
+                arenaRoot = prep.root;
+                mine.disposables.push(...prep.disposables);
+                game.rig.add(arenaRoot);
+                texGen++;
+              }
+            } catch { /* fallback silencioso al cubo 6 caras */ }
+          },
+          undefined,
+          () => { /* arenaGlb ausente: seguimos con las 6 caras */ },
+        );
+      } catch { /* fallback silencioso */ }
+    }
     for (const key of KEYS) {
       const file = cfg[key];
       if (!file) continue;
@@ -16472,6 +16533,18 @@ function createChampRoom(game) {
     const champTex = (k) => (set && set.texs[k]) || null;
     const hallTex = (k) => (hallSet && hallSet.texs[k]) || null;
     const eff = (k) => champTex(k) || hallTex(k) || defaultTexs[k] || null;
+    const hasArena = !!arenaRoot;
+    if (U.shellMeshes) {
+      for (const sm of U.shellMeshes) sm.visible = !hasArena;
+    }
+    if (hasArena) {
+      if (U.grid) U.grid.visible = false;
+      if (U.panels) for (const p of U.panels) p.visible = false;
+      if (U.strips) for (const s of U.strips) s.visible = false;
+      if (U.shafts) U.shafts.visible = false;
+      if (U.motes) U.motes.visible = false;
+      return;
+    }
     const anyArt = KEYS.some(eff);
     if (anyArt) {
       const tint = variantTint;
@@ -20950,6 +21023,9 @@ class PingPongGame {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    // AAA-7 · soporte KTX2/ASTC + Meshopt + WebXR Layers + MR Quest 3
+    try { initKTX2Support(this.renderer); } catch (eKTX) { /* */ }
+    this.xrNative = new XRNativeRuntime(this.renderer);
     this.renderer.xr.enabled = true;
     this.renderer.xr.setReferenceSpaceType('local-floor');
     // r115 · ESCUDO DE CONTEXTO GL — el informe del dueño («la imagen se ha
@@ -22802,7 +22878,7 @@ class PingPongGame {
         fetch(urlGlb)
           .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
           .then((buf) => {
-            new GLTFLoader().parse(buf, '', (gltf) => {
+            createOptimizedGLTFLoader(this.renderer).parse(buf, '', (gltf) => {
               try {
                 const modelo = gltf.scene;
                 const box = new THREE.Box3().setFromObject(modelo);
@@ -23847,19 +23923,17 @@ class PingPongGame {
     // reacio), el MISMO gesto reintenta con VR inmersivo — la entrada
     // directa de la portada nunca se queda a medias (el dueño no vuelve a
     // pulsar VR dentro del juego porque el primer pulso ya no puede morir).
-    const rasgosXR = { optionalFeatures: ['local-floor', 'bounded-floor',
-      'hand-tracking', 'dom-overlay'] };
-    let session = null;
-    if (arOK) {
-      try {
-        session = await xr.requestSession('immersive-ar', rasgosXR);
-      } catch (eAR) {
-        session = await xr.requestSession('immersive-vr', rasgosXR);
-        this.pendingAR = false;   // la sesión real es VR: sin passthrough
-      }
-    } else {
-      session = await xr.requestSession('immersive-vr', rasgosXR);
-    }
+    const xrRes = this.xrNative
+      ? await this.xrNative.requestSessionWithFallbacks(xr, arOK)
+      : {
+          session: await xr.requestSession(
+            arOK ? 'immersive-ar' : 'immersive-vr',
+            { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking', 'dom-overlay'] },
+          ),
+          fellBackToVR: !arOK,
+        };
+    const session = xrRes.session;
+    if (xrRes.fellBackToVR) this.pendingAR = false;
     await this.renderer.xr.setSession(session);
     // v2.31 · RE-VÍNCULO DENTRO DEL GESTO (capa principal del rescate de
     // audio en VR): requestSession+setSession resuelven todavía dentro de la
@@ -40336,6 +40410,7 @@ class PingPongGame {
     // Quest 3 pide su 90/120 de siempre; Quest 2 nace en 72 y la sonda la
     // baja a 60 ESTABLES si la GPU no da (mucho mejor que 45-55 a salto).
     try { this.perf.onSessionStart(session); } catch (eP0) { /* nunca rompe */ }
+    try { this.xrNative?.onSessionStart(session); } catch (eXN0) { /* nunca rompe */ }
     // MOD90 (v3.8.0) · TASA XR: la preferencia del jugador manda DESPUÉS
     // del perfil (el perfil da el techo honesto del casco; 'auto' lo
     // respeta, '120'/'72' lo pisan — espec del dueño). try/catch y promesa
@@ -40521,6 +40596,7 @@ class PingPongGame {
     // (adoptar-solo-si-running; el contexto del casco se cierra tras el cambio).
     // r81 · el PERF GOVERNOR cierra su sonda y guarda el perfil del casco
     try { this.perf.onSessionEnd(); } catch (eP1) { /* nunca rompe */ }
+    try { this.xrNative?.onSessionEnd(); } catch (eXN1) { /* nunca rompe */ }
     // v2.50 · FASE 1: fin de sesión VR (duración + FPS medios, anónimos)
     try {
       __PP_TELE.ev('vr_end', {
@@ -53051,6 +53127,18 @@ class PingPongGame {
       }
     }
 
+    // AAA-7 · MR Quest 3 (planos, mallas y oclusion opcional en Passthrough)
+    if (this.xrNative && this.renderer.xr.isPresenting && this.inAR && this.pstOn) {
+      try {
+        this.xrNative.updateMRFrame(
+          this.renderer.xr.getFrame?.(),
+          this.renderer.xr.getReferenceSpace?.(),
+          this.pstOn,
+          this.scene,
+        );
+      } catch { /* cosmético */ }
+    }
+
     // 9) Render
     this.renderer.render(this.scene, this.camera);
     // r126 · REC5 · LATIDO DEL WATCHDOG: frame pintado — si esto deja de
@@ -54273,7 +54361,7 @@ class PingPongGame {
     const deg2rad = Math.PI / 180;
     const montarBuf = (acc, buf) => {
       if (seq !== ctrl._skinSeq || ctrl.atado !== atado) return;
-      new GLTFLoader().parse(buf.slice(0), '', (gltf) => {
+      createOptimizedGLTFLoader(this.renderer).parse(buf.slice(0), '', (gltf) => {
         if (seq !== ctrl._skinSeq || ctrl.atado !== atado) return;
         const destino = this._avBuscarHueso(atado.root, acc.hueso) ||
           atado.headAccessoryMount ||
@@ -54342,7 +54430,7 @@ class PingPongGame {
     if (!AVIK) return;
     const bindBuffer = (buf) => {
       if (seq !== ctrl._skinSeq) return;
-      new GLTFLoader().parse(buf.slice(0), '', (gltf) => {
+      createOptimizedGLTFLoader(this.renderer).parse(buf.slice(0), '', (gltf) => {
         if (seq !== ctrl._skinSeq) return;
         try {
           gltf.scene.traverse((o) => {
@@ -54470,7 +54558,7 @@ class PingPongGame {
           .then((r) => (r.ok ? r.arrayBuffer()
             : Promise.reject(new Error('HTTP ' + r.status))))
           .then((buf) => {
-            new GLTFLoader().parse(buf, '', (gltf) => {
+            createOptimizedGLTFLoader(this.renderer).parse(buf, '', (gltf) => {
               try {
                 if (ctrl._mcCache) {
                   ctrl._mcCache[cKey] = { id: par[0], gltf, metaOpt: par[2], skinOnly: par[3] };
@@ -62532,7 +62620,7 @@ loadPaddleModel().then((paddleModel) => {
       if (!altModelCache[url]) {
         altModelCache[url] = new Promise((resolve) => {
           try {
-            new GLTFLoader().load(url, (gltf) => {
+            createOptimizedGLTFLoader().load(url, (gltf) => {
               const m = gltf.scene;
               fixInvertedMeshes(m);
               m.traverse((o) => {
@@ -64480,7 +64568,7 @@ if (typeof window !== 'undefined') {
         fetch(def.bin)
           .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status))))
           .then((buf) => {
-            new GLTFLoader().parse(buf, '', (gltf) => {
+            createOptimizedGLTFLoader().parse(buf, '', (gltf) => {
               if (!anclados || anclados.indexOf(reg) < 0) return;
               const m = _montaMando(gltf, def.anclas, texHalo);
               mont.add(m.glb);

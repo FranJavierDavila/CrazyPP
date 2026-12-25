@@ -218,7 +218,7 @@ for (const rel of ['public/modules/audio_engine.js', 'src/game/modules/audio_eng
   );
 }
 
-for (const mod of ['avatar_ik.js', 'audio_engine.js']) {
+for (const mod of ['avatar_ik.js', 'audio_engine.js', 'xr_native.js']) {
   const pubBuf = fs.readFileSync(path.resolve('public/modules', mod));
   const srcBuf = fs.readFileSync(path.resolve('src/game/modules', mod));
   check(
@@ -391,6 +391,81 @@ check(
 );
 
 // ---------------------------------------------------------------------------
+// 2.11 Estándares AAA-7 (KTX2/ASTC, Meshopt, XR Layers, Arenas Lightmapped, MR Quest 3)
+// ---------------------------------------------------------------------------
+const vendoredFiles = [
+  'public/vendor/three/addons/loaders/KTX2Loader.js',
+  'public/vendor/three/addons/libs/basis/basis_transcoder.js',
+  'public/vendor/three/addons/libs/basis/basis_transcoder.wasm',
+  'public/vendor/three/addons/libs/meshopt_decoder.module.js',
+  'public/vendor/three/addons/utils/WorkerPool.js',
+  'public/vendor/three/addons/libs/ktx-parse.module.js',
+  'public/vendor/three/addons/libs/zstddec.module.js',
+];
+for (const rel of vendoredFiles) {
+  check(
+    fs.existsSync(path.resolve(rel)),
+    `vendor AAA-7: ${rel}`,
+    `Falta el archivo vendored ${rel} requerido para KTX2/ASTC y Meshopt (AAA-7).`
+  );
+}
+
+const ktxSrc = fs.readFileSync(path.resolve('public/vendor/three/addons/loaders/KTX2Loader.js'), 'utf8');
+check(
+  !/\b(R11_EAC_Format|SIGNED_R11_EAC_Format|RG11_EAC_Format|SIGNED_RG11_EAC_Format|UnsignedInt101111Type|DisplayP3ColorSpace)\b/.test(ktxSrc),
+  'vendor AAA-7: KTX2Loader.js compatible con Three.js r170',
+  'KTX2Loader.js importa símbolos post-r170 incompatibles con public/vendor/three/build/three.module.js.'
+);
+
+const xrNativeSrc = fs.readFileSync(path.resolve('public/modules/xr_native.js'), 'utf8');
+for (const sym of ['export class XRNativeRuntime', 'export function createOptimizedGLTFLoader', 'export function initKTX2Support', 'export function loadKTX2Texture', 'export function prepareBakedArenaScene']) {
+  check(
+    xrNativeSrc.includes(sym),
+    `xr_native.js: exporta ${sym.replace('export ', '')}`,
+    `Falta ${sym} en public/modules/xr_native.js (AAA-7).`
+  );
+}
+
+const directGltf = (game.match(/new\s+GLTFLoader\s*\(/g) || []).length;
+check(
+  directGltf === 0,
+  'game.html: 0 new GLTFLoader() directos (100 % createOptimizedGLTFLoader)',
+  `Se detectaron ${directGltf} llamadas directas a new GLTFLoader(). Usa createOptimizedGLTFLoader() de ./modules/xr_native.js (AAA-7).`
+);
+
+check(
+  /from\s+['"]\.\/modules\/xr_native\.js['"]/.test(game) &&
+    /\.ktx2/.test(game) &&
+    /\barenaGlb\b/.test(game) &&
+    /\bprepareBakedArenaScene\s*\(/.test(game) &&
+    /\brequestSessionWithFallbacks\s*\(/.test(game),
+  'game.html: integración AAA-7 (xr_native, .ktx2, arenaGlb, requestSessionWithFallbacks)',
+  'Conserva la integración de xr_native.js en public/game.html (AAA-7).'
+);
+
+for (const field of ['xrLayers', 'astc', 'ktx2', 'meshopt', 'mrDepth']) {
+  check(
+    new RegExp(`\\b${field}\\s*:`).test(game),
+    `game.html: vr_ping reporta ${field}`,
+    `Falta el campo ${field} en la telemetría AAA-7 de vr_ping.`
+  );
+}
+
+check(
+  fs.existsSync(path.resolve('docs/WEBXR_NATIVE_GUIDE.md')) &&
+    fs.existsSync(path.resolve('scripts/build_ktx2_assets.mjs')),
+  'docs/WEBXR_NATIVE_GUIDE.md y scripts/build_ktx2_assets.mjs presentes',
+  'Mantén la guía oficial AAA-7 y el conversor batch KTX2 en el repositorio.'
+);
+
+const swSrc = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
+check(
+  swSrc.includes("'./modules/xr_native.js'"),
+  'sw.js: precachea ./modules/xr_native.js en SHELL',
+  'Añade ./modules/xr_native.js al array SHELL de public/sw.js para soporte offline AAA-7.'
+);
+
+// ---------------------------------------------------------------------------
 // 3. Presupuesto de tamaño de assets en disco
 // ---------------------------------------------------------------------------
 const MAX_GLB_BYTES = Math.round(2.5 * 1024 * 1024);
@@ -442,5 +517,5 @@ if (errors.length > 0) {
   for (const e of errors) console.error('  - ' + e);
   process.exit(1);
 } else {
-  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1..6 intactas).`);
+  console.log(`✅ PERF INVARIANTS PASS: ${ok.length}/${ok.length} comprobaciones OK (Olas 1–3 + Quest 2 + AAA-1..7 intactas).`);
 }

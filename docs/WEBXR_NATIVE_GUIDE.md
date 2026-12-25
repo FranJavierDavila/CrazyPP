@@ -1,0 +1,158 @@
+# CRAZYPP · Guía Oficial de Plataforma WebXR Nativa (AAA-7)
+
+> **Audiencia:** Todos los agentes (`z.ai`, Antigravity, colaboradores humanos) que trabajen en el cliente VR de CrazyPP (`public/` y `src/game/`).  
+> **Objetivo:** Exprimir WebXR en **Meta Quest 3 y Quest 2** para competir de tú a tú con apps nativas (Unity/Unreal/OpenXR) sin romper los **90–120 FPS**, ni la compatibilidad con visores antiguos, ni el motor físico (`PAL1`).
+
+---
+
+## 1. Mapa del stack nativo AAA-7
+
+| Pieza | Ruta | Rol |
+| --- | --- | --- |
+| **Runtime nativo unificado** | `public/modules/xr_native.js` *(espejo byte a byte en `src/game/modules/xr_native.js`)* | KTX2/ASTC, Meshopt, Arenas 3D lightmapped, negociación WebXR Layers + MR Quest 3, `XRQuadLayer` y telemetría. |
+| **KTX2Loader (adaptado r170)** | `public/vendor/three/addons/loaders/KTX2Loader.js` | Carga texturas `.ktx2` comprimidas nativas en GPU (`ASTC` en Adreno Quest, `ETC2`, `BC7`). |
+| **Transcoder Basis WASM** | `public/vendor/three/addons/libs/basis/basis_transcoder.{js,wasm}` | Transcodificación off-thread (`WorkerPool.js`, `ktx-parse.module.js`, `zstddec.module.js`). |
+| **Decodificador Meshopt** | `public/vendor/three/addons/libs/meshopt_decoder.module.js` | Descompresión rápida (`< 5 ms` WASM) de GLBs con `EXT_meshopt_compression`. |
+| **Conversor batch KTX2** | `scripts/build_ktx2_assets.mjs` | Convierte JPG/PNG de salas/halls/campeonatos a `.ktx2` (ETC1S / UASTC+Zstd). |
+| **Verificador automático** | `scripts/check_perf_invariants.mjs` | Comprueba paridad, invariantes Olas 1–3 y estándares AAA-1..7. |
+
+### Variables globales de diagnóstico y kill-switches en vivo
+- **`window.__PP_XR_CAPS`** (solo lectura, publicado por `xr_native.js`):
+  `{ initialized, ktx2, meshopt, astc, etc2, bc7, multiview, xrLayers, mrDepth, mrPlanes, mrMeshes, mrPlaneCount, mrMeshCount }`.
+- **`window.__PP_XR_NATIVE`** (kill-switches modificables en consola/gafas sin rebuild):
+  - `layers: 1` → habilita `XRProjectionLayer` / `XRQuadLayer`.
+  - `mrDepth: 1` → solicita `depth-sensing` en `immersive-ar`.
+  - `mrPlanes: 1` → solicita `plane-detection` y `mesh-detection` en `immersive-ar`.
+  - `mrOcclusion: 0` → activa la malla de oclusión real del salón (`depthSensingMesh`) en Passthrough. *(Desactivada por defecto hasta validar visualmente en Quest 3).*
+- **Telemetría en `vr_ping` (`/admin/telemetry`):** reporta `xrLayers`, `astc`, `ktx2`, `meshopt` y `mrDepth` (`0` o `1`) junto con `xrActualHz`, `xrTargetHz`, `cpuMs`, `calls`, `tris`, `scale`, `fovea` y `tier`.
+
+---
+
+## 2. Pipeline KTX2 / Basis Universal (ASTC en Meta Quest)
+
+Las texturas JPG/PNG se descomprimen a **RGBA8** en la VRAM del chip Adreno (~21 MB por textura 2048² con mipmaps). Con **KTX2 + ASTC**, la textura permanece comprimida en GPU (**6×–8× menos VRAM y ancho de banda**).
+
+### Reglas de compresión
+- **Color difuso sRGB** (paredes, suelos, techos, UI opaca): **ETC1S / Basis-LZ** (`--qlevel 180 --genmipmap`). Tamaño mínimo en red y carga ultrarrápida.
+- **Mapas de datos / luz** (`lightmap`, `normal`, `roughness`, `ao`, `orm`): **UASTC + Zstd** (`--uastc-quality 2 --zstd 18 --genmipmap`). Sin artefactos de bloque en gradientes suaves ni normales.
+
+### Cómo generar `.ktx2`
+```bash
+# 1. Instalar KTX-Software v4.3+ (solo una vez en el equipo)
+winget install KhronosGroup.KTX-Software
+
+# 2. Revisar candidatos (dry-run, no modifica nada)
+node scripts/build_ktx2_assets.mjs --check
+
+# 3. Convertir todas las texturas actualizadas
+node scripts/build_ktx2_assets.mjs --apply
+```
+
+### Cómo cargar `.ktx2` en código
+Usa **siempre** `loadTextureAsync(loader, url, opts, onLoad, onError)` en `public/game.html`: detecta automáticamente la extensión `.ktx2` y delega en `loadKTX2Texture()`. **PROHIBIDO** usar `new THREE.TextureLoader().load(...)` directo.
+
+---
+
+## 3. Pipeline Meshopt (`EXT_meshopt_compression`)
+
+**PROHIBIDO** instanciar `new GLTFLoader()` directamente en `public/game.html`. Usa siempre:
+```js
+import { createOptimizedGLTFLoader } from './modules/xr_native.js';
+const loader = createOptimizedGLTFLoader(this.renderer);
+```
+Esto adjunta automáticamente **`MeshoptDecoder`** y el singleton **`KTX2Loader`** (`KHR_texture_basisu`).
+
+Para comprimir cualquier `.glb` nuevo (avatares, palas, accesorios o arenas 3D) antes de subirlo:
+```bash
+npx @gltf-transform/cli optimize entrada.glb salida.glb --compress meshopt --texture-compress ktx2
+```
+Presupuestos obligatorios:
+- Avatares en `public/assets/avatares/*.glb`: **≤ 2,5 MB**.
+- Arenas 3D lightmapped de campeonato: **≤ 3,5 MB**, **≤ 40 000 triángulos**, **≤ 25 draw calls**.
+
+---
+
+## 4. Pipeline de Arenas 3D Lightmapped desde Blender (Cycles)
+
+El salto visual de "juego web" a "app AAA de tienda" (*Red Matter 2*, *Eleven Table Tennis*) consiste en sustituir los planos de 6 caras por **geometría 3D ligera con iluminación global horneada en Blender**:
+
+1. **Modelado:**
+   - Respetar el volumen de juego (`X ∈ [-3.05, 3.05]`, `Y ∈ [0, 2.85]`, `Z ∈ [-3.95, 3.95]`, mesa centrada en `DIMS.tableCenterZ`).
+   - Fusionar materiales estáticos por atlas; objetivo **≤ 25 draw calls** y **≤ 40k tris**.
+2. **Horneado (Blender Cycles):**
+   - Crear segundo canal UV (`UVMap.001` → `UV2` en glTF) **sin solapamientos** (`Smart UV Project` con margen).
+   - Hornear **Diffuse (Direct + Indirect)** sin `Color` sobre textura `2048×2048` (o `1024×1024` en Quest 2).
+   - Exportar en **glTF 2.0 Binary (`.glb`)** sin luces puntuales ni cámaras.
+   - Comprimir con `meshopt` + `ktx2` (UASTC para el `lightMap`).
+3. **Integración en CrazyPP (cero cambios en `game.html`):**
+   - En el manifiesto/módulo del campeonato (`mod.room`), declarar:
+     ```js
+     room: {
+       arenaGlb: 'assets/arena.glb',
+       lightMapIntensity: 1.0,
+       // floor/ceil/left/right/back/front siguen sirviendo como fallback automatico
+     }
+     ```
+   - `createChampRoom()` detecta `cfg.arenaGlb`, lo carga vía `createOptimizedGLTFLoader()`, lo sanea con `prepareBakedArenaScene()` (elimina `PointLight`/`SpotLight`, apaga sombras dinámicas, congela matrices y acota anisotropía a `≤ 4`) y oculta automáticamente las 6 caras planas al montarse.
+
+---
+
+## 5. WebXR Layers API (`XRProjectionLayer` + `XRQuadLayer`)
+
+Three.js r170 activa automáticamente `XRProjectionLayer` cuando la sesión incluye `'layers'` en `optionalFeatures`. Para paneles de texto ultranitidos (marcador, HUD, menús curvos) que el compositor de Quest dibuja **directamente a resolución nativa del panel** (esquivando foveación y doble re-muestreo):
+
+```js
+// Promover un canvas 2D a capa nativa del compositor (retorna null si no hay soporte)
+const handle = game.xrNative.createQuadLayer(canvas, {
+  position: { x: 0, y: 2.08, z: -2.4 },
+  quaternion: { x: 0, y: 0, z: 0, w: 1 },
+  width: 3.54,
+  height: 0.85,
+});
+
+// Cuando cambie el canvas:
+game.xrNative.syncQuadCanvas(handle);
+
+// Si se mueve el panel:
+game.xrNative.updateQuadPose(handle, pos, quat, w, h);
+```
+
+**Reglas de seguridad obligatorias:**
+1. Mantener **siempre** el mesh fallback 3D si `createQuadLayer()` devuelve `null` (escritorio, Quest antiguo, `layers: 0`).
+2. `onSessionEnd()` llama automáticamente a `disposeAllLayers()` para evitar fugas de recursos GPU.
+3. No promocionar un panel que deba ser ocluido parcialmente por la pala o avatares si no se gestiona el orden de composición.
+
+---
+
+## 6. Mixed Reality avanzada en Quest 3 (`depth-sensing`, `plane-detection`, `mesh-detection`)
+
+`XRNativeRuntime.requestSessionWithFallbacks(xr, arOK)` negocia en cascada sin romper nunca la entrada a VR:
+1. `immersive-ar` + `layers` + `plane-detection` + `mesh-detection` + `depth-sensing` *(Quest 3 full MR)*.
+2. `immersive-ar` + `layers`.
+3. `immersive-ar` base.
+4. `immersive-vr` + `layers`.
+5. `immersive-vr` base.
+
+En cada frame de Passthrough (`inAR && pstOn`), `animate()` invoca `this.xrNative.updateMRFrame(frame, refSpace, pstOn, scene)` (Zero-GC):
+- Actualiza contadores `mrPlaneCount` y `mrMeshCount` en `window.__PP_XR_CAPS`.
+- Solo activa la malla de oclusión física (`getDepthSensingMesh()`) cuando `window.__PP_XR_NATIVE.mrOcclusion === 1` (apagada por defecto hasta validar en Quest 3 para evitar artefactos en la pala).
+
+---
+
+## 7. Empaquetado PWA / Meta Horizon Store
+
+CrazyPP ya cuenta con `public/manifest.webmanifest` (`display: "fullscreen"`, `scope: "./"`, iconos `192/512/maskable`) y Service Worker `public/sw.js` precacheando `xr_native.js` y todos los motores.
+- Para publicar como app nativa en **Meta Horizon Store**:
+  1. Usar *Meta Quest Developer Hub* → *Package Web App (PWA)* apuntando a la URL HTTPS de producción (`/play/manifest.webmanifest`).
+  2. Verificar que el Service Worker sirve `./modules/xr_native.js` y los ficheros de `./vendor/three/addons/libs/basis/` offline sin errores 404.
+  3. Validar 90/120 Hz sostenidos en `/admin/telemetry` (`xrActualHz`, `cpuMs`, `calls`, `tris`, `xrLayers`, `astc`).
+
+---
+
+## 8. Verificación obligatoria antes de abrir PR
+
+Todo cambio que toque `public/`, `src/game/`, `public/vendor/three/addons/` o `public/modules/xr_native.js` DEBE pasar:
+```bash
+node scripts/check_perf_invariants.mjs
+```
+Debe terminar con código `0` y verificar paridad byte a byte entre `src/game/modules/xr_native.js` y `public/modules/xr_native.js`, además de `avatar_ik.js` y `audio_engine.js`.

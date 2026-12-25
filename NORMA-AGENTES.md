@@ -114,6 +114,15 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   (`±2.1`, `normalBias: 0.015`), troqueles AO con `getTableFloorAOTex()`, y
   `createArenaMotes()`/`ppArenaMotes` apagado en `quest2`/`maxFluidez`/
   `passthrough`.
+- **Estándares AAA-7 (Plataforma WebXR Nativa · `AGENTS.md §2.12` y `docs/WEBXR_NATIVE_GUIDE.md`):**
+  PROHIBIDO `new GLTFLoader()` directo en `public/game.html` (usar siempre
+  `createOptimizedGLTFLoader()` con Meshopt + KTX2/Basis r170); enrutar
+  `.ktx2` vía `loadTextureAsync()` y preparar arenas Blender (`cfg.arenaGlb`)
+  con `prepareBakedArenaScene()`; negociar sesiones XR exclusivamente con
+  `requestSessionWithFallbacks()`; conservar telemetría `xrLayers`/`astc`/
+  `ktx2`/`meshopt`/`mrDepth` en `vr_ping`; incluir `./modules/xr_native.js`
+  en `public/sw.js`; y mantener **paridad byte a byte** de `xr_native.js`
+  entre `src/game/modules/` y `public/modules/`.
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
   `src/`, espera.

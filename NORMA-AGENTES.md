@@ -121,7 +121,9 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   `public/assets/ktx2_manifest.json` (regenerar con
   `node scripts/build_ktx2_assets.mjs --apply` al añadir/editar texturas 3D) y
   preparar arenas Blender (`cfg.arenaGlb`) con `prepareBakedArenaScene()`;
-  negociar sesiones XR exclusivamente con `requestSessionWithFallbacks()`;
+  negociar sesiones XR exclusivamente con `requestSessionWithFallbacks()`
+  manteniendo `_installDepthGate()` y la oclusión suavizada
+  `ppSoftMrOcclusion` (13-tap) controlada desde Ajustes (`psthru`/`mrocc`);
   conservar telemetría `xrLayers`/`astc`/`ktx2`/`meshopt`/`mrDepth` en
   `vr_ping`; incluir `./modules/xr_native.js` y `./assets/ktx2_manifest.json`
   en `public/sw.js`; y mantener **paridad byte a byte** de `xr_native.js`

@@ -1823,6 +1823,9 @@ const I18N_STRINGS = {
     msg_psthru_off: 'Passthrough desactivado · sala virtual (sin salir de la partida)',
     msg_psthru_next_on: 'Passthrough activado · se aplicará al entrar',
     msg_psthru_next_off: 'Passthrough desactivado · se aplicará al entrar',
+    btn_mrocc: 'Oclusión MR (manos/mandos): {v}',
+    msg_mrocc_on: 'Oclusión MR suavizada ACTIVADA (en Passthrough)',
+    msg_mrocc_off: 'Oclusión MR desactivada',
     btn_pmej: 'Pala Mejorada: {v}',
     msg_pmej: 'Pala Mejorada: {v} · superpoderes de la pala',
     // r95 · AJUSTES NUEVOS: volúmenes separados, SALA/MESA, rivales con
@@ -3297,6 +3300,9 @@ const I18N_STRINGS = {
     msg_psthru_off: 'Passthrough off · virtual room (no leaving the match)',
     msg_psthru_next_on: 'Passthrough enabled · applies on entry',
     msg_psthru_next_off: 'Passthrough disabled · applies on entry',
+    btn_mrocc: 'MR Occlusion (hands/controllers): {v}',
+    msg_mrocc_on: 'Soft MR Occlusion ON (in Passthrough)',
+    msg_mrocc_off: 'MR Occlusion off',
     btn_pmej: 'Enhanced Paddle: {v}',
     msg_pmej: 'Enhanced Paddle: {v} · paddle superpowers',
     // r95 · NEW SETTINGS: split volumes, ROOM/TABLE, visible rival style and
@@ -21989,6 +21995,10 @@ class PingPongGame {
     try {
       this.pendingAR = localStorage.getItem('ppxr_pending_ar') === '1';
     } catch (e) { /* almacenamiento no disponible */ }
+    this.mrOcclusion = true;
+    try {
+      this.mrOcclusion = localStorage.getItem('ppxr_mr_occ') !== '0';
+    } catch (e) { /* almacenamiento no disponible */ }
     this.inAR = false;            // sesión actual ES immersive-ar
     // v3.6.43 · PASSTHROUGH EN CALIENTE (ronda 51): la sesión se pide
     // SIEMPRE immersive-ar (el Quest 3 la soporta) y el passthrough ya NO
@@ -24046,8 +24056,10 @@ class PingPongGame {
       if (this.roomGroup) this.roomGroup.visible = false;
       if (this.shadowCatcher) this.shadowCatcher.visible = true;
       try { this.renderer.setClearColor(0x000000, 0); } catch (eC) { /* */ }
+      try { this.xrNative?.setPassthroughState(true, this.mrOcclusion); } catch { /* */ }
       this._pstAplicada = true;
     } else {
+      try { this.xrNative?.setPassthroughState(false, this.mrOcclusion); } catch { /* */ }
       if (!this._pstAplicada) return;   // nada canjeado: nada que restaurar
       if (this._savedBg !== undefined) this.scene.background = this._savedBg;
       if (this._savedFog !== undefined) this.scene.fog = this._savedFog;
@@ -24055,6 +24067,7 @@ class PingPongGame {
         this.roomGroup.visible = true;
       }
       if (this.shadowCatcher) this.shadowCatcher.visible = false;
+      try { this.renderer.setClearColor(0x050810, 1); } catch (eC) { /* */ }
       this._savedBg = undefined;
       this._savedFog = undefined;
       this._pstAplicada = false;
@@ -32662,6 +32675,9 @@ class PingPongGame {
           { id: 'psthru', icono: 'vestibulo',
             et: T('btn_psthru', { v: yn(pstOn) }),
             check: !!pstOn, act: !!pstOn },
+          { id: 'mrocc', icono: 'ojo',
+            et: T('btn_mrocc', { v: yn(this.mrOcclusion) }),
+            check: !!this.mrOcclusion, act: !!(pstOn && this.mrOcclusion) },
         );
         break;
       }
@@ -36452,6 +36468,18 @@ class PingPongGame {
         } else {
           this.rules.message = T(pstNuevo ? 'msg_psthru_next_on' : 'msg_psthru_next_off');
         }
+        this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
+        this.drawMenu();
+        break;
+      }
+      case 'mrocc': {
+        this.mrOcclusion = !this.mrOcclusion;
+        try { localStorage.setItem('ppxr_mr_occ', this.mrOcclusion ? '1' : '0'); } catch { /* */ }
+        if (typeof window !== 'undefined' && window.__PP_XR_NATIVE) {
+          window.__PP_XR_NATIVE.mrOcclusion = this.mrOcclusion ? 1 : 0;
+        }
+        try { this.xrNative?.setPassthroughState(this.inAR && this.pstOn, this.mrOcclusion); } catch { /* */ }
+        this.rules.message = T(this.mrOcclusion ? 'msg_mrocc_on' : 'msg_mrocc_off');
         this.audio.playOsc(720, 900, 0.06, 'sine', 0.14, 0);
         this.drawMenu();
         break;
@@ -40433,6 +40461,7 @@ class PingPongGame {
     // sala al vuelo — y el conmutador in-VR lo alterna SIN cerrar sesión.
     this.pstOn = this.inAR && this.pendingAR;
     this._pstAplicar(this.pstOn);
+    try { this.xrNative?.setPassthroughState(this.inAR && this.pstOn, this.mrOcclusion); } catch { /* */ }
     // ---- modo de juego (normal / supervivencia)
     // r241 · ECON1 · la sesión anterior pudo morir EN supervivencia (corte
     // de VR, salida directa): cobrar la run ANTES de resetear el contador.
@@ -53136,13 +53165,13 @@ class PingPongGame {
       }
     }
 
-    // AAA-7 · MR Quest 3 (planos, mallas y oclusion opcional en Passthrough)
-    if (this.xrNative && this.renderer.xr.isPresenting && this.inAR && this.pstOn) {
+    // AAA-7/7C · MR Quest 3 (planos, mallas y oclusion suavizada SOLO en Passthrough)
+    if (this.xrNative && this.renderer.xr.isPresenting) {
       try {
         this.xrNative.updateMRFrame(
           this.renderer.xr.getFrame?.(),
           this.renderer.xr.getReferenceSpace?.(),
-          this.pstOn,
+          !!(this.inAR && this.pstOn),
           this.scene,
         );
       } catch { /* cosmético */ }

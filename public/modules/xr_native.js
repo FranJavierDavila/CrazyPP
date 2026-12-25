@@ -46,7 +46,7 @@ function _ensureNativeTune() {
       layers: 1,      // XRQuadLayer / XRProjectionLayer compositor
       mrDepth: 1,     // depth-sensing en immersive-ar
       mrPlanes: 1,    // plane-detection / mesh-detection en immersive-ar
-      mrOcclusion: 0, // oclusion real por depth mesh (activar tras prueba Quest 3)
+      mrOcclusion: 1, // oclusion suavizada post-escena (SOLO cuando Passthrough esta ON)
       ktx2Auto: 1,    // enrutamiento automatico a .ktx2 via ktx2_manifest.json
       ver: 'AAA7',
     };
@@ -259,6 +259,81 @@ export function prepareBakedArenaScene(gltfScene, opts = {}) {
  * - API de compositor XRQuadLayer para paneles de texto ultranitidos.
  * - Integracion opcional de oclusion/planos MR sin asignaciones por frame.
  */
+const SOFT_OCC_VERT = `
+void main() {
+  gl_Position = vec4( position.xy, 0.0, 1.0 );
+}`;
+
+const SOFT_OCC_FRAG = `
+uniform sampler2DArray depthColor;
+uniform float depthWidth;
+uniform float depthHeight;
+uniform float uDepthBias;
+uniform float uFeatherPx;
+
+float sampleDepth( vec2 uv, float eye ) {
+  return texture( depthColor, vec3( clamp( uv, 0.001, 0.999 ), eye ) ).r;
+}
+
+void main() {
+  vec2 coord = vec2( gl_FragCoord.x / depthWidth, gl_FragCoord.y / depthHeight );
+  float eye = coord.x >= 1.0 ? 1.0 : 0.0;
+  vec2 uv = vec2( coord.x >= 1.0 ? coord.x - 1.0 : coord.x, coord.y );
+  vec2 texel = ( 1.0 / max( vec2( textureSize( depthColor, 0 ).xy ), vec2( 256.0 ) ) ) * uFeatherPx;
+
+  float d[13];
+  float w[13];
+
+  d[0]  = sampleDepth( uv, eye );                                    w[0]  = 2.0;
+  d[1]  = sampleDepth( uv + vec2(  1.25 * texel.x,  0.0 ), eye );    w[1]  = 1.5;
+  d[2]  = sampleDepth( uv + vec2( -1.25 * texel.x,  0.0 ), eye );    w[2]  = 1.5;
+  d[3]  = sampleDepth( uv + vec2(  0.0,  1.25 * texel.y ), eye );    w[3]  = 1.5;
+  d[4]  = sampleDepth( uv + vec2(  0.0, -1.25 * texel.y ), eye );    w[4]  = 1.5;
+  d[5]  = sampleDepth( uv + vec2(  1.85 * texel.x,  1.85 * texel.y ), eye ); w[5]  = 1.0;
+  d[6]  = sampleDepth( uv + vec2( -1.85 * texel.x,  1.85 * texel.y ), eye ); w[6]  = 1.0;
+  d[7]  = sampleDepth( uv + vec2(  1.85 * texel.x, -1.85 * texel.y ), eye ); w[7]  = 1.0;
+  d[8]  = sampleDepth( uv + vec2( -1.85 * texel.x, -1.85 * texel.y ), eye ); w[8]  = 1.0;
+  d[9]  = sampleDepth( uv + vec2(  2.75 * texel.x,  0.0 ), eye );    w[9]  = 0.65;
+  d[10] = sampleDepth( uv + vec2( -2.75 * texel.x,  0.0 ), eye );    w[10] = 0.65;
+  d[11] = sampleDepth( uv + vec2(  0.0,  2.75 * texel.y ), eye );    w[11] = 0.65;
+  d[12] = sampleDepth( uv + vec2(  0.0, -2.75 * texel.y ), eye );    w[12] = 0.65;
+
+  float dMin = d[0];
+  float dMax = d[0];
+  float sumD = 0.0;
+  float sumW = 0.0;
+  for ( int i = 0; i < 13; i++ ) {
+    dMin = min( dMin, d[i] );
+    dMax = max( dMax, d[i] );
+    sumD += d[i] * w[i];
+    sumW += w[i];
+  }
+  float dAvg = sumD / sumW;
+  float spread = dMax - dMin;
+
+  if ( spread < 0.008 ) {
+    gl_FragDepth = dAvg + uDepthBias;
+    gl_FragColor = vec4( 0.0, 0.0, 0.0, 1.0 );
+    return;
+  }
+
+  float threshHi = max( 0.008, spread * 0.45 );
+  float sumFgW = 0.0;
+  float sumFgD = 0.0;
+  for ( int i = 0; i < 13; i++ ) {
+    float wFg = 1.0 - smoothstep( 0.002, threshHi, d[i] - dMin );
+    float ww = w[i] * wFg;
+    sumFgW += ww;
+    sumFgD += ww * d[i];
+  }
+  float cov = sumFgW / sumW;
+  float dFg = sumFgD / max( 1e-5, sumFgW );
+  float softA = smoothstep( 0.10, 0.90, cov );
+
+  gl_FragDepth = dFg + uDepthBias;
+  gl_FragColor = vec4( 0.0, 0.0, 0.0, softA );
+}`;
+
 export class XRNativeRuntime {
   constructor(renderer) {
     this.renderer = renderer || null;
@@ -266,6 +341,11 @@ export class XRNativeRuntime {
     this.quadLayers = [];
     this._depthMesh = null;
     this._depthAttached = false;
+    this._passthroughActive = false;
+    this._occlusionActive = true;
+    this._depthGateInstalled = false;
+    this._origHasDepthSensing = null;
+    this._origGetDepthSensingMesh = null;
     this._telemetry = {
       xrLayers: 0,
       astc: 0,
@@ -275,7 +355,83 @@ export class XRNativeRuntime {
       multiview: 0,
     };
     _ensureNativeTune();
+    this._installDepthGate();
     _publishCaps();
+  }
+
+  /**
+   * AAA-7C · Compuerta estricta de profundidad para Three.js r170:
+   * Impide que WebGLRenderer apague scene.background o inyecte su pre-pass
+   * binario dentado (-Infinity) cuando Passthrough u Oclusion estan apagados.
+   */
+  _installDepthGate() {
+    if (this._depthGateInstalled) return;
+    const xrMgr = this.renderer && this.renderer.xr;
+    if (!xrMgr) return;
+    this._depthGateInstalled = true;
+    if (typeof xrMgr.hasDepthSensing === 'function') {
+      this._origHasDepthSensing = xrMgr.hasDepthSensing.bind(xrMgr);
+      xrMgr.hasDepthSensing = () => !!(
+        this._passthroughActive &&
+        this._occlusionActive &&
+        this._origHasDepthSensing &&
+        this._origHasDepthSensing()
+      );
+    }
+    if (typeof xrMgr.getDepthSensingMesh === 'function') {
+      this._origGetDepthSensingMesh = xrMgr.getDepthSensingMesh.bind(xrMgr);
+      xrMgr.getDepthSensingMesh = () => null;
+    }
+  }
+
+  /** Devuelve si el visor realmente provee depth-sensing (sin filtrar por la compuerta). */
+  hasRawDepthSensing() {
+    try {
+      return !!(this._origHasDepthSensing && this._origHasDepthSensing());
+    } catch {
+      return false;
+    }
+  }
+
+  /** Sincroniza el estado real de Passthrough y Oclusion MR desde el juego/Ajustes. */
+  setPassthroughState(pstOn, mrOcclusion) {
+    this._passthroughActive = !!pstOn;
+    this._occlusionActive = (mrOcclusion === undefined) ? true : !!mrOcclusion;
+    if (!(this._passthroughActive && this._occlusionActive) && this._depthMesh) {
+      this._depthMesh.visible = false;
+    }
+  }
+
+  /** Crea (1 sola vez) el quad post-escena de oclusion suavizada de 13 muestras. */
+  _ensureSoftOcclusionMesh() {
+    if (this._depthMesh) return this._depthMesh;
+    const mat = new THREE.ShaderMaterial({
+      vertexShader: SOFT_OCC_VERT,
+      fragmentShader: SOFT_OCC_FRAG,
+      uniforms: {
+        depthColor: { value: null },
+        depthWidth: { value: 1 },
+        depthHeight: { value: 1 },
+        uDepthBias: { value: 0.0012 },
+        uFeatherPx: { value: 1.0 },
+      },
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.ZeroFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+    mesh.name = 'ppSoftMrOcclusion';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 9999;
+    mesh.visible = false;
+    this._depthMesh = mesh;
+    return mesh;
   }
 
   /** Negocia sesion WebXR con fallbacks progresivos para Quest 3, Quest 2 y escritorio. */
@@ -345,7 +501,7 @@ export class XRNativeRuntime {
     try {
       hasDepth = !!(
         (session && session.depthUsage) ||
-        (xrMgr && typeof xrMgr.hasDepthSensing === 'function' && xrMgr.hasDepthSensing())
+        this.hasRawDepthSensing()
       );
     } catch { hasDepth = false; }
 
@@ -368,10 +524,13 @@ export class XRNativeRuntime {
 
   onSessionEnd() {
     this.disposeAllLayers();
+    this._passthroughActive = false;
     if (this._depthMesh) {
       try {
         this._depthMesh.visible = false;
         if (this._depthMesh.parent) this._depthMesh.parent.remove(this._depthMesh);
+        if (this._depthMesh.geometry) this._depthMesh.geometry.dispose();
+        if (this._depthMesh.material) this._depthMesh.material.dispose();
       } catch { /* */ }
     }
     this._depthMesh = null;
@@ -495,7 +654,7 @@ export class XRNativeRuntime {
     } catch { /* */ }
   }
 
-  /** Actualizacion Zero-GC por frame de planos/mallas y oclusion MR en Passthrough. */
+  /** Actualizacion Zero-GC por frame de planos/mallas y oclusion MR suavizada en Passthrough. */
   updateMRFrame(frame, refSpace, pstOn, scene) {
     if (!frame || !pstOn) {
       if (this._depthMesh && this._depthMesh.visible) this._depthMesh.visible = false;
@@ -511,23 +670,28 @@ export class XRNativeRuntime {
     } catch { /* */ }
 
     const cfg = _ensureNativeTune();
-    if (!cfg.mrOcclusion) {
+    if (!(this._occlusionActive && cfg.mrOcclusion && this.hasRawDepthSensing())) {
       if (this._depthMesh && this._depthMesh.visible) this._depthMesh.visible = false;
       return;
     }
     try {
       const xrMgr = this.renderer && this.renderer.xr;
-      if (xrMgr && typeof xrMgr.hasDepthSensing === 'function' && xrMgr.hasDepthSensing()) {
-        if (!this._depthMesh && typeof xrMgr.getDepthSensingMesh === 'function') {
-          this._depthMesh = xrMgr.getDepthSensingMesh();
+      const depthTex = xrMgr && typeof xrMgr.getDepthTexture === 'function' ? xrMgr.getDepthTexture() : null;
+      const camXR = xrMgr && typeof xrMgr.getCamera === 'function' ? xrMgr.getCamera() : null;
+      const vp = camXR && camXR.cameras && camXR.cameras[0] ? camXR.cameras[0].viewport : null;
+      if (depthTex && vp && vp.z > 0 && vp.w > 0) {
+        const mesh = this._ensureSoftOcclusionMesh();
+        if (!this._depthAttached && scene) {
+          scene.add(mesh);
+          this._depthAttached = true;
         }
-        if (this._depthMesh) {
-          if (!this._depthAttached && scene) {
-            scene.add(this._depthMesh);
-            this._depthAttached = true;
-          }
-          this._depthMesh.visible = true;
-        }
+        const u = mesh.material.uniforms;
+        u.depthColor.value = depthTex;
+        u.depthWidth.value = vp.z;
+        u.depthHeight.value = vp.w;
+        mesh.visible = true;
+      } else if (this._depthMesh && this._depthMesh.visible) {
+        this._depthMesh.visible = false;
       }
     } catch { /* */ }
   }

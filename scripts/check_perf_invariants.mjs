@@ -439,9 +439,19 @@ check(
     /\bresolveKTX2Url\s*\(/.test(game) &&
     /\barenaGlb\b/.test(game) &&
     /\bprepareBakedArenaScene\s*\(/.test(game) &&
-    /\brequestSessionWithFallbacks\s*\(/.test(game),
-  'game.html: integración AAA-7 (xr_native, .ktx2, resolveKTX2Url, arenaGlb, requestSessionWithFallbacks)',
-  'Conserva la integración de xr_native.js en public/game.html (AAA-7).'
+    /\brequestSessionWithFallbacks\s*\(/.test(game) &&
+    /\bsetPassthroughState\s*\(/.test(game) &&
+    /\bbtn_mrocc\b/.test(game),
+  'game.html: integración AAA-7/7C (xr_native, .ktx2, resolveKTX2Url, arenaGlb, fallbacks, mrocc)',
+  'Conserva la integración de xr_native.js y la compuerta/toggle mrocc en public/game.html (AAA-7/7C).'
+);
+
+check(
+  xrNativeSrc.includes('_installDepthGate') &&
+    xrNativeSrc.includes('setPassthroughState') &&
+    xrNativeSrc.includes('ppSoftMrOcclusion'),
+  'xr_native.js: compuerta depth-sensing r170 y oclusión suavizada 13-tap',
+  'Conserva _installDepthGate, setPassthroughState y ppSoftMrOcclusion en xr_native.js (AAA-7C).'
 );
 
 for (const field of ['xrLayers', 'astc', 'ktx2', 'meshopt', 'mrDepth']) {

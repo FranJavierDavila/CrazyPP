@@ -246,7 +246,13 @@ class MapaPlantilla {
     this.rotY = m.rotY != null ? m.rotY : 0.42;
     this.nodos = [];        // [{x,y,r}] en píxeles de la imagen
     this.imgW = 1280; this.imgH = 720;
-    this.maxIdx = () => Math.max(0, Math.min(ctrl.totalEtapas() - 1, ctrl.indiceReal() - 1));
+    this.maxIdx = () => {
+      if (ctrl.isChampion()) return ctrl.totalEtapas() - 1;
+      const realIdx = (ctrl._replay && ctrl._replay.real != null)
+        ? Math.max(ctrl._replay.real, ctrl.indiceReal())
+        : ctrl.indiceReal();
+      return Math.max(0, Math.min(ctrl.totalEtapas() - 1, realIdx));
+    };
     this._hover = -1;
     this._construir();
   }
@@ -335,7 +341,8 @@ class MapaPlantilla {
   }
   /* API de rejugada del contrato */
   replayMap() {
-    return { plane: this.plane, nodesPx: this.nodos, imgW: this.imgW, imgH: this.imgH, maxIdx: this.maxIdx() };
+    const busy = !!(this.ctrl.pruebaActiva() || (this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress()));
+    return { plane: this.plane, nodesPx: this.nodos, imgW: this.imgW, imgH: this.imgH, maxIdx: this.maxIdx(), busy };
   }
   replayHover(idx) { this.hover(idx); }
   replayLaunch(idx) { this.ctrl.rejugar(idx); }
@@ -997,14 +1004,29 @@ class PlantillaController {
     this._insignia = m;
   }
   rejugar(idx) {
-    if (idx < 0 || idx > this.mapa.maxIdx() || this.pruebaActiva() || this.dueloVivo) return;
+    const g = this.game;
+    if (this.pruebaActiva() || (g && g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress())) {
+      if (g && g.rules) g.rules.message = T('replay_busy');
+      return;
+    }
+    if (idx < 0 || idx > this.mapa.maxIdx()) return;
+    if (this.dueloVivo) {
+      this.dueloVivo = false;
+      try { if (g) { g.resetToss(); g.aiToss = null; g.demoToss = null; } } catch (e) { /* */ }
+    }
+    const realIdx = (this._replay && this._replay.real != null)
+      ? Math.max(this._replay.real, this.indiceReal())
+      : this.indiceReal();
     if (this.isChampion() && this.camino.leyenda && this.camino.leyenda.activa) {
       this._leyendaOn = true;
-      this._replay = { real: this.indiceReal() };
+      this._replay = { real: realIdx };
+    } else if (idx === realIdx) {
+      this._leyendaOn = false;
+      this._replay = null;
     } else {
-      this._replay = { real: this.indiceReal() };
+      this._replay = { real: realIdx };
     }
-    this._lanzarEtapa(idx, true);
+    this._lanzarEtapa(idx, !!this._replay);
   }
   _rejugarLibre() { if (this.mapa) this.mapa.hover(0); }
   sala() {

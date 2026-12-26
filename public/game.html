@@ -1406,6 +1406,11 @@ const I18N_STRINGS = {
     mj_crear_btn: 'CREAR SALA',
     mj_codigo_btn: 'UNIRSE POR CÓDIGO',
     mj_amigos_btn: 'AMIGOS',
+  mj_club_btn: 'MI CLUB 3D',
+  mj_club_exit_btn: 'SALIR DEL CLUB 3D',
+  club_enter_msg: 'Bienvenido a Mi Club 3D · Stick adelante: teletransporte · Gatillo: asientos/palas',
+  club_exit_msg: 'Has salido del Club 3D',
+  club_match_msg: '¡Partido en la mesa del Club!',
     mj_amigos_t: 'AMIGOS',
     mj_amigos_vacio: 'Aún no tienes amigos: añádelos con ★ desde la lista de conectados o desde Buscar rival',
     mj_amigos_full: 'Lista de amigos llena (30)',
@@ -2222,6 +2227,7 @@ const I18N_STRINGS = {
     // v2.96 · rejugadas de etapas superadas
     replay_up: 'REJUGANDO LA ETAPA {n} · ¡suerte, forastero!',
     replay_done: '¡REJUGADA! El camino sigue igual: apunta a otra etapa o sigue la ruta',
+  replay_busy: 'Termina la partida actual antes de cambiar de etapa',
     ark_gun_get: '¡SUPERPODER: PISTOLA en tu mano libre!',
     // ---- v2.44 · CAMINO COMPLETO (5 pasos) + ARKANOID 2 + TROFEO ----
     btn_ark2_go: 'PRUEBA: ARKANOID 2 · ladrillos rojos y azules',
@@ -2890,6 +2896,11 @@ const I18N_STRINGS = {
     mj_crear_btn: 'CREATE ROOM',
     mj_codigo_btn: 'JOIN BY CODE',
     mj_amigos_btn: 'FRIENDS',
+  mj_club_btn: 'MY 3D CLUB',
+  mj_club_exit_btn: 'LEAVE 3D CLUB',
+  club_enter_msg: 'Welcome to My 3D Club · Stick forward: teleport · Trigger: seats/paddles',
+  club_exit_msg: 'Left the 3D Club',
+  club_match_msg: 'Match started at the Club table!',
     mj_amigos_t: 'FRIENDS',
     mj_amigos_vacio: 'No friends yet: add them with ★ from the online list or from Find rival',
     mj_amigos_full: 'Friends list full (30)',
@@ -3697,6 +3708,7 @@ const I18N_STRINGS = {
     // v2.96 · replay cleared stages
     replay_up: 'REPLAYING STAGE {n} · good luck, stranger!',
     replay_done: 'REPLAY CLEARED! The route stays as it was: aim at another stage or ride on',
+  replay_busy: 'Finish the current match before switching stages',
     ark_gun_get: 'SUPERPOWER: RAY GUN on your free hand!',
     // ---- v2.44 · FULL PATH (5 steps) + ARKANOID 2 + TROPHY ----
     btn_ark2_go: 'TRIAL: ARKANOID 2 · red and blue bricks',
@@ -5824,6 +5836,7 @@ import {
   prepareBakedArenaScene,
   resolveKTX2Url,
 } from './modules/xr_native.js';
+import { ClubSocialScene } from './modules/club_social.js';
 
 /* =====================================================================
  *  MODELO DE PALA (GLB del usuario, incrustado en base64)
@@ -15154,7 +15167,8 @@ function createHall(base, isQ2) {
    * texturas ETC1S/UASTC 2048, geometría meshopt) a escala real
    * (14,0×4,49×12,0 m, suelo en y=0): se centra en la estancia (0,0,HALL.cz).
    * ===================================================================== */
-  if (typeof window !== 'undefined') window.__PP_CLUB_TUNE = window.__PP_CLUB_TUNE || { enabled: 1, screens: 1, ocultarSala: 1, placas: 1 };
+  // CLUB2: el Club 3D vivirá en su sede social dedicada; createHall conserva los Halls clásicos (override con __PP_CLUB_TUNE.enabled=1)
+  if (typeof window !== 'undefined') window.__PP_CLUB_TUNE = window.__PP_CLUB_TUNE || { enabled: 0, screens: 1, ocultarSala: 1, placas: 1 };
   const CLUB_TUNE = (typeof window !== 'undefined' && window.__PP_CLUB_TUNE) || null;
   if (CLUB_TUNE && CLUB_TUNE.enabled !== 0) {
     try {
@@ -20186,6 +20200,7 @@ class ChampLoader {
     if (!/^[a-z0-9_-]+$/i.test(id)) return;
     if (g.net.online) { g.rules.message = T('msg_guest_mode'); return; }
     g.exitHall();             // v3.1.0-SRV2: un campeonato se juea en la cancha
+    if (g.inClub && typeof g.exitClub === 'function') g.exitClub();
     // AUDIT6 · NOMBRES · ESTANQUEIDAD de la escalera: el campeonato nace
     // LIMPIO del estado de la escalera/matchmaking/desafío. Si una escalera
     // quedó SIN cerrar (abandono a mitad de partido: _carreraResultado sólo
@@ -20702,10 +20717,23 @@ class ChampLoader {
    *  resaltado (replayHover) y lanza la etapa (replayLaunch); el gatillo
    *  consume el nodo apuntado (replayConsume). Un módulo sin replayMap
    *  simplemente nunca participa. */
+  /** Determina si hay un duelo/partida realmente en marcha (0–0 sin jugar = libre). */
+  isDuelInProgress() {
+    const g = this.game;
+    const r = g && g.rules;
+    if (!r) return false;
+    if (r.state === 'over') return false;
+    if ((r.scorePlayer | 0) > 0 || (r.scoreAi | 0) > 0 || (r.totalPoints | 0) > 0) return true;
+    if (r.state === 'rally' || r.state === 'point' || (r.rallyHits | 0) > 0) return true;
+    if (g.ball && g.ball.active && !g.ball.frozen) return true;
+    return false;
+  }
+
   _updateReplayPick() {
     const g = this.game;
     const m = this.mod;
     let idx = -1;
+    let busyIdx = -1;
     this._rbWant = false;   // v2.98: ¿la pala está apuntando al mapa?
     // v3.6.31 · durante la INTRO del campeonato el haz lo gobierna la
     // propia intro (botón JUGAR); el mapa no raycastea ni lo apaga.
@@ -20755,7 +20783,12 @@ class ChampLoader {
               const d = Math.sqrt(dx * dx + dy * dy);
               if (d <= n.r * 1.22 && d < bestD) { best = i; bestD = d; }
             }
-            idx = best;
+            if (rm.busy || this.isDuelInProgress()) {
+              busyIdx = best;
+              idx = -1;
+            } else {
+              idx = best;
+            }
           }
           // v2.98 · HAZ DE LUZ puntero: la pala proyecta un rayo sobre
           // el mapa del camino (azul; DORADO al resaltar una etapa
@@ -20772,6 +20805,7 @@ class ChampLoader {
         }
       }
     }
+    this._replayBusyHover = busyIdx;
     // v2.98: el haz sólo vive mientras la pala apunta al mapa del camino
     if (!this._rbWant) this._replayBeamHide();
     if (idx !== (this.replayHover | 0)) {
@@ -20842,6 +20876,12 @@ class ChampLoader {
   /** v2.96: el gatillo cae con un nodo del camino apuntado → REJUGA esa
    *  etapa (el módulo la relanza). true = gatillo consumido. */
   replayConsume() {
+    if ((this._replayBusyHover | 0) >= 0) {
+      const g = this.game;
+      if (g && g.rules) g.rules.message = T('replay_busy');
+      try { if (g && g.audio) g.audio.playOsc(300, 220, 0.12, 'sine', 0.14, 0); } catch (eB) { /* */ }
+      return true;
+    }
     const idx = this.replayHover | 0;
     if (idx < 0) return false;
     const m = this.mod;
@@ -25079,6 +25119,26 @@ class PingPongGame {
       T('mj_codigo_btn'), 'mCodigo');
     this._mjArtBtn(rects, 'mjamigos', x0, y + 438, wI, 130,
       T('mj_amigos_btn'), 'mAmigos');
+    // CLUB2 · acceso directo a la sede social interactiva 3D del Club
+    {
+      const inCl = !!this.inClub;
+      const idxCl = rects.length;
+      rects.push(this._mapRect({ x: x0, y: y + 584, w: wI, h: 118,
+        id: inCl ? 'club:exit' : 'club:enter' }));
+      const hovCl = this.menuHover.includes(idxCl);
+      this._vestRR(c, x0, y + 584, wI, 118, 22);
+      c.fillStyle = inCl ? 'rgba(120,38,32,0.92)' : (hovCl ? 'rgba(28,118,148,0.95)' : 'rgba(14,72,98,0.92)');
+      c.fill();
+      c.strokeStyle = hovCl ? '#ffffff' : (inCl ? '#ff8787' : '#ffd257');
+      c.lineWidth = hovCl ? 5 : 3;
+      c.stroke();
+      c.fillStyle = '#ffffff';
+      c.font = '800 32px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(inCl ? T('mj_club_exit_btn') : ('🏟 ' + T('mj_club_btn')), x0 + wI / 2, y + 584 + 59);
+      c.textAlign = 'left';
+    }
     // DERECHA · panel de conectados con scroll (mecánica r178/r180)
     const yMax = 1160;
     this._vestRR(c, xR, y, wD, yMax - y, 22);
@@ -35520,6 +35580,14 @@ class PingPongGame {
         }
         this.drawMenu();
         break;
+      case 'club':
+        if (arg === 'enter') this.enterClub();
+        else if (arg === 'exit') this.exitClub();
+        else if (arg === 'match') this.startClubMatch();
+        else if (arg === 'explore') this.stopClubMatch();
+        this.audio.playOsc(760, 1180, 0.08, 'triangle', 0.12, 0);
+        this.drawMenu();
+        break;
       case 'mjamigos':
         // r185 · AMIGOS: abrir página · añadir ('add:<pid>') · quitar
         if (arg.indexOf('add:') === 0) {
@@ -35799,10 +35867,10 @@ class PingPongGame {
         this.drawMenu();
         break;
       case 'petab':
-        // r156/157 · MI PERFIL › EDITAR: pestaña activa (nombre/pais/
-        // avatar/marco/datos — DATOS aloja el antiguo PERFIL Y DATOS)
-        this._peTab = ['nombre', 'pais', 'avatar', 'marco', 'halls',
+        // r156/157/AVT5 · MI PERFIL › EDITAR: pestaña activa (incluye av3d)
+        this._peTab = ['nombre', 'pais', 'avatar', 'av3d', 'marco', 'halls',
           'datos'].indexOf(arg) >= 0 ? arg : 'nombre';
+        if (this._peTab === 'av3d') this._av3AsegurarCatalogo();
         this.drawMenu();
         break;
       case 'ppais':
@@ -38644,6 +38712,7 @@ class PingPongGame {
       // + ganados en campeonato + comprados en la tienda). El equipado es
       // lo que ven los DEMÁS jugadores online — tú te ves siempre tu pala
       // (hint en cabecera). El resto vive en la TIENDA › AVATARES 3D.
+      this._av3AsegurarCatalogo();
       c.fillStyle = '#9aa7b4';
       c.font = '600 21px Outfit, system-ui, sans-serif';
       c.textAlign = 'left';
@@ -38700,7 +38769,10 @@ class PingPongGame {
         if (act3) {
           this._chipEnUso(c, ccx3, cy3 + 260);
         } else {
-          const gana3 = this._av3dGanados().indexOf(it.id) >= 0;
+          const champWon3 = !!(it.campeonato && this.champs &&
+            typeof this.champs.championFlag === 'function' &&
+            this.champs.championFlag(it.campeonato));
+          const gana3 = champWon3 || this._av3dGanados().indexOf(it.id) >= 0;
           c.fillStyle = '#8ce99a';
           c.font = '600 19px Outfit, system-ui, sans-serif';
           c.fillText(gana3 ? '★ ' + T('av3d_ganado_tag') : '✓',
@@ -38715,6 +38787,15 @@ class PingPongGame {
         btn('pescup', bx3, 400, 56, 56, '▲', false, undefined, undefined, 26);
         btn('pescdown', bx3, 1176, 56, 56, '▼', false,
           undefined, undefined, 26);
+        const ty0 = 470, ty1 = 1160;
+        rects.push(this._mapRect({ x: bx3, y: ty0, w: 56,
+          h: ty1 - ty0, id: 'pesctrack', slider: true }));
+        this._vestRR(c, bx3 + 12, ty0, 32, ty1 - ty0, 16);
+        c.fillStyle = 'rgba(255,255,255,0.12)'; c.fill();
+        const th3 = Math.max(48, (ty1 - ty0) * 3 / filasT3);
+        const ty3 = ty0 + (ty1 - ty0 - th3) * (sc3 / Math.max(1, filasT3 - 3));
+        this._vestRR(c, bx3 + 12, ty3, 32, th3, 16);
+        c.fillStyle = '#35c8ff'; c.fill();
       }
     } else if (tab === 'halls') {
       // r180 · LA CARTUELA DE HALLS DENTRO DE MI PERFIL (dueño: «no
@@ -40990,6 +41071,10 @@ class PingPongGame {
         this._mesaLabelShow();
         try { this.audio.playOsc(420, 560, 0.08, 'sine', 0.1, 0); } catch (eG2) { /* */ }
       }
+      return;
+    }
+
+    if (this.inClub && !this.clubMatchActive && this.clubSocial && this.clubSocial.onTrigger(i)) {
       return;
     }
 
@@ -53337,7 +53422,14 @@ class PingPongGame {
       // búho (z0 = HALL.cz − depth/2), con un vaivén mínimo de respiración.
       // La cámara es hija del rig (constructor): posición LOCAL (0, y, 0)
       // y lookAt en espacio de MUNDO (three compensa el padre).
-      if (this.inHall && this.hallGroup) {
+      if (this.inClub && this.clubSocial && !this.clubMatchActive) {
+        const tzC = DIMS.tableCenterZ;
+        const rx = this.rig.position.x, ry = this.rig.position.y, rz = this.rig.position.z;
+        this.camera.position.set(0, 1.55, 0);
+        const yawC = this.rig.rotation.y || 0;
+        this.camera.lookAt(rx - Math.sin(yawC) * 2.5, ry + 1.35, rz - Math.cos(yawC) * 2.5);
+        void tzC;
+      } else if (this.inHall && this.hallGroup) {
         this.camera.position.set(0, 1.55 + Math.sin(now * 0.5) * 0.03, 0);
         this.camera.lookAt(Math.sin(now * 0.23) * 0.35, 1.35, HALL.cz - 2.4);
       } else {
@@ -53348,6 +53440,11 @@ class PingPongGame {
         this.camera.position.set(cx, 1.45 + Math.sin(this.orbitAngle * 0.6) * 0.25, cz);
         this.camera.lookAt(0, 0.95, DIMS.tableCenterZ);
       }
+    }
+
+    // CLUB2 · teletransporte VR, pantalla relax y rayo interactivo del Club 3D
+    if (this.inClub && this.clubSocial) {
+      try { this.clubSocial.update(dt); } catch { /* cosmético */ }
     }
 
     // AAA-7/7C · MR Quest 3 (planos, mallas y oclusion suavizada SOLO en Passthrough)
@@ -53503,6 +53600,7 @@ class PingPongGame {
    * física de red NO se toca (sin startMatch ni reset de bola: el fantasma
    * v2 / el stream v1 siguen vivos detrás del decorado — _hallVisit). */
   enterHall() {
+    if (this.inClub && typeof this.exitClub === 'function') this.exitClub();
     if (this.inHall) return;
     if (this.inAR && this.pstOn) {
       // MJ1c · ARREGLO DE LA BOLA FANTASMA (informe del dueño: «al iniciar
@@ -53642,6 +53740,99 @@ class PingPongGame {
     }
     if (this.trailObj) this.trailObj.visible = !hide && this.showTrail === true;
     if (this.blob) this.blob.visible = !hide;
+  }
+
+  /* =====================================================================
+   *  CLUB2 · SEDE SOCIAL INTERACTIVA «MI CLUB 3D»
+   *  Escena dedicada (CLUB.glb en espacio MUNDO) con teletransporte VR,
+   *  mesa oficial sobre Dummy_Mesa, gradas/sofás anclables, palas
+   *  Dummy_P001..P009, logros Dummy_t001..t048, muro Player1..Player10,
+   *  LOGO_CLUB, PantallaRelax, Terreno y Pantalla_Estrategias.
+   * ===================================================================== */
+  enterClub() {
+    if (this.inClub) return;
+    if (this.inHall) this.exitHall();
+    if (this.champs && this.champs.activeId) {
+      try { this.champs.leaveAll(); } catch { /* */ }
+    }
+    if (!this.clubSocial) {
+      this.tableCenterZ = DIMS.tableCenterZ;
+      this.clubSocial = new ClubSocialScene(this);
+      try { window.__PP_CLUB = this.clubSocial; } catch { /* */ }
+    }
+    this.inClub = true;
+    this.clubMatchActive = false;
+    this.closeMenu();
+    if (this.roomGroup) this.roomGroup.visible = false;
+    if (this.hallGroup) this.hallGroup.visible = false;
+    // Reparentar mesa a this.scene para que quede fija sobre Dummy_Mesa al teletransportarse
+    if (this.tableGroup && this.tableGroup.parent !== this.scene) {
+      this.scene.add(this.tableGroup);
+      this.tableGroup.visible = true;
+    }
+    for (const m of this.paddleMounts || []) if (m) m.visible = false;
+    this._hallResetBall(true);
+    try { this.setArenaEnvironment('club'); } catch { /* */ }
+    this.clubSocial.enter();
+    if (this.rules) this.rules.message = T('club_enter_msg');
+  }
+
+  startClubMatch() {
+    if (!this.inClub) return;
+    this.clubMatchActive = true;
+    if (this.rig) {
+      this.rig.position.set(0, 0, 0);
+      this.rig.rotation.set(0, 0, 0);
+    }
+    if (this.tableGroup && this.rig && this.tableGroup.parent !== this.rig) {
+      this.rig.add(this.tableGroup);
+      this.tableGroup.visible = true;
+    }
+    this._hallResetBall(false);
+    for (let k = 0; k < 2; k++) {
+      if (this.paddleMounts[k]) this.paddleMounts[k].visible = !this.tutPalaOculta && k === this.paddleHand;
+    }
+    this.rules.startMatch('match');
+    this.resetToss();
+    this.aiToss = null;
+    this.demoToss = null;
+    if (this.rules) this.rules.message = T('club_match_msg');
+  }
+
+  stopClubMatch() {
+    if (!this.inClub) return;
+    this.clubMatchActive = false;
+    if (this.tableGroup && this.tableGroup.parent !== this.scene) {
+      this.scene.add(this.tableGroup);
+      this.tableGroup.visible = true;
+    }
+    for (const m of this.paddleMounts || []) if (m) m.visible = false;
+    this._hallResetBall(true);
+    if (this.clubSocial && this.rig) {
+      this.rig.position.set(0, 0, DIMS.tableCenterZ + 3.2);
+      this.rig.rotation.set(0, 0, 0);
+    }
+  }
+
+  exitClub() {
+    if (!this.inClub) return;
+    this.inClub = false;
+    this.clubMatchActive = false;
+    if (this.clubSocial) this.clubSocial.exit();
+    if (this.tableGroup && this.rig && this.tableGroup.parent !== this.rig) {
+      this.rig.add(this.tableGroup);
+      this.tableGroup.visible = true;
+    }
+    if (this.rig) {
+      this.rig.position.set(0, 0, 0);
+      this.rig.rotation.set(0, 0, 0);
+    }
+    if (this.roomGroup && !(this.inAR && this.pstOn)) this.roomGroup.visible = true;
+    this._hallResetBall(false);
+    for (let k = 0; k < 2; k++) {
+      if (this.paddleMounts[k]) this.paddleMounts[k].visible = !this.tutPalaOculta && k === this.paddleHand;
+    }
+    if (this.rules) this.rules.message = T('club_exit_msg');
   }
 
   /* Volver a la cancha: recoloca el rig en su sitio, saca los muebles del
@@ -54267,16 +54458,46 @@ class PingPongGame {
     } catch (e) { return null; }
   }
 
+  _av3AsegurarCatalogo() {
+    if (this._avatGlb) return this._avCargarCatalogo(this._avatGlb);
+    if (this._av3CatProm || typeof fetch !== 'function') return this._av3CatProm || null;
+    this._av3CatProm = fetch('assets/avatares/catalogo_avatares.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+      .then((cat) => {
+        if (!cat || !Array.isArray(cat.avatares)) return null;
+        const skins = {};
+        const orden = [];
+        for (const a of cat.avatares) {
+          if (!a || !a.id) continue;
+          orden.push(a.id);
+          skins[a.id] = { ...a };
+        }
+        this._av3CatSkins = skins;
+        this._av3CatOrder = orden;
+        if (this.menuOpen && (this.menuPage === 'perfil_edit' || this.menuPage === 'tienda_av3d' || this.menuPage === 'tiendaav3')) {
+          this.drawMenu();
+        }
+        return cat;
+      })
+      .catch(() => null);
+    return this._av3CatProm;
+  }
+
   _av3Lista() {
     const ctrl = this._avatGlb;
-    const skins = (ctrl && ctrl.skins) || {
-      basico: { id: 'basico', nombre: 'Básico (Hombre)', url: 'assets/avatares/basico.glb', preset: 'basico', alturaM: 1.78, mano: 'right', precio: 0, rareza: 'comun', retargetFrom: null },
-      female: { id: 'female', nombre: 'Básica (Mujer)', url: 'assets/avatares/b_female.glb', preset: 'basico', alturaM: 1.68, mano: 'right', precio: 250, rareza: 'raro', retargetFrom: 'basico' },
-      // AVT5 · fase 323 · MÁQUINA de serie (respaldo sin catálogo)
-      maquina: { id: 'maquina', nombre: 'Máquina', url: 'assets/avatares/maquina.glb', preset: 'basico', alturaM: 1.78, mano: 'right', precio: 0, rareza: 'comun', retargetFrom: 'basico' },
+    const defaults = {
+      maquina: { id: 'maquina', nombre: 'Máquina', url: 'assets/avatares/maquina.glb', miniatura: 'assets/avatares/mini/avt_maquina.png', preset: 'basico', alturaM: 1.78, mano: 'right', precio: 0, rareza: 'comun', retargetFrom: 'basico' },
+      basico: { id: 'basico', nombre: 'Básico (Hombre)', url: 'assets/avatares/basico.glb', miniatura: 'assets/avatares/mini/avt_chico.png', preset: 'basico', alturaM: 1.78, mano: 'right', precio: 1000, rareza: 'comun', retargetFrom: null },
+      female: { id: 'female', nombre: 'Básica (Mujer)', url: 'assets/avatares/b_female.glb', miniatura: 'assets/avatares/mini/avt_chica.png', preset: 'basico', alturaM: 1.68, mano: 'right', precio: 1000, rareza: 'raro', retargetFrom: 'basico' },
     };
-    const orden = (ctrl && Array.isArray(ctrl._skinOrder) && ctrl._skinOrder.length)
-      ? ctrl._skinOrder : Object.keys(skins);
+    const skins = (ctrl && ctrl.skins && Object.keys(ctrl.skins).length > 3)
+      ? ctrl.skins
+      : (this._av3CatSkins || (ctrl && ctrl.skins) || defaults);
+    const orden = (ctrl && Array.isArray(ctrl._skinOrder) && ctrl._skinOrder.length > 3)
+      ? ctrl._skinOrder
+      : (Array.isArray(this._av3CatOrder) && this._av3CatOrder.length
+        ? this._av3CatOrder
+        : Object.keys(skins));
     const out = [];
     const vistos = {};
     for (const id of orden) {
@@ -54291,19 +54512,21 @@ class PingPongGame {
   _av3Def(id) {
     const ctrl = this._avatGlb;
     if (ctrl && ctrl.skins && ctrl.skins[id]) return ctrl.skins[id];
+    if (this._av3CatSkins && this._av3CatSkins[id]) return this._av3CatSkins[id];
     return this._av3Lista().find((x) => x.id === id) || null;
   }
 
   _av3Libre(spec) {
     if (!spec) return false;
+    if (spec.id === 'maquina') return true;
     // AVT5 · fase 323 · candado de campeonato: GANARLO otorga el avatar
-    // gratis (pp_av3d_ganados); JUGARLO sólo abre la compra (spec.campeonato
-    // llega del catálogo v2). Sin campeonato → regla de precio de siempre.
+    // gratis (pp_av3d_ganados o championFlag ya coronado); JUGARLO sólo abre la compra.
     if (spec.campeonato) {
-      // AVT5 · fase 324 · GANADO en coronación = gratis PARA SIEMPRE
-      // (el espec 323 lo declara; el gate de precio lo anulaba).
       if (this._av3dGanados().indexOf(spec.id) >= 0) return true;
-      // JUGADO sólo abre la compra (no regala — para eso está ganarlo).
+      if (this.champs && typeof this.champs.championFlag === 'function' && this.champs.championFlag(spec.campeonato)) {
+        try { this._av3dGana(spec.id); } catch { /* */ }
+        return true;
+      }
       if (!this._champJugado(spec.campeonato)) return false;
     }
     const precio = Math.max(0, spec.precio | 0);
@@ -54516,7 +54739,7 @@ class PingPongGame {
           }
           if (ctrl.atado) this._avMocapCargar(ctrl, specCur);
         }
-        if (this.menuOpen && (this.menuPage === 'tienda_av3d' || this.menuPage === 'tiendaav3')) this.drawMenu();
+        if (this.menuOpen && (this.menuPage === 'tienda_av3d' || this.menuPage === 'tiendaav3' || (this.menuPage === 'perfil_edit' && this._peTab === 'av3d'))) this.drawMenu();
         return cat;
       })
       .catch(() => null);

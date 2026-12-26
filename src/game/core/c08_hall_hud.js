@@ -979,7 +979,8 @@ export function createHall(base) {
    * texturas ETC1S/UASTC 2048, geometría meshopt) a escala real
    * (14,0×4,49×12,0 m, suelo en y=0): se centra en la estancia (0,0,HALL.cz).
    * ===================================================================== */
-  if (typeof window !== 'undefined') window.__PP_CLUB_TUNE = window.__PP_CLUB_TUNE || { enabled: 1, screens: 1, ocultarSala: 1, placas: 1 };
+  // CLUB2: el Club 3D vivirá en su sede social dedicada; createHall conserva los Halls clásicos (override con __PP_CLUB_TUNE.enabled=1)
+  if (typeof window !== 'undefined') window.__PP_CLUB_TUNE = window.__PP_CLUB_TUNE || { enabled: 0, screens: 1, ocultarSala: 1, placas: 1 };
   const CLUB_TUNE = (typeof window !== 'undefined' && window.__PP_CLUB_TUNE) || null;
   if (CLUB_TUNE && CLUB_TUNE.enabled !== 0) {
     try {

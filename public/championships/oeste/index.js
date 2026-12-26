@@ -13867,14 +13867,18 @@ class ForajidoStand {
    *  ====================================================================== */
   replayMap() {
     if (!this.active || !this.inited) return null;
-    if (this._stageMode || this._duelOn) return null;   // en prueba/duelo no
+    if (this._stageMode) return null;   // en prueba no
     if (!this.mapa || !this.mapa.visible) return null;
+    const realSt = (this._replayReal != null) ? this._replayReal : this.stage;
+    const maxSt = this._champion ? 5 : Math.max(clamp(realSt, 1, 5), clamp(this.stage, 1, 5));
+    const busy = !!(this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress());
     return {
       plane: this.mapa,
       nodesPx: NODOS,
       imgW: 1699, imgH: 926,
       // v2.108: MODO DEPURACIÓN — las 5 etapas seleccionables sin requisitos
-      maxIdx: ppDbg() ? 4 : clamp(this.stage, 1, 5) - 1,
+      maxIdx: ppDbg() ? 4 : maxSt - 1,
+      busy,
     };
   }
   replayHover(idx) {
@@ -13899,13 +13903,30 @@ class ForajidoStand {
   replayLaunch(idx) {
     const g = this.game;
     const n = (idx | 0) + 1;
-    const st = clamp(this.stage, 1, 5);
-    if (this._stageMode || this._duelOn) return;
+    const realSt = clamp((this._replayReal != null) ? this._replayReal : this.stage, 1, 5);
+    const maxSt = this._champion ? 5 : Math.max(realSt, clamp(this.stage, 1, 5));
+    if (this._stageMode) { g.rules.message = T('replay_busy'); return; }
+    if (g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress()) {
+      g.rules.message = T('replay_busy');
+      return;
+    }
+    if (n > maxSt && !ppDbg()) return;
+    if (this._armT > 0) return;                   // anti-gesto accidental
+    // Si veníamos de un duelo en 0–0 sin jugar, limpiarlo antes de cambiar de etapa.
+    if (this._duelOn) {
+      this._duelOn = false;
+      try { g.resetToss(); g.aiToss = null; g.demoToss = null; } catch (e0) { /* */ }
+    }
     // v3.6.18 (ronda 24): siendo CAMPEÓN, hasta el nodo VIGENTE es una
     // rejugada LEYENDA (el camino normal ya no existe: estás coronado).
-    if (n === st && !this._champion) return this.serveTrigger();  // nodo VIGENTE: camino normal
-    if (this._armT > 0) return;                   // anti-gesto accidental
-    this._replayReal = st;                        // el progreso real se conserva
+    if (n === realSt && !this._champion) {
+      this._replayReal = null;
+      this.stage = realSt;
+      this._refreshMap();
+      this.paintCartel();
+      return this.serveTrigger();  // nodo VIGENTE: camino normal
+    }
+    this._replayReal = realSt;                    // el progreso real se conserva siempre
     this._leyendaOn = !!this._champion;           // v3.6.18 (ronda 24): sólo campeón rejuga en LEYENDA
     this.stage = n;
     this._refreshMap();
@@ -13945,11 +13966,12 @@ class ForajidoStand {
    *  en el nodo de la etapa vigente (pulsación en el update de sala). */
   _refreshMap() {
     try {
+      const realSt = (this._replayReal != null) ? this._replayReal : this.stage;
+      const maxSt = this._champion ? 5 : Math.max(clamp(realSt, 1, 5), clamp(this.stage, 1, 5));
       for (const t of this.tapas) {
         const nd = (t.userData && t.userData.nodo) | 0;
-        // v2.108: en MODO DEPURACIÓN todas las tapas levantadas — las 5
-        // etapas son visibles y apuntables con la pala desde el principio.
-        t.visible = ppDbg() ? false : (nd >= this.stage);   // tapa sólo en nodos PENDIENTES
+        // Las casillas descubiertas NUNCA vuelven a taparse aunque se rejuegue una etapa anterior.
+        t.visible = ppDbg() ? false : (nd >= maxSt);   // tapa sólo en nodos PENDIENTES
       }
       const n0 = NODOS[clamp(this.stage, 1, 5) - 1];
       if (n0 && this.mapaMarker) {

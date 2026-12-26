@@ -1100,20 +1100,36 @@ class PlantillaCtrl {
   /* ------------------------- mapa del camino ---------------------------- */
   replayMap() {
     if (!this.mapa || !this.mapa.group || !this.mapa.group.visible) return null;
-    return this.mapa.replayData();
+    const d = this.mapa.replayData();
+    if (!d) return null;
+    d.busy = !!((this.prueba && this.prueba.stepActive && this.prueba.stepActive()) || (this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress()));
+    return d;
   }
   replayHover(idx) { if (this.mapa) this.mapa.hover(idx | 0); }
   replayLaunch(i) {
     const g = this.game;
     i = i | 0;
-    if (this.state === 'duelo' || (this.prueba && this.prueba.stepActive())) return;
-    if (i >= (this.stage | 0)) {
-      this.stage = i;
+    if ((this.prueba && this.prueba.stepActive && this.prueba.stepActive()) ||
+        (g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress())) {
+      g.rules.message = T('replay_busy');
+      return;
+    }
+    const maxTot = Math.max(0, (this.etapas ? this.etapas.length : 1) - 1);
+    const realSt = this._replay ? (this._replay.stage | 0) : (this.stage | 0);
+    const maxSt = this._champion ? maxTot : Math.max(realSt, this.stage | 0);
+    if (i > maxSt && !(typeof window !== 'undefined' && window.__PP_DEBUG)) return;
+    if (this.state === 'duelo') {
+      this.state = 'sala';
+      try { g.resetToss(); g.aiToss = null; g.demoToss = null; } catch (e) { /* */ }
+    }
+    if (i === realSt && !this._champion) {
+      this._replay = null;
+      this.stage = realSt;
       try { localStorage.setItem(this.base + 'stage', String(this.stage)); } catch (e) { /* */ }
       this.startChamp();
       return;
     }
-    this._replay = { stage: this.stage | 0 };
+    this._replay = { stage: realSt };
     this.stage = i;
     g.rules.message = tx('REJUGANDO la etapa ' + (i + 1) + ' · tu progreso no cambia',
       'REPLAYING stage ' + (i + 1) + ' · your progress stays');
@@ -1150,7 +1166,7 @@ class MapaTaller {
     this.IMG_W = 1280; this.IMG_H = 720;
     this.PW = 1.66; this.PH = 1.66 * 720 / 1280;
     this.inited = false;
-    this.hover = -1;
+    this._hoverIdx = -1;
     this.nodes = [];
   }
   build() {
@@ -1205,8 +1221,10 @@ class MapaTaller {
       const r = 86;
       this.nodes.push({ x: cx, y: cy, r });
       const et = etapas[i];
-      const hecho = i < this.ctrl.stage;
-      const vigente = i === this.ctrl.stage;
+      const realSt = (this.ctrl && this.ctrl._replay) ? (this.ctrl._replay.stage | 0) : (this.ctrl.stage | 0);
+      const maxSt = this.ctrl._champion ? (n - 1) : Math.max(realSt, this.ctrl.stage | 0);
+      const hecho = i < maxSt;
+      const vigente = i === (this.ctrl.stage | 0);
       // path
       if (i > 0) {
         const pv = this.nodes[i - 1];
@@ -1220,8 +1238,8 @@ class MapaTaller {
       c.fill();
       c.lineWidth = 10; c.strokeStyle = vigente ? '#fbbf24' : (hecho ? '#86efac' : '#334155');
       c.stroke();
-      if (i > this.ctrl.stage) {
-        // tapa «?» de las etapas futuras
+      if (i > maxSt && !(typeof window !== 'undefined' && window.__PP_DEBUG)) {
+        // tapa «?» de las etapas futuras (las descubiertas NUNCA vuelven a taparse)
         c.fillStyle = '#1e293b';
         c.beginPath(); c.arc(cx, cy, r * 0.94, 0, Math.PI * 2); c.fill();
         c.fillStyle = '#94a3b8'; c.font = '800 96px "Baloo 2", sans-serif';
@@ -1233,7 +1251,7 @@ class MapaTaller {
         c.font = '700 34px "Nunito Sans", sans-serif';
         c.fillText((et.kind === 'duelo' ? '⚔ ' : '🎯 ') + et.name.slice(0, 20), cx, cy + r + 42);
       }
-      if (this.hover === i) {
+      if (this._hoverIdx === i) {
         c.beginPath(); c.arc(cx, cy, r * 1.13, 0, Math.PI * 2);
         c.strokeStyle = '#fbbf24'; c.lineWidth = 14; c.stroke();
       }
@@ -1248,10 +1266,18 @@ class MapaTaller {
     this.tex.needsUpdate = true;
   }
   hover(idx) {
-    if (idx !== this.hover) { this.hover = idx; this.refresh(); }
+    if (idx !== this._hoverIdx) { this._hoverIdx = idx; this.refresh(); }
   }
   replayData() {
-    return { plane: this.plane, nodesPx: this.nodes, imgW: this.IMG_W, imgH: this.IMG_H, maxIdx: this.ctrl.stage | 0 };
+    const realSt = (this.ctrl && this.ctrl._replay) ? (this.ctrl._replay.stage | 0) : (this.ctrl.stage | 0);
+    const maxTot = Math.max(0, (this.ctrl.etapas ? this.ctrl.etapas.length : 1) - 1);
+    const maxSt = this.ctrl._champion ? maxTot : Math.max(realSt, this.ctrl.stage | 0);
+    return {
+      plane: this.plane,
+      nodesPx: this.nodes,
+      imgW: this.IMG_W, imgH: this.IMG_H,
+      maxIdx: (typeof window !== 'undefined' && window.__PP_DEBUG) ? maxTot : Math.min(maxSt, maxTot),
+    };
   }
 }
 

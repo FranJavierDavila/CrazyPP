@@ -1001,12 +1001,14 @@ class ArcadeMap {
     if (!this.group) return;
     this.currentIdx = this._computeCurrent();
     const st = this.ctrl ? (this.ctrl.stage | 0) : 0;
-    const champion = st >= 5;             // etapa TROFEO: todo descubierto
+    const realSt = (this.ctrl && this.ctrl._replay) ? (this.ctrl._replay.stage | 0) : st;
+    const maxSt = Math.max(realSt, st);
+    const maxIdx = Math.min(maxSt, this.nodesPx.length - 1);
+    const champion = maxSt >= 5;             // etapa TROFEO: todo descubierto
     if (this.tapas && this.tapas.length) {
       for (const t of this.tapas) {
-        // v2.108: en MODO DEPURACIÓN todas las tapas levantadas — las 5
-        // etapas son visibles y apuntables con la pala desde el principio.
-        t.mesh.visible = !champion && !ppDbg() && this.currentIdx < t.idx;
+        // Las casillas descubiertas NUNCA vuelven a taparse aunque se rejuegue una etapa anterior.
+        t.mesh.visible = !champion && !ppDbg() && maxIdx < t.idx;
       }
     }
     if (this.marker) {
@@ -2998,29 +3000,38 @@ class ArcadeController {
   replayMap() {
     if (!this.active || !this.map || !this.map.group || !this.map.group.visible) return null;
     if (this.arkanoid && this.arkanoid.active) return null;   // en PRUEBA no
+    const realSt = this._replay ? (this._replay.stage | 0) : (this.stage | 0);
+    const maxSt = Math.max(realSt, this.stage | 0);
+    const busy = !!(this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress());
     return {
       plane: this.map.plane,
       nodesPx: this.map.nodesPx,
       imgW: this.map.IMG_W, imgH: this.map.IMG_H,
       // v2.108: MODO DEPURACIÓN — las 5 etapas seleccionables sin requisitos
-      maxIdx: ppDbg() ? 4 : Math.min(this.stage | 0, 4),
+      maxIdx: ppDbg() ? 4 : Math.min(maxSt, 4),
+      busy,
     };
   }
   replayHover(idx) { if (this.map) this.map.hover(idx | 0); }
   replayLaunch(idx) {
     const g = this.game;
-    if (this.arkanoid && this.arkanoid.active) return;
+    if (this.arkanoid && this.arkanoid.active) { g.rules.message = T('replay_busy'); return; }
+    if (g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress()) {
+      g.rules.message = T('replay_busy');
+      return;
+    }
     if (g.net.online) { g.rules.message = T('msg_guest_mode'); return; }
     if (!this.data) { g.rules.message = T('arc_no_data'); return; }
     const i = idx | 0;
-    // v2.108: en MODO DEPURACIÓN, CUALQUIER nodo distinto del vigente usa la
-    // vía de rejugada (progreso real congelado y restaurado al terminar):
-    // saltar a etapas FUTURAS no adelanta el camino en ningún caso.
-    if (i >= this.stage && (!ppDbg() || i === this.stage)) {
-      this.stage = i;              // nodo VIGENTE: camino normal (sin rejugada)
+    const realStage = this._replay ? (this._replay.stage | 0) : (this.stage | 0);
+    const realRound = this._replay ? (this._replay.round | 0) : (this.round | 0);
+    if (i > realStage && !ppDbg()) return;
+    if (i === realStage) {
+      this._replay = null;
+      this.stage = realStage;
       return this.startArcade();
     }
-    this._replay = { stage: this.stage, round: this.round, play: i + 1 };
+    this._replay = { stage: realStage, round: realRound, play: i + 1 };
     this.stage = i;
     g.rules.message = ppDbg()
       ? ('DEPURACIÓN · ETAPA ' + String(i + 1))

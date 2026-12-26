@@ -163,4 +163,11 @@ Todo cambio que toque `public/`, `src/game/`, `public/vendor/three/addons/` o `p
 ```bash
 node scripts/check_perf_invariants.mjs
 ```
-Debe terminar con código `0` y verificar paridad byte a byte entre `src/game/modules/xr_native.js` y `public/modules/xr_native.js`, además de `avatar_ik.js` y `audio_engine.js`.
+Debe terminar con código `0` y verificar paridad byte a byte entre `src/game/modules/` y `public/modules/` para `xr_native.js`, `club_social.js`, `avatar_ik.js` y `audio_engine.js`.
+
+## 9. Sede Social Interactiva «Mi Club 3D» (`CLUB2`)
+
+- Módulo compartido: `public/modules/club_social.js` (espejo byte a byte en `src/game/modules/club_social.js`), cargado bajo demanda al entrar en `MI CLUB 3D` desde Multijugador (los Halls clásicos permanecen intactos en `createHall`).
+- Modelo optimizado: `public/assets/club/CLUB.glb` (`2.71 MB`, Meshopt + KTX2), preparado con `createOptimizedGLTFLoader()` + `prepareBakedArenaScene()` (0 `PointLight`/`SpotLight`, materiales arquitectónicos en `MeshLambertMaterial`).
+- Contrato de nodos: `Dummy_Mesa` (mesa oficial centrada en `(0, 0, tableCenterZ)`), `LOGO_CLUB`/`LOGO` (emblema dinámico `setClubInfo()`), `PantallaRelax` (multimedia 3 canales), `Pantalla_Estrategias` (campeonatos sociales), `Terreno` (mesa circular de conquista `setConquestPieces()`), `Player1..Player10` (muro dinámico máx. 10 miembros con liberación a textura por defecto vía `setMemberSlot(n, null)`), `Dummy_P001..Dummy_P009` (estantería de palas 3D, 2 por defecto) y `Dummy_t001..Dummy_t048` (vitrina de logros en 1 `InstancedMesh`).
+- Locomoción e interacción AAA-7E: teletransporte parabólico VR, snap-turn `±30°`, 8 asientos en gradas de 2 niveles, 4 asientos en sofás relax, 2 anclas de reto en mesa y haces/anillos en `renderOrder >= 9997` (`groupOrder = 0`).

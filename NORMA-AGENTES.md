@@ -128,8 +128,8 @@ Jamás a `main`, `pages`, `proyecto` ni `prod`.
   mantener **toda UI/menú/HUD/botón interactivo con `renderOrder >= 69` y `groupOrder = 0`** (la oclusión MR nunca debe tapar la interfaz);
   conservar telemetría `xrLayers`/`astc`/`ktx2`/`meshopt`/`mrDepth` en
   `vr_ping`; incluir `./modules/xr_native.js` y `./assets/ktx2_manifest.json`
-  en `public/sw.js` (servidos siempre con `redPrimero` y purga inmediata de cachés viejas); y mantener **paridad byte a byte** de `xr_native.js`
-  entre `src/game/modules/` y `public/modules/`.
+  en `public/sw.js` (servidos siempre con `redPrimero` y purga inmediata de cachés viejas); y mantener **paridad byte a byte** de `xr_native.js` y `club_social.js`
+  entre `src/game/modules/` y `public/modules/` (conservando la sede social `CLUB2` sobre `CLUB.glb` con máx. 10 miembros, 0 luces dinámicas y todos sus nodos/dummys `Dummy_Mesa`, `LOGO_CLUB`, `PantallaRelax`, `Pantalla_Estrategias`, `Terreno`, `Player1..Player10`, `Dummy_P001..Dummy_P009`, `Dummy_t001..Dummy_t048`).
 - **Motor:** una sola ecuación compartida. Los cambios al motor físico son
   SERIALIZADOS: un agente a la vez. Si la pizarra indica otro agente tocando
   `src/`, espera.

@@ -7820,23 +7820,38 @@ class StockController {
   /* --------- v2.130 · REJUGADA por el MAPA (contrato v2.96 del núcleo) --- */
   replayMap() {
     if (!this.mapa || !this.mapa.group || !this.mapa.group.visible) return null;
-    return this.mapa.replayData();
+    const d = this.mapa.replayData();
+    if (!d) return null;
+    const busy = !!((this.prueba && this.prueba.stepActive && this.prueba.stepActive()) || (this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress()));
+    d.busy = busy;
+    return d;
   }
   replayHover(idx) { if (this.mapa) this.mapa.hover(idx | 0); }
   replayLaunch(i) {
     const g = this.game;
     i = i | 0;
-    // en pleno duelo o prueba el mapa no lanza nada (el gatillo es del reto)
-    if (this.state === 'duelo' || (this.prueba && this.prueba.stepActive())) return;
-    if (i >= (this.stage | 0)) {
-      // nodo VIGENTE (o el mismo): camino normal, sin rejugada
-      this.stage = i;
+    // Permitir cambio al inicio (0–0) o en sala; bloquear solo si hay duelo/prueba en marcha.
+    if ((this.prueba && this.prueba.stepActive && this.prueba.stepActive()) ||
+        (g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress())) {
+      g.rules.message = T('replay_busy');
+      return;
+    }
+    const realSt = this._replay ? (this._replay.stage | 0) : (this.stage | 0);
+    const maxSt = this._champion ? 4 : Math.max(realSt, this.stage | 0);
+    if (i > maxSt && !(typeof window !== 'undefined' && window.__PP_DEBUG)) return;
+    if (this.state === 'duelo') {
+      this.state = 'sala';
+      try { g.resetToss(); g.aiToss = null; g.demoToss = null; } catch (e) { /* */ }
+    }
+    if (i === realSt && !this._champion) {
+      this._replay = null;
+      this.stage = realSt;
       try { localStorage.setItem('pp_champ_estacion_orbital_stage', String(this.stage)); } catch (e) { /* */ }
       this.startChamp();
       return;
     }
-    // etapa SUPERADA: rejugada — el progreso real vuelve al terminar
-    this._replay = { stage: this.stage | 0 };
+    // etapa SUPERADA: rejugada — el progreso real se conserva siempre
+    this._replay = { stage: realSt };
     this.stage = i;
     g.rules.message = tx('REJUGANDO la etapa ' + (i + 1) + ' · tu progreso no cambia',
       'REPLAYING stage ' + (i + 1) + ' · your progress stays');
@@ -8504,17 +8519,20 @@ class MapaEO {
   refresh() {
     if (!this.group) return;
     this.currentIdx = this._computeCurrent();
-    const champion = this.currentIdx < 0;
+    const realSt = (this.ctrl && this.ctrl._replay) ? (this.ctrl._replay.stage | 0) : (this.ctrl.stage | 0);
+    const maxSt = this.ctrl._champion ? 4 : Math.max(realSt, this.ctrl.stage | 0);
+    const champion = this.ctrl._champion || maxSt >= 5;
     if (this.tapas && this.tapas.length) {
       for (const t of this.tapas) {
-        t.mesh.visible = !champion && this.currentIdx < t.idx;
+        // Las casillas descubiertas NUNCA vuelven a taparse aunque se rejuegue una etapa anterior.
+        t.mesh.visible = !champion && !(typeof window !== 'undefined' && window.__PP_DEBUG) && maxSt < t.idx;
       }
     }
     if (this.marker) {
       this.marker.material.color.setHex(0xf6d34c);
-      this.marker.visible = !champion;
-      if (!champion) {
-        const n = this.nodesPx[this.currentIdx];
+      this.marker.visible = !this.ctrl._champion;
+      if (!this.ctrl._champion) {
+        const n = this.nodesPx[Math.max(0, Math.min(this.ctrl.stage | 0, 4))];
         const p = this._pxToLocal(n.x, n.y);
         this.marker.position.x = p[0];
         this.marker.position.y = p[1];
@@ -8539,11 +8557,13 @@ class MapaEO {
   /** Contrato replayMap del núcleo (v2.96): plano + nodos + techo apuntable. */
   replayData() {
     if (!this.plane) return null;
+    const realSt = (this.ctrl && this.ctrl._replay) ? (this.ctrl._replay.stage | 0) : (this.ctrl.stage | 0);
+    const maxSt = this.ctrl._champion ? 4 : Math.max(realSt, this.ctrl.stage | 0);
     return {
       plane: this.plane,
       nodesPx: this.nodesPx,
       imgW: this.IMG_W, imgH: this.IMG_H,
-      maxIdx: this.ctrl._champion ? 4 : Math.min(this.ctrl.stage | 0, 4),
+      maxIdx: (typeof window !== 'undefined' && window.__PP_DEBUG) ? 4 : Math.min(maxSt, 4),
     };
   }
 

@@ -218,7 +218,7 @@ for (const rel of ['public/modules/audio_engine.js', 'src/game/modules/audio_eng
   );
 }
 
-for (const mod of ['avatar_ik.js', 'audio_engine.js', 'xr_native.js']) {
+for (const mod of ['avatar_ik.js', 'audio_engine.js', 'xr_native.js', 'club_social.js']) {
   const pubBuf = fs.readFileSync(path.resolve('public/modules', mod));
   const srcBuf = fs.readFileSync(path.resolve('src/game/modules', mod));
   check(
@@ -488,10 +488,24 @@ check(
 const swSrc = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
 check(
   swSrc.includes("'./modules/xr_native.js'") &&
+    swSrc.includes("'./modules/club_social.js'") &&
     swSrc.includes("'./assets/ktx2_manifest.json'") &&
     /\/\\\/modules\\\/.*redPrimero/.test(swSrc.replace(/\r?\n/g, ' ')),
-  'sw.js: precachea xr_native.js/ktx2_manifest.json y sirve /modules/ en redPrimero',
-  'Mantén ./modules/xr_native.js y ./assets/ktx2_manifest.json en SHELL y /modules/*.js por redPrimero (AAA-7D).'
+  'sw.js: precachea xr_native.js/club_social.js/ktx2_manifest.json y sirve /modules/ en redPrimero',
+  'Mantén ./modules/xr_native.js, ./modules/club_social.js y ./assets/ktx2_manifest.json en SHELL y /modules/*.js por redPrimero (AAA-7D/CLUB2).'
+);
+
+const clubSocialSrc = fs.readFileSync(path.resolve('public/modules/club_social.js'), 'utf8');
+const clubSocialCode = clubSocialSrc.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+check(
+  clubSocialSrc.includes('export const CLUB_MAX_MEMBERS = 10;') &&
+    clubSocialSrc.includes('export class ClubSocialScene') &&
+    clubSocialSrc.includes('createOptimizedGLTFLoader') &&
+    clubSocialSrc.includes('prepareBakedArenaScene') &&
+    !/new\s+GLTFLoader\s*\(/.test(clubSocialCode) &&
+    !/new\s+THREE\.(PointLight|SpotLight)\s*\(/.test(clubSocialCode),
+  'club_social.js: CLUB2 cumple AAA-7 (createOptimizedGLTFLoader, prepareBakedArenaScene, 0 luces dinámicas, máx 10)',
+  'Conserva CLUB_MAX_MEMBERS=10, ClubSocialScene, createOptimizedGLTFLoader, prepareBakedArenaScene y 0 PointLight/SpotLight en club_social.js.'
 );
 
 const ktxManifestPath = path.resolve('public/assets/ktx2_manifest.json');

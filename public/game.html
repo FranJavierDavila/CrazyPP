@@ -24283,14 +24283,15 @@ class PingPongGame {
       this._pstAplicada = true;
     } else {
       try { this.xrNative?.setPassthroughState(false, this.mrOcclusion); } catch { /* */ }
+      try { this.renderer.setClearColor(0x050810, 1); } catch (eC) { /* */ }
+      if (!this.scene.background) this.scene.background = this._savedBg || new THREE.Color(0x0b0e11);
       if (!this._pstAplicada) return;   // nada canjeado: nada que restaurar
       if (this._savedBg !== undefined) this.scene.background = this._savedBg;
       if (this._savedFog !== undefined) this.scene.fog = this._savedFog;
-      if (this.roomGroup && !(this.inAR && this.pstOn) && !this.inHall) {
+      if (this.roomGroup && !(this.inAR && this.pstOn) && !this.inHall && !this.inClub) {
         this.roomGroup.visible = true;
       }
       if (this.shadowCatcher) this.shadowCatcher.visible = false;
-      try { this.renderer.setClearColor(0x050810, 1); } catch (eC) { /* */ }
       this._savedBg = undefined;
       this._savedFog = undefined;
       this._pstAplicada = false;
@@ -53541,8 +53542,27 @@ class PingPongGame {
       } catch { /* cosmético */ }
     }
 
+    // AAA-7F · Autocuración de sala en modo 100 % VR (nunca fondo transparente fuera de Passthrough)
+    if (!this.inHall && !this.inClub && !this._arconoOn && !(this.inAR && this.pstOn)) {
+      if (this.roomGroup && !this.roomGroup.visible) this.roomGroup.visible = true;
+      if (!this.scene.background) this.scene.background = new THREE.Color(0x0b0e11);
+    }
+
     // 9) Render
     this.renderer.render(this.scene, this.camera);
+    // AAA-7F · Con Passthrough APAGADO en sesión immersive-ar, clava alfa=1.0
+    // para que ningún sprite/HUD semitransparente perfore hacia la cámara real.
+    if (this.inAR && !this.pstOn) {
+      try {
+        const glA = this.renderer.getContext();
+        if (glA) {
+          glA.colorMask(false, false, false, true);
+          glA.clearColor(0, 0, 0, 1);
+          glA.clear(glA.COLOR_BUFFER_BIT);
+          glA.colorMask(true, true, true, true);
+        }
+      } catch { /* */ }
+    }
     // r126 · REC5 · LATIDO DEL WATCHDOG: frame pintado — si esto deja de
     // escribirse 3 s en sesión, el guardián declara bucle muerto.
     this._lastPaintedAt = performance.now();

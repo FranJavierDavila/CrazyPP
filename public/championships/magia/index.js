@@ -289,22 +289,24 @@ const TXT = {
     pw_sombras: '¡NOCHE ARCANA! Todo se apaga · la bola BRILLA',
     // MAGIA2 · fase 337 · «LA RECETA DEL GRIMORIO» (etapa 2)
     receta_title: 'LA RECETA',
-    receta_hud: 'RECETA · {n}/3 · FALLOS: {f}',
-    receta_start: '¡Mira el atril: el primer ingrediente tiene el HALO!',
+    receta_hud: 'ALQUIMIA · {n}/6 · R{rd}/2 · FALLOS: {f}',
+    receta_start: '¡Golpea el frasco 3D con anillos dorados!',
     receta_ok: '¡{s} al caldero!',
-    receta_fail: '¡Ese no era! El frasco se apaga 3 s',
+    receta_r2: '¡RONDA 2! Los frascos levitan',
+    receta_fail: '¡Ese no era! Se apaga 2,5 s',
     receta_done: '¡LA PÓCIMA ESTÁ LISTA!',
     receta_win: '¡RECETA COMPLETADA!',
     receta_lose: 'LA PÓCIMA SE ENFRIÓ',
     // MAGIA2 · fase 337 · «LA BOLA LOCA SE ESCAPA» (etapa 4)
-    escape_hud: 'JAULAS: {n}/3 · RACHA: {r}/{m}',
-    escape_start: '¡La bola loca ha escapado! Llévala a las jaulas',
+    escape_hud: 'CRISTALES: {n}/3 · CARGA: {r}/{m}',
+    escape_start: '¡Cruza el PORTAL ×2 o golpea el escudo!',
+    escape_portal_x2: '¡PORTAL ×2! Carga crítica',
     escape_state_grande: '¡GRANDE! Bola enorme y lenta',
     escape_state_diminuta: '¡DIMINUTA! Chiquita y rápida',
     escape_state_fantasma: '¡FANTASMA! Casi invisible',
     escape_state_deriva: '¡DERIVA! Se va de lado',
-    escape_cage: '¡JAULA {n} COMPLETA!',
-    escape_break: '¡La jaula en curso se ha ROTO!',
+    escape_cage: '¡CRISTAL {n} SELLADO!',
+    escape_break: '¡Se descargó el cristal en curso!',
     escape_done: '¡Al sombrero, bola loca!',
     escape_win: '¡BOLA LOCA CAPTURADA!',
     escape_lose: 'LA BOLA SIGUE SUELTA',
@@ -378,22 +380,24 @@ const TXT = {
     pw_sombras: 'ARCANE NIGHT! Everything goes dark · the ball GLOWS',
     // MAGIA2 · fase 337 · THE GRIMOIRE RECIPE (stage 2)
     receta_title: 'THE RECIPE',
-    receta_hud: 'RECIPE · {n}/3 · MISTAKES: {f}',
-    receta_start: 'Check the lectern: the first ingredient has the HALO!',
+    receta_hud: 'ALCHEMY · {n}/6 · R{rd}/2 · MISTAKES: {f}',
+    receta_start: 'Hit the glowing 3D flask with golden rings!',
     receta_ok: '{s} into the cauldron!',
-    receta_fail: 'Wrong one! That jar goes dark for 3 s',
+    receta_r2: 'ROUND 2! The flasks levitate',
+    receta_fail: 'Wrong flask! Dimmed for 2.5 s',
     receta_done: 'THE POTION IS READY!',
     receta_win: 'RECIPE COMPLETED!',
     receta_lose: 'THE POTION WENT COLD',
     // MAGIA2 · fase 337 · THE CRAZY BALL ESCAPES (stage 4)
-    escape_hud: 'CAGES: {n}/3 · STREAK: {r}/{m}',
-    escape_start: 'The crazy ball escaped! Get it into the cages',
+    escape_hud: 'CRYSTALS: {n}/3 · CHARGE: {r}/{m}',
+    escape_start: 'Pass through the ×2 PORTAL or hit the shield!',
+    escape_portal_x2: '×2 PORTAL! Critical charge',
     escape_state_grande: 'HUGE! Big and slow ball',
     escape_state_diminuta: 'TINY! Small and fast ball',
     escape_state_fantasma: 'GHOST! Almost invisible',
     escape_state_deriva: 'DRIFT! It slides sideways',
-    escape_cage: 'CAGE {n} FULL!',
-    escape_break: 'The active cage BROKE!',
+    escape_cage: 'CRYSTAL {n} SEALED!',
+    escape_break: 'Active crystal lost charge!',
     escape_done: 'Into the hat, crazy ball!',
     escape_win: 'CRAZY BALL CAPTURED!',
     escape_lose: 'THE BALL IS STILL OUT',
@@ -413,8 +417,8 @@ function tx(key, params) {
  * arrays como cageHits). */
 const RECETA = {
   timeStart: 150,          // s de reloj (generoso: la dificultad son los fallos)
-  jarR: 0.26,              // radio de la DIANA del frasco (m, patrón dianas)
-  jarDarkT: 3.0,           // s de frasco apagado por fallo (vapor negro)
+  jarR: 0.34,              // radio de la DIANA 3D del frasco (m, detección continua)
+  jarDarkT: 2.5,           // s de frasco apagado por fallo (vapor morado)
   spawnDelay: 0.7,         // s para recambiar la bola tras el lanzamiento
   holdHeight: 0.52,        // arco del bote en espera (v2.62: 0,52 m)
   minBounceHeight: 0.45,   // v2.64: ARCO MÍNIMO de cada bote
@@ -433,7 +437,7 @@ const RECETA = {
  * stateDur s, deriva lateral, skin arcoíris de la bola loca. */
 const ESCAPE = {
   timeStart: 120,
-  cageHits: [5, 10, 15],   // racha acumulada que llena cada jaula de luz
+  cageHits: [4, 9, 15],    // cargas acumuladas que sellan cada cristal 3D
   stateEveryMin: 6,        // s mínimo entre estados de la bola loca
   stateEveryMax: 10,       // s máximo entre estados
   stateWarn: 0.8,          // s de pictograma ANTES de aplicar el estado
@@ -1382,6 +1386,8 @@ class PruebaMagia {
     this._tA = new THREE.Vector3();
     this._tB = new THREE.Vector3();
     this._tC = new THREE.Vector3();
+    this._prevBallPos = new THREE.Vector3();
+    this._hasPrevBall = false;
     this._extra = (ball) => this._collide(ball);
   }
 
@@ -1665,40 +1671,56 @@ class PruebaMagia {
   _buildVortex() {
     const g = this.game;
     const grp = new THREE.Group();
+    // Vórtice 3D real: toro rúnico exterior + aro interior + núcleo aditivo
     const ring = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.42, 0.42),
+      new THREE.TorusGeometry(0.24, 0.022, 8, 28),
       new THREE.MeshBasicMaterial({
-        color: 0xc9a6ff, transparent: true, depthWrite: false,
-        side: THREE.DoubleSide, opacity: 0,
+        color: 0xc9a6ff, transparent: true, depthWrite: false, opacity: 0,
       }),
     );
-    ring.rotation.x = -Math.PI / 2;
+    ring.rotation.x = Math.PI / 2;
     grp.add(ring);
+    const inner = new THREE.Mesh(
+      new THREE.TorusGeometry(0.14, 0.015, 8, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0x7fe3ff, transparent: true, depthWrite: false, opacity: 0,
+      }),
+    );
+    inner.rotation.x = Math.PI / 2;
+    inner.position.y = 0.02;
+    grp.add(inner);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: softTexture(), color: 0xc9a6ff, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     }));
-    glow.scale.setScalar(0.5);
+    glow.scale.setScalar(0.56);
     grp.add(glow);
     grp.visible = false;
     g.rig.add(grp);
-    this._vortex = { grp, ring, glow, t: -1, delay: 0 };
-    // arte del artista si llega por manifest (fallback: pintado arriba)
-    try {
-      const url = this.ctrl.manifest && this.ctrl.manifest.portalsUrl;
-      if (url) {
-        const img = new Image();
-        img.onload = () => {
-          const t = new THREE.Texture();
-          t.colorSpace = THREE.SRGBColorSpace;
-          t.image = img; t.needsUpdate = true;
-          ring.material.map = t;
-          ring.material.color.setHex(0xffffff);
-          ring.material.needsUpdate = true;
-        };
-        img.src = url;
-      }
-    } catch (e) { /* fallback pintado */ }
+    this._vortex = { grp, ring, inner, glow, t: -1, delay: 0 };
+  }
+
+  _segDistSqToPoint(a, b, p) {
+    const abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z;
+    const apx = p.x - a.x, apy = p.y - a.y, apz = p.z - a.z;
+    const abLenSq = abx * abx + aby * aby + abz * abz;
+    let t = abLenSq > 1e-8 ? (apx * abx + apy * aby + apz * abz) / abLenSq : 0;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+    const cx = a.x + abx * t - p.x;
+    const cy = a.y + aby * t - p.y;
+    const cz = a.z + abz * t - p.z;
+    return cx * cx + cy * cy + cz * cz;
+  }
+
+  _segHitPlaneZ(a, b, zPlane, out) {
+    const dz0 = a.z - zPlane;
+    const dz1 = b.z - zPlane;
+    if ((dz0 > 0 && dz1 > 0) || (dz0 < 0 && dz1 < 0)) return false;
+    const denom = dz0 - dz1;
+    const t = Math.abs(denom) > 1e-6 ? dz0 / denom : 0.5;
+    out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, zPlane);
+    return true;
   }
 
   /* --------------------------- ciclo de vida ------------------------------- */
@@ -1712,6 +1734,7 @@ class PruebaMagia {
     if (!this._netParts) this._netParts = this._findNetParts();
     for (const m of this._netParts) m.visible = false;
     g.tableGroup.visible = true;
+    if (!(g.inAR && g.pstOn) && g.roomGroup) g.roomGroup.visible = true;
     g.scoreboardGroup.visible = false;
     g.aiPaddleMesh.visible = false;
     if (g.fanfareBanner && g.fanfareBanner.group) g.fanfareBanner.group.visible = false;
@@ -1744,6 +1767,7 @@ class PruebaMagia {
     const g = this.game;
     g.rules.state = this.ctrl.stateName;
     g.tableGroup.visible = true;
+    if (!(g.inAR && g.pstOn) && g.roomGroup) g.roomGroup.visible = true;
     g.scoreboardGroup.visible = false;
     g.aiPaddleMesh.visible = false;
     for (const m of this._netParts || []) m.visible = false;
@@ -1764,6 +1788,7 @@ class PruebaMagia {
       this._vortex.grp.visible = false;
       this._vortex.t = -1;
       this._vortex.ring.material.opacity = 0;
+      if (this._vortex.inner) this._vortex.inner.material.opacity = 0;
       this._vortex.glow.material.opacity = 0;
     }
     for (const t of this._trail) { t.life = 0; t.sp.visible = false; }
@@ -1895,6 +1920,7 @@ class PruebaMagia {
     if (g.ball.__exPrev) g.ball.__exPrev.copy(g.ball.pos);
     g.ballMesh.visible = false;     // aparece al abrirse el vórtice
     this._waiting = true;
+    this._hasPrevBall = false;
     this.hitsSinceSpawn = 0;
   }
 
@@ -1906,6 +1932,7 @@ class PruebaMagia {
     g.ballMesh.visible = false;
     for (const t of this._trail) { t.life = 0; t.sp.visible = false; }
     this._waiting = true;
+    this._hasPrevBall = false;
     this.spawnCd = this.L.spawnDelay || 0.8;
     this.hitsSinceSpawn = 0;
   }
@@ -1916,8 +1943,12 @@ class PruebaMagia {
     if (mp.t < 0) return;
     mp.t += dt;
     const k = Math.min(1, mp.t / 0.22);
-    mp.ring.rotation.z += dt * 6;
+    mp.ring.rotation.z += dt * 5.2;
     mp.ring.material.opacity = k;
+    if (mp.inner) {
+      mp.inner.rotation.z -= dt * 7.5;
+      mp.inner.material.opacity = 0.9 * k;
+    }
     mp.glow.material.opacity = 0.75 * k;
     if (mp.delay > 0) {
       mp.delay -= dt;
@@ -1927,6 +1958,7 @@ class PruebaMagia {
         g.ball.vel.set(0, 0, 0);
         this._hold = true;
         this._holdT = 0;
+        this._hasPrevBall = false;
         g.ballMesh.visible = true;
         this._waiting = false;
         this._applyStateSkin();
@@ -1937,6 +1969,7 @@ class PruebaMagia {
     if (mp.t > 0.55) {
       const fade = Math.max(0, 1 - (mp.t - 0.55) / 0.25);
       mp.ring.material.opacity = fade;
+      if (mp.inner) mp.inner.material.opacity = 0.9 * fade;
       mp.glow.material.opacity = 0.75 * fade;
       if (mp.t > 0.8) { mp.grp.visible = false; mp.t = -1; }
     }
@@ -2346,76 +2379,204 @@ class PruebaMagia {
  *  (arco de ingrediente). 3/3 → el caldero ERUPCIONA y la pócima queda lista.
  *  Estrellas: 3 = sin fallos · 2 = ≤2 fallos · 1 = completar.
  *  ============================================================================ */
+const RECETA_ORDER = [0, 1, 2, 2, 0, 1]; // 2 rondas: 3 estáticas + 3 con levitación suave
+const RECETA_COLORS = [0x2ee66b, 0xff4d6d, 0x38d9ff]; // Esmeralda · Rubí · Zafiro
+
 class RecetaGrimorio extends PruebaMagia {
   constructor(ctrl) {
     super(ctrl, 'receta');
-    this.entregados = 0;          // ingredientes en el caldero
+    this.entregados = 0;          // 0..6 entregas al caldero
     this._darkT = [0, 0, 0];      // frasco apagado por fallo
-    this._active = 0;             // índice del ingrediente esperado
+    this._jarCd = [0, 0, 0];      // anti-doble golpe por frasco
+    this._active = RECETA_ORDER[0];
     this._haloT = 0;
     this._eruptT = 0;
+    this._wave = null;
+    this._waveT = 0;
+    this._bubbles = [];
   }
 
-  /* texturas del frasco (artista con fallback pintado) */
+  _buildJarBadge(idx) {
+    const cv = magiaCanvas(256, 64);
+    const c = cv.getContext('2d');
+    const colHex = ['#2ee66b', '#ff4d6d', '#38d9ff'][idx];
+    const ING = RECETA_ING[idx];
+    c.clearRect(0, 0, 256, 64);
+    c.fillStyle = 'rgba(14,10,30,0.90)';
+    c.strokeStyle = colHex;
+    c.lineWidth = 4;
+    this._roundRect(c, 4, 8, 248, 48, 16);
+    c.fill(); c.stroke();
+    c.fillStyle = '#ffffff';
+    c.font = '800 22px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(`${idx + 1} · ${(TL === 'en' ? ING.nombreEn : ING.nombre).slice(0, 12)}`, 128, 33);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  /* Geometría 3D esculpida: 3 matraces con líquido brillante + caldero 3D con burbujas */
   _buildScene() {
     const g = this.game;
     this.jars = [];
-    const jarW = 0.42, jarH = 0.42;
+    const bulbGeo = new THREE.SphereGeometry(0.16, 18, 14);
+    const liqGeo = new THREE.SphereGeometry(0.125, 16, 12);
+    const neckGeo = new THREE.CylinderGeometry(0.056, 0.072, 0.14, 14);
+    const lipGeo = new THREE.TorusGeometry(0.066, 0.014, 8, 18);
+    const corkGeo = new THREE.CylinderGeometry(0.05, 0.044, 0.06, 12);
+    const ringAGeo = new THREE.TorusGeometry(0.255, 0.016, 8, 32);
+    const ringBGeo = new THREE.TorusGeometry(0.305, 0.012, 8, 32);
+    const pillarGeo = new THREE.CylinderGeometry(0.08, 0.18, 1.35, 12, 1, true);
+    const corkMat = new THREE.MeshLambertMaterial({ color: 0xb07d4f });
+
     for (let i = 0; i < 3; i++) {
       const grp = new THREE.Group();
-      const jar = new THREE.Mesh(
-        new THREE.PlaneGeometry(jarW, jarH),
-        new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-      );
-      jar.material.map = this._texJar(i);
-      grp.add(jar);
-      // HALO del frasco activo (pulso) — el «lo señala» del mago
-      const halo = new THREE.Mesh(
-        new THREE.RingGeometry(0.17, 0.21, 40),
-        new THREE.MeshBasicMaterial({
-          color: 0xf6d34c, transparent: true, depthWrite: false,
-          side: THREE.DoubleSide, opacity: 0,
+      const col = RECETA_COLORS[i];
+
+      const bulb = new THREE.Mesh(
+        bulbGeo,
+        new THREE.MeshStandardMaterial({
+          color: 0xdff5ff, roughness: 0.14, metalness: 0.1, transparent: true, opacity: 0.36,
         }),
       );
-      halo.position.z = 0.01;
-      grp.add(halo);
-      // marco de apagado (frasco fallado)
+      grp.add(bulb);
+
+      const liquid = new THREE.Mesh(
+        liqGeo,
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92 }),
+      );
+      liquid.position.y = -0.018;
+      grp.add(liquid);
+
+      const neck = new THREE.Mesh(
+        neckGeo,
+        new THREE.MeshStandardMaterial({
+          color: 0xdff5ff, roughness: 0.16, metalness: 0.1, transparent: true, opacity: 0.44,
+        }),
+      );
+      neck.position.y = 0.16;
+      grp.add(neck);
+
+      const lip = new THREE.Mesh(lipGeo, new THREE.MeshLambertMaterial({ color: 0xcfe8ff }));
+      lip.rotation.x = Math.PI / 2;
+      lip.position.y = 0.23;
+      grp.add(lip);
+
+      const cork = new THREE.Mesh(corkGeo, corkMat);
+      cork.position.y = 0.26;
+      grp.add(cork);
+
+      // 2 anillos rúnicos 3D giroscópicos alrededor del frasco activo
+      const haloA = new THREE.Mesh(
+        ringAGeo,
+        new THREE.MeshBasicMaterial({ color: 0xf6d34c, transparent: true, depthWrite: false, opacity: 0 }),
+      );
+      grp.add(haloA);
+
+      const haloB = new THREE.Mesh(
+        ringBGeo,
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, opacity: 0 }),
+      );
+      haloB.rotation.x = Math.PI / 3;
+      grp.add(haloB);
+
+      const pillar = new THREE.Mesh(
+        pillarGeo,
+        new THREE.MeshBasicMaterial({
+          color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        }),
+      );
+      pillar.position.y = -0.58;
+      grp.add(pillar);
+
       const dark = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: softTexture(), color: 0x241a30, transparent: true,
-        depthWrite: false, opacity: 0,
+        map: softTexture(), color: 0x241a30, transparent: true, depthWrite: false, opacity: 0,
       }));
-      dark.scale.setScalar(0.55);
+      dark.scale.setScalar(0.62);
       grp.add(dark);
-      const px = [-0.72, 0, 0.72][i];
-      grp.position.set(px, SC.topY + 0.66, -3.35);
+
+      const badge = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.46, 0.115),
+        new THREE.MeshBasicMaterial({ map: this._buildJarBadge(i), transparent: true, depthWrite: false }),
+      );
+      badge.position.y = 0.42;
+      grp.add(badge);
+
+      const px = [-0.82, 0, 0.82][i];
+      const py = SC.topY + 0.72;
+      const pz = -3.35;
+      grp.position.set(px, py, pz);
       grp.visible = false;
       g.rig.add(grp);
-      this.jars.push({ grp, jar, halo, dark, x: px, z: -3.35, y: SC.topY + 0.66 });
+      this.jars.push({ grp, bulb, liquid, halo: haloA, haloB, pillar, dark, baseX: px, baseY: py, baseZ: pz, x: px, y: py, z: pz, col });
     }
-    // CALDERO (recibe los ingredientes) al fondo del corredor
-    this.caldero = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.62, 0.54),
-      new THREE.MeshBasicMaterial({
-        map: this._texCaldero(), transparent: true, depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
+
+    // GRAN CALDERO 3D de Alquimia al fondo del corredor
+    const cauldron = new THREE.Group();
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x201c2d, roughness: 0.42, metalness: 0.78 });
+    const rimMat = new THREE.MeshStandardMaterial({ color: 0xc89a3c, roughness: 0.3, metalness: 0.85 });
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.44, 22, 14), metalMat);
+    body.scale.set(1.0, 0.72, 1.0);
+    body.position.y = 0.08;
+    cauldron.add(body);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 10, 28), rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.34;
+    cauldron.add(rim);
+    const legGeo = new THREE.CylinderGeometry(0.048, 0.032, 0.24, 10);
+    for (let k = 0; k < 3; k++) {
+      const a = (k / 3) * Math.PI * 2;
+      const leg = new THREE.Mesh(legGeo, metalMat);
+      leg.position.set(Math.cos(a) * 0.28, -0.14, Math.sin(a) * 0.28);
+      cauldron.add(leg);
+    }
+    this._cauldronLiquid = new THREE.Mesh(
+      new THREE.CircleGeometry(0.33, 22),
+      new THREE.MeshBasicMaterial({ color: 0x2ee66b, transparent: true, opacity: 0.9 }),
     );
-    this.caldero.position.set(0, SC.topY + 0.3, -4.72);
-    this.caldero.visible = false;
-    g.rig.add(this.caldero);
+    this._cauldronLiquid.rotation.x = -Math.PI / 2;
+    this._cauldronLiquid.position.y = 0.28;
+    cauldron.add(this._cauldronLiquid);
+
+    this._bubbles = [];
+    const bubGeo = new THREE.SphereGeometry(0.04, 10, 8);
+    for (let b = 0; b < 4; b++) {
+      const bm = new THREE.Mesh(
+        bubGeo,
+        new THREE.MeshBasicMaterial({ color: 0xaef0b6, transparent: true, opacity: 0.78 }),
+      );
+      bm.position.set((b - 1.5) * 0.11, 0.32, Math.sin(b * 2.1) * 0.12);
+      cauldron.add(bm);
+      this._bubbles.push({ mesh: bm, ph: b * 1.5 });
+    }
+    cauldron.position.set(0, SC.topY + 0.16, -4.55);
+    cauldron.visible = false;
+    g.rig.add(cauldron);
+    this.caldero = cauldron;
+
     this._calderoGlow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: softTexture(), color: 0x7ee08a, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     }));
-    this._calderoGlow.scale.setScalar(0.7);
-    this._calderoGlow.position.set(0, SC.topY + 0.42, -4.7);
+    this._calderoGlow.scale.setScalar(0.95);
+    this._calderoGlow.position.set(0, SC.topY + 0.62, -4.55);
     g.rig.add(this._calderoGlow);
-    // ATRIL: panel de la receta (3 ingredientes en orden)
+
+    // Onda expansiva 3D al acertar un frasco
+    this._wave = new THREE.Mesh(
+      new THREE.RingGeometry(0.16, 0.22, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffd257, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    this._wave.visible = false;
+    g.rig.add(this._wave);
+
+    // ATRIL: panel de la receta (2 rondas / 6 entregas)
     this.recetaCv = magiaCanvas(384, 384);
     this.recetaTex = new THREE.CanvasTexture(this.recetaCv);
     this.recetaTex.colorSpace = THREE.SRGBColorSpace;
     this.recetaPanel = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.82, 0.82),
+      new THREE.PlaneGeometry(0.84, 0.84),
       new THREE.MeshBasicMaterial({ map: this.recetaTex, transparent: true, depthWrite: false }),
     );
     this.recetaPanel.position.set(2.34, 1.78, -2.12);
@@ -2429,6 +2590,7 @@ class RecetaGrimorio extends PruebaMagia {
     if (this.jars) for (const j of this.jars) j.grp.visible = false;
     if (this.caldero) this.caldero.visible = false;
     if (this._calderoGlow) this._calderoGlow.visible = false;
+    if (this._wave) this._wave.visible = false;
     if (this.recetaPanel) this.recetaPanel.visible = false;
   }
 
@@ -2449,6 +2611,7 @@ class RecetaGrimorio extends PruebaMagia {
     kill(this.caldero); this.caldero = null;
     if (this._calderoGlow) { g.rig.remove(this._calderoGlow); if (this._calderoGlow.material) this._calderoGlow.material.dispose(); }
     this._calderoGlow = null;
+    kill(this._wave); this._wave = null;
     kill(this.recetaPanel); this.recetaPanel = null;
     if (this.recetaTex) { this.recetaTex.dispose(); this.recetaTex = null; }
   }
@@ -2456,36 +2619,46 @@ class RecetaGrimorio extends PruebaMagia {
   _startPlayExtra() {
     this.entregados = 0;
     this.fallos = 0;
-    this._active = 0;
+    this._active = RECETA_ORDER[0];
     this._darkT = [0, 0, 0];
+    this._jarCd = [0, 0, 0];
     this._eruptT = 0;
+    this._waveT = 0;
     this.time = this.L.timeStart;
-    for (const j of this.jars) j.grp.visible = true;
+    for (const j of this.jars) {
+      j.grp.visible = true;
+      j.grp.position.set(j.baseX, j.baseY, j.baseZ);
+      j.x = j.baseX; j.y = j.baseY; j.z = j.baseZ;
+    }
     this.caldero.visible = true;
+    this._cauldronLiquid.position.y = 0.24;
+    this._cauldronLiquid.material.color.setHex(RECETA_COLORS[0]);
     this._calderoGlow.visible = true;
+    this._calderoGlow.scale.setScalar(0.95);
     this.recetaPanel.visible = true;
     this._recetaDirty = true;
     this._msg = tx('receta_start');
-    this._msgT = 2.6;
+    this._msgT = 2.8;
   }
 
   _ballColor() { return 0x7fe3ff; }
   _trailColor() { return 0x7fe3ff; }
 
   _mcPose() {
-    const frac = this.entregados / 3;
+    const frac = this.entregados / 6;
     return frac >= 1 ? 'crazy' : frac >= 0.66 ? 'hungry' : frac >= 0.33 ? 'focused' : 'idle';
   }
 
   _paintHud() {
     const c = this.hudCv.getContext('2d');
     c.clearRect(0, 0, 1024, 150);
-    c.fillStyle = 'rgba(18,12,38,0.86)';
+    c.fillStyle = 'rgba(18,12,38,0.88)';
     this._roundRect(c, 8, 8, 1008, 134, 26); c.fill();
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = '#c9a6ff';
-    c.font = '800 44px system-ui, sans-serif';
-    c.fillText(tx('receta_hud', { n: this.entregados, f: this.fallos }), 512, 52);
+    c.font = '800 42px system-ui, sans-serif';
+    const rd = this.entregados >= 3 ? 2 : 1;
+    c.fillText(tx('receta_hud', { n: this.entregados, rd, f: this.fallos }), 512, 52);
     const mm = Math.floor(Math.max(0, this.time) / 60);
     const ss = Math.floor(Math.max(0, this.time) % 60);
     c.textAlign = 'left';
@@ -2495,46 +2668,46 @@ class RecetaGrimorio extends PruebaMagia {
     if (this._msg) {
       c.textAlign = 'right';
       c.fillStyle = '#ffe9a8';
-      c.font = '700 36px system-ui, sans-serif';
+      c.font = '700 34px system-ui, sans-serif';
       c.fillText(this._msg, 984, 104);
     }
     this.hudTex.needsUpdate = true;
     this._hudDirty = false;
   }
 
-  /** Panel del atril: 3 ingredientes en orden con su estado. */
+  /** Panel del atril: muestra los 3 ingredientes de la ronda actual (1 o 2). */
   _paintReceta() {
     const c = this.recetaCv.getContext('2d');
+    const rd = this.entregados >= 3 ? 2 : 1;
+    const baseOff = rd === 2 ? 3 : 0;
     c.clearRect(0, 0, 384, 384);
-    c.fillStyle = 'rgba(18,12,38,0.90)';
-    c.strokeStyle = '#c9a6ff'; c.lineWidth = 8;
+    c.fillStyle = 'rgba(18,12,38,0.92)';
+    c.strokeStyle = '#ffd257'; c.lineWidth = 8;
     this._roundRect(c, 8, 8, 368, 368, 24); c.fill(); c.stroke();
     c.textAlign = 'center';
-    c.fillStyle = '#e2d6f6';
-    c.font = '800 34px system-ui, sans-serif';
-    c.fillText(tx('receta_title'), 192, 52);
-    for (let i = 0; i < 3; i++) {
-      const y = 130 + i * 92;
-      const done = i < this.entregados;
-      const active = i === this._active;
-      c.globalAlpha = done ? 1 : (active ? 1 : 0.4);
-      // mini-frasco
-      c.fillStyle = 'rgba(210,225,255,0.25)';
-      c.strokeStyle = done ? '#f6d34c' : (active ? '#9fe8ff' : '#7a7a8c');
+    c.fillStyle = '#ffe9a8';
+    c.font = '800 30px system-ui, sans-serif';
+    c.fillText(`${tx('receta_title')} · R${rd}/2`, 192, 52);
+    for (let k = 0; k < 3; k++) {
+      const idx = RECETA_ORDER[baseOff + k];
+      const y = 130 + k * 92;
+      const done = (baseOff + k) < this.entregados;
+      const active = (baseOff + k) === this.entregados;
+      const colCss = ['#2ee66b', '#ff4d6d', '#38d9ff'][idx];
+      c.globalAlpha = done ? 1 : (active ? 1 : 0.42);
+      c.fillStyle = 'rgba(210,225,255,0.22)';
+      c.strokeStyle = done ? '#f6d34c' : (active ? colCss : '#7a7a8c');
       c.lineWidth = 5;
-      this._roundRect(c, 46, y - 34, 68, 68, 12); c.fill(); c.stroke();
-      c.fillStyle = done ? '#f6d34c' : (active ? '#9fe8ff' : '#55556a');
-      c.beginPath();
-      c.arc(80, y, 22, 0, 7);
-      c.fill();
-      c.fillStyle = done ? '#8a6d1d' : (active ? '#3f667a' : '#3a3a4c');
+      this._roundRect(c, 42, y - 34, 68, 68, 12); c.fill(); c.stroke();
+      c.fillStyle = done ? '#f6d34c' : colCss;
+      c.beginPath(); c.arc(76, y, 22, 0, 7); c.fill();
+      c.fillStyle = '#0e1020';
       c.font = '800 22px system-ui, sans-serif';
-      c.fillText(done ? '✓' : String(i + 1), 80, y + 1);
-      // nombre
-      const ING = RECETA_ING[i];
-      c.fillStyle = active ? '#ffe9a8' : '#c8ced4';
-      c.font = (active ? '800 ' : '600 ') + '27px system-ui, sans-serif';
-      c.fillText(TL === 'en' ? ING.nombreEn : ING.nombre, 236, y);
+      c.fillText(done ? '✓' : String(k + 1), 76, y + 1);
+      const ING = RECETA_ING[idx];
+      c.fillStyle = active ? '#ffe9a8' : '#d2d8e4';
+      c.font = (active ? '800 ' : '600 ') + '26px system-ui, sans-serif';
+      c.fillText(TL === 'en' ? ING.nombreEn : ING.nombre, 232, y);
       c.globalAlpha = 1;
     }
     this.recetaTex.needsUpdate = true;
@@ -2544,42 +2717,78 @@ class RecetaGrimorio extends PruebaMagia {
   _playStep(dt) {
     const g = this.game;
     if (this._clockStep(dt)) return;
-    // vórtice + recambio
     if (this._waiting) {
       this.spawnCd -= dt;
       if (this.spawnCd <= 0) this._spawnBall();
     }
     this._vortexStep(dt);
-    // halos y apagados
     this._haloT += dt;
+    const isRound2 = this.entregados >= 3;
     for (let i = 0; i < 3; i++) {
       const j = this.jars[i];
+      if (this._jarCd[i] > 0) this._jarCd[i] -= dt;
+      // Ronda 2: levitación suave vertical/lateral para emoción 3D
+      if (isRound2) {
+        j.x = j.baseX + Math.sin(this._haloT * 1.15 + i * 2.1) * 0.14;
+        j.y = j.baseY + Math.sin(this._haloT * 1.85 + i * 1.7) * 0.16;
+      } else {
+        j.x = j.baseX;
+        j.y = j.baseY + Math.sin(this._haloT * 1.5 + i * 1.9) * 0.04;
+      }
+      j.grp.position.set(j.x, j.y, j.z);
+
       const isActive = i === this._active && this._darkT[i] <= 0;
       if (isActive) {
-        const pulse = 0.62 + Math.sin(this._haloT * 5) * 0.3;
+        const pulse = 0.72 + Math.sin(this._haloT * 5.2) * 0.25;
         j.halo.material.opacity = pulse;
-        j.halo.rotation.z = this._haloT * 1.8;
-        j.halo.scale.setScalar(1 + Math.sin(this._haloT * 5) * 0.08);
+        j.halo.rotation.z = this._haloT * 2.4;
+        j.halo.rotation.x = Math.sin(this._haloT * 1.8) * 0.35;
+        j.haloB.material.opacity = pulse * 0.85;
+        j.haloB.rotation.y = -this._haloT * 3.1;
+        j.haloB.rotation.z = this._haloT * 1.4;
+        j.pillar.material.opacity = 0.20 + Math.sin(this._haloT * 4.0) * 0.08;
+        j.grp.scale.setScalar(1.06 + Math.sin(this._haloT * 4.5) * 0.05);
       } else {
         j.halo.material.opacity = 0;
+        j.haloB.material.opacity = 0;
+        j.pillar.material.opacity = 0;
+        j.grp.scale.setScalar(1.0);
       }
       if (this._darkT[i] > 0) {
         this._darkT[i] -= dt;
-        j.dark.material.opacity = Math.min(0.65, this._darkT[i] * 0.4);
+        j.dark.material.opacity = Math.min(0.72, this._darkT[i] * 0.45);
+        j.liquid.material.opacity = 0.25;
         if (Math.random() < dt * 6) this._vapor(j.grp.position);
-        if (this._darkT[i] <= 0) j.dark.material.opacity = 0;
+        if (this._darkT[i] <= 0) { j.dark.material.opacity = 0; j.liquid.material.opacity = 0.92; }
       }
     }
     if (this._recetaDirty) this._paintReceta();
-    // caldero vivo
-    this._calderoGlow.material.opacity = 0.22 + Math.sin(this._haloT * 3.4) * 0.1;
-    if (this._calderoGlow.visible === false) this._calderoGlow.visible = true;
-    // física de LA bola (stepPhysics del core + colisionador propio)
+    // Caldero 3D vivo con burbujas
+    this._calderoGlow.material.opacity = 0.26 + Math.sin(this._haloT * 3.6) * 0.10;
+    for (const b of this._bubbles) {
+      b.ph += dt * 2.8;
+      const u = (b.ph % 1.0);
+      b.mesh.position.y = 0.28 + u * 0.38;
+      b.mesh.scale.setScalar(0.55 + Math.sin(u * Math.PI) * 0.7);
+      b.mesh.material.opacity = Math.sin(u * Math.PI) * 0.85;
+    }
+    if (this._waveT > 0 && this._wave) {
+      this._waveT -= dt;
+      const k = 1 - Math.max(0, this._waveT) / 0.45;
+      this._wave.scale.setScalar(1 + k * 2.8);
+      this._wave.material.opacity = Math.max(0, (1 - k) * 0.9);
+      if (this._waveT <= 0) this._wave.visible = false;
+    }
+    // Física de la bola con detección continua por segmento
     if (!this._waiting) {
       const ps = g.controllerPaddles && g.controllerPaddles[g.paddleHand];
       const pads = (g.renderer.xr.isPresenting && ps && ps.active) ? [ps] : [];
       const evs = g.events;
       evs.length = 0;
+      if (!this._hold) {
+        this._prevBallPos.copy(g.ball.pos);
+        this._hasPrevBall = true;
+      }
       stepPhysics(dt, g.ball, pads, evs, this._extra);
       if (this._hold) {
         this._holdStep(dt, pads, evs);
@@ -2601,25 +2810,24 @@ class RecetaGrimorio extends PruebaMagia {
   }
 
   _targetPos() {
-    const j = this.jars[this._active];
-    return j.grp.position;
+    const idx = this._active >= 0 ? this._active : 1;
+    return this.jars[idx].grp.position;
   }
 
-  /** DIANAS POR VOLUMEN (patrón dianas): golpe EN el frasco. */
+  /** Detección continua segmento-esfera contra los 3 frascos 3D (FIX bug p.z). */
   _jarChecks() {
     const g = this.game;
     const p = g.ball.pos;
-    if (p.z < -3.0 || p.z > -3.7) return;       // franja del corredor de frascos
+    const a = this._hasPrevBall ? this._prevBallPos : p;
+    const rHit = this.L.jarR || 0.34;
+    const rSq = rHit * rHit;
     for (let i = 0; i < 3; i++) {
+      if (this._darkT[i] > 0 || this._jarCd[i] > 0) continue;
       const j = this.jars[i];
-      if (this._darkT[i] > 0) continue;         // apagado: la bola pasa de largo
-      const dx = p.x - j.x, dy = p.y - j.y, dz = p.z - j.z;
-      if (dx * dx + dy * dy + dz * dz > this.L.jarR * this.L.jarR) continue;
-      if (i === this._active) {
-        this._hitJar(i);
-      } else {
-        this._missJar(i);
-      }
+      if (this._segDistSqToPoint(a, p, j.grp.position) > rSq) continue;
+      this._jarCd[i] = 0.35;
+      if (i === this._active) this._hitJar(i);
+      else this._missJar(i);
       return;
     }
   }
@@ -2629,28 +2837,43 @@ class RecetaGrimorio extends PruebaMagia {
     const j = this.jars[i];
     this.entregados++;
     this.score += this.L.pointsHit || 100;
-    this._poof(j.grp.position, 0x9fe8ff, 0.3);
-    g.audio.playOsc(720, 1440, 0.16, 'sine', 0.14, 0);
-    g.audio.playOsc(1440, 2160, 0.12, 'sine', 0.08, 0.06);
-    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.4, 80);
-    // arco del ingrediente al caldero
-    this._arc.life = 0.8;
+    this._poof(j.grp.position, j.col, 0.38);
+    if (this._wave) {
+      this._wave.position.copy(j.grp.position);
+      this._wave.material.color.setHex(j.col);
+      this._wave.scale.setScalar(1);
+      this._wave.visible = true;
+      this._waveT = 0.45;
+    }
+    // Nivel y color dinámico del caldero
+    this._cauldronLiquid.position.y = 0.24 + (this.entregados / 6) * 0.11;
+    this._cauldronLiquid.material.color.setHex(j.col);
+    this._calderoGlow.material.color.setHex(j.col);
+
+    g.audio.playOsc(620 + this.entregados * 65, 1380 + this.entregados * 80, 0.16, 'sine', 0.15, 0);
+    g.audio.playOsc(1240, 1980, 0.12, 'triangle', 0.09, 0.06);
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.48, 90);
+
+    // Arco luminoso del ingrediente al caldero 3D
+    this._arc.life = 0.72;
     this._arc.from = this._arc.from || new THREE.Vector3();
     this._arc.to = this._arc.to || new THREE.Vector3();
     this._arc.from.copy(j.grp.position);
-    this._arc.to.set(0, SC.topY + 0.42, -4.7);
+    this._arc.to.set(0, SC.topY + 0.50, -4.55);
+    this._arc.sp.material.color.setHex(j.col);
     this._arc.sp.visible = true;
     this._arc.ing = i;
-    // mago maestro de ceremonias: ¡lo tiene!
-    this._mcFlash('surprised', 1.6);
+
+    this._mcFlash('surprised', 1.5);
     const ING = RECETA_ING[i];
-    this._msg = tx('receta_ok', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
-    this._msgT = 1.6;
-    if (this.entregados >= 3) {
-      this._active = -1;                       // receta completa: erupción
+    if (this.entregados === 3) {
+      this._msg = tx('receta_r2');
+      this._msgT = 2.4;
     } else {
-      this._active = this.entregados;
+      this._msg = tx('receta_ok', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
+      this._msgT = 1.6;
     }
+    this._active = this.entregados >= 6 ? -1 : RECETA_ORDER[this.entregados];
     this._recetaDirty = true;
     this._hudDirty = true;
     this._ballOut();
@@ -2659,25 +2882,26 @@ class RecetaGrimorio extends PruebaMagia {
   _missJar(i) {
     const g = this.game;
     this.fallos++;
-    this._darkT[i] = this.L.jarDarkT;
+    this._darkT[i] = this.L.jarDarkT || 2.5;
     const j = this.jars[i];
     for (let k = 0; k < 3; k++) this._vapor(j.grp.position);
-    g.audio.playOsc(180, 90, 0.35, 'sawtooth', 0.16, 0);
-    this._mcFlash('hungry', 1.6);
+    // Rebote seguro hacia tu mesa (la bola sigue viva y jugable)
+    g.ball.vel.z = Math.max(2.6, Math.abs(g.ball.vel.z) * 0.85);
+    g.ball.vel.y = Math.max(1.2, g.ball.vel.y);
+    g.audio.playOsc(180, 95, 0.30, 'sawtooth', 0.15, 0);
+    this._mcFlash('hungry', 1.4);
     this._msg = tx('receta_fail');
     this._msgT = 1.8;
     this._hudDirty = true;
-    // la bola sigue viva: un fallo no castiga el lanzamiento
   }
 
   _onArcArrive() {
-    if (this.entregados >= 3) {
-      // receta COMPLETA → erupción del caldero
+    if (this.entregados >= 6) {
       this.phase = 'cierre';
       this._eruptT = 0;
-      this.calderoGlowT = 0;
       const g = this.game;
-      g.audio.playOsc(320, 980, 0.5, 'sine', 0.2, 0);
+      g.confettiBurst = Math.max(g.confettiBurst || 0, 4);
+      g.audio.playOsc(320, 1080, 0.55, 'sine', 0.2, 0);
       g.audio.playOsc(160, 60, 0.6, 'triangle', 0.14, 0.05);
       this._mcFlash('crazy', 2.6);
       this._msg = tx('receta_done');
@@ -2687,15 +2911,13 @@ class RecetaGrimorio extends PruebaMagia {
   }
 
   _cierreStep(dt) {
-    const g = this.game;
     this._eruptT += dt;
-    // columna de pócima + burbujas
-    const pulse = 0.6 + Math.sin(this._eruptT * 9) * 0.3;
+    const pulse = 0.65 + Math.sin(this._eruptT * 10) * 0.3;
     this._calderoGlow.material.opacity = Math.min(1, pulse + 0.3);
-    this._calderoGlow.scale.setScalar(0.7 + this._eruptT * 0.5);
-    if (Math.random() < dt * 14) {
-      this._poof(this._tA.set((Math.random() - 0.5) * 0.3, SC.topY + 0.5 + Math.random() * 0.6, -4.7),
-        Math.random() < 0.5 ? 0xaef0b6 : 0xf6d34c, 0.22);
+    this._calderoGlow.scale.setScalar(0.95 + this._eruptT * 0.6);
+    if (Math.random() < dt * 16) {
+      this._poof(this._tA.set((Math.random() - 0.5) * 0.4, SC.topY + 0.55 + Math.random() * 0.75, -4.55),
+        Math.random() < 0.5 ? 0x2ee66b : 0xf6d34c, 0.24);
     }
     if (this._eruptT >= 2.2) this._finish(true);
   }
@@ -2707,11 +2929,13 @@ class RecetaGrimorio extends PruebaMagia {
   _resetStats() {
     this.entregados = 0;
     this.fallos = 0;
-    this._active = 0;
+    this._active = RECETA_ORDER[0];
     this._darkT = [0, 0, 0];
+    this._jarCd = [0, 0, 0];
     this._lastSec = -1;
     this._hold = false;
     this._waiting = true;
+    this._hasPrevBall = false;
     this.spawnCd = 0.35;
   }
 
@@ -2771,75 +2995,127 @@ class BolaLocaEscape extends PruebaMagia {
     this._pictoT = 0;
     this._hue = 0;
     this._golden = null;
+    this._portalGrp = null;
+    this._portalDisc = null;
+    this._portalRing = null;
+    this._portalCd = 0;
+    this._portalT = 0;
+    this._shield = null;
+    this._shieldFlash = null;
+    this._shieldFlashT = 0;
     this.roturas = 0;
     this.cagesLocked = 0;
   }
 
   _buildScene() {
     const g = this.game;
-    // pictograma de estados (canvas redibujado por cambio)
+    // Pictograma de estados (canvas redibujado por cambio)
     this.pictoCv = magiaCanvas(256, 256);
     this.pictoTex = new THREE.CanvasTexture(this.pictoCv);
     this.pictoTex.colorSpace = THREE.SRGBColorSpace;
     this.picto = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.72, 0.72),
+      new THREE.PlaneGeometry(0.68, 0.68),
       new THREE.MeshBasicMaterial({ map: this.pictoTex, transparent: true, depthWrite: false }),
     );
-    this.picto.position.set(0, 2.02, -3.3);
+    this.picto.position.set(0, 2.08, -3.3);
     this.picto.visible = false;
     g.rig.add(this.picto);
-    // 3 JAULAS DE LUZ sobre el corredor
-    const bars = this._texJaula();
-    this._cageTex = bars;
+
+    // ESCUDO RÚNICO 3D de rebote al fondo (mantiene el rally vivo y rápido)
+    const shieldGrp = new THREE.Group();
+    const shBg = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 1.45),
+      new THREE.MeshBasicMaterial({
+        color: 0x6f42c1, transparent: true, opacity: 0.20, side: THREE.DoubleSide, depthWrite: false,
+      }),
+    );
+    shieldGrp.add(shBg);
+    const frameMat = new THREE.MeshBasicMaterial({ color: 0xb197fc });
+    const fH = new THREE.BoxGeometry(2.46, 0.05, 0.05);
+    const fV = new THREE.BoxGeometry(0.05, 1.50, 0.05);
+    const topB = new THREE.Mesh(fH, frameMat); topB.position.y = 0.725; shieldGrp.add(topB);
+    const botB = new THREE.Mesh(fH, frameMat); botB.position.y = -0.725; shieldGrp.add(botB);
+    const lftB = new THREE.Mesh(fV, frameMat); lftB.position.x = -1.20; shieldGrp.add(lftB);
+    const rgtB = new THREE.Mesh(fV, frameMat); rgtB.position.x = 1.20; shieldGrp.add(rgtB);
+    shieldGrp.position.set(0, SC.topY + 0.72, -4.65);
+    shieldGrp.visible = false;
+    g.rig.add(shieldGrp);
+    this._shield = shieldGrp;
+
+    this._shieldFlash = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0x7fe3ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    this._shieldFlash.scale.setScalar(0.85);
+    this._shieldFlash.visible = false;
+    g.rig.add(this._shieldFlash);
+
+    // ANILLO PORTAL 3D MÓVIL (diana bonus ×2 en el corredor)
+    const portalGrp = new THREE.Group();
+    this._portalRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.42, 0.045, 10, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd257 }),
+    );
+    portalGrp.add(this._portalRing);
+    this._portalDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.39, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0x38d9ff, transparent: true, opacity: 0.24, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false,
+      }),
+    );
+    portalGrp.add(this._portalDisc);
+    portalGrp.position.set(0, SC.topY + 0.78, -3.35);
+    portalGrp.visible = false;
+    g.rig.add(portalGrp);
+    this._portalGrp = portalGrp;
+
+    // 3 PRISIONES CRISTALINAS 3D (octaedro + 2 anillos giroscópicos cruzados)
     this._cages = [];
+    const cryGeo = new THREE.OctahedronGeometry(0.20, 0);
+    const r1Geo = new THREE.TorusGeometry(0.29, 0.022, 8, 28);
+    const r2Geo = new THREE.TorusGeometry(0.35, 0.015, 8, 28);
     for (let i = 0; i < 3; i++) {
       const grp = new THREE.Group();
-      const cyl = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.3, 0.3, 0.52, 18, 1, true),
-        new THREE.MeshBasicMaterial({
-          map: bars, transparent: true, depthWrite: false,
-          side: THREE.DoubleSide, opacity: 0.85, color: 0x9fe8ff,
-        }),
+      const crystal = new THREE.Mesh(
+        cryGeo,
+        new THREE.MeshBasicMaterial({ color: 0x38d9ff, transparent: true, opacity: 0.35, wireframe: false }),
       );
-      grp.add(cyl);
-      const fill = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.24, 0.24, 0.5, 18, 1, false),
-        new THREE.MeshBasicMaterial({
-          color: 0x7ee0ff, transparent: true, depthWrite: false,
-          opacity: 0.28, blending: THREE.AdditiveBlending,
-        }),
-      );
-      fill.scale.y = 0.001;      // el llenado sube con la racha
-      fill.position.y = -0.248;
-      grp.add(fill);
+      grp.add(crystal);
+      const r1 = new THREE.Mesh(r1Geo, new THREE.MeshBasicMaterial({ color: 0x9fe8ff }));
+      grp.add(r1);
+      const r2 = new THREE.Mesh(r2Geo, new THREE.MeshBasicMaterial({ color: 0xc9a6ff }));
+      r2.rotation.x = Math.PI / 2;
+      grp.add(r2);
       const glow = new THREE.Sprite(new THREE.SpriteMaterial({
         map: softTexture(), color: 0x7ee0ff, transparent: true,
         blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
       }));
-      glow.scale.setScalar(0.85);
+      glow.scale.setScalar(0.88);
       grp.add(glow);
-      const px = [-0.5, 0, 0.5][i];
-      grp.position.set(px, SC.topY + 1.06, -3.25 - i * 0.62);
+      const px = [-0.90, 0, 0.90][i];
+      grp.position.set(px, SC.topY + 1.32, -4.35);
       grp.visible = false;
       g.rig.add(grp);
-      this._cages.push({ grp, cyl, fill, glow, locked: false, x: px, z: -3.25 - i * 0.62 });
+      this._cages.push({ grp, crystal, r1, r2, glow, locked: false, x: px, z: -4.35 });
     }
-    // JAULA DORADA del cierre (envuelve al mago/sombrero)
-    this._golden = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.34, 0.34, 0.6, 18, 1, true),
-      new THREE.MeshBasicMaterial({
-        map: bars, transparent: true, depthWrite: false,
-        side: THREE.DoubleSide, opacity: 0.95, color: 0xf6d34c,
-      }),
-    );
-    this._golden.position.set(MAGIA.portal.x + SC.wizard.x, MAGIA.baseY + 0.78, SC.wizard.z);
-    this._golden.visible = false;
-    g.rig.add(this._golden);
+
+    // JAULA GIROSCÓPICA DORADA 3D del cierre (alrededor del sombrero del mago)
+    const goldGrp = new THREE.Group();
+    const gA = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.028, 10, 32), new THREE.MeshBasicMaterial({ color: 0xffd257 }));
+    const gB = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.028, 10, 32), new THREE.MeshBasicMaterial({ color: 0xffe9a8 }));
+    gB.rotation.y = Math.PI / 2;
+    const gC = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.022, 10, 32), new THREE.MeshBasicMaterial({ color: 0xf6d34c }));
+    gC.rotation.x = Math.PI / 2;
+    goldGrp.add(gA, gB, gC);
+    goldGrp.position.set(MAGIA.portal.x + SC.wizard.x, MAGIA.baseY + 0.78, SC.wizard.z);
+    goldGrp.visible = false;
+    g.rig.add(goldGrp);
+    this._golden = goldGrp;
+
     this._goldenGlow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: softTexture(), color: 0xf6d34c, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     }));
-    this._goldenGlow.scale.setScalar(1.0);
+    this._goldenGlow.scale.setScalar(1.05);
     this._goldenGlow.position.copy(this._golden.position);
     g.rig.add(this._goldenGlow);
     this._shrink = 0;
@@ -2847,6 +3123,9 @@ class BolaLocaEscape extends PruebaMagia {
 
   _hideScene() {
     if (this.picto) this.picto.visible = false;
+    if (this._shield) this._shield.visible = false;
+    if (this._shieldFlash) this._shieldFlash.visible = false;
+    if (this._portalGrp) this._portalGrp.visible = false;
     if (this._cages) for (const c of this._cages) c.grp.visible = false;
     if (this._golden) this._golden.visible = false;
     if (this._goldenGlow) this._goldenGlow.visible = false;
@@ -2867,11 +3146,13 @@ class BolaLocaEscape extends PruebaMagia {
     };
     kill(this.picto); this.picto = null;
     if (this.pictoTex) { this.pictoTex.dispose(); this.pictoTex = null; }
+    kill(this._shield); this._shield = null;
+    if (this._shieldFlash) { g.rig.remove(this._shieldFlash); if (this._shieldFlash.material) this._shieldFlash.material.dispose(); this._shieldFlash = null; }
+    kill(this._portalGrp); this._portalGrp = null;
     if (this._cages) { for (const c of this._cages) kill(c.grp); this._cages = null; }
     kill(this._golden); this._golden = null;
     if (this._goldenGlow) { g.rig.remove(this._goldenGlow); if (this._goldenGlow.material) this._goldenGlow.material.dispose(); }
     this._goldenGlow = null;
-    if (this._cageTex) { this._cageTex.dispose(); this._cageTex = null; }
   }
 
   _startPlayExtra() {
@@ -2883,16 +3164,25 @@ class BolaLocaEscape extends PruebaMagia {
     this.state = '';
     this._stPending = '';
     this._stT = 0;
+    this._portalCd = 0;
+    this._portalT = 0;
+    this._shieldFlashT = 0;
     this._stNext = (this.L.stateEveryMin + Math.random() *
       (this.L.stateEveryMax - this.L.stateEveryMin)) || 7;
     this.time = this.L.timeStart;
     for (const c of this._cages) {
       c.grp.visible = true;
       c.locked = false;
-      c.fill.scale.y = 0.001;
-      c.glow.material.opacity = 0.18;
-      c.cyl.material.color.setHex(0x9fe8ff);
+      c.crystal.scale.setScalar(0.55);
+      c.crystal.material.color.setHex(0x38d9ff);
+      c.crystal.material.opacity = 0.35;
+      c.r1.material.color.setHex(0x9fe8ff);
+      c.r2.material.color.setHex(0xc9a6ff);
+      c.glow.material.color.setHex(0x7ee0ff);
+      c.glow.material.opacity = 0.16;
     }
+    this._shield.visible = true;
+    this._portalGrp.visible = true;
     this.picto.visible = false;
     this._golden.visible = false;
     this._goldenGlow.visible = false;
@@ -3049,103 +3339,137 @@ class BolaLocaEscape extends PruebaMagia {
     }
     this._vortexStep(dt);
     this._stateStep(dt);
-    // jaulas vivas (pulso de la en curso)
-    const cur = this._cages[cagesIdx(this.cagesLocked)];
-    if (cur && !cur.locked) {
-      const pulse = 0.25 + Math.sin((this._haloT = (this._haloT || 0) + dt) * 4) * 0.12;
-      cur.glow.material.opacity = pulse;
+    this._portalT += dt;
+    if (this._portalCd > 0) this._portalCd -= dt;
+    if (this._portalGrp) {
+      this._portalGrp.position.x = Math.sin(this._portalT * 0.95) * 0.78;
+      this._portalGrp.position.y = SC.topY + 0.78 + Math.sin(this._portalT * 1.8) * 0.12;
+      this._portalRing.rotation.z += dt * 1.6;
+    }
+    if (this._shieldFlashT > 0 && this._shieldFlash) {
+      this._shieldFlashT -= dt;
+      this._shieldFlash.material.opacity = Math.max(0, this._shieldFlashT * 2.5);
+      if (this._shieldFlashT <= 0) this._shieldFlash.visible = false;
+    }
+    // Prisiones cristalinas giroscópicas 3D
+    const activeIdx = cagesIdx(this.cagesLocked);
+    for (let i = 0; i < this._cages.length; i++) {
+      const c = this._cages[i];
+      const spd = c.locked ? 1.8 : (i === activeIdx ? 2.6 : 0.9);
+      c.crystal.rotation.y += dt * spd;
+      c.r1.rotation.z += dt * spd * 1.1;
+      c.r1.rotation.x += dt * spd * 0.6;
+      c.r2.rotation.y -= dt * spd * 1.3;
+      if (!c.locked && i === activeIdx) {
+        c.glow.material.opacity = 0.28 + Math.sin(this._portalT * 4.5) * 0.14;
+      }
     }
     if (!this._waiting) {
       const ps = g.controllerPaddles && g.controllerPaddles[g.paddleHand];
       const pads = (g.renderer.xr.isPresenting && ps && ps.active) ? [ps] : [];
       const evs = g.events;
       evs.length = 0;
+      if (!this._hold) {
+        this._prevBallPos.copy(g.ball.pos);
+        this._hasPrevBall = true;
+      }
       stepPhysics(dt, g.ball, pads, evs, this._extra);
       if (this._hold) {
         this._holdStep(dt, pads, evs);
       } else {
         let paddleHit = false;
         for (const e of evs) {
-          if (e.type === 'paddle') { paddleHit = true; }
-          else if (e.type === 'table') {
-            g.audio.tableBounce(0, Math.min(1, (e.speed || 1) / 5));
-          }
+          if (e.type === 'paddle') paddleHit = true;
+          else if (e.type === 'table') g.audio.tableBounce(0, Math.min(1, (e.speed || 1) / 5));
         }
         if (paddleHit) this._onPlayerHit();
+        // Comprobación continua del Anillo Portal 3D móvil (Carga crítica ×2)
+        if (this._hasPrevBall && this._portalCd <= 0 && this._portalGrp &&
+            this._segHitPlaneZ(this._prevBallPos, g.ball.pos, this._portalGrp.position.z, this._tA)) {
+          const dx = this._tA.x - this._portalGrp.position.x;
+          const dy = this._tA.y - this._portalGrp.position.y;
+          if (dx * dx + dy * dy <= 0.48 * 0.48) {
+            this._portalCd = 0.65;
+            this._poof(this._tA, 0xffd257, 0.45);
+            g.audio.playOsc(780, 1560, 0.18, 'triangle', 0.16, 0);
+            if (g.renderer.xr.isPresenting) {
+              g.haptic(g.paddleHand, 0.6, 80);
+              window.setTimeout(() => g.haptic(g.paddleHand, 0.45, 70), 110);
+            }
+            this._msg = tx('escape_portal_x2');
+            this._msgT = 1.6;
+            this._addCharge(2);
+          }
+        }
         this._statePhysics(dt);
         this._checkLost(dt);
       }
       this._trailStep(dt);
     }
-    // la bola loca NO se queda lejos para siempre (red v2.65 del corredor)
     if (!this._waiting && !this._hold && g.ball.pos.z < -0.45) {
       this._farT = (this._farT || 0) + dt;
-      if (this._farT > 5) {
+      if (this._farT > 4.5) {
         const sp = Math.max(g.ball.vel.length(), this.L.minReturnSpeed || 2.8);
-        g.ball.vel.set((Math.random() - 0.5) * 0.7,
-          Math.max(0.8, Math.abs(g.ball.vel.y) * 0.4), sp * 0.92).setLength(sp);
+        g.ball.vel.set((Math.random() - 0.5) * 0.6,
+          Math.max(0.9, Math.abs(g.ball.vel.y) * 0.4), sp * 0.94).setLength(sp);
         this._farT = 0;
       }
     } else this._farT = 0;
   }
 
-  _onPlayerHit() {
+  _addCharge(amount) {
     const g = this.game;
-    if (this.phase !== 'play') return;         // MAGIA2: sin golpes fuera del rally
-    this.racha++;
-    this.hitsSinceSpawn++;
-    this.score += 10;
-    g.audio.playOsc(300 + Math.min(8, this.racha) * 60, 900, 0.1, 'sine', 0.12, 0);
-    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.35, 60);
-    // ¿jaula completada? (guard: la jaula del índice ya puede estar cerrada
-    // con el tope de jaulas alcanzado — nunca re-llenar una candada)
+    if (this.phase !== 'play') return;
+    this.racha += amount;
+    this.score += amount * 15;
     const idx = cagesIdx(this.cagesLocked);
     const pend = this._cages[idx];
-    if (pend && pend.locked) { this._hudDirty = true; return; }
+    if (!pend || pend.locked) { this._hudDirty = true; return; }
     const need = this.L.cageHits[idx];
     if (need !== undefined && this.racha >= need) {
-      const c = this._cages[idx];
-      c.locked = true;
-      c.cagesLockedAt = this.racha;
-      c.fill.scale.y = 1;
-      c.fill.position.y = 0;
-      c.glow.material.opacity = 0.95;
-      c.glow.material.color.setHex(0xf6d34c);
-      c.cyl.material.color.setHex(0xf6d34c);
+      pend.locked = true;
+      pend.crystal.scale.setScalar(1.12);
+      pend.crystal.material.color.setHex(0xffd257);
+      pend.crystal.material.opacity = 0.96;
+      pend.r1.material.color.setHex(0xffd257);
+      pend.r2.material.color.setHex(0xffe9a8);
+      pend.glow.material.color.setHex(0xf6d34c);
+      pend.glow.material.opacity = 0.92;
       this.cagesLocked++;
-      g.audio.playOsc(660, 1980, 0.3, 'sine', 0.16, 0);
-      g.audio.playOsc(990, 1320, 0.2, 'sine', 0.1, 0.1);
-      this._poof(this._tA.set(c.x, c.grp.position.y, c.z), 0xf6d34c, 0.4);
+      g.audio.playOsc(660, 1980, 0.32, 'sine', 0.16, 0);
+      g.audio.playOsc(990, 1320, 0.22, 'sine', 0.11, 0.1);
+      this._poof(this._tA.set(pend.x, pend.grp.position.y, pend.z), 0xf6d34c, 0.46);
       this._msg = tx('escape_cage', { n: this.cagesLocked });
       this._msgT = 2.2;
-      this._mcFlash('laughing', 1.8);   // MAGIA2: la risa SONIDA sólo en el cierre
+      this._mcFlash('laughing', 1.8);
       if (this.cagesLocked >= 3) {
         this._startCierre();
         return;
       }
       this.dryStreak = 0;
       this._hudDirty = true;
-    } else {
-      this._hudDirty = true;
+      return;
     }
-    // llenado visible de la jaula en curso
-    const cur = this._cages[cagesIdx(this.cagesLocked)];
-    if (cur && !cur.locked) {
-      const prev = this.cagesLocked > 0 ? this.L.cageHits[this.cagesLocked - 1] : 0;
-      const frac = Math.min(1, (this.racha - prev) /
-        Math.max(1, this.L.cageHits[this.cagesLocked] - prev));
-      cur.fill.scale.y = Math.max(0.001, frac);
-      cur.fill.position.y = -0.25 + 0.25 * frac;
-    }
+    const prev = this.cagesLocked > 0 ? this.L.cageHits[this.cagesLocked - 1] : 0;
+    const frac = Math.min(1, (this.racha - prev) / Math.max(1, need - prev));
+    pend.crystal.scale.setScalar(0.55 + frac * 0.50);
+    pend.crystal.material.opacity = 0.35 + frac * 0.55;
+    this._hudDirty = true;
+  }
+
+  _onPlayerHit() {
+    const g = this.game;
+    if (this.phase !== 'play') return;
+    this.hitsSinceSpawn++;
+    g.audio.playOsc(300 + Math.min(8, this.racha) * 60, 900, 0.1, 'sine', 0.12, 0);
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.35, 60);
+    this._addCharge(1);
   }
 
   _onLost() {
-    // racha cortada: ¿en seco? (cero golpes desde el recambio)
     if (this.hitsSinceSpawn === 0 && !this._hold) {
       this.dryStreak++;
-      if (this.dryStreak >= 2) {
-        this._breakCage();
-      }
+      if (this.dryStreak >= 2) this._breakCage();
     } else {
       this.dryStreak = 0;
     }
@@ -3157,39 +3481,38 @@ class BolaLocaEscape extends PruebaMagia {
     this.dryStreak = 0;
     const idx = cagesIdx(this.cagesLocked);
     const prev = this.cagesLocked > 0 ? this.L.cageHits[this.cagesLocked - 1] : 0;
-    this.racha = prev;
+    this.racha = Math.max(prev, this.racha - 2);
     this.roturas++;
     const cur = this._cages[idx];
     if (cur) {
-      cur.fill.scale.y = 0.001;
-      cur.fill.position.y = -0.248;
-      // explosión de la jaula
-      for (let k = 0; k < 4; k++) {
+      const frac = Math.min(1, (this.racha - prev) / Math.max(1, (this.L.cageHits[idx] || 4) - prev));
+      cur.crystal.scale.setScalar(0.55 + frac * 0.50);
+      cur.crystal.material.opacity = 0.35 + frac * 0.55;
+      for (let k = 0; k < 3; k++) {
         this._poof(this._tA.set(cur.x + (Math.random() - 0.5) * 0.3,
-          cur.grp.position.y + (Math.random() - 0.5) * 0.3, cur.z),
-          0x9fe8ff, 0.26);
+          cur.grp.position.y + (Math.random() - 0.5) * 0.3, cur.z), 0x9fe8ff, 0.28);
       }
     }
-    g.audio.playOsc(140, 52, 0.5, 'sawtooth', 0.2, 0);
-    g.audio.playOsc(70, 40, 0.55, 'triangle', 0.16, 0.04);
-    this._mcFlash('panic', 2.0);
+    g.audio.playOsc(140, 52, 0.45, 'sawtooth', 0.18, 0);
+    this._mcFlash('panic', 1.8);
     this._msg = tx('escape_break');
-    this._msgT = 2.2;
+    this._msgT = 2.0;
     this._hudDirty = true;
   }
 
-  /** CIERRE: la bola se encoge en el SOMBRERO del mago + jaula dorada + risa. */
+  /** CIERRE: la bola se encoge en el SOMBRERO del mago + jaula giroscópica dorada 3D. */
   _startCierre() {
     const g = this.game;
     this.phase = 'cierre';
     this._shrink = 0;
     this._hold = false;
     this.picto.visible = false;
+    if (this._portalGrp) this._portalGrp.visible = false;
     this.state = '';
     this._applyStateSkin();
+    g.confettiBurst = Math.max(g.confettiBurst || 0, 5);
     this._golden.visible = true;
     this._goldenGlow.visible = true;
-    this._golden.material.opacity = 0.0;
     this._golden.scale.setScalar(0.2);
     this._msg = tx('escape_done');
     this._msgT = 3.0;
@@ -3200,31 +3523,43 @@ class BolaLocaEscape extends PruebaMagia {
     const g = this.game;
     this._shrink += dt;
     const k = Math.min(1, this._shrink / 2.4);
-    // la bola vuela al sombrero del mago y se encoge
     const hat = this._tA.set(MAGIA.portal.x + SC.wizard.x, MAGIA.baseY + 0.78, SC.wizard.z);
     const b = g.ball;
     b.pos.lerp(hat, Math.min(1, dt * 3.2));
-    const sc = Math.max(0.05, (1 - k)) * 1;
+    const sc = Math.max(0.05, 1 - k);
     g.ballMesh.scale.setScalar(sc * (this.L.grandeScale * 0.5));
     if (g.ballMesh.position) g.ballMesh.position.copy(b.pos);
-    // jaula dorada creciendo alrededor del sombrero
-    this._golden.material.opacity = Math.min(0.95, k * 1.6);
-    this._golden.scale.setScalar(0.2 + k * 0.8);
-    this._golden.rotation.y += dt * 2.2;
-    this._goldenGlow.material.opacity = Math.min(0.8, k);
+    this._golden.scale.setScalar(0.2 + k * 0.85);
+    this._golden.rotation.y += dt * 2.4;
+    this._golden.rotation.x += dt * 1.4;
+    this._goldenGlow.material.opacity = Math.min(0.85, k);
     if (this._shrink > 1.0 && !this._laughed) {
       this._laughed = true;
       this.ctrl._playLaugh();
     }
-    if (Math.random() < dt * 8) {
+    if (Math.random() < dt * 10) {
       this._poof(this._tB.copy(hat).add(this._tC.set(
         (Math.random() - 0.5) * 0.4, Math.random() * 0.4, (Math.random() - 0.5) * 0.3)),
-        0xf6d34c, 0.2);
+        0xf6d34c, 0.22);
     }
-    if (this._shrink >= 3.4) this._finish(true);
+    if (this._shrink >= 3.2) this._finish(true);
   }
 
-  _extraCollide() { /* sin dianas: el corredor basta */ }
+  _extraCollide(ball) {
+    // Escudo Rúnico 3D al fondo: devuelve la bola siempre con destello hacia tu mesa
+    if (ball.pos.z <= -4.58 && ball.vel.z < 0) {
+      ball.pos.z = -4.56;
+      ball.vel.z = Math.max(2.9, -ball.vel.z * 0.92);
+      ball.vel.y = Math.max(1.25, ball.vel.y);
+      ball.vel.x *= 0.88;
+      if (this._shieldFlash) {
+        this._shieldFlash.position.set(ball.pos.x, ball.pos.y, -4.60);
+        this._shieldFlash.visible = true;
+        this._shieldFlashT = 0.35;
+      }
+      this._tok(ball.pos.x);
+    }
+  }
   _onFloorBounce() { /* el bote limpio lo cuenta _onPlayerHit (pala) */ }
   _onArcArrive() { /* sin arcos en esta prueba */ }
 

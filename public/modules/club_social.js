@@ -294,6 +294,8 @@ export class ClubSocialScene {
     this._mirrorBgTex = null;
     this._mirrorGlassTex = null;
     this._mirrorFrameMats = [];
+    this._mirrorCheckT = 0;
+    this._mirrorCatWait = false;
 
     // Presencia remota adaptativa (Bloque 3: hasta 9 companeros, LOD0/LOD1)
     this._peerSlots = [];
@@ -332,6 +334,7 @@ export class ClubSocialScene {
     this._vTmp3 = new THREE.Vector3();
     this._qTmp = new THREE.Quaternion();
     this._qTmp2 = new THREE.Quaternion();
+    this._qDeltaTmp = new THREE.Quaternion();
     this._eTmp = new THREE.Euler(0, 0, 0, 'YXZ');
     this._matDummy = new THREE.Object3D();
 
@@ -1440,13 +1443,28 @@ export class ClubSocialScene {
     // Contenedor del clon reflejado del propio avatar 3D (mira a -X hacia el usuario)
     const avRoot = new THREE.Group();
     avRoot.name = 'clubMirrorAvatarRoot';
-    avRoot.position.set(6.56, 0.05, -3.35);
+    avRoot.position.set(6.50, 0.05, -3.35);
     avRoot.rotation.set(0, -Math.PI / 2, 0);
     avRoot.visible = false;
     grp.add(avRoot);
     this._mirrorAvatarRoot = avRoot;
 
-    // Cristal translucido frontal con sutil brillo diagonal
+    // Luz radial suave en el suelo del nicho (reutiliza _zoneGlowTex, 0 PointLights)
+    if (this._zoneGlowTex) {
+      const mGlow = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.70, 1.70),
+        new THREE.MeshBasicMaterial({
+          map: this._zoneGlowTex, color: 0xe6e0ff, transparent: true, opacity: 0.30,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        }),
+      );
+      mGlow.position.set(6.20, 0.02, -3.35);
+      mGlow.rotation.x = -Math.PI / 2;
+      mGlow.renderOrder = 1;
+      grp.add(mGlow);
+    }
+
+    // Cristal translucido frontal con sutil brillo diagonal (sin tapar el avatar)
     const gCv = document.createElement('canvas');
     gCv.width = 256; gCv.height = 384;
     const gc = gCv.getContext('2d');
@@ -1464,7 +1482,7 @@ export class ClubSocialScene {
     this._mirrorGlassTex = gTex;
     const glass = new THREE.Mesh(
       new THREE.PlaneGeometry(1.50, 2.20),
-      new THREE.MeshBasicMaterial({ map: gTex, transparent: true, opacity: 0.72, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: gTex, transparent: true, opacity: 0.18, depthWrite: false }),
     );
     glass.position.set(6.22, 1.18, -3.35);
     glass.rotation.y = -Math.PI / 2;
@@ -1536,10 +1554,42 @@ export class ClubSocialScene {
     });
   }
 
+  _measureAvatarWorldBox(root) {
+    root.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const tmpBox = new THREE.Box3();
+    const tmpV = new THREE.Vector3();
+    root.traverse((o) => {
+      if (o.isMesh && o.geometry) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (o.geometry.boundingBox && !o.geometry.boundingBox.isEmpty()) {
+          tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+          box.union(tmpBox);
+        }
+      }
+    });
+    const sz = new THREE.Vector3();
+    if (!box.isEmpty()) box.getSize(sz);
+    // Fallback por huesos si el mesh aún no reporta tamaño válido
+    if (box.isEmpty() || !Number.isFinite(sz.y) || sz.y < 0.05) {
+      box.makeEmpty();
+      root.traverse((o) => {
+        if (o.isBone || /mixamorig:/i.test(o.name || '')) {
+          o.getWorldPosition(tmpV);
+          box.expandByPoint(tmpV);
+        }
+      });
+    }
+    return box;
+  }
+
   _loadNormalizedAvatarGLB(avId, onReady) {
-    const url = this._resolveAvatarUrl(avId);
-    const loader = createOptimizedGLTFLoader(this.game && this.game.renderer ? this.game.renderer : null);
-    const isQ2 = !!(this.game && this.game.perf && this.game.perf.isQ2);
+    const g = this.game;
+    const def = (g && typeof g._av3Def === 'function') ? g._av3Def(avId) : null;
+    const targetH = (def && Number.isFinite(def.alturaM) && def.alturaM > 0.8) ? def.alturaM : 1.72;
+    const url = (def && def.url) ? def.url : 'assets/avatares/maquina.glb';
+    const loader = createOptimizedGLTFLoader(g && g.renderer ? g.renderer : null);
+    const isQ2 = !!(g && g.perf && g.perf.isQ2);
     const maxAniso = isQ2 ? 2 : 4;
     loader.load(
       url,
@@ -1547,6 +1597,9 @@ export class ClubSocialScene {
         try {
           const model = gltf && gltf.scene;
           if (!model) { onReady(null, null); return; }
+          const wrap = new THREE.Group();
+          wrap.add(model);
+          wrap.updateMatrixWorld(true);
           const bones = {};
           model.traverse((o) => {
             if (o.isBone || /mixamorig:/i.test(o.name || '')) {
@@ -1558,31 +1611,47 @@ export class ClubSocialScene {
               }
             }
             if (!o.isMesh) return;
+            // b_female.glb / basico.glb traen scale [100,100,100] con vértices de 1 cm ->
+            // frustumCulled=false evita que Three.js los descarte en el espejo.
+            o.frustumCulled = false;
             o.castShadow = false;
             o.receiveShadow = false;
+            if (o.isSkinnedMesh && o.skeleton && typeof o.skeleton.update === 'function') {
+              try { o.skeleton.update(); } catch { /* */ }
+            }
             const mats = Array.isArray(o.material) ? o.material : [o.material];
             for (const m of mats) {
               if (!m) continue;
               if (m.map) m.map.anisotropy = Math.min(maxAniso, m.map.anisotropy || maxAniso);
+              if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.6;
+              if (m.emissive && m.emissive.isColor) {
+                if ((m.emissiveIntensity || 0) < 0.28) {
+                  m.emissive.setHex(0x1f2636);
+                  m.emissiveIntensity = 0.28;
+                }
+              }
             }
           });
-          // Normalizar altura a 1.72 m con pies apoyados en y = 0
-          const box = new THREE.Box3().setFromObject(model);
+          // Medir bounds reales tras updateMatrixWorld(true) (incluye scale 100 de Mixamo/Tripo)
+          const box = this._measureAvatarWorldBox(wrap);
           const sz = new THREE.Vector3();
           box.getSize(sz);
-          if (sz.y > 0.05 && Number.isFinite(sz.y)) {
-            const sc = 1.72 / sz.y;
-            model.scale.setScalar(sc);
-            model.updateMatrixWorld(true);
-            const box2 = new THREE.Box3().setFromObject(model);
-            model.position.y -= box2.min.y;
-            const cx = (box2.min.x + box2.max.x) * 0.5;
-            const cz = (box2.min.z + box2.max.z) * 0.5;
-            model.position.x -= cx;
-            model.position.z -= cz;
+          if (!box.isEmpty() && sz.y > 0.05 && Number.isFinite(sz.y)) {
+            const sc = targetH / sz.y;
+            model.scale.multiplyScalar(sc);
+            wrap.updateMatrixWorld(true);
+            const box2 = this._measureAvatarWorldBox(wrap);
+            if (!box2.isEmpty()) {
+              model.position.y -= box2.min.y;
+              const cx = (box2.min.x + box2.max.x) * 0.5;
+              const cz = (box2.min.z + box2.max.z) * 0.5;
+              model.position.x -= cx;
+              model.position.z -= cz;
+            }
           }
-          onReady(model, bones);
-        } catch {
+          onReady(wrap, bones);
+        } catch (err) {
+          console.warn('[ClubSocial] error normalizando avatar espejo:', err);
           onReady(null, null);
         }
       },
@@ -1594,6 +1663,16 @@ export class ClubSocialScene {
   _syncMirrorAvatar() {
     if (!this._mirrorAvatarRoot || this._mirrorLoading) return;
     const g = this.game;
+    if (g && typeof g._av3AsegurarCatalogo === 'function' && !this._mirrorCatWait) {
+      const catP = g._av3AsegurarCatalogo();
+      if (catP && typeof catP.then === 'function') {
+        this._mirrorCatWait = true;
+        catP.then(() => {
+          this._mirrorCatWait = false;
+          if (this.active) this._syncMirrorAvatar();
+        }).catch(() => { this._mirrorCatWait = false; });
+      }
+    }
     const avId = (g && typeof g.miAvatar3DId === 'function') ? g.miAvatar3DId() : 'maquina';
     if (this._mirrorModel && this._mirrorSkinId === avId) return;
     this._mirrorLoading = true;
@@ -1617,10 +1696,25 @@ export class ClubSocialScene {
     });
   }
 
-  _updateAvatarMirror() {
+  _applyMirrorBoneWorldDelta(entry, qDeltaWorld) {
+    if (!entry || !entry.bone || !entry.bone.parent) return;
+    const p = entry.bone.parent;
+    p.getWorldQuaternion(this._qTmp);
+    this._qTmp2.copy(this._qTmp).invert().multiply(qDeltaWorld).multiply(this._qTmp).multiply(entry.rest);
+    entry.bone.quaternion.copy(this._qTmp2);
+  }
+
+  _updateAvatarMirror(dt) {
     const ar = this._mirrorAvatarRoot;
     const g = this.game;
     if (!ar || !g) return;
+    // Vigilar si el usuario equipó otro avatar en Mi Perfil (cada ~0.6 s)
+    this._mirrorCheckT += dt || 0.016;
+    if (this._mirrorCheckT >= 0.6) {
+      this._mirrorCheckT = 0;
+      const curId = (typeof g.miAvatar3DId === 'function') ? g.miAvatar3DId() : 'maquina';
+      if (curId !== this._mirrorSkinId && !this._mirrorLoading) this._syncMirrorAvatar();
+    }
     if (g.clubMatchActive || !this._mirrorModel) {
       if (ar.visible) ar.visible = false;
       return;
@@ -1630,7 +1724,7 @@ export class ClubSocialScene {
     cam.getWorldPosition(this._vTmp1);
     this.root.worldToLocal(this._vTmp1);
     const dist = Math.hypot(this._vTmp1.x - 6.22, this._vTmp1.z + 3.35);
-    if (dist > 5.5) {
+    if (dist > 8.5) {
       if (ar.visible) ar.visible = false;
       return;
     }
@@ -1638,7 +1732,7 @@ export class ClubSocialScene {
     ar.position.z = THREE.MathUtils.clamp(this._vTmp1.z, -3.78, -2.92);
     ar.position.y = 0.05 + THREE.MathUtils.clamp(this._vTmp1.y - 1.58, -0.32, 0.14);
 
-    // Reflejo de cabeza/cuello y brazos (Zero-GC)
+    // Reflejo seguro en espacio mundo (compatible con rigs Mixamo Hips -90°)
     const bones = this._mirrorBones;
     if (!bones) return;
     cam.getWorldQuaternion(this._qTmp);
@@ -1646,31 +1740,30 @@ export class ClubSocialScene {
     const yawMirror = THREE.MathUtils.clamp(-this._eTmp.y * 0.45, -0.45, 0.45);
     const pitchMirror = THREE.MathUtils.clamp(this._eTmp.x * 0.45, -0.30, 0.30);
     if (bones.head) {
-      this._qTmp2.setFromEuler(this._eTmp.set(pitchMirror * 0.7, yawMirror * 0.7, 0, 'YXZ'));
-      bones.head.bone.quaternion.copy(bones.head.rest).multiply(this._qTmp2);
+      this._qDeltaTmp.setFromEuler(this._eTmp.set(pitchMirror * 0.7, yawMirror * 0.7, 0, 'YXZ'));
+      this._applyMirrorBoneWorldDelta(bones.head, this._qDeltaTmp);
     }
     if (bones.neck) {
-      this._qTmp2.setFromEuler(this._eTmp.set(pitchMirror * 0.3, yawMirror * 0.3, 0, 'YXZ'));
-      bones.neck.bone.quaternion.copy(bones.neck.rest).multiply(this._qTmp2);
+      this._qDeltaTmp.setFromEuler(this._eTmp.set(pitchMirror * 0.3, yawMirror * 0.3, 0, 'YXZ'));
+      this._applyMirrorBoneWorldDelta(bones.neck, this._qDeltaTmp);
     }
     if (g.renderer?.xr?.isPresenting && g.grips) {
       const headY = this._vTmp1.y;
-      // Espejo real: mando derecho (1) mueve brazo izquierdo del reflejo y viceversa
       const rGrip = g.grips[1];
       const lGrip = g.grips[0];
       if (bones.leftarm && rGrip && g.connected && g.connected[1]) {
         rGrip.getWorldPosition(this._vTmp2);
         this.root.worldToLocal(this._vTmp2);
         const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
-        this._qTmp2.setFromEuler(this._eTmp.set(-lift, 0, -lift * 0.25, 'YXZ'));
-        bones.leftarm.bone.quaternion.copy(bones.leftarm.rest).multiply(this._qTmp2);
+        this._qDeltaTmp.setFromEuler(this._eTmp.set(-lift, 0, -lift * 0.25, 'YXZ'));
+        this._applyMirrorBoneWorldDelta(bones.leftarm, this._qDeltaTmp);
       }
       if (bones.rightarm && lGrip && g.connected && g.connected[0]) {
         lGrip.getWorldPosition(this._vTmp2);
         this.root.worldToLocal(this._vTmp2);
         const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
-        this._qTmp2.setFromEuler(this._eTmp.set(-lift, 0, lift * 0.25, 'YXZ'));
-        bones.rightarm.bone.quaternion.copy(bones.rightarm.rest).multiply(this._qTmp2);
+        this._qDeltaTmp.setFromEuler(this._eTmp.set(-lift, 0, lift * 0.25, 'YXZ'));
+        this._applyMirrorBoneWorldDelta(bones.rightarm, this._qDeltaTmp);
       }
     }
   }
@@ -2163,7 +2256,7 @@ export class ClubSocialScene {
     if (this._vsAiBtn) this._vsAiBtn.scale.setScalar(this._hoveredHit === this._vsAiBtn ? 1.08 : 1.0);
     if (this._wallMusBtn) this._wallMusBtn.scale.setScalar(this._hoveredHit === this._wallMusBtn ? 1.08 : 1.0);
     if (this._wallVozBtn) this._wallVozBtn.scale.setScalar(this._hoveredHit === this._wallVozBtn ? 1.08 : 1.0);
-    this._updateAvatarMirror();
+    this._updateAvatarMirror(dt);
     this._updatePeers(dt);
   }
 

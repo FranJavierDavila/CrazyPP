@@ -17,7 +17,7 @@ import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
 GOLDEN = "eeea3fe94da0a344a25d4598a1a31d121f77736cbfa23263796e591fa1dd2fdb"
-GOLDEN_IK = "c514fae0ddeebde20b67bc08c84b96e9a81af2b9dee49bb4284f28f71092d977"
+GOLDEN_IK = "0f1d997671dc61650780f8991d1a37fd9bdc2d8e1a9009c767064b5779031471"
 TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
     "maquina": 1082280, "basico": 562212, "b_female": 652452, "clown": 584692,
     "wizard": 1113776, "forajido": 847184, "zombi": 1346816, "astro": 668284,

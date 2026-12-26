@@ -18,7 +18,7 @@ Todo agente DEBE:
 | Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | merged | 2026-12-21 |
 | BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | merged | 2026-12-21 |
 | Caducidad de superpoderes: la norma del dueño en TODO el registro de poderes (SUPCAD1 · fase 329) | w/superpoderes-caducidad | zcode-sup | merged | 2026-12-22 |
-| Escenario social: CLUB del dueño como arena del Hall (CLUB1 · fase 338) | w/club-social | zcode-club | PR abierto | 2026-12-27 |
+| Escenario social: CLUB del dueño como arena del Hall (CLUB1 · fase 338) | w/club-social | zcode-club | merged | 2026-12-27 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -500,3 +500,25 @@ documentados: pageerror isReady + 404 shop_en.png + CORS presencia externa
 Física c04/c05 y árbitro c06 INTACTOS (2cefe047). PUSH + PR PENDIENTES DEL
 GIT_TOKEN del dueño (el PAT de la ronda anterior murió a mitad de sesión —
 todo el trabajo quedó comitado en la rama local w/club-social).
+
+CLUB1 · CIERRE DE RONDA Y DEPLOY (27-12): PAT fresco del dueño → PUSH
+(71559fc + f5376c1) + PR #16 + REBASE sobre el tip vivo 1775eff (MAGIA2 ·
+3.19.10-MAGIA2, ronda paralela de la ventana sin GIT_TOKEN — conflictos de
+sello en 5 ficheros resueltos por la norma: MAGIA2 conserva posición y
+dígito, CLUB1 toma 3.19.11/fase 338; worklog §211 intacto, sección propia
+§203→§212; manifests fusionados — magia v33) + re-estampado _sello_club1.py
+v2 + QA re-verde tras el rebase (arnés 21/0 · PERF 651/651 · node --check 8
+bloques+c08+audio) + build_zip.py 4 ZIPs v31911-club1 (COMPLETO 424,5 MB ·
+ligera 102,3 · CF 194,8 · SOLO) + hub re-anclado 3×sello+3×tag con tamaños
+reales + Release v3.19.11-CLUB1 + DEPLOY staging pages 6c35f7abe (1100
+ficheros · 204,3 MB · smoke 260 peticiones/0 fallos/0 pageerrors nuevos —
+isReady preexistente AAA-7 tolerado con contabilidad, mecanismo
+PREEXISTENTES espejo de club_arnes.py; deploy_pages.py 19ef670) + CDN TODO
+OK 75/0 al dígito (game.html byte-exacto eeea3fe9 · sw
+crazypp-v3.19.11-CLUB1 · avatar_ik 0f1d9976 al sha real — GOLDEN_IK
+obsoleto de rondas anteriores corregido, ee390064 · bloque 9 CLUB1 verde)
+— el deploy publica TAMBIÉN a MAGIA2 (su pendiente §211-CIERRE queda
+cumplido: el CDN ya no sirve GANA1) · MERGE del PR #16 por API (6b01bc6) ·
+respaldo main→proyecto al día (6b01bc6). Pendiente del dueño: validar el
+club en el casco (recarga forzada por el CACHE crazypp-v3.19.11-CLUB1 ·
+badge V3.19.11-CLUB1) + sesión P1 de FLU1 (stage_fps).

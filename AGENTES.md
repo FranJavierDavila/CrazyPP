@@ -18,6 +18,7 @@ Todo agente DEBE:
 | Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | merged | 2026-12-21 |
 | BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | merged | 2026-12-21 |
 | Caducidad de superpoderes: la norma del dueño en TODO el registro de poderes (SUPCAD1 · fase 329) | w/superpoderes-caducidad | zcode-sup | merged | 2026-12-22 |
+| Escenario social: CLUB del dueño como arena del Hall (CLUB1 · fase 337) | w/club-social | zcode-club | trabajando | 2026-12-27 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -437,3 +438,32 @@ DESPLEGADO 24-12: main:proyecto + Pages 3.19.9-GANA1 EN VIVO
 (fuente_commit 070a2cdb · game byte-exacto 6ffffea8…) · verificador CDN
 TODO OK (bloques 1-8, voz 6/6 + GANA1 10/10) · Release v3.19.9-GANA1
 con los 4 ZIPs.
+
+CLUB1 (w/club-social · zcode-club · 2026-12-27): registro previo al trabajo
+(NORMA §2). Encargo del dueño: «te voy a pasar un modelo del club de ping
+pong como escenario para una parte social... el modelo tenga materiales
+realistas y un mayor realismo en general para que parezca un entorno
+ultrarrealista, pero respetando lo que ya está creado, y mejorando su
+apariencia general». Asset recibido: upload CLUB.glb (47,9 MB · 3ds Max 2026
+vía Babylon · 17 mallas · 9 materiales · 6 texturas embebidas de hasta
+26,5 MB · sin animaciones ni luces). Diagnóstico inicial (sólo lectura):
+(1) materiales metálicos planos — Club1/Clib2 (carcasa y muebles, TODO el
+interior) con metallic=1/roughness=1 se ven como metal mate gris; Terreno y
+blanco con roughness=0 (espejo perfecto); (2) 2 texturas PNG sin comprimir
+(16,5 MB + 26,5 MB) — inviable en el casco; (3) pantallas (Estrategias/
+Relax) sin textura ni emissive (apagadas); (4) los 10 planos Player1..10
+comparten posición EXACTA (z-fighting); el diseño es correcto en metros
+(Y-up · carcasa 14,0×4,49×12,0 · muro de jugadores 5×2 y HallOfFame
+verticales en la pared derecha · LOGO 2×2 en la pared frontal · Dummy_Mesa
+ancla en (0,0,−1,5)). PLAN: optimizar con el pipeline AAA-7 (meshopt +
+KTX2 embebido vía ktx2-encoder/sharp, texturas ≤2048) hasta
+assets/club/CLUB.glb dentro del presupuesto de arena (≤3,5 MB · ≤25 draw
+calls · ≤40k tris); carga como arena del HALL vía createOptimizedGLTFLoader
++ prepareBakedArenaScene (sin PointLight, castShadow=false, matrices
+congeladas, aniso ≤4) con kill-switch __PP_CLUB_TUNE (off = hall actual
+byte a byte, fallback suave si el GLB no llega); reubicar las 4 placas
+interactivas del hall (gloria · pulso · racha · música) sobre las
+superficies del club y apagar las 2 lamparitas del hall (el club trae su
+propio ambiente); preset IBL «club» en ARENA_IBL_PRESETS y preset acústico
+«club» en ARENA_ACOUSTICS (AAA-1). Física c04/c05 y árbitro INTACTOS
+(2cefe047) — la ronda toca arte de escenario y carga, nada de motor.

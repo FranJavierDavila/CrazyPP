@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AVT5 · verificación CDN al dígito del deploy 3.19.9-GANA1 (fase 335, salas
+"""AVT5 · verificación CDN al dígito del deploy 3.19.11-CLUB1 (fase 335, salas
 de campeonato + voz completa del rival + arranque sin crash).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
@@ -11,12 +11,13 @@ Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  6) index.html portada con sello V3.19.7-F334
  7) VOZ del rival: cableado risa/enfado en los 3 champs + assets al byte
  8) GANA1: sección GANANCIAS + topeActivo() servidos al dígito
+ 9) CLUB1: el club real del dueño montado como escenario social del Hall
 """
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "6ffffea8cdba49bfc15354b7816db31cf2da2ccab4eda4f84becb3167c9630ae"
-GOLDEN_IK = "c514fae0ddeebde20b67bc08c84b96e9a81af2b9dee49bb4284f28f71092d977"
+GOLDEN = "eeea3fe94da0a344a25d4598a1a31d121f77736cbfa23263796e591fa1dd2fdb"
+GOLDEN_IK = "0f1d997671dc61650780f8991d1a37fd9bdc2d8e1a9009c767064b5779031471"
 TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
     "maquina": 1082280, "basico": 562212, "b_female": 652452, "clown": 584692,
     "wizard": 1113776, "forajido": 847184, "zombi": 1346816, "astro": 668284,
@@ -58,7 +59,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.19.9-GANA1" in pv:
+        if "3.19.11-CLUB1" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")
@@ -71,7 +72,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.19.9-GANA1", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.19.11-CLUB1", f"version={campos.get('version')}")
 import os
 CPP_RAIZ = os.environ.get("CPP_RAIZ", "/tmp/cpp_fix")
 try:
@@ -89,7 +90,7 @@ gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
 g_html = gh.decode("utf-8", "replace")
 chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
-chk(b"3.19.9-GANA1" in gh, "sello 3.19.9-GANA1 dentro del game.html servido")
+chk(b"3.19.11-CLUB1" in gh, "sello 3.19.11-CLUB1 dentro del game.html servido")
 chk("avGlb && avGlb.atado && avGlb.root && avGlb.root.visible" in g_html,
     "FIX-BOOT1 (null-guard del arranque, fin del kick al hall) está servido")
 chk("F335 · FIX-HALL2" in g_html,
@@ -103,7 +104,7 @@ chk("avGlb.sys.ajustaFadeMundial" in g_html, "la calibración del fundido AVFADE
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.19.9-GANA1'" in sw, "CACHE crazypp-v3.19.9-GANA1")
+chk("const CACHE = 'crazypp-v3.19.11-CLUB1'" in sw, "CACHE crazypp-v3.19.11-CLUB1")
 chk("crazypp-v3.19.6-F333" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")
@@ -138,7 +139,7 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.19.9-GANA1" in idx, "badge V3.19.9-GANA1 en portada")
+chk("V3.19.11-CLUB1" in idx, "badge V3.19.11-CLUB1 en portada")
 
 print("7) VOZ del rival (fase 334+335): cableado + assets al byte")
 CABLE = {
@@ -192,5 +193,19 @@ chk("_gananciaAplica(def)" in g_html,
     "_gananciaAplica aplica el desbloqueador comprado")
 chk("tienda_gana" in g_html, "la página tienda_gana está cableada")
 
-print("RESULTADO:", "CDN TODO OK (3.19.9-GANA1)" if ok else "CON FALLOS")
+print("9) CLUB1 · escenario social del Hall")
+chk("window.__PP_CLUB_TUNE" in g_html,
+    "kill-switch __PP_CLUB_TUNE en el monolito")
+chk("'assets/club/CLUB.glb'" in g_html,
+    "carga del CLUB.glb por el cauce AAA-7 en createHall")
+chk("prepareBakedArenaScene(gltf.scene" in g_html,
+    "sanear de la arena con prepareBakedArenaScene")
+chk("g.userData.clubCargado = true" in g_html,
+    "el hallGroup expone clubCargado")
+chk("userData.clubCargado ? 'club' : hvTgt.id" in g_html,
+    "env «club» en enterHall (con fallback a la variante)")
+chk("club:             { bg: 0x1b1610" in g_html,
+    "preset IBL «club» en ARENA_IBL_PRESETS")
+
+print("RESULTADO:", "CDN TODO OK (3.19.11-CLUB1)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

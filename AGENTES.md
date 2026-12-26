@@ -18,6 +18,7 @@ Todo agente DEBE:
 | Fluidez VR ≥72 FPS (FLU1 · fase 2: P1 sonda de cadencia por prueba + §3.3) | w/fluidez-plan | zcode-flu | merged | 2026-12-21 |
 | BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | merged | 2026-12-21 |
 | Caducidad de superpoderes: la norma del dueño en TODO el registro de poderes (SUPCAD1 · fase 329) | w/superpoderes-caducidad | zcode-sup | merged | 2026-12-22 |
+| Escenario social: CLUB del dueño como arena del Hall (CLUB1 · fase 338) | w/club-social | zcode-club | PR abierto | 2026-12-27 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -437,3 +438,65 @@ DESPLEGADO 24-12: main:proyecto + Pages 3.19.9-GANA1 EN VIVO
 (fuente_commit 070a2cdb · game byte-exacto 6ffffea8…) · verificador CDN
 TODO OK (bloques 1-8, voz 6/6 + GANA1 10/10) · Release v3.19.9-GANA1
 con los 4 ZIPs.
+
+CLUB1 (w/club-social · zcode-club · 2026-12-27): registro previo al trabajo
+(NORMA §2). Encargo del dueño: «te voy a pasar un modelo del club de ping
+pong como escenario para una parte social... el modelo tenga materiales
+realistas y un mayor realismo en general para que parezca un entorno
+ultrarrealista, pero respetando lo que ya está creado, y mejorando su
+apariencia general». Asset recibido: upload CLUB.glb (47,9 MB · 3ds Max 2026
+vía Babylon · 17 mallas · 9 materiales · 6 texturas embebidas de hasta
+26,5 MB · sin animaciones ni luces). Diagnóstico inicial (sólo lectura):
+(1) materiales metálicos planos — Club1/Clib2 (carcasa y muebles, TODO el
+interior) con metallic=1/roughness=1 se ven como metal mate gris; Terreno y
+blanco con roughness=0 (espejo perfecto); (2) 2 texturas PNG sin comprimir
+(16,5 MB + 26,5 MB) — inviable en el casco; (3) pantallas (Estrategias/
+Relax) sin textura ni emissive (apagadas); (4) los 10 planos Player1..10
+comparten posición EXACTA (z-fighting); el diseño es correcto en metros
+(Y-up · carcasa 14,0×4,49×12,0 · muro de jugadores 5×2 y HallOfFame
+verticales en la pared derecha · LOGO 2×2 en la pared frontal · Dummy_Mesa
+ancla en (0,0,−1,5)). PLAN: optimizar con el pipeline AAA-7 (meshopt +
+KTX2 embebido vía ktx2-encoder/sharp, texturas ≤2048) hasta
+assets/club/CLUB.glb dentro del presupuesto de arena (≤3,5 MB · ≤25 draw
+calls · ≤40k tris); carga como arena del HALL vía createOptimizedGLTFLoader
++ prepareBakedArenaScene (sin PointLight, castShadow=false, matrices
+congeladas, aniso ≤4) con kill-switch __PP_CLUB_TUNE (off = hall actual
+byte a byte, fallback suave si el GLB no llega); reubicar las 4 placas
+interactivas del hall (gloria · pulso · racha · música) sobre las
+superficies del club y apagar las 2 lamparitas del hall (el club trae su
+propio ambiente); preset IBL «club» en ARENA_IBL_PRESETS y preset acústico
+«club» en ARENA_ACOUSTICS (AAA-1). Física c04/c05 y árbitro INTACTOS
+(2cefe047) — la ronda toca arte de escenario y carga, nada de motor.
+
+CLUB1 · CIERRE DE RONDA (27-12, mismo día): OPTIMIZACIÓN AAA-7 (scripts/
+club_opt/): gltf-transform weld + join del muro de jugadores (10→1 mesh) +
+dedup + EXT_meshopt_compression medium; texturas KTX2 con ktx2-encoder/
+sharp (ETC1S q180 albedos 2048² · UASTC+Zstd los 3 paneles con alfa ·
+isYFlip=false — convención glTF; el flip horneado es del pipeline de
+texturas SUELTAS) → assets/club/CLUB.glb 2,84 MB (desde 47,9 MB · −94% ·
+dentro del presupuesto de arena 3,5 MB · 5,601 tris · ~18 draw calls) ·
+LOGO/Player → MASK (cutoff 0.5). VERIFICADO visualmente en el stack del
+repo (GLTFLoader+KTX2Loader+MeshoptDecoder, capturas) y EN EL JUEGO REAL.
+INTEGRACIÓN (scripts/club_integra.py, parche idéntico en los DOS gemelos):
+createHall monta el club (createOptimizedGLTFLoader + prepareBakedArenaScene),
+lo centra en (0,0,HALL.cz), downcast Standard→Lambert (AAA-4 — el GLB traía
+metallic=1/roughness=1 y sin envMap renderiza NEGRO), oculta la caja de 6
+caras y las 2 lamparitas, reubica las placas interactivas sobre el club
+(gloria/búho en la pared del LOGO · música encima · PULSO/RACHA en la pared
+del fondo — raycast y applyHallVariant intactos), enciende las 2 pantallas
+con canvas de la casa y ORIENTACIÓN HONESTA por normal (la normal GLTF de
+Babylon apunta CONTRARIA al frente visible — hallado y corregido), y aplica
+presets IBL «club» + acústica «club» (audio_engine público+fuente, paridad
+byte a byte). Kill-switch __PP_CLUB_TUNE.enabled=0 → hall de siempre byte a
+byte; fallback suave si el GLB no llega. SW: CLUB.glb en el SHELL. QA: PERF
+INVARIANTS 651/651 · ARNÉS club_arnes.py 21/0 (PARTE A club ON · PARTE B
+kill-switch OFF = hall intacto) · node --check OK. SELLO DE PARCHE
+3.19.11-CLUB1 (fase 338, _sello_club1.py v2 tras el rebase sobre el tip MAGIA2 1775eff — conflicto de sello/fase resuelto por la norma: MAGIA2 conserva 3.19.10, CLUB1 toma el siguiente dígito): c00 +
+badge monolito + sw CACHE crazypp-v3.19.11-CLUB1 + PAGES-VERSION + espejos +
+VERSION.json fase 338 + regolden golden eeea3fe94da0a344a25d4598a1a31d121f77736cbfa23263796e591fa1dd2fdb (3,474,844 B) · verificador
+CDN con aserciones CLUB1 (bloque 9). PREEXISTENTES del entorno local
+documentados: pageerror isReady + 404 shop_en.png + CORS presencia externa
+(presentes también con el kill-switch OFF — no introducidos por CLUB1).
+Física c04/c05 y árbitro c06 INTACTOS (2cefe047). PUSH + PR PENDIENTES DEL
+GIT_TOKEN del dueño (el PAT de la ronda anterior murió a mitad de sesión —
+todo el trabajo quedó comitado en la rama local w/club-social).

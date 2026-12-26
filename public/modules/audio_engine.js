@@ -48,6 +48,7 @@ const ARENA_ACOUSTICS = {
   rascacielos:      { dur: 0.26, decay: 3.6, lp: 4600, wet: 0.10 },
   locura:           { dur: 0.26, decay: 3.6, lp: 4600, wet: 0.10 },
   halloween:        { dur: 0.26, decay: 3.6, lp: 4600, wet: 0.10 },
+  club:             { dur: 0.28, decay: 3.2, lp: 4000, wet: 0.105 },
   passthrough:      { dur: 0,    decay: 1.0, lp: 4000, wet: 0 },
 };
 

@@ -24,7 +24,8 @@
  *    era del monolito pre-modularización y ya nadie se lo creía).
  * ===================================================================== */
 
-const CACHE = 'crazypp-v3.19.10-MAGIA2-aaa7e';   // ← SELLO: bump_version.py lo parchea
+
+const CACHE = 'crazypp-v3.19.11-CLUB1';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
@@ -42,6 +43,7 @@ const SHELL = [
   './modules/voz_worker.js',
   // AVT2 · avatar skinned (opcional; precacheado para boot completo offline)
   './modules/avatar_ik.js',
+  './assets/club/CLUB.glb',
   // AAA-7 · plataforma WebXR nativa (KTX2/ASTC, Meshopt, XR Layers, MR Quest 3)
   './modules/xr_native.js',
   './assets/ktx2_manifest.json',

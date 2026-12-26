@@ -1,0 +1,4846 @@
+/* ============================================================================
+ *  MAGIA2 · fase 337 (módulo v33) · «PRUEBAS MÁGICAS» — REDISEÑO de las dos
+ *  pruebas de habilidad (aprobado por el dueño, opción A):
+ *   · ETAPA 2 · «LA RECETA DEL GRIMORIO»: atril con la receta de 3
+ *     ingredientes EN ORDEN (ojo de sapo · seta · polvo de estrella), 3
+ *     frascos-diana con HALO en el activo y caldero receptor. Frasco
+ *     equivocado = apagado 3 s con vapor negro SIN perder progreso.
+ *     Estrellas: 3 sin fallos · 2 ≤2 fallos · 1 completar.
+ *   · ETAPA 4 · «LA BOLA LOCA SE ESCAPA»: la pócima salió MAL y la bola loca
+ *     (poder nº 15, nacida en este salón) escapa del laboratorio. Rally de
+ *     captura con estados anunciados 0,8 s antes por pictograma (grande ·
+ *     diminuta · fantasma · deriva); los botes limpios del jugador llenan 3
+ *     jaulas de luz (5/10/15, ajustable); la racha cortada EN SECO dos veces
+ *     seguidas ROMPE la jaula en curso; cierre: la bola se encoge en el
+ *     sombrero del mago, jaula DORADA y risa.
+ *   · EL MAGO SE QUEDA (MAESTRO DE CEREMONIAS en pruebas — re-especificación
+ *     del guard v2.63): visible en su hueco del salón, poses por progreso y
+ *     eventos (mcUpdate), voz por los cauces AUD334 (risa/enfado por archivo
+ *     con respaldo sintético). SIN motor de emociones de duelo ni taunts;
+ *     _rivalOn sigue en false (cero superpoderes en pruebas).
+ *   · EL ORBE SALE DE MAGIA (posible renacimiento como reto rejugable o en
+ *     la Academia): OrbeMagico, su cfg LEVEL/ORBE_COMPLEJO, la pistola, el
+ *     bloque-reloj y la bola negra-bomba se retiran del módulo.
+ *   · ARTE con FALLBACK PINTADO (frascos, caldero, jaulas, pictogramas,
+ *     receta del atril) y overrides por manifest (bloques receta/escape).
+ *     PRESUPUESTO QUEST: instancias perezosas (máx. 2 pruebas), pools
+ *     pre-creados, cero asignaciones por frame, dispose() completo. La
+ *     física de bola del núcleo NO se toca (SHA 2cefe047) — las pruebas
+ *     usan testStep/testActive como el orbe de siempre.
+ *  ============================================================================
+/* ============================================================================
+ *  NUEVO TRUCO DE MAGIA · rival WIZARD  (championships/magia/index.js)
+ * ----------------------------------------------------------------------------
+ *  v2.137 (módulo v28) · MAPA NUEVO del dueño (mapa.png 1380×752, mismo
+ *  lienzo): nodos NUMERADOS con espiral azul — 1/3/5 magos, 2/4 orbes, el 5
+ *  en burbuja sin anillo — y centros algo movidos → nodesPx RE-MEDIDOS
+ *  (Hough + bbox dorado + perfil radial; r = 120×banda/107,5 para que el
+ *  anillo dorado abrace el borde del arte) y TAPAS con centro/escala
+ *  propios (tx/ty/ts) para cubrir anillo + espiral numeradas ENTERAS.
+ *  Cero cambios de gameplay.
+ *  v2.120 (módulo v23) · AUDITORÍA + DOS SUPERPODERES NUEVOS DEL WIZARD:
+ *  BOLA DE FUEGO (tinta brasa + estela aditiva de 16 sprites, 8 s) y NOCHE
+ *  ARCANA (el salón se apaga por exposición — nunca a ciegas — y la bola
+ *  se vuelve luna arcana con halo que la persigue, 7 s) — bolsa del
+ *  Wizard = 4 (bola loca · portales · fuego · sombras) y el cartel enseña
+ *  el ICONO (arte nueva). Auditoría: guard anti-NaN en la atracción del
+ *  orbe, aviso de prórroga por cruce de umbral, listener pp-lang con
+ *  nombre, conteo de bolas sin filter por frame. TODO lo demás intacto.
+ *  v2.121 (módulo v24) · MINIATURAS PARA LOS PODERES CLÁSICOS: bola loca y
+ *  portales estrenan powerloca.png y powerportal.png — los CUATRO poderes
+ *  lucen SU icono propio en el cartel. Cero cambios de gameplay.
+ *  v2.73 · AJUSTES DEL ARTISTA (mapa + regalo + estrellas + portales):
+ *  (1) MAPA actualizado — el artista rehace el arte oficial (mapa.webp):
+ *      los nodos de las PRUEBAS (2 y 4) muestran ahora los ORBES (antes
+ *      salían retratos del mago). Círculos en las MISMAS posiciones →
+ *      nodesPx / marcadores de progreso intactos.
+ *  (2) ESFERA del mago (regalo.webp) ARREGLADA: ya no gira de canto (lo
+ *      hacía sobre el eje Y vertical y se le veía de perfil) — ahora gira
+ *      SOBRE SÍ MISMA (en su propio plano, rotation.z) y queda SIEMPRE
+ *      PERPENDICULAR a la cámara (billboard de guiñada): tapa la parte
+ *      baja del mago desde cualquier ángulo. El WIZARD sube ~15 cm en los
+ *      duelos (dy −0,38→−0,23) y la esfera lo acompaña (y 0,68→0,83).
+ *  (3) ESTRELLAS de la mesa y del corredor ARREGLADAS: el polígono de 5
+ *      puntas saltaba cada 144° y zigzagueaba sobre sí mismo (manchas, no
+ *      estrellas) — ahora puntas cada 72° + valles a +36° (estrella real)
+ *      y halo suave para que titilen como magia. Mismo fix en la textura
+ *      del anillo de derrota del WIZARD (starTexture).
+ *  (4) portals.webp NUEVO del artista (anillo más grueso, interior brumoso)
+ *      en TODOS sus usos: portal del fondo, mini-portales del orbe y los
+ *      DOS portales de mesa del superpoder.
+ *  (5) PORTALES MÁGICOS (superpoder) MÁS GRANDES y en la PARTE CENTRAL de
+ *      la mesa: agujero 0,14→0,19 m · anillo 0,46→0,62 m · offX 0,34→0,18
+ *      · offZ 0,52→0,34 (los dos flanqueando la red, casi en el eje). El
+ *      glow acompaña la escala nueva.
+ *  ----------------------------------------------------------------------------
+ *  v2.71 · REGLA FIJA + ESFERA + SUPERPODERES + ORBE FÁCIL + LIMPIEZA:
+ *  (1) REGLA FIJA de duelos (cualquier campeonato, siempre): el rival en
+ *      persona se coloca ~0,50 m a la DERECHA del borde derecho de la mesa
+ *      (DUEL_X = tableHalfWidth + 0,5 ≈ 1,26) — nunca centrado tras ella;
+ *      el CLOWN (La Locura) recibe la misma norma desde su manifest.
+ *  (2) La ESFERA del mago (regalo.webp) VUELVE en los duelos: tapa su mitad
+ *      inferior y GIRA sobre su centro (el «portal pequeño» de la v2.60 con
+ *      papel nuevo, como el regalo del CLOWN pero con giro propio).
+ *  (3) SUPERPODERES PROPIOS del WIZARD en duelos (v2.72: LOS ORIGINALES,
+ *      no los del CLOWN — el mismo motor de dos fases: aviso «SUPERPODER
+ *      DE WIZARD!» 2 s con la partida congelada → efecto en pleno rallye):
+ *      · BOLA LOCA — la bola se hace MÁS GRANDE, CAMBIA DE COLOR sin
+ *        parar (ciclo arcoíris arcano) y navega con movimiento ALGO
+ *        ERRÁTICO (vaivén lateral + ráfagas aleatorias).
+ *      · PORTALES MÁGICOS — se abren DOS agujeros SOBRE la mesa, uno a
+ *        cada lado de la red (anillo portals.webp del artista girando
+ *        sobre cada agujero): la bola que bota dentro de un agujero
+ *        SALE DISPARADA por el otro. Cooldown 13 s, máx 1 por rallye,
+ *        sólo con la bola viniendo hacia el jugador.
+ *  (4) Orbe NORMAL de la etapa 2 más SENCILLO: ladrillos 0,125 m y radios
+ *      4,6/3,0/1,5 → mismo tamaño y posición pero LA MITAD de ladrillos
+ *      (925 → 437, −52,8%) y dianas un 25% más grandes. La variante COMPLEJA
+ *      conserva su rejilla histórica (0,088/7/4/2 ≈ 1419, radios fijados).
+ *      El centro del orbe se DERIVA del cfg: repone la celda inferior sobre
+ *      la mesa con cualquier rejilla (la bola rastrera no pasa por debajo).
+ *  (5) SALVAGUARDA de finalización: _playStep termina el nivel en cuanto
+ *      aliveBricks llega a 0 (las capas 2 y 3, las interiores, incluidas),
+ *      y LIMPIEZA TOTAL entre etapas: stop() oculta ladrillos/núcleo (viven
+ *      en el rig), fxGroup (escombros/glow) y retira los haces del láser
+ *      del padre CORRECTO (rig desde v2.62 — antes quedaban flotando).
+ * ----------------------------------------------------------------------------
+ *  v2.65 · BOLA NEGRA-BOMBA + CERO BOTES EN EL SITIO: (1) aleatoriamente un
+ *  recambio nace BOLA NEGRA (bombChance, y si llevan bombEvery s sin salir
+ *  una sale obligatoria): vuela como una bola más y su PRIMER contacto con
+ *  el orbe DETONA una explosión que arranca los ladrillos vivos más próximos
+ *  al impacto (hasta blastMax dentro de blastRadius) con lluvia de cubitos,
+ *  doble flash, booms y háptica fuerte; la bola se consume y el vórtice trae
+ *  otra. (2) NINGUNA bola se queda lejos del jugador para siempre: los botes
+ *  casi verticales (mesa y corredor) reciben una patada de deriva hacia el
+ *  jugador, y una guardia definitiva (6 s sin alcanzar la zona del jugador)
+ *  relanza la bola hacia él. (3) FIX: los
+ *  flashes de impacto de v2.63 se llamaban con 4 argumentos y quedaban en
+ *  NaN (invisibles) — _flash ahora acepta (x,y,z,escala).
+ * ----------------------------------------------------------------------------
+ *  v2.64 · ARCO MÍNIMO + MARCADOR ALTO: (1) la bola que VUELVE del orbe ya
+ *  NUNCA llega rastrera — la mesa del core (fricción 0.94, restitución 0.88)
+ *  encogía los botes hasta dejarla arrastrarse y sin poder golpearla; ahora
+ *  CADA bote en mesa o corredor relanza un ARCO mínimo de minBounceHeight
+ *  (0.45 m, casi el arco del vórtice) y re-asegura minReturnSpeed; (2) el
+ *  marcador de puntos/tiempo se SUBE a y=2.48 para no tapar la cima del orbe
+ *  (2.02) — visión completa del orbe.
+ * ----------------------------------------------------------------------------
+ *  v2.63 · FRENESÍ + POLISH: (1) el WIZARD no aparece en la fase del orbe
+ *  (MAGIA.wizardOn=false: sin sprite, sin voces, sin reacciones); (2) FÍSICA
+ *  FRENÉTICA — la bola NO pierde velocidad al taladrar (energyLoss 1.0) ni al
+ *  rebotar (restitution 1.0), y sale de CUALQUIER impacto con mínimo
+ *  minReturnSpeed m/s hacia el jugador: cero paradas, cero bolas muertas;
+ *  (3) DOS bolas a la vez, cada una nace de SU vórtice (izq/der); (4) el
+ *  cartel SUPERPODER ya no sale (no hay poder especial en esta fase); (5)
+ *  FIX de reintento: _startLevel restaura el árbitro/escena/pistola EXACTO
+ *  igual que un arranque fresco y el gatillo se autocura si el nivel se
+ *  desincroniza — la pistola dispara SIEMPRE tras perder; (6) ladrillos con
+ *  BISEL y marco (textura en escala de grises × color de instancia, el
+ *  estilo del ARKANOID de La Locura) y destrucción en CUBITOS con gravedad
+ *  real y color del ladrillo roto.
+ * ----------------------------------------------------------------------------
+ *  v2.62 · FIX ESPACIAL: TODOS los objetos del nivel viven en el RIG (los
+ *  ladrillos del orbe y las estelas iban a la ESCENA y con el recentrado de
+ *  la Quest el orbe aparecía fuera de la mesa, junto al Wizard). El láser
+ *  sale ahora de la BOCA del cañón de pistol.glb (offset _gunMuzzle) y el
+ *  disparo rompe SOLO ladrillos ROJOS (capa exterior); las capas internas
+ *  absorben el disparo — la bola sigue rompiendo cualquier ladrillo. Bote en
+ *  espera ×3 (H 0.52 m).
+ * ----------------------------------------------------------------------------
+ *  v2.60 · MAPA NUEVO (diseño definitivo del artista) — el campeonato ya no
+ *  es un clon de La Locura con partidas: es UN NIVEL, el ORBE MÁGICO.
+ *
+ *  ESCENA
+ *    · La mesa pierde la red y se alarga como un CORREDOR hasta la pared del
+ *      fondo de la sala; allí GIRA el portal mágico (arte portals.webp) y
+ *      delante de él flota el ORBE: una esfera de LADRILLOS de 3 capas
+ *      (núcleo amarillo r≤3, medio marrón r≤6, exterior rojo r≤9, ladrillo
+ *      de 6 cm) montada en un InstancedMesh (sólo se dibujan los ladrillos
+ *      «expuestos», ~1.000 de los ~3.000).
+ *    · WIZARD flota junto a su creación con sus 12 pinturas y reacciona
+ *      (focused → hungry → panic → crazy según el orbe se desmorona).
+ *
+ *  MÁQUINA DE ESTADOS
+ *    CARGA (cartel + mago) → MONTAJE (los ladrillos vuelan del portal a su
+ *    sitio capa a capa, 5–8 s, sin reloj y sin bolas, SALTABLE con el
+ *    gatillo) → JUEGO (el reloj corre; las bolas nacen de MINI-PORTALES en
+ *    tu mitad, máx. 3, cada una con estela de color; la ATRACCIÓN curva la
+ *    bola hacia el orbe SIN cambiar su velocidad) → ALERTA FINAL (t ≤ 30 s:
+ *    alarma + bloque RELOJ flotante de 4 s; DISPARO con la pistola de la
+ *    mano libre = +60 s, máx. 2 prórrogas) → VICTORIA (orbe a cero) o
+ *    DERROTA (tiempo a cero) → RESULTADOS (puntos, 1–3 estrellas por tiempo
+ *    restante, ranking y reporte con validación de sanidad) → reintento.
+ *
+ *  COLISIÓN POR REJILLA (sin física de ladrillos)
+ *    · Barrido por SUBPASO (extra() de stepPhysics corre a 480 Hz): muestra
+ *      cada medio ladrillo → imposible atravesar el orbe incluso a smash.
+ *    · Impacto: si la bola llega RÁPIDA (≥ minChainSpeed) taladra una
+ *      CADENA de hasta maxChain ladrillos en la dirección de vuelo (cada
+ *      ladrillo cuesta energyLossPerHit de velocidad); si llega LENTA rebota
+ *      (restitution). La normal sale del eje que cambió entre celdas.
+ *    · ATRACCIÓN (ayuda de dificultad): sólo bolas que se ACERCAN al orbe y
+ *      a menos de attractionRange; gira la dirección hacia el ideal
+ *      min(ángulo, attractionMaxAngle)·attractionStrength·dt — la VELOCIDAD
+ *      no cambia. Último 5% de ladrillos: atracción ×1.5 apuntando al
+ *      ladrillo vivo más cercano.
+ *
+ *  REGLA DE ORO: el núcleo, La Locura y el multijugador NO se tocan. El
+ *  módulo recibe window.__PP_CORE (DIMS, stepPhysics, T) y usa los mismos
+ *  ganchos de ChampLoader (init/start/leave/update/onPoint/onMatchOver/
+ *  aiMul/serveTrigger/reenter/testStep/testActive). Los 19 parámetros del
+ *  nivel viven en manifest.json (bloque «level») y se fusionan en caliente.
+ *  ============================================================================ */
+
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+// v3.6.2-SDK2 · FASE 4 de la modularización P0: kernel compartido de los 5
+// campeonatos (championships/sdk/champ_sdk.js) — la risa del mago y el
+// congelado del aviso delegan en él (el fix «forma promesa» v2.125 llegó a
+// estar copiado 2 veces aquí). Desde el SDK v1.2.0 también la BSO en bucle
+// vive en el SDK (createMusic).
+import { createSfx, createMusic, createPowerSign, congela, getCore } from '../sdk/champ_sdk.js';
+
+/* Primitivas del NÚCLEO vía window.__PP_CORE (v2.53). ChampLoader importa
+ * este módulo SOLO tras cargar el juego, así que el puente ya está puesto. */
+// v3.6.2-SDK2: el puente al núcleo vive en el SDK (getCore) — una sola fuente.
+const __CORE = getCore() || {};
+const DIMS = __CORE.DIMS;
+const stepPhysics = __CORE.stepPhysics;
+const T = __CORE.T;
+
+/* v2.108 · MODO DEPURACIÓN («foro3d»): el núcleo publica window.__PP_DEBUG
+ * cuando el nombre del jugador es foro3d. Con él, el mapa del camino
+ * muestra las 5 ETAPAS y el gatillo salta a cualquiera SIN requisitos de
+ * progreso (revisión directa del creador). El núcleo, además, no persiste
+ * registros ni publica rankings ni telemetría de este jugador. */
+function ppDbg() {
+  try { return typeof window !== 'undefined' && !!window.__PP_DEBUG; } catch { return false; }
+}
+
+/* ----------------------------- mini-i18n propia ---------------------------- */
+let TL = 'es';
+const TXT = {
+  es: {
+    champ: 'NUEVO TRUCO DE MAGIA',
+    announce: 'Bienvenido al Nuevo truco de Magia. Vence a WIZARD y supera sus pruebas mágicas.',
+    // MAGIA2 · fase 337 · carteles explicativos de las DOS pruebas nuevas
+    instr_t2_t: 'PRUEBA · LA RECETA DEL GRIMORIO',
+    instr_t2: [
+      '¡La pócima del campeonato está a medias! El atril del mago muestra la RECETA: tres ingredientes EN ORDEN.',
+      'Golpea la BOLA en el frasco del ingrediente que toca (el que tiene HALO dorado). Cada acierto vuela al CALDERO.',
+      'Frasco equivocado: se apaga 3 segundos con vapor negro… pero NO pierdes lo conseguido.',
+      'Tres aciertos y el caldero ERUPCIONA. ¡Sin fallos = 3 estrellas!',
+    ],
+    instr_t4_t: 'PRUEBA · LA BOLA LOCA SE ESCAPA',
+    instr_t4: [
+      '¡La pócima salió MAL y la BOLA LOCA ha escapado del laboratorio!',
+      'Devuélvela a su jaula: cada GOLPE LIMPIO llena la JAULA DE LUZ en curso (5 · 10 · 15 golpes).',
+      'Sus ESTADOS se anuncian 0,8 s antes por pictograma: GRANDE · DIMINUTA · FANTASMA · DERIVA.',
+      'Si la racha se corta EN SECO dos veces seguidas, la jaula en curso SE ROMPE. ¡Tres jaulas y vuelve al sombrero!',
+    ],
+    msg_enter: '¡NUEVO TRUCO DE MAGIA! Supera las pruebas del mago',
+    cartel_new: '¡PRUEBA MÁGICA!',
+    cartel_vs: 'Intento {n} · supera la prueba',
+    // v2.70 · DUELOS del camino (etapas 1/3/5)
+    duel_new: '¡DUELO MÁGICO!',
+    duel_vs: 'VS WIZARD · Ronda {n}',
+    msg_duel: '¡DUELO vs WIZARD Nv. 1! Partida a 11 puntos',
+    wiz2_up: '¡WIZARD Nv. 2 · más difícil!',
+    wiz3_up: '¡WIZARD Nv. 3 · JEFE FINAL!',
+    rank_title: 'RANKING',
+    rank_empty1: 'Aún no hay intentos.',
+    rank_empty2: '¡Supera las pruebas para abrir tu palmarés!',
+    rank_win: '¡Destruído!',
+    rank_lose: 'Resistió',
+    rank_tot: 'Victorias: {n} · Mejor: {b}',
+    rec_rally: 'Mejor rallye: {n}', rec_streak: 'Mejor racha: {n}', rec_surv: 'Supervivencia: {n}',
+    trophy_rank: 'CAMPEÓN DEL TRUCO DE MAGIA',
+    trophy_get: '¡¡TROFEO: VARITA DORADA!!',
+    montaje_hint: 'Gatillo: saltar el montaje',
+    montaje_sub: 'El vórtice está forjando su orbe…',
+    play_hint: '¡Rompe el orbe antes de que acabe el tiempo!',
+    gun_hint: 'PISTOLA MÁGICA · el gatillo rompe SOLO los ladrillos ROJOS',
+    alert_msg: '¡DISPARA AL RELOJ! +{n} s',
+    alert_gone: 'El reloj ha desaparecido…',
+    no_more_ext: 'No quedan prórrogas',
+    ext_get: '¡PRÓRROGA +{n} s!',
+    ext_left: 'Prórrogas: {n}',
+    last_bricks: '¡El orbe resiste! Atracción MÁGICA al máximo',
+    chain_n: 'CADENA ×{n}',
+    time_warn: '¡ÚLTIMOS {n} SEGUNDOS!',
+    win_title: '¡PRUEBA SUPERADA!',
+    win_score: '{n} puntos',
+    lose_title: 'LA PRUEBA RESISTIÓ',
+    lose_time: '¡Se acabó el tiempo!',
+    lose_sub: 'La magia se renueva… ¡otro intento!',
+    orb_retry: 'La prueba se repite: ¡otra oportunidad, vuelve a intentarlo!',   // v3.6.13 (ronda 16)
+    win_sub: 'El trofeo te espera en la sala',
+    retry_sub: 'La prueba se reinicia…',
+    bricks_left: 'Ladrillos: {n}',
+    score_lbl: '{n} pts',
+    bomb_spawn: '¡BOLA NEGRA! Lánzala al orbe',
+    bomb_boom: '¡BOOM! {n} ladrillos',
+    // v2.72 · SUPERPODERES PROPIOS del WIZARD (los originales de antes de
+    // las etapas de habilidad — NO los del CLOWN): BOLA LOCA y PORTALES.
+    pw_warn: '¡SUPERPODER DE WIZARD!',
+    pw_ball: '¡BOLA LOCA! Grande, multicolor y errática',
+    pw_portal: '¡PORTALES MÁGICOS! La bola salta entre ellos',
+    pw_fuego: '¡BOLA DE FUEGO! La bola arde y deja estela · no te quemes',
+    pw_sombras: '¡NOCHE ARCANA! Todo se apaga · la bola BRILLA',
+    // MAGIA2 · fase 337 · «LA RECETA DEL GRIMORIO» (etapa 2)
+    receta_title: 'LA RECETA',
+    receta_hud: 'RECETA · {n}/3 · FALLOS: {f}',
+    receta_start: '¡Mira el atril: el primer ingrediente tiene el HALO!',
+    receta_ok: '¡{s} al caldero!',
+    receta_fail: '¡Ese no era! El frasco se apaga 3 s',
+    receta_done: '¡LA PÓCIMA ESTÁ LISTA!',
+    receta_win: '¡RECETA COMPLETADA!',
+    receta_lose: 'LA PÓCIMA SE ENFRIÓ',
+    // MAGIA2 · fase 337 · «LA BOLA LOCA SE ESCAPA» (etapa 4)
+    escape_hud: 'JAULAS: {n}/3 · RACHA: {r}/{m}',
+    escape_start: '¡La bola loca ha escapado! Llévala a las jaulas',
+    escape_state_grande: '¡GRANDE! Bola enorme y lenta',
+    escape_state_diminuta: '¡DIMINUTA! Chiquita y rápida',
+    escape_state_fantasma: '¡FANTASMA! Casi invisible',
+    escape_state_deriva: '¡DERIVA! Se va de lado',
+    escape_cage: '¡JAULA {n} COMPLETA!',
+    escape_break: '¡La jaula en curso se ha ROTO!',
+    escape_done: '¡Al sombrero, bola loca!',
+    escape_win: '¡BOLA LOCA CAPTURADA!',
+    escape_lose: 'LA BOLA SIGUE SUELTA',
+  },
+  en: {
+    champ: 'NEW MAGIC TRICK',
+    announce: 'Welcome to the New Magic Trick. Beat WIZARD and pass his magic tests.',
+    // MAGIA2 · fase 337 · instruction posters for the TWO new tests
+    instr_t2_t: 'TEST · THE GRIMOIRE RECIPE',
+    instr_t2: [
+      'The championship potion is HALF-DONE! The wizard lectern shows the RECIPE: three ingredients IN ORDER.',
+      'Hit the BALL into the jar of the right ingredient (the one with the golden HALO). Each hit flies to the CAULDRON.',
+      'Wrong jar: it goes dark for 3 seconds with black smoke… but you DO NOT lose your progress.',
+      'Three hits and the cauldron ERUPTS. No mistakes = 3 stars!',
+    ],
+    instr_t4_t: 'TEST · THE CRAZY BALL ESCAPES',
+    instr_t4: [
+      'The potion went WRONG and the CRAZY BALL escaped the lab!',
+      'Return it to its cage: each CLEAN HIT fills the active LIGHT CAGE (5 · 10 · 15 hits).',
+      'Its STATES are announced 0.8 s early by a pictogram: HUGE · TINY · GHOST · DRIFT.',
+      'Two dry cuts in a row BREAK the active cage. Three cages and it returns to the hat!',
+    ],
+    msg_enter: 'NEW MAGIC TRICK! Pass the wizard tests',
+    cartel_new: 'MAGIC TEST!',
+    cartel_vs: 'Attempt {n} · pass the test',
+    // v2.70 · DUELOS del camino (etapas 1/3/5)
+    duel_new: 'MAGIC DUEL!',
+    duel_vs: 'VS WIZARD · Round {n}',
+    msg_duel: 'DUEL vs WIZARD Lv. 1! Match to 11 points',
+    wiz2_up: 'WIZARD Lv. 2 · harder!',
+    wiz3_up: 'WIZARD Lv. 3 · FINAL BOSS!',
+    rank_title: 'RANKING',
+    rank_empty1: 'No attempts yet.',
+    rank_empty2: 'Pass the tests to open your record!',
+    rank_win: 'Destroyed!',
+    rank_lose: 'It held',
+    rank_tot: 'Wins: {n} · Best: {b}',
+    rec_rally: 'Best rally: {n}', rec_streak: 'Best streak: {n}', rec_surv: 'Survival: {n}',
+    trophy_rank: 'MAGIC TRICK CHAMPION',
+    trophy_get: '!!TROPHY: GOLDEN WAND!!',
+    montaje_hint: 'Trigger: skip assembly',
+    montaje_sub: 'The vortex is forging the orb…',
+    play_hint: 'Break the orb before time runs out!',
+    gun_hint: 'MAGIC PISTOL · trigger breaks RED bricks only',
+    alert_msg: 'SHOOT THE CLOCK! +{n} s',
+    alert_gone: 'The clock is gone…',
+    no_more_ext: 'No extensions left',
+    ext_get: 'OVERTIME +{n} s!',
+    ext_left: 'Extensions: {n}',
+    last_bricks: 'The orb resists! Magic attraction MAXED OUT',
+    chain_n: 'CHAIN ×{n}',
+    time_warn: 'LAST {n} SECONDS!',
+    win_title: 'TEST PASSED!',
+    win_score: '{n} points',
+    lose_title: 'THE TEST HELD ON',
+    lose_time: "Time's up!",
+    lose_sub: 'The magic renews itself… try again!',
+    orb_retry: 'The trial repeats: one more chance, try again!',   // v3.6.13 (ronda 16)
+    win_sub: 'The trophy awaits in the room',
+    retry_sub: 'The test restarts…',
+    bricks_left: 'Bricks: {n}',
+    score_lbl: '{n} pts',
+    bomb_spawn: 'BLACK BALL! Throw it at the orb',
+    bomb_boom: 'BOOM! {n} bricks',
+    // v2.72 · WIZARD's OWN superpowers (the originals — not the CLOWN's):
+    // CRAZY BALL and MAGIC PORTALS. Same two-phase system (2 s warning).
+    pw_warn: "WIZARD'S SUPERPOWER!",
+    pw_ball: 'CRAZY BALL! Big, multicolor and erratic',
+    pw_portal: 'MAGIC PORTALS! The ball jumps between them',
+    pw_fuego: 'FIREBALL! The ball burns with a trail · do not get burned',
+    pw_sombras: 'ARCANE NIGHT! Everything goes dark · the ball GLOWS',
+    // MAGIA2 · fase 337 · THE GRIMOIRE RECIPE (stage 2)
+    receta_title: 'THE RECIPE',
+    receta_hud: 'RECIPE · {n}/3 · MISTAKES: {f}',
+    receta_start: 'Check the lectern: the first ingredient has the HALO!',
+    receta_ok: '{s} into the cauldron!',
+    receta_fail: 'Wrong one! That jar goes dark for 3 s',
+    receta_done: 'THE POTION IS READY!',
+    receta_win: 'RECIPE COMPLETED!',
+    receta_lose: 'THE POTION WENT COLD',
+    // MAGIA2 · fase 337 · THE CRAZY BALL ESCAPES (stage 4)
+    escape_hud: 'CAGES: {n}/3 · STREAK: {r}/{m}',
+    escape_start: 'The crazy ball escaped! Get it into the cages',
+    escape_state_grande: 'HUGE! Big and slow ball',
+    escape_state_diminuta: 'TINY! Small and fast ball',
+    escape_state_fantasma: 'GHOST! Almost invisible',
+    escape_state_deriva: 'DRIFT! It slides sideways',
+    escape_cage: 'CAGE {n} FULL!',
+    escape_break: 'The active cage BROKE!',
+    escape_done: 'Into the hat, crazy ball!',
+    escape_win: 'CRAZY BALL CAPTURED!',
+    escape_lose: 'THE BALL IS STILL OUT',
+  },
+};
+function tx(key, params) {
+  const pack = TXT[TL] || TXT.es;
+  let s = (pack[key] !== undefined) ? pack[key] : (TXT.es[key] !== undefined ? TXT.es[key] : key);
+  if (params) for (const k of Object.keys(params)) s = s.split('{' + k + '}').join(String(params[k]));
+  return s;
+}
+
+/* ------------------------------ configuración ------------------------------ */
+/* MAGIA2 · fase 337 · cfg de las DOS PRUEBAS (sustituyen al orbe). Los
+ * valores de manifest.json (bloques «receta»/«escape») se fusionan en
+ * caliente en init() — así el artista ajusta SIN tocar código (números y
+ * arrays como cageHits). */
+const RECETA = {
+  timeStart: 150,          // s de reloj (generoso: la dificultad son los fallos)
+  jarR: 0.26,              // radio de la DIANA del frasco (m, patrón dianas)
+  jarDarkT: 3.0,           // s de frasco apagado por fallo (vapor negro)
+  spawnDelay: 0.7,         // s para recambiar la bola tras el lanzamiento
+  holdHeight: 0.52,        // arco del bote en espera (v2.62: 0,52 m)
+  minBounceHeight: 0.45,   // v2.64: ARCO MÍNIMO de cada bote
+  minReturnSpeed: 2.6,     // velocidad mínima de retorno
+  attractStrength: 0.5,    // ayuda: la bola curva hacia el frasco ACTIVO
+  attractMaxAngle: 18,
+  attractRange: 7,
+  pointsHit: 100,          // puntos por ingrediente correcto
+  pointsPerfect: 250,      // bono SIN fallos
+  pointsTime: 50,          // puntos por cada 10 s restantes
+  starGood: 2,             // fallos máximos para 2 estrellas (3★ = 0 fallos)
+};
+
+/* MAGIA2 · fase 337 · «LA BOLA LOCA SE ESCAPA» (etapa 4): jaulas 5/10/15
+ * (AJUSTABLE por manifest), estados anunciados stateWarn s antes y vivos
+ * stateDur s, deriva lateral, skin arcoíris de la bola loca. */
+const ESCAPE = {
+  timeStart: 120,
+  cageHits: [5, 10, 15],   // racha acumulada que llena cada jaula de luz
+  stateEveryMin: 6,        // s mínimo entre estados de la bola loca
+  stateEveryMax: 10,       // s máximo entre estados
+  stateWarn: 0.8,          // s de pictograma ANTES de aplicar el estado
+  stateDur: 5.0,           // s de duración del estado
+  grandeScale: 1.6,        // bola GRANDE (x1,6 visual, como el poder nº 15)
+  miniScale: 0.55,         // bola DIMINUTA
+  ghostAlpha: 0.28,        // opacidad FANTASMA
+  drift: 2.6,              // deriva lateral (m/s²) del estado DERIVA
+  spawnDelay: 0.8,
+  holdHeight: 0.52,
+  minBounceHeight: 0.5,
+  minReturnSpeed: 2.8,
+};
+
+/* v2.71 · REGLA FIJA DE DUELOS (cualquier campeonato, siempre): el rival en
+ * persona se coloca a ~0,50 m a la DERECHA del borde derecho de la mesa y su
+ * esfera/regalo ~0,50 m por detrás del borde lejano. DUEL_X se calcula en
+ * init() con el DIMS real: tableHalfWidth + 0,50 ≈ 1,26 m. */
+let DUEL_X = 1.2625;
+
+/* v2.75 · AJUSTE DEL ARTISTA: en los duelos el WIZARD se coloca 25 cm más a
+ * la DERECHA y 25 cm más ARRIBA de la REGLA FIJA (v2.71). La esfera y el aro
+ * de chispas lo acompañan: la composición aprobada no cambia, solo se
+ * recoloca entera. El hueco del ORBE (fuera de duelos) queda como siempre. */
+const WIZ_DUEL_OFF = { x: 0.25, y: 0.25 };
+/* AVT5 · fase 326 · el mago del duelo se RETIRA del borde: z −3.82 →
+ * −4.50 (1.53 m tras el borde lejano) — a 0.85 m el sprite flotante leía
+ * «de pie sobre la mesa» desde varias cámaras del salón (orden del dueño:
+ * «Wizard se sigue metiendo todo el cuerpo encima de la mesa»). La esfera
+ * queda en su sitio (z −3.5, delante) y la composición sigue intacta. */
+const WIZ_DUEL_Z = -4.50;
+
+/* v2.72 · SUPERPODERES PROPIOS del WIZARD en duelos (LOS ORIGINALES de
+ * antes de las etapas de habilidad — NO los del CLOWN). Mismo motor de dos
+ * fases (aviso «SUPERPODER» de 2 s con la partida congelada → efecto en
+ * pleno rallye), pero los efectos son los SUYOS:
+ *  · BOLA LOCA — la bola se hace MÁS GRANDE, CAMBIA DE COLOR sin parar
+ *    (ciclo arcoíris arcano) y navega con movimiento ALGO ERRÁTICO
+ *    (vaivén lateral sinusoidal + ráfagas aleatorias cortas).
+ *  · PORTALES MÁGICOS — se abren DOS agujeros SOBRE la mesa (uno a cada
+ *    lado de la red, anillo portals.webp del artista girando encima):
+ *    la bola que bota dentro de un agujero SALE DISPARADA por el otro. */
+const WIZ_POWER = {
+  chance: 0.32,        // probabilidad por bola que viene hacia ti
+  cooldown: 13.0,      // s entre superpoderes
+  minRallyHits: 1,     // mínimo de golpes del rallye
+  warn: 2.0,           // s de aviso con el cartel SUPERPODER
+  duration: 8.0,       // s de duración de la BOLA LOCA
+};
+const LOCA_BALL = {
+  scale: 1.65,         // la bola crece (x1,65 — radio físico acompaña)
+  hueSpeed: 0.30,      // vueltas de rueda de color por segundo
+  swayAmp: 4.0,        // vaivén lateral sinusoidal (m/s²)
+  swayFreq: 8.5,       // frecuencia del vaivén (rad/s ≈ 1,35 Hz)
+  jitter: 2.5,         // ráfaga aleatoria extra (m/s², signo alternante)
+  jitterEvery: 0.22,   // s entre ráfagas aleatorias
+};
+const WIZ_PORTALS = {
+  duration: 9.0,       // s con los portales abiertos
+  // v2.73 (petición del artista): MÁS GRANDES y en la PARTE CENTRAL de la
+  // mesa — agujero 0,14→0,19 m, anillo 0,46→0,62 m, offX 0,34→0,18 y
+  // offZ 0,52→0,34 (los dos flanqueando la red, casi en el eje).
+  holeR: 0.19,         // radio del AGUJERO sobre la mesa (m, diana)
+  ring: 0.62,          // tamaño del anillo portals.webp (m)
+  offX: 0.18,          // separación lateral desde el eje central (m)
+  offZ: 0.34,          // distancia de cada agujero a la red (m)
+  pop: 1.15,           // impulso vertical mínimo al salir (m/s)
+  centerNudge: 0.9,    // empujón suave hacia el centro de la mesa (m/s)
+  cd: 0.45,            // s mínimo entre teletransportes (anti-bucle)
+};
+
+/* Escena del nivel (posiciones en el RIG del juego). La mesa vive en
+ * tableCenterZ=-1.6 con halfLength 1.37; el corredor llega hasta la pared
+ * del fondo de la sala (roomFrontZ=-5.55) y el portal cuelga en ella. */
+function sceneConfig() {
+  const cz = (DIMS && DIMS.tableCenterZ) || -1.6;
+  const hl = (DIMS && DIMS.tableHalfLength) || 1.37;
+  const hw = (DIMS && DIMS.tableHalfWidth) || 0.7625;
+  const top = (DIMS && DIMS.tableTopY) || 0.76;
+  return {
+    tableNearZ: cz + hl,          // -0.23 borde del jugador
+    corridorZ0: cz - hl,          // -2.97 borde lejano de la mesa original
+    corridorZ1: -5.40,            // extremo del corredor (pared en -5.55)
+    halfW: hw,
+    topY: top,
+    wallH: 0.9,                   // altura de los cristales mágicos
+    // v2.61: el ORBE flota sobre el CENTRO del corredor (zona de ampliación
+    // de la mesa), sin tapar al mago; el portal apenas despega de la pared.
+    // v2.71: la Y real del centro se DERIVA en build() del cfg activo
+    // (topY + floor(radiusOuter)·brickSize + brickSize/2) para que el orbe
+    // repose SIEMPRE sobre la mesa con cualquier rejilla (normal/compleja).
+    // y referencial histórica: 1.42 (normal v2.69 y compleja).
+    orb: { y: 1.42, z: -4.19 },   // centro del ORBE (y real = derivada en build)
+    portal: { x: 0, y: 1.18, z: -5.44, size: 1.7, rotSpeed: 0.9 },
+    wizard: { x: 1.62, z: -4.5, baseY: 1.0, width: 1.7 },
+    // v2.64: marcador SUBIDO (y 2.06→2.48) — con y=2.06 su borde inferior
+    // (1.86) cortaba la parte alta del orbe (cima 2.02) y tapaba la visión;
+    // ahora flota 0.26 m por encima de la cima, sin tocarla nunca.
+    hud: { y: 2.48, z: -3.6 },
+    // v2.70: cartel de entrada MUY POR ENCIMA de todo — el orbe llega a 2,09
+    // (variante compleja), el HUD flota en 2,28–2,68 y el marcador del núcleo
+    // llega a 2,375; el cartel a 2,95 nunca interfiere con personajes ni
+    // elementos del diseño (petición del artista: nada en la línea de visión).
+    // v2.130 · FIX: el techo de la sala está en 2,85 m (roomHeight) y el
+    // cartel a 2,95 metía su borde superior (3,18) DENTRO del techo. Baja a
+    // 2,55: borde superior 2,78 (0,07 de aire) y sigue por encima del
+    // marcador (2,375) y de la cabeza del mago.
+    cartel: { y: 2.55, z: -2.9 },
+    ban: { y: 1.52, z: -3.3 },
+    ballColors: [0x7fe3ff, 0xffd257, 0xd98cff],
+  };
+}
+let SC = null;   // se rellena en init() (DIMS ya disponible)
+
+/* MAGIA: parámetros heredados de la temática (mesa de estrellas, audio…) */
+const MAGIA = {
+  wizardOn: false,          // MAGIA2: el mago SÍ está en las pruebas (maestro de ceremonias) — _rivalOn sigue en false
+  spriteWidth: 1.7, baseY: 1.0, z: -4.5,          // WIZARD (junto al orbe)
+  portal: { size: 1.7, y: 1.18, z: -5.44, x: 0, rotSpeed: 0.9 },
+  thresholds: { picandoRallyHits: 7, loosingDiff: 6, comboRally: 6, surprisedRally: 3 },
+  apexMin: 0.38, wallRest: 0.82,
+  musicVol: 0.15,   // BSO real del campeonato, bajita como la de La Locura
+};
+
+/* ------------------------------- utilidades -------------------------------- */
+function magiaCanvas(w, h) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; }
+
+function mistTexture() {
+  const cv = magiaCanvas(128, 128);
+  const c = cv.getContext('2d');
+  const gr = c.createLinearGradient(0, 0, 128, 0);
+  gr.addColorStop(0, 'rgba(220,205,255,0.0)');
+  gr.addColorStop(0.5, 'rgba(220,205,255,0.55)');
+  gr.addColorStop(1, 'rgba(220,205,255,0.0)');
+  c.fillStyle = gr; c.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 1);
+  return t;
+}
+
+function starTexture() {
+  const cv = magiaCanvas(64, 64);
+  const c = cv.getContext('2d');
+  c.translate(32, 32);
+  c.fillStyle = '#fff';
+  c.beginPath();
+  // v2.73 FIX: puntas cada 72° + valles a +36° — la versión anterior
+  // saltaba cada 144° y zigzagueaba sobre sí misma (no parecía estrella)
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+    const a2 = a + Math.PI / 5;
+    c.lineTo(Math.cos(a) * 26, Math.sin(a) * 26);
+    c.lineTo(Math.cos(a2) * 11, Math.sin(a2) * 11);
+  }
+  c.closePath(); c.fill();
+  return new THREE.CanvasTexture(cv);
+}
+
+/** Disco suave (glow/estelas) — radial gradient con alfa real. */
+function softTexture() {
+  const cv = magiaCanvas(64, 64);
+  const c = cv.getContext('2d');
+  const g = c.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0.55)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(cv);
+}
+
+function starTextureMagia() {
+  const cv = magiaCanvas(64, 64);
+  const c = cv.getContext('2d');
+  c.translate(32, 32);
+  // v2.73: halo suave alrededor — se lee como estrella titilante mágica
+  const halo = c.createRadialGradient(0, 0, 2, 0, 0, 30);
+  halo.addColorStop(0, 'rgba(191,227,255,0.5)');
+  halo.addColorStop(1, 'rgba(191,227,255,0)');
+  c.fillStyle = halo;
+  c.beginPath(); c.arc(0, 0, 30, 0, Math.PI * 2); c.fill();
+  // v2.73 FIX: ESTRELLA de 5 puntas bien construida (puntas cada 72°,
+  // valles a +36°) — antes el trazo zigzagueaba y salía una mancha
+  c.strokeStyle = '#bfe3ff'; c.fillStyle = 'rgba(191,227,255,0.9)';
+  c.lineWidth = 2.5;
+  c.beginPath();
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+    const a2 = a + Math.PI / 5;
+    c.lineTo(Math.cos(a) * 26, Math.sin(a) * 26);
+    c.lineTo(Math.cos(a2) * 10.5, Math.sin(a2) * 10.5);
+  }
+  c.closePath(); c.fill(); c.stroke();
+  return new THREE.CanvasTexture(cv);
+}
+
+/** Cara del BLOQUE RELOJ (prórroga): esfera negra, índice dorado, manecillas. */
+function clockTexture() {
+  const cv = magiaCanvas(256, 256);
+  const c = cv.getContext('2d');
+  c.fillStyle = '#0d0d12'; c.fillRect(0, 0, 256, 256);
+  c.strokeStyle = '#f6d34c'; c.lineWidth = 10;
+  c.beginPath(); c.arc(128, 128, 104, 0, Math.PI * 2); c.stroke();
+  c.lineWidth = 5;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    c.beginPath();
+    c.moveTo(128 + Math.cos(a) * 92, 128 + Math.sin(a) * 92);
+    c.lineTo(128 + Math.cos(a) * 102, 128 + Math.sin(a) * 102);
+    c.stroke();
+  }
+  c.strokeStyle = '#fff'; c.lineWidth = 8; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(128, 128); c.lineTo(128, 66); c.stroke();
+  c.beginPath(); c.moveTo(128, 128); c.lineTo(172, 148); c.stroke();
+  c.fillStyle = '#f6d34c';
+  c.beginPath(); c.arc(128, 128, 9, 0, Math.PI * 2); c.fill();
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/* v2.63 · BISEL de los ladrillos del orbe (el estilo del ARKANOID de La
+ * Locura): textura en ESCALA DE GRISES con luz arriba, sombra abajo, marco
+ * oscuro exterior y bisel claro interior. El material la multiplica por el
+ * color de instancia (rojo/marrón) → ladrillo tallado en las 6 caras. */
+function brickBevelTexture() {
+  const cv = magiaCanvas(128, 128);
+  const c = cv.getContext('2d');
+  const grd = c.createLinearGradient(0, 0, 0, 128);
+  grd.addColorStop(0, '#d2d2d2');
+  grd.addColorStop(0.14, '#ffffff');      // bisel superior iluminado
+  grd.addColorStop(0.55, '#a8a8a8');
+  grd.addColorStop(0.86, '#717171');      // sombra inferior
+  grd.addColorStop(1, '#5a5a5a');
+  c.fillStyle = grd;
+  c.fillRect(0, 0, 128, 128);
+  // junta oscura entre ladrillos (marco exterior)
+  c.strokeStyle = 'rgba(0,0,0,0.62)';
+  c.lineWidth = 7;
+  c.strokeRect(0, 0, 128, 128);
+  // bisel interior claro tallado
+  c.strokeStyle = 'rgba(255,255,255,0.4)';
+  c.lineWidth = 3;
+  c.strokeRect(5, 5, 118, 118);
+  // destello especular diagonal suave
+  const sh = c.createLinearGradient(0, 128, 128, 0);
+  sh.addColorStop(0.32, 'rgba(255,255,255,0)');
+  sh.addColorStop(0.5, 'rgba(255,255,255,0.17)');
+  sh.addColorStop(0.68, 'rgba(255,255,255,0)');
+  c.fillStyle = sh;
+  c.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/* ============================================================================
+ *  WizardRival — el mago con las 12 pinturas del artista (mismo pipeline
+ *  asíncrono que siempre). v2.60: flota JUNTO AL ORBE (posición nueva del
+ *  mapa) y sin portal-regalo delante (el portal grande es el del fondo).
+ *  v2.71 · DUELOS: el mago en persona se coloca según la REGLA FIJA
+ *  (~0,50 m a la derecha del borde derecho de la mesa) y recupera su
+ *  ESFERA (regalo.webp): el elemento gráfico que tapa su mitad inferior y
+ *  GIRA sobre su centro (como el regalo del CLOWN, con giro propio).
+ *  ============================================================================ */
+/* Esfera del mago en duelos: tamaño/altura calibrados para cubrir SU MITAD
+ * INFERIOR sin tocar la cara (sprite 1,7×0,85 flotando con dy duelDy).
+ * v2.73 (petición del artista): el WIZARD sube ~15 cm en los duelos
+ * (duelDy −0,38 → −0,23) y la esfera lo acompaña (y 0,68 → 0,83) para
+ * seguir tapando exactamente la misma parte baja. Además YA NO gira de
+ * canto: gira SOBRE SÍ MISMA (en su propio plano) y queda SIEMPRE
+ * PERPENDICULAR a la cámara (billboard de guiñada en update()).
+ * v2.78: la esfera «un 33% más grande» NO SE VIO — el dibujo de regalo.webp
+ * sólo ocupa el 75% de su lienzo (el resto es brillo transparente), así que
+ * agrandar el PLANO 0,85 → 1,13 dejó el círculo VISIBLE en ~0,85 m.
+ * v2.80 (petición del artista): regalo.webp RECORTADO a su círculo real
+ * (772×781 px, sin margen transparente — misma regla que los troqueles) y
+ * esfera de 1,34 m VISIBLES con la base en el suelo (centro a size/2).
+ * Con R=0,67 el círculo cubre por completo el corte inferior del sprite
+ * (borde a 1,02 m y ±0,45 m de ancho incluso en la pose focused, la más
+ * ancha) aunque el jugador se incline, y su parte alta (1,34 m) queda por
+ * debajo de la cara del mago (~1,5–1,85 m): tapa la parte de abajo, deja
+ * ver al personaje. Por anclar la base al suelo NO sube/baja con duelDy. */
+const WIZ_GIFT = { size: 1.34, y: 0.67, z: -3.5, spin: 0.9, duelDy: -0.23 };
+class WizardRival {
+  constructor(ctrl) {
+    this.ctrl = ctrl;
+    this.game = ctrl.game;
+    this.data = ctrl.manifest;
+    this.inited = false;
+    this.state = '';
+    this.applied = false;
+    this.texs = {};
+    this.spriteBaseY = MAGIA.baseY + 0.525;
+    this._starBaseY = MAGIA.baseY + 0.855 + 0.055;  // v2.70: base real de las estrellas
+    this._duel = false;                             // v2.70: modo DUELO (centrado)
+  }
+
+  build() {
+    if (this.inited) return;
+    this.inited = true;
+    const mat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.sprite = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.75), mat);
+    this.sprite.position.set(MAGIA.portal.x + SC.wizard.x, this.spriteBaseY, SC.wizard.z);
+    this.sprite.renderOrder = 6;
+    this.sprite.visible = false;
+    this.game.rig.add(this.sprite);
+
+    // anillo de GOTAS (victoria de WIZARD = derrota del jugador)
+    this.stars = new THREE.Group();
+    const dropTex = starTexture();
+    const starGeo = new THREE.PlaneGeometry(0.1, 0.1);
+    for (let i = 0; i < 6; i++) {
+      const sm = new THREE.MeshBasicMaterial({ map: dropTex, transparent: true, depthWrite: false });
+      const st = new THREE.Mesh(starGeo, sm);
+      const a = (Math.PI * 2 / 6) * i;
+      st.position.set(Math.cos(a) * 0.26, Math.sin(a) * 0.12, 0.02);
+      st.userData.phase = i;
+      this.stars.add(st);
+    }
+    // v2.75 · «el círculo circular girador» — el aro de chispas que gira sobre
+    // la cabeza del mago: 1,5 VECES más grande (petición del artista). El
+    // scale del grupo agranda JUNTO el radio de la órbita y las chispas.
+    this.stars.scale.setScalar(1.5);
+    this.stars.position.set(MAGIA.portal.x + SC.wizard.x, MAGIA.baseY + 1.05, SC.wizard.z);
+    this.stars.visible = false;
+    this.game.rig.add(this.stars);
+    this.applySpriteAspect(1024 / 512);
+
+    // ESFERA del mago (regalo.webp) — v2.71 RECUPERADA para los DUELOS:
+    // el elemento gráfico que tapa su mitad inferior y GIRA sobre su centro
+    // (el «portal pequeño» retirado del mapa v2.60 vuelve con otro papel).
+    // Se crea oculta y se muestra SOLO con el mago en persona (setDuel). 
+    const GS = WIZ_GIFT;
+    this.gift = new THREE.Group();
+    this.giftMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.giftPlane = new THREE.Mesh(new THREE.PlaneGeometry(GS.size, GS.size), this.giftMat);
+    this.giftPlane.renderOrder = 7;   // SIEMPRE por encima del sprite del mago
+    this.gift.add(this.giftPlane);
+    this.gift.position.set(DUEL_X, GS.y, GS.z);
+    this.gift.visible = false;
+    this.game.rig.add(this.gift);
+    const bimg = new Image();
+    bimg.onload = () => {
+      const t = new THREE.Texture();
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.image = bimg; t.needsUpdate = true;
+      this.giftMat.map = t; this.giftMat.needsUpdate = true;
+    };
+    bimg.src = this.data.giftUrl;
+    this.loadTextures();
+  }
+
+  loadTextures() {
+    const urls = (this.data && this.data.stateUrls) || {};
+    for (const st of Object.keys(urls)) {
+      const tex = new THREE.Texture();
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const img = new Image();
+      img.onload = () => {
+        tex.image = img;
+        tex.needsUpdate = true;
+        if (!this._aspectHooked) {
+          this._aspectHooked = true;
+          this.applySpriteAspect(img.width / img.height);
+        }
+        this.texs[st] = tex;
+        if (this.state === st && !this.applied) this.applyStateTexture();
+      };
+      img.onerror = () => { /* sin arte para ese estado: sigue el anterior */ };
+      img.src = urls[st];
+    }
+  }
+
+  applySpriteAspect(ar) {
+    if (!this.inited || !ar || !isFinite(ar)) return;
+    let w = 1.4, h = 1.75;
+    if (ar > 1.2) { w = MAGIA.spriteWidth; h = w / ar; }
+    this.sprite.geometry.dispose();
+    this.sprite.geometry = new THREE.PlaneGeometry(w, h);
+    this.spriteBaseY = MAGIA.baseY + h / 2;
+    this.sprite.position.y = this.spriteBaseY;
+    this._starBaseY = MAGIA.baseY + h + 0.055;
+    this.stars.position.y = this._starBaseY;
+  }
+
+  /** v2.71 · Modo DUELO: el mago se coloca según la REGLA FIJA de duelos
+   *  (~0,50 m a la derecha del borde derecho de la mesa, detrás del borde
+   *  lejano) — igual que el CLOWN en La Locura desde v2.71. En su hueco del
+   *  orbe sigue flotando donde siempre. La esfera acompaña la x del duelo. */
+  setDuel(on) {
+    this._duel = !!on;
+    if (!this.inited || !this.sprite) return;
+    const cx = this._duel ? (DUEL_X + WIZ_DUEL_OFF.x) : (MAGIA.portal.x + SC.wizard.x);   // v2.75: +25 cm derecha
+    const cz = this._duel ? WIZ_DUEL_Z : SC.wizard.z;
+    const dy = this._duel ? (WIZ_GIFT.duelDy + WIZ_DUEL_OFF.y) : 0;   // v2.73: +15 cm · v2.75: +25 cm más
+    this.sprite.position.set(cx, this.spriteBaseY + dy, cz);
+    this.stars.position.set(cx, this._starBaseY + dy, cz);
+    if (this.gift) {   // la esfera sigue al mago (x) — v2.78: base SIEMPRE en el suelo
+      this.gift.position.x = cx;
+      this.gift.position.y = WIZ_GIFT.y;   // size/2: la parte baja toca el suelo
+    }
+  }
+
+  setState(name) {
+    if (this.state === name) return;
+    this.state = name;
+    this.applied = false;
+    this.applyStateTexture();
+  }
+
+  applyStateTexture() {
+    const tex = this.texs[this.state];
+    if (tex) {
+      this.sprite.material.map = tex;
+      this.sprite.material.needsUpdate = true;
+      this.applied = true;
+    }
+  }
+
+  update(dt, t) {
+    void dt;
+    if (!this.inited || !this.sprite.visible) return;
+    // v2.71: posición según modo (duelo REGLA FIJA vs hueco del orbe)
+    // v2.75: en duelo, +25 cm a la derecha y +25 cm arriba (WIZ_DUEL_OFF)
+    const cx = this._duel ? (DUEL_X + WIZ_DUEL_OFF.x) : (MAGIA.portal.x + SC.wizard.x);
+    const cz = this._duel ? WIZ_DUEL_Z : SC.wizard.z;
+    const dy = this._duel ? (WIZ_GIFT.duelDy + WIZ_DUEL_OFF.y) : 0;
+    this.sprite.position.set(cx, this.spriteBaseY + dy, cz);
+    this.stars.position.set(cx, this._starBaseY + dy, cz);
+    // v2.73: la ESFERA queda SIEMPRE PERPENDICULAR a la cámara (billboard
+    // de guiñada) y gira SOBRE SÍ MISMA (en su propio plano) — tapa la
+    // parte baja del mago desde cualquier ángulo; nunca más de canto.
+    if (this.gift && this.gift.visible && this.giftPlane) {
+      if (this.game.camera) {
+        if (!this._wp) this._wp = new THREE.Vector3();
+        this.game.camera.getWorldPosition(this._wp);
+        this.gift.rotation.y = Math.atan2(
+          this._wp.x - this.gift.position.x,
+          this._wp.z - this.gift.position.z,
+        );
+      }
+      this.giftPlane.rotation.z = -t * WIZ_GIFT.spin;
+    }
+    if (this.stars.visible) {
+      this.stars.rotation.y = t * 1.6;
+      for (const st of this.stars.children) {
+        st.position.y = Math.sin(t * 3 + st.userData.phase) * 0.045;
+        st.rotation.z = t * 2.2 + st.userData.phase;
+      }
+    }
+  }
+
+  hide() {
+    if (!this.inited) return;
+    this.sprite.visible = false;
+    this.stars.visible = false;
+    if (this.gift) this.gift.visible = false;
+  }
+}
+
+/* ============================================================================
+ *  WizardCartel — cartel de entrada «¡EL ORBE MÁGICO! · Intento N»
+ *  ============================================================================ */
+class WizardCartel {
+  constructor(ctrl) { this.game = ctrl.game; this.t = -1; }
+  build() {
+    this.cv = magiaCanvas(1024, 280);
+    this.tex = new THREE.CanvasTexture(this.cv);
+    this.tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false });
+    this.group = new THREE.Group();
+    this.plane = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7 * 280 / 1024), mat);
+    this.group.add(this.plane);
+    // v2.70: MUY por encima de todo (SC.cartel) — nunca en la línea de visión
+    // del mago, del orbe ni del marcador (petición del artista).
+    this.group.position.set(0, (SC.cartel || { y: 2.95 }).y, (SC.cartel || { z: -2.9 }).z);
+    this.group.visible = false;
+    this.game.rig.add(this.group);
+  }
+  show(round, kind) {
+    const duel = kind === 'duel';   // v2.70: 'duel' = VS WIZARD · 'orb' = orbe
+    const g = this.cv.getContext('2d');
+    g.clearRect(0, 0, 1024, 280);
+    g.fillStyle = 'rgba(18,12,38,0.92)';
+    g.strokeStyle = '#c9a6ff';
+    g.lineWidth = 10;
+    const r = 40;
+    g.beginPath();
+    g.moveTo(r, 10); g.arcTo(1014, 10, 1014, 270, r); g.arcTo(1014, 270, 10, 270, r);
+    g.arcTo(10, 270, 10, 10, r); g.arcTo(10, 10, 1014, 10, r);
+    g.closePath(); g.fill(); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#e2d6f6';
+    g.font = '800 92px system-ui, sans-serif';
+    g.fillText(tx(duel ? 'duel_new' : 'cartel_new'), 512, 105);
+    g.fillStyle = '#eef2f6';
+    g.font = '700 58px system-ui, sans-serif';
+    g.fillText(tx(duel ? 'duel_vs' : 'cartel_vs', { n: round }), 512, 205);
+    this.tex.needsUpdate = true;
+    this.t = 0;
+    this.group.visible = true;
+  }
+  update(dt) {
+    if (this.t < 0 || !this.group.visible) return;
+    this.t += dt;
+    const sIn = Math.min(1, this.t / 0.45);
+    const ease = 1 - Math.pow(1 - sIn, 3);
+    const pulse = 1 + Math.sin(Math.max(0, this.t) * 6) * 0.05 * Math.max(0, 1 - this.t / 2.5);
+    this.group.scale.setScalar(0.25 + 0.75 * ease * pulse);
+    this.plane.material.opacity = this.t > 2.6 ? Math.max(0, 1 - (this.t - 2.6) / 0.5) : 1;
+    if (this.t > 3.1) { this.group.visible = false; this.t = -1; }
+  }
+  hide() { if (this.group) { this.group.visible = false; this.t = -1; } }
+}
+
+/* ============================================================================
+ *  WizardRanking — panel lateral. v2.60: filas del ORBE MÁGICO
+ *  (R{n} · estrellas · puntos) y mejor puntuación persistente.
+ *  ============================================================================ */
+class WizardRanking {
+  constructor(ctrl) { this.ctrl = ctrl; this.game = ctrl.game; }
+  build() {
+    this.cv = magiaCanvas(512, 720);
+    this.tex = new THREE.CanvasTexture(this.cv);
+    this.tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false });
+    this.group = new THREE.Group();
+    this.plane = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62 * 720 / 512), mat);
+    this.group.add(this.plane);
+    this.group.position.set(1.46, 1.12, -1.7);
+    this.group.rotation.y = -0.42;
+    this.group.visible = false;
+    this.game.rig.add(this.group);
+    // v2.75 · INSIGNIA del campeonato (arte del artista): el LOGRO que se
+    // gana al completar el camino. Carga perezosa; al llegar repinta el
+    // panel y preside el palmarés (flanquea el título) si hay trofeo.
+    try {
+      const im = new Image();
+      im.onload = () => { this._insignia = im; this.refresh(); };
+      im.src = new URL('./assets/insignia.png', import.meta.url).href;
+    } catch (e) { /* sin insignia: el panel queda como siempre */ }
+    this.refresh();
+  }
+  refresh() {
+    if (!this.cv) return;
+    const c = this.ctrl;
+    const g = this.cv.getContext('2d');
+    g.clearRect(0, 0, 512, 720);
+    g.fillStyle = 'rgba(18,12,38,0.9)';
+    g.strokeStyle = 'rgba(201,166,255,0.85)';
+    g.lineWidth = 8;
+    g.beginPath();
+    const r = 30;
+    g.moveTo(r, 6); g.arcTo(506, 6, 506, 714, r); g.arcTo(506, 714, 6, 714, r);
+    g.arcTo(6, 714, 6, 6, r); g.arcTo(6, 6, 506, 6, r);
+    g.closePath(); g.fill(); g.stroke();
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+    g.fillStyle = '#e2d6f6';
+    g.font = '800 46px system-ui, sans-serif';
+    g.fillText(tx('rank_title'), 256, 66);
+    // v2.75: la INSIGNIA preside el ranking (sólo con el trofeo ganado):
+    // dos copias flanqueando el título, como medallas del palmarés.
+    if (c.trophy && this._insignia) {
+      const _iw = this._insignia.naturalWidth || 512;
+      const _ih = this._insignia.naturalHeight || 512;
+      const _s = 68 / Math.max(_iw, _ih);
+      const _w = _iw * _s, _h = _ih * _s;
+      g.drawImage(this._insignia, 112 - _w / 2, 56 - _h / 2, _w, _h);
+      g.drawImage(this._insignia, 400 - _w / 2, 56 - _h / 2, _w, _h);
+    }
+    g.fillStyle = '#9aa7b4';
+    g.font = '600 27px system-ui, sans-serif';
+    // v2.66: el nombre del jugador preside SU ranking (si lo escribió)
+    let _pn = '';
+    try { _pn = String(localStorage.getItem('pp_player_name') || '').trim().slice(0, 12); } catch (e) { /* */ }
+    g.fillText(_pn ? '★ ' + _pn + ' ★' : tx('champ'), 256, 110);
+    g.strokeStyle = 'rgba(255,255,255,0.18)';
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(40, 136); g.lineTo(472, 136); g.stroke();
+    const rank = c.rank || [];
+    const rows = rank.slice(-4).reverse();
+    g.textBaseline = 'middle';
+    if (c.trophy) {
+      g.fillStyle = '#f6d34c';
+      g.font = '800 30px system-ui, sans-serif';
+      g.fillText('★ ' + tx('trophy_rank') + ' ★', 256, 168);
+    }
+    if (!rows.length) {
+      g.fillStyle = '#75828f';
+      g.font = '500 28px system-ui, sans-serif';
+      g.fillText(tx('rank_empty1'), 256, c.trophy ? 250 : 236);
+      g.fillText(tx('rank_empty2'), 256, c.trophy ? 290 : 276);
+    }
+    rows.forEach((row, i) => {
+      const y = (c.trophy ? 222 : 186) + i * 64;
+      g.textAlign = 'left';
+      g.fillStyle = '#8b949c';
+      g.font = '700 30px system-ui, sans-serif';
+      g.fillText(`R${rank.length - i}`, 44, y);
+      g.textAlign = 'center';
+      g.fillStyle = row.w ? '#f6d34c' : '#75828f';
+      g.font = '800 32px system-ui, sans-serif';
+      const st3 = row.stars | 0;
+      g.fillText(st3 > 0 ? '★'.repeat(st3) : (row.w ? '★' : '—'), 256, y);
+      g.textAlign = 'right';
+      g.fillStyle = row.w ? '#7fb069' : '#c8ced4';
+      g.font = '700 30px system-ui, sans-serif';
+      g.fillText(String(row.score | 0), 468, y);
+    });
+    // bloque de RÉCORDS (datos reales del juego — mismo bloque que La Locura)
+    g.strokeStyle = 'rgba(255,255,255,0.18)';
+    g.beginPath(); g.moveTo(40, 446); g.lineTo(472, 446); g.stroke();
+    {
+      const st = (this.game.stats && this.game.stats.data) || null;
+      const surv = this.game.survivalBest || 0;
+      const recs = [
+        st && st.bestRally > 0 ? tx('rec_rally', { n: st.bestRally }) : '',
+        st && st.bestStreak > 0 ? tx('rec_streak', { n: st.bestStreak }) : '',
+        surv > 0 ? tx('rec_surv', { n: surv }) : '',
+      ].filter(Boolean);
+      g.textAlign = 'left';
+      g.font = '600 27px system-ui, sans-serif';
+      recs.forEach((t2, i) => {
+        const y = 484 + i * 44;
+        g.fillStyle = i === 0 ? '#f6b73c' : '#c8ced4';
+        g.fillText(t2, 48, y);
+      });
+    }
+    g.strokeStyle = 'rgba(255,255,255,0.18)';
+    g.beginPath(); g.moveTo(40, 648); g.lineTo(472, 648); g.stroke();
+    g.textAlign = 'center';
+    g.fillStyle = '#e2d6f6';
+    g.font = '700 30px system-ui, sans-serif';
+    g.fillText(tx('rank_tot', { n: c.wins || 0, b: c.best || 0 }), 256, 688);
+    this.tex.needsUpdate = true;
+  }
+  hide() { if (this.group) this.group.visible = false; }
+}
+
+/* Letrero procedural de reserva para el cartel de superpoder (sin arte). */
+function paintPowerBanner() {
+  const W = 1024, H = 557;
+  const cv = magiaCanvas(W, H);
+  const c = cv.getContext('2d');
+  c.clearRect(0, 0, W, H);
+  const r = 54;
+  c.beginPath();
+  c.moveTo(r, 14); c.arcTo(W - 14, 14, W - 14, H - 14, r); c.arcTo(W - 14, H - 14, 14, H - 14, r);
+  c.arcTo(14, H - 14, 14, 14, r); c.arcTo(14, 14, W - 14, 14, r);
+  c.closePath();
+  c.fillStyle = 'rgba(20,12,40,0.94)'; c.fill();
+  c.strokeStyle = '#c9a6ff'; c.lineWidth = 12; c.stroke();
+  c.fillStyle = '#f6d34c';
+  for (const [x, y, s] of [[170, 430, 1.0], [860, 140, 0.9], [880, 420, 0.7], [150, 150, 0.7]]) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    c.beginPath();
+    c.moveTo(0, -34); c.quadraticCurveTo(7, -7, 34, 0);
+    c.quadraticCurveTo(7, 7, 0, 34);
+    c.quadraticCurveTo(-7, 7, -34, 0);
+    c.quadraticCurveTo(-7, -7, 0, -34);
+    c.fill(); c.restore();
+  }
+  c.fillStyle = '#ffffff';
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.font = '900 118px system-ui, sans-serif';
+  c.fillText('SUPERPODER', W / 2, 218);
+  c.fillStyle = '#c9a6ff';
+  c.font = '900 96px system-ui, sans-serif';
+  c.fillText('DE WIZARD!!', W / 2, 350);
+  return cv.toDataURL('image/png');
+}
+
+/* ============================================================================
+ *  WizardPowerSign — cartel anclado a la cabeza (mecánica v2.40 intacta).
+ *  v2.60: anuncia la PISTOLA MÁGICA al empezar el JUEGO (el arte real del
+ *  artista superpoder.webp, mismo mecanismo de recorte transparente v2.59).
+ *  ============================================================================ */
+class WizardPowerSign {
+  constructor(ctrl) {
+    this.ctrl = ctrl;
+    this.game = ctrl.game;
+    // v3.6.4-SDK4 · FASE 6: la fábrica del SDK (createPowerSign) sustituye
+    // la copia — UNA sola fuente para el tablón de superpoder (WizardPowerSign).
+    this._impl = createPowerSign(THREE, () => this.game, {
+      coreo: 'clasica',
+      arte: 'canvas1024',
+      url: () => this.ctrl.manifest && this.ctrl.manifest.powerUrl,
+      fallbackURL: () => paintPowerBanner(),
+      dims: () => (window.__PP_CORE && window.__PP_CORE.DIMS) || null,
+    });
+    this.T_IN = this._impl.T_IN;
+    this.T_HOLD = this._impl.T_HOLD;
+    this.T_OUT = this._impl.T_OUT;
+  }
+  build() { this._impl.build(); }
+  show(iconUrl) { this._impl.show(iconUrl); }
+  hide() { this._impl.hide(); }
+  update(dt) { this._impl.update(dt); }
+  dispose() { this._impl.dispose(); }
+  get group() { return this._impl.group; }   // acceso QA/interno (solo lectura)
+}
+/* ============================================================================
+ *  WizardMap (v2.60) — el MISMO póster del artista anclado a la PARED
+ *  IZQUIERDA, ahora con la ruta NUEVA de 2 paradas: ORBE MÁGICO → TROFEO.
+ *  Mientras no haya trofeo, el anillo señala el ORBE y la casilla del
+ *  TROFEO va tapada con el tapa.png de siempre. PERFECTAMENTE ESTÁTICO.
+ *  ============================================================================ */
+class WizardMap {
+  constructor(ctrl) {
+    this.ctrl = ctrl;
+    this.game = ctrl.game;
+    this.t = 0;
+    // nodos del camino EN PÍXELES DEL ARTE oficial (medidos sobre mapa.webp):
+    // v2.137: ARTE NUEVO del dueño (mapa.png 1380×752, MISMO lienzo) — nodos
+    // NUMERADOS con espiral azul (1/3/5 magos · 2/4 orbes; el 5 va en BURBUJA,
+    // sin anillo) → centros re-medidos con Hough + bbox dorado + perfil radial
+    // (r = 120 × banda/107,5 para que el anillo abrace el borde dorado) y las
+    // tapas usan tx/ty/ts PROPIOS (centro y escala) para cubrir anillo +
+    // espiral numerada ENTERAS (un dígito cortado por el medallón se lee roto).
+    // 0 WIZARD Nv. 1 · 1 PRUEBA: ORBE · 2 WIZARD Nv. 2 ·
+    // 3 PRUEBA: ORBE COMPLEJO · 4 WIZARD Nv. 3 (JEFE FINAL). Al final del
+    // camino espera el TROFEO (Varita Dorada, nodo 4 vencido).
+    this.nodesPx = [
+      { x: 229,  y: 258, r: 126, kind: 'wizard', lvl: 1, tapa: false },  // WIZARD Nv. 1
+      { x: 456,  y: 508, r: 131, kind: 'orbe', lvl: 1, tapa: true,      // PRUEBA: ORBE
+        tx: 456, ty: 490, ts: 1.18 },
+      { x: 701,  y: 253, r: 122, kind: 'wizard', lvl: 2, tapa: true,    // WIZARD Nv. 2
+        tx: 701, ty: 220, ts: 1.20 },
+      { x: 966,  y: 506, r: 132, kind: 'orbe', lvl: 2, tapa: true,      // PRUEBA: ORBE COMPLEJO
+        tx: 966, ty: 477, ts: 1.25 },
+      { x: 1232, y: 162, r: 126, kind: 'wizard', lvl: 3, tapa: true,    // WIZARD Nv. 3 (final)
+        tx: 1205, ty: 150, ts: 1.22 },
+    ];
+    this.currentIdx = 0;
+    this.IMG_W = 1380;
+    this.IMG_H = 752;
+    this.PW = 1.68;
+    this.PH = 1.68 * 752 / 1380;
+    this.TAPA_W = 290 / 1380 * this.PW;
+    this.TAPA_H = 300 / 752 * this.PH;
+  }
+
+  build() {
+    if (this.inited) return;
+    this.inited = true;
+    this.group = new THREE.Group();
+    const back = new THREE.Mesh(
+      new THREE.BoxGeometry(this.PW + 0.06, this.PH + 0.06, 0.022),
+      new THREE.MeshStandardMaterial({ color: 0x1a1424, roughness: 0.85, metalness: 0.1 }),
+    );
+    back.position.z = -0.013;
+    this.group.add(back);
+    this.plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(this.PW, this.PH),
+      new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0 }),
+    );
+    this.group.add(this.plane);
+    const murl = (this.ctrl.manifest && this.ctrl.manifest.mapUrl) || '';
+    if (murl) {
+      new THREE.TextureLoader().load(murl, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        if (this.plane) {
+          this.plane.material.map = tex;
+          this.plane.material.opacity = 1;
+          this.plane.material.needsUpdate = true;
+        }
+      });
+    }
+    this.tapas = [];
+    this.tapasReady = false;
+    const turl = (this.ctrl.manifest && this.ctrl.manifest.tapaUrl) || '';
+    if (turl) {
+      new THREE.TextureLoader().load(turl, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        this.nodesPx.forEach((n, i) => {
+          if (!n.tapa) return;
+          // v2.137: la tapa puede llevar CENTRO y ESCALA propios (tx/ty/ts) —
+          // en el arte nuevo la espiral numerada sube el punto de cobertura.
+          const s = n.ts || n.tapaScale || 1;
+          const m = new THREE.Mesh(
+            new THREE.PlaneGeometry(this.TAPA_W * s, this.TAPA_H * s),
+            new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+          );
+          const p = this._pxToLocal(
+            (n.tx !== undefined) ? n.tx : n.x,
+            (n.ty !== undefined) ? n.ty : n.y,
+          );
+          m.position.set(p[0], p[1], 0.003);
+          m.renderOrder = 2;
+          this.group.add(m);
+          this.tapas.push({ idx: i, mesh: m });
+        });
+        this.tapasReady = true;
+        this.refresh();
+      });
+    }
+    this.marker = new THREE.Mesh(
+      new THREE.RingGeometry(0.118, 0.144, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xf6d34c, transparent: true, depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.marker.material.opacity = 0.9;
+    this.marker.position.z = 0.006;
+    this.marker.renderOrder = 3;
+    this.group.add(this.marker);
+    this.group.position.set(-2.98, 1.5, -0.9);
+    this.group.rotation.y = Math.PI / 2;
+    this.group.visible = false;
+    this.game.rig.add(this.group);
+    this.refresh();
+  }
+
+  _pxToLocal(px, py) {
+    return [(px / this.IMG_W - 0.5) * this.PW, (0.5 - py / this.IMG_H) * this.PH];
+  }
+
+  /** Nodo actual: campeón = ruta completa sin anillo; si no, la etapa del
+   *  camino (0–4) señala el reto actual (v2.70: ruta de 5 etapas). */
+  _computeCurrent() {
+    if (this.ctrl && this.ctrl.trophy) return -1;
+    return Math.min(Math.max((this.ctrl && this.ctrl.stage) | 0, 0), 4);
+  }
+
+  refresh() {
+    if (!this.group) return;
+    this.currentIdx = this._computeCurrent();
+    const champion = this.currentIdx < 0;
+    if (this.tapas && this.tapas.length) {
+      for (const t of this.tapas) {
+        // v2.108: en MODO DEPURACIÓN todas las tapas levantadas — las 5
+        // etapas son visibles y apuntables con la pala desde el principio.
+        t.mesh.visible = !champion && !ppDbg() && this.currentIdx < t.idx;
+      }
+    }
+    if (this.marker) {
+      this.marker.material.color.setHex(0xf6d34c);   // v2.96: dorado de nuevo
+      this.marker.visible = !champion;
+      if (!champion) {
+        const n = this.nodesPx[this.currentIdx];
+        const p = this._pxToLocal(n.x, n.y);
+        this.marker.position.x = p[0];
+        this.marker.position.y = p[1];
+        this.marker.scale.setScalar(n.r / 120);
+      }
+    }
+  }
+
+  /** v2.96 · REJUGAR: resalta el nodo apuntado con la pala (azul y algo
+   *  mayor); -1 devuelve el anillo dorado al nodo actual. */
+  hover(idx) {
+    if (!this.marker) return;
+    if (idx < 0 || idx >= this.nodesPx.length) { this.refresh(); return; }
+    const n = this.nodesPx[idx];
+    const p = this._pxToLocal(n.x, n.y);
+    this.marker.visible = true;
+    this.marker.material.color.setHex(0x7ec8ff);
+    this.marker.position.x = p[0];
+    this.marker.position.y = p[1];
+    this.marker.scale.setScalar((n.r / 120) * 1.22);
+  }
+
+  update() {
+    /* estático a propósito (v2.37) */
+  }
+
+  hide() { if (this.group) this.group.visible = false; }
+}
+
+/* ============================================================================
+ *  MAGIA2 · fase 337 · LAS DOS PRUEBAS NUEVAS DEL CAMPEONATO DE LA MAGIA
+ * ----------------------------------------------------------------------------
+ *  «LA RECETA DEL GRIMORIO» (etapa 2 · stage 1) y «LA BOLA LOCA SE ESCAPA»
+ *  (etapa 4 · stage 3) sustituyen a las dos pruebas del ORBE MÁGICO (que
+ *  sale de Magia: posible renacimiento como reto rejugable o en la Academia).
+ *
+ *  CONTRATO (idéntico al del orbe — ChampLoader no cambia):
+ *    start / stop / dispose / reenter / step(dt) / trigger() / active /
+ *    buildCfg() / L — testStep y testActive del export siguen llamando a
+ *    CTRL.level.step y CTRL.level.active.
+ *
+ *  MAGO MAESTRO DE CEREMONIAS (re-especificación del guard v2.63): el mago
+ *  SE QUEDA en escena durante las pruebas (su hueco del salón, no la
+ *  posición de duelo) y conduce las poses por progreso + eventos con
+ *  transitorio (mcUpdate). SIN motor de emociones de duelo ni taunts:
+ *  _rivalOn sigue en false dentro de las pruebas (cero superpoderes).
+ *
+ *  PRESUPUESTO QUEST (r60): pools pre-creados en build(), cero asignaciones
+ *  por frame (sólo vectores temporales reutilizados), dispose() completo.
+ *  Física de prueba propia vía testStep/testActive — el núcleo, c04/c05 y
+ *  la física de bola del core NO se tocan (SHA 2cefe047).
+ *  ============================================================================ */
+
+/* MAGIA2 · fallas y dianas compartidas */
+const RECETA_ING = [
+  { key: 'ing0', nombre: 'OJO DE SAPO', nombreEn: 'TOAD EYE' },
+  { key: 'ing1', nombre: 'SETA', nombreEn: 'MUSHROOM' },
+  { key: 'ing2', nombre: 'POLVO DE ESTRELLA', nombreEn: 'STAR DUST' },
+];
+
+/* Vórtice de salida (bote en espera) — reutiliza el anillo del artista
+ * (portals.webp vía manifest.portalsUrl) con respaldo pintado. */
+class PruebaMagia {
+  constructor(ctrl, kind) {
+    this.ctrl = ctrl;
+    this.game = ctrl.game;
+    this.kind = kind;                    // 'receta' | 'escape'
+    this.stage = kind === 'escape' ? 3 : 1;
+    this.active = false;
+    this.inited = false;
+    this.phase = 'idle';
+    this.phaseT = 0;
+    this.L = this.buildCfg();
+    // reloj / marcador
+    this.time = 0;
+    this.score = 0;
+    this.fallos = 0;          // RECETA: frascos equivocados · ESCAPE: roturas
+    this.racha = 0;           // ESCAPE: golpes limpios acumulados
+    this.hitsSinceSpawn = 0;
+    this.dryStreak = 0;
+    // HUD / carteles
+    this._msg = '';
+    this._msgT = 0;
+    this._hudDirty = true;
+    this._lastSec = -1;
+    // maestro de ceremonias (transitorio por evento)
+    this._mcSt = '';
+    this._mcT = 0;
+    // bola (pool de 1 — la bola principal del core)
+    this.spawnCd = 0;
+    this._ballSaved = null;
+    this._netParts = null;
+    this._trail = [];
+    this._trailT = 0;
+    this._tokLast = 0;
+    // fx pools (pre-creados)
+    this._poofs = [];
+    this._vapors = [];
+    this._arc = null;
+    // temps (sin GC en el bucle)
+    this._tA = new THREE.Vector3();
+    this._tB = new THREE.Vector3();
+    this._tC = new THREE.Vector3();
+    this._extra = (ball) => this._collide(ball);
+  }
+
+  buildCfg() {
+    return Object.assign({}, this.kind === 'escape' ? ESCAPE : RECETA);
+  }
+
+  /* ------------------------------- texturas -------------------------------- */
+  /** Frasco pintado (fallback del arte del artista): cristal + ingrediente. */
+  _texJar(idx) {
+    const cv = magiaCanvas(256, 256);
+    const c = cv.getContext('2d');
+    const ING = RECETA_ING[idx];
+    // cuerpo del frasco
+    c.fillStyle = 'rgba(210,225,255,0.20)';
+    c.strokeStyle = '#cfe3ff';
+    c.lineWidth = 10;
+    this._jarPath(c);
+    c.fill(); c.stroke();
+    // brillo de cristal
+    c.fillStyle = 'rgba(255,255,255,0.30)';
+    c.fillRect(70, 88, 24, 108);
+    // contenido por ingrediente
+    c.save();
+    this._jarPath(c);
+    c.clip();
+    if (idx === 0) {          // OJO DE SAPO: baba verde + ojo
+      c.fillStyle = '#4d7c2b'; c.fillRect(58, 150, 140, 80);
+      c.fillStyle = '#f2efe4'; c.beginPath(); c.arc(128, 158, 34, 0, 7); c.fill();
+      c.fillStyle = '#7c9a2f'; c.beginPath(); c.arc(128, 158, 19, 0, 7); c.fill();
+      c.fillStyle = '#111'; c.beginPath(); c.arc(128, 158, 9, 0, 7); c.fill();
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(121, 150, 4, 0, 7); c.fill();
+    } else if (idx === 1) {   // SETA: sombrero rojo de lunares
+      c.fillStyle = '#e8dcc6'; c.fillRect(58, 196, 140, 34);
+      c.fillStyle = '#d23a2a'; c.beginPath();
+      c.arc(128, 196, 52, Math.PI, 0); c.closePath(); c.fill();
+      c.fillStyle = '#fff';
+      for (const [x, y, r] of [[104, 178, 9], [138, 168, 11], [162, 184, 8]]) {
+        c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      }
+    } else {                  // POLVO DE ESTRELLA: polvo violeta + estrellitas
+      c.fillStyle = '#5b2a86'; c.fillRect(58, 160, 140, 70);
+      const star = (x, y, r, col) => {
+        c.fillStyle = col; c.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = -Math.PI / 2 + (Math.PI / 5) * i;
+          const rr = i % 2 ? r * 0.45 : r;
+          const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr;
+          if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.closePath(); c.fill();
+      };
+      star(118, 186, 16, '#f6d34c');
+      star(152, 200, 11, '#ffe9a8');
+      star(100, 206, 8, '#fff');
+    }
+    c.restore();
+    // tapa
+    c.fillStyle = '#8a5a2b';
+    c.fillRect(76, 52, 104, 26);
+    c.fillStyle = '#6e4520';
+    c.fillRect(70, 74, 116, 12);
+    c.fillStyle = 'rgba(228,215,245,0.95)';
+    c.font = '700 30px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.fillText(TL === 'en' ? ING.nombreEn : ING.nombre, 128, 244);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  _jarPath(c) {
+    c.beginPath();
+    c.moveTo(78, 80);
+    c.lineTo(178, 80);
+    c.lineTo(190, 116);
+    c.lineTo(190, 222);
+    c.quadraticCurveTo(190, 240, 172, 240);
+    c.lineTo(84, 240);
+    c.quadraticCurveTo(66, 240, 66, 222);
+    c.lineTo(66, 116);
+    c.closePath();
+  }
+
+  /** Caldero pintado (fallback). */
+  _texCaldero() {
+    const cv = magiaCanvas(256, 224);
+    const c = cv.getContext('2d');
+    c.fillStyle = '#2a2438';
+    c.beginPath();
+    c.moveTo(38, 84);
+    c.quadraticCurveTo(128, 118, 218, 84);
+    c.quadraticCurveTo(206, 196, 128, 204);
+    c.quadraticCurveTo(50, 196, 38, 84);
+    c.closePath();
+    c.fill();
+    c.strokeStyle = '#4a3f63'; c.lineWidth = 8;
+    c.stroke();
+    // boca + pócima burbujeante
+    c.fillStyle = '#171226';
+    c.beginPath(); c.ellipse(128, 88, 88, 22, 0, 0, 7); c.fill();
+    c.fillStyle = '#7ee08a';
+    c.beginPath(); c.ellipse(128, 90, 78, 16, 0, 0, 7); c.fill();
+    c.fillStyle = '#aef0b6';
+    for (const [x, y, r] of [[102, 86, 5], [132, 92, 7], [156, 85, 4]]) {
+      c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    }
+    // patas
+    c.strokeStyle = '#2a2438'; c.lineWidth = 12;
+    c.beginPath(); c.moveTo(78, 196); c.lineTo(62, 218); c.moveTo(178, 196); c.lineTo(194, 218); c.stroke();
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  /** Rejilla de barras de luz (tira para el cilindro de la jaula). */
+  _texJaula() {
+    const cv = magiaCanvas(128, 256);
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 128, 256);
+    c.fillStyle = 'rgba(126,224,255,0.16)';
+    c.fillRect(0, 0, 128, 256);
+    c.fillStyle = '#9fe8ff';
+    for (const x of [10, 44, 78, 112]) {
+      c.fillRect(x - 4, 0, 8, 256);
+      c.fillStyle = 'rgba(159,232,255,0.45)';
+      c.fillRect(x - 7, 0, 14, 256);
+      c.fillStyle = '#9fe8ff';
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  /** Pictograma de estado de la bola loca (grande/diminuta/fantasma/deriva). */
+  _texPicto(st) {
+    const cv = magiaCanvas(256, 256);
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 256, 256);
+    c.fillStyle = 'rgba(18,12,38,0.88)';
+    c.strokeStyle = '#c9a6ff'; c.lineWidth = 8;
+    this._roundRect(c, 12, 12, 232, 232, 30); c.fill(); c.stroke();
+    const B = (x, y, r, hue, alpha) => {
+      c.globalAlpha = alpha === undefined ? 1 : alpha;
+      c.fillStyle = `hsl(${hue},85%,60%)`;
+      c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      c.globalAlpha = 1;
+    };
+    const flecha = (x, y, dx, dy) => {
+      c.strokeStyle = '#ffe9a8'; c.lineWidth = 10; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + dx, y + dy); c.stroke();
+      // punta triangular
+      const ang = Math.atan2(dy, dx);
+      const hx = x + dx, hy = y + dy;
+      c.beginPath();
+      c.moveTo(hx, hy);
+      c.lineTo(hx - Math.cos(ang - 0.5) * 16, hy - Math.sin(ang - 0.5) * 16);
+      c.lineTo(hx - Math.cos(ang + 0.5) * 16, hy - Math.sin(ang + 0.5) * 16);
+      c.closePath();
+      c.fillStyle = '#ffe9a8';
+      c.fill();
+    };
+    if (st === 'grande') {
+      B(128, 128, 58, 120);
+      flecha(58, 128, -22, 0); flecha(198, 128, 22, 0);
+      flecha(128, 58, 0, -22); flecha(128, 198, 0, 22);
+    } else if (st === 'diminuta') {
+      B(128, 128, 22, 200);
+      flecha(70, 128, 26, 0); flecha(186, 128, -26, 0);
+      flecha(128, 70, 0, 26); flecha(128, 186, 0, -26);
+    } else if (st === 'fantasma') {
+      B(128, 132, 52, 280, 0.32);
+      c.globalAlpha = 0.75;
+      c.strokeStyle = '#d98cff'; c.lineWidth = 7;
+      c.beginPath(); c.arc(128, 132, 52, 0, 7); c.stroke();
+      c.globalAlpha = 1;
+      c.fillStyle = '#d98cff'; c.font = '700 44px system-ui'; c.textAlign = 'center';
+      c.fillText('¿?', 128, 92);
+    } else {                    // deriva
+      B(110, 140, 44, 40);
+      c.strokeStyle = '#ffb45e'; c.lineWidth = 10; c.lineCap = 'round';
+      for (const y of [92, 128, 164]) {
+        c.beginPath();
+        c.moveTo(52, y - 14);
+        c.bezierCurveTo(86, y - 30, 118, y + 2, 152, y - 14);
+        c.stroke();
+      }
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  _roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  /* --------------------------------- escena -------------------------------- */
+  build() {
+    if (this.inited) return;
+    this.inited = true;
+    const g = this.game;
+    SC = sceneConfig();
+    // HUD + cartel de resultado (grupos del rig)
+    this.hudGroup = new THREE.Group();
+    this.banGroup = new THREE.Group();
+    this.hudCv = magiaCanvas(1024, 150);
+    this.hudTex = new THREE.CanvasTexture(this.hudCv);
+    this.hudTex.colorSpace = THREE.SRGBColorSpace;
+    const hudM = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.3, 0.34),
+      new THREE.MeshBasicMaterial({ map: this.hudTex, transparent: true, depthWrite: false }),
+    );
+    hudM.position.set(0, SC.hud.y, SC.hud.z);
+    this.hudGroup.add(hudM);
+    this.banCv = magiaCanvas(1024, 512);
+    this.banTex = new THREE.CanvasTexture(this.banCv);
+    this.banTex.colorSpace = THREE.SRGBColorSpace;
+    const banM = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.5, 1.25),
+      new THREE.MeshBasicMaterial({ map: this.banTex, transparent: true, depthWrite: false }),
+    );
+    banM.position.set(0, SC.ban.y, SC.ban.z);
+    banM.visible = false;
+    this.banGroup.add(banM);
+    this._banM = banM;
+    g.rig.add(this.hudGroup);
+    g.rig.add(this.banGroup);
+    this.hudGroup.visible = false;
+    this.banGroup.visible = false;
+    // vórtice de salida (anillo del artista con respaldo pintado)
+    this._buildVortex();
+    // estela (pool)
+    const soft = softTexture();
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: this._trailColor(), transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._trail.push({ life: 0, sp });
+    }
+    // pools de fx
+    for (let i = 0; i < 10; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: 0xffffff, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._poofs.push({ life: 0, sp });
+    }
+    for (let i = 0; i < 8; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: 0x241a30, transparent: true,
+        depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._vapors.push({ life: 0, sp });
+    }
+    this._arc = { life: 0, sp: null };
+    const asp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0xaef0b6, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    asp.visible = false;
+    g.rig.add(asp);
+    this._arc.sp = asp;
+    // escena propia de la prueba
+    this._buildScene();
+  }
+
+  _buildVortex() {
+    const g = this.game;
+    const grp = new THREE.Group();
+    const ring = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.42, 0.42),
+      new THREE.MeshBasicMaterial({
+        color: 0xc9a6ff, transparent: true, depthWrite: false,
+        side: THREE.DoubleSide, opacity: 0,
+      }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    grp.add(ring);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0xc9a6ff, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    glow.scale.setScalar(0.5);
+    grp.add(glow);
+    grp.visible = false;
+    g.rig.add(grp);
+    this._vortex = { grp, ring, glow, t: -1, delay: 0 };
+    // arte del artista si llega por manifest (fallback: pintado arriba)
+    try {
+      const url = this.ctrl.manifest && this.ctrl.manifest.portalsUrl;
+      if (url) {
+        const img = new Image();
+        img.onload = () => {
+          const t = new THREE.Texture();
+          t.colorSpace = THREE.SRGBColorSpace;
+          t.image = img; t.needsUpdate = true;
+          ring.material.map = t;
+          ring.material.color.setHex(0xffffff);
+          ring.material.needsUpdate = true;
+        };
+        img.src = url;
+      }
+    } catch (e) { /* fallback pintado */ }
+  }
+
+  /* --------------------------- ciclo de vida ------------------------------- */
+  start() {
+    const g = this.game;
+    this.build();
+    this.active = true;
+    this.phase = 'intro';
+    this.phaseT = 2.2;
+    // escena: red fuera, marcador y rival IA fuera, mesa visible
+    if (!this._netParts) this._netParts = this._findNetParts();
+    for (const m of this._netParts) m.visible = false;
+    g.tableGroup.visible = true;
+    g.scoreboardGroup.visible = false;
+    g.aiPaddleMesh.visible = false;
+    if (g.fanfareBanner && g.fanfareBanner.group) g.fanfareBanner.group.visible = false;
+    g.confettiBurst = 0;
+    g.rules.message = tx('msg_enter');
+    g.rules.state = this.ctrl.stateName;   // el ÁRBITRO queda en pausa
+    g.ball.ignoreNet = true;
+    this._parkMainBall();
+    this.hudGroup.visible = true;          // MAGIA2: HUD de la prueba (oculto en build/stop)
+    // color de la bola principal (respaldo + tinte de la prueba)
+    const m = g.ballMesh;
+    if (m && m.material && !this._ballSaved) {
+      this._ballSaved = {
+        col: m.material.color.getHex(),
+        em: m.material.emissive ? m.material.emissive.getHex() : null,
+        ei: m.material.emissiveIntensity,
+        sc: m.scale.x,
+        op: m.material.opacity,
+      };
+      m.material.color.setHex(this._ballColor());
+      if (m.material.emissive) m.material.emissive.setHex(this._ballEmissive());
+    }
+    this._resetStats();
+    this._hudDirty = true;
+    this._mcFlash('present', 2.0);
+  }
+
+  reenter() {
+    if (!this.active) return;
+    const g = this.game;
+    g.rules.state = this.ctrl.stateName;
+    g.tableGroup.visible = true;
+    g.scoreboardGroup.visible = false;
+    g.aiPaddleMesh.visible = false;
+    for (const m of this._netParts || []) m.visible = false;
+    this._parkMainBall();
+    this._hudDirty = true;
+  }
+
+  stop() {
+    this.active = false;
+    this.phase = 'idle';
+    if (!this.inited) return;
+    const g = this.game;
+    this.hudGroup.visible = false;
+    this.banGroup.visible = false;
+    if (this._banM) this._banM.visible = false;
+    this._hideScene();
+    if (this._vortex) {
+      this._vortex.grp.visible = false;
+      this._vortex.t = -1;
+      this._vortex.ring.material.opacity = 0;
+      this._vortex.glow.material.opacity = 0;
+    }
+    for (const t of this._trail) { t.life = 0; t.sp.visible = false; }
+    for (const p of this._poofs) { p.life = 0; p.sp.visible = false; }
+    for (const v of this._vapors) { v.life = 0; v.sp.visible = false; }
+    if (this._arc && this._arc.sp) { this._arc.life = 0; this._arc.sp.visible = false; }
+    // red y mesa de vuelta
+    for (const m2 of this._netParts || []) m2.visible = true;
+    g.tableGroup.visible = true;
+    g.scoreboardGroup.visible = true;
+    g.aiPaddleMesh.visible = true;
+    g.ball.ignoreNet = false;
+    g.ball.vel.set(0, 0, 0);
+    g.ball.spin.set(0, 0, 0);
+    g.ball.pos.set(0, DIMS.tableTopY + DIMS.ballRadius, DIMS.tableCenterZ + 0.25);
+    g.ballMesh.visible = true;
+    g.ballMesh.scale.setScalar(1);
+    if (g.ballMesh && g.ballMesh.material && this._ballSaved) {
+      g.ballMesh.material.color.setHex(this._ballSaved.col);
+      if (g.ballMesh.material.emissive && this._ballSaved.em !== null) {
+        g.ballMesh.material.emissive.setHex(this._ballSaved.em);
+      }
+      if (g.ballMesh.material.emissiveIntensity !== undefined && this._ballSaved.ei !== undefined) {
+        g.ballMesh.material.emissiveIntensity = this._ballSaved.ei;
+      }
+      if (g.ballMesh.material.opacity !== undefined && this._ballSaved.op !== undefined) {
+        g.ballMesh.material.opacity = this._ballSaved.op;
+      }
+      this._ballSaved = null;
+    }
+  }
+
+  /** Liberación COMPLETA de GPU (regla de la casa en Quest). */
+  dispose() {
+    const g = this.game;
+    this.stop();
+    const kill = (root) => {
+      if (!root) return;
+      g.rig.remove(root);
+      root.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) {
+          if (o.material.map && o.material.map.dispose) o.material.map.dispose();
+          o.material.dispose();
+        }
+      });
+    };
+    kill(this.hudGroup);
+    kill(this.banGroup);
+    this._disposeScene();
+    for (const t of this._trail) { g.rig.remove(t.sp); if (t.sp.material) t.sp.material.dispose(); }
+    this._trail.length = 0;
+    for (const p of this._poofs) { g.rig.remove(p.sp); if (p.sp.material) p.sp.material.dispose(); }
+    this._poofs.length = 0;
+    for (const v of this._vapors) { g.rig.remove(v.sp); if (v.sp.material) v.sp.material.dispose(); }
+    this._vapors.length = 0;
+    if (this._arc && this._arc.sp) { g.rig.remove(this._arc.sp); if (this._arc.sp.material) this._arc.sp.material.dispose(); }
+    if (this._vortex) { kill(this._vortex.grp); this._vortex = null; }
+    this.hudCv = this.hudTex = this.banCv = this.banTex = null;
+    this.hudGroup = this.banGroup = this._banM = null;
+    this.inited = false;
+  }
+
+  /* ------------------------------ step / fases ----------------------------- */
+  step(dt) {
+    if (!this.active || !this.inited) return;
+    const g = this.game;
+    if (this.phase === 'intro') {
+      this.phaseT -= dt;
+      this._parkMainBall();
+      if (this.phaseT <= 0) this._startPlay();
+    } else if (this.phase === 'play') {
+      this._playStep(dt);
+    } else if (this.phase === 'cierre') {
+      this._parkMainBall();
+      this._cierreStep(dt);
+    } else if (this.phase === 'result') {
+      this.phaseT -= dt;
+      this._parkMainBall();
+      if (this.phaseT <= 0) this._afterResult();
+    }
+    this._fxStep(dt);
+    if (this._msgT > 0) {
+      this._msgT -= dt;
+      if (this._msgT <= 0) { this._msg = ''; this._hudDirty = true; }
+    }
+    if (this._hudDirty) this._paintHud();
+  }
+
+  /** GATILLO (serveTrigger): salta la intro / acelera el cierre. */
+  trigger() {
+    if (this.phase === 'intro') this.phaseT = 0;
+    else if (this.phase === 'cierre' && this.phaseT > 0.6) this.phaseT = 0.6;
+  }
+
+  _startPlay() {
+    this.phase = 'play';
+    this._resetStats();
+    this._startPlayExtra();
+    this.spawnCd = 0.35;
+    this._hudDirty = true;
+  }
+
+  /* ------------------------------ bola (pool 1) ---------------------------- */
+  _parkMainBall() {
+    const g = this.game;
+    if (g.ball.pos.y > -5) {
+      g.ball.pos.set(0, -10, 0);
+      g.ball.vel.set(0, 0, 0);
+      g.ball.spin.set(0, 0, 0);
+      g.ballMesh.visible = false;
+    }
+  }
+
+  _spawnBall() {
+    const g = this.game;
+    const px = (Math.random() - 0.5) * 0.1;
+    const pz = SC.tableNearZ - 0.38;
+    const py = SC.topY + 0.12;
+    this._spawnPos = this._spawnPos || new THREE.Vector3();
+    this._spawnPos.set(px, py, pz);
+    this._vortex.grp.position.set(px, SC.topY + 0.06, pz);
+    this._vortex.t = 0;
+    this._vortex.delay = 0.22;
+    this._vortex.grp.visible = true;
+    g.ball.vel.set(0, 0, 0);
+    g.ball.spin.set(0, 0, 0);
+    g.ball.pos.copy(this._spawnPos);
+    if (g.ball.__exPrev) g.ball.__exPrev.copy(g.ball.pos);
+    g.ballMesh.visible = false;     // aparece al abrirse el vórtice
+    this._waiting = true;
+    this.hitsSinceSpawn = 0;
+  }
+
+  _ballOut() {
+    const g = this.game;
+    g.ball.vel.set(0, 0, 0);
+    g.ball.spin.set(0, 0, 0);
+    g.ball.pos.set(0, -10, 0);
+    g.ballMesh.visible = false;
+    for (const t of this._trail) { t.life = 0; t.sp.visible = false; }
+    this._waiting = true;
+    this.spawnCd = this.L.spawnDelay || 0.8;
+    this.hitsSinceSpawn = 0;
+  }
+
+  _vortexStep(dt) {
+    const g = this.game;
+    const mp = this._vortex;
+    if (mp.t < 0) return;
+    mp.t += dt;
+    const k = Math.min(1, mp.t / 0.22);
+    mp.ring.rotation.z += dt * 6;
+    mp.ring.material.opacity = k;
+    mp.glow.material.opacity = 0.75 * k;
+    if (mp.delay > 0) {
+      mp.delay -= dt;
+      if (mp.delay <= 0) {
+        // ¡sale la bola! queda BOTANDO en el vórtice hasta el primer golpe
+        g.ball.pos.set(this._spawnPos.x, SC.topY + DIMS.ballRadius, this._spawnPos.z);
+        g.ball.vel.set(0, 0, 0);
+        this._hold = true;
+        this._holdT = 0;
+        g.ballMesh.visible = true;
+        this._waiting = false;
+        this._applyStateSkin();
+        g.audio.playOsc(660, 1320, 0.12, 'sine', 0.12, 0);
+        if (g.renderer.xr.isPresenting) g.haptic(g.ballHand, 0.25, 60);
+      }
+    }
+    if (mp.t > 0.55) {
+      const fade = Math.max(0, 1 - (mp.t - 0.55) / 0.25);
+      mp.ring.material.opacity = fade;
+      mp.glow.material.opacity = 0.75 * fade;
+      if (mp.t > 0.8) { mp.grp.visible = false; mp.t = -1; }
+    }
+  }
+
+  /** Bote en espera (mismo patrón v2.62 del orbe): arco determinista. */
+  _holdStep(dt, pads, evs) {
+    const g = this.game;
+    let hit = false;
+    for (const e of evs) { if (e.type === 'paddle') { hit = true; break; } }
+    if (hit) {
+      this._hold = false;
+      this._onPlayerHit();
+      return;
+    }
+    this._holdT += dt;
+    const T2 = 0.95, H = this.L.holdHeight || 0.52;
+    const p = (this._holdT % T2) / T2;
+    g.ball.pos.set(this._spawnPos.x, SC.topY + DIMS.ballRadius + 4 * H * p * (1 - p), this._spawnPos.z);
+    g.ball.vel.set(0, (4 * H * (1 - 2 * p)) / T2, 0);
+    g.ball.spin.multiplyScalar(Math.max(0, 1 - dt * 2));
+  }
+
+  /* ------------------------ física + corredor (v2.64) ---------------------- */
+  _collide(ball) {
+    const p = ball.pos, v = ball.vel;
+    const r = DIMS.ballRadius;
+    let vyMin = 0;
+    if (!ball.hold && !this._hold) {
+      const gAbs = DIMS.gravity < 0 ? -DIMS.gravity : DIMS.gravity;
+      vyMin = Math.sqrt(2 * gAbs * (this.L.minBounceHeight || 0.45));
+    }
+    if (p.z < SC.tableNearZ) {
+      const lim = SC.halfW - r;
+      if (p.x < -lim) { p.x = -lim; if (v.x < 0) { v.x = -v.x * MAGIA.wallRest; this._tok(p.x); } }
+      else if (p.x > lim) { p.x = lim; if (v.x > 0) { v.x = -v.x * MAGIA.wallRest; this._tok(p.x); } }
+      const topR = DIMS.tableTopY + r;
+      if (vyMin > 0 && v.y > 0.15 && p.y <= topR + 0.004 &&
+          Math.abs(p.x) <= DIMS.tableHalfWidth + r * 0.5 &&
+          Math.abs(p.z - DIMS.tableCenterZ) <= DIMS.tableHalfLength) {
+        if (v.y < vyMin) v.y = vyMin;
+        const minRet = this.L.minReturnSpeed || 2.8;
+        if (v.lengthSq() > 1e-6 && v.length() < minRet) v.setLength(minRet);
+        if (Math.hypot(v.x, v.z) < 0.9 && v.z < minRet * 0.85) v.z = minRet * 0.85;
+      }
+      if (p.z < SC.corridorZ0) {
+        const fl = SC.topY + r;
+        if (p.y < fl && v.y < 0) {
+          p.y = fl;
+          v.y = -v.y * DIMS.tableRestitution;
+          if (v.y < vyMin) v.y = vyMin;
+          const minFloor = (this.L.minReturnSpeed || 2.8) * 0.8;
+          if (v.lengthSq() > 1e-6 && v.length() < minFloor) v.setLength(minFloor);
+          if (Math.hypot(v.x, v.z) < 0.9 && v.z < minFloor) v.z = minFloor;
+          this._onFloorBounce();
+        }
+        if (p.z < SC.corridorZ1 + r && v.z < 0) {
+          p.z = SC.corridorZ1 + r;
+          v.z = -v.z * MAGIA.wallRest;
+          this._tok(0);
+        }
+      }
+    }
+    this._extraCollide(ball);
+  }
+
+  _tok(x) {
+    const g = this.game;
+    const now = performance.now();
+    if (now - this._tokLast < 60) return;
+    this._tokLast = now;
+    g.audio.playOsc(480 + Math.abs(x) * 90, 300, 0.05, 'square', 0.07, 0);
+  }
+
+  _trailStep(dt) {
+    const g = this.game;
+    const b = g.ball;
+    this._trailT -= dt;
+    if (this._trailT <= 0 && b.vel.lengthSq() > 0.5 && g.ballMesh.visible) {
+      this._trailT = 0.03;
+      for (const t of this._trail) {
+        if (t.life > 0) continue;
+        t.life = 0.32;
+        t.sp.visible = true;
+        t.sp.position.copy(b.pos);
+        t.sp.material.opacity = 0.7;
+        t.sp.material.color.setHex(this._trailColor());
+        t.sp.scale.setScalar(0.085);
+        break;
+      }
+    }
+    for (const t of this._trail) {
+      if (t.life <= 0) continue;
+      t.life -= dt;
+      if (t.life <= 0) { t.sp.visible = false; continue; }
+      t.sp.material.opacity = t.life * 2.1;
+      t.sp.scale.multiplyScalar(1 - dt * 1.6);
+    }
+  }
+
+  _checkLost(dt) {
+    const g = this.game;
+    const p = g.ball.pos, v = g.ball.vel;
+    if (this._hold || this._waiting) return false;
+    let lost = false;
+    if (p.z > 0.7) lost = true;                                  // tras el jugador
+    else if (p.y < 0.2) lost = true;                             // bajo el corredor
+    else if (Math.abs(p.x) > DIMS.roomHalfX - 0.05) lost = true; // escapó lateral
+    else if (p.z < SC.corridorZ1 - 0.1) lost = true;             // tras la pared
+    else if (v.lengthSq() < 0.0225) {
+      this._stuckT = (this._stuckT || 0) + dt;
+      if (this._stuckT > 4) lost = true;
+    } else this._stuckT = 0;
+    if (lost) {
+      this._onLost();
+      this._ballOut();
+    }
+    return lost;
+  }
+
+  /* ------------------- atracción hacia el objetivo activo ------------------ */
+  _attractTo(target, dt) {
+    const g = this.game;
+    const L = this.L;
+    if (!L.attractStrength || this._hold || this._waiting) return;
+    const b = g.ball;
+    const toC = this._tA.subVectors(target, b.pos);
+    const dist = toC.length();
+    if (dist > (L.attractRange || 6) || dist < 1e-4) return;
+    if (b.vel.dot(toC) <= 0) return;
+    const speed = b.vel.length();
+    if (speed < 0.2) return;
+    const vhat = this._tB.copy(b.vel).divideScalar(speed);
+    const ang = vhat.angleTo(toC);
+    if (ang < 1e-4) return;
+    const maxAng = ((L.attractMaxAngle || 15) * Math.PI) / 180;
+    const turn = Math.min(ang, maxAng) * L.attractStrength * dt;
+    const axis = this._tC.crossVectors(vhat, toC);
+    if (axis.lengthSq() < 1e-8) return;
+    axis.normalize();
+    vhat.applyAxisAngle(axis, turn).normalize();
+    b.vel.copy(vhat).multiplyScalar(speed);
+  }
+
+  /* --------------------------------- fx ------------------------------------ */
+  _poof(pos, col, scale) {
+    for (const p of this._poofs) {
+      if (p.life > 0) continue;
+      p.life = 0.4;
+      p.sp.visible = true;
+      p.sp.position.copy(pos);
+      p.sp.material.color.setHex(col);
+      p.sp.material.opacity = 0.85;
+      p.sp.scale.setScalar(scale || 0.3);
+      return;
+    }
+  }
+
+  _vapor(pos) {
+    for (const v of this._vapors) {
+      if (v.life > 0) continue;
+      v.life = 1.4;
+      v.sp.visible = true;
+      v.sp.position.copy(pos);
+      v.sp.material.opacity = 0.75;
+      v.sp.scale.setScalar(0.22);
+      return;
+    }
+  }
+
+  _fxStep(dt) {
+    for (const p of this._poofs) {
+      if (p.life <= 0) continue;
+      p.life -= dt;
+      p.sp.scale.multiplyScalar(1 + dt * 2.2);
+      p.sp.position.y += dt * 0.25;
+      p.sp.material.opacity = Math.max(0, p.life * 2.1);
+      if (p.life <= 0) p.sp.visible = false;
+    }
+    for (const v of this._vapors) {
+      if (v.life <= 0) continue;
+      v.life -= dt;
+      v.sp.position.y += dt * 0.55;
+      v.sp.scale.multiplyScalar(1 + dt * 0.9);
+      v.sp.material.opacity = Math.max(0, v.life * 0.5);
+      if (v.life <= 0) v.sp.visible = false;
+    }
+    if (this._arc && this._arc.life > 0) {
+      this._arc.life -= dt;
+      const k = 1 - Math.max(0, this._arc.life) / 0.8;
+      const a = this._arc.from, b2 = this._arc.to;
+      const x = a.x + (b2.x - a.x) * k;
+      const y = a.y + (b2.y - a.y) * k + Math.sin(k * Math.PI) * 0.5;
+      const z = a.z + (b2.z - a.z) * k;
+      this._arc.sp.position.set(x, y, z);
+      this._arc.sp.material.opacity = 0.95;
+      this._arc.sp.scale.setScalar(0.16);
+      if (this._arc.life <= 0) {
+        this._arc.sp.visible = false;
+        this._poof(b2, 0xaef0b6, 0.34);
+        this._onArcArrive();
+      }
+    }
+    this._fxStepExtra(dt);
+  }
+
+  /* ---------------------------- maestro de ceremonias ---------------------- */
+  _mcFlash(st, dur) {
+    this._mcSt = st;
+    this._mcT = dur || 1.6;
+    const rv = this.ctrl.rival;
+    if (rv && rv.sprite && rv.sprite.visible) rv.setState(st);
+  }
+
+  /** El controlador llama a mcUpdate cada frame (update del campeonato). */
+  mcUpdate(dt) {
+    const rv = this.ctrl.rival;
+    if (!rv || !rv.sprite || !rv.sprite.visible) return;
+    if (this._mcT > 0) {
+      this._mcT -= dt;
+      if (this._mcSt && rv.state !== this._mcSt) rv.setState(this._mcSt);
+      return;
+    }
+    const want = this._mcPose();
+    if (want && rv.state !== want) rv.setState(want);
+  }
+
+  /* ------------------------------ resultados ------------------------------- */
+  _finish(win) {
+    const g = this.game;
+    this._lastWin = !!win;          // lo lee _afterResult() (ronda 16)
+    this.phase = 'result';
+    this.phaseT = win ? 7.0 : 5.5;
+    const res = this._resultRes(win);
+    this._lastStars = res.stars;
+    this._paintBanner(res);
+    if (this._banM) this._banM.visible = true;
+    this.banGroup.visible = true;
+    if (win) {
+      g.confettiBurst = Math.max(g.confettiBurst, 3 + res.stars);
+      g.audio.fanfare(true);
+      if (res.stars >= 3) g.audio.announce(res.title, true);
+      if (g.renderer.xr.isPresenting) {
+        g.haptic(g.paddleHand, 0.8, 140);
+        window.setTimeout(() => g.haptic(g.paddleHand, 0.5, 130), 220);
+      }
+      this.ctrl.onLevelWon(res.firstTrophy);
+    } else {
+      g.audio.fanfare(false);
+      g.audio.announce(tx('lose_time'), true);
+      this.ctrl.onLevelLost();
+    }
+    this._recordResult(win, res.stars, res.firstTrophy);
+    this._reportRank(win, res.stars);
+  }
+
+  _paintBanner(res) {
+    const c = this.banCv.getContext('2d');
+    c.clearRect(0, 0, 1024, 512);
+    c.fillStyle = 'rgba(18,12,38,0.92)';
+    c.strokeStyle = res.col; c.lineWidth = 12;
+    this._roundRect(c, 22, 22, 980, 468, 48); c.fill(); c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = res.col;
+    c.font = '800 64px system-ui, sans-serif';
+    c.fillText(res.title, 512, 96);
+    c.fillStyle = '#eef2f6';
+    c.font = '600 42px system-ui, sans-serif';
+    c.fillText(res.sub, 512, 168);
+    if (res.stars > 0) {
+      for (let i = 0; i < 3; i++) {
+        const x = 512 + (i - 1) * 130, y = 285;
+        this._starPath(c, x, y, 52);
+        if (i < res.stars) {
+          c.fillStyle = '#f6d34c'; c.fill();
+          c.strokeStyle = '#ffe9a8'; c.lineWidth = 5; c.stroke();
+        } else {
+          c.strokeStyle = 'rgba(246,211,76,0.35)'; c.lineWidth = 4; c.stroke();
+        }
+      }
+    }
+    c.fillStyle = '#c8ced4';
+    c.font = '600 34px system-ui, sans-serif';
+    c.fillText(res.foot || '', 512, res.stars > 0 ? 368 : 300);
+    this.banTex.needsUpdate = true;
+  }
+
+  _starPath(c, x, y, rOut) {
+    const rIn = rOut * 0.45;
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (Math.PI / 5) * i;
+      const r = i % 2 === 0 ? rOut : rIn;
+      const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.closePath();
+  }
+
+  _recordResult(win, stars, firstTrophy) {
+    const a = this.ctrl;
+    a.rank.push({ w: !!win, score: this.score | 0, stars: stars | 0, prueba: this.kind });
+    if (a.rank.length > 10) a.rank = a.rank.slice(-10);
+    if (win) { a.wins++; a.streak++; }
+    else a.streak = 0;
+    if (win && this.score > (a.best | 0)) a.best = this.score | 0;
+    if (win && firstTrophy) { try { __PP_TELE.ev('champion', { id: 'magia' }); } catch (e) { /* */ } }
+    try {
+      localStorage.setItem(a.storageKey('rank'), JSON.stringify(a.rank));
+      localStorage.setItem(a.storageKey('wins'), String(a.wins));
+      localStorage.setItem(a.storageKey('streak'), String(a.streak));
+      localStorage.setItem(a.storageKey('best'), String(a.best | 0));
+    } catch (e) { /* */ }
+    if (a.inited && a.rankPanel) a.rankPanel.refresh();
+  }
+
+  _reportRank(win, stars) {
+    const clamp = (v, a2, b2) => Math.max(a2, Math.min(b2, v | 0));
+    try {
+      __PP_TELE.ev('champ_rank', Object.assign({
+        champ: 'magia',
+        prueba: this.kind,
+        win: !!win,
+        score: clamp(this.score, 0, 999999),
+        stars: clamp(stars, 0, 3),
+        left: Math.max(0, Math.min(this.L.timeStart * 3, Math.round(this.time * 10) / 10)),
+      }, this._rankExtra(win)));
+    } catch (e) { /* el reporte nunca rompe */ }
+  }
+
+  _afterResult() {
+    // MAGIA2 · mismo patrón ARKANOID/segunda oportunidad (ronda 16):
+    // derrota → la MISMA prueba se relanza; victoria → duelo siguiente.
+    this.stop();
+    if (this._lastWin === false) { this.ctrl.startPrueba(this.stage); return; }
+    this.ctrl._startDuel();
+  }
+
+  /* ------------------------------ utilidades ------------------------------- */
+  _findNetParts() {
+    const g = this.game;
+    try {
+      return g.tableGroup.children.filter((m) =>
+        Math.abs(m.position.z - DIMS.tableCenterZ) < 0.02 &&
+        m.position.y > DIMS.tableTopY + 0.01);
+    } catch (e) { return []; }
+  }
+
+  _clockStep(dt) {
+    const g = this.game;
+    this.time -= dt;
+    if (this.time <= 0) {
+      this.time = 0;
+      this._hudDirty = true;
+      this._finish(false);
+      return true;
+    }
+    const sec = Math.ceil(this.time);
+    if (sec !== this._lastSec) {
+      const prevSec = this._lastSec;
+      this._lastSec = sec;
+      this._hudDirty = true;
+      if (sec <= 10 && sec >= 1) {
+        g.audio.playOsc(980, 620, 0.14, 'sawtooth', 0.16, 0);
+        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.25, 60);
+      } else if (prevSec !== null && prevSec !== undefined &&
+                 prevSec > 30 && sec <= 30) {
+        this._msg = tx('time_warn', { n: 30 });
+        this._msgT = 2.6;
+        this._hudDirty = true;
+      }
+    }
+    return false;
+  }
+
+  /* hooks que implementan las dos pruebas */
+  _buildScene() { /* por prueba */ }
+  _hideScene() { /* por prueba */ }
+  _disposeScene() { /* por prueba */ }
+  _startPlayExtra() { /* por prueba */ }
+  _playStep(dt) { /* por prueba */ }
+  _cierreStep(dt) { /* por prueba */ }
+  _fxStepExtra(dt) { /* por prueba */ }
+  _extraCollide(ball) { /* por prueba */ }
+  _onFloorBounce() { /* por prueba */ }
+  _onPlayerHit() { /* por prueba */ }
+  _onLost() { /* por prueba */ }
+  _onArcArrive() { /* por prueba */ }
+  _resetStats() { /* por prueba */ }
+  _mcPose() { return 'idle'; }
+  _paintHud() { /* por prueba */ }
+  _applyStateSkin() { /* por prueba */ }
+  _ballColor() { return 0x7fe3ff; }
+  _ballEmissive() { return 0x0a2a33; }
+  _trailColor() { return 0x7fe3ff; }
+  _rankExtra(win) { return {}; }
+}
+
+/* ============================================================================
+ *  RECETA GRIMORIO — «LA RECETA DEL GRIMORIO» (etapa 2 · stage 1)
+ * ----------------------------------------------------------------------------
+ *  El atril del mago muestra la receta de 3 ingredientes EN ORDEN (ojo de
+ *  sapo → seta → polvo de estrella). Tres FRASCOS-DIANA flotan sobre el
+ *  corredor; el jugador golpea la bola EN EL FRASCO ACTIVO (halo pulsante;
+ *  el mago lo presenta con su voz/pose). Frasco equivocado = frasco apagado
+ *  3 s con vapor negro SIN perder progreso. Cada acierto vuela al CALDERO
+ *  (arco de ingrediente). 3/3 → el caldero ERUPCIONA y la pócima queda lista.
+ *  Estrellas: 3 = sin fallos · 2 = ≤2 fallos · 1 = completar.
+ *  ============================================================================ */
+class RecetaGrimorio extends PruebaMagia {
+  constructor(ctrl) {
+    super(ctrl, 'receta');
+    this.entregados = 0;          // ingredientes en el caldero
+    this._darkT = [0, 0, 0];      // frasco apagado por fallo
+    this._active = 0;             // índice del ingrediente esperado
+    this._haloT = 0;
+    this._eruptT = 0;
+  }
+
+  /* texturas del frasco (artista con fallback pintado) */
+  _buildScene() {
+    const g = this.game;
+    this.jars = [];
+    const jarW = 0.42, jarH = 0.42;
+    for (let i = 0; i < 3; i++) {
+      const grp = new THREE.Group();
+      const jar = new THREE.Mesh(
+        new THREE.PlaneGeometry(jarW, jarH),
+        new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      jar.material.map = this._texJar(i);
+      grp.add(jar);
+      // HALO del frasco activo (pulso) — el «lo señala» del mago
+      const halo = new THREE.Mesh(
+        new THREE.RingGeometry(0.17, 0.21, 40),
+        new THREE.MeshBasicMaterial({
+          color: 0xf6d34c, transparent: true, depthWrite: false,
+          side: THREE.DoubleSide, opacity: 0,
+        }),
+      );
+      halo.position.z = 0.01;
+      grp.add(halo);
+      // marco de apagado (frasco fallado)
+      const dark = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: softTexture(), color: 0x241a30, transparent: true,
+        depthWrite: false, opacity: 0,
+      }));
+      dark.scale.setScalar(0.55);
+      grp.add(dark);
+      const px = [-0.72, 0, 0.72][i];
+      grp.position.set(px, SC.topY + 0.66, -3.35);
+      grp.visible = false;
+      g.rig.add(grp);
+      this.jars.push({ grp, jar, halo, dark, x: px, z: -3.35, y: SC.topY + 0.66 });
+    }
+    // CALDERO (recibe los ingredientes) al fondo del corredor
+    this.caldero = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 0.54),
+      new THREE.MeshBasicMaterial({
+        map: this._texCaldero(), transparent: true, depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    );
+    this.caldero.position.set(0, SC.topY + 0.3, -4.72);
+    this.caldero.visible = false;
+    g.rig.add(this.caldero);
+    this._calderoGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0x7ee08a, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    this._calderoGlow.scale.setScalar(0.7);
+    this._calderoGlow.position.set(0, SC.topY + 0.42, -4.7);
+    g.rig.add(this._calderoGlow);
+    // ATRIL: panel de la receta (3 ingredientes en orden)
+    this.recetaCv = magiaCanvas(384, 384);
+    this.recetaTex = new THREE.CanvasTexture(this.recetaCv);
+    this.recetaTex.colorSpace = THREE.SRGBColorSpace;
+    this.recetaPanel = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.82, 0.82),
+      new THREE.MeshBasicMaterial({ map: this.recetaTex, transparent: true, depthWrite: false }),
+    );
+    this.recetaPanel.position.set(2.34, 1.78, -2.12);
+    this.recetaPanel.rotation.y = -1.02;
+    this.recetaPanel.visible = false;
+    g.rig.add(this.recetaPanel);
+    this._recetaDirty = true;
+  }
+
+  _hideScene() {
+    if (this.jars) for (const j of this.jars) j.grp.visible = false;
+    if (this.caldero) this.caldero.visible = false;
+    if (this._calderoGlow) this._calderoGlow.visible = false;
+    if (this.recetaPanel) this.recetaPanel.visible = false;
+  }
+
+  _disposeScene() {
+    const g = this.game;
+    const kill = (o) => {
+      if (!o) return;
+      g.rig.remove(o);
+      o.traverse((m2) => {
+        if (m2.geometry) m2.geometry.dispose();
+        if (m2.material) {
+          if (m2.material.map && m2.material.map.dispose) m2.material.map.dispose();
+          m2.material.dispose();
+        }
+      });
+    };
+    if (this.jars) { for (const j of this.jars) kill(j.grp); this.jars = null; }
+    kill(this.caldero); this.caldero = null;
+    if (this._calderoGlow) { g.rig.remove(this._calderoGlow); if (this._calderoGlow.material) this._calderoGlow.material.dispose(); }
+    this._calderoGlow = null;
+    kill(this.recetaPanel); this.recetaPanel = null;
+    if (this.recetaTex) { this.recetaTex.dispose(); this.recetaTex = null; }
+  }
+
+  _startPlayExtra() {
+    this.entregados = 0;
+    this.fallos = 0;
+    this._active = 0;
+    this._darkT = [0, 0, 0];
+    this._eruptT = 0;
+    this.time = this.L.timeStart;
+    for (const j of this.jars) j.grp.visible = true;
+    this.caldero.visible = true;
+    this._calderoGlow.visible = true;
+    this.recetaPanel.visible = true;
+    this._recetaDirty = true;
+    this._msg = tx('receta_start');
+    this._msgT = 2.6;
+  }
+
+  _ballColor() { return 0x7fe3ff; }
+  _trailColor() { return 0x7fe3ff; }
+
+  _mcPose() {
+    const frac = this.entregados / 3;
+    return frac >= 1 ? 'crazy' : frac >= 0.66 ? 'hungry' : frac >= 0.33 ? 'focused' : 'idle';
+  }
+
+  _paintHud() {
+    const c = this.hudCv.getContext('2d');
+    c.clearRect(0, 0, 1024, 150);
+    c.fillStyle = 'rgba(18,12,38,0.86)';
+    this._roundRect(c, 8, 8, 1008, 134, 26); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#c9a6ff';
+    c.font = '800 44px system-ui, sans-serif';
+    c.fillText(tx('receta_hud', { n: this.entregados, f: this.fallos }), 512, 52);
+    const mm = Math.floor(Math.max(0, this.time) / 60);
+    const ss = Math.floor(Math.max(0, this.time) % 60);
+    c.textAlign = 'left';
+    c.fillStyle = this.time <= 30 ? '#ffb45e' : '#eef2f6';
+    c.font = '700 40px system-ui, sans-serif';
+    c.fillText(mm + ':' + String(ss).padStart(2, '0'), 40, 104);
+    if (this._msg) {
+      c.textAlign = 'right';
+      c.fillStyle = '#ffe9a8';
+      c.font = '700 36px system-ui, sans-serif';
+      c.fillText(this._msg, 984, 104);
+    }
+    this.hudTex.needsUpdate = true;
+    this._hudDirty = false;
+  }
+
+  /** Panel del atril: 3 ingredientes en orden con su estado. */
+  _paintReceta() {
+    const c = this.recetaCv.getContext('2d');
+    c.clearRect(0, 0, 384, 384);
+    c.fillStyle = 'rgba(18,12,38,0.90)';
+    c.strokeStyle = '#c9a6ff'; c.lineWidth = 8;
+    this._roundRect(c, 8, 8, 368, 368, 24); c.fill(); c.stroke();
+    c.textAlign = 'center';
+    c.fillStyle = '#e2d6f6';
+    c.font = '800 34px system-ui, sans-serif';
+    c.fillText(tx('receta_title'), 192, 52);
+    for (let i = 0; i < 3; i++) {
+      const y = 130 + i * 92;
+      const done = i < this.entregados;
+      const active = i === this._active;
+      c.globalAlpha = done ? 1 : (active ? 1 : 0.4);
+      // mini-frasco
+      c.fillStyle = 'rgba(210,225,255,0.25)';
+      c.strokeStyle = done ? '#f6d34c' : (active ? '#9fe8ff' : '#7a7a8c');
+      c.lineWidth = 5;
+      this._roundRect(c, 46, y - 34, 68, 68, 12); c.fill(); c.stroke();
+      c.fillStyle = done ? '#f6d34c' : (active ? '#9fe8ff' : '#55556a');
+      c.beginPath();
+      c.arc(80, y, 22, 0, 7);
+      c.fill();
+      c.fillStyle = done ? '#8a6d1d' : (active ? '#3f667a' : '#3a3a4c');
+      c.font = '800 22px system-ui, sans-serif';
+      c.fillText(done ? '✓' : String(i + 1), 80, y + 1);
+      // nombre
+      const ING = RECETA_ING[i];
+      c.fillStyle = active ? '#ffe9a8' : '#c8ced4';
+      c.font = (active ? '800 ' : '600 ') + '27px system-ui, sans-serif';
+      c.fillText(TL === 'en' ? ING.nombreEn : ING.nombre, 236, y);
+      c.globalAlpha = 1;
+    }
+    this.recetaTex.needsUpdate = true;
+    this._recetaDirty = false;
+  }
+
+  _playStep(dt) {
+    const g = this.game;
+    if (this._clockStep(dt)) return;
+    // vórtice + recambio
+    if (this._waiting) {
+      this.spawnCd -= dt;
+      if (this.spawnCd <= 0) this._spawnBall();
+    }
+    this._vortexStep(dt);
+    // halos y apagados
+    this._haloT += dt;
+    for (let i = 0; i < 3; i++) {
+      const j = this.jars[i];
+      const isActive = i === this._active && this._darkT[i] <= 0;
+      if (isActive) {
+        const pulse = 0.62 + Math.sin(this._haloT * 5) * 0.3;
+        j.halo.material.opacity = pulse;
+        j.halo.rotation.z = this._haloT * 1.8;
+        j.halo.scale.setScalar(1 + Math.sin(this._haloT * 5) * 0.08);
+      } else {
+        j.halo.material.opacity = 0;
+      }
+      if (this._darkT[i] > 0) {
+        this._darkT[i] -= dt;
+        j.dark.material.opacity = Math.min(0.65, this._darkT[i] * 0.4);
+        if (Math.random() < dt * 6) this._vapor(j.grp.position);
+        if (this._darkT[i] <= 0) j.dark.material.opacity = 0;
+      }
+    }
+    if (this._recetaDirty) this._paintReceta();
+    // caldero vivo
+    this._calderoGlow.material.opacity = 0.22 + Math.sin(this._haloT * 3.4) * 0.1;
+    if (this._calderoGlow.visible === false) this._calderoGlow.visible = true;
+    // física de LA bola (stepPhysics del core + colisionador propio)
+    if (!this._waiting) {
+      const ps = g.controllerPaddles && g.controllerPaddles[g.paddleHand];
+      const pads = (g.renderer.xr.isPresenting && ps && ps.active) ? [ps] : [];
+      const evs = g.events;
+      evs.length = 0;
+      stepPhysics(dt, g.ball, pads, evs, this._extra);
+      if (this._hold) {
+        this._holdStep(dt, pads, evs);
+      } else {
+        for (const e of evs) {
+          if (e.type === 'paddle') {
+            g.audio.paddle(0, e.speed || 1);
+            if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.4, 70);
+          } else if (e.type === 'table') {
+            g.audio.tableBounce(0, Math.min(1, (e.speed || 1) / 5));
+          }
+        }
+        this._attractTo(this._targetPos(), dt);
+        this._jarChecks();
+        if (!this._waiting) this._checkLost(dt);
+      }
+      this._trailStep(dt);
+    }
+  }
+
+  _targetPos() {
+    const j = this.jars[this._active];
+    return j.grp.position;
+  }
+
+  /** DIANAS POR VOLUMEN (patrón dianas): golpe EN el frasco. */
+  _jarChecks() {
+    const g = this.game;
+    const p = g.ball.pos;
+    if (p.z < -3.0 || p.z > -3.7) return;       // franja del corredor de frascos
+    for (let i = 0; i < 3; i++) {
+      const j = this.jars[i];
+      if (this._darkT[i] > 0) continue;         // apagado: la bola pasa de largo
+      const dx = p.x - j.x, dy = p.y - j.y, dz = p.z - j.z;
+      if (dx * dx + dy * dy + dz * dz > this.L.jarR * this.L.jarR) continue;
+      if (i === this._active) {
+        this._hitJar(i);
+      } else {
+        this._missJar(i);
+      }
+      return;
+    }
+  }
+
+  _hitJar(i) {
+    const g = this.game;
+    const j = this.jars[i];
+    this.entregados++;
+    this.score += this.L.pointsHit || 100;
+    this._poof(j.grp.position, 0x9fe8ff, 0.3);
+    g.audio.playOsc(720, 1440, 0.16, 'sine', 0.14, 0);
+    g.audio.playOsc(1440, 2160, 0.12, 'sine', 0.08, 0.06);
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.4, 80);
+    // arco del ingrediente al caldero
+    this._arc.life = 0.8;
+    this._arc.from = this._arc.from || new THREE.Vector3();
+    this._arc.to = this._arc.to || new THREE.Vector3();
+    this._arc.from.copy(j.grp.position);
+    this._arc.to.set(0, SC.topY + 0.42, -4.7);
+    this._arc.sp.visible = true;
+    this._arc.ing = i;
+    // mago maestro de ceremonias: ¡lo tiene!
+    this._mcFlash('surprised', 1.6);
+    const ING = RECETA_ING[i];
+    this._msg = tx('receta_ok', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
+    this._msgT = 1.6;
+    if (this.entregados >= 3) {
+      this._active = -1;                       // receta completa: erupción
+    } else {
+      this._active = this.entregados;
+    }
+    this._recetaDirty = true;
+    this._hudDirty = true;
+    this._ballOut();
+  }
+
+  _missJar(i) {
+    const g = this.game;
+    this.fallos++;
+    this._darkT[i] = this.L.jarDarkT;
+    const j = this.jars[i];
+    for (let k = 0; k < 3; k++) this._vapor(j.grp.position);
+    g.audio.playOsc(180, 90, 0.35, 'sawtooth', 0.16, 0);
+    this._mcFlash('hungry', 1.6);
+    this._msg = tx('receta_fail');
+    this._msgT = 1.8;
+    this._hudDirty = true;
+    // la bola sigue viva: un fallo no castiga el lanzamiento
+  }
+
+  _onArcArrive() {
+    if (this.entregados >= 3) {
+      // receta COMPLETA → erupción del caldero
+      this.phase = 'cierre';
+      this._eruptT = 0;
+      this.calderoGlowT = 0;
+      const g = this.game;
+      g.audio.playOsc(320, 980, 0.5, 'sine', 0.2, 0);
+      g.audio.playOsc(160, 60, 0.6, 'triangle', 0.14, 0.05);
+      this._mcFlash('crazy', 2.6);
+      this._msg = tx('receta_done');
+      this._msgT = 2.6;
+      this._hudDirty = true;
+    }
+  }
+
+  _cierreStep(dt) {
+    const g = this.game;
+    this._eruptT += dt;
+    // columna de pócima + burbujas
+    const pulse = 0.6 + Math.sin(this._eruptT * 9) * 0.3;
+    this._calderoGlow.material.opacity = Math.min(1, pulse + 0.3);
+    this._calderoGlow.scale.setScalar(0.7 + this._eruptT * 0.5);
+    if (Math.random() < dt * 14) {
+      this._poof(this._tA.set((Math.random() - 0.5) * 0.3, SC.topY + 0.5 + Math.random() * 0.6, -4.7),
+        Math.random() < 0.5 ? 0xaef0b6 : 0xf6d34c, 0.22);
+    }
+    if (this._eruptT >= 2.2) this._finish(true);
+  }
+
+  _onPlayerHit() { this._hudDirty = true; }
+  _onFloorBounce() { /* nada especial */ }
+  _onLost() { /* la bola vuelve al vórtice: sin castigo */ }
+
+  _resetStats() {
+    this.entregados = 0;
+    this.fallos = 0;
+    this._active = 0;
+    this._darkT = [0, 0, 0];
+    this._lastSec = -1;
+    this._hold = false;
+    this._waiting = true;
+    this.spawnCd = 0.35;
+  }
+
+  _resultRes(win) {
+    const firstTrophy = win && !this.ctrl.trophy;
+    if (win) {
+      const stars = this.fallos === 0 ? 3 : (this.fallos <= this.L.starGood ? 2 : 1);
+      this.score += (this.fallos === 0 ? (this.L.pointsPerfect || 250) : 0)
+        + Math.floor(Math.max(0, this.time) / 10) * (this.L.pointsTime || 50);
+      return {
+        title: tx('receta_win'),
+        sub: tx('win_score', { n: this.score }),
+        foot: firstTrophy ? tx('win_sub') : tx('retry_sub'),
+        stars,
+        col: '#7fb069',
+        firstTrophy,
+      };
+    }
+    return {
+      title: tx('receta_lose'),
+      sub: tx('orb_retry'),
+      foot: tx('lose_sub'),
+      stars: 0,
+      col: '#e06c5a',
+      firstTrophy: false,
+    };
+  }
+
+  _rankExtra() {
+    return { ing: this.entregados | 0, fallos: this.fallos | 0 };
+  }
+}
+
+/* ============================================================================
+ *  BOLA LOCA ESCAPE — «LA BOLA LOCA SE ESCAPA» (etapa 4 · stage 3)
+ * ----------------------------------------------------------------------------
+ *  LORE ENCADENADO: la pócima de la receta salió MAL y la BOLA LOCA escapa
+ *  del laboratorio. Rally de CAPTURA: la bola vuela por el corredor con
+ *  ESTADOS anunciados 0,8 s antes por pictograma (grande · diminuta ·
+ *  fantasma · deriva). Cada golpe limpio del jugador llena la JAULA DE LUZ
+ *  en curso (5/10/15 golpes, ajustable). La racha cortada EN SECO dos veces
+ *  seguidas ROMPE la jaula en curso. Tres jaulas → la bola se encoge en el
+ *  SOMBRERO del mago, jaula DORADA y risa.
+ *  Estrellas: 3 = sin jaulas rotas · 2 = ≤1 rotura · 1 = completar.
+ *  ============================================================================ */
+const LOCA_STATES = ['grande', 'diminuta', 'fantasma', 'deriva'];
+
+class BolaLocaEscape extends PruebaMagia {
+  constructor(ctrl) {
+    super(ctrl, 'escape');
+    this.state = '';              // estado activo de la bola loca
+    this._stT = 0;                // vida restante del estado
+    this._stNext = 6;             // s hasta anunciar el próximo estado
+    this._stPending = '';         // estado anunciado (0,8 s de pictograma)
+    this._stWarnT = 0;
+    this._cages = null;
+    this._pictoT = 0;
+    this._hue = 0;
+    this._golden = null;
+    this.roturas = 0;
+    this.cagesLocked = 0;
+  }
+
+  _buildScene() {
+    const g = this.game;
+    // pictograma de estados (canvas redibujado por cambio)
+    this.pictoCv = magiaCanvas(256, 256);
+    this.pictoTex = new THREE.CanvasTexture(this.pictoCv);
+    this.pictoTex.colorSpace = THREE.SRGBColorSpace;
+    this.picto = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.72, 0.72),
+      new THREE.MeshBasicMaterial({ map: this.pictoTex, transparent: true, depthWrite: false }),
+    );
+    this.picto.position.set(0, 2.02, -3.3);
+    this.picto.visible = false;
+    g.rig.add(this.picto);
+    // 3 JAULAS DE LUZ sobre el corredor
+    const bars = this._texJaula();
+    this._cageTex = bars;
+    this._cages = [];
+    for (let i = 0; i < 3; i++) {
+      const grp = new THREE.Group();
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.3, 0.3, 0.52, 18, 1, true),
+        new THREE.MeshBasicMaterial({
+          map: bars, transparent: true, depthWrite: false,
+          side: THREE.DoubleSide, opacity: 0.85, color: 0x9fe8ff,
+        }),
+      );
+      grp.add(cyl);
+      const fill = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.5, 18, 1, false),
+        new THREE.MeshBasicMaterial({
+          color: 0x7ee0ff, transparent: true, depthWrite: false,
+          opacity: 0.28, blending: THREE.AdditiveBlending,
+        }),
+      );
+      fill.scale.y = 0.001;      // el llenado sube con la racha
+      fill.position.y = -0.248;
+      grp.add(fill);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: softTexture(), color: 0x7ee0ff, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      glow.scale.setScalar(0.85);
+      grp.add(glow);
+      const px = [-0.5, 0, 0.5][i];
+      grp.position.set(px, SC.topY + 1.06, -3.25 - i * 0.62);
+      grp.visible = false;
+      g.rig.add(grp);
+      this._cages.push({ grp, cyl, fill, glow, locked: false, x: px, z: -3.25 - i * 0.62 });
+    }
+    // JAULA DORADA del cierre (envuelve al mago/sombrero)
+    this._golden = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.34, 0.34, 0.6, 18, 1, true),
+      new THREE.MeshBasicMaterial({
+        map: bars, transparent: true, depthWrite: false,
+        side: THREE.DoubleSide, opacity: 0.95, color: 0xf6d34c,
+      }),
+    );
+    this._golden.position.set(MAGIA.portal.x + SC.wizard.x, MAGIA.baseY + 0.78, SC.wizard.z);
+    this._golden.visible = false;
+    g.rig.add(this._golden);
+    this._goldenGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0xf6d34c, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    this._goldenGlow.scale.setScalar(1.0);
+    this._goldenGlow.position.copy(this._golden.position);
+    g.rig.add(this._goldenGlow);
+    this._shrink = 0;
+  }
+
+  _hideScene() {
+    if (this.picto) this.picto.visible = false;
+    if (this._cages) for (const c of this._cages) c.grp.visible = false;
+    if (this._golden) this._golden.visible = false;
+    if (this._goldenGlow) this._goldenGlow.visible = false;
+  }
+
+  _disposeScene() {
+    const g = this.game;
+    const kill = (o) => {
+      if (!o) return;
+      g.rig.remove(o);
+      o.traverse((m2) => {
+        if (m2.geometry) m2.geometry.dispose();
+        if (m2.material) {
+          if (m2.material.map && m2.material.map.dispose) m2.material.map.dispose();
+          m2.material.dispose();
+        }
+      });
+    };
+    kill(this.picto); this.picto = null;
+    if (this.pictoTex) { this.pictoTex.dispose(); this.pictoTex = null; }
+    if (this._cages) { for (const c of this._cages) kill(c.grp); this._cages = null; }
+    kill(this._golden); this._golden = null;
+    if (this._goldenGlow) { g.rig.remove(this._goldenGlow); if (this._goldenGlow.material) this._goldenGlow.material.dispose(); }
+    this._goldenGlow = null;
+    if (this._cageTex) { this._cageTex.dispose(); this._cageTex = null; }
+  }
+
+  _startPlayExtra() {
+    this.racha = 0;
+    this.roturas = 0;
+    this.cagesLocked = 0;
+    this.dryStreak = 0;
+    this.hitsSinceSpawn = 0;
+    this.state = '';
+    this._stPending = '';
+    this._stT = 0;
+    this._stNext = (this.L.stateEveryMin + Math.random() *
+      (this.L.stateEveryMax - this.L.stateEveryMin)) || 7;
+    this.time = this.L.timeStart;
+    for (const c of this._cages) {
+      c.grp.visible = true;
+      c.locked = false;
+      c.fill.scale.y = 0.001;
+      c.glow.material.opacity = 0.18;
+      c.cyl.material.color.setHex(0x9fe8ff);
+    }
+    this.picto.visible = false;
+    this._golden.visible = false;
+    this._goldenGlow.visible = false;
+    this._msg = tx('escape_start');
+    this._msgT = 2.8;
+    this._hudDirty = true;
+  }
+
+  _ballColor() { return 0xd98cff; }
+  _ballEmissive() { return 0x3a1060; }
+  _trailColor() { return 0xd98cff; }
+
+  _mcPose() {
+    const frac = this.racha / Math.max(1, this.L.cageHits[2]);
+    return frac >= 1 ? 'crazy' : frac >= 0.66 ? 'hungry' : frac >= 0.33 ? 'focused' : 'idle';
+  }
+
+  _paintHud() {
+    const c = this.hudCv.getContext('2d');
+    c.clearRect(0, 0, 1024, 150);
+    c.fillStyle = 'rgba(18,12,38,0.86)';
+    this._roundRect(c, 8, 8, 1008, 134, 26); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#c9a6ff';
+    c.font = '800 44px system-ui, sans-serif';
+    const idx = cagesIdx(this.cagesLocked);
+    const need = this.L.cageHits[idx] || 5;
+    const prev = idx > 0 ? this.L.cageHits[idx - 1] : 0;
+    const inCage = Math.max(0, this.racha - prev);
+    c.fillText(tx('escape_hud', { n: this.cagesLocked, r: inCage, m: need }), 512, 52);
+    const mm = Math.floor(Math.max(0, this.time) / 60);
+    const ss = Math.floor(Math.max(0, this.time) % 60);
+    c.textAlign = 'left';
+    c.fillStyle = this.time <= 30 ? '#ffb45e' : '#eef2f6';
+    c.font = '700 40px system-ui, sans-serif';
+    c.fillText(mm + ':' + String(ss).padStart(2, '0'), 40, 104);
+    if (this._msg) {
+      c.textAlign = 'right';
+      c.fillStyle = '#ffe9a8';
+      c.font = '700 36px system-ui, sans-serif';
+      c.fillText(this._msg, 984, 104);
+    }
+    this.hudTex.needsUpdate = true;
+    this._hudDirty = false;
+  }
+
+  /* --- MOTOR DE ESTADOS de la bola loca (anuncio 0,8 s antes) --- */
+  _stateStep(dt) {
+    const g = this.game;
+    // estado activo en curso
+    if (this._stT > 0) {
+      this._stT -= dt;
+      if (this._stT <= 0) {
+        this.state = '';
+        this._applyStateSkin();
+        this._hudDirty = true;
+      }
+    }
+    // anuncio pendiente (pictograma 0,8 s antes)
+    if (this._stPending) {
+      this._stWarnT -= dt;
+      this._pictoT = (this._pictoT || 0) + dt;
+      const pulse = 0.72 + Math.sin(this._pictoT * 8) * 0.28;
+      this.picto.material.opacity = pulse;
+      if (this._stWarnT <= 0) {
+        this.state = this._stPending;
+        this._stPending = '';
+        this._stT = this.L.stateDur;
+        this._applyStateSkin();
+        g.audio.playOsc(520, 260, 0.22, 'square', 0.12, 0);
+        this._hudDirty = true;
+        // el pictograma se queda 1,2 s más apagándose
+        this._pictoFade = 1.2;
+      }
+      return;
+    }
+    if (this._pictoFade > 0) {
+      this._pictoFade -= dt;
+      this.picto.material.opacity = Math.max(0, this._pictoFade / 1.2);
+      if (this._pictoFade <= 0) this.picto.visible = false;
+    }
+    // ¿toca anunciar el próximo?
+    if (this._stT <= 0) {
+      this._stNext -= dt;
+      if (this._stNext <= 0) {
+        const st = LOCA_STATES[(Math.random() * LOCA_STATES.length) | 0];
+        this._stPending = st;
+        this._stWarnT = this.L.stateWarn;
+        this._pictoT = 0;
+        this.picto.material.map = this._pictoCache(st);
+        this.pictoTex.needsUpdate = true;
+        this.picto.visible = true;
+        this.picto.material.opacity = 0.95;
+        this._msg = tx('escape_state_' + st);
+        this._msgT = 1.8;
+        this._hudDirty = true;
+        g.audio.playOsc(880, 1320, 0.18, 'sine', 0.12, 0);
+        this._mcFlash('surprised', 1.4);
+        this._stNext = (this.L.stateEveryMin + Math.random() *
+          (this.L.stateEveryMax - this.L.stateEveryMin)) || 7;
+      }
+    }
+  }
+
+  _pictoCache(st) {
+    if (!this._pictos) this._pictos = {};
+    if (!this._pictos[st]) {
+      const t = this._texPicto(st);
+      this._pictos[st] = t;
+    }
+    return this._pictos[st];
+  }
+
+  _applyStateSkin() {
+    const g = this.game;
+    const m = g.ballMesh;
+    if (!m || !m.material || !this._ballSaved) return;
+    if (this.state === 'grande') m.scale.setScalar(this.L.grandeScale);
+    else if (this.state === 'diminuta') m.scale.setScalar(this.L.miniScale);
+    else m.scale.setScalar(1);
+    if (this.state === 'fantasma') {
+      m.material.transparent = true;
+      m.material.opacity = this.L.ghostAlpha;
+    } else {
+      m.material.opacity = 1;
+    }
+  }
+
+  _statePhysics(dt) {
+    const g = this.game;
+    const b = g.ball;
+    if (this._hold || this._waiting) return;
+    if (this.state === 'deriva') {
+      b.vel.x += Math.sin((this._driftPh = (this._driftPh || 0) + dt * 3.1)) * this.L.drift * dt;
+    }
+    const cap = this.state === 'diminuta' ? DIMS.maxBallSpeed * 1.02
+      : (this.state === 'grande' ? DIMS.maxBallSpeed * 0.92 : DIMS.maxBallSpeed);
+    if (b.vel.lengthSq() > cap * cap) b.vel.setLength(cap);
+    // la bola loca CAMBIA DE COLOR sin parar (ciclo arcoíris arcano)
+    this._hue = (this._hue + dt * 0.30) % 1;
+    const m = g.ballMesh;
+    if (m && m.material) {
+      m.material.color.setHSL(this._hue, 0.9, 0.58);
+      if (m.material.emissive) m.material.emissive.setHSL(this._hue, 0.9, 0.22);
+    }
+  }
+
+  _playStep(dt) {
+    const g = this.game;
+    if (this._clockStep(dt)) return;
+    if (this._waiting) {
+      this.spawnCd -= dt;
+      if (this.spawnCd <= 0) this._spawnBall();
+    }
+    this._vortexStep(dt);
+    this._stateStep(dt);
+    // jaulas vivas (pulso de la en curso)
+    const cur = this._cages[cagesIdx(this.cagesLocked)];
+    if (cur && !cur.locked) {
+      const pulse = 0.25 + Math.sin((this._haloT = (this._haloT || 0) + dt) * 4) * 0.12;
+      cur.glow.material.opacity = pulse;
+    }
+    if (!this._waiting) {
+      const ps = g.controllerPaddles && g.controllerPaddles[g.paddleHand];
+      const pads = (g.renderer.xr.isPresenting && ps && ps.active) ? [ps] : [];
+      const evs = g.events;
+      evs.length = 0;
+      stepPhysics(dt, g.ball, pads, evs, this._extra);
+      if (this._hold) {
+        this._holdStep(dt, pads, evs);
+      } else {
+        let paddleHit = false;
+        for (const e of evs) {
+          if (e.type === 'paddle') { paddleHit = true; }
+          else if (e.type === 'table') {
+            g.audio.tableBounce(0, Math.min(1, (e.speed || 1) / 5));
+          }
+        }
+        if (paddleHit) this._onPlayerHit();
+        this._statePhysics(dt);
+        this._checkLost(dt);
+      }
+      this._trailStep(dt);
+    }
+    // la bola loca NO se queda lejos para siempre (red v2.65 del corredor)
+    if (!this._waiting && !this._hold && g.ball.pos.z < -0.45) {
+      this._farT = (this._farT || 0) + dt;
+      if (this._farT > 5) {
+        const sp = Math.max(g.ball.vel.length(), this.L.minReturnSpeed || 2.8);
+        g.ball.vel.set((Math.random() - 0.5) * 0.7,
+          Math.max(0.8, Math.abs(g.ball.vel.y) * 0.4), sp * 0.92).setLength(sp);
+        this._farT = 0;
+      }
+    } else this._farT = 0;
+  }
+
+  _onPlayerHit() {
+    const g = this.game;
+    if (this.phase !== 'play') return;         // MAGIA2: sin golpes fuera del rally
+    this.racha++;
+    this.hitsSinceSpawn++;
+    this.score += 10;
+    g.audio.playOsc(300 + Math.min(8, this.racha) * 60, 900, 0.1, 'sine', 0.12, 0);
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.35, 60);
+    // ¿jaula completada? (guard: la jaula del índice ya puede estar cerrada
+    // con el tope de jaulas alcanzado — nunca re-llenar una candada)
+    const idx = cagesIdx(this.cagesLocked);
+    const pend = this._cages[idx];
+    if (pend && pend.locked) { this._hudDirty = true; return; }
+    const need = this.L.cageHits[idx];
+    if (need !== undefined && this.racha >= need) {
+      const c = this._cages[idx];
+      c.locked = true;
+      c.cagesLockedAt = this.racha;
+      c.fill.scale.y = 1;
+      c.fill.position.y = 0;
+      c.glow.material.opacity = 0.95;
+      c.glow.material.color.setHex(0xf6d34c);
+      c.cyl.material.color.setHex(0xf6d34c);
+      this.cagesLocked++;
+      g.audio.playOsc(660, 1980, 0.3, 'sine', 0.16, 0);
+      g.audio.playOsc(990, 1320, 0.2, 'sine', 0.1, 0.1);
+      this._poof(this._tA.set(c.x, c.grp.position.y, c.z), 0xf6d34c, 0.4);
+      this._msg = tx('escape_cage', { n: this.cagesLocked });
+      this._msgT = 2.2;
+      this._mcFlash('laughing', 1.8);   // MAGIA2: la risa SONIDA sólo en el cierre
+      if (this.cagesLocked >= 3) {
+        this._startCierre();
+        return;
+      }
+      this.dryStreak = 0;
+      this._hudDirty = true;
+    } else {
+      this._hudDirty = true;
+    }
+    // llenado visible de la jaula en curso
+    const cur = this._cages[cagesIdx(this.cagesLocked)];
+    if (cur && !cur.locked) {
+      const prev = this.cagesLocked > 0 ? this.L.cageHits[this.cagesLocked - 1] : 0;
+      const frac = Math.min(1, (this.racha - prev) /
+        Math.max(1, this.L.cageHits[this.cagesLocked] - prev));
+      cur.fill.scale.y = Math.max(0.001, frac);
+      cur.fill.position.y = -0.25 + 0.25 * frac;
+    }
+  }
+
+  _onLost() {
+    // racha cortada: ¿en seco? (cero golpes desde el recambio)
+    if (this.hitsSinceSpawn === 0 && !this._hold) {
+      this.dryStreak++;
+      if (this.dryStreak >= 2) {
+        this._breakCage();
+      }
+    } else {
+      this.dryStreak = 0;
+    }
+    this.hitsSinceSpawn = 0;
+  }
+
+  _breakCage() {
+    const g = this.game;
+    this.dryStreak = 0;
+    const idx = cagesIdx(this.cagesLocked);
+    const prev = this.cagesLocked > 0 ? this.L.cageHits[this.cagesLocked - 1] : 0;
+    this.racha = prev;
+    this.roturas++;
+    const cur = this._cages[idx];
+    if (cur) {
+      cur.fill.scale.y = 0.001;
+      cur.fill.position.y = -0.248;
+      // explosión de la jaula
+      for (let k = 0; k < 4; k++) {
+        this._poof(this._tA.set(cur.x + (Math.random() - 0.5) * 0.3,
+          cur.grp.position.y + (Math.random() - 0.5) * 0.3, cur.z),
+          0x9fe8ff, 0.26);
+      }
+    }
+    g.audio.playOsc(140, 52, 0.5, 'sawtooth', 0.2, 0);
+    g.audio.playOsc(70, 40, 0.55, 'triangle', 0.16, 0.04);
+    this._mcFlash('panic', 2.0);
+    this._msg = tx('escape_break');
+    this._msgT = 2.2;
+    this._hudDirty = true;
+  }
+
+  /** CIERRE: la bola se encoge en el SOMBRERO del mago + jaula dorada + risa. */
+  _startCierre() {
+    const g = this.game;
+    this.phase = 'cierre';
+    this._shrink = 0;
+    this._hold = false;
+    this.picto.visible = false;
+    this.state = '';
+    this._applyStateSkin();
+    this._golden.visible = true;
+    this._goldenGlow.visible = true;
+    this._golden.material.opacity = 0.0;
+    this._golden.scale.setScalar(0.2);
+    this._msg = tx('escape_done');
+    this._msgT = 3.0;
+    this._hudDirty = true;
+  }
+
+  _cierreStep(dt) {
+    const g = this.game;
+    this._shrink += dt;
+    const k = Math.min(1, this._shrink / 2.4);
+    // la bola vuela al sombrero del mago y se encoge
+    const hat = this._tA.set(MAGIA.portal.x + SC.wizard.x, MAGIA.baseY + 0.78, SC.wizard.z);
+    const b = g.ball;
+    b.pos.lerp(hat, Math.min(1, dt * 3.2));
+    const sc = Math.max(0.05, (1 - k)) * 1;
+    g.ballMesh.scale.setScalar(sc * (this.L.grandeScale * 0.5));
+    if (g.ballMesh.position) g.ballMesh.position.copy(b.pos);
+    // jaula dorada creciendo alrededor del sombrero
+    this._golden.material.opacity = Math.min(0.95, k * 1.6);
+    this._golden.scale.setScalar(0.2 + k * 0.8);
+    this._golden.rotation.y += dt * 2.2;
+    this._goldenGlow.material.opacity = Math.min(0.8, k);
+    if (this._shrink > 1.0 && !this._laughed) {
+      this._laughed = true;
+      this.ctrl._playLaugh();
+    }
+    if (Math.random() < dt * 8) {
+      this._poof(this._tB.copy(hat).add(this._tC.set(
+        (Math.random() - 0.5) * 0.4, Math.random() * 0.4, (Math.random() - 0.5) * 0.3)),
+        0xf6d34c, 0.2);
+    }
+    if (this._shrink >= 3.4) this._finish(true);
+  }
+
+  _extraCollide() { /* sin dianas: el corredor basta */ }
+  _onFloorBounce() { /* el bote limpio lo cuenta _onPlayerHit (pala) */ }
+  _onArcArrive() { /* sin arcos en esta prueba */ }
+
+  _resetStats() {
+    this.racha = 0;
+    this.roturas = 0;
+    this.cagesLocked = 0;
+    this.dryStreak = 0;
+    this.hitsSinceSpawn = 0;
+    this.state = '';
+    this._stPending = '';
+    this._stT = 0;
+    this._lastSec = -1;
+    this._hold = false;
+    this._waiting = true;
+    this.spawnCd = 0.35;
+    this._laughed = false;
+  }
+
+  _resultRes(win) {
+    const firstTrophy = win && !this.ctrl.trophy;
+    if (win) {
+      const stars = this.roturas === 0 ? 3 : (this.roturas <= 1 ? 2 : 1);
+      this.score += this.cagesLocked * 100;
+      return {
+        title: tx('escape_win'),
+        sub: tx('win_score', { n: this.score }),
+        foot: firstTrophy ? tx('win_sub') : tx('retry_sub'),
+        stars,
+        col: '#7fb069',
+        firstTrophy,
+      };
+    }
+    return {
+      title: tx('escape_lose'),
+      sub: tx('orb_retry'),
+      foot: tx('lose_sub'),
+      stars: 0,
+      col: '#e06c5a',
+      firstTrophy: false,
+    };
+  }
+
+  _rankExtra() {
+    return { racha: this.racha | 0, cages: this.cagesLocked | 0, roturas: this.roturas | 0 };
+  }
+}
+
+/** Índice de la jaula en curso (0-2). */
+function cagesIdx(locked) {
+  return Math.min(2, locked | 0);
+}
+
+/* ============================================================================
+ *  WizardController — orquestador del campeonato (v2.60): entrada, salida,
+ *  ranking persistente, estados del mago, TROFEO, mesa temática y la cola
+ *  hacia el nivel. SIN itinerario de partidas: el campeonato ES el nivel.
+ *  ============================================================================ */
+const WIZARD_SFX_KIND = {
+  present: 'present', laughing: 'laugh', crazy: 'crazy', hungry: 'angry',
+  surprised: 'surprised', defeated: 'sad', loosing: 'sad', picando: 'taunt',
+  victory: 'victory', panic: 'panic',
+};
+
+class WizardController {
+  constructor(mod, game, manifest) {
+    this.mod = mod;
+    this.game = game;
+    this.manifest = manifest;
+    this.active = false;
+    this.inited = false;
+    this.t = 0;
+    this.state = 'idle';
+    this._transient = 0;
+    this.round = 1;
+    // v2.70 · CAMINO DE 6 PASOS (arquitectura de 5 etapas + trofeo, idéntica
+    // a La Locura): 0 duelo WIZARD Nv.1 · 1 PRUEBA «LA RECETA DEL GRIMORIO»
+    // · 2 duelo WIZARD Nv.2 (×1,22) · 3 PRUEBA «LA BOLA LOCA SE ESCAPA»
+    // · 4 duelo WIZARD Nv.3 JEFE (×1,5) · 5 campeón (Varita Dorada).
+    this.pruebaQueued = false;   // MAGIA2: victoria de duelo pendiente de derivar a la PRUEBA
+    this._replay = null;         // v2.96: rejugada en curso ({stage, round, play})
+    this._pruebaDelay = 0;
+    this.streakP = 0;
+    this.streakAi = 0;
+    this._lastTotal = 0;
+    this._rivalOn = false;       // el WIZARD en persona (sólo DUELOS)
+    this.duelWins = 0;           // victorias de DUELO (mérito del ranking mundial)
+    // v2.71 · SUPERPODERES del WIZARD en duelos (motor de dos fases del
+    // CLOWN: aviso «SUPERPODER» + efecto). Estado en el constructor.
+    this._powerT = 0;            // s restantes del efecto activo
+    this._powerCd = 8;           // s de cooldown al entrar en el duelo
+    this._powerKind = '';        // 'crazyball' | 'portals'
+    this._lastPower = '';
+    this._pendingPower = null;   // cfg del poder armado (fase de aviso)
+    this._pendT = 0;
+    this._rallyFired = false;    // máximo 1 poder por rallye
+    this._toward = false;        // flanco: la bola acaba de venir hacia ti
+    this._ballFx = null;         // respaldo de DIMS/malla de la BOLA LOCA
+    this._locaPh = 0;            // v2.72: fase del vaivén errático
+    this._locaJx = 0;            // ráfaga aleatoria vigente…
+    this._locaJt = 0;            // …y su contador
+    this._tpCd = 0;              // v2.72: anti-bucle del teletransporte
+    this._tablePortals = null;   // los DOS portales de mesa (build())
+    // ranking persistente (NAMESPACE PROPIO — nunca pisa pp_arcade_*)
+    let rank = [], wins = 0, streak = 0, best = 0;
+    try {
+      rank = JSON.parse(localStorage.getItem(this.storageKey('rank')) || '[]');
+      if (!Array.isArray(rank)) rank = [];
+      wins = parseInt(localStorage.getItem(this.storageKey('wins')) || '0', 10) || 0;
+      streak = parseInt(localStorage.getItem(this.storageKey('streak')) || '0', 10) || 0;
+      best = parseInt(localStorage.getItem(this.storageKey('best')) || '0', 10) || 0;
+    } catch (e) { /* */ }
+    this.rank = rank; this.wins = wins; this.streak = streak; this.best = best;
+    let duelWins = 0;
+    try { duelWins = parseInt(localStorage.getItem(this.storageKey('duelwins')) || '0', 10) || 0; } catch (e) { /* */ }
+    this.duelWins = duelWins;
+    let stage = 0;
+    try { stage = parseInt(localStorage.getItem(this.storageKey('stage')) || '0', 10) || 0; } catch (e) { /* */ }
+    this.stage = stage;
+    let trophy = false;
+    try { trophy = localStorage.getItem(this.storageKey('trophy')) === '1'; } catch (e) { /* */ }
+    this.trophy = trophy;
+    // MAGIA2 · fase 337: las DOS pruebas sustituyen al orbe (sale de Magia).
+    // Instancias PEREZOSAS: se crean al entrar la primera vez y se conservan
+    // (máximo 2 — pools pre-creados, presupuesto Quest), dispose() al salir.
+    this._pruebas = { receta: null, escape: null };
+    this.level = null;           // la PRUEBA activa (interfaz común PruebaMagia)
+    this.loadLaugh();
+  }
+
+  storageKey(k) { return 'pp_champ_magia_' + k; }
+
+  /** v2.70 · Nivel del WIZARD según la etapa del camino (como el CLOWN):
+   *  etapa 0 → Nv.1 · etapas 2–3 → Nv.2 · etapas 4+ → Nv.3 (JEFE). */
+  wizardLevel() {
+    if (this.stage >= 4) return 2;
+    if (this.stage >= 2) return 1;
+    return 0;
+  }
+
+  /** v2.66: REINICIO de registros del campeonato (pedido desde Opciones
+   *  del menú). Borra rank/wins/streak/best/stage/trophy de localStorage y
+   *  resetea el estado VIVO (la próxima ronda ya cuenta desde cero). */
+  resetRecords() {
+    for (const k of ['rank', 'wins', 'streak', 'best', 'stage', 'trophy', 'duelwins']) {
+      try { localStorage.removeItem(this.storageKey(k)); } catch (e) { /* */ }
+    }
+    this.rank = []; this.wins = 0; this.streak = 0; this.best = 0;
+    this.stage = 0; this.trophy = false; this.duelWins = 0;
+    this._replay = null;   // v2.96: fuera rejugadas colgadas
+    try { if (this.rankPanel) this.rankPanel.refresh(); } catch (e) { /* */ }
+    try { if (this.map) this.map.refresh(); } catch (e2) { /* */ }   // v2.96
+  }
+
+  /* ----------------------------- voz del mago ------------------------------ */
+  voice(state) {
+    const g = this.game;
+    if (!g.audio || !g.audio.ctx) return;
+    const kind = WIZARD_SFX_KIND[state] || state;
+    if ((kind === 'laugh' || kind === 'crazy') && this._playLaugh()) return;
+    if (kind === 'angry' && this._playEnfado()) return;   // AUD334: enfado por ARCHIVO
+    if (!g.audio.playOsc) return;
+    const O = (f1, f2, d, vol, dl, type) => {
+      try { g.audio.playOsc(f1, f2, d, type || 'sine', vol, dl); } catch (e) { /* */ }
+    };
+    switch (kind) {
+      case 'present': O(523, 523, 0.14, 0.12, 0); O(659, 659, 0.14, 0.12, 0.15); O(784, 988, 0.3, 0.12, 0.3); break;
+      case 'crazy': for (let i = 0; i < 6; i++) O(500 + (i % 2) * 300, 1200, 0.07, 0.1, i * 0.08, 'triangle'); break;
+      case 'angry': O(180, 120, 0.4, 0.16, 0, 'sawtooth'); O(150, 110, 0.3, 0.12, 0.3, 'sawtooth'); break;
+      case 'surprised': O(660, 1180, 0.22, 0.14, 0); break;
+      case 'sad': O(520, 260, 0.5, 0.12, 0, 'triangle'); break;
+      case 'taunt': for (let i = 0; i < 3; i++) O(740, 980, 0.08, 0.1, i * 0.12); break;
+      case 'victory': O(523, 523, 0.12, 0.12, 0); O(659, 659, 0.12, 0.12, 0.13); O(784, 784, 0.12, 0.12, 0.26); O(1046, 1046, 0.3, 0.12, 0.39); break;
+      case 'panic': O(880, 620, 0.14, 0.15, 0, 'square'); O(880, 620, 0.14, 0.15, 0.22, 'square'); break;
+      case 'powerup': O(240, 980, 0.55, 0.16, 0, 'triangle'); O(980, 1400, 0.3, 0.1, 0.5); break;
+    }
+  }
+
+  /* v3.6.2-SDK2 · motor SFX del SDK de campeonatos (una instancia por
+   * controlador, cache propia; assets relativos a ESTE módulo). */
+  __sfxSDK() {
+    if (!this.__sdkSfx) this.__sdkSfx = createSfx(import.meta.url, () => this.game);
+    return this.__sdkSfx;
+  }
+
+  /* v3.6.2-SDK2 (FASE 4): la risa del mago la reproduce el SDK de
+   * campeonatos (cache + lección v2.125 + silencio del arcade respetado,
+   * como el orbital y La Locura). El anti-spam de 3,2 s se conserva aquí;
+   * el panNode(0) del núcleo era paneo centrado (sin efecto audible) y el
+   * motor canónico añade la regla de silencio de la familia. */
+  loadLaugh() {
+    try { this.__sfxSDK().precarga('risas.mp3'); } catch (e) { /* */ }
+  }
+
+  /** v3.16.0-AUD18 · REPASO 2/N — la risa del mago por el SDK con el
+   *  mecanismo PEND (v1.5.2) BIEN usado: los guards que había aquí
+   *  (ctx.state !== 'running' → return y sin buffer → return) ANULABAN el
+   *  pend del SDK — una risa pedida con el contexto dormido o en frío
+   *  (decode en vuelo) se PERDÍA para siempre; el SDK ya sabía guardarla
+   *  (pend + statechange + pend-consumido-por-decode). Ahora se llama
+   *  eng.play SIEMPRE: él encola si toca y dispara solo al respirar el
+   *  contexto. Anti-spam 3,2 s intacto (sólo avanza con disparo REAL). */
+  _playLaugh() {
+    try {
+      const g = this.game;
+      if (!g.audio || !g.audio.ctx) return false;
+      const now = Date.now();
+      if (now - (this._lastLaugh || 0) < 3200) return true;
+      const eng = this.__sfxSDK();
+      eng.precarga('risas.mp3');                 // pide si falta (play también pide)
+      const ok = eng.play('risas.mp3', 1.0, { ignoraMute: true });     // ctx dormido → pend (v1.5.2) · AUD334: la voz del rival SIEMPRE suena
+      if (ok) this._lastLaugh = now;
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  /** AUD334 · ENFADO del mago por ARCHIVO (enfado.mp3 — voz sintetizada
+   *  temática de la fase 334; antes el 'angry' era sólo playOsc). Mismo
+   *  cauce SDK, ignoraMute (la voz del rival suena SIEMPRE) y anti-spam
+   *  propio de 3,6 s; la síntesis de voice('angry') queda de respaldo. */
+  _playEnfado() {
+    try {
+      const g = this.game;
+      if (!g.audio || !g.audio.ctx) return false;
+      const now = Date.now();
+      if (now - (this._lastEnfado || 0) < 3600) return true;
+      const eng = this.__sfxSDK();
+      eng.precarga('enfado.mp3');                // pide si falta
+      const ok = eng.play('enfado.mp3', 0.95, { ignoraMute: true });
+      if (ok) this._lastEnfado = now;
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  /* ------------------------------- BSO -------------------------------------
+   * v3.6.3-SDK3: el motor vive en el SDK (createMusic v1.2.0) — fundido de
+   * entrada 0,8 s, resurrección v2.124, UNA MELODÍA con arcPlaying, sync
+   * en vivo con rampa 0,15 s y decode v2.125, UNA sola fuente. */
+  musicOn() {
+    this._musSDK.on();
+  }
+  /* Motor de la BSO: instancia perezosa del SDK (createMusic). Los knobs
+   * son los del motor v2.78+v2.124 que sustituye y van POR DEFECTO en el
+   * SDK (sin el gate del tren del Oeste: aquí no hay vagón). */
+  get _musSDK() {
+    if (!this.__musSDK) {
+      this.__musSDK = createMusic(() => this.game, {
+        url: () => this.manifest && this.manifest.musicUrl,
+        vol: () => this._musicEffVol(),
+      });
+    }
+    return this.__musSDK;
+  }
+  /** v2.78: volumen EFECTIVO de la BSO según el ajuste global del núcleo
+   *  (silencio del usuario + duck del menú + volumen pp_arcade_vol). Si el
+   *  núcleo no está disponible, cae al volumen clásico del mago (0.15). */
+  _musicEffVol() {
+    try {
+      const A = this.game && this.game.audio;
+      if (!A) return MAGIA.musicVol;
+      return (A.arcMute || A._arcDucked) ? 0.0001 : Math.max(0.0001, A.arcVol);
+    } catch (e) { return MAGIA.musicVol; }
+  }
+  _syncMusicGain() {
+    // sincronía en vivo + resurrección v2.124: delegadas en el SDK
+    this._musSDK.sync();
+  }
+  musicOff() {
+    // parada instantánea, como siempre: delega en el SDK
+    this._musSDK.off();
+  }
+
+  build() {
+    if (this.inited) return;
+    this.inited = true;
+    this.rival = new WizardRival(this);
+    this.rival.build();
+    this.cartel = new WizardCartel(this);
+    this.cartel.build();
+    this.rankPanel = new WizardRanking(this);
+    this.rankPanel.build();
+    this.powerSign = new WizardPowerSign(this);
+    this.powerSign.build();
+    this.map = new WizardMap(this);
+    this.map.build();
+    this._buildTrophy();
+    this._buildTablePortals();   // v2.72: los DOS portales del superpoder
+  }
+
+  /** v2.72 · PORTALES DE MESA del superpoder «PORTALES MÁGICOS» (el
+   *  ORIGINAL del WIZARD): dos AGUJEROS sobre la superficie de la mesa —
+   *  uno a cada lado de la red — con el anillo portals.webp del artista
+   *  girando sobre cada agujero. La bola que bota dentro de uno SALE por
+   *  el otro. Construidos UNA vez (regla Quest: nada por partida), ocultos
+   *  hasta que el poder los abre; _closeTablePortals los retira. */
+  _buildTablePortals() {
+    if (this._tablePortals) return;
+    const g = this.game;
+    const cz = (DIMS && DIMS.tableCenterZ != null) ? DIMS.tableCenterZ : -1.6;
+    const topY = (DIMS && DIMS.tableTopY != null) ? DIMS.tableTopY : 0.76;
+    const soft = softTexture();
+    this._portalSoft = soft;
+    const list = [];
+    for (let i = 0; i < 2; i++) {
+      const grp = new THREE.Group();
+      // el AGUJERO: disco casi negro pegado a la superficie de la mesa
+      const hole = new THREE.Mesh(
+        new THREE.CircleGeometry(WIZ_PORTALS.holeR, 28),
+        new THREE.MeshBasicMaterial({
+          color: 0x08040f, transparent: true, opacity: 0,
+          depthWrite: false,
+        }),
+      );
+      hole.rotation.x = -Math.PI / 2;
+      hole.renderOrder = 2;
+      grp.add(hole);
+      // el ANILLO mágico — MISMO arte del artista (portals.webp) que el
+      // portal del fondo y los mini-portales del orbe, girando encima
+      const ring = new THREE.Mesh(
+        new THREE.PlaneGeometry(WIZ_PORTALS.ring, WIZ_PORTALS.ring),
+        new THREE.MeshBasicMaterial({
+          transparent: true, depthWrite: false, side: THREE.DoubleSide,
+          opacity: 0,
+        }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.renderOrder = 3;
+      const rimg = new Image();
+      rimg.onload = () => {
+        const t = new THREE.Texture();
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.image = rimg; t.needsUpdate = true;
+        ring.material.map = t;
+        ring.material.needsUpdate = true;
+      };
+      rimg.src = this.manifest.portalsUrl || '';
+      grp.add(ring);
+      // resplandor (pulso) + flash del teletransporte — v2.73: escala
+      // ligada al anillo (los portales son MÁS GRANDES)
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: 0xffb45e, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      glow.scale.setScalar(WIZ_PORTALS.ring * 1.1);
+      grp.add(glow);
+      // posición: PARTE CENTRAL de la mesa — uno a cada lado de la red,
+      // casi en el eje (v2.73: más grandes y más al centro, petición del
+      // artista; antes diagonal hacia los lados)
+      const sx = i === 0 ? 1 : -1;
+      const sz = i === 0 ? 1 : -1;
+      grp.position.set(
+        WIZ_PORTALS.offX * sx,
+        topY + 0.008,
+        cz + WIZ_PORTALS.offZ * sz,
+      );
+      grp.visible = false;
+      grp.scale.setScalar(0.001);
+      g.rig.add(grp);
+      list.push({ grp, hole, ring, glow, x: grp.position.x, z: grp.position.z, appear: 0, flash: 0, phase: i * Math.PI });
+    }
+    this._tablePortals = list;
+  }
+
+  /** Abre los DOS portales (entrada del superpoder). */
+  _openTablePortals() {
+    if (!this._tablePortals) this._buildTablePortals();
+    for (const p of this._tablePortals) {
+      p.appear = 0;
+      p.flash = 0;
+      p.grp.visible = true;
+    }
+  }
+
+  /** Cierra los portales (fin del poder, nueva partida o salida). */
+  _closeTablePortals() {
+    if (!this._tablePortals) return;
+    for (const p of this._tablePortals) {
+      p.grp.visible = false;
+      p.appear = 0;
+      p.flash = 0;
+    }
+  }
+
+  /** TROFEO «Varita Dorada» — el mismo del diseño (pedestal + varita con
+   *  orbe arcánico); se revela al DESTRUIR el orbe por primera vez. */
+  _buildTrophy() {
+    const g = this.game;
+    if (this.trophyGroup) return;
+    const G = new THREE.Group();
+    G.position.set(-1.25, 0, -0.95);
+    G.rotation.y = 0.62;
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1b1626, roughness: 0.85, metalness: 0.08 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xe8b45a, roughness: 0.35, metalness: 0.5, emissive: 0x3d2c08 });
+    const orbMat = new THREE.MeshStandardMaterial({ color: 0xb48ce8, roughness: 0.25, metalness: 0.1, emissive: 0x4a2a80 });
+    const peana = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.06, 24), darkMat);
+    peana.position.y = 0.03;
+    G.add(peana);
+    const fuste = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.034, 0.36, 12), goldMat);
+    fuste.position.set(0.02, 0.26, 0);
+    fuste.rotation.z = -0.42;
+    G.add(fuste);
+    const tipX = 0.02 + Math.sin(-0.42) * 0.18 * -1;
+    const tipY = 0.26 + Math.cos(0.42) * 0.18;
+    const orbe = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), orbMat);
+    orbe.position.set(tipX, tipY, 0);
+    G.add(orbe);
+    this._trophyHalo = new THREE.PointLight(0xc9a6ff, 0, 2.2);
+    this._trophyHalo.position.set(0, 0.6, 0);
+    G.add(this._trophyHalo);
+    G.visible = !!this.trophy;   // v2.70: campeón previo — la varita ya vive en la sala
+    g.rig.add(G);
+    this.trophyGroup = G;
+  }
+
+  _revealTrophy() {
+    if (this.trophyGroup) {
+      this.trophyGroup.visible = true;
+      if (this._trophyHalo) this._trophyHalo.intensity = 1.4;
+      this._trophyPop = 1.2;
+    }
+  }
+
+  /* =================== MESA TEMÁTICA (gris + estrellas) ==================== */
+  _tableMagicOn() {
+    const g = this.game;
+    if (!this._tableSaved) {
+      const top = g.tableGroup && g.tableGroup.getObjectByName('ppTableTop');
+      this._tableSaved = (top && top.material)
+        ? { mat: top.material, col: top.material.color.getHex() }
+        : { mat: null, col: 0 };
+      if (this._tableSaved.mat) {
+        this._tableSaved.mat.color.setHex(0x2f3138);
+      }
+    }
+    if (!this._stars) {
+      const tex = starTextureMagia();
+      this._starTex = tex;
+      const grp = new THREE.Group();
+      const stars = [];
+      const hw = Math.max(0.2, (DIMS.tableHalfWidth || 0.76) - 0.10);
+      const hl = Math.max(0.3, (DIMS.tableHalfLength || 1.37) - 0.12);
+      for (let i = 0; i < 10; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          map: tex, transparent: true, depthWrite: false,
+          blending: THREE.AdditiveBlending, opacity: 0, color: 0xbfe3ff,
+        });
+        const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+        m.rotation.x = -Math.PI / 2;
+        m.renderOrder = 3;
+        m.position.set(
+          (Math.random() * 2 - 1) * hw,
+          DIMS.tableTopY + 0.006 + Math.random() * 0.005,
+          DIMS.tableCenterZ + (Math.random() * 2 - 1) * hl,
+        );
+        m.scale.setScalar(0.10 + Math.random() * 0.14);
+        grp.add(m);
+        stars.push({
+          mesh: m, mat,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.45 + Math.random() * 0.5,
+          base: 0.28 + Math.random() * 0.20,
+          spin: (Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.4),
+        });
+      }
+      g.rig.add(grp);
+      this._stars = { grp, stars, t: Math.random() * 10 };
+    }
+  }
+
+  _starsUpdate(dt) {
+    if (!this._stars) return;
+    const S = this._stars;
+    S.t += dt;
+    for (const s of S.stars) {
+      const cyc = Math.sin(S.t * s.speed + s.phase);
+      s.mat.opacity = s.base * Math.max(0, cyc) * Math.max(0, cyc);
+      s.mesh.rotation.z += dt * s.spin;
+    }
+  }
+
+  _tableMagicOff() {
+    const g = this.game;
+    if (this._tableSaved) {
+      if (this._tableSaved.mat) {
+        this._tableSaved.mat.color.setHex(this._tableSaved.col);
+      }
+      this._tableSaved = null;
+    }
+    if (this._stars) {
+      g.rig.remove(this._stars.grp);
+      for (const s of this._stars.stars) {
+        s.mat.dispose();
+        if (s.mesh.geometry) s.mesh.geometry.dispose();
+      }
+      this._stars = null;
+    }
+    if (this._starTex) { this._starTex.dispose(); this._starTex = null; }
+  }
+
+  /** ENTRAR en el campeonato (botón del menú CRAZY → ChampLoader). */
+  /* ============ v2.96 · REJUGAR etapas superadas (mapa + gatillo) ============
+   *  El núcleo apunta con la pala (replayMap/replayHover) y el gatillo
+   *  sobre un nodo SUPERADO relanza esa etapa con el progreso congelado:
+   *  al acabar el intento (victoria O derrota) el camino real vuelve. */
+  replayMap() {
+    if (!this.active || !this.map || !this.map.group || !this.map.group.visible) return null;
+    if (this.level && this.level.active) return null;   // en PRUEBA no
+    return {
+      plane: this.map.plane,
+      nodesPx: this.map.nodesPx,
+      imgW: this.map.IMG_W, imgH: this.map.IMG_H,
+      // v2.108: MODO DEPURACIÓN — las 5 etapas seleccionables sin requisitos
+      maxIdx: ppDbg() ? 4 : Math.min(this.stage | 0, 4),
+    };
+  }
+  replayHover(idx) { if (this.map) this.map.hover(idx | 0); }
+  replayLaunch(idx) {
+    const g = this.game;
+    if (this.level && this.level.active) return;
+    if (g.net.online) { g.rules.message = T('msg_guest_mode'); return; }
+    const i = idx | 0;
+    // v2.108: en MODO DEPURACIÓN, CUALQUIER nodo distinto del vigente usa la
+    // vía de rejugada (progreso real congelado y restaurado al terminar):
+    // saltar a etapas FUTURAS no adelanta el camino en ningún caso.
+    if (i >= this.stage && (!ppDbg() || i === this.stage)) {
+      this.stage = i;              // nodo VIGENTE: camino normal (sin rejugada)
+      return this.startChamp();
+    }
+    this._replay = { stage: this.stage, round: this.round, play: i + 1 };
+    this.stage = i;
+    g.rules.message = ppDbg()
+      ? ('DEPURACIÓN · ETAPA ' + String(i + 1))
+      : T('replay_up', { n: String(i + 1) });
+    try { g.audio.announce(g.rules.message, true); } catch (e) { /* */ }
+    this.startChamp();
+  }
+
+  startChamp() {
+    const g = this.game;
+    if (g.net.online) { g.rules.message = T('msg_guest_mode'); return; }
+    this.build();
+    if (this.level) this.level.stop();   // MAGIA2: puede no haber prueba aún
+    this.active = true;
+    this._tableMagicOn();
+    g.pendingMode = 'match';
+    g.mode = 'arcade';
+    g.rules.oppLabel = 'wizard';
+    g.rules.startMatch('match');
+    g.applyAISkill();
+    g.closeMenu();
+    g.resetToss();
+    g.aiToss = null;
+    g.demoToss = null;
+    g.ai.reset();
+    g.setupAIServe();
+    this.round = this._replay ? this._replay.play : ((this.rank ? this.rank.length : 0) + 1);
+    this.streakP = 0;
+    this.streakAi = 0;
+    g.freezeT = 0;
+    // MAGIA2 · fase 337 · CAMINO: si la etapa actual es una PRUEBA (1 «LA
+    // RECETA DEL GRIMORIO» · 3 «LA BOLA LOCA SE ESCAPA») se entra
+    // DIRECTAMENTE en ella (sin duelo del WIZARD); en las etapas de lucha
+    // (0/2/4) toca el DUELO contra el mago.
+    if (this.stage === 1 || this.stage === 3) {
+      this.startPrueba(this.stage);
+      return;
+    }
+    this._startDuel();
+  }
+
+  /** v2.70 · DUELO del camino (etapas 0/2/4): WIZARD EN PERSONA, partida de
+   *  ping pong a 11 como La Locura (aiMul ×1/×1,22/×1,5 según el nivel). */
+  _startDuel() {
+    const g = this.game;
+    if (this.level) this.level.stop();   // por si venimos de una prueba (restaura escena)
+    this.active = true;
+    this._tableMagicOn();
+    g.mode = 'arcade';
+    g.rules.oppLabel = 'wizard';
+    g.rules.startMatch('match');
+    g.applyAISkill();
+    g.resetToss();
+    g.aiToss = null;
+    g.demoToss = null;
+    g.ai.reset();
+    g.setupAIServe();
+    this.round = (this.rank ? this.rank.length : 0) + 1;
+    this.streakP = 0;
+    this.streakAi = 0;
+    this._lastTotal = 0;
+    g.freezeT = 0;
+    // el WIZARD EN PERSONA según la REGLA FIJA (v2.71: ~50 cm a la derecha
+    // del borde derecho de la mesa) y SU ESFERA delante, girando
+    this._rivalOn = true;
+    if (this.rival) {
+      this.rival.setDuel(true);
+      this.rival.sprite.visible = true;
+      this.rival.stars.visible = false;
+      if (this.rival.gift) this.rival.gift.visible = true;   // v2.71: esfera recuperada
+      this.rival.setState('present');
+    }
+    // v2.71: duelo limpio de poderes previos (bola restaurada incluida)
+    this._endPower();
+    this._powerCd = 8;           // el primer superpoder tarda en llegar
+    this._pendingPower = null;
+    this._rallyFired = false;
+    this.rankPanel.group.visible = true;
+    this.rankPanel.refresh();
+    if (this.map) { this.map.group.visible = true; this.map.refresh(); }
+    const lvl = this.wizardLevel();
+    g.rules.message = lvl >= 2 ? tx('wiz3_up') : (lvl >= 1 ? tx('wiz2_up') : tx('msg_duel'));
+    this.cartel.show(this.round, 'duel');
+    g.audio.announce(tx('announce'), true);
+    this.voice('present');
+    this.musicOn();
+  }
+
+  /** MAGIA2 · fase 337 · PRUEBA del camino (etapas 1/3): «LA RECETA DEL
+   *  GRIMORIO» en la 1 y «LA BOLA LOCA SE ESCAPA» en la 3 (el orbe sale de
+   *  Magia). Re-especificación del guard v2.63: el mago SE QUEDA en la
+   *  prueba como MAESTRO DE CEREMONIAS (poses por progreso/eventos + voz
+   *  por los cauces AUD334) pero SIN superpoderes de duelo (_rivalOn en
+   *  false). v2.106: cartel explicativo propio de cada prueba. */
+  startPrueba(stage) {
+    const g = this.game;
+    const kind = stage === 3 ? 'escape' : 'receta';
+    if (this._instrK !== kind) {
+      if (g && g.showInstrucciones) {
+        this._instrK = kind;
+        g.showInstrucciones(tx(kind === 'escape' ? 'instr_t4_t' : 'instr_t2_t'),
+          tx(kind === 'escape' ? 'instr_t4' : 'instr_t2'), 7.5,
+          () => { try { this.startPrueba(stage); } catch (e) { /* */ } },
+          'magia',   // v2.107: pergamino arcano de MAGIA
+          { empezar: true });   // v2.130: espera al botón EMPEZAR (común)
+        return;
+      }
+    }
+    this._instrK = null;
+    this.pruebaQueued = false;
+    this._pruebaDelay = 0;
+    this._rivalOn = false;      // sin superpoderes de DUELO en las pruebas (v2.63)
+    this._endPower();
+    // MAGIA2 · MAESTRO DE CEREMONIAS: el mago VISIBLE en su hueco del salón
+    if (this.rival) {
+      this.rival.setDuel(false);
+      this.rival.sprite.visible = true;
+      this.rival.stars.visible = false;
+      if (this.rival.gift) this.rival.gift.visible = true;
+      this.rival.setState('present');
+    }
+    // prueba perezosa (máx. 2 instancias, pools pre-creados — regla Quest)
+    if (!this._pruebas[kind]) {
+      this._pruebas[kind] = kind === 'escape'
+        ? new BolaLocaEscape(this)
+        : new RecetaGrimorio(this);
+    }
+    this.level = this._pruebas[kind];
+    this.level.start();
+    this.state = 'present';
+    this._transient = 2.2;
+    this.rankPanel.group.visible = true;
+    this.rankPanel.refresh();
+    if (this.map) { this.map.group.visible = true; this.map.refresh(); }
+    this.cartel.show(this.round, 'prueba');
+    g.audio.announce(tx('announce'), true);
+    this.voice('present');
+    this.musicOn();
+  }
+
+  /** Compatibilidad: nombre histórico del arranque de la prueba del orbe.
+   *  MAGIA2 lo desvía a startPrueba (complex → etapa 3). */
+  startOrb(complex) {
+    this.startPrueba(complex ? 3 : 1);
+  }
+
+  /** SALIR del campeonato (se juega otro modo). Todo se restaura. */
+  leave() {
+    if (!this.active && !this.inited) return;
+    this.active = false;
+    // v2.96: REJUGADA en curso — el progreso real vuelve
+    if (this._replay) {
+      this.stage = this._replay.stage;
+      this._replay = null;
+      try { localStorage.setItem(this.storageKey('stage'), String(this.stage)); } catch (e0) { /* */ }
+      if (this.map) this.map.refresh();
+    }
+    this._rivalOn = false;
+    this._endPower();            // v2.71: bola/restos de superpoder a cero
+    this.pruebaQueued = false; this._pruebaDelay = 0;   // MAGIA2: sin derivas pendientes
+    if (this.rival) this.rival.setDuel(false);
+    const g = this.game;
+    this.musicOff();
+    g.freezeT = 0;
+    if (this.level) this.level.dispose();   // libera TODO (regla Quest)
+    if (g.rules.state === this.stateName) {
+      g.rules.startMatch(g.mode === 'survival' ? 'survival' : 'match');
+    }
+    if (this.inited) {
+      if (this.rival) this.rival.hide();
+      if (this.rankPanel) this.rankPanel.hide();
+      if (this.cartel) this.cartel.hide();
+      if (this.powerSign) this.powerSign.hide();
+      if (this.map) this.map.hide();
+    }
+    if (g.gunMounts) for (const gm of g.gunMounts) if (gm) gm.visible = false;
+    this._tableMagicOff();
+    if (g.rules.oppLabel === 'wizard') g.rules.oppLabel = 'cpu';
+  }
+
+  setState(state, dur) {
+    this.state = state;
+    this._transient = dur || 0;
+    if (this.inited && this._rivalOn) this.rival.setState(state);   // v2.70: duelos
+    if (this._rivalOn) this.voice(state);
+  }
+  _setStateSilent(state, dur) {
+    this.state = state;
+    this._transient = dur || 0;
+    if (this.inited && this._rivalOn) this.rival.setState(state);
+  }
+
+  /** v3.16.0-AUD18 · UNIFICACIÓN r57 — NORMA DE EMOCIONES DEL RIVAL
+   *  (repaso 2/N): hasta hoy el reparto del núcleo moría en el champloader
+   *  en silencio (el módulo no implementaba el hook) y el mago respondía
+   *  con SU criterio local en onPoint. Ahora el NÚCLEO es la única fuente
+   *  de verdad (hitos del rallye 5/10/15/20 toques · punto del rival →
+   *  laughing→victory · punto propio → angry · espera del saque → idle ·
+   *  fin → victory/defeated) y el Wizard la viste con SU arte
+   *  (angry→hungry: su abanico no tiene «angry») y SU voz por la ruta de
+   *  siempre (setState → voice — risas.mp3 por el SDK, síntesis con
+   *  osciladores como respaldo). Sin doble disparo con onPoint. */
+  rivalEmocion(st, info) {
+    void info;
+    if (!this.active) return;   // AUD334: la VOZ del mago vive en TODO el campeonato
+    const MAP = { angry: 'hungry' };
+    const DUR = {
+      idle: 0, crazy: 3.2, angry: 2.2, laughing: 2.2, focused: 2.2,
+      picando: 2.2, surprised: 2.0, panic: 2.2, loosing: 2.2,
+      victory: 5, defeated: 5,   // el fin del partido PERSISTE (así era)
+    };
+    // AUD334 · fuera del DUELO el mago no está en escena (startOrb lo
+    // esconde: «el mago no participa en la prueba») — pero el dueño quiere
+    // oír AL RIVAL: la reacción sigue siendo AUDIBLE (risa al fallar el
+    // punto, queja al ganarlo) SIN pose — no hay arte que cambiar.
+    if (this._rivalOn) this.setState(MAP[st] || st, DUR[st] != null ? DUR[st] : 2.0);
+    else this.voice(st);
+  }
+
+  /* ========== v2.71 · SUPERPODERES DEL WIZARD (motor del CLOWN) =========== */
+
+  /** ¿Toca lanzar superpoder? SOLO con la bola en juego y viniendo hacia el
+   *  jugador (para ESTORBAR el golpeo, no cuando el punto está muerto).
+   *  Puertas: duelo activo, rally vivo, cooldown, máximo 1 por rallye,
+   *  azar y que no haya ya un aviso colgando — idéntico al CLOWN. */
+  maybeTriggerPower() {
+    if (!this.active || !this._rivalOn || this._pendingPower) return;
+    if (this._powerT > 0 || this._powerCd > 0) return;
+    if (this.level && this.level.active) return;   // sin mago en la prueba
+    const g = this.game;
+    const r = g.rules;
+    const ball = g.ball;
+    if (!ball || !ball.vel) return;
+    if (r.state !== 'rally' || this._rallyFired) { this._toward = false; return; }
+    const minHits = WIZ_POWER.minRallyHits;
+    if ((r.rallyHits || 0) < minHits) { this._toward = false; return; }
+    // flanco: la bola ACABA de ponerse rumbo al jugador (vel.z > 0)
+    const toward = ball.vel.z > 0.35;
+    const edge = toward && !this._toward;
+    this._toward = toward;
+    if (!edge) return;
+    if (Math.random() < WIZ_POWER.chance) this.firePower();
+  }
+
+  /** Lista de poderes del WIZARD — LOS SUYOS (v2.72): BOLA LOCA y
+   *  PORTALES MÁGICOS (no los del CLOWN).
+   *  v2.121: TODOS llevan MINIATURA propia en el cartel — los clásicos
+   *  bola loca/portales estrenan powerloca.png y powerportal.png. */
+  _powerList() {
+    // v2.120: BOLA DE FUEGO y NOCHE ARCANA entran en la rotación — 4 en total
+    return [
+      Object.assign({ kind: 'crazyball', duration: WIZ_POWER.duration, icon: 'powerloca.png' }, LOCA_BALL),
+      Object.assign({ kind: 'portals', duration: WIZ_PORTALS.duration, icon: 'powerportal.png' }, WIZ_PORTALS),
+      { kind: 'fuego', duration: 8, icon: 'powerfuego.png' },
+      { kind: 'sombras', duration: 7, icon: 'powersombras.png' },
+    ];
+  }
+
+  /** FASE 1 — AVISO: elige el poder, muestra el cartel «SUPERPODER DE
+   *  WIZARD!» (anclado a la cabeza, arte superpoder.webp) con su voz y
+   *  congela la partida el tiempo del aviso (el CLOWN lo hace igual). */
+  firePower(forceKind) {
+    const g = this.game;
+    let list = this._powerList().filter((p) => p && p.kind);
+    if (!list.length) return;
+    if (forceKind) {
+      const hit = list.filter((p) => p.kind === forceKind);
+      if (hit.length) list = hit;
+    } else if (list.length > 1) {
+      const alt = list.filter((p) => p.kind !== this._lastPower);
+      if (alt.length) list = alt;
+    }
+    const cfg = list[(Math.random() * list.length) | 0];
+    const warn = WIZ_POWER.warn;
+    this._pendingPower = cfg;
+    this._pendT = warn;
+    this._rallyFired = true;
+    // el WIZARD ENLOQUECE al anunciar su poder (sólo arte + voz del aviso)
+    this._setStateSilent('crazy', Math.min(3.4, Math.max(2.2, warn * 1.3)));
+    // v2.120: el cartel muestra el ICONO del poder anunciado si lo tiene
+    this.powerSign.show(cfg.icon ? this._A(cfg.icon) : null);
+    // v3.6.2-SDK2: congela() del SDK (patrón locura v2.40, una sola fuente)
+    congela(g, Math.max(this.powerSign.T_OUT, warn) + 0.1);
+    this.voice('powerup');
+    g.rules.message = tx('pw_warn');
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.6, 200);
+  }
+
+  /** FASE 2: el aviso terminó — el poder ENTRA en juego (si el punto
+   *  sigue vivo; si no, se guarda para el siguiente rallye). */
+  _launchPending() {
+    const cfg = this._pendingPower;
+    this._pendingPower = null;
+    this._pendT = 0;
+    if (!cfg) return;
+    const g = this.game;
+    if (g.rules.state !== 'rally') {
+      // el punto murió durante el aviso: sin efecto, reintentará pronto
+      this._powerCd = 3;
+      this._rallyFired = false;
+      return;
+    }
+    const dur = (cfg && cfg.duration) || WIZ_POWER.duration;
+    this._powerKind = cfg.kind;
+    this._lastPower = cfg.kind;
+    this._powerT = dur;
+    this._powerCd = WIZ_POWER.cooldown + dur;
+    if (cfg.kind === 'crazyball') this._applyBallFx(cfg);
+    else if (cfg.kind === 'portals') {
+      // PORTALES MÁGICOS: dos agujeros sobre la mesa durante «dur» s
+      this._openTablePortals();
+      this._tpCd = 0;
+    } else if (cfg.kind === 'fuego') {
+      // v2.120 · BOLA DE FUEGO: la bola ARDE (tinta brasa + estela de fuego
+      // aditiva) mientras dure el poder.
+      this._startFuego();
+    } else if (cfg.kind === 'sombras') {
+      // v2.120 · NOCHE ARCANA: el salón se APAGA y sólo la bola brilla.
+      this._startSombras();
+    }
+    g.rules.message = cfg.kind === 'crazyball' ? tx('pw_ball')
+      : cfg.kind === 'portals' ? tx('pw_portal')
+      : cfg.kind === 'fuego' ? tx('pw_fuego') : tx('pw_sombras');
+  }
+
+  /** BOLA LOCA (v2.72 — el ORIGINAL del WIZARD): la bola se hace MÁS
+   *  GRANDE (x1,65, el radio físico DIMS.ballRadius acompaña para que
+   *  botes/golpes sigan siendo fieles), CAMBIA DE COLOR sin parar (el
+   *  ciclo arcoíris lo anima update()) y el movimiento errático llega
+   *  con el vaivén lateral del update. La IA y las predicciones leen
+   *  DIMS en vivo y se adaptan. */
+  _applyBallFx(cfg) {
+    if (this._ballFx) return;
+    const g = this.game;
+    const m = g.ballMesh;
+    if (!m || !m.material) return;
+    const scale = THREE.MathUtils.clamp(cfg.scale || LOCA_BALL.scale, 1.2, 2.2);
+    this._ballFx = {
+      r: DIMS.ballRadius,
+      col: m.material.color.getHex(),
+      em: m.material.emissive ? m.material.emissive.getHex() : 0x555044,
+      ei: m.material.emissiveIntensity !== undefined ? m.material.emissiveIntensity : undefined,
+    };
+    DIMS.ballRadius = this._ballFx.r * scale;
+    m.scale.setScalar(scale);
+    // arranca MORADO arcano; el ciclo de color lo lleva update()
+    m.material.color.setHex(0x8a4fff);
+    if (m.material.emissive) m.material.emissive.setHex(0x3c1a80);
+    this._locaPh = 0;
+    this._locaJx = 0;
+    this._locaJt = 0;
+  }
+
+  /** Restaura la bola (tamaño y color originales) tras el poder. */
+  _restoreBall() {
+    if (!this._ballFx) return;
+    const f = this._ballFx;
+    this._ballFx = null;
+    DIMS.ballRadius = f.r;
+    const m = this.game.ballMesh;
+    if (m && m.material) {
+      m.scale.setScalar(1);
+      m.material.color.setHex(f.col);
+      if (m.material.emissive) m.material.emissive.setHex(f.em);
+      if (m.material.emissiveIntensity !== undefined && f.ei !== undefined) {
+        m.material.emissiveIntensity = f.ei;
+      }
+    }
+  }
+
+  /** Fin del superpoder (timer agotado, salida del duelo o partida nueva). */
+  _endPower() {
+    this._powerT = 0;
+    this._powerKind = '';
+    this._restoreBall();
+    this._closeTablePortals();   // v2.72: los portales se cierran también
+    this._tpCd = 0;
+    this._endFuego();            // v2.120: bola vuelve a su tinta + sin estela
+    this._endSombras();          // v2.120: el salón vuelve a la luz
+  }
+
+  /* ======== v2.120 · TERCER Y CUARTO SUPERPODER DEL WIZARD ================
+   *  BOLA DE FUEGO: la bola ARDE — tinta brasa + emisor alto + ESTELA de
+   *  fuego (pool de 16 sprites aditivos que nacen en la bola, suben,
+   *  encogen y se apagan). Física intacta: sólo arte + atención.
+   *  NOCHE ARCANA: el salón se APAGA (toneMappingExposure animado) y la
+   *  bola se vuelve una LUNA ARCANAI — emisor cian fuerte + halo aditivo
+   *  que la persigue. VR comfort: sin flashes duros, envolvente suave.
+   *  ======================================================================== */
+  _A(p) {
+    try { return new URL('./assets/' + p, import.meta.url).href; }
+    catch (e) { return ''; }
+  }
+  _texFuego() {
+    if (this._fuegoTex) return this._fuegoTex;
+    const cv = document.createElement('canvas');
+    cv.width = 64; cv.height = 64;
+    const c = cv.getContext('2d');
+    const g = c.createRadialGradient(32, 32, 2, 32, 32, 30);
+    g.addColorStop(0, 'rgba(255,242,180,1)');
+    g.addColorStop(0.4, 'rgba(255,160,50,0.9)');
+    g.addColorStop(0.75, 'rgba(230,70,20,0.4)');
+    g.addColorStop(1, 'rgba(160,20,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    this._fuegoTex = t;
+    return t;
+  }
+  _buildFuegoPool() {
+    const g = this.game;
+    if (this._fuegoPool) return;
+    const grp = new THREE.Group();
+    const tex = this._texFuego();
+    const parts = [];
+    for (let i = 0; i < 16; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: tex, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, opacity: 0,
+      }));
+      s.renderOrder = 33;
+      s.visible = false;
+      grp.add(s);
+      parts.push({ s, life: 0, t: 0, vx: 0, vy: 0, vz: 0, r0: 0.09 });
+    }
+    grp.visible = false;
+    g.rig.add(grp);
+    this._fuegoPool = { grp, parts };
+  }
+  _startFuego() {
+    const g = this.game;
+    const m = g.ballMesh;
+    if (m && m.material && !this._fuegoFx) {
+      this._fuegoFx = {
+        col: m.material.color.getHex(),
+        em: m.material.emissive ? m.material.emissive.getHex() : null,
+        ei: m.material.emissiveIntensity,
+      };
+      m.material.color.setHex(0xff5a12);
+      if (m.material.emissive) m.material.emissive.setHex(0xff3608);
+      if (m.material.emissiveIntensity !== undefined) m.material.emissiveIntensity = 0.95;
+    }
+    this._buildFuegoPool();
+    this._fuegoPool.grp.visible = true;
+    this._fuegoT = 0;
+    try { g.audio.playNoise(0.5, 300, 0.7, 0.07, 0); } catch (e) { /* */ }
+  }
+  _updateFuego(dt) {
+    const g = this.game;
+    if (!this._fuegoPool) return;
+    const ball = g.ball;
+    this._fuegoT = (this._fuegoT || 0) - dt;
+    if (ball && ball.pos && this._fuegoT <= 0) {
+      this._fuegoT = 0.028;                       // ~35 bocanadas/s
+      for (const p of this._fuegoPool.parts) {
+        if (p.life > 0) continue;
+        p.life = 0.34 + Math.random() * 0.20;
+        p.t = 0;
+        p.s.position.copy(ball.pos);
+        p.vx = (Math.random() - 0.5) * 0.35;
+        p.vy = 0.45 + Math.random() * 0.55;
+        p.vz = (Math.random() - 0.5) * 0.35;
+        p.r0 = 0.055 + Math.random() * 0.06;
+        p.s.material.rotation = Math.random() * Math.PI;
+        p.s.visible = true;
+        break;
+      }
+    }
+    for (const p of this._fuegoPool.parts) {
+      if (p.life <= 0) continue;
+      p.t += dt;
+      const f = 1 - p.t / p.life;
+      if (f <= 0) { p.life = 0; p.s.visible = false; p.s.material.opacity = 0; continue; }
+      p.s.position.x += p.vx * dt;
+      p.s.position.y += p.vy * dt;
+      p.s.position.z += p.vz * dt;
+      const sc = p.r0 * (0.5 + 0.9 * f);
+      p.s.scale.set(sc, sc, 1);
+      p.s.material.opacity = 0.85 * f;
+    }
+  }
+  _endFuego() {
+    if (!this._fuegoFx) return;
+    const g = this.game;
+    const m = g.ballMesh;
+    const f = this._fuegoFx;
+    this._fuegoFx = null;
+    if (m && m.material) {
+      m.material.color.setHex(f.col);
+      if (m.material.emissive && f.em !== null) m.material.emissive.setHex(f.em);
+      if (m.material.emissiveIntensity !== undefined && f.ei !== undefined) {
+        m.material.emissiveIntensity = f.ei;
+      }
+    }
+    if (this._fuegoPool) {
+      this._fuegoPool.grp.visible = false;
+      for (const p of this._fuegoPool.parts) {
+        p.life = 0; p.s.visible = false; p.s.material.opacity = 0;
+      }
+    }
+  }
+  _buildSombras() {
+    const g = this.game;
+    if (this._sombraGrp) return;
+    const grp = new THREE.Group();
+    // halo que persigue a la bola (renderOrder alto: encima de todo)
+    const cv = document.createElement('canvas');
+    cv.width = 128; cv.height = 128;
+    const c = cv.getContext('2d');
+    const rg = c.createRadialGradient(64, 64, 2, 64, 64, 62);
+    rg.addColorStop(0, 'rgba(210,240,255,0.95)');
+    rg.addColorStop(0.35, 'rgba(120,200,255,0.5)');
+    rg.addColorStop(1, 'rgba(40,120,255,0)');
+    c.fillStyle = rg; c.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, depthWrite: false, depthTest: false,
+      blending: THREE.AdditiveBlending, opacity: 0,
+    }));
+    halo.renderOrder = 61;
+    halo.visible = false;
+    grp.add(halo);
+    grp.visible = false;
+    g.rig.add(grp);
+    this._sombraGrp = grp;
+    this._sombraHalo = halo;
+  }
+  _startSombras() {
+    const g = this.game;
+    this._buildSombras();
+    this._sombraGrp.visible = true;
+    this._sombraT = 0;
+    // tinta de la bola (se restaura en _endSombras)
+    const m = g.ballMesh;
+    if (m && m.material && !this._sombraBall) {
+      this._sombraBall = {
+        col: m.material.color.getHex(),
+        em: m.material.emissive ? m.material.emissive.getHex() : null,
+      };
+    }
+    // guardamos la exposición UNA vez (el núcleo la fija a 1,05 y no la toca)
+    if (this._expoWas === undefined) {
+      this._expoWas = (g.renderer && g.renderer.toneMappingExposure !== undefined)
+        ? g.renderer.toneMappingExposure : 1.05;
+    }
+    try { g.audio.playOsc(220, 55, 0.9, 'sine', 0.12, 0); } catch (e) { /* */ }
+  }
+  _updateSombras(dt) {
+    const g = this.game;
+    if (this._sombraGrp === undefined || !this._sombraGrp) return;
+    this._sombraT += dt;
+    const dur = 7;
+    const env = Math.pow(Math.sin(Math.min(1, this._sombraT / dur) * Math.PI), 0.7);
+    // el salón se apaga (mínimo 0,30: el jugador NUNCA queda a ciegas)
+    if (g.renderer && g.renderer.toneMappingExposure !== undefined) {
+      g.renderer.toneMappingExposure = Math.max(0.30,
+        (this._expoWas !== undefined ? this._expoWas : 1.05) * (1 - 0.72 * env));
+    }
+    // la bola se vuelve LUNA ARCANA + halo que la persigue
+    const m = g.ballMesh;
+    if (m && m.material) {
+      m.material.color.setHex(0xbfe6ff);
+      if (m.material.emissive) m.material.emissive.setHex(0x2f8fe0);
+      if (m.material.emissiveIntensity !== undefined) m.material.emissiveIntensity = 1.5;
+    }
+    const ball = g.ball;
+    const halo = this._sombraHalo;
+    if (halo) {
+      halo.visible = true;
+      if (ball && ball.pos) halo.position.copy(ball.pos);
+      const pul = 0.30 + Math.sin(this._sombraT * 3.1) * 0.05;
+      halo.scale.setScalar(pul + (DIMS.ballRadius || 0.02) * 5);
+      halo.material.opacity = 0.85 * Math.max(0.25, env);
+    }
+  }
+  _endSombras() {
+    if (this._sombraGrp === undefined || !this._sombraGrp) return;
+    const g = this.game;
+    // la exposición VUELVE EXACTA a su valor de fábrica
+    if (g.renderer && g.renderer.toneMappingExposure !== undefined &&
+        this._expoWas !== undefined) {
+      g.renderer.toneMappingExposure = this._expoWas;
+    }
+    // la bola recupera SU tinta (la luna arcana no se queda pegada)
+    const m = g.ballMesh;
+    if (m && m.material && this._sombraBall) {
+      m.material.color.setHex(this._sombraBall.col);
+      if (m.material.emissive && this._sombraBall.em !== null) {
+        m.material.emissive.setHex(this._sombraBall.em);
+      }
+      this._sombraBall = null;
+    }
+    this._sombraGrp.visible = false;
+    if (this._sombraHalo) { this._sombraHalo.visible = false; this._sombraHalo.material.opacity = 0; }
+    this._sombraT = 0;
+  }
+
+  /* --- ganchos de partidas del núcleo (v2.70: DUELOS contra el mago) ----- */
+  /** Un punto acaba de puntuarse. v3.16.0-AUD18 · UNIFICACIÓN r57: el ARTE
+   *  y la VOZ del punto los manda la NORMA del núcleo vía rivalEmocion —
+   *  aquí queda SOLO el gameplay (contadores de racha). Sin doble disparo. */
+  onPoint(it) {
+    if (!this.active || !this._rivalOn || !it || it.survival) return;
+    if (it.winner === 'player') {
+      this.streakP++;
+      this.streakAi = 0;
+    } else {
+      this.streakAi++;
+      this.streakP = 0;
+    }
+  }
+
+  /** Fin del DUELO: ranking persistente + camino (v2.70, igual que La
+   *  Locura): ganar un WIZARD par (etapas 0/2) deriva a la PRUEBA del orbe;
+   *  ganar el Nv. 3 (etapa 4) = ¡CAMPEÓN! + LOGRO «Varita Dorada» al
+   *  palmarés. Perder = repites el paso actual. */
+  onMatchOver(winner) {
+    if (!this.active || !this._rivalOn) return;
+    const g = this.game;
+    const w = winner === 'player';
+    const p = g.rules.scorePlayer;
+    const a = g.rules.scoreAi;
+    this.rank.push({ w, score: p | 0, stars: w ? 1 : 0, duel: true });
+    if (this.rank.length > 10) this.rank = this.rank.slice(-10);
+    if (w) {
+      this.wins++;
+      this.streak++;
+      this.duelWins++;
+      try { localStorage.setItem(this.storageKey('duelwins'), String(this.duelWins)); } catch (e) { /* */ }
+      if (this._replay) {
+        // v2.96: REJUGADA — victoria real, pero el camino NO avanza
+      } else if (this.stage >= 5) {
+        // ya campeón: auto-revancha libre (sin camino que recorrer)
+      } else if (this.stage === 4) {
+        // ¡¡CAMPEÓN!! — LOGRO «Varita Dorada» registrado en el palmarés
+        this.trophy = true;
+        try { localStorage.setItem(this.storageKey('trophy'), '1'); } catch (e) { /* */ }
+        this._setStage(5);
+        g.rules.stateTimer = 1e9;   // sin auto-revancha: brilla la varita
+        g.rules.message = tx('trophy_get');
+        g.confettiBurst = Math.max(g.confettiBurst, 6);
+        g.audio.announce(tx('trophy_get'), true);
+        // v2.128: INSIGNIA «¡CONSEGUIDO!» en grande (panel del núcleo)
+        try { const C = window.__PP_CORE; if (C && C.showChampConseguido) C.showChampConseguido('magia'); } catch (e) { /* */ }
+        if (g.renderer.xr.isPresenting) {
+          g.haptic(g.paddleHand, 1.0, 300);
+          window.setTimeout(() => g.haptic(g.paddleHand, 0.8, 240), 400);
+        }
+        this._revealTrophy();
+        if (this.rankPanel) this.rankPanel.refresh();
+        if (this.map) this.map.refresh();
+      } else if (this.stage % 2 === 0) {
+        // MAGIA2: vencer a un WIZARD par manda a la PRUEBA que toque
+        this._setStage(this.stage + 1);
+        this.pruebaQueued = true;
+        this._pruebaDelay = 4.4;
+        g.rules.stateTimer = 1e9;   // sin auto-revancha: el camino avanza
+      } else {
+        this._setStage(this.stage + 1);
+      }
+    } else {
+      this.streak = 0;
+      // perder REPITE el paso actual (misma etapa)
+    }
+    try {
+      localStorage.setItem(this.storageKey('rank'), JSON.stringify(this.rank));
+      localStorage.setItem(this.storageKey('wins'), String(this.wins));
+      localStorage.setItem(this.storageKey('streak'), String(this.streak));
+    } catch (e) { /* */ }
+    // v2.70 · RANKING MUNDIAL: cada VICTORIA de duelo se publica (victorias
+    // de duelo acumuladas = mérito; 🏆 si esa victoria dio el logro).
+    // Silencioso: si no hay red, no pasa nada y la partida sigue igual.
+    try {
+      const W = (typeof window !== 'undefined' && window.__PP_WORLD);
+      if (w && W && typeof W.submit === 'function') {
+        let nm = '';
+        try { nm = String(localStorage.getItem('pp_player_name') || '').trim().slice(0, 12); } catch (e2) { /* */ }
+        Promise.resolve(W.submit('magia', {
+          n: nm || 'Anónimo',
+          p: this.duelWins | 0,
+          a: this.trophy ? '🏆' : '✔',
+        })).catch(() => { /* nunca rompe */ });
+      }
+    } catch (e3) { /* */ }
+    this.round = this._replay ? this._replay.play : this.rank.length + 1;
+    // v2.96: REJUGADA terminada (ganada o perdida) — el progreso REAL vuelve
+    if (this._replay) {
+      this.stage = this._replay.stage;
+      this.round = this._replay.round;
+      try { localStorage.setItem(this.storageKey('stage'), String(this.stage)); } catch (e8) { /* */ }
+      if (w) {
+        g.rules.message = T('replay_done');
+        try { g.audio.announce(T('replay_done'), true); } catch (e9) { /* */ }
+      }
+      this._replay = null;
+    }
+    if (this.rankPanel) this.rankPanel.refresh();
+    if (this.map) this.map.refresh();   // progreso del mapa
+    this.musicOff();            // la partida terminó — se detiene la BSO
+    if (w) {
+      this.setState('defeated', 5);
+    } else {
+      this.setState('victory', 5);
+      if (this.inited && this.rival) this.rival.stars.visible = true;
+    }
+  }
+
+  aiMul() {
+    const g = GAME;
+    if (!CTRL || !CTRL.active || !CTRL._rivalOn || !g ||
+        g.rules.oppLabel !== 'wizard') return 1;
+    return [1, 1.22, 1.5][CTRL.wizardLevel()] || 1;
+  }
+
+  /** El JUGADOR destruyó el orbe. v2.70: la prueba NO da el trofeo — avanza
+   *  el camino (etapa +1); tras el cartel de resultado, el nivel devuelve
+   *  el control al DUELO siguiente (patrón ARKANOID de La Locura). */
+  onLevelWon() {
+    // MAGIA2: el mago CELEBRA la prueba superada (maestro de ceremonias)
+    try { if (this.level && this.level._mcFlash) this.level._mcFlash('crazy', 3.0); } catch (e0) { /* */ }
+    this._playLaugh();
+    if (this.active && (this.stage === 1 || this.stage === 3)) {
+      if (this._replay) {   // v2.96: REJUGADA — el camino se queda como estaba
+        const g2 = this.game;
+        g2.rules.message = T('replay_done');
+        try { g2.audio.announce(T('replay_done'), true); } catch (e9) { /* */ }
+        this.stage = this._replay.stage; this.round = this._replay.round;
+        try { localStorage.setItem(this.storageKey('stage'), String(this.stage)); } catch (e8) { /* */ }
+        this._replay = null;
+      } else {
+        this._setStage(this.stage + 1);
+      }
+      if (this.map) this.map.refresh();
+    }
+  }
+
+  /** El tiempo venció con orbe entero: v3.6.13 (ronda 16 · SEGUNDA
+   *  OPORTUNIDAD) — perder la prueba YA NO retrocede el camino (la v2.70
+   *  devolvía al DUELO previo): la etapa no cambia y _afterResult() relanza
+   *  esta misma prueba del orbe. Misma política v2.44 de los DUELOS («perder
+   *  REPITE el paso actual») y misma que La Locura desde la ronda 15; la
+   *  rejugada (v2.96) restaura su paso de origen. */
+  onLevelLost() {
+    // MAGIA2: ¡alarma en el laboratorio! (maestro de ceremonias)
+    try { if (this.level && this.level._mcFlash) this.level._mcFlash('panic', 3.0); } catch (e0) { /* */ }
+    if (this.active && (this.stage === 1 || this.stage === 3)) {
+      if (this._replay) {   // v2.96: REJUGADA — el camino real vuelve
+        this.stage = this._replay.stage; this.round = this._replay.round;
+        try { localStorage.setItem(this.storageKey('stage'), String(this.stage)); } catch (e8) { /* */ }
+        this._replay = null;
+      }   // ronda 16: sin retroceso — la etapa se queda y la prueba se repite
+      if (this.map) this.map.refresh();
+    }
+  }
+
+  _setStage(s) {
+    this.stage = s | 0;
+    try { localStorage.setItem(this.storageKey('stage'), String(this.stage)); } catch (e) { /* */ }
+    // v2.77: avance del campeonato (telemetría anónima, igual que la Locura)
+    try { __PP_TELE.ev('stage', { n: this.stage, id: 'magia' }); } catch (e) { /* */ }
+    // v2.85 · MOOD POR ETAPA del decorado de sala (room): en la etapa 4
+    // (DUELO FINAL contra WIZARD Nv. 3 JEFE) el laboratorio se baña en
+    // luz arcana violeta; en el resto vuelve el ámbar de las velas. Guard.
+    try { if (GAME && GAME.champRoom) GAME.champRoom.useVariant(s === 4 ? 'final' : null); } catch (e) { /* */ }
+  }
+
+  update(dt) {
+    if (!this.active || !this.inited) return;
+    const g = this.game;
+    const r = g.rules;
+    this.t += dt;
+    if (this.rival) this.rival.update(dt, this.t);   // v2.70: también en duelos
+    this.cartel.update(dt);
+    this.powerSign.update(dt);
+    this.map.update(dt);
+    this._syncMusicGain();   // v2.78: la BSO sigue en vivo el ajuste global
+    // v2.72 · SUPERPODERES PROPIOS DEL WIZARD EN PLENO DUELO (sólo con el
+    // mago en persona; la prueba del orbe sigue sin mago ni poderes).
+    // Misma secuencia de siempre: aviso pendiente → efecto → cooldown.
+    if (this._rivalOn) {
+      if (this._pendingPower) {
+        this._pendT -= dt;
+        if (this._pendT <= 0) this._launchPending();
+      }
+      if (this._powerT > 0) {
+        this._powerT -= dt;
+        const ball = g.ball;
+        const rally = r.state === 'rally';
+        // v2.120: los dos poderes nuevos viven en SU update (mismo cerrojo)
+        if (this._powerKind === 'fuego') this._updateFuego(dt);
+        if (this._powerKind === 'sombras') this._updateSombras(dt);
+        if (this._powerKind === 'crazyball') {
+          /* --- BOLA LOCA: cambia de color + movimiento errático -------- */
+          const m = g.ballMesh;
+          if (m && m.material) {
+            const hue = (this.t * LOCA_BALL.hueSpeed) % 1;
+            m.material.color.setHSL(hue, 0.9, 0.58);
+            if (m.material.emissive) m.material.emissive.setHSL(hue, 0.9, 0.22);
+          }
+          if (ball && ball.vel && rally) {
+            // vaivén lateral sinusoidal + ráfagas aleatorias cortas
+            this._locaPh += dt;
+            this._locaJt -= dt;
+            if (this._locaJt <= 0) {
+              this._locaJt = LOCA_BALL.jitterEvery;
+              this._locaJx = (Math.random() - 0.5) * 2 * LOCA_BALL.jitter;
+            }
+            const ax = Math.sin(this._locaPh * LOCA_BALL.swayFreq) *
+              LOCA_BALL.swayAmp + this._locaJx;
+            ball.vel.x += ax * dt;
+            const cap = DIMS.maxBallSpeed;
+            if (ball.vel.lengthSq() > cap * cap) ball.vel.setLength(cap);
+          }
+        } else if (this._powerKind === 'portals') {
+          /* --- PORTALES MÁGICOS: anillos girando + teletransporte ------ */
+          const TP = this._tablePortals;
+          if (TP) {
+            const topY = DIMS.tableTopY;
+            const rB = DIMS.ballRadius;
+            for (const p of TP) {
+              // aparición (escala) + giro del anillo + pulso del glow
+              if (p.appear < 1) p.appear = Math.min(1, p.appear + dt / 0.35);
+              const k = 1 - Math.pow(1 - p.appear, 3);
+              p.grp.scale.setScalar(0.25 + 0.75 * k);
+              p.hole.material.opacity = 0.92 * k;
+              p.ring.material.opacity = k;
+              p.ring.rotation.z += dt * 2.6;
+              p.glow.material.opacity = 0.30 + Math.sin(this.t * 5 + p.phase) * 0.10;
+              if (p.flash > 0) {
+                p.flash = Math.max(0, p.flash - dt * 2.4);
+                p.glow.material.opacity += p.flash * 0.65;
+              }
+            }
+            // TELETRANSPORTE: la bola que bota dentro de un agujero SALE
+            // por el otro (post-física: el bote del núcleo ya ocurrió y
+            // la bola asciende — la movemos al agujero hermano)
+            if (this._tpCd > 0) this._tpCd -= dt;
+            if (ball && ball.vel && rally && TP.length === 2 && this._tpCd <= 0 &&
+                ball.vel.y > 0.15 && ball.pos.y - rB <= topY + 0.06) {
+              for (let i = 0; i < 2; i++) {
+                const p = TP[i];
+                const dx = ball.pos.x - p.x;
+                const dz = ball.pos.z - p.z;
+                if (dx * dx + dz * dz > WIZ_PORTALS.holeR * WIZ_PORTALS.holeR) continue;
+                const q = TP[1 - i];   // el OTRO portal
+                const cx = DIMS.tableCenterZ;   // centro de la mesa (z)
+                const ndx = 0 - q.x;
+                const ndz = cx - q.z;
+                const nl = Math.hypot(ndx, ndz) || 1;
+                ball.pos.set(q.x, topY + rB + 0.02, q.z);
+                ball.vel.y = Math.max(ball.vel.y, WIZ_PORTALS.pop);
+                // empujón hacia el centro: no re-entra en el mismo portal
+                ball.vel.x += (ndx / nl) * WIZ_PORTALS.centerNudge;
+                ball.vel.z += (ndz / nl) * WIZ_PORTALS.centerNudge;
+                this._tpCd = WIZ_PORTALS.cd;
+                q.flash = 1;           // destello en el portal de SALIDA
+                p.flash = 0.5;         // y uno menor en el de ENTRADA
+                try {
+                  g.audio.playOsc(420, 1660, 0.16, 'sine', 0.16, 0);
+                  g.audio.playOsc(210, 90, 0.22, 'triangle', 0.08, 0.02);
+                } catch (e) { /* */ }
+                if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.35, 90);
+                break;
+              }
+            }
+          }
+        }
+        if (this._powerT <= 0) this._endPower();   // vuelta a la normalidad
+      } else if (this._powerCd > 0) {
+        this._powerCd -= dt;
+      }
+      if (r.state !== 'rally') this._rallyFired = false;
+      this.maybeTriggerPower();
+    }
+    this._starsUpdate(dt);
+    if (this._trophyPop > 0) {
+      this._trophyPop -= dt;
+      const s = 1 + Math.sin(Math.max(0, this._trophyPop) * 6) * 0.08;
+      if (this.trophyGroup) this.trophyGroup.scale.setScalar(s);
+    }
+
+    // MAGIA2 · COLA A LA PRUEBA: tras vencer a un WIZARD par el camino
+    // avanza SOLO (si el jugador no relanza un partido antes).
+    if (this.pruebaQueued) {
+      if (r.state !== 'over') {
+        this.pruebaQueued = false;   // hubo revancha manual: se cancela
+      } else {
+        this._pruebaDelay -= dt;
+        if (this._pruebaDelay <= 0) {
+          this.pruebaQueued = false;
+          this.startPrueba(this.stage);
+        }
+      }
+    }
+    // PARTIDA NUEVA (auto-revancha del árbitro tras el cartel de fin):
+    // el total de puntos vuelve a 0 -> cartel + presentación de nuevo.
+    // Sólo con el WIZARD en persona (duelos).
+    if (this._rivalOn && this._lastTotal > 0 && r.totalPoints === 0) {
+      this.round = (this.rank ? this.rank.length : 0) + 1;
+      this.streakP = 0;
+      this.streakAi = 0;
+      if (this.rival) this.rival.stars.visible = false;
+      this._setStateSilent('present', 2.2);
+      this.cartel.show(this.round, 'duel');
+      if (this.map) this.map.refresh();   // progreso al nuevo round
+      this.voice('present');
+      this.musicOn();
+    }
+    if (this._rivalOn) this._lastTotal = r.totalPoints;
+
+    // MAGIA2 · fase 337 · EL MAGO EN LAS PRUEBAS (maestro de ceremonias):
+    // la prueba activa conduce sus poses (progreso + eventos con transitorio)
+    // directamente sobre el rival visible. Sin motor de emociones de duelo
+    // ni taunts (guard v2.63 re-especificado: _rivalOn sigue en false).
+    if (this.level && this.level.active && this.level.mcUpdate) {
+      this.level.mcUpdate(dt);
+    }
+  }
+}
+
+/* ============================================================================
+ *  EXPORT — la interfaz que ChampLoader entiende (mismos ganchos que
+ *  La Locura: start/leave/update/onPoint/onMatchOver + la toma de control
+ *  del gatillo y la física durante el nivel).
+ *  ============================================================================ */
+let CTRL = null;
+let _ppLangFnM = null;   // v2.120: handler con nombre (no apilar listeners)
+let GAME = null;
+let STATE_NAME = 'champtest';
+
+export default {
+  id: 'magia',
+  /** v2.128: ¿campeonato superado? (cinta ★ SUPERADO del menú) */
+  isChampion() { return !!(CTRL && CTRL.trophy); },
+  /** v2.130 · INTRO de campeonato: silencia la BSO privada mientras suena
+   *  el vídeo de la historia del rival (hook opcional del núcleo). */
+  champIntroPause(on) {
+    if (!CTRL) return;
+    try { on ? CTRL.musicOff() : CTRL.musicOn(); } catch (e) { /* */ }
+  },
+  /* v2.81 · TROQUELES DE CARTÓN de ESTE campeonato (el Wizard). El núcleo
+   * lee «decor» del módulo ACTIVO y monta las piezas ancladas a la mesa,
+   * orientadas al jugador y con la base EXACTAMENTE en el suelo. Los PNG
+   * del artista van recortados a su propia transparencia (0 px de margen,
+   * mismo pipeline validado en v2.80) en championships/magia/assets/decor/.
+   * Cada campeonato tiene los SUYOS: al activar Magia se retira el set de
+   * La Locura (dispose de GPU) y se monta ÉSTE; y viceversa. POSICIONES
+   * medidas contra la sala de Magia — ningún troquel tapa el panel
+   * RANKING (1,46/-1,7), el rival (duelos x≈1,5 z≈-3,5 · sala 1,62/-4,5),
+   * el ORBE (0/-4,19), el PORTAL (0/-5,44), el MAPA de etapas (pared izq.)
+   * ni el TROFEO Varita Dorada (-1,25/-0,95). */
+  decor: {
+    pieces: [
+      // file: ruta relativa a ESTA carpeta · h: alto del arte en metros
+      // (el ancho lo deduce el núcleo del aspecto real del PNG) ·
+      // x/z: coordenadas del RIG (mesa centrada en z=-1.6) · sway: vaivén.
+      { file: 'assets/decor/castillo.png', h: 1.30, x: -2.55, z: -2.50, sway: 0.6 },
+      { file: 'assets/decor/mesita.png',   h: 0.75, x: -2.15, z: -0.68, sway: 0.5 },
+      { file: 'assets/decor/mundo.png',    h: 1.25, x:  1.95, z: -0.75, sway: 0.9 },
+      { file: 'assets/decor/atril.png',    h: 1.05, x:  2.45, z: -2.35, sway: 0.8 },
+    ],
+  },
+
+  /* v2.85 · DECORADO DE SALA («room») — EL LABORATORIO DEL ALQUIMISTA.
+   * El núcleo (createChampRoom) viste los 6 PLANOS de la sala con el
+   * arte de assets/room/ SOLO mientras este campeonato está activo:
+   * losas de piedra con círculo mágico, bóveda de vigas con sigilo,
+   * estanterías de pociones, chimenea con caldero y pizarrón de
+   * fórmulas. Al salir, la sala vuelve a su tema clásico (dispose GPU).
+   * variants.final: en la etapa 4 (DUELO FINAL vs. WIZARD JEFE) el
+   * _setStage pide el mood «final» y el laboratorio se baña en luz
+   * arcana violeta. Medidas reales: suelo/techo 6,10 × 7,90 m ·
+   * frontal/trasera 6,10 × 2,85 m · laterales 7,90 × 2,85 m. */
+  room: {
+    floor: 'assets/room/suelo.jpg',
+    ceil:  'assets/room/techo.jpg',
+    back:  'assets/room/fondo.jpg',      // trasera: estanterías + luna
+    front: 'assets/room/frente.jpg',     // pared del WIZARD: chimenea
+    left:  'assets/room/izquierda.jpg',  // arco + espejo arcano
+    right: 'assets/room/derecha.jpg',    // mesas de alquimia
+    variants: {
+      final: { tint: 0x9a7fd8 },         // ritual arcana del duelo JEFE
+    },
+  },
+
+  get controller() { return CTRL; },
+
+  /** ctx = { game, id, stateName } — lo entrega ChampLoader. */
+  init(ctx) {
+    if (!DIMS || !stepPhysics || !T) {
+      throw new Error('magia: window.__PP_CORE no disponible (¿se cargó fuera del juego?)');
+    }
+    GAME = ctx.game;
+    STATE_NAME = ctx.stateName || STATE_NAME;
+    SC = sceneConfig();
+    // v2.71 · REGLA FIJA de duelos con el DIMS real: ~0,50 m a la derecha
+    // del borde derecho de la mesa (halfWidth 0,7625 → DUEL_X ≈ 1,26).
+    DUEL_X = ((DIMS && DIMS.tableHalfWidth) || 0.7625) + 0.5;
+    TL = (window.__PP_CORE && window.__PP_CORE.lang && window.__PP_CORE.lang() === 'en') ? 'en' : 'es';
+    // LAS 12 POSES REALES del mago + portal, mapa, risa y BSO (assets de su
+    // propia carpeta; import.meta.url resuelve la ruta sea cual sea el host).
+    const A = (p) => new URL('./assets/' + p, import.meta.url).href;
+    const stateUrls = {};
+    for (const st of ['present', 'idle', 'focused', 'surprised', 'hungry', 'panic',
+      'laughing', 'defeated', 'victory', 'crazy', 'picando', 'loosing']) {
+      stateUrls[st] = A(st + '.webp');
+    }
+    const manifest = {
+      stateUrls,
+      giftUrl: A('regalo.webp'),
+      powerUrl: new URL('../../assets/championships/superpoder.webp', import.meta.url).href,
+      mapUrl: A('mapa.webp'),
+      tapaUrl: A('tapa.webp'),
+      portalsUrl: A('portals.webp'),
+      laughUrl: A('risas.mp3'),
+      musicUrl: A('bso.mp3'),
+    };
+    CTRL = new WizardController(this, ctx.game, manifest);
+    CTRL.stateName = STATE_NAME;
+    CTRL.id = ctx.id;
+    // sincroniza idioma con el del núcleo en caliente
+    // (v2.120: handler con nombre — cada init() apilaba un listener nuevo)
+    if (_ppLangFnM) {
+      document.removeEventListener('pp-lang', _ppLangFnM);
+    }
+    _ppLangFnM = () => {
+      try {
+        TL = (window.__PP_CORE && window.__PP_CORE.lang && window.__PP_CORE.lang() === 'en') ? 'en' : 'es';
+      } catch (e) { /* */ }
+    };
+    document.addEventListener('pp-lang', _ppLangFnM);
+    // FUSIÓN EN CALIENTE de los parámetros del nivel (manifest.json, bloque
+    // «level»): el artista ajusta SIN tocar código. Si el nivel ya está
+    // construido, los nuevos valores valen para el próximo arranque.
+    try {
+      fetch(new URL('./manifest.json', import.meta.url))
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error('sin manifest'))))
+        .then((man) => {
+          // MAGIA2 · fase 337: DOS bloques de cfg (receta/escape) en el
+          // manifest — el artista ajusta SIN tocar código (números y arrays).
+          const merge = (cfg, block) => {
+            if (!man || !man[block]) return;
+            for (const k of Object.keys(cfg)) {
+              const v = man[block][k];
+              if (v === undefined) continue;
+              if (Array.isArray(cfg[k]) && Array.isArray(v)) cfg[k] = v.slice();
+              else if (typeof cfg[k] === 'number' && typeof v === 'number' && isFinite(v)) cfg[k] = v;
+            }
+          };
+          merge(RECETA, 'receta');
+          merge(ESCAPE, 'escape');
+          if (CTRL && CTRL._pruebas) {
+            for (const p of [CTRL._pruebas.receta, CTRL._pruebas.escape]) {
+              if (p) p.L = p.buildCfg();
+            }
+          }
+        })
+        .catch(() => { /* valores por defecto del módulo */ });
+    } catch (e) { /* */ }
+    // puente de PRUEBAS headless (el CTRL vive en clausura)
+    try { window.__PP_MAGIA = { ctrl: () => CTRL, cfg: { receta: RECETA, escape: ESCAPE }, level: () => CTRL && CTRL.level }; } catch (e) { /* */ }
+  },
+
+  start() { if (CTRL) CTRL.startChamp(); },
+  leave() { if (CTRL) CTRL.leave(); },
+  /** v2.66: borrado de registros del campeonato (Opciones → Reiniciar). */
+  resetRecords() { if (CTRL) CTRL.resetRecords(); },
+  update(dt) { if (CTRL) CTRL.update(dt); },
+  /** v2.70 · DUELOS contra el mago: ganchos activos (antes el árbitro
+   *  dormía todo el campeonato). */
+  onPoint(it) { if (CTRL) CTRL.onPoint(it); },
+  onMatchOver(w) { if (CTRL) CTRL.onMatchOver(w); },
+  // v3.16.0-AUD18 · NORMA DE EMOCIONES del núcleo (contrato opcional r57 —
+  // repaso 2/N: hasta hoy el hook no existía y la norma moría en silencio)
+  rivalEmocion(st, info) { if (CTRL) CTRL.rivalEmocion(st, info); },
+  aiMul() {
+    const g = GAME;
+    if (!CTRL || !CTRL.active || !CTRL._rivalOn || !g ||
+        g.rules.oppLabel !== 'wizard') return 1;
+    return [1, 1.22, 1.5][CTRL.wizardLevel()] || 1;
+  },
+  /** GATILLO: salta la INTRO o acelera el CIERRE de la prueba (MAGIA2). */
+  serveTrigger() { if (CTRL && CTRL.level) CTRL.level.trigger(); },
+  reenter() { if (CTRL && CTRL.level && CTRL.level.active) CTRL.level.reenter(); },
+  testStep(dt) { if (CTRL && CTRL.level) CTRL.level.step(dt); },
+  testActive() { return !!(CTRL && CTRL.level && CTRL.level.active); },
+
+  /* v2.96 · REJUGAR etapas superadas (mapa + gatillo, vía núcleo) */
+  replayMap() { return CTRL ? CTRL.replayMap() : null; },
+  replayHover(idx) { if (CTRL) CTRL.replayHover(idx); },
+  replayLaunch(idx) { if (CTRL) CTRL.replayLaunch(idx); },
+};

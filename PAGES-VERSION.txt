@@ -1,0 +1,6 @@
+version=3.19.11-CLUB1
+fuente_commit=ee390064dc739e340fed0fddd14f7b20dacccb2f
+game_sha256=eeea3fe94da0a344a25d4598a1a31d121f77736cbfa23263796e591fa1dd2fdb
+reescrituras=2
+fecha=2026-12-26T18:41:09
+url=https://franjavierdavila.github.io/CrazyPP/

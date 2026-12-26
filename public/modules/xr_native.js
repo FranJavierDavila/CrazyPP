@@ -249,7 +249,12 @@ export function prepareBakedArenaScene(gltfScene, opts = {}) {
         if (!tex || seenTex.has(tex)) continue;
         seenTex.add(tex);
         try {
-          if (tex.anisotropy > maxAniso) tex.anisotropy = maxAniso;
+          const targetAniso = Math.max(1, maxAniso);
+          if (tex.anisotropy !== targetAniso) tex.anisotropy = targetAniso;
+          if (tex.generateMipmaps || (tex.mipmaps && tex.mipmaps.length > 1)) {
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+          }
+          tex.needsUpdate = true;
         } catch { /* */ }
         disposables.push(tex);
       }

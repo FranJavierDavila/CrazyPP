@@ -21196,7 +21196,11 @@ class PingPongGame {
     // AL ARRANCAR — el antialias es constructor-only (no hay re-creación
     // de renderer en todo el repo). La escotilla __PP_AA sigue mandando.
     let _ppAA = false;
-    try { _ppAA = localStorage.getItem('pp_calidad_v1') === 'alta'; } catch (eAA0) { /* */ }
+    try {
+      const _calAA = localStorage.getItem('pp_calidad_v1');
+      if (_calAA === 'alta') _ppAA = true;
+      else if (!_calAA && typeof navigator !== 'undefined' && /Quest 3/i.test(navigator.userAgent || '')) _ppAA = true;
+    } catch (eAA0) { /* */ }
     if (!_ppAA && typeof window !== 'undefined' && window.__PP_AA === true) _ppAA = true;
 
     this.renderer = new THREE.WebGLRenderer({
@@ -41129,7 +41133,8 @@ class PingPongGame {
       return;
     }
 
-    if (this.inClub && !this.clubMatchActive && this.clubSocial && this.clubSocial.onTrigger(i)) {
+    if (this.inClub && !this.clubMatchActive) {
+      if (this.clubSocial) this.clubSocial.onTrigger(i);
       return;
     }
 
@@ -41345,7 +41350,7 @@ class PingPongGame {
       if (i === this.ballHand) { try { window.__PP_TRAIN.serveRelease(i); } catch (e) { /* nunca rompe */ } }
       return;
     }
-    if (this.calib || this.menuOpen || this.inHall) return;   // v3.6.30: el hall no saca
+    if (this.calib || this.menuOpen || this.inHall || (this.inClub && !this.clubMatchActive)) return;   // v3.6.30: el hall no saca
     // v2.45/2.69 · PRUEBA (1 y 2 o la del campeonato de carpeta): soltar
     // el grip con la bola en la mano libre SIRVE IGUAL QUE EN UNA PARTIDA
     // NORMAL (el módulo valida su fase de saque).
@@ -51647,7 +51652,7 @@ class PingPongGame {
     const aiServing = !this.calib && this.rules.state === 'serve' && this.rules.server === 'ai';
     //    v3.6.30 · en el HALL la IA duerme (su pala ya está oculta por
     //    _hallHidden): nada de pasear al rival invisible por el museo.
-    const aiHit = (!active || this.inHall || this.calib || this.net.online ||
+    const aiHit = (!active || this.inHall || (this.inClub && !this.clubMatchActive) || this.calib || this.net.online ||
       this.doblesNet === 'B' ||               // FASE 251: Modo B sin IA
       frozen || menuFrozen)                   // r29: fuera el congelador · r252: menú que congela
       ? null
@@ -51936,7 +51941,7 @@ class PingPongGame {
     // v3.6.51 (r59) · LA ACADEMIA: el paso del SAQUE usa la cinemática REAL
     // (bola descansando en la mano libre, lanzamiento, punto muerto) aunque
     // el árbitro duerma en calib — se enseña con la misma mecánica de verdad.
-    if (active && !frozen && !netFrozen && !this.inHall && !this._netStart &&
+    if (active && !frozen && !netFrozen && !this.inHall && !(this.inClub && !this.clubMatchActive) && !this._netStart &&
         this.rules.state === 'serve' && (!this.calib || this.tutV1)) {
       // FASE 251 · DOBLES · la rueda ITTF decide QUIÉN prepara el saque:
       // si el slot no es mío (compañero/humano remoto), mi rama no corre.
@@ -52215,7 +52220,7 @@ class PingPongGame {
     // la mirada (respaldo r65) y anula su velocidad (cinemática). En el
     // camino feliz es un no-op (distancia < 0,45 m cada frame) y en la
     // academia/entrenamiento no entra (ellos gestionan su bola).
-    if (presenting && !this.inHall && !this.tutV1 && !this.calib &&
+    if (presenting && !this.inHall && !(this.inClub && !this.clubMatchActive) && !this.tutV1 && !this.calib &&
         !this._netStart && this.rules.state === 'serve' &&
         this.rules.server === 'player' && !this.tossed) {
       const bhW = this.controllerPaddles[this.ballHand];
@@ -52285,7 +52290,7 @@ class PingPongGame {
     const _teeHeld = this.calib && this.trainV3 && window.__PP_TRAIN &&
       window.__PP_TRAIN.ballHeld && window.__PP_TRAIN.ballHeld() === true;
     if (active && !holdLock && !frozen && !netFrozen && !menuFrozen &&
-        !this.inHall &&
+        !this.inHall && !(this.inClub && !this.clubMatchActive) &&
         !(this.champs && this.champs.testActive) && !_teeHeld) {   // prueba con la bola tomada
       // FX6 · buffer reutilizado (stepPhysics sólo lo itera en el frame):
       // el array literal por frame era churn en pleno rally
@@ -52738,6 +52743,7 @@ class PingPongGame {
     //    conserva su árbitro: el fantasma y el CLAIM/ACK siguen vivos).
     if (active && !this.calib && !frozen && !netFrozen && !menuFrozen &&
         !(this.inHall && !this.net.online) &&
+        !(this.inClub && !this.clubMatchActive) &&
         !(this.net.online && this.net.v2 !== 'ok' && this.net.role === 'guest')) {
       // r130 · FIX AUTO-REINICIO EN ONLINE (bug #5 de la auditoría): el
       // reinicio automático del 'over' (rules.update → startMatch a los 8 s)
@@ -52766,10 +52772,19 @@ class PingPongGame {
     // la captura del dueño la muestra POSADA en el tatami. Mientras la
     // estancia viva, bola/estela/sombra vuelven a ocultarse CADA frame
     // (tres booleanos: coste nulo) y el último que escriba pierde.
-    if (this.inHall) {
+    if (this.inHall || (this.inClub && !this.clubMatchActive)) {
       if (this.ballMesh && this.ballMesh.visible) this.ballMesh.visible = false;
       if (this.blob && this.blob.visible) this.blob.visible = false;
       if (this.trailObj && this.trailObj.visible) this.trailObj.visible = false;
+      if (this.inClub && !this.clubMatchActive) {
+        if (this.scoreboardGroup && this.scoreboardGroup.visible && !this.clubSpectatorMatchActive) {
+          this.scoreboardGroup.visible = false;
+        }
+        if (this.aiPaddleMesh && this.aiPaddleMesh.visible) this.aiPaddleMesh.visible = false;
+        if (this._avatGlb && this._avatGlb.root && this._avatGlb.root.visible) this._avatGlb.root.visible = false;
+        if (this._avatGlb && this._avatGlb.palaClon && this._avatGlb.palaClon.visible) this._avatGlb.palaClon.visible = false;
+        for (const m of this.paddleMounts || []) if (m && m.visible) m.visible = false;
+      }
     }
     // AAA-1 · actualizar pose horizontal 6DOF de la cabeza (1 vez/frame, 0 allocations)
     if (presenting && this.renderer && this.renderer.xr) {
@@ -53229,7 +53244,7 @@ class PingPongGame {
     // v2.38/2.69: durante la PRUEBA del campeonato activo (ARKANOID de
     // La Locura o la de cualquier carpeta) la pala flotante NO se ve
     if (this.champs && this.champs.testActive) this.aiPaddleMesh.visible = false;
-    this.demoPaddleMesh.visible = !presenting;
+    this.demoPaddleMesh.visible = !presenting && !(this.inClub && !this.clubMatchActive);
     if (!presenting) this.updateAIPaddlePose(this.demoPaddleMesh, this.demoAI, 'player', dt);
 
     // AVT1 · avatar del rival (IA + online): IK de dos huesos desde la
@@ -53838,6 +53853,8 @@ class PingPongGame {
     this.inClub = true;
     this.clubMatchActive = false;
     this.clubMatchKind = null;
+    this.clubMatchSide = null;
+    this.clubSpectatorMatchActive = false;
     this.closeMenu();
     if (this.roomGroup) this.roomGroup.visible = false;
     if (this.hallGroup) this.hallGroup.visible = false;
@@ -53855,6 +53872,8 @@ class PingPongGame {
     // Reparentar mesa y marcador a this.scene para que permanezcan fijos al moverse/girar
     if (this.tableGroup && this.tableGroup.parent !== this.scene) {
       this.scene.add(this.tableGroup);
+      this.tableGroup.position.set(0, 0, 0);
+      this.tableGroup.rotation.set(0, 0, 0);
       this.tableGroup.visible = true;
     }
     if (this.scoreboardGroup && this.scoreboardGroup.parent !== this.scene) {
@@ -53864,33 +53883,70 @@ class PingPongGame {
         scale: this.scoreboardGroup.scale.clone(),
       };
       this.scene.add(this.scoreboardGroup);
-      this.scoreboardGroup.position.set(0, 2.25, DIMS.tableCenterZ - 2.30);
-      this.scoreboardGroup.rotation.set(0, 0, 0);
-      this.scoreboardGroup.scale.setScalar(0.82);
-      this.scoreboardGroup.visible = true;
     }
+    if (this.scoreboardGroup) this.scoreboardGroup.visible = false;
+    if (this.scoreboardTrainGroup) this.scoreboardTrainGroup.visible = false;
     for (const m of this.paddleMounts || []) if (m) m.visible = false;
     if (this.aiPaddleMesh) this.aiPaddleMesh.visible = false;
+    if (this.demoPaddleMesh) this.demoPaddleMesh.visible = false;
     if (this._avatGlb && this._avatGlb.root) this._avatGlb.root.visible = false;
+    if (this._avatGlb && this._avatGlb.palaClon) this._avatGlb.palaClon.visible = false;
     this._hallResetBall(true);
     try { this.setArenaEnvironment('club'); } catch { /* */ }
     this.clubSocial.enter();
     if (this.rules) this.rules.message = T('club_enter_msg');
   }
 
-  startClubMatch(kind = 'ai') {
+  updateClubScoreboardLayout() {
+    if (!this.inClub || !this.scoreboardGroup) return;
+    const show = !!(this.clubMatchActive || this.clubSpectatorMatchActive);
+    if (!show) {
+      this.scoreboardGroup.visible = false;
+      return;
+    }
+    if (this.scoreboardGroup.parent !== this.scene) this.scene.add(this.scoreboardGroup);
+    this.scoreboardGroup.scale.setScalar(0.82);
+    this.scoreboardGroup.visible = true;
+    const tz = DIMS.tableCenterZ;
+    if (this.clubMatchActive && this.clubMatchSide === 'a') {
+      this.scoreboardGroup.position.set(0, 2.25, tz - 2.30);
+      this.scoreboardGroup.rotation.set(0, 0, 0);
+    } else if (this.clubMatchActive && this.clubMatchSide === 'b') {
+      this.scoreboardGroup.position.set(0, 2.25, tz + 2.30);
+      this.scoreboardGroup.rotation.set(0, Math.PI, 0);
+    } else {
+      // Espectador en gradas (-X mirando +X): marcador paralelo a la mesa en +X mirando -X
+      this.scoreboardGroup.position.set(2.15, 2.25, tz);
+      this.scoreboardGroup.rotation.set(0, -Math.PI / 2, 0);
+    }
+  }
+
+  setClubSpectatorMatch(active) {
+    this.clubSpectatorMatchActive = !!active;
+    if (this.inClub) this.updateClubScoreboardLayout();
+  }
+
+  startClubMatch(kind = 'ai', side = 'a') {
     if (!this.inClub) return;
     this.clubMatchActive = true;
     this.clubMatchKind = kind;
+    this.clubMatchSide = (side === 'b') ? 'b' : 'a';
     if (this.rig) {
-      this.rig.position.set(0, 0, 0);
-      this.rig.rotation.set(0, 0, 0);
+      if (this.clubMatchSide === 'b') {
+        this.rig.position.set(0, 0, 2 * DIMS.tableCenterZ);
+        this.rig.rotation.set(0, Math.PI, 0);
+      } else {
+        this.rig.position.set(0, 0, 0);
+        this.rig.rotation.set(0, 0, 0);
+      }
     }
     if (this.tableGroup && this.rig && this.tableGroup.parent !== this.rig) {
       this.rig.add(this.tableGroup);
+      this.tableGroup.position.set(0, 0, 0);
+      this.tableGroup.rotation.set(0, 0, 0);
       this.tableGroup.visible = true;
     }
-    if (this.scoreboardGroup) this.scoreboardGroup.visible = true;
+    this.updateClubScoreboardLayout();
     if (this.clubSocial) this.clubSocial.setMatchFocus(true);
     if (this.hemi) this.hemi.intensity = 0.42;
     if (this.ambLight) this.ambLight.intensity = 0.24;
@@ -53910,14 +53966,25 @@ class PingPongGame {
     if (!this.inClub) return;
     this.clubMatchActive = false;
     this.clubMatchKind = null;
+    this.clubMatchSide = null;
     if (this.tableGroup && this.tableGroup.parent !== this.scene) {
       this.scene.add(this.tableGroup);
+      this.tableGroup.position.set(0, 0, 0);
+      this.tableGroup.rotation.set(0, 0, 0);
       this.tableGroup.visible = true;
     }
+    this.updateClubScoreboardLayout();
     for (const m of this.paddleMounts || []) if (m) m.visible = false;
     if (this.aiPaddleMesh) this.aiPaddleMesh.visible = false;
+    if (this.demoPaddleMesh) this.demoPaddleMesh.visible = false;
     if (this._avatGlb && this._avatGlb.root) this._avatGlb.root.visible = false;
+    if (this._avatGlb && this._avatGlb.palaClon) this._avatGlb.palaClon.visible = false;
+    this._finDatos = null;
+    if (this.fanfareBanner && this.fanfareBanner.group) this.fanfareBanner.group.visible = false;
     this._hallResetBall(true);
+    this.resetToss();
+    this.aiToss = null;
+    this.demoToss = null;
     if (this.clubSocial) {
       this.clubSocial.setMatchFocus(false);
       this.clubSocial.releaseSeat('local');
@@ -53936,9 +54003,13 @@ class PingPongGame {
     this.inClub = false;
     this.clubMatchActive = false;
     this.clubMatchKind = null;
+    this.clubMatchSide = null;
+    this.clubSpectatorMatchActive = false;
     if (this.clubSocial) this.clubSocial.exit();
     if (this.tableGroup && this.rig && this.tableGroup.parent !== this.rig) {
       this.rig.add(this.tableGroup);
+      this.tableGroup.position.set(0, 0, 0);
+      this.tableGroup.rotation.set(0, 0, 0);
       this.tableGroup.visible = true;
     }
     if (this.scoreboardGroup && this.rig && this.scoreboardGroup.parent !== this.rig) {
@@ -53949,6 +54020,7 @@ class PingPongGame {
         this.scoreboardGroup.scale.copy(this._clubSavedSb.scale);
       }
       this._clubSavedSb = null;
+      this.scoreboardGroup.visible = true;
     }
     if (this._clubSavedLights) {
       if (this.hemi) this.hemi.intensity = this._clubSavedLights.hemi;
@@ -56369,7 +56441,7 @@ class PingPongGame {
     // encendía sobre el hueco de la mesa oculta: bola en saque +
     // sombra sin mesa = «mesa fantasma». También cura la sombra suelta
     // que quedaba en el hall web (blob encendido con la bola escondida).
-    if (!this.ballMesh || !this.ballMesh.visible || this.inHall) {
+    if (!this.ballMesh || !this.ballMesh.visible || this.inHall || (this.inClub && !this.clubMatchActive)) {
       if (this.blob && this.blob.visible) this.blob.visible = false;
       return;
     }

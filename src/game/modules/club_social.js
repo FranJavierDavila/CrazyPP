@@ -37,33 +37,32 @@ const DEFAULT_RACK_PADDLES = [
 // Coordenadas locales verificadas en CLUB.glb (con clubRoot.rotation.y = +Math.PI/2,
 // local (x, y, z) -> mundo (z, y, -x), Dummy_Mesa -> (0, 0, tableCenterZ)).
 const BLEACHER_SEATS = [
-  // Nivel 1 (altura banco ~0.46 m -> ojos sentados)
-  { id: 'grada_1_1', label: 'Grada N1-1', pos: [-2.10, 0.46, -4.15], rigY: -0.30 },
-  { id: 'grada_1_2', label: 'Grada N1-2', pos: [-0.70, 0.46, -4.15], rigY: -0.30 },
-  { id: 'grada_1_3', label: 'Grada N1-3', pos: [ 0.70, 0.46, -4.15], rigY: -0.30 },
-  { id: 'grada_1_4', label: 'Grada N1-4', pos: [ 2.10, 0.46, -4.15], rigY: -0.30 },
-  // Nivel 2 (altura banco ~0.86 m -> vista elevada sobre nivel 1)
-  { id: 'grada_2_1', label: 'Grada N2-1', pos: [-2.10, 0.86, -4.65], rigY:  0.12 },
-  { id: 'grada_2_2', label: 'Grada N2-2', pos: [-0.70, 0.86, -4.65], rigY:  0.12 },
-  { id: 'grada_2_3', label: 'Grada N2-3', pos: [ 0.70, 0.86, -4.65], rigY:  0.12 },
-  { id: 'grada_2_4', label: 'Grada N2-4', pos: [ 2.10, 0.86, -4.65], rigY:  0.12 },
+  // Nivel 1 (altura banco ~0.451 m en CLUB.glb -> anillo visible encima)
+  { id: 'grada_1_1', label: 'Grada N1-1', pos: [-2.10, 0.475, -4.15], rigY: -0.30 },
+  { id: 'grada_1_2', label: 'Grada N1-2', pos: [-0.70, 0.475, -4.15], rigY: -0.30 },
+  { id: 'grada_1_3', label: 'Grada N1-3', pos: [ 0.70, 0.475, -4.15], rigY: -0.30 },
+  { id: 'grada_1_4', label: 'Grada N1-4', pos: [ 2.10, 0.475, -4.15], rigY: -0.30 },
+  // Nivel 2 (altura banco ~0.851 m en CLUB.glb -> anillo visible encima)
+  { id: 'grada_2_1', label: 'Grada N2-1', pos: [-2.10, 0.875, -4.65], rigY:  0.12 },
+  { id: 'grada_2_2', label: 'Grada N2-2', pos: [-0.70, 0.875, -4.65], rigY:  0.12 },
+  { id: 'grada_2_3', label: 'Grada N2-3', pos: [ 0.70, 0.875, -4.65], rigY:  0.12 },
+  { id: 'grada_2_4', label: 'Grada N2-4', pos: [ 2.10, 0.875, -4.65], rigY:  0.12 },
 ];
 
-// Zona Relax: 7 circulos sobre los 2 sofas (4 en sofa norte + 3 en sofa sur)
+// Zona Relax: 6 plazas sobre cojines (maxY=0.588 m -> y=0.615 m, despejadas de reposabrazos)
 const SOFA_SEATS = [
-  { id: 'sofa_n_1', label: 'Sofá Norte 1', pos: [-5.85, 0.48, 1.65], rigY: -0.30, lookLocal: [-6.94, 2.2, 2.95] },
-  { id: 'sofa_n_2', label: 'Sofá Norte 2', pos: [-4.95, 0.48, 1.65], rigY: -0.30, lookLocal: [-6.94, 2.2, 2.95] },
-  { id: 'sofa_n_3', label: 'Sofá Norte 3', pos: [-4.05, 0.48, 1.65], rigY: -0.30, lookLocal: [-6.94, 2.2, 2.95] },
-  { id: 'sofa_n_4', label: 'Sofá Norte 4', pos: [-3.25, 0.48, 1.65], rigY: -0.30, lookLocal: [-6.94, 2.2, 2.95] },
-  { id: 'sofa_s_1', label: 'Sofá Sur 1',   pos: [-5.55, 0.48, 4.05], rigY: -0.30, lookLocal: [-6.94, 2.2, 2.95] },
-  { id: 'sofa_s_2', label: 'Sofá Sur 2',   pos: [-4.45, 0.48, 4.05], rigY: -0.30, lookLocal: [-6.94, 2.2, 2.95] },
-  { id: 'sofa_s_3', label: 'Sofá Sur 3',   pos: [-3.35, 0.48, 4.05], rigY: -0.30, lookLocal: [-6.94, 2.2, 2.95] },
+  { id: 'sofa_n_1', label: 'Sofá Norte 1', pos: [-5.45, 0.615, 1.72], rigY: -0.25, lookLocal: [-6.94, 2.2, 2.95] },
+  { id: 'sofa_n_2', label: 'Sofá Norte 2', pos: [-4.68, 0.615, 1.72], rigY: -0.25, lookLocal: [-6.94, 2.2, 2.95] },
+  { id: 'sofa_n_3', label: 'Sofá Norte 3', pos: [-3.91, 0.615, 1.72], rigY: -0.25, lookLocal: [-6.94, 2.2, 2.95] },
+  { id: 'sofa_s_1', label: 'Sofá Sur 1',   pos: [-5.45, 0.615, 4.13], rigY: -0.25, lookLocal: [-6.94, 2.2, 2.95] },
+  { id: 'sofa_s_2', label: 'Sofá Sur 2',   pos: [-4.68, 0.615, 4.13], rigY: -0.25, lookLocal: [-6.94, 2.2, 2.95] },
+  { id: 'sofa_s_3', label: 'Sofá Sur 3',   pos: [-3.91, 0.615, 4.13], rigY: -0.25, lookLocal: [-6.94, 2.2, 2.95] },
 ];
 
 // Extremos de la mesa girada 90° (Dummy_Mesa en local (0, 0, -1.5))
 const MATCH_ANCHORS = [
-  { id: 'mesa_a', label: 'Lado A', pos: [-1.60, 0.02, -1.50], rigY: 0 },
-  { id: 'mesa_b', label: 'Lado B', pos: [ 1.60, 0.02, -1.50], rigY: 0 },
+  { id: 'mesa_a', label: 'Lado A', side: 'a', pos: [-1.60, 0.025, -1.50], rigY: 0 },
+  { id: 'mesa_b', label: 'Lado B', side: 'b', pos: [ 1.60, 0.025, -1.50], rigY: 0 },
 ];
 
 const DEFAULT_CLUB_INFO = {
@@ -237,6 +236,8 @@ export class ClubSocialScene {
     this.interactiveGroup.name = 'ppClubInteractives';
     this.root.add(this.interactiveGroup);
     this._hitTargets = [];
+    this._visTargetsScratch = [];
+    this._hoveredHit = null;
     this._seatRings = [];
     this._seatOccupancy = new Map(); // seatId -> playerId ('local' u otro)
     this._seatedId = null;
@@ -309,6 +310,7 @@ export class ClubSocialScene {
     this._onKeyDown = (e) => { if (this.active) this._keys.add(e.code); };
     this._onKeyUp = (e) => { this._keys.delete(e.code); };
     this._onPointerDown = (e) => this._handleDesktopClick(e);
+    this._onPointerMove = (e) => this._handleDesktopHover(e);
 
     if (game && game.scene) {
       game.scene.add(this.root);
@@ -380,12 +382,13 @@ export class ClubSocialScene {
     this._vsAiCv = cv;
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.generateMipmaps = false;
-    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 4;
     this._vsAiTex = tex;
 
     const mat = new THREE.MeshBasicMaterial({
-      map: tex, transparent: true, side: THREE.DoubleSide, depthTest: false, depthWrite: false,
+      map: tex, transparent: true, side: THREE.FrontSide, depthTest: false, depthWrite: false,
     });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 0.19), mat);
     mesh.name = 'clubVsAiBtn';
@@ -397,6 +400,16 @@ export class ClubSocialScene {
     this._vsAiBtn = mesh;
     this._hitTargets.push(mesh);
     this._paintVsAiButton();
+  }
+
+  _syncVsAiButton() {
+    if (!this._vsAiBtn) return;
+    const inTableSeat = (this._seatedId === 'mesa_a' || this._seatedId === 'mesa_b');
+    const show = !!(this.active && inTableSeat && this.game && !this.game.clubMatchActive);
+    this._vsAiBtn.visible = show;
+    if (show) {
+      this._vsAiBtn.rotation.set(0, this._seatedId === 'mesa_b' ? Math.PI : 0, 0);
+    }
   }
 
   _paintVsAiButton() {
@@ -627,32 +640,6 @@ export class ClubSocialScene {
     }
   }
 
-  _orientPlaneTexture(mesh, tex) {
-    if (!mesh || !tex || !mesh.geometry) return;
-    try {
-      mesh.geometry.computeBoundingBox();
-      const bb = mesh.geometry.boundingBox;
-      if (!bb) return;
-      const sx = Math.abs(bb.max.x - bb.min.x);
-      const sy = Math.abs(bb.max.y - bb.min.y);
-      const sz = Math.abs(bb.max.z - bb.min.z);
-      const axis = (sx <= sy && sx <= sz) ? 0 : (sy <= sz ? 1 : 2);
-      mesh.updateWorldMatrix(true, false);
-      const nMat = new THREE.Matrix3().getNormalMatrix(mesh.matrixWorld);
-      this._vTmp1.set(axis === 0 ? -1 : 0, axis === 1 ? -1 : 0, axis === 2 ? -1 : 0).applyMatrix3(nMat).normalize();
-      this._vTmp2.addVectors(bb.min, bb.max).multiplyScalar(0.5).applyMatrix4(mesh.matrixWorld);
-      // Centro interior del club en espacio mundo
-      this._vTmp3.set(0, 2.2, 0.5);
-      this.root.localToWorld(this._vTmp3);
-      this._vTmp3.sub(this._vTmp2);
-      if (this._vTmp1.dot(this._vTmp3) < 0) {
-        tex.center.set(0.5, 0.5);
-        tex.repeat.x = -1;
-        tex.needsUpdate = true;
-      }
-    } catch { /* sin ajuste de flip */ }
-  }
-
   /** Sistema de ocupacion exclusiva de circulos/asientos. */
   occupySeat(seatId, playerId = 'local') {
     if (!seatId) return false;
@@ -660,7 +647,10 @@ export class ClubSocialScene {
     if (holder && holder !== playerId) return false;
     this.releaseSeat(playerId);
     this._seatOccupancy.set(seatId, playerId);
-    if (playerId === 'local') this._seatedId = seatId;
+    if (playerId === 'local') {
+      this._seatedId = seatId;
+      this._syncVsAiButton();
+    }
     return true;
   }
 
@@ -668,7 +658,21 @@ export class ClubSocialScene {
     for (const [sid, pid] of this._seatOccupancy.entries()) {
       if (pid === playerId) this._seatOccupancy.delete(sid);
     }
-    if (playerId === 'local') this._seatedId = null;
+    if (playerId === 'local') {
+      this._seatedId = null;
+      this._syncVsAiButton();
+      if (this.game && typeof this.game.updateClubScoreboardLayout === 'function') {
+        this.game.updateClubScoreboardLayout();
+      }
+    }
+  }
+
+  /** Hook para sala social multijugador: si un rival abandona, termina la partida PvP. */
+  onRemotePlayerLeft(playerId) {
+    this.releaseSeat(playerId);
+    if (this.game && this.game.inClub && this.game.clubMatchActive && this.game.clubMatchKind === 'pvp') {
+      if (typeof this.game.stopClubMatch === 'function') this.game.stopClubMatch();
+    }
   }
 
   isSeatOccupied(seatId, ignorePlayerId = 'local') {
@@ -686,8 +690,10 @@ export class ClubSocialScene {
     if (this.pantallaRelax) this._hitTargets.push(this.pantallaRelax);
     if (this.pantallaEstrategias) this._hitTargets.push(this.pantallaEstrategias);
 
-    const ringGeo = new THREE.RingGeometry(0.18, 0.25, 24);
+    const ringGeo = new THREE.RingGeometry(0.16, 0.25, 28);
     ringGeo.rotateX(-Math.PI / 2);
+    const discGeo = new THREE.CircleGeometry(0.16, 24);
+    discGeo.rotateX(-Math.PI / 2);
     const hitGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.26, 12);
     const invisibleMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false });
 
@@ -700,12 +706,20 @@ export class ClubSocialScene {
       ring.renderOrder = 69;
       this.interactiveGroup.add(ring);
 
+      const discMat = new THREE.MeshBasicMaterial({
+        color: colorHex, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false,
+      });
+      const disc = new THREE.Mesh(discGeo, discMat);
+      disc.position.set(def.pos[0], def.pos[1] + 0.002, def.pos[2]);
+      disc.renderOrder = 69;
+      this.interactiveGroup.add(disc);
+
       const hit = new THREE.Mesh(hitGeo, invisibleMat);
-      hit.position.set(def.pos[0], def.pos[1] + 0.08, def.pos[2]);
+      hit.position.set(def.pos[0], def.pos[1] + 0.10, def.pos[2]);
       hit.userData.clubAction = { type: 'seat', kind, def, ring };
       this.interactiveGroup.add(hit);
       this._hitTargets.push(hit);
-      this._seatRings.push({ ring, baseColor: colorHex, def, kind });
+      this._seatRings.push({ ring, disc, hit, baseColor: colorHex, def, kind });
     };
 
     for (const s of BLEACHER_SEATS) addSeat(s, 'grada', 0x35c8ff);
@@ -793,7 +807,8 @@ export class ClubSocialScene {
       }
       const tex = new THREE.CanvasTexture(cv);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 2;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.anisotropy = 4;
       const im = new Image();
       im.onload = () => {
         try {
@@ -1051,10 +1066,11 @@ export class ClubSocialScene {
       if (this._logoTex) this._logoTex.dispose();
       const tex = new THREE.CanvasTexture(cv);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 2;
+      tex.flipY = false;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.anisotropy = 4;
       this._logoTex = tex;
-      this.logoMesh.material = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, transparent: false });
-      this._orientPlaneTexture(this.logoMesh, tex);
+      this.logoMesh.material = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
     }
     this._paintStrategyScreen();
   }
@@ -1082,8 +1098,9 @@ export class ClubSocialScene {
     }
 
     const cv = document.createElement('canvas');
-    cv.width = 256; cv.height = 256;
+    cv.width = 512; cv.height = 512;
     const c = cv.getContext('2d');
+    c.scale(2, 2);
     const g = this.game;
     c.clearRect(0, 0, 256, 256);
     c.beginPath(); c.arc(128, 128, 122, 0, Math.PI * 2);
@@ -1126,12 +1143,13 @@ export class ClubSocialScene {
 
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 2;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, transparent: false });
+    tex.flipY = false;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 4;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
     this._memberTexs[idx] = tex;
     this._memberMats[idx] = mat;
     mesh.material = mat;
-    this._orientPlaneTexture(mesh, tex);
     this._paintStrategyScreen();
     return true;
   }
@@ -1176,8 +1194,9 @@ export class ClubSocialScene {
     if (!this.pantallaEstrategias) return;
     const en = _getLang() === 'en';
     const cv = document.createElement('canvas');
-    cv.width = 640; cv.height = 360;
+    cv.width = 1024; cv.height = 576;
     const c = cv.getContext('2d');
+    c.scale(1024 / 640, 576 / 360);
     const bg = c.createLinearGradient(0, 0, 0, 360);
     bg.addColorStop(0, '#0a1628'); bg.addColorStop(1, '#12294a');
     c.fillStyle = bg; c.fillRect(0, 0, 640, 360);
@@ -1211,10 +1230,11 @@ export class ClubSocialScene {
     if (this._stratTex) this._stratTex.dispose();
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 2;
+    tex.flipY = false;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 4;
     this._stratTex = tex;
     this.pantallaEstrategias.material = new THREE.MeshBasicMaterial({ map: tex });
-    this._orientPlaneTexture(this.pantallaEstrategias, tex);
   }
 
   _initRelaxCanvas() {
@@ -1225,11 +1245,12 @@ export class ClubSocialScene {
       this._relaxCtx = this._relaxCanvas.getContext('2d');
       this._relaxTex = new THREE.CanvasTexture(this._relaxCanvas);
       this._relaxTex.colorSpace = THREE.SRGBColorSpace;
+      this._relaxTex.flipY = false;
       this._relaxTex.generateMipmaps = false;
       this._relaxTex.minFilter = THREE.LinearFilter;
+      this._relaxTex.anisotropy = 4;
     }
     this.pantallaRelax.material = new THREE.MeshBasicMaterial({ map: this._relaxTex });
-    this._orientPlaneTexture(this.pantallaRelax, this._relaxTex);
     this._paintRelaxFrame(0);
   }
 
@@ -1324,7 +1345,8 @@ export class ClubSocialScene {
     this.active = true;
     this.root.visible = true;
     this.releaseSeat('local');
-    if (this._vsAiBtn) this._vsAiBtn.visible = true;
+    this._hoveredHit = null;
+    if (this._vsAiBtn) this._vsAiBtn.visible = false;
     this._paintVsAiButton();
     this.load().then(() => {
       if (this.active) this.ensureLocalPlayerOnWall();
@@ -1334,6 +1356,7 @@ export class ClubSocialScene {
       window.addEventListener('keyup', this._onKeyUp);
       if (this.game && this.game.renderer && this.game.renderer.domElement) {
         this.game.renderer.domElement.addEventListener('pointerdown', this._onPointerDown);
+        this.game.renderer.domElement.addEventListener('pointermove', this._onPointerMove);
       }
       this._desktopBound = true;
     }
@@ -1346,6 +1369,7 @@ export class ClubSocialScene {
   exit() {
     this.active = false;
     this.root.visible = false;
+    this._hoveredHit = null;
     this.releaseSeat('local');
     this.setMatchFocus(false);
     if (this._vsAiBtn) this._vsAiBtn.visible = false;
@@ -1356,6 +1380,7 @@ export class ClubSocialScene {
       window.removeEventListener('keyup', this._onKeyUp);
       if (this.game && this.game.renderer && this.game.renderer.domElement) {
         this.game.renderer.domElement.removeEventListener('pointerdown', this._onPointerDown);
+        this.game.renderer.domElement.removeEventListener('pointermove', this._onPointerMove);
       }
       this._desktopBound = false;
     }
@@ -1395,8 +1420,9 @@ export class ClubSocialScene {
     if (!action || !g) return false;
 
     if (action.type === 'vs_ai') {
-      this.occupySeat('mesa_a', 'local');
-      if (typeof g.startClubMatch === 'function') g.startClubMatch('ai');
+      if (this._seatedId !== 'mesa_a' && this._seatedId !== 'mesa_b') return false;
+      const side = this._seatedId === 'mesa_b' ? 'b' : 'a';
+      if (typeof g.startClubMatch === 'function') g.startClubMatch('ai', side);
       return true;
     }
 
@@ -1408,20 +1434,30 @@ export class ClubSocialScene {
         return true;
       }
       this.occupySeat(def.id, 'local');
-      this._vTmp1.set(def.pos[0], def.pos[1], def.pos[2]);
-      this.root.localToWorld(this._vTmp1);
-      const wx = this._vTmp1.x;
-      const wz = this._vTmp1.z;
-      let tx = 0, tz = this._tableCenterZ;
-      if (def.lookLocal) {
-        this._vTmp2.set(def.lookLocal[0], def.lookLocal[1], def.lookLocal[2]);
-        this.root.localToWorld(this._vTmp2);
-        tx = this._vTmp2.x;
-        tz = this._vTmp2.z;
+      if (def.id === 'mesa_a') {
+        g.rig.position.set(0, 0, 0);
+        g.rig.rotation.set(0, 0, 0);
+      } else if (def.id === 'mesa_b') {
+        g.rig.position.set(0, 0, 2 * this._tableCenterZ);
+        g.rig.rotation.set(0, Math.PI, 0);
+      } else {
+        this._vTmp1.set(def.pos[0], def.pos[1], def.pos[2]);
+        this.root.localToWorld(this._vTmp1);
+        const wx = this._vTmp1.x;
+        const wz = this._vTmp1.z;
+        let tx = 0, tz = this._tableCenterZ;
+        if (def.lookLocal) {
+          this._vTmp2.set(def.lookLocal[0], def.lookLocal[1], def.lookLocal[2]);
+          this.root.localToWorld(this._vTmp2);
+          tx = this._vTmp2.x;
+          tz = this._vTmp2.z;
+        }
+        const yaw = _yawToTarget(wx, wz, tx, tz);
+        g.rig.position.set(wx, def.rigY || 0, wz);
+        g.rig.rotation.set(0, yaw, 0);
       }
-      const yaw = _yawToTarget(wx, wz, tx, tz);
-      g.rig.position.set(wx, def.rigY || 0, wz);
-      g.rig.rotation.set(0, yaw, 0);
+      this._syncVsAiButton();
+      if (typeof g.updateClubScoreboardLayout === 'function') g.updateClubScoreboardLayout();
       if (g.rules) {
         g.rules.message = action.kind === 'sofa'
           ? (_getLang() === 'en' ? 'Seated on the sofa · Relax Zone' : 'Sentado en el sofá · Zona Relax')
@@ -1471,6 +1507,16 @@ export class ClubSocialScene {
     return false;
   }
 
+  _getVisibleHitTargets() {
+    const out = this._visTargetsScratch;
+    out.length = 0;
+    for (let i = 0; i < this._hitTargets.length; i++) {
+      const o = this._hitTargets[i];
+      if (o && o.visible) out.push(o);
+    }
+    return out;
+  }
+
   onTrigger(handIndex) {
     if (!this.active || !this.game || this.game.clubMatchActive) return false;
     const ray = this.game.rays && this.game.rays[handIndex];
@@ -1479,7 +1525,7 @@ export class ClubSocialScene {
     ray.getWorldQuaternion(this._qTmp);
     this._vDir.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
     this._raycaster.set(this._vOrigin, this._vDir);
-    const hits = this._raycaster.intersectObjects(this._hitTargets, false);
+    const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
     if (hits.length > 0 && hits[0].object.userData.clubAction) {
       return this._activateAction(hits[0].object.userData.clubAction);
     }
@@ -1498,6 +1544,22 @@ export class ClubSocialScene {
     return false;
   }
 
+  _handleDesktopHover(ev) {
+    if (!this.active || !this.game || this.game.menuOpen || this.game.clubMatchActive) {
+      this._hoveredHit = null;
+      return;
+    }
+    if (this.game.renderer && this.game.renderer.xr && this.game.renderer.xr.isPresenting) return;
+    const dom = this.game.renderer && this.game.renderer.domElement;
+    if (!dom) return;
+    const rect = dom.getBoundingClientRect();
+    const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+    this._raycaster.setFromCamera({ x: nx, y: ny }, this.game.camera);
+    const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
+    this._hoveredHit = (hits.length > 0 && hits[0].object.userData.clubAction) ? hits[0].object : null;
+  }
+
   _handleDesktopClick(ev) {
     if (!this.active || !this.game || this.game.menuOpen || this.game.clubMatchActive) return;
     if (this.game.renderer && this.game.renderer.xr && this.game.renderer.xr.isPresenting) return;
@@ -1507,7 +1569,7 @@ export class ClubSocialScene {
     const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
     this._raycaster.setFromCamera({ x: nx, y: ny }, this.game.camera);
-    const hits = this._raycaster.intersectObjects(this._hitTargets, false);
+    const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
     if (hits.length > 0 && hits[0].object.userData.clubAction) {
       this._activateAction(hits[0].object.userData.clubAction);
     }
@@ -1620,7 +1682,10 @@ export class ClubSocialScene {
 
   _updateLasers() {
     const g = this.game;
-    const show = this.active && !g.menuOpen && !g.clubMatchActive && g.renderer?.xr?.isPresenting;
+    const presenting = !!(g && g.renderer && g.renderer.xr && g.renderer.xr.isPresenting);
+    const show = this.active && !g.menuOpen && !g.clubMatchActive && presenting;
+    if (presenting) this._hoveredHit = null;
+    const visTargets = show ? this._getVisibleHitTargets() : null;
     for (let h = 0; h < 2; h++) {
       const beam = this._laserBeams[h];
       const dot = this._laserDots[h];
@@ -1634,8 +1699,11 @@ export class ClubSocialScene {
       ray.getWorldQuaternion(this._qTmp);
       this._vDir.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
       this._raycaster.set(this._vOrigin, this._vDir);
-      const hits = this._raycaster.intersectObjects(this._hitTargets, false);
+      const hits = this._raycaster.intersectObjects(visTargets, false);
       if (hits.length > 0) {
+        if (!this._hoveredHit && hits[0].object.userData.clubAction) {
+          this._hoveredHit = hits[0].object;
+        }
         const d = Math.max(0.25, hits[0].distance);
         beam.position.copy(this._vOrigin);
         beam.quaternion.copy(this._qTmp);
@@ -1660,25 +1728,8 @@ export class ClubSocialScene {
       this._paintRelaxFrame(this._relaxTimer);
     }
 
-    if (this._vsAiBtn) {
-      this._vsAiBtn.visible = !this.game.clubMatchActive;
-    }
+    this._syncVsAiButton();
     this._syncWallAudioButtons();
-
-    // Estado visual de los circulos (azul/dorado/verde libre · rojo oscuro ocupado por otro)
-    const pulse = 0.48 + 0.22 * Math.sin(this._relaxTimer * 3.0);
-    for (let i = 0; i < this._seatRings.length; i++) {
-      const sr = this._seatRings[i];
-      if (!sr.ring || !sr.ring.material) continue;
-      const busyOther = this.isSeatOccupied(sr.def.id, 'local');
-      if (busyOther) {
-        sr.ring.material.color.setHex(0xaa3b3b);
-        sr.ring.material.opacity = 0.35;
-      } else {
-        sr.ring.material.color.setHex(sr.baseColor);
-        sr.ring.material.opacity = (this._seatedId === sr.def.id) ? 0.96 : pulse;
-      }
-    }
 
     if (this.game && !this.game.clubMatchActive && !this.game.menuOpen) {
       if (this.game.renderer?.xr?.isPresenting) {
@@ -1691,6 +1742,55 @@ export class ClubSocialScene {
       if (this._tpRing) this._tpRing.visible = false;
     }
     this._updateLasers();
+
+    // Estado visual de los circulos (azul/dorado/verde libre · blanco al foco · rojo oscuro ocupado por otro)
+    const pulse = 0.56 + 0.22 * Math.sin(this._relaxTimer * 3.0);
+    for (let i = 0; i < this._seatRings.length; i++) {
+      const sr = this._seatRings[i];
+      if (!sr.ring || !sr.ring.material) continue;
+      const isHov = (this._hoveredHit === sr.hit);
+      const busyOther = this.isSeatOccupied(sr.def.id, 'local');
+      if (busyOther) {
+        sr.ring.material.color.setHex(isHov ? 0xe05252 : 0xaa3b3b);
+        sr.ring.material.opacity = isHov ? 0.78 : 0.36;
+        sr.ring.scale.setScalar(isHov ? 1.08 : 1.0);
+        if (sr.disc && sr.disc.material) {
+          sr.disc.material.color.setHex(0xaa3b3b);
+          sr.disc.material.opacity = isHov ? 0.28 : 0.10;
+          sr.disc.scale.setScalar(isHov ? 1.08 : 1.0);
+        }
+      } else if (isHov) {
+        sr.ring.material.color.setHex(0xffffff);
+        sr.ring.material.opacity = 1.0;
+        sr.ring.scale.setScalar(1.22);
+        if (sr.disc && sr.disc.material) {
+          sr.disc.material.color.setHex(sr.baseColor);
+          sr.disc.material.opacity = 0.44;
+          sr.disc.scale.setScalar(1.22);
+        }
+      } else if (this._seatedId === sr.def.id) {
+        sr.ring.material.color.setHex(sr.baseColor);
+        sr.ring.material.opacity = 0.96;
+        sr.ring.scale.setScalar(1.06);
+        if (sr.disc && sr.disc.material) {
+          sr.disc.material.color.setHex(sr.baseColor);
+          sr.disc.material.opacity = 0.30;
+          sr.disc.scale.setScalar(1.06);
+        }
+      } else {
+        sr.ring.material.color.setHex(sr.baseColor);
+        sr.ring.material.opacity = pulse;
+        sr.ring.scale.setScalar(1.0);
+        if (sr.disc && sr.disc.material) {
+          sr.disc.material.color.setHex(sr.baseColor);
+          sr.disc.material.opacity = 0.16;
+          sr.disc.scale.setScalar(1.0);
+        }
+      }
+    }
+    if (this._vsAiBtn) this._vsAiBtn.scale.setScalar(this._hoveredHit === this._vsAiBtn ? 1.08 : 1.0);
+    if (this._wallMusBtn) this._wallMusBtn.scale.setScalar(this._hoveredHit === this._wallMusBtn ? 1.08 : 1.0);
+    if (this._wallVozBtn) this._wallVozBtn.scale.setScalar(this._hoveredHit === this._wallVozBtn ? 1.08 : 1.0);
   }
 
   syncPeerPositions(peers = []) {

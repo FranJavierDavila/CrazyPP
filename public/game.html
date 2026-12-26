@@ -1411,6 +1411,13 @@ const I18N_STRINGS = {
   club_enter_msg: 'Bienvenido a Mi Club 3D · Stick adelante: teletransporte · Gatillo: asientos/palas',
   club_exit_msg: 'Has salido del Club 3D',
   club_match_msg: '¡Partido en la mesa del Club!',
+  club_vs_ai_btn: 'Partida contra máquina',
+  clubask_title: 'PARTIDA EN EL CLUB',
+  clubask_sub: '¿Salir de la partida y volver al Club?',
+  clubask_yes_btn: 'SÍ, VOLVER AL CLUB',
+  clubask_no_btn: 'No, seguir jugando',
+  clubask_hint: 'SÍ termina la partida y regresa al escenario 3D del Club · NO continúa jugando',
+  club_seat_busy: 'Esa posición ya está ocupada',
     mj_amigos_t: 'AMIGOS',
     mj_amigos_vacio: 'Aún no tienes amigos: añádelos con ★ desde la lista de conectados o desde Buscar rival',
     mj_amigos_full: 'Lista de amigos llena (30)',
@@ -2901,6 +2908,13 @@ const I18N_STRINGS = {
   club_enter_msg: 'Welcome to My 3D Club · Stick forward: teleport · Trigger: seats/paddles',
   club_exit_msg: 'Left the 3D Club',
   club_match_msg: 'Match started at the Club table!',
+  club_vs_ai_btn: 'Match vs Machine',
+  clubask_title: 'CLUB MATCH',
+  clubask_sub: 'Leave the match and return to the Club?',
+  clubask_yes_btn: 'YES, RETURN TO CLUB',
+  clubask_no_btn: 'No, keep playing',
+  clubask_hint: 'YES ends the match and returns to the 3D Club · NO keeps playing',
+  club_seat_busy: 'That spot is already taken',
     mj_amigos_t: 'FRIENDS',
     mj_amigos_vacio: 'No friends yet: add them with ★ from the online list or from Find rival',
     mj_amigos_full: 'Friends list full (30)',
@@ -8226,7 +8240,7 @@ const CONFIG_SECCIONES = {
     optsSalaRoom: ['C'], optsSalaMesa: ['C'],
     // r250 · MESAS1 · optsSalaBola retirado del arco (su página se jubila)
     optsSalaHall: ['C'],
-    salirask: ['C'], hallask: ['C'], tutask: ['C'],
+    salirask: ['C'], hallask: ['C'], clubask: ['C'], tutask: ['C'],
     // v3.7.5-FIN1 · PANTALLA DE FIN DE PARTIDA: el diseño (arte 1024² con
     // bandas cocidas) vive en la C y los 3 botones ocupan TODA la zona
     // baja del arco — uno por panela L·C·R (ajuste del dueño: casi ×2)
@@ -8288,6 +8302,7 @@ const CONFIG_SECCIONES = {
     invitaask: { tituloKey: 'invitaask_t', icono: 'multijugador',
       volver: 'invitaask_no' },
     hallask: { tituloKey: 'hallask_title', icono: 'vestibulo', volver: 'page:main' },
+    clubask: { tituloKey: 'clubask_title', icono: 'vestibulo', volver: 'hallask_no' },
     tutask: { tituloKey: 'tut_hub', icono: 'academia', volver: 'page:main' },
     train: { tituloKey: 'sec_train', icono: 'entrenar', volver: 'page:main' },
     trainarea: { tituloKey: '', icono: 'entrenar', volver: 'trv3:back',
@@ -22350,6 +22365,9 @@ class PingPongGame {
             this._arconoRepinta(false);
           }
         }
+        if (this.inClub && this.clubSocial && typeof this.clubSocial.refreshLanguage === 'function') {
+          this.clubSocial.refreshLanguage();
+        }
       } catch (eLang) { /* el cambio de idioma nunca tumba el frame */ }
     };
     document.addEventListener('pp-lang', this._onLang);
@@ -26435,7 +26453,7 @@ class PingPongGame {
       // canvas lleno también van sin placa)
       // r78 · FASE 174 · las BANDAS (nivel 3+) pintan a panel completo:
       // fuera la placa en TODAS las páginas migradas.
-      const sinPlaca = ['opts', 'salirask', 'hallask', 'multi', 'rankini',
+      const sinPlaca = ['opts', 'salirask', 'hallask', 'clubask', 'multi', 'rankini',
         'champs', 'train', 'carrera', 'carreradiv', 'champuno',
         'rankme', 'rank', 'champhist', 'hallpick', 'dueloask', 'invitaask',
         'jugar', 'perfil', 'perfil_edit',   // r156 · MI PERFIL + JUGAR
@@ -26974,6 +26992,14 @@ class PingPongGame {
       this._menuTexSube();
       return;
     }
+    if (this.menuPage === 'clubask') {
+      this.drawMenuClubAsk(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
     // r58 · FASE 152 · CONFIG_MENU: página de CONFIRMACIÓN de SALIR A LA
     // WEB (gemela del PROMPT B del hall; textos desde CONFIG_MENU.salir).
     if (this.menuPage === 'salirask') {
@@ -27321,6 +27347,15 @@ class PingPongGame {
       hintKey: 'hallask_hint',
       si: { id: 'hallask_si', key: 'hallask_yes_btn' },
       no: { id: 'hallask_no', key: 'hallask_no_btn' },
+    });
+  }
+
+  drawMenuClubAsk(rects) {
+    this._vestPrompt(rects, {
+      icono: 'vestibulo', tituloKey: 'clubask_title', subKey: 'clubask_sub',
+      hintKey: 'clubask_hint',
+      si: { id: 'clubask_si', key: 'clubask_yes_btn' },
+      no: { id: 'hallask_no', key: 'clubask_no_btn' },
     });
   }
 
@@ -27912,7 +27947,7 @@ class PingPongGame {
     // prompts comparten la CARTELA COMÚN del dueño (su título ya vive en
     // la banda grande del arte — no se duplica en la cabecera de la concha)
     const esPrompt = this.menuPage === 'salirask' ||
-      this.menuPage === 'hallask' || this.menuPage === 'dueloask' ||
+      this.menuPage === 'hallask' || this.menuPage === 'clubask' || this.menuPage === 'dueloask' ||
       this.menuPage === 'invitaask';
     // r258b · el dueño aclara: el VOLVER de las cartelas es el de SIEMPRE —
     // el banner de la concha, arriba a la izquierda, en TODAS las páginas
@@ -33311,6 +33346,21 @@ class PingPongGame {
     if (this.renderer.xr.isPresenting) this.haptic(this.paddleHand, 0.35, 60);
   }
 
+  openClubAsk() {
+    if (this.calib) return;
+    this.menuPage = 'clubask';
+    this.menuSec = '';
+    this.menuOpen = true;
+    this.menuFxInicia('in');
+    this.menuHover = [-1, -1];
+    this.menuPin = true;
+    this.anchorMenu(true);
+    this.rules.message = '';
+    this.drawMenu();
+    this.audio.playOsc(520, 660, 0.08, 'sine', 0.12, 0);
+    if (this.renderer.xr.isPresenting) this.haptic(this.paddleHand, 0.35, 60);
+  }
+
   /* v3.1.1-FEEL1 · recogida estanca + salto al HALL con el menú principal
    * delante. Compartido por «⌂ VOLVER AL HALL» (menuClick 'homehall') y por
    * el SI del prompt B ('hallask_si'). Online/passthrough: no aplica. */
@@ -35212,6 +35262,11 @@ class PingPongGame {
         }
         break;
       }
+      case 'clubask_si':
+        this.menuPage = 'main';
+        this.stopClubMatch();
+        this.closeMenu();
+        break;
       case 'hallask_no':
         // v3.1.1-FEEL1 · NO del prompt B: cerrar la ventana y SEGUIR en la
         // escena actual, sin tocar modo, saque ni nada de lo activo.
@@ -39427,7 +39482,7 @@ class PingPongGame {
     const rivalVis = !!(this.aiPaddleMesh.visible ||
       (this._avatGlb && this._avatGlb.root && this._avatGlb.root.visible));
     const viva = (this.renderer.xr.isPresenting || this.net.online ||
-      window.__pp2DPlay === true) && !this.inHall && !this.menuOpen &&
+      window.__pp2DPlay === true) && !this.inHall && !this.inClub && !this.menuOpen &&
       !this.trainV3 && !this.calibPala && !this.doblesActivo &&
       !(this.champs && this.champs.testActive) && rivalVis;
     if (mpOk) mp.mesh.visible = viva;
@@ -51339,11 +51394,13 @@ class PingPongGame {
         this.anchorMenu(true);
         this.drawMenu();
         this.audio.setMusicWanted(true);
-      } else if (!this._arconoOn && (this.menuOpen || this.inHall ||
+      } else if (!this._arconoOn && this.inClub && this.clubMatchActive && !this.menuOpen) {
+        this.openClubAsk();
+      } else if (!this._arconoOn && (this.menuOpen || this.inHall || this.inClub ||
           this.net.online || (this.inAR && this.pstOn))) {
         // si cerramos el PROMPT con B, la próxima apertura vuelve al menú normal
         // r58 · también el prompt de SALIR A LA WEB: B cancela y vuelve al HUB.
-        if (this.menuOpen && (this.menuPage === 'hallask' ||
+        if (this.menuOpen && (this.menuPage === 'hallask' || this.menuPage === 'clubask' ||
             this.menuPage === 'salirask')) this.menuPage = 'main';
         this.toggleMenu();
       } else if (!this._arconoOn) {
@@ -53020,7 +53077,8 @@ class PingPongGame {
         }
         // r23 · durante la VISITA al hall el avatar del rival duerme (el
         // museo no tiene cancha: ni pala ni visor flotando entre cuadros)
-        this.aiPaddleMesh.visible = !this.inHall;
+        const clubSinMaq1 = !!(this.inClub && (!this.clubMatchActive || this.clubMatchKind !== 'ai' || (this.rules && this.rules.state === 'over')));
+        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq1;
         // visor del rival: presencia mínima a partir de la CABEZA del packet
         if (!this._netVisor) {
           const vg = new THREE.SphereGeometry(0.06, 12, 10);
@@ -53091,7 +53149,8 @@ class PingPongGame {
           this.aiPaddleMesh.position.lerp(netTmpP, f);
           this.aiPaddleMesh.quaternion.slerp(netTmpQ, f);
         }
-        this.aiPaddleMesh.visible = !this.inHall;   // r23: silencio visual en la visita
+        const clubSinMaq2 = !!(this.inClub && (!this.clubMatchActive || this.clubMatchKind !== 'ai' || (this.rules && this.rules.state === 'over')));
+        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq2;   // r23: silencio visual en la visita
       }
     } else if (this._avVrMirror && !this.doblesActivo) {
       if (!frozen && !menuFrozen && typeof this._avActualizarEspejoVR === 'function') {
@@ -53444,6 +53503,12 @@ class PingPongGame {
 
     // CLUB2 · teletransporte VR, pantalla relax y rayo interactivo del Club 3D
     if (this.inClub && this.clubSocial) {
+      if (this.clubMatchActive && this.rules && this.rules.state === 'over' && this.clubSocial._matchFocus) {
+        this.clubSocial.setMatchFocus(false);
+        if (this.hemi) this.hemi.intensity = 0.34;
+        if (this.ambLight) this.ambLight.intensity = 0.22;
+        if (this.dirLight) this.dirLight.intensity = 0.72;
+      }
       try { this.clubSocial.update(dt); } catch { /* cosmético */ }
     }
 
@@ -53749,6 +53814,15 @@ class PingPongGame {
    *  Dummy_P001..P009, logros Dummy_t001..t048, muro Player1..Player10,
    *  LOGO_CLUB, PantallaRelax, Terreno y Pantalla_Estrategias.
    * ===================================================================== */
+  createClubPaddleVisual() {
+    if (!this.paddleModelRef || typeof makePaddleVisual !== 'function') return null;
+    try {
+      return makePaddleVisual(this.paddleModelRef, 'grip');
+    } catch {
+      return null;
+    }
+  }
+
   enterClub() {
     if (this.inClub) return;
     if (this.inHall) this.exitHall();
@@ -53757,29 +53831,57 @@ class PingPongGame {
     }
     if (!this.clubSocial) {
       this.tableCenterZ = DIMS.tableCenterZ;
+      this.tableTopY = DIMS.tableTopY;
       this.clubSocial = new ClubSocialScene(this);
       try { window.__PP_CLUB = this.clubSocial; } catch { /* */ }
     }
     this.inClub = true;
     this.clubMatchActive = false;
+    this.clubMatchKind = null;
     this.closeMenu();
     if (this.roomGroup) this.roomGroup.visible = false;
     if (this.hallGroup) this.hallGroup.visible = false;
-    // Reparentar mesa a this.scene para que quede fija sobre Dummy_Mesa al teletransportarse
+    // Guardar e instalar iluminacion tenue de lounge (0 PointLights)
+    if (!this._clubSavedLights) {
+      this._clubSavedLights = {
+        hemi: this.hemi ? this.hemi.intensity : 1.05,
+        amb: this.ambLight ? this.ambLight.intensity : 0.55,
+        dir: this.dirLight ? this.dirLight.intensity : 2.4,
+      };
+    }
+    if (this.hemi) this.hemi.intensity = 0.34;
+    if (this.ambLight) this.ambLight.intensity = 0.22;
+    if (this.dirLight) this.dirLight.intensity = 0.72;
+    // Reparentar mesa y marcador a this.scene para que permanezcan fijos al moverse/girar
     if (this.tableGroup && this.tableGroup.parent !== this.scene) {
       this.scene.add(this.tableGroup);
       this.tableGroup.visible = true;
     }
+    if (this.scoreboardGroup && this.scoreboardGroup.parent !== this.scene) {
+      this._clubSavedSb = {
+        pos: this.scoreboardGroup.position.clone(),
+        rot: this.scoreboardGroup.rotation.clone(),
+        scale: this.scoreboardGroup.scale.clone(),
+      };
+      this.scene.add(this.scoreboardGroup);
+      this.scoreboardGroup.position.set(0, 2.25, DIMS.tableCenterZ - 2.30);
+      this.scoreboardGroup.rotation.set(0, 0, 0);
+      this.scoreboardGroup.scale.setScalar(0.82);
+      this.scoreboardGroup.visible = true;
+    }
     for (const m of this.paddleMounts || []) if (m) m.visible = false;
+    if (this.aiPaddleMesh) this.aiPaddleMesh.visible = false;
+    if (this._avatGlb && this._avatGlb.root) this._avatGlb.root.visible = false;
     this._hallResetBall(true);
     try { this.setArenaEnvironment('club'); } catch { /* */ }
     this.clubSocial.enter();
     if (this.rules) this.rules.message = T('club_enter_msg');
   }
 
-  startClubMatch() {
+  startClubMatch(kind = 'ai') {
     if (!this.inClub) return;
     this.clubMatchActive = true;
+    this.clubMatchKind = kind;
     if (this.rig) {
       this.rig.position.set(0, 0, 0);
       this.rig.rotation.set(0, 0, 0);
@@ -53788,6 +53890,11 @@ class PingPongGame {
       this.rig.add(this.tableGroup);
       this.tableGroup.visible = true;
     }
+    if (this.scoreboardGroup) this.scoreboardGroup.visible = true;
+    if (this.clubSocial) this.clubSocial.setMatchFocus(true);
+    if (this.hemi) this.hemi.intensity = 0.42;
+    if (this.ambLight) this.ambLight.intensity = 0.24;
+    if (this.dirLight) this.dirLight.intensity = 1.65;
     this._hallResetBall(false);
     for (let k = 0; k < 2; k++) {
       if (this.paddleMounts[k]) this.paddleMounts[k].visible = !this.tutPalaOculta && k === this.paddleHand;
@@ -53802,14 +53909,24 @@ class PingPongGame {
   stopClubMatch() {
     if (!this.inClub) return;
     this.clubMatchActive = false;
+    this.clubMatchKind = null;
     if (this.tableGroup && this.tableGroup.parent !== this.scene) {
       this.scene.add(this.tableGroup);
       this.tableGroup.visible = true;
     }
     for (const m of this.paddleMounts || []) if (m) m.visible = false;
+    if (this.aiPaddleMesh) this.aiPaddleMesh.visible = false;
+    if (this._avatGlb && this._avatGlb.root) this._avatGlb.root.visible = false;
     this._hallResetBall(true);
-    if (this.clubSocial && this.rig) {
-      this.rig.position.set(0, 0, DIMS.tableCenterZ + 3.2);
+    if (this.clubSocial) {
+      this.clubSocial.setMatchFocus(false);
+      this.clubSocial.releaseSeat('local');
+    }
+    if (this.hemi) this.hemi.intensity = 0.34;
+    if (this.ambLight) this.ambLight.intensity = 0.22;
+    if (this.dirLight) this.dirLight.intensity = 0.72;
+    if (this.rig) {
+      this.rig.position.set(0, 0, DIMS.tableCenterZ + 2.8);
       this.rig.rotation.set(0, 0, 0);
     }
   }
@@ -53818,10 +53935,26 @@ class PingPongGame {
     if (!this.inClub) return;
     this.inClub = false;
     this.clubMatchActive = false;
+    this.clubMatchKind = null;
     if (this.clubSocial) this.clubSocial.exit();
     if (this.tableGroup && this.rig && this.tableGroup.parent !== this.rig) {
       this.rig.add(this.tableGroup);
       this.tableGroup.visible = true;
+    }
+    if (this.scoreboardGroup && this.rig && this.scoreboardGroup.parent !== this.rig) {
+      this.rig.add(this.scoreboardGroup);
+      if (this._clubSavedSb) {
+        this.scoreboardGroup.position.copy(this._clubSavedSb.pos);
+        this.scoreboardGroup.rotation.copy(this._clubSavedSb.rot);
+        this.scoreboardGroup.scale.copy(this._clubSavedSb.scale);
+      }
+      this._clubSavedSb = null;
+    }
+    if (this._clubSavedLights) {
+      if (this.hemi) this.hemi.intensity = this._clubSavedLights.hemi;
+      if (this.ambLight) this.ambLight.intensity = this._clubSavedLights.amb;
+      if (this.dirLight) this.dirLight.intensity = this._clubSavedLights.dir;
+      this._clubSavedLights = null;
     }
     if (this.rig) {
       this.rig.position.set(0, 0, 0);
@@ -55099,13 +55232,14 @@ class PingPongGame {
      * RE-ENCIENDÍA la pala cada frame (el dueño veía una pala muerta junto
      * a la máquina que no hace nada) — el cuerpo/avatar sigue con SUS guardias
      * (activoCuerpo) y el resto de estancias queda intacto. */
-    const palaBase = !this.inHall && !this.trainV3 &&
+    const clubSinMaquina = !!(this.inClub && (!this.clubMatchActive || this.clubMatchKind !== 'ai' || (this.rules && this.rules.state === 'over')));
+    const palaBase = !this.inHall && !clubSinMaquina && !this.trainV3 &&
       !(this.champs && this.champs.testActive);
 
     /* — VISIBILIDAD: partida viva (XR/online/test 2D) — jamás hall,
      * entrenamiento, calibración de pala, dobles ni prueba del champ. */
     const activo = (this.renderer.xr.isPresenting || this.net.online ||
-      window.__pp2DPlay === true) && !this.inHall && !this.trainV3 &&
+      window.__pp2DPlay === true) && !this.inHall && !clubSinMaquina && !this.trainV3 &&
       !this.calibPala && !this.doblesActivo &&
       !(this.champs && this.champs.testActive);
     // v3.11.2-AVT4 · fase 226 · CONMUTADOR del dueño (Ajustes › Visuales

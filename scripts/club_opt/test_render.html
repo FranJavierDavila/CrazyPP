@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- CLUB1 · verificación visual del CLUB.glb optimizado (pipeline AAA-7 real del repo) -->
+<html>
+<head><meta charset="utf-8"><title>test club</title>
+<style>body{margin:0;background:#000}#log{color:#0f0;font:12px monospace;position:fixed;top:0;left:0;z-index:9;white-space:pre}</style>
+</head>
+<body>
+<div id="log"></div>
+<script type="module">
+const log = (m) => { document.getElementById('log').textContent += m + '\n'; };
+window.__CLUB_LISTO = false;
+window.__CLUB_ERROR = null;
+try {
+  const THREE = await import('/vendor/three/build/three.module.js');
+  const { GLTFLoader } = await import('/vendor/three/addons/loaders/GLTFLoader.js');
+  const { KTX2Loader } = await import('/vendor/three/addons/loaders/KTX2Loader.js');
+  const { MeshoptDecoder } = await import('/vendor/three/addons/libs/meshopt_decoder.module.js');
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: false });
+  renderer.setSize(960, 540);
+  renderer.setPixelRatio(1);
+  document.body.appendChild(renderer.domElement);
+
+  const ktx2 = new KTX2Loader().setTranscoderPath('/vendor/three/addons/libs/basis/').detectSupport(renderer);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a0c10);
+  const camera = new THREE.PerspectiveCamera(70, 960 / 540, 0.05, 60);
+
+  // iluminación de la casa (AAA: Hemi+Ambient+emisivos, 0 PointLights)
+  scene.add(new THREE.HemisphereLight(0xfff6e0, 0x33302a, 2.2));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+  const dir = new THREE.DirectionalLight(0xffffff, 1.4);
+  dir.position.set(3, 6, 2);
+  scene.add(dir);
+
+  const gltf = await loader.loadAsync('/assets/club/CLUB.glb');
+  const club = gltf.scene;
+  scene.add(club);
+  club.updateMatrixWorld(true);
+
+  // informe en ventana
+  let meshes = 0, tris = 0, ktx2n = 0, std = 0, lamb = 0, basic = 0;
+  const nombres = [];
+  club.traverse((o) => {
+    if (o.isMesh) {
+      meshes++;
+      const g = o.geometry;
+      tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+      const m = o.material;
+      if (m.map && m.map.source && /ktx2/i.test(m.map.sourceDataURI || m.map.userData.mimeType || '')) ktx2n++;
+      if (m.type === 'MeshStandardMaterial') std++; else if (m.type === 'MeshLambertMaterial') lamb++; else basic++;
+      nombres.push(o.parent && o.parent.name || o.name);
+    }
+  });
+  window.__CLUB_INFORME = { meshes, tris: Math.round(tris), std, lamb, basic, nombres: nombres.slice(0, 20) };
+  log('OK carga · meshes=' + meshes + ' tris=' + Math.round(tris) + ' std=' + std + ' lamb=' + lamb + ' basic=' + basic);
+
+  const tomas = [
+    ['A_logo', [0, 1.60, 3.0], [0, 2.2, -5.0]],
+    ['B_muro', [0, 1.60, -2.0], [6.9, 2.6, -1.5]],
+    ['C_relax', [0, 1.60, 0.0], [-6.9, 2.4, 2.1]],
+    ['D_estrategia', [0, 1.60, -3.0], [3.7, 2.7, 7.0]],
+    ['E_suelo', [0, 1.60, -1.5], [3.9, 0.05, 2.7]],
+  ];
+  window.__TOMAS = {};
+  for (const [k, p, t] of tomas) {
+    camera.position.set(...p);
+    camera.lookAt(...t);
+    renderer.render(scene, camera);
+    await new Promise((r) => setTimeout(r, 60));
+    const shot = renderer.domElement.toDataURL('image/jpeg', 0.85);
+    window.__TOMAS[k] = shot;
+    log('toma ' + k);
+  }
+  window.__CLUB_LISTO = true;
+} catch (e) {
+  window.__CLUB_ERROR = String(e && e.stack || e);
+  log('ERROR: ' + window.__CLUB_ERROR);
+}
+</script>
+</body>
+</html>

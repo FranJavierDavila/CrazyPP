@@ -65,6 +65,11 @@ const MATCH_ANCHORS = [
   { id: 'mesa_b', label: 'Lado B', side: 'b', pos: [ 1.60, 0.025, -1.50], rigY: 0 },
 ];
 
+// Espejo de Avatar 3D en la pared +X libre (local z in [-4.5, -2.1], 0 vertices de muebles)
+const MIRROR_SEATS = [
+  { id: 'espejo', label: 'Espejo Avatar', pos: [5.05, 0.025, -3.35], rigY: 0, lookLocal: [6.88, 1.55, -3.35] },
+];
+
 const DEFAULT_CLUB_INFO = {
   id: 'club-local',
   slug: 'crazypp-club',
@@ -277,11 +282,35 @@ export class ClubSocialScene {
     this._relaxTimer = 0;
     this._relaxLastDraw = 0;
 
-    // Presencia remota (hasta 9 companeros)
-    this._peerAvatars = [];
+    // Espejo interactivo de Avatar 3D (pared +X libre, 0 render targets)
+    this._mirrorGroup = null;
+    this._mirrorAvatarRoot = null;
+    this._mirrorModel = null;
+    this._mirrorSkinId = null;
+    this._mirrorLoading = false;
+    this._mirrorBones = null;
+    this._mirrorHeaderCv = null;
+    this._mirrorHeaderTex = null;
+    this._mirrorBgTex = null;
+    this._mirrorGlassTex = null;
+    this._mirrorFrameMats = [];
+
+    // Presencia remota adaptativa (Bloque 3: hasta 9 companeros, LOD0/LOD1)
+    this._peerSlots = [];
+    this._peerLod1BodyGeo = null;
+    this._peerLod1HeadGeo = null;
+    this._peerLod1BodyMat = null;
+    this._peerLod1HeadMat = null;
     this._peerGroup = new THREE.Group();
     this._peerGroup.name = 'ppClubPeers';
     this.root.add(this._peerGroup);
+    this._localPoseOut = {
+      x: 0, y: 0, z: 0, yaw: 0, headY: 1.6, seatId: null, inMatch: false, avatar3dId: 'maquina', displayName: 'Jugador',
+    };
+
+    // Stream SSE opcional del Hub (presencia y muro en vivo)
+    this._clubStream = null;
+    this._clubStreamSlug = '';
 
     // Teletransporte VR y laser (renderOrder >= 9997, groupOrder = 0 — AAA-7E)
     this._arcLine = null;
@@ -302,6 +331,8 @@ export class ClubSocialScene {
     this._vTmp2 = new THREE.Vector3();
     this._vTmp3 = new THREE.Vector3();
     this._qTmp = new THREE.Quaternion();
+    this._qTmp2 = new THREE.Quaternion();
+    this._eTmp = new THREE.Euler(0, 0, 0, 'YXZ');
     this._matDummy = new THREE.Object3D();
 
     // Controles 2D escritorio
@@ -439,6 +470,7 @@ export class ClubSocialScene {
   /** Actualiza textos dinamicos del Club cuando cambia el idioma del juego. */
   refreshLanguage() {
     this._paintVsAiButton();
+    this._paintMirrorHeader();
     this._paintStrategyScreen();
     if (this._relaxCtx) this._paintRelaxFrame(this._relaxTimer);
   }
@@ -465,10 +497,12 @@ export class ClubSocialScene {
               this._buildZoneGlows();
               this._buildInteractives();
               this._buildWallAudioButtons();
+              this._buildAvatarMirror();
               this._buildTrophyShelf();
               this._buildConquestBoard();
               this._applyDefaultClubState();
               this.setMatchFocus(this._matchFocus);
+              this._syncMirrorAvatar();
               this.syncFromHub();
               resolve(true);
             } catch (err) {
@@ -725,6 +759,7 @@ export class ClubSocialScene {
     for (const s of BLEACHER_SEATS) addSeat(s, 'grada', 0x35c8ff);
     for (const s of SOFA_SEATS) addSeat(s, 'sofa', 0xffd257);
     for (const m of MATCH_ANCHORS) addSeat(m, 'mesa', 0x51cf66);
+    for (const e of MIRROR_SEATS) addSeat(e, 'espejo', 0xb197fc);
 
     // Estanteria Dummy_P001..Dummy_P009 con las PALAS REALES del juego (sin modelos inventados)
     const slotGeo = new THREE.RingGeometry(0.05, 0.064, 16);
@@ -1334,10 +1369,339 @@ export class ClubSocialScene {
         this.syncMembers(mapped);
       }
       this.ensureLocalPlayerOnWall();
+      this._connectClubStream();
       return true;
     } catch {
       this.ensureLocalPlayerOnWall();
       return false;
+    }
+  }
+
+  /* ================== ESPEJO 3D DE AVATAR (pared +X libre, 0 render targets) ================== */
+
+  _buildAvatarMirror() {
+    if (this._mirrorGroup) return;
+    const grp = new THREE.Group();
+    grp.name = 'clubAvatarMirror';
+
+    // Panel trasero reflectante oscuro (1.56 x 2.26 m) en pared +X
+    const bgCv = document.createElement('canvas');
+    bgCv.width = 256; bgCv.height = 384;
+    const bc = bgCv.getContext('2d');
+    const gr = bc.createLinearGradient(0, 0, 0, 384);
+    gr.addColorStop(0, '#10203a');
+    gr.addColorStop(0.55, '#193152');
+    gr.addColorStop(1, '#0c1626');
+    bc.fillStyle = gr;
+    bc.fillRect(0, 0, 256, 384);
+    bc.fillStyle = 'rgba(130, 195, 255, 0.08)';
+    bc.beginPath(); bc.moveTo(0, 70); bc.lineTo(140, 0); bc.lineTo(220, 0); bc.lineTo(0, 160); bc.closePath(); bc.fill();
+    bc.beginPath(); bc.moveTo(60, 384); bc.lineTo(256, 210); bc.lineTo(256, 275); bc.lineTo(130, 384); bc.closePath(); bc.fill();
+    const bgTex = new THREE.CanvasTexture(bgCv);
+    bgTex.colorSpace = THREE.SRGBColorSpace;
+    bgTex.minFilter = THREE.LinearMipmapLinearFilter;
+    bgTex.anisotropy = 4;
+    this._mirrorBgTex = bgTex;
+
+    const back = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.56, 2.26),
+      new THREE.MeshBasicMaterial({ map: bgTex }),
+    );
+    back.position.set(6.88, 1.18, -3.35);
+    back.rotation.y = -Math.PI / 2;
+    grp.add(back);
+
+    // Nicho lateral oscuro (sin luces dinamicas)
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x18202c });
+    const sideGeo = new THREE.BoxGeometry(0.66, 2.30, 0.06);
+    const sideL = new THREE.Mesh(sideGeo, wallMat);
+    sideL.position.set(6.55, 1.18, -3.35 - 0.80);
+    grp.add(sideL);
+    const sideR = new THREE.Mesh(sideGeo, wallMat);
+    sideR.position.set(6.55, 1.18, -3.35 + 0.80);
+    grp.add(sideR);
+    const topBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 1.66), wallMat);
+    topBox.position.set(6.55, 2.34, -3.35);
+    grp.add(topBox);
+    const baseBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.08, 1.66), wallMat);
+    baseBox.position.set(6.55, 0.04, -3.35);
+    grp.add(baseBox);
+
+    // Marco dorado elegante
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.28, metalness: 0.82 });
+    const trimV = new THREE.BoxGeometry(0.05, 2.34, 0.06);
+    const trimH = new THREE.BoxGeometry(0.05, 0.06, 1.68);
+    const tL = new THREE.Mesh(trimV, goldMat); tL.position.set(6.22, 1.18, -3.35 - 0.80); grp.add(tL);
+    const tR = new THREE.Mesh(trimV, goldMat); tR.position.set(6.22, 1.18, -3.35 + 0.80); grp.add(tR);
+    const tT = new THREE.Mesh(trimH, goldMat); tT.position.set(6.22, 2.34, -3.35); grp.add(tT);
+    const tB = new THREE.Mesh(trimH, goldMat); tB.position.set(6.22, 0.04, -3.35); grp.add(tB);
+    this._mirrorFrameMats = [wallMat, goldMat];
+
+    // Contenedor del clon reflejado del propio avatar 3D (mira a -X hacia el usuario)
+    const avRoot = new THREE.Group();
+    avRoot.name = 'clubMirrorAvatarRoot';
+    avRoot.position.set(6.56, 0.05, -3.35);
+    avRoot.rotation.set(0, -Math.PI / 2, 0);
+    avRoot.visible = false;
+    grp.add(avRoot);
+    this._mirrorAvatarRoot = avRoot;
+
+    // Cristal translucido frontal con sutil brillo diagonal
+    const gCv = document.createElement('canvas');
+    gCv.width = 256; gCv.height = 384;
+    const gc = gCv.getContext('2d');
+    gc.clearRect(0, 0, 256, 384);
+    const sheen = gc.createLinearGradient(0, 0, 256, 384);
+    sheen.addColorStop(0.0, 'rgba(200,232,255,0.22)');
+    sheen.addColorStop(0.28, 'rgba(200,232,255,0.03)');
+    sheen.addColorStop(0.50, 'rgba(255,255,255,0.16)');
+    sheen.addColorStop(0.62, 'rgba(200,232,255,0.02)');
+    sheen.addColorStop(1.0, 'rgba(130,190,255,0.10)');
+    gc.fillStyle = sheen;
+    gc.fillRect(0, 0, 256, 384);
+    const gTex = new THREE.CanvasTexture(gCv);
+    gTex.colorSpace = THREE.SRGBColorSpace;
+    this._mirrorGlassTex = gTex;
+    const glass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.50, 2.20),
+      new THREE.MeshBasicMaterial({ map: gTex, transparent: true, opacity: 0.72, depthWrite: false }),
+    );
+    glass.position.set(6.22, 1.18, -3.35);
+    glass.rotation.y = -Math.PI / 2;
+    glass.renderOrder = 3;
+    grp.add(glass);
+
+    // Cabecera superior bilingue
+    const hCv = document.createElement('canvas');
+    hCv.width = 512; hCv.height = 88;
+    this._mirrorHeaderCv = hCv;
+    const hTex = new THREE.CanvasTexture(hCv);
+    hTex.colorSpace = THREE.SRGBColorSpace;
+    hTex.minFilter = THREE.LinearMipmapLinearFilter;
+    hTex.anisotropy = 4;
+    this._mirrorHeaderTex = hTex;
+    const hdr = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.24, 0.21),
+      new THREE.MeshBasicMaterial({ map: hTex, transparent: true, depthWrite: false }),
+    );
+    hdr.position.set(6.20, 2.48, -3.35);
+    hdr.rotation.y = -Math.PI / 2;
+    hdr.renderOrder = 69;
+    grp.add(hdr);
+
+    this.root.add(grp);
+    this._mirrorGroup = grp;
+    this._paintMirrorHeader();
+  }
+
+  _paintMirrorHeader() {
+    const cv = this._mirrorHeaderCv;
+    if (!cv || !this._mirrorHeaderTex) return;
+    const c = cv.getContext('2d');
+    const en = _getLang() === 'en';
+    c.clearRect(0, 0, 512, 88);
+    _drawRoundedRect(c, 6, 8, 500, 72, 18);
+    c.fillStyle = 'rgba(10,20,38,0.88)';
+    c.fill();
+    c.lineWidth = 4;
+    c.strokeStyle = '#b197fc';
+    c.stroke();
+    c.fillStyle = '#f3efff';
+    c.font = '800 28px Outfit, system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(en ? 'MIRROR · YOUR 3D AVATAR' : 'ESPEJO · TU AVATAR 3D', 256, 45);
+    this._mirrorHeaderTex.needsUpdate = true;
+  }
+
+  _resolveAvatarUrl(avId) {
+    const g = this.game;
+    const def = (g && typeof g._av3Def === 'function') ? g._av3Def(avId) : null;
+    return (def && def.url) ? def.url : 'assets/avatares/maquina.glb';
+  }
+
+  _disposeObject3D(obj) {
+    if (!obj) return;
+    obj.traverse((o) => {
+      if (!o.isMesh) return;
+      try { if (o.geometry) o.geometry.dispose(); } catch { /* */ }
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m) continue;
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) {
+          try { if (m[k]) m[k].dispose(); } catch { /* */ }
+        }
+        try { m.dispose(); } catch { /* */ }
+      }
+    });
+  }
+
+  _loadNormalizedAvatarGLB(avId, onReady) {
+    const url = this._resolveAvatarUrl(avId);
+    const loader = createOptimizedGLTFLoader(this.game && this.game.renderer ? this.game.renderer : null);
+    const isQ2 = !!(this.game && this.game.perf && this.game.perf.isQ2);
+    const maxAniso = isQ2 ? 2 : 4;
+    loader.load(
+      url,
+      (gltf) => {
+        try {
+          const model = gltf && gltf.scene;
+          if (!model) { onReady(null, null); return; }
+          const bones = {};
+          model.traverse((o) => {
+            if (o.isBone || /mixamorig:/i.test(o.name || '')) {
+              const nm = String(o.name || '');
+              const match = nm.match(/(?:mixamorig:)?(Head|Neck|LeftArm|RightArm|LeftForeArm|RightForeArm)$/i);
+              if (match) {
+                const key = match[1].toLowerCase();
+                if (!bones[key]) bones[key] = { bone: o, rest: o.quaternion.clone() };
+              }
+            }
+            if (!o.isMesh) return;
+            o.castShadow = false;
+            o.receiveShadow = false;
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (const m of mats) {
+              if (!m) continue;
+              if (m.map) m.map.anisotropy = Math.min(maxAniso, m.map.anisotropy || maxAniso);
+            }
+          });
+          // Normalizar altura a 1.72 m con pies apoyados en y = 0
+          const box = new THREE.Box3().setFromObject(model);
+          const sz = new THREE.Vector3();
+          box.getSize(sz);
+          if (sz.y > 0.05 && Number.isFinite(sz.y)) {
+            const sc = 1.72 / sz.y;
+            model.scale.setScalar(sc);
+            model.updateMatrixWorld(true);
+            const box2 = new THREE.Box3().setFromObject(model);
+            model.position.y -= box2.min.y;
+            const cx = (box2.min.x + box2.max.x) * 0.5;
+            const cz = (box2.min.z + box2.max.z) * 0.5;
+            model.position.x -= cx;
+            model.position.z -= cz;
+          }
+          onReady(model, bones);
+        } catch {
+          onReady(null, null);
+        }
+      },
+      undefined,
+      () => onReady(null, null),
+    );
+  }
+
+  _syncMirrorAvatar() {
+    if (!this._mirrorAvatarRoot || this._mirrorLoading) return;
+    const g = this.game;
+    const avId = (g && typeof g.miAvatar3DId === 'function') ? g.miAvatar3DId() : 'maquina';
+    if (this._mirrorModel && this._mirrorSkinId === avId) return;
+    this._mirrorLoading = true;
+    this._loadNormalizedAvatarGLB(avId, (model, bones) => {
+      this._mirrorLoading = false;
+      if (!this._mirrorAvatarRoot) {
+        this._disposeObject3D(model);
+        return;
+      }
+      if (this._mirrorModel) {
+        this._mirrorAvatarRoot.remove(this._mirrorModel);
+        this._disposeObject3D(this._mirrorModel);
+        this._mirrorModel = null;
+        this._mirrorBones = null;
+      }
+      if (!model) return;
+      this._mirrorModel = model;
+      this._mirrorSkinId = avId;
+      this._mirrorBones = bones;
+      this._mirrorAvatarRoot.add(model);
+    });
+  }
+
+  _updateAvatarMirror() {
+    const ar = this._mirrorAvatarRoot;
+    const g = this.game;
+    if (!ar || !g) return;
+    if (g.clubMatchActive || !this._mirrorModel) {
+      if (ar.visible) ar.visible = false;
+      return;
+    }
+    const cam = (g.renderer?.xr?.isPresenting && g.renderer.xr.getCamera) ? g.renderer.xr.getCamera() : g.camera;
+    if (!cam) return;
+    cam.getWorldPosition(this._vTmp1);
+    this.root.worldToLocal(this._vTmp1);
+    const dist = Math.hypot(this._vTmp1.x - 6.22, this._vTmp1.z + 3.35);
+    if (dist > 5.5) {
+      if (ar.visible) ar.visible = false;
+      return;
+    }
+    ar.visible = true;
+    ar.position.z = THREE.MathUtils.clamp(this._vTmp1.z, -3.78, -2.92);
+    ar.position.y = 0.05 + THREE.MathUtils.clamp(this._vTmp1.y - 1.58, -0.32, 0.14);
+
+    // Reflejo de cabeza/cuello y brazos (Zero-GC)
+    const bones = this._mirrorBones;
+    if (!bones) return;
+    cam.getWorldQuaternion(this._qTmp);
+    this._eTmp.setFromQuaternion(this._qTmp, 'YXZ');
+    const yawMirror = THREE.MathUtils.clamp(-this._eTmp.y * 0.45, -0.45, 0.45);
+    const pitchMirror = THREE.MathUtils.clamp(this._eTmp.x * 0.45, -0.30, 0.30);
+    if (bones.head) {
+      this._qTmp2.setFromEuler(this._eTmp.set(pitchMirror * 0.7, yawMirror * 0.7, 0, 'YXZ'));
+      bones.head.bone.quaternion.copy(bones.head.rest).multiply(this._qTmp2);
+    }
+    if (bones.neck) {
+      this._qTmp2.setFromEuler(this._eTmp.set(pitchMirror * 0.3, yawMirror * 0.3, 0, 'YXZ'));
+      bones.neck.bone.quaternion.copy(bones.neck.rest).multiply(this._qTmp2);
+    }
+    if (g.renderer?.xr?.isPresenting && g.grips) {
+      const headY = this._vTmp1.y;
+      // Espejo real: mando derecho (1) mueve brazo izquierdo del reflejo y viceversa
+      const rGrip = g.grips[1];
+      const lGrip = g.grips[0];
+      if (bones.leftarm && rGrip && g.connected && g.connected[1]) {
+        rGrip.getWorldPosition(this._vTmp2);
+        this.root.worldToLocal(this._vTmp2);
+        const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
+        this._qTmp2.setFromEuler(this._eTmp.set(-lift, 0, -lift * 0.25, 'YXZ'));
+        bones.leftarm.bone.quaternion.copy(bones.leftarm.rest).multiply(this._qTmp2);
+      }
+      if (bones.rightarm && lGrip && g.connected && g.connected[0]) {
+        lGrip.getWorldPosition(this._vTmp2);
+        this.root.worldToLocal(this._vTmp2);
+        const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
+        this._qTmp2.setFromEuler(this._eTmp.set(-lift, 0, lift * 0.25, 'YXZ'));
+        bones.rightarm.bone.quaternion.copy(bones.rightarm.rest).multiply(this._qTmp2);
+      }
+    }
+  }
+
+  /* ================== STREAM SSE DEL HUB (presencia en vivo) ================== */
+
+  _connectClubStream() {
+    if (typeof EventSource !== 'function') return;
+    const slug = (this.clubInfo && this.clubInfo.slug) || '';
+    if (!slug || slug === 'crazypp-club') return;
+    if (this._clubStream && this._clubStreamSlug === slug) return;
+    this._disconnectClubStream();
+    try {
+      const base = (typeof window !== 'undefined' && window.PP_HUB_URL) ? window.PP_HUB_URL.replace(/\/$/, '') : '';
+      const url = base ? `${base}/api/clubs/${encodeURIComponent(slug)}/stream` : `/api/clubs/${encodeURIComponent(slug)}/stream`;
+      const es = new EventSource(url);
+      const refresh = () => { if (this.active) this.syncFromHub(); };
+      es.addEventListener('presence', refresh);
+      es.addEventListener('member_joined', refresh);
+      es.addEventListener('member_left', refresh);
+      es.onerror = () => { /* degradacion silenciosa si 401/offline */ };
+      this._clubStream = es;
+      this._clubStreamSlug = slug;
+    } catch { /* sin stream */ }
+  }
+
+  _disconnectClubStream() {
+    if (this._clubStream) {
+      try { this._clubStream.close(); } catch { /* */ }
+      this._clubStream = null;
+      this._clubStreamSlug = '';
     }
   }
 
@@ -1349,7 +1713,11 @@ export class ClubSocialScene {
     if (this._vsAiBtn) this._vsAiBtn.visible = false;
     this._paintVsAiButton();
     this.load().then(() => {
-      if (this.active) this.ensureLocalPlayerOnWall();
+      if (this.active) {
+        this.ensureLocalPlayerOnWall();
+        this._syncMirrorAvatar();
+        this._connectClubStream();
+      }
     });
     if (!this._desktopBound && typeof window !== 'undefined') {
       window.addEventListener('keydown', this._onKeyDown);
@@ -1370,6 +1738,8 @@ export class ClubSocialScene {
     this.active = false;
     this.root.visible = false;
     this._hoveredHit = null;
+    this._disconnectClubStream();
+    if (this._mirrorAvatarRoot) this._mirrorAvatarRoot.visible = false;
     this.releaseSeat('local');
     this.setMatchFocus(false);
     if (this._vsAiBtn) this._vsAiBtn.visible = false;
@@ -1461,9 +1831,11 @@ export class ClubSocialScene {
       if (g.rules) {
         g.rules.message = action.kind === 'sofa'
           ? (_getLang() === 'en' ? 'Seated on the sofa · Relax Zone' : 'Sentado en el sofá · Zona Relax')
-          : action.kind === 'mesa'
-            ? (_getLang() === 'en' ? `At table (${def.label}) · Ready to play or commentate` : `En la mesa (${def.label}) · Listo para jugar o comentar`)
-            : (_getLang() === 'en' ? `Seated at ${def.label} · Match view` : `Sentado en ${def.label} · Vista de partido`);
+          : action.kind === 'espejo'
+            ? (_getLang() === 'en' ? 'Facing your 3D avatar mirror' : 'Frente al espejo de tu avatar 3D')
+            : action.kind === 'mesa'
+              ? (_getLang() === 'en' ? `At table (${def.label}) · Ready to play or commentate` : `En la mesa (${def.label}) · Listo para jugar o comentar`)
+              : (_getLang() === 'en' ? `Seated at ${def.label} · Match view` : `Sentado en ${def.label} · Vista de partido`);
       }
       try { g.audio?.playOsc?.(520, 740, 0.08, 'sine', 0.1, 0); } catch { /* */ }
       return true;
@@ -1791,42 +2163,207 @@ export class ClubSocialScene {
     if (this._vsAiBtn) this._vsAiBtn.scale.setScalar(this._hoveredHit === this._vsAiBtn ? 1.08 : 1.0);
     if (this._wallMusBtn) this._wallMusBtn.scale.setScalar(this._hoveredHit === this._wallMusBtn ? 1.08 : 1.0);
     if (this._wallVozBtn) this._wallVozBtn.scale.setScalar(this._hoveredHit === this._wallVozBtn ? 1.08 : 1.0);
+    this._updateAvatarMirror();
+    this._updatePeers(dt);
+  }
+
+  /** Pose local compacta (Zero-GC) para transporte social 60 Hz jugadores / 15 Hz espectadores. */
+  getLocalClubPose() {
+    const g = this.game;
+    const out = this._localPoseOut;
+    if (!g || !g.rig) return out;
+    this._vTmp1.copy(g.rig.position);
+    this.root.worldToLocal(this._vTmp1);
+    out.x = +this._vTmp1.x.toFixed(3);
+    out.y = +this._vTmp1.y.toFixed(3);
+    out.z = +this._vTmp1.z.toFixed(3);
+    out.yaw = +(g.rig.rotation.y - this.root.rotation.y).toFixed(3);
+    out.headY = (g.camera && g.camera.position) ? +g.camera.position.y.toFixed(3) : 1.6;
+    out.seatId = this._seatedId || null;
+    out.inMatch = !!g.clubMatchActive;
+    out.avatar3dId = (typeof g.miAvatar3DId === 'function') ? g.miAvatar3DId() : 'maquina';
+    try { out.displayName = (localStorage.getItem('pp_player_name') || '').trim() || 'Jugador'; } catch { out.displayName = 'Jugador'; }
+    return out;
+  }
+
+  _ensurePeerSharedAssets() {
+    if (!this._peerLod1BodyGeo) {
+      this._peerLod1BodyGeo = new THREE.CapsuleGeometry(0.17, 0.72, 6, 10);
+      this._peerLod1HeadGeo = new THREE.SphereGeometry(0.14, 10, 8);
+      this._peerLod1BodyMat = new THREE.MeshLambertMaterial({ color: 0x35c8ff });
+      this._peerLod1HeadMat = new THREE.MeshLambertMaterial({ color: 0xf4d2b6 });
+    }
+  }
+
+  _ensurePeerSlot(idx) {
+    this._ensurePeerSharedAssets();
+    while (this._peerSlots.length <= idx) {
+      const grp = new THREE.Group();
+      grp.visible = false;
+
+      const lod1 = new THREE.Group();
+      const body = new THREE.Mesh(this._peerLod1BodyGeo, this._peerLod1BodyMat);
+      body.position.y = 0.85;
+      lod1.add(body);
+      const head = new THREE.Mesh(this._peerLod1HeadGeo, this._peerLod1HeadMat);
+      head.position.y = 1.48;
+      lod1.add(head);
+      grp.add(lod1);
+
+      const lod0 = new THREE.Group();
+      lod0.visible = false;
+      grp.add(lod0);
+
+      const bCv = document.createElement('canvas');
+      bCv.width = 256; bCv.height = 64;
+      const bTex = new THREE.CanvasTexture(bCv);
+      bTex.colorSpace = THREE.SRGBColorSpace;
+      bTex.minFilter = THREE.LinearMipmapLinearFilter;
+      bTex.anisotropy = 4;
+      const badge = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.56, 0.14),
+        new THREE.MeshBasicMaterial({ map: bTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      badge.position.y = 1.92;
+      badge.renderOrder = 69;
+      grp.add(badge);
+
+      this._peerGroup.add(grp);
+      this._peerSlots.push({
+        id: null, group: grp, lod1Group: lod1, lod0Group: lod0, lod0Model: null, lod0SkinId: null, lod0Loading: false,
+        badgeMesh: badge, badgeCv: bCv, badgeTex: bTex, badgeName: '',
+        targetPos: new THREE.Vector3(), targetYaw: 0, seatId: null, inMatch: false, avatar3dId: 'maquina', throttleAcc: 0,
+      });
+    }
+    return this._peerSlots[idx];
+  }
+
+  _updatePeerBadge(slot, name, inMatch) {
+    const label = `${String(name || 'Miembro').slice(0, 14)}${inMatch ? ' 🏓' : ''}`;
+    if (slot.badgeName === label) return;
+    slot.badgeName = label;
+    const c = slot.badgeCv.getContext('2d');
+    c.clearRect(0, 0, 256, 64);
+    _drawRoundedRect(c, 4, 8, 248, 48, 14);
+    c.fillStyle = inMatch ? 'rgba(18,74,108,0.88)' : 'rgba(10,18,34,0.82)';
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = inMatch ? '#ffd257' : '#35c8ff';
+    c.stroke();
+    c.fillStyle = '#ffffff';
+    c.font = '700 22px Outfit, system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(label, 128, 33);
+    slot.badgeTex.needsUpdate = true;
+  }
+
+  _loadPeerLod0(slot, avId) {
+    if (slot.lod0Loading || (slot.lod0Model && slot.lod0SkinId === avId)) return;
+    slot.lod0Loading = true;
+    const targetId = slot.id;
+    this._loadNormalizedAvatarGLB(avId, (model) => {
+      slot.lod0Loading = false;
+      if (!model || slot.id !== targetId) {
+        this._disposeObject3D(model);
+        return;
+      }
+      if (slot.lod0Model) {
+        slot.lod0Group.remove(slot.lod0Model);
+        this._disposeObject3D(slot.lod0Model);
+      }
+      slot.lod0Model = model;
+      slot.lod0SkinId = avId;
+      slot.lod0Group.add(model);
+    });
   }
 
   syncPeerPositions(peers = []) {
     const capped = (Array.isArray(peers) ? peers : []).slice(0, CLUB_MAX_MEMBERS - 1);
-    while (this._peerAvatars.length < capped.length) {
-      const grp = new THREE.Group();
-      const body = new THREE.Mesh(
-        new THREE.CapsuleGeometry(0.18, 0.72, 6, 12),
-        new THREE.MeshLambertMaterial({ color: 0x35c8ff }),
-      );
-      body.position.y = 0.85;
-      grp.add(body);
-      const head = new THREE.Mesh(
-        new THREE.SphereGeometry(0.14, 12, 10),
-        new THREE.MeshLambertMaterial({ color: 0xf4d2b6 }),
-      );
-      head.position.y = 1.48;
-      grp.add(head);
-      this._peerGroup.add(grp);
-      this._peerAvatars.push(grp);
+    const seenIds = new Set();
+    for (let i = 0; i < capped.length; i++) {
+      const p = capped[i];
+      if (!p) continue;
+      const pid = String(p.id || ('peer_' + i));
+      seenIds.add(pid);
+      const slot = this._ensurePeerSlot(i);
+      slot.id = pid;
+      slot.group.visible = true;
+      slot.targetPos.set(p.x || 0, p.y || 0, p.z || 0);
+      if (Number.isFinite(p.yaw)) slot.targetYaw = p.yaw;
+      slot.inMatch = !!(p.inMatch || p.seatId === 'mesa_a' || p.seatId === 'mesa_b');
+      slot.avatar3dId = p.avatar3dId || 'maquina';
+      if (p.seatId !== slot.seatId) {
+        if (slot.seatId) this.releaseSeat(pid);
+        slot.seatId = p.seatId || null;
+        if (slot.seatId) this.occupySeat(slot.seatId, pid);
+      }
+      this._updatePeerBadge(slot, p.displayName || p.name, slot.inMatch);
     }
-    for (let i = 0; i < this._peerAvatars.length; i++) {
-      const av = this._peerAvatars[i];
-      if (i < capped.length && capped[i]) {
-        const p = capped[i];
-        av.visible = true;
-        av.position.set(p.x || 0, p.y || 0, p.z || 0);
-        if (Number.isFinite(p.yaw)) av.rotation.y = p.yaw;
+    for (let i = 0; i < this._peerSlots.length; i++) {
+      const slot = this._peerSlots[i];
+      if (i >= capped.length || !capped[i]) {
+        if (slot.id && !seenIds.has(slot.id)) {
+          this.onRemotePlayerLeft(slot.id);
+          slot.id = null;
+          slot.seatId = null;
+          slot.inMatch = false;
+        }
+        slot.group.visible = false;
+      }
+    }
+  }
+
+  _updatePeers(dt) {
+    if (!this._peerSlots.length || !this.game) return;
+    const isQ2 = !!(this.game.perf && this.game.perf.isQ2);
+    const maxLod0 = this._matchFocus ? 2 : (isQ2 ? 2 : 4);
+    const lod0Dist = isQ2 ? 3.0 : 4.5;
+    const specStep = (isQ2 || this._matchFocus) ? 0.10 : 0.066; // 10 Hz / 15 Hz
+    const cam = (this.game.renderer?.xr?.isPresenting && this.game.renderer.xr.getCamera) ? this.game.renderer.xr.getCamera() : this.game.camera;
+    if (cam) {
+      cam.getWorldPosition(this._vTmp1);
+      this.root.worldToLocal(this._vTmp1);
+    } else {
+      this._vTmp1.set(0, 1.5, 0);
+    }
+    let lod0Used = 0;
+    for (let i = 0; i < this._peerSlots.length; i++) {
+      const slot = this._peerSlots[i];
+      if (!slot.group.visible) continue;
+      if (slot.inMatch) {
+        const k = 1 - Math.exp(-22 * dt); // 60 Hz jugadores
+        slot.group.position.lerp(slot.targetPos, k);
+        slot.group.rotation.y += (slot.targetYaw - slot.group.rotation.y) * k;
       } else {
-        av.visible = false;
+        slot.throttleAcc += dt;
+        if (slot.throttleAcc >= specStep) {
+          const stepDt = slot.throttleAcc;
+          slot.throttleAcc = 0;
+          const k = 1 - Math.exp(-10 * stepDt);
+          slot.group.position.lerp(slot.targetPos, k);
+          slot.group.rotation.y += (slot.targetYaw - slot.group.rotation.y) * k;
+        }
+      }
+      if (cam) slot.badgeMesh.lookAt(cam.getWorldPosition(this._vTmp2));
+      const d = slot.group.position.distanceTo(this._vTmp1);
+      const wantLod0 = (slot.inMatch || d <= lod0Dist) && lod0Used < maxLod0;
+      if (wantLod0) {
+        lod0Used++;
+        this._loadPeerLod0(slot, slot.avatar3dId);
+        const hasReal = !!(slot.lod0Model && slot.lod0SkinId === slot.avatar3dId);
+        slot.lod0Group.visible = hasReal;
+        slot.lod1Group.visible = !hasReal;
+      } else {
+        slot.lod0Group.visible = false;
+        slot.lod1Group.visible = true;
       }
     }
   }
 
   dispose() {
     this.exit();
+    this._disconnectClubStream();
     if (this._logoTex) this._logoTex.dispose();
     if (this._stratTex) this._stratTex.dispose();
     if (this._relaxTex) this._relaxTex.dispose();
@@ -1836,6 +2373,19 @@ export class ClubSocialScene {
     if (this._wallMusTexOff) this._wallMusTexOff.dispose();
     if (this._wallVozTexOn) this._wallVozTexOn.dispose();
     if (this._wallVozTexOff) this._wallVozTexOff.dispose();
+    if (this._mirrorHeaderTex) this._mirrorHeaderTex.dispose();
+    if (this._mirrorBgTex) this._mirrorBgTex.dispose();
+    if (this._mirrorGlassTex) this._mirrorGlassTex.dispose();
+    if (this._mirrorModel) this._disposeObject3D(this._mirrorModel);
+    for (const m of this._mirrorFrameMats) { try { m.dispose(); } catch { /* */ } }
+    for (const s of this._peerSlots) {
+      if (s.badgeTex) s.badgeTex.dispose();
+      if (s.lod0Model) this._disposeObject3D(s.lod0Model);
+    }
+    if (this._peerLod1BodyGeo) this._peerLod1BodyGeo.dispose();
+    if (this._peerLod1HeadGeo) this._peerLod1HeadGeo.dispose();
+    if (this._peerLod1BodyMat) this._peerLod1BodyMat.dispose();
+    if (this._peerLod1HeadMat) this._peerLod1HeadMat.dispose();
     for (let i = 0; i < CLUB_MAX_MEMBERS; i++) {
       if (this._memberTexs[i]) this._memberTexs[i].dispose();
       if (this._memberMats[i]) this._memberMats[i].dispose();

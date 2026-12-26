@@ -25,7 +25,7 @@
  * ===================================================================== */
 
 
-const CACHE = 'crazypp-v3.19.12-CLUB2-2';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.19.13-CLUB2-3';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
@@ -115,7 +115,7 @@ async function redPrimero(req, ms) {
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
   try {
-    const resp = await fetch(req);
+    const resp = await fetch(new Request(req, { cache: 'no-store' }));
     if (resp && resp.ok) cache.put(req, resp.clone()).catch(() => { });
     return resp;
   } catch (e) {
@@ -152,6 +152,11 @@ self.addEventListener('fetch', (event) => {
   // AAA-7D · módulos JS y manifiesto KTX2 SIEMPRE red-primero (evita desfase entre game.html y xr_native.js)
   if (/\/modules\/[^/]+\.js$/.test(url.pathname) || url.pathname.endsWith('/assets/ktx2_manifest.json')) {
     event.respondWith(redPrimero(req, 5000));
+    return;
+  }
+  // MAGIA2 / CLUB2.3 · scripts y manifests de campeonatos SIEMPRE red-primero sin caché HTTP vieja
+  if (/\/championships\/.+\.(js|json)$/.test(url.pathname)) {
+    event.respondWith(redPrimero(req, 6000));
     return;
   }
   // v3.6.242 · la PORTADA también red-primero: cache-first la servía vieja

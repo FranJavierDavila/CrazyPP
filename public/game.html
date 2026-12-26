@@ -19918,7 +19918,7 @@ class ChampLoader {
     const n = intentos || 3;
     for (let i = 0; i < n; i++) {
       try {
-        const r = await fetch(url, { cache: 'no-cache' });
+        const r = await fetch(url, { cache: 'no-store' });
         if (r.ok) return await r.json();
       } catch (e) { /* red dormida: reintento */ }
       if (i < n - 1) {
@@ -20127,7 +20127,9 @@ class ChampLoader {
       try {
         // El prefijo './' es OBLIGATORIO: sin él el navegador trata la
         // ruta como nombre de paquete y el import falla (lección v2.52).
-        m = (await import(`./championships/${id}/index.js`)).default;
+        const entPre = this.entries.find((x) => x.id === id);
+        const verQ = (entPre && entPre.manifest && entPre.manifest.version) ? `?v=${entPre.manifest.version}` : '';
+        m = (await import(`./championships/${id}/index.js${verQ}`)).default;
       } catch (e) {
         console.warn('[champs] import ' + id, e);
         return null;

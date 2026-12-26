@@ -1,2 +1,2 @@
-# SHA256 del game.html que produjo esta división (3.19.9-GANA1, fase 336 · GANA1 · sección GANANCIAS en la tienda (desbloqueadores permanente + temporal) + tope diario ACTIVO derivado; golden refrescado por _sello_gana1.py (emisión del integrador al desplegar) — monolito vivo parcheado in situ (src/ congelada, ver worklog)
-6ffffea8cdba49bfc15354b7816db31cf2da2ccab4eda4f84becb3167c9630ae
+# SHA256 del game.html del linaje vivo integrado (3.19.10-MAGIA2, fase 337 · MAGIA2 «Pruebas mágicas» · parche reproducible aplicado sobre el tip vivo 7a99d54 (GANA1+AAA-7) · golden regenerado tras la integración)
+3f6afb2c393a1daeb5c9eca004d0cf65c82543696fb6dd73a7d32b377ec206a5

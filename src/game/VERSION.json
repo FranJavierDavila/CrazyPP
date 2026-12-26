@@ -1,18 +1,18 @@
 {
-  "version": "3.19.9-GANA1",
-  "fase": 336,
-  "faseNombre": "GANA1 · fase 336 · SECCIÓN GANANCIAS EN LA TIENDA (desbloqueadores de ganancias: permanente + potenciador temporal; tope diario ACTIVO derivado — topeActivo() = base 400 + Σ permanentes + Σ potenciadores vigentes)",
+  "version": "3.19.10-MAGIA2",
+  "fase": 337,
+  "faseNombre": "MAGIA2 · «Pruebas mágicas»: etapa 2 «LA RECETA DEL GRIMORIO» y etapa 4 «LA BOLA LOCA SE ESCAPA» sustituyen a las pruebas del orbe; el mago queda como MAESTRO DE CEREMONIAS en las pruebas",
   "sdk": "1.6.0",
-  "fecha": "2026-12-23",
-  "hub": "v3199-gana1",
+  "fecha": "2026-12-26",
+  "hub": "v31910-magia2",
   "manifests": {
     "oeste": 56,
-    "magia": 32,
+    "magia": 33,
     "locura": 23,
     "estacion_orbital": 16,
     "halloween": 4
   },
-  "nota": "GANA1 (fase 336 · encargo del dueño: sección GANANCIAS de la tienda con las DOS variantes del desbloqueador): (1) TABLA c02 DESBLOQUEADORES_GANANCIAS data-driven (una fila = un producto): gan_perma permanente +200/día (1200), gan_pot7 potenciador +300/día por 7 días (600), gan_techo a VISTA (futuro:true, próximamente). (2) GameStats: estado desbloqueos {perm, boosts{fin YYYY-MM-DD}}, purga de caducados al iniciar sesión y en la rueda diaria de cobra() (las monedas ya ganadas jamás se tocan), y topeActivo() DERIVADO — cobra() recorta contra él (sigue siendo el ÚNICO punto de cobro), ecoHoy() expone tope/base/extra y TODOS los contadores lo ven al instante (ECONOMÍA, tiles hoy X/N, aviso FIN, megáfono). (3) TIENDA: montadas.gana → sub-cartela GANANCIAS (cabecera con el estado del día + chip TOPE DIARIO pintado; tarjetas anchas con efecto real, tipo y caducidad honesta); entradas: el hit RECARGAR MONEDAS abre la sección y la CTA nueva de MI PERFIL › ECONOMÍA (con desglose del tope). (4) Compra por el cauce r85 íntegro (modal, FX de vuelo, _compraConcreta) + _gananciaAplica (perm o boost; re-compra = EXTENSIÓN desde hoy, no apila). ARNÉS gana1_arnes.mjs 23/0 (piezas reales del monolito) + SONDA probe_gana1.py 18/18 en vivo (compra real con FX, tope 400→600→900, fin=HOY+7, CTA, RECARGAR, 0 pageerrors). Golden re-estampado (patrón _r313).",
-  "tamano": 3418139,
-  "golden": "6ffffea8cdba49bfc15354b7816db31cf2da2ccab4eda4f84becb3167c9630ae"
+  "nota": "MAGIA2 (fase 337 · encargo del dueño: «necesito rediseñar las pruebas de habilidad del campeonato de la Magia… en sintonía con el propio campeonato» — opción A aprobada): 1) ETAPA 2 «LA RECETA DEL GRIMORIO» — atril del mago con receta de 3 ingredientes EN ORDEN (ojo de sapo · seta · polvo de estrella), 3 frascos-diana por VOLUMEN (patrón dianas) con HALO pulsante en el activo + atracción suave hacia él, caldero receptor con arco de ingrediente; frasco equivocado = apagado 3 s con vapor negro SIN perder progreso; estrellas 3/2/1 por fallos (0/≤2/completar). 2) ETAPA 4 «LA BOLA LOCA SE ESCAPA» — lore encadenado (la pócima salió mal y la bola loca, poder nº 15, escapa del laboratorio); rally de captura con ESTADOS anunciados 0,8 s antes por pictograma (grande ×1,6 · diminuta ×0,55 · fantasma α0,28 · deriva 2,6 m/s²) y skin arcoíris de la bola; botes limpios del jugador llenan 3 JAULAS DE LUZ (5/10/15, ajustable por manifest); racha cortada EN SECO ×2 seguidas ROMPE la jaula en curso (racha vuelve al último candado); cierre: la bola se encoge en el SOMBRERO del mago + jaula DORADA + risa. 3) EL MAGO SE QUEDA — MAESTRO DE CEREMONIAS en las pruebas (re-especificación del guard v2.63): visible en su hueco del salón (setDuel(false)), poses por progreso y eventos (mcUpdate con transitorio), voz por los cauces AUD334 (risa/enfado por archivo con respaldo sintético); SIN motor de emociones de duelo ni taunts; _rivalOn sigue en false (cero superpoderes en pruebas). onLevelWon → mago crazy + risa; onLevelLost → mago panic. 4) EL ORBE SALE DE MAGIA (renacimiento futuro: reto rejugable o Academia) — OrbeMagico, LEVEL/ORBE_COMPLEJO, pistola, bloque-reloj y bola negra-bomba retirados del módulo (−22.973 B). 5) ARTE con FALLBACK PINTADO (frascos con ingredientes, caldero, jaulas de luz, pictogramas, receta del atril) — overrides futuros del artista por manifest. 6) PRESUPUESTO QUEST: pruebas PEREZOSAS (máx. 2 instancias, pools pre-creados, cero asignaciones por frame, dispose() completo al salir). Física de bola del core INTACTA (SHA 2cefe047): las pruebas usan testStep/testActive + stepPhysics del core + colisionador de corredor propio (patrón v2.64 del orbe). Contrato ChampLoader sin cambios (start/leave/update/onPoint/onMatchOver/aiMul/serveTrigger/reenter/testStep/testActive). BASE: linaje vivo v3.19.9-GANA1 (fase 336) reconstruido por CDN — el sandbox estaba en AUD18; integrador: re-sincronizar manifests de los demás campeonatos contra el repo vivo. Sello: VERSION.json + game.html (const VERSION + verBadge) + sw.js CACHE crazypp-v3.19.10-MAGIA2 + manifest magia v33 (bloques receta/escape).",
+  "tamano": 3466762,
+  "golden": "3f6afb2c393a1daeb5c9eca004d0cf65c82543696fb6dd73a7d32b377ec206a5"
 }

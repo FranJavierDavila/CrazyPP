@@ -299,6 +299,22 @@ export class ClubSocialScene {
     this._mirrorFrameMats = [];
     this._mirrorCheckT = 0;
     this._mirrorCatWait = false;
+    this._mirrorCatDone = false;
+    this._mirrorSmooth = {
+      init: false,
+      pitch: 0, yaw: 0, roll: 0,
+      rWrist: new THREE.Vector3(),
+      lWrist: new THREE.Vector3(),
+      rQuat: new THREE.Quaternion(),
+      lQuat: new THREE.Quaternion(),
+      hasR: false,
+      hasL: false,
+    };
+    this._handGestures = {
+      left:  { trigger: 0, grip: 0, thumbTouch: 0, thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0, pose: 'open', grabbing: false, pinching: false, pointing: false },
+      right: { trigger: 0, grip: 0, thumbTouch: 0, thumb: 0, index: 0, middle: 0, ring: 0, pinky: 0, pose: 'open', grabbing: false, pinching: false, pointing: false },
+    };
+    this._handGestureOverrides = { left: null, right: null };
 
     // Presencia remota adaptativa (Bloque 3: hasta 9 companeros, LOD0/LOD1)
     this._peerSlots = [];
@@ -358,6 +374,16 @@ export class ClubSocialScene {
     this._mIk2 = new THREE.Matrix4();
     this._mIk3 = new THREE.Matrix4();
     this._mIk4 = new THREE.Matrix4();
+    this._vIkLocal1 = new THREE.Vector3();
+    this._vIkLocal2 = new THREE.Vector3();
+    this._vIkLocal3 = new THREE.Vector3();
+    this._vHandFwd = new THREE.Vector3();
+    this._vHandUp = new THREE.Vector3();
+    this._vHandRight = new THREE.Vector3();
+    this._qHand1 = new THREE.Quaternion();
+    this._qHand2 = new THREE.Quaternion();
+    this._mHand1 = new THREE.Matrix4();
+    this._mHand2 = new THREE.Matrix4();
 
     // Controles 2D escritorio
     this._keys = new Set();
@@ -1662,10 +1688,13 @@ export class ClubSocialScene {
           wrap.add(model);
           wrap.updateMatrixWorld(true);
           const bones = { _targetH: targetH };
+          const byCleanName = {};
           model.traverse((o) => {
             if (o.isBone || /mixamorig/i.test(o.name || '')) {
               const nm = String(o.name || '');
-              const match = nm.match(/(?:mixamorig\d*[:_])?(Spine2|Neck|Head|LeftArm|LeftForeArm|LeftHand|RightArm|RightForeArm|RightHand)$/i);
+              const clean = nm.replace(/^mixamorig\d*[:_]?/i, '');
+              if (clean && !byCleanName[clean]) byCleanName[clean] = o;
+              const match = nm.match(/(?:mixamorig\d*[:_])?(Hips|Spine2|Neck|Head|LeftShoulder|LeftArm|LeftForeArm|LeftHand|RightShoulder|RightArm|RightForeArm|RightHand)$/i);
               if (match) {
                 const key = match[1].toLowerCase();
                 if (!bones[key]) bones[key] = { bone: o, rest: o.quaternion.clone() };
@@ -1737,6 +1766,109 @@ export class ClubSocialScene {
               bones[lenKey] = pA.distanceTo(pB);
             }
           }
+          // Calibrar elipsoide anti-colision del torso en espacio local de wrap (targetH)
+          if (bones.leftarm && bones.rightarm) {
+            const pLA = new THREE.Vector3();
+            const pRA = new THREE.Vector3();
+            const pHips = new THREE.Vector3();
+            bones.leftarm.bone.getWorldPosition(pLA);
+            bones.rightarm.bone.getWorldPosition(pRA);
+            const hasHips = !!(bones.hips && bones.hips.bone);
+            if (hasHips) bones.hips.bone.getWorldPosition(pHips);
+            const shoulderHalfW = Math.max(0.16, Math.abs(pLA.x - pRA.x) * 0.5);
+            bones._torso = {
+              cx: (pLA.x + pRA.x) * 0.5,
+              cz: (pLA.z + pRA.z) * 0.5,
+              rx: Math.max(0.155, shoulderHalfW * 0.90),
+              rz: Math.max(0.135, shoulderHalfW * 0.76),
+              yMin: hasHips ? (pHips.y - 0.15) : (pLA.y - 0.72),
+              yMax: pLA.y + 0.06,
+            };
+          }
+          // Calibrar base anatomica de muñecas y 20 huesos de dedos por mano (Thumb..Pinky 1..3)
+          const FINGER_NAMES = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
+          const fingerRig = { left: {}, right: {} };
+          for (const side of ['Left', 'Right']) {
+            const sideKey = side.toLowerCase();
+            const hBone = byCleanName[side + 'Hand'];
+            const mid1 = byCleanName[side + 'HandMiddle1'];
+            const idx1 = byCleanName[side + 'HandIndex1'];
+            const pnk1 = byCleanName[side + 'HandPinky1'];
+            const thb2 = byCleanName[side + 'HandThumb2'];
+            if (!hBone || !mid1 || !idx1 || !pnk1) continue;
+            const pHand = new THREE.Vector3();
+            const pMid1 = new THREE.Vector3();
+            const pIdx1 = new THREE.Vector3();
+            const pPnk1 = new THREE.Vector3();
+            const pThb2 = new THREE.Vector3();
+            hBone.getWorldPosition(pHand);
+            mid1.getWorldPosition(pMid1);
+            idx1.getWorldPosition(pIdx1);
+            pnk1.getWorldPosition(pPnk1);
+            if (thb2) thb2.getWorldPosition(pThb2);
+            const eFinger = new THREE.Vector3().subVectors(pMid1, pHand).normalize();
+            const eRadialRaw = new THREE.Vector3().subVectors(pIdx1, pPnk1).normalize();
+            const ePalm = new THREE.Vector3().crossVectors(eFinger, eRadialRaw).normalize();
+            if (thb2 && ePalm.dot(new THREE.Vector3().subVectors(pThb2, pMid1)) < 0) ePalm.negate();
+            // Base ortogonal dextrogira: LeftHand r=cross(ePalm,eFinger), RightHand r=cross(eFinger,ePalm)
+            const eR = (side === 'Left')
+              ? new THREE.Vector3().crossVectors(ePalm, eFinger).normalize()
+              : new THREE.Vector3().crossVectors(eFinger, ePalm).normalize();
+            const ePOrtho = (side === 'Left')
+              ? new THREE.Vector3().crossVectors(eFinger, eR).normalize()
+              : new THREE.Vector3().crossVectors(eR, eFinger).normalize();
+            const hEntry = bones[sideKey + 'hand'];
+            if (hEntry && hEntry.bone) {
+              const mBindBasis = new THREE.Matrix4().makeBasis(eR, ePOrtho, eFinger);
+              hEntry.mHandBindBasisT = mBindBasis.clone().transpose();
+              hEntry.qHandBindW = new THREE.Quaternion();
+              hEntry.bone.getWorldQuaternion(hEntry.qHandBindW);
+            }
+            const handCurlAxisW = new THREE.Vector3().crossVectors(eFinger, ePalm).normalize();
+            const pPalmCenter = pHand.clone().addScaledVector(eFinger, 0.055).addScaledVector(ePalm, 0.045);
+            for (const f of FINGER_NAMES) {
+              const b1 = byCleanName[side + 'Hand' + f + '1'];
+              const b2 = byCleanName[side + 'Hand' + f + '2'];
+              const b3 = byCleanName[side + 'Hand' + f + '3'];
+              const b4 = byCleanName[side + 'Hand' + f + '4'];
+              const rawChain = [b1, b2, b3].filter(Boolean);
+              const tip = b4 || b3 || b2;
+              if (!rawChain.length || !tip) continue;
+              const pTip0 = new THREE.Vector3();
+              tip.getWorldPosition(pTip0);
+              const d0 = pTip0.distanceTo(pPalmCenter);
+              const bindCurl0 = (f === 'Thumb')
+                ? THREE.MathUtils.clamp((0.18 - d0) / 0.10, 0, 0.5)
+                : THREE.MathUtils.clamp((0.235 - d0) / 0.165, 0, 0.88);
+              const chain = [];
+              for (let k = 0; k < rawChain.length; k++) {
+                const bone = rawChain[k];
+                let axisW = handCurlAxisW;
+                if (f === 'Thumb') {
+                  const next = [b2, b3, b4][k] || tip;
+                  const pBn = new THREE.Vector3();
+                  const pNx = new THREE.Vector3();
+                  bone.getWorldPosition(pBn);
+                  next.getWorldPosition(pNx);
+                  const segW = new THREE.Vector3().subVectors(pNx, pBn);
+                  if (segW.lengthSq() < 1e-8) segW.copy(eFinger);
+                  segW.normalize();
+                  const toward = new THREE.Vector3().subVectors(pPalmCenter, pTip0);
+                  if (toward.lengthSq() < 1e-8) toward.copy(ePalm);
+                  toward.normalize();
+                  axisW = new THREE.Vector3().crossVectors(segW, toward);
+                  if (axisW.lengthSq() < 1e-6) axisW.copy(handCurlAxisW);
+                  axisW.normalize();
+                }
+                const qBW = new THREE.Quaternion();
+                bone.getWorldQuaternion(qBW);
+                const axisLocal = axisW.clone().applyQuaternion(qBW.invert()).normalize();
+                chain.push({ bone, rest: bone.quaternion.clone(), axisLocal });
+              }
+              fingerRig[sideKey][f.toLowerCase()] = { chain, bindCurl0 };
+            }
+          }
+          bones._fingers = fingerRig;
           onReady(wrap, bones);
         } catch (err) {
           console.warn('[ClubSocial] error normalizando avatar espejo:', err);
@@ -1751,14 +1883,23 @@ export class ClubSocialScene {
   _syncMirrorAvatar() {
     if (!this._mirrorAvatarRoot || this._mirrorLoading) return;
     const g = this.game;
-    if (g && typeof g._av3AsegurarCatalogo === 'function' && !this._mirrorCatWait) {
+    if (g && typeof g._av3AsegurarCatalogo === 'function' && !this._mirrorCatDone && !this._mirrorCatWait) {
       const catP = g._av3AsegurarCatalogo();
       if (catP && typeof catP.then === 'function') {
         this._mirrorCatWait = true;
         catP.then(() => {
           this._mirrorCatWait = false;
-          if (this.active) this._syncMirrorAvatar();
-        }).catch(() => { this._mirrorCatWait = false; });
+          this._mirrorCatDone = true;
+          if (this.active && !this._mirrorLoading) {
+            const nextId = (typeof g.miAvatar3DId === 'function') ? g.miAvatar3DId() : 'maquina';
+            if (!this._mirrorModel || this._mirrorSkinId !== nextId) this._syncMirrorAvatar();
+          }
+        }).catch(() => {
+          this._mirrorCatWait = false;
+          this._mirrorCatDone = true;
+        });
+      } else {
+        this._mirrorCatDone = true;
       }
     }
     const avId = (g && typeof g.miAvatar3DId === 'function') ? g.miAvatar3DId() : 'maquina';
@@ -1782,6 +1923,9 @@ export class ClubSocialScene {
       this._mirrorSkinId = avId;
       this._mirrorBones = bones;
       this._mirrorTargetH = (bones && Number.isFinite(bones._targetH)) ? bones._targetH : 1.68;
+      this._mirrorSmooth.init = false;
+      this._mirrorSmooth.hasR = false;
+      this._mirrorSmooth.hasL = false;
       this._mirrorAvatarRoot.add(model);
       this._mirrorAvatarRoot.visible = false;
       this._paintMirrorHeader();
@@ -1850,12 +1994,334 @@ export class ClubSocialScene {
     bone.updateMatrixWorld(true);
   }
 
+  _pushOutOfTorsoLocal(ptLocal, torso, margin, sideSign) {
+    if (!torso || ptLocal.y < torso.yMin || ptLocal.y > torso.yMax + 0.10) return false;
+    const rx = torso.rx + margin;
+    const rz = torso.rz + margin;
+    const dx = ptLocal.x - torso.cx;
+    const dz = ptLocal.z - torso.cz;
+    const nx = dx / rx;
+    const nz = dz / rz;
+    const r2 = nx * nx + nz * nz;
+    if (r2 >= 1.0) return false;
+    let ux = nx;
+    let uz = nz;
+    const r = Math.sqrt(r2);
+    if (r < 0.12) {
+      ux = sideSign * 0.55;
+      uz = 0.835;
+    } else {
+      ux /= r;
+      uz /= r;
+      if (uz > -0.25 && uz < 0.35) {
+        uz = 0.45;
+        const n2 = Math.hypot(ux, uz);
+        ux /= n2;
+        uz /= n2;
+      }
+    }
+    ptLocal.x = torso.cx + ux * rx;
+    ptLocal.z = torso.cz + uz * rz;
+    return true;
+  }
+
+  _classifyHandPose(st) {
+    const { trigger, grip, thumbTouch } = st;
+    let pose = 'open';
+    let t = 0.06, idx = 0.06, mid = 0.06, rng = 0.06, pnk = 0.06;
+    let grabbing = false;
+    let pinching = false;
+    let pointing = false;
+
+    if (grip > 0.55 && trigger > 0.55) {
+      pose = 'grab';
+      grabbing = true;
+      t = 0.82; idx = 0.96; mid = 0.98; rng = 0.98; pnk = 0.96;
+    } else if (grip > 0.45 && trigger < 0.30 && thumbTouch < 0.25) {
+      pose = 'thumbs_up';
+      grabbing = true;
+      t = 0.02;
+      idx = 0.92; mid = 0.95; rng = 0.96; pnk = 0.94;
+    } else if (grip > 0.55 && trigger < 0.30) {
+      pose = 'point';
+      pointing = true;
+      t = thumbTouch > 0.5 ? 0.58 : 0.25;
+      idx = 0.04;
+      mid = 0.95; rng = 0.96; pnk = 0.95;
+    } else if (trigger > 0.55 && grip < 0.35) {
+      pose = 'pinch';
+      pinching = true;
+      t = 0.62;
+      idx = 0.72;
+      mid = 0.22; rng = 0.18; pnk = 0.12;
+    } else {
+      const baseCurl = Math.max(0, grip * 0.85);
+      idx = Math.max(0.06, trigger * 0.95, baseCurl * 0.6);
+      mid = Math.max(0.06, baseCurl);
+      rng = Math.max(0.06, baseCurl * 1.02);
+      pnk = Math.max(0.06, baseCurl * 0.98);
+      t = Math.max(0.06, thumbTouch * 0.55 + baseCurl * 0.35);
+      grabbing = grip > 0.65;
+      pinching = trigger > 0.65 && grip < 0.35;
+      pointing = grip > 0.5 && trigger < 0.25;
+    }
+    st.thumb = t; st.index = idx; st.middle = mid; st.ring = rng; st.pinky = pnk;
+    st.pose = pose;
+    st.grabbing = grabbing;
+    st.pinching = pinching;
+    st.pointing = pointing;
+  }
+
+  /** Muestrea trigger/grip/thumbTouch de los mandos XR (Zero-GC, reusable para tablero de conquista). */
+  _sampleHandGestures(dt) {
+    const g = this.game;
+    const raw = {
+      left:  { trigger: 0, grip: 0, thumbTouch: 0, seen: false },
+      right: { trigger: 0, grip: 0, thumbTouch: 0, seen: false },
+    };
+    const readGamepad = (handKey, gp) => {
+      if (!gp || !gp.buttons || !raw[handKey]) return;
+      const b = gp.buttons;
+      const trig = b[0] ? (typeof b[0].value === 'number' ? b[0].value : (b[0].pressed ? 1 : 0)) : 0;
+      const grp = b[1] ? (typeof b[1].value === 'number' ? b[1].value : (b[1].pressed ? 1 : 0)) : 0;
+      const thb = (b[3]?.touched || b[3]?.pressed || b[4]?.touched || b[4]?.pressed || b[5]?.touched || b[5]?.pressed) ? 1 : 0;
+      raw[handKey].trigger = THREE.MathUtils.clamp(trig, 0, 1);
+      raw[handKey].grip = THREE.MathUtils.clamp(grp, 0, 1);
+      raw[handKey].thumbTouch = thb;
+      raw[handKey].seen = true;
+    };
+    if (g && g.renderer?.xr?.isPresenting) {
+      if (g.sources && g.handOf) {
+        for (let i = 0; i < g.sources.length; i++) {
+          const src = g.sources[i];
+          if (!src || !src.gamepad) continue;
+          const hk = g.handOf[i] === 'left' ? 'left' : 'right';
+          readGamepad(hk, src.gamepad);
+        }
+      }
+      const session = g.renderer.xr.getSession ? g.renderer.xr.getSession() : null;
+      if (session && session.inputSources) {
+        for (const src of session.inputSources) {
+          if (!src || !src.gamepad) continue;
+          const hk = src.handedness === 'left' ? 'left' : (src.handedness === 'right' ? 'right' : null);
+          if (hk && !raw[hk].seen) readGamepad(hk, src.gamepad);
+        }
+      }
+    }
+    const alpha = 1 - Math.exp(-18 * (Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.05) : 0.016));
+    for (const hk of ['left', 'right']) {
+      const ov = this._handGestureOverrides[hk];
+      const st = this._handGestures[hk];
+      if (ov) {
+        st.trigger = THREE.MathUtils.clamp(ov.trigger ?? 0, 0, 1);
+        st.grip = THREE.MathUtils.clamp(ov.grip ?? 0, 0, 1);
+        st.thumbTouch = ov.thumbTouch ? 1 : 0;
+      } else {
+        st.trigger += (raw[hk].trigger - st.trigger) * alpha;
+        st.grip += (raw[hk].grip - st.grip) * alpha;
+        st.thumbTouch += (raw[hk].thumbTouch - st.thumbTouch) * alpha;
+      }
+      this._classifyHandPose(st);
+    }
+  }
+
+  /** API publica reusable (p.ej. agarrar/soltar piezas en Terreno de Conquista). */
+  getHandGesture(hand = 'right') {
+    const hk = hand === 'left' ? 'left' : 'right';
+    return this._handGestures[hk];
+  }
+
+  setHandGestureOverride(hand, stateOrNull) {
+    const hk = hand === 'left' ? 'left' : 'right';
+    if (!stateOrNull) {
+      this._handGestureOverrides[hk] = null;
+      return;
+    }
+    if (typeof stateOrNull === 'string') {
+      const map = {
+        open:      { trigger: 0, grip: 0, thumbTouch: 0 },
+        point:     { trigger: 0, grip: 1, thumbTouch: 1 },
+        pinch:     { trigger: 1, grip: 0, thumbTouch: 1 },
+        grab:      { trigger: 1, grip: 1, thumbTouch: 1 },
+        thumbs_up: { trigger: 0, grip: 0.85, thumbTouch: 0 },
+      };
+      this._handGestureOverrides[hk] = map[stateOrNull] || map.open;
+    } else {
+      this._handGestureOverrides[hk] = {
+        trigger: stateOrNull.trigger ?? 0,
+        grip: stateOrNull.grip ?? 0,
+        thumbTouch: stateOrNull.thumbTouch ? 1 : 0,
+      };
+    }
+    const st = this._handGestures[hk];
+    const ov = this._handGestureOverrides[hk];
+    st.trigger = ov.trigger; st.grip = ov.grip; st.thumbTouch = ov.thumbTouch;
+    this._classifyHandPose(st);
+  }
+
+  _applyMirrorHandOrientation(handEntry, ctrlGrip, qRootW, qRootInv, isRealRight, sideKey, alpha) {
+    if (!handEntry || !handEntry.bone || !handEntry.bone.parent) return;
+    if (!ctrlGrip || !handEntry.mHandBindBasisT || !handEntry.qHandBindW) {
+      handEntry.bone.quaternion.slerp(handEntry.rest, alpha);
+      return;
+    }
+    ctrlGrip.getWorldQuaternion(this._qHand1);
+    // Pasar rotacion del mando al espacio local de clubRoot
+    this._qHand2.copy(qRootInv).multiply(this._qHand1);
+    // Forward del mando y normal interior de palma real en espacio clubRoot
+    this._vHandFwd.set(0, 0, -1).applyQuaternion(this._qHand2);
+    this._vHandUp.set(isRealRight ? -1 : 1, 0, 0).applyQuaternion(this._qHand2);
+    // Reflejo en plano espejo X_club (negar componente X)
+    this._vHandFwd.x = -this._vHandFwd.x;
+    this._vHandUp.x = -this._vHandUp.x;
+    if (this._vHandFwd.lengthSq() < 1e-6 || this._vHandUp.lengthSq() < 1e-6) return;
+    this._vHandFwd.normalize();
+    // Ortogonalizar palma contra eje de dedos
+    this._vHandUp.addScaledVector(this._vHandFwd, -this._vHandUp.dot(this._vHandFwd));
+    if (this._vHandUp.lengthSq() < 1e-6) return;
+    this._vHandUp.normalize();
+    // Reconstruir eje radial dextrogiro para el lado reflejado
+    if (sideKey === 'left') {
+      this._vHandRight.crossVectors(this._vHandUp, this._vHandFwd).normalize();
+    } else {
+      this._vHandRight.crossVectors(this._vHandFwd, this._vHandUp).normalize();
+    }
+    this._mHand1.makeBasis(this._vHandRight, this._vHandUp, this._vHandFwd);
+    // Llevar base destino de clubRoot -> mundo -> compensar bind basis de la mano
+    this._mHand2.makeRotationFromQuaternion(qRootW).multiply(this._mHand1).multiply(handEntry.mHandBindBasisT);
+    this._qHand1.setFromRotationMatrix(this._mHand2).multiply(handEntry.qHandBindW);
+    // Pasar a local del antebrazo y acotar giro excesivo de muñeca (<= 73 deg)
+    handEntry.bone.parent.updateWorldMatrix(true, false);
+    handEntry.bone.parent.getWorldQuaternion(this._qHand2);
+    this._qHand2.invert().multiply(this._qHand1);
+    const maxTwist = 1.28;
+    const ang = this._qHand2.angleTo(handEntry.rest);
+    if (ang > maxTwist && ang > 1e-4) {
+      this._qHand2.copy(handEntry.rest).slerp(this._qHand2, maxTwist / ang);
+    }
+    handEntry.bone.quaternion.slerp(this._qHand2, alpha);
+  }
+
+  _applyMirrorFingers(sideKey, gState) {
+    const bones = this._mirrorBones;
+    const rig = bones && bones._fingers && bones._fingers[sideKey];
+    if (!rig || !gState) return;
+    const names = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+    for (let i = 0; i < names.length; i++) {
+      const fn = names[i];
+      const fData = rig[fn];
+      if (!fData || !fData.chain) continue;
+      const curl = gState[fn] || 0;
+      const eff = curl - fData.bindCurl0;
+      const maxA = fn === 'thumb' ? [0.58, 0.52, 0.36] : [0.92, 1.12, 0.78];
+      for (let k = 0; k < fData.chain.length; k++) {
+        const ph = fData.chain[k];
+        this._qHand1.setFromAxisAngle(ph.axisLocal, eff * (maxA[k] || 0.5));
+        ph.bone.quaternion.copy(ph.rest).multiply(this._qHand1);
+      }
+    }
+  }
+
+  _constrainElbowOutsideTorso(elbowLocal, shoulderLocal, len1, torso, margin, sideSign) {
+    for (let it = 0; it < 4; it++) {
+      if (!this._pushOutOfTorsoLocal(elbowLocal, torso, margin, sideSign)) break;
+      elbowLocal.sub(shoulderLocal);
+      const elLen = elbowLocal.length();
+      if (elLen > 1e-4) elbowLocal.multiplyScalar(len1 / elLen);
+      else elbowLocal.set(sideSign * len1 * 0.7, -len1 * 0.6, len1 * 0.35);
+      elbowLocal.add(shoulderLocal);
+    }
+    // Ultima garantia si el rayo hombro->codo aun roza la elipse: abrir ligeramente hacia afuera y delante
+    if (torso && elbowLocal.y >= torso.yMin && elbowLocal.y <= torso.yMax + 0.10) {
+      const rx = torso.rx + margin;
+      const rz = torso.rz + margin;
+      const r2 = ((elbowLocal.x - torso.cx) / rx) ** 2 + ((elbowLocal.z - torso.cz) / rz) ** 2;
+      if (r2 < 1.0) {
+        elbowLocal.set(
+          shoulderLocal.x + sideSign * len1 * 0.72,
+          Math.max(torso.yMin + 0.05, shoulderLocal.y - len1 * 0.50),
+          shoulderLocal.z + len1 * 0.48,
+        );
+        elbowLocal.sub(shoulderLocal).normalize().multiplyScalar(len1).add(shoulderLocal);
+      }
+    }
+  }
+
+  _solveMirrorArmWithTorsoGuard(
+    armEntry, foreEntry, handEntry, len1, len2,
+    targetClubLocal, sideKey, sideSign, torso, optScale,
+    ar, ctrlGrip, realHandKey, qRootW, qRootInv, qAvW, smoothAlpha,
+  ) {
+    if (!armEntry || !foreEntry || !handEntry || len1 <= 0.05 || len2 <= 0.05) return;
+    // Convertir target a espacio mundo y luego a espacio local normalizado de avRoot
+    this._vTmp3.copy(targetClubLocal);
+    this.root.localToWorld(this._vTmp3);
+    ar.worldToLocal(this._vIkLocal1.copy(this._vTmp3));
+    // 1) Empujar muñeca fuera del torso (nunca atraviesa pecho/abdomen/espalda)
+    this._pushOutOfTorsoLocal(this._vIkLocal1, torso, 0.055, sideSign);
+    // Hombro en espacio local normalizado de avRoot
+    armEntry.bone.getWorldPosition(this._vIkShoulder);
+    ar.worldToLocal(this._vIkLocal2.copy(this._vIkShoulder));
+    // Polo anatomico dinamico: se abre mas hacia fuera cuando la mano cruza delante del pecho
+    const crossIn = THREE.MathUtils.clamp(-sideSign * (this._vIkLocal1.x - (torso ? torso.cx : 0)) / 0.22, 0, 1);
+    this._vIkPole.set(sideSign * (0.66 + 0.34 * crossIn), -0.62, -0.26 + 0.48 * crossIn).applyQuaternion(qAvW).normalize();
+    // Resolver IK 2 huesos en espacio mundo
+    this._vTmp3.copy(this._vIkLocal1);
+    ar.localToWorld(this._vTmp3);
+    this._solveMirrorTwoBone(
+      this._vIkShoulder, this._vTmp3, this._vIkPole,
+      len1 * optScale, len2 * optScale,
+      this._vIkElbow, this._vIkWrist,
+    );
+    // 2) Restringir codo EXACTAMENTE sobre esfera(hombro, len1) y fuera del torso
+    ar.worldToLocal(this._vIkLocal3.copy(this._vIkElbow));
+    this._constrainElbowOutsideTorso(this._vIkLocal3, this._vIkLocal2, len1, torso, 0.052, sideSign);
+    // 3) Comprobar punto medio del antebrazo y muñeca respecto al codo ya seguro
+    ar.worldToLocal(this._vIkLocal1.copy(this._vIkWrist));
+    this._pushOutOfTorsoLocal(this._vIkLocal1, torso, 0.055, sideSign);
+    for (let it = 0; it < 3; it++) {
+      const mx = (this._vIkLocal3.x + this._vIkLocal1.x) * 0.5;
+      const mz = (this._vIkLocal3.z + this._vIkLocal1.z) * 0.5;
+      const my = (this._vIkLocal3.y + this._vIkLocal1.y) * 0.5;
+      this._vTmp2.set(mx, my, mz);
+      if (!this._pushOutOfTorsoLocal(this._vTmp2, torso, 0.044, sideSign)) break;
+      this._vIkLocal1.x += (this._vTmp2.x - mx) * 1.6;
+      this._vIkLocal1.z += (this._vTmp2.z - mz) * 1.6;
+      this._pushOutOfTorsoLocal(this._vIkLocal1, torso, 0.055, sideSign);
+    }
+    // Re-proyectar muñeca a distancia exacta len2 desde el codo si se excedio o encogio
+    const fx = this._vIkLocal1.x - this._vIkLocal3.x;
+    const fy = this._vIkLocal1.y - this._vIkLocal3.y;
+    const fz = this._vIkLocal1.z - this._vIkLocal3.z;
+    const fLen = Math.hypot(fx, fy, fz);
+    if (fLen > 1e-4) {
+      this._vIkLocal1.set(
+        this._vIkLocal3.x + (fx / fLen) * len2,
+        this._vIkLocal3.y + (fy / fLen) * len2,
+        this._vIkLocal3.z + (fz / fLen) * len2,
+      );
+      this._pushOutOfTorsoLocal(this._vIkLocal1, torso, 0.055, sideSign);
+    }
+    this._vIkElbow.copy(this._vIkLocal3);
+    ar.localToWorld(this._vIkElbow);
+    this._vIkWrist.copy(this._vIkLocal1);
+    ar.localToWorld(this._vIkWrist);
+    // Orientar brazo y antebrazo
+    this._aimMirrorBoneFromRest(armEntry, foreEntry.bone, this._vIkElbow);
+    this._aimMirrorBoneFromRest(foreEntry, handEntry.bone, this._vIkWrist);
+    // Orientacion de muñeca y 20 huesos de dedos
+    const isRealRight = realHandKey === 'right';
+    this._applyMirrorHandOrientation(handEntry, ctrlGrip, qRootW, qRootInv, isRealRight, sideKey, smoothAlpha);
+    this._applyMirrorFingers(sideKey, this._handGestures[realHandKey]);
+  }
+
   _updateAvatarMirror(dt) {
     const ar = this._mirrorAvatarRoot;
     const g = this.game;
     if (!ar || !g) return;
+    const safeDt = (Number.isFinite(dt) && dt > 0) ? Math.min(dt, 0.05) : 0.016;
     // Vigilar si el usuario equipó otro avatar en Mi Perfil (cada ~0.6 s)
-    this._mirrorCheckT += dt || 0.016;
+    this._mirrorCheckT += safeDt;
     if (this._mirrorCheckT >= 0.6) {
       this._mirrorCheckT = 0;
       const curId = (typeof g.miAvatar3DId === 'function') ? g.miAvatar3DId() : 'maquina';
@@ -1863,17 +2329,20 @@ export class ClubSocialScene {
     }
     if (g.clubMatchActive || !this._mirrorModel) {
       if (ar.visible) ar.visible = false;
+      this._mirrorSmooth.init = false;
       return;
     }
     const cam = g.camera;
     if (!cam || typeof cam.getWorldPosition !== 'function') {
       if (ar.visible) ar.visible = false;
+      this._mirrorSmooth.init = false;
       return;
     }
     try {
       cam.getWorldPosition(this._vTmp1);
       if (!Number.isFinite(this._vTmp1.x) || !Number.isFinite(this._vTmp1.y) || !Number.isFinite(this._vTmp1.z)) {
         if (ar.visible) ar.visible = false;
+        this._mirrorSmooth.init = false;
         return;
       }
       this.root.worldToLocal(this._vTmp1);
@@ -1885,6 +2354,7 @@ export class ClubSocialScene {
       // Solo visible frente al cristal real del espejo (espejo limpio desde lejos o de lado)
       if (d < 0.22 || d > 3.60 || dzFromCenter > 1.65) {
         if (ar.visible) ar.visible = false;
+        this._mirrorSmooth.init = false;
         return;
       }
 
@@ -1901,31 +2371,47 @@ export class ClubSocialScene {
       const bones = this._mirrorBones;
       if (!bones) return;
 
-      // 1) Seguimiento óptico 1:1 de cabeza y cuello (yaw, pitch, roll reflejados)
-      this.root.getWorldQuaternion(this._qIk1);
+      // 1) Seguimiento óptico suave de cabeza, cuello y torso superior (Spine2)
+      this.root.getWorldQuaternion(this._qHand1); // qRootW
+      this._qHand2.copy(this._qHand1).invert();   // qRootInv
       cam.getWorldQuaternion(this._qIk2);
-      this._qTmp2.copy(this._qIk1).invert().multiply(this._qIk2);
+      this._qTmp2.copy(this._qHand2).multiply(this._qIk2);
       this._qIk3.copy(this._qFaceMirrorInv).multiply(this._qTmp2);
       this._eTmp.setFromQuaternion(this._qIk3, 'YXZ');
-      const mPitch = THREE.MathUtils.clamp(-this._eTmp.x, -0.62, 0.62);
-      const mYaw = THREE.MathUtils.clamp(-this._eTmp.y, -0.95, 0.95);
-      const mRoll = THREE.MathUtils.clamp(this._eTmp.z, -0.45, 0.45);
+      const rawPitch = THREE.MathUtils.clamp(-this._eTmp.x, -0.62, 0.62);
+      const rawYaw = THREE.MathUtils.clamp(-this._eTmp.y, -0.95, 0.95);
+      const rawRoll = THREE.MathUtils.clamp(this._eTmp.z, -0.45, 0.45);
+      const sm = this._mirrorSmooth;
+      const headAlpha = sm.init ? (1 - Math.exp(-20 * safeDt)) : 1;
+      const handAlpha = sm.init ? (1 - Math.exp(-22 * safeDt)) : 1;
+      sm.pitch += (rawPitch - sm.pitch) * headAlpha;
+      sm.yaw += (rawYaw - sm.yaw) * headAlpha;
+      sm.roll += (rawRoll - sm.roll) * headAlpha;
+      const mPitch = sm.pitch;
+      const mYaw = sm.yaw;
+      const mRoll = sm.roll;
 
       ar.getWorldQuaternion(this._qIk3); // qAvW
       this._qIk2.copy(this._qIk3).invert(); // qAvW^-1
+      if (bones.spine2) {
+        this._qDeltaTmp.setFromEuler(this._eTmp.set(mPitch * 0.12, mYaw * 0.16, mRoll * 0.10, 'YXZ'));
+        this._qIk1.copy(this._qIk3).multiply(this._qDeltaTmp).multiply(this._qIk2);
+        this._applyMirrorBoneWorldDelta(bones.spine2, this._qIk1);
+        bones.spine2.bone.updateMatrixWorld(true);
+      }
       if (bones.neck) {
-        this._qDeltaTmp.setFromEuler(this._eTmp.set(mPitch * 0.32, mYaw * 0.32, mRoll * 0.32, 'YXZ'));
+        this._qDeltaTmp.setFromEuler(this._eTmp.set(mPitch * 0.28, mYaw * 0.30, mRoll * 0.28, 'YXZ'));
         this._qIk1.copy(this._qIk3).multiply(this._qDeltaTmp).multiply(this._qIk2);
         this._applyMirrorBoneWorldDelta(bones.neck, this._qIk1);
         bones.neck.bone.updateMatrixWorld(true);
       }
       if (bones.head) {
-        this._qDeltaTmp.setFromEuler(this._eTmp.set(mPitch * 0.68, mYaw * 0.68, mRoll * 0.68, 'YXZ'));
+        this._qDeltaTmp.setFromEuler(this._eTmp.set(mPitch * 0.60, mYaw * 0.54, mRoll * 0.62, 'YXZ'));
         this._qIk1.copy(this._qIk3).multiply(this._qDeltaTmp).multiply(this._qIk2);
         this._applyMirrorBoneWorldDelta(bones.head, this._qIk1);
       }
 
-      // 2) Seguimiento 1:1 de ambos brazos mediante IK analítico de 2 huesos (respecto a handOf)
+      // 2) Seguimiento 1:1 de ambos brazos con anti-colision de torso, muñeca y 20 dedos
       let rGrip = null;
       let lGrip = null;
       if (g.renderer?.xr?.isPresenting && g.grips && g.connected) {
@@ -1938,52 +2424,43 @@ export class ClubSocialScene {
       }
 
       // Brazo IZQUIERDO del reflejo ← mano DERECHA real (+Z_club)
-      if (bones.leftarm && bones.leftforearm && bones.lefthand && bones._lenL1 > 0.05 && bones._lenL2 > 0.05) {
-        bones.leftarm.bone.getWorldPosition(this._vIkShoulder);
-        if (rGrip) {
-          rGrip.getWorldPosition(this._vTmp2);
-          this.root.worldToLocal(this._vTmp2);
-          const dx = this._vTmp2.x - camLx;
-          const dy = this._vTmp2.y - camLy;
-          const dz = this._vTmp2.z - camLz;
-          this._vTmp3.set(Math.max(6.27, ar.position.x - dx * optScale), camLy + dy * optScale, camLz + dz * optScale);
-        } else {
-          this._vTmp3.set(6.58, feetY + scaledH * 0.46, camLz + 0.22 * optScale);
-        }
-        this.root.localToWorld(this._vTmp3);
-        this._vIkPole.set(0.55, -0.72, -0.38).applyQuaternion(this._qIk3).normalize();
-        this._solveMirrorTwoBone(
-          this._vIkShoulder, this._vTmp3, this._vIkPole,
-          bones._lenL1 * optScale, bones._lenL2 * optScale,
-          this._vIkElbow, this._vIkWrist,
-        );
-        this._aimMirrorBoneFromRest(bones.leftarm, bones.leftforearm.bone, this._vIkElbow);
-        this._aimMirrorBoneFromRest(bones.leftforearm, bones.lefthand.bone, this._vIkWrist);
+      if (rGrip) {
+        rGrip.getWorldPosition(this._vTmp2);
+        this.root.worldToLocal(this._vTmp2);
+        const dx = this._vTmp2.x - camLx;
+        const dy = this._vTmp2.y - camLy;
+        const dz = this._vTmp2.z - camLz;
+        this._vTmp2.set(Math.max(6.27, ar.position.x - dx * optScale), camLy + dy * optScale, camLz + dz * optScale);
+      } else {
+        this._vTmp2.set(6.57, feetY + scaledH * 0.28, camLz + 0.26 * optScale);
       }
+      if (!sm.init) sm.rWrist.copy(this._vTmp2);
+      else sm.rWrist.lerp(this._vTmp2, handAlpha);
+      this._solveMirrorArmWithTorsoGuard(
+        bones.leftarm, bones.leftforearm, bones.lefthand, bones._lenL1, bones._lenL2,
+        sm.rWrist, 'left', +1, bones._torso, optScale,
+        ar, rGrip, 'right', this._qHand1, this._qHand2, this._qIk3, handAlpha,
+      );
 
       // Brazo DERECHO del reflejo ← mano IZQUIERDA real (-Z_club)
-      if (bones.rightarm && bones.rightforearm && bones.righthand && bones._lenR1 > 0.05 && bones._lenR2 > 0.05) {
-        bones.rightarm.bone.getWorldPosition(this._vIkShoulder);
-        if (lGrip) {
-          lGrip.getWorldPosition(this._vTmp2);
-          this.root.worldToLocal(this._vTmp2);
-          const dx = this._vTmp2.x - camLx;
-          const dy = this._vTmp2.y - camLy;
-          const dz = this._vTmp2.z - camLz;
-          this._vTmp3.set(Math.max(6.27, ar.position.x - dx * optScale), camLy + dy * optScale, camLz + dz * optScale);
-        } else {
-          this._vTmp3.set(6.58, feetY + scaledH * 0.46, camLz - 0.22 * optScale);
-        }
-        this.root.localToWorld(this._vTmp3);
-        this._vIkPole.set(-0.55, -0.72, -0.38).applyQuaternion(this._qIk3).normalize();
-        this._solveMirrorTwoBone(
-          this._vIkShoulder, this._vTmp3, this._vIkPole,
-          bones._lenR1 * optScale, bones._lenR2 * optScale,
-          this._vIkElbow, this._vIkWrist,
-        );
-        this._aimMirrorBoneFromRest(bones.rightarm, bones.rightforearm.bone, this._vIkElbow);
-        this._aimMirrorBoneFromRest(bones.rightforearm, bones.righthand.bone, this._vIkWrist);
+      if (lGrip) {
+        lGrip.getWorldPosition(this._vTmp2);
+        this.root.worldToLocal(this._vTmp2);
+        const dx = this._vTmp2.x - camLx;
+        const dy = this._vTmp2.y - camLy;
+        const dz = this._vTmp2.z - camLz;
+        this._vTmp2.set(Math.max(6.27, ar.position.x - dx * optScale), camLy + dy * optScale, camLz + dz * optScale);
+      } else {
+        this._vTmp2.set(6.57, feetY + scaledH * 0.28, camLz - 0.26 * optScale);
       }
+      if (!sm.init) sm.lWrist.copy(this._vTmp2);
+      else sm.lWrist.lerp(this._vTmp2, handAlpha);
+      this._solveMirrorArmWithTorsoGuard(
+        bones.rightarm, bones.rightforearm, bones.righthand, bones._lenR1, bones._lenR2,
+        sm.lWrist, 'right', -1, bones._torso, optScale,
+        ar, lGrip, 'left', this._qHand1, this._qHand2, this._qIk3, handAlpha,
+      );
+      sm.init = true;
     } catch { /* la visibilidad del espejo nunca rompe el bucle */ }
   }
 
@@ -2482,6 +2959,7 @@ export class ClubSocialScene {
     if (this._vsAiBtn) this._vsAiBtn.scale.setScalar(this._hoveredHit === this._vsAiBtn ? 1.08 : 1.0);
     if (this._wallMusBtn) this._wallMusBtn.scale.setScalar(this._hoveredHit === this._wallMusBtn ? 1.08 : 1.0);
     if (this._wallVozBtn) this._wallVozBtn.scale.setScalar(this._hoveredHit === this._wallVozBtn ? 1.08 : 1.0);
+    this._sampleHandGestures(dt);
     this._updateAvatarMirror(dt);
     this._updatePeers(dt);
   }

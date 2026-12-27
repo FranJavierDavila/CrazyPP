@@ -551,3 +551,12 @@ PASS · puntoperdido global (locura) 4/4 · PERF 653/653 · SELLO
 →RISA1) · hub INTACTO · física c04/c05 y árbitro c06 INTACTOS (2cefe047).
 Pendiente del dueño: prueba en el casco (recarga forzada por el nuevo
 CACHE crazypp-v3.19.20-RISA1) + revocar el PAT al fin de sesión.
+CIERRE (27-12): DEPLOY staging pages 634bcf5d6 (1102 ficheros · 204,6 MB ·
+smoke 258/0/0) · respaldo main→proyecto al día · verificador CDN TODO OK
+al dígito con bloque 10 RISA1 (game.html byte-exacto 0f93f91d… ·
+puntoperdido.mp3 43,008 B en CDN · sellos servidos en magia/oeste/sdk) ·
+SONDA LIVE desde el CDN: TODO PASS (sello vivo 3.19.20-RISA1 ·
+puntoperdido disparado de verdad 1,34 s en La Locura · 0 pageerrors
+nuevos). Fix del verificador: bloque 10 con helpers reales (get binario)
++ CABLE oeste a la firma RISA1 + IBL club a valores vivos 0x1b1d21
+(deriva preexistente de CLUB2.8/CHAMP-MAP1, documentada).

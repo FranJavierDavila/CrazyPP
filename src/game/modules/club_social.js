@@ -997,15 +997,29 @@ export class ClubSocialScene {
   _buildConquestBoard() {
     const mesh = this.terrenoMesh;
     if (!mesh) return;
-    mesh.geometry.computeBoundingBox();
-    const bb = mesh.geometry.boundingBox;
-    const center = new THREE.Vector3(mesh.position.x, mesh.position.y + 0.06, mesh.position.z);
-    if (bb) {
-      const sz = new THREE.Vector3();
-      bb.getSize(sz);
-      center.y = mesh.position.y + Math.max(0.05, (bb.max.y - bb.min.y) * mesh.scale.y * 0.5 + 0.04);
-      this.conquestBoard.bounds = sz;
-    }
+    const center = new THREE.Vector3(mesh.position.x, mesh.position.y + 0.08, mesh.position.z);
+    try {
+      mesh.updateMatrixWorld(true);
+      const bb = new THREE.Box3();
+      if (mesh.isMesh && mesh.geometry) {
+        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+        if (mesh.geometry.boundingBox) bb.copy(mesh.geometry.boundingBox);
+      } else {
+        mesh.traverse((ch) => {
+          if (ch.isMesh && ch.geometry) {
+            if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
+            if (ch.geometry.boundingBox) bb.union(ch.geometry.boundingBox);
+          }
+        });
+      }
+      if (!bb.isEmpty()) {
+        const sz = new THREE.Vector3();
+        bb.getSize(sz);
+        const sy = mesh.scale ? mesh.scale.y : 1;
+        center.y = mesh.position.y + Math.max(0.05, (bb.max.y - bb.min.y) * sy * 0.5 + 0.04);
+        this.conquestBoard.bounds = sz;
+      }
+    } catch { /* fallback seguro */ }
     const piecesGroup = new THREE.Group();
     piecesGroup.name = 'clubConquestPieces';
     piecesGroup.position.copy(center);
@@ -1392,9 +1406,9 @@ export class ClubSocialScene {
     bgCv.width = 256; bgCv.height = 384;
     const bc = bgCv.getContext('2d');
     const gr = bc.createLinearGradient(0, 0, 0, 384);
-    gr.addColorStop(0, '#10203a');
-    gr.addColorStop(0.55, '#193152');
-    gr.addColorStop(1, '#0c1626');
+    gr.addColorStop(0, '#1a355c');
+    gr.addColorStop(0.55, '#264d7d');
+    gr.addColorStop(1, '#132642');
     bc.fillStyle = gr;
     bc.fillRect(0, 0, 256, 384);
     bc.fillStyle = 'rgba(130, 195, 255, 0.08)';
@@ -1528,7 +1542,17 @@ export class ClubSocialScene {
     c.font = '800 28px Outfit, system-ui, sans-serif';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.fillText(en ? 'MIRROR · YOUR 3D AVATAR' : 'ESPEJO · TU AVATAR 3D', 256, 45);
+    let avLabel = '';
+    try {
+      const g = this.game;
+      const avId = this._mirrorSkinId || (g && typeof g.miAvatar3DId === 'function' ? g.miAvatar3DId() : '');
+      const def = (g && typeof g._av3Def === 'function' && avId) ? g._av3Def(avId) : null;
+      if (def && def.nombre) avLabel = String(def.nombre);
+    } catch { /* */ }
+    const headerTxt = avLabel
+      ? (en ? `3D MIRROR · ${avLabel}` : `ESPEJO 3D · ${avLabel}`)
+      : (en ? 'MIRROR · YOUR 3D AVATAR' : 'ESPEJO · TU AVATAR 3D');
+    c.fillText(headerTxt, 256, 45);
     this._mirrorHeaderTex.needsUpdate = true;
   }
 
@@ -1623,11 +1647,11 @@ export class ClubSocialScene {
             for (const m of mats) {
               if (!m) continue;
               if (m.map) m.map.anisotropy = Math.min(maxAniso, m.map.anisotropy || maxAniso);
-              if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.6;
+              if (m.envMapIntensity !== undefined) m.envMapIntensity = 1.9;
               if (m.emissive && m.emissive.isColor) {
-                if ((m.emissiveIntensity || 0) < 0.28) {
-                  m.emissive.setHex(0x1f2636);
-                  m.emissiveIntensity = 0.28;
+                if ((m.emissiveIntensity || 0) < 0.36) {
+                  m.emissive.setHex(0x2b364d);
+                  m.emissiveIntensity = 0.36;
                 }
               }
             }
@@ -1693,6 +1717,8 @@ export class ClubSocialScene {
       this._mirrorSkinId = avId;
       this._mirrorBones = bones;
       this._mirrorAvatarRoot.add(model);
+      this._mirrorAvatarRoot.visible = !!(this.active && this.game && !this.game.clubMatchActive);
+      this._paintMirrorHeader();
     });
   }
 
@@ -1719,53 +1745,60 @@ export class ClubSocialScene {
       if (ar.visible) ar.visible = false;
       return;
     }
-    const cam = (g.renderer?.xr?.isPresenting && g.renderer.xr.getCamera) ? g.renderer.xr.getCamera() : g.camera;
-    if (!cam) return;
-    cam.getWorldPosition(this._vTmp1);
-    this.root.worldToLocal(this._vTmp1);
-    const dist = Math.hypot(this._vTmp1.x - 6.22, this._vTmp1.z + 3.35);
-    if (dist > 8.5) {
-      if (ar.visible) ar.visible = false;
-      return;
-    }
     ar.visible = true;
-    ar.position.z = THREE.MathUtils.clamp(this._vTmp1.z, -3.78, -2.92);
-    ar.position.y = 0.05 + THREE.MathUtils.clamp(this._vTmp1.y - 1.58, -0.32, 0.14);
+    let dist = 99;
+    try {
+      const cam = g.camera;
+      if (cam && typeof cam.getWorldPosition === 'function') {
+        cam.getWorldPosition(this._vTmp1);
+        if (Number.isFinite(this._vTmp1.x) && Number.isFinite(this._vTmp1.y) && Number.isFinite(this._vTmp1.z)) {
+          this.root.worldToLocal(this._vTmp1);
+          dist = Math.hypot(this._vTmp1.x - 6.22, this._vTmp1.z + 3.35);
+        }
+      }
+      if (dist > 8.5) {
+        ar.position.z = -3.35;
+        ar.position.y = 0.05 + Math.sin(this._relaxTimer * 1.6) * 0.015;
+        return;
+      }
+      ar.position.z = THREE.MathUtils.clamp(this._vTmp1.z, -3.78, -2.92);
+      ar.position.y = 0.05 + THREE.MathUtils.clamp(this._vTmp1.y - 1.58, -0.32, 0.14);
 
-    // Reflejo seguro en espacio mundo (compatible con rigs Mixamo Hips -90°)
-    const bones = this._mirrorBones;
-    if (!bones) return;
-    cam.getWorldQuaternion(this._qTmp);
-    this._eTmp.setFromQuaternion(this._qTmp, 'YXZ');
-    const yawMirror = THREE.MathUtils.clamp(-this._eTmp.y * 0.45, -0.45, 0.45);
-    const pitchMirror = THREE.MathUtils.clamp(this._eTmp.x * 0.45, -0.30, 0.30);
-    if (bones.head) {
-      this._qDeltaTmp.setFromEuler(this._eTmp.set(pitchMirror * 0.7, yawMirror * 0.7, 0, 'YXZ'));
-      this._applyMirrorBoneWorldDelta(bones.head, this._qDeltaTmp);
-    }
-    if (bones.neck) {
-      this._qDeltaTmp.setFromEuler(this._eTmp.set(pitchMirror * 0.3, yawMirror * 0.3, 0, 'YXZ'));
-      this._applyMirrorBoneWorldDelta(bones.neck, this._qDeltaTmp);
-    }
-    if (g.renderer?.xr?.isPresenting && g.grips) {
-      const headY = this._vTmp1.y;
-      const rGrip = g.grips[1];
-      const lGrip = g.grips[0];
-      if (bones.leftarm && rGrip && g.connected && g.connected[1]) {
-        rGrip.getWorldPosition(this._vTmp2);
-        this.root.worldToLocal(this._vTmp2);
-        const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
-        this._qDeltaTmp.setFromEuler(this._eTmp.set(-lift, 0, -lift * 0.25, 'YXZ'));
-        this._applyMirrorBoneWorldDelta(bones.leftarm, this._qDeltaTmp);
+      // Reflejo seguro en espacio mundo (compatible con rigs Mixamo Hips -90°)
+      const bones = this._mirrorBones;
+      if (!bones || !cam) return;
+      cam.getWorldQuaternion(this._qTmp);
+      this._eTmp.setFromQuaternion(this._qTmp, 'YXZ');
+      const yawMirror = THREE.MathUtils.clamp(-this._eTmp.y * 0.45, -0.45, 0.45);
+      const pitchMirror = THREE.MathUtils.clamp(this._eTmp.x * 0.45, -0.30, 0.30);
+      if (bones.head) {
+        this._qDeltaTmp.setFromEuler(this._eTmp.set(pitchMirror * 0.7, yawMirror * 0.7, 0, 'YXZ'));
+        this._applyMirrorBoneWorldDelta(bones.head, this._qDeltaTmp);
       }
-      if (bones.rightarm && lGrip && g.connected && g.connected[0]) {
-        lGrip.getWorldPosition(this._vTmp2);
-        this.root.worldToLocal(this._vTmp2);
-        const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
-        this._qDeltaTmp.setFromEuler(this._eTmp.set(-lift, 0, lift * 0.25, 'YXZ'));
-        this._applyMirrorBoneWorldDelta(bones.rightarm, this._qDeltaTmp);
+      if (bones.neck) {
+        this._qDeltaTmp.setFromEuler(this._eTmp.set(pitchMirror * 0.3, yawMirror * 0.3, 0, 'YXZ'));
+        this._applyMirrorBoneWorldDelta(bones.neck, this._qDeltaTmp);
       }
-    }
+      if (g.renderer?.xr?.isPresenting && g.grips) {
+        const headY = this._vTmp1.y;
+        const rGrip = g.grips[1];
+        const lGrip = g.grips[0];
+        if (bones.leftarm && rGrip && g.connected && g.connected[1]) {
+          rGrip.getWorldPosition(this._vTmp2);
+          this.root.worldToLocal(this._vTmp2);
+          const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
+          this._qDeltaTmp.setFromEuler(this._eTmp.set(-lift, 0, -lift * 0.25, 'YXZ'));
+          this._applyMirrorBoneWorldDelta(bones.leftarm, this._qDeltaTmp);
+        }
+        if (bones.rightarm && lGrip && g.connected && g.connected[0]) {
+          lGrip.getWorldPosition(this._vTmp2);
+          this.root.worldToLocal(this._vTmp2);
+          const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
+          this._qDeltaTmp.setFromEuler(this._eTmp.set(-lift, 0, lift * 0.25, 'YXZ'));
+          this._applyMirrorBoneWorldDelta(bones.rightarm, this._qDeltaTmp);
+        }
+      }
+    } catch { /* la visibilidad del avatar nunca cae por animación */ }
   }
 
   /* ================== STREAM SSE DEL HUB (presencia en vivo) ================== */

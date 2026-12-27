@@ -369,6 +369,7 @@ export class XRNativeRuntime {
     this._depthGateInstalled = false;
     this._origHasDepthSensing = null;
     this._origGetDepthSensingMesh = null;
+    this._origGetEnvironmentBlendMode = null;
     this._telemetry = {
       xrLayers: 0,
       astc: 0,
@@ -404,6 +405,13 @@ export class XRNativeRuntime {
     if (typeof xrMgr.getDepthSensingMesh === 'function') {
       this._origGetDepthSensingMesh = xrMgr.getDepthSensingMesh.bind(xrMgr);
       xrMgr.getDepthSensingMesh = () => null;
+    }
+    if (typeof xrMgr.getEnvironmentBlendMode === 'function') {
+      this._origGetEnvironmentBlendMode = xrMgr.getEnvironmentBlendMode.bind(xrMgr);
+      xrMgr.getEnvironmentBlendMode = () => {
+        if (!this._passthroughActive) return 'opaque';
+        return this._origGetEnvironmentBlendMode();
+      };
     }
   }
 

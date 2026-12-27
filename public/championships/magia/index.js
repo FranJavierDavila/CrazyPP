@@ -1729,7 +1729,7 @@ class PruebaMagia {
     this.build();
     this.active = true;
     this.phase = 'intro';
-    this.phaseT = 2.2;
+    this.phaseT = 0.6;
     // escena: red fuera, marcador y rival IA fuera, mesa visible
     if (!this._netParts) this._netParts = this._findNetParts();
     for (const m of this._netParts) m.visible = false;
@@ -1920,6 +1920,7 @@ class PruebaMagia {
     if (g.ball.__exPrev) g.ball.__exPrev.copy(g.ball.pos);
     g.ballMesh.visible = false;     // aparece al abrirse el vórtice
     this._waiting = true;
+    this.spawnCd = 1e9;
     this._hasPrevBall = false;
     this.hitsSinceSpawn = 0;
   }
@@ -1960,6 +1961,8 @@ class PruebaMagia {
         this._holdT = 0;
         this._hasPrevBall = false;
         g.ballMesh.visible = true;
+        if (g.ballMesh) g.ballMesh.position.copy(g.ball.pos);
+        mp.delay = -1;
         this._waiting = false;
         this._applyStateSkin();
         g.audio.playOsc(660, 1320, 0.12, 'sine', 0.12, 0);
@@ -1982,6 +1985,10 @@ class PruebaMagia {
     for (const e of evs) { if (e.type === 'paddle') { hit = true; break; } }
     if (hit) {
       this._hold = false;
+      if (g.ball.vel.z > -1.4) g.ball.vel.z = -3.4;
+      if (g.ball.vel.y < 0.7) g.ball.vel.y = 1.05;
+      try { g.audio.paddle(0, 0.85); } catch (e) { /* */ }
+      if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 75);
       this._onPlayerHit();
       return;
     }
@@ -2717,7 +2724,7 @@ class RecetaGrimorio extends PruebaMagia {
   _playStep(dt) {
     const g = this.game;
     if (this._clockStep(dt)) return;
-    if (this._waiting) {
+    if (this._waiting && this._vortex && this._vortex.t < 0) {
       this.spawnCd -= dt;
       if (this.spawnCd <= 0) this._spawnBall();
     }
@@ -3333,7 +3340,7 @@ class BolaLocaEscape extends PruebaMagia {
   _playStep(dt) {
     const g = this.game;
     if (this._clockStep(dt)) return;
-    if (this._waiting) {
+    if (this._waiting && this._vortex && this._vortex.t < 0) {
       this.spawnCd -= dt;
       if (this.spawnCd <= 0) this._spawnBall();
     }

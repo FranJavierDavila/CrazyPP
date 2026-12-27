@@ -7426,6 +7426,10 @@ class StockController {
     const et = this._etapa();
     g.rules.message = tx('Siguiente: ' + et.name, 'Next: ' + et.name);
     this.rivalEstado('idle');
+    if (g.champs && typeof g.champs.returnToMapSelect === 'function') {
+      g.champs.returnToMapSelect();
+      return;
+    }
     this.musicOn();
   }
 
@@ -7777,7 +7781,7 @@ class StockController {
         g.rules.message = tx('¡¡ESTACIÓN ORBITAL CONSEGUIDA!!', 'ORBITAL STATION COMPLETED!!');
         try {
           const C = window.__PP_CORE;
-          if (C && C.showChampConseguido) C.showChampConseguido('estacion_orbital');
+          if (C && C.showChampConseguido) C.showChampConseguido('estacion_orbital', { campeon: true, coronacion: true });
         } catch (e2) { /* */ }
         // v3.6.15 (ronda 18 · EMBUDO COMPLETO): ¡la estación tiene campeón!
         try { __PP_TELE.ev('champion', { id: 'estacion_orbital' }); } catch (eC) { /* */ }
@@ -7824,15 +7828,24 @@ class StockController {
     if (!d) return null;
     const busy = !!((this.prueba && this.prueba.stepActive && this.prueba.stepActive()) || (this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress()));
     d.busy = busy;
+    d.mover = this.mapa.group;
     return d;
+  }
+  refreshMap() { if (this.mapa && this.mapa.refresh) this.mapa.refresh(); }
+  setStageSelectMode(on) {
+    if (this.rivalMesh) this.rivalMesh.visible = !on;
+    if (this.cartel) this.cartel.visible = !on;
+    if (this.dron) this.dron.visible = !on;
+    if (on && this.pwSign && this.pwSign.hide) this.pwSign.hide();
   }
   replayHover(idx) { if (this.mapa) this.mapa.hover(idx | 0); }
   replayLaunch(i) {
     const g = this.game;
+    const fromMap = !!(g && g.champs && g.champs._launchingFromMap);
     i = i | 0;
     // Permitir cambio al inicio (0–0) o en sala; bloquear solo si hay duelo/prueba en marcha.
     if ((this.prueba && this.prueba.stepActive && this.prueba.stepActive()) ||
-        (g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress())) {
+        (!fromMap && g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress())) {
       g.rules.message = T('replay_busy');
       return;
     }
@@ -7847,6 +7860,14 @@ class StockController {
       this._replay = null;
       this.stage = realSt;
       try { localStorage.setItem('pp_champ_estacion_orbital_stage', String(this.stage)); } catch (e) { /* */ }
+      if (fromMap) {
+        this.build();
+        this.group.visible = true;
+        const et = this._etapa();
+        if (et.kind === 'prueba') this._empezarPrueba(et);
+        else this._empezarDuelo(et);
+        return;
+      }
       this.startChamp();
       return;
     }
@@ -7856,6 +7877,14 @@ class StockController {
     g.rules.message = tx('REJUGANDO la etapa ' + (i + 1) + ' · tu progreso no cambia',
       'REPLAYING stage ' + (i + 1) + ' · your progress stays');
     try { g.audio.announce(g.rules.message, true); } catch (e) { /* */ }
+    if (fromMap) {
+      this.build();
+      this.group.visible = true;
+      const et = this._etapa();
+      if (et.kind === 'prueba') this._empezarPrueba(et);
+      else this._empezarDuelo(et);
+      return;
+    }
     this.startChamp();
   }
   update(dt) {
@@ -8657,6 +8686,8 @@ export default {
   replayMap() { return CTRL ? CTRL.replayMap() : null; },
   replayHover(idx) { if (CTRL) CTRL.replayHover(idx); },
   replayLaunch(idx) { if (CTRL) CTRL.replayLaunch(idx); },
+  refreshMap() { if (CTRL) CTRL.refreshMap(); },
+  setStageSelectMode(on) { if (CTRL) CTRL.setStageSelectMode(on); },
   musicOff() { if (CTRL) CTRL.musicOff(); },   // invariante UNA MELODÍA v2.125
   /** v3: PRUEBA activa → el núcleo NO integra la bola y llama testStep. */
   testActive() { return !!(CTRL && CTRL._testActivo()); },   // v3.2.0: muro primero

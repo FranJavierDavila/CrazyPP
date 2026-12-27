@@ -2308,9 +2308,13 @@ class PruebaMagia {
   }
 
   _afterResult() {
-    // MAGIA2 · mismo patrón ARKANOID/segunda oportunidad (ronda 16):
-    // derrota → la MISMA prueba se relanza; victoria → duelo siguiente.
     this.stop();
+    if (this.ctrl && this.ctrl.map && this.ctrl.map.refresh) this.ctrl.map.refresh();
+    const g = this.game;
+    if (g && g.champs && typeof g.champs.returnToMapSelect === 'function') {
+      g.champs.returnToMapSelect();
+      return;
+    }
     if (this._lastWin === false) { this.ctrl.startPrueba(this.stage); return; }
     this.ctrl._startDuel();
   }
@@ -4078,6 +4082,7 @@ class WizardController {
     const maxSt = Math.max(realSt, this.stage | 0);
     const busy = !!(this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress());
     return {
+      mover: this.map.group,
       plane: this.map.plane,
       nodesPx: this.map.nodesPx,
       imgW: this.map.IMG_W, imgH: this.map.IMG_H,
@@ -4086,11 +4091,25 @@ class WizardController {
       busy,
     };
   }
+  refreshMap() { if (this.map && this.map.refresh) this.map.refresh(); }
+  setStageSelectMode(on) {
+    if (!this.inited) return;
+    if (on) {
+      if (this.rival) this.rival.hide();
+      if (this.rankPanel) this.rankPanel.hide();
+      if (this.cartel) this.cartel.hide();
+      if (this.powerSign) this.powerSign.hide();
+      if (this.trophyGroup) this.trophyGroup.visible = false;
+    } else if (this.trophy && this.trophyGroup) {
+      this.trophyGroup.visible = true;
+    }
+  }
   replayHover(idx) { if (this.map) this.map.hover(idx | 0); }
   replayLaunch(idx) {
     const g = this.game;
+    const fromMap = !!(g && g.champs && g.champs._launchingFromMap);
     if (this.level && this.level.active) { g.rules.message = T('replay_busy'); return; }
-    if (g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress()) {
+    if (!fromMap && g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress()) {
       g.rules.message = T('replay_busy');
       return;
     }
@@ -4123,6 +4142,15 @@ class WizardController {
     g.pendingMode = 'match';
     g.mode = 'arcade';
     g.rules.oppLabel = 'wizard';
+    // CHAMP-MAP1: al entrar desde el menú, solo mostramos el escenario y el mapa frontal.
+    if (!(g.champs && g.champs._launchingFromMap)) {
+      g.rules.state = 'champtest';
+      g.closeMenu();
+      if (this.map) { this.map.group.visible = true; this.map.refresh(); }
+      this.setStageSelectMode(true);
+      this.musicOn();
+      return;
+    }
     g.rules.startMatch('match');
     g.applyAISkill();
     g.closeMenu();
@@ -4749,7 +4777,7 @@ class WizardController {
         g.confettiBurst = Math.max(g.confettiBurst, 6);
         g.audio.announce(tx('trophy_get'), true);
         // v2.128: INSIGNIA «¡CONSEGUIDO!» en grande (panel del núcleo)
-        try { const C = window.__PP_CORE; if (C && C.showChampConseguido) C.showChampConseguido('magia'); } catch (e) { /* */ }
+        try { const C = window.__PP_CORE; if (C && C.showChampConseguido) C.showChampConseguido('magia', { campeon: true, coronacion: true }); } catch (e) { /* */ }
         if (g.renderer.xr.isPresenting) {
           g.haptic(g.paddleHand, 1.0, 300);
           window.setTimeout(() => g.haptic(g.paddleHand, 0.8, 240), 400);
@@ -4758,11 +4786,9 @@ class WizardController {
         if (this.rankPanel) this.rankPanel.refresh();
         if (this.map) this.map.refresh();
       } else if (this.stage % 2 === 0) {
-        // MAGIA2: vencer a un WIZARD par manda a la PRUEBA que toque
+        // CHAMP-MAP1: desbloquea la prueba siguiente; el mapa frontal la ofrece al jugador.
         this._setStage(this.stage + 1);
-        this.pruebaQueued = true;
-        this._pruebaDelay = 4.4;
-        g.rules.stateTimer = 1e9;   // sin auto-revancha: el camino avanza
+        g.rules.stateTimer = 1e9;
       } else {
         this._setStage(this.stage + 1);
       }
@@ -5197,4 +5223,6 @@ export default {
   replayMap() { return CTRL ? CTRL.replayMap() : null; },
   replayHover(idx) { if (CTRL) CTRL.replayHover(idx); },
   replayLaunch(idx) { if (CTRL) CTRL.replayLaunch(idx); },
+  refreshMap() { if (CTRL) CTRL.refreshMap(); },
+  setStageSelectMode(on) { if (CTRL) CTRL.setStageSelectMode(on); },
 };

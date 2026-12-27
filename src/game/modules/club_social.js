@@ -70,6 +70,32 @@ const MIRROR_SEATS = [
   { id: 'espejo', label: 'Espejo Avatar', pos: [5.05, 0.025, -3.35], rigY: 0, lookLocal: [6.88, 1.55, -3.35] },
 ];
 
+// Ancla de posicion frente a la Mesa de Estrategia / Terreno de Conquista (local 4.532, 0.808, 2.703)
+const STRATEGY_SEATS = [
+  { id: 'estrategia', label: 'Mesa de Estrategia', pos: [4.53, 0.025, 1.05], rigY: 0, lookLocal: [4.53, 0.85, 2.70] },
+];
+
+const CONQUEST_STORAGE_KEY = 'pp_club_conquest_layout_v1';
+const CONQUEST_ALLY_LIMITS = { minX: -0.56, maxX: 0.56, minZ: -0.84, maxZ: -0.10 };
+const CONQUEST_RING_RADIUS = 2.35;
+const CONQUEST_ZONE_ENTER = 2.40;
+const CONQUEST_ZONE_EXIT = 2.55;
+const CONQUEST_FOG_PUFFS = 48;
+
+const DEFAULT_ALLY_LAYOUT = [
+  { id: 'ally_bastion', type: 'bastion', x: -0.26, z: -0.46, assetSlot: 'club_fort_bastion_ally' },
+  { id: 'ally_tower_1', type: 'tower',   x: -0.40, z: -0.22, assetSlot: 'club_fort_tower_ally_1' },
+  { id: 'ally_tower_2', type: 'tower',   x:  0.34, z: -0.28, assetSlot: 'club_fort_tower_ally_2' },
+  { id: 'ally_wall_1',  type: 'wall',    x:  0.04, z: -0.22, assetSlot: 'club_fort_wall_ally_1' },
+];
+
+const DEFAULT_RIVAL_LAYOUT = [
+  { id: 'rival_bastion', type: 'bastion', x:  0.24, z: 0.48, assetSlot: 'club_fort_bastion_rival' },
+  { id: 'rival_tower_1', type: 'tower',   x:  0.38, z: 0.24, assetSlot: 'club_fort_tower_rival_1' },
+  { id: 'rival_tower_2', type: 'tower',   x: -0.34, z: 0.30, assetSlot: 'club_fort_tower_rival_2' },
+  { id: 'rival_wall_1',  type: 'wall',    x: -0.02, z: 0.24, assetSlot: 'club_fort_wall_rival_1' },
+];
+
 const DEFAULT_CLUB_INFO = {
   id: 'club-local',
   slug: 'crazypp-club',
@@ -269,8 +295,46 @@ export class ClubSocialScene {
     this._trophyInstanced = null;
     this._unlockedTrophies = new Set([1, 2, 3, 4, 5, 6]);
 
-    // Conquista social sobre Terreno
-    this.conquestBoard = { mesh: null, center: new THREE.Vector3(), surfaceY: 0.85, piecesGroup: null };
+    // Conquista social sobre Terreno (grabbable + niebla volumetrica + horario Madrid + proximidad)
+    this.conquestBoard = {
+      mesh: null,
+      center: new THREE.Vector3(4.532, 0.8076, 2.703),
+      surfaceY: 0.8076,
+      sizeX: 1.338,
+      sizeZ: 1.903,
+      piecesGroup: null,
+      allyGroup: null,
+      rivalGroup: null,
+      allyMeshes: [],
+      allyLayout: this._loadConquestLayout(),
+      frontierMesh: null,
+      fogGroup: null,
+      fogBaseMesh: null,
+      fogBaseTex: null,
+      fogPuffs: null,
+      fogPuffTex: null,
+      fogPuffSeeds: [],
+      zoneRingMesh: null,
+      zoneRingTex: null,
+      placeRing: null,
+      hitPlane: null,
+    };
+    this._conquestPhaseOverride = null;
+    this._conquestLastPhase = 'prep';
+    this._conquestNear = false;
+    this._conquestZoneFade = 0;
+    this._conquestFogT = 0;
+    this._conquestDrag = null; // { mesh, def, mode: 'vr'|'gesture'|'desktop', hand: 0|1, valid: true }
+    this._conquestMatAlly = null;
+    this._conquestMatRival = null;
+    this._conquestMatWarn = null;
+    this._conquestGeoBastion = null;
+    this._conquestGeoTower = null;
+    this._conquestGeoWall = null;
+    this._conquestGeoBase = null;
+    this._conquestPlaneTmp = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this._conquestHitTmp = new THREE.Vector3();
+    this._conquestGrabPrev = [false, false];
 
     // Pantallas dinamicas
     this._logoTex = null;
@@ -290,6 +354,7 @@ export class ClubSocialScene {
     this._mirrorLoading = false;
     this._mirrorBones = null;
     this._mirrorTargetH = 1.68;
+    this._mirrorActivated = false;
     this._mirrorClipPlanes = null;
     this._prevLocalClip = false;
     this._mirrorHeaderCv = null;
@@ -616,15 +681,15 @@ export class ClubSocialScene {
         this._defaultPlayerMat.transparent = false;
       }
 
-      // AAA-4 + iluminacion tenue (sin quemar): Lambert con tinte calido equilibrado
+      // AAA-4 + iluminacion arquitectonica natural (sin saturar ni contrastar en exceso)
       if (old.type === 'MeshStandardMaterial' && mName !== 'Pantalla' && mName !== 'Terreno') {
         const isWhite = mName === 'blanco';
         const lam = new THREE.MeshLambertMaterial({
           name: mName,
           map: old.map || null,
-          color: new THREE.Color(isWhite ? 0xcfc9bf : 0xc2bcb2),
-          emissive: isWhite ? new THREE.Color(0xfff0d4) : new THREE.Color(0x000000),
-          emissiveIntensity: isWhite ? 0.18 : 0.0,
+          color: new THREE.Color(isWhite ? 0xe4e2de : 0xd4d0ca),
+          emissive: isWhite ? new THREE.Color(0xfaf6ee) : new THREE.Color(0x000000),
+          emissiveIntensity: isWhite ? 0.22 : 0.0,
           side: old.side,
         });
         if (MASKAS[mName]) {
@@ -635,10 +700,10 @@ export class ClubSocialScene {
         if (!MASKAS[mName]) this._archMats.push(lam);
         if (isWhite) this._whiteEmissiveMats.push(lam);
       } else if (old.type === 'MeshStandardMaterial' && mName === 'Terreno') {
-        old.roughness = 0.68;
-        old.metalness = 0.08;
-        old.color.setHex(0xbcb8b0);
-        old.envMapIntensity = 0.7;
+        old.roughness = 0.84;
+        old.metalness = 0.04;
+        old.color.setHex(0xd2cfc8);
+        old.envMapIntensity = 0.45;
         this._archMats.push(old);
       }
       o.castShadow = false;
@@ -696,30 +761,30 @@ export class ClubSocialScene {
       this._zoneLights[name] = { mesh: m, baseOpacity: op };
     };
 
-    // 5 zonas iluminadas de forma tenue y elegante
-    mkPool('game',     0.00, 0.015, -1.50, 4.6, 3.8, 0xd8f0ff, 0.24);
-    mkPool('relax',   -4.70, 0.015,  2.85, 4.2, 4.2, 0xffd08a, 0.22);
-    mkPool('strategy', 4.53, 0.015,  2.70, 3.2, 3.2, 0x62d4ff, 0.22);
-    mkPool('trophies', 0.00, 2.70,   6.62, 5.2, 3.0, 0xffd257, 0.16, 0, Math.PI);
-    mkPool('paddles', -4.95, 1.62,  -4.62, 2.8, 2.2, 0xffe4b5, 0.18, 0, 0);
+    // 5 zonas iluminadas de forma muy sutil y natural (evita aspecto artificial saturado)
+    mkPool('game',     0.00, 0.015, -1.50, 4.6, 3.8, 0xeef3f8, 0.09);
+    mkPool('relax',   -4.70, 0.015,  2.85, 4.2, 4.2, 0xf2ece2, 0.08);
+    mkPool('strategy', 4.53, 0.015,  2.70, 3.4, 3.4, 0xe8eef5, 0.07);
+    mkPool('trophies', 0.00, 2.70,   6.62, 5.2, 3.0, 0xf2ece2, 0.06, 0, Math.PI);
+    mkPool('paddles', -4.95, 1.62,  -4.62, 2.8, 2.2, 0xf2ece2, 0.06, 0, 0);
   }
 
   /** Oscurece el entorno del club para los jugadores en partido (los espectadores no lo llaman). */
   setMatchFocus(on) {
     this._matchFocus = !!on;
-    const archHex = on ? 0x353b46 : 0xc2bcb2;
+    const archHex = on ? 0x40444d : 0xd4d0ca;
     for (const m of this._archMats) {
       if (m && m.color) m.color.setHex(archHex);
     }
     for (const m of this._whiteEmissiveMats) {
-      if (m) m.emissiveIntensity = on ? 0.04 : 0.18;
+      if (m) m.emissiveIntensity = on ? 0.05 : 0.22;
     }
     for (const [k, z] of Object.entries(this._zoneLights)) {
       if (!z || !z.mesh || !z.mesh.material) continue;
       if (k === 'game') {
-        z.mesh.material.opacity = on ? 0.42 : z.baseOpacity;
+        z.mesh.material.opacity = on ? 0.22 : z.baseOpacity;
       } else {
-        z.mesh.material.opacity = on ? z.baseOpacity * 0.28 : z.baseOpacity;
+        z.mesh.material.opacity = on ? z.baseOpacity * 0.25 : z.baseOpacity;
       }
     }
   }
@@ -810,6 +875,7 @@ export class ClubSocialScene {
     for (const s of SOFA_SEATS) addSeat(s, 'sofa', 0xffd257);
     for (const m of MATCH_ANCHORS) addSeat(m, 'mesa', 0x51cf66);
     for (const e of MIRROR_SEATS) addSeat(e, 'espejo', 0xb197fc);
+    for (const st of STRATEGY_SEATS) addSeat(st, 'estrategia', 0x7fd4e8);
 
     // Estanteria Dummy_P001..Dummy_P009 con las PALAS REALES del juego (sin modelos inventados)
     const slotGeo = new THREE.RingGeometry(0.05, 0.064, 16);
@@ -1041,66 +1107,563 @@ export class ClubSocialScene {
     this._refreshTrophies();
   }
 
+  _loadConquestLayout() {
+    const fallback = DEFAULT_ALLY_LAYOUT.map((p) => ({ ...p }));
+    try {
+      const raw = (typeof localStorage !== 'undefined') ? localStorage.getItem(CONQUEST_STORAGE_KEY) : null;
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || !parsed.length) return fallback;
+      return fallback.map((def) => {
+        const hit = parsed.find((x) => x && x.id === def.id);
+        if (!hit || !Number.isFinite(hit.x) || !Number.isFinite(hit.z)) return def;
+        return {
+          ...def,
+          x: THREE.MathUtils.clamp(hit.x, CONQUEST_ALLY_LIMITS.minX, CONQUEST_ALLY_LIMITS.maxX),
+          z: THREE.MathUtils.clamp(hit.z, CONQUEST_ALLY_LIMITS.minZ, CONQUEST_ALLY_LIMITS.maxZ),
+        };
+      });
+    } catch {
+      return fallback;
+    }
+  }
+
+  _saveConquestLayout() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const data = this.conquestBoard.allyLayout.map((p) => ({
+          id: p.id, type: p.type, x: +p.x.toFixed(4), z: +p.z.toFixed(4),
+        }));
+        localStorage.setItem(CONQUEST_STORAGE_KEY, JSON.stringify(data));
+      }
+    } catch { /* sin storage */ }
+  }
+
+  /** Horario semanal oficial de campeonatos de Club (hora de Madrid: Europe/Madrid). */
+  getConquestSchedule(nowDate = new Date()) {
+    let weekday = 'Mon';
+    let hour = 12;
+    let minute = 0;
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Europe/Madrid', weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
+      }).formatToParts(nowDate);
+      for (const p of parts) {
+        if (p.type === 'weekday') weekday = p.value;
+        else if (p.type === 'hour') hour = parseInt(p.value, 10) % 24;
+        else if (p.type === 'minute') minute = parseInt(p.value, 10) % 60;
+      }
+    } catch { /* fallback prep */ }
+    let phase = 'prep';
+    if (weekday === 'Sat') phase = 'live';
+    else if (weekday === 'Sun') phase = (hour < 15) ? 'live' : 'results';
+    return { phase, weekday, hour, minute, locked: phase !== 'prep' };
+  }
+
+  getConquestPhase() {
+    if (this._conquestPhaseOverride) return this._conquestPhaseOverride;
+    return this.getConquestSchedule().phase;
+  }
+
+  setConquestPhaseOverride(phaseOrNull) {
+    if (phaseOrNull === 'prep' || phaseOrNull === 'live' || phaseOrNull === 'results') {
+      this._conquestPhaseOverride = phaseOrNull;
+    } else {
+      this._conquestPhaseOverride = null;
+    }
+    this._syncConquestPhaseVisuals();
+    this._paintStrategyScreen();
+  }
+
+  _buildConquestFog() {
+    const cb = this.conquestBoard;
+    const grp = cb.piecesGroup;
+    if (!grp) return;
+
+    const fogGroup = new THREE.Group();
+    fogGroup.name = 'clubConquestRivalFog';
+    fogGroup.visible = false;
+
+    // 1) Textura procedural de niebla densa para la base rectangular (tapa 100 % el territorio rival)
+    const bCv = document.createElement('canvas');
+    bCv.width = 256; bCv.height = 128;
+    const bc = bCv.getContext('2d');
+    bc.fillStyle = '#c8cfd8';
+    bc.fillRect(0, 0, 256, 128);
+    for (let i = 0; i < 42; i++) {
+      const cx = (i * 59) % 256;
+      const cy = (i * 37) % 128;
+      const r = 24 + (i % 5) * 10;
+      const gr = bc.createRadialGradient(cx, cy, 4, cx, cy, r);
+      const bright = (i % 2 === 0) ? 'rgba(238,242,248,0.65)' : 'rgba(154,164,178,0.52)';
+      gr.addColorStop(0, bright);
+      gr.addColorStop(1, 'rgba(200,207,216,0)');
+      bc.fillStyle = gr;
+      bc.beginPath(); bc.arc(cx, cy, r, 0, Math.PI * 2); bc.fill();
+    }
+    const baseTex = new THREE.CanvasTexture(bCv);
+    baseTex.colorSpace = THREE.SRGBColorSpace;
+    baseTex.wrapS = THREE.RepeatWrapping;
+    baseTex.wrapT = THREE.RepeatWrapping;
+    cb.fogBaseTex = baseTex;
+
+    const fogW = Math.max(1.30, cb.sizeX + 0.02);
+    const fogD = Math.max(0.92, cb.sizeZ * 0.50);
+    // Nucleo plano suave (sin aristas de caja dura) que bloquea la vision de la mitad rival
+    const coreMat = new THREE.MeshBasicMaterial({
+      map: baseTex, color: 0xcbd2dc, transparent: true, opacity: 0.90, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const baseGeo = new THREE.PlaneGeometry(fogW * 0.96, fogD * 0.96).rotateX(-Math.PI / 2);
+    const baseMesh = new THREE.Mesh(baseGeo, coreMat);
+    baseMesh.position.set(0, 0.025, fogD * 0.5 + 0.01);
+    baseMesh.renderOrder = 4;
+    fogGroup.add(baseMesh);
+    cb.fogBaseMesh = baseMesh;
+
+    // 2) 1 solo InstancedMesh de 48 nubes volumetricas suaves (borde organico sin aristas, 1 draw call)
+    const pCv = document.createElement('canvas');
+    pCv.width = 128; pCv.height = 128;
+    const pc = pCv.getContext('2d');
+    pc.clearRect(0, 0, 128, 128);
+    const lobes = [[64, 68, 44], [40, 74, 30], [88, 74, 30], [50, 48, 28], [78, 50, 26], [64, 82, 32]];
+    for (const [lx, ly, lr] of lobes) {
+      const gr = pc.createRadialGradient(lx, ly, 4, lx, ly, lr);
+      gr.addColorStop(0.0, 'rgba(232,238,245,0.88)');
+      gr.addColorStop(0.48, 'rgba(206,214,225,0.58)');
+      gr.addColorStop(0.82, 'rgba(186,196,210,0.22)');
+      gr.addColorStop(1.0, 'rgba(180,190,204,0.0)');
+      pc.fillStyle = gr;
+      pc.beginPath(); pc.arc(lx, ly, lr, 0, Math.PI * 2); pc.fill();
+    }
+    const puffTex = new THREE.CanvasTexture(pCv);
+    puffTex.colorSpace = THREE.SRGBColorSpace;
+    cb.fogPuffTex = puffTex;
+
+    const puffGeo = new THREE.PlaneGeometry(0.56, 0.42);
+    const puffMat = new THREE.MeshBasicMaterial({
+      map: puffTex, transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const inst = new THREE.InstancedMesh(puffGeo, puffMat, CONQUEST_FOG_PUFFS);
+    inst.name = 'clubConquestFogPuffs';
+    inst.renderOrder = 5;
+    inst.frustumCulled = false;
+
+    const seeds = [];
+    for (let i = 0; i < CONQUEST_FOG_PUFFS; i++) {
+      const tier = i % 3;
+      const fracX = ((i * 29 + 11) % 100) / 100;
+      const fracZ = ((i * 43 + 7) % 100) / 100;
+      seeds.push({
+        bx: (fracX - 0.5) * (fogW - 0.14),
+        by: 0.06 + tier * 0.092 + ((i % 4) * 0.014),
+        bz: 0.12 + fracZ * (fogD - 0.14),
+        rx: 0.045 + (i % 4) * 0.016,
+        rz: 0.035 + (i % 3) * 0.014,
+        spd: 0.30 + (i % 5) * 0.08,
+        ph: i * 1.13,
+        sc: 0.90 + (tier * 0.16) + ((i % 3) * 0.09),
+      });
+    }
+    cb.fogPuffs = inst;
+    cb.fogPuffSeeds = seeds;
+    fogGroup.add(inst);
+    grp.add(fogGroup);
+    cb.fogGroup = fogGroup;
+  }
+
+  _buildConquestZoneRing() {
+    const cb = this.conquestBoard;
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 512, 512);
+    c.strokeStyle = 'rgba(224,232,240,0.68)';
+    c.lineWidth = 10;
+    c.setLineDash([22, 18]);
+    c.beginPath();
+    c.arc(256, 256, 236, 0, Math.PI * 2);
+    c.stroke();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 4;
+    cb.zoneRingTex = tex;
+
+    const ring = new THREE.Mesh(
+      new THREE.PlaneGeometry(CONQUEST_RING_RADIUS * 2, CONQUEST_RING_RADIUS * 2),
+      new THREE.MeshBasicMaterial({
+        map: tex, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    );
+    ring.name = 'clubConquestPerimeterRing';
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(cb.center.x, 0.012, cb.center.z);
+    ring.renderOrder = 2;
+    this.root.add(ring);
+    cb.zoneRingMesh = ring;
+  }
+
   _buildConquestBoard() {
     const mesh = this.terrenoMesh;
     if (!mesh) return;
-    const center = new THREE.Vector3(mesh.position.x, mesh.position.y + 0.08, mesh.position.z);
+    const cb = this.conquestBoard;
+    const center = new THREE.Vector3(mesh.position.x, 0.8076, mesh.position.z);
+    let sizeX = 1.338;
+    let sizeZ = 1.903;
     try {
-      mesh.updateMatrixWorld(true);
-      const bb = new THREE.Box3();
-      if (mesh.isMesh && mesh.geometry) {
-        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-        if (mesh.geometry.boundingBox) bb.copy(mesh.geometry.boundingBox);
-      } else {
-        mesh.traverse((ch) => {
-          if (ch.isMesh && ch.geometry) {
-            if (!ch.geometry.boundingBox) ch.geometry.computeBoundingBox();
-            if (ch.geometry.boundingBox) bb.union(ch.geometry.boundingBox);
-          }
-        });
+      this.root.updateMatrixWorld(true);
+      const bbWorld = new THREE.Box3().setFromObject(mesh);
+      if (!bbWorld.isEmpty()) {
+        // Transformar los 8 vertices a espacio local de this.root para exactitud absoluta
+        const inv = this._mIk1.copy(this.root.matrixWorld).invert();
+        const bbLocal = new THREE.Box3();
+        const corners = [
+          [bbWorld.min.x, bbWorld.min.y, bbWorld.min.z], [bbWorld.max.x, bbWorld.min.y, bbWorld.min.z],
+          [bbWorld.min.x, bbWorld.max.y, bbWorld.min.z], [bbWorld.max.x, bbWorld.max.y, bbWorld.min.z],
+          [bbWorld.min.x, bbWorld.min.y, bbWorld.max.z], [bbWorld.max.x, bbWorld.min.y, bbWorld.max.z],
+          [bbWorld.min.x, bbWorld.max.y, bbWorld.max.z], [bbWorld.max.x, bbWorld.max.y, bbWorld.max.z],
+        ];
+        for (const [cx, cy, cz] of corners) {
+          bbLocal.expandByPoint(this._vTmp1.set(cx, cy, cz).applyMatrix4(inv));
+        }
+        if (!bbLocal.isEmpty()) {
+          center.set(
+            (bbLocal.min.x + bbLocal.max.x) * 0.5,
+            bbLocal.max.y, // Exactamente a ras del tablero (0.000 m de flotacion)
+            (bbLocal.min.z + bbLocal.max.z) * 0.5,
+          );
+          sizeX = Math.max(0.8, bbLocal.max.x - bbLocal.min.x);
+          sizeZ = Math.max(1.0, bbLocal.max.z - bbLocal.min.z);
+        }
       }
-      if (!bb.isEmpty()) {
-        const sz = new THREE.Vector3();
-        bb.getSize(sz);
-        const sy = mesh.scale ? mesh.scale.y : 1;
-        center.y = mesh.position.y + Math.max(0.05, (bb.max.y - bb.min.y) * sy * 0.5 + 0.04);
-        this.conquestBoard.bounds = sz;
-      }
-    } catch { /* fallback seguro */ }
+    } catch { /* fallback seguro medido en CLUB.glb */ }
+
     const piecesGroup = new THREE.Group();
     piecesGroup.name = 'clubConquestPieces';
     piecesGroup.position.copy(center);
     this.root.add(piecesGroup);
-    this.conquestBoard.mesh = mesh;
-    this.conquestBoard.center = center;
-    this.conquestBoard.surfaceY = center.y;
-    this.conquestBoard.piecesGroup = piecesGroup;
 
-    this.setConquestPieces(
-      [{ x: -0.35, z: -0.25, type: 'bastion' }, { x: -0.15, z: 0.18, type: 'tower' }],
-      [{ x: 0.35, z: 0.25, type: 'bastion' }, { x: 0.15, z: -0.18, type: 'tower' }],
+    const allyGroup = new THREE.Group();
+    allyGroup.name = 'clubConquestAlly';
+    piecesGroup.add(allyGroup);
+
+    const rivalGroup = new THREE.Group();
+    rivalGroup.name = 'clubConquestRival';
+    piecesGroup.add(rivalGroup);
+
+    // Linea tactica divisoria entre mitad aliada (z<0) y rival (z>0)
+    const frontier = new THREE.Mesh(
+      new THREE.PlaneGeometry(sizeX - 0.04, 0.018),
+      new THREE.MeshBasicMaterial({ color: 0xe6edf5, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
     );
+    frontier.rotation.x = -Math.PI / 2;
+    frontier.position.set(0, 0.002, 0);
+    frontier.renderOrder = 3;
+    frontier.visible = false;
+    piecesGroup.add(frontier);
+
+    // Anillo indicador de colocacion (cyan en zona valida, ambar en frontera)
+    const placeRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.082, 0.105, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x35c8ff, transparent: true, opacity: 0.90, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    placeRing.position.set(0, 0.004, 0);
+    placeRing.renderOrder = 6;
+    placeRing.visible = false;
+    piecesGroup.add(placeRing);
+
+    // Plano receptor de raycast para arrastrar piezas (a ras del tablero)
+    const hitPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(sizeX + 0.12, sizeZ + 0.12).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }),
+    );
+    hitPlane.position.set(0, 0.001, 0);
+    piecesGroup.add(hitPlane);
+
+    cb.mesh = mesh;
+    cb.center = center;
+    cb.surfaceY = center.y;
+    cb.sizeX = sizeX;
+    cb.sizeZ = sizeZ;
+    cb.piecesGroup = piecesGroup;
+    cb.allyGroup = allyGroup;
+    cb.rivalGroup = rivalGroup;
+    cb.frontierMesh = frontier;
+    cb.placeRing = placeRing;
+    cb.hitPlane = hitPlane;
+
+    this._ensureConquestAssets();
+    this._buildConquestFog();
+    this._buildConquestZoneRing();
+    this.setConquestPieces(cb.allyLayout, DEFAULT_RIVAL_LAYOUT);
+    this._syncConquestPhaseVisuals();
+  }
+
+  _ensureConquestAssets() {
+    if (this._conquestGeoBastion) return;
+    this._conquestGeoBase = new THREE.CylinderGeometry(0.082, 0.088, 0.014, 12).translate(0, 0.007, 0);
+    this._conquestGeoBastion = new THREE.BoxGeometry(0.11, 0.095, 0.11).translate(0, 0.061, 0);
+    this._conquestGeoTower = new THREE.CylinderGeometry(0.036, 0.052, 0.145, 8).translate(0, 0.086, 0);
+    this._conquestGeoWall = new THREE.BoxGeometry(0.18, 0.065, 0.044).translate(0, 0.046, 0);
+    this._conquestMatAlly = new THREE.MeshLambertMaterial({ color: 0x3b8ea5 });
+    this._conquestMatRival = new THREE.MeshLambertMaterial({ color: 0xb85252 });
+    this._conquestMatWarn = new THREE.MeshLambertMaterial({ color: 0xd9a036 });
+  }
+
+  _createProvisionalPiece(def, isAlly) {
+    this._ensureConquestAssets();
+    const grp = new THREE.Group();
+    grp.name = def.id || (isAlly ? 'ally_piece' : 'rival_piece');
+    grp.userData.assetSlot = def.assetSlot || def.type;
+    const mat = isAlly ? this._conquestMatAlly : this._conquestMatRival;
+    const base = new THREE.Mesh(this._conquestGeoBase, mat);
+    grp.add(base);
+    const bodyGeo = def.type === 'tower'
+      ? this._conquestGeoTower
+      : def.type === 'wall'
+        ? this._conquestGeoWall
+        : this._conquestGeoBastion;
+    const body = new THREE.Mesh(bodyGeo, mat);
+    grp.add(body);
+    if (isAlly) {
+      // Malla hit dedicada (invisible) para coger con puntero o mano VR
+      const hit = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.105, 0.105, 0.19, 10).translate(0, 0.095, 0),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false }),
+      );
+      hit.userData.clubAction = { type: 'conquest_piece', id: def.id, def, pieceGroup: grp };
+      grp.add(hit);
+      grp.userData.hitMesh = hit;
+    }
+    // Posicion y=0 exacto -> base apoyada a ras del tablero (0.000 m de flotacion)
+    grp.position.set(def.x || 0, 0, def.z || 0);
+    return grp;
   }
 
   setConquestPieces(allyPieces = [], rivalPieces = []) {
-    const grp = this.conquestBoard.piecesGroup;
-    if (!grp) return;
-    grp.clear();
-    const bastionGeo = new THREE.CylinderGeometry(0.06, 0.08, 0.16, 8);
-    bastionGeo.translate(0, 0.08, 0);
-    const towerGeo = new THREE.ConeGeometry(0.05, 0.18, 6);
-    towerGeo.translate(0, 0.09, 0);
-    const allyMat = new THREE.MeshStandardMaterial({ color: 0x35c8ff, roughness: 0.35, metalness: 0.35 });
-    const rivalMat = new THREE.MeshStandardMaterial({ color: 0xff5a5f, roughness: 0.35, metalness: 0.35 });
-    for (const p of allyPieces || []) {
-      const m = new THREE.Mesh(p.type === 'tower' ? towerGeo : bastionGeo, allyMat);
-      m.position.set(p.x || 0, p.y || 0, p.z || 0);
-      grp.add(m);
+    const cb = this.conquestBoard;
+    if (!cb.allyGroup || !cb.rivalGroup) return;
+    // Quitar hit targets antiguos de piezas aliadas
+    if (cb.allyMeshes && cb.allyMeshes.length) {
+      this._hitTargets = this._hitTargets.filter((o) => !(o && o.userData && o.userData.clubAction && o.userData.clubAction.type === 'conquest_piece'));
     }
-    for (const p of rivalPieces || []) {
-      const m = new THREE.Mesh(p.type === 'tower' ? towerGeo : bastionGeo, rivalMat);
-      m.position.set(p.x || 0, p.y || 0, p.z || 0);
-      grp.add(m);
+    cb.allyGroup.clear();
+    cb.rivalGroup.clear();
+    cb.allyMeshes = [];
+    for (let i = 0; i < (allyPieces || []).length; i++) {
+      const p = allyPieces[i];
+      const def = { ...p, id: p.id || ('ally_' + i) };
+      const m = this._createProvisionalPiece(def, true);
+      cb.allyGroup.add(m);
+      cb.allyMeshes.push(m);
+      if (m.userData.hitMesh) this._hitTargets.push(m.userData.hitMesh);
+    }
+    for (let i = 0; i < (rivalPieces || []).length; i++) {
+      const p = rivalPieces[i];
+      const def = { ...p, id: p.id || ('rival_' + i) };
+      cb.rivalGroup.add(this._createProvisionalPiece(def, false));
+    }
+    this._syncConquestPhaseVisuals();
+  }
+
+  _syncConquestPhaseVisuals() {
+    const cb = this.conquestBoard;
+    const phase = this.getConquestPhase();
+    this._conquestLastPhase = phase;
+    // Solo vemos nuestras piezas en 'prep'; el rival se revela al empezar ('live'/'results')
+    if (cb.allyGroup) cb.allyGroup.visible = true;
+    if (cb.rivalGroup) cb.rivalGroup.visible = (phase !== 'prep');
+    if (phase !== 'prep' && this._conquestDrag) this._releaseConquestPiece(true);
+    const showFx = this._conquestNear && this._conquestZoneFade > 0.02;
+    if (cb.fogGroup) cb.fogGroup.visible = (phase === 'prep' && showFx);
+    if (cb.frontierMesh) cb.frontierMesh.visible = showFx;
+  }
+
+  _grabConquestPiece(action, mode, handIndex = 0) {
+    if (!action || !action.pieceGroup) return false;
+    if (!this._conquestNear) {
+      if (this.game?.rules) this.game.rules.message = _getLang() === 'en' ? 'Step inside the dashed circle' : 'Entra en el círculo discontinuo';
+      return false;
+    }
+    const phase = this.getConquestPhase();
+    if (phase !== 'prep') {
+      if (this.game?.rules) {
+        this.game.rules.message = _getLang() === 'en'
+          ? 'Board locked during the championship (Sat–Sun)'
+          : 'Tablero bloqueado durante el campeonato (Sáb–Dom)';
+      }
+      try { this.game?.audio?.playOsc?.(260, 190, 0.12, 'sine', 0.1, 0); } catch { /* */ }
+      return false;
+    }
+    const grp = action.pieceGroup;
+    grp.position.y = 0.055;
+    this._conquestDrag = { mesh: grp, def: action.def, mode, hand: handIndex, valid: true };
+    if (this.conquestBoard.placeRing) {
+      this.conquestBoard.placeRing.position.set(grp.position.x, 0.004, grp.position.z);
+      this.conquestBoard.placeRing.material.color.setHex(0x35c8ff);
+      this.conquestBoard.placeRing.visible = true;
+    }
+    try { this.game?.audio?.playOsc?.(520, 740, 0.06, 'sine', 0.09, 0); } catch { /* */ }
+    try { if (this.game?.renderer?.xr?.isPresenting) this.game.haptic?.(handIndex, 0.3, 45); } catch { /* */ }
+    return true;
+  }
+
+  _releaseConquestPiece(cancel = false) {
+    const drag = this._conquestDrag;
+    if (!drag) return;
+    const grp = drag.mesh;
+    if (cancel) {
+      grp.position.set(drag.def.x, 0, drag.def.z);
+    } else {
+      grp.position.x = THREE.MathUtils.clamp(grp.position.x, CONQUEST_ALLY_LIMITS.minX, CONQUEST_ALLY_LIMITS.maxX);
+      grp.position.z = THREE.MathUtils.clamp(grp.position.z, CONQUEST_ALLY_LIMITS.minZ, CONQUEST_ALLY_LIMITS.maxZ);
+      grp.position.y = 0; // A ras del tablero
+      drag.def.x = grp.position.x;
+      drag.def.z = grp.position.z;
+      const item = this.conquestBoard.allyLayout.find((p) => p.id === drag.def.id);
+      if (item) { item.x = grp.position.x; item.z = grp.position.z; }
+      this._saveConquestLayout();
+      try { this.game?.audio?.playOsc?.(660, 480, 0.07, 'triangle', 0.1, 0); } catch { /* */ }
+      try { if (this.game?.renderer?.xr?.isPresenting) this.game.haptic?.(drag.hand, 0.45, 55); } catch { /* */ }
+    }
+    if (this.conquestBoard.placeRing) this.conquestBoard.placeRing.visible = false;
+    this._conquestDrag = null;
+  }
+
+  _moveConquestDragAlongRay(rayOriginW, rayDirW) {
+    const drag = this._conquestDrag;
+    const cb = this.conquestBoard;
+    if (!drag || !cb.piecesGroup) return false;
+    this.root.updateMatrixWorld(true);
+    cb.piecesGroup.getWorldPosition(this._vTmp1);
+    this._conquestPlaneTmp.setFromNormalAndCoplanarPoint(this._vTmp2.set(0, 1, 0), this._vTmp1);
+    this._raycaster.set(rayOriginW, rayDirW);
+    if (!this._raycaster.ray.intersectPlane(this._conquestPlaneTmp, this._conquestHitTmp)) return false;
+    cb.piecesGroup.worldToLocal(this._conquestHitTmp);
+    const rx = this._conquestHitTmp.x;
+    const rz = this._conquestHitTmp.z;
+    const inRival = rz > CONQUEST_ALLY_LIMITS.maxZ;
+    const cx = THREE.MathUtils.clamp(rx, CONQUEST_ALLY_LIMITS.minX, CONQUEST_ALLY_LIMITS.maxX);
+    const cz = THREE.MathUtils.clamp(rz, CONQUEST_ALLY_LIMITS.minZ, CONQUEST_ALLY_LIMITS.maxZ);
+    drag.mesh.position.set(cx, 0.055, cz);
+    drag.valid = !inRival;
+    if (cb.placeRing) {
+      cb.placeRing.position.set(cx, 0.004, cz);
+      cb.placeRing.material.color.setHex(inRival ? 0xffa94d : 0x35c8ff);
+      cb.placeRing.visible = true;
+    }
+    return true;
+  }
+
+  _updateConquestBoard(dt) {
+    const cb = this.conquestBoard;
+    const g = this.game;
+    if (!cb.piecesGroup || !g) return;
+    // Vigilar cambio de fase semanal
+    const phase = this.getConquestPhase();
+    if (phase !== this._conquestLastPhase) {
+      this._syncConquestPhaseVisuals();
+      this._paintStrategyScreen();
+    }
+    // Comprobar proximidad del usuario al centro de la mesa de estrategia (histeresis 2.40 / 2.55 m)
+    const cam = (g.renderer?.xr?.isPresenting && g.renderer.xr.getCamera) ? g.renderer.xr.getCamera() : g.camera;
+    let dist = 99;
+    if (cam && typeof cam.getWorldPosition === 'function') {
+      cam.getWorldPosition(this._vTmp1);
+      this.root.worldToLocal(this._vTmp1);
+      dist = Math.hypot(this._vTmp1.x - cb.center.x, this._vTmp1.z - cb.center.z);
+    }
+    const nearNow = this._conquestNear ? (dist <= CONQUEST_ZONE_EXIT) : (dist <= CONQUEST_ZONE_ENTER);
+    this._conquestNear = nearNow;
+    const targetFade = (nearNow && !g.clubMatchActive) ? 1 : 0;
+    this._conquestZoneFade += (targetFade - this._conquestZoneFade) * (1 - Math.exp(-8 * (Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.05) : 0.016)));
+    if (Math.abs(targetFade - this._conquestZoneFade) < 0.01) this._conquestZoneFade = targetFade;
+
+    // Anillo discontinuo del suelo siempre visible (sutil desde lejos, mas nitido al entrar)
+    if (cb.zoneRingMesh && cb.zoneRingMesh.material) {
+      cb.zoneRingMesh.visible = !g.clubMatchActive;
+      cb.zoneRingMesh.material.opacity = nearNow ? 0.85 : 0.42;
+    }
+
+    const showFx = this._conquestZoneFade > 0.02;
+    if (cb.frontierMesh) {
+      cb.frontierMesh.visible = showFx;
+      if (showFx && cb.frontierMesh.material) cb.frontierMesh.material.opacity = 0.45 * this._conquestZoneFade;
+    }
+
+    // Niebla volumetrica SOLO visible y animada dentro del area de accion en fase 'prep'
+    if (cb.fogGroup) {
+      const fogOn = showFx && phase === 'prep';
+      cb.fogGroup.visible = fogOn;
+      if (fogOn) {
+        this._conquestFogT += dt || 0.016;
+        const t = this._conquestFogT;
+        if (cb.fogBaseTex) {
+          cb.fogBaseTex.offset.x = Math.sin(t * 0.14) * 0.08;
+          cb.fogBaseTex.offset.y = (t * 0.018) % 1;
+        }
+        if (cb.fogBaseMesh && cb.fogBaseMesh.material) {
+          cb.fogBaseMesh.material.opacity = 0.92 * this._conquestZoneFade;
+        }
+        if (cb.fogPuffs) {
+          if (cb.fogPuffs.material) cb.fogPuffs.material.opacity = 0.72 * this._conquestZoneFade;
+          const camX = this._vTmp1.x - cb.center.x;
+          const camZ = this._vTmp1.z - cb.center.z;
+          for (let i = 0; i < cb.fogPuffSeeds.length; i++) {
+            const s = cb.fogPuffSeeds[i];
+            const px = s.bx + Math.sin(t * s.spd + s.ph) * s.rx;
+            const pz = s.bz + Math.cos(t * s.spd * 0.82 + s.ph) * s.rz;
+            const py = s.by + Math.sin(t * s.spd * 1.15 + s.ph * 0.7) * 0.018;
+            this._matDummy.position.set(px, py, pz);
+            this._matDummy.rotation.set(0, Math.atan2(camX - px, camZ - pz), 0);
+            this._matDummy.scale.setScalar(s.sc * (0.94 + 0.06 * Math.sin(t * 0.6 + s.ph)));
+            this._matDummy.updateMatrix();
+            cb.fogPuffs.setMatrixAt(i, this._matDummy.matrix);
+          }
+          cb.fogPuffs.instanceMatrix.needsUpdate = true;
+        }
+      }
+    }
+
+    // Si el jugador sale del area mientras arrastra, soltar limpiamente
+    if (!nearNow && this._conquestDrag) this._releaseConquestPiece(true);
+
+    // Drag activo en VR (gatillo o gesto grab/pinch)
+    if (this._conquestDrag && g.renderer?.xr?.isPresenting && (this._conquestDrag.mode === 'vr' || this._conquestDrag.mode === 'gesture')) {
+      const h = this._conquestDrag.hand;
+      const ray = g.rays && g.rays[h];
+      if (ray) {
+        ray.getWorldPosition(this._vOrigin);
+        ray.getWorldQuaternion(this._qTmp);
+        this._vDir.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
+        this._moveConquestDragAlongRay(this._vOrigin, this._vDir);
+      }
+      if (this._conquestDrag.mode === 'gesture') {
+        const hk = (g.handOf && g.handOf[h] === 'left') ? 'left' : 'right';
+        const gs = this.getHandGesture(hk);
+        if (!gs.grabbing && !gs.pinching) this._releaseConquestPiece(false);
+      }
+    }
+
+    // Agarre/suelta por gesto real de mano (grab/pinch) apuntando a una pieza aliada en 'prep'
+    if (nearNow && phase === 'prep' && !g.clubMatchActive && !g.menuOpen && g.renderer?.xr?.isPresenting) {
+      for (let h = 0; h < 2; h++) {
+        if (!g.connected?.[h] || !g.rays?.[h]) continue;
+        const hk = (g.handOf && g.handOf[h] === 'left') ? 'left' : 'right';
+        const gs = this.getHandGesture(hk);
+        const down = !!(gs.grabbing || gs.pinching);
+        if (down && !this._conquestGrabPrev[h] && !this._conquestDrag) {
+          g.rays[h].getWorldPosition(this._vOrigin);
+          g.rays[h].getWorldQuaternion(this._qTmp);
+          this._vDir.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
+          this._raycaster.set(this._vOrigin, this._vDir);
+          const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
+          if (hits.length > 0 && hits[0].object.userData.clubAction?.type === 'conquest_piece') {
+            this._grabConquestPiece(hits[0].object.userData.clubAction, 'gesture', h);
+          }
+        }
+        this._conquestGrabPrev[h] = down;
+      }
     }
   }
 
@@ -1312,13 +1875,26 @@ export class ClubSocialScene {
 
     _drawRoundedRect(c, 34, 122, 572, 92, 14);
     c.fillStyle = 'rgba(255,255,255,0.06)'; c.fill();
-    c.strokeStyle = 'rgba(53,200,255,0.45)'; c.lineWidth = 2; c.stroke();
+    const phase = this.getConquestPhase();
+    const phaseCol = phase === 'live' ? '#ff8787' : (phase === 'results' ? '#ffd257' : '#51cf66');
+    c.strokeStyle = phaseCol; c.lineWidth = 2; c.stroke();
+    const allyCount = (this.conquestBoard.allyLayout || []).length;
     c.fillStyle = '#35c8ff'; c.font = '800 22px Outfit, system-ui, sans-serif';
-    c.textAlign = 'left'; c.fillText(en ? 'OUR CLUB: 2 Bastions' : 'NUESTRO CLUB: 2 Bastiones', 58, 160);
-    c.fillStyle = '#ff6b6b'; c.textAlign = 'right';
-    c.fillText(en ? 'RIVAL CLUB: 2 Bastions' : 'CLUB RIVAL: 2 Bastiones', 582, 160);
-    c.fillStyle = '#cfe6ff'; c.textAlign = 'center'; c.font = '600 18px Outfit, system-ui, sans-serif';
-    c.fillText(en ? 'Conquest Board ready · Next season' : 'Terreno de Conquista preparado · Próxima temporada', 320, 194);
+    c.textAlign = 'left'; c.fillText(en ? `OUR CLUB: ${allyCount} Fortifications` : `NUESTRO CLUB: ${allyCount} Estructuras`, 58, 158);
+    c.fillStyle = phase === 'prep' ? '#b0bac7' : '#ff6b6b'; c.textAlign = 'right';
+    c.fillText(
+      phase === 'prep'
+        ? (en ? 'RIVAL: Hidden (fog)' : 'RIVAL: Oculto (niebla)')
+        : (en ? 'RIVAL CLUB: Revealed' : 'CLUB RIVAL: Visible'),
+      582, 158,
+    );
+    c.fillStyle = phaseCol; c.textAlign = 'center'; c.font = '700 16px Outfit, system-ui, sans-serif';
+    const statusLine = phase === 'live'
+      ? (en ? 'LIVE CHAMPIONSHIP · Board locked (Sat–Sun until 15:00 CET)' : 'CAMPEONATO EN CURSO · Tablero bloqueado (Sáb–Dom hasta 15:00)')
+      : phase === 'results'
+        ? (en ? 'WEEKEND RESULTS · Next prep starts Monday' : 'RESULTADOS DEL FIN DE SEMANA · Preparación el lunes')
+        : (en ? 'PREP PHASE · Arrange fortifications (locks Sat 00:00 Madrid)' : 'PREPARACIÓN · Distribuye tus estructuras (bloquea Sáb 00:00 Madrid)');
+    c.fillText(statusLine, 320, 194);
 
     c.textAlign = 'left'; c.fillStyle = '#e9edf2'; c.font = '600 20px Outfit, system-ui, sans-serif';
     const news = this.clubInfo.news || [];
@@ -1766,24 +2342,75 @@ export class ClubSocialScene {
               bones[lenKey] = pA.distanceTo(pB);
             }
           }
-          // Calibrar elipsoide anti-colision del torso en espacio local de wrap (targetH)
+          // Calibrar altura exacta de ojos y elipsoide asimetrico real por vertices (torso + cabeza)
+          if (bones.head && bones.head.bone) {
+            const pHead = new THREE.Vector3();
+            bones.head.bone.getWorldPosition(pHead);
+            bones._eyeRatio = THREE.MathUtils.clamp((pHead.y + 0.08) / targetH, 0.78, 0.93);
+          } else {
+            bones._eyeRatio = 0.85;
+          }
           if (bones.leftarm && bones.rightarm) {
             const pLA = new THREE.Vector3();
             const pRA = new THREE.Vector3();
             const pHips = new THREE.Vector3();
+            const pNeck = new THREE.Vector3();
             bones.leftarm.bone.getWorldPosition(pLA);
             bones.rightarm.bone.getWorldPosition(pRA);
             const hasHips = !!(bones.hips && bones.hips.bone);
             if (hasHips) bones.hips.bone.getWorldPosition(pHips);
-            const shoulderHalfW = Math.max(0.16, Math.abs(pLA.x - pRA.x) * 0.5);
-            bones._torso = {
-              cx: (pLA.x + pRA.x) * 0.5,
-              cz: (pLA.z + pRA.z) * 0.5,
-              rx: Math.max(0.155, shoulderHalfW * 0.90),
-              rz: Math.max(0.135, shoulderHalfW * 0.76),
-              yMin: hasHips ? (pHips.y - 0.15) : (pLA.y - 0.72),
-              yMax: pLA.y + 0.06,
+            const hasNeck = !!(bones.neck && bones.neck.bone);
+            if (hasNeck) bones.neck.bone.getWorldPosition(pNeck);
+            const shW = Math.max(0.16, Math.abs(pLA.x - pRA.x) * 0.5);
+            const cx = (pLA.x + pRA.x) * 0.5;
+            const yMin = hasHips ? (pHips.y - 0.16) : (pLA.y - 0.72);
+            const yMax = pLA.y + 0.04;
+            // Escanear vertices reales del torso (excluyendo brazos extendidos)
+            let minZ = 9, maxZ = -9, maxWaistAbsX = 0, found = 0;
+            const tv = new THREE.Vector3();
+            wrap.updateMatrixWorld(true);
+            model.traverse((o) => {
+              if (!o.isMesh || !o.geometry?.attributes?.position) return;
+              const pos = o.geometry.attributes.position;
+              const step = pos.count > 4000 ? 2 : 1;
+              for (let vi = 0; vi < pos.count; vi += step) {
+                tv.fromBufferAttribute(pos, vi).applyMatrix4(o.matrixWorld);
+                if (tv.y < yMin || tv.y > yMax) continue;
+                if (Math.abs(tv.x - cx) > shW * 1.02) continue;
+                if (tv.z < minZ) minZ = tv.z;
+                if (tv.z > maxZ) maxZ = tv.z;
+                if (tv.y < pLA.y - 0.10) {
+                  const ax = Math.abs(tv.x - cx);
+                  if (ax > maxWaistAbsX && ax < shW * 0.94) maxWaistAbsX = ax;
+                }
+                found++;
+              }
+            });
+            const frontZ = (found > 20) ? maxZ : ((pLA.z + pRA.z) * 0.5 + 0.15);
+            const backZ = (found > 20) ? minZ : ((pLA.z + pRA.z) * 0.5 - 0.14);
+            const waistHalfX = Math.min(shW * 0.84, maxWaistAbsX > 0.10 ? maxWaistAbsX : shW * 0.76);
+            bones._body = {
+              torso: {
+                cx,
+                cz: (frontZ + backZ) * 0.5,
+                frontZ,
+                backZ,
+                waistHalfX,
+                shoulderY: pLA.y,
+                shoulderHalfW: shW,
+                yMin,
+                yMax,
+              },
+              head: {
+                cx,
+                cz: hasNeck ? pNeck.z : (frontZ + backZ) * 0.5,
+                rx: 0.135,
+                rz: 0.16,
+                yMin: hasNeck ? pNeck.y : (pLA.y + 0.08),
+                yMax: targetH + 0.06,
+              },
             };
+            bones._torso = bones._body.torso;
           }
           // Calibrar base anatomica de muñecas y 20 huesos de dedos por mano (Thumb..Pinky 1..3)
           const FINGER_NAMES = ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky'];
@@ -1950,7 +2577,7 @@ export class ClubSocialScene {
       d.divideScalar(dist);
     }
     const minReach = Math.abs(lenA - lenB) + 0.008;
-    const maxReach = (lenA + lenB) * 0.975;
+    const maxReach = (lenA + lenB) * 0.996;
     const clampedDist = THREE.MathUtils.clamp(dist, minReach, maxReach);
     if (Math.abs(clampedDist - dist) > 1e-5) {
       outWristW.copy(shoulderW).addScaledVector(d, clampedDist);
@@ -1994,35 +2621,66 @@ export class ClubSocialScene {
     bone.updateMatrixWorld(true);
   }
 
-  _pushOutOfTorsoLocal(ptLocal, torso, margin, sideSign) {
-    if (!torso || ptLocal.y < torso.yMin || ptLocal.y > torso.yMax + 0.10) return false;
-    const rx = torso.rx + margin;
-    const rz = torso.rz + margin;
-    const dx = ptLocal.x - torso.cx;
-    const dz = ptLocal.z - torso.cz;
-    const nx = dx / rx;
-    const nz = dz / rz;
-    const r2 = nx * nx + nz * nz;
-    if (r2 >= 1.0) return false;
-    let ux = nx;
-    let uz = nz;
-    const r = Math.sqrt(r2);
-    if (r < 0.12) {
-      ux = sideSign * 0.55;
-      uz = 0.835;
-    } else {
-      ux /= r;
-      uz /= r;
-      if (uz > -0.25 && uz < 0.35) {
-        uz = 0.45;
-        const n2 = Math.hypot(ux, uz);
-        ux /= n2;
-        uz /= n2;
+  _pushOutOfTorsoLocal(ptLocal, body, marginX, marginFrontZ, marginBackZ, sideSign) {
+    if (!body) return false;
+    const torso = body.torso || body;
+    let pushed = false;
+    // 1) Exclusion asimetrica de torso (frente generoso contra pecho/abdomen, lateral ajustado bajo hombro)
+    if (torso && ptLocal.y >= torso.yMin && ptLocal.y <= torso.yMax) {
+      const rx = (torso.waistHalfX || torso.rx || 0.16) + marginX;
+      const cz = torso.cz || 0;
+      const fZ = (torso.frontZ != null ? torso.frontZ : (cz + (torso.rz || 0.14))) + marginFrontZ;
+      const bZ = (torso.backZ != null ? torso.backZ : (cz - (torso.rz || 0.14))) - marginBackZ;
+      const dx = ptLocal.x - (torso.cx || 0);
+      const dz = ptLocal.z - cz;
+      const isFront = dz >= 0;
+      const rz = Math.max(0.08, isFront ? (fZ - cz) : (cz - bZ));
+      const nx = dx / rx;
+      const nz = dz / rz;
+      const r2 = nx * nx + nz * nz;
+      if (r2 < 1.0) {
+        let ux = nx;
+        let uz = nz;
+        const r = Math.sqrt(r2);
+        if (r < 0.14) {
+          ux = sideSign * 0.25;
+          uz = 0.968;
+        } else {
+          ux /= r;
+          uz /= r;
+          // Si la mano se acerca desde delante o el centro, sacarla siempre hacia delante (+Z)
+          if (dz >= -0.025 && uz < 0.55) {
+            uz = Math.max(uz, 0.72);
+            const n2 = Math.hypot(ux, uz);
+            ux /= n2;
+            uz /= n2;
+          }
+        }
+        ptLocal.x = (torso.cx || 0) + ux * rx;
+        ptLocal.z = cz + uz * (uz >= 0 ? Math.max(0.08, fZ - cz) : Math.max(0.08, cz - bZ));
+        pushed = true;
       }
     }
-    ptLocal.x = torso.cx + ux * rx;
-    ptLocal.z = torso.cz + uz * rz;
-    return true;
+    // 2) Exclusion de cabeza/cuello si la mano sube hacia la cara
+    const hd = body.head;
+    if (hd && ptLocal.y >= hd.yMin && ptLocal.y <= hd.yMax) {
+      const hrx = hd.rx + Math.max(0.025, marginX);
+      const hrz = hd.rz + Math.max(0.045, marginFrontZ * 0.8);
+      const hdx = ptLocal.x - hd.cx;
+      const hdz = ptLocal.z - hd.cz;
+      const hnx = hdx / hrx;
+      const hnz = hdz / hrz;
+      const hr2 = hnx * hnx + hnz * hnz;
+      if (hr2 < 1.0) {
+        const hr = Math.sqrt(hr2);
+        const hux = hr < 0.12 ? sideSign * 0.45 : hnx / hr;
+        const huz = hr < 0.12 ? 0.893 : hnz / hr;
+        ptLocal.x = hd.cx + hux * hrx;
+        ptLocal.z = hd.cz + huz * hrz;
+        pushed = true;
+      }
+    }
+    return pushed;
   }
 
   _classifyHandPose(st) {
@@ -2222,25 +2880,35 @@ export class ClubSocialScene {
     }
   }
 
-  _constrainElbowOutsideTorso(elbowLocal, shoulderLocal, len1, torso, margin, sideSign) {
+  _constrainElbowOutsideTorso(elbowLocal, shoulderLocal, len1, body, sideSign) {
+    const torso = body && (body.torso || body);
     for (let it = 0; it < 4; it++) {
-      if (!this._pushOutOfTorsoLocal(elbowLocal, torso, margin, sideSign)) break;
+      if (!this._pushOutOfTorsoLocal(elbowLocal, body, 0.016, 0.048, 0.040, sideSign)) break;
       elbowLocal.sub(shoulderLocal);
       const elLen = elbowLocal.length();
       if (elLen > 1e-4) elbowLocal.multiplyScalar(len1 / elLen);
-      else elbowLocal.set(sideSign * len1 * 0.7, -len1 * 0.6, len1 * 0.35);
+      else elbowLocal.set(sideSign * len1 * 0.25, -len1 * 0.94, len1 * 0.22);
       elbowLocal.add(shoulderLocal);
     }
-    // Ultima garantia si el rayo hombro->codo aun roza la elipse: abrir ligeramente hacia afuera y delante
-    if (torso && elbowLocal.y >= torso.yMin && elbowLocal.y <= torso.yMax + 0.10) {
-      const rx = torso.rx + margin;
-      const rz = torso.rz + margin;
-      const r2 = ((elbowLocal.x - torso.cx) / rx) ** 2 + ((elbowLocal.z - torso.cz) / rz) ** 2;
-      if (r2 < 1.0) {
+    // Comprobar punto medio del brazo superior (hombro -> codo) para evitar que se meta en costillas
+    if (torso) {
+      const umx = (shoulderLocal.x + elbowLocal.x) * 0.5;
+      const umy = (shoulderLocal.y + elbowLocal.y) * 0.5;
+      const umz = (shoulderLocal.z + elbowLocal.z) * 0.5;
+      this._vTmp2.set(umx, umy, umz);
+      if (this._pushOutOfTorsoLocal(this._vTmp2, body, 0.016, 0.042, 0.036, sideSign)) {
+        elbowLocal.x += (this._vTmp2.x - umx) * 1.4;
+        elbowLocal.z += (this._vTmp2.z - umz) * 1.4;
+        elbowLocal.sub(shoulderLocal).normalize().multiplyScalar(len1).add(shoulderLocal);
+      }
+    }
+    if (torso && elbowLocal.y >= torso.yMin && elbowLocal.y <= torso.yMax) {
+      this._vTmp2.copy(elbowLocal);
+      if (this._pushOutOfTorsoLocal(this._vTmp2, body, 0.016, 0.048, 0.040, sideSign)) {
         elbowLocal.set(
-          shoulderLocal.x + sideSign * len1 * 0.72,
-          Math.max(torso.yMin + 0.05, shoulderLocal.y - len1 * 0.50),
-          shoulderLocal.z + len1 * 0.48,
+          shoulderLocal.x + sideSign * len1 * 0.42,
+          Math.max(torso.yMin + 0.04, shoulderLocal.y - len1 * 0.78),
+          shoulderLocal.z + len1 * 0.46,
         );
         elbowLocal.sub(shoulderLocal).normalize().multiplyScalar(len1).add(shoulderLocal);
       }
@@ -2249,22 +2917,33 @@ export class ClubSocialScene {
 
   _solveMirrorArmWithTorsoGuard(
     armEntry, foreEntry, handEntry, len1, len2,
-    targetClubLocal, sideKey, sideSign, torso, optScale,
+    targetClubLocal, sideKey, sideSign, body, optScale,
     ar, ctrlGrip, realHandKey, qRootW, qRootInv, qAvW, smoothAlpha,
   ) {
     if (!armEntry || !foreEntry || !handEntry || len1 <= 0.05 || len2 <= 0.05) return;
+    const torso = body && (body.torso || body);
     // Convertir target a espacio mundo y luego a espacio local normalizado de avRoot
     this._vTmp3.copy(targetClubLocal);
     this.root.localToWorld(this._vTmp3);
     ar.worldToLocal(this._vIkLocal1.copy(this._vTmp3));
-    // 1) Empujar muñeca fuera del torso (nunca atraviesa pecho/abdomen/espalda)
-    this._pushOutOfTorsoLocal(this._vIkLocal1, torso, 0.055, sideSign);
+    // 1) Empujar muñeca fuera de torso/cabeza con margen frontal generoso (sin empujar brazos hacia los lados)
+    this._pushOutOfTorsoLocal(this._vIkLocal1, body, 0.032, 0.072, 0.048, sideSign);
     // Hombro en espacio local normalizado de avRoot
     armEntry.bone.getWorldPosition(this._vIkShoulder);
     ar.worldToLocal(this._vIkLocal2.copy(this._vIkShoulder));
-    // Polo anatomico dinamico: se abre mas hacia fuera cuando la mano cruza delante del pecho
-    const crossIn = THREE.MathUtils.clamp(-sideSign * (this._vIkLocal1.x - (torso ? torso.cx : 0)) / 0.22, 0, 1);
-    this._vIkPole.set(sideSign * (0.66 + 0.34 * crossIn), -0.62, -0.26 + 0.48 * crossIn).applyQuaternion(qAvW).normalize();
+    // Polo anatomico dinamico:
+    // - Si el brazo baja relajado al costado: polo atras (codo recto, nunca «en jarra»)
+    // - Si cruza delante del pecho: polo abierto y adelantado
+    const tCx = torso ? (torso.cx || 0) : 0;
+    const tShY = torso ? (torso.shoulderY != null ? torso.shoulderY : this._vIkLocal2.y) : this._vIkLocal2.y;
+    const tWaist = torso ? (torso.waistHalfX || 0.16) : 0.16;
+    const isHangingLow = (this._vIkLocal1.y < tShY - 0.36) && (Math.abs(this._vIkLocal1.x - tCx) >= tWaist * 0.78);
+    if (isHangingLow) {
+      this._vIkPole.set(sideSign * 0.22, -0.18, -0.95).applyQuaternion(qAvW).normalize();
+    } else {
+      const crossIn = THREE.MathUtils.clamp(-sideSign * (this._vIkLocal1.x - tCx) / 0.22, 0, 1);
+      this._vIkPole.set(sideSign * (0.58 + 0.36 * crossIn), -0.58, -0.28 + 0.56 * crossIn).applyQuaternion(qAvW).normalize();
+    }
     // Resolver IK 2 huesos en espacio mundo
     this._vTmp3.copy(this._vIkLocal1);
     ar.localToWorld(this._vTmp3);
@@ -2275,21 +2954,29 @@ export class ClubSocialScene {
     );
     // 2) Restringir codo EXACTAMENTE sobre esfera(hombro, len1) y fuera del torso
     ar.worldToLocal(this._vIkLocal3.copy(this._vIkElbow));
-    this._constrainElbowOutsideTorso(this._vIkLocal3, this._vIkLocal2, len1, torso, 0.052, sideSign);
-    // 3) Comprobar punto medio del antebrazo y muñeca respecto al codo ya seguro
+    this._constrainElbowOutsideTorso(this._vIkLocal3, this._vIkLocal2, len1, body, sideSign);
+    // 3) Comprobar 3 puntos a lo largo del antebrazo (0.30, 0.55, 0.80) y muñeca respecto al codo ya seguro
     ar.worldToLocal(this._vIkLocal1.copy(this._vIkWrist));
-    this._pushOutOfTorsoLocal(this._vIkLocal1, torso, 0.055, sideSign);
+    this._pushOutOfTorsoLocal(this._vIkLocal1, body, 0.032, 0.072, 0.048, sideSign);
+    const ts = [0.30, 0.55, 0.80];
     for (let it = 0; it < 3; it++) {
-      const mx = (this._vIkLocal3.x + this._vIkLocal1.x) * 0.5;
-      const mz = (this._vIkLocal3.z + this._vIkLocal1.z) * 0.5;
-      const my = (this._vIkLocal3.y + this._vIkLocal1.y) * 0.5;
-      this._vTmp2.set(mx, my, mz);
-      if (!this._pushOutOfTorsoLocal(this._vTmp2, torso, 0.044, sideSign)) break;
-      this._vIkLocal1.x += (this._vTmp2.x - mx) * 1.6;
-      this._vIkLocal1.z += (this._vTmp2.z - mz) * 1.6;
-      this._pushOutOfTorsoLocal(this._vIkLocal1, torso, 0.055, sideSign);
+      let anyHit = false;
+      for (let s = 0; s < ts.length; s++) {
+        const u = ts[s];
+        const mx = this._vIkLocal3.x + (this._vIkLocal1.x - this._vIkLocal3.x) * u;
+        const my = this._vIkLocal3.y + (this._vIkLocal1.y - this._vIkLocal3.y) * u;
+        const mz = this._vIkLocal3.z + (this._vIkLocal1.z - this._vIkLocal3.z) * u;
+        this._vTmp2.set(mx, my, mz);
+        if (this._pushOutOfTorsoLocal(this._vTmp2, body, 0.020, 0.056, 0.042, sideSign)) {
+          anyHit = true;
+          this._vIkLocal1.x += (this._vTmp2.x - mx) * (1.15 / Math.max(0.35, u));
+          this._vIkLocal1.z += (this._vTmp2.z - mz) * (1.15 / Math.max(0.35, u));
+          this._pushOutOfTorsoLocal(this._vIkLocal1, body, 0.032, 0.072, 0.048, sideSign);
+        }
+      }
+      if (!anyHit) break;
     }
-    // Re-proyectar muñeca a distancia exacta len2 desde el codo si se excedio o encogio
+    // Re-proyectar muñeca a distancia exacta len2 desde el codo y validar margen frontal final
     const fx = this._vIkLocal1.x - this._vIkLocal3.x;
     const fy = this._vIkLocal1.y - this._vIkLocal3.y;
     const fz = this._vIkLocal1.z - this._vIkLocal3.z;
@@ -2300,7 +2987,7 @@ export class ClubSocialScene {
         this._vIkLocal3.y + (fy / fLen) * len2,
         this._vIkLocal3.z + (fz / fLen) * len2,
       );
-      this._pushOutOfTorsoLocal(this._vIkLocal1, torso, 0.055, sideSign);
+      this._pushOutOfTorsoLocal(this._vIkLocal1, body, 0.032, 0.072, 0.048, sideSign);
     }
     this._vIkElbow.copy(this._vIkLocal3);
     ar.localToWorld(this._vIkElbow);
@@ -2327,7 +3014,7 @@ export class ClubSocialScene {
       const curId = (typeof g.miAvatar3DId === 'function') ? g.miAvatar3DId() : 'maquina';
       if (curId !== this._mirrorSkinId && !this._mirrorLoading) this._syncMirrorAvatar();
     }
-    if (g.clubMatchActive || !this._mirrorModel) {
+    if (g.clubMatchActive || !this._mirrorModel || !this._mirrorActivated) {
       if (ar.visible) ar.visible = false;
       this._mirrorSmooth.init = false;
       return;
@@ -2349,26 +3036,33 @@ export class ClubSocialScene {
       const camLx = this._vTmp1.x;
       const camLy = this._vTmp1.y;
       const camLz = this._vTmp1.z;
+      const distCircle = Math.hypot(camLx - 5.05, camLz + 3.35);
       const d = 6.22 - camLx;
-      const dzFromCenter = Math.abs(camLz + 3.35);
-      // Solo visible frente al cristal real del espejo (espejo limpio desde lejos o de lado)
-      if (d < 0.22 || d > 3.60 || dzFromCenter > 1.65) {
+      // SOLO visible si el usuario pulso el circulo del espejo Y permanece en sus inmediaciones
+      if (distCircle > 1.55) {
+        this._mirrorActivated = false;
+        if (ar.visible) ar.visible = false;
+        this._mirrorSmooth.init = false;
+        return;
+      }
+      if (distCircle > 1.45 || d < 0.22 || d > 2.45) {
         if (ar.visible) ar.visible = false;
         this._mirrorSmooth.init = false;
         return;
       }
 
       const depthOffset = 0.40;
-      const optScale = THREE.MathUtils.clamp((d + depthOffset) / (2 * Math.max(0.35, d)), 0.52, 0.80);
+      const optScale = THREE.MathUtils.clamp((d + depthOffset) / (2 * Math.max(0.35, d)), 0.56, 0.84);
+      const bones = this._mirrorBones;
       const scaledH = (this._mirrorTargetH || 1.68) * optScale;
-      const feetY = THREE.MathUtils.clamp(camLy - scaledH * 0.915, 0.05, 1.35);
+      const eyeRatio = (bones && Number.isFinite(bones._eyeRatio)) ? bones._eyeRatio : 0.85;
+      const feetY = THREE.MathUtils.clamp(camLy - scaledH * eyeRatio, 0.05, 1.35);
 
       ar.visible = true;
       ar.scale.setScalar(optScale);
       ar.position.set(6.62, feetY, camLz);
       ar.updateMatrixWorld(true);
 
-      const bones = this._mirrorBones;
       if (!bones) return;
 
       // 1) Seguimiento óptico suave de cabeza, cuello y torso superior (Spine2)
@@ -2423,41 +3117,43 @@ export class ClubSocialScene {
         }
       }
 
+      // Helper 1:1 arriba/lados + compensacion de longitud de brazo al bajar (evita brazos «en jarra»)
+      const mapGrip = (grip, armLen, outV) => {
+        grip.getWorldPosition(outV);
+        this.root.worldToLocal(outV);
+        const dx = outV.x - camLx;
+        const dy = outV.y - camLy;
+        const dz = outV.z - camLz;
+        const downRatio = THREE.MathUtils.clamp((armLen || 0.72) / 0.50, 1.0, 1.48);
+        const mappedDy = dy < -0.26 ? (-0.26 + (dy + 0.26) * downRatio) : dy;
+        outV.set(Math.max(6.27, ar.position.x - dx * optScale), camLy + mappedDy * optScale, camLz + dz * optScale);
+      };
+
       // Brazo IZQUIERDO del reflejo ← mano DERECHA real (+Z_club)
       if (rGrip) {
-        rGrip.getWorldPosition(this._vTmp2);
-        this.root.worldToLocal(this._vTmp2);
-        const dx = this._vTmp2.x - camLx;
-        const dy = this._vTmp2.y - camLy;
-        const dz = this._vTmp2.z - camLz;
-        this._vTmp2.set(Math.max(6.27, ar.position.x - dx * optScale), camLy + dy * optScale, camLz + dz * optScale);
+        mapGrip(rGrip, (bones._lenL1 || 0.37) + (bones._lenL2 || 0.34), this._vTmp2);
       } else {
-        this._vTmp2.set(6.57, feetY + scaledH * 0.28, camLz + 0.26 * optScale);
+        this._vTmp2.set(6.56, feetY + scaledH * 0.22, camLz + 0.24 * optScale);
       }
       if (!sm.init) sm.rWrist.copy(this._vTmp2);
       else sm.rWrist.lerp(this._vTmp2, handAlpha);
       this._solveMirrorArmWithTorsoGuard(
         bones.leftarm, bones.leftforearm, bones.lefthand, bones._lenL1, bones._lenL2,
-        sm.rWrist, 'left', +1, bones._torso, optScale,
+        sm.rWrist, 'left', +1, bones._body || bones._torso, optScale,
         ar, rGrip, 'right', this._qHand1, this._qHand2, this._qIk3, handAlpha,
       );
 
       // Brazo DERECHO del reflejo ← mano IZQUIERDA real (-Z_club)
       if (lGrip) {
-        lGrip.getWorldPosition(this._vTmp2);
-        this.root.worldToLocal(this._vTmp2);
-        const dx = this._vTmp2.x - camLx;
-        const dy = this._vTmp2.y - camLy;
-        const dz = this._vTmp2.z - camLz;
-        this._vTmp2.set(Math.max(6.27, ar.position.x - dx * optScale), camLy + dy * optScale, camLz + dz * optScale);
+        mapGrip(lGrip, (bones._lenR1 || 0.37) + (bones._lenR2 || 0.34), this._vTmp2);
       } else {
-        this._vTmp2.set(6.57, feetY + scaledH * 0.28, camLz - 0.26 * optScale);
+        this._vTmp2.set(6.56, feetY + scaledH * 0.22, camLz - 0.24 * optScale);
       }
       if (!sm.init) sm.lWrist.copy(this._vTmp2);
       else sm.lWrist.lerp(this._vTmp2, handAlpha);
       this._solveMirrorArmWithTorsoGuard(
         bones.rightarm, bones.rightforearm, bones.righthand, bones._lenR1, bones._lenR2,
-        sm.lWrist, 'right', -1, bones._torso, optScale,
+        sm.lWrist, 'right', -1, bones._body || bones._torso, optScale,
         ar, lGrip, 'left', this._qHand1, this._qHand2, this._qIk3, handAlpha,
       );
       sm.init = true;
@@ -2502,6 +3198,8 @@ export class ClubSocialScene {
       this.game.renderer.localClippingEnabled = true;
     }
     this.releaseSeat('local');
+    this._mirrorActivated = false;
+    this._conquestDrag = null;
     this._hoveredHit = null;
     if (this._vsAiBtn) this._vsAiBtn.visible = false;
     this._paintVsAiButton();
@@ -2535,6 +3233,8 @@ export class ClubSocialScene {
       this.game.renderer.localClippingEnabled = !!this._prevLocalClip;
     }
     this._disconnectClubStream();
+    this._mirrorActivated = false;
+    this._releaseConquestPiece(true);
     if (this._mirrorAvatarRoot) this._mirrorAvatarRoot.visible = false;
     this.releaseSeat('local');
     this.setMatchFocus(false);
@@ -2563,6 +3263,8 @@ export class ClubSocialScene {
     const g = this.game;
     if (!g || !g.rig) return;
     this.releaseSeat('local');
+    this._mirrorActivated = false;
+    if (this._conquestDrag) this._releaseConquestPiece(true);
     g.rig.position.set(worldX, worldY, worldZ);
     if (Number.isFinite(yaw)) g.rig.rotation.set(0, yaw, 0);
   }
@@ -2600,6 +3302,8 @@ export class ClubSocialScene {
         return true;
       }
       this.occupySeat(def.id, 'local');
+      this._mirrorActivated = (action.kind === 'espejo');
+      if (this._mirrorAvatarRoot && !this._mirrorActivated) this._mirrorAvatarRoot.visible = false;
       if (def.id === 'mesa_a') {
         g.rig.position.set(0, 0, 0);
         g.rig.rotation.set(0, 0, 0);
@@ -2629,9 +3333,11 @@ export class ClubSocialScene {
           ? (_getLang() === 'en' ? 'Seated on the sofa · Relax Zone' : 'Sentado en el sofá · Zona Relax')
           : action.kind === 'espejo'
             ? (_getLang() === 'en' ? 'Facing your 3D avatar mirror' : 'Frente al espejo de tu avatar 3D')
-            : action.kind === 'mesa'
-              ? (_getLang() === 'en' ? `At table (${def.label}) · Ready to play or commentate` : `En la mesa (${def.label}) · Listo para jugar o comentar`)
-              : (_getLang() === 'en' ? `Seated at ${def.label} · Match view` : `Sentado en ${def.label} · Vista de partido`);
+            : action.kind === 'estrategia'
+              ? (_getLang() === 'en' ? 'Strategy Table · Arrange your fortifications' : 'Mesa de Estrategia · Distribuye tus construcciones')
+              : action.kind === 'mesa'
+                ? (_getLang() === 'en' ? `At table (${def.label}) · Ready to play or commentate` : `En la mesa (${def.label}) · Listo para jugar o comentar`)
+                : (_getLang() === 'en' ? `Seated at ${def.label} · Match view` : `Sentado en ${def.label} · Vista de partido`);
       }
       try { g.audio?.playOsc?.(520, 740, 0.08, 'sine', 0.1, 0); } catch { /* */ }
       return true;
@@ -2666,6 +3372,10 @@ export class ClubSocialScene {
       return true;
     }
 
+    if (action.type === 'conquest_piece') {
+      return this._grabConquestPiece(action, 'vr', 0);
+    }
+
     if (action.type === 'strat_screen') {
       this._paintStrategyScreen();
       if (g.rules) g.rules.message = _getLang() === 'en' ? 'Club Social Championships' : 'Campeonatos Sociales de Clubes';
@@ -2695,7 +3405,9 @@ export class ClubSocialScene {
     this._raycaster.set(this._vOrigin, this._vDir);
     const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
     if (hits.length > 0 && hits[0].object.userData.clubAction) {
-      return this._activateAction(hits[0].object.userData.clubAction);
+      const act = hits[0].object.userData.clubAction;
+      if (act.type === 'conquest_piece') return this._grabConquestPiece(act, 'vr', handIndex);
+      return this._activateAction(act);
     }
     if (this._vDir.y < -0.08) {
       const t = (0 - this._vOrigin.y) / this._vDir.y;
@@ -2712,6 +3424,14 @@ export class ClubSocialScene {
     return false;
   }
 
+  onTriggerEnd(handIndex) {
+    if (this._conquestDrag && this._conquestDrag.mode === 'vr' && this._conquestDrag.hand === handIndex) {
+      this._releaseConquestPiece(false);
+      return true;
+    }
+    return false;
+  }
+
   _handleDesktopHover(ev) {
     if (!this.active || !this.game || this.game.menuOpen || this.game.clubMatchActive) {
       this._hoveredHit = null;
@@ -2724,6 +3444,10 @@ export class ClubSocialScene {
     const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
     this._raycaster.setFromCamera({ x: nx, y: ny }, this.game.camera);
+    if (this._conquestDrag && this._conquestDrag.mode === 'desktop') {
+      this._moveConquestDragAlongRay(this._raycaster.ray.origin, this._raycaster.ray.direction);
+      return;
+    }
     const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
     this._hoveredHit = (hits.length > 0 && hits[0].object.userData.clubAction) ? hits[0].object : null;
   }
@@ -2731,6 +3455,10 @@ export class ClubSocialScene {
   _handleDesktopClick(ev) {
     if (!this.active || !this.game || this.game.menuOpen || this.game.clubMatchActive) return;
     if (this.game.renderer && this.game.renderer.xr && this.game.renderer.xr.isPresenting) return;
+    if (this._conquestDrag && this._conquestDrag.mode === 'desktop') {
+      this._releaseConquestPiece(false);
+      return;
+    }
     const dom = this.game.renderer && this.game.renderer.domElement;
     if (!dom) return;
     const rect = dom.getBoundingClientRect();
@@ -2739,7 +3467,9 @@ export class ClubSocialScene {
     this._raycaster.setFromCamera({ x: nx, y: ny }, this.game.camera);
     const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
     if (hits.length > 0 && hits[0].object.userData.clubAction) {
-      this._activateAction(hits[0].object.userData.clubAction);
+      const act = hits[0].object.userData.clubAction;
+      if (act.type === 'conquest_piece') this._grabConquestPiece(act, 'desktop', 0);
+      else this._activateAction(act);
     }
   }
 
@@ -2960,6 +3690,7 @@ export class ClubSocialScene {
     if (this._wallMusBtn) this._wallMusBtn.scale.setScalar(this._hoveredHit === this._wallMusBtn ? 1.08 : 1.0);
     if (this._wallVozBtn) this._wallVozBtn.scale.setScalar(this._hoveredHit === this._wallVozBtn ? 1.08 : 1.0);
     this._sampleHandGestures(dt);
+    this._updateConquestBoard(dt);
     this._updateAvatarMirror(dt);
     this._updatePeers(dt);
   }
@@ -3191,5 +3922,19 @@ export class ClubSocialScene {
       this._trophyInstanced.geometry.dispose();
       this._trophyInstanced.material.dispose();
     }
+    const cb = this.conquestBoard;
+    if (cb.fogBaseTex) cb.fogBaseTex.dispose();
+    if (cb.fogPuffTex) cb.fogPuffTex.dispose();
+    if (cb.zoneRingTex) cb.zoneRingTex.dispose();
+    if (cb.fogBaseMesh) { cb.fogBaseMesh.geometry?.dispose(); cb.fogBaseMesh.material?.dispose(); }
+    if (cb.fogPuffs) { cb.fogPuffs.geometry?.dispose(); cb.fogPuffs.material?.dispose(); }
+    if (cb.zoneRingMesh) { cb.zoneRingMesh.geometry?.dispose(); cb.zoneRingMesh.material?.dispose(); }
+    if (this._conquestGeoBase) this._conquestGeoBase.dispose();
+    if (this._conquestGeoBastion) this._conquestGeoBastion.dispose();
+    if (this._conquestGeoTower) this._conquestGeoTower.dispose();
+    if (this._conquestGeoWall) this._conquestGeoWall.dispose();
+    if (this._conquestMatAlly) this._conquestMatAlly.dispose();
+    if (this._conquestMatRival) this._conquestMatRival.dispose();
+    if (this._conquestMatWarn) this._conquestMatWarn.dispose();
   }
 }

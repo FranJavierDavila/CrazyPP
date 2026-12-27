@@ -404,7 +404,7 @@
       <a id="tvlink" class="footlink" href="tv.html" target="_blank" rel="noreferrer" data-i18n-title="ov_tv" title="Mira las partidas en vivo sin visor">📺 TV en vivo</a>
       <span class="dot">·</span>
 
-      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.19.17-CLUB2-7</span>
+      <span id="verBadge" style="font-size:12px;font-weight:700;letter-spacing:.08em;color:#ffd257;">V3.19.19-CHAMP-MAP1</span>
     </div>
   </main>
 
@@ -1417,6 +1417,11 @@ const I18N_STRINGS = {
   clubask_yes_btn: 'SÍ, VOLVER AL CLUB',
   clubask_no_btn: 'No, seguir jugando',
   clubask_hint: 'SÍ termina la partida y regresa al escenario 3D del Club · NO continúa jugando',
+  clubexit_title: 'ABANDONAR EL CLUB',
+  clubexit_sub: '¿Salir del Club y volver al Hall?',
+  clubexit_yes_btn: 'SÍ, VOLVER AL HALL',
+  clubexit_no_btn: 'No, seguir en el Club',
+  clubexit_hint: 'SÍ te devuelve al Hall principal · NO permanece dentro del Club 3D',
   club_seat_busy: 'Esa posición ya está ocupada',
     mj_amigos_t: 'AMIGOS',
     mj_amigos_vacio: 'Aún no tienes amigos: añádelos con ★ desde la lista de conectados o desde Buscar rival',
@@ -2914,6 +2919,11 @@ const I18N_STRINGS = {
   clubask_yes_btn: 'YES, RETURN TO CLUB',
   clubask_no_btn: 'No, keep playing',
   clubask_hint: 'YES ends the match and returns to the 3D Club · NO keeps playing',
+  clubexit_title: 'LEAVE THE CLUB',
+  clubexit_sub: 'Leave the Club and return to the Hall?',
+  clubexit_yes_btn: 'YES, RETURN TO HALL',
+  clubexit_no_btn: 'No, stay in the Club',
+  clubexit_hint: 'YES returns you to the main Hall · NO stays inside the 3D Club',
   club_seat_busy: 'That spot is already taken',
     mj_amigos_t: 'FRIENDS',
     mj_amigos_vacio: 'No friends yet: add them with ★ from the online list or from Find rival',
@@ -4997,7 +5007,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
 
-  const VERSION = '3.19.17-CLUB2-7';
+  const VERSION = '3.19.19-CHAMP-MAP1';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -7526,7 +7536,7 @@ const ARENA_IBL_PRESETS = {
   halloween:        { bg: 0x0c1414, ceil: 0x172422, wall: 0x151d1c, floor: 0x1f2822, lampA: 0x8ef2d8, lampB: 0xff8028, stripA: 0xff7020, stripB: 0x6ee8c0, intensity: 0.84 },
   valle_neon:       { bg: 0x050716, ceil: 0x0c102a, wall: 0x0a0d20, floor: 0x10132a, lampA: 0x3cf5ff, lampB: 0xff2fa8, stripA: 0x2ee8ff, stripB: 0xff2fa8, intensity: 0.92 },
   estacion_orbital: { bg: 0x09111c, ceil: 0x142438, wall: 0x111c29, floor: 0x1c2836, lampA: 0xeaf6ff, lampB: 0x62d6ff, stripA: 0x56d4ff, stripB: 0xffffff, intensity: 0.94 },
-  club:             { bg: 0x1b1610, ceil: 0x2e2216, wall: 0x2a241e, floor: 0x4a3826, lampA: 0xffeed0, lampB: 0xffd9a0, stripA: 0xe8b45a, stripB: 0xffc890, intensity: 0.85 },
+  club:             { bg: 0x1b1d21, ceil: 0x2a2d33, wall: 0x26282d, floor: 0x35312c, lampA: 0xf7f4ee, lampB: 0xeae5dc, stripA: 0xd4c9b8, stripB: 0xc5ccd6, intensity: 0.65 },
 };
 function buildArenaEnvScene(p) {
   const s = new THREE.Scene();
@@ -8240,7 +8250,7 @@ const CONFIG_SECCIONES = {
     optsSalaRoom: ['C'], optsSalaMesa: ['C'],
     // r250 · MESAS1 · optsSalaBola retirado del arco (su página se jubila)
     optsSalaHall: ['C'],
-    salirask: ['C'], hallask: ['C'], clubask: ['C'], tutask: ['C'],
+    salirask: ['C'], hallask: ['C'], clubask: ['C'], clubexitask: ['C'], tutask: ['C'],
     // v3.7.5-FIN1 · PANTALLA DE FIN DE PARTIDA: el diseño (arte 1024² con
     // bandas cocidas) vive en la C y los 3 botones ocupan TODA la zona
     // baja del arco — uno por panela L·C·R (ajuste del dueño: casi ×2)
@@ -8303,6 +8313,7 @@ const CONFIG_SECCIONES = {
       volver: 'invitaask_no' },
     hallask: { tituloKey: 'hallask_title', icono: 'vestibulo', volver: 'page:main' },
     clubask: { tituloKey: 'clubask_title', icono: 'vestibulo', volver: 'hallask_no' },
+    clubexitask: { tituloKey: 'clubexit_title', icono: 'vestibulo', volver: 'hallask_no' },
     tutask: { tituloKey: 'tut_hub', icono: 'academia', volver: 'page:main' },
     train: { tituloKey: 'sec_train', icono: 'entrenar', volver: 'page:main' },
     trainarea: { tituloKey: '', icono: 'entrenar', volver: 'trv3:back',
@@ -8979,7 +8990,7 @@ const MONEDAS_ACCION = {
   iaV: 25, iaD: 8, hardBonus: 5,
   p2pV: 40, p2pD: 12, p2pTopeDia: 10,
   carreraNueva: 60, carreraRep: 10,
-  champEtapa: 40, champTitulo: 300,
+  champEtapa: 40, champTitulo: 3000,
   oro: 80, plata: 50, bronce: 30,
   survOleada: 2, survTope: 30, survRecord: 50,
   trainMeta: 20, tut: 50,
@@ -19880,6 +19891,20 @@ const _rbV3 = new THREE.Vector3(); export const _rbV4 = new THREE.Vector3();
 const _rbQ = new THREE.Quaternion();
 const _dbV1 = new THREE.Vector3();                 // v2.108: pose del rótulo
 const _dbQ1 = new THREE.Quaternion(); export const _dbQ2 = new THREE.Quaternion();
+// CHAMP-MAP1: temporales Zero-GC para animación y selección frontal del mapa
+const _ssFromP = new THREE.Vector3();
+const _ssToP = new THREE.Vector3();
+const _ssFrontP = new THREE.Vector3();
+const _ssFromQ = new THREE.Quaternion();
+const _ssToQ = new THREE.Quaternion();
+const _ssFrontQ = new THREE.Quaternion();
+const _ssTmpQ = new THREE.Quaternion();
+const _ssFromS = new THREE.Vector3();
+const _ssToS = new THREE.Vector3();
+const _ssFrontS = new THREE.Vector3();
+const _ssNdc = new THREE.Vector2();
+const _ssRay2D = new THREE.Raycaster();
+const _ssPlaneTmp = new THREE.Vector3();
 
 class ChampLoader {
   constructor(game) {
@@ -19891,6 +19916,19 @@ class ChampLoader {
     this.modules = {};      // id -> módulo importado (perezoso)
     this.activeId = '';     // '' = ningún campeonato externo activo
     this.replayHover = -1;  // v2.96: nodo del mapa apuntado con la pala (-1 = ninguno)
+    // CHAMP-MAP1: máquina de estados del mapa frontal de selección de etapa
+    this.stageSelectState = 'idle'; // 'idle' | 'front' | 'to_wall' | 'playing' | 'to_front'
+    this._ssT = 0;
+    this._ssDur = 0.65;
+    this._ssMover = null;
+    this._ssPendingIdx = -1;
+    this._ssReturnTimer = 0;
+    this._ssReturnWaitChampDone = false;
+    this._ssReturnWaitT = 0;
+    this._launchingFromMap = false;
+    this._ssHeader = null;
+    this._ssHeaderLang = '';
+    this._ss2DBound = false;
     // r73 · estado de la carga del índice (el menú pinta «CARGANDO…»)
     this.cargando = false;
     this._idxListo = false;
@@ -20196,11 +20234,16 @@ class ChampLoader {
    *  (3.º) y los que vengan detrás — jamás el orden de llegada de la red. */
   list() {
     const lang = (typeof __ppLang !== 'undefined' && __ppLang === 'en') ? 'en' : 'es';
+    let dbg = false;
+    try { dbg = ppDebugMode(); } catch (e) { dbg = false; }
     // v2.125: el catálogo público son SOLO los publicados (los borradores se
     // prueban con ?champ=<id>; los incompatibles se avisan en consola).
+    // FORO3D: muestra también los borradores/en construcción y omite ventanaActiva.
     return this.entries
-      .filter((e) => (e.estado || 'publicado') === 'publicado')
-      .filter((e) => ventanaActiva(e.manifest && e.manifest.ventana, fechaHoyStr()))
+      .filter((e) => dbg
+        ? (e.estado !== 'incompatible' && e.estado !== 'desactivado')
+        : ((e.estado || 'publicado') === 'publicado'))
+      .filter((e) => dbg || ventanaActiva(e.manifest && e.manifest.ventana, fechaHoyStr()))
       .sort((a, b) => ((a.orden == null ? 99 : a.orden) -
                        (b.orden == null ? 99 : b.orden)) ||
              String(a.id).localeCompare(String(b.id)))
@@ -20466,6 +20509,10 @@ class ChampLoader {
       catch (eI1) { /* */ }
     }
     if (verIntro) { try { this.game.showChampIntro(id); } catch (e2) { /* */ } }
+    // CHAMP-MAP1: al entrar en cualquier campeonato, el mapa aparece primero en frontal
+    // y el escenario queda despejado (sin mesa, pala, bola, rival ni marcador).
+    this.enterStageSelect({ immediate: true });
+    if (verIntro && this._ssMover) this._ssMover.visible = false;
   }
 
   /* ---------------- v2.69 · enchufe universal del núcleo ----------------
@@ -20598,11 +20645,12 @@ class ChampLoader {
     } catch (e) { return ''; }
   }
 
-  /** Al guardar TU NOMBRE: cada módulo cargado repinta sus paneles. */
+  /** Al guardar TU NOMBRE: cada módulo cargado repinta sus paneles y mapas. */
   refreshAll() {
     for (const id of Object.keys(this.modules || {})) {
       const m = this.modules[id];
       try { if (m && typeof m.refresh === 'function') m.refresh(); } catch (e) { /* */ }
+      try { if (m && typeof m.refreshMap === 'function') m.refreshMap(); } catch (e) { /* */ }
     }
   }
 
@@ -20670,6 +20718,8 @@ class ChampLoader {
     // propio arranque (launch() corre DESPUÉS de leaveAll y antes de start).
     try { this.game.champDecorHidden = false; } catch (e) { /* */ }
     if (!this.activeId) return;
+    // CHAMP-MAP1: restaurar mapa a su pose original de pared y limpiar selección frontal
+    try { this._restoreWallPoseAndClear(); } catch (eSS) { /* */ }
     const m = this.mod;
     try { this.game.hideChampIntro(false); } catch (e0) { /* */ }
     try { if (this.game.champCurtain) this.game.hideChampCurtain(true); } catch (eC0) { /* */ }
@@ -20723,6 +20773,9 @@ class ChampLoader {
     if (m && typeof m.champIntroPause === 'function') {
       try { m.champIntroPause(false); } catch (e) { /* nunca rompe */ }
     }
+    if (this.stageSelectState === 'front' && this._ssMover) {
+      this._ssMover.visible = true;
+    }
   }
 
   /** v2.66: pide a cada campeonato CARGADO que borre SUS registros (método
@@ -20769,12 +20822,410 @@ class ChampLoader {
     return false;
   }
 
+  /* ================== CHAMP-MAP1 · MAPA FRONTAL DE ETAPAS ================== */
+  isStageSelectBlocking() {
+    return this.active && (this.stageSelectState === 'front' ||
+      this.stageSelectState === 'to_wall' || this.stageSelectState === 'to_front');
+  }
+
+  _resolveMapMover(rm) {
+    if (!rm) return null;
+    if (rm.mover) return rm.mover;
+    const pl = rm.plane;
+    if (!pl) return null;
+    const g = this.game;
+    if (pl.parent && pl.parent !== g.rig && pl.parent !== g.scene) return pl.parent;
+    return pl;
+  }
+
+  _captureWallPose(mover) {
+    if (!mover) return null;
+    if (!mover.userData) mover.userData = {};
+    if (!mover.userData._ppWallPose) {
+      mover.userData._ppWallPose = {
+        pos: mover.position.clone(),
+        quat: mover.quaternion.clone(),
+        scale: mover.scale.clone(),
+      };
+    }
+    return mover.userData._ppWallPose;
+  }
+
+  _computeFrontPose(mover, rm) {
+    const g = this.game;
+    const wp = this._captureWallPose(mover);
+    const parent = mover.parent;
+    _ssFrontP.set(0, 1.48, -1.78);
+    _ssFrontQ.identity();
+    if (parent && g.rig && parent !== g.rig) {
+      try {
+        g.rig.updateMatrixWorld(true);
+        parent.updateMatrixWorld(true);
+        g.rig.localToWorld(_ssFrontP);
+        parent.worldToLocal(_ssFrontP);
+        g.rig.getWorldQuaternion(_ssFrontQ);
+        parent.getWorldQuaternion(_ssTmpQ);
+        _ssTmpQ.invert();
+        _ssFrontQ.premultiply(_ssTmpQ);
+      } catch (e) { /* */ }
+    }
+    let pw = 1.68;
+    const pl = rm && rm.plane;
+    if (pl && pl.geometry && pl.geometry.parameters && pl.geometry.parameters.width) {
+      pw = pl.geometry.parameters.width;
+    }
+    const sc = Math.min(1.22, Math.max(0.95, 1.85 / pw));
+    if (wp) {
+      _ssFrontS.set(wp.scale.x * sc, wp.scale.y * sc, wp.scale.z * sc);
+    } else {
+      _ssFrontS.set(sc, sc, sc);
+    }
+  }
+
+  _ensureStageHeader() {
+    const g = this.game;
+    if (!g || !g.rig) return null;
+    const lang = (typeof __ppLang !== 'undefined' && __ppLang === 'en') ? 'en' : 'es';
+    if (this._ssHeader && this._ssHeaderLang === lang) return this._ssHeader;
+    if (!this._ssHeader) {
+      const cv = document.createElement('canvas');
+      cv.width = 1024; cv.height = 144;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.36, 0.19),
+        new THREE.MeshBasicMaterial({
+          map: tex, transparent: true, depthWrite: false, depthTest: false,
+        }),
+      );
+      mesh.position.set(0, 2.24, -1.76);
+      mesh.renderOrder = 22;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      mesh.userData = { cv, tex };
+      g.rig.add(mesh);
+      this._ssHeader = mesh;
+    }
+    const cv = this._ssHeader.userData.cv;
+    const cx = cv.getContext('2d');
+    cx.clearRect(0, 0, cv.width, cv.height);
+    cx.fillStyle = 'rgba(10,16,28,0.88)';
+    cx.strokeStyle = '#ffd257';
+    cx.lineWidth = 6;
+    if (cx.roundRect) {
+      cx.beginPath(); cx.roundRect(12, 12, cv.width - 24, cv.height - 24, 28);
+      cx.fill(); cx.stroke();
+    } else {
+      cx.fillRect(12, 12, cv.width - 24, cv.height - 24);
+      cx.strokeRect(12, 12, cv.width - 24, cv.height - 24);
+    }
+    cx.fillStyle = '#ffd257';
+    cx.font = '800 52px Outfit, system-ui, sans-serif';
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillText(lang === 'en' ? 'SELECT A STAGE' : 'SELECCIONA UNA ETAPA', cv.width / 2, cv.height / 2 + 2);
+    this._ssHeader.userData.tex.needsUpdate = true;
+    this._ssHeaderLang = lang;
+    return this._ssHeader;
+  }
+
+  _applyStageSelectHide(hide) {
+    const g = this.game;
+    const m = this.mod;
+    if (!g) return;
+    if (hide) {
+      if (g.tableGroup) g.tableGroup.visible = false;
+      if (g.scoreboardGroup) g.scoreboardGroup.visible = false;
+      if (g.paddleMounts) {
+        for (let k = 0; k < g.paddleMounts.length; k++) {
+          if (g.paddleMounts[k]) g.paddleMounts[k].visible = false;
+        }
+      }
+      if (g.aiPaddleMesh) g.aiPaddleMesh.visible = false;
+      if (g.demoPaddleMesh) g.demoPaddleMesh.visible = false;
+      if (g.ballMesh) g.ballMesh.visible = false;
+      if (g.blob) g.blob.visible = false;
+      if (g.trailObj) g.trailObj.visible = false;
+      if (g._avatGlb && g._avatGlb.root) g._avatGlb.root.visible = false;
+      if (g._avatGlb && g._avatGlb.palaClon) g._avatGlb.palaClon.visible = false;
+      if (g._avat && g._avat.root) g._avat.root.visible = false;
+      try { if (g.resetToss) g.resetToss(); } catch (e) { /* */ }
+      g.aiToss = null;
+      g.demoToss = null;
+      if (g.ball) { g.ball.vel.set(0, 0, 0); g.ball.frozen = true; }
+      if (g.rules) { g.rules.state = CHAMPS_STATE; g.rules.stateTimer = 1e9; }
+      g._finPend = null;
+      g._finDatos = null;
+      if (g.fanfareBanner && g.fanfareBanner.group) g.fanfareBanner.group.visible = false;
+      try { if (m && typeof m.setStageSelectMode === 'function') m.setStageSelectMode(true); } catch (e) { /* */ }
+    } else {
+      if (g.tableGroup) g.tableGroup.visible = true;
+      if (g.scoreboardGroup) g.scoreboardGroup.visible = true;
+      if (g.paddleMounts) {
+        for (let k = 0; k < g.paddleMounts.length; k++) {
+          if (g.paddleMounts[k]) g.paddleMounts[k].visible = !g.inHall && !g.tutPalaOculta && k === g.paddleHand;
+        }
+      }
+      if (g.ball) g.ball.frozen = false;
+      try { if (m && typeof m.setStageSelectMode === 'function') m.setStageSelectMode(false); } catch (e) { /* */ }
+    }
+  }
+
+  _restoreWallPoseAndClear() {
+    const g = this.game;
+    const m = this.mod;
+    const mv = this._ssMover;
+    if (mv && mv.userData && mv.userData._ppWallPose) {
+      const wp = mv.userData._ppWallPose;
+      mv.position.copy(wp.pos);
+      mv.quaternion.copy(wp.quat);
+      mv.scale.copy(wp.scale);
+      delete mv.userData._ppWallPose;
+    }
+    this._ssMover = null;
+    this._ssPendingIdx = -1;
+    this._ssReturnTimer = 0;
+    this._ssReturnWaitChampDone = false;
+    this._ssReturnWaitT = 0;
+    this._launchingFromMap = false;
+    this.stageSelectState = 'idle';
+    if (this._ssHeader) this._ssHeader.visible = false;
+    try { if (m && typeof m.setStageSelectMode === 'function') m.setStageSelectMode(false); } catch (e) { /* */ }
+    if (g && g.ball) g.ball.frozen = false;
+    if (g && !g.inHall && !g.inClub) {
+      if (g.tableGroup) g.tableGroup.visible = true;
+      if (g.scoreboardGroup) g.scoreboardGroup.visible = true;
+      if (g.paddleMounts) {
+        for (let k = 0; k < g.paddleMounts.length; k++) {
+          if (g.paddleMounts[k]) g.paddleMounts[k].visible = !g.tutPalaOculta && k === g.paddleHand;
+        }
+      }
+    }
+  }
+
+  _bindStageSelect2D() {
+    if (this._ss2DBound) return;
+    const g = this.game;
+    const dom = g && g.renderer && g.renderer.domElement;
+    if (!dom) return;
+    this._ss2DBound = true;
+    const hitStage = (ev) => {
+      if (!this.active || this.stageSelectState !== 'front') return -1;
+      if (g.renderer.xr && g.renderer.xr.isPresenting) return -1;
+      if (g.menuOpen || g.champIntro) return -1;
+      const m = this.mod;
+      if (!m || typeof m.replayMap !== 'function') return -1;
+      let rm = null;
+      try { rm = m.replayMap(); } catch (e) { return -1; }
+      if (!rm || !rm.plane || !Array.isArray(rm.nodesPx) || !rm.nodesPx.length) return -1;
+      const rect = dom.getBoundingClientRect();
+      if (!rect.width || !rect.height) return -1;
+      _ssNdc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -(((ev.clientY - rect.top) / rect.height) * 2 - 1));
+      _ssRay2D.setFromCamera(_ssNdc, g.camera);
+      let hit = null;
+      try { hit = _ssRay2D.intersectObject(rm.plane, false)[0]; } catch (e) { return -1; }
+      if (!hit || !hit.point) return -1;
+      let pw = 0, ph = 0;
+      const geo = rm.plane.geometry;
+      if (geo && geo.parameters && geo.parameters.width) {
+        pw = geo.parameters.width; ph = geo.parameters.height;
+      } else {
+        const bb = (this._replayBoxTmp || (this._replayBoxTmp = new THREE.Box3())).setFromObject(rm.plane);
+        bb.getSize(_rpSize);
+        pw = _rpSize.x || 1; ph = _rpSize.y || 1;
+      }
+      const lp = rm.plane.worldToLocal(_ssPlaneTmp.copy(hit.point));
+      const px = (lp.x / pw + 0.5) * rm.imgW;
+      const py = (0.5 - lp.y / ph) * rm.imgH;
+      const maxI = Math.min((rm.maxIdx | 0), rm.nodesPx.length - 1);
+      let best = -1, bestD = 1e9;
+      for (let i = 0; i <= maxI; i++) {
+        const n = rm.nodesPx[i];
+        if (!n) continue;
+        const dx = px - n.x, dy = py - n.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        if (d <= n.r * 1.25 && d < bestD) { best = i; bestD = d; }
+      }
+      return best;
+    };
+    dom.addEventListener('pointermove', (ev) => {
+      if (this.stageSelectState !== 'front') return;
+      const idx = hitStage(ev);
+      if (idx !== (this.replayHover | 0)) {
+        this.replayHover = idx;
+        const m = this.mod;
+        if (m && typeof m.replayHover === 'function') {
+          try { m.replayHover(idx); } catch (e) { /* */ }
+        }
+      }
+      dom.style.cursor = idx >= 0 ? 'pointer' : '';
+    });
+    dom.addEventListener('pointerdown', (ev) => {
+      if (this.stageSelectState !== 'front') return;
+      const idx = hitStage(ev);
+      if (idx >= 0) {
+        ev.stopPropagation();
+        this.selectStage(idx);
+      }
+    });
+  }
+
+  enterStageSelect(opts) {
+    const g = this.game;
+    const m = this.mod;
+    if (!this.active || !m) return false;
+    opts = opts || {};
+    this._ssReturnTimer = 0;
+    this._ssReturnWaitChampDone = false;
+    this._ssReturnWaitT = 0;
+    this._bindStageSelect2D();
+    let rm = null;
+    try { if (typeof m.replayMap === 'function') rm = m.replayMap(); } catch (e) { rm = null; }
+    if (!rm || !rm.plane) return false;
+    const mover = this._resolveMapMover(rm);
+    if (!mover) return false;
+    this._captureWallPose(mover);
+    this._ssMover = mover;
+    this._applyStageSelectHide(true);
+    try { if (typeof m.refreshMap === 'function') m.refreshMap(); } catch (e) { /* */ }
+    mover.visible = !g.champIntro;
+    this._computeFrontPose(mover, rm);
+    this.replayHover = -1;
+    try { if (typeof m.replayHover === 'function') m.replayHover(-1); } catch (e) { /* */ }
+    if (opts.immediate) {
+      mover.position.copy(_ssFrontP);
+      mover.quaternion.copy(_ssFrontQ);
+      mover.scale.copy(_ssFrontS);
+      this.stageSelectState = 'front';
+      const hdr = this._ensureStageHeader();
+      if (hdr) hdr.visible = !g.champIntro && !g.menuOpen;
+    } else {
+      _ssFromP.copy(mover.position);
+      _ssFromQ.copy(mover.quaternion);
+      _ssFromS.copy(mover.scale);
+      _ssToP.copy(_ssFrontP);
+      _ssToQ.copy(_ssFrontQ);
+      _ssToS.copy(_ssFrontS);
+      this._ssT = 0;
+      this._ssDur = 0.65;
+      this.stageSelectState = 'to_front';
+      if (this._ssHeader) this._ssHeader.visible = false;
+    }
+    return true;
+  }
+
+  selectStage(idx) {
+    const g = this.game;
+    const m = this.mod;
+    if (!this.active || !m || typeof m.replayLaunch !== 'function') return false;
+    const i = idx | 0;
+    let rm = null;
+    try { if (typeof m.replayMap === 'function') rm = m.replayMap(); } catch (e) { rm = null; }
+    if (!rm) return false;
+    const maxI = Math.min((rm.maxIdx | 0), ((rm.nodesPx && rm.nodesPx.length) || 5) - 1);
+    if (i < 0 || i > maxI) return false;
+    if (this.stageSelectState === 'front') {
+      const mover = this._ssMover || this._resolveMapMover(rm);
+      if (!mover) return false;
+      const wp = this._captureWallPose(mover);
+      this._ssMover = mover;
+      this._ssPendingIdx = i;
+      this.replayHover = -1;
+      try { if (typeof m.replayHover === 'function') m.replayHover(-1); } catch (e) { /* */ }
+      try { if (g.audio) g.audio.playOsc(580, 920, 0.08, 'triangle', 0.14, 0); } catch (e) { /* */ }
+      try { if (g.renderer && g.renderer.xr && g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.5, 80); } catch (e) { /* */ }
+      this._replayBeamHide();
+      if (this._ssHeader) this._ssHeader.visible = false;
+      _ssFromP.copy(mover.position);
+      _ssFromQ.copy(mover.quaternion);
+      _ssFromS.copy(mover.scale);
+      _ssToP.copy(wp.pos);
+      _ssToQ.copy(wp.quat);
+      _ssToS.copy(wp.scale);
+      this._ssT = 0;
+      this._ssDur = 0.65;
+      this.stageSelectState = 'to_wall';
+      return true;
+    }
+    // Desde 'playing' en 0-0 (rejuego clásico con mapa en pared)
+    this._launchingFromMap = true;
+    try { m.replayLaunch(i); }
+    finally { this._launchingFromMap = false; }
+    return true;
+  }
+
+  scheduleReturnToMap(delaySec, waitChampDone) {
+    if (!this.active) return;
+    this._ssReturnTimer = Math.max(0.1, delaySec == null ? 2.6 : delaySec);
+    this._ssReturnWaitChampDone = !!waitChampDone;
+    this._ssReturnWaitT = 0;
+  }
+
+  returnToMapSelect() {
+    if (!this.active) return false;
+    return this.enterStageSelect({ immediate: false });
+  }
+
+  _updateStageSelect(dt) {
+    const g = this.game;
+    const m = this.mod;
+    if (!this.active || !m) return;
+    if (this._ssReturnTimer > 0) {
+      this._ssReturnWaitT += dt;
+      const waitingDone = this._ssReturnWaitChampDone && g && g.champDone && this._ssReturnWaitT < 10.5;
+      if (!waitingDone) {
+        this._ssReturnTimer -= dt;
+        if (this._ssReturnTimer <= 0) {
+          this._ssReturnTimer = 0;
+          this._ssReturnWaitChampDone = false;
+          this.enterStageSelect({ immediate: false });
+        }
+      }
+    }
+    const mv = this._ssMover;
+    if (this.stageSelectState === 'to_wall' || this.stageSelectState === 'to_front') {
+      if (!mv) { this.stageSelectState = 'playing'; return; }
+      this._ssT = Math.min(1, this._ssT + dt / Math.max(0.05, this._ssDur));
+      const e = 1 - Math.pow(1 - this._ssT, 3);
+      mv.position.lerpVectors(_ssFromP, _ssToP, e);
+      mv.quaternion.slerpQuaternions(_ssFromQ, _ssToQ, e);
+      mv.scale.lerpVectors(_ssFromS, _ssToS, e);
+      if (this._ssT >= 1) {
+        mv.position.copy(_ssToP);
+        mv.quaternion.copy(_ssToQ);
+        mv.scale.copy(_ssToS);
+        if (this.stageSelectState === 'to_front') {
+          this.stageSelectState = 'front';
+          const hdr = this._ensureStageHeader();
+          if (hdr) hdr.visible = !g.champIntro && !g.menuOpen;
+        } else {
+          const idx = this._ssPendingIdx;
+          this._ssPendingIdx = -1;
+          this.stageSelectState = 'playing';
+          this._applyStageSelectHide(false);
+          if (idx >= 0 && typeof m.replayLaunch === 'function') {
+            this._launchingFromMap = true;
+            try { m.replayLaunch(idx); }
+            catch (err) { console.warn('[champs.selectStage]', err); this.enterStageSelect({ immediate: true }); }
+            finally { this._launchingFromMap = false; }
+          }
+        }
+      }
+    } else if (this.stageSelectState === 'front') {
+      if (mv) mv.visible = !g.champIntro;
+      const hdr = this._ensureStageHeader();
+      if (hdr) hdr.visible = !g.champIntro && !g.menuOpen;
+    } else {
+      if (this._ssHeader && this._ssHeader.visible) this._ssHeader.visible = false;
+    }
+  }
+
   _updateReplayPick() {
     const g = this.game;
     const m = this.mod;
     let idx = -1;
     let busyIdx = -1;
     this._rbWant = false;   // v2.98: ¿la pala está apuntando al mapa?
+    const isFront = this.stageSelectState === 'front';
     // v3.6.31 · durante la INTRO del campeonato el haz lo gobierna la
     // propia intro (botón JUGAR); el mapa no raycastea ni lo apaga.
     if (m && typeof m.replayMap === 'function' &&
@@ -20788,60 +21239,54 @@ class ChampLoader {
         for (let o = rm.plane; o; o = o.parent) {
           if (o.visible === false) { vis = false; break; }
         }
-        const hand = g.paddleHand | 0;
-        const ray = g.rays && g.rays[hand];
-        if (vis && ray && g.connected && g.connected[hand]) {
-          ray.getWorldPosition(rpOrigin);
-          ray.getWorldQuaternion(rpQuat);
-          rpDir.set(0, 0, -1).applyQuaternion(rpQuat);
-          rpRaycaster.set(rpOrigin, rpDir);
-          let hit = null;
-          try { hit = rpRaycaster.intersectObject(rm.plane, false)[0]; }
-          catch (eR) { hit = null; }   // v2.120: nunca tumba el frame
-          if (hit && hit.point) {
-            // v2.120: temporales de módulo (antes 2 Vector3 por FRAME aquí
-            // dentro) + guard de geometría: un replayMap con plano no-Plane
-            // (GLTF) ya no tumba el resto del frame.
-            let pw = 0, ph = 0;
-            const geo = rm.plane.geometry;
-            if (geo && geo.parameters && geo.parameters.width) {
-              pw = geo.parameters.width; ph = geo.parameters.height;
-            } else {
-              const bb = (this._replayBoxTmp || (this._replayBoxTmp = new THREE.Box3())).setFromObject(rm.plane);
-              const sz = bb.getSize(_rpSize);
-              pw = sz.x || 1; ph = sz.y || 1;
-            }
-            const lp = rm.plane.worldToLocal(_rpV1.copy(hit.point));
-            const px = (lp.x / pw + 0.5) * rm.imgW;
-            const py = (0.5 - lp.y / ph) * rm.imgH;
-            const maxI = Math.min((rm.maxIdx | 0), rm.nodesPx.length - 1);
-            let best = -1, bestD = 1e9;
-            for (let i = 0; i <= maxI; i++) {
-              const n = rm.nodesPx[i];
-              if (!n) continue;
-              const dx = px - n.x, dy = py - n.y;
-              const d = Math.sqrt(dx * dx + dy * dy);
-              if (d <= n.r * 1.22 && d < bestD) { best = i; bestD = d; }
-            }
-            if (rm.busy || this.isDuelInProgress()) {
-              busyIdx = best;
-              idx = -1;
-            } else {
-              idx = best;
-            }
+        const h0 = g.paddleHand | 0;
+        const hands = isFront ? [h0, 1 - h0] : [h0];
+        let hit = null;
+        if (vis) {
+          for (let hi = 0; hi < hands.length; hi++) {
+            const hand = hands[hi];
+            const ray = g.rays && g.rays[hand];
+            if (!ray || !g.connected || !g.connected[hand]) continue;
+            ray.getWorldPosition(rpOrigin);
+            ray.getWorldQuaternion(rpQuat);
+            rpDir.set(0, 0, -1).applyQuaternion(rpQuat);
+            rpRaycaster.set(rpOrigin, rpDir);
+            try { hit = rpRaycaster.intersectObject(rm.plane, false)[0]; }
+            catch (eR) { hit = null; }
+            if (hit && hit.point) { this._rbHand = hand; break; }
           }
-          // v2.98 · HAZ DE LUZ puntero: la pala proyecta un rayo sobre
-          // el mapa del camino (azul; DORADO al resaltar una etapa
-          // superada) — así se sabe SIEMPRE a qué se apunta.
-          // v2.100 · el haz SÓLO vive cuando el rayo TOCA el mapa
-          // (enfocándolo): apuntar a la pared/techo/suelo NO muestra
-          // puntero — el mapa es, de momento, el único sitio con
-          // puntero de pala.
-          if (hit && hit.point) {
-            this._rbWant = true;
-            this._replayBeamShow(rpOrigin, rpDir,
-              Math.max(0.25, rpOrigin.distanceTo(hit.point)), idx >= 0);
+        }
+        if (hit && hit.point) {
+          let pw = 0, ph = 0;
+          const geo = rm.plane.geometry;
+          if (geo && geo.parameters && geo.parameters.width) {
+            pw = geo.parameters.width; ph = geo.parameters.height;
+          } else {
+            const bb = (this._replayBoxTmp || (this._replayBoxTmp = new THREE.Box3())).setFromObject(rm.plane);
+            const sz = bb.getSize(_rpSize);
+            pw = sz.x || 1; ph = sz.y || 1;
           }
+          const lp = rm.plane.worldToLocal(_rpV1.copy(hit.point));
+          const px = (lp.x / pw + 0.5) * rm.imgW;
+          const py = (0.5 - lp.y / ph) * rm.imgH;
+          const maxI = Math.min((rm.maxIdx | 0), rm.nodesPx.length - 1);
+          let best = -1, bestD = 1e9;
+          for (let i = 0; i <= maxI; i++) {
+            const n = rm.nodesPx[i];
+            if (!n) continue;
+            const dx = px - n.x, dy = py - n.y;
+            const d = Math.sqrt(dx * dx + dy * dy);
+            if (d <= n.r * 1.22 && d < bestD) { best = i; bestD = d; }
+          }
+          if (!isFront && (rm.busy || this.isDuelInProgress())) {
+            busyIdx = best;
+            idx = -1;
+          } else {
+            idx = best;
+          }
+          this._rbWant = true;
+          this._replayBeamShow(rpOrigin, rpDir,
+            Math.max(0.25, rpOrigin.distanceTo(hit.point)), idx >= 0);
         }
       }
     }
@@ -20916,6 +21361,11 @@ class ChampLoader {
   /** v2.96: el gatillo cae con un nodo del camino apuntado → REJUGA esa
    *  etapa (el módulo la relanza). true = gatillo consumido. */
   replayConsume() {
+    if (this.stageSelectState === 'front') {
+      const idxF = this.replayHover | 0;
+      if (idxF < 0) return false;
+      return this.selectStage(idxF);
+    }
     if ((this._replayBusyHover | 0) >= 0) {
       const g = this.game;
       if (g && g.rules) g.rules.message = T('replay_busy');
@@ -20995,8 +21445,9 @@ class ChampLoader {
 
   /* --- delegación con guard: un módulo roto NUNCA tumba el frame --- */
   update(dt) {
-    this._updateReplayPick();   // v2.96: ¿la pala apunta a un nodo del camino?
-    this._updateDebugBadge();   // v2.108: rótulo «MODO DEPURACIÓN» en el visor
+    this._updateStageSelect(dt); // CHAMP-MAP1: animación frontal <-> pared + retorno
+    this._updateReplayPick();    // v2.96: ¿la pala apunta a un nodo del camino?
+    this._updateDebugBadge();    // v2.108: rótulo «MODO DEPURACIÓN» en el visor
     const m = this.mod;
     if (m && m.update) { try { m.update(dt); } catch (e) { console.warn('[champs.update]', e); } }
   }
@@ -21016,6 +21467,10 @@ class ChampLoader {
   onMatchOver(w) {
     const m = this.mod;
     if (m && m.onMatchOver) { try { m.onMatchOver(w); } catch (e) { console.warn('[champs.onMatchOver]', e); } }
+    if (this.active && this.stageSelectState === 'playing') {
+      const coronado = !!(this.game && this.game.champDone);
+      this.scheduleReturnToMap(coronado ? 5.5 : 2.6, coronado);
+    }
   }
   aiMul() {
     const m = this.mod;
@@ -22842,7 +23297,7 @@ class PingPongGame {
     if (antes === this.tutPalaOculta) return;   // idempotente
     for (let k = 0; k < 2; k++) {
       if (this.paddleMounts[k]) this.paddleMounts[k].visible =
-        !this.inHall && !this.tutPalaOculta && k === this.paddleHand;
+        !this.inHall && !this.tutPalaOculta && !(this.champs && this.champs.isStageSelectBlocking()) && k === this.paddleHand;
     }
   }
 
@@ -22855,7 +23310,7 @@ class PingPongGame {
       // r77 · ni la ACADEMIA en modo fantasma (paso 1, antes del momento
       // raqueta): cambiar de mano no la destapa antes de tiempo.
       if (this.paddleMounts[k]) this.paddleMounts[k].visible =
-        !this.inHall && !this.tutPalaOculta && k === this.paddleHand;
+        !this.inHall && !this.tutPalaOculta && !(this.champs && this.champs.isStageSelectBlocking()) && k === this.paddleHand;
       const ps = this.controllerPaddles[k];
       ps.prev.copy(ps.pos);
       ps.vel.set(0, 0, 0);
@@ -26485,7 +26940,7 @@ class PingPongGame {
       // canvas lleno también van sin placa)
       // r78 · FASE 174 · las BANDAS (nivel 3+) pintan a panel completo:
       // fuera la placa en TODAS las páginas migradas.
-      const sinPlaca = ['opts', 'salirask', 'hallask', 'clubask', 'multi', 'rankini',
+      const sinPlaca = ['opts', 'salirask', 'hallask', 'clubask', 'clubexitask', 'multi', 'rankini',
         'champs', 'train', 'carrera', 'carreradiv', 'champuno',
         'rankme', 'rank', 'champhist', 'hallpick', 'dueloask', 'invitaask',
         'jugar', 'perfil', 'perfil_edit',   // r156 · MI PERFIL + JUGAR
@@ -27032,6 +27487,14 @@ class PingPongGame {
       this._menuTexSube();
       return;
     }
+    if (this.menuPage === 'clubexitask') {
+      this.drawMenuClubExitAsk(rects);
+      this.menuRects = rects;
+      this._menuState = this.rules.state;
+      this._menuTipDraw(c, rects);
+      this._menuTexSube();
+      return;
+    }
     // r58 · FASE 152 · CONFIG_MENU: página de CONFIRMACIÓN de SALIR A LA
     // WEB (gemela del PROMPT B del hall; textos desde CONFIG_MENU.salir).
     if (this.menuPage === 'salirask') {
@@ -27388,6 +27851,15 @@ class PingPongGame {
       hintKey: 'clubask_hint',
       si: { id: 'clubask_si', key: 'clubask_yes_btn' },
       no: { id: 'hallask_no', key: 'clubask_no_btn' },
+    });
+  }
+
+  drawMenuClubExitAsk(rects) {
+    this._vestPrompt(rects, {
+      icono: 'vestibulo', tituloKey: 'clubexit_title', subKey: 'clubexit_sub',
+      hintKey: 'clubexit_hint',
+      si: { id: 'clubexit_si', key: 'clubexit_yes_btn' },
+      no: { id: 'hallask_no', key: 'clubexit_no_btn' },
     });
   }
 
@@ -27979,7 +28451,7 @@ class PingPongGame {
     // prompts comparten la CARTELA COMÚN del dueño (su título ya vive en
     // la banda grande del arte — no se duplica en la cabecera de la concha)
     const esPrompt = this.menuPage === 'salirask' ||
-      this.menuPage === 'hallask' || this.menuPage === 'clubask' || this.menuPage === 'dueloask' ||
+      this.menuPage === 'hallask' || this.menuPage === 'clubask' || this.menuPage === 'clubexitask' || this.menuPage === 'dueloask' ||
       this.menuPage === 'invitaask';
     // r258b · el dueño aclara: el VOLVER de las cartelas es el de SIEMPRE —
     // el banner de la concha, arriba a la izquierda, en TODAS las páginas
@@ -33393,6 +33865,21 @@ class PingPongGame {
     if (this.renderer.xr.isPresenting) this.haptic(this.paddleHand, 0.35, 60);
   }
 
+  openClubExitAsk() {
+    if (this.calib) return;
+    this.menuPage = 'clubexitask';
+    this.menuSec = '';
+    this.menuOpen = true;
+    this.menuFxInicia('in');
+    this.menuHover = [-1, -1];
+    this.menuPin = true;
+    this.anchorMenu(true);
+    this.rules.message = '';
+    this.drawMenu();
+    this.audio.playOsc(520, 660, 0.08, 'sine', 0.12, 0);
+    if (this.renderer.xr.isPresenting) this.haptic(this.paddleHand, 0.35, 60);
+  }
+
   /* v3.1.1-FEEL1 · recogida estanca + salto al HALL con el menú principal
    * delante. Compartido por «⌂ VOLVER AL HALL» (menuClick 'homehall') y por
    * el SI del prompt B ('hallask_si'). Online/passthrough: no aplica. */
@@ -34384,6 +34871,11 @@ class PingPongGame {
    *  de la mesa (el rótulo se despide solo, 1 s de fundido). */
   onSelectEnd(i) {
     if (this.disposed) return;
+    if (this.inClub && !this.clubMatchActive && !this.menuOpen &&
+        this.clubSocial && typeof this.clubSocial.onTriggerEnd === 'function') {
+      this.clubSocial.onTriggerEnd(i);
+      return;
+    }
     // CHMP · fase 205 · soltar el gatillo cierra el AGARRE del carrusel
     if (this.champCartela) { this._chmpSuelta(i); return; }
     if (this._menuDrag && this._menuDrag.hand === i) this._menuDrag = null;
@@ -34760,6 +35252,10 @@ class PingPongGame {
       // AJUSTE global (audio.voice) y no se libera al salir; sólo el
       // silencio inmediato del aire (musMutePartida) muere con ella.
       this.audio.setMusMutePartida(false);
+      if (this.champs && this.champs.active) {
+        this.champs.enterStageSelect({ immediate: false });
+        return;
+      }
       if (this.net.online) this.startOnlineMatch();
       else this.rules.startMatch(this.mode);
       this._audioFrescaPartida();   // SON7 · audio limpio en cada partida
@@ -35299,6 +35795,13 @@ class PingPongGame {
         this.menuPage = 'main';
         this.stopClubMatch();
         this.closeMenu();
+        break;
+      case 'clubexit_si':
+        this.menuPage = 'main';
+        this.exitClub();
+        this.enterHall();
+        if (!this.menuOpen) this.toggleMenu();
+        else { this.anchorMenu(true); this.drawMenu(); }
         break;
       case 'hallask_no':
         // v3.1.1-FEEL1 · NO del prompt B: cerrar la ventana y SEGUIR en la
@@ -37241,6 +37744,7 @@ class PingPongGame {
   /** ¿El aspecto (MESA_ASPECTOS/BOLA_ASPECTOS) es seleccionable? Hito
    *  superado O comprado (r85). */
   _aspectoLibre(tipo, def) {
+    try { if (typeof window !== 'undefined' && window.__PP_DEBUG) return true; } catch { /* */ }
     // r238 · los de SERIE (sin candado y sin precio) son LIBRES — la
     // economía r85 los trataba como comprados-no: blanca/naranja/menta
     // (bola) y azul/verde/neón (mesa) quedaban con candado fantasma y el
@@ -37616,6 +38120,7 @@ class PingPongGame {
    *  (lock logro: / elo:) o por COMPRA (pp_compras tipo:id, _comprar). */
   _perfilLibre(tipo, def) {
     if (!def) return false;
+    try { if (typeof window !== 'undefined' && window.__PP_DEBUG) return true; } catch { /* */ }
     if (def.lock && typeof def.lock === 'string') {
       if (def.lock.indexOf('logro:') === 0 &&
           this.stats && this.stats.data.ach && this.stats.data.ach[def.lock.slice(6)]) return true;
@@ -41184,6 +41689,13 @@ class PingPongGame {
     if (this.champIntro) {
       if (this._champIntroHit(i)) { this.hideChampIntro(true); return; }
       if (this.champIntro.video) this._champIntroPlay();
+      return;
+    }
+
+    // CHAMP-MAP1: durante la selección frontal o animación del mapa,
+    // el gatillo solo selecciona etapas y nunca saca ni dispara.
+    if (this.champs && this.champs.isStageSelectBlocking()) {
+      if (this.champs.stageSelectState === 'front') this.champs.replayConsume();
       return;
     }
 
@@ -48439,6 +48951,8 @@ class PingPongGame {
       // rejuegos no repiten desbloqueo. La revelación viaja en el panel
       // ¡CONSEGUIDO! (línea propia bajo el título) y en la megafonía.
       let arconoRevelado = '';
+      let avGanadoNombre = '';
+      let monedasPremio = 0;
       if (opts.coronacion) {
         try {
           const nuevoId = this._arconoCampeonGanado();
@@ -48450,27 +48964,51 @@ class PingPongGame {
             arconoRevelado = T('arcono_ninguno');
           }
         } catch (eAR1) { /* el desbloqueo nunca rompe la coronación */ }
-        // AVT5 · fase 323 · la coronación OTORGA el avatar 3D del
-        // campeonato (gratis para siempre — pp_av3d_ganados): «ganar el
-        // campeonato para conseguirlo y que esté disponible en el perfil»
-        // (dueño). El aviso viaja en la megafonía junto al del Arcano.
+        // AVT5 · fase 323 / CHAMP-MAP1 · la coronación OTORGA el avatar 3D del
+        // rival del campeonato (gratis para siempre — pp_av3d_ganados) + 3000 monedas.
         try {
           const CHAMPAV = { locura: 'clown', magia: 'wizard', oeste: 'forajido',
             halloween: 'zombi', estacion_orbital: 'astro' };
-          const avGanado = CHAMPAV[id];
-          if (avGanado && this._av3dGana(avGanado)) {
+          let avGanado = CHAMPAV[id] || '';
+          if (!avGanado) {
+            const matchCat = this._av3Lista().find((x) => x && x.campeonato === id);
+            if (matchCat) avGanado = matchCat.id;
+          }
+          if (avGanado) {
             const skAv = this._av3Def(avGanado);
-            const nomAv = skAv ? String(skAv.nombre || avGanado) : avGanado;
-            try {
-              this.audio.announce(T('av3d_ganado', { v: nomAv }), true);
-            } catch (eAV2) { /* */ }
+            avGanadoNombre = skAv ? String(skAv.nombre || avGanado) : avGanado;
+            if (this._av3dGana(avGanado)) {
+              try {
+                this.audio.announce(T('av3d_ganado', { v: avGanadoNombre }), true);
+              } catch (eAV2) { /* */ }
+            }
           }
         } catch (eAV1) { /* el otorgamiento nunca rompe la coronación */ }
+        // CHAMP-MAP1: premio íntegro de 3.000 monedas al ganar un campeonato
+        // (sin recorte por tope diario de 400; 1 vez por campeonato salvo resetRecords).
+        try {
+          let cobrados = [];
+          try {
+            const raw = JSON.parse(localStorage.getItem('pp_champ_monedas_v1') || '[]');
+            if (Array.isArray(raw)) cobrados = raw;
+          } catch (eCM0) { cobrados = []; }
+          if (this.stats && this.stats.data && cobrados.indexOf(id) < 0) {
+            const premio = (MONEDAS_ACCION && (MONEDAS_ACCION.champTitulo | 0)) || 3000;
+            this.stats.data.monedas = ((this.stats.data.monedas | 0) + premio);
+            this.stats.data.xp = ((this.stats.data.xp | 0) + ((XP_ACCION && XP_ACCION.champTitulo) | 0));
+            if (this.stats.save) this.stats.save();
+            cobrados.push(id);
+            try { localStorage.setItem('pp_champ_monedas_v1', JSON.stringify(cobrados)); } catch (eCM1) { /* */ }
+            monedasPremio = premio;
+          }
+        } catch (eCM) { /* el premio nunca rompe la coronación */ }
       }
       this.champDone = {
         id, group, cv, c, tex, t: 0, dur: opts.dur || 9.5,
         title: ttl, img: null, mat: mesh.material,
         arcano: arconoRevelado,   // r39 · el poder revelado por el Arcano ('' = nada)
+        avGanadoNombre,
+        monedasPremio,
         stats: Array.isArray(opts.stats) ? opts.stats.slice(0, 3) : null,   // v3.6.18 (ronda 24): coronación con estadísticas
         campeon: !!opts.campeon,   // v3.6.18 (ronda 24): coronación = más confeti
       };
@@ -48594,9 +49132,13 @@ class PingPongGame {
           c.fillText(val, cx, yVal);
         }
       } else {
-        c.fillStyle = '#9fb2c4';
-        c.font = '600 30px Outfit, system-ui, sans-serif';
-        c.fillText(S.arcano ? '' : T('champdone_replay'), W / 2, H * 0.912);
+        const rwParts = [];
+        if (S.monedasPremio > 0) rwParts.push('+' + S.monedasPremio + ' MONEDAS');
+        if (S.avGanadoNombre) rwParts.push('AVATAR 3D: ' + String(S.avGanadoNombre).toUpperCase());
+        const rwTxt = rwParts.join('  ·  ') || (S.arcano ? '' : T('champdone_replay'));
+        c.fillStyle = rwParts.length ? '#ffd257' : '#9fb2c4';
+        c.font = rwParts.length ? '800 32px Outfit, system-ui, sans-serif' : '600 30px Outfit, system-ui, sans-serif';
+        c.fillText(rwTxt, W / 2, H * 0.916);
       }
       S.tex.needsUpdate = true;
     } catch (e) { console.warn('[champDone] paint', e); }
@@ -51430,12 +51972,14 @@ class PingPongGame {
         this.audio.setMusicWanted(true);
       } else if (!this._arconoOn && this.inClub && this.clubMatchActive && !this.menuOpen) {
         this.openClubAsk();
-      } else if (!this._arconoOn && (this.menuOpen || this.inHall || this.inClub ||
+      } else if (!this._arconoOn && this.inClub && !this.clubMatchActive && !this.menuOpen) {
+        this.openClubExitAsk();
+      } else if (!this._arconoOn && (this.menuOpen || this.inHall ||
           this.net.online || (this.inAR && this.pstOn))) {
         // si cerramos el PROMPT con B, la próxima apertura vuelve al menú normal
         // r58 · también el prompt de SALIR A LA WEB: B cancela y vuelve al HUB.
         if (this.menuOpen && (this.menuPage === 'hallask' || this.menuPage === 'clubask' ||
-            this.menuPage === 'salirask')) this.menuPage = 'main';
+            this.menuPage === 'clubexitask' || this.menuPage === 'salirask')) this.menuPage = 'main';
         this.toggleMenu();
       } else if (!this._arconoOn) {
         this.openHallAsk();
@@ -52801,17 +53345,24 @@ class PingPongGame {
     // la captura del dueño la muestra POSADA en el tatami. Mientras la
     // estancia viva, bola/estela/sombra vuelven a ocultarse CADA frame
     // (tres booleanos: coste nulo) y el último que escriba pierde.
-    if (this.inHall || (this.inClub && !this.clubMatchActive)) {
+    if (this.inHall || (this.inClub && !this.clubMatchActive) ||
+        (this.champs && this.champs.isStageSelectBlocking())) {
       if (this.ballMesh && this.ballMesh.visible) this.ballMesh.visible = false;
       if (this.blob && this.blob.visible) this.blob.visible = false;
       if (this.trailObj && this.trailObj.visible) this.trailObj.visible = false;
-      if (this.inClub && !this.clubMatchActive) {
-        if (this.scoreboardGroup && this.scoreboardGroup.visible && !this.clubSpectatorMatchActive) {
+      if ((this.inClub && !this.clubMatchActive) ||
+          (this.champs && this.champs.isStageSelectBlocking())) {
+        if (this.champs && this.champs.isStageSelectBlocking()) {
+          if (this.tableGroup && this.tableGroup.visible) this.tableGroup.visible = false;
+          if (this.scoreboardGroup && this.scoreboardGroup.visible) this.scoreboardGroup.visible = false;
+          if (this.demoPaddleMesh && this.demoPaddleMesh.visible) this.demoPaddleMesh.visible = false;
+        } else if (this.scoreboardGroup && this.scoreboardGroup.visible && !this.clubSpectatorMatchActive) {
           this.scoreboardGroup.visible = false;
         }
         if (this.aiPaddleMesh && this.aiPaddleMesh.visible) this.aiPaddleMesh.visible = false;
         if (this._avatGlb && this._avatGlb.root && this._avatGlb.root.visible) this._avatGlb.root.visible = false;
         if (this._avatGlb && this._avatGlb.palaClon && this._avatGlb.palaClon.visible) this._avatGlb.palaClon.visible = false;
+        if (this._avat && this._avat.root && this._avat.root.visible) this._avat.root.visible = false;
         for (const m of this.paddleMounts || []) if (m && m.visible) m.visible = false;
       }
     }
@@ -53122,7 +53673,8 @@ class PingPongGame {
         // r23 · durante la VISITA al hall el avatar del rival duerme (el
         // museo no tiene cancha: ni pala ni visor flotando entre cuadros)
         const clubSinMaq1 = !!(this.inClub && (!this.clubMatchActive || this.clubMatchKind !== 'ai' || (this.rules && this.rules.state === 'over')));
-        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq1;
+        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq1 &&
+          !(this.champs && this.champs.isStageSelectBlocking());
         // visor del rival: presencia mínima a partir de la CABEZA del packet
         if (!this._netVisor) {
           const vg = new THREE.SphereGeometry(0.06, 12, 10);
@@ -53194,7 +53746,8 @@ class PingPongGame {
           this.aiPaddleMesh.quaternion.slerp(netTmpQ, f);
         }
         const clubSinMaq2 = !!(this.inClub && (!this.clubMatchActive || this.clubMatchKind !== 'ai' || (this.rules && this.rules.state === 'over')));
-        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq2;   // r23: silencio visual en la visita
+        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq2 &&
+          !(this.champs && this.champs.isStageSelectBlocking());   // r23: silencio visual en la visita
       }
     } else if (this._avVrMirror && !this.doblesActivo) {
       if (!frozen && !menuFrozen && typeof this._avActualizarEspejoVR === 'function') {
@@ -53272,8 +53825,9 @@ class PingPongGame {
     }
     // v2.38/2.69: durante la PRUEBA del campeonato activo (ARKANOID de
     // La Locura o la de cualquier carpeta) la pala flotante NO se ve
-    if (this.champs && this.champs.testActive) this.aiPaddleMesh.visible = false;
-    this.demoPaddleMesh.visible = !presenting && !(this.inClub && !this.clubMatchActive);
+    if (this.champs && (this.champs.testActive || this.champs.isStageSelectBlocking())) this.aiPaddleMesh.visible = false;
+    this.demoPaddleMesh.visible = !presenting && !(this.inClub && !this.clubMatchActive) &&
+      !(this.champs && this.champs.isStageSelectBlocking());
     if (!presenting) this.updateAIPaddlePose(this.demoPaddleMesh, this.demoAI, 'player', dt);
 
     // AVT1 · avatar del rival (IA + online): IK de dos huesos desde la
@@ -53549,9 +54103,7 @@ class PingPongGame {
     if (this.inClub && this.clubSocial) {
       if (this.clubMatchActive && this.rules && this.rules.state === 'over' && this.clubSocial._matchFocus) {
         this.clubSocial.setMatchFocus(false);
-        if (this.hemi) this.hemi.intensity = 0.34;
-        if (this.ambLight) this.ambLight.intensity = 0.22;
-        if (this.dirLight) this.dirLight.intensity = 0.72;
+        this._applyClubLoungeLights();
       }
       try { this.clubSocial.update(dt); } catch { /* cosmético */ }
     }
@@ -53933,17 +54485,22 @@ class PingPongGame {
     if (this.hallGroup) this.hallGroup.visible = false;
     if (this.champDecor && this.champDecor.group) this.champDecor.group.visible = false;
     if (this._srvGrp) this._srvGrp.visible = false;
-    // Guardar e instalar iluminacion tenue de lounge (0 PointLights)
+    // Guardar e instalar iluminacion arquitectonica natural y equilibrada (0 PointLights)
     if (!this._clubSavedLights) {
       this._clubSavedLights = {
         hemi: this.hemi ? this.hemi.intensity : 1.05,
+        hemiCol: this.hemi && this.hemi.color ? this.hemi.color.getHex() : 0xffffff,
+        hemiGnd: this.hemi && this.hemi.groundColor ? this.hemi.groundColor.getHex() : 0x444444,
         amb: this.ambLight ? this.ambLight.intensity : 0.55,
+        ambCol: this.ambLight && this.ambLight.color ? this.ambLight.color.getHex() : 0xffffff,
         dir: this.dirLight ? this.dirLight.intensity : 2.4,
+        dirCol: this.dirLight && this.dirLight.color ? this.dirLight.color.getHex() : 0xffffff,
+        envInt: this.scene ? this.scene.environmentIntensity : 0.7,
+        exposure: this.renderer && this.renderer.toneMappingExposure !== undefined ? this.renderer.toneMappingExposure : 1.05,
+        fog: this.scene ? this.scene.fog : null,
       };
     }
-    if (this.hemi) this.hemi.intensity = 0.34;
-    if (this.ambLight) this.ambLight.intensity = 0.22;
-    if (this.dirLight) this.dirLight.intensity = 0.72;
+    this._applyClubLoungeLights();
     // Reparentar mesa y marcador a this.scene para que permanezcan fijos al moverse/girar
     if (this.tableGroup && this.tableGroup.parent !== this.scene) {
       this.scene.add(this.tableGroup);
@@ -53970,6 +54527,30 @@ class PingPongGame {
     try { this.setArenaEnvironment('club'); } catch { /* */ }
     this.clubSocial.enter();
     if (this.rules) this.rules.message = T('club_enter_msg');
+  }
+
+  _applyClubLoungeLights() {
+    if (this.hemi) {
+      this.hemi.color.setHex(0xf5f2ec);
+      this.hemi.groundColor.setHex(0x7a746c);
+      this.hemi.intensity = 0.68;
+    }
+    if (this.ambLight) {
+      this.ambLight.color.setHex(0xe8e6e1);
+      this.ambLight.intensity = 0.38;
+    }
+    if (this.dirLight) {
+      this.dirLight.color.setHex(0xfff8ef);
+      this.dirLight.intensity = 0.52;
+    }
+    if (this.scene) {
+      this.scene.environmentIntensity = 0.58;
+      if (!this._clubFog) this._clubFog = new THREE.Fog(0x1f2126, 18, 42);
+      this.scene.fog = this._clubFog;
+    }
+    if (this.renderer && this.renderer.toneMappingExposure !== undefined) {
+      this.renderer.toneMappingExposure = 0.94;
+    }
   }
 
   updateClubScoreboardLayout() {
@@ -54023,9 +54604,9 @@ class PingPongGame {
     }
     this.updateClubScoreboardLayout();
     if (this.clubSocial) this.clubSocial.setMatchFocus(true);
-    if (this.hemi) this.hemi.intensity = 0.42;
+    if (this.hemi) this.hemi.intensity = 0.44;
     if (this.ambLight) this.ambLight.intensity = 0.24;
-    if (this.dirLight) this.dirLight.intensity = 1.65;
+    if (this.dirLight) this.dirLight.intensity = 1.42;
     this._hallResetBall(false);
     for (let k = 0; k < 2; k++) {
       if (this.paddleMounts[k]) this.paddleMounts[k].visible = !this.tutPalaOculta && k === this.paddleHand;
@@ -54064,9 +54645,7 @@ class PingPongGame {
       this.clubSocial.setMatchFocus(false);
       this.clubSocial.releaseSeat('local');
     }
-    if (this.hemi) this.hemi.intensity = 0.34;
-    if (this.ambLight) this.ambLight.intensity = 0.22;
-    if (this.dirLight) this.dirLight.intensity = 0.72;
+    this._applyClubLoungeLights();
     if (this.rig) {
       this.rig.position.set(0, 0, DIMS.tableCenterZ + 2.8);
       this.rig.rotation.set(0, 0, 0);
@@ -54098,9 +54677,27 @@ class PingPongGame {
       this.scoreboardGroup.visible = true;
     }
     if (this._clubSavedLights) {
-      if (this.hemi) this.hemi.intensity = this._clubSavedLights.hemi;
-      if (this.ambLight) this.ambLight.intensity = this._clubSavedLights.amb;
-      if (this.dirLight) this.dirLight.intensity = this._clubSavedLights.dir;
+      const sl = this._clubSavedLights;
+      if (this.hemi) {
+        this.hemi.intensity = sl.hemi;
+        if (sl.hemiCol != null) this.hemi.color.setHex(sl.hemiCol);
+        if (sl.hemiGnd != null) this.hemi.groundColor.setHex(sl.hemiGnd);
+      }
+      if (this.ambLight) {
+        this.ambLight.intensity = sl.amb;
+        if (sl.ambCol != null) this.ambLight.color.setHex(sl.ambCol);
+      }
+      if (this.dirLight) {
+        this.dirLight.intensity = sl.dir;
+        if (sl.dirCol != null) this.dirLight.color.setHex(sl.dirCol);
+      }
+      if (this.scene) {
+        if (sl.envInt !== undefined) this.scene.environmentIntensity = sl.envInt;
+        this.scene.fog = sl.fog;
+      }
+      if (this.renderer && this.renderer.toneMappingExposure !== undefined && sl.exposure !== undefined) {
+        this.renderer.toneMappingExposure = sl.exposure;
+      }
       this._clubSavedLights = null;
     }
     if (this.rig) {
@@ -54799,6 +55396,7 @@ class PingPongGame {
 
   _av3Libre(spec) {
     if (!spec) return false;
+    try { if (typeof window !== 'undefined' && window.__PP_DEBUG) return true; } catch { /* */ }
     if (spec.id === 'maquina') return true;
     // AVT5 · fase 323 · candado de campeonato: GANARLO otorga el avatar
     // gratis (pp_av3d_ganados o championFlag ya coronado); JUGARLO sólo abre la compra.
@@ -54886,6 +55484,7 @@ class PingPongGame {
    *  basta JUGARLO (el precio se muestra, la compra no se abre antes). */
   _av3Comprable(spec) {
     if (!spec) return false;
+    try { if (typeof window !== 'undefined' && window.__PP_DEBUG) return true; } catch { /* */ }
     return !spec.campeonato || this._champJugado(spec.campeonato);
   }
 
@@ -55393,7 +55992,8 @@ class PingPongGame {
     // v3.11.2-AVT4 · fase 226 · CONMUTADOR del dueño (Ajustes › Visuales
     // › Avatar 3D): apagado deja la pala-rival y la telemetría intactas
     // y oculta SOLO el cuerpo (GLB cargado y procedural de respaldo).
-    const activoCuerpo = activo && this.showAvatar3d !== false;
+    const ssBlockAv = !!(this.champs && this.champs.isStageSelectBlocking());
+    const activoCuerpo = activo && this.showAvatar3d !== false && !ssBlockAv;
     const avGlb = this._avatGlb;
     if (avGlb && avGlb.listo && avGlb.root) {
       avGlb.root.visible = activoCuerpo;
@@ -55415,7 +56015,7 @@ class PingPongGame {
         }
       }
       if (avGlb.palaClon) avGlb.palaClon.visible = activoCuerpo;
-      this.aiPaddleMesh.visible = palaBase && !activoCuerpo;
+      this.aiPaddleMesh.visible = palaBase && !activoCuerpo && !ssBlockAv;
     }
     /* — F333 · AVFADE · calibración ÚNICA por skin del fundido inferior
      * en ALTURA MUNDIAL (informe del dueño 22-12: «la parte inferior del
@@ -57089,6 +57689,8 @@ class PingPongGame {
       }
     }
     if (r.state === 'over' && prev !== 'over' && !this._finDado && !this._finPend) {
+      // CHAMP-MAP1: en campeonatos el fin de etapa vuelve al mapa frontal (no abre revancha de partido libre)
+      if (this.champs && this.champs.active) return;
       // invitado v2: nadie arma _finPend por él (el intent 'game-over' no
       // existe en el invitado) — FIN1 completa lo que NETAAA dejó a medio:
       // sus recompensas P2P se cobran en _finAbre con delta medido.
@@ -64811,22 +65413,20 @@ window.__PP_CORE = {
   // ¡CONSEGUIDO!, fanfarria y confeti. opts: { title, sub, msg, dur }.
   showChampConseguido(id, opts) {
     const G = (typeof window !== 'undefined') ? window.__game : null;
-    // r241 · ECON1 · PREMIO DE CAMPEONATO vía stats.premio: coronación
-    // (campeon:true / coronacion:true) = cuota champTituloDia (300); los
-    // demás paneles de campeonato (etapas, leyenda, trofeos) = champEtapasDia
-    // (40). Valores y topes en c02 — los módulos de campeonatos NO tocan
-    // la economía: el ingreso se anuncia en el panel si no traía msg propio.
-    if (G && G.stats) {
+    const oC = opts || {};
+    // r241 · ECON1 · PREMIO DE CAMPEONATO vía stats.premio SOLO para medallas
+    // no-coronación (leyenda, etapas); CHAMP-MAP1: la coronación paga 3.000
+    // monedas íntegras dentro de G.showChampConseguido (sin tope diario de 400).
+    if (G && G.stats && !oC.coronacion) {
       try {
-        const oC = opts || {};
-        const pCH = G.stats.premio('champ', { titulo: !!(oC.campeon || oC.coronacion) });
+        const pCH = G.stats.premio('champ', { titulo: !!oC.campeon });
         if (pCH.mon > 0 && typeof oC.msg !== 'string') {
           oC.msg = T('eco_champ_premio', { m: pCH.mon });
         }
       } catch (eEcoCH) { /* la economía jamás rompe la coronación */ }
     }
     if (G && typeof G.showChampConseguido === 'function') {
-      try { G.showChampConseguido(id, opts); } catch (e) { /* nunca rompe */ }
+      try { G.showChampConseguido(id, oC); } catch (e) { /* nunca rompe */ }
     }
   },
   // v2.130 · INTRO DE CAMPEONATO (vídeo de la historia + botón JUGAR):

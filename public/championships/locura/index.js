@@ -2579,9 +2579,14 @@ class ArcadeArkanoid {
     // (sellada en start(), intacta tras stop()).
     this._lastVariant = this.variant || undefined;
     this.stop();
-    // v3.6.12 (ronda 15): DERROTA → la MISMA prueba se relanza (segunda
-    // oportunidad, con su cartel explicativo y botón EMPEZAR); el duelo
-    // del camino sólo vuelve tras VICTORIA o fuera de la prueba.
+    // CHAMP-MAP1: al acabar la prueba (victoria o derrota), refrescar el mapa
+    // y volver a la selección frontal de etapas.
+    if (a.map) a.map.refresh();
+    if (g.champs && typeof g.champs.returnToMapSelect === 'function') {
+      g.champs.returnToMapSelect();
+      return;
+    }
+    // v3.6.12 (ronda 15): respaldo si no existe returnToMapSelect
     if (this._lastWin === false) {
       a.startArkanoid(this._lastVariant);
       return;
@@ -3004,6 +3009,7 @@ class ArcadeController {
     const maxSt = Math.max(realSt, this.stage | 0);
     const busy = !!(this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress());
     return {
+      mover: this.map.group,
       plane: this.map.plane,
       nodesPx: this.map.nodesPx,
       imgW: this.map.IMG_W, imgH: this.map.IMG_H,
@@ -3012,11 +3018,25 @@ class ArcadeController {
       busy,
     };
   }
+  refreshMap() { if (this.map && this.map.refresh) this.map.refresh(); }
+  setStageSelectMode(on) {
+    if (!this.inited) return;
+    if (on) {
+      if (this.rival) this.rival.hide();
+      if (this.rankPanel) this.rankPanel.hide();
+      if (this.cartel) this.cartel.hide();
+      if (this.powerSign) this.powerSign.hide();
+      if (this.trophyGroup) this.trophyGroup.visible = false;
+    } else if (this.trophy && this.trophyGroup) {
+      this.trophyGroup.visible = true;
+    }
+  }
   replayHover(idx) { if (this.map) this.map.hover(idx | 0); }
   replayLaunch(idx) {
     const g = this.game;
+    const fromMap = !!(g && g.champs && g.champs._launchingFromMap);
     if (this.arkanoid && this.arkanoid.active) { g.rules.message = T('replay_busy'); return; }
-    if (g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress()) {
+    if (!fromMap && g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress()) {
       g.rules.message = T('replay_busy');
       return;
     }
@@ -3063,6 +3083,15 @@ class ArcadeController {
     g.pendingMode = 'match';
     g.mode = 'arcade';
     g.rules.oppLabel = 'clown';
+    // CHAMP-MAP1: al entrar desde el menú (antes de elegir etapa en el mapa
+    // frontal), solo montamos el escenario y el mapa; ni mesa, rival ni duelo.
+    if (!(g.champs && g.champs._launchingFromMap)) {
+      g.rules.state = 'champtest';
+      g.closeMenu();
+      this.setStageSelectMode(true);
+      g.audio.setArcWanted(true);
+      return;
+    }
     g.rules.startMatch('match');
     g.applyAISkill();
     g.closeMenu();
@@ -3268,7 +3297,7 @@ class ArcadeController {
         this.game.confettiBurst = Math.max(this.game.confettiBurst, 6);
         this.game.audio.announce(T('trophy_get'), true);
         // v2.128: INSIGNIA «¡CONSEGUIDO!» en grande (panel del núcleo)
-        try { const C = window.__PP_CORE; if (C && C.showChampConseguido) C.showChampConseguido('locura'); } catch (e) { /* */ }
+        try { const C = window.__PP_CORE; if (C && C.showChampConseguido) C.showChampConseguido('locura', { campeon: true, coronacion: true }); } catch (e) { /* */ }
         if (this.game.renderer.xr.isPresenting) {
           this.game.haptic(this.game.paddleHand, 1.0, 300);
           window.setTimeout(() => this.game.haptic(this.game.paddleHand, 0.8, 240), 400);
@@ -3278,11 +3307,9 @@ class ArcadeController {
         if (this.map) this.map.refresh();
         // (el bloque de abajo registra el ranking y detiene la BSO igualmente)
       } else if (this.stage % 2 === 0) {
-        // v2.44: vencer a un CLOWN manda a la prueba ARKANOID que toque
+        // CHAMP-MAP1: desbloquea la prueba y el mapa frontal permitirá seleccionarla
         this._setStage(this.stage + 1);
-        this.arkQueued = true;
-        this._arkDelay = 4.4;
-        this.game.rules.stateTimer = 1e9;   // sin auto-revancha: el camino avanza
+        this.game.rules.stateTimer = 1e9;
       } else {
         this._setStage(this.stage + 1);
       }
@@ -4955,6 +4982,8 @@ export default {
   replayMap() { return CTRL ? CTRL.replayMap() : null; },
   replayHover(idx) { if (CTRL) CTRL.replayHover(idx); },
   replayLaunch(idx) { if (CTRL) CTRL.replayLaunch(idx); },
+  refreshMap() { if (CTRL) CTRL.refreshMap(); },
+  setStageSelectMode(on) { if (CTRL) CTRL.setStageSelectMode(on); },
 
   /* ---- PISTOLA (v2.38) y BOLA DOBLE (v2.44) — enrutados por el núcleo ---- */
   get gunArmed() { return !!(CTRL && CTRL.gunArmed); },

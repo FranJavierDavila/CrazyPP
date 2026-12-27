@@ -247,6 +247,7 @@ class MapaPlantilla {
     this.nodos = [];        // [{x,y,r}] en píxeles de la imagen
     this.imgW = 1280; this.imgH = 720;
     this.maxIdx = () => {
+      try { if (typeof window !== 'undefined' && window.__PP_DEBUG) return ctrl.totalEtapas() - 1; } catch (e) { /* */ }
       if (ctrl.isChampion()) return ctrl.totalEtapas() - 1;
       const realIdx = (ctrl._replay && ctrl._replay.real != null)
         ? Math.max(ctrl._replay.real, ctrl.indiceReal())
@@ -342,7 +343,7 @@ class MapaPlantilla {
   /* API de rejugada del contrato */
   replayMap() {
     const busy = !!(this.ctrl.pruebaActiva() || (this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress()));
-    return { plane: this.plane, nodesPx: this.nodos, imgW: this.imgW, imgH: this.imgH, maxIdx: this.maxIdx(), busy };
+    return { mover: this.plane, plane: this.plane, nodesPx: this.nodos, imgW: this.imgW, imgH: this.imgH, maxIdx: this.maxIdx(), busy };
   }
   replayHover(idx) { this.hover(idx); }
   replayLaunch(idx) { this.ctrl.rejugar(idx); }
@@ -906,6 +907,11 @@ class PlantillaController {
     if (gana) this._puntosAdd(50);
     this._stageClear(this.pruebaIdx, gana, 'prueba');
     this.prueba = null;
+    if (this.game && this.game.champs && typeof this.game.champs.returnToMapSelect === 'function') {
+      this.sala();
+      this.game.champs.returnToMapSelect();
+      return;
+    }
     this.sala();
   }
   onPoint(it) {
@@ -974,6 +980,7 @@ class PlantillaController {
     try {
       if (CORE.showChampConseguido) CORE.showChampConseguido(this.man.id, {
         campeon: true,
+        coronacion: true,
         title: tx('coronacion_titulo'),
         msg: tx('coronacion_msg'),
         dur: C.dur || 14,
@@ -1077,6 +1084,12 @@ class PlantillaController {
   replayMap() { return this.mapa ? this.mapa.replayMap() : null; }
   replayHover(idx) { if (this.mapa) this.mapa.replayHover(idx); }
   replayLaunch(idx) { if (this.mapa) this.mapa.replayLaunch(idx); }
+  refreshMap() { /* plantilla canvas estático */ }
+  setStageSelectMode(on) {
+    if (this.rival && this.rival.r && this.rival.r.node) this.rival.r.node.visible = !on;
+    if (this.cartel && this.cartel.mesh) this.cartel.mesh.visible = !on;
+    if (this._insignia) this._insignia.visible = !on;
+  }
   musicOff() { if (MUSIC) try { MUSIC.off(); } catch (e) {} }
   champIntroPause(on) { if (MUSIC) try { on ? MUSIC.off() : MUSIC.on(); } catch (e) {} }
   testActive() { return this.pruebaActiva(); }
@@ -1140,6 +1153,8 @@ function reenter() { if (CTRL) CTRL.reenter(); }
 function replayMap() { return CTRL ? CTRL.replayMap() : null; }
 function replayHover(idx) { if (CTRL) CTRL.replayHover(idx); }
 function replayLaunch(idx) { if (CTRL) CTRL.replayLaunch(idx); }
+function refreshMap() { if (CTRL) CTRL.refreshMap(); }
+function setStageSelectMode(on) { if (CTRL) CTRL.setStageSelectMode(on); }
 function musicOff() { if (CTRL) CTRL.musicOff(); }
 function champIntroPause(on) { if (CTRL) CTRL.champIntroPause(on); }
 function resetRecords() { if (CTRL) CTRL.resetRecords(); }
@@ -1174,6 +1189,8 @@ export default {
   replayMap,
   replayHover,
   replayLaunch,
+  refreshMap,
+  setStageSelectMode,
   musicOff,
   testActive,
   testStep,

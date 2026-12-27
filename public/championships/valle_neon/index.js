@@ -815,6 +815,10 @@ class PlantillaCtrl {
     const et = this._etapa();
     g.rules.message = tx('Siguiente: ' + et.name, 'Next: ' + et.name);
     this.rivalEstado('idle');
+    if (g.champs && typeof g.champs.returnToMapSelect === 'function') {
+      g.champs.returnToMapSelect();
+      return;
+    }
     this.musicOn();
   }
 
@@ -873,7 +877,7 @@ class PlantillaCtrl {
         // v3.6.15 (ronda 18 · EMBUDO COMPLETO): ¡el valle tiene campeón!
         try { __PP_TELE.ev('champion', { id: 'valle_neon' }); } catch (eC) { /* */ }
         g.rules.message = tx('¡¡' + this.nombre.toUpperCase() + ' CONSEGUIDO!!', this.nombre.toUpperCase() + ' COMPLETED!!');
-        try { const C = window.__PP_CORE; if (C && C.showChampConseguido) C.showChampConseguido(this.id); } catch (e2) { /* */ }
+        try { const C = window.__PP_CORE; if (C && C.showChampConseguido) C.showChampConseguido(this.id, { campeon: true, coronacion: true }); } catch (e2) { /* */ }
         try {
           const W = (typeof window !== 'undefined' && window.__PP_WORLD);
           if (W && typeof W.submit === 'function') {
@@ -1102,15 +1106,23 @@ class PlantillaCtrl {
     if (!this.mapa || !this.mapa.group || !this.mapa.group.visible) return null;
     const d = this.mapa.replayData();
     if (!d) return null;
+    d.mover = this.mapa.group;
     d.busy = !!((this.prueba && this.prueba.stepActive && this.prueba.stepActive()) || (this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress()));
     return d;
+  }
+  refreshMap() { if (this.mapa && this.mapa.refresh) this.mapa.refresh(); }
+  setStageSelectMode(on) {
+    if (this.standee) this.standee.visible = !on;
+    if (this.cartel) this.cartel.visible = !on;
+    if (on && this.powerSign) this.powerSign.visible = false;
   }
   replayHover(idx) { if (this.mapa) this.mapa.hover(idx | 0); }
   replayLaunch(i) {
     const g = this.game;
+    const fromMap = !!(g && g.champs && g.champs._launchingFromMap);
     i = i | 0;
     if ((this.prueba && this.prueba.stepActive && this.prueba.stepActive()) ||
-        (g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress())) {
+        (!fromMap && g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress())) {
       g.rules.message = T('replay_busy');
       return;
     }
@@ -1126,6 +1138,12 @@ class PlantillaCtrl {
       this._replay = null;
       this.stage = realSt;
       try { localStorage.setItem(this.base + 'stage', String(this.stage)); } catch (e) { /* */ }
+      if (fromMap) {
+        const et = this._etapa();
+        if (et.kind === 'prueba') this._empezarPrueba(et);
+        else this._empezarDuelo(et);
+        return;
+      }
       this.startChamp();
       return;
     }
@@ -1134,6 +1152,12 @@ class PlantillaCtrl {
     g.rules.message = tx('REJUGANDO la etapa ' + (i + 1) + ' · tu progreso no cambia',
       'REPLAYING stage ' + (i + 1) + ' · your progress stays');
     try { g.audio.announce(g.rules.message, true); } catch (e) { /* */ }
+    if (fromMap) {
+      const et = this._etapa();
+      if (et.kind === 'prueba') this._empezarPrueba(et);
+      else this._empezarDuelo(et);
+      return;
+    }
     this.startChamp();
   }
 
@@ -1338,6 +1362,8 @@ const API = {
   replayMap() { return CTRL ? CTRL.replayMap() : null; },
   replayHover(idx) { if (CTRL) CTRL.replayHover(idx); },
   replayLaunch(idx) { if (CTRL) CTRL.replayLaunch(idx); },
+  refreshMap() { if (CTRL) CTRL.refreshMap(); },
+  setStageSelectMode(on) { if (CTRL) CTRL.setStageSelectMode(on); },
   musicOff() { if (CTRL) CTRL.musicOff(); },
   testActive() { return !!(CTRL && CTRL.prueba && CTRL.prueba.stepActive()); },
   testStep(dt) {

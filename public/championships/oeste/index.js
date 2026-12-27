@@ -12737,7 +12737,13 @@ class ForajidoStand {
       this._refreshMap();
     }
     if (won) this._stageClear(stage);
+    this._refreshMap();
     this.paintCartel();
+    // CHAMP-MAP1: tras una prueba (victoria o derrota), volver al mapa frontal.
+    if (g.champs && typeof g.champs.returnToMapSelect === 'function') {
+      g.champs.returnToMapSelect();
+      return;
+    }
     // v2.122 · UNA MELODÍA: de vuelta en la sala vuelve la BSO del saloon
     // (tras el TREN quedó apagada; en el asedio sigue viva y musicOn es
     // idempotente — sin dobles fuentes jamás).
@@ -13873,6 +13879,7 @@ class ForajidoStand {
     const maxSt = this._champion ? 5 : Math.max(clamp(realSt, 1, 5), clamp(this.stage, 1, 5));
     const busy = !!(this.game && this.game.champs && this.game.champs.isDuelInProgress && this.game.champs.isDuelInProgress());
     return {
+      mover: this.mapa,
       plane: this.mapa,
       nodesPx: NODOS,
       imgW: 1699, imgH: 926,
@@ -13880,6 +13887,21 @@ class ForajidoStand {
       maxIdx: ppDbg() ? 4 : maxSt - 1,
       busy,
     };
+  }
+  refreshMap() { this._refreshMap(); }
+  setStageSelectMode(on) {
+    if (!this.inited) return;
+    if (this.sprite) this.sprite.visible = !on;
+    if (this.arbustoGroup) this.arbustoGroup.visible = !on;
+    if (this.arbustoSombra) this.arbustoSombra.visible = !on;
+    if (this.cartel) this.cartel.visible = !on;
+    if (this._insignia) this._insignia.visible = !on;
+    if (on) {
+      if (this.powerSign) this.powerSign.hide();
+      try { if (this._gunVisible) this._gunVisible(false); } catch (e) { /* */ }
+      try { if (this.fx && this.fx.laserVisible) this.fx.laserVisible(false); } catch (e) { /* */ }
+      for (const m of (this._netParts || [])) m.visible = false;
+    }
   }
   replayHover(idx) {
     const i = idx | 0;
@@ -13905,13 +13927,14 @@ class ForajidoStand {
     const n = (idx | 0) + 1;
     const realSt = clamp((this._replayReal != null) ? this._replayReal : this.stage, 1, 5);
     const maxSt = this._champion ? 5 : Math.max(realSt, clamp(this.stage, 1, 5));
+    const fromMap = !!(g && g.champs && g.champs._launchingFromMap);
     if (this._stageMode) { g.rules.message = T('replay_busy'); return; }
-    if (g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress()) {
+    if (!fromMap && g.champs && g.champs.isDuelInProgress && g.champs.isDuelInProgress()) {
       g.rules.message = T('replay_busy');
       return;
     }
     if (n > maxSt && !ppDbg()) return;
-    if (this._armT > 0) return;                   // anti-gesto accidental
+    if (!fromMap && this._armT > 0) return;                   // anti-gesto accidental
     // Si veníamos de un duelo en 0–0 sin jugar, limpiarlo antes de cambiar de etapa.
     if (this._duelOn) {
       this._duelOn = false;
@@ -13924,6 +13947,11 @@ class ForajidoStand {
       this.stage = realSt;
       this._refreshMap();
       this.paintCartel();
+      if (fromMap) {
+        if (n === 2) return this._startAsedio();
+        if (n === 4) return this._startTren();
+        return this._startDuel(n >= 5 ? 3 : (n === 3 ? 2 : 1));
+      }
       return this.serveTrigger();  // nodo VIGENTE: camino normal
     }
     this._replayReal = realSt;                    // el progreso real se conserva siempre
@@ -14122,6 +14150,8 @@ export default {
   replayMap() { return CTRL ? CTRL.replayMap() : null; },
   replayHover(idx) { if (CTRL) CTRL.replayHover(idx); },
   replayLaunch(idx) { if (CTRL) CTRL.replayLaunch(idx); },
+  refreshMap() { if (CTRL) CTRL.refreshMap(); },
+  setStageSelectMode(on) { if (CTRL) CTRL.setStageSelectMode(on); },
   testActive() {
     return !!(CTRL && CTRL.active && (CTRL._asedio || CTRL._tren));
   },

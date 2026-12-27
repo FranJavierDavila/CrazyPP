@@ -282,13 +282,16 @@ export class ClubSocialScene {
     this._relaxTimer = 0;
     this._relaxLastDraw = 0;
 
-    // Espejo interactivo de Avatar 3D (pared +X libre, 0 render targets)
+    // Espejo interactivo de Avatar 3D (pared +X libre, 0 render targets, 5 planos de recorte + IK 2 huesos)
     this._mirrorGroup = null;
     this._mirrorAvatarRoot = null;
     this._mirrorModel = null;
     this._mirrorSkinId = null;
     this._mirrorLoading = false;
     this._mirrorBones = null;
+    this._mirrorTargetH = 1.68;
+    this._mirrorClipPlanes = null;
+    this._prevLocalClip = false;
     this._mirrorHeaderCv = null;
     this._mirrorHeaderTex = null;
     this._mirrorBgTex = null;
@@ -337,6 +340,24 @@ export class ClubSocialScene {
     this._qDeltaTmp = new THREE.Quaternion();
     this._eTmp = new THREE.Euler(0, 0, 0, 'YXZ');
     this._matDummy = new THREE.Object3D();
+    // Temporales Zero-GC para IK de 2 huesos y reflexión óptica 1:1 en el espejo
+    this._vIkA = new THREE.Vector3();
+    this._vIkB = new THREE.Vector3();
+    this._vIkC = new THREE.Vector3();
+    this._vIkElbow = new THREE.Vector3();
+    this._vIkWrist = new THREE.Vector3();
+    this._vIkShoulder = new THREE.Vector3();
+    this._vIkPole = new THREE.Vector3();
+    this._vIkDir = new THREE.Vector3();
+    this._vIkRestDir = new THREE.Vector3();
+    this._qIk1 = new THREE.Quaternion();
+    this._qIk2 = new THREE.Quaternion();
+    this._qIk3 = new THREE.Quaternion();
+    this._qFaceMirrorInv = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+    this._mIk1 = new THREE.Matrix4();
+    this._mIk2 = new THREE.Matrix4();
+    this._mIk3 = new THREE.Matrix4();
+    this._mIk4 = new THREE.Matrix4();
 
     // Controles 2D escritorio
     this._keys = new Set();
@@ -1457,11 +1478,12 @@ export class ClubSocialScene {
     // Contenedor del clon reflejado del propio avatar 3D (mira a -X hacia el usuario)
     const avRoot = new THREE.Group();
     avRoot.name = 'clubMirrorAvatarRoot';
-    avRoot.position.set(6.50, 0.05, -3.35);
+    avRoot.position.set(6.62, 0.05, -3.35);
     avRoot.rotation.set(0, -Math.PI / 2, 0);
     avRoot.visible = false;
     grp.add(avRoot);
     this._mirrorAvatarRoot = avRoot;
+    this._ensureMirrorClipPlanes();
 
     // Luz radial suave en el suelo del nicho (reutiliza _zoneGlowTex, 0 PointLights)
     if (this._zoneGlowTex) {
@@ -1607,7 +1629,22 @@ export class ClubSocialScene {
     return box;
   }
 
-  _loadNormalizedAvatarGLB(avId, onReady) {
+  _ensureMirrorClipPlanes() {
+    if (this._mirrorClipPlanes) return this._mirrorClipPlanes;
+    this.root.updateMatrixWorld(true);
+    const m = this.root.matrixWorld;
+    // 5 planos en espacio mundo (normal apuntando hacia el interior del nicho del espejo)
+    this._mirrorClipPlanes = [
+      new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(1, 0, 0), new THREE.Vector3(6.24, 0, 0)).applyMatrix4(m),
+      new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, -4.08)).applyMatrix4(m),
+      new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, -2.62)).applyMatrix4(m),
+      new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0.08, 0)).applyMatrix4(m),
+      new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 2.28, 0)).applyMatrix4(m),
+    ];
+    return this._mirrorClipPlanes;
+  }
+
+  _loadNormalizedAvatarGLB(avId, onReady, clipPlanes = null) {
     const g = this.game;
     const def = (g && typeof g._av3Def === 'function') ? g._av3Def(avId) : null;
     const targetH = (def && Number.isFinite(def.alturaM) && def.alturaM > 0.8) ? def.alturaM : 1.72;
@@ -1624,11 +1661,11 @@ export class ClubSocialScene {
           const wrap = new THREE.Group();
           wrap.add(model);
           wrap.updateMatrixWorld(true);
-          const bones = {};
+          const bones = { _targetH: targetH };
           model.traverse((o) => {
-            if (o.isBone || /mixamorig:/i.test(o.name || '')) {
+            if (o.isBone || /mixamorig/i.test(o.name || '')) {
               const nm = String(o.name || '');
-              const match = nm.match(/(?:mixamorig:)?(Head|Neck|LeftArm|RightArm|LeftForeArm|RightForeArm)$/i);
+              const match = nm.match(/(?:mixamorig\d*[:_])?(Spine2|Neck|Head|LeftArm|LeftForeArm|LeftHand|RightArm|RightForeArm|RightHand)$/i);
               if (match) {
                 const key = match[1].toLowerCase();
                 if (!bones[key]) bones[key] = { bone: o, rest: o.quaternion.clone() };
@@ -1654,6 +1691,11 @@ export class ClubSocialScene {
                   m.emissiveIntensity = 0.36;
                 }
               }
+              if (clipPlanes) {
+                m.clippingPlanes = clipPlanes;
+                m.clipShadows = false;
+                m.needsUpdate = true;
+              }
             }
           });
           // Medir bounds reales tras updateMatrixWorld(true) (incluye scale 100 de Mixamo/Tripo)
@@ -1671,6 +1713,28 @@ export class ClubSocialScene {
               const cz = (box2.min.z + box2.max.z) * 0.5;
               model.position.x -= cx;
               model.position.z -= cz;
+            }
+          }
+          // Guardar pose bind de IK y longitudes reales tras normalizar a targetH (wrap en identidad)
+          wrap.updateMatrixWorld(true);
+          const chainPairs = [
+            ['leftarm', 'leftforearm', '_lenL1'],
+            ['leftforearm', 'lefthand', '_lenL2'],
+            ['rightarm', 'rightforearm', '_lenR1'],
+            ['rightforearm', 'righthand', '_lenR2'],
+          ];
+          const pA = new THREE.Vector3();
+          const pB = new THREE.Vector3();
+          for (const [kA, kB, lenKey] of chainPairs) {
+            const eA = bones[kA];
+            const eB = bones[kB];
+            if (eA && eA.bone && eA.bone.parent && eB && eB.bone) {
+              eA.mBindBone = eA.bone.matrixWorld.clone();
+              eA.mBindParentInv = eA.bone.parent.matrixWorld.clone().invert();
+              eA.dChildLocal = eB.bone.position.clone();
+              eA.bone.getWorldPosition(pA);
+              eB.bone.getWorldPosition(pB);
+              bones[lenKey] = pA.distanceTo(pB);
             }
           }
           onReady(wrap, bones);
@@ -1700,6 +1764,7 @@ export class ClubSocialScene {
     const avId = (g && typeof g.miAvatar3DId === 'function') ? g.miAvatar3DId() : 'maquina';
     if (this._mirrorModel && this._mirrorSkinId === avId) return;
     this._mirrorLoading = true;
+    const clipPlanes = this._ensureMirrorClipPlanes();
     this._loadNormalizedAvatarGLB(avId, (model, bones) => {
       this._mirrorLoading = false;
       if (!this._mirrorAvatarRoot) {
@@ -1716,10 +1781,11 @@ export class ClubSocialScene {
       this._mirrorModel = model;
       this._mirrorSkinId = avId;
       this._mirrorBones = bones;
+      this._mirrorTargetH = (bones && Number.isFinite(bones._targetH)) ? bones._targetH : 1.68;
       this._mirrorAvatarRoot.add(model);
-      this._mirrorAvatarRoot.visible = !!(this.active && this.game && !this.game.clubMatchActive);
+      this._mirrorAvatarRoot.visible = false;
       this._paintMirrorHeader();
-    });
+    }, clipPlanes);
   }
 
   _applyMirrorBoneWorldDelta(entry, qDeltaWorld) {
@@ -1728,6 +1794,60 @@ export class ClubSocialScene {
     p.getWorldQuaternion(this._qTmp);
     this._qTmp2.copy(this._qTmp).invert().multiply(qDeltaWorld).multiply(this._qTmp).multiply(entry.rest);
     entry.bone.quaternion.copy(this._qTmp2);
+  }
+
+  _solveMirrorTwoBone(shoulderW, targetW, poleW, lenA, lenB, outElbowW, outWristW) {
+    const d = this._vIkDir.subVectors(targetW, shoulderW);
+    let dist = d.length();
+    if (dist < 1e-5) {
+      d.set(0, -1, 0);
+      dist = 1e-5;
+    } else {
+      d.divideScalar(dist);
+    }
+    const minReach = Math.abs(lenA - lenB) + 0.008;
+    const maxReach = (lenA + lenB) * 0.975;
+    const clampedDist = THREE.MathUtils.clamp(dist, minReach, maxReach);
+    if (Math.abs(clampedDist - dist) > 1e-5) {
+      outWristW.copy(shoulderW).addScaledVector(d, clampedDist);
+      dist = clampedDist;
+    } else {
+      outWristW.copy(targetW);
+    }
+    const dotPole = poleW.dot(d);
+    const po = this._vIkC.copy(poleW).addScaledVector(d, -dotPole);
+    if (po.lengthSq() < 1e-6) {
+      po.set(0, -1, 0).addScaledVector(d, -d.y);
+      if (po.lengthSq() < 1e-6) po.set(1, 0, 0);
+    }
+    po.normalize();
+    const cosA = THREE.MathUtils.clamp((lenA * lenA + dist * dist - lenB * lenB) / (2 * lenA * dist), -1, 1);
+    const sinA = Math.sqrt(Math.max(0, 1 - cosA * cosA));
+    outElbowW.copy(shoulderW).addScaledVector(d, lenA * cosA).addScaledVector(po, lenA * sinA);
+  }
+
+  _aimMirrorBoneFromRest(entry, childBone, desiredChildPosW) {
+    if (!entry || !entry.bone || !entry.bone.parent || !childBone || !entry.mBindParentInv || !entry.mBindBone) return;
+    const bone = entry.bone;
+    bone.parent.updateWorldMatrix(true, false);
+    this._mIk1.copy(bone.parent.matrixWorld).multiply(entry.mBindParentInv);
+    this._mIk2.copy(this._mIk1).multiply(entry.mBindBone);
+    this._vIkRestDir.copy(entry.dChildLocal).applyMatrix4(this._mIk2);
+    const me = this._mIk2.elements;
+    this._vIkRestDir.x -= me[12];
+    this._vIkRestDir.y -= me[13];
+    this._vIkRestDir.z -= me[14];
+    bone.getWorldPosition(this._vIkShoulder);
+    this._vIkDir.subVectors(desiredChildPosW, this._vIkShoulder);
+    if (this._vIkDir.lengthSq() < 1e-8 || this._vIkRestDir.lengthSq() < 1e-8) return;
+    this._vIkRestDir.normalize();
+    this._vIkDir.normalize();
+    this._qIk1.setFromUnitVectors(this._vIkRestDir, this._vIkDir);
+    this._mIk3.makeRotationFromQuaternion(this._qIk1).multiply(this._mIk2);
+    this._mIk4.copy(bone.parent.matrixWorld).invert().multiply(this._mIk3);
+    this._mIk4.decompose(this._vIkA, this._qIk2, this._vIkB);
+    bone.quaternion.copy(this._qIk2);
+    bone.updateMatrixWorld(true);
   }
 
   _updateAvatarMirror(dt) {
@@ -1745,60 +1865,126 @@ export class ClubSocialScene {
       if (ar.visible) ar.visible = false;
       return;
     }
-    ar.visible = true;
-    let dist = 99;
+    const cam = g.camera;
+    if (!cam || typeof cam.getWorldPosition !== 'function') {
+      if (ar.visible) ar.visible = false;
+      return;
+    }
     try {
-      const cam = g.camera;
-      if (cam && typeof cam.getWorldPosition === 'function') {
-        cam.getWorldPosition(this._vTmp1);
-        if (Number.isFinite(this._vTmp1.x) && Number.isFinite(this._vTmp1.y) && Number.isFinite(this._vTmp1.z)) {
-          this.root.worldToLocal(this._vTmp1);
-          dist = Math.hypot(this._vTmp1.x - 6.22, this._vTmp1.z + 3.35);
-        }
-      }
-      if (dist > 8.5) {
-        ar.position.z = -3.35;
-        ar.position.y = 0.05 + Math.sin(this._relaxTimer * 1.6) * 0.015;
+      cam.getWorldPosition(this._vTmp1);
+      if (!Number.isFinite(this._vTmp1.x) || !Number.isFinite(this._vTmp1.y) || !Number.isFinite(this._vTmp1.z)) {
+        if (ar.visible) ar.visible = false;
         return;
       }
-      ar.position.z = THREE.MathUtils.clamp(this._vTmp1.z, -3.78, -2.92);
-      ar.position.y = 0.05 + THREE.MathUtils.clamp(this._vTmp1.y - 1.58, -0.32, 0.14);
+      this.root.worldToLocal(this._vTmp1);
+      const camLx = this._vTmp1.x;
+      const camLy = this._vTmp1.y;
+      const camLz = this._vTmp1.z;
+      const d = 6.22 - camLx;
+      const dzFromCenter = Math.abs(camLz + 3.35);
+      // Solo visible frente al cristal real del espejo (espejo limpio desde lejos o de lado)
+      if (d < 0.22 || d > 3.60 || dzFromCenter > 1.65) {
+        if (ar.visible) ar.visible = false;
+        return;
+      }
 
-      // Reflejo seguro en espacio mundo (compatible con rigs Mixamo Hips -90°)
+      const depthOffset = 0.40;
+      const optScale = THREE.MathUtils.clamp((d + depthOffset) / (2 * Math.max(0.35, d)), 0.52, 0.80);
+      const scaledH = (this._mirrorTargetH || 1.68) * optScale;
+      const feetY = THREE.MathUtils.clamp(camLy - scaledH * 0.915, 0.05, 1.35);
+
+      ar.visible = true;
+      ar.scale.setScalar(optScale);
+      ar.position.set(6.62, feetY, camLz);
+      ar.updateMatrixWorld(true);
+
       const bones = this._mirrorBones;
-      if (!bones || !cam) return;
-      cam.getWorldQuaternion(this._qTmp);
-      this._eTmp.setFromQuaternion(this._qTmp, 'YXZ');
-      const yawMirror = THREE.MathUtils.clamp(-this._eTmp.y * 0.45, -0.45, 0.45);
-      const pitchMirror = THREE.MathUtils.clamp(this._eTmp.x * 0.45, -0.30, 0.30);
-      if (bones.head) {
-        this._qDeltaTmp.setFromEuler(this._eTmp.set(pitchMirror * 0.7, yawMirror * 0.7, 0, 'YXZ'));
-        this._applyMirrorBoneWorldDelta(bones.head, this._qDeltaTmp);
-      }
+      if (!bones) return;
+
+      // 1) Seguimiento óptico 1:1 de cabeza y cuello (yaw, pitch, roll reflejados)
+      this.root.getWorldQuaternion(this._qIk1);
+      cam.getWorldQuaternion(this._qIk2);
+      this._qTmp2.copy(this._qIk1).invert().multiply(this._qIk2);
+      this._qIk3.copy(this._qFaceMirrorInv).multiply(this._qTmp2);
+      this._eTmp.setFromQuaternion(this._qIk3, 'YXZ');
+      const mPitch = THREE.MathUtils.clamp(-this._eTmp.x, -0.62, 0.62);
+      const mYaw = THREE.MathUtils.clamp(-this._eTmp.y, -0.95, 0.95);
+      const mRoll = THREE.MathUtils.clamp(this._eTmp.z, -0.45, 0.45);
+
+      ar.getWorldQuaternion(this._qIk3); // qAvW
+      this._qIk2.copy(this._qIk3).invert(); // qAvW^-1
       if (bones.neck) {
-        this._qDeltaTmp.setFromEuler(this._eTmp.set(pitchMirror * 0.3, yawMirror * 0.3, 0, 'YXZ'));
-        this._applyMirrorBoneWorldDelta(bones.neck, this._qDeltaTmp);
+        this._qDeltaTmp.setFromEuler(this._eTmp.set(mPitch * 0.32, mYaw * 0.32, mRoll * 0.32, 'YXZ'));
+        this._qIk1.copy(this._qIk3).multiply(this._qDeltaTmp).multiply(this._qIk2);
+        this._applyMirrorBoneWorldDelta(bones.neck, this._qIk1);
+        bones.neck.bone.updateMatrixWorld(true);
       }
-      if (g.renderer?.xr?.isPresenting && g.grips) {
-        const headY = this._vTmp1.y;
-        const rGrip = g.grips[1];
-        const lGrip = g.grips[0];
-        if (bones.leftarm && rGrip && g.connected && g.connected[1]) {
+      if (bones.head) {
+        this._qDeltaTmp.setFromEuler(this._eTmp.set(mPitch * 0.68, mYaw * 0.68, mRoll * 0.68, 'YXZ'));
+        this._qIk1.copy(this._qIk3).multiply(this._qDeltaTmp).multiply(this._qIk2);
+        this._applyMirrorBoneWorldDelta(bones.head, this._qIk1);
+      }
+
+      // 2) Seguimiento 1:1 de ambos brazos mediante IK analítico de 2 huesos (respecto a handOf)
+      let rGrip = null;
+      let lGrip = null;
+      if (g.renderer?.xr?.isPresenting && g.grips && g.connected) {
+        for (let i = 0; i < g.grips.length; i++) {
+          if (!g.connected[i] || !g.grips[i]) continue;
+          const hName = (g.handOf && g.handOf[i]) ? g.handOf[i] : (i === 0 ? 'right' : 'left');
+          if (hName === 'right') rGrip = g.grips[i];
+          else if (hName === 'left') lGrip = g.grips[i];
+        }
+      }
+
+      // Brazo IZQUIERDO del reflejo ← mano DERECHA real (+Z_club)
+      if (bones.leftarm && bones.leftforearm && bones.lefthand && bones._lenL1 > 0.05 && bones._lenL2 > 0.05) {
+        bones.leftarm.bone.getWorldPosition(this._vIkShoulder);
+        if (rGrip) {
           rGrip.getWorldPosition(this._vTmp2);
           this.root.worldToLocal(this._vTmp2);
-          const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
-          this._qDeltaTmp.setFromEuler(this._eTmp.set(-lift, 0, -lift * 0.25, 'YXZ'));
-          this._applyMirrorBoneWorldDelta(bones.leftarm, this._qDeltaTmp);
+          const dx = this._vTmp2.x - camLx;
+          const dy = this._vTmp2.y - camLy;
+          const dz = this._vTmp2.z - camLz;
+          this._vTmp3.set(Math.max(6.27, ar.position.x - dx * optScale), camLy + dy * optScale, camLz + dz * optScale);
+        } else {
+          this._vTmp3.set(6.58, feetY + scaledH * 0.46, camLz + 0.22 * optScale);
         }
-        if (bones.rightarm && lGrip && g.connected && g.connected[0]) {
+        this.root.localToWorld(this._vTmp3);
+        this._vIkPole.set(0.55, -0.72, -0.38).applyQuaternion(this._qIk3).normalize();
+        this._solveMirrorTwoBone(
+          this._vIkShoulder, this._vTmp3, this._vIkPole,
+          bones._lenL1 * optScale, bones._lenL2 * optScale,
+          this._vIkElbow, this._vIkWrist,
+        );
+        this._aimMirrorBoneFromRest(bones.leftarm, bones.leftforearm.bone, this._vIkElbow);
+        this._aimMirrorBoneFromRest(bones.leftforearm, bones.lefthand.bone, this._vIkWrist);
+      }
+
+      // Brazo DERECHO del reflejo ← mano IZQUIERDA real (-Z_club)
+      if (bones.rightarm && bones.rightforearm && bones.righthand && bones._lenR1 > 0.05 && bones._lenR2 > 0.05) {
+        bones.rightarm.bone.getWorldPosition(this._vIkShoulder);
+        if (lGrip) {
           lGrip.getWorldPosition(this._vTmp2);
           this.root.worldToLocal(this._vTmp2);
-          const lift = THREE.MathUtils.clamp((this._vTmp2.y - (headY - 0.55)) * 1.8, -0.35, 1.15);
-          this._qDeltaTmp.setFromEuler(this._eTmp.set(-lift, 0, lift * 0.25, 'YXZ'));
-          this._applyMirrorBoneWorldDelta(bones.rightarm, this._qDeltaTmp);
+          const dx = this._vTmp2.x - camLx;
+          const dy = this._vTmp2.y - camLy;
+          const dz = this._vTmp2.z - camLz;
+          this._vTmp3.set(Math.max(6.27, ar.position.x - dx * optScale), camLy + dy * optScale, camLz + dz * optScale);
+        } else {
+          this._vTmp3.set(6.58, feetY + scaledH * 0.46, camLz - 0.22 * optScale);
         }
+        this.root.localToWorld(this._vTmp3);
+        this._vIkPole.set(-0.55, -0.72, -0.38).applyQuaternion(this._qIk3).normalize();
+        this._solveMirrorTwoBone(
+          this._vIkShoulder, this._vTmp3, this._vIkPole,
+          bones._lenR1 * optScale, bones._lenR2 * optScale,
+          this._vIkElbow, this._vIkWrist,
+        );
+        this._aimMirrorBoneFromRest(bones.rightarm, bones.rightforearm.bone, this._vIkElbow);
+        this._aimMirrorBoneFromRest(bones.rightforearm, bones.righthand.bone, this._vIkWrist);
       }
-    } catch { /* la visibilidad del avatar nunca cae por animación */ }
+    } catch { /* la visibilidad del espejo nunca rompe el bucle */ }
   }
 
   /* ================== STREAM SSE DEL HUB (presencia en vivo) ================== */
@@ -1834,6 +2020,10 @@ export class ClubSocialScene {
   enter() {
     this.active = true;
     this.root.visible = true;
+    if (this.game && this.game.renderer) {
+      this._prevLocalClip = !!this.game.renderer.localClippingEnabled;
+      this.game.renderer.localClippingEnabled = true;
+    }
     this.releaseSeat('local');
     this._hoveredHit = null;
     if (this._vsAiBtn) this._vsAiBtn.visible = false;
@@ -1864,6 +2054,9 @@ export class ClubSocialScene {
     this.active = false;
     this.root.visible = false;
     this._hoveredHit = null;
+    if (this.game && this.game.renderer) {
+      this.game.renderer.localClippingEnabled = !!this._prevLocalClip;
+    }
     this._disconnectClubStream();
     if (this._mirrorAvatarRoot) this._mirrorAvatarRoot.visible = false;
     this.releaseSeat('local');

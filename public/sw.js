@@ -25,7 +25,7 @@
  * ===================================================================== */
 
 
-const CACHE = 'crazypp-v3.19.15-CLUB2-5';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.19.16-CLUB2-6';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',

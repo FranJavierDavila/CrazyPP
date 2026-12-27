@@ -19,7 +19,7 @@ Todo agente DEBE:
 | BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | merged | 2026-12-21 |
 | Caducidad de superpoderes: la norma del dueño en TODO el registro de poderes (SUPCAD1 · fase 329) | w/superpoderes-caducidad | zcode-sup | merged | 2026-12-22 |
 | Escenario social: CLUB del dueño como arena del Hall (CLUB1 · fase 338) | w/club-social | zcode-club | merged | 2026-12-27 |
-| Risas del rival en Magia/Oeste + «puntoperdido.mp3» al punto del jugador en todos los campeonatos (RISA1 · fase 347) | w/risas-puntoperdido | zcode-audio | PR abierto | 2026-12-27 |
+| Risas del rival en Magia/Oeste + «puntoperdido.mp3» al punto del jugador en todos los campeonatos (RISA1 · fase 347) | w/risas-puntoperdido | zcode-audio | merged | 2026-12-27 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -523,3 +523,31 @@ cumplido: el CDN ya no sirve GANA1) · MERGE del PR #16 por API (6b01bc6) ·
 respaldo main→proyecto al día (6b01bc6). Pendiente del dueño: validar el
 club en el casco (recarga forzada por el CACHE crazypp-v3.19.11-CLUB1 ·
 badge V3.19.11-CLUB1) + sesión P1 de FLU1 (stage_fps).
+
+RISA1 (w/risas-puntoperdido · zcode-audio · 2026-12-27): MERGED (PR #18,
+1f88eb4) · informe del dueño: «en los campeonatos de magia y Oeste no
+escuchamos las risas del rival cuando perdemos un punto. Los archivos de
+risas de cada uno de esos rivales estaban subidos, si los has perdido los
+subimos otra vez. Para todos los campeonatos cuando el rival pierde un
+punto debe soltar el sonido puntoperdido.mp3». Auditoría SIN inventar:
+los archivos NUNCA se perdieron (risas.mp3 de magia 31,916 B y oeste
+114,240 B en el árbol y el CDN byte a byte) — la cadena núcleo→norma→
+módulo→SDK estaba viva headless (sonda 20/20) y el silencio era del
+dispositivo: (a) el SDK createSfx NO re-decodificaba tras la reconstrucción
+del AudioContext de la Quest (tryFreshRunning) → buffer de ctx muerto =
+silencio PERMANENTE de ese archivo; cura: bufCtx por nombre + suelta-y-
+re-decodifica (patrón _rivalBufs.ctx del núcleo); (b) el anti-spam de 3,2 s
+de las risas se tragaba la risa del PUNTO tras la risa del aviso de
+superpoder (Oeste) o del cierre de prueba (Magia) → la risa del punto
+limpia el sello y SIEMPRE suena. Encargo 2: puntoPerdido() en el motor
+(patrón _playRivalBuffer, caché por ctx, throttle 1,6 s) disparado por el
+núcleo (gemelo c12+monolito) al cerrar un punto del campeonato activo a
+favor del jugador · MP3 del dueño en assets/puntoperdido.mp3 (43,008 B ·
+1,344 s). QA: node --check ×5 · sonda risas 20/20 · AUD18 regression TODO
+PASS · puntoperdido global (locura) 4/4 · PERF 653/653 · SELLO
+3.19.20-RISA1 (fase 347, _sello_risa1.py): golden
+0f93f91d9c8156e481c834d910f07649cbc697951aef2612c2446aa104655500
+(3,522,878 B) · deriva de gemelos CLUB2/CHAMP-MAP1 HECHA (c00+03_body
+→RISA1) · hub INTACTO · física c04/c05 y árbitro c06 INTACTOS (2cefe047).
+Pendiente del dueño: prueba en el casco (recarga forzada por el nuevo
+CACHE crazypp-v3.19.20-RISA1) + revocar el PAT al fin de sesión.

@@ -4344,6 +4344,14 @@ class WizardController {
       picando: 2.2, surprised: 2.0, panic: 2.2, loosing: 2.2,
       victory: 5, defeated: 5,   // el fin del partido PERSISTE (así era)
     };
+    /* RISA1 · fase 347 (informe del dueño: «en los campeonatos de magia
+     * y Oeste no escuchamos las risas del rival cuando perdemos un
+     * punto»): la risa del PUNTO manda — el anti-spam de _playLaugh
+     * (3,2 s compartido con la risa de la prueba/cierre) se tragaba la
+     * risa del punto perdido si algo ya había reído dentro de la ventana.
+     * Limpiar el sello aquí garantiza que el punto del rival SIEMPRE
+     * suene; los demás usos (cierre de prueba) conservan su anti-spam. */
+    if (st === 'laughing') this._lastLaugh = 0;
     // AUD334 · fuera del DUELO el mago no está en escena (startOrb lo
     // esconde: «el mago no participa en la prueba») — pero el dueño quiere
     // oír AL RIVAL: la reacción sigue siendo AUDIBLE (risa al fallar el

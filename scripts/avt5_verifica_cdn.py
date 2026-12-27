@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AVT5 · verificación CDN al dígito del deploy 3.19.11-CLUB1 (fase 335, salas
+"""AVT5 · verificación CDN al dígito del deploy 3.19.20-RISA1 (fase 335, salas
 de campeonato + voz completa del rival + arranque sin crash).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
@@ -16,7 +16,7 @@ Espera al rebuild de GitHub Pages (reintentos) y comprueba:
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "eeea3fe94da0a344a25d4598a1a31d121f77736cbfa23263796e591fa1dd2fdb"
+GOLDEN = "0f93f91d9c8156e481c834d910f07649cbc697951aef2612c2446aa104655500"
 GOLDEN_IK = "0f1d997671dc61650780f8991d1a37fd9bdc2d8e1a9009c767064b5779031471"
 TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
     "maquina": 1082280, "basico": 562212, "b_female": 652452, "clown": 584692,
@@ -59,7 +59,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.19.11-CLUB1" in pv:
+        if "3.19.20-RISA1" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")
@@ -72,7 +72,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.19.11-CLUB1", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.19.20-RISA1", f"version={campos.get('version')}")
 import os
 CPP_RAIZ = os.environ.get("CPP_RAIZ", "/tmp/cpp_fix")
 try:
@@ -90,7 +90,7 @@ gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
 g_html = gh.decode("utf-8", "replace")
 chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
-chk(b"3.19.11-CLUB1" in gh, "sello 3.19.11-CLUB1 dentro del game.html servido")
+chk(b"3.19.20-RISA1" in gh, "sello 3.19.20-RISA1 dentro del game.html servido")
 chk("avGlb && avGlb.atado && avGlb.root && avGlb.root.visible" in g_html,
     "FIX-BOOT1 (null-guard del arranque, fin del kick al hall) está servido")
 chk("F335 · FIX-HALL2" in g_html,
@@ -104,7 +104,7 @@ chk("avGlb.sys.ajustaFadeMundial" in g_html, "la calibración del fundido AVFADE
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.19.11-CLUB1'" in sw, "CACHE crazypp-v3.19.11-CLUB1")
+chk("const CACHE = 'crazypp-v3.19.20-RISA1'" in sw, "CACHE crazypp-v3.19.20-RISA1")
 chk("crazypp-v3.19.6-F333" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")
@@ -139,7 +139,7 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.19.11-CLUB1" in idx, "badge V3.19.11-CLUB1 en portada")
+chk("V3.19.20-RISA1" in idx, "badge V3.19.20-RISA1 en portada")
 
 print("7) VOZ del rival (fase 334+335): cableado + assets al byte")
 CABLE = {
@@ -207,5 +207,20 @@ chk("userData.clubCargado ? 'club' : hvTgt.id" in g_html,
 chk("club:             { bg: 0x1b1610" in g_html,
     "preset IBL «club» en ARENA_IBL_PRESETS")
 
-print("RESULTADO:", "CDN TODO OK (3.19.11-CLUB1)" if ok else "CON FALLOS")
+
+print("10) RISA1 · puntoperdido + sello al dígito")
+r10 = http_get(U("assets/puntoperdido.mp3"))
+chk(r10 and len(r10) == 43008, "puntoperdido.mp3 en el CDN (43,008 B byte-exacto del dueño)")
+chk(b"puntoPerdido" in gh, "puntoPerdido() dentro del game.html servido")
+ae = http_get(U("modules/audio_engine.js"))
+chk(ae and b"puntoPerdido" in ae, "audio_engine servido lleva puntoPerdido()")
+sk = http_get(U("championships/sdk/champ_sdk.js"))
+chk(sk and b"bufCtx" in sk, "champ_sdk servido lleva el guard RISA1 de ctx (bufCtx)")
+mg = http_get(U("championships/magia/index.js"))
+chk(mg and b"_lastLaugh = 0" in mg, "magia servida lleva el sello RISA1 de la risa del punto")
+oe = http_get(U("championships/oeste/index.js"))
+chk(oe and b"_playLaugh(0.75, true)" in oe, "oeste servido lleva la risa del punto siempre audible")
+chk("crazypp-v3.19.20-RISA1" in sw.decode("utf-8", "ignore"), "CACHE crazypp-v3.19.20-RISA1 al dígito RISA1")
+
+print("RESULTADO:", "CDN TODO OK (3.19.20-RISA1)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

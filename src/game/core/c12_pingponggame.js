@@ -32075,8 +32075,18 @@ export class PingPongGame {
           // rival pierde punto → _angry (+ queja del módulo); jugador
           // falla → _laughing (+ risas burlonas) y luego _victory (gana
           // el punto). El módulo traduce a SU arte y SUS sonidos.
+          // RISA1 · fase 347 · encargo del dueño: «para todos los
+          // campeonatos cuando el rival pierde un punto debe soltar el
+          // sonido puntoperdido.mp3» — el rival PIERDE el punto (winner
+          // 'player') → one-shot por archivo del motor (assets/
+          // puntoperdido.mp3, el MP3 que subió el dueño), en TODOS los
+          // campeonatos, a la par con la queja del rival.
           if (this.champs && this.champs.active && it &&
               (it.winner === 'ai' || it.winner === 'player')) {
+            if (it.winner === 'player') {
+              try { if (this.audio && this.audio.puntoPerdido) this.audio.puntoPerdido(); }
+              catch (ePP) { /* el audio nunca rompe el frame */ }
+            }
             if (it.winner === 'ai') this.rivalEmocion('laughing', 2.0, 'victory');
             else this.rivalEmocion('angry', 2.0);
           }

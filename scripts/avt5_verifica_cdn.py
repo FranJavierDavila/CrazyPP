@@ -145,7 +145,7 @@ print("7) VOZ del rival (fase 334+335): cableado + assets al byte")
 CABLE = {
     "locura": ["angry: A('enfado.mp3')"],
     "magia": ["_playEnfado", "ignoraMute"],
-    "oeste": ["_playEnfado", "_playLaugh(0.75)"],
+    "oeste": ["_playEnfado", "_playLaugh(0.75, true)"],
     "estacion_orbital": ["F335 · AUD335: la VOZ del ASTRO (risa/enfado)", "suena SIEMPRE"],
     "halloween": ["F335: el zombi ESTRENA enfado", "angry: 'angry'"],
     "valle_neon": ["F335 · AUD335 · LA VOZ DE ZETA-7"],
@@ -204,23 +204,23 @@ chk("g.userData.clubCargado = true" in g_html,
     "el hallGroup expone clubCargado")
 chk("userData.clubCargado ? 'club' : hvTgt.id" in g_html,
     "env «club» en enterHall (con fallback a la variante)")
-chk("club:             { bg: 0x1b1610" in g_html,
-    "preset IBL «club» en ARENA_IBL_PRESETS")
+chk("club:             { bg: 0x1b1d21" in g_html,
+    "preset IBL «club» en ARENA_IBL_PRESETS (valores vivos CLUB2.8/CHAMP-MAP1 — el 0x1b1610 del CLUB1 original quedó atrás, deriva preexistente documentada)")
 
 
 print("10) RISA1 · puntoperdido + sello al dígito")
-r10 = http_get(U("assets/puntoperdido.mp3"))
+r10 = get("assets/puntoperdido.mp3", binario=True)
 chk(r10 and len(r10) == 43008, "puntoperdido.mp3 en el CDN (43,008 B byte-exacto del dueño)")
 chk(b"puntoPerdido" in gh, "puntoPerdido() dentro del game.html servido")
-ae = http_get(U("modules/audio_engine.js"))
+ae = get("modules/audio_engine.js", binario=True)
 chk(ae and b"puntoPerdido" in ae, "audio_engine servido lleva puntoPerdido()")
-sk = http_get(U("championships/sdk/champ_sdk.js"))
+sk = get("championships/sdk/champ_sdk.js", binario=True)
 chk(sk and b"bufCtx" in sk, "champ_sdk servido lleva el guard RISA1 de ctx (bufCtx)")
-mg = http_get(U("championships/magia/index.js"))
+mg = get("championships/magia/index.js", binario=True)
 chk(mg and b"_lastLaugh = 0" in mg, "magia servida lleva el sello RISA1 de la risa del punto")
-oe = http_get(U("championships/oeste/index.js"))
+oe = get("championships/oeste/index.js", binario=True)
 chk(oe and b"_playLaugh(0.75, true)" in oe, "oeste servido lleva la risa del punto siempre audible")
-chk("crazypp-v3.19.20-RISA1" in sw.decode("utf-8", "ignore"), "CACHE crazypp-v3.19.20-RISA1 al dígito RISA1")
+chk("crazypp-v3.19.20-RISA1" in sw, "CACHE crazypp-v3.19.20-RISA1 al dígito RISA1")
 
 print("RESULTADO:", "CDN TODO OK (3.19.20-RISA1)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

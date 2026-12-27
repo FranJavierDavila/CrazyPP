@@ -1,2 +1,2 @@
-# SHA256 del game.html del linaje vivo integrado (3.19.11-CLUB1, fase 338 · CLUB1 el club real del dueño como escenario social del Hall, re-estampado sobre el tip MAGIA2 3.19.10-MAGIA2 tras el rebase de w/club-social · golden regenerado por _sello_club1.py
-eeea3fe94da0a344a25d4598a1a31d121f77736cbfa23263796e591fa1dd2fdb
+# SHA256 del game.html del linaje vivo integrado (3.19.20-RISA1, fase 347 · RISA1 risas del rival en Magia/Oeste + puntoperdido.mp3 en todos los campeonatos · golden regenerado por _sello_risa1.py
+0f93f91d9c8156e481c834d910f07649cbc697951aef2612c2446aa104655500

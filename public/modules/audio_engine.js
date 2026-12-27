@@ -2831,6 +2831,50 @@ export class GameAudio {
     } catch { /* */ }
   }
 
+  /** RISA1 · fase 347 · «puntoperdido.mp3» — encargo del dueño: «para todos
+   *  los campeonatos cuando el rival pierde un punto debe soltar el sonido
+   *  puntoperdido.mp3». One-shot por ARCHIVO (assets/puntoperdido.mp3 del
+   *  árbol — el MP3 que subió el dueño) con el patrón de la casa
+   *  (_playRivalBuffer): caché POR AudioContext (la Quest reconstruye el
+   *  ctx en vuelo → si cambió, se re-decodifica con el vivo — la misma
+   *  lección RISA1 del SDK), ganancia presente por el bus de efectos y
+   *  throttle propio de 1,6 s (puntos rápidos seguidos no se ametrallan).
+   *  Sin archivo (falta/404) queda en silencio sin romper el frame. Lo
+   *  dispara el núcleo al cerrar un punto del campeonato activo a favor
+   *  del jugador (gemelo del dispatch en c12/monolito). */
+  puntoPerdido() {
+    try {
+      if (!this.ctx) return;
+      const now = performance.now();
+      if (now - (this._lastPuntoPerdido || 0) < 1600) return;
+      this._lastPuntoPerdido = now;
+      this.kick();
+      const play = (buf) => {
+        try {
+          if (!this.ctx || !this.master) return;
+          const out = this.panNode(0);
+          if (!out) return;
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          const g = this.ctx.createGain();
+          g.gain.value = 0.9;
+          src.connect(g); g.connect(out);
+          src.start();
+        } catch { /* */ }
+      };
+      const cached = this._ppPuntoBuf;
+      if (cached && cached.ctx === this.ctx && cached.buf) { play(cached.buf); return; }
+      if (cached && (cached.busy || cached.failed)) return;
+      const entry = { ctx: this.ctx, buf: null, busy: true };
+      this._ppPuntoBuf = entry;
+      fetch(new URL('assets/puntoperdido.mp3', location).href)
+        .then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+        .then((ab) => this.ctx.decodeAudioData(ab))
+        .then((buf) => { entry.buf = buf; entry.busy = false; play(buf); })
+        .catch(() => { entry.busy = false; entry.failed = true; });
+    } catch { /* el audio nunca rompe el frame */ }
+  }
+
   /** v2.34: ruta de síntesis DIRECTA (sin throttles ni overrides) usada
    *  como respaldo cuando un archivo del campeonato no se pudo decodificar. */
   rivalSfxSynth(kind) {

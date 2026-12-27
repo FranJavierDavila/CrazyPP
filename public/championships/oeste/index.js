@@ -13498,12 +13498,20 @@ class ForajidoStand {
    *  toca y dispara solo al respirar el contexto. El anti-spam de 3,2 s
    *  y el paneo 0,4 (opts.pan del SDK) se conservan — misma conducta
    *  exacta; el anti-spam sólo avanza con disparo REAL. */
-  _playLaugh(vol) {
+  _playLaugh(vol, esPunto) {
     try {
       const g = this.game;
       if (!g.audio || !g.audio.ctx) return;
       const now = performance.now() / 1000;
-      if (now - (this._laughLast || 0) < 3.2) return;
+      /* RISA1 · fase 347 (informe del dueño: «en los campeonatos de magia
+       * y Oeste no escuchamos las risas del rival cuando perdemos un
+       * punto»): la risa del PUNTO manda — el aviso de superpoder ríe
+       * también (_playLaugh 0,9) y su sello de 3,2 s se tragaba la risa
+       * del punto perdido justo después (el poder ESTORBA el golpeo: el
+       * punto muere dentro de la ventana). esPunto=true limpia el sello
+       * antes de disparar; los demás usos conservan su anti-spam. */
+      if (esPunto) this._laughLast = 0;
+      else if (now - (this._laughLast || 0) < 3.2) return;
       const eng = this.__sfxSDK();
       eng.precarga('risas.mp3');                // pide si falta (play también pide)
       const ok = eng.play('risas.mp3', vol || 0.8, { pan: 0.4, ignoraMute: true });   // AUD334: la voz del rival SIEMPRE suena
@@ -13601,7 +13609,7 @@ class ForajidoStand {
       victory: 2.4, defeated: 0,
     };
     this._setStateSilent(st, DUR[st] != null ? DUR[st] : 2.0);
-    if (st === 'laughing') this._playLaugh(0.75);   // AUD334: burla del punto a la PAR de la casa (antes 0.55)
+    if (st === 'laughing') this._playLaugh(0.75, true);   // RISA1: burla del PUNTO — siempre audible (fase 347)
     else if (st === 'angry') {
       // AUD334 · QUEJA por ARCHIVO (enfado.mp3 — fase 334): la voz de
       // enfado grabada que el Oeste NO tenía. El gruñido sintético grave

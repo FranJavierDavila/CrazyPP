@@ -19,6 +19,7 @@ Todo agente DEBE:
 | BUG grave del dueño: rivales lejos de la mesa + pala sin contacto visual + puntos «raros» (fix margen/guardia AVT5) | w/contacto-rival | zcode-fix | merged | 2026-12-21 |
 | Caducidad de superpoderes: la norma del dueño en TODO el registro de poderes (SUPCAD1 · fase 329) | w/superpoderes-caducidad | zcode-sup | merged | 2026-12-22 |
 | Escenario social: CLUB del dueño como arena del Hall (CLUB1 · fase 338) | w/club-social | zcode-club | merged | 2026-12-27 |
+| Risas del rival en Magia/Oeste + «puntoperdido.mp3» al punto del jugador en todos los campeonatos (RISA1 · fase 347) | w/risas-puntoperdido | zcode-audio | trabajando | 2026-12-27 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 

@@ -194,6 +194,7 @@ export function descongela(game) {
 export function createSfx(moduleURL, getGame, opts) {
   const O = opts || {};               // v1.5.1: { ignoraMute }
   const bufs = Object.create(null);   // nombre → AudioBuffer decodificado
+  const bufCtx = Object.create(null); // RISA1: nombre → ctx QUE lo decodificó
   const busy = Object.create(null);   // nombre → petición en vuelo
   const busyAt = Object.create(null); // v1.5.3: desde CUÁNDO (vigilante)
   const pend = Object.create(null);   // v1.5.1: nombre → play pendiente
@@ -239,6 +240,7 @@ export function createSfx(moduleURL, getGame, opts) {
       .then((ab) => actx.decodeAudioData(ab.slice(0)))  // forma promesa (v2.125)
       .then((buf) => {
         bufs[name] = buf; busy[name] = false;
+        bufCtx[name] = actx;            // RISA1: recuerda QUÉ ctx lo decodificó
         /* v1.5.1: un play() que llegó antes del buffer suena AHORA. */
         const p = pend[name];
         if (p) { delete pend[name]; play(name, p.vol, p.opts); }
@@ -260,6 +262,18 @@ export function createSfx(moduleURL, getGame, opts) {
         pedir(name);                    // decodificar vale con ctx dormido
         vigiaCtx(actx);
         return false;
+      }
+      /* RISA1 · fase 347 (la Quest reconstruye el AudioContext en vuelo:
+       * tryFreshRunning del núcleo — ctx nacido suspendido dentro de la
+       * sesión XR, watchdog de mudez, re-bind de VR). Un buffer decodifi-
+       * cado por un ctx MUERTO puede fallar al dispararse en el vivo y
+       * pedir() ya NO lo re-decodificaba jamás (bufs[name] existía):
+       * silencio PERMANENTE de ese archivo hasta recargar la página — el
+       * informe del dueño de las risas del rival en Magia y Oeste. Si el
+       * ctx cambió desde la decodificación, el buffer se suelta y se
+       * vuelve a pedir con el vivo (patrón _rivalBufs.ctx del núcleo). */
+      if (bufs[name] && bufCtx[name] !== actx) {
+        delete bufs[name]; delete bufCtx[name];
       }
       pedir(name);
       const buf = bufs[name];
@@ -298,7 +312,16 @@ export function createSfx(moduleURL, getGame, opts) {
       delete pend[name];     // v1.5.3: el disparo real CONSUME el pend
       src.start();
       return true;
-    } catch (e) { return false; /* sin SFX: nunca rompe el frame */ }
+    } catch (e) {
+      /* RISA1 · fase 347: el disparo falló CON buffer en la mano (buffer
+       * decodificado por un ctx muerto en navegadores quisquillosos — la
+       * Quest reconstruye el AudioContext en vuelo). Se suelta y se
+       * re-decodifica con el ctx vivo para el siguiente intento; sin SFX:
+       * nunca rompe el frame. */
+      try { delete bufs[name]; delete bufCtx[name]; pedir(name); }
+      catch (e2) { /* */ }
+      return false;
+    }
   }
 
   /* Pedir + decodificar SIN sonar (patrón load* de la casa). */

@@ -20,7 +20,7 @@ Todo agente DEBE:
 | Caducidad de superpoderes: la norma del dueño en TODO el registro de poderes (SUPCAD1 · fase 329) | w/superpoderes-caducidad | zcode-sup | merged | 2026-12-22 |
 | Escenario social: CLUB del dueño como arena del Hall (CLUB1 · fase 338) | w/club-social | zcode-club | merged | 2026-12-27 |
 | Risas del rival en Magia/Oeste + «puntoperdido.mp3» al punto del jugador en todos los campeonatos (RISA1 · fase 347) | w/risas-puntoperdido | zcode-audio | merged | 2026-12-27 |
-| Etapa 2 de Magia REDISEÑADA: «LA PÓCIMA» con los assets nuevos del dueño (MAGIA3 · fase 348) | w/magia-etapa2-pocima | zcode-magia3 | PR abierto | 2026-12-29 |
+| Etapa 2 de Magia REDISEÑADA: «LA PÓCIMA» con los assets nuevos del dueño (MAGIA3 · fase 348) | w/magia-etapa2-pocima | zcode-magia3 | merged | 2026-12-29 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 

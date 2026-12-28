@@ -1,10 +1,12 @@
 import { defaultAuthStore, extractSessionToken } from "./auth-store";
 import type { ClientSource } from "./club-types";
+import { levelFromXp } from "./player-level";
 
 export interface ResolvedActor {
   accountId: string;
   handle: string;
   displayName: string;
+  level: number;
   clientSource: ClientSource;
   blockedHandles: string[];
 }
@@ -22,10 +24,12 @@ export function resolveRequestActor(request: Request): ResolvedActor | null {
     const prof = exported.profile as
       | { handle?: string; displayName?: string; privacy?: { blockedHandles?: string[] } }
       | undefined;
+    const prog = exported.progress as { xp?: number } | null | undefined;
     return {
       accountId: resolved.accountId,
       handle: prof?.handle || "vr_player",
       displayName: prof?.displayName || "Jugador VR",
+      level: levelFromXp(Number(prog?.xp ?? 0)),
       clientSource: "vr",
       blockedHandles: prof?.privacy?.blockedHandles ?? [],
     };
@@ -37,6 +41,7 @@ export function resolveRequestActor(request: Request): ResolvedActor | null {
     accountId: ctx.account.id,
     handle: ctx.profile.handle,
     displayName: ctx.profile.displayName,
+    level: levelFromXp(ctx.progress.xp),
     clientSource: "web",
     blockedHandles: ctx.profile.privacy.blockedHandles,
   };

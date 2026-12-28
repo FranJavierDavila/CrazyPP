@@ -5,14 +5,22 @@ import Link from "next/link";
 import type { HubLang } from "@/config/panels";
 import {
   CLUB_HALL_THEMES,
+  CLUB_INSIGNIA_IDS,
+  CLUB_LANGUAGES,
+  CLUB_MAX_MEMBERS,
+  getClubDivisionMeta,
+  getClubLanguageLabel,
+  resolveClubInsigniaId,
   type ChatChannel,
   type ClubDetail,
   type ClubHallTheme,
+  type ClubInsigniaId,
   type ClubMessage,
   type ClubRole,
   type ClubVisibility,
   type PresenceRecord,
 } from "@/lib/club-types";
+import { ClubEmblem } from "@/components/ClubEmblem";
 import { ClubRoomScene, type ClubCameraView } from "@/scene/ClubRoomScene";
 import { supportsWebGL } from "@/scene/PortalScene";
 import {
@@ -21,6 +29,7 @@ import {
   Check,
   Copy,
   Flag,
+  Globe,
   KeyRound,
   LogOut,
   MessageSquare,
@@ -29,6 +38,7 @@ import {
   Settings,
   Shield,
   Trash2,
+  Trophy,
   UserCheck,
   UserMinus,
   Users,
@@ -37,6 +47,16 @@ import {
   WifiOff,
   ExternalLink,
 } from "lucide-react";
+
+function formatRoleLabel(role: ClubRole, lang: HubLang): string {
+  if (role === "owner" || role === "captain") {
+    return lang === "es" ? "Capitán" : "Captain";
+  }
+  if (role === "recruiter") {
+    return lang === "es" ? "Reclutador" : "Recruiter";
+  }
+  return lang === "es" ? "Miembro" : "Member";
+}
 
 interface ClubRoomViewProps {
   slug: string;
@@ -79,10 +99,12 @@ export function ClubRoomView({
   const [newsBody, setNewsBody] = useState("");
   const [newsKind, setNewsKind] = useState<"news" | "challenge" | "event">("news");
   const [editMotto, setEditMotto] = useState("");
-  const [editPrimary, setEditPrimary] = useState("#0e3b70");
-  const [editAccent, setEditAccent] = useState("#ffd257");
-  const [editTheme, setEditTheme] = useState<ClubHallTheme>("arena");
+  const [editCrestIcon, setEditCrestIcon] = useState<ClubInsigniaId>("club1");
+  const [editLanguage, setEditLanguage] = useState("");
+  const [editMinLevel, setEditMinLevel] = useState(0);
+  const [editTheme, setEditTheme] = useState<ClubHallTheme>("club_classic");
   const [editVisibility, setEditVisibility] = useState<ClubVisibility>("public");
+  const [actionFeedback, setActionFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const loadDetail = useCallback(async () => {
     setError(null);
@@ -97,9 +119,10 @@ export function ClubRoomView({
       }
       setDetail(data.detail);
       setEditMotto(data.detail.club.motto);
-      setEditPrimary(data.detail.club.primaryColor);
-      setEditAccent(data.detail.club.accentColor);
-      setEditTheme(data.detail.club.hallTheme);
+      setEditCrestIcon(resolveClubInsigniaId(data.detail.club.crestIcon));
+      setEditLanguage(data.detail.club.language ?? "");
+      setEditMinLevel(Number(data.detail.club.minLevel ?? 0));
+      setEditTheme(data.detail.club.hallTheme ?? "club_classic");
       setEditVisibility(data.detail.club.visibility);
     } catch {
       setError("Error de red cargando el club.");
@@ -328,28 +351,54 @@ export function ClubRoomView({
   }
 
   async function handleMemberAction(payload: Record<string, unknown>) {
+    setActionFeedback(null);
     const res = await fetch(`/api/clubs/${encodeURIComponent(slug)}/members`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (res.ok) loadDetail();
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (res.ok) {
+      loadDetail();
+    } else {
+      setActionFeedback({
+        type: "err",
+        text: data.error || "No se pudo completar la acción.",
+      });
+    }
   }
 
   async function handleSaveSettings(e: FormEvent) {
     e.preventDefault();
+    setActionFeedback(null);
     const res = await fetch(`/api/clubs/${encodeURIComponent(slug)}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         motto: editMotto,
-        primaryColor: editPrimary,
-        accentColor: editAccent,
+        crestIcon: editCrestIcon,
+        language: editLanguage,
+        minLevel: Number(editMinLevel) || 0,
         hallTheme: editTheme,
         visibility: editVisibility,
       }),
     });
-    if (res.ok) loadDetail();
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    if (res.ok) {
+      setActionFeedback({
+        type: "ok",
+        text:
+          lang === "es"
+            ? "Cambios guardados y actualizados en la Sala 3D."
+            : "Changes saved and updated in the 3D Room.",
+      });
+      loadDetail();
+    } else {
+      setActionFeedback({
+        type: "err",
+        text: data.error || "No se pudieron guardar los cambios.",
+      });
+    }
   }
 
   function copyText(key: string, text: string) {
@@ -399,20 +448,55 @@ export function ClubRoomView({
               {lang === "es" ? "Clubes" : "Clubs"}
             </button>
           )}
-          <div
-            className="flex h-10 w-10 items-center justify-center rounded-xl border-2 text-xs font-extrabold text-white"
-            style={{ backgroundColor: club.primaryColor, borderColor: club.accentColor }}
-          >
-            {club.tag}
-          </div>
+          <ClubEmblem
+            crestIcon={club.crestIcon}
+            division={club.division}
+            size="md"
+            alt={club.name}
+          />
           <div>
-            <h2 className="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-extrabold text-white flex flex-wrap items-center gap-2">
               {club.name}
-              <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] uppercase text-slate-300">
-                {club.visibility}
+              <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[10px] text-amber-300">
+                [{club.tag}]
+              </span>
+              <span
+                className="rounded-full border px-2 py-0.5 text-[10px] font-bold"
+                style={{
+                  borderColor: `${getClubDivisionMeta(club.division).accentHex}66`,
+                  backgroundColor: `${getClubDivisionMeta(club.division).accentHex}22`,
+                  color: getClubDivisionMeta(club.division).accentHex,
+                }}
+              >
+                {lang === "es"
+                  ? getClubDivisionMeta(club.division).labelEs
+                  : getClubDivisionMeta(club.division).labelEn}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-mono text-amber-200">
+                <Trophy className="h-2.5 w-2.5" />#{detail.ranking ?? 1}
               </span>
             </h2>
             <p className="text-xs text-amber-200/90">&ldquo;{club.motto}&rdquo;</p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-slate-300">
+              <span>
+                {members.length}/{club.maxMembers || CLUB_MAX_MEMBERS}{" "}
+                {lang === "es" ? "jugadores" : "players"}
+              </span>
+              {club.language && (
+                <span className="inline-flex items-center gap-1 text-cyan-200">
+                  <Globe className="h-2.5 w-2.5" />
+                  {getClubLanguageLabel(club.language, lang)}
+                </span>
+              )}
+              {club.minLevel > 0 && (
+                <span className="inline-flex items-center gap-1 text-emerald-200">
+                  <Shield className="h-2.5 w-2.5" />
+                  {lang === "es"
+                    ? `Nivel mín. ${club.minLevel}`
+                    : `Min level ${club.minLevel}`}
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -516,7 +600,7 @@ export function ClubRoomView({
                 ["members", `Miembros (${members.length})`, Users],
                 ["news", "Noticias", Newspaper],
                 ...(canInvite ? ([["invites", "Invitar", KeyRound]] as const) : []),
-                ...(viewerRole === "owner" ? ([["settings", "Sala", Settings]] as const) : []),
+                ...(isLeader ? ([["settings", "Club", Settings]] as const) : []),
               ] as const
             ).map(([id, label, Icon]) => (
               <button
@@ -668,23 +752,41 @@ export function ClubRoomView({
           {/* TAB MIEMBROS Y PRESENCIA REAL */}
           {sideTab === "members" && (
             <div className="flex-1 overflow-y-auto p-3 space-y-2">
+              {actionFeedback && (
+                <p
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                    actionFeedback.type === "err"
+                      ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
+                      : "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                  }`}
+                >
+                  {actionFeedback.text}
+                </p>
+              )}
               {members.map((m) => {
                 const live = presenceMap.get(m.accountId);
+                const memberIsCaptain = m.role === "owner" || m.role === "captain";
                 return (
                   <div
                     key={m.id}
                     className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-900/65 p-2.5 text-xs"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`h-2 w-2 rounded-full ${
+                          className={`h-2 w-2 shrink-0 rounded-full ${
                             live ? "bg-emerald-400" : "bg-slate-600"
                           }`}
                         />
-                        <span className="font-bold text-white">{m.displayName}</span>
-                        <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] uppercase text-amber-200">
-                          {m.role}
+                        <span className="font-bold text-white truncate">{m.displayName}</span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                            memberIsCaptain
+                              ? "bg-amber-400/20 text-amber-300"
+                              : "bg-white/10 text-slate-300"
+                          }`}
+                        >
+                          {formatRoleLabel(m.role, lang)}
                         </span>
                       </div>
                       <p className="text-[11px] text-slate-400">
@@ -701,26 +803,26 @@ export function ClubRoomView({
                       </p>
                     </div>
 
-                    {isLeader && m.role !== "owner" && (
-                      <div className="flex items-center gap-1">
-                        {viewerRole === "owner" && (
-                          <select
-                            aria-label={`Rol de ${m.handle}`}
-                            value={m.role}
-                            onChange={(e) =>
-                              handleMemberAction({
-                                action: "set_role",
-                                targetAccountId: m.accountId,
-                                role: e.target.value as Exclude<ClubRole, "owner">,
-                              })
-                            }
-                            className="rounded border border-white/15 bg-slate-950 px-1.5 py-1 text-[10px] text-white"
-                          >
-                            <option value="member">member</option>
-                            <option value="recruiter">recruiter</option>
-                            <option value="captain">captain</option>
-                          </select>
-                        )}
+                    {isLeader && !memberIsCaptain && (
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          title={
+                            lang === "es"
+                              ? "Ascender a Capitán"
+                              : "Promote to Captain"
+                          }
+                          onClick={() =>
+                            handleMemberAction({
+                              action: "set_role",
+                              targetAccountId: m.accountId,
+                              role: "captain" as Exclude<ClubRole, "owner">,
+                            })
+                          }
+                          className="rounded border border-amber-400/35 bg-amber-400/15 px-2 py-1 text-[10px] font-bold text-amber-200 hover:bg-amber-400/25 cursor-pointer"
+                        >
+                          {lang === "es" ? "↑ Capitán" : "↑ Captain"}
+                        </button>
                         <button
                           type="button"
                           title="Silenciar 15 min"
@@ -925,18 +1027,72 @@ export function ClubRoomView({
             </div>
           )}
 
-          {/* TAB PERSONALIZACIÓN DE SALA 3D (SOLO OWNER) */}
-          {sideTab === "settings" && viewerRole === "owner" && (
+          {/* TAB GESTIÓN DEL CLUB (SOLO CAPITANES) */}
+          {sideTab === "settings" && isLeader && (
             <form
               onSubmit={handleSaveSettings}
               className="flex-1 overflow-y-auto p-3 space-y-3 text-xs"
             >
               <div className="flex items-center gap-1.5 text-amber-300 font-bold">
                 <Shield className="h-4 w-4" />
-                Personalizar Sala 3D del Club
+                {lang === "es"
+                  ? "Ajustes e insignia del club"
+                  : "Club settings & insignia"}
               </div>
+
+              {actionFeedback && (
+                <p
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
+                    actionFeedback.type === "err"
+                      ? "border-rose-400/40 bg-rose-500/15 text-rose-200"
+                      : "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
+                  }`}
+                >
+                  {actionFeedback.text}
+                </p>
+              )}
+
+              <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-slate-900/70 p-2.5">
+                <ClubEmblem
+                  crestIcon={editCrestIcon}
+                  division={club.division}
+                  size="md"
+                  alt={club.name}
+                />
+                <p className="text-[11px] text-slate-300">
+                  {lang === "es"
+                    ? "Selecciona una nueva insignia para actualizar el emblema del club y su pared LOGO_CLUB en VR."
+                    : "Select a new insignia to update the club badge and VR LOGO_CLUB wall."}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5">
+                {CLUB_INSIGNIA_IDS.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-label={id}
+                    onClick={() => setEditCrestIcon(id)}
+                    className={`flex items-center justify-center rounded-lg border p-1 cursor-pointer ${
+                      editCrestIcon === id
+                        ? "border-amber-400 bg-amber-400/20 ring-1 ring-amber-400"
+                        : "border-white/10 bg-slate-900 hover:border-white/30"
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/assets/clubs/insignias/${id}.png`}
+                      alt={id}
+                      className="h-9 w-9 object-contain"
+                    />
+                  </button>
+                ))}
+              </div>
+
               <div>
-                <label className="block text-slate-300 mb-1">Lema del club</label>
+                <label className="block text-slate-300 mb-1">
+                  {lang === "es" ? "Lema del club" : "Club motto"}
+                </label>
                 <input
                   type="text"
                   maxLength={90}
@@ -947,27 +1103,42 @@ export function ClubRoomView({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 mb-1">Color mesa/principal</label>
-                  <input
-                    type="color"
-                    value={editPrimary}
-                    onChange={(e) => setEditPrimary(e.target.value)}
-                    className="h-9 w-full rounded cursor-pointer"
-                  />
+                  <label className="block text-slate-300 mb-1">
+                    {lang === "es" ? "Idioma (opcional)" : "Language (optional)"}
+                  </label>
+                  <select
+                    value={editLanguage}
+                    onChange={(e) => setEditLanguage(e.target.value)}
+                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 py-2 text-white"
+                  >
+                    {CLUB_LANGUAGES.map((l) => (
+                      <option key={l.code || "any"} value={l.code}>
+                        {lang === "es" ? l.labelEs : l.labelEn}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
-                  <label className="block text-slate-300 mb-1">Color acento/LED</label>
+                  <label className="block text-slate-300 mb-1">
+                    {lang === "es" ? "Nivel mínimo" : "Min level"}
+                  </label>
                   <input
-                    type="color"
-                    value={editAccent}
-                    onChange={(e) => setEditAccent(e.target.value)}
-                    className="h-9 w-full rounded cursor-pointer"
+                    type="number"
+                    min={0}
+                    max={200}
+                    value={editMinLevel}
+                    onChange={(e) =>
+                      setEditMinLevel(Math.max(0, Math.min(200, Number(e.target.value) || 0)))
+                    }
+                    className="w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 py-2 text-white"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-slate-300 mb-1">Tema de Sala 3D</label>
+                  <label className="block text-slate-300 mb-1">
+                    {lang === "es" ? "Tema de Sala 3D" : "3D Room theme"}
+                  </label>
                   <select
                     value={editTheme}
                     onChange={(e) => setEditTheme(e.target.value as ClubHallTheme)}
@@ -981,15 +1152,17 @@ export function ClubRoomView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-slate-300 mb-1">Visibilidad</label>
+                  <label className="block text-slate-300 mb-1">
+                    {lang === "es" ? "Visibilidad" : "Visibility"}
+                  </label>
                   <select
                     value={editVisibility}
                     onChange={(e) => setEditVisibility(e.target.value as ClubVisibility)}
                     className="w-full rounded-lg border border-white/15 bg-slate-900 px-2.5 py-2 text-white"
                   >
-                    <option value="public">Público</option>
-                    <option value="private">Privado</option>
-                    <option value="closed">Cerrado</option>
+                    <option value="public">{lang === "es" ? "Pública" : "Public"}</option>
+                    <option value="private">{lang === "es" ? "Privada" : "Private"}</option>
+                    <option value="closed">{lang === "es" ? "Cerrada" : "Closed"}</option>
                   </select>
                 </div>
               </div>
@@ -997,7 +1170,9 @@ export function ClubRoomView({
                 type="submit"
                 className="w-full rounded-xl bg-amber-400 py-2.5 font-extrabold text-slate-950 hover:bg-amber-300 cursor-pointer"
               >
-                Aplicar cambios en la Sala 3D
+                {lang === "es"
+                  ? "Guardar cambios en el club"
+                  : "Save club changes"}
               </button>
             </form>
           )}

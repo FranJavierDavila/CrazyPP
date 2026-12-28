@@ -518,6 +518,7 @@ export class PortalScene {
   public setPanelScreenAnchors(
     anchors: Partial<Record<HubSectionId, ScreenAnchor>>
   ): void {
+    this.screenAnchors.clear();
     for (const [id, pt] of Object.entries(anchors)) {
       if (!pt) continue;
       this.screenAnchors.set(id as HubSectionId, { x: pt.x, y: pt.y });

@@ -204,7 +204,7 @@ export function AuthModal({
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-200 mb-1">
-                  @handle
+                  {lang === "es" ? "Usuario único (@handle)" : "Unique username (@handle)"}
                 </label>
                 <input
                   type="text"
@@ -214,6 +214,11 @@ export function AuthModal({
                   placeholder="topspin_pro"
                   className="cpp-focus-ring w-full rounded-xl border border-white/15 bg-slate-900 px-3.5 py-2.5 text-sm text-white"
                 />
+                <p className="mt-1 text-[10px] leading-snug text-slate-400">
+                  {lang === "es"
+                    ? "Tu identificador único en rankings, clubes y perfil (/u/usuario)."
+                    : "Your unique ID for rankings, clubs and profile (/u/handle)."}
+                </p>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-200 mb-1">

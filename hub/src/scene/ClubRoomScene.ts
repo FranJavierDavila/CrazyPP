@@ -1,7 +1,11 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
-  CLUB_HALL_THEMES,
+  CLUB_HALL_THEME_LOOKUP,
+  CLUB_MAX_MEMBERS,
+  getClubLanguageLabel,
+  resolveClubDivision,
+  resolveClubInsigniaId,
   type ClubNewsItem,
   type ClubRecord,
 } from "@/lib/club-types";
@@ -45,6 +49,7 @@ export class ClubRoomScene {
   private bannerMat!: THREE.MeshBasicMaterial;
   private newsMat!: THREE.MeshBasicMaterial;
   private activityMat!: THREE.MeshBasicMaterial;
+  private bannerLoadGen = 0;
 
   private view: ClubCameraView = "overview";
   private orbitYaw = 0;
@@ -95,8 +100,8 @@ export class ClubRoomScene {
 
   private buildRoom(data: ClubRoomData): void {
     const theme =
-      CLUB_HALL_THEMES.find((t) => t.id === data.club.hallTheme) ??
-      CLUB_HALL_THEMES[0];
+      CLUB_HALL_THEME_LOOKUP[data.club.hallTheme] ??
+      CLUB_HALL_THEME_LOOKUP.club_classic;
     this.scene.background = new THREE.Color(theme.bgHex);
     this.scene.fog = new THREE.FogExp2(theme.bgHex, 0.085);
 
@@ -248,47 +253,94 @@ export class ClubRoomScene {
   public updateData(data: ClubRoomData): void {
     const { club, memberCount, onlineCount, news } = data;
     const theme =
-      CLUB_HALL_THEMES.find((t) => t.id === club.hallTheme) ?? CLUB_HALL_THEMES[0];
+      CLUB_HALL_THEME_LOOKUP[club.hallTheme] ?? CLUB_HALL_THEME_LOOKUP.club_classic;
+    const division = resolveClubDivision(club.division);
+    const insId = resolveClubInsigniaId(club.crestIcon);
+    const maxMembers = club.maxMembers || CLUB_MAX_MEMBERS;
 
     this.scene.background = new THREE.Color(theme.bgHex);
-    this.tableTopMat.color.set(club.primaryColor);
-    this.accentStripMat.color.set(club.accentColor);
-    this.rimLightLeft.color.set(club.primaryColor);
-    this.rimLightRight.color.set(club.accentColor);
+    this.tableTopMat.color.set(club.primaryColor || "#0e3b70");
+    this.accentStripMat.color.set(club.accentColor || "#ffd257");
+    this.rimLightLeft.color.set(club.primaryColor || "#0e3b70");
+    this.rimLightRight.color.set(club.accentColor || "#ffd257");
 
-    // 1. Actualizar cartel principal
-    const bannerTex = makeCanvasTexture(1024, 360, (ctx, w, h) => {
-      ctx.fillStyle = "rgba(6, 14, 30, 0.90)";
-      ctx.fillRect(0, 0, w, h);
-      ctx.strokeStyle = club.accentColor;
-      ctx.lineWidth = 8;
-      ctx.strokeRect(10, 10, w - 20, h - 20);
+    // 1. Actualizar cartel principal (con insignia + marco de división compuesto)
+    const paintBanner = (
+      insImg?: HTMLImageElement | null,
+      divImg?: HTMLImageElement | null
+    ) => {
+      const tex = makeCanvasTexture(1024, 360, (ctx, w, h) => {
+        ctx.fillStyle = "rgba(6, 14, 30, 0.92)";
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = club.accentColor || "#ffd257";
+        ctx.lineWidth = 8;
+        ctx.strokeRect(10, 10, w - 20, h - 20);
 
-      // Escudo simbólico
-      ctx.fillStyle = club.primaryColor;
-      ctx.beginPath();
-      ctx.arc(135, h / 2, 82, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = club.accentColor;
-      ctx.lineWidth = 6;
-      ctx.stroke();
+        const ex = 42;
+        const ey = 40;
+        const es = 280;
+        // Fondo redondeado bajo el marco
+        ctx.save();
+        ctx.fillStyle = "#0e1c36";
+        ctx.beginPath();
+        ctx.roundRect(ex + es * 0.055, ey + es * 0.025, es * 0.89, es * 0.88, es * 0.14);
+        ctx.fill();
+        ctx.restore();
 
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 54px Outfit, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(club.tag, 135, h / 2 + 2);
+        if (insImg) {
+          const iSize = es * 0.8;
+          ctx.drawImage(
+            insImg,
+            ex + (es - iSize) / 2,
+            ey + es * 0.05,
+            iSize,
+            iSize
+          );
+        } else {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "800 54px Outfit, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(club.tag, ex + es / 2, ey + es / 2);
+        }
+        if (divImg) {
+          ctx.drawImage(divImg, ex, ey, es, es);
+        }
 
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "800 62px Outfit, sans-serif";
-      ctx.fillText(club.name.slice(0, 24), 255, 135);
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillStyle = "#ffd257";
+        ctx.font = "800 28px Outfit, sans-serif";
+        ctx.fillText(`[${club.tag}] · DIVISIÓN ${division}`, 355, 92);
 
-      ctx.fillStyle = club.accentColor;
-      ctx.font = "600 32px Outfit, sans-serif";
-      ctx.fillText(`"${club.motto.slice(0, 48)}"`, 255, 222);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 58px Outfit, sans-serif";
+        ctx.fillText(club.name.slice(0, 22), 355, 162);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "600 30px Outfit, sans-serif";
+        ctx.fillText(`"${club.motto.slice(0, 42)}"`, 355, 228);
+      });
+      this.replaceTexture(this.bannerMat, tex);
+    };
+
+    paintBanner();
+    const gen = ++this.bannerLoadGen;
+    const loadImg = (url: string) =>
+      new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    Promise.all([
+      loadImg(`/assets/clubs/insignias/${insId}.png`),
+      loadImg(`/assets/clubs/divisions/Division${division}.png`),
+    ]).then(([insImg, divImg]) => {
+      if (this.disposed || gen !== this.bannerLoadGen) return;
+      if (insImg || divImg) paintBanner(insImg, divImg);
     });
-    this.replaceTexture(this.bannerMat, bannerTex);
 
     // 2. Pantalla de noticias/retos
     const newsTex = makeCanvasTexture(640, 400, (ctx, w, h) => {
@@ -310,7 +362,7 @@ export class ClubRoomScene {
       } else {
         news.slice(0, 3).forEach((item, idx) => {
           const y = 108 + idx * 92;
-          ctx.fillStyle = club.accentColor;
+          ctx.fillStyle = club.accentColor || "#ffd257";
           ctx.font = "700 24px Outfit, sans-serif";
           ctx.fillText(`• ${item.title.slice(0, 34)}`, 28, y);
           ctx.fillStyle = "#cbd5e1";
@@ -321,7 +373,8 @@ export class ClubRoomScene {
     });
     this.replaceTexture(this.newsMat, newsTex);
 
-    // 3. Pantalla de presencia real
+    // 3. Pantalla de presencia y reglas del club
+    const langLabel = club.language ? getClubLanguageLabel(club.language, "es") : "Cualquier idioma";
     const actTex = makeCanvasTexture(640, 400, (ctx, w, h) => {
       ctx.fillStyle = "rgba(7, 16, 36, 0.92)";
       ctx.fillRect(0, 0, w, h);
@@ -331,26 +384,31 @@ export class ClubRoomScene {
 
       ctx.fillStyle = "#ffd257";
       ctx.font = "800 28px Outfit, sans-serif";
-      ctx.fillText("ACTIVIDAD DEL CLUB", 28, 52);
+      ctx.fillText(`DIVISIÓN ${division} · ACTIVIDAD`, 28, 52);
 
       ctx.fillStyle = "#ffffff";
-      ctx.font = "800 72px Outfit, sans-serif";
-      ctx.fillText(String(memberCount), 44, 165);
+      ctx.font = "800 68px Outfit, sans-serif";
+      ctx.fillText(`${memberCount}/${maxMembers}`, 44, 155);
       ctx.fillStyle = "#93a7bf";
-      ctx.font = "600 24px Outfit, sans-serif";
-      ctx.fillText("MIEMBROS", 44, 205);
+      ctx.font = "600 22px Outfit, sans-serif";
+      ctx.fillText("JUGADORES", 44, 195);
 
       ctx.fillStyle = "#34d399";
-      ctx.font = "800 72px Outfit, sans-serif";
-      ctx.fillText(String(onlineCount), 330, 165);
+      ctx.font = "800 68px Outfit, sans-serif";
+      ctx.fillText(String(onlineCount), 360, 155);
       ctx.fillStyle = "#93a7bf";
-      ctx.font = "600 24px Outfit, sans-serif";
-      ctx.fillText("CONECTADOS AHORA", 330, 205);
+      ctx.font = "600 22px Outfit, sans-serif";
+      ctx.fillText("EN LÍNEA", 360, 195);
 
       ctx.fillStyle = "#8fd3e8";
       ctx.font = "600 22px Outfit, sans-serif";
-      ctx.fillText(`Visibilidad: ${club.visibility.toUpperCase()}`, 44, 305);
-      ctx.fillText(`Sala 3D: ${theme.label}`, 44, 342);
+      ctx.fillText(`Idioma: ${langLabel}`, 44, 275);
+      ctx.fillText(
+        `Nivel mínimo: ${club.minLevel > 0 ? club.minLevel : "Libre"}`,
+        44,
+        312
+      );
+      ctx.fillText(`Sala 3D: ${theme.label}`, 44, 349);
     });
     this.replaceTexture(this.activityMat, actTex);
   }

@@ -200,6 +200,7 @@ export default function AdminClubsPage() {
                   <tr>
                     <th className="px-4 py-3">Club</th>
                     <th className="px-4 py-3">Tag</th>
+                    <th className="px-4 py-3">División</th>
                     <th className="px-4 py-3">Visibilidad</th>
                     <th className="px-4 py-3">Miembros</th>
                     <th className="px-4 py-3">Sala 3D</th>
@@ -214,8 +215,9 @@ export default function AdminClubsPage() {
                         </Link>
                       </td>
                       <td className="px-4 py-3 font-mono text-amber-300">{c.tag}</td>
+                      <td className="px-4 py-3">División {c.division ?? 5}</td>
                       <td className="px-4 py-3">{c.visibility}</td>
-                      <td className="px-4 py-3">{c.memberCount}</td>
+                      <td className="px-4 py-3">{c.memberCount}/{c.maxMembers ?? 10}</td>
                       <td className="px-4 py-3">{c.hallTheme}</td>
                     </tr>
                   ))}

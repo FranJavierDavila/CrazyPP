@@ -96,13 +96,36 @@ const DEFAULT_RIVAL_LAYOUT = [
   { id: 'rival_wall_1',  type: 'wall',    x: -0.02, z: 0.24, assetSlot: 'club_fort_wall_rival_1' },
 ];
 
+const CLUB_LEGACY_CREST_MAP = {
+  shield: 'club1',
+  flame: 'club3',
+  crown: 'club1',
+  zap: 'club5',
+  trophy: 'club4',
+  star: 'club2',
+};
+
+function _resolveClubInsigniaId(icon) {
+  const s = String(icon || '').trim().toLowerCase();
+  if (/^club([1-9]|1[0-6])$/.test(s)) return s;
+  return CLUB_LEGACY_CREST_MAP[s] || 'club1';
+}
+
+function _resolveClubDivision(div) {
+  const n = Math.round(Number(div));
+  return (n >= 1 && n <= 5) ? n : 5;
+}
+
 const DEFAULT_CLUB_INFO = {
   id: 'club-local',
   slug: 'crazypp-club',
   name: 'CRAZY PP CLUB',
   tag: 'CPP',
   motto: 'Entrena · Compite · Conquista',
-  crestIcon: 'trophy',
+  crestIcon: 'club1',
+  division: 5,
+  language: '',
+  minLevel: 0,
   primaryColor: '#123a6d',
   accentColor: '#ffd257',
   news: [
@@ -338,6 +361,7 @@ export class ClubSocialScene {
 
     // Pantallas dinamicas
     this._logoTex = null;
+    this._logoLoadGen = 0;
     this._stratTex = null;
     this._relaxCanvas = null;
     this._relaxCtx = null;
@@ -1702,14 +1726,59 @@ export class ClubSocialScene {
     this._initRelaxCanvas();
   }
 
-  setClubInfo(info = {}) {
-    this.clubInfo = { ...this.clubInfo, ...info };
-    if (this.logoMesh) {
-      const cv = document.createElement('canvas');
-      cv.width = 512; cv.height = 512;
-      const c = cv.getContext('2d');
-      c.clearRect(0, 0, 512, 512);
-      const cx = 256, cy = 256;
+  _applyLogoTextureFromCanvas(cv) {
+    if (!this.logoMesh) return;
+    if (this._logoTex) this._logoTex.dispose();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 4;
+    this._logoTex = tex;
+    const mat = this.logoMesh.material;
+    if (mat && mat.isMeshBasicMaterial && mat.userData && mat.userData.isClubLogoMat) {
+      mat.map = tex;
+      mat.needsUpdate = true;
+    } else {
+      const nextMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+      nextMat.userData.isClubLogoMat = true;
+      this.logoMesh.material = nextMat;
+    }
+  }
+
+  _paintClubLogo(insImg = null, divImg = null) {
+    if (!this.logoMesh) return;
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 512;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 512, 512);
+    const cx = 256;
+
+    if (insImg || divImg) {
+      // Fondo oscuro redondeado ajustado al borde interior del marco de division
+      const grad = c.createRadialGradient(cx, 214, 32, cx, 240, 260);
+      grad.addColorStop(0, '#1a3057');
+      grad.addColorStop(0.55, '#0e1c36');
+      grad.addColorStop(1, '#08101e');
+      _drawRoundedRect(c, 28, 12, 456, 452, 68);
+      c.fillStyle = grad;
+      c.fill();
+
+      // 1. Insignia del club centrada y ligeramente elevada para dejar aire al lazo inferior
+      if (insImg) {
+        const size = 348;
+        c.drawImage(insImg, (512 - size) / 2, 214 - size / 2, size, size);
+      } else {
+        _drawCrestGlyph(c, 'trophy', cx, 214, 108, this.clubInfo.accentColor || '#ffd257');
+      }
+
+      // 2. Marco de division superpuesto ENCIMA
+      if (divImg) {
+        c.drawImage(divImg, 0, 0, 512, 512);
+      }
+    } else {
+      // Respaldo inmediato mientras cargan los PNG oficiales
+      const cy = 256;
       const grad = c.createRadialGradient(cx, cy - 30, 30, cx, cy, 240);
       grad.addColorStop(0, this.clubInfo.primaryColor || '#123a6d');
       grad.addColorStop(1, '#091224');
@@ -1717,7 +1786,7 @@ export class ClubSocialScene {
       c.lineWidth = 18; c.strokeStyle = this.clubInfo.accentColor || '#ffd257'; c.stroke();
       c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,0.45)';
       c.beginPath(); c.arc(cx, cy, 206, 0, Math.PI * 2); c.stroke();
-      _drawCrestGlyph(c, this.clubInfo.crestIcon || 'trophy', cx, cy - 36, 108, this.clubInfo.accentColor || '#ffd257');
+      _drawCrestGlyph(c, 'trophy', cx, cy - 36, 108, this.clubInfo.accentColor || '#ffd257');
       c.fillStyle = '#ffffff';
       c.font = '900 46px Outfit, system-ui, sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -1725,14 +1794,39 @@ export class ClubSocialScene {
       c.fillStyle = this.clubInfo.accentColor || '#ffd257';
       c.font = '700 26px Outfit, system-ui, sans-serif';
       c.fillText(String(this.clubInfo.name || 'CLUB').slice(0, 18), cx, cy + 158);
-      if (this._logoTex) this._logoTex.dispose();
-      const tex = new THREE.CanvasTexture(cv);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.flipY = false;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.anisotropy = 4;
-      this._logoTex = tex;
-      this.logoMesh.material = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+    }
+    this._applyLogoTextureFromCanvas(cv);
+  }
+
+  setClubInfo(info = {}) {
+    this.clubInfo = {
+      ...this.clubInfo,
+      ...info,
+    };
+    this.clubInfo.crestIcon = _resolveClubInsigniaId(this.clubInfo.crestIcon);
+    this.clubInfo.division = _resolveClubDivision(this.clubInfo.division);
+
+    if (this.logoMesh) {
+      this._paintClubLogo(null, null);
+      const gen = ++this._logoLoadGen;
+      const crestId = this.clubInfo.crestIcon;
+      const divNum = this.clubInfo.division;
+      if (typeof Image === 'function') {
+        const loadImg = (src) => new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = src;
+        });
+        Promise.all([
+          loadImg(`assets/club/insignias/${crestId}.png`),
+          loadImg(`assets/club/divisions/Division${divNum}.png`),
+        ]).then(([insImg, divImg]) => {
+          if (!this.active || this.disposed || gen !== this._logoLoadGen || !this.logoMesh) return;
+          if (insImg || divImg) this._paintClubLogo(insImg, divImg);
+        });
+      }
     }
     this._paintStrategyScreen();
   }
@@ -1871,7 +1965,7 @@ export class ClubSocialScene {
 
     c.fillStyle = '#8fd3e8'; c.font = '700 22px Outfit, system-ui, sans-serif';
     const activeCount = this.members.filter(Boolean).length;
-    c.fillText(`${this.clubInfo.name} [${this.clubInfo.tag}] · ${activeCount}/${CLUB_MAX_MEMBERS} ${en ? 'Members' : 'Miembros'}`, 320, 96);
+    c.fillText(`${this.clubInfo.name} [${this.clubInfo.tag}] · ${en ? 'Div.' : 'División'} ${_resolveClubDivision(this.clubInfo.division)} · ${activeCount}/${CLUB_MAX_MEMBERS} ${en ? 'Members' : 'Miembros'}`, 320, 96);
 
     _drawRoundedRect(c, 34, 122, 572, 92, 14);
     c.fillStyle = 'rgba(255,255,255,0.06)'; c.fill();
@@ -1984,19 +2078,32 @@ export class ClubSocialScene {
     try {
       const base = (window.PP_HUB_URL || '').replace(/\/$/, '');
       const url = base ? `${base}/api/clubs` : '/api/clubs';
-      const resp = await fetch(url, { cache: 'no-store' });
+      let syncToken = '';
+      try {
+        const ls = window.__PP_LS_NATIVO || window.localStorage;
+        if (ls) {
+          const slotId = ls.getItem('pp_perfil_activo') || 'pp1';
+          syncToken = ls.getItem(`${slotId}:pp_hub_sync_tok_v1`) || '';
+        }
+      } catch { /* localStorage no disponible */ }
+      const reqHeaders = syncToken ? { 'x-device-sync-token': syncToken } : undefined;
+      const resp = await fetch(url, { cache: 'no-store', headers: reqHeaders });
       if (!resp.ok) return false;
       const data = await resp.json();
       const first = data && ((Array.isArray(data.myClubs) && data.myClubs[0]) || (Array.isArray(data.clubs) && data.clubs[0]));
       if (!first || !first.slug) return false;
-      const detailResp = await fetch(`${url}/${encodeURIComponent(first.slug)}`, { cache: 'no-store' });
+      const detailResp = await fetch(`${url}/${encodeURIComponent(first.slug)}`, { cache: 'no-store', headers: reqHeaders });
       if (!detailResp.ok) return false;
       const detailJson = await detailResp.json();
       const detail = detailJson && detailJson.detail;
       if (!detail || !detail.club) return false;
       this.setClubInfo({
         id: detail.club.id, slug: detail.club.slug, name: detail.club.name,
-        tag: detail.club.tag, motto: detail.club.motto, crestIcon: detail.club.crestIcon,
+        tag: detail.club.tag, motto: detail.club.motto,
+        crestIcon: detail.club.crestIcon,
+        division: detail.club.division,
+        language: detail.club.language,
+        minLevel: detail.club.minLevel,
         primaryColor: detail.club.primaryColor, accentColor: detail.club.accentColor,
       });
       if (Array.isArray(detail.members) && detail.members.length) {

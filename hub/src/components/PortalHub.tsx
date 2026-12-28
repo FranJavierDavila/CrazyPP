@@ -62,8 +62,16 @@ function PanelIcon({ id, className }: { id: HubSectionId; className?: string }) 
   }
 }
 
-const LEFT_PANELS = HUB_PANELS.filter((p) => p.side === "left");
-const RIGHT_PANELS = HUB_PANELS.filter((p) => p.side === "right");
+const LEFT_PANELS_AUTH = HUB_PANELS.filter((p) => p.side === "left");
+const RIGHT_PANELS_AUTH = HUB_PANELS.filter((p) => p.side === "right");
+const LEFT_PANELS_PUBLIC = [getPanelById("discover"), getPanelById("live")];
+const RIGHT_PANELS_PUBLIC = [getPanelById("enter-vr"), getPanelById("play-web")];
+const PUBLIC_PANELS = [
+  getPanelById("discover"),
+  getPanelById("enter-vr"),
+  getPanelById("live"),
+  getPanelById("play-web"),
+];
 
 export function PortalHub() {
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
@@ -106,6 +114,16 @@ export function PortalHub() {
   useEffect(() => {
     refreshMe();
   }, [refreshMe]);
+
+  // Si el usuario cierra sesión estando en una sección exclusiva de jugadores, volver al portal
+  useEffect(() => {
+    if (!me.authenticated && activeSection) {
+      const cfg = getPanelById(activeSection);
+      if (cfg.requiresAuth) {
+        setActiveSection(null);
+      }
+    }
+  }, [me.authenticated, activeSection]);
 
   // Heartbeat de presencia real en el Hub (solo cuando autenticado y visible)
   useEffect(() => {
@@ -479,11 +497,20 @@ export function PortalHub() {
       }
       if (item.ctaAction.startsWith("section:")) {
         const sec = item.ctaAction.slice("section:".length) as HubSectionId;
+        const cfg = getPanelById(sec);
+        if (cfg.requiresAuth && !me.authenticated) {
+          setAuthOpen(true);
+          return;
+        }
         setActiveSection(sec);
       }
     },
-    [dismissAnnouncement]
+    [dismissAnnouncement, me.authenticated]
   );
+
+  const leftPanels = me.authenticated ? LEFT_PANELS_AUTH : LEFT_PANELS_PUBLIC;
+  const rightPanels = me.authenticated ? RIGHT_PANELS_AUTH : RIGHT_PANELS_PUBLIC;
+  const visiblePanels = me.authenticated ? HUB_PANELS : PUBLIC_PANELS;
 
   const syncDomPanelAnchors = useCallback(() => {
     const host = canvasHostRef.current;
@@ -494,7 +521,7 @@ export function PortalHub() {
     if (hostRect.width <= 0 || hostRect.height <= 0) return;
 
     const next: Partial<Record<HubSectionId, ScreenAnchor>> = {};
-    for (const panel of HUB_PANELS) {
+    for (const panel of visiblePanels) {
       const btn = panelButtonRefs.current[panel.id];
       if (!btn) continue;
       const r = btn.getBoundingClientRect();
@@ -509,7 +536,12 @@ export function PortalHub() {
       };
     }
     portal.setPanelScreenAnchors(next);
-  }, []);
+  }, [visiblePanels]);
+
+  // Recalcular balizas 3D al alternar entre layout público (4 paneles) y jugador autenticado (6 paneles)
+  useEffect(() => {
+    requestAnimationFrame(() => syncDomPanelAnchors());
+  }, [me.authenticated, syncDomPanelAnchors]);
 
   // Detectar viewport móvil y soporte WebGL / reduced-motion
   useEffect(() => {
@@ -607,6 +639,11 @@ export function PortalHub() {
       if (announceStage !== "idle") {
         dismissAnnouncement(true);
       }
+      const cfg = getPanelById(id);
+      if (cfg.requiresAuth && !me.authenticated) {
+        setAuthOpen(true);
+        return;
+      }
       // En visores compatibles con WebXR (Meta Quest): 1 clic directo a sesión VR sin pantallas intermedias
       if (id === "enter-vr" && xrSupported) {
         launchDirectVr(false);
@@ -618,7 +655,7 @@ export function PortalHub() {
         setActiveSection(id);
       }, 170);
     },
-    [announceStage, dismissAnnouncement, xrSupported, launchDirectVr]
+    [announceStage, dismissAnnouncement, me.authenticated, xrSupported, launchDirectVr]
   );
 
   const handleMobilePanelTap = useCallback(
@@ -902,9 +939,14 @@ export function PortalHub() {
             >
               {/* Columna izquierda */}
               <div className="flex flex-col gap-5 xl:gap-7">
-                {LEFT_PANELS.map((panel, idx) => {
+                {leftPanels.map((panel, idx) => {
                   const isSelected = hoveredPanel === panel.id;
-                  const arcOffset = idx === 1 ? "translate-x-0" : "translate-x-3 lg:translate-x-6";
+                  const arcOffset =
+                    leftPanels.length === 2
+                      ? "translate-x-2 lg:translate-x-4"
+                      : idx === 1
+                        ? "translate-x-0"
+                        : "translate-x-3 lg:translate-x-6";
                   return (
                     <button
                       key={panel.id}
@@ -969,9 +1011,14 @@ export function PortalHub() {
 
               {/* Columna derecha */}
               <div className="flex flex-col gap-5 xl:gap-7">
-                {RIGHT_PANELS.map((panel, idx) => {
+                {rightPanels.map((panel, idx) => {
                   const isSelected = hoveredPanel === panel.id;
-                  const arcOffset = idx === 1 ? "translate-x-0" : "-translate-x-3 lg:-translate-x-6";
+                  const arcOffset =
+                    rightPanels.length === 2
+                      ? "-translate-x-2 lg:-translate-x-4"
+                      : idx === 1
+                        ? "translate-x-0"
+                        : "-translate-x-3 lg:-translate-x-6";
                   return (
                     <button
                       key={panel.id}
@@ -1053,7 +1100,7 @@ export function PortalHub() {
                   : "Tap a panel and Máquina will point to it"}
             </p>
             <div className="grid grid-cols-2 gap-3">
-              {HUB_PANELS.map((panel) => {
+              {visiblePanels.map((panel) => {
                 const isSelected = hoveredPanel === panel.id;
                 return (
                   <button
@@ -1137,6 +1184,7 @@ export function PortalHub() {
               {activeSection === "discover" && (
                 <DiscoverSection
                   lang={lang}
+                  authenticated={Boolean(me.authenticated)}
                   onNavigate={handleOpenSection}
                   onOpenBeta={() => setBetaOpen(true)}
                 />
@@ -1148,18 +1196,50 @@ export function PortalHub() {
                   onLaunchDirectVr={xrSupported ? () => launchDirectVr(false) : undefined}
                 />
               )}
-              {activeSection === "club" && (
-                <ClubSection
-                  lang={lang}
-                  authenticated={Boolean(me.authenticated)}
-                  onRequireAuth={() => setAuthOpen(true)}
-                />
-              )}
+              {activeSection === "club" &&
+                (me.authenticated ? (
+                  <ClubSection
+                    lang={lang}
+                    authenticated={Boolean(me.authenticated)}
+                    onRequireAuth={() => setAuthOpen(true)}
+                  />
+                ) : (
+                  <div className="py-10 text-center space-y-3">
+                    <p className="text-sm font-bold text-white">
+                      {lang === "es"
+                        ? "Mi Club es exclusivo para jugadores registrados de CrazyPP."
+                        : "My Club is exclusive to signed-in CrazyPP players."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setAuthOpen(true)}
+                      className="rounded-xl bg-amber-400 px-5 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
+                    >
+                      {lang === "es" ? "Iniciar sesión / Crear cuenta" : "Sign In / Register"}
+                    </button>
+                  </div>
+                ))}
               {activeSection === "live" && <LiveSection lang={lang} />}
               {activeSection === "play-web" && <PlayWebSection lang={lang} />}
-              {activeSection === "competitions" && (
-                <CompetitionsSection lang={lang} onOpenBeta={() => setBetaOpen(true)} />
-              )}
+              {activeSection === "competitions" &&
+                (me.authenticated ? (
+                  <CompetitionsSection lang={lang} onOpenBeta={() => setBetaOpen(true)} />
+                ) : (
+                  <div className="py-10 text-center space-y-3">
+                    <p className="text-sm font-bold text-white">
+                      {lang === "es"
+                        ? "Competiciones es exclusivo para jugadores registrados de CrazyPP."
+                        : "Competitions is exclusive to signed-in CrazyPP players."}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setAuthOpen(true)}
+                      className="rounded-xl bg-amber-400 px-5 py-2 text-xs font-extrabold text-slate-950 cursor-pointer"
+                    >
+                      {lang === "es" ? "Iniciar sesión / Crear cuenta" : "Sign In / Register"}
+                    </button>
+                  </div>
+                ))}
             </div>
           </div>
         </div>

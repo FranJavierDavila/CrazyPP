@@ -3,23 +3,27 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { z } from "zod";
 import { emitClubEvent } from "./club-realtime";
-import type {
-  ChatChannel,
-  ClientSource,
-  ClubActivityEvent,
-  ClubDetail,
-  ClubInvitation,
-  ClubJoinRequest,
-  ClubMember,
-  ClubMessage,
-  ClubNewsItem,
-  ClubNotification,
-  ClubRecord,
-  ClubRole,
-  ClubSummary,
-  ModerationReportRecord,
-  PresenceRecord,
-  PresenceStatus,
+import {
+  CLUB_INSIGNIA_IDS,
+  CLUB_MAX_MEMBERS,
+  resolveClubDivision,
+  resolveClubInsigniaId,
+  type ChatChannel,
+  type ClientSource,
+  type ClubActivityEvent,
+  type ClubDetail,
+  type ClubInvitation,
+  type ClubJoinRequest,
+  type ClubMember,
+  type ClubMessage,
+  type ClubNewsItem,
+  type ClubNotification,
+  type ClubRecord,
+  type ClubRole,
+  type ClubSummary,
+  type ModerationReportRecord,
+  type PresenceRecord,
+  type PresenceStatus,
 } from "./club-types";
 
 const PRESENCE_TTL_MS = 45 * 1000; // 45s TTL estricto: jamás estados inventados
@@ -49,8 +53,17 @@ export const CreateClubSchema = z.object({
   motto: z.string().trim().max(90).default("Juego limpio y efecto real"),
   description: z.string().trim().max(400).default(""),
   crestIcon: z
-    .enum(["shield", "flame", "crown", "zap", "trophy", "star"])
-    .default("shield"),
+    .enum([
+      ...CLUB_INSIGNIA_IDS,
+      "shield",
+      "flame",
+      "crown",
+      "zap",
+      "trophy",
+      "star",
+    ])
+    .default("club1")
+    .transform((v) => resolveClubInsigniaId(v)),
   primaryColor: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
@@ -60,12 +73,48 @@ export const CreateClubSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .default("#ffd257"),
   hallTheme: z
-    .enum(["arena", "dojo", "neon", "observatory", "cabana", "skyline"])
-    .default("arena"),
+    .enum([
+      "club_classic",
+      "arena",
+      "dojo",
+      "neon",
+      "observatory",
+      "cabana",
+      "skyline",
+    ])
+    .default("club_classic"),
   visibility: z.enum(["public", "private", "closed"]).default("public"),
+  language: z.string().trim().toLowerCase().max(24).default(""),
+  minLevel: z.coerce.number().int().min(0).max(200).default(0),
 });
 
 export const UpdateClubSchema = CreateClubSchema.partial();
+
+export function roleRank(role: ClubRole): number {
+  if (role === "owner" || role === "captain") return 3;
+  if (role === "recruiter") return 2;
+  return 1;
+}
+
+export function isCaptainRole(role: ClubRole): boolean {
+  return role === "owner" || role === "captain";
+}
+
+function normalizeClub(club: ClubRecord): ClubRecord {
+  return {
+    ...club,
+    crestIcon: resolveClubInsigniaId(club.crestIcon),
+    hallTheme: club.hallTheme ?? "club_classic",
+    visibility: club.visibility ?? "public",
+    language: (club.language ?? "").trim().toLowerCase(),
+    minLevel: Math.max(0, Math.min(200, Math.round(Number(club.minLevel ?? 0)))),
+    division: resolveClubDivision(club.division),
+    maxMembers: club.maxMembers && club.maxMembers > 0 ? club.maxMembers : CLUB_MAX_MEMBERS,
+    seasonPoints: Number(club.seasonPoints ?? 0),
+    primaryColor: club.primaryColor || "#0e3b70",
+    accentColor: club.accentColor || "#ffd257",
+  };
+}
 
 export const CreateInvitationSchema = z.object({
   maxUses: z.number().int().min(1).max(100).default(10),
@@ -98,6 +147,7 @@ export interface ActorIdentity {
   accountId: string;
   handle: string;
   displayName: string;
+  level?: number;
 }
 
 function slugify(name: string): string {
@@ -160,7 +210,9 @@ export class ClubStore {
     if (!fs.existsSync(this.filePath)) return this.emptyDb();
     try {
       const parsed = JSON.parse(fs.readFileSync(this.filePath, "utf8")) as Partial<ClubDatabase>;
-      return { ...this.emptyDb(), ...parsed };
+      const merged = { ...this.emptyDb(), ...parsed };
+      merged.clubs = (merged.clubs ?? []).map((c) => normalizeClub(c));
+      return merged;
     } catch {
       return this.emptyDb();
     }
@@ -254,9 +306,47 @@ export class ClubStore {
 
   // ==================== CLUBES ====================
 
+  private computeRankings(
+    db: ClubDatabase,
+    seasonPointsByClubId?: Map<string, number>
+  ): {
+    rankingMap: Map<string, number>;
+    pointsMap: Map<string, number>;
+  } {
+    const scored = db.clubs.map((club) => {
+      const memberCount = db.members.filter((m) => m.clubId === club.id).length;
+      const effectivePoints =
+        seasonPointsByClubId?.get(club.id) ?? Number(club.seasonPoints ?? 0);
+      return {
+        clubId: club.id,
+        division: resolveClubDivision(club.division),
+        effectivePoints,
+        memberCount,
+        createdAt: club.createdAt,
+      };
+    });
+
+    scored.sort((a, b) => {
+      if (a.division !== b.division) return a.division - b.division;
+      if (a.effectivePoints !== b.effectivePoints) {
+        return b.effectivePoints - a.effectivePoints;
+      }
+      if (a.memberCount !== b.memberCount) return b.memberCount - a.memberCount;
+      return a.createdAt.localeCompare(b.createdAt);
+    });
+
+    const rankingMap = new Map<string, number>();
+    const pointsMap = new Map<string, number>();
+    scored.forEach((entry, idx) => {
+      rankingMap.set(entry.clubId, idx + 1);
+      pointsMap.set(entry.clubId, entry.effectivePoints);
+    });
+    return { rankingMap, pointsMap };
+  }
+
   public createClub(
     actor: ActorIdentity,
-    rawInput: z.infer<typeof CreateClubSchema>
+    rawInput: z.input<typeof CreateClubSchema>
   ): ClubRecord {
     const input = CreateClubSchema.parse(rawInput);
     const db = this.readDb();
@@ -279,23 +369,28 @@ export class ClubStore {
       accentColor: input.accentColor,
       hallTheme: input.hallTheme,
       visibility: input.visibility,
+      language: input.language,
+      minLevel: input.minLevel,
+      division: 5,
+      maxMembers: CLUB_MAX_MEMBERS,
+      seasonPoints: 0,
       ownerAccountId: actor.accountId,
       createdAt: now,
       updatedAt: now,
     };
 
-    const ownerMember: ClubMember = {
+    const founderMember: ClubMember = {
       id: crypto.randomUUID(),
       clubId: club.id,
       accountId: actor.accountId,
       handle: actor.handle,
       displayName: actor.displayName,
-      role: "owner",
+      role: "captain",
       joinedAt: now,
     };
 
     db.clubs.unshift(club);
-    db.members.unshift(ownerMember);
+    db.members.unshift(founderMember);
     this.pushActivity(
       db,
       club.id,
@@ -307,13 +402,18 @@ export class ClubStore {
     return club;
   }
 
-  public listClubs(viewerAccountId?: string, query?: string): {
+  public listClubs(
+    viewerAccountId?: string,
+    query?: string,
+    seasonPointsByClubId?: Map<string, number>
+  ): {
     myClubs: ClubSummary[];
     discoverClubs: ClubSummary[];
   } {
     const db = this.readDb();
     const q = (query ?? "").trim().toLowerCase();
     const nowMs = Date.now();
+    const { rankingMap, pointsMap } = this.computeRankings(db, seasonPointsByClubId);
 
     const toSummary = (club: ClubRecord): ClubSummary => {
       const members = db.members.filter((m) => m.clubId === club.id);
@@ -323,7 +423,11 @@ export class ClubStore {
       return {
         ...club,
         memberCount: members.length,
+        maxMembers: club.maxMembers || CLUB_MAX_MEMBERS,
         onlineCount: this.activePresenceForClub(db, club.id, nowMs).length,
+        division: resolveClubDivision(club.division),
+        ranking: rankingMap.get(club.id) ?? 1,
+        seasonPoints: pointsMap.get(club.id) ?? 0,
         viewerRole: viewer?.role,
       };
     };
@@ -332,7 +436,10 @@ export class ClubStore {
       !q ||
       c.name.toLowerCase().includes(q) ||
       c.tag.toLowerCase().includes(q) ||
-      c.motto.toLowerCase().includes(q);
+      c.motto.toLowerCase().includes(q) ||
+      (c.language ?? "").toLowerCase().includes(q);
+
+    const byRanking = (a: ClubSummary, b: ClubSummary) => a.ranking - b.ranking;
 
     const myClubs = viewerAccountId
       ? db.clubs
@@ -342,11 +449,13 @@ export class ClubStore {
               matchesQuery(c)
           )
           .map(toSummary)
+          .sort(byRanking)
       : [];
 
     const discoverClubs = db.clubs
       .filter((c) => c.visibility === "public" && matchesQuery(c))
-      .map(toSummary);
+      .map(toSummary)
+      .sort(byRanking);
 
     return { myClubs, discoverClubs };
   }
@@ -379,11 +488,13 @@ export class ClubStore {
     }
 
     const canManageInvites = Boolean(
-      member && (member.role === "owner" || member.role === "captain" || member.role === "recruiter")
+      member && (isCaptainRole(member.role) || member.role === "recruiter")
     );
+    const { rankingMap } = this.computeRankings(db);
 
     return {
       club,
+      ranking: rankingMap.get(club.id) ?? 1,
       viewerRole: member?.role,
       members: db.members.filter((m) => m.clubId === club.id),
       presence: this.activePresenceForClub(db, club.id),
@@ -401,12 +512,12 @@ export class ClubStore {
   public updateClub(
     slug: string,
     actorAccountId: string,
-    rawPatch: z.infer<typeof UpdateClubSchema>
+    rawPatch: z.input<typeof UpdateClubSchema>
   ): ClubRecord {
     const patch = UpdateClubSchema.parse(rawPatch);
     const db = this.readDb();
     const club = this.requireClubBySlug(db, slug);
-    this.assertRole(db, club.id, actorAccountId, ["owner"]);
+    this.assertRole(db, club.id, actorAccountId, ["owner", "captain"]);
 
     Object.assign(club, patch, { updatedAt: new Date().toISOString() });
     this.writeDb(db);
@@ -444,6 +555,23 @@ export class ClubStore {
 
     if (this.getMember(db, club.id, actor.accountId)) {
       return { joined: true, pendingApproval: false, clubSlug: club.slug };
+    }
+
+    const currentMembers = db.members.filter((m) => m.clubId === club!.id);
+    const maxCap = club.maxMembers || CLUB_MAX_MEMBERS;
+    if (currentMembers.length >= maxCap) {
+      throw new ClubError(
+        `Este club ya ha alcanzado el límite máximo de ${maxCap} miembros.`,
+        409
+      );
+    }
+
+    const actorLevel = Number.isFinite(actor.level) ? Number(actor.level) : 1;
+    if (club.minLevel > 0 && actorLevel < club.minLevel) {
+      throw new ClubError(
+        `Este club requiere al menos Nivel ${club.minLevel} para unirse (tu nivel actual es ${actorLevel}).`,
+        403
+      );
     }
 
     if (!invitation && club.visibility === "closed") {
@@ -584,6 +712,14 @@ export class ClubStore {
     req.reviewedBy = actorAccountId;
 
     if (approve && !this.getMember(db, club.id, req.accountId)) {
+      const currentMembers = db.members.filter((m) => m.clubId === club.id);
+      const maxCap = club.maxMembers || CLUB_MAX_MEMBERS;
+      if (currentMembers.length >= maxCap) {
+        throw new ClubError(
+          `Este club ya ha alcanzado el límite máximo de ${maxCap} miembros.`,
+          409
+        );
+      }
       db.members.push({
         id: crypto.randomUUID(),
         clubId: club.id,
@@ -621,12 +757,15 @@ export class ClubStore {
   ): ClubMember {
     const db = this.readDb();
     const club = this.requireClubBySlug(db, slug);
-    this.assertRole(db, club.id, actorAccountId, ["owner"]);
+    const actor = this.assertRole(db, club.id, actorAccountId, ["owner", "captain"]);
 
     const target = this.getMember(db, club.id, targetAccountId);
     if (!target) throw new ClubError("Miembro no encontrado.", 404);
     if (target.role === "owner") {
-      throw new ClubError("Usa la transferencia de propiedad para cambiar al propietario.", 400);
+      throw new ClubError("No se puede cambiar el rol del fundador del club.", 403);
+    }
+    if (actor.role !== "owner" && roleRank(target.role) >= roleRank(actor.role)) {
+      throw new ClubError("No puedes modificar el rango de otro Capitán.", 403);
     }
 
     target.role = newRole;
@@ -635,7 +774,7 @@ export class ClubStore {
       club.id,
       "role_changed",
       target.handle,
-      `@${target.handle} ahora tiene el rol ${newRole}`
+      `@${target.handle} ahora tiene el rol ${newRole === "captain" ? "Capitán" : newRole}`
     );
     this.writeDb(db);
     return target;
@@ -648,7 +787,7 @@ export class ClubStore {
   ): void {
     const db = this.readDb();
     const club = this.requireClubBySlug(db, slug);
-    const currentOwner = this.assertRole(db, club.id, actorAccountId, ["owner"]);
+    const currentOwner = this.assertRole(db, club.id, actorAccountId, ["owner", "captain"]);
     const target = this.getMember(db, club.id, targetAccountId);
     if (!target) throw new ClubError("Miembro destino no encontrado.", 404);
 
@@ -661,7 +800,7 @@ export class ClubStore {
       club.id,
       "role_changed",
       target.handle,
-      `@${target.handle} es el nuevo propietario del club`
+      `@${target.handle} es el nuevo Capitán fundador del club`
     );
     this.writeDb(db);
   }
@@ -674,12 +813,12 @@ export class ClubStore {
   ): void {
     const db = this.readDb();
     const club = this.requireClubBySlug(db, slug);
-    this.assertRole(db, club.id, actorAccountId, ["owner", "captain"]);
+    const actor = this.assertRole(db, club.id, actorAccountId, ["owner", "captain"]);
 
     const target = this.getMember(db, club.id, targetAccountId);
     if (!target) throw new ClubError("Miembro no encontrado.", 404);
-    if (target.role === "owner") {
-      throw new ClubError("No se puede silenciar al propietario del club.", 403);
+    if (roleRank(target.role) >= roleRank(actor.role)) {
+      throw new ClubError("No puedes silenciar a un miembro de tu mismo rango o superior.", 403);
     }
     target.mutedUntil =
       minutes > 0 ? new Date(Date.now() + minutes * 60 * 1000).toISOString() : undefined;
@@ -698,12 +837,12 @@ export class ClubStore {
   public kickMember(slug: string, actorAccountId: string, targetAccountId: string): void {
     const db = this.readDb();
     const club = this.requireClubBySlug(db, slug);
-    this.assertRole(db, club.id, actorAccountId, ["owner", "captain"]);
+    const actor = this.assertRole(db, club.id, actorAccountId, ["owner", "captain"]);
 
     const target = this.getMember(db, club.id, targetAccountId);
     if (!target) throw new ClubError("Miembro no encontrado.", 404);
-    if (target.role === "owner") {
-      throw new ClubError("No se puede expulsar al propietario del club.", 403);
+    if (roleRank(target.role) >= roleRank(actor.role)) {
+      throw new ClubError("Solo puedes expulsar a jugadores de menor rango.", 403);
     }
     db.members = db.members.filter(
       (m) => !(m.clubId === club.id && m.accountId === targetAccountId)
@@ -718,11 +857,19 @@ export class ClubStore {
     if (!member) return;
 
     const clubMembers = db.members.filter((m) => m.clubId === club.id);
-    if (member.role === "owner" && clubMembers.length > 1) {
-      throw new ClubError(
-        "Transfiere la propiedad del club a otro miembro antes de abandonarlo.",
-        400
+    if (isCaptainRole(member.role) && clubMembers.length > 1) {
+      const otherCaptains = clubMembers.filter(
+        (m) => m.accountId !== actorAccountId && isCaptainRole(m.role)
       );
+      if (otherCaptains.length === 0) {
+        throw new ClubError(
+          "Asciende a otro miembro a Capitán antes de abandonar el club.",
+          400
+        );
+      }
+      if (club.ownerAccountId === actorAccountId) {
+        club.ownerAccountId = otherCaptains[0].accountId;
+      }
     }
 
     db.members = db.members.filter(

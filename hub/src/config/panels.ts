@@ -14,6 +14,7 @@ export interface HubPanelConfig {
   order: number;
   anchorDesktop: [number, number, number];
   accentHex: string;
+  requiresAuth?: boolean;
   badge?: Record<HubLang, string>;
   title: Record<HubLang, string>;
   subtitle: Record<HubLang, string>;
@@ -40,6 +41,7 @@ export const HUB_PANELS: readonly HubPanelConfig[] = [
     order: 1,
     anchorDesktop: [-1.72, 1.10, 0.42],
     accentHex: "#a78bfa",
+    requiresAuth: true,
     badge: { es: "SALA 3D", en: "3D ROOM" },
     title: { es: "MI CLUB", en: "MY CLUB" },
     subtitle: {
@@ -54,6 +56,7 @@ export const HUB_PANELS: readonly HubPanelConfig[] = [
     order: 2,
     anchorDesktop: [-1.46, 0.66, 0.30],
     accentHex: "#f59e0b",
+    requiresAuth: true,
     title: { es: "COMPETICIONES", en: "COMPETITIONS" },
     subtitle: {
       es: "Torneos, temporadas y rankings separados VR/web",

@@ -6,12 +6,14 @@ import { ArrowRight, Sparkles, Gamepad2, Glasses } from "lucide-react";
 
 interface DiscoverSectionProps {
   lang: HubLang;
+  authenticated?: boolean;
   onNavigate: (section: HubSectionId) => void;
   onOpenBeta: () => void;
 }
 
 export function DiscoverSection({
   lang,
+  authenticated = false,
   onNavigate,
   onOpenBeta,
 }: DiscoverSectionProps) {
@@ -109,13 +111,15 @@ export function DiscoverSection({
               ? "Rivales IA y personalidades del universo CrazyPP"
               : "AI Rivals & Personalities of CrazyPP"}
           </h3>
-          <button
-            type="button"
-            onClick={() => onNavigate("club")}
-            className="cpp-focus-ring text-xs font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer"
-          >
-            {lang === "es" ? "Descubrir clubes →" : "Discover clubs →"}
-          </button>
+          {authenticated && (
+            <button
+              type="button"
+              onClick={() => onNavigate("club")}
+              className="cpp-focus-ring text-xs font-semibold text-cyan-300 hover:text-cyan-200 cursor-pointer"
+            >
+              {lang === "es" ? "Descubrir clubes →" : "Discover clubs →"}
+            </button>
+          )}
         </div>
         <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
           {showcase.rivals.map((rival) => {

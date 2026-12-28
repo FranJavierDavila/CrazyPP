@@ -39,7 +39,10 @@ export async function PATCH(
       return NextResponse.json({ error: err.message }, { status: err.statusCode });
     }
     if (err instanceof ZodError) {
-      return NextResponse.json({ error: "Parámetros inválidos." }, { status: 400 });
+      return NextResponse.json(
+        { error: err.issues[0]?.message || "Parámetros inválidos." },
+        { status: 400 }
+      );
     }
     return NextResponse.json({ error: "Error actualizando club." }, { status: 400 });
   }

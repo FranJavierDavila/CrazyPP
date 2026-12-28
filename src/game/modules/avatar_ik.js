@@ -803,6 +803,27 @@ export function createSkinnedAvatarSystem(THREE) {
   const _qMcDiff = new THREE.Quaternion();
   const _vMcOffHandPos = new THREE.Vector3();
   const _vMcGazeHeadW = new THREE.Vector3();
+  /* RISA3 · temporales preasignados para límite anatómico de muñeca y
+   * guardia anti-interpenetración pala↔cuerpo / pala↔mesa (CERO allocs) */
+  const _qMcHandPre = new THREE.Quaternion();
+  const _vGSpA = new THREE.Vector3();
+  const _vGSpB = new THREE.Vector3();
+  const _vGSeg = new THREE.Vector3();
+  const _vGClose = new THREE.Vector3();
+  const _vGPt = new THREE.Vector3();
+  const _vGPush = new THREE.Vector3();
+  const _vGPushTmp = new THREE.Vector3();
+  const _vGHandW = new THREE.Vector3();
+  const _vGElbowW = new THREE.Vector3();
+  const _vGShW = new THREE.Vector3();
+  const _vGFwdW = new THREE.Vector3();
+  const _vGLatW = new THREE.Vector3();
+  const _vGPole = new THREE.Vector3();
+  const _vGEik = new THREE.Vector3();
+  const _vGWik = new THREE.Vector3();
+  const _vGBladeDir = new THREE.Vector3();
+  const _vGForeDir = new THREE.Vector3();
+  const _qGHandUp = new THREE.Quaternion();
 
   /**
    * Resuelve IK analítico de 2 huesos en coordenadas de mundo.
@@ -5823,6 +5844,7 @@ export function createSkinnedAvatarSystem(THREE) {
           root.updateMatrixWorld(true);
         }
       }
+      if (!vrTrack && palaClonVisual && ctx) _guardPalaCuerpoYMesa(ctx);
       } finally {
         if (_savedParent) {
           root.parent = _savedParent;
@@ -8231,6 +8253,7 @@ export function createSkinnedAvatarSystem(THREE) {
         //    evitando plegar la pala en bolas extremas al límite del alcance (side_net).
         if (pass === 1 && wFace > 0.02 && ctx.paddleForehandNormalW &&
             ctx.paddleForehandNormalW.lengthSq() > 0.5 && dom.hand.parent) {
+          _qMcHandPre.copy(dom.hand.quaternion);
           updateBoneChain(_chainDomHand);
           palaClonVisual.getWorldQuaternion(_qClonW);
           _vDirW.set(0, 0, 1).applyQuaternion(_qClonW).normalize();
@@ -8247,7 +8270,7 @@ export function createSkinnedAvatarSystem(THREE) {
           if (absEdge > 0.12 && wFace > 0.08) {
             const edgeK = THREE.MathUtils.clamp((absEdge - 0.12) / 0.34, 0, 1);
             const rawTwist = Math.atan2(cE, cF);
-            const maxTwist = THREE.MathUtils.lerp(0.45, 1.45, edgeK);
+            const maxTwist = THREE.MathUtils.lerp(0.38, 0.85, edgeK);
             const gainTwist = THREE.MathUtils.lerp(0.45, 0.96, edgeK) * wFaceSq;
             const twistStep = THREE.MathUtils.clamp(rawTwist, -maxTwist, maxTwist) * gainTwist;
             if (Math.abs(twistStep) > 0.015) {
@@ -8272,7 +8295,7 @@ export function createSkinnedAvatarSystem(THREE) {
             const shTgtRatio = _vMcReachS.distanceTo(_vMcSpineTmp) / Math.max(0.01, maxArmLen);
             const reachSlack = THREE.MathUtils.clamp((1.22 - shTgtRatio) / 0.14, 0, 1);
             const pitchErr = reachSlack * THREE.MathUtils.clamp((0.95 - dotAfter) / 0.38, 0, 1);
-            const maxAngF = THREE.MathUtils.lerp(0.50, 1.40, pitchErr);
+            const maxAngF = THREE.MathUtils.lerp(0.35, 0.72, pitchErr);
             const gainF = THREE.MathUtils.lerp(0.40, 0.96, pitchErr) * wFaceSq;
             const fracF = (angF > maxAngF ? (maxAngF / angF) : 1.0) * gainF;
             _qMcIkTmp.set(0, 0, 0, 1).slerp(_qDeltaW, fracF);
@@ -8283,6 +8306,30 @@ export function createSkinnedAvatarSystem(THREE) {
             dom.hand.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
             updateBoneChain(_chainDomHand);
           }
+          // RISA3 · Límite anatómico total de muñeca (<= 0.72 rad) y anti-plegado atrás
+          const dotTot = Math.abs(THREE.MathUtils.clamp(dom.hand.quaternion.dot(_qMcHandPre), -1, 1));
+          const angTot = 2 * Math.acos(dotTot);
+          if (angTot > 0.72 && angTot > 1e-4) {
+            _qMcIkTmp.copy(dom.hand.quaternion);
+            dom.hand.quaternion.copy(_qMcHandPre).slerp(_qMcIkTmp, 0.72 / angTot).normalize();
+            updateBoneChain(_chainDomHand);
+          }
+          dom.foreArm.getWorldPosition(_vGElbowW);
+          dom.hand.getWorldPosition(_vGHandW);
+          _vGForeDir.subVectors(_vGHandW, _vGElbowW);
+          if (_vGForeDir.lengthSq() > 1e-6) {
+            _vGForeDir.normalize();
+            for (let fb = 0; fb < 2; fb++) {
+              _vMcReachB.set(bOffX, bOffY, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
+              _vGBladeDir.subVectors(_vMcReachB, _vGHandW);
+              if (_vGBladeDir.lengthSq() < 1e-6) break;
+              _vGBladeDir.normalize();
+              if (_vGForeDir.dot(_vGBladeDir) >= 0.30) break;
+              _qMcIkTmp.copy(dom.hand.quaternion);
+              dom.hand.quaternion.copy(_qMcHandPre).slerp(_qMcIkTmp, fb === 0 ? 0.5 : 0.0).normalize();
+              updateBoneChain(_chainDomHand);
+            }
+          }
         }
       }
 
@@ -8291,6 +8338,223 @@ export function createSkinnedAvatarSystem(THREE) {
         _vMcReachB.set(bOffX, bOffY, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
         _vMcPostOffW.subVectors(_vMcReachB, _vMcClipBladeW);
         _mcPostOffValid = true;
+      }
+    }
+
+    /* RISA3 · GUARDIA ANTI-INTERPENETRACIÓN PALA↔CUERPO Y PALA↔MESA
+     * (cero allocations por frame): corre justo antes de congelar/renderizar
+     * para que el aviso de superpoder jamás congele un avatar atravesado. */
+    function _guardPalaCuerpoYMesa(ctx) {
+      const dom = getArmChain(true);
+      if (!dom.arm || !dom.foreArm || !dom.hand || !dom.arm.parent || !dom.foreArm.parent) return;
+      const sp0 = bones['mixamorig:Spine'];
+      const sp1 = bones['mixamorig:Spine1'];
+      const sp2 = bones['mixamorig:Spine2'];
+      const head = bones['mixamorig:Head'];
+      if (!sp0 && !sp1 && !sp2) return;
+
+      let bOffX = 0, bOffY = 0.1165, bOffZ = 0;
+      try {
+        const Gc = (typeof window !== 'undefined') ? window.__PP_PADDLE_GEOM : null;
+        if (Gc && Gc.calibrated) {
+          bOffX = Gc.bladeOffX; bOffY = Gc.bladeOffY; bOffZ = Gc.bladeOffZ;
+        }
+      } catch (eGc) { /* headless */ }
+
+      const halfW = ctx.tableHalfWidth ?? 0.7625;
+      const halfL = ctx.tableHalfLength ?? 1.37;
+      const cZ = ctx.tableCenterZ ?? -1.6;
+      const tTopY = ctx.tableTopY ?? 0.76;
+
+      if (sp0) sp0.getWorldPosition(_vGSpA);
+      else sp1.getWorldPosition(_vGSpA);
+      _vGSpA.y -= 0.08;
+      if (head) {
+        head.getWorldPosition(_vGSpB);
+        _vGSpB.y += 0.05;
+      } else {
+        (sp2 || sp1 || sp0).getWorldPosition(_vGSpB);
+        _vGSpB.y += 0.25;
+      }
+      _vGSeg.subVectors(_vGSpB, _vGSpA);
+      const segLenSq = Math.max(1e-6, _vGSeg.lengthSq());
+
+      root.getWorldQuaternion(_qRootW);
+      _vGFwdW.set(0, 0, 1).applyQuaternion(_qRootW).normalize();
+      _vGLatW.set(domSideX, 0, 0).applyQuaternion(_qRootW).normalize();
+
+      const maxArmR = (lensDom.upper + lensDom.fore) * 0.97;
+
+      for (let pass = 0; pass < 2; pass++) {
+        if (pass > 0) updateBoneChain(_chainDomArm);
+        dom.arm.getWorldPosition(_vGShW);
+        dom.foreArm.getWorldPosition(_vGElbowW);
+        dom.hand.getWorldPosition(_vGHandW);
+
+        let pushTableY = 0;
+        let maxBodyLenSq = 0;
+        _vGPush.set(0, 0, 0);
+
+        // Codo contra la mesa
+        if (Math.abs(_vGElbowW.x) < halfW + 0.045 && Math.abs(_vGElbowW.z - cZ) < halfL + 0.045) {
+          const eNeed = (tTopY + 0.040) - _vGElbowW.y;
+          if (eNeed > pushTableY) pushTableY = eNeed;
+        }
+
+        // Codo contra cápsula torso-cabeza
+        let elbowInTorso = false;
+        {
+          let tE = ((_vGElbowW.x - _vGSpA.x) * _vGSeg.x + (_vGElbowW.y - _vGSpA.y) * _vGSeg.y + (_vGElbowW.z - _vGSpA.z) * _vGSeg.z) / segLenSq;
+          if (tE < 0) tE = 0; else if (tE > 1) tE = 1;
+          _vGClose.copy(_vGSpA).addScaledVector(_vGSeg, tE);
+          if (_vGElbowW.distanceTo(_vGClose) < 0.175) elbowInTorso = true;
+        }
+
+        // 5 puntos de control: muñeca, centro de goma, punta, borde izq, borde der
+        for (let pi = 0; pi < 5; pi++) {
+          let rBody, minTC;
+          if (pi === 0) {
+            _vGPt.copy(_vGHandW);
+            rBody = 0.205; minTC = 0.028;
+          } else if (pi === 1) {
+            _vGPt.set(bOffX, bOffY, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
+            rBody = 0.240; minTC = 0.022;
+          } else if (pi === 2) {
+            _vGPt.set(bOffX, bOffY + 0.082, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
+            rBody = 0.230; minTC = 0.020;
+          } else if (pi === 3) {
+            _vGPt.set(bOffX - 0.078, bOffY, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
+            rBody = 0.225; minTC = 0.020;
+          } else {
+            _vGPt.set(bOffX + 0.078, bOffY, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
+            rBody = 0.225; minTC = 0.020;
+          }
+
+          // A) Mesa
+          if (Math.abs(_vGPt.x) < halfW + 0.045 && Math.abs(_vGPt.z - cZ) < halfL + 0.045) {
+            const needY = (tTopY + minTC) - _vGPt.y;
+            if (needY > pushTableY) pushTableY = needY;
+          }
+
+          // B) Cápsula torso-cabeza
+          let tP = ((_vGPt.x - _vGSpA.x) * _vGSeg.x + (_vGPt.y - _vGSpA.y) * _vGSeg.y + (_vGPt.z - _vGSpA.z) * _vGSeg.z) / segLenSq;
+          if (tP < 0) tP = 0; else if (tP > 1) tP = 1;
+          _vGClose.copy(_vGSpA).addScaledVector(_vGSeg, tP);
+          _vGPushTmp.subVectors(_vGPt, _vGClose);
+          const dP = _vGPushTmp.length();
+          if (dP < rBody) {
+            if (dP > 0.02) {
+              _vGPushTmp.multiplyScalar(1 / dP);
+            } else {
+              _vGPushTmp.copy(_vGFwdW).multiplyScalar(0.78).addScaledVector(_vGLatW, 0.62).normalize();
+            }
+            if (_vGPushTmp.dot(_vGFwdW) < 0.35) {
+              _vGPushTmp.lerp(_vGFwdW, 0.65).addScaledVector(_vGLatW, 0.38);
+              if (_vGPushTmp.lengthSq() > 1e-6) _vGPushTmp.normalize();
+              else _vGPushTmp.copy(_vGFwdW);
+            }
+            const mag = (rBody - dP) + 0.012;
+            _vGPushTmp.multiplyScalar(mag);
+            const lSq = _vGPushTmp.lengthSq();
+            if (lSq > maxBodyLenSq) {
+              maxBodyLenSq = lSq;
+              _vGPush.copy(_vGPushTmp);
+            }
+          }
+        }
+
+        if (pushTableY <= 0.002 && maxBodyLenSq <= 4e-6 && !elbowInTorso) break;
+
+        _vGHandW.add(_vGPush);
+        _vGHandW.y += pushTableY;
+        if (Math.abs(_vGHandW.x) < halfW + 0.045 && Math.abs(_vGHandW.z - cZ) < halfL + 0.045) {
+          _vGHandW.y = Math.max(_vGHandW.y, tTopY + 0.045);
+        }
+
+        // Nunca detrás del torso en local de root
+        _vLocalTmp.copy(_vGHandW);
+        root.worldToLocal(_vLocalTmp);
+        if (_vLocalTmp.z < 0.06) {
+          _vLocalTmp.z = 0.06;
+          _vGHandW.copy(_vLocalTmp);
+          root.localToWorld(_vGHandW);
+        }
+
+        // Respetar alcance máximo del brazo
+        _vGPushTmp.subVectors(_vGHandW, _vGShW);
+        const dSh = _vGPushTmp.length();
+        if (dSh > maxArmR && dSh > 1e-5) {
+          _vGHandW.copy(_vGShW).addScaledVector(_vGPushTmp, maxArmR / dSh);
+        }
+
+        // Polo seguro del codo (afuera y abajo)
+        _vGPole.set(domSideX * 0.68, -0.62, -0.20).applyQuaternion(_qRootW).normalize();
+        if (!elbowInTorso) {
+          _vGForeDir.subVectors(_vGElbowW, _vGShW);
+          if (_vGForeDir.lengthSq() > 1e-6) {
+            _vGForeDir.normalize();
+            _vGPole.lerp(_vGForeDir, 0.45);
+            if (_vGPole.lengthSq() > 1e-6) _vGPole.normalize();
+          }
+        }
+
+        solveTwoBoneWorld(_vGShW, _vGHandW, _vGPole, lensDom.upper, lensDom.fore, _vGEik, _vGWik);
+
+        _vDirW.subVectors(_vGElbowW, _vGShW);
+        _vTmp1.subVectors(_vGEik, _vGShW);
+        if (_vDirW.lengthSq() > 1e-8 && _vTmp1.lengthSq() > 1e-8) {
+          _vDirW.normalize();
+          _vTmp1.normalize();
+          _qDeltaW.setFromUnitVectors(_vDirW, _vTmp1);
+          dom.arm.getWorldQuaternion(_qDesiredWorldW);
+          _qDesiredWorldW.premultiply(_qDeltaW);
+          dom.arm.parent.getWorldQuaternion(_qParentW);
+          _qParentInvW.copy(_qParentW).invert();
+          dom.arm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
+          updateBoneChain(_chainDomArm);
+        }
+
+        dom.foreArm.getWorldPosition(_vGElbowW);
+        dom.hand.getWorldPosition(_vGHandW);
+        _vDirW.subVectors(_vGHandW, _vGElbowW);
+        _vTmp1.subVectors(_vGWik, _vGElbowW);
+        if (_vDirW.lengthSq() > 1e-8 && _vTmp1.lengthSq() > 1e-8) {
+          _vDirW.normalize();
+          _vTmp1.normalize();
+          _qDeltaW.setFromUnitVectors(_vDirW, _vTmp1);
+          dom.foreArm.getWorldQuaternion(_qDesiredWorldW);
+          _qDesiredWorldW.premultiply(_qDeltaW);
+          dom.foreArm.parent.getWorldQuaternion(_qParentW);
+          _qParentInvW.copy(_qParentW).invert();
+          dom.foreArm.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
+          updateBoneChain(_chainDomArm);
+        }
+      }
+
+      // D) Si la punta de la hoja sigue bajo la mesa, elevar muñeca ligeramente (<= 0.45 rad)
+      updateBoneChain(_chainDomHand);
+      _vGPt.set(bOffX, bOffY + 0.082, bOffZ).applyMatrix4(palaClonVisual.matrixWorld);
+      if (Math.abs(_vGPt.x) < halfW + 0.045 && Math.abs(_vGPt.z - cZ) < halfL + 0.045 &&
+          _vGPt.y < tTopY + 0.015 && dom.hand.parent) {
+        dom.hand.getWorldPosition(_vGHandW);
+        _vGBladeDir.subVectors(_vGPt, _vGHandW);
+        const bladeLen = _vGBladeDir.length();
+        if (bladeLen > 0.03) {
+          _vGBladeDir.multiplyScalar(1 / bladeLen);
+          const needSin = THREE.MathUtils.clamp((tTopY + 0.018 - _vGPt.y) / bladeLen, 0, 0.44);
+          const angUp = Math.min(0.45, Math.asin(needSin));
+          _vGPushTmp.set(_vGBladeDir.z, 0, -_vGBladeDir.x); // cross(bladeDir, (0,1,0))
+          if (_vGPushTmp.lengthSq() > 1e-6 && angUp > 0.01) {
+            _vGPushTmp.normalize();
+            _qGHandUp.setFromAxisAngle(_vGPushTmp, angUp);
+            dom.hand.getWorldQuaternion(_qDesiredWorldW);
+            _qDesiredWorldW.premultiply(_qGHandUp);
+            dom.hand.parent.getWorldQuaternion(_qParentW);
+            _qParentInvW.copy(_qParentW).invert();
+            dom.hand.quaternion.copy(_qParentInvW).multiply(_qDesiredWorldW).normalize();
+            updateBoneChain(_chainDomHand);
+          }
+        }
       }
     }
 

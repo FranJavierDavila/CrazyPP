@@ -34,7 +34,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
-  getCore, assetURL, congela, descongela,
+  getCore, assetURL, congela, descongela, esGolpeoRivalAhora,
   createSfx, createMusic, createPowerSign, createRival, createCartel,
 } from '../sdk/champ_sdk.js';
 
@@ -519,10 +519,10 @@ class PlantillaPoderes {
     if (this.cd > 0) { this.cd -= dt; return; }
     if (r.state !== 'rally' || this.ctrl.pruebaActiva()) return;
     if ((r.rallyHits || 0) < this.T.minRallyHits) return;
-    const b = this.game.ball;
-    if (!b || !(b.vel.z > 0.35)) return;
     if (this.T.bolsa === 'rotatoria' && this.rallyFired) return;
     this.garantiaT -= dt;
+    // Regla estricta: el superpoder SOLO nace en el golpeo exacto del rival.
+    if (!esGolpeoRivalAhora(this.game)) return;
     const p0 = this._elegirPico();
     const chance = (p0 && p0.chance != null) ? p0.chance : this.T.chance;
     if (this.garantiaT <= 0 || Math.random() < chance) { this.garantiaT = this.T.garantiaS; this.disparar(); }

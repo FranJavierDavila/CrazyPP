@@ -128,7 +128,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';   // v2.74: pis
 // patrón de congelado (v2.40): ese patrón vive ahora en el SDK y el módulo
 // lo usa de allí — una sola fuente para la familia. Sin SFX mp3 propios
 // (los sonidos del rival van por el núcleo vía manifest "sounds").
-import { createPowerSign, congela, getCore } from '../sdk/champ_sdk.js';
+import { createPowerSign, congela, esGolpeoRivalAhora, getCore } from '../sdk/champ_sdk.js';
 
 // Puente de SOLO LECTURA con el núcleo (window.__PP_CORE)
 // v3.6.2-SDK2: el puente vive en el SDK (getCore) — una sola fuente.
@@ -2619,10 +2619,16 @@ class ArcadeArkanoid {
     try {
       const sndL = window.__PP_ARCADE_DATA && window.__PP_ARCADE_DATA.sounds;
       if (sndL && g.audio && g.audio.ctx && g.audio._playRivalBuffer) {
-        if (sndL.laugh && !(g.audio._rivalBufs && g.audio._rivalBufs['laugh|' + sndL.laugh])) {
-          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => g.audio.ctx.decodeAudioData(ab.slice(0))).then((buf) => {
+        const kL = 'laugh|' + sndL.laugh;
+        const actxL = g.audio.ctx;
+        const curL = g.audio._rivalBufs && g.audio._rivalBufs[kL];
+        if (sndL.laugh && (!curL || curL.ctx !== actxL || (!curL.buf && !curL.busy))) {
+          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => actxL.decodeAudioData(ab.slice(0))).then((buf) => {
             g.audio._rivalBufs = g.audio._rivalBufs || {};
-            g.audio._rivalBufs['laugh|' + sndL.laugh] = { ctx: g.audio.ctx, buf, busy: false };
+            const nowL = g.audio._rivalBufs[kL];
+            if (!nowL || nowL.ctx !== actxL || (!nowL.buf && !nowL.busy)) {
+              g.audio._rivalBufs[kL] = { ctx: actxL, buf, busy: false };
+            }
           }).catch(() => {});
         }
       }
@@ -3106,10 +3112,16 @@ class ArcadeController {
     try {
       const sndL = window.__PP_ARCADE_DATA && window.__PP_ARCADE_DATA.sounds;
       if (sndL && g.audio && g.audio.ctx && g.audio._playRivalBuffer) {
-        if (sndL.laugh && !(g.audio._rivalBufs && g.audio._rivalBufs['laugh|' + sndL.laugh])) {
-          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => g.audio.ctx.decodeAudioData(ab.slice(0))).then((buf) => {
+        const kL = 'laugh|' + sndL.laugh;
+        const actxL = g.audio.ctx;
+        const curL = g.audio._rivalBufs && g.audio._rivalBufs[kL];
+        if (sndL.laugh && (!curL || curL.ctx !== actxL || (!curL.buf && !curL.busy))) {
+          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => actxL.decodeAudioData(ab.slice(0))).then((buf) => {
             g.audio._rivalBufs = g.audio._rivalBufs || {};
-            g.audio._rivalBufs['laugh|' + sndL.laugh] = { ctx: g.audio.ctx, buf, busy: false };
+            const nowL = g.audio._rivalBufs[kL];
+            if (!nowL || nowL.ctx !== actxL || (!nowL.buf && !nowL.busy)) {
+              g.audio._rivalBufs[kL] = { ctx: actxL, buf, busy: false };
+            }
           }).catch(() => {});
         }
       }
@@ -3170,10 +3182,16 @@ class ArcadeController {
     try {
       const sndL = window.__PP_ARCADE_DATA && window.__PP_ARCADE_DATA.sounds;
       if (sndL && g.audio && g.audio.ctx && g.audio._playRivalBuffer) {
-        if (sndL.laugh && !(g.audio._rivalBufs && g.audio._rivalBufs['laugh|' + sndL.laugh])) {
-          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => g.audio.ctx.decodeAudioData(ab.slice(0))).then((buf) => {
+        const kL = 'laugh|' + sndL.laugh;
+        const actxL = g.audio.ctx;
+        const curL = g.audio._rivalBufs && g.audio._rivalBufs[kL];
+        if (sndL.laugh && (!curL || curL.ctx !== actxL || (!curL.buf && !curL.busy))) {
+          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => actxL.decodeAudioData(ab.slice(0))).then((buf) => {
             g.audio._rivalBufs = g.audio._rivalBufs || {};
-            g.audio._rivalBufs['laugh|' + sndL.laugh] = { ctx: g.audio.ctx, buf, busy: false };
+            const nowL = g.audio._rivalBufs[kL];
+            if (!nowL || nowL.ctx !== actxL || (!nowL.buf && !nowL.busy)) {
+              g.audio._rivalBufs[kL] = { ctx: actxL, buf, busy: false };
+            }
           }).catch(() => {});
         }
       }
@@ -3458,10 +3476,16 @@ class ArcadeController {
     try {
       const sndL = window.__PP_ARCADE_DATA && window.__PP_ARCADE_DATA.sounds;
       if (sndL && g.audio && g.audio.ctx && g.audio._playRivalBuffer) {
-        if (sndL.laugh && !(g.audio._rivalBufs && g.audio._rivalBufs['laugh|' + sndL.laugh])) {
-          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => g.audio.ctx.decodeAudioData(ab.slice(0))).then((buf) => {
+        const kL = 'laugh|' + sndL.laugh;
+        const actxL = g.audio.ctx;
+        const curL = g.audio._rivalBufs && g.audio._rivalBufs[kL];
+        if (sndL.laugh && (!curL || curL.ctx !== actxL || (!curL.buf && !curL.busy))) {
+          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => actxL.decodeAudioData(ab.slice(0))).then((buf) => {
             g.audio._rivalBufs = g.audio._rivalBufs || {};
-            g.audio._rivalBufs['laugh|' + sndL.laugh] = { ctx: g.audio.ctx, buf, busy: false };
+            const nowL = g.audio._rivalBufs[kL];
+            if (!nowL || nowL.ctx !== actxL || (!nowL.buf && !nowL.busy)) {
+              g.audio._rivalBufs[kL] = { ctx: actxL, buf, busy: false };
+            }
           }).catch(() => {});
         }
       }
@@ -3543,11 +3567,8 @@ class ArcadeController {
     const minHits = (this.data && this.data.powerTrigger &&
       this.data.powerTrigger.minRallyHits) || 1;
     if ((r.rallyHits || 0) < minHits) { this._toward = false; return; }
-    // flanco: la bola ACABA de ponerse rumbo al jugador (vel.z > 0)
-    const toward = ball.vel.z > 0.35;
-    const edge = toward && !this._toward;
-    this._toward = toward;
-    if (!edge) return;
+    // Regla estricta: el superpoder SOLO nace en el golpeo exacto del rival.
+    if (!esGolpeoRivalAhora(g)) return;
     const chance = (this.data && this.data.powerTrigger &&
       this.data.powerTrigger.chance) || ARCADE_DEFAULTS.powerChance;
     if (Math.random() < chance) this.firePower();

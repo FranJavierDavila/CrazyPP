@@ -102,7 +102,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // v3.6.1-SDK1 · FASE 3 de la modularización P0: kernel compartido de los 5
 // campeonatos (SFX canónico, congelado del aviso, puente al núcleo) — la
 // fuente única que mata la familia de bugs duplicados entre módulos.
-import { createCartel, createMusic, createPowerSign, createRival, createSfx, congela } from '../sdk/champ_sdk.js';
+import { createCartel, createMusic, createPowerSign, createRival, createSfx, congela, esGolpeoRivalAhora } from '../sdk/champ_sdk.js';
 
 const CORE = (typeof window !== 'undefined' && window.__PP_CORE) || null;
 const GAME = { g: null };
@@ -7726,7 +7726,8 @@ class StockController {
     // superpoder: probabilidad por punto jugado (motor de dos fases).
     // v3.2: es UNO de los dos caminos — el otro (principal en el casco)
     // vive en _poderUpdate: disparo por RALLY + garantía temporal.
-    if (this.state === 'duelo') this._quizasPoder();
+    // Regla estricta: no disparar entre puntos; diferir al próximo golpeo real del rival.
+    if (this.state === 'duelo') this._poderPorPunto = true;
   }
   onMatchOver(w) {
     const g = this.game;
@@ -7984,18 +7985,15 @@ class StockController {
     // (b) RED DE SEGURIDAD: si en 22 s de duelo no ha saltado NADA, se
     // FUERZA el poder (garantía anti-silencio, pase lo que pase con los
     // eventos del punto).
-    if (!this._warn && !this._act) {
+    if (!this._warn && !this._act && esGolpeoRivalAhora(g)) {
       const urgente = (this._dueloT - (this._lastPowerT || 0)) > 22;
       if (urgente) {
         this._powerCd = 0;
+        this._poderPorPunto = false;
         this._quizasPoder(true);
-      } else if (g.rules.state === 'rally' && g.ball && g.ball.vel) {
-        const toward = g.ball.vel.z > 0.35;
-        const edge = toward && !this._toward;
-        this._toward = toward;
-        if (edge && this._powerCd <= 0) this._quizasPoder();
-      } else {
-        this._toward = false;
+      } else if (this._powerCd <= 0) {
+        this._poderPorPunto = false;
+        this._quizasPoder();
       }
     }
     // FASE 1: aviso

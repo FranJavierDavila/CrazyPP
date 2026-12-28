@@ -19,7 +19,7 @@ import * as THREE from 'three';
 // para los 5 módulos. Este módulo (data-driven del Taller) no tiene SFX mp3
 // ni congelados propios: su música WAV en bucle también vive desde el
 // SDK v1.2.0 (createMusic).
-import { createCartel, createMusic, createRival, getCore } from '../sdk/champ_sdk.js';
+import { createCartel, createMusic, createRival, esGolpeoRivalAhora, getCore } from '../sdk/champ_sdk.js';
 
 const CORE = getCore();
 const GAME = { g: null };
@@ -834,7 +834,7 @@ class PlantillaCtrl {
     for (const p of this.poderes) {
       if ((p.activacion || 'rally') !== 'puntos') continue;
       const cada = Math.max(1, p.cadaCuantos | 0);
-      if (this._puntosSeguidos % cada === 0) { this._poderLanzar(p); break; }
+      if (this._puntosSeguidos % cada === 0) { this._poderPendPunto = p; break; }
     }
   }
   onMatchOver(w) {
@@ -1007,13 +1007,19 @@ class PlantillaCtrl {
   _poderUpdate(dt) {
     const g = this.game;
     this._cool = Math.max(0, (this._cool || 0) - dt);
-    // disparo por rally: bola viniendo al jugador (patrón Locura v2.132)
+    // Regla estricta: el superpoder SOLO nace en el golpeo exacto del rival.
     const rally = g.rules.state === 'rally';
-    if (rally && g.ball && g.ball.vel) {
-      const vz = g.ball.vel.z;
-      if (vz > 0.35 && !this._toward) { this._toward = true; this._quizasPoder(); }
-      if (vz < 0) this._toward = false;
+    if (rally) {
       this._garantia = (this._garantia || 0) + dt;
+      if (esGolpeoRivalAhora(g)) {
+        if (this._poderPendPunto && !this._act && !this._aviso && (this._cool || 0) <= 0) {
+          const pp = this._poderPendPunto;
+          this._poderPendPunto = null;
+          this._poderLanzar(pp);
+        } else {
+          this._quizasPoder();
+        }
+      }
     }
     // fase AVISO
     if (this._aviso) {

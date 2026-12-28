@@ -168,6 +168,20 @@ export function descongela(game) {
   catch (e) { /* */ }
 }
 
+/* — Regla estricta: el rival SOLO puede lanzar un superpoder en el frame
+ *  EXACTO en que golpea la bola en rally (nunca antes ni después). — */
+export function esGolpeoRivalAhora(game) {
+  try {
+    return Boolean(
+      game &&
+      game._aiJustHitRally === true &&
+      game.rules &&
+      game.rules.state === 'rally' &&
+      game.rules.lastHitter === 'ai'
+    );
+  } catch (e) { return false; }
+}
+
 /* — MOTOR DE SFX (fetch + decodeAudioData + cache + mute) ————————————
  *  La implementación CANÓNICA de la familia (orbital v3.6.0-SUP1, QA
  *  verde en 75 checks):
@@ -292,6 +306,7 @@ export function createSfx(moduleURL, getGame, opts) {
       const silencio = !((O && O.ignoraMute) || (opts && opts.ignoraMute)) &&
         A && (A.arcMute || A._arcDucked || A.musMutePartida);
       gn.gain.value = silencio ? 0.0001 : (vol == null ? 0.65 : vol);
+      src.connect(gn);
       const pan = (opts && opts.pan) || 0;
       const busDest = (A && typeof A.panNode === 'function') ? A.panNode(pan) : null;
       let nodo = gn;

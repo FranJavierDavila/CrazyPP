@@ -41,7 +41,7 @@ import * as THREE from 'three';
  * VA para la pistola láser de la plantilla (playerGun, no activa aquí). */
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
-  getCore, assetURL, congela, descongela,
+  getCore, assetURL, congela, descongela, esGolpeoRivalAhora,
   createSfx, createMusic, createPowerSign, createRival, createCartel, createBucle,
 } from '../sdk/champ_sdk.js';
 
@@ -1733,16 +1733,10 @@ class PlantillaPoderes {
     if (this.cd > 0) { this.cd -= dt; return; }
     if (r.state !== 'rally' || this.ctrl.pruebaActiva()) return;
     if ((r.rallyHits || 0) < this.T.minRallyHits) return;
-    const b = this.game.ball;
-    // r115 · flanco del DUEÑO: el poder nace EN EL GOLPEO del rival —
-    // rules.lastHitter pasa a 'ai' justo en el contacto de su pala y la
-    // bola sigue en SU campo (z < −1,6 del centro de mesa). Edge por
-    // frame: un único intento por golpeo rival.
-    const golpeAi = r.lastHitter === 'ai' && !!b && !!b.pos && b.pos.z < -1.6;
-    if (!golpeAi || golpeAi === this._hitAi) { this._hitAi = golpeAi; return; }
-    this._hitAi = golpeAi;
     if (this.T.bolsa === 'rotatoria' && this.rallyFired) return;
     this.garantiaT -= dt;
+    // Regla estricta: el superpoder SOLO nace en el golpeo exacto del rival.
+    if (!esGolpeoRivalAhora(this.game)) return;
     const p0 = this._elegirPico();
     const chance = (p0 && p0.chance != null) ? p0.chance : this.T.chance;
     if (this.garantiaT <= 0 || Math.random() < chance) { this.garantiaT = this.T.garantiaS; this.disparar(); }

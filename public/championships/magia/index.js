@@ -198,7 +198,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // congelado del aviso delegan en él (el fix «forma promesa» v2.125 llegó a
 // estar copiado 2 veces aquí). Desde el SDK v1.2.0 también la BSO en bucle
 // vive en el SDK (createMusic).
-import { createSfx, createMusic, createPowerSign, congela, getCore } from '../sdk/champ_sdk.js';
+import { createSfx, createMusic, createPowerSign, congela, esGolpeoRivalAhora, getCore } from '../sdk/champ_sdk.js';
 
 /* Primitivas del NÚCLEO vía window.__PP_CORE (v2.53). ChampLoader importa
  * este módulo SOLO tras cargar el juego, así que el puente ya está puesto. */
@@ -4382,11 +4382,8 @@ class WizardController {
     if (r.state !== 'rally' || this._rallyFired) { this._toward = false; return; }
     const minHits = WIZ_POWER.minRallyHits;
     if ((r.rallyHits || 0) < minHits) { this._toward = false; return; }
-    // flanco: la bola ACABA de ponerse rumbo al jugador (vel.z > 0)
-    const toward = ball.vel.z > 0.35;
-    const edge = toward && !this._toward;
-    this._toward = toward;
-    if (!edge) return;
+    // Regla estricta: el superpoder SOLO nace en el golpeo exacto del rival.
+    if (!esGolpeoRivalAhora(g)) return;
     if (Math.random() < WIZ_POWER.chance) this.firePower();
   }
 

@@ -484,7 +484,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // y los 3 congelados delegan en él (el fix «forma promesa» v2.125 llegó a
 // estar copiado 6 veces en este módulo). Desde el SDK v1.2.0 también la
 // MÚSICA en bucle (BSO del saloon y vagón) vive en el SDK (createMusic).
-import { createSfx, createMusic, createBucle, createPowerSign, congela, getCore, assetURL } from '../sdk/champ_sdk.js';
+import { createSfx, createMusic, createBucle, createPowerSign, congela, esGolpeoRivalAhora, getCore, assetURL } from '../sdk/champ_sdk.js';
 
 /* Parámetros de la sala (mismo patrón que MAGIA en el módulo del mago). */
 const OESTE = {
@@ -13008,14 +13008,8 @@ class ForajidoStand {
     if (!ball || !ball.vel) return;
     if (r.state !== 'rally' || this._rallyFired) { this._hitAi = false; return; }
     if ((r.rallyHits || 0) < OESTE_POWER.minRallyHits) { this._hitAi = false; return; }
-    // r115 · flanco del DUEÑO: el poder nace EN EL GOLPEO del rival —
-    // rules.lastHitter pasa a 'ai' justo en el contacto de su pala y la
-    // bola sigue en SU campo (z < −1,6 del centro de mesa). El congelado
-    // del aviso nace en ese justo momento, nunca en pleno vuelo.
-    const golpeAi = r.lastHitter === 'ai' && ball.pos.z < -1.6;
-    const edge = golpeAi && !this._hitAi;
-    this._hitAi = golpeAi;
-    if (!edge) return;
+    // Regla estricta: el superpoder SOLO nace en el golpeo exacto del rival.
+    if (!esGolpeoRivalAhora(g)) return;
     if (Math.random() < this._nvCfg().chance) this.firePower();
   }
 

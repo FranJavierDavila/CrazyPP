@@ -2855,8 +2855,11 @@ export class GameAudio {
         .then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
         .then((ab) => actx.decodeAudioData(ab.slice(0)))
         .then((buf) => {
-          if (this._rivalBufs[key] !== entry) return;
-          entry.buf = buf; entry.busy = false; play(buf);
+          if (this._rivalBufs[key] === entry) {
+            entry.buf = buf; entry.busy = false; play(buf);
+          } else if (this.ctx === actx) {
+            play(buf);
+          }
         })
         .catch(() => {
           if (this._rivalBufs[key] !== entry) return;

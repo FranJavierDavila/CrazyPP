@@ -2236,7 +2236,7 @@ class PlantillaController {
      * (rivalEmocion → cara + sonido). Aquí sólo queda el bookkeeping de
      * la racha — el motor local que pisaba la norma SE RETIRA. */
     if (!this.dueloVivo) return;
-    if (it && it.winner === 'rival') this.streakAi++; else if (it && it.winner === 'player') this.streakAi = 0;
+    if (it && (it.winner === 'ai' || it.winner === 'rival')) this.streakAi++; else if (it && it.winner === 'player') this.streakAi = 0;
   }
   onMatchOver(w) {
     if (!this.dueloVivo) return;
@@ -2422,6 +2422,7 @@ class PlantillaController {
     this._variant(null);
   }
   update(dt) {
+    if (MUSIC) try { MUSIC.sync(); } catch (e) {}
     if (this._finalT > 0) this._finalT -= dt;   // r91: hold de la cara final del duelo
     if (this.mapa) this.mapa.refresco();   // r87: tapas según progreso
     if (this.rival) {
@@ -2498,7 +2499,7 @@ async function init(ctx) {
     Object.keys(sonidos).forEach((k) => {
       const nb = createBucle(() => GAME, {
         url: () => A(sonidos[k]), vol: () => 0.62,
-        fadeIn: 0.06, stopFade: 0.35, ignoraMute: true,   // SFX del rival: suenan SIEMPRE
+        fadeIn: 0.06, stopFade: 0.35, ignoraMute: true, loop: false,   // RISA2: one-shot real, nunca bucle eterno
       });
       ZONB[k] = { b: nb, dur: DUR_Z[k] || 3.0, reloj: -1, espera: 0 };
     });
@@ -2506,6 +2507,7 @@ async function init(ctx) {
       play(n, v, o) {
         const k = (n === 'pw') ? 'laugh' : n;            // 'pw' era el alias legacy de la risa
         const z = ZONB[k]; if (!z) return false;
+        if (z.b.suena && z.b.suena()) { try { z.b.off(true); } catch (e) { /* */ } }
         z.b.on();                                        // idempotente: revival + espera de buffer
         z.reloj = 0; z.espera = 0;
         return true;

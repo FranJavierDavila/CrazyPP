@@ -3778,7 +3778,7 @@ class WizardController {
       const g = this.game;
       if (!g.audio || !g.audio.ctx) return false;
       const now = Date.now();
-      if (now - (this._lastLaugh || 0) < 3200) return true;
+      if (now - (this._lastLaugh || 0) < 1600) return true;
       const eng = this.__sfxSDK();
       eng.precarga('risas.mp3');                 // pide si falta (play también pide)
       const ok = eng.play('risas.mp3', 1.0, { ignoraMute: true });     // ctx dormido → pend (v1.5.2) · AUD334: la voz del rival SIEMPRE suena
@@ -4217,6 +4217,11 @@ class WizardController {
     g.rules.message = lvl >= 2 ? tx('wiz3_up') : (lvl >= 1 ? tx('wiz2_up') : tx('msg_duel'));
     this.cartel.show(this.round, 'duel');
     g.audio.announce(tx('announce'), true);
+    try {
+      const eng = this.__sfxSDK();
+      eng.precarga('risas.mp3');
+      eng.precarga('enfado.mp3');
+    } catch (eP) { /* */ }
     this.voice('present');
     this.musicOn();
   }

@@ -2614,7 +2614,19 @@ class ArcadeArkanoid {
     if (a.map) a.map.refresh();
     g.rules.message = T('msg_arcade');
     g.audio.rivalSfx('present');
-    g.audio.setArcWanted(true);
+    if (g.audio && g.audio.setArcWanted) g.audio.setArcWanted(true);
+    // RISA2: precargar risas/enfado del Clown al arrancar duelo
+    try {
+      const sndL = window.__PP_ARCADE_DATA && window.__PP_ARCADE_DATA.sounds;
+      if (sndL && g.audio && g.audio.ctx && g.audio._playRivalBuffer) {
+        if (sndL.laugh && !(g.audio._rivalBufs && g.audio._rivalBufs['laugh|' + sndL.laugh])) {
+          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => g.audio.ctx.decodeAudioData(ab.slice(0))).then((buf) => {
+            g.audio._rivalBufs = g.audio._rivalBufs || {};
+            g.audio._rivalBufs['laugh|' + sndL.laugh] = { ctx: g.audio.ctx, buf, busy: false };
+          }).catch(() => {});
+        }
+      }
+    } catch (ePL) { /* */ }
     // v2.44: mensaje del nivel que toca (nunca se auto-equipa la pistola:
     // sólo entra en escena dentro del ARKANOID 2)
     if (a.stage >= 4) g.rules.message = T('clown3_up');
@@ -3089,7 +3101,19 @@ class ArcadeController {
       g.rules.state = 'champtest';
       g.closeMenu();
       this.setStageSelectMode(true);
-      g.audio.setArcWanted(true);
+      if (g.audio && g.audio.setArcWanted) g.audio.setArcWanted(true);
+    // RISA2: precargar risas/enfado del Clown al arrancar duelo
+    try {
+      const sndL = window.__PP_ARCADE_DATA && window.__PP_ARCADE_DATA.sounds;
+      if (sndL && g.audio && g.audio.ctx && g.audio._playRivalBuffer) {
+        if (sndL.laugh && !(g.audio._rivalBufs && g.audio._rivalBufs['laugh|' + sndL.laugh])) {
+          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => g.audio.ctx.decodeAudioData(ab.slice(0))).then((buf) => {
+            g.audio._rivalBufs = g.audio._rivalBufs || {};
+            g.audio._rivalBufs['laugh|' + sndL.laugh] = { ctx: g.audio.ctx, buf, busy: false };
+          }).catch(() => {});
+        }
+      }
+    } catch (ePL) { /* */ }
       return;
     }
     g.rules.startMatch('match');
@@ -3141,7 +3165,19 @@ class ArcadeController {
     g.audio.announce(T('arc_announce'), true);
     g.audio.rivalSfx('present');
     // v2.36: BANDA SONORA del campeonato — empieza con la partida (bajita)
-    g.audio.setArcWanted(true);
+    if (g.audio && g.audio.setArcWanted) g.audio.setArcWanted(true);
+    // RISA2: precargar risas/enfado del Clown al arrancar duelo
+    try {
+      const sndL = window.__PP_ARCADE_DATA && window.__PP_ARCADE_DATA.sounds;
+      if (sndL && g.audio && g.audio.ctx && g.audio._playRivalBuffer) {
+        if (sndL.laugh && !(g.audio._rivalBufs && g.audio._rivalBufs['laugh|' + sndL.laugh])) {
+          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => g.audio.ctx.decodeAudioData(ab.slice(0))).then((buf) => {
+            g.audio._rivalBufs = g.audio._rivalBufs || {};
+            g.audio._rivalBufs['laugh|' + sndL.laugh] = { ctx: g.audio.ctx, buf, busy: false };
+          }).catch(() => {});
+        }
+      }
+    } catch (ePL) { /* */ }
     // v2.44 · anuncio del nivel del CLOWN que se pelea (2/3)
     if (this.stage >= 4) {
       g.rules.message = T('clown3_up');
@@ -3195,7 +3231,7 @@ class ArcadeController {
     this._transient = dur || 0;
     if (this.inited) this.rival.setState(state);
     const kind = RIVAL_SFX[state];
-    if (kind) this.game.audio.rivalSfx(kind);
+    if (kind) this.game.audio.rivalSfx(kind, state === 'laughing' || state === 'angry' ? { force: true } : undefined);
   }
 
   /** v2.36: cambio de estado SIN voz (solo arte). Lo usa el aviso de
@@ -3417,7 +3453,19 @@ class ArcadeController {
       if (this.map) this.map.refresh();   // v2.36: progreso al nuevo round
       g.audio.rivalSfx('present');
       // v2.36: la nueva partida REARRANCA la banda sonora
-      g.audio.setArcWanted(true);
+      if (g.audio && g.audio.setArcWanted) g.audio.setArcWanted(true);
+    // RISA2: precargar risas/enfado del Clown al arrancar duelo
+    try {
+      const sndL = window.__PP_ARCADE_DATA && window.__PP_ARCADE_DATA.sounds;
+      if (sndL && g.audio && g.audio.ctx && g.audio._playRivalBuffer) {
+        if (sndL.laugh && !(g.audio._rivalBufs && g.audio._rivalBufs['laugh|' + sndL.laugh])) {
+          fetch(sndL.laugh).then((r) => r.arrayBuffer()).then((ab) => g.audio.ctx.decodeAudioData(ab.slice(0))).then((buf) => {
+            g.audio._rivalBufs = g.audio._rivalBufs || {};
+            g.audio._rivalBufs['laugh|' + sndL.laugh] = { ctx: g.audio.ctx, buf, busy: false };
+          }).catch(() => {});
+        }
+      }
+    } catch (ePL) { /* */ }
     }
     this._lastTotal = r.totalPoints;
 

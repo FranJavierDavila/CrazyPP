@@ -1165,6 +1165,7 @@ class PlantillaCtrl {
   update(dt) {
     const g = this.game;
     this._t += dt;
+    if (this.__musSDK) try { this.__musSDK.sync(); } catch (e) {}
     try { if (g.aiPaddleMesh) g.aiPaddleMesh.visible = (this.state === 'duelo'); } catch (e) { /* */ }
     if (this.state === 'duelo') this._poderUpdate(dt);
     if (this.powerSign && this.powerSign.visible) {

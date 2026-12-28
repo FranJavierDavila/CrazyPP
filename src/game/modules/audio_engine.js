@@ -883,6 +883,14 @@ export class GameAudio {
   /** v2.37: DUCK de la BSO — el MENÚ del campeonato la silencia al abrirse
    *  y al cerrarse vuelve EXACTAMENTE al volumen que ya tenía (sin tocar
    *  arcVol ni el silencio manual del usuario). */
+  _syncChampMusicSDK() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.__PP_SYNC_CHAMP_MUSIC === 'function') {
+        window.__PP_SYNC_CHAMP_MUSIC();
+      }
+    } catch { /* */ }
+  }
+
   setArcDuck(duck) {
     duck = !!duck;
     if (duck === !!this._arcDucked) return;
@@ -893,6 +901,7 @@ export class GameAudio {
     }
     this._applyArcGain(duck ? CONFIG_AUDIO.bso.duckMs
                             : CONFIG_AUDIO.bso.restauraMs);
+    this._syncChampMusicSDK();
   }
 
   /** SON6 · fase 295 · DUCK MUSICAL DEL RALLY (SON6-5): «bajar la música
@@ -930,6 +939,7 @@ export class GameAudio {
     if (this.arcVol === 0) { this.setArcMute(true); return; }
     if (this.arcMute) { this.setArcMute(false); }
     this._applyArcGain(150);   // v2.37: respeta el duck del menú
+    this._syncChampMusicSDK();
   }
 
   /** Silencio de la BSO — persistente, sin tocar el volumen guardado. */
@@ -941,6 +951,7 @@ export class GameAudio {
       this.startArcadeMusic();      // v2.37: nace silenciosa si el menú la ducks
       this._applyArcGain(150);
     }
+    this._syncChampMusicSDK();
   }
 
   /* ---------- r32 (v3.6.128) · MÚSICA AMBIENTAL DEL SALÓN ----------
@@ -1011,6 +1022,7 @@ export class GameAudio {
         if (this.musicWanted && this.musicOn) this.startMusic();
         if (this.arcWanted && !this.arcMute) this.startArcadeMusic();
       }
+      this._syncChampMusicSDK();
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
 
@@ -2559,42 +2571,39 @@ export class GameAudio {
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
 
-  rivalSfx(kind) {
+  rivalSfx(kind, opts) {
     try {
       this.kick();
       if (!this.ctx || !this.master) return;
       if (!kind) return;
+      const force = !!(opts && opts.force);
       // r254 · FLUID2 · silencio en el rally: el parloteo espera al punto;
       // el aviso de superpoder es JUGABLE y pasa (v2.35 ya lo protegía).
-      // AUD18 · también pasan los otros DOS avisos de un solo disparo que
-      // la documentación del arcade declara audibles: panic (match-point
-      // en contra — guard _panicWarned, UN aviso) y taunt («ña ña ña» del
-      // rallye largo — guard _picandoDone, UNO por rallye); sus gaps
-      // propios siguen mandando. El RESTO del parloteo espera al punto
-      // (el flank + el release AUD18 de processIntents lo levantan).
-      // Antes del throttle: no consume los gaps por tipo.
-      if (this._rallyQ && kind !== 'powerup' && kind !== 'panic' &&
+      if (this._rallyQ && !force && kind !== 'powerup' && kind !== 'panic' &&
           kind !== 'taunt') return;
       // throttle: gap global + gap por tipo (las risas no se ametrallan)
       const nowMs = Date.now();
-      const GAPS = { laugh: 3200, crazy: 3600, angry: 3600, surprised: 2200,
+      const GAPS = { laugh: 1600, crazy: 3600, angry: 3600, surprised: 2200,
         sad: 3500, panic: 3500, taunt: 3000, victory: 4000, present: 4000,
         powerup: 1600 };
-      if (this._rivalLastG && nowMs - this._rivalLastG < 250 &&
+      if (!force && this._rivalLastG && nowMs - this._rivalLastG < 250 &&
           kind !== 'powerup') return;   // v2.35: el aviso de poder NUNCA se calla
-      if (this._rivalLast && nowMs - (this._rivalLast[kind] || 0) < (GAPS[kind] || 3000)) return;
+      if (!force && this._rivalLast && nowMs - (this._rivalLast[kind] || 0) < (GAPS[kind] || 3000)) return;
+      if (force && this._rivalLast && nowMs - (this._rivalLast[kind] || 0) < 150) return;
       this._rivalLastG = nowMs;
       this._rivalLast = this._rivalLast || {};
       this._rivalLast[kind] = nowMs;
       // override por archivo del campeonato (si existe, suena el archivo;
-      // si ya falló su decodificación, se queda en la síntesis para siempre)
+      // si ya falló su decodificación en ESTE ctx, cae a la síntesis)
       let url = '';
       try {
         url = (window.__PP_ARCADE_DATA && window.__PP_ARCADE_DATA.sounds &&
           window.__PP_ARCADE_DATA.sounds[kind]) || '';
       } catch { /* */ }
       this._rivalBufs = this._rivalBufs || {};
-      const failedBuf = !!(url && this._rivalBufs[kind] && this._rivalBufs[kind].failed);
+      const key = kind + '|' + url;
+      const failedBuf = !!(url && this._rivalBufs[key] &&
+        this._rivalBufs[key].ctx === this.ctx && this._rivalBufs[key].failed);
       if (url && !failedBuf) { this._playRivalBuffer(kind, url); return; }
       const out = this.panNode(0);
       if (!out) return;
@@ -2802,13 +2811,32 @@ export class GameAudio {
    *  decode, la síntesis procedural queda como respaldo. */
   _playRivalBuffer(kind, url) {
     try {
+      this.kick();
       if (!this.ctx) return;
       this._rivalBufs = this._rivalBufs || {};
-      const key = kind;
-      const cached = this._rivalBufs[key];
+      const key = kind + '|' + url;
+      const actx = this.ctx;
+      let cached = this._rivalBufs[key];
+      if (cached && cached.ctx !== actx) {
+        delete this._rivalBufs[key];
+        cached = null;
+      }
       const play = (buf) => {
         try {
           if (!this.ctx || !this.master) return;
+          if (this.ctx.state !== 'running') {
+            const cW = this.ctx;
+            const wake = () => {
+              try {
+                if (cW.state === 'running') {
+                  cW.removeEventListener('statechange', wake);
+                  play(buf);
+                }
+              } catch { /* */ }
+            };
+            try { cW.addEventListener('statechange', wake); } catch { /* */ }
+            return;
+          }
           const out = this.panNode(0);
           if (!out) return;
           const src = this.ctx.createBufferSource();
@@ -2819,15 +2847,21 @@ export class GameAudio {
           src.start();
         } catch { /* */ }
       };
-      if (cached && cached.ctx === this.ctx && cached.buf) { play(cached.buf); return; }
+      if (cached && cached.ctx === actx && cached.buf) { play(cached.buf); return; }
       if (cached && (cached.busy || cached.failed)) return;
-      const entry = { ctx: this.ctx, buf: null, busy: true };
+      const entry = { ctx: actx, buf: null, busy: true };
       this._rivalBufs[key] = entry;
       fetch(url)
-        .then((r) => r.arrayBuffer())
-        .then((ab) => this.ctx.decodeAudioData(ab))
-        .then((buf) => { entry.buf = buf; entry.busy = false; play(buf); })
-        .catch(() => { entry.busy = false; entry.failed = true; this.rivalSfxSynth(kind); });
+        .then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+        .then((ab) => actx.decodeAudioData(ab.slice(0)))
+        .then((buf) => {
+          if (this._rivalBufs[key] !== entry) return;
+          entry.buf = buf; entry.busy = false; play(buf);
+        })
+        .catch(() => {
+          if (this._rivalBufs[key] !== entry) return;
+          entry.busy = false; entry.failed = true; this.rivalSfxSynth(kind);
+        });
     } catch { /* */ }
   }
 

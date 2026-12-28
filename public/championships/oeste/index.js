@@ -12597,6 +12597,11 @@ class ForajidoStand {
     }
     if (this.arbustoSombra) this.arbustoSombra.position.set(DUELO.x, 0.004, DUELO.arbustoZ);
     this.setState('present', 2.2);
+    try {
+      const eng = this.__sfxSDK();
+      eng.precarga('risas.mp3');
+      eng.precarga('enfado.mp3');
+    } catch (eP) { /* */ }
     // duelo limpio de poderes previos
     this._endPower();
     // v2.94: el PRIMER superpoder llega antes en los duelos difíciles

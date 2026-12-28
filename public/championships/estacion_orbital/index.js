@@ -6966,12 +6966,10 @@ class StockController {
       }
     } else {
       this._streakAi = (this._streakAi || 0) + 1; this._streakP = 0;
+      // RISA2: la risa suena SIEMPRE que el rival gana un punto (también en racha)
+      this._sfx('risa_astro.mp3');
       if (this._streakAi >= 2) this._exprSet('crazy', 3.4);   // enloquece
-      else {
-        // v3.6.0: se ríe de ti CON LA POSE DE RISAS → risa_astro.mp3
-        this._sfx('risa_astro.mp3');
-        this._exprSet('laughing', 2.4);                       // se ríe de ti
-      }
+      else this._exprSet('laughing', 2.4);                    // se ríe de ti
     }
   }
   _exprUpdate(dt) {
@@ -7054,6 +7052,11 @@ class StockController {
     } catch (e) { /* nunca tumba el arranque */ }
     this._pintaCartel();
     if (this.mapa) this.mapa.show();          // v2.130: mapa siempre visible
+    try {
+      if (!this.__sdkSfx) this.__sdkSfx = createSfx(import.meta.url, () => this.game, { ignoraMute: true });
+      this.__sdkSfx.precarga('risa_astro.mp3');
+      this.__sdkSfx.precarga('enfado_astro.mp3');
+    } catch (eP) { /* */ }
     g.rules.message = tx('¡Bienvenido a Estación Orbital!', 'Welcome to Orbital Station!');
     this.musicOn();
   }

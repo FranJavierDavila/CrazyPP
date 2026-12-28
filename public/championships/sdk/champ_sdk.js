@@ -196,6 +196,7 @@ export function createSfx(moduleURL, getGame, opts) {
   const bufs = Object.create(null);   // nombre → AudioBuffer decodificado
   const bufCtx = Object.create(null); // RISA1: nombre → ctx QUE lo decodificó
   const busy = Object.create(null);   // nombre → petición en vuelo
+  const busyCtx = Object.create(null); // RISA2: ctx de la petición en vuelo
   const busyAt = Object.create(null); // v1.5.3: desde CUÁNDO (vigilante)
   const pend = Object.create(null);   // v1.5.1: nombre → play pendiente
   let vigia = null;                   // v1.5.2: ctx con listener puesto
@@ -229,23 +230,30 @@ export function createSfx(moduleURL, getGame, opts) {
     const g = (typeof getGame === 'function') ? getGame() : getGame;
     const actx = g && g.audio && g.audio.ctx;
     if (!actx) return;                   // sin contexto: nada que decodificar
-    if (bufs[name]) return;
+    if (bufs[name] && bufCtx[name] === actx) return;
+    if (bufs[name] && bufCtx[name] !== actx) {
+      delete bufs[name]; delete bufCtx[name];
+    }
+    if (busy[name] && busyCtx[name] && busyCtx[name] !== actx) {
+      busy[name] = false; busyAt[name] = 0; delete busyCtx[name];
+    }
     /* v1.5.3: vigilante anti-decode-colgado — un decodeAudioData que
      * nunca resuelve dejaba busy=true para siempre (sin reintentos ni
      * pend). A los 20 s el guard libera y la petición vuelve a salir. */
     if (busy[name] && Date.now() - (busyAt[name] || 0) < 20000) return;
-    busy[name] = true; busyAt[name] = Date.now();
+    busy[name] = true; busyAt[name] = Date.now(); busyCtx[name] = actx;
     fetch(url(name))
       .then((r) => r.arrayBuffer())
       .then((ab) => actx.decodeAudioData(ab.slice(0)))  // forma promesa (v2.125)
       .then((buf) => {
-        bufs[name] = buf; busy[name] = false;
+        if (busyCtx[name] && busyCtx[name] !== actx) return;
+        bufs[name] = buf; busy[name] = false; delete busyCtx[name];
         bufCtx[name] = actx;            // RISA1: recuerda QUÉ ctx lo decodificó
         /* v1.5.1: un play() que llegó antes del buffer suena AHORA. */
         const p = pend[name];
         if (p) { delete pend[name]; play(name, p.vol, p.opts); }
       })
-      .catch(() => { busy[name] = false; delete pend[name]; });
+      .catch(() => { busy[name] = false; delete busyCtx[name]; delete pend[name]; });
   }
 
   /* v1.5.3: devuelve TRUE sólo si el disparo fue REAL (src.start());
@@ -255,6 +263,7 @@ export function createSfx(moduleURL, getGame, opts) {
   function play(name, vol, opts) {
     try {
       const g = (typeof getGame === 'function') ? getGame() : getGame;
+      try { if (g && g.audio && typeof g.audio.kick === 'function') g.audio.kick(); } catch (eK) { /* */ }
       const actx = g && g.audio && g.audio.ctx;
       if (!actx) return false;
       if (actx.state !== 'running') {   // v1.5.2: pendiente, NO descartado
@@ -263,17 +272,12 @@ export function createSfx(moduleURL, getGame, opts) {
         vigiaCtx(actx);
         return false;
       }
-      /* RISA1 · fase 347 (la Quest reconstruye el AudioContext en vuelo:
-       * tryFreshRunning del núcleo — ctx nacido suspendido dentro de la
-       * sesión XR, watchdog de mudez, re-bind de VR). Un buffer decodifi-
-       * cado por un ctx MUERTO puede fallar al dispararse en el vivo y
-       * pedir() ya NO lo re-decodificaba jamás (bufs[name] existía):
-       * silencio PERMANENTE de ese archivo hasta recargar la página — el
-       * informe del dueño de las risas del rival en Magia y Oeste. Si el
-       * ctx cambió desde la decodificación, el buffer se suelta y se
-       * vuelve a pedir con el vivo (patrón _rivalBufs.ctx del núcleo). */
+      /* RISA1/RISA2 · si el ctx cambió desde la decodificación o vuelo, se limpia */
       if (bufs[name] && bufCtx[name] !== actx) {
         delete bufs[name]; delete bufCtx[name];
+      }
+      if (busy[name] && busyCtx[name] && busyCtx[name] !== actx) {
+        busy[name] = false; busyAt[name] = 0; delete busyCtx[name];
       }
       pedir(name);
       const buf = bufs[name];
@@ -285,25 +289,23 @@ export function createSfx(moduleURL, getGame, opts) {
       src.buffer = buf;
       const gn = actx.createGain();
       const A = g.audio;
-      /* v1.5.1: el mute del arcade es de MÚSICA — ignoraMute lo pasa.
-       * AUD334 (fase 334): ignoraMute por LLAMADA (opts de play) también —
-       * la VOZ del rival suena SIEMPRE (doctrina de createRivalVoz), el
-       * resto de SFX del módulo sigue respetando el mute del arcade. */
       const silencio = !((O && O.ignoraMute) || (opts && opts.ignoraMute)) &&
-        A && (A.arcMute || A._arcDucked);
+        A && (A.arcMute || A._arcDucked || A.musMutePartida);
       gn.gain.value = silencio ? 0.0001 : (vol == null ? 0.65 : vol);
+      const pan = (opts && opts.pan) || 0;
+      const busDest = (A && typeof A.panNode === 'function') ? A.panNode(pan) : null;
       let nodo = gn;
-      const pan = opts && opts.pan;      // v1.1.0: paneo estéreo opcional
-      if (pan && actx.createStereoPanner) {
-        const pn = actx.createStereoPanner();
-        pn.pan.value = pan;              // −1 izquierda · +1 derecha
-        gn.connect(pn);
-        nodo = pn;
+      if (busDest) {
+        gn.connect(busDest);
+      } else {
+        if (pan && actx.createStereoPanner) {
+          const pn = actx.createStereoPanner();
+          pn.pan.value = pan;
+          gn.connect(pn);
+          nodo = pn;
+        }
+        nodo.connect(actx.destination);
       }
-      nodo.connect(actx.destination);
-      // FIS2 · limpieza de nodos al terminar cada SFX: sin esto cada disparo
-      // dejaba src+gain+paner colgados hasta el GC del contexto (acumulación
-      // en sesiones largas de campeonato)
       src.onended = () => {
         try { src.disconnect(); } catch (e) { /* */ }
         try { gn.disconnect(); } catch (e) { /* */ }
@@ -382,6 +384,15 @@ export function createSfx(moduleURL, getGame, opts) {
  *    renace     bool (true)            — resurrección de contexto (v2.124)
  *    stopFade   s (0)                  — fundido al parar (0 = instantáneo)
  *    excluso    () => bool             — true = NO arrancar (otra música suena) */
+const _activeMusSyncs = new Set();
+try {
+  if (typeof window !== 'undefined') {
+    window.__PP_SYNC_CHAMP_MUSIC = () => {
+      for (const fn of _activeMusSyncs) { try { fn(); } catch (e) { /* */ } }
+    };
+  }
+} catch (e) { /* */ }
+
 export function createMusic(getGame, opts) {
   const o = opts || {};
   /* r91 · TOLERANCIA DE FORMA (la del createBucle): url y vol admiten
@@ -405,7 +416,16 @@ export function createMusic(getGame, opts) {
   function ctx() {
     try { const a = gg() && gg().audio; return a && a.ctx; } catch (e) { return null; }
   }
-  function objetivo() { return val(o.vol, 0.15) || 0.15; }
+  function isMuted() {
+    try {
+      const a = gg() && gg().audio;
+      return !!(a && (a.arcMute || a._arcDucked || a.musMutePartida));
+    } catch (e) { return false; }
+  }
+  function objetivo() {
+    if (isMuted()) return 0.0001;
+    return val(o.vol, 0.15) || 0.15;
+  }
   function srcURL() { return val(o.url, undefined); }
   function puede() { try { return o.puede ? !!o.puede() : true; } catch (e) { return false; } }
   function excluso() { try { return o.excluso ? !!o.excluso() : false; } catch (e) { return true; } }
@@ -454,6 +474,7 @@ export function createMusic(getGame, opts) {
       src.connect(gain);
       src.start();
       mus = { gain, src };
+      _activeMusSyncs.add(sync);
     } catch (e) { mus = null; }
   }
 
@@ -484,9 +505,36 @@ export function createMusic(getGame, opts) {
           return;
         }
       }
-      if (modo === 'none' || !mus || !mus.gain) return;
+      if (modo === 'none' && !isMuted()) {
+        // RISA2: incluso con syncMode 'none' (valle_neon), si desmutean o mutean debe obedecer
+        if (!mus || !mus.gain) return;
+      }
+      if (!mus || !mus.gain) return;
       const g = mus.gain.gain;
+      const muted = isMuted();
       const eff = objetivo();
+      if (muted) {
+        // RISA2: el silencio del icono/menú corta de inmediato incluso durante fade-in
+        rampHasta = 0;
+        if (a && a.ctx && Math.abs((g.value || 0) - 0.0001) > 0.0005) {
+          const t = a.ctx.currentTime;
+          g.cancelScheduledValues(t);
+          g.setValueAtTime(Math.max(0.0001, g.value || 0.0001), t);
+          g.linearRampToValueAtTime(0.0001, t + 0.08);
+        } else {
+          g.value = 0.0001;
+        }
+        return;
+      }
+      if (modo === 'none') {
+        if (a && a.ctx && Math.abs((g.value || 0) - eff) > 0.001) {
+          const t = a.ctx.currentTime;
+          g.cancelScheduledValues(t);
+          g.setValueAtTime(Math.max(0.0001, g.value || 0.0001), t);
+          g.linearRampToValueAtTime(eff, t + 0.12);
+        }
+        return;
+      }
       if (modo === 'ramp') {
         // durante el fundido de entrada no se retoca la ganancia (v2.124)
         if (rampHasta && a && a.ctx && a.ctx.currentTime < rampHasta) return;
@@ -506,6 +554,7 @@ export function createMusic(getGame, opts) {
   function off() {
     try {
       wanted = false;
+      _activeMusSyncs.delete(sync);
       if (!mus) return;
       const sf = o.stopFade || 0;
       if (sf > 0) {
@@ -665,6 +714,7 @@ export function createBucle(getGame, opts) {
   /* Arrancar el bucle: on(desfaseSegundos, panN1a1) — ambos opcionales. */
   function on(desfase, panv) {
     try {
+      try { const a0 = gg() && gg().audio; if (a0 && typeof a0.kick === 'function') a0.kick(); } catch (eK) { /* */ }
       const actx = ctx();
       if (!actx) return;
       if (actx.state !== 'running') {  // v1.5.2: recordar y despertar

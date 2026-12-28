@@ -1,4 +1,49 @@
 /* ============================================================================
+ *  MAGIA3 · fase 348 (módulo v36) · ETAPA 2 REDISEÑADA — «LA PÓCIMA»
+ *  ----------------------------------------------------------------------------
+ *  Encargo del dueño (elementos.zip con mockup.jpg): rediseño COMPLETO de la
+ *  etapa 2 del campeonato de la Magia con SUS artefactos nuevos (GLB + PNG en
+ *  championships/magia/assets/pocima/). Mecánicas del dueño, punto por punto:
+ *   · RELOJ de 4 minutos (240 s) — se gana al completar la pócima antes de
+ *     que acabe; ALERTA SONORA en los 20 s finales (pitido por segundo).
+ *   · RECETA de SIEMPRE 12 unidades repartidas al azar entre los 9
+ *     ingredientes (i1..i9); los que no tocan quedan en 0. El banner
+ *     (receta.png) muestra sobre cada marco «x/N» (x = conseguidos de ese
+ *     ingrediente) + el TEMPORIZADOR encima (mockup).
+ *   · GRAN CALDERO (caldero_magico.glb) delante del jugador: las bolas de
+ *     ping-pong salen de él como BURBUJAS y quedan BOTANDO en la mesa de
+ *     madera (mesa_madera.glb) que el jugador tiene justo delante, pendientes
+ *     de ser golpeadas con la raqueta; tras cada golpeo sale otra burbuja.
+ *   · 5 MESITAS (mesita.png) repartidas al frente (~4 m). Los FRASCOS
+ *     (frasco.png) aparecen aleatorios sobre ellas, SIEMPRE emparejados con
+ *     1 ingrediente aleatorio (i1..i9 recortado DETRÁS del frasco, como si
+ *     estuviera dentro); MÁXIMO 2 frascos visibles, presentes ~5 s, luego
+ *     desaparecen y salen en otra mesa.
+ *   · WIZARD (wizard_receta.png) detrás de las mesas, al centro, con su
+ *     pergamino marcando el ingrediente que toca coger del siguiente frasco;
+ *     SOLO muestra ingredientes necesarios de la receta, pero puede mostrar
+ *     uno YA COMPLETO (x=N) — el disparo mágico de la BARITA (barita_magica.
+ *     glb, mano libre, gatillo) le obliga a escoger otro válido. Al recibir
+ *     el impacto muestra wizard_alcanzado.png durante 2 s.
+ *   · Acierto con la bola: el frasco SE ROMPE, el ingrediente sale volando
+ *     hasta el caldero, cortina de humo claro que se disipa rápido y el
+ *     contador x/N sube; el mago SE ENFADA (enfado.mp3). Fallo: el frasco
+ *     también se rompe, pero la cortina de humo OSCURA dificulta la visión
+ *     5 s (penalización) y el mago SE RÍE BURLONAMENTE (risas.mp3, cauce
+ *     RISA1). El efecto del romper es el MISMO para acierto y fallo.
+ *   · ESCENARIO envolvente OSCURO con partículas de polvo flotando en el
+ *     frente, suelo con textura tileable suelo.png y fondo.png; los límites
+ *     del suelo y del fondo funden hacia el negro (transición suave, sin
+ *     cortes). Mesa de ping-pong, red, marcador y sala ocultos durante la
+ *     prueba (se restauran al salir, como en las demás pruebas).
+ *   · PRESUPUESTO QUEST: los 3 GLB optimizados (barita 417k→25k tris ·
+ *     caldero/mesa con texturas JPEG 1024) — todos ≤ 1 MB; pools pre-creados
+ *     (2 frascos, estelas, humos), cero asignaciones por frame, dispose()
+ *     completo; física de prueba propia vía testStep/testActive — el núcleo,
+ *     c04/c05 y la física de bola del core NO se tocan (SHA 2cefe047).
+ *   · La ETAPA 4 («LA BOLA LOCA SE ESCAPA») queda INTACTA.
+ *  ============================================================================
+/* ============================================================================
  *  MAGIA2 · fase 337 (módulo v33) · «PRUEBAS MÁGICAS» — REDISEÑO de las dos
  *  pruebas de habilidad (aprobado por el dueño, opción A):
  *   · ETAPA 2 · «LA RECETA DEL GRIMORIO»: atril con la receta de 3
@@ -223,13 +268,13 @@ const TXT = {
   es: {
     champ: 'NUEVO TRUCO DE MAGIA',
     announce: 'Bienvenido al Nuevo truco de Magia. Vence a WIZARD y supera sus pruebas mágicas.',
-    // MAGIA2 · fase 337 · carteles explicativos de las DOS pruebas nuevas
-    instr_t2_t: 'PRUEBA · LA RECETA DEL GRIMORIO',
+    // MAGIA3 · fase 348 · cartel explicativo de «LA PÓCIMA» (etapa 2)
+    instr_t2_t: 'PRUEBA · LA PÓCIMA',
     instr_t2: [
-      '¡La pócima del campeonato está a medias! El atril del mago muestra la RECETA: tres ingredientes EN ORDEN.',
-      'Golpea la BOLA en el frasco del ingrediente que toca (el que tiene HALO dorado). Cada acierto vuela al CALDERO.',
-      'Frasco equivocado: se apaga 3 segundos con vapor negro… pero NO pierdes lo conseguido.',
-      'Tres aciertos y el caldero ERUPCIONA. ¡Sin fallos = 3 estrellas!',
+      '¡Cocina LA PÓCIMA del campeonato en 4 minutos! El CALDERO escupe la bola como una BURBUJA y queda botando en tu mesa de madera.',
+      'Golpea la bola contra el FRASCO del ingrediente que marca el pergamino del WIZARD: aparece en las mesitas, aguanta 5 s y solo hay 2 a la vez.',
+      'Acierto: el frasco se rompe, el ingrediente vuela al caldero y sube el contador x/N de la receta. Fallo: humo OSCURO que te quita la visión 5 s.',
+      'Si el mago muestra un ingrediente ya completo (x/N al máximo), GOLPÉALO con la BARITA de la mano libre (gatillo) para que escoja otro válido.',
     ],
     instr_t4_t: 'PRUEBA · LA BOLA LOCA SE ESCAPA',
     instr_t4: [
@@ -287,16 +332,19 @@ const TXT = {
     pw_portal: '¡PORTALES MÁGICOS! La bola salta entre ellos',
     pw_fuego: '¡BOLA DE FUEGO! La bola arde y deja estela · no te quemes',
     pw_sombras: '¡NOCHE ARCANA! Todo se apaga · la bola BRILLA',
-    // MAGIA2 · fase 337 · «LA RECETA DEL GRIMORIO» (etapa 2)
-    receta_title: 'LA RECETA',
-    receta_hud: 'ALQUIMIA · {n}/6 · R{rd}/2 · FALLOS: {f}',
-    receta_start: '¡Golpea el frasco 3D con anillos dorados!',
+    // MAGIA3 · fase 348 · «LA PÓCIMA» (etapa 2)
+    receta_title: 'LA PÓCIMA',
+    receta_hud: 'ALQUIMIA · {n}/12 · FALLOS: {f}',
+    receta_start: '¡La burbuja trae la bola! Golpea el frasco del ingrediente del pergamino',
     receta_ok: '¡{s} al caldero!',
-    receta_r2: '¡RONDA 2! Los frascos levitan',
-    receta_fail: '¡Ese no era! Se apaga 2,5 s',
+    receta_fail: '¡Frasco equivocado! Humo oscuro…',
     receta_done: '¡LA PÓCIMA ESTÁ LISTA!',
-    receta_win: '¡RECETA COMPLETADA!',
+    receta_win: '¡PÓCIMA COMPLETADA!',
     receta_lose: 'LA PÓCIMA SE ENFRIÓ',
+    wand_hint: 'BARITA MÁGICA · el gatillo golpea al mago y cambia el ingrediente',
+    wiz_cambio: '¡El mago cambia su pergamino!',
+    wiz_confuso: 'El mago muestra un ingrediente YA COMPLETO… ¡golpéalo con la barita!',
+    alert20: '¡ÚLTIMOS 20 SEGUNDOS!',
     // MAGIA2 · fase 337 · «LA BOLA LOCA SE ESCAPA» (etapa 4)
     escape_hud: 'CRISTALES: {n}/3 · CARGA: {r}/{m}',
     escape_start: '¡Cruza el PORTAL ×2 o golpea el escudo!',
@@ -314,13 +362,13 @@ const TXT = {
   en: {
     champ: 'NEW MAGIC TRICK',
     announce: 'Welcome to the New Magic Trick. Beat WIZARD and pass his magic tests.',
-    // MAGIA2 · fase 337 · instruction posters for the TWO new tests
-    instr_t2_t: 'TEST · THE GRIMOIRE RECIPE',
+    // MAGIA3 · fase 348 · poster for «THE POTION» (stage 2)
+    instr_t2_t: 'TEST · THE POTION',
     instr_t2: [
-      'The championship potion is HALF-DONE! The wizard lectern shows the RECIPE: three ingredients IN ORDER.',
-      'Hit the BALL into the jar of the right ingredient (the one with the golden HALO). Each hit flies to the CAULDRON.',
-      'Wrong jar: it goes dark for 3 seconds with black smoke… but you DO NOT lose your progress.',
-      'Three hits and the cauldron ERUPTS. No mistakes = 3 stars!',
+      'Cook the championship POTION in 4 minutes! The CAULDRON spits the ball out like a BUBBLE and it bounces on your wooden table.',
+      'Hit the BALL into the JAR of the ingredient shown on the WIZARD scroll: jars show up on the side tables, last 5 s, only 2 at a time.',
+      'Hit: the jar breaks, the ingredient flies into the cauldron and the x/N counter rises. Miss: dark SMOKE blinds you for 5 s.',
+      'If the wizard shows an already-complete ingredient (x/N full), STRIKE him with the free-hand WAND (trigger) to force a valid pick.',
     ],
     instr_t4_t: 'TEST · THE CRAZY BALL ESCAPES',
     instr_t4: [
@@ -378,16 +426,19 @@ const TXT = {
     pw_portal: 'MAGIC PORTALS! The ball jumps between them',
     pw_fuego: 'FIREBALL! The ball burns with a trail · do not get burned',
     pw_sombras: 'ARCANE NIGHT! Everything goes dark · the ball GLOWS',
-    // MAGIA2 · fase 337 · THE GRIMOIRE RECIPE (stage 2)
-    receta_title: 'THE RECIPE',
-    receta_hud: 'ALCHEMY · {n}/6 · R{rd}/2 · MISTAKES: {f}',
-    receta_start: 'Hit the glowing 3D flask with golden rings!',
+    // MAGIA3 · fase 348 · THE POTION (stage 2)
+    receta_title: 'THE POTION',
+    receta_hud: 'ALCHEMY · {n}/12 · MISTAKES: {f}',
+    receta_start: 'The bubble brings the ball! Hit the jar of the scroll ingredient',
     receta_ok: '{s} into the cauldron!',
-    receta_r2: 'ROUND 2! The flasks levitate',
-    receta_fail: 'Wrong flask! Dimmed for 2.5 s',
+    receta_fail: 'Wrong jar! Dark smoke…',
     receta_done: 'THE POTION IS READY!',
-    receta_win: 'RECIPE COMPLETED!',
+    receta_win: 'POTION COMPLETED!',
     receta_lose: 'THE POTION WENT COLD',
+    wand_hint: 'MAGIC WAND · trigger strikes the wizard and changes the ingredient',
+    wiz_cambio: 'The wizard changes his scroll!',
+    wiz_confuso: 'The wizard shows an already-complete ingredient… strike him with the wand!',
+    alert20: 'LAST 20 SECONDS!',
     // MAGIA2 · fase 337 · THE CRAZY BALL ESCAPES (stage 4)
     escape_hud: 'CRYSTALS: {n}/3 · CHARGE: {r}/{m}',
     escape_start: 'Pass through the ×2 PORTAL or hit the shield!',
@@ -411,25 +462,43 @@ function tx(key, params) {
 }
 
 /* ------------------------------ configuración ------------------------------ */
-/* MAGIA2 · fase 337 · cfg de las DOS PRUEBAS (sustituyen al orbe). Los
- * valores de manifest.json (bloques «receta»/«escape») se fusionan en
- * caliente en init() — así el artista ajusta SIN tocar código (números y
- * arrays como cageHits). */
+/* MAGIA3 · fase 348 · cfg de «LA PÓCIMA» (etapa 2 rediseñada con los assets
+ * del dueño). Los valores de manifest.json (bloque «receta») se fusionan en
+ * caliente en init() — el artista ajusta SIN tocar código. */
 const RECETA = {
-  timeStart: 150,          // s de reloj (generoso: la dificultad son los fallos)
-  jarR: 0.34,              // radio de la DIANA 3D del frasco (m, detección continua)
-  jarDarkT: 2.5,           // s de frasco apagado por fallo (vapor morado)
-  spawnDelay: 0.7,         // s para recambiar la bola tras el lanzamiento
-  holdHeight: 0.52,        // arco del bote en espera (v2.62: 0,52 m)
-  minBounceHeight: 0.45,   // v2.64: ARCO MÍNIMO de cada bote
-  minReturnSpeed: 2.6,     // velocidad mínima de retorno
-  attractStrength: 0.5,    // ayuda: la bola curva hacia el frasco ACTIVO
-  attractMaxAngle: 18,
-  attractRange: 7,
+  timeStart: 240,          // s de reloj (4 minutos, encargo del dueño)
+  totalIng: 12,            // unidades SIEMPRE totales de la receta
+  nIng: 9,                 // tipos de ingrediente (i1..i9)
+  recetaMin: 5,            // nº mínimo de ingredientes que forman la receta
+  recetaMax: 7,            // nº máximo (el resto quedan a 0)
+  jarR: 0.36,              // radio de colisión del frasco (m, segmento-esfera)
+  jarLife: 5.0,            // s visible cada frasco (encargo del dueño: ~5 s)
+  maxJars: 2,              // frascos SIMULTÁNEOS (encargo del dueño)
+  spawnEvery: 1.15,        // s entre apariciones de frasco
+  targetBias: 0.45,        // prob. de que un frasco traiga el anunciado
+  neededBias: 0.30,        // prob. de traer otro ingrediente NECESARIO
+  holdHeight: 0.52,        // arco del bote en espera (mesa de madera)
+  benchTopY: 0.74,         // altura de la TAPA de mesa_madera.glb (m)
+  mesaTopY: 0.64,          // altura de la TAPA de las mesitas (m)
+  minBounceHeight: 0.45,   // arco mínimo de cada bote en el suelo
+  minReturnSpeed: 2.6,     // velocidad mínima tras el bote
+  attractStrength: 0.5,    // ayuda: la bola curva hacia el frasco ANUNCIADO
+  attractMaxAngle: 20,
+  attractRange: 8,
+  flightT: 0.8,            // s de vuelo burbuja→mesa (bola nueva)
+  bubbleT: 0.5,            // s de burbuja en la boca del caldero
+  wandCd: 0.45,            // s entre disparos de la barita
+  alcanzadoT: 2.0,         // s de wizard_alcanzado.png (encargo del dueño)
+  humoMalT: 5.0,           // s de cortina de humo OSCURA (encargo del dueño)
+  alertAt: 20,             // s finales con alerta sonora (encargo del dueño)
+  ballFlyMax: 6.0,         // s de vuelo libre antes de reciclar la bola
+  baritaFlip: 0,           // 0 = garra hacia -Z (verificado en render) · 1 = voltear
+  spawnDelay: 0.55,        // s entre la salida de una bola y la siguiente
   pointsHit: 100,          // puntos por ingrediente correcto
   pointsPerfect: 250,      // bono SIN fallos
   pointsTime: 50,          // puntos por cada 10 s restantes
   starGood: 2,             // fallos máximos para 2 estrellas (3★ = 0 fallos)
+  motesN: 220,             // partículas de polvo del frente
 };
 
 /* MAGIA2 · fase 337 · «LA BOLA LOCA SE ESCAPA» (etapa 4): jaulas 5/10/15
@@ -1336,12 +1405,33 @@ class WizardMap {
  *  la física de bola del core NO se tocan (SHA 2cefe047).
  *  ============================================================================ */
 
-/* MAGIA2 · fallas y dianas compartidas */
+/* MAGIA2 · fallas y dianas compartidas — MAGIA3: los 9 ingredientes del
+ * dueño (i1..i9.png en assets/pocima/): hongos, cristal, hojas, rubí,
+ * burbuja, pluma, flor, baya y salamandra. */
 const RECETA_ING = [
-  { key: 'ing0', nombre: 'OJO DE SAPO', nombreEn: 'TOAD EYE' },
-  { key: 'ing1', nombre: 'SETA', nombreEn: 'MUSHROOM' },
-  { key: 'ing2', nombre: 'POLVO DE ESTRELLA', nombreEn: 'STAR DUST' },
+  { key: 'ing0', nombre: 'HONGOS', nombreEn: 'MUSHROOMS' },
+  { key: 'ing1', nombre: 'CRISTAL', nombreEn: 'CRYSTAL' },
+  { key: 'ing2', nombre: 'HOJAS', nombreEn: 'LEAVES' },
+  { key: 'ing3', nombre: 'RUBÍ', nombreEn: 'RUBY' },
+  { key: 'ing4', nombre: 'BURBUJA', nombreEn: 'BUBBLE' },
+  { key: 'ing5', nombre: 'PLUMA', nombreEn: 'FEATHER' },
+  { key: 'ing6', nombre: 'FLOR', nombreEn: 'FLOWER' },
+  { key: 'ing7', nombre: 'BAYA', nombreEn: 'BERRY' },
+  { key: 'ing8', nombre: 'SALAMANDRA', nombreEn: 'SALAMANDER' },
 ];
+
+/* MAGIA3 · fase 348 · almacén de los artefactos NUEVOS del dueño
+ * (assets/pocima/): 3 GLB + los PNG del montaje. La precarga es asíncrona en
+ * init(); si algo falla, la prueba degrada con respaldo pintado (el patrón
+ * FALLBACK PINTADO de la casa). */
+const POCIMA = {
+  n: 0, fails: 0, total: 0,
+  caldero: null, mesa: null, barita: null,
+  tex: {},                 // nombre → THREE.Texture
+  ingTex: [],              // 9 texturas de ingredientes (i1..i9)
+  ready() { return this.n + this.fails >= this.total && this.total > 0; },
+  glbOk() { return !!(this.caldero && this.mesa && this.barita); },
+};
 
 /* Vórtice de salida (bote en espera) — reutiliza el anillo del artista
  * (portals.webp vía manifest.portalsUrl) con respaldo pintado. */
@@ -2380,229 +2470,420 @@ class PruebaMagia {
 }
 
 /* ============================================================================
- *  RECETA GRIMORIO — «LA RECETA DEL GRIMORIO» (etapa 2 · stage 1)
+ *  PÓCIMA — «LA PÓCIMA» (etapa 2 · stage 1 · MAGIA3 fase 348)
  * ----------------------------------------------------------------------------
- *  El atril del mago muestra la receta de 3 ingredientes EN ORDEN (ojo de
- *  sapo → seta → polvo de estrella). Tres FRASCOS-DIANA flotan sobre el
- *  corredor; el jugador golpea la bola EN EL FRASCO ACTIVO (halo pulsante;
- *  el mago lo presenta con su voz/pose). Frasco equivocado = frasco apagado
- *  3 s con vapor negro SIN perder progreso. Cada acierto vuela al CALDERO
- *  (arco de ingrediente). 3/3 → el caldero ERUPCIONA y la pócima queda lista.
+ *  Rediseño COMPLETO con los artefactos del dueño (assets/pocima/):
+ *  caldero_magico.glb · mesa_madera.glb · barita_magica.glb · mesita.png ·
+ *  receta.png · frasco.png · i1..i9.png · wizard_receta.png ·
+ *  wizard_alcanzado.png · fondo.png · suelo.png (montaje según mockup.jpg).
+ *  Ver cabecera MAGIA3 del módulo para las mecánicas punto por punto.
  *  Estrellas: 3 = sin fallos · 2 = ≤2 fallos · 1 = completar.
  *  ============================================================================ */
-const RECETA_ORDER = [0, 1, 2, 2, 0, 1]; // 2 rondas: 3 estáticas + 3 con levitación suave
-const RECETA_COLORS = [0x2ee66b, 0xff4d6d, 0x38d9ff]; // Esmeralda · Rubí · Zafiro
 
-class RecetaGrimorio extends PruebaMagia {
+class PocimaMagia extends PruebaMagia {
   constructor(ctrl) {
     super(ctrl, 'receta');
-    this.entregados = 0;          // 0..6 entregas al caldero
-    this._darkT = [0, 0, 0];      // frasco apagado por fallo
-    this._jarCd = [0, 0, 0];      // anti-doble golpe por frasco
-    this._active = RECETA_ORDER[0];
-    this._haloT = 0;
+    this.entregados = 0;          // 0..12 unidades dentro del caldero
+    this.cnt = [0, 0, 0, 0, 0, 0, 0, 0, 0];    // receta: necesarias por ingrediente
+    this.done = [0, 0, 0, 0, 0, 0, 0, 0, 0];   // conseguidas por ingrediente
+    this._announce = 0;           // ingrediente marcado por el pergamino del mago
+    this._bannerDirty = true;
     this._eruptT = 0;
-    this._wave = null;
-    this._waveT = 0;
-    this._bubbles = [];
+    this._haloT = 0;              // reloj de animación (frascos, motas, brillo)
+    // bola: burbuja → vuelo → bote en espera → libre
+    this._bubbling = false;
+    this._bubT = 0;
+    this._flying = false;
+    this._flyT = 0;
+    this._flyTime = 0;            // tiempo en vuelo libre (reciclaje anti-atasco)
+    this._flyP0 = new THREE.Vector3();
+    this._flyP1 = new THREE.Vector3();
+    this._flyP2 = new THREE.Vector3();
+    // frascos / mesitas / wizard
+    this.jars = null;
+    this.mesas = null;
+    this._spawnT = 0.4;
+    this._wizHitT = 0;
+    // barita
+    this._wandInHand = null;
+    this._wandCd = 0;
+    this._bolt = null;
+    this._curtain = null;
+    this._ingArcs = null;
+    this._qTmp = new THREE.Quaternion();
+    this._vTmp = new THREE.Vector3();
+    this._vTmp2 = new THREE.Vector3();
+    this._vTmp3 = new THREE.Vector3();
   }
 
-  _buildJarBadge(idx) {
-    const cv = magiaCanvas(256, 64);
-    const c = cv.getContext('2d');
-    const colHex = ['#2ee66b', '#ff4d6d', '#38d9ff'][idx];
-    const ING = RECETA_ING[idx];
-    c.clearRect(0, 0, 256, 64);
-    c.fillStyle = 'rgba(14,10,30,0.90)';
-    c.strokeStyle = colHex;
-    c.lineWidth = 4;
-    this._roundRect(c, 4, 8, 248, 48, 16);
-    c.fill(); c.stroke();
-    c.fillStyle = '#ffffff';
-    c.font = '800 22px system-ui, sans-serif';
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText(`${idx + 1} · ${(TL === 'en' ? ING.nombreEn : ING.nombre).slice(0, 12)}`, 128, 33);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
+  /* ------------------------------ receta ----------------------------------- */
+  /** Reparte SIEMPRE 12 unidades entre 5-7 ingredientes (el resto a 0). */
+  _generaReceta() {
+    const n = this.L.nIng | 0;
+    const kMin = Math.min(this.L.recetaMin | 0, n);
+    const kMax = Math.min(this.L.recetaMax | 0, n);
+    const k = kMin + Math.floor(Math.random() * (kMax - kMin + 1));
+    const idxs = [];
+    for (let i = 0; i < n; i++) idxs.push(i);
+    for (let i = idxs.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      const t = idxs[i]; idxs[i] = idxs[j]; idxs[j] = t;
+    }
+    const chosen = idxs.slice(0, k);
+    this.cnt = new Array(n).fill(0);
+    for (const i of chosen) this.cnt[i] = 1;
+    let rest = (this.L.totalIng | 0) - k;
+    while (rest > 0) { this.cnt[chosen[(Math.random() * k) | 0]]++; rest--; }
+    this.done = new Array(n).fill(0);
   }
 
-  /* Geometría 3D esculpida: 3 matraces con líquido brillante + caldero 3D con burbujas */
-  _buildScene() {
+  /** El mago marca el ingrediente del pergamino. validOnly=true → SOLO con
+   *  unidades pendientes (tras un golpe de barita). validOnly=false → puede
+   *  mostrar uno YA COMPLETO (la «confusión» del dueño: tiene sentido usar la
+   *  barita). Nunca muestra ingredientes que no estén en la receta. */
+  _anuncia(validOnly) {
+    const n = this.L.nIng | 0;
+    const pool = [];
+    for (let i = 0; i < n; i++) {
+      if (this.cnt[i] <= 0) continue;
+      if (validOnly && this.done[i] >= this.cnt[i]) continue;
+      pool.push(i);
+    }
+    if (!pool.length) return;               // pócima completa: nada que anunciar
+    let pick = pool[(Math.random() * pool.length) | 0];
+    if (!validOnly && pool.length > 1 && pick === this._announce) {
+      pick = pool[(Math.random() * pool.length) | 0];
+    }
+    this._announce = pick;
+    if (this._scrollMat) {
+      const t = POCIMA.ingTex[pick];
+      if (t) this._scrollMat.map = t;
+    }
+    this._bannerDirty = true;
+  }
+
+  /* ------------------------------ escena ----------------------------------- */
+  /** Ajusta un modelo GLB a un alto objetivo, con la base en y=0 y el centro
+   *  XZ en (x, z + fondo). Devuelve el Group contenedor ya escalado. */
+  _encajaGLB(model, alto, x, z) {
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const s = alto / Math.max(0.001, size.y);
+    const grp = new THREE.Group();
+    model.position.set(-center.x, -center.y, -center.z);
+    grp.add(model);
+    grp.scale.setScalar(s);
+    const sz = size.clone().multiplyScalar(s);
+    grp.position.set(x, 0, z + sz.z * 0.5);
+    grp.userData.size = sz;
+    return grp;
+  }
+
+  _buildPocima() {
     const g = this.game;
-    this.jars = [];
-    const bulbGeo = new THREE.SphereGeometry(0.16, 18, 14);
-    const liqGeo = new THREE.SphereGeometry(0.125, 16, 12);
-    const neckGeo = new THREE.CylinderGeometry(0.056, 0.072, 0.14, 14);
-    const lipGeo = new THREE.TorusGeometry(0.066, 0.014, 8, 18);
-    const corkGeo = new THREE.CylinderGeometry(0.05, 0.044, 0.06, 12);
-    const ringAGeo = new THREE.TorusGeometry(0.255, 0.016, 8, 32);
-    const ringBGeo = new THREE.TorusGeometry(0.305, 0.012, 8, 32);
-    const pillarGeo = new THREE.CylinderGeometry(0.08, 0.18, 1.35, 12, 1, true);
-    const corkMat = new THREE.MeshLambertMaterial({ color: 0xb07d4f });
-
-    for (let i = 0; i < 3; i++) {
+    SC = sceneConfig();
+    // HUD recolocado (el banner propio lleva el reloj grande del mockup)
+    if (this.hudGroup && this.hudGroup.children[0]) {
+      this.hudGroup.children[0].position.set(0, 2.06, -2.45);
+    }
+    // ---------- ENTORNO OSCURO ENVOLVENTE (fondo.png + suelo.png) ----------
+    this.envGroup = new THREE.Group();
+    // SUELO: suelo.png tileable con fundido a negro en los bordes (canvas)
+    this._floorCv = magiaCanvas(1024, 1024);
+    const fc = this._floorCv.getContext('2d');
+    const sueloT = POCIMA.tex.suelo;
+    fc.fillStyle = '#050508';
+    fc.fillRect(0, 0, 1024, 1024);
+    if (sueloT && sueloT.image) {
+      const tile = 224;                       // losas del arte del dueño
+      for (let ty = 0; ty < 1024; ty += tile) {
+        for (let tx = 0; tx < 1024; tx += tile) {
+          fc.drawImage(sueloT.image, tx, ty, tile, tile);
+        }
+      }
+      const vg = fc.createRadialGradient(512, 512, 200, 512, 512, 520);
+      vg.addColorStop(0, 'rgba(5,5,8,0)');
+      vg.addColorStop(0.62, 'rgba(5,5,8,0.55)');
+      vg.addColorStop(1, 'rgba(5,5,8,1)');
+      fc.fillStyle = vg;
+      fc.fillRect(0, 0, 1024, 1024);
+    }
+    const floorTex = new THREE.CanvasTexture(this._floorCv);
+    floorTex.colorSpace = THREE.SRGBColorSpace;
+    this._floorTex = floorTex;
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(13, 9.5),
+      new THREE.MeshBasicMaterial({ map: floorTex }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0.015, -2.7);
+    this.envGroup.add(floor);
+    // FONDO: panorama del dueño con fundido a negro en los 4 bordes (canvas)
+    this._fondoCv = magiaCanvas(1024, 384);
+    const bc = this._fondoCv.getContext('2d');
+    bc.fillStyle = '#040407';
+    bc.fillRect(0, 0, 1024, 384);
+    const fondoT = POCIMA.tex.fondo;
+    if (fondoT && fondoT.image) {
+      bc.drawImage(fondoT.image, 0, 0, 1024, 384);
+      const funde = (x0, y0, x1, y1) => {
+        const gr = bc.createLinearGradient(x0, y0, x1, y1);
+        gr.addColorStop(0, 'rgba(4,4,7,0)');
+        gr.addColorStop(1, 'rgba(4,4,7,1)');
+        bc.fillStyle = gr;
+        bc.fillRect(0, 0, 1024, 384);
+      };
+      funde(0, 0, 150, 0);          // izquierda → oscuro
+      funde(1024, 0, 874, 0);       // derecha → oscuro
+      funde(0, 0, 0, 110);          // arriba → oscuro
+      funde(0, 384, 0, 300);        // abajo → oscuro
+    }
+    const fondoTex = new THREE.CanvasTexture(this._fondoCv);
+    fondoTex.colorSpace = THREE.SRGBColorSpace;
+    this._fondoTex = fondoTex;
+    const fondo = new THREE.Mesh(
+      new THREE.PlaneGeometry(8.2, 3.075),
+      new THREE.MeshBasicMaterial({ map: fondoTex }),
+    );
+    fondo.position.set(0, 1.54, -5.52);
+    this.envGroup.add(fondo);
+    // TECHO y LATERALES oscuros (AAA: techos MeshBasicMaterial)
+    const oscuro = new THREE.MeshBasicMaterial({ color: 0x050508 });
+    const techo = new THREE.Mesh(new THREE.PlaneGeometry(13, 9.5), oscuro);
+    techo.rotation.x = Math.PI / 2;
+    techo.position.set(0, 2.83, -2.7);
+    this.envGroup.add(techo);
+    for (const sx of [-4.02, 4.02]) {
+      const lado = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 3.1), oscuro.clone());
+      lado.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
+      lado.position.set(sx, 1.55, -2.7);
+      this.envGroup.add(lado);
+    }
+    // POLVO flotando en el frente (AAA-3: PointsMaterial SIEMPRE con map)
+    const motesN = this.L.motesN || 220;
+    const mPos = new Float32Array(motesN * 3);
+    this._motePh = new Float32Array(motesN);
+    for (let i = 0; i < motesN; i++) {
+      mPos[i * 3] = (Math.random() - 0.5) * 7.2;
+      mPos[i * 3 + 1] = 0.25 + Math.random() * 2.25;
+      mPos[i * 3 + 2] = 0.2 - Math.random() * 5.5;
+      this._motePh[i] = Math.random() * Math.PI * 2;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
+    const moteMat = new THREE.PointsMaterial({
+      map: softTexture(), size: 0.055, transparent: true, opacity: 0.5,
+      color: 0x9a8fc4, blending: THREE.AdditiveBlending,
+      depthWrite: false, sizeAttenuation: true,
+    });
+    this.motes = new THREE.Points(moteGeo, moteMat);
+    this.envGroup.add(this.motes);
+    g.rig.add(this.envGroup);
+    this.envGroup.visible = false;
+    // ---------- 5 MESITAS del frente (~4 m, mockup) ----------
+    this.mesas = [];
+    for (let i = 0; i < 5; i++) {
+      const mx = [-2.55, -1.275, 0, 1.275, 2.55][i];
+      const mz = [-3.3, -3.55, -3.3, -3.55, -3.3][i];
       const grp = new THREE.Group();
-      const col = RECETA_COLORS[i];
-
-      const bulb = new THREE.Mesh(
-        bulbGeo,
-        new THREE.MeshStandardMaterial({
-          color: 0xdff5ff, roughness: 0.14, metalness: 0.1, transparent: true, opacity: 0.36,
-        }),
-      );
-      grp.add(bulb);
-
-      const liquid = new THREE.Mesh(
-        liqGeo,
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92 }),
-      );
-      liquid.position.y = -0.018;
-      grp.add(liquid);
-
-      const neck = new THREE.Mesh(
-        neckGeo,
-        new THREE.MeshStandardMaterial({
-          color: 0xdff5ff, roughness: 0.16, metalness: 0.1, transparent: true, opacity: 0.44,
-        }),
-      );
-      neck.position.y = 0.16;
-      grp.add(neck);
-
-      const lip = new THREE.Mesh(lipGeo, new THREE.MeshLambertMaterial({ color: 0xcfe8ff }));
-      lip.rotation.x = Math.PI / 2;
-      lip.position.y = 0.23;
-      grp.add(lip);
-
-      const cork = new THREE.Mesh(corkGeo, corkMat);
-      cork.position.y = 0.26;
-      grp.add(cork);
-
-      // 2 anillos rúnicos 3D giroscópicos alrededor del frasco activo
-      const haloA = new THREE.Mesh(
-        ringAGeo,
-        new THREE.MeshBasicMaterial({ color: 0xf6d34c, transparent: true, depthWrite: false, opacity: 0 }),
-      );
-      grp.add(haloA);
-
-      const haloB = new THREE.Mesh(
-        ringBGeo,
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, depthWrite: false, opacity: 0 }),
-      );
-      haloB.rotation.x = Math.PI / 3;
-      grp.add(haloB);
-
-      const pillar = new THREE.Mesh(
-        pillarGeo,
+      const mesT = POCIMA.tex.mesita;
+      if (!mesT) {                            // respaldo pintado (tablero + pata)
+        const tapa = new THREE.Mesh(
+          new THREE.BoxGeometry(1.7, 0.07, 0.62),
+          new THREE.MeshLambertMaterial({ color: 0x8a5a2b }),
+        );
+        tapa.position.y = 0.6;
+        grp.add(tapa);
+        const pata = new THREE.Mesh(
+          new THREE.BoxGeometry(0.12, 0.58, 0.5),
+          new THREE.MeshLambertMaterial({ color: 0x5e3c1c }),
+        );
+        pata.position.y = 0.29;
+        grp.add(pata);
+      }
+      const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.7, 0.6375),
         new THREE.MeshBasicMaterial({
-          color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+          map: mesT || null, transparent: true, depthWrite: false,
+          color: mesT ? 0xffffff : 0x000000, opacity: mesT ? 1 : 0,
         }),
       );
-      pillar.position.y = -0.58;
-      grp.add(pillar);
-
-      const dark = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: softTexture(), color: 0x241a30, transparent: true, depthWrite: false, opacity: 0,
-      }));
-      dark.scale.setScalar(0.62);
-      grp.add(dark);
-
-      const badge = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.46, 0.115),
-        new THREE.MeshBasicMaterial({ map: this._buildJarBadge(i), transparent: true, depthWrite: false }),
-      );
-      badge.position.y = 0.42;
-      grp.add(badge);
-
-      const px = [-0.82, 0, 0.82][i];
-      const py = SC.topY + 0.72;
-      const pz = -3.35;
-      grp.position.set(px, py, pz);
+      plane.position.y = 0.319;
+      grp.add(plane);
+      grp.position.set(mx, 0, mz);
       grp.visible = false;
       g.rig.add(grp);
-      this.jars.push({ grp, bulb, liquid, halo: haloA, haloB, pillar, dark, baseX: px, baseY: py, baseZ: pz, x: px, y: py, z: pz, col });
+      this.mesas.push({ grp, x: mx, z: mz, top: this.L.mesaTopY, occupied: false });
     }
-
-    // GRAN CALDERO 3D de Alquimia al fondo del corredor
-    const cauldron = new THREE.Group();
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0x201c2d, roughness: 0.42, metalness: 0.78 });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xc89a3c, roughness: 0.3, metalness: 0.85 });
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.44, 22, 14), metalMat);
-    body.scale.set(1.0, 0.72, 1.0);
-    body.position.y = 0.08;
-    cauldron.add(body);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.045, 10, 28), rimMat);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.34;
-    cauldron.add(rim);
-    const legGeo = new THREE.CylinderGeometry(0.048, 0.032, 0.24, 10);
-    for (let k = 0; k < 3; k++) {
-      const a = (k / 3) * Math.PI * 2;
-      const leg = new THREE.Mesh(legGeo, metalMat);
-      leg.position.set(Math.cos(a) * 0.28, -0.14, Math.sin(a) * 0.28);
-      cauldron.add(leg);
+    // ---------- CALDERO + MESA DE MADERA del jugador ----------
+    if (POCIMA.caldero) {
+      this.caldero = this._encajaGLB(POCIMA.caldero.clone(true), 1.12, 0, -2.0);
+    } else {                                 // respaldo pintado (textura de la base)
+      this.caldero = new THREE.Group();
+      const cal = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this._texCaldero(), transparent: true, depthWrite: false,
+      }));
+      cal.scale.set(0.85, 0.74, 1);
+      cal.position.y = 0.42;
+      this.caldero.add(cal);
+      this.caldero.position.set(0, 0, -2.0);
     }
-    this._cauldronLiquid = new THREE.Mesh(
-      new THREE.CircleGeometry(0.33, 22),
-      new THREE.MeshBasicMaterial({ color: 0x2ee66b, transparent: true, opacity: 0.9 }),
-    );
-    this._cauldronLiquid.rotation.x = -Math.PI / 2;
-    this._cauldronLiquid.position.y = 0.28;
-    cauldron.add(this._cauldronLiquid);
-
-    this._bubbles = [];
-    const bubGeo = new THREE.SphereGeometry(0.04, 10, 8);
-    for (let b = 0; b < 4; b++) {
-      const bm = new THREE.Mesh(
-        bubGeo,
-        new THREE.MeshBasicMaterial({ color: 0xaef0b6, transparent: true, opacity: 0.78 }),
+    g.rig.add(this.caldero);
+    this.caldero.visible = false;
+    this._calderaMouth = new THREE.Vector3(0, this.L.benchTopY + 0.19, -2.0);
+    if (POCIMA.mesa) {
+      this.bench = this._encajaGLB(POCIMA.mesa.clone(true), this.L.benchTopY, 0, -0.62);
+    } else {
+      this.bench = new THREE.Group();
+      const tapa = new THREE.Mesh(
+        new THREE.BoxGeometry(1.05, 0.06, 0.55),
+        new THREE.MeshLambertMaterial({ color: 0x7d5326 }),
       );
-      bm.position.set((b - 1.5) * 0.11, 0.32, Math.sin(b * 2.1) * 0.12);
-      cauldron.add(bm);
-      this._bubbles.push({ mesh: bm, ph: b * 1.5 });
+      tapa.position.y = this.L.benchTopY - 0.03;
+      this.bench.add(tapa);
+      for (const px of [-0.42, 0.42]) {
+        const pata = new THREE.Mesh(
+          new THREE.BoxGeometry(0.09, this.L.benchTopY - 0.06, 0.4),
+          new THREE.MeshLambertMaterial({ color: 0x54371a }),
+        );
+        pata.position.set(px, (this.L.benchTopY - 0.06) / 2, 0);
+        this.bench.add(pata);
+      }
+      this.bench.position.set(0, 0, -0.62);
     }
-    cauldron.position.set(0, SC.topY + 0.16, -4.55);
-    cauldron.visible = false;
-    g.rig.add(cauldron);
-    this.caldero = cauldron;
-
+    g.rig.add(this.bench);
+    this.bench.visible = false;
+    // brillo verde del caldero (vida + erupción)
     this._calderoGlow = new THREE.Sprite(new THREE.SpriteMaterial({
       map: softTexture(), color: 0x7ee08a, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     }));
-    this._calderoGlow.scale.setScalar(0.95);
-    this._calderoGlow.position.set(0, SC.topY + 0.62, -4.55);
+    this._calderoGlow.scale.setScalar(0.9);
+    this._calderoGlow.position.set(0, this.L.benchTopY + 0.28, -2.0);
     g.rig.add(this._calderoGlow);
-
-    // Onda expansiva 3D al acertar un frasco
-    this._wave = new THREE.Mesh(
-      new THREE.RingGeometry(0.16, 0.22, 28),
-      new THREE.MeshBasicMaterial({ color: 0xffd257, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }),
+    // burbujas decorativas del caldero (siempre burbujeando)
+    this._bubDeco = [];
+    for (let b = 0; b < 4; b++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: softTexture(), color: 0xaef0b6, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.scale.setScalar(0.07);
+      g.rig.add(sp);
+      this._bubDeco.push({ sp, ph: b * 1.57 });
+    }
+    // burbuja GRANDE de salida de la bola (spawn)
+    this._bubble = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0xbfeee0, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    this._bubble.visible = false;
+    g.rig.add(this._bubble);
+    // ---------- WIZARD + pergamino + banner de la receta ----------
+    const wizT = POCIMA.tex.wizRec;
+    this.wizMat = new THREE.MeshBasicMaterial({
+      map: wizT || null, transparent: true, depthWrite: false,
+      color: wizT ? 0xffffff : 0xb9a6e2,
+    });
+    this.wizPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.48), this.wizMat);
+    this.wizPlane.position.set(0, 0.74, -4.78);
+    g.rig.add(this.wizPlane);
+    this.wizPlane.visible = false;
+    // icono del ingrediente ANUNCIADO sobre el pergamino (zona clara del arte)
+    this._scrollMat = new THREE.MeshBasicMaterial({
+      map: null, transparent: true, depthWrite: false,
+    });
+    this._scrollIcon = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), this._scrollMat);
+    this._scrollIcon.position.set(0.01, 1.16, -4.76);
+    this._scrollIcon.visible = false;
+    g.rig.add(this._scrollIcon);
+    // BANNER de la receta (receta.png + contadores x/N + temporizador)
+    this.bannerCv = magiaCanvas(1024, 336);
+    this.bannerTex = new THREE.CanvasTexture(this.bannerCv);
+    this.bannerTex.colorSpace = THREE.SRGBColorSpace;
+    this.bannerMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.1, 1.017),
+      new THREE.MeshBasicMaterial({ map: this.bannerTex, transparent: true, depthWrite: false }),
     );
-    this._wave.visible = false;
-    g.rig.add(this._wave);
-
-    // ATRIL: panel de la receta (2 rondas / 6 entregas)
-    this.recetaCv = magiaCanvas(384, 384);
-    this.recetaTex = new THREE.CanvasTexture(this.recetaCv);
-    this.recetaTex.colorSpace = THREE.SRGBColorSpace;
-    this.recetaPanel = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.84, 0.84),
-      new THREE.MeshBasicMaterial({ map: this.recetaTex, transparent: true, depthWrite: false }),
-    );
-    this.recetaPanel.position.set(2.34, 1.78, -2.12);
-    this.recetaPanel.rotation.y = -1.02;
-    this.recetaPanel.visible = false;
-    g.rig.add(this.recetaPanel);
-    this._recetaDirty = true;
+    this.bannerMesh.position.set(0, 2.26, -5.35);
+    g.rig.add(this.bannerMesh);
+    this.bannerMesh.visible = false;
+    this._recetaArt = null;
+    const ra = POCIMA.tex.receta;
+    if (ra && ra.image) this._recetaArt = ra.image;
+    // ---------- FRASCOS (pool de 2 · máx. 2 visibles, encargo del dueño) ----
+    this.jars = [];
+    const jarT = POCIMA.tex.frasco;
+    for (let i = 0; i < 2; i++) {
+      const grp = new THREE.Group();
+      const ingMat = new THREE.MeshBasicMaterial({ map: null, transparent: true, depthWrite: false });
+      const ingPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), ingMat);
+      ingPlane.position.set(0, -0.075, -0.012);
+      grp.add(ingPlane);
+      const jarPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.34, 0.51),
+        new THREE.MeshBasicMaterial({
+          map: jarT || this._texJar(0), transparent: true, depthWrite: false,
+          color: jarT ? 0xffffff : 0xffffff,
+        }),
+      );
+      grp.add(jarPlane);
+      grp.visible = false;
+      g.rig.add(grp);
+      this.jars.push({
+        grp, ingPlane, pos: new THREE.Vector3(), ing: 0, mesa: null,
+        state: 'dead', t: 0, fade: 0, cd: 0, baseY: 0, ph: Math.random() * 6.28,
+      });
+    }
+    // ---------- HUMOS: cortina oscura (fallo) + arcos de ingrediente --------
+    this._curtain = [];
+    for (let i = 0; i < 6; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: softTexture(), color: 0x100b18, transparent: true,
+        depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      sp.renderOrder = 40;
+      g.rig.add(sp);
+      this._curtain.push({ life: 0, sp, ox: 0, oy: 0 });
+    }
+    this._ingArcs = [];
+    for (let i = 0; i < 2; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: null, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0,
+      }));
+      sp.scale.setScalar(0.16);
+      sp.visible = false;
+      g.rig.add(sp);
+      this._ingArcs.push({ life: 0, sp, from: new THREE.Vector3(), to: new THREE.Vector3(), mal: false });
+    }
+    // proyectil de la barita
+    this._boltSp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0xa78bfa, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    this._boltSp.scale.setScalar(0.14);
+    this._boltSp.visible = false;
+    g.rig.add(this._boltSp);
+    this._bolt = { life: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), hit: false };
   }
 
   _hideScene() {
-    if (this.jars) for (const j of this.jars) j.grp.visible = false;
+    if (this.envGroup) this.envGroup.visible = false;
+    if (this.mesas) for (const m of this.mesas) m.grp.visible = false;
     if (this.caldero) this.caldero.visible = false;
+    if (this.bench) this.bench.visible = false;
     if (this._calderoGlow) this._calderoGlow.visible = false;
-    if (this._wave) this._wave.visible = false;
-    if (this.recetaPanel) this.recetaPanel.visible = false;
+    if (this._bubDeco) for (const b of this._bubDeco) { b.sp.visible = false; }
+    if (this._bubble) this._bubble.visible = false;
+    if (this.wizPlane) this.wizPlane.visible = false;
+    if (this._scrollIcon) this._scrollIcon.visible = false;
+    if (this.bannerMesh) this.bannerMesh.visible = false;
+    if (this.jars) for (const j of this.jars) j.grp.visible = false;
+    if (this._curtain) for (const c of this._curtain) { c.life = 0; c.sp.visible = false; }
+    if (this._ingArcs) for (const a of this._ingArcs) { a.life = 0; a.sp.visible = false; }
+    if (this._boltSp) this._boltSp.visible = false;
   }
 
   _disposeScene() {
@@ -2619,179 +2900,719 @@ class RecetaGrimorio extends PruebaMagia {
       });
     };
     if (this.jars) { for (const j of this.jars) kill(j.grp); this.jars = null; }
+    if (this.mesas) { for (const m of this.mesas) kill(m.grp); this.mesas = null; }
+    kill(this.envGroup); this.envGroup = null;
+    if (this._floorTex) { this._floorTex.dispose(); this._floorTex = null; }
+    if (this._fondoTex) { this._fondoTex.dispose(); this._fondoTex = null; }
     kill(this.caldero); this.caldero = null;
-    if (this._calderoGlow) { g.rig.remove(this._calderoGlow); if (this._calderoGlow.material) this._calderoGlow.material.dispose(); }
+    kill(this.bench); this.bench = null;
+    if (this._calderoGlow) { g.rig.remove(this._calderoGlow); this._calderoGlow.material.dispose(); }
     this._calderoGlow = null;
-    kill(this._wave); this._wave = null;
-    kill(this.recetaPanel); this.recetaPanel = null;
-    if (this.recetaTex) { this.recetaTex.dispose(); this.recetaTex = null; }
+    if (this._bubDeco) { for (const b of this._bubDeco) { g.rig.remove(b.sp); b.sp.material.dispose(); } this._bubDeco = null; }
+    if (this._bubble) { g.rig.remove(this._bubble); this._bubble.material.dispose(); this._bubble = null; }
+    kill(this.wizPlane); this.wizPlane = null;
+    kill(this._scrollIcon); this._scrollIcon = null; this._scrollMat = null;
+    kill(this.bannerMesh); this.bannerMesh = null;
+    if (this.bannerTex) { this.bannerTex.dispose(); this.bannerTex = null; }
+    if (this._curtain) { for (const c of this._curtain) { g.rig.remove(c.sp); c.sp.material.dispose(); } this._curtain = null; }
+    if (this._ingArcs) { for (const a of this._ingArcs) { g.rig.remove(a.sp); a.sp.material.dispose(); } this._ingArcs = null; }
+    if (this._boltSp) { g.rig.remove(this._boltSp); this._boltSp.material.dispose(); this._boltSp = null; }
+    this._recetaArt = null;
+  }
+
+  /* --------------------------- montaje de la barita ------------------------ */
+  /** Barita en la MANO LIBRE (patrón _freeGunApply del Oeste): gunMounts[fh],
+   *  gatillo vía serveTrigger (el árbitro duerme en 'champtest'). */
+  _wandMount(on) {
+    const g = this.game;
+    if (!g.gunMounts) return;
+    const fh = 1 - g.paddleHand;
+    const gm = g.gunMounts[fh];
+    if (on) {
+      if (!POCIMA.barita || !gm) return;       // GLB aún cargando / sin montura
+      if (this._wandInHand) return;
+      if (!this._gunCoreHidden) this._gunCoreHidden = [];
+      for (const ch of gm.children) {
+        if (ch.visible) { ch.visible = false; this._gunCoreHidden.push(ch); }
+      }
+      const root = new THREE.Group();
+      const model = POCIMA.barita.clone(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -center.y, -center.z);
+      root.add(model);
+      // la GARRA (punta) apunta hacia -Z del grip (cauce de la casa v2.93)
+      const axes = [size.x, size.y, size.z];
+      let ai = 0;
+      for (let k = 1; k < 3; k++) if (axes[k] > axes[ai]) ai = k;
+      const flip = (this.L.baritaFlip | 0) === 1 ? -1 : 1;
+      if (ai === 0) root.rotation.y = flip * Math.PI / 2;      // garra en +X (medido)
+      else if (ai === 1) root.rotation.x = flip * -Math.PI / 2;
+      else root.rotation.y = flip * Math.PI;
+      root.scale.setScalar(0.36 / Math.max(0.001, axes[ai]));
+      gm.add(root);
+      gm.visible = true;
+      this._wandInHand = { mount: gm, root, len2: 0.18 };
+    } else {
+      if (this._wandInHand) {
+        this._wandInHand.mount.remove(this._wandInHand.root);
+        this._wandInHand = null;
+      }
+      if (gm) gm.visible = false;
+      if (this._gunCoreHidden) {
+        for (const ch of this._gunCoreHidden) ch.visible = true;
+        this._gunCoreHidden = null;
+      }
+    }
+  }
+
+  /** Rayo WYSIWYG de la barita: punta real del arte + dirección del grip. */
+  _wandRay() {
+    const w = this._wandInHand;
+    if (!w) return null;
+    const root = w.root;
+    root.updateMatrixWorld(true);
+    const tip = new THREE.Vector3(0, 0, -w.len2).applyMatrix4(root.matrixWorld);
+    const q = w.mount.getWorldQuaternion(this._qTmp);
+    const dir = this._vTmp2.set(0, 0, -1).applyQuaternion(q).normalize();
+    return { pos: tip, dir };
+  }
+
+  _cameraRay() {
+    const g = this.game;
+    try {
+      const cam = g.camera;
+      if (!cam) return null;
+      return {
+        pos: new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld),
+        dir: cam.getWorldDirection(new THREE.Vector3()).normalize(),
+      };
+    } catch (e) { return null; }
+  }
+
+  /* --------------------------- ciclo de vida ------------------------------- */
+  /** MAGIA3: los pools de la base + la escena del laboratorio del dueño. */
+  build() {
+    if (this.inited) return;
+    super.build();           // pools de la base (HUD, estelas, humos, vórtice)
+    this._buildPocima();     // escena MAGIA3 (caldero, mesitas, wizard, banner)
+  }
+
+  /** MAGIA3: la prueba ARRANCA cuando la precarga de assets/pocima/ termina
+   *  (plazo de cortesía de 10 s; si algo no llega por plazo, entra el respaldo
+   *  pintado). Mientras espera, active sigue en false y la base NO se toca. */
+  start() {
+    if (!this._pocimaPlazo && !POCIMA.ready()) {
+      this._pocimaGen = (this._pocimaGen || 0) + 1;
+      const gen = this._pocimaGen;
+      const t0 = performance.now();
+      const reintenta = () => {
+        if (gen !== this._pocimaGen) return;     // stop()/dispose() canceló la espera
+        if (POCIMA.ready() || performance.now() - t0 > 10000) {
+          this._pocimaPlazo = !POCIMA.ready();   // llegó por PLAZO → no re-esperar
+          this.start();
+        } else setTimeout(reintenta, 120);
+      };
+      reintenta();
+      return;
+    }
+    this._pocimaPlazo = false;
+    super.start();
+  }
+
+  reenter() {
+    if (!this.active) return;
+    super.reenter();
+    const g = this.game;
+    g.tableGroup.visible = false;              // el laboratorio oscuro sigue
+    if (g.roomGroup) {
+      g.roomGroup.visible = false;
+      for (const k of g.roomGroup.children) if (k.visible) k.visible = false;
+    }
   }
 
   _startPlayExtra() {
     this.entregados = 0;
     this.fallos = 0;
-    this._active = RECETA_ORDER[0];
-    this._darkT = [0, 0, 0];
-    this._jarCd = [0, 0, 0];
+    this._generaReceta();
+    this._anuncia(true);
+    this._spawnT = 0.45;
+    this._wizHitT = 0;
+    this._wandCd = 0;
     this._eruptT = 0;
-    this._waveT = 0;
+    this._flyTime = 0;
+    this._waiting = true;
+    this._bubbling = false;
+    this._flying = false;
+    this._hold = false;
+    this._hasPrevBall = false;
+    this.spawnCd = 0.5;
     this.time = this.L.timeStart;
-    for (const j of this.jars) {
-      j.grp.visible = true;
-      j.grp.position.set(j.baseX, j.baseY, j.baseZ);
-      j.x = j.baseX; j.y = j.baseY; j.z = j.baseZ;
+    this._lastSec = -1;
+    // escena
+    if (this.envGroup) this.envGroup.visible = true;
+    if (this.mesas) for (const m of this.mesas) { m.grp.visible = true; m.occupied = false; }
+    if (this.caldero) this.caldero.visible = true;
+    if (this.bench) this.bench.visible = true;
+    if (this._calderoGlow) { this._calderoGlow.visible = true; this._calderoGlow.scale.setScalar(0.9); }
+    if (this.wizPlane) {
+      this.wizPlane.visible = true;
+      const wt = POCIMA.tex.wizRec;
+      if (wt) this.wizMat.map = wt;
     }
-    this.caldero.visible = true;
-    this._cauldronLiquid.position.y = 0.24;
-    this._cauldronLiquid.material.color.setHex(RECETA_COLORS[0]);
-    this._calderoGlow.visible = true;
-    this._calderoGlow.scale.setScalar(0.95);
-    this.recetaPanel.visible = true;
-    this._recetaDirty = true;
+    if (this._scrollIcon) this._scrollIcon.visible = true;
+    if (this.bannerMesh) this.bannerMesh.visible = true;
+    for (const j of this.jars) {
+      j.state = 'dead'; j.grp.visible = false;
+      if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
+    }
+    this._bannerDirty = true;
+    // entorno: mesa de ping-pong + red + marcador + sala FUERA (laboratorio oscuro)
+    // AAA-7F: la autocuración del núcleo re-muestra roomGroup.visible cada
+    // frame → se ocultan los HIJOS (el grupo da igual), restaurados en stop().
+    const g = this.game;
+    g.tableGroup.visible = false;
+    if (g.roomGroup) {
+      if (!this._roomOn) {
+        // snapshot de la sala al entrar (para restaurar EXACTO en stop)
+        this._roomOn = [];
+        this._roomOff = [];
+        for (const k of g.roomGroup.children) {
+          (k.visible ? this._roomOn : this._roomOff).push(k);
+        }
+      }
+      g.roomGroup.visible = false;
+    }
+    g.champDecorHidden = true;                 // v2.95: sin troqueles en la prueba
+    this._wandMount(true);
     this._msg = tx('receta_start');
     this._msgT = 2.8;
   }
 
-  _ballColor() { return 0x7fe3ff; }
-  _trailColor() { return 0x7fe3ff; }
-
-  _mcPose() {
-    const frac = this.entregados / 6;
-    return frac >= 1 ? 'crazy' : frac >= 0.66 ? 'hungry' : frac >= 0.33 ? 'focused' : 'idle';
-  }
-
-  _paintHud() {
-    const c = this.hudCv.getContext('2d');
-    c.clearRect(0, 0, 1024, 150);
-    c.fillStyle = 'rgba(18,12,38,0.88)';
-    this._roundRect(c, 8, 8, 1008, 134, 26); c.fill();
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillStyle = '#c9a6ff';
-    c.font = '800 42px system-ui, sans-serif';
-    const rd = this.entregados >= 3 ? 2 : 1;
-    c.fillText(tx('receta_hud', { n: this.entregados, rd, f: this.fallos }), 512, 52);
-    const mm = Math.floor(Math.max(0, this.time) / 60);
-    const ss = Math.floor(Math.max(0, this.time) % 60);
-    c.textAlign = 'left';
-    c.fillStyle = this.time <= 30 ? '#ffb45e' : '#eef2f6';
-    c.font = '700 40px system-ui, sans-serif';
-    c.fillText(mm + ':' + String(ss).padStart(2, '0'), 40, 104);
-    if (this._msg) {
-      c.textAlign = 'right';
-      c.fillStyle = '#ffe9a8';
-      c.font = '700 34px system-ui, sans-serif';
-      c.fillText(this._msg, 984, 104);
+  stop() {
+    this._pocimaGen = (this._pocimaGen || 0) + 1;   // cancela la espera de build()
+    this._wandMount(false);
+    super.stop();
+    const g = this.game;
+    // el laboratorio oscuro se retira: sala y troqueles de Magia de vuelta
+    if (g.roomGroup) {
+      g.roomGroup.visible = true;
+      if (this._roomOn) {
+        for (const k of this._roomOn) k.visible = true;
+        for (const k of g.roomGroup.children) if (!this._roomOff.includes(k)) k.visible = true;
+        this._roomOn = null; this._roomOff = null;
+      }
     }
-    this.hudTex.needsUpdate = true;
-    this._hudDirty = false;
+    g.champDecorHidden = false;
+    if (this.wizMat && POCIMA.tex.wizRec) this.wizMat.map = POCIMA.tex.wizRec;
+    this._wizHitT = 0;
   }
 
-  /** Panel del atril: muestra los 3 ingredientes de la ronda actual (1 o 2). */
-  _paintReceta() {
-    const c = this.recetaCv.getContext('2d');
-    const rd = this.entregados >= 3 ? 2 : 1;
-    const baseOff = rd === 2 ? 3 : 0;
-    c.clearRect(0, 0, 384, 384);
-    c.fillStyle = 'rgba(18,12,38,0.92)';
-    c.strokeStyle = '#ffd257'; c.lineWidth = 8;
-    this._roundRect(c, 8, 8, 368, 368, 24); c.fill(); c.stroke();
-    c.textAlign = 'center';
-    c.fillStyle = '#ffe9a8';
-    c.font = '800 30px system-ui, sans-serif';
-    c.fillText(`${tx('receta_title')} · R${rd}/2`, 192, 52);
-    for (let k = 0; k < 3; k++) {
-      const idx = RECETA_ORDER[baseOff + k];
-      const y = 130 + k * 92;
-      const done = (baseOff + k) < this.entregados;
-      const active = (baseOff + k) === this.entregados;
-      const colCss = ['#2ee66b', '#ff4d6d', '#38d9ff'][idx];
-      c.globalAlpha = done ? 1 : (active ? 1 : 0.42);
-      c.fillStyle = 'rgba(210,225,255,0.22)';
-      c.strokeStyle = done ? '#f6d34c' : (active ? colCss : '#7a7a8c');
-      c.lineWidth = 5;
-      this._roundRect(c, 42, y - 34, 68, 68, 12); c.fill(); c.stroke();
-      c.fillStyle = done ? '#f6d34c' : colCss;
-      c.beginPath(); c.arc(76, y, 22, 0, 7); c.fill();
-      c.fillStyle = '#0e1020';
-      c.font = '800 22px system-ui, sans-serif';
-      c.fillText(done ? '✓' : String(k + 1), 76, y + 1);
-      const ING = RECETA_ING[idx];
-      c.fillStyle = active ? '#ffe9a8' : '#d2d8e4';
-      c.font = (active ? '800 ' : '600 ') + '26px system-ui, sans-serif';
-      c.fillText(TL === 'en' ? ING.nombreEn : ING.nombre, 232, y);
-      c.globalAlpha = 1;
+  trigger() {
+    if (this.phase === 'intro') this.phaseT = 0;
+    else if (this.phase === 'cierre') this.phaseT = Math.min(this.phaseT, 0.6);
+    else if (this.phase === 'play') this._wandShot();
+  }
+
+  /* ------------------------------ bola ------------------------------------- */
+  /** Bola NUEVA: BURBUJA en la boca del caldero → vuelo en arco → bote en
+   *  espera sobre la mesa de madera (encargo del dueño). */
+  _spawnBall() {
+    const g = this.game;
+    this._bubbling = true;
+    this._bubT = 0;
+    this._waiting = false;
+    this.spawnCd = 1e9;
+    g.ball.vel.set(0, 0, 0);
+    g.ball.spin.set(0, 0, 0);
+    g.ball.pos.set(0, -10, 0);
+    g.ballMesh.visible = false;
+    this._hasPrevBall = false;
+    if (this._bubble) {
+      this._bubble.visible = true;
+      this._bubble.position.copy(this._calderaMouth);
+      this._bubble.scale.setScalar(0.04);
+      this._bubble.material.opacity = 0;
     }
-    this.recetaTex.needsUpdate = true;
-    this._recetaDirty = false;
+    g.audio.playOsc(660, 1320, 0.12, 'sine', 0.12, 0);
   }
 
+  /** Vuelo en arco burbuja → punto de bote (bezier cuadrática, sin física). */
+  _flyStep(dt) {
+    const g = this.game;
+    this._flyT += dt;
+    const u = Math.min(1, this._flyT / (this.L.flightT || 0.8));
+    const a = this._flyP0, b = this._flyP1, c = this._flyP2;
+    const iu = 1 - u;
+    g.ball.pos.set(
+      iu * iu * a.x + 2 * iu * u * b.x + u * u * c.x,
+      iu * iu * a.y + 2 * iu * u * b.y + u * u * c.y,
+      iu * iu * a.z + 2 * iu * u * b.z + u * u * c.z,
+    );
+    if (g.ball.__exPrev) g.ball.__exPrev.copy(g.ball.pos);
+    if (g.ballMesh) g.ballMesh.position.copy(g.ball.pos);
+    if (u >= 1) {
+      this._flying = false;
+      this._hold = true;
+      this._holdT = 0;
+      g.ball.vel.set(0, 0, 0);
+      g.ball.spin.set(0, 0, 0);
+    }
+  }
+
+  /** Bote en espera sobre la mesa de madera (patrón v2.62 del orbe). */
+  _holdStep(dt, pads, evs) {
+    const g = this.game;
+    let hit = false;
+    for (const e of evs) { if (e.type === 'paddle') { hit = true; break; } }
+    if (hit) {
+      this._hold = false;
+      if (g.ball.vel.z > -1.4) g.ball.vel.z = -3.4;
+      if (g.ball.vel.y < 0.7) g.ball.vel.y = 1.05;
+      try { g.audio.paddle(0, 0.85); } catch (e) { /* */ }
+      if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 75);
+      this._onPlayerHit();
+      return;
+    }
+    this._holdT += dt;
+    const T2 = 0.95, H = this.L.holdHeight || 0.52;
+    const p = (this._holdT % T2) / T2;
+    g.ball.pos.set(0, this.L.benchTopY + DIMS.ballRadius + 4 * H * p * (1 - p), -0.62);
+    g.ball.vel.set(0, (4 * H * (1 - 2 * p)) / T2, 0);
+    g.ball.spin.multiplyScalar(Math.max(0, 1 - dt * 2));
+  }
+
+  /* ------------------------- física del laboratorio ------------------------ */
+  /** Suelo ABIERTO del laboratorio (y=0) + tapas de las 5 mesitas como
+   *  plataformas + límites del entorno oscuro. Sin corredor. */
+  _collide(ball) {
+    const p = ball.pos, v = ball.vel;
+    const r = DIMS.ballRadius;
+    if (ball.hold || this._hold) { this._extraCollide(ball); return; }
+    const gAbs = DIMS.gravity < 0 ? -DIMS.gravity : DIMS.gravity;
+    const vyMin = Math.sqrt(2 * gAbs * (this.L.minBounceHeight || 0.45));
+    let bounced = false;
+    const fl = r;
+    if (p.y < fl && v.y < 0) { p.y = fl; v.y = -v.y * DIMS.tableRestitution; bounced = true; }
+    // tapa de las mesitas (plataformas delante de los frascos)
+    const mTop = this.L.mesaTopY + r;
+    if (p.y < mTop && v.y < 0 && this._mesaUnder(p.x, p.z)) {
+      p.y = mTop; v.y = -v.y * DIMS.tableRestitution; bounced = true;
+    }
+    // tapa de la mesa de madera (por si la bola cae delante)
+    const bTop = this.L.benchTopY + r;
+    if (p.y < bTop && v.y < 0 && p.z > -1.62 && p.z < -0.1 && Math.abs(p.x) < 1.0) {
+      p.y = bTop; v.y = -v.y * DIMS.tableRestitution; bounced = true;
+    }
+    if (bounced) {
+      if (v.y < vyMin) v.y = vyMin;
+      const minR = (this.L.minReturnSpeed || 2.6) * 0.72;
+      if (v.lengthSq() > 1e-6 && v.length() < minR && Math.abs(v.z) > 0.35) {
+        v.z = Math.sign(v.z || -1) * minR * 0.85;
+      }
+      this._onFloorBounce();
+    }
+    const limX = 3.7;
+    if (p.x < -limX) { p.x = -limX; if (v.x < 0) { v.x = -v.x * 0.8; this._tok(p.x); } }
+    else if (p.x > limX) { p.x = limX; if (v.x > 0) { v.x = -v.x * 0.8; this._tok(p.x); } }
+    if (p.z < -5.42) { p.z = -5.42; if (v.z < 0) { v.z = -v.z * 0.8; this._tok(0); } }
+    this._extraCollide(ball);
+  }
+
+  _mesaUnder(x, z) {
+    for (const m of this.mesas) {
+      if (Math.abs(x - m.x) < 0.86 && Math.abs(z - m.z) < 0.34) return true;
+    }
+    return false;
+  }
+
+  _checkLost(dt) {
+    const g = this.game;
+    const p = g.ball.pos;
+    if (this._hold || this._waiting || this._bubbling || this._flying) return false;
+    this._flyTime += dt;
+    let lost = false;
+    if (p.z > 0.75) lost = true;                    // detrás del jugador
+    else if (p.y < 0.02) lost = true;
+    else if (Math.abs(p.x) > 3.75) lost = true;
+    else if (p.z < -5.5) lost = true;
+    else if (this._flyTime > (this.L.ballFlyMax || 6)) lost = true;   // reciclaje silencioso
+    else if (g.ball.vel.lengthSq() < 0.0225) {
+      this._stuckT = (this._stuckT || 0) + dt;
+      if (this._stuckT > 4) lost = true;
+    } else this._stuckT = 0;
+    if (lost) {
+      this._onLost();
+      this._ballOut();
+    }
+    return lost;
+  }
+
+  _ballOut() {
+    const g = this.game;
+    g.ball.vel.set(0, 0, 0);
+    g.ball.spin.set(0, 0, 0);
+    g.ball.pos.set(0, -10, 0);
+    g.ballMesh.visible = false;
+    for (const t of this._trail) { t.life = 0; t.sp.visible = false; }
+    this._waiting = true;
+    this._bubbling = false;
+    this._flying = false;
+    this._hold = false;
+    this._hasPrevBall = false;
+    this._flyTime = 0;
+    this.spawnCd = this.L.spawnDelay || 0.8;
+    if (this._bubble) this._bubble.visible = false;
+  }
+
+  /* ------------------------------ frascos ---------------------------------- */
+  _jarsLive() {
+    let n = 0;
+    for (const j of this.jars) if (j.state === 'live' || j.state === 'in') n++;
+    return n;
+  }
+
+  _spawnJar() {
+    if (!this.mesas || this._jarsLive() >= (this.L.maxJars | 0)) return false;
+    const libres = this.mesas.filter((m) => !m.occupied);
+    if (!libres.length) return false;
+    const m = libres[(Math.random() * libres.length) | 0];
+    const j = this.jars[0].state === 'dead' ? this.jars[0] : this.jars[1];
+    if (!j || j.state !== 'dead') return false;
+    // contenido: 45% el ANUNCIADO · 30% otro NECESARIO · 25% cualquiera de los 9
+    const r = Math.random();
+    const need = [];
+    for (let i = 0; i < (this.L.nIng | 0); i++) if (this.cnt[i] > 0) need.push(i);
+    let ing;
+    if (this._announce !== undefined && r < this.L.targetBias) ing = this._announce;
+    else if (r < this.L.targetBias + this.L.neededBias && need.length) {
+      ing = need[(Math.random() * need.length) | 0];
+    } else ing = (Math.random() * (this.L.nIng | 0)) | 0;
+    j.ing = ing;
+    j.mesa = m;
+    m.occupied = true;
+    j.baseY = m.top + 0.255;
+    j.pos.set(m.x, j.baseY, m.z);
+    j.grp.position.set(m.x, j.baseY, m.z);
+    j.t = this.L.jarLife || 5;
+    j.state = 'in';
+    j.fade = 0;
+    j.cd = 0;
+    j.grp.scale.setScalar(0.01);
+    j.grp.visible = true;
+    const it = POCIMA.ingTex[ing];
+    j.ingPlane.material.map = it || this._fallbackIngTex(ing);
+    return true;
+  }
+
+  /** Textura pintada de respaldo por ingrediente (sin arte cargado). */
+  _fallbackIngTex(i) {
+    if (!this._fbIng) {
+      this._fbIng = [];
+      for (let k = 0; k < 9; k++) {
+        const cv = magiaCanvas(64, 64);
+        const c = cv.getContext('2d');
+        c.fillStyle = ['#7c4dcf', '#38b6ff', '#3fae4c', '#e04040', '#3fd4e0',
+          '#8e5ae0', '#f2c531', '#9a35b5', '#8a6b3a'][k];
+        c.beginPath(); c.arc(32, 32, 22, 0, 7); c.fill();
+        const t = new THREE.CanvasTexture(cv);
+        t.colorSpace = THREE.SRGBColorSpace;
+        this._fbIng.push(t);
+      }
+    }
+    return this._fbIng[i];
+  }
+
+  _spawnStep(dt) {
+    for (const j of this.jars) {
+      if (j.cd > 0) j.cd -= dt;
+      if (j.state === 'in') {
+        j.fade = Math.min(1, j.fade + dt / 0.28);
+        j.grp.scale.setScalar(0.4 + 0.6 * j.fade);
+        if (j.fade >= 1) { j.grp.scale.setScalar(1); j.state = 'live'; }
+        j.grp.position.y = j.baseY + Math.sin(this._haloT * 2.1 + j.ph) * 0.012;
+        j.pos.copy(j.grp.position);
+      } else if (j.state === 'live') {
+        j.t -= dt;
+        j.grp.position.y = j.baseY + Math.sin(this._haloT * 2.1 + j.ph) * 0.012;
+        j.pos.copy(j.grp.position);
+        if (j.t <= 0) { j.state = 'out'; j.fade = 1; }
+      } else if (j.state === 'out') {
+        j.fade = Math.max(0, j.fade - dt / 0.3);
+        j.grp.scale.setScalar(Math.max(0.01, j.fade));
+        if (j.fade <= 0.01) {
+          j.state = 'dead';
+          j.grp.visible = false;
+          if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
+        }
+      }
+    }
+    this._spawnT -= dt;
+    if (this._spawnT <= 0) {
+      this._spawnT = this.L.spawnEvery || 1.15;
+      this._spawnJar();
+    }
+  }
+
+  /** Segmento-bola contra los frascos VIVOS (detección continua). */
+  _jarChecks() {
+    const g = this.game;
+    const p = g.ball.pos;
+    const a = this._hasPrevBall ? this._prevBallPos : p;
+    const rHit = this.L.jarR || 0.36;
+    const rSq = rHit * rHit;
+    for (const j of this.jars) {
+      if (j.state !== 'live' && j.state !== 'in') continue;
+      if (j.cd > 0) continue;
+      if (this._segDistSqToPoint(a, p, j.pos) > rSq) continue;
+      j.cd = 0.35;
+      if (j.ing === this._announce && this.done[j.ing] < this.cnt[j.ing]) this._hitJar(j);
+      else this._missJar(j);
+      return;
+    }
+  }
+
+  /** El frasco SE ROMPE (mismo efecto en acierto y fallo, encargo del dueño):
+   *  cristales + el frasco desaparece y libera su mesita. */
+  _rompeFrasco(j, mal) {
+    this._poof(j.pos, mal ? 0x554466 : 0xdfe8ff, 0.4);
+    this._poof(this._tA.set(j.pos.x + 0.1, j.pos.y + 0.14, j.pos.z), mal ? 0x3a2f4a : 0xffffff, 0.24);
+    this._vapor(j.pos);
+    j.state = 'dead';
+    j.grp.visible = false;
+    if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
+  }
+
+  /** El ingrediente sale VOLANDO hasta el caldero (sprite con SU arte). */
+  _vuelaIngrediente(j, mal) {
+    const a = this._ingArcs[0].life <= 0 ? this._ingArcs[0]
+      : (this._ingArcs[1].life <= 0 ? this._ingArcs[1] : null);
+    if (!a) return;
+    a.life = 0.75;
+    a.mal = !!mal;
+    a.from.copy(j.pos);
+    a.to.copy(this._calderaMouth);
+    const t = POCIMA.ingTex[j.ing] || this._fallbackIngTex(j.ing);
+    a.sp.material.map = t;
+    a.sp.material.color.setHex(mal ? 0x776688 : 0xffffff);
+    a.sp.visible = true;
+  }
+
+  _hitJar(j) {
+    const g = this.game;
+    this.entregados++;
+    this.done[j.ing]++;
+    this.score += this.L.pointsHit || 100;
+    this._rompeFrasco(j, false);
+    g.audio.playOsc(620 + this.entregados * 55, 1380 + this.entregados * 70, 0.16, 'sine', 0.15, 0);
+    g.audio.playOsc(1240, 1980, 0.12, 'triangle', 0.09, 0.06);
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.48, 90);
+    this._mcFlash('hungry', 1.6);
+    try { this.ctrl._playEnfado(); } catch (e) { /* */ }
+    this._vuelaIngrediente(j, false);
+    const ING = RECETA_ING[j.ing];
+    this._msg = tx('receta_ok', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
+    this._msgT = 1.6;
+    this._bannerDirty = true;
+    this._hudDirty = true;
+    if (this.entregados < (this.L.totalIng | 0) && this.done[j.ing] >= this.cnt[j.ing]) {
+      this._anuncia(false);          // re-anuncia: puede salir uno COMPLETO (confusión)
+      if (this.done[this._announce] >= this.cnt[this._announce]) {
+        this._msg = tx('wiz_confuso');
+        this._msgT = 2.6;
+      }
+    }
+    this._ballOut();
+  }
+
+  _missJar(j) {
+    const g = this.game;
+    this.fallos++;
+    this._rompeFrasco(j, true);
+    g.audio.playOsc(180, 95, 0.30, 'sawtooth', 0.15, 0);
+    this._mcFlash('laughing', 2.2);
+    try { this.ctrl._playLaugh(); } catch (e) { /* */ }
+    this._vuelaIngrediente(j, true);
+    this._curtainOn();
+    this._msg = tx('receta_fail');
+    this._msgT = 1.8;
+    this._hudDirty = true;
+    this._ballOut();
+  }
+
+  /* --------------------------- humo oscuro (fallo) ------------------------- */
+  /** Cortina de humo OSCURA que dificulta la VISIÓN ~5 s (encargo del dueño). */
+  _curtainOn() {
+    for (const c of this._curtain) {
+      c.life = this.L.humoMalT || 5;
+      c.ox = (Math.random() - 0.5) * 0.7;
+      c.oy = (Math.random() - 0.5) * 0.7;
+      c.sp.visible = true;
+      c.sp.position.set(c.ox * 0.4, 1.55 + c.oy * 0.4, -0.42);
+      c.sp.scale.setScalar(0.55 + Math.random() * 0.5);
+      c.sp.material.opacity = 0.62;
+    }
+  }
+
+  _curtainStep(dt) {
+    const T = this.L.humoMalT || 5;
+    for (const c of this._curtain) {
+      if (c.life <= 0) continue;
+      c.life -= dt;
+      const k = 1 - Math.max(0, c.life) / T;
+      c.sp.scale.multiplyScalar(1 + dt * 0.24);
+      c.sp.position.y += dt * 0.05;
+      c.sp.material.opacity = k < 0.75 ? 0.62 : Math.max(0, 0.62 * (1 - (k - 0.75) / 0.25));
+      if (c.life <= 0) { c.sp.visible = false; c.sp.material.opacity = 0; }
+    }
+  }
+
+  /* ------------------------------ barita ----------------------------------- */
+  /** DISPARO MÁGICO contra el wizard (gatillo, mano libre). Fuerza a escoger
+   *  otro ingrediente VÁLIDO (con unidades pendientes). */
+  _wandShot() {
+    const g = this.game;
+    if (this._wandCd > 0) return false;
+    const ray = (this._wandInHand && this._wandRay()) || this._cameraRay();
+    if (!ray) return false;
+    this._wandCd = this.L.wandCd || 0.45;
+    g.audio.playOsc(880, 240, 0.14, 'square', 0.12, 0);
+    // ¿impacta al wizard? (plano z=-4.78 · rect x±0.72 · y 0..1.52)
+    let hit = false;
+    const to = new THREE.Vector3().copy(ray.pos).addScaledVector(ray.dir, 3.0);
+    if (Math.abs(ray.dir.z) > 1e-4) {
+      const t = (-4.78 - ray.pos.z) / ray.dir.z;
+      if (t > 0.05) {
+        const hx = ray.pos.x + ray.dir.x * t;
+        const hy = ray.pos.y + ray.dir.y * t;
+        if (Math.abs(hx) < 0.72 && hy > -0.02 && hy < 1.52) {
+          hit = true;
+          to.set(hx, Math.min(Math.max(hy, 0.35), 1.35), -4.76);
+        }
+      }
+    }
+    this._bolt.life = 0.16;
+    this._bolt.hit = hit;
+    this._bolt.from.copy(ray.pos);
+    this._bolt.to.copy(to);
+    this._boltSp.visible = true;
+    return true;
+  }
+
+  _boltStep(dt) {
+    if (this._bolt.life <= 0) return;
+    this._bolt.life -= dt;
+    const k = 1 - Math.max(0, this._bolt.life) / 0.16;
+    this._boltSp.position.lerpVectors(this._bolt.from, this._bolt.to, k);
+    this._boltSp.material.opacity = 0.95;
+    if (this._bolt.life <= 0) {
+      this._boltSp.visible = false;
+      if (this._bolt.hit) this._wizAlcanzado();
+      else this._poof(this._bolt.to, 0xa78bfa, 0.16);
+    }
+  }
+
+  /** IMPACTO en el wizard: wizard_alcanzado.png durante 2 s + re-anuncio
+   *  VÁLIDO (solo ingredientes con unidades pendientes). */
+  _wizAlcanzado() {
+    const g = this.game;
+    this._wizHitT = this.L.alcanzadoT || 2;
+    if (POCIMA.tex.wizHit) this.wizMat.map = POCIMA.tex.wizHit;
+    this._poof(this._tA.set(0, 1.1, -4.7), 0xa78bfa, 0.4);
+    this._mcFlash('surprised', this._wizHitT);
+    this._anuncia(true);
+    this._msg = tx('wiz_cambio');
+    this._msgT = 1.8;
+    this._bannerDirty = true;
+    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.4, 70);
+  }
+
+  _wizStep(dt) {
+    if (this._wizHitT > 0) {
+      this._wizHitT -= dt;
+      if (this._wizHitT <= 0 && POCIMA.tex.wizRec) this.wizMat.map = POCIMA.tex.wizRec;
+    }
+    if (this._wandCd > 0) this._wandCd -= dt;
+  }
+
+  /* ------------------------------- reloj ----------------------------------- */
+  _clockStep(dt) {
+    const g = this.game;
+    this.time -= dt;
+    if (this.time <= 0) {
+      this.time = 0;
+      this._hudDirty = true;
+      this._bannerDirty = true;
+      this._finish(false);
+      return true;
+    }
+    const sec = Math.ceil(this.time);
+    if (sec !== this._lastSec) {
+      const prevSec = this._lastSec;
+      this._lastSec = sec;
+      this._hudDirty = true;
+      this._bannerDirty = true;
+      const A = this.L.alertAt || 20;
+      if (sec <= A && sec >= 1) {
+        // ALERTA SONORA en los 20 s finales (encargo del dueño)
+        g.audio.playOsc(980, 620, 0.14, 'sawtooth', 0.16, 0);
+        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.22, 55);
+        if (sec === A) { this._msg = tx('alert20'); this._msgT = 2.4; }
+      } else if (prevSec !== null && prevSec !== undefined &&
+                 prevSec > 30 && sec <= 30) {
+        this._msg = tx('time_warn', { n: 30 });
+        this._msgT = 2.6;
+        this._hudDirty = true;
+      }
+    }
+    return false;
+  }
+
+  /* ------------------------------- step ------------------------------------ */
   _playStep(dt) {
     const g = this.game;
     if (this._clockStep(dt)) return;
-    if (this._waiting && this._vortex && this._vortex.t < 0) {
+    this._haloT += dt;
+    this._spawnStep(dt);
+    this._wizStep(dt);
+    this._curtainStep(dt);
+    this._boltStep(dt);
+    this._envStep(dt);
+    if (this._bannerDirty) this._paintBanner();
+    // bola: espera → burbuja → vuelo → bote → libre
+    if (this._waiting) {
       this.spawnCd -= dt;
       if (this.spawnCd <= 0) this._spawnBall();
-    }
-    this._vortexStep(dt);
-    this._haloT += dt;
-    const isRound2 = this.entregados >= 3;
-    for (let i = 0; i < 3; i++) {
-      const j = this.jars[i];
-      if (this._jarCd[i] > 0) this._jarCd[i] -= dt;
-      // Ronda 2: levitación suave vertical/lateral para emoción 3D
-      if (isRound2) {
-        j.x = j.baseX + Math.sin(this._haloT * 1.15 + i * 2.1) * 0.14;
-        j.y = j.baseY + Math.sin(this._haloT * 1.85 + i * 1.7) * 0.16;
-      } else {
-        j.x = j.baseX;
-        j.y = j.baseY + Math.sin(this._haloT * 1.5 + i * 1.9) * 0.04;
+    } else if (this._bubbling) {
+      this._bubT += dt;
+      const u = Math.min(1, this._bubT / (this.L.bubbleT || 0.5));
+      if (this._bubble) {
+        this._bubble.position.copy(this._calderaMouth);
+        this._bubble.scale.setScalar(0.04 + 0.16 * Math.sin(u * Math.PI));
+        this._bubble.material.opacity = Math.sin(u * Math.PI) * 0.85;
       }
-      j.grp.position.set(j.x, j.y, j.z);
-
-      const isActive = i === this._active && this._darkT[i] <= 0;
-      if (isActive) {
-        const pulse = 0.72 + Math.sin(this._haloT * 5.2) * 0.25;
-        j.halo.material.opacity = pulse;
-        j.halo.rotation.z = this._haloT * 2.4;
-        j.halo.rotation.x = Math.sin(this._haloT * 1.8) * 0.35;
-        j.haloB.material.opacity = pulse * 0.85;
-        j.haloB.rotation.y = -this._haloT * 3.1;
-        j.haloB.rotation.z = this._haloT * 1.4;
-        j.pillar.material.opacity = 0.20 + Math.sin(this._haloT * 4.0) * 0.08;
-        j.grp.scale.setScalar(1.06 + Math.sin(this._haloT * 4.5) * 0.05);
-      } else {
-        j.halo.material.opacity = 0;
-        j.haloB.material.opacity = 0;
-        j.pillar.material.opacity = 0;
-        j.grp.scale.setScalar(1.0);
+      if (u >= 1) {
+        this._bubbling = false;
+        this._flying = true;
+        this._flyT = 0;
+        this._flyP0.copy(this._calderaMouth);
+        this._flyP2.set(0, this.L.benchTopY + DIMS.ballRadius + 0.02, -0.62);
+        this._flyP1.set(
+          (this._flyP0.x + this._flyP2.x) / 2,
+          Math.max(this._flyP0.y, this._flyP2.y) + 0.42,
+          (this._flyP0.z + this._flyP2.z) / 2,
+        );
+        g.ball.pos.copy(this._flyP0);
+        if (g.ball.__exPrev) g.ball.__exPrev.copy(g.ball.pos);
+        g.ballMesh.visible = true;
+        if (g.ballMesh) g.ballMesh.position.copy(g.ball.pos);
+        this._applyStateSkin();
+        g.audio.playOsc(520, 940, 0.1, 'sine', 0.1, 0);
       }
-      if (this._darkT[i] > 0) {
-        this._darkT[i] -= dt;
-        j.dark.material.opacity = Math.min(0.72, this._darkT[i] * 0.45);
-        j.liquid.material.opacity = 0.25;
-        if (Math.random() < dt * 6) this._vapor(j.grp.position);
-        if (this._darkT[i] <= 0) { j.dark.material.opacity = 0; j.liquid.material.opacity = 0.92; }
-      }
-    }
-    if (this._recetaDirty) this._paintReceta();
-    // Caldero 3D vivo con burbujas
-    this._calderoGlow.material.opacity = 0.26 + Math.sin(this._haloT * 3.6) * 0.10;
-    for (const b of this._bubbles) {
-      b.ph += dt * 2.8;
-      const u = (b.ph % 1.0);
-      b.mesh.position.y = 0.28 + u * 0.38;
-      b.mesh.scale.setScalar(0.55 + Math.sin(u * Math.PI) * 0.7);
-      b.mesh.material.opacity = Math.sin(u * Math.PI) * 0.85;
-    }
-    if (this._waveT > 0 && this._wave) {
-      this._waveT -= dt;
-      const k = 1 - Math.max(0, this._waveT) / 0.45;
-      this._wave.scale.setScalar(1 + k * 2.8);
-      this._wave.material.opacity = Math.max(0, (1 - k) * 0.9);
-      if (this._waveT <= 0) this._wave.visible = false;
-    }
-    // Física de la bola con detección continua por segmento
-    if (!this._waiting) {
+    } else if (this._flying) {
+      this._flyStep(dt);
+    } else {
       const ps = g.controllerPaddles && g.controllerPaddles[g.paddleHand];
       const pads = (g.renderer.xr.isPresenting && ps && ps.active) ? [ps] : [];
       const evs = g.events;
@@ -2820,94 +3641,81 @@ class RecetaGrimorio extends PruebaMagia {
     }
   }
 
+  /** Atracción: hacia el frasco del ingrediente ANUNCIADO si está visible. */
   _targetPos() {
-    const idx = this._active >= 0 ? this._active : 1;
-    return this.jars[idx].grp.position;
+    for (const j of this.jars) {
+      if ((j.state === 'live' || j.state === 'in') && j.ing === this._announce) {
+        return j.pos;
+      }
+    }
+    return null;
   }
 
-  /** Detección continua segmento-esfera contra los 3 frascos 3D (FIX bug p.z). */
-  _jarChecks() {
+  _attractTo(target, dt) {
+    if (!target) return;
     const g = this.game;
-    const p = g.ball.pos;
-    const a = this._hasPrevBall ? this._prevBallPos : p;
-    const rHit = this.L.jarR || 0.34;
-    const rSq = rHit * rHit;
-    for (let i = 0; i < 3; i++) {
-      if (this._darkT[i] > 0 || this._jarCd[i] > 0) continue;
-      const j = this.jars[i];
-      if (this._segDistSqToPoint(a, p, j.grp.position) > rSq) continue;
-      this._jarCd[i] = 0.35;
-      if (i === this._active) this._hitJar(i);
-      else this._missJar(i);
-      return;
+    const L = this.L;
+    if (!L.attractStrength || this._hold || this._waiting) return;
+    const b = g.ball;
+    const toC = this._tA.subVectors(target, b.pos);
+    const dist = toC.length();
+    if (dist > (L.attractRange || 8) || dist < 1e-4) return;
+    if (b.vel.dot(toC) <= 0) return;
+    const speed = b.vel.length();
+    if (speed < 0.2) return;
+    const vhat = this._tB.copy(b.vel).divideScalar(speed);
+    const ang = vhat.angleTo(toC);
+    if (ang < 1e-4) return;
+    const maxAng = ((L.attractMaxAngle || 20) * Math.PI) / 180;
+    const turn = Math.min(ang, maxAng) * L.attractStrength * dt;
+    const axis = this._tC.crossVectors(vhat, toC);
+    if (axis.lengthSq() < 1e-8) return;
+    axis.normalize();
+    vhat.applyAxisAngle(axis, turn).normalize();
+    b.vel.copy(vhat).multiplyScalar(speed);
+  }
+
+  /* ------------------------- ambiente vivo (polvo) ------------------------- */
+  _envStep(dt) {
+    // AAA-7F: la autocuración del núcleo re-muestra roomGroup (y champRoom
+    // re-activa hijos tarde) → ocultación CONTINUA del laboratorio por frame
+    const gR = this.game.roomGroup;
+    if (gR) {
+      gR.visible = false;
+      for (const k of gR.children) if (k.visible) k.visible = false;
+    }
+    if (!this.motes || !this.envGroup.visible) return;
+    const arr = this.motes.geometry.attributes.position.array;
+    const n = this._motePh.length;
+    for (let i = 0; i < n; i++) {
+      const j = i * 3;
+      arr[j] += Math.sin(this._haloT * 0.5 + this._motePh[i]) * dt * 0.045;
+      arr[j + 1] += Math.cos(this._haloT * 0.38 + this._motePh[i] * 1.7) * dt * 0.032;
+      if (arr[j + 1] > 2.55) arr[j + 1] = 0.25;
+      if (arr[j + 1] < 0.2) arr[j + 1] = 2.5;
+      if (arr[j] > 3.6) arr[j] = -3.6;
+      if (arr[j] < -3.6) arr[j] = 3.6;
+    }
+    this.motes.geometry.attributes.position.needsUpdate = true;
+    // burbujas decorativas del caldero (siempre burbujeando)
+    for (const b of this._bubDeco) {
+      b.ph += dt * 0.7;
+      const u = b.ph % 1;
+      b.sp.visible = true;
+      b.sp.position.set(((b.ph * 7) % 1 - 0.5) * 0.24, 0.86 + u * 0.5, -2.0 + Math.sin(b.ph * 9) * 0.1);
+      b.sp.scale.setScalar(0.035 + Math.sin(u * Math.PI) * 0.05);
+      b.sp.material.opacity = Math.sin(u * Math.PI) * 0.7;
+    }
+    if (this._calderoGlow) {
+      this._calderoGlow.material.opacity = 0.22 + Math.sin(this._haloT * 3.4) * 0.08;
     }
   }
 
-  _hitJar(i) {
-    const g = this.game;
-    const j = this.jars[i];
-    this.entregados++;
-    this.score += this.L.pointsHit || 100;
-    this._poof(j.grp.position, j.col, 0.38);
-    if (this._wave) {
-      this._wave.position.copy(j.grp.position);
-      this._wave.material.color.setHex(j.col);
-      this._wave.scale.setScalar(1);
-      this._wave.visible = true;
-      this._waveT = 0.45;
-    }
-    // Nivel y color dinámico del caldero
-    this._cauldronLiquid.position.y = 0.24 + (this.entregados / 6) * 0.11;
-    this._cauldronLiquid.material.color.setHex(j.col);
-    this._calderoGlow.material.color.setHex(j.col);
-
-    g.audio.playOsc(620 + this.entregados * 65, 1380 + this.entregados * 80, 0.16, 'sine', 0.15, 0);
-    g.audio.playOsc(1240, 1980, 0.12, 'triangle', 0.09, 0.06);
-    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.48, 90);
-
-    // Arco luminoso del ingrediente al caldero 3D
-    this._arc.life = 0.72;
-    this._arc.from = this._arc.from || new THREE.Vector3();
-    this._arc.to = this._arc.to || new THREE.Vector3();
-    this._arc.from.copy(j.grp.position);
-    this._arc.to.set(0, SC.topY + 0.50, -4.55);
-    this._arc.sp.material.color.setHex(j.col);
-    this._arc.sp.visible = true;
-    this._arc.ing = i;
-
-    this._mcFlash('surprised', 1.5);
-    const ING = RECETA_ING[i];
-    if (this.entregados === 3) {
-      this._msg = tx('receta_r2');
-      this._msgT = 2.4;
-    } else {
-      this._msg = tx('receta_ok', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
-      this._msgT = 1.6;
-    }
-    this._active = this.entregados >= 6 ? -1 : RECETA_ORDER[this.entregados];
-    this._recetaDirty = true;
-    this._hudDirty = true;
-    this._ballOut();
-  }
-
-  _missJar(i) {
-    const g = this.game;
-    this.fallos++;
-    this._darkT[i] = this.L.jarDarkT || 2.5;
-    const j = this.jars[i];
-    for (let k = 0; k < 3; k++) this._vapor(j.grp.position);
-    // Rebote seguro hacia tu mesa (la bola sigue viva y jugable)
-    g.ball.vel.z = Math.max(2.6, Math.abs(g.ball.vel.z) * 0.85);
-    g.ball.vel.y = Math.max(1.2, g.ball.vel.y);
-    g.audio.playOsc(180, 95, 0.30, 'sawtooth', 0.15, 0);
-    this._mcFlash('hungry', 1.4);
-    this._msg = tx('receta_fail');
-    this._msgT = 1.8;
-    this._hudDirty = true;
-  }
-
+  /* ------------------------------- cierre ---------------------------------- */
   _onArcArrive() {
-    if (this.entregados >= 6) {
+    // llega un ingrediente al caldero
+    this._poof(this._calderaMouth, 0x7ee08a, 0.3);
+    if (this.entregados >= (this.L.totalIng | 0)) {
       this.phase = 'cierre';
       this._eruptT = 0;
       const g = this.game;
@@ -2918,36 +3726,117 @@ class RecetaGrimorio extends PruebaMagia {
       this._msg = tx('receta_done');
       this._msgT = 2.6;
       this._hudDirty = true;
+      this._bannerDirty = true;
+    }
+  }
+
+  /** Llega un arco de ingrediente → _onArcArrive (pool propio con SU arte). */
+  _fxStepExtra(dt) {
+    for (const a of this._ingArcs) {
+      if (a.life <= 0) continue;
+      a.life -= dt;
+      const k = 1 - Math.max(0, a.life) / 0.75;
+      const x = a.from.x + (a.to.x - a.from.x) * k;
+      const y = a.from.y + (a.to.y - a.from.y) * k + Math.sin(k * Math.PI) * 0.55;
+      const z = a.from.z + (a.to.z - a.from.z) * k;
+      a.sp.position.set(x, y, z);
+      a.sp.material.opacity = 0.95;
+      a.sp.scale.setScalar(0.15);
+      if (a.life <= 0) {
+        a.sp.visible = false;
+        this._onArcArrive();
+      }
     }
   }
 
   _cierreStep(dt) {
     this._eruptT += dt;
+    this._envStep(dt);
     const pulse = 0.65 + Math.sin(this._eruptT * 10) * 0.3;
-    this._calderoGlow.material.opacity = Math.min(1, pulse + 0.3);
-    this._calderoGlow.scale.setScalar(0.95 + this._eruptT * 0.6);
+    if (this._calderoGlow) {
+      this._calderoGlow.material.opacity = Math.min(1, pulse + 0.3);
+      this._calderoGlow.scale.setScalar(0.9 + this._eruptT * 0.55);
+    }
     if (Math.random() < dt * 16) {
-      this._poof(this._tA.set((Math.random() - 0.5) * 0.4, SC.topY + 0.55 + Math.random() * 0.75, -4.55),
-        Math.random() < 0.5 ? 0x2ee66b : 0xf6d34c, 0.24);
+      this._poof(this._tA.set((Math.random() - 0.5) * 0.5, 1.0 + Math.random() * 0.85, -2.0),
+        Math.random() < 0.5 ? 0x7ee08a : 0xf6d34c, 0.26);
     }
     if (this._eruptT >= 2.2) this._finish(true);
   }
 
-  _onPlayerHit() { this._hudDirty = true; }
-  _onFloorBounce() { /* nada especial */ }
-  _onLost() { /* la bola vuelve al vórtice: sin castigo */ }
+  /* --------------------------- HUD y banner -------------------------------- */
+  _paintHud() {
+    const c = this.hudCv.getContext('2d');
+    c.clearRect(0, 0, 1024, 150);
+    c.fillStyle = 'rgba(18,12,38,0.88)';
+    this._roundRect(c, 8, 8, 1008, 134, 26); c.fill();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#c9a6ff';
+    c.font = '800 42px system-ui, sans-serif';
+    c.fillText(tx('receta_hud', { n: this.entregados, f: this.fallos }), 512, 52);
+    if (this._msg) {
+      c.fillStyle = '#ffe9a8';
+      c.font = '700 34px system-ui, sans-serif';
+      c.fillText(this._msg.length > 42 ? this._msg.slice(0, 41) + '…' : this._msg, 512, 104);
+    }
+    this.hudTex.needsUpdate = true;
+    this._hudDirty = false;
+  }
 
+  /** Banner del mockup: receta.png + contadores x/N + temporizador grande. */
+  _paintBanner() {
+    const c = this.bannerCv.getContext('2d');
+    c.clearRect(0, 0, 1024, 336);
+    // TEMPORIZADOR descendente (encima del pergamino, como el mockup)
+    const t = Math.max(0, this.time);
+    const mm = (t / 60) | 0;
+    const ss = (t % 60) | 0;
+    const alerta = t <= (this.L.alertAt || 20);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = alerta ? '#ff5a4d' : '#f3ead2';
+    c.font = '800 54px system-ui, sans-serif';
+    c.fillText(mm + ':' + String(ss).padStart(2, '0'), 512, 42);
+    // arte de la receta del dueño (9 marcos con los ingredientes)
+    if (this._recetaArt) c.drawImage(this._recetaArt, 0, 84, 1024, 256);
+    // contadores x/N sobre cada marco (marcos medidos: centro 94 + 105·k)
+    c.font = '800 28px system-ui, sans-serif';
+    for (let k = 0; k < (this.L.nIng | 0); k++) {
+      const cx = 94 + 105 * k;
+      const need = this.cnt[k] | 0;
+      const done = this.done[k] | 0;
+      c.fillStyle = need === 0 ? 'rgba(70,56,34,0.45)'
+        : (done >= need ? '#1f8a3c' : '#3a2c14');
+      c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 172);
+    }
+    this.bannerTex.needsUpdate = true;
+    this._bannerDirty = false;
+  }
+
+  /* --------------------------- maestro de ceremonias ----------------------- */
+  _mcPose() {
+    const frac = this.entregados / (this.L.totalIng | 0);
+    return frac >= 1 ? 'crazy' : frac >= 0.6 ? 'hungry' : frac >= 0.25 ? 'focused' : 'idle';
+  }
+
+  /* ------------------------------ resultados ------------------------------- */
   _resetStats() {
     this.entregados = 0;
     this.fallos = 0;
-    this._active = RECETA_ORDER[0];
-    this._darkT = [0, 0, 0];
-    this._jarCd = [0, 0, 0];
+    this._generaReceta();
+    this._anuncia(true);
     this._lastSec = -1;
     this._hold = false;
     this._waiting = true;
+    this._bubbling = false;
+    this._flying = false;
     this._hasPrevBall = false;
-    this.spawnCd = 0.35;
+    this._flyTime = 0;
+    this.spawnCd = 0.5;
+    for (const j of this.jars) {
+      j.state = 'dead'; j.grp.visible = false;
+      if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
+    }
+    this._spawnT = 0.45;
   }
 
   _resultRes(win) {
@@ -2978,7 +3867,17 @@ class RecetaGrimorio extends PruebaMagia {
   _rankExtra() {
     return { ing: this.entregados | 0, fallos: this.fallos | 0 };
   }
+
+  /* ------------------------------ skin de bola ----------------------------- */
+  _ballColor() { return 0xd9b0ff; }
+  _ballEmissive() { return 0x2a1a3a; }
+  _trailColor() { return 0xc9a6ff; }
+  _applyStateSkin() { /* la bola mágica no cambia de estado */ }
+  _onPlayerHit() { this._hudDirty = true; }
+  _onFloorBounce() { /* bote libre en el laboratorio */ }
+  _onLost() { /* reciclaje silencioso: la bola vuelve al caldero */ }
 }
+
 
 /* ============================================================================
  *  BOLA LOCA ESCAPE — «LA BOLA LOCA SE ESCAPA» (etapa 4 · stage 3)
@@ -4263,7 +5162,7 @@ class WizardController {
     if (!this._pruebas[kind]) {
       this._pruebas[kind] = kind === 'escape'
         ? new BolaLocaEscape(this)
-        : new RecetaGrimorio(this);
+        : new PocimaMagia(this);   // MAGIA3: «LA PÓCIMA» con los assets del dueño
     }
     this.level = this._pruebas[kind];
     this.level.start();
@@ -5201,8 +6100,37 @@ export default {
         })
         .catch(() => { /* valores por defecto del módulo */ });
     } catch (e) { /* */ }
+    // MAGIA3 · fase 348 · PRECARGA de los artefactos del dueño (assets/pocima/):
+    // 3 GLB + los PNG del montaje. Asíncrona — si algo falla, la etapa 2 degrada
+    // con el respaldo pintado (patrón FALLBACK PINTADO de la casa).
+    try {
+      const AP = (q) => new URL('./assets/pocima/' + q, import.meta.url).href;
+      const ldGLB = new GLTFLoader();
+      POCIMA.total = 3 + 7 + 9;              // glb + png montaje + ingredientes
+      ldGLB.load(AP('caldero_magico.glb'), (gltf) => { POCIMA.caldero = gltf.scene; POCIMA.n++; }, undefined, () => { POCIMA.fails++; });
+      ldGLB.load(AP('mesa_madera.glb'), (gltf) => { POCIMA.mesa = gltf.scene; POCIMA.n++; }, undefined, () => { POCIMA.fails++; });
+      ldGLB.load(AP('barita_magica.glb'), (gltf) => { POCIMA.barita = gltf.scene; POCIMA.n++; }, undefined, () => { POCIMA.fails++; });
+      const ldTex = new THREE.TextureLoader();
+      const toma = (q, nombre) => ldTex.load(AP(q), (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        POCIMA.tex[nombre] = t; POCIMA.n++;
+      }, undefined, () => { POCIMA.fails++; });
+      toma('fondo.webp', 'fondo');
+      toma('suelo.png', 'suelo');
+      toma('mesita.png', 'mesita');
+      toma('receta.png', 'receta');
+      toma('frasco.png', 'frasco');
+      toma('wizard_receta.webp', 'wizRec');
+      toma('wizard_alcanzado.webp', 'wizHit');
+      for (let k = 1; k <= 9; k++) {
+        ldTex.load(AP('i' + k + '.png'), (t) => {
+          t.colorSpace = THREE.SRGBColorSpace;
+          POCIMA.ingTex[k - 1] = t; POCIMA.n++;
+        }, undefined, () => { POCIMA.fails++; });
+      }
+    } catch (eP) { /* la precarga nunca rompe el arranque */ }
     // puente de PRUEBAS headless (el CTRL vive en clausura)
-    try { window.__PP_MAGIA = { ctrl: () => CTRL, cfg: { receta: RECETA, escape: ESCAPE }, level: () => CTRL && CTRL.level }; } catch (e) { /* */ }
+    try { window.__PP_MAGIA = { ctrl: () => CTRL, cfg: { receta: RECETA, escape: ESCAPE }, level: () => CTRL && CTRL.level, assets: POCIMA }; } catch (e) { /* */ }
   },
 
   start() { if (CTRL) CTRL.startChamp(); },

@@ -1,2 +1,2 @@
-# SHA256 del game.html del linaje vivo integrado (3.19.20-RISA1, fase 347 · RISA1 risas del rival en Magia/Oeste + puntoperdido.mp3 en todos los campeonatos · golden regenerado por _sello_risa1.py
-0f93f91d9c8156e481c834d910f07649cbc697951aef2612c2446aa104655500
+# SHA256 del game.html del linaje vivo integrado (3.19.23-MAGIA3, fase 348 · MAGIA3 etapa 2 «LA PÓCIMA» con los artefactos del dueño · golden regenerado por _sello_magia3.py
+d7f7aef279e752df52d6d391dd2e85b115ffb188163bd86d63f489bff262e8ec

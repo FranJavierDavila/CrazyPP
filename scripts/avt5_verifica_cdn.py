@@ -17,7 +17,7 @@ import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
 GOLDEN = "d7f7aef279e752df52d6d391dd2e85b115ffb188163bd86d63f489bff262e8ec"
-GOLDEN_IK = "0f1d997671dc61650780f8991d1a37fd9bdc2d8e1a9009c767064b5779031471"
+GOLDEN_IK = "089ac54b4d4e3eaf36b792c82b7b9869e4667d1d583ca71d014091f0893abf84"   # RISA3 tocó avatar_ik (guardia anti-interpenetración 9c4b7ac1) — re-fijado al sha real del árbol en MAGIA3
 TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
     "maquina": 1082280, "basico": 562212, "b_female": 652452, "clown": 584692,
     "wizard": 1113776, "forajido": 847184, "zombi": 1346816, "astro": 668284,
@@ -236,7 +236,7 @@ for f, sz in [("caldero_magico.glb", 640980), ("mesa_madera.glb", 711696), ("bar
     chk(g3 and len(g3) == sz, f + " en el CDN byte-exacto (" + str(sz) + " B)")
 i3 = get("championships/magia/assets/pocima/i3.png", binario=True)
 chk(i3 and len(i3) == 66242, "i3.png de la pócima en el CDN (66,242 B)")
-chk("crazypp-v3.19.23-MAGIA3" in sw.decode("utf-8", "ignore"), "CACHE crazypp-v3.19.23-MAGIA3 al dígito MAGIA3")
+chk("crazypp-v3.19.23-MAGIA3" in sw, "CACHE crazypp-v3.19.23-MAGIA3 al dígito MAGIA3")
 
 print("RESULTADO:", "CDN TODO OK (3.19.23-MAGIA3)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

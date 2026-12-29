@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AVT5 · verificación CDN al dígito del deploy 3.19.25-POC3 (fase 335, salas
+"""AVT5 · verificación CDN al dígito del deploy 3.19.26-POC4 (fase 335, salas
 de campeonato + voz completa del rival + arranque sin crash).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
@@ -16,7 +16,7 @@ Espera al rebuild de GitHub Pages (reintentos) y comprueba:
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "0e4a672561128395272941fa6694d14147fe8c5945cf97ba83a3486f0b421e66"
+GOLDEN = "2632291fa08d8baac0099c44eebb54559ca4d325a4847a7fac6a7f128e29f2ba"
 GOLDEN_IK = "089ac54b4d4e3eaf36b792c82b7b9869e4667d1d583ca71d014091f0893abf84"   # RISA3 tocó avatar_ik (guardia anti-interpenetración 9c4b7ac1) — re-fijado al sha real del árbol en MAGIA3
 TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
     "maquina": 1082280, "basico": 562212, "b_female": 652452, "clown": 584692,
@@ -59,7 +59,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.19.25-POC3" in pv:
+        if "3.19.26-POC4" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")
@@ -72,7 +72,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.19.25-POC3", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.19.26-POC4", f"version={campos.get('version')}")
 import os
 CPP_RAIZ = os.environ.get("CPP_RAIZ", "/tmp/cpp_fix")
 try:
@@ -90,7 +90,7 @@ gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
 g_html = gh.decode("utf-8", "replace")
 chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
-chk(b"3.19.25-POC3" in gh, "sello 3.19.25-POC3 dentro del game.html servido")
+chk(b"3.19.26-POC4" in gh, "sello 3.19.26-POC4 dentro del game.html servido")
 chk("avGlb && avGlb.atado && avGlb.root && avGlb.root.visible" in g_html,
     "FIX-BOOT1 (null-guard del arranque, fin del kick al hall) está servido")
 chk("F335 · FIX-HALL2" in g_html,
@@ -104,7 +104,7 @@ chk("avGlb.sys.ajustaFadeMundial" in g_html, "la calibración del fundido AVFADE
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.19.25-POC3'" in sw, "CACHE crazypp-v3.19.25-POC3")
+chk("const CACHE = 'crazypp-v3.19.26-POC4'" in sw, "CACHE crazypp-v3.19.26-POC4")
 chk("crazypp-v3.19.6-F333" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")
@@ -139,7 +139,7 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.19.25-POC3" in idx, "badge V3.19.25-POC3 en portada")
+chk("V3.19.26-POC4" in idx, "badge V3.19.26-POC4 en portada")
 
 print("7) VOZ del rival (fase 334+335): cableado + assets al byte")
 CABLE = {
@@ -220,7 +220,7 @@ mg = get("championships/magia/index.js", binario=True)
 chk(mg and b"_lastLaugh = 0" in mg, "magia servida lleva el sello RISA1 de la risa del punto")
 oe = get("championships/oeste/index.js", binario=True)
 chk(oe and b"_playLaugh(0.75, true)" in oe, "oeste servido lleva la risa del punto siempre audible")
-chk("crazypp-v3.19.25-POC3" in sw, "CACHE crazypp-v3.19.25-POC3 al dígito RISA1")
+chk("crazypp-v3.19.26-POC4" in sw, "CACHE crazypp-v3.19.26-POC4 al dígito RISA1")
 
 
 print("11) MAGIA3 · LA PÓCIMA al dígito")
@@ -229,14 +229,14 @@ chk(mg and b"class PocimaMagia" in mg, "magia servida lleva la clase PocimaMagia
 chk(mg and b"assets/pocima/" in mg, "magia servida precarga assets/pocima/")
 chk(mg and b"_generaReceta" in mg, "magia servida lleva la receta de 12 unidades")
 man = get("championships/magia/manifest.json", binario=True)
-chk(man and b'"version": 38' in man, "manifest de magia en v38 (MAGIA3)")
+chk(man and b'"version": 39' in man, "manifest de magia en v39 (MAGIA3)")
 chk(man and b"totalIng" in man and b"12" in man, "manifest receta totalIng 12")
 for f, sz in [("caldero_magico.glb", 640980), ("mesa_madera.glb", 711696), ("barita_magica.glb", 941912)]:
     g3 = get("championships/magia/assets/pocima/" + f, binario=True)
     chk(g3 and len(g3) == sz, f + " en el CDN byte-exacto (" + str(sz) + " B)")
 i3 = get("championships/magia/assets/pocima/i3.png", binario=True)
 chk(i3 and len(i3) == 66242, "i3.png de la pócima en el CDN (66,242 B)")
-chk("crazypp-v3.19.25-POC3" in sw, "CACHE crazypp-v3.19.25-POC3 al dígito MAGIA3")
+chk("crazypp-v3.19.26-POC4" in sw, "CACHE crazypp-v3.19.26-POC4 al dígito MAGIA3")
 
 
 print("12) MAGIA3B · los 12 detalles del casco al dígito")
@@ -249,7 +249,7 @@ chk(mg and b"benchZ" in mg, "bote sobre la mesa de madera (benchZ) MAGIA3b")
 man = get("championships/magia/manifest.json", binario=True)
 chk(man and b'"benchTopY": 0.8' in man, "manifest receta benchTopY 0.8 (MAGIA3b)")
 chk(man and b'"spawnDelay": 0.35' in man, "manifest receta spawnDelay 0.35 (reciclaje rápido MAGIA3b)")
-chk("crazypp-v3.19.25-POC3" in sw, "CACHE crazypp-v3.19.25-POC3 al dígito MAGIA3B")
+chk("crazypp-v3.19.26-POC4" in sw, "CACHE crazypp-v3.19.26-POC4 al dígito MAGIA3B")
 
 
 print("13) POC3 · ronda 3 del casco al dígito")
@@ -257,13 +257,28 @@ mg = get("championships/magia/index.js", binario=True)
 chk(mg and b"POC3" in mg, "magia servida lleva el parche POC3")
 chk(mg and b"_wandSparks" in mg, "VFX del disparo AAA (cometa+anillo+chispas) POC3")
 chk(mg and b"_mountRay" in mg, "rayo por el EJE de la garra POC3")
-chk(mg and b"cronoMesh" in mg, "CRONO dedicado grande y cerca POC3")
+chk(mg and b"cronoMesh" not in mg, "SIN crono duplicado (POC4 lo retira por orden del dueño)")
 chk(mg and b"banda(0, 0, 190, 384" in mg, "fundido del mural por BANDAS (fondo.png visible) POC3")
 man = get("championships/magia/manifest.json", binario=True)
 chk(man and b'"benchZ": -0.52' in man, "manifest receta benchZ -0.52 (mesa ~30 cm POC3)")
 chk(man and b'"calderoZ": -1.45' in man, "manifest receta calderoZ -1.45 (POC3)")
 chk(man and b'"flightArc": 1.35' in man, "manifest receta flightArc 1.35 (parábola grande POC3)")
-chk("crazypp-v3.19.25-POC3" in sw, "CACHE crazypp-v3.19.25-POC3 al dígito POC3")
+chk("crazypp-v3.19.26-POC4" in sw, "CACHE crazypp-v3.19.26-POC4 al dígito POC3")
 
-print("RESULTADO:", "CDN TODO OK (3.19.25-POC3)" if ok else "CON FALLOS")
+
+print("14) POC4 · ronda 4 del casco al dígito")
+mg = get("championships/magia/index.js", binario=True)
+chk(mg and b"POC4" in mg, "magia servida lleva el parche POC4")
+chk(mg and b"_wandSync" in mg, "barita recolocada al cambiar la pala de mano POC4")
+chk(mg and b"-7.42" in mg, "wizard SOBRE LA PARED DEL FONDO (z -7.42) POC4")
+chk(mg and b"ignoreWalls" in mg, "sin muros invisibles (ball.ignoreWalls) POC4")
+chk(mg and b"_jarZone" in mg, "columna del frasco sin rebote de mesita POC4")
+chk(mg and b"137 + 105 * k" in mg, "contadores x/N centrados y bajados POC4")
+man = get("championships/magia/manifest.json", binario=True)
+chk(man and b'"jarR": 0.42' in man, "manifest receta jarR 0.42 (frascos alcanzables POC4)")
+chk(man and b'"attractStrength": 1.8' in man, "manifest receta attractStrength 1.8 (asistente como el Oeste POC4)")
+chk(man and b'"attractMaxAngle": 38' in man, "manifest receta attractMaxAngle 38 (POC4)")
+chk("crazypp-v3.19.26-POC4" in sw, "CACHE crazypp-v3.19.26-POC4 al dígito POC4")
+
+print("RESULTADO:", "CDN TODO OK (3.19.26-POC4)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

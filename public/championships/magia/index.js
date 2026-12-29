@@ -440,10 +440,10 @@ const TXT = {
     // MAGIA3 · fase 348 · cartel explicativo de «LA PÓCIMA» (etapa 2)
     instr_t2_t: 'PRUEBA · LA PÓCIMA',
     instr_t2: [
-      '¡Cocina LA PÓCIMA del campeonato en 4 minutos! El CALDERO escupe la bola como una BURBUJA y queda botando en tu mesa de madera.',
-      'Golpea la bola contra el FRASCO del ingrediente que marca el pergamino del WIZARD (en la PARED DEL FONDO): aparece en las mesitas, aguanta 5 s y solo hay 2 a la vez.',
-      'Acierto: el frasco se rompe y el ingrediente vuela a SU HUECO del recetario con un destello. Al completar un ingrediente queda TAPADO y sus copias vuelan al caldero con estela de color. Fallo: niebla verdosa que te quita la visión 5 s.',
-      'El mago SIEMPRE marca un ingrediente pendiente. Dispara a WIZARD con la VARITA (gatillo): 1 de cada 3 veces cambia de pergamino… pero 2 de cada 3 se ENFADA y te reta a un DUELO DE MAGIA: destruye su vórtice con 5 disparos o te ROBARÁ un ingrediente. La bola es golpeable en todo momento, ¡incluso mientras vuela del caldero a tu mesa!',
+      '4 min para completar LA PÓCIMA (12 unidades). El caldero lanza bolas golpeables en vuelo o botando.',
+      'Rompe el FRASCO del ingrediente del pergamino de WIZARD (2 a la vez, 5 s). Fallo: niebla verde 5 s.',
+      'Al completar un ingrediente queda TAPADO y sus copias vuelan al caldero con estela de color.',
+      'VARITA (gatillo): dispara a WIZARD para cambiar pergamino… ¡o lanzará 1–3 hechizos rápidos! Destrúyelos o te robará un ingrediente.',
     ],
     instr_t4_t: 'PRUEBA · EL MURO DE CRISTAL',
     instr_t4: [
@@ -508,9 +508,10 @@ const TXT = {
     receta_ok: '¡{s} al recetario!',
     receta_listo: '¡{s} COMPLETADO! ¡Copias al caldero!',
     duel_furia: '¡EL MAGO ESTÁ FURIOSO! ¡DUELO DE MAGIA!',
-    duel_vortice: '¡VÓRTICE MALDITO! ¡5 DISPAROS con la varita!',
-    duel_golpe: '¡IMPACTO! {n}/5',
-    duel_roto: '¡VÓRTICE DESTRUIDO!',
+    duel_vortice_1: '¡HECHIZO MALDITO! ¡Destrúyelo con la varita!',
+    duel_vortice: '¡{n} HECHIZOS MALDITOS! ¡Destrúyelos con la varita!',
+    duel_golpe: '¡HECHIZO DESTRUIDO! {n}/{m}',
+    duel_roto: '¡HECHIZOS DESTRUIDOS!',
     duel_robo: '¡La maldición te roba {s}!',
     receta_reset: '¡{s} de vuelta al frasco! ¡A recolectar otra vez!',
     receta_fail: '¡Frasco equivocado! Humo oscuro…',
@@ -559,10 +560,10 @@ const TXT = {
     // MAGIA3 · fase 348 · poster for «THE POTION» (stage 2)
     instr_t2_t: 'TEST · THE POTION',
     instr_t2: [
-      'Cook the championship POTION in 4 minutes! The CAULDRON spits the ball out like a BUBBLE and it bounces on your wooden table.',
-      'Hit the BALL into the JAR of the ingredient shown on the WIZARD scroll (he stands ON the back wall): jars show up on the side tables, last 5 s, only 2 at a time.',
-      'Hit: the jar breaks and the ingredient flies to its OWN slot on the recipe scroll with a sparkle. Completing an ingredient COVERS it and sends copies flying to the cauldron with a color trail. Miss: green MIST blinds you for 5 s.',
-      'The wizard ALWAYS shows a needed ingredient. Shoot WIZARD with the WAND (trigger): 1 out of 3 times he just changes his scroll… but 2 out of 3 he gets FURIOUS and challenges you to a MAGIC DUEL: destroy his vortex with 5 shots or he will STEAL an ingredient. The ball can be hit at ANY moment, even while flying from the cauldron to your table!',
+      '4 min to finish THE POTION (12 units). The cauldron launches balls you can hit mid-air or bouncing.',
+      'Break the JAR matching WIZARD’s scroll (2 at a time, 5 s). Miss: green mist blinds you for 5 s.',
+      'Completed ingredients are COVERED and send copies flying to the cauldron with a colored trail.',
+      'WAND (trigger): shoot WIZARD to swap the scroll… or he casts 1–3 fast spells! Destroy them or lose an ingredient.',
     ],
     instr_t4_t: 'TEST · THE CRYSTAL WALL',
     instr_t4: [
@@ -627,9 +628,10 @@ const TXT = {
     receta_ok: '{s} onto the scroll!',
     receta_listo: '{s} COMPLETED! Copies fly to the cauldron!',
     duel_furia: 'THE WIZARD IS FURIOUS! MAGIC DUEL!',
-    duel_vortice: 'CURSED VORTEX! 5 WAND SHOTS!',
-    duel_golpe: 'HIT! {n}/5',
-    duel_roto: 'VORTEX DESTROYED!',
+    duel_vortice_1: 'CURSED SPELL! Shoot it with your wand!',
+    duel_vortice: '{n} CURSED SPELLS! Destroy them with your wand!',
+    duel_golpe: 'SPELL DESTROYED! {n}/{m}',
+    duel_roto: 'ALL SPELLS DESTROYED!',
     duel_robo: 'The curse steals your {s}!',
     receta_reset: '{s} is back in the jar! Collect it again!',
     receta_fail: 'Wrong jar! Dark smoke…',
@@ -731,9 +733,11 @@ const RECETA = {
   // POC6 · RONDA 6 (subida del conjunto + ritmo + DUELO DE MAGIA)
   wizLiftY: 0.90,          // subida del conjunto wizard+recetario+reloj (la base del wizard cae en la línea roja de la captura del dueño)
   duelProb: 0.66,          // prob. de DUELO al disparar al wizard (encargo: 66 % enfado · 33 % sólo cambia receta)
-  duelN: 5,                // impactos de barita necesarios para destruir el vórtice
-  duelSpeed: 0.85,         // m/s de avance del vórtice hacia la cabeza (lento)
-  duelPush: 1.15,          // m de retroceso del vórtice por impacto de barita
+  duelN: 5,                // legado
+  duelMinSpells: 1,        // nº mínimo de hechizos simultáneos por duelo
+  duelMaxSpells: 3,        // nº máximo de hechizos simultáneos por duelo
+  duelSpeed: 2.55,         // m/s de avance de cada hechizo hacia la cabeza (3× más rápido)
+  duelPush: 1.15,          // legado
   duelLateral: 0.85,       // deriva lateral aleatoria máxima por impacto (±m)
   duelHitR: 0.55,          // radio generoso de impacto del cometa contra el vórtice
   duelCd: 0.30,            // s de pausa de avance tras cada impacto (impulsado)
@@ -2850,8 +2854,11 @@ class PocimaMagia extends PruebaMagia {
     this._duel = 0;            // 0 sin duelo · 1 furia · 2 velo/swap · 3 vórtice · 4 resolución · 5 retorno
     this._duelT = 0;
     this._duelHits = 0;
+    this._duelTotal = 0;
+    this._duelAlive = 0;
     this._duelRobo = false;    // el duelo terminó con ROBO (no repetir el mensaje)
-    this._orbStun = 0;         // pausa de avance del vórtice tras un impacto
+    this._orbs = [];
+    this._orbStun = 0;         // legado
     this._orbTrailT = 0;
     this._orbSndT = 0;
     this._orbDist0 = 7.5;
@@ -3371,31 +3378,39 @@ class PocimaMagia extends PruebaMagia {
     }
     // estado del proyectil: mode 0=off · 1=vuelo · 2=impacto en curso
     this._bolt = {
-      mode: 0, t: 0, hit: false, dist: 0, speed: 13.5,
+      mode: 0, t: 0, hit: false, dist: 0, speed: 20.0,
       pos: new THREE.Vector3(), dir: new THREE.Vector3(),
       target: new THREE.Vector3(),
     };
     // ---------- POC6 · DUELO DE MAGIA + CELEBRACIONES ----------
-    // VÓRTICE de energía (energia.png): Sprite SIEMPRE de cara a la cámara
-    // («dando siempre la misma cara hacia nosotros») con GIRO rápido en su
-    // propio plano perpendicular a la vista.
-    this._orbPos = new THREE.Vector3();
-    this._orb = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: null, color: 0xffffff, transparent: true, depthWrite: false,
-    }));
-    this._orb.visible = false;
-    this._orb.scale.setScalar(0.34);
-    this._orb.renderOrder = 20;
-    g.rig.add(this._orb);
-    this._orbGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: soft, color: 0xa855f7, transparent: true,
-      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
-    }));
-    this._orbGlow.visible = false;
-    this._orbGlow.renderOrder = 19;
-    g.rig.add(this._orbGlow);
+    // Pool Zero-GC de 3 hechizos (energia.png): Sprites SIEMPRE de cara a la
+    // cámara con giro rápido en su propio plano.
+    this._orbs = [];
+    for (let i = 0; i < 3; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: null, color: 0xffffff, transparent: true, depthWrite: false,
+      }));
+      sp.visible = false;
+      sp.scale.setScalar(0.34);
+      sp.renderOrder = 20;
+      g.rig.add(sp);
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: 0xa855f7, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      glow.visible = false;
+      glow.renderOrder = 19;
+      g.rig.add(glow);
+      this._orbs.push({
+        active: false, delay: 0, pos: new THREE.Vector3(),
+        dist0: 7.5, trailT: 0, sp, glow,
+      });
+    }
+    this._orbPos = this._orbs[0].pos;
+    this._orb = this._orbs[0].sp;
+    this._orbGlow = this._orbs[0].glow;
     this._orbTrail = [];
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 18; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
         map: soft, color: 0xa855f7, transparent: true,
         blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
@@ -3536,8 +3551,7 @@ class PocimaMagia extends PruebaMagia {
       for (const s of this._wandSparks || []) { s.life = 0; s.sp.visible = false; }
     }
     // POC6 · duelo + celebraciones + robo fuera de escena
-    if (this._orb) this._orb.visible = false;
-    if (this._orbGlow) this._orbGlow.visible = false;
+    if (this._orbs) for (const o of this._orbs) { o.active = false; o.delay = 0; o.sp.visible = false; o.glow.visible = false; }
     if (this._orbTrail) for (const t of this._orbTrail) { t.life = 0; t.sp.visible = false; }
     if (this._duelFrag) for (const s of this._duelFrag) { s.life = 0; s.sp.visible = false; }
     if (this._duelRing) { this._duelRing.life = 0; this._duelRing.sp.visible = false; }
@@ -3591,8 +3605,15 @@ class PocimaMagia extends PruebaMagia {
       this._boltCore = null; this._boltGlowIn = null; this._boltGlowOut = null;
     }
     // POC6 · pools del duelo y las celebraciones
-    if (this._orb) { g.rig.remove(this._orb); this._orb.material.dispose(); this._orb = null; }
-    if (this._orbGlow) { g.rig.remove(this._orbGlow); this._orbGlow.material.dispose(); this._orbGlow = null; }
+    if (this._orbs) {
+      for (const o of this._orbs) {
+        g.rig.remove(o.sp); o.sp.material.dispose();
+        g.rig.remove(o.glow); o.glow.material.dispose();
+      }
+      this._orbs = [];
+    }
+    this._orb = null;
+    this._orbGlow = null;
     if (this._orbTrail) { for (const t of this._orbTrail) { g.rig.remove(t.sp); t.sp.material.dispose(); } this._orbTrail = null; }
     if (this._duelFrag) { for (const s of this._duelFrag) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._duelFrag = null; }
     if (this._duelRing) { g.rig.remove(this._duelRing.sp); this._duelRing.sp.material.dispose(); this._duelRing = null; }
@@ -3898,12 +3919,11 @@ class PocimaMagia extends PruebaMagia {
     this._flyTime = 0;
     this._muerta = false;
     // POC6 · reset del duelo / ritmo / celebraciones
-    this._duel = 0; this._duelT = 0; this._duelHits = 0; this._duelRobo = false;
+    this._duel = 0; this._duelT = 0; this._duelHits = 0; this._duelTotal = 0; this._duelAlive = 0; this._duelRobo = false;
     this._orbStun = 0; this._violetaT = 0; this._shakeT = 0;
     this._preBub = false; this._preBubT = 0; this._preBubDone = false;
     this._flyHitCd = 0;
-    if (this._orb) this._orb.visible = false;
-    if (this._orbGlow) this._orbGlow.visible = false;
+    if (this._orbs) for (const o of this._orbs) { o.active = false; o.delay = 0; o.sp.visible = false; o.glow.visible = false; }
     if (this._resetArc) { this._resetArc.phase = ''; this._resetArc.sp.visible = false; }
     if (this._celebra) for (const a of this._celebra) { a.life = 0; a.delay = 0; a.sp.visible = false; }
     if (this._celebraTrail) for (const t of this._celebraTrail) { t.life = 0; t.sp.visible = false; }
@@ -3988,13 +4008,12 @@ class PocimaMagia extends PruebaMagia {
     if (this.wizMat) this.wizMat.opacity = 1;
     if (this.wizPlane) this.wizPlane.position.x = 0;
     this._wizHitT = 0;
-    this._duel = 0;
+    this._duel = 0; this._duelTotal = 0; this._duelAlive = 0;
     this._preBub = false;
     this._preBubDone = false;
     this._violetaT = 0;
     this._shakeT = 0;
-    if (this._orb) this._orb.visible = false;
-    if (this._orbGlow) this._orbGlow.visible = false;
+    if (this._orbs) for (const o of this._orbs) { o.active = false; o.delay = 0; o.sp.visible = false; o.glow.visible = false; }
     if (this._resetArc) { this._resetArc.phase = ''; this._resetArc.sp.visible = false; }
     // MAGIA3b · la sala previa VUELVE al salir del laboratorio
     const c = this.ctrl;
@@ -4646,7 +4665,7 @@ class PocimaMagia extends PruebaMagia {
       || this._mountRay()
       || this._cameraRay();
     if (!ray) return false;
-    this._wandCd = this.L.wandCd || 0.45;
+    this._wandCd = this._duel === 3 ? 0.20 : (this.L.wandCd || 0.45);
     g.audio.playOsc(1500, 320, 0.16, 'sawtooth', 0.2, 0);
     g.audio.playOsc(2300, 950, 0.1, 'sine', 0.15, 0.02);
     try { g.audio.playNoise(0.12, 1900, 1.2, 0.12, 0); } catch (e) { /* */ }
@@ -4734,37 +4753,42 @@ class PocimaMagia extends PruebaMagia {
       b.pos.addScaledVector(b.dir, step);
       b.dist += step;
       if (this._boltGrp) this._boltGrp.position.copy(b.pos);
-      // POC6 · DUELO: el cometa puede IMPACTAR el VÓRTICE en pleno vuelo
-      if (this._duel === 3 && this._orb && this._orb.visible) {
+      // POC6 · DUELO: el cometa puede DESTRUIR cualquiera de los 1–3 hechizos activos
+      if (this._duel === 3 && this._orbs) {
         const prev = this._tB.copy(b.pos).addScaledVector(b.dir, -step);
         const rr = this.L.duelHitR || 0.55;
-        if (this._segDistSqToPoint(prev, b.pos, this._orbPos) < rr * rr) {
-          b.mode = 2;
-          b.t = 0;
-          b.hit = false;
-          if (this._boltGrp) this._boltGrp.visible = false;
-          if (this._boltGlowIn) this._boltGlowIn.material.opacity = 0;
-          if (this._boltGlowOut) this._boltGlowOut.material.opacity = 0;
-          const P = this._tA.copy(this._orbPos);
-          this._wandRing.life = 0.36;
-          this._wandRing.big = 1.2;
-          this._wandRing.sp.visible = true;
-          this._wandRing.sp.position.copy(P);
-          this._wandRing.sp.material.opacity = 0.95;
-          this._wandRing.sp.scale.setScalar(0.18);
-          for (const s of this._wandSparks) {
-            s.life = 0.34 + Math.random() * 0.2;
-            s.sp.visible = true;
-            s.sp.position.copy(P);
-            s.sp.scale.setScalar(0.05 + Math.random() * 0.05);
-            s.sp.material.opacity = 1;
-            const a = Math.random() * 6.28, up = 0.8 + Math.random() * 1.6;
-            s.vel.set(Math.cos(a) * (0.6 + Math.random() * 1.4) * 1.2,
-              up * 1.2, Math.sin(a) * (0.6 + Math.random() * 1.4) * 1.2 * 0.7);
+        const rr2 = rr * rr;
+        for (let i = 0; i < this._orbs.length; i++) {
+          const o = this._orbs[i];
+          if (!o.active || o.delay > 0 || !o.sp.visible) continue;
+          if (this._segDistSqToPoint(prev, b.pos, o.pos) < rr2) {
+            b.mode = 2;
+            b.t = 0;
+            b.hit = false;
+            if (this._boltGrp) this._boltGrp.visible = false;
+            if (this._boltGlowIn) this._boltGlowIn.material.opacity = 0;
+            if (this._boltGlowOut) this._boltGlowOut.material.opacity = 0;
+            const P = this._tA.copy(o.pos);
+            this._wandRing.life = 0.36;
+            this._wandRing.big = 1.2;
+            this._wandRing.sp.visible = true;
+            this._wandRing.sp.position.copy(P);
+            this._wandRing.sp.material.opacity = 0.95;
+            this._wandRing.sp.scale.setScalar(0.18);
+            for (const s of this._wandSparks) {
+              s.life = 0.34 + Math.random() * 0.2;
+              s.sp.visible = true;
+              s.sp.position.copy(P);
+              s.sp.scale.setScalar(0.05 + Math.random() * 0.05);
+              s.sp.material.opacity = 1;
+              const a = Math.random() * 6.28, up = 0.8 + Math.random() * 1.6;
+              s.vel.set(Math.cos(a) * (0.6 + Math.random() * 1.4) * 1.2,
+                up * 1.2, Math.sin(a) * (0.6 + Math.random() * 1.4) * 1.2 * 0.7);
+            }
+            this._poof(P, 0xc4b5fd, 0.5);
+            this._vorticeImpacto(o);
+            return;
           }
-          this._poof(P, 0xc4b5fd, 0.5);
-          this._vorticeImpacto();
-          return;
         }
       }
       const puls = 0.85 + Math.sin(b.t * 40) * 0.15;
@@ -5037,119 +5061,185 @@ class PocimaMagia extends PruebaMagia {
     }
   }
 
-  /** El vórtice NACE en la PIEDRA del báculo de amenaza.png (pequeño) y
-   *  avanza LENTO hacia la cabeza CRECIENDO; SIEMPRE de cara y girando rápido
-   *  perpendicularmente (Sprite + rotación en su plano). */
+  /** Lanza entre duelMinSpells (1) y duelMaxSpells (3) hechizos simultáneos
+   *  desde distintas posiciones del escenario, avanzando ~3× más rápido. */
   _vorticeOn() {
     const g = this.game;
-    this._orb.material.map = POCIMA.tex.energia || null;
-    this._orb.material.rotation = 0;
-    this._orb.material.opacity = 1;
-    this._orbPos.set(0.32, this._wizY + 0.50, -7.35);
-    this._orb.position.copy(this._orbPos);
-    this._orb.scale.setScalar(0.34);
-    this._orb.visible = true;
-    this._orbGlow.position.copy(this._orbPos);
-    this._orbGlow.scale.setScalar(0.7);
-    this._orbGlow.visible = true;
-    this._orbDist0 = Math.max(1.5, this._camPosRig(this._tC).distanceTo(this._orbPos));
-    this._msg = tx('duel_vortice');
-    this._msgT = 2.6;
+    const minS = Math.max(1, Math.min(3, this.L.duelMinSpells | 0 || 1));
+    const maxS = Math.max(minS, Math.min(3, this.L.duelMaxSpells | 0 || 3));
+    const count = minS + Math.floor(Math.random() * (maxS - minS + 1));
+    const spawns = [
+      [-2.55, 2.70, -6.80],
+      [2.55, 2.70, -6.80],
+      [0.32, this._wizY + 0.50, -7.35],
+      [-2.90, 1.55, -6.20],
+      [2.90, 1.55, -6.20],
+      [0.0, 3.15, -7.00],
+    ];
+    for (let i = spawns.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = spawns[i]; spawns[i] = spawns[j]; spawns[j] = tmp;
+    }
+    const head = this._camPosRig(this._tC);
+    for (let i = 0; i < this._orbs.length; i++) {
+      const o = this._orbs[i];
+      if (i < count) {
+        const pt = spawns[i];
+        o.active = true;
+        o.delay = i * 0.28;
+        o.trailT = 0;
+        o.pos.set(pt[0], pt[1], pt[2]);
+        o.dist0 = Math.max(1.5, head.distanceTo(o.pos));
+        o.sp.material.map = POCIMA.tex.energia || null;
+        o.sp.material.rotation = Math.random() * 6.28;
+        o.sp.material.opacity = 1;
+        o.sp.position.copy(o.pos);
+        o.sp.scale.setScalar(0.34);
+        o.glow.position.copy(o.pos);
+        o.glow.scale.setScalar(0.7);
+        o.glow.material.opacity = 0.55;
+        const vis = o.delay === 0;
+        o.sp.visible = vis;
+        o.glow.visible = vis;
+        if (vis) this._poof(o.pos, 0xa855f7, 0.35);
+      } else {
+        o.active = false;
+        o.delay = 0;
+        o.sp.visible = false;
+        o.glow.visible = false;
+      }
+    }
+    this._duelTotal = count;
+    this._duelAlive = count;
+    this._duelHits = 0;
+    this._orbSndT = 0;
+    this._msg = count === 1 ? tx('duel_vortice_1') : tx('duel_vortice', { n: count });
+    this._msgT = 2.4;
+    this._bannerDirty = true;
     this._mcFlash('panic', 2.4);
     try {
-      g.audio.playOsc(110, 880, 0.9, 'sawtooth', 0.16, 0);
-      g.audio.playOsc(220, 1760, 0.9, 'sine', 0.1, 0.05);
-      g.audio.playNoise(0.7, 900, 0.7, 0.12, 0.1);
+      g.audio.playOsc(110, 880, 0.75, 'sawtooth', 0.16, 0);
+      g.audio.playOsc(220, 1760, 0.75, 'sine', 0.1, 0.05);
+      g.audio.playNoise(0.55, 900, 0.7, 0.12, 0.08);
     } catch (e) { /* */ }
-    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.3, 90);
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.35, 90);
   }
 
   _vorticeStep(dt) {
     const g = this.game;
     const head = this._camPosRig(this._tC);
-    this._orb.material.rotation += dt * 8.5;      // GIRO rápido, misma cara
-    const dist = this._orbPos.distanceTo(head);
-    const prog = 1 - Math.min(1, dist / Math.max(0.6, this._orbDist0));
-    const sc = 0.34 + prog * 0.5;                 // CRECE al acercarse
-    if (this._orbStun > 0) {
-      this._orbStun -= dt;
-      // temblor del impulso recibido (retrocede desviada)
-      this._orb.position.set(this._orbPos.x + (Math.random() - 0.5) * 0.03,
-        this._orbPos.y + (Math.random() - 0.5) * 0.03, this._orbPos.z);
-    } else {
-      const dir = this._tD.subVectors(head, this._orbPos).normalize();
-      this._orbPos.addScaledVector(dir, (this.L.duelSpeed || 0.85) * dt);
-      this._orb.position.copy(this._orbPos);
-      this._orbTrailT += dt;
-      if (this._orbTrailT > 0.05) {
-        this._orbTrailT = 0;
+    const spd = this.L.duelSpeed || 2.55;
+    const reach = this.L.duelReach || 0.62;
+    let anyActive = false;
+    for (let i = 0; i < this._orbs.length; i++) {
+      const o = this._orbs[i];
+      if (!o.active) continue;
+      anyActive = true;
+      if (o.delay > 0) {
+        o.delay -= dt;
+        if (o.delay <= 0) {
+          o.delay = 0;
+          o.sp.visible = true;
+          o.glow.visible = true;
+          this._poof(o.pos, 0xa855f7, 0.38);
+          try { g.audio.playOsc(180, 980, 0.25, 'sawtooth', 0.11, 0); } catch (e) { /* */ }
+        }
+        continue;
+      }
+      o.sp.material.rotation += dt * 11.0;        // giro rápido, misma cara
+      const dist = o.pos.distanceTo(head);
+      const prog = 1 - Math.min(1, dist / Math.max(0.6, o.dist0));
+      const sc = 0.34 + prog * 0.54;              // crece al acercarse
+      const dir = this._tD.subVectors(head, o.pos).normalize();
+      o.pos.addScaledVector(dir, spd * dt);
+      o.sp.position.copy(o.pos);
+      o.trailT += dt;
+      if (o.trailT > 0.045) {
+        o.trailT = 0;
         for (const tr of this._orbTrail) {
           if (tr.life > 0) continue;
           tr.life = tr.T;
           tr.sp.visible = true;
-          tr.sp.position.copy(this._orbPos);
-          tr.sp.scale.setScalar(sc * 0.3);
-          tr.sp.material.opacity = 0.5;
+          tr.sp.position.copy(o.pos);
+          tr.sp.scale.setScalar(sc * 0.32);
+          tr.sp.material.opacity = 0.55;
           break;
         }
       }
+      o.sp.scale.setScalar(sc);
+      o.glow.position.copy(o.pos);
+      o.glow.scale.setScalar(sc * 1.85);
+      o.glow.material.opacity = 0.48 + Math.sin(this._haloT * 11 + i * 2.1) * 0.2;
+      if (dist < reach) { this._duelLlega(); return; }
     }
-    this._orb.scale.setScalar(sc);
-    this._orbGlow.position.copy(this._orbPos);
-    this._orbGlow.scale.setScalar(sc * 1.8);
-    this._orbGlow.material.opacity = 0.45 + Math.sin(this._haloT * 9) * 0.2;
+    if (!anyActive) return;
     this._orbSndT += dt;
-    if (this._orbSndT > 0.45) {
+    if (this._orbSndT > 0.38) {
       this._orbSndT = 0;
-      try { g.audio.playOsc(70, 55, 0.25, 'sawtooth', 0.09, 0); } catch (e) { /* */ }
+      try { g.audio.playOsc(82, 58, 0.22, 'sawtooth', 0.09, 0); } catch (e) { /* */ }
     }
-    if (dist < (this.L.duelReach || 0.62)) this._duelLlega();
   }
 
-  /** IMPACTO de barita sobre el vórtice: RETROCEDE impulsado + deriva
-   *  lateral aleatoria + pausa de avance (queda «algo retrasada» y se ve
-   *  MÁS PEQUEÑA por estar más lejos). */
-  _vorticeImpacto() {
+  /** IMPACTO de barita: destruye el hechizo en 1 disparo preciso. */
+  _vorticeImpacto(o) {
     const g = this.game;
+    const target = o || this._orbs[0];
+    if (!target || !target.active) return;
+    target.active = false;
+    target.sp.visible = false;
+    target.glow.visible = false;
     this._duelHits++;
-    this._msg = tx('duel_golpe', { n: this._duelHits });
-    this._msgT = 1.0;
-    this._bannerDirty = true;
+    this._duelAlive = Math.max(0, this._duelAlive - 1);
     try {
-      g.audio.playOsc(2400, 300, 0.12, 'square', 0.18, 0);
-      g.audio.playNoise(0.14, 2200, 1.0, 0.16, 0);
-      g.audio.playOsc(1800, 3600, 0.2, 'sine', 0.1, 0.03);
+      g.audio.playOsc(2400, 300, 0.14, 'square', 0.19, 0);
+      g.audio.playNoise(0.16, 2200, 1.0, 0.18, 0);
+      g.audio.playOsc(1800, 3600, 0.22, 'sine', 0.11, 0.03);
     } catch (e) { /* */ }
-    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.45, 80);
-    if (this._duelHits >= (this.L.duelN || 5)) {
-      this._duelExplosion();
+    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.48, 85);
+    if (this._duelAlive <= 0) {
+      this._duelExplosion(target.pos);
     } else {
-      const head = this._camPosRig(this._tC);
-      const away = this._tD.subVectors(this._orbPos, head).normalize();
-      this._orbPos.addScaledVector(away, this.L.duelPush || 1.15);
-      this._orbPos.x += (Math.random() - 0.5) * 2 * (this.L.duelLateral || 0.85);
-      this._orbPos.y += (Math.random() - 0.5) * 0.5;
-      // el vórtice SIEMPRE delante del mural y a la vista (el empujón no lo
-      // mete detrás de la pared ni bajo el suelo)
-      this._orbPos.x = Math.max(-3.4, Math.min(3.4, this._orbPos.x));
-      this._orbPos.y = Math.max(0.7, Math.min(3.4, this._orbPos.y));
-      this._orbPos.z = Math.max(-7.15, Math.min(2.5, this._orbPos.z));
-      this._orbStun = this.L.duelCd || 0.30;
+      // ráfaga morada intermedia en la posición del hechizo destruido
+      let n = 0;
+      for (const s of this._duelFrag) {
+        if (s.life > 0) continue;
+        s.life = 0.52 + Math.random() * 0.22;
+        s.sp.visible = true;
+        s.sp.position.copy(target.pos);
+        const ang = Math.random() * 6.28, up = 0.5 + Math.random() * 1.8;
+        s.vel.set(Math.cos(ang) * (0.8 + Math.random() * 2.0), up,
+          Math.sin(ang) * (0.8 + Math.random() * 2.0) * 0.7);
+        s.spin = (Math.random() - 0.5) * 16;
+        s.sp.material.opacity = 1;
+        s.sp.scale.setScalar(0.06 + Math.random() * 0.08);
+        s.sp.material.rotation = Math.random() * 6.28;
+        if (++n >= 4) break;
+      }
+      this._duelRing.life = 0.34;
+      this._duelRing.sp.visible = true;
+      this._duelRing.sp.position.copy(target.pos);
+      this._duelRing.sp.material.opacity = 0.9;
+      this._duelRing.sp.scale.setScalar(0.18);
+      this._poof(target.pos, 0xa855f7, 0.45);
+      this._poof(target.pos, 0xffffff, 0.32);
+      this._msg = tx('duel_golpe', { n: this._duelHits, m: this._duelTotal });
+      this._msgT = 1.2;
+      this._bannerDirty = true;
     }
   }
 
-  /** 5 impactos: EXPLOSIÓN MORADA con trozos en todas direcciones. */
-  _duelExplosion() {
+  /** Todos los hechizos destruidos: EXPLOSIÓN MORADA con trozos. */
+  _duelExplosion(pos) {
     const g = this.game;
+    const P = pos || this._orbPos;
     this._duel = 4;
     this._duelT = 0;
-    this._orb.visible = false;
-    this._orbGlow.visible = false;
+    for (const o of this._orbs) { o.active = false; o.delay = 0; o.sp.visible = false; o.glow.visible = false; }
     for (const tr of this._orbTrail) { tr.life = 0; tr.sp.visible = false; }
     for (const s of this._duelFrag) {
       s.life = 0.7 + Math.random() * 0.35;
       s.sp.visible = true;
-      s.sp.position.copy(this._orbPos);
+      s.sp.position.copy(P);
       const ang = Math.random() * 6.28, up = 0.5 + Math.random() * 2.2;
       s.vel.set(Math.cos(ang) * (0.8 + Math.random() * 2.4), up,
         Math.sin(ang) * (0.8 + Math.random() * 2.4) * 0.7);
@@ -5160,12 +5250,12 @@ class PocimaMagia extends PruebaMagia {
     }
     this._duelRing.life = 0.45;
     this._duelRing.sp.visible = true;
-    this._duelRing.sp.position.copy(this._orbPos);
+    this._duelRing.sp.position.copy(P);
     this._duelRing.sp.material.opacity = 0.95;
     this._duelRing.sp.scale.setScalar(0.2);
-    this._poof(this._orbPos, 0xa855f7, 0.6);
-    this._poof(this._orbPos, 0x7c3aed, 0.75);
-    this._poof(this._orbPos, 0xffffff, 0.45);
+    this._poof(P, 0xa855f7, 0.6);
+    this._poof(P, 0x7c3aed, 0.75);
+    this._poof(P, 0xffffff, 0.45);
     try {
       g.audio.playOsc(300, 40, 0.7, 'sawtooth', 0.28, 0);
       g.audio.playOsc(1000, 120, 0.4, 'square', 0.2, 0.02);
@@ -5179,14 +5269,12 @@ class PocimaMagia extends PruebaMagia {
     this._bannerDirty = true;
   }
 
-  /** El vórtice ALCANZA la cara: PANTALLA VIOLETA un instante + ROBO de un
-   *  ingrediente (contador a 0 con su animación completa). */
+  /** Cualquier hechizo ALCANZA la cara: PANTALLA VIOLETA + ROBO. */
   _duelLlega() {
     const g = this.game;
     this._duel = 4;
     this._duelT = 0;
-    this._orb.visible = false;
-    this._orbGlow.visible = false;
+    for (const o of this._orbs) { o.active = false; o.delay = 0; o.sp.visible = false; o.glow.visible = false; }
     for (const tr of this._orbTrail) { tr.life = 0; tr.sp.visible = false; }
     this._violetaT = 0.55;
     this._violetaT0 = 0.55;

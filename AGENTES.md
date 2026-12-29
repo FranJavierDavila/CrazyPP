@@ -22,8 +22,23 @@ Todo agente DEBE:
 | Risas del rival en Magia/Oeste + «puntoperdido.mp3» al punto del jugador en todos los campeonatos (RISA1 · fase 347) | w/risas-puntoperdido | zcode-audio | merged | 2026-12-27 |
 | Etapa 2 de Magia REDISEÑADA: «LA PÓCIMA» con los assets nuevos del dueño (MAGIA3 · fase 348) | w/magia-etapa2-pocima | zcode-magia3 | merged | 2026-12-29 |
 | MAGIA3b: 12 detalles del casco — escenario infinito sin paredes, fondo.png frontal, mesitas sin solapar, sala previa oculta (mapa/rival/vórtice), sin cartel superior, reloj visible en el recetario, bote sobre la mesita de madera (sin mesa fantasma), caldero/mesita al suelo, barita que dispara, cristales+sonido al romper frascos, humos realistas, reciclaje instantáneo de bolas | w/magia3-detalles | zcode-magia3 | merged | 2026-12-29 |
+| POC3 · ronda 3 del casco sobre «LA PÓCIMA»: mesa/caldero cerca del jugador (~30 cm), disparo por el EJE de la barita + VFX de magia AAA (cometa+estela+flash+anillo+chispas), frascos más atrás en las mesitas, fondo.pngVISIBLE (bug del fundido que pintaba el mural negro), CRONO grande y cerca (2,6 m), bote de la bola a gravedad real (sin cámara lenta) y parábola del caldero mucho mayor | w/pocima-ronda3 | zcode-magia3 | trabajando | 2026-12-29 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
+
+POC3 (w/pocima-ronda3 · zcode-magia3 · 2026-12-29): registro previo al trabajo
+(NORMA §2). Informe del dueño tras probar 3.19.24-MAGIA3B en el casco — 8
+correcciones: 1) mesa y caldero MÁS CERCA (mesita de madera a ~30 cm) ·
+2) VFX del disparo mágico muy pobre → cometa viajero con estela, fogonazo,
+anillo y chispas · 3) el disparo NO sale por el eje de la barita (usaba el
+quaternion del grip, no el de la garra) · 4) frascos más atrás en las mesitas ·
+5) fondo.png SIGUE invisible → CAUSA ENCONTRADA: las 4 bandas de fundido
+pintaban fillRect sobre el CANVAS ENTERO con gradiente clampeado → mural
+sólido #040407 (negro sobre negro) · 6) crono sigue sin verse → el del
+recetario queda a 5 m/14 cm de texto: CRONO dedicado a 2,6 m · 7) bola botando
+en cámara lenta → periodo del bote 0,95 s fijo (real: 0,65 s a g=9,81) ·
+8) parábola caldero→mesa mucho mayor (flightT 0,8→1,25, arco +1,35 m).
+Física c04/c05 y árbitro c06 INTACTOS. Etapa 4 «LA BOLA LOCA» INTACTA.
 
 CONTACTO-RIVAL (w/contacto-rival · zcode-fix · 2026-12-21): registro previo al
 trabajo (NORMA §2). Informe del dueño sobre 3.19.0-FLU1: «los rivales aparecen

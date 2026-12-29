@@ -408,10 +408,11 @@ const TXT = {
     ],
     instr_t4_t: 'PRUEBA · EL MURO DE CRISTAL',
     instr_t4: [
-      '¡Duelo mágico contra WIZARD en 3 minutos! Destruye los 9 bloques de cristal (3×3) sobre la red.',
-      'Dispara con la VARITA de tu mano libre a los COMETAS mágicos que cruzan arriba (azul, verde o rojo) para tintar tu bola.',
-      'Solo la bola del MISMO COLOR daña cada bloque (5 impactos hasta hacerlo añicos). La bola blanca rebota sin dañar.',
-      'Si la bola cruza un hueco, WIZARD te la devuelve. Si la pierdes, vuelve en blanco desde el vórtice. ¡Con 3 o menos bloques aparece la BOMBA!',
+      '¡Duelo mágico contra WIZARD en 4 minutos! Destruye los 9 bloques de cristal (3×3) sobre la red.',
+      'Dispara con la VARITA (mano libre) a los COMETAS (azul, verde o rojo) para tintar tu bola. Si aciertas un cometa del MISMO color que ya llevas, ¡la bola se CARGA ×2 (doble daño)!',
+      'Con BOLA BLANCA: 3 rebotes en el muro invocan un cometa (o ralentizan el que vuela), y un SMASH fuerte absorbe el color del bloque y lo agrieta.',
+      'Si un bloque brilla con halo DORADO (+15 s), golpéalo con BOLA BLANCA para sumar tiempo extra al reloj.',
+      'Al abrir huecos, WIZARD devuelve tus golpes; si pierdes la bola vuelve en blanco desde el vórtice. ¡Con 3 o menos bloques aparece la BOMBA!',
     ],
     msg_enter: '¡NUEVO TRUCO DE MAGIA! Supera las pruebas del mago',
     cartel_new: '¡PRUEBA MÁGICA!',
@@ -487,6 +488,13 @@ const TXT = {
     cristal_bomb_boom: '¡¡REACCIÓN EN CADENA!!',
     cristal_wrong: '¡Color incorrecto!',
     cristal_shatter: '¡Bloque destruido!',
+    cristal_res_spawn: '¡RESONANCIA! Cometa invocado',
+    cristal_res_slow: '¡COMETA RALENTIZADO!',
+    cristal_time_on: '¡BLOQUE DORADO +15 s! (bola blanca)',
+    cristal_time_get: '¡+15 s DE TIEMPO!',
+    cristal_smash_abs: '¡SMASH ABSORBIDO!',
+    cristal_charged: '¡BOLA CARGADA ×2!',
+    cristal_hit_x2: '¡IMPACTO ×2!',
     escape_hud: 'CRISTALES: {n}/3 · CARGA: {r}/{m}',
     escape_start: '¡Cruza el PORTAL ×2 o golpea el escudo!',
     escape_portal_x2: '¡PORTAL ×2! Carga crítica',
@@ -513,10 +521,11 @@ const TXT = {
     ],
     instr_t4_t: 'TEST · THE CRYSTAL WALL',
     instr_t4: [
-      'Magic duel vs WIZARD in 3 minutes! Shatter all 9 crystal blocks (3×3) above the net.',
-      'Shoot the flying magic COMETS high above (blue, green or red) with your free-hand WAND to dye your ball.',
-      'Only a MATCHING color damages a block (5 hits to shatter it). The white ball bounces off harmlessly.',
-      'Through open gaps, WIZARD returns your shot. If lost, the ball resets to white at the vortex. With 3 or fewer blocks left, a BOMB appears!',
+      'Magic duel vs WIZARD in 4 minutes! Shatter all 9 crystal blocks (3×3) above the net.',
+      'Shoot flying COMETS (blue, green or red) with your free-hand WAND to dye your ball. Hitting a comet of the SAME color you hold CHARGES your ball ×2 (double damage)!',
+      'With the WHITE BALL: 3 wall bounces summon a comet (or slow the active one), and a strong SMASH absorbs the block color and cracks it.',
+      'When a block glows with a GOLDEN halo (+15s), hit it with the WHITE BALL to add bonus time to the clock.',
+      'Through open gaps, WIZARD returns your shots; losing the ball resets it to white at the vortex. With 3 or fewer blocks left, a BOMB appears!',
     ],
     msg_enter: 'NEW MAGIC TRICK! Pass the wizard tests',
     cartel_new: 'MAGIC TEST!',
@@ -592,6 +601,13 @@ const TXT = {
     cristal_bomb_boom: 'CHAIN REACTION!!',
     cristal_wrong: 'Wrong color!',
     cristal_shatter: 'Block shattered!',
+    cristal_res_spawn: 'RESONANCE! Comet summoned',
+    cristal_res_slow: 'COMET SLOWED!',
+    cristal_time_on: 'GOLDEN BLOCK +15s! (white ball)',
+    cristal_time_get: '+15s BONUS TIME!',
+    cristal_smash_abs: 'SMASH ABSORBED!',
+    cristal_charged: 'CHARGED BALL ×2!',
+    cristal_hit_x2: 'DOUBLE HIT ×2!',
     escape_hud: 'CRYSTALS: {n}/3 · CHARGE: {r}/{m}',
     escape_start: 'Pass through the ×2 PORTAL or hit the shield!',
     escape_portal_x2: '×2 PORTAL! Critical charge',
@@ -687,7 +703,7 @@ const ESCAPE = {
  * con 5 estados de grietas, cometas mágicos para tintar la bola con la barita,
  * Wizard 3D devolviendo golpes por huecos abiertos y BOMBA en cadena con ≤3. */
 const CRISTAL_CFG = {
-  timeStart: 180,          // 3 minutos máximo
+  timeStart: 240,          // 4 minutos máximo
   cols: 3,
   rows: 3,
   blockW: 0.52,
@@ -695,10 +711,16 @@ const CRISTAL_CFG = {
   blockD: 0.14,
   blockGap: 0.025,
   blockStates: 5,          // cristal1..cristal5
-  cometEvery: 5.0,         // ~5 s entre cometas
-  cometDur: 3.0,           // ~3 s atravesando el escenario
+  cometEvery: 3.8,         // ~3.8 s entre cometas
+  cometDur: 4.2,           // ~4.2 s atravesando el escenario
   cometHitR: 0.38,         // radio generoso de impacto de la barita
   wandCd: 0.35,
+  whiteResonanceHits: 3,   // 3 rebotes bola blanca -> invoca/ralentiza cometa
+  whiteSmashSpeed: 7.2,    // m/s mínimos remate bola blanca -> absorbe color y agrieta
+  timeBonusSec: 15,        // +15 s bloque dorado (solo bola blanca)
+  timeBlockEvery: 18.0,    // s entre apariciones bloque dorado
+  timeBlockDur: 6.5,       // s activo halo dorado
+  timeBonusMax: 4,         // máximo de bonos por intento
   bombMaxAlive: 3,         // SOLO aparece cuando quedan <= 3 bloques
   bombDur: 10.0,           // permanece ~10 s sobre un bloque
   bombFirstDelay: 3.5,     // primer aviso rápido al llegar a <= 3 bloques
@@ -5549,6 +5571,15 @@ class MuroCristalMagia extends PruebaMagia {
     this.useRealRival = true;     // Usa el rival REAL del partido (g._avatGlb + g.ai + g.aiPaddleMesh)
     this._hudOculto = true;
     this.ballColorIdx = -1;       // -1 = blanca neutra · 0=azul · 1=verde · 2=roja
+    this._whiteCharge = 0;        // 0..2 resonancia prismática con bola blanca
+    this._ballCharged = false;    // combo ×2 al encadenar cometa del mismo color
+    this._timeBlock = null;       // bloque dorado +15 s (solo bola blanca)
+    this._timeBlockT = 0;
+    this._timeBlockCd = 14.0;
+    this._timeBonuses = 0;
+    this._goldBadge = null;
+    this._goldRing = null;
+    this._goldTex = null;
     this.blocks = [];
     this.aliveCount = 9;
     this.shatteredCount = 0;
@@ -5911,17 +5942,38 @@ class MuroCristalMagia extends PruebaMagia {
     this._wallGroup.visible = false;
     g.rig.add(this._wallGroup);
 
-    // 4) BANNER SUPERIOR: CRONO + BLOQUES + COLOR DE BOLA (SIN RECETAS)
-    this._bannerCv = magiaCanvas(1024, 180);
+    // 4) BANNER LATERAL SIN OCLUSIÓN: a la derecha del muro 3×3 y girado al jugador
+    this._bannerCv = magiaCanvas(768, 468);
     this._bannerTex = new THREE.CanvasTexture(this._bannerCv);
     this._bannerTex.colorSpace = THREE.SRGBColorSpace;
     this._bannerMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.65, 0.466),
+      new THREE.PlaneGeometry(1.18, 0.72),
       new THREE.MeshBasicMaterial({ map: this._bannerTex, transparent: true, depthWrite: false }),
     );
-    this._bannerMesh.position.set(0, 2.74, this.wallZ - 1.35);
+    this._bannerMesh.position.set(1.52, 1.72, this.wallZ + 0.22);
+    this._bannerMesh.rotation.set(0, -0.32, 0);
     this._bannerMesh.visible = false;
     g.rig.add(this._bannerMesh);
+
+    // 4b) Overlay compartido del BLOQUE DORADO (+15 s solo con bola blanca)
+    this._goldTex = this._texGoldClock();
+    this._goldBadge = new THREE.Mesh(
+      new THREE.PlaneGeometry(bH * 0.72, bH * 0.72),
+      new THREE.MeshBasicMaterial({
+        map: this._goldTex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    );
+    this._goldBadge.visible = false;
+    g.rig.add(this._goldBadge);
+    this._goldRing = new THREE.Mesh(
+      new THREE.RingGeometry(bH * 0.38, bH * 0.46, 28),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd257, transparent: true, opacity: 0.92,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    );
+    this._goldRing.visible = false;
+    g.rig.add(this._goldRing);
 
     // 5) COMETA MÁGICO (diana fugaz en la parte alta detrás del muro)
     const cometGrp = new THREE.Group();
@@ -5941,7 +5993,7 @@ class MuroCristalMagia extends PruebaMagia {
     g.rig.add(cometGrp);
     this._comet = {
       grp: cometGrp, mesh: cometMesh, mat: cometMat, glow: cometGlow,
-      active: false, colorIdx: 0, t: 0, dur: 3.0, dir: 1, baseY: 2.6, amp: 0.16, z: this.wallZ - 1.35,
+      active: false, colorIdx: 0, t: 0, dur: 4.2, slowT: 0, dir: 1, baseY: 2.8, amp: 0.14, z: this.wallZ - 1.35,
       pos: new THREE.Vector3(),
     };
 
@@ -6107,6 +6159,8 @@ class MuroCristalMagia extends PruebaMagia {
     if (this._envGroup) this._envGroup.visible = false;
     if (this._wallGroup) this._wallGroup.visible = false;
     if (this._bannerMesh) this._bannerMesh.visible = false;
+    if (this._goldBadge) this._goldBadge.visible = false;
+    if (this._goldRing) this._goldRing.visible = false;
     if (this._comet) this._comet.grp.visible = false;
     if (this._cometTrail) for (const s of this._cometTrail) { s.life = 0; s.sp.visible = false; }
     if (this._dyeArc) { this._dyeArc.life = 0; this._dyeArc.sp.visible = false; }
@@ -6152,6 +6206,9 @@ class MuroCristalMagia extends PruebaMagia {
     this.blocks = [];
     kill(this._bannerMesh); this._bannerMesh = null;
     if (this._bannerTex) { this._bannerTex.dispose(); this._bannerTex = null; }
+    kill(this._goldBadge); this._goldBadge = null;
+    kill(this._goldRing); this._goldRing = null;
+    if (this._goldTex) { this._goldTex.dispose(); this._goldTex = null; }
     if (this._comet) { kill(this._comet.grp); this._comet = null; }
     if (this._cometTrail) { for (const s of this._cometTrail) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._cometTrail = []; }
     if (this._dyeArc) { g.rig.remove(this._dyeArc.sp); this._dyeArc.sp.material.dispose(); this._dyeArc = null; }
@@ -6463,6 +6520,11 @@ class MuroCristalMagia extends PruebaMagia {
     this.score = 0;
     this.fallos = 0;
     this.ballColorIdx = -1;
+    this._whiteCharge = 0;
+    this._ballCharged = false;
+    this._clearTimeBlock();
+    this._timeBlockCd = 14.0;
+    this._timeBonuses = 0;
     this.aliveCount = 9;
     this.shatteredCount = 0;
     this.bombBlock = null;
@@ -6596,8 +6658,8 @@ class MuroCristalMagia extends PruebaMagia {
     if (m && m.material) {
       m.material.color.setHex(this._ballColor());
       if (m.material.emissive) {
-        m.material.emissive.setHex(this._ballEmissive());
-        m.material.emissiveIntensity = this.ballColorIdx >= 0 ? 0.55 : 0.14;
+        m.material.emissive.setHex(this._ballCharged ? 0xffd257 : this._ballEmissive());
+        m.material.emissiveIntensity = this._ballCharged ? 1.15 : (this.ballColorIdx >= 0 ? 0.55 : 0.14);
       }
     }
     this._bannerDirty = true;
@@ -6606,6 +6668,8 @@ class MuroCristalMagia extends PruebaMagia {
   _spawnBall() {
     const g = this.game;
     this.ballColorIdx = -1; // Al perderse/empezar, vuelve a blanco neutro
+    this._whiteCharge = 0;
+    this._ballCharged = false;
     this._applyBallColor();
     this._wizReturned = false;
     this._wizPassT = 0;
@@ -6733,54 +6797,165 @@ class MuroCristalMagia extends PruebaMagia {
     this._bannerDirty = true;
   }
 
+  _texGoldClock() {
+    const cv = magiaCanvas(256, 256);
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 256, 256);
+    c.fillStyle = 'rgba(28, 18, 4, 0.86)';
+    c.beginPath(); c.arc(128, 128, 108, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#ffd257';
+    c.lineWidth = 14;
+    c.stroke();
+    c.strokeStyle = '#fff3b0';
+    c.lineWidth = 4;
+    c.beginPath(); c.arc(128, 128, 92, 0, Math.PI * 2); c.stroke();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#ffe066';
+    c.font = '900 72px system-ui, sans-serif';
+    c.fillText('+15', 128, 118);
+    c.fillStyle = '#fff8dc';
+    c.font = '800 32px system-ui, sans-serif';
+    c.fillText('SEG', 128, 174);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _clearTimeBlock() {
+    this._timeBlock = null;
+    this._timeBlockT = 0;
+    if (this._goldBadge) this._goldBadge.visible = false;
+    if (this._goldRing) this._goldRing.visible = false;
+  }
+
+  _timeBlockStep(dt) {
+    const maxBonuses = this.L.timeBonusMax || 4;
+    if (this.aliveCount <= 0 || this.ballColorIdx !== -1 || this._timeBonuses >= maxBonuses) {
+      if (this._timeBlock) this._clearTimeBlock();
+      return;
+    }
+    if (this._timeBlock) {
+      const b = this._timeBlock;
+      if (!b.alive || b.isBomb) { this._clearTimeBlock(); return; }
+      this._timeBlockT -= dt;
+      if (this._goldBadge) {
+        this._goldBadge.visible = true;
+        this._goldBadge.position.set(b.pos.x, b.pos.y, b.pos.z + b.d * 0.5 + 0.016);
+        this._goldBadge.scale.setScalar(0.95 + Math.sin(this._haloT * 8) * 0.06);
+      }
+      if (this._goldRing) {
+        this._goldRing.visible = true;
+        this._goldRing.position.set(b.pos.x, b.pos.y, b.pos.z + b.d * 0.5 + 0.012);
+        this._goldRing.scale.setScalar(1.0 + Math.sin(this._haloT * 10) * 0.12);
+      }
+      if (this._timeBlockT <= 0) {
+        this._clearTimeBlock();
+        this._timeBlockCd = this.L.timeBlockEvery || 18.0;
+      }
+      return;
+    }
+    if (this._timeBlockCd > 0) {
+      this._timeBlockCd -= dt;
+      if (this._timeBlockCd <= 0) {
+        const cands = this.blocks.filter((bl) => bl.alive && !bl.isBomb);
+        if (cands.length > 0) {
+          this._timeBlock = cands[(Math.random() * cands.length) | 0];
+          this._timeBlockT = this.L.timeBlockDur || 6.5;
+          this._flashBanner(tx('cristal_time_on'), '#ffd257', 2.4);
+          try {
+            this.game.audio.playOsc(880, 1320, 0.16, 'sine', 0.15, 0);
+            this.game.audio.playOsc(1320, 1760, 0.14, 'triangle', 0.11, 0.08);
+          } catch (eTB) { /* */ }
+        }
+      }
+    }
+  }
+
   _paintBanner() {
     const c = this._bannerCv.getContext('2d');
-    c.clearRect(0, 0, 1024, 180);
-    c.fillStyle = 'rgba(12,10,28,0.88)';
-    c.strokeStyle = this.time <= (this.L.alertAt || 20) ? '#ff6b6b' : 'rgba(148,118,255,0.72)';
-    c.lineWidth = 6;
-    this._roundRect(c, 8, 8, 1008, 164, 28);
+    const W = 768, H = 468;
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(12,10,28,0.92)';
+    const urgent = this.time <= (this.L.alertAt || 20);
+    c.strokeStyle = urgent ? '#ff6b6b' : 'rgba(148,118,255,0.82)';
+    c.lineWidth = 8;
+    this._roundRect(c, 10, 10, W - 20, H - 20, 34);
     c.fill(); c.stroke();
 
-    // Reloj grande a la izquierda
+    // Cabecera: reloj grande + bloques restantes
     const mm = Math.floor(Math.max(0, this.time) / 60);
     const ss = Math.floor(Math.max(0, this.time) % 60);
-    c.textAlign = 'left'; c.textBaseline = 'middle';
-    c.fillStyle = this.time <= (this.L.alertAt || 20) ? '#ff7b7b' : '#ffffff';
-    c.font = '900 72px system-ui, sans-serif';
-    c.fillText(`${mm}:${String(ss).padStart(2, '0')}`, 42, 92);
+    c.textBaseline = 'middle';
+    c.textAlign = 'left';
+    c.fillStyle = urgent ? '#ff7b7b' : '#ffffff';
+    c.font = '900 98px system-ui, sans-serif';
+    c.fillText(`${mm}:${String(ss).padStart(2, '0')}`, 48, 92);
 
-    // Bloques restantes por color en el centro
-    c.textAlign = 'center';
+    c.textAlign = 'right';
     c.fillStyle = '#cbd5e1';
-    c.font = '800 30px system-ui, sans-serif';
-    c.fillText(`${this.aliveCount}/9`, 430, 56);
+    c.font = '800 54px system-ui, sans-serif';
+    c.fillText(`${this.aliveCount}/9`, W - 48, 92);
+
+    // Separador sutil
+    c.fillStyle = 'rgba(255,255,255,0.14)';
+    c.fillRect(42, 152, W - 84, 3);
+
+    // Fila 2: bloques vivos por color
     const counts = [0, 0, 0];
     for (const b of this.blocks) if (b.alive) counts[b.colorIdx]++;
+    c.textAlign = 'center';
     for (let i = 0; i < 3; i++) {
-      const px = 340 + i * 90;
+      const px = 174 + i * 210;
       c.fillStyle = CRISTAL_COLORS[i].css;
-      c.beginPath(); c.arc(px, 114, 18, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(px, 212, 34, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 3; c.stroke();
       c.fillStyle = '#ffffff';
-      c.font = '900 24px system-ui, sans-serif';
-      c.fillText(String(counts[i]), px, 115);
+      c.font = '900 42px system-ui, sans-serif';
+      c.fillText(String(counts[i]), px, 214);
     }
 
-    // Color de bola actual a la derecha
+    // Fila 3: estado de la bola + ×2 (cargada) o 3 puntos de resonancia (blanca)
     const bCol = this.ballColorIdx >= 0 ? CRISTAL_COLORS[this.ballColorIdx] : null;
     c.fillStyle = bCol ? bCol.css : '#ffffff';
-    c.beginPath(); c.arc(690, 68, 22, 0, Math.PI * 2); c.fill();
-    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 3; c.stroke();
+    c.beginPath(); c.arc(96, 314, 30, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = this._ballCharged ? '#ffd257' : 'rgba(255,255,255,0.9)';
+    c.lineWidth = this._ballCharged ? 7 : 3;
+    c.stroke();
     c.textAlign = 'left';
-    c.fillStyle = bCol ? bCol.css : '#e2e8f0';
-    c.font = '800 28px system-ui, sans-serif';
+    c.fillStyle = bCol ? bCol.css : '#f1f5f9';
+    c.font = '900 42px system-ui, sans-serif';
     const bLabel = bCol ? (TL === 'en' ? bCol.en : bCol.es) : (TL === 'en' ? 'WHITE' : 'BLANCA');
-    c.fillText(bLabel, 728, 70);
+    c.fillText(bLabel, 148, 316);
 
+    if (this._ballCharged) {
+      c.fillStyle = '#ffd257';
+      this._roundRect(c, W - 208, 282, 160, 64, 18);
+      c.fill();
+      c.textAlign = 'center';
+      c.fillStyle = '#1f1200';
+      c.font = '900 42px system-ui, sans-serif';
+      c.fillText('×2', W - 128, 315);
+    } else if (this.ballColorIdx === -1) {
+      const need = this.L.whiteResonanceHits || 3;
+      for (let i = 0; i < need; i++) {
+        const dx = W - 64 - (need - 1 - i) * 52;
+        c.beginPath(); c.arc(dx, 314, 16, 0, Math.PI * 2);
+        c.fillStyle = i < this._whiteCharge ? '#d8b4fe' : 'rgba(255,255,255,0.18)';
+        c.fill();
+        c.strokeStyle = '#d8b4fe'; c.lineWidth = 3; c.stroke();
+      }
+    }
+
+    // Pie: aviso dinámico legible
+    c.fillStyle = 'rgba(255,255,255,0.08)';
+    this._roundRect(c, 32, 374, W - 64, 64, 16);
+    c.fill();
     if (this._bannerFlashT > 0 && this._bannerFlash) {
+      c.textAlign = 'center';
       c.fillStyle = this._bannerFlashCol;
-      c.font = '700 23px system-ui, sans-serif';
-      c.fillText(this._bannerFlash.slice(0, 38), 662, 130);
+      c.font = '800 28px system-ui, sans-serif';
+      c.fillText(this._bannerFlash.slice(0, 42), W * 0.5, 407);
     }
     this._bannerTex.needsUpdate = true;
     this._bannerDirty = false;
@@ -6802,6 +6977,7 @@ class MuroCristalMagia extends PruebaMagia {
   _hitBlock(b, hitPos) {
     const g = this.game;
     if (!b.alive || b.cd > 0) return;
+    const impactSpeed = g.ball.vel.length();
     b.cd = 0.22;
     b.recoilZ = -0.06;
     b.hitFlash = 0.26;
@@ -6812,22 +6988,72 @@ class MuroCristalMagia extends PruebaMagia {
       return;
     }
 
-    // 2) COLOR CORRECTO
-    if (this.ballColorIdx === b.colorIdx) {
+    // 2) BOLA BLANCA sobre BLOQUE DORADO (+15 s)
+    if (this.ballColorIdx === -1 && this._timeBlock === b) {
+      this.time += (this.L.timeBonusSec || 15);
+      this._timeBonuses++;
+      this.score += 120;
+      this._clearTimeBlock();
+      this._timeBlockCd = this.L.timeBlockEvery || 18.0;
+      this._spawnShards(hitPos, 0xffd257, 14);
+      this._spawnShock(hitPos, 0xffd257, 1.1);
+      try {
+        g.audio.playOsc(784, 1568, 0.16, 'sine', 0.18, 0);
+        g.audio.playOsc(1046, 2092, 0.18, 'triangle', 0.14, 0.06);
+      } catch (eT) { /* */ }
+      try { if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.55, 85); } catch (eH) { /* */ }
+      this._flashBanner(tx('cristal_time_get'), '#ffd257', 2.2);
+      this._bannerDirty = true;
+      this._reflectWall(hitPos, 0.80);
+      return;
+    }
+
+    // 3) ABSORCIÓN POR SMASH con BOLA BLANCA: roba el color del bloque y lo agrieta
+    if (this.ballColorIdx === -1 && impactSpeed >= (this.L.whiteSmashSpeed || 7.2)) {
       const colInfo = CRISTAL_COLORS[b.colorIdx];
+      this.ballColorIdx = b.colorIdx;
+      this._whiteCharge = 0;
+      this._ballCharged = false;
+      this._applyBallColor();
       if (b.state < (this.L.blockStates || 5)) {
         b.state++;
         b.mat.map = CRISTAL.estados[b.state - 1] || this._fallbackCristalTex(b.state);
         b.mat.needsUpdate = true;
         this.score += this.L.pointsCrack || 60;
+      }
+      this._sndGlassHit(true, false);
+      this._spawnShards(hitPos, colInfo.hex, 12);
+      this._spawnShock(hitPos, colInfo.hex, 0.95);
+      try { if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.65, 95); } catch (eH) { /* */ }
+      this._flashBanner(tx('cristal_smash_abs'), colInfo.css, 2.0);
+      this._bannerDirty = true;
+      this._reflectWall(hitPos, 0.80);
+      return;
+    }
+
+    // 4) COLOR CORRECTO (con daño ×2 si la bola está cargada por cometa repetido)
+    if (this.ballColorIdx === b.colorIdx) {
+      const colInfo = CRISTAL_COLORS[b.colorIdx];
+      const dmg = this._ballCharged ? 2 : 1;
+      if (this._ballCharged) {
+        this._ballCharged = false;
+        this._applyBallColor();
+      }
+      const maxSt = this.L.blockStates || 5;
+      if (b.state + dmg <= maxSt) {
+        b.state += dmg;
+        b.mat.map = CRISTAL.estados[b.state - 1] || this._fallbackCristalTex(b.state);
+        b.mat.needsUpdate = true;
+        this.score += dmg * (this.L.pointsCrack || 60);
         this._sndGlassHit(true, false);
-        this._spawnShards(hitPos, colInfo.hex, 7);
-        this._spawnShock(hitPos, colInfo.hex, 0.72);
-        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.45, 70);
+        this._spawnShards(hitPos, dmg === 2 ? 0xffd257 : colInfo.hex, dmg === 2 ? 12 : 7);
+        this._spawnShock(hitPos, dmg === 2 ? 0xffd257 : colInfo.hex, dmg === 2 ? 1.05 : 0.72);
+        if (dmg === 2) this._flashBanner(tx('cristal_hit_x2'), '#ffd257', 1.4);
+        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, dmg === 2 ? 0.65 : 0.45, dmg === 2 ? 95 : 70);
         this._reflectWall(hitPos, 0.80);
         this._bannerDirty = true;
       } else {
-        // Estado 5 -> ¡AÑICOS! La bola puede atravesar el hueco hacia Wizard
+        // Estado 5 superado -> ¡AÑICOS! La bola puede atravesar el hueco hacia Wizard
         b.alive = false;
         b.grp.visible = false;
         this._passedGap = true;
@@ -6854,9 +7080,30 @@ class MuroCristalMagia extends PruebaMagia {
       return;
     }
 
-    // 3) COLOR NEUTRO (BLANCA) O INCORRECTO: rebota con sonido reconocible de cristal sin dañar
+    // 5) RESONANCIA DE BOLA BLANCA: 3 toques invocan o ralentizan un cometa
+    if (this.ballColorIdx === -1) {
+      const need = this.L.whiteResonanceHits || 3;
+      this._whiteCharge++;
+      try { g.audio.playOsc(580 + this._whiteCharge * 190, 920 + this._whiteCharge * 190, 0.10, 'sine', 0.14, 0); } catch (eR) { /* */ }
+      this._spawnShards(hitPos, 0xd8b4fe, 5);
+      if (this._whiteCharge >= need) {
+        this._whiteCharge = 0;
+        if (this._comet && this._comet.active) {
+          this._comet.slowT = 2.6;
+          this._flashBanner(tx('cristal_res_slow'), '#38e8ff', 2.0);
+          try { g.audio.playOsc(980, 460, 0.24, 'triangle', 0.16, 0); } catch (eS) { /* */ }
+        } else {
+          this._spawnComet();
+          this._cometCd = this.L.cometEvery || 3.8;
+          this._flashBanner(tx('cristal_res_spawn'), '#d8b4fe', 2.0);
+        }
+      }
+      this._bannerDirty = true;
+    }
+
+    // 6) COLOR NEUTRO (BLANCA) O INCORRECTO: rebota con sonido reconocible de cristal sin dañar
     this._sndGlassHit(false, false);
-    this._spawnShock(hitPos, 0xffffff, 0.45);
+    this._spawnShock(hitPos, this.ballColorIdx === -1 ? 0xd8b4fe : 0xffffff, 0.45);
     if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.25, 45);
     this._reflectWall(hitPos, 0.80);
   }
@@ -6975,10 +7222,11 @@ class MuroCristalMagia extends PruebaMagia {
     cm.colorIdx = colIdx;
     cm.active = true;
     cm.t = 0;
-    cm.dur = this.L.cometDur || 3.0;
+    cm.dur = this.L.cometDur || 4.2;
+    cm.slowT = 0;
     cm.dir = Math.random() < 0.5 ? 1 : -1;
-    cm.baseY = 2.42 + Math.random() * 0.42;
-    cm.amp = 0.14 + Math.random() * 0.10;
+    cm.baseY = 2.68 + Math.random() * 0.36;
+    cm.amp = 0.12 + Math.random() * 0.08;
     cm.z = this.wallZ - 1.35;
     cm.mat.map = CRISTAL.magia[colIdx] || this._fallbackRuneTex(cInfo.css);
     cm.mat.needsUpdate = true;
@@ -6993,12 +7241,19 @@ class MuroCristalMagia extends PruebaMagia {
     if (!cm.active) {
       this._cometCd -= dt;
       if (this._cometCd <= 0) {
-        this._cometCd = (this.L.cometEvery || 5.0) + (Math.random() - 0.5) * 0.8;
+        this._cometCd = (this.L.cometEvery || 3.8) + (Math.random() - 0.5) * 0.8;
         this._spawnComet();
       }
       return;
     }
-    cm.t += dt;
+    if (cm.slowT > 0) {
+      cm.slowT = Math.max(0, cm.slowT - dt);
+      cm.t += dt * 0.45;
+      cm.glow.material.color.setHex(0x67e8f9);
+    } else {
+      cm.t += dt;
+      cm.glow.material.color.setHex(CRISTAL_COLORS[cm.colorIdx].hex);
+    }
     const u = cm.t / cm.dur;
     if (u >= 1) {
       cm.active = false;
@@ -7295,9 +7550,18 @@ class MuroCristalMagia extends PruebaMagia {
     g.audio.playOsc(990, 1960, 0.16, 'triangle', 0.14, 0.04);
     if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.45, 75);
 
+    const sameCol = (this.ballColorIdx === colIdx);
     this.ballColorIdx = colIdx;
+    this._whiteCharge = 0;
+    if (sameCol) {
+      this._ballCharged = true;
+      try { g.audio.playOsc(1320, 2240, 0.18, 'sine', 0.17, 0.06); } catch (eC) { /* */ }
+      this._flashBanner(tx('cristal_charged'), '#ffd257', 2.2);
+    } else {
+      this._ballCharged = false;
+      this._flashBanner(tx(cInfo.msg), cInfo.css, 2.0);
+    }
     this._applyBallColor();
-    this._flashBanner(tx(cInfo.msg), cInfo.css, 2.0);
     if (this._dyeArc) {
       this._dyeArc.life = 0.24;
       this._dyeArc.from.copy(cm.pos);
@@ -7373,6 +7637,7 @@ class MuroCristalMagia extends PruebaMagia {
     }
 
     this._cometStep(dt);
+    this._timeBlockStep(dt);
     this._bombStep(dt);
     this._boltStep(dt);
 

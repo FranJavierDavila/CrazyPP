@@ -159,7 +159,14 @@
     "duelLateral": 0.85,
     "duelHitR": 0.55,
     "duelCd": 0.3,
-    "duelReach": 0.62
+    "duelReach": 0.62,
+    "goldJarEvery": 25,
+    "goldJarLife": 3.5,
+    "goldTimeBonus": 15,
+    "climaxRemain": 3,
+    "floatFrom": 6,
+    "parryStunT": 3.0,
+    "parryR": 0.42
   },
   "escape": {
     "timeStart": 120,

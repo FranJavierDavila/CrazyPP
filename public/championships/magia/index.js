@@ -440,10 +440,10 @@ const TXT = {
     // MAGIA3 · fase 348 · cartel explicativo de «LA PÓCIMA» (etapa 2)
     instr_t2_t: 'PRUEBA · LA PÓCIMA',
     instr_t2: [
-      '4 min para completar LA PÓCIMA (12 unidades). El caldero lanza bolas golpeables en vuelo o botando.',
-      'Rompe el FRASCO del ingrediente del pergamino de WIZARD (2 a la vez, 5 s). Fallo: niebla verde 5 s.',
-      'Al completar un ingrediente queda TAPADO y sus copias vuelan al caldero con estela de color.',
-      'VARITA (gatillo): dispara a WIZARD para cambiar pergamino… ¡o lanzará 1–3 hechizos rápidos! Destrúyelos o te robará un ingrediente.',
+      '4 min · 12 uds. Golpea el frasco del pergamino; rachas cargan el caldero y Frascos Dorados dan ×2 o +15 s.',
+      'Frasco erróneo o atajo con VARITA sobre frascos: WIZARD se enfurece y dispara 1–3 hechizos rápidos.',
+      'Destruye hechizos con la VARITA o devuélvelos con la PALA (parry) para aturdir a WIZARD.',
+      'Al avanzar los frascos levitan y en la recta final salen hasta 3 a la vez.',
     ],
     instr_t4_t: 'PRUEBA · EL MURO DE CRISTAL',
     instr_t4: [
@@ -512,6 +512,14 @@ const TXT = {
     duel_vortice: '¡{n} HECHIZOS MALDITOS! ¡Destrúyelos con la varita!',
     duel_golpe: '¡HECHIZO DESTRUIDO! {n}/{m}',
     duel_roto: '¡HECHIZOS DESTRUIDOS!',
+    duel_parry: '¡PARRY MÁGICO! ¡Devuelto a WIZARD!',
+    duel_parry_hit: '¡WIZARD ATURDIDO! +150 pts',
+    duel_wand_jar: '¡ATAJO DE VARITA! ¡WIZARD CONTRAATACA!',
+    jar_gold_on: '¡FRASCO DORADO! Rómpelo con la BOLA (×2 o +15 s)',
+    jar_gold_x2: '¡FRASCO DORADO ×2! ¡Doble ingrediente!',
+    jar_gold_time: '¡FRASCO DORADO! +15 s de tiempo',
+    receta_streak: '¡EBULLICIÓN ×{n}! Bola cargada',
+    receta_climax: '¡RECTA FINAL! ¡3 frascos a la vez!',
     duel_robo: '¡La maldición te roba {s}!',
     receta_reset: '¡{s} de vuelta al frasco! ¡A recolectar otra vez!',
     receta_fail: '¡Frasco equivocado! Humo oscuro…',
@@ -560,10 +568,10 @@ const TXT = {
     // MAGIA3 · fase 348 · poster for «THE POTION» (stage 2)
     instr_t2_t: 'TEST · THE POTION',
     instr_t2: [
-      '4 min to finish THE POTION (12 units). The cauldron launches balls you can hit mid-air or bouncing.',
-      'Break the JAR matching WIZARD’s scroll (2 at a time, 5 s). Miss: green mist blinds you for 5 s.',
-      'Completed ingredients are COVERED and send copies flying to the cauldron with a colored trail.',
-      'WAND (trigger): shoot WIZARD to swap the scroll… or he casts 1–3 fast spells! Destroy them or lose an ingredient.',
+      '4 min · 12 units. Hit the scroll jar; streaks charge the cauldron and Golden Jars grant ×2 or +15s.',
+      'Wrong jar or WAND shortcut on jars: WIZARD gets furious and casts 1–3 fast spells.',
+      'Destroy spells with the WAND or reflect them with your PADDLE (parry) to stun WIZARD.',
+      'Later jars float sideways and in the final stretch up to 3 appear at once.',
     ],
     instr_t4_t: 'TEST · THE CRYSTAL WALL',
     instr_t4: [
@@ -632,6 +640,14 @@ const TXT = {
     duel_vortice: '{n} CURSED SPELLS! Destroy them with your wand!',
     duel_golpe: 'SPELL DESTROYED! {n}/{m}',
     duel_roto: 'ALL SPELLS DESTROYED!',
+    duel_parry: 'MAGIC PARRY! Reflected at WIZARD!',
+    duel_parry_hit: 'WIZARD STUNNED! +150 pts',
+    duel_wand_jar: 'WAND SHORTCUT! WIZARD STRIKES BACK!',
+    jar_gold_on: 'GOLDEN JAR! Hit it with the BALL (×2 or +15s)',
+    jar_gold_x2: 'GOLDEN JAR ×2! Double ingredient!',
+    jar_gold_time: 'GOLDEN JAR! +15s bonus time',
+    receta_streak: 'CAULDRON SURGE ×{n}! Charged ball',
+    receta_climax: 'FINAL STRETCH! 3 jars at once!',
     duel_robo: 'The curse steals your {s}!',
     receta_reset: '{s} is back in the jar! Collect it again!',
     receta_fail: 'Wrong jar! Dark smoke…',
@@ -742,6 +758,13 @@ const RECETA = {
   duelHitR: 0.55,          // radio generoso de impacto del cometa contra el vórtice
   duelCd: 0.30,            // s de pausa de avance tras cada impacto (impulsado)
   duelReach: 0.62,         // distancia a la cara en la que el vórtice NOS ALCANZA
+  goldJarEvery: 25,        // s entre Frascos Dorados
+  goldJarLife: 3.5,        // s de vida del Frasco Dorado
+  goldTimeBonus: 15,       // s de bono si no puede sumar ×2
+  climaxRemain: 3,         // últimos 3 ingredientes (o ≤45 s) activan Clímax Final
+  floatFrom: 6,            // a partir de 6 entregados aparecen frascos levitantes
+  parryStunT: 3.0,         // s de aturdimiento de Wizard tras parry con la pala
+  parryR: 0.42,            // radio de parry de la pala contra hechizos
 };
 
 /* MAGIA2 · fase 337 · «LA BOLA LOCA SE ESCAPA» (etapa 4): jaulas 5/10/15
@@ -2871,6 +2894,15 @@ class PocimaMagia extends PruebaMagia {
     this._preBubDone = false;
     this._flyHitCd = 0;        // enfriamiento del golpeo durante el vuelo
     this._wizY = 1.97;         // centro Y del wizard (1.07 + wizLiftY)
+    // Estado AAA de «La Pócima»: rachas, dorado, clímax, aturdimiento, color caldero
+    this._streak = 0;
+    this._chargedBall = false;
+    this._goldCd = 18;
+    this._climaxAnnounced = false;
+    this._wizStunT = 0;
+    this._calderoCol = 0x7ee08a;
+    this._calderoColT = 0;
+    this._nieblaLight = false;
   }
 
   /* ------------------------------ receta ----------------------------------- */
@@ -3219,11 +3251,20 @@ class PocimaMagia extends PruebaMagia {
     this._recetaArt = null;
     const ra = POCIMA.tex.receta;
     if (ra && ra.image) this._recetaArt = ra.image;
-    // ---------- FRASCOS (pool de 2 · máx. 2 visibles, encargo del dueño) ----
+    // ---------- FRASCOS (pool de 3 · 2 base · 3 en Clímax Final) ----------
     this.jars = [];
     const jarT = POCIMA.tex.frasco;
-    for (let i = 0; i < 2; i++) {
+    const jarSoft = softTexture();
+    for (let i = 0; i < 3; i++) {
       const grp = new THREE.Group();
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: jarSoft, color: 0xffd700, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      glow.scale.setScalar(0.72);
+      glow.position.set(0, 0, -0.02);
+      glow.visible = false;
+      grp.add(glow);
       const ingMat = new THREE.MeshBasicMaterial({ map: null, transparent: true, depthWrite: false });
       const ingPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.2), ingMat);
       ingPlane.position.set(0, -0.075, -0.012);
@@ -3232,15 +3273,17 @@ class PocimaMagia extends PruebaMagia {
         new THREE.PlaneGeometry(0.34, 0.51),
         new THREE.MeshBasicMaterial({
           map: jarT || this._texJar(0), transparent: true, depthWrite: false,
-          color: jarT ? 0xffffff : 0xffffff,
+          color: 0xffffff,
         }),
       );
       grp.add(jarPlane);
       grp.visible = false;
       g.rig.add(grp);
       this.jars.push({
-        grp, ingPlane, pos: new THREE.Vector3(), ing: 0, mesa: null,
-        state: 'dead', t: 0, fade: 0, cd: 0, baseY: 0, ph: Math.random() * 6.28,
+        grp, ingPlane, jarPlane, glow, pos: new THREE.Vector3(), ing: 0, mesa: null,
+        state: 'dead', t: 0, fade: 0, cd: 0, baseY: 0, baseX: 0,
+        gold: false, floating: false, floatAmp: 0, floatSpd: 0,
+        ph: Math.random() * 6.28,
       });
     }
     // ---------- HUMOS: NIEBLA VERDOSA del fallo + arcos de ingrediente ------
@@ -3297,7 +3340,7 @@ class PocimaMagia extends PruebaMagia {
       this._humoOk.push({ life: 0, T: 1, s0: 0.2, gr: 1, ph: 0, w: 0, sp, vel: new THREE.Vector3() });
     }
     this._ingArcs = [];
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 3; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
         map: null, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0,
       }));
@@ -3402,7 +3445,8 @@ class PocimaMagia extends PruebaMagia {
       glow.renderOrder = 19;
       g.rig.add(glow);
       this._orbs.push({
-        active: false, delay: 0, pos: new THREE.Vector3(),
+        active: false, delay: 0, reflected: false,
+        pos: new THREE.Vector3(), vel: new THREE.Vector3(),
         dist0: 7.5, trailT: 0, sp, glow,
       });
     }
@@ -3536,7 +3580,11 @@ class PocimaMagia extends PruebaMagia {
     if (this.wizPlane) this.wizPlane.visible = false;
     if (this._scrollIcon) this._scrollIcon.visible = false;
     if (this.bannerMesh) this.bannerMesh.visible = false;
-    if (this.jars) for (const j of this.jars) j.grp.visible = false;
+    if (this.jars) for (const j of this.jars) {
+      j.grp.visible = false; j.gold = false; j.floating = false;
+      if (j.glow) j.glow.visible = false;
+      if (j.jarPlane) { j.jarPlane.material.color.setHex(0xffffff); j.jarPlane.material.opacity = 1; }
+    }
     if (this._niebla) for (const n of this._niebla) { n.life = 0; n.sp.visible = false; n.sp.material.opacity = 0; }
     if (this._nieblaGrp) this._nieblaGrp.visible = false;
     if (this._shards) for (const s of this._shards) { s.life = 0; s.sp.visible = false; }
@@ -3923,7 +3971,14 @@ class PocimaMagia extends PruebaMagia {
     this._orbStun = 0; this._violetaT = 0; this._shakeT = 0;
     this._preBub = false; this._preBubT = 0; this._preBubDone = false;
     this._flyHitCd = 0;
-    if (this._orbs) for (const o of this._orbs) { o.active = false; o.delay = 0; o.sp.visible = false; o.glow.visible = false; }
+    this._streak = 0; this._chargedBall = false; this._goldCd = 18;
+    this._climaxAnnounced = false; this._wizStunT = 0;
+    this._calderoCol = 0x7ee08a; this._calderoColT = 0; this._nieblaLight = false;
+    if (this._orbs) for (const o of this._orbs) {
+      o.active = false; o.delay = 0; o.reflected = false;
+      o.sp.visible = false; o.sp.material.color.setHex(0xffffff);
+      o.glow.visible = false; o.glow.material.color.setHex(0xa855f7);
+    }
     if (this._resetArc) { this._resetArc.phase = ''; this._resetArc.sp.visible = false; }
     if (this._celebra) for (const a of this._celebra) { a.life = 0; a.delay = 0; a.sp.visible = false; }
     if (this._celebraTrail) for (const t of this._celebraTrail) { t.life = 0; t.sp.visible = false; }
@@ -3952,6 +4007,9 @@ class PocimaMagia extends PruebaMagia {
     if (this.bannerMesh) this.bannerMesh.visible = true;
     for (const j of this.jars) {
       j.state = 'dead'; j.grp.visible = false;
+      j.gold = false; j.floating = false;
+      if (j.glow) j.glow.visible = false;
+      if (j.jarPlane) { j.jarPlane.material.color.setHex(0xffffff); j.jarPlane.material.opacity = 1; }
       if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
     }
     this._bannerDirty = true;
@@ -4008,12 +4066,18 @@ class PocimaMagia extends PruebaMagia {
     if (this.wizMat) this.wizMat.opacity = 1;
     if (this.wizPlane) this.wizPlane.position.x = 0;
     this._wizHitT = 0;
+    this._wizStunT = 0;
+    this._streak = 0; this._chargedBall = false; this._climaxAnnounced = false;
     this._duel = 0; this._duelTotal = 0; this._duelAlive = 0;
     this._preBub = false;
     this._preBubDone = false;
     this._violetaT = 0;
     this._shakeT = 0;
-    if (this._orbs) for (const o of this._orbs) { o.active = false; o.delay = 0; o.sp.visible = false; o.glow.visible = false; }
+    if (this._orbs) for (const o of this._orbs) {
+      o.active = false; o.delay = 0; o.reflected = false;
+      o.sp.visible = false; o.sp.material.color.setHex(0xffffff);
+      o.glow.visible = false; o.glow.material.color.setHex(0xa855f7);
+    }
     if (this._resetArc) { this._resetArc.phase = ''; this._resetArc.sp.visible = false; }
     // MAGIA3b · la sala previa VUELVE al salir del laboratorio
     const c = this.ctrl;
@@ -4297,6 +4361,10 @@ class PocimaMagia extends PruebaMagia {
   }
 
   /* ------------------------------ frascos ---------------------------------- */
+  _isClimax() {
+    return ((this.L.totalIng | 0) - this.entregados) <= (this.L.climaxRemain || 3) || this.time <= 45;
+  }
+
   _jarsLive() {
     let n = 0;
     for (const j of this.jars) if (j.state === 'live' || j.state === 'in') n++;
@@ -4304,55 +4372,96 @@ class PocimaMagia extends PruebaMagia {
   }
 
   _spawnJar() {
-    if (!this.mesas || this._jarsLive() >= (this.L.maxJars | 0)) return false;
+    const climax = this._isClimax();
+    if (climax && !this._climaxAnnounced && this.entregados < (this.L.totalIng | 0)) {
+      this._climaxAnnounced = true;
+      this._msg = tx('receta_climax');
+      this._msgT = 2.6;
+      this._bannerDirty = true;
+      try {
+        this.game.audio.playOsc(220, 440, 0.45, 'sawtooth', 0.14, 0);
+        this.game.audio.playOsc(330, 660, 0.45, 'triangle', 0.11, 0.06);
+      } catch (e) { /* */ }
+    }
+    const maxLive = climax ? 3 : (this.L.maxJars | 0);
+    if (!this.mesas || this._jarsLive() >= maxLive) return false;
     const libres = this.mesas.filter((m) => !m.occupied);
     if (!libres.length) return false;
     const m = libres[(Math.random() * libres.length) | 0];
-    const j = this.jars[0].state === 'dead' ? this.jars[0] : this.jars[1];
-    if (!j || j.state !== 'dead') return false;
-    // contenido POC5 · SOLO INGREDIENTES PENDIENTES de la receta (encargo del
-    // dueño: «revisar la lógica — romper un bote con el mismo ingrediente que
-    // muestra Wizard para ser válido»; el antiguo 25 % «cualquiera de los 9»
-    // metía ingredientes FUERA de la receta o YA COMPLETOS y romperlos daba
-    // fallo sin sentido): 45 % el ANUNCIADO · 55 % otro PENDIENTE (x/N sin
-    // completar). Un ingrediente completado NUNCA vuelve a aparecer.
-    const r = Math.random();
+    let j = null;
+    for (const cand of this.jars) { if (cand.state === 'dead') { j = cand; break; } }
+    if (!j) return false;
     const pend = [];
     for (let i = 0; i < (this.L.nIng | 0); i++) {
       if (this.cnt[i] > 0 && this.done[i] < this.cnt[i]) pend.push(i);
     }
     if (!pend.length) return false;            // pócima completa: no hay frascos
+    // Frasco Dorado de oportunidad (cada ~goldJarEvery s): siempre del anunciado
+    let anyGold = false;
+    for (const cand of this.jars) {
+      if ((cand.state === 'live' || cand.state === 'in') && cand.gold) { anyGold = true; break; }
+    }
+    const wantGold = !anyGold && this._goldCd <= 0 &&
+      this._announce !== undefined &&
+      this.cnt[this._announce] > 0 && this.done[this._announce] < this.cnt[this._announce];
     let ing;
-    if (this._announce !== undefined && r < (this.L.targetBias || 0.45) &&
-        this.cnt[this._announce] > 0 && this.done[this._announce] < this.cnt[this._announce]) {
+    if (wantGold) {
       ing = this._announce;
-    } else if (pend.length > 1) {
-      ing = pend[(Math.random() * pend.length) | 0];
-      if (ing === this._announce && pend.length > 1) {
-        ing = pend[(Math.random() * pend.length) | 0];   // mezcla real entre pendientes
-      }
+      j.gold = true;
+      this._goldCd = this.L.goldJarEvery || 25;
+      this._msg = tx('jar_gold_on');
+      this._msgT = 2.4;
+      this._bannerDirty = true;
+      try {
+        this.game.audio.playOsc(784, 1568, 0.24, 'sine', 0.14, 0);
+        this.game.audio.playOsc(1046, 2093, 0.2, 'triangle', 0.1, 0.06);
+      } catch (e) { /* */ }
     } else {
-      ing = pend[0];                           // sólo queda el anunciado
+      j.gold = false;
+      const r = Math.random();
+      if (this._announce !== undefined && r < (this.L.targetBias || 0.45) &&
+          this.cnt[this._announce] > 0 && this.done[this._announce] < this.cnt[this._announce]) {
+        ing = this._announce;
+      } else if (pend.length > 1) {
+        ing = pend[(Math.random() * pend.length) | 0];
+        if (ing === this._announce && pend.length > 1) {
+          ing = pend[(Math.random() * pend.length) | 0];
+        }
+      } else {
+        ing = pend[0];
+      }
+    }
+    // Fase 2: frascos levitantes a partir de floatFrom entregados
+    if (!j.gold && this.entregados >= (this.L.floatFrom || 6) && Math.random() < 0.55) {
+      j.floating = true;
+      j.baseX = m.x;
+      j.floatAmp = 0.42;
+      j.floatSpd = 1.6 + Math.random() * 0.6;
+    } else {
+      j.floating = false;
+      j.baseX = m.x;
     }
     j.ing = ing;
     j.mesa = m;
     m.occupied = true;
-    // POC3 · el frasco SE APOYA en la tapa DIBUJADA de la mesita y MÁS ATRÁS
-    // (encargo ronda 3: «los frascos, más atrás en la mesita») — z −0.13 de
-    // la huella (medio fondo), aún dentro de la colisión hz 0.26.
-    // POC5 · MÁS ELEVADO (encargo del dueño: «los frascos de cristal deben
-    // estar un poco más elevados, intersecan las mesas de madera»): el plano
-    // del frasco (0.51 m) baja hasta baseY−0.255 → con jarYOff 0.30 el
-    // cristal APOYA sobre la tapa dibujada sin hundirse en ella.
     j.baseY = m.top + (this.L.jarYOff || 0.30);
     j.pos.set(m.x, j.baseY, m.z - 0.13);
     j.grp.position.set(m.x, j.baseY, m.z - 0.13);
-    j.t = this.L.jarLife || 5;
+    j.t = j.gold ? (this.L.goldJarLife || 3.5) : (climax ? 4.0 : (this.L.jarLife || 5));
     j.state = 'in';
     j.fade = 0;
     j.cd = 0;
     j.grp.scale.setScalar(0.01);
     j.grp.visible = true;
+    if (j.jarPlane) {
+      j.jarPlane.material.color.setHex(j.gold ? 0xfff0a0 : 0xffffff);
+      j.jarPlane.material.opacity = 1;
+    }
+    if (j.glow) {
+      j.glow.visible = j.gold || j.floating;
+      j.glow.material.color.setHex(j.gold ? 0xffd700 : 0xa855f7);
+      j.glow.material.opacity = j.gold ? 0.72 : 0.35;
+    }
     const it = POCIMA.ingTex[ing];
     j.ingPlane.material.map = it || this._fallbackIngTex(ing);
     return true;
@@ -4377,34 +4486,78 @@ class PocimaMagia extends PruebaMagia {
   }
 
   _spawnStep(dt) {
+    if (this._goldCd > 0) this._goldCd = Math.max(0, this._goldCd - dt);
+    const mz = (this.L.mesitaZ || -3.5) - 0.13;
     for (const j of this.jars) {
       if (j.cd > 0) j.cd -= dt;
-      if (j.state === 'in') {
-        j.fade = Math.min(1, j.fade + dt / 0.28);
-        j.grp.scale.setScalar(0.4 + 0.6 * j.fade);
-        if (j.fade >= 1) { j.grp.scale.setScalar(1); j.state = 'live'; }
-        j.grp.position.y = j.baseY + Math.sin(this._haloT * 2.1 + j.ph) * 0.012;
+      if (j.state === 'in' || j.state === 'live') {
+        let sc = 1;
+        if (j.state === 'in') {
+          j.fade = Math.min(1, j.fade + dt / 0.28);
+          sc = 0.4 + 0.6 * j.fade;
+          if (j.fade >= 1) { sc = 1; j.state = 'live'; }
+        } else {
+          j.t -= dt;
+        }
+        // Fase 2: levitación lateral suave
+        let jx = j.baseX;
+        let jy = j.baseY + Math.sin(this._haloT * 2.1 + j.ph) * 0.012;
+        if (j.floating) {
+          jx = j.baseX + Math.sin(this._haloT * j.floatSpd + j.ph) * j.floatAmp;
+          jy = j.baseY + 0.16 + Math.sin(this._haloT * 2.8 + j.ph) * 0.08;
+        }
+        // Aviso de despedida (< 1.2 s): vibración y parpadeo antes de desaparecer
+        if (j.state === 'live' && j.t < 1.2) {
+          jx += Math.sin(this._haloT * 46 + j.ph) * 0.018;
+          jy += Math.cos(this._haloT * 38 + j.ph) * 0.014;
+          sc *= 0.90 + 0.14 * Math.sin(this._haloT * 22);
+          if (j.jarPlane) j.jarPlane.material.opacity = 0.62 + 0.38 * Math.abs(Math.sin(this._haloT * 14));
+        } else if (j.jarPlane && j.jarPlane.material.opacity !== 1) {
+          j.jarPlane.material.opacity = 1;
+        }
+        j.grp.scale.setScalar(sc);
+        j.grp.position.set(jx, jy, mz);
         j.pos.copy(j.grp.position);
+        // Aura visual: dorado > objetivo con bola cargada > levitante violeta
+        if (j.glow) {
+          if (j.gold) {
+            j.glow.visible = true;
+            j.glow.material.color.setHex(0xffd700);
+            j.glow.material.opacity = 0.65 + Math.sin(this._haloT * 10) * 0.25;
+            j.glow.scale.setScalar(0.80 + Math.sin(this._haloT * 8) * 0.08);
+          } else if (this._chargedBall && j.ing === this._announce) {
+            j.glow.visible = true;
+            j.glow.material.color.setHex(0x4ade80);
+            j.glow.material.opacity = 0.45 + Math.sin(this._haloT * 7) * 0.2;
+            j.glow.scale.setScalar(0.76);
+          } else if (j.floating) {
+            j.glow.visible = true;
+            j.glow.material.color.setHex(0xa855f7);
+            j.glow.material.opacity = 0.38;
+            j.glow.scale.setScalar(0.68);
+          } else {
+            j.glow.visible = false;
+          }
+        }
         this._billboardJar(j);
-      } else if (j.state === 'live') {
-        j.t -= dt;
-        j.grp.position.y = j.baseY + Math.sin(this._haloT * 2.1 + j.ph) * 0.012;
-        j.pos.copy(j.grp.position);
-        this._billboardJar(j);
-        if (j.t <= 0) { j.state = 'out'; j.fade = 1; }
+        if (j.state === 'live' && j.t <= 0) { j.state = 'out'; j.fade = 1; }
       } else if (j.state === 'out') {
         j.fade = Math.max(0, j.fade - dt / 0.3);
         j.grp.scale.setScalar(Math.max(0.01, j.fade));
+        if (j.glow) j.glow.visible = false;
         if (j.fade <= 0.01) {
           j.state = 'dead';
+          j.gold = false;
+          j.floating = false;
           j.grp.visible = false;
+          if (j.jarPlane) { j.jarPlane.material.color.setHex(0xffffff); j.jarPlane.material.opacity = 1; }
           if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
         }
       }
     }
     this._spawnT -= dt;
     if (this._spawnT <= 0) {
-      this._spawnT = this.L.spawnEvery || 1.15;
+      this._spawnT = this._isClimax() ? 0.85 : (this.L.spawnEvery || 1.15);
       this._spawnJar();
     }
   }
@@ -4440,6 +4593,10 @@ class PocimaMagia extends PruebaMagia {
     if (mal) this._vapor(j.pos);      // la NIEBLA VERDOSA la enciende _missJar
     else this._humoClaro(j.pos, 1);   // POC5: humillo blanco REALISTA (10 volutas)
     j.state = 'dead';
+    j.gold = false;
+    j.floating = false;
+    if (j.glow) j.glow.visible = false;
+    if (j.jarPlane) { j.jarPlane.material.color.setHex(0xffffff); j.jarPlane.material.opacity = 1; }
     j.grp.visible = false;
     if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
   }
@@ -4515,8 +4672,8 @@ class PocimaMagia extends PruebaMagia {
    *  CORRECTO va a SU HUECO del recetario (destello + campanilla al llegar);
    *  el equivocado sigue hasta el caldero. */
   _vuelaIngrediente(j, mal) {
-    const a = this._ingArcs[0].life <= 0 ? this._ingArcs[0]
-      : (this._ingArcs[1].life <= 0 ? this._ingArcs[1] : null);
+    let a = null;
+    for (const cand of this._ingArcs) { if (cand.life <= 0) { a = cand; break; } }
     if (!a) return;
     a.life = 0.75;
     a.mal = !!mal;
@@ -4531,15 +4688,42 @@ class PocimaMagia extends PruebaMagia {
     a.sp.visible = true;
   }
 
-  _hitJar(j) {
+  _hitJar(j, fromWand) {
     const g = this.game;
+    const wasGold = !!j.gold;
     this.entregados++;
     this.done[j.ing]++;
-    this.score += this.L.pointsHit || 100;
-    // POC5 · INGREDIENTE COMPLETADO = DESAPARECE PARA SIEMPRE (encargo del
-    // dueño: «si un ingrediente se completa en la receta, ya no se vuelva a
-    // mostrar nunca ni en el pergamino de wizard ni dentro de los frascos»):
-    // sus frascos VIVOS se desvanecen al instante y _spawnJar ya no lo trae.
+    this._streak++;
+    const mult = Math.min(3, 1 + Math.floor(this._streak / 2));
+    this.score += (this.L.pointsHit || 100) * mult;
+    let goldMsg = '';
+    if (wasGold && !fromWand) {
+      if ((this.done[j.ing] + 1) <= this.cnt[j.ing] && this.entregados < (this.L.totalIng | 0)) {
+        this.entregados++;
+        this.done[j.ing]++;
+        this.score += 200;
+        goldMsg = tx('jar_gold_x2');
+      } else {
+        this.time += (this.L.goldTimeBonus || 15);
+        this.score += 150;
+        goldMsg = tx('jar_gold_time');
+      }
+      this._poof(j.pos, 0xffd700, 0.72);
+      this._poof(j.pos, 0xffffff, 0.48);
+      try {
+        g.audio.playOsc(523, 1046, 0.22, 'triangle', 0.16, 0);
+        g.audio.playOsc(784, 1568, 0.26, 'sine', 0.15, 0.08);
+      } catch (e) { /* */ }
+    }
+    if (this._chargedBall && !fromWand) {
+      this.score += 75;
+      this._poof(j.pos, 0xfde047, 0.55);
+      this._chargedBall = false;
+    }
+    // Caldero reactivo al color del ingrediente
+    this._calderoCol = ING_COLORES[j.ing] || 0x7ee08a;
+    this._calderoColT = 2.2;
+    this._poof(this._calderaMouth, this._calderoCol, 0.42);
     const completo = this.done[j.ing] >= this.cnt[j.ing];
     if (completo) {
       for (const o of this.jars) {
@@ -4551,39 +4735,52 @@ class PocimaMagia extends PruebaMagia {
     this._rompeFrasco(j, false);
     g.audio.playOsc(620 + this.entregados * 55, 1380 + this.entregados * 70, 0.16, 'sine', 0.15, 0);
     g.audio.playOsc(1240, 1980, 0.12, 'triangle', 0.09, 0.06);
-    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.48, 90);
+    if (g.renderer.xr.isPresenting) g.haptic(fromWand ? (1 - g.paddleHand) : g.paddleHand, 0.48, 90);
     this._mcFlash('hungry', 1.6);
     try { this.ctrl._playEnfado(); } catch (e) { /* */ }
     this._vuelaIngrediente(j, false);
     const ING = RECETA_ING[j.ing];
-    if (completo) {
-      // POC6 · COMPLETADO = TAPADO en el recetario + copias al caldero con
-      // estela de color + sacudida del caldero
+    if (goldMsg) {
+      this._msg = goldMsg;
+    } else if (this._streak >= 3 && this._streak % 3 === 0) {
+      this._chargedBall = true;
+      this._msg = tx('receta_streak', { n: mult });
+      try { g.audio.playOsc(660, 1320, 0.25, 'sine', 0.14, 0.04); } catch (e) { /* */ }
+    } else if (completo) {
       this._celebraIng(j.ing);
       this._msg = tx('receta_listo', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
     } else {
       this._msg = tx('receta_ok', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
     }
-    this._msgT = 1.6;
+    if (completo && (goldMsg || (this._streak >= 3 && this._streak % 3 === 0))) this._celebraIng(j.ing);
+    this._msgT = 1.8;
     this._bannerDirty = true;
     this._hudDirty = true;
-    if (this.entregados < (this.L.totalIng | 0)) this._anuncia();
-    this._ballOut();
+    if (this.entregados < (this.L.totalIng | 0)) {
+      this._anuncia();
+      // Atajo de varita: Wizard se enfurece y contraataca con andanada de hechizos
+      if (fromWand && !this._duel) this._duelStart('wand_jar');
+    }
+    if (!fromWand) this._ballOut();
   }
 
-  _missJar(j) {
+  _missJar(j, fromWand) {
     const g = this.game;
     this.fallos++;
+    this._streak = 0;
+    this._chargedBall = false;
     this._rompeFrasco(j, true);
     g.audio.playOsc(180, 95, 0.30, 'sawtooth', 0.15, 0);
     this._mcFlash('laughing', 2.2);
     try { this.ctrl._playLaugh(); } catch (e) { /* */ }
     this._vuelaIngrediente(j, true);
-    this._nieblaOn();
+    // Bruma verde ligera para poder ver y defender la andanada de hechizos
+    this._nieblaOn(true);
     this._msg = tx('receta_fail');
     this._msgT = 1.8;
     this._hudDirty = true;
-    this._ballOut();
+    if (!fromWand) this._ballOut();
+    if (!this._duel) this._duelStart('fail');
   }
 
   /* --------------------------- niebla verdosa (fallo) ---------------------- */
@@ -4595,14 +4792,15 @@ class PocimaMagia extends PruebaMagia {
    *  cámara — el velo entra por donde mires. Envoluta de densidad: velo
    *  apenas visible (~1.3 s) → se espesa hasta 0.97 (casi ciego) → aguanta
    *  hasta humoMalT → se disipa en ~1.4 s. */
-  _nieblaOn() {
+  _nieblaOn(light) {
     const g = this.game;
+    this._nieblaLight = !!light;
     try {
-      g.audio.playNoise(0.5, 240, 0.8, 0.18, 0);
+      g.audio.playNoise(0.5, 240, 0.8, light ? 0.12 : 0.18, 0);
       g.audio.playOsc(130, 65, 0.5, 'sawtooth', 0.12, 0);
-      g.audio.playNoise(1.8, 520, 0.9, 0.09, 0.15);   // soplido largo de la bruma
+      g.audio.playNoise(light ? 0.9 : 1.8, 520, 0.9, 0.09, 0.15);
     } catch (e) { /* */ }
-    const T = (this.L.humoMalT || 5) + 1.4;           // espesa+aguanta + disipado
+    const T = light ? 1.8 : ((this.L.humoMalT || 5) + 1.4);
     for (const n of this._niebla) {
       n.life = T;
       n.ph = Math.random() * 6.28;
@@ -4617,33 +4815,29 @@ class PocimaMagia extends PruebaMagia {
   _nieblaStep(dt) {
     if (!this._nieblaGrp || !this._nieblaGrp.visible) return;
     const g = this.game;
-    // PEGADA A LA CARA: pose mundial de la cámara, cada frame
     try {
       g.camera.getWorldPosition(this._nieblaGrp.position);
       g.camera.getWorldQuaternion(this._nieblaGrp.quaternion);
     } catch (e) { /* */ }
-    const T = (this.L.humoMalT || 5) + 1.4;
+    const T = this._nieblaLight ? 1.8 : ((this.L.humoMalT || 5) + 1.4);
+    const maxEnv = this._nieblaLight ? 0.34 : 0.97;
     for (const n of this._niebla) {
       if (n.life <= 0) continue;
       n.life -= dt;
-      const k = 1 - Math.max(0, n.life) / T;         // 0..1 · 0.78 = fin del espesado
+      const k = 1 - Math.max(0, n.life) / T;
       n.ph += dt * (0.9 + Math.abs(n.w));
       n.sp.material.rotation += n.w * dt;
-      // deriva lenta alrededor de la cara + crecimiento con la densidad
       n.sp.position.set(
         n.ox + Math.sin(n.ph) * 0.07,
         n.oy + Math.cos(n.ph * 0.8) * 0.05,
         n.oz + Math.sin(n.ph * 0.5) * 0.04,
       );
       n.sp.scale.setScalar(n.s0 * (0.8 + Math.min(1, k * 1.6) * 0.5));
-      // envoluta de DENSIDAD: velo → espeso → se disipa
       let env;
-      if (k < 0.2) env = 0.30 * (k / 0.2);                         // «al principio poco visible»
-      else if (k < 0.62) env = 0.30 + 0.67 * ((k - 0.2) / 0.42);   // se va espesando
-      else if (k < 0.78) env = 0.97;                               // casi no deja ver
-      else env = Math.max(0, 0.97 * (1 - (k - 0.78) / 0.22));      // disipado
-      // voluta DESIGUAL (la niebla real no es uniforme) — variación suave:
-      // en densidad plena todas quedan ≥ 0.68 para que el velo CUBRA de verdad
+      if (k < 0.2) env = (maxEnv * 0.32) * (k / 0.2);
+      else if (k < 0.62) env = (maxEnv * 0.32) + (maxEnv * 0.68) * ((k - 0.2) / 0.42);
+      else if (k < 0.78) env = maxEnv;
+      else env = Math.max(0, maxEnv * (1 - (k - 0.78) / 0.22));
       const ol = 0.85 + 0.15 * Math.sin(n.ph * 1.7 + n.ox * 5);
       n.sp.material.opacity = Math.min(1, env * ol);
       if (n.life <= 0) { n.sp.visible = false; n.sp.material.opacity = 0; }
@@ -4791,6 +4985,35 @@ class PocimaMagia extends PruebaMagia {
           }
         }
       }
+      // Atajo mágico: disparar la varita contra un FRASCO vivo (provoca contraataque de Wizard)
+      if (!this._duel && this.jars) {
+        const prev = this._tB.copy(b.pos).addScaledVector(b.dir, -step);
+        const jr = (this.L.jarR || 0.42) * 1.05;
+        const jr2 = jr * jr;
+        for (let i = 0; i < this.jars.length; i++) {
+          const j = this.jars[i];
+          if ((j.state !== 'live' && j.state !== 'in') || j.cd > 0) continue;
+          if (this._segDistSqToPoint(prev, b.pos, j.pos) < jr2) {
+            b.mode = 2;
+            b.t = 0;
+            b.hit = false;
+            if (this._boltGrp) this._boltGrp.visible = false;
+            if (this._boltGlowIn) this._boltGlowIn.material.opacity = 0;
+            if (this._boltGlowOut) this._boltGlowOut.material.opacity = 0;
+            const P = this._tA.copy(j.pos);
+            this._wandRing.life = 0.36;
+            this._wandRing.big = 1.1;
+            this._wandRing.sp.visible = true;
+            this._wandRing.sp.position.copy(P);
+            this._wandRing.sp.material.opacity = 0.95;
+            this._wandRing.sp.scale.setScalar(0.18);
+            this._poof(P, 0xc4b5fd, 0.48);
+            if (j.ing === this._announce && this.done[j.ing] < this.cnt[j.ing]) this._hitJar(j, true);
+            else this._missJar(j, true);
+            return;
+          }
+        }
+      }
       const puls = 0.85 + Math.sin(b.t * 40) * 0.15;
       if (this._boltGlowIn) {
         this._boltGlowIn.material.opacity = 0.95 * puls;
@@ -4886,10 +5109,14 @@ class PocimaMagia extends PruebaMagia {
 
   _wizStep(dt) {
     if (this._wandCd > 0) this._wandCd -= dt;
+    if (this._wizStunT > 0) {
+      this._wizStunT -= dt;
+      if (this._wizStunT <= 0 && !this._duel && POCIMA.tex.wizRec) this.wizMat.map = POCIMA.tex.wizRec;
+    }
     if (this._duel) return;             // el duelo gobierna el sprite del mago
     if (this._wizHitT > 0) {
       this._wizHitT -= dt;
-      if (this._wizHitT <= 0 && POCIMA.tex.wizRec) this.wizMat.map = POCIMA.tex.wizRec;
+      if (this._wizHitT <= 0 && this._wizStunT <= 0 && POCIMA.tex.wizRec) this.wizMat.map = POCIMA.tex.wizRec;
     }
   }
 
@@ -4973,14 +5200,15 @@ class PocimaMagia extends PruebaMagia {
 
   /** POC6 · el mago se ENFADA: calavera maldicion.png en su pergamino → velo
    *  morado rápido → amenaza.png → VÓRTICE de energía. */
-  _duelStart() {
+  _duelStart(reason) {
     const g = this.game;
+    if (this._wizStunT > 0) return;     // Wizard aturdido por un parry reciente
     this._duel = 1;
     this._duelT = 0;
     this._duelRobo = false;
     if (POCIMA.tex.maldicion) this._scrollMat.map = POCIMA.tex.maldicion;
-    this._msg = tx('duel_furia');
-    this._msgT = 1.8;
+    this._msg = reason === 'wand_jar' ? tx('duel_wand_jar') : tx('duel_furia');
+    this._msgT = 1.9;
     this._bannerDirty = true;
     this._mcFlash('panic', 2.2);
     try {
@@ -5087,16 +5315,20 @@ class PocimaMagia extends PruebaMagia {
         const pt = spawns[i];
         o.active = true;
         o.delay = i * 0.28;
+        o.reflected = false;
+        o.vel.set(0, 0, 0);
         o.trailT = 0;
         o.pos.set(pt[0], pt[1], pt[2]);
         o.dist0 = Math.max(1.5, head.distanceTo(o.pos));
         o.sp.material.map = POCIMA.tex.energia || null;
+        o.sp.material.color.setHex(0xffffff);
         o.sp.material.rotation = Math.random() * 6.28;
         o.sp.material.opacity = 1;
         o.sp.position.copy(o.pos);
         o.sp.scale.setScalar(0.34);
         o.glow.position.copy(o.pos);
         o.glow.scale.setScalar(0.7);
+        o.glow.material.color.setHex(0xa855f7);
         o.glow.material.opacity = 0.55;
         const vis = o.delay === 0;
         o.sp.visible = vis;
@@ -5130,6 +5362,9 @@ class PocimaMagia extends PruebaMagia {
     const head = this._camPosRig(this._tC);
     const spd = this.L.duelSpeed || 2.55;
     const reach = this.L.duelReach || 0.62;
+    const ps = g.controllerPaddles && g.controllerPaddles[g.paddleHand];
+    const parryR = this.L.parryR || 0.42;
+    const parryR2 = parryR * parryR;
     let anyActive = false;
     for (let i = 0; i < this._orbs.length; i++) {
       const o = this._orbs[i];
@@ -5143,6 +5378,71 @@ class PocimaMagia extends PruebaMagia {
           o.glow.visible = true;
           this._poof(o.pos, 0xa855f7, 0.38);
           try { g.audio.playOsc(180, 980, 0.25, 'sawtooth', 0.11, 0); } catch (e) { /* */ }
+        }
+        continue;
+      }
+      if (o.reflected) {
+        // Hechizo devuelto con la pala (PARRY) volando dorado hacia Wizard
+        o.pos.addScaledVector(o.vel, dt);
+        o.sp.position.copy(o.pos);
+        o.glow.position.copy(o.pos);
+        o.sp.material.rotation += dt * 18.0;
+        o.trailT += dt;
+        if (o.trailT > 0.03) {
+          o.trailT = 0;
+          for (const tr of this._orbTrail) {
+            if (tr.life > 0) continue;
+            tr.life = tr.T;
+            tr.sp.visible = true;
+            tr.sp.position.copy(o.pos);
+            tr.sp.material.color.setHex(0xffd700);
+            tr.sp.scale.setScalar(0.22);
+            tr.sp.material.opacity = 0.78;
+            break;
+          }
+        }
+        if (o.pos.z <= -7.15) {
+          // ¡Impacto dorado en Wizard! Aturdido parryStunT s + 150 pts
+          for (const cand of this._orbs) {
+            cand.active = false; cand.delay = 0; cand.reflected = false;
+            cand.sp.visible = false; cand.sp.material.color.setHex(0xffffff);
+            cand.glow.visible = false; cand.glow.material.color.setHex(0xa855f7);
+          }
+          for (const tr of this._orbTrail) { tr.life = 0; tr.sp.visible = false; tr.sp.material.color.setHex(0xa855f7); }
+          const P = this._tA.set(0, this._wizY, -7.35);
+          this._duelRing.life = 0.45;
+          this._duelRing.sp.visible = true;
+          this._duelRing.sp.position.copy(P);
+          this._duelRing.sp.material.opacity = 0.95;
+          this._duelRing.sp.scale.setScalar(0.28);
+          for (const s of this._duelFrag) {
+            s.life = 0.7 + Math.random() * 0.3;
+            s.sp.visible = true;
+            s.sp.position.copy(P);
+            const ang = Math.random() * 6.28, up = 0.5 + Math.random() * 2.2;
+            s.vel.set(Math.cos(ang) * (0.9 + Math.random() * 2.2), up, Math.sin(ang) * 1.4);
+            s.spin = (Math.random() - 0.5) * 16;
+            s.sp.material.opacity = 1;
+            s.sp.scale.setScalar(0.08);
+          }
+          this._poof(P, 0xffd700, 0.72);
+          this._poof(P, 0xffffff, 0.5);
+          try {
+            g.audio.playOsc(523, 1568, 0.28, 'triangle', 0.2, 0);
+            g.audio.playOsc(1046, 2093, 0.32, 'sine', 0.16, 0.06);
+            g.audio.playNoise(0.3, 1800, 1.0, 0.18, 0);
+          } catch (e) { /* */ }
+          if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.85, 160);
+          this.score += 150;
+          this._wizStunT = this.L.parryStunT || 3.0;
+          if (POCIMA.tex.wizHit) this.wizMat.map = POCIMA.tex.wizHit;
+          this._duel = 4;
+          this._duelT = 0;
+          this._msg = tx('duel_parry_hit');
+          this._msgT = 2.4;
+          this._bannerDirty = true;
+          this._mcFlash('surprised', 2.6);
+          return;
         }
         continue;
       }
@@ -5161,6 +5461,7 @@ class PocimaMagia extends PruebaMagia {
           tr.life = tr.T;
           tr.sp.visible = true;
           tr.sp.position.copy(o.pos);
+          tr.sp.material.color.setHex(0xa855f7);
           tr.sp.scale.setScalar(sc * 0.32);
           tr.sp.material.opacity = 0.55;
           break;
@@ -5170,6 +5471,24 @@ class PocimaMagia extends PruebaMagia {
       o.glow.position.copy(o.pos);
       o.glow.scale.setScalar(sc * 1.85);
       o.glow.material.opacity = 0.48 + Math.sin(this._haloT * 11 + i * 2.1) * 0.2;
+      // PARRY MÁGICO con la pala: devolver el hechizo directo a Wizard
+      if (ps && ps.active && o.pos.distanceToSquared(ps.pos) < parryR2 && (ps.vel.lengthSq() > 0.25 || o.pos.z > -1.3)) {
+        o.reflected = true;
+        o.sp.material.color.setHex(0xffe066);
+        o.glow.material.color.setHex(0xffd700);
+        o.glow.material.opacity = 0.85;
+        o.vel.set(-o.pos.x, this._wizY - o.pos.y, -7.40 - o.pos.z).normalize().multiplyScalar(14.0);
+        this._poof(o.pos, 0xffd700, 0.55);
+        try {
+          g.audio.playOsc(700, 1800, 0.16, 'triangle', 0.2, 0);
+          g.audio.playOsc(1400, 2600, 0.14, 'sine', 0.14, 0.03);
+        } catch (e) { /* */ }
+        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.72, 110);
+        this._msg = tx('duel_parry');
+        this._msgT = 1.6;
+        this._bannerDirty = true;
+        continue;
+      }
       if (dist < reach) { this._duelLlega(); return; }
     }
     if (!anyActive) return;
@@ -5538,30 +5857,40 @@ class PocimaMagia extends PruebaMagia {
     if (!this.motes || !this.envGroup.visible) return;
     const arr = this.motes.geometry.attributes.position.array;
     const n = this._motePh.length;
+    const climax = this._isClimax();
+    const rate = (this._streak >= 3 ? 1.6 : 1.0) * (climax ? 1.4 : 1.0);
     for (let i = 0; i < n; i++) {
       const j = i * 3;
-      arr[j] += Math.sin(this._haloT * 0.5 + this._motePh[i]) * dt * 0.045;
-      arr[j + 1] += Math.cos(this._haloT * 0.38 + this._motePh[i] * 1.7) * dt * 0.032;
+      arr[j] += Math.sin(this._haloT * 0.5 + this._motePh[i]) * dt * 0.045 * rate;
+      arr[j + 1] += Math.cos(this._haloT * 0.38 + this._motePh[i] * 1.7) * dt * 0.032 * rate;
       if (arr[j + 1] > 2.6) arr[j + 1] = 0.25;
       if (arr[j + 1] < 0.2) arr[j + 1] = 2.55;
       if (arr[j] > 8) arr[j] = -8;
       if (arr[j] < -8) arr[j] = 8;
     }
     this.motes.geometry.attributes.position.needsUpdate = true;
-    // burbujas decorativas del caldero (siempre burbujeando) — MAGIA3b:
-    // salen de la BOCA del caldero en su posición nueva
+    // Color reactivo del caldero: ingrediente reciente > racha (verde/cian/dorado) > clímax
+    let col = 0x7ee08a;
+    if (this._calderoColT > 0) {
+      this._calderoColT -= dt;
+      col = this._calderoCol;
+    } else if (this._streak >= 3) col = 0xfacc15;
+    else if (this._streak === 2) col = 0x38bdf8;
+    else if (climax) col = 0xc084fc;
     const mY = this._calderaMouth ? this._calderaMouth.y : 0.8;
     const mZ = this.L.calderoZ || -2.15;
     for (const b of this._bubDeco) {
-      b.ph += dt * 0.7;
+      b.ph += dt * 0.7 * rate;
       const u = b.ph % 1;
       b.sp.visible = true;
+      b.sp.material.color.setHex(col);
       b.sp.position.set(((b.ph * 7) % 1 - 0.5) * 0.24, mY - 0.05 + u * 0.5, mZ + Math.sin(b.ph * 9) * 0.1);
       b.sp.scale.setScalar(0.035 + Math.sin(u * Math.PI) * 0.05);
       b.sp.material.opacity = Math.sin(u * Math.PI) * 0.7;
     }
     if (this._calderoGlow) {
-      this._calderoGlow.material.opacity = 0.22 + Math.sin(this._haloT * 3.4) * 0.08;
+      this._calderoGlow.material.color.setHex(col);
+      this._calderoGlow.material.opacity = (climax ? 0.34 : 0.22) + Math.sin(this._haloT * (climax ? 6.0 : 3.4)) * 0.1;
     }
   }
 
@@ -5577,6 +5906,9 @@ class PocimaMagia extends PruebaMagia {
     g.confettiBurst = Math.max(g.confettiBurst || 0, 4);
     g.audio.playOsc(320, 1080, 0.55, 'sine', 0.2, 0);
     g.audio.playOsc(160, 60, 0.6, 'triangle', 0.14, 0.05);
+    this._poof(this._calderaMouth, 0xfacc15, 0.85);
+    this._poof(this._calderaMouth, 0x38bdf8, 0.72);
+    this._poof(this._calderaMouth, 0xc084fc, 0.9);
     this._mcFlash('crazy', 2.6);
     this._msg = tx('receta_done');
     this._msgT = 2.6;
@@ -5594,6 +5926,7 @@ class PocimaMagia extends PruebaMagia {
 
   /** Llega un arco de ingrediente → _onArcArrive (pool propio con SU arte). */
   _fxStepExtra(dt) {
+    const g = this.game;
     // MAGIA3b · cristales del frasco roto (gravedad + giro + desvanecido)
     for (const s of this._shards) {
       if (s.life <= 0) continue;
@@ -5902,7 +6235,10 @@ class PocimaMagia extends PruebaMagia {
     this.fallos = 0;
     this._generaReceta();
     this._anuncia();
-    this._duel = 0;
+    this._duel = 0; this._duelTotal = 0; this._duelAlive = 0;
+    this._streak = 0; this._chargedBall = false; this._goldCd = 18;
+    this._climaxAnnounced = false; this._wizStunT = 0;
+    this._calderoCol = 0x7ee08a; this._calderoColT = 0; this._nieblaLight = false;
     this._preBub = false;
     this._preBubDone = false;
     this._lastSec = -1;
@@ -5915,6 +6251,9 @@ class PocimaMagia extends PruebaMagia {
     this.spawnCd = 0.5;
     for (const j of this.jars) {
       j.state = 'dead'; j.grp.visible = false;
+      j.gold = false; j.floating = false;
+      if (j.glow) j.glow.visible = false;
+      if (j.jarPlane) { j.jarPlane.material.color.setHex(0xffffff); j.jarPlane.material.opacity = 1; }
       if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
     }
     this._spawnT = 0.45;

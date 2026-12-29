@@ -1,6 +1,6 @@
 {
   "id": "magia",
-  "version": 37,
+  "version": 38,
   "title": {
     "es": "Nuevo truco de Magia",
     "en": "New Magic Trick"
@@ -87,7 +87,7 @@
     },
     {
       "id": "etapa4",
-      "name": "La Bola Loca se Escapa",
+      "name": "El Muro de Cristal",
       "kind": "prueba"
     },
     {
@@ -167,5 +167,31 @@
     "minReturnSpeed": 2.8
   },
   "note_magia2": "MAGIA2 · fase 337 · «Pruebas mágicas»: etapa 2 «LA RECETA DEL GRIMORIO» y etapa 4 «LA BOLA LOCA SE ESCAPA» sustituyen a las pruebas del orbe (que sale de Magia). Mago maestro de ceremonias en pruebas (re-especificación del guard v2.63). cfg por prueba en los bloques receta/escape (manifest merge en caliente).",
-  "note_magia3": "v3.19.23-MAGIA3 (módulo v36 · fase 348): ETAPA 2 REDISEÑADA «LA PÓCIMA» con los artefactos del dueño (elementos.zip · 20 ficheros, montaje según mockup.jpg). Receta SIEMPRE de 12 unidades entre 5-7 ingredientes de los 9 (i1..i9), x/N por ingrediente sobre el banner receta.png + temporizador encima y alerta sonora en los 20 s finales. El caldero escupe la bola como burbuja a la mesa de madera (bote en espera); tras cada golpeo sale otra. 5 mesitas, 2 frascos máx., 5 s de vida, ingrediente aleatorio recortado DENTRO del frasco. Wizard marca el ingrediente del pergamino (solo necesarios; puede enseñar uno completo → barita al gatillo en la mano libre le obliga a cambiar; wizard_alcanzado 2 s). Acierto: romper + ingrediente volando al caldero + humo claro + enfado.mp3. Fallo: mismo romper + humo oscuro 5 s + risas.mp3. Escenario oscuro envolvente: suelo.png tileable con viñeta, fondo.png con fundidos, techo/laterales negros, polvo flotando (220 motas con map, AAA-3). GLB por el cauce AAA-2: barita 417.770→25.321 tris (meshopt simplify), caldero/mesa con texturas JPEG 1024 — los tres ≤ 1 MB. La etapa 4 «LA BOLA LOCA SE ESCAPA» queda INTACTA. Física del núcleo sin tocar (2cefe047)."
+  "cristal": {
+    "timeStart": 180,
+    "cols": 3,
+    "rows": 3,
+    "blockW": 0.52,
+    "blockH": 0.4,
+    "blockD": 0.14,
+    "blockGap": 0.025,
+    "blockStates": 5,
+    "cometEvery": 5.0,
+    "cometDur": 3.0,
+    "cometHitR": 0.38,
+    "wandCd": 0.35,
+    "bombMaxAlive": 3,
+    "bombDur": 10.0,
+    "bombFirstDelay": 3.5,
+    "bombRetryDelay": 9.0,
+    "holdHeight": 0.52,
+    "alertAt": 20,
+    "spawnDelay": 0.45,
+    "pointsCrack": 60,
+    "pointsShatter": 180,
+    "pointsBomb": 500,
+    "motesN": 220
+  },
+  "note_magia3": "v3.19.23-MAGIA3 (módulo v36 · fase 348): ETAPA 2 REDISEÑADA «LA PÓCIMA» con los artefactos del dueño (elementos.zip · 20 ficheros, montaje según mockup.jpg). Receta SIEMPRE de 12 unidades entre 5-7 ingredientes de los 9 (i1..i9), x/N por ingrediente sobre el banner receta.png + temporizador encima y alerta sonora en los 20 s finales. El caldero escupe la bola como burbuja a la mesa de madera (bote en espera); tras cada golpeo sale otra. 5 mesitas, 2 frascos máx., 5 s de vida, ingrediente aleatorio recortado DENTRO del frasco. Wizard marca el ingrediente del pergamino (solo necesarios; puede enseñar uno completo → barita al gatillo en la mano libre le obliga a cambiar; wizard_alcanzado 2 s). Acierto: romper + ingrediente volando al caldero + humo claro + enfado.mp3. Fallo: mismo romper + humo oscuro 5 s + risas.mp3. Escenario oscuro envolvente: suelo.png tileable con viñeta, fondo.png con fundidos, techo/laterales negros, polvo flotando (220 motas con map, AAA-3). GLB por el cauce AAA-2: barita 417.770→25.321 tris (meshopt simplify), caldero/mesa con texturas JPEG 1024 — los tres ≤ 1 MB. Física del núcleo sin tocar (2cefe047).",
+  "note_magia4": "MAGIA4 · ETAPA 4 «EL MURO DE CRISTAL»: 3x3 bloques de cristal de 3 colores (cristal1..5.png), cometas mágicos (magia_azul/verde/roja.png) para tintar la bola con la barita, Wizard 3D devolviendo golpes por huecos abiertos, vórtice (vortice.png) y BOMBA en cadena (bomba.png) solo con <=3 bloques restantes."
 }

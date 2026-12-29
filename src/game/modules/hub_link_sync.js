@@ -19,8 +19,16 @@ function hubOrigin() {
       if (typeof window.PP_HUB_URL === 'string' && window.PP_HUB_URL.trim()) {
         return window.PP_HUB_URL.trim().replace(/\/+$/, '');
       }
-      const orig = window.location && window.location.origin;
-      if (orig && orig.startsWith('http')) return orig.replace(/\/+$/, '');
+      const loc = window.location;
+      const host = (loc && loc.hostname) || '';
+      const orig = (loc && loc.origin) || '';
+      if (
+        orig &&
+        orig.startsWith('http') &&
+        (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) || /(^|\.)crazypp\.kendra\.es$/i.test(host))
+      ) {
+        return orig.replace(/\/+$/, '');
+      }
     }
   } catch { /* */ }
   return 'https://crazypp.kendra.es';
@@ -698,9 +706,10 @@ function createHubLinkController() {
       c.font = '600 22px Outfit, system-ui, sans-serif';
       c.fillText(en ? 'TEMPORARY CODE:' : 'CÓDIGO TEMPORAL:', rx, 468);
 
-      const prettyCode = String(activeQr.code || '').replace(/^(.{3})(.+)$/, '$1-$2');
+      const rawCode = String(activeQr.code || '');
+      const prettyCode = rawCode.includes('-') ? rawCode : rawCode.replace(/^(.{3})(.+)$/, '$1-$2');
       c.fillStyle = '#ffd257';
-      c.font = '900 72px Outfit, system-ui, sans-serif';
+      c.font = '900 62px Outfit, system-ui, sans-serif';
       c.fillText(prettyCode, rx, 550);
 
       const remSec = Math.max(0, Math.round((Date.parse(activeQr.expiresAt) - Date.now()) / 1000));
@@ -836,6 +845,8 @@ function createHubLinkController() {
     }
 
     if (statusMsg) {
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
       c.fillStyle = statusKind === 'ok' ? '#34d399' : statusKind === 'err' ? '#fb7185' : '#7dd7ff';
       c.font = '700 24px Outfit, system-ui, sans-serif';
       c.fillText(statusMsg.slice(0, 96), x0 + 52, 995);

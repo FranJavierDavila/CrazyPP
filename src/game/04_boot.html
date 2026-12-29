@@ -47,6 +47,9 @@ window.PP_TEL = {
  * PP_NET_MODE: 'auto' (fallback a P2P si no hay servidor) | 'server' | 'p2p'. */
 window.PP_GAME_SERVER = 'wss://crazypp.kendra.es/ws';
 window.PP_SOCIAL_ENDPOINT = 'https://crazypp.kendra.es/api';
+window.PP_HUB_URL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+  ? location.origin
+  : 'https://crazypp.kendra.es';
 window.PP_NET_MODE = 'auto';
 
 /* MJ1c · FUENTE BASE (petición del dueño): arranca la carga de Outfit

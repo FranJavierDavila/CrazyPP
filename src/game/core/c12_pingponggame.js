@@ -3224,6 +3224,8 @@ export class PingPongGame {
         mCodigoOn: 'assets/ui/Multi/btn_unirse_codigo_on.png',
         mAmigos: 'assets/ui/Multi/btn_amigos.png',
         mAmigosOn: 'assets/ui/Multi/btn_amigos_on.png',
+        mClub: 'assets/ui/Multi/btn_club.png',
+        mClubOn: 'assets/ui/Multi/btn_club_on.png',
         mGlobo: 'assets/ui/Multi/icono_multijugador.png',
         mBuscando: 'assets/ui/Multi/icono_buscando.png',
         // v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA — arte del dueño
@@ -3642,6 +3644,10 @@ export class PingPongGame {
       T('mj_codigo_btn'), 'mCodigo');
     this._mjArtBtn(rects, 'mjamigos', x0, y + 438, wI, 130,
       T('mj_amigos_btn'), 'mAmigos');
+    // CLUB2 · acceso directo a la sede social interactiva 3D del Club (mismo arte y comportamiento _mjArtBtn)
+    this._mjArtBtn(rects, this.inClub ? 'club:exit' : 'club:enter',
+      x0, y + 584, wI, 130,
+      this.inClub ? T('mj_club_exit_btn') : T('mj_club_btn'), 'mClub');
     // DERECHA · panel de conectados con scroll (mecánica r178/r180)
     const yMax = 1160;
     this._vestRR(c, xR, y, wD, yMax - y, 22);
@@ -12880,7 +12886,7 @@ export class PingPongGame {
             // r241 fase 242 · ECONOMÍA y PERFILES en la lista blanca: sin
             // ellas el toque llega, suena… y el bloque se salta (id muerto —
             // la lección r79 de «hallpick no hacía nada», otra vez)
-            arg === 'eco' || arg === 'perfiles' ||
+            arg === 'eco' || arg === 'perfiles' || arg === 'hublink' ||
             arg === 'escalera' || arg === 'entrena' ||   // r166 · cartelas del modo ESCALERA y ENTRENAMIENTO
             arg === 'desafio' ||   // r194 · FASE 194 · RETO DEL DÍA (página propia)
             arg === 'tienda' ||    // fase 230 · SHOP1 PORTE · cartela de la tienda (vía shop.png)

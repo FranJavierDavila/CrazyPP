@@ -492,6 +492,9 @@ window.PP_TEL = {
  * PP_NET_MODE: 'auto' (fallback a P2P si no hay servidor) | 'server' | 'p2p'. */
 window.PP_GAME_SERVER = 'wss://crazypp.kendra.es/ws';
 window.PP_SOCIAL_ENDPOINT = 'https://crazypp.kendra.es/api';
+window.PP_HUB_URL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+  ? location.origin
+  : 'https://crazypp.kendra.es';
 window.PP_NET_MODE = 'auto';
 
 /* MJ1c · FUENTE BASE (petición del dueño): arranca la carga de Outfit
@@ -25205,6 +25208,8 @@ class PingPongGame {
         mCodigoOn: 'assets/ui/Multi/btn_unirse_codigo_on.png',
         mAmigos: 'assets/ui/Multi/btn_amigos.png',
         mAmigosOn: 'assets/ui/Multi/btn_amigos_on.png',
+        mClub: 'assets/ui/Multi/btn_club.png',
+        mClubOn: 'assets/ui/Multi/btn_club_on.png',
         mGlobo: 'assets/ui/Multi/icono_multijugador.png',
         mBuscando: 'assets/ui/Multi/icono_buscando.png',
         // v3.7.3-FIN1 · PANTALLA DE FIN DE PARTIDA — arte del dueño
@@ -25626,26 +25631,10 @@ class PingPongGame {
       T('mj_codigo_btn'), 'mCodigo');
     this._mjArtBtn(rects, 'mjamigos', x0, y + 438, wI, 130,
       T('mj_amigos_btn'), 'mAmigos');
-    // CLUB2 · acceso directo a la sede social interactiva 3D del Club
-    {
-      const inCl = !!this.inClub;
-      const idxCl = rects.length;
-      rects.push(this._mapRect({ x: x0, y: y + 584, w: wI, h: 118,
-        id: inCl ? 'club:exit' : 'club:enter' }));
-      const hovCl = this.menuHover.includes(idxCl);
-      this._vestRR(c, x0, y + 584, wI, 118, 22);
-      c.fillStyle = inCl ? 'rgba(120,38,32,0.92)' : (hovCl ? 'rgba(28,118,148,0.95)' : 'rgba(14,72,98,0.92)');
-      c.fill();
-      c.strokeStyle = hovCl ? '#ffffff' : (inCl ? '#ff8787' : '#ffd257');
-      c.lineWidth = hovCl ? 5 : 3;
-      c.stroke();
-      c.fillStyle = '#ffffff';
-      c.font = '800 32px Outfit, system-ui, sans-serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText(inCl ? T('mj_club_exit_btn') : ('🏟 ' + T('mj_club_btn')), x0 + wI / 2, y + 584 + 59);
-      c.textAlign = 'left';
-    }
+    // CLUB2 · acceso directo a la sede social interactiva 3D del Club (mismo arte y comportamiento _mjArtBtn)
+    this._mjArtBtn(rects, this.inClub ? 'club:exit' : 'club:enter',
+      x0, y + 584, wI, 130,
+      this.inClub ? T('mj_club_exit_btn') : T('mj_club_btn'), 'mClub');
     // DERECHA · panel de conectados con scroll (mecánica r178/r180)
     const yMax = 1160;
     this._vestRR(c, xR, y, wD, yMax - y, 22);
@@ -35654,7 +35643,7 @@ class PingPongGame {
             // r241 fase 242 · ECONOMÍA y PERFILES en la lista blanca: sin
             // ellas el toque llega, suena… y el bloque se salta (id muerto —
             // la lección r79 de «hallpick no hacía nada», otra vez)
-            arg === 'eco' || arg === 'perfiles' ||
+            arg === 'eco' || arg === 'perfiles' || arg === 'hublink' ||
             arg === 'escalera' || arg === 'entrena' ||   // r166 · cartelas del modo ESCALERA y ENTRENAMIENTO
             arg === 'desafio' ||   // r194 · FASE 194 · RETO DEL DÍA (página propia)
             arg === 'tienda' ||    // fase 230 · SHOP1 PORTE · cartela de la tienda (vía shop.png)

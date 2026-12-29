@@ -185,8 +185,9 @@ export class ClubRoomScene {
   private memberTexs: Array<THREE.CanvasTexture | null> = new Array(CLUB_MAX_MEMBERS).fill(null);
   private memberMats: Array<THREE.MeshBasicMaterial | null> = new Array(CLUB_MAX_MEMBERS).fill(null);
 
-  // Estado animado del tablero de estrategia (niebla rival en fase 'prep')
+  // Estado animado del tablero de estrategia (niebla rival en fase 'prep' + estandartes)
   private conquestCenter = new THREE.Vector3(4.532, 0.808, 2.703);
+  private conquestAllyGroup: THREE.Group | null = null;
   private conquestRivalGroup: THREE.Group | null = null;
   private conquestFogGroup: THREE.Group | null = null;
   private conquestFogBaseTex: THREE.CanvasTexture | null = null;
@@ -203,6 +204,14 @@ export class ClubRoomScene {
   }> = [];
   private conquestFogT = 0;
   private readonly fogDummy = new THREE.Object3D();
+  private allyBannerMesh: THREE.Mesh | null = null;
+  private rivalBannerMesh: THREE.Mesh | null = null;
+  private allyBannerTex: THREE.CanvasTexture | null = null;
+  private rivalBannerTex: THREE.CanvasTexture | null = null;
+  private allyBannerGen = 0;
+  private rivalBannerGen = 0;
+  private allyBannerMixer: THREE.AnimationMixer | null = null;
+  private rivalBannerMixer: THREE.AnimationMixer | null = null;
 
   // Estado de cámara y navegación libre (WASD / Flechas + arrastre ratón)
   private camPos = new THREE.Vector3(...CAMERA_PRESETS.mesa.pos);
@@ -555,6 +564,7 @@ export class ClubRoomScene {
     const rivalGroup = new THREE.Group();
     boardGroup.add(allyGroup);
     boardGroup.add(rivalGroup);
+    this.conquestAllyGroup = allyGroup;
     this.conquestRivalGroup = rivalGroup;
 
     const geoBase = new THREE.CylinderGeometry(0.082, 0.088, 0.014, 12).translate(0, 0.007, 0);
@@ -716,6 +726,134 @@ export class ClubRoomScene {
     const phase = getConquestPhase();
     rivalGroup.visible = phase !== "prep";
     fogGroup.visible = phase === "prep";
+    this.loadConquestBanners();
+  }
+
+  private loadConquestBanners(): void {
+    const allyGroup = this.conquestAllyGroup;
+    const rivalGroup = this.conquestRivalGroup;
+    if (!allyGroup || !rivalGroup) return;
+    const loader = new GLTFLoader();
+
+    const mount = (team: "ally" | "rival", parent: THREE.Group, posZ: number) => {
+      loader.load(
+        "/assets/club/Estandarte.glb",
+        (gltf) => {
+          if (this.disposed) return;
+          const s = gltf.scene;
+          s.scale.setScalar(0.145);
+          s.position.set(0, 0, posZ);
+          s.rotation.set(0, Math.PI / 2, 0);
+
+          let bannerMesh: THREE.Mesh | null = null;
+          s.traverse((o) => {
+            const m = o as THREE.Mesh;
+            if (m.isMesh || (o as THREE.SkinnedMesh).isSkinnedMesh) {
+              m.castShadow = false;
+              m.receiveShadow = false;
+              if ((o as THREE.SkinnedMesh).isSkinnedMesh) {
+                o.frustumCulled = false;
+              }
+              if (/estandarte/i.test(o.name || "")) bannerMesh = m;
+            }
+          });
+          parent.add(s);
+
+          if (team === "ally") {
+            this.allyBannerMesh = bannerMesh;
+            this.applyBannerTexture("ally", this.lastData.club.crestIcon);
+          } else {
+            this.rivalBannerMesh = bannerMesh;
+            const allyId = resolveClubInsigniaId(this.lastData.club.crestIcon);
+            this.applyBannerTexture("rival", allyId === "club2" ? "club7" : "club2");
+          }
+
+          if (gltf.animations && gltf.animations.length > 0) {
+            const mixer = new THREE.AnimationMixer(s);
+            const act = mixer.clipAction(gltf.animations[0]);
+            act.timeScale = 0.65;
+            act.play();
+            if (team === "ally") this.allyBannerMixer = mixer;
+            else this.rivalBannerMixer = mixer;
+          }
+        },
+        undefined,
+        (err) => {
+          console.warn(`[ClubRoomScene] Error cargando Estandarte.glb (${team}):`, err);
+        }
+      );
+    };
+
+    mount("ally", allyGroup, -0.78);
+    mount("rival", rivalGroup, 0.78);
+  }
+
+  private applyBannerTexture(team: "ally" | "rival", crestIcon?: string): void {
+    const isAlly = team === "ally";
+    const mesh = isAlly ? this.allyBannerMesh : this.rivalBannerMesh;
+    if (!mesh) return;
+    const baseSrc = isAlly
+      ? "/assets/clubs/estandarte_azul.png"
+      : "/assets/clubs/estandarte_rojo.png";
+    const fallbackCol = isAlly ? "#0070ff" : "#e60000";
+    const crestId = resolveClubInsigniaId(crestIcon);
+    const insSrc = `/assets/clubs/insignias/${crestId}.png`;
+    const gen = isAlly ? ++this.allyBannerGen : ++this.rivalBannerGen;
+
+    const loadImg = (src: string) =>
+      new Promise<HTMLImageElement | null>((resolve) => {
+        const im = new Image();
+        im.crossOrigin = "anonymous";
+        im.onload = () => resolve(im);
+        im.onerror = () => resolve(null);
+        im.src = src;
+      });
+
+    Promise.all([loadImg(baseSrc), loadImg(insSrc)]).then(([baseImg, insImg]) => {
+      const curGen = isAlly ? this.allyBannerGen : this.rivalBannerGen;
+      if (this.disposed || gen !== curGen) return;
+      const cv = document.createElement("canvas");
+      cv.width = 512;
+      cv.height = 512;
+      const c = cv.getContext("2d");
+      if (!c) return;
+      if (baseImg) {
+        c.drawImage(baseImg, 0, 0, 512, 512);
+      } else {
+        c.fillStyle = fallbackCol;
+        c.fillRect(0, 0, 512, 512);
+      }
+      if (insImg) {
+        const size = 366;
+        c.drawImage(insImg, (512 - size) / 2, (512 - size) / 2, size, size);
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.flipY = false;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.anisotropy = 4;
+
+      if (isAlly) {
+        this.allyBannerTex?.dispose();
+        this.allyBannerTex = tex;
+      } else {
+        this.rivalBannerTex?.dispose();
+        this.rivalBannerTex = tex;
+      }
+
+      const mat = mesh.material as THREE.MeshLambertMaterial;
+      if (mat && mat.isMeshLambertMaterial && mat.userData?.isClubBanner) {
+        mat.map = tex;
+        mat.needsUpdate = true;
+      } else {
+        const nextMat = new THREE.MeshLambertMaterial({
+          map: tex,
+          side: THREE.DoubleSide,
+        });
+        nextMat.userData.isClubBanner = true;
+        mesh.material = nextMat;
+      }
+    });
   }
 
   public updateData(data: ClubRoomData): void {
@@ -727,6 +865,7 @@ export class ClubRoomScene {
     this.updateStrategyScreen(data);
     this.updateRelaxScreen(data);
     this.updateMembersWall(data.members ?? [], data.presence ?? []);
+    this.applyBannerTexture("ally", data.club.crestIcon);
   }
 
   private updateClubNamePlaque(club: ClubRecord): void {
@@ -1274,6 +1413,12 @@ export class ClubRoomScene {
       }
     }
 
+    // Animación de estandartes de guerra 3D
+    if (this.allyBannerMixer) this.allyBannerMixer.update(dt);
+    if (this.rivalBannerMixer && this.conquestRivalGroup?.visible) {
+      this.rivalBannerMixer.update(dt);
+    }
+
     this.applyCameraTransform();
     this.renderer.render(this.scene, this.camera);
   };
@@ -1295,6 +1440,10 @@ export class ClubRoomScene {
 
     this.logoTex?.dispose();
     this.clubNameTex?.dispose();
+    this.allyBannerTex?.dispose();
+    this.rivalBannerTex?.dispose();
+    this.allyBannerMixer?.stopAllAction();
+    this.rivalBannerMixer?.stopAllAction();
     this.stratTex?.dispose();
     this.relaxTex?.dispose();
     for (const t of this.memberTexs) t?.dispose();

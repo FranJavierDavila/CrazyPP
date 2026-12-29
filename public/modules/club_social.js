@@ -322,6 +322,18 @@ export class ClubSocialScene {
     this._trophyInstanced = null;
     this._unlockedTrophies = new Set([1, 2, 3, 4, 5, 6]);
 
+    // Estandartes de guerra 3D en el tablero (Poste + Estandarte dinamico con insignia)
+    this._bannerMixers = [];
+    this._allyBannerMixer = null;
+    this._rivalBannerMixer = null;
+    this._allyBannerMesh = null;
+    this._rivalBannerMesh = null;
+    this._allyBannerTex = null;
+    this._rivalBannerTex = null;
+    this._allyBannerGen = 0;
+    this._rivalBannerGen = 0;
+    this._rivalCrestIcon = 'club2';
+
     // Conquista social sobre Terreno (grabbable + niebla volumetrica + horario Madrid + proximidad)
     this.conquestBoard = {
       mesh: null,
@@ -1534,7 +1546,151 @@ export class ClubSocialScene {
     this._buildConquestFog();
     this._buildConquestZoneRing();
     this.setConquestPieces(cb.allyLayout, DEFAULT_RIVAL_LAYOUT);
+    this._loadConquestBanners();
     this._syncConquestPhaseVisuals();
+  }
+
+  _loadConquestBanners() {
+    const cb = this.conquestBoard;
+    if (!cb.allyGroup || !cb.rivalGroup) return;
+    const loader = createOptimizedGLTFLoader(this.game && this.game.renderer ? this.game.renderer : null);
+
+    const mountBanner = (team, parentGroup, posZ) => {
+      loader.load(
+        'assets/club/Estandarte.glb',
+        (gltf) => {
+          if (this.disposed || !gltf || !gltf.scene) return;
+          const scene = gltf.scene;
+          scene.name = team === 'ally' ? 'clubBannerAlly' : 'clubBannerRival';
+          scene.scale.setScalar(0.145);
+          scene.position.set(0.0, 0.0, posZ);
+          scene.rotation.set(0, Math.PI / 2, 0);
+
+          let bannerMesh = null;
+          scene.traverse((o) => {
+            if (o.isMesh || o.isSkinnedMesh) {
+              o.castShadow = false;
+              o.receiveShadow = false;
+              if (o.isSkinnedMesh) o.frustumCulled = false;
+              if (/estandarte/i.test(o.name || '')) bannerMesh = o;
+            }
+          });
+          parentGroup.add(scene);
+
+          if (team === 'ally') this._allyBannerMesh = bannerMesh;
+          else this._rivalBannerMesh = bannerMesh;
+          this._applyBannerTexture(team);
+
+          if (Array.isArray(gltf.animations) && gltf.animations.length > 0) {
+            const mixer = new THREE.AnimationMixer(scene);
+            const action = mixer.clipAction(gltf.animations[0]);
+            action.timeScale = 0.65;
+            action.play();
+            this._bannerMixers.push(mixer);
+            if (team === 'ally') this._allyBannerMixer = mixer;
+            else this._rivalBannerMixer = mixer;
+          }
+        },
+        undefined,
+        (err) => {
+          console.warn(`[ClubSocial] No se pudo cargar Estandarte.glb (${team}):`, err);
+        },
+      );
+    };
+
+    // Cargar por separado para esqueletos y animaciones independientes
+    mountBanner('ally', cb.allyGroup, -0.78);
+    mountBanner('rival', cb.rivalGroup, 0.78);
+  }
+
+  _buildTeamBannerTexture(team, crestIcon, onReady) {
+    const isAlly = team === 'ally';
+    const baseSrc = isAlly ? 'assets/club/estandarte_azul.png' : 'assets/club/estandarte_rojo.png';
+    const fallbackCol = isAlly ? '#0070ff' : '#e60000';
+    const crestId = _resolveClubInsigniaId(crestIcon);
+    const insSrc = `assets/club/insignias/${crestId}.png`;
+
+    const paintCanvas = (baseImg, insImg) => {
+      const cv = document.createElement('canvas');
+      cv.width = 512;
+      cv.height = 512;
+      const c = cv.getContext('2d');
+      if (baseImg && baseImg.complete && baseImg.naturalWidth) {
+        c.drawImage(baseImg, 0, 0, 512, 512);
+      } else {
+        c.fillStyle = fallbackCol;
+        c.fillRect(0, 0, 512, 512);
+      }
+      if (insImg && insImg.complete && insImg.naturalWidth) {
+        const size = 366;
+        c.drawImage(insImg, (512 - size) / 2, (512 - size) / 2, size, size);
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.flipY = false;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.anisotropy = 4;
+      onReady(tex);
+    };
+
+    if (typeof Image !== 'function') {
+      paintCanvas(null, null);
+      return;
+    }
+
+    const loadImg = (src) => new Promise((resolve) => {
+      const im = new Image();
+      im.crossOrigin = 'anonymous';
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = src;
+    });
+
+    Promise.all([loadImg(baseSrc), loadImg(insSrc)]).then(([baseImg, insImg]) => {
+      paintCanvas(baseImg, insImg);
+    });
+  }
+
+  _applyBannerTexture(team) {
+    const isAlly = team === 'ally';
+    const mesh = isAlly ? this._allyBannerMesh : this._rivalBannerMesh;
+    if (!mesh) return;
+    const allyId = _resolveClubInsigniaId(this.clubInfo.crestIcon);
+    let rivalId = _resolveClubInsigniaId(this._rivalCrestIcon);
+    if (!isAlly && rivalId === allyId) {
+      rivalId = allyId === 'club2' ? 'club7' : 'club2';
+    }
+    const gen = isAlly ? ++this._allyBannerGen : ++this._rivalBannerGen;
+    this._buildTeamBannerTexture(team, isAlly ? allyId : rivalId, (tex) => {
+      const curGen = isAlly ? this._allyBannerGen : this._rivalBannerGen;
+      if (this.disposed || gen !== curGen) {
+        tex.dispose();
+        return;
+      }
+      if (isAlly) {
+        if (this._allyBannerTex) this._allyBannerTex.dispose();
+        this._allyBannerTex = tex;
+      } else {
+        if (this._rivalBannerTex) this._rivalBannerTex.dispose();
+        this._rivalBannerTex = tex;
+      }
+      const mat = mesh.material;
+      if (mat && mat.isMeshLambertMaterial && mat.userData && mat.userData.isClubBannerMat) {
+        mat.map = tex;
+        mat.needsUpdate = true;
+      } else {
+        const nextMat = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
+        nextMat.userData.isClubBannerMat = true;
+        mesh.material = nextMat;
+      }
+    });
+  }
+
+  setRivalClubInfo(info = {}) {
+    if (info && info.crestIcon) {
+      this._rivalCrestIcon = _resolveClubInsigniaId(info.crestIcon);
+      this._applyBannerTexture('rival');
+    }
   }
 
   _ensureConquestAssets() {
@@ -1767,6 +1923,13 @@ export class ClubSocialScene {
       }
     }
 
+    // Animar estandartes 3D suavemente cuando no estamos en medio de un partido
+    if (!g.clubMatchActive) {
+      const bDt = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.05) : 0.016;
+      if (this._allyBannerMixer) this._allyBannerMixer.update(bDt);
+      if (this._rivalBannerMixer && phase !== 'prep') this._rivalBannerMixer.update(bDt);
+    }
+
     // Si el jugador sale del area mientras arrastra, soltar limpiamente
     if (!nearNow && this._conquestDrag) this._releaseConquestPiece(true);
 
@@ -1847,7 +2010,6 @@ export class ClubSocialScene {
   _applyLogoTextureFromCanvas(cv) {
     if (!this.logoMesh) return;
     if (this._logoTex) this._logoTex.dispose();
-    if (this._clubNameTex) this._clubNameTex.dispose();
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.flipY = false;
@@ -1947,6 +2109,11 @@ export class ClubSocialScene {
         });
       }
     }
+    if (info && info.rivalCrestIcon) {
+      this._rivalCrestIcon = _resolveClubInsigniaId(info.rivalCrestIcon);
+      this._applyBannerTexture('rival');
+    }
+    this._applyBannerTexture('ally');
     this._updateClubNamePlaque();
     this._paintStrategyScreen();
   }
@@ -4719,6 +4886,10 @@ export class ClubSocialScene {
     this._disconnectClubStream();
     if (this._logoTex) this._logoTex.dispose();
     if (this._clubNameTex) this._clubNameTex.dispose();
+    if (this._allyBannerTex) this._allyBannerTex.dispose();
+    if (this._rivalBannerTex) this._rivalBannerTex.dispose();
+    for (const m of this._bannerMixers) { try { m.stopAllAction(); } catch { /* */ } }
+    this._bannerMixers = [];
     if (this._stratTex) this._stratTex.dispose();
     if (this._relaxTex) this._relaxTex.dispose();
     if (this._vsAiTex) this._vsAiTex.dispose();

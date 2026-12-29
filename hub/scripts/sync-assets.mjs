@@ -215,9 +215,12 @@ async function main() {
   await optimizeImage("CrazyPP/public/assets/ui/UI_Default/Main/Logo.png", "assets/brand/logo_main.png", { width: 1024, height: 1024, format: "png" });
   await optimizeImage("CrazyPP/public/assets/hall/frente.jpg", "assets/brand/hall_backdrop.jpg", { width: 1280, height: 1280, format: "jpeg", quality: 76 });
 
-  // Preview de club + sede 3D real del club (CLUB.glb)
+  // Preview de club + sede 3D real del club (CLUB.glb) + estandartes de guerra
   await optimizeImage("CLANES/Clan1_ejemplo.png", "assets/clubs/clan_preview.jpg", { width: 900, format: "jpeg", quality: 84 });
   copyStatic("CrazyPP/public/assets/club/CLUB.glb", "assets/club/CLUB.glb");
+  copyStatic("CrazyPP/public/assets/club/Estandarte.glb", "assets/club/Estandarte.glb");
+  copyStatic("CrazyPP/public/assets/club/estandarte_azul.png", "assets/clubs/estandarte_azul.png");
+  copyStatic("CrazyPP/public/assets/club/estandarte_rojo.png", "assets/clubs/estandarte_rojo.png");
 
   // Retratos de rivales
   for (const rival of ["maquina", "clown", "wizard", "forajido", "zombi", "astro"]) {

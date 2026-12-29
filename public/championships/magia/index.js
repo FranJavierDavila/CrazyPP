@@ -1,4 +1,51 @@
 /* ============================================================================
+ *  POC4 · fase 351 (módulo v39) · RONDA 4 DEL CASCO — «LA PÓCIMA» DEFINITIVA
+ *  ----------------------------------------------------------------------------
+ *  Informe del dueño tras probar 3.19.25-POC3 — 9 curas, punto por punto:
+ *   1. WIZARD SOBRE LA PARED DEL FONDO (mockup): el sprite deja de flotar
+ *      entre las mesitas (z −4.78) y se monta EN el mural fondo.png (z −7.42),
+ *      centrado, grande (1.73×1.9 m); el recetario sube a y 2.42 para no
+ *      taparle la cabeza; el icono del ingrediente anunciado vive en SU
+ *      pergamino; el impacto de la barita se juzga contra el plano del muro.
+ *   2. SIN CRONO DUPLICADO: fuera la píldora dedicada de POC3 — el reloj
+ *      único es el del RECETARIO (encima de la receta, como el mockup),
+ *      agrandado a píldora 320 px/dígitos 54 px con pulso rojo en los 20 s.
+ *   3. NÚMEROS x/N BAJADOS Y CENTRADOS: los contadores quedaban sobre el
+ *      borde rasgado del pergamino (se veían cortados) y desplazados a la
+ *      izquierda de cada marco (medidos con PIL: centros 137+105k, banda
+ *      limpia y 147..176 del canvas) → y 132→160, font 30→28, cx centrado.
+ *   4. VARITA SIEMPRE EN LA MANO LIBRE (y dispara): el montaje era de UNA
+ *      sola vez al empezar; al CAMBIAR LA PALA DE MANO la barita se quedaba
+ *      en la mano vieja (¡junto a la pala!) y la otra mano vacía. Ahora
+ *      _wandSync() por frame: si la pala cambia de mano, la barita se
+ *      recoloca a la otra AL INSTANTE; reintento espaciado si el GLB o la
+ *      sesión XR llegan tarde; gatillo por DOS espacios (targetRay + grip)
+ *      además de serveTrigger.
+ *   5. LÓGICA DE ACIERTO del pergamino: el mago SIEMPRE marca un ingrediente
+ *      con unidades pendientes (fuera la «confusión» de mostrar uno completo,
+ *      que hacía que romper el bote del pergamino diera FALLO). Romper el
+ *      bote del ingrediente marcado = ACIERTO (humillo blanco pequeño en el
+ *      frasco + el ingrediente vuela al caldero y entra con puff blanco);
+ *      cualquier otro bote = FALLO (cortina negra que tapa la visión 5 s).
+ *   6. GOLPEO COMO EL ASEDIO DEL OESTE: el lanzamiento FIJO (vz −5.0, vy
+ *      +2.8) manda la bola siempre igual y mataba el swing. Ahora el impulso
+ *      del núcleo (la velocidad real de la pala) MANDA dirección y fuerza,
+ *      acotada a un arco que llega a los frascos (vz −4.2..−8.8, lift
+ *      acompañado 2.2..4.3, tope de smash 9.5) + ASISTENTE DE PUNTERÍA
+ *      fuerte hacia el frasco anunciado (como las dianas del Oeste:
+ *      atracción 0.5→1.8, ángulo 20→38°).
+ *   7. PALA Y BARITA EN MANOS DISTINTAS SIEMPRE (cubierto por 4).
+ *   8. PARDES INVISIBLES FUERA — FRASCOS LATERALES ALCANZABLES: el core
+ *      rebota la bola en las paredes de sala (roomHalfX ±3.05 — el mismo
+ *      bug que el asedio del Oeste curó con ball.ignoreWalls) y los frascos
+ *      viven en x ±3.5. Ahora la prueba juega SIN muros de sala (se restaura
+ *      al salir), sin los topes propios ±5.5/z −9, |x|>4.6→5.2 al perder y
+ *      SIN rebote invisible del tapa de las mesitas en la columna del frasco
+ *      (el hueco deja que la bola se/meta a bucear) + radio de frasco
+ *      0.36→0.42.
+ *   9. La etapa 2 queda CERRADA de una vez por todas (ronda 4).
+ *  ============================================================================
+/* ============================================================================
  *  MAGIA3 · fase 348 (módulo v37 · MAGIA3b) · ETAPA 2 REDISEÑADA — «LA PÓCIMA»
  *  ----------------------------------------------------------------------------
  *  Encargo del dueño (elementos.zip con mockup.jpg): rediseño COMPLETO de la
@@ -307,9 +354,9 @@ const TXT = {
     instr_t2_t: 'PRUEBA · LA PÓCIMA',
     instr_t2: [
       '¡Cocina LA PÓCIMA del campeonato en 4 minutos! El CALDERO escupe la bola como una BURBUJA y queda botando en tu mesa de madera.',
-      'Golpea la bola contra el FRASCO del ingrediente que marca el pergamino del WIZARD: aparece en las mesitas, aguanta 5 s y solo hay 2 a la vez.',
-      'Acierto: el frasco se rompe, el ingrediente vuela al caldero y sube el contador x/N de la receta. Fallo: humo OSCURO que te quita la visión 5 s.',
-      'Si el mago muestra un ingrediente ya completo (x/N al máximo), GOLPÉALO con la BARITA de la mano libre (gatillo) para que escoja otro válido.',
+      'Golpea la bola contra el FRASCO del ingrediente que marca el pergamino del WIZARD (en la PARED DEL FONDO): aparece en las mesitas, aguanta 5 s y solo hay 2 a la vez.',
+      'Acierto: el frasco se rompe, un humillo blanco pequeño y el ingrediente vuela al caldero. Fallo: humo OSCURO que te quita la visión 5 s.',
+      'El mago SIEMPRE marca un ingrediente pendiente. Si quieres que cambie de pergamino, GOLPÉALO con la BARITA de la mano libre (gatillo): dispara por donde apunta la varita.',
     ],
     instr_t4_t: 'PRUEBA · LA BOLA LOCA SE ESCAPA',
     instr_t4: [
@@ -378,7 +425,6 @@ const TXT = {
     receta_lose: 'LA PÓCIMA SE ENFRIÓ',
     wand_hint: 'BARITA MÁGICA · el gatillo golpea al mago y cambia el ingrediente',
     wiz_cambio: '¡El mago cambia su pergamino!',
-    wiz_confuso: 'El mago muestra un ingrediente YA COMPLETO… ¡golpéalo con la barita!',
     alert20: '¡ÚLTIMOS 20 SEGUNDOS!',
     // MAGIA2 · fase 337 · «LA BOLA LOCA SE ESCAPA» (etapa 4)
     escape_hud: 'CRISTALES: {n}/3 · CARGA: {r}/{m}',
@@ -401,9 +447,9 @@ const TXT = {
     instr_t2_t: 'TEST · THE POTION',
     instr_t2: [
       'Cook the championship POTION in 4 minutes! The CAULDRON spits the ball out like a BUBBLE and it bounces on your wooden table.',
-      'Hit the BALL into the JAR of the ingredient shown on the WIZARD scroll: jars show up on the side tables, last 5 s, only 2 at a time.',
-      'Hit: the jar breaks, the ingredient flies into the cauldron and the x/N counter rises. Miss: dark SMOKE blinds you for 5 s.',
-      'If the wizard shows an already-complete ingredient (x/N full), STRIKE him with the free-hand WAND (trigger) to force a valid pick.',
+      'Hit the BALL into the JAR of the ingredient shown on the WIZARD scroll (he stands ON the back wall): jars show up on the side tables, last 5 s, only 2 at a time.',
+      'Hit: the jar breaks, a small white puff rises and the ingredient flies into the cauldron. Miss: dark SMOKE blinds you for 5 s.',
+      'The wizard ALWAYS shows a needed ingredient. Want him to change his pick? STRIKE him with the free-hand WAND (trigger): the shot fires where the wand points.',
     ],
     instr_t4_t: 'TEST · THE CRAZY BALL ESCAPES',
     instr_t4: [
@@ -472,7 +518,6 @@ const TXT = {
     receta_lose: 'THE POTION WENT COLD',
     wand_hint: 'MAGIC WAND · trigger strikes the wizard and changes the ingredient',
     wiz_cambio: 'The wizard changes his scroll!',
-    wiz_confuso: 'The wizard shows an already-complete ingredient… strike him with the wand!',
     alert20: 'LAST 20 SECONDS!',
     // MAGIA2 · fase 337 · THE CRAZY BALL ESCAPES (stage 4)
     escape_hud: 'CRYSTALS: {n}/3 · CHARGE: {r}/{m}',
@@ -506,7 +551,7 @@ const RECETA = {
   nIng: 9,                 // tipos de ingrediente (i1..i9)
   recetaMin: 5,            // nº mínimo de ingredientes que forman la receta
   recetaMax: 7,            // nº máximo (el resto quedan a 0)
-  jarR: 0.36,              // radio de colisión del frasco (m, segmento-esfera)
+  jarR: 0.42,              // POC4: radio del frasco (antes 0.36 — los laterales no alcanzaban)
   jarLife: 5.0,            // s visible cada frasco (encargo del dueño: ~5 s)
   maxJars: 2,              // frascos SIMULTÁNEOS (encargo del dueño)
   spawnEvery: 1.15,        // s entre apariciones de frasco
@@ -523,8 +568,8 @@ const RECETA = {
   mesitaZ: -3.5,           // fila ÚNICA de mesitas, lado a lado sin solaparse
   minBounceHeight: 0.45,   // arco mínimo de cada bote en el suelo
   minReturnSpeed: 3.6,     // POC3: la bola VUELVE con vida (sin cámara lenta)
-  attractStrength: 0.5,    // ayuda: la bola curva hacia el frasco ANUNCIADO
-  attractMaxAngle: 20,
+  attractStrength: 1.8,    // POC4: asistente de puntería fuerte (como el Oeste)
+  attractMaxAngle: 38,     // POC4: corrige swings laterales hacia los frascos de los extremos
   attractRange: 8,
   flightT: 1.25,           // POC3: vuelo burbuja→mesa MÁS LARGO (parábola grande)
   flightArc: 1.35,         // POC3: control bezier +1,35 m — parábola MUCHO mayor
@@ -2587,21 +2632,24 @@ class PocimaMagia extends PruebaMagia {
     this.done = new Array(n).fill(0);
   }
 
-  /** El mago marca el ingrediente del pergamino. validOnly=true → SOLO con
-   *  unidades pendientes (tras un golpe de barita). validOnly=false → puede
-   *  mostrar uno YA COMPLETO (la «confusión» del dueño: tiene sentido usar la
-   *  barita). Nunca muestra ingredientes que no estén en la receta. */
-  _anuncia(validOnly) {
+  /** El mago marca el ingrediente del pergamino: SIEMPRE uno con unidades
+   *  pendientes (POC4 — encargo del dueño: «si rompemos un bote con el
+   *  ingrediente que indica wizard en su pergamino, es correcto»; la
+   *  «confusión» de mostrar uno YA COMPLETO hacía que romper el bote del
+   *  pergamino diera FALLO — fuera). Nunca muestra ingredientes que no estén
+   *  en la receta. Si el mago recibe un golpe de barita, re-anuncia otro
+   *  ingrediente pendiente distinto (si lo hay). */
+  _anuncia() {
     const n = this.L.nIng | 0;
     const pool = [];
     for (let i = 0; i < n; i++) {
       if (this.cnt[i] <= 0) continue;
-      if (validOnly && this.done[i] >= this.cnt[i]) continue;
+      if (this.done[i] >= this.cnt[i]) continue;
       pool.push(i);
     }
     if (!pool.length) return;               // pócima completa: nada que anunciar
     let pick = pool[(Math.random() * pool.length) | 0];
-    if (!validOnly && pool.length > 1 && pick === this._announce) {
+    if (pool.length > 1 && pick === this._announce) {
       pick = pool[(Math.random() * pool.length) | 0];
     }
     this._announce = pick;
@@ -2859,26 +2907,32 @@ class PocimaMagia extends PruebaMagia {
     this._bubble.visible = false;
     g.rig.add(this._bubble);
     // ---------- WIZARD + pergamino + banner de la receta ----------
+    // POC4 · «wizard debe estar situado sobre la pared del fondo como en el
+    // mockup»: el sprite se monta EN el mural (z −7.42, delante del fondo a
+    // −7.5), centrado y grande; el recetario sube a y 2.42 para que su arte
+    // (borde inferior 1.91) no le tape la cabeza desde ninguna altura de ojo.
     const wizT = POCIMA.tex.wizRec;
     this.wizMat = new THREE.MeshBasicMaterial({
       map: wizT || null, transparent: true, depthWrite: false,
       color: wizT ? 0xffffff : 0xb9a6e2,
     });
-    this.wizPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.48), this.wizMat);
-    this.wizPlane.position.set(0, 0.74, -4.78);
+    this.wizPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.733, 1.9), this.wizMat);
+    this.wizPlane.position.set(0, 1.07, -7.42);
     g.rig.add(this.wizPlane);
     this.wizPlane.visible = false;
-    // icono del ingrediente ANUNCIADO sobre el pergamino (zona clara del arte)
+    // icono del ingrediente ANUNCIADO sobre el pergamino del wizard (el arte
+    // Wizard_receta centra su pergamino en ≈(0.51, 0.22) del plano)
     this._scrollMat = new THREE.MeshBasicMaterial({
       map: null, transparent: true, depthWrite: false,
     });
-    this._scrollIcon = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3), this._scrollMat);
-    this._scrollIcon.position.set(0.01, 1.16, -4.76);
+    this._scrollIcon = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44), this._scrollMat);
+    this._scrollIcon.position.set(0.015, 1.60, -7.40);
     this._scrollIcon.visible = false;
     g.rig.add(this._scrollIcon);
     // BANNER = EL RECETARIO (receta.png + contadores x/N + reloj GRANDE).
     // MAGIA3b: el cartel superior del HUD desaparece — el recetario manda;
-    // recolocado más cerca/bajo para leerlo cómodo desde el casco.
+    // POC4: sube a y 2.42 (única forma de no proyectarse sobre el wizard del
+    // muro) — el reloj de la píldora es el ÚNICO contador de tiempo.
     this.bannerCv = magiaCanvas(1024, 336);
     this.bannerTex = new THREE.CanvasTexture(this.bannerCv);
     this.bannerTex.colorSpace = THREE.SRGBColorSpace;
@@ -2886,24 +2940,9 @@ class PocimaMagia extends PruebaMagia {
       new THREE.PlaneGeometry(3.1, 1.017),
       new THREE.MeshBasicMaterial({ map: this.bannerTex, transparent: true, depthWrite: false }),
     );
-    this.bannerMesh.position.set(0, 2.15, -5.05);
+    this.bannerMesh.position.set(0, 2.42, -5.05);
     g.rig.add(this.bannerMesh);
     this.bannerMesh.visible = false;
-    // ---------- CRONO DEDICADO (POC3 · «el crono no se ve») ----------
-    // El reloj del recetario queda a 5 m con ~14 cm de texto: ilegible en el
-    // casco. Píldora GRANDE (1,3 m) y CERCA (2,6 m, sobre el caldero) — se
-    // lee de un vistazo sin bajar la vista de la mesa.
-    this.cronoCv = magiaCanvas(512, 176);
-    this.cronoTex = new THREE.CanvasTexture(this.cronoCv);
-    this.cronoTex.colorSpace = THREE.SRGBColorSpace;
-    this.cronoMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.30, 0.4469),
-      new THREE.MeshBasicMaterial({ map: this.cronoTex, transparent: true, depthWrite: false }),
-    );
-    this.cronoMesh.position.set(0, 2.08, -2.6);
-    this.cronoMesh.renderOrder = 6;
-    g.rig.add(this.cronoMesh);
-    this.cronoMesh.visible = false;
     this._recetaArt = null;
     const ra = POCIMA.tex.receta;
     if (ra && ra.image) this._recetaArt = ra.image;
@@ -3081,7 +3120,6 @@ class PocimaMagia extends PruebaMagia {
     if (this.wizPlane) this.wizPlane.visible = false;
     if (this._scrollIcon) this._scrollIcon.visible = false;
     if (this.bannerMesh) this.bannerMesh.visible = false;
-    if (this.cronoMesh) this.cronoMesh.visible = false;  // POC3
     if (this.jars) for (const j of this.jars) j.grp.visible = false;
     if (this._curtain) for (const c of this._curtain) { c.life = 0; c.sp.visible = false; }
     if (this._shards) for (const s of this._shards) { s.life = 0; s.sp.visible = false; }
@@ -3125,8 +3163,6 @@ class PocimaMagia extends PruebaMagia {
     kill(this._scrollIcon); this._scrollIcon = null; this._scrollMat = null;
     kill(this.bannerMesh); this.bannerMesh = null;
     if (this.bannerTex) { this.bannerTex.dispose(); this.bannerTex = null; }
-    kill(this.cronoMesh); this.cronoMesh = null;
-    if (this.cronoTex) { this.cronoTex.dispose(); this.cronoTex = null; }
     if (this._curtain) { for (const c of this._curtain) { g.rig.remove(c.sp); c.sp.material.dispose(); } this._curtain = null; }
     if (this._shards) { for (const s of this._shards) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._shards = null; }
     if (this._shardTex) { this._shardTex.dispose(); this._shardTex = null; }
@@ -3187,12 +3223,23 @@ class PocimaMagia extends PruebaMagia {
           this._wandSrc = g.renderer.xr.getController(fh);
           this._wandSrc.addEventListener('selectstart', this._wandFire);
         } catch (e) { this._wandSrc = null; }
+        // POC4 · segundo espacio (grip): three.js despacha el evento de sesión
+        // a TODOS los espacios del mando, pero por robustez (firmware/driver
+        // del casco) se escucha TAMBIÉN en el grip — el gatillo jamás se pierde.
+        try {
+          this._wandSrc2 = g.renderer.xr.getControllerGrip(fh);
+          if (this._wandSrc2 && this._wandSrc2 !== this._wandSrc) {
+            this._wandSrc2.addEventListener('selectstart', this._wandFire);
+          } else this._wandSrc2 = null;
+        } catch (e) { this._wandSrc2 = null; }
       }
     } else {
-      if (this._wandSrc && this._wandFire) {
-        try { this._wandSrc.removeEventListener('selectstart', this._wandFire); } catch (e) { /* */ }
+      for (const key of ['_wandSrc', '_wandSrc2']) {
+        if (this[key] && this._wandFire) {
+          try { this[key].removeEventListener('selectstart', this._wandFire); } catch (e) { /* */ }
+        }
+        this[key] = null;
       }
-      this._wandSrc = null;
       this._wandFire = null;
       if (this._wandInHand) {
         this._wandInHand.mount.remove(this._wandInHand.root);
@@ -3203,6 +3250,37 @@ class PocimaMagia extends PruebaMagia {
         for (const ch of this._gunCoreHidden) ch.visible = true;
         this._gunCoreHidden = null;
       }
+    }
+  }
+
+  /** POC4 · SINCRONIZACIÓN por frame de la barita con la mano libre (encargo
+   *  del dueño: «si cambiamos la pala de mano la varita debe cambiar también
+   *  y no aparecer varita y pala en la misma mano»). El montaje de MAGIA3b
+   *  era de UNA sola vez: al cambiar la pala de mano la barita se quedaba en
+   *  la mano vieja (junto a la pala) y la otra quedaba vacía. Ahora:
+   *   · pala cambia de mano → la barita se recoloca AL INSTANTE (unmount +
+   *     mount en la nueva mano libre, con el arma del core oculta/restaurada);
+   *   · GLB o sesión XR tardíos → reintento espaciado (350 ms) hasta montar.
+   *  Coste por frame: dos comparaciones (cero allocs). */
+  _wandSync() {
+    const g = this.game;
+    if (!g.gunMounts || !g.gunMounts.length) return;
+    const fh = 1 - g.paddleHand;
+    const gm = g.gunMounts[fh];
+    if (this._wandInHand) {
+      if (this._wandInHand.mount === gm) return;      // al día: nada que hacer
+      if (this._wandInHand.mount) {
+        this._wandMount(false);                        // la pala cambió de mano
+      } else {
+        this._wandInHand = null;                       // raíz sin montura (pruebas)
+      }
+    } else if (this._wandRetryT && performance.now() < this._wandRetryT) {
+      return;                                          // reintento espaciado
+    }
+    const antes = !!this._wandInHand;
+    this._wandMount(true);
+    if (!this._wandInHand && !antes) {
+      this._wandRetryT = performance.now() + 350;      // aún sin GLB/XR: luego
     }
   }
 
@@ -3327,10 +3405,11 @@ class PocimaMagia extends PruebaMagia {
     this.entregados = 0;
     this.fallos = 0;
     this._generaReceta();
-    this._anuncia(true);
+    this._anuncia();
     this._spawnT = 0.45;
     this._wizHitT = 0;
     this._wandCd = 0;
+    this._wandRetryT = 0;
     this._eruptT = 0;
     this._flyTime = 0;
     this._muerta = false;
@@ -3355,7 +3434,6 @@ class PocimaMagia extends PruebaMagia {
     }
     if (this._scrollIcon) this._scrollIcon.visible = true;
     if (this.bannerMesh) this.bannerMesh.visible = true;
-    if (this.cronoMesh) this.cronoMesh.visible = true;   // POC3: crono SIEMPRE a la vista
     for (const j of this.jars) {
       j.state = 'dead'; j.grp.visible = false;
       if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
@@ -3366,6 +3444,11 @@ class PocimaMagia extends PruebaMagia {
     // frame → se ocultan los HIJOS (el grupo da igual), restaurados en stop().
     const g = this.game;
     g.tableGroup.visible = false;
+    // POC4 · LABORATORIO AIRE LIBRE: sin los MUROS INVISIBLES de la sala del
+    // core (roomHalfX ±3.05 — los frascos viven en x ±3.5 y la bola rebotaba
+    // ANTES de llegar; el mismo bug que el asedio del Oeste curó con
+    // ball.ignoreWalls). Se restaura al salir (stop).
+    g.ball.ignoreWalls = true;
     if (g.roomGroup) {
       if (!this._roomOn) {
         // snapshot de la sala al entrar (para restaurar EXACTO en stop)
@@ -3383,7 +3466,7 @@ class PocimaMagia extends PruebaMagia {
     if (this.hudGroup) this.hudGroup.visible = false;
     if (this._vortex) this._vortex.grp.visible = false;
     if (this.sinSalaPrevia) this._ocultaSala();
-    this._wandMount(true);
+    this._wandSync();          // POC4: montaje + reintento + mano libre correcta
     this._msg = tx('receta_start');
     this._msgT = 2.8;
   }
@@ -3391,8 +3474,10 @@ class PocimaMagia extends PruebaMagia {
   stop() {
     this._pocimaGen = (this._pocimaGen || 0) + 1;   // cancela la espera de build()
     this._wandMount(false);
+    this._wandRetryT = 0;
     super.stop();
     const g = this.game;
+    g.ball.ignoreWalls = false;    // POC4: los muros de sala vuelven (duelos/etapa 4)
     // el laboratorio oscuro se retira: sala y troqueles de Magia de vuelta
     if (g.roomGroup) {
       g.roomGroup.visible = true;
@@ -3477,9 +3562,21 @@ class PocimaMagia extends PruebaMagia {
     for (const e of evs) { if (e.type === 'paddle') { hit = true; break; } }
     if (hit) {
       this._hold = false;
-      // POC3: golpeo VIVO (el dueño veía la bola lenta) — salida real de pala
-      if (g.ball.vel.z > -2.2) g.ball.vel.z = -5.0;
-      if (g.ball.vel.y < 1.2) g.ball.vel.y = 2.8;
+      // POC4 · GOLPEO COMO EL ASEDIO DEL OESTE (el impulso del núcleo MANDA):
+      // antes la salida era FIJA (vz −5.0 · vy +2.8) y el swing del jugador no
+      // influía — la bola siempre salía igual y nunca hacia los frascos
+      // laterales. Ahora la velocidad real de la pala (impulso de
+      // collidePaddleSweep, el mismo golpeo de los duelos) manda dirección y
+      // fuerza; sólo se acota para que el arco llegue a los frascos:
+      // vz −4.2..−8.8 (avance vivo), lift acompañado 2.2..4.3 (misma banda de
+      // llegada y 0.35..1.07 en el plano de los frascos) y tope de smash 9.5.
+      const v = g.ball.vel;
+      if (v.z > -4.2) v.z = -4.2 - Math.random() * 0.5;      // empujón mínimo vivo
+      else if (v.z < -8.8) v.z = -8.8;                        // tope del smash
+      v.x = Math.max(-8.0, Math.min(8.0, v.x));               // el swing manda el LADO
+      let vy = 2.9 + (Math.abs(v.z) - 5.0) * 0.28;
+      if (v.y > 0) vy += v.y * 0.25;                          // pala subiendo: lift extra
+      v.y = Math.max(2.2, Math.min(4.3, vy));
       try { g.audio.paddle(0, 0.85); } catch (e) { /* */ }
       if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 75);
       this._onPlayerHit();
@@ -3513,9 +3610,11 @@ class PocimaMagia extends PruebaMagia {
     let bounced = false;
     const fl = r;
     if (p.y < fl && v.y < 0) { p.y = fl; v.y = -v.y * DIMS.tableRestitution; bounced = true; }
-    // tapa de las mesitas (plataformas delante de los frascos)
+    // tapa de las mesitas (plataformas delante de los frascos) — POC4: SIN
+    // rebote invisible en la COLUMNA del frasco (la bola debe poder bucear
+    // hasta él; ese rebote se leía como «pared invisible» en los extremos)
     const mTop = this.L.mesaTopY + r;
-    if (p.y < mTop && v.y < 0 && this._mesaUnder(p.x, p.z)) {
+    if (p.y < mTop && v.y < 0 && this._mesaUnder(p.x, p.z) && !this._jarZone(p.x, p.z)) {
       p.y = mTop; v.y = -v.y * DIMS.tableRestitution; bounced = true;
     }
     // MAGIA3b · tapa de la MESA DE MADERA (top 0.80 > plano real 0.76: la
@@ -3524,6 +3623,7 @@ class PocimaMagia extends PruebaMagia {
     const bZ = this.L.benchZ;
     const bhx = (this.benchHalfX || 0.55) + r;
     const bhz = (this.benchHalfZ || 0.28) + r;
+    let bouncedSuelo = bounced;
     if (p.y < bTop && v.y < 0 && Math.abs(p.x) < bhx && Math.abs(p.z - bZ) < bhz) {
       p.y = bTop; v.y = -v.y * DIMS.tableRestitution; bounced = true;
     }
@@ -3537,18 +3637,31 @@ class PocimaMagia extends PruebaMagia {
       this._muerta = true;
     }
     if (bounced) {
-      if (v.y < vyMin) v.y = vyMin;
-      const minR = (this.L.minReturnSpeed || 2.6) * 0.72;
-      if (v.lengthSq() > 1e-6 && v.length() < minR && Math.abs(v.z) > 0.35) {
-        v.z = Math.sign(v.z || -1) * minR * 0.85;
+      // POC4: el relanzamiento (vyMin + retorno mínimo) SOLO en el SUELO — en
+      // las tapas de las mesitas convertía el bote en un muelle invisible.
+      if (bouncedSuelo) {
+        if (v.y < vyMin) v.y = vyMin;
+        const minR = (this.L.minReturnSpeed || 2.6) * 0.72;
+        if (v.lengthSq() > 1e-6 && v.length() < minR && Math.abs(v.z) > 0.35) {
+          v.z = Math.sign(v.z || -1) * minR * 0.85;
+        }
       }
       this._onFloorBounce();
     }
-    const limX = 5.5;
-    if (p.x < -limX) { p.x = -limX; if (v.x < 0) { v.x = -v.x * 0.8; this._tok(p.x); } }
-    else if (p.x > limX) { p.x = limX; if (v.x > 0) { v.x = -v.x * 0.8; this._tok(p.x); } }
-    if (p.z < -9) { p.z = -9; if (v.z < 0) { v.z = -v.z * 0.8; this._tok(0); } }
+    // POC4 · SIN PARDES PROPIAS (encargo del dueño: «la bola choca en paredes
+    // invisibles»): fuera los topes ±5.5 y el z −9 — la bola muere por
+    // _checkLost (|x|>5.2, z<−4.15) sin NUNCA rebotar en el vacío.
     this._extraCollide(ball);
+  }
+
+  /** POC4 · columna del frasco de una mesita: la bola puede bucear ahí sin
+   *  que la tapa invisible de la mesita la rebote antes de tiempo. */
+  _jarZone(x, z) {
+    const jz = (this.L.mesitaZ || -3.5) - 0.13;
+    for (const m of this.mesas) {
+      if (Math.abs(x - m.x) < 0.52 && Math.abs(z - jz) < 0.45) return true;
+    }
+    return false;
   }
 
   _mesaUnder(x, z) {
@@ -3566,7 +3679,7 @@ class PocimaMagia extends PruebaMagia {
     let lost = false;
     if (p.z > 0.75) lost = true;                    // detrás del jugador
     else if (p.y < 0.035) lost = true;              // tocó el SUELO: perdida
-    else if (Math.abs(p.x) > 4.6) lost = true;
+    else if (Math.abs(p.x) > 5.2) lost = true;      // POC4: margen para los laterales (antes 4.6)
     else if (p.z < -4.15) lost = true;              // tras las mesitas: perdida
     else if (this._muerta) lost = true;             // MAGIA3b: mesa real oculta
     else if (this._flyTime > (this.L.ballFlyMax || 2.2)) lost = true;   // MAGIA3b: al instante
@@ -3703,6 +3816,9 @@ class PocimaMagia extends PruebaMagia {
       if (j.cd > 0) continue;
       if (this._segDistSqToPoint(a, p, j.pos) > rSq) continue;
       j.cd = 0.35;
+      // POC4 · REGLA DEL PERGAMINO (encargo del dueño): el bote del ingrediente
+      // MARCADO es acierto; cualquier otro es fallo. El pergamino SIEMPRE
+      // muestra uno pendiente → la regla es exacta y sin trampas.
       if (j.ing === this._announce && this.done[j.ing] < this.cnt[j.ing]) this._hitJar(j);
       else this._missJar(j);
       return;
@@ -3761,21 +3877,21 @@ class PocimaMagia extends PruebaMagia {
     } catch (e) { /* el audio nunca rompe la prueba */ }
   }
 
-  /** MAGIA3b · HUMO CLARO de acierto: 8 volutas suaves que suben y se
-   *  disipan rápido (el dueño: «humo blanco que se disipa enseguida»). */
+  /** MAGIA3b · HUMO CLARO de acierto — POC4 «pequeño humillo blanco» del
+   *  dueño: 8 volutas más pequeñas y breves que se disipan enseguida. */
   _humoClaro(pos) {
     for (const h of this._humoOk) {
       if (h.life > 0) continue;
-      h.T = 0.75 + Math.random() * 0.3;
+      h.T = 0.6 + Math.random() * 0.22;
       h.life = h.T;
-      h.s0 = 0.18 + Math.random() * 0.12;
+      h.s0 = 0.13 + Math.random() * 0.08;
       h.sp.visible = true;
       h.sp.position.set(
-        pos.x + (Math.random() - 0.5) * 0.22,
-        pos.y + Math.random() * 0.18,
-        pos.z + (Math.random() - 0.5) * 0.14,
+        pos.x + (Math.random() - 0.5) * 0.18,
+        pos.y + Math.random() * 0.15,
+        pos.z + (Math.random() - 0.5) * 0.12,
       );
-      h.vel.set((Math.random() - 0.5) * 0.35, 0.4 + Math.random() * 0.4, (Math.random() - 0.5) * 0.2);
+      h.vel.set((Math.random() - 0.5) * 0.3, 0.42 + Math.random() * 0.36, (Math.random() - 0.5) * 0.18);
       h.sp.material.opacity = 0;
       h.sp.scale.setScalar(h.s0);
     }
@@ -3813,13 +3929,7 @@ class PocimaMagia extends PruebaMagia {
     this._msgT = 1.6;
     this._bannerDirty = true;
     this._hudDirty = true;
-    if (this.entregados < (this.L.totalIng | 0) && this.done[j.ing] >= this.cnt[j.ing]) {
-      this._anuncia(false);          // re-anuncia: puede salir uno COMPLETO (confusión)
-      if (this.done[this._announce] >= this.cnt[this._announce]) {
-        this._msg = tx('wiz_confuso');
-        this._msgT = 2.6;
-      }
-    }
+    if (this.entregados < (this.L.totalIng | 0)) this._anuncia();
     this._ballOut();
   }
 
@@ -3913,17 +4023,18 @@ class PocimaMagia extends PruebaMagia {
     }
     this._poof(ray.pos, 0xa78bfa, 0.2);
     if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.32, 55);
-    // ¿impacta al wizard? (plano z=-4.78 · rect x±0.72 · y 0..1.52)
+    // ¿impacta al wizard? — POC4: el wizard está EN LA PARED DEL FONDO
+    // (plano z −7.42 · rect x±0.80 · y 0.10..2.00)
     let hit = false;
     const to = new THREE.Vector3().copy(ray.pos).addScaledVector(ray.dir, 3.0);
     if (Math.abs(ray.dir.z) > 1e-4) {
-      const t = (-4.78 - ray.pos.z) / ray.dir.z;
+      const t = (-7.42 - ray.pos.z) / ray.dir.z;
       if (t > 0.05) {
         const hx = ray.pos.x + ray.dir.x * t;
         const hy = ray.pos.y + ray.dir.y * t;
-        if (Math.abs(hx) < 0.72 && hy > -0.02 && hy < 1.52) {
+        if (Math.abs(hx) < 0.80 && hy > 0.08 && hy < 2.02) {
           hit = true;
-          to.set(hx, Math.min(Math.max(hy, 0.35), 1.35), -4.76);
+          to.set(hx, Math.min(Math.max(hy, 0.35), 1.70), -7.40);
         }
       }
     }
@@ -4012,8 +4123,8 @@ class PocimaMagia extends PruebaMagia {
       // llegada: al punto de impacto, al plano del wizard o al agotarse
       const toTarget = this._tA.subVectors(b.target, b.pos);
       const arrived = (b.hit && toTarget.lengthSq() < step * step)
-        || (!b.hit && b.pos.z <= -4.9)
-        || b.dist > 9.5;
+        || (!b.hit && b.pos.z <= -7.55)
+        || b.dist > 10.5;
       if (arrived) {
         b.mode = 2;
         b.t = 0;
@@ -4060,9 +4171,9 @@ class PocimaMagia extends PruebaMagia {
     const g = this.game;
     this._wizHitT = this.L.alcanzadoT || 2;
     if (POCIMA.tex.wizHit) this.wizMat.map = POCIMA.tex.wizHit;
-    this._poof(this._tA.set(0, 1.1, -4.7), 0xa78bfa, 0.4);
+    this._poof(this._tA.set(0, 1.4, -7.3), 0xa78bfa, 0.4);
     this._mcFlash('surprised', this._wizHitT);
-    this._anuncia(true);
+    this._anuncia();
     this._msg = tx('wiz_cambio');
     this._msgT = 1.8;
     this._bannerDirty = true;
@@ -4115,6 +4226,7 @@ class PocimaMagia extends PruebaMagia {
     const g = this.game;
     if (this._clockStep(dt)) return;
     this._haloT += dt;
+    this._wandSync();        // POC4: barita siempre en la mano libre (cambio de pala)
     this._spawnStep(dt);
     this._wizStep(dt);
     this._curtainStep(dt);
@@ -4262,8 +4374,10 @@ class PocimaMagia extends PruebaMagia {
 
   /* ------------------------------- cierre ---------------------------------- */
   _onArcArrive() {
-    // llega un ingrediente al caldero
-    this._poof(this._calderaMouth, 0x7ee08a, 0.3);
+    // llega un ingrediente al caldero — POC4: «el ingrediente se mete en el
+    // caldero con un pequeño humillo blanco» → puff blanco en la boca
+    this._poof(this._calderaMouth, 0xf5f2e8, 0.26);
+    if (this._calderoGlow) this._calderoGlow.material.opacity = 0.55;
     if (this.entregados >= (this.L.totalIng | 0)) {
       this.phase = 'cierre';
       this._eruptT = 0;
@@ -4356,58 +4470,46 @@ class PocimaMagia extends PruebaMagia {
   }
 
   /** Banner = RECETARIO del mockup: reloj GRANDE en píldora + receta.png con
-   *  los contadores x/N en su banda superior (banda medida con PIL 0..94). */
+   *  los contadores x/N en su banda superior. POC4 · es el ÚNICO reloj (el
+   *  dueño: «no dupliques el contador de tiempo, ya tenemos uno sobre la
+   *  receta») → píldora 320 px/dígitos 54 px con pulso rojo en los 20 s.
+   *  Contadores BAJADOS al banda limpia del pergamino (PIL: y 147..176 del
+   *  canvas, centros de marco 137+105k — antes quedaban sobre el borde
+   *  rasgado, «cortados por la propia receta»). */
   _paintBanner() {
     const c = this.bannerCv.getContext('2d');
     c.clearRect(0, 0, 1024, 336);
-    // TEMPORIZADOR GRANDE (encargo del dueño: «no veo el temporizador»)
+    // TEMPORIZADOR ÚNICO (encargo del dueño ronda 4)
     const t = Math.max(0, this.time);
     const mm = (t / 60) | 0;
     const ss = Math.floor(t % 60);
     const alerta = t <= (this.L.alertAt || 20);
+    const pulso = alerta ? 0.72 + Math.sin(performance.now() * 0.012) * 0.28 : 1;
     c.fillStyle = alerta ? 'rgba(64,10,8,0.82)' : 'rgba(14,10,26,0.78)';
-    this._roundRect(c, 366, 4, 292, 66, 18); c.fill();
+    this._roundRect(c, 352, 4, 320, 74, 20); c.fill();
+    c.strokeStyle = alerta
+      ? 'rgba(255,90,77,' + (0.85 * pulso).toFixed(3) + ')'
+      : 'rgba(201,166,255,0.5)';
+    c.lineWidth = 4;
+    this._roundRect(c, 352, 4, 320, 74, 20); c.stroke();
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = alerta ? '#ff5a4d' : '#f3ead2';
-    c.font = '800 46px system-ui, sans-serif';
-    c.fillText(mm + ':' + String(ss).padStart(2, '0'), 512, 38);
+    c.font = '800 54px system-ui, sans-serif';
+    c.fillText(mm + ':' + String(ss).padStart(2, '0'), 512, 42);
     // arte de la receta del dueño (9 marcos con los ingredientes)
     if (this._recetaArt) c.drawImage(this._recetaArt, 0, 84, 1024, 252);
-    // contadores x/N en la banda SUPERIOR del pergamino (y 84+48 = 132)
-    c.font = '800 30px system-ui, sans-serif';
+    // contadores x/N — POC4: BAJADOS al banda limpia (y 160) y CENTRADOS
+    // sobre cada marco (centros reales medidos: 137 + 105·k)
+    c.font = '800 28px system-ui, sans-serif';
     for (let k = 0; k < (this.L.nIng | 0); k++) {
-      const cx = 94 + 105 * k;
+      const cx = 137 + 105 * k;
       const need = this.cnt[k] | 0;
       const done = this.done[k] | 0;
       c.fillStyle = need === 0 ? 'rgba(70,56,34,0.45)'
         : (done >= need ? '#1f8a3c' : '#3a2c14');
-      c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 132);
+      c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 160);
     }
     this.bannerTex.needsUpdate = true;
-    // POC3 · CRONO DEDICADO (píldora grande y CERCA, a 2,6 m del jugador):
-    // dígitos enormes + barra del tiempo restante; rojo y palpitando en los
-    // 20 s finales (encargo ronda 3: «el crono no se ve»).
-    if (this.cronoCv) {
-      const cc = this.cronoCv.getContext('2d');
-      cc.clearRect(0, 0, 512, 176);
-      const pulso = alerta ? 0.72 + Math.sin(performance.now() * 0.012) * 0.28 : 1;
-      cc.fillStyle = alerta ? 'rgba(84,12,10,0.92)' : 'rgba(16,11,30,0.88)';
-      this._roundRect(cc, 16, 12, 480, 152, 34); cc.fill();
-      cc.strokeStyle = alerta
-        ? 'rgba(255,90,77,' + (0.85 * pulso).toFixed(3) + ')'
-        : 'rgba(201,166,255,0.65)';
-      cc.lineWidth = 5;
-      this._roundRect(cc, 16, 12, 480, 152, 34); cc.stroke();
-      cc.textAlign = 'center'; cc.textBaseline = 'middle';
-      cc.fillStyle = alerta ? '#ff5a4d' : '#f3ead2';
-      cc.font = '800 104px system-ui, sans-serif';
-      cc.fillText(mm + ':' + String(ss).padStart(2, '0'), 256, 76);
-      // barra fina del tiempo restante (llena → vacía)
-      const frac = Math.max(0, Math.min(1, t / (this.L.timeStart || 240)));
-      cc.fillStyle = alerta ? 'rgba(255,90,77,0.9)' : 'rgba(201,166,255,0.85)';
-      this._roundRect(cc, 60, 140, 392 * frac, 10, 5); cc.fill();
-      this.cronoTex.needsUpdate = true;
-    }
     this._bannerDirty = false;
   }
 
@@ -4422,7 +4524,7 @@ class PocimaMagia extends PruebaMagia {
     this.entregados = 0;
     this.fallos = 0;
     this._generaReceta();
-    this._anuncia(true);
+    this._anuncia();
     this._lastSec = -1;
     this._hold = false;
     this._waiting = true;

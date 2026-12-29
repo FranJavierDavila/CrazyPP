@@ -1,2 +1,2 @@
-# SHA256 del game.html del linaje vivo integrado (3.19.25-POC3, fase 350 · POC3 ronda 3 del casco · golden del ARTEFACTO REAL del merge 79572e7 (ebb9131 POC3 + 1bebd35 hub QR/CORS) · re-anclado por sello POC3
-0e4a672561128395272941fa6694d14147fe8c5945cf97ba83a3486f0b421e66
+# SHA256 del game.html del linaje vivo integrado (3.19.26-POC4, fase 351 · POC4 ronda 4 del casco sobre LA PÓCIMA · golden regenerado por _sello_poc4.py
+2632291fa08d8baac0099c44eebb54559ca4d325a4847a7fac6a7f128e29f2ba

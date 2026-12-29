@@ -249,7 +249,7 @@ chk(mg and b"benchZ" in mg, "bote sobre la mesa de madera (benchZ) MAGIA3b")
 man = get("championships/magia/manifest.json", binario=True)
 chk(man and b'"benchTopY": 0.8' in man, "manifest receta benchTopY 0.8 (MAGIA3b)")
 chk(man and b'"spawnDelay": 0.35' in man, "manifest receta spawnDelay 0.35 (reciclaje rápido MAGIA3b)")
-chk("crazypp-v3.19.24-MAGIA3B" in sw.decode("utf-8", "ignore"), "CACHE crazypp-v3.19.24-MAGIA3B al dígito MAGIA3B")
+chk("crazypp-v3.19.24-MAGIA3B" in sw, "CACHE crazypp-v3.19.24-MAGIA3B al dígito MAGIA3B")
 
 print("RESULTADO:", "CDN TODO OK (3.19.24-MAGIA3B)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

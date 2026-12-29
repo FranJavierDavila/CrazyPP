@@ -24,6 +24,7 @@ Todo agente DEBE:
 | MAGIA3b: 12 detalles del casco — escenario infinito sin paredes, fondo.png frontal, mesitas sin solapar, sala previa oculta (mapa/rival/vórtice), sin cartel superior, reloj visible en el recetario, bote sobre la mesita de madera (sin mesa fantasma), caldero/mesita al suelo, barita que dispara, cristales+sonido al romper frascos, humos realistas, reciclaje instantáneo de bolas | w/magia3-detalles | zcode-magia3 | merged | 2026-12-29 |
 | POC3 · ronda 3 del casco sobre «LA PÓCIMA»: mesa/caldero cerca del jugador (~30 cm), disparo por el EJE de la barita + VFX de magia AAA (cometa+estela+flash+anillo+chispas), frascos más atrás en las mesitas, fondo.pngVISIBLE (bug del fundido que pintaba el mural negro), CRONO grande y cerca (2,6 m), bote de la bola a gravedad real (sin cámara lenta) y parábola del caldero mucho mayor | w/pocima-ronda3 | zcode-magia3 | merged | 2026-12-29 |
 | POC4 · ronda 4 del casco — LA PÓCIMA DEFINITIVA: wizard SOBRE LA PARED DEL FONDO (mockup), sin crono duplicado (reloj único sobre la receta), números x/N bajados y centrados, varita SIEMPRE en la mano libre (recolocación al cambiar la pala + gatillo por 2 espacios), lógica del pergamino exacta (acierto humillo blanco/ingrediente al caldero · fallo cortina negra 5 s), golpeo como el asedio del Oeste (impulso del núcleo manda + asistente de puntería 1.8/38°) y SIN muros invisibles (ball.ignoreWalls · frascos laterales x ±3.5 alcanzables · sin rebote de mesita en la columna del frasco · jarR 0.42) | w/pocima-ronda4 | zcode-magia3 | merged | 2026-12-29 |
+| POC5 · ronda 5 del casco — LA PÓCIMA pulida: disparo de la barita EN LA PUNTA REAL (causa raíz medible: el eje largo del GLB es el X local del root — el −Z era el eje cruzado y el cometa salía PERPENDICULAR, «~1 m a la derecha») + rayo/cometa/FX en ESPACIO RIG (también la línea guía de la etapa 4), golpeo RECTO y controlable (fuera asistente de curvas y reescritura de componentes — sólo escala UNIFORME 4.3..9.5), números x/N PERFECTAMENTE centrados sobre cada marco (PIL: centros 94+104.44k — POC4 los pintaba ~44 px a la derecha) y DENTRO del marco, frascos más elevados (jarYOff 0.30), humillo blanco REALISTA (_texPuf, 10 volutas) también en la boca del caldero, fallo = NIEBLA VERDOSA progresiva pegada a la cara (velo → espeso 0.97 → disipa; fuera la cortina negra), frascos SOLO con ingredientes pendientes y ingrediente completado desaparece PARA SIEMPRE (pergamino y frascos) | w/pocima-ronda5 | zcode-magia3 | merged | 2026-12-29 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
 
@@ -40,6 +41,31 @@ recetario queda a 5 m/14 cm de texto: CRONO dedicado a 2,6 m · 7) bola botando
 en cámara lenta → periodo del bote 0,95 s fijo (real: 0,65 s a g=9,81) ·
 8) parábola caldero→mesa mucho mayor (flightT 0,8→1,25, arco +1,35 m).
 Física c04/c05 y árbitro c06 INTACTOS. Etapa 4 «LA BOLA LOCA» INTACTA.
+
+POC5 (w/pocima-ronda5 · zcode-magia3 · 2026-12-29): registro previo al
+trabajo (NORMA §2). Informe del dueño tras probar 3.19.26-POC4 en el casco —
+8 curas: 1) «el disparo de la varita está desfasado de la punta de la varita
+mágica, como a algo más de 1 metro hacia nuestra derecha» → CAUSA RAÍZ
+MEDIBLE en la sonda: el eje largo del GLB barita_magica es el X LOCAL del
+root (1.586 vs 0.20/0.25 — 19.625 vértices) y el −Z del root es el eje
+CRUZADO; el antiguo rayo (0,0,-1)·quaternion del root disparaba
+PERPENDICULAR a la garra · 2) «los golpeos se sienten raros... trayectorias
+curvas muy raras — debe sentirse que en todo momento controlamos la
+dirección» → fuera el asistente de curvas (atracción 1.8/38°) y fuera la
+reescritura vz/vy; sólo escala UNIFORME del módulo · 3) «los números no
+están bien centrados, parecen desplazados a su derecha» → PIL real: los
+marcos viven en centros 94+104.44k (POC4 pintaba en 137+105k = +44 px) ·
+4) «los frascos deben estar un poco más elevados, intersecan las mesas de
+madera» → jarYOff 0.30 · 5) «el humillo blanco está muy poco conseguido» →
+volutas _texPuf · 6) «el humo negro debe ser un velo al principio poco
+visible sobre nuestra cara y se va haciendo más espeso hasta que casi no nos
+deja ver... debe parecer una niebla, aunque podemos ponerla verdosa» →
+niebla verde pegada a la cara · 7) «romper un bote con el mismo ingrediente
+que muestra Wizard para ser válido y que cuente en el marcador» → frascos
+SOLO con pendientes · 8) «si un ingrediente se completa, que no se vuelva a
+mostrar nunca ni en el pergamino ni en los frascos» → despawn instantáneo +
+exclusión en spawn. Física c04/c05 y árbitro c06 INTACTOS (2cefe047). Etapa
+4 INTACTA salvo SU rayo de barita (mismo cauce arreglado) y su línea guía.
 
 CONTACTO-RIVAL (w/contacto-rival · zcode-fix · 2026-12-21): registro previo al
 trabajo (NORMA §2). Informe del dueño sobre 3.19.0-FLU1: «los rivales aparecen

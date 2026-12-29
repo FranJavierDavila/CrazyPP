@@ -1,6 +1,6 @@
 {
   "id": "magia",
-  "version": 39,
+  "version": 40,
   "title": {
     "es": "Nuevo truco de Magia",
     "en": "New Magic Trick"
@@ -124,7 +124,7 @@
     "mesaTopY": 0.48,
     "minBounceHeight": 0.45,
     "minReturnSpeed": 3.6,
-    "attractStrength": 1.8,
+    "attractStrength": 0,
     "attractMaxAngle": 38,
     "attractRange": 8,
     "flightT": 1.25,
@@ -145,7 +145,10 @@
     "calderoAlto": 0.92,
     "calderoZ": -1.45,
     "mesitaZ": -3.5,
-    "flightArc": 1.35
+    "flightArc": 1.35,
+    "jarYOff": 0.3,
+    "hitVMin": 4.3,
+    "hitVMax": 9.5
   },
   "escape": {
     "timeStart": 120,
@@ -194,5 +197,6 @@
     "motesN": 220
   },
   "note_magia3": "v3.19.23-MAGIA3 (módulo v36 · fase 348): ETAPA 2 REDISEÑADA «LA PÓCIMA» con los artefactos del dueño (elementos.zip · 20 ficheros, montaje según mockup.jpg). Receta SIEMPRE de 12 unidades entre 5-7 ingredientes de los 9 (i1..i9), x/N por ingrediente sobre el banner receta.png + temporizador encima y alerta sonora en los 20 s finales. El caldero escupe la bola como burbuja a la mesa de madera (bote en espera); tras cada golpeo sale otra. 5 mesitas, 2 frascos máx., 5 s de vida, ingrediente aleatorio recortado DENTRO del frasco. Wizard marca el ingrediente del pergamino (solo necesarios; puede enseñar uno completo → barita al gatillo en la mano libre le obliga a cambiar; wizard_alcanzado 2 s). Acierto: romper + ingrediente volando al caldero + humo claro + enfado.mp3. Fallo: mismo romper + humo oscuro 5 s + risas.mp3. Escenario oscuro envolvente: suelo.png tileable con viñeta, fondo.png con fundidos, techo/laterales negros, polvo flotando (220 motas con map, AAA-3). GLB por el cauce AAA-2: barita 417.770→25.321 tris (meshopt simplify), caldero/mesa con texturas JPEG 1024 — los tres ≤ 1 MB. Física del núcleo sin tocar (2cefe047).",
-  "note_magia4": "MAGIA4 · ETAPA 4 «EL MURO DE CRISTAL»: 3x3 bloques de cristal de 3 colores (cristal1..5.png), cometas mágicos (magia_azul/verde/roja.png) para tintar la bola con la barita, Wizard 3D devolviendo golpes por huecos abiertos, vórtice (vortice.png) y BOMBA en cadena (bomba.png) solo con <=3 bloques restantes."
+  "note_magia4": "MAGIA4 · ETAPA 4 «EL MURO DE CRISTAL»: 3x3 bloques de cristal de 3 colores (cristal1..5.png), cometas mágicos (magia_azul/verde/roja.png) para tintar la bola con la barita, Wizard 3D devolviendo golpes por huecos abiertos, vórtice (vortice.png) y BOMBA en cadena (bomba.png) solo con <=3 bloques restantes.",
+  "note_poc5": "v3.19.27-POC5 (módulo v40 · fase 352, ronda 5 del casco): 1) DISPARO DE LA BARITA EN LA PUNTA REAL del GLB montado (punta=extremo de la caja en el eje encajado, origen garra+4 cm, dirección punta−cola) y TODO en ESPACIO RIG (el cometa/flash/poofs cuadran con el wizard del muro aunque el rig lleve transform) — fuera el desfase de ~1 m que veía el dueño; 2) GOLPEO RECTO Y CONTROLABLE como el asedio del Oeste: fuera el asistente que curvaba la trayectoria (atracción 1.8/38°) y fuera la reescritura por componentes (vz −4.2..−8.8/vy recalculado) — el impulso del núcleo manda dirección y fuerza completas, sólo se acota el MÓDULO con escala UNIFORME (hitVMin 4.3/hitVMax 9.5); 3) NÚMEROS x/N PERFECTAMENTE CENTRADOS SOBRE cada cuadrado de la receta (medición PIL real: centros 94/197.5/301.5/410/514/618/721/825/929.5 — POC4 los pintaba 44 px a la derecha en 137+105k), dibujados DENTRO del marco (y 222) sobre plaquita oscura; 4) FRASCOS MÁS ELEVADOS (jarYOff 0.30: el cristal apoya sobre la tapa dibujada de la mesita sin hundirse ~7 cm); 5) HUMILLO BLANCO REALISTA con textura de nubes fractal nueva (_texPuf: 34 blobs), 10 volutas con turbulencia/giro/campana de opacidad en el frasco roto y en la boca del caldero; 6) FALLO = NIEBLA VERDOSA PROGRESIVA pegada a la cara (sustituye a la cortina negra): velo apenas visible ~1.3 s → espesa hasta 0.97 (casi ciego, ~5 s) → disipa 1.4 s; 16 volutas grandes, sigue la pose de la cámara cada frame; 7) LÓGICA: los frascos SOLO traen ingredientes PENDIENTES de la receta (45% anunciado · 55% otro pendente — fuera el 25% 'cualquiera de los 9' que metía ingredientes fuera de receta o completos); acierto = bote del pergamino → marcador; 8) INGREDIENTE COMPLETADO NUNCA vuelve a aparecer: al llegar x/N sus frascos vivos se desvanecen al instante y el pergamino/frascos ya no lo muestran. QA: node --check OK · sonda local _poc5_sonda_local.py con navegador real · sello 3.19.27-POC5."
 }

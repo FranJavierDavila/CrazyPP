@@ -67,7 +67,131 @@ const DEFAULT_RIVAL_PIECES: Array<{ type: "bastion" | "tower" | "wall"; x: numbe
   { type: "wall", x: -0.22, z: 0.22 },
 ];
 
-const CONQUEST_FOG_PUFFS = 48;
+const VOLUMETRIC_FOG_VERT = /* glsl */ `
+  uniform vec3 uBoxSize;
+  uniform mat4 uInvModel;
+  varying vec3 vLocalPos;
+  varying vec3 vLocalCam;
+  void main() {
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vLocalPos = position / uBoxSize;
+    vLocalCam = (uInvModel * vec4(cameraPosition, 1.0)).xyz / uBoxSize;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const VOLUMETRIC_FOG_FRAG = /* glsl */ `
+  uniform float uTime;
+  uniform float uDensity;
+  varying vec3 vLocalPos;
+  varying vec3 vLocalCam;
+
+  float hash31(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.zyx + 31.32);
+    return fract((p.x + p.y) * p.z);
+  }
+
+  float noise3(vec3 x) {
+    vec3 i = floor(x);
+    vec3 f = fract(x);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i + vec3(0.0, 0.0, 0.0));
+    float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+    float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+    float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+    float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+    float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+    float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+    float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+    return mix(
+      mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+      mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+      f.z
+    );
+  }
+
+  float fbm3(vec3 p) {
+    float v = 0.0;
+    float a = 0.52;
+    v += a * noise3(p); p = p * 2.04 + vec3(1.7, 9.2, 3.4); a *= 0.5;
+    v += a * noise3(p); p = p * 2.03 + vec3(8.3, 2.8, 5.1); a *= 0.5;
+    v += a * noise3(p);
+    return v;
+  }
+
+  float sampleCloud(vec3 p) {
+    vec3 drift = vec3(uTime * 0.08, -uTime * 0.025, uTime * 0.05);
+    vec3 q = p * vec3(4.2, 3.4, 3.8) + drift;
+    float n = fbm3(q);
+    float nBillow = noise3(p * vec3(2.8, 1.6, 2.6) - drift * 0.65);
+
+    float edgePadX = 0.14 + 0.11 * (nBillow - 0.5);
+    float edgePadZ = 0.14 + 0.11 * (n - 0.5);
+    float fx = 1.0 - smoothstep(0.5 - edgePadX, 0.495, abs(p.x));
+    float fz = 1.0 - smoothstep(0.5 - edgePadZ, 0.495, abs(p.z));
+
+    float topH = 0.10 + 0.34 * nBillow + 0.10 * (n - 0.5);
+    float fyTop = 1.0 - smoothstep(topH - 0.24, topH + 0.08, p.y);
+    float fyBot = smoothstep(-0.50, -0.40, p.y);
+    float baseDense = 1.0 - smoothstep(-0.42, -0.02, p.y);
+
+    float hull = fx * fz * fyTop * fyBot;
+    float billow = smoothstep(0.28, 0.78, n + 0.36 * nBillow - max(0.0, p.y + 0.15) * 0.75);
+    float d = hull * mix(billow, 1.0, baseDense * 0.85);
+    return clamp(d * uDensity, 0.0, 1.0);
+  }
+
+  void main() {
+    vec3 ro = vLocalCam;
+    vec3 rd = normalize(vLocalPos - vLocalCam);
+    vec3 invRd = 1.0 / (rd + vec3(1e-6));
+    vec3 t0 = (vec3(-0.5) - ro) * invRd;
+    vec3 t1 = (vec3(0.5) - ro) * invRd;
+    vec3 tmin = min(t0, t1);
+    vec3 tmax = max(t0, t1);
+    float tNear = max(max(tmin.x, tmin.y), tmin.z);
+    float tFar = min(min(tmax.x, tmax.y), tmax.z);
+    tNear = max(tNear, 0.0);
+    if (tFar <= tNear) discard;
+
+    float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    const int STEPS = 14;
+    float segLen = tFar - tNear;
+    float dt = segLen / float(STEPS);
+    float t = tNear + dt * ign;
+
+    vec3 colTop = vec3(0.86, 0.90, 0.97);
+    vec3 colMid = vec3(0.50, 0.57, 0.70);
+    vec3 colBot = vec3(0.22, 0.27, 0.38);
+    vec3 colArcane = vec3(0.38, 0.68, 0.92);
+
+    vec3 accCol = vec3(0.0);
+    float accA = 0.0;
+
+    for (int i = 0; i < STEPS; i++) {
+      vec3 p = ro + rd * t;
+      float d = sampleCloud(p);
+      if (d > 0.008) {
+        float dLit = sampleCloud(p + vec3(0.0, 0.16, -0.05));
+        float lit = clamp(exp(-dLit * 2.2) * (0.58 + 0.55 * (p.y + 0.5)), 0.0, 1.0);
+        float hMix = smoothstep(-0.45, 0.35, p.y);
+        vec3 baseCol = mix(colBot, mix(colMid, colTop, lit), hMix);
+        float frontGlow = (1.0 - smoothstep(-0.48, -0.22, p.z)) * smoothstep(-0.35, 0.25, p.y);
+        baseCol = mix(baseCol, colArcane, frontGlow * 0.22);
+
+        float stepA = 1.0 - exp(-d * dt * 7.8);
+        accCol += (1.0 - accA) * baseCol * stepA;
+        accA += (1.0 - accA) * stepA;
+        if (accA > 0.975) break;
+      }
+      t += dt;
+    }
+
+    if (accA < 0.01) discard;
+    gl_FragColor = vec4(accCol, clamp(accA, 0.0, 0.985));
+  }
+`;
 
 function getConquestPhase(nowDate = new Date()): "prep" | "live" | "results" {
   let weekday = "Mon";
@@ -191,19 +315,10 @@ export class ClubRoomScene {
   private conquestRivalGroup: THREE.Group | null = null;
   private conquestFogGroup: THREE.Group | null = null;
   private conquestFogBaseTex: THREE.CanvasTexture | null = null;
-  private conquestFogPuffs: THREE.InstancedMesh | null = null;
-  private conquestFogSeeds: Array<{
-    bx: number;
-    by: number;
-    bz: number;
-    rx: number;
-    rz: number;
-    spd: number;
-    ph: number;
-    sc: number;
-  }> = [];
+  private conquestFogVolumeMesh: THREE.Mesh | null = null;
+  private conquestFogVolumeMat: THREE.ShaderMaterial | null = null;
   private conquestFogT = 0;
-  private readonly fogDummy = new THREE.Object3D();
+  private readonly fogInvMat = new THREE.Matrix4();
   private allyBannerMesh: THREE.Mesh | null = null;
   private rivalBannerMesh: THREE.Mesh | null = null;
   private allyBannerTex: THREE.CanvasTexture | null = null;
@@ -613,113 +728,72 @@ export class ClubRoomScene {
     frontier.position.set(0, 0.002, 0);
     boardGroup.add(frontier);
 
-    // Niebla volumétrica idéntica a VR sobre la mitad rival (z > 0)
+    // Niebla volumétrica 3D real por Raymarching sobre la mitad rival (z > 0)
     const fogGroup = new THREE.Group();
     const bCv = document.createElement("canvas");
     bCv.width = 256;
-    bCv.height = 128;
+    bCv.height = 192;
     const bc = bCv.getContext("2d");
     if (bc) {
-      bc.fillStyle = "#c8cfd8";
-      bc.fillRect(0, 0, 256, 128);
-      for (let i = 0; i < 42; i++) {
-        const cx = (i * 59) % 256;
-        const cy = (i * 37) % 128;
-        const r = 24 + (i % 5) * 10;
-        const gr = bc.createRadialGradient(cx, cy, 4, cx, cy, r);
-        const bright = i % 2 === 0 ? "rgba(238,242,248,0.65)" : "rgba(154,164,178,0.52)";
-        gr.addColorStop(0, bright);
-        gr.addColorStop(1, "rgba(200,207,216,0)");
-        bc.fillStyle = gr;
-        bc.beginPath();
-        bc.arc(cx, cy, r, 0, Math.PI * 2);
-        bc.fill();
-      }
+      bc.clearRect(0, 0, 256, 192);
+      bc.save();
+      bc.translate(128, 96);
+      bc.scale(1.0, 0.72);
+      const vGr = bc.createRadialGradient(0, 0, 24, 0, 0, 128);
+      vGr.addColorStop(0.0, "rgba(90,104,132,0.92)");
+      vGr.addColorStop(0.62, "rgba(72,84,112,0.82)");
+      vGr.addColorStop(0.86, "rgba(64,76,104,0.34)");
+      vGr.addColorStop(1.0, "rgba(56,68,94,0.0)");
+      bc.fillStyle = vGr;
+      bc.beginPath();
+      bc.arc(0, 0, 128, 0, Math.PI * 2);
+      bc.fill();
+      bc.restore();
     }
     const baseTex = new THREE.CanvasTexture(bCv);
     baseTex.colorSpace = THREE.SRGBColorSpace;
-    baseTex.wrapS = THREE.RepeatWrapping;
-    baseTex.wrapT = THREE.RepeatWrapping;
     this.conquestFogBaseTex = baseTex;
     this.ownedTextures.push(baseTex);
 
-    const fogW = Math.max(1.3, sizeX + 0.02);
-    const fogD = Math.max(0.92, sizeZ * 0.5);
+    const fogW = Math.max(1.36, sizeX + 0.08);
+    const fogD = Math.max(0.96, sizeZ * 0.54);
+    const fogH = 0.44;
     const baseMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(fogW * 0.96, fogD * 0.96).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(fogW * 0.98, fogD * 0.98).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
         map: baseTex,
-        color: 0xcbd2dc,
+        color: 0xbac6da,
         transparent: true,
-        opacity: 0.92,
+        opacity: 0.9,
         depthWrite: false,
         side: THREE.DoubleSide,
       })
     );
-    baseMesh.position.set(0, 0.025, fogD * 0.5 + 0.01);
+    baseMesh.position.set(0, 0.014, fogD * 0.5 + 0.01);
     baseMesh.renderOrder = 4;
     fogGroup.add(baseMesh);
 
-    const pCv = document.createElement("canvas");
-    pCv.width = 128;
-    pCv.height = 128;
-    const pc = pCv.getContext("2d");
-    if (pc) {
-      pc.clearRect(0, 0, 128, 128);
-      const lobes: Array<[number, number, number]> = [
-        [64, 68, 44],
-        [40, 74, 30],
-        [88, 74, 30],
-        [50, 48, 28],
-        [78, 50, 26],
-        [64, 82, 32],
-      ];
-      for (const [lx, ly, lr] of lobes) {
-        const gr = pc.createRadialGradient(lx, ly, 4, lx, ly, lr);
-        gr.addColorStop(0.0, "rgba(232,238,245,0.88)");
-        gr.addColorStop(0.48, "rgba(206,214,225,0.58)");
-        gr.addColorStop(0.82, "rgba(186,196,210,0.22)");
-        gr.addColorStop(1.0, "rgba(180,190,204,0.0)");
-        pc.fillStyle = gr;
-        pc.beginPath();
-        pc.arc(lx, ly, lr, 0, Math.PI * 2);
-        pc.fill();
-      }
-    }
-    const puffTex = new THREE.CanvasTexture(pCv);
-    puffTex.colorSpace = THREE.SRGBColorSpace;
-    this.ownedTextures.push(puffTex);
-
-    const puffGeo = new THREE.PlaneGeometry(0.56, 0.42);
-    const puffMat = new THREE.MeshBasicMaterial({
-      map: puffTex,
+    const volGeo = new THREE.BoxGeometry(fogW, fogH, fogD);
+    const volMat = new THREE.ShaderMaterial({
+      vertexShader: VOLUMETRIC_FOG_VERT,
+      fragmentShader: VOLUMETRIC_FOG_FRAG,
+      uniforms: {
+        uTime: { value: 0 },
+        uDensity: { value: 1.08 },
+        uBoxSize: { value: new THREE.Vector3(fogW, fogH, fogD) },
+        uInvModel: { value: new THREE.Matrix4() },
+      },
       transparent: true,
-      opacity: 0.84,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      depthTest: true,
+      side: THREE.BackSide,
     });
-    const inst = new THREE.InstancedMesh(puffGeo, puffMat, CONQUEST_FOG_PUFFS);
-    inst.renderOrder = 5;
-    inst.frustumCulled = false;
-
-    this.conquestFogSeeds = [];
-    for (let i = 0; i < CONQUEST_FOG_PUFFS; i++) {
-      const tier = i % 3;
-      const fracX = ((i * 29 + 11) % 100) / 100;
-      const fracZ = ((i * 43 + 7) % 100) / 100;
-      this.conquestFogSeeds.push({
-        bx: (fracX - 0.5) * (fogW - 0.14),
-        by: 0.06 + tier * 0.092 + (i % 4) * 0.014,
-        bz: 0.12 + fracZ * (fogD - 0.14),
-        rx: 0.045 + (i % 4) * 0.016,
-        rz: 0.035 + (i % 3) * 0.014,
-        spd: 0.3 + (i % 5) * 0.08,
-        ph: i * 1.13,
-        sc: 0.9 + tier * 0.16 + (i % 3) * 0.09,
-      });
-    }
-    this.conquestFogPuffs = inst;
-    fogGroup.add(inst);
+    const volMesh = new THREE.Mesh(volGeo, volMat);
+    volMesh.position.set(0, fogH * 0.5, fogD * 0.5 + 0.01);
+    volMesh.renderOrder = 5;
+    this.conquestFogVolumeMesh = volMesh;
+    this.conquestFogVolumeMat = volMat;
+    fogGroup.add(volMesh);
     boardGroup.add(fogGroup);
     this.conquestFogGroup = fogGroup;
 
@@ -1383,33 +1457,18 @@ export class ClubRoomScene {
       }
     }
 
-    // Animación de niebla volumétrica sobre la mitad rival durante preparación entre semana
+    // Animación de niebla volumétrica 3D raymarched sobre la mitad rival durante preparación entre semana
     if (this.conquestFogGroup && this.conquestRivalGroup) {
       const phase = getConquestPhase();
       const fogOn = phase === "prep";
       this.conquestFogGroup.visible = fogOn;
       this.conquestRivalGroup.visible = !fogOn;
-      if (fogOn && this.conquestFogPuffs) {
+      if (fogOn && this.conquestFogVolumeMesh && this.conquestFogVolumeMat) {
         this.conquestFogT += dt;
-        const t = this.conquestFogT;
-        if (this.conquestFogBaseTex) {
-          this.conquestFogBaseTex.offset.x = Math.sin(t * 0.14) * 0.08;
-          this.conquestFogBaseTex.offset.y = (t * 0.018) % 1;
-        }
-        const camX = this.camPos.x - this.conquestCenter.x;
-        const camZ = this.camPos.z - this.conquestCenter.z;
-        for (let i = 0; i < this.conquestFogSeeds.length; i++) {
-          const s = this.conquestFogSeeds[i];
-          const px = s.bx + Math.sin(t * s.spd + s.ph) * s.rx;
-          const pz = s.bz + Math.cos(t * s.spd * 0.82 + s.ph) * s.rz;
-          const py = s.by + Math.sin(t * s.spd * 1.15 + s.ph * 0.7) * 0.018;
-          this.fogDummy.position.set(px, py, pz);
-          this.fogDummy.rotation.set(0, Math.atan2(camX - px, camZ - pz), 0);
-          this.fogDummy.scale.setScalar(s.sc * (0.94 + 0.06 * Math.sin(t * 0.6 + s.ph)));
-          this.fogDummy.updateMatrix();
-          this.conquestFogPuffs.setMatrixAt(i, this.fogDummy.matrix);
-        }
-        this.conquestFogPuffs.instanceMatrix.needsUpdate = true;
+        this.conquestFogVolumeMesh.updateMatrixWorld(false);
+        this.fogInvMat.copy(this.conquestFogVolumeMesh.matrixWorld).invert();
+        this.conquestFogVolumeMat.uniforms.uInvModel.value.copy(this.fogInvMat);
+        this.conquestFogVolumeMat.uniforms.uTime.value = this.conquestFogT;
       }
     }
 

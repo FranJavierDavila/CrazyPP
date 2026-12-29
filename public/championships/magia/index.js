@@ -358,12 +358,12 @@ const TXT = {
       'Acierto: el frasco se rompe, un humillo blanco pequeño y el ingrediente vuela al caldero. Fallo: humo OSCURO que te quita la visión 5 s.',
       'El mago SIEMPRE marca un ingrediente pendiente. Si quieres que cambie de pergamino, GOLPÉALO con la BARITA de la mano libre (gatillo): dispara por donde apunta la varita.',
     ],
-    instr_t4_t: 'PRUEBA · LA BOLA LOCA SE ESCAPA',
+    instr_t4_t: 'PRUEBA · EL MURO DE CRISTAL',
     instr_t4: [
-      '¡La pócima salió MAL y la BOLA LOCA ha escapado del laboratorio!',
-      'Devuélvela a su jaula: cada GOLPE LIMPIO llena la JAULA DE LUZ en curso (5 · 10 · 15 golpes).',
-      'Sus ESTADOS se anuncian 0,8 s antes por pictograma: GRANDE · DIMINUTA · FANTASMA · DERIVA.',
-      'Si la racha se corta EN SECO dos veces seguidas, la jaula en curso SE ROMPE. ¡Tres jaulas y vuelve al sombrero!',
+      '¡Duelo mágico contra WIZARD en 3 minutos! Destruye los 9 bloques de cristal (3×3) sobre la red.',
+      'Dispara con la BARITA de tu mano libre a los COMETAS mágicos que cruzan arriba (azul, verde o rojo) para tintar tu bola.',
+      'Solo la bola del MISMO COLOR daña cada bloque (5 impactos hasta hacerlo añicos). La bola blanca rebota sin dañar.',
+      'Si la bola cruza un hueco, WIZARD te la devuelve. Si la pierdes, vuelve en blanco desde el vórtice. ¡Con 3 o menos bloques aparece la BOMBA!',
     ],
     msg_enter: '¡NUEVO TRUCO DE MAGIA! Supera las pruebas del mago',
     cartel_new: '¡PRUEBA MÁGICA!',
@@ -427,6 +427,18 @@ const TXT = {
     wiz_cambio: '¡El mago cambia su pergamino!',
     alert20: '¡ÚLTIMOS 20 SEGUNDOS!',
     // MAGIA2 · fase 337 · «LA BOLA LOCA SE ESCAPA» (etapa 4)
+    // MAGIA4 · «EL MURO DE CRISTAL» (etapa 4)
+    cristal_start: '¡Dispara a los cometas mágicos para tintar tu bola!',
+    cristal_win: '¡MURO DE CRISTAL DESTRUIDO!',
+    cristal_lose: 'EL MURO RESISTIÓ',
+    cristal_ball_white: 'BOLA BLANCA (NEUTRA)',
+    cristal_ball_blue: '¡BOLA AZUL!',
+    cristal_ball_green: '¡BOLA VERDE!',
+    cristal_ball_red: '¡BOLA ROJA!',
+    cristal_bomb_on: '¡BLOQUE BOMBA! ¡Golpéalo con cualquier bola!',
+    cristal_bomb_boom: '¡¡REACCIÓN EN CADENA!!',
+    cristal_wrong: '¡Color incorrecto!',
+    cristal_shatter: '¡Bloque destruido!',
     escape_hud: 'CRISTALES: {n}/3 · CARGA: {r}/{m}',
     escape_start: '¡Cruza el PORTAL ×2 o golpea el escudo!',
     escape_portal_x2: '¡PORTAL ×2! Carga crítica',
@@ -451,12 +463,12 @@ const TXT = {
       'Hit: the jar breaks, a small white puff rises and the ingredient flies into the cauldron. Miss: dark SMOKE blinds you for 5 s.',
       'The wizard ALWAYS shows a needed ingredient. Want him to change his pick? STRIKE him with the free-hand WAND (trigger): the shot fires where the wand points.',
     ],
-    instr_t4_t: 'TEST · THE CRAZY BALL ESCAPES',
+    instr_t4_t: 'TEST · THE CRYSTAL WALL',
     instr_t4: [
-      'The potion went WRONG and the CRAZY BALL escaped the lab!',
-      'Return it to its cage: each CLEAN HIT fills the active LIGHT CAGE (5 · 10 · 15 hits).',
-      'Its STATES are announced 0.8 s early by a pictogram: HUGE · TINY · GHOST · DRIFT.',
-      'Two dry cuts in a row BREAK the active cage. Three cages and it returns to the hat!',
+      'Magic duel vs WIZARD in 3 minutes! Shatter all 9 crystal blocks (3×3) above the net.',
+      'Shoot the flying magic COMETS high above (blue, green or red) with your free-hand WAND to dye your ball.',
+      'Only a MATCHING color damages a block (5 hits to shatter it). The white ball bounces off harmlessly.',
+      'Through open gaps, WIZARD returns your shot. If lost, the ball resets to white at the vortex. With 3 or fewer blocks left, a BOMB appears!',
     ],
     msg_enter: 'NEW MAGIC TRICK! Pass the wizard tests',
     cartel_new: 'MAGIC TEST!',
@@ -520,6 +532,18 @@ const TXT = {
     wiz_cambio: 'The wizard changes his scroll!',
     alert20: 'LAST 20 SECONDS!',
     // MAGIA2 · fase 337 · THE CRAZY BALL ESCAPES (stage 4)
+    // MAGIA4 · «THE CRYSTAL WALL» (stage 4)
+    cristal_start: 'Shoot the magic comets to dye your ball!',
+    cristal_win: 'CRYSTAL WALL SHATTERED!',
+    cristal_lose: 'THE WALL HELD ON',
+    cristal_ball_white: 'WHITE BALL (NEUTRAL)',
+    cristal_ball_blue: 'BLUE BALL!',
+    cristal_ball_green: 'GREEN BALL!',
+    cristal_ball_red: 'RED BALL!',
+    cristal_bomb_on: 'BOMB BLOCK! Hit it with ANY ball!',
+    cristal_bomb_boom: 'CHAIN REACTION!!',
+    cristal_wrong: 'Wrong color!',
+    cristal_shatter: 'Block shattered!',
     escape_hud: 'CRYSTALS: {n}/3 · CHARGE: {r}/{m}',
     escape_start: 'Pass through the ×2 PORTAL or hit the shield!',
     escape_portal_x2: '×2 PORTAL! Critical charge',
@@ -606,6 +630,35 @@ const ESCAPE = {
   holdHeight: 0.52,
   minBounceHeight: 0.5,
   minReturnSpeed: 2.8,
+};
+
+/* MAGIA4 · «EL MURO DE CRISTAL» (etapa 4): 3×3 bloques de cristal de 3 colores
+ * con 5 estados de grietas, cometas mágicos para tintar la bola con la barita,
+ * Wizard 3D devolviendo golpes por huecos abiertos y BOMBA en cadena con ≤3. */
+const CRISTAL_CFG = {
+  timeStart: 180,          // 3 minutos máximo
+  cols: 3,
+  rows: 3,
+  blockW: 0.52,
+  blockH: 0.40,
+  blockD: 0.14,
+  blockGap: 0.025,
+  blockStates: 5,          // cristal1..cristal5
+  cometEvery: 5.0,         // ~5 s entre cometas
+  cometDur: 3.0,           // ~3 s atravesando el escenario
+  cometHitR: 0.38,         // radio generoso de impacto de la barita
+  wandCd: 0.35,
+  bombMaxAlive: 3,         // SOLO aparece cuando quedan <= 3 bloques
+  bombDur: 10.0,           // permanece ~10 s sobre un bloque
+  bombFirstDelay: 3.5,     // primer aviso rápido al llegar a <= 3 bloques
+  bombRetryDelay: 9.0,     // reaparece si no se acierta (mín. 2 veces)
+  holdHeight: 0.52,
+  alertAt: 20,
+  spawnDelay: 0.45,
+  pointsCrack: 60,
+  pointsShatter: 180,
+  pointsBomb: 500,
+  motesN: 220,
 };
 
 /* v2.71 · REGLA FIJA DE DUELOS (cualquier campeonato, siempre): el rival en
@@ -1518,6 +1571,17 @@ const POCIMA = {
   ingTex: [],              // 9 texturas de ingredientes (i1..i9)
   ready() { return this.n + this.fails >= this.total && this.total > 0; },
   glbOk() { return !!(this.caldero && this.mesa && this.barita); },
+};
+
+/* MAGIA4 · almacén de los 10 PNG + avatar 3D wizard.glb de la etapa 4. */
+const CRISTAL = {
+  n: 0, fails: 0, total: 0,
+  estados: [],             // cristal1..cristal5
+  magia: [],               // [azul, verde, roja]
+  bomba: null,
+  vortice: null,
+  wizardGlb: null,
+  ready() { return this.n + this.fails >= this.total && this.total > 0; },
 };
 
 /* Vórtice de salida (bote en espera) — reutiliza el anillo del artista
@@ -5225,6 +5289,1650 @@ function cagesIdx(locked) {
 }
 
 /* ============================================================================
+ *  MAGIA4 — «EL MURO DE CRISTAL» (etapa 4 · stage 3)
+ * ----------------------------------------------------------------------------
+ *  Mismo escenario oscuro que «La Pócima» (suelo + fondo + polvo flotando),
+ *  sin caldero, sin recetas y sin frascos. Mesa de ping-pong con red visible,
+ *  WIZARD en formato avatar 3D detrás de la mesa y muro de 3×3 bloques de
+ *  cristal de 3 colores (5 estados: cristal1..cristal5) sobre la red.
+ *  Mano libre: barita mágica que dispara a cometas fugaces (magia_azul/verde/
+ *  roja) para tintar la bola. Huecos abiertos: la bola cruza y Wizard 3D la
+ *  devuelve por un hueco. Con <=3 bloques restantes aparece la BOMBA (mín. 2
+ *  oportunidades de 10 s): cualquier bola la detona en reacción en cadena.
+ *  ============================================================================ */
+const CRISTAL_COLORS = [
+  { id: 'blue',  hex: 0x38a8ff, em: 0x0d3b66, css: '#38a8ff', msg: 'cristal_ball_blue',  es: 'AZUL',  en: 'BLUE' },
+  { id: 'green', hex: 0x2ee88a, em: 0x0b4a2a, css: '#2ee88a', msg: 'cristal_ball_green', es: 'VERDE', en: 'GREEN' },
+  { id: 'red',   hex: 0xff4458, em: 0x5c1119, css: '#ff4458', msg: 'cristal_ball_red',   es: 'ROJA',  en: 'RED' },
+];
+
+class MuroCristalMagia extends PruebaMagia {
+  constructor(ctrl) {
+    super(ctrl, 'escape');
+    this.sinSalaPrevia = true;
+    this._hudOculto = true;
+    this.ballColorIdx = -1;       // -1 = blanca neutra · 0=azul · 1=verde · 2=roja
+    this.blocks = [];
+    this.aliveCount = 9;
+    this.shatteredCount = 0;
+    this.wallZ = DIMS.tableCenterZ;
+    this.wizZ = DIMS.tableCenterZ - DIMS.tableHalfLength - 0.58;
+    // bomba (solo <= 3 bloques)
+    this.bombBlock = null;
+    this._bombT = 0;
+    this._bombCd = 0;
+    this._bombShows = 0;
+    this._bombChainQueue = [];
+    this._bombChainT = 0;
+    // cometas
+    this._comet = null;
+    this._cometCd = 1.8;
+    this._cometLastCol = -1;
+    this._cometTrail = [];
+    this._cometTrailT = 0;
+    // arco de tinte (cometa -> bola)
+    this._dyeArc = null;
+    // barita
+    this._wandInHand = null;
+    this._wandCd = 0;
+    this._wandFire = null;
+    this._wandSrc = null;
+    this._gunCoreHidden = null;
+    this._aimLine = null;
+    this._aimMat = null;
+    this._bolt = { life: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), hit: false };
+    this._boltSp = null;
+    this._boltTrailT = 0;
+    // Wizard 3D
+    this.wizGroup = null;
+    this.wizBones = null;
+    this.wizOrb = null;
+    this.wizRune = null;
+    this._wizPose = 'idle';
+    this._wizPoseT = 0;
+    this._wizCastT = 0;
+    this._wizReturned = false;
+    this._wizPassT = 0;
+    // Pools FX (Zero-GC)
+    this._shards = [];
+    this._shardTex = null;
+    this._shockRings = [];
+    this._haloT = 0;
+    this._bannerDirty = true;
+    this._bannerFlash = '';
+    this._bannerFlashCol = '#ffd257';
+    this._bannerFlashT = 0;
+    this._lostCd = 0;
+    this._customVortex = null;
+    this._qTmp = new THREE.Quaternion();
+    this._vA = new THREE.Vector3();
+    this._vB = new THREE.Vector3();
+    this._vC = new THREE.Vector3();
+    this._cPlazo = false;
+    this._cGen = 0;
+    this._roomOn = null;
+    this._roomOff = null;
+    this._floorTex = null;
+    this._fondoTex = null;
+    this._envGroup = null;
+    this._motes = null;
+    this._motePh = null;
+    this._bannerCv = null;
+    this._bannerTex = null;
+    this._bannerMesh = null;
+    this._wallGroup = null;
+    this._blockGeo = null;
+    this._edgeGeo = null;
+    this._bombGeo = null;
+    this._bombRingGeo = null;
+  }
+
+  buildCfg() {
+    return Object.assign({}, CRISTAL_CFG);
+  }
+
+  _texCristalShard() {
+    if (this._shardTex) return this._shardTex;
+    const cv = magiaCanvas(64, 64);
+    const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(240,248,255,0.95)';
+    c.strokeStyle = 'rgba(255,255,255,1)';
+    c.lineWidth = 2.5;
+    c.beginPath(); c.moveTo(30, 4); c.lineTo(54, 30); c.lineTo(26, 52); c.lineTo(12, 24); c.closePath();
+    c.fill(); c.stroke();
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    this._shardTex = t;
+    return t;
+  }
+
+  _fallbackCristalTex(state) {
+    const cv = magiaCanvas(128, 128);
+    const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(215,232,245,0.75)';
+    c.fillRect(0, 0, 128, 128);
+    c.strokeStyle = 'rgba(255,255,255,0.85)';
+    c.lineWidth = 6;
+    c.strokeRect(4, 4, 120, 120);
+    c.lineWidth = 2.5;
+    for (let k = 1; k < state; k++) {
+      c.beginPath();
+      c.moveTo(20 + k * 20, 10);
+      c.lineTo(64, 64);
+      c.lineTo(15 + k * 22, 118);
+      c.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  _fallbackRuneTex(colCss) {
+    const cv = magiaCanvas(128, 128);
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 128, 128);
+    c.strokeStyle = colCss;
+    c.lineWidth = 8;
+    c.beginPath(); c.arc(64, 64, 52, 0, Math.PI * 2); c.stroke();
+    c.fillStyle = colCss;
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const r = i % 2 === 0 ? 40 : 16;
+      const x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.closePath(); c.fill();
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  _texRuneFloor() {
+    const cv = magiaCanvas(256, 256);
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 256, 256);
+    c.strokeStyle = 'rgba(138,98,255,0.85)';
+    c.lineWidth = 5;
+    c.beginPath(); c.arc(128, 128, 112, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = 'rgba(92,216,255,0.7)';
+    c.lineWidth = 3;
+    c.beginPath(); c.arc(128, 128, 86, 0, Math.PI * 2); c.stroke();
+    c.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      const x = 128 + Math.cos(a) * 96, y = 128 + Math.sin(a) * 96;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.closePath(); c.stroke();
+    const gr = c.createRadialGradient(128, 128, 8, 128, 128, 116);
+    gr.addColorStop(0, 'rgba(120,76,255,0.38)');
+    gr.addColorStop(0.65, 'rgba(72,46,168,0.12)');
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = gr;
+    c.beginPath(); c.arc(128, 128, 116, 0, Math.PI * 2); c.fill();
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+
+  _buildScene() {
+    const g = this.game;
+    SC = sceneConfig();
+    this.wallZ = DIMS.tableCenterZ;
+    this.wizZ = DIMS.tableCenterZ - DIMS.tableHalfLength - 0.58;
+
+    // 1) MISMO ENTORNO OSCURO QUE LA ETAPA 2 (suelo.png + fondo.webp + polvo)
+    this._envGroup = new THREE.Group();
+    const floorCv = magiaCanvas(1024, 1024);
+    const fc = floorCv.getContext('2d');
+    fc.fillStyle = '#050508';
+    fc.fillRect(0, 0, 1024, 1024);
+    const sueloT = POCIMA.tex.suelo;
+    if (sueloT && sueloT.image) {
+      const tile = 224;
+      for (let ty = 0; ty < 1024; ty += tile) {
+        for (let tx = 0; tx < 1024; tx += tile) {
+          fc.drawImage(sueloT.image, tx, ty, tile, tile);
+        }
+      }
+      const vg = fc.createRadialGradient(512, 512, 290, 512, 512, 430);
+      vg.addColorStop(0, 'rgba(5,5,8,0)');
+      vg.addColorStop(0.55, 'rgba(5,5,8,0.5)');
+      vg.addColorStop(1, 'rgba(5,5,8,1)');
+      fc.fillStyle = vg;
+      fc.fillRect(0, 0, 1024, 1024);
+    }
+    this._floorTex = new THREE.CanvasTexture(floorCv);
+    this._floorTex.colorSpace = THREE.SRGBColorSpace;
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(20, 16),
+      new THREE.MeshBasicMaterial({ map: this._floorTex }),
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(0, 0, -3.5);
+    this._envGroup.add(floor);
+
+    const fondoCv = magiaCanvas(1024, 384);
+    const bc = fondoCv.getContext('2d');
+    bc.fillStyle = '#040407';
+    bc.fillRect(0, 0, 1024, 384);
+    const fondoT = POCIMA.tex.fondo;
+    if (fondoT && fondoT.image) {
+      bc.drawImage(fondoT.image, 0, 0, 1024, 384);
+      const banda = (bx, by, bw, bh, x0, y0, x1, y1) => {
+        const gr = bc.createLinearGradient(x0, y0, x1, y1);
+        gr.addColorStop(0, 'rgba(4,4,7,1)');
+        gr.addColorStop(1, 'rgba(4,4,7,0)');
+        bc.fillStyle = gr;
+        bc.fillRect(bx, by, bw, bh);
+      };
+      banda(0, 0, 190, 384, 0, 0, 190, 0);
+      banda(834, 0, 190, 384, 1024, 0, 834, 0);
+      banda(0, 0, 1024, 130, 0, 0, 0, 130);
+      banda(0, 285, 1024, 99, 0, 384, 0, 285);
+    }
+    this._fondoTex = new THREE.CanvasTexture(fondoCv);
+    this._fondoTex.colorSpace = THREE.SRGBColorSpace;
+    const fondo = new THREE.Mesh(
+      new THREE.PlaneGeometry(13, 4.875),
+      new THREE.MeshBasicMaterial({ map: this._fondoTex }),
+    );
+    fondo.position.set(0, 2.1, -7.5);
+    this._envGroup.add(fondo);
+
+    // Polvo arcano flotante (AAA-3: map obligatorio)
+    const motesN = this.L.motesN || 220;
+    const mPos = new Float32Array(motesN * 3);
+    this._motePh = new Float32Array(motesN);
+    for (let i = 0; i < motesN; i++) {
+      mPos[i * 3] = (Math.random() - 0.5) * 7.2;
+      mPos[i * 3 + 1] = 0.25 + Math.random() * 2.65;
+      mPos[i * 3 + 2] = 0.2 - Math.random() * 5.8;
+      this._motePh[i] = Math.random() * Math.PI * 2;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
+    const moteMat = new THREE.PointsMaterial({
+      map: softTexture(), size: 0.055, transparent: true, opacity: 0.52,
+      color: 0xa296ff, blending: THREE.AdditiveBlending,
+      depthWrite: false, sizeAttenuation: true,
+    });
+    this._motes = new THREE.Points(moteGeo, moteMat);
+    this._envGroup.add(this._motes);
+    this._envGroup.visible = false;
+    g.rig.add(this._envGroup);
+
+    // 2) WIZARD 3D (wizard.glb) alineado en el centro tras la mesa
+    this._buildWizard3D();
+
+    // 3) MURO DE CRISTAL 3×3 sobre la red
+    this._wallGroup = new THREE.Group();
+    const bW = this.L.blockW || 0.52;
+    const bH = this.L.blockH || 0.40;
+    const bD = this.L.blockD || 0.14;
+    const gap = this.L.blockGap || 0.025;
+    this._blockGeo = new THREE.BoxGeometry(bW, bH, bD);
+    this._edgeGeo = new THREE.EdgesGeometry(this._blockGeo);
+    this._bombGeo = new THREE.PlaneGeometry(bH * 0.78, bH * 0.78);
+    this._bombRingGeo = new THREE.RingGeometry(bH * 0.37, bH * 0.44, 28);
+    const yBase = DIMS.tableTopY + (DIMS.netHeight || 0.1525) + 0.04 + bH * 0.5;
+    this.blocks = [];
+    for (let r = 0; r < 3; r++) {
+      for (let col = 0; col < 3; col++) {
+        const bx = (col - 1) * (bW + gap);
+        const by = yBase + r * (bH + gap);
+        const grp = new THREE.Group();
+        grp.position.set(bx, by, this.wallZ);
+        const mat = new THREE.MeshLambertMaterial({
+          map: CRISTAL.estados[0] || this._fallbackCristalTex(1),
+          color: 0xffffff,
+          emissive: 0x112233,
+          emissiveIntensity: 0.48,
+          transparent: true,
+          opacity: 0.90,
+        });
+        const mesh = new THREE.Mesh(this._blockGeo, mat);
+        grp.add(mesh);
+        const edgeMat = new THREE.LineBasicMaterial({
+          color: 0xffffff, transparent: true, opacity: 0.55,
+        });
+        const edges = new THREE.LineSegments(this._edgeGeo, edgeMat);
+        edges.scale.setScalar(1.008);
+        grp.add(edges);
+        const bombMat = new THREE.MeshBasicMaterial({
+          map: CRISTAL.bomba || this._fallbackRuneTex('#ff7b24'),
+          transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        });
+        const bombPlane = new THREE.Mesh(this._bombGeo, bombMat);
+        bombPlane.position.set(0, 0, bD * 0.5 + 0.012);
+        bombPlane.visible = false;
+        grp.add(bombPlane);
+        const bombRingMat = new THREE.MeshBasicMaterial({
+          color: 0xffd257, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false,
+        });
+        const bombRing = new THREE.Mesh(this._bombRingGeo, bombRingMat);
+        bombRing.position.set(0, 0, bD * 0.5 + 0.008);
+        bombRing.visible = false;
+        grp.add(bombRing);
+        this._wallGroup.add(grp);
+        this.blocks.push({
+          grp, mesh, mat, edgeMat, bombPlane, bombRing,
+          row: r, col,
+          pos: new THREE.Vector3(bx, by, this.wallZ),
+          w: bW, h: bH, d: bD,
+          colorIdx: 0, state: 1, alive: true,
+          hitFlash: 0, recoilZ: 0, cd: 0, isBomb: false,
+        });
+      }
+    }
+    this._wallGroup.visible = false;
+    g.rig.add(this._wallGroup);
+
+    // 4) BANNER SUPERIOR: CRONO + BLOQUES + COLOR DE BOLA (SIN RECETAS)
+    this._bannerCv = magiaCanvas(1024, 180);
+    this._bannerTex = new THREE.CanvasTexture(this._bannerCv);
+    this._bannerTex.colorSpace = THREE.SRGBColorSpace;
+    this._bannerMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.65, 0.466),
+      new THREE.MeshBasicMaterial({ map: this._bannerTex, transparent: true, depthWrite: false }),
+    );
+    this._bannerMesh.position.set(0, 2.74, this.wallZ - 1.35);
+    this._bannerMesh.visible = false;
+    g.rig.add(this._bannerMesh);
+
+    // 5) COMETA MÁGICO (diana fugaz en la parte alta detrás del muro)
+    const cometGrp = new THREE.Group();
+    const cometMat = new THREE.MeshBasicMaterial({
+      map: CRISTAL.magia[0] || this._fallbackRuneTex('#38a8ff'),
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const cometMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.48), cometMat);
+    cometGrp.add(cometMesh);
+    const cometGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0x38a8ff, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.72,
+    }));
+    cometGlow.scale.setScalar(0.95);
+    cometGrp.add(cometGlow);
+    cometGrp.visible = false;
+    g.rig.add(cometGrp);
+    this._comet = {
+      grp: cometGrp, mesh: cometMesh, mat: cometMat, glow: cometGlow,
+      active: false, colorIdx: 0, t: 0, dur: 3.0, dir: 1, baseY: 2.6, amp: 0.16, z: this.wallZ - 1.35,
+      pos: new THREE.Vector3(),
+    };
+
+    // Estela de estrellitas del cometa (28 sprites aditivos Zero-GC)
+    const stTex = starTexture();
+    this._cometTrail = [];
+    for (let i = 0; i < 28; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: stTex, color: 0x38a8ff, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._cometTrail.push({ life: 0, maxLife: 0.55, sp, vx: 0, vy: 0 });
+    }
+
+    // Arco de energía (cometa -> bola al tintar)
+    const dyeSp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: stTex, color: 0x38a8ff, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    dyeSp.scale.setScalar(0.28);
+    dyeSp.visible = false;
+    g.rig.add(dyeSp);
+    this._dyeArc = { life: 0, sp: dyeSp, from: new THREE.Vector3(), to: new THREE.Vector3(), colorIdx: 0 };
+
+    // 6) VÓRTICE DE REAPARICIÓN (vortice.png limpio sin damero)
+    const vGrp = new THREE.Group();
+    const vDisc = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 0.62),
+      new THREE.MeshBasicMaterial({
+        map: CRISTAL.vortice || this._fallbackRuneTex('#ffd257'),
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0,
+      }),
+    );
+    vDisc.rotation.x = -Math.PI / 2;
+    vGrp.add(vDisc);
+    const vGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0xffc84a, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    vGlow.scale.setScalar(0.75);
+    vGrp.add(vGlow);
+    vGrp.visible = false;
+    g.rig.add(vGrp);
+    this._customVortex = { grp: vGrp, disc: vDisc, glow: vGlow, t: -1, delay: 0 };
+
+    // 7) RAYO / PROYECTIL DE LA BARITA
+    this._boltSp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0xb89cff, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    this._boltSp.scale.setScalar(0.16);
+    this._boltSp.visible = false;
+    g.rig.add(this._boltSp);
+
+    // 8) POOLS DE ESQUIRLAS DE CRISTAL + ONDAS DE CHOQUE
+    const shTex = this._texCristalShard();
+    this._shards = [];
+    for (let i = 0; i < 42; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: shTex, color: 0xffffff, transparent: true,
+        depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._shards.push({ life: 0, maxLife: 0.7, sp, vel: new THREE.Vector3(), spin: 0 });
+    }
+    this._shockRings = [];
+    const srGeo = new THREE.RingGeometry(0.10, 0.16, 28);
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(
+        srGeo,
+        new THREE.MeshBasicMaterial({
+          color: 0xffffff, transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        }),
+      );
+      m.visible = false;
+      g.rig.add(m);
+      this._shockRings.push({ life: 0, maxLife: 0.45, mesh: m });
+    }
+  }
+
+  _buildWizard3D() {
+    const g = this.game;
+    const wGrp = new THREE.Group();
+    wGrp.position.set(0, 0.004, this.wizZ);
+    const rune = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.45, 1.45).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        map: this._texRuneFloor(), transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, opacity: 0.72,
+      }),
+    );
+    rune.position.y = 0.012;
+    wGrp.add(rune);
+    this.wizRune = rune;
+
+    this.wizBones = null;
+    if (CRISTAL.wizardGlb) {
+      const clone = CRISTAL.wizardGlb.clone(true);
+      const box = new THREE.Box3().setFromObject(clone);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const s = 1.78 / Math.max(0.01, size.y);
+      clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
+      clone.scale.setScalar(s);
+      const bones = {};
+      clone.traverse((o) => {
+        const nm = String((o.userData && o.userData.name) || o.name || '');
+        if (nm.includes('RightArm') && !nm.includes('Fore')) bones.rArm = o;
+        else if (nm.includes('RightForeArm')) bones.rFore = o;
+        else if (nm.includes('LeftArm') && !nm.includes('Fore')) bones.lArm = o;
+        else if (nm.includes('LeftForeArm')) bones.lFore = o;
+        else if (nm.endsWith('Head')) bones.head = o;
+        else if (nm.endsWith('Spine')) bones.spine = o;
+        if (o.isMesh && o.material) {
+          o.castShadow = false;
+          o.receiveShadow = false;
+        }
+      });
+      this.wizBones = bones;
+      wGrp.add(clone);
+    } else {
+      const wizFallback = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: POCIMA.tex.wizRec || null, color: 0xc2a8ff, transparent: true, depthWrite: false,
+      }));
+      wizFallback.scale.set(1.35, 1.55, 1);
+      wizFallback.position.y = 0.92;
+      wGrp.add(wizFallback);
+    }
+    const orb = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: softTexture(), color: 0xa27bff, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.78,
+    }));
+    orb.scale.setScalar(0.32);
+    orb.position.set(0.42, 1.25, 0.36);
+    wGrp.add(orb);
+    this.wizOrb = orb;
+
+    wGrp.visible = false;
+    g.rig.add(wGrp);
+    this.wizGroup = wGrp;
+  }
+
+  _hideScene() {
+    if (this._envGroup) this._envGroup.visible = false;
+    if (this.wizGroup) this.wizGroup.visible = false;
+    if (this._wallGroup) this._wallGroup.visible = false;
+    if (this._bannerMesh) this._bannerMesh.visible = false;
+    if (this._comet) this._comet.grp.visible = false;
+    if (this._cometTrail) for (const s of this._cometTrail) { s.life = 0; s.sp.visible = false; }
+    if (this._dyeArc) { this._dyeArc.life = 0; this._dyeArc.sp.visible = false; }
+    if (this._customVortex) { this._customVortex.grp.visible = false; this._customVortex.t = -1; }
+    if (this._boltSp) this._boltSp.visible = false;
+    if (this._shards) for (const s of this._shards) { s.life = 0; s.sp.visible = false; }
+    if (this._shockRings) for (const r of this._shockRings) { r.life = 0; r.mesh.visible = false; }
+  }
+
+  _disposeScene() {
+    const g = this.game;
+    const kill = (o) => {
+      if (!o) return;
+      g.rig.remove(o);
+      o.traverse((m2) => {
+        if (m2.geometry) m2.geometry.dispose();
+        if (m2.material) {
+          if (m2.material.map && m2.material.map.dispose) m2.material.map.dispose();
+          m2.material.dispose();
+        }
+      });
+    };
+    kill(this._envGroup); this._envGroup = null;
+    if (this._floorTex) { this._floorTex.dispose(); this._floorTex = null; }
+    if (this._fondoTex) { this._fondoTex.dispose(); this._fondoTex = null; }
+    kill(this.wizGroup); this.wizGroup = null; this.wizBones = null; this.wizOrb = null; this.wizRune = null;
+    if (this._wallGroup) { g.rig.remove(this._wallGroup); this._wallGroup = null; }
+    if (this._blockGeo) { this._blockGeo.dispose(); this._blockGeo = null; }
+    if (this._edgeGeo) { this._edgeGeo.dispose(); this._edgeGeo = null; }
+    if (this._bombGeo) { this._bombGeo.dispose(); this._bombGeo = null; }
+    if (this._bombRingGeo) { this._bombRingGeo.dispose(); this._bombRingGeo = null; }
+    for (const b of this.blocks) {
+      b.mat.dispose(); b.edgeMat.dispose(); b.bombPlane.material.dispose(); b.bombRing.material.dispose();
+    }
+    this.blocks = [];
+    kill(this._bannerMesh); this._bannerMesh = null;
+    if (this._bannerTex) { this._bannerTex.dispose(); this._bannerTex = null; }
+    if (this._comet) { kill(this._comet.grp); this._comet = null; }
+    if (this._cometTrail) { for (const s of this._cometTrail) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._cometTrail = []; }
+    if (this._dyeArc) { g.rig.remove(this._dyeArc.sp); this._dyeArc.sp.material.dispose(); this._dyeArc = null; }
+    if (this._customVortex) { kill(this._customVortex.grp); this._customVortex = null; }
+    if (this._boltSp) { g.rig.remove(this._boltSp); this._boltSp.material.dispose(); this._boltSp = null; }
+    if (this._shards) { for (const s of this._shards) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._shards = []; }
+    if (this._shardTex) { this._shardTex.dispose(); this._shardTex = null; }
+    if (this._shockRings) {
+      for (const r of this._shockRings) { g.rig.remove(r.mesh); r.mesh.material.dispose(); }
+      if (this._shockRings[0]) this._shockRings[0].mesh.geometry.dispose();
+      this._shockRings = [];
+    }
+  }
+
+  _wandMount(on) {
+    const g = this.game;
+    if (!g.gunMounts) return;
+    const fh = 1 - g.paddleHand;
+    const gm = g.gunMounts[fh];
+    if (on) {
+      if (!POCIMA.barita || !gm) return;
+      if (this._wandInHand) return;
+      if (!this._gunCoreHidden) this._gunCoreHidden = [];
+      for (const ch of gm.children) {
+        if (ch.visible) { ch.visible = false; this._gunCoreHidden.push(ch); }
+      }
+      const root = new THREE.Group();
+      const model = POCIMA.barita.clone(true);
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      model.position.set(-center.x, -center.y, -center.z);
+      root.add(model);
+      const axes = [size.x, size.y, size.z];
+      let ai = 0;
+      for (let k = 1; k < 3; k++) if (axes[k] > axes[ai]) ai = k;
+      if (ai === 0) root.rotation.y = Math.PI / 2;
+      else if (ai === 1) root.rotation.x = -Math.PI / 2;
+      else root.rotation.y = Math.PI;
+      root.scale.setScalar(0.36 / Math.max(0.001, axes[ai]));
+      // Línea guía mágica sutil desde la punta de la barita
+      const aimGeo = new THREE.CylinderGeometry(0.003, 0.003, 4.8, 6, 1, true);
+      aimGeo.rotateX(Math.PI / 2);
+      aimGeo.translate(0, 0, -2.58);
+      this._aimMat = new THREE.MeshBasicMaterial({
+        color: 0xb89cff, transparent: true, opacity: 0.25,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      });
+      this._aimLine = new THREE.Mesh(aimGeo, this._aimMat);
+      root.add(this._aimLine);
+      gm.add(root);
+      gm.visible = true;
+      this._wandInHand = { mount: gm, root, len2: 0.18 };
+      if (!this._wandFire && g.renderer && g.renderer.xr) {
+        this._wandFire = () => this._wandShot();
+        try {
+          this._wandSrc = g.renderer.xr.getController(fh);
+          this._wandSrc.addEventListener('selectstart', this._wandFire);
+        } catch (e) { this._wandSrc = null; }
+      }
+    } else {
+      if (this._wandSrc && this._wandFire) {
+        try { this._wandSrc.removeEventListener('selectstart', this._wandFire); } catch (e) { /* */ }
+      }
+      this._wandSrc = null;
+      this._wandFire = null;
+      if (this._aimLine) {
+        this._aimLine.geometry.dispose();
+        this._aimMat?.dispose();
+        this._aimLine = null; this._aimMat = null;
+      }
+      if (this._wandInHand) {
+        this._wandInHand.mount.remove(this._wandInHand.root);
+        this._wandInHand = null;
+      }
+      if (gm) gm.visible = false;
+      if (this._gunCoreHidden) {
+        for (const ch of this._gunCoreHidden) ch.visible = true;
+        this._gunCoreHidden = null;
+      }
+    }
+  }
+
+  _wandRay() {
+    const w = this._wandInHand;
+    if (!w) return null;
+    w.root.updateMatrixWorld(true);
+    w.root.getWorldQuaternion(this._qTmp);
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this._qTmp).normalize();
+    const pos = new THREE.Vector3().setFromMatrixPosition(w.root.matrixWorld).addScaledVector(dir, 0.20);
+    return { pos, dir };
+  }
+
+  _cameraRay() {
+    const g = this.game;
+    try {
+      const cam = g.camera;
+      if (!cam) return null;
+      return {
+        pos: new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld),
+        dir: cam.getWorldDirection(new THREE.Vector3()).normalize(),
+      };
+    } catch (e) { return null; }
+  }
+
+  _ocultaSala() {
+    const c = this.ctrl;
+    if (!c) return;
+    if (c.map && c.map.group && c.map.group.visible) c.map.group.visible = false;
+    const rv = c.rival;
+    if (rv) {
+      if (rv.sprite && rv.sprite.visible) rv.sprite.visible = false;
+      if (rv.gift && rv.gift.visible) rv.gift.visible = false;
+      if (rv.stars && rv.stars.visible) rv.stars.visible = false;
+    }
+    if (c.rankPanel && c.rankPanel.group && c.rankPanel.group.visible) c.rankPanel.group.visible = false;
+    if (c.cartel && c.cartel.group && c.cartel.group.visible) c.cartel.group.visible = false;
+    if (c.powerSign && c.powerSign.group && c.powerSign.group.visible) c.powerSign.group.visible = false;
+    if (c.trophyGroup && c.trophyGroup.visible) c.trophyGroup.visible = false;
+  }
+
+  start() {
+    if (!this._cPlazo && (!CRISTAL.ready() || !POCIMA.ready())) {
+      this._cGen = (this._cGen || 0) + 1;
+      const gen = this._cGen;
+      const t0 = performance.now();
+      const waitFn = () => {
+        if (gen !== this._cGen) return;
+        if ((CRISTAL.ready() && POCIMA.ready()) || performance.now() - t0 > 10000) {
+          this._cPlazo = !(CRISTAL.ready() && POCIMA.ready());
+          this.start();
+        } else setTimeout(waitFn, 120);
+      };
+      waitFn();
+      return;
+    }
+    this._cPlazo = false;
+    super.start();
+  }
+
+  reenter() {
+    if (!this.active) return;
+    super.reenter();
+    const g = this.game;
+    g.tableGroup.visible = true;
+    for (const m of this._netParts || []) m.visible = true;
+    if (g.roomGroup) {
+      g.roomGroup.visible = false;
+      for (const k of g.roomGroup.children) if (k.visible) k.visible = false;
+    }
+    this._ocultaSala();
+  }
+
+  _startPlayExtra() {
+    const g = this.game;
+    this.time = this.L.timeStart || 180;
+    this.score = 0;
+    this.fallos = 0;
+    this.ballColorIdx = -1;
+    this.aliveCount = 9;
+    this.shatteredCount = 0;
+    this.bombBlock = null;
+    this._bombT = 0;
+    this._bombCd = 0;
+    this._bombShows = 0;
+    this._bombChainQueue = [];
+    this._bombChainT = 0;
+    this._cometCd = 1.8;
+    this._cometLastCol = -1;
+    this._wizCastT = 0;
+    this._wizPose = 'idle';
+    this._wizPoseT = 0;
+    this._wizReturned = false;
+    this._wizPassT = 0;
+    this._wandCd = 0;
+    this._lostCd = 0;
+    this._hold = false;
+    this._waiting = true;
+    this.spawnCd = 0.4;
+    this._hasPrevBall = false;
+
+    // Barajar 3 azules + 3 verdes + 3 rojas para los 9 bloques
+    const bag = [0, 0, 0, 1, 1, 1, 2, 2, 2];
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      const t = bag[i]; bag[i] = bag[j]; bag[j] = t;
+    }
+    for (let i = 0; i < this.blocks.length; i++) {
+      const b = this.blocks[i];
+      b.colorIdx = bag[i];
+      b.state = 1;
+      b.alive = true;
+      b.isBomb = false;
+      b.hitFlash = 0;
+      b.recoilZ = 0;
+      b.cd = 0;
+      const colInfo = CRISTAL_COLORS[b.colorIdx];
+      b.mat.map = CRISTAL.estados[0] || this._fallbackCristalTex(1);
+      b.mat.color.setHex(colInfo.hex);
+      b.mat.emissive.setHex(colInfo.em);
+      b.mat.emissiveIntensity = 0.48;
+      b.mat.needsUpdate = true;
+      b.edgeMat.color.setHex(colInfo.hex);
+      b.edgeMat.opacity = 0.65;
+      b.bombPlane.visible = false;
+      b.bombRing.visible = false;
+      b.grp.visible = true;
+      b.grp.position.copy(b.pos);
+    }
+
+    // Mostrar escena oscura + mesa + red + Wizard 3D + muro + banner
+    if (this._envGroup) this._envGroup.visible = true;
+    if (this.wizGroup) this.wizGroup.visible = true;
+    if (this._wallGroup) this._wallGroup.visible = true;
+    if (this._bannerMesh) this._bannerMesh.visible = true;
+    if (this.hudGroup) this.hudGroup.visible = false;
+    if (this._vortex) this._vortex.grp.visible = false;
+
+    g.tableGroup.visible = true;
+    for (const m of this._netParts || []) m.visible = true;
+    g.ball.ignoreNet = false;
+    if (g.roomGroup) {
+      if (!this._roomOn) {
+        this._roomOn = [];
+        this._roomOff = [];
+        for (const k of g.roomGroup.children) (k.visible ? this._roomOn : this._roomOff).push(k);
+      }
+      g.roomGroup.visible = false;
+    }
+    g.champDecorHidden = true;
+    this._ocultaSala();
+    this._wandMount(true);
+    this._applyBallColor();
+    this._flashBanner(tx('cristal_start'), '#ffd257', 2.8);
+    this._bannerDirty = true;
+  }
+
+  stop() {
+    this._cGen = (this._cGen || 0) + 1;
+    this._wandMount(false);
+    super.stop();
+    const g = this.game;
+    if (g.roomGroup) {
+      g.roomGroup.visible = true;
+      if (this._roomOn) {
+        for (const k of this._roomOn) k.visible = true;
+        for (const k of g.roomGroup.children) if (!this._roomOff.includes(k)) k.visible = true;
+        this._roomOn = null; this._roomOff = null;
+      }
+    }
+    g.champDecorHidden = false;
+    const c = this.ctrl;
+    if (c) {
+      if (c.rival && c.rival.sprite) c.rival.sprite.visible = true;
+      if (c.rankPanel && c.rankPanel.group) c.rankPanel.group.visible = true;
+      if (c.map && c.map.group) { c.map.group.visible = true; if (c.map.refresh) c.map.refresh(); }
+    }
+  }
+
+  step(dt) {
+    super.step(dt);
+    if (this.active && this.inited && this.sinSalaPrevia) this._ocultaSala();
+  }
+
+  trigger() {
+    if (this.phase === 'intro') this.phaseT = 0;
+    else if (this.phase === 'cierre') this.phaseT = Math.min(this.phaseT, 0.5);
+    else if (this.phase === 'play') this._wandShot();
+  }
+
+  _ballColor() { return this.ballColorIdx >= 0 ? CRISTAL_COLORS[this.ballColorIdx].hex : 0xffffff; }
+  _ballEmissive() { return this.ballColorIdx >= 0 ? CRISTAL_COLORS[this.ballColorIdx].em : 0x222230; }
+  _trailColor() { return this._ballColor(); }
+
+  _applyBallColor() {
+    const g = this.game;
+    const m = g.ballMesh;
+    if (m && m.material) {
+      m.material.color.setHex(this._ballColor());
+      if (m.material.emissive) {
+        m.material.emissive.setHex(this._ballEmissive());
+        m.material.emissiveIntensity = this.ballColorIdx >= 0 ? 0.55 : 0.14;
+      }
+    }
+    this._bannerDirty = true;
+  }
+
+  _spawnBall() {
+    const g = this.game;
+    this.ballColorIdx = -1; // Al perderse/empezar, vuelve a blanco neutro
+    this._applyBallColor();
+    this._wizReturned = false;
+    this._wizPassT = 0;
+    const px = 0;
+    const pz = SC.tableNearZ - 0.38;
+    const py = SC.topY + 0.14;
+    this._spawnPos = this._spawnPos || new THREE.Vector3();
+    this._spawnPos.set(px, py, pz);
+    const v = this._customVortex;
+    if (v) {
+      v.grp.position.set(px, SC.topY + 0.04, pz);
+      v.t = 0;
+      v.delay = 0.24;
+      v.grp.visible = true;
+    }
+    g.ball.vel.set(0, 0, 0);
+    g.ball.spin.set(0, 0, 0);
+    g.ball.pos.copy(this._spawnPos);
+    if (g.ball.__exPrev) g.ball.__exPrev.copy(g.ball.pos);
+    g.ballMesh.visible = false;
+    this._waiting = true;
+    this.spawnCd = 1e9;
+    this._hasPrevBall = false;
+  }
+
+  _vortexStep(dt) {
+    const v = this._customVortex;
+    if (!v || v.t < 0) return;
+    const g = this.game;
+    v.t += dt;
+    v.disc.rotation.z += dt * 4.2;
+    const k = Math.min(1, v.t / 0.24);
+    v.disc.material.opacity = k * 0.96;
+    v.glow.material.opacity = k * 0.72;
+    if (v.delay > 0) {
+      v.delay -= dt;
+      if (v.delay <= 0) {
+        g.ball.pos.set(this._spawnPos.x, SC.topY + DIMS.ballRadius, this._spawnPos.z);
+        g.ball.vel.set(0, 0, 0);
+        this._hold = true;
+        this._holdT = 0;
+        this._hasPrevBall = false;
+        g.ballMesh.visible = true;
+        g.ballMesh.position.copy(g.ball.pos);
+        v.delay = -1;
+        this._waiting = false;
+        this._applyBallColor();
+        g.audio.playOsc(520, 1180, 0.14, 'sine', 0.14, 0);
+        if (g.renderer.xr.isPresenting) g.haptic(g.ballHand, 0.25, 60);
+      }
+    }
+    if (v.t > 0.65) {
+      const fade = Math.max(0, 1 - (v.t - 0.65) / 0.3);
+      v.disc.material.opacity = fade * 0.96;
+      v.glow.material.opacity = fade * 0.72;
+      if (v.t > 0.95) { v.grp.visible = false; v.t = -1; }
+    }
+  }
+
+  _sndGlassHit(match, shatter) {
+    const g = this.game;
+    try {
+      if (shatter) {
+        for (let k = 0; k < 6; k++) {
+          g.audio.playOsc(1600 + Math.random() * 2800, 700 + Math.random() * 1400,
+            0.06 + Math.random() * 0.05, 'sine', 0.13, k * 0.015);
+        }
+        g.audio.playNoise(0.22, 3900, 1.0, 0.18, 0);
+        g.audio.playOsc(240, 110, 0.12, 'triangle', 0.16, 0);
+      } else if (match) {
+        g.audio.playOsc(1950, 1320, 0.09, 'sine', 0.16, 0);
+        g.audio.playOsc(2760, 1980, 0.07, 'triangle', 0.11, 0.02);
+        g.audio.playNoise(0.09, 4400, 1.5, 0.10, 0);
+      } else {
+        g.audio.playOsc(1240, 1080, 0.06, 'sine', 0.12, 0);
+        g.audio.playOsc(2180, 1860, 0.04, 'triangle', 0.07, 0.01);
+      }
+    } catch (e) { /* audio nunca rompe la prueba */ }
+  }
+
+  _spawnShards(pos, colorHex, count = 16) {
+    let left = count;
+    for (const s of this._shards) {
+      if (s.life > 0 || left <= 0) continue;
+      left--;
+      s.maxLife = 0.55 + Math.random() * 0.35;
+      s.life = s.maxLife;
+      s.sp.visible = true;
+      s.sp.material.color.setHex(colorHex);
+      s.sp.material.opacity = 1;
+      s.sp.material.rotation = Math.random() * 6.28;
+      s.sp.position.set(
+        pos.x + (Math.random() - 0.5) * 0.36,
+        pos.y + (Math.random() - 0.5) * 0.28,
+        pos.z + (Math.random() - 0.5) * 0.12,
+      );
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 0.8 + Math.random() * 1.9;
+      s.vel.set(Math.cos(ang) * spd, 1.0 + Math.random() * 1.8, (Math.random() - 0.3) * 2.2);
+      s.spin = (Math.random() - 0.5) * 16;
+      s.sp.scale.setScalar(0.065 + Math.random() * 0.055);
+    }
+  }
+
+  _spawnShock(pos, colorHex, scale = 1.0) {
+    for (const r of this._shockRings) {
+      if (r.life > 0) continue;
+      r.maxLife = 0.42;
+      r.life = r.maxLife;
+      r.mesh.visible = true;
+      r.mesh.position.set(pos.x, pos.y, pos.z + 0.08);
+      r.mesh.material.color.setHex(colorHex);
+      r.mesh.material.opacity = 0.92;
+      r.mesh.scale.setScalar(0.45 * scale);
+      return;
+    }
+  }
+
+  _flashBanner(msg, col, dur) {
+    this._bannerFlash = msg;
+    this._bannerFlashCol = col || '#ffd257';
+    this._bannerFlashT = dur || 1.8;
+    this._bannerDirty = true;
+  }
+
+  _paintBanner() {
+    const c = this._bannerCv.getContext('2d');
+    c.clearRect(0, 0, 1024, 180);
+    c.fillStyle = 'rgba(12,10,28,0.88)';
+    c.strokeStyle = this.time <= (this.L.alertAt || 20) ? '#ff6b6b' : 'rgba(148,118,255,0.72)';
+    c.lineWidth = 6;
+    this._roundRect(c, 8, 8, 1008, 164, 28);
+    c.fill(); c.stroke();
+
+    // Reloj grande a la izquierda
+    const mm = Math.floor(Math.max(0, this.time) / 60);
+    const ss = Math.floor(Math.max(0, this.time) % 60);
+    c.textAlign = 'left'; c.textBaseline = 'middle';
+    c.fillStyle = this.time <= (this.L.alertAt || 20) ? '#ff7b7b' : '#ffffff';
+    c.font = '900 72px system-ui, sans-serif';
+    c.fillText(`${mm}:${String(ss).padStart(2, '0')}`, 42, 92);
+
+    // Bloques restantes por color en el centro
+    c.textAlign = 'center';
+    c.fillStyle = '#cbd5e1';
+    c.font = '800 30px system-ui, sans-serif';
+    c.fillText(`${this.aliveCount}/9`, 430, 56);
+    const counts = [0, 0, 0];
+    for (const b of this.blocks) if (b.alive) counts[b.colorIdx]++;
+    for (let i = 0; i < 3; i++) {
+      const px = 340 + i * 90;
+      c.fillStyle = CRISTAL_COLORS[i].css;
+      c.beginPath(); c.arc(px, 114, 18, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff';
+      c.font = '900 24px system-ui, sans-serif';
+      c.fillText(String(counts[i]), px, 115);
+    }
+
+    // Color de bola actual a la derecha
+    const bCol = this.ballColorIdx >= 0 ? CRISTAL_COLORS[this.ballColorIdx] : null;
+    c.fillStyle = bCol ? bCol.css : '#ffffff';
+    c.beginPath(); c.arc(690, 68, 22, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = 3; c.stroke();
+    c.textAlign = 'left';
+    c.fillStyle = bCol ? bCol.css : '#e2e8f0';
+    c.font = '800 28px system-ui, sans-serif';
+    const bLabel = bCol ? (TL === 'en' ? bCol.en : bCol.es) : (TL === 'en' ? 'WHITE' : 'BLANCA');
+    c.fillText(bLabel, 728, 70);
+
+    if (this._bannerFlashT > 0 && this._bannerFlash) {
+      c.fillStyle = this._bannerFlashCol;
+      c.font = '700 23px system-ui, sans-serif';
+      c.fillText(this._bannerFlash.slice(0, 38), 662, 130);
+    }
+    this._bannerTex.needsUpdate = true;
+    this._bannerDirty = false;
+  }
+
+  _reboundToPlayer(hitPos) {
+    const g = this.game;
+    const tx = hitPos.x * 0.45 + (Math.random() - 0.5) * 0.22;
+    const tz = DIMS.tableCenterZ + DIMS.tableHalfLength * 0.66;
+    const distZ = Math.max(0.4, tz - hitPos.z);
+    const flightT = Math.max(0.48, Math.min(0.72, distZ / 3.4));
+    const gAbs = Math.abs(DIMS.gravity || -9.81);
+    const targetY = DIMS.tableTopY + 0.04;
+    g.ball.pos.set(hitPos.x, hitPos.y, hitPos.z + 0.04);
+    g.ball.vel.set(
+      (tx - hitPos.x) / flightT,
+      (targetY - hitPos.y + 0.5 * gAbs * flightT * flightT) / flightT,
+      distZ / flightT,
+    );
+    g.ball.vel.y = Math.max(1.2, Math.min(3.8, g.ball.vel.y));
+    g.ball.spin.set(0, 0, 0);
+    this._wizReturned = false;
+  }
+
+  _hitBlock(b, hitPos) {
+    const g = this.game;
+    if (!b.alive || b.cd > 0) return;
+    b.cd = 0.22;
+    b.recoilZ = -0.06;
+    b.hitFlash = 0.26;
+
+    // 1) BLOQUE BOMBA: ¡CUALQUIER bola detona la reacción en cadena!
+    if (b.isBomb) {
+      this._triggerBombChain(b);
+      return;
+    }
+
+    // 2) COLOR CORRECTO
+    if (this.ballColorIdx === b.colorIdx) {
+      const colInfo = CRISTAL_COLORS[b.colorIdx];
+      if (b.state < (this.L.blockStates || 5)) {
+        b.state++;
+        b.mat.map = CRISTAL.estados[b.state - 1] || this._fallbackCristalTex(b.state);
+        b.mat.needsUpdate = true;
+        this.score += this.L.pointsCrack || 60;
+        this._sndGlassHit(true, false);
+        this._spawnShards(hitPos, colInfo.hex, 7);
+        this._spawnShock(hitPos, colInfo.hex, 0.72);
+        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.45, 70);
+        this._reboundToPlayer(hitPos);
+        this._bannerDirty = true;
+      } else {
+        // Estado 5 -> ¡AÑICOS! La bola puede atravesar el hueco hacia Wizard
+        b.alive = false;
+        b.grp.visible = false;
+        this.aliveCount--;
+        this.shatteredCount++;
+        this.score += this.L.pointsShatter || 180;
+        this._sndGlassHit(true, true);
+        this._spawnShards(b.pos, colInfo.hex, 18);
+        this._spawnShock(b.pos, colInfo.hex, 1.25);
+        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.72, 120);
+        this._wizPose = 'angry';
+        this._wizPoseT = 1.4;
+        try { this.ctrl._playEnfado(); } catch (e) { /* */ }
+        this._flashBanner(tx('cristal_shatter'), colInfo.css, 1.5);
+        if (this.aliveCount <= 0) {
+          this._finish(true);
+          return;
+        }
+        // Si bajamos a <= 3 bloques y aún no había bomba programada, armarla
+        if (this.aliveCount <= (this.L.bombMaxAlive || 3) && !this.bombBlock && this._bombCd <= 0) {
+          this._bombCd = this.L.bombFirstDelay || 3.5;
+        }
+      }
+      return;
+    }
+
+    // 3) COLOR NEUTRO (BLANCA) O INCORRECTO: rebota con sonido reconocible de cristal sin dañar
+    this._sndGlassHit(false, false);
+    this._spawnShock(hitPos, 0xffffff, 0.45);
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.25, 45);
+    this._reboundToPlayer(hitPos);
+  }
+
+  _triggerBombChain(hitBlock) {
+    const g = this.game;
+    this.phase = 'cierre';
+    this.phaseT = 2.6;
+    this._clearBombOverlay();
+    this.score += this.L.pointsBomb || 500;
+    this._flashBanner(tx('cristal_bomb_boom'), '#ff922b', 2.4);
+    this._wizPose = 'angry';
+    this._wizPoseT = 2.5;
+    try {
+      g.audio.playNoise(0.55, 220, 0.7, 0.26, 0);
+      g.audio.playOsc(140, 42, 0.45, 'sawtooth', 0.24, 0);
+    } catch (e) { /* */ }
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.95, 220);
+
+    // Detonar bloque bomba inmediatamente + encolar todos los demás bloques vivos
+    this._shatterBlockSilent(hitBlock, 0xffaa33);
+    this._bombChainQueue = this.blocks.filter((bl) => bl.alive);
+    this._bombChainT = 0.16;
+  }
+
+  _shatterBlockSilent(b, overrideHex) {
+    b.alive = false;
+    b.grp.visible = false;
+    this.aliveCount = Math.max(0, this.aliveCount - 1);
+    this.shatteredCount++;
+    const colHex = overrideHex || CRISTAL_COLORS[b.colorIdx].hex;
+    this._spawnShards(b.pos, colHex, 16);
+    this._spawnShock(b.pos, colHex, 1.4);
+    this._sndGlassHit(true, true);
+  }
+
+  _cierreStep(dt) {
+    if (this._bombChainQueue.length > 0) {
+      this._bombChainT -= dt;
+      if (this._bombChainT <= 0) {
+        this._bombChainT = 0.20;
+        const next = this._bombChainQueue.shift();
+        if (next && next.alive) {
+          this._shatterBlockSilent(next);
+          this._bannerDirty = true;
+        }
+      }
+      return;
+    }
+    this.phaseT -= dt;
+    if (this.phaseT <= 0) {
+      this._finish(true);
+    }
+  }
+
+  _clearBombOverlay() {
+    if (this.bombBlock) {
+      this.bombBlock.isBomb = false;
+      this.bombBlock.bombPlane.visible = false;
+      this.bombBlock.bombRing.visible = false;
+      this.bombBlock = null;
+    }
+    this._bombT = 0;
+  }
+
+  _bombStep(dt) {
+    const maxAlive = this.L.bombMaxAlive || 3;
+    if (this.aliveCount <= 0 || this.aliveCount > maxAlive) {
+      if (this.bombBlock) this._clearBombOverlay();
+      return;
+    }
+    if (this.bombBlock) {
+      if (!this.bombBlock.alive) { this._clearBombOverlay(); return; }
+      this._bombT -= dt;
+      const pulse = 1.0 + Math.sin(this._haloT * 10) * 0.10;
+      this.bombBlock.bombRing.scale.setScalar(pulse);
+      this.bombBlock.bombPlane.scale.setScalar(0.96 + Math.sin(this._haloT * 8) * 0.05);
+      if (this._bombT <= 0) {
+        this._clearBombOverlay();
+        this._bombCd = this.L.bombRetryDelay || 9.0;
+      }
+      return;
+    }
+    if (this._bombCd > 0) {
+      this._bombCd -= dt;
+      if (this._bombCd <= 0) {
+        const alive = this.blocks.filter((bl) => bl.alive);
+        if (alive.length > 0 && alive.length <= maxAlive) {
+          const pick = alive[(Math.random() * alive.length) | 0];
+          pick.isBomb = true;
+          pick.bombPlane.visible = true;
+          pick.bombRing.visible = true;
+          this.bombBlock = pick;
+          this._bombT = this.L.bombDur || 10.0;
+          this._bombShows++;
+          this._flashBanner(tx('cristal_bomb_on'), '#ff922b', 3.0);
+          this.game.audio.playOsc(760, 1140, 0.18, 'triangle', 0.16, 0);
+        }
+      }
+    }
+  }
+
+  _spawnComet() {
+    if (!this._comet) return;
+    const aliveCols = [];
+    for (let i = 0; i < 3; i++) {
+      if (this.blocks.some((b) => b.alive && b.colorIdx === i)) aliveCols.push(i);
+    }
+    if (aliveCols.length === 0) return;
+    let pool = aliveCols;
+    if (pool.length > 1) pool = pool.filter((c) => c !== this._cometLastCol);
+    const colIdx = pool[(Math.random() * pool.length) | 0];
+    this._cometLastCol = colIdx;
+    const cInfo = CRISTAL_COLORS[colIdx];
+    const cm = this._comet;
+    cm.colorIdx = colIdx;
+    cm.active = true;
+    cm.t = 0;
+    cm.dur = this.L.cometDur || 3.0;
+    cm.dir = Math.random() < 0.5 ? 1 : -1;
+    cm.baseY = 2.42 + Math.random() * 0.42;
+    cm.amp = 0.14 + Math.random() * 0.10;
+    cm.z = this.wallZ - 1.35;
+    cm.mat.map = CRISTAL.magia[colIdx] || this._fallbackRuneTex(cInfo.css);
+    cm.mat.needsUpdate = true;
+    cm.glow.material.color.setHex(cInfo.hex);
+    cm.grp.visible = true;
+    this.game.audio.playOsc(880 + colIdx * 180, 1320 + colIdx * 180, 0.12, 'sine', 0.08, 0);
+  }
+
+  _cometStep(dt) {
+    const cm = this._comet;
+    if (!cm) return;
+    if (!cm.active) {
+      this._cometCd -= dt;
+      if (this._cometCd <= 0) {
+        this._cometCd = (this.L.cometEvery || 5.0) + (Math.random() - 0.5) * 0.8;
+        this._spawnComet();
+      }
+      return;
+    }
+    cm.t += dt;
+    const u = cm.t / cm.dur;
+    if (u >= 1) {
+      cm.active = false;
+      cm.grp.visible = false;
+      return;
+    }
+    const x = cm.dir * (-2.95 + u * 5.90);
+    const y = cm.baseY + Math.sin(u * Math.PI * 2.0) * cm.amp;
+    cm.pos.set(x, y, cm.z);
+    cm.grp.position.copy(cm.pos);
+    cm.mesh.rotation.z += dt * 2.6 * cm.dir;
+    cm.glow.scale.setScalar(0.92 + Math.sin(this._haloT * 9) * 0.08);
+
+    // Estela de estrellitas tipo cometa
+    this._cometTrailT -= dt;
+    if (this._cometTrailT <= 0) {
+      this._cometTrailT = 0.045;
+      const cInfo = CRISTAL_COLORS[cm.colorIdx];
+      for (const s of this._cometTrail) {
+        if (s.life > 0) continue;
+        s.maxLife = 0.45 + Math.random() * 0.25;
+        s.life = s.maxLife;
+        s.sp.visible = true;
+        s.sp.material.color.setHex(cInfo.hex);
+        s.sp.material.opacity = 0.95;
+        s.sp.material.rotation = Math.random() * 6.28;
+        s.sp.position.set(
+          x + (Math.random() - 0.5) * 0.16,
+          y + (Math.random() - 0.5) * 0.16,
+          cm.z - 0.02,
+        );
+        s.vx = -cm.dir * (0.2 + Math.random() * 0.35);
+        s.vy = (Math.random() - 0.5) * 0.3;
+        s.sp.scale.setScalar(0.11 + Math.random() * 0.08);
+        break;
+      }
+    }
+  }
+
+  _wandShot() {
+    const g = this.game;
+    if (!this.active || this.phase !== 'play' || this._wandCd > 0) return false;
+    const ray = (this._wandInHand && this._wandRay()) || this._cameraRay();
+    if (!ray) return false;
+    this._wandCd = this.L.wandCd || 0.35;
+    g.audio.playOsc(1600, 420, 0.14, 'sawtooth', 0.16, 0);
+    g.audio.playOsc(2400, 1100, 0.09, 'sine', 0.12, 0.02);
+    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.28, 45);
+
+    let hit = false;
+    const to = this._vC.copy(ray.pos).addScaledVector(ray.dir, 5.2);
+    if (this._comet && this._comet.active) {
+      const cp = this._comet.pos;
+      const toC = this._vA.subVectors(cp, ray.pos);
+      const proj = toC.dot(ray.dir);
+      if (proj > 0.1) {
+        const closest = this._vB.copy(ray.pos).addScaledVector(ray.dir, proj);
+        const rHit = this.L.cometHitR || 0.38;
+        if (closest.distanceToSquared(cp) <= rHit * rHit) {
+          hit = true;
+          to.copy(cp);
+        }
+      }
+    }
+    this._bolt.life = 0.18;
+    this._bolt.hit = hit;
+    this._bolt.from.copy(ray.pos);
+    this._bolt.to.copy(to);
+    this._boltSp.visible = true;
+    return true;
+  }
+
+  _hitComet() {
+    const cm = this._comet;
+    if (!cm || !cm.active) return;
+    const colIdx = cm.colorIdx;
+    const cInfo = CRISTAL_COLORS[colIdx];
+    const g = this.game;
+    cm.active = false;
+    cm.grp.visible = false;
+    this._spawnShards(cm.pos, cInfo.hex, 12);
+    this._spawnShock(cm.pos, cInfo.hex, 1.0);
+    g.audio.playOsc(660, 1480, 0.18, 'sine', 0.18, 0);
+    g.audio.playOsc(990, 1960, 0.16, 'triangle', 0.14, 0.04);
+    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.45, 75);
+
+    // Arco de energía -> la bola cambia inmediatamente al color de la diana
+    this.ballColorIdx = colIdx;
+    this._applyBallColor();
+    this._flashBanner(tx(cInfo.msg), cInfo.css, 2.0);
+    if (this._dyeArc) {
+      this._dyeArc.life = 0.24;
+      this._dyeArc.from.copy(cm.pos);
+      this._dyeArc.to.copy(g.ballMesh.visible ? g.ball.pos : this._spawnPos || g.ball.pos);
+      this._dyeArc.colorIdx = colIdx;
+      this._dyeArc.sp.material.color.setHex(cInfo.hex);
+      this._dyeArc.sp.visible = true;
+    }
+  }
+
+  _wizardReturnShot() {
+    const g = this.game;
+    const openGaps = this.blocks.filter((b) => !b.alive);
+    if (openGaps.length === 0) return;
+    // Elegir el hueco abierto más cercano en X a la bola
+    let gap = openGaps[0];
+    let bestD = Math.abs(gap.pos.x - g.ball.pos.x);
+    for (let i = 1; i < openGaps.length; i++) {
+      const d = Math.abs(openGaps[i].pos.x - g.ball.pos.x);
+      if (d < bestD) { bestD = d; gap = openGaps[i]; }
+    }
+    this._wizReturned = true;
+    this._wizCastT = 0.45;
+    this._wizPose = 'cast';
+    this._wizPoseT = 0.55;
+    g.audio.playOsc(540, 260, 0.14, 'triangle', 0.16, 0);
+    if (this.wizOrb) this._spawnShock(this.wizOrb.getWorldPosition(this._vA), 0xa27bff, 0.65);
+
+    // Calcular trayectoria parabólica exacta pasando por el hueco abierto hacia la mesa del jugador
+    const startZ = g.ball.pos.z;
+    const startY = Math.max(DIMS.tableTopY + 0.15, Math.min(1.85, g.ball.pos.y));
+    const endZ = DIMS.tableCenterZ + DIMS.tableHalfLength * 0.72;
+    const gAbs = Math.abs(DIMS.gravity || -9.81);
+    const flightT = 0.92;
+    const targetX = gap.pos.x * 0.6 + (Math.random() - 0.5) * 0.25;
+    const targetY = DIMS.tableTopY + 0.24;
+    const vz = (endZ - startZ) / flightT;
+    const vx = (targetX - g.ball.pos.x) / flightT;
+    // Alinear altura inicial para pasar por gap.pos.y en wallZ
+    const uGap = Math.max(0.15, Math.min(0.85, (this.wallZ - startZ) / Math.max(0.01, endZ - startZ)));
+    const yNeed = gap.pos.y;
+    const vyBase = (targetY - startY + 0.5 * gAbs * flightT * flightT) / flightT;
+    const yAtGap = startY + vyBase * (uGap * flightT) - 0.5 * gAbs * (uGap * flightT) ** 2;
+    const vy = Math.max(1.0, Math.min(4.8, vyBase + (yNeed - yAtGap) / (uGap * flightT)));
+
+    g.ball.pos.set(g.ball.pos.x, startY, startZ + 0.08);
+    g.ball.vel.set(vx, vy, vz);
+    g.ball.spin.set(0, 0, 0);
+  }
+
+  _wizardAnimStep(dt) {
+    if (!this.wizGroup) return;
+    const g = this.game;
+    this.wizGroup.position.y = 0.004 + Math.sin(this._haloT * 2.1) * 0.035;
+    if (this.wizRune) this.wizRune.rotation.z += dt * 0.65;
+    if (this.wizOrb) {
+      const colHex = this.ballColorIdx >= 0 ? CRISTAL_COLORS[this.ballColorIdx].hex : 0xa27bff;
+      this.wizOrb.material.color.setHex(colHex);
+      this.wizOrb.position.set(0.42, 1.24 + Math.sin(this._haloT * 3.8) * 0.06, 0.36);
+      this.wizOrb.scale.setScalar(0.28 + Math.sin(this._haloT * 6.0) * 0.04 + (this._wizCastT > 0 ? 0.16 : 0));
+    }
+    if (this._wizCastT > 0) this._wizCastT = Math.max(0, this._wizCastT - dt);
+    if (this._wizPoseT > 0) {
+      this._wizPoseT -= dt;
+      if (this._wizPoseT <= 0) this._wizPose = 'idle';
+    }
+    const bn = this.wizBones;
+    if (!bn) return;
+    if (bn.head) {
+      const tgtX = g.ballMesh.visible ? Math.max(-0.5, Math.min(0.5, g.ball.pos.x * 0.35)) : 0;
+      bn.head.rotation.y += (tgtX - bn.head.rotation.y) * Math.min(1, dt * 6);
+    }
+    if (bn.rArm) {
+      const targetRotX = this._wizCastT > 0 ? -1.45 : (this._wizPose === 'angry' ? -2.2 : -0.35 + Math.sin(this._haloT * 2.4) * 0.08);
+      bn.rArm.rotation.x += (targetRotX - bn.rArm.rotation.x) * Math.min(1, dt * 10);
+    }
+    if (bn.lArm) {
+      const targetRotX = this._wizPose === 'angry' ? -2.1 : (this._wizPose === 'laugh' ? -1.1 + Math.sin(this._haloT * 14) * 0.2 : -0.25 + Math.cos(this._haloT * 2.1) * 0.08);
+      bn.lArm.rotation.x += (targetRotX - bn.lArm.rotation.x) * Math.min(1, dt * 8);
+    }
+  }
+
+  _playStep(dt) {
+    const g = this.game;
+    this._haloT += dt;
+    if (this._wandCd > 0) this._wandCd -= dt;
+    if (this._bannerFlashT > 0) {
+      this._bannerFlashT -= dt;
+      if (this._bannerFlashT <= 0) this._bannerDirty = true;
+    }
+
+    // Reloj de 3 minutos
+    const prevSec = this._lastSec;
+    if (this._clockStep(dt)) return;
+    if (this._lastSec !== prevSec) this._bannerDirty = true;
+
+    // Polvo arcano flotante
+    if (this._motes && this._motePh) {
+      const attr = this._motes.geometry.getAttribute('position');
+      for (let i = 0; i < this._motePh.length; i++) {
+        attr.array[i * 3 + 1] += Math.sin(this._haloT * 0.7 + this._motePh[i]) * dt * 0.06;
+      }
+      attr.needsUpdate = true;
+    }
+
+    // Cometas, bomba y animación 3D de Wizard
+    this._cometStep(dt);
+    this._bombStep(dt);
+    this._wizardAnimStep(dt);
+
+    // Resaltar línea guía de la barita si apunta cerca del cometa
+    if (this._aimMat && this._comet) {
+      let lock = false;
+      if (this._comet.active && this._wandInHand) {
+        const ray = this._wandRay();
+        if (ray) {
+          const toC = this._vA.subVectors(this._comet.pos, ray.pos);
+          const pr = toC.dot(ray.dir);
+          if (pr > 0.1) {
+            const cl = this._vB.copy(ray.pos).addScaledVector(ray.dir, pr);
+            if (cl.distanceToSquared(this._comet.pos) < 0.45 * 0.45) lock = true;
+          }
+        }
+      }
+      this._aimMat.opacity = lock ? 0.72 : 0.22;
+      this._aimMat.color.setHex(lock && this._comet.active ? CRISTAL_COLORS[this._comet.colorIdx].hex : 0xb89cff);
+    }
+
+    // Cooldowns y retroceso visual de los bloques
+    for (const b of this.blocks) {
+      if (b.cd > 0) b.cd -= dt;
+      if (b.recoilZ < 0) {
+        b.recoilZ = Math.min(0, b.recoilZ + dt * 0.35);
+        b.grp.position.z = b.pos.z + b.recoilZ;
+      }
+      if (b.hitFlash > 0) {
+        b.hitFlash -= dt;
+        const cInfo = CRISTAL_COLORS[b.colorIdx];
+        b.edgeMat.color.setHex(b.hitFlash > 0 ? 0xffffff : cInfo.hex);
+        b.mat.emissiveIntensity = b.hitFlash > 0 ? 1.15 : 0.48;
+      }
+    }
+
+    // Vórtice de reaparición
+    this._vortexStep(dt);
+
+    // Spawn de bola
+    if (this._waiting && !this._hold && this.spawnCd < 1e8) {
+      this.spawnCd -= dt;
+      if (this.spawnCd <= 0) this._spawnBall();
+    }
+
+    const pads = g.getPaddleInputs(dt);
+    const evs = [];
+    if (this._hold) {
+      this._prevBallPos.copy(g.ball.pos);
+      this._hasPrevBall = true;
+      this._holdStep(dt, pads, evs);
+      g.ballMesh.position.copy(g.ball.pos);
+    } else if (!this._waiting) {
+      this._prevBallPos.copy(g.ball.pos);
+      this._hasPrevBall = true;
+      stepPhysics(g.ball, pads, dt, evs, this._extra);
+      g.ballMesh.position.copy(g.ball.pos);
+
+      for (const e of evs) {
+        if (e.type === 'paddle') {
+          this._wizReturned = false;
+          this._wizPassT = 0;
+          try { g.audio.paddle(0, 0.85); } catch (er) { /* */ }
+          if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 65);
+        }
+      }
+
+      // Colisión continua contra la cara frontal de los bloques de cristal
+      if (g.ball.vel.z < 0 && this._hasPrevBall) {
+        const halfD = (this.L.blockD || 0.14) * 0.5 + DIMS.ballRadius;
+        const zFace = this.wallZ + halfD;
+        const hitPt = this._vA;
+        if (this._segHitPlaneZ(this._prevBallPos, g.ball.pos, zFace, hitPt)) {
+          for (const b of this.blocks) {
+            if (!b.alive) continue;
+            const dx = Math.abs(hitPt.x - b.pos.x);
+            const dy = Math.abs(hitPt.y - b.pos.y);
+            if (dx <= b.w * 0.5 + DIMS.ballRadius + 0.025 &&
+                dy <= b.h * 0.5 + DIMS.ballRadius + 0.025) {
+              this._hitBlock(b, hitPt);
+              break;
+            }
+          }
+        }
+      }
+
+      // Si la bola atravesó un hueco abierto y se acerca al Wizard 3D -> devolución
+      if (g.ball.vel.z < 0 && !this._wizReturned && g.ball.pos.z < this.wallZ - 0.15) {
+        this._wizPassT += dt;
+        if (g.ball.pos.z <= this.wizZ + 0.72 || this._wizPassT > 0.75) {
+          this._wizardReturnShot();
+        }
+      }
+
+      // Pérdida de bola -> risa del mago + reseteo a blanco en el vórtice
+      if (this._lostCd > 0) this._lostCd -= dt;
+      if (this._checkLost(dt)) {
+        this._wizPose = 'laugh';
+        this._wizPoseT = 1.6;
+        try { this.ctrl._playLaugh(); } catch (e) { /* */ }
+      }
+    }
+
+    this._trailStep(dt);
+    if (this._bannerDirty) this._paintBanner();
+  }
+
+  _fxStepExtra(dt) {
+    // Proyectil de la barita
+    if (this._bolt.life > 0) {
+      this._bolt.life -= dt;
+      const k = 1 - Math.max(0, this._bolt.life) / 0.18;
+      this._boltSp.position.lerpVectors(this._bolt.from, this._bolt.to, k);
+      this._boltSp.scale.setScalar(0.16 + Math.sin(k * Math.PI) * 0.08);
+      this._boltSp.material.opacity = 0.96;
+      if (this._bolt.life <= 0) {
+        this._boltSp.visible = false;
+        if (this._bolt.hit) this._hitComet();
+        else this._poof(this._bolt.to, 0xb89cff, 0.18);
+      }
+    }
+    // Estela de estrellitas del cometa
+    for (const s of this._cometTrail) {
+      if (s.life <= 0) continue;
+      s.life -= dt;
+      if (s.life <= 0) { s.sp.visible = false; continue; }
+      const f = s.life / s.maxLife;
+      s.sp.position.x += s.vx * dt;
+      s.sp.position.y += s.vy * dt;
+      s.sp.material.opacity = f;
+      s.sp.scale.multiplyScalar(1 - dt * 1.1);
+    }
+    // Arco de tinte hacia la bola
+    if (this._dyeArc && this._dyeArc.life > 0) {
+      this._dyeArc.life -= dt;
+      const k = 1 - Math.max(0, this._dyeArc.life) / 0.24;
+      this._dyeArc.sp.position.lerpVectors(this._dyeArc.from, this._dyeArc.to, k);
+      this._dyeArc.sp.position.y += Math.sin(k * Math.PI) * 0.35;
+      this._dyeArc.sp.material.opacity = 1 - k * 0.3;
+      if (this._dyeArc.life <= 0) this._dyeArc.sp.visible = false;
+    }
+    // Esquirlas de cristal 3D
+    for (const s of this._shards) {
+      if (s.life <= 0) continue;
+      s.life -= dt;
+      if (s.life <= 0) { s.sp.visible = false; continue; }
+      s.vel.y -= 6.5 * dt;
+      s.sp.position.addScaledVector(s.vel, dt);
+      s.sp.material.rotation += s.spin * dt;
+      s.sp.material.opacity = s.life / s.maxLife;
+    }
+    // Ondas de choque
+    for (const r of this._shockRings) {
+      if (r.life <= 0) continue;
+      r.life -= dt;
+      if (r.life <= 0) { r.mesh.visible = false; continue; }
+      const k = 1 - r.life / r.maxLife;
+      r.mesh.scale.setScalar(0.5 + k * 2.8);
+      r.mesh.material.opacity = (1 - k) * 0.85;
+    }
+  }
+
+  _resetStats() {
+    this.score = 0;
+    this.fallos = 0;
+  }
+
+  _onLost() {
+    this.fallos++;
+    this._wizReturned = false;
+  }
+
+  _extraCollide() { /* colisión principal resuelta por segmento continuo en _playStep */ }
+
+  _resultRes(win) {
+    if (win) {
+      const stars = this.time >= 60 ? 3 : this.time >= 20 ? 2 : 1;
+      return {
+        title: tx('cristal_win'),
+        sub: tx('win_score', { n: this.score | 0 }),
+        foot: tx('win_sub'),
+        stars,
+        col: '#38d9ff',
+        firstTrophy: false,
+      };
+    }
+    return {
+      title: tx('cristal_lose'),
+      sub: tx('orb_retry'),
+      foot: tx('lose_sub'),
+      stars: 0,
+      col: '#ff6b6b',
+      firstTrophy: false,
+    };
+  }
+
+  _rankExtra() {
+    return { shattered: this.shatteredCount | 0, bombShows: this._bombShows | 0, left: Math.round(this.time) };
+  }
+}
+
+/* ============================================================================
  *  WizardController — orquestador del campeonato (v2.60): entrada, salida,
  *  ranking persistente, estados del mago, TROFEO, mesa temática y la cola
  *  hacia el nivel. SIN itinerario de partidas: el campeonato ES el nivel.
@@ -5862,8 +7570,8 @@ class WizardController {
     // prueba perezosa (máx. 2 instancias, pools pre-creados — regla Quest)
     if (!this._pruebas[kind]) {
       this._pruebas[kind] = kind === 'escape'
-        ? new BolaLocaEscape(this)
-        : new PocimaMagia(this);   // MAGIA3: «LA PÓCIMA» con los assets del dueño
+        ? new MuroCristalMagia(this)   // MAGIA4: «EL MURO DE CRISTAL»
+        : new PocimaMagia(this);       // MAGIA3: «LA PÓCIMA» con los assets del dueño
     }
     this.level = this._pruebas[kind];
     this.level.start();
@@ -6807,6 +8515,7 @@ export default {
           };
           merge(RECETA, 'receta');
           merge(ESCAPE, 'escape');
+          merge(CRISTAL_CFG, 'cristal');
           if (CTRL && CTRL._pruebas) {
             for (const p of [CTRL._pruebas.receta, CTRL._pruebas.escape]) {
               if (p) p.L = p.buildCfg();
@@ -6843,9 +8552,36 @@ export default {
           POCIMA.ingTex[k - 1] = t; POCIMA.n++;
         }, undefined, () => { POCIMA.fails++; });
       }
+      // MAGIA4 · PRECARGA de «EL MURO DE CRISTAL» (etapa 4): 10 PNG + wizard.glb
+      const AC = (q) => new URL('./assets/cristal/' + q, import.meta.url).href;
+      CRISTAL.total = 5 + 3 + 2 + 1;
+      for (let k = 1; k <= 5; k++) {
+        ldTex.load(AC('cristal' + k + '.png'), (t) => {
+          t.colorSpace = THREE.SRGBColorSpace;
+          CRISTAL.estados[k - 1] = t; CRISTAL.n++;
+        }, undefined, () => { CRISTAL.fails++; });
+      }
+      const mFiles = ['magia_azul.png', 'magia_verde.png', 'magia_roja.png'];
+      for (let k = 0; k < 3; k++) {
+        ldTex.load(AC(mFiles[k]), (t) => {
+          t.colorSpace = THREE.SRGBColorSpace;
+          CRISTAL.magia[k] = t; CRISTAL.n++;
+        }, undefined, () => { CRISTAL.fails++; });
+      }
+      ldTex.load(AC('bomba.png'), (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        CRISTAL.bomba = t; CRISTAL.n++;
+      }, undefined, () => { CRISTAL.fails++; });
+      ldTex.load(AC('vortice.png'), (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        CRISTAL.vortice = t; CRISTAL.n++;
+      }, undefined, () => { CRISTAL.fails++; });
+      ldGLB.load(new URL('../../assets/avatares/wizard.glb', import.meta.url).href, (gltf) => {
+        CRISTAL.wizardGlb = gltf.scene; CRISTAL.n++;
+      }, undefined, () => { CRISTAL.fails++; });
     } catch (eP) { /* la precarga nunca rompe el arranque */ }
     // puente de PRUEBAS headless (el CTRL vive en clausura)
-    try { window.__PP_MAGIA = { ctrl: () => CTRL, cfg: { receta: RECETA, escape: ESCAPE }, level: () => CTRL && CTRL.level, assets: POCIMA }; } catch (e) { /* */ }
+    try { window.__PP_MAGIA = { ctrl: () => CTRL, cfg: { receta: RECETA, escape: ESCAPE, cristal: CRISTAL_CFG }, level: () => CTRL && CTRL.level, assets: POCIMA, cristalAssets: CRISTAL }; } catch (e) { /* */ }
   },
 
   start() { if (CTRL) CTRL.startChamp(); },

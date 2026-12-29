@@ -1,2 +1,2 @@
-# SHA256 del game.html del linaje vivo integrado (3.19.23-MAGIA3, fase 348 · MAGIA3 etapa 2 «LA PÓCIMA» con los artefactos del dueño · golden regenerado por _sello_magia3.py
-d7f7aef279e752df52d6d391dd2e85b115ffb188163bd86d63f489bff262e8ec
+# SHA256 del game.html del linaje vivo integrado (3.19.24-MAGIA3B, fase 349 · MAGIA3b los 12 detalles del casco · golden regenerado por _sello_magia3b.py
+6af7d1c61d1958d3974071f3e8598d7edad86166ac6b19eae8cf97e03eebdf9a

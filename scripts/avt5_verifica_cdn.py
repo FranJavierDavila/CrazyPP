@@ -279,7 +279,7 @@ man = get("championships/magia/manifest.json", binario=True)
 chk(man and b'"attractStrength": 0' in man, "manifest receta attractStrength 0 (fuera las curvas POC5)")
 chk(man and b'"jarYOff": 0.3' in man, "manifest receta jarYOff 0.30 (frascos elevados POC5)")
 chk(man and b'"hitVMin": 4.3' in man, "manifest receta hitVMin 4.3 (POC5)")
-chk("crazypp-v3.19.27-POC5" in sw.decode("utf-8", "ignore"), "CACHE crazypp-v3.19.27-POC5 al dígito POC5")
+chk("crazypp-v3.19.27-POC5" in sw, "CACHE crazypp-v3.19.27-POC5 al dígito POC5")
 
 print("RESULTADO:", "CDN TODO OK (3.19.27-POC5)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

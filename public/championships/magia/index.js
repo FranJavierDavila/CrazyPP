@@ -5844,14 +5844,15 @@ class MuroCristalMagia extends PruebaMagia {
           map: CRISTAL.estados[0] || this._fallbackCristalTex(1),
           color: 0xffffff,
           emissive: 0x112233,
-          emissiveIntensity: 0.48,
+          emissiveIntensity: 0.42,
           transparent: true,
-          opacity: 0.90,
+          opacity: 1.0,
+          depthWrite: true,
         });
         const mesh = new THREE.Mesh(this._blockGeo, mat);
         grp.add(mesh);
         const edgeMat = new THREE.LineBasicMaterial({
-          color: 0xffffff, transparent: true, opacity: 0.55,
+          color: 0xffffff, transparent: true, opacity: 0.78,
         });
         const edges = new THREE.LineSegments(this._edgeGeo, edgeMat);
         edges.scale.setScalar(1.008);
@@ -6448,10 +6449,10 @@ class MuroCristalMagia extends PruebaMagia {
       b.mat.map = CRISTAL.estados[0] || this._fallbackCristalTex(1);
       b.mat.color.setHex(colInfo.hex);
       b.mat.emissive.setHex(colInfo.em);
-      b.mat.emissiveIntensity = 0.48;
+      b.mat.emissiveIntensity = 0.42;
       b.mat.needsUpdate = true;
       b.edgeMat.color.setHex(colInfo.hex);
-      b.edgeMat.opacity = 0.65;
+      b.edgeMat.opacity = 0.78;
       b.bombPlane.visible = false;
       b.bombRing.visible = false;
       b.grp.visible = true;
@@ -6460,6 +6461,8 @@ class MuroCristalMagia extends PruebaMagia {
 
     // Activar el rival WIZARD 3D REAL del partido (g._avatGlb + g.ai)
     g.rules.oppLabel = 'wizard';
+    g.rules.validBounce = false;
+    g.rules.lastHitter = null;
     try { if (typeof g.applyAISkill === 'function') g.applyAISkill(); } catch (eAI) { /* */ }
     try { if (g.ai && typeof g.ai.reset === 'function') g.ai.reset(); } catch (eAR) { /* */ }
 
@@ -6495,6 +6498,7 @@ class MuroCristalMagia extends PruebaMagia {
     this._wandMount(false);
     super.stop();
     const g = this.game;
+    if (g.rules) g.rules.validBounce = false;
     if (g.roomGroup) {
       g.roomGroup.visible = true;
       if (this._roomOn) {
@@ -6548,6 +6552,7 @@ class MuroCristalMagia extends PruebaMagia {
     this._wizReturned = false;
     this._wizPassT = 0;
     this._passedGap = false;
+    if (g.rules) g.rules.validBounce = false;
     const px = 0;
     const pz = SC.tableNearZ - 0.38;
     const py = SC.topY + 0.14;
@@ -6723,26 +6728,17 @@ class MuroCristalMagia extends PruebaMagia {
     this._bannerDirty = false;
   }
 
-  _reboundToPlayer(hitPos) {
+  /** Reflexión elástica física real contra el muro/barrera (cero trayectorias dirigidas). */
+  _reflectWall(hitPos, restitution = 0.80) {
     const g = this.game;
-    const rx = Math.max(-1.05, Math.min(1.05, hitPos.x));
-    const ry = Math.max(DIMS.tableTopY + 0.20, Math.min(2.30, hitPos.y));
-    const tx = rx * 0.45 + (Math.random() - 0.5) * 0.22;
-    const tz = DIMS.tableCenterZ + DIMS.tableHalfLength * 0.66;
-    const distZ = Math.max(0.4, tz - hitPos.z);
-    const flightT = Math.max(0.48, Math.min(0.72, distZ / 3.4));
-    const gAbs = Math.abs(DIMS.gravity || -9.81);
-    const targetY = DIMS.tableTopY + 0.04;
-    g.ball.pos.set(rx, ry, hitPos.z + 0.04);
-    g.ball.vel.set(
-      (tx - rx) / flightT,
-      (targetY - ry + 0.5 * gAbs * flightT * flightT) / flightT,
-      distZ / flightT,
-    );
-    g.ball.vel.y = Math.max(1.2, Math.min(3.8, g.ball.vel.y));
-    g.ball.spin.set(0, 0, 0);
+    g.ball.pos.z = hitPos.z + 0.005;
+    g.ball.vel.z = Math.abs(g.ball.vel.z) * restitution;
+    g.ball.vel.x *= 0.94;
+    g.ball.vel.y *= 0.94;
+    g.ball.spin.multiplyScalar(0.68);
     this._wizReturned = false;
     this._passedGap = false;
+    if (g.rules) g.rules.validBounce = false;
   }
 
   _hitBlock(b, hitPos) {
@@ -6770,7 +6766,7 @@ class MuroCristalMagia extends PruebaMagia {
         this._spawnShards(hitPos, colInfo.hex, 7);
         this._spawnShock(hitPos, colInfo.hex, 0.72);
         if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.45, 70);
-        this._reboundToPlayer(hitPos);
+        this._reflectWall(hitPos, 0.80);
         this._bannerDirty = true;
       } else {
         // Estado 5 -> ¡AÑICOS! La bola puede atravesar el hueco hacia Wizard
@@ -6804,7 +6800,7 @@ class MuroCristalMagia extends PruebaMagia {
     this._sndGlassHit(false, false);
     this._spawnShock(hitPos, 0xffffff, 0.45);
     if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.25, 45);
-    this._reboundToPlayer(hitPos);
+    this._reflectWall(hitPos, 0.80);
   }
 
   _triggerBombChain(hitBlock) {
@@ -6991,8 +6987,7 @@ class MuroCristalMagia extends PruebaMagia {
     if (hit) {
       this._hold = false;
       this._passedGap = false;
-      if (g.ball.vel.z > -2.4) g.ball.vel.z = -4.8;
-      if (g.ball.vel.y < 1.1) g.ball.vel.y = 2.1;
+      if (g.rules) { g.rules.validBounce = false; g.rules.lastHitter = 'player'; }
       try { g.audio.paddle(0, 0.85); } catch (e) { /* */ }
       if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 75);
       return;
@@ -7253,38 +7248,45 @@ class MuroCristalMagia extends PruebaMagia {
     }
   }
 
-  /** Llamado desde el núcleo cuando el WIZARD 3D REAL golpea la bola tras cruzar un hueco. */
+  /** Llamado desde el núcleo cuando el WIZARD 3D REAL (OpponentAI) golpea la bola.
+   *  Conserva la física real del golpeo (velocidad, arco y spin). Solo corrige x/y
+   *  manteniendo vel.z si la parábola impactaría un bloque cerrado desde atrás. */
   onRivalHit(ball) {
     const g = this.game;
-    const openGaps = this.blocks.filter((b) => !b.alive);
-    if (openGaps.length === 0) return;
-    let gap = openGaps[0];
-    let bestD = Math.abs(gap.pos.x - ball.pos.x);
-    for (let i = 1; i < openGaps.length; i++) {
-      const d = Math.abs(openGaps[i].pos.x - ball.pos.x);
-      if (d < bestD) { bestD = d; gap = openGaps[i]; }
-    }
+    if (g.rules) { g.rules.validBounce = false; g.rules.lastHitter = 'ai'; }
     this._wizReturned = true;
     this._wizPassT = 0;
 
-    // Orientar la devolución real del Wizard exactamente por el hueco abierto hacia la mesa del jugador
-    const startZ = ball.pos.z;
-    const startY = Math.max(DIMS.tableTopY + 0.14, Math.min(1.85, ball.pos.y));
-    const endZ = DIMS.tableCenterZ + DIMS.tableHalfLength * 0.68;
-    const gAbs = Math.abs(DIMS.gravity || -9.81);
-    const flightT = 0.88;
-    const targetX = gap.pos.x * 0.55 + (Math.random() - 0.5) * 0.20;
-    const targetY = DIMS.tableTopY + 0.16;
-    const vz = (endZ - startZ) / flightT;
-    const vx = (targetX - ball.pos.x) / flightT;
-    const uGap = Math.max(0.15, Math.min(0.85, (this.wallZ - startZ) / Math.max(0.01, endZ - startZ)));
-    const vyBase = (targetY - startY + 0.5 * gAbs * flightT * flightT) / flightT;
-    const yAtGap = startY + vyBase * (uGap * flightT) - 0.5 * gAbs * (uGap * flightT) ** 2;
-    const vy = Math.max(1.0, Math.min(4.8, vyBase + (gap.pos.y - yAtGap) / (uGap * flightT)));
+    const openGaps = this.blocks.filter((b) => !b.alive);
+    if (openGaps.length === 0) return;
 
-    ball.pos.set(ball.pos.x, startY, startZ + 0.06);
-    ball.vel.set(vx, vy, vz);
-    ball.spin.set(0, 0, 0);
+    const gAbs = Math.abs(DIMS.gravity || -9.81);
+    const vz = Math.max(0.5, ball.vel.z);
+    const tWall = (this.wallZ - ball.pos.z) / vz;
+    if (tWall > 0.02) {
+      const xWall = ball.pos.x + ball.vel.x * tWall;
+      const yWall = ball.pos.y + ball.vel.y * tWall - 0.5 * gAbs * tWall * tWall;
+      const rPad = DIMS.ballRadius * 0.25;
+      let throughOpen = false;
+      for (const b of openGaps) {
+        if (Math.abs(xWall - b.pos.x) <= b.w * 0.5 - rPad &&
+            Math.abs(yWall - b.pos.y) <= b.h * 0.5 - rPad) {
+          throughOpen = true;
+          break;
+        }
+      }
+      if (!throughOpen) {
+        // Hueco abierto más cercano al punto real por donde pasaría la bola
+        let gap = openGaps[0];
+        let bestD = (gap.pos.x - xWall) ** 2 + (gap.pos.y - yWall) ** 2;
+        for (let i = 1; i < openGaps.length; i++) {
+          const d = (openGaps[i].pos.x - xWall) ** 2 + (openGaps[i].pos.y - yWall) ** 2;
+          if (d < bestD) { bestD = d; gap = openGaps[i]; }
+        }
+        ball.vel.x = (gap.pos.x - ball.pos.x) / tWall;
+        ball.vel.y = (gap.pos.y - ball.pos.y + 0.5 * gAbs * tWall * tWall) / tWall;
+      }
+    }
     g.audio.playOsc(520, 280, 0.12, 'triangle', 0.14, 0);
   }
 
@@ -7352,7 +7354,7 @@ class MuroCristalMagia extends PruebaMagia {
         b.hitFlash -= dt;
         const cInfo = CRISTAL_COLORS[b.colorIdx];
         b.edgeMat.color.setHex(b.hitFlash > 0 ? 0xffffff : cInfo.hex);
-        b.mat.emissiveIntensity = b.hitFlash > 0 ? 1.15 : 0.48;
+        b.mat.emissiveIntensity = b.hitFlash > 0 ? 1.15 : 0.42;
       }
     }
 
@@ -7371,6 +7373,9 @@ class MuroCristalMagia extends PruebaMagia {
         this._hasPrevBall = true;
       }
       stepPhysics(dt, g.ball, pads, evs, this._extra);
+      // Mantener el barrido anti-túnel de OpponentAI sincronizado durante la prueba
+      const pbAI = g._prevBallForAI || (g._prevBallForAI = new THREE.Vector3());
+      pbAI.copy(this._prevBallPos);
       if (this._hold) {
         this._holdStep(dt, pads, evs);
       } else {
@@ -7379,11 +7384,20 @@ class MuroCristalMagia extends PruebaMagia {
             this._wizReturned = false;
             this._wizPassT = 0;
             this._passedGap = false;
+            if (g.rules) { g.rules.validBounce = false; g.rules.lastHitter = 'player'; }
             try { g.audio.paddle(0, e.speed || 1); } catch (er) { /* */ }
             if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 65);
           } else if (e.type === 'table') {
             try { g.audio.tableBounce(0, Math.min(1, (e.speed || 1) / 5)); } catch (er) { /* */ }
+            // Bote real en el campo de Wizard tras cruzar un hueco → habilita devolución de OpponentAI
+            if (g.ball.pos.z < DIMS.tableCenterZ && g.rules) {
+              g.rules.validBounce = true;
+            }
           }
+        }
+        // Si cruzó un hueco y llega alta/larga hacia la zona de golpeo de Wizard sin botar, permitirle devolverla
+        if (this._passedGap && g.ball.vel.z < 0 && g.ball.pos.z < DIMS.tableCenterZ - DIMS.tableHalfLength * 0.55) {
+          if (g.rules) g.rules.validBounce = true;
         }
 
         // Barrera arcana impenetrable: solo cruza por el hueco de un bloque destruido (!b.alive)
@@ -7424,7 +7438,7 @@ class MuroCristalMagia extends PruebaMagia {
               if (throughOpenGap) {
                 this._passedGap = true;
               } else {
-                // Rebote en barrera arcana exterior / junta intacta
+                // Rebote físico elástico en barrera arcana exterior / junta intacta
                 try {
                   g.audio.playOsc(980, 560, 0.08, 'sine', 0.13, 0);
                   g.audio.playOsc(1520, 1180, 0.05, 'triangle', 0.08, 0.01);
@@ -7433,20 +7447,16 @@ class MuroCristalMagia extends PruebaMagia {
                 this._spawnShards(hitPt, 0xc4b5fd, 6);
                 this._shieldPulse = 0.28;
                 if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.22, 40);
-                this._reboundToPlayer(hitPt);
+                this._reflectWall(hitPt, 0.76);
               }
             }
           }
         }
 
-        // Fallback suave atrás del muro: solo devolver vía Wizard si cruzó por un hueco real
-        if (g.ball.vel.z < 0 && !this._wizReturned && g.ball.pos.z < -3.75) {
-          if (this._passedGap) {
-            this.onRivalHit(g.ball);
-          } else {
-            this._vA.set(g.ball.pos.x, g.ball.pos.y, this.wallZ + (this.L.blockD || 0.14) * 0.5 + DIMS.ballRadius);
-            this._reboundToPlayer(this._vA);
-          }
+        // Guardia anti-túnel solo si la bola NO cruzó un hueco real (sin teletransporte trasero artificial)
+        if (g.ball.vel.z < 0 && !this._passedGap && g.ball.pos.z < this.wallZ) {
+          this._vA.set(g.ball.pos.x, g.ball.pos.y, this.wallZ + (this.L.blockD || 0.14) * 0.5 + DIMS.ballRadius);
+          this._reflectWall(this._vA, 0.76);
         }
 
         if (this._lostCd > 0) this._lostCd -= dt;

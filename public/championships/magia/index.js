@@ -1,4 +1,52 @@
 /* ============================================================================
+ *  POC5 · fase 352 (módulo v40) · RONDA 5 DEL CASCO — «LA PÓCIMA» pulida
+ *  ----------------------------------------------------------------------------
+ *  Informe del dueño tras probar 3.19.26-POC4 — 8 curas, punto por punto:
+ *   1. DISPARO DE LA BARITA EN LA PUNTA REAL · CAUSA RAÍZ MEDIBLE: el EJE
+ *      LARGO del GLB es el X LOCAL del root (1.586 vs 0.20/0.25 — medido con
+ *      los 19.625 vértices del mallado); el −Z del root es el eje CRUZADO.
+ *      El antiguo rayo `(0,0,-1)·quaternion del root` disparaba
+ *      PERPENDICULAR a la garra (~90°) — el cometa se veía DE LADO, «a algo
+ *      más de 1 metro hacia nuestra derecha». Ahora el rayo nace en la GARRA
+ *      real (extremo del eje largo + 4 cm) y va por el eje punta−cola; todo
+ *      (rayo, cometa, fogonazo, poofs) pasa a ESPACIO RIG — g.rig es el
+ *      espacio del juego (wizard/plano z −7.42 incluido), así el disparo
+ *      cuadra aunque el rig lleve transform (hall→campeonato). Lo mismo en
+ *      la etapa 4 (línea guía realineada al eje real).
+ *   2. GOLPEO RECTO Y CONTROLABLE (como el asedio del Oeste): fuera el
+ *      asistente de puntería que CURVABA la trayectoria hacia el frasco
+ *      (atracción 1.8/38° — «trayectorias curvas muy raras») y fuera la
+ *      reescritura por componentes (vz forzado −4.2..−8.8, vy recalculado).
+ *      El impulso del núcleo manda DIRECCIÓN y FUERZA completas; sólo se
+ *      acota el MÓDULO de forma UNIFORME (misma dirección exacta: hitVMin
+ *      4.3 / hitVMax 9.5). El jugador controla el envío en todo momento.
+ *   3. NÚMEROS x/N PERFECTAMENTE CENTRADOS SOBRE CADA CUADRADO: medición PIL
+ *      real de receta.png — los 9 marcos viven en x 48+104k..140+104k
+ *      (centros 94/197.5/301.5/410/514/618/721/825/929.5; POC4 los pintaba
+ *      en 137+105k = ~44 px A LA DERECHA, el desplazamiento del dueño). El
+ *      contador se dibuja DENTRO del marco, centrado (y 222), sobre una
+ *      plaquita oscura para leerse sobre cualquier arte.
+ *   4. FRASCOS MÁS ELEVADOS: nacían hundidos ~7 cm en el tablero dibujado
+ *      de la mesita (baseY top+0.23 con el cristal llegando a top−0.24).
+ *      Ahora jarYOff 0.30 — el cristal APOYA sobre la tapa dibujada.
+ *   5. HUMILLO BLANCO REALISTA: fuera el puff de sprite único — humo de
+ *      VERDADERAS volutas (textura de nubes fractal nueva _texPuf, 10
+ *      puffs con turbulencia, rotación y campana de opacidad) en el frasco
+ *      roto y en la boca del caldero cuando entra el ingrediente.
+ *   6. FALLO = NIEBLA VERDOSA PROGRESIVA (no cortina negra): velo pegado A
+ *      LA CARA (sigue la pose de la cámara cada frame) que nace apenas
+ *      visible, se espesa hasta casi no dejar ver (~5 s) y se disipa; 16
+ *      volutas grandes con la misma textura de nubes, paleta verdosa de
+ *      pócima, render encima de todo.
+ *   7. LÓGICA LIMPIA: los frascos SOLO traen ingredientes PENDIENTES de la
+ *      receta (45 % el anunciado, 55 % otro pendiente) — fuera el 25 %
+ *      «cualquiera de los 9» que metía ingredientes fuera de receta o YA
+ *      COMPLETOS (romperlos daba fallo «sin sentido»). Acierto = bote del
+ *      ingrediente del pergamino → cuenta en el marcador (receta_ok x/N).
+ *   8. INGREDIENTE COMPLETADO DESAPARECE PARA SIEMPRE: al llegar x/N, sus
+ *      frascos vivos se desvanecen al instante y NUNCA vuelve a aparecer
+ *      ni en el pergamino del wizard (ya era así) ni dentro de los frascos.
+ *  ============================================================================
  *  POC4 · fase 351 (módulo v39) · RONDA 4 DEL CASCO — «LA PÓCIMA» DEFINITIVA
  *  ----------------------------------------------------------------------------
  *  Informe del dueño tras probar 3.19.25-POC3 — 9 curas, punto por punto:
@@ -576,6 +624,7 @@ const RECETA = {
   recetaMin: 5,            // nº mínimo de ingredientes que forman la receta
   recetaMax: 7,            // nº máximo (el resto quedan a 0)
   jarR: 0.42,              // POC4: radio del frasco (antes 0.36 — los laterales no alcanzaban)
+  jarYOff: 0.30,           // POC5: altura del frasco SOBRE la tapa dibujada (antes 0.23: el cristal se hundía ~7 cm en la mesita)
   jarLife: 5.0,            // s visible cada frasco (encargo del dueño: ~5 s)
   maxJars: 2,              // frascos SIMULTÁNEOS (encargo del dueño)
   spawnEvery: 1.15,        // s entre apariciones de frasco
@@ -592,9 +641,11 @@ const RECETA = {
   mesitaZ: -3.5,           // fila ÚNICA de mesitas, lado a lado sin solaparse
   minBounceHeight: 0.45,   // arco mínimo de cada bote en el suelo
   minReturnSpeed: 3.6,     // POC3: la bola VUELVE con vida (sin cámara lenta)
-  attractStrength: 1.8,    // POC4: asistente de puntería fuerte (como el Oeste)
-  attractMaxAngle: 38,     // POC4: corrige swings laterales hacia los frascos de los extremos
+  attractStrength: 0,      // POC5: FUERA el asistente de curvas (el dueño: «trayectorias curvas muy raras» — el swing manda, recto)
+  attractMaxAngle: 38,     // (sin uso en la receta con attractStrength 0)
   attractRange: 8,
+  hitVMin: 4.3,            // POC5: módulo mínimo del golpeo (escala UNIFORME, misma dirección)
+  hitVMax: 9.5,            // POC5: tope de smash (escala UNIFORME, misma dirección)
   flightT: 1.25,           // POC3: vuelo burbuja→mesa MÁS LARGO (parábola grande)
   flightArc: 1.35,         // POC3: control bezier +1,35 m — parábola MUCHO mayor
   bubbleT: 0.5,            // s de burbuja en la boca del caldero
@@ -1712,6 +1763,38 @@ class PruebaMagia {
     c.closePath();
   }
 
+  /** POC5 · TEXTURA DE NUBES (fractal de blobs suaves) para los humos —
+   *  mucho más creíble que el halo radial liso de softTexture(): 34 blobs
+   *  solapados con radios y alfas aleatorios + núcleo denso. Se genera UNA
+   *  vez y la comparten el humillo blanco y la niebla verdosa. */
+  _texPuf() {
+    if (this._pufTex) return this._pufTex;
+    const cv = magiaCanvas(256, 256);
+    const c = cv.getContext('2d');
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * 6.28;
+      const rr = Math.random() * 74;
+      const x = 128 + Math.cos(a) * rr, y = 128 + Math.sin(a) * rr * 0.8;
+      const r = 22 + Math.random() * 52;
+      const g2 = c.createRadialGradient(x, y, 0, x, y, r);
+      const al = 0.16 + Math.random() * 0.3;
+      g2.addColorStop(0, 'rgba(255,255,255,' + al.toFixed(3) + ')');
+      g2.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g2;
+      c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+    }
+    const gn = c.createRadialGradient(128, 128, 0, 128, 128, 96);
+    gn.addColorStop(0, 'rgba(255,255,255,0.42)');
+    gn.addColorStop(0.7, 'rgba(255,255,255,0.16)');
+    gn.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = gn;
+    c.beginPath(); c.arc(128, 128, 96, 0, 7); c.fill();
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    this._pufTex = t;
+    return t;
+  }
+
   /** Caldero pintado (fallback). */
   _texCaldero() {
     const cv = magiaCanvas(256, 224);
@@ -2658,7 +2741,9 @@ class PocimaMagia extends PruebaMagia {
     this._wandInHand = null;
     this._wandCd = 0;
     this._bolt = null;
-    this._curtain = null;
+    this._niebla = null;                     // POC5: niebla verdosa del fallo
+    this._nieblaGrp = null;
+    this._pufTex = null;
     this._ingArcs = null;
     // MAGIA3b · laboratorio propio: sin sala previa (mapa/rival/vórtice) ·
     // geometría de la mesita de madera medida del GLB en _buildPocima
@@ -3033,19 +3118,37 @@ class PocimaMagia extends PruebaMagia {
         state: 'dead', t: 0, fade: 0, cd: 0, baseY: 0, ph: Math.random() * 6.28,
       });
     }
-    // ---------- HUMOS: cortina oscura (fallo) + arcos de ingrediente --------
-    // MAGIA3b: 12 volutas (4×3) que crecen, giran y turban — cortina REAL
-    // que bloquea la visión los 5 s; + cristales del frasco + humo claro.
-    this._curtain = [];
-    for (let i = 0; i < 12; i++) {
+    // ---------- HUMOS: NIEBLA VERDOSA del fallo + arcos de ingrediente ------
+    // POC5 · «debe aparecer un velo al principio poco visible sobre nuestra
+    // cara y se va haciendo más espeso hasta que casi no nos deja ver… debe
+    // parecer una niebla, aunque podemos ponerla verdosa»: 16 volutas GRANDES
+    // con la textura de nubes fractal, PEGADAS A LA CARA (el grupo copia la
+    // pose de la cámara cada frame), paleta verde pócima y render encima de
+    // todo (renderOrder 60, sin depthTest). Sustituye a la cortina negra.
+    this._niebla = [];
+    this._nieblaGrp = new THREE.Group();
+    this._nieblaGrp.visible = false;
+    g.rig.add(this._nieblaGrp);
+    const VERDES = [0x2c4630, 0x36523a, 0x27402b, 0x4a6a44];
+    for (let i = 0; i < 16; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: softTexture(), color: 0x0a0812, transparent: true,
-        depthWrite: false, opacity: 0,
+        map: this._texPuf(), color: VERDES[i % VERDES.length], transparent: true,
+        depthTest: false, depthWrite: false, opacity: 0,
       }));
       sp.visible = false;
-      sp.renderOrder = 40;
-      g.rig.add(sp);
-      this._curtain.push({ life: 0, sp, ox: 0, oy: 0, ph: 0, w: 0, s0: 1 });
+      sp.renderOrder = 60;
+      const ang = (i / 16) * 6.28 + Math.random() * 0.4;
+      const rad = i < 10 ? 0.34 + Math.random() * 0.3 : 0.6 + Math.random() * 0.32;
+      this._nieblaGrp.add(sp);
+      this._niebla.push({
+        life: 0, sp,
+        ox: Math.cos(ang) * rad,
+        oy: Math.sin(ang) * rad * 0.62 + (Math.random() - 0.5) * 0.3,
+        oz: -(0.42 + Math.random() * 0.4),
+        ph: Math.random() * 6.28,
+        w: (Math.random() - 0.5) * 1.1,
+        s0: 0.72 + Math.random() * 0.55,
+      });
     }
     this._shards = [];                       // MAGIA3b: trozos de cristal
     const shardT = this._texCristal();
@@ -3058,15 +3161,15 @@ class PocimaMagia extends PruebaMagia {
       g.rig.add(sp);
       this._shards.push({ life: 0, sp, vel: new THREE.Vector3(), spin: 0 });
     }
-    this._humoOk = [];                       // MAGIA3b: humo claro de acierto
-    for (let i = 0; i < 8; i++) {
+    this._humoOk = [];                       // POC5: humillo blanco REALISTA (10 volutas _texPuf)
+    for (let i = 0; i < 10; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: softTexture(), color: 0xe9e5db, transparent: true,
+        map: this._texPuf(), color: 0xf3f1ea, transparent: true,
         depthWrite: false, opacity: 0,
       }));
       sp.visible = false;
       g.rig.add(sp);
-      this._humoOk.push({ life: 0, T: 1, s0: 0.2, sp, vel: new THREE.Vector3() });
+      this._humoOk.push({ life: 0, T: 1, s0: 0.2, gr: 1, ph: 0, w: 0, sp, vel: new THREE.Vector3() });
     }
     this._ingArcs = [];
     for (let i = 0; i < 2; i++) {
@@ -3184,7 +3287,8 @@ class PocimaMagia extends PruebaMagia {
     if (this._scrollIcon) this._scrollIcon.visible = false;
     if (this.bannerMesh) this.bannerMesh.visible = false;
     if (this.jars) for (const j of this.jars) j.grp.visible = false;
-    if (this._curtain) for (const c of this._curtain) { c.life = 0; c.sp.visible = false; }
+    if (this._niebla) for (const n of this._niebla) { n.life = 0; n.sp.visible = false; n.sp.material.opacity = 0; }
+    if (this._nieblaGrp) this._nieblaGrp.visible = false;
     if (this._shards) for (const s of this._shards) { s.life = 0; s.sp.visible = false; }
     if (this._humoOk) for (const h of this._humoOk) { h.life = 0; h.sp.visible = false; }
     if (this._ingArcs) for (const a of this._ingArcs) { a.life = 0; a.sp.visible = false; }
@@ -3226,7 +3330,8 @@ class PocimaMagia extends PruebaMagia {
     kill(this._scrollIcon); this._scrollIcon = null; this._scrollMat = null;
     kill(this.bannerMesh); this.bannerMesh = null;
     if (this.bannerTex) { this.bannerTex.dispose(); this.bannerTex = null; }
-    if (this._curtain) { for (const c of this._curtain) { g.rig.remove(c.sp); c.sp.material.dispose(); } this._curtain = null; }
+    if (this._pufTex) { this._pufTex.dispose(); this._pufTex = null; }
+    if (this._nieblaGrp) { kill(this._nieblaGrp); this._nieblaGrp = null; this._niebla = null; }
     if (this._shards) { for (const s of this._shards) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._shards = null; }
     if (this._shardTex) { this._shardTex.dispose(); this._shardTex = null; }
     if (this._humoOk) { for (const h of this._humoOk) { g.rig.remove(h.sp); h.sp.material.dispose(); } this._humoOk = null; }
@@ -3276,7 +3381,25 @@ class PocimaMagia extends PruebaMagia {
       root.scale.setScalar(0.36 / Math.max(0.001, axes[ai]));
       gm.add(root);
       gm.visible = true;
-      this._wandInHand = { mount: gm, root, len2: 0.18 };
+      // POC5 · GEOMETRÍA REAL de la varita: el EJE LARGO del GLB vive en el
+      // eje `ai` del espacio LOCAL del root (X para barita_magica: 1.586 vs
+      // 0.20/0.25 — verificado con los 19.625 vértices del mallado). El encaje
+      // rota el ROOT para llevar ese eje al −Z del MANDO (garra visual hacia
+      // adelante), así que el rayo DEBE salir por el eje `ai` LOCAL — el −Z
+      // del root es OTRO eje (⊥): el antiguo rayo `(0,0,-1)·quaternion del
+      // root` disparaba PERPENDICULAR a la garra (~90°) y el cometa se veía
+      // DE LADO — el desfase «~1 m a la derecha» del dueño. Guardo eje,
+      // signo y distancias punta/cola reales (m).
+      const sFit = 0.36 / Math.max(0.001, axes[ai]);
+      const boxMin = box.min.getComponent(ai), boxMax = box.max.getComponent(ai);
+      const tipRaw = flip === 1 ? boxMax : boxMin;
+      const tailRaw = flip === 1 ? boxMin : boxMax;
+      // POC5 · tipL/tailL en UNIDADES LOCALES del root (CRUDAS, sin escala):
+      // localToWorld ya aplica el scale del root — en metros daba punta×0.227
+      const dTip = Math.abs(tipRaw - center.getComponent(ai));
+      const dTail = Math.max(Math.abs(center.getComponent(ai) - tailRaw), 0.09);
+      this._wandInHand = { mount: gm, root, len2: 0.18,
+        axis: ai, sign: flip, tipL: dTip, tailL: dTail };
       // MAGIA3b · cauce DIRECTO del gatillo (además de serveTrigger): el
       // dueño pulsaba y «no dispara nada» — el 'selectstart' del propio
       // mando libre dispara la barita aunque el núcleo no lo pase.
@@ -3347,26 +3470,61 @@ class PocimaMagia extends PruebaMagia {
     }
   }
 
-  /** POC3 · Rayo de la barita POR EL EJE DE LA GARRA (encargo ronda 3: «el
-   *  disparo sale en dirección errónea»). Antes la dirección usaba el
-   *  quaternion del GRIP (montura) mientras la garra apunta al -Z del ROOT,
-   *  que además lleva su propia rotación de encaje (±90°/180°) → el rayo
-   *  salía desviado respecto a lo que se ve. Ahora: quaternion MUNDIAL del
-   *  ROOT y origen 20 cm delante (más allá de la garra). */
+  /** POC5 · RAYO DE LA BARITA DESDE SU PUNTA REAL (encargo ronda 5: «el
+   *  disparo está desfasado de la punta de la varita mágica, como a algo más
+   *  de 1 metro hacia nuestra derecha»). CAUSA RAÍZ medible: el EJE LARGO del
+   *  GLB es el X local del root (1.586 vs 0.20/0.25 — medido con los
+   *  vértices) — el −Z del root es el eje CRUZADO; el antiguo rayo
+   *  `(0,0,-1)·quaternion del root` disparaba PERPENDICULAR a la garra
+   *  (~90°) y el cometa se veía DE LADO. Ahora el rayo sale POR EL EJE REAL
+   *  del modelo:
+   *   · punta/cola en coords LOCALES del root sobre el eje guardado (axis +
+   *     signo del flip) → origen = la GARRA que se ve (+4 cm fuera) y
+   *     dirección = punta−cola en MUNDO (idéntica a la garra visual);
+   *   · el resultado se convierte a ESPACIO RIG — todo el juego (wizard,
+   *     plano z −7.42, cometa, FX) vive en rig-local, así el disparo cuadra
+   *     1:1 con lo visto aunque g.rig lleve transform (hall→campeonato). */
   _wandRay() {
     const w = this._wandInHand;
-    if (!w) return null;
+    if (!w || !w.root) return null;
     const root = w.root;
     root.updateMatrixWorld(true);
-    root.getWorldQuaternion(this._qTmp);
-    const dir = this._vTmp2.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
-    const pos = this._tD.setFromMatrixPosition(root.matrixWorld)
-      .addScaledVector(dir, 0.20).clone();
+    const ax = w.axis === undefined ? 2 : w.axis;         // eje largo REAL (0=X·1=Y·2=Z)
+    const sg = w.sign === undefined ? -1 : w.sign;        // raíz pelada = casa: garra en −Z local
+    const tipL = new THREE.Vector3(
+      ax === 0 ? sg * (w.tipL || 0.18) : 0,
+      ax === 1 ? sg * (w.tipL || 0.18) : 0,
+      ax === 2 ? sg * (w.tipL || 0.18) : 0);
+    const tailL = new THREE.Vector3(
+      ax === 0 ? -sg * (w.tailL || 0.18) : 0,
+      ax === 1 ? -sg * (w.tailL || 0.18) : 0,
+      ax === 2 ? -sg * (w.tailL || 0.18) : 0);
+    const tipW = root.localToWorld(tipL);
+    const tailW = root.localToWorld(tailL);
+    const dirW = tipW.clone().sub(tailW);
+    if (dirW.lengthSq() < 1e-8) return null;
+    dirW.normalize();
+    const posW = tipW.addScaledVector(dirW, 0.04);   // justo fuera de la garra
+    return this._toRigSpace(posW, dirW);
+  }
+
+  /** POC5 · mundo → espacio rig (punto + dirección). Los FX y el wizard
+   *  viven en rig-local: sin esta conversión, cualquier transform del rig
+   *  desplazaría el disparo respecto a lo que ve el jugador. */
+  _toRigSpace(posW, dirW) {
+    const g = this.game;
+    const rig = g && g.rig;
+    if (!rig) return { pos: posW.clone(), dir: dirW.clone() };
+    rig.updateMatrixWorld(true);
+    const pos = rig.worldToLocal(posW.clone());
+    rig.getWorldQuaternion(this._qTmp).invert();
+    const dir = dirW.clone().applyQuaternion(this._qTmp).normalize();
     return { pos, dir };
   }
 
   /** Respaldo SIN GLB montado: -Z de la montura del mando libre (la garra
-   *  del arma del Oeste vive en ese eje — misma convención de la casa). */
+   *  del arma del Oeste vive en ese eje — misma convención de la casa).
+   *  POC5: también convertido a ESPACIO RIG. */
   _mountRay() {
     const g = this.game;
     if (!g.gunMounts) return null;
@@ -3374,10 +3532,10 @@ class PocimaMagia extends PruebaMagia {
     if (!gm) return null;
     gm.updateMatrixWorld(true);
     gm.getWorldQuaternion(this._qTmp);
-    const dir = this._vTmp2.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
-    const pos = this._tD.setFromMatrixPosition(gm.matrixWorld)
-      .addScaledVector(dir, 0.18).clone();
-    return { pos, dir };
+    const dirW = this._vTmp2.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
+    const posW = this._tD.setFromMatrixPosition(gm.matrixWorld)
+      .addScaledVector(dirW, 0.18).clone();
+    return this._toRigSpace(posW, dirW);
   }
 
   _cameraRay() {
@@ -3385,10 +3543,10 @@ class PocimaMagia extends PruebaMagia {
     try {
       const cam = g.camera;
       if (!cam) return null;
-      return {
-        pos: new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld),
-        dir: cam.getWorldDirection(new THREE.Vector3()).normalize(),
-      };
+      cam.updateMatrixWorld(true);
+      const posW = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+      const dirW = cam.getWorldDirection(new THREE.Vector3()).normalize();
+      return this._toRigSpace(posW, dirW);
     } catch (e) { return null; }
   }
 
@@ -3626,21 +3784,24 @@ class PocimaMagia extends PruebaMagia {
     for (const e of evs) { if (e.type === 'paddle') { hit = true; break; } }
     if (hit) {
       this._hold = false;
-      // POC4 · GOLPEO COMO EL ASEDIO DEL OESTE (el impulso del núcleo MANDA):
-      // antes la salida era FIJA (vz −5.0 · vy +2.8) y el swing del jugador no
-      // influía — la bola siempre salía igual y nunca hacia los frascos
-      // laterales. Ahora la velocidad real de la pala (impulso de
-      // collidePaddleSweep, el mismo golpeo de los duelos) manda dirección y
-      // fuerza; sólo se acota para que el arco llegue a los frascos:
-      // vz −4.2..−8.8 (avance vivo), lift acompañado 2.2..4.3 (misma banda de
-      // llegada y 0.35..1.07 en el plano de los frascos) y tope de smash 9.5.
+      // POC5 · EL SWING MANDA EL 100% (encargo del dueño: «los golpeos se
+      // sienten raros y no permiten dirigirlos de forma realista, describen
+      // trayectorias curvas muy raras — debe sentirse que en todo momento
+      // controlamos la dirección del envío»). Dos curvas había:
+      //  1) la reescritura por componentes (vz forzado −4.2..−8.8, vy
+      //     recalculado desde |vz|) — deformaba la dirección del swing;
+      //  2) el asistente de puntería (_attractTo) que CURVABA la trayectoria
+      //     cada frame hacia el frasco anunciado.
+      // Ahora, como el asedio del Oeste: el impulso del núcleo (velocidad
+      // real de la pala) manda DIRECCIÓN y FUERZA completas; sólo se acota
+      // el MÓDULO con escala UNIFORME (misma dirección exacta) para que un
+      // toque suave llegue a los frascos y el smash no atraviese el plano:
       const v = g.ball.vel;
-      if (v.z > -4.2) v.z = -4.2 - Math.random() * 0.5;      // empujón mínimo vivo
-      else if (v.z < -8.8) v.z = -8.8;                        // tope del smash
-      v.x = Math.max(-8.0, Math.min(8.0, v.x));               // el swing manda el LADO
-      let vy = 2.9 + (Math.abs(v.z) - 5.0) * 0.28;
-      if (v.y > 0) vy += v.y * 0.25;                          // pala subiendo: lift extra
-      v.y = Math.max(2.2, Math.min(4.3, vy));
+      const sp0 = v.length();
+      if (sp0 > 1e-4) {
+        const sp = Math.max(this.L.hitVMin || 4.3, Math.min(this.L.hitVMax || 9.5, sp0));
+        v.multiplyScalar(sp / sp0);
+      }
       try { g.audio.paddle(0, 0.85); } catch (e) { /* */ }
       if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 75);
       this._onPlayerHit();
@@ -3790,22 +3951,41 @@ class PocimaMagia extends PruebaMagia {
     const m = libres[(Math.random() * libres.length) | 0];
     const j = this.jars[0].state === 'dead' ? this.jars[0] : this.jars[1];
     if (!j || j.state !== 'dead') return false;
-    // contenido: 45% el ANUNCIADO · 30% otro NECESARIO · 25% cualquiera de los 9
+    // contenido POC5 · SOLO INGREDIENTES PENDIENTES de la receta (encargo del
+    // dueño: «revisar la lógica — romper un bote con el mismo ingrediente que
+    // muestra Wizard para ser válido»; el antiguo 25 % «cualquiera de los 9»
+    // metía ingredientes FUERA de la receta o YA COMPLETOS y romperlos daba
+    // fallo sin sentido): 45 % el ANUNCIADO · 55 % otro PENDIENTE (x/N sin
+    // completar). Un ingrediente completado NUNCA vuelve a aparecer.
     const r = Math.random();
-    const need = [];
-    for (let i = 0; i < (this.L.nIng | 0); i++) if (this.cnt[i] > 0) need.push(i);
+    const pend = [];
+    for (let i = 0; i < (this.L.nIng | 0); i++) {
+      if (this.cnt[i] > 0 && this.done[i] < this.cnt[i]) pend.push(i);
+    }
+    if (!pend.length) return false;            // pócima completa: no hay frascos
     let ing;
-    if (this._announce !== undefined && r < this.L.targetBias) ing = this._announce;
-    else if (r < this.L.targetBias + this.L.neededBias && need.length) {
-      ing = need[(Math.random() * need.length) | 0];
-    } else ing = (Math.random() * (this.L.nIng | 0)) | 0;
+    if (this._announce !== undefined && r < (this.L.targetBias || 0.45) &&
+        this.cnt[this._announce] > 0 && this.done[this._announce] < this.cnt[this._announce]) {
+      ing = this._announce;
+    } else if (pend.length > 1) {
+      ing = pend[(Math.random() * pend.length) | 0];
+      if (ing === this._announce && pend.length > 1) {
+        ing = pend[(Math.random() * pend.length) | 0];   // mezcla real entre pendientes
+      }
+    } else {
+      ing = pend[0];                           // sólo queda el anunciado
+    }
     j.ing = ing;
     j.mesa = m;
     m.occupied = true;
     // POC3 · el frasco SE APOYA en la tapa DIBUJADA de la mesita y MÁS ATRÁS
     // (encargo ronda 3: «los frascos, más atrás en la mesita») — z −0.13 de
     // la huella (medio fondo), aún dentro de la colisión hz 0.26.
-    j.baseY = m.top + 0.23;
+    // POC5 · MÁS ELEVADO (encargo del dueño: «los frascos de cristal deben
+    // estar un poco más elevados, intersecan las mesas de madera»): el plano
+    // del frasco (0.51 m) baja hasta baseY−0.255 → con jarYOff 0.30 el
+    // cristal APOYA sobre la tapa dibujada sin hundirse en ella.
+    j.baseY = m.top + (this.L.jarYOff || 0.30);
     j.pos.set(m.x, j.baseY, m.z - 0.13);
     j.grp.position.set(m.x, j.baseY, m.z - 0.13);
     j.t = this.L.jarLife || 5;
@@ -3891,12 +4071,13 @@ class PocimaMagia extends PruebaMagia {
 
   /** El frasco SE ROMPE (mismo efecto en acierto y fallo, encargo del dueño):
    *  MAGIA3b — revienta en TROZOS DE CRISTAL con sonido de cristal roto; el
-   *  humo viene después: CLARO y rápido (acierto) u OSCURO en cortina (fallo). */
+   *  humo viene después: CLARO y rápido (acierto) u OSCURO en cortina (fallo).
+   *  POC5: el humo claro estrena volutas realistas (_texPuf). */
   _rompeFrasco(j, mal) {
     this._cristales(j.pos);
     this._poof(j.pos, mal ? 0x554466 : 0xdfe8ff, 0.4);
-    if (mal) this._vapor(j.pos);      // la cortina OSCURA la enciende _missJar
-    else this._humoClaro(j.pos);      // MAGIA3b: humo claro que se disipa rápido
+    if (mal) this._vapor(j.pos);      // la NIEBLA VERDOSA la enciende _missJar
+    else this._humoClaro(j.pos, 1);   // POC5: humillo blanco REALISTA (10 volutas)
     j.state = 'dead';
     j.grp.visible = false;
     if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
@@ -3941,23 +4122,31 @@ class PocimaMagia extends PruebaMagia {
     } catch (e) { /* el audio nunca rompe la prueba */ }
   }
 
-  /** MAGIA3b · HUMO CLARO de acierto — POC4 «pequeño humillo blanco» del
-   *  dueño: 8 volutas más pequeñas y breves que se disipan enseguida. */
-  _humoClaro(pos) {
+  /** MAGIA3b · HUMO CLARO de acierto — POC5 «humillo blanco REALISTA» del
+   *  dueño: 10 volutas con la textura de nubes fractal (_texPuf), turbulencia
+   *  lateral, giro propio, crecimiento y campana de opacidad. escala 1 =
+   *  frasco roto · 0.7 = puff pequeño en la boca del caldero. */
+  _humoClaro(pos, escala) {
+    const e = escala || 1;
     for (const h of this._humoOk) {
       if (h.life > 0) continue;
-      h.T = 0.6 + Math.random() * 0.22;
+      h.T = 0.85 + Math.random() * 0.5;
       h.life = h.T;
-      h.s0 = 0.13 + Math.random() * 0.08;
+      h.s0 = (0.10 + Math.random() * 0.09) * e;
+      h.gr = 0.9 + Math.random() * 0.7;          // crecimiento propio (relativo)
+      h.ph = Math.random() * 6.28;
+      h.w = (Math.random() - 0.5) * 2.4;         // giro de la voluta (rad/s)
       h.sp.visible = true;
       h.sp.position.set(
-        pos.x + (Math.random() - 0.5) * 0.18,
-        pos.y + Math.random() * 0.15,
+        pos.x + (Math.random() - 0.5) * 0.16,
+        pos.y + Math.random() * 0.10 * e,
         pos.z + (Math.random() - 0.5) * 0.12,
       );
-      h.vel.set((Math.random() - 0.5) * 0.3, 0.42 + Math.random() * 0.36, (Math.random() - 0.5) * 0.18);
+      h.vel.set((Math.random() - 0.5) * 0.34, 0.5 + Math.random() * 0.42,
+        (Math.random() - 0.5) * 0.2);
       h.sp.material.opacity = 0;
       h.sp.scale.setScalar(h.s0);
+      h.sp.material.rotation = Math.random() * 6.28;
     }
   }
 
@@ -3981,6 +4170,18 @@ class PocimaMagia extends PruebaMagia {
     this.entregados++;
     this.done[j.ing]++;
     this.score += this.L.pointsHit || 100;
+    // POC5 · INGREDIENTE COMPLETADO = DESAPARECE PARA SIEMPRE (encargo del
+    // dueño: «si un ingrediente se completa en la receta, ya no se vuelva a
+    // mostrar nunca ni en el pergamino de wizard ni dentro de los frascos»):
+    // sus frascos VIVOS se desvanecen al instante y _spawnJar ya no lo trae.
+    const completo = this.done[j.ing] >= this.cnt[j.ing];
+    if (completo) {
+      for (const o of this.jars) {
+        if (o !== j && (o.state === 'live' || o.state === 'in') && o.ing === j.ing) {
+          o.state = 'out'; o.fade = 1;
+        }
+      }
+    }
     this._rompeFrasco(j, false);
     g.audio.playOsc(620 + this.entregados * 55, 1380 + this.entregados * 70, 0.16, 'sine', 0.15, 0);
     g.audio.playOsc(1240, 1980, 0.12, 'triangle', 0.09, 0.06);
@@ -4005,55 +4206,74 @@ class PocimaMagia extends PruebaMagia {
     this._mcFlash('laughing', 2.2);
     try { this.ctrl._playLaugh(); } catch (e) { /* */ }
     this._vuelaIngrediente(j, true);
-    this._curtainOn();
+    this._nieblaOn();
     this._msg = tx('receta_fail');
     this._msgT = 1.8;
     this._hudDirty = true;
     this._ballOut();
   }
 
-  /* --------------------------- humo oscuro (fallo) ------------------------- */
-  /** MAGIA3b · Cortina de humo OSCURA REALISTA: 12 volutas en muro 4×3 delante
-   *  del jugador que CRECEN, GIRAN y TURBAN (turbulencia por voluta) y tapan
-   *  la visión los ~5 s completos; rugido grave al abrirse. */
-  _curtainOn() {
+  /* --------------------------- niebla verdosa (fallo) ---------------------- */
+  /** POC5 · NIEBLA VERDOSA REALISTA (sustituye a la cortina negra MAGIA3b —
+   *  encargo del dueño: «debe aparecer un velo al principio poco visible
+   *  sobre nuestra cara y se va haciendo más espeso hasta que casi no nos
+   *  deja ver… debe parecer una niebla, aunque podemos ponerla verdosa»).
+   *  El grupo vive PEGADO A LA CARA: cada frame copia la pose mundial de la
+   *  cámara — el velo entra por donde mires. Envoluta de densidad: velo
+   *  apenas visible (~1.3 s) → se espesa hasta 0.97 (casi ciego) → aguanta
+   *  hasta humoMalT → se disipa en ~1.4 s. */
+  _nieblaOn() {
     const g = this.game;
     try {
       g.audio.playNoise(0.5, 240, 0.8, 0.18, 0);
       g.audio.playOsc(130, 65, 0.5, 'sawtooth', 0.12, 0);
+      g.audio.playNoise(1.8, 520, 0.9, 0.09, 0.15);   // soplido largo de la bruma
     } catch (e) { /* */ }
-    const T = this.L.humoMalT || 5;
-    for (let i = 0; i < this._curtain.length; i++) {
-      const c = this._curtain[i];
-      c.life = T;
-      c.ph = Math.random() * 6.28;
-      c.w = (Math.random() - 0.5) * 0.9;
-      const col = i % 4, row = (i / 4) | 0;
-      c.ox = -0.62 + col * 0.41 + (Math.random() - 0.5) * 0.16;
-      c.oy = 0.66 + row * 0.5 + (Math.random() - 0.5) * 0.2;
-      c.s0 = 0.85 + Math.random() * 0.5;
-      c.sp.visible = true;
-      c.sp.position.set(c.ox, c.oy, -0.72);
-      c.sp.scale.setScalar(c.s0 * 0.55);
-      c.sp.material.rotation = Math.random() * 6.28;
-      c.sp.material.opacity = 0;
+    const T = (this.L.humoMalT || 5) + 1.4;           // espesa+aguanta + disipado
+    for (const n of this._niebla) {
+      n.life = T;
+      n.ph = Math.random() * 6.28;
+      n.sp.visible = true;
+      n.sp.material.rotation = Math.random() * 6.28;
+      n.sp.material.opacity = 0;
+      n.sp.scale.setScalar(n.s0 * 0.8);
     }
+    this._nieblaGrp.visible = true;
   }
 
-  _curtainStep(dt) {
-    const T = this.L.humoMalT || 5;
-    for (const c of this._curtain) {
-      if (c.life <= 0) continue;
-      c.life -= dt;
-      const k = 1 - Math.max(0, c.life) / T;
-      c.ph += dt * (1.1 + Math.abs(c.w));
-      c.sp.scale.setScalar(c.s0 * (0.55 + Math.min(1, k * 3.2) * 0.75));
-      c.sp.material.rotation += dt * c.w;
-      c.sp.position.x = c.ox + Math.sin(c.ph) * 0.05;
-      c.sp.position.y = c.oy + k * 0.22 + Math.cos(c.ph * 0.8) * 0.04;
-      const op = k < 0.1 ? k / 0.1 : (k > 0.72 ? Math.max(0, (1 - k) / 0.28) : 1);
-      c.sp.material.opacity = 0.88 * op;
-      if (c.life <= 0) { c.sp.visible = false; c.sp.material.opacity = 0; }
+  _nieblaStep(dt) {
+    if (!this._nieblaGrp || !this._nieblaGrp.visible) return;
+    const g = this.game;
+    // PEGADA A LA CARA: pose mundial de la cámara, cada frame
+    try {
+      g.camera.getWorldPosition(this._nieblaGrp.position);
+      g.camera.getWorldQuaternion(this._nieblaGrp.quaternion);
+    } catch (e) { /* */ }
+    const T = (this.L.humoMalT || 5) + 1.4;
+    for (const n of this._niebla) {
+      if (n.life <= 0) continue;
+      n.life -= dt;
+      const k = 1 - Math.max(0, n.life) / T;         // 0..1 · 0.78 = fin del espesado
+      n.ph += dt * (0.9 + Math.abs(n.w));
+      n.sp.material.rotation += n.w * dt;
+      // deriva lenta alrededor de la cara + crecimiento con la densidad
+      n.sp.position.set(
+        n.ox + Math.sin(n.ph) * 0.07,
+        n.oy + Math.cos(n.ph * 0.8) * 0.05,
+        n.oz + Math.sin(n.ph * 0.5) * 0.04,
+      );
+      n.sp.scale.setScalar(n.s0 * (0.8 + Math.min(1, k * 1.6) * 0.5));
+      // envoluta de DENSIDAD: velo → espeso → se disipa
+      let env;
+      if (k < 0.2) env = 0.30 * (k / 0.2);                         // «al principio poco visible»
+      else if (k < 0.62) env = 0.30 + 0.67 * ((k - 0.2) / 0.42);   // se va espesando
+      else if (k < 0.78) env = 0.97;                               // casi no deja ver
+      else env = Math.max(0, 0.97 * (1 - (k - 0.78) / 0.22));      // disipado
+      // voluta DESIGUAL (la niebla real no es uniforme) — variación suave:
+      // en densidad plena todas quedan ≥ 0.68 para que el velo CUBRA de verdad
+      const ol = 0.85 + 0.15 * Math.sin(n.ph * 1.7 + n.ox * 5);
+      n.sp.material.opacity = Math.min(1, env * ol);
+      if (n.life <= 0) { n.sp.visible = false; n.sp.material.opacity = 0; }
     }
   }
 
@@ -4293,7 +4513,7 @@ class PocimaMagia extends PruebaMagia {
     this._wandSync();        // POC4: barita siempre en la mano libre (cambio de pala)
     this._spawnStep(dt);
     this._wizStep(dt);
-    this._curtainStep(dt);
+    this._nieblaStep(dt);
     this._boltStep(dt);
     this._envStep(dt);
     if (this._bannerDirty) this._paintBanner();
@@ -4355,7 +4575,6 @@ class PocimaMagia extends PruebaMagia {
             g.audio.tableBounce(0, Math.min(1, (e.speed || 1) / 5));
           }
         }
-        this._attractTo(this._targetPos(), dt);
         this._jarChecks();
         if (!this._waiting) this._checkLost(dt);
       }
@@ -4438,9 +4657,9 @@ class PocimaMagia extends PruebaMagia {
 
   /* ------------------------------- cierre ---------------------------------- */
   _onArcArrive() {
-    // llega un ingrediente al caldero — POC4: «el ingrediente se mete en el
-    // caldero con un pequeño humillo blanco» → puff blanco en la boca
-    this._poof(this._calderaMouth, 0xf5f2e8, 0.26);
+    // llega un ingrediente al caldero — POC5: «el ingrediente se mete en el
+    // caldero con un pequeño humillo blanco» → humillo blanco REALISTA
+    this._humoClaro(this._calderaMouth, 0.7);
     if (this._calderoGlow) this._calderoGlow.material.opacity = 0.55;
     if (this.entregados >= (this.L.totalIng | 0)) {
       this.phase = 'cierre';
@@ -4469,17 +4688,22 @@ class PocimaMagia extends PruebaMagia {
       s.sp.material.opacity = Math.min(0.95, s.life * 2.4);
       if (s.life <= 0) s.sp.visible = false;
     }
-    // MAGIA3b · humo claro de acierto (sube, crece y se disipa)
+    // MAGIA3b · humo claro de acierto — POC5 REALISTA (turbulencia + giro +
+    // campana de opacidad con la textura de nubes)
     for (const h of this._humoOk) {
       if (h.life <= 0) continue;
       h.life -= dt;
+      h.ph += dt * (1.3 + Math.abs(h.w));
       h.sp.position.addScaledVector(h.vel, dt);
-      h.vel.y += dt * 0.12;
-      h.vel.multiplyScalar(1 - dt * 0.6);
+      h.vel.x += Math.sin(h.ph) * dt * 0.22;       // turbulencia lateral
+      h.vel.z += Math.cos(h.ph * 0.8) * dt * 0.14;
+      h.vel.y += dt * 0.1;                          // el humo acelera al subir
+      h.vel.multiplyScalar(1 - dt * 0.35);          // rozamiento del aire
+      h.sp.material.rotation += h.w * dt;
       const k = 1 - Math.max(0, h.life) / h.T;
-      h.sp.scale.setScalar(h.s0 + Math.min(1, k) * 0.42);
-      h.sp.material.opacity = 0.5 * Math.sin(Math.min(1, k) * Math.PI);
-      if (h.life <= 0) h.sp.visible = false;
+      h.sp.scale.setScalar(h.s0 * (1 + k * h.gr));
+      h.sp.material.opacity = 0.72 * Math.sin(Math.min(1, k) * Math.PI);
+      if (h.life <= 0) { h.sp.visible = false; h.sp.material.opacity = 0; }
     }
     for (const a of this._ingArcs) {
       if (a.life <= 0) continue;
@@ -4562,16 +4786,28 @@ class PocimaMagia extends PruebaMagia {
     c.fillText(mm + ':' + String(ss).padStart(2, '0'), 512, 42);
     // arte de la receta del dueño (9 marcos con los ingredientes)
     if (this._recetaArt) c.drawImage(this._recetaArt, 0, 84, 1024, 252);
-    // contadores x/N — POC4: BAJADOS al banda limpia (y 160) y CENTRADOS
-    // sobre cada marco (centros reales medidos: 137 + 105·k)
-    c.font = '800 28px system-ui, sans-serif';
+    // contadores x/N — POC5 · PERFECTAMENTE CENTRADOS SOBRE CADA CUADRADO
+    // (encargo del dueño: «no están bien centrados, parecen desplazados a su
+    // derecha — deben estar perfectamente centrados y colocados sobre los
+    // ingredientes»). Medición PIL exacta de receta.png: los 9 marcos viven
+    // en x 48+104k..140+104k → centros 94/197.5/301.5/410/514/618/721/825/
+    // 929.5 (POC4 los pintaba en 137+105k = ~44 px A LA DERECHA) y ocupan y
+    // 92..186 del arte → y 176..267 del canvas. El contador se pinta DENTRO
+    // del marco (y 222), centrado, sobre una plaquita oscura para leerse
+    // sobre cualquier arte.
+    c.font = '800 26px system-ui, sans-serif';
+    const CX9 = [94, 197.5, 301.5, 410, 514, 618, 721, 825, 929.5];
     for (let k = 0; k < (this.L.nIng | 0); k++) {
-      const cx = 137 + 105 * k;
+      const cx = CX9[k] !== undefined ? CX9[k] : 94 + 104.44 * k;
       const need = this.cnt[k] | 0;
       const done = this.done[k] | 0;
-      c.fillStyle = need === 0 ? 'rgba(70,56,34,0.45)'
-        : (done >= need ? '#1f8a3c' : '#3a2c14');
-      c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 160);
+      c.fillStyle = 'rgba(16,10,22,0.72)';
+      this._roundRect(c, cx - 31, 205, 62, 34, 10); c.fill();
+      c.strokeStyle = 'rgba(243,234,210,0.6)'; c.lineWidth = 2;
+      this._roundRect(c, cx - 31, 205, 62, 34, 10); c.stroke();
+      c.fillStyle = need === 0 ? 'rgba(233,226,206,0.5)'
+        : (done >= need ? '#7ee08a' : '#f3ead2');
+      c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 222);
     }
     this.bannerTex.needsUpdate = true;
     this._bannerDirty = false;
@@ -5898,10 +6134,16 @@ class MuroCristalMagia extends PruebaMagia {
       else if (ai === 1) root.rotation.x = flip * -Math.PI / 2;
       else root.rotation.y = flip * Math.PI;
       root.scale.setScalar(0.36 / Math.max(0.001, axes[ai]));
-      // Línea guía mágica sutil alineada exactamente con -Z de root (eje real de la garra)
+      // POC5 · Línea guía alineada con el EJE REAL del modelo (el eje largo
+      // `ai` del espacio local del root — X en barita_magica): el −Z del root
+      // es el eje CRUZADO y la línea antigua apuntaba de lado.
       const aimGeo = new THREE.CylinderGeometry(0.003, 0.003, 5.0, 6, 1, true);
-      aimGeo.rotateX(Math.PI / 2);
-      aimGeo.translate(0, 0, -2.7);
+      if (ai === 0) aimGeo.rotateZ(-flip * Math.PI / 2);
+      else if (ai === 2) aimGeo.rotateX(flip * Math.PI / 2);
+      aimGeo.translate(
+        ai === 0 ? flip * 2.7 : 0,
+        ai === 1 ? flip * 2.7 : 0,
+        ai === 2 ? flip * 2.7 : 0);
       this._aimMat = new THREE.MeshBasicMaterial({
         color: 0xb89cff, transparent: true, opacity: 0.28,
         blending: THREE.AdditiveBlending, depthWrite: false,
@@ -5910,7 +6152,17 @@ class MuroCristalMagia extends PruebaMagia {
       root.add(this._aimLine);
       gm.add(root);
       gm.visible = true;
-      this._wandInHand = { mount: gm, root, len2: 0.18 };
+      // POC5 · eje real + punta/cola del GLB (mismo cauce que LA PÓCIMA)
+      // — tipL/tailL en unidades LOCALES del root (crudas): localToWorld ya
+      // aplica el scale — en metros la punta quedaba ×0.227 dentro del palo
+      const sFit = 0.36 / Math.max(0.001, axes[ai]);
+      const boxMin = box.min.getComponent(ai), boxMax = box.max.getComponent(ai);
+      const tipRaw = flip === 1 ? boxMax : boxMin;
+      const tailRaw = flip === 1 ? boxMin : boxMax;
+      const dTip = Math.abs(tipRaw - center.getComponent(ai));
+      const dTail = Math.max(Math.abs(center.getComponent(ai) - tailRaw), 0.09);
+      this._wandInHand = { mount: gm, root, len2: 0.18,
+        axis: ai, sign: flip, tipL: dTip, tailL: dTail };
       if (!this._wandFire && g.renderer && g.renderer.xr) {
         this._wandFire = () => this._wandShot();
         try {
@@ -5941,13 +6193,30 @@ class MuroCristalMagia extends PruebaMagia {
     }
   }
 
+  /** POC5 · rayo POR EL EJE REAL del modelo (mismo cauce que LA PÓCIMA):
+   *  el eje largo del GLB es el `axis` local del root (X en barita_magica) —
+   *  el antiguo −Z del root era el eje cruzado y disparaba de lado. */
   _wandRay() {
     const w = this._wandInHand;
     if (!w) return null;
-    w.root.updateMatrixWorld(true);
-    w.root.getWorldQuaternion(this._qTmp);
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this._qTmp).normalize();
-    const pos = new THREE.Vector3().setFromMatrixPosition(w.root.matrixWorld).addScaledVector(dir, 0.20);
+    const root = w.root;
+    root.updateMatrixWorld(true);
+    const ax = w.axis === undefined ? 2 : w.axis;         // eje largo REAL (0=X·1=Y·2=Z)
+    const sg = w.sign === undefined ? -1 : w.sign;        // raíz pelada = casa: garra en −Z local
+    const tipL = new THREE.Vector3(
+      ax === 0 ? sg * (w.tipL || 0.18) : 0,
+      ax === 1 ? sg * (w.tipL || 0.18) : 0,
+      ax === 2 ? sg * (w.tipL || 0.18) : 0);
+    const tailL = new THREE.Vector3(
+      ax === 0 ? -sg * (w.tailL || 0.18) : 0,
+      ax === 1 ? -sg * (w.tailL || 0.18) : 0,
+      ax === 2 ? -sg * (w.tailL || 0.18) : 0);
+    const tipW = root.localToWorld(tipL);
+    const tailW = root.localToWorld(tailL);
+    const dir = tipW.clone().sub(tailW);
+    if (dir.lengthSq() < 1e-8) return null;
+    dir.normalize();
+    const pos = tipW.addScaledVector(dir, 0.04);     // justo fuera de la garra
     return { pos, dir };
   }
 

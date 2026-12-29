@@ -1,2 +1,2 @@
-# SHA256 del game.html del linaje vivo integrado (3.19.24-MAGIA3B, fase 349 · MAGIA3b los 12 detalles del casco · golden regenerado por _sello_magia3b.py
-6af7d1c61d1958d3974071f3e8598d7edad86166ac6b19eae8cf97e03eebdf9a
+# SHA256 del game.html del linaje vivo integrado (3.19.25-POC3, fase 350 · POC3 ronda 3 del casco sobre LA PÓCIMA · golden regenerado por _sello_poc3.py
+a77fca17b5cffbcf26fababd32e4b6fd9439120507552e230d5453ce82f20cb7

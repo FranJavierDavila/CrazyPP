@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "nota": "fase 218 · LISTA DE ALERTAS DE PROMOCIÓN de la ventana central azul de la cartela shop.png (encargo del dueño: «mostrará superpuesta en su zona central azul diferentes alertas de promociones — serán imágenes que siempre empezarán por el texto promo_»). El nombre ES el contrato: cada entrada apunta a un PNG RECORTADO con transparencia en esta carpeta; se muestran una a una en rotación de 10 s con halo dorado que destella por ciclo. Para añadir una promo: sube el PNG (promo_<nombre>.png) y añade su línea aquí — el cargador (c12 _shopCargaPromos) ignora nombres que no empiezan por promo_ y las ausentes no rompen la lista. Sin este fichero el juego cae a promo_default.png.",
+  "promos": [
+    "promo_default.png"
+  ]
+}

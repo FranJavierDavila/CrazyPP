@@ -1,0 +1,6 @@
+version=3.19.27-POC5
+fuente_commit=4ee4c44093bcac1fe0358b0fc3a51f13053fcbd8
+game_sha256=1111e3a9bafbeeb15b3644ac728578ce4d4a53af71307715884bc25ff65aeffa
+reescrituras=2
+fecha=2026-12-29T14:04:05
+url=https://franjavierdavila.github.io/CrazyPP/

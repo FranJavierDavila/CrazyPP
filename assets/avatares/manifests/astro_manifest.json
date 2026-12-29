@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "tiendaCategoria": "tiendaav3",
+  "skin": {
+    "id": "astro",
+    "nombre": "astro",
+    "descripcion": "Jugador estándar masculino con rig Mixamo de 65 huesos y PaddleSocket nativo.",
+    "precio": 3000,
+    "moneda": "monedas",
+    "rareza": "raro",
+    "url": "assets/avatares/astro.glb",
+    "preset": "basico",
+    "alturaM": 1.78,
+    "mano": "right",
+    "retargetFrom": "basico",
+    "tinte": "",
+    "miniaturaPng": ""
+  },
+  "reglasIA": {
+    "preset": "equilibrado",
+    "agresividad": 0.5,
+    "umbralUrgenteS": 0.36,
+    "umbralAltoY": 0.38,
+    "ordenSaques": "secuencial",
+    "preferenciaTags": {
+      "ataque": 0,
+      "bloqueo": 0,
+      "defensivo": 0,
+      "dejada": 0,
+      "estirada": 0
+    },
+    "preferenciaClips": {},
+    "deshabilitados": []
+  },
+  "calidadOrganica": {
+    "activo": true,
+    "preset": "natural",
+    "suavizadoClip": 0.45,
+    "inerciaCorporal": 0.45,
+    "suavidadTransicion": 0.5,
+    "microVida": 0.55,
+    "seguimientoVivo": 1.05
+  },
+  "estetica": {
+    "materiales": [],
+    "complementos": []
+  },
+  "clipsPersonalizados": [
+    {
+      "id": "basico_victoria",
+      "nombre": "basico_victoria",
+      "url": "assets/avatares/mocap/basico_victoria.glb",
+      "categoria": "evento",
+      "opt": {
+        "role": "event",
+        "side": "forehand",
+        "eventType": "punto_ganado",
+        "tags": [
+          "evento",
+          "victoria"
+        ],
+        "tImpact": 1.7833332908153534
+      }
+    }
+  ]
+}

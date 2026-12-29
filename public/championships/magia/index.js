@@ -1,5 +1,5 @@
 /* ============================================================================
- *  MAGIA3 · fase 348 (módulo v36) · ETAPA 2 REDISEÑADA — «LA PÓCIMA»
+ *  MAGIA3 · fase 348 (módulo v37 · MAGIA3b) · ETAPA 2 REDISEÑADA — «LA PÓCIMA»
  *  ----------------------------------------------------------------------------
  *  Encargo del dueño (elementos.zip con mockup.jpg): rediseño COMPLETO de la
  *  etapa 2 del campeonato de la Magia con SUS artefactos nuevos (GLB + PNG en
@@ -42,6 +42,41 @@
  *     completo; física de prueba propia vía testStep/testActive — el núcleo,
  *     c04/c05 y la física de bola del core NO se tocan (SHA 2cefe047).
  *   · La ETAPA 4 («LA BOLA LOCA SE ESCAPA») queda INTACTA.
+ *  ============================================================================
+/* ============================================================================
+ *  MAGIA3b · fase 349 · LOS 12 DETALLES DEL CASCO (informe del dueño tras
+ *  probar 3.19.23-MAGIA3 en la Quest): punto por punto —
+ *   1. ESCENARIO INFINITO: sin techo ni paredes; suelo 20×16 m con fundido
+ *      a negro ANTES del borde (el vacío negro lo continúa, sin cortes).
+ *   2. FONDO.PNG visible en el frontal: mural 13×4,875 m a z −7.5 (ocultaba
+ *      el mapa frontal de la sala previa, ya retirado).
+ *   3. MESITAS en FILA única lado a lado SIN solaparse (paso 1.75 > ancho
+ *      1.6, hueco de 15 cm) y a la misma profundidad (z −3.5).
+ *   4. SALA PREVIA OCULTA durante la prueba: mapa del camino, mago MC con
+ *      su esfera/vórtice, ranking, cartel y trofeo (restaurados en stop()).
+ *   5. SIN CARTEL SUPERIOR: el HUD de la prueba desaparece; la información
+ *      vive en el recetario (pergamino receta.png con contadores x/N).
+ *   6. TEMPORIZADOR GRANDE y visible en el recetario (píldora oscura, rojo
+ *      en los 20 s finales).
+ *   7. SIN MESA DE PING-PONG FANTASMA: la bola bota sobre la MESITA DE
+ *      MADERA (mesa_madera.glb, top 0.80 > plano real 0.76 del motor —
+ *      la colisión de la mesa oculta ya no alcanza a la bola) y la que
+ *      cae en la huella de la mesa real se pierde AL INSTANTE.
+ *   8. MESITA DE MADERA más pequeña (ancho ≤1.08 m), alineada al suelo y
+ *      algo más alejada (z −1.15); CALDERO más pequeño (0.92 m) y más
+ *      alejado (z −2.15); ambos con la base PEGADA al suelo.
+ *   9. BARITA que DISPARA: cauce directo 'selectstart' del mando libre
+ *      (además de serveTrigger) + proyectil grande con estela, fogonazo,
+ *      háptica y sonido en capas.
+ *  10. FRASCOS de CRISTAL: al impactar revientan en TROZOS (pool de 14
+ *      cristales con giro y gravedad) y SUENAN a cristal roto (pings de
+ *      1.5-4 kHz + ruido bandpass alto).
+ *  11. HUMOS REALISTAS: humo CLARO de acierto que se disipa rápido y
+ *      cortina OSCURA de fallo con 12 volutas que crecen, giran y turban
+ *      (bloquea la visión los 5 s completos, con rugido grave).
+ *  12. DINAMISMO: bola perdida = desaparece AL INSTANTE (zona muerta de la
+ *      mesa real, suelo, tras las mesitas, bordes, 2.2 s máx) y nueva
+ *      burbuja del caldero en 0.35 s — siempre hay bola lista para golpear.
  *  ============================================================================
 /* ============================================================================
  *  MAGIA2 · fase 337 (módulo v33) · «PRUEBAS MÁGICAS» — REDISEÑO de las dos
@@ -478,8 +513,14 @@ const RECETA = {
   targetBias: 0.45,        // prob. de que un frasco traiga el anunciado
   neededBias: 0.30,        // prob. de traer otro ingrediente NECESARIO
   holdHeight: 0.52,        // arco del bote en espera (mesa de madera)
-  benchTopY: 0.74,         // altura de la TAPA de mesa_madera.glb (m)
-  mesaTopY: 0.64,          // altura de la TAPA de las mesitas (m)
+  // MAGIA3b · ajustes del casco (laboratorio del dueño)
+  benchTopY: 0.80,         // top de mesa_madera (sobre el plano 0.76 de la mesa real oculta: la bola SIEMPRE bota en ella)
+  benchZ: -1.15,           // mesita de madera: algo más alejada del jugador
+  benchWidth: 1.08,        // ancho objetivo de mesa_madera (más pequeña)
+  calderoAlto: 0.92,       // caldero más pequeño
+  calderoZ: -2.15,         // caldero un poco más alejado (detrás de la mesita)
+  mesaTopY: 0.48,          // tapa DIBUJADA de las mesitas (art mesita.png y≈76/384)
+  mesitaZ: -3.5,           // fila ÚNICA de mesitas, lado a lado sin solaparse
   minBounceHeight: 0.45,   // arco mínimo de cada bote en el suelo
   minReturnSpeed: 2.6,     // velocidad mínima tras el bote
   attractStrength: 0.5,    // ayuda: la bola curva hacia el frasco ANUNCIADO
@@ -491,9 +532,9 @@ const RECETA = {
   alcanzadoT: 2.0,         // s de wizard_alcanzado.png (encargo del dueño)
   humoMalT: 5.0,           // s de cortina de humo OSCURA (encargo del dueño)
   alertAt: 20,             // s finales con alerta sonora (encargo del dueño)
-  ballFlyMax: 6.0,         // s de vuelo libre antes de reciclar la bola
+  ballFlyMax: 2.2,         // MAGIA3b: la bola perdida DESAPARECE al instante (dinamismo del dueño)
   baritaFlip: 0,           // 0 = garra hacia -Z (verificado en render) · 1 = voltear
-  spawnDelay: 0.55,        // s entre la salida de una bola y la siguiente
+  spawnDelay: 0.35,        // MAGIA3b: nueva burbuja ya (siempre hay bola que golpear)
   pointsHit: 100,          // puntos por ingrediente correcto
   pointsPerfect: 250,      // bono SIN fallos
   pointsTime: 50,          // puntos por cada 10 s restantes
@@ -2510,6 +2551,13 @@ class PocimaMagia extends PruebaMagia {
     this._bolt = null;
     this._curtain = null;
     this._ingArcs = null;
+    // MAGIA3b · laboratorio propio: sin sala previa (mapa/rival/vórtice) ·
+    // geometría de la mesita de madera medida del GLB en _buildPocima
+    this.sinSalaPrevia = true;
+    this._muerta = false;
+    this.benchTopY = 0.8;
+    this.benchHalfX = 0.55;
+    this.benchHalfZ = 0.28;
     this._qTmp = new THREE.Quaternion();
     this._vTmp = new THREE.Vector3();
     this._vTmp2 = new THREE.Vector3();
@@ -2563,33 +2611,35 @@ class PocimaMagia extends PruebaMagia {
   }
 
   /* ------------------------------ escena ----------------------------------- */
-  /** Ajusta un modelo GLB a un alto objetivo, con la base en y=0 y el centro
-   *  XZ en (x, z + fondo). Devuelve el Group contenedor ya escalado. */
+  /** MAGIA3b · Ajusta un modelo GLB a un alto objetivo con la base PEGADA al
+   *  suelo (y 4 mm sobre el plano) y el CENTRO XZ en (x, z) — el dueño: los
+   *  artefactos «deben parecer que están colocados perfectamente sobre el
+   *  suelo». Devuelve el Group contenedor ya escalado. */
   _encajaGLB(model, alto, x, z) {
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
     const s = alto / Math.max(0.001, size.y);
     const grp = new THREE.Group();
-    model.position.set(-center.x, -center.y, -center.z);
+    model.position.set(-center.x, -box.min.y, -center.z);
     grp.add(model);
     grp.scale.setScalar(s);
-    const sz = size.clone().multiplyScalar(s);
-    grp.position.set(x, 0, z + sz.z * 0.5);
-    grp.userData.size = sz;
+    grp.position.set(x, 0.004, z);
+    grp.userData.size = size.clone().multiplyScalar(s);
     return grp;
   }
 
   _buildPocima() {
     const g = this.game;
     SC = sceneConfig();
-    // HUD recolocado (el banner propio lleva el reloj grande del mockup)
-    if (this.hudGroup && this.hudGroup.children[0]) {
-      this.hudGroup.children[0].position.set(0, 2.06, -2.45);
-    }
-    // ---------- ENTORNO OSCURO ENVOLVENTE (fondo.png + suelo.png) ----------
+    // MAGIA3b: SIN cartel superior — el HUD de la prueba no se muestra; la
+    // información vive en el RECETARIO (banner del mockup) con su reloj.
+    this._hudOculto = true;
+    // ---------- ENTORNO OSCURO INFINITO (fondo.png + suelo.png) ----------
     this.envGroup = new THREE.Group();
-    // SUELO: suelo.png tileable con fundido a negro en los bordes (canvas)
+    // SUELO 20×16 m: suelo.png tileable con fundido a negro ANTES del borde
+    // (MAGIA3b: escenario infinito — el vacío negro continúa el suelo sin
+    // cortes; sin techo ni paredes, informe del dueño).
     this._floorCv = magiaCanvas(1024, 1024);
     const fc = this._floorCv.getContext('2d');
     const sueloT = POCIMA.tex.suelo;
@@ -2602,9 +2652,9 @@ class PocimaMagia extends PruebaMagia {
           fc.drawImage(sueloT.image, tx, ty, tile, tile);
         }
       }
-      const vg = fc.createRadialGradient(512, 512, 200, 512, 512, 520);
+      const vg = fc.createRadialGradient(512, 512, 290, 512, 512, 430);
       vg.addColorStop(0, 'rgba(5,5,8,0)');
-      vg.addColorStop(0.62, 'rgba(5,5,8,0.55)');
+      vg.addColorStop(0.55, 'rgba(5,5,8,0.5)');
       vg.addColorStop(1, 'rgba(5,5,8,1)');
       fc.fillStyle = vg;
       fc.fillRect(0, 0, 1024, 1024);
@@ -2613,13 +2663,14 @@ class PocimaMagia extends PruebaMagia {
     floorTex.colorSpace = THREE.SRGBColorSpace;
     this._floorTex = floorTex;
     const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(13, 9.5),
+      new THREE.PlaneGeometry(20, 16),
       new THREE.MeshBasicMaterial({ map: floorTex }),
     );
     floor.rotation.x = -Math.PI / 2;
-    floor.position.set(0, 0.015, -2.7);
+    floor.position.set(0, 0, -3.5);
     this.envGroup.add(floor);
-    // FONDO: panorama del dueño con fundido a negro en los 4 bordes (canvas)
+    // FONDO: mural del dueño (ocultaba el mapa de la sala previa — ya fuera)
+    // 13×4,875 m a z −7.5, fundido a negro en los 4 bordes (canvas)
     this._fondoCv = magiaCanvas(1024, 384);
     const bc = this._fondoCv.getContext('2d');
     bc.fillStyle = '#040407';
@@ -2634,32 +2685,21 @@ class PocimaMagia extends PruebaMagia {
         bc.fillStyle = gr;
         bc.fillRect(0, 0, 1024, 384);
       };
-      funde(0, 0, 150, 0);          // izquierda → oscuro
-      funde(1024, 0, 874, 0);       // derecha → oscuro
-      funde(0, 0, 0, 110);          // arriba → oscuro
-      funde(0, 384, 0, 300);        // abajo → oscuro
+      funde(0, 0, 190, 0);          // izquierda → oscuro
+      funde(1024, 0, 834, 0);       // derecha → oscuro
+      funde(0, 0, 0, 130);          // arriba → oscuro
+      funde(0, 384, 0, 285);        // abajo → oscuro
     }
     const fondoTex = new THREE.CanvasTexture(this._fondoCv);
     fondoTex.colorSpace = THREE.SRGBColorSpace;
     this._fondoTex = fondoTex;
     const fondo = new THREE.Mesh(
-      new THREE.PlaneGeometry(8.2, 3.075),
+      new THREE.PlaneGeometry(13, 4.875),
       new THREE.MeshBasicMaterial({ map: fondoTex }),
     );
-    fondo.position.set(0, 1.54, -5.52);
+    fondo.position.set(0, 2.1, -7.5);
     this.envGroup.add(fondo);
-    // TECHO y LATERALES oscuros (AAA: techos MeshBasicMaterial)
-    const oscuro = new THREE.MeshBasicMaterial({ color: 0x050508 });
-    const techo = new THREE.Mesh(new THREE.PlaneGeometry(13, 9.5), oscuro);
-    techo.rotation.x = Math.PI / 2;
-    techo.position.set(0, 2.83, -2.7);
-    this.envGroup.add(techo);
-    for (const sx of [-4.02, 4.02]) {
-      const lado = new THREE.Mesh(new THREE.PlaneGeometry(9.5, 3.1), oscuro.clone());
-      lado.rotation.y = sx < 0 ? Math.PI / 2 : -Math.PI / 2;
-      lado.position.set(sx, 1.55, -2.7);
-      this.envGroup.add(lado);
-    }
+    // MAGIA3b: SIN techo ni laterales — el negro es el vacío del escenario.
     // POLVO flotando en el frente (AAA-3: PointsMaterial SIEMPRE con map)
     const motesN = this.L.motesN || 220;
     const mPos = new Float32Array(motesN * 3);
@@ -2681,76 +2721,105 @@ class PocimaMagia extends PruebaMagia {
     this.envGroup.add(this.motes);
     g.rig.add(this.envGroup);
     this.envGroup.visible = false;
-    // ---------- 5 MESITAS del frente (~4 m, mockup) ----------
+    // ---------- 5 MESITAS en fila (~4 m, mockup) · MAGIA3b: MISMA
+    // profundidad, lado a lado SIN solaparse (paso 1.75 > ancho 1.6) ------
     this.mesas = [];
+    const MESX = [-3.5, -1.75, 0, 1.75, 3.5];
     for (let i = 0; i < 5; i++) {
-      const mx = [-2.55, -1.275, 0, 1.275, 2.55][i];
-      const mz = [-3.3, -3.55, -3.3, -3.55, -3.3][i];
+      const mx = MESX[i];
+      const mz = this.L.mesitaZ || -3.5;
       const grp = new THREE.Group();
       const mesT = POCIMA.tex.mesita;
       if (!mesT) {                            // respaldo pintado (tablero + pata)
         const tapa = new THREE.Mesh(
-          new THREE.BoxGeometry(1.7, 0.07, 0.62),
+          new THREE.BoxGeometry(1.6, 0.07, 0.6),
           new THREE.MeshLambertMaterial({ color: 0x8a5a2b }),
         );
-        tapa.position.y = 0.6;
+        tapa.position.y = (this.L.mesaTopY || 0.48) - 0.035;
         grp.add(tapa);
         const pata = new THREE.Mesh(
-          new THREE.BoxGeometry(0.12, 0.58, 0.5),
+          new THREE.BoxGeometry(0.12, (this.L.mesaTopY || 0.48) - 0.07, 0.5),
           new THREE.MeshLambertMaterial({ color: 0x5e3c1c }),
         );
-        pata.position.y = 0.29;
+        pata.position.y = ((this.L.mesaTopY || 0.48) - 0.07) / 2;
         grp.add(pata);
       }
       const plane = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.7, 0.6375),
+        new THREE.PlaneGeometry(1.6, 0.6),
         new THREE.MeshBasicMaterial({
           map: mesT || null, transparent: true, depthWrite: false,
           color: mesT ? 0xffffff : 0x000000, opacity: mesT ? 1 : 0,
         }),
       );
-      plane.position.y = 0.319;
+      plane.position.y = 0.3;
       grp.add(plane);
-      grp.position.set(mx, 0, mz);
+      grp.position.set(mx, 0.004, mz);
       grp.visible = false;
       g.rig.add(grp);
-      this.mesas.push({ grp, x: mx, z: mz, top: this.L.mesaTopY, occupied: false });
+      this.mesas.push({ grp, x: mx, z: mz, top: this.L.mesaTopY, hx: 0.75, hz: 0.26, occupied: false });
     }
     // ---------- CALDERO + MESA DE MADERA del jugador ----------
+    // MAGIA3b: caldero más pequeño y más alejado; mesita de madera con el
+    // top a 0.80 (por ENCIMA del plano de la mesa real oculta del motor,
+    // 0.76 — la bola SIEMPRE bota en la madera, nunca en la mesa fantasma);
+    // ambos con la base pegada al suelo.
     if (POCIMA.caldero) {
-      this.caldero = this._encajaGLB(POCIMA.caldero.clone(true), 1.12, 0, -2.0);
+      this.caldero = this._encajaGLB(POCIMA.caldero.clone(true), this.L.calderoAlto, 0, this.L.calderoZ);
     } else {                                 // respaldo pintado (textura de la base)
       this.caldero = new THREE.Group();
       const cal = new THREE.Sprite(new THREE.SpriteMaterial({
         map: this._texCaldero(), transparent: true, depthWrite: false,
       }));
       cal.scale.set(0.85, 0.74, 1);
-      cal.position.y = 0.42;
+      cal.position.y = (this.L.calderoAlto || 0.92) * 0.55;
       this.caldero.add(cal);
-      this.caldero.position.set(0, 0, -2.0);
+      this.caldero.position.set(0, 0.004, this.L.calderoZ);
     }
     g.rig.add(this.caldero);
     this.caldero.visible = false;
-    this._calderaMouth = new THREE.Vector3(0, this.L.benchTopY + 0.19, -2.0);
+    this._calderaMouth = new THREE.Vector3(0, (this.L.calderoAlto || 0.92) * 0.86, this.L.calderoZ);
     if (POCIMA.mesa) {
-      this.bench = this._encajaGLB(POCIMA.mesa.clone(true), this.L.benchTopY, 0, -0.62);
+      // MAGIA3b: la madera se mide del GLB — alto objetivo 0.80 y, si el
+      // ancho resultante se pasa, se estrecha SIN bajar el top (escala
+      // no uniforme): la física y el arte quedan SIEMPRE de acuerdo.
+      const mdl = POCIMA.mesa.clone(true);
+      const box = new THREE.Box3().setFromObject(mdl);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const alto = this.L.benchTopY || 0.8;
+      const sY = alto / Math.max(0.001, size.y);
+      const ancho = size.x * sY;
+      const sXZ = ancho > (this.L.benchWidth || 1.08)
+        ? ((this.L.benchWidth || 1.08) / Math.max(0.001, size.x)) : sY;
+      mdl.position.set(-center.x, -box.min.y, -center.z);
+      const grp = new THREE.Group();
+      grp.add(mdl);
+      grp.scale.set(sXZ, sY, sXZ);
+      grp.position.set(0, 0.004, this.L.benchZ);
+      this.bench = grp;
+      this.benchTopY = alto;
+      this.benchHalfX = size.x * sXZ * 0.5;
+      this.benchHalfZ = size.z * sXZ * 0.5;
     } else {
       this.bench = new THREE.Group();
       const tapa = new THREE.Mesh(
-        new THREE.BoxGeometry(1.05, 0.06, 0.55),
+        new THREE.BoxGeometry(1.05, 0.06, 0.5),
         new THREE.MeshLambertMaterial({ color: 0x7d5326 }),
       );
-      tapa.position.y = this.L.benchTopY - 0.03;
+      tapa.position.y = (this.L.benchTopY || 0.8) - 0.03;
       this.bench.add(tapa);
       for (const px of [-0.42, 0.42]) {
         const pata = new THREE.Mesh(
-          new THREE.BoxGeometry(0.09, this.L.benchTopY - 0.06, 0.4),
+          new THREE.BoxGeometry(0.09, (this.L.benchTopY || 0.8) - 0.06, 0.4),
           new THREE.MeshLambertMaterial({ color: 0x54371a }),
         );
-        pata.position.set(px, (this.L.benchTopY - 0.06) / 2, 0);
+        pata.position.set(px, ((this.L.benchTopY || 0.8) - 0.06) / 2, 0);
         this.bench.add(pata);
       }
-      this.bench.position.set(0, 0, -0.62);
+      this.bench.position.set(0, 0.004, this.L.benchZ);
+      this.benchTopY = this.L.benchTopY || 0.8;
+      this.benchHalfX = 0.55;
+      this.benchHalfZ = 0.28;
     }
     g.rig.add(this.bench);
     this.bench.visible = false;
@@ -2760,7 +2829,7 @@ class PocimaMagia extends PruebaMagia {
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     }));
     this._calderoGlow.scale.setScalar(0.9);
-    this._calderoGlow.position.set(0, this.L.benchTopY + 0.28, -2.0);
+    this._calderoGlow.position.set(0, this._calderaMouth.y + 0.26, this.L.calderoZ);
     g.rig.add(this._calderoGlow);
     // burbujas decorativas del caldero (siempre burbujeando)
     this._bubDeco = [];
@@ -2798,7 +2867,9 @@ class PocimaMagia extends PruebaMagia {
     this._scrollIcon.position.set(0.01, 1.16, -4.76);
     this._scrollIcon.visible = false;
     g.rig.add(this._scrollIcon);
-    // BANNER de la receta (receta.png + contadores x/N + temporizador)
+    // BANNER = EL RECETARIO (receta.png + contadores x/N + reloj GRANDE).
+    // MAGIA3b: el cartel superior del HUD desaparece — el recetario manda;
+    // recolocado más cerca/bajo para leerlo cómodo desde el casco.
     this.bannerCv = magiaCanvas(1024, 336);
     this.bannerTex = new THREE.CanvasTexture(this.bannerCv);
     this.bannerTex.colorSpace = THREE.SRGBColorSpace;
@@ -2806,7 +2877,7 @@ class PocimaMagia extends PruebaMagia {
       new THREE.PlaneGeometry(3.1, 1.017),
       new THREE.MeshBasicMaterial({ map: this.bannerTex, transparent: true, depthWrite: false }),
     );
-    this.bannerMesh.position.set(0, 2.26, -5.35);
+    this.bannerMesh.position.set(0, 2.15, -5.05);
     g.rig.add(this.bannerMesh);
     this.bannerMesh.visible = false;
     this._recetaArt = null;
@@ -2837,16 +2908,39 @@ class PocimaMagia extends PruebaMagia {
       });
     }
     // ---------- HUMOS: cortina oscura (fallo) + arcos de ingrediente --------
+    // MAGIA3b: 12 volutas (4×3) que crecen, giran y turban — cortina REAL
+    // que bloquea la visión los 5 s; + cristales del frasco + humo claro.
     this._curtain = [];
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: softTexture(), color: 0x100b18, transparent: true,
+        map: softTexture(), color: 0x0a0812, transparent: true,
         depthWrite: false, opacity: 0,
       }));
       sp.visible = false;
       sp.renderOrder = 40;
       g.rig.add(sp);
-      this._curtain.push({ life: 0, sp, ox: 0, oy: 0 });
+      this._curtain.push({ life: 0, sp, ox: 0, oy: 0, ph: 0, w: 0, s0: 1 });
+    }
+    this._shards = [];                       // MAGIA3b: trozos de cristal
+    const shardT = this._texCristal();
+    for (let i = 0; i < 14; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: shardT, color: 0xdceaff, transparent: true,
+        depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._shards.push({ life: 0, sp, vel: new THREE.Vector3(), spin: 0 });
+    }
+    this._humoOk = [];                       // MAGIA3b: humo claro de acierto
+    for (let i = 0; i < 8; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: softTexture(), color: 0xe9e5db, transparent: true,
+        depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._humoOk.push({ life: 0, T: 1, s0: 0.2, sp, vel: new THREE.Vector3() });
     }
     this._ingArcs = [];
     for (let i = 0; i < 2; i++) {
@@ -2869,6 +2963,22 @@ class PocimaMagia extends PruebaMagia {
     this._bolt = { life: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), hit: false };
   }
 
+  /** MAGIA3b · textura de TROZO de cristal (2 esquirlas blancas, se tintan). */
+  _texCristal() {
+    if (this._shardTex) return this._shardTex;
+    const cv = magiaCanvas(64, 64);
+    const c = cv.getContext('2d');
+    c.fillStyle = 'rgba(235,244,255,0.92)';
+    c.strokeStyle = 'rgba(255,255,255,0.95)';
+    c.lineWidth = 3;
+    c.beginPath(); c.moveTo(30, 4); c.lineTo(52, 34); c.lineTo(24, 46); c.closePath(); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(10, 30); c.lineTo(30, 40); c.lineTo(12, 56); c.closePath(); c.fill(); c.stroke();
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    this._shardTex = t;
+    return t;
+  }
+
   _hideScene() {
     if (this.envGroup) this.envGroup.visible = false;
     if (this.mesas) for (const m of this.mesas) m.grp.visible = false;
@@ -2882,6 +2992,8 @@ class PocimaMagia extends PruebaMagia {
     if (this.bannerMesh) this.bannerMesh.visible = false;
     if (this.jars) for (const j of this.jars) j.grp.visible = false;
     if (this._curtain) for (const c of this._curtain) { c.life = 0; c.sp.visible = false; }
+    if (this._shards) for (const s of this._shards) { s.life = 0; s.sp.visible = false; }
+    if (this._humoOk) for (const h of this._humoOk) { h.life = 0; h.sp.visible = false; }
     if (this._ingArcs) for (const a of this._ingArcs) { a.life = 0; a.sp.visible = false; }
     if (this._boltSp) this._boltSp.visible = false;
   }
@@ -2915,6 +3027,9 @@ class PocimaMagia extends PruebaMagia {
     kill(this.bannerMesh); this.bannerMesh = null;
     if (this.bannerTex) { this.bannerTex.dispose(); this.bannerTex = null; }
     if (this._curtain) { for (const c of this._curtain) { g.rig.remove(c.sp); c.sp.material.dispose(); } this._curtain = null; }
+    if (this._shards) { for (const s of this._shards) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._shards = null; }
+    if (this._shardTex) { this._shardTex.dispose(); this._shardTex = null; }
+    if (this._humoOk) { for (const h of this._humoOk) { g.rig.remove(h.sp); h.sp.material.dispose(); } this._humoOk = null; }
     if (this._ingArcs) { for (const a of this._ingArcs) { g.rig.remove(a.sp); a.sp.material.dispose(); } this._ingArcs = null; }
     if (this._boltSp) { g.rig.remove(this._boltSp); this._boltSp.material.dispose(); this._boltSp = null; }
     this._recetaArt = null;
@@ -2954,7 +3069,22 @@ class PocimaMagia extends PruebaMagia {
       gm.add(root);
       gm.visible = true;
       this._wandInHand = { mount: gm, root, len2: 0.18 };
+      // MAGIA3b · cauce DIRECTO del gatillo (además de serveTrigger): el
+      // dueño pulsaba y «no dispara nada» — el 'selectstart' del propio
+      // mando libre dispara la barita aunque el núcleo no lo pase.
+      if (!this._wandFire && g.renderer && g.renderer.xr) {
+        this._wandFire = () => this._wandShot();
+        try {
+          this._wandSrc = g.renderer.xr.getController(fh);
+          this._wandSrc.addEventListener('selectstart', this._wandFire);
+        } catch (e) { this._wandSrc = null; }
+      }
     } else {
+      if (this._wandSrc && this._wandFire) {
+        try { this._wandSrc.removeEventListener('selectstart', this._wandFire); } catch (e) { /* */ }
+      }
+      this._wandSrc = null;
+      this._wandFire = null;
       if (this._wandInHand) {
         this._wandInHand.mount.remove(this._wandInHand.root);
         this._wandInHand = null;
@@ -3030,6 +3160,37 @@ class PocimaMagia extends PruebaMagia {
       g.roomGroup.visible = false;
       for (const k of g.roomGroup.children) if (k.visible) k.visible = false;
     }
+    if (this.sinSalaPrevia) this._ocultaSala();   // MAGIA3b
+  }
+
+  /** MAGIA3b · la SALA PREVIA (mapa del camino, mago MC con su esfera/vórtice,
+   *  ranking, cartel y trofeo) NO se ve durante el laboratorio — encargo del
+   *  dueño. La voz del mago sigue (rivalEmocion → voice) y todo vuelve en
+   *  stop(). La autocuración del núcleo re-muestra grupos → se oculta POR
+   *  FRAME desde step(). */
+  _ocultaSala() {
+    const c = this.ctrl;
+    if (!c) return;
+    if (c.map && c.map.group && c.map.group.visible) c.map.group.visible = false;
+    const rv = c.rival;
+    if (rv) {
+      if (rv.sprite && rv.sprite.visible) rv.sprite.visible = false;
+      if (rv.gift && rv.gift.visible) rv.gift.visible = false;
+      if (rv.stars && rv.stars.visible) rv.stars.visible = false;
+    }
+    if (c.rankPanel && c.rankPanel.group && c.rankPanel.group.visible) {
+      c.rankPanel.group.visible = false;
+    }
+    if (c.cartel && c.cartel.group && c.cartel.group.visible) c.cartel.group.visible = false;
+    if (c.powerSign && c.powerSign.group && c.powerSign.group.visible) c.powerSign.group.visible = false;
+    if (c.trophyGroup && c.trophyGroup.visible) c.trophyGroup.visible = false;
+  }
+
+  /** MAGIA3b · step con ocultación continua de la sala previa (todas las
+   *  fases: intro, play, cierre, resultado). */
+  step(dt) {
+    super.step(dt);
+    if (this.active && this.inited && this.sinSalaPrevia) this._ocultaSala();
   }
 
   _startPlayExtra() {
@@ -3042,6 +3203,7 @@ class PocimaMagia extends PruebaMagia {
     this._wandCd = 0;
     this._eruptT = 0;
     this._flyTime = 0;
+    this._muerta = false;
     this._waiting = true;
     this._bubbling = false;
     this._flying = false;
@@ -3085,6 +3247,11 @@ class PocimaMagia extends PruebaMagia {
       g.roomGroup.visible = false;
     }
     g.champDecorHidden = true;                 // v2.95: sin troqueles en la prueba
+    // MAGIA3b · SIN CARTEL SUPERIOR (HUD de la prueba oculto) + sala previa
+    // fuera (mapa/rival/vórtice/ranking/cartel/trofeo) — el recetario manda.
+    if (this.hudGroup) this.hudGroup.visible = false;
+    if (this._vortex) this._vortex.grp.visible = false;
+    if (this.sinSalaPrevia) this._ocultaSala();
     this._wandMount(true);
     this._msg = tx('receta_start');
     this._msgT = 2.8;
@@ -3107,6 +3274,16 @@ class PocimaMagia extends PruebaMagia {
     g.champDecorHidden = false;
     if (this.wizMat && POCIMA.tex.wizRec) this.wizMat.map = POCIMA.tex.wizRec;
     this._wizHitT = 0;
+    // MAGIA3b · la sala previa VUELVE al salir del laboratorio
+    const c = this.ctrl;
+    if (c) {
+      if (c.rival && c.rival.sprite) c.rival.sprite.visible = true;
+      if (c.rankPanel && c.rankPanel.group) c.rankPanel.group.visible = true;
+      if (c.map && c.map.group) {
+        c.map.group.visible = true;
+        if (c.map.refresh) c.map.refresh();
+      }
+    }
   }
 
   trigger() {
@@ -3123,6 +3300,7 @@ class PocimaMagia extends PruebaMagia {
     this._bubbling = true;
     this._bubT = 0;
     this._waiting = false;
+    this._muerta = false;
     this.spawnCd = 1e9;
     g.ball.vel.set(0, 0, 0);
     g.ball.spin.set(0, 0, 0);
@@ -3178,14 +3356,16 @@ class PocimaMagia extends PruebaMagia {
     this._holdT += dt;
     const T2 = 0.95, H = this.L.holdHeight || 0.52;
     const p = (this._holdT % T2) / T2;
-    g.ball.pos.set(0, this.L.benchTopY + DIMS.ballRadius + 4 * H * p * (1 - p), -0.62);
+    g.ball.pos.set(0, this.L.benchTopY + DIMS.ballRadius + 4 * H * p * (1 - p), this.L.benchZ);
     g.ball.vel.set(0, (4 * H * (1 - 2 * p)) / T2, 0);
     g.ball.spin.multiplyScalar(Math.max(0, 1 - dt * 2));
   }
 
   /* ------------------------- física del laboratorio ------------------------ */
-  /** Suelo ABIERTO del laboratorio (y=0) + tapas de las 5 mesitas como
-   *  plataformas + límites del entorno oscuro. Sin corredor. */
+  /** MAGIA3b · Suelo ABIERTO del laboratorio (y=0) + tapas de las 5 mesitas
+   *  y de la mesa de madera como plataformas + ZONA MUERTA (la huella de la
+   *  mesa REAL oculta del motor ya no bota nada: la bola que cae ahí se
+   *  pierde al instante) + límites del entorno oscuro. Sin corredor. */
   _collide(ball) {
     const p = ball.pos, v = ball.vel;
     const r = DIMS.ballRadius;
@@ -3200,10 +3380,23 @@ class PocimaMagia extends PruebaMagia {
     if (p.y < mTop && v.y < 0 && this._mesaUnder(p.x, p.z)) {
       p.y = mTop; v.y = -v.y * DIMS.tableRestitution; bounced = true;
     }
-    // tapa de la mesa de madera (por si la bola cae delante)
-    const bTop = this.L.benchTopY + r;
-    if (p.y < bTop && v.y < 0 && p.z > -1.62 && p.z < -0.1 && Math.abs(p.x) < 1.0) {
+    // MAGIA3b · tapa de la MESA DE MADERA (top 0.80 > plano real 0.76: la
+    // colisión de la mesa oculta jamás alcanza a la bola sobre la madera)
+    const bTop = (this.benchTopY || this.L.benchTopY) + r;
+    const bZ = this.L.benchZ;
+    const bhx = (this.benchHalfX || 0.55) + r;
+    const bhz = (this.benchHalfZ || 0.28) + r;
+    if (p.y < bTop && v.y < 0 && Math.abs(p.x) < bhx && Math.abs(p.z - bZ) < bhz) {
       p.y = bTop; v.y = -v.y * DIMS.tableRestitution; bounced = true;
+    }
+    // MAGIA3b · ZONA MUERTA = huella de la mesa REAL oculta (DIMS): caer ahí
+    // es perder la bola — desaparece al instante (mecánica del dueño).
+    if (!this._muerta && p.y < (DIMS.tableTopY + DIMS.ballRadius + 0.012) &&
+        Math.abs(p.x) <= DIMS.tableHalfWidth + DIMS.ballRadius &&
+        Math.abs(p.z - DIMS.tableCenterZ) <= DIMS.tableHalfLength &&
+        !this._mesaUnder(p.x, p.z) &&
+        !(Math.abs(p.x) < bhx && Math.abs(p.z - bZ) < bhz)) {
+      this._muerta = true;
     }
     if (bounced) {
       if (v.y < vyMin) v.y = vyMin;
@@ -3213,16 +3406,16 @@ class PocimaMagia extends PruebaMagia {
       }
       this._onFloorBounce();
     }
-    const limX = 3.7;
+    const limX = 5.5;
     if (p.x < -limX) { p.x = -limX; if (v.x < 0) { v.x = -v.x * 0.8; this._tok(p.x); } }
     else if (p.x > limX) { p.x = limX; if (v.x > 0) { v.x = -v.x * 0.8; this._tok(p.x); } }
-    if (p.z < -5.42) { p.z = -5.42; if (v.z < 0) { v.z = -v.z * 0.8; this._tok(0); } }
+    if (p.z < -9) { p.z = -9; if (v.z < 0) { v.z = -v.z * 0.8; this._tok(0); } }
     this._extraCollide(ball);
   }
 
   _mesaUnder(x, z) {
     for (const m of this.mesas) {
-      if (Math.abs(x - m.x) < 0.86 && Math.abs(z - m.z) < 0.34) return true;
+      if (Math.abs(x - m.x) < (m.hx || 0.75) && Math.abs(z - m.z) < (m.hz || 0.26)) return true;
     }
     return false;
   }
@@ -3234,13 +3427,14 @@ class PocimaMagia extends PruebaMagia {
     this._flyTime += dt;
     let lost = false;
     if (p.z > 0.75) lost = true;                    // detrás del jugador
-    else if (p.y < 0.02) lost = true;
-    else if (Math.abs(p.x) > 3.75) lost = true;
-    else if (p.z < -5.5) lost = true;
-    else if (this._flyTime > (this.L.ballFlyMax || 6)) lost = true;   // reciclaje silencioso
+    else if (p.y < 0.035) lost = true;              // tocó el SUELO: perdida
+    else if (Math.abs(p.x) > 4.6) lost = true;
+    else if (p.z < -4.15) lost = true;              // tras las mesitas: perdida
+    else if (this._muerta) lost = true;             // MAGIA3b: mesa real oculta
+    else if (this._flyTime > (this.L.ballFlyMax || 2.2)) lost = true;   // MAGIA3b: al instante
     else if (g.ball.vel.lengthSq() < 0.0225) {
       this._stuckT = (this._stuckT || 0) + dt;
-      if (this._stuckT > 4) lost = true;
+      if (this._stuckT > 2) lost = true;
     } else this._stuckT = 0;
     if (lost) {
       this._onLost();
@@ -3262,7 +3456,8 @@ class PocimaMagia extends PruebaMagia {
     this._hold = false;
     this._hasPrevBall = false;
     this._flyTime = 0;
-    this.spawnCd = this.L.spawnDelay || 0.8;
+    this._muerta = false;
+    this.spawnCd = this.L.spawnDelay || 0.35;
     if (this._bubble) this._bubble.visible = false;
   }
 
@@ -3292,9 +3487,11 @@ class PocimaMagia extends PruebaMagia {
     j.ing = ing;
     j.mesa = m;
     m.occupied = true;
-    j.baseY = m.top + 0.255;
-    j.pos.set(m.x, j.baseY, m.z);
-    j.grp.position.set(m.x, j.baseY, m.z);
+    // MAGIA3b: el frasco SE APOYA en la tapa DIBUJADA de la mesita (banda
+    // superior del arte, medida con PIL: y≈76/384) y un pelín delante.
+    j.baseY = m.top + 0.23;
+    j.pos.set(m.x, j.baseY, m.z + 0.07);
+    j.grp.position.set(m.x, j.baseY, m.z + 0.07);
     j.t = this.L.jarLife || 5;
     j.state = 'in';
     j.fade = 0;
@@ -3374,14 +3571,75 @@ class PocimaMagia extends PruebaMagia {
   }
 
   /** El frasco SE ROMPE (mismo efecto en acierto y fallo, encargo del dueño):
-   *  cristales + el frasco desaparece y libera su mesita. */
+   *  MAGIA3b — revienta en TROZOS DE CRISTAL con sonido de cristal roto; el
+   *  humo viene después: CLARO y rápido (acierto) u OSCURO en cortina (fallo). */
   _rompeFrasco(j, mal) {
+    this._cristales(j.pos);
     this._poof(j.pos, mal ? 0x554466 : 0xdfe8ff, 0.4);
-    this._poof(this._tA.set(j.pos.x + 0.1, j.pos.y + 0.14, j.pos.z), mal ? 0x3a2f4a : 0xffffff, 0.24);
-    this._vapor(j.pos);
+    if (mal) this._vapor(j.pos);      // la cortina OSCURA la enciende _missJar
+    else this._humoClaro(j.pos);      // MAGIA3b: humo claro que se disipa rápido
     j.state = 'dead';
     j.grp.visible = false;
     if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
+  }
+
+  /** MAGIA3b · CRISTALES: 14 esquirlas con gravedad, giro y desvanecido +
+   *  SONIDO de cristal roto (pings agudos 1.5-4 kHz escalonados + ruido
+   *  bandpass alto + golpe seco grave de botella vacía). */
+  _cristales(pos) {
+    const g = this.game;
+    for (const s of this._shards) {
+      if (s.life > 0) continue;
+      s.life = 0.55 + Math.random() * 0.25;
+      s.sp.visible = true;
+      s.sp.position.set(
+        pos.x + (Math.random() - 0.5) * 0.16,
+        pos.y + (Math.random() - 0.5) * 0.3,
+        pos.z + (Math.random() - 0.5) * 0.1,
+      );
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 0.5 + Math.random() * 1.1;
+      s.vel.set(Math.cos(ang) * rad, 1.1 + Math.random() * 1.3, Math.sin(ang) * rad * 0.6);
+      s.spin = (Math.random() - 0.5) * 14;
+      s.sp.material.rotation = Math.random() * 6.28;
+      s.sp.material.opacity = 0.95;
+      s.sp.scale.setScalar(0.05 + Math.random() * 0.05);
+    }
+    this._sndCristal();
+  }
+
+  /** MAGIA3b · sonido de CRISTAL ROTO (sintetizado, sin ficheros nuevos). */
+  _sndCristal() {
+    const g = this.game;
+    try {
+      for (let k = 0; k < 5; k++) {
+        g.audio.playOsc(1500 + Math.random() * 2600, 850 + Math.random() * 1300,
+          0.05 + Math.random() * 0.05, 'sine', 0.11, k * 0.017);
+      }
+      g.audio.playOsc(330, 210, 0.09, 'triangle', 0.13, 0);
+      g.audio.playNoise(0.16, 3600, 1.1, 0.15, 0);
+      g.audio.playNoise(0.1, 5200, 1.4, 0.1, 0.05);
+    } catch (e) { /* el audio nunca rompe la prueba */ }
+  }
+
+  /** MAGIA3b · HUMO CLARO de acierto: 8 volutas suaves que suben y se
+   *  disipan rápido (el dueño: «humo blanco que se disipa enseguida»). */
+  _humoClaro(pos) {
+    for (const h of this._humoOk) {
+      if (h.life > 0) continue;
+      h.T = 0.75 + Math.random() * 0.3;
+      h.life = h.T;
+      h.s0 = 0.18 + Math.random() * 0.12;
+      h.sp.visible = true;
+      h.sp.position.set(
+        pos.x + (Math.random() - 0.5) * 0.22,
+        pos.y + Math.random() * 0.18,
+        pos.z + (Math.random() - 0.5) * 0.14,
+      );
+      h.vel.set((Math.random() - 0.5) * 0.35, 0.4 + Math.random() * 0.4, (Math.random() - 0.5) * 0.2);
+      h.sp.material.opacity = 0;
+      h.sp.scale.setScalar(h.s0);
+    }
   }
 
   /** El ingrediente sale VOLANDO hasta el caldero (sprite con SU arte). */
@@ -3442,16 +3700,30 @@ class PocimaMagia extends PruebaMagia {
   }
 
   /* --------------------------- humo oscuro (fallo) ------------------------- */
-  /** Cortina de humo OSCURA que dificulta la VISIÓN ~5 s (encargo del dueño). */
+  /** MAGIA3b · Cortina de humo OSCURA REALISTA: 12 volutas en muro 4×3 delante
+   *  del jugador que CRECEN, GIRAN y TURBAN (turbulencia por voluta) y tapan
+   *  la visión los ~5 s completos; rugido grave al abrirse. */
   _curtainOn() {
-    for (const c of this._curtain) {
-      c.life = this.L.humoMalT || 5;
-      c.ox = (Math.random() - 0.5) * 0.7;
-      c.oy = (Math.random() - 0.5) * 0.7;
+    const g = this.game;
+    try {
+      g.audio.playNoise(0.5, 240, 0.8, 0.18, 0);
+      g.audio.playOsc(130, 65, 0.5, 'sawtooth', 0.12, 0);
+    } catch (e) { /* */ }
+    const T = this.L.humoMalT || 5;
+    for (let i = 0; i < this._curtain.length; i++) {
+      const c = this._curtain[i];
+      c.life = T;
+      c.ph = Math.random() * 6.28;
+      c.w = (Math.random() - 0.5) * 0.9;
+      const col = i % 4, row = (i / 4) | 0;
+      c.ox = -0.62 + col * 0.41 + (Math.random() - 0.5) * 0.16;
+      c.oy = 0.66 + row * 0.5 + (Math.random() - 0.5) * 0.2;
+      c.s0 = 0.85 + Math.random() * 0.5;
       c.sp.visible = true;
-      c.sp.position.set(c.ox * 0.4, 1.55 + c.oy * 0.4, -0.42);
-      c.sp.scale.setScalar(0.55 + Math.random() * 0.5);
-      c.sp.material.opacity = 0.62;
+      c.sp.position.set(c.ox, c.oy, -0.72);
+      c.sp.scale.setScalar(c.s0 * 0.55);
+      c.sp.material.rotation = Math.random() * 6.28;
+      c.sp.material.opacity = 0;
     }
   }
 
@@ -3461,23 +3733,34 @@ class PocimaMagia extends PruebaMagia {
       if (c.life <= 0) continue;
       c.life -= dt;
       const k = 1 - Math.max(0, c.life) / T;
-      c.sp.scale.multiplyScalar(1 + dt * 0.24);
-      c.sp.position.y += dt * 0.05;
-      c.sp.material.opacity = k < 0.75 ? 0.62 : Math.max(0, 0.62 * (1 - (k - 0.75) / 0.25));
+      c.ph += dt * (1.1 + Math.abs(c.w));
+      c.sp.scale.setScalar(c.s0 * (0.55 + Math.min(1, k * 3.2) * 0.75));
+      c.sp.material.rotation += dt * c.w;
+      c.sp.position.x = c.ox + Math.sin(c.ph) * 0.05;
+      c.sp.position.y = c.oy + k * 0.22 + Math.cos(c.ph * 0.8) * 0.04;
+      const op = k < 0.1 ? k / 0.1 : (k > 0.72 ? Math.max(0, (1 - k) / 0.28) : 1);
+      c.sp.material.opacity = 0.88 * op;
       if (c.life <= 0) { c.sp.visible = false; c.sp.material.opacity = 0; }
     }
   }
 
   /* ------------------------------ barita ----------------------------------- */
-  /** DISPARO MÁGICO contra el wizard (gatillo, mano libre). Fuerza a escoger
-   *  otro ingrediente VÁLIDO (con unidades pendientes). */
+  /** MAGIA3b · DISPARO MÁGICO contra el wizard (gatillo de la mano libre —
+   *  serveTrigger Y 'selectstart' directo del mando). Se VE (proyectil
+   *  grande con estela y fogonazo) y SE OYE (capas osc + ruido). Fuerza a
+   *  escoger otro ingrediente VÁLIDO (con unidades pendientes). */
   _wandShot() {
     const g = this.game;
+    if (!this.active || this.phase !== 'play') return false;
     if (this._wandCd > 0) return false;
     const ray = (this._wandInHand && this._wandRay()) || this._cameraRay();
     if (!ray) return false;
     this._wandCd = this.L.wandCd || 0.45;
-    g.audio.playOsc(880, 240, 0.14, 'square', 0.12, 0);
+    g.audio.playOsc(1500, 320, 0.16, 'sawtooth', 0.2, 0);
+    g.audio.playOsc(2300, 950, 0.1, 'sine', 0.15, 0.02);
+    try { g.audio.playNoise(0.12, 1900, 1.2, 0.12, 0); } catch (e) { /* */ }
+    this._poof(ray.pos, 0xa78bfa, 0.16);
+    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.28, 45);
     // ¿impacta al wizard? (plano z=-4.78 · rect x±0.72 · y 0..1.52)
     let hit = false;
     const to = new THREE.Vector3().copy(ray.pos).addScaledVector(ray.dir, 3.0);
@@ -3492,7 +3775,8 @@ class PocimaMagia extends PruebaMagia {
         }
       }
     }
-    this._bolt.life = 0.16;
+    this._bolt.life = 0.22;
+    this._boltT = 0;
     this._bolt.hit = hit;
     this._bolt.from.copy(ray.pos);
     this._bolt.to.copy(to);
@@ -3503,13 +3787,19 @@ class PocimaMagia extends PruebaMagia {
   _boltStep(dt) {
     if (this._bolt.life <= 0) return;
     this._bolt.life -= dt;
-    const k = 1 - Math.max(0, this._bolt.life) / 0.16;
+    const k = 1 - Math.max(0, this._bolt.life) / 0.22;
     this._boltSp.position.lerpVectors(this._bolt.from, this._bolt.to, k);
+    this._boltSp.scale.setScalar(0.16 + Math.sin(k * Math.PI) * 0.08);
     this._boltSp.material.opacity = 0.95;
+    this._boltT = (this._boltT || 0) + dt;
+    if (this._boltT > 0.045) {          // MAGIA3b: estela del proyectil
+      this._boltT = 0;
+      this._poof(this._boltSp.position, 0xc9b8ff, 0.09);
+    }
     if (this._bolt.life <= 0) {
       this._boltSp.visible = false;
       if (this._bolt.hit) this._wizAlcanzado();
-      else this._poof(this._bolt.to, 0xa78bfa, 0.16);
+      else this._poof(this._bolt.to, 0xa78bfa, 0.2);
     }
   }
 
@@ -3597,7 +3887,7 @@ class PocimaMagia extends PruebaMagia {
         this._flying = true;
         this._flyT = 0;
         this._flyP0.copy(this._calderaMouth);
-        this._flyP2.set(0, this.L.benchTopY + DIMS.ballRadius + 0.02, -0.62);
+        this._flyP2.set(0, this.L.benchTopY + DIMS.ballRadius + 0.02, this.L.benchZ);
         this._flyP1.set(
           (this._flyP0.x + this._flyP2.x) / 2,
           Math.max(this._flyP0.y, this._flyP2.y) + 0.42,
@@ -3691,18 +3981,21 @@ class PocimaMagia extends PruebaMagia {
       const j = i * 3;
       arr[j] += Math.sin(this._haloT * 0.5 + this._motePh[i]) * dt * 0.045;
       arr[j + 1] += Math.cos(this._haloT * 0.38 + this._motePh[i] * 1.7) * dt * 0.032;
-      if (arr[j + 1] > 2.55) arr[j + 1] = 0.25;
-      if (arr[j + 1] < 0.2) arr[j + 1] = 2.5;
-      if (arr[j] > 3.6) arr[j] = -3.6;
-      if (arr[j] < -3.6) arr[j] = 3.6;
+      if (arr[j + 1] > 2.6) arr[j + 1] = 0.25;
+      if (arr[j + 1] < 0.2) arr[j + 1] = 2.55;
+      if (arr[j] > 8) arr[j] = -8;
+      if (arr[j] < -8) arr[j] = 8;
     }
     this.motes.geometry.attributes.position.needsUpdate = true;
-    // burbujas decorativas del caldero (siempre burbujeando)
+    // burbujas decorativas del caldero (siempre burbujeando) — MAGIA3b:
+    // salen de la BOCA del caldero en su posición nueva
+    const mY = this._calderaMouth ? this._calderaMouth.y : 0.8;
+    const mZ = this.L.calderoZ || -2.15;
     for (const b of this._bubDeco) {
       b.ph += dt * 0.7;
       const u = b.ph % 1;
       b.sp.visible = true;
-      b.sp.position.set(((b.ph * 7) % 1 - 0.5) * 0.24, 0.86 + u * 0.5, -2.0 + Math.sin(b.ph * 9) * 0.1);
+      b.sp.position.set(((b.ph * 7) % 1 - 0.5) * 0.24, mY - 0.05 + u * 0.5, mZ + Math.sin(b.ph * 9) * 0.1);
       b.sp.scale.setScalar(0.035 + Math.sin(u * Math.PI) * 0.05);
       b.sp.material.opacity = Math.sin(u * Math.PI) * 0.7;
     }
@@ -3732,6 +4025,28 @@ class PocimaMagia extends PruebaMagia {
 
   /** Llega un arco de ingrediente → _onArcArrive (pool propio con SU arte). */
   _fxStepExtra(dt) {
+    // MAGIA3b · cristales del frasco roto (gravedad + giro + desvanecido)
+    for (const s of this._shards) {
+      if (s.life <= 0) continue;
+      s.life -= dt;
+      s.vel.y -= 5.5 * dt;
+      s.sp.position.addScaledVector(s.vel, dt);
+      s.sp.material.rotation += s.spin * dt;
+      s.sp.material.opacity = Math.min(0.95, s.life * 2.4);
+      if (s.life <= 0) s.sp.visible = false;
+    }
+    // MAGIA3b · humo claro de acierto (sube, crece y se disipa)
+    for (const h of this._humoOk) {
+      if (h.life <= 0) continue;
+      h.life -= dt;
+      h.sp.position.addScaledVector(h.vel, dt);
+      h.vel.y += dt * 0.12;
+      h.vel.multiplyScalar(1 - dt * 0.6);
+      const k = 1 - Math.max(0, h.life) / h.T;
+      h.sp.scale.setScalar(h.s0 + Math.min(1, k) * 0.42);
+      h.sp.material.opacity = 0.5 * Math.sin(Math.min(1, k) * Math.PI);
+      if (h.life <= 0) h.sp.visible = false;
+    }
     for (const a of this._ingArcs) {
       if (a.life <= 0) continue;
       a.life -= dt;
@@ -3758,7 +4073,8 @@ class PocimaMagia extends PruebaMagia {
       this._calderoGlow.scale.setScalar(0.9 + this._eruptT * 0.55);
     }
     if (Math.random() < dt * 16) {
-      this._poof(this._tA.set((Math.random() - 0.5) * 0.5, 1.0 + Math.random() * 0.85, -2.0),
+      this._poof(this._tA.set((Math.random() - 0.5) * 0.5, 1.0 + Math.random() * 0.85,
+        this.L.calderoZ + (Math.random() - 0.5) * 0.3),
         Math.random() < 0.5 ? 0x7ee08a : 0xf6d34c, 0.26);
     }
     if (this._eruptT >= 2.2) this._finish(true);
@@ -3783,30 +4099,33 @@ class PocimaMagia extends PruebaMagia {
     this._hudDirty = false;
   }
 
-  /** Banner del mockup: receta.png + contadores x/N + temporizador grande. */
+  /** Banner = RECETARIO del mockup: reloj GRANDE en píldora + receta.png con
+   *  los contadores x/N en su banda superior (banda medida con PIL 0..94). */
   _paintBanner() {
     const c = this.bannerCv.getContext('2d');
     c.clearRect(0, 0, 1024, 336);
-    // TEMPORIZADOR descendente (encima del pergamino, como el mockup)
+    // TEMPORIZADOR GRANDE (encargo del dueño: «no veo el temporizador»)
     const t = Math.max(0, this.time);
     const mm = (t / 60) | 0;
-    const ss = (t % 60) | 0;
+    const ss = Math.floor(t % 60);
     const alerta = t <= (this.L.alertAt || 20);
+    c.fillStyle = alerta ? 'rgba(64,10,8,0.82)' : 'rgba(14,10,26,0.78)';
+    this._roundRect(c, 366, 4, 292, 66, 18); c.fill();
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = alerta ? '#ff5a4d' : '#f3ead2';
-    c.font = '800 54px system-ui, sans-serif';
-    c.fillText(mm + ':' + String(ss).padStart(2, '0'), 512, 42);
+    c.font = '800 46px system-ui, sans-serif';
+    c.fillText(mm + ':' + String(ss).padStart(2, '0'), 512, 38);
     // arte de la receta del dueño (9 marcos con los ingredientes)
-    if (this._recetaArt) c.drawImage(this._recetaArt, 0, 84, 1024, 256);
-    // contadores x/N sobre cada marco (marcos medidos: centro 94 + 105·k)
-    c.font = '800 28px system-ui, sans-serif';
+    if (this._recetaArt) c.drawImage(this._recetaArt, 0, 84, 1024, 252);
+    // contadores x/N en la banda SUPERIOR del pergamino (y 84+48 = 132)
+    c.font = '800 30px system-ui, sans-serif';
     for (let k = 0; k < (this.L.nIng | 0); k++) {
       const cx = 94 + 105 * k;
       const need = this.cnt[k] | 0;
       const done = this.done[k] | 0;
       c.fillStyle = need === 0 ? 'rgba(70,56,34,0.45)'
         : (done >= need ? '#1f8a3c' : '#3a2c14');
-      c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 172);
+      c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 132);
     }
     this.bannerTex.needsUpdate = true;
     this._bannerDirty = false;
@@ -5168,10 +5487,24 @@ class WizardController {
     this.level.start();
     this.state = 'present';
     this._transient = 2.2;
-    this.rankPanel.group.visible = true;
-    this.rankPanel.refresh();
-    if (this.map) { this.map.group.visible = true; this.map.refresh(); }
-    this.cartel.show(this.round, 'prueba');
+    // MAGIA3b · «LA PÓCIMA» juega en su LABORATORIO OSCURO: la sala previa
+    // (mapa del camino, mago MC con su esfera/vórtice, ranking, cartel) NO
+    // se muestra — informe del dueño tras el casco. La voz del mago sigue
+    // (rivalEmocion → voice) y el nivel la restaura en su stop().
+    if (this.level && this.level.sinSalaPrevia) {
+      if (this.rival) {
+        if (this.rival.sprite) this.rival.sprite.visible = false;
+        if (this.rival.stars) this.rival.stars.visible = false;
+        if (this.rival.gift) this.rival.gift.visible = false;
+      }
+      if (this.rankPanel && this.rankPanel.hide) this.rankPanel.hide();
+      if (this.map) this.map.group.visible = false;
+    } else {
+      this.rankPanel.group.visible = true;
+      this.rankPanel.refresh();
+      if (this.map) { this.map.group.visible = true; this.map.refresh(); }
+      this.cartel.show(this.round, 'prueba');
+    }
     g.audio.announce(tx('announce'), true);
     this.voice('present');
     this.musicOn();

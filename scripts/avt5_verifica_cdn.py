@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AVT5 · verificación CDN al dígito del deploy 3.19.23-MAGIA3 (fase 335, salas
+"""AVT5 · verificación CDN al dígito del deploy 3.19.24-MAGIA3B (fase 335, salas
 de campeonato + voz completa del rival + arranque sin crash).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
@@ -16,7 +16,7 @@ Espera al rebuild de GitHub Pages (reintentos) y comprueba:
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "d7f7aef279e752df52d6d391dd2e85b115ffb188163bd86d63f489bff262e8ec"
+GOLDEN = "6af7d1c61d1958d3974071f3e8598d7edad86166ac6b19eae8cf97e03eebdf9a"
 GOLDEN_IK = "089ac54b4d4e3eaf36b792c82b7b9869e4667d1d583ca71d014091f0893abf84"   # RISA3 tocó avatar_ik (guardia anti-interpenetración 9c4b7ac1) — re-fijado al sha real del árbol en MAGIA3
 TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
     "maquina": 1082280, "basico": 562212, "b_female": 652452, "clown": 584692,
@@ -59,7 +59,7 @@ pv = None
 for i in range(24):  # hasta 12 min
     try:
         pv = get("PAGES-VERSION.txt")
-        if "3.19.23-MAGIA3" in pv:
+        if "3.19.24-MAGIA3B" in pv:
             print(f"  · rebuild activo tras intento {i+1}")
             break
         print(f"  · intento {i+1}: aún {pv.splitlines()[0] if pv else '(vacío)'}")
@@ -72,7 +72,7 @@ else:
 
 print("1) PAGES-VERSION.txt")
 campos = dict(l.split("=", 1) for l in pv.strip().splitlines() if "=" in l)
-chk(campos.get("version") == "3.19.23-MAGIA3", f"version={campos.get('version')}")
+chk(campos.get("version") == "3.19.24-MAGIA3B", f"version={campos.get('version')}")
 import os
 CPP_RAIZ = os.environ.get("CPP_RAIZ", "/tmp/cpp_fix")
 try:
@@ -90,7 +90,7 @@ gh = get("game.html", binario=True)
 s = hashlib.sha256(gh).hexdigest()
 g_html = gh.decode("utf-8", "replace")
 chk(s == GOLDEN, f"sha256 {s[:12]}… == golden {GOLDEN[:12]}… ({len(gh):,} B)")
-chk(b"3.19.23-MAGIA3" in gh, "sello 3.19.23-MAGIA3 dentro del game.html servido")
+chk(b"3.19.24-MAGIA3B" in gh, "sello 3.19.24-MAGIA3B dentro del game.html servido")
 chk("avGlb && avGlb.atado && avGlb.root && avGlb.root.visible" in g_html,
     "FIX-BOOT1 (null-guard del arranque, fin del kick al hall) está servido")
 chk("F335 · FIX-HALL2" in g_html,
@@ -104,7 +104,7 @@ chk("avGlb.sys.ajustaFadeMundial" in g_html, "la calibración del fundido AVFADE
 
 print("3) sw.js CACHE")
 sw = get("sw.js")
-chk("const CACHE = 'crazypp-v3.19.23-MAGIA3'" in sw, "CACHE crazypp-v3.19.23-MAGIA3")
+chk("const CACHE = 'crazypp-v3.19.24-MAGIA3B'" in sw, "CACHE crazypp-v3.19.24-MAGIA3B")
 chk("crazypp-v3.19.6-F333" not in sw, "sin rastro del CACHE viejo")
 
 print("3b) modules/avatar_ik.js byte-exacto (cuerpo del rival, SHELL del SW)")
@@ -139,7 +139,7 @@ for m in ("avt_forajido.png", "avt_zombi.png"):
 
 print("6) portada index.html")
 idx = get("index.html")
-chk("V3.19.23-MAGIA3" in idx, "badge V3.19.23-MAGIA3 en portada")
+chk("V3.19.24-MAGIA3B" in idx, "badge V3.19.24-MAGIA3B en portada")
 
 print("7) VOZ del rival (fase 334+335): cableado + assets al byte")
 CABLE = {
@@ -220,7 +220,7 @@ mg = get("championships/magia/index.js", binario=True)
 chk(mg and b"_lastLaugh = 0" in mg, "magia servida lleva el sello RISA1 de la risa del punto")
 oe = get("championships/oeste/index.js", binario=True)
 chk(oe and b"_playLaugh(0.75, true)" in oe, "oeste servido lleva la risa del punto siempre audible")
-chk("crazypp-v3.19.23-MAGIA3" in sw, "CACHE crazypp-v3.19.23-MAGIA3 al dígito RISA1")
+chk("crazypp-v3.19.24-MAGIA3B" in sw, "CACHE crazypp-v3.19.24-MAGIA3B al dígito RISA1")
 
 
 print("11) MAGIA3 · LA PÓCIMA al dígito")
@@ -229,14 +229,27 @@ chk(mg and b"class PocimaMagia" in mg, "magia servida lleva la clase PocimaMagia
 chk(mg and b"assets/pocima/" in mg, "magia servida precarga assets/pocima/")
 chk(mg and b"_generaReceta" in mg, "magia servida lleva la receta de 12 unidades")
 man = get("championships/magia/manifest.json", binario=True)
-chk(man and b'"version": 36' in man, "manifest de magia en v36 (MAGIA3)")
+chk(man and b'"version": 37' in man, "manifest de magia en v37 (MAGIA3)")
 chk(man and b"totalIng" in man and b"12" in man, "manifest receta totalIng 12")
 for f, sz in [("caldero_magico.glb", 640980), ("mesa_madera.glb", 711696), ("barita_magica.glb", 941912)]:
     g3 = get("championships/magia/assets/pocima/" + f, binario=True)
     chk(g3 and len(g3) == sz, f + " en el CDN byte-exacto (" + str(sz) + " B)")
 i3 = get("championships/magia/assets/pocima/i3.png", binario=True)
 chk(i3 and len(i3) == 66242, "i3.png de la pócima en el CDN (66,242 B)")
-chk("crazypp-v3.19.23-MAGIA3" in sw, "CACHE crazypp-v3.19.23-MAGIA3 al dígito MAGIA3")
+chk("crazypp-v3.19.24-MAGIA3B" in sw, "CACHE crazypp-v3.19.24-MAGIA3B al dígito MAGIA3")
 
-print("RESULTADO:", "CDN TODO OK (3.19.23-MAGIA3)" if ok else "CON FALLOS")
+
+print("12) MAGIA3B · los 12 detalles del casco al dígito")
+mg = get("championships/magia/index.js", binario=True)
+chk(mg and b"MAGIA3b" in mg, "magia servida lleva el parche MAGIA3b")
+chk(mg and b"sinSalaPrevia" in mg, "sala previa oculta (mapa/rival/vórtice) MAGIA3b")
+chk(mg and b"_muerta" in mg, "zona muerta de la mesa real oculta MAGIA3b")
+chk(mg and b"_texCristal" in mg, "cristales del frasco roto MAGIA3b")
+chk(mg and b"benchZ" in mg, "bote sobre la mesa de madera (benchZ) MAGIA3b")
+man = get("championships/magia/manifest.json", binario=True)
+chk(man and b'"benchTopY": 0.8' in man, "manifest receta benchTopY 0.8 (MAGIA3b)")
+chk(man and b'"spawnDelay": 0.35' in man, "manifest receta spawnDelay 0.35 (reciclaje rápido MAGIA3b)")
+chk("crazypp-v3.19.24-MAGIA3B" in sw.decode("utf-8", "ignore"), "CACHE crazypp-v3.19.24-MAGIA3B al dígito MAGIA3B")
+
+print("RESULTADO:", "CDN TODO OK (3.19.24-MAGIA3B)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

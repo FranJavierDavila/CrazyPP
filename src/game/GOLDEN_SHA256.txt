@@ -1,2 +1,2 @@
-# SHA256 del game.html del linaje vivo integrado (3.19.27-POC5, fase 352 · POC5 ronda 5 del casco sobre LA PÓCIMA · golden regenerado por _sello_poc5.py
-1111e3a9bafbeeb15b3644ac728578ce4d4a53af71307715884bc25ff65aeffa
+# SHA256 del game.html del linaje vivo integrado (3.19.28-POC6, fase 353 · POC6 ronda 6 del casco sobre LA PÓCIMA + DUELO DE MAGIA · golden regenerado por _sello_poc6.py
+07e436747ba0137af35b37d1cdb075234399004fe5f41142e09d0dfff8b180c0

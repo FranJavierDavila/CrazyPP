@@ -1,4 +1,43 @@
 /* ============================================================================
+ *  POC6 · fase 353 (módulo v41) · RONDA 6 DEL CASCO — «LA PÓCIMA» + DUELO DE
+ *  MAGIA
+ *  ----------------------------------------------------------------------------
+ *  Encargo del dueño tras probar 3.19.27-POC5 — 8 bloques:
+ *   1. SUBIDA DEL CONJUNTO wizard + recetario + temporizador (RECETA.wizLiftY
+ *      0.90 m, la base del wizard cae en la línea roja de la captura); el rect
+ *      de impacto de la barita y el anclaje del pergamino suben con él.
+ *   2. FRASCOS DE CRISTAL + INGREDIENTES SIEMPRE DE FRENTE: billboard por
+ *      frame (guiñada hacia la cámara) — visión frontal desde cualquier
+ *      postura.
+ *   3. NÚMEROS x/N ENCIMA de cada cuadrado (fuera del marco, plaquita propia)
+ *      — el número ya no tapa nunca el ingrediente.
+ *   4. INGREDIENTE CAZADO vuela a SU HUECO del recetario (no al caldero) y al
+ *      llegar DESAPARECE con DESTELLO + campanilla.
+ *   5. INGREDIENTE COMPLETADO queda TAPADO en el recetario (tapa de madera
+ *      con sello verde) y desde su hueco salen TANTAS COPIAS como unidades
+ *      conseguidas, en parábola hacia el caldero con ESTELA DE COLOR; cada
+ *      llegada SACUDE el caldero (visible).
+ *   6. PERGAMINO: el icono del anunciado SIEMPRE por delante (renderOrder
+ *      explícito — nunca vuelve a quedar detrás del arte del wizard).
+ *   7. RITMO: las bolas salen del caldero con MÁS VELOCIDAD (vuelo 1.25 →
+ *      0.85 s) y MÁS CADENCIA (burbuja 0.5 → 0.3 s · reciclaje 0.35 → 0.08 s);
+ *      al golpear una bola la siguiente YA está saliendo (pre-burbuja en la
+ *      boca mientras la bola volada viaja) y la bola es GOLPEABLE EN TODO
+ *      MOMENTO — el vuelo burbuja→mesa se barrido contra la pala (ya no la
+ *      atraviesa).
+ *   8. DUELO DE MAGIA (el sumun de la etapa): disparar al wizard lo enfada el
+ *      66 % de las veces (duelProb) — su pergamino muestra maldicion.png, su
+ *      imagen se desvanece con VELO MORADO y aparece amenaza.png lanzando el
+ *      VÓRTICE energia.png desde la piedra de su báculo: crece acercándose
+ *      LENTO a la cabeza, gira rápido SIEMPRE de cara y sólo se frena a
+ *      disparos de barita (5 impactos = explosión morada con fragmentos en
+ *      todas direcciones; cada impacto lo empuja atrás, lo desvía lateral y
+ *      lo achica). Si llega a la cara: PANTALLA VIOLETA un instante y NOS
+ *      ROBA un ingrediente (sale del caldero, levita grande 2 s, vuela a su
+ *      hueco y pone su contador a 0 — vuelve a frascos y pergamino). El 33 %
+ *      restante se comporta como hasta ahora (cambia el pergamino). Al
+ *      terminar, wizard vuelve a wizard_receta.png. Sonido y VFX por capas.
+ *  ============================================================================
  *  POC5 · fase 352 (módulo v40) · RONDA 5 DEL CASCO — «LA PÓCIMA» pulida
  *  ----------------------------------------------------------------------------
  *  Informe del dueño tras probar 3.19.26-POC4 — 8 curas, punto por punto:
@@ -403,8 +442,8 @@ const TXT = {
     instr_t2: [
       '¡Cocina LA PÓCIMA del campeonato en 4 minutos! El CALDERO escupe la bola como una BURBUJA y queda botando en tu mesa de madera.',
       'Golpea la bola contra el FRASCO del ingrediente que marca el pergamino del WIZARD (en la PARED DEL FONDO): aparece en las mesitas, aguanta 5 s y solo hay 2 a la vez.',
-      'Acierto: el frasco se rompe, un humillo blanco pequeño y el ingrediente vuela al caldero. Fallo: humo OSCURO que te quita la visión 5 s.',
-      'El mago SIEMPRE marca un ingrediente pendiente. Si quieres que cambie de pergamino, GOLPÉALO con la BARITA de la mano libre (gatillo): dispara por donde apunta la varita.',
+      'Acierto: el frasco se rompe y el ingrediente vuela a SU HUECO del recetario con un destello. Al completar un ingrediente queda TAPADO y sus copias vuelan al caldero con estela de color. Fallo: niebla verdosa que te quita la visión 5 s.',
+      'El mago SIEMPRE marca un ingrediente pendiente. Dispara a WIZARD con la BARITA (gatillo): 1 de cada 3 veces cambia de pergamino… pero 2 de cada 3 se ENFADA y te reta a un DUELO DE MAGIA: destruye su vórtice con 5 disparos o te ROBARÁ un ingrediente. La bola es golpeable en todo momento, ¡incluso mientras vuela del caldero a tu mesa!',
     ],
     instr_t4_t: 'PRUEBA · EL MURO DE CRISTAL',
     instr_t4: [
@@ -466,7 +505,14 @@ const TXT = {
     receta_title: 'LA PÓCIMA',
     receta_hud: 'ALQUIMIA · {n}/12 · FALLOS: {f}',
     receta_start: '¡La burbuja trae la bola! Golpea el frasco del ingrediente del pergamino',
-    receta_ok: '¡{s} al caldero!',
+    receta_ok: '¡{s} al recetario!',
+    receta_listo: '¡{s} COMPLETADO! ¡Copias al caldero!',
+    duel_furia: '¡EL MAGO ESTÁ FURIOSO! ¡DUELO DE MAGIA!',
+    duel_vortice: '¡VÓRTICE MALDITO! ¡5 DISPAROS con la barita!',
+    duel_golpe: '¡IMPACTO! {n}/5',
+    duel_roto: '¡VÓRTICE DESTRUIDO!',
+    duel_robo: '¡La maldición te roba {s}!',
+    receta_reset: '¡{s} de vuelta al frasco! ¡A recolectar otra vez!',
     receta_fail: '¡Frasco equivocado! Humo oscuro…',
     receta_done: '¡LA PÓCIMA ESTÁ LISTA!',
     receta_win: '¡PÓCIMA COMPLETADA!',
@@ -508,8 +554,8 @@ const TXT = {
     instr_t2: [
       'Cook the championship POTION in 4 minutes! The CAULDRON spits the ball out like a BUBBLE and it bounces on your wooden table.',
       'Hit the BALL into the JAR of the ingredient shown on the WIZARD scroll (he stands ON the back wall): jars show up on the side tables, last 5 s, only 2 at a time.',
-      'Hit: the jar breaks, a small white puff rises and the ingredient flies into the cauldron. Miss: dark SMOKE blinds you for 5 s.',
-      'The wizard ALWAYS shows a needed ingredient. Want him to change his pick? STRIKE him with the free-hand WAND (trigger): the shot fires where the wand points.',
+      'Hit: the jar breaks and the ingredient flies to its OWN slot on the recipe scroll with a sparkle. Completing an ingredient COVERS it and sends copies flying to the cauldron with a color trail. Miss: green MIST blinds you for 5 s.',
+      'The wizard ALWAYS shows a needed ingredient. Shoot WIZARD with the WAND (trigger): 1 out of 3 times he just changes his scroll… but 2 out of 3 he gets FURIOUS and challenges you to a MAGIC DUEL: destroy his vortex with 5 shots or he will STEAL an ingredient. The ball can be hit at ANY moment, even while flying from the cauldron to your table!',
     ],
     instr_t4_t: 'TEST · THE CRYSTAL WALL',
     instr_t4: [
@@ -571,7 +617,14 @@ const TXT = {
     receta_title: 'THE POTION',
     receta_hud: 'ALCHEMY · {n}/12 · MISTAKES: {f}',
     receta_start: 'The bubble brings the ball! Hit the jar of the scroll ingredient',
-    receta_ok: '{s} into the cauldron!',
+    receta_ok: '{s} onto the scroll!',
+    receta_listo: '{s} COMPLETED! Copies fly to the cauldron!',
+    duel_furia: 'THE WIZARD IS FURIOUS! MAGIC DUEL!',
+    duel_vortice: 'CURSED VORTEX! 5 WAND SHOTS!',
+    duel_golpe: 'HIT! {n}/5',
+    duel_roto: 'VORTEX DESTROYED!',
+    duel_robo: 'The curse steals your {s}!',
+    receta_reset: '{s} is back in the jar! Collect it again!',
     receta_fail: 'Wrong jar! Dark smoke…',
     receta_done: 'THE POTION IS READY!',
     receta_win: 'POTION COMPLETED!',
@@ -646,21 +699,31 @@ const RECETA = {
   attractRange: 8,
   hitVMin: 4.3,            // POC5: módulo mínimo del golpeo (escala UNIFORME, misma dirección)
   hitVMax: 9.5,            // POC5: tope de smash (escala UNIFORME, misma dirección)
-  flightT: 1.25,           // POC3: vuelo burbuja→mesa MÁS LARGO (parábola grande)
-  flightArc: 1.35,         // POC3: control bezier +1,35 m — parábola MUCHO mayor
-  bubbleT: 0.5,            // s de burbuja en la boca del caldero
+  flightT: 0.85,           // POC6: vuelo burbuja→mesa MÁS RÁPIDO (encargo: «las bolas deben salir con más velocidad»; antes 1.25)
+  flightArc: 1.35,         // POC3: control bezier +1,35 m — parábola grande
+  bubbleT: 0.3,            // POC6: burbuja MÁS ÁGIL (encargo: «más cadencia»; antes 0.5)
   wandCd: 0.45,            // s entre disparos de la barita
   alcanzadoT: 2.0,         // s de wizard_alcanzado.png (encargo del dueño)
-  humoMalT: 5.0,           // s de cortina de humo OSCURA (encargo del dueño)
+  humoMalT: 5.0,           // s de niebla verdosa del fallo (encargo del dueño)
   alertAt: 20,             // s finales con alerta sonora (encargo del dueño)
   ballFlyMax: 2.2,         // MAGIA3b: la bola perdida DESAPARECE al instante (dinamismo del dueño)
   baritaFlip: 0,           // 0 = garra hacia -Z (verificado en render) · 1 = voltear
-  spawnDelay: 0.35,        // MAGIA3b: nueva burbuja ya (siempre hay bola que golpear)
+  spawnDelay: 0.08,        // POC6: nueva burbuja YA (antes 0.35 — encargo: «al golpear una bola ya está saliendo la siguiente»)
   pointsHit: 100,          // puntos por ingrediente correcto
   pointsPerfect: 250,      // bono SIN fallos
   pointsTime: 50,          // puntos por cada 10 s restantes
   starGood: 2,             // fallos máximos para 2 estrellas (3★ = 0 fallos)
   motesN: 220,             // partículas de polvo del frente
+  // POC6 · RONDA 6 (subida del conjunto + ritmo + DUELO DE MAGIA)
+  wizLiftY: 0.90,          // subida del conjunto wizard+recetario+reloj (la base del wizard cae en la línea roja de la captura del dueño)
+  duelProb: 0.66,          // prob. de DUELO al disparar al wizard (encargo: 66 % enfado · 33 % sólo cambia receta)
+  duelN: 5,                // impactos de barita necesarios para destruir el vórtice
+  duelSpeed: 0.85,         // m/s de avance del vórtice hacia la cabeza (lento)
+  duelPush: 1.15,          // m de retroceso del vórtice por impacto de barita
+  duelLateral: 0.85,       // deriva lateral aleatoria máxima por impacto (±m)
+  duelHitR: 0.55,          // radio generoso de impacto del cometa contra el vórtice
+  duelCd: 0.30,            // s de pausa de avance tras cada impacto (impulsado)
+  duelReach: 0.62,         // distancia a la cara en la que el vórtice NOS ALCANZA
 };
 
 /* MAGIA2 · fase 337 · «LA BOLA LOCA SE ESCAPA» (etapa 4): jaulas 5/10/15
@@ -1610,6 +1673,11 @@ const RECETA_ING = [
   { key: 'ing7', nombre: 'BAYA', nombreEn: 'BERRY' },
   { key: 'ing8', nombre: 'SALAMANDRA', nombreEn: 'SALAMANDER' },
 ];
+
+/* POC6 · color de ESTELA por ingrediente (las copias que vuelan al caldero
+ * cuando un ingrediente se completa dejan rastro de su propio color). */
+const ING_COLORES = [0x7c4dcf, 0x38b6ff, 0x3fae4c, 0xe04040, 0x3fd4e0,
+  0x8e5ae0, 0xf2c531, 0x9a35b5, 0x8a6b3a];
 
 /* MAGIA3 · fase 348 · almacén de los artefactos NUEVOS del dueño
  * (assets/pocima/): 3 GLB + los PNG del montaje. La precarga es asíncrona en
@@ -2757,6 +2825,25 @@ class PocimaMagia extends PruebaMagia {
     this._vTmp2 = new THREE.Vector3();
     this._vTmp3 = new THREE.Vector3();
     this._tD = new THREE.Vector3();          // POC3: temporal del rayo de la barita
+    this._tE = new THREE.Vector3();          // POC6: temporal de los huecos del recetario
+    // POC6 · DUELO DE MAGIA + RITMO + CELEBRACIONES
+    this._duel = 0;            // 0 sin duelo · 1 furia · 2 velo/swap · 3 vórtice · 4 resolución · 5 retorno
+    this._duelT = 0;
+    this._duelHits = 0;
+    this._duelRobo = false;    // el duelo terminó con ROBO (no repetir el mensaje)
+    this._orbStun = 0;         // pausa de avance del vórtice tras un impacto
+    this._orbTrailT = 0;
+    this._orbSndT = 0;
+    this._orbDist0 = 7.5;
+    this._violetaT = 0;
+    this._violetaT0 = 0.55;
+    this._shakeT = 0;
+    this._shakeF = 1;
+    this._preBub = false;      // pre-burbuja de la SIGUIENTE bola (ritmo POC6)
+    this._preBubT = 0;
+    this._preBubDone = false;
+    this._flyHitCd = 0;        // enfriamiento del golpeo durante el vuelo
+    this._wizY = 1.97;         // centro Y del wizard (1.07 + wizLiftY)
   }
 
   /* ------------------------------ receta ----------------------------------- */
@@ -2830,6 +2917,12 @@ class PocimaMagia extends PruebaMagia {
   _buildPocima() {
     const g = this.game;
     SC = sceneConfig();
+    // POC6 · SUBIDA DEL CONJUNTO wizard + recetario + temporizador (encargo
+    // del dueño: «la parte baja de wizard debe coincidir con la línea roja de
+    // la captura» — ≈ medio cuerpo más arriba). Todo el set sube JUNTO la
+    // misma distancia; el valor vive en RECETA (tunerable por manifest).
+    const LIFT = this.L.wizLiftY || 0;
+    this._wizY = 1.07 + LIFT;
     // MAGIA3b: SIN cartel superior — el HUD de la prueba no se muestra; la
     // información vive en el RECETARIO (banner del mockup) con su reloj.
     this._hudOculto = true;
@@ -3065,7 +3158,10 @@ class PocimaMagia extends PruebaMagia {
       color: wizT ? 0xffffff : 0xb9a6e2,
     });
     this.wizPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.733, 1.9), this.wizMat);
-    this.wizPlane.position.set(0, 1.07, -7.42);
+    this.wizPlane.position.set(0, this._wizY, -7.42);
+    // POC6 · orden de pintado EXPLÍCITO: el wizard bajo su icono de pergamino
+    // — el icono del anunciado jamás vuelve a quedar DETRÁS del arte.
+    this.wizPlane.renderOrder = 2;
     g.rig.add(this.wizPlane);
     this.wizPlane.visible = false;
     // icono del ingrediente ANUNCIADO sobre el pergamino del wizard (el arte
@@ -3074,7 +3170,8 @@ class PocimaMagia extends PruebaMagia {
       map: null, transparent: true, depthWrite: false,
     });
     this._scrollIcon = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.44), this._scrollMat);
-    this._scrollIcon.position.set(0.015, 1.60, -7.40);
+    this._scrollIcon.position.set(0.015, 1.60 + LIFT, -7.40);
+    this._scrollIcon.renderOrder = 3;
     this._scrollIcon.visible = false;
     g.rig.add(this._scrollIcon);
     // BANNER = EL RECETARIO (receta.png + contadores x/N + reloj GRANDE).
@@ -3088,7 +3185,8 @@ class PocimaMagia extends PruebaMagia {
       new THREE.PlaneGeometry(3.1, 1.017),
       new THREE.MeshBasicMaterial({ map: this.bannerTex, transparent: true, depthWrite: false }),
     );
-    this.bannerMesh.position.set(0, 2.42, -5.05);
+    this.bannerMesh.position.set(0, 2.42 + LIFT, -5.05);
+    this.bannerMesh.renderOrder = 4;
     g.rig.add(this.bannerMesh);
     this.bannerMesh.visible = false;
     this._recetaArt = null;
@@ -3257,6 +3355,123 @@ class PocimaMagia extends PruebaMagia {
       pos: new THREE.Vector3(), dir: new THREE.Vector3(),
       target: new THREE.Vector3(),
     };
+    // ---------- POC6 · DUELO DE MAGIA + CELEBRACIONES ----------
+    // VÓRTICE de energía (energia.png): Sprite SIEMPRE de cara a la cámara
+    // («dando siempre la misma cara hacia nosotros») con GIRO rápido en su
+    // propio plano perpendicular a la vista.
+    this._orbPos = new THREE.Vector3();
+    this._orb = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: null, color: 0xffffff, transparent: true, depthWrite: false,
+    }));
+    this._orb.visible = false;
+    this._orb.scale.setScalar(0.34);
+    this._orb.renderOrder = 20;
+    g.rig.add(this._orb);
+    this._orbGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0xa855f7, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    this._orbGlow.visible = false;
+    this._orbGlow.renderOrder = 19;
+    g.rig.add(this._orbGlow);
+    this._orbTrail = [];
+    for (let i = 0; i < 10; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: 0xa855f7, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      sp.renderOrder = 18;
+      g.rig.add(sp);
+      this._orbTrail.push({ life: 0, T: 0.45, sp });
+    }
+    // EXPLOSIÓN morada del vórtice destruido: 12 fragmentos + anillo grande
+    this._duelFrag = [];
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this._texCristal(), color: 0xd8b4fe, transparent: true,
+        depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._duelFrag.push({ life: 0, sp, vel: new THREE.Vector3(), spin: 0 });
+    }
+    const ringDuel = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0xc084fc, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    ringDuel.visible = false;
+    g.rig.add(ringDuel);
+    this._duelRing = { life: 0, sp: ringDuel };
+    // PANTALLA VIOLETA (el vórtice alcanza la cara): grupo pegado a la cámara
+    this._violetaGrp = new THREE.Group();
+    this._violetaGrp.visible = false;
+    g.rig.add(this._violetaGrp);
+    this._violetaB = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0x6d28d9, transparent: true, depthTest: false,
+      depthWrite: false, opacity: 0,
+    }));
+    this._violetaB.scale.setScalar(4.6);
+    this._violetaB.position.set(0, 0, -0.55);
+    this._violetaB.renderOrder = 70;
+    this._violetaGrp.add(this._violetaB);
+    this._violetaA = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0xa855f7, transparent: true, depthTest: false,
+      depthWrite: false, opacity: 0,
+    }));
+    this._violetaA.scale.setScalar(3.4);
+    this._violetaA.position.set(0, 0, -0.45);
+    this._violetaA.renderOrder = 71;
+    this._violetaGrp.add(this._violetaA);
+    // ARCO del ROBO (ingrediente reseteado): caldero → LEVITA 2 s grande →
+    // hueco del recetario (contador a 0)
+    const roboSp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: null, color: 0xffd2d2, transparent: true, depthWrite: false, opacity: 1,
+    }));
+    roboSp.visible = false;
+    roboSp.scale.setScalar(0.5);
+    g.rig.add(roboSp);
+    this._resetArc = {
+      phase: '', t: 0, ing: 0, sp: roboSp,
+      from: new THREE.Vector3(), to: new THREE.Vector3(),
+    };
+    // DESTELLOS de llegada al recetario (pool pequeño)
+    this._flashes = [];
+    for (let i = 0; i < 4; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: 0xfff3c4, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._flashes.push({ life: 0, sp });
+    }
+    // CELEBRACIÓN de ingrediente completado: copias del hueco → caldero con
+    // ESTELA del color del ingrediente
+    this._celebra = [];
+    for (let i = 0; i < 6; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: null, color: 0xffffff, transparent: true, depthWrite: false, opacity: 0,
+      }));
+      sp.scale.setScalar(0.17);
+      sp.visible = false;
+      g.rig.add(sp);
+      this._celebra.push({ life: 0, T: 0.95, delay: 0, trT: 0, col: 0xc9a6ff,
+        from: new THREE.Vector3(), to: new THREE.Vector3(), sp });
+    }
+    this._celebraTrail = [];
+    for (let i = 0; i < 24; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: 0xc9a6ff, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._celebraTrail.push({ life: 0, T: 0.5, sp });
+    }
+    // SACUDIDA del caldero (los ingredientes llegan al caldero)
+    this._shakeT = 0;
+    this._shakeF = 1;
   }
 
   /** MAGIA3b · textura de TROZO de cristal (2 esquirlas blancas, se tintan). */
@@ -3300,6 +3515,21 @@ class PocimaMagia extends PruebaMagia {
       if (this._wandRing) { this._wandRing.life = 0; this._wandRing.sp.visible = false; }
       for (const s of this._wandSparks || []) { s.life = 0; s.sp.visible = false; }
     }
+    // POC6 · duelo + celebraciones + robo fuera de escena
+    if (this._orb) this._orb.visible = false;
+    if (this._orbGlow) this._orbGlow.visible = false;
+    if (this._orbTrail) for (const t of this._orbTrail) { t.life = 0; t.sp.visible = false; }
+    if (this._duelFrag) for (const s of this._duelFrag) { s.life = 0; s.sp.visible = false; }
+    if (this._duelRing) { this._duelRing.life = 0; this._duelRing.sp.visible = false; }
+    if (this._violetaGrp) this._violetaGrp.visible = false;
+    if (this._violetaA) this._violetaA.material.opacity = 0;
+    if (this._violetaB) this._violetaB.material.opacity = 0;
+    if (this._resetArc) { this._resetArc.phase = ''; this._resetArc.sp.visible = false; }
+    if (this._flashes) for (const f of this._flashes) { f.life = 0; f.sp.visible = false; }
+    if (this._celebra) for (const a of this._celebra) { a.life = 0; a.delay = 0; a.sp.visible = false; }
+    if (this._celebraTrail) for (const t of this._celebraTrail) { t.life = 0; t.sp.visible = false; }
+    if (this.wizMat) this.wizMat.opacity = 1;
+    if (this.wizPlane) this.wizPlane.position.x = 0;
   }
 
   _disposeScene() {
@@ -3340,6 +3570,18 @@ class PocimaMagia extends PruebaMagia {
       kill(this._boltGrp); this._boltGrp = null;
       this._boltCore = null; this._boltGlowIn = null; this._boltGlowOut = null;
     }
+    // POC6 · pools del duelo y las celebraciones
+    if (this._orb) { g.rig.remove(this._orb); this._orb.material.dispose(); this._orb = null; }
+    if (this._orbGlow) { g.rig.remove(this._orbGlow); this._orbGlow.material.dispose(); this._orbGlow = null; }
+    if (this._orbTrail) { for (const t of this._orbTrail) { g.rig.remove(t.sp); t.sp.material.dispose(); } this._orbTrail = null; }
+    if (this._duelFrag) { for (const s of this._duelFrag) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._duelFrag = null; }
+    if (this._duelRing) { g.rig.remove(this._duelRing.sp); this._duelRing.sp.material.dispose(); this._duelRing = null; }
+    if (this._violetaGrp) { kill(this._violetaGrp); this._violetaGrp = null; this._violetaA = null; this._violetaB = null; }
+    if (this._resetArc) { g.rig.remove(this._resetArc.sp); this._resetArc.sp.material.dispose(); this._resetArc = null; }
+    if (this._flashes) { for (const f of this._flashes) { g.rig.remove(f.sp); f.sp.material.dispose(); } this._flashes = null; }
+    if (this._celebra) { for (const a of this._celebra) { g.rig.remove(a.sp); a.sp.material.dispose(); } this._celebra = null; }
+    if (this._celebraTrail) { for (const t of this._celebraTrail) { g.rig.remove(t.sp); t.sp.material.dispose(); } this._celebraTrail = null; }
+    this._orbPos = null;
     if (this._wandTrail) { for (const t of this._wandTrail) { g.rig.remove(t.sp); t.sp.material.dispose(); } this._wandTrail = null; }
     if (this._wandFlash) { for (const f of this._wandFlash) { g.rig.remove(f.sp); f.sp.material.dispose(); } this._wandFlash = null; }
     if (this._wandRing) { g.rig.remove(this._wandRing.sp); this._wandRing.sp.material.dispose(); this._wandRing = null; }
@@ -3635,6 +3877,18 @@ class PocimaMagia extends PruebaMagia {
     this._eruptT = 0;
     this._flyTime = 0;
     this._muerta = false;
+    // POC6 · reset del duelo / ritmo / celebraciones
+    this._duel = 0; this._duelT = 0; this._duelHits = 0; this._duelRobo = false;
+    this._orbStun = 0; this._violetaT = 0; this._shakeT = 0;
+    this._preBub = false; this._preBubT = 0; this._preBubDone = false;
+    this._flyHitCd = 0;
+    if (this._orb) this._orb.visible = false;
+    if (this._orbGlow) this._orbGlow.visible = false;
+    if (this._resetArc) { this._resetArc.phase = ''; this._resetArc.sp.visible = false; }
+    if (this._celebra) for (const a of this._celebra) { a.life = 0; a.delay = 0; a.sp.visible = false; }
+    if (this._celebraTrail) for (const t of this._celebraTrail) { t.life = 0; t.sp.visible = false; }
+    if (this.wizMat) this.wizMat.opacity = 1;
+    if (this.wizPlane) this.wizPlane.position.x = 0;
     this._waiting = true;
     this._bubbling = false;
     this._flying = false;
@@ -3711,7 +3965,17 @@ class PocimaMagia extends PruebaMagia {
     }
     g.champDecorHidden = false;
     if (this.wizMat && POCIMA.tex.wizRec) this.wizMat.map = POCIMA.tex.wizRec;
+    if (this.wizMat) this.wizMat.opacity = 1;
+    if (this.wizPlane) this.wizPlane.position.x = 0;
     this._wizHitT = 0;
+    this._duel = 0;
+    this._preBub = false;
+    this._preBubDone = false;
+    this._violetaT = 0;
+    this._shakeT = 0;
+    if (this._orb) this._orb.visible = false;
+    if (this._orbGlow) this._orbGlow.visible = false;
+    if (this._resetArc) { this._resetArc.phase = ''; this._resetArc.sp.visible = false; }
     // MAGIA3b · la sala previa VUELVE al salir del laboratorio
     const c = this.ctrl;
     if (c) {
@@ -3732,19 +3996,42 @@ class PocimaMagia extends PruebaMagia {
 
   /* ------------------------------ bola ------------------------------------- */
   /** Bola NUEVA: BURBUJA en la boca del caldero → vuelo en arco → bote en
-   *  espera sobre la mesa de madera (encargo del dueño). */
+   *  espera sobre la mesa de madera (encargo del dueño). POC6 · si la
+   *  pre-burbuja del RITMO ya terminó (el jugador golpeó y la siguiente ya
+   *  salió), la bola entra en vuelo DIRECTO — cero tiempo muerto. */
   _spawnBall() {
     const g = this.game;
-    this._bubbling = true;
-    this._bubT = 0;
     this._waiting = false;
     this._muerta = false;
     this.spawnCd = 1e9;
+    this._preBub = false;
+    const pre = this._preBubDone === true;
+    this._preBubDone = false;
     g.ball.vel.set(0, 0, 0);
     g.ball.spin.set(0, 0, 0);
     g.ball.pos.set(0, -10, 0);
     g.ballMesh.visible = false;
     this._hasPrevBall = false;
+    if (pre) {
+      this._flying = true;
+      this._flyT = 0;
+      this._flyP0.copy(this._calderaMouth);
+      this._flyP2.set(0, this.L.benchTopY + DIMS.ballRadius + 0.02, this.L.benchZ);
+      this._flyP1.set(
+        (this._flyP0.x + this._flyP2.x) / 2,
+        Math.max(this._flyP0.y, this._flyP2.y) + (this.L.flightArc || 1.35),
+        (this._flyP0.z + this._flyP2.z) / 2,
+      );
+      g.ball.pos.copy(this._flyP0);
+      if (g.ball.__exPrev) g.ball.__exPrev.copy(g.ball.pos);
+      g.ballMesh.visible = true;
+      if (g.ballMesh) g.ballMesh.position.copy(g.ball.pos);
+      this._applyStateSkin();
+      g.audio.playOsc(520, 940, 0.1, 'sine', 0.1, 0);
+      return;
+    }
+    this._bubbling = true;
+    this._bubT = 0;
     if (this._bubble) {
       this._bubble.visible = true;
       this._bubble.position.copy(this._calderaMouth);
@@ -3754,9 +4041,13 @@ class PocimaMagia extends PruebaMagia {
     g.audio.playOsc(660, 1320, 0.12, 'sine', 0.12, 0);
   }
 
-  /** Vuelo en arco burbuja → punto de bote (bezier cuadrática, sin física). */
+  /** Vuelo en arco burbuja → punto de bote (bezier cuadrática, sin física).
+   *  POC6 · el vuelo se BARRIDO contra la pala activa: la bola es golpeable
+   *  EN TODO MOMENTO (el dueño la veía atravesada por la pala en los primeros
+   *  momentos del vuelo caldero→mesa). */
   _flyStep(dt) {
     const g = this.game;
+    const prevX = g.ball.pos.x, prevY = g.ball.pos.y, prevZ = g.ball.pos.z;
     this._flyT += dt;
     const u = Math.min(1, this._flyT / (this.L.flightT || 0.8));
     const a = this._flyP0, b = this._flyP1, c = this._flyP2;
@@ -3768,6 +4059,32 @@ class PocimaMagia extends PruebaMagia {
     );
     if (g.ball.__exPrev) g.ball.__exPrev.copy(g.ball.pos);
     if (g.ballMesh) g.ballMesh.position.copy(g.ball.pos);
+    if (this._flyHitCd > 0) this._flyHitCd -= dt;
+    const ps = g.controllerPaddles && g.controllerPaddles[g.paddleHand];
+    if (ps && ps.active && this._flyHitCd <= 0) {
+      const rr = 0.15 + DIMS.ballRadius;
+      if (this._segDistSqToPoint(this._tB.set(prevX, prevY, prevZ), g.ball.pos, ps.pos) < rr * rr) {
+        // CONTACTO durante el vuelo → física libre YA con el impulso del núcleo
+        this._flying = false;
+        this._hold = false;
+        this._flyHitCd = 0.25;
+        const v = g.ball.vel;
+        const sp = ps.vel.length();
+        if (sp > 0.8) v.copy(ps.vel);
+        else v.set(g.ball.pos.x - ps.pos.x, g.ball.pos.y - ps.pos.y + 0.2, g.ball.pos.z - ps.pos.z);
+        if (v.lengthSq() < 1e-6) v.set(0, 0.2, -1);
+        const s0 = v.length();
+        const sTgt = Math.max(this.L.hitVMin || 4.3, Math.min(this.L.hitVMax || 9.5, s0));
+        v.multiplyScalar(sTgt / Math.max(1e-5, s0));
+        try { g.audio.paddle(0, 0.85); } catch (e) { /* */ }
+        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 75);
+        // el jugador golpeó → la SIGUIENTE bola ya está saliendo (POC6)
+        this._preBub = true;
+        this._preBubT = 0;
+        this._onPlayerHit();
+        return;
+      }
+    }
     if (u >= 1) {
       this._flying = false;
       this._hold = true;
@@ -3804,6 +4121,9 @@ class PocimaMagia extends PruebaMagia {
       }
       try { g.audio.paddle(0, 0.85); } catch (e) { /* */ }
       if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 75);
+      // POC6 · RITMO: al golpear una bola la SIGUIENTE ya está saliendo
+      this._preBub = true;
+      this._preBubT = 0;
       this._onPlayerHit();
       return;
     }
@@ -4026,10 +4346,12 @@ class PocimaMagia extends PruebaMagia {
         if (j.fade >= 1) { j.grp.scale.setScalar(1); j.state = 'live'; }
         j.grp.position.y = j.baseY + Math.sin(this._haloT * 2.1 + j.ph) * 0.012;
         j.pos.copy(j.grp.position);
+        this._billboardJar(j);
       } else if (j.state === 'live') {
         j.t -= dt;
         j.grp.position.y = j.baseY + Math.sin(this._haloT * 2.1 + j.ph) * 0.012;
         j.pos.copy(j.grp.position);
+        this._billboardJar(j);
         if (j.t <= 0) { j.state = 'out'; j.fade = 1; }
       } else if (j.state === 'out') {
         j.fade = Math.max(0, j.fade - dt / 0.3);
@@ -4150,15 +4472,20 @@ class PocimaMagia extends PruebaMagia {
     }
   }
 
-  /** El ingrediente sale VOLANDO hasta el caldero (sprite con SU arte). */
+  /** El ingrediente sale VOLANDO (sprite con SU arte). POC6 · el ingrediente
+   *  CORRECTO va a SU HUECO del recetario (destello + campanilla al llegar);
+   *  el equivocado sigue hasta el caldero. */
   _vuelaIngrediente(j, mal) {
     const a = this._ingArcs[0].life <= 0 ? this._ingArcs[0]
       : (this._ingArcs[1].life <= 0 ? this._ingArcs[1] : null);
     if (!a) return;
     a.life = 0.75;
     a.mal = !!mal;
+    a.recetario = !mal;
+    a.ing = j.ing;
     a.from.copy(j.pos);
-    a.to.copy(this._calderaMouth);
+    if (mal) a.to.copy(this._calderaMouth);
+    else a.to.copy(this._slotPos(j.ing));
     const t = POCIMA.ingTex[j.ing] || this._fallbackIngTex(j.ing);
     a.sp.material.map = t;
     a.sp.material.color.setHex(mal ? 0x776688 : 0xffffff);
@@ -4190,7 +4517,14 @@ class PocimaMagia extends PruebaMagia {
     try { this.ctrl._playEnfado(); } catch (e) { /* */ }
     this._vuelaIngrediente(j, false);
     const ING = RECETA_ING[j.ing];
-    this._msg = tx('receta_ok', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
+    if (completo) {
+      // POC6 · COMPLETADO = TAPADO en el recetario + copias al caldero con
+      // estela de color + sacudida del caldero
+      this._celebraIng(j.ing);
+      this._msg = tx('receta_listo', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
+    } else {
+      this._msg = tx('receta_ok', { s: (TL === 'en' ? ING.nombreEn : ING.nombre) });
+    }
     this._msgT = 1.6;
     this._bannerDirty = true;
     this._hudDirty = true;
@@ -4316,9 +4650,9 @@ class PocimaMagia extends PruebaMagia {
       if (t > 0.05) {
         const hx = ray.pos.x + ray.dir.x * t;
         const hy = ray.pos.y + ray.dir.y * t;
-        if (Math.abs(hx) < 0.80 && hy > 0.08 && hy < 2.02) {
+        if (Math.abs(hx) < 0.80 && hy > (this._wizY - 0.99) && hy < (this._wizY + 0.95)) {
           hit = true;
-          to.set(hx, Math.min(Math.max(hy, 0.35), 1.70), -7.40);
+          to.set(hx, Math.min(Math.max(hy, this._wizY - 0.72), this._wizY + 0.63), -7.40);
         }
       }
     }
@@ -4380,6 +4714,39 @@ class PocimaMagia extends PruebaMagia {
       b.pos.addScaledVector(b.dir, step);
       b.dist += step;
       if (this._boltGrp) this._boltGrp.position.copy(b.pos);
+      // POC6 · DUELO: el cometa puede IMPACTAR el VÓRTICE en pleno vuelo
+      if (this._duel === 3 && this._orb && this._orb.visible) {
+        const prev = this._tB.copy(b.pos).addScaledVector(b.dir, -step);
+        const rr = this.L.duelHitR || 0.55;
+        if (this._segDistSqToPoint(prev, b.pos, this._orbPos) < rr * rr) {
+          b.mode = 2;
+          b.t = 0;
+          b.hit = false;
+          if (this._boltGrp) this._boltGrp.visible = false;
+          if (this._boltGlowIn) this._boltGlowIn.material.opacity = 0;
+          if (this._boltGlowOut) this._boltGlowOut.material.opacity = 0;
+          const P = this._tA.copy(this._orbPos);
+          this._wandRing.life = 0.36;
+          this._wandRing.big = 1.2;
+          this._wandRing.sp.visible = true;
+          this._wandRing.sp.position.copy(P);
+          this._wandRing.sp.material.opacity = 0.95;
+          this._wandRing.sp.scale.setScalar(0.18);
+          for (const s of this._wandSparks) {
+            s.life = 0.34 + Math.random() * 0.2;
+            s.sp.visible = true;
+            s.sp.position.copy(P);
+            s.sp.scale.setScalar(0.05 + Math.random() * 0.05);
+            s.sp.material.opacity = 1;
+            const a = Math.random() * 6.28, up = 0.8 + Math.random() * 1.6;
+            s.vel.set(Math.cos(a) * (0.6 + Math.random() * 1.4) * 1.2,
+              up * 1.2, Math.sin(a) * (0.6 + Math.random() * 1.4) * 1.2 * 0.7);
+          }
+          this._poof(P, 0xc4b5fd, 0.5);
+          this._vorticeImpacto();
+          return;
+        }
+      }
       const puls = 0.85 + Math.sin(b.t * 40) * 0.15;
       if (this._boltGlowIn) {
         this._boltGlowIn.material.opacity = 0.95 * puls;
@@ -4453,9 +4820,18 @@ class PocimaMagia extends PruebaMagia {
    *  VÁLIDO (solo ingredientes con unidades pendientes). */
   _wizAlcanzado() {
     const g = this.game;
+    if (this._duel) return;             // ya hay un duelo en curso
+    // POC6 · DUELO DE MAGIA: 2 de cada 3 disparos ENFADAN al mago (se lanza
+    // el duelo); 1 de cada 3 sólo le obliga a cambiar el pergamino (como
+    // se comportaba hasta ahora).
+    const prob = this.L.duelProb === undefined ? 0.66 : this.L.duelProb;
+    if (Math.random() < prob) {
+      this._duelStart();
+      return;
+    }
     this._wizHitT = this.L.alcanzadoT || 2;
     if (POCIMA.tex.wizHit) this.wizMat.map = POCIMA.tex.wizHit;
-    this._poof(this._tA.set(0, 1.4, -7.3), 0xa78bfa, 0.4);
+    this._poof(this._tA.set(0, this._wizY + 0.33, -7.3), 0xa78bfa, 0.4);
     this._mcFlash('surprised', this._wizHitT);
     this._anuncia();
     this._msg = tx('wiz_cambio');
@@ -4465,11 +4841,415 @@ class PocimaMagia extends PruebaMagia {
   }
 
   _wizStep(dt) {
+    if (this._wandCd > 0) this._wandCd -= dt;
+    if (this._duel) return;             // el duelo gobierna el sprite del mago
     if (this._wizHitT > 0) {
       this._wizHitT -= dt;
       if (this._wizHitT <= 0 && POCIMA.tex.wizRec) this.wizMat.map = POCIMA.tex.wizRec;
     }
-    if (this._wandCd > 0) this._wandCd -= dt;
+  }
+
+  /* --------------------------- POC6 · DUELO DE MAGIA ----------------------- */
+  /** Posición de la CABEZA del jugador en ESPACIO RIG (destino del vórtice). */
+  _camPosRig(out) {
+    const g = this.game;
+    try {
+      g.camera.getWorldPosition(out);
+      const rig = g.rig;
+      if (rig) { rig.updateMatrixWorld(true); rig.worldToLocal(out); }
+    } catch (e) { out.set(0, 1.6, 0); }
+    return out;
+  }
+
+  /** POC6 · FRASCOS E INGREDIENTES SIEMPRE DE FRENTE (encargo del dueño):
+   *  guiñada del frasco hacia la cámara — visión frontal desde cualquier
+   *  postura del jugador. El ingrediente vive DETRÁS del cristal dentro del
+   *  grupo, así que gira con él y siempre se ve a través del frasco. */
+  _billboardJar(j) {
+    if (!j || !j.grp || !j.grp.visible) return;
+    this._camPosRig(this._tE);
+    j.grp.rotation.y = Math.atan2(this._tE.x - j.grp.position.x,
+      this._tE.z - j.grp.position.z);
+  }
+
+  /** POC6 · centro 3D del HUECO k del recetario (banner 3.1×1.017 con los 9
+   *  cuadrados en centros 94+104.44k / y 176..270 del canvas). */
+  _slotPos(k) {
+    const CX9 = [94, 197.5, 301.5, 410, 514, 618, 721, 825, 929.5];
+    const cx = CX9[k] !== undefined ? CX9[k] : 94 + 104.44 * k;
+    const bm = this.bannerMesh;
+    const y = (bm ? bm.position.y : 3.32) + 0.5085 - (223 / 336) * 1.017;
+    const z = (bm ? bm.position.z : -5.05) + 0.02;
+    return this._tE.set((cx / 1024 - 0.5) * 3.1, y, z);
+  }
+
+  /** POC6 · destello breve de llegada al hueco (pool propio). */
+  _destello(pos) {
+    for (const f of this._flashes) {
+      if (f.life > 0) continue;
+      f.life = 0.24;
+      f.sp.visible = true;
+      f.sp.position.copy(pos);
+      f.sp.scale.setScalar(0.14);
+      f.sp.material.opacity = 0.95;
+      return;
+    }
+  }
+
+  /** POC6 · SACUDIDA visible del caldero (los ingredientes entran). */
+  _sacudida(f) {
+    this._shakeT = 0.6;
+    this._shakeF = f || 1;
+    try { this.game.audio.playOsc(140, 70, 0.18, 'triangle', 0.14, 0); } catch (e) { /* */ }
+  }
+
+  /** POC6 · CELEBRACIÓN: el ingrediente k queda TAPADO en el recetario y
+   *  desde su hueco salen TANTAS COPIAS como unidades conseguidas hacia el
+   *  caldero (parábola + estela del color del ingrediente). */
+  _celebraIng(k) {
+    const n = Math.max(1, Math.min(6, this.cnt[k] | 0));
+    const col = ING_COLORES[k] || 0xc9a6ff;
+    let usados = 0;
+    for (const a of this._celebra) {
+      if (a.life > 0 || a.delay > 0) continue;
+      a.T = 0.95;
+      a.life = a.T;
+      a.delay = 0.16 * usados;
+      a.trT = 0;
+      a.col = col;
+      a.from.copy(this._slotPos(k));
+      a.to.copy(this._calderaMouth);
+      const t = POCIMA.ingTex[k] || this._fallbackIngTex(k);
+      a.sp.material.map = t;
+      a.sp.material.color.setHex(0xffffff);
+      a.sp.visible = false;            // aparece al vencer su retraso
+      if (++usados >= n) break;
+    }
+  }
+
+  /** POC6 · el mago se ENFADA: calavera maldicion.png en su pergamino → velo
+   *  morado rápido → amenaza.png → VÓRTICE de energía. */
+  _duelStart() {
+    const g = this.game;
+    this._duel = 1;
+    this._duelT = 0;
+    this._duelRobo = false;
+    if (POCIMA.tex.maldicion) this._scrollMat.map = POCIMA.tex.maldicion;
+    this._msg = tx('duel_furia');
+    this._msgT = 1.8;
+    this._bannerDirty = true;
+    this._mcFlash('panic', 2.2);
+    try {
+      g.audio.playOsc(98, 42, 0.55, 'sawtooth', 0.2, 0);
+      g.audio.playOsc(147, 62, 0.5, 'square', 0.12, 0.05);
+      g.audio.playNoise(0.5, 260, 0.7, 0.16, 0);
+    } catch (e) { /* */ }
+    try { this.ctrl._playEnfado(); } catch (e) { /* */ }
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.5, 110);
+  }
+
+  /** POC6 · máquina de estados del duelo (llamada desde _playStep):
+   *  1 furia · 2 velo/swap a amenaza · 3 vórtice activo · 4 resolución
+   *  (explosión o robo) · 5 retorno a wizard_receta. */
+  _duelStep(dt) {
+    const g = this.game;
+    this._duelT += dt;
+    if (this._duel === 1) {
+      // FURIA: la CALAVERA en el pergamino y wizard tiembla de rabia
+      this.wizPlane.position.x = Math.sin(this._duelT * 42) * 0.028;
+      if (this._duelT >= 0.9) {
+        this.wizPlane.position.x = 0;
+        this._duel = 2;
+        this._duelT = 0;
+        // VELO MÁGICO MORADO rápido sobre el mago
+        for (let i = 0; i < 6; i++) {
+          this._poof(this._tA.set((Math.random() - 0.5) * 1.2,
+            this._wizY + (Math.random() - 0.5) * 1.4, -7.35),
+            i % 2 ? 0x8b5cf6 : 0xc4b5fd, 0.5);
+        }
+        try { g.audio.playOsc(600, 1900, 0.5, 'sine', 0.12, 0); } catch (e) { /* */ }
+      }
+    } else if (this._duel === 2) {
+      // su imagen SE DESVANECE con el velo y aparece AMENAZA (el swap se
+      // garantiza aunque el frame venga con dt grande — sin saltarlo jamás)
+      const t = this._duelT;
+      const objetivo = POCIMA.tex.amenaza || POCIMA.tex.wizRec;
+      if (t < 0.3) {
+        this.wizMat.opacity = Math.max(0, 1 - t / 0.3);
+      } else {
+        if (objetivo && this.wizMat.map !== objetivo) this.wizMat.map = objetivo;
+        this.wizMat.opacity = Math.min(1, (t - 0.3) / 0.4);
+        if (t >= 0.85) {
+          this._duel = 3;
+          this._duelT = 0;
+          this._duelHits = 0;
+          this._orbStun = 0;
+          this._vorticeOn();
+        }
+      }
+    } else if (this._duel === 3) {
+      this._vorticeStep(dt);
+    } else if (this._duel === 4) {
+      if (this._duelT >= 0.9) {
+        this._duel = 5;
+        this._duelT = 0;
+        this._poof(this._tA.set(0, this._wizY, -7.35), 0xc4b5fd, 0.55);
+      }
+    } else if (this._duel === 5) {
+      // velo de vuelta: AMENAZA → wizard_receta (swap garantizado) · el
+      // pergamino vuelve a su ingrediente al final
+      const t = this._duelT;
+      if (t < 0.25) {
+        this.wizMat.opacity = Math.max(0, 1 - t / 0.25);
+      } else {
+        if (POCIMA.tex.wizRec && this.wizMat.map !== POCIMA.tex.wizRec) {
+          this.wizMat.map = POCIMA.tex.wizRec;
+        }
+        this.wizMat.opacity = Math.min(1, (t - 0.25) / 0.35);
+        if (t >= 0.7) {
+          this.wizMat.opacity = 1;
+          this._anuncia();             // el pergamino vuelve a su ingrediente
+          this._duel = 0;
+          this._duelT = 0;
+          if (!this._duelRobo) { this._msg = tx('wiz_cambio'); this._msgT = 1.4; }
+        }
+      }
+    }
+  }
+
+  /** El vórtice NACE en la PIEDRA del báculo de amenaza.png (pequeño) y
+   *  avanza LENTO hacia la cabeza CRECIENDO; SIEMPRE de cara y girando rápido
+   *  perpendicularmente (Sprite + rotación en su plano). */
+  _vorticeOn() {
+    const g = this.game;
+    this._orb.material.map = POCIMA.tex.energia || null;
+    this._orb.material.rotation = 0;
+    this._orb.material.opacity = 1;
+    this._orbPos.set(0.32, this._wizY + 0.50, -7.35);
+    this._orb.position.copy(this._orbPos);
+    this._orb.scale.setScalar(0.34);
+    this._orb.visible = true;
+    this._orbGlow.position.copy(this._orbPos);
+    this._orbGlow.scale.setScalar(0.7);
+    this._orbGlow.visible = true;
+    this._orbDist0 = Math.max(1.5, this._camPosRig(this._tC).distanceTo(this._orbPos));
+    this._msg = tx('duel_vortice');
+    this._msgT = 2.6;
+    this._mcFlash('panic', 2.4);
+    try {
+      g.audio.playOsc(110, 880, 0.9, 'sawtooth', 0.16, 0);
+      g.audio.playOsc(220, 1760, 0.9, 'sine', 0.1, 0.05);
+      g.audio.playNoise(0.7, 900, 0.7, 0.12, 0.1);
+    } catch (e) { /* */ }
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.3, 90);
+  }
+
+  _vorticeStep(dt) {
+    const g = this.game;
+    const head = this._camPosRig(this._tC);
+    this._orb.material.rotation += dt * 8.5;      // GIRO rápido, misma cara
+    const dist = this._orbPos.distanceTo(head);
+    const prog = 1 - Math.min(1, dist / Math.max(0.6, this._orbDist0));
+    const sc = 0.34 + prog * 0.5;                 // CRECE al acercarse
+    if (this._orbStun > 0) {
+      this._orbStun -= dt;
+      // temblor del impulso recibido (retrocede desviada)
+      this._orb.position.set(this._orbPos.x + (Math.random() - 0.5) * 0.03,
+        this._orbPos.y + (Math.random() - 0.5) * 0.03, this._orbPos.z);
+    } else {
+      const dir = this._tD.subVectors(head, this._orbPos).normalize();
+      this._orbPos.addScaledVector(dir, (this.L.duelSpeed || 0.85) * dt);
+      this._orb.position.copy(this._orbPos);
+      this._orbTrailT += dt;
+      if (this._orbTrailT > 0.05) {
+        this._orbTrailT = 0;
+        for (const tr of this._orbTrail) {
+          if (tr.life > 0) continue;
+          tr.life = tr.T;
+          tr.sp.visible = true;
+          tr.sp.position.copy(this._orbPos);
+          tr.sp.scale.setScalar(sc * 0.3);
+          tr.sp.material.opacity = 0.5;
+          break;
+        }
+      }
+    }
+    this._orb.scale.setScalar(sc);
+    this._orbGlow.position.copy(this._orbPos);
+    this._orbGlow.scale.setScalar(sc * 1.8);
+    this._orbGlow.material.opacity = 0.45 + Math.sin(this._haloT * 9) * 0.2;
+    this._orbSndT += dt;
+    if (this._orbSndT > 0.45) {
+      this._orbSndT = 0;
+      try { g.audio.playOsc(70, 55, 0.25, 'sawtooth', 0.09, 0); } catch (e) { /* */ }
+    }
+    if (dist < (this.L.duelReach || 0.62)) this._duelLlega();
+  }
+
+  /** IMPACTO de barita sobre el vórtice: RETROCEDE impulsado + deriva
+   *  lateral aleatoria + pausa de avance (queda «algo retrasada» y se ve
+   *  MÁS PEQUEÑA por estar más lejos). */
+  _vorticeImpacto() {
+    const g = this.game;
+    this._duelHits++;
+    this._msg = tx('duel_golpe', { n: this._duelHits });
+    this._msgT = 1.0;
+    this._bannerDirty = true;
+    try {
+      g.audio.playOsc(2400, 300, 0.12, 'square', 0.18, 0);
+      g.audio.playNoise(0.14, 2200, 1.0, 0.16, 0);
+      g.audio.playOsc(1800, 3600, 0.2, 'sine', 0.1, 0.03);
+    } catch (e) { /* */ }
+    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.45, 80);
+    if (this._duelHits >= (this.L.duelN || 5)) {
+      this._duelExplosion();
+    } else {
+      const head = this._camPosRig(this._tC);
+      const away = this._tD.subVectors(this._orbPos, head).normalize();
+      this._orbPos.addScaledVector(away, this.L.duelPush || 1.15);
+      this._orbPos.x += (Math.random() - 0.5) * 2 * (this.L.duelLateral || 0.85);
+      this._orbPos.y += (Math.random() - 0.5) * 0.5;
+      // el vórtice SIEMPRE delante del mural y a la vista (el empujón no lo
+      // mete detrás de la pared ni bajo el suelo)
+      this._orbPos.x = Math.max(-3.4, Math.min(3.4, this._orbPos.x));
+      this._orbPos.y = Math.max(0.7, Math.min(3.4, this._orbPos.y));
+      this._orbPos.z = Math.max(-7.15, Math.min(2.5, this._orbPos.z));
+      this._orbStun = this.L.duelCd || 0.30;
+    }
+  }
+
+  /** 5 impactos: EXPLOSIÓN MORADA con trozos en todas direcciones. */
+  _duelExplosion() {
+    const g = this.game;
+    this._duel = 4;
+    this._duelT = 0;
+    this._orb.visible = false;
+    this._orbGlow.visible = false;
+    for (const tr of this._orbTrail) { tr.life = 0; tr.sp.visible = false; }
+    for (const s of this._duelFrag) {
+      s.life = 0.7 + Math.random() * 0.35;
+      s.sp.visible = true;
+      s.sp.position.copy(this._orbPos);
+      const ang = Math.random() * 6.28, up = 0.5 + Math.random() * 2.2;
+      s.vel.set(Math.cos(ang) * (0.8 + Math.random() * 2.4), up,
+        Math.sin(ang) * (0.8 + Math.random() * 2.4) * 0.7);
+      s.spin = (Math.random() - 0.5) * 16;
+      s.sp.material.opacity = 1;
+      s.sp.scale.setScalar(0.06 + Math.random() * 0.09);
+      s.sp.material.rotation = Math.random() * 6.28;
+    }
+    this._duelRing.life = 0.45;
+    this._duelRing.sp.visible = true;
+    this._duelRing.sp.position.copy(this._orbPos);
+    this._duelRing.sp.material.opacity = 0.95;
+    this._duelRing.sp.scale.setScalar(0.2);
+    this._poof(this._orbPos, 0xa855f7, 0.6);
+    this._poof(this._orbPos, 0x7c3aed, 0.75);
+    this._poof(this._orbPos, 0xffffff, 0.45);
+    try {
+      g.audio.playOsc(300, 40, 0.7, 'sawtooth', 0.28, 0);
+      g.audio.playOsc(1000, 120, 0.4, 'square', 0.2, 0.02);
+      g.audio.playNoise(0.8, 400, 0.7, 0.3, 0);
+      g.audio.playNoise(0.5, 2400, 1.0, 0.2, 0.05);
+    } catch (e) { /* */ }
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.8, 160);
+    this._msg = tx('duel_roto');
+    this._msgT = 2.0;
+    this._mcFlash('crazy', 2.2);
+    this._bannerDirty = true;
+  }
+
+  /** El vórtice ALCANZA la cara: PANTALLA VIOLETA un instante + ROBO de un
+   *  ingrediente (contador a 0 con su animación completa). */
+  _duelLlega() {
+    const g = this.game;
+    this._duel = 4;
+    this._duelT = 0;
+    this._orb.visible = false;
+    this._orbGlow.visible = false;
+    for (const tr of this._orbTrail) { tr.life = 0; tr.sp.visible = false; }
+    this._violetaT = 0.55;
+    this._violetaT0 = 0.55;
+    try {
+      g.audio.playOsc(220, 110, 0.7, 'sawtooth', 0.2, 0);
+      g.audio.playOsc(233, 116, 0.7, 'sawtooth', 0.16, 0.02);
+      g.audio.playNoise(0.6, 500, 0.7, 0.2, 0);
+      g.audio.playOsc(98, 49, 0.9, 'triangle', 0.16, 0.05);
+    } catch (e) { /* */ }
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.7, 140);
+    this._mcFlash('laughing', 2.2);
+    this._duelRobo = true;
+    this._robaIngrediente();
+  }
+
+  /** ROBO: un ingrediente CONSEGUIDO vuelve al frasco — sale de la cacerola
+   *  mágica, LEVITA grande 2 s y vuela a su hueco del recetario (contador a
+   *  0). Vuelve a aparecer en frascos y pergamino (_spawnJar/_anuncia). */
+  _robaIngrediente() {
+    const g = this.game;
+    const n = this.L.nIng | 0;
+    const robbables = [];
+    for (let i = 0; i < n; i++) {
+      if (this.cnt[i] > 0 && this.done[i] > 0) robbables.push(i);
+    }
+    if (!robbables.length) return;      // nada conseguido aún: sólo el destello
+    const k = robbables[(Math.random() * robbables.length) | 0];
+    const t = POCIMA.ingTex[k] || this._fallbackIngTex(k);
+    const r = this._resetArc;
+    r.sp.material.map = t;
+    r.sp.material.color.setHex(0xffd2d2);
+    r.sp.visible = true;
+    r.sp.position.copy(this._calderaMouth);
+    r.phase = 'levita';
+    r.t = 0;
+    r.ing = k;
+    this._msg = tx('duel_robo', { s: (TL === 'en' ? RECETA_ING[k].nombreEn : RECETA_ING[k].nombre) });
+    this._msgT = 2.4;
+    this._bannerDirty = true;
+    this._hudDirty = true;
+    try {
+      g.audio.playOsc(392, 196, 0.5, 'sawtooth', 0.14, 0);
+      g.audio.playNoise(0.8, 300, 0.8, 0.14, 0.1);
+    } catch (e) { /* */ }
+  }
+
+  /** POC6 · velo violeta de PANTALLA COMPLETA (un instante, pegado a la
+   *  cámara como la niebla del fallo). */
+  _violetaStep(dt) {
+    if (!this._violetaGrp) return;
+    if (this._violetaT > 0) {
+      this._violetaT -= dt;
+      const g = this.game;
+      try {
+        g.camera.getWorldPosition(this._violetaGrp.position);
+        g.camera.getWorldQuaternion(this._violetaGrp.quaternion);
+      } catch (e) { /* */ }
+      const k = 1 - Math.max(0, this._violetaT) / this._violetaT0;
+      const env = Math.sin(Math.min(1, k) * Math.PI);
+      this._violetaA.material.opacity = 0.95 * env;
+      this._violetaB.material.opacity = 0.9 * env;
+      this._violetaGrp.visible = this._violetaT > 0;
+    } else if (this._violetaGrp.visible) {
+      this._violetaGrp.visible = false;
+      this._violetaA.material.opacity = 0;
+      this._violetaB.material.opacity = 0;
+    }
+  }
+
+  /** POC6 · SACUDIDA del caldero por frame (decae en 0.6 s). */
+  _shakeStep(dt) {
+    if (this._shakeT <= 0 || !this.caldero) return;
+    this._shakeT -= dt;
+    if (this._shakeT <= 0) {
+      this.caldero.position.set(0, 0.004, this.L.calderoZ || -1.45);
+      return;
+    }
+    const k = this._shakeT / 0.6;
+    const f = this._shakeF || 1;
+    this.caldero.position.set(
+      Math.sin(this._shakeT * 55) * 0.045 * k * f,
+      0.004,
+      (this.L.calderoZ || -1.45) + Math.cos(this._shakeT * 47) * 0.03 * k * f);
   }
 
   /* ------------------------------- reloj ----------------------------------- */
@@ -4511,7 +5291,13 @@ class PocimaMagia extends PruebaMagia {
     if (this._clockStep(dt)) return;
     this._haloT += dt;
     this._wandSync();        // POC4: barita siempre en la mano libre (cambio de pala)
-    this._spawnStep(dt);
+    if (this._msgT > 0) { this._msgT -= dt; this._bannerDirty = true; }
+    if (this._duel) this._duelStep(dt);
+    this._violetaStep(dt);
+    this._shakeStep(dt);
+    // POC6 · durante el DUELO la recolección queda EN PAUSA (el momento
+    // sumun de la etapa): no nacen frascos nuevos ni romper botes puntúa
+    if (!this._duel) this._spawnStep(dt);
     this._wizStep(dt);
     this._nieblaStep(dt);
     this._boltStep(dt);
@@ -4519,10 +5305,26 @@ class PocimaMagia extends PruebaMagia {
     if (this._bannerDirty) this._paintBanner();
     // POC3: en los 20 s finales el crono palpita → repinta CADA frame
     else if (this.time > 0 && this.time <= (this.L.alertAt || 20)) this._paintBanner();
+    // POC6 · RITMO: la SIGUIENTE burbuja ya sube mientras la bola volada viaja
+    if (this._preBub && !this._bubbling) {
+      this._preBubT += dt;
+      const u = Math.min(1, this._preBubT / (this.L.bubbleT || 0.3));
+      if (this._bubble) {
+        this._bubble.visible = true;
+        this._bubble.position.copy(this._calderaMouth);
+        this._bubble.scale.setScalar(0.04 + 0.16 * Math.sin(u * Math.PI));
+        this._bubble.material.opacity = Math.sin(u * Math.PI) * 0.85;
+      }
+      if (u >= 1) {
+        this._preBub = false;
+        this._preBubDone = true;
+        if (this._bubble) this._bubble.visible = false;
+      }
+    }
     // bola: espera → burbuja → vuelo → bote → libre
     if (this._waiting) {
       this.spawnCd -= dt;
-      if (this.spawnCd <= 0) this._spawnBall();
+      if (this.spawnCd <= 0 && !this._duel) this._spawnBall();
     } else if (this._bubbling) {
       this._bubT += dt;
       const u = Math.min(1, this._bubT / (this.L.bubbleT || 0.5));
@@ -4575,7 +5377,7 @@ class PocimaMagia extends PruebaMagia {
             g.audio.tableBounce(0, Math.min(1, (e.speed || 1) / 5));
           }
         }
-        this._jarChecks();
+        if (!this._duel) this._jarChecks();
         if (!this._waiting) this._checkLost(dt);
       }
       this._trailStep(dt);
@@ -4656,24 +5458,30 @@ class PocimaMagia extends PruebaMagia {
   }
 
   /* ------------------------------- cierre ---------------------------------- */
+  /** POC6 · la pócima se completa cuando la ÚLTIMA unidad llega — ahora al
+   *  RECETARIO (antes la última volaba al caldero): erupción + cierre. */
+  _cierraPocima() {
+    if (this.entregados < (this.L.totalIng | 0)) return;
+    if (this.phase !== 'play') return;
+    this.phase = 'cierre';
+    this._eruptT = 0;
+    const g = this.game;
+    g.confettiBurst = Math.max(g.confettiBurst || 0, 4);
+    g.audio.playOsc(320, 1080, 0.55, 'sine', 0.2, 0);
+    g.audio.playOsc(160, 60, 0.6, 'triangle', 0.14, 0.05);
+    this._mcFlash('crazy', 2.6);
+    this._msg = tx('receta_done');
+    this._msgT = 2.6;
+    this._hudDirty = true;
+    this._bannerDirty = true;
+  }
+
   _onArcArrive() {
-    // llega un ingrediente al caldero — POC5: «el ingrediente se mete en el
-    // caldero con un pequeño humillo blanco» → humillo blanco REALISTA
+    // llega un ingrediente (o copia) al caldero — POC5: «el ingrediente se
+    // mete en el caldero con un pequeño humillo blanco» → humillo REALISTA
     this._humoClaro(this._calderaMouth, 0.7);
     if (this._calderoGlow) this._calderoGlow.material.opacity = 0.55;
-    if (this.entregados >= (this.L.totalIng | 0)) {
-      this.phase = 'cierre';
-      this._eruptT = 0;
-      const g = this.game;
-      g.confettiBurst = Math.max(g.confettiBurst || 0, 4);
-      g.audio.playOsc(320, 1080, 0.55, 'sine', 0.2, 0);
-      g.audio.playOsc(160, 60, 0.6, 'triangle', 0.14, 0.05);
-      this._mcFlash('crazy', 2.6);
-      this._msg = tx('receta_done');
-      this._msgT = 2.6;
-      this._hudDirty = true;
-      this._bannerDirty = true;
-    }
+    this._cierraPocima();
   }
 
   /** Llega un arco de ingrediente → _onArcArrive (pool propio con SU arte). */
@@ -4717,8 +5525,135 @@ class PocimaMagia extends PruebaMagia {
       a.sp.scale.setScalar(0.15);
       if (a.life <= 0) {
         a.sp.visible = false;
-        this._onArcArrive();
+        if (a.recetario) {
+          // POC6 · llega a SU HUECO del recetario: DESAPARECE con destello y
+          // campanilla (el dueño: «cuando llegan al mismo desaparecen con un
+          // efecto sonoro y un destello»)
+          this._destello(a.to);
+          try {
+            g.audio.playOsc(880, 1760, 0.14, 'sine', 0.12, 0);
+            g.audio.playOsc(1320, 2640, 0.10, 'triangle', 0.08, 0.05);
+          } catch (e) { /* */ }
+          this._cierraPocima();
+        } else {
+          this._onArcArrive();
+        }
       }
+    }
+    // POC6 · destellos de llegada (expansión rápida + desvanecido)
+    for (const f of this._flashes) {
+      if (f.life <= 0) continue;
+      f.life -= dt;
+      f.sp.scale.multiplyScalar(1 + dt * 6.5);
+      f.sp.material.opacity = Math.max(0, f.life / 0.24) * 0.95;
+      if (f.life <= 0) f.sp.visible = false;
+    }
+    // POC6 · CELEBRACIÓN de ingrediente completado: copias del hueco al
+    // caldero en PARÁBOLA con ESTELA del color del ingrediente + SACUDIDA
+    for (const a of this._celebra) {
+      if (a.delay > 0) {
+        a.delay -= dt;
+        if (a.delay > 0) continue;
+        a.sp.visible = true;
+      }
+      if (a.life <= 0) continue;
+      a.life -= dt;
+      const k = 1 - Math.max(0, a.life) / a.T;
+      const x = a.from.x + (a.to.x - a.from.x) * k;
+      const y = a.from.y + (a.to.y - a.from.y) * k + Math.sin(k * Math.PI) * 0.85;
+      const z = a.from.z + (a.to.z - a.from.z) * k;
+      a.sp.position.set(x, y, z);
+      a.sp.material.opacity = 0.95;
+      a.trT += dt;
+      if (a.trT > 0.05) {
+        a.trT = 0;
+        for (const tr of this._celebraTrail) {
+          if (tr.life > 0) continue;
+          tr.life = tr.T;
+          tr.sp.visible = true;
+          tr.sp.position.set(x, y, z);
+          tr.sp.material.color.setHex(a.col);
+          tr.sp.material.opacity = 0.8;
+          tr.sp.scale.setScalar(0.075 + Math.random() * 0.04);
+          tr.sp.material.rotation = Math.random() * 6.28;
+          break;
+        }
+      }
+      if (a.life <= 0) {
+        a.sp.visible = false;
+        // AL LLEGAR A LA CAZUELA: sacudida BIEN VISIBLE + humillo + brillo
+        this._sacudida(0.55 + Math.random() * 0.2);
+        this._humoClaro(this._calderaMouth, 0.7);
+        if (this._calderoGlow) this._calderoGlow.material.opacity = 0.55;
+        try { g.audio.playOsc(220, 90, 0.22, 'triangle', 0.16, 0); } catch (e) { /* */ }
+      }
+    }
+    for (const tr of this._celebraTrail) {
+      if (tr.life <= 0) continue;
+      tr.life -= dt;
+      tr.sp.material.opacity = Math.max(0, tr.life / tr.T) * 0.8;
+      tr.sp.scale.multiplyScalar(1 - dt * 0.9);
+      if (tr.life <= 0) tr.sp.visible = false;
+    }
+    // POC6 · ARCO del ROBO: levita grande 2 s en la boca del caldero y vuela
+    // a su hueco del recetario (contador A CERO al llegar)
+    const r = this._resetArc;
+    if (r && r.phase === 'levita') {
+      r.t += dt;
+      r.sp.position.set(this._calderaMouth.x + Math.sin(r.t * 3.1) * 0.05,
+        this._calderaMouth.y + 0.42 + Math.sin(r.t * 2.3) * 0.06,
+        this._calderaMouth.z);
+      r.sp.scale.setScalar(0.5);
+      r.sp.material.rotation += dt * 1.2;
+      if (r.t >= 2) {
+        r.phase = 'vuela';
+        r.t = 0;
+        r.from.copy(r.sp.position);
+        r.to.copy(this._slotPos(r.ing));
+      }
+    } else if (r && r.phase === 'vuela') {
+      r.t += dt;
+      const u = Math.min(1, r.t / 1.1);
+      const iu = 1 - u;
+      r.sp.position.set(
+        iu * iu * r.from.x + 2 * iu * u * ((r.from.x + r.to.x) / 2) + u * u * r.to.x,
+        iu * iu * r.from.y + 2 * iu * u * (Math.max(r.from.y, r.to.y) + 0.6) + u * u * r.to.y,
+        iu * iu * r.from.z + 2 * iu * u * ((r.from.z + r.to.z) / 2) + u * u * r.to.z);
+      if (u >= 1) {
+        r.phase = '';
+        r.sp.visible = false;
+        this.done[r.ing] = 0;              // contador A CERO (encargo del dueño)
+        this._bannerDirty = true;
+        this._hudDirty = true;
+        this._destello(r.to);
+        try { g.audio.playOsc(660, 220, 0.3, 'sawtooth', 0.13, 0); } catch (e) { /* */ }
+        this._anuncia();                   // vuelve a frascos y pergamino
+      }
+    }
+    // POC6 · FX del DUELO: estela del vórtice, fragmentos de la explosión y
+    // anillo morado
+    for (const tr of this._orbTrail) {
+      if (tr.life <= 0) continue;
+      tr.life -= dt;
+      tr.sp.material.opacity = Math.max(0, tr.life / tr.T) * 0.5;
+      tr.sp.scale.multiplyScalar(1 - dt * 1.1);
+      if (tr.life <= 0) tr.sp.visible = false;
+    }
+    for (const s of this._duelFrag) {
+      if (s.life <= 0) continue;
+      s.life -= dt;
+      s.vel.y -= 4.5 * dt;
+      s.sp.position.addScaledVector(s.vel, dt);
+      s.sp.material.rotation += s.spin * dt;
+      s.sp.material.opacity = Math.min(1, s.life * 1.8);
+      if (s.life <= 0) s.sp.visible = false;
+    }
+    if (this._duelRing.life > 0) {
+      const R = this._duelRing;
+      R.life -= dt;
+      R.sp.scale.multiplyScalar(1 + dt * 8.5);
+      R.sp.material.opacity = Math.max(0, R.life / 0.45) * 0.95;
+      if (R.life <= 0) R.sp.visible = false;
     }
   }
 
@@ -4786,15 +5721,13 @@ class PocimaMagia extends PruebaMagia {
     c.fillText(mm + ':' + String(ss).padStart(2, '0'), 512, 42);
     // arte de la receta del dueño (9 marcos con los ingredientes)
     if (this._recetaArt) c.drawImage(this._recetaArt, 0, 84, 1024, 252);
-    // contadores x/N — POC5 · PERFECTAMENTE CENTRADOS SOBRE CADA CUADRADO
-    // (encargo del dueño: «no están bien centrados, parecen desplazados a su
-    // derecha — deben estar perfectamente centrados y colocados sobre los
-    // ingredientes»). Medición PIL exacta de receta.png: los 9 marcos viven
-    // en x 48+104k..140+104k → centros 94/197.5/301.5/410/514/618/721/825/
-    // 929.5 (POC4 los pintaba en 137+105k = ~44 px A LA DERECHA) y ocupan y
-    // 92..186 del arte → y 176..267 del canvas. El contador se pinta DENTRO
-    // del marco (y 222), centrado, sobre una plaquita oscura para leerse
-    // sobre cualquier arte.
+    // contadores x/N — POC6 · ENCIMA de cada cuadrado (fuera del marco, en
+    // su propia plaquita): «los números mejor tal como están ahora pero
+    // colocados encima de cada cuadrado con su ingrediente para que los
+    // ingredientes no se oculten». Los cuadrados viven en canvas y 176..270
+    // (arte y 92..186) → la plaquita se pinta en y 136..172 (centro 154),
+    // 4 px por encima del borde superior de cada cuadrado, con los mismos
+    // centros PIL 94+104.44k de POC5.
     c.font = '800 26px system-ui, sans-serif';
     const CX9 = [94, 197.5, 301.5, 410, 514, 618, 721, 825, 929.5];
     for (let k = 0; k < (this.L.nIng | 0); k++) {
@@ -4802,12 +5735,48 @@ class PocimaMagia extends PruebaMagia {
       const need = this.cnt[k] | 0;
       const done = this.done[k] | 0;
       c.fillStyle = 'rgba(16,10,22,0.72)';
-      this._roundRect(c, cx - 31, 205, 62, 34, 10); c.fill();
+      this._roundRect(c, cx - 31, 136, 62, 34, 10); c.fill();
       c.strokeStyle = 'rgba(243,234,210,0.6)'; c.lineWidth = 2;
-      this._roundRect(c, cx - 31, 205, 62, 34, 10); c.stroke();
+      this._roundRect(c, cx - 31, 136, 62, 34, 10); c.stroke();
       c.fillStyle = need === 0 ? 'rgba(233,226,206,0.5)'
         : (done >= need ? '#7ee08a' : '#f3ead2');
-      c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 222);
+      c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 154);
+      // POC6 · COMPLETADO = TAPADO: tapa de madera con sello verde sobre el
+      // cuadrado — «queda tapado indicando que ya está conseguido
+      // completamente»
+      if (need > 0 && done >= need) {
+        const sy = 223;
+        c.save();
+        c.beginPath(); c.arc(cx, sy, 40, 0, 7);
+        const lg = c.createRadialGradient(cx - 10, sy - 12, 6, cx, sy, 42);
+        lg.addColorStop(0, '#caa26b');
+        lg.addColorStop(1, '#8a5f33');
+        c.fillStyle = lg; c.fill();
+        c.lineWidth = 5; c.strokeStyle = 'rgba(63,43,22,0.9)'; c.stroke();
+        c.lineWidth = 3; c.strokeStyle = 'rgba(243,234,210,0.5)';
+        c.beginPath(); c.arc(cx, sy, 31, 0, 7); c.stroke();
+        c.lineWidth = 7; c.lineCap = 'round'; c.strokeStyle = '#3fae4c';
+        c.beginPath();
+        c.moveTo(cx - 14, sy + 2);
+        c.lineTo(cx - 3, sy + 13);
+        c.lineTo(cx + 16, sy - 12);
+        c.stroke();
+        c.restore();
+      }
+    }
+    // POC6 · aviso del recetario (furia, vórtice, impactos, robo…): píldora
+    // ámbar bajo el reloj — el HUD de la prueba está oculto desde MAGIA3b,
+    // así que los mensajes viven EN el recetario
+    if (this._msgT > 0 && this._msg) {
+      const txt = this._msg.length > 44 ? this._msg.slice(0, 43) + '…' : this._msg;
+      c.font = '700 30px system-ui, sans-serif';
+      const w = Math.min(860, 60 + c.measureText(txt).width);
+      c.fillStyle = 'rgba(20,10,30,0.85)';
+      this._roundRect(c, 512 - w / 2, 92, w, 40, 14); c.fill();
+      c.strokeStyle = 'rgba(255,222,140,0.55)'; c.lineWidth = 2;
+      this._roundRect(c, 512 - w / 2, 92, w, 40, 14); c.stroke();
+      c.fillStyle = '#ffe9a8';
+      c.fillText(txt, 512, 113);
     }
     this.bannerTex.needsUpdate = true;
     this._bannerDirty = false;
@@ -4825,6 +5794,9 @@ class PocimaMagia extends PruebaMagia {
     this.fallos = 0;
     this._generaReceta();
     this._anuncia();
+    this._duel = 0;
+    this._preBub = false;
+    this._preBubDone = false;
     this._lastSec = -1;
     this._hold = false;
     this._waiting = true;
@@ -8912,7 +9884,7 @@ export default {
     try {
       const AP = (q) => new URL('./assets/pocima/' + q, import.meta.url).href;
       const ldGLB = new GLTFLoader();
-      POCIMA.total = 3 + 7 + 9;              // glb + png montaje + ingredientes
+      POCIMA.total = 3 + 7 + 9 + 3;          // glb + png montaje + ingredientes + POC6 duelo
       ldGLB.load(AP('caldero_magico.glb'), (gltf) => { POCIMA.caldero = gltf.scene; POCIMA.n++; }, undefined, () => { POCIMA.fails++; });
       ldGLB.load(AP('mesa_madera.glb'), (gltf) => { POCIMA.mesa = gltf.scene; POCIMA.n++; }, undefined, () => { POCIMA.fails++; });
       ldGLB.load(AP('barita_magica.glb'), (gltf) => { POCIMA.barita = gltf.scene; POCIMA.n++; }, undefined, () => { POCIMA.fails++; });
@@ -8928,6 +9900,11 @@ export default {
       toma('frasco.png', 'frasco');
       toma('wizard_receta.webp', 'wizRec');
       toma('wizard_alcanzado.webp', 'wizHit');
+      // POC6 · DUELO DE MAGIA: calavera del pergamino (enfado), imagen
+      // amenazante del mago y el VÓRTICE de energía que lanza desde su báculo.
+      toma('maldicion.png', 'maldicion');
+      toma('amenaza.png', 'amenaza');
+      toma('energia.png', 'energia');
       for (let k = 1; k <= 9; k++) {
         ldTex.load(AP('i' + k + '.png'), (t) => {
           t.colorSpace = THREE.SRGBColorSpace;
@@ -8960,7 +9937,7 @@ export default {
       }, undefined, () => { CRISTAL.fails++; });
     } catch (eP) { /* la precarga nunca rompe el arranque */ }
     // puente de PRUEBAS headless (el CTRL vive en clausura)
-    try { window.__PP_MAGIA = { ctrl: () => CTRL, cfg: { receta: RECETA, escape: ESCAPE, cristal: CRISTAL_CFG }, level: () => CTRL && CTRL.level, assets: POCIMA, cristalAssets: CRISTAL }; } catch (e) { /* */ }
+    try { window.__PP_MAGIA = { ctrl: () => CTRL, cfg: { receta: RECETA, escape: ESCAPE, cristal: CRISTAL_CFG }, level: () => CTRL && CTRL.level, assets: POCIMA, cristalAssets: CRISTAL, colores: ING_COLORES }; } catch (e) { /* */ }
   },
 
   start() { if (CTRL) CTRL.startChamp(); },

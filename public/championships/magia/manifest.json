@@ -1,6 +1,6 @@
 {
   "id": "magia",
-  "version": 40,
+  "version": 41,
   "title": {
     "es": "Nuevo truco de Magia",
     "en": "New Magic Trick"
@@ -116,7 +116,7 @@
     "jarLife": 5,
     "maxJars": 2,
     "spawnEvery": 1.15,
-    "spawnDelay": 0.35,
+    "spawnDelay": 0.08,
     "targetBias": 0.45,
     "neededBias": 0.3,
     "holdHeight": 0.52,
@@ -127,8 +127,8 @@
     "attractStrength": 0,
     "attractMaxAngle": 38,
     "attractRange": 8,
-    "flightT": 1.25,
-    "bubbleT": 0.5,
+    "flightT": 0.85,
+    "bubbleT": 0.3,
     "wandCd": 0.45,
     "alcanzadoT": 2,
     "humoMalT": 5,
@@ -148,7 +148,16 @@
     "flightArc": 1.35,
     "jarYOff": 0.3,
     "hitVMin": 4.3,
-    "hitVMax": 9.5
+    "hitVMax": 9.5,
+    "wizLiftY": 0.9,
+    "duelProb": 0.66,
+    "duelN": 5,
+    "duelSpeed": 0.85,
+    "duelPush": 1.15,
+    "duelLateral": 0.85,
+    "duelHitR": 0.55,
+    "duelCd": 0.3,
+    "duelReach": 0.62
   },
   "escape": {
     "timeStart": 120,

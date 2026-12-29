@@ -3,7 +3,7 @@
 de campeonato + voz completa del rival + arranque sin crash).
 Espera al rebuild de GitHub Pages (reintentos) y comprueba:
  1) PAGES-VERSION.txt (version/fuente_commit/game_sha256)
- 2) game.html byte-exacto vs golden local dc3924bc…
+ 2) game.html byte-exacto vs golden local 0e4a6725…
  3) sw.js CACHE crazypp-v3.19.7-F334-voz1
  3b) modules/avatar_ik.js byte-exacto (el cuerpo del rival, SHELL del SW)
  4) catalogo_avatares.json v2 con 10 avatares (elonmusk/trump + miniaturas forajido/zombi)
@@ -16,7 +16,7 @@ Espera al rebuild de GitHub Pages (reintentos) y comprueba:
 import hashlib, json, subprocess, sys, time
 
 BASE = "https://franjavierdavila.github.io/CrazyPP/"
-GOLDEN = "a77fca17b5cffbcf26fababd32e4b6fd9439120507552e230d5453ce82f20cb7"
+GOLDEN = "0e4a672561128395272941fa6694d14147fe8c5945cf97ba83a3486f0b421e66"
 GOLDEN_IK = "089ac54b4d4e3eaf36b792c82b7b9869e4667d1d583ca71d014091f0893abf84"   # RISA3 tocó avatar_ik (guardia anti-interpenetración 9c4b7ac1) — re-fijado al sha real del árbol en MAGIA3
 TAMANOS = {  # recomprimidos por la Ola 2 del VR-quest (-86.5 %)
     "maquina": 1082280, "basico": 562212, "b_female": 652452, "clown": 584692,
@@ -263,7 +263,7 @@ man = get("championships/magia/manifest.json", binario=True)
 chk(man and b'"benchZ": -0.52' in man, "manifest receta benchZ -0.52 (mesa ~30 cm POC3)")
 chk(man and b'"calderoZ": -1.45' in man, "manifest receta calderoZ -1.45 (POC3)")
 chk(man and b'"flightArc": 1.35' in man, "manifest receta flightArc 1.35 (parábola grande POC3)")
-chk("crazypp-v3.19.25-POC3" in sw.decode("utf-8", "ignore"), "CACHE crazypp-v3.19.25-POC3 al dígito POC3")
+chk("crazypp-v3.19.25-POC3" in sw, "CACHE crazypp-v3.19.25-POC3 al dígito POC3")
 
 print("RESULTADO:", "CDN TODO OK (3.19.25-POC3)" if ok else "CON FALLOS")
 sys.exit(0 if ok else 1)

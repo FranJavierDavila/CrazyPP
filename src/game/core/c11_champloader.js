@@ -47,6 +47,11 @@ export class ChampLoader {
     return !!(m && typeof m.testActive === 'function' && m.testActive());
   }
 
+  get testHasRival() {
+    const m = this.mod;
+    return !!(m && typeof m.testHasRival === 'function' && m.testHasRival());
+  }
+
   /** r73 · FETCH CON REINTENTOS: el índice y los manifest se pedían UNA
    *  sola vez — una petición perdida (WiFi de la Quest, caché, un 502
    *  puntual de Pages) eliminaba el campeonato del menú PARA SIEMPRE

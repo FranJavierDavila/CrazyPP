@@ -17194,7 +17194,7 @@ export class PingPongGame {
     const viva = (this.renderer.xr.isPresenting || this.net.online ||
       window.__pp2DPlay === true) && !this.inHall && !this.menuOpen &&
       !this.trainV3 && !this.calibPala && !this.doblesActivo &&
-      !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
+      !(this.champs && this.champs.testActive && !this.champs.testHasRival) && this.aiPaddleMesh.visible;
     if (mpOk) mp.mesh.visible = viva;
     if (vpOk) vp.mesh.visible = viva;   // r231: la gemela, misma guardia
     // r232/SYNC1 · ARTE = AJUSTE: la música pinta el estado del salón
@@ -29053,7 +29053,9 @@ export class PingPongGame {
 
     // 2) IA(s) — en online el rival es humano y llega por red (v2.19)
     //    v2.30: en portada 2D (inactiva) NADIE juega: sin IA ni demo.
-    const canHit = this.rules.state === 'rally';
+    const _testRivalCanHit = !!(this.champs && this.champs.testActive && this.champs.testHasRival &&
+      this.ball && this.ball.pos.z < DIMS.tableCenterZ - 0.12 && this.ball.vel.z < 0);
+    const canHit = this.rules.state === 'rally' || _testRivalCanHit;
     const playerPad = this.controllerPaddles[this.paddleHand];
     const oppPadX = presenting
       ? (playerPad.active ? playerPad.pos.x : 0)
@@ -29136,7 +29138,15 @@ export class PingPongGame {
           spin: [+this.ball.spin.x.toFixed(1), +this.ball.spin.y.toFixed(1)],
         });
       }
-      this.processIntents(this.rules.registerPaddleHit('ai'));
+      if (_testRivalCanHit) {
+        try {
+          if (this.champs && this.champs.mod && typeof this.champs.mod.onTestRivalHit === 'function') {
+            this.champs.mod.onTestRivalHit(this.ball);
+          }
+        } catch (eTRH) { /* */ }
+      } else {
+        this.processIntents(this.rules.registerPaddleHit('ai'));
+      }
       // AVT1 · el golpe de la IA CIERRA el arco de mi último tiro (la bola
       // ya está en su campo: el trazo queda congelado y funde a ~2,4 s)
       if (this._telemArcViva) this._telemArcoFin();
@@ -30442,7 +30452,7 @@ export class PingPongGame {
     }
     // v2.38/2.69: durante la PRUEBA del campeonato activo (ARKANOID de
     // La Locura o la de cualquier carpeta) la pala flotante NO se ve
-    if (this.champs && this.champs.testActive) this.aiPaddleMesh.visible = false;
+    if (this.champs && this.champs.testActive && !this.champs.testHasRival) this.aiPaddleMesh.visible = false;
     this.demoPaddleMesh.visible = !presenting;
     if (!presenting) this.updateAIPaddlePose(this.demoPaddleMesh, this.demoAI, 'player', dt);
 
@@ -31390,7 +31400,7 @@ export class PingPongGame {
     const activo = (this.renderer.xr.isPresenting || this.net.online ||
       window.__pp2DPlay === true) && !this.inHall && !this.trainV3 &&
       !this.calibPala && !this.doblesActivo &&
-      !(this.champs && this.champs.testActive) && this.aiPaddleMesh.visible;
+      !(this.champs && this.champs.testActive && !this.champs.testHasRival) && this.aiPaddleMesh.visible;
     // AVT2 · el SKINNED (GLB) sustituye al procedural SOLO cuando ya
     // cargó entero; hasta entonces el rival AVT1 manda byte a byte.
     // v3.11.2-AVT4 · fase 226 · CONMUTADOR del dueño (Ajustes › Visuales

@@ -19971,6 +19971,11 @@ class ChampLoader {
     return !!(m && typeof m.testActive === 'function' && m.testActive());
   }
 
+  get testHasRival() {
+    const m = this.mod;
+    return !!(m && typeof m.testHasRival === 'function' && m.testHasRival());
+  }
+
   /** r73 · FETCH CON REINTENTOS: el índice y los manifest se pedían UNA
    *  sola vez — una petición perdida (WiFi de la Quest, caché, un 502
    *  puntual de Pages) eliminaba el campeonato del menú PARA SIEMPRE
@@ -52481,7 +52486,9 @@ class PingPongGame {
 
     // 2) IA(s) — en online el rival es humano y llega por red (v2.19)
     //    v2.30: en portada 2D (inactiva) NADIE juega: sin IA ni demo.
-    const canHit = this.rules.state === 'rally';
+    const _testRivalCanHit = !!(this.champs && this.champs.testActive && this.champs.testHasRival &&
+      this.ball && this.ball.pos.z < DIMS.tableCenterZ - 0.12 && this.ball.vel.z < 0);
+    const canHit = this.rules.state === 'rally' || _testRivalCanHit;
     const playerPad = this.controllerPaddles[this.paddleHand];
     const oppPadX = presenting
       ? (playerPad.active ? playerPad.pos.x : 0)
@@ -52608,7 +52615,15 @@ class PingPongGame {
           spin: [+this.ball.spin.x.toFixed(1), +this.ball.spin.y.toFixed(1)],
         });
       }
-      this.processIntents(this.rules.registerPaddleHit('ai'));
+      if (_testRivalCanHit) {
+        try {
+          if (this.champs && this.champs.mod && typeof this.champs.mod.onTestRivalHit === 'function') {
+            this.champs.mod.onTestRivalHit(this.ball);
+          }
+        } catch (eTRH) { /* */ }
+      } else {
+        this.processIntents(this.rules.registerPaddleHit('ai'));
+      }
       if (this.rules && this.rules.state === 'rally' && this.rules.lastHitter === 'ai' && !this.rules.isServeBall) {
         this._aiJustHitRally = true;
         this._aiHitSeq = (this._aiHitSeq || 0) + 1;
@@ -54096,7 +54111,7 @@ class PingPongGame {
     }
     // v2.38/2.69: durante la PRUEBA del campeonato activo (ARKANOID de
     // La Locura o la de cualquier carpeta) la pala flotante NO se ve
-    if (this.champs && (this.champs.testActive || this.champs.isStageSelectBlocking())) this.aiPaddleMesh.visible = false;
+    if (this.champs && ((this.champs.testActive && !this.champs.testHasRival) || this.champs.isStageSelectBlocking())) this.aiPaddleMesh.visible = false;
     this.demoPaddleMesh.visible = !presenting && !(this.inClub && !this.clubMatchActive) &&
       !(this.champs && this.champs.isStageSelectBlocking());
     if (!presenting) this.updateAIPaddlePose(this.demoPaddleMesh, this.demoAI, 'player', dt);
@@ -56253,14 +56268,14 @@ class PingPongGame {
      * (activoCuerpo) y el resto de estancias queda intacto. */
     const clubSinMaquina = !!(this.inClub && (!this.clubMatchActive || this.clubMatchKind !== 'ai' || (this.rules && this.rules.state === 'over')));
     const palaBase = !this.inHall && !clubSinMaquina && !this.trainV3 &&
-      !(this.champs && this.champs.testActive);
+      !(this.champs && this.champs.testActive && !this.champs.testHasRival);
 
     /* — VISIBILIDAD: partida viva (XR/online/test 2D) — jamás hall,
      * entrenamiento, calibración de pala, dobles ni prueba del champ. */
     const activo = (this.renderer.xr.isPresenting || this.net.online ||
       window.__pp2DPlay === true) && !this.inHall && !clubSinMaquina && !this.trainV3 &&
       !this.calibPala && !this.doblesActivo &&
-      !(this.champs && this.champs.testActive);
+      !(this.champs && this.champs.testActive && !this.champs.testHasRival);
     // v3.11.2-AVT4 · fase 226 · CONMUTADOR del dueño (Ajustes › Visuales
     // › Avatar 3D): apagado deja la pala-rival y la telemetría intactas
     // y oculta SOLO el cuerpo (GLB cargado y procedural de respaldo).

@@ -1535,7 +1535,6 @@ const CRISTAL = {
   magia: [],               // [azul, verde, roja]
   bomba: null,
   vortice: null,
-  wizardGlb: null,
   ready() { return this.n + this.fails >= this.total && this.total > 0; },
 };
 
@@ -3383,6 +3382,7 @@ class PocimaMagia extends PruebaMagia {
   /** MAGIA3b · step con ocultación continua de la sala previa (todas las
    *  fases: intro, play, cierre, resultado). */
   step(dt) {
+    if (this.active && this.inited && this.sinSalaPrevia) this._ocultaSala();
     super.step(dt);
     if (this.active && this.inited && this.sinSalaPrevia) this._ocultaSala();
   }
@@ -5208,6 +5208,7 @@ class MuroCristalMagia extends PruebaMagia {
   constructor(ctrl) {
     super(ctrl, 'escape');
     this.sinSalaPrevia = true;
+    this.useRealRival = true;     // Usa el rival REAL del partido (g._avatGlb + g.ai + g.aiPaddleMesh)
     this._hudOculto = true;
     this.ballColorIdx = -1;       // -1 = blanca neutra · 0=azul · 1=verde · 2=roja
     this.blocks = [];
@@ -5230,7 +5231,7 @@ class MuroCristalMagia extends PruebaMagia {
     this._cometTrailT = 0;
     // arco de tinte (cometa -> bola)
     this._dyeArc = null;
-    // barita
+    // barita + VFX AAA (POC3)
     this._wandInHand = null;
     this._wandCd = 0;
     this._wandFire = null;
@@ -5238,17 +5239,20 @@ class MuroCristalMagia extends PruebaMagia {
     this._gunCoreHidden = null;
     this._aimLine = null;
     this._aimMat = null;
-    this._bolt = { life: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), hit: false };
-    this._boltSp = null;
+    this._bolt = {
+      mode: 0, t: 0, dist: 0, speed: 13.5, hit: false,
+      pos: new THREE.Vector3(), prev: new THREE.Vector3(), dir: new THREE.Vector3(),
+      target: new THREE.Vector3(),
+    };
+    this._boltGrp = null;
+    this._boltCore = null;
+    this._boltGlowIn = null;
+    this._boltGlowOut = null;
     this._boltTrailT = 0;
-    // Wizard 3D
-    this.wizGroup = null;
-    this.wizBones = null;
-    this.wizOrb = null;
-    this.wizRune = null;
-    this._wizPose = 'idle';
-    this._wizPoseT = 0;
-    this._wizCastT = 0;
+    this._wandTrail = [];
+    this._wandFlash = [];
+    this._wandRing = null;
+    this._wandSparks = [];
     this._wizReturned = false;
     this._wizPassT = 0;
     // Pools FX (Zero-GC)
@@ -5461,8 +5465,7 @@ class MuroCristalMagia extends PruebaMagia {
     this._envGroup.visible = false;
     g.rig.add(this._envGroup);
 
-    // 2) WIZARD 3D (wizard.glb) alineado en el centro tras la mesa
-    this._buildWizard3D();
+    // 2) El rival WIZARD 3D es el avatar real del partido (g._avatGlb + g.ai)
 
     // 3) MURO DE CRISTAL 3×3 sobre la red
     this._wallGroup = new THREE.Group();
@@ -5605,14 +5608,70 @@ class MuroCristalMagia extends PruebaMagia {
     g.rig.add(vGrp);
     this._customVortex = { grp: vGrp, disc: vDisc, glow: vGlow, t: -1, delay: 0 };
 
-    // 7) RAYO / PROYECTIL DE LA BARITA
-    this._boltSp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: softTexture(), color: 0xb89cff, transparent: true,
+    // 7) VFX AAA DEL DISPARO MÁGICO (POC3: núcleo + doble halo + estela + fogonazo + anillo + chispas)
+    const wSoft = softTexture();
+    const boltGrp = new THREE.Group();
+    const boltCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.036, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, depthWrite: false }),
+    );
+    boltGrp.add(boltCore);
+    const boltGlowIn = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: wSoft, color: 0xe9ddff, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     }));
-    this._boltSp.scale.setScalar(0.16);
-    this._boltSp.visible = false;
-    g.rig.add(this._boltSp);
+    boltGlowIn.scale.setScalar(0.14);
+    boltGrp.add(boltGlowIn);
+    const boltGlowOut = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: wSoft, color: 0x8b5cf6, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    boltGlowOut.scale.setScalar(0.34);
+    boltGrp.add(boltGlowOut);
+    boltGrp.visible = false;
+    g.rig.add(boltGrp);
+    this._boltGrp = boltGrp;
+    this._boltCore = boltCore;
+    this._boltGlowIn = boltGlowIn;
+    this._boltGlowOut = boltGlowOut;
+
+    this._wandTrail = [];
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: wSoft, color: 0xb493f8, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._wandTrail.push({ life: 0, T: 0.28, sp });
+    }
+    this._wandFlash = [];
+    for (let i = 0; i < 2; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: wSoft, color: i === 0 ? 0xffffff : 0xa78bfa, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._wandFlash.push({ life: 0, sp, s0: i === 0 ? 0.34 : 0.54 });
+    }
+    const wRing = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: wSoft, color: 0xc4b5fd, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    wRing.visible = false;
+    g.rig.add(wRing);
+    this._wandRing = { life: 0, big: 1, sp: wRing };
+    this._wandSparks = [];
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: wSoft, color: 0xd8c7ff, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._wandSparks.push({ life: 0, sp, vel: new THREE.Vector3() });
+    }
 
     // 8) POOLS DE ESQUIRLAS DE CRISTAL + ONDAS DE CHOQUE
     const shTex = this._texCristalShard();
@@ -5642,78 +5701,22 @@ class MuroCristalMagia extends PruebaMagia {
     }
   }
 
-  _buildWizard3D() {
-    const g = this.game;
-    const wGrp = new THREE.Group();
-    wGrp.position.set(0, 0.004, this.wizZ);
-    const rune = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.45, 1.45).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({
-        map: this._texRuneFloor(), transparent: true, depthWrite: false,
-        blending: THREE.AdditiveBlending, opacity: 0.72,
-      }),
-    );
-    rune.position.y = 0.012;
-    wGrp.add(rune);
-    this.wizRune = rune;
-
-    this.wizBones = null;
-    if (CRISTAL.wizardGlb) {
-      const clone = CRISTAL.wizardGlb.clone(true);
-      const box = new THREE.Box3().setFromObject(clone);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-      const s = 1.78 / Math.max(0.01, size.y);
-      clone.position.set(-center.x * s, -box.min.y * s, -center.z * s);
-      clone.scale.setScalar(s);
-      const bones = {};
-      clone.traverse((o) => {
-        const nm = String((o.userData && o.userData.name) || o.name || '');
-        if (nm.includes('RightArm') && !nm.includes('Fore')) bones.rArm = o;
-        else if (nm.includes('RightForeArm')) bones.rFore = o;
-        else if (nm.includes('LeftArm') && !nm.includes('Fore')) bones.lArm = o;
-        else if (nm.includes('LeftForeArm')) bones.lFore = o;
-        else if (nm.endsWith('Head')) bones.head = o;
-        else if (nm.endsWith('Spine')) bones.spine = o;
-        if (o.isMesh && o.material) {
-          o.castShadow = false;
-          o.receiveShadow = false;
-        }
-      });
-      this.wizBones = bones;
-      wGrp.add(clone);
-    } else {
-      const wizFallback = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: POCIMA.tex.wizRec || null, color: 0xc2a8ff, transparent: true, depthWrite: false,
-      }));
-      wizFallback.scale.set(1.35, 1.55, 1);
-      wizFallback.position.y = 0.92;
-      wGrp.add(wizFallback);
-    }
-    const orb = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: softTexture(), color: 0xa27bff, transparent: true,
-      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.78,
-    }));
-    orb.scale.setScalar(0.32);
-    orb.position.set(0.42, 1.25, 0.36);
-    wGrp.add(orb);
-    this.wizOrb = orb;
-
-    wGrp.visible = false;
-    g.rig.add(wGrp);
-    this.wizGroup = wGrp;
-  }
-
   _hideScene() {
     if (this._envGroup) this._envGroup.visible = false;
-    if (this.wizGroup) this.wizGroup.visible = false;
     if (this._wallGroup) this._wallGroup.visible = false;
     if (this._bannerMesh) this._bannerMesh.visible = false;
     if (this._comet) this._comet.grp.visible = false;
     if (this._cometTrail) for (const s of this._cometTrail) { s.life = 0; s.sp.visible = false; }
     if (this._dyeArc) { this._dyeArc.life = 0; this._dyeArc.sp.visible = false; }
     if (this._customVortex) { this._customVortex.grp.visible = false; this._customVortex.t = -1; }
-    if (this._boltSp) this._boltSp.visible = false;
+    if (this._boltGrp) {
+      this._boltGrp.visible = false;
+      if (this._bolt) this._bolt.mode = 0;
+    }
+    for (const t of this._wandTrail || []) { t.life = 0; t.sp.visible = false; }
+    for (const f of this._wandFlash || []) { f.life = 0; f.sp.visible = false; }
+    if (this._wandRing) { this._wandRing.life = 0; this._wandRing.sp.visible = false; }
+    for (const s of this._wandSparks || []) { s.life = 0; s.sp.visible = false; }
     if (this._shards) for (const s of this._shards) { s.life = 0; s.sp.visible = false; }
     if (this._shockRings) for (const r of this._shockRings) { r.life = 0; r.mesh.visible = false; }
   }
@@ -5734,7 +5737,6 @@ class MuroCristalMagia extends PruebaMagia {
     kill(this._envGroup); this._envGroup = null;
     if (this._floorTex) { this._floorTex.dispose(); this._floorTex = null; }
     if (this._fondoTex) { this._fondoTex.dispose(); this._fondoTex = null; }
-    kill(this.wizGroup); this.wizGroup = null; this.wizBones = null; this.wizOrb = null; this.wizRune = null;
     if (this._wallGroup) { g.rig.remove(this._wallGroup); this._wallGroup = null; }
     if (this._blockGeo) { this._blockGeo.dispose(); this._blockGeo = null; }
     if (this._edgeGeo) { this._edgeGeo.dispose(); this._edgeGeo = null; }
@@ -5750,7 +5752,14 @@ class MuroCristalMagia extends PruebaMagia {
     if (this._cometTrail) { for (const s of this._cometTrail) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._cometTrail = []; }
     if (this._dyeArc) { g.rig.remove(this._dyeArc.sp); this._dyeArc.sp.material.dispose(); this._dyeArc = null; }
     if (this._customVortex) { kill(this._customVortex.grp); this._customVortex = null; }
-    if (this._boltSp) { g.rig.remove(this._boltSp); this._boltSp.material.dispose(); this._boltSp = null; }
+    if (this._boltGrp) {
+      kill(this._boltGrp); this._boltGrp = null;
+      this._boltCore = null; this._boltGlowIn = null; this._boltGlowOut = null;
+    }
+    if (this._wandTrail) { for (const t of this._wandTrail) { g.rig.remove(t.sp); t.sp.material.dispose(); } this._wandTrail = []; }
+    if (this._wandFlash) { for (const f of this._wandFlash) { g.rig.remove(f.sp); f.sp.material.dispose(); } this._wandFlash = []; }
+    if (this._wandRing) { g.rig.remove(this._wandRing.sp); this._wandRing.sp.material.dispose(); this._wandRing = null; }
+    if (this._wandSparks) { for (const s of this._wandSparks) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._wandSparks = []; }
     if (this._shards) { for (const s of this._shards) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._shards = []; }
     if (this._shardTex) { this._shardTex.dispose(); this._shardTex = null; }
     if (this._shockRings) {
@@ -5782,16 +5791,17 @@ class MuroCristalMagia extends PruebaMagia {
       const axes = [size.x, size.y, size.z];
       let ai = 0;
       for (let k = 1; k < 3; k++) if (axes[k] > axes[ai]) ai = k;
-      if (ai === 0) root.rotation.y = Math.PI / 2;
-      else if (ai === 1) root.rotation.x = -Math.PI / 2;
-      else root.rotation.y = Math.PI;
+      const flip = (RECETA.baritaFlip | 0) === 1 ? -1 : 1;
+      if (ai === 0) root.rotation.y = flip * Math.PI / 2;
+      else if (ai === 1) root.rotation.x = flip * -Math.PI / 2;
+      else root.rotation.y = flip * Math.PI;
       root.scale.setScalar(0.36 / Math.max(0.001, axes[ai]));
-      // Línea guía mágica sutil desde la punta de la barita
-      const aimGeo = new THREE.CylinderGeometry(0.003, 0.003, 4.8, 6, 1, true);
+      // Línea guía mágica sutil alineada exactamente con -Z de root (eje real de la garra)
+      const aimGeo = new THREE.CylinderGeometry(0.003, 0.003, 5.0, 6, 1, true);
       aimGeo.rotateX(Math.PI / 2);
-      aimGeo.translate(0, 0, -2.58);
+      aimGeo.translate(0, 0, -2.7);
       this._aimMat = new THREE.MeshBasicMaterial({
-        color: 0xb89cff, transparent: true, opacity: 0.25,
+        color: 0xb89cff, transparent: true, opacity: 0.28,
         blending: THREE.AdditiveBlending, depthWrite: false,
       });
       this._aimLine = new THREE.Mesh(aimGeo, this._aimMat);
@@ -5839,6 +5849,18 @@ class MuroCristalMagia extends PruebaMagia {
     return { pos, dir };
   }
 
+  _mountRay() {
+    const g = this.game;
+    if (!g.gunMounts) return null;
+    const gm = g.gunMounts[1 - g.paddleHand];
+    if (!gm) return null;
+    gm.updateMatrixWorld(true);
+    gm.getWorldQuaternion(this._qTmp);
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this._qTmp).normalize();
+    const pos = new THREE.Vector3().setFromMatrixPosition(gm.matrixWorld).addScaledVector(dir, 0.18);
+    return { pos, dir };
+  }
+
   _cameraRay() {
     const g = this.game;
     try {
@@ -5852,6 +5874,11 @@ class MuroCristalMagia extends PruebaMagia {
   }
 
   _ocultaSala() {
+    const g = this.game;
+    if (g && g.roomGroup) {
+      g.roomGroup.visible = false;
+      for (const k of g.roomGroup.children) if (k.visible) k.visible = false;
+    }
     const c = this.ctrl;
     if (!c) return;
     if (c.map && c.map.group && c.map.group.visible) c.map.group.visible = false;
@@ -5884,6 +5911,19 @@ class MuroCristalMagia extends PruebaMagia {
     }
     this._cPlazo = false;
     super.start();
+    // Evitar flash de la sala de 6 paredes durante la intro de 0.6 s
+    const g = this.game;
+    if (this._envGroup) this._envGroup.visible = true;
+    if (g.roomGroup) {
+      if (!this._roomOn) {
+        this._roomOn = [];
+        this._roomOff = [];
+        for (const k of g.roomGroup.children) (k.visible ? this._roomOn : this._roomOff).push(k);
+      }
+      g.roomGroup.visible = false;
+      for (const k of g.roomGroup.children) k.visible = false;
+    }
+    this._ocultaSala();
   }
 
   reenter() {
@@ -5956,9 +5996,13 @@ class MuroCristalMagia extends PruebaMagia {
       b.grp.position.copy(b.pos);
     }
 
-    // Mostrar escena oscura + mesa + red + Wizard 3D + muro + banner
+    // Activar el rival WIZARD 3D REAL del partido (g._avatGlb + g.ai)
+    g.rules.oppLabel = 'wizard';
+    try { if (typeof g.applyAISkill === 'function') g.applyAISkill(); } catch (eAI) { /* */ }
+    try { if (g.ai && typeof g.ai.reset === 'function') g.ai.reset(); } catch (eAR) { /* */ }
+
+    // Mostrar escena oscura + mesa + red + muro + banner (SIN la sala de 6 paredes)
     if (this._envGroup) this._envGroup.visible = true;
-    if (this.wizGroup) this.wizGroup.visible = true;
     if (this._wallGroup) this._wallGroup.visible = true;
     if (this._bannerMesh) this._bannerMesh.visible = true;
     if (this.hudGroup) this.hudGroup.visible = false;
@@ -5974,6 +6018,7 @@ class MuroCristalMagia extends PruebaMagia {
         for (const k of g.roomGroup.children) (k.visible ? this._roomOn : this._roomOff).push(k);
       }
       g.roomGroup.visible = false;
+      for (const k of g.roomGroup.children) k.visible = false;
     }
     g.champDecorHidden = true;
     this._ocultaSala();
@@ -6006,6 +6051,7 @@ class MuroCristalMagia extends PruebaMagia {
   }
 
   step(dt) {
+    if (this.active && this.inited && this.sinSalaPrevia) this._ocultaSala();
     super.step(dt);
     if (this.active && this.inited && this.sinSalaPrevia) this._ocultaSala();
   }
@@ -6471,37 +6517,164 @@ class MuroCristalMagia extends PruebaMagia {
     }
   }
 
+  _holdStep(dt, pads, evs) {
+    const g = this.game;
+    let hit = false;
+    for (const e of evs) { if (e.type === 'paddle') { hit = true; break; } }
+    if (hit) {
+      this._hold = false;
+      if (g.ball.vel.z > -2.4) g.ball.vel.z = -4.8;
+      if (g.ball.vel.y < 1.1) g.ball.vel.y = 2.1;
+      try { g.audio.paddle(0, 0.85); } catch (e) { /* */ }
+      if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 75);
+      return;
+    }
+    this._holdT += dt;
+    const H = this.L.holdHeight || 0.52;
+    const gAbs = DIMS.gravity < 0 ? -DIMS.gravity : DIMS.gravity;
+    const T2 = 2 * Math.sqrt(2 * H / Math.max(0.5, gAbs));
+    const p = (this._holdT % T2) / T2;
+    g.ball.pos.set(this._spawnPos.x, SC.topY + DIMS.ballRadius + 4 * H * p * (1 - p), this._spawnPos.z);
+    g.ball.vel.set(0, (4 * H * (1 - 2 * p)) / T2, 0);
+    g.ball.spin.multiplyScalar(Math.max(0, 1 - dt * 2));
+  }
+
   _wandShot() {
     const g = this.game;
     if (!this.active || this.phase !== 'play' || this._wandCd > 0) return false;
-    const ray = (this._wandInHand && this._wandRay()) || this._cameraRay();
+    const ray = (this._wandInHand && this._wandRay()) || this._mountRay() || this._cameraRay();
     if (!ray) return false;
     this._wandCd = this.L.wandCd || 0.35;
-    g.audio.playOsc(1600, 420, 0.14, 'sawtooth', 0.16, 0);
-    g.audio.playOsc(2400, 1100, 0.09, 'sine', 0.12, 0.02);
-    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.28, 45);
+    g.audio.playOsc(1550, 340, 0.16, 'sawtooth', 0.2, 0);
+    g.audio.playOsc(2350, 980, 0.1, 'sine', 0.15, 0.02);
+    try { g.audio.playNoise(0.12, 1900, 1.2, 0.12, 0); } catch (e) { /* */ }
+    // FOGONAZO en la boca de la barita (2 capas: blanca + violeta)
+    for (const f of this._wandFlash) {
+      f.life = 0.18;
+      f.sp.visible = true;
+      f.sp.position.copy(ray.pos);
+      f.sp.material.opacity = 0.96;
+      f.sp.scale.setScalar(f.s0 * 0.5);
+    }
+    this._poof(ray.pos, 0xb89cff, 0.2);
+    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.32, 55);
 
-    let hit = false;
-    const to = this._vC.copy(ray.pos).addScaledVector(ray.dir, 5.2);
-    if (this._comet && this._comet.active) {
-      const cp = this._comet.pos;
-      const toC = this._vA.subVectors(cp, ray.pos);
-      const proj = toC.dot(ray.dir);
-      if (proj > 0.1) {
-        const closest = this._vB.copy(ray.pos).addScaledVector(ray.dir, proj);
-        const rHit = this.L.cometHitR || 0.38;
-        if (closest.distanceToSquared(cp) <= rHit * rHit) {
-          hit = true;
-          to.copy(cp);
-        }
+    this._bolt.mode = 1;
+    this._bolt.t = 0;
+    this._bolt.dist = 0;
+    this._bolt.hit = false;
+    this._bolt.pos.copy(ray.pos);
+    this._bolt.prev.copy(ray.pos);
+    this._bolt.dir.copy(ray.dir).normalize();
+    if (this._boltGrp) {
+      this._boltGrp.visible = true;
+      this._boltGrp.position.copy(ray.pos);
+    }
+    this._boltTrailT = 0;
+    return true;
+  }
+
+  _boltStep(dt) {
+    const b = this._bolt;
+    if (!b) return;
+    // Estela, fogonazo, anillo y chispas avanzan siempre
+    for (const tr of this._wandTrail) {
+      if (tr.life <= 0) continue;
+      tr.life -= dt;
+      tr.sp.scale.multiplyScalar(1 - dt * 1.6);
+      tr.sp.material.opacity = Math.max(0, tr.life / tr.T) * 0.85;
+      if (tr.life <= 0) tr.sp.visible = false;
+    }
+    for (const f of this._wandFlash) {
+      if (f.life <= 0) continue;
+      f.life -= dt;
+      f.sp.scale.multiplyScalar(1 + dt * 9);
+      f.sp.material.opacity = Math.max(0, f.life / 0.18) * 0.96;
+      if (f.life <= 0) f.sp.visible = false;
+    }
+    if (this._wandRing && this._wandRing.life > 0) {
+      const R = this._wandRing;
+      R.life -= dt;
+      R.sp.scale.multiplyScalar(1 + dt * (R.big || 1) * 7.5);
+      R.sp.material.opacity = Math.max(0, R.life / 0.36) * 0.95;
+      if (R.life <= 0) R.sp.visible = false;
+    }
+    for (const s of this._wandSparks) {
+      if (s.life <= 0) continue;
+      s.life -= dt;
+      s.vel.y -= 6.5 * dt;
+      s.sp.position.addScaledVector(s.vel, dt);
+      s.sp.scale.multiplyScalar(1 - dt * 0.8);
+      s.sp.material.opacity = Math.max(0, s.life / 0.45);
+      if (s.life <= 0) s.sp.visible = false;
+    }
+    if (b.mode !== 1) return;
+
+    b.t += dt;
+    b.prev.copy(b.pos);
+    const step = Math.min(b.speed * dt, 1.2);
+    b.pos.addScaledVector(b.dir, step);
+    b.dist += step;
+    if (this._boltGrp) this._boltGrp.position.copy(b.pos);
+    const puls = 0.85 + Math.sin(b.t * 42) * 0.15;
+    if (this._boltGlowIn) {
+      this._boltGlowIn.material.opacity = 0.95 * puls;
+      this._boltGlowIn.scale.setScalar(0.14 + Math.min(0.2, b.t * 0.35));
+    }
+    if (this._boltGlowOut) {
+      this._boltGlowOut.material.opacity = 0.72 * puls;
+      this._boltGlowOut.scale.setScalar(0.34 + Math.min(0.45, b.t * 0.8));
+    }
+    this._boltTrailT += dt;
+    if (this._boltTrailT > 0.016) {
+      this._boltTrailT = 0;
+      for (const tr of this._wandTrail) {
+        if (tr.life > 0) continue;
+        tr.life = tr.T;
+        tr.sp.visible = true;
+        tr.sp.position.copy(b.pos);
+        tr.sp.scale.setScalar(0.11 + Math.random() * 0.05);
+        tr.sp.material.opacity = 0.82;
+        tr.sp.material.rotation = Math.random() * 6.28;
+        break;
       }
     }
-    this._bolt.life = 0.18;
-    this._bolt.hit = hit;
-    this._bolt.from.copy(ray.pos);
-    this._bolt.to.copy(to);
-    this._boltSp.visible = true;
-    return true;
+
+    // Impacto continuo segmento-esfera contra el cometa activo
+    let hitComet = false;
+    if (this._comet && this._comet.active) {
+      const rHit = (this.L.cometHitR || 0.38) + 0.08;
+      if (this._segDistSqToPoint(b.prev, b.pos, this._comet.pos) <= rHit * rHit) {
+        hitComet = true;
+      }
+    }
+    if (hitComet || b.dist > 9.5) {
+      const P = hitComet ? this._comet.pos : b.pos;
+      const colHex = hitComet ? CRISTAL_COLORS[this._comet.colorIdx].hex : 0xc4b5fd;
+      b.mode = 0;
+      if (this._boltGrp) this._boltGrp.visible = false;
+      if (this._wandRing) {
+        this._wandRing.life = 0.36;
+        this._wandRing.big = hitComet ? 1.5 : 0.75;
+        this._wandRing.sp.visible = true;
+        this._wandRing.sp.position.copy(P);
+        this._wandRing.sp.material.color.setHex(colHex);
+        this._wandRing.sp.material.opacity = 0.96;
+        this._wandRing.sp.scale.setScalar(0.2);
+      }
+      for (const s of this._wandSparks) {
+        s.life = 0.32 + Math.random() * 0.2;
+        s.sp.visible = true;
+        s.sp.position.copy(P);
+        s.sp.material.color.setHex(colHex);
+        s.sp.material.opacity = 0.96;
+        s.sp.scale.setScalar(0.065 + Math.random() * 0.04);
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1.0 + Math.random() * 2.2;
+        s.vel.set(Math.cos(ang) * spd, 0.8 + Math.random() * 1.8, (Math.random() - 0.5) * 1.8);
+      }
+      if (hitComet) this._hitComet();
+    }
   }
 
   _hitComet() {
@@ -6518,7 +6691,6 @@ class MuroCristalMagia extends PruebaMagia {
     g.audio.playOsc(990, 1960, 0.16, 'triangle', 0.14, 0.04);
     if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.45, 75);
 
-    // Arco de energía -> la bola cambia inmediatamente al color de la diana
     this.ballColorIdx = colIdx;
     this._applyBallColor();
     this._flashBanner(tx(cInfo.msg), cInfo.css, 2.0);
@@ -6532,76 +6704,39 @@ class MuroCristalMagia extends PruebaMagia {
     }
   }
 
-  _wizardReturnShot() {
+  /** Llamado desde el núcleo cuando el WIZARD 3D REAL golpea la bola tras cruzar un hueco. */
+  onRivalHit(ball) {
     const g = this.game;
     const openGaps = this.blocks.filter((b) => !b.alive);
     if (openGaps.length === 0) return;
-    // Elegir el hueco abierto más cercano en X a la bola
     let gap = openGaps[0];
-    let bestD = Math.abs(gap.pos.x - g.ball.pos.x);
+    let bestD = Math.abs(gap.pos.x - ball.pos.x);
     for (let i = 1; i < openGaps.length; i++) {
-      const d = Math.abs(openGaps[i].pos.x - g.ball.pos.x);
+      const d = Math.abs(openGaps[i].pos.x - ball.pos.x);
       if (d < bestD) { bestD = d; gap = openGaps[i]; }
     }
     this._wizReturned = true;
-    this._wizCastT = 0.45;
-    this._wizPose = 'cast';
-    this._wizPoseT = 0.55;
-    g.audio.playOsc(540, 260, 0.14, 'triangle', 0.16, 0);
-    if (this.wizOrb) this._spawnShock(this.wizOrb.getWorldPosition(this._vA), 0xa27bff, 0.65);
+    this._wizPassT = 0;
 
-    // Calcular trayectoria parabólica exacta pasando por el hueco abierto hacia la mesa del jugador
-    const startZ = g.ball.pos.z;
-    const startY = Math.max(DIMS.tableTopY + 0.15, Math.min(1.85, g.ball.pos.y));
-    const endZ = DIMS.tableCenterZ + DIMS.tableHalfLength * 0.72;
+    // Orientar la devolución real del Wizard exactamente por el hueco abierto hacia la mesa del jugador
+    const startZ = ball.pos.z;
+    const startY = Math.max(DIMS.tableTopY + 0.14, Math.min(1.85, ball.pos.y));
+    const endZ = DIMS.tableCenterZ + DIMS.tableHalfLength * 0.68;
     const gAbs = Math.abs(DIMS.gravity || -9.81);
-    const flightT = 0.92;
-    const targetX = gap.pos.x * 0.6 + (Math.random() - 0.5) * 0.25;
-    const targetY = DIMS.tableTopY + 0.24;
+    const flightT = 0.88;
+    const targetX = gap.pos.x * 0.55 + (Math.random() - 0.5) * 0.20;
+    const targetY = DIMS.tableTopY + 0.16;
     const vz = (endZ - startZ) / flightT;
-    const vx = (targetX - g.ball.pos.x) / flightT;
-    // Alinear altura inicial para pasar por gap.pos.y en wallZ
+    const vx = (targetX - ball.pos.x) / flightT;
     const uGap = Math.max(0.15, Math.min(0.85, (this.wallZ - startZ) / Math.max(0.01, endZ - startZ)));
-    const yNeed = gap.pos.y;
     const vyBase = (targetY - startY + 0.5 * gAbs * flightT * flightT) / flightT;
     const yAtGap = startY + vyBase * (uGap * flightT) - 0.5 * gAbs * (uGap * flightT) ** 2;
-    const vy = Math.max(1.0, Math.min(4.8, vyBase + (yNeed - yAtGap) / (uGap * flightT)));
+    const vy = Math.max(1.0, Math.min(4.8, vyBase + (gap.pos.y - yAtGap) / (uGap * flightT)));
 
-    g.ball.pos.set(g.ball.pos.x, startY, startZ + 0.08);
-    g.ball.vel.set(vx, vy, vz);
-    g.ball.spin.set(0, 0, 0);
-  }
-
-  _wizardAnimStep(dt) {
-    if (!this.wizGroup) return;
-    const g = this.game;
-    this.wizGroup.position.y = 0.004 + Math.sin(this._haloT * 2.1) * 0.035;
-    if (this.wizRune) this.wizRune.rotation.z += dt * 0.65;
-    if (this.wizOrb) {
-      const colHex = this.ballColorIdx >= 0 ? CRISTAL_COLORS[this.ballColorIdx].hex : 0xa27bff;
-      this.wizOrb.material.color.setHex(colHex);
-      this.wizOrb.position.set(0.42, 1.24 + Math.sin(this._haloT * 3.8) * 0.06, 0.36);
-      this.wizOrb.scale.setScalar(0.28 + Math.sin(this._haloT * 6.0) * 0.04 + (this._wizCastT > 0 ? 0.16 : 0));
-    }
-    if (this._wizCastT > 0) this._wizCastT = Math.max(0, this._wizCastT - dt);
-    if (this._wizPoseT > 0) {
-      this._wizPoseT -= dt;
-      if (this._wizPoseT <= 0) this._wizPose = 'idle';
-    }
-    const bn = this.wizBones;
-    if (!bn) return;
-    if (bn.head) {
-      const tgtX = g.ballMesh.visible ? Math.max(-0.5, Math.min(0.5, g.ball.pos.x * 0.35)) : 0;
-      bn.head.rotation.y += (tgtX - bn.head.rotation.y) * Math.min(1, dt * 6);
-    }
-    if (bn.rArm) {
-      const targetRotX = this._wizCastT > 0 ? -1.45 : (this._wizPose === 'angry' ? -2.2 : -0.35 + Math.sin(this._haloT * 2.4) * 0.08);
-      bn.rArm.rotation.x += (targetRotX - bn.rArm.rotation.x) * Math.min(1, dt * 10);
-    }
-    if (bn.lArm) {
-      const targetRotX = this._wizPose === 'angry' ? -2.1 : (this._wizPose === 'laugh' ? -1.1 + Math.sin(this._haloT * 14) * 0.2 : -0.25 + Math.cos(this._haloT * 2.1) * 0.08);
-      bn.lArm.rotation.x += (targetRotX - bn.lArm.rotation.x) * Math.min(1, dt * 8);
-    }
+    ball.pos.set(ball.pos.x, startY, startZ + 0.06);
+    ball.vel.set(vx, vy, vz);
+    ball.spin.set(0, 0, 0);
+    g.audio.playOsc(520, 280, 0.12, 'triangle', 0.14, 0);
   }
 
   _playStep(dt) {
@@ -6613,12 +6748,10 @@ class MuroCristalMagia extends PruebaMagia {
       if (this._bannerFlashT <= 0) this._bannerDirty = true;
     }
 
-    // Reloj de 3 minutos
     const prevSec = this._lastSec;
     if (this._clockStep(dt)) return;
     if (this._lastSec !== prevSec) this._bannerDirty = true;
 
-    // Polvo arcano flotante
     if (this._motes && this._motePh) {
       const attr = this._motes.geometry.getAttribute('position');
       for (let i = 0; i < this._motePh.length; i++) {
@@ -6627,10 +6760,9 @@ class MuroCristalMagia extends PruebaMagia {
       attr.needsUpdate = true;
     }
 
-    // Cometas, bomba y animación 3D de Wizard
     this._cometStep(dt);
     this._bombStep(dt);
-    this._wizardAnimStep(dt);
+    this._boltStep(dt);
 
     // Resaltar línea guía de la barita si apunta cerca del cometa
     if (this._aimMat && this._comet) {
@@ -6646,7 +6778,7 @@ class MuroCristalMagia extends PruebaMagia {
           }
         }
       }
-      this._aimMat.opacity = lock ? 0.72 : 0.22;
+      this._aimMat.opacity = lock ? 0.78 : 0.25;
       this._aimMat.color.setHex(lock && this._comet.active ? CRISTAL_COLORS[this._comet.colorIdx].hex : 0xb89cff);
     }
 
@@ -6665,71 +6797,65 @@ class MuroCristalMagia extends PruebaMagia {
       }
     }
 
-    // Vórtice de reaparición
     this._vortexStep(dt);
 
-    // Spawn de bola
-    if (this._waiting && !this._hold && this.spawnCd < 1e8) {
+    if (this._waiting) {
       this.spawnCd -= dt;
       if (this.spawnCd <= 0) this._spawnBall();
-    }
-
-    const pads = g.getPaddleInputs(dt);
-    const evs = [];
-    if (this._hold) {
-      this._prevBallPos.copy(g.ball.pos);
-      this._hasPrevBall = true;
-      this._holdStep(dt, pads, evs);
-      g.ballMesh.position.copy(g.ball.pos);
-    } else if (!this._waiting) {
-      this._prevBallPos.copy(g.ball.pos);
-      this._hasPrevBall = true;
-      stepPhysics(g.ball, pads, dt, evs, this._extra);
-      g.ballMesh.position.copy(g.ball.pos);
-
-      for (const e of evs) {
-        if (e.type === 'paddle') {
-          this._wizReturned = false;
-          this._wizPassT = 0;
-          try { g.audio.paddle(0, 0.85); } catch (er) { /* */ }
-          if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 65);
-        }
+    } else {
+      const ps = g.controllerPaddles && g.controllerPaddles[g.paddleHand];
+      const pads = (g.renderer.xr.isPresenting && ps && ps.active) ? [ps] : [];
+      const evs = g.events;
+      evs.length = 0;
+      if (!this._hold) {
+        this._prevBallPos.copy(g.ball.pos);
+        this._hasPrevBall = true;
       }
+      stepPhysics(dt, g.ball, pads, evs, this._extra);
+      if (this._hold) {
+        this._holdStep(dt, pads, evs);
+      } else {
+        for (const e of evs) {
+          if (e.type === 'paddle') {
+            this._wizReturned = false;
+            this._wizPassT = 0;
+            try { g.audio.paddle(0, e.speed || 1); } catch (er) { /* */ }
+            if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 65);
+          } else if (e.type === 'table') {
+            try { g.audio.tableBounce(0, Math.min(1, (e.speed || 1) / 5)); } catch (er) { /* */ }
+          }
+        }
 
-      // Colisión continua contra la cara frontal de los bloques de cristal
-      if (g.ball.vel.z < 0 && this._hasPrevBall) {
-        const halfD = (this.L.blockD || 0.14) * 0.5 + DIMS.ballRadius;
-        const zFace = this.wallZ + halfD;
-        const hitPt = this._vA;
-        if (this._segHitPlaneZ(this._prevBallPos, g.ball.pos, zFace, hitPt)) {
-          for (const b of this.blocks) {
-            if (!b.alive) continue;
-            const dx = Math.abs(hitPt.x - b.pos.x);
-            const dy = Math.abs(hitPt.y - b.pos.y);
-            if (dx <= b.w * 0.5 + DIMS.ballRadius + 0.025 &&
-                dy <= b.h * 0.5 + DIMS.ballRadius + 0.025) {
-              this._hitBlock(b, hitPt);
-              break;
+        // Colisión continua contra la cara frontal de los bloques de cristal
+        if (g.ball.vel.z < 0 && this._hasPrevBall) {
+          const halfD = (this.L.blockD || 0.14) * 0.5 + DIMS.ballRadius;
+          const zFace = this.wallZ + halfD;
+          const hitPt = this._vA;
+          if (this._segHitPlaneZ(this._prevBallPos, g.ball.pos, zFace, hitPt)) {
+            for (const b of this.blocks) {
+              if (!b.alive) continue;
+              const dx = Math.abs(hitPt.x - b.pos.x);
+              const dy = Math.abs(hitPt.y - b.pos.y);
+              if (dx <= b.w * 0.5 + DIMS.ballRadius + 0.025 &&
+                  dy <= b.h * 0.5 + DIMS.ballRadius + 0.025) {
+                this._hitBlock(b, hitPt);
+                break;
+              }
             }
           }
         }
-      }
 
-      // Si la bola atravesó un hueco abierto y se acerca al Wizard 3D -> devolución
-      if (g.ball.vel.z < 0 && !this._wizReturned && g.ball.pos.z < this.wallZ - 0.15) {
-        this._wizPassT += dt;
-        if (g.ball.pos.z <= this.wizZ + 0.72 || this._wizPassT > 0.75) {
-          this._wizardReturnShot();
+        // Fallback suave solo si la bola supera muy atrás al Wizard real sin contacto de IA
+        if (g.ball.vel.z < 0 && !this._wizReturned && g.ball.pos.z < -3.75) {
+          this.onRivalHit(g.ball);
+        }
+
+        if (this._lostCd > 0) this._lostCd -= dt;
+        if (this._checkLost(dt)) {
+          try { this.ctrl._playLaugh(); } catch (e) { /* */ }
         }
       }
-
-      // Pérdida de bola -> risa del mago + reseteo a blanco en el vórtice
-      if (this._lostCd > 0) this._lostCd -= dt;
-      if (this._checkLost(dt)) {
-        this._wizPose = 'laugh';
-        this._wizPoseT = 1.6;
-        try { this.ctrl._playLaugh(); } catch (e) { /* */ }
-      }
+      g.ballMesh.position.copy(g.ball.pos);
     }
 
     this._trailStep(dt);
@@ -6737,19 +6863,6 @@ class MuroCristalMagia extends PruebaMagia {
   }
 
   _fxStepExtra(dt) {
-    // Proyectil de la barita
-    if (this._bolt.life > 0) {
-      this._bolt.life -= dt;
-      const k = 1 - Math.max(0, this._bolt.life) / 0.18;
-      this._boltSp.position.lerpVectors(this._bolt.from, this._bolt.to, k);
-      this._boltSp.scale.setScalar(0.16 + Math.sin(k * Math.PI) * 0.08);
-      this._boltSp.material.opacity = 0.96;
-      if (this._bolt.life <= 0) {
-        this._boltSp.visible = false;
-        if (this._bolt.hit) this._hitComet();
-        else this._poof(this._bolt.to, 0xb89cff, 0.18);
-      }
-    }
     // Estela de estrellitas del cometa
     for (const s of this._cometTrail) {
       if (s.life <= 0) continue;
@@ -8450,9 +8563,9 @@ export default {
           POCIMA.ingTex[k - 1] = t; POCIMA.n++;
         }, undefined, () => { POCIMA.fails++; });
       }
-      // MAGIA4 · PRECARGA de «EL MURO DE CRISTAL» (etapa 4): 10 PNG + wizard.glb
+      // MAGIA4 · PRECARGA de «EL MURO DE CRISTAL» (etapa 4): 10 PNG (Wizard 3D es el rival real del partido)
       const AC = (q) => new URL('./assets/cristal/' + q, import.meta.url).href;
-      CRISTAL.total = 5 + 3 + 2 + 1;
+      CRISTAL.total = 5 + 3 + 2;
       for (let k = 1; k <= 5; k++) {
         ldTex.load(AC('cristal' + k + '.png'), (t) => {
           t.colorSpace = THREE.SRGBColorSpace;
@@ -8473,9 +8586,6 @@ export default {
       ldTex.load(AC('vortice.png'), (t) => {
         t.colorSpace = THREE.SRGBColorSpace;
         CRISTAL.vortice = t; CRISTAL.n++;
-      }, undefined, () => { CRISTAL.fails++; });
-      ldGLB.load(new URL('../../assets/avatares/wizard.glb', import.meta.url).href, (gltf) => {
-        CRISTAL.wizardGlb = gltf.scene; CRISTAL.n++;
       }, undefined, () => { CRISTAL.fails++; });
     } catch (eP) { /* la precarga nunca rompe el arranque */ }
     // puente de PRUEBAS headless (el CTRL vive en clausura)
@@ -8505,6 +8615,8 @@ export default {
   reenter() { if (CTRL && CTRL.level && CTRL.level.active) CTRL.level.reenter(); },
   testStep(dt) { if (CTRL && CTRL.level) CTRL.level.step(dt); },
   testActive() { return !!(CTRL && CTRL.level && CTRL.level.active); },
+  testHasRival() { return !!(CTRL && CTRL.level && CTRL.level.active && CTRL.level.useRealRival); },
+  onTestRivalHit(ball) { if (CTRL && CTRL.level && typeof CTRL.level.onRivalHit === 'function') CTRL.level.onRivalHit(ball); },
 
   /* v2.96 · REJUGAR etapas superadas (mapa + gatillo, vía núcleo) */
   replayMap() { return CTRL ? CTRL.replayMap() : null; },

@@ -138,7 +138,7 @@ const VOLUMETRIC_FOG_FRAG = /* glsl */ `
 
     float hull = fx * fz * fyTop * fyBot;
     float billow = smoothstep(0.28, 0.78, n + 0.36 * nBillow - max(0.0, p.y + 0.15) * 0.75);
-    float d = hull * mix(billow, 1.0, baseDense * 0.85);
+    float d = hull * mix(billow, 1.0, baseDense * 0.96);
     return clamp(d * uDensity, 0.0, 1.0);
   }
 
@@ -180,7 +180,7 @@ const VOLUMETRIC_FOG_FRAG = /* glsl */ `
         float frontGlow = (1.0 - smoothstep(-0.48, -0.22, p.z)) * smoothstep(-0.35, 0.25, p.y);
         baseCol = mix(baseCol, colArcane, frontGlow * 0.22);
 
-        float stepA = 1.0 - exp(-d * dt * 7.8);
+        float stepA = 1.0 - exp(-d * dt * 9.5);
         accCol += (1.0 - accA) * baseCol * stepA;
         accA += (1.0 - accA) * stepA;
         if (accA > 0.975) break;
@@ -314,11 +314,12 @@ export class ClubRoomScene {
   private conquestAllyGroup: THREE.Group | null = null;
   private conquestRivalGroup: THREE.Group | null = null;
   private conquestFogGroup: THREE.Group | null = null;
-  private conquestFogBaseTex: THREE.CanvasTexture | null = null;
   private conquestFogVolumeMesh: THREE.Mesh | null = null;
   private conquestFogVolumeMat: THREE.ShaderMaterial | null = null;
   private conquestFogT = 0;
   private readonly fogInvMat = new THREE.Matrix4();
+  private readonly fogBoxSize = new THREE.Vector3(1.36, 0.44, 0.96);
+  private readonly fogCamLocal = new THREE.Vector3();
   private allyBannerMesh: THREE.Mesh | null = null;
   private rivalBannerMesh: THREE.Mesh | null = null;
   private allyBannerTex: THREE.CanvasTexture | null = null;
@@ -728,50 +729,12 @@ export class ClubRoomScene {
     frontier.position.set(0, 0.002, 0);
     boardGroup.add(frontier);
 
-    // Niebla volumétrica 3D real por Raymarching sobre la mitad rival (z > 0)
+    // Niebla volumétrica 3D real por Raymarching sobre la mitad rival (elevada 2.8 cm + FrontSide para evitar Z-fighting)
     const fogGroup = new THREE.Group();
-    const bCv = document.createElement("canvas");
-    bCv.width = 256;
-    bCv.height = 192;
-    const bc = bCv.getContext("2d");
-    if (bc) {
-      bc.clearRect(0, 0, 256, 192);
-      bc.save();
-      bc.translate(128, 96);
-      bc.scale(1.0, 0.72);
-      const vGr = bc.createRadialGradient(0, 0, 24, 0, 0, 128);
-      vGr.addColorStop(0.0, "rgba(90,104,132,0.92)");
-      vGr.addColorStop(0.62, "rgba(72,84,112,0.82)");
-      vGr.addColorStop(0.86, "rgba(64,76,104,0.34)");
-      vGr.addColorStop(1.0, "rgba(56,68,94,0.0)");
-      bc.fillStyle = vGr;
-      bc.beginPath();
-      bc.arc(0, 0, 128, 0, Math.PI * 2);
-      bc.fill();
-      bc.restore();
-    }
-    const baseTex = new THREE.CanvasTexture(bCv);
-    baseTex.colorSpace = THREE.SRGBColorSpace;
-    this.conquestFogBaseTex = baseTex;
-    this.ownedTextures.push(baseTex);
-
     const fogW = Math.max(1.36, sizeX + 0.08);
     const fogD = Math.max(0.96, sizeZ * 0.54);
     const fogH = 0.44;
-    const baseMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(fogW * 0.98, fogD * 0.98).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({
-        map: baseTex,
-        color: 0xbac6da,
-        transparent: true,
-        opacity: 0.9,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      })
-    );
-    baseMesh.position.set(0, 0.014, fogD * 0.5 + 0.01);
-    baseMesh.renderOrder = 4;
-    fogGroup.add(baseMesh);
+    this.fogBoxSize.set(fogW, fogH, fogD);
 
     const volGeo = new THREE.BoxGeometry(fogW, fogH, fogD);
     const volMat = new THREE.ShaderMaterial({
@@ -779,17 +742,20 @@ export class ClubRoomScene {
       fragmentShader: VOLUMETRIC_FOG_FRAG,
       uniforms: {
         uTime: { value: 0 },
-        uDensity: { value: 1.08 },
+        uDensity: { value: 1.12 },
         uBoxSize: { value: new THREE.Vector3(fogW, fogH, fogD) },
         uInvModel: { value: new THREE.Matrix4() },
       },
       transparent: true,
       depthWrite: false,
       depthTest: true,
-      side: THREE.BackSide,
+      side: THREE.FrontSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     const volMesh = new THREE.Mesh(volGeo, volMat);
-    volMesh.position.set(0, fogH * 0.5, fogD * 0.5 + 0.01);
+    volMesh.position.set(0, 0.028 + fogH * 0.5, fogD * 0.5 + 0.01);
     volMesh.renderOrder = 5;
     this.conquestFogVolumeMesh = volMesh;
     this.conquestFogVolumeMat = volMat;
@@ -1469,6 +1435,13 @@ export class ClubRoomScene {
         this.fogInvMat.copy(this.conquestFogVolumeMesh.matrixWorld).invert();
         this.conquestFogVolumeMat.uniforms.uInvModel.value.copy(this.fogInvMat);
         this.conquestFogVolumeMat.uniforms.uTime.value = this.conquestFogT;
+        this.fogCamLocal.copy(this.camPos).applyMatrix4(this.fogInvMat).divide(this.fogBoxSize);
+        const inside =
+          Math.abs(this.fogCamLocal.x) < 0.49 &&
+          Math.abs(this.fogCamLocal.y) < 0.49 &&
+          Math.abs(this.fogCamLocal.z) < 0.49;
+        const wantSide = inside ? THREE.BackSide : THREE.FrontSide;
+        if (this.conquestFogVolumeMat.side !== wantSide) this.conquestFogVolumeMat.side = wantSide;
       }
     }
 

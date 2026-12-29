@@ -155,7 +155,7 @@ const VOLUMETRIC_FOG_FRAG = /* glsl */ `
 
     float hull = fx * fz * fyTop * fyBot;
     float billow = smoothstep(0.28, 0.78, n + 0.36 * nBillow - max(0.0, p.y + 0.15) * 0.75);
-    float d = hull * mix(billow, 1.0, baseDense * 0.85);
+    float d = hull * mix(billow, 1.0, baseDense * 0.96);
     return clamp(d * uDensity, 0.0, 1.0);
   }
 
@@ -200,7 +200,7 @@ const VOLUMETRIC_FOG_FRAG = /* glsl */ `
         float frontGlow = (1.0 - smoothstep(-0.48, -0.22, p.z)) * smoothstep(-0.35, 0.25, p.y);
         baseCol = mix(baseCol, colArcane, frontGlow * 0.22);
 
-        float stepA = 1.0 - exp(-d * dt * 7.8);
+        float stepA = 1.0 - exp(-d * dt * 9.5);
         accCol += (1.0 - accA) * baseCol * stepA;
         accA += (1.0 - accA) * stepA;
         if (accA > 0.975) break;
@@ -479,8 +479,6 @@ export class ClubSocialScene {
       allyLayout: this._loadConquestLayout(),
       frontierMesh: null,
       fogGroup: null,
-      fogBaseMesh: null,
-      fogBaseTex: null,
       fogVolumeMesh: null,
       fogVolumeMat: null,
       zoneRingMesh: null,
@@ -489,6 +487,8 @@ export class ClubSocialScene {
       hitPlane: null,
     };
     this._fogInvMat = new THREE.Matrix4();
+    this._fogBoxSize = new THREE.Vector3(1.36, 0.44, 0.96);
+    this._fogCamLocal = new THREE.Vector3();
     this._conquestPhaseOverride = null;
     this._conquestLastPhase = 'prep';
     this._conquestNear = false;
@@ -1465,58 +1465,32 @@ export class ClubSocialScene {
     fogGroup.name = 'clubConquestRivalFog';
     fogGroup.visible = false;
 
-    // 1) Velo base difuminado (borde transparente en los 4 lados, sella el tablero visto desde arriba)
-    const bCv = document.createElement('canvas');
-    bCv.width = 256; bCv.height = 192;
-    const bc = bCv.getContext('2d');
-    bc.clearRect(0, 0, 256, 192);
-    bc.save();
-    bc.translate(128, 96);
-    bc.scale(1.0, 0.72);
-    const vGr = bc.createRadialGradient(0, 0, 24, 0, 0, 128);
-    vGr.addColorStop(0.0, 'rgba(90,104,132,0.92)');
-    vGr.addColorStop(0.62, 'rgba(72,84,112,0.82)');
-    vGr.addColorStop(0.86, 'rgba(64,76,104,0.34)');
-    vGr.addColorStop(1.0, 'rgba(56,68,94,0.0)');
-    bc.fillStyle = vGr;
-    bc.beginPath(); bc.arc(0, 0, 128, 0, Math.PI * 2); bc.fill();
-    bc.restore();
-    const baseTex = new THREE.CanvasTexture(bCv);
-    baseTex.colorSpace = THREE.SRGBColorSpace;
-    cb.fogBaseTex = baseTex;
-
+    // Volumen 3D real por Raymarching (1 solo draw call, elevado 2.8 cm y FrontSide por defecto para eliminar Z-fighting)
     const fogW = Math.max(1.36, cb.sizeX + 0.08);
     const fogD = Math.max(0.96, cb.sizeZ * 0.54);
     const fogH = 0.44;
-    const coreMat = new THREE.MeshBasicMaterial({
-      map: baseTex, color: 0xbac6da, transparent: true, opacity: 0.90, depthWrite: false, side: THREE.DoubleSide,
-    });
-    const baseGeo = new THREE.PlaneGeometry(fogW * 0.98, fogD * 0.98).rotateX(-Math.PI / 2);
-    const baseMesh = new THREE.Mesh(baseGeo, coreMat);
-    baseMesh.position.set(0, 0.014, fogD * 0.5 + 0.01);
-    baseMesh.renderOrder = 4;
-    fogGroup.add(baseMesh);
-    cb.fogBaseMesh = baseMesh;
-
-    // 2) Volumen 3D real por Raymarching (1 solo draw call, estereoscopico en WebXR, sin planos verticales)
+    this._fogBoxSize.set(fogW, fogH, fogD);
     const volGeo = new THREE.BoxGeometry(fogW, fogH, fogD);
     const volMat = new THREE.ShaderMaterial({
       vertexShader: VOLUMETRIC_FOG_VERT,
       fragmentShader: VOLUMETRIC_FOG_FRAG,
       uniforms: {
         uTime: { value: 0 },
-        uDensity: { value: 1.0 },
+        uDensity: { value: 1.08 },
         uBoxSize: { value: new THREE.Vector3(fogW, fogH, fogD) },
         uInvModel: { value: new THREE.Matrix4() },
       },
       transparent: true,
       depthWrite: false,
       depthTest: true,
-      side: THREE.BackSide,
+      side: THREE.FrontSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     });
     const volMesh = new THREE.Mesh(volGeo, volMat);
     volMesh.name = 'clubConquestFogVolume';
-    volMesh.position.set(0, fogH * 0.5, fogD * 0.5 + 0.01);
+    volMesh.position.set(0, 0.028 + fogH * 0.5, fogD * 0.5 + 0.01);
     volMesh.renderOrder = 5;
     fogGroup.add(volMesh);
     cb.fogVolumeMesh = volMesh;
@@ -1999,15 +1973,20 @@ export class ClubSocialScene {
       cb.fogGroup.visible = fogOn;
       if (fogOn) {
         this._conquestFogT += dt || 0.016;
-        if (cb.fogBaseMesh && cb.fogBaseMesh.material) {
-          cb.fogBaseMesh.material.opacity = (nearNow ? 0.92 : 0.85) * Math.min(1, fogFade + 0.08);
-        }
         if (cb.fogVolumeMesh && cb.fogVolumeMat) {
           cb.fogVolumeMesh.updateMatrixWorld(false);
           this._fogInvMat.copy(cb.fogVolumeMesh.matrixWorld).invert();
           cb.fogVolumeMat.uniforms.uInvModel.value.copy(this._fogInvMat);
           cb.fogVolumeMat.uniforms.uTime.value = this._conquestFogT;
-          cb.fogVolumeMat.uniforms.uDensity.value = nearNow ? 1.18 : 1.0;
+          cb.fogVolumeMat.uniforms.uDensity.value = nearNow ? 1.24 : 1.08;
+          // Cambiar a BackSide solo si la cabeza entra fisicamente en el volumen de niebla
+          this._fogCamLocal.copy(this._vTmp1).applyMatrix4(this._fogInvMat).divide(this._fogBoxSize);
+          const inside =
+            Math.abs(this._fogCamLocal.x) < 0.49 &&
+            Math.abs(this._fogCamLocal.y) < 0.49 &&
+            Math.abs(this._fogCamLocal.z) < 0.49;
+          const wantSide = inside ? THREE.BackSide : THREE.FrontSide;
+          if (cb.fogVolumeMat.side !== wantSide) cb.fogVolumeMat.side = wantSide;
         }
       }
     }
@@ -5017,9 +4996,7 @@ export class ClubSocialScene {
       this._trophyInstanced.material.dispose();
     }
     const cb = this.conquestBoard;
-    if (cb.fogBaseTex) cb.fogBaseTex.dispose();
     if (cb.zoneRingTex) cb.zoneRingTex.dispose();
-    if (cb.fogBaseMesh) { cb.fogBaseMesh.geometry?.dispose(); cb.fogBaseMesh.material?.dispose(); }
     if (cb.fogVolumeMesh) { cb.fogVolumeMesh.geometry?.dispose(); cb.fogVolumeMat?.dispose(); }
     if (cb.zoneRingMesh) { cb.zoneRingMesh.geometry?.dispose(); cb.zoneRingMesh.material?.dispose(); }
     if (this._conquestGeoBase) this._conquestGeoBase.dispose();

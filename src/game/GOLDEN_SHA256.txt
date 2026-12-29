@@ -1,2 +1,2 @@
-# SHA256 del game.html del linaje vivo integrado (3.19.24-MAGIA3B, fase 349 · MAGIA3b los 12 detalles del casco · golden regenerado por _sello_magia3b.py
-6af7d1c61d1958d3974071f3e8598d7edad86166ac6b19eae8cf97e03eebdf9a
+# SHA256 del game.html del linaje vivo integrado (3.19.25-POC3, fase 350 · POC3 ronda 3 del casco · golden del ARTEFACTO REAL del merge 79572e7 (ebb9131 POC3 + 1bebd35 hub QR/CORS) · re-anclado por sello POC3
+0e4a672561128395272941fa6694d14147fe8c5945cf97ba83a3486f0b421e66

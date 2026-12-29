@@ -22,8 +22,23 @@ Todo agente DEBE:
 | Risas del rival en Magia/Oeste + «puntoperdido.mp3» al punto del jugador en todos los campeonatos (RISA1 · fase 347) | w/risas-puntoperdido | zcode-audio | merged | 2026-12-27 |
 | Etapa 2 de Magia REDISEÑADA: «LA PÓCIMA» con los assets nuevos del dueño (MAGIA3 · fase 348) | w/magia-etapa2-pocima | zcode-magia3 | merged | 2026-12-29 |
 | MAGIA3b: 12 detalles del casco — escenario infinito sin paredes, fondo.png frontal, mesitas sin solapar, sala previa oculta (mapa/rival/vórtice), sin cartel superior, reloj visible en el recetario, bote sobre la mesita de madera (sin mesa fantasma), caldero/mesita al suelo, barita que dispara, cristales+sonido al romper frascos, humos realistas, reciclaje instantáneo de bolas | w/magia3-detalles | zcode-magia3 | merged | 2026-12-29 |
+| POC3 · ronda 3 del casco sobre «LA PÓCIMA»: mesa/caldero cerca del jugador (~30 cm), disparo por el EJE de la barita + VFX de magia AAA (cometa+estela+flash+anillo+chispas), frascos más atrás en las mesitas, fondo.pngVISIBLE (bug del fundido que pintaba el mural negro), CRONO grande y cerca (2,6 m), bote de la bola a gravedad real (sin cámara lenta) y parábola del caldero mucho mayor | w/pocima-ronda3 | zcode-magia3 | merged | 2026-12-29 |
 
 Estados válidos: `trabajando` → `PR abierto` → `merged` (o `abortado`).
+
+POC3 (w/pocima-ronda3 · zcode-magia3 · 2026-12-29): registro previo al trabajo
+(NORMA §2). Informe del dueño tras probar 3.19.24-MAGIA3B en el casco — 8
+correcciones: 1) mesa y caldero MÁS CERCA (mesita de madera a ~30 cm) ·
+2) VFX del disparo mágico muy pobre → cometa viajero con estela, fogonazo,
+anillo y chispas · 3) el disparo NO sale por el eje de la barita (usaba el
+quaternion del grip, no el de la garra) · 4) frascos más atrás en las mesitas ·
+5) fondo.png SIGUE invisible → CAUSA ENCONTRADA: las 4 bandas de fundido
+pintaban fillRect sobre el CANVAS ENTERO con gradiente clampeado → mural
+sólido #040407 (negro sobre negro) · 6) crono sigue sin verse → el del
+recetario queda a 5 m/14 cm de texto: CRONO dedicado a 2,6 m · 7) bola botando
+en cámara lenta → periodo del bote 0,95 s fijo (real: 0,65 s a g=9,81) ·
+8) parábola caldero→mesa mucho mayor (flightT 0,8→1,25, arco +1,35 m).
+Física c04/c05 y árbitro c06 INTACTOS. Etapa 4 «LA BOLA LOCA» INTACTA.
 
 CONTACTO-RIVAL (w/contacto-rival · zcode-fix · 2026-12-21): registro previo al
 trabajo (NORMA §2). Informe del dueño sobre 3.19.0-FLU1: «los rivales aparecen
@@ -562,3 +577,4 @@ puntoperdido disparado de verdad 1,34 s en La Locura · 0 pageerrors
 nuevos). Fix del verificador: bloque 10 con helpers reales (get binario)
 + CABLE oeste a la firma RISA1 + IBL club a valores vivos 0x1b1d21
 (deriva preexistente de CLUB2.8/CHAMP-MAP1, documentada).
+CIERRE-POC3 (29-12): PR #25 mergeado por API (79572e7). DEPLOY staging pages 6e5c9cd27 (1149 ficheros · 214,1 MB · smoke 262/0/0 bajo prefijo /CrazyPP/) + respaldo main→proyecto al día (79572e7, fast-forward por API). Verificador CDN TODO OK (3.19.25-POC3): PAGES-VERSION 3.19.25-POC3 · game.html byte-exacto vs golden 0e4a6725 (3,535,775 B — ARTEFACTO REAL del merge 79572e7: ebb9131 POC3 + 1bebd35 «hub QR/CORS + botón Mi Club» que entró EN PARALELO en main durante la sesión y resta 376 B al monolito; el golden a77fca17 de la rama sola quedó descartado y los 3 registros re-anclados al sha servido) · CACHE crazypp-v3.19.25-POC3 · bloque 12 MAGIA3B + bloque 13 POC3 al dígito (parche servido · VFX AAA · rayo por el eje de la garra · CRONO · fundido por bandas · manifest benchZ -0.52 / calderoZ -1.45 / flightArc 1.35). Fix menor del bloque 13: sw ya venía decodificado (sw.decode → sw). Pendiente del dueño: probar la ronda 3 en el casco (recarga forzada por el CACHE crazypp-v3.19.25-POC3, badge V3.19.25-POC3) + revocar el PAT al fin de sesión.

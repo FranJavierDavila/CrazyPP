@@ -537,20 +537,21 @@ const RECETA = {
   targetBias: 0.45,        // prob. de que un frasco traiga el anunciado
   neededBias: 0.30,        // prob. de traer otro ingrediente NECESARIO
   holdHeight: 0.52,        // arco del bote en espera (mesa de madera)
-  // MAGIA3b · ajustes del casco (laboratorio del dueño)
+  // POC3 · ronda 3 del casco (laboratorio del dueño)
   benchTopY: 0.80,         // top de mesa_madera (sobre el plano 0.76 de la mesa real oculta: la bola SIEMPRE bota en ella)
-  benchZ: -1.15,           // mesita de madera: algo más alejada del jugador
+  benchZ: -0.52,           // POC3: mesita de madera a ~30 cm del jugador (borde frontal ~26 cm)
   benchWidth: 1.08,        // ancho objetivo de mesa_madera (más pequeña)
   calderoAlto: 0.92,       // caldero más pequeño
-  calderoZ: -2.15,         // caldero un poco más alejado (detrás de la mesita)
+  calderoZ: -1.45,         // POC3: caldero pegado a la mesa, TODO más cerca del jugador
   mesaTopY: 0.48,          // tapa DIBUJADA de las mesitas (art mesita.png y≈76/384)
   mesitaZ: -3.5,           // fila ÚNICA de mesitas, lado a lado sin solaparse
   minBounceHeight: 0.45,   // arco mínimo de cada bote en el suelo
-  minReturnSpeed: 2.6,     // velocidad mínima tras el bote
+  minReturnSpeed: 3.6,     // POC3: la bola VUELVE con vida (sin cámara lenta)
   attractStrength: 0.5,    // ayuda: la bola curva hacia el frasco ANUNCIADO
   attractMaxAngle: 20,
   attractRange: 8,
-  flightT: 0.8,            // s de vuelo burbuja→mesa (bola nueva)
+  flightT: 1.25,           // POC3: vuelo burbuja→mesa MÁS LARGO (parábola grande)
+  flightArc: 1.35,         // POC3: control bezier +1,35 m — parábola MUCHO mayor
   bubbleT: 0.5,            // s de burbuja en la boca del caldero
   wandCd: 0.45,            // s entre disparos de la barita
   alcanzadoT: 2.0,         // s de wizard_alcanzado.png (encargo del dueño)
@@ -2626,6 +2627,7 @@ class PocimaMagia extends PruebaMagia {
     this._vTmp = new THREE.Vector3();
     this._vTmp2 = new THREE.Vector3();
     this._vTmp3 = new THREE.Vector3();
+    this._tD = new THREE.Vector3();          // POC3: temporal del rayo de la barita
   }
 
   /* ------------------------------ receta ----------------------------------- */
@@ -2742,17 +2744,24 @@ class PocimaMagia extends PruebaMagia {
     const fondoT = POCIMA.tex.fondo;
     if (fondoT && fondoT.image) {
       bc.drawImage(fondoT.image, 0, 0, 1024, 384);
-      const funde = (x0, y0, x1, y1) => {
+      /* POC3 · BUG ENCONTRADO (el dueño lo llevaba 2 rondas sin ver el mural):
+       * cada «funde» hacía fillRect sobre el CANVAS ENTERO con un gradiente
+       * lineal — fuera de su banda el gradiente se CLAMPEA al color final
+       * (rgba(4,4,7,1)) y la 2ª-4ª pasadas acababan pintando el mural COMPLETO
+       * de negro sólido → fondo.png invisible (negro sobre negro). Ahora cada
+       * banda pinta SÓLO su franja, transparente en el borde y oscura hacia
+       * dentro. */
+      const banda = (bx, by, bw, bh, x0, y0, x1, y1) => {
         const gr = bc.createLinearGradient(x0, y0, x1, y1);
         gr.addColorStop(0, 'rgba(4,4,7,0)');
         gr.addColorStop(1, 'rgba(4,4,7,1)');
         bc.fillStyle = gr;
-        bc.fillRect(0, 0, 1024, 384);
+        bc.fillRect(bx, by, bw, bh);            // SÓLO la franja de la banda
       };
-      funde(0, 0, 190, 0);          // izquierda → oscuro
-      funde(1024, 0, 834, 0);       // derecha → oscuro
-      funde(0, 0, 0, 130);          // arriba → oscuro
-      funde(0, 384, 0, 285);        // abajo → oscuro
+      banda(0, 0, 190, 384, 0, 0, 190, 0);        // izquierda: 0→190
+      banda(834, 0, 190, 384, 1024, 0, 834, 0);   // derecha: 1024→834
+      banda(0, 0, 1024, 130, 0, 0, 0, 130);       // arriba: 0→130
+      banda(0, 285, 1024, 99, 0, 384, 0, 285);    // abajo: 384→285
     }
     const fondoTex = new THREE.CanvasTexture(this._fondoCv);
     fondoTex.colorSpace = THREE.SRGBColorSpace;
@@ -2944,6 +2953,21 @@ class PocimaMagia extends PruebaMagia {
     this.bannerMesh.position.set(0, 2.15, -5.05);
     g.rig.add(this.bannerMesh);
     this.bannerMesh.visible = false;
+    // ---------- CRONO DEDICADO (POC3 · «el crono no se ve») ----------
+    // El reloj del recetario queda a 5 m con ~14 cm de texto: ilegible en el
+    // casco. Píldora GRANDE (1,3 m) y CERCA (2,6 m, sobre el caldero) — se
+    // lee de un vistazo sin bajar la vista de la mesa.
+    this.cronoCv = magiaCanvas(512, 176);
+    this.cronoTex = new THREE.CanvasTexture(this.cronoCv);
+    this.cronoTex.colorSpace = THREE.SRGBColorSpace;
+    this.cronoMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.30, 0.4469),
+      new THREE.MeshBasicMaterial({ map: this.cronoTex, transparent: true, depthWrite: false }),
+    );
+    this.cronoMesh.position.set(0, 2.08, -2.6);
+    this.cronoMesh.renderOrder = 6;
+    g.rig.add(this.cronoMesh);
+    this.cronoMesh.visible = false;
     this._recetaArt = null;
     const ra = POCIMA.tex.receta;
     if (ra && ra.image) this._recetaArt = ra.image;
@@ -3016,15 +3040,82 @@ class PocimaMagia extends PruebaMagia {
       g.rig.add(sp);
       this._ingArcs.push({ life: 0, sp, from: new THREE.Vector3(), to: new THREE.Vector3(), mal: false });
     }
-    // proyectil de la barita
-    this._boltSp = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: softTexture(), color: 0xa78bfa, transparent: true,
+    /* POC3 · VFX DEL DISPARO MÁGICO (encargo ronda 3: «el efecto es muy
+     * pobre»). Sistema AAA completo, todo aditivo y reutilizado (0 allocs en
+     * el bucle): COMETA viajero (núcleo blanco + halo interior + halo
+     * violeta), ESTELA de 12 fantasmas que se apagan, FOGONAZO en la boca de
+     * la barita, ANILLO de impacto que se expande y 12 CHISPAS con gravedad. */
+    const soft = softTexture();
+    const boltGrp = new THREE.Group();
+    const boltCore = new THREE.Mesh(
+      new THREE.SphereGeometry(0.034, 10, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }),
+    );
+    boltGrp.add(boltCore);
+    const boltGlowIn = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0xe9ddff, transparent: true,
       blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
     }));
-    this._boltSp.scale.setScalar(0.14);
-    this._boltSp.visible = false;
-    g.rig.add(this._boltSp);
-    this._bolt = { life: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), hit: false };
+    boltGlowIn.scale.setScalar(0.13);
+    boltGrp.add(boltGlowIn);
+    const boltGlowOut = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0x8b5cf6, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    boltGlowOut.scale.setScalar(0.32);
+    boltGrp.add(boltGlowOut);
+    boltGrp.visible = false;
+    g.rig.add(boltGrp);
+    this._boltGrp = boltGrp;
+    this._boltCore = boltCore;
+    this._boltGlowIn = boltGlowIn;
+    this._boltGlowOut = boltGlowOut;
+    // estela del cometa (12 fantasmas)
+    this._wandTrail = [];
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: 0xb493f8, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._wandTrail.push({ life: 0, T: 0.3, sp, s0: 0.12 });
+    }
+    // fogonazo (2 capas) + anillo de impacto
+    this._wandFlash = [];
+    for (let i = 0; i < 2; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: i === 0 ? 0xffffff : 0xa78bfa, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._wandFlash.push({ life: 0, sp, s0: i === 0 ? 0.34 : 0.52 });
+    }
+    const ring = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: soft, color: 0xc4b5fd, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+    }));
+    ring.visible = false;
+    g.rig.add(ring);
+    this._wandRing = { life: 0, sp: ring };
+    // chispas del impacto (12, con gravedad)
+    this._wandSparks = [];
+    for (let i = 0; i < 12; i++) {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: soft, color: 0xd8c7ff, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0,
+      }));
+      sp.visible = false;
+      g.rig.add(sp);
+      this._wandSparks.push({ life: 0, sp, vel: new THREE.Vector3() });
+    }
+    // estado del proyectil: mode 0=off · 1=vuelo · 2=impacto en curso
+    this._bolt = {
+      mode: 0, t: 0, hit: false, dist: 0, speed: 13.5,
+      pos: new THREE.Vector3(), dir: new THREE.Vector3(),
+      target: new THREE.Vector3(),
+    };
   }
 
   /** MAGIA3b · textura de TROZO de cristal (2 esquirlas blancas, se tintan). */
@@ -3054,12 +3145,20 @@ class PocimaMagia extends PruebaMagia {
     if (this.wizPlane) this.wizPlane.visible = false;
     if (this._scrollIcon) this._scrollIcon.visible = false;
     if (this.bannerMesh) this.bannerMesh.visible = false;
+    if (this.cronoMesh) this.cronoMesh.visible = false;  // POC3
     if (this.jars) for (const j of this.jars) j.grp.visible = false;
     if (this._curtain) for (const c of this._curtain) { c.life = 0; c.sp.visible = false; }
     if (this._shards) for (const s of this._shards) { s.life = 0; s.sp.visible = false; }
     if (this._humoOk) for (const h of this._humoOk) { h.life = 0; h.sp.visible = false; }
     if (this._ingArcs) for (const a of this._ingArcs) { a.life = 0; a.sp.visible = false; }
-    if (this._boltSp) this._boltSp.visible = false;
+    if (this._boltGrp) {
+      this._boltGrp.visible = false;
+      if (this._bolt) this._bolt.mode = 0;
+      for (const t of this._wandTrail || []) { t.life = 0; t.sp.visible = false; }
+      for (const f of this._wandFlash || []) { f.life = 0; f.sp.visible = false; }
+      if (this._wandRing) { this._wandRing.life = 0; this._wandRing.sp.visible = false; }
+      for (const s of this._wandSparks || []) { s.life = 0; s.sp.visible = false; }
+    }
   }
 
   _disposeScene() {
@@ -3090,12 +3189,22 @@ class PocimaMagia extends PruebaMagia {
     kill(this._scrollIcon); this._scrollIcon = null; this._scrollMat = null;
     kill(this.bannerMesh); this.bannerMesh = null;
     if (this.bannerTex) { this.bannerTex.dispose(); this.bannerTex = null; }
+    kill(this.cronoMesh); this.cronoMesh = null;
+    if (this.cronoTex) { this.cronoTex.dispose(); this.cronoTex = null; }
     if (this._curtain) { for (const c of this._curtain) { g.rig.remove(c.sp); c.sp.material.dispose(); } this._curtain = null; }
     if (this._shards) { for (const s of this._shards) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._shards = null; }
     if (this._shardTex) { this._shardTex.dispose(); this._shardTex = null; }
     if (this._humoOk) { for (const h of this._humoOk) { g.rig.remove(h.sp); h.sp.material.dispose(); } this._humoOk = null; }
     if (this._ingArcs) { for (const a of this._ingArcs) { g.rig.remove(a.sp); a.sp.material.dispose(); } this._ingArcs = null; }
-    if (this._boltSp) { g.rig.remove(this._boltSp); this._boltSp.material.dispose(); this._boltSp = null; }
+    if (this._boltGrp) {
+      kill(this._boltGrp); this._boltGrp = null;
+      this._boltCore = null; this._boltGlowIn = null; this._boltGlowOut = null;
+    }
+    if (this._wandTrail) { for (const t of this._wandTrail) { g.rig.remove(t.sp); t.sp.material.dispose(); } this._wandTrail = null; }
+    if (this._wandFlash) { for (const f of this._wandFlash) { g.rig.remove(f.sp); f.sp.material.dispose(); } this._wandFlash = null; }
+    if (this._wandRing) { g.rig.remove(this._wandRing.sp); this._wandRing.sp.material.dispose(); this._wandRing = null; }
+    if (this._wandSparks) { for (const s of this._wandSparks) { g.rig.remove(s.sp); s.sp.material.dispose(); } this._wandSparks = null; }
+    this._bolt = null;
     this._recetaArt = null;
   }
 
@@ -3161,16 +3270,37 @@ class PocimaMagia extends PruebaMagia {
     }
   }
 
-  /** Rayo WYSIWYG de la barita: punta real del arte + dirección del grip. */
+  /** POC3 · Rayo de la barita POR EL EJE DE LA GARRA (encargo ronda 3: «el
+   *  disparo sale en dirección errónea»). Antes la dirección usaba el
+   *  quaternion del GRIP (montura) mientras la garra apunta al -Z del ROOT,
+   *  que además lleva su propia rotación de encaje (±90°/180°) → el rayo
+   *  salía desviado respecto a lo que se ve. Ahora: quaternion MUNDIAL del
+   *  ROOT y origen 20 cm delante (más allá de la garra). */
   _wandRay() {
     const w = this._wandInHand;
     if (!w) return null;
     const root = w.root;
     root.updateMatrixWorld(true);
-    const tip = new THREE.Vector3(0, 0, -w.len2).applyMatrix4(root.matrixWorld);
-    const q = w.mount.getWorldQuaternion(this._qTmp);
-    const dir = this._vTmp2.set(0, 0, -1).applyQuaternion(q).normalize();
-    return { pos: tip, dir };
+    root.getWorldQuaternion(this._qTmp);
+    const dir = this._vTmp2.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
+    const pos = this._tD.setFromMatrixPosition(root.matrixWorld)
+      .addScaledVector(dir, 0.20).clone();
+    return { pos, dir };
+  }
+
+  /** Respaldo SIN GLB montado: -Z de la montura del mando libre (la garra
+   *  del arma del Oeste vive en ese eje — misma convención de la casa). */
+  _mountRay() {
+    const g = this.game;
+    if (!g.gunMounts) return null;
+    const gm = g.gunMounts[1 - g.paddleHand];
+    if (!gm) return null;
+    gm.updateMatrixWorld(true);
+    gm.getWorldQuaternion(this._qTmp);
+    const dir = this._vTmp2.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
+    const pos = this._tD.setFromMatrixPosition(gm.matrixWorld)
+      .addScaledVector(dir, 0.18).clone();
+    return { pos, dir };
   }
 
   _cameraRay() {
@@ -3289,6 +3419,7 @@ class PocimaMagia extends PruebaMagia {
     }
     if (this._scrollIcon) this._scrollIcon.visible = true;
     if (this.bannerMesh) this.bannerMesh.visible = true;
+    if (this.cronoMesh) this.cronoMesh.visible = true;   // POC3: crono SIEMPRE a la vista
     for (const j of this.jars) {
       j.state = 'dead'; j.grp.visible = false;
       if (j.mesa) { j.mesa.occupied = false; j.mesa = null; }
@@ -3410,15 +3541,22 @@ class PocimaMagia extends PruebaMagia {
     for (const e of evs) { if (e.type === 'paddle') { hit = true; break; } }
     if (hit) {
       this._hold = false;
-      if (g.ball.vel.z > -1.4) g.ball.vel.z = -3.4;
-      if (g.ball.vel.y < 0.7) g.ball.vel.y = 1.05;
+      // POC3: golpeo VIVO (el dueño veía la bola lenta) — salida real de pala
+      if (g.ball.vel.z > -2.2) g.ball.vel.z = -5.0;
+      if (g.ball.vel.y < 1.2) g.ball.vel.y = 2.8;
       try { g.audio.paddle(0, 0.85); } catch (e) { /* */ }
       if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 75);
       this._onPlayerHit();
       return;
     }
     this._holdT += dt;
-    const T2 = 0.95, H = this.L.holdHeight || 0.52;
+    // POC3 · bote a GRAVEDAD REAL (el dueño lo veía en cámara lenta: antes el
+    // periodo era 0,95 s FIJO; el bote natural de un arco H con g=9,81 dura
+    // T = 2·√(2H/g) → 0,65 s con H=0,52). La fórmula 4H·p·(1-p) ya ES la
+    // parábola exacta del vuelo libre con ese periodo.
+    const H = this.L.holdHeight || 0.52;
+    const gAbs = DIMS.gravity < 0 ? -DIMS.gravity : DIMS.gravity;
+    const T2 = 2 * Math.sqrt(2 * H / Math.max(0.5, gAbs));
     const p = (this._holdT % T2) / T2;
     g.ball.pos.set(0, this.L.benchTopY + DIMS.ballRadius + 4 * H * p * (1 - p), this.L.benchZ);
     g.ball.vel.set(0, (4 * H * (1 - 2 * p)) / T2, 0);
@@ -3551,11 +3689,12 @@ class PocimaMagia extends PruebaMagia {
     j.ing = ing;
     j.mesa = m;
     m.occupied = true;
-    // MAGIA3b: el frasco SE APOYA en la tapa DIBUJADA de la mesita (banda
-    // superior del arte, medida con PIL: y≈76/384) y un pelín delante.
+    // POC3 · el frasco SE APOYA en la tapa DIBUJADA de la mesita y MÁS ATRÁS
+    // (encargo ronda 3: «los frascos, más atrás en la mesita») — z −0.13 de
+    // la huella (medio fondo), aún dentro de la colisión hz 0.26.
     j.baseY = m.top + 0.23;
-    j.pos.set(m.x, j.baseY, m.z + 0.07);
-    j.grp.position.set(m.x, j.baseY, m.z + 0.07);
+    j.pos.set(m.x, j.baseY, m.z - 0.13);
+    j.grp.position.set(m.x, j.baseY, m.z - 0.13);
     j.t = this.L.jarLife || 5;
     j.state = 'in';
     j.fade = 0;
@@ -3809,22 +3948,35 @@ class PocimaMagia extends PruebaMagia {
   }
 
   /* ------------------------------ barita ----------------------------------- */
-  /** MAGIA3b · DISPARO MÁGICO contra el wizard (gatillo de la mano libre —
-   *  serveTrigger Y 'selectstart' directo del mando). Se VE (proyectil
-   *  grande con estela y fogonazo) y SE OYE (capas osc + ruido). Fuerza a
-   *  escoger otro ingrediente VÁLIDO (con unidades pendientes). */
+  /** POC3 · DISPARO MÁGICO AAA contra el wizard (gatillo de la mano libre —
+   *  serveTrigger Y 'selectstart' directo del mando). El rayo sale POR EL EJE
+   *  DE LA GARRA y viaja como COMETA (núcleo + doble halo + estela de 12
+   *  fantasmas), con FOGONAZO en la boca y ANILLO + 12 CHISPAS al impactar.
+   *  Se oye en capas (osc + ruido + campana). Fuerza a escoger otro
+   *  ingrediente VÁLIDO (con unidades pendientes). */
   _wandShot() {
     const g = this.game;
     if (!this.active || this.phase !== 'play') return false;
     if (this._wandCd > 0) return false;
-    const ray = (this._wandInHand && this._wandRay()) || this._cameraRay();
+    const ray = (this._wandInHand && this._wandRay())
+      || this._mountRay()
+      || this._cameraRay();
     if (!ray) return false;
     this._wandCd = this.L.wandCd || 0.45;
     g.audio.playOsc(1500, 320, 0.16, 'sawtooth', 0.2, 0);
     g.audio.playOsc(2300, 950, 0.1, 'sine', 0.15, 0.02);
     try { g.audio.playNoise(0.12, 1900, 1.2, 0.12, 0); } catch (e) { /* */ }
-    this._poof(ray.pos, 0xa78bfa, 0.16);
-    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.28, 45);
+    try { g.audio.playOsc(1800, 3600, 0.28, 'sine', 0.1, 0.04); } catch (e) { /* */ }
+    // FOGONAZO en la boca de la barita (2 capas: blanca + violeta)
+    for (const f of this._wandFlash) {
+      f.life = 0.18;
+      f.sp.visible = true;
+      f.sp.position.copy(ray.pos);
+      f.sp.material.opacity = 0.95;
+      f.sp.scale.setScalar(f.s0 * 0.5);
+    }
+    this._poof(ray.pos, 0xa78bfa, 0.2);
+    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.32, 55);
     // ¿impacta al wizard? (plano z=-4.78 · rect x±0.72 · y 0..1.52)
     let hit = false;
     const to = new THREE.Vector3().copy(ray.pos).addScaledVector(ray.dir, 3.0);
@@ -3839,32 +3991,131 @@ class PocimaMagia extends PruebaMagia {
         }
       }
     }
-    this._bolt.life = 0.22;
-    this._boltT = 0;
+    // COMETA viajero: parte de la boca y recorre el rayo a 13,5 m/s
+    this._bolt.mode = 1;
+    this._bolt.t = 0;
+    this._bolt.dist = 0;
     this._bolt.hit = hit;
-    this._bolt.from.copy(ray.pos);
-    this._bolt.to.copy(to);
-    this._boltSp.visible = true;
+    this._bolt.pos.copy(ray.pos);
+    this._bolt.dir.copy(ray.dir).normalize();
+    this._bolt.target.copy(to);
+    if (this._boltGrp) {
+      this._boltGrp.visible = true;
+      this._boltGrp.position.copy(ray.pos);
+    }
+    this._boltT = 0;
     return true;
   }
 
   _boltStep(dt) {
-    if (this._bolt.life <= 0) return;
-    this._bolt.life -= dt;
-    const k = 1 - Math.max(0, this._bolt.life) / 0.22;
-    this._boltSp.position.lerpVectors(this._bolt.from, this._bolt.to, k);
-    this._boltSp.scale.setScalar(0.16 + Math.sin(k * Math.PI) * 0.08);
-    this._boltSp.material.opacity = 0.95;
-    this._boltT = (this._boltT || 0) + dt;
-    if (this._boltT > 0.045) {          // MAGIA3b: estela del proyectil
-      this._boltT = 0;
-      this._poof(this._boltSp.position, 0xc9b8ff, 0.09);
+    const b = this._bolt;
+    if (!b || b.mode === 0) return;
+    b.t += dt;
+    /* FX SIEMPRE activos: estela, fogonazo, anillo y chispas avanzan tanto en
+     * vuelo como durante el impacto (0 allocs, todo recirculado). */
+    for (const tr of this._wandTrail) {
+      if (tr.life <= 0) continue;
+      tr.life -= dt;
+      tr.sp.scale.multiplyScalar(1 - dt * 1.6);
+      tr.sp.material.opacity = Math.max(0, tr.life / tr.T) * 0.8;
+      if (tr.life <= 0) tr.sp.visible = false;
     }
-    if (this._bolt.life <= 0) {
-      this._boltSp.visible = false;
-      if (this._bolt.hit) this._wizAlcanzado();
-      else this._poof(this._bolt.to, 0xa78bfa, 0.2);
+    for (const f of this._wandFlash) {
+      if (f.life <= 0) continue;
+      f.life -= dt;
+      f.sp.scale.multiplyScalar(1 + dt * 9);
+      f.sp.material.opacity = Math.max(0, f.life / 0.18) * 0.95;
+      if (f.life <= 0) f.sp.visible = false;
     }
+    if (this._wandRing.life > 0) {
+      const R = this._wandRing;
+      R.life -= dt;
+      R.sp.scale.multiplyScalar(1 + dt * (R.big || 1) * 7.5);
+      R.sp.material.opacity = Math.max(0, R.life / 0.36) * 0.95;
+      if (R.life <= 0) R.sp.visible = false;
+    }
+    for (const s of this._wandSparks) {
+      if (s.life <= 0) continue;
+      s.life -= dt;
+      s.vel.y -= 6.5 * dt;
+      s.sp.position.addScaledVector(s.vel, dt);
+      s.sp.scale.multiplyScalar(1 - dt * 0.8);
+      s.sp.material.opacity = Math.max(0, s.life / 0.5);
+      if (s.life <= 0) s.sp.visible = false;
+    }
+    if (b.mode === 1) {
+      /* ---------- vuelo del cometa ---------- */
+      const step = Math.min(b.speed * dt, 1.2);
+      b.pos.addScaledVector(b.dir, step);
+      b.dist += step;
+      if (this._boltGrp) this._boltGrp.position.copy(b.pos);
+      const puls = 0.85 + Math.sin(b.t * 40) * 0.15;
+      if (this._boltGlowIn) {
+        this._boltGlowIn.material.opacity = 0.95 * puls;
+        this._boltGlowIn.scale.setScalar(0.13 + b.t * 0.35);
+      }
+      if (this._boltGlowOut) {
+        this._boltGlowOut.material.opacity = 0.7 * puls;
+        this._boltGlowOut.scale.setScalar(0.32 + b.t * 0.8);
+      }
+      // ESTELA: un fantasma cada 0.016 s (12 recirculando)
+      this._boltT = (this._boltT || 0) + dt;
+      if (this._boltT > 0.016) {
+        this._boltT = 0;
+        for (const tr of this._wandTrail) {
+          if (tr.life > 0) continue;
+          tr.life = tr.T;
+          tr.sp.visible = true;
+          tr.sp.position.copy(b.pos);
+          tr.sp.scale.setScalar(0.10 + Math.random() * 0.05);
+          tr.sp.material.opacity = 0.8;
+          tr.sp.material.rotation = Math.random() * 6.28;
+          break;
+        }
+      }
+      // llegada: al punto de impacto, al plano del wizard o al agotarse
+      const toTarget = this._tA.subVectors(b.target, b.pos);
+      const arrived = (b.hit && toTarget.lengthSq() < step * step)
+        || (!b.hit && b.pos.z <= -4.9)
+        || b.dist > 9.5;
+      if (arrived) {
+        b.mode = 2;
+        b.t = 0;
+        if (this._boltGrp) this._boltGrp.visible = false;
+        if (this._boltGlowIn) this._boltGlowIn.material.opacity = 0;
+        if (this._boltGlowOut) this._boltGlowOut.material.opacity = 0;
+        // IMPACTO: anillo expandiéndose + chispas con gravedad
+        const P = b.hit ? b.target : b.pos;
+        const big = b.hit ? 1.35 : 0.8;
+        this._wandRing.life = 0.36;
+        this._wandRing.big = big;
+        this._wandRing.sp.visible = true;
+        this._wandRing.sp.position.copy(P);
+        this._wandRing.sp.material.opacity = 0.95;
+        this._wandRing.sp.scale.setScalar(0.18);
+        let ns = 0;
+        for (const s of this._wandSparks) {
+          s.life = 0.34 + Math.random() * 0.2;
+          s.sp.visible = true;
+          s.sp.position.copy(P);
+          s.sp.scale.setScalar(0.05 + Math.random() * 0.05);
+          s.sp.material.opacity = 1;
+          const a = Math.random() * 6.28, up = 0.8 + Math.random() * 1.6;
+          s.vel.set(Math.cos(a) * (0.6 + Math.random() * 1.4) * big,
+            up * (b.hit ? 1.2 : 0.8),
+            Math.sin(a) * (0.6 + Math.random() * 1.4) * big * 0.7);
+          if (++ns >= (b.hit ? 12 : 7)) break;
+        }
+        this._poof(P, 0xe9ddff, big * 0.5);
+        this._poof(P, 0x8b5cf6, big * 0.62);
+        if (b.hit) {
+          this._poof(P, 0xffffff, big * 0.44);
+          this._wizAlcanzado();
+        }
+      }
+      return;
+    }
+    if (b.t > 0.55) b.mode = 0;
   }
 
   /** IMPACTO en el wizard: wizard_alcanzado.png durante 2 s + re-anuncio
@@ -3934,6 +4185,8 @@ class PocimaMagia extends PruebaMagia {
     this._boltStep(dt);
     this._envStep(dt);
     if (this._bannerDirty) this._paintBanner();
+    // POC3: en los 20 s finales el crono palpita → repinta CADA frame
+    else if (this.time > 0 && this.time <= (this.L.alertAt || 20)) this._paintBanner();
     // bola: espera → burbuja → vuelo → bote → libre
     if (this._waiting) {
       this.spawnCd -= dt;
@@ -3952,9 +4205,12 @@ class PocimaMagia extends PruebaMagia {
         this._flyT = 0;
         this._flyP0.copy(this._calderaMouth);
         this._flyP2.set(0, this.L.benchTopY + DIMS.ballRadius + 0.02, this.L.benchZ);
+        // POC3 · PARÁBOLA GRANDE (encargo del dueño): el control sube +1,35 m
+        // sobre el punto más alto de los extremos → pico real ~1,5 m sobre la
+        // mesa. Antes +0,42: la burbuja casi pasaba en línea recta.
         this._flyP1.set(
           (this._flyP0.x + this._flyP2.x) / 2,
-          Math.max(this._flyP0.y, this._flyP2.y) + 0.42,
+          Math.max(this._flyP0.y, this._flyP2.y) + (this.L.flightArc || 1.35),
           (this._flyP0.z + this._flyP2.z) / 2,
         );
         g.ball.pos.copy(this._flyP0);
@@ -4192,6 +4448,30 @@ class PocimaMagia extends PruebaMagia {
       c.fillText(need === 0 ? '0' : (done + '/' + need), cx, 132);
     }
     this.bannerTex.needsUpdate = true;
+    // POC3 · CRONO DEDICADO (píldora grande y CERCA, a 2,6 m del jugador):
+    // dígitos enormes + barra del tiempo restante; rojo y palpitando en los
+    // 20 s finales (encargo ronda 3: «el crono no se ve»).
+    if (this.cronoCv) {
+      const cc = this.cronoCv.getContext('2d');
+      cc.clearRect(0, 0, 512, 176);
+      const pulso = alerta ? 0.72 + Math.sin(performance.now() * 0.012) * 0.28 : 1;
+      cc.fillStyle = alerta ? 'rgba(84,12,10,0.92)' : 'rgba(16,11,30,0.88)';
+      this._roundRect(cc, 16, 12, 480, 152, 34); cc.fill();
+      cc.strokeStyle = alerta
+        ? 'rgba(255,90,77,' + (0.85 * pulso).toFixed(3) + ')'
+        : 'rgba(201,166,255,0.65)';
+      cc.lineWidth = 5;
+      this._roundRect(cc, 16, 12, 480, 152, 34); cc.stroke();
+      cc.textAlign = 'center'; cc.textBaseline = 'middle';
+      cc.fillStyle = alerta ? '#ff5a4d' : '#f3ead2';
+      cc.font = '800 104px system-ui, sans-serif';
+      cc.fillText(mm + ':' + String(ss).padStart(2, '0'), 256, 76);
+      // barra fina del tiempo restante (llena → vacía)
+      const frac = Math.max(0, Math.min(1, t / (this.L.timeStart || 240)));
+      cc.fillStyle = alerta ? 'rgba(255,90,77,0.9)' : 'rgba(201,166,255,0.85)';
+      this._roundRect(cc, 60, 140, 392 * frac, 10, 5); cc.fill();
+      this.cronoTex.needsUpdate = true;
+    }
     this._bannerDirty = false;
   }
 
@@ -5138,17 +5418,17 @@ class MuroCristalMagia extends PruebaMagia {
     const fondoT = POCIMA.tex.fondo;
     if (fondoT && fondoT.image) {
       bc.drawImage(fondoT.image, 0, 0, 1024, 384);
-      const funde = (x0, y0, x1, y1) => {
+      const banda = (bx, by, bw, bh, x0, y0, x1, y1) => {
         const gr = bc.createLinearGradient(x0, y0, x1, y1);
-        gr.addColorStop(0, 'rgba(4,4,7,0)');
-        gr.addColorStop(1, 'rgba(4,4,7,1)');
+        gr.addColorStop(0, 'rgba(4,4,7,1)');
+        gr.addColorStop(1, 'rgba(4,4,7,0)');
         bc.fillStyle = gr;
-        bc.fillRect(0, 0, 1024, 384);
+        bc.fillRect(bx, by, bw, bh);
       };
-      funde(0, 0, 190, 0);
-      funde(1024, 0, 834, 0);
-      funde(0, 0, 0, 130);
-      funde(0, 384, 0, 285);
+      banda(0, 0, 190, 384, 0, 0, 190, 0);
+      banda(834, 0, 190, 384, 1024, 0, 834, 0);
+      banda(0, 0, 1024, 130, 0, 0, 0, 130);
+      banda(0, 285, 1024, 99, 0, 384, 0, 285);
     }
     this._fondoTex = new THREE.CanvasTexture(fondoCv);
     this._fondoTex.colorSpace = THREE.SRGBColorSpace;
@@ -5553,10 +5833,10 @@ class MuroCristalMagia extends PruebaMagia {
     const w = this._wandInHand;
     if (!w) return null;
     w.root.updateMatrixWorld(true);
-    const tip = new THREE.Vector3(0, 0, -w.len2).applyMatrix4(w.root.matrixWorld);
-    const q = w.mount.getWorldQuaternion(this._qTmp);
-    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(q).normalize();
-    return { pos: tip, dir };
+    w.root.getWorldQuaternion(this._qTmp);
+    const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(this._qTmp).normalize();
+    const pos = new THREE.Vector3().setFromMatrixPosition(w.root.matrixWorld).addScaledVector(dir, 0.20);
+    return { pos, dir };
   }
 
   _cameraRay() {

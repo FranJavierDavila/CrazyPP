@@ -13,10 +13,18 @@ export interface ResolvedActor {
 
 /**
  * Resuelve el actor autenticado desde la cookie web (`cpp_hub_session`)
- * o desde el token de dispositivo vinculado en Meta Quest (`x-device-sync-token`).
+ * o desde el token de dispositivo vinculado en Meta Quest (`x-device-sync-token`,
+ * o query `?deviceToken=` en GET para EventSource/SSE que no permite cabeceras).
  */
 export function resolveRequestActor(request: Request): ResolvedActor | null {
-  const deviceToken = request.headers.get("x-device-sync-token")?.trim();
+  let deviceToken = request.headers.get("x-device-sync-token")?.trim();
+  if (!deviceToken && request.method === "GET") {
+    try {
+      deviceToken = new URL(request.url).searchParams.get("deviceToken")?.trim() || "";
+    } catch {
+      deviceToken = "";
+    }
+  }
   if (deviceToken) {
     const resolved = defaultAuthStore.resolveAccountFromSyncToken(deviceToken);
     if (!resolved) return null;

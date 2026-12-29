@@ -34603,10 +34603,29 @@ class PingPongGame {
         // la placa de la música. Largo honesto: hasta el objetivo del
         // menú si lo hay; 3 m de puntero limpio si no lo hay.
         const enEstancia = !!this.inHall || !!this._arconoOn;
+        // CLUB · hover interactivo sobre la zona derecha del banner de perfil (solo si pertenece a un club)
+        let clubBannerHit = false;
+        if (this.menuOpen && this.menuPage === 'main' && !this._arconoOn && !this.champCartela &&
+            this._perfilBannerMalla && this._perfilBannerMalla.visible &&
+            this._clubBannerState && this._clubBannerState.club) {
+          const bh = muRaycaster.intersectObject(this._perfilBannerMalla, false)[0] || null;
+          if (bh && bh.uv && bh.uv.x >= 0.59 && bh.distance > 0.02) {
+            clubBannerHit = true;
+            this._clubBannerHoverUv = bh.uv.x;
+            dot.visible = true;
+            dot.position.copy(bh.point);
+          }
+        }
+        if (h === 0 || clubBannerHit) {
+          const prevCb = !!this._perfilBannerClubHover;
+          if (clubBannerHit) this._perfilBannerClubHover = true;
+          else if (h === 0) this._perfilBannerClubHover = false;
+          if (prevCb !== !!this._perfilBannerClubHover) this._perfilBanner(true);
+        }
         // FASE 210 · FIN6 · puntero SIEMPRE visible con el panel del fin
         // abierto (informe del dueño: sin láser no hay forma de APUNTAR a
         // los botones — antes sólo aparecía si ya cruzaba un rect).
-        line.visible = enEstancia || !!hit || finIdx >= 0 || finAct;
+        line.visible = enEstancia || !!hit || clubBannerHit || finIdx >= 0 || finAct;
         line.position.copy(muGrip);
         line.quaternion.copy(muQ);
         // r98 · el haz alcanza la MESA cuando es ella la que se apunta
@@ -38188,11 +38207,14 @@ class PingPongGame {
       this._perfilBannerSig = '';
       this._perfilBannerImg = new Image();
       this._perfilBannerImg.src = 'assets/ui/UI_Default/Main/clan_temporal.png';
+      this._initClubBannerState();
     }
     if (!ver) {
       if (m.visible) m.visible = false;
+      this._perfilBannerClubHover = false;
       return;
     }
+    this._refreshClubBannerStatus(false);
     // enganche ÚNICO a la panela C: ancho = el ancho FÍSICO de la panela
     // (bounding box de su geometría redondeada), alto por aspecto 1760:330
     if (m.parent !== this.menuMesh) {
@@ -38210,16 +38232,174 @@ class PingPongGame {
     const d = (this.stats && this.stats.data) || {};
     const pf = this._perfil || { pais: '', avatar: 'robot', marco: 'bronce' };
     const ia = this._icoArt || {};
+    const st = this._clubBannerState || { club: null, hasNotices: false, unreadCount: 0 };
+    const ci = this._clubBannerImgs || {};
     const sig = [__ppLang, ppPlayerName() || '', pf.pais || '', pf.avatar || '',
       pf.marco || '', (d.monedas | 0), (d.xp | 0), Math.round(d.elo || 1000),
       this._perfilBannerImg.complete,
       !!(ia.monedas && ia.monedas.complete), !!(ia.xp && ia.xp.complete),
+      st.club ? st.club.slug : '', st.club ? st.club.name : '',
+      st.club ? st.club.crestIcon : '', st.club ? st.club.division : 0,
+      st.club ? (st.club.memberCount | 0) : 0,
+      st.hasNotices ? 1 : 0, this._perfilBannerClubHover ? 1 : 0,
+      !!(ci.ins && ci.ins.complete), !!(ci.div && ci.div.complete),
+      !!(ci.msg && ci.msg.complete),
     ].join('|');
     if (sig === this._perfilBannerSig && m.visible) return;
     this._perfilBannerSig = sig;
     this._perfilBannerDibuja(m.userData.cv.getContext('2d'), d, pf);
     m.userData.tex.needsUpdate = true;
     m.visible = true;
+  }
+
+  _initClubBannerState() {
+    if (this._clubBannerState) return;
+    let cached = null;
+    try {
+      const raw = localStorage.getItem('pp_club_status_cache_v1');
+      if (raw) cached = JSON.parse(raw);
+    } catch { /* */ }
+    this._clubBannerState = {
+      club: cached && cached.club ? cached.club : null,
+      hasNotices: !!(cached && cached.hasNotices),
+      unreadCount: cached && Number.isFinite(cached.unreadCount) ? cached.unreadCount : 0,
+      lastFetch: 0,
+      loading: false,
+    };
+    const msgImg = new Image();
+    msgImg.onload = () => { this._perfilBannerSig = ''; if (this.menuOpen && this.menuPage === 'main') this._perfilBanner(true); };
+    msgImg.src = 'assets/ui/UI_Default/Main/mensaje.png';
+    this._clubBannerImgs = { ins: null, insSrc: '', div: null, divSrc: '', msg: msgImg };
+    this._ensureClubBannerEmblemImgs();
+    if (!this._clubBannerEvtBound && typeof window !== 'undefined') {
+      this._clubBannerEvtBound = true;
+      window.addEventListener('pp-club-changed', () => { this._refreshClubBannerStatus(true); });
+    }
+    this._refreshClubBannerStatus(true);
+  }
+
+  _ensureClubBannerEmblemImgs() {
+    const st = this._clubBannerState;
+    const imgs = this._clubBannerImgs;
+    if (!st || !st.club || !imgs) return;
+    const rawCrest = String(st.club.crestIcon || 'club1').trim().toLowerCase();
+    const legacyMap = { shield: 'club1', flame: 'club3', crown: 'club1', zap: 'club5', trophy: 'club4', star: 'club2' };
+    const crestId = /^club([1-9]|1[0-6])$/.test(rawCrest) ? rawCrest : (legacyMap[rawCrest] || 'club1');
+    const divN = Math.max(1, Math.min(5, Math.round(Number(st.club.division) || 5)));
+    const insSrc = `assets/club/insignias/${crestId}.png`;
+    const divSrc = `assets/club/divisions/Division${divN}.png`;
+    const redraw = () => {
+      this._perfilBannerSig = '';
+      if (this.menuOpen && this.menuPage === 'main') this._perfilBanner(true);
+    };
+    if (imgs.insSrc !== insSrc) {
+      imgs.insSrc = insSrc;
+      const im = new Image();
+      im.onload = redraw;
+      im.src = insSrc;
+      imgs.ins = im;
+    }
+    if (imgs.divSrc !== divSrc) {
+      imgs.divSrc = divSrc;
+      const im = new Image();
+      im.onload = redraw;
+      im.src = divSrc;
+      imgs.div = im;
+    }
+  }
+
+  _getClubBannerToken() {
+    try {
+      const raw = localStorage.getItem('pp_hub_link_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.deviceSyncToken) return String(parsed.deviceSyncToken);
+      }
+      const ls = window.__PP_LS_NATIVO || localStorage;
+      const slot = ls.getItem('pp_perfil_activo') || 'pp1';
+      return ls.getItem(`${slot}:pp_hub_sync_tok_v1`) || '';
+    } catch {
+      return '';
+    }
+  }
+
+  async _refreshClubBannerStatus(force = false) {
+    if (!this._clubBannerState) this._initClubBannerState();
+    const st = this._clubBannerState;
+    if (!st || st.loading || typeof fetch !== 'function') return;
+    const now = Date.now();
+    if (!force && now - st.lastFetch < 20000) return;
+    st.loading = true;
+    st.lastFetch = now;
+    try {
+      const base = (typeof window !== 'undefined' && window.PP_HUB_URL)
+        ? String(window.PP_HUB_URL).replace(/\/+$/, '') : '';
+      const token = this._getClubBannerToken();
+      const headers = token ? { 'x-device-sync-token': token } : undefined;
+      const resp = await fetch(`${base}/api/clubs`, { cache: 'no-store', credentials: 'include', headers });
+      if (!resp.ok) { st.loading = false; return; }
+      const data = await resp.json();
+      const myClub = data && Array.isArray(data.myClubs) && data.myClubs.length > 0 ? data.myClubs[0] : null;
+      if (!myClub) {
+        st.club = null;
+        st.hasNotices = false;
+        st.unreadCount = 0;
+        try { localStorage.setItem('pp_club_status_cache_v1', JSON.stringify({ club: null, hasNotices: false, unreadCount: 0 })); } catch { /* */ }
+        this._perfilBannerSig = '';
+        if (this.menuOpen && this.menuPage === 'main') this._perfilBanner(true);
+        st.loading = false;
+        return;
+      }
+      let hasNotices = false;
+      let unreadCount = 0;
+      try {
+        const nResp = await fetch(`${base}/api/notifications`, { cache: 'no-store', credentials: 'include', headers });
+        if (nResp.ok) {
+          const nJson = await nResp.json();
+          const nCnt = nJson && (nJson.unreadCount | 0);
+          if (nCnt > 0) { hasNotices = true; unreadCount += nCnt; }
+        }
+      } catch { /* */ }
+      try {
+        const dResp = await fetch(`${base}/api/clubs/${encodeURIComponent(myClub.slug)}`, { cache: 'no-store', credentials: 'include', headers });
+        if (dResp.ok) {
+          const dJson = await dResp.json();
+          const pReq = dJson && dJson.detail && Array.isArray(dJson.detail.pendingRequests) ? dJson.detail.pendingRequests.length : 0;
+          if (pReq > 0) { hasNotices = true; unreadCount += pReq; }
+        }
+      } catch { /* */ }
+      try {
+        const mResp = await fetch(`${base}/api/clubs/${encodeURIComponent(myClub.slug)}/messages?channel=general`, { cache: 'no-store', credentials: 'include', headers });
+        if (mResp.ok) {
+          const mJson = await mResp.json();
+          const msgs = mJson && Array.isArray(mJson.messages) ? mJson.messages : [];
+          if (msgs.length > 0) {
+            const lastRead = localStorage.getItem('pp_club_last_read_v1') || '';
+            const latest = msgs[msgs.length - 1];
+            if (latest && latest.createdAt && (!lastRead || latest.createdAt > lastRead)) {
+              hasNotices = true;
+              unreadCount += 1;
+            }
+          }
+        }
+      } catch { /* */ }
+      st.club = {
+        slug: myClub.slug,
+        name: myClub.name,
+        tag: myClub.tag,
+        crestIcon: myClub.crestIcon || 'club1',
+        division: myClub.division || 5,
+        memberCount: myClub.memberCount || 1,
+        maxMembers: myClub.maxMembers || 10,
+      };
+      st.hasNotices = hasNotices;
+      st.unreadCount = unreadCount;
+      try { localStorage.setItem('pp_club_status_cache_v1', JSON.stringify({ club: st.club, hasNotices, unreadCount })); } catch { /* */ }
+      this._ensureClubBannerEmblemImgs();
+      this._perfilBannerSig = '';
+      if (this.menuOpen && this.menuPage === 'main') this._perfilBanner(true);
+    } catch { /* sin red: conserva estado cacheado */ }
+    finally { st.loading = false; }
   }
 
   /** r255 · el pintor del banner: 1760×330, dos zonas (perfil · clan). */
@@ -38320,9 +38500,78 @@ class PingPongGame {
       c.fillText('XP', 950, 253);
       c.textAlign = 'left';
     }
-    // ── ZONA DERECHA · CLAN (arte temporal del dueño: SIN CLAN + candado) ──
+    // ── ZONA DERECHA · CLUB DINÁMICO (desbloqueado si pertenece a un club; candado si no) ──
+    const stC = this._clubBannerState;
     const imC = this._perfilBannerImg;
-    if (imC && imC.complete && imC.naturalWidth) {
+    if (stC && stC.club) {
+      const club = stC.club;
+      const imgs = this._clubBannerImgs || {};
+      const en = __ppLang === 'en';
+      const divN = Math.max(1, Math.min(5, Math.round(Number(club.division) || 5)));
+      const divCols = { 1: '#c026d3', 2: '#38bdf8', 3: '#f59e0b', 4: '#94a3b8', 5: '#d97736' };
+      const divCol = divCols[divN] || '#d97736';
+      rr(1048, 20, 686, 290, 18);
+      const grC = c.createLinearGradient(1048, 20, 1048, 310);
+      grC.addColorStop(0, this._perfilBannerClubHover ? 'rgba(20,46,90,0.96)' : 'rgba(13,30,62,0.92)');
+      grC.addColorStop(1, 'rgba(9,20,43,0.94)');
+      c.fillStyle = grC; c.fill();
+      c.strokeStyle = this._perfilBannerClubHover ? '#ffffff' : '#38bdf8';
+      c.lineWidth = this._perfilBannerClubHover ? 4 : 2.5;
+      c.stroke();
+
+      // Emblema compuesto (fondo oscuro + insignia + marco de división encima)
+      const ex = 1078, ey = 32, es = 184;
+      rr(ex + 10, ey + 5, es - 20, es - 22, 24);
+      c.fillStyle = '#0e1c36'; c.fill();
+      if (imgs.ins && imgs.ins.complete && imgs.ins.naturalWidth) {
+        c.drawImage(imgs.ins, ex + (es - 132) / 2, ey + 14, 132, 132);
+      }
+      if (imgs.div && imgs.div.complete && imgs.div.naturalWidth) {
+        c.drawImage(imgs.div, ex, ey, es, es);
+      }
+
+      // Nombre real del club bajo la insignia
+      c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.fillStyle = '#ffffff'; c.font = '800 26px Outfit, system-ui, sans-serif';
+      let cName = String(club.name || 'CLUB');
+      while (cName.length > 2 && c.measureText(cName).width > 224) cName = cName.slice(0, -2) + '…';
+      c.fillText(cName, ex + es / 2, 268);
+
+      // Centro: División + [TAG] + Miembros + Botón entrar
+      c.textAlign = 'left';
+      c.fillStyle = divCol; c.font = '800 22px Outfit, system-ui, sans-serif';
+      c.fillText(`${en ? 'DIVISION' : 'DIVISIÓN'} ${divN} · [${String(club.tag || 'CPP').toUpperCase()}]`, 1284, 92);
+      c.fillStyle = '#cbd5e1'; c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.fillText(`${club.memberCount || 1}/${club.maxMembers || 10} ${en ? 'Players' : 'Jugadores'}`, 1284, 134);
+      rr(1284, 174, 236, 62, 14);
+      c.fillStyle = this._perfilBannerClubHover ? '#1f8ab5' : '#166b8f'; c.fill();
+      c.strokeStyle = '#ffd257'; c.lineWidth = 3; c.stroke();
+      c.fillStyle = '#ffffff'; c.font = '800 20px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(en ? 'ENTER CLUB' : 'ENTRAR AL CLUB', 1402, 206);
+      c.textBaseline = 'alphabetic';
+
+      // Derecha: icono mensaje.png (activo y brillante si hay avisos; atenuado si no)
+      const mx = 1554, my = 86, ms = 148;
+      if (imgs.msg && imgs.msg.complete && imgs.msg.naturalWidth) {
+        c.save();
+        if (stC.hasNotices) {
+          c.shadowColor = 'rgba(255,210,87,0.82)';
+          c.shadowBlur = 22;
+          c.drawImage(imgs.msg, mx, my, ms, ms);
+        } else {
+          c.globalAlpha = 0.28;
+          try { c.filter = 'grayscale(100%)'; } catch { /* */ }
+          c.drawImage(imgs.msg, mx, my, ms, ms);
+        }
+        c.restore();
+      }
+      if (stC.hasNotices) {
+        c.fillStyle = '#ffd257'; c.font = '800 18px Outfit, system-ui, sans-serif';
+        c.textAlign = 'center';
+        c.fillText(en ? 'NOTICES' : 'AVISOS', mx + ms / 2, 266);
+      }
+    } else if (imC && imC.complete && imC.naturalWidth) {
       const zw = 700, zh = 288, zx = 1048, zy = 25;
       const k = Math.min(zw / imC.naturalWidth, zh / imC.naturalHeight);
       const w2 = imC.naturalWidth * k, h2 = imC.naturalHeight * k;
@@ -41668,6 +41917,13 @@ class PingPongGame {
       if (this.champCartela) { this._chmpPulsa(i); return; }
       const hov = this.menuHover[i];
       if (hov >= 0) this.menuClick(hov, i);   // r96: mano que pulsa (deslizadores)
+      else if (this.menuPage === 'main' && this._perfilBannerClubHover && this._clubBannerState && this._clubBannerState.club) {
+        const wantChat = (this._clubBannerHoverUv || 0) >= 0.84;
+        this.enterClub();
+        if (wantChat && this.clubSocial && typeof this.clubSocial.openChat === 'function') {
+          this.clubSocial.openChat();
+        }
+      }
       // r32 · ICONO DE LA MÚSICA del salón: con el menú abierto manda el
       // panel — la placa sólo recibe el gatillo si el rayo NO cayó en
       // ningún botón ni en la chincheta (hov < 0).
@@ -54736,6 +54992,7 @@ class PingPongGame {
       if (this.paddleMounts[k]) this.paddleMounts[k].visible = !this.tutPalaOculta && k === this.paddleHand;
     }
     if (this.rules) this.rules.message = T('club_exit_msg');
+    if (typeof this._refreshClubBannerStatus === 'function') this._refreshClubBannerStatus(true);
   }
 
   /* Volver a la cancha: recoloca el rig en su sitio, saca los muebles del

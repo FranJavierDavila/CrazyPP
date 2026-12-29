@@ -82,7 +82,7 @@ export function ClubRoomView({
   const [detail, setDetail] = useState<ClubDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [camView, setCamView] = useState<ClubCameraView>("overview");
+  const [camView, setCamView] = useState<ClubCameraView>("mesa");
   const [webglOk, setWebglOk] = useState(true);
 
   const [sideTab, setSideTab] = useState<"chat" | "members" | "news" | "invites" | "settings">("chat");
@@ -160,6 +160,8 @@ export function ClubRoomView({
       memberCount: detail.members.length,
       onlineCount: detail.presence.length,
       news: detail.news,
+      members: detail.members,
+      presence: detail.presence,
     };
 
     if (!roomSceneRef.current) {
@@ -552,7 +554,7 @@ export function ClubRoomView({
             )}
 
             <div className="absolute left-3 top-3 flex gap-1.5">
-              {(["overview", "table", "wall"] as const).map((v) => (
+              {(["relax", "mesa", "estrategia"] as const).map((v) => (
                 <button
                   key={v}
                   type="button"
@@ -567,14 +569,19 @@ export function ClubRoomView({
                   }`}
                 >
                   <Camera className="h-3 w-3" />
-                  {v === "overview" ? "Sala" : v === "table" ? "Mesa" : "Muro"}
+                  {v === "relax" ? "Relax" : v === "mesa" ? "Mesa" : "Estrategia"}
                 </button>
               ))}
             </div>
 
             <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/80 px-3 py-1 text-[11px] text-slate-200">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              {presence.length} conectados reales · {members.length} miembros
+              {presence.length} conectados · {members.length}/{club.maxMembers || 10} miembros
+            </div>
+            <div className="pointer-events-none absolute bottom-3 right-3 hidden sm:flex items-center gap-1.5 rounded-full border border-white/10 bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-300">
+              {lang === "es"
+                ? "WASD / Flechas: moverse · Arrastrar: mirar"
+                : "WASD / Arrows: move · Drag: look"}
             </div>
           </div>
 

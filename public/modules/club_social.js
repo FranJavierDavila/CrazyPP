@@ -83,17 +83,21 @@ const CONQUEST_ZONE_EXIT = 2.55;
 const CONQUEST_FOG_PUFFS = 48;
 
 const DEFAULT_ALLY_LAYOUT = [
-  { id: 'ally_bastion', type: 'bastion', x: -0.26, z: -0.46, assetSlot: 'club_fort_bastion_ally' },
-  { id: 'ally_tower_1', type: 'tower',   x: -0.40, z: -0.22, assetSlot: 'club_fort_tower_ally_1' },
-  { id: 'ally_tower_2', type: 'tower',   x:  0.34, z: -0.28, assetSlot: 'club_fort_tower_ally_2' },
-  { id: 'ally_wall_1',  type: 'wall',    x:  0.04, z: -0.22, assetSlot: 'club_fort_wall_ally_1' },
+  { id: 'ally_bastion', type: 'bastion', x: -0.22, z: -0.64, assetSlot: 'club_fort_bastion_ally' },
+  { id: 'ally_tower_1', type: 'tower',   x: -0.46, z: -0.38, assetSlot: 'club_fort_tower_ally_1' },
+  { id: 'ally_tower_2', type: 'tower',   x:  0.46, z: -0.38, assetSlot: 'club_fort_tower_ally_2' },
+  { id: 'ally_tower_3', type: 'tower',   x:  0.24, z: -0.64, assetSlot: 'club_fort_tower_ally_3' },
+  { id: 'ally_wall_1',  type: 'wall',    x: -0.18, z: -0.22, assetSlot: 'club_fort_wall_ally_1' },
+  { id: 'ally_wall_2',  type: 'wall',    x:  0.22, z: -0.22, assetSlot: 'club_fort_wall_ally_2' },
 ];
 
 const DEFAULT_RIVAL_LAYOUT = [
-  { id: 'rival_bastion', type: 'bastion', x:  0.24, z: 0.48, assetSlot: 'club_fort_bastion_rival' },
-  { id: 'rival_tower_1', type: 'tower',   x:  0.38, z: 0.24, assetSlot: 'club_fort_tower_rival_1' },
-  { id: 'rival_tower_2', type: 'tower',   x: -0.34, z: 0.30, assetSlot: 'club_fort_tower_rival_2' },
-  { id: 'rival_wall_1',  type: 'wall',    x: -0.02, z: 0.24, assetSlot: 'club_fort_wall_rival_1' },
+  { id: 'rival_bastion', type: 'bastion', x:  0.22, z: 0.64, assetSlot: 'club_fort_bastion_rival' },
+  { id: 'rival_tower_1', type: 'tower',   x:  0.46, z: 0.38, assetSlot: 'club_fort_tower_rival_1' },
+  { id: 'rival_tower_2', type: 'tower',   x: -0.46, z: 0.38, assetSlot: 'club_fort_tower_rival_2' },
+  { id: 'rival_tower_3', type: 'tower',   x: -0.24, z: 0.64, assetSlot: 'club_fort_tower_rival_3' },
+  { id: 'rival_wall_1',  type: 'wall',    x:  0.18, z: 0.22, assetSlot: 'club_fort_wall_rival_1' },
+  { id: 'rival_wall_2',  type: 'wall',    x: -0.22, z: 0.22, assetSlot: 'club_fort_wall_rival_2' },
 ];
 
 const CLUB_LEGACY_CREST_MAP = {
@@ -362,6 +366,8 @@ export class ClubSocialScene {
     // Pantallas dinamicas
     this._logoTex = null;
     this._logoLoadGen = 0;
+    this._clubNameMesh = null;
+    this._clubNameTex = null;
     this._stratTex = null;
     this._relaxCanvas = null;
     this._relaxCtx = null;
@@ -418,9 +424,32 @@ export class ClubSocialScene {
       x: 0, y: 0, z: 0, yaw: 0, headY: 1.6, seatId: null, inMatch: false, avatar3dId: 'maquina', displayName: 'Jugador',
     };
 
-    // Stream SSE opcional del Hub (presencia y muro en vivo)
+    // Stream SSE opcional del Hub (presencia, muro y chat en vivo)
     this._clubStream = null;
     this._clubStreamSlug = '';
+
+    // Chat sincronizado Hub <-> VR (0 DC cerrado, 1 DC abierto)
+    this._chatOpen = false;
+    this._chatChannel = 'general';
+    this._chatMessages = [];
+    this._chatScroll = 0;
+    this._chatDraft = '';
+    this._chatUnread = 0;
+    this._chatSseConnected = false;
+    this._chatPollTimer = null;
+    this._chatStatus = '';
+    this._chatBtnMesh = null;
+    this._chatBtnCv = null;
+    this._chatBtnTex = null;
+    this._chatMsgIcon = null;
+    this._chatPanelMesh = null;
+    this._chatPanelCv = null;
+    this._chatPanelTex = null;
+    this._chatRects = [];
+    this._chatHoverRect = -1;
+    this._chatVoiceRec = null;
+    this._chatListening = false;
+    this._chatLastReadKey = 'pp_club_last_read_v1';
 
     // Teletransporte VR y laser (renderOrder >= 9997, groupOrder = 0 — AAA-7E)
     this._arcLine = null;
@@ -477,7 +506,24 @@ export class ClubSocialScene {
     // Controles 2D escritorio
     this._keys = new Set();
     this._desktopBound = false;
-    this._onKeyDown = (e) => { if (this.active) this._keys.add(e.code); };
+    this._onKeyDown = (e) => {
+      if (!this.active) return;
+      if (this._chatOpen) {
+        if (e.key === 'Escape') { this.closeChat(); e.preventDefault(); return; }
+        if (e.key === 'Enter') { void this._sendChatMessage(this._chatDraft); e.preventDefault(); return; }
+        if (e.key === 'Backspace') { this._chatDraft = this._chatDraft.slice(0, -1); this._paintChatPanel(); e.preventDefault(); return; }
+        if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if (this._chatDraft.length < 240) {
+            this._chatDraft += e.key;
+            this._paintChatPanel();
+          }
+          e.preventDefault();
+          return;
+        }
+        return;
+      }
+      this._keys.add(e.code);
+    };
     this._onKeyUp = (e) => { this._keys.delete(e.code); };
     this._onPointerDown = (e) => this._handleDesktopClick(e);
     this._onPointerMove = (e) => this._handleDesktopHover(e);
@@ -610,6 +656,7 @@ export class ClubSocialScene {
   refreshLanguage() {
     this._paintVsAiButton();
     this._paintMirrorHeader();
+    this._updateClubNamePlaque();
     this._paintStrategyScreen();
     if (this._relaxCtx) this._paintRelaxFrame(this._relaxTimer);
   }
@@ -1029,6 +1076,66 @@ export class ClubSocialScene {
     this._wallVozBtn = mkBtn('clubVozBtn',  1.85, vozOn ? this._wallVozTexOn : this._wallVozTexOff, 'toggle_voice');
     this._lastWallMusMute = musMute;
     this._lastWallVoice = vozOn;
+    this._buildWallChatButton();
+  }
+
+  _buildWallChatButton() {
+    if (!this._chatBtnCv) {
+      this._chatBtnCv = document.createElement('canvas');
+      this._chatBtnCv.width = 256;
+      this._chatBtnCv.height = 256;
+      this._chatBtnTex = new THREE.CanvasTexture(this._chatBtnCv);
+      this._chatBtnTex.colorSpace = THREE.SRGBColorSpace;
+      this._chatBtnTex.minFilter = THREE.LinearMipmapLinearFilter;
+      this._chatBtnTex.anisotropy = 4;
+    }
+    if (!this._chatMsgIcon && typeof Image === 'function') {
+      const im = new Image();
+      im.onload = () => { this._paintWallChatButton(); };
+      im.src = 'assets/club/mensaje.png';
+      this._chatMsgIcon = im;
+    }
+    this._paintWallChatButton();
+    const btn = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.46, 0.46),
+      new THREE.MeshBasicMaterial({ map: this._chatBtnTex, transparent: true }),
+    );
+    btn.name = 'clubChatBtn';
+    btn.position.set(0.0, 1.55, -4.72);
+    btn.rotation.set(0, 0, 0);
+    btn.renderOrder = 9991;
+    btn.userData.clubAction = { type: 'toggle_chat' };
+    this.interactiveGroup.add(btn);
+    this._hitTargets.push(btn);
+    this._chatBtnMesh = btn;
+  }
+
+  _paintWallChatButton() {
+    if (!this._chatBtnCv || !this._chatBtnTex) return;
+    const c = this._chatBtnCv.getContext('2d');
+    c.clearRect(0, 0, 256, 256);
+    const im = this._chatMsgIcon;
+    if (im && im.complete && im.naturalWidth) {
+      c.drawImage(im, 14, 14, 228, 228);
+    } else {
+      c.beginPath(); c.arc(128, 128, 106, 0, Math.PI * 2);
+      c.fillStyle = '#0e3b70'; c.fill();
+      c.lineWidth = 10; c.strokeStyle = '#ffd257'; c.stroke();
+      c.fillStyle = '#ffffff';
+      c.font = '800 48px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText('CHAT', 128, 130);
+    }
+    if (this._chatUnread > 0) {
+      c.beginPath(); c.arc(204, 54, 40, 0, Math.PI * 2);
+      c.fillStyle = '#e11d48'; c.fill();
+      c.lineWidth = 6; c.strokeStyle = '#ffffff'; c.stroke();
+      c.fillStyle = '#ffffff';
+      c.font = '900 38px Outfit, system-ui, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(this._chatUnread > 9 ? '9+' : String(this._chatUnread), 204, 56);
+    }
+    this._chatBtnTex.needsUpdate = true;
   }
 
   _syncWallAudioButtons() {
@@ -1073,6 +1180,13 @@ export class ClubSocialScene {
       if (this._wallVozBtn) {
         this.interactiveGroup.add(this._wallVozBtn);
         this._hitTargets.push(this._wallVozBtn);
+      }
+      if (this._chatBtnMesh) {
+        this.interactiveGroup.add(this._chatBtnMesh);
+        this._hitTargets.push(this._chatBtnMesh);
+      }
+      if (this._chatPanelMesh && this._chatOpen) {
+        this._hitTargets.push(this._chatPanelMesh);
       }
     }
   }
@@ -1494,13 +1608,14 @@ export class ClubSocialScene {
     const cb = this.conquestBoard;
     const phase = this.getConquestPhase();
     this._conquestLastPhase = phase;
-    // Solo vemos nuestras piezas en 'prep'; el rival se revela al empezar ('live'/'results')
+    // Solo vemos nuestras 6 piezas azules en 'prep'; las 6 rojas rivales se revelan al empezar ('live'/'results')
     if (cb.allyGroup) cb.allyGroup.visible = true;
     if (cb.rivalGroup) cb.rivalGroup.visible = (phase !== 'prep');
     if (phase !== 'prep' && this._conquestDrag) this._releaseConquestPiece(true);
-    const showFx = this._conquestNear && this._conquestZoneFade > 0.02;
-    if (cb.fogGroup) cb.fogGroup.visible = (phase === 'prep' && showFx);
-    if (cb.frontierMesh) cb.frontierMesh.visible = showFx;
+    const hideInMatch = !!(this.game && this.game.clubMatchActive);
+    // Niebla SIEMPRE visible entre semana ('prep') sobre la mitad rival (mas densa al acercarse)
+    if (cb.fogGroup) cb.fogGroup.visible = (phase === 'prep' && !hideInMatch);
+    if (cb.frontierMesh) cb.frontierMesh.visible = !hideInMatch;
   }
 
   _grabConquestPiece(action, mode, handIndex = 0) {
@@ -1609,15 +1724,18 @@ export class ClubSocialScene {
       cb.zoneRingMesh.material.opacity = nearNow ? 0.85 : 0.42;
     }
 
-    const showFx = this._conquestZoneFade > 0.02;
+    const fogFade = nearNow ? Math.max(0.88, this._conquestZoneFade) : 0.88;
+    const showFrontier = !g.clubMatchActive;
     if (cb.frontierMesh) {
-      cb.frontierMesh.visible = showFx;
-      if (showFx && cb.frontierMesh.material) cb.frontierMesh.material.opacity = 0.45 * this._conquestZoneFade;
+      cb.frontierMesh.visible = showFrontier;
+      if (showFrontier && cb.frontierMesh.material) {
+        cb.frontierMesh.material.opacity = nearNow ? 0.55 : 0.35;
+      }
     }
 
-    // Niebla volumetrica SOLO visible y animada dentro del area de accion en fase 'prep'
+    // Niebla volumetrica SIEMPRE visible entre semana ('prep') sobre la mitad rival (nunca descubierta antes del torneo)
     if (cb.fogGroup) {
-      const fogOn = showFx && phase === 'prep';
+      const fogOn = !g.clubMatchActive && phase === 'prep';
       cb.fogGroup.visible = fogOn;
       if (fogOn) {
         this._conquestFogT += dt || 0.016;
@@ -1627,10 +1745,10 @@ export class ClubSocialScene {
           cb.fogBaseTex.offset.y = (t * 0.018) % 1;
         }
         if (cb.fogBaseMesh && cb.fogBaseMesh.material) {
-          cb.fogBaseMesh.material.opacity = 0.92 * this._conquestZoneFade;
+          cb.fogBaseMesh.material.opacity = (nearNow ? 0.94 : 0.88) * Math.min(1, fogFade + 0.08);
         }
         if (cb.fogPuffs) {
-          if (cb.fogPuffs.material) cb.fogPuffs.material.opacity = 0.72 * this._conquestZoneFade;
+          if (cb.fogPuffs.material) cb.fogPuffs.material.opacity = nearNow ? 0.82 : 0.72;
           const camX = this._vTmp1.x - cb.center.x;
           const camZ = this._vTmp1.z - cb.center.z;
           for (let i = 0; i < cb.fogPuffSeeds.length; i++) {
@@ -1729,6 +1847,7 @@ export class ClubSocialScene {
   _applyLogoTextureFromCanvas(cv) {
     if (!this.logoMesh) return;
     if (this._logoTex) this._logoTex.dispose();
+    if (this._clubNameTex) this._clubNameTex.dispose();
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.flipY = false;
@@ -1828,7 +1947,93 @@ export class ClubSocialScene {
         });
       }
     }
+    this._updateClubNamePlaque();
     this._paintStrategyScreen();
+  }
+
+  /** Cartela luminosa con el nombre del club situada justo encima de LOGO_CLUB (1 draw call). */
+  _updateClubNamePlaque() {
+    if (!this.loaded) return;
+    const cv = document.createElement('canvas');
+    cv.width = 1024;
+    cv.height = 168;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, 1024, 168);
+
+    _drawRoundedRect(c, 12, 12, 1000, 144, 24);
+    const bg = c.createLinearGradient(0, 12, 0, 156);
+    bg.addColorStop(0, 'rgba(10, 22, 46, 0.94)');
+    bg.addColorStop(1, 'rgba(6, 13, 28, 0.96)');
+    c.fillStyle = bg;
+    c.fill();
+    c.lineWidth = 5;
+    c.strokeStyle = '#ffd257';
+    c.stroke();
+
+    const nameStr = String(this.clubInfo.name || 'CRAZY PP CLUB').toUpperCase();
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff';
+    let fontPx = 56;
+    c.font = `900 ${fontPx}px Outfit, system-ui, sans-serif`;
+    while (fontPx > 30 && c.measureText(nameStr).width > 930) {
+      fontPx -= 3;
+      c.font = `900 ${fontPx}px Outfit, system-ui, sans-serif`;
+    }
+    c.fillText(nameStr, 512, 68);
+
+    const divNum = _resolveClubDivision(this.clubInfo.division);
+    const tagStr = String(this.clubInfo.tag || 'CPP').toUpperCase();
+    const en = _getLang() === 'en';
+    c.fillStyle = '#ffd257';
+    c.font = '800 26px Outfit, system-ui, sans-serif';
+    c.fillText(`[${tagStr}] · ${en ? 'DIVISION' : 'DIVISIÓN'} ${divNum}`, 512, 124);
+
+    if (this._clubNameTex) this._clubNameTex.dispose();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.anisotropy = 4;
+    this._clubNameTex = tex;
+
+    if (!this._clubNameMesh) {
+      this._clubNameMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.75, 0.44),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+      );
+      this._clubNameMesh.name = 'clubNamePlaque';
+      this._clubNameMesh.renderOrder = 10;
+      this.root.add(this._clubNameMesh);
+    } else {
+      this._clubNameMesh.material.map = tex;
+      this._clubNameMesh.material.needsUpdate = true;
+    }
+
+    let cx = 0.01, topY = 3.42, maxZ = -4.79;
+    if (this.logoMesh) {
+      try {
+        this.root.updateMatrixWorld(true);
+        const bbWorld = new THREE.Box3().setFromObject(this.logoMesh);
+        if (!bbWorld.isEmpty()) {
+          const inv = this._mIk1.copy(this.root.matrixWorld).invert();
+          const bbLocal = new THREE.Box3();
+          const cs = [
+            [bbWorld.min.x, bbWorld.min.y, bbWorld.min.z], [bbWorld.max.x, bbWorld.min.y, bbWorld.min.z],
+            [bbWorld.min.x, bbWorld.max.y, bbWorld.min.z], [bbWorld.max.x, bbWorld.max.y, bbWorld.min.z],
+            [bbWorld.min.x, bbWorld.min.y, bbWorld.max.z], [bbWorld.max.x, bbWorld.min.y, bbWorld.max.z],
+            [bbWorld.min.x, bbWorld.max.y, bbWorld.max.z], [bbWorld.max.x, bbWorld.max.y, bbWorld.max.z],
+          ];
+          for (const [x, y, z] of cs) bbLocal.expandByPoint(this._vTmp1.set(x, y, z).applyMatrix4(inv));
+          if (!bbLocal.isEmpty()) {
+            cx = (bbLocal.min.x + bbLocal.max.x) * 0.5;
+            topY = bbLocal.max.y;
+            maxZ = bbLocal.max.z;
+          }
+        }
+      } catch { /* fallback */ }
+    }
+    this._clubNameMesh.position.set(cx, Math.min(topY + 0.28, 4.15), maxZ + 0.05);
+    this._clubNameMesh.rotation.set(0, 0, 0);
   }
 
   setMemberSlot(slot1to10, memberOrNull) {
@@ -2073,26 +2278,61 @@ export class ClubSocialScene {
     this._relaxTex.needsUpdate = true;
   }
 
+  _getHubBaseUrl() {
+    try {
+      if (typeof window !== 'undefined' && window.PP_HUB_URL) {
+        return String(window.PP_HUB_URL).replace(/\/+$/, '');
+      }
+    } catch { /* */ }
+    return '';
+  }
+
+  _getHubSyncToken() {
+    try {
+      const ls = (typeof window !== 'undefined' && (window.__PP_LS_NATIVO || window.localStorage)) || null;
+      if (!ls) return '';
+      const rawLink = ls.getItem('pp_hub_link_v1');
+      if (rawLink) {
+        try {
+          const parsed = JSON.parse(rawLink);
+          if (parsed && parsed.deviceSyncToken) return String(parsed.deviceSyncToken);
+        } catch { /* */ }
+      }
+      const slotId = ls.getItem('pp_perfil_activo') || 'pp1';
+      return ls.getItem(`${slotId}:pp_hub_sync_tok_v1`) || '';
+    } catch {
+      return '';
+    }
+  }
+
+  _markChatReadNow() {
+    this._chatUnread = 0;
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(this._chatLastReadKey, new Date().toISOString());
+      }
+    } catch { /* */ }
+    this._paintWallChatButton();
+    try {
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('pp-club-changed'));
+      }
+    } catch { /* */ }
+  }
+
   async syncFromHub() {
     if (typeof fetch !== 'function') return false;
     try {
-      const base = (window.PP_HUB_URL || '').replace(/\/$/, '');
+      const base = this._getHubBaseUrl();
       const url = base ? `${base}/api/clubs` : '/api/clubs';
-      let syncToken = '';
-      try {
-        const ls = window.__PP_LS_NATIVO || window.localStorage;
-        if (ls) {
-          const slotId = ls.getItem('pp_perfil_activo') || 'pp1';
-          syncToken = ls.getItem(`${slotId}:pp_hub_sync_tok_v1`) || '';
-        }
-      } catch { /* localStorage no disponible */ }
+      const syncToken = this._getHubSyncToken();
       const reqHeaders = syncToken ? { 'x-device-sync-token': syncToken } : undefined;
-      const resp = await fetch(url, { cache: 'no-store', headers: reqHeaders });
+      const resp = await fetch(url, { cache: 'no-store', credentials: 'include', headers: reqHeaders });
       if (!resp.ok) return false;
       const data = await resp.json();
       const first = data && ((Array.isArray(data.myClubs) && data.myClubs[0]) || (Array.isArray(data.clubs) && data.clubs[0]));
       if (!first || !first.slug) return false;
-      const detailResp = await fetch(`${url}/${encodeURIComponent(first.slug)}`, { cache: 'no-store', headers: reqHeaders });
+      const detailResp = await fetch(`${url}/${encodeURIComponent(first.slug)}`, { cache: 'no-store', credentials: 'include', headers: reqHeaders });
       if (!detailResp.ok) return false;
       const detailJson = await detailResp.json();
       const detail = detailJson && detailJson.detail;
@@ -3267,7 +3507,414 @@ export class ClubSocialScene {
     } catch { /* la visibilidad del espejo nunca rompe el bucle */ }
   }
 
-  /* ================== STREAM SSE DEL HUB (presencia en vivo) ================== */
+  /* ================== CHAT SINCRONIZADO HUB <-> VR (0 DC cerrado, 1 DC abierto) ================== */
+
+  _buildChatPanel() {
+    if (this._chatPanelMesh) return;
+    this._chatPanelCv = document.createElement('canvas');
+    this._chatPanelCv.width = 1024;
+    this._chatPanelCv.height = 768;
+    this._chatPanelTex = new THREE.CanvasTexture(this._chatPanelCv);
+    this._chatPanelTex.colorSpace = THREE.SRGBColorSpace;
+    this._chatPanelTex.generateMipmaps = false;
+    this._chatPanelTex.minFilter = THREE.LinearFilter;
+    this._chatPanelTex.anisotropy = 4;
+
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.72, 1.28),
+      new THREE.MeshBasicMaterial({ map: this._chatPanelTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    m.name = 'clubChatPanel';
+    m.visible = false;
+    m.renderOrder = 9993;
+    m.userData.clubAction = { type: 'chat_panel' };
+    if (this.game && this.game.scene) {
+      this.game.scene.add(m);
+    }
+    this._chatPanelMesh = m;
+    this._paintChatPanel();
+  }
+
+  _positionChatPanelInFront() {
+    const g = this.game;
+    const m = this._chatPanelMesh;
+    if (!g || !m) return;
+    const cam = (g.renderer?.xr?.isPresenting && g.renderer.xr.getCamera) ? g.renderer.xr.getCamera() : g.camera;
+    if (!cam) return;
+    cam.getWorldPosition(this._vTmp1);
+    cam.getWorldQuaternion(this._qTmp);
+    this._vDir.set(0, 0, -1).applyQuaternion(this._qTmp);
+    this._vDir.y = 0;
+    if (this._vDir.lengthSq() < 1e-4) this._vDir.set(0, 0, -1);
+    this._vDir.normalize();
+    m.position.set(
+      this._vTmp1.x + this._vDir.x * 1.65,
+      THREE.MathUtils.clamp(this._vTmp1.y - 0.08, 1.15, 1.75),
+      this._vTmp1.z + this._vDir.z * 1.65,
+    );
+    m.lookAt(this._vTmp1.x, m.position.y, this._vTmp1.z);
+  }
+
+  openChat(channel) {
+    if (channel === 'general' || channel === 'announcements') {
+      this._chatChannel = channel;
+    }
+    this._buildChatPanel();
+    this._chatOpen = true;
+    this._chatScroll = 0;
+    if (this._chatPanelMesh) {
+      this._positionChatPanelInFront();
+      this._chatPanelMesh.visible = true;
+      if (!this._hitTargets.includes(this._chatPanelMesh)) {
+        this._hitTargets.push(this._chatPanelMesh);
+      }
+    }
+    this._markChatReadNow();
+    this._paintChatPanel();
+    void this._fetchChatMessages();
+    if (!this._chatPollTimer) {
+      this._chatPollTimer = setInterval(() => {
+        if (this.active && this._chatOpen && !this._chatSseConnected) {
+          void this._fetchChatMessages();
+        }
+      }, 5000);
+    }
+  }
+
+  closeChat() {
+    this._chatOpen = false;
+    this._chatHoverRect = -1;
+    if (this._chatPanelMesh) this._chatPanelMesh.visible = false;
+    if (this._chatPollTimer) {
+      clearInterval(this._chatPollTimer);
+      this._chatPollTimer = null;
+    }
+    this._stopVoiceDictation();
+  }
+
+  _stopVoiceDictation() {
+    if (this._chatVoiceRec) {
+      try { this._chatVoiceRec.stop(); } catch { /* */ }
+      this._chatVoiceRec = null;
+    }
+    this._chatListening = false;
+  }
+
+  _toggleVoiceDictation() {
+    if (this._chatListening) {
+      this._stopVoiceDictation();
+      this._paintChatPanel();
+      return;
+    }
+    const SR = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!SR) {
+      this._chatStatus = _getLang() === 'en' ? 'Voice dictation not available' : 'Dictado por voz no disponible';
+      this._paintChatPanel();
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.lang = _getLang() === 'en' ? 'en-US' : 'es-ES';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (ev) => {
+        const txt = ev && ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript;
+        if (txt) {
+          this._chatDraft = (this._chatDraft + (this._chatDraft ? ' ' : '') + String(txt)).slice(0, 240);
+          this._chatStatus = '';
+        }
+        this._chatListening = false;
+        this._paintChatPanel();
+      };
+      rec.onerror = () => { this._chatListening = false; this._paintChatPanel(); };
+      rec.onend = () => { this._chatListening = false; this._paintChatPanel(); };
+      this._chatVoiceRec = rec;
+      this._chatListening = true;
+      this._chatStatus = _getLang() === 'en' ? 'Listening…' : 'Escuchando…';
+      rec.start();
+      this._paintChatPanel();
+    } catch {
+      this._chatListening = false;
+      this._paintChatPanel();
+    }
+  }
+
+  async _fetchChatMessages() {
+    if (typeof fetch !== 'function') return false;
+    const slug = (this.clubInfo && this.clubInfo.slug) || '';
+    if (!slug || slug === 'crazypp-club') {
+      this._chatStatus = _getLang() === 'en'
+        ? 'Link your CrazyPP Hub account to sync chat.'
+        : 'Vincula tu cuenta del Hub para sincronizar el chat.';
+      this._paintChatPanel();
+      return false;
+    }
+    try {
+      const base = this._getHubBaseUrl();
+      const token = this._getHubSyncToken();
+      const headers = token ? { 'x-device-sync-token': token } : undefined;
+      const resp = await fetch(
+        `${base}/api/clubs/${encodeURIComponent(slug)}/messages?channel=${encodeURIComponent(this._chatChannel)}`,
+        { cache: 'no-store', credentials: 'include', headers },
+      );
+      if (!resp.ok) {
+        this._chatStatus = resp.status === 401
+          ? (_getLang() === 'en' ? 'Sign in / link account via QR' : 'Vincula tu cuenta con QR en el menú')
+          : (_getLang() === 'en' ? 'Could not load messages' : 'No se pudieron cargar mensajes');
+        this._paintChatPanel();
+        return false;
+      }
+      const data = await resp.json();
+      this._chatMessages = Array.isArray(data.messages) ? data.messages : [];
+      this._chatStatus = '';
+      if (this._chatOpen) this._markChatReadNow();
+      this._paintChatPanel();
+      return true;
+    } catch {
+      this._chatStatus = _getLang() === 'en' ? 'Offline' : 'Sin conexión con el Hub';
+      this._paintChatPanel();
+      return false;
+    }
+  }
+
+  async _sendChatMessage(rawText) {
+    const text = String(rawText || '').trim();
+    if (!text) return false;
+    const slug = (this.clubInfo && this.clubInfo.slug) || '';
+    if (!slug || slug === 'crazypp-club') {
+      this._chatStatus = _getLang() === 'en' ? 'Not linked to a Hub club' : 'Sin club vinculado en el Hub';
+      this._paintChatPanel();
+      return false;
+    }
+    try {
+      const base = this._getHubBaseUrl();
+      const token = this._getHubSyncToken();
+      const headers = { 'Content-Type': 'application/json', ...(token ? { 'x-device-sync-token': token } : {}) };
+      const resp = await fetch(`${base}/api/clubs/${encodeURIComponent(slug)}/messages`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({ text: text.slice(0, 500), channel: this._chatChannel, clientSource: 'vr' }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        this._chatStatus = data.error || (_getLang() === 'en' ? 'Failed to send' : 'Error enviando mensaje');
+        this._paintChatPanel();
+        return false;
+      }
+      this._chatDraft = '';
+      this._chatScroll = 0;
+      this._chatStatus = '';
+      if (data.message && !this._chatMessages.some((m) => m.id === data.message.id)) {
+        this._chatMessages.push(data.message);
+      }
+      this._markChatReadNow();
+      this._paintChatPanel();
+      try { this.game?.audio?.playOsc?.(660, 920, 0.06, 'sine', 0.08, 0); } catch { /* */ }
+      return true;
+    } catch {
+      this._chatStatus = _getLang() === 'en' ? 'Network error' : 'Error de red';
+      this._paintChatPanel();
+      return false;
+    }
+  }
+
+  _handleChatUv(uv, isClick) {
+    if (!uv || !this._chatRects.length) return false;
+    const px = uv.x * 1024;
+    const py = (1 - uv.y) * 768;
+    const idx = this._chatRects.findIndex((r) => px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h);
+    if (!isClick) {
+      if (idx !== this._chatHoverRect) {
+        this._chatHoverRect = idx;
+        this._paintChatPanel();
+      }
+      return idx >= 0;
+    }
+    if (idx < 0) return false;
+    const r = this._chatRects[idx];
+    const id = r.id;
+    if (id === 'close') { this.closeChat(); return true; }
+    if (id === 'refresh') { void this._fetchChatMessages(); return true; }
+    if (id === 'ch:general') { this._chatChannel = 'general'; this._chatScroll = 0; void this._fetchChatMessages(); return true; }
+    if (id === 'ch:announcements') { this._chatChannel = 'announcements'; this._chatScroll = 0; void this._fetchChatMessages(); return true; }
+    if (id === 'scroll:up') { this._chatScroll = Math.min(Math.max(0, this._chatMessages.length - 6), this._chatScroll + 2); this._paintChatPanel(); return true; }
+    if (id === 'scroll:down') { this._chatScroll = Math.max(0, this._chatScroll - 2); this._paintChatPanel(); return true; }
+    if (id === 'voice') { this._toggleVoiceDictation(); return true; }
+    if (id === 'send') { void this._sendChatMessage(this._chatDraft); return true; }
+    if (id === 'clear') { this._chatDraft = ''; this._paintChatPanel(); return true; }
+    if (id === 'bs') { this._chatDraft = this._chatDraft.slice(0, -1); this._paintChatPanel(); return true; }
+    if (id === 'space') { if (this._chatDraft.length < 240) this._chatDraft += ' '; this._paintChatPanel(); return true; }
+    if (id.startsWith('quick:')) { void this._sendChatMessage(id.slice(6)); return true; }
+    if (id.startsWith('key:')) {
+      if (this._chatDraft.length < 240) {
+        this._chatDraft += id.slice(4);
+        this._paintChatPanel();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  _paintChatPanel() {
+    if (!this._chatPanelCv || !this._chatPanelTex) return;
+    const c = this._chatPanelCv.getContext('2d');
+    const en = _getLang() === 'en';
+    const rects = [];
+    this._chatRects = rects;
+
+    c.clearRect(0, 0, 1024, 768);
+    _drawRoundedRect(c, 6, 6, 1012, 756, 28);
+    c.fillStyle = 'rgba(7, 14, 30, 0.96)';
+    c.fill();
+    c.lineWidth = 4;
+    c.strokeStyle = '#38bdf8';
+    c.stroke();
+
+    const addBtn = (id, x, y, w, h, label, bg, fg, border, fontPx = 19) => {
+      const idx = rects.length;
+      rects.push({ id, x, y, w, h });
+      const hov = idx === this._chatHoverRect;
+      _drawRoundedRect(c, x, y, w, h, 12);
+      c.fillStyle = hov ? '#2563eb' : bg;
+      c.fill();
+      c.lineWidth = hov ? 3 : 2;
+      c.strokeStyle = hov ? '#ffffff' : border;
+      c.stroke();
+      c.fillStyle = fg;
+      c.font = `800 ${fontPx}px Outfit, system-ui, sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(label, x + w / 2, y + h / 2 + 1);
+    };
+
+    // Cabecera
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillStyle = '#ffd257';
+    c.font = '900 26px Outfit, system-ui, sans-serif';
+    c.fillText(`CHAT · ${(this.clubInfo.name || 'CLUB').slice(0, 18)}`, 28, 44);
+
+    // Indicador SSE
+    c.fillStyle = this._chatSseConnected ? '#34d399' : '#94a3b8';
+    c.beginPath(); c.arc(445, 44, 7, 0, Math.PI * 2); c.fill();
+    c.font = '700 15px Outfit, system-ui, sans-serif';
+    c.fillText(this._chatSseConnected ? (en ? 'LIVE' : 'EN VIVO') : 'SYNC', 460, 45);
+
+    addBtn('ch:general', 540, 20, 152, 48, '#general',
+      this._chatChannel === 'general' ? '#0284c7' : '#0f172a', '#ffffff',
+      this._chatChannel === 'general' ? '#7dd3fc' : '#334155', 18);
+    addBtn('ch:announcements', 702, 20, 158, 48, en ? '#news' : '#anuncios',
+      this._chatChannel === 'announcements' ? '#0284c7' : '#0f172a', '#ffffff',
+      this._chatChannel === 'announcements' ? '#7dd3fc' : '#334155', 18);
+    addBtn('refresh', 870, 20, 62, 48, '↻', '#0f172a', '#38bdf8', '#334155', 24);
+    addBtn('close', 942, 20, 60, 48, '✕', '#7f1d1d', '#ffffff', '#f87171', 22);
+
+    // Área de mensajes
+    _drawRoundedRect(c, 22, 82, 922, 308, 16);
+    c.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    c.fill();
+    c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,0.12)'; c.stroke();
+
+    addBtn('scroll:up', 954, 82, 48, 146, '▲', '#0f172a', '#cbd5e1', '#334155', 20);
+    addBtn('scroll:down', 954, 244, 48, 146, '▼', '#0f172a', '#cbd5e1', '#334155', 20);
+
+    const visibleMax = 6;
+    const endIdx = Math.max(0, this._chatMessages.length - this._chatScroll);
+    const startIdx = Math.max(0, endIdx - visibleMax);
+    const slice = this._chatMessages.slice(startIdx, endIdx);
+
+    if (!slice.length) {
+      c.textAlign = 'center';
+      c.fillStyle = '#94a3b8';
+      c.font = '600 22px Outfit, system-ui, sans-serif';
+      c.fillText(
+        this._chatStatus || (en ? 'No messages yet. Say hi to your club!' : 'Sin mensajes aún. ¡Saluda a tu club!'),
+        482, 236,
+      );
+    } else {
+      slice.forEach((m, i) => {
+        const y = 96 + i * 48;
+        _drawRoundedRect(c, 34, y, 898, 42, 10);
+        c.fillStyle = m.clientSource === 'vr' ? 'rgba(255,210,87,0.10)' : 'rgba(56,189,248,0.10)';
+        c.fill();
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        const srcTag = m.clientSource === 'vr' ? '[VR]' : '[WEB]';
+        c.fillStyle = m.clientSource === 'vr' ? '#ffd257' : '#38bdf8';
+        c.font = '800 15px Outfit, system-ui, sans-serif';
+        c.fillText(srcTag, 46, y + 21);
+        const author = `${String(m.authorDisplayName || m.authorHandle || 'Jugador').slice(0, 14)}:`;
+        c.fillStyle = '#e2e8f0';
+        c.font = '800 17px Outfit, system-ui, sans-serif';
+        c.fillText(author, 106, y + 21);
+        const ax = Math.min(285, 114 + c.measureText(author).width);
+        c.fillStyle = '#cbd5e1';
+        c.font = '600 17px Outfit, system-ui, sans-serif';
+        let txt = String(m.text || '');
+        const maxW = 845 - ax;
+        while (txt.length > 2 && c.measureText(txt).width > maxW) txt = txt.slice(0, -2) + '…';
+        c.fillText(txt, ax, y + 21);
+        const dt = m.createdAt ? new Date(m.createdAt) : null;
+        const hhmm = (dt && !isNaN(dt.getTime())) ? dt.toTimeString().slice(0, 5) : '';
+        c.textAlign = 'right';
+        c.fillStyle = '#64748b';
+        c.font = '600 14px Outfit, system-ui, sans-serif';
+        c.fillText(hhmm, 918, y + 21);
+      });
+    }
+
+    // Frases rápidas 1-tap
+    const quicks = en
+      ? ['Hi!', 'Match?', 'At table', 'Nice!', 'GG', 'Strategy', '5 min', "Let's go!"]
+      : ['¡Hola!', '¿Partido?', 'En mesa', '¡Buena!', 'GG', 'Estrategia', 'En 5 min', '¡Vamos!'];
+    const qw = 116;
+    quicks.forEach((q, i) => {
+      addBtn(`quick:${q}`, 22 + i * (qw + 8), 402, qw, 48, q, '#132a4a', '#e0f2fe', '#0284c7', 16);
+    });
+
+    // Barra de composición + voz + enviar
+    _drawRoundedRect(c, 22, 464, 742, 56, 14);
+    c.fillStyle = '#0f172a';
+    c.fill();
+    c.lineWidth = 2; c.strokeStyle = this._chatDraft ? '#38bdf8' : '#334155'; c.stroke();
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    c.fillStyle = this._chatDraft ? '#ffffff' : '#64748b';
+    c.font = '600 22px Outfit, system-ui, sans-serif';
+    const draftShow = this._chatDraft
+      ? this._chatDraft.slice(-46) + '|'
+      : (this._chatStatus || (en ? 'Type or dictate a message…' : 'Escribe o dicta un mensaje…'));
+    c.fillText(draftShow, 38, 492);
+
+    addBtn('voice', 776, 464, 74, 56, this._chatListening ? '●' : '🎤',
+      this._chatListening ? '#b91c1c' : '#1e293b', '#ffffff', this._chatListening ? '#f87171' : '#475569', 24);
+    addBtn('send', 862, 464, 140, 56, en ? 'SEND' : 'ENVIAR', '#10b981', '#052e16', '#34d399', 22);
+
+    // Teclado QWERTY compacto para VR
+    const rows = [
+      ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
+      ['A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'Ñ'],
+      ['Z', 'X', 'C', 'V', 'B', 'N', 'M', '¿', '?', '!'],
+    ];
+    rows.forEach((row, rIdx) => {
+      const kw = 89;
+      const gap = 9;
+      const startX = 22 + (1002 - (row.length * kw + (row.length - 1) * gap)) / 2;
+      const ky = 534 + rIdx * 56;
+      row.forEach((ch, cIdx) => {
+        addBtn(`key:${ch.toLowerCase()}`, startX + cIdx * (kw + gap), ky, kw, 48, ch, '#1e293b', '#f8fafc', '#334155', 22);
+      });
+    });
+    addBtn('clear', 22, 702, 168, 50, en ? 'CLEAR' : 'LIMPIAR', '#1e293b', '#fca5a5', '#475569', 18);
+    addBtn('space', 202, 702, 470, 50, en ? 'SPACE' : 'ESPACIO', '#1e293b', '#e2e8f0', '#475569', 18);
+    addBtn('bs', 684, 702, 142, 50, '⌫', '#1e293b', '#fde68a', '#475569', 22);
+    addBtn('send', 838, 702, 164, 50, en ? 'SEND' : 'ENVIAR', '#10b981', '#052e16', '#34d399', 20);
+
+    this._chatPanelTex.needsUpdate = true;
+  }
+
+  /* ================== STREAM SSE DEL HUB (presencia y chat en vivo) ================== */
 
   _connectClubStream() {
     if (typeof EventSource !== 'function') return;
@@ -3276,20 +3923,63 @@ export class ClubSocialScene {
     if (this._clubStream && this._clubStreamSlug === slug) return;
     this._disconnectClubStream();
     try {
-      const base = (typeof window !== 'undefined' && window.PP_HUB_URL) ? window.PP_HUB_URL.replace(/\/$/, '') : '';
-      const url = base ? `${base}/api/clubs/${encodeURIComponent(slug)}/stream` : `/api/clubs/${encodeURIComponent(slug)}/stream`;
-      const es = new EventSource(url);
+      const base = this._getHubBaseUrl();
+      const token = this._getHubSyncToken();
+      const qs = token ? `?deviceToken=${encodeURIComponent(token)}` : '';
+      const url = base
+        ? `${base}/api/clubs/${encodeURIComponent(slug)}/stream${qs}`
+        : `/api/clubs/${encodeURIComponent(slug)}/stream${qs}`;
+      const es = new EventSource(url, { withCredentials: true });
       const refresh = () => { if (this.active) this.syncFromHub(); };
+      es.addEventListener('connected', () => {
+        this._chatSseConnected = true;
+        if (this._chatOpen) this._paintChatPanel();
+      });
+      es.addEventListener('message', (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (!msg || !msg.id) return;
+          if (msg.channel === this._chatChannel) {
+            if (!this._chatMessages.some((m) => m.id === msg.id)) {
+              this._chatMessages.push(msg);
+              if (this._chatMessages.length > 80) this._chatMessages = this._chatMessages.slice(-80);
+            }
+          }
+          if (!this._chatOpen) {
+            this._chatUnread += 1;
+            this._paintWallChatButton();
+            try { this.game?.audio?.playOsc?.(740, 980, 0.05, 'sine', 0.06, 0); } catch { /* */ }
+          } else {
+            this._markChatReadNow();
+            this._paintChatPanel();
+          }
+        } catch { /* */ }
+      });
+      es.addEventListener('message_deleted', (ev) => {
+        try {
+          const d = JSON.parse(ev.data);
+          if (d && d.messageId) {
+            this._chatMessages = this._chatMessages.map((m) =>
+              m.id === d.messageId ? { ...m, deletedAt: new Date().toISOString(), text: '[Mensaje eliminado por moderación]' } : m
+            );
+            if (this._chatOpen) this._paintChatPanel();
+          }
+        } catch { /* */ }
+      });
       es.addEventListener('presence', refresh);
       es.addEventListener('member_joined', refresh);
       es.addEventListener('member_left', refresh);
-      es.onerror = () => { /* degradacion silenciosa si 401/offline */ };
+      es.onerror = () => {
+        this._chatSseConnected = false;
+        if (this._chatOpen) this._paintChatPanel();
+      };
       this._clubStream = es;
       this._clubStreamSlug = slug;
     } catch { /* sin stream */ }
   }
 
   _disconnectClubStream() {
+    this._chatSseConnected = false;
     if (this._clubStream) {
       try { this._clubStream.close(); } catch { /* */ }
       this._clubStream = null;
@@ -3340,6 +4030,7 @@ export class ClubSocialScene {
       this.game.renderer.localClippingEnabled = !!this._prevLocalClip;
     }
     this._disconnectClubStream();
+    this.closeChat();
     this._mirrorActivated = false;
     this._releaseConquestPiece(true);
     if (this._mirrorAvatarRoot) this._mirrorAvatarRoot.visible = false;
@@ -3464,6 +4155,12 @@ export class ClubSocialScene {
       return true;
     }
 
+    if (action.type === 'toggle_chat') {
+      if (this._chatOpen) this.closeChat();
+      else this.openChat();
+      return true;
+    }
+
     if (action.type === 'paddle') {
       this._equippedSlot = action.slot;
       const def = action.def;
@@ -3513,6 +4210,7 @@ export class ClubSocialScene {
     const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
     if (hits.length > 0 && hits[0].object.userData.clubAction) {
       const act = hits[0].object.userData.clubAction;
+      if (act.type === 'chat_panel') return this._handleChatUv(hits[0].uv, true);
       if (act.type === 'conquest_piece') return this._grabConquestPiece(act, 'vr', handIndex);
       return this._activateAction(act);
     }
@@ -3557,6 +4255,9 @@ export class ClubSocialScene {
     }
     const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
     this._hoveredHit = (hits.length > 0 && hits[0].object.userData.clubAction) ? hits[0].object : null;
+    if (this._chatOpen && hits.length > 0 && hits[0].object === this._chatPanelMesh) {
+      this._handleChatUv(hits[0].uv, false);
+    }
   }
 
   _handleDesktopClick(ev) {
@@ -3575,7 +4276,8 @@ export class ClubSocialScene {
     const hits = this._raycaster.intersectObjects(this._getVisibleHitTargets(), false);
     if (hits.length > 0 && hits[0].object.userData.clubAction) {
       const act = hits[0].object.userData.clubAction;
-      if (act.type === 'conquest_piece') this._grabConquestPiece(act, 'desktop', 0);
+      if (act.type === 'chat_panel') this._handleChatUv(hits[0].uv, true);
+      else if (act.type === 'conquest_piece') this._grabConquestPiece(act, 'desktop', 0);
       else this._activateAction(act);
     }
   }
@@ -3796,6 +4498,22 @@ export class ClubSocialScene {
     if (this._vsAiBtn) this._vsAiBtn.scale.setScalar(this._hoveredHit === this._vsAiBtn ? 1.08 : 1.0);
     if (this._wallMusBtn) this._wallMusBtn.scale.setScalar(this._hoveredHit === this._wallMusBtn ? 1.08 : 1.0);
     if (this._wallVozBtn) this._wallVozBtn.scale.setScalar(this._hoveredHit === this._wallVozBtn ? 1.08 : 1.0);
+    if (this._chatBtnMesh) this._chatBtnMesh.scale.setScalar(this._hoveredHit === this._chatBtnMesh ? 1.08 : 1.0);
+    if (this._chatOpen && this._hoveredHit === this._chatPanelMesh && this.game?.renderer?.xr?.isPresenting) {
+      for (let h = 0; h < 2; h++) {
+        const ray = this.game.rays && this.game.rays[h];
+        if (!ray || !(this.game.connected && this.game.connected[h])) continue;
+        ray.getWorldPosition(this._vOrigin);
+        ray.getWorldQuaternion(this._qTmp);
+        this._vDir.set(0, 0, -1).applyQuaternion(this._qTmp).normalize();
+        this._raycaster.set(this._vOrigin, this._vDir);
+        const chHits = this._raycaster.intersectObject(this._chatPanelMesh, false);
+        if (chHits.length > 0) {
+          this._handleChatUv(chHits[0].uv, false);
+          break;
+        }
+      }
+    }
     this._sampleHandGestures(dt);
     this._updateConquestBoard(dt);
     this._updateAvatarMirror(dt);
@@ -4000,6 +4718,7 @@ export class ClubSocialScene {
     this.exit();
     this._disconnectClubStream();
     if (this._logoTex) this._logoTex.dispose();
+    if (this._clubNameTex) this._clubNameTex.dispose();
     if (this._stratTex) this._stratTex.dispose();
     if (this._relaxTex) this._relaxTex.dispose();
     if (this._vsAiTex) this._vsAiTex.dispose();
@@ -4008,6 +4727,14 @@ export class ClubSocialScene {
     if (this._wallMusTexOff) this._wallMusTexOff.dispose();
     if (this._wallVozTexOn) this._wallVozTexOn.dispose();
     if (this._wallVozTexOff) this._wallVozTexOff.dispose();
+    if (this._chatBtnTex) this._chatBtnTex.dispose();
+    if (this._chatPanelTex) this._chatPanelTex.dispose();
+    if (this._chatPanelMesh && this._chatPanelMesh.parent) {
+      this._chatPanelMesh.parent.remove(this._chatPanelMesh);
+      this._chatPanelMesh.geometry?.dispose();
+      this._chatPanelMesh.material?.dispose();
+      this._chatPanelMesh = null;
+    }
     if (this._mirrorHeaderTex) this._mirrorHeaderTex.dispose();
     if (this._mirrorBgTex) this._mirrorBgTex.dispose();
     if (this._mirrorGlassTex) this._mirrorGlassTex.dispose();

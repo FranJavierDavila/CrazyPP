@@ -362,6 +362,7 @@ function createHubLinkController() {
           migratedInitial: false,
         };
         saveLinkState(linkState);
+        try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pp-club-changed')); } catch { /* */ }
         activeQr = null;
         statusKind = 'ok';
         statusMsg = isEn()
@@ -495,6 +496,7 @@ function createHubLinkController() {
         migratedInitial: true,
         lastCoins: data.coinsBalance,
       });
+      try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pp-club-changed')); } catch { /* */ }
 
       busy = false;
       statusKind = 'ok';
@@ -561,6 +563,7 @@ function createHubLinkController() {
     activeQr = null;
     safeRemove(LINK_KEY);
     safeRemove(PENDING_KEY);
+    try { if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('pp-club-changed')); } catch { /* */ }
     statusKind = 'ok';
     statusMsg = isEn()
       ? 'Profile unlinked. Local progress preserved.'

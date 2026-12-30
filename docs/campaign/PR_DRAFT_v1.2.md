@@ -1,6 +1,6 @@
 # PR Draft: Campaña de Clubs v1.2.0 (`feat/club-campaign-v1-2` → `main`)
 
-> **Estado:** Borrador listo para revisión y QA manual en Meta Quest 3. **NO hacer merge** hasta completar el guion ejecutable [QA_QUEST3_RUNBOOK.md](QA_QUEST3_RUNBOOK.md) y la checklist de la sección 5 de [CHANGELOG_IMPL.md](CHANGELOG_IMPL.md).
+> **Estado:** Borrador listo para revisión y QA manual en Meta Quest 3. **NO hacer merge** hasta completar [QA_QUEST3_RUNBOOK.md](QA_QUEST3_RUNBOOK.md) / [QA_QUEST3_RESULTS.md](QA_QUEST3_RESULTS.md) y la checklist de la sección 5 de [CHANGELOG_IMPL.md](CHANGELOG_IMPL.md). Especificación artística 3D (A3): [ART_BUILD_SPEC_v1.2.md](ART_BUILD_SPEC_v1.2.md).
 
 ## Resumen de arquitectura v1.2.0
 Implementación completa de extremo a extremo de la **Campaña de Clubs v1.2.0** sobre **SQLite 3** (`node:sqlite` `DatabaseSync`, cero dependencias externas nuevas), integrada en el servidor real detrás del feature flag **`CAMPAIGN_V1_2_ENABLED`** (**apagado por defecto**: `false` si no está definido).
@@ -36,9 +36,11 @@ Implementación completa de extremo a extremo de la **Campaña de Clubs v1.2.0**
 - `178fae5c` — `feat(campaign): wire ws handlers, scheduler and integration tests`
 - `839fb261` — `feat(campaign): add client state store, damage preview and qa checklist`
 - `454eae7c` — `test(campaign): harden salvo-grace contention, bridge check and pr draft`
-- *(Fase 10)* — `docs(campaign): add quest3 qa runbook and finalize pr draft`
+- `7c6b9269` — `docs(campaign): add quest3 qa runbook and finalize pr draft`
+- `8b72c1fb` — `Merge branch 'main' into feat/club-campaign-v1-2` *(alineación limpia con `d02d82fa` `3.19.34-NETFIX6` sin conflictos)*
+- *(Post-Fase 10)* — `docs(campaign): add quest3 qa results template and v1.2 art build spec`
 
-*(Nota de auditoría: `main` avanzó un commit `d02d82fa` `3.19.34-NETFIX6` después de `merge-base` `9479afa6` tocando únicamente `public/PAGES-VERSION.txt`, `public/game.html` y `public/sw.js`. El diff real del PR `main...HEAD` contiene 46 archivos y **0** cambios en `public/`, `.env*` o `package*.json`.)*
+*(Nota de auditoría: tras el merge limpio `8b72c1fb`, `git diff --name-only main..HEAD` contiene **0** cambios en `public/`, `.env*` o `package*.json`.)*
 
 ## Resultados verificados
 - `node tests/campaign/validate-schemas.mjs` → **exit 0** (`ALL_SCHEMA_VALIDATIONS_OK`: 6 schemas, 9 semillas + `art_pipeline_manifest.json`, 5 niveles de herencia, 7 checks negativos).

@@ -275,22 +275,13 @@ export class TableSim {
         this.ball.spin.set(res.spinC[0], res.spinC[1], res.spinC[2]);
         this.ball.__netZ = res.posC[2];
 
-        // Avance rápido de física (now - tHit) con tope 0.25 s
-        const advSec = Math.max(0, Math.min(0.25, (nowMs - this.lastHitTMs) / 1000));
-        if (advSec > 0.001) {
-          const dummyEvs: any[] = [];
-          this.legacy.stepPhysics(advSec, this.ball, [], dummyEvs);
-        }
-        this.history.push(nowMs, this.ball.pos, this.ball.vel, this.ball.spin);
-
+        // Transición de reglas ANTES del avance rápido para no perder botes de saque en advSec
+        let hitIntents: any[] | undefined;
         if (kind === 1) {
           this.rules.beginServeRally(peer.side === 'A' ? 'player' : 'ai');
           this.lastCrossSentRally = -1;
         } else {
-          const intents = this.rules.registerPaddleHit(peer.side === 'A' ? 'player' : 'ai');
-          if (intents && intents.length > 0) {
-            this.processRuleIntents(intents);
-          }
+          hitIntents = this.rules.registerPaddleHit(peer.side === 'A' ? 'player' : 'ai');
         }
 
         // Reenvía el HIT al rival con coordenadas en su marco y tHit original
@@ -303,6 +294,26 @@ export class TableSim {
           v: res.velC,
           s: res.spinC,
         });
+
+        if (hitIntents && hitIntents.length > 0) {
+          this.processRuleIntents(hitIntents);
+        }
+
+        // Avance rápido de física (now - tHit, wrap-safe) con tope 0.25 s
+        const { wrapDiff, u32 } = this.legacy.PPNET;
+        const rawAdvMs = wrapDiff(u32(nowMs), u32(this.lastHitTMs));
+        const advSec = Math.max(0, Math.min(0.25, rawAdvMs / 1000));
+        if (advSec > 0.001 && this.rules.state === 'rally' && !this.ball.frozen) {
+          const advEvs: any[] = [];
+          this.legacy.stepPhysics(advSec, this.ball, [], advEvs);
+          if (advEvs.length > 0) {
+            const advIntents = this.rules.handleEvents(advEvs);
+            if (advIntents && advIntents.length > 0) {
+              this.processRuleIntents(advIntents);
+            }
+          }
+        }
+        this.history.push(nowMs, this.ball.pos, this.ball.vel, this.ball.spin);
       } else if (ev.t === VP.EV.HANDOFF) {
         if (this.variant === 'duelos' && Array.isArray(ev.p) && Array.isArray(ev.v)) {
           const rivalSide: TeamSide = peer.side === 'A' ? 'B' : 'A';

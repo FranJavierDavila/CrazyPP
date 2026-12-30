@@ -20,6 +20,7 @@ export class Session {
 
   avatar3d = 'basico';
   palaSkin = '';
+  hallProfile?: Record<string, unknown>;
 
   // Buffer reutilizable para prefijar canal en WS binario sin allocations por paquete
   private readonly wsTxBuf = new Uint8Array(1 + 1400);

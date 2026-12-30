@@ -1,6 +1,6 @@
 /* CRAZY PING PONG · MOD90 · net_server.js (generado desde /client — NO editar) */
 
-// ../client/src/remoteRoster.ts
+// client/src/remoteRoster.ts
 function lerp(a, b, k) {
   return a + (b - a) * k;
 }
@@ -148,7 +148,7 @@ var RemoteRoster = class {
   }
 };
 
-// ../shared/src/constants.ts
+// shared/src/constants.ts
 var TABLE_TOP_Y = 0.76;
 var LOBBY_PROTO = 1;
 var WS_BIN_CHANNEL = {
@@ -156,7 +156,7 @@ var WS_BIN_CHANNEL = {
   EXT: 2
 };
 
-// ../shared/src/extPacket.ts
+// shared/src/extPacket.ts
 var EXT_NIBBLE = 160;
 var EXT_TYPE = {
   ROSTER_POSES: 1,
@@ -271,10 +271,10 @@ function decodeBallStateExt(buf, out) {
   return t;
 }
 
-// ../client/src/serverLink.ts
+// client/src/serverLink.ts
 import { NetLink, PPNET } from "./net_engine.js";
 
-// ../client/src/voice.ts
+// client/src/voice.ts
 var VoiceMesh = class {
   constructor(sendSignal, getIceServers, isInXR = () => false) {
     this.sendSignal = sendSignal;
@@ -480,7 +480,7 @@ var VoiceMesh = class {
   }
 };
 
-// ../client/src/wsTransport.ts
+// client/src/wsTransport.ts
 var WsTransport = class {
   constructor(url, clientName, clientBuild, events) {
     this.url = url;
@@ -670,7 +670,7 @@ var WsTransport = class {
   }
 };
 
-// ../client/src/serverLink.ts
+// client/src/serverLink.ts
 function resolveServerUrl() {
   try {
     if (typeof location !== "undefined" && location.search) {
@@ -716,6 +716,7 @@ var ServerLink = class extends NetLink {
     this.voice = null;
     this.roster = new RemoteRoster();
     this.rivalSid = "";
+    this._srvSide = "";
     this.mdVariant = "match";
   }
   available() {
@@ -818,6 +819,12 @@ var ServerLink = class extends NetLink {
           if (other) {
             this.rivalSid = other.sid;
             this._guestNames?.set?.(other.sid, other.name);
+            if (other.name) {
+              try {
+                this.game?.onPeerName?.(other.name);
+              } catch {
+              }
+            }
             if (other.avatar3d) {
               try {
                 this.game?.onPeerAvatar3D?.(other.avatar3d);
@@ -829,6 +836,7 @@ var ServerLink = class extends NetLink {
         break;
       }
       case "room.ready": {
+        this._srvSide = msg.side;
         this.role = "guest";
         this.owner = "host";
         this.online = true;
@@ -954,6 +962,7 @@ var ServerLink = class extends NetLink {
           t: "room.join",
           code: cleanCode,
           sp: typeof this.game?.palaSkinPropia === "function" ? this.game.palaSkinPropia() : "clasica",
+          hp: typeof this.game?.hallProfile === "function" ? this.game.hallProfile() : void 0,
           av3: typeof this.game?.miAvatar3DId === "function" ? this.game.miAvatar3DId() : "basico"
         });
       };
@@ -1174,6 +1183,7 @@ var ServerLink = class extends NetLink {
     this.voice = null;
     this.icePromise = null;
     this.conn = null;
+    this._srvSide = "";
     this.roster.clear();
     if (this.game?.rules) {
       this.game.rules._srvAuth = false;
@@ -1196,7 +1206,7 @@ var ServerLink = class extends NetLink {
   }
 };
 
-// ../client/src/index.ts
+// client/src/index.ts
 var _T = null;
 var _DIMS = null;
 function initServerNet({ T, DIMS } = {}) {

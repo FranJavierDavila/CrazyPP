@@ -40,7 +40,7 @@ export interface SocialResponse {
   body: Record<string, unknown>;
 }
 
-const PRESENCE_TTL_MS = 90_000;
+const PRESENCE_TTL_MS = 45_000;
 const INVITE_TTL_MS = 10 * 60_000;
 const MAX_INVITES_PER_PLAYER = 8;
 const MAX_LIST_PLAYERS = 30;

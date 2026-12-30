@@ -238,6 +238,9 @@ export class V2HostAdapter {
         peer.clientBuild = typeof m.b === 'string' ? m.b : '';
         if (typeof m.av3 === 'string' && m.av3) peer.session.avatar3d = m.av3.slice(0, 24);
         if (typeof m.sp === 'string' && m.sp) peer.session.palaSkin = m.sp.slice(0, 24);
+        if (m.hp && typeof m.hp === 'object' && !Array.isArray(m.hp)) {
+          peer.session.hallProfile = m.hp as Record<string, unknown>;
+        }
 
         const rival = getRivalMeta(peer);
         peer.session.sendRel({
@@ -248,15 +251,19 @@ export class V2HostAdapter {
           b: peer.clientBuild,
           sk: roomCreatorMeta.sk || '',
           sp: rival.sp || '',
-          hp: roomCreatorMeta.hp || null,
+          hp: rival.hp || null,
+          hpFromRival: true,
           av3: rival.av3 || 'basico',
         });
 
-        // Garantiza avatar 3D del rival aunque el otro peer enviara hello2 primero
-        if (peer.session.avatar3d) {
-          for (const other of this.peers.values()) {
-            if (other.side !== peer.side && other.helloDone) {
+        // Garantiza avatar 3D y perfil de marcador del rival aunque el otro peer enviara hello2 primero
+        for (const other of this.peers.values()) {
+          if (other.side !== peer.side && other.helloDone) {
+            if (peer.session.avatar3d) {
               other.session.sendRel({ k: 'av3', id: peer.session.avatar3d });
+            }
+            if (peer.session.hallProfile) {
+              other.session.sendRel({ k: 'hp', hp: peer.session.hallProfile });
             }
           }
         }

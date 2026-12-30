@@ -66,7 +66,7 @@ export interface RoomCreatePayload {
 export type ClientControlMsg =
   | { t: 'hello'; proto: number; build?: string; name?: string; resume?: string }
   | ({ t: 'room.create' } & RoomCreatePayload)
-  | { t: 'room.join'; code: string; role?: MemberRole; sp?: string; av3?: string }
+  | { t: 'room.join'; code: string; role?: MemberRole; sp?: string; av3?: string; hp?: Record<string, unknown> }
   | { t: 'room.leave' }
   | { t: 'room.lookup'; code: string }
   | { t: 'room.watch'; table: number }
@@ -207,6 +207,7 @@ export function parseClientControlMsg(raw: string): ClientControlMsg | null {
         role,
         sp: sanitizeShortStr(obj.sp),
         av3: sanitizeShortStr(obj.av3),
+        hp: isRecord(obj.hp) ? obj.hp : undefined,
       };
     }
     case 'room.leave':

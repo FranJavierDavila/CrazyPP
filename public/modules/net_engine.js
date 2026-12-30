@@ -2008,7 +2008,14 @@ export class NetLink {
         // HELLO v2 — el invitado lo sanea en onPeerHall y su hall se viste
         // con EL DEL ANFITRIÓN. Builds viejos no lo envían y NUNCA lo leen.
         try {
-          if (m.hp && typeof m.hp === 'object') this.game?.onPeerHall?.(m.hp);
+          if (m.hp && typeof m.hp === 'object' && !(this._srvSide === 'A' && !m.hpFromRival)) {
+            this.game?.onPeerHall?.(m.hp);
+          }
+          if (!this._p2p && typeof this.isServerTransport === 'function' && this.isServerTransport() &&
+              this.game && typeof this.game.hallProfile === 'function') {
+            const myHp = this.game.hallProfile();
+            if (myHp && typeof myHp === 'object') this.sendRel({ k: 'hp', hp: myHp });
+          }
         } catch { /* cosmético: jamás rompe el enlace */ }
         // Fase B · AVATAR 3D equipado por el peer (opcional · JSON tolerante)
         try {
@@ -2028,6 +2035,12 @@ export class NetLink {
         // Fase B · cambio de avatar 3D en caliente del peer
         try {
           if (typeof m.id === 'string' && m.id) this.game?.onPeerAvatar3D?.(m.id);
+        } catch { /* cosmético */ }
+        break;
+      }
+      case 'hp': {
+        try {
+          if (m.hp && typeof m.hp === 'object') this.game?.onPeerHall?.(m.hp);
         } catch { /* cosmético */ }
         break;
       }
@@ -2487,7 +2500,8 @@ export class NetLink {
     // cuando el enlace va sano (túnel capado a 30 · T4, o directo a 60) —
     // la bola que ve el RIVAL fluye con el mismo ritmo que el enlace aguanta.
     const snapHz = this._poseHz >= PPNET.VP.POSE_HZ ? 30 : PPNET.VP.SNAP_HZ;
-    if (this._ball.mine && (this._ball.state === 'own' || this._ball.state === 'auth')) {
+    const srvMode = !this._p2p && typeof this.isServerTransport === 'function' && this.isServerTransport();
+    if (!srvMode && this._ball.mine && (this._ball.state === 'own' || this._ball.state === 'auth')) {
       this._snapAcc += dt;
       if (this._snapAcc >= 1 / snapHz) {
         this._snapAcc = 0;
@@ -3567,6 +3581,55 @@ export class NetLink {
     for (const ev of evs) this._applyFastEv(ev, g);
   }
 
+  _predictBallForward(p, v, s, dtSec, writeSpin = false) {
+    if (!(dtSec > 0.001)) return;
+    let pb = this._predBall;
+    if (!pb) {
+      pb = {
+        pos: new THREE.Vector3(),
+        vel: new THREE.Vector3(),
+        spin: new THREE.Vector3(),
+        __ghost: true,
+        __ppAcc: 0,
+      };
+      this._predBall = pb;
+    }
+    const predEvs = this._predEvs || (this._predEvs = []);
+    pb.pos.copy(p);
+    pb.vel.copy(v);
+    if (s) pb.spin.copy(s);
+    else pb.spin.set(0, 0, 0);
+    pb.__ppAcc = 0;
+    predEvs.length = 0;
+    stepPhysics(dtSec, pb, [], predEvs);
+    predEvs.length = 0;
+    p.copy(pb.pos);
+    v.copy(pb.vel);
+    if (writeSpin && s) s.copy(pb.spin);
+  }
+
+  _addVisOff(dx, dy, dz, ms = 85) {
+    let ox = dx, oy = dy, oz = dz;
+    const cur = this._visOff;
+    if (cur && cur.t > 0 && cur.ms > 0) {
+      const k = Math.pow(Math.max(0, cur.t / cur.ms), 1.4);
+      ox += cur.x * k;
+      oy += cur.y * k;
+      oz += cur.z * k;
+    }
+    const mag = Math.hypot(ox, oy, oz);
+    if (mag > 0.35 && mag > 0) {
+      const sc = 0.35 / mag;
+      ox *= sc; oy *= sc; oz *= sc;
+    }
+    if (cur) {
+      cur.x = ox; cur.y = oy; cur.z = oz;
+      cur.ms = ms; cur.t = ms;
+    } else {
+      this._visOff = { x: ox, y: oy, z: oz, ms, t: ms };
+    }
+  }
+
   _applyFastEv(ev, g) {
     // v3.7.2-NETAAA · T3 · SECUENCIA MONÓTONA hitSeq: el `id` del evento es
     // el correlativo de SESIÓN (jamás se resetea con el saque, al contrario
@@ -3617,22 +3680,33 @@ export class NetLink {
         // (marco compartido); el 1v1 lee el wire tal cual (convención r81).
         const p = this.dbRaw ? NetLink.posInvolucra(ev.p) : NetLink.posFromNetArr(ev.p);
         const v = this.dbRaw ? NetLink.vecInvolucra(ev.v) : NetLink.vecFromNetArr(ev.v);
-        // r43 · CONVERGENCIA EN EL MOMENTO DE LA VERDAD (informe del dueño:
-        // «puntos que yo veo como fallos el anfitrión los vio como buenos,
-        // como si el cálculo de la mesa estuviese desplazado durante
-        // momentos del juego»): el fantasma integra SU física local y los
-        // SNAP la corrigen con un lerp blando (0,25) — sobre la MESA, donde
-        // se juzga el bote bueno/fallo, unos pocos cm de divergencia cambian
-        // la PERCEPCIÓN del punto. Dentro del rectángulo de mesa y bajo la
-        // altura de juicio, la corrección se endurece (0,62/0,38): el dueño
-        // VE lo mismo que juzga el árbitro del emisor. Fuera de la mesa
-        // sigue el lerp suave de siempre (nada de teleports perceptibles).
-        const D = DIMS;
-        const enJuicio = Math.abs(p.x) <= D.tableHalfWidth + 0.30 &&
-          Math.abs(p.z - D.tableCenterZ) <= D.tableHalfLength + 0.30 &&
-          p.y <= D.tableTopY + 0.42;
-        g.ball.pos.lerp(p, enJuicio ? 0.62 : 0.25);
-        g.ball.vel.lerp(v, enJuicio ? 0.38 : 0.12);
+        // Compensar latencia unidireccional (wrap-safe) antes de comparar
+        const rawAge = (typeof ev.tSnap === 'number' && Number.isFinite(ev.tSnap))
+          ? PPNET.wrapDiff(PPNET.u32(nowH), ev.tSnap) : 0;
+        const ageSec = Math.max(0, Math.min(0.12, rawAge / 1000));
+        if (ageSec > 0.001) {
+          this._predictBallForward(p, v, g.ball.spin, ageSec, false);
+        }
+        const err = g.ball.pos.distanceTo(p);
+        if (err < 0.04) {
+          // Banda muerta de 4 cm: evita micro-tirones a 30 Hz
+          if (err > 0.015) g.ball.vel.lerp(v, 0.08);
+        } else if (err <= 0.45) {
+          const ox = g.ball.pos.x, oy = g.ball.pos.y, oz = g.ball.pos.z;
+          const D = DIMS;
+          const enJuicio = Math.abs(p.x) <= D.tableHalfWidth + 0.30 &&
+            Math.abs(p.z - D.tableCenterZ) <= D.tableHalfLength + 0.30 &&
+            p.y <= D.tableTopY + 0.42;
+          const kP = enJuicio ? 0.28 : 0.16;
+          const kV = enJuicio ? 0.22 : 0.12;
+          g.ball.pos.lerp(p, kP);
+          g.ball.vel.lerp(v, kV);
+          this._addVisOff(ox - g.ball.pos.x, oy - g.ball.pos.y, oz - g.ball.pos.z, 85);
+        } else {
+          g.ball.pos.copy(p);
+          g.ball.vel.copy(v);
+          this._visOff = null;
+        }
       }
       return;
     }
@@ -3753,32 +3827,43 @@ export class NetLink {
       // v3.7.2-NETAAA · T3: traspaso aceptado → bola viva y visible.
       g.ball.frozen = false;
       if (g.ballMesh) g.ballMesh.visible = true;
-      const mineNet = this._stateNet(g.ball.pos);
-      const corr = this._ball.onHandoff(ev, mineNet, nowH);
+      const p = this.dbRaw ? NetLink.posInvolucra(ev.p) : NetLink.posFromNetArr(ev.p);
+      const vl = this.dbRaw ? NetLink.vecInvolucra(ev.v) : NetLink.vecFromNetArr(ev.v);
+      const sl = this.dbRaw ? NetLink.spinInvolucra(ev.s) : NetLink.spinFromNetArr(ev.s);
+      const rawCross = (typeof ev.tCross === 'number' && Number.isFinite(ev.tCross))
+        ? PPNET.wrapDiff(PPNET.u32(nowH), ev.tCross) : 0;
+      const dtCross = Math.max(0, Math.min(0.12, rawCross / 1000));
+      if (dtCross > 0.001) {
+        this._predictBallForward(p, vl, sl, dtCross, true);
+      }
+      // Comparar en el MISMO marco local del receptor (Y relativa a mesa)
+      const T_Y = DIMS.tableTopY;
+      const mineLoc = this._mineLocBuf || (this._mineLocBuf = [0, 0, 0]);
+      mineLoc[0] = g.ball.pos.x; mineLoc[1] = g.ball.pos.y - T_Y; mineLoc[2] = g.ball.pos.z;
+      const evLoc = this._evLocBuf || (this._evLocBuf = [0, 0, 0]);
+      evLoc[0] = p.x; evLoc[1] = p.y - T_Y; evLoc[2] = p.z;
+      const evForAuth = { shot: ev.shot, tCross: ev.tCross, p: evLoc };
+      const corr = this._ball.onHandoff(evForAuth, mineLoc, nowH);
       if (this._stats) {
         const errCm = Math.round((corr.err || 0) * 100);
         this._stats.lastCorrCm = errCm;
         if (errCm > (this._stats.maxCorrCm || 0)) this._stats.maxCorrCm = errCm;
       }
       if (corr.kind === 'smooth' && corr.vec) {
-        const p = this.dbRaw ? NetLink.posInvolucra(ev.p) : NetLink.posFromNetArr(ev.p);
-        const vl = this.dbRaw ? NetLink.vecInvolucra(ev.v) : NetLink.vecFromNetArr(ev.v);
-        const sl = this.dbRaw ? NetLink.spinInvolucra(ev.s) : NetLink.spinFromNetArr(ev.s);
-        g.ball.pos.copy(p);     // r81: Vector3 — copy, no indexado
+        g.ball.pos.copy(p);
         g.ball.vel.copy(vl);
         g.ball.spin.copy(sl);
-        // absorber el salto en lo visual (decae en 80 ms)
-        this._visOff = { x: -corr.vec[0], y: -corr.vec[1], z: -corr.vec[2],
-          ms: corr.ms, t: corr.ms };
+        // absorber el salto en lo visual: old - new = +corr.vec (decae en 80 ms)
+        this._addVisOff(corr.vec[0], corr.vec[1], corr.vec[2], corr.ms);
       } else if (corr.kind === 'snap') {
-        const p = this.dbRaw ? NetLink.posInvolucra(ev.p) : NetLink.posFromNetArr(ev.p);
-        const vl = this.dbRaw ? NetLink.vecInvolucra(ev.v) : NetLink.vecFromNetArr(ev.v);
-        const sl = this.dbRaw ? NetLink.spinInvolucra(ev.s) : NetLink.spinFromNetArr(ev.s);
-        g.ball.pos.copy(p);     // r81: Vector3 — copy, no indexado
+        g.ball.pos.copy(p);
         g.ball.vel.copy(vl);
         g.ball.spin.copy(sl);
+        this._visOff = null;
         this._stats.corrSnap++;
       } else {
+        g.ball.vel.lerp(vl, 0.35);
+        g.ball.spin.lerp(sl, 0.35);
         this._stats.corrNone++;
       }
       if (corr.kind === 'smooth') this._stats.corrSmooth++;
@@ -4081,6 +4166,7 @@ export class NetLink {
     if (this._helloTO) { window.clearTimeout(this._helloTO); this._helloTO = null; }   // r122: no matar la sesión NUEVA en reconexión rápida
     this.voiceState = 'off';
     this.owner = 'host';
+    this._srvSide = '';
     // r130·4 · FIX #9: invalida el sello de sesión — los vuelos asíncronos
     // (_v2Offer/_v2RemoteDesc) que despierten DESPUÉS de este teardown
     // detectan el cambio de _v2T0 y abortan cerrando su pc (sin fuga).
@@ -4803,7 +4889,7 @@ export const PPNET = (() => {
       this.state = 'ghost';
       this.mine = false;
       this._crossed = false; this._provAuth = false;
-      const el = Math.max(0, nowHostMs - ev.tHit) / 1000;
+      const el = Math.max(0, Math.min(250, wrapDiff(u32(nowHostMs), u32(ev.tHit)))) / 1000;
       return { adv: Math.min(ffMax, el * k), el };
     }
     /** mi bola cruza limpiamente el plano de la red → BALL_HANDOFF */
@@ -4822,7 +4908,7 @@ export const PPNET = (() => {
       const wasGhost = this.state === 'ghost' || this.state === 'auth';
       this.state = 'auth'; this.mine = true;
       this._crossed = false;
-      const dtErr = Math.max(0, nowHostMs - ev.tCross) / 1000;
+      const dtErr = Math.max(0, Math.min(250, wrapDiff(u32(nowHostMs), u32(ev.tCross)))) / 1000;
       // error contra mi fantasma (el glue ya avanzó myPos hasta ahora)
       const ex = myPos[0] - ev.p[0], ey = myPos[1] - ev.p[1], ez = myPos[2] - ev.p[2];
       const err = Math.hypot(ex, ey, ez);

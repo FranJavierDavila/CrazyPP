@@ -167,6 +167,7 @@ export class WsGateway {
       case 'room.create': {
         if (msg.sp) session.palaSkin = msg.sp;
         if (msg.av3) session.avatar3d = msg.av3;
+        if (msg.hp) session.hallProfile = msg.hp;
         const res = this.roomManager.createRoom(session, msg);
         if (!res.ok || !res.room) {
           session.sendControl({ t: 'room.error', code: res.error || 'create_failed', message: 'No se pudo crear la sala' });
@@ -193,6 +194,7 @@ export class WsGateway {
       case 'room.join': {
         if (msg.sp) session.palaSkin = msg.sp;
         if (msg.av3) session.avatar3d = msg.av3;
+        if (msg.hp) session.hallProfile = msg.hp;
         const room = this.roomManager.getRoom(msg.code);
         if (!room) {
           session.sendControl({ t: 'room.error', code: 'not_found', message: 'Sala no encontrada' });

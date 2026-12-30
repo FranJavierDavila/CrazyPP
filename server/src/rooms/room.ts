@@ -371,10 +371,11 @@ export class Room {
         return {
           sp: m.session.palaSkin,
           av3: m.session.avatar3d,
+          hp: m.session.hallProfile,
         };
       }
     }
-    return { sp: '', av3: 'basico' };
+    return { sp: '', av3: 'basico', hp: undefined };
   }
 
   handleIncomingPose(peer: V2HostPeerState, pose: Record<string, any>): void {

@@ -50,6 +50,7 @@ export class ServerLink extends NetLink {
   private voice: VoiceMesh | null = null;
   private roster = new RemoteRoster();
   private rivalSid = '';
+  _srvSide: 'A' | 'B' | '' = '';
   private mdVariant: 'match' | 'duelos' = 'match';
 
   constructor(game: any) {
@@ -165,6 +166,9 @@ export class ServerLink extends NetLink {
           if (other) {
             this.rivalSid = other.sid;
             this._guestNames?.set?.(other.sid, other.name);
+            if (other.name) {
+              try { this.game?.onPeerName?.(other.name); } catch { /* */ }
+            }
             if (other.avatar3d) {
               try { this.game?.onPeerAvatar3D?.(other.avatar3d); } catch { /* */ }
             }
@@ -174,6 +178,7 @@ export class ServerLink extends NetLink {
       }
       case 'room.ready': {
         // Todos los visores actúan como clientes ligeros ('guest')
+        this._srvSide = msg.side;
         this.role = 'guest';
         this.owner = 'host';
         this.online = true;
@@ -291,6 +296,7 @@ export class ServerLink extends NetLink {
             t: 'room.join',
             code: cleanCode,
             sp: typeof this.game?.palaSkinPropia === 'function' ? this.game.palaSkinPropia() : 'clasica',
+            hp: typeof this.game?.hallProfile === 'function' ? this.game.hallProfile() : undefined,
             av3: typeof this.game?.miAvatar3DId === 'function' ? this.game.miAvatar3DId() : 'basico',
           });
         };
@@ -517,6 +523,7 @@ export class ServerLink extends NetLink {
     this.voice = null;
     this.icePromise = null;
     this.conn = null;
+    this._srvSide = '';
     this.roster.clear();
     if (this.game?.rules) {
       this.game.rules._srvAuth = false;

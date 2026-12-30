@@ -4154,7 +4154,21 @@ class ReactorImpulso {
     };
     this._hudKey = '';
     const g = this.game;
-    if (g.roomGroup) g.roomGroup.visible = false;
+    g._champCustomRoom = true;
+    if (g.roomGroup) {
+      if (!this._roomOn) {
+        this._roomOn = [];
+        this._roomOff = [];
+        for (let ri = 0; ri < g.roomGroup.children.length; ri++) {
+          const ch = g.roomGroup.children[ri];
+          (ch.visible ? this._roomOn : this._roomOff).push(ch);
+          ch.visible = false;
+        }
+      } else {
+        for (let ri = 0; ri < g.roomGroup.children.length; ri++) g.roomGroup.children[ri].visible = false;
+      }
+      g.roomGroup.visible = false;
+    }
     this.grp.visible = true;
     g.tableGroup.visible = false;
     g.scoreboardGroup.visible = false;
@@ -4207,7 +4221,11 @@ class ReactorImpulso {
     if (!this.active) return;
     const g = this.game;
     g.rules.state = 'arkanoid';
-    if (g.roomGroup) g.roomGroup.visible = false;
+    g._champCustomRoom = true;
+    if (g.roomGroup) {
+      g.roomGroup.visible = false;
+      for (let ri = 0; ri < g.roomGroup.children.length; ri++) g.roomGroup.children[ri].visible = false;
+    }
     this.hudOn(true);
     g.scoreboardGroup.visible = false;
     g.aiPaddleMesh.visible = false;
@@ -4220,8 +4238,10 @@ class ReactorImpulso {
     this.phase = 'idle';
     this.waveActive = false;
     this.coreOpen = false;
+    const g0 = this.game;
+    if (g0) g0._champCustomRoom = false;
     if (!this.built) return;
-    const g = this.game;
+    const g = g0;
     this.hudOn(false);
     this.diana.mesh.visible = false;
     this.coreTargetRing.visible = false;
@@ -4237,7 +4257,18 @@ class ReactorImpulso {
       for (const gm of g.gunMounts) if (gm) gm.visible = false;
     }
     if (this.ctrl.dron) this.ctrl.dron.visible = true;
-    if (g.roomGroup) g.roomGroup.visible = true;
+    if (g.roomGroup) {
+      g.roomGroup.visible = true;
+      if (this._roomOn) {
+        for (let ri = 0; ri < this._roomOn.length; ri++) this._roomOn[ri].visible = true;
+        for (let ri = 0; ri < g.roomGroup.children.length; ri++) {
+          const ch = g.roomGroup.children[ri];
+          if (!this._roomOff || this._roomOff.indexOf(ch) < 0) ch.visible = true;
+        }
+        this._roomOn = null;
+        this._roomOff = null;
+      }
+    }
     g.tableGroup.visible = true;
     g.scoreboardGroup.visible = true;
     g.aiPaddleMesh.visible = true;
@@ -4265,6 +4296,12 @@ class ReactorImpulso {
   step(dt) {
     if (!this.active) return;
     const g = this.game;
+    if (g.roomGroup) {
+      g.roomGroup.visible = false;
+      for (let ri = 0; ri < g.roomGroup.children.length; ri++) {
+        if (g.roomGroup.children[ri].visible) g.roomGroup.children[ri].visible = false;
+      }
+    }
     this._t += dt;
     if (this.phase === 'intro') {
       this.phaseT -= dt;
@@ -5854,7 +5891,11 @@ class EscudoCasco {
       'Commander, the frontal hull is breached and automated defense is offline. Activate the manual shield.'), ESC_CFG.prepT + 1.2);
     const g = this.game;
     /* ESCENARIO: fuera sala del núcleo, mesa, marcador, rival y recortes */
-    if (g.roomGroup) g.roomGroup.visible = false;
+    g._champCustomRoom = true;
+    if (g.roomGroup) {
+      g.roomGroup.visible = false;
+      for (let ri = 0; ri < g.roomGroup.children.length; ri++) g.roomGroup.children[ri].visible = false;
+    }
     this.grp.visible = true;
     g.tableGroup.visible = false;            // SIN mesa tradicional
     g.scoreboardGroup.visible = false;
@@ -5891,7 +5932,11 @@ class EscudoCasco {
     if (!this.active) return;
     const g = this.game;
     g.rules.state = 'arkanoid';
-    if (g.roomGroup) g.roomGroup.visible = false;
+    g._champCustomRoom = true;
+    if (g.roomGroup) {
+      g.roomGroup.visible = false;
+      for (let ri = 0; ri < g.roomGroup.children.length; ri++) g.roomGroup.children[ri].visible = false;
+    }
     this.grp.visible = true;
     g.scoreboardGroup.visible = false;
     g.aiPaddleMesh.visible = false;
@@ -5912,7 +5957,11 @@ class EscudoCasco {
     this._fxReset();
     this.grp.visible = false;
     /* la sala de la estación vuelve */
-    if (g.roomGroup) g.roomGroup.visible = true;
+    g._champCustomRoom = false;
+    if (g.roomGroup) {
+      g.roomGroup.visible = true;
+      for (let ri = 0; ri < g.roomGroup.children.length; ri++) g.roomGroup.children[ri].visible = true;
+    }
     g.tableGroup.visible = true;
     g.scoreboardGroup.visible = true;
     g.aiPaddleMesh.visible = true;
@@ -5959,6 +6008,12 @@ class EscudoCasco {
   step(dt) {
     if (!this.active) return;
     const g = this.game;
+    if (g.roomGroup) {
+      g.roomGroup.visible = false;
+      for (let ri = 0; ri < g.roomGroup.children.length; ri++) {
+        if (g.roomGroup.children[ri].visible) g.roomGroup.children[ri].visible = false;
+      }
+    }
     this._t += dt;
     if (this._msgT > 0) this._msgT -= dt;
     this._hudDirty();

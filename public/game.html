@@ -54407,7 +54407,7 @@ class PingPongGame {
     }
 
     // AAA-7F · Autocuración de sala en modo 100 % VR (nunca fondo transparente fuera de Passthrough)
-    if (!this.inHall && !this.inClub && !this._arconoOn && !(this.inAR && this.pstOn)) {
+    if (!this.inHall && !this.inClub && !this._arconoOn && !this._champCustomRoom && !(this.inAR && this.pstOn)) {
       if (this.roomGroup && !this.roomGroup.visible) this.roomGroup.visible = true;
       if (!this.scene.background) this.scene.background = new THREE.Color(0x0b0e11);
     }

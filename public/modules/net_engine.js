@@ -1671,6 +1671,7 @@ export class NetLink {
       }
     } catch { /* */ }
     this._visOff = null; this._visOffMs = 0;    // corrección/catch-up visual
+    this._visDeltaBuf = new THREE.Vector3();    // P1: buffer Zero-GC para visDelta()
     this._pausedSelf = false; this._pausedRemote = false; this._pausedAt = 0;
     this._lastRelAt = 0; this._claimFallback = null;
     PPNET.VP.BUILD = __NET_BUILD;   // MOD90: VERSION via initNetEngine (shim) o '' (Node, como hoy)
@@ -2594,6 +2595,19 @@ export class NetLink {
   }
 
   _fastSend(buf, now) {
+    // P1 · simulador opcional de latencia/jitter (0 coste cuando está apagado)
+    const _simD = (typeof window !== 'undefined' && window.__PP_NETLAB_DELAY_MS) || 0;
+    if (_simD > 0 && !this._simBypass) {
+      const _simJ = (typeof window !== 'undefined' && window.__PP_NETLAB_JITTER_MS) || 0;
+      const dMs = Math.max(0, _simD + (_simJ ? (Math.random() - 0.5) * 2 * _simJ : 0));
+      const copy = buf && typeof buf.slice === 'function' ? buf.slice(0) : buf;
+      window.setTimeout(() => {
+        if (!this.online) return;
+        this._simBypass = true;
+        try { this._fastSend(copy, performance.now()); } finally { this._simBypass = false; }
+      }, dMs);
+      return;
+    }
     // v3.6.74 · r82 · vía TÚNEL: el paquete binario viaja encapsulado por
     // la DataConnection PeerJS (binario intacto; el receptor lo desenreda
     // en onData y entra por el MISMO _onFast). PeerJS serializa ArrayBuffer
@@ -2797,6 +2811,19 @@ export class NetLink {
   }
 
   _onFast(buf) {
+    // P1 · simulador opcional de latencia/jitter en recepción (0 coste si off)
+    const _simD = (typeof window !== 'undefined' && window.__PP_NETLAB_DELAY_MS) || 0;
+    if (_simD > 0 && !this._simInBypass) {
+      const _simJ = (typeof window !== 'undefined' && window.__PP_NETLAB_JITTER_MS) || 0;
+      const dMs = Math.max(0, _simD + (_simJ ? (Math.random() - 0.5) * 2 * _simJ : 0));
+      const copy = buf && typeof buf.slice === 'function' ? buf.slice(0) : buf;
+      window.setTimeout(() => {
+        if (!this.online) return;
+        this._simInBypass = true;
+        try { this._onFast(copy); } finally { this._simInBypass = false; }
+      }, dMs);
+      return;
+    }
     if (this.v2 !== 'ok') {
       // r140 · un paquete fast DECODIFICADO prueba vida aunque yo esté
       // degradado a v1 y no lo consuma — antes el degradado moría de
@@ -2976,10 +3003,8 @@ export class NetLink {
       const jitterOk = !this._clock || this._clock.jitter < 18;
       if (this._degraded && loss < 0.04 && jitterOk) {
         this._degraded = false;
-        // v3.7.2-NETAAA · T4: la recuperación NO re-sube la cadencia en
-        // TÚNEL (tope 30 Hz — el SCTP fiable+ordenado del relevo no aguanta
-        // 60 sin parones de cola).
-        this._poseHz = this._tunnel ? PPNET.VP.POSE_HZ_LOW : PPNET.VP.POSE_HZ;
+        // P1: recuperar a 60 Hz también en túnel WSS (baja a 30 solo si hay pérdida/jitter)
+        this._poseHz = PPNET.VP.POSE_HZ;
       }
     }
   }
@@ -3298,6 +3323,10 @@ export class NetLink {
     if (m.seq !== undefined) {
       if (!Number.isInteger(m.seq) || m.seq <= this._lastStateSeq) return;
       this._lastStateSeq = m.seq;
+    }
+    if (m.rej && this._stats) {
+      this._stats.hitsRejected = (this._stats.hitsRejected || 0) + 1;
+      this._stats.lastRejectReason = String(m.rej);
     }
     this._sync.onResync();
     // r122 · FIX MARCADOR INVERTIDO: sp/sa/sv/fs/gp/ga/lh viajan en
@@ -3712,6 +3741,11 @@ export class NetLink {
       if (g.ballMesh) g.ballMesh.visible = true;
       const mineNet = this._stateNet(g.ball.pos);
       const corr = this._ball.onHandoff(ev, mineNet, nowH);
+      if (this._stats) {
+        const errCm = Math.round((corr.err || 0) * 100);
+        this._stats.lastCorrCm = errCm;
+        if (errCm > (this._stats.maxCorrCm || 0)) this._stats.maxCorrCm = errCm;
+      }
       if (corr.kind === 'smooth' && corr.vec) {
         const p = this.dbRaw ? NetLink.posInvolucra(ev.p) : NetLink.posFromNetArr(ev.p);
         const vl = this.dbRaw ? NetLink.vecInvolucra(ev.v) : NetLink.vecFromNetArr(ev.v);
@@ -3782,27 +3816,37 @@ export class NetLink {
     return NetLink.poseToNetFrame(hand);
   }
 
-  /** delta visual de la bola (catch-up + correcciones) o null */
+  /** delta visual de la bola (catch-up + correcciones sumadas, Zero-GC) o null */
   visDelta(dt) {
     if (this.v2 !== 'ok') return null;
-    let out = null;
+    let has = false;
+    let ox = 0, oy = 0, oz = 0;
     if (this._visOff && this._visOff.t > 0) {
-      const k = this._visOff.t / this._visOff.ms;
+      const k = Math.pow(Math.max(0, this._visOff.t / this._visOff.ms), 1.4);
       this._visOff.t -= dt * 1000;
-      out = out || new THREE.Vector3();
-      out.set(this._visOff.x * k, this._visOff.y * k, this._visOff.z * k);
+      ox += this._visOff.x * k;
+      oy += this._visOff.y * k;
+      oz += this._visOff.z * k;
+      has = true;
       if (this._visOff.t <= 0) this._visOff = null;
     }
     if (this._visOffMs > 0) {
       const frac = this._visOffMs / PPNET.VP.CATCHUP_MS;
       this._visOffMs = Math.max(0, this._visOffMs - dt * 1000);
       const g = this.game;
-      const v = g.ball.vel;
-      const d = (this._jb.delayMs / 1000) * frac;
-      out = out || new THREE.Vector3();
-      out.set(-v.x * d, -v.y * d, -v.z * d);
+      const v = g && g.ball && g.ball.vel;
+      if (v && this._jb) {
+        const d = (this._jb.delayMs / 1000) * frac;
+        const dy = Math.max(-0.16, Math.min(0.16, -v.y * d));
+        ox += -v.x * d;
+        oy += dy;
+        oz += -v.z * d;
+        has = true;
+      }
     }
-    return out;
+    if (!has) return null;
+    if (!this._visDeltaBuf) this._visDeltaBuf = new THREE.Vector3();
+    return this._visDeltaBuf.set(ox, oy, oz);
   }
 
   /** muestra del avatar rival para el render (spec §6) */
@@ -4104,13 +4148,13 @@ export const PPNET = (() => {
     EXTRAP_CAP: 0.060,    // extrapolación máx. del avatar (s) — NETAAA
     EXTRAP_TAU: 0.025,    // constante de tiempo de la amortiguación (s)
 
-    FF_K: 0.6,            // avance de la bola al nacer (× tiempo en tránsito)
-    FF_MAX: 0.120,        // avance máximo (s)
+    FF_K: 0.88,           // P1: avance de la bola al nacer (× tiempo en tránsito)
+    FF_MAX: 0.165,        // P1: avance máximo (s)
 
-    CATCHUP_MS: 200,      // retraso visual inicial en el golpe del rival (ms)
+    CATCHUP_MS: 140,      // P1: retraso visual inicial en el golpe del rival (ms)
     CORR_MIN: 0.02,       // <2 cm: nada
-    CORR_MAX: 0.30,       // 2-30 cm: corregir + absorber salto (80 ms)
-    CORR_SMOOTH: 0.080,   // >30 cm: salto directo + registro
+    CORR_MAX: 0.45,       // P1: 2-45 cm: corregir + absorber salto suave
+    CORR_SMOOTH: 0.110,   // P1: decaimiento suave (110 ms)
     HANDOFF_TIMEOUT: 0.300, // s sin traspaso tras el cruce → autoridad provisional
 
     ICE_RESTART_MS: 10000,   // reintento de ICE antes de abandonar (ms)
@@ -4889,6 +4933,8 @@ export const PPNET = (() => {
       this.turn = false;          // pasó por TURN
       this.hits = 0; this.handoffs = 0; this.snaps = 0;
       this.corrNone = 0; this.corrSmooth = 0; this.corrSnap = 0;
+      this.lastCorrCm = 0; this.maxCorrCm = 0;
+      this.hitsRejected = 0; this.lastRejectReason = '';
       this.provAuth = 0;
       this.claims = 0; this.acks = 0; this.disputes = 0;
       this.maxBallSpeed = 0;

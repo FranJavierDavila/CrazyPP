@@ -307,7 +307,7 @@ export class ServerLink extends NetLink {
     if (this._tunnel) return;
     const now = performance.now();
     this._tunnel = true;
-    this._poseHz = PPNET.VP.POSE_HZ_LOW;
+    this._poseHz = PPNET.VP.POSE_HZ;
     this._lastRelAt = now;
     this._lastFastAt = now;
     this._v2ChannelsUp();
@@ -385,6 +385,11 @@ export class ServerLink extends NetLink {
       return;
     }
     if (!this.online || !m || typeof m !== 'object') return;
+
+    if (m.k === 'resync' && m.rej && this._stats) {
+      this._stats.hitsRejected = (this._stats.hitsRejected || 0) + 1;
+      this._stats.lastRejectReason = String(m.rej);
+    }
 
     // En modo autoritativo ('match'), aplicamos de inmediato los claims del servidor sin hold de 600 ms
     if (m.k === 'claim' && this.game?.rules?._srvAuth) {

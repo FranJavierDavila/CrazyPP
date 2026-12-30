@@ -1,6 +1,6 @@
 /* CRAZY PING PONG · MOD90 · net_server.js (generado desde /client — NO editar) */
 
-// ../client/src/remoteRoster.ts
+// client/src/remoteRoster.ts
 function lerp(a, b, k) {
   return a + (b - a) * k;
 }
@@ -148,7 +148,7 @@ var RemoteRoster = class {
   }
 };
 
-// ../shared/src/constants.ts
+// shared/src/constants.ts
 var TABLE_TOP_Y = 0.76;
 var LOBBY_PROTO = 1;
 var WS_BIN_CHANNEL = {
@@ -156,7 +156,7 @@ var WS_BIN_CHANNEL = {
   EXT: 2
 };
 
-// ../shared/src/extPacket.ts
+// shared/src/extPacket.ts
 var EXT_NIBBLE = 160;
 var EXT_TYPE = {
   ROSTER_POSES: 1,
@@ -271,10 +271,10 @@ function decodeBallStateExt(buf, out) {
   return t;
 }
 
-// ../client/src/serverLink.ts
+// client/src/serverLink.ts
 import { NetLink, PPNET } from "./net_engine.js";
 
-// ../client/src/voice.ts
+// client/src/voice.ts
 var VoiceMesh = class {
   constructor(sendSignal, getIceServers) {
     this.sendSignal = sendSignal;
@@ -429,7 +429,7 @@ var VoiceMesh = class {
   }
 };
 
-// ../client/src/wsTransport.ts
+// client/src/wsTransport.ts
 var WsTransport = class {
   constructor(url, clientName, clientBuild, events) {
     this.url = url;
@@ -605,7 +605,7 @@ var WsTransport = class {
   }
 };
 
-// ../client/src/serverLink.ts
+// client/src/serverLink.ts
 function resolveServerUrl() {
   try {
     if (typeof location !== "undefined" && location.search) {
@@ -890,7 +890,7 @@ var ServerLink = class extends NetLink {
     if (this._tunnel) return;
     const now = performance.now();
     this._tunnel = true;
-    this._poseHz = PPNET.VP.POSE_HZ_LOW;
+    this._poseHz = PPNET.VP.POSE_HZ;
     this._lastRelAt = now;
     this._lastFastAt = now;
     this._v2ChannelsUp();
@@ -963,6 +963,10 @@ var ServerLink = class extends NetLink {
       return;
     }
     if (!this.online || !m || typeof m !== "object") return;
+    if (m.k === "resync" && m.rej && this._stats) {
+      this._stats.hitsRejected = (this._stats.hitsRejected || 0) + 1;
+      this._stats.lastRejectReason = String(m.rej);
+    }
     if (m.k === "claim" && this.game?.rules?._srvAuth) {
       if (typeof m.r === "number" && (m.w === "player" || m.w === "ai" || m.w === "let")) {
         const wMapped = m.w === "let" ? "let" : m.w === "player" ? "ai" : "player";
@@ -1064,7 +1068,7 @@ var ServerLink = class extends NetLink {
   }
 };
 
-// ../client/src/index.ts
+// client/src/index.ts
 var _T = null;
 var _DIMS = null;
 function initServerNet({ T, DIMS } = {}) {

@@ -570,6 +570,7 @@ document.addEventListener('DOMContentLoaded', function () {
 <script type="module" src="modules/audio_engine.js"></script>
 <script type="module" src="modules/net_engine.js"></script>
 <script type="module" src="modules/net_server.js"></script>
+<script type="module" src="modules/net_lab.js"></script>
 <!-- AVT2 · módulo del dueño: avatar skinned IK sobre GLB Tripo/Mixamo
      (opcional — si falta, el rival procedural AVT1 sigue mandando) -->
 <script type="module" src="modules/avatar_ik.js"></script>
@@ -53795,6 +53796,7 @@ class PingPongGame {
       const _vd = this.net.visDelta(dt);
       if (_vd) this.ballMesh.position.add(_vd);
     }
+    if (window.__PP_NETLAB) window.__PP_NETLAB.tick(this, dt);
     // r23 (v3.6.118) · SPIN VISIBLE (F1): la bola GIRA sobre el eje de su
     // ω real (antes: Euler X/Y con factor 0.05 — la textura parecía pintada
     // y estática). El latigazo del bote sale GRATIS: la fricción de la

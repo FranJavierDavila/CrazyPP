@@ -170,7 +170,7 @@ export class TableSim {
     this.lastRetryAnnouncement = null;
   }
 
-  sendResyncToPeer(peer: V2HostPeerState): void {
+  sendResyncToPeer(peer: V2HostPeerState, rejectReason?: string): void {
     const r = this.rules;
     const serverSide: TeamSide = r.server === 'ai' ? 'B' : 'A';
     const fsSide: TeamSide = r.firstServer === 'ai' ? 'B' : 'A';
@@ -204,6 +204,7 @@ export class TableSim {
       pt: null,
       gw: null,
       rt: null,
+      ...(rejectReason ? { rej: rejectReason } : {}),
     });
     this.metrics.resyncsSent++;
   }
@@ -238,7 +239,7 @@ export class TableSim {
             side: peer.side,
             reason: res.reason,
           });
-          this.sendResyncToPeer(peer);
+          this.sendResyncToPeer(peer, res.reason);
           continue;
         }
 

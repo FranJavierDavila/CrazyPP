@@ -182,7 +182,7 @@ export class ServerLink extends NetLink {
         try { this.startV2(); } catch (e) { console.warn('[SRV] startV2:', e); }
         try { this.game?.startOnlineSession?.(); } catch (e) { console.warn('[SRV] startOnlineSession:', e); }
         try { this.game?.audio?.kick?.(); } catch (e) { console.warn('[SRV] audio.kick:', e); }
-        if (this.rivalSid && msg.side === 'B') {
+        if (this.rivalSid && msg.side === 'B' && !this.game?.renderer?.xr?.isPresenting) {
           this.voice?.maybeAutoCallPeer(this.rivalSid).catch(() => {});
         }
         break;
@@ -307,6 +307,24 @@ export class ServerLink extends NetLink {
   }
 
   private activateWsTunnel(): void {
+    if (this.rtcWatchdog) {
+      clearTimeout(this.rtcWatchdog);
+      this.rtcWatchdog = null;
+    }
+    if (this._pc) {
+      try { this._pc.close(); } catch { /* */ }
+      this._pc = null;
+    }
+    if (this._fast) {
+      try { this._fast.close(); } catch { /* */ }
+      this._fast = null;
+    }
+    if (this._rel) {
+      try { this._rel.close(); } catch { /* */ }
+      this._rel = null;
+    }
+    this._fastOpen = false;
+    this._relOpen = false;
     if (this._tunnel) return;
     const now = performance.now();
     this._tunnel = true;
@@ -339,13 +357,17 @@ export class ServerLink extends NetLink {
     }
 
     let forceWs = false;
+    let forceRtc = false;
     try {
       if (typeof location !== 'undefined' && location.search) {
-        forceWs = new URLSearchParams(location.search).get('srvws') === '1';
+        const sp = new URLSearchParams(location.search);
+        forceWs = sp.get('srvws') === '1';
+        forceRtc = sp.get('srvrtc') === '1';
       }
     } catch { /* */ }
+    const inXR = !!this.game?.renderer?.xr?.isPresenting;
 
-    if (forceWs || typeof RTCPeerConnection === 'undefined') {
+    if (forceWs || typeof RTCPeerConnection === 'undefined' || (inXR && !forceRtc)) {
       const origOffer = this._v2Offer;
       this._v2Offer = () => {};
       const g = globalThis as any;

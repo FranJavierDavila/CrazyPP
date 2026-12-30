@@ -741,17 +741,10 @@ export class NetLink {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       return false;
     }
-    if (!(this.game && this.game.renderer && this.game.renderer.xr && this.game.renderer.xr.isPresenting)) {
-      return true;
-    }
-    try {
-      const perms = navigator.permissions;
-      if (!perms || typeof perms.query !== 'function') return false;
-      const st = await perms.query({ name: 'microphone' });
-      return st && st.state === 'granted';
-    } catch {
+    if (this.game && this.game.renderer && this.game.renderer.xr && this.game.renderer.xr.isPresenting) {
       return false;
     }
+    return true;
   }
 
   async initVoice(opts) {

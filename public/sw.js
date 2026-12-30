@@ -25,7 +25,7 @@
  * ===================================================================== */
 
 
-const CACHE = 'crazypp-v3.19.29-NETFIX1';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.19.30-NETFIX2';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',

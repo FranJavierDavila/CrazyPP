@@ -5019,7 +5019,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
 
-  const VERSION = '3.19.29-NETFIX1';
+  const VERSION = '3.19.30-NETFIX2';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -21867,6 +21867,7 @@ class PingPongGame {
       // (3) pedir la restauración a 1,5 s, (4) la recarga de REC2 a 6 s como
       // última red — y ahora SÍ puede navegar (sesión cerrada).
       try { CARGA.muestra('Recuperando…'); } catch (eRecV) { /* */ }
+      try { this._recordXrDiag('GL_LOST', 'n=' + this.glLosts + ' ctx_lost'); } catch (eD0) { /* */ }
       try {
         const sesGL = (this.renderer.xr && this.renderer.xr.getSession)
           ? this.renderer.xr.getSession() : null;
@@ -22029,6 +22030,7 @@ class PingPongGame {
               (document.body || document.documentElement).appendChild(recDom2);
             }
           } catch (eWD) { /* */ }
+          try { this._recordXrDiag('REC5_FREEZE', 'gap=' + Math.round(tW - this._lastPaintedAt) + 'ms'); } catch (eD1) { /* */ }
           try {
             const sesW = (this.renderer.xr.getSession)
               ? this.renderer.xr.getSession() : null;
@@ -24157,8 +24159,8 @@ class PingPongGame {
     // un dueloask que sobrevivió al teardown anunciaba «Rival conectado» y
     // dejaba la cancha sin partida — v2=null jamás dispara el mstart
     if (!this.net || !this.net.conn) return;
-    // NETFIX1 · ventana de gracia REC5 al transitar a la cancha online
-    this._clubGraceUntil = Math.max(this._clubGraceUntil || 0, performance.now() + 8000);
+    // NETFIX2 · ventana de gracia REC5 al transitar a la cancha online
+    this._clubGraceUntil = Math.max(this._clubGraceUntil || 0, performance.now() + 10000);
     if (this.calib) this.exitCalib();
     this.exitHall();          // v3.1.0-SRV2: la sesión online se juea en la cancha
     this.closeMenu();
@@ -24271,8 +24273,8 @@ class PingPongGame {
    *  reloj del anfitrión (spec §3.8: startAt ≈ ahora + 3000 ms). */
   onNetMatchStart(m) {
     const guest = this.net.role === 'guest';
-    // NETFIX1 · ventana de gracia REC5 mientras carga avatar/escena del duelo online
-    this._clubGraceUntil = Math.max(this._clubGraceUntil || 0, performance.now() + 8000);
+    // NETFIX2 · ventana de gracia REC5 mientras carga avatar/escena del duelo online
+    this._clubGraceUntil = Math.max(this._clubGraceUntil || 0, performance.now() + 10000);
     // r142 · el partido online está VIVO desde aquí hasta onNetEnded —
     // flag propio, independiente del transporte (ver onNetEnded)
     this._netMatchLive = true;
@@ -24537,6 +24539,8 @@ class PingPongGame {
     // con la sesión — sin esto, una revancha RÁPIDA (rival nuevo en <700 ms)
     // recibía el resync de la partida ANTERIOR antes de su propio mstart.
     clearTimeout(this._netResyncT);
+    clearTimeout(this._peerAvT);
+    this._peerAvT = null;
     if (this._netVisor) this._netVisor.visible = false;
     // r23 · fuera perfiles del rival: el hall vuelve a ser el TUYO y la
     // bola recobra la skin propia (el anfitrión se fue con la suya)
@@ -42006,6 +42010,12 @@ class PingPongGame {
     } catch { /* */ }
     // ronda 12: parar el latido de VR (el vr_end ya lleva dur + fps + min/max)
     try { __PP_TELE.vrPing(false); } catch { /* */ }
+    if (this.net && (this.net.online || this.net.status === 'joining' || this.net.status === 'waiting')) {
+      const durS = this._vrT0 ? Math.round((Date.now() - this._vrT0) / 1000) : 0;
+      const errPrev = this._lastDiagErr || '';
+      const dTxt = 'dur=' + durS + 's gl=' + (this.glLosts || 0) + ' ciega=' + (this._glCiega ? 1 : 0) + (errPrev ? ' prev=' + errPrev : '');
+      this._recordXrDiag('XR_END_ONLINE', dTxt);
+    }
     this._vrT0 = 0;
     this.audio.xrActive = false;
     this.audio.vrBound = false;   // v2.31: sin contexto confirmado hasta la próxima sesión
@@ -52644,7 +52654,9 @@ class PingPongGame {
 
     // 0.8) v2.19: red online — emitir pose/bola/sync (v1: 30 Hz JSON)
     //      v3.6.71 · r79: transporte binario v2 (pose 60 Hz + eventos fast)
-    if (this.net.online) this.net.frame(dt);
+    if (this.net.online) {
+      try { this.net.frame(dt); } catch (eNetF) { this._logSubsysErr('NET_ERR', 'frame', eNetF); }
+    }
 
     // 0.85) r79 · MATCH_START: cuenta atrás sincronizada por el reloj del
     //       anfitrión (spec §3.8); la bola queda HELD hasta el instante exacto
@@ -53507,10 +53519,14 @@ class PingPongGame {
       this.ball.vel.set(0, 0, 0);
       this.ball.spin.set(0, 0, 0);
       this.ball.pos.set(0, DIMS.tableTopY + DIMS.ballRadius, DIMS.tableCenterZ + 0.25);
-    } else if (this.net.online) this.net.drainNetwork(this);   // v2.19/r79: rival por red
+    } else if (this.net.online) {
+      try { this.net.drainNetwork(this); } catch (eNetD) { this._logSubsysErr('NET_ERR', 'drain', eNetD); }
+    }
     // v2.91: durante el SAQUE la bola la simula quien saca — el invitado
     // YA PUEDE SACAR (antes su toss era pisado por la emisión del anfitrión)
-    if (this.net.online) this.net.syncServeOwner();
+    if (this.net.online) {
+      try { this.net.syncServeOwner(); } catch (eNetS) { this._logSubsysErr('NET_ERR', 'serve', eNetS); }
+    }
     // r105 · FÍSICA IDÉNTICA EN TODAS LAS MODALIDADES (informe del dueño):
     // la bola del soporte de saque del entrenamiento estaba VIVA para la
     // física mientras PP_TRAIN la clavaba a la mano libre — el apoyo de c05
@@ -54060,7 +54076,9 @@ class PingPongGame {
       this._headPosZ = DIMS.tableCenterZ + DIMS.tableHalfLength + 0.55;
     }
     this.processEvents(this.events);
-    if (this.net.online) this.net.collectEvents(this.events);
+    if (this.net.online) {
+      try { this.net.collectEvents(this.events); } catch (eNetC) { this._logSubsysErr('NET_ERR', 'collect', eNetC); }
+    }
     // FIS3 · RED BLANDA: meneo amortiguado de la malla/cinta (coste ~0
     // sin onda viva — una comprobación de null por frame)
     if (this._redSoftState) this._redSoftTick(dt);
@@ -54181,7 +54199,9 @@ class PingPongGame {
       const _vd = this.net.visDelta(dt);
       if (_vd) this.ballMesh.position.add(_vd);
     }
-    if (window.__PP_NETLAB) window.__PP_NETLAB.tick(this, dt);
+    if (window.__PP_NETLAB) {
+      try { window.__PP_NETLAB.tick(this, dt); } catch (eNL) { this._logSubsysErr('NET_ERR', 'netlab', eNL); }
+    }
     // r23 (v3.6.118) · SPIN VISIBLE (F1): la bola GIRA sobre el eje de su
     // ω real (antes: Euler X/Y con factor 0.05 — la textura parecía pintada
     // y estática). El latigazo del bote sale GRATIS: la fricción de la
@@ -54506,7 +54526,9 @@ class PingPongGame {
 
     // AVT1 · avatar del rival (IA + online): IK de dos huesos desde la
     // pose FINAL de la pala lejana — cero allocations, sólo transforms.
-    if (this._avat && !frozen) this._avatarTick(dt);
+    if (this._avat && !frozen) {
+      try { this._avatarTick(dt); } catch (eAvT) { this._logSubsysErr('AV_ERR', 'avatarTick', eAvT); }
+    }
 
     // AVT4-f227 · conmutador de música en partida: visibilidad por guardias
     // de partida viva + liberación del mute al salir (esquina superior).
@@ -54742,7 +54764,7 @@ class PingPongGame {
     _sb.netPing = (this.net.online && this.net.v2 === 'ok')
       ? Math.round(this.net.pingMs() / 10) * 10 : -1;
     _sb.netDeg = this.net.online ? !!this.net.degraded() : false;
-    this.scoreboardUpdate(_sb);
+    try { this.scoreboardUpdate(_sb); } catch (eSb) { this._logSubsysErr('NET_ERR', 'scoreboard', eSb); }
     this.syncDom();
 
     // 8) Cámara de escritorio (órbita suave)
@@ -54819,6 +54841,7 @@ class PingPongGame {
         if (!this._animErrSeen[sig]) {
           this._animErrSeen[sig] = true;
           console.error('[animate] escudo del bucle:', sig);
+          this._recordXrDiag('ANIM_ERR', sig);
           try {
             if (window.__PP_TELE && window.__PP_TELE.ev) {
               window.__PP_TELE.ev('anim_shield', { msg: sig });
@@ -54838,6 +54861,12 @@ class PingPongGame {
           } catch { /* el vigía jamás rompe el escudo */ }
         }
       } catch { /* el escudo jamás rompe el bucle */ }
+      try {
+        if (!this._glCiega && this.renderer && this.scene && this.camera) {
+          this.renderer.render(this.scene, this.camera);
+          this._lastPaintedAt = performance.now();
+        }
+      } catch { /* fallback render never throws */ }
     }
   };
 
@@ -56259,21 +56288,119 @@ class PingPongGame {
    * (pp_compras 'av3:id', el cauce existente) · JUGADO (algún registro del
    * campeonato avanzado → abre la compra) · EQUIPADO (pp_avatar3d_mio, el
    * cauce 'yo' existente — lo ven los DEMÁS jugadores). */
+  _recordXrDiag(code, detail) {
+    try {
+      const det = String(detail || '').slice(0, 140);
+      this._lastDiagErr = code + ':' + det;
+      const obj = {
+        t: Date.now(),
+        v: VERSION,
+        code: String(code || 'DIAG'),
+        detail: det,
+        online: !!(this.net && this.net.online),
+        status: (this.net && this.net.status) || '',
+        v2: (this.net && this.net.v2) || '',
+        via: (this.net && this.net._tunnel) ? 'wss' : 'rtc',
+        gl: this.glLosts || 0,
+      };
+      const raw = JSON.stringify(obj);
+      try { sessionStorage.setItem('ppxr_last_diag', raw); } catch { /* */ }
+      try { localStorage.setItem('ppxr_last_diag', raw); } catch { /* */ }
+    } catch { /* diagnóstico nunca rompe */ }
+  }
+
+  _logSubsysErr(code, tag, err) {
+    try {
+      const sig = tag + ':' + String((err && (err.message || err.stack)) || err).split('\n')[0].slice(0, 120);
+      if (!this._animErrSeen) this._animErrSeen = {};
+      if (this._animErrSeen[sig]) return;
+      this._animErrSeen[sig] = true;
+      console.error('[' + code + ']', sig);
+      this._recordXrDiag(code, sig);
+      if (window.__PP_TELE && window.__PP_TELE.ev) {
+        window.__PP_TELE.ev('anim_shield', { msg: code + ':' + sig });
+      }
+    } catch { /* nunca rompe */ }
+  }
+
+  _showXrDiagBanner() {
+    try {
+      if (typeof document === 'undefined' || !document.body) return;
+      let raw = '';
+      try { raw = sessionStorage.getItem('ppxr_last_diag') || ''; } catch { /* */ }
+      if (!raw) {
+        try { raw = localStorage.getItem('ppxr_last_diag') || ''; } catch { /* */ }
+      }
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || !d.code || !d.t || (Date.now() - d.t) > 90000) return;
+      const valid = { GL_LOST: 1, REC5_FREEZE: 1, ANIM_ERR: 1, NET_ERR: 1, AV_ERR: 1, XR_END_ONLINE: 1, JS_ERR: 1 };
+      if (!valid[d.code]) return;
+      let bar = document.getElementById('ppDiagBar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'ppDiagBar';
+        bar.setAttribute('style',
+          'position:fixed;left:8px;right:8px;top:8px;z-index:2147483646;' +
+          'background:rgba(120,20,20,0.95);color:#fff;border:1px solid #f87171;' +
+          'border-radius:10px;padding:10px 14px;font:600 13px/1.35 system-ui,sans-serif;' +
+          'display:flex;align-items:center;justify-content:space-between;gap:10px;' +
+          'box-shadow:0 4px 16px rgba(0,0,0,0.5);');
+        document.body.appendChild(bar);
+      }
+      bar.textContent = '';
+      const span = document.createElement('span');
+      span.textContent = '[DIAG ' + (d.v || '') + '] ' + d.code +
+        ' · via=' + (d.via || '?') + ' · v2=' + (d.v2 || '-') +
+        ' · gl=' + (d.gl || 0) + ' · ' + (d.detail || '');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = 'OK';
+      btn.setAttribute('style',
+        'background:#fff;color:#7f1d1d;border:0;border-radius:6px;padding:4px 10px;' +
+        'font:700 12px system-ui,sans-serif;cursor:pointer;flex:0 0 auto;');
+      btn.onclick = () => {
+        try { sessionStorage.removeItem('ppxr_last_diag'); } catch { /* */ }
+        try { localStorage.removeItem('ppxr_last_diag'); } catch { /* */ }
+        bar.remove();
+      };
+      bar.appendChild(span);
+      bar.appendChild(btn);
+    } catch { /* nunca rompe */ }
+  }
+
   onPeerAvatar3D(id) {
     const limpio = (typeof id === 'string') ? id.slice(0, 40) : '';
     if (!limpio) return;
     this._peerAvatar3DId = limpio;
     const ctrl = this._avatGlb;
     if (!ctrl || !ctrl.skins) return;
-    if (ctrl.skins[limpio]) {
-      this._avCargarSkin(ctrl, limpio);
-    } else if (ctrl._catProm && typeof ctrl._catProm.then === 'function') {
-      ctrl._catProm.then(() => {
-        if (this._peerAvatar3DId !== limpio) return;
-        const tgt = ctrl.skins[limpio] ? limpio : 'maquina';
-        this._avCargarSkin(ctrl, tgt);
-      }).catch(() => { /* fallback silencioso */ });
+    if ((ctrl.skinId === limpio && ctrl.listo) || ctrl._skinReq === limpio) return;
+    const loadNow = () => {
+      if (this._peerAvatar3DId !== limpio) return;
+      if ((ctrl.skinId === limpio && ctrl.listo) || ctrl._skinReq === limpio) return;
+      if (ctrl.skins[limpio]) {
+        this._avCargarSkin(ctrl, limpio);
+      } else if (ctrl._catProm && typeof ctrl._catProm.then === 'function') {
+        ctrl._catProm.then(() => {
+          if (this._peerAvatar3DId !== limpio) return;
+          const tgt = ctrl.skins[limpio] ? limpio : 'maquina';
+          if ((ctrl.skinId === tgt && ctrl.listo) || ctrl._skinReq === tgt) return;
+          this._avCargarSkin(ctrl, tgt);
+        }).catch(() => { /* fallback silencioso */ });
+      }
+    };
+    const inXR = !!(this.renderer && this.renderer.xr && this.renderer.xr.isPresenting);
+    if (inXR && this._clubGraceUntil && performance.now() < this._clubGraceUntil) {
+      clearTimeout(this._peerAvT);
+      this._peerAvT = setTimeout(() => {
+        this._peerAvT = null;
+        if (!this.net || !this.net.online) return;
+        loadNow();
+      }, 450);
+      return;
     }
+    loadNow();
   }
 
   _avCargarCatalogo(ctrl) {
@@ -56456,6 +56583,11 @@ class PingPongGame {
   _avCargarSkin(ctrl, skinId) {
     if (!ctrl || !ctrl.skins) return;
     const spec = ctrl.skins[skinId] || ctrl.skins.basico;
+    if (ctrl.skinId === spec.id && ctrl.listo && ctrl.root) {
+      ctrl._skinReq = null;
+      return;
+    }
+    ctrl._skinReq = spec.id;
     const seq = ++ctrl._skinSeq;
     const AVIK = globalThis.PP_AVIK && globalThis.PP_AVIK.api;
     if (!AVIK) return;
@@ -56492,7 +56624,36 @@ class PingPongGame {
           if (spec.calidadOrganica && typeof atado.mocapConfigurarOrganico === 'function') {
             atado.mocapConfigurarOrganico(spec.calidadOrganica);
           }
-          if (ctrl.root && ctrl.root.parent) ctrl.root.parent.remove(ctrl.root);
+          if (ctrl.root) {
+            const oldRoot = ctrl.root;
+            const oldPala = ctrl.palaClon;
+            if (oldPala && oldPala.parent) {
+              try { oldPala.parent.remove(oldPala); } catch { /* */ }
+            }
+            if (oldRoot.parent) oldRoot.parent.remove(oldRoot);
+            try {
+              oldRoot.traverse((o) => {
+                if (o === oldPala) return;
+                if (o.isMesh) {
+                  if (o.geometry && typeof o.geometry.dispose === 'function') {
+                    try { o.geometry.dispose(); } catch { /* */ }
+                  }
+                  const mats = Array.isArray(o.material) ? o.material : (o.material ? [o.material] : []);
+                  for (const m of mats) {
+                    if (!m) continue;
+                    for (const tk of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) {
+                      if (m[tk] && typeof m[tk].dispose === 'function') {
+                        try { m[tk].dispose(); } catch { /* */ }
+                      }
+                    }
+                    if (typeof m.dispose === 'function') {
+                      try { m.dispose(); } catch { /* */ }
+                    }
+                  }
+                }
+              });
+            } catch { /* nunca rompe el swap */ }
+          }
           ctrl.palaClon = null;
           ctrl.atado = atado;
           ctrl.root = atado.root;
@@ -59878,13 +60039,21 @@ class PingPongGame {
       } catch (e3) { /* */ }
     } catch (e0) { /* jamás rompe el juego */ }
   };
-  window.addEventListener('error', (eE) => suelta({ e: 'js_error',
-    msg: String(eE.message || '').slice(0, 160), ln: eE.lineno || 0,
-    src: String(eE.filename || '').slice(-40),
-    st: String((eE.error && eE.error.stack) || '').slice(0, 420) }));
-  window.addEventListener('unhandledrejection', (eR) => suelta({ e: 'js_rejection',
-    msg: String((eR.reason && eR.reason.message) || eR.reason || '').slice(0, 160),
-    st: String((eR.reason && eR.reason.stack) || '').slice(0, 420) }));
+  window.addEventListener('error', (eE) => {
+    const msgE = String(eE.message || '').slice(0, 160);
+    try { window.__PP_GAME?._recordXrDiag?.('JS_ERR', msgE); } catch { /* */ }
+    suelta({ e: 'js_error',
+      msg: msgE, ln: eE.lineno || 0,
+      src: String(eE.filename || '').slice(-40),
+      st: String((eE.error && eE.error.stack) || '').slice(0, 420) });
+  });
+  window.addEventListener('unhandledrejection', (eR) => {
+    const msgR = String((eR.reason && eR.reason.message) || eR.reason || '').slice(0, 160);
+    try { window.__PP_GAME?._recordXrDiag?.('JS_ERR', 'rej:' + msgR); } catch { /* */ }
+    suelta({ e: 'js_rejection',
+      msg: msgR,
+      st: String((eR.reason && eR.reason.stack) || '').slice(0, 420) });
+  });
   let ultLatido = Date.now();
   const huecos = [];
   let ultT = ultLatido;
@@ -61407,10 +61576,12 @@ loadPaddleModel().then((paddleModel) => {
         overlay.classList.remove('hidden');
         statusEl.textContent = T('status_pause');
         window.__ppMusic?.resume();   // de vuelta en la portada suena otra vez
+        try { game._showXrDiagBanner(); } catch { /* */ }
       }
     },
   });
   window.__game = game;
+  try { game._showXrDiagBanner(); } catch { /* */ }
   try { if (window.__PP_HUB_LINK) window.__PP_HUB_LINK.onGameBoot(game); } catch { /* */ }
   // r151 · ARRANQUE DIRECTO AL SALÓN (petición del dueño): la portada se
   // retira y el Hall del usuario ES la pantalla de entrada — sin pantalla

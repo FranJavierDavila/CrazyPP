@@ -17,17 +17,8 @@ export class VoiceMesh {
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       return false;
     }
-    if (!this.isInXR()) return true;
-    // En Meta Quest Browser (Android), llamar getUserMedia dentro de una sesión
-    // WebXR sin permiso previo abre el diálogo 2D y cierra la sesión XR en ambos visores.
-    try {
-      const perms = (navigator as any).permissions;
-      if (!perms || typeof perms.query !== 'function') return false;
-      const st = await perms.query({ name: 'microphone' as PermissionName });
-      return st?.state === 'granted';
-    } catch {
-      return false;
-    }
+    if (this.isInXR()) return false;
+    return true;
   }
 
   async initMic(opts?: { auto?: boolean }): Promise<MediaStream | null> {

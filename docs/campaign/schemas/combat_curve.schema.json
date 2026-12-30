@@ -1,0 +1,149 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://crazypp.kendra.es/schemas/campaign/v1.2.0/combat_curve.schema.json",
+  "title": "Campaign Combat Curve v1.2.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "executorMultipliers",
+    "baseMinEnergyPerShot",
+    "minDistanceFactor",
+    "maxShotsPerAttack",
+    "baseDamagePerShot",
+    "defenderEnergy",
+    "combinedAuraAndDefenseCap",
+    "minEffectiveDamageRatio",
+    "hpRoundingMode",
+    "optionalMicroAim",
+    "botTargeting",
+    "fallbackOutcomes"
+  ],
+  "definitions": {
+    "executorKind": {
+      "type": "string",
+      "enum": ["HUMAN", "WILDCARD_BOT", "SUBSTITUTE_BOT"]
+    },
+    "botWeightSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "finisherBonus",
+        "auraBreakerBonus",
+        "inverseDistanceWeight",
+        "corePenalty"
+      ],
+      "properties": {
+        "finisherBonus": { "type": "number", "minimum": 0 },
+        "auraBreakerBonus": { "type": "number", "minimum": 0 },
+        "inverseDistanceWeight": { "type": "number", "minimum": 0 },
+        "corePenalty": { "type": "number", "minimum": 0 }
+      }
+    }
+  },
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "executorMultipliers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["HUMAN", "WILDCARD_BOT", "SUBSTITUTE_BOT"],
+      "properties": {
+        "HUMAN": { "type": "number", "exclusiveMinimum": 0, "maximum": 2 },
+        "WILDCARD_BOT": { "type": "number", "exclusiveMinimum": 0, "maximum": 2 },
+        "SUBSTITUTE_BOT": { "type": "number", "exclusiveMinimum": 0, "maximum": 2 }
+      }
+    },
+    "baseMinEnergyPerShot": { "type": "number", "exclusiveMinimum": 0 },
+    "minDistanceFactor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+    "maxShotsPerAttack": { "type": "integer", "minimum": 1, "maximum": 20 },
+    "baseDamagePerShot": { "type": "number", "exclusiveMinimum": 0 },
+    "defenderEnergy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "defenseMitigationCap",
+        "referenceEnergy",
+        "energyScale",
+        "weights",
+        "disableDefenderEnergyVsSubstitute",
+        "divisionAurasApplyToSubstitute"
+      ],
+      "properties": {
+        "defenseMitigationCap": { "type": "number", "minimum": 0, "maximum": 1 },
+        "referenceEnergy": { "type": "number", "exclusiveMinimum": 0 },
+        "energyScale": { "type": "number", "exclusiveMinimum": 0 },
+        "weights": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["defensiveBot", "structuralMitigation", "salvoWear"],
+          "properties": {
+            "defensiveBot": { "type": "number", "minimum": 0, "maximum": 1 },
+            "structuralMitigation": { "type": "number", "minimum": 0, "maximum": 1 },
+            "salvoWear": { "type": "number", "minimum": 0, "maximum": 1 }
+          }
+        },
+        "disableDefenderEnergyVsSubstitute": { "type": "boolean" },
+        "divisionAurasApplyToSubstitute": { "type": "boolean" }
+      }
+    },
+    "combinedAuraAndDefenseCap": { "type": "number", "minimum": 0, "maximum": 1 },
+    "minEffectiveDamageRatio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+    "hpRoundingMode": { "type": "string", "enum": ["CEIL", "FLOOR", "ROUND"] },
+    "optionalMicroAim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxAngleDeg", "affectsCompetitiveResult"],
+      "properties": {
+        "maxAngleDeg": { "type": "number", "minimum": 0, "maximum": 45 },
+        "affectsCompetitiveResult": { "type": "boolean", "const": false }
+      }
+    },
+    "botTargeting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "executionOrder",
+        "respectActiveLocks",
+        "avoidRedTrajectory",
+        "finisherHpRatioThreshold",
+        "spreadAcrossDistinctTargets",
+        "weightsByKind"
+      ],
+      "properties": {
+        "executionOrder": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/executorKind" }
+        },
+        "respectActiveLocks": { "type": "boolean" },
+        "avoidRedTrajectory": { "type": "boolean" },
+        "finisherHpRatioThreshold": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "spreadAcrossDistinctTargets": { "type": "boolean" },
+        "weightsByKind": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["WILDCARD_BOT", "SUBSTITUTE_BOT"],
+          "properties": {
+            "WILDCARD_BOT": { "$ref": "#/definitions/botWeightSet" },
+            "SUBSTITUTE_BOT": { "$ref": "#/definitions/botWeightSet" }
+          }
+        }
+      }
+    },
+    "fallbackOutcomes": {
+      "type": "array",
+      "minItems": 2,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 },
+      "allOf": [
+        { "contains": { "const": "NO_VALID_TARGET_LOW_ENERGY" } },
+        { "contains": { "const": "BOARD_CLEARED_NO_OP" } }
+      ]
+    }
+  }
+}

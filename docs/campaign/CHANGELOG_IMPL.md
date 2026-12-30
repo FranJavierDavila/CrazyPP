@@ -1,0 +1,66 @@
+# Campaign of Clubs v1.2.0 — Critical Audit & Implementation Changelog
+
+Branch: `feat/club-campaign-v1-2` (base commit `fda8174b`).
+Timezone rule: business windows in `Europe/Madrid`; all persisted timestamps and comparisons in **UTC** (`TIMESTAMPTZ`).
+
+---
+
+## 1. Environment & Execution Audit (Verified vs Blocked)
+
+### Verified locally
+- **Node.js / Ajv (`ajv@6.12.6`, JSON Schema draft-07):** available in root `node_modules`.
+- **TypeScript (`typescript@5`) & `tsx`:** available in repo.
+- All 6 JSON Schemas written in `docs/campaign/schemas/` and validated against the 9 seed JSON files in `config/campaign/v1.2.0/` via `tests/campaign/validate-schemas.mjs`.
+
+- **A4 (`is_hq`) — CONFIRMED:** `TorreBastion` is the base HQ (`isHq: true` in `configLoader.ts` / reference logic). SQL column `is_hq BOOLEAN NOT NULL DEFAULT FALSE` allows explicit overrides in future divisions.
+- **A6 (`defenderEnergy` & morale) — CONFIRMED:**
+  - `morale_bonus_pct` (capped at `10.0%`) scales **outgoing attack damage**; HQ structural HP bonus (capped at `5.0%`) applies separately to HQ `maxHp`.
+  - `defenderEnergy = energyScale * (0.4 * defensiveBot + 0.45 * structuralMitigation + 0.15 * salvoWear)` (`energyScale=100`, `referenceEnergy=100`).
+  - `defenseMitigation = min(defenseMitigationCap, max(0, defenderEnergy / referenceEnergy) * defenseMitigationCap)` (zeroed against `SUBSTITUTE_BOT` when `disableDefenderEnergyVsSubstitute=true`).
+  - `effectiveMitigation = min(combinedAuraAndDefenseCap, auraMitigation + defenseMitigation)` (`combinedAuraAndDefenseCap=0.28`; division auras still apply to `SUBSTITUTE_BOT` when `divisionAurasApplyToSubstitute=true`).
+  - `effectiveDamage = max(ceil(rawDamage * minEffectiveDamageRatio), ceil(rawDamage * (1 - effectiveMitigation)))` with `hpRoundingMode: "CEIL"`.
+- **A1 (UTF-8 BOM) — CONFIRMED:** keep the 9 seed JSON files untouched; strip BOM transparently in `configLoader.ts` and `tests/campaign/validate-schemas.mjs`.
+- **Test runner & DB driver — ADAPTED TO REPO STACK (SQLite / `node:sqlite` + `node:test`):**
+  - Per user directive, Neon/PostgreSQL (`NEON_TEST_DATABASE_URL`, `.env.test`) is **not** used.
+  - Campaign persistence is adapted to **SQLite 3** using Node.js v26 built-in `node:sqlite` (`DatabaseSync`) — zero extra runtime dependencies, aligned with `prisma/schema.prisma` (`provider = "sqlite"`).
+  - `package.json` and `package-lock.json` were restored so `pg` and `@types/pg` are NOT kept in tracked manifests.
+  - Timestamps are persisted as UTC ISO-8601 strings (`YYYY-MM-DDTHH:MM:SS.sssZ`).
+  - Concurrency uses `BEGIN IMMEDIATE` write transactions + partial unique index `ux_campaign_active_building_lock` + optimistic `version` checks instead of `SELECT ... FOR UPDATE`.
+  - Development `.env` and existing SQLite dev DB are never touched; migration/tests run against isolated temporary SQLite databases (under `os.tmpdir()`).
+- **Hub Alignment (`hub/src/lib/club-types.ts` & `public/modules/club_social.js`):**
+  - `ClubDivision = 1 | 2 | 3 | 4 | 5` (5 lowest) matches `div_5 → div_1`.
+  - `CLUB_MAX_MEMBERS = 10` matches `ruleset.teamSlots = 10`.
+  - `TEXT` IDs for `club_id`, `player_id`, `membership_id`, `siege_id` align cleanly with Hub's string IDs (zero collision with `hub/src/lib/club-store.ts` or `public/modules/club_social.js`).
+
+### Superseded Environment Notes
+- **Neon/PostgreSQL:** skipped per user directive; SQLite (`node:sqlite`) replaces it cleanly for this phase.
+- **`vitest`:** not installed in repo; Phase 3 uses built-in `node:test`.
+
+---
+
+## 2. Critical Findings on Base Commit `fda8174b`
+
+| # | Severity | Finding | Impact | Proposal / Action Taken |
+|---|----------|---------|--------|-------------------------|
+| A1 | Medium | All 9 seed JSON files in `config/campaign/v1.2.0/` start with a **UTF-8 BOM (`0xEF 0xBB 0xBF`)**. | Naive `JSON.parse(fs.readFileSync(..., 'utf8'))` throws `SyntaxError` in Node.js without BOM stripping. | Kept seed JSONs untouched in Phase 1; `tests/campaign/validate-schemas.mjs` strips BOM explicitly and logs all affected files. Recommend stripping BOM from seeds in a dedicated cleanup commit. |
+| A2 | High | All 14 stub files in `fda8174b` (including `docs/campaign/DOCUMENTO_MAESTRO_v1.2.md`, `ws-events-v1.2.md`, all 6 schemas, SQL migration, 3 TS modules, and 2 test files) are **0 bytes**. | No prose spec exists in repo for exact formulas beyond JSON key names and `CONTEXT_HANDOFF.md`. | Derived strict schemas and SQL migration strictly from the 9 seed JSON files + `CONTEXT_HANDOFF.md`, flagging every formula ambiguity below before Phase 2 implementation. |
+| A3 | Medium | `art_pipeline.schema.json` has **no corresponding seed manifest** in `config/campaign/v1.2.0/`. | Schema can be compiled as valid draft-07, but cannot yet be validated against a live campaign asset manifest. | Authored complete draft-07 schema covering compression (`ktx2Enabled`, `meshoptEnabled`), Quest 2/3 VRAM/triangle/drawcall budgets, footprints, and `INTACT/DAMAGED/DESTROYED` states. |
+| A4 | High | `morale.json` defines `hqStructuralHpBonusCapPct: 5.0`, but **no building in `div_1..5.json` has an `isHq` flag**. | Ambiguous whether HQ HP bonus applies to `TorreBastion` (present in all divisions `div_5..1`), `SantuarioReal` (`variant: "ROYAL_CORE"` added only in `div_1`), or both. | SQL migration includes explicit `is_hq BOOLEAN NOT NULL DEFAULT FALSE`. Recommend formalizing `isHq: true` on `TorreBastion` (or `SantuarioReal` overriding in `div_1`) before Phase 2. |
+| A5 | Medium | `ruleset.json` defines local windows `FRI 23:59`, `SAT 00:00`, `SUN 15:00` in `Europe/Madrid`. | DST transitions in March (38h window) and October (40h window) occur inside `SAT 00:00 → SUN 15:00`, breaking naive fixed-hour UTC arithmetic. | SQL migration stores materialized UTC instants (`freeze_at_utc`, `opens_at_utc`, `closes_at_utc`) computed with IANA `Europe/Madrid` rules at siege creation. |
+| A6 | High | `combat_curve.json` omits exact prose for `defenderEnergy` composition (`weights: { defensiveBot: 0.4, structuralMitigation: 0.45, salvoWear: 0.15 }`, `referenceEnergy: 100`, `energyScale: 100`) and how `morale_bonus_pct` scales attacker damage vs HP. | Two independent implementations could diverge on rounding or mitigation order. | Proposed Phase 2 formula to confirm before coding: `defenderEnergy = energyScale * (0.4 * botFactor + 0.45 * structuralFactor + 0.15 * salvoWearFactor)`, `defenseMitigation = min(defenseMitigationCap, (defenderEnergy / referenceEnergy) * defenseMitigationCap)` (disabled vs `SUBSTITUTE_BOT` when `disableDefenderEnergyVsSubstitute=true`), `effectiveMitigation = min(combinedAuraAndDefenseCap, auraMitigation + defenseMitigation)`, `effectiveDamage = max(ceil(rawDamage * minEffectiveDamageRatio), ceil(rawDamage * (1 - effectiveMitigation)))` using `CEIL`. |
+| A7 | Low | `combat_curve.json` defines `botTargeting.weightsByKind` for `WILDCARD_BOT` and `SUBSTITUTE_BOT`, plus `avoidRedTrajectory`, without specifying exact graph adjacency or what marks a trajectory "red". | Needs deterministic tie-breaking and adjacency specification for reproducible bot targeting. | Phase 2 should accept adjacency/threat inputs explicitly as pure parameters and tie-break deterministically by `(score DESC, distanceFactor ASC, slotIndex ASC)`. |
+| A8 | Low | `rewards_season.json` includes `vrXpBonusPct: 0.18` and `weeklyVrXpCap: 1500` without specifying whether `1500` is strictly per-player-per-week across all lanes. | SQL migration caps `vr_xp_awarded <= 1500` per row; cross-row weekly aggregation requires a query/constraint against `granted_at_utc` inside the ISO week (`Europe/Madrid` materialized to UTC). | Enforce weekly aggregate cap in reward grant transaction in addition to row CHECK. |
+| A9 | Medium | `campaign_siege_buildings` does not enforce `aura_type`/`aura_value` adjacency resolution inside SQL alone, and `campaign_building_locks` enforces single active lock via partial unique index `WHERE released_at_utc IS NULL`. | Under concurrent workers, stale `ACTIVE`/`RECONNECT_HOLD` locks past `hard_lock_expires_at_utc` must be explicitly transitioned to `EXPIRED` with `released_at_utc = NOW()` before inserting a new lock. | SQL adds index `ix_campaign_locks_siege_state_expiry` so the Phase 2 `commitSiegeAttackTx` / lock reaper reclaims expired locks atomically inside the same transaction. |
+| A10 | Low | `campaign_siege_attacks` enforces `execution_order_rank` (`1=HUMAN, 2=WILDCARD_BOT, 3=SUBSTITUTE_BOT`) per row, not ordering across the whole siege. | Row-level CHECK prevents mismatched `(executor_kind, rank)`, while cross-row phase enforcement (no `WILDCARD_BOT` before `HUMAN` phase completes) must be guarded in `commitSiegeAttackTx` under the siege lock. | Enforce in Phase 2 transaction logic and verify in Phase 3 contention test. |
+
+---
+
+## 3. Phase 1 Deliverables Status
+- `docs/campaign/schemas/ruleset.schema.json` — authored (draft-07)
+- `docs/campaign/schemas/combat_curve.schema.json` — authored (draft-07)
+- `docs/campaign/schemas/morale.schema.json` — authored (draft-07)
+- `docs/campaign/schemas/rewards_season.schema.json` — authored (draft-07)
+- `docs/campaign/schemas/division.schema.json` — authored (draft-07, `oneOf` base vs derived)
+- `docs/campaign/schemas/art_pipeline.schema.json` — authored (draft-07)
+- `tests/campaign/validate-schemas.mjs` — authored & executed
+- `db/migrations/2026_v1_2_campaign.sql` — authored (PostgreSQL/Neon idempotent, UTC `TIMESTAMPTZ`), **NOT YET APPLIED** (`NEON_TEST_DATABASE_URL` absent)

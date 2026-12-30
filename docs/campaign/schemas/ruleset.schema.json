@@ -1,0 +1,133 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://crazypp.kendra.es/schemas/campaign/v1.2.0/ruleset.schema.json",
+  "title": "Campaign Ruleset v1.2.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "timezone",
+    "teamSlots",
+    "attacksPerCombatant",
+    "seasonWeeks",
+    "scoring",
+    "promotionRelegation",
+    "inactivity",
+    "windows",
+    "timers",
+    "membership",
+    "competitiveParity",
+    "skipHeadToHeadForNpc"
+  ],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "timezone": {
+      "type": "string",
+      "const": "Europe/Madrid"
+    },
+    "teamSlots": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "attacksPerCombatant": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "seasonWeeks": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 52
+    },
+    "scoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["win", "draw", "loss"],
+      "properties": {
+        "win": { "type": "integer", "minimum": 0 },
+        "draw": { "type": "integer", "minimum": 0 },
+        "loss": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "promotionRelegation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fullGroupUp",
+        "fullGroupDown",
+        "smallGroupUp",
+        "smallGroupDown",
+        "minFullGroupSize"
+      ],
+      "properties": {
+        "fullGroupUp": { "type": "integer", "minimum": 0 },
+        "fullGroupDown": { "type": "integer", "minimum": 0 },
+        "smallGroupUp": { "type": "integer", "minimum": 0 },
+        "smallGroupDown": { "type": "integer", "minimum": 0 },
+        "minFullGroupSize": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "inactivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["consecutiveWeeksBeforeFlag", "noRosterPoints"],
+      "properties": {
+        "consecutiveWeeksBeforeFlag": { "type": "integer", "minimum": 1 },
+        "noRosterPoints": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "windows": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["freezeAtLocal", "opensAtLocal", "closesAtLocal"],
+      "properties": {
+        "freezeAtLocal": {
+          "type": "string",
+          "pattern": "^(MON|TUE|WED|THU|FRI|SAT|SUN) ([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "opensAtLocal": {
+          "type": "string",
+          "pattern": "^(MON|TUE|WED|THU|FRI|SAT|SUN) ([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "closesAtLocal": {
+          "type": "string",
+          "pattern": "^(MON|TUE|WED|THU|FRI|SAT|SUN) ([01]\\d|2[0-3]):[0-5]\\d$"
+        }
+      }
+    },
+    "timers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "graceSeconds",
+        "hardLockCeilingSeconds",
+        "attackHeartbeatMs",
+        "reconnectGraceSeconds",
+        "salvoGraceSeconds"
+      ],
+      "properties": {
+        "graceSeconds": { "type": "integer", "minimum": 1 },
+        "hardLockCeilingSeconds": { "type": "integer", "minimum": 1 },
+        "attackHeartbeatMs": { "type": "integer", "minimum": 100 },
+        "reconnectGraceSeconds": { "type": "integer", "minimum": 1 },
+        "salvoGraceSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "membership": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["antiMercenaryScope", "newMemberGraceHours", "rejoinCooldownHours"],
+      "properties": {
+        "antiMercenaryScope": { "type": "string", "enum": ["WEEK", "SEASON"] },
+        "newMemberGraceHours": { "type": "integer", "minimum": 0 },
+        "rejoinCooldownHours": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "competitiveParity": { "type": "boolean" },
+    "skipHeadToHeadForNpc": { "type": "boolean" }
+  }
+}

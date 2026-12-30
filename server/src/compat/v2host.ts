@@ -6,6 +6,7 @@ import type { Session } from '../session.js';
 export interface PeerRoomMeta {
   sk?: string;
   sp?: string;
+  mk?: string;
   hp?: Record<string, unknown>;
   av3?: string;
 }
@@ -250,17 +251,21 @@ export class V2HostAdapter {
           // Evita falso buildMismatch en el visor cuando el servidor actúa de anfitrión
           b: peer.clientBuild,
           sk: roomCreatorMeta.sk || '',
+          mk: roomCreatorMeta.mk || '',
           sp: rival.sp || '',
           hp: rival.hp || null,
           hpFromRival: true,
           av3: rival.av3 || 'basico',
         });
 
-        // Garantiza avatar 3D y perfil de marcador del rival aunque el otro peer enviara hello2 primero
+        // Garantiza avatar 3D, skin de pala y perfil de marcador del rival aunque el otro peer enviara hello2 primero
         for (const other of this.peers.values()) {
           if (other.side !== peer.side && other.helloDone) {
             if (peer.session.avatar3d) {
               other.session.sendRel({ k: 'av3', id: peer.session.avatar3d });
+            }
+            if (peer.session.palaSkin) {
+              other.session.sendRel({ k: 'sp', id: peer.session.palaSkin });
             }
             if (peer.session.hallProfile) {
               other.session.sendRel({ k: 'hp', hp: peer.session.hallProfile });

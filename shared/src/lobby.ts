@@ -57,6 +57,7 @@ export interface RoomCreatePayload {
   mj?: string;
   sk?: string;
   sp?: string;
+  mk?: string;
   hp?: Record<string, unknown>;
   av3?: string;
   teamCfg?: TeamRoomConfig;
@@ -188,6 +189,7 @@ export function parseClientControlMsg(raw: string): ClientControlMsg | null {
         mj: sanitizeShortStr(obj.mj, 24),
         sk: sanitizeShortStr(obj.sk),
         sp: sanitizeShortStr(obj.sp),
+        mk: sanitizeShortStr(obj.mk),
         hp: isRecord(obj.hp) ? obj.hp : undefined,
         av3: sanitizeShortStr(obj.av3),
         teamCfg,

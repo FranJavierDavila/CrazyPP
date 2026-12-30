@@ -170,6 +170,11 @@ export class NetLink {
 
   mySide() { return this.role === 'host' ? 'host' : 'guest'; }
   oppSide() { return this.role === 'host' ? 'guest' : 'host'; }
+  isRoomHost() {
+    if (this._srvSide === 'A') return true;
+    if (this._srvSide === 'B') return false;
+    return this.role === 'host';
+  }
 
   /* --- transformación de marcos: mi marco <-> marco del rival -----------
    * Rotación de 180° en Y alrededor del centro de la mesa: (x,z) -> (-x, -3.2-z).
@@ -1924,6 +1929,7 @@ export class NetLink {
     this.sendRel({ k: 'hello2', v: PPNET.VP.PROTO, ph: PPNET.VP.PHYS, b: PPNET.VP.BUILD,
       sk: (this.game && typeof this.game.bolaSkin === 'string' && this.game.bolaSkin) || 'blanca',   // r21 · skin de bola del dueño (la viste el invitado)
       sp: (this.game && typeof this.game.palaSkinPropia === 'function') ? this.game.palaSkinPropia() : 'clasica',   // r45 · skin de pala propia (la viste el PEER — la pala es de cada uno)
+      mk: (this.game && typeof this.game.mesaSkin === 'string' && this.game.mesaSkin) || 'azul',
       hp: (this.game && typeof this.game.hallProfile === 'function') ? this.game.hallProfile() : undefined,   // r23 · hall profile del anfitrión
       av3: (this.game && typeof this.game.miAvatar3DId === 'function') ? this.game.miAvatar3DId() : 'basico' });   // Fase B · avatar 3D del peer
     if (this._helloTO) { window.clearTimeout(this._helloTO); this._helloTO = null; }
@@ -2004,6 +2010,10 @@ export class NetLink {
           const spR = (typeof m.sp === 'string') ? m.sp.slice(0, 24) : '';
           if (spR) this.game?.onPeerPala?.(spR);
         } catch { /* cosmético: jamás rompe el enlace */ }
+        try {
+          const mkR = (typeof m.mk === 'string') ? m.mk.slice(0, 24) : '';
+          if (mkR) this.game?.onPeerMesa?.(mkR);
+        } catch { /* cosmético: jamás rompe el enlace */ }
         // r23 (v3.6.118) · HALL DEL ANFITRIÓN (F2): campo OPCIONAL `hp` del
         // HELLO v2 — el invitado lo sanea en onPeerHall y su hall se viste
         // con EL DEL ANFITRIÓN. Builds viejos no lo envían y NUNCA lo leen.
@@ -2011,10 +2021,15 @@ export class NetLink {
           if (m.hp && typeof m.hp === 'object' && !(this._srvSide === 'A' && !m.hpFromRival)) {
             this.game?.onPeerHall?.(m.hp);
           }
-          if (!this._p2p && typeof this.isServerTransport === 'function' && this.isServerTransport() &&
-              this.game && typeof this.game.hallProfile === 'function') {
-            const myHp = this.game.hallProfile();
-            if (myHp && typeof myHp === 'object') this.sendRel({ k: 'hp', hp: myHp });
+          if (!this._p2p && typeof this.isServerTransport === 'function' && this.isServerTransport()) {
+            if (this.game && typeof this.game.hallProfile === 'function') {
+              const myHp = this.game.hallProfile();
+              if (myHp && typeof myHp === 'object') this.sendRel({ k: 'hp', hp: myHp });
+            }
+            if (this.game && typeof this.game.palaSkinPropia === 'function') {
+              const mySp = this.game.palaSkinPropia();
+              if (typeof mySp === 'string' && mySp) this.sendRel({ k: 'sp', id: mySp.slice(0, 24) });
+            }
           }
         } catch { /* cosmético: jamás rompe el enlace */ }
         // Fase B · AVATAR 3D equipado por el peer (opcional · JSON tolerante)
@@ -2041,6 +2056,18 @@ export class NetLink {
       case 'hp': {
         try {
           if (m.hp && typeof m.hp === 'object') this.game?.onPeerHall?.(m.hp);
+        } catch { /* cosmético */ }
+        break;
+      }
+      case 'sp': {
+        try {
+          if (typeof m.id === 'string' && m.id) this.game?.onPeerPala?.(m.id.slice(0, 24));
+        } catch { /* cosmético */ }
+        break;
+      }
+      case 'mk': {
+        try {
+          if (typeof m.id === 'string' && m.id) this.game?.onPeerMesa?.(m.id.slice(0, 24));
         } catch { /* cosmético */ }
         break;
       }
@@ -3683,15 +3710,15 @@ export class NetLink {
         // Compensar latencia unidireccional (wrap-safe) antes de comparar
         const rawAge = (typeof ev.tSnap === 'number' && Number.isFinite(ev.tSnap))
           ? PPNET.wrapDiff(PPNET.u32(nowH), ev.tSnap) : 0;
-        const ageSec = Math.max(0, Math.min(0.12, rawAge / 1000));
+        const ageSec = Math.max(0, Math.min(0.10, rawAge / 1000));
         if (ageSec > 0.001) {
           this._predictBallForward(p, v, g.ball.spin, ageSec, false);
         }
         const err = g.ball.pos.distanceTo(p);
-        if (err < 0.04) {
-          // Banda muerta de 4 cm: evita micro-tirones a 30 Hz
-          if (err > 0.015) g.ball.vel.lerp(v, 0.08);
-        } else if (err <= 0.45) {
+        if (err < 0.06) {
+          // Banda muerta de 6 cm: evita micro-tirones a 30 Hz por jitter Wi-Fi
+          if (err > 0.02) g.ball.vel.lerp(v, 0.08);
+        } else if (err <= 0.60) {
           const ox = g.ball.pos.x, oy = g.ball.pos.y, oz = g.ball.pos.z;
           const D = DIMS;
           const enJuicio = Math.abs(p.x) <= D.tableHalfWidth + 0.30 &&

@@ -77,6 +77,7 @@ export class Room {
     this.creatorMeta = {
       sk: payload.sk,
       sp: payload.sp,
+      mk: payload.mk || '',
       hp: payload.hp,
       av3: payload.av3 || 'basico',
     };

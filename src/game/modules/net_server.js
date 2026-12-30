@@ -916,6 +916,7 @@ var ServerLink = class extends NetLink {
         vis: this.visSala === "pub" ? "pub" : "pri",
         sk: typeof this.game?.bolaSkin === "string" && this.game.bolaSkin || "blanca",
         sp: typeof this.game?.palaSkinPropia === "function" ? this.game.palaSkinPropia() : "clasica",
+        mk: typeof this.game?.mesaSkin === "string" && this.game.mesaSkin || "azul",
         hp: typeof this.game?.hallProfile === "function" ? this.game.hallProfile() : void 0,
         av3: typeof this.game?.miAvatar3DId === "function" ? this.game.miAvatar3DId() : "basico"
       });

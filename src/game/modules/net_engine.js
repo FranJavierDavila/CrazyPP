@@ -2348,11 +2348,12 @@ export class NetLink {
     // r140 · pausa 30 s (antes 60): el régimen de pausa multiplicaba por 5
     // la detección — un rival muerto EN PAUSA (visor quitado y app matada
     // sin FIN de SCTP) dejaba al superviviente un minuto congelado.
-    const SILENCIO = this._pausedRemote ? 30000 : (reinicioVivo ? 25000 : 12000);
+    const esSrv = !this._p2p && typeof this.isServerTransport === 'function' && this.isServerTransport();
+    const SILENCIO = this._pausedRemote ? 35000 : (esSrv ? 35000 : (reinicioVivo ? 25000 : 12000));
     if (this._tunnel || this.v2 !== 'ok') {
       const ultVida = Math.max(this._lastRelAt || 0, this._lastFastAt || 0);
       if (ultVida && now - ultVida > SILENCIO) {
-        this.onPeerGone(T('conn_lost'));
+        this.onPeerGone(T('conn_lost') + ' [SILENCIO]');
         return;
       }
     } else if (this._lastFastAt && now - this._lastRelAt < 3000 &&
@@ -2385,7 +2386,7 @@ export class NetLink {
         this._v2Fail(T('net_legacy'));
         return;
       }
-      this.onPeerGone(T('conn_lost'));
+      this.onPeerGone(T('conn_lost') + ' [SILENCIO]');
       return;
     }
     if (this.v2 !== 'ok') { this.tick(dt); return; }   // v1 honesto
@@ -2748,41 +2749,36 @@ export class NetLink {
       const tgt = i === 0 ? out.lp : out.rp;
       const tq = i === 0 ? out.lq : out.rq;
       if (grip) {
-        tgt[0] = grip.position.x; tgt[1] = grip.position.y; tgt[2] = grip.position.z;
-        // v3.6.94 · r102 · LA MANO CON PALA VIAJA COMO CUATERNIÓN VISUAL:
-        // q = grip ⊗ montura viva (paddleMounts[i] ya lleva
-        // mountQuatFor(handOf) ⊗ gripOffsetQ — la MISMA fórmula probada del
-        // camino v1). Antes viajaba el grip CRUDO y el receptor multiplicaba
-        // la montura SIN conjugarla por el espejo de 180°: R⊗(grip⊗M)⊗R⁻¹
-        // es (R⊗grip⊗R⁻¹)⊗(R⊗M⊗R⁻¹), y (R⊗grip⊗R⁻¹)⊗M difiere en el roll
-        // completo de la montura (~166°) — el rival veía la pala RODADA y su
-        // hoja desplazada ~26 cm del verdadero («multijugador imposible»).
-        // El receptor (c12) ya NO multiplica nada: quatFromNet conjuga el
-        // visual entero, igual que hacía el camino v1 desde v2.91.
-        if (i === g.paddleHand) {
-          const mq = (g.paddleMounts && g.paddleMounts[i] && g.paddleMounts[i].quaternion)
-            || mountQuatFor(g.handOf && g.handOf[i] === 'left' ? 'left' : 'right');
-          const qv = NetLink._poseQ || (NetLink._poseQ = new THREE.Quaternion());
-          qv.copy(grip.quaternion).multiply(mq);
-          tq[0] = qv.x; tq[1] = qv.y; tq[2] = qv.z; tq[3] = qv.w;
-        } else {
-          tq[0] = grip.quaternion.x; tq[1] = grip.quaternion.y;
-          tq[2] = grip.quaternion.z; tq[3] = grip.quaternion.w;
+        const gConn = !g.connected || g.connected[i] !== false;
+        const gMoved = (grip.position.x * grip.position.x + grip.position.y * grip.position.y + grip.position.z * grip.position.z) > 1e-6;
+        if (gConn || gMoved) {
+          tgt[0] = grip.position.x; tgt[1] = grip.position.y; tgt[2] = grip.position.z;
+          // v3.6.94 · r102 · LA MANO CON PALA VIAJA COMO CUATERNIÓN VISUAL:
+          // q = grip ⊗ montura viva (paddleMounts[i] ya lleva
+          // mountQuatFor(handOf) ⊗ gripOffsetQ — la MISMA fórmula probada del
+          // camino v1). Antes viajaba el grip CRUDO y el receptor multiplicaba
+          // la montura SIN conjugarla por el espejo de 180°: R⊗(grip⊗M)⊗R⁻¹
+          // es (R⊗grip⊗R⁻¹)⊗(R⊗M⊗R⁻¹), y (R⊗grip⊗R⁻¹)⊗M difiere en el roll
+          // completo de la montura (~166°) — el rival veía la pala RODADA y su
+          // hoja desplazada ~26 cm del verdadero («multijugador imposible»).
+          // El receptor (c12) ya NO multiplica nada: quatFromNet conjuga el
+          // visual entero, igual que hacía el camino v1 desde v2.91.
+          if (i === g.paddleHand) {
+            const mq = (g.paddleMounts && g.paddleMounts[i] && g.paddleMounts[i].quaternion)
+              || mountQuatFor(g.handOf && g.handOf[i] === 'left' ? 'left' : 'right');
+            const qv = NetLink._poseQ || (NetLink._poseQ = new THREE.Quaternion());
+            qv.copy(grip.quaternion).multiply(mq);
+            tq[0] = qv.x; tq[1] = qv.y; tq[2] = qv.z; tq[3] = qv.w;
+          } else {
+            tq[0] = grip.quaternion.x; tq[1] = grip.quaternion.y;
+            tq[2] = grip.quaternion.z; tq[3] = grip.quaternion.w;
+          }
+          fl |= 1 << i;                                  // mano rastreada
         }
-        fl |= 1 << i;                                  // mano rastreada
-        // r110 · SEMÁNTICA DEL BIT 4 = «pala en la mano IZQUIERDA (slot 0)»:
-        // TODOS los lectores (c12 render 10311, c12 saque 9928, c09
-        // _remotePadNet 1754) lo interpretan así. Antes se ponía en
-        // CUALQUIER mano con pala: un jugador diestro (paddleHand=1, el 95 %)
-        // viajaba con bit4=ON y el rival pintaba su pala en la MANO LIBRE
-        // (donde está la bola del saque — «veo su pelota, no su pala») y el
-        // validador §12 comparaba cada golpe contra la mano equivocada
-        // (distancias de >1 m → TODO golpe remoto rechazado: «la bola cae
-        // irremediablemente»). Con pala a la derecha el bit queda a 0 y el
-        // lector elige rp: la mano que DEBE.
-        if (i === 0 && i === g.paddleHand) fl |= 4;
       }
     }
+    // r110 · SEMÁNTICA DEL BIT 4 = «pala en la mano IZQUIERDA (slot 0)»
+    if (g.paddleHand === 0 && g.grips && g.grips[0]) fl |= 4;
     // v3.6.74 · r82 · LATERALIDAD FÍSICA de la mano de la pala (bit 8):
     // el hueco del mando (slot 0/1) NO es la mano física — un jugador
     // diestro puede llevar la pala en el slot izquierdo. El avatar del

@@ -25,7 +25,7 @@
  * ===================================================================== */
 
 
-const CACHE = 'crazypp-v3.19.30-NETFIX2';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.19.31-NETFIX3';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
@@ -43,7 +43,6 @@ const SHELL = [
   './modules/voz_worker.js',
   // AVT2 · avatar skinned (opcional; precacheado para boot completo offline)
   './modules/avatar_ik.js',
-  './assets/club/CLUB.glb',
   './modules/club_social.js',
   // AAA-7 · plataforma WebXR nativa (KTX2/ASTC, Meshopt, XR Layers, MR Quest 3)
   './modules/xr_native.js',

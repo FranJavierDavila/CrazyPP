@@ -7,7 +7,7 @@ export interface WsTransportEvents {
   onPpnetBinary?: (buf: ArrayBuffer) => void;
   onExtBinary?: (u8: Uint8Array) => void;
   onReconnecting?: (attempt: number) => void;
-  onDisconnected?: () => void;
+  onDisconnected?: (code?: number, reason?: string) => void;
   onPong?: () => void;
 }
 
@@ -18,11 +18,14 @@ export class WsTransport {
   private reconnectAttempt = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private pingTimer: ReturnType<typeof setInterval> | null = null;
+  private lastRxAt = 0;
 
   sid = '';
   resumeToken = '';
   connected = false;
   pingMs = 0;
+  lastCloseCode = 0;
+  lastCloseReason = '';
 
   constructor(
     private readonly url: string,
@@ -49,6 +52,7 @@ export class WsTransport {
 
       ws.onopen = () => {
         this.connected = true;
+        this.lastRxAt = performance.now();
         this.reconnectAttempt = 0;
         this.sendJson({
           t: 'hello',
@@ -62,6 +66,7 @@ export class WsTransport {
       };
 
       ws.onmessage = (ev) => {
+        this.lastRxAt = performance.now();
         if (ev.data instanceof ArrayBuffer) {
           const u8 = new Uint8Array(ev.data);
           if (u8.byteLength < 2) return;
@@ -107,7 +112,9 @@ export class WsTransport {
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
+        this.lastCloseCode = ev?.code || 0;
+        this.lastCloseReason = ev?.reason || '';
         this.connected = false;
         this.stopPing();
         if (!settled) {
@@ -119,7 +126,7 @@ export class WsTransport {
         if (!this.closedByUser && this.resumeToken) {
           this.scheduleReconnect();
         } else {
-          this.events.onDisconnected?.();
+          this.events.onDisconnected?.(this.lastCloseCode, this.lastCloseReason);
         }
       };
     });
@@ -127,7 +134,7 @@ export class WsTransport {
 
   private scheduleReconnect(): void {
     if (this.closedByUser || this.reconnectAttempt >= 6) {
-      this.events.onDisconnected?.();
+      this.events.onDisconnected?.(this.lastCloseCode, this.lastCloseReason);
       return;
     }
     const delayMs = Math.min(8000, 500 * Math.pow(2, this.reconnectAttempt));
@@ -145,6 +152,10 @@ export class WsTransport {
     this.stopPing();
     this.pingTimer = setInterval(() => {
       if (this.connected) {
+        if (this.lastRxAt > 0 && (performance.now() - this.lastRxAt) > 12000) {
+          try { this.ws?.close(4000, 'pong_timeout'); } catch { /* */ }
+          return;
+        }
         this.sendJson({ t: 'ping', t0: performance.now() });
       }
     }, 5000);

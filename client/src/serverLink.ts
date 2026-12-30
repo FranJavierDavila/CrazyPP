@@ -61,6 +61,10 @@ export class ServerLink extends NetLink {
     return typeof WebSocket !== 'undefined' || super.available();
   }
 
+  isServerTransport(): boolean {
+    return !this._p2p;
+  }
+
   private getClientName(): string {
     try {
       return String(this.game?.netNombre?.() || 'Player').slice(0, 12);
@@ -79,6 +83,7 @@ export class ServerLink extends NetLink {
           const nowW = performance.now();
           this._lastRelAt = nowW;
           if (this._tunnel) this._lastFastAt = nowW;
+          this.setStatus('online', 'Conectado al servidor');
         }
         const srvIce = Array.isArray(w.ice) ? w.ice : [];
         if (hasTurnServer(srvIce)) {
@@ -106,9 +111,10 @@ export class ServerLink extends NetLink {
       onReconnecting: () => {
         this.setStatus('joining', 'Reconectando con el servidor...');
       },
-      onDisconnected: () => {
+      onDisconnected: (code, reason) => {
         if (!this._p2p && this.online) {
-          this.onPeerGone('Conexión perdida con el servidor');
+          const tag = code ? ` [WS ${code}${reason ? ':' + reason : ''}]` : '';
+          this.onPeerGone('Conexión perdida con el servidor' + tag);
         }
       },
       onPong: () => {
@@ -149,6 +155,11 @@ export class ServerLink extends NetLink {
         break;
       }
       case 'room.state': {
+        if (!this._p2p && this.online) {
+          const nowS = performance.now();
+          this._lastRelAt = nowS;
+          if (this._tunnel) this._lastFastAt = nowS;
+        }
         if (this.ws) {
           const other = msg.members.find((m) => m.sid !== this.ws!.sid && m.role === 'active_player');
           if (other) {

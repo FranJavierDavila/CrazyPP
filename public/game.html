@@ -536,8 +536,9 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     });
   } catch (e0) { /* navegador sin handlers: queda el temporizador */ }
+  var warnEl = null;
   var avisa = function () {
-    if (window.__PP_GAME) return;
+    if (window.__PP_GAME || warnEl) return;
     var en = ((navigator.language || 'es').toLowerCase().indexOf('en') === 0);
     var ov = document.getElementById('overlay');
     var d = document.createElement('div');
@@ -555,12 +556,19 @@ document.addEventListener('DOMContentLoaded', function () {
       (limpio ? '<div style="margin-top:12px;font:12px/1.4 monospace;opacity:0.55">' + limpio + '</div>' : '') +
       '<div style="margin-top:14px;"><button onclick="location.reload()" style="background:#2e5fb7;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-size:15px;font-weight:700;cursor:pointer;">' +
       (en ? 'RELOAD' : 'RECARGAR') + '</button></div>';
+    warnEl = d;
     (ov || document.body).appendChild(d);
     try { if (window.__PP_TELE) window.__PP_TELE.ev('boot_timeout', { m: limpio }); } catch (e2) { /* */ }
   };
   var iv = setInterval(function () {
-    if (window.__PP_GAME) { clearInterval(iv); return; }
-    if (Date.now() - t0 > 15000) { clearInterval(iv); avisa(); }
+    if (window.__PP_GAME) {
+      if (warnEl && warnEl.parentNode) warnEl.parentNode.removeChild(warnEl);
+      warnEl = null;
+      clearInterval(iv);
+      return;
+    }
+    var lim = errado ? 15000 : 35000;
+    if (!warnEl && Date.now() - t0 > lim) { avisa(); }
   }, 500);
 })();
 </script>
@@ -5019,7 +5027,7 @@ const __PP_TELE = (() => {
   // v3.5.0-ESC1 · ETAPA 4 NUEVA «ESCUDO DE PALA · DEFENSA DEL CASCO» (mecánica reactiva del dueño): pala-escudo que devuelve ORBES DE PLASMA (estándar/pesado/inestable/rotor) con la física de siempre + GOLPE LIMPIO (zona dulce 3,5 cm + ≥4 m/s) que carga la SOBRECARGA (+20 %) hasta el ORBE PERFORANTE · 3 FASES: 3 drones artilleros → 4 drones + CENTINELA de rally (5 rebotes exponen su núcleo) → NAVE ABORDADORA con 3 cañones (uno activo cada 8 s) · INTEGRIDAD DEL CASCO (100, +30 por interludio, alerta ≤30) · BARRERA DE CASCO trasera con onda de impacto (los orbes jamás tocan al jugador) · sala propia de 14×10×6 m con arte propio v3.5.0 (escudo_pala/) · PRESSIÓN creciente tras 90 s · pantalla del techo + NOVA · derrota con astro_laughing y regreso · REORDEN del dueño: el REACTOR DE IMPULSO sube a la ETAPA 2 (el reactor NUC1 sale del camino, clase conservada) · FIX Hall: al volver de un campeonato el hall nace en saque limpio (la bola ya no rueda sobre la mesa invisible) · FIX entrenamiento: A/X cambia la pala de mano también en el PRO TRAINING (zurdos) · hereda íntegro v3.4.1-RIV1
   // v3.4.1-RIV1 · ASTRO RECOLOCADO (etapa 1 del orbital): el rival v3.2.1 (x 1,62 · z −4,5) se leía DENTRO de la pared frontal — ahora convención EXACTA de rivales bien colocados (REGLA FIJA de duelos locura/magia v2.71): x = borde derecho de la mesa + 0,50 = 1,26 · z = −3,82 (misma profundidad que CLOWN y WIZARD, 1,73 m libre de la pared) · hereda íntegro v3.4.0-IMP1
 
-  const VERSION = '3.19.30-NETFIX2';
+  const VERSION = '3.19.31-NETFIX3';
   // v3.10.19-SETF1 · fase 220 · FANFARRIA DEL FIN + CARTELA «NUEVO SET» + ICONOS DEL RESUMEN (informe del dueño): «Cometí un error en el mockup anterior, me faltó poner los iconos de monedas y experiencia que ahora sí están» — la fila RESUMEN del panel FIN dibuja ico_monedas.png (moneda, centro x 318) e ico_XP.png (insignia, centro x 593) junto a +monedas/+XP, medidos del mockup con PIL (moneda x 271-364 · insignia x 552-634 · eje y 866 · textos 42 px con línea base media) · «estas cartelas traían consigo fanfarria tanto sonora como de imagen. En la victoria se disparará el confetí y suena un sonido de victoria» — el confeti queda GARANTIZADO en los tres caminos (local/anfitrión/invitado v2): _finAbre firma fanfareWin=!!win y lanza confettiBurst 3,2 al ganar (el invitado v2 no pasaba por startFanfare y jamás tenía celebración); el sonido sigue en finSfx (MJ1b) al abrir el panel · «Con la derrota suena un sonido de derrota y la imagen de la copa se desintegra en trocitos que desaparecen y queda solo el cartel con el texto DERROTA» — DESINTEGRACIÓN de la copa en c08 (región del webp x 314..727 · y 105..398, medida con PIL; rejilla 12×7 con BORDES ENTEROS — los fraccionales antialiasaban y rezumaban 1 px del trofeo en cada frontera): piezas del propio cartel escalonadas (retardo 0..0,42·dur) que caen con gravedad, giran y se funden (dur 1,9 s · vida 1,05 s · retraso 0,55 s tras abrir); las celdas salidas se recubren con el azul sólido de la cartela y la banda ¡DERROTA! (webp y 400..663) queda INTACTA; determinista por t (las repintas de hover reconstruyen el mismo fotograma), fx expuesto para sondas, desintLimpia en _finResetAcum · «cuando terminamos un SET, antes de empezar el siguiente aparezca una imagen en el centro de pantalla indicando NUEVO SET (new_set.png en inglés y nuevo_set.png en español)» — createNuevoSetBanner (c08): el arte del dueño a WebP con alfa (assets/externos/nuevo_set.webp ES · new_set.webp EN, 1600×582, 2×~240 KB frente a 1,8 MB del PNG), plano 1,9×0,691 m sobre la MESA a 1 m de la superficie (y 1,76 · z tableCenterZ); entra por la DERECHA (x +3,0) con 0% opacidad, se coloca en el CENTRO, PARADA 2 s al 100% y sale por la IZQUIERDA (x −3,0) fundiéndose a 0 — la salida ESPEJO exacto de la entrada (lineal en ambas); idioma vivo por TLang() (texturas precargadas); disparo por VIGILANTE de gameNo (_setBannerVigila en c12, 1 comparación por frame): gameNo SOLO sube al terminar un juego de la serie (bestOf>1 en match/duelos) y el resync NETAAA lo espeja al invitado — startMatch lo baja a 1 y NO dispara (un enfrentamiento nuevo no es un nuevo set) · sonda NUEVA probe_setf_r220.py 25/25 PASS (iconos dorados + textos blancos · trayectoria congelada x/op exactas · confeti+fanfareWin · desintegración 0 residuo · banda intacta · sobrevive repinta · derrota sin confeti · 0 pageerrors) · probe_btn1_r219 al sello 3.10.19-SETF1 · batería: fin_maquina PASS · fin7 PASS · MJ1 PASS · física 12/0 · ITTF 8/8 · c05 17/0 · NETAAA 62/0 · REST+PAD 97/0 · qa 29/29 · rendi 12/12 · hereda íntegro v3.10.18-BTN1
   // v3.10.18-BTN1 · fase 219 · ESTADOS DE LOS BOTONES DEL FIN + CARTELA DE ESTADÍSTICAS RE-MAQUETADA (informe del dueño): en la cartela de victoria/derrota los 3 botones inferiores (Estadísticas · Volver Menú · Siguiente Juego) y la pala volver NO cambiaban de estado al apuntarlos — la causa: repinta() (c08) jamás traía el hover; api.hover moría en [-1,-1] mientras el rayo escribía g._finHover. Ahora repinta/drawPanel/drawStats reciben SIEMPRE g._finHover (alias vivo) y los botones pintan su arte _on naranja al apuntado, igual que en el resto de cartelas · CARTELA DE ESTADÍSTICAS: «muy apelotonada · el diseño está montando sobre el botón volver» — re-maquetación medida del mockup con PIL (arte_fin/mockup estadisticas.png 1686×2400): la 1.ª fila baja de 0,0553 a 0,0945 del alto (DEBAJO de la pala, que pasa de 250×106 a 232×99 en y 14 — fin del solape), las 5 filas dejan de solaparse entre sí (paso 0,1395 > icono 0,130; antes el paso 0,1376 < icono 0,1495), píldora «Zonas de impacto» a su caja del mockup (x0 0,0688 · w 0,8244 · y 0,595), mesa 0,296 en x 0,5183 y fichas al anillo del mockup (Ø 0,112 · centro x 0,1827), título alineado al renglón de la pala (titYF 0,0459), fuentes fijas fLab/fVal y márgenes escalados por kC (banner ×0,73) · la cartela se muestra MÁS GRANDE en el banner: plano 1,18 m → ×1,3 (1,53 m) SOLO en modo stats (drawStats/drawPanel/draw gestionan mesh.scale; _finAncla clampa y≤1,95 en stats para no comerse el techo 2,85 m) · sonda probe_btn1_r219.py · hereda íntegro v3.10.17-FIN7
   // v3.4.0-IMP1 · REACTOR DE IMPULSO (IMP1): NUEVA ETAPA 4 del campeonato Estación Orbital (mecánica del dueño) — sala propia de 6 imágenes del dueño SIN mesa (BASE FLOTANTE base.png como punto de reposición de la pelota) · núcleo del reactor ESTABLE azul / INESTABLE rojo con rotación caótica, alarma y expulsión de CUBOS CUÁNTICOS (3/5/7 · oleadas de 120 s independientes) · destrucción por golpeo REAL de la pelota (integración por subpasos + barrido del segmento prev→cur, bumper con la velocidad de la pala, patrón REACTOR) con fragmentación en cubitos visuales · PISTOLA LÁSER (pistol.glb, pegamento del muro reutilizado; FIX: el export del módulo nunca exponía gunArmed/fireGun y el gatillo no llegaba) contra DIANAS cuánticas (diana_quantica.png, ciclo 1 s visible / 1 s de espera) que desatan PERTURBACIONES: Gravedad 0 / Atractor (un golpe destruye TODOS los cubos agrupados) / Supergravedad, con cambio automático cada 30 s INDEPENDIENTE del disparo · ventanas laterales con viaje a velocidad lumínica (estrellas con estelas del centro afuera, el mismo efecto en ambas) · PANTALLA suspendida del techo (pantallainfo.png + capa de texto): oleada, tiempo, cubos restantes, estado del reactor y perturbación activa · derrota = astro_laughing frente al jugador y regreso a la sala (etapa 1) · hereda íntegro v3.3.0-NUC1 (Reactor de energía inestable en la etapa 2) · (la CCD SDF de v3.1.2-CCD1 queda intacta) · física del núcleo sin cambios
@@ -19373,16 +19381,18 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     this[pendKey] = ctrl;
     try {
       const r = await fetch(base + path, Object.assign({ signal: ctrl.signal, cache: 'no-store' }, opts));
-      if (!r.ok) { this.lastErr = 'HTTP ' + r.status; return null; }
+      if (!r.ok) { if (this[pendKey] === ctrl) this.lastErr = 'HTTP ' + r.status; return null; }
       const txt = await r.text();
-      this.lastErr = '';
+      if (this[pendKey] === ctrl) this.lastErr = '';
       try { return txt ? JSON.parse(txt) : {}; } catch { return {}; }
     } catch (e) {
-      this.lastErr = (e && e.name === 'AbortError') ? 'timeout' : 'red';
+      if (this[pendKey] === ctrl) {
+        this.lastErr = (e && e.name === 'AbortError') ? 'timeout' : 'red';
+      }
       return null;
     } finally {
       clearTimeout(to);
-      this[pendKey] = null;
+      if (this[pendKey] === ctrl) this[pendKey] = null;
     }
   }
 
@@ -19412,21 +19422,24 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
         this._tok = r.tok;
         try { localStorage.setItem('pp_tok', this._tok); } catch { /* */ }
       }
-      if (r && r.ok) {
+      const okBeat = !!(r && r.ok);
+      const prevOn = this.on;
+      const prevOnline = this.nOnline;
+      this.on = okBeat;
+      let nuevoB = prevOnline;
+      if (okBeat) {
         this._lastBeatCode = e.st === 'sala' ? (e.code || '') : '';
         if (typeof r.n === 'number') {
-          const prevOnline = this.nOnline;
-          const nuevoB = Math.max(0, (r.n | 0) - 1);
+          nuevoB = Math.max(0, (r.n | 0) - 1);
           this.nOnline = nuevoB;
-          if (nuevoB !== prevOnline) {
-            this._avisaUi();
-          }
-          if (nuevoB > 0 && (!this.listaOk || this.lista.length === 0 || nuevoB !== prevOnline)) {
-            this.pollLista().catch(() => { /* */ });
-          }
         }
       }
-      this.on = this.lastErr === '';
+      if (this.on !== prevOn || nuevoB !== prevOnline) {
+        this._avisaUi();
+      }
+      if (okBeat && typeof r.n === 'number' && nuevoB > 0 && (!this.listaOk || this.lista.length === 0 || nuevoB !== prevOnline)) {
+        this.pollLista().catch(() => { /* */ });
+      }
     } finally {
       this._pendBeat = false;
     }
@@ -19464,10 +19477,12 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
       if (r && r.ok && typeof r.n === 'number') {
         // el worker cuenta TODOS los latidos (yo incluido): el medallón y el
         // pie muestran LOS OTROS — resta 1 (mi latido está vivo si hay dato).
+        const wasOn = this.on;
         const nuevo = Math.max(0, (r.n | 0) - 1);
-        if (nuevo !== this.nOnline) { this.nOnline = nuevo; this._avisaUi(); }
-        else this.nOnline = nuevo;
+        this.on = true;
         this.onlineOk = true;
+        if (nuevo !== this.nOnline || !wasOn) { this.nOnline = nuevo; this._avisaUi(); }
+        else this.nOnline = nuevo;
       }
     } finally {
       this._pendN = false;
@@ -19485,6 +19500,7 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     try {
       const r = await this._fetch('/presencia?lista=1&_t=' + Date.now(), null, '_pendListCtl', 7000);
       if (r && r.ok && Array.isArray(r.jugadores)) {
+        const wasOn = this.on;
         const wasOk = this.onlineOk;
         const wasListaOk = this.listaOk;
         const prevSig = (this.lista || []).map((j) => `${j.pid}:${j.n || ''}:${j.st}:${j.code || ''}`).join('|');
@@ -19498,7 +19514,8 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
             ? { ...j, code: '' } : j);
         const newSig = this.lista.map((j) => `${j.pid}:${j.n || ''}:${j.st}:${j.code || ''}`).join('|');
         const nuevo = Math.max(0, (r.n | 0) - 1);
-        const cambio = nuevo !== this.nOnline || newSig !== prevSig || !wasOk || !wasListaOk;
+        const cambio = !wasOn || nuevo !== this.nOnline || newSig !== prevSig || !wasOk || !wasListaOk;
+        this.on = true;
         this.nOnline = nuevo;
         this.onlineOk = true;
         this.listaOk = true;
@@ -19811,6 +19828,8 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     // LATIDO INMEDIATO: la sala se anuncia en el worker en el mismo frame
     // que nace (si no, «invitar» chocaría con el anuncio atrasado hasta
     // 20 s y el worker la rechazaría como sala no activa).
+    const pagSocial = this.game && ['multi', 'mjbusca', 'mjamigos']
+      .indexOf(this.game.menuPage) >= 0;
     const e = this.estado();
     // FX7 · comparación por CAMPOS: el concat de stKey fabricaba un
     // string por frame (los literales 'libre'/'juego' son internados y
@@ -19821,7 +19840,8 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
       this._lastCode = _code;
       this._beatAcc = 20;                    // fuerza el latido de abajo
     }
-    if (this._beatAcc >= 20) {
+    const cadBeat = (!this.on && pagSocial) ? 4 : 20;
+    if (this._beatAcc >= cadBeat) {
       this._beatAcc = 0;
       this.latido().catch(() => { /* */ });
     }
@@ -19829,8 +19849,6 @@ class RedSocial {   /* r87 · RED SOCIAL DEL PULSO — presencia + buzón de inv
     // cada 6 s («partidas disponibles en ese momento»); el resto, igual.
     // r185 · las páginas nuevas de la cartela (BUSCAR RIVAL, AMIGOS)
     // también viven del listado: mismo intervalo de 6 s.
-    const pagSocial = this.game && ['multi', 'mjbusca', 'mjamigos']
-      .indexOf(this.game.menuPage) >= 0;
     const salaEsperando = !!(this.game && this.game.net && this.game.net.status === 'waiting');
     const faltanFichas = this.nOnline > 0 && (!this.listaOk || this.lista.length === 0);
     const cadLista = (pagSocial || salaEsperando) ? 4
@@ -24163,6 +24181,7 @@ class PingPongGame {
     this._clubGraceUntil = Math.max(this._clubGraceUntil || 0, performance.now() + 10000);
     if (this.calib) this.exitCalib();
     this.exitHall();          // v3.1.0-SRV2: la sesión online se juea en la cancha
+    if (this.inClub && typeof this.exitClub === 'function') this.exitClub();
     this.closeMenu();
     // r143 · aceptar un duelo ONLINE cierra el campeonato activo: sin
     // leaveAll, el módulo seguía vivo y su onMatchOver alimentaba rank/
@@ -24587,6 +24606,10 @@ class PingPongGame {
   onNetMatchEnd(m) {
     if (!m || (m.r !== 'win' && m.r !== 'loss' && m.r !== 'abandono')) return;
     if (m.r === 'abandono' && this.rules && this.rules.state !== 'over') {
+      if (this.net && this.net.online && typeof this.net.onPeerGone === 'function') {
+        this.net.onPeerGone(T('opp_disconnected') + ' [ABANDONO]');
+        return;
+      }
       this.rules.message = T('opp_disconnected');
       try { this.audio.announce(T('opp_disconnected'), true); } catch { /* */ }
     }
@@ -25681,7 +25704,7 @@ class PingPongGame {
       c.fillStyle = '#8fa0b0';
       c.font = '600 22px Outfit, system-ui, sans-serif';
       c.textAlign = 'right';
-      c.fillText(T('mj_sin_soc'), x0 + w0, y + 12);
+      c.fillText(T('mj_sin_soc') + (soc && soc.lastErr ? ' (' + soc.lastErr + ')' : ''), x0 + w0, y + 12);
       c.textAlign = 'left';
     }
     y = 170;
@@ -38105,7 +38128,11 @@ class PingPongGame {
     try {
       if (!this.aiPaddleMesh) return;
       if (typeof window !== 'undefined' && typeof window.__PP_TRAIN_PINTA_PALA === 'function') {
-        window.__PP_TRAIN_PINTA_PALA(this.aiPaddleMesh, this._peerPalaId || 'clasica');
+        const sk = this._peerPalaId || 'clasica';
+        window.__PP_TRAIN_PINTA_PALA(this.aiPaddleMesh, sk);
+        if (this._avatGlb && this._avatGlb.palaClon) {
+          window.__PP_TRAIN_PINTA_PALA(this._avatGlb.palaClon, sk);
+        }
       }
     } catch { /* cosmético */ }
   }
@@ -54327,8 +54354,8 @@ class PingPongGame {
           rp: [0, 0, 0], rq: [0, 0, 0, 1], fl: 0,
         });
         const code = this.net.avatarSample(smp);
+        const useLeft = code >= 0 ? ((smp.fl & 4) !== 0) : false;
         if (code >= 0) {
-          const useLeft = (smp.fl & 4) !== 0;
           const hpa = useLeft ? smp.lp : smp.rp;
           const hqa = useLeft ? smp.lq : smp.rq;
           // r81 · ESPEJO DE POSE (solo X/Z): la Y llega YA anclada a mi
@@ -54367,7 +54394,8 @@ class PingPongGame {
         // r23 · durante la VISITA al hall el avatar del rival duerme (el
         // museo no tiene cancha: ni pala ni visor flotando entre cuadros)
         const clubSinMaq1 = !!(this.inClub && (!this.clubMatchActive || this.clubMatchKind !== 'ai' || (this.rules && this.rules.state === 'over')));
-        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq1 &&
+        const av3OcultaPala1 = !!(this._avatGlb && this._avatGlb.listo && this._avatGlb.root && this.showAvatar3d !== false && !this.doblesActivo);
+        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq1 && !av3OcultaPala1 &&
           !(this.champs && this.champs.isStageSelectBlocking());
         // visor del rival: presencia mínima a partir de la CABEZA del packet
         if (!this._netVisor) {
@@ -54440,7 +54468,8 @@ class PingPongGame {
           this.aiPaddleMesh.quaternion.slerp(netTmpQ, f);
         }
         const clubSinMaq2 = !!(this.inClub && (!this.clubMatchActive || this.clubMatchKind !== 'ai' || (this.rules && this.rules.state === 'over')));
-        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq2 &&
+        const av3OcultaPala2 = !!(this._avatGlb && this._avatGlb.listo && this._avatGlb.root && this.showAvatar3d !== false && !this.doblesActivo);
+        this.aiPaddleMesh.visible = !this.inHall && !clubSinMaq2 && !av3OcultaPala2 &&
           !(this.champs && this.champs.isStageSelectBlocking());   // r23: silencio visual en la visita
       }
     } else if (this._avVrMirror && !this.doblesActivo) {
@@ -54528,6 +54557,9 @@ class PingPongGame {
     // pose FINAL de la pala lejana — cero allocations, sólo transforms.
     if (this._avat && !frozen) {
       try { this._avatarTick(dt); } catch (eAvT) { this._logSubsysErr('AV_ERR', 'avatarTick', eAvT); }
+    }
+    if (this._avatGlb && this._avatGlb.listo && this._avatGlb.root && this._avatGlb.root.visible && this._avatGlb.palaClon && this._avatGlb.palaClon.visible) {
+      if (this.aiPaddleMesh && this.aiPaddleMesh.visible) this.aiPaddleMesh.visible = false;
     }
 
     // AVT4-f227 · conmutador de música en partida: visibilidad por guardias
@@ -56672,8 +56704,22 @@ class PingPongGame {
             }
           }
           this._avMocapCargar(ctrl, spec);
-        } catch (eB) { ctrl.listo = false; }
-      }, () => { ctrl._skinReq = null; ctrl.listo = false; });
+        } catch (eB) {
+          ctrl._skinReq = null;
+          ctrl.listo = Boolean(ctrl.root && ctrl.atado);
+          if (!ctrl.listo && ctrl.root) {
+            ctrl.root.visible = false;
+            if (ctrl.palaClon) ctrl.palaClon.visible = false;
+          }
+        }
+      }, () => {
+        ctrl._skinReq = null;
+        ctrl.listo = Boolean(ctrl.root && ctrl.atado);
+        if (!ctrl.listo && ctrl.root) {
+          ctrl.root.visible = false;
+          if (ctrl.palaClon) ctrl.palaClon.visible = false;
+        }
+      });
     };
     try {
       if (ctrl._skinBufs && ctrl._skinBufs[spec.id]) {
@@ -56687,8 +56733,22 @@ class PingPongGame {
           if (ctrl._skinBufs) ctrl._skinBufs[spec.id] = buf;
           bindBuffer(buf);
         })
-        .catch(() => { ctrl._skinReq = null; ctrl.listo = false; });
-    } catch (eF) { ctrl.listo = false; }
+        .catch(() => {
+          ctrl._skinReq = null;
+          ctrl.listo = Boolean(ctrl.root && ctrl.atado);
+          if (!ctrl.listo && ctrl.root) {
+            ctrl.root.visible = false;
+            if (ctrl.palaClon) ctrl.palaClon.visible = false;
+          }
+        });
+    } catch (eF) {
+      ctrl._skinReq = null;
+      ctrl.listo = Boolean(ctrl.root && ctrl.atado);
+      if (!ctrl.listo && ctrl.root) {
+        ctrl.root.visible = false;
+        if (ctrl.palaClon) ctrl.palaClon.visible = false;
+      }
+    }
   }
 
   _avMocapCargar(ctrl, specOpt) {
@@ -56882,6 +56942,9 @@ class PingPongGame {
       }
       if (avGlb.palaClon) avGlb.palaClon.visible = activoCuerpo;
       this.aiPaddleMesh.visible = palaBase && !activoCuerpo && !ssBlockAv;
+    } else if (avGlb && avGlb.root) {
+      avGlb.root.visible = false;
+      if (avGlb.palaClon) avGlb.palaClon.visible = false;
     }
     /* — F333 · AVFADE · calibración ÚNICA por skin del fundido inferior
      * en ALTURA MUNDIAL (informe del dueño 22-12: «la parte inferior del

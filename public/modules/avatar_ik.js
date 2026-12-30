@@ -2707,6 +2707,9 @@ export function createSkinnedAvatarSystem(THREE) {
     function montarPalaVisual(clon, marco) {
       return _conEspacioMesa(() => {
       if (!clon || !socketDomActual || !socketDomActual.grupo) return false;
+      if (palaClonVisual && palaClonVisual !== clon && palaClonVisual.parent) {
+        palaClonVisual.parent.remove(palaClonVisual);
+      }
       const sock = socketDomActual;
       sock.grupo.add(clon);
       const S = Math.max(1e-6, modelHolder.scale.x);
@@ -2875,6 +2878,9 @@ export function createSkinnedAvatarSystem(THREE) {
       return _conEspacioMesa(() => {
       if (!clon || !socketDomActual || !socketDomActual.grupo ||
           !socketDomActual.nativo) return false;
+      if (palaClonVisual && palaClonVisual !== clon && palaClonVisual.parent) {
+        palaClonVisual.parent.remove(palaClonVisual);
+      }
       const sock = socketDomActual;
       /* alto del asset medido en su frame LOCAL (identidad — el bbox en
        * mundo viene inclinado por la pose de la mano y subestima el alto) */

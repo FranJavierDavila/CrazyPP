@@ -1,6 +1,6 @@
 /* CRAZY PING PONG · MOD90 · net_server.js (generado desde /client — NO editar) */
 
-// client/src/remoteRoster.ts
+// ../client/src/remoteRoster.ts
 function lerp(a, b, k) {
   return a + (b - a) * k;
 }
@@ -148,7 +148,7 @@ var RemoteRoster = class {
   }
 };
 
-// shared/src/constants.ts
+// ../shared/src/constants.ts
 var TABLE_TOP_Y = 0.76;
 var LOBBY_PROTO = 1;
 var WS_BIN_CHANNEL = {
@@ -156,7 +156,7 @@ var WS_BIN_CHANNEL = {
   EXT: 2
 };
 
-// shared/src/extPacket.ts
+// ../shared/src/extPacket.ts
 var EXT_NIBBLE = 160;
 var EXT_TYPE = {
   ROSTER_POSES: 1,
@@ -271,10 +271,10 @@ function decodeBallStateExt(buf, out) {
   return t;
 }
 
-// client/src/serverLink.ts
+// ../client/src/serverLink.ts
 import { NetLink, PPNET } from "./net_engine.js";
 
-// client/src/voice.ts
+// ../client/src/voice.ts
 var VoiceMesh = class {
   constructor(sendSignal, getIceServers, isInXR = () => false) {
     this.sendSignal = sendSignal;
@@ -480,7 +480,7 @@ var VoiceMesh = class {
   }
 };
 
-// client/src/wsTransport.ts
+// ../client/src/wsTransport.ts
 var WsTransport = class {
   constructor(url, clientName, clientBuild, events) {
     this.url = url;
@@ -493,10 +493,13 @@ var WsTransport = class {
     this.reconnectAttempt = 0;
     this.reconnectTimer = null;
     this.pingTimer = null;
+    this.lastRxAt = 0;
     this.sid = "";
     this.resumeToken = "";
     this.connected = false;
     this.pingMs = 0;
+    this.lastCloseCode = 0;
+    this.lastCloseReason = "";
   }
   connect(timeoutMs = 4e3) {
     this.closedByUser = false;
@@ -514,6 +517,7 @@ var WsTransport = class {
       this.ws = ws;
       ws.onopen = () => {
         this.connected = true;
+        this.lastRxAt = performance.now();
         this.reconnectAttempt = 0;
         this.sendJson({
           t: "hello",
@@ -526,6 +530,7 @@ var WsTransport = class {
         this.startPing();
       };
       ws.onmessage = (ev) => {
+        this.lastRxAt = performance.now();
         if (ev.data instanceof ArrayBuffer) {
           const u8 = new Uint8Array(ev.data);
           if (u8.byteLength < 2) return;
@@ -569,7 +574,9 @@ var WsTransport = class {
           reject(new Error("ws_connect_error"));
         }
       };
-      ws.onclose = () => {
+      ws.onclose = (ev) => {
+        this.lastCloseCode = ev?.code || 0;
+        this.lastCloseReason = ev?.reason || "";
         this.connected = false;
         this.stopPing();
         if (!settled) {
@@ -581,14 +588,14 @@ var WsTransport = class {
         if (!this.closedByUser && this.resumeToken) {
           this.scheduleReconnect();
         } else {
-          this.events.onDisconnected?.();
+          this.events.onDisconnected?.(this.lastCloseCode, this.lastCloseReason);
         }
       };
     });
   }
   scheduleReconnect() {
     if (this.closedByUser || this.reconnectAttempt >= 6) {
-      this.events.onDisconnected?.();
+      this.events.onDisconnected?.(this.lastCloseCode, this.lastCloseReason);
       return;
     }
     const delayMs = Math.min(8e3, 500 * Math.pow(2, this.reconnectAttempt));
@@ -605,6 +612,13 @@ var WsTransport = class {
     this.stopPing();
     this.pingTimer = setInterval(() => {
       if (this.connected) {
+        if (this.lastRxAt > 0 && performance.now() - this.lastRxAt > 12e3) {
+          try {
+            this.ws?.close(4e3, "pong_timeout");
+          } catch {
+          }
+          return;
+        }
         this.sendJson({ t: "ping", t0: performance.now() });
       }
     }, 5e3);
@@ -656,7 +670,7 @@ var WsTransport = class {
   }
 };
 
-// client/src/serverLink.ts
+// ../client/src/serverLink.ts
 function resolveServerUrl() {
   try {
     if (typeof location !== "undefined" && location.search) {
@@ -708,6 +722,9 @@ var ServerLink = class extends NetLink {
     if (this._p2p) return super.available();
     return typeof WebSocket !== "undefined" || super.available();
   }
+  isServerTransport() {
+    return !this._p2p;
+  }
   getClientName() {
     try {
       return String(this.game?.netNombre?.() || "Player").slice(0, 12);
@@ -725,6 +742,7 @@ var ServerLink = class extends NetLink {
           const nowW = performance.now();
           this._lastRelAt = nowW;
           if (this._tunnel) this._lastFastAt = nowW;
+          this.setStatus("online", "Conectado al servidor");
         }
         const srvIce = Array.isArray(w.ice) ? w.ice : [];
         if (hasTurnServer(srvIce)) {
@@ -748,9 +766,10 @@ var ServerLink = class extends NetLink {
       onReconnecting: () => {
         this.setStatus("joining", "Reconectando con el servidor...");
       },
-      onDisconnected: () => {
+      onDisconnected: (code, reason) => {
         if (!this._p2p && this.online) {
-          this.onPeerGone("Conexi\xF3n perdida con el servidor");
+          const tag = code ? ` [WS ${code}${reason ? ":" + reason : ""}]` : "";
+          this.onPeerGone("Conexi\xF3n perdida con el servidor" + tag);
         }
       },
       onPong: () => {
@@ -789,6 +808,11 @@ var ServerLink = class extends NetLink {
         break;
       }
       case "room.state": {
+        if (!this._p2p && this.online) {
+          const nowS = performance.now();
+          this._lastRelAt = nowS;
+          if (this._tunnel) this._lastFastAt = nowS;
+        }
         if (this.ws) {
           const other = msg.members.find((m) => m.sid !== this.ws.sid && m.role === "active_player");
           if (other) {
@@ -1172,7 +1196,7 @@ var ServerLink = class extends NetLink {
   }
 };
 
-// client/src/index.ts
+// ../client/src/index.ts
 var _T = null;
 var _DIMS = null;
 function initServerNet({ T, DIMS } = {}) {

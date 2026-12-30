@@ -1,6 +1,6 @@
 {
   "id": "estacion_orbital",
-  "version": 16,
+  "version": 17,
   "contract": 1,
   "estado": "publicado",
   "title": {
@@ -89,7 +89,7 @@
       "id": "impulso",
       "name": "Reactor de impulso",
       "kind": "impulso",
-      "nota": "v3.5.0: ocupa la ETAPA 2 (orden del dueño): destruye los cubos cuánticos con la pelota (3 oleadas de 3/5/7, 120 s cada una) desde la base flotante y desata perturbaciones (Gravedad 0, Atractor, Supergravedad) acertando las dianas con el láser."
+      "nota": "v3.7.0 (IMP3-PBR): sala completamente nueva fotorrealista PBR (pbr_*.jpg/png con ventanales recortados, nebulosa y estelas hiperespaciales), Núcleo de Hiperespacio 3D con shader plasma animado + 6 pétalos articulados + 3 anillos giroscópicos PBR + arcos eléctricos (0 PointLight), Células Cuánticas PBR de 3 arquetipos (Estándar, Blindada con escudo hexagonal Fresnel, Crítica con orbe de choque + parry con la pala), Base Flotante orbital PBR, Bola de Plasma por racha, perturbaciones tácticas (Gravedad 0, Vórtice Atractor, Pulso Temporal) y Remate al Núcleo al cierre de cada oleada."
     },
     {
       "id": "duelo2",

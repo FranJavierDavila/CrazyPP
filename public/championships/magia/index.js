@@ -10890,7 +10890,7 @@ export default {
       stateUrls,
       giftUrl: A('regalo.webp'),
       powerUrl: new URL('../../assets/championships/superpoder.webp', import.meta.url).href,
-      mapUrl: A('mapa.webp'),
+      mapUrl: A('mapa.webp?v=42'),
       tapaUrl: A('tapa.webp'),
       portalsUrl: A('portals.webp'),
       laughUrl: A('risas.mp3'),

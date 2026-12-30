@@ -3355,35 +3355,39 @@ class ReactorInestable {
  *  Regla Quest: TODO se construye UNA vez (pools); nada se crea por partida.
  *  ========================================================================== */
 const IMP_CFG = {
-  waves: [3, 5, 7],            // cubos por oleada
-  time: 120,                   // segundos por oleada (independiente)
-  coreY: 1.55, coreZ: -2.75,   // núcleo en la zona central del escenario
-  coreR: 0.30,
-  baseX: 0, baseY: 0.80, baseZ: -0.55, baseR: 0.46,   // base flotante (sin mesa)
-  // v3.5.1 · informe del dueño: «la pelota bota muy lenta y es imposible
-  // golpear por la pala» — bote-en-espera más vivo y salida con propósito
-  ballT: 0.80, ballH: 0.34,    // bote-en-espera sobre la base (periodo/altura)
-  graceT: 0.40,                // animación de rebote antes de estar disponible
-  respawnT: 0.8,               // reposición de pelota (configurable)
-  fragLife: 0.9,               // vida de los fragmentos (configurable)
-  // v3.6.0 · informe del dueño: «la diana debe aparecer durante 2 segundos
-  // sino resulta casi imposible dispararle» — ciclo 2 s visible / 1 s espera
-  dianaVis: 2.0, dianaWait: 1.0, dianaSize: 0.46,     // ciclo 2 s / 1 s
-  dianaIn: 0.26, dianaOut: 0.30, dianaOutHit: 0.16,   // desintegración (in/out)
-  pertAutoT: 30,               // cambio automático de perturbación
-  // v3.5.1 · «los cubos, la mitad de pequeños»: 0,32 → 0,16 m de canto
-  cubeS: 0.16, cubeHitR: 0.14, // tamaño del cubo y radio de colisión (½ diagonal)
-  minBallOut: 3.0, maxBallOut: 9.0,   // velocidad de la bola tras el golpeo
-  spawnFlight: 0.75,           // expulsión del núcleo al spot
-  superY: 0.36,                // altura baja de la supergravedad
-  atractorPos: { x: 0, y: 1.35, z: -1.95 },   // zona central del atractor
-  atrSep: 0.19,                // casi unidos pero SIN penetraciones (canto 0,16)
-  bounds: { x: 2.5, yMin: 0.34, yMax: 2.25, zMin: -4.6, zMax: -0.85 },
-  // v3.5.1 · ventanas: partículas de velocidad lumínica FUERA de la sala
-  // (visibles a través del cristal), corriendo de DELANTE hacia ATRÁS para
-  // dar la impresión de que la nave avanza (informe del dueño)
-  warpSpeed: [13, 26],         // m/s de las estrellas (toda velocidad)
-  warpFar: 3.2,                // profundidad de la capa exterior (tras el muro)
+  waves: [3, 5, 7],
+  waveComps: [
+    ['std', 'std', 'shield'],
+    ['std', 'std', 'shield', 'shield', 'crit'],
+    ['std', 'std', 'shield', 'shield', 'shield', 'crit', 'crit'],
+  ],
+  time: 120,
+  coreY: 1.56, coreZ: -2.95,
+  coreR: 0.34,
+  coreHitR: 0.60,
+  coreSmashT: 12.0,
+  baseX: 0, baseY: 0.80, baseZ: -0.55, baseR: 0.48,
+  ballT: 0.80, ballH: 0.34,
+  graceT: 0.40,
+  respawnT: 0.72,
+  fragLife: 0.92,
+  dianaVis: 2.2, dianaWait: 1.2, dianaSize: 0.48,
+  dianaIn: 0.24, dianaOut: 0.28, dianaOutHit: 0.14,
+  pertAutoT: 30,
+  pertDur: { g0: 10.0, atractor: 10.0, slow: 7.0 },
+  cubeS: 0.18, cubeHitR: 0.20,
+  shieldLaserR: 0.30,
+  critFuse: 7.0,
+  shockSpeed: 3.2,
+  shockReach: 0.62,
+  parryR: 0.44,
+  minBallOut: 3.2, maxBallOut: 9.8,
+  spawnFlight: 0.78,
+  atractorPos: { x: 0, y: 1.38, z: -1.95 },
+  atrSep: 0.36,
+  bounds: { x: 2.42, yMin: 0.48, yMax: 2.22, zMin: -4.45, zMax: -1.05 },
+  warpSpeed: [16, 32],
+  warpFar: 3.4,
 };
 
 class ReactorImpulso {
@@ -3398,34 +3402,171 @@ class ReactorImpulso {
     this.waveT = IMP_CFG.time;
     this.aliveCubes = 0;
     this.waveActive = false;
-    this.reactorState = 'estable';     // estable | inestable
-    this.pert = null;                  // null | 'g0' | 'atractor' | 'super'
+    this.reactorState = 'estable';     // estable | inestable | abierto
+    this.coreOpen = false;
+    this.coreOpenT = 0;
+    this._openK = 0;
+    this.pert = null;                  // null | 'g0' | 'atractor' | 'slow'
+    this.pertT = 0;
     this._pertAutoT = IMP_CFG.pertAutoT;
-    this._stableT = 0;                 // pausa estable entre oleadas
+    this._stableT = 0;
     this._t = 0;
-    this._spinK = 0;                   // 0 = estable uniforme · 1 = caótico
+    this._spinK = 0;
     this._alarmCd = 0;
     this._hudKey = '';
     this._banner = null;
     this._rivalHome = null;
+    this.streak = 0;
+    this.plasmaBall = false;
+    this.score = 0;
+    this._hitPulseT = 0;
     this._tmpA = new THREE.Vector3();
     this._tmpB = new THREE.Vector3();
     this._tmpC = new THREE.Vector3();
-    this._evts = [];                   // eventos del barrido CCD de la pala
-    this._restT = 0;                   // v3.6.0: reposo de la pelota (vuelta al bote)
+    this._tmpD = new THREE.Vector3();
+    this._tmpCol = new THREE.Color();
+    this._evts = [];
+    this._restT = 0;
+    this._vivos = [];
   }
 
-  /* Huecos del racimo del ATRACTOR (centro + 6 caras): hasta 7 cubos casi
-   * unidos en un único punto sin penetrarse entre sí (v3.5.1). */
   static HUECOS = [
     [0, 0, 0], [1, 0, 0], [-1, 0, 0],
     [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
   ];
 
   _A(p) { return this.ctrl._A('reactor_impulso/' + p); }
-  _G() { return Math.abs(DIMS.gravity || 9.6); }   // NUC1: DIMS.gravity es NEGATIVO
+  _G() { return this.pert === 'g0' ? 0 : Math.abs(DIMS.gravity || 9.6); }
 
-  /* ---------------- construcción (una sola vez, en start) ---------------- */
+  /* ---------------- texturas PBR procedurales (una sola vez) ---------------- */
+  _texTitanioPBR() {
+    const mk = (mode) => {
+      const S = 512;
+      const cv = document.createElement('canvas');
+      cv.width = S; cv.height = S;
+      const c = cv.getContext('2d');
+      if (mode === 'map') {
+        c.fillStyle = '#313a45';
+        c.fillRect(0, 0, S, S);
+        // cepillado direccional metálico
+        for (let y = 0; y < S; y++) {
+          const v = 42 + ((Math.sin(y * 0.71) * 7 + Math.sin(y * 2.3) * 4 + (Math.random() - 0.5) * 10) | 0);
+          c.fillStyle = `rgb(${v},${v + 6},${v + 13})`;
+          c.fillRect(0, y, S, 1);
+        }
+        // paneles biselados
+        c.strokeStyle = 'rgba(12,16,22,0.75)';
+        c.lineWidth = 4;
+        for (let i = 0; i < 4; i++) {
+          const p = i * 128;
+          c.strokeRect(p + 2, 2, 124, 252);
+          c.strokeRect(p + 2, 258, 124, 252);
+        }
+        // aristas de desgaste claro
+        c.strokeStyle = 'rgba(145,172,196,0.22)';
+        c.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) {
+          const p = i * 128;
+          c.strokeRect(p + 6, 6, 116, 244);
+          c.strokeRect(p + 6, 262, 116, 244);
+        }
+        // remaches
+        c.fillStyle = '#1b222a';
+        for (let i = 0; i < 4; i++) {
+          const x0 = i * 128;
+          for (const rx of [x0 + 14, x0 + 114]) {
+            for (const ry of [14, 242, 270, 498]) {
+              c.beginPath(); c.arc(rx, ry, 3.2, 0, Math.PI * 2); c.fill();
+              c.fillStyle = 'rgba(190,210,230,0.35)';
+              c.beginPath(); c.arc(rx - 1, ry - 1, 1.3, 0, Math.PI * 2); c.fill();
+              c.fillStyle = '#1b222a';
+            }
+          }
+        }
+      } else {
+        // bumpMap
+        c.fillStyle = '#808080';
+        c.fillRect(0, 0, S, S);
+        for (let y = 0; y < S; y += 2) {
+          const b = 120 + ((Math.random() * 20) | 0);
+          c.fillStyle = `rgb(${b},${b},${b})`;
+          c.fillRect(0, y, S, 1);
+        }
+        c.strokeStyle = '#181818';
+        c.lineWidth = 5;
+        for (let i = 0; i < 4; i++) {
+          const p = i * 128;
+          c.strokeRect(p + 2, 2, 124, 252);
+          c.strokeRect(p + 2, 258, 124, 252);
+        }
+        c.fillStyle = '#ececec';
+        for (let i = 0; i < 4; i++) {
+          const x0 = i * 128;
+          for (const rx of [x0 + 14, x0 + 114]) {
+            for (const ry of [14, 242, 270, 498]) {
+              c.beginPath(); c.arc(rx, ry, 3.5, 0, Math.PI * 2); c.fill();
+            }
+          }
+        }
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      if (mode === 'map') tex.colorSpace = THREE.SRGBColorSpace;
+      this.ctrl._ownTex.add(tex);
+      return tex;
+    };
+    return { map: mk('map'), bumpMap: mk('bump') };
+  }
+
+  _texNebulosa() {
+    const cv = document.createElement('canvas');
+    cv.width = 512; cv.height = 256;
+    const c = cv.getContext('2d');
+    c.fillStyle = '#02050c';
+    c.fillRect(0, 0, 512, 256);
+    const blobs = [
+      [110, 90, 140, 'rgba(18,62,115,0.45)'],
+      [340, 145, 160, 'rgba(16,84,120,0.38)'],
+      [230, 120, 110, 'rgba(38,44,108,0.32)'],
+      [420, 75, 100, 'rgba(18,52,96,0.28)'],
+    ];
+    for (const [bx, by, br, col] of blobs) {
+      const gr = c.createRadialGradient(bx, by, 4, bx, by, br);
+      gr.addColorStop(0, col);
+      gr.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = gr;
+      c.fillRect(0, 0, 512, 256);
+    }
+    for (let i = 0; i < 160; i++) {
+      const x = Math.random() * 512, y = Math.random() * 256;
+      const r = Math.random() < 0.12 ? 1.6 : 0.85;
+      c.fillStyle = `rgba(210,235,255,${0.35 + Math.random() * 0.65})`;
+      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    this.ctrl._ownTex.add(t);
+    return t;
+  }
+
+  _texGlow() {
+    const cv = document.createElement('canvas');
+    cv.width = 128; cv.height = 128;
+    const c = cv.getContext('2d');
+    const gr = c.createRadialGradient(64, 64, 2, 64, 64, 62);
+    gr.addColorStop(0, 'rgba(255,255,255,1)');
+    gr.addColorStop(0.28, 'rgba(110,210,255,0.62)');
+    gr.addColorStop(0.62, 'rgba(40,120,255,0.18)');
+    gr.addColorStop(1, 'rgba(20,60,180,0)');
+    c.fillStyle = gr; c.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    this.ctrl._ownTex.add(t);
+    return t;
+  }
+
+  /* ---------------- construcción (una sola vez, Zero-GC) ---------------- */
   _build() {
     if (this.built) return;
     this.built = true;
@@ -3437,9 +3578,13 @@ class ReactorImpulso {
 
     this.grp = new THREE.Group();
     this.grp.visible = false;
-    g.rig.add(this.grp);               // espacio de la mesa (convención v2.44)
+    g.rig.add(this.grp);
 
-    /* SALA PROPIA: 6 imágenes del dueño sobre el volumen del núcleo */
+    const pbr = this._texTitanioPBR();
+    this.glowTex = this._texGlow();
+    this.nebTex = this._texNebulosa();
+
+    /* SALA FOTORREALISTA PBR (nuevos pbr_*.jpg/png sin KTX2 legacy) */
     const carga = (f) => {
       const t = new THREE.TextureLoader().load(this._A(f));
       t.colorSpace = THREE.SRGBColorSpace;
@@ -3447,215 +3592,366 @@ class ReactorImpulso {
       return t;
     };
     const plano = (w, h, tex, px, py, pz, ry, rx, ventanal) => {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-        new THREE.MeshBasicMaterial({ map: tex,
-          // v3.5.1 · informe del dueño: «las ventanas tienen transparencia y
-          // se debe respetar para ver el exterior». Los ventanales laterales
-          // (izquierda/derecha.png con alpha recortado en el cristal) dejan
-          // VER el espacio: alphaTest descarta el cristal sin romper el
-          // orden de profundidad (el marco sigue tapando lo de detrás).
-          alphaTest: ventanal ? 0.35 : 0 }));
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({ map: tex, alphaTest: ventanal ? 0.35 : 0 }),
+      );
       m.position.set(px, py, pz);
       if (ry) m.rotation.y = ry;
       if (rx) m.rotation.x = rx;
       this.grp.add(m);
       return m;
     };
-    plano(hx * 2, this._room.depth, carga('suelo.jpg'), 0, 0, this._room.zc, 0, -Math.PI / 2);
-    plano(hx * 2, this._room.depth, carga('techo.jpg'), 0, hh, this._room.zc, 0, Math.PI / 2);
-    plano(hx * 2, hh, carga('frente.jpg'), 0, hh / 2, fz, 0, 0);
-    plano(hx * 2, hh, carga('fondo.jpg'), 0, hh / 2, bz, Math.PI, 0);
-    plano(this._room.depth, hh, carga('izquierda.png'), -hx, hh / 2, this._room.zc, Math.PI / 2, 0, true);
-    plano(this._room.depth, hh, carga('derecha.png'), hx, hh / 2, this._room.zc, -Math.PI / 2, 0, true);
+    plano(hx * 2, this._room.depth, carga('pbr_suelo.jpg'), 0, 0, this._room.zc, 0, -Math.PI / 2);
+    plano(hx * 2, this._room.depth, carga('pbr_techo.jpg'), 0, hh, this._room.zc, 0, Math.PI / 2);
+    plano(hx * 2, hh, carga('pbr_frente.jpg'), 0, hh / 2, fz, 0, 0);
+    plano(hx * 2, hh, carga('pbr_fondo.jpg'), 0, hh / 2, bz, Math.PI, 0);
+    plano(this._room.depth, hh, carga('pbr_izquierda.png'), -hx, hh / 2, this._room.zc, Math.PI / 2, 0, true);
+    plano(this._room.depth, hh, carga('pbr_derecha.png'), hx, hh / 2, this._room.zc, -Math.PI / 2, 0, true);
 
-    /* VENTANAS: viaje a velocidad lumínica (el MISMO efecto en ambas) */
+    /* VENTANALES HIPERESPACIALES AAA (nebulosa + 180 estelas con color) */
     this._warps = [this._warpBuild(-1), this._warpBuild(1)];
 
-    /* NÚCLEO DEL REACTOR (v3.5.1 · informe del dueño: «un modelo más
-     * detallado y mejor modelado, respetando la estética del decorado»):
-     * unidad de emisión flotante con columna de plasma cargada, blindaje
-     * con costillas y marcas ámbar (las luces de la sala), tapa con
-     * antena, peana cónica con aro y campo de contención giratorio.
-     * Azul ESTABLE / rojo INESTABLE por el material del plasma. */
+    /* MATERIALES PBR COMPARTIDOS (titanio cepillado + ámbar + cian) */
+    const matTitanio = new THREE.MeshStandardMaterial({
+      map: pbr.map, bumpMap: pbr.bumpMap, bumpScale: 0.014,
+      color: 0xc2d0dc, roughness: 0.28, metalness: 0.84,
+    });
+    const matTitanioOsc = new THREE.MeshStandardMaterial({
+      map: pbr.map, bumpMap: pbr.bumpMap, bumpScale: 0.016,
+      color: 0x5c6b7a, roughness: 0.34, metalness: 0.80,
+    });
+    const matAmbar = new THREE.MeshStandardMaterial({
+      color: 0x261a10, roughness: 0.35, metalness: 0.5,
+      emissive: 0xff9a3c, emissiveIntensity: 1.05,
+    });
+
+    /* NÚCLEO DE HIPERESPACIO 3D (0 PointLight · shader plasma + 6 pétalos articulados) */
     this.core = new THREE.Group();
     this.core.position.set(0, IMP_CFG.coreY, IMP_CFG.coreZ);
-    const matCasco = new THREE.MeshStandardMaterial({
-      color: 0x243247, roughness: 0.35, metalness: 0.7 });
-    const matPanel = new THREE.MeshStandardMaterial({
-      color: 0x8ea3b8, roughness: 0.4, metalness: 0.55 });
-    const matAmbar = new THREE.MeshStandardMaterial({
-      color: 0x231a12, roughness: 0.45, metalness: 0.4,
-      emissive: 0xff9a3c, emissiveIntensity: 0.85 });
-    const matVidrio = new THREE.MeshStandardMaterial({
-      color: 0x0e2440, roughness: 0.15, metalness: 0.1,
-      transparent: true, opacity: 0.30, side: THREE.DoubleSide,
-      emissive: 0x2e7cff, emissiveIntensity: 0.5, depthWrite: false });
-    this.corePlasmaMat = new THREE.MeshStandardMaterial({
-      color: 0x081527, roughness: 0.2, metalness: 0.1,
-      emissive: 0x36a8ff, emissiveIntensity: 1.4 });     // ESTADO azul/rojo
-    this.coreBody = new THREE.Mesh(                       // columna de plasma
-      new THREE.CylinderGeometry(0.115, 0.115, 0.62, 20, 1, true),
-      this.corePlasmaMat);
-    const vidrio = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.20, 0.20, 0.66, 24, 1, true), matVidrio);
-    this.coreVidrio = vidrio;
-    const anilloG = new THREE.TorusGeometry(0.27, 0.05, 12, 28);
-    const sup = new THREE.Mesh(anilloG, matCasco);
-    sup.rotation.x = Math.PI / 2; sup.position.y = 0.30;
-    const inf = new THREE.Mesh(anilloG.clone(), matCasco);
-    inf.rotation.x = Math.PI / 2; inf.position.y = -0.30;
-    const costillas = [];
-    for (let k = 0; k < 8; k++) {
-      const g = new THREE.BoxGeometry(0.045, 0.62, 0.045);
-      const a = (k / 8) * Math.PI * 2;
-      g.translate(Math.cos(a) * 0.245, 0, Math.sin(a) * 0.245);
-      costillas.push(g);
+
+    this.corePlasmaMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uColorA: { value: new THREE.Color(0x0ea5e9) },
+        uColorB: { value: new THREE.Color(0xbae6fd) },
+        uIntensity: { value: 1.4 },
+      },
+      vertexShader: `
+        varying vec3 vNormalW;
+        varying vec3 vPos;
+        varying vec3 vViewDir;
+        void main() {
+          vPos = position;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormalW = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        uniform float uIntensity;
+        varying vec3 vNormalW;
+        varying vec3 vPos;
+        varying vec3 vViewDir;
+        float hash(vec3 p) {
+          p = fract(p * 0.3183099 + 0.1);
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        float noise(vec3 x) {
+          vec3 i = floor(x);
+          vec3 f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(hash(i + vec3(0,0,0)), hash(i + vec3(1,0,0)), f.x),
+                mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+            mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x),
+                mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y),
+            f.z);
+        }
+        void main() {
+          float n1 = noise(vPos * 9.0 + vec3(uTime * 1.1, -uTime * 1.4, uTime * 0.7));
+          float n2 = noise(vPos * 18.0 - vec3(uTime * 1.8, uTime * 1.2, -uTime * 0.9));
+          float energy = clamp(n1 * 0.65 + n2 * 0.45, 0.0, 1.0);
+          float fres = pow(1.0 - max(0.0, dot(normalize(vNormalW), normalize(vViewDir))), 2.1);
+          vec3 col = mix(uColorA, uColorB, smoothstep(0.28, 0.85, energy + fres * 0.45));
+          col += uColorB * fres * 0.95;
+          gl_FragColor = vec4(col * uIntensity, 1.0);
+        }`,
+    });
+    this.coreBody = new THREE.Mesh(new THREE.IcosahedronGeometry(0.23, 3), this.corePlasmaMat);
+    this.core.add(this.coreBody);
+
+    // Cápsula de vidrio contrarrotante
+    this.coreVidrio = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.27, 0.27, 0.68, 24, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8, transparent: true, opacity: 0.14,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    );
+    this.core.add(this.coreVidrio);
+
+    // Corona y base de turbina con LatheGeometry PBR
+    const capPts = [
+      new THREE.Vector2(0.01, 0.0),
+      new THREE.Vector2(0.16, 0.02),
+      new THREE.Vector2(0.28, 0.06),
+      new THREE.Vector2(0.32, 0.12),
+      new THREE.Vector2(0.25, 0.17),
+      new THREE.Vector2(0.11, 0.19),
+      new THREE.Vector2(0.01, 0.21),
+    ];
+    const capGeo = new THREE.LatheGeometry(capPts, 24);
+    const capTop = new THREE.Mesh(capGeo, matTitanioOsc);
+    capTop.position.y = 0.28;
+    const capBot = new THREE.Mesh(capGeo, matTitanioOsc);
+    capBot.rotation.x = Math.PI;
+    capBot.position.y = -0.28;
+    this.core.add(capTop, capBot);
+
+    const trimG = new THREE.TorusGeometry(0.30, 0.016, 8, 32);
+    const trimTop = new THREE.Mesh(trimG, matAmbar);
+    trimTop.rotation.x = Math.PI / 2; trimTop.position.y = 0.35;
+    const trimBot = new THREE.Mesh(trimG, matAmbar);
+    trimBot.rotation.x = Math.PI / 2; trimBot.position.y = -0.35;
+    this.core.add(trimTop, trimBot);
+
+    // 6 pétalos de coraza articulados (se abren al entrar en REMATE AL NÚCLEO)
+    this.corePetals = [];
+    const petalGeo = new THREE.BoxGeometry(0.15, 0.56, 0.055);
+    const ribGeo = new THREE.BoxGeometry(0.032, 0.44, 0.068);
+    const petalStripMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    this.petalStripMat = petalStripMat;
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      const pivot = new THREE.Group();
+      pivot.rotation.y = ang;
+      const leaf = new THREE.Group();
+      leaf.position.set(0, 0, 0.33);
+      const plate = new THREE.Mesh(petalGeo, matTitanio);
+      const strip = new THREE.Mesh(ribGeo, petalStripMat);
+      leaf.add(plate, strip);
+      pivot.add(leaf);
+      this.core.add(pivot);
+      this.corePetals.push({ pivot, leaf, baseZ: 0.33 });
     }
-    const costillasMesh = new THREE.Mesh(mergeGeometries(costillas), matCasco);
-    const marcas = [];
-    for (let k = 0; k < 4; k++) {
-      const g = new THREE.BoxGeometry(0.052, 0.30, 0.052);
-      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
-      g.translate(Math.cos(a) * 0.245, 0, Math.sin(a) * 0.245);
-      marcas.push(g);
-    }
-    const marcaMesh = new THREE.Mesh(mergeGeometries(marcas), matAmbar);
-    const domo = new THREE.Mesh(
-      new THREE.SphereGeometry(0.24, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      matPanel);
-    domo.position.y = 0.30;
-    const antena = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.014, 0.014, 0.20, 8), matPanel);
-    antena.position.y = 0.50;
-    const punta = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), matAmbar);
-    punta.position.y = 0.61;
-    const peana = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.13, 0.24, 0.16, 20), matCasco);
-    peana.position.y = -0.38;
-    const aroPeana = new THREE.Mesh(
-      new THREE.TorusGeometry(0.185, 0.02, 10, 30), matAmbar);
-    aroPeana.rotation.x = Math.PI / 2; aroPeana.position.y = -0.31;
-    this.ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.030, 10, 48),
-      new THREE.MeshStandardMaterial({
-        color: 0x0a1626, roughness: 0.4, metalness: 0.5,
-        emissive: 0x2e7cff, emissiveIntensity: 0.9, transparent: true, opacity: 0.9,
-      }));
-    this.ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.022, 10, 52),
-      new THREE.MeshStandardMaterial({
-        color: 0x0a1626, roughness: 0.4, metalness: 0.5,
-        emissive: 0x2e7cff, emissiveIntensity: 0.75, transparent: true, opacity: 0.85,
-      }));
+
+    // 3 anillos giroscópicos PBR con nodos emisivos
+    this.ringMat = new THREE.MeshStandardMaterial({
+      map: pbr.map, bumpMap: pbr.bumpMap, bumpScale: 0.01,
+      color: 0x3a4a5c, roughness: 0.25, metalness: 0.85,
+      emissive: 0x22d3ee, emissiveIntensity: 0.55,
+    });
+    this.ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.026, 10, 48), this.ringMat);
+    this.ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.020, 10, 52), this.ringMat);
+    this.ring3 = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.014, 8, 56), matAmbar);
     this.ring1.rotation.x = Math.PI / 2.4;
     this.ring2.rotation.x = Math.PI / 1.8;
+    this.ring3.rotation.y = Math.PI / 3;
+    this.core.add(this.ring1, this.ring2, this.ring3);
+
+    // Halo volumétrico aditivo (sustituye al PointLight — 0 luces extra)
     this.coreGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: this._texGlow(), color: 0x4d8dff, transparent: true, opacity: 0.55,
+      map: this.glowTex, color: 0x38bdf8, transparent: true, opacity: 0.52,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    this.coreGlow.scale.setScalar(1.15);
-    this.coreLight = new THREE.PointLight(0x4d8dff, 0.9, 7.5, 2);
-    this.core.add(this.coreBody, vidrio, sup, inf, costillasMesh, marcaMesh,
-      domo, antena, punta, peana, aroPeana,
-      this.ring1, this.ring2, this.coreGlow, this.coreLight);
+    this.coreGlow.scale.setScalar(1.45);
+    this.core.add(this.coreGlow);
+
+    // Anillo objetivo holográfico dorado (solo visible cuando coreOpen === true)
+    this.coreTargetRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.68, 0.028, 10, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd700, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }),
+    );
+    this.coreTargetRing.visible = false;
+    this.core.add(this.coreTargetRing);
+
     this.core.visible = false;
     this.grp.add(this.core);
 
-    /* CUBOS CUÁNTICOS (pool de 7 = oleada máxima)
-     * v3.5.1 · informe del dueño: «la mitad de pequeños, algo mejor
-     * elaborados, con más detalle y estéticamente parecidos al resto de la
-     * escena». Cada cubo es un contenedor de contingencia del reactor:
-     * marco metálico del MISMO gris azulado de los paneles de la sala,
-     * nodos de esquina con el ámbar de sus luces, carcasa oscura y núcleo
-     * interior luminoso (azul estable / rojo inestable). Geometrías
-     * FUSIONADAS: 4 mallas por cubo (28 en el pool) — regla Quest intacta. */
+    /* ARCOS ELÉCTRICOS 3D (pool de 5 Line con buffers preasignados, Zero-GC) */
+    this.arcs = [];
+    this.arcMat = new THREE.LineBasicMaterial({
+      color: 0x67e8f9, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    for (let i = 0; i < 5; i++) {
+      const geo = new THREE.BufferGeometry();
+      const arr = new Float32Array(12 * 3);
+      geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      const ln = new THREE.Line(geo, this.arcMat);
+      ln.frustumCulled = false;
+      ln.visible = false;
+      this.grp.add(ln);
+      this.arcs.push({ line: ln, arr, attr: geo.attributes.position });
+    }
+
+    /* CÉLULAS CUÁNTICAS 3D PBR (pool de 7 cápsulas sci-fi con 3 arquetipos) */
     this.cubes = [];
-    const S = IMP_CFG.cubeS, T = 0.028;           // canto y grosor del marco
-    const hS = S / 2;
-    const buildMarco = () => {   // los 12 cantos del cubo, fusionados
+    const buildArmadura = () => {
       const parts = [];
-      const eX = new THREE.BoxGeometry(S, T, T);
-      const eY = new THREE.BoxGeometry(T, S, T);
-      const eZ = new THREE.BoxGeometry(T, T, S);
-      for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
-        const g = eX.clone(); g.translate(0, sy * (hS - T / 2), sz * (hS - T / 2)); parts.push(g);
+      const eq = new THREE.TorusGeometry(0.145, 0.022, 8, 16);
+      parts.push(eq);
+      const eq2 = eq.clone(); eq2.rotateX(Math.PI / 2); parts.push(eq2);
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2;
+        const fin = new THREE.BoxGeometry(0.032, 0.24, 0.055);
+        fin.translate(Math.cos(a) * 0.14, 0, Math.sin(a) * 0.14);
+        parts.push(fin);
       }
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-        const g = eY.clone(); g.translate(sx * (hS - T / 2), 0, sz * (hS - T / 2)); parts.push(g);
-      }
-      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-        const g = eZ.clone(); g.translate(sx * (hS - T / 2), sy * (hS - T / 2), 0); parts.push(g);
-      }
-      eX.dispose(); eY.dispose(); eZ.dispose();
+      eq.dispose();
       return mergeGeometries(parts);
     };
-    const buildNodos = () => {   // 8 nodos de esquina (luces ámbar del decorado)
-      const parts = [];
-      const n = new THREE.BoxGeometry(T * 2.1, T * 2.1, T * 2.1);
-      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
-        const g = n.clone(); g.translate(sx * (hS - T / 2), sy * (hS - T / 2), sz * (hS - T / 2));
-        parts.push(g);
-      }
-      n.dispose();
-      return mergeGeometries(parts);
-    };
-    const marcoGeo = buildMarco();
-    const nodosGeo = buildNodos();
-    const carcasaGeo = new THREE.BoxGeometry(S * 0.80, S * 0.80, S * 0.80);
-    const nucleoGeo = new THREE.BoxGeometry(S * 0.42, S * 0.42, S * 0.42);
+    const armorGeo = buildArmadura();
+    const crystalGeo = new THREE.OctahedronGeometry(0.105, 0);
+    const shieldGeo = new THREE.IcosahedronGeometry(0.215, 1);
+    const critRingGeo = new THREE.TorusGeometry(0.22, 0.014, 8, 24);
     for (let i = 0; i < 7; i++) {
       const grp = new THREE.Group();
-      const mMarco = new THREE.MeshStandardMaterial({
-        color: 0x9db1c4, roughness: 0.32, metalness: 0.72 });   // panel de la sala
-      const mNodos = new THREE.MeshStandardMaterial({
-        color: 0x1c2736, roughness: 0.4, metalness: 0.6,
-        emissive: 0xff9a3c, emissiveIntensity: 0.55 });          // ámbar de las luces
-      const mCasa = new THREE.MeshStandardMaterial({
-        color: 0x16202e, roughness: 0.5, metalness: 0.5 });
-      const mNucleo = new THREE.MeshStandardMaterial({
-        color: 0x0c1a2e, roughness: 0.25, metalness: 0.2,
-        emissive: 0x36a8ff, emissiveIntensity: 1.15 });          // azul estable
-      grp.add(new THREE.Mesh(marcoGeo, mMarco),
-        new THREE.Mesh(nodosGeo, mNodos),
-        new THREE.Mesh(carcasaGeo, mCasa),
-        new THREE.Mesh(nucleoGeo, mNucleo));
+      const mArmor = new THREE.MeshStandardMaterial({
+        map: pbr.map, bumpMap: pbr.bumpMap, bumpScale: 0.01,
+        color: 0xb0c2d2, roughness: 0.26, metalness: 0.85,
+      });
+      const mCrystal = new THREE.MeshStandardMaterial({
+        color: 0x0a1e30, roughness: 0.15, metalness: 0.2,
+        emissive: 0x38bdf8, emissiveIntensity: 1.45,
+      });
+      const shieldMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uDissolve: { value: 0 },
+          uColor: { value: new THREE.Color(0x38bdf8) },
+        },
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        vertexShader: `
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          varying vec3 vPos;
+          void main() {
+            vPos = position;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vNormalW = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          uniform float uTime;
+          uniform float uDissolve;
+          uniform vec3 uColor;
+          varying vec3 vNormalW;
+          varying vec3 vViewDir;
+          varying vec3 vPos;
+          void main() {
+            float fres = pow(1.0 - abs(dot(normalize(vNormalW), normalize(vViewDir))), 1.7);
+            float hex = abs(sin((vPos.x + vPos.y) * 28.0 + uTime * 2.2)) *
+                        abs(sin((vPos.y - vPos.z) * 28.0 - uTime * 1.6));
+            float grid = smoothstep(0.05, 0.22, hex);
+            float n = fract(sin(dot(vPos.xy, vec2(12.9898, 78.233))) * 43758.5453);
+            if (n < uDissolve) discard;
+            float alpha = (0.18 + fres * 0.72 + (1.0 - grid) * 0.35) * (1.0 - uDissolve * 0.85);
+            gl_FragColor = vec4(uColor * (1.1 + fres * 0.9), alpha);
+          }`,
+      });
+      const shieldMesh = new THREE.Mesh(shieldGeo, shieldMat);
+      shieldMesh.visible = false;
+      const critRing = new THREE.Mesh(
+        critRingGeo,
+        new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.9 }),
+      );
+      critRing.visible = false;
+      const glowSp = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.glowTex, color: 0x38bdf8, transparent: true, opacity: 0.36,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      glowSp.scale.setScalar(0.56);
+      grp.add(
+        new THREE.Mesh(armorGeo, mArmor),
+        new THREE.Mesh(crystalGeo, mCrystal),
+        shieldMesh,
+        critRing,
+        glowSp,
+      );
       grp.visible = false;
       this.grp.add(grp);
       this.cubes.push({
-        mesh: grp, mat: mNucleo, matNodos: mNodos, alive: false,
-        pos: grp.position,
-        vel: new THREE.Vector3(),
-        spot: new THREE.Vector3(),
-        from: new THREE.Vector3(),
-        off: new THREE.Vector3(),     // hueco propio del ATRACTOR (empaquetado)
+        mesh: grp, mat: mCrystal, shieldMesh, shieldMat, critRing, glowSp,
+        kind: 'std', shielded: false, shieldDiss: 0, critT: IMP_CFG.critFuse,
+        alive: false, pos: grp.position, vel: new THREE.Vector3(),
+        spot: new THREE.Vector3(), from: new THREE.Vector3(), off: new THREE.Vector3(),
+        orbAng: 0, orbR: 1.8, orbY: 1.4, orbSpd: 0.45,
         fase: Math.random() * Math.PI * 2,
-        w1: 0.4 + Math.random() * 0.5, w2: 0.35 + Math.random() * 0.55,
         tumble: new THREE.Vector3(
-          (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.8),
-          (Math.random() < 0.5 ? -1 : 1) * (0.4 + Math.random() * 0.8), 0),
-        wanderT: 0, thud: false,
-        spawnT: 9, from0: 0,
+          (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.7),
+          (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.8), 0),
+        wanderT: 0, spawnT: 9, from0: 0,
       });
     }
 
-    /* FRAGMENTOS (exclusivamente visuales) + flashes (pool) */
-    this.glowTex = this._texGlow();
+    /* ORBES DE CHOQUE + PARRY CON LA PALA (pool Zero-GC de 3) */
+    this.shockOrbs = [];
+    const shockGeo = new THREE.SphereGeometry(0.11, 14, 12);
+    for (let i = 0; i < 3; i++) {
+      const spMat = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+      const mesh = new THREE.Mesh(shockGeo, spMat);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: this.glowTex, color: 0xff453a, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+      }));
+      halo.scale.setScalar(0.55);
+      mesh.add(halo);
+      mesh.visible = false;
+      this.grp.add(mesh);
+      this.shockOrbs.push({
+        mesh, mat: spMat, halo, active: false, reflected: false,
+        pos: mesh.position, vel: new THREE.Vector3(), targetCube: null,
+      });
+    }
+
+    /* HALO DE BOLA DE PLASMA (sigue g.ballMesh sin mutarlo) */
+    this.ballHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.glowTex, color: 0xfde047, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    this.ballHalo.scale.setScalar(0.28);
+    this.ballHalo.visible = false;
+    this.grp.add(this.ballHalo);
+
+    /* PULSO ROJO BREVE EN CÁMARA (al recibir un pulso crítico) */
+    this.hitPulse = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this.glowTex, color: 0xff2e2e, transparent: true, opacity: 0,
+      depthTest: false, depthWrite: false,
+    }));
+    this.hitPulse.scale.setScalar(3.6);
+    this.hitPulse.renderOrder = 65;
+    this.hitPulse.visible = false;
+    this.grp.add(this.hitPulse);
+
+    /* FRAGMENTOS PBR + FLASHES (pools) */
     this.frags = [];
-    const fGeo = new THREE.BoxGeometry(0.055, 0.055, 0.055);
-    for (let i = 0; i < 44; i++) {
+    const fGeo = new THREE.OctahedronGeometry(0.048, 0);
+    for (let i = 0; i < 48; i++) {
       const fm = new THREE.Mesh(fGeo, new THREE.MeshStandardMaterial({
-        color: 0xb8c6d4, roughness: 0.5, metalness: 0.3,
-        emissive: 0xff5a30, emissiveIntensity: 0.7, transparent: true, opacity: 0,
+        color: 0xc2d0dc, roughness: 0.35, metalness: 0.6,
+        emissive: 0x38bdf8, emissiveIntensity: 0.9, transparent: true, opacity: 0,
       }));
       fm.visible = false;
       this.grp.add(fm);
       this.frags.push({ mesh: fm, vel: new THREE.Vector3(), t: 9 });
     }
     this.flashes = [];
-    for (let i = 0; i < 6; i++) {
-      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7),
+    for (let i = 0; i < 8; i++) {
+      const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.85),
         new THREE.MeshBasicMaterial({
           map: this.glowTex, color: 0x9fe8ff, transparent: true, opacity: 0,
-          blending: THREE.AdditiveBlending, depthWrite: false,
-          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
         }));
       fl.visible = false;
       fl.renderOrder = 25;
@@ -3663,47 +3959,69 @@ class ReactorImpulso {
       this.flashes.push({ mesh: fl, t: 9 });
     }
 
-    /* BASE FLOTANTE (sustituye a la mesa: reposición de la pelota) */
+    /* BASE FLOTANTE ORBITAL 3D (Lathe PBR + 4 aletas + doble anillo + cono repulsor) */
     this.baseGrp = new THREE.Group();
     this.baseGrp.position.set(IMP_CFG.baseX, IMP_CFG.baseY, IMP_CFG.baseZ);
-    const cuerpo = new THREE.Mesh(
-      new THREE.CylinderGeometry(IMP_CFG.baseR, IMP_CFG.baseR + 0.06, 0.10, 40),
-      new THREE.MeshStandardMaterial({
-        color: 0x2a3542, roughness: 0.35, metalness: 0.7,
-        emissive: 0x0a1626, emissiveIntensity: 0.4,
-      }));
+    const pedPts = [
+      new THREE.Vector2(0.02, -0.18),
+      new THREE.Vector2(0.24, -0.16),
+      new THREE.Vector2(0.40, -0.09),
+      new THREE.Vector2(0.54, -0.03),
+      new THREE.Vector2(0.50, 0.05),
+      new THREE.Vector2(0.46, 0.05),
+      new THREE.Vector2(0.02, 0.05),
+    ];
+    const cuerpo = new THREE.Mesh(new THREE.LatheGeometry(pedPts, 36), matTitanioOsc);
     const texBase = carga('base.png');
-    const tapa = new THREE.Mesh(new THREE.CircleGeometry(IMP_CFG.baseR - 0.005, 40),
-      new THREE.MeshBasicMaterial({ map: texBase }));
+    const tapa = new THREE.Mesh(
+      new THREE.CircleGeometry(IMP_CFG.baseR - 0.015, 40),
+      new THREE.MeshBasicMaterial({ map: texBase }),
+    );
     tapa.rotation.x = -Math.PI / 2;
-    tapa.position.y = 0.051;
-    const aro = new THREE.Mesh(new THREE.TorusGeometry(IMP_CFG.baseR + 0.035, 0.016, 8, 48),
-      new THREE.MeshStandardMaterial({
-        color: 0x0a1626, roughness: 0.4, metalness: 0.5,
-        emissive: 0x36d8ff, emissiveIntensity: 1.2, transparent: true, opacity: 0.9,
-      }));
-    aro.rotation.x = Math.PI / 2;
-    aro.position.y = -0.02;
+    tapa.position.y = 0.052;
+    const aroTop = new THREE.Mesh(
+      new THREE.TorusGeometry(IMP_CFG.baseR + 0.015, 0.014, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+    );
+    aroTop.rotation.x = Math.PI / 2; aroTop.position.y = 0.048;
+    const aroBot = new THREE.Mesh(
+      new THREE.TorusGeometry(0.32, 0.016, 8, 36),
+      matAmbar,
+    );
+    aroBot.rotation.x = Math.PI / 2; aroBot.position.y = -0.11;
+    const finGeo = new THREE.BoxGeometry(0.06, 0.10, 0.16);
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      const fin = new THREE.Mesh(finGeo, matTitanio);
+      fin.position.set(Math.cos(a) * 0.44, -0.04, Math.sin(a) * 0.44);
+      fin.rotation.y = -a + Math.PI / 2;
+      this.baseGrp.add(fin);
+    }
+    const cono = new THREE.Mesh(
+      new THREE.ConeGeometry(0.28, 0.56, 20, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8, transparent: true, opacity: 0.18,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    );
+    cono.position.y = -0.44;
     const bajo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: this.glowTex, color: 0x36d8ff, transparent: true, opacity: 0.3,
+      map: this.glowTex, color: 0x38bdf8, transparent: true, opacity: 0.42,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
-    bajo.scale.setScalar(1.2);
-    bajo.position.y = -0.12;
-    this.baseGrp.add(cuerpo, tapa, aro, bajo);
+    bajo.scale.setScalar(1.3);
+    bajo.position.y = -0.18;
+    this.baseGrp.add(cuerpo, tapa, aroTop, aroBot, cono, bajo);
     this.baseGrp.visible = false;
     this.grp.add(this.baseGrp);
 
-    /* DIANA CUÁNTICA (una a la vez; billboard al jugador)
-     * v3.5.1 · informe del dueño: «las dianas deben aparecer y desaparecer
-     * con un efecto de desintegración» — shader DISSOLVE con ruido y borde
-     * de energía: uDissolve 0 = intacta · 1 = desintegrada. */
+    /* DIANA CUÁNTICA (billboard con dissolve shader) */
     const texDiana = carga('diana_quantica.png');
     this.dianaMat = new THREE.ShaderMaterial({
       uniforms: {
         uMap: { value: texDiana },
         uDissolve: { value: 1.0 },
-        uEdge: { value: new THREE.Color(0x9fe8ff) },
+        uEdge: { value: new THREE.Color(0x67e8f9) },
       },
       transparent: true, depthWrite: false,
       vertexShader: `
@@ -3711,7 +4029,7 @@ class ReactorImpulso {
         void main() {
           vUv = uv;
           vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          mv.xy += position.xy;              // billboard: siempre de cara
+          mv.xy += position.xy;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
@@ -3719,9 +4037,7 @@ class ReactorImpulso {
         uniform float uDissolve;
         uniform vec3 uEdge;
         varying vec2 vUv;
-        float hash(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-        }
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
         float ruido(vec2 p) {
           vec2 i = floor(p), f = fract(p);
           vec2 u = f * f * (3.0 - 2.0 * f);
@@ -3735,17 +4051,14 @@ class ReactorImpulso {
           if (alpha < 0.01) discard;
           float borde = smoothstep(uDissolve - 0.16, uDissolve - 0.02, n) *
                         (1.0 - smoothstep(uDissolve - 0.02, uDissolve + 0.04, n));
-          vec3 col = tex.rgb + uEdge * borde * 2.4;
-          gl_FragColor = vec4(col, alpha);
+          gl_FragColor = vec4(tex.rgb + uEdge * borde * 2.4, alpha);
         }`,
     });
     this.diana = {
       mesh: new THREE.Mesh(
         new THREE.PlaneGeometry(IMP_CFG.dianaSize, IMP_CFG.dianaSize),
         this.dianaMat),
-      fase: 'wait', t: 0.6,
-      u: 1,                              // nivel de desintegración (0 intacta)
-      rate: 1 / IMP_CFG.dianaOut,        // velocidad de desintegración activa
+      fase: 'wait', t: 0.6, u: 1, rate: 1 / IMP_CFG.dianaOut,
     };
     this.diana.mesh.visible = false;
     this.diana.mesh.renderOrder = 20;
@@ -3756,8 +4069,9 @@ class ReactorImpulso {
     this.panCv.width = 1024; this.panCv.height = 512;
     this.panTex = this.ctrl._ct(this.panCv);
     this.panMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.05, 1.025),
-      new THREE.MeshBasicMaterial({ map: this.panTex, transparent: true, depthWrite: false }));
+      new THREE.PlaneGeometry(2.15, 1.075),
+      new THREE.MeshBasicMaterial({ map: this.panTex, transparent: true, depthWrite: false }),
+    );
     this.panMesh.position.set(0, 2.44, -3.6);
     this.panMesh.rotation.x = -0.12;
     this.panMesh.renderOrder = 10;
@@ -3767,20 +4081,18 @@ class ReactorImpulso {
       const img = new Image();
       img.onload = () => { this._panImg = img; this._hudKey = ''; };
       img.src = this._A('pantallainfo.png');
-    } catch (e) { /* sin arte: el panel se pinta igual */ }
+    } catch (e) { /* */ }
   }
 
   _warpBuild(side) {
-    /* v3.5.1 · VELOCIDAD LUMÍNICA REORIENTADA (informe del dueño): las
-     * partículas corren en línea recta de DELANTE hacia ATRÁS — la nave
-     * AVANZA — FUERA de la sala (tras el muro), y sólo se ven a través del
-     * cristal de los ventanales. Detrás, el fondo negro del espacio. */
-    const n = 130;
+    const n = 180;
     const pos = new Float32Array(n * 2 * 3);
+    const col = new Float32Array(n * 2 * 3);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const lines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
-      color: 0xcfe9ff, transparent: true, opacity: 0.95,
+      vertexColors: true, transparent: true, opacity: 0.95,
       blending: THREE.AdditiveBlending, depthWrite: false,
     }));
     lines.frustumCulled = false;
@@ -3794,35 +4106,21 @@ class ReactorImpulso {
         x: side * (R.hx + 0.18 + Math.random() * IMP_CFG.warpFar),
         y: 0.30 + Math.random() * (R.hh + 0.9 - 0.30),
         z: R.fz - 2.5 + Math.random() * (R.depth + 4.5),
-        sp: IMP_CFG.warpSpeed[0] + Math.random() *
-          (IMP_CFG.warpSpeed[1] - IMP_CFG.warpSpeed[0]),
-        len: 0.70 + Math.random() * 1.0,     // estela a lo largo del vuelo
+        sp: IMP_CFG.warpSpeed[0] + Math.random() * (IMP_CFG.warpSpeed[1] - IMP_CFG.warpSpeed[0]),
+        len: 0.85 + Math.random() * 1.25,
       });
     }
-    // fondo negro del espacio, una vez por lado, tras el ventanal
     const fondo = new THREE.Mesh(
       new THREE.PlaneGeometry(R.depth + 9, 9),
-      new THREE.MeshBasicMaterial({ color: 0x000000 }));
+      new THREE.MeshBasicMaterial({ map: this.nebTex }),
+    );
     fondo.position.set(side * (R.hx + IMP_CFG.warpFar + 0.45), R.hh / 2, R.zc);
     fondo.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
     this.grp.add(fondo);
-    return { lines, pos: geo.attributes.position, stars, n,
-      zMax: R.bz + 1.6, zMin: R.fz - 2.5 };
-  }
-
-  _texGlow() {
-    const cv = document.createElement('canvas');
-    cv.width = 128; cv.height = 128;
-    const c = cv.getContext('2d');
-    const gr = c.createRadialGradient(64, 64, 2, 64, 64, 62);
-    gr.addColorStop(0, 'rgba(255,255,255,1)');
-    gr.addColorStop(0.35, 'rgba(120,190,255,0.55)');
-    gr.addColorStop(1, 'rgba(120,190,255,0)');
-    c.fillStyle = gr; c.fillRect(0, 0, 128, 128);
-    const t = new THREE.CanvasTexture(cv);
-    t.colorSpace = THREE.SRGBColorSpace;
-    this.ctrl._ownTex.add(t);
-    return t;
+    return {
+      lines, pos: geo.attributes.position, col: geo.attributes.color,
+      stars, n, zMax: R.bz + 1.6, zMin: R.fz - 2.5,
+    };
   }
 
   /* ---------------- ciclo de vida ---------------- */
@@ -3831,61 +4129,70 @@ class ReactorImpulso {
     this._build();
     this.active = true;
     this.phase = 'intro';
-    this.phaseT = 3.2;
+    this.phaseT = 2.8;
     this.wave = 0;
     this.waveT = IMP_CFG.time;
     this.aliveCubes = 0;
     this.waveActive = false;
+    this.coreOpen = false;
+    this.coreOpenT = 0;
+    this._openK = 0;
     this.pert = null;
+    this.pertT = 0;
     this._pertAutoT = IMP_CFG.pertAutoT;
     this._stableT = 0;
     this._spinK = 0;
+    this.streak = 0;
+    this.plasmaBall = false;
+    this.score = 0;
+    this._hitPulseT = 0;
     this.reactorState = 'estable';
     this._banner = {
-      title: 'REACTOR DE IMPULSO',
-      sub: 'Destruye los cubos cuánticos · 3 oleadas',
-      col: '#ffd257',
+      title: 'NÚCLEO DE HIPERESPACIO',
+      sub: 'Láser → escudos · Pala → parry · Remata el núcleo',
+      col: '#38bdf8',
     };
     this._hudKey = '';
     const g = this.game;
-    // ESCENARIO: fuera sala del núcleo, mesa, marcador, rival y recortes
-    if (g.roomGroup) g.roomGroup.visible = false;    // sala de la estación fuera
+    if (g.roomGroup) g.roomGroup.visible = false;
     this.grp.visible = true;
-    g.tableGroup.visible = false;                    // SIN mesa tradicional
+    g.tableGroup.visible = false;
     g.scoreboardGroup.visible = false;
     g.aiPaddleMesh.visible = false;
     g.fanfareBanner.group.visible = false;
     g.confettiBurst = 0;
-    if (g.demoPaddleMesh) g.demoPaddleMesh.visible = false;   // v3.5.0: demo fuera
-    g.champDecorHidden = true;          // v3.5.0: sin recortes heredados (spec)
+    if (g.demoPaddleMesh) g.demoPaddleMesh.visible = false;
+    g.champDecorHidden = true;
     if (this.ctrl.rivalMesh) {
       this._rivalHome = this._rivalHome || this.ctrl.rivalMesh.position.clone();
-      this.ctrl.rivalMesh.visible = false;           // sin rival durante la prueba
+      this.ctrl.rivalMesh.visible = false;
     }
     if (this.ctrl.cartel) this.ctrl.cartel.visible = false;
     if (this.ctrl.powerSign) this.ctrl.powerSign.visible = false;
-    if (this.ctrl.dron) this.ctrl.dron.visible = false;   // v3.5.1: sin vigía heredado
+    if (this.ctrl.dron) this.ctrl.dron.visible = false;
     try { if (this.ctrl.mapa && this.ctrl.mapa.hide) this.ctrl.mapa.hide(); } catch (e) { /* */ }
     try { if (this.ctrl.mapa && this.ctrl.mapa.group) this.ctrl.mapa.group.visible = false; } catch (e) { /* */ }
-    // pelota disponible sobre la base flotante
     g.ball.ignoreNet = true;
     g.ballMesh.scale.setScalar(1);
     g.ballMesh.visible = true;
     this._ballDisponible(0);
-    // núcleo azul estable
     this.core.visible = true;
-    this.coreLight.color.setHex(0x4d8dff);
-    this.coreLight.intensity = 0.9;
-    this.coreGlow.material.color.setHex(0x4d8dff);
-    for (const c of this.cubes) { c.alive = false; c.mesh.visible = false; }
+    this.coreTargetRing.visible = false;
+    this.ballHalo.visible = false;
+    this.hitPulse.visible = false;
+    for (const c of this.cubes) { c.alive = false; c.mesh.visible = false; c.shieldMesh.visible = false; c.critRing.visible = false; }
+    for (const s of this.shockOrbs) { s.active = false; s.reflected = false; s.mesh.visible = false; }
+    for (const a of this.arcs) a.line.visible = false;
     this.diana.mesh.visible = false;
     this.diana.u = 1;
     this.diana.fase = 'wait'; this.diana.t = 1;
-    g.rules.message = 'REACTOR DE IMPULSO';
+    g.rules.message = 'NÚCLEO DE HIPERESPACIO';
     this.hudOn(true);
-    g.audio.playOsc(392, 392, 0.12, 'square', 0.11, 0);
-    window.setTimeout(() => g.audio.playOsc(523, 523, 0.12, 'square', 0.11, 0), 140);
-    window.setTimeout(() => g.audio.playOsc(659, 659, 0.2, 'square', 0.12, 0), 280);
+    try {
+      g.audio.playOsc(392, 523, 0.16, 'triangle', 0.12, 0);
+      window.setTimeout(() => g.audio.playOsc(523, 659, 0.16, 'triangle', 0.12, 0), 140);
+      window.setTimeout(() => g.audio.playOsc(659, 988, 0.24, 'sine', 0.13, 0), 280);
+    } catch (e) { /* */ }
     if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.5, 120);
   }
 
@@ -3912,25 +4219,30 @@ class ReactorImpulso {
     this.active = false;
     this.phase = 'idle';
     this.waveActive = false;
+    this.coreOpen = false;
     if (!this.built) return;
     const g = this.game;
     this.hudOn(false);
     this.diana.mesh.visible = false;
-    for (const c of this.cubes) { c.alive = false; c.mesh.visible = false; }
+    this.coreTargetRing.visible = false;
+    this.ballHalo.visible = false;
+    this.hitPulse.visible = false;
+    for (const c of this.cubes) { c.alive = false; c.mesh.visible = false; c.shieldMesh.visible = false; c.critRing.visible = false; }
+    for (const s of this.shockOrbs) { s.active = false; s.reflected = false; s.mesh.visible = false; }
+    for (const a of this.arcs) a.line.visible = false;
     for (const f of this.frags) { f.t = 9; f.mesh.visible = false; }
     for (const f of this.flashes) { f.t = 9; f.mesh.visible = false; }
     for (const w of this._warps) w.lines.visible = false;
     if (g.gunMounts) {
-      for (const gm of g.gunMounts) if (gm) gm.visible = false;   // pistola fuera
+      for (const gm of g.gunMounts) if (gm) gm.visible = false;
     }
-    if (this.ctrl.dron) this.ctrl.dron.visible = true;    // v3.5.1: vigía de vuelta
-    // la sala de la estación vuelve
+    if (this.ctrl.dron) this.ctrl.dron.visible = true;
     if (g.roomGroup) g.roomGroup.visible = true;
     g.tableGroup.visible = true;
     g.scoreboardGroup.visible = true;
     g.aiPaddleMesh.visible = true;
-    if (g.demoPaddleMesh) g.demoPaddleMesh.visible = true;    // v3.5.0: demo de vuelta
-    g.champDecorHidden = false;         // v3.5.0: troqueles de vuelta
+    if (g.demoPaddleMesh) g.demoPaddleMesh.visible = true;
+    g.champDecorHidden = false;
     g.ball.ignoreNet = false;
     g.ballMesh.scale.setScalar(1);
     g.ballMesh.visible = true;
@@ -3949,7 +4261,7 @@ class ReactorImpulso {
     try { if (this.ctrl.mapa && this.ctrl.mapa.group) this.ctrl.mapa.group.visible = true; } catch (e) { /* */ }
   }
 
-  /* ---------------- bucle de la prueba ---------------- */
+  /* ---------------- bucle principal ---------------- */
   step(dt) {
     if (!this.active) return;
     const g = this.game;
@@ -3967,7 +4279,6 @@ class ReactorImpulso {
     }
     if (this.phase === 'play') {
       if (this._stableT > 0) {
-        // pausa ESTABLE entre oleadas: el reactor desacelera a azul
         this._stableT -= dt;
         this._ballStep(dt);
         this._anims(dt);
@@ -3982,7 +4293,30 @@ class ReactorImpulso {
         this._finish(false, 'time');
         return;
       }
-      // perturbación AUTOMÁTICA cada 30 s (independiente de las dianas)
+      if (this.coreOpen) {
+        // Ventana de REMATE AL NÚCLEO
+        this.coreOpenT -= dt;
+        if (this.coreOpenT <= 0) {
+          this.coreOpenT = IMP_CFG.coreSmashT;
+          this._flash(this.core.position, 0xffd700);
+          try { g.audio.playOsc(440, 880, 0.25, 'sawtooth', 0.14, 0); } catch (e) { /* */ }
+        }
+        this._shockStep(dt);
+        this._ballStep(dt);
+        if (!this.active) return;
+        this._anims(dt);
+        this._pantalla();
+        return;
+      }
+      // Temporizador de perturbación activa
+      if (this.pert && this.pertT > 0) {
+        this.pertT -= dt;
+        if (this.pertT <= 0) {
+          this.pert = null;
+          this.pertT = 0;
+          this._hudKey = '';
+        }
+      }
       if (this.waveActive && this.aliveCubes > 0) {
         this._pertAutoT -= dt;
         if (this._pertAutoT <= 0) {
@@ -3990,18 +4324,18 @@ class ReactorImpulso {
           this._pertAplica(this._pertAleatoria(), true);
         }
       }
-      // alarma sonora mientras dura la inestabilidad
       if (this.reactorState === 'inestable' && this.waveActive) {
         this._alarmCd -= dt;
         if (this._alarmCd <= 0) {
-          this._alarmCd = 1.15;
-          try { g.audio.playOsc(700, 480, 0.30, 'sawtooth', 0.12, 0); } catch (e) { /* */ }
+          this._alarmCd = this.wave === 3 ? 0.85 : 1.25;
+          try { g.audio.playOsc(this.wave === 3 ? 780 : 680, 440, 0.24, 'sawtooth', 0.10, 0); } catch (e) { /* */ }
         }
       }
       this._cubosStep(dt);
+      this._shockStep(dt);
       this._dianasStep(dt);
       this._ballStep(dt);
-      if (!this.active) return;        // pudo terminar dentro
+      if (!this.active) return;
       this._anims(dt);
     } else if (this.phase === 'result') {
       this.phaseT -= dt;
@@ -4011,7 +4345,6 @@ class ReactorImpulso {
     this._pantalla();
   }
 
-  /* ---------------- reactor: estados y animación ---------------- */
   _reactorEstado(est) {
     if (this.reactorState === est) return;
     this.reactorState = est;
@@ -4020,259 +4353,357 @@ class ReactorImpulso {
 
   _anims(dt) {
     const t = this._t;
-    // desaceleración perceptible al estabilizar (spec §3)
-    const objetivo = this.reactorState === 'inestable' ? 1 : 0;
-    this._spinK += (objetivo - this._spinK) * Math.min(1, dt * 1.6);
+    const objetivo = this.coreOpen ? 1 : (this.reactorState === 'inestable' ? 0.85 : 0);
+    this._spinK += (objetivo - this._spinK) * Math.min(1, dt * 2.0);
     const k = this._spinK;
-    this.core.rotation.y += (0.55 + k * (2.6 + Math.sin(t * 3.1) * 1.7 + Math.sin(t * 7.3) * 0.9)) * dt;
-    this.core.rotation.x += (0.12 + k * Math.sin(t * 2.3) * 1.1) * dt;
-    this.ring1.rotation.z += (0.4 + k * (3.2 + Math.sin(t * 4.1) * 2.0)) * dt;
-    this.ring2.rotation.x += (0.3 + k * (2.4 + Math.cos(t * 3.7) * 1.6)) * dt;
-    const azul = 0x4d8dff, rojo = 0xff3524;
-    const mezcla = (a, b) => {
-      const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
-      const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
-      return (((ar + (br - ar) * k) << 16) | ((ag + (bg - ag) * k) << 8) | (ab + (bb - ab) * k)) >>> 0;
-    };
-    const col = mezcla(azul, rojo);
-    const pulso = 0.9 + k * (0.8 + Math.sin(t * 6) * 0.45);
-    this.coreLight.color.setHex(col);
-    this.coreLight.intensity = pulso;
-    this.coreGlow.material.color.setHex(col);
-    this.coreGlow.material.opacity = 0.5 + k * 0.22;
-    this.coreBody.material.emissive.setHex(col);
-    this.coreBody.material.emissiveIntensity = 1.05 + k * 0.85;
-    this.coreVidrio.rotation.y -= (0.5 + k * 1.6) * dt;   // vidrio contrarrotando
-    this.ring1.material.emissive.setHex(col);
-    this.ring2.material.emissive.setHex(col);
-    // base flotante: leve balanceo energético
-    this.baseGrp.position.y = IMP_CFG.baseY + Math.sin(t * 1.4) * 0.015;
-    // estrellas de velocidad lumínica (ambas ventanas, el mismo efecto)
-    for (const w of this._warps) this._warpStep(w, dt);
-    // pulso rojo de los cubos durante la inestabilidad (núcleo + nodos)
-    if (this.reactorState === 'inestable') {
-      for (const c of this.cubes) {
-        if (!c.alive) continue;
-        const p = 0.55 + Math.sin(t * 5 + c.fase) * 0.35;
-        c.mat.emissive.setHex(0xff3524);
-        c.mat.emissiveIntensity = p + 0.6;
-        c.matNodos.emissive.setHex(0xff3524);
-        c.matNodos.emissiveIntensity = 0.3 + p * 0.8;
-      }
+
+    // Pétalos de la coraza del núcleo (se abren en REMATE AL NÚCLEO)
+    const openTarget = this.coreOpen ? 1 : 0;
+    this._openK += (openTarget - this._openK) * Math.min(1, dt * 3.2);
+    for (let i = 0; i < this.corePetals.length; i++) {
+      const p = this.corePetals[i];
+      p.leaf.position.z = p.baseZ + this._openK * 0.24;
+      p.leaf.rotation.x = this._openK * 0.42;
+    }
+
+    // Shader de plasma animado (Cian estable → Rojo crítico → Dorado vulnerable)
+    const u = this.corePlasmaMat.uniforms;
+    u.uTime.value = t * (1 + k * 1.4);
+    if (this.coreOpen) {
+      u.uColorA.value.setHex(0xd97706);
+      u.uColorB.value.setHex(0xfef08a);
+      u.uIntensity.value = 1.9 + Math.sin(t * 10) * 0.35;
+      this.petalStripMat.color.setHex(0xffd700);
+      this.coreTargetRing.visible = true;
+      this.coreTargetRing.rotation.z += dt * 2.4;
+      this.coreTargetRing.rotation.x = Math.sin(t * 2.2) * 0.25;
+      this.coreTargetRing.scale.setScalar(0.96 + Math.sin(t * 7.5) * 0.08);
+      this.coreTargetRing.material.opacity = 0.65 + Math.sin(t * 9.0) * 0.28;
     } else {
-      // v3.5.1: al volver a ESTABLE los nodos recuperan su ámbar de la sala
-      for (const c of this.cubes) {
-        if (!c.alive) continue;
-        c.matNodos.emissive.setHex(0xff9a3c);
-        c.matNodos.emissiveIntensity = 0.55;
+      const rCol = this.reactorState === 'inestable' ? 0xff2e2e : 0x0ea5e9;
+      const bCol = this.reactorState === 'inestable' ? 0xfca5a5 : 0xbae6fd;
+      this._tmpCol.setHex(rCol);
+      u.uColorA.value.lerp(this._tmpCol, Math.min(1, dt * 4));
+      this._tmpCol.setHex(bCol);
+      u.uColorB.value.lerp(this._tmpCol, Math.min(1, dt * 4));
+      u.uIntensity.value = 1.35 + k * (0.45 + Math.sin(t * 6.5) * 0.25);
+      this.petalStripMat.color.setHex(this.reactorState === 'inestable' ? 0xff453a : 0x38bdf8);
+      this.coreTargetRing.visible = false;
+    }
+
+    // Rotación de anillos giroscópicos y núcleo
+    this.coreBody.rotation.y += (0.55 + k * 2.1) * dt;
+    this.coreVidrio.rotation.y -= (0.4 + k * 1.4) * dt;
+    this.ring1.rotation.z += (0.55 + k * 2.8) * dt;
+    this.ring2.rotation.x += (0.42 + k * 2.1) * dt;
+    this.ring3.rotation.y -= (0.35 + k * 1.8) * dt;
+    this.ringMat.emissive.copy(u.uColorA.value);
+    this.coreGlow.material.color.copy(u.uColorA.value);
+    this.coreGlow.material.opacity = 0.42 + k * 0.24 + (this.coreOpen ? 0.14 : 0);
+    this.coreGlow.scale.setScalar(1.38 + Math.sin(t * 5) * 0.1 + (this.coreOpen ? 0.45 : 0));
+
+    // Arcos eléctricos 3D (Zero-GC, conectan núcleo con células vivas)
+    this._arcsStep(t);
+
+    // Base flotante
+    this.baseGrp.position.y = IMP_CFG.baseY + Math.sin(t * 1.45) * 0.015;
+
+    // Halo de Bola de Plasma
+    if (this.plasmaBall && this.game.ballMesh && this.game.ballMesh.visible) {
+      this.ballHalo.visible = true;
+      this.ballHalo.position.copy(this.game.ball.pos);
+      this.ballHalo.material.opacity = 0.72 + Math.sin(t * 18) * 0.22;
+      this.ballHalo.scale.setScalar(0.26 + Math.sin(t * 12) * 0.04);
+    } else if (this.ballHalo.visible) {
+      this.ballHalo.visible = false;
+    }
+
+    // Pulso rojo en cámara
+    if (this._hitPulseT > 0) {
+      this._hitPulseT -= dt;
+      const g = this.game;
+      try {
+        g.camera.getWorldPosition(this.hitPulse.position);
+        g.camera.getWorldQuaternion(this.hitPulse.quaternion);
+        this.hitPulse.translateZ(-0.55);
+      } catch (e) { /* */ }
+      this.hitPulse.visible = this._hitPulseT > 0;
+      this.hitPulse.material.opacity = Math.max(0, this._hitPulseT / 0.45) * 0.55;
+    } else if (this.hitPulse.visible) {
+      this.hitPulse.visible = false;
+    }
+
+    // Estelas hiperespaciales (cian → rojo alerta en Oleada 3 / dorado en Remate)
+    const alert = this.wave >= 3 && this.reactorState === 'inestable';
+    for (const w of this._warps) this._warpStep(w, dt, alert, this.coreOpen);
+
+    // Actualización de shaders de células
+    for (let i = 0; i < this.cubes.length; i++) {
+      const c = this.cubes[i];
+      if (!c.alive) continue;
+      if (c.shieldMesh.visible) {
+        c.shieldMat.uniforms.uTime.value = t;
+        if (!c.shielded) {
+          c.shieldDiss = Math.min(1, c.shieldDiss + dt * 3.8);
+          c.shieldMat.uniforms.uDissolve.value = c.shieldDiss;
+          if (c.shieldDiss >= 1) c.shieldMesh.visible = false;
+        }
+      }
+      if (c.kind === 'crit' && c.critRing.visible) {
+        const ratio = Math.max(0, c.critT / IMP_CFG.critFuse);
+        c.critRing.rotation.z += dt * (2.5 + (1 - ratio) * 10);
+        c.critRing.scale.setScalar(0.85 + Math.sin(t * (8 + (1 - ratio) * 18)) * 0.14);
       }
     }
     this._fxStep(dt);
   }
 
-  _warpStep(w, dt) {
+  _arcsStep(t) {
+    const activeArcs = (this.reactorState === 'inestable' || this.coreOpen);
+    let used = 0;
+    if (activeArcs) {
+      const cx = this.core.position.x, cy = this.core.position.y, cz = this.core.position.z;
+      this.arcMat.color.setHex(this.coreOpen ? 0xffd700 : (this.wave >= 3 ? 0xff5a48 : 0x67e8f9));
+      for (let i = 0; i < this.cubes.length && used < this.arcs.length; i++) {
+        const c = this.cubes[i];
+        if (!c.alive || c.spawnT < c.from0 * 0.85) continue;
+        const arc = this.arcs[used++];
+        const arr = arc.arr;
+        for (let k = 0; k < 12; k++) {
+          const u = k / 11;
+          const jAmp = (k === 0 || k === 11) ? 0 : 0.14 * Math.sin(u * Math.PI);
+          const j1 = Math.sin(t * 26 + k * 4.3 + i * 2.1) * jAmp;
+          const j2 = Math.cos(t * 22 + k * 3.7 + i * 1.7) * jAmp;
+          arr[k * 3] = cx + (c.pos.x - cx) * u + j1;
+          arr[k * 3 + 1] = cy + (c.pos.y - cy) * u + j2;
+          arr[k * 3 + 2] = cz + (c.pos.z - cz) * u + j1 * 0.5;
+        }
+        arc.attr.needsUpdate = true;
+        arc.line.visible = true;
+      }
+    }
+    for (let i = used; i < this.arcs.length; i++) this.arcs[i].line.visible = false;
+  }
+
+  _warpStep(w, dt, alert, golden) {
     const pos = w.pos.array;
+    const col = w.col.array;
     const hh2 = this._room.hh + 0.6;
+    const boost = golden ? 1.5 : (alert ? 1.35 : 1.0);
+    const cr = golden ? 1.0 : (alert ? 1.0 : 0.65);
+    const cg = golden ? 0.85 : (alert ? 0.38 : 0.90);
+    const cb = golden ? 0.35 : (alert ? 0.32 : 1.0);
     for (let i = 0; i < w.n; i++) {
       const s = w.stars[i];
-      s.z += s.sp * dt;                  // de DELANTE hacia ATRÁS: la nave avanza
+      s.z += s.sp * boost * dt;
       if (s.z > w.zMax) {
         s.z = w.zMin - Math.random() * 1.2;
         s.y = 0.30 + Math.random() * hh2;
-        s.x = Math.sign(s.x) * (this._room.hx + 0.18 +
-          Math.random() * IMP_CFG.warpFar);
+        s.x = Math.sign(s.x) * (this._room.hx + 0.18 + Math.random() * IMP_CFG.warpFar);
       }
       const o = i * 6;
       pos[o] = s.x; pos[o + 1] = s.y; pos[o + 2] = s.z;
-      pos[o + 3] = s.x; pos[o + 4] = s.y; pos[o + 5] = s.z - s.len;
+      pos[o + 3] = s.x; pos[o + 4] = s.y; pos[o + 5] = s.z - s.len * boost;
+      col[o] = cr; col[o + 1] = cg; col[o + 2] = cb;
+      col[o + 3] = cr * 0.15; col[o + 4] = cg * 0.15; col[o + 5] = cb * 0.2;
     }
     w.pos.needsUpdate = true;
+    w.col.needsUpdate = true;
     w.lines.visible = true;
   }
 
-  /* ---------------- oleadas ---------------- */
+  /* ---------------- oleadas y Remate al Núcleo ---------------- */
   _oleadaArranca(n) {
     this.wave = n;
-    this.waveT = IMP_CFG.time;                    // 120 s INDEPENDIENTES por oleada
+    this.waveT = IMP_CFG.time;
     this.aliveCubes = 0;
     this.waveActive = true;
+    this.coreOpen = false;
+    this.coreOpenT = 0;
     this.pert = null;
+    this.pertT = 0;
     this._pertAutoT = IMP_CFG.pertAutoT;
     this._stableT = 0;
-    // secuencia de activación (spec §3): pantalla → rojo → alarma+expulsión → timer+dianas
     this._reactorEstado('inestable');
     this._alarmCd = 0.2;
-    this._expulsar(IMP_CFG.waves[n - 1]);
-    this.diana.fase = 'wait'; this.diana.t = 0.7;
+    this._expulsar(IMP_CFG.waveComps[n - 1] || IMP_CFG.waveComps[0]);
+    this.diana.fase = 'wait'; this.diana.t = 0.9;
     const g = this.game;
-    g.rules.message = tx('PERTURBACIÓN ' + n + ' · destruye ' + IMP_CFG.waves[n - 1] + ' cubos',
-      'WAVE ' + n + ' · destroy ' + IMP_CFG.waves[n - 1] + ' cubes');
-    try { g.audio.announce(tx('Perturbación ' + n, 'Wave ' + n), true); } catch (e) { /* */ }
-    g.audio.playOsc(220, 440, 0.30, 'sawtooth', 0.14, 0);
+    g.rules.message = tx('OLEADA ' + n + ' · destruye las células', 'WAVE ' + n + ' · destroy the cells');
+    try { g.audio.announce(tx('Oleada ' + n, 'Wave ' + n), true); } catch (e) { /* */ }
+    try { g.audio.playOsc(220, 460, 0.32, 'sawtooth', 0.14, 0); } catch (e) { /* */ }
     this._hudKey = '';
   }
 
-  _oleadaCompleta() {
-    // se cancelan dianas y perturbaciones de la oleada (prioridad sobre todo)
-    // v3.5.1: la diana viva se DESINTEGRA (no desaparece en seco)
+  _abrirNucleo() {
     this.waveActive = false;
+    this.coreOpen = true;
+    this.coreOpenT = IMP_CFG.coreSmashT;
     this.pert = null;
+    this.pertT = 0;
     if (this.diana.fase === 'in' || this.diana.fase === 'vis') {
-      this.diana.fase = 'out';
-      this.diana.t = IMP_CFG.dianaOut;
-    } else {
-      this.diana.mesh.visible = false;
-      this.diana.fase = 'wait';
+      this.diana.fase = 'out'; this.diana.t = IMP_CFG.dianaOut;
     }
-    this._reactorEstado('estable');               // desacelera y vuelve a azul
+    this._reactorEstado('abierto');
     const g = this.game;
-    g.audio.playOsc(523, 523, 0.12, 'square', 0.12, 0);
-    window.setTimeout(() => g.audio.playOsc(659, 659, 0.12, 'square', 0.12, 0), 140);
-    window.setTimeout(() => g.audio.playOsc(784, 784, 0.2, 'square', 0.13, 0), 280);
-    try { g.audio.announce(tx('Reactor estable', 'Reactor stable'), true); } catch (e) { /* */ }
-    if (this.wave >= IMP_CFG.waves.length) { this._finish(true); return; }
-    this._stableT = 2.3;                          // pausa estable antes de la siguiente
-    g.rules.message = tx('¡Reactor estable! Preparando oleada ' + (this.wave + 1) + '…',
-      'Reactor stable! Preparing wave ' + (this.wave + 1) + '…');
+    g.rules.message = tx('¡NÚCLEO ABIERTO! ¡Remátalo con la bola!', 'CORE EXPOSED! Smash it with the ball!');
+    try {
+      g.audio.playOsc(160, 520, 0.45, 'sawtooth', 0.16, 0);
+      g.audio.playOsc(520, 1040, 0.35, 'triangle', 0.14, 0.15);
+      g.audio.announce(tx('¡Remata el núcleo!', 'Smash the core!'), true);
+    } catch (e) { /* */ }
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.65, 140);
+    this._hudKey = '';
   }
 
-  /* ---------------- cubos cuánticos ---------------- */
-  _spotsPara(n) {
-    const B = IMP_CFG.bounds;
-    const out = [];
-    let guard = 0;
-    while (out.length < n && guard++ < 500) {
-      const x = (Math.random() * 2 - 1) * B.x;
-      const y = B.yMin + Math.random() * (B.yMax - B.yMin);
-      const z = B.zMin + Math.random() * (B.zMax - B.zMin);
-      this._tmpA.set(x, y, z);
-      if (this._tmpA.z > -1.0) continue;                          // no encima del jugador
-      if (this._tmpA.distanceTo(this.core.position) < 1.25) continue;   // dentro del reactor NO
-      let ok = true;
-      for (const q of out) if (q.distanceTo(this._tmpA) < 0.72) { ok = false; break; }
-      if (ok) out.push(this._tmpA.clone());                       // sin superposiciones
+  _coreSmashHit() {
+    const g = this.game;
+    this.coreOpen = false;
+    this.coreOpenT = 0;
+    this.score += 300;
+    this._flash(this.core.position, 0xffd700);
+    this._fragmenta(this.core.position, 0xffd700, 14);
+    for (const s of this.shockOrbs) { s.active = false; s.reflected = false; s.mesh.visible = false; }
+    try {
+      g.audio.playNoise(0.45, 420, 0.8, 0.24, 0);
+      g.audio.playOsc(320, 1200, 0.4, 'triangle', 0.2, 0);
+      g.audio.playOsc(640, 1600, 0.38, 'sine', 0.16, 0.08);
+    } catch (e) { /* */ }
+    if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.9, 180);
+    this._reactorEstado('estable');
+    if (this.wave >= IMP_CFG.waves.length) {
+      this._finish(true);
+      return;
     }
-    while (out.length < n) {
-      out.push(new THREE.Vector3((Math.random() * 2 - 1) * B.x,
-        B.yMin + Math.random() * (B.yMax - B.yMin),
-        B.zMin + Math.random() * (B.zMax - B.zMin)));
-    }
-    return out;
+    this._stableT = 2.4;
+    this._hudKey = '';
+    g.rules.message = tx('¡Fase sellada! Preparando oleada ' + (this.wave + 1) + '…',
+      'Phase sealed! Preparing wave ' + (this.wave + 1) + '…');
   }
 
-  _expulsar(n) {
-    const spots = this._spotsPara(n);
+  /* ---------------- células cuánticas ---------------- */
+  _expulsar(comp) {
+    const n = comp.length;
     for (let i = 0; i < n; i++) {
       const c = this.cubes[i];
+      const kind = comp[i] || 'std';
+      c.kind = kind;
       c.alive = true;
+      c.shielded = (kind === 'shield');
+      c.shieldDiss = 0;
+      c.critT = IMP_CFG.critFuse;
       c.mesh.visible = true;
       c.mesh.scale.setScalar(1);
-      c.spawnT = -i * 0.12;                       // expulsión escalonada
+      c.spawnT = -i * 0.14;
       c.from0 = IMP_CFG.spawnFlight;
       c.from.copy(this.core.position);
-      c.spot.copy(spots[i]);
+      const ang = (i / n) * Math.PI * 2;
+      c.orbAng = ang;
+      c.orbR = 1.55 + (i % 2) * 0.38;
+      c.orbY = 1.15 + ((i % 3) * 0.36);
+      c.orbSpd = (i % 2 === 0 ? 1 : -1) * (0.36 + this.wave * 0.09);
+      c.spot.set(
+        Math.max(-IMP_CFG.bounds.x, Math.min(IMP_CFG.bounds.x, Math.cos(ang) * c.orbR)),
+        c.orbY,
+        Math.max(IMP_CFG.bounds.zMin, Math.min(IMP_CFG.bounds.zMax, IMP_CFG.coreZ + Math.sin(ang) * 0.85)),
+      );
       c.vel.set(0, 0, 0);
-      c.wanderT = 0; c.thud = false;
+      c.wanderT = 0;
       c.pos.copy(c.from);
+      if (kind === 'shield') {
+        c.mat.emissive.setHex(0x818cf8);
+        c.glowSp.material.color.setHex(0x38bdf8);
+        c.shieldMat.uniforms.uDissolve.value = 0;
+        c.shieldMesh.visible = true;
+        c.critRing.visible = false;
+      } else if (kind === 'crit') {
+        c.mat.emissive.setHex(0xff3b30);
+        c.glowSp.material.color.setHex(0xff453a);
+        c.shieldMesh.visible = false;
+        c.critRing.visible = true;
+      } else {
+        c.mat.emissive.setHex(0x22d3ee);
+        c.glowSp.material.color.setHex(0x22d3ee);
+        c.shieldMesh.visible = false;
+        c.critRing.visible = false;
+      }
       this.aliveCubes++;
     }
     for (let i = n; i < this.cubes.length; i++) {
       const c = this.cubes[i];
       c.alive = false;
+      c.shielded = false;
       c.mesh.visible = false;
+      c.shieldMesh.visible = false;
+      c.critRing.visible = false;
     }
     const g = this.game;
-    g.audio.playOsc(180, 340, 0.24, 'sawtooth', 0.16, 0);
+    try { g.audio.playOsc(180, 360, 0.24, 'sawtooth', 0.16, 0); } catch (e) { /* */ }
     if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.4, 80);
   }
 
   _cubosStep(dt) {
     const t = this._t;
     const B = IMP_CFG.bounds;
-    for (const c of this.cubes) {
+    const slowK = this.pert === 'slow' ? 0.28 : 1.0;
+    for (let i = 0; i < this.cubes.length; i++) {
+      const c = this.cubes[i];
       if (!c.alive) continue;
       if (c.spawnT < c.from0) {
-        c.spawnT += dt;                           // expulsión del núcleo al spot
+        c.spawnT += dt;
         const k = Math.max(0, Math.min(1, c.spawnT / c.from0));
         const e = 1 - Math.pow(1 - k, 3);
         c.pos.lerpVectors(c.from, c.spot, e);
         c.mesh.rotation.x += 3 * dt; c.mesh.rotation.y += 4 * dt;
-        if (k >= 1) {
-          c.vel.set((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.3,
-            (Math.random() - 0.5) * 0.5);
-        }
         continue;
       }
-      if (this.pert === 'g0') {
-        // GRAVEDAD 0: deriva flotante caótica suave, sin gravedad aparente
-        c.wanderT += dt;
-        if (c.wanderT > 1.2) {
-          c.wanderT = 0;
-          c.vel.set((Math.random() - 0.5) * 0.72, (Math.random() - 0.5) * 0.5,
-            (Math.random() - 0.5) * 0.72);
+      // Cuenta atrás de Célula Crítica
+      if (c.kind === 'crit') {
+        c.critT -= dt * slowK;
+        if (c.critT <= 0) {
+          c.critT = IMP_CFG.critFuse;
+          this._spawnShockOrb(c);
         }
-        c.pos.addScaledVector(c.vel, dt);
-        c.mesh.rotation.x += c.tumble.x * dt * 0.7;
-        c.mesh.rotation.y += c.tumble.y * dt * 0.7;
-      } else if (this.pert === 'atractor') {
-        // ATRACTOR (v3.5.1 · informe del dueño: «deben permanecer casi
-        // unidos pero sin penetraciones entre ellos»): cada cubo converge a
-        // SU hueco del racimo compacto (huecos asignados en _pertAplica);
-        // la separación por pares de _atractorSepara garantiza el contacto
-        // sin solape aunque lleguen desordenados.
+      }
+      if (this.pert === 'atractor') {
         this._tmpA.set(
           IMP_CFG.atractorPos.x + c.off.x,
           IMP_CFG.atractorPos.y + c.off.y,
-          IMP_CFG.atractorPos.z + c.off.z).sub(c.pos);
+          IMP_CFG.atractorPos.z + c.off.z,
+        ).sub(c.pos);
         const d = this._tmpA.length() || 0.001;
-        const sp = Math.min(2.4, 0.55 + d * 1.25);
+        const sp = Math.min(2.6, 0.65 + d * 1.4);
         c.vel.copy(this._tmpA).multiplyScalar((sp * Math.min(1, d / 0.22)) / d);
         c.pos.addScaledVector(c.vel, dt);
-        c.mesh.rotation.x += c.tumble.x * dt * 0.3;   // en el racimo giran lentos
-        c.mesh.rotation.y += c.tumble.y * dt * 0.3;
-      } else if (this.pert === 'super') {
-        // SUPERGRAVEDAD: caen a ras de suelo y quedan comprimidas
-        if (c.pos.y > IMP_CFG.superY + 0.005) {
-          c.vel.y -= this._G() * 2.3 * dt;
-          c.pos.addScaledVector(c.vel, dt);
-          c.mesh.scale.set(1, 1, 1);
-          if (c.pos.y <= IMP_CFG.superY) {
-            c.pos.y = IMP_CFG.superY;
-            c.vel.set(0, 0, 0);
-          }
-        } else if (!c.thud) {
-          c.thud = true;                          // compresión VISUAL (colisión intacta)
-          c.mesh.scale.set(1.06, 0.78, 1.06);
-          this._flash(c.pos, 0xffc9a0);
-          try { this.game.audio.playOsc(140, 70, 0.12, 'sine', 0.12, 0); } catch (e) { /* */ }
-        }
+        c.mesh.rotation.y += c.tumble.y * dt * 0.4;
       } else {
-        // caos normal de la inestabilidad (wander sinusoidal sobre el spot)
-        c.pos.x = c.spot.x + Math.sin(t * c.w1 + c.fase) * 0.20;
-        c.pos.y = c.spot.y + Math.sin(t * c.w2 + c.fase * 1.7) * 0.16;
-        c.pos.z = c.spot.z + Math.cos(t * c.w1 * 0.8 + c.fase * 0.6) * 0.18;
-        c.mesh.rotation.x += c.tumble.x * dt;
-        c.mesh.rotation.y += c.tumble.y * dt;
+        // Órbita 3D viva alrededor del núcleo
+        c.orbAng += c.orbSpd * slowK * dt;
+        const tx2 = Math.cos(c.orbAng) * c.orbR;
+        const ty2 = c.orbY + Math.sin(t * 1.4 + c.fase) * 0.18;
+        const tz2 = IMP_CFG.coreZ + Math.sin(c.orbAng) * 0.92;
+        c.pos.x += (tx2 - c.pos.x) * Math.min(1, dt * 3.0);
+        c.pos.y += (ty2 - c.pos.y) * Math.min(1, dt * 3.0);
+        c.pos.z += (tz2 - c.pos.z) * Math.min(1, dt * 3.0);
+        c.mesh.rotation.x += c.tumble.x * slowK * dt;
+        c.mesh.rotation.y += c.tumble.y * slowK * dt;
       }
-      // nunca atraviesan paredes ni salen del volumen jugable
-      if (c.pos.x > B.x) { c.pos.x = B.x; if (c.vel.x > 0) c.vel.x *= -0.8; }
-      if (c.pos.x < -B.x) { c.pos.x = -B.x; if (c.vel.x < 0) c.vel.x *= -0.8; }
-      if (c.pos.y > B.yMax) { c.pos.y = B.yMax; if (c.vel.y > 0) c.vel.y *= -0.8; }
-      if (c.pos.y < B.yMin) { c.pos.y = B.yMin; if (c.vel.y < 0) c.vel.y *= -0.8; }
-      if (c.pos.z > B.zMax) { c.pos.z = B.zMax; if (c.vel.z > 0) c.vel.z *= -0.8; }
-      if (c.pos.z < B.zMin) { c.pos.z = B.zMin; if (c.vel.z < 0) c.vel.z *= -0.8; }
+      if (c.pos.x > B.x) c.pos.x = B.x;
+      if (c.pos.x < -B.x) c.pos.x = -B.x;
+      if (c.pos.y > B.yMax) c.pos.y = B.yMax;
+      if (c.pos.y < B.yMin) c.pos.y = B.yMin;
+      if (c.pos.z > B.zMax) c.pos.z = B.zMax;
+      if (c.pos.z < B.zMin) c.pos.z = B.zMin;
     }
     if (this.pert === 'atractor') this._atractorSepara();
   }
 
-  /** ATRACTOR · separación por pares (v3.5.1): los cubos quedan CASI UNIDOS
-   *  (gap de ~3 cm) pero jamás se penetran — el centro de cada uno respeta
-   *  la distancia mínima IMP_CFG.atrSep. Sólo ordena centros: la colisión
-   *  de la bola contra cada cubo no cambia. */
   _atractorSepara() {
     const minD = IMP_CFG.atrSep;
-    const vivos = [];
-    for (const c of this.cubes) {
+    const vivos = this._vivos;
+    vivos.length = 0;
+    for (let i = 0; i < this.cubes.length; i++) {
+      const c = this.cubes[i];
       if (c.alive && c.spawnT >= c.from0) vivos.push(c);
     }
     for (let i = 0; i < vivos.length; i++) {
@@ -4289,104 +4720,219 @@ class ReactorImpulso {
     }
   }
 
-  /* ---------------- perturbaciones ---------------- */
+  /* ---------------- Orbes de Choque + Parry con la pala ---------------- */
+  _spawnShockOrb(c) {
+    for (let i = 0; i < this.shockOrbs.length; i++) {
+      const s = this.shockOrbs[i];
+      if (s.active) continue;
+      s.active = true;
+      s.reflected = false;
+      s.targetCube = c;
+      s.pos.copy(c.pos);
+      s.mat.color.setHex(0xff3b30);
+      s.halo.material.color.setHex(0xff453a);
+      s.vel.set(0, 0, 0);
+      s.mesh.visible = true;
+      this._flash(c.pos, 0xff3b30);
+      try { this.game.audio.playOsc(220, 740, 0.25, 'sawtooth', 0.14, 0); } catch (e) { /* */ }
+      return;
+    }
+  }
+
+  _shockStep(dt) {
+    const g = this.game;
+    const head = this._tmpC.set(0, 1.48, 0.2);
+    try {
+      if (g.camera) {
+        g.camera.getWorldPosition(head);
+        if (g.rig) g.rig.worldToLocal(head);
+      }
+    } catch (e) { /* */ }
+    const ps = g.controllerPaddles && g.controllerPaddles[g.paddleHand];
+    const parryR2 = IMP_CFG.parryR * IMP_CFG.parryR;
+    for (let i = 0; i < this.shockOrbs.length; i++) {
+      const s = this.shockOrbs[i];
+      if (!s.active) continue;
+      if (s.reflected) {
+        s.pos.addScaledVector(s.vel, dt);
+        if (s.targetCube && s.targetCube.alive && s.pos.distanceToSquared(s.targetCube.pos) < 0.20) {
+          this.waveT += 10;
+          this.score += 180;
+          this._flash(s.targetCube.pos, 0xffd700);
+          this._destruye(s.targetCube, false);
+          s.active = false; s.reflected = false; s.mesh.visible = false;
+          g.rules.message = tx('¡PARRY CRÍTICO! +10 s', 'CRITICAL PARRY! +10s');
+          try { g.audio.playOsc(700, 1600, 0.22, 'triangle', 0.18, 0); } catch (e) { /* */ }
+          continue;
+        }
+        if (s.pos.z <= IMP_CFG.coreZ || s.pos.length() > 9.0) {
+          s.active = false; s.reflected = false; s.mesh.visible = false;
+        }
+        continue;
+      }
+      this._tmpD.subVectors(head, s.pos).normalize();
+      s.pos.addScaledVector(this._tmpD, IMP_CFG.shockSpeed * dt);
+      s.halo.scale.setScalar(0.52 + Math.sin(this._t * 16 + i) * 0.08);
+      // PARRY con la pala
+      if (ps && ps.active && s.pos.distanceToSquared(ps.pos) < parryR2) {
+        s.reflected = true;
+        s.mat.color.setHex(0xffd700);
+        s.halo.material.color.setHex(0xfde047);
+        const aim = (s.targetCube && s.targetCube.alive) ? s.targetCube.pos : this.core.position;
+        s.vel.subVectors(aim, s.pos).normalize().multiplyScalar(14.0);
+        this.streak++;
+        if (this.streak >= 3) this.plasmaBall = true;
+        this._flash(s.pos, 0xffd700);
+        try {
+          g.audio.playOsc(820, 1780, 0.14, 'triangle', 0.19, 0);
+          g.audio.playOsc(1400, 2400, 0.12, 'sine', 0.12, 0.03);
+        } catch (e) { /* */ }
+        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.72, 110);
+        continue;
+      }
+      if (s.pos.distanceTo(head) < IMP_CFG.shockReach) {
+        s.active = false; s.reflected = false; s.mesh.visible = false;
+        this.waveT = Math.max(0, this.waveT - 10);
+        this.streak = 0;
+        this.plasmaBall = false;
+        this._hitPulseT = 0.45;
+        g.rules.message = tx('¡PULSO DE CHOQUE! −10 s', 'SHOCK PULSE! -10s');
+        try { g.audio.playNoise(0.32, 320, 0.8, 0.22, 0); } catch (e) { /* */ }
+        if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.85, 160);
+        this._hudKey = '';
+      }
+    }
+  }
+
+  /* ---------------- perturbaciones tácticas ---------------- */
   _pertAleatoria() {
-    const opts = ['g0', 'atractor', 'super'];
+    const opts = ['g0', 'atractor', 'slow'];
     let k = opts[(Math.random() * opts.length) | 0];
-    if (k === this.pert) k = opts[(Math.random() * opts.length) | 0];   // una repetición se re-sorteo
+    if (k === this.pert) k = opts[(Math.random() * opts.length) | 0];
     return k;
   }
 
-  _pertAplica(kind, auto) {
-    // seguridad lógica (spec §8): nada nuevo sin oleada activa y cubos vivos
+  _pertAplica(kind) {
     if (!this.waveActive || this.aliveCubes <= 0) return;
     this.pert = kind;
-    // v3.5.1: en ATRACTOR cada cubo recibe SU hueco del racimo compacto
-    // (centro + 6 caras): llegan ordenados y quedan casi unidos sin solape
+    this.pertT = IMP_CFG.pertDur[kind] || 9.0;
     let slot = 0;
-    for (const c of this.cubes) {
+    for (let i = 0; i < this.cubes.length; i++) {
+      const c = this.cubes[i];
       if (!c.alive) continue;
-      // la nueva perturbación SUSTITUYE a la anterior: sin fuerzas acumuladas
-      c.vel.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3,
-        (Math.random() - 0.5) * 0.4);
-      c.wanderT = 0;
-      c.thud = false;
-      c.mesh.scale.setScalar(1);
       if (kind === 'atractor') {
         const h = ReactorImpulso.HUECOS[slot % ReactorImpulso.HUECOS.length];
         c.off.set(h[0], h[1], h[2]).multiplyScalar(IMP_CFG.atrSep);
+        if (c.shielded) { c.shielded = false; c.shieldDiss = 0.05; }
         slot++;
       }
     }
     const g = this.game;
     const nombre = kind === 'g0' ? 'GRAVEDAD 0'
-      : kind === 'atractor' ? 'ATRACTOR' : 'SUPERGRAVEDAD';
+      : kind === 'atractor' ? 'VÓRTICE ATRACTOR' : 'PULSO TEMPORAL';
     g.rules.message = tx('PERTURBACIÓN: ' + nombre, 'PERTURBATION: ' + nombre);
-    try { g.audio.announce(nombre, true); } catch (e) { /* */ }
-    g.audio.playOsc(220, 880, 0.30, 'sine', 0.12, 0);
-    this._flash(this.core.position, 0xc9a6ff);
+    try {
+      g.audio.announce(nombre, true);
+      g.audio.playOsc(220, 880, 0.28, 'sine', 0.12, 0);
+    } catch (e) { /* */ }
+    this._flash(this.core.position, kind === 'slow' ? 0xc084fc : 0x38bdf8);
     this._hudKey = '';
-    if (auto) { /* el disparo por diana NUNCA reinicia el temporizador de 30 s */ }
   }
 
-  _cadenaDestruye(primero) {
-    // ATRACTOR vigente en el impacto: UN golpe destruye TODOS los cubos vivos
+  _shieldLaserHit(c, lp) {
+    if (!c || !c.alive || !c.shielded) return false;
+    c.shielded = false;
+    c.shieldDiss = 0.05;
+    c.mat.emissive.setHex(0x22d3ee);
+    this._flash(lp || c.pos, 0x67e8f9);
+    this._fragmenta(c.pos, 0x67e8f9, 8);
+    const g = this.game;
+    try {
+      g.audio.playOsc(1600, 520, 0.16, 'sawtooth', 0.15, 0);
+      g.audio.playNoise(0.14, 2400, 1.2, 0.12, 0);
+    } catch (e) { /* */ }
+    if (g.renderer.xr.isPresenting) g.haptic(1 - g.paddleHand, 0.45, 75);
+    g.rules.message = tx('¡Escudo roto! ¡Remátala con la bola!', 'Shield broken! Smash it with the ball!');
+    return true;
+  }
+
+  _cadenaDestruye() {
     const g = this.game;
     let n = 0;
-    for (const c of this.cubes) {
+    for (let i = 0; i < this.cubes.length; i++) {
+      const c = this.cubes[i];
       if (!c.alive) continue;
       this._destruye(c, true);
       n++;
     }
     if (n > 1) {
-      try { g.audio.playNoise(0.4, 500, 0.9, 0.2, 0); } catch (e) { /* */ }
-      try { g.audio.playOsc(300, 60, 0.4, 'sawtooth', 0.2, 0); } catch (e) { /* */ }
+      try {
+        g.audio.playNoise(0.42, 500, 0.9, 0.22, 0);
+        g.audio.playOsc(320, 60, 0.4, 'sawtooth', 0.22, 0);
+      } catch (e) { /* */ }
     }
   }
 
   _destruye(c, silencioso) {
     if (!c.alive) return;
     c.alive = false;
+    c.shielded = false;
     c.mesh.visible = false;
+    c.shieldMesh.visible = false;
+    c.critRing.visible = false;
     this.aliveCubes--;
-    this._fragmenta(c.pos);
+    this.score += 100;
+    this.streak++;
+    if (this.streak >= 3 && !this.plasmaBall) {
+      this.plasmaBall = true;
+      try { this.game.audio.playOsc(520, 1480, 0.24, 'sine', 0.16, 0); } catch (e) { /* */ }
+    }
+    const fCol = c.kind === 'crit' ? 0xff453a : (c.kind === 'shield' ? 0x818cf8 : 0x38bdf8);
+    this._fragmenta(c.pos, fCol, 8);
+    this._flash(c.pos, fCol);
     const g = this.game;
     if (!silencioso) {
       const pan = THREE.MathUtils.clamp(c.pos.x / 2.5, -1, 1);
-      try { g.audio.playNoise(0.2, 700, 0.6, 0.15, pan); } catch (e) { /* */ }
-      try { g.audio.playOsc(300, 90, 0.2, 'square', 0.14, pan); } catch (e) { /* */ }
-      if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.5, 70);
+      try {
+        g.audio.playNoise(0.2, 750, 0.7, 0.16, pan);
+        g.audio.playOsc(320, 90, 0.2, 'square', 0.14, pan);
+      } catch (e) { /* */ }
+      if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.55, 80);
     }
     this._hudKey = '';
-    if (this.aliveCubes <= 0 && this.waveActive) this._oleadaCompleta();
+    if (this.aliveCubes <= 0 && this.waveActive) this._abrirNucleo();
   }
 
-  /* ---------------- FX (fragmentos y flashes) ---------------- */
-  _fragmenta(p) {
+  /* ---------------- FX (fragmentos PBR y flashes) ---------------- */
+  _fragmenta(p, col, maxN) {
+    const cap = maxN || 8;
     let n = 0;
-    for (const f of this.frags) {
+    for (let i = 0; i < this.frags.length; i++) {
+      const f = this.frags[i];
       if (f.t < IMP_CFG.fragLife) continue;
       f.t = 0;
       f.mesh.visible = true;
       f.mesh.material.opacity = 1;
+      f.mesh.material.emissive.setHex(col || 0x38bdf8);
       f.mesh.scale.setScalar(1);
-      f.mesh.position.copy(p);
-      f.mesh.position.x += (Math.random() - 0.5) * 0.16;
-      f.mesh.position.y += (Math.random() - 0.5) * 0.16;
-      f.mesh.position.z += (Math.random() - 0.5) * 0.16;
-      f.vel.set((Math.random() - 0.5) * 2.6, Math.random() * 2.2 + 0.6,
-        (Math.random() - 0.5) * 2.6);
-      if (++n >= 6) break;
+      f.mesh.position.set(
+        p.x + (Math.random() - 0.5) * 0.18,
+        p.y + (Math.random() - 0.5) * 0.18,
+        p.z + (Math.random() - 0.5) * 0.18,
+      );
+      f.vel.set((Math.random() - 0.5) * 3.1, Math.random() * 2.5 + 0.6, (Math.random() - 0.5) * 3.1);
+      if (++n >= cap) break;
     }
   }
 
   _flash(p, col) {
-    for (const f of this.flashes) {
-      if (f.t < 0.4) continue;
+    for (let i = 0; i < this.flashes.length; i++) {
+      const f = this.flashes[i];
+      if (f.t < 0.42) continue;
       f.t = 0;
       f.mesh.visible = true;
       f.mesh.material.color.setHex(col || 0x9fe8ff);
-      f.mesh.material.opacity = 0.9;
+      f.mesh.material.opacity = 0.92;
       f.mesh.scale.setScalar(1);
       f.mesh.position.copy(p);
       f.mesh.lookAt(this.game.camera ? this.game.camera.getWorldPosition(this._tmpC)
@@ -4396,100 +4942,73 @@ class ReactorImpulso {
   }
 
   _fxStep(dt) {
-    for (const f of this.frags) {
+    for (let i = 0; i < this.frags.length; i++) {
+      const f = this.frags[i];
       if (f.t >= IMP_CFG.fragLife) { if (f.mesh.visible) f.mesh.visible = false; continue; }
       f.t += dt;
-      f.vel.y -= 5.5 * dt;
+      f.vel.y -= 5.2 * dt;
       f.mesh.position.addScaledVector(f.vel, dt);
-      f.mesh.rotation.x += 4 * dt; f.mesh.rotation.y += 3 * dt;
+      f.mesh.rotation.x += 4.5 * dt; f.mesh.rotation.y += 3.5 * dt;
       const k = Math.max(0, 1 - f.t / IMP_CFG.fragLife);
       f.mesh.material.opacity = k;
-      f.mesh.scale.setScalar(0.5 + 0.5 * k);
+      f.mesh.scale.setScalar(0.45 + 0.55 * k);
     }
-    for (const f of this.flashes) {
-      if (f.t >= 0.4) { if (f.mesh.visible) f.mesh.visible = false; continue; }
+    for (let i = 0; i < this.flashes.length; i++) {
+      const f = this.flashes[i];
+      if (f.t >= 0.42) { if (f.mesh.visible) f.mesh.visible = false; continue; }
       f.t += dt;
-      const k = Math.max(0, 1 - f.t / 0.4);
-      f.mesh.material.opacity = 0.9 * k;
-      f.mesh.scale.setScalar(1 + (1 - k) * 1.6);
+      const k = Math.max(0, 1 - f.t / 0.42);
+      f.mesh.material.opacity = 0.92 * k;
+      f.mesh.scale.setScalar(1 + (1 - k) * 1.8);
     }
   }
 
-  /* ---------------- dianas cuánticas (ciclo 1 s / 1 s) ---------------- */
+  /* ---------------- dianas cuánticas ---------------- */
   _dianaPosicion() {
     const B = IMP_CFG.bounds;
     let guard = 0;
-    while (guard++ < 200) {
-      const x = (Math.random() * 2 - 1) * (B.x + 0.1);
+    while (guard++ < 150) {
+      const x = (Math.random() * 2 - 1) * (B.x + 0.05);
       const y = 0.95 + Math.random() * 1.15;
       const z = B.zMin + 0.3 + Math.random() * ((B.zMax - 0.3) - (B.zMin + 0.3));
       this._tmpA.set(x, y, z);
-      if (this._tmpA.z > -1.05) continue;
-      if (this._tmpA.distanceTo(this.core.position) < 1.15) continue;
+      if (this._tmpA.z > -1.2) continue;
+      if (this._tmpA.distanceTo(this.core.position) < 1.25) continue;
       return this._tmpA.clone();
     }
-    return new THREE.Vector3(1.4, 1.6, -2.6);
+    return new THREE.Vector3(1.5, 1.6, -2.6);
   }
 
   _dianasStep(dt) {
     const d = this.diana;
     this.dianaMat.uniforms.uDissolve.value = d.u;
     if (!this.waveActive) {
-      // fuera de oleada: si quedaba una diana viva se DESINTEGRA y no vuelve
-      if (d.fase === 'in' || d.fase === 'vis' || d.fase === 'out') {
-        d.fase = 'out';
-        d.rate = 1 / IMP_CFG.dianaOut;
-        d.t = IMP_CFG.dianaOut;
-        d.u = Math.min(1, d.u + d.rate * dt);
-        if (d.t <= 0 || d.u >= 1) {
-          d.mesh.visible = false;
-          d.fase = 'wait';
-          d.t = 9;
-        }
-      } else {
-        d.mesh.visible = false;
-      }
+      d.mesh.visible = false;
+      d.fase = 'wait';
       return;
     }
     d.t -= dt;
     switch (d.fase) {
       case 'in': {
-        // DESINTEGRACIÓN INVERSA: el ruido se retira y la diana se materializa
         const k = 1 - Math.max(0, d.t) / IMP_CFG.dianaIn;
         d.u = Math.max(0, 1 - k);
-        if (d.t <= 0) {
-          d.u = 0;
-          d.fase = 'vis';
-          d.t = IMP_CFG.dianaVis;
-        }
+        if (d.t <= 0) { d.u = 0; d.fase = 'vis'; d.t = IMP_CFG.dianaVis; }
         break;
       }
       case 'vis':
         d.u = 0;
-        if (d.t <= 0) {
-          d.fase = 'out';
-          d.rate = 1 / IMP_CFG.dianaOut;
-          d.t = IMP_CFG.dianaOut;
-        }
+        if (d.t <= 0) { d.fase = 'out'; d.rate = 1 / IMP_CFG.dianaOut; d.t = IMP_CFG.dianaOut; }
         break;
       case 'out':
-        // DESINTEGRACIÓN: el borde de energía come la diana hasta el vacío
         d.u = Math.min(1, d.u + d.rate * dt);
-        if (d.t <= 0 || d.u >= 1) {
-          d.mesh.visible = false;
-          d.fase = 'wait';
-          d.t = IMP_CFG.dianaWait;
-        }
+        if (d.t <= 0 || d.u >= 1) { d.mesh.visible = false; d.fase = 'wait'; d.t = IMP_CFG.dianaWait; }
         break;
-      default:   // wait
+      default:
         d.mesh.visible = false;
         if (d.t <= 0) {
-          // nueva aparición en OTRA posición, con desintegración inversa
           d.mesh.position.copy(this._dianaPosicion());
           d.mesh.visible = true;
-          d.u = 1;
-          d.fase = 'in';
-          d.t = IMP_CFG.dianaIn;
+          d.u = 1; d.fase = 'in'; d.t = IMP_CFG.dianaIn;
           try { this.game.audio.playOsc(1180, 1560, 0.07, 'sine', 0.05, 0); } catch (e) { /* */ }
         }
         break;
@@ -4501,25 +5020,25 @@ class ReactorImpulso {
       ? [this.diana.mesh] : [];
   }
 
-  /** El LÁSER acierta la diana: DESINTEGRACIÓN rápida + perturbación
-   *  (nunca destruye cubos). */
   _dianaHit(lp) {
     const d = this.diana;
-    if (!d.mesh.visible || d.fase !== 'vis') return false;   // diana ya desactivada: NO
+    if (!d.mesh.visible || d.fase !== 'vis') return false;
     d.fase = 'out';
-    d.rate = 1 / IMP_CFG.dianaOutHit;        // desintegración acelerada por el láser
+    d.rate = 1 / IMP_CFG.dianaOutHit;
     d.t = IMP_CFG.dianaOutHit;
-    this._flash(lp, 0xbfe9ff);
-    this._fragmenta(d.mesh.position);        // restos de la desintegración
+    this._flash(lp, 0x67e8f9);
+    this._fragmenta(d.mesh.position, 0x67e8f9, 8);
     const g = this.game;
-    try { g.audio.playOsc(1400, 2200, 0.12, 'sine', 0.14, 0); } catch (e) { /* */ }
-    try { g.audio.playOsc(600, 1500, 0.15, 'triangle', 0.1, 0); } catch (e) { /* */ }
+    try {
+      g.audio.playOsc(1400, 2200, 0.12, 'sine', 0.14, 0);
+      g.audio.playOsc(600, 1500, 0.15, 'triangle', 0.1, 0);
+    } catch (e) { /* */ }
     if (g.renderer.xr.isPresenting) g.haptic(g.ballHand, 0.4, 60);
-    this._pertAplica(this._pertAleatoria(), false);
+    this._pertAplica(this._pertAleatoria());
     return true;
   }
 
-  /* ---------------- pelota: disponible → lanzada → reposición ---------------- */
+  /* ---------------- pelota y física ---------------- */
   _ballDisponible(grace) {
     const g = this.game;
     this.ballState = 'hold';
@@ -4527,7 +5046,7 @@ class ReactorImpulso {
     this.graceT = grace == null ? IMP_CFG.graceT : grace;
     this.flight = 0;
     this._cdT = 0;
-    this._restT = 0;                   // v3.6.0: bote limpio
+    this._restT = 0;
     g.ball.vel.set(0, 0, 0);
     g.ball.spin.set(0, 0, 0);
     g.ballMesh.visible = true;
@@ -4545,29 +5064,22 @@ class ReactorImpulso {
       return;
     }
     if (this.ballState === 'hold') {
-      // física viva (la pala puede liberarla) + bote determinista sobre la base
       this._fisica(dt, true);
-      if (this.ballState !== 'hold') return;    // liberada por la pala
+      if (this.ballState !== 'hold') return;
       this.holdT += dt;
       if (this.graceT > 0) this.graceT -= dt;
       const pp = (this.holdT % IMP_CFG.ballT) / IMP_CFG.ballT;
-      ball.pos.set(IMP_CFG.baseX,
+      ball.pos.set(
+        IMP_CFG.baseX,
         this._baseTopY() + (DIMS.ballRadius || 0.02) + 0.015 + 4 * IMP_CFG.ballH * pp * (1 - pp),
-        IMP_CFG.baseZ);
+        IMP_CFG.baseZ,
+      );
       ball.vel.set(0, (4 * IMP_CFG.ballH * (1 - 2 * pp)) / IMP_CFG.ballT, 0);
       ball.spin.multiplyScalar(Math.max(0, 1 - dt * 2));
       if (ball.__exPrev) ball.__exPrev.copy(ball.pos);
       return;
     }
-    // PLAY: gobernada por la física del juego, responde al impacto real de la pala
     this._fisica(dt, false);
-    // v3.6.0 · informe del dueño: «la pelota aparece botando sobre la mesita
-    // circular al principio pero si la golpeamos ya no vuelve a aparecer» —
-    // cuando la pelota lanzada acaba REPOSANDA (sobre la base, en un canto,
-    // casi parada tras los rebotes) no se la esperaba quieta: se la considera
-    // perdida y vuelve a BOTAR sobre la base (el respawn de _bolaPerdida ya
-    // la re-coloca en el bote-en-espera). Umbral generoso: 0,35 m/s durante
-    // 0,6 s — un rally vivo nunca lo dispara.
     if (ball.vel.lengthSq() < 0.1225) {
       this._restT += dt;
       if (this._restT > 0.6) { this._restT = 0; this._bolaPerdida(); }
@@ -4576,29 +5088,25 @@ class ReactorImpulso {
     }
   }
 
-  /** Integración propia por SUBPASOS (sin mesa virtual: aquí no hay mesa).
-   *  Golpeo de pala = bumper con la velocidad REAL de la pala (patrón
-   *  REACTOR aprobado por el dueño): la dirección no se corrige a mano. */
   _fisica(dt, hold) {
     const g = this.game;
     const ball = g.ball;
     const r = DIMS.ballRadius || 0.02;
     const SUB = 4, h = dt / SUB;
     const R = this._room;
+    const grav = this._G();
     if (this._cdT > 0) this._cdT -= dt;
     for (let s = 0; s < SUB; s++) {
-      this._tmpA.copy(ball.pos);                     // prev
-      ball.vel.y -= this._G() * h;
-      ball.vel.multiplyScalar(1 - 0.012 * h);
+      this._tmpA.copy(ball.pos);
+      ball.vel.y -= grav * h;
+      ball.vel.multiplyScalar(1 - 0.01 * h);
       ball.pos.addScaledVector(ball.vel, h);
       this.flight += h;
-      /* GOLPEO DE PALA (bumper esfera-esfera; en hold sólo tras la gracia) */
       this._paddleHit(hold && this.graceT > 0);
       if (this.ballState !== 'play' && !hold) break;
-      /* CUBOS: colisión REAL por barrido del segmento prev→cur (no proximidad) */
       this._cubosCollide(this._tmpA, ball.pos, ball.vel, r);
-      if (this.ballState === 'respawn') break;
-      /* BASE FLOTANTE: superficie superior sólida que rebota */
+      if (this.ballState === 'respawn' || !this.active) break;
+      // Base flotante
       const bd = IMP_CFG.baseR + r;
       if (ball.vel.y < 0 &&
           Math.abs(ball.pos.x - IMP_CFG.baseX) < bd &&
@@ -4610,16 +5118,21 @@ class ReactorImpulso {
         ball.vel.x *= 0.94; ball.vel.z *= 0.94;
         try { g.audio.playOsc(300, 260, 0.05, 'sine', 0.12, 0); } catch (e) { /* */ }
       }
-      /* NÚCLEO: esfera sólida */
+      // Núcleo 3D (si está ABIERTO, golpearlo sella la oleada!)
       this._tmpB.copy(ball.pos).sub(this.core.position);
-      const rr0 = IMP_CFG.coreR + 0.06 + r;
+      const rr0 = (this.coreOpen ? IMP_CFG.coreHitR : (IMP_CFG.coreR + 0.1)) + r;
       if (this._tmpB.lengthSq() < rr0 * rr0) {
+        if (this.coreOpen && this.ballState === 'play') {
+          this._coreSmashHit();
+          this._bolaPerdida();
+          break;
+        }
         const n = this._tmpB.normalize();
         ball.pos.copy(this.core.position).addScaledVector(n, rr0 + 0.01);
         const into = ball.vel.dot(n);
         if (into < 0) ball.vel.addScaledVector(n, -2 * into).multiplyScalar(0.8);
       }
-      /* SALA: paredes y techo sólidos; SUELO y pasado = pelota perdida */
+      // Paredes y techo sólidos
       if (ball.pos.x > R.hx - 0.06 - r) { ball.pos.x = R.hx - 0.06 - r; if (ball.vel.x > 0) ball.vel.x *= -0.82; }
       if (ball.pos.x < -(R.hx - 0.06) + r) { ball.pos.x = -(R.hx - 0.06) + r; if (ball.vel.x < 0) ball.vel.x *= -0.82; }
       if (ball.pos.z < R.fz + 0.06 + r) { ball.pos.z = R.fz + 0.06 + r; if (ball.vel.z < 0) ball.vel.z *= -0.82; }
@@ -4638,12 +5151,6 @@ class ReactorImpulso {
     if (sinImpacto || this._cdT > 0) return;
     const ball = g.ball;
     if (typeof window !== 'undefined' && window.__PP_PADDLE_SWEEP) {
-      // v3.5.1 · GOLPEO REAL por el barrido esfera-PALA del núcleo (CCD1, el
-      // mismo puente del Escudo de pala y del rally clásico): golpea la HOJA
-      // con su física habitual (rebote + velocidad de la pala + efecto) y no
-      // el agarre — informe del dueño: «es imposible golpear por la pala».
-      // Nota: la pelota ES la bola real del juego (pos/vel/spin), el barrido
-      // responde como en un rally de verdad.
       this._evts.length = 0;
       const hit = window.__PP_PADDLE_SWEEP(ball, this._tmpA, ps, this._evts);
       if (!hit || !this._evts.length) return;
@@ -4653,18 +5160,13 @@ class ReactorImpulso {
       const sp = v.length();
       if (sp < IMP_CFG.minBallOut) v.multiplyScalar(IMP_CFG.minBallOut / Math.max(sp, 0.01));
       else if (sp > IMP_CFG.maxBallOut) v.multiplyScalar(IMP_CFG.maxBallOut / sp);
-      if (v.y < 0.4) v.y = 0.4 + Math.random() * 0.45;   // arco jugable (patrón REACTOR)
-      if (this.ballState === 'hold') {
-        this.ballState = 'play';
-        this.flight = 0;
-        g.rules.message = tx('¡A por los cubos!', 'Go get the cubes!');
-      }
-      this._flash(cp || ball.pos, 0x9fe8ff);
-      g.audio.playOsc(430, 620, 0.06, 'square', 0.2, 0);
+      if (this.pert !== 'g0' && v.y < 0.4) v.y = 0.4 + Math.random() * 0.4;
+      if (this.ballState === 'hold') { this.ballState = 'play'; this.flight = 0; }
+      this._flash(cp || ball.pos, this.plasmaBall ? 0xfde047 : 0x38bdf8);
+      try { g.audio.playOsc(430, 620, 0.06, 'square', 0.2, 0); } catch (e) { /* */ }
       if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.55, 70);
       return;
     }
-    // Respaldo (sin puente, patrón REACTOR): bumper esfera-grip
     const rr = (DIMS.ballRadius || 0.02) + 0.11 + (ps.extraReach || 0);
     this._tmpB.copy(ball.pos).sub(ps.pos);
     if (this._tmpB.lengthSq() > rr * rr) return;
@@ -4672,31 +5174,24 @@ class ReactorImpulso {
     this._cdT = 0.25;
     const n = this._tmpB.normalize();
     const v = ball.vel;
-    const into = v.dot(n);
-    v.addScaledVector(n, -2 * Math.min(0, into)).multiplyScalar(0.42);
-    if (ps.vel) v.addScaledVector(ps.vel, 0.85);      // la pala manda (mecánica real)
+    v.addScaledVector(n, -2 * Math.min(0, v.dot(n))).multiplyScalar(0.42);
+    if (ps.vel) v.addScaledVector(ps.vel, 0.85);
     const sp = v.length();
     if (sp < IMP_CFG.minBallOut) v.multiplyScalar(IMP_CFG.minBallOut / Math.max(sp, 0.01));
     else if (sp > IMP_CFG.maxBallOut) v.multiplyScalar(IMP_CFG.maxBallOut / sp);
-    if (v.y < 0.35) v.y = 0.35 + Math.random() * 0.45;
-    if (this.ballState === 'hold') {
-      this.ballState = 'play';
-      this.flight = 0;
-      g.rules.message = tx('¡A por los cubos!', 'Go get the cubes!');
-    }
-    g.audio.playOsc(430, 620, 0.06, 'square', 0.2, 0);
+    if (this.ballState === 'hold') { this.ballState = 'play'; this.flight = 0; }
+    try { g.audio.playOsc(430, 620, 0.06, 'square', 0.2, 0); } catch (e) { /* */ }
     if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.55, 70);
   }
 
-  /** Colisión REAL pelota-cubo: barrido del segmento prev→cur por subpaso.
-   *  Sólo con la pelota LANZADA (nunca en bote-en-espera): colisión válida. */
   _cubosCollide(prev, cur, vel, rB) {
     if (this.ballState !== 'play') return;
     const dx = cur.x - prev.x, dy = cur.y - prev.y, dz = cur.z - prev.z;
     const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (dist <= 1e-9) return;
-    for (const c of this.cubes) {
-      if (!c.alive || c.spawnT < c.from0 * 0.85) continue;   // aún expulsándose: NO
+    for (let i = 0; i < this.cubes.length; i++) {
+      const c = this.cubes[i];
+      if (!c.alive || c.spawnT < c.from0 * 0.85) continue;
       const rr = IMP_CFG.cubeHitR + rB;
       const mx = (cur.x + prev.x) * 0.5 - c.pos.x;
       const my = (cur.y + prev.y) * 0.5 - c.pos.y;
@@ -4708,25 +5203,31 @@ class ReactorImpulso {
         const f = s2 / steps;
         const sx = prev.x + dx * f, sy = prev.y + dy * f, sz = prev.z + dz * f;
         const ex = sx - c.pos.x, ey = sy - c.pos.y, ez = sz - c.pos.z;
-        if (ex * ex + ey * ey + ez * ez <= rr * rr) {
-          hx = sx; hy = sy; hz = sz; hit = true; break;
-        }
+        if (ex * ex + ey * ey + ez * ez <= rr * rr) { hx = sx; hy = sy; hz = sz; hit = true; break; }
       }
       if (!hit) continue;
-      // reflejo físico fuera del cubo
       this._tmpB.set(hx - c.pos.x, hy - c.pos.y, hz - c.pos.z);
       if (this._tmpB.lengthSq() < 1e-9) this._tmpB.set(0, 1, 0);
       this._tmpB.normalize();
-      const sep = rr + 0.012;
-      cur.copy(c.pos).addScaledVector(this._tmpB, sep);
+      cur.copy(c.pos).addScaledVector(this._tmpB, rr + 0.015);
       const into = vel.dot(this._tmpB);
-      if (into < 0) vel.addScaledVector(this._tmpB, -2 * into).multiplyScalar(0.45);
-      const sp = vel.length();
-      if (sp > IMP_CFG.maxBallOut) vel.multiplyScalar(IMP_CFG.maxBallOut / sp);
-      // ATRACTOR vigente + cubo agrupado → CADENA (un golpe, todos)
-      if (this.pert === 'atractor') { this._cadenaDestruye(c); }
-      else { this._destruye(c, false); }
-      return;   // un cubo por subpaso
+      if (into < 0) vel.addScaledVector(this._tmpB, -2 * into).multiplyScalar(0.55);
+      // Célula blindada: rebota salvo que la bola esté en modo PLASMA
+      if (c.shielded && !this.plasmaBall) {
+        this._flash(c.pos, 0x818cf8);
+        try { this.game.audio.playOsc(520, 320, 0.09, 'triangle', 0.16, 0); } catch (e) { /* */ }
+        this.game.rules.message = tx('¡Escudo activo! Rómpelo con la PISTOLA LÁSER',
+          'Shield active! Break it with the LASER PISTOL');
+        return;
+      }
+      if (c.shielded && this.plasmaBall) {
+        c.shielded = false;
+        this.plasmaBall = false;
+        this._flash(c.pos, 0xfde047);
+      }
+      if (this.pert === 'atractor') this._cadenaDestruye();
+      else this._destruye(c, false);
+      return;
     }
   }
 
@@ -4734,78 +5235,61 @@ class ReactorImpulso {
     const g = this.game;
     this.ballState = 'respawn';
     this.deadT = IMP_CFG.respawnT;
+    this.streak = 0;
+    this.plasmaBall = false;
     g.ball.vel.set(0, 0, 0);
     g.ball.spin.set(0, 0, 0);
     g.ballMesh.visible = false;
-    try { g.audio.playNoise(0.16, 300, 0.3, 0.12, 0); } catch (e) { /* */ }
+    try { g.audio.playNoise(0.14, 300, 0.3, 0.11, 0); } catch (e) { /* */ }
   }
 
-  /* ---------------- final: victoria y derrota ---------------- */
-  _finish(win, reason) {
+  /* ---------------- final ---------------- */
+  _finish(win) {
     const g = this.game;
     const a = this.ctrl;
-    // v3.6.15 (ronda 18 · EMBUDO COMPLETO): champ_rank del REACTOR DE IMPULSO.
     try {
       __PP_TELE.ev('champ_rank', {
         champ: 'estacion_orbital', prueba: 'impulso', win: !!win,
-        score: 0, stars: 0,
+        score: this.score, stars: 0,
         wave: Math.max(1, Math.min(3, this.wave | 0)),
         cubes: Math.max(0, this.aliveCubes | 0),
         left: Math.max(0, Math.round(this.waveT * 10) / 10),
       });
-    } catch (e) { /* el reporte nunca rompe */ }
+    } catch (e) { /* */ }
     this.phase = 'result';
     this.phaseT = win ? 4.6 : 4.0;
     this.waveActive = false;
+    this.coreOpen = false;
     this.pert = null;
     this.diana.mesh.visible = false;
-    this.diana.u = 1;
-    this.diana.fase = 'wait';
-    // la pelota queda en reposo sobre la base
-    this.ballState = 'hold';
-    this.holdT = 0;
-    g.ball.vel.set(0, 0, 0);
-    g.ball.spin.set(0, 0, 0);
+    this.coreTargetRing.visible = false;
+    this.diana.u = 1; this.diana.fase = 'wait';
+    this.ballState = 'hold'; this.holdT = 0;
+    g.ball.vel.set(0, 0, 0); g.ball.spin.set(0, 0, 0);
     if (win) {
       this._reactorEstado('estable');
+      this._flash(this.core.position, 0x38bdf8);
       if (a._replay) {
-        this._banner = { title: '¡REACTOR ESTABILIZADO!', sub: 'Rejugada terminada', col: '#7fb069' };
-        try { g.audio.announce('Rejugada terminada', true); } catch (e) { /* */ }
+        this._banner = { title: '¡REACTOR ESTABILIZADO!', sub: 'Rejugada terminada · ' + this.score + ' pts', col: '#4ade80' };
       } else {
         a._pruebaFin(true);
         const sig = CFG.etapas[Math.min(a.stage, CFG.etapas.length - 1)];
-        this._banner = {
-          title: '¡REACTOR ESTABILIZADO!',
-          sub: 'Siguiente: ' + sig.name, col: '#7fb069',
-        };
-        try { g.audio.announce(this._banner.sub, true); } catch (e) { /* */ }
+        this._banner = { title: '¡REACTOR ESTABILIZADO!', sub: this.score + ' pts · Siguiente: ' + sig.name, col: '#4ade80' };
       }
       g.confettiBurst = 3;
       g.audio.fanfare(true);
-      if (g.renderer.xr.isPresenting) {
-        g.haptic(g.paddleHand, 0.8, 140);
-        window.setTimeout(() => g.haptic(g.paddleHand, 0.5, 130), 220);
-      }
     } else {
-      // DERROTA: el ASTRO se ríe FRENTE al jugador (única aparición de la prueba)
       if (a.rivalMesh) {
         a.rivalMesh.position.set(0, 1.075, -2.1);
         a.rivalMesh.visible = true;
         a.rivalEstado('laughing');
-        a._sfx('risa_astro.mp3');        // v3.6.0: la risa del dueño, con la pose
+        a._sfx('risa_astro.mp3');
       }
-      if (a._replay) {
-        this._banner = { title: '¡SE ACABÓ EL TIEMPO!', sub: 'Rejugada terminada', col: '#e06c5a' };
-      } else {
-        this._banner = {
-          title: '¡SE ACABÓ EL TIEMPO!',
-          sub: 'Oleada ' + this.wave + ' · cubos restantes: ' + this.aliveCubes,
-          col: '#e06c5a',
-        };
-        a._pruebaFin(false);
-      }
+      this._banner = a._replay
+        ? { title: '¡SE ACABÓ EL TIEMPO!', sub: 'Rejugada terminada', col: '#f87171' }
+        : { title: '¡SE ACABÓ EL TIEMPO!', sub: 'Oleada ' + this.wave + ' · células: ' + this.aliveCubes, col: '#f87171' };
+      if (!a._replay) a._pruebaFin(false);
       g.audio.fanfare(false);
-      try { g.audio.announce(tx('Tiempo agotado', 'Time is up'), true); } catch (e) { /* */ }
     }
     this._hudKey = '';
   }
@@ -4816,36 +5300,24 @@ class ReactorImpulso {
     a._despuesDePrueba();
   }
 
-  /* ---------------- pantalla informativa (pantallainfo.png) ----------------
-   * v3.5.1 · informe del dueño: «los textos informativos deben estar dentro
-   * del panel correspondiente sin cortar las letras». TODO el texto vive
-   * ahora DENTRO de la pantalla del arte (medida sobre el PNG: interior
-   * oscuro x 64..959 · y 286..456) — nada flota fuera del panel ni se pisa
-   * entre columnas (antes «PERTURBACIÓN» solapaba «REACTOR INESTABLE»). */
+  /* ---------------- pantalla superior (pantallainfo.png) ---------------- */
   _pantalla() {
     const cv = this.panCv, c = cv.getContext('2d');
     const sec = Math.max(0, Math.ceil(this.waveT));
-    const enJuego = this.phase === 'play' && this._stableT <= 0;
-    const key = [this.phase, this.wave, sec, this.aliveCubes,
-      this.reactorState, this.pert, enJuego].join('|');
+    const key = [this.phase, this.wave, sec, this.aliveCubes, this.reactorState,
+      this.pert, this.coreOpen, this.plasmaBall, this.score, Math.ceil(this.coreOpenT)].join('|');
     if (key === this._hudKey) return;
     this._hudKey = key;
     c.clearRect(0, 0, 1024, 512);
     if (this._panImg) c.drawImage(this._panImg, 0, 0, 1024, 512);
-    else {
-      c.fillStyle = 'rgba(6,10,18,0.92)';
-      c.fillRect(64, 286, 895, 170);
-    }
-    const XL = 96, XC = 512, XR = 928;         // columnas dentro de la pantalla
-    const banner = this._banner;
-    if (banner && (this.phase === 'intro' || this.phase === 'result')) {
+    else { c.fillStyle = 'rgba(6,10,18,0.92)'; c.fillRect(64, 286, 895, 170); }
+    const XL = 96, XC = 512, XR = 928;
+    if (this._banner && (this.phase === 'intro' || this.phase === 'result')) {
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillStyle = banner.col;
-      c.font = '900 42px system-ui, sans-serif';
-      c.fillText(banner.title, XC, 344);
-      c.fillStyle = '#dfe6ec';
-      c.font = '600 22px system-ui, sans-serif';
-      c.fillText(banner.sub, XC, 408);
+      c.fillStyle = this._banner.col; c.font = '900 40px system-ui, sans-serif';
+      c.fillText(this._banner.title, XC, 344);
+      c.fillStyle = '#dfe6ec'; c.font = '600 22px system-ui, sans-serif';
+      c.fillText(this._banner.sub, XC, 408);
       this.panTex.needsUpdate = true;
       return;
     }
@@ -4853,43 +5325,37 @@ class ReactorImpulso {
     const tcol = sec <= 10 ? '#ff5a48' : sec <= 30 ? '#ffd257' : '#eef4ff';
     const nombrePert = this.pert === 'g0' ? 'GRAVEDAD 0'
       : this.pert === 'atractor' ? 'ATRACTOR'
-        : this.pert === 'super' ? 'SUPERGRAVEDAD' : '—';
+        : this.pert === 'slow' ? 'PULSO TEMP.' : '—';
     c.textBaseline = 'middle';
-    // fila de etiquetas (19 px, gris azulado)
-    c.font = '700 19px system-ui, sans-serif';
+    c.font = '700 18px system-ui, sans-serif';
     c.fillStyle = '#8fa3b8';
+    c.textAlign = 'left'; c.fillText('OLEADA', XL, 310); c.fillText('CÉLULAS', XL, 396);
+    c.textAlign = 'right'; c.fillText('NÚCLEO', XR, 310); c.fillText('PERTURBACIÓN', XR, 396);
+    c.textAlign = 'center'; c.fillStyle = '#7dd3fc'; c.fillText('TIEMPO', XC, 310);
     c.textAlign = 'left';
-    c.fillText('OLEADA', XL, 312);
-    c.fillText('CUBOS', XL, 396);
-    c.textAlign = 'right';
-    c.fillText('REACTOR', XR, 312);
-    c.fillText('PERTURBACIÓN', XR, 396);
-    c.textAlign = 'center';
-    c.fillStyle = '#bfe9ff';
-    c.fillText('TIEMPO', XC, 312);
-    // fila de valores
-    c.textAlign = 'left';
-    c.fillStyle = '#ffd257';
-    c.font = '900 36px system-ui, sans-serif';
-    c.fillText(Math.max(1, this.wave) + ' / ' + IMP_CFG.waves.length, XL, 352);
+    c.fillStyle = '#ffd257'; c.font = '900 34px system-ui, sans-serif';
+    c.fillText(Math.max(1, this.wave) + ' / ' + IMP_CFG.waves.length, XL, 350);
     c.fillStyle = '#ffffff';
     c.fillText(this.aliveCubes + ' / ' + (this.wave ? IMP_CFG.waves[this.wave - 1] : 0), XL, 434);
     c.textAlign = 'right';
-    c.fillStyle = this.reactorState === 'inestable' ? '#ff5a48' : '#5aa8ff';
-    c.font = '900 30px system-ui, sans-serif';
-    c.fillText(this.reactorState === 'inestable' ? 'INESTABLE' : 'ESTABLE', XR, 352);
-    c.fillStyle = this.pert ? '#c9a6ff' : '#5f7186';
-    c.font = '900 26px system-ui, sans-serif';
+    c.fillStyle = this.coreOpen ? '#ffd700' : (this.reactorState === 'inestable' ? '#ff5a48' : '#38bdf8');
+    c.font = '900 28px system-ui, sans-serif';
+    c.fillText(this.coreOpen ? '¡REMÁTALO!' : (this.reactorState === 'inestable' ? 'INESTABLE' : 'ESTABLE'), XR, 350);
+    c.fillStyle = this.pert ? '#c084fc' : '#5f7186';
+    c.font = '900 24px system-ui, sans-serif';
     c.fillText(nombrePert, XR, 434);
     c.textAlign = 'center';
-    c.fillStyle = tcol;
-    c.font = '900 50px ui-monospace, SFMono-Regular, Menlo, monospace';
-    c.fillText(mm + ':' + (ss < 10 ? '0' : '') + ss, XC, 356);
-    // mensaje entre oleadas (bajo el reloj, dentro de la pantalla)
-    if (!enJuego && this.phase === 'play') {
-      c.fillStyle = '#7fb069';
-      c.font = '800 19px system-ui, sans-serif';
-      c.fillText('REACTOR ESTABLE · PREPARANDO SIGUIENTE OLEADA…', XC, 430);
+    c.fillStyle = tcol; c.font = '900 48px ui-monospace, SFMono-Regular, Menlo, monospace';
+    c.fillText(mm + ':' + (ss < 10 ? '0' : '') + ss, XC, 354);
+    if (this.coreOpen) {
+      c.fillStyle = '#fde047'; c.font = '800 20px system-ui, sans-serif';
+      c.fillText('¡GOLPEA EL NÚCLEO ABIERTO! ' + Math.ceil(this.coreOpenT) + ' s', XC, 430);
+    } else if (this.plasmaBall) {
+      c.fillStyle = '#fde047'; c.font = '800 19px system-ui, sans-serif';
+      c.fillText('★ BOLA DE PLASMA CARGADA (perfora escudos)', XC, 430);
+    } else if (this._stableT > 0 && this.phase === 'play') {
+      c.fillStyle = '#4ade80'; c.font = '800 19px system-ui, sans-serif';
+      c.fillText('FASE SELLADA · PREPARANDO SIGUIENTE OLEADA…', XC, 430);
     }
     this.panTex.needsUpdate = true;
   }
@@ -7314,14 +7780,16 @@ class StockController {
       this._instrK = et.id;
       try {
         g.showInstrucciones(
-          tx('PRUEBA · REACTOR DE IMPULSO', 'SKILL TEST · IMPULSE REACTOR'),
+          tx('PRUEBA · NÚCLEO DE HIPERESPACIO', 'SKILL TEST · HYPERSPACE CORE'),
           [
-            tx('El REACTOR DE IMPULSO expulsa CUBOS CUÁNTICOS: destrúyelos golpeándolos con la bola desde la BASE FLOTANTE (aquí no hay mesa).',
-               'The IMPULSE REACTOR spews QUANTUM CUBES: destroy them with the ball from the FLOATING BASE (no table here).'),
-            tx('La PISTOLA LÁSER de tu mano libre acierta las DIANAS CUÁNTICAS y desata PERTURBACIONES: Gravedad 0, Atractor (¡un golpe los destruye todos!) y Supergravedad.',
-               'The LASER PISTOL on your free hand shoots QUANTUM TARGETS and unleashes PERTURBATIONS: Zero-G, Attractor (one hit destroys them all!) and Supergravity.'),
-            tx('3 OLEADAS de 3, 5 y 7 cubos · 2 minutos por oleada · cada diana acertada trae una perturbación nueva (y cada 30 s una automática).',
-               '3 WAVES of 3, 5 and 7 cubes · 2 minutes each · every hit target brings a new perturbation (plus an automatic one every 30 s).'),
+            tx('3 oleadas de CÉLULAS CUÁNTICAS (3/5/7, 2 min c/u). Rómpelas con la bola desde la BASE FLOTANTE.',
+               '3 waves of QUANTUM CELLS (3/5/7, 2 min each). Smash them with the ball from the FLOATING BASE.'),
+            tx('BLINDADAS (escudo hex): rómpelo primero con la PISTOLA LÁSER (o atraviesa con Bola de Plasma en racha ×3).',
+               'SHIELDED (hex barrier): break it with the LASER PISTOL first (or pierce with 3-streak Plasma Ball).'),
+            tx('CRÍTICAS (rojas): si lanzan su orbe de choque, devuélvelo con la PALA (parry) para ganar +10 s.',
+               'CRITICAL (red): deflect their shock orb with the PADDLE (parry) for +10s bonus time.'),
+            tx('DIANAS: activan Gravedad 0, Atractor o Pulso Temporal. Al limpiar la oleada, ¡REMATA el NÚCLEO abierto!',
+               'TARGETS: trigger Zero-G, Attractor or Time Pulse. Clear the wave, then SMASH the exposed CORE!'),
           ],
           7.5,
           () => {
@@ -7473,24 +7941,47 @@ class StockController {
     let hitBrick = null;
     let hitTime = false;
     let hitDiana = false;   // v3.4.0: diana cuántica del reactor de impulso
+    let hitShield = null;   // v3.7.0: célula blindada con escudo hexagonal
     const hitPoint = new THREE.Vector3();
     const ark = this.arkanoid;
     const imp = this.impulso;
     if (imp && imp.active && imp.phase === 'play') {
-      // v3.5.0: RAYCAST contra la DIANA cuántica (sólo ella; nunca los cubos)
-      // v3.5.1: la diana es un BILLBOARD con desintegración — intersección
-      // rayo-esfera (radio generoso 0,55×size), sin raycaster de sprites
+      // v3.7.0: rayo-esfera contra la DIANA y contra todas las CÉLULAS BLINDADAS (elige la más cercana)
+      const best = { t: 9.0 };
+      const cw = new THREE.Vector3();
       const d = imp.diana;
       if (d && d.mesh.visible && d.fase === 'vis') {
-        const cw = d.mesh.getWorldPosition(new THREE.Vector3());
+        d.mesh.getWorldPosition(cw);
         const toC = cw.clone().sub(pos);
         const t = toC.dot(dir);
-        if (t > 0 && t < 8.0) {
+        if (t > 0 && t < best.t) {
           const cp = pos.clone().addScaledVector(dir, t);
           if (cp.distanceTo(cw) <= IMP_CFG.dianaSize * 0.55) {
+            best.t = t;
             hitDist = t;
             hitPoint.copy(cp);
             hitDiana = true;
+            hitShield = null;
+          }
+        }
+      }
+      if (imp.cubes) {
+        const sr = IMP_CFG.shieldLaserR || 0.30;
+        for (let ci = 0; ci < imp.cubes.length; ci++) {
+          const c = imp.cubes[ci];
+          if (!c.alive || !c.shielded) continue;
+          c.mesh.getWorldPosition(cw);
+          const toC = cw.clone().sub(pos);
+          const t = toC.dot(dir);
+          if (t > 0 && t < best.t) {
+            const cp = pos.clone().addScaledVector(dir, t);
+            if (cp.distanceTo(cw) <= sr) {
+              best.t = t;
+              hitDist = t;
+              hitPoint.copy(cp);
+              hitShield = c;
+              hitDiana = false;
+            }
           }
         }
       }
@@ -7544,6 +8035,10 @@ class StockController {
       g.rig.updateWorldMatrix(true, false);
       const lp = g.rig.worldToLocal(hitPoint.clone());
       imp._dianaHit(lp);
+    } else if (hitShield) {
+      g.rig.updateWorldMatrix(true, false);
+      const lp = g.rig.worldToLocal(hitPoint.clone());
+      imp._shieldLaserHit(hitShield, lp);
     }
     g.audio.playOsc(1760, 320, 0.1, 'sawtooth', 0.07, 0);
     g.audio.playOsc(2640, 660, 0.08, 'sine', 0.045, 0);

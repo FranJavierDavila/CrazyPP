@@ -9654,12 +9654,28 @@ class WizardController {
       g.rig.add(grp);
       list.push({ grp, hole, ring, glow, x: grp.position.x, z: grp.position.z, appear: 0, flash: 0, phase: i * Math.PI });
     }
+    // FASE P2 · haz telégrafo arcano que conecta ambos portales (0.18 s antes de salir)
+    const beamPos = new Float32Array(10 * 3);
+    const beamGeo = new THREE.BufferGeometry();
+    beamGeo.setAttribute('position', new THREE.BufferAttribute(beamPos, 3));
+    const beam = new THREE.Line(beamGeo, new THREE.LineBasicMaterial({
+      color: 0xffc86b, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    beam.renderOrder = 5;
+    beam.visible = false;
+    beam.frustumCulled = false;
+    g.rig.add(beam);
+    this._portalBeam = beam;
+    this._tpTransit = null;
     this._tablePortals = list;
   }
 
   /** Abre los DOS portales (entrada del superpoder). */
   _openTablePortals() {
     if (!this._tablePortals) this._buildTablePortals();
+    this._tpTransit = null;
+    if (this._portalBeam) { this._portalBeam.visible = false; this._portalBeam.material.opacity = 0; }
     for (const p of this._tablePortals) {
       p.appear = 0;
       p.flash = 0;
@@ -9669,6 +9685,11 @@ class WizardController {
 
   /** Cierra los portales (fin del poder, nueva partida o salida). */
   _closeTablePortals() {
+    if (this._tpTransit) {
+      this._tpTransit = null;
+      try { if (this.game && this.game.ballMesh) this.game.ballMesh.visible = true; } catch (eV) { /* */ }
+    }
+    if (this._portalBeam) { this._portalBeam.visible = false; this._portalBeam.material.opacity = 0; }
     if (!this._tablePortals) return;
     for (const p of this._tablePortals) {
       p.grp.visible = false;
@@ -10176,6 +10197,12 @@ class WizardController {
     this._pendT = 0;
     if (!cfg) return;
     const g = this.game;
+    // FASE P2 · SÚPER ANCLA: bloquea también los poderes del WIZARD
+    if (g.anclaBloqueo && g.anclaBloqueo()) {
+      this._powerCd = 4;
+      this._rallyFired = false;
+      return;
+    }
     if (g.rules.state !== 'rally') {
       // el punto murió durante el aviso: sin efecto, reintentará pronto
       this._powerCd = 3;
@@ -10186,6 +10213,7 @@ class WizardController {
     this._powerKind = cfg.kind;
     this._lastPower = cfg.kind;
     this._powerT = dur;
+    this._powerRewarded = false;
     this._powerCd = WIZ_POWER.cooldown + dur;
     if (cfg.kind === 'crazyball') this._applyBallFx(cfg);
     else if (cfg.kind === 'portals') {
@@ -10305,9 +10333,24 @@ class WizardController {
       grp.add(s);
       parts.push({ s, life: 0, t: 0, vx: 0, vy: 0, vz: 0, r0: 0.09 });
     }
+    // FASE P2 · pool Zero-GC de 6 marcas incandescentes de bote sobre la mesa
+    const scGeo = new THREE.CircleGeometry(0.085, 18);
+    const scorches = [];
+    for (let i = 0; i < 6; i++) {
+      const sm = new THREE.Mesh(scGeo, new THREE.MeshBasicMaterial({
+        map: tex, color: 0xff7020, transparent: true, opacity: 0,
+        depthWrite: false, blending: THREE.AdditiveBlending,
+      }));
+      sm.rotation.x = -Math.PI / 2;
+      sm.renderOrder = 5;
+      sm.visible = false;
+      grp.add(sm);
+      scorches.push({ m: sm, life: 0, t: 0 });
+    }
     grp.visible = false;
     g.rig.add(grp);
-    this._fuegoPool = { grp, parts };
+    this._fuegoPool = { grp, parts, scorches };
+    this._fuegoScorchCd = 0;
   }
   _startFuego() {
     const g = this.game;
@@ -10360,6 +10403,39 @@ class WizardController {
       p.s.scale.set(sc, sc, 1);
       p.s.material.opacity = 0.85 * f;
     }
+    // FASE P2 · marca incandescente + chisporroteo espacializado al botar
+    this._fuegoScorchCd = Math.max(0, (this._fuegoScorchCd || 0) - dt);
+    const scorches = this._fuegoPool.scorches;
+    if (scorches) {
+      if (ball && ball.pos && ball.vel && this._fuegoScorchCd <= 0 &&
+          ball.vel.y > 0.25 &&
+          ball.pos.y - (DIMS.ballRadius || 0.02) <= DIMS.tableTopY + 0.05 &&
+          Math.abs(ball.pos.x) <= DIMS.tableHalfWidth + 0.05 &&
+          Math.abs(ball.pos.z - DIMS.tableCenterZ) <= DIMS.tableHalfLength + 0.05) {
+        const scItem = scorches.find((x) => x.life <= 0) || scorches[0];
+        scItem.life = 2.2;
+        scItem.t = 0;
+        scItem.m.position.set(ball.pos.x, DIMS.tableTopY + 0.007, ball.pos.z);
+        scItem.m.scale.setScalar(0.8);
+        scItem.m.material.opacity = 0.85;
+        scItem.m.visible = true;
+        this._fuegoScorchCd = 0.26;
+        try {
+          const pan = Math.max(-1, Math.min(1, ball.pos.x / 1.2));
+          g.audio.playNoise(0.20, 2400, 1.1, 0.12, pan);
+          g.audio.playOsc(220, 110, 0.12, 'sawtooth', 0.07, 0);
+        } catch (eSz) { /* */ }
+      }
+      for (let i = 0; i < scorches.length; i++) {
+        const scItem = scorches[i];
+        if (scItem.life <= 0) continue;
+        scItem.t += dt;
+        const k = 1 - scItem.t / scItem.life;
+        if (k <= 0) { scItem.life = 0; scItem.m.visible = false; scItem.m.material.opacity = 0; continue; }
+        scItem.m.material.opacity = 0.78 * k;
+        scItem.m.scale.setScalar(0.8 + (1 - k) * 0.55);
+      }
+    }
   }
   _endFuego() {
     if (!this._fuegoFx) return;
@@ -10378,6 +10454,11 @@ class WizardController {
       this._fuegoPool.grp.visible = false;
       for (const p of this._fuegoPool.parts) {
         p.life = 0; p.s.visible = false; p.s.material.opacity = 0;
+      }
+      if (this._fuegoPool.scorches) {
+        for (const scItem of this._fuegoPool.scorches) {
+          scItem.life = 0; scItem.m.visible = false; scItem.m.material.opacity = 0;
+        }
       }
     }
   }
@@ -10403,10 +10484,42 @@ class WizardController {
     halo.renderOrder = 61;
     halo.visible = false;
     grp.add(halo);
+    // FASE P2 · contorno neón arcano de la mesa y la red (visibilidad LCD Quest 2)
+    const hw = DIMS.tableHalfWidth || 0.76;
+    const hl = DIMS.tableHalfLength || 1.37;
+    const cz = DIMS.tableCenterZ != null ? DIMS.tableCenterZ : -1.6;
+    const ty = (DIMS.tableTopY || 0.76) + 0.010;
+    const netY = (DIMS.netTopY || 0.9125) + 0.008;
+    const rimGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-hw, ty, cz - hl),
+      new THREE.Vector3(hw, ty, cz - hl),
+      new THREE.Vector3(hw, ty, cz + hl),
+      new THREE.Vector3(-hw, ty, cz + hl),
+    ]);
+    const rimMat = new THREE.LineBasicMaterial({
+      color: 0x46e0ff, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const tableRim = new THREE.LineLoop(rimGeo, rimMat);
+    tableRim.renderOrder = 12;
+    grp.add(tableRim);
+    const netGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(-hw, netY, cz),
+      new THREE.Vector3(hw, netY, cz),
+    ]);
+    const netMat = new THREE.LineBasicMaterial({
+      color: 0x9b6bff, transparent: true, opacity: 0,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const netRim = new THREE.Line(netGeo, netMat);
+    netRim.renderOrder = 12;
+    grp.add(netRim);
     grp.visible = false;
     g.rig.add(grp);
     this._sombraGrp = grp;
     this._sombraHalo = halo;
+    this._sombraTableRim = tableRim;
+    this._sombraNetRim = netRim;
   }
   _startSombras() {
     const g = this.game;
@@ -10434,11 +10547,15 @@ class WizardController {
     this._sombraT += dt;
     const dur = 7;
     const env = Math.pow(Math.sin(Math.min(1, this._sombraT / dur) * Math.PI), 0.7);
-    // el salón se apaga (mínimo 0,30: el jugador NUNCA queda a ciegas)
+    // FASE P2 · suelo de exposición diferenciado (LCD Quest 2 100 % jugable)
+    const minExpo = (g.perf && g.perf.tier === 'quest2') ? 0.44 : 0.36;
     if (g.renderer && g.renderer.toneMappingExposure !== undefined) {
-      g.renderer.toneMappingExposure = Math.max(0.30,
-        (this._expoWas !== undefined ? this._expoWas : 1.05) * (1 - 0.72 * env));
+      g.renderer.toneMappingExposure = Math.max(minExpo,
+        (this._expoWas !== undefined ? this._expoWas : 1.05) * (1 - 0.65 * env));
     }
+    const rimPul = 0.85 + 0.15 * Math.sin(this._sombraT * 4.2);
+    if (this._sombraTableRim) this._sombraTableRim.material.opacity = 0.78 * env * rimPul;
+    if (this._sombraNetRim) this._sombraNetRim.material.opacity = 0.85 * env * rimPul;
     // la bola se vuelve LUNA ARCANA + halo que la persigue
     const m = g.ballMesh;
     if (m && m.material) {
@@ -10453,7 +10570,7 @@ class WizardController {
       if (ball && ball.pos) halo.position.copy(ball.pos);
       const pul = 0.30 + Math.sin(this._sombraT * 3.1) * 0.05;
       halo.scale.setScalar(pul + (DIMS.ballRadius || 0.02) * 5);
-      halo.material.opacity = 0.85 * Math.max(0.25, env);
+      halo.material.opacity = 0.95 * Math.max(0.35, env);
     }
   }
   _endSombras() {
@@ -10475,6 +10592,8 @@ class WizardController {
     }
     this._sombraGrp.visible = false;
     if (this._sombraHalo) { this._sombraHalo.visible = false; this._sombraHalo.material.opacity = 0; }
+    if (this._sombraTableRim) this._sombraTableRim.material.opacity = 0;
+    if (this._sombraNetRim) this._sombraNetRim.material.opacity = 0;
     this._sombraT = 0;
   }
 
@@ -10485,6 +10604,11 @@ class WizardController {
   onPoint(it) {
     if (!this.active || !this._rivalOn || !it || it.survival) return;
     if (it.winner === 'player') {
+      // FASE P2 · Ganar el punto con un poder rival activo da +25 % de carga
+      if (this._powerT > 0 && !this._powerRewarded) {
+        this._powerRewarded = true;
+        try { if (this.game.grantPowerChargeBonus) this.game.grantPowerChargeBonus(0.25, 'survive'); } catch (eR) { /* */ }
+      }
       this.streakP++;
       this.streakAi = 0;
     } else {
@@ -10715,38 +10839,91 @@ class WizardController {
             // TELETRANSPORTE: la bola que bota dentro de un agujero SALE
             // por el otro (post-física: el bote del núcleo ya ocurrió y
             // la bola asciende — la movemos al agujero hermano)
-            if (this._tpCd > 0) this._tpCd -= dt;
-            if (ball && ball.vel && rally && TP.length === 2 && this._tpCd <= 0 &&
-                ball.vel.y > 0.15 && ball.pos.y - rB <= topY + 0.06) {
-              for (let i = 0; i < 2; i++) {
-                const p = TP[i];
-                const dx = ball.pos.x - p.x;
-                const dz = ball.pos.z - p.z;
-                if (dx * dx + dz * dz > WIZ_PORTALS.holeR * WIZ_PORTALS.holeR) continue;
-                const q = TP[1 - i];   // el OTRO portal
-                const cx = DIMS.tableCenterZ;   // centro de la mesa (z)
-                const ndx = 0 - q.x;
-                const ndz = cx - q.z;
-                const nl = Math.hypot(ndx, ndz) || 1;
-                ball.pos.set(q.x, topY + rB + 0.02, q.z);
-                ball.vel.y = Math.max(ball.vel.y, WIZ_PORTALS.pop);
-                // empujón hacia el centro: no re-entra en el mismo portal
-                ball.vel.x += (ndx / nl) * WIZ_PORTALS.centerNudge;
-                ball.vel.z += (ndz / nl) * WIZ_PORTALS.centerNudge;
-                this._tpCd = WIZ_PORTALS.cd;
-                q.flash = 1;           // destello en el portal de SALIDA
-                p.flash = 0.5;         // y uno menor en el de ENTRADA
-                try {
-                  g.audio.playOsc(420, 1660, 0.16, 'sine', 0.16, 0);
-                  g.audio.playOsc(210, 90, 0.22, 'triangle', 0.08, 0.02);
-                } catch (e) { /* */ }
-                if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.35, 90);
-                break;
+            // FASE P2 · tránsito telégrafo 0.18 s + vector de salida limpio
+            if (this._tpTransit) {
+              const tr = this._tpTransit;
+              if (!rally || !ball || !ball.vel) {
+                this._tpTransit = null;
+                if (g.ballMesh) g.ballMesh.visible = true;
+                if (this._portalBeam) { this._portalBeam.visible = false; this._portalBeam.material.opacity = 0; }
+              } else {
+                tr.t -= dt;
+                ball.pos.set(tr.to.x, topY + 0.32, tr.to.z);
+                ball.vel.set(0, 0, 0);
+                tr.to.flash = 1.0;
+                tr.from.flash = Math.max(tr.from.flash, 0.65);
+                if (this._portalBeam) {
+                  this._portalBeam.visible = true;
+                  this._portalBeam.material.opacity = Math.min(1, 0.45 + (1 - Math.max(0, tr.t) / 0.18) * 0.55);
+                }
+                if (tr.t <= 0) {
+                  this._tpTransit = null;
+                  if (g.ballMesh) g.ballMesh.visible = true;
+                  if (this._portalBeam) { this._portalBeam.visible = false; this._portalBeam.material.opacity = 0; }
+                  ball.pos.set(tr.to.x, topY + rB + 0.04, tr.to.z);
+                  ball.vel.set(tr.vx, tr.vy, tr.vz);
+                  tr.to.flash = 1.0;
+                  try {
+                    g.audio.playOsc(560, 1820, 0.14, 'sine', 0.16, 0);
+                    g.audio.playOsc(220, 90, 0.20, 'triangle', 0.09, 0.02);
+                  } catch (e) { /* */ }
+                  if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.42, 95);
+                }
+              }
+            } else {
+              if (this._tpCd > 0) this._tpCd -= dt;
+              if (ball && ball.vel && rally && TP.length === 2 && this._tpCd <= 0 &&
+                  ball.vel.y > 0.15 && ball.pos.y - rB <= topY + 0.06) {
+                for (let i = 0; i < 2; i++) {
+                  const p = TP[i];
+                  const dx = ball.pos.x - p.x;
+                  const dz = ball.pos.z - p.z;
+                  if (dx * dx + dz * dz > WIZ_PORTALS.holeR * WIZ_PORTALS.holeR) continue;
+                  const q = TP[1 - i];   // el OTRO portal
+                  const cz = DIMS.tableCenterZ;
+                  // Vector de salida limpio: siempre cruza hacia el receptor sin pegarse a la red
+                  const towardsPlayer = ball.vel.z >= 0;
+                  const spdZ = Math.max(2.6, Math.min(5.2, Math.abs(ball.vel.z) * 0.92));
+                  const vz = towardsPlayer ? spdZ : -spdZ;
+                  const crossesNet = (towardsPlayer && q.z < cz) || (!towardsPlayer && q.z > cz);
+                  const vy = crossesNet
+                    ? Math.max(2.6, Math.min(3.5, Math.abs(ball.vel.y) + 0.8))
+                    : Math.max(2.1, Math.min(3.1, Math.abs(ball.vel.y)));
+                  const vx = THREE.MathUtils.clamp((0 - q.x) * 1.15 + ball.vel.x * 0.35, -1.6, 1.6);
+                  // Haz telégrafo arqueado entre ambos portales
+                  if (this._portalBeam) {
+                    const arr = this._portalBeam.geometry.attributes.position.array;
+                    for (let bi = 0; bi < 10; bi++) {
+                      const u = bi / 9;
+                      arr[bi * 3] = p.x + (q.x - p.x) * u;
+                      arr[bi * 3 + 1] = topY + 0.04 + Math.sin(u * Math.PI) * 0.24;
+                      arr[bi * 3 + 2] = p.z + (q.z - p.z) * u;
+                    }
+                    this._portalBeam.geometry.attributes.position.needsUpdate = true;
+                    this._portalBeam.visible = true;
+                    this._portalBeam.material.opacity = 0.6;
+                  }
+                  this._tpTransit = { t: 0.18, from: p, to: q, vx, vy, vz };
+                  this._tpCd = WIZ_PORTALS.cd + 0.18;
+                  if (g.ballMesh) g.ballMesh.visible = false;
+                  ball.vel.set(0, 0, 0);
+                  ball.pos.set(q.x, topY + 0.32, q.z);
+                  p.flash = 0.7;
+                  q.flash = 1.0;
+                  try { g.audio.playOsc(360, 1480, 0.18, 'sine', 0.14, 0); } catch (e) { /* */ }
+                  break;
+                }
               }
             }
           }
         }
-        if (this._powerT <= 0) this._endPower();   // vuelta a la normalidad
+        if (this._powerT <= 0) {
+          if (!this._powerRewarded && r.state === 'rally') {
+            this._powerRewarded = true;
+            try { if (g.grantPowerChargeBonus) g.grantPowerChargeBonus(0.25, 'survive'); } catch (eR2) { /* */ }
+          }
+          this._endPower();   // vuelta a la normalidad
+        }
       } else if (this._powerCd > 0) {
         this._powerCd -= dt;
       }

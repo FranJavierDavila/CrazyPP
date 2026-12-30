@@ -2485,7 +2485,9 @@ class DueloAction {
     this.ctrl._showDuelArt(zi.pose, DUELO_P.poseT);
     this.ctrl._hitShakeT = DUELO_P.poseT;      // v2.91: tiembla los 4 s
     this.ctrl.sfx('llanto', 0);                 // v2.91: llanto (fuera risa)
-    // la bola RETOMA SU recorrido original: sólo descongelar
+    // la bola RETOMA SU recorrido original: sólo descongelar + bonus +25 %
+    this.ctrl._powerRewarded = true;
+    try { if (g.grantPowerChargeBonus) g.grantPowerChargeBonus(0.25, 'survive'); } catch (eR) { /* */ }
     g.rules.message = tx('duelo_acierta');
     g.freezeT = 0;
     if (g.renderer.xr.isPresenting) g.haptic(g.paddleHand, 0.7, 140);
@@ -2523,8 +2525,11 @@ class DueloAction {
     this.ctrl._ballDarkApply();
     g.rules.message = tx('duelo_falla');
     this.ctrl._setStateSilent('angry', 2.2);
-    // la bola RETOMA el juego YA (desde donde estaba parada, nueva ruta)
-    g.freezeT = 0;
+    // FASE P2 · micro hit-stop bullet-time (0.18 s) + anillo y estela dorada
+    try { g.audio.playOsc(160, 48, 0.24, 'sine', 0.20, 0); } catch (eBt1) { /* */ }
+    try { g.audio.playOsc(980, 320, 0.20, 'triangle', 0.10, 0.02); } catch (eBt2) { /* */ }
+    try { if (this.ctrl._startGoldTrail) this.ctrl._startGoldTrail(b.pos); } catch (eBt3) { /* */ }
+    congela(g, 0.18);
   }
   _holster() {
     // la bala desaparece en la colisión (v2.120: el pool NO se dispone —
@@ -3547,7 +3552,16 @@ class TormentaAction {
     const kIn = Math.min(1, this.t / 0.9);
     const kOut = Math.min(1, Math.max(0, (T.dur - this.t) / 1.2));
     const k = kIn * kOut;
-    for (const p of this.ctrl._tormentaPuffs) {
+    const isQ2 = !!(g.perf && g.perf.tier === 'quest2');
+    const puffs = this.ctrl._tormentaPuffs;
+    for (let i = 0; i < puffs.length; i++) {
+      const p = puffs[i];
+      if (isQ2 && (i % 3 === 2)) {
+        p.s.visible = false;
+        p.s.material.opacity = 0;
+        continue;
+      }
+      p.s.visible = true;
       p.a += dt * p.va;
       const wob = Math.sin(this.t * 1.7 + p.a * 3.0) * 0.14;
       p.s.position.set(
@@ -12979,13 +12993,23 @@ class ForajidoStand {
       this._pendT -= dt;
       if (this._pendT <= 0) this._launchPending();
     }
-    if (this._powerT > 0) this._powerT -= dt;
+    if (this._powerT > 0) {
+      this._powerT -= dt;
+      if (this._powerT <= 0 && !this._powerRewarded && g.rules && g.rules.state === 'rally') {
+        this._powerRewarded = true;
+        try { if (g.grantPowerChargeBonus) g.grantPowerChargeBonus(0.25, 'survive'); } catch (eR) { /* */ }
+      }
+    }
     if (this._powerCd > 0) this._powerCd -= dt;
     if (this._duelo) { this._duelo.update(dt); if (this._duelo.done) { this._duelo.dispose(); this._duelo = null; } }
     if (this._dyn) { this._dyn.update(dt); if (this._dyn.done) { this._dyn.dispose(); this._dyn = null; } }
     // v2.120: actualización de los dos poderes nuevos
     if (this._tormenta) { this._tormenta.update(dt); if (this._tormenta.done) { this._tormenta.dispose(); this._tormenta = null; } }
     if (this._stamp) { this._stamp.update(dt); if (this._stamp.done) { this._stamp.dispose(); this._stamp = null; } }
+    // FASE P2 · estela dorada de bala + halo de contraste en arena/estampida
+    if (this._goldTrailT > 0 || (this._goldRing && this._goldRing.visible)) this._updateGoldTrail(dt);
+    if (this._tormenta || this._stamp) this._updateBallHalo(dt);
+    else if (this._ballHalo && this._ballHalo.visible) this._hideBallHalo();
     this.maybeTriggerPower();
     if (this.fx) this.fx.update(dt);
     if (this.powerSign) this.powerSign.update(dt);
@@ -13077,6 +13101,7 @@ class ForajidoStand {
     }
     this._powerKind = cfg.kind;
     this._lastPower = cfg.kind;
+    this._powerRewarded = false;
     this._powerCd = this._nvCfg().cooldown;   // v2.94: cooldown por nivel
     if (cfg.kind === 'disparo') {
       // v2.89 · EL DUELO: bola congelada + diana + pala-revólver
@@ -13122,7 +13147,174 @@ class ForajidoStand {
     this._pendT = 0;
     this._rallyFired = false;
     this._hitAi = false;
+    this._stopGoldTrail();
+    this._hideBallHalo();
     this._restoreBallTint();
+  }
+
+  /** FASE P2 · Estela dorada y anillo expansivo tras Disparo Certero (Zero-GC). */
+  _buildGoldTrail() {
+    if (this._goldTrailGrp) return;
+    const g = this.game;
+    const grp = new THREE.Group();
+    const cv = oesteCanvas(64, 64);
+    const c = cv.getContext('2d');
+    const rg = c.createRadialGradient(32, 32, 2, 32, 32, 30);
+    rg.addColorStop(0, 'rgba(255,248,200,1)');
+    rg.addColorStop(0.4, 'rgba(255,206,70,0.85)');
+    rg.addColorStop(1, 'rgba(255,150,20,0)');
+    c.fillStyle = rg; c.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const parts = [];
+    for (let i = 0; i < 12; i++) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: tex, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, opacity: 0,
+      }));
+      s.renderOrder = 35;
+      s.visible = false;
+      grp.add(s);
+      parts.push({ s, life: 0, t: 0, r0: 0.08 });
+    }
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.055, 0.095, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd86b, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    );
+    ring.renderOrder = 36;
+    ring.visible = false;
+    grp.add(ring);
+    grp.visible = false;
+    g.rig.add(grp);
+    this._goldTrailGrp = grp;
+    this._goldTrailParts = parts;
+    this._goldRing = ring;
+    this._goldRingT = 0;
+    this._goldTrailT = 0;
+    this._goldEmitCd = 0;
+  }
+  _startGoldTrail(pos) {
+    this._buildGoldTrail();
+    if (!this._goldTrailGrp) return;
+    this._goldTrailGrp.visible = true;
+    this._goldTrailT = 2.2;
+    this._goldEmitCd = 0;
+    if (this._goldRing && pos) {
+      this._goldRing.position.copy(pos);
+      if (this.game && this.game.camera) this._goldRing.lookAt(this.game.camera.position);
+      this._goldRing.scale.setScalar(0.6);
+      this._goldRing.material.opacity = 1;
+      this._goldRing.visible = true;
+      this._goldRingT = 0.45;
+    }
+  }
+  _updateGoldTrail(dt) {
+    if (!this._goldTrailGrp) return;
+    const g = this.game;
+    const ball = g.ball;
+    if (this._goldRing && this._goldRing.visible) {
+      this._goldRingT -= dt;
+      if (this._goldRingT <= 0) {
+        this._goldRing.visible = false;
+        this._goldRing.material.opacity = 0;
+      } else {
+        const u = 1 - this._goldRingT / 0.45;
+        this._goldRing.scale.setScalar(0.6 + u * 3.8);
+        this._goldRing.material.opacity = 1 - u;
+      }
+    }
+    if (this._goldTrailT > 0) {
+      this._goldTrailT -= dt;
+      if (!g.rules || g.rules.state !== 'rally') this._goldTrailT = 0;
+      this._goldEmitCd -= dt;
+      if (this._goldTrailT > 0 && ball && ball.pos && this._goldEmitCd <= 0) {
+        this._goldEmitCd = 0.022;
+        for (let i = 0; i < this._goldTrailParts.length; i++) {
+          const p = this._goldTrailParts[i];
+          if (p.life > 0) continue;
+          p.life = 0.30;
+          p.t = 0;
+          p.s.position.copy(ball.pos);
+          p.s.scale.setScalar(0.11);
+          p.s.material.opacity = 0.9;
+          p.s.visible = true;
+          break;
+        }
+      }
+    }
+    let alive = 0;
+    for (let i = 0; i < this._goldTrailParts.length; i++) {
+      const p = this._goldTrailParts[i];
+      if (p.life <= 0) continue;
+      p.t += dt;
+      const k = 1 - p.t / p.life;
+      if (k <= 0) { p.life = 0; p.s.visible = false; p.s.material.opacity = 0; continue; }
+      alive++;
+      p.s.scale.setScalar(0.04 + 0.09 * k);
+      p.s.material.opacity = 0.9 * k;
+    }
+    if (this._goldTrailT <= 0 && alive === 0 && (!this._goldRing || !this._goldRing.visible)) {
+      this._goldTrailGrp.visible = false;
+    }
+  }
+  _stopGoldTrail() {
+    this._goldTrailT = 0;
+    this._goldRingT = 0;
+    if (!this._goldTrailGrp) return;
+    this._goldTrailGrp.visible = false;
+    if (this._goldRing) { this._goldRing.visible = false; this._goldRing.material.opacity = 0; }
+    if (this._goldTrailParts) {
+      for (let i = 0; i < this._goldTrailParts.length; i++) {
+        const p = this._goldTrailParts[i];
+        p.life = 0; p.s.visible = false; p.s.material.opacity = 0;
+      }
+    }
+  }
+
+  /** FASE P2 · Halo blanco-dorado de alto contraste sobre la bola durante
+   *  Tormenta de Arena y Estampida (jamás perder la bola a ciegas). */
+  _buildBallHalo() {
+    if (this._ballHalo) return;
+    const cv = oesteCanvas(64, 64);
+    const c = cv.getContext('2d');
+    const rg = c.createRadialGradient(32, 32, 4, 32, 32, 30);
+    rg.addColorStop(0, 'rgba(255,255,255,0.95)');
+    rg.addColorStop(0.42, 'rgba(255,220,110,0.55)');
+    rg.addColorStop(1, 'rgba(255,180,50,0)');
+    c.fillStyle = rg; c.fillRect(0, 0, 64, 64);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, depthWrite: false, depthTest: false,
+      blending: THREE.AdditiveBlending, opacity: 0,
+    }));
+    s.renderOrder = 36;
+    s.visible = false;
+    this.game.rig.add(s);
+    this._ballHalo = s;
+  }
+  _updateBallHalo(dt) {
+    if (!this._ballHalo) this._buildBallHalo();
+    const s = this._ballHalo;
+    const ball = this.game && this.game.ball;
+    if (!s || !ball || !ball.pos || (this.game.rules && this.game.rules.state !== 'rally')) {
+      this._hideBallHalo();
+      return;
+    }
+    s.visible = true;
+    s.position.copy(ball.pos);
+    const pul = 0.24 + 0.03 * Math.sin(this._t * 8.0);
+    s.scale.setScalar(pul);
+    s.material.opacity = 0.72;
+  }
+  _hideBallHalo() {
+    if (this._ballHalo) {
+      this._ballHalo.visible = false;
+      this._ballHalo.material.opacity = 0;
+    }
   }
 
   /** La bola MANCHADA por el Disparo certero (oscura hasta fin del punto). */
@@ -13591,6 +13783,11 @@ class ForajidoStand {
     if (w === 'ai') {
       this.streakAi++;
     } else if (w === 'player') {
+      // FASE P2 · Ganar el punto con un poder rival activo da +25 % de carga
+      if (this._powerT > 0 && !this._powerRewarded) {
+        this._powerRewarded = true;
+        try { if (this.game.grantPowerChargeBonus) this.game.grantPowerChargeBonus(0.25, 'survive'); } catch (eR) { /* */ }
+      }
       this.streakP++;
       this._puntosAdd(25, null);   // v2.119: punto de duelo a favor (+25)
     }

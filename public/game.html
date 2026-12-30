@@ -1705,8 +1705,10 @@ const I18N_STRINGS = {
     arc_combo_locked: '¡CRAZY COMBO! Gana una ronda para desbloquear la MEGA PALA',
     arc_mega_go: '¡MEGA PALA ACTIVA!',
     arc_mega_ready: 'MEGA PALA lista · gatillo la libera',
-    arc_mega_cd: 'SIN CARGAS · cada 20 toques de rally te da una (hasta ×3) · SOLO en campeonatos',
-    arc_mega_hint: 'SUPERPODER DE PALA: cada 20 toques del rally = +1 carga (hasta ×3) · SOLO en campeonatos · un poder distinto ENTRA en la matriz: joystick ⟷ cambia de poder (flechas en el icono) · gatillo del mando LIBRE suelta el seleccionado',
+    arc_mega_cd: 'SIN CARGAS · cada 13 toques de rally te da una (hasta ×3) · smashes y resistir poderes rival dan bonus · SOLO en campeonatos',
+    arc_mega_hint: 'SUPERPODER DE PALA: cada 13 toques = +1 carga (hasta ×3) · smashes y resistir poderes rivales dan bonus · SOLO en campeonatos · joystick ⟷ cambia de poder · gatillo del mando LIBRE suelta el seleccionado',
+    poder_bonus_survive: '¡Poder rival resistido! +25 % carga',
+    poder_bonus_ancla: '¡Bloqueo de ANCLA! +25 % carga',
     arc_mega_full: 'TOPE ×3 · ¡gasta una con el gatillo libre!',
     arc_efecto_go: '¡SÚPER EFECTO! · golpea con GIRO (arrastra la pala al golpear): spin ×3 · 10 s',
     arc_efecto_fin: 'SÚPER EFECTO agotado',
@@ -3209,8 +3211,10 @@ const I18N_STRINGS = {
     arc_combo_locked: 'CRAZY COMBO! Win a round to unlock the MEGA PADDLE',
     arc_mega_go: 'MEGA PADDLE ACTIVE!',
     arc_mega_ready: 'MEGA PADDLE ready · trigger to release it',
-    arc_mega_cd: 'NO CHARGES · every 20 rally shots grants one (up to ×3) · championships only',
-    arc_mega_hint: 'PADDLE SUPERPOWER: every 20 rally shots = +1 charge (up to ×3) · championships only · a different power JOINS the row: cycle with the stick ⟷ (arrows on the icon) · FREE-hand trigger releases the selected one',
+    arc_mega_cd: 'NO CHARGES · every 13 rally shots grants one (up to ×3) · smashes and surviving rival powers give bonus · championships only',
+    arc_mega_hint: 'PADDLE SUPERPOWER: every 13 shots = +1 charge (up to ×3) · smashes and surviving rival powers give bonus · championships only · stick ⟷ cycles powers · FREE-hand trigger releases the selected one',
+    poder_bonus_survive: 'Rival power survived! +25% charge',
+    poder_bonus_ancla: 'ANCHOR block! +25% charge',
     arc_mega_full: 'MAX ×3 · spend one with the free-hand trigger!',
     arc_efecto_go: 'SUPER SPIN! · brush the ball WITH SPIN (drag the paddle on impact): ×3 spin · 10 s',
     arc_efecto_fin: 'SUPER SPIN worn off',
@@ -7690,22 +7694,22 @@ const ARCANO_CFG = {
   // DL_DUR de c12 se construye de aquí; dlGigante/dlFuego/dlLoca son los
   // 3 NETCODE-SAFE exclusivos de Duelos Locos.
   ventanas: {
-    mega: 15,       // MEGA PALA por carga (apilable: +15 s cada una)
+    mega: 11,       // MEGA PALA por carga (apilable: +11 s cada una)
     efecto: 10,     // SÚPER EFECTO (regla del dueño, r56)
     iman: 10,       // campo magnético por activación (r56)
     portal: 8,      // ventana del portal
-    clon: 10,       // SÚPER CLONACIÓN
+    clon: 7.5,      // SÚPER CLONACIÓN (CLON_EXITO sigue 1.0, ventana más justa)
     red: 10,        // red alta (el doble de la altura actual)
-    elec: 10,       // tormenta sobre el campo del rival
+    elec: 11,       // tormenta sobre el campo del rival
     fenix: 10,      // bola de fuego (regla de la casa: ~10 s)
     crono: 10,      // tiempo lento (bola al 62 %)
-    oscuridad: 20,  // niebla en el golpeo del rival (spec literal del dueño)
-    prisma: 10,     // prismas
+    oscuridad: 16,  // niebla en el golpeo del rival (rebalanceo P2)
+    prisma: 12,     // prismas
     prismaGuia: 3.0, // guía de trayectoria tras cada golpeo (prisma)
-    onda: 10,       // ondas de choque
+    onda: 12,       // ondas de choque
     salva: 10,      // ventana del salvavidas
-    ancla: 10,      // cadenas del ancla
-    bolaloca: 10,   // FASE 160 · BOLA LOCA (la original del Wizard de magia:
+    ancla: 14,      // cadenas del ancla (más margen táctico)
+    bolaloca: 11,   // FASE 160 · BOLA LOCA (la original del Wizard de magia:
                     // crece ×1,65, ciclo arcoíris y deriva aleatoria — nace
                     // SIEMPRE desbloqueada, primer puesto del Arcano)
     cripto: 12,     // r108 · SUPER CRIPTONITA (12 s — spec del dueño)
@@ -7716,7 +7720,7 @@ const ARCANO_CFG = {
   },
   // Reglas por modalidad (la puerta ÚNICA pwViva de c12 las aplica).
   reglas: {
-    golpesPorCarga: 20,  // regla de los 20 toques: cada 20 toques = +1 carga (r56)
+    golpesPorCarga: 13,  // FASE P2: cada 13 toques = +1 carga (smashes y resistir poderes rival dan bonus)
     campeonato: { origen: 'registro_completo', candados: false },
     duelos: { origen: 'surtido_base_mas_desbloqueados', candados: true },
   },
@@ -22320,6 +22324,9 @@ class PingPongGame {
       });
     } catch (eK) { /* sin window (entornos de prueba) */ }
     this._megaRallyGrants = 0;        // concesiones ya dadas en ESTE rally
+    this._megaChargeProg = 0;         // FASE P2: progreso acumulado de carga en el partido
+    this._megaLastRallyHits = 0;      // FASE P2: último rallyHits contabilizado
+    this._poderFirmaCd = 0;           // FASE P2: anti-spam firma audiovisual por golpe
     this._megaWarn = false;           // aviso «se agota» ya disparado
     // r84 · DUELOS LOCOS — estado de poderes de la partida online (§DUELOS)
     this._dlCargue = 0;               // golpes propios desde la última carga
@@ -42929,6 +42936,26 @@ class PingPongGame {
     }
   }
 
+  /** FASE P2 · Bonus de carga de superpoder (resistir poder rival, bloqueo
+   *  de Ancla, smashes o globos reventados). Acumula sobre el progreso
+   *  persistente del partido y dispara _megaCharge() al llenar MEGA_GOLPES. */
+  grantPowerChargeBonus(frac, reason) {
+    if (!this.megaEnabled() || this._poderesEnPrueba() || this.inHall || this.calib) return;
+    const add = Math.max(1, Math.round(MEGA_GOLPES * Math.max(0.05, Math.min(1, frac || 0.25))));
+    this._megaChargeProg = (this._megaChargeProg || 0) + add;
+    if (reason === 'survive') {
+      try { this.rules.message = T('poder_bonus_survive'); } catch (e) { /* */ }
+      try { this.audio.playOsc(660, 990, 0.12, 'triangle', 0.12, 0); } catch (e2) { /* */ }
+      if (this.renderer.xr && this.renderer.xr.isPresenting) {
+        try { this.haptic(this.paddleHand, 0.3, 60); } catch (e3) { /* */ }
+      }
+    }
+    while (this._megaChargeProg >= MEGA_GOLPES) {
+      this._megaChargeProg -= MEGA_GOLPES;
+      this._megaCharge();
+    }
+  }
+
   /** v3.6.35 · VOZ ANIMOSA del poder (petición del dueño: «una voz muy
    *  animosa lo comunique»). MP3 pre-generado EMBEBIDO como data-URI:
    *  cero latencia, cero red, funciona offline en el Quest. Mismo patrón
@@ -43080,6 +43107,60 @@ class PingPongGame {
         try { this.haptic(this.paddleHand, 0.35, 55); } catch (eH2) { /* */ }
       }
     }
+  }
+
+  /** FASE P2 · Firma audiovisual + háptica al golpear la bola con poder
+   *  activo (Zero-GC, debounce 0.12 s para evitar dobles en rebotes). */
+  _poderGolpeFirma(id, speed) {
+    if (!id) return;
+    const now = performance.now() * 0.001;
+    if (this._poderFirmaCd && now < this._poderFirmaCd) return;
+    this._poderFirmaCd = now + 0.12;
+    const pan = this.ball && this.ball.pos ? this._panDe(this.ball.pos.x) : 0;
+    const A = this.audio;
+    let hAmp = 0; let hDur = 0;
+    try {
+      if (id === 'fenix') {
+        A.playNoise(0.12, 1800, 0.8, 0.10, pan);
+        A.playOsc(320, 140, 0.10, 'sawtooth', 0.08, 0);
+        hAmp = 0.55; hDur = 75;
+      } else if (id === 'elec') {
+        A.playOsc(1350, 420, 0.09, 'sawtooth', 0.09, 0);
+        hAmp = 0.60; hDur = 65;
+      } else if (id === 'crono') {
+        A.playOsc(440, 293, 0.16, 'sine', 0.09, 0);
+        hAmp = 0.35; hDur = 90;
+      } else if (id === 'oscuridad') {
+        A.playNoise(0.14, 380, 0.6, 0.10, pan, 'lowpass');
+        hAmp = 0.45; hDur = 70;
+      } else if (id === 'prisma') {
+        A.playOsc(880, 1760, 0.12, 'sine', 0.08, 0);
+        hAmp = 0.40; hDur = 55;
+      } else if (id === 'bolaloca') {
+        A.playOsc(380, 920, 0.11, 'triangle', 0.09, 0);
+        hAmp = 0.45; hDur = 65;
+      } else if (id === 'cripto') {
+        A.playOsc(1180, 1560, 0.10, 'triangle', 0.09, 0);
+        hAmp = 0.50; hDur = 60;
+      } else if (id === 'onda') {
+        A.playOsc(140, 55, 0.16, 'sawtooth', 0.12, 0);
+        hAmp = 0.70; hDur = 95;
+      } else if (id === 'mega') {
+        A.playOsc(180, 95, 0.12, 'triangle', 0.11, 0);
+        hAmp = 0.65; hDur = 85;
+      } else if (id === 'efecto') {
+        A.playOsc(520, 1240, 0.10, 'sine', 0.08, 0);
+        hAmp = 0.45; hDur = 55;
+      } else {
+        const fBase = id === 'iman' ? 480 : id === 'portal' ? 620
+          : id === 'clon' ? 740 : id === 'red' ? 340 : id === 'salva' ? 560 : 260;
+        A.playOsc(fBase, fBase * 1.25, 0.09, 'triangle', 0.08, 0);
+        hAmp = (speed > 5 ? 0.45 : 0.35); hDur = 55;
+      }
+      if (hAmp > 0 && this.renderer.xr && this.renderer.xr.isPresenting) {
+        this.haptic(this.paddleHand, hAmp, hDur);
+      }
+    } catch (ePF) { /* la firma jamás rompe el golpe */ }
   }
 
   /** v3.6.36 · SÚPER EFECTO: gatillo con ese poder seleccionado. Ventana
@@ -46084,7 +46165,9 @@ class PingPongGame {
   anclaBloqueo() {
     if (!this.anclaActiva()) return false;
     this._anclaFlashT = 0.9;
-    this.rules.message = T('ancla_bloqueo');
+    this.rules.message = T('poder_bonus_ancla');
+    try { this.rivalEmocion('surprised', 2.0); } catch (eAnE) { /* */ }
+    try { this.grantPowerChargeBonus(0.25, 'ancla'); } catch (eAnB) { /* */ }
     try { this.audio.playOsc(1300, 320, 0.28, 'square', 0.16, 0); } catch (e) { /* */ }
     try { this.audio.playNoise(0.4, 900, 0.5, 0.1, 0, 'highpass'); } catch (e2) { /* */ }
     if (this.renderer.xr && this.renderer.xr.isPresenting) {
@@ -47745,6 +47828,8 @@ class PingPongGame {
     this._megaIdx = 0;
     this._megaStick.x = 0; this._megaStick.cd = 0;
     this._megaRallyGrants = 0;
+    this._megaChargeProg = 0;
+    this._megaLastRallyHits = 0;
     this._efectoT = 0;                // v3.6.36: el súper efecto duerme
     this._efectoWarn = false;
     this._efectoTickN = 0;            // v3.6.43: la cuenta sonora también
@@ -48309,18 +48394,21 @@ class PingPongGame {
       const pasoW = this._megaPrewarmQ.shift();
       try { pasoW(); } catch (eW) { /* */ }
     }
-    // CARGA NORMATIVA v3.6.35 · r56 (regla del dueño: «superados los 20
-    // toques, no antes»): cada MEGA_GOLPES toques del rally actual
-    // = +1 carga (20, 40, 60…). Rally nuevo = cuenta nueva; las cargas
-    // sin gastar se conservan hasta gastarse con el gatillo libre.
+    // CARGA NORMATIVA FASE P2: cada MEGA_GOLPES toques acumulados en el
+    // partido = +1 carga (conserva progreso entre puntos; smashes y
+    // resistir poderes rivales suman bonus vía grantPowerChargeBonus).
     if (on && r.state === 'rally') {
-      const concede = Math.floor((r.rallyHits || 0) / MEGA_GOLPES);
-      if (concede > this._megaRallyGrants) {
-        this._megaRallyGrants = concede;
+      const rh = r.rallyHits | 0;
+      if (rh > (this._megaLastRallyHits || 0)) {
+        this._megaChargeProg = (this._megaChargeProg || 0) + (rh - (this._megaLastRallyHits || 0));
+        this._megaLastRallyHits = rh;
+      }
+      while ((this._megaChargeProg || 0) >= MEGA_GOLPES) {
+        this._megaChargeProg -= MEGA_GOLPES;
         this._megaCharge();
       }
     } else {
-      this._megaRallyGrants = 0;        // rally nuevo = cuenta nueva
+      this._megaLastRallyHits = 0;
     }
     // RADIO de detección (física): ×1,38 SOLO mientras ACTIVA
     if (on && this._megaT > 0) {
@@ -52572,6 +52660,7 @@ class PingPongGame {
         if (Math.random() < OSCURIDAD_OUT_P) {
           try { this._oscuridadFalla(this.ball.pos); } catch (eOsF) { /* */ }
         }
+        try { this.rivalEmocion('panic', 1.8); } catch (eOsE) { /* */ }
       }
       // r30 · SÚPER FÉNIX: la PEQUEÑA penalización del dueño — la bola
       // ARDE y la IA, intimidada, manda el 15 % de sus devoluciones
@@ -52581,10 +52670,11 @@ class PingPongGame {
       if (this._fenixT > 0 && this.rules.state === 'rally') {
         if (Math.random() < FENIX_OUT_P) {
           try { this._oscuridadFalla(this.ball.pos); } catch (eFeF) { /* */ }
+          try { this.rivalEmocion('surprised', 1.6); } catch (eFeE) { /* */ }
         }
       }
       // r33 · SÚPER PRISMA: la estela arcoíris descoloca a la IA — manda
-      // LARGO el 10 % de sus devoluciones (la misma falta pequeña del
+      // LARGO el 20 % de sus devoluciones (la misma falta pequeña del
       // Fénix; el saque de la IA — estado 'serve' guiado — jamás se toca).
       if (this._prismaT > 0 && this.rules.state === 'rally') {
         // r106 · LA NUBE DE PRISMAS (petición literal del dueño): cada
@@ -52597,15 +52687,36 @@ class PingPongGame {
         try { this.audio.playOsc(900, 1900, 0.22, 'sine', 0.07, 0); } catch (ePNs1) { /* */ }
         if (Math.random() < PRISMA_OUT_P) {
           try { this._oscuridadFalla(this.ball.pos); } catch (ePrF) { /* */ }
+          try { this.rivalEmocion('surprised', 1.6); } catch (ePrE) { /* */ }
+        }
+      }
+      // FASE P2 · SÚPER ELECTRICIDAD: bajo la tormenta la IA se asusta y
+      // falla un 18 % de devoluciones (y muestra pose de pánico visible).
+      if (this._elecT > 0 && this.rules.state === 'rally') {
+        if (Math.random() < ELEC_OUT_P) {
+          try { this._oscuridadFalla(this.ball.pos); } catch (eElF) { /* */ }
+          try { this.audio.playOsc(980, 260, 0.14, 'sawtooth', 0.10, 0); } catch (eElS) { /* */ }
+          try { this.rivalEmocion('panic', 1.8); } catch (eElE) { /* */ }
+        } else if (Math.random() < 0.35) {
+          try { this.rivalEmocion('panic', 1.4); } catch (eElE2) { /* */ }
+        }
+      }
+      // FASE P2 · BOLA LOCA: desvío lateral y 22 % de error de lectura.
+      if (this._bolalocaT > 0 && this.rules.state === 'rally') {
+        this.ball.vel.x += (Math.random() - 0.5) * 0.75;
+        if (Math.random() < BOLALOCA_OUT_P) {
+          try { this._oscuridadFalla(this.ball.pos); } catch (eBlF) { /* */ }
+          try { this.rivalEmocion('surprised', 1.8); } catch (eBlE) { /* */ }
         }
       }
       // r33 · ONDA DE CHOQUE: la devolución «en pleno swing» del anillo
-      // sale FLOJA al 75 % — se CONSUME con esa devolución; el saque de
+      // sale FLOJA al 68 % — se CONSUME con esa devolución; el saque de
       // la IA intacto (nadie espera un saque que no llega).
       if (this._ondaFlojoT > 0 && this.rules.state === 'rally') {
         this._ondaFlojoT = 0;
         this.ball.vel.multiplyScalar(ONDA_FLOJO);
         try { this.audio.playOsc(520, 240, 0.16, 'triangle', 0.12, 0); } catch (eOnF) { /* */ }
+        try { this.rivalEmocion('panic', 1.6); } catch (eOnE) { /* */ }
       }
       // registro opcional para tests headless (solo si un test lo activa)
       if (window.__logAiHits) {
@@ -52689,11 +52800,13 @@ class PingPongGame {
             if (Math.random() < OSCURIDAD_OUT_P) {
               try { this._oscuridadFalla(this.ball.pos); } catch (eOsF2) { /* */ }
             }
+            try { this.rivalEmocion('panic', 1.8); } catch (eOsE2) { /* */ }
           }
           // r30 · FÉNIX en dobles: el rival 2 también come la falta pequeña
           if (this._fenixT > 0 && this.rules.state === 'rally') {
             if (Math.random() < FENIX_OUT_P) {
               try { this._oscuridadFalla(this.ball.pos); } catch (eFeF2) { /* */ }
+              try { this.rivalEmocion('surprised', 1.6); } catch (eFeE2) { /* */ }
             }
           }
           // r33 · PRISMA y ONDA también alcanzan al rival 2 (dobles)
@@ -52703,12 +52816,30 @@ class PingPongGame {
             try { this.audio.playOsc(900, 1900, 0.22, 'sine', 0.07, 0); } catch (ePNs2) { /* */ }
             if (Math.random() < PRISMA_OUT_P) {
               try { this._oscuridadFalla(this.ball.pos); } catch (ePrF2) { /* */ }
+              try { this.rivalEmocion('surprised', 1.6); } catch (ePrE2) { /* */ }
+            }
+          }
+          if (this._elecT > 0 && this.rules.state === 'rally') {
+            if (Math.random() < ELEC_OUT_P) {
+              try { this._oscuridadFalla(this.ball.pos); } catch (eElF2) { /* */ }
+              try { this.audio.playOsc(980, 260, 0.14, 'sawtooth', 0.10, 0); } catch (eElS2) { /* */ }
+              try { this.rivalEmocion('panic', 1.8); } catch (eElE3) { /* */ }
+            } else if (Math.random() < 0.35) {
+              try { this.rivalEmocion('panic', 1.4); } catch (eElE4) { /* */ }
+            }
+          }
+          if (this._bolalocaT > 0 && this.rules.state === 'rally') {
+            this.ball.vel.x += (Math.random() - 0.5) * 0.75;
+            if (Math.random() < BOLALOCA_OUT_P) {
+              try { this._oscuridadFalla(this.ball.pos); } catch (eBlF2) { /* */ }
+              try { this.rivalEmocion('surprised', 1.8); } catch (eBlE2) { /* */ }
             }
           }
           if (this._ondaFlojoT > 0 && this.rules.state === 'rally') {
             this._ondaFlojoT = 0;
             this.ball.vel.multiplyScalar(ONDA_FLOJO);
             try { this.audio.playOsc(520, 240, 0.16, 'triangle', 0.12, 0); } catch (eOnF2) { /* */ }
+            try { this.rivalEmocion('panic', 1.6); } catch (eOnE2) { /* */ }
           }
           // AVT1 · el rival 2 (dobles) también cierra el arco de mi tiro
           if (this._telemArcViva) this._telemArcoFin();
@@ -53488,6 +53619,14 @@ class PingPongGame {
           tmpTarget.set(tx, DIMS.tableTopY + DIMS.ballRadius, tz);
           const fixed = computeShotVelocity(this.ball.pos, tmpTarget, 0.72, DIMS.maxBallSpeed);
           v.lerp(fixed, v.z > 0.5 ? 0.6 : 0.4);
+        }
+        // FASE P2 · Smash limpio cuenta doble hacia carga + firma por poder activo
+        const _hitSpdP2 = v.length();
+        if (this.megaEnabled() && !this._poderesEnPrueba() && v.z < -0.5 && _hitSpdP2 >= ONDA_SMASH_V) {
+          this._megaChargeProg = (this._megaChargeProg || 0) + 1;
+        }
+        if (this._megaActivaRest() > 0 && this._megaActivaId) {
+          this._poderGolpeFirma(this._megaActivaId, _hitSpdP2);
         }
         break;
       }
@@ -60488,12 +60627,14 @@ const R107_SIN_COMETA = {
 const EFECTO_SORPRESA_X = 1.1;    // m/s de patada lateral (±)
 const EFECTO_SORPRESA_Z = 0.5;    // m/s de variación de profundidad
 const EFECTO_SORPRESA_HOP = 0.3;  // m/s del hop ocasional (30 %)
-const PRISMA_OUT_P = 0.10;  // falta PEQUEÑA de la IA ante la estela arcoíris
+const PRISMA_OUT_P = 0.20;  // FASE P2: falta de la IA ante la estela arcoíris
 const PRISMA_GUIA_T = ARCANO_CFG.ventanas.prismaGuia;  // s de guía de trayectoria tras cada golpeo
 const ONDA_DUR = ARCANO_CFG.ventanas.onda;        // s de ventana
-const ONDA_SMASH_V = 5.2;   // m/s de golpeo que cuenta como SMASH
-const ONDA_FLOJO = 0.75;    // la devolución rival sale al 75 % tras el smash
-const ONDA_FLOJO_T = 1.0;   // s de margen del «en pleno swing»
+const ONDA_SMASH_V = 4.4;   // FASE P2: m/s de golpeo que cuenta como SMASH
+const ONDA_FLOJO = 0.68;    // FASE P2: la devolución rival sale al 68 % tras el smash
+const ONDA_FLOJO_T = 1.35;  // FASE P2: s de margen del «en pleno swing»
+const ELEC_OUT_P = 0.18;    // FASE P2: error de la IA bajo tormenta eléctrica
+const BOLALOCA_OUT_P = 0.22;// FASE P2: error de la IA ante bola loca
 const SALVA_DUR = ARCANO_CFG.ventanas.salva;       // s de ventana
 const SALVA_FLOJO = 0.80;   // la pala llega «cansada»: bola al 80 %
 const ANCLA_DUR = ARCANO_CFG.ventanas.ancla;       // s de ventana
@@ -60517,8 +60658,8 @@ const MEGA_GOLPES = ARCANO_CFG.reglas.golpesPorCarga; // cada 20 toques del rall
 const RED_DUR = ARCANO_CFG.ventanas.red;         // s de red alta
 const RED_MUL = 2;          // «el doble del valor actual» (spec literal)
 const ELEC_DUR = ARCANO_CFG.ventanas.elec;        // s de tormenta sobre el campo del rival
-const ELEC_BOLT_CD = 0.42;  // s entre descargas — r26 (dueño: «bastantes
-                            // más rayos»): ráfagas ≈35 rayos por ventana
+const ELEC_BOLT_CD = 0.36;  // s entre descargas — FASE P2: ráfagas más ágiles
+                            // (aprox. 40 rayos por ventana)
 const ELEC_BOLT_R = 0.17;   // radio de interceptación rayo↔bola (m) —
                             // colisión RÁPIDA: distancia punto-segmento
                             // (un hipot, cero asignaciones) < bola+margen

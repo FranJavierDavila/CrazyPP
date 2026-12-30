@@ -1303,6 +1303,7 @@ class ArcadeArkanoid {
         : new THREE.SphereGeometry(DIMS.ballRadius, 24, 16),
       new THREE.MeshStandardMaterial({
         color: 0xffffff, roughness: 0.3, emissive: 0xbfd4ff, emissiveIntensity: 0.55,
+        transparent: true, opacity: 0.96,
       }));
     this.cloneMesh.castShadow = true;
     this.cloneMesh.visible = false;
@@ -1317,7 +1318,7 @@ class ArcadeArkanoid {
           : new THREE.SphereGeometry(DIMS.ballRadius, 24, 16),
         new THREE.MeshStandardMaterial({
           color: 0xffffff, roughness: 0.3, emissive: 0xbfd4ff,
-          emissiveIntensity: 0.55,
+          emissiveIntensity: 0.55, transparent: true, opacity: 0.96,
         }));
       this.cloneMesh.castShadow = true;
       this.cloneMesh.visible = false;
@@ -3291,6 +3292,11 @@ class ArcadeController {
     if (!this.active || it.survival) return;
     const th = this.th;
     if (it.winner === 'player') {
+      // FASE P2 · Ganar el punto con un poder rival activo da +25 % de carga
+      if (this._powerT > 0 && !this._powerRewarded) {
+        this._powerRewarded = true;
+        try { if (this.game.grantPowerChargeBonus) this.game.grantPowerChargeBonus(0.25, 'survive'); } catch (eR) { /* */ }
+      }
       this.streakP++;
       this.streakAi = 0;
       if ((it.rallyHits || 0) >= th.comboRally) {
@@ -3451,7 +3457,13 @@ class ArcadeController {
       // v2.120: los dos poderes nuevos viven en SU update (mismo cerrojo)
       if (this._powerKind === 'globos') this._updateGlobos(dt);
       if (this._powerKind === 'burla') this._updateBurla(dt);
-      if (this._powerT <= 0) this._endPower();   // vuelta a la normalidad
+      if (this._powerT <= 0) {
+        if (!this._powerRewarded && r.state === 'rally') {
+          this._powerRewarded = true;
+          try { if (g.grantPowerChargeBonus) g.grantPowerChargeBonus(0.25, 'survive'); } catch (eR2) { /* */ }
+        }
+        this._endPower();   // vuelta a la normalidad
+      }
     } else if (this._powerCd > 0) {
       this._powerCd -= dt;
     }
@@ -3692,6 +3704,12 @@ class ArcadeController {
     this._pendT = 0;
     if (!cfg) return;
     const g = this.game;
+    // FASE P2 · SÚPER ANCLA: bloquea también los poderes del CLOWN
+    if (g.anclaBloqueo && g.anclaBloqueo()) {
+      this._powerCd = 4;
+      this._rallyFired = false;
+      return;
+    }
     if (g.rules.state !== 'rally') {
       // v2.126 (módulo v17) · LANZAMIENTO GARANTIZADO: el aviso ya se pagó
       // (cartel SUPER POWER!! + congelación + voz + háptica) — el efecto
@@ -3722,13 +3740,15 @@ class ArcadeController {
     this._powerKind = cfg.kind;
     this._lastPower = cfg.kind;
     this._powerT = dur;
+    this._powerRewarded = false;
     const cd = (this.data && this.data.powerTrigger && this.data.powerTrigger.cooldown) ||
       ARCADE_DEFAULTS.powerCooldown;
     this._powerCd = cd + dur;
     if (cfg.kind === 'redball') this._applyBallFx(cfg);
     else if (cfg.kind === 'confetti') {
-      // lluvia DENSA sobre tu campo (8 s): estorba la visión y el golpeo
-      g.confettiBurst = Math.max(g.confettiBurst, dur);
+      // lluvia DENSA sobre tu campo (cap 6 s en Quest 2 para proteger 72 FPS)
+      const isQ2 = !!(g.perf && g.perf.tier === 'quest2');
+      g.confettiBurst = Math.max(g.confettiBurst, isQ2 ? Math.min(dur, 6.0) : dur);
     } else if (cfg.kind === 'split') {
       // v2.44 · BOLA DOBLE: la bola se divide en DOS blancas con trayectoria
       // ligeramente distinta. Puedes perder UNA (se anula el punto) si la
@@ -3800,7 +3820,13 @@ class ArcadeController {
     if (!this._split) return;
     this._split = null;
     if (this.arkanoid && this.arkanoid.cloneMesh) {
-      this.arkanoid.cloneMesh.visible = false;
+      const cm = this.arkanoid.cloneMesh;
+      cm.visible = false;
+      if (cm.material) {
+        cm.material.opacity = 0.96;
+        cm.material.color.setHex(0xffffff);
+        if (cm.material.emissive) cm.material.emissive.setHex(0xbfd4ff);
+      }
     }
     const m = g.ballMesh;
     if (m && m.material && this._splitMainCol !== undefined) {
@@ -3886,9 +3912,25 @@ class ArcadeController {
       }
     }
     if (converted) { evs.length = 0; return; }   // el evento sintético suena por sí solo
-    // visual del clon
+    // visual del clon + FASE P2: señalización justa al acercarse al jugador
     if (this._split && this.arkanoid && this.arkanoid.cloneMesh) {
-      this.arkanoid.cloneMesh.position.copy(clone.pos);
+      const cm = this.arkanoid.cloneMesh;
+      cm.position.copy(clone.pos);
+      if (cm.material) {
+        const cz = (DIMS && DIMS.tableCenterZ != null) ? DIMS.tableCenterZ : -1.6;
+        const near = THREE.MathUtils.clamp((clone.pos.z - (cz - 0.15)) / 1.35, 0, 1);
+        const pul = 0.5 + 0.5 * Math.sin(performance.now() * 0.014);
+        cm.material.opacity = 0.96 - near * 0.34;
+        if (cm.material.emissive) {
+          if (near > 0.05) {
+            cm.material.emissive.setHex(pul > 0.5 ? 0x6ea8ff : 0x9c5eff);
+            cm.material.emissiveIntensity = 0.55 + near * 0.45;
+          } else {
+            cm.material.emissive.setHex(0xbfd4ff);
+            cm.material.emissiveIntensity = 0.55;
+          }
+        }
+      }
     }
     // sonido/háptica de los eventos del clon (SIN árbitro)
     if (evs.length) g.processEvents(evs);
@@ -3975,7 +4017,8 @@ class ArcadeController {
   _buildGlobos() {
     const g = this.game;
     if (this._globos) return;
-    const N = 6;
+    const isQ2 = !!(g.perf && g.perf.tier === 'quest2');
+    const N = isQ2 ? 4 : 6;
     const grp = new THREE.Group();
     const items = [];
     const mkTintas = (tex0) => {
@@ -4033,15 +4076,30 @@ class ArcadeController {
         x: 0, y: 0.2, z: 0, vy: 0, ph: Math.random() * Math.PI * 2,
       });
     }
+    // FASE P2 · pool Zero-GC de mini-confetis para explosión táctil de globos
+    const popGeo = new THREE.PlaneGeometry(0.032, 0.022);
+    const POP_COLS = [0xff4060, 0xffd63a, 0x3ee07a, 0x4ca8ff, 0xc26eff, 0xff8c2a];
+    const pops = [];
+    for (let i = 0; i < 18; i++) {
+      const pm = new THREE.Mesh(popGeo, new THREE.MeshBasicMaterial({
+        color: POP_COLS[i % POP_COLS.length], transparent: true, opacity: 0,
+        depthWrite: false, side: THREE.DoubleSide,
+      }));
+      pm.visible = false;
+      pm.renderOrder = 34;
+      grp.add(pm);
+      pops.push({ m: pm, life: 0, t: 0, vx: 0, vy: 0, vz: 0 });
+    }
     grp.visible = false;
     g.rig.add(grp);
-    this._globos = { grp, items, tintas };
+    this._globos = { grp, items, tintas, pops };
   }
   _startGlobos() {
     const g = this.game;
     this._buildGlobos();
     const G = this._globos;
     G.grp.visible = true;
+    this._globosPopped = 0;
     for (const it of G.items) this._respawnGlobo(it, true);
     try { g.audio.playOsc(520, 880, 0.25, 'sine', 0.14, 0); } catch (e) { /* */ }
   }
@@ -4097,21 +4155,65 @@ class ArcadeController {
         }
       }
     }
+    // FASE P2 · animación Zero-GC del estallido de confeti de los globos
+    if (G.pops) {
+      for (let i = 0; i < G.pops.length; i++) {
+        const pp = G.pops[i];
+        if (pp.life <= 0) continue;
+        pp.t += dt;
+        const k = 1 - pp.t / pp.life;
+        if (k <= 0) { pp.life = 0; pp.m.visible = false; continue; }
+        pp.vy -= 4.2 * dt;
+        pp.m.position.x += pp.vx * dt;
+        pp.m.position.y += pp.vy * dt;
+        pp.m.position.z += pp.vz * dt;
+        pp.m.rotation.z += dt * 7;
+        pp.m.material.opacity = k;
+      }
+    }
   }
   _popGlobo(it) {
     const g = this.game;
     it.alive = false; it.popT = 0.8 + Math.random() * 0.7;
     it.s.visible = false;
-    // mini-confeti + pop (nunca rompe el frame)
+    // FASE P2 · ráfaga localizada de 6 confetis (Zero-GC)
+    const pops = this._globos && this._globos.pops;
+    if (pops) {
+      let spawned = 0;
+      for (let i = 0; i < pops.length && spawned < 6; i++) {
+        const pp = pops[i];
+        if (pp.life > 0) continue;
+        const ang = (spawned / 6) * Math.PI * 2 + Math.random() * 0.4;
+        const sp = 0.8 + Math.random() * 0.9;
+        pp.life = 0.55 + Math.random() * 0.25;
+        pp.t = 0;
+        pp.vx = Math.cos(ang) * sp;
+        pp.vy = 0.9 + Math.random() * 0.9;
+        pp.vz = Math.sin(ang) * sp * 0.7;
+        pp.m.position.set(it.x, it.y + 0.06, it.z);
+        pp.m.material.opacity = 1;
+        pp.m.visible = true;
+        spawned++;
+      }
+    }
+    this._globosPopped = (this._globosPopped || 0) + 1;
+    // mini-confeti + pop jugoso + recompensa cada 3 globos reventados
     try { g.confettiBurst = Math.max(g.confettiBurst || 0, 0.35); } catch (e) { /* */ }
-    try { g.audio.playNoise(0.12, 1800, 0.7, 0.16, 0); } catch (e) { /* */ }
-    try { g.audio.playOsc(700, 180, 0.10, 'square', 0.10, 0); } catch (e) { /* */ }
-    if (g.renderer.xr.isPresenting) { try { g.haptic(g.paddleHand, 0.22, 40); } catch (e) { /* */ } }
+    try { g.audio.playNoise(0.14, 1900, 0.75, 0.18, 0); } catch (e) { /* */ }
+    try { g.audio.playOsc(760, 190, 0.11, 'square', 0.12, 0); } catch (e) { /* */ }
+    if (this._globosPopped % 3 === 0) {
+      try { g.audio.playOsc(660, 1180, 0.14, 'triangle', 0.14, 0.04); } catch (eB) { /* */ }
+      try { if (g.grantPowerChargeBonus) g.grantPowerChargeBonus(0.15, 'globo'); } catch (eB2) { /* */ }
+    }
+    if (g.renderer.xr.isPresenting) { try { g.haptic(g.paddleHand, 0.32, 55); } catch (e) { /* */ } }
   }
   _endGlobos() {
     if (!this._globos) return;
     this._globos.grp.visible = false;
     for (const it of this._globos.items) { it.alive = false; it.s.visible = false; }
+    if (this._globos.pops) {
+      for (const pp of this._globos.pops) { pp.life = 0; pp.m.visible = false; }
+    }
   }
   /* ======== v2.127 · SÉPTIMO SUPERPODER DEL CLOWN: BURLA ==================
    *  Sustituye al MAREO (retirado por petición del dueño: «no funciona»).

@@ -9951,6 +9951,14 @@ class WizardController {
     }
     // v2.71: duelo limpio de poderes previos (bola restaurada incluida)
     this._endPower();
+    // FASE P4 · precalentar pools ocultos + shaders al entrar al duelo (1 sola vez)
+    try { this._buildTablePortals(); } catch (e) { /* */ }
+    try { this._buildFuegoPool(); } catch (e) { /* */ }
+    try { this._buildSombras(); } catch (e) { /* */ }
+    if (!this._fxCompiled && g._precompileNow) {
+      this._fxCompiled = true;
+      try { g._precompileNow(); } catch (ePc) { /* */ }
+    }
     this._powerCd = 8;           // el primer superpoder tarda en llegar
     this._pendingPower = null;
     this._rallyFired = false;
@@ -10376,7 +10384,8 @@ class WizardController {
     const ball = g.ball;
     this._fuegoT = (this._fuegoT || 0) - dt;
     if (ball && ball.pos && this._fuegoT <= 0) {
-      this._fuegoT = 0.028;                       // ~35 bocanadas/s
+      const isQ2 = !!(g.perf && g.perf.tier === 'quest2');
+      this._fuegoT = isQ2 ? 0.052 : 0.028;                       // ~19 Q2 / ~35 Q3 bocanadas/s
       for (const p of this._fuegoPool.parts) {
         if (p.life > 0) continue;
         p.life = 0.34 + Math.random() * 0.20;
@@ -10407,12 +10416,18 @@ class WizardController {
     this._fuegoScorchCd = Math.max(0, (this._fuegoScorchCd || 0) - dt);
     const scorches = this._fuegoPool.scorches;
     if (scorches) {
+      const isQ2Sc = !!(g.perf && g.perf.tier === 'quest2');
+      const maxSc = isQ2Sc ? 3 : scorches.length;
       if (ball && ball.pos && ball.vel && this._fuegoScorchCd <= 0 &&
           ball.vel.y > 0.25 &&
           ball.pos.y - (DIMS.ballRadius || 0.02) <= DIMS.tableTopY + 0.05 &&
           Math.abs(ball.pos.x) <= DIMS.tableHalfWidth + 0.05 &&
           Math.abs(ball.pos.z - DIMS.tableCenterZ) <= DIMS.tableHalfLength + 0.05) {
-        const scItem = scorches.find((x) => x.life <= 0) || scorches[0];
+        let scItem = null;
+        for (let si = 0; si < maxSc; si++) {
+          if (scorches[si].life <= 0) { scItem = scorches[si]; break; }
+        }
+        if (!scItem) scItem = scorches[0];
         scItem.life = 2.2;
         scItem.t = 0;
         scItem.m.position.set(ball.pos.x, DIMS.tableTopY + 0.007, ball.pos.z);

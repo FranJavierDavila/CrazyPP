@@ -10695,6 +10695,21 @@ export class OpponentAI {
     this.smashWindupT = 0;           // FASE P3: preparación visual pre-smash
     this.lastShotKind = 'drive';
     this._smashCuePend = false;
+    // FASE P4 · buffers Zero-GC reutilizables para swing, disparo y snapshot
+    this._swingBuf = {
+      t: 0, dur: 0.3, contact: new THREE.Vector3(), flat: false,
+      dir: new THREE.Vector3(), vdir: new THREE.Vector3(),
+      speed: 1, roll: 0, back: 0, kind: 'drive', fh: 1,
+    };
+    this._dispBuf = {
+      ball: null, v: new THREE.Vector3(), spin: new THREE.Vector3(),
+      pos: new THREE.Vector3(), target: new THREE.Vector3(), hasTarget: false,
+      T: 0.7, maxV: 10, t: 0, tMax: 0.75, tCruce: 0.1,
+    };
+    this._snapBuf = {
+      ball: null, vel: new THREE.Vector3(), spin: new THREE.Vector3(),
+      ef: false, efT: '', efL: 0, mb: 0, ak: 0, po: false, it: false, dv: 0,
+    };
   }
 
   /* ===== CH2 · API DE ESTILOS TÁCTICOS (v3.15.0-CH1) ================= */
@@ -11684,24 +11699,23 @@ export class OpponentAI {
     // golpeo→acompañamiento): el swing de emergencia solo nace si el plan
     // no llegó a tiempo (bola sin predicción válida).
     if (!this.chain || this.chain.phase === 'follow' ||
-        this.chain.phase === 'recover') this.swing = {
-      t: 0,
-      dur: 0.3,
-      // r93 · CALABAZA: el swing nace en el punto TANGENTE (la hoja en la
-      // piel de la calabaza) — la bola NO se mueve del punto barrido.
-      contact: toca ? new THREE.Vector3(toca.x, toca.y, toca.z)
-                    : ball.pos.clone(),
-      flat: !!toca,               // sin ascenso inicial: hoja ya EN contacto
-      dir: new THREE.Vector3(v.x, 0, v.z).normalize(),
-      vdir: v.clone().normalize(),
-      speed: THREE.MathUtils.clamp(v.length() / 6, 0.6, 1.5),
-      // r88 · roll de muñeca = EFECTO real del tiro (topspin / cortada)
-      roll: THREE.MathUtils.clamp(lift * 0.016, -0.30, 0.34) +
-        (Math.random() - 0.5) * 0.08,
-      back: carga * (toca ? 0.5 : 1),   // calabaza: la hoja ya está en la piel
-      kind,                       // drive/smash/push/dejada/bloqueo
-      fh: this.fhSide || 1,       // +1 derecha · -1 revés
-    };
+        this.chain.phase === 'recover') {
+      const sw = this._swingBuf;
+      sw.t = 0;
+      sw.dur = 0.3;
+      if (toca) sw.contact.set(toca.x, toca.y, toca.z);
+      else sw.contact.copy(ball.pos);
+      sw.flat = !!toca;
+      sw.dir.set(v.x, 0, v.z).normalize();
+      sw.vdir.copy(v).normalize();
+      sw.speed = THREE.MathUtils.clamp(v.length() / 6, 0.6, 1.5);
+      sw.roll = THREE.MathUtils.clamp(lift * 0.016, -0.30, 0.34) +
+        (Math.random() - 0.5) * 0.08;
+      sw.back = carga * (toca ? 0.5 : 1);
+      sw.kind = kind;
+      sw.fh = this.fhSide || 1;
+      this.swing = sw;
+    }
     // r99 · DISPARO DIFERIDO: update() devuelve null este frame — la salida
     // viaja en _disparo y update() la devuelve el frame en que la pala
     // llega al contacto (el juego aplica v, árbitro y sonido AQUÍ).
@@ -11722,24 +11736,21 @@ export class OpponentAI {
    *  spin, intercepto, blanco del solver, T y tope para el recálculo). */
   _preparaDisparo(ball, v, cx, cy, cz, spin, target, T, maxV) {
     const dx = cx - ball.pos.x, dy = cy - ball.pos.y, dz = cz - ball.pos.z;
-    this._disparo = {
-      ball,
-      v: v.clone(),
-      spin: spin ? spin.clone() : new THREE.Vector3(),
-      pos: new THREE.Vector3(cx, cy, cz),
-      target: target ? target.clone() : null,
-      T: T || 0.7,
-      maxV: maxV || 10,
-      t: 0,
-      tMax: 0.75,
-      // r99ter · TIEMPO DE CRUCE: cuándo la bola llega al punto de barrido —
-      // el jinete reconstruye C cada frame con la bola VIVA y este reloj,
-      // así el rebote y el Magnus (que desvían el vuelo lineal del barrido
-      // 10-25 cm) NO desincronizan el encuentro.
-      tCruce: THREE.MathUtils.clamp(
-        Math.sqrt(dx * dx + dy * dy + dz * dz) /
-        Math.max(2, ball.vel.length()), 0.03, 0.6),
-    };
+    const d = this._dispBuf;
+    d.ball = ball;
+    d.v.copy(v);
+    if (spin) d.spin.copy(spin); else d.spin.set(0, 0, 0);
+    d.pos.set(cx, cy, cz);
+    if (target) { d.target.copy(target); d.hasTarget = true; }
+    else { d.hasTarget = false; }
+    d.T = T || 0.7;
+    d.maxV = maxV || 10;
+    d.t = 0;
+    d.tMax = 0.75;
+    d.tCruce = THREE.MathUtils.clamp(
+      Math.sqrt(dx * dx + dy * dy + dz * dz) /
+      Math.max(2, ball.vel.length()), 0.03, 0.6);
+    this._disparo = d;
   }
 
   /** r99ter · APLICADOR DEL DISPARO: NADA de teletransportes (el dueño vio
@@ -11763,12 +11774,14 @@ export class OpponentAI {
     // vuelo del dueño EXACTO (vel/spin/marcas) para restaurarlo si el
     // toque no fue real (contrato r101: fallo A LA VISTA, el punto lo
     // resuelve la física; cero golpes fantasma sin registro).
-    this._retSnap = {
-      ball: b, vel: b.vel.clone(), spin: b.spin.clone(),
-      ef: b.ppEfecto, efT: b.ppEfectoTipo, efL: b.ppEfectoLado,
-      mb: b.ppMagnusBoost, ak: b.ppArcadeKick, po: b.ppPortal,
-      it: b.ppImanTocada, dv: b.ppIman ? b.ppIman.dv : 0,
-    };
+    const sn = this._snapBuf;
+    sn.ball = b;
+    sn.vel.copy(b.vel);
+    sn.spin.copy(b.spin);
+    sn.ef = b.ppEfecto; sn.efT = b.ppEfectoTipo; sn.efL = b.ppEfectoLado;
+    sn.mb = b.ppMagnusBoost; sn.ak = b.ppArcadeKick; sn.po = b.ppPortal;
+    sn.it = b.ppImanTocada; sn.dv = b.ppIman ? b.ppIman.dv : 0;
+    this._retSnap = sn;
     // C1 (r129 · ola 3) · REUTILIZA LA VELOCIDAD DECIDIDA: el solver ya
     // corrió al decidir desde el intercepto (d.pos). Si la bola VIVA llegó
     // a ese punto (|desvío| ≤ 5 cm — la tolerancia del propio solver es
@@ -11776,7 +11789,7 @@ export class OpponentAI {
     // golpeo deja de disparar un pico de ~100 pasos RK4 en el frame del
     // contacto. Se recalcula SOLO si la bola se desvió (bote/Magnus):
     // el tiro nace de donde está, hacia el mismo blanco (r99ter intacto).
-    const vReal = (d.target && b.pos.distanceTo(d.pos) > 0.05)
+    const vReal = (d.hasTarget && b.pos.distanceTo(d.pos) > 0.05)
       ? computeShotVelocityReal(b.pos, d.target, d.T, d.maxV, d.spin)
       : d.v;
     // r101 · EL EMPUJE DEL SWING, ACOTADO: la tangente del gesto solo sesga
@@ -11854,20 +11867,19 @@ export class OpponentAI {
     ball.ppPortal = false;   // v3.6.41: el golpe torpe LIMPIA el portal
     ball.ppImanTocada = false;             // v3.6.37: aproximación nueva
     if (ball.ppIman) ball.ppIman.dv = 0;   // v3.6.37: Δv del imán a cero
-    this.swing = {
-      t: 0, dur: 0.26,
-      // r93 · CALABAZA: contacto tangente también en el golpe torpe
-      contact: toca ? new THREE.Vector3(toca.x, toca.y, toca.z)
-                    : ball.pos.clone(),
-      flat: !!toca,
-      dir: _miD.copy(_miV).setY(0).normalize().clone(),
-      vdir: _miD.copy(_miV).normalize().clone(),
-      speed: 0.5,                 // follow-through corto: toque sin cuerpo
-      roll: (Math.random() - 0.5) * 0.5,
-      back: 0.03,                 // r88: carga mínima — el toque no arma brazo
-      kind: 'mala',               // pose torpe (SWING_POSE.mala)
-      fh: this.fhSide || 1,
-    };
+    const swM = this._swingBuf;
+    swM.t = 0; swM.dur = 0.26;
+    if (toca) swM.contact.set(toca.x, toca.y, toca.z);
+    else swM.contact.copy(ball.pos);
+    swM.flat = !!toca;
+    swM.dir.copy(_miV).setY(0).normalize();
+    swM.vdir.copy(_miV).normalize();
+    swM.speed = 0.5;
+    swM.roll = (Math.random() - 0.5) * 0.5;
+    swM.back = 0.03;
+    swM.kind = 'mala';
+    swM.fh = this.fhSide || 1;
+    this.swing = swM;
     return _miV;   // el llamador copia la velocidad a la bola en el mismo frame
   }
 }
@@ -13224,7 +13236,7 @@ function createEstelaPoder(isQ2Fn) {
  *  encima. Pool fijo de 36 instancias (r106 intacto: nace/anillo/vida
  *  4,5-5,5 s/flotación/encogido).
  *  ===================================================================== */
-function createNubePrismas() {
+function createNubePrismas(isQ2Fn) {
   const N = 36, VIDA = 5.0, FADE = 0.8;
   let geo = new THREE.CylinderGeometry(0.024, 0.024, 0.06, 3);
   geo = geo.toNonIndexed();                  // caras planas: vértices propios
@@ -13289,7 +13301,8 @@ function createNubePrismas() {
     /** Nace la nube en p (30 prismas por defecto, anillo de instancias —
      *  dos nubes seguidas re-usan las más viejas, jamás asigna). */
     nace(p, n) {
-      const cuantos = Math.min(n || 30, N);
+      const defN = (isQ2Fn && isQ2Fn()) ? 16 : 30;
+      const cuantos = Math.min(n || defN, N);
       for (let k = 0; k < cuantos; k++) {
         const i = prox;
         const s = P[i];
@@ -19128,7 +19141,7 @@ function createConfetti(isQ2Fn) {
     }
     points.visible = true;
     t += dt;
-    const activeN = (isQ2Fn && isQ2Fn()) ? 260 : N;
+    const activeN = (isQ2Fn && isQ2Fn()) ? 200 : N;
     geo.setDrawRange(0, activeN);
     for (let i = 0; i < activeN; i++) {
       if (dead[i]) continue;   // cazado por un clon: fuera hasta la próxima ráfaga
@@ -23046,7 +23059,7 @@ class PingPongGame {
     // pools fijos de c07 — cero asignaciones por frame).
     this.estelaPoder = createEstelaPoder(_isQ2);
     this.rig.add(this.estelaPoder.group);
-    this.nubePrisma = createNubePrismas();
+    this.nubePrisma = createNubePrismas(_isQ2);
     this.rig.add(this.nubePrisma.group);
     // r107 · la ESFERA-ESCUDO de la onda de choque (pentágonos, nace en
     // la pala al golpeo, crece empujando la bola al doble de velocidad)
@@ -42563,7 +42576,7 @@ class PingPongGame {
     // que el gate del cartel NUEVO SET).
     if (this._veloCubre()) return;
     const hand = this.controllerPaddles[i];
-    const v = new THREE.Vector3().copy(velPico || hand.vel);
+    const v = (this._tossVelTmp || (this._tossVelTmp = new THREE.Vector3())).copy(velPico || hand.vel);
     // v3.0.9-HALL1 · subida mínima del saque asistido según dificultad
     const vyMin = this.serveTier().vy;
     if (assisted && v.y < vyMin) {
@@ -43064,7 +43077,21 @@ class PingPongGame {
       () => { try { this._buildSalvaFx(); } catch (e) { /* */ } },  // r33: pala fantasma lista
       () => { try { this._buildAnclaFx(); } catch (e) { /* */ } },  // r33: cadenas listas
       () => { try { this._megaVozPrecalentar('bolaloca'); } catch (e) { /* */ } }, // FASE 160: voz concesión
+      () => { try { this._megaVozPrecalentar('cripto'); } catch (e) { /* */ } },   // FASE P4: voz cripto
+      () => { try { this._buildShotPop(); } catch (e) { /* */ } },                 // FASE P4: mini-pop Pro Training
+      () => { try { this._buildCarreraPromo(); } catch (e) { /* */ } },            // FASE P4: panel ascenso Escalera
     ];
+  }
+
+  /** FASE P4 · Pre-compilación asíncrona de shaders tras construir pools de
+   *  superpoderes de un campeonato (evita micro-tirón en el 1.er poder). */
+  _precompileNow() {
+    try {
+      if (this.renderer && this.scene && this.camera) {
+        return compileSceneAsync(this.renderer, this.scene, this.camera, 1200);
+      }
+    } catch (ePc) { /* nunca rompe el juego */ }
+    return Promise.resolve();
   }
 
   /** CARGA NORMATIVA v3.6.35 · r56 (regla del dueño: «superados los 20
@@ -44724,7 +44751,8 @@ class PingPongGame {
       this._fenixCad = (this._fenixCad || 0) - dt;
       const p = this.ball.pos;
       if (this._fenixCad <= 0) {
-        this._fenixCad = 0.028;
+        const isQ2 = !!(this.perf && this.perf.tier === 'quest2');
+        this._fenixCad = isQ2 ? 0.045 : 0.028;
         for (const b of fx.bocanadas) {
           if (b.life > 0) continue;
           b.life = 0.34 + Math.random() * 0.20;
@@ -45246,7 +45274,8 @@ class PingPongGame {
       (0.25 + Math.random() * 0.45);
     const tx = THREE.MathUtils.clamp(
       pos.x * 0.5 + (Math.random() - 0.5) * 0.5, -0.80, 0.80);
-    const tmpO = new THREE.Vector3(tx, DIMS.tableTopY + DIMS.ballRadius, tz);
+    const tmpO = (this._oscFallaTmp || (this._oscFallaTmp = new THREE.Vector3())).set(
+      tx, DIMS.tableTopY + DIMS.ballRadius, tz);
     const v = computeShotVelocity(pos, tmpO,
       0.42 + Math.random() * 0.16, DIMS.maxBallSpeed);
     if (v && v.lengthSq() > 0) {
@@ -56594,7 +56623,7 @@ class PingPongGame {
       const posA = skin.geometry.attributes.position;
       const n = posA.count;
       const paso = Math.max(1, Math.ceil(n / 160));
-      const v = new THREE.Vector3();
+      const v = this._avFadeVTmp || (this._avFadeVTmp = new THREE.Vector3());
       const ysF = [];
       for (let i = 0; i < n; i += paso) {
         if (typeof skin.getVertexPosition === 'function') {

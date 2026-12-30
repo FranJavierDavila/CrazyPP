@@ -2155,6 +2155,7 @@ const _DU_GLOW_MAT = new THREE.MeshBasicMaterial({
 const _GR_V1 = new THREE.Vector3(); const _GR_V2 = new THREE.Vector3();
 const _GR_V3 = new THREE.Vector3(); const _GR_V4 = new THREE.Vector3();
 const _GR_Q1 = new THREE.Quaternion(); const _GR_Q2 = new THREE.Quaternion();
+const _OE_NEG_Z = new THREE.Vector3(0, 0, -1);   // FASE P4: eje local reutilizable Zero-GC
 class DueloAction {
   constructor(ctrl) {
     this.ctrl = ctrl;
@@ -2448,8 +2449,7 @@ class DueloAction {
     // bala nacía en la boca nueva pero salía con la dirección de la
     // boca vieja — hasta 0,4 m de desvío: la bala pasaba de largo.)
     this.dir.copy(g.ball.pos).sub(this._muzzlePos(this._muzzleW)).normalize();
-    this.mesh.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 0, -1), this.dir);
+    this.mesh.quaternion.setFromUnitVectors(_OE_NEG_Z, this.dir);
     this.mesh.position.copy(this.anchor);
     this._muzzlePos(this._muzzleW);   // boca con el encaramiento final
     this.dir.copy(g.ball.pos).sub(this._muzzleW).normalize();
@@ -2511,12 +2511,12 @@ class DueloAction {
     const L = Math.max(v.length(), 2.6);
     const hw = D ? D.tableHalfWidth : 0.76;
     const hl = D ? D.tableHalfLength : 1.37;
-    const aim = new THREE.Vector3(
+    _DU_V1.set(
       (Math.random() * 2 - 1) * hw * 0.55,
       (D ? D.tableTopY : 0.76) + 0.22,
       (D ? D.tableCenterZ : 0) + hl * (0.35 + Math.random() * 0.4),
     );
-    const dir = aim.sub(b.pos).normalize();
+    const dir = _DU_V2.copy(_DU_V1).sub(b.pos).normalize();
     const speed = Math.min(L * DUELO_P.boost,
       (D && D.maxBallSpeed ? D.maxBallSpeed : 12) * 0.95);
     v.copy(dir).multiplyScalar(speed);
@@ -3713,8 +3713,11 @@ class EstampidaAction {
         b.vx = -(2.7 + Math.random() * 0.8);
       }
     }
-    // polvo bajo las patas: la manada levanta la calle
-    for (const p of this.ctrl._stampPolvo) {
+    // polvo bajo las patas: la manada levanta la calle (escalado Quest 2 FASE P4)
+    const isQ2St = !!(g.perf && g.perf.tier === 'quest2');
+    for (let pi = 0; pi < this.ctrl._stampPolvo.length; pi++) {
+      const p = this.ctrl._stampPolvo[pi];
+      if (isQ2St && (pi % 2 === 1)) { p.life = 0; p.s.material.opacity = 0; continue; }
       if (p.life > 0) {
         p.t += dt;
         const f = 1 - p.t / p.life;
@@ -3727,8 +3730,10 @@ class EstampidaAction {
     }
     this._polvoT = (this._polvoT || 0) - dt;
     if (this._polvoT <= 0) {
-      this._polvoT = 0.10;
-      for (const p of this.ctrl._stampPolvo) {
+      this._polvoT = isQ2St ? 0.20 : 0.10;
+      for (let pi = 0; pi < this.ctrl._stampPolvo.length; pi++) {
+        if (isQ2St && (pi % 2 === 1)) continue;
+        const p = this.ctrl._stampPolvo[pi];
         if (p.life > 0) continue;
         const b = this.ctrl._stampBis[(Math.random() * this.ctrl._stampBis.length) | 0];
         p.life = 0.9 + Math.random() * 0.5; p.t = 0;
@@ -12590,6 +12595,13 @@ class ForajidoStand {
     g.freezeT = 0;
     // escena: la RED y el MARCADOR vuelven (duelo real), el cartel de sala
     // se retira; el SALOON (room v2.85) y los troqueles siguen puestos
+    // FASE P4 · precalentar pools ocultos + shaders al entrar al duelo (1 sola vez)
+    try { this._buildGoldTrail(); } catch (e) { /* */ }
+    try { this._buildBallHalo(); } catch (e) { /* */ }
+    if (!this._fxCompiled && g._precompileNow) {
+      this._fxCompiled = true;
+      try { g._precompileNow(); } catch (ePc) { /* */ }
+    }
     if (!this._netParts || !this._netParts.length) this._netParts = this._findNetParts();
     for (const m of this._netParts) m.visible = true;
     g.scoreboardGroup.visible = true;

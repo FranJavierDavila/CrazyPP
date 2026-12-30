@@ -164,6 +164,7 @@ let GUN_ART_URL = '';
 // del cañón del modelo de respaldo a 18,8 cm del puño.
 const GUN_MOUNT_PITCH = 0;
 const GUN_MUZZLE = new THREE.Vector3(0.0003, 0.092, -0.163);
+const _LOC_IDQ = new THREE.Quaternion();   // FASE P4: identidad reutilizable Zero-GC
 
 // Configuración POR DEFECTO del campeonato (el bloque «cfg» del manifest
 // la funde encima: el artista ajusta sin tocar código, igual que el
@@ -2419,7 +2420,7 @@ class ArcadeArkanoid {
       const k = Math.min(1, w.life / 0.4);
       w.mesh.material.opacity = 0.75 * k;
       w.mesh.scale.setScalar(0.7 + (1 - k) * 1.6);
-      w.mesh.quaternion.copy(g.camera ? g.camera.quaternion : new THREE.Quaternion());
+      w.mesh.quaternion.copy(g.camera ? g.camera.quaternion : _LOC_IDQ);
     }
   }
 
@@ -2688,7 +2689,7 @@ class ArcadeArkanoid {
         this.extraPlane.material.opacity =
           k < 0.15 ? k / 0.15 : Math.max(0, 1 - (k - 0.15) / 0.85);
         this.extraPlane.quaternion.copy(
-          g.camera ? g.camera.quaternion : new THREE.Quaternion());
+          g.camera ? g.camera.quaternion : _LOC_IDQ);
       }
     }
   }
@@ -2878,10 +2879,14 @@ class ArcadeController {
     this.map = new ArcadeMap(this);               // v2.36: ruta del campeonato
     this.map.build();
     this._buildTrophy();      // v2.48: COPA del Campeonato (visible si ya eres campeón)
-    // v2.127: PRECALENTADO del pool de BURLA (cartones + rayos + partículas)
-    // en el arranque de sesión — texturas en decodificación asíncrona para
-    // que la primera activación del poder no tire un frame en la Quest.
+    // v2.127: PRECALENTADO del pool de BURLA y GLOBOS (FASE P4) en arranque
+    // para que la primera activación del poder no tire un frame en Quest.
     try { this._buildBurla(); } catch (e) { console.warn('[burla.pool]', e); }
+    try { this._buildGlobos(); } catch (e) { /* */ }
+    if (!this._fxCompiled && this.game && this.game._precompileNow) {
+      this._fxCompiled = true;
+      try { this.game._precompileNow(); } catch (ePc) { /* */ }
+    }
   }
 
   /* ---------- v2.48 · COPA «CAMPEONATO DE LA LOCURA» ----------
@@ -3777,13 +3782,18 @@ class ArcadeController {
     const g = this.game;
     if (this._split || !g.ball) return;
     const main = g.ball;
-    const clone = {
-      pos: main.pos.clone(),
-      vel: main.vel.clone(),
-      spin: main.spin.clone(),
-      ignoreNet: !!main.ignoreNet,
-      radius: DIMS.ballRadius,
-    };
+    if (!this._splitBallBuf) {
+      this._splitBallBuf = {
+        pos: new THREE.Vector3(), vel: new THREE.Vector3(), spin: new THREE.Vector3(),
+        ignoreNet: false, radius: DIMS.ballRadius,
+      };
+    }
+    const clone = this._splitBallBuf;
+    clone.pos.copy(main.pos);
+    clone.vel.copy(main.vel);
+    clone.spin.copy(main.spin);
+    clone.ignoreNet = !!main.ignoreNet;
+    clone.radius = DIMS.ballRadius;
     // desviación de trayectoria: giro vertical ±8° y velocidad ±8%
     const dev = (Math.random() < 0.5 ? 1 : -1) * (0.10 + Math.random() * 0.05);
     const cos = Math.cos(dev), sin = Math.sin(dev);
@@ -3906,8 +3916,9 @@ class ArcadeController {
         g.ball.spin.copy(clone.spin);
         this._endSplit();
         converted = true;
+        const hp = (this._splitHitPos || (this._splitHitPos = new THREE.Vector3())).copy(g.ball.pos);
         g.events.push({ type: 'paddle', who: 'player', speed: e.speed,
-          pos: g.ball.pos.clone(), paddleIndex: e.paddleIndex });
+          pos: hp, paddleIndex: e.paddleIndex });
         break;
       }
     }

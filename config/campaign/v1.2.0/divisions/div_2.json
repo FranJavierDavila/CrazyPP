@@ -1,0 +1,1 @@
+﻿{"division":2,"name":"Fortaleza Imperial","extends":"div_3","combatContract":{"teamSlots":10,"attacksPerCombatant":1,"maxDefendersPerBuilding":2},"addedBuildings":[{"modelKey":"Polvorin","count":1,"maxHp":780,"points":210,"distanceFactor":1.05,"variant":"MAGAZINE_NODE"}],"overrides":[{"modelKey":"TorreBastion","maxHp":1350,"points":380}]}

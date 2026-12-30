@@ -154,26 +154,27 @@ export class CampaignWsHandlers {
     if (!row) return null;
 
     const snapshot = JSON.parse(String(row.ruleset_snapshot)) as RulesetSnapshot;
-    const ctrl = new ReconnectHoldController({
+    const salvoIso = row.salvo_grace_until_utc === null ? null : String(row.salvo_grace_until_utc);
+    const reconnectIso =
+      row.reconnect_grace_until_utc === null ? null : String(row.reconnect_grace_until_utc);
+    const runtimeState = fromPersistedLockState(
+      String(row.state) as PersistedLockState,
+      salvoIso,
+    );
+    const ctrl = ReconnectHoldController.fromPersisted({
       lockId: String(row.lock_id),
       siegeId: String(row.siege_id),
       buildingId: String(row.building_id),
       executorId: String(row.executor_id),
+      state: runtimeState,
       acquiredAtUtcMs: Date.parse(String(row.acquired_at_utc)),
+      lastHeartbeatUtcMs: Date.parse(String(row.last_heartbeat_utc)),
+      reconnectGraceUntilUtcMs: reconnectIso === null ? null : Date.parse(reconnectIso),
+      salvoGraceUntilUtcMs: salvoIso === null ? null : Date.parse(salvoIso),
+      graceExpiresAtUtcMs: Date.parse(String(row.grace_expires_at_utc)),
+      hardLockCeilingUtcMs: Date.parse(String(row.hard_lock_expires_at_utc)),
       timers: snapshot.ruleset.timers,
     });
-    const lastHbMs = Date.parse(String(row.last_heartbeat_utc));
-    if (Number.isFinite(lastHbMs)) {
-      ctrl.onHeartbeat(lastHbMs);
-    }
-    const salvoIso = row.salvo_grace_until_utc === null ? null : String(row.salvo_grace_until_utc);
-    const reconnectIso =
-      row.reconnect_grace_until_utc === null ? null : String(row.reconnect_grace_until_utc);
-    if (salvoIso) {
-      ctrl.onDisconnect(lastHbMs, { salvoInFlight: true });
-    } else if (reconnectIso) {
-      ctrl.onDisconnect(lastHbMs, { salvoInFlight: false });
-    }
     this.controllers.set(lockId, ctrl);
     return ctrl;
   }

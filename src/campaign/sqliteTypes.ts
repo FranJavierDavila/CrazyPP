@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 
 export interface SqliteStatementLike {
   run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint };
@@ -30,8 +31,15 @@ export function openCampaignSqliteDb(
     db.exec('PRAGMA journal_mode = WAL;');
   }
   if (opts?.applyMigration !== false) {
+    const besideModule = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '../../db/migrations/2026_v1_2_campaign.sql',
+    );
     const migPath =
-      opts?.migrationPath ?? path.join(process.cwd(), 'db', 'migrations', '2026_v1_2_campaign.sql');
+      opts?.migrationPath ??
+      (fs.existsSync(besideModule)
+        ? besideModule
+        : path.join(process.cwd(), 'db', 'migrations', '2026_v1_2_campaign.sql'));
     const sql = fs.readFileSync(migPath, 'utf8');
     db.exec(sql);
   }

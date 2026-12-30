@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export type ExecutorKind = 'HUMAN' | 'WILDCARD_BOT' | 'SUBSTITUTE_BOT';
 export type FallbackOutcome = 'NO_VALID_TARGET_LOW_ENERGY' | 'BOARD_CLEARED_NO_OP';
@@ -286,8 +287,17 @@ function resolveDivisionFromRaw(
   };
 }
 
+function defaultConfigDir(): string {
+  const besideModule = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '../../config/campaign/v1.2.0',
+  );
+  if (fs.existsSync(besideModule)) return besideModule;
+  return path.join(process.cwd(), 'config', 'campaign', 'v1.2.0');
+}
+
 export function loadCampaignConfig(
-  configDir: string = path.join(process.cwd(), 'config', 'campaign', 'v1.2.0'),
+  configDir: string = defaultConfigDir(),
 ): CampaignConfigBundle {
   const ruleset = readJsonWithBomStrip<RulesetConfig>(path.join(configDir, 'ruleset.json'));
   const combatCurve = readJsonWithBomStrip<CombatCurveConfig>(path.join(configDir, 'combat_curve.json'));

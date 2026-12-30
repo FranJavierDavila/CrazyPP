@@ -98,16 +98,24 @@ function reapExpiredLocksInTx(db: SqliteDatabaseLike, siegeId: string, nowUtc: s
         WHERE siege_id = ?
           AND building_id = ?
           AND released_at_utc IS NULL
-          AND hard_lock_expires_at_utc <= ?`
+          AND (
+            hard_lock_expires_at_utc <= ?
+            OR (reconnect_grace_until_utc IS NOT NULL AND reconnect_grace_until_utc <= ?)
+            OR (salvo_grace_until_utc IS NOT NULL AND salvo_grace_until_utc <= ?)
+          )`
     : `UPDATE campaign_building_locks
           SET state = 'EXPIRED',
               released_at_utc = ?
         WHERE siege_id = ?
           AND released_at_utc IS NULL
-          AND hard_lock_expires_at_utc <= ?`;
+          AND (
+            hard_lock_expires_at_utc <= ?
+            OR (reconnect_grace_until_utc IS NOT NULL AND reconnect_grace_until_utc <= ?)
+            OR (salvo_grace_until_utc IS NOT NULL AND salvo_grace_until_utc <= ?)
+          )`;
   const res = buildingId
-    ? db.prepare(sql).run(nowUtc, siegeId, buildingId, nowUtc)
-    : db.prepare(sql).run(nowUtc, siegeId, nowUtc);
+    ? db.prepare(sql).run(nowUtc, siegeId, buildingId, nowUtc, nowUtc, nowUtc)
+    : db.prepare(sql).run(nowUtc, siegeId, nowUtc, nowUtc, nowUtc);
   return Number(res.changes);
 }
 

@@ -103,9 +103,9 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
     stopped = true;
     ready = false;
     if (tickerTimer) clearTimeout(tickerTimer);
-    campaignBridge?.stop();
     gateway.close();
     roomManager.disposeAll();
+    campaignBridge?.stop();
     await store.close();
     metrics.close();
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));

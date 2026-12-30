@@ -108,6 +108,69 @@ export class ReconnectHoldController {
     };
   }
 
+  /**
+   * Reconstructs a controller from persisted SQLite timestamps without
+   * re-deriving hold deadlines (prevents clock drift across server restarts, Audit A11).
+   */
+  static fromPersisted(params: {
+    lockId: string;
+    siegeId: string;
+    buildingId: string;
+    executorId: string;
+    state: HoldState;
+    acquiredAtUtcMs: number;
+    lastHeartbeatUtcMs: number;
+    disconnectedAtUtcMs?: number | null;
+    reconnectGraceUntilUtcMs: number | null;
+    salvoGraceUntilUtcMs: number | null;
+    graceExpiresAtUtcMs: number;
+    hardLockCeilingUtcMs: number;
+    timers: ReconnectTimers;
+  }): ReconnectHoldController {
+    const ctrl = new ReconnectHoldController({
+      lockId: params.lockId,
+      siegeId: params.siegeId,
+      buildingId: params.buildingId,
+      executorId: params.executorId,
+      acquiredAtUtcMs: params.acquiredAtUtcMs,
+      timers: params.timers,
+    });
+    const hardCeiling = params.hardLockCeilingUtcMs;
+    ctrl.snap = {
+      lockId: params.lockId,
+      siegeId: params.siegeId,
+      buildingId: params.buildingId,
+      executorId: params.executorId,
+      state: params.state,
+      acquiredAtUtcMs: params.acquiredAtUtcMs,
+      lastHeartbeatUtcMs: params.lastHeartbeatUtcMs,
+      disconnectedAtUtcMs:
+        params.disconnectedAtUtcMs !== undefined
+          ? params.disconnectedAtUtcMs
+          : params.state === 'RECONNECT_HOLD' || params.state === 'SALVO_GRACE'
+            ? params.lastHeartbeatUtcMs
+            : null,
+      reconnectGraceUntilUtcMs:
+        params.reconnectGraceUntilUtcMs === null
+          ? null
+          : clampToCeiling(params.reconnectGraceUntilUtcMs, hardCeiling),
+      salvoGraceUntilUtcMs:
+        params.salvoGraceUntilUtcMs === null
+          ? null
+          : clampToCeiling(params.salvoGraceUntilUtcMs, hardCeiling),
+      graceExpiresAtUtcMs: clampToCeiling(params.graceExpiresAtUtcMs, hardCeiling),
+      hardLockCeilingUtcMs: hardCeiling,
+      releasedAtUtcMs: null,
+      lastReason:
+        params.state === 'SALVO_GRACE'
+          ? 'SALVO_IN_FLIGHT'
+          : params.state === 'RECONNECT_HOLD'
+            ? 'DISCONNECT'
+            : 'ACQUIRED',
+    };
+    return ctrl;
+  }
+
   getSnapshot(): ReconnectHoldSnapshot {
     return { ...this.snap };
   }

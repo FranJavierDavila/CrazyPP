@@ -276,36 +276,76 @@ import { NetLink, PPNET } from "./net_engine.js";
 
 // client/src/voice.ts
 var VoiceMesh = class {
-  constructor(sendSignal, getIceServers) {
+  constructor(sendSignal, getIceServers, isInXR = () => false) {
     this.sendSignal = sendSignal;
     this.getIceServers = getIceServers;
+    this.isInXR = isInXR;
     this.peers = /* @__PURE__ */ new Map();
     this.iceQueues = /* @__PURE__ */ new Map();
     this.micStream = null;
+    this.micReq = null;
     this.remoteAudio = null;
     this.micOn = true;
     this.voiceState = "off";
   }
-  async initMic() {
+  async canAutoAcquireMic() {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      return false;
+    }
+    if (!this.isInXR()) return true;
+    try {
+      const perms = navigator.permissions;
+      if (!perms || typeof perms.query !== "function") return false;
+      const st = await perms.query({ name: "microphone" });
+      return st?.state === "granted";
+    } catch {
+      return false;
+    }
+  }
+  async initMic(opts) {
     if (this.micStream) return this.micStream;
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       this.voiceState = "error";
       return null;
     }
-    this.voiceState = "asking";
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: false
-      });
-      this.micStream = stream;
-      this.voiceState = "on";
-      for (const t of stream.getAudioTracks()) t.enabled = this.micOn;
-      return stream;
-    } catch {
-      this.voiceState = "denied";
-      return null;
+    if (opts?.auto) {
+      const allowed = await this.canAutoAcquireMic();
+      if (!allowed) {
+        if (this.voiceState !== "denied") this.voiceState = "off";
+        return null;
+      }
     }
+    if (this.micReq) return this.micReq;
+    this.voiceState = "asking";
+    this.micReq = (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        });
+        this.micStream = stream;
+        this.voiceState = "on";
+        const tracks = stream.getAudioTracks();
+        for (const t of tracks) t.enabled = this.micOn;
+        if (tracks[0]) {
+          for (const pc of this.peers.values()) {
+            try {
+              const sender = pc.getSenders?.().find((s) => s.track && s.track.kind === "audio");
+              if (sender) await sender.replaceTrack(tracks[0]);
+              else pc.addTrack(tracks[0], stream);
+            } catch {
+            }
+          }
+        }
+        return stream;
+      } catch {
+        this.voiceState = "denied";
+        return null;
+      } finally {
+        this.micReq = null;
+      }
+    })();
+    return this.micReq;
   }
   toggleMic() {
     this.micOn = !this.micOn;
@@ -316,61 +356,79 @@ var VoiceMesh = class {
     }
     return this.micOn;
   }
-  async callPeer(targetSid) {
+  async maybeAutoCallPeer(targetSid) {
+    if (!targetSid || typeof RTCPeerConnection === "undefined") return;
+    if (!this.micStream && !await this.canAutoAcquireMic()) return;
+    await this.callPeer(targetSid, { auto: true });
+  }
+  async activateMicForPeer(targetSid) {
+    const stream = await this.initMic({ auto: false });
+    if (!stream || !targetSid || typeof RTCPeerConnection === "undefined") return;
+    await this.callPeer(targetSid, { auto: true });
+  }
+  async callPeer(targetSid, opts) {
     if (typeof RTCPeerConnection === "undefined") return;
-    const pc = await this.ensurePeer(targetSid);
-    const stream = await this.initMic();
-    if (stream) {
-      for (const track of stream.getAudioTracks()) {
-        pc.addTrack(track, stream);
+    try {
+      const pc = await this.ensurePeer(targetSid);
+      const stream = await this.initMic({ auto: opts?.auto !== false });
+      if (stream) {
+        for (const track of stream.getAudioTracks()) {
+          const already = pc.getSenders?.().some((s) => s.track === track);
+          if (!already) pc.addTrack(track, stream);
+        }
       }
+      const offer = await pc.createOffer({ offerToReceiveAudio: true });
+      await pc.setLocalDescription(offer);
+      this.sendSignal(targetSid, { k: "voice-sdp", d: offer });
+    } catch {
     }
-    const offer = await pc.createOffer({ offerToReceiveAudio: true });
-    await pc.setLocalDescription(offer);
-    this.sendSignal(targetSid, { k: "voice-sdp", d: offer });
   }
   async handleSignal(fromSid, pay) {
     if (typeof RTCPeerConnection === "undefined") return;
-    const pc = await this.ensurePeer(fromSid);
-    if (pay.k === "voice-sdp" && pay.d) {
-      const desc = pay.d;
-      await pc.setRemoteDescription(desc);
-      const q = this.iceQueues.get(fromSid);
-      if (q && q.length > 0) {
-        this.iceQueues.delete(fromSid);
-        for (const c of q) {
+    try {
+      const pc = await this.ensurePeer(fromSid);
+      if (pay.k === "voice-sdp" && pay.d) {
+        const desc = pay.d;
+        await pc.setRemoteDescription(desc);
+        const q = this.iceQueues.get(fromSid);
+        if (q && q.length > 0) {
+          this.iceQueues.delete(fromSid);
+          for (const c of q) {
+            try {
+              await pc.addIceCandidate(c);
+            } catch {
+            }
+          }
+        }
+        if (desc.type === "offer") {
+          const stream = await this.initMic({ auto: true });
+          if (stream) {
+            for (const track of stream.getAudioTracks()) {
+              const already = pc.getSenders?.().some((s) => s.track === track);
+              if (!already) pc.addTrack(track, stream);
+            }
+          }
+          const ans = await pc.createAnswer();
+          await pc.setLocalDescription(ans);
+          this.sendSignal(fromSid, { k: "voice-sdp", d: ans });
+        }
+      } else if (pay.k === "voice-ice" && pay.c) {
+        const cand = pay.c;
+        if (!pc.remoteDescription || !pc.remoteDescription.type) {
+          let q = this.iceQueues.get(fromSid);
+          if (!q) {
+            q = [];
+            this.iceQueues.set(fromSid, q);
+          }
+          if (q.length < 64) q.push(cand);
+        } else {
           try {
-            await pc.addIceCandidate(c);
+            await pc.addIceCandidate(cand);
           } catch {
           }
         }
       }
-      if (desc.type === "offer") {
-        const stream = await this.initMic();
-        if (stream) {
-          for (const track of stream.getAudioTracks()) {
-            pc.addTrack(track, stream);
-          }
-        }
-        const ans = await pc.createAnswer();
-        await pc.setLocalDescription(ans);
-        this.sendSignal(fromSid, { k: "voice-sdp", d: ans });
-      }
-    } else if (pay.k === "voice-ice" && pay.c) {
-      const cand = pay.c;
-      if (!pc.remoteDescription || !pc.remoteDescription.type) {
-        let q = this.iceQueues.get(fromSid);
-        if (!q) {
-          q = [];
-          this.iceQueues.set(fromSid, q);
-        }
-        if (q.length < 64) q.push(cand);
-      } else {
-        try {
-          await pc.addIceCandidate(cand);
-        } catch {
-        }
-      }
+    } catch {
     }
   }
   async ensurePeer(sid) {
@@ -713,7 +771,8 @@ var ServerLink = class extends NetLink {
     return this.ws.connect(7e3).then(() => {
       this.voice = new VoiceMesh(
         (toSid, pay) => this.ws?.sendJson({ t: "sig", to: toSid, pay }),
-        () => this.icePromise ? this.icePromise : this.iceServers
+        () => this.icePromise ? this.icePromise : this.iceServers,
+        () => !!this.game?.renderer?.xr?.isPresenting
       );
     });
   }
@@ -769,11 +828,23 @@ var ServerLink = class extends NetLink {
         if (this.game?.rules) {
           this.game.rules._srvAuth = this.mdVariant === "match";
         }
-        this.startV2();
-        this.game?.startOnlineSession?.();
-        this.game?.audio?.kick?.();
+        try {
+          this.startV2();
+        } catch (e) {
+          console.warn("[SRV] startV2:", e);
+        }
+        try {
+          this.game?.startOnlineSession?.();
+        } catch (e) {
+          console.warn("[SRV] startOnlineSession:", e);
+        }
+        try {
+          this.game?.audio?.kick?.();
+        } catch (e) {
+          console.warn("[SRV] audio.kick:", e);
+        }
         if (this.rivalSid && msg.side === "B") {
-          this.voice?.callPeer(this.rivalSid).catch(() => {
+          this.voice?.maybeAutoCallPeer(this.rivalSid).catch(() => {
           });
         }
         break;
@@ -807,6 +878,8 @@ var ServerLink = class extends NetLink {
       super.hostRoom();
       return;
     }
+    if (this.status === "creating" || this.status === "waiting") return;
+    this.cleanupServer();
     this.setStatus("creating", "Conectando al servidor...");
     this.connectWs().then(() => {
       const md = this.game?._mjMode === "duelos" ? "duelos" : "match";
@@ -839,6 +912,8 @@ var ServerLink = class extends NetLink {
       super.joinRoom(code, opts);
       return;
     }
+    if (this.status === "joining" || this.status === "online") return;
+    this.cleanupServer();
     const cleanCode = String(code || "").trim().toUpperCase();
     this.code = cleanCode;
     this.setStatus("joining", "Buscando sala...");
@@ -1006,10 +1081,15 @@ var ServerLink = class extends NetLink {
   }
   async initVoice() {
     if (this._p2p) return super.initVoice();
-    await this.voice?.initMic();
+    if (this.online && this.rivalSid) {
+      await this.voice?.activateMicForPeer(this.rivalSid);
+    } else {
+      await this.voice?.initMic({ auto: false });
+    }
     if (this.voice) {
       this.voiceState = this.voice.voiceState;
       this.micOn = this.voice.micOn;
+      this.game?.onNetStatus?.();
     }
   }
   toggleMic() {

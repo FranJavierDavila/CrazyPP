@@ -1,4 +1,4 @@
-version=3.19.28-POC6
+version=3.19.29-NETFIX1
 fuente_commit=local
 game_sha256=e2c8d6e8446abeced4268f9f6df4a7ab262fb1aa37653a9b45cab9d7d90f60be
 reescrituras=2

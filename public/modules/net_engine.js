@@ -394,7 +394,7 @@ export class NetLink {
     // Pedirlo en plena sesión XR provoca el cambio de ruta de audio de
     // Android en el casco y dejaba el WebAudio del juego mudo. Si se
     // deniega, se sigue sin voz (igual que antes).
-    this.initVoice().catch(() => { /* sin voz, sin problema */ });
+    this.initVoice({ auto: true }).catch(() => { /* sin voz, sin problema */ });
     this.openPeer(NetLink.ROOM_PREFIX + this.code, () => {
       this.setStatus('waiting', T('status_waiting', { c: this.code }));
     });
@@ -428,7 +428,7 @@ export class NetLink {
       }
     }, 15000);
     // v2.25: micrófono temprano (mismo motivo que en hostRoom)
-    this.initVoice().catch(() => { /* sin voz, sin problema */ });
+    this.initVoice({ auto: true }).catch(() => { /* sin voz, sin problema */ });
     this.openPeer(null, () => {
       const conn = this.peer.connect(NetLink.ROOM_PREFIX + this.code, { reliable: true });
       this.wireConn(conn);
@@ -521,7 +521,7 @@ export class NetLink {
       if (this.micStream) answer(this.micStream);
       // v2.25: con tope — si el micro no responde, se responde igualmente
       // (con silencio) para que la voz del otro llegue
-      else this.initVoiceWithCap().then(answer).catch(() => answer());
+      else this.initVoiceWithCap({ auto: true }).then(answer).catch(() => answer());
     });
     this.peer.on('error', (err) => {
       const t = err?.type || '';
@@ -586,7 +586,7 @@ export class NetLink {
       // conn abre (AMBOS roles — el saludo 'hi' con nombre solo lo manda
       // el invitado; el anfitrión cruza el suyo por aquí).
       try { this.send({ t: 'av3', av: String(this.game?.netAvatar3d?.() || '').slice(0, 16) }); } catch { /* */ }
-      this.initVoice().catch(() => { /* sin voz, sin problema */ });
+      this.initVoice({ auto: true }).catch(() => { /* sin voz, sin problema */ });
       // FASE 251 · DOBLES 4 · el anfitrión anuncia el roster (1 humano
       // conectado) para que la malla de 4 se arme desde el primer segundo.
       if (this.role === 'host' && ((this._salaMax || 2) > 2 || this.modoSala === 'dobles4')) {
@@ -599,7 +599,7 @@ export class NetLink {
         // el anfitrión hacia su PROPIO id: bucle consigo mismo y el rival
         // sin voz ni en un sentido ni en el otro. Con tope de micro: si
         // getUserMedia cuelga, se llama con el stream silencioso.
-        this.initVoiceWithCap().then((stream) => {
+        this.initVoiceWithCap({ auto: true }).then((stream) => {
           if (this.peer && this.online) {
             const c = this.peer.call(NetLink.ROOM_PREFIX + this.code, stream || undefined);
             if (c) this.wireCall(c);
@@ -737,8 +737,33 @@ export class NetLink {
     });
   }
 
-  async initVoice() {
+  async _canAutoMic() {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return false;
+    }
+    if (!(this.game && this.game.renderer && this.game.renderer.xr && this.game.renderer.xr.isPresenting)) {
+      return true;
+    }
+    try {
+      const perms = navigator.permissions;
+      if (!perms || typeof perms.query !== 'function') return false;
+      const st = await perms.query({ name: 'microphone' });
+      return st && st.state === 'granted';
+    } catch {
+      return false;
+    }
+  }
+
+  async initVoice(opts) {
     if (this.micStream) return this.micStream;
+    // NETFIX1 · jamás lanzar diálogo 2D de permiso de micro dentro de WebXR
+    if (opts && opts.auto) {
+      const ok = await this._canAutoMic();
+      if (!ok) {
+        if (this.voiceState !== 'denied') this.voiceState = 'off';
+        return null;
+      }
+    }
     // r143 · GUARD DE PROMESA EN VUELO: hostRoom, conn.open y la respuesta
     // de la llamada disparan initVoice casi a la vez — sin esto, cada
     // llamada disparaba OTRO getUserMedia y los streams huérfanos quedaban
@@ -816,7 +841,7 @@ export class NetLink {
    *  getUserMedia colgado sin responder nunca: sin este tope, la llamada de
    *  voz no llegara a iniciarse jamás y nadie oirá a nadie. Al vencer el
    *  tope se sigue con el stream silencioso. */
-  initVoiceWithCap() {
+  initVoiceWithCap(opts) {
     return new Promise((resolve) => {
       let done = false;
       const gen = this._vozGen || 0;        // r143 · sello de sesión
@@ -830,7 +855,7 @@ export class NetLink {
         resolve(s || this.silentStream());
       };
       const t = window.setTimeout(() => finish(this.micStream, this.micStream ? 'on' : 'error'), 4000);
-      this.initVoice().then((s) => finish(s)).catch(() => finish(null, 'denied'));
+      this.initVoice(opts).then((s) => finish(s)).catch(() => finish(null, 'denied'));
     });
   }
 

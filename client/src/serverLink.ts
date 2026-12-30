@@ -123,6 +123,7 @@ export class ServerLink extends NetLink {
       this.voice = new VoiceMesh(
         (toSid, pay) => this.ws?.sendJson({ t: 'sig', to: toSid, pay }),
         () => (this.icePromise ? this.icePromise : (this.iceServers as RTCIceServer[])),
+        () => !!(this.game?.renderer?.xr?.isPresenting),
       );
     });
   }
@@ -178,11 +179,11 @@ export class ServerLink extends NetLink {
         if (this.game?.rules) {
           this.game.rules._srvAuth = this.mdVariant === 'match';
         }
-        this.startV2();
-        this.game?.startOnlineSession?.();
-        this.game?.audio?.kick?.();
+        try { this.startV2(); } catch (e) { console.warn('[SRV] startV2:', e); }
+        try { this.game?.startOnlineSession?.(); } catch (e) { console.warn('[SRV] startOnlineSession:', e); }
+        try { this.game?.audio?.kick?.(); } catch (e) { console.warn('[SRV] audio.kick:', e); }
         if (this.rivalSid && msg.side === 'B') {
-          this.voice?.callPeer(this.rivalSid).catch(() => {});
+          this.voice?.maybeAutoCallPeer(this.rivalSid).catch(() => {});
         }
         break;
       }
@@ -215,7 +216,8 @@ export class ServerLink extends NetLink {
       super.hostRoom();
       return;
     }
-
+    if (this.status === 'creating' || this.status === 'waiting') return;
+    this.cleanupServer();
     this.setStatus('creating', 'Conectando al servidor...');
     this.connectWs()
       .then(() => {
@@ -251,7 +253,8 @@ export class ServerLink extends NetLink {
       super.joinRoom(code, opts);
       return;
     }
-
+    if (this.status === 'joining' || this.status === 'online') return;
+    this.cleanupServer();
     const cleanCode = String(code || '').trim().toUpperCase();
     this.code = cleanCode;
     this.setStatus('joining', 'Buscando sala...');
@@ -437,10 +440,15 @@ export class ServerLink extends NetLink {
 
   async initVoice(): Promise<void> {
     if (this._p2p) return super.initVoice();
-    await this.voice?.initMic();
+    if (this.online && this.rivalSid) {
+      await this.voice?.activateMicForPeer(this.rivalSid);
+    } else {
+      await this.voice?.initMic({ auto: false });
+    }
     if (this.voice) {
       this.voiceState = this.voice.voiceState;
       this.micOn = this.voice.micOn;
+      this.game?.onNetStatus?.();
     }
   }
 

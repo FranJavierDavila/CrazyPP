@@ -25,7 +25,7 @@
  * ===================================================================== */
 
 
-const CACHE = 'crazypp-v3.19.28-POC6';   // ← SELLO: bump_version.py lo parchea
+const CACHE = 'crazypp-v3.19.29-NETFIX1';   // ← SELLO: bump_version.py lo parchea
 
 const SHELL = [
   './game.html',
@@ -145,6 +145,18 @@ self.addEventListener('fetch', (event) => {
   let url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;   // worker telemetría · PeerJS · Ko-fi
+  // NETFIX1 · endpoints dinámicos (presencia, invitaciones, ICE, salas, WS, salud):
+  // jamás pasan por caché (cacheFirst con ignoreSearch devolvía GET /api/presencia
+  // sin ?lista=1 y vaciaba permanentemente el listado de jugadores online).
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname === '/ws' ||
+    url.pathname === '/healthz' ||
+    url.pathname === '/readyz' ||
+    url.pathname === '/metrics'
+  ) {
+    return;
+  }
   if (url.pathname.endsWith('/game.html') || url.pathname.endsWith('/constructor_avatares.html')) {
     event.respondWith(redPrimero(req, 8000));
     return;

@@ -55,12 +55,26 @@ Timezone rule: business windows in `Europe/Madrid`; all persisted timestamps and
 
 ---
 
-## 3. Phase 1 Deliverables Status
-- `docs/campaign/schemas/ruleset.schema.json` — authored (draft-07)
-- `docs/campaign/schemas/combat_curve.schema.json` — authored (draft-07)
-- `docs/campaign/schemas/morale.schema.json` — authored (draft-07)
-- `docs/campaign/schemas/rewards_season.schema.json` — authored (draft-07)
-- `docs/campaign/schemas/division.schema.json` — authored (draft-07, `oneOf` base vs derived)
-- `docs/campaign/schemas/art_pipeline.schema.json` — authored (draft-07)
-- `tests/campaign/validate-schemas.mjs` — authored & executed
-- `db/migrations/2026_v1_2_campaign.sql` — authored (PostgreSQL/Neon idempotent, UTC `TIMESTAMPTZ`), **NOT YET APPLIED** (`NEON_TEST_DATABASE_URL` absent)
+## 3. Final Deliverables Status (All 4 Phases)
+- **Phase 1 (`ee3fb76c`) — PASS:**
+  - `docs/campaign/schemas/*.schema.json` (6 draft-07 schemas)
+  - `tests/campaign/validate-schemas.mjs` (`ALL_SCHEMA_VALIDATIONS_OK`: 6 schemas, 9 seeds, 5 inheritance levels, 5 negative checks)
+  - `db/migrations/2026_v1_2_campaign.sql` (SQLite 3 idempotent, 8 tables, 7 triggers, UTC ISO-8601, zero P2W CHECK, single live building lock partial unique index)
+  - `db/migrations/apply_campaign_v1_2.mjs` (2× idempotency verified via `node:sqlite` on isolated temp DB)
+- **Phase 2 (`4b16a327`) — PASS:**
+  - `src/campaign/configLoader.ts` (BOM stripping, `div_5 → div_1` inheritance, `TorreBastion.isHq = true`, DST-safe `Europe/Madrid` → UTC window materializer)
+  - `src/campaign/computeAttackResolution.ts` (pure, deterministic, client+server shareable, A4/A6 confirmed formulas, `CEIL`, 28% cap, 25% floor, bot targeting + fallbacks, cosmetic-only microAim)
+  - `src/campaign/sqliteTypes.ts` (`node:sqlite` typed wrapper, WAL, FK, busy timeout)
+  - `src/campaign/commitSiegeAttackTx.ts` (`BEGIN IMMEDIATE`, optimistic `version`, idempotency replay, lock reaper, atomic `closeSiegeTx`)
+- **Phase 3 — PASS:**
+  - `tests/campaign/campaign-v1.2.acceptance.test.ts` (ruleset DST 38h/39h/40h, combat curve, morale, rewards, inheritance, reconnect hold)
+  - `tests/campaign/worker-resolving-contention.test.ts` (multi-connection SQLite WAL contention, triggers, idempotent replay, expiry reclamation, atomic close)
+- **Phase 4 — PASS:**
+  - `src/campaign/reconnectHoldController.ts` (all 5 `ruleset.json` timers, absolute non-extendable `hardLockCeilingSeconds = 90s`)
+  - `docs/campaign/contracts/ws-events-v1.2.md` (complete WS event contract, UTC envelopes, error codes, state diagram, Hub/VR alignment)
+
+## 4. Residual Notes / Future Integration
+- **A1 cleanup:** seed JSON files in `config/campaign/v1.2.0/` still contain UTF-8 BOM (handled cleanly by `configLoader.ts` and `validate-schemas.mjs`).
+- **A3:** `art_pipeline.schema.json` awaits a concrete campaign 3D asset manifest JSON.
+- **Root `tsconfig.json` note:** repo root `node_modules/csstype/index.d.ts(11697,32)` has a pre-existing syntax truncation unrelated to campaign code; campaign files typecheck cleanly with `tsc --noEmit --strict ... --types node` (exit 0).
+- **Future PostgreSQL/Neon port:** if the project later migrates off SQLite, `db/migrations/2026_v1_2_campaign.sql` can be re-ported to `TIMESTAMPTZ` + `SELECT ... FOR UPDATE` keeping all table/column names and pure resolution logic (`computeAttackResolution.ts`, `reconnectHoldController.ts`) completely unchanged.

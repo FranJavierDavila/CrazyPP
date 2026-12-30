@@ -26,6 +26,8 @@ export interface ServerConfig {
   maxRooms: number;
   debug: boolean;
   legacyRoot: string;
+  campaignV12Enabled: boolean;
+  campaignDbPath: string;
 }
 
 function intEnv(name: string, def: number, min: number, max: number): number {
@@ -80,6 +82,8 @@ export function loadConfig(overrides: Partial<ServerConfig> = {}): ServerConfig 
     maxRooms: intEnv('MAX_ROOMS', 2000, 1, 50000),
     debug: process.env.DEBUG === 'true' || process.env.DEBUG === '1',
     legacyRoot: process.env.LEGACY_ROOT || '',
+    campaignV12Enabled: process.env.CAMPAIGN_V1_2_ENABLED === 'true' || process.env.CAMPAIGN_V1_2_ENABLED === '1',
+    campaignDbPath: process.env.CAMPAIGN_V1_2_DB_PATH || '',
     ...overrides,
   };
   if (cfg.rtcPortMax < cfg.rtcPortMin) {

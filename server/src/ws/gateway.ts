@@ -3,6 +3,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { MAX_WS_PAYLOAD, WS_BIN_CHANNEL } from '../../../shared/src/constants.js';
 import { parseClientControlMsg } from '../../../shared/src/lobby.js';
 import { buildIceServers, type ServerConfig } from '../config.js';
+import type { CampaignWsBridge } from '../campaignBridge.js';
 import type { Logger } from '../log.js';
 import type { Metrics } from '../metrics.js';
 import type { RoomManager } from '../rooms/roomManager.js';
@@ -20,6 +21,7 @@ export class WsGateway {
     private readonly log: Logger,
     private readonly metrics: Metrics,
     private readonly roomManager: RoomManager,
+    private readonly campaignBridge: CampaignWsBridge | null = null,
   ) {
     this.wss = new WebSocketServer({
       noServer: true,
@@ -99,6 +101,28 @@ export class WsGateway {
       const str = typeof data === 'string' ? data : data.toString('utf8');
       this.metrics.packetsIn++;
       this.metrics.bytesIn += Buffer.byteLength(str);
+      if (this.campaignBridge && str.includes('"campaign.')) {
+        let parsedType: string | null = null;
+        try {
+          const obj = JSON.parse(str) as { t?: unknown } | null;
+          if (obj && typeof obj === 'object' && typeof obj.t === 'string') parsedType = obj.t;
+        } catch {
+          parsedType = null;
+        }
+        if (parsedType && parsedType.startsWith('campaign.')) {
+          const responses = this.campaignBridge.handleRawMessage(activeSession.sid, str);
+          for (const env of responses) {
+            const targetWs = activeSession.ws;
+            if (targetWs && targetWs.readyState === 1) {
+              const out = JSON.stringify(env);
+              this.metrics.packetsOut++;
+              this.metrics.bytesOut += Buffer.byteLength(out);
+              targetWs.send(out);
+            }
+          }
+          return;
+        }
+      }
       const msg = parseClientControlMsg(str);
       if (!msg) return;
 
@@ -133,6 +157,7 @@ export class WsGateway {
 
     ws.on('close', () => {
       this.metrics.wsConnections = Math.max(0, this.metrics.wsConnections - 1);
+      this.campaignBridge?.handleDisconnect(activeSession.sid);
       activeSession.detachWs();
       activeSession.closeRtc();
       if (activeSession.roomCode) {

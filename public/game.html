@@ -1095,6 +1095,8 @@ const I18N_STRINGS = {
     carrera_lose_msg: 'Derrota contra {v} · la revancha te espera',
     carrera_promo_msg: '¡ASCIENDES A LA DIVISIÓN {v}!',
     carrera_crown_msg: '¡CORONA DE LEYENDA! La escalera es tuya',
+    carrera_promo_sub: 'Progreso hacia Leyenda · {n}/15 rivales vencidos',
+    carrera_promo_next: 'Siguiente rival: {v}',
     // r170 · CARTELA DE LA ESCALERA (encargo del dueño): los 5 bloques
     // del arte con estado vivo — nombre de la carrera, lista de rivales,
     // tapas de vencidos y botón JUGAR en el bloque abierto (con la
@@ -2617,6 +2619,8 @@ const I18N_STRINGS = {
     carrera_lose_msg: 'Loss against {v} · the rematch awaits',
     carrera_promo_msg: 'PROMOTED TO THE {v} DIVISION!',
     carrera_crown_msg: 'LEGEND CROWN! The ladder is yours',
+    carrera_promo_sub: 'Road to Legend · {n}/15 rivals beaten',
+    carrera_promo_next: 'Next rival: {v}',
     surv_start: 'SURVIVAL · keep the longest rally going',
     surv_new: 'New ball · TRIGGER to toss and hit',
     surv_opp: '{opp}’s serve… faster and faster',
@@ -7084,6 +7088,11 @@ const HAPTIC_TUNE = {
   edgeTailDelayMs: 20,    // AAA-1 · toque secundario hueco del canto/mango (ms)
   edgeTailDurMs: 18,      // AAA-1 · duración del eco del canto (ms)
   edgeTailIntMul: 0.34,   // AAA-1 · intensidad relativa del eco del canto
+  smashSpeedMin: 5.8,     // FASE P3 · sweet-spot smash resonante (m/s)
+  smashOffCMax: 0.35,     // FASE P3 · centro máximo para considerar smash dulce
+  smashTailDelayMs: 12,   // FASE P3 · cola resonante del smash (ms)
+  smashTailDurMs: 28,     // FASE P3 · duración cola resonante del smash (ms)
+  smashTailIntMul: 0.68,  // FASE P3 · intensidad relativa cola smash
   tableHaptic: 0,         // 0 = el bote en mesa NO vibra el mando (solo vibra el contacto con pala)
   netHaptic: 0,           // 0 = el roce en red NO vibra el mando
   tableCoolMs: 15,        // UN pulso por bote: mismo guard 15 ms del audio (SON7)
@@ -7296,6 +7305,20 @@ function estiloDePersonalidad(pers) {
  *  trampas: mismos clamps que el resto del juego). El progreso vive en
  *  localStorage pp_carrera_v1 (div, done, rec, crowned) — ver c12.
  *  ===================================================================== */
+const AI_SERVE_STYLES = {
+  nervioso:   { xMin: 0.05, xMax: 0.38, hintX: 0.34, spd: 2.25, spinX: 6,  spinY: 3,  timerMul: 0.72, mixShort: 0.25 },
+  allround:   { xMin: 0.05, xMax: 0.28, hintX: 0.24, spd: 1.75, spinX: 9,  spinY: 3,  timerMul: 1.00, mixShort: 0.30 },
+  chopero:    { xMin: 0.06, xMax: 0.26, hintX: 0.22, spd: 1.25, spinX: -11, spinY: 2, timerMul: 1.08, mixShort: 0.55 },
+  looper:     { xMin: 0.10, xMax: 0.34, hintX: 0.32, spd: 2.05, spinX: 15, spinY: 6,  timerMul: 0.96, mixShort: 0.20 },
+  bloqueador: { xMin: 0.02, xMax: 0.18, hintX: 0.16, spd: 1.65, spinX: 7,  spinY: 2,  timerMul: 0.92, mixShort: 0.40 },
+  defensivo:  { xMin: 0.08, xMax: 0.26, hintX: 0.22, spd: 1.40, spinX: -8, spinY: 2,  timerMul: 1.15, mixShort: 0.50 },
+  dejadas:    { xMin: 0.08, xMax: 0.30, hintX: 0.26, spd: 1.22, spinX: -12, spinY: 4, timerMul: 1.05, mixShort: 0.65 },
+  atacante:   { xMin: 0.12, xMax: 0.36, hintX: 0.38, spd: 2.35, spinX: 12, spinY: 4,  timerMul: 0.78, mixShort: 0.15 },
+  veterano:   { xMin: 0.06, xMax: 0.32, hintX: 0.30, spd: 1.80, spinX: 10, spinY: 5,  timerMul: 1.10, mixShort: 0.50 },
+  gigante:    { xMin: 0.02, xMax: 0.20, hintX: 0.28, spd: 2.10, spinX: 13, spinY: 7,  timerMul: 1.02, mixShort: 0.20 },
+  relampago:  { xMin: 0.14, xMax: 0.40, hintX: 0.39, spd: 2.40, spinX: 11, spinY: 5,  timerMul: 0.74, mixShort: 0.15 },
+};
+
 const CARRERA_DIVISIONES = [
   { id: 'bronce', nameKey: 'carrera_d_bronce', col: '#c9935a',
     rivales: [
@@ -10669,6 +10692,9 @@ export class OpponentAI {
     this.stlTempoHecho = 0;          // lag de acelerón de esta bola ya pagado
     this.stlShockHecho = 0;          // shock de tempo de esta bola ya pagado
     this.stlSalta = 0;               // 1: esta lectura se salta (llega tarde)
+    this.smashWindupT = 0;           // FASE P3: preparación visual pre-smash
+    this.lastShotKind = 'drive';
+    this._smashCuePend = false;
   }
 
   /* ===== CH2 · API DE ESTILOS TÁCTICOS (v3.15.0-CH1) ================= */
@@ -11643,7 +11669,14 @@ export class OpponentAI {
     // la hoja arranca DETRÁS del contacto y barre A TRAVÉS de él — el
     // follow-through existente completa el gesto (carga → contacto → salida).
     const lift = -spinX * sign;                     // >0 topspin · <0 backspin
-    const carga = kind === 'smash' ? 0.14
+    this.lastShotKind = kind;
+    if (kind === 'smash') {
+      this.smashWindupT = 0.28;                     // FASE P3: backswing visible
+      this._smashCuePend = true;
+    } else {
+      this.smashWindupT = 0;
+    }
+    const carga = kind === 'smash' ? 0.24
       : kind === 'drive' ? 0.10
       : kind === 'bloqueo' ? 0.05
       : 0.08;                                       // push / dejada
@@ -12822,15 +12855,31 @@ function createBall(skin) {
     if (tint && tint.length === 3) {
       r = tint[0]; g = tint[1]; b = tint[2];
     } else if (ball && ball.spin && ball.vel) {
+      // FASE P3 · estela informativa del spin (Zero-GC, lerp desde base neutra/skin)
       tmpSpinCross.crossVectors(ball.spin, ball.vel);
       const lift = tmpSpinCross.y;
-      const force = Math.min(1, Math.abs(lift) / 9);
-      if (force > 0.06) {
-        if (lift < 0) { r = 0.55 + 0.45 * force; g = 0.32 * force; b = 0.12 * force; }
-        else { r = 0.16 * force; g = 0.55 * force; b = 0.55 + 0.45 * force; }
+      const force = Math.min(1, Math.abs(lift) / 7.0);
+      const side = Math.abs(ball.spin.y) / 16.0;
+      if (force > 0.08) {
+        const kS = Math.min(1, (force - 0.08) / 0.62);
+        if (lift < 0) {
+          // Topspin: naranja-dorado luminoso
+          r += (1.0 - r) * kS;
+          g += (0.62 - g) * kS;
+          b += (0.14 - b) * kS;
+        } else {
+          // Backspin / cortado: azul-cian frío luminoso
+          r += (0.22 - r) * kS;
+          g += (0.80 - g) * kS;
+          b += (1.0 - b) * kS;
+        }
+      } else if (side > 0.30) {
+        // Sidespin puro: violeta eléctrico
+        const kL = Math.min(1, (side - 0.30) / 0.55);
+        r += (0.74 - r) * kL;
+        g += (0.44 - g) * kL;
+        b += (1.0 - b) * kL;
       }
-      const side = Math.abs(ball.spin.y) / 18;
-      if (side > 0.35 && force <= 0.06) { r = 0.55; g = 0.3; b = 0.75; }
     }
     const top = Math.min(count, TRAIL_N - 1);
     for (let i = top; i > 0; i--) {
@@ -23440,6 +23489,7 @@ class PingPongGame {
       // muestra lo conseguido en la sesión
       try { trn.teardown(this, true); } catch (e) { /* nunca rompe */ }
     }
+    this._hideShotPop();
   }
 
   /** r83 · el ajuste PURO llega con `pala=true` (AJUSTES › PALA). El
@@ -41204,12 +41254,145 @@ class PingPongGame {
       this.rules.message = msg;
       if (msgPromo) window.setTimeout(() => {
         if (this.disposed) return;
+        const isCrown = promo === 'corona';
         this.audio.announce(msgPromo, true);
         this.rules.message = msgPromo;
-        this.haptic(this.paddleHand, 0.9, 160);
+        try { if (this.audio.promoFanfare) this.audio.promoFanfare(isCrown); } catch (ePf) { /* */ }
+        try { this._showCarreraPromo(promo, st); } catch (ePp) { /* */ }
+        const isQ2 = !!(this.perf && this.perf.tier === 'quest2');
+        this.confettiBurst = Math.max(this.confettiBurst || 0, isQ2 ? 3.2 : 4.8);
+        this.haptic(this.paddleHand, 0.95, 180);
+        window.setTimeout(() => {
+          if (!this.disposed) {
+            try { this.haptic(this.paddleHand, 0.75, 140); } catch (eH2) { /* */ }
+          }
+        }, 260);
       }, 1600);
     }, 1500);
     try { __PP_TELE.ev('carrera', { div: div.id, r: cm.rId, acc: won ? 'win' : 'loss', promo: promo ? 1 : 0 }); } catch { /* */ }
+  }
+
+  /* FASE P3 · Panel 3D de ascenso épico de división (Zero-GC, construido 1 vez) */
+  _buildCarreraPromo() {
+    if (this._carreraPromoMesh) return;
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 512;
+    const ctx = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.68, 0.84),
+      new THREE.MeshBasicMaterial({
+        map: tex, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+      }),
+    );
+    mesh.renderOrder = 69;
+    mesh.visible = false;
+    mesh.position.set(0, 1.48, (DIMS.tableCenterZ != null ? DIMS.tableCenterZ : -1.6) + 0.55);
+    if (this.rig) this.rig.add(mesh);
+    this._carreraPromoCv = cv;
+    this._carreraPromoCtx = ctx;
+    this._carreraPromoTex = tex;
+    this._carreraPromoMesh = mesh;
+    this._carreraPromoT = 0;
+  }
+  _showCarreraPromo(promo, st) {
+    this._buildCarreraPromo();
+    const c = this._carreraPromoCtx;
+    const m = this._carreraPromoMesh;
+    if (!c || !m) return;
+    const isCrown = promo === 'corona';
+    const accent = isCrown ? '#ffd257' : (promo.col || '#7de3ff');
+    const W = 1024; const H = 512;
+    c.clearRect(0, 0, W, H);
+    // Fondo + borde luminoso
+    c.fillStyle = 'rgba(10, 15, 28, 0.92)';
+    c.beginPath();
+    if (c.roundRect) c.roundRect(16, 16, W - 32, H - 32, 32); else c.rect(16, 16, W - 32, H - 32);
+    c.fill();
+    c.lineWidth = 8; c.strokeStyle = accent; c.stroke();
+    // Emblema vectorial (medalla / corona)
+    c.save();
+    c.translate(W / 2, 112);
+    c.fillStyle = accent;
+    c.beginPath();
+    if (isCrown) {
+      c.moveTo(-64, 34); c.lineTo(-76, -24); c.lineTo(-28, 6);
+      c.lineTo(0, -40); c.lineTo(28, 6); c.lineTo(76, -24);
+      c.lineTo(64, 34); c.closePath();
+    } else {
+      c.arc(0, 0, 44, 0, Math.PI * 2);
+    }
+    c.fill();
+    c.fillStyle = '#0a0f1c';
+    c.font = 'bold 42px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(isCrown ? '★' : '▲', 0, isCrown ? 12 : 2);
+    c.restore();
+    // Título principal
+    const titulo = isCrown ? T('carrera_crown_msg')
+      : T('carrera_promo_msg', { v: (__ppLang === 'en' ? promo.en : T(promo.nameKey)) });
+    c.fillStyle = '#ffffff';
+    c.font = 'bold 46px system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText(titulo, W / 2, 206);
+    // Barra visual de las 5 divisiones (Bronce → Leyenda)
+    const curDiv = isCrown ? CARRERA_DIVISIONES.length : (st ? st.div : 0);
+    const barW = 160; const gap = 22;
+    const totalW = CARRERA_DIVISIONES.length * barW + (CARRERA_DIVISIONES.length - 1) * gap;
+    const x0 = (W - totalW) / 2;
+    for (let i = 0; i < CARRERA_DIVISIONES.length; i++) {
+      const d = CARRERA_DIVISIONES[i];
+      const bx = x0 + i * (barW + gap);
+      const reached = i <= curDiv;
+      c.fillStyle = reached ? d.col : 'rgba(255,255,255,0.14)';
+      c.beginPath();
+      if (c.roundRect) c.roundRect(bx, 272, barW, 42, 10); else c.rect(bx, 272, barW, 42);
+      c.fill();
+      c.fillStyle = reached ? '#0a0f1c' : 'rgba(255,255,255,0.55)';
+      c.font = 'bold 20px system-ui, sans-serif';
+      c.fillText(T(d.nameKey), bx + barW / 2, 294);
+    }
+    // Resumen de progreso (X/15) y próximo rival
+    const beaten = st && st.done ? Object.keys(st.done).filter((k) => st.done[k]).length : 0;
+    c.fillStyle = 'rgba(255,255,255,0.88)';
+    c.font = '600 28px system-ui, sans-serif';
+    c.fillText(T('carrera_promo_sub', { n: beaten }), W / 2, 376);
+    const prox = !isCrown && st ? this._carreraProximo(st) : null;
+    if (prox && prox.rival) {
+      const rName = __ppLang === 'en' ? prox.rival.en : prox.rival.es;
+      c.fillStyle = accent;
+      c.font = 'bold 28px system-ui, sans-serif';
+      c.fillText(T('carrera_promo_next', { v: rName }), W / 2, 426);
+    }
+    this._carreraPromoTex.needsUpdate = true;
+    m.visible = true;
+    m.scale.setScalar(0.86);
+    m.material.opacity = 0;
+    this._carreraPromoT = 5.2;
+  }
+  _carreraPromoTick(dt) {
+    if (!this._carreraPromoMesh || this._carreraPromoT <= 0) return;
+    if (this.inHall || this.menuOpen) { this._hideCarreraPromo(); return; }
+    this._carreraPromoT -= dt;
+    const m = this._carreraPromoMesh;
+    const age = 5.2 - this._carreraPromoT;
+    const fadeIn = Math.min(1, age / 0.25);
+    const fadeOut = Math.min(1, Math.max(0, this._carreraPromoT / 0.65));
+    m.material.opacity = fadeIn * fadeOut;
+    const sc = 0.86 + 0.14 * (1 - Math.pow(1 - fadeIn, 3));
+    m.scale.setScalar(sc);
+    m.position.y = 1.48 + Math.sin(age * 2.2) * 0.015;
+    if (this._carreraPromoT <= 0) this._hideCarreraPromo();
+  }
+  _hideCarreraPromo() {
+    this._carreraPromoT = 0;
+    if (this._carreraPromoMesh) {
+      this._carreraPromoMesh.visible = false;
+      this._carreraPromoMesh.material.opacity = 0;
+    }
   }
 
   /* ====================================================================
@@ -53613,7 +53796,12 @@ class PingPongGame {
         if (e.type !== 'paddle' || e.who !== 'player' || e.consumed) continue;
         const v = this.ball.vel;
         const _deadMax = (SERVE_TUNE && SERVE_TUNE.deadBallRescueMax >= 0) ? SERVE_TUNE.deadBallRescueMax : 0.9;
-        if (v.z > 0.5 || v.length() < _deadMax) {
+        // FASE P3 · toques suaves / dejadas cerca de la red conservan su finura
+        const _esDejadaRed = v.z < -0.18 &&
+          this.ball.pos.z < DIMS.tableCenterZ + DIMS.tableHalfLength * 0.55 &&
+          this.ball.pos.y >= DIMS.tableTopY + 0.03;
+        const _effDeadMax = _esDejadaRed ? Math.min(_deadMax, 0.38) : _deadMax;
+        if (v.z > 0.5 || v.length() < _effDeadMax) {
           const tz = DIMS.tableCenterZ - DIMS.tableHalfLength * (0.4 + Math.random() * 0.35);
           const tx = THREE.MathUtils.clamp(v.x * 0.4 + (Math.random() - 0.5) * 0.35, -0.52, 0.52);
           tmpTarget.set(tx, DIMS.tableTopY + DIMS.ballRadius, tz);
@@ -53991,6 +54179,7 @@ class PingPongGame {
     // frame, como sampleCross del training), grabado del arco y repintado
     // del panel SOLO cuando hay evento nuevo. Coste: escalares.
     this._telemTick(dt);
+    this._carreraPromoTick(dt);
     this.updateBlobShadow();
     this._sombrasOnDemand();
     // r21 · chispas de bote: paso de física visual (barato, pool fijo)
@@ -54713,6 +54902,8 @@ class PingPongGame {
     if (online && this.rules.state === 'rally') return;
     this.inHall = true;
     this._hallVisit = online;
+    this._hideShotPop();
+    this._hideCarreraPromo();
     /* r24 (v3.6.119) · EL ARTE DE LA VISITA: local → TU variante (museo o
      * CABAÑA); online como invitado → LA DEL ANFITRIÓN (hp.hv saneado en
      * onPeerHall). applyHallVariant es no-op si ya viste ese arte. El
@@ -55425,7 +55616,12 @@ class PingPongGame {
   }
   setupAIServe() {
     const s = this.ai.sign;                    // -1 (fondo -Z)
-    const x = (Math.random() * 2 - 1) * 0.2;
+    const est = this._estiloActivo();
+    const ss = est ? AI_SERVE_STYLES[est.id] : null;
+    const xBase = ss
+      ? ((Math.random() < 0.5 ? -1 : 1) * (ss.xMin + Math.random() * (ss.xMax - ss.xMin)))
+      : ((Math.random() * 2 - 1) * 0.2);
+    const x = THREE.MathUtils.clamp(xBase, -0.45, 0.45);
     // FASE 325 · el cuerpo del sacador vive a CUERPO_MARGEN_MESA_M (0.85)
     // del borde: la bola del saque pasa de 0.30 a 0.62 m tras la línea de
     // fondo para que la mano izquierda la SOSTENGA de verdad (y el saque
@@ -55437,7 +55633,8 @@ class PingPongGame {
       x - s * 0.17, 1.0,
       DIMS.tableCenterZ + s * (DIMS.tableHalfLength + 0.80),
     );
-    this.aiServeTimer = 0.9 + Math.random() * 0.6;
+    const tMul = ss ? ss.timerMul : 1.0;
+    this.aiServeTimer = (0.9 + Math.random() * 0.6) * tMul;
     this.aiServeWait = 0;
     this.aiStrikeT = 0;
   }
@@ -55457,9 +55654,31 @@ class PingPongGame {
   /** Saque de una IA: trayectoria válida por simulación (bote propio + rival). */
   serveFromAI(side) {
     const ownSign = side === 'ai' ? -1 : 1;
-    const { v, spin } = findServeVelocity(this.ball.pos, ownSign);
+    // FASE P3 · Saques diferenciados según estilo de los 15 rivales (100 % legales)
+    let hint = null;
+    let ss = null;
+    if (side === 'ai') {
+      const est = this._estiloActivo();
+      ss = est ? AI_SERVE_STYLES[est.id] : null;
+      if (ss) {
+        const sDir = Math.random() < 0.5 ? -1 : 1;
+        const shortMix = ss.mixShort && Math.random() < ss.mixShort;
+        hint = {
+          x: sDir * (ss.hintX * (0.65 + Math.random() * 0.35)),
+          spd: shortMix ? Math.max(1.15, ss.spd * 0.72) : ss.spd,
+        };
+      }
+    }
+    const { v, spin } = findServeVelocity(this.ball.pos, ownSign, hint);
     this.ball.vel.copy(v);
-    this.ball.spin.copy(spin);
+    if (ss && (ss.spinX || ss.spinY)) {
+      const testSpin = this._tmpSrvSpin || (this._tmpSrvSpin = new THREE.Vector3());
+      testSpin.set(-ownSign * ss.spinX, (Math.random() < 0.5 ? -1 : 1) * ss.spinY, 0);
+      const chk = simulateServePath(this.ball.pos, v, testSpin, ownSign);
+      this.ball.spin.copy(chk && chk.ok ? testSpin : spin);
+    } else {
+      this.ball.spin.copy(spin);
+    }
     // FASE 251 · DOBLES Modo A: el saque de la IA del ANFITRIÓN emite el
     // HIT de saque (kind 1) hacia el invitado y anota el SLOT ITTF en el
     // árbitro ('ai' o 'ai2' según la rueda). Local: camino de siempre.
@@ -57059,6 +57278,77 @@ class PingPongGame {
     this._telemCruceCm = null;
     this._telemPrevOk = false;
     this._telemDirty = true;
+    // FASE P3 · mini-pop 3D flotante (km/h + RPM) en Entrenamiento / telemetría ON
+    if (this._telemVisible()) {
+      try { this._showShotPop(this.telemLast, b.pos, b.spin, b.vel); } catch (eSp) { /* */ }
+    }
+  }
+
+  _buildShotPop() {
+    if (this._shotPopSprite) return;
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 96;
+    const ctx = cv.getContext('2d');
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, opacity: 0, depthTest: false, depthWrite: false,
+    }));
+    sp.scale.set(0.42, 0.157, 1);
+    sp.renderOrder = 68;
+    sp.visible = false;
+    if (this.rig) this.rig.add(sp);
+    this._shotPopCv = cv;
+    this._shotPopCtx = ctx;
+    this._shotPopTex = tex;
+    this._shotPopSprite = sp;
+    this._shotPopT = 0;
+  }
+  _showShotPop(last, pos, spin, vel) {
+    if (!last || !pos) return;
+    this._buildShotPop();
+    const c = this._shotPopCtx;
+    const sp = this._shotPopSprite;
+    if (!c || !sp) return;
+    let tipo = 'FLAT';
+    let border = '#e6eef8';
+    if (last.kmh >= 45) {
+      tipo = 'SMASH';
+      border = '#ffd257';
+    } else if (spin && vel) {
+      _spinCrossTmp.crossVectors(spin, vel);
+      const lift = _spinCrossTmp.y;
+      if (lift < -0.6) { tipo = 'TOP'; border = '#ff9838'; }
+      else if (lift > 0.6) { tipo = 'BACK'; border = '#4fd8ff'; }
+      else if (Math.abs(spin.y) > 12) { tipo = 'SIDE'; border = '#ba84ff'; }
+    }
+    c.clearRect(0, 0, 256, 96);
+    c.fillStyle = 'rgba(10, 14, 24, 0.86)';
+    c.beginPath();
+    if (c.roundRect) c.roundRect(4, 4, 248, 88, 18); else c.rect(4, 4, 248, 88);
+    c.fill();
+    c.lineWidth = 4; c.strokeStyle = border; c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#ffffff';
+    c.font = 'bold 38px system-ui, sans-serif';
+    c.fillText(last.kmh + ' km/h', 128, 36);
+    c.fillStyle = border;
+    c.font = 'bold 20px system-ui, sans-serif';
+    c.fillText(last.rpm + ' RPM · ' + tipo, 128, 70);
+    this._shotPopTex.needsUpdate = true;
+    sp.position.set(pos.x, Math.min(1.85, pos.y + 0.24), pos.z - 0.18);
+    sp.material.opacity = 0;
+    sp.visible = true;
+    this._shotPopT = 1.35;
+  }
+  _hideShotPop() {
+    this._shotPopT = 0;
+    if (this._shotPopSprite) {
+      this._shotPopSprite.visible = false;
+      this._shotPopSprite.material.opacity = 0;
+    }
   }
 
   _telemArcoFin() {
@@ -57126,6 +57416,20 @@ class PingPongGame {
       this._telemLine.material.opacity =
         Math.max(0, Math.min(1, this._telemArcTtl / 2.4)) * 0.8;
       if (this._telemArcTtl <= 0) this._telemLine.visible = false;
+    }
+    /* — FASE P3 · animación Zero-GC del mini-pop 3D flotante */
+    if (this._shotPopT > 0 && this._shotPopSprite) {
+      if (this.inHall || this.menuOpen) {
+        this._hideShotPop();
+      } else {
+        this._shotPopT -= dt;
+        const age = 1.35 - this._shotPopT;
+        const fadeIn = Math.min(1, age / 0.10);
+        const fadeOut = Math.min(1, Math.max(0, this._shotPopT / 0.40));
+        this._shotPopSprite.position.y += dt * 0.16;
+        this._shotPopSprite.material.opacity = fadeIn * fadeOut;
+        if (this._shotPopT <= 0) this._hideShotPop();
+      }
     }
 
     /* — grabado del arco SOLO con la telemetría visible (es un visual) */
@@ -57441,6 +57745,17 @@ class PingPongGame {
       const sway = Math.sin(performance.now() / 1000 * 1.7 + (who === 'ai' ? 1.3 : 4.2)) * 0.06;
       bladePose(AIM_BLADE, AIM_FACE, sway + celebRoll, 0);
       mesh.quaternion.slerp(poseQ, Math.min(1, dt * 9));
+    }
+    // FASE P3 · preparación visual clara (backswing) antes del smash
+    if (who === 'ai' && ai && ai.smashWindupT > 0) {
+      if (ai._smashCuePend) {
+        ai._smashCuePend = false;
+        try { this.audio.playOsc(240, 440, 0.13, 'sine', 0.055, this._panDe(mesh.position.x)); } catch (eSw) { /* */ }
+      }
+      ai.smashWindupT = Math.max(0, ai.smashWindupT - dt);
+      const wSm = ai.smashWindupT / 0.28;
+      mesh.position.y += 0.09 * wSm;
+      mesh.position.z += s * 0.11 * wSm;
     }
     this.clampPaddlePose(mesh.position, mesh.quaternion, false);
   }
@@ -59345,21 +59660,35 @@ class PingPongGame {
                 (offH > HAPTIC_TUNE.edgeOffC ? HAPTIC_TUNE.edgeIntMul : 1.0),
                 HAPTIC_TUNE.paddleMin, 1.0);
               const spinMag = (this.ball && this.ball.spin) ? this.ball.spin.length() : 0;
-              if (HAPTIC_TUNE.on && !e.soft && spinMag >= HAPTIC_TUNE.brushSpinMin) {
+              const isSmashSweet = HAPTIC_TUNE.on && !e.soft &&
+                vHap >= HAPTIC_TUNE.smashSpeedMin && offH <= HAPTIC_TUNE.smashOffCMax;
+              if (isSmashSweet) {
+                hInt = Math.min(1, Math.max(hInt, 0.92));
+              } else if (HAPTIC_TUNE.on && !e.soft && spinMag >= HAPTIC_TUNE.brushSpinMin) {
                 hDur += HAPTIC_TUNE.brushAddMs;
                 hInt *= HAPTIC_TUNE.brushIntMul;
+              } else if (HAPTIC_TUNE.on && !e.soft && spinMag < 16 && offH <= 0.45) {
+                // FASE P3 · golpe plano de madera: toque más seco y crujiente
+                hDur = Math.round(hDur * 0.85);
               }
               this.haptic(e.paddleIndex,
                 arkOn ? Math.min(1, 0.68 + hInt * 0.5) : hInt,
                 arkOn ? 85 : hDur);
-              // AAA-1 · envolvente háptica diferencial multi-fase (1 cola máx., sin solapamientos)
+              // AAA-1 / FASE P3 · envolvente háptica diferencial multi-fase (1 cola máx., sin solapamientos)
               if (HAPTIC_TUNE.on && !arkOn && !e.soft) {
                 if (this._hapTailTimer) {
                   clearTimeout(this._hapTailTimer);
                   this._hapTailTimer = 0;
                 }
                 const handIdx = e.paddleIndex;
-                if (spinMag >= HAPTIC_TUNE.brushSpinMin && offH <= HAPTIC_TUNE.edgeOffC) {
+                if (isSmashSweet) {
+                  const tailInt = Math.min(1, hInt * HAPTIC_TUNE.smashTailIntMul);
+                  const tailDur = HAPTIC_TUNE.smashTailDurMs;
+                  this._hapTailTimer = window.setTimeout(() => {
+                    this._hapTailTimer = 0;
+                    try { this.haptic(handIdx, tailInt, tailDur); } catch { /* */ }
+                  }, HAPTIC_TUNE.smashTailDelayMs);
+                } else if (spinMag >= HAPTIC_TUNE.brushSpinMin && offH <= HAPTIC_TUNE.edgeOffC) {
                   const tailInt = hInt * HAPTIC_TUNE.brushTailIntMul;
                   const tailDur = HAPTIC_TUNE.brushTailDurMs;
                   this._hapTailTimer = window.setTimeout(() => {
@@ -62939,8 +63268,13 @@ loadPaddleModel().then((paddleModel) => {
       m.position.set(p.x, TOP() + 0.006, p.z);
       m.material.color.setHex(col || 0xffe08a);
       m.material.opacity = 0.95;
+      m.scale.setScalar(1.35);
       m.userData.ttl = 1.6;
       m.visible = true;
+      // FASE P3 · breve chime armónico al acertar zona objetivo (verde/oro)
+      if (col === 0x53e0a8 || col === 0x6dff88 || col === 0xffd257 || col === 0x4de680) {
+        try { if (G && G.audio && G.audio.playOsc) G.audio.playOsc(784, 1046, 0.09, 'sine', 0.07, 0); } catch (eZ) { /* */ }
+      }
     }
   
     // --- línea de tiro (trayectoria REAL del último golpe) ---
@@ -64019,6 +64353,10 @@ loadPaddleModel().then((paddleModel) => {
       }
       // 6) línea de tiro
       if (st.live && S.fb.line && st.shotPts.length > 1) shotLineShow();
+      // FASE P3 · pulso luminoso suave en las zonas objetivo iluminadas
+      if (quadMesh && quadMesh.visible && quadMesh.material) {
+        quadMesh.material.opacity = 0.84 + 0.12 * Math.sin(performance.now() * 0.0042);
+      }
     }
   
     /* ---------------- cosméticos globales (todo modos) ---------------- */
@@ -64042,12 +64380,14 @@ loadPaddleModel().then((paddleModel) => {
       spinSprite.material.opacity += ((show ? 0.9 : 0) - spinSprite.material.opacity) * Math.min(1, dt * 9);
       if (!show && spinSprite.material.opacity < 0.05) spinSprite.visible = false;
       else spinSprite.visible = true;
-      // marcas: desvanecer
+      // marcas: desvanecer + FASE P3: encoge suave desde el pulso de impacto
       for (const m of marks) {
         if (!m.visible) continue;
         m.userData.ttl -= dt;
-        if (m.userData.ttl <= 0) { m.visible = false; continue; }
+        if (m.userData.ttl <= 0) { m.visible = false; m.scale.setScalar(1); continue; }
         m.material.opacity = Math.min(0.95, m.userData.ttl);
+        const sc = 1 + 0.35 * Math.max(0, (m.userData.ttl - 1.35) / 0.25);
+        m.scale.setScalar(sc);
       }
       // línea de tiro: desvanecer
       if (shotTtl > 0) {

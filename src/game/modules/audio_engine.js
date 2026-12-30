@@ -2215,6 +2215,13 @@ export class GameAudio {
     if (speed > (P.maderaUmbral || 4.8) && off < 0.65) {
       this._woodCrack(pan, speed);
     }
+    // FASE P3 · Diferenciación psicoacústica: sweet-spot smash resonante vs
+    // toque plano de madera seco (separado del cepillado de spin _brushLayer)
+    if (speed >= 5.8 && off < 0.35) {
+      this._sweetSmashBody(pan, speed);
+    } else if (speed >= 3.0 && speed < 5.8 && off < 0.45 && (!pm || !pm.spin || pm.spin < 16)) {
+      this.playOsc(1680, 1020, 0.014, 'triangle', 0.045 * s, pan);
+    }
     // SON7 · curva de PEGADA en la muestra real (0.45 + 0.55·s^0.6): un
     // golpe suave ya no se esconde — suelo 0.45 con respuesta rápida al
     // subir la velocidad (pow 0.6). El mapeo de tono por impacto queda
@@ -2281,6 +2288,44 @@ export class GameAudio {
         try { g.disconnect(); } catch (e) { /* */ }
       };
       osc.start(t); osc.stop(t + 0.022);
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+  /** FASE P3 · Cuerpo grave resonante del sweet-spot smash (55 ms).
+   *  Conecta a panNode(pan) y desconecta en onended (cero fugas). */
+  _sweetSmashBody(pan, speed) {
+    try {
+      this.kick();
+      if (!this.ctx || !this.master) return;
+      const dest = this.panNode(pan);
+      if (!dest) return;
+      const k = Math.max(0.2, Math.min(1, (speed - 5.6) / 3.5));
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(145, t);
+      osc.frequency.exponentialRampToValueAtTime(76, t + 0.055);
+      g.gain.setValueAtTime(Math.max(0.001, 0.18 * k), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+      osc.connect(g); g.connect(dest);
+      osc.onended = () => {
+        try { osc.disconnect(); } catch (e) { /* */ }
+        try { g.disconnect(); } catch (e) { /* */ }
+      };
+      osc.start(t); osc.stop(t + 0.060);
+      const o2 = this.ctx.createOscillator();
+      const g2 = this.ctx.createGain();
+      o2.type = 'triangle';
+      o2.frequency.setValueAtTime(360, t);
+      o2.frequency.exponentialRampToValueAtTime(190, t + 0.026);
+      g2.gain.setValueAtTime(Math.max(0.001, 0.09 * k), t);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.026);
+      o2.connect(g2); g2.connect(dest);
+      o2.onended = () => {
+        try { o2.disconnect(); } catch (e) { /* */ }
+        try { g2.disconnect(); } catch (e) { /* */ }
+      };
+      o2.start(t); o2.stop(t + 0.030);
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
   /* AUD18 · MICRO-CAPA DE CEPILLADO (spin) del golpe de pala: ruido
@@ -2993,6 +3038,63 @@ export class GameAudio {
         }
       }
       if (win) this.playNoise(0.4, 6200, 0.7, 0.2, 0, 'highpass');
+    } catch { /* el audio NUNCA rompe el bucle del juego */ }
+  }
+
+  /** FASE P3 · Fanfarria épica de ascenso de división en la Escalera
+   *  (y remate especial C7 cuando isCrown === true). */
+  promoFanfare(isCrown) {
+    try {
+      this.kick();
+      if (!this.ctx || !this.master) return;
+      const FX = this.fxBus || this.master;
+      const t0 = this.ctx.currentTime + 0.05;
+      const seq = [
+        [523.25, 0.00, 0.14, 0.28], // C5
+        [659.25, 0.11, 0.14, 0.28], // E5
+        [783.99, 0.22, 0.14, 0.30], // G5
+        [987.77, 0.33, 0.16, 0.30], // B5
+        [1046.50, 0.46, 0.72, 0.36], // C6
+        [1318.51, 0.46, 0.72, 0.24], // E6
+        [1567.98, 0.46, 0.72, 0.20], // G6
+      ];
+      if (isCrown) {
+        seq.push([1567.98, 0.90, 0.22, 0.30]); // G6
+        seq.push([2093.00, 1.06, 0.95, 0.36]); // C7
+        seq.push([1318.51, 1.06, 0.95, 0.20]); // E6
+      }
+      for (const [f, dt, dur, vol] of seq) {
+        const t = t0 + dt;
+        const o = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.02);
+        g.gain.setValueAtTime(vol, t + Math.max(0.03, dur - 0.08));
+        g.gain.linearRampToValueAtTime(0.0001, t + dur);
+        o.connect(g); g.connect(FX);
+        o.onended = () => {
+          try { o.disconnect(); } catch (e) { /* */ }
+          try { g.disconnect(); } catch (e) { /* */ }
+        };
+        o.start(t); o.stop(t + dur + 0.05);
+        // brillo en octava alta
+        const o2 = this.ctx.createOscillator();
+        const g2 = this.ctx.createGain();
+        o2.type = 'sine';
+        o2.frequency.setValueAtTime(f * 2, t);
+        g2.gain.setValueAtTime(0.0001, t);
+        g2.gain.linearRampToValueAtTime(vol * 0.24, t + 0.02);
+        g2.gain.linearRampToValueAtTime(0.0001, t + dur);
+        o2.connect(g2); g2.connect(FX);
+        o2.onended = () => {
+          try { o2.disconnect(); } catch (e) { /* */ }
+          try { g2.disconnect(); } catch (e) { /* */ }
+        };
+        o2.start(t); o2.stop(t + dur + 0.05);
+      }
+      this.playNoise(isCrown ? 0.65 : 0.45, 5800, 0.7, 0.18, 0, 'highpass');
     } catch { /* el audio NUNCA rompe el bucle del juego */ }
   }
 

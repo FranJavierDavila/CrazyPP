@@ -123,11 +123,62 @@ function resolveDivision(divKey, visiting = new Set()) {
 }
 
 const expectedCounts = { div_5: 6, div_4: 7, div_3: 8, div_2: 9, div_1: 10 };
+let div1Buildings;
 for (const [key, expected] of Object.entries(expectedCounts)) {
   const resolved = resolveDivision(key);
   assert.equal(resolved.size, expected, `${key} expected ${expected} buildings, got ${resolved.size}`);
+  if (key === 'div_1') div1Buildings = resolved;
   console.log(`[INHERITANCE OK] ${key} => ${resolved.size} buildings`);
 }
+
+// 3b. Validate art_pipeline_manifest.json and building coverage (closes A3)
+const manifestPath = path.join(configDir, 'art_pipeline_manifest.json');
+const { data: manifest, hasBom: manifestHasBom } = readJson(manifestPath);
+assert.equal(manifestHasBom, false, 'art_pipeline_manifest.json must not have UTF-8 BOM');
+const validateArt = validators.get('art_pipeline.schema.json');
+if (!validateArt(manifest)) {
+  console.error('[MANIFEST FAIL] art_pipeline_manifest.json:', JSON.stringify(validateArt.errors, null, 2));
+  process.exit(1);
+}
+const manifestByKey = new Map();
+for (const entry of manifest.buildings) {
+  assert.ok(!manifestByKey.has(entry.modelKey), `Duplicate building in manifest: ${entry.modelKey}`);
+  manifestByKey.set(entry.modelKey, entry);
+  assert.ok(
+    entry.maxTriangles <= manifest.budgets.maxTrianglesPerBuilding,
+    `${entry.modelKey} exceeds maxTrianglesPerBuilding (${entry.maxTriangles} > ${manifest.budgets.maxTrianglesPerBuilding})`,
+  );
+  if (entry.modelKey === 'TorreBastion') {
+    assert.equal(entry.isHq, true, 'TorreBastion must have isHq=true per decision A4');
+  } else {
+    assert.equal(entry.isHq, false, `${entry.modelKey} must have isHq=false`);
+  }
+  const diskPath = path.join(root, manifest.assetRoot, entry.glbPath);
+  if (entry.assetStatus === 'PLACEHOLDER') {
+    assert.equal(entry.existsOnDisk, false, `${entry.modelKey} placeholder must set existsOnDisk=false`);
+  }
+  if (entry.existsOnDisk) {
+    assert.equal(fs.existsSync(diskPath), true, `Missing asset claimed on disk: ${diskPath}`);
+  }
+}
+for (const [modelKey, def] of div1Buildings.entries()) {
+  assert.ok(manifestByKey.has(modelKey), `Building ${modelKey} from div_1..5 missing in art_pipeline_manifest.json`);
+  if (def.aura) {
+    const auraEntry = manifest.divisionAuras.find((a) => a.modelKey === modelKey);
+    assert.ok(auraEntry, `Aura building ${modelKey} missing in manifest.divisionAuras`);
+    assert.equal(auraEntry.auraType, def.aura.type);
+    assert.ok(Math.abs(auraEntry.auraValue - def.aura.value) < 1e-9, `Aura value mismatch for ${modelKey}`);
+  }
+}
+for (const shared of manifest.sharedClubAssets ?? []) {
+  const sharedPath = path.join(root, manifest.assetRoot, shared.relativePath);
+  if (shared.existsOnDisk) {
+    assert.equal(fs.existsSync(sharedPath), true, `Missing sharedClubAsset on disk: ${sharedPath}`);
+  }
+}
+console.log(
+  `[MANIFEST OK] art_pipeline_manifest.json (${manifest.buildings.length} buildings, ${manifest.divisionAuras.length} auras, ${(manifest.sharedClubAssets ?? []).length} verified shared assets)`,
+);
 
 // 4. Negative schema checks (fail-closed invariants)
 const rewards = seeds.get('rewards_season.json');
@@ -164,9 +215,27 @@ assert.equal(
   false,
   'Must reject division mixing extends + buildings',
 );
-console.log('[NEGATIVE TESTS OK] 5/5 invariant violations rejected');
+assert.equal(
+  validateArt({
+    ...manifest,
+    physicsPolicy: { ...manifest.physicsPolicy, rigidBodiesAllowed: true },
+  }),
+  false,
+  'Must reject physicsPolicy.rigidBodiesAllowed=true',
+);
+assert.equal(
+  validateArt({
+    ...manifest,
+    buildings: manifest.buildings.map((b, i) =>
+      i === 0 ? { ...b, damageStates: ['INTACT', 'DAMAGED', 'DESTROYED'] } : b,
+    ),
+  }),
+  false,
+  'Must reject missing CRITICAL damage state',
+);
+console.log('[NEGATIVE TESTS OK] 7/7 invariant violations rejected');
 
 if (bomFiles.length > 0) {
   console.log(`[AUDIT NOTE] ${bomFiles.length}/9 seed JSON files contain UTF-8 BOM: ${bomFiles.join(', ')}`);
 }
-console.log('ALL_SCHEMA_VALIDATIONS_OK (6 schemas, 9 seeds, 5 inheritance levels, 5 negative checks)');
+console.log('ALL_SCHEMA_VALIDATIONS_OK (6 schemas, 9 seeds + art manifest, 5 inheritance levels, 7 negative checks)');

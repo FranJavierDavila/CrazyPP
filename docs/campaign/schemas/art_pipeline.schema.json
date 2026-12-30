@@ -4,7 +4,16 @@
   "title": "Campaign 3D Art Pipeline Manifest v1.2.0",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "assetRoot", "compression", "budgets", "buildings"],
+  "required": [
+    "version",
+    "assetRoot",
+    "compression",
+    "budgets",
+    "physicsPolicy",
+    "buildings",
+    "divisionAuras",
+    "lockFeedback"
+  ],
   "properties": {
     "version": {
       "type": "string",
@@ -37,17 +46,43 @@
         "maxVramMbQuest3": { "type": "number", "exclusiveMinimum": 0 }
       }
     },
+    "physicsPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mode", "colliders", "rigidBodiesAllowed"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["NONE", "LIGHTWEIGHT_BOUNDS"] },
+        "colliders": { "type": "string", "enum": ["NONE", "AABB_ONLY"] },
+        "rigidBodiesAllowed": { "const": false }
+      }
+    },
     "buildings": {
       "type": "array",
       "minItems": 1,
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["modelKey", "glbPath", "footprintCells", "damageStates"],
+        "required": [
+          "modelKey",
+          "glbPath",
+          "isHq",
+          "introducedInDivision",
+          "assetStatus",
+          "existsOnDisk",
+          "maxTriangles",
+          "footprintCells",
+          "damageStates",
+          "damageStateVisuals"
+        ],
         "properties": {
           "modelKey": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
           "glbPath": { "type": "string", "pattern": "\\.glb$" },
           "variant": { "type": "string", "minLength": 1 },
+          "isHq": { "type": "boolean" },
+          "introducedInDivision": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "assetStatus": { "type": "string", "enum": ["PLACEHOLDER", "READY"] },
+          "existsOnDisk": { "type": "boolean" },
+          "maxTriangles": { "type": "integer", "minimum": 100 },
           "footprintCells": {
             "type": "object",
             "additionalProperties": false,
@@ -59,12 +94,120 @@
           },
           "damageStates": {
             "type": "array",
-            "minItems": 3,
+            "minItems": 4,
             "uniqueItems": true,
-            "items": { "type": "string", "enum": ["INTACT", "DAMAGED", "DESTROYED"] }
+            "items": {
+              "type": "string",
+              "enum": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"]
+            }
+          },
+          "damageStateVisuals": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["intact", "damaged", "critical", "destroyed"],
+            "properties": {
+              "intact": { "$ref": "#/definitions/damageStateVisual" },
+              "damaged": { "$ref": "#/definitions/damageStateVisual" },
+              "critical": { "$ref": "#/definitions/damageStateVisual" },
+              "destroyed": { "$ref": "#/definitions/damageStateVisual" }
+            }
+          },
+          "placeholderGeometry": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["primitive", "scale", "accentHex"],
+            "properties": {
+              "primitive": {
+                "type": "string",
+                "enum": ["BOX", "CYLINDER", "TOWER", "WALL", "DOME", "PYRAMID"]
+              },
+              "scale": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": { "type": "number", "exclusiveMinimum": 0 }
+              },
+              "accentHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+            }
           },
           "bannerSocket": { "type": "string", "minLength": 1 }
         }
+      }
+    },
+    "divisionAuras": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "modelKey",
+          "introducedInDivision",
+          "auraType",
+          "auraValue",
+          "colorHex",
+          "radiusCells",
+          "pulseHz",
+          "shaderMode"
+        ],
+        "properties": {
+          "modelKey": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_]*$" },
+          "introducedInDivision": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "auraType": { "const": "ADJACENT_MITIGATION_PCT" },
+          "auraValue": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+          "colorHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "radiusCells": { "type": "number", "exclusiveMinimum": 0 },
+          "pulseHz": { "type": "number", "minimum": 0, "maximum": 5 },
+          "shaderMode": { "type": "string", "enum": ["UNLIT_ADDITIVE", "RIM_LIGHT"] }
+        }
+      }
+    },
+    "lockFeedback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ACTIVE", "RECONNECT_HOLD", "SALVO_GRACE"],
+      "properties": {
+        "ACTIVE": { "$ref": "#/definitions/lockVisual" },
+        "RECONNECT_HOLD": { "$ref": "#/definitions/lockVisual" },
+        "SALVO_GRACE": { "$ref": "#/definitions/lockVisual" }
+      }
+    },
+    "sharedClubAssets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["assetKey", "relativePath", "assetStatus", "existsOnDisk"],
+        "properties": {
+          "assetKey": { "type": "string", "minLength": 1 },
+          "relativePath": { "type": "string", "minLength": 1 },
+          "assetStatus": { "type": "string", "enum": ["PLACEHOLDER", "READY"] },
+          "existsOnDisk": { "type": "boolean" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "damageStateVisual": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tintHex", "emissiveIntensity", "fxTag"],
+      "properties": {
+        "tintHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "emissiveIntensity": { "type": "number", "minimum": 0, "maximum": 5 },
+        "fxTag": { "type": "string", "minLength": 1 }
+      }
+    },
+    "lockVisual": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["colorHex", "pulseHz", "reticleStyle", "labelEs", "labelEn"],
+      "properties": {
+        "colorHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+        "pulseHz": { "type": "number", "minimum": 0, "maximum": 6 },
+        "reticleStyle": { "type": "string", "minLength": 1 },
+        "labelEs": { "type": "string", "minLength": 1 },
+        "labelEn": { "type": "string", "minLength": 1 }
       }
     }
   }

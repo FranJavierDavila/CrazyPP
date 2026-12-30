@@ -63,7 +63,7 @@ Timezone rule: business windows in `Europe/Madrid`; all persisted timestamps and
 
 ---
 
-## 3. Final Deliverables Status (All 4 Phases)
+## 3. Final Deliverables Status (Phases 1 to 8)
 - **Phase 1 (`ee3fb76c`) — PASS:**
   - `docs/campaign/schemas/*.schema.json` (6 draft-07 schemas)
   - `tests/campaign/validate-schemas.mjs` (`ALL_SCHEMA_VALIDATIONS_OK`: 6 schemas, 9 seeds, 5 inheritance levels, 5 negative checks)
@@ -74,15 +74,43 @@ Timezone rule: business windows in `Europe/Madrid`; all persisted timestamps and
   - `src/campaign/computeAttackResolution.ts` (pure, deterministic, client+server shareable, A4/A6 confirmed formulas, `CEIL`, 28% cap, 25% floor, bot targeting + fallbacks, cosmetic-only microAim)
   - `src/campaign/sqliteTypes.ts` (`node:sqlite` typed wrapper, WAL, FK, busy timeout)
   - `src/campaign/commitSiegeAttackTx.ts` (`BEGIN IMMEDIATE`, optimistic `version`, idempotency replay, lock reaper, atomic `closeSiegeTx`)
-- **Phase 3 — PASS:**
+- **Phase 3 (`62851ee2`) — PASS:**
   - `tests/campaign/campaign-v1.2.acceptance.test.ts` (ruleset DST 38h/39h/40h, combat curve, morale, rewards, inheritance, reconnect hold)
   - `tests/campaign/worker-resolving-contention.test.ts` (multi-connection SQLite WAL contention, triggers, idempotent replay, expiry reclamation, atomic close)
-- **Phase 4 — PASS:**
+- **Phase 4 (`a7a089e6`) — PASS:**
   - `src/campaign/reconnectHoldController.ts` (all 5 `ruleset.json` timers, absolute non-extendable `hardLockCeilingSeconds = 90s`)
   - `docs/campaign/contracts/ws-events-v1.2.md` (complete WS event contract, UTC envelopes, error codes, state diagram, Hub/VR alignment)
+- **Phase 5 (`579aae6d`) — PASS:**
+  - `docs/campaign/CONTEXT_HANDOFF.md` verified tracked (`37bf4666`)
+  - `src/campaign/sharedTypes.ts` (zero Node runtime imports, Hub alignment, A11 `SALVO_GRACE` persistence bridge, full WS envelope types)
+- **Phase 6 (`c0605f0a`) — PASS:**
+  - `docs/campaign/schemas/art_pipeline.schema.json` extended (`physicsPolicy`, `CRITICAL` damage state, `divisionAuras`, `lockFeedback`, `sharedClubAssets`)
+  - `config/campaign/v1.2.0/art_pipeline_manifest.json` (UTF-8 no BOM, all 10 buildings honestly marked `PLACEHOLDER`/`existsOnDisk: false`, 7 verified on-disk shared club assets)
+  - `tests/campaign/validate-schemas.mjs` (`ALL_SCHEMA_VALIDATIONS_OK`: 6 schemas, 9 seeds + art manifest, 5 inheritance levels, 7 negative checks)
+- **Phase 7 (`178fae5c`) — PASS:**
+  - `src/campaign/server/campaignWsHandlers.ts`, `campaignScheduler.ts`, `campaignService.ts`
+  - `server/src/campaignBridge.ts` + feature flag `CAMPAIGN_V1_2_ENABLED` (**OFF by default**) in `server/src/config.ts`, `server/src/ws/gateway.ts`, `server/src/index.ts`
+  - `tests/campaign/server-integration.test.ts` (full WS lifecycle, idempotent retry, DST 38h/39h/40h, feature flag check)
+- **Phase 8 — PASS:**
+  - `src/campaign/client/campaignClientState.ts` & `src/campaign/client/campaignPreview.ts` (zero `node:*` runtime imports, browser/WebXR safe)
+  - `docs/campaign/CLIENT_INTEGRATION.md` (non-invasive Hub UI, `ClubRoomScene`, and Quest 3 mount points)
+  - `tests/campaign/client-state.test.ts`
 
 ## 4. Residual Notes / Future Integration
 - **A1 cleanup:** seed JSON files in `config/campaign/v1.2.0/` still contain UTF-8 BOM (handled cleanly by `configLoader.ts` and `validate-schemas.mjs`).
-- **A3:** `art_pipeline.schema.json` awaits a concrete campaign 3D asset manifest JSON.
+- **A3 art production:** `art_pipeline_manifest.json` is validated and complete; all 10 building `.glb` meshes remain `assetStatus: "PLACEHOLDER"` / `existsOnDisk: false` until 3D modeling/KTX2/meshopt export completes.
+- **A11:** `SALVO_GRACE` mapped losslessly to SQLite `('RECONNECT_HOLD', salvo_grace_until_utc != NULL)` via `sharedTypes.ts`.
+- **A12:** `server/` keeps dynamic `pathToFileURL` loading in `server/src/campaignBridge.ts` behind `CAMPAIGN_V1_2_ENABLED` (OFF by default). Pre-existing `server/` baseline `@types/three` errors (`Vector3`/`Quaternion` in `tableSim.ts` & `test/**`) remain untouched.
+- **Residual `pg` / `@types/pg`:** present locally under `node_modules/` only; absent from `package.json` / `package-lock.json` (not pruned to avoid disturbing offline `node_modules` / truncated `csstype`).
 - **Root `tsconfig.json` note:** repo root `node_modules/csstype/index.d.ts(11697,32)` has a pre-existing syntax truncation unrelated to campaign code; campaign files typecheck cleanly with `tsc --noEmit --strict ... --types node` (exit 0).
 - **Future PostgreSQL/Neon port:** if the project later migrates off SQLite, `db/migrations/2026_v1_2_campaign.sql` can be re-ported to `TIMESTAMPTZ` + `SELECT ... FOR UPDATE` keeping all table/column names and pure resolution logic (`computeAttackResolution.ts`, `reconnectHoldController.ts`) completely unchanged.
+
+## 5. Manual QA Checklist for Meta Quest 3 (Pre-Merge to `main`)
+- [ ] **Feature flag OFF regression check:** Boot real server with `CAMPAIGN_V1_2_ENABLED` unset/false; confirm normal 1v1 PvP matchmaking, ball physics, scoreboard, and Hub Club room behave identically to `main`.
+- [ ] **Feature flag ON smoke test:** Boot staging server with `CAMPAIGN_V1_2_ENABLED=true` and isolated `CAMPAIGN_V1_2_DB_PATH`; verify `campaign.siege.subscribe` returns immutable `rulesetSnapshot` and frozen morale.
+- [ ] **WebXR performance budget (Quest 3 & Quest 2):** Confirm strategy board stays within `maxDrawCallsPerBoard = 32`, `maxTrianglesPerBuilding <= 1800`, `maxVramMbQuest2 <= 48 MB`, `maxVramMbQuest3 <= 72 MB`, and `rigidBodiesAllowed = false` with stable frame pacing (72/90 Hz).
+- [ ] **Visual states & auras:** Verify placeholder primitives (and final `.glb` meshes once ready) transition cleanly across `INTACT`, `DAMAGED`, `CRITICAL` (`<= 35%`), and `DESTROYED`; confirm aura rings (`MurallaExterior`, `TorreArcana`, `SantuarioReal`) render without shadow-map cost or Z-fighting.
+- [ ] **Lock, heartbeat & headset sleep/wake:** Confirm `2500 ms` heartbeat keeps lock `ACTIVE`; trigger Wi-Fi drop / headset sleep to verify `RECONNECT_HOLD` (`10 s`) and `SALVO_GRACE` (`18 s`) reticle countdowns and that `hardLockCeilingSeconds` (`90 s`) never extends on reconnect.
+- [ ] **Idempotent retry:** Drop packet immediately after firing `campaign.attack.commit`, resend with same `idempotencyKey`, and verify `idempotentReplay: true` with zero duplicate damage or points.
+- [ ] **Damage preview parity:** Confirm client preview (`authoritative: false`) matches server commit damage (`CEIL`), flags 28% mitigation cap, 25% minimum floor, disabled `defenderEnergy` vs `SUBSTITUTE_BOT`, and cosmetic-only `optionalMicroAim`.
+- [ ] **Europe/Madrid DST display:** Confirm UI displays `FRI 23:59`, `SAT 00:00`, `SUN 15:00` correctly in `Europe/Madrid` (38 h spring, 39 h standard, 40 h autumn) while wire/DB payloads remain UTC ISO-8601.

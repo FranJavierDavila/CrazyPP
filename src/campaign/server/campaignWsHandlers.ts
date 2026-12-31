@@ -10,6 +10,8 @@ import {
   withImmediateTx,
 } from '../commitSiegeAttackTx.ts';
 import { ReconnectHoldController } from '../reconnectHoldController.ts';
+import type { CampaignAuthVerifier } from './campaignAuth.ts';
+import { savePrepLayoutTx } from './campaignLeagueOrchestrator.ts';
 import {
   buildDeterministicCatapultSalvo,
   fromPersistedLockState,
@@ -17,6 +19,7 @@ import {
   toPersistedLockState,
   type ActiveLockSnapshot,
   type AttackCommittedPayload,
+  type BuildingPlacementSlot,
   type CampaignServerEvent,
   type CampaignWsErrorCode,
   type CatapultSalvoPayload,
@@ -40,12 +43,14 @@ function isNonEmptyString(v: unknown): v is string {
 export interface CampaignWsHandlersOptions {
   db: SqliteDatabaseLike;
   clock?: () => Date;
+  authVerifier?: CampaignAuthVerifier;
   onBroadcast?: (siegeId: string, event: CampaignServerEvent) => void;
 }
 
 export class CampaignWsHandlers {
   private readonly db: SqliteDatabaseLike;
   private readonly clock: () => Date;
+  private readonly authVerifier?: CampaignAuthVerifier;
   private readonly onBroadcast?: (siegeId: string, event: CampaignServerEvent) => void;
   private readonly controllers = new Map<string, ReconnectHoldController>();
   private readonly clientLocks = new Map<string, Set<string>>();
@@ -64,6 +69,7 @@ export class CampaignWsHandlers {
   constructor(opts: CampaignWsHandlersOptions) {
     this.db = opts.db;
     this.clock = opts.clock ?? (() => new Date());
+    this.authVerifier = opts.authVerifier;
     this.onBroadcast = opts.onBroadcast;
   }
 
@@ -388,6 +394,23 @@ export class CampaignWsHandlers {
           if (!siegeRow) {
             return [this.makeError(siegeId, 'INVALID_PAYLOAD', `Siege not found: ${siegeId}`, false, tsUtc)];
           }
+          if (this.authVerifier) {
+            const auth = this.authVerifier.authorizeActor({
+              siegeId,
+              clubId: payload.attackerClubId,
+              executorKind: payload.executorKind as ExecutorKind,
+              executorId: payload.executorId,
+              action: 'LOCK_ACQUIRE',
+              nowUtc: tsUtc,
+            });
+            if (!auth.ok) {
+              return [
+                this.makeError(siegeId, 'UNAUTHORIZED', auth.reason, false, tsUtc, {
+                  buildingId: payload.buildingId,
+                }),
+              ];
+            }
+          }
           const rs = JSON.parse(String(siegeRow.ruleset_snapshot)) as RulesetSnapshot;
 
           const acquired = acquireBuildingLockTx(this.db, {
@@ -667,6 +690,29 @@ export class CampaignWsHandlers {
               ),
             ];
           }
+          if (this.authVerifier) {
+            const lockRow = this.db
+              .prepare('SELECT attacker_club_id FROM campaign_building_locks WHERE lock_id = ?')
+              .get(payload.lockId);
+            if (lockRow) {
+              const auth = this.authVerifier.authorizeActor({
+                siegeId,
+                clubId: String(lockRow.attacker_club_id),
+                executorKind: payload.executorKind as ExecutorKind,
+                executorId: payload.executorId,
+                action: 'CATAPULT_CHARGE',
+                nowUtc: tsUtc,
+              });
+              if (!auth.ok) {
+                return [
+                  this.makeError(siegeId, 'UNAUTHORIZED', auth.reason, false, tsUtc, {
+                    buildingId: payload.buildingId,
+                    lockId: payload.lockId,
+                  }),
+                ];
+              }
+            }
+          }
           const chargingEv = makeCampaignEnvelope(
             'campaign.catapult.charging',
             siegeId,
@@ -705,6 +751,20 @@ export class CampaignWsHandlers {
                 tsUtc,
               ),
             ];
+          }
+
+          if (this.authVerifier) {
+            const auth = this.authVerifier.authorizeActor({
+              siegeId,
+              clubId: payload.attackerClubId,
+              executorKind: payload.executorKind as ExecutorKind,
+              executorId: payload.executorId,
+              action: 'ATTACK_COMMIT',
+              nowUtc: tsUtc,
+            });
+            if (!auth.ok) {
+              return [this.makeError(siegeId, 'UNAUTHORIZED', auth.reason, false, tsUtc)];
+            }
           }
 
           const buildingId =
@@ -838,6 +898,87 @@ export class CampaignWsHandlers {
             return [ev, salvoEv];
           }
           return [ev];
+        }
+
+        case 'campaign.layout.update': {
+          if (
+            !isNonEmptyString(payload.clubId) ||
+            !isNonEmptyString(payload.playerId) ||
+            !Array.isArray(payload.placements) ||
+            payload.placements.length === 0
+          ) {
+            return [
+              this.makeError(
+                siegeId,
+                'INVALID_PAYLOAD',
+                'campaign.layout.update requires clubId, playerId, and non-empty placements array',
+                false,
+                tsUtc,
+              ),
+            ];
+          }
+          const placements: BuildingPlacementSlot[] = [];
+          for (const item of payload.placements) {
+            if (
+              !isPlainObject(item) ||
+              typeof item.slotIndex !== 'number' ||
+              !Number.isInteger(item.slotIndex) ||
+              item.slotIndex < 0 ||
+              !isNonEmptyString(item.modelKey) ||
+              typeof item.posX !== 'number' ||
+              !Number.isFinite(item.posX) ||
+              typeof item.posZ !== 'number' ||
+              !Number.isFinite(item.posZ)
+            ) {
+              return [
+                this.makeError(
+                  siegeId,
+                  'INVALID_PAYLOAD',
+                  'Each placement requires integer slotIndex, modelKey, finite posX, and finite posZ',
+                  false,
+                  tsUtc,
+                ),
+              ];
+            }
+            placements.push({
+              slotIndex: item.slotIndex,
+              modelKey: item.modelKey,
+              posX: item.posX,
+              posZ: item.posZ,
+            });
+          }
+          if (this.authVerifier) {
+            const auth = this.authVerifier.authorizeActor({
+              siegeId,
+              clubId: payload.clubId,
+              executorKind: 'HUMAN',
+              executorId: payload.playerId,
+              action: 'LAYOUT_UPDATE',
+              nowUtc: tsUtc,
+            });
+            if (!auth.ok) {
+              return [this.makeError(siegeId, 'UNAUTHORIZED', auth.reason, false, tsUtc)];
+            }
+          }
+          const saved = savePrepLayoutTx(this.db, {
+            siegeId,
+            clubId: payload.clubId,
+            playerId: payload.playerId,
+            placements,
+            nowUtc: tsUtc,
+          });
+          const layoutEv = makeCampaignEnvelope(
+            'campaign.layout.updated',
+            siegeId,
+            {
+              clubId: payload.clubId,
+              placements: saved.placements,
+              updatedAtUtc: saved.updatedAtUtc,
+            },
+            tsUtc,
+          );
+          this.broadcast(siegeId, layoutEv);
+          return [layoutEv];
         }
 
         default:

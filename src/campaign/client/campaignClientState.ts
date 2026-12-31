@@ -4,6 +4,7 @@ import {
   type ActiveLockSnapshot,
   type AttackCommittedPayload,
   type BuildingDamageVisualState,
+  type BuildingPlacementSlot,
   type CampaignBuildingId,
   type CampaignClubId,
   type CampaignDivision,
@@ -62,6 +63,7 @@ export interface CampaignClientState {
   buildingsById: Readonly<Record<CampaignBuildingId, ClientBuildingView>>;
   activeLocksById: Readonly<Record<CampaignLockId, ClientLockView>>;
   activeSalvosById: Readonly<Record<string, ClientSalvoView>>;
+  prepLayoutsByClub: Readonly<Record<CampaignClubId, ReadonlyArray<BuildingPlacementSlot>>>;
   catapultPhase: CatapultSalvoPhase;
   lastResolvedSalvoId: string | null;
   attackHistory: ReadonlyArray<AttackCommittedPayload>;
@@ -109,6 +111,7 @@ export function createInitialCampaignClientState(
     buildingsById: {},
     activeLocksById: {},
     activeSalvosById: {},
+    prepLayoutsByClub: {},
     catapultPhase: 'IDLE',
     lastResolvedSalvoId: null,
     attackHistory: [],
@@ -351,6 +354,19 @@ export function reduceCampaignServerEvent(
         activeSalvosById: nextSalvos,
         catapultPhase: hasMore ? 'IN_FLIGHT' : 'IMPACT',
         lastResolvedSalvoId: p.salvoId,
+        lastEventTsUtc: event.tsUtc,
+      };
+    }
+
+    case 'campaign.layout.updated': {
+      const p = event.payload;
+      return {
+        ...state,
+        prepLayoutsByClub: {
+          ...state.prepLayoutsByClub,
+          [p.clubId]: p.placements.map((item) => ({ ...item })),
+        },
+        lastError: null,
         lastEventTsUtc: event.tsUtc,
       };
     }

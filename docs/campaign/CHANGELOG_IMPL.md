@@ -100,10 +100,15 @@ Timezone rule: business windows in `Europe/Madrid`; all persisted timestamps and
   - **A12 packaging hardening:** made `configLoader.ts`, `sqliteTypes.ts`, and `server/src/campaignBridge.ts` CWD-independent with explicit `CAMPAIGN_V1_2_ROOT` override support.
   - **Real server smoke test:** added `server/test/unit/campaign-bridge.smoke.test.ts` booting real `startServer` with `CAMPAIGN_V1_2_ENABLED=true` against a temporary disk SQLite file and verifying siege + `RECONNECT_HOLD` lock persistence across full restart. Fixed shutdown ordering race (`gateway.close()` before `campaignBridge?.stop()` in `server/src/index.ts` + `stopped` guard in `server/src/campaignBridge.ts`) caught by the smoke test.
   - **PR Draft:** added `docs/campaign/PR_DRAFT_v1.2.md`.
-- **Phase 11 — PASS (Catapult Salvo Mechanic & 3D Pipeline):**
+- **Phase 11 (`b721a452`) — PASS (Catapult Salvo Mechanic & 3D Pipeline):**
   - Extended `art_pipeline.schema.json` and `art_pipeline_manifest.json` with `siegeUnits` (`catapult_siege_v1`, honestly marked `PLACEHOLDER`/`existsOnDisk: false`, `<= 2200` LOD0 / `<= 1100` LOD1, `fire_salvo` `0.75 s` non-looping, `rigidBodiesAllowed: false`, 12-slot projectile pool). Added Section 7 to `docs/campaign/ART_BUILD_SPEC_v1.2.md` and 2 negative checks in `validate-schemas.mjs` (`9/9`).
   - Added deterministic salvo lifecycle (`IDLE → CHARGING → FIRING → IN_FLIGHT → IMPACT`, `600..900 ms`) across `sharedTypes.ts`, `campaignWsHandlers.ts`, `campaignScheduler.ts`, `ws-events-v1.2.md`, `campaignClientState.ts`, `campaignPreview.ts`, and `src/campaign/client/catapultTrajectory.ts`.
   - Preserved A11 resilience (disconnect during `IN_FLIGHT` auto-enters `SALVO_GRACE` without cancelling the committed salvo; `salvo_resolved` still emits at `impactAtUtc`) and idempotency (duplicate `idempotencyKey` never triggers a second `salvo_launched`).
+- **Phase 12 — PASS (WS Auth, League Orchestrator, VR Bridge & Hub Mounting):**
+  - Added `campaign_club_layouts` (9th idempotent SQLite table) for MON–FRI editable layouts locked at `freeze_at_utc`.
+  - Added `src/campaign/server/campaignAuth.ts` (`SqliteMembershipAuthVerifier` enforcing club membership + anti-mercenary grace window) and `src/campaign/server/campaignLeagueOrchestrator.ts` (odd-club NPC bye pairing, standings/promotions/relegations, A8 weekly 1500 VR XP aggregate cap with `competitive_effect = 0`, prep layout save/load).
+  - Added browser/WebXR-safe `src/campaign/client/vrCampaignBridge.ts` (2.5 s heartbeat, retry with stable `idempotencyKey`, sleep/wake resume, parabolic projectile sampling).
+  - Mounted `"Campaña"` tab in `hub/src/components/sections/ClubRoomView.tsx` via `ClubCampaignPanel.tsx` + `hub/src/lib/campaign-adapter.ts` and reusable parabolic salvo preview in `hub/src/scene/ClubRoomScene.ts` (`NEXT_PUBLIC_CAMPAIGN_V1_2_ENABLED` OFF by default).
 
 ## 4. Residual Notes / Future Integration
 - **A1 cleanup:** seed JSON files in `config/campaign/v1.2.0/` still contain UTF-8 BOM (handled cleanly by `configLoader.ts` and `validate-schemas.mjs`).

@@ -42,7 +42,8 @@ Implementación completa de extremo a extremo de la **Campaña de Clubs v1.2.0**
 - `454eae7c` — `test(campaign): harden salvo-grace contention, bridge check and pr draft`
 - `7c6b9269` — `docs(campaign): add quest3 qa runbook and finalize pr draft`
 - `8b72c1fb` — `Merge branch 'main' into feat/club-campaign-v1-2` *(alineación limpia con `d02d82fa` `3.19.34-NETFIX6` sin conflictos)*
-- *(Post-Fase 10)* — `docs(campaign): add quest3 qa results template and v1.2 art build spec`
+- `b721a452` — `feat(campaign): add catapult salvo mechanic, ws contract and 3d spec`
+- *(Fase 12)* — WS auth (`SqliteMembershipAuthVerifier`), league orchestrator (`campaignLeagueOrchestrator.ts`, A8 weekly 1500 VR XP cap), `campaign_club_layouts` (9ª tabla SQLite), `vrCampaignBridge.ts` y montaje real en el Hub (`ClubCampaignPanel.tsx` + `campaign-adapter.ts` + preview 3D de catapulta en `ClubRoomScene.ts`, `NEXT_PUBLIC_CAMPAIGN_V1_2_ENABLED` apagado por defecto).
 
 *(Nota de auditoría: tras el merge limpio `8b72c1fb`, `git diff --name-only main..HEAD` contiene **0** cambios en `public/`, `.env*` o `package*.json`.)*
 

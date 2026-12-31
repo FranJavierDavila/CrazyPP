@@ -319,4 +319,23 @@ CREATE INDEX IF NOT EXISTS ix_campaign_rewards_player_season
   ON campaign_season_rewards (player_id, season_id)
   WHERE player_id IS NOT NULL;
 
+-- ----------------------------------------------------------------------------
+-- 9. Editable Pre-Siege Club Layouts (unlocked MON-FRI, frozen at freeze_at_utc)
+-- ----------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS campaign_club_layouts (
+  siege_id              TEXT NOT NULL REFERENCES campaign_sieges (siege_id) ON DELETE CASCADE,
+  club_id               TEXT NOT NULL,
+  slot_index            INTEGER NOT NULL CHECK (slot_index >= 0),
+  model_key             TEXT NOT NULL,
+  pos_x                 REAL NOT NULL CHECK (pos_x >= -0.56 AND pos_x <= 0.56),
+  pos_z                 REAL NOT NULL CHECK (pos_z >= -0.84 AND pos_z <= -0.10),
+  updated_by_player_id  TEXT NOT NULL,
+  updated_at_utc        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  PRIMARY KEY (siege_id, club_id, slot_index)
+);
+
+CREATE INDEX IF NOT EXISTS ix_campaign_layouts_siege_club
+  ON campaign_club_layouts (siege_id, club_id);
+
 COMMIT;

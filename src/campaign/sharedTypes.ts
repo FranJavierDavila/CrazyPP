@@ -229,6 +229,25 @@ export interface SiegeSubscribePayload {
   siegeId: CampaignSiegeId;
 }
 
+export interface BuildingPlacementSlot {
+  slotIndex: number;
+  modelKey: string;
+  posX: number;
+  posZ: number;
+}
+
+export interface LayoutUpdatePayload {
+  clubId: CampaignClubId;
+  playerId: CampaignPlayerId;
+  placements: BuildingPlacementSlot[];
+}
+
+export interface LayoutUpdatedPayload {
+  clubId: CampaignClubId;
+  placements: BuildingPlacementSlot[];
+  updatedAtUtc: UtcIsoString;
+}
+
 export interface CatapultChargePayload {
   lockId: CampaignLockId;
   buildingId: CampaignBuildingId;
@@ -243,7 +262,8 @@ export type CampaignClientEvent =
   | CampaignWsEnvelope<'campaign.attack.commit', AttackCommitPayload>
   | CampaignWsEnvelope<'campaign.reconnect.resume', ReconnectResumePayload>
   | CampaignWsEnvelope<'campaign.siege.subscribe', SiegeSubscribePayload>
-  | CampaignWsEnvelope<'campaign.catapult.charge', CatapultChargePayload>;
+  | CampaignWsEnvelope<'campaign.catapult.charge', CatapultChargePayload>
+  | CampaignWsEnvelope<'campaign.layout.update', LayoutUpdatePayload>;
 
 // ----------------------------------------------------------------------------
 // Server -> Client Event Payloads
@@ -395,6 +415,7 @@ export type CampaignServerEvent =
   | CampaignWsEnvelope<'campaign.catapult.charging', CatapultChargingPayload>
   | CampaignWsEnvelope<'campaign.catapult.salvo_launched', CatapultSalvoPayload>
   | CampaignWsEnvelope<'campaign.catapult.salvo_resolved', CatapultSalvoResolvedPayload>
+  | CampaignWsEnvelope<'campaign.layout.updated', LayoutUpdatedPayload>
   | CampaignWsEnvelope<'campaign.siege.closed', SiegeClosedPayload>
   | CampaignWsEnvelope<'campaign.error', CampaignErrorPayload>;
 

@@ -29,6 +29,7 @@ Backend persistence target: SQLite (`db/migrations/2026_v1_2_campaign.sql`, `nod
 | `campaign.lock.release` | Release lock voluntarily without firing | `{ lockId, buildingId }` |
 | `campaign.attack.commit` | Submit authoritative attack resolution (idempotent) | `{ idempotencyKey, buildingId, lockId?, attackerClubId, defenderClubId, executorKind, executorId, attackerEnergy, optionalMicroAim? }` |
 | `campaign.catapult.charge` | Signal catapult arm charging on an owned lock (pure presentation cue) | `{ lockId, buildingId, executorKind, executorId }` |
+| `campaign.layout.update` | Save club building placements during MON–FRI prep window (before `freezeAtUtc`) | `{ clubId, playerId, placements: [{ slotIndex, modelKey, posX, posZ }] }` |
 | `campaign.reconnect.resume` | Resume a lock currently in `RECONNECT_HOLD` or `SALVO_GRACE` | `{ lockId, buildingId, executorId }` |
 | `campaign.siege.subscribe` | Subscribe to real-time siege board diffs | `{ siegeId }` |
 
@@ -51,6 +52,7 @@ Backend persistence target: SQLite (`db/migrations/2026_v1_2_campaign.sql`, `nod
 | `campaign.catapult.charging` | Catapult entered `CHARGING` phase for a valid lock | `{ lockId, buildingId, executorKind, executorId, phase: "CHARGING", chargingAtUtc }` |
 | `campaign.catapult.salvo_launched` | Deterministic catapult salvo launched (`HUMAN`, `WILDCARD_BOT`, or `SUBSTITUTE_BOT`); never duplicated on idempotent retry | `{ salvoId, attackId, idempotencyKey, attackerType, attackerClubId, targetBuildingId, originAnchor, targetAnchor, flightDurationMs, arcHeightM, shotsFired, launchAtUtc, impactAtUtc, phase: "IN_FLIGHT" }` |
 | `campaign.catapult.salvo_resolved` | Authoritative impact resolution emitted when `impactAtUtc` elapses (fires even if client disconnected during `IN_FLIGHT`) | `{ salvoId, attackId, idempotencyKey, attackerType, targetBuildingId, phase: "IMPACT", effectiveDamage, hpBefore, hpAfter, buildingDestroyed, pointsAwarded, impactAtUtc, resolvedAtUtc }` |
+| `campaign.layout.updated` | Broadcast updated club prep layout while siege is `SCHEDULED` and `< freezeAtUtc` | `{ clubId, placements, updatedAtUtc }` |
 | `campaign.siege.closed` | Siege finalized atomically | `{ siegeId, status: "CLOSED", attackerPoints, defenderPoints, winnerClubId, expiredLocks, closedAtUtc }` |
 | `campaign.error` | Typed rejection | `{ code, message, retryable, buildingId?, lockId? }` |
 

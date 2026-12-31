@@ -36,8 +36,8 @@ try {
     .all()
     .map((r) => r.name);
   console.log(`[SCHEMA TABLES] count=${tables.length} tables=${tables.join(',')}`);
-  if (tables.length !== 8) {
-    throw new Error(`Expected 8 campaign_% tables, found ${tables.length}`);
+  if (tables.length !== 9) {
+    throw new Error(`Expected 9 campaign_% tables, found ${tables.length}`);
   }
 
   const triggers = db

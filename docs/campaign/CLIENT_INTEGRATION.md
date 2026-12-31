@@ -11,18 +11,15 @@ Neither `hub/` nor `public/` was mutated prematurely so existing production flow
 
 ## 1. Hub UI Mount Point (`hub/src/components/sections/ClubRoomView.tsx`)
 
-- Existing `sideTab` state (line ~87):
-  `"chat" | "members" | "news" | "invites" | "settings"`
-- Proposed extension: add `"campaign"` tab (`"Campaña"`) gated by feature flag (`NEXT_PUBLIC_CAMPAIGN_V1_2_ENABLED`).
-- Bind `createCampaignClientStore()` via React `useSyncExternalStore(store.subscribe, store.getState, store.getState)`.
-- Display:
-  - Frozen morale summary (`moraleByClub[clubId]`) and separate HQ structural HP bonus.
-  - Remaining siege window (`opensAtUtc` → `closesAtUtc` formatted in `Europe/Madrid`).
-  - Active lock badges using `computeLockCountdownMs(lock, Date.now())` (`ACTIVE`, `RECONNECT_HOLD`, `SALVO_GRACE`).
-  - Non-authoritative attack preview card from `computeClientAttackPreview(...)`, surfacing warnings (`MITIGATION_CAP_28_PCT`, `MIN_DAMAGE_FLOOR_25_PCT`, `DEFENDER_ENERGY_DISABLED_VS_SUBSTITUTE`).
+- **Mounted in Phase 12:** `"campaign"` tab (`"Campaña"`) renders `hub/src/components/sections/ClubCampaignPanel.tsx` using the self-contained browser-safe adapter `hub/src/lib/campaign-adapter.ts` (`NEXT_PUBLIC_CAMPAIGN_V1_2_ENABLED` **OFF by default**, shows `"Preview táctico"` until enabled).
+- Clicking **"Probar salva 3D en catapulta"** switches the camera to `"estrategia"` and invokes `ClubRoomScene.triggerCatapultSalvoPreview(slotIndex, flightDurationMs)` using a single reusable glowing projectile mesh along the exact parabolic arc (`rigidBodiesAllowed: false`).
 
-### TypeScript Import Note (`hub/tsconfig.json`)
-`hub/tsconfig.json` uses `"moduleResolution": "bundler"` without `allowImportingTsExtensions` or a path alias to repo root `../src/campaign/`. When mounting in `hub/`, add either a dedicated path alias (e.g. `"@campaign/*": ["../src/campaign/*"]`) or copy the pure browser-safe modules (`sharedTypes.ts`, `computeAttackResolution.ts`, `client/*`) during the Hub build step.
+### WebXR Bridge (`src/campaign/client/vrCampaignBridge.ts`)
+- For Meta Quest 3 VR clients, instantiate `createVrCampaignBridge({ siegeId, clubId, defenderClubId, playerId, send })` to manage:
+  - `campaign.siege.subscribe`, `campaign.lock.acquire`, automatic `2500 ms` `campaign.lock.heartbeat`
+  - `campaign.catapult.charge`, `campaign.attack.commit` with cached `idempotencyKey` (`retryLastSalvo()`)
+  - `resumeAfterSleepWake()` (`campaign.reconnect.resume`) and `updatePrepLayout()` (`campaign.layout.update`)
+  - `sampleActiveProjectiles()` for zero-GC Three.js instanced projectile pools.
 
 ---
 

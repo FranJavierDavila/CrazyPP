@@ -1,0 +1,388 @@
+{
+  "version": "1.2.0",
+  "assetRoot": "public/assets/club",
+  "compression": {
+    "ktx2Enabled": true,
+    "meshoptEnabled": true,
+    "maxTextureSizePx": 1024
+  },
+  "budgets": {
+    "maxTrianglesPerBuilding": 1800,
+    "maxDrawCallsPerBoard": 32,
+    "maxVramMbQuest2": 48,
+    "maxVramMbQuest3": 72
+  },
+  "physicsPolicy": {
+    "mode": "LIGHTWEIGHT_BOUNDS",
+    "colliders": "AABB_ONLY",
+    "rigidBodiesAllowed": false
+  },
+  "buildings": [
+    {
+      "modelKey": "TorreBastion",
+      "glbPath": "placeholder/buildings/TorreBastion.glb",
+      "isHq": true,
+      "introducedInDivision": 5,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 1800,
+      "footprintCells": { "width": 2, "depth": 2 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#cbd5e1", "emissiveIntensity": 0.0, "fxTag": "none" },
+        "damaged": { "tintHex": "#f59e0b", "emissiveIntensity": 0.35, "fxTag": "smoke_light" },
+        "critical": { "tintHex": "#ef4444", "emissiveIntensity": 0.9, "fxTag": "sparks_heavy_smoke" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "rubble_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "TOWER",
+        "scale": [1.4, 2.2, 1.4],
+        "accentHex": "#3b82f6"
+      },
+      "bannerSocket": "Socket_Banner_HQ"
+    },
+    {
+      "modelKey": "TorreVigilancia",
+      "glbPath": "placeholder/buildings/TorreVigilancia.glb",
+      "isHq": false,
+      "introducedInDivision": 5,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 1100,
+      "footprintCells": { "width": 1, "depth": 1 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#cbd5e1", "emissiveIntensity": 0.0, "fxTag": "none" },
+        "damaged": { "tintHex": "#f59e0b", "emissiveIntensity": 0.3, "fxTag": "smoke_light" },
+        "critical": { "tintHex": "#ef4444", "emissiveIntensity": 0.85, "fxTag": "sparks_heavy_smoke" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "rubble_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "CYLINDER",
+        "scale": [0.75, 1.8, 0.75],
+        "accentHex": "#60a5fa"
+      }
+    },
+    {
+      "modelKey": "Cuartel",
+      "glbPath": "placeholder/buildings/Cuartel.glb",
+      "isHq": false,
+      "introducedInDivision": 5,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 1200,
+      "footprintCells": { "width": 2, "depth": 1 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#cbd5e1", "emissiveIntensity": 0.0, "fxTag": "none" },
+        "damaged": { "tintHex": "#f59e0b", "emissiveIntensity": 0.3, "fxTag": "smoke_light" },
+        "critical": { "tintHex": "#ef4444", "emissiveIntensity": 0.8, "fxTag": "sparks_heavy_smoke" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "rubble_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "BOX",
+        "scale": [1.5, 0.9, 1.0],
+        "accentHex": "#38bdf8"
+      }
+    },
+    {
+      "modelKey": "Taller",
+      "glbPath": "placeholder/buildings/Taller.glb",
+      "isHq": false,
+      "introducedInDivision": 5,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 1100,
+      "footprintCells": { "width": 1, "depth": 1 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#cbd5e1", "emissiveIntensity": 0.0, "fxTag": "none" },
+        "damaged": { "tintHex": "#f59e0b", "emissiveIntensity": 0.3, "fxTag": "smoke_light" },
+        "critical": { "tintHex": "#ef4444", "emissiveIntensity": 0.8, "fxTag": "sparks_heavy_smoke" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "rubble_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "BOX",
+        "scale": [1.0, 0.85, 1.0],
+        "accentHex": "#94a3b8"
+      }
+    },
+    {
+      "modelKey": "Almacen",
+      "glbPath": "placeholder/buildings/Almacen.glb",
+      "isHq": false,
+      "introducedInDivision": 5,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 900,
+      "footprintCells": { "width": 1, "depth": 1 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#cbd5e1", "emissiveIntensity": 0.0, "fxTag": "none" },
+        "damaged": { "tintHex": "#f59e0b", "emissiveIntensity": 0.25, "fxTag": "smoke_light" },
+        "critical": { "tintHex": "#ef4444", "emissiveIntensity": 0.75, "fxTag": "sparks_heavy_smoke" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "rubble_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "BOX",
+        "scale": [0.95, 0.75, 0.95],
+        "accentHex": "#d97736"
+      }
+    },
+    {
+      "modelKey": "PuertaFortificada",
+      "glbPath": "placeholder/buildings/PuertaFortificada.glb",
+      "isHq": false,
+      "introducedInDivision": 5,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 1350,
+      "footprintCells": { "width": 2, "depth": 1 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#cbd5e1", "emissiveIntensity": 0.0, "fxTag": "none" },
+        "damaged": { "tintHex": "#f59e0b", "emissiveIntensity": 0.35, "fxTag": "smoke_light" },
+        "critical": { "tintHex": "#ef4444", "emissiveIntensity": 0.9, "fxTag": "sparks_heavy_smoke" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "rubble_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "WALL",
+        "scale": [1.8, 1.2, 0.6],
+        "accentHex": "#64748b"
+      }
+    },
+    {
+      "modelKey": "MurallaExterior",
+      "glbPath": "placeholder/buildings/MurallaExterior.glb",
+      "variant": "FRONT_SCREEN",
+      "isHq": false,
+      "introducedInDivision": 4,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 1200,
+      "footprintCells": { "width": 2, "depth": 1 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#cbd5e1", "emissiveIntensity": 0.0, "fxTag": "aura_ring_subtle" },
+        "damaged": { "tintHex": "#f59e0b", "emissiveIntensity": 0.35, "fxTag": "smoke_light" },
+        "critical": { "tintHex": "#ef4444", "emissiveIntensity": 0.9, "fxTag": "sparks_heavy_smoke" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "rubble_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "WALL",
+        "scale": [2.0, 1.0, 0.45],
+        "accentHex": "#94a3b8"
+      }
+    },
+    {
+      "modelKey": "TorreArcana",
+      "glbPath": "placeholder/buildings/TorreArcana.glb",
+      "variant": "SECTOR_WARD",
+      "isHq": false,
+      "introducedInDivision": 3,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 1500,
+      "footprintCells": { "width": 1, "depth": 1 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#e2e8f0", "emissiveIntensity": 0.25, "fxTag": "aura_pulse_gold" },
+        "damaged": { "tintHex": "#f59e0b", "emissiveIntensity": 0.45, "fxTag": "smoke_arcane" },
+        "critical": { "tintHex": "#ef4444", "emissiveIntensity": 1.0, "fxTag": "arcs_critical" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "rubble_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "PYRAMID",
+        "scale": [0.9, 1.9, 0.9],
+        "accentHex": "#f59e0b"
+      }
+    },
+    {
+      "modelKey": "Polvorin",
+      "glbPath": "placeholder/buildings/Polvorin.glb",
+      "variant": "MAGAZINE_NODE",
+      "isHq": false,
+      "introducedInDivision": 2,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 1400,
+      "footprintCells": { "width": 1, "depth": 1 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#cbd5e1", "emissiveIntensity": 0.1, "fxTag": "none" },
+        "damaged": { "tintHex": "#f59e0b", "emissiveIntensity": 0.4, "fxTag": "smoke_amber" },
+        "critical": { "tintHex": "#dc2626", "emissiveIntensity": 1.1, "fxTag": "ember_burst" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "crater_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "DOME",
+        "scale": [1.05, 1.0, 1.05],
+        "accentHex": "#38bdf8"
+      }
+    },
+    {
+      "modelKey": "SantuarioReal",
+      "glbPath": "placeholder/buildings/SantuarioReal.glb",
+      "variant": "ROYAL_CORE",
+      "isHq": false,
+      "introducedInDivision": 1,
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTriangles": 1800,
+      "footprintCells": { "width": 2, "depth": 2 },
+      "damageStates": ["INTACT", "DAMAGED", "CRITICAL", "DESTROYED"],
+      "damageStateVisuals": {
+        "intact": { "tintHex": "#f8fafc", "emissiveIntensity": 0.35, "fxTag": "aura_pulse_royal" },
+        "damaged": { "tintHex": "#e879f9", "emissiveIntensity": 0.55, "fxTag": "smoke_royal" },
+        "critical": { "tintHex": "#ef4444", "emissiveIntensity": 1.2, "fxTag": "arcs_critical" },
+        "destroyed": { "tintHex": "#334155", "emissiveIntensity": 0.0, "fxTag": "rubble_static" }
+      },
+      "placeholderGeometry": {
+        "primitive": "DOME",
+        "scale": [1.6, 2.0, 1.6],
+        "accentHex": "#c026d3"
+      },
+      "bannerSocket": "Socket_Banner_Royal"
+    }
+  ],
+  "divisionAuras": [
+    {
+      "modelKey": "MurallaExterior",
+      "introducedInDivision": 4,
+      "auraType": "ADJACENT_MITIGATION_PCT",
+      "auraValue": 0.03,
+      "colorHex": "#94a3b8",
+      "radiusCells": 1.5,
+      "pulseHz": 0.6,
+      "shaderMode": "RIM_LIGHT"
+    },
+    {
+      "modelKey": "TorreArcana",
+      "introducedInDivision": 3,
+      "auraType": "ADJACENT_MITIGATION_PCT",
+      "auraValue": 0.04,
+      "colorHex": "#f59e0b",
+      "radiusCells": 1.75,
+      "pulseHz": 0.9,
+      "shaderMode": "UNLIT_ADDITIVE"
+    },
+    {
+      "modelKey": "SantuarioReal",
+      "introducedInDivision": 1,
+      "auraType": "ADJACENT_MITIGATION_PCT",
+      "auraValue": 0.05,
+      "colorHex": "#c026d3",
+      "radiusCells": 2.0,
+      "pulseHz": 1.2,
+      "shaderMode": "UNLIT_ADDITIVE"
+    }
+  ],
+  "lockFeedback": {
+    "ACTIVE": {
+      "colorHex": "#38bdf8",
+      "pulseHz": 1.5,
+      "reticleStyle": "ring_solid_rotating",
+      "labelEs": "Bloqueado para ataque",
+      "labelEn": "Locked for attack"
+    },
+    "RECONNECT_HOLD": {
+      "colorHex": "#f59e0b",
+      "pulseHz": 2.5,
+      "reticleStyle": "ring_dashed_countdown",
+      "labelEs": "Esperando reconexión (10 s)",
+      "labelEn": "Awaiting reconnect (10 s)"
+    },
+    "SALVO_GRACE": {
+      "colorHex": "#c026d3",
+      "pulseHz": 3.0,
+      "reticleStyle": "ring_double_salvo",
+      "labelEs": "Salva en curso (18 s)",
+      "labelEn": "Salvo in flight (18 s)"
+    }
+  },
+  "sharedClubAssets": [
+    {
+      "assetKey": "club_hall_glb",
+      "relativePath": "CLUB.glb",
+      "assetStatus": "READY",
+      "existsOnDisk": true
+    },
+    {
+      "assetKey": "club_banner_glb",
+      "relativePath": "Estandarte.glb",
+      "assetStatus": "READY",
+      "existsOnDisk": true
+    },
+    {
+      "assetKey": "division_frame_1",
+      "relativePath": "divisions/Division1.png",
+      "assetStatus": "READY",
+      "existsOnDisk": true
+    },
+    {
+      "assetKey": "division_frame_2",
+      "relativePath": "divisions/Division2.png",
+      "assetStatus": "READY",
+      "existsOnDisk": true
+    },
+    {
+      "assetKey": "division_frame_3",
+      "relativePath": "divisions/Division3.png",
+      "assetStatus": "READY",
+      "existsOnDisk": true
+    },
+    {
+      "assetKey": "division_frame_4",
+      "relativePath": "divisions/Division4.png",
+      "assetStatus": "READY",
+      "existsOnDisk": true
+    },
+    {
+      "assetKey": "division_frame_5",
+      "relativePath": "divisions/Division5.png",
+      "assetStatus": "READY",
+      "existsOnDisk": true
+    }
+  ],
+  "siegeUnits": [
+    {
+      "unitKey": "catapult_siege_v1",
+      "glbPath": "placeholder/units/catapult_siege_v1.glb",
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTrianglesLod0": 2200,
+      "maxTrianglesLod1": 1100,
+      "sharedMaterialAtlas": true,
+      "rigidBodiesAllowed": false,
+      "requiredNodes": [
+        "Catapult_Root",
+        "catapult_base",
+        "catapult_arm",
+        "projectile_slot",
+        "fx_anchor_muzzle"
+      ],
+      "optionalNodes": [
+        "catapult_counterweight"
+      ],
+      "animation": {
+        "mode": "CLIP_OR_PROCEDURAL_ARM",
+        "clipName": "fire_salvo",
+        "durationSeconds": 0.75,
+        "loop": false,
+        "armPivotAxis": "X",
+        "armSwingRangeDeg": [-55, 45]
+      },
+      "projectilePool": {
+        "poolSize": 12,
+        "maxSimultaneousSalvos": 4,
+        "flightDurationMsRange": [600, 900],
+        "arcHeightM": 1.35
+      },
+      "placeholderGeometry": {
+        "primitive": "BOX",
+        "scale": [1.1, 0.85, 1.4],
+        "accentHex": "#f59e0b"
+      }
+    }
+  ]
+}

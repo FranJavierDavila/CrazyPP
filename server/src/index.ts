@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadLegacy } from '../../shared/src/legacy.js';
+import { createCampaignBridgeIfEnabled } from './campaignBridge.js';
 import { loadConfig, type ServerConfig } from './config.js';
 import { createHttpServer } from './http.js';
 import { Logger } from './log.js';
@@ -34,7 +35,8 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
   const tournaments = new TournamentService(store);
   const roomManager = new RoomManager(cfg, legacy, log, metrics, store, tournaments);
   const social = new SocialService(roomManager);
-  const gateway = new WsGateway(cfg, log, metrics, roomManager);
+  const campaignBridge = await createCampaignBridgeIfEnabled(cfg, log);
+  const gateway = new WsGateway(cfg, log, metrics, roomManager, campaignBridge);
   const httpServer = createHttpServer(cfg, metrics, roomManager, () => ready, store, tournaments, social);
 
   httpServer.on('upgrade', (req, socket, head) => {
@@ -103,6 +105,7 @@ export async function startServer(overrides: Partial<ServerConfig> = {}): Promis
     if (tickerTimer) clearTimeout(tickerTimer);
     gateway.close();
     roomManager.disposeAll();
+    campaignBridge?.stop();
     await store.close();
     metrics.close();
     await new Promise<void>((resolve) => httpServer.close(() => resolve()));

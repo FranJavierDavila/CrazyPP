@@ -1,0 +1,69 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://crazypp.kendra.es/schemas/campaign/v1.2.0/rewards_season.schema.json",
+  "title": "Campaign Season Rewards v1.2.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "payToWinAllowed",
+    "vrXpBonusPct",
+    "weeklyVrXpCap",
+    "lanes",
+    "badges"
+  ],
+  "definitions": {
+    "rewardLane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "competitiveEffect"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "competitiveEffect": { "type": "boolean", "const": false }
+      }
+    },
+    "badgeList": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9_]+$"
+      }
+    }
+  },
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "payToWinAllowed": { "type": "boolean", "const": false },
+    "vrXpBonusPct": { "type": "number", "minimum": 0, "maximum": 1 },
+    "weeklyVrXpCap": { "type": "integer", "minimum": 0 },
+    "lanes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rankingDivision",
+        "leagueChampionPromotion",
+        "individualContribution",
+        "consistency"
+      ],
+      "properties": {
+        "rankingDivision": { "$ref": "#/definitions/rewardLane" },
+        "leagueChampionPromotion": { "$ref": "#/definitions/rewardLane" },
+        "individualContribution": { "$ref": "#/definitions/rewardLane" },
+        "consistency": { "$ref": "#/definitions/rewardLane" }
+      }
+    },
+    "badges": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["club", "player"],
+      "properties": {
+        "club": { "$ref": "#/definitions/badgeList" },
+        "player": { "$ref": "#/definitions/badgeList" }
+      }
+    }
+  }
+}

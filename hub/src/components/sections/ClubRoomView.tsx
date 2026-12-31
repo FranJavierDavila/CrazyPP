@@ -21,6 +21,7 @@ import {
   type PresenceRecord,
 } from "@/lib/club-types";
 import { ClubEmblem } from "@/components/ClubEmblem";
+import { ClubCampaignPanel } from "@/components/sections/ClubCampaignPanel";
 import { ClubRoomScene, type ClubCameraView } from "@/scene/ClubRoomScene";
 import { supportsWebGL } from "@/scene/PortalScene";
 import {
@@ -37,6 +38,7 @@ import {
   Send,
   Settings,
   Shield,
+  Swords,
   Trash2,
   Trophy,
   UserCheck,
@@ -85,7 +87,7 @@ export function ClubRoomView({
   const [camView, setCamView] = useState<ClubCameraView>("mesa");
   const [webglOk, setWebglOk] = useState(true);
 
-  const [sideTab, setSideTab] = useState<"chat" | "members" | "news" | "invites" | "settings">("chat");
+  const [sideTab, setSideTab] = useState<"chat" | "members" | "news" | "campaign" | "invites" | "settings">("chat");
   const [channel, setChannel] = useState<ChatChannel>("general");
   const [messages, setMessages] = useState<ClubMessage[]>([]);
   const [msgText, setMsgText] = useState("");
@@ -606,6 +608,7 @@ export function ClubRoomView({
                 ["chat", "Chat", MessageSquare],
                 ["members", `Miembros (${members.length})`, Users],
                 ["news", "Noticias", Newspaper],
+                ["campaign", lang === "es" ? "Campaña" : "Campaign", Swords],
                 ...(canInvite ? ([["invites", "Invitar", KeyRound]] as const) : []),
                 ...(isLeader ? ([["settings", "Club", Settings]] as const) : []),
               ] as const
@@ -929,6 +932,19 @@ export function ClubRoomView({
                 ))
               )}
             </div>
+          )}
+
+          {/* TAB CAMPAÑA v1.2 (PREVIEW + CATAPULTA 3D) */}
+          {sideTab === "campaign" && (
+            <ClubCampaignPanel
+              division={club.division}
+              lang={lang}
+              onPreviewSalvo={(slotIndex, flightDurationMs) => {
+                setCamView("estrategia");
+                roomSceneRef.current?.setView("estrategia");
+                roomSceneRef.current?.triggerCatapultSalvoPreview(slotIndex, flightDurationMs);
+              }}
+            />
           )}
 
           {/* TAB INVITACIONES Y SOLICITUDES */}

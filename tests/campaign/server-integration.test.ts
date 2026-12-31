@@ -223,13 +223,18 @@ test('WS integration lifecycle: subscribe -> lock -> HUMAN attack -> disconnect 
     });
     assert.equal(deferred.skippedReason, 'HUMAN_LOCKS_ACTIVE');
 
-    // 6. Advance past 18s salvo grace => tick expires lock
+    // 6. Advance past 18s salvo grace => tick expires lock AND resolves in-flight catapult salvo
     nowIso = '2026-01-24T12:00:25.000Z';
     const expiredEvs = service.wsHandlers.tickLocks(nowIso);
-    assert.equal(expiredEvs.length, 1);
-    assert.equal(expiredEvs[0].t, 'campaign.lock.released');
-    if (expiredEvs[0].t === 'campaign.lock.released') {
-      assert.equal(expiredEvs[0].payload.state, 'EXPIRED');
+    const lockReleasedEv = expiredEvs.find((e) => e.t === 'campaign.lock.released');
+    assert.ok(lockReleasedEv, 'Expected campaign.lock.released on tickLocks');
+    if (lockReleasedEv.t === 'campaign.lock.released') {
+      assert.equal(lockReleasedEv.payload.state, 'EXPIRED');
+    }
+    const salvoResolvedEv = expiredEvs.find((e) => e.t === 'campaign.catapult.salvo_resolved');
+    assert.ok(salvoResolvedEv, 'Expected campaign.catapult.salvo_resolved for step 3 HUMAN salvo');
+    if (salvoResolvedEv.t === 'campaign.catapult.salvo_resolved') {
+      assert.equal(salvoResolvedEv.payload.phase, 'IMPACT');
     }
 
     // 7. Bot queue passed out of order executes WILDCARD_BOT before SUBSTITUTE_BOT
@@ -622,6 +627,208 @@ test('A11 disk restart: CampaignService stop+start preserves SALVO_GRACE lock an
     assert.equal(atk[0].t, 'campaign.attack.committed');
   } finally {
     svc2.stop();
+    cleanupSqlite(dbPath);
+  }
+});
+
+test('catapult salvo lifecycle: HUMAN, WILDCARD_BOT, SUBSTITUTE_BOT, idempotent non-duplication, and IN_FLIGHT disconnect SALVO_GRACE', () => {
+  const dbPath = path.join(os.tmpdir(), `crazypp_catapult_${process.pid}_${Date.now()}.db`);
+  let nowIso = '2026-01-24T12:00:00.000Z';
+  const broadcastLog: CampaignServerEvent[] = [];
+
+  const service = new CampaignService({
+    dbPath,
+    clock: () => new Date(nowIso),
+    onBroadcast: (_siegeId, ev) => broadcastLog.push(ev),
+  }).start();
+
+  try {
+    service.scheduler.openSiegeTx(service.db, {
+      siegeId: 'siege_cat',
+      seasonId: 'season_cat',
+      weekNumber: 1,
+      division: 5,
+      mondayLocalDate: '2026-01-19',
+      attackerClubId: 'club_blue',
+      defenderClubId: 'club_red',
+      attackerMorale: {
+        activeMembersRatio: 0.7,
+        completedObjectivePct: 50,
+        eligibleRosterSize: 8,
+        participantsCount: 3,
+        skillIndex: 1.0,
+        challengeTier: 'NONE',
+      },
+      defenderMorale: {
+        activeMembersRatio: 0.5,
+        completedObjectivePct: 25,
+        eligibleRosterSize: 6,
+        participantsCount: 2,
+        skillIndex: 0.8,
+        challengeTier: 'NONE',
+      },
+    });
+
+    const bAlmacen = 'siege_cat_club_red_4'; // distanceFactor 0.8 => 690 ms
+    const acq = service.wsHandlers.handleRawMessage(
+      'c_cat',
+      JSON.stringify({
+        t: 'campaign.lock.acquire',
+        v: '1.2.0',
+        tsUtc: nowIso,
+        siegeId: 'siege_cat',
+        payload: {
+          buildingId: bAlmacen,
+          attackerClubId: 'club_blue',
+          executorKind: 'HUMAN',
+          executorId: 'p_cat',
+        },
+      }),
+    );
+    assert.equal(acq[0].t, 'campaign.lock.acquired');
+    const lockId = acq[0].t === 'campaign.lock.acquired' ? acq[0].payload.lockId : '';
+
+    // CHARGING cue
+    const chargeEvs = service.wsHandlers.handleRawMessage(
+      'c_cat',
+      JSON.stringify({
+        t: 'campaign.catapult.charge',
+        v: '1.2.0',
+        tsUtc: nowIso,
+        siegeId: 'siege_cat',
+        payload: {
+          lockId,
+          buildingId: bAlmacen,
+          executorKind: 'HUMAN',
+          executorId: 'p_cat',
+        },
+      }),
+    );
+    assert.equal(chargeEvs[0].t, 'campaign.catapult.charging');
+
+    // Launch authoritative HUMAN salvo
+    const commitEvs = service.wsHandlers.handleRawMessage(
+      'c_cat',
+      JSON.stringify({
+        t: 'campaign.attack.commit',
+        v: '1.2.0',
+        tsUtc: nowIso,
+        siegeId: 'siege_cat',
+        payload: {
+          idempotencyKey: 'cat_idem_1',
+          buildingId: bAlmacen,
+          lockId,
+          attackerClubId: 'club_blue',
+          defenderClubId: 'club_red',
+          executorKind: 'HUMAN',
+          executorId: 'p_cat',
+          attackerEnergy: 200,
+        },
+      }),
+    );
+    assert.equal(commitEvs.length, 2);
+    assert.equal(commitEvs[0].t, 'campaign.attack.committed');
+    assert.equal(commitEvs[1].t, 'campaign.catapult.salvo_launched');
+    const salvo = commitEvs[1].t === 'campaign.catapult.salvo_launched' ? commitEvs[1].payload : null;
+    assert.ok(salvo);
+    assert.equal(salvo.attackerType, 'HUMAN');
+    assert.ok(salvo.flightDurationMs >= 600 && salvo.flightDurationMs <= 900);
+    assert.equal(salvo.phase, 'IN_FLIGHT');
+
+    // Duplicate idempotencyKey must NOT emit a second salvo_launched or double damage
+    const dupEvs = service.wsHandlers.handleRawMessage(
+      'c_cat',
+      JSON.stringify({
+        t: 'campaign.attack.commit',
+        v: '1.2.0',
+        tsUtc: nowIso,
+        siegeId: 'siege_cat',
+        payload: {
+          idempotencyKey: 'cat_idem_1',
+          buildingId: bAlmacen,
+          attackerClubId: 'club_blue',
+          defenderClubId: 'club_red',
+          executorKind: 'HUMAN',
+          executorId: 'p_cat',
+          attackerEnergy: 200,
+        },
+      }),
+    );
+    assert.equal(dupEvs.length, 1);
+    assert.equal(dupEvs[0].t, 'campaign.attack.committed');
+    if (dupEvs[0].t === 'campaign.attack.committed') {
+      assert.equal(dupEvs[0].payload.idempotentReplay, true);
+    }
+
+    // Acquire another lock and disconnect while salvo is IN_FLIGHT => auto SALVO_GRACE (18 s)
+    const acq2 = service.wsHandlers.handleRawMessage(
+      'c_cat',
+      JSON.stringify({
+        t: 'campaign.lock.acquire',
+        v: '1.2.0',
+        tsUtc: nowIso,
+        siegeId: 'siege_cat',
+        payload: {
+          buildingId: 'siege_cat_club_red_3',
+          attackerClubId: 'club_blue',
+          executorKind: 'HUMAN',
+          executorId: 'p_cat',
+        },
+      }),
+    );
+    assert.equal(acq2[0].t, 'campaign.lock.acquired');
+    const holdEvs = service.wsHandlers.handleClientDisconnect('c_cat', { nowUtc: nowIso });
+    assert.equal(holdEvs[0].t, 'campaign.lock.hold');
+    if (holdEvs[0].t === 'campaign.lock.hold') {
+      assert.equal(holdEvs[0].payload.state, 'SALVO_GRACE');
+    }
+
+    // Advance past impactAtUtc => salvo_resolved fires even though client disconnected!
+    nowIso = salvo.impactAtUtc;
+    const tickEvs = service.wsHandlers.tickLocks(nowIso);
+    const resolvedEv = tickEvs.find((e) => e.t === 'campaign.catapult.salvo_resolved');
+    assert.ok(resolvedEv, 'IN_FLIGHT salvo must resolve at impactAtUtc even after disconnect');
+    if (resolvedEv.t === 'campaign.catapult.salvo_resolved') {
+      assert.equal(resolvedEv.payload.salvoId, salvo.salvoId);
+      assert.equal(resolvedEv.payload.phase, 'IMPACT');
+    }
+
+    // Reconnecting client rehydrates authoritative HP & empty activeSalvos
+    const snapEvs = service.wsHandlers.handleRawMessage(
+      'c_cat_re',
+      JSON.stringify({
+        t: 'campaign.siege.subscribe',
+        v: '1.2.0',
+        tsUtc: nowIso,
+        siegeId: 'siege_cat',
+        payload: { siegeId: 'siege_cat' },
+      }),
+    );
+    assert.equal(snapEvs[0].t, 'campaign.siege.snapshot');
+    if (snapEvs[0].t === 'campaign.siege.snapshot') {
+      assert.equal(snapEvs[0].payload.activeSalvos?.length, 0);
+      const alm = snapEvs[0].payload.buildings.find((b) => b.buildingId === bAlmacen);
+      assert.equal(alm?.currentHp, 46); // 550 - 504 (5% frozen morale)
+    }
+
+    // Expire held lock and run bots: WILDCARD_BOT and SUBSTITUTE_BOT both produce catapult salvos
+    nowIso = '2026-01-24T12:00:25.000Z';
+    const botRun = service.scheduler.runBotQueueTx(service.db, {
+      siegeId: 'siege_cat',
+      attackerClubId: 'club_blue',
+      defenderClubId: 'club_red',
+      bots: [
+        { executorKind: 'SUBSTITUTE_BOT', executorId: 'sub_cat', attackerEnergy: 200 },
+        { executorKind: 'WILDCARD_BOT', executorId: 'wc_cat', attackerEnergy: 200 },
+      ],
+      nowUtc: nowIso,
+    });
+    assert.equal(botRun.salvos.length, 2);
+    assert.equal(botRun.salvos[0].attackerType, 'WILDCARD_BOT');
+    assert.equal(botRun.salvos[1].attackerType, 'SUBSTITUTE_BOT');
+    assert.ok(broadcastLog.filter((e) => e.t === 'campaign.catapult.salvo_launched').length === 3);
+  } finally {
+    service.stop();
     cleanupSqlite(dbPath);
   }
 });

@@ -24,7 +24,12 @@ import {
   type CloseSiegeResult,
   type CommitSiegeAttackResult,
 } from '../commitSiegeAttackTx.ts';
-import { makeCampaignEnvelope, type CampaignServerEvent } from '../sharedTypes.ts';
+import {
+  buildDeterministicCatapultSalvo,
+  makeCampaignEnvelope,
+  type CampaignServerEvent,
+  type CatapultSalvoPayload,
+} from '../sharedTypes.ts';
 import type { SqliteDatabaseLike } from '../sqliteTypes.ts';
 
 export interface OpenSiegeParams {
@@ -72,6 +77,7 @@ export interface RunBotQueueResult {
   skippedReason: 'HUMAN_LOCKS_ACTIVE' | null;
   expiredLocksReaped: number;
   results: CommitSiegeAttackResult[];
+  salvos: CatapultSalvoPayload[];
 }
 
 export class CampaignScheduler {
@@ -250,7 +256,7 @@ export class CampaignScheduler {
         )
         .get(params.siegeId, params.attackerClubId);
       if (Number(activeHuman?.cnt ?? 0) > 0) {
-        return { skippedReason: 'HUMAN_LOCKS_ACTIVE', expiredLocksReaped, results: [] };
+        return { skippedReason: 'HUMAN_LOCKS_ACTIVE', expiredLocksReaped, results: [], salvos: [] };
       }
     }
 
@@ -272,6 +278,7 @@ export class CampaignScheduler {
 
     const assignedThisWave = new Set<string>();
     const results: CommitSiegeAttackResult[] = [];
+    const salvos: CatapultSalvoPayload[] = [];
 
     for (const bot of sortedBots) {
       const buildingRows = db
@@ -360,9 +367,27 @@ export class CampaignScheduler {
       });
       assignedThisWave.add(selection.target.buildingId);
       results.push(res);
+
+      if (!res.idempotentReplay && res.resolution.fallbackOutcome === null) {
+        const salvo = buildDeterministicCatapultSalvo({
+          attackId: res.attackId,
+          idempotencyKey,
+          attackerType: bot.executorKind,
+          attackerClubId: params.attackerClubId,
+          targetBuildingId: selection.target.buildingId,
+          distanceFactor: selection.target.distanceFactor,
+          shotsFired: res.resolution.shotsFired,
+          launchAtUtc: res.committedAtUtc,
+        });
+        salvos.push(salvo);
+        this.onBroadcast?.(
+          params.siegeId,
+          makeCampaignEnvelope('campaign.catapult.salvo_launched', params.siegeId, salvo, res.committedAtUtc),
+        );
+      }
     }
 
-    return { skippedReason: null, expiredLocksReaped, results };
+    return { skippedReason: null, expiredLocksReaped, results, salvos };
   }
 
   closeDueSieges(

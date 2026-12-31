@@ -8,6 +8,7 @@ import {
 import {
   DEFAULT_CRITICAL_HP_RATIO,
   computeBuildingVisualState,
+  computeSalvoFlightDurationMs,
   type BuildingDamageVisualState,
 } from '../sharedTypes.ts';
 
@@ -35,6 +36,7 @@ export interface ClientAttackPreview {
   hitMitigationCap: boolean;
   hitMinDamageFloor: boolean;
   projectedVisualState: BuildingDamageVisualState;
+  estimatedFlightDurationMs: number;
   warnings: CampaignPreviewWarning[];
 }
 
@@ -95,6 +97,10 @@ export function computeClientAttackPreview(
     maxHp,
     DEFAULT_CRITICAL_HP_RATIO,
   );
+  const estimatedFlightDurationMs =
+    resolution.fallbackOutcome === null && input.target
+      ? computeSalvoFlightDurationMs(input.target.distanceFactor)
+      : 0;
 
   return {
     authoritative: false,
@@ -102,6 +108,7 @@ export function computeClientAttackPreview(
     hitMitigationCap,
     hitMinDamageFloor,
     projectedVisualState,
+    estimatedFlightDurationMs,
     warnings,
   };
 }

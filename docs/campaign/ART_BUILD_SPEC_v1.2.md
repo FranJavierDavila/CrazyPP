@@ -90,3 +90,36 @@ Umbrales en runtime (`computeBuildingVisualState`): `INTACT` (`100%`), `DAMAGED`
 2. Verificar sockets de estandarte en `TorreBastion` (`Socket_Banner_HQ`) y `SantuarioReal` (`Socket_Banner_Royal`).
 3. Actualizar **solo** las entradas entregadas en `config/campaign/v1.2.0/art_pipeline_manifest.json`: `glbPath`, `assetStatus: "READY"` y `existsOnDisk: true`.
 4. Ejecutar `node tests/campaign/validate-schemas.mjs` — comprobará automáticamente la existencia real en disco, límites de triángulos y `isHq`.
+
+---
+
+## 7. Unidad de Asedio: Catapulta (`catapult_siege_v1`)
+
+Estado actual en disco: **`assetStatus: "PLACEHOLDER"` / `existsOnDisk: false`** (ruta esperada al entregar: `public/assets/club/campaign/units/catapult_siege_v1.glb`).
+
+### Jerarquía obligatoria de nodos
+```text
+Catapult_Root                  (origen 0,0,0 base-centro, frente +Z, escala 1.0)
+├── catapult_base              (estructura fija, ruedas decorativas sin físicas)
+└── catapult_arm               (pivote en eje de torsión, rotación ÚNICA en eje X)
+    ├── catapult_counterweight (opcional)
+    ├── projectile_slot        (hueco del proyectil durante CHARGING/FIRING)
+    └── fx_anchor_muzzle       (ancla de humo/chispas y origen de parábola IN_FLIGHT)
+```
+
+### Presupuesto WebXR Meta Quest 3 y animación
+| Parámetro | Especificación |
+|-----------|----------------|
+| Triángulos `LOD0` | **`<= 2200` tris** (rango permitido en esquema `1200–2500`) |
+| Triángulos `LOD1` | **`<= 1100` tris** (Quest 2 / vista lejana) |
+| Materiales / texturas | **1 material PBR / atlas compartido** (`ktx2Enabled: true`, máx. `1024 px`) |
+| Físicas en cliente | **Ninguna** (`rigidBodiesAllowed: false`; trayectoria parabólica pura) |
+| Animación / ciclo | `fire_salvo`, duración **`0.75 s`** (`0.6–1.0 s`), **`loop: false`**; alternativa procedural: rotación de `catapult_arm` en eje **`X`** (`-55°` carga → `+45°` disparo) |
+| Pooling de proyectiles | Pool prealocado de **`12`** instancias reutilizables (`maxSimultaneousSalvos: 4`), vuelo acotado **`600..900 ms`**, altura de arco **`1.35 m`** |
+
+### Checklist de exportación en Blender 5 (glTF 2.0 `.glb`)
+1. Unidades en metros, **Apply Scale & Rotation** (`1.0, 1.0, 1.0`) en todos los nodos; origen de `Catapult_Root` en base-centro `(0, 0, 0)` con el frente mirando a `+Z` (tras conversión Y-up de glTF).
+2. Verificar que el origen local de `catapult_arm` coincide exactamente con el eje de giro **`X`** (no desplazar la malla en modo objeto sin recalibrar el pivote).
+3. Incluir clip único `fire_salvo` (`0.75 s`, sin bucle) **o** dejar `catapult_arm` en reposo `-55°` para rotación procedural desde WebXR.
+4. Exportar **glTF Binary (`.glb`)** con **+Y Up**, *Meshopt* + texturas *KTX2*, sin luces ni cámaras ni colliders.
+5. Colocar en `public/assets/club/campaign/units/catapult_siege_v1.glb`, actualizar `art_pipeline_manifest.json` (`assetStatus: "READY"`, `existsOnDisk: true`) y ejecutar `node tests/campaign/validate-schemas.mjs`.

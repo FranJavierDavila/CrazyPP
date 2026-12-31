@@ -11,6 +11,8 @@ import {
   type CampaignLockId,
   type CampaignServerEvent,
   type CampaignSiegeId,
+  type CatapultSalvoPayload,
+  type CatapultSalvoPhase,
   type MoraleSnapshotView,
   type SiegeBuildingSnapshot,
   type SiegeStatus,
@@ -32,6 +34,8 @@ export interface ClientBuildingView extends SiegeBuildingSnapshot {
 export interface ClientLockView extends ActiveLockSnapshot {
   lastReason: string | null;
 }
+
+export type ClientSalvoView = CatapultSalvoPayload;
 
 export interface SeasonProgressView {
   payToWinAllowed: false;
@@ -57,6 +61,9 @@ export interface CampaignClientState {
   moraleByClub: Readonly<Record<CampaignClubId, MoraleSnapshotView>>;
   buildingsById: Readonly<Record<CampaignBuildingId, ClientBuildingView>>;
   activeLocksById: Readonly<Record<CampaignLockId, ClientLockView>>;
+  activeSalvosById: Readonly<Record<string, ClientSalvoView>>;
+  catapultPhase: CatapultSalvoPhase;
+  lastResolvedSalvoId: string | null;
   attackHistory: ReadonlyArray<AttackCommittedPayload>;
   lastError: CampaignErrorPayload | null;
   lastEventTsUtc: UtcIsoString | null;
@@ -101,6 +108,9 @@ export function createInitialCampaignClientState(
     moraleByClub: {},
     buildingsById: {},
     activeLocksById: {},
+    activeSalvosById: {},
+    catapultPhase: 'IDLE',
+    lastResolvedSalvoId: null,
     attackHistory: [],
     lastError: null,
     lastEventTsUtc: null,
@@ -135,6 +145,10 @@ export function reduceCampaignServerEvent(
       for (const l of p.activeLocks) {
         activeLocksById[l.lockId] = { ...l, lastReason: null };
       }
+      const activeSalvosById: Record<string, ClientSalvoView> = {};
+      for (const s of p.activeSalvos ?? []) {
+        activeSalvosById[s.salvoId] = { ...s };
+      }
       return {
         ...state,
         siegeId: event.siegeId,
@@ -152,6 +166,8 @@ export function reduceCampaignServerEvent(
         moraleByClub,
         buildingsById,
         activeLocksById,
+        activeSalvosById,
+        catapultPhase: Object.keys(activeSalvosById).length > 0 ? 'IN_FLIGHT' : 'IDLE',
         lastError: null,
         lastEventTsUtc: event.tsUtc,
       };
@@ -299,6 +315,46 @@ export function reduceCampaignServerEvent(
       };
     }
 
+    case 'campaign.catapult.charging': {
+      return {
+        ...state,
+        catapultPhase: 'CHARGING',
+        lastError: null,
+        lastEventTsUtc: event.tsUtc,
+      };
+    }
+
+    case 'campaign.catapult.salvo_launched': {
+      const p = event.payload;
+      if (p.salvoId in state.activeSalvosById) {
+        return { ...state, lastEventTsUtc: event.tsUtc };
+      }
+      return {
+        ...state,
+        activeSalvosById: {
+          ...state.activeSalvosById,
+          [p.salvoId]: { ...p },
+        },
+        catapultPhase: 'IN_FLIGHT',
+        lastError: null,
+        lastEventTsUtc: event.tsUtc,
+      };
+    }
+
+    case 'campaign.catapult.salvo_resolved': {
+      const p = event.payload;
+      const nextSalvos = { ...state.activeSalvosById };
+      delete nextSalvos[p.salvoId];
+      const hasMore = Object.keys(nextSalvos).length > 0;
+      return {
+        ...state,
+        activeSalvosById: nextSalvos,
+        catapultPhase: hasMore ? 'IN_FLIGHT' : 'IMPACT',
+        lastResolvedSalvoId: p.salvoId,
+        lastEventTsUtc: event.tsUtc,
+      };
+    }
+
     case 'campaign.siege.closed': {
       const p = event.payload;
       return {
@@ -308,6 +364,8 @@ export function reduceCampaignServerEvent(
         defenderPoints: p.defenderPoints,
         winnerClubId: p.winnerClubId,
         activeLocksById: {},
+        activeSalvosById: {},
+        catapultPhase: 'IDLE',
         lastError: null,
         lastEventTsUtc: event.tsUtc,
       };
@@ -378,6 +436,17 @@ export function computeLockCountdownMs(
     graceRemainingMs,
     hardCeilingRemainingMs,
   };
+}
+
+export function advanceClientSalvoPhase(
+  salvo: Pick<CatapultSalvoPayload, 'launchAtUtc' | 'impactAtUtc'>,
+  nowUtcMs: number,
+): 'FIRING' | 'IN_FLIGHT' | 'IMPACT' {
+  const launchMs = Date.parse(salvo.launchAtUtc);
+  const impactMs = Date.parse(salvo.impactAtUtc);
+  if (nowUtcMs <= launchMs) return 'FIRING';
+  if (nowUtcMs >= impactMs) return 'IMPACT';
+  return 'IN_FLIGHT';
 }
 
 export interface CampaignClientStore {

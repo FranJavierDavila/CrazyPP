@@ -12,7 +12,8 @@
     "physicsPolicy",
     "buildings",
     "divisionAuras",
-    "lockFeedback"
+    "lockFeedback",
+    "siegeUnits"
   ],
   "properties": {
     "version": {
@@ -183,6 +184,115 @@
           "relativePath": { "type": "string", "minLength": 1 },
           "assetStatus": { "type": "string", "enum": ["PLACEHOLDER", "READY"] },
           "existsOnDisk": { "type": "boolean" }
+        }
+      }
+    },
+    "siegeUnits": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unitKey",
+          "glbPath",
+          "assetStatus",
+          "existsOnDisk",
+          "maxTrianglesLod0",
+          "maxTrianglesLod1",
+          "sharedMaterialAtlas",
+          "rigidBodiesAllowed",
+          "requiredNodes",
+          "animation",
+          "projectilePool"
+        ],
+        "properties": {
+          "unitKey": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "glbPath": { "type": "string", "pattern": "\\.glb$" },
+          "assetStatus": { "type": "string", "enum": ["PLACEHOLDER", "READY"] },
+          "existsOnDisk": { "type": "boolean" },
+          "maxTrianglesLod0": { "type": "integer", "minimum": 200, "maximum": 2500 },
+          "maxTrianglesLod1": { "type": "integer", "minimum": 100, "maximum": 1500 },
+          "sharedMaterialAtlas": { "type": "boolean" },
+          "rigidBodiesAllowed": { "const": false },
+          "requiredNodes": {
+            "type": "array",
+            "minItems": 5,
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "optionalNodes": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "animation": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mode",
+              "clipName",
+              "durationSeconds",
+              "loop",
+              "armPivotAxis",
+              "armSwingRangeDeg"
+            ],
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": ["CLIP_OR_PROCEDURAL_ARM", "PROCEDURAL_ARM_ONLY", "CLIP_ONLY"]
+              },
+              "clipName": { "type": "string", "minLength": 1 },
+              "durationSeconds": { "type": "number", "minimum": 0.6, "maximum": 1.0 },
+              "loop": { "const": false },
+              "armPivotAxis": { "type": "string", "enum": ["X", "Y", "Z"] },
+              "armSwingRangeDeg": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "type": "number" }
+              }
+            }
+          },
+          "projectilePool": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "poolSize",
+              "maxSimultaneousSalvos",
+              "flightDurationMsRange",
+              "arcHeightM"
+            ],
+            "properties": {
+              "poolSize": { "type": "integer", "minimum": 4, "maximum": 32 },
+              "maxSimultaneousSalvos": { "type": "integer", "minimum": 1, "maximum": 10 },
+              "flightDurationMsRange": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": { "type": "integer", "minimum": 300, "maximum": 2000 }
+              },
+              "arcHeightM": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          },
+          "placeholderGeometry": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["primitive", "scale", "accentHex"],
+            "properties": {
+              "primitive": {
+                "type": "string",
+                "enum": ["BOX", "CYLINDER", "TOWER", "WALL", "DOME", "PYRAMID"]
+              },
+              "scale": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": { "type": "number", "exclusiveMinimum": 0 }
+              },
+              "accentHex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+            }
+          }
         }
       }
     }

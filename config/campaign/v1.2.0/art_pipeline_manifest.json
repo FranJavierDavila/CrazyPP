@@ -343,5 +343,46 @@
       "assetStatus": "READY",
       "existsOnDisk": true
     }
+  ],
+  "siegeUnits": [
+    {
+      "unitKey": "catapult_siege_v1",
+      "glbPath": "placeholder/units/catapult_siege_v1.glb",
+      "assetStatus": "PLACEHOLDER",
+      "existsOnDisk": false,
+      "maxTrianglesLod0": 2200,
+      "maxTrianglesLod1": 1100,
+      "sharedMaterialAtlas": true,
+      "rigidBodiesAllowed": false,
+      "requiredNodes": [
+        "Catapult_Root",
+        "catapult_base",
+        "catapult_arm",
+        "projectile_slot",
+        "fx_anchor_muzzle"
+      ],
+      "optionalNodes": [
+        "catapult_counterweight"
+      ],
+      "animation": {
+        "mode": "CLIP_OR_PROCEDURAL_ARM",
+        "clipName": "fire_salvo",
+        "durationSeconds": 0.75,
+        "loop": false,
+        "armPivotAxis": "X",
+        "armSwingRangeDeg": [-55, 45]
+      },
+      "projectilePool": {
+        "poolSize": 12,
+        "maxSimultaneousSalvos": 4,
+        "flightDurationMsRange": [600, 900],
+        "arcHeightM": 1.35
+      },
+      "placeholderGeometry": {
+        "primitive": "BOX",
+        "scale": [1.1, 0.85, 1.4],
+        "accentHex": "#f59e0b"
+      }
+    }
   ]
 }

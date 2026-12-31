@@ -11,12 +11,15 @@ import {
 } from '../commitSiegeAttackTx.ts';
 import { ReconnectHoldController } from '../reconnectHoldController.ts';
 import {
+  buildDeterministicCatapultSalvo,
   fromPersistedLockState,
   makeCampaignEnvelope,
   toPersistedLockState,
   type ActiveLockSnapshot,
+  type AttackCommittedPayload,
   type CampaignServerEvent,
   type CampaignWsErrorCode,
+  type CatapultSalvoPayload,
   type MoraleSnapshotView,
   type PersistedLockState,
   type SiegeBuildingSnapshot,
@@ -48,6 +51,15 @@ export class CampaignWsHandlers {
   private readonly clientLocks = new Map<string, Set<string>>();
   private readonly lockOwners = new Map<string, string>();
   private readonly subscribers = new Map<string, Set<string>>();
+  private readonly inFlightSalvos = new Map<
+    string,
+    {
+      siegeId: string;
+      clientId: string;
+      payload: CatapultSalvoPayload;
+      resolution: AttackCommittedPayload;
+    }
+  >();
 
   constructor(opts: CampaignWsHandlersOptions) {
     this.db = opts.db;
@@ -272,6 +284,14 @@ export class CampaignWsHandlers {
       };
     });
 
+    const activeSalvos: CatapultSalvoPayload[] = [];
+    const nowMs = Date.parse(tsUtc);
+    for (const s of this.inFlightSalvos.values()) {
+      if (s.siegeId === siegeId && Date.parse(s.payload.impactAtUtc) > nowMs) {
+        activeSalvos.push(s.payload);
+      }
+    }
+
     return makeCampaignEnvelope(
       'campaign.siege.snapshot',
       siegeId,
@@ -290,6 +310,7 @@ export class CampaignWsHandlers {
         moraleSnapshot,
         buildings,
         activeLocks,
+        activeSalvos,
       },
       tsUtc,
     );
@@ -603,6 +624,66 @@ export class CampaignWsHandlers {
           return [resumedEv];
         }
 
+        case 'campaign.catapult.charge': {
+          if (
+            !isNonEmptyString(payload.lockId) ||
+            !isNonEmptyString(payload.buildingId) ||
+            !isNonEmptyString(payload.executorId) ||
+            typeof payload.executorKind !== 'string' ||
+            !EXECUTOR_KINDS.has(payload.executorKind as ExecutorKind)
+          ) {
+            return [
+              this.makeError(
+                siegeId,
+                'INVALID_PAYLOAD',
+                'campaign.catapult.charge requires lockId, buildingId, executorKind, executorId',
+                false,
+                tsUtc,
+              ),
+            ];
+          }
+          const ctrl = this.hydrateControllerIfNeeded(payload.lockId);
+          if (!ctrl) {
+            return [
+              this.makeError(
+                siegeId,
+                'BUILDING_LOCKED',
+                `Active lock not found: ${payload.lockId}`,
+                false,
+                tsUtc,
+                { buildingId: payload.buildingId, lockId: payload.lockId },
+              ),
+            ];
+          }
+          if (ctrl.getSnapshot().executorId !== payload.executorId) {
+            return [
+              this.makeError(
+                siegeId,
+                'UNAUTHORIZED',
+                'Executor does not own this lock',
+                false,
+                tsUtc,
+                { buildingId: payload.buildingId, lockId: payload.lockId },
+              ),
+            ];
+          }
+          const chargingEv = makeCampaignEnvelope(
+            'campaign.catapult.charging',
+            siegeId,
+            {
+              lockId: payload.lockId,
+              buildingId: payload.buildingId,
+              executorKind: payload.executorKind as ExecutorKind,
+              executorId: payload.executorId,
+              phase: 'CHARGING' as const,
+              chargingAtUtc: tsUtc,
+            },
+            tsUtc,
+          );
+          this.broadcast(siegeId, chargingEv);
+          return [chargingEv];
+        }
+
         case 'campaign.attack.commit': {
           if (
             !isNonEmptyString(payload.idempotencyKey) ||
@@ -687,32 +768,75 @@ export class CampaignWsHandlers {
           }
 
           const r = committed.resolution;
+          let distanceFactor = 1.0;
+          if (r.buildingId) {
+            const distRow = this.db
+              .prepare('SELECT distance_factor FROM campaign_siege_buildings WHERE siege_id = ? AND building_id = ?')
+              .get(siegeId, r.buildingId);
+            if (distRow && Number.isFinite(Number(distRow.distance_factor))) {
+              distanceFactor = Number(distRow.distance_factor);
+            }
+          }
+          const salvo: CatapultSalvoPayload | null =
+            r.fallbackOutcome === null && r.buildingId !== null
+              ? buildDeterministicCatapultSalvo({
+                  attackId: committed.attackId,
+                  idempotencyKey: payload.idempotencyKey,
+                  attackerType: r.executorKind,
+                  attackerClubId: payload.attackerClubId,
+                  targetBuildingId: r.buildingId,
+                  distanceFactor,
+                  shotsFired: r.shotsFired,
+                  launchAtUtc: committed.committedAtUtc,
+                })
+              : null;
+
+          const committedPayload: AttackCommittedPayload = {
+            attackId: committed.attackId,
+            idempotentReplay: committed.idempotentReplay,
+            executorKind: r.executorKind,
+            executionOrderRank: r.executionOrderRank,
+            buildingId: r.buildingId,
+            shotsFired: r.shotsFired,
+            defenderEnergy: r.defenderEnergy,
+            defenderEnergyDisabled: r.defenderEnergyDisabled,
+            moraleBonusPct: r.moraleBonusPct,
+            effectiveMitigationPct: r.effectiveMitigationPct,
+            rawDamage: r.rawDamage,
+            effectiveDamage: r.effectiveDamage,
+            hpBefore: r.hpBefore,
+            hpAfter: r.hpAfter,
+            buildingDestroyed: r.buildingDestroyed,
+            pointsAwarded: r.pointsAwarded,
+            fallbackOutcome: r.fallbackOutcome,
+            committedAtUtc: committed.committedAtUtc,
+            salvo,
+          };
+
           const ev = makeCampaignEnvelope(
             'campaign.attack.committed',
             siegeId,
-            {
-              attackId: committed.attackId,
-              idempotentReplay: committed.idempotentReplay,
-              executorKind: r.executorKind,
-              executionOrderRank: r.executionOrderRank,
-              buildingId: r.buildingId,
-              shotsFired: r.shotsFired,
-              defenderEnergy: r.defenderEnergy,
-              defenderEnergyDisabled: r.defenderEnergyDisabled,
-              moraleBonusPct: r.moraleBonusPct,
-              effectiveMitigationPct: r.effectiveMitigationPct,
-              rawDamage: r.rawDamage,
-              effectiveDamage: r.effectiveDamage,
-              hpBefore: r.hpBefore,
-              hpAfter: r.hpAfter,
-              buildingDestroyed: r.buildingDestroyed,
-              pointsAwarded: r.pointsAwarded,
-              fallbackOutcome: r.fallbackOutcome,
-              committedAtUtc: committed.committedAtUtc,
-            },
+            committedPayload,
             tsUtc,
           );
           this.broadcast(siegeId, ev);
+
+          if (!committed.idempotentReplay && salvo !== null) {
+            this.inFlightSalvos.set(salvo.salvoId, {
+              siegeId,
+              clientId,
+              payload: salvo,
+              resolution: committedPayload,
+            });
+            const salvoEv = makeCampaignEnvelope(
+              'campaign.catapult.salvo_launched',
+              siegeId,
+              salvo,
+              tsUtc,
+            );
+            this.broadcast(siegeId, salvoEv);
+            return [ev, salvoEv];
+          }
           return [ev];
         }
 
@@ -760,6 +884,13 @@ export class CampaignWsHandlers {
     const nowMs = Date.parse(tsUtc);
     const lockIds = [...(this.clientLocks.get(clientId) ?? [])];
     const emitted: CampaignServerEvent[] = [];
+    let hasActiveSalvo = false;
+    for (const s of this.inFlightSalvos.values()) {
+      if (s.clientId === clientId && Date.parse(s.payload.impactAtUtc) > nowMs) {
+        hasActiveSalvo = true;
+        break;
+      }
+    }
 
     for (const lockId of lockIds) {
       const ctrl = this.controllers.get(lockId);
@@ -767,7 +898,9 @@ export class CampaignWsHandlers {
         this.untrackLock(lockId);
         continue;
       }
-      const tr = ctrl.onDisconnect(nowMs, { salvoInFlight: opts?.salvoInFlight });
+      const tr = ctrl.onDisconnect(nowMs, {
+        salvoInFlight: opts?.salvoInFlight ?? hasActiveSalvo,
+      });
       this.persistControllerState(ctrl);
       const snap = tr.snapshot;
 
@@ -866,6 +999,37 @@ export class CampaignWsHandlers {
         );
         this.broadcast(snap.siegeId, holdEv);
         emitted.push(holdEv);
+      }
+    }
+
+    // Resolve any committed catapult salvos whose flightDurationMs elapsed
+    // (never cancelled even if the launching client disconnected during IN_FLIGHT).
+    for (const [salvoId, entry] of [...this.inFlightSalvos.entries()]) {
+      if (Date.parse(entry.payload.impactAtUtc) <= nowMs) {
+        this.inFlightSalvos.delete(salvoId);
+        const res = entry.resolution;
+        const resolvedEv = makeCampaignEnvelope(
+          'campaign.catapult.salvo_resolved',
+          entry.siegeId,
+          {
+            salvoId: entry.payload.salvoId,
+            attackId: entry.payload.attackId,
+            idempotencyKey: entry.payload.idempotencyKey,
+            attackerType: entry.payload.attackerType,
+            targetBuildingId: entry.payload.targetBuildingId,
+            phase: 'IMPACT' as const,
+            effectiveDamage: res.effectiveDamage,
+            hpBefore: res.hpBefore,
+            hpAfter: res.hpAfter,
+            buildingDestroyed: res.buildingDestroyed,
+            pointsAwarded: res.pointsAwarded,
+            impactAtUtc: entry.payload.impactAtUtc,
+            resolvedAtUtc: tsUtc,
+          },
+          tsUtc,
+        );
+        this.broadcast(entry.siegeId, resolvedEv);
+        emitted.push(resolvedEv);
       }
     }
 

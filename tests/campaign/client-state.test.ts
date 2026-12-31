@@ -6,12 +6,19 @@ import { loadCampaignConfig } from '../../src/campaign/configLoader.ts';
 import { computeAttackResolution } from '../../src/campaign/computeAttackResolution.ts';
 import { makeCampaignEnvelope } from '../../src/campaign/sharedTypes.ts';
 import {
+  advanceClientSalvoPhase,
   computeLockCountdownMs,
   createCampaignClientStore,
   createInitialCampaignClientState,
   reduceCampaignServerEvent,
 } from '../../src/campaign/client/campaignClientState.ts';
 import { computeClientAttackPreview } from '../../src/campaign/client/campaignPreview.ts';
+import {
+  computeCatapultArmAngleDeg,
+  computeSalvoProgress,
+  sampleCatapultParabola,
+  sampleCatapultSalvo,
+} from '../../src/campaign/client/catapultTrajectory.ts';
 
 const cfg = loadCampaignConfig();
 
@@ -294,6 +301,7 @@ test('client modules contain zero Node.js runtime imports (browser/WebXR safe)',
   const clientFiles = [
     path.join(process.cwd(), 'src', 'campaign', 'client', 'campaignClientState.ts'),
     path.join(process.cwd(), 'src', 'campaign', 'client', 'campaignPreview.ts'),
+    path.join(process.cwd(), 'src', 'campaign', 'client', 'catapultTrajectory.ts'),
     path.join(process.cwd(), 'src', 'campaign', 'sharedTypes.ts'),
   ];
   for (const file of clientFiles) {
@@ -304,4 +312,118 @@ test('client modules contain zero Node.js runtime imports (browser/WebXR safe)',
       `${path.basename(file)} must not import node:* runtime modules`,
     );
   }
+});
+
+test('client store tracks catapult salvo lifecycle (IDLE -> CHARGING -> IN_FLIGHT -> IMPACT -> CLOSED)', () => {
+  const store = createCampaignClientStore(createInitialCampaignClientState(1500));
+  assert.equal(store.getState().catapultPhase, 'IDLE');
+
+  store.dispatch(
+    makeCampaignEnvelope('campaign.catapult.charging', 'siege_cat', {
+      lockId: 'l_cat',
+      buildingId: 'b_1',
+      executorKind: 'HUMAN',
+      executorId: 'p1',
+      phase: 'CHARGING',
+      chargingAtUtc: '2026-01-24T12:00:00.000Z',
+    }, '2026-01-24T12:00:00.000Z'),
+  );
+  assert.equal(store.getState().catapultPhase, 'CHARGING');
+
+  const salvoPayload = {
+    salvoId: 'salvo_a1',
+    attackId: 'a1',
+    idempotencyKey: 'idem_1',
+    attackerType: 'HUMAN' as const,
+    attackerClubId: 'club_blue',
+    targetBuildingId: 'b_1',
+    originAnchor: 'catapult_club_blue:fx_anchor_muzzle',
+    targetAnchor: 'building_b_1:impact_center',
+    flightDurationMs: 750,
+    arcHeightM: 1.35,
+    shotsFired: 3,
+    launchAtUtc: '2026-01-24T12:00:01.000Z',
+    impactAtUtc: '2026-01-24T12:00:01.750Z',
+    phase: 'IN_FLIGHT' as const,
+  };
+  store.dispatch(
+    makeCampaignEnvelope('campaign.catapult.salvo_launched', 'siege_cat', salvoPayload, salvoPayload.launchAtUtc),
+  );
+  assert.equal(store.getState().catapultPhase, 'IN_FLIGHT');
+  assert.equal(Object.keys(store.getState().activeSalvosById).length, 1);
+  assert.equal(advanceClientSalvoPhase(salvoPayload, Date.parse('2026-01-24T12:00:01.000Z')), 'FIRING');
+  assert.equal(advanceClientSalvoPhase(salvoPayload, Date.parse('2026-01-24T12:00:01.375Z')), 'IN_FLIGHT');
+  assert.equal(advanceClientSalvoPhase(salvoPayload, Date.parse('2026-01-24T12:00:01.750Z')), 'IMPACT');
+
+  // Dedupe repeated salvo_launched
+  store.dispatch(
+    makeCampaignEnvelope('campaign.catapult.salvo_launched', 'siege_cat', salvoPayload, salvoPayload.launchAtUtc),
+  );
+  assert.equal(Object.keys(store.getState().activeSalvosById).length, 1);
+
+  store.dispatch(
+    makeCampaignEnvelope('campaign.catapult.salvo_resolved', 'siege_cat', {
+      salvoId: 'salvo_a1',
+      attackId: 'a1',
+      idempotencyKey: 'idem_1',
+      attackerType: 'HUMAN',
+      targetBuildingId: 'b_1',
+      phase: 'IMPACT',
+      effectiveDamage: 300,
+      hpBefore: 700,
+      hpAfter: 400,
+      buildingDestroyed: false,
+      pointsAwarded: 0,
+      impactAtUtc: salvoPayload.impactAtUtc,
+      resolvedAtUtc: salvoPayload.impactAtUtc,
+    }, salvoPayload.impactAtUtc),
+  );
+  assert.equal(store.getState().catapultPhase, 'IMPACT');
+  assert.equal(Object.keys(store.getState().activeSalvosById).length, 0);
+  assert.equal(store.getState().lastResolvedSalvoId, 'salvo_a1');
+
+  store.dispatch(
+    makeCampaignEnvelope('campaign.siege.closed', 'siege_cat', {
+      siegeId: 'siege_cat',
+      status: 'CLOSED',
+      attackerPoints: 0,
+      defenderPoints: 0,
+      winnerClubId: null,
+      expiredLocks: 0,
+      closedAtUtc: '2026-01-25T14:00:00.000Z',
+    }, '2026-01-25T14:00:00.000Z'),
+  );
+  assert.equal(store.getState().catapultPhase, 'IDLE');
+});
+
+test('catapultTrajectory interpolates parabola accurately at t=0, t=0.5, t=1 and clamps extremes', () => {
+  const origin = { x: 0, y: 0.5, z: -2 };
+  const target = { x: 4, y: 1.5, z: 2 };
+  const arc = 2.0;
+
+  const p0 = sampleCatapultParabola(origin, target, 0, arc);
+  const pMid = sampleCatapultParabola(origin, target, 0.5, arc);
+  const p1 = sampleCatapultParabola(origin, target, 1, arc);
+  assert.deepEqual(p0, origin);
+  assert.deepEqual(p1, target);
+  assert.equal(pMid.x, 2);
+  assert.equal(pMid.y, 1.0 + arc); // midY (1.0) + arcHeight (2.0) = 3.0
+  assert.equal(pMid.z, 0);
+
+  assert.deepEqual(sampleCatapultParabola(origin, target, -0.5, arc), origin);
+  assert.deepEqual(sampleCatapultParabola(origin, target, 2.0, arc), target);
+
+  assert.equal(computeSalvoProgress('2026-01-24T12:00:00.000Z', '2026-01-24T12:00:00.800Z', Date.parse('2026-01-24T12:00:00.400Z')), 0.5);
+  assert.equal(computeCatapultArmAngleDeg('CHARGING', 0), -55);
+  assert.equal(computeCatapultArmAngleDeg('IN_FLIGHT', 0.5), 45);
+  const sample = sampleCatapultSalvo(
+    origin,
+    target,
+    '2026-01-24T12:00:00.000Z',
+    '2026-01-24T12:00:00.800Z',
+    Date.parse('2026-01-24T12:00:00.400Z'),
+    arc,
+  );
+  assert.equal(sample.phase, 'IN_FLIGHT');
+  assert.equal(sample.position.y, 3.0);
 });

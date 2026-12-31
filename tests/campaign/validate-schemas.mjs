@@ -176,8 +176,23 @@ for (const shared of manifest.sharedClubAssets ?? []) {
     assert.equal(fs.existsSync(sharedPath), true, `Missing sharedClubAsset on disk: ${sharedPath}`);
   }
 }
+// Validate siege units (catapult_siege_v1)
+const catapult = (manifest.siegeUnits ?? []).find((u) => u.unitKey === 'catapult_siege_v1');
+assert.ok(catapult, 'manifest.siegeUnits must include catapult_siege_v1');
+for (const reqNode of ['Catapult_Root', 'catapult_base', 'catapult_arm', 'projectile_slot', 'fx_anchor_muzzle']) {
+  assert.ok(catapult.requiredNodes.includes(reqNode), `catapult_siege_v1 missing required node: ${reqNode}`);
+}
+assert.equal(catapult.rigidBodiesAllowed, false, 'catapult_siege_v1 must disable rigidBodies');
+assert.equal(catapult.animation.loop, false, 'catapult_siege_v1 animation must not loop');
+const [minFlight, maxFlight] = catapult.projectilePool.flightDurationMsRange;
+assert.ok(minFlight >= 600 && maxFlight <= 900 && minFlight <= maxFlight, 'catapult flightDurationMsRange must be within [600, 900]');
+if (catapult.assetStatus === 'PLACEHOLDER') {
+  assert.equal(catapult.existsOnDisk, false, 'catapult_siege_v1 placeholder must set existsOnDisk=false');
+} else if (catapult.existsOnDisk) {
+  assert.equal(fs.existsSync(path.join(root, manifest.assetRoot, catapult.glbPath)), true, 'Missing catapult glb on disk');
+}
 console.log(
-  `[MANIFEST OK] art_pipeline_manifest.json (${manifest.buildings.length} buildings, ${manifest.divisionAuras.length} auras, ${(manifest.sharedClubAssets ?? []).length} verified shared assets)`,
+  `[MANIFEST OK] art_pipeline_manifest.json (${manifest.buildings.length} buildings, ${manifest.divisionAuras.length} auras, ${(manifest.sharedClubAssets ?? []).length} verified shared assets, ${manifest.siegeUnits.length} siege unit(s))`,
 );
 
 // 4. Negative schema checks (fail-closed invariants)
@@ -233,9 +248,29 @@ assert.equal(
   false,
   'Must reject missing CRITICAL damage state',
 );
-console.log('[NEGATIVE TESTS OK] 7/7 invariant violations rejected');
+assert.equal(
+  validateArt({
+    ...manifest,
+    siegeUnits: manifest.siegeUnits.map((u, i) =>
+      i === 0 ? { ...u, animation: { ...u.animation, loop: true } } : u,
+    ),
+  }),
+  false,
+  'Must reject looping catapult animation',
+);
+assert.equal(
+  validateArt({
+    ...manifest,
+    siegeUnits: manifest.siegeUnits.map((u, i) =>
+      i === 0 ? { ...u, rigidBodiesAllowed: true } : u,
+    ),
+  }),
+  false,
+  'Must reject rigidBodiesAllowed=true on catapult unit',
+);
+console.log('[NEGATIVE TESTS OK] 9/9 invariant violations rejected');
 
 if (bomFiles.length > 0) {
   console.log(`[AUDIT NOTE] ${bomFiles.length}/9 seed JSON files contain UTF-8 BOM: ${bomFiles.join(', ')}`);
 }
-console.log('ALL_SCHEMA_VALIDATIONS_OK (6 schemas, 9 seeds + art manifest, 5 inheritance levels, 7 negative checks)');
+console.log('ALL_SCHEMA_VALIDATIONS_OK (6 schemas, 9 seeds + art manifest w/ catapult, 5 inheritance levels, 9 negative checks)');

@@ -28,6 +28,7 @@ Backend persistence target: SQLite (`db/migrations/2026_v1_2_campaign.sql`, `nod
 | `campaign.lock.heartbeat` | Keep live lock alive (every `2500 ms` per `attackHeartbeatMs`) | `{ lockId, buildingId }` |
 | `campaign.lock.release` | Release lock voluntarily without firing | `{ lockId, buildingId }` |
 | `campaign.attack.commit` | Submit authoritative attack resolution (idempotent) | `{ idempotencyKey, buildingId, lockId?, attackerClubId, defenderClubId, executorKind, executorId, attackerEnergy, optionalMicroAim? }` |
+| `campaign.catapult.charge` | Signal catapult arm charging on an owned lock (pure presentation cue) | `{ lockId, buildingId, executorKind, executorId }` |
 | `campaign.reconnect.resume` | Resume a lock currently in `RECONNECT_HOLD` or `SALVO_GRACE` | `{ lockId, buildingId, executorId }` |
 | `campaign.siege.subscribe` | Subscribe to real-time siege board diffs | `{ siegeId }` |
 
@@ -46,7 +47,10 @@ Backend persistence target: SQLite (`db/migrations/2026_v1_2_campaign.sql`, `nod
 | `campaign.lock.hold` | Lock entered `RECONNECT_HOLD` (`10 s`) or `SALVO_GRACE` (`18 s`) | `{ lockId, buildingId, state, reason, reconnectGraceUntilUtc?, salvoGraceUntilUtc?, hardLockExpiresAtUtc }` |
 | `campaign.lock.resumed` | Lock returned to `ACTIVE` before expiry | `{ lockId, buildingId, resumedAtUtc, hardLockExpiresAtUtc }` |
 | `campaign.lock.released` | Lock ended (`COMMITTED`, `RELEASED`, or `EXPIRED`) | `{ lockId, buildingId, state, reason, releasedAtUtc }` |
-| `campaign.attack.committed` | Authoritative attack committed & applied | `{ attackId, idempotentReplay, executorKind, executionOrderRank, buildingId, shotsFired, defenderEnergy, defenderEnergyDisabled, moraleBonusPct, effectiveMitigationPct, rawDamage, effectiveDamage, hpBefore, hpAfter, buildingDestroyed, pointsAwarded, fallbackOutcome, committedAtUtc }` |
+| `campaign.attack.committed` | Authoritative attack committed & applied (carries optional `salvo`) | `{ attackId, idempotentReplay, executorKind, executionOrderRank, buildingId, shotsFired, defenderEnergy, defenderEnergyDisabled, moraleBonusPct, effectiveMitigationPct, rawDamage, effectiveDamage, hpBefore, hpAfter, buildingDestroyed, pointsAwarded, fallbackOutcome, committedAtUtc, salvo? }` |
+| `campaign.catapult.charging` | Catapult entered `CHARGING` phase for a valid lock | `{ lockId, buildingId, executorKind, executorId, phase: "CHARGING", chargingAtUtc }` |
+| `campaign.catapult.salvo_launched` | Deterministic catapult salvo launched (`HUMAN`, `WILDCARD_BOT`, or `SUBSTITUTE_BOT`); never duplicated on idempotent retry | `{ salvoId, attackId, idempotencyKey, attackerType, attackerClubId, targetBuildingId, originAnchor, targetAnchor, flightDurationMs, arcHeightM, shotsFired, launchAtUtc, impactAtUtc, phase: "IN_FLIGHT" }` |
+| `campaign.catapult.salvo_resolved` | Authoritative impact resolution emitted when `impactAtUtc` elapses (fires even if client disconnected during `IN_FLIGHT`) | `{ salvoId, attackId, idempotencyKey, attackerType, targetBuildingId, phase: "IMPACT", effectiveDamage, hpBefore, hpAfter, buildingDestroyed, pointsAwarded, impactAtUtc, resolvedAtUtc }` |
 | `campaign.siege.closed` | Siege finalized atomically | `{ siegeId, status: "CLOSED", attackerPoints, defenderPoints, winnerClubId, expiredLocks, closedAtUtc }` |
 | `campaign.error` | Typed rejection | `{ code, message, retryable, buildingId?, lockId? }` |
 
@@ -91,7 +95,13 @@ stateDiagram-v2
 
 ---
 
-## 6. Alignment with Existing Hub / VR Modules
+## 6. Catapult Salvo Lifecycle (`catapult_siege_v1`)
+- Deterministic phases: `IDLE` → `CHARGING` → `FIRING` → `IN_FLIGHT` → `IMPACT`.
+- Flight duration is deterministically bounded to **`600..900 ms`** from target `distanceFactor` (`computeSalvoFlightDurationMs`).
+- Authority invariant: server commits damage (`CEIL`), 25% floor, 28% combined cap, frozen morale, and `defenderEnergy` once per `(siegeId, idempotencyKey)`. Duplicate retries return `idempotentReplay: true` and **never** emit a second `campaign.catapult.salvo_launched`.
+- Disconnect resilience (A11): disconnecting while a salvo is `IN_FLIGHT` automatically enters `SALVO_GRACE` (`18 s`, clamped to `hardLockCeilingSeconds = 90 s`) without cancelling the committed salvo. `campaign.catapult.salvo_resolved` still emits at `impactAtUtc`, and reconnecting clients rehydrate final authoritative state via `campaign.siege.snapshot`.
+
+## 7. Alignment with Existing Hub / VR Modules
 - Division numbers match `hub/src/lib/club-types.ts` (`ClubDivision: 1..5`, 5 lowest).
 - Roster cap matches `CLUB_MAX_MEMBERS = 10`.
 - Club/player identifiers use `TEXT` strings compatible with Hub records and `public/modules/club_social.js`.

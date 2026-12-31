@@ -20,9 +20,13 @@ Implementación completa de extremo a extremo de la **Campaña de Clubs v1.2.0**
   - `src/campaign/server/campaignWsHandlers.ts`, `src/campaign/server/campaignScheduler.ts` (ventanas `Europe/Madrid` → UTC seguras ante DST: `38 h` / `39 h` / `40 h`) y `src/campaign/server/campaignService.ts`.
   - Puente dinámico `server/src/campaignBridge.ts` (resolución independiente de `cwd` y soporte `CAMPAIGN_V1_2_ROOT`), conectado en `server/src/config.ts`, `server/src/ws/gateway.ts` y `server/src/index.ts` (apagado por defecto y con orden de cierre seguro `gateway.close()` antes de `campaignBridge?.stop()`).
 - **Cliente WebXR / Hub (sin imports `node:*`):**
-  - `src/campaign/client/campaignClientState.ts` (store/reductor inmutable compatible con React y WebXR).
-  - `src/campaign/client/campaignPreview.ts` (preview no autoritativo alineado 100% al núcleo puro).
+  - `src/campaign/client/campaignClientState.ts` (store/reductor inmutable compatible con React y WebXR, incluyendo fases y salvas activas de catapulta).
+  - `src/campaign/client/campaignPreview.ts` (preview no autoritativo alineado 100% al núcleo puro + `estimatedFlightDurationMs`).
+  - `src/campaign/client/catapultTrajectory.ts` (interpolación parabólica pura para Three.js / WebXR).
   - Guía de montaje no invasiva en `docs/campaign/CLIENT_INTEGRATION.md`.
+- **Catapulta (`catapult_siege_v1`, Fase 11):**
+  - `siegeUnits` añadido a `art_pipeline.schema.json` y `art_pipeline_manifest.json` (`PLACEHOLDER` / `existsOnDisk: false`, `<= 2200` LOD0 / `<= 1100` LOD1, `fire_salvo` `0.75 s` sin bucle, `rigidBodiesAllowed: false`, pool de 12 proyectiles).
+  - Ciclo autoritativo `IDLE → CHARGING → FIRING → IN_FLIGHT → IMPACT` (`600..900 ms`) en `campaignWsHandlers.ts` y `campaignScheduler.ts` (`HUMAN`, `WILDCARD_BOT`, `SUBSTITUTE_BOT`), sin duplicación en reintento idempotente y con `SALVO_GRACE` automático al desconectar en `IN_FLIGHT`.
 
 ## Lista completa de commits (`fda8174b` → `454eae7c`)
 - `fda8174b` — `chore(campaign): add v1.2.0 seed configs and campaign stubs`

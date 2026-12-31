@@ -27,8 +27,55 @@ export type UtcIsoString = string;
 
 export type SiegeStatus = 'SCHEDULED' | 'FROZEN' | 'OPEN' | 'RESOLVING' | 'CLOSED';
 export type BuildingDamageVisualState = 'INTACT' | 'DAMAGED' | 'CRITICAL' | 'DESTROYED';
+export type CatapultSalvoPhase = 'IDLE' | 'CHARGING' | 'FIRING' | 'IN_FLIGHT' | 'IMPACT';
 
 export const DEFAULT_CRITICAL_HP_RATIO = 0.35;
+export const CATAPULT_MIN_FLIGHT_MS = 600;
+export const CATAPULT_MAX_FLIGHT_MS = 900;
+export const CATAPULT_DEFAULT_ARC_HEIGHT_M = 1.35;
+
+/**
+ * Deterministically maps building distanceFactor into [600, 900] ms flight time.
+ */
+export function computeSalvoFlightDurationMs(distanceFactor: number): number {
+  const d = Number.isFinite(distanceFactor) ? distanceFactor : 1.0;
+  const ratio = Math.max(0, Math.min(1, (d - 0.5) / 1.0));
+  return Math.max(
+    CATAPULT_MIN_FLIGHT_MS,
+    Math.min(CATAPULT_MAX_FLIGHT_MS, Math.round(CATAPULT_MIN_FLIGHT_MS + ratio * (CATAPULT_MAX_FLIGHT_MS - CATAPULT_MIN_FLIGHT_MS))),
+  );
+}
+
+export function buildDeterministicCatapultSalvo(params: {
+  attackId: CampaignAttackId;
+  idempotencyKey: string;
+  attackerType: ExecutorKind;
+  attackerClubId: CampaignClubId;
+  targetBuildingId: CampaignBuildingId;
+  distanceFactor: number;
+  shotsFired: number;
+  launchAtUtc: UtcIsoString;
+  arcHeightM?: number;
+}): CatapultSalvoPayload {
+  const flightDurationMs = computeSalvoFlightDurationMs(params.distanceFactor);
+  const impactAtUtc = new Date(Date.parse(params.launchAtUtc) + flightDurationMs).toISOString();
+  return {
+    salvoId: `salvo_${params.attackId}`,
+    attackId: params.attackId,
+    idempotencyKey: params.idempotencyKey,
+    attackerType: params.attackerType,
+    attackerClubId: params.attackerClubId,
+    targetBuildingId: params.targetBuildingId,
+    originAnchor: `catapult_${params.attackerClubId}:fx_anchor_muzzle`,
+    targetAnchor: `building_${params.targetBuildingId}:impact_center`,
+    flightDurationMs,
+    arcHeightM: params.arcHeightM ?? CATAPULT_DEFAULT_ARC_HEIGHT_M,
+    shotsFired: params.shotsFired,
+    launchAtUtc: params.launchAtUtc,
+    impactAtUtc,
+    phase: 'IN_FLIGHT',
+  };
+}
 
 export function computeBuildingVisualState(
   currentHp: number,
@@ -182,17 +229,67 @@ export interface SiegeSubscribePayload {
   siegeId: CampaignSiegeId;
 }
 
+export interface CatapultChargePayload {
+  lockId: CampaignLockId;
+  buildingId: CampaignBuildingId;
+  executorKind: ExecutorKind;
+  executorId: string;
+}
+
 export type CampaignClientEvent =
   | CampaignWsEnvelope<'campaign.lock.acquire', LockAcquirePayload>
   | CampaignWsEnvelope<'campaign.lock.heartbeat', LockHeartbeatPayload>
   | CampaignWsEnvelope<'campaign.lock.release', LockReleasePayload>
   | CampaignWsEnvelope<'campaign.attack.commit', AttackCommitPayload>
   | CampaignWsEnvelope<'campaign.reconnect.resume', ReconnectResumePayload>
-  | CampaignWsEnvelope<'campaign.siege.subscribe', SiegeSubscribePayload>;
+  | CampaignWsEnvelope<'campaign.siege.subscribe', SiegeSubscribePayload>
+  | CampaignWsEnvelope<'campaign.catapult.charge', CatapultChargePayload>;
 
 // ----------------------------------------------------------------------------
 // Server -> Client Event Payloads
 // ----------------------------------------------------------------------------
+
+export interface CatapultSalvoPayload {
+  salvoId: string;
+  attackId: CampaignAttackId;
+  idempotencyKey: string;
+  attackerType: ExecutorKind;
+  attackerClubId: CampaignClubId;
+  targetBuildingId: CampaignBuildingId;
+  originAnchor: string;
+  targetAnchor: string;
+  flightDurationMs: number;
+  arcHeightM: number;
+  shotsFired: number;
+  launchAtUtc: UtcIsoString;
+  impactAtUtc: UtcIsoString;
+  phase: 'IN_FLIGHT';
+}
+
+export interface CatapultChargingPayload {
+  lockId: CampaignLockId;
+  buildingId: CampaignBuildingId;
+  executorKind: ExecutorKind;
+  executorId: string;
+  phase: 'CHARGING';
+  chargingAtUtc: UtcIsoString;
+}
+
+export interface CatapultSalvoResolvedPayload {
+  salvoId: string;
+  attackId: CampaignAttackId;
+  idempotencyKey: string;
+  attackerType: ExecutorKind;
+  targetBuildingId: CampaignBuildingId;
+  phase: 'IMPACT';
+  effectiveDamage: number;
+  hpBefore: number;
+  hpAfter: number;
+  buildingDestroyed: boolean;
+  pointsAwarded: number;
+  impactAtUtc: UtcIsoString;
+  resolvedAtUtc: UtcIsoString;
+}
 
 export interface SiegeSnapshotPayload {
   status: SiegeStatus;
@@ -209,6 +306,7 @@ export interface SiegeSnapshotPayload {
   moraleSnapshot: MoraleSnapshotView[];
   buildings: SiegeBuildingSnapshot[];
   activeLocks: ActiveLockSnapshot[];
+  activeSalvos?: CatapultSalvoPayload[];
 }
 
 export interface LockAcquiredPayload {
@@ -266,6 +364,7 @@ export interface AttackCommittedPayload {
   pointsAwarded: number;
   fallbackOutcome: FallbackOutcome | null;
   committedAtUtc: UtcIsoString;
+  salvo?: CatapultSalvoPayload | null;
 }
 
 export interface SiegeClosedPayload {
@@ -293,6 +392,9 @@ export type CampaignServerEvent =
   | CampaignWsEnvelope<'campaign.lock.resumed', LockResumedPayload>
   | CampaignWsEnvelope<'campaign.lock.released', LockReleasedPayload>
   | CampaignWsEnvelope<'campaign.attack.committed', AttackCommittedPayload>
+  | CampaignWsEnvelope<'campaign.catapult.charging', CatapultChargingPayload>
+  | CampaignWsEnvelope<'campaign.catapult.salvo_launched', CatapultSalvoPayload>
+  | CampaignWsEnvelope<'campaign.catapult.salvo_resolved', CatapultSalvoResolvedPayload>
   | CampaignWsEnvelope<'campaign.siege.closed', SiegeClosedPayload>
   | CampaignWsEnvelope<'campaign.error', CampaignErrorPayload>;
 

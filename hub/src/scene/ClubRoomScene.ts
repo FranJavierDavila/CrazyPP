@@ -11,6 +11,7 @@ import {
   type ClubRecord,
   type PresenceRecord,
 } from "@/lib/club-types";
+import { sampleHubCatapultParabola } from "@/lib/campaign-adapter";
 
 export type ClubCameraView = "relax" | "mesa" | "estrategia";
 
@@ -328,6 +329,21 @@ export class ClubRoomScene {
   private rivalBannerGen = 0;
   private allyBannerMixer: THREE.AnimationMixer | null = null;
   private rivalBannerMixer: THREE.AnimationMixer | null = null;
+  private conquestBoardGroup: THREE.Group | null = null;
+  private salvoProjectileMesh: THREE.Mesh | null = null;
+  private salvoAnim: {
+    active: boolean;
+    elapsedMs: number;
+    durationMs: number;
+    origin: { x: number; y: number; z: number };
+    target: { x: number; y: number; z: number };
+  } = {
+    active: false,
+    elapsedMs: 0,
+    durationMs: 750,
+    origin: { x: 0, y: 0.14, z: -0.72 },
+    target: { x: 0, y: 0.12, z: 0.56 },
+  };
 
   // Estado de cámara y navegación libre (WASD / Flechas + arrastre ratón)
   private camPos = new THREE.Vector3(...CAMERA_PRESETS.mesa.pos);
@@ -674,6 +690,7 @@ export class ClubRoomScene {
 
     const boardGroup = new THREE.Group();
     boardGroup.position.copy(center);
+    this.conquestBoardGroup = boardGroup;
     this.scene.add(boardGroup);
 
     const allyGroup = new THREE.Group();
@@ -766,6 +783,17 @@ export class ClubRoomScene {
     const phase = getConquestPhase();
     rivalGroup.visible = phase !== "prep";
     fogGroup.visible = phase === "prep";
+
+    // Proyectil único reutilizable para preview parabólico de catapulta (sin físicas rigid-body)
+    const projMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.036, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffb703 })
+    );
+    projMesh.visible = false;
+    projMesh.renderOrder = 8;
+    boardGroup.add(projMesh);
+    this.salvoProjectileMesh = projMesh;
+
     this.loadConquestBanners();
   }
 
@@ -1301,6 +1329,21 @@ export class ClubRoomScene {
     this.presetTransition = true;
   }
 
+  public triggerCatapultSalvoPreview(targetIndex: number, flightDurationMs: number = 750): void {
+    if (!this.salvoProjectileMesh || !this.conquestBoardGroup) return;
+    const idx = Math.abs(Math.floor(targetIndex)) % DEFAULT_RIVAL_PIECES.length;
+    const rival = DEFAULT_RIVAL_PIECES[idx] ?? DEFAULT_RIVAL_PIECES[0];
+    this.salvoAnim = {
+      active: true,
+      elapsedMs: 0,
+      durationMs: Math.max(600, Math.min(900, Math.round(flightDurationMs))),
+      origin: { x: 0.0, y: 0.14, z: -0.74 },
+      target: { x: rival.x, y: 0.11, z: rival.z },
+    };
+    this.salvoProjectileMesh.position.set(0.0, 0.14, -0.74);
+    this.salvoProjectileMesh.visible = true;
+  }
+
   private isWalkable(x: number, z: number): boolean {
     if (x < -6.15 || x > 6.15 || z < -4.45 || z > 5.85) return false;
     // Evitar interior de la mesa de ping pong (girada 90°, centro en (0, -1.5))
@@ -1449,6 +1492,24 @@ export class ClubRoomScene {
     if (this.allyBannerMixer) this.allyBannerMixer.update(dt);
     if (this.rivalBannerMixer && this.conquestRivalGroup?.visible) {
       this.rivalBannerMixer.update(dt);
+    }
+
+    // Animación parabólica ligera de preview de catapulta (pool de 1 proyectil reutilizable)
+    if (this.salvoAnim.active && this.salvoProjectileMesh) {
+      this.salvoAnim.elapsedMs += dt * 1000;
+      const t = this.salvoAnim.elapsedMs / this.salvoAnim.durationMs;
+      if (t >= 1) {
+        this.salvoAnim.active = false;
+        this.salvoProjectileMesh.visible = false;
+      } else {
+        const pos = sampleHubCatapultParabola(
+          this.salvoAnim.origin,
+          this.salvoAnim.target,
+          t,
+          0.52
+        );
+        this.salvoProjectileMesh.position.set(pos.x, pos.y, pos.z);
+      }
     }
 
     this.applyCameraTransform();
